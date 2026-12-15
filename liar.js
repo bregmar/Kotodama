@@ -115,7 +115,7 @@
       const lip = new THREE.Mesh(new THREE.TorusGeometry(.82, .05, 10, 40), new THREE.MeshStandardMaterial({ color: 0xd9b46a, roughness: .3, metalness: .6 })); lip.rotation.x = Math.PI / 2; lip.position.y = -.66; g.add(lip);
       const [x, z] = seatXZ(i, 3.7); g.position.set(x, .675, z); g.userData.home = [x, .675, z]; sc.add(g); cups.push(g); dice.push([]); lostD.push([]);
     }
-    const fit = () => { const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); const a = w / h, d = 13.2 * Math.max(1, 1.2 / a); cam.position.set(0, d * .8, d * .74); cam.lookAt(0, 0, 1.1); dirty = 2; };
+    const fit = () => { const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); const a = w / h, d = 13.2 * Math.max(1, Math.pow(1.2 / a, .8)); cam.position.set(0, d * .8, d * .74); cam.lookAt(0, 0, 1.1); sc.fog.near = d + 2; sc.fog.far = d + 22; dirty = 2; };
     const ease = (t) => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
     const tw = (o, to, dur, opt = {}) => new Promise(res => tweens.push({ o, from: o.position.toArray(), to, t0: performance.now() + (opt.delay || 0), dur, hop: opt.hop || 0, rot: opt.rot, r0: opt.rot ? o.rotation.toArray().slice(0, 3) : null, shake: opt.shake, done: res }));
     let onFrame = null;
