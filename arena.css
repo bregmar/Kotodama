@@ -263,3 +263,18 @@ img.sil{filter:brightness(0) opacity(.55)!important}
 .ar-vs .v{text-align:center}
 .ar-ctrl.wait .ar-fin{display:none}
 @media (max-aspect-ratio:4/5){.ar-fin{font-size:16px;padding:7px 8px;margin-bottom:6px}.ar-fin small{font-size:11px}}
+/* ---- huevos sorpresa ---- */
+.ar-ov.pick{overflow-y:auto!important;-webkit-overflow-scrolling:touch;place-items:start center;padding-top:calc(env(safe-area-inset-top) + 20px);padding-bottom:40px}
+.ar-pick{text-align:center;color:#fff;max-width:900px}
+.ar-egg{position:relative;width:170px;height:230px;border:0;background:none;padding:0;margin:10px;animation:arWob 2.4s ease-in-out infinite;transform-origin:50% 90%;cursor:pointer}
+.ar-egg .shell{position:absolute;left:10px;right:10px;top:10px;bottom:30px;border-radius:50% 50% 46% 46%/60% 60% 40% 40%;background:radial-gradient(circle at 35% 30%,#fff,var(--e1) 35%,var(--e2) 100%);box-shadow:inset -10px -14px 24px #0002,0 0 30px var(--e2);display:grid;place-items:center;overflow:hidden}
+.ar-egg .shell::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 25% 60%,#fff8 0 9px,transparent 10px),radial-gradient(circle at 70% 40%,#fff8 0 12px,transparent 13px),radial-gradient(circle at 60% 78%,#fff6 0 7px,transparent 8px)}
+.ar-egg .shell b{position:relative;font-size:64px;font-weight:900;color:#fff;text-shadow:0 3px 0 #0003,0 0 18px var(--e2)}
+.ar-egg .egg-shadow{position:absolute;left:30px;right:30px;bottom:12px;height:18px;border-radius:50%;background:#0005;filter:blur(4px)}
+.ar-egg.gone{opacity:0;transform:scale(.6);transition:opacity .4s,transform .4s;pointer-events:none}
+.ar-egg.hatch{animation:arHatch .18s ease-in-out infinite}
+.ar-egg.hatch .shell{box-shadow:inset -10px -14px 24px #0002,0 0 60px 20px #fff}
+.ar-egg.pop .shell{animation:arPopEgg .45s ease-out forwards}
+@keyframes arWob{0%,70%,100%{transform:rotate(0)}76%{transform:rotate(-6deg)}84%{transform:rotate(6deg)}92%{transform:rotate(-3deg)}}
+@keyframes arHatch{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
+@keyframes arPopEgg{to{transform:scale(1.8);opacity:0;filter:brightness(4)}}

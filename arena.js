@@ -6,7 +6,7 @@ const app = () => $('#app');
 const TY = A.TYPES;
 const tyBadge = (t) => t === 'neutro' ? `<span class="ar-ty" style="--c:#d9a400">✦ Secreta</span>` : `<span class="ar-ty" style="--c:${TY[t].c}">${TY[t].e} ${TY[t].n}</span>`;
 const stars = (f) => f === 5 ? '<span class="ar-leg">LEGENDARIO</span>' : '★'.repeat(f + 1) + '<span style="opacity:.25">' + '★'.repeat(4 - f) + '</span>';
-const nameOf = (c) => A.sp(c.sp).forms[c.f];
+const nameOf = (c) => c.nick || A.sp(c.sp).forms[c.f];
 const imgTag = (c, cls = '') => { const src = A.img(c); return `<div class="ar-pic ${c.f === 5 ? 'leg' : ''} ${cls}" style="--c:${TY[A.sp(c.sp).t].c}"><img src="${src}" alt="" loading="lazy">${c.f === 5 ? `<i class="shine" style="-webkit-mask-image:url(${src});mask-image:url(${src})"></i>` : ''}</div>`; };
 const SPECIAL = { exam: 's_exam', talk: 's_talk', ach: 's_ach' };
 const SEASON = 50;
@@ -160,11 +160,30 @@ const help = () => {
 };
 
 // ---------- elegir compañero inicial ----------
+const EGGS = [['#ffd6e7', '#ff9cc4'], ['#d6f0ff', '#8fd0ff'], ['#e6ffd6', '#a6e88f'], ['#fff2c2', '#ffd45a'], ['#eadcff', '#b99cff']];
 const pickStarter = (P, first) => {
-  const opts = A.SPECIES.filter(s => s.zone === 'starter' && !owns(P, s.id));
-  const ov = overlay(`<div class="ar-pick"><h2>${first ? 'Elige a tu primer compañero' : '¡Puedes elegir otro compañero!'}</h2><p class="muted">${first ? 'Te acompañará en todo el viaje. Sube de nivel peleando y evoluciona con tus goshuin.' : `Ganaste ${A.st(P).wins} batallas. Elige quién se une a tu equipo.`}</p>
-  <div class="ar-picks">${opts.map(s => `<button class="ar-pk" data-sp="${s.id}" style="--c:${TY[s.t].c}">${imgTag({ sp: s.id, f: 0 })}<b>${esc(s.forms[0])}</b>${tyBadge(s.t)}<div class="ar-line">${[1, 2, 3, 4, 5].map(f => `<img src="${A.imgOf(s.id, f)}" class="sil" alt="">`).join('')}</div><small>${esc(s.passive[0])}: ${esc(s.passive[1])}</small></button>`).join('')}</div></div>`, 'dark');
-  $$('[data-sp]', ov).forEach(b => b.onclick = () => { sfx.fanfare(); const uid = give(P, b.dataset.sp, 5); K.save(P.id); ov.remove(); reveal(P, [uid], () => back(P), true); });
+  const opts = A.SPECIES.filter(s => s.zone === 'starter' && !owns(P, s.id)).map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  const cols = EGGS.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  const ov = overlay(`<div class="ar-pick"><h2>${first ? '¡Elige un huevo misterioso!' : '¡Ganaste otro huevo misterioso!'}</h2><p class="muted">${first ? 'Dentro hay un compañero que te acompañará en todo el viaje. ¿Cuál será? ¡Es sorpresa!' : `Ganaste ${A.st(P).wins} batallas. Elige un huevo: alguien nuevo se une a tu equipo.`}</p>
+  <div class="ar-picks">${opts.map((sp, k) => `<button class="ar-egg" data-k="${k}" style="--e1:${cols[k][0]};--e2:${cols[k][1]};animation-delay:${k * .35}s"><i class="shell"><b>?</b></i><span class="egg-shadow"></span></button>`).join('')}</div></div>`, 'dark pick');
+  let busyEgg = false;
+  $$('[data-k]', ov).forEach(b => b.onclick = async () => {
+    if (busyEgg) return; busyEgg = true; const sp = opts[+b.dataset.k];
+    $$('.ar-egg', ov).forEach(x => { if (x !== b) x.classList.add('gone'); });
+    b.classList.add('hatch'); if (K.tone && K.sfx.on) { [0, .35, .7, 1.05].forEach((t, i) => K.noise(t, .12, .25 + i * .1, 2200)); K.tone(300, 0, 1.4, 'triangle', .06, 1200); }
+    await sleep(1500); b.classList.add('pop'); sfx.fanfare();
+    const uid = give(P, sp.id, 5); K.save(P.id); await sleep(450); ov.remove(); reveal(P, [uid], () => back(P), true);
+  });
+};
+// poner un nombre propio a una criatura
+const nameIt = (P, uid, then) => {
+  const c = A.st(P).coll[uid]; if (!c) return then && then(); const sp = A.sp(c.sp).forms[c.f];
+  const o = overlay(`<div class="modal center"><h3>✏️ ¿Cómo se va a llamar?</h3>${imgTag(c)}<p class="muted">Ponle un nombre solo tuyo. Su especie seguirá siendo ${esc(sp)}.</p>
+    <input id="nk" maxlength="14" autocomplete="off" placeholder="${esc(sp)}" value="${esc(c.nick || '')}" style="width:100%;font-size:22px;text-align:center;padding:10px;border-radius:14px;border:2px solid #d8cdf5;margin:6px 0 12px">
+    <div class="grid2"><button class="btn ghost" id="nx">Dejar «${esc(sp)}»</button><button class="btn" id="ny">¡Listo!</button></div></div>`);
+  const inp = $('#nk', o); setTimeout(() => inp.focus(), 100);
+  const fin = (v) => { v = (v || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 14); if (v && v !== sp) c.nick = v; else delete c.nick; K.save(P.id); o.remove(); if (v && v !== sp) { sfx.correct(); K.toast(`¡Hola, ${v}!`); } then && then(); };
+  $('#ny', o).onclick = () => fin(inp.value); $('#nx', o).onclick = () => fin(''); inp.onkeydown = (e) => { if (e.key === 'Enter') fin(inp.value); };
 };
 const reveal = (P, uids, done, isStarter) => {
   const q = uids.slice();
@@ -173,7 +192,7 @@ const reveal = (P, uids, done, isStarter) => {
     const c = A.st(P).coll[u], s = A.sp(c.sp);
     const ov = overlay(`<div class="ar-rev"><div class="rays" style="--c:${TY[s.t].c}"></div>${imgTag(c, 'big pop')}<div class="kdx-new">📕 KOTODEX #${dexNo(s.id)} · NUEVA ENTRADA</div><h2>${isStarter ? '¡' + esc(s.forms[0]) + ' es tu compañero!' : '¡Nueva criatura: ' + esc(s.forms[0]) + '!'}</h2>
       <p>${tyBadge(s.t)} ${typeof s.zone === 'number' ? 'Te la ganaste al completar la zona <b>' + esc(REGIONS[s.zone]) + '</b>.' : ''}</p><p class="muted">${esc(s.passive[0])}: ${esc(s.passive[1])}</p><button class="btn" id="ok">¡Genial!</button></div>`, 'dark');
-    sfx.levelup(); K.announce && K.announce(isStarter ? 'Your partner is ready!' : 'New creature discovered!'); $('#ok', ov).onclick = () => { ov.remove(); next(); };
+    sfx.levelup(); K.announce && K.announce(isStarter ? 'Your partner is ready!' : 'New creature discovered!'); $('#ok', ov).onclick = () => { ov.remove(); nameIt(P, u, next); };
   };
   next();
 };
@@ -202,7 +221,7 @@ const creature = (P, uid) => {
   const ov = overlay(`<div class="ar-sheet ar-cr" style="--c:${TY[s.t].c}">
     <div class="row"><button class="btn ghost sm" id="bk">← Volver</button><span class="sp"></span>${a.team.includes(uid) ? `<button class="btn ghost sm" id="tm">Quitar del equipo</button>` : `<button class="btn sm" id="tm" ${a.team.length >= 5 ? 'disabled' : ''}>＋ Al equipo</button>`}</div>
     <div class="ar-crtop"><div class="ar-stage" style="background-image:linear-gradient(#0000,#0008),url(${A.bgUrl(typeof s.zone === 'number' ? s.zone : 7)})">${imgTag(c, 'big')}</div>
-    <div class="ar-info"><h2>${esc(nameOf(c))}</h2><div>${tyBadge(s.t)} <span class="ar-form">${A.FORM_NAMES[c.f]}</span></div><div class="ar-st big">${stars(c.f)}</div>
+    <div class="ar-info"><h2>${esc(nameOf(c))} <button class="btn ghost sm" id="rn" title="Cambiar nombre">✏️</button></h2>${c.nick ? `<p class="small muted" style="margin:-4px 0 4px">Especie: ${esc(s.forms[c.f])}</p>` : ''}<div>${tyBadge(s.t)} <span class="ar-form">${A.FORM_NAMES[c.f]}</span></div><div class="ar-st big">${stars(c.f)}</div>
       <div class="ar-stats">${[['❤️ Vida', st.hp, 900], ['⚔️ Ataque', st.atk, 380], ['🛡️ Defensa', st.def, 380], ['💨 Velocidad', st.spd, 380]].map(([n, v, m]) => `<div><small>${n}</small>${bar(v, m, 'var(--c)')}<b>${v}</b></div>`).join('')}</div>
       <p class="small"><b>Habilidad de banca · ${esc(s.passive[0])}:</b> ${esc(s.passive[1])}</p></div></div>
     <div class="card ar-evo"><h3>Evolución ${c.f < 5 ? `→ <span class="muted">${c.f + 1 < 5 ? '???' : '¿Legendario?'}</span>` : '· ¡forma legendaria!'}</h3>
@@ -225,6 +244,7 @@ const creature = (P, uid) => {
   </div>`, 'sheet');
   const reopen = () => { ov.remove(); creature(P, uid); };
   $('#bk', ov).onclick = () => { ov.remove(); back(P); };
+  $('#rn', ov).onclick = () => { sfx.tap(); nameIt(P, uid, () => { ov.remove(); creature(P, uid); }); };
   $('#tm', ov).onclick = () => { sfx.tap(); if (a.team.includes(uid)) { if (a.team.length <= 1) { K.toast('Tu equipo necesita al menos una criatura'); return; } a.team = a.team.filter(x => x !== uid); } else if (a.team.length < 5) a.team.push(uid); K.save(P.id); reopen(); };
   const off = $('#off', ov); if (off) off.onclick = () => { ov.remove(); offer(P, uid); };
   const evo = $('#evo', ov); if (evo) evo.onclick = () => { ov.remove(); evolve(P, uid); };
@@ -262,7 +282,7 @@ const evolve = async (P, uid) => {
   ov.classList.add('flash'); sfx.fanfare(); await sleep(450);
   ov.classList.add('done'); K.announce && K.announce(leg ? 'Legendary form!' : 'Evolution complete!');
   $('.ar-evoS', ov).insertAdjacentHTML('afterend', `<div class="kdx-new">📕 KOTODEX #${dexNo(s.id)} · ${leg ? 'FORMA LEGENDARIA' : 'NUEVA FORMA ' + (c.f + 1) + ' de 6'}</div>`);
-  $('#et', ov).innerHTML = leg ? `¡${esc(s.forms[from.f])} alcanzó su forma <span class="ar-leg">LEGENDARIA</span>!` : `¡${esc(s.forms[from.f])} evolucionó en ${esc(s.forms[c.f])}!`;
+  $('#et', ov).innerHTML = leg ? `¡${esc(c.nick || s.forms[from.f])} alcanzó su forma <span class="ar-leg">LEGENDARIA</span>!` : `¡${esc(c.nick || s.forms[from.f])} evolucionó en ${esc(s.forms[c.f])}!`;
   const nm = A.POOLS[s.t][[2, 3, 4, 5, 5][from.f]];
   $('#ep', ov).textContent = from.f < 3 ? `Aprendió ${nm.n}. Ahora puede subir hasta el nivel ${A.CAPS[c.f]}.` : `Ahora puede subir hasta el nivel ${A.CAPS[c.f]}.`;
   $('#ok', ov).style.visibility = 'visible'; $('#ok', ov).onclick = () => { ov.remove(); creature(P, uid); };
