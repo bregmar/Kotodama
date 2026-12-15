@@ -109,7 +109,7 @@ const renderPath = (P) => {
     const off = Math.round(Math.sin(i * .85) * 80);
     if (prevOff !== null) z.html += `<svg class="trail ${lock ? 'lk' : ''}" viewBox="-130 0 260 34" aria-hidden="true"><path d="M${prevOff} 0C${prevOff} 18 ${off} 16 ${off} 34"/></svg>`;
     prevOff = off; z.n++;
-    const icon = lock ? ic.lock : done ? ic.check : n.kind === 'exam' ? ic.torii : n.kind === 'inf' ? ic.inf : n.kind === 'review' ? `<span style="font-size:15px">Repaso</span>` : `<span>${(n.step || 0) + 1}</span>`;
+    const icon = lock ? ic.lock : done ? ic.check : n.kind === 'exam' ? ic.torii : n.kind === 'inf' ? ic.inf : n.kind === 'review' ? `<span style="font-size:13px;line-height:1.05">Repaso<br>💬</span>` : `<span>${(n.step || 0) + 1}</span>`;
     const m = n.kind === 'lesson' ? (isJa(P) && c.units[n.unit].ids.some(id => id.includes(':k')) ? 'kappa' : c.units[n.unit].m) : n.kind === 'review' ? 'ryu' : n.kind === 'exam' ? 'koma' : 'kitsu';
     z.html += `<div style="transform:translateX(${off}px);position:relative">
       <button class="node ${lock ? 'lock' : ''} ${cur ? 'cur' : ''} ${n.kind === 'exam' ? 'exam' : ''}" style="background:${nodeColor(P, n)}" data-node="${i}" aria-label="Nivel ${i + 1}">
@@ -274,6 +274,7 @@ const startNode = async (P, i) => {
   if (n.kind === 'inf' && K.cap.sample && i === P.node) { await genAIUnit(P); }
   const les = buildLesson(P, i);
   if (!les.q.length) { K.toast('No hay ejercicios todavía'); return; }
+  if (n.kind === 'review') return runSession(P, les, (r) => K.runTalk(P, i, (t) => { r.talk = t; finishLesson(P, les, r); }));
   runSession(P, les, (r) => finishLesson(P, les, r));
 };
 const runSession = (P, les, onEnd) => {
@@ -559,11 +560,13 @@ const finishLesson = (P, les, r) => {
   const replay = i < P.node && (P.stars[i] || 0) >= 3;
   let passed = true;
   if (n.kind === 'exam') passed = firstAcc >= .8;
+  if (r.talk) passed = r.talk.pass;
   const stamps = [];
   if (passed) {
     if (i === P.node) {
       P.node++;
       if (n.kind === 'lesson' && n.step === 2) { const u = L(P).units[n.unit]; stamps.push({ k: unitKanji(u), t: `Unidad: ${u.t}`, d: 'Unidad completada', kind: 'unit' }); }
+      if (r.talk && r.talk.pass) stamps.push({ k: '話', t: 'Conversación superada', d: `Conversación: ${r.talk.avg}/100`, kind: 'talk', special: true });
       if (n.kind === 'exam') { const band = L(P).bands[n.b]; stamps.push({ k: '合', t: `¡Nivel ${band.label} aprobado!`, d: `Examen ${band.label} superado`, kind: 'exam' }); P.level = band.label; }
     }
     P.stars[i] = Math.max(P.stars[i] || 0, stars);
@@ -572,19 +575,19 @@ const finishLesson = (P, les, r) => {
   // práctica efectiva: sin adivinar ni contestar a toda prisa
   const effective = firstAcc >= .6 && r.fast / Math.max(1, r.tot) < .3;
   const D = K.day(P); const wasMet = K.planMet(P, D);
-  if (effective) { K.addTime(P, Math.round(r.eff)); D.les++; D.ok += r.ok; D.tot += r.tot; if (n.kind === 'lesson' && n.step === 2 && passed) D.units++; if (n.kind === 'exam' && passed) D.exam++; if (n.kind === 'review') D.rev += r.tot; }
+  if (effective) { if (r.talk && r.talk.turns >= 4) r.eff += Math.min(600, r.talk.secs); K.addTime(P, Math.round(r.eff)); D.les++; D.ok += r.ok; D.tot += r.tot; if (n.kind === 'lesson' && n.step === 2 && passed) D.units++; if (n.kind === 'exam' && passed) D.exam++; if (n.kind === 'review') D.rev += r.tot; }
   else D.lazy++;
   const streak = K.addXP(P, effective ? r.xp + (passed ? 15 : 0) : Math.round(r.xp / 3));
   let bonus = 0, earned = 0;
   if (P.kid && effective) {
-    let b = r.coins + 40; if (stars === 3) b += 20; if (replay) b = Math.floor(b / 2);
+    let b = r.coins + 40; if (stars === 3) b += 20; if (r.talk && r.talk.pass) b += 30; if (replay) b = Math.floor(b / 2);
     const before = P.coins; K.addCoins(P, b); bonus = b; earned = P.coins - before;
   }
   const nowMet = K.planMet(P, D);
   stamps.push(...K.checkAch(P));
   stamps.forEach(s => { s.date = K.today(); s.sub = isJa(P) ? '日本語' : '英語'; P.stamps.push(s); });
   K.save(P.id);
-  renderResults(P, les, r, { stars, acc: firstAcc, passed, bonus, earned, effective, planJust: nowMet && !wasMet, streak, stamps, exam: n.kind === 'exam' });
+  renderResults(P, les, r, { stars, acc: firstAcc, passed, bonus, earned, effective, planJust: nowMet && !wasMet, streak, stamps, exam: n.kind === 'exam', talk: r.talk });
 };
 const unitKanji = (u) => ({ Colores: '色', Números: '数', Animales: '獣', Familia: '家', Cuerpo: '体', Comida: '食', Escuela: '学', Saludos: '礼', 'La casa': '宅', Ropa: '衣', 'Días y tiempo': '暦', 'Verbos básicos': '動', Lugares: '所', Describir: '形', Viajes: '旅', 'De compras': '買', Salud: '健', Clima: '天', Trabajos: '職', Emociones: '心', Experiencias: '験', Opiniones: '論', 'Medio ambiente': '森', Tecnología: '技', Tiempo: '時', Adjetivos: '形', 'En el médico': '医', 'Forma て': '繋', 'Viaje en Japón': '旅', Sentimientos: '情', Trabajo: '業', 'Keigo básico': '敬', Sociedad: '社', Noticias: '報', Medicina: '療', Conectores: '繋', Expresiones: '句' }[u.t] || (u.t.startsWith('Hiragana') ? 'ひ' : u.t.startsWith('Katakana') ? 'カ' : u.t.includes('erbos') ? '動' : u.t.includes('hrasal') ? '句' : '学'));
 
@@ -592,6 +595,7 @@ const renderResults = (P, les, r, o) => {
   const m = o.passed ? 'happy' : 'sad';
   app.innerHTML = `<div class="res">${mascot(o.exam ? 'koma' : o.passed ? les.masc : 'kitsu', m, 170, lvlOf2(P))}
     <h2 style="font-size:34px">${o.exam ? (o.passed ? '¡Examen aprobado!' : 'Casi lo logras') : o.stars === 3 ? '¡Lección perfecta!' : '¡Lección completada!'}</h2>
+    ${o.talk ? `<div class="card" style="width:100%"><b>Conversación: ${o.talk.avg}/100</b> ${o.talk.pass ? '· ¡superada!' : '· necesitas 60 para avanzar. Vuelve a intentarlo.'}</div>` : ''}
     ${o.exam && !o.passed ? `<p class="muted">Necesitas 80% para aprobar. Obtuviste ${Math.round(o.acc * 100)}%. Repasa con flashcards y vuelve a intentarlo.</p>` : ''}
     <div class="bigstars">${[0, 1, 2].map(i => i < o.stars ? ic.star : ic.stargrey).join('')}</div>
     <div class="kpis"><div class="kpi" style="background:#3d8bff"><small>XP</small><b id="kx">0</b></div><div class="kpi" style="background:#3cc47c"><small>Precisión</small><b>${Math.round(o.acc * 100)}%</b></div><div class="kpi" style="background:#ff8a3d"><small>Tiempo</small><b>${Math.max(1, Math.round(r.secs / 60))}m</b></div></div>
@@ -845,6 +849,9 @@ const renderParents = () => {
     <p class="small muted">${K.inArtifact() ? 'Disponible en la versión instalada desde GitHub; aquí dentro de claude.ai el micrófono está bloqueado.' : K.azureReady() ? 'Activa: califica cada sonido, la fluidez y la entonación.' : 'Pega la clave y la región de tu recurso Speech de Azure.'}</p>
     <div class="grid2"><label class="field">Clave<input id="azk" type="password" autocomplete="off" value="${esc(st.azKey || '')}"></label><label class="field">Región<input id="azr" value="${esc(st.azRegion || 'japaneast')}"></label></div>
     <div class="row" style="margin-top:10px"><button class="btn ghost" id="azt">Probar micrófono</button><span class="small" id="azo"></span></div></div>
+  <div class="card"><h3 style="margin-bottom:10px">Conversaciones con Claude</h3>
+    <p class="small muted">${K.inArtifact() ? 'Dentro de claude.ai las conversaciones ya usan a Claude.' : st.anKey ? 'Activas: Claude conversa a su nivel y corrige cada frase.' : 'Sin clave, las conversaciones siguen un guion. Crea una clave en console.anthropic.com y pégala aquí.'}</p>
+    <label class="field">Clave de Anthropic<input id="ank" type="password" autocomplete="off" placeholder="sk-ant-…" value="${esc(st.anKey || '')}"></label></div>
   <div class="card"><h3 style="margin-bottom:10px">Monedas, meta y PIN</h3><div class="grid2">
     <label class="field">Meta diaria de XP<input id="gx" type="number" min="10" step="10" value="${st.goalXP}"></label>
     <label class="field">Nuevo PIN (4 dígitos)<input id="pin" inputmode="numeric" maxlength="4" placeholder="••••"></label></div>
@@ -861,6 +868,7 @@ const renderParents = () => {
   $$('[data-no]').forEach(b => b.onclick = () => { st.requests[+b.dataset.no].st = 'r'; K.save('_settings'); renderParents(); });
   $('#sv').onclick = () => { st.goalXP = Math.max(10, +$('#gx').value || 50); const p = $('#pin').value.trim(); if (/^\d{4}$/.test(p)) st.pin = p; K.save('_settings'); sfx.correct(); K.toast('Guardado'); };
   const saveAz = () => { st.azKey = $('#azk').value.trim(); st.azRegion = $('#azr').value.trim().toLowerCase(); K.save('_settings'); };
+  $('#ank').onchange = () => { st.anKey = $('#ank').value.trim(); K.save('_settings'); renderParents(); };
   $('#azk').onchange = saveAz; $('#azr').onchange = saveAz;
   $('#azt').onclick = async () => { saveAz(); const o = $('#azo'); if (!K.azureReady()) { o.textContent = K.inArtifact() ? 'Solo en la versión instalada.' : 'Falta la clave.'; return; } o.textContent = 'Di: “Hello, my name is Mario”…'; try { const r = await K.assess('en-US', 'Hello, my name is Mario'); o.textContent = `Funciona: ${r.score} puntos (escuché “${r.heard}”)`; } catch (e) { o.textContent = 'No funcionó: ' + (e.code === 'not-allowed' ? 'permite el micrófono' : (e.msg || e.code || 'revisa clave y región')); } };
   const ghs = $('#ghs'); if (ghs) ghs.onclick = async () => { K.ghSet({ repo: $('#ghr').value.trim(), token: $('#ght').value.trim() }); const o = $('#gho'); o.textContent = 'Sincronizando…'; try { await K.ghPull(); for (const id of K.order()) K.save(id); K.save('_settings'); await K.push(); o.textContent = 'Listo, sincronizado.'; K.ghStart(); } catch (e) { o.textContent = 'Error ' + (e.code || '') + ': revisa token y repositorio.'; } };
