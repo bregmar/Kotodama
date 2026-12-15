@@ -299,3 +299,8 @@ img.sil{filter:brightness(0) opacity(.55)!important}
 .nu.got.boom{animation:arNuBoom .9s ease-out}
 @keyframes arNuBoom{0%{box-shadow:0 0 0 0 #ffd45a}30%{box-shadow:0 0 0 14px #ffd45a88,0 0 60px #ffd45a;transform:scale(1.03)}100%{box-shadow:none;transform:none}}
 .nu-ess{margin-top:10px;font-size:18px;font-weight:800;color:#5a3bb0}.nu-ess b{color:#b8860b;font-size:22px}.nu-ess small{display:block;font-size:12px;font-weight:600;color:#6b6282}
+
+.ar-pic.spin{touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
+.ar-pic.spin img{transform-style:preserve-3d;backface-visibility:visible;will-change:transform;-webkit-user-drag:none;pointer-events:none}
+.ar-pic.spin:active{cursor:grabbing}
+.kdx-f[data-sp]{cursor:pointer}

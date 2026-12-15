@@ -29,11 +29,30 @@ const kdxHTML = (P) => {
   const d = dexOf(P), got = Object.keys(d).length, forms = Object.values(d).reduce((x, y) => x + y + 1, 0);
   const rows = A.SPECIES.map((s) => { const f = d[s.id], has = f !== undefined;
     return `<div class="kdx-row ${has ? '' : 'unk'}" style="--c:${TY[s.t].c}"><div class="kdx-h"><b>#${dexNo(s.id)}</b> ${has ? esc(s.forms[0]) + ' ' + tyBadge(s.t) : '???'}</div>
-      <div class="kdx-forms">${s.forms.map((n, i) => { const ok = has && i <= f; return `<div class="kdx-f ${ok ? '' : 'lock'}">${ok ? imgTag({ sp: s.id, f: i }) : `<div class="ar-pic"><img src="${A.imgOf(s.id, i)}" class="sil" alt="" loading="lazy"></div>`}<small>${ok ? esc(n) : i === 5 ? 'Legendaria' : 'Forma ' + (i + 1)}</small></div>`; }).join('')}</div>
-      <p class="small muted" style="margin:6px 0 0">${has ? esc(s.passive[0]) + ': ' + esc(s.passive[1]) : typeof s.zone === 'number' ? 'Se descubre al completar la zona ' + esc(REGIONS[s.zone]) + ' del Camino' : typeof s.unit === 'number' ? 'Se descubre al completar el país ' + (s.unit + 1) + ' del Camino' : s.tower ? 'Guardián: se gana al superar el piso ' + s.tower + ' de la Torre del Desafío' : 'Compañero inicial: se desbloquea ganando batallas (5 y 15 victorias)'}</p></div>`; }).join('');
+      <div class="kdx-forms">${s.forms.map((n, i) => { const ok = has && i <= f; return `<div class="kdx-f ${ok ? '' : 'lock'}" ${ok ? `data-sp="${s.id}" data-f="${i}"` : ''}>${ok ? imgTag({ sp: s.id, f: i }) : `<div class="ar-pic"><img src="${A.imgOf(s.id, i)}" class="sil" alt="" loading="lazy"></div>`}<small>${ok ? esc(n) : i === 5 ? 'Legendaria' : 'Forma ' + (i + 1)}</small></div>`; }).join('')}</div>
+      <p class="small muted" style="margin:6px 0 0">${has ? esc(s.passive[0]) + ': ' + esc(s.passive[1]) : typeof s.zone === 'number' || typeof s.unit === 'number' ? 'Se descubre practicando: 1 criatura nueva cada ' + A.LPC + ' lecciones bien hechas' : s.tower ? 'Guardián: se gana al superar el piso ' + s.tower + ' de la Torre del Desafío' : 'Compañero inicial: se desbloquea ganando batallas (5 y 15 victorias)'}</p></div>`; }).join('');
   const soon = Array.from({ length: SEASON - A.SPECIES.length }, (_, k) => `<div class="kdx-soon">#${String(A.SPECIES.length + k + 1).padStart(3, '0')}<b>?</b></div>`).join('');
   return `<p class="muted">Temporada 1 · <b>${got}</b> de ${SEASON} criaturas · <b>${forms}</b> formas descubiertas</p>${rows}<h3 class="ar-h">Llegan con los países del Camino</h3><div class="kdx-soons">${soon}</div>`;
 };
+// ---------- girar criaturas con el dedo (vuelta en 3D de la imagen) ----------
+const spinState = new WeakMap();
+const spinSet = (pic, deg) => { const img = pic.querySelector('img'); if (!img) return; const r = ((deg % 360) + 360) % 360; const back = r > 90 && r < 270;
+  img.style.transform = `perspective(900px) rotateY(${deg}deg)`; img.style.filter = back ? 'brightness(.82) saturate(1.1)' : ''; const sh = pic.querySelector('.shine'); if (sh) sh.style.transform = img.style.transform; };
+const spinAnim = (pic, from, to, ms) => new Promise(res => { const t0 = performance.now(); const st = spinState.get(pic) || {}; st.anim = true; spinState.set(pic, st);
+  const step = (t) => { const k = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - k, 3); st.deg = from + (to - from) * e; spinSet(pic, st.deg); if (k < 1 && st.anim) requestAnimationFrame(step); else { st.anim = false; res(); } }; requestAnimationFrame(step); });
+K.spinIntro = (root) => { $$('.ar-pic.spin', root).forEach(pic => { spinSet(pic, 0); setTimeout(() => spinAnim(pic, 0, 720, 1800), 350); }); };
+if (!window.__spinBound) { window.__spinBound = true;
+  document.addEventListener('pointerdown', (e) => { const pic = e.target.closest && e.target.closest('.ar-pic.spin'); if (!pic) return;
+    const st = spinState.get(pic) || { deg: 0 }; st.anim = false; spinState.set(pic, st); let x0 = e.clientX, last = e.clientX, lt = performance.now(), v = 0; pic.setPointerCapture && pic.setPointerCapture(e.pointerId); e.preventDefault();
+    const mv = (ev) => { const dx = ev.clientX - last, now = performance.now(); v = dx / Math.max(1, now - lt); last = ev.clientX; lt = now; st.deg += dx * .9; spinSet(pic, st.deg); };
+    const up = () => { pic.removeEventListener('pointermove', mv); pic.removeEventListener('pointerup', up); pic.removeEventListener('pointercancel', up);
+      const fling = Math.max(-1500, Math.min(1500, v * 600)); const target = Math.round((st.deg + fling) / 360) * 360; spinAnim(pic, st.deg, target, 900 + Math.abs(fling)); };
+    pic.addEventListener('pointermove', mv); pic.addEventListener('pointerup', up); pic.addEventListener('pointercancel', up); });
+  document.addEventListener('click', (e) => { const t = e.target.closest && e.target.closest('.kdx-f[data-sp]'); if (!t || t.classList.contains('lock')) return;
+    const c = { sp: t.dataset.sp, f: +t.dataset.f }, sp = A.sp(c.sp); if (!sp) return;
+    const ov = overlay(`<div class="ar-rev"><div class="rays" style="--c:${TY[sp.t].c}"></div>${imgTag(c, 'big spin')}<h2>${esc(sp.forms[c.f])}</h2><p>${tyBadge(sp.t)} ${A.FORM_NAMES[c.f]}</p><p class="small muted">↔ Desliza el dedo para girarla</p><button class="btn" id="ok">Cerrar</button></div>`, 'dark');
+    K.spinIntro(ov); $('#ok', ov).onclick = () => ov.remove(); });
+}
 const kotodex = (P, onBack) => {
   const ov = overlay(`<div class="ar-sheet kdx"><div class="row"><button class="btn ghost sm" id="bk">← Volver</button><h2 style="margin:0 0 0 8px">📕 Kotodex</h2></div>${kdxHTML(P)}</div>`, 'sheet');
   $('#bk', ov).onclick = () => { ov.remove(); onBack && onBack(); };
@@ -66,6 +85,8 @@ const TRAINERS = [
 // ---------- estado ----------
 A.st = (P) => {
   const a = P.arena = P.arena || {};
+  if (P.id === 'mario' && !((a.rs || 0) >= 1)) { for (const k of Object.keys(a)) delete a[k]; a.rs = 1; a.base = A.prac(P); P.ess = 0; if (K.save) setTimeout(() => K.save(P.id), 0); }
+  if (a.base === undefined) a.base = 0;
   a.coll = a.coll || {}; a.team = a.team || []; a.wins = a.wins || 0; a.beaten = a.beaten || {}; a.n = a.n || 0; a.fought = a.fought || {}; a.badges = a.badges || {}; a.dojo = a.dojo || { days: {}, spent: 0 }; a.seen = a.seen || {};
   return a;
 };
@@ -76,7 +97,12 @@ A.unitsDone = (P) => { const p = K.path(P.lang); let n = 0; p.forEach((nd, i) =>
 A.unitEnd = (P, u) => { const p = K.path(P.lang), ends = []; p.forEach((nd, i) => { if (nd.kind === 'lesson' && nd.step === 2) ends.push(i); }); return u < ends.length ? ends[u] : p.length + 3 * (u - ends.length) + 2; };
 A.unitBand = (u) => { const p = K.path('en'); let k = 0; for (const nd of p) if (nd.kind === 'lesson' && nd.step === 2) { if (k === u) return nd.b; k++; } return 6; };
 A.homeBg = (s) => typeof s.zone === 'number' ? s.zone : typeof s.unit === 'number' ? A.unitBand(s.unit) : 7;
-const originOf = (s) => typeof s.zone === 'number' ? 'la zona <b>' + esc(REGIONS[s.zone]) + '</b>' : typeof s.unit === 'number' ? '<b>' + esc(s.from) + '</b> en el Camino' : s.tower ? 'el <b>piso ' + s.tower + ' de la Torre</b>' : '';
+const originOf = (s) => typeof s.zone === 'number' ? '¡Te la ganaste practicando! Viene de <b>' + esc(REGIONS[s.zone]) + '</b>.' : typeof s.unit === 'number' ? '¡Te la ganaste practicando! Viene de <b>' + esc(s.from) + '</b>.' : s.tower ? 'Te la ganaste en el <b>piso ' + s.tower + ' de la Torre</b>.' : '';
+A.prac = (P) => { const st = P.stats || {}; return st.prac !== undefined ? st.prac : (st.lessons || 0); };
+A.LPC = 3;
+A.unlockOrder = () => { const us = A.SPECIES.filter(x => typeof x.unit === 'number').sort((x, y) => x.unit - y.unit), zs = A.SPECIES.filter(x => typeof x.zone === 'number').sort((x, y) => x.zone - y.zone), out = [];
+  us.forEach((x, i) => { out.push(x); if (i % 5 === 4 && zs.length) out.push(zs.shift()); }); return out.concat(zs); };
+A.pracLeft = (P) => Math.max(0, A.prac(P) - (A.st(P).base || 0));
 A.zonesDone = (P) => { const p = K.path(P.lang); let n = 0; p.forEach((nd, i) => { if (nd.kind === 'exam' && i < P.node) n++; }); if (P.node >= p.length) n = 7; return Math.min(7, n); };
 A.energy = (P) => { const a = A.st(P), D = K.day(P), max = Math.min(20, 3 + 3 * (D.les || 0)), used = a.fought[K.today()] || 0; return { max, used, left: Math.max(0, max - used) }; };
 A.dojoPts = (P) => {
@@ -90,10 +116,8 @@ const freeStamps = (P) => P.stamps.map((s, i) => ({ s, i })).filter(o => !o.s.us
 const syncNew = (P) => {
   const a = A.st(P), out = [];
   if (!Object.keys(a.coll).length) return out;
-  const z = A.zonesDone(P);
-  A.SPECIES.filter(s => typeof s.zone === 'number' && s.zone < z && !owns(P, s.id)).forEach(s => { const uid = give(P, s.id, 5 + s.zone * 3); out.push(uid); });
-  const u = A.unitsDone(P);
-  A.SPECIES.filter(s => typeof s.unit === 'number' && s.unit < u && !owns(P, s.id)).forEach(s => out.push(give(P, s.id, 5 + Math.floor(s.unit * 1.5))));
+  const ord = A.unlockOrder(), allowed = Math.floor(A.pracLeft(P) / A.LPC); let have = ord.filter(x => owns(P, x.id)).length;
+  for (const x of ord) { if (have >= allowed) break; if (owns(P, x.id)) continue; out.push(give(P, x.id, 5 + Math.min(25, have))); have++; }
   const tb = (a.tower || {}).best || 0;
   A.SPECIES.filter(s => s.tower && tb >= s.tower && !owns(P, s.id)).forEach(s => out.push(give(P, s.id, s.tower === 10 ? 30 : 50)));
   return out;
@@ -121,14 +145,11 @@ K.nextUnlock = (P) => {
   const frac = Math.max(0, Math.min(1, (P.node - from) / Math.max(1, to + 1 - from)));
   return { sp: sp.id, z, frac, left: Math.max(0, to + 1 - P.node), label: REGIONS[z], kind: 'zone' };
 };
-const nextZone = K.nextUnlock;
 K.nextUnlock = (P) => {
-  const zn = nextZone(P), u = A.unitsDone(P);
-  const us = A.SPECIES.filter(s => typeof s.unit === 'number' && s.unit >= u && !owns(P, s.id)).sort((x, y) => x.unit - y.unit)[0];
-  let un = null;
-  if (us) { const to = A.unitEnd(P, us.unit), from = us.unit ? A.unitEnd(P, us.unit - 1) + 1 : 0;
-    un = { sp: us.id, frac: Math.max(0, Math.min(1, (P.node - from) / Math.max(1, to + 1 - from))), left: Math.max(0, to + 1 - P.node), label: us.from, kind: 'unit' }; }
-  if (!zn) return un; if (!un) return zn; return un.left < zn.left ? un : zn;
+  if (!Object.keys(A.st(P).coll).length) return null;
+  const ord = A.unlockOrder(), nx = ord.find(x => !owns(P, x.id)); if (!nx) return null;
+  const have = ord.filter(x => owns(P, x.id)).length, pr = A.pracLeft(P), need = A.LPC * (have + 1);
+  return { sp: nx.id, frac: Math.max(0, Math.min(1, 1 - (need - pr) / A.LPC)), left: Math.max(0, need - pr), label: nx.from || REGIONS[nx.zone] || '', kind: 'prac' };
 };
 K.unlockCard = (P, before, ess) => {
   const now = K.nextUnlock(P); const got = before && (!now || now.sp !== before.sp);
@@ -137,7 +158,7 @@ K.unlockCard = (P, before, ess) => {
   return `<div class="card nu ${got ? 'got' : ''}" style="width:100%;--c:${s ? TY[s.t].c : '#ffd45a'}">
     ${cur ? `<div class="nu-row"><div class="nu-pic"><div class="nu-rays"></div><img src="${A.imgOf(cur.sp, 0)}" class="${got ? 'pop' : 'sil'}" alt=""></div>
       <div class="nu-txt"><small>${got ? '¡NUEVA CRIATURA DESBLOQUEADA!' : 'PRÓXIMA CRIATURA · ' + esc(cur.label || '')}</small><b>${got ? esc(s.forms[0]) + ' te espera en la Arena' : '???'}</b>
-      <div class="nu-bar"><i data-f0="${f0}" data-f1="${f1}" style="width:${f0 * 100}%"></i></div><span>${got ? '¡Ve a la pestaña Arena!' : `Faltan ${cur.left} ${cur.left === 1 ? 'paso' : 'pasos'} del Camino${cur.kind === 'zone' ? ' (con el examen de la zona)' : ' para completar el país'}`}</span></div></div>` : ''}
+      <div class="nu-bar"><i data-f0="${f0}" data-f1="${f1}" style="width:${f0 * 100}%"></i></div><span>${got ? '¡Ve a la pestaña Arena!' : `Faltan ${cur.left} ${cur.left === 1 ? 'lección bien hecha' : 'lecciones bien hechas'} para descubrirla`}</span></div></div>` : ''}
     ${ess ? `<div class="nu-ess">✨ +<b data-ess="${ess}">0</b> Esencia <small>para entrenar a tus criaturas · tienes ${P.ess || 0}</small></div>` : ''}</div>`;
 };
 K.animUnlock = () => {
@@ -183,6 +204,7 @@ K.renderArena = (P, ui) => {
     <h3 class="ar-h">Más batallas</h3>
     ${Object.keys(a.coll).length >= 5 ? `<button class="ar-big ar-tower" data-tower style="background-image:linear-gradient(90deg,#1b0f3add,#1b0f3a55),url(${A.bgUrl(7)})"><b>🗼 Torre del Desafío · Piso ${(a.tower || {}).floor || 1}</b><small>Contra la computadora: cada piso es más difícil. Récord: piso ${(a.tower || {}).best || 0}. Premio en Esencia ✨</small></button>` : `<div class="ar-big lock"><b>🔒 Torre del Desafío</b><small>Se abre cuando tengas 5 criaturas (tienes ${Object.keys(a.coll).length})</small></div>`}
     <div class="grid2"><button class="ar-big" data-train style="background-image:linear-gradient(90deg,#2b1d58dd,#2b1d5866),url(${A.bgUrl(Math.min(6, z))})"><b>🌿 Criaturas salvajes</b><small>Batalla de entrenamiento a tu nivel</small></button>
+    <button class="ar-big" data-solo style="background-image:linear-gradient(90deg,#1d3a2edd,#1d3a2e66),url(${A.bgUrl(3)})"><b>🥊 Uno contra uno</b><small>Elige una criatura y pelea contra la compu o alguien de tu familia</small></button>
     <button class="ar-big" data-duels style="background-image:linear-gradient(90deg,#3a1d1ddd,#3a1d1d66),url(${A.bgUrl(7)})"><b>⚔️ Duelo familiar</b><small>${others.length ? 'Reta al equipo de alguien de tu familia' : 'Cuando otra persona tenga equipo, podrás retarla'}</small></button></div>
   </div>`;
   app().innerHTML = ui.header(P) + body + ui.tabsBar(); ui.bindChrome();
@@ -193,6 +215,7 @@ K.renderArena = (P, ui) => {
   $$('[data-fight]').forEach(b => b.onclick = () => { const [r, t] = b.dataset.fight.split('-').map(Number); startBattle(P, trainerSetup(r, t)); });
   $('[data-train]').onclick = () => startBattle(P, wildSetup(P));
   const tw = $('[data-tower]'); if (tw) tw.onclick = () => startBattle(P, towerSetup(P));
+  $('[data-solo]').onclick = () => { sfx.tap(); soloPick(P, others); };
   $('[data-duels]').onclick = () => { if (!others.length) { K.toast('Todavía nadie más tiene equipo'); return; } duelPick(P, others); };
 };
 const card = (u, c) => `<button class="ar-card" data-uid="${u}" style="--c:${TY[A.sp(c.sp).t].c}">${imgTag(c)}<b>${esc(nameOf(c))}</b><small>Nv ${c.lv} · ${TY[A.sp(c.sp).t].e}</small><span class="ar-st">${stars(c.f)}</span>${c.lv >= A.CAPS[c.f] && c.f < 5 ? '<em>¡Evoluciona!</em>' : ''}</button>`;
@@ -245,8 +268,8 @@ const reveal = (P, uids, done, isStarter) => {
   const next = () => {
     const u = q.shift(); if (!u) { done && done(); return; }
     const c = A.st(P).coll[u], s = A.sp(c.sp);
-    const ov = overlay(`<div class="ar-rev"><div class="rays" style="--c:${TY[s.t].c}"></div>${imgTag(c, 'big pop')}<div class="kdx-new">📕 KOTODEX #${dexNo(s.id)} · NUEVA ENTRADA</div><h2>${isStarter ? '¡' + esc(s.forms[0]) + ' es tu compañero!' : '¡Nueva criatura: ' + esc(s.forms[0]) + '!'}</h2>
-      <p>${tyBadge(s.t)} ${originOf(s) ? 'Te la ganaste en ' + originOf(s) + '.' : ''}</p><p class="muted">${esc(s.passive[0])}: ${esc(s.passive[1])}</p><button class="btn" id="ok">¡Genial!</button></div>`, 'dark');
+    const ov = overlay(`<div class="ar-rev"><div class="rays" style="--c:${TY[s.t].c}"></div>${imgTag(c, 'big pop spin')}<div class="kdx-new">📕 KOTODEX #${dexNo(s.id)} · NUEVA ENTRADA</div><h2>${isStarter ? '¡' + esc(s.forms[0]) + ' es tu compañero!' : '¡Nueva criatura: ' + esc(s.forms[0]) + '!'}</h2>
+      <p>${tyBadge(s.t)} ${originOf(s)}</p><p class="muted">${esc(s.passive[0])}: ${esc(s.passive[1])}</p><p class="small muted">↔ Desliza el dedo para girarla</p><button class="btn" id="ok">¡Genial!</button></div>`, 'dark'); setTimeout(() => K.spinIntro(ov), 500);
     sfx.levelup(); K.announce && K.announce(isStarter ? 'Your partner is ready!' : 'New creature discovered!'); $('#ok', ov).onclick = () => { ov.remove(); nameIt(P, u, next); };
   };
   next();
@@ -260,7 +283,7 @@ const collection = (P) => {
   const ov = overlay(`<div class="ar-sheet"><div class="row"><button class="btn ghost sm" id="bk">← Volver</button><h2 style="margin:0 0 0 8px">Colección</h2></div>
     <p class="muted">Toca una criatura para verla, ponerla en tu equipo o evolucionarla.</p>
     <div class="ar-team">${all.map(([u, c]) => card(u, c).replace('class="ar-card"', `class="ar-card ${a.team.includes(u) ? 'inteam' : ''}"`)).join('')}
-    ${missing.map(s => `<div class="ar-card unk">${`<div class="ar-pic"><img src="${A.imgOf(s.id, 0)}" class="sil" alt=""></div>`}<b>???</b><small>${typeof s.zone === 'number' ? 'Zona: ' + esc(REGIONS[s.zone]) : typeof s.unit === 'number' ? 'País ' + (s.unit + 1) + ' del Camino' : s.tower ? 'Torre · piso ' + s.tower : 'Compañero inicial'}</small></div>`).join('')}</div></div>`, 'sheet');
+    ${missing.map(s => `<div class="ar-card unk">${`<div class="ar-pic"><img src="${A.imgOf(s.id, 0)}" class="sil" alt=""></div>`}<b>???</b><small>${typeof s.zone === 'number' || typeof s.unit === 'number' ? 'Se gana practicando' : s.tower ? 'Torre · piso ' + s.tower : 'Compañero inicial'}</small></div>`).join('')}</div></div>`, 'sheet');
   $('#bk', ov).onclick = () => { ov.remove(); back(P); };
   $$('[data-uid]', ov).forEach(b => b.onclick = () => { ov.remove(); creature(P, b.dataset.uid); });
 };
@@ -275,7 +298,7 @@ const creature = (P, uid) => {
   const bar = (v, m, col) => `<div class="ar-bar"><i style="width:${Math.min(100, v / m * 100)}%;background:${col}"></i></div>`;
   const ov = overlay(`<div class="ar-sheet ar-cr" style="--c:${TY[s.t].c}">
     <div class="row"><button class="btn ghost sm" id="bk">← Volver</button><span class="sp"></span>${a.team.includes(uid) ? `<button class="btn ghost sm" id="tm">Quitar del equipo</button>` : `<button class="btn sm" id="tm" ${a.team.length >= 5 ? 'disabled' : ''}>＋ Al equipo</button>`}</div>
-    <div class="ar-crtop"><div class="ar-stage" style="background-image:linear-gradient(#0000,#0008),url(${A.bgUrl(A.homeBg(s))})">${imgTag(c, 'big')}</div>
+    <div class="ar-crtop"><div class="ar-stage" style="background-image:linear-gradient(#0000,#0008),url(${A.bgUrl(A.homeBg(s))})">${imgTag(c, 'big spin')}</div>
     <div class="ar-info"><h2>${esc(nameOf(c))} <button class="btn ghost sm" id="rn" title="Cambiar nombre">✏️</button></h2>${c.nick ? `<p class="small muted" style="margin:-4px 0 4px">Especie: ${esc(s.forms[c.f])}</p>` : ''}<div>${tyBadge(s.t)} <span class="ar-form">${A.FORM_NAMES[c.f]}</span></div><div class="ar-st big">${stars(c.f)}</div>
       <div class="ar-stats">${[['❤️ Vida', st.hp, 900], ['⚔️ Ataque', st.atk, 380], ['🛡️ Defensa', st.def, 380], ['💨 Velocidad', st.spd, 380]].map(([n, v, m]) => `<div><small>${n}</small>${bar(v, m, 'var(--c)')}<b>${v}</b></div>`).join('')}</div>
       <p class="small"><b>Habilidad de banca · ${esc(s.passive[0])}:</b> ${esc(s.passive[1])}</p>
@@ -365,6 +388,32 @@ const wildSetup = (P) => {
   for (let k = 0; k < n; k++) team.push(foe(A.SPECIES[Math.floor(rnd() * A.SPECIES.length)].id, Math.max(3, avg - 1 + Math.floor(rnd() * 3))));
   return { kind: 'wild', theme: Math.min(6, A.zonesDone(P)), foeName: 'Criaturas salvajes', foeEmoji: '🌿', team, ai: 0 };
 };
+// 1 contra 1: una sola criatura por lado
+const pickOne = (title, Q, then, back) => {
+  const a = Q.arena || {}, list = Object.entries(a.coll || {});
+  const ov = overlay(`<div class="ar-sheet"><div class="row"><button class="btn ghost sm" id="bk">← Volver</button><h2 style="margin:0 0 0 8px">${esc(title)}</h2></div>
+    <div class="ar-team">${list.map(([u, c]) => card(u, c)).join('')}</div></div>`, 'sheet');
+  $('#bk', ov).onclick = () => { ov.remove(); back && back(); };
+  $$('[data-uid]', ov).forEach(b => b.onclick = () => { sfx.tap(); ov.remove(); then(b.dataset.uid); });
+};
+const soloPick = (P, others) => {
+  const a = A.st(P);
+  pickOne('¿Quién pelea?', P, (mine) => {
+    const c = a.coll[mine];
+    const ov = overlay(`<div class="modal"><h3>🥊 ${esc(nameOf(c))} contra…</h3>
+      <button class="btn" id="pc" style="width:100%;margin:6px 0">🤖 La computadora</button>
+      ${others.map(id => { const O = K.state.profiles[id]; return `<div class="ar-duel"><b>${esc(O.name)}</b><div class="grid2"><button class="btn sm" data-hot="${id}">🤝 Juntos en este aparato</button><button class="btn sm ghost" data-o="${id}">🤖 La compu maneja su criatura</button></div></div>`; }).join('')}
+      <button class="btn ghost" id="x">Cancelar</button></div>`);
+    $('#x', ov).onclick = () => ov.remove();
+    $('#pc', ov).onclick = () => { ov.remove(); seed = (Date.now() % 100000) + 11; const sp = A.SPECIES[Math.floor(rnd() * A.SPECIES.length)].id; const f = foe(sp, c.lv); f.f = Math.min(5, c.f);
+      startBattle(P, { kind: 'wild', solo: true, mine: [mine], theme: Math.floor(rnd() * 7), foeName: 'La computadora', foeEmoji: '🤖', team: [f], ai: 1 }); };
+    $$('[data-o]', ov).forEach(b => b.onclick = () => { ov.remove(); const O = K.state.profiles[b.dataset.o];
+      pickOne(`Criatura de ${O.name}`, O, (u) => startBattle(P, { kind: 'duel', solo: true, mine: [mine], theme: 7, foeName: O.name, foeEmoji: '🏠', team: [JSON.parse(JSON.stringify(O.arena.coll[u]))], ai: 1, oid: O.id }), () => soloPick(P, others)); });
+    $$('[data-hot]', ov).forEach(b => b.onclick = () => { const O = K.state.profiles[b.dataset.hot];
+      const go = () => { ov.remove(); pickOne(`${O.name}: elige tu criatura`, O, (u) => startBattle(P, { kind: 'duel', solo: true, hot: true, mine: [mine], theme: 7, foeName: O.name, foeEmoji: '🤝', team: [O.arena.coll[u]], uids: [u], ai: 0, oid: O.id }), () => soloPick(P, others)); };
+      if (O.pin && K.askPin) K.askPin(go, { title: `Clave de ${O.name}`, sub: `${O.name} debe escribir su clave para aceptar el duelo`, ok: (v) => v === O.pin || v === K.state.settings.pin }); else go(); });
+  });
+};
 const duelPick = (P, others) => {
   const ov = overlay(`<div class="modal"><h3>⚔️ Duelo familiar</h3><p class="muted">Elige a quién retar y cómo pelear.</p>${others.map(id => { const O = K.state.profiles[id]; return `<div class="ar-duel"><b>${esc(O.name)}</b> <small class="muted">${(O.arena.team || []).length} criaturas</small><div class="grid2"><button class="btn sm" data-hot="${id}">🤝 Juntos en este aparato</button><button class="btn sm ghost" data-o="${id}">🤖 Contra su equipo</button></div></div>`; }).join('')}
     <p class="small muted">«Juntos»: cada quien elige su ataque en secreto y se pasan el aparato. «Contra su equipo»: la computadora maneja sus criaturas.</p><button class="btn ghost" id="x">Cancelar</button></div>`);
@@ -420,7 +469,7 @@ let B = null, SC = null, busy = false;
 const startBattle = async (P, setup) => {
   const a = A.st(P), en = A.energy(P);
   if (en.left <= 0) { K.toast('Ya no tienes batallas hoy. ¡Haz una lección para ganar 3 más!'); return; }
-  const team = a.team.filter(u => a.coll[u]); if (!team.length) { K.toast('Arma tu equipo primero'); return; }
+  const team = (setup.mine || a.team).filter(u => a.coll[u]); if (!team.length) { K.toast('Arma tu equipo primero'); return; }
   a.fought[K.today()] = (a.fought[K.today()] || 0) + 1; const ks = Object.keys(a.fought).sort(); while (ks.length > 8) delete a.fought[ks.shift()]; K.save(P.id);
   const me = { name: P.name, mons: team.map(u => mk(a.coll[u], u)), act: 0, ki: 3, ai: 0, player: true };
   const op = { name: setup.foeName, mons: setup.team.map((c, k) => mk(c, setup.uids ? setup.uids[k] : 'f' + k)), act: 0, ki: 3, ai: setup.ai };

@@ -578,7 +578,7 @@ const finishLesson = (P, les, r) => {
   // práctica efectiva: sin adivinar ni contestar a toda prisa
   const effective = firstAcc >= .6 && r.fast / Math.max(1, r.tot) < .3;
   const D = K.day(P); const wasMet = K.planMet(P, D);
-  if (effective) { if (r.talk && r.talk.turns >= 4) r.eff += Math.min(600, r.talk.secs); K.addTime(P, Math.round(r.eff)); D.les++; D.ok += r.ok; D.tot += r.tot; if (n.kind === 'lesson' && n.step === 2 && passed) D.units++; if (n.kind === 'exam' && passed) D.exam++; if (n.kind === 'review') D.rev += r.tot; }
+  if (effective) { if (r.talk && r.talk.turns >= 4) r.eff += Math.min(600, r.talk.secs); K.addTime(P, Math.round(r.eff)); D.les++; P.stats.prac = (P.stats.prac !== undefined ? P.stats.prac : (P.stats.lessons || 1) - 1) + 1; D.ok += r.ok; D.tot += r.tot; if (n.kind === 'lesson' && n.step === 2 && passed) D.units++; if (n.kind === 'exam' && passed) D.exam++; if (n.kind === 'review') D.rev += r.tot; }
   else D.lazy++;
   const streak = K.addXP(P, effective ? r.xp + (passed ? 15 : 0) : Math.round(r.xp / 3));
   let bonus = 0, earned = 0;
