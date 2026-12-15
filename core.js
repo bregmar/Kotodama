@@ -122,18 +122,43 @@ K.listen = (lang, onPartial) => {
       return;
     }
     if (!SR) return reject({ code: 'no_sr' });
-    const r = new SR(); r.lang = lang; r.interimResults = true; r.maxAlternatives = 4; r.continuous = false;
-    let finals = [];
-    r.onresult = (ev) => {
-      const res = ev.results[ev.results.length - 1]; const alts = [...res].map(a => a.transcript);
-      onPartial && onPartial(alts[0]);
-      if (res.isFinal) finals = alts;
+    // iPhone/iPad: Safari casi nunca marca el resultado como "final" y corta en cuanto hay una pausa, así que
+    // escuchamos de corrido, guardamos siempre lo último que oyó y terminamos nosotros al detectar silencio
+    const t0 = Date.now(); let last = [], finals = [], heardAt = 0, mine = false, over = false, restarts = 0, r = null, tm = null, prev = '';
+    const finish = () => { if (over) return; over = true; clearInterval(tm); try { r && r.abort && r.stop(); } catch (e) { } resolve(finals.length ? finals : last.length ? last : ['']); };
+    const make = () => {
+      r = new SR(); r.lang = lang; r.interimResults = true; r.maxAlternatives = 4; r.continuous = true;
+      r.onresult = (ev) => {
+        const rs = [...ev.results]; if (!rs.length) return;
+        const full = (prev + ' ' + rs.map(x => x[0].transcript).join(' ')).replace(/\s+/g, ' ').trim();
+        const alts = rs.length === 1 ? [...rs[0]].map(a => (prev + ' ' + a.transcript).trim()) : [full];
+        if (full) { last = alts; heardAt = Date.now(); onPartial && onPartial(full); }
+        if (rs.every(x => x.isFinal) && full) finals = alts;
+      };
+      r.onerror = (e) => {
+        if (e.error === 'no-speech' || e.error === 'aborted') return; // onend decide si seguimos escuchando
+        if (over) return; over = true; clearInterval(tm);
+        if (last.length) return resolve(last);
+        reject({ code: e.error });
+      };
+      r.onend = () => {
+        if (over) return;
+        // si se cortó solo antes de que hablaran (pasa mucho en iPad), vuelve a escuchar sin que tengan que tocar otra vez
+        if (!mine && !heardAt && Date.now() - t0 < 9000 && restarts < 3) { restarts++; try { make(); r.start(); return; } catch (e) { } }
+        // si se cortó a media frase (una pausa del niño), sigue escuchando y junta lo que diga después
+        if (!mine && heardAt && Date.now() - heardAt < 1200 && Date.now() - t0 < 15000 && restarts < 4) { prev = last[0] || prev; finals = []; restarts++; try { make(); r.start(); return; } catch (e) { } }
+        finish();
+      };
     };
-    r.onerror = (e) => { if (e.error === 'no-speech') resolve(['']); else reject({ code: e.error }); };
-    r.onend = () => resolve(finals.length ? finals : ['']);
-    try { r.start(); } catch (e) { reject({ code: 'start' }); }
-    stopFn = () => { try { r.stop(); } catch (e) { } };
-    setTimeout(stopFn, 12000);
+    make();
+    try { r.start(); } catch (e) { return reject({ code: 'start' }); }
+    tm = setInterval(() => {
+      const now = Date.now();
+      if (heardAt && now - heardAt > 1500) { mine = true; finish(); }       // ya habló y se quedó callado
+      else if (!heardAt && now - t0 > 10000) { mine = true; finish(); }    // nunca habló
+      else if (now - t0 > 20000) { mine = true; finish(); }                // tope
+    }, 250);
+    stopFn = () => { mine = true; setTimeout(finish, 350); try { r.stop(); } catch (e) { } };
   });
   return { promise: p, stop: () => stopFn() };
 };

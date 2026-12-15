@@ -532,19 +532,28 @@ const EX = {
         if (r.score >= pass) { sfx.correct(); if (P.kid && r.score >= 80) S.coins += 5; }
       } else { sfx.wrong(); foot.innerHTML = `<button class="btn ghost wide" id="skip">Saltar</button>`; $('#skip').onclick = () => answer(false, { correct: tgtHTML(P, it) }); }
     };
-    const fail = (e) => { mic.classList.remove('on'); rec = null; busy = false; $('#heard').textContent = (e && (e.code === 'not_granted' || e.code === 'not-allowed')) ? 'Permite el micrófono para calificar tu pronunciación (Ajustes > Safari > Micrófono).' : e && e.code === 'azure' ? 'No pude conectar con el calificador. Revisa internet o la clave en el Panel de padres.' : 'No se pudo usar el micrófono. Inténtalo otra vez.'; };
+    const why = (e) => { const c = e && e.code;
+      if (c === 'not_granted' || c === 'not-allowed') return 'Permite el micrófono: Ajustes > Safari > Micrófono > Permitir (y recarga la página).';
+      if (c === 'service-not-allowed') return 'Activa el dictado del iPad/iPhone: Ajustes > General > Teclado > Activar dictado. Luego vuelve a tocar el micrófono.';
+      if (c === 'audio-capture') return 'Otra app está usando el micrófono. Ciérrala y vuelve a intentar.';
+      if (c === 'network') return 'Para escuchar necesitas internet. Revisa la conexión.';
+      if (c === 'azure') return 'No pude conectar con el calificador. Revisa internet o la clave en el Panel de padres.';
+      return 'No se pudo usar el micrófono. Toca otra vez.'; };
+    const fail = (e) => { mic.classList.remove('on'); mic.style.removeProperty('--lv'); rec = null; busy = false; $('#heard').textContent = why(e); };
+    const deaf = () => { mic.classList.remove('on'); mic.style.removeProperty('--lv'); rec = null; busy = false; $('#heard').innerHTML = '🙉 <b>No te escuché.</b> Toca el micrófono, acerca el aparato y habla fuerte y claro. (No cuenta como intento.)'; };
+    const lvl = (v) => mic.style.setProperty('--lv', v.toFixed(2));
     mic.onclick = () => {
       if (mode === 'azure') {
-        if (busy) return; busy = true; tick(); try { speechSynthesis.cancel(); } catch (e) { }
-        mic.classList.add('on'); $('#heard').textContent = 'Escuchando… lee la frase completa';
-        K.assess(lang, ref).then(r => { mic.classList.remove('on'); busy = false; show(r); }).catch(fail);
+        if (busy) { K.capStop(); return; } busy = true; tick(); try { speechSynthesis.cancel(); } catch (e) { }
+        mic.classList.add('on'); $('#heard').textContent = 'Te escucho… lee la frase completa (toca otra vez para terminar)';
+        K.assess(lang, ref, lvl).then(r => { if (!r.spoke && !r.heard) return deaf(); mic.classList.remove('on'); mic.style.removeProperty('--lv'); busy = false; if (!r.heard && !(r.words || []).length) return deaf(); show(r); }).catch(fail);
         return;
       }
       if (rec) { rec.stop(); return; }
       tick(); try { speechSynthesis.cancel(); } catch (e) { }
-      mic.classList.add('on'); $('#heard').textContent = 'Escuchando…';
+      mic.classList.add('on'); $('#heard').textContent = 'Te escucho… habla ahora (toca otra vez para terminar)';
       rec = K.listen(lang, (t) => { $('#heard').textContent = '“' + t + '”'; });
-      rec.promise.then((alts) => { mic.classList.remove('on'); rec = null; show(K.scoreSpeech(P.lang, { text: it.tgt, kana: it.kana }, alts)); }).catch(fail);
+      rec.promise.then((alts) => { if (!alts.some(a => a && a.trim())) return deaf(); mic.classList.remove('on'); rec = null; show(K.scoreSpeech(P.lang, { text: it.tgt, kana: it.kana }, alts)); }).catch(fail);
     };
   }
 };

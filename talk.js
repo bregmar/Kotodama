@@ -7,12 +7,13 @@ const TURNS = 6, PASS = 60;
 // ---------- escuchar (Azure, luego Web Speech) ----------
 K.hear = async (lang, onPartial) => {
   if (K.azureReady()) {
-    const SDK = await K.loadAzure(); const s = K.state.settings;
-    if (navigator.mediaDevices) { try { const st = await navigator.mediaDevices.getUserMedia({ audio: true }); K._mic = K._mic || st; } catch (e) { throw { code: 'not-allowed' }; } }
-    const cfg = SDK.SpeechConfig.fromSubscription(s.azKey, s.azRegion); cfg.speechRecognitionLanguage = lang;
-    const rec = new SDK.SpeechRecognizer(cfg, SDK.AudioConfig.fromDefaultMicrophoneInput());
+    K.micPrime(); const SDK = await K.loadAzure();
+    const { cfg, push, audio } = K.azRecognizer(SDK, lang);
+    const rec = new SDK.SpeechRecognizer(cfg, audio);
     rec.recognizing = (_, e) => onPartial && onPartial(e.result.text);
-    return await new Promise((res, rej) => rec.recognizeOnceAsync(r => { rec.close(); res((r && r.text) || ''); }, e => { rec.close(); rej(e); }));
+    const heard = new Promise((res, rej) => rec.recognizeOnceAsync(r => { rec.close(); res((r && r.text) || ''); }, e => { rec.close(); rej(e); }));
+    const cap = K.capture(push, K._onLevel).catch(e => { try { push.close(); } catch (x) { } throw e; });
+    return (await Promise.all([heard, cap]))[0];
   }
   if (K.canListen()) { const h = K.listen(lang, onPartial); const alts = await h.promise; return alts[0] || ''; }
   return null;
@@ -160,7 +161,7 @@ K.runTalk = (P, node, done) => {
   $('#ttx', ov).onkeydown = (e) => { if (e.key === 'Enter') send(e.target.value); };
   const mic = $('#tmic', ov);
   mic.onclick = async () => {
-    if (busy) return; mic.classList.add('rec'); const inp = $('#ttx', ov); inp.placeholder = 'Te escucho…';
+    if (busy) return; try { speechSynthesis.cancel(); } catch (e) { } mic.classList.add('rec'); const inp = $('#ttx', ov); inp.placeholder = 'Te escucho…';
     try { const t = await K.hear(x.lang, p => { inp.value = p; }); mic.classList.remove('rec'); inp.placeholder = ''; if (t == null) { K.toast('Aquí no hay micrófono: escribe tu respuesta'); return; } if (t) send(t); else K.toast('No te escuché bien, intenta otra vez'); }
     catch (e) { mic.classList.remove('rec'); inp.placeholder = ''; K.toast(e && e.code === 'not-allowed' ? 'Permite el micrófono para hablar' : 'No pude escuchar; puedes escribir'); }
   };

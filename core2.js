@@ -127,17 +127,52 @@ K.announce = async (text) => {
   if (!('speechSynthesis' in window)) return;
   try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.pitch = .45; u.rate = .92; u.volume = 1; const v = speechSynthesis.getVoices().find(v => /^en[-_]US/.test(v.lang) && /Daniel|Fred|Alex|Aaron|Guy|Male|David/i.test(v.name)) || speechSynthesis.getVoices().find(v => /^en[-_]US/.test(v.lang)); if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) { }
 };
-let micStream = null;
-K.assess = async (lang, ref) => {
-  const SDK = await K.loadAzure(); const s = K.state.settings;
-  // pedir el micrófono una vez (iOS lo recuerda mientras la app está abierta)
-  if (!micStream && navigator.mediaDevices) { try { micStream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { throw { code: 'not-allowed' }; } }
-  const cfg = SDK.SpeechConfig.fromSubscription(s.azKey, s.azRegion); cfg.speechRecognitionLanguage = lang;
-  const audio = SDK.AudioConfig.fromDefaultMicrophoneInput();
+// ---------- micrófono propio (para Azure) ----------
+// En iPhone/iPad el audio solo arranca si el AudioContext se activa dentro del toque del usuario. Por eso K.micPrime()
+// se llama al tocar el micrófono, y nosotros mismos grabamos, medimos el volumen (para que vean que sí los oye) y cortamos al detectar silencio.
+let actx = null, mstream = null;
+K.micPrime = () => { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state !== 'running') actx.resume(); } catch (e) { } };
+const micStreamGet = async () => {
+  if (mstream && mstream.getAudioTracks().some(t => t.readyState === 'live' && t.enabled && !t.muted)) return mstream;
+  if (mstream) mstream.getTracks().forEach(t => t.stop());
+  try { mstream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); } catch (e) { throw { code: 'not-allowed' }; }
+  return mstream;
+};
+K.capStop = () => { K._capStop = true; };
+// manda audio PCM 16 kHz al "push" hasta que la persona termine de hablar; devuelve true si hubo voz
+K.capture = async (push, onLevel) => {
+  K.micPrime(); const st = await micStreamGet(); try { await actx.resume(); } catch (e) { }
+  const src = actx.createMediaStreamSource(st), proc = actx.createScriptProcessor(4096, 1, 1), g = actx.createGain(); g.gain.value = 0;
+  src.connect(proc); proc.connect(g); g.connect(actx.destination);
+  const ratio = actx.sampleRate / 16000, t0 = performance.now(); let speechAt = 0, lastLoud = 0, noise = .008, stopped = false; K._capStop = false;
+  return await new Promise(done => {
+    const end = () => { if (stopped) return; stopped = true; K._capStop = false; try { proc.disconnect(); src.disconnect(); g.disconnect(); } catch (e) { } try { push.close(); } catch (e) { } onLevel && onLevel(0); done(!!speechAt); };
+    proc.onaudioprocess = (e) => {
+      if (stopped) return; const x = e.inputBuffer.getChannelData(0); let sum = 0; for (let i = 0; i < x.length; i++) sum += x[i] * x[i];
+      const rms = Math.sqrt(sum / x.length), n = Math.floor(x.length / ratio), out = new Int16Array(n);
+      for (let i = 0; i < n; i++) { const v = x[Math.floor(i * ratio)]; out[i] = Math.max(-1, Math.min(1, v)) * 0x7fff; }
+      try { push.write(out.buffer); } catch (err) { }
+      const now = performance.now(); if (!speechAt) noise = noise * .9 + Math.min(rms, .05) * .1;
+      if (rms > Math.max(.015, noise * 2.5)) { lastLoud = now; if (!speechAt) speechAt = now; }
+      onLevel && onLevel(Math.min(1, rms * 10));
+      if ((speechAt && now - lastLoud > 1400 && now - speechAt > 500) || now - t0 > (speechAt ? 16000 : 10000) || K._capStop) end();
+    };
+  });
+};
+K.azRecognizer = (SDK, lang) => {
+  const s = K.state.settings, cfg = SDK.SpeechConfig.fromSubscription(s.azKey, s.azRegion); cfg.speechRecognitionLanguage = lang;
+  try { cfg.setProperty(SDK.PropertyId.SpeechServiceConnection_InitialSilenceTimeoutMs, '10000'); cfg.setProperty(SDK.PropertyId.SpeechServiceConnection_EndSilenceTimeoutMs, '1500'); } catch (e) { }
+  const push = SDK.AudioInputStream.createPushStream(SDK.AudioStreamFormat.getWaveFormatPCM(16000, 16, 1));
+  return { cfg, push, audio: SDK.AudioConfig.fromStreamInput(push) };
+};
+K.assess = async (lang, ref, onLevel) => {
+  K.micPrime(); // tiene que ir antes de cualquier await (iOS)
+  const SDK = await K.loadAzure();
+  const { cfg, push, audio } = K.azRecognizer(SDK, lang);
   const pa = new SDK.PronunciationAssessmentConfig(ref, SDK.PronunciationAssessmentGradingSystem.HundredMark, SDK.PronunciationAssessmentGranularity.Phoneme, true);
   if (lang === 'en-US') { try { pa.enableProsodyAssessment = true; pa.phonemeAlphabet = 'IPA'; } catch (e) { } }
   const rec = new SDK.SpeechRecognizer(cfg, audio); pa.applyTo(rec);
-  return await new Promise((resolve, reject) => {
+  const heard = new Promise((resolve, reject) => {
     rec.recognizeOnceAsync((r) => {
       try {
         if (r.reason === SDK.ResultReason.Canceled) { const c = SDK.CancellationDetails.fromResult(r); rec.close(); return reject({ code: 'azure', msg: c.errorDetails || '' }); }
@@ -150,6 +185,8 @@ K.assess = async (lang, ref) => {
       } catch (e) { reject({ code: 'parse' }); }
     }, (err) => { try { rec.close(); } catch (e) { } reject({ code: 'azure', msg: String(err) }); });
   });
+  const cap = K.capture(push, onLevel).catch(e => { try { push.close(); } catch (x) { } throw e; });
+  const [res, spoke] = await Promise.all([heard, cap]); res.spoke = spoke; return res;
 };
 // consejos por sonido (IPA) para hispanohablantes
 K.PH = {
