@@ -227,7 +227,11 @@ K.renderArena = (P, ui) => {
   $('[data-solo]').onclick = () => { sfx.tap(); soloPick(P, others); };
   $('[data-duels]').onclick = () => { if (!others.length) { K.toast('Todavía nadie más tiene equipo'); return; } duelPick(P, others); };
 };
-const card = (u, c) => `<button class="ar-card" data-uid="${u}" style="--c:${TY[A.sp(c.sp).t].c}">${imgTag(c)}<b>${esc(nameOf(c))}</b><small>Nv ${c.lv} · ${TY[A.sp(c.sp).t].e}</small><span class="ar-st">${stars(c.f)}</span>${c.lv >= A.CAPS[c.f] && c.f < 5 ? '<em>¡Evoluciona!</em>' : ''}</button>`;
+const card = (u, c) => `<button class="ar-card" data-uid="${u}" style="--c:${TY[A.sp(c.sp).t].c}">${imgTag(c)}<b>${esc(nameOf(c))}</b><small>Nv ${c.lv} · ${TY[A.sp(c.sp).t].e}</small><span class="ar-st">${stars(c.f)}</span>${c.lv >= A.CAPS[c.f] && c.f < 5 ? (c.evo >= A.COST[c.f] ? '<em data-jump="evo">✨ ¡Puede evolucionar!</em>' : '<em data-jump="gos">🎴 Dale goshuin</em>') : ''}</button>`;
+// atajos: tocar el aviso lleva directo a evolucionar o a dar goshuin
+document.addEventListener('click', (e) => { const j = e.target.closest && e.target.closest('[data-jump]'); if (!j) return; const b = j.closest('[data-uid]'); if (!b) return; e.stopPropagation(); e.preventDefault();
+  const P = K.cur(), uid = b.dataset.uid; if (!P || !A.st(P).coll[uid]) return; document.querySelectorAll('.ar-ov').forEach(o => o.remove());
+  if (j.dataset.jump === 'evo') evolve(P, uid); else if (freeStamps(P).length) offer(P, uid); else K.goGoshuin(); }, true);
 const back = (P) => K.renderArena(P, ctx);
 const overlay = (html, cls = '') => { const ov = document.createElement('div'); ov.className = 'ar-ov ' + cls; ov.innerHTML = html; document.body.appendChild(ov); return ov; };
 
@@ -317,7 +321,7 @@ const creature = (P, uid) => {
       <div class="ar-line big">${s.forms.map((n, f) => `<div class="${f === c.f ? 'cur' : ''}"><img src="${A.imgOf(s.id, f)}" class="${f > c.f ? 'sil' : ''}" alt=""><small>${f <= c.f ? esc(n) : '???'}</small></div>`).join('')}</div>
       ${c.f < 5 ? `<div class="ar-prog"><div><small>⬆️ Nivel ${c.lv} / ${cap} ${lvlOk ? '✅' : '(solo peleando)'}</small>${bar(c.lv, cap, '#5bc0ff')}${!lvlOk ? `<small class="muted">XP ${c.xp}/${A.xpNext(c.lv)}</small>` : ''}</div>
         <div><small>🎴 Goshuin ${c.evo} / ${cost} ${evoOk ? '✅' : ''}</small>${bar(c.evo, cost, '#e8453c')}<small class="muted">Te quedan ${fs.length} goshuin libres</small></div></div>
-        <div class="grid2"><button class="btn ghost" id="off" ${c.evo >= cost || !fs.length ? 'disabled' : ''}>🎴 Ofrecer goshuin</button><button class="btn ${lvlOk && evoOk ? 'glow' : ''}" id="evo" ${lvlOk && evoOk ? '' : 'disabled'}>✨ ¡Evolucionar!</button></div>
+        <div class="grid2">${!fs.length && c.evo < cost ? '<button class="btn" id="gget">🎴 Conseguir goshuin</button>' : `<button class="btn ghost" id="off" ${c.evo >= cost || !fs.length ? 'disabled' : ''}>🎴 Ofrecer goshuin</button>`}<button class="btn ${lvlOk && evoOk ? 'glow' : ''}" id="evo" ${lvlOk && evoOk ? '' : 'disabled'}>✨ ¡Evolucionar!</button></div>
         <p class="small muted">${!lvlOk ? `Necesita llegar al nivel ${cap} peleando` : ''}${!lvlOk && !evoOk ? ' y ' : ''}${!evoOk ? `${!lvlOk ? 'reunir' : 'Necesita'} ${cost - c.evo} goshuin más` : ''}${lvlOk && evoOk ? '¡Todo listo para evolucionar!' : '.'} Cada goshuin se usa una sola vez.</p>`
       : `<p>Tu criatura llegó a su forma final. Ahora puede subir hasta el nivel 60.</p>`}
     </div>
@@ -338,6 +342,7 @@ const creature = (P, uid) => {
   $('#rn', ov).onclick = () => { sfx.tap(); nameIt(P, uid, () => { ov.remove(); creature(P, uid); }); };
   $('#tm', ov).onclick = () => { sfx.tap(); if (a.team.includes(uid)) { if (a.team.length <= 1) { K.toast('Tu equipo necesita al menos una criatura'); return; } a.team = a.team.filter(x => x !== uid); } else if (a.team.length < 5) a.team.push(uid); K.save(P.id); reopen(); };
   const off = $('#off', ov); if (off) off.onclick = () => { ov.remove(); offer(P, uid); };
+  const gg = $('#gget', ov); if (gg) gg.onclick = () => K.goGoshuin();
   const evo = $('#evo', ov); if (evo) evo.onclick = () => { ov.remove(); evolve(P, uid); };
   const djb = $('#dj', ov); if (djb) djb.onclick = () => { if (A.dojoPts(P).left < A.DOJO_COST) return; c.dojo = A.DOJO[s.t].id; a.dojo.spent = (a.dojo.spent || 0) + A.DOJO_COST; K.save(P.id); sfx.levelup(); K.toast(`¡${nameOf(c)} aprendió ${A.DOJO[s.t].n}!`); reopen(); };
   $$('[data-rank]', ov).forEach(b => b.onclick = () => { const id = b.dataset.rank, r = (c.ranks || {})[id] || 0, rc = A.RANK_COST[r]; if (A.dojoPts(P).left < rc) return; c.ranks = c.ranks || {}; c.ranks[id] = r + 1; a.dojo.spent = (a.dojo.spent || 0) + rc; K.save(P.id); sfx.levelup(); K.toast(`¡${A.MOVES[id].n} sube a rango ${A.RANKS[r + 1]}!`); reopen(); });

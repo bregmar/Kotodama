@@ -14,7 +14,7 @@
 .ar-team{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:12px}
 .ar-card{position:relative;background:#fff;border-radius:22px;padding:10px 8px 12px;display:flex;flex-direction:column;align-items:center;gap:2px;box-shadow:0 5px 0 color-mix(in srgb,var(--c,#ccc) 40%,#eadfce),0 8px 20px #2b234014;border:2px solid color-mix(in srgb,var(--c,#ccc) 35%,#fff);text-align:center}
 .ar-card b{font-size:15px;line-height:1.1}.ar-card small{font-size:12px;color:var(--sub);font-weight:700}
-.ar-card em{position:absolute;top:6px;right:6px;font-style:normal;font-size:10px;font-weight:900;background:#ffc83d;color:#5b3b00;border-radius:10px;padding:2px 6px;animation:arPulse 1.4s infinite}
+.ar-card em{position:absolute;top:6px;right:6px;font-style:normal;font-size:10px;font-weight:900;background:#ffc83d;color:#5b3b00;border-radius:10px;padding:2px 6px;animation:arPulse 1.4s infinite;z-index:6;cursor:pointer}
 .ar-card.add{justify-content:center;font-size:34px;color:var(--sub);border-style:dashed;min-height:170px}
 .ar-card.inteam{outline:3px solid #3cc47c;outline-offset:2px}
 .ar-card.unk{opacity:.75}

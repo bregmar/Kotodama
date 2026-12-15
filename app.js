@@ -122,7 +122,8 @@ const renderPath = (P) => {
     if (n.kind === 'inf' && (!z || z.b !== 'inf')) open('inf', `<div class="band" style="background:linear-gradient(90deg,#8e7cff,#ff5fa2)"><b>∞</b><div><h3>Maestría infinita</h3><small>Lecciones nuevas sin fin y repaso de lo que más te cuesta</small></div></div>`);
     if (n.kind === 'lesson' && n.unit !== lastU) {
       lastU = n.unit; const u = c.units[n.unit];
-      z.html += countryStop(u.b, u.ui, i > P.node, stopN++) + `<div class="unit-t">${esc(u.t)}</div>`; prevOff = null;
+      const us = unitStars(P, n.unit), cd = catDone(P, u.t), nx = P.stamps.filter(x => x.cat === u.t).length;
+      z.html += countryStop(u.b, u.ui, i > P.node, stopN++) + `<div class="unit-t" id="unit${n.unit}">${esc(u.t)} ${i > P.node ? '' : cd ? `<span class="small" style="background:#d93a2f;color:#fff;border-radius:99px;padding:1px 8px">⛩️ goshuin ✓${nx > 1 ? ' ×' + nx : ''}</span>` : `<span class="small" style="background:#fff;border-radius:99px;padding:1px 8px;color:#8a5a00">⛩️ ★${us}/9</span>`}</div>`; prevOff = null;
     }
     const done = i < P.node, cur = i === P.node, lock = i > P.node;
     const off = Math.round(Math.sin(i * .85) * 80);
@@ -136,7 +137,7 @@ const renderPath = (P) => {
       ${cur ? `<span class="go">${n.kind === 'exam' ? 'Examen' : '¡Empieza!'}</span>` : ''}</button>
       ${cur ? `<div class="here ${off > 20 ? 'l' : ''}">${mascot(m, 'idle', 92, lvlOf2(P))}</div>` : ''}</div>`;
   }
-  return `<div class="path">${zones.map(q => {
+  return `<div style="max-width:620px;margin:0 auto 6px;padding:0 12px">${catCard(P)}${K.unlockCard ? K.unlockCard(P, null, 0) : ''}</div><div class="path">${zones.map(q => {
     const w = q.b === 'inf' ? { sky: ['#2a2250', '#5b3f8f'], hills: ['#8e7cff', '#6b57d6', '#4b3aa8'] } : worldOf(q.b);
     const deco = [...(q.b === 'inf' ? '✨🌙⭐🪐' : DECO[Math.min(q.b, DECO.length - 1)])];
     return `<section class="zone ${q.b === 'inf' || w.night ? 'night' : ''}" style="--s0:${w.sky[0]};--s1:${w.sky[1]};--h1:${w.hills[0]};--h2:${w.hills[1]}">
@@ -191,10 +192,12 @@ const renderHome = () => {
     $$('[data-hi]').forEach(b => b.onclick = (e) => { e.stopPropagation(); sfx.tap(); if (b.dataset.hl) K.speak(b.dataset.hi, b.dataset.hl); else K.toast('Así se saluda allí: ' + b.dataset.hi); });
     const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' }) : null;
     $$('.stop').forEach(s => io ? io.observe(s) : s.classList.add('in'));
-    const cur = $('.node.cur'); if (cur) setTimeout(() => cur.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60);
+    const cur = K._goto != null ? $(`[data-node="${K._goto}"]`) : $('.node.cur'); const pulse = K._goto != null; K._goto = null;
+    if (cur) setTimeout(() => { cur.scrollIntoView({ block: 'center', behavior: 'smooth' }); if (pulse) { cur.classList.add('pulse'); setTimeout(() => cur.classList.remove('pulse'), 2400); } }, 60);
+    $$('[data-goto]').forEach(b => b.onclick = () => { sfx.tap(); const el = $(`[data-node="${b.dataset.goto}"]`); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('pulse'); setTimeout(() => el.classList.remove('pulse'), 2400); } });
   }
   if (tab === 'me') bindMe(P);
-  if (tab === 'book') $$('[data-stamp]').forEach(b => b.onclick = () => showGoshuin(P.stamps[+b.dataset.stamp], false));
+  if (tab === 'book') { $$('[data-stamp]').forEach(b => b.onclick = () => showGoshuin(P.stamps[+b.dataset.stamp], false)); $$('[data-gonode]').forEach(b => b.onclick = () => { sfx.tap(); K._goto = +b.dataset.gonode; tab = 'path'; renderHome(); }); }
   if (tab === 'rank') { $$('[data-rk]').forEach(b => b.onclick = () => { rankMode = b.dataset.rk; renderHome(); }); $$('[data-fam]').forEach(b => b.onclick = () => { sfx.tap(); K.viewFamily && K.viewFamily(K.state.profiles[b.dataset.fam]); }); }
 };
 K.onRemote = () => { if (!K.inLesson && K.state.current) { if ($('.top')) renderHome(); } else if (!K.inLesson && $('.who')) renderWho(); };
@@ -587,6 +590,20 @@ const EX = {
 
 const endSession = () => { tick(); const r = { ok: S.ok, tot: S.tot, xp: S.xp, coins: S.coins, secs: S.secs, eff: S.eff, fast: S.fast, first: S.first, best: S.best, speak: S.speakScores }; const f = S.onEnd; S = null; K.inLesson = false; f(r); };
 
+// ---------- goshuin de categoría: 3 estrellas en las 3 lecciones de una unidad ----------
+const unitNodes = (P, ui) => K.path(P.lang).map((n, i) => [n, i]).filter(([n]) => n.kind === 'lesson' && n.unit === ui).map(([, i]) => i);
+const unitStars = (P, ui) => unitNodes(P, ui).reduce((a, i) => a + Math.min(3, P.stars[i] || 0), 0);
+const catDone = (P, t, lang = P.lang) => P.stamps.some(s => s.cat === t && (s.lang || lang) === lang);
+const catOther = (P, t) => P.stamps.filter(s => s.cat === t && s.lang && s.lang !== P.lang);
+const unitFirstOpen = (P, ui) => { const ns = unitNodes(P, ui); return ns.find(i => i <= P.node && (P.stars[i] || 0) < 3) ?? ns[0]; };
+K.goGoshuin = () => { document.querySelectorAll('.ar-ov').forEach(o => o.remove()); tab = 'book'; renderHome(); setTimeout(() => { const m = $('#missing'); if (m) m.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 120); K.toast('Toca un goshuin que te falte para ir a conseguirlo'); };
+const catCard = (P) => {
+  const c = L(P); const us = c.units.map((u, ui) => ({ u, ui, s: unitStars(P, ui), done: catDone(P, u.t), open: unitNodes(P, ui)[0] <= P.node }));
+  const got = us.filter(x => x.done).length, miss = us.filter(x => x.open && !x.done).slice(0, 5);
+  return `<div class="card" style="margin:0 0 10px"><b>⛩️ Goshuin de categorías: ${got} de ${us.length}</b> <small class="muted">· 3 estrellas en las 3 lecciones de una categoría = 1 goshuin</small>
+    ${miss.length ? `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${miss.map(x => `<button class="pill" data-goto="${unitFirstOpen(P, x.ui)}" style="border:0;cursor:pointer;font:inherit">${esc(x.u.t)} · ★${x.s}/9</button>`).join('')}</div>` : `<p class="small muted" style="margin:6px 0 0">${got ? '¡Tienes todos los de las categorías abiertas! Avanza para abrir más.' : 'Termina lecciones con 3 estrellas para ganar el primero.'}</p>`}</div>`;
+};
+
 // ---------- 5. Final de lección ----------
 const finishLesson = (P, les, r) => {
   const i = les.node, n = K.node(P.lang, i); const nu0 = K.nextUnlock ? K.nextUnlock(P) : null;
@@ -604,31 +621,43 @@ const finishLesson = (P, les, r) => {
   if (passed) {
     if (i === P.node) {
       P.node++;
-      if (n.kind === 'lesson' && n.step === 2) { const u = L(P).units[n.unit]; stamps.push({ k: unitKanji(u), t: `Unidad: ${u.t}`, d: 'Unidad completada', kind: 'unit' }); }
       if (r.talk && r.talk.pass) stamps.push({ k: '話', t: 'Conversación superada', d: `Conversación: ${r.talk.avg}/100`, kind: 'talk', special: true });
       if (n.kind === 'exam') { const band = L(P).bands[n.b]; stamps.push({ k: '合', t: `¡Nivel ${band.label} aprobado!`, d: `Examen ${band.label} superado`, kind: 'exam' }); P.level = band.label; }
     }
     P.stars[i] = Math.max(P.stars[i] || 0, stars);
   }
+  // goshuin de categoría y reglas de repetir
+  let note = '', noPrac = replay;
+  if (n.kind === 'lesson') {
+    const u = L(P).units[n.unit], us = unitStars(P, n.unit), oth = catOther(P, u.t);
+    if (oth.length && !replay) noPrac = true;
+    if (passed && us >= 9 && !catDone(P, u.t)) {
+      const nth = P.stamps.filter(x => x.cat === u.t).length + 1;
+      stamps.push({ k: unitKanji(u), t: `Categoría: ${u.t}${nth > 1 ? ' ×' + nth : ''}`, d: `3 estrellas en «${u.t}» (${LG(P).name})`, kind: 'unit', cat: u.t, lang: P.lang, n: nth });
+      if (nth > 1) note = `⛩️ Ya tenías el goshuin de «${esc(u.t)}» en otro idioma: ahora tienes <b>${nth}</b> (×${nth}). Sirven para evolucionar, pero no desbloquean una criatura nueva.`;
+    } else if (replay) note = `🔁 Ya tenías 3 estrellas en esta lección: repetirla da solo un poco de experiencia y no cuenta para la próxima criatura.`;
+    else if (!catDone(P, u.t)) note = `⛩️ Goshuin de «${esc(u.t)}»: ★ ${us}/9. Consigue 3 estrellas en sus 3 lecciones para ganarlo.${oth.length ? ' Como ya lo tienes en otro idioma, aquí ganas experiencia y un goshuin repetido, sin criatura nueva.' : ''}`;
+  } else if (replay) note = `🔁 Ya tenías 3 estrellas aquí: repetir da solo un poco de experiencia.`;
   P.stats.ok += r.ok; P.stats.tot += r.tot; P.stats.lessons++; if (stars === 3) P.stats.perfect++;
   // práctica efectiva: sin adivinar ni contestar a toda prisa
   const effective = firstAcc >= .6 && r.fast / Math.max(1, r.tot) < .3;
   const D = K.day(P); const wasMet = K.planMet(P, D);
-  if (effective) { if (r.talk && r.talk.turns >= 4) r.eff += Math.min(600, r.talk.secs); K.addTime(P, Math.round(r.eff)); D.les++; P.stats.prac = (P.stats.prac !== undefined ? P.stats.prac : (P.stats.lessons || 1) - 1) + 1; D.ok += r.ok; D.tot += r.tot; if (n.kind === 'lesson' && n.step === 2 && passed) D.units++; if (n.kind === 'exam' && passed) D.exam++; if (n.kind === 'review') D.rev += r.tot; }
+  if (effective) { if (r.talk && r.talk.turns >= 4) r.eff += Math.min(600, r.talk.secs); K.addTime(P, Math.round(r.eff)); D.les++; if (!noPrac) P.stats.prac = (P.stats.prac !== undefined ? P.stats.prac : (P.stats.lessons || 1) - 1) + 1; D.ok += r.ok; D.tot += r.tot; if (n.kind === 'lesson' && n.step === 2 && passed) D.units++; if (n.kind === 'exam' && passed) D.exam++; if (n.kind === 'review') D.rev += r.tot; }
   else D.lazy++;
-  const streak = K.addXP(P, effective ? r.xp + (passed ? 15 : 0) : Math.round(r.xp / 3));
+  const xpGot = replay ? Math.max(2, Math.round(r.xp * .15)) : effective ? r.xp + (passed ? 15 : 0) : Math.round(r.xp / 3); const streak = K.addXP(P, xpGot);
   let bonus = 0, earned = 0;
   if (P.kid && effective) {
-    let b = r.coins + 40; if (stars === 3) b += 20; if (r.talk && r.talk.pass) b += 30; if (replay) b = Math.floor(b / 2);
+    let b = r.coins + 40; if (stars === 3) b += 20; if (r.talk && r.talk.pass) b += 30; if (replay) b = 0;
     const before = P.coins; K.addCoins(P, b); bonus = b; earned = P.coins - before;
   }
   const nowMet = K.planMet(P, D);
-  const ess = effective && K.essGain ? K.essGain(P, r.xp + (passed ? 15 : 0) + (stars === 3 ? 10 : 0)) : 0;
+  const ess = effective && !replay && K.essGain ? K.essGain(P, r.xp + (passed ? 15 : 0) + (stars === 3 ? 10 : 0)) : 0;
   stamps.push(...K.checkAch(P));
   stamps.forEach(s => { s.date = K.today(); s.sub = LG(P).sub; P.stamps.push(s); });
   K.save(P.id);
-  renderResults(P, les, r, { stars, acc: firstAcc, passed, bonus, earned, effective, planJust: nowMet && !wasMet, streak, stamps, exam: n.kind === 'exam', talk: r.talk, nu0, ess });
+  renderResults(P, les, r, { stars, acc: firstAcc, passed, bonus, earned, effective, planJust: nowMet && !wasMet, streak, stamps, exam: n.kind === 'exam', talk: r.talk, nu0, ess, note, xpGot });
 };
+K._finish = (...a) => finishLesson(...a); K._tab = (t) => { tab = t; renderHome(); };
 const unitKanji = (u) => ({ Colores: '色', Números: '数', Animales: '獣', Familia: '家', Cuerpo: '体', Comida: '食', Escuela: '学', Saludos: '礼', 'La casa': '宅', Ropa: '衣', 'Días y tiempo': '暦', 'Verbos básicos': '動', Lugares: '所', Describir: '形', Viajes: '旅', 'De compras': '買', Salud: '健', Clima: '天', Trabajos: '職', Emociones: '心', Experiencias: '験', Opiniones: '論', 'Medio ambiente': '森', Tecnología: '技', Tiempo: '時', Adjetivos: '形', 'En el médico': '医', 'Forma て': '繋', 'Viaje en Japón': '旅', Sentimientos: '情', Trabajo: '業', 'Keigo básico': '敬', Sociedad: '社', Noticias: '報', Medicina: '療', Conectores: '繋', Expresiones: '句' }[u.t] || (u.t.startsWith('Hiragana') ? 'ひ' : u.t.startsWith('Katakana') ? 'カ' : u.t.includes('erbos') ? '動' : u.t.includes('hrasal') ? '句' : '学'));
 
 const renderResults = (P, les, r, o) => {
@@ -638,6 +667,7 @@ const renderResults = (P, les, r, o) => {
     ${o.talk ? `<div class="card" style="width:100%"><b>Conversación: ${o.talk.avg}/100</b> ${o.talk.pass ? '· ¡superada!' : '· necesitas 60 para avanzar. Vuelve a intentarlo.'}</div>` : ''}
     ${o.exam && !o.passed ? `<p class="muted">Necesitas 80% para aprobar. Obtuviste ${Math.round(o.acc * 100)}%. Repasa con flashcards y vuelve a intentarlo.</p>` : ''}
     <div class="bigstars">${[0, 1, 2].map(i => i < o.stars ? ic.star : ic.stargrey).join('')}</div>
+    ${o.note ? `<div class="card tip" style="width:100%;text-align:left">${o.note}</div>` : ''}
     <div class="kpis"><div class="kpi" style="background:#3d8bff"><small>XP</small><b id="kx">0</b></div><div class="kpi" style="background:#3cc47c"><small>Precisión</small><b>${Math.round(o.acc * 100)}%</b></div><div class="kpi" style="background:#ff8a3d"><small>Tiempo</small><b>${Math.max(1, Math.round(r.secs / 60))}m</b></div></div>
     ${!o.effective ? `<div class="card tip" style="width:100%">Esta lección no cuenta para tu plan ni tu mesada: parece que respondiste muy rápido o al azar. Tómate tu tiempo y piensa cada respuesta.</div>` : ''}
     ${P.kid && o.effective ? `<div class="card" style="width:100%" id="coinStat"><div class="row" style="justify-content:center;font-size:20px;font-weight:800">${ic.coin.replace('<svg', '<svg width="34" height="34"')} +${o.bonus} monedas</div><div class="small muted center">Tu alcancía: ${P.coins} monedas = <b>${K.usd(P.coins)}</b>${o.earned < o.bonus ? ' · llegaste al máximo de hoy' : ''}</div></div>` : ''}
@@ -736,9 +766,12 @@ const renderRank = () => {
 };
 
 // ---------- 9. Libro de sellos ----------
-const renderBook = (P) => `<div class="page"><h2>Libro de sellos</h2><p class="muted" style="margin:-6px 0 0">Cada unidad terminada, examen aprobado o logro especial te da un sello goshuin.</p>
+const missingGos = (P) => { const c = L(P); return c.units.map((u, ui) => ({ u, ui })).filter(x => !catDone(P, x.u.t)).map(x => { const open = unitNodes(P, x.ui)[0] <= P.node; return `<button ${open ? `data-gonode="${unitFirstOpen(P, x.ui)}"` : 'disabled'} style="${open ? '' : 'opacity:.45'}"><div class="gpage empty">${esc(unitKanji(x.u))}</div><div class="gcap ${open ? '' : 'muted'}">${esc(x.u.t)} · ★${unitStars(P, x.ui)}/9${open ? '<br><b>Ir a conseguirlo →</b>' : '<br>🔒 Aún cerrado'}</div></button>`; }).join(''); };
+const renderBook = (P) => `<div class="page"><h2>Libro de sellos</h2><p class="muted" style="margin:-6px 0 0">Ganas un goshuin con 3 estrellas en las 3 lecciones de una categoría, al aprobar un examen o con un logro especial.</p>
   <div class="book">${P.stamps.map((s, i) => `<button data-stamp="${i}"><div class="gpage">${K.goshuinSVG(s, false)}</div><div class="gcap">${esc(s.t)}</div>${s.used ? '<div class="gused">🎴 Ofrecido</div>' : ''}</button>`).reverse().join('')}
-  ${K.ACH.filter(a => !P.ach[a.id]).slice(0, 6).map(a => `<div><div class="gpage empty">${esc(a.k)}</div><div class="gcap muted">${esc(a.d)}</div></div>`).join('')}</div></div>`;
+  ${K.ACH.filter(a => !P.ach[a.id]).slice(0, 6).map(a => `<div><div class="gpage empty">${esc(a.k)}</div><div class="gcap muted">${esc(a.d)}</div></div>`).join('')}</div>
+  <h3 id="missing" style="margin-top:18px">⛩️ Goshuin por conseguir · ${LG(P).flag} ${esc(LG(P).name)}</h3><p class="muted small" style="margin-top:-4px">Toca uno para ir a la lección donde te faltan estrellas.</p>
+  <div class="book">${missingGos(P)}</div></div>`;
 
 // ---------- 10. Perfil ----------
 const renderMe = (P) => {
