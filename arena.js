@@ -317,12 +317,12 @@ const creature = (P, uid) => {
     <div class="card"><h3>Ataques <small class="muted">· 🥋 ${dj.left} puntos de dojo</small></h3>
       ${mv.map(id => { const m = A.MOVES[id], r = (c.ranks || {})[id] || 0, rc = A.RANK_COST[r]; return `<div class="ar-mv" style="--c:${m.t === 'neutro' ? '#d9a400' : TY[m.t].c}"><div><b>${esc(m.n)}</b> ${tyBadge(m.t)} <span class="ar-rk">${A.RANKS[r]}/X</span><span class="ar-rkbar"><i style="width:${(r + 1) * 10}%"></i></span><br><small>${m.pow ? `Poder ${Math.round(m.pow * A.rankPow(r))}` : m.heal ? `Cura ${Math.round(m.heal * 100 * A.rankPow(r))}%` : 'Mejora'} · 💎 ${m.ki} Ki · Precisión ${m.acc}%${m.d ? ' · ' + esc(m.d) : ''}${m.st ? ` · ${m.st}% de ${A.STATUS[TY[m.t].status].e} ${A.STATUS[TY[m.t].status].n.toLowerCase()}` : ''}</small></div>
         ${rc ? `<button class="btn sm ghost" data-rank="${id}" ${dj.left >= rc ? '' : 'disabled'}>🥋 Rango ${A.RANKS[r + 1]} · ${rc} min</button>` : '<small class="muted">Rango máximo (X)</small>'}</div>`; }).join('')}
-      ${nextMoves ? `<p class="small muted">Al evolucionar aprenderá: <b>${esc(nextMoves.n)}</b>${nextMoves.ki >= 7 ? ' (¡ataque definitivo!)' : ''}.</p>` : ''}
+      ${A.POOLS[s.t].slice([2, 3, 4, 5, 5, 5][c.f], 5).map((m, k) => { const f = [2, 3, 4, 5, 5, 5].findIndex(n => n > [2, 3, 4, 5, 5, 5][c.f] + k); return `<div class="ar-mv lock"><div><b>❓ ???</b> <span class="ar-q">${m.ki >= 7 ? 'ataque definitivo' : 'poder oculto'}</span><br><small>Se revela cuando evolucione a su forma ${f + 1}.</small></div><span class="ar-lk">🔒</span></div>`; }).join('')}
       <p class="small muted">🥋 Los puntos de dojo salen de los minutos extra que practicas después de cumplir tu plan del día.</p></div>
-    <div class="card"><h3>🥋 Técnica de dojo</h3>${c.dojo ? `<p>Domina <b>${esc(A.MOVES[c.dojo].n)}</b> ${tyBadge(s.t)}.</p>` : `<p>Con <b>${A.DOJO_COST} minutos</b> de práctica extra aprende <b>${esc(A.DOJO[s.t].n)}</b> (poder ${A.DOJO[s.t].pow}, 💎${A.DOJO[s.t].ki}).</p><button class="btn sm" id="dj" ${dj.left >= A.DOJO_COST ? '' : 'disabled'}>🥋 Entrenar (${A.DOJO_COST} min)</button>`}</div>
+    <div class="card"><h3>🥋 Técnica de dojo</h3>${c.dojo ? `<p>Domina <b>${esc(A.MOVES[c.dojo].n)}</b> ${tyBadge(s.t)}.</p>` : `<div class="ar-mv lock"><div><b>❓ ???</b> <span class="ar-q">técnica de dojo</span><br><small>Con <b>${A.DOJO_COST} minutos</b> de práctica extra la aprende y se revela.</small></div><span class="ar-lk">🔒</span></div><button class="btn sm" id="dj" ${dj.left >= A.DOJO_COST ? '' : 'disabled'}>🥋 Entrenar (${A.DOJO_COST} min)</button>`}</div>
     <div class="card"><h3>✦ Técnica secreta</h3>${c.secret ? `<p>Conoce <b>${esc(A.MOVES[c.secret].n)}</b>: ${esc(A.MOVES[c.secret].d)}</p>` : '<p class="muted">Ofrece un goshuin especial para enseñarle una técnica secreta (solo una a la vez).</p>'}
-      <div class="ar-secrets">${Object.entries(SPECIAL).map(([k, id]) => { const n = fs.filter(o => o.s.kind === k).length; const m = A.MOVES[id]; return `<button class="btn sm ${n ? '' : 'ghost'}" data-secret="${k}" ${n && c.secret !== id ? '' : 'disabled'}>${k === 'exam' ? '合' : k === 'talk' ? '話' : '★'} ${esc(m.n)} <small>(${n})</small></button>`; }).join('')}</div>
-      <p class="small muted">Sello de examen 合 → Sello del Maestro · Sello de conversación 話 → Voz del Equipo · Sello de logro → Estrella de la Fortuna</p></div>
+      <div class="ar-secrets">${Object.entries(SPECIAL).map(([k, id]) => { const n = fs.filter(o => o.s.kind === k).length; const m = A.MOVES[id]; const seen = n || c.secret === id; return `<button class="btn sm ${n ? '' : 'ghost'} ${seen ? '' : 'ar-sil'}" data-secret="${k}" ${n && c.secret !== id ? '' : 'disabled'}>${k === 'exam' ? '合' : k === 'talk' ? '話' : '★'} ${seen ? esc(m.n) : '???'} <small>(${n})</small></button>`; }).join('')}</div>
+      <p class="small muted">Sello de examen 合, de conversación 話 o de logro ★: cada uno revela una técnica secreta distinta.</p></div>
   </div>`, 'sheet');
   const reopen = () => { ov.remove(); creature(P, uid); };
   $('#bk', ov).onclick = () => { ov.remove(); back(P); };
@@ -394,7 +394,10 @@ const wildSetup = (P) => {
 };
 // Hordas: oleadas cada vez más grandes y fuertes; tu equipo no se cura del todo entre oleadas
 const hordeFoes = (n) => { seed = 7001 + n * 53 + (Date.now() % 997); const size = Math.min(8, 1 + Math.floor((n + 1) / 2)), lv = Math.min(80, 2 + Math.round(n * 2.2));
-  const team = []; for (let k = 0; k < size; k++) team.push(foe(A.SPECIES[Math.floor(rnd() * A.SPECIES.length)].id, Math.max(2, lv - Math.floor(rnd() * 3)))); return team; };
+  const grunts = A.MINIONS.filter(m => !m.boss), team = [];
+  for (let k = 0; k < size; k++) team.push(foe(grunts[Math.floor(rnd() * grunts.length)].id, Math.max(2, lv - Math.floor(rnd() * 3))));
+  if (n % 5 === 0) team[team.length - 1] = foe('reybrote', lv + 4); // cada 5 oleadas llega el jefe
+  team.forEach(c => { c.secret = null; }); return team; };
 const hordeSetup = () => ({ kind: 'horde', wave: 1, theme: 5, foeName: 'Horda · Oleada 1', foeEmoji: '🌊', team: hordeFoes(1), ai: 1 });
 const nextWave = async () => {
   const st = B.setup, foes = B.sides[1].mons; B.hKO = (B.hKO || 0) + foes.length; B.hXP = (B.hXP || 0) + foes.reduce((x, m) => x + 10 + m.c.lv * 4, 0);

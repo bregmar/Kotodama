@@ -113,7 +113,7 @@ A.Scene = class {
         const ph = m.ph || (m.ph = Math.random() * 10), br = Math.sin(t * 2.3 + ph), sw = Math.sin(t * .9 + ph), lk = Math.sin(t * .37 + ph) * .7 + Math.sin(t * 1.3 + ph * 2) * .3, hop = Math.max(0, Math.sin(t * .8 + ph * 3)) ** 24;
         m.spr.scale.set(m.sx * (1 - br * .018), m.h * (1 + br * .03), m.sz * (1 - br * .018));
         m.spr.position.y = m.baseY + hop * .35 + Math.abs(sw) * .03; m.spr.rotation.z = sw * .045 * (i ? -1 : 1); m.spr.rotation.x = br * .02;
-        m.spr.rotation.y = m.face + lk * .22;
+        m.spr.rotation.y = m.face + lk * .12;
       } else { m.spr.scale.set(m.w * (1 + b * .02), m.h * (1 - b * .02), 1); m.spr.material.rotation = Math.sin(t * .9 + i * 2) * .03; } m.ring.material.opacity = .45 + Math.sin(t * 3 + i) * .2; m.ring.rotation.z = t * .4; if (m.aura) { m.aura.forEach((a, k) => { a.material.rotation = t * (k ? -.35 : .5); const sc = m.h * (1.25 + .06 * Math.sin(t * 2.5 + k)); a.scale.set(sc, sc, 1); }); } if (m.orbit) { const p = m.orbit.geometry.attributes.position; for (let k = 0; k < p.count; k++) { const a = t * (0.8 + (k % 5) * .15) + k * 2.4, rr = m.w * .55 + (k % 3) * .25; p.setXYZ(k, Math.cos(a) * rr, ((k * 37) % 100) / 100 * m.h + Math.sin(t * 2 + k) * .2, Math.sin(a) * rr); } p.needsUpdate = true; } });
     if (this.amb) { const p = this.amb.pts.geometry.attributes.position; for (let i = 0; i < p.count; i++) { let y = p.getY(i) - (this.th.part === 'bubble' || this.th.part === 'firefly' ? -.01 : .012) * (.5 + this.amb.v[i]); if (y < 0) y = 18; if (y > 18) y = 0; p.setY(i, y); p.setX(i, p.getX(i) + Math.sin(t + i) * .006); } p.needsUpdate = true; }
     if (this.flames) this.flames.forEach((f, i) => { const k = 1 + Math.sin(t * 9 + i * 2) * .08 + Math.sin(t * 23 + i) * .05; f.scale.set(1.5 * k, 1.9 * k, 1); });
@@ -127,6 +127,13 @@ A.Scene = class {
   // pantalla: coordenadas de un punto 3D
   screenOf(v) { const p = v.clone().project(this.cam); const r = this.r.domElement.getBoundingClientRect(); return { x: (p.x + 1) / 2 * r.width + r.left, y: (1 - p.y) / 2 * r.height + r.top }; }
   monTop(i) { const m = this.mons[i]; return this.screenOf(new (T().Vector3)(m.spr.position.x, m.baseY + m.h * .9, m.spr.position.z)); }
+  // ángulo para que la figura 3D mire al rival (de frente, uno contra otro), girada apenas hacia la cámara para que se le vea la cara
+  faceTo(i) {
+    const me = this.P[i], op = this.P[1 - i], cp = this.home.pos;
+    const a = Math.atan2(op.x - me.x, op.z - me.z), c = Math.atan2(cp.x - me.x, cp.z - me.z);
+    let d = c - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+    return i === 0 ? a + Math.sign(d) * Math.min(Math.abs(d), .45) : a - Math.sign(d) * .5; // el rival se gira un poco más hacia el jugador para que se note que lo encara
+  }
   async setMon(i, c, opt = {}) {
     const TH = T(), old = this.mons[i];
     if (old) { this.s.remove(old.g); }
@@ -139,10 +146,10 @@ A.Scene = class {
       const mdl = glb.clone(true); mdl.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o._c0 = o.material.color.clone(); o.castShadow = true; } });
       const bx = new TH.Box3().setFromObject(mdl), sz = new TH.Vector3(), ct = new TH.Vector3(); bx.getSize(sz); bx.getCenter(ct);
       const k = 1 / (sz.y || 1); mdl.scale.setScalar(k); mdl.position.set(-ct.x * k, -bx.min.y * k, -ct.z * k);
-      const pv = new TH.Group(); pv.rotation.y = -Math.PI / 2; pv.add(mdl); spr = new TH.Group(); spr.add(pv); g.add(spr);
+      const pv = new TH.Group(); pv.rotation.y = -Math.PI / 2 - (glb.userData.yaw || 0); pv.add(mdl); spr = new TH.Group(); spr.add(pv); g.add(spr);
       const mats = []; mdl.traverse(o => { if (o.isMesh) mats.push(o); });
       let op = 1; spr.material = { get opacity() { return op; }, set opacity(v) { op = v; mats.forEach(o => { o.material.opacity = v; }); }, color: { setRGB: (r, gg, b) => mats.forEach(o => o.material.color.setRGB(o._c0.r * r, o._c0.g * gg, o._c0.b * b)) } };
-      w = h * Math.max(.6, Math.min(1.4, Math.max(sz.x, sz.z) / (sz.y || 1))); gl = { sx: h, sz: h, face: i === 0 ? .55 : -.55 };
+      w = h * Math.max(.6, Math.min(1.4, Math.max(sz.x, sz.z) / (sz.y || 1))); gl = { sx: h, sz: h, face: this.faceTo(i) };
       spr.scale.set(h, h, h);
     } else {
       const ar = tex ? tex.image.width / tex.image.height : 1; w = h * ar;

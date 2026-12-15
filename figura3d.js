@@ -27,11 +27,13 @@
   // modelos 3D reales (GLB) cuando existen: img/arena3d/{especie}{forma}.glb, listados en img/arena3d/lista.json
   let lista = null; const glbs = new Map();
   const listaP = () => lista || (lista = fetch('img/arena3d/lista.json').then(r => r.ok ? r.json() : []).then(a => new Set(a)).catch(() => new Set()));
+  // hacia dónde mira cada figura 3D (grados, + = hacia su derecha) cuando la vemos de frente; se corrige para que quede de cara
+  K.YAW = {"ajolo0":45,"alci0":45,"alci5":45,"alpi4":45,"anka0":-45,"anka1":-45,"aurora2":90,"baghi0":45,"baghi1":45,"baghi4":45,"fenni0":-45,"fenni1":-45,"fenni2":-60,"haetae5":45,"hoo0":60,"hoo1":45,"jagu4":30,"jagu5":45,"kangu1":30,"kangu2":45,"kirin5":75,"kiwi0":60,"komo0":60,"koral0":-45,"linci0":-45,"lundi0":75,"lundi1":75,"lundi2":75,"lundi3":75,"lundi4":75,"manti0":-45,"manti1":-45,"mayu0":-30,"mayu1":45,"mayu3":45,"mayu4":60,"nessi0":45,"nessi3":45,"pandi0":60,"pandi1":-60,"pegi3":-30,"pegi5":45,"quirqui0":-45,"quirqui1":-30,"quirqui2":-30,"quirqui3":-30,"quirqui4":-30,"rai3":30,"rino0":-30,"rino1":-30,"rino2":-30,"rino3":-30,"rino4":90,"takhi5":60,"vesu0":-30,"vesu1":-30,"vesu2":-30,"vesu3":-30,"vesu4":-45};
   K.glbFor = async (src) => {
     const m = /arena\/([a-z]+\d)\.webp/.exec(src || ''); const T = window.THREE; if (!m || !T || !T.GLTFLoader) return null;
     const set = await listaP(); if (!set.has(m[1])) return null;
     if (!glbs.has(m[1])) glbs.set(m[1], new Promise((res) => { const L = new T.GLTFLoader(); if (T.MeshoptDecoder) L.setMeshoptDecoder(T.MeshoptDecoder);
-      L.load('img/arena3d/' + m[1] + '.glb', g => res(g.scene), undefined, () => res(null)); }));
+      L.load('img/arena3d/' + m[1] + '.glb', g => { g.scene.userData.yaw = (K.YAW[m[1]] || 0) * Math.PI / 180; res(g.scene); }, undefined, () => res(null)); }));
     return glbs.get(m[1]);
   };
   const load = (src) => { if (cache.has(src)) return cache.get(src);
@@ -51,7 +53,7 @@
     const glb = await K.glbFor(img.currentSrc || img.src), grp = new T.Group(); sc.add(grp);
     if (glb) {
       const m = glb.clone(true), bx = new T.Box3().setFromObject(m), sz = new T.Vector3(), ct = new T.Vector3(); bx.getSize(sz); bx.getCenter(ct);
-      const k = 2 / Math.max(sz.x, sz.y, sz.z || 1e-3); m.position.set(-ct.x * k, -ct.y * k, -ct.z * k); m.scale.setScalar(k); const pv = new T.Group(); pv.rotation.y = -Math.PI / 2; pv.add(m); grp.add(pv);
+      const k = 2 / Math.max(sz.x, sz.y, sz.z || 1e-3); m.position.set(-ct.x * k, -ct.y * k, -ct.z * k); m.scale.setScalar(k); const pv = new T.Group(); pv.rotation.y = -Math.PI / 2 - (glb.userData.yaw || 0); pv.add(m); grp.add(pv);
       if (pic.classList.contains('leg')) m.traverse(o => { if (o.material && o.material.metalness !== undefined) { o.material = o.material.clone(); o.material.metalness = Math.max(o.material.metalness, .45); o.material.roughness = Math.min(o.material.roughness, .4); disp.push(o.material); } });
     } else {
       const tc = document.createElement('canvas'); tc.width = tc.height = 512; { const g2 = tc.getContext('2d'); for (const r of [12, 8, 5, 3, 1]) for (const [dx, dy] of [[r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, -r], [r, -r], [-r, r]]) g2.drawImage(im, dx, dy, 512, 512); g2.drawImage(im, 0, 0, 512, 512); } const tex = new T.CanvasTexture(tc); if (T.SRGBColorSpace) tex.colorSpace = T.SRGBColorSpace;

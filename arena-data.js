@@ -139,12 +139,18 @@ NEW.forEach(([id, t, from, b, pk, pn, forms], k) => {
 A.SEASON_SIZE = 50;
 // equilibrio: todas las especies tienen el mismo total de estadísticas (216); cambia solo el estilo
 A.SPECIES.forEach(s => { const b = s.base, t = b.hp + b.atk + b.def + b.spd; for (const k in b) b[k] = Math.round(b[k] * 216 / t * 10) / 10; });
-A.sp = (id) => A.SPECIES.find(s => s.id === id);
+// enemigos genéricos de las Hordas: no son coleccionables ni salen en el Kotodex, así no se revelan criaturas sin desbloquear
+A.MINIONS = [
+  ['brote', 'planta', 'Brote Zombi', [52, 50, 56, 58]], ['lodo', 'agua', 'Lodito', [62, 46, 62, 46]], ['hongo', 'espiritu', 'Hongo Sombra', [50, 58, 48, 60]],
+  ['chispa', 'fuego', 'Chispón', [48, 62, 46, 60]], ['roca', 'tierra', 'Rocalín', [60, 50, 66, 40]], ['zumbi', 'rayo', 'Zumbido', [46, 58, 44, 68]],
+  ['reybrote', 'planta', 'Rey Brote', [70, 62, 62, 40]]
+].map(([id, t, n, b]) => ({ id, t, minion: true, boss: id === 'reybrote', base: { hp: b[0], atk: b[1], def: b[2], spd: b[3] }, pk: 'atk', passive: ['Horda', 'Enemigo de las Hordas'], forms: [n, n, n, n, n, n] }));
+A.sp = (id) => A.SPECIES.find(s => s.id === id) || A.MINIONS.find(s => s.id === id);
 // movimientos que conoce según la forma
 A.movesFor = (c) => { const p = pools[A.sp(c.sp).t]; const n = [2, 3, 4, 5, 5, 5][c.f]; const ms = p.slice(0, n).map(m => m.id); if (c.dojo) ms.push(c.dojo); if (c.secret) ms.push(c.secret); return ms; };
 A.stats = (c) => { const s = A.sp(c.sp), k = A.FORM_MULT[c.f] * (1 + c.lv / 18); return { hp: Math.round(s.base.hp * 1.6 * k + 15), atk: Math.round(s.base.atk * k), def: Math.round(s.base.def * k), spd: Math.round(s.base.spd * k) }; };
 A.xpNext = (lv) => 20 + lv * 9;
-A.img = (c) => `img/arena/${c.sp}${c.f}.webp`;
+A.img = (c) => `img/arena/${c.sp}${A.MINIONS.some(m => m.id === c.sp) ? 0 : c.f}.webp`;
 A.imgOf = (sp, f) => `img/arena/${sp}${f}.webp`;
 A.kOf = (c) => A.FORM_MULT[c.f] * (1 + c.lv / 18);
 A.formFor = (lv) => { for (let f = 0; f < 6; f++) if (lv <= A.CAPS[f]) return f; return 5; };

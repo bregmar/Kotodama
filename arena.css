@@ -309,3 +309,5 @@ img.sil{filter:brightness(0) opacity(.55)!important}
 
 .ar-pic .fig3d{position:absolute;inset:0;width:100%!important;height:100%!important;pointer-events:none}
 .ar-pic.spin{position:relative}
+
+.ar-mv.lock{filter:none;opacity:1}.ar-mv.lock b{color:#0b0b14;text-shadow:0 0 6px rgba(120,90,255,.55);letter-spacing:.08em}.ar-mv.lock>div{background:linear-gradient(90deg,rgba(10,10,25,.9),rgba(40,30,80,.75));color:#cfc8ff;border-radius:10px;padding:8px 10px;flex:1}.ar-mv.lock b{color:#fff}.ar-mv.lock small{color:#b8b0ee}.ar-q{font-size:.72em;background:#2a2150;color:#d9d2ff;border-radius:6px;padding:1px 6px;margin-left:4px}.ar-lk{font-size:1.3em}.ar-sil{filter:brightness(.35) saturate(0)}
