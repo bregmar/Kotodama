@@ -149,7 +149,8 @@ A.imgOf = (sp, f) => `img/arena/${sp}${f}.webp`;
 A.kOf = (c) => A.FORM_MULT[c.f] * (1 + c.lv / 18);
 A.formFor = (lv) => { for (let f = 0; f < 6; f++) if (lv <= A.CAPS[f]) return f; return 5; };
 // rangos de movimiento por entrenamiento extra
-A.RANK_COST = [20, 45, 90, 150];   // minutos extra de práctica para rango II, III, IV y V
-A.RANKS = ['I', 'II', 'III', 'IV', 'V'];
-A.rankPow = (r) => [1, 1.15, 1.3, 1.45, 1.6][r || 0];
+// 10 rangos por poder; cada rango cuesta más minutos extra de práctica (entrenamiento en el dojo)
+A.RANK_COST = [15, 25, 40, 60, 85, 115, 150, 190, 240];
+A.RANKS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+A.rankPow = (r) => 1 + 0.08 * Math.min(9, r || 0);
 })();

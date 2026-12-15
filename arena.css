@@ -304,3 +304,8 @@ img.sil{filter:brightness(0) opacity(.55)!important}
 .ar-pic.spin img{transform-style:preserve-3d;backface-visibility:visible;will-change:transform;-webkit-user-drag:none;pointer-events:none}
 .ar-pic.spin:active{cursor:grabbing}
 .kdx-f[data-sp]{cursor:pointer}
+
+.ar-rkbar{display:inline-block;width:70px;height:7px;border-radius:5px;background:#0002;margin-left:6px;vertical-align:middle;overflow:hidden}.ar-rkbar i{display:block;height:100%;background:linear-gradient(90deg,#ffd45a,#ff8a3d)}
+
+.ar-pic .fig3d{position:absolute;inset:0;width:100%!important;height:100%!important;pointer-events:none}
+.ar-pic.spin{position:relative}

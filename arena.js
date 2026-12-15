@@ -36,11 +36,11 @@ const kdxHTML = (P) => {
 };
 // ---------- girar criaturas con el dedo (vuelta en 3D de la imagen) ----------
 const spinState = new WeakMap();
-const spinSet = (pic, deg) => { const img = pic.querySelector('img'); if (!img) return; const r = ((deg % 360) + 360) % 360; const back = r > 90 && r < 270;
+const spinSet = (pic, deg) => { if (pic._fig) { pic._fig.setRot(deg); return; } const img = pic.querySelector('img'); if (!img) return; const r = ((deg % 360) + 360) % 360; const back = r > 90 && r < 270;
   img.style.transform = `perspective(900px) rotateY(${deg}deg)`; img.style.filter = back ? 'brightness(.82) saturate(1.1)' : ''; const sh = pic.querySelector('.shine'); if (sh) sh.style.transform = img.style.transform; };
 const spinAnim = (pic, from, to, ms) => new Promise(res => { const t0 = performance.now(); const st = spinState.get(pic) || {}; st.anim = true; spinState.set(pic, st);
   const step = (t) => { const k = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - k, 3); st.deg = from + (to - from) * e; spinSet(pic, st.deg); if (k < 1 && st.anim) requestAnimationFrame(step); else { st.anim = false; res(); } }; requestAnimationFrame(step); });
-K.spinIntro = (root) => { $$('.ar-pic.spin', root).forEach(pic => { spinSet(pic, 0); setTimeout(() => spinAnim(pic, 0, 720, 1800), 350); }); };
+K.spinIntro = (root) => { $$('.ar-pic.spin', root).forEach(async pic => { spinSet(pic, 0); const f = K.figure3D ? await K.figure3D(pic).catch(() => null) : null; if (f) pic._fig = f; setTimeout(() => spinAnim(pic, 0, 720, 1800), 250); }); };
 if (!window.__spinBound) { window.__spinBound = true;
   document.addEventListener('pointerdown', (e) => { const pic = e.target.closest && e.target.closest('.ar-pic.spin'); if (!pic) return;
     const st = spinState.get(pic) || { deg: 0 }; st.anim = false; spinState.set(pic, st); let x0 = e.clientX, last = e.clientX, lt = performance.now(), v = 0; pic.setPointerCapture && pic.setPointerCapture(e.pointerId); e.preventDefault();
@@ -312,8 +312,8 @@ const creature = (P, uid) => {
       : `<p>Tu criatura llegó a su forma final. Ahora puede subir hasta el nivel 60.</p>`}
     </div>
     <div class="card"><h3>Ataques <small class="muted">· 🥋 ${dj.left} puntos de dojo</small></h3>
-      ${mv.map(id => { const m = A.MOVES[id], r = (c.ranks || {})[id] || 0, rc = A.RANK_COST[r]; return `<div class="ar-mv" style="--c:${m.t === 'neutro' ? '#d9a400' : TY[m.t].c}"><div><b>${esc(m.n)}</b> ${tyBadge(m.t)} <span class="ar-rk">${A.RANKS[r]}</span><br><small>${m.pow ? `Poder ${Math.round(m.pow * A.rankPow(r))}` : m.heal ? `Cura ${Math.round(m.heal * 100 * A.rankPow(r))}%` : 'Mejora'} · 💎 ${m.ki} Ki · Precisión ${m.acc}%${m.d ? ' · ' + esc(m.d) : ''}${m.st ? ` · ${m.st}% de ${A.STATUS[TY[m.t].status].e} ${A.STATUS[TY[m.t].status].n.toLowerCase()}` : ''}</small></div>
-        ${rc && !'sd'.includes(m.id[0]) ? `<button class="btn sm ghost" data-rank="${id}" ${dj.left >= rc ? '' : 'disabled'}>🥋 Rango ${A.RANKS[r + 1]} · ${rc} min</button>` : !'sd'.includes(m.id[0]) ? '<small class="muted">Rango máximo</small>' : ''}</div>`; }).join('')}
+      ${mv.map(id => { const m = A.MOVES[id], r = (c.ranks || {})[id] || 0, rc = A.RANK_COST[r]; return `<div class="ar-mv" style="--c:${m.t === 'neutro' ? '#d9a400' : TY[m.t].c}"><div><b>${esc(m.n)}</b> ${tyBadge(m.t)} <span class="ar-rk">${A.RANKS[r]}/X</span><span class="ar-rkbar"><i style="width:${(r + 1) * 10}%"></i></span><br><small>${m.pow ? `Poder ${Math.round(m.pow * A.rankPow(r))}` : m.heal ? `Cura ${Math.round(m.heal * 100 * A.rankPow(r))}%` : 'Mejora'} · 💎 ${m.ki} Ki · Precisión ${m.acc}%${m.d ? ' · ' + esc(m.d) : ''}${m.st ? ` · ${m.st}% de ${A.STATUS[TY[m.t].status].e} ${A.STATUS[TY[m.t].status].n.toLowerCase()}` : ''}</small></div>
+        ${rc ? `<button class="btn sm ghost" data-rank="${id}" ${dj.left >= rc ? '' : 'disabled'}>🥋 Rango ${A.RANKS[r + 1]} · ${rc} min</button>` : '<small class="muted">Rango máximo (X)</small>'}</div>`; }).join('')}
       ${nextMoves ? `<p class="small muted">Al evolucionar aprenderá: <b>${esc(nextMoves.n)}</b>${nextMoves.ki >= 7 ? ' (¡ataque definitivo!)' : ''}.</p>` : ''}
       <p class="small muted">🥋 Los puntos de dojo salen de los minutos extra que practicas después de cumplir tu plan del día.</p></div>
     <div class="card"><h3>🥋 Técnica de dojo</h3>${c.dojo ? `<p>Domina <b>${esc(A.MOVES[c.dojo].n)}</b> ${tyBadge(s.t)}.</p>` : `<p>Con <b>${A.DOJO_COST} minutos</b> de práctica extra aprende <b>${esc(A.DOJO[s.t].n)}</b> (poder ${A.DOJO[s.t].pow}, 💎${A.DOJO[s.t].ki}).</p><button class="btn sm" id="dj" ${dj.left >= A.DOJO_COST ? '' : 'disabled'}>🥋 Entrenar (${A.DOJO_COST} min)</button>`}</div>
@@ -324,6 +324,7 @@ const creature = (P, uid) => {
   const reopen = () => { ov.remove(); creature(P, uid); };
   $('#bk', ov).onclick = () => { ov.remove(); back(P); };
   const tr = $('#trn', ov); if (tr) tr.onclick = () => { const cost = A.trainCost(c.lv); if ((P.ess || 0) < cost) { K.toast(`Te faltan ${cost - (P.ess || 0)} ✨. ¡Haz una lección!`); return; } P.ess -= cost; c.lv++; c.xp = 0; K.save(P.id); sfx.levelup(); K.announce && K.announce('Level up!'); const st = $('.ar-stage', ov); if (st) { st.classList.add('trainfx'); } setTimeout(() => { ov.remove(); creature(P, uid); }, 900); };
+  K.spinIntro(ov);
   $('#rn', ov).onclick = () => { sfx.tap(); nameIt(P, uid, () => { ov.remove(); creature(P, uid); }); };
   $('#tm', ov).onclick = () => { sfx.tap(); if (a.team.includes(uid)) { if (a.team.length <= 1) { K.toast('Tu equipo necesita al menos una criatura'); return; } a.team = a.team.filter(x => x !== uid); } else if (a.team.length < 5) a.team.push(uid); K.save(P.id); reopen(); };
   const off = $('#off', ov); if (off) off.onclick = () => { ov.remove(); offer(P, uid); };
