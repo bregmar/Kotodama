@@ -651,7 +651,7 @@ const doFinisher = async (si, ok) => {
   msg(`${esc(me.name)} desata el <b>Golpe Final Kotodama</b>`);
   bt.classList.add('cine', 'fin'); const kj = document.createElement('div'); kj.className = 'ar-kanji'; kj.textContent = '言霊'; bt.appendChild(kj); K.announce && K.announce('Final strike!');
   await sleep(700);
-  if (SC.finisher) { setTimeout(() => bt.classList.add('wflash'), 3400); await SC.finisher(si, me.t); } else await SC.attack(si, me.t, 4);
+  if (SC.finisher && B.setup.kind !== 'villain') { setTimeout(() => bt.classList.add('wflash'), 3400); await SC.finisher(si, me.t); } else { await SC.attack(si, me.t, 4); if (B.setup.kind === 'villain') { await SC.hitMon(1 - si, true); await SC.camHome(500); } }
   const vd = B.setup.kind === 'villain' ? Math.min(op.hp, Math.round(B.setup.unit * A.RAID_FIN)) : 0;
   op.hp = vd ? op.hp - vd : 0; hud(); kj.remove(); bt.classList.remove('cine', 'fin', 'wflash');
   call('fin'); floatTxt(1 - si, vd ? '-' + Math.round(vd / B.setup.unit * 100) + ' ❤️' : 'K.O.', 'super'); if (vd) faceIn(1 - si, op, 'hurt', 1600); await sleep(1500);
