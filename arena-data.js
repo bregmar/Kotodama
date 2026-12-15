@@ -77,6 +77,66 @@ A.SPECIES = [
   { id: 'aurora', t: 'rayo', zone: 6, base: { hp: 56, atk: 62, def: 46, spd: 62 }, passive: ['Aurora', 'Los ataques del aliado pueden paralizar (10%)'],
     forms: ['Lumi', 'Lobaurora', 'Aurorlobo', 'Lobo Boreal', 'Fenrir Aurora', 'Aurora Eterna'] }
 ];
+// tipos de habilidad de banca de las 10 primeras
+const PK = { puri: 'heal', gobi: 'atk', seti: 'st:enraizado', rai: 'spd', quetzi: 'ki', drako: 'st:quemado', khepri: 'def', koral: 'enter', loto: 'calm', aurora: 'st:paralizado' };
+A.SPECIES.forEach(s => s.pk = PK[s.id]);
+const PASS = { heal: (n) => [n, 'El aliado activo se cura 4% cada turno'], atk: (n) => [n, 'El aliado activo pega 10% más fuerte'], spd: (n) => [n, 'El aliado activo es 10% más veloz'],
+  def: (n) => [n, 'El aliado activo resiste 10% más'], enter: (n) => [n, 'Al entrar, el aliado se cura 10%'], calm: (n) => [n, 'El aliado activo no puede ser maldito ni aturdido'], ki: (n) => [n, '+1 Ki al inicio de la pelea'],
+  'st:quemado': (n) => [n, 'Los ataques del aliado pueden quemar (10%)'], 'st:enraizado': (n) => [n, 'Los ataques del aliado pueden enraizar (10%)'], 'st:paralizado': (n) => [n, 'Los ataques del aliado pueden paralizar (10%)'],
+  'st:empapado': (n) => [n, 'Los ataques del aliado pueden empapar (10%)'], 'st:maldito': (n) => [n, 'Los ataques del aliado pueden maldecir (10%)'] };
+// temporada 1: una criatura por país del Camino (se gana al terminar cada unidad, en orden) y 2 guardianes de la Torre
+// [id, tipo, país, [vida, ataque, defensa, velocidad], habilidad, nombre de la habilidad, formas]
+const NEW = [
+  ['koi', 'agua', 'Japón', [56, 58, 48, 54], 'heal', 'Cascada', ['Koi', 'Koiri', 'Koigan', 'Koiryū', 'Ryūmon', 'Koi Celestial']],
+  ['haetae', 'tierra', 'Corea del Sur', [62, 50, 64, 40], 'def', 'Guardián', ['Hae', 'Haeti', 'Haetae', 'Haetaego', 'Guardián Haetae', 'Haetae de Jade']],
+  ['kirin', 'rayo', 'China', [52, 56, 46, 66], 'spd', 'Paso de nube', ['Lin', 'Linli', 'Qilin', 'Qilin Trueno', 'Qilin Imperial', 'Qilin Dorado']],
+  ['takhi', 'tierra', 'Mongolia', [54, 62, 46, 58], 'atk', 'Galope', ['Takhi', 'Takhito', 'Corcel Estepa', 'Takhirón', 'Khan Takhi', 'Takhi Eterno']],
+  ['nhai', 'planta', 'Vietnam', [58, 52, 54, 52], 'st:enraizado', 'Arrozal', ['Nhái', 'Nhaito', 'Rana Arrozal', 'Ranarroz', 'Rey Monzón', 'Nhái de Jade']],
+  ['naga', 'agua', 'Tailandia', [60, 54, 56, 46], 'enter', 'Río sagrado', ['Nagi', 'Nagito', 'Naga', 'Naga Real', 'Naga del Mekong', 'Naga Áureo']],
+  ['tarsi', 'espiritu', 'Filipinas', [52, 54, 50, 60], 'calm', 'Ojos de luna', ['Tarsi', 'Tarsito', 'Tarsiluz', 'Tarsombra', 'Ojo de Luna', 'Tarsi Estelar']],
+  ['ajolo', 'agua', 'México', [64, 48, 58, 46], 'heal', 'Regenerar', ['Ajolo', 'Ajolito', 'Axolotl', 'Axolotón', 'Xólotl', 'Ajolote Divino']],
+  ['alpi', 'tierra', 'Perú', [66, 46, 62, 42], 'def', 'Lana andina', ['Alpi', 'Alpaquita', 'Alpaca', 'Alpacón', 'Alpaca Inca', 'Alpaca de Oro']],
+  ['jagu', 'planta', 'Brasil', [52, 64, 46, 58], 'atk', 'Selva', ['Jagu', 'Jaguito', 'Jaguar Selva', 'Jaguarón', 'Rey Amazonas', 'Jaguar Esmeralda']],
+  ['quirqui', 'tierra', 'Argentina', [60, 50, 68, 38], 'enter', 'Caparazón', ['Pichi', 'Quirquincho', 'Armadillo', 'Armadurón', 'Coloso Pampa', 'Armadillo Titán']],
+  ['thundi', 'rayo', 'Estados Unidos', [52, 64, 44, 60], 'st:paralizado', 'Tormenta', ['Thundi', 'Thunderito', 'Ave Trueno', 'Tormentaro', 'Ave del Trueno', 'Thunder Eterno']],
+  ['alci', 'planta', 'Canadá', [64, 56, 56, 40], 'atk', 'Arce', ['Alci', 'Alcito', 'Alce Bosque', 'Alcerón', 'Rey Boreal', 'Alce de Arce']],
+  ['zunzu', 'rayo', 'Cuba', [46, 56, 42, 72], 'spd', 'Zumbido', ['Zunzu', 'Zunzunito', 'Colibrí', 'Colibrayo', 'Zunzún Real', 'Colibrí Prisma']],
+  ['nessi', 'agua', 'Reino Unido', [66, 52, 58, 40], 'enter', 'Lago profundo', ['Nessi', 'Nessito', 'Lagonés', 'Nessaurio', 'Guardián del Lago', 'Nessi Abismal']],
+  ['galo', 'fuego', 'Francia', [52, 60, 48, 56], 'st:quemado', 'Amanecer', ['Galo', 'Gallito', 'Gallo Galo', 'Gallorrey', 'Fénix Galo', 'Gallo Solar']],
+  ['vesu', 'fuego', 'Italia', [56, 64, 52, 44], 'atk', 'Volcán', ['Vesu', 'Vesuvito', 'Salamandra', 'Salamagma', 'Vesuvio', 'Salamandra Ígnea']],
+  ['linci', 'espiritu', 'España', [50, 60, 46, 60], 'st:maldito', 'Sombra lunar', ['Linci', 'Lincito', 'Lince', 'Lincerón', 'Lince Lunar', 'Lince de Plata']],
+  ['eulo', 'espiritu', 'Alemania', [56, 52, 56, 52], 'calm', 'Bosque Negro', ['Eulo', 'Euli', 'Búho Negro', 'Buhombra', 'Búho del Bosque', 'Búho Lunar']],
+  ['pegi', 'rayo', 'Grecia', [54, 58, 48, 60], 'ki', 'Olimpo', ['Pegi', 'Pegasito', 'Pegaso', 'Pegatrueno', 'Pegaso Olímpico', 'Pegaso Áureo']],
+  ['tuli', 'planta', 'Países Bajos', [60, 48, 58, 50], 'heal', 'Polen', ['Tuli', 'Tulito', 'Tulipán', 'Tulipardo', 'Molino Floral', 'Tulipán Arcoíris']],
+  ['basti', 'espiritu', 'Egipto', [58, 54, 60, 44], 'def', 'Arena sagrada', ['Basti', 'Bastito', 'Gato del Nilo', 'Esfingato', 'Esfinge', 'Esfinge Dorada']],
+  ['fenni', 'fuego', 'Marruecos', [48, 58, 44, 66], 'spd', 'Dunas', ['Fenni', 'Fennito', 'Fénec', 'Fenecario', 'Fénec del Sahara', 'Fénec Solar']],
+  ['duma', 'rayo', 'Kenia', [50, 62, 42, 66], 'st:paralizado', 'Sabana', ['Duma', 'Dumita', 'Guepardo', 'Guepardrayo', 'Duma Veloz', 'Guepardo Relámpago']],
+  ['twiga', 'planta', 'Tanzania', [66, 50, 54, 46], 'heal', 'Acacia', ['Twiga', 'Twiguita', 'Jirafa', 'Jirafón', 'Twiga del Kilimanjaro', 'Jirafa Celeste']],
+  ['rino', 'tierra', 'Sudáfrica', [62, 62, 58, 34], 'atk', 'Embestida', ['Rino', 'Rinito', 'Rinoceronte', 'Rinoroca', 'Rino Coloso', 'Rino Diamante']],
+  ['anka', 'fuego', 'Turquía', [54, 60, 46, 56], 'st:quemado', 'Ala de fuego', ['Anki', 'Ankito', 'Ave Anka', 'Ankafuego', 'Anka Real', 'Anka Esmeralda']],
+  ['ori', 'tierra', 'Jordania', [58, 56, 56, 46], 'def', 'Roca rosa', ['Ori', 'Orito', 'Órix', 'Órix de Petra', 'Guardián del Desierto', 'Órix de Rubí']],
+  ['kangu', 'tierra', 'Australia', [58, 60, 48, 50], 'atk', 'Salto', ['Kangu', 'Kanguito', 'Canguro', 'Canguroca', 'Rey del Outback', 'Canguro Solar']],
+  ['kiwi', 'planta', 'Nueva Zelanda', [56, 50, 56, 54], 'ki', 'Helecho', ['Kiwi', 'Kiwito', 'Kiwi Helecho', 'Kiwirón', 'Guardián Helecho', 'Kiwi Plateado']],
+  ['manti', 'agua', 'Fiyi', [56, 52, 52, 56], 'st:empapado', 'Marea', ['Manti', 'Mantito', 'Manta', 'Mantaraya', 'Manta Celeste', 'Manta de Coral']],
+  ['komo', 'fuego', 'Indonesia', [62, 62, 52, 40], 'atk', 'Isla de fuego', ['Komo', 'Komito', 'Komodo', 'Komodragón', 'Rey Komodo', 'Komodo Volcánico']],
+  ['pari', 'espiritu', 'Papúa Nueva Guinea', [52, 54, 48, 62], 'ki', 'Danza', ['Pari', 'Parito', 'Ave del Paraíso', 'Paradisa', 'Danza Paraíso', 'Ave Paraíso Prisma']],
+  ['baghi', 'fuego', 'India', [56, 64, 48, 52], 'atk', 'Rugido', ['Baghi', 'Baghito', 'Tigre de Bengala', 'Tigrefuego', 'Rey Bengala', 'Tigre Real Ígneo']],
+  ['pandi', 'planta', 'Nepal', [58, 52, 54, 52], 'heal', 'Bambú', ['Pandi', 'Pandito', 'Panda Rojo', 'Pandarce', 'Guardián del Himalaya', 'Panda Rojo Ancestral']],
+  ['mayu', 'espiritu', 'Sri Lanka', [54, 56, 50, 56], 'calm', 'Plumas', ['Mayu', 'Mayito', 'Pavo Real', 'Pavoluz', 'Mayura', 'Pavo Real Celeste']],
+  ['lundi', 'agua', 'Islandia', [54, 54, 52, 56], 'st:empapado', 'Mar helado', ['Lundi', 'Lundito', 'Frailecillo', 'Frailemar', 'Lundi del Hielo', 'Frailecillo Glaciar']],
+  ['trolli', 'tierra', 'Noruega', [70, 54, 62, 30], 'enter', 'Fiordo', ['Trolli', 'Trollito', 'Trol de Musgo', 'Trolroca', 'Trol de la Montaña', 'Trol Ancestral']],
+  ['hoo', 'fuego', 'Torre · piso 10', [58, 62, 50, 56], 'ki', 'Llama eterna', ['Hō', 'Hōchi', 'Ave Hōō', 'Hōōgami', 'Hōō Imperial', 'Hōō Eterno']],
+  ['levi', 'agua', 'Torre · piso 25', [66, 60, 58, 42], 'heal', 'Abismo', ['Levi', 'Levito', 'Leviatán', 'Leviathor', 'Señor del Mar', 'Leviatán Abisal']]
+];
+// solo entran al juego las que ya tienen sus 6 dibujos
+A.READY = new Set(['koi', 'haetae', 'kirin', 'takhi', 'nhai', 'naga']);
+NEW.forEach(([id, t, from, b, pk, pn, forms], k) => {
+  if (!A.READY.has(id)) return;
+  const sp = { id, t, from, base: { hp: b[0], atk: b[1], def: b[2], spd: b[3] }, pk, passive: PASS[pk](pn), forms };
+  if (k < 38) sp.unit = k; else sp.tower = k === 38 ? 10 : 25;
+  A.SPECIES.push(sp);
+});
+A.SEASON_SIZE = 50;
 // equilibrio: todas las especies tienen el mismo total de estadísticas (216); cambia solo el estilo
 A.SPECIES.forEach(s => { const b = s.base, t = b.hp + b.atk + b.def + b.spd; for (const k in b) b[k] = Math.round(b[k] * 216 / t * 10) / 10; });
 A.sp = (id) => A.SPECIES.find(s => s.id === id);
