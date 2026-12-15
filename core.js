@@ -207,7 +207,7 @@ K.alignLang = (o, lang) => { const c = JSON.parse(JSON.stringify(o)); if (c.lang
 const mergeCourse = (a, b) => {
   if (!a) return b; if (!b) return a;
   const [x, y] = (a.crs || 0) !== (b.crs || 0) ? ((a.crs || 0) > (b.crs || 0) ? [a, b] : [b, a]) : (a.node || 0) >= (b.node || 0) ? [a, b] : [b, a]; const m = JSON.parse(JSON.stringify(x));
-  m.placed = !!(x.placed || y.placed); if (m.placed) delete m.placeRun;
+  m.placed = (x.crs || 0) !== (y.crs || 0) ? !!x.placed : !!(x.placed || y.placed); if (m.placed) delete m.placeRun;
   if ((x.crs || 0) === (y.crs || 0)) { m.stars = m.stars || {}; for (const [k, v] of Object.entries(y.stars || {})) m.stars[k] = Math.max(m.stars[k] || 0, v); }
   m.srs = m.srs || {}; for (const [id, c] of Object.entries(y.srs || {})) if (!m.srs[id] || (c.s || 0) > (m.srs[id].s || 0)) m.srs[id] = c;
   if ((y.aiUnits || []).length > (m.aiUnits || []).length) m.aiUnits = y.aiUnits;
@@ -412,12 +412,14 @@ K.catalog = (lang) => {
   return (cache[lang] = { items, units, bands: L.bands, voice: L.voice, name: L.name });
 };
 // unidades generadas por IA (niveles infinitos) se agregan al catálogo del perfil
-K.RESETS = [{ id: 'mario2', lang: 'en', crs: 1, band: 4, level: 'B1' }];
+// crs sube cada vez que hay que corregir un avance: en el merge gana el crs mayor
+// mario2: B2 (crs 2 corrige un aparato que volvía a C2; conserva hasta el nodo 106). daniel: repite el examen de nivel nuevo
+K.RESETS = [{ id: 'mario2', lang: 'en', crs: 2, band: 4, node: 106, level: 'B1' }, { id: 'daniel', lang: 'en', crs: 1, exam: true }];
 K.applyResets = (P) => {
   if (!P) return false; let ch = false;
   for (const r of K.RESETS) {
     if (r.id !== P.id) continue;
-    const reset = (o) => { const idx = K.path(r.lang).findIndex(n => n.b === r.band); if (idx < 0) return; o.node = Math.min(o.node || 0, idx); for (const k of Object.keys(o.stars || {})) if (+k >= idx) delete o.stars[k]; o.level = r.level; o.aiUnits = []; o.placed = true; delete o.placeRun; o.crs = r.crs; ch = true; };
+    const reset = (o) => { if (r.exam) { o.node = 0; o.stars = {}; o.level = ''; o.aiUnits = []; o.placed = false; delete o.placeRun; o.crs = r.crs; ch = true; return; } const b0 = K.path(r.lang).findIndex(n => n.b === r.band); if (b0 < 0) return; const idx = r.node || b0; o.node = Math.min(o.node || 0, idx); for (const k of Object.keys(o.stars || {})) if (+k >= idx) delete o.stars[k]; o.level = r.level; o.aiUnits = []; o.placed = true; delete o.placeRun; o.crs = r.crs; ch = true; };
     if (P.lang === r.lang) { if ((P.crs || 0) < r.crs) reset(P); }
     else if (P.courses && P.courses[r.lang] && (P.courses[r.lang].crs || 0) < r.crs) reset(P.courses[r.lang]);
   }

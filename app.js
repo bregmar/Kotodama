@@ -894,7 +894,7 @@ const resizeImg = (file, size) => new Promise((res, rej) => {
 const renderPlacementIntro = (again) => {
   const P = K.cur(); const off = !P.kid;
   app.innerHTML = `<div class="res">${mascot('koma', 'wow', 170)}<h2>¡Hola, ${esc(P.name)}!</h2>
-    <p style="font-size:19px">Vamos a ver en qué nivel de <b>${LG(P).flag} ${LG(P).low}</b> estás con un examen corto. Las preguntas suben de dificultad hasta encontrar tu nivel ${LG(P).exam} (${esc(L(P).bands[0].label)} a ${esc(L(P).bands[L(P).bands.length - 1].label)}).</p>
+    <p style="font-size:19px">Vamos a ver en qué nivel de <b>${LG(P).flag} ${LG(P).low}</b> estás con un examen corto. Las preguntas suben de dificultad hasta encontrar tu nivel ${LG(P).exam} (${esc(L(P).bands[0].label)} a ${esc(L(P).bands[Math.min(K.PLACE_MAX, L(P).bands.length - 1)].label)}). Los niveles más altos se ganan con lecciones.</p>
     <p class="muted small">Si no sabes una respuesta, toca “No lo sé”. No pasa nada.</p>
     ${P.placeRun ? `<button class="btn wide" id="cont">Continuar examen (pregunta ${P.placeRun.qn + 1})</button>` : ''}<button class="btn ${P.placeRun ? 'ghost ' : ''}wide" id="go">${P.placeRun ? 'Empezar de nuevo' : 'Empezar examen'}</button><button class="btn ghost wide" id="zero">Empezar desde el principio</button>${again ? '<button class="btn ghost wide" id="back">Volver</button>' : ''}</div>`;
   $('#go').onclick = () => { delete P.placeRun; runPlacement(P); };
@@ -1063,7 +1063,7 @@ const confirmBox = (title, text, yes, fn) => {
 K.load();
 try { sfx.on = localStorage.getItem('kotodama_snd') !== '0'; } catch (e) { }
 document.addEventListener('pointerdown', () => { try { const a = new (window.AudioContext || window.webkitAudioContext)(); a.close(); } catch (e) { } }, { once: true });
-K.VER = 44;
+K.VER = 45;
 for (const id of Object.keys(K.state.profiles || {})) if (K.applyResets(K.state.profiles[id])) { K.state.profiles[id].t = Date.now(); K.save(id); }
 K.state.current = '';
 renderWho();
