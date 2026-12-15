@@ -203,6 +203,7 @@ K.renderArena = (P, ui) => {
     <div class="ar-essbar">✨ <b>${P.ess || 0}</b> Esencia <small>Se gana con cada lección y repaso bien hecho (sin límite). Úsala en la ficha de la criatura que quieras hacer más fuerte.</small></div>
     <h3 class="ar-h">Más batallas</h3>
     ${Object.keys(a.coll).length >= 5 ? `<button class="ar-big ar-tower" data-tower style="background-image:linear-gradient(90deg,#1b0f3add,#1b0f3a55),url(${A.bgUrl(7)})"><b>🗼 Torre del Desafío · Piso ${(a.tower || {}).floor || 1}</b><small>Contra la computadora: cada piso es más difícil. Récord: piso ${(a.tower || {}).best || 0}. Premio en Esencia ✨</small></button>` : `<div class="ar-big lock"><b>🔒 Torre del Desafío</b><small>Se abre cuando tengas 5 criaturas (tienes ${Object.keys(a.coll).length})</small></div>`}
+    <button class="ar-big" data-horde style="background-image:linear-gradient(90deg,#0d2f4add,#0d2f4a55),url(${A.bgUrl(5)})"><b>🌊 Hordas</b><small>Cada oleada trae más enemigos y más fuertes. ¿Cuántas aguantas? Récord: ${(a.horde || {}).best || 0} oleadas</small></button>
     <div class="grid2"><button class="ar-big" data-train style="background-image:linear-gradient(90deg,#2b1d58dd,#2b1d5866),url(${A.bgUrl(Math.min(6, z))})"><b>🌿 Criaturas salvajes</b><small>Batalla de entrenamiento a tu nivel</small></button>
     <button class="ar-big" data-solo style="background-image:linear-gradient(90deg,#1d3a2edd,#1d3a2e66),url(${A.bgUrl(3)})"><b>🥊 Uno contra uno</b><small>Elige una criatura y pelea contra la compu o alguien de tu familia</small></button>
     <button class="ar-big" data-duels style="background-image:linear-gradient(90deg,#3a1d1ddd,#3a1d1d66),url(${A.bgUrl(7)})"><b>⚔️ Duelo familiar</b><small>${others.length ? 'Reta al equipo de alguien de tu familia' : 'Cuando otra persona tenga equipo, podrás retarla'}</small></button></div>
@@ -214,6 +215,7 @@ K.renderArena = (P, ui) => {
   $('[data-kdx]').onclick = () => { sfx.tap(); kotodex(P); };
   $$('[data-fight]').forEach(b => b.onclick = () => { const [r, t] = b.dataset.fight.split('-').map(Number); startBattle(P, trainerSetup(r, t)); });
   $('[data-train]').onclick = () => startBattle(P, wildSetup(P));
+  $('[data-horde]').onclick = () => startBattle(P, hordeSetup());
   const tw = $('[data-tower]'); if (tw) tw.onclick = () => startBattle(P, towerSetup(P));
   $('[data-solo]').onclick = () => { sfx.tap(); soloPick(P, others); };
   $('[data-duels]').onclick = () => { if (!others.length) { K.toast('Todavía nadie más tiene equipo'); return; } duelPick(P, others); };
@@ -233,6 +235,7 @@ const help = () => {
   <p>🛡️ <b>Banca</b>: las criaturas que esperan en tu equipo dan su habilidad pasiva a la que pelea.</p>
   <p>🥋 <b>Dojo</b>: cada minuto extra de práctica, después de cumplir tu plan del día, da 1 punto para subir el rango de un ataque.</p>
   <p>⚡ <b>Energía</b>: 3 batallas al día, +3 por cada lección bien hecha.</p>
+  <p>🌊 <b>Hordas</b>: oleadas cada vez más grandes y fuertes. Tu equipo solo recupera un poco de vida entre oleadas. Gana XP y Esencia por cada oleada; tu récord aparece en Ranking.</p>
   <button class="btn" id="ok">¡Entendido!</button></div>`);
   $('#ok', ov).onclick = () => ov.remove();
 };
@@ -388,6 +391,21 @@ const wildSetup = (P) => {
   const n = 1 + Math.floor(rnd() * Math.min(3, a.team.length)); const team = [];
   for (let k = 0; k < n; k++) team.push(foe(A.SPECIES[Math.floor(rnd() * A.SPECIES.length)].id, Math.max(3, avg - 1 + Math.floor(rnd() * 3))));
   return { kind: 'wild', theme: Math.min(6, A.zonesDone(P)), foeName: 'Criaturas salvajes', foeEmoji: '🌿', team, ai: 0 };
+};
+// Hordas: oleadas cada vez más grandes y fuertes; tu equipo no se cura del todo entre oleadas
+const hordeFoes = (n) => { seed = 7001 + n * 53 + (Date.now() % 997); const size = Math.min(8, 1 + Math.floor((n + 1) / 2)), lv = Math.min(80, 2 + Math.round(n * 2.2));
+  const team = []; for (let k = 0; k < size; k++) team.push(foe(A.SPECIES[Math.floor(rnd() * A.SPECIES.length)].id, Math.max(2, lv - Math.floor(rnd() * 3)))); return team; };
+const hordeSetup = () => ({ kind: 'horde', wave: 1, theme: 5, foeName: 'Horda · Oleada 1', foeEmoji: '🌊', team: hordeFoes(1), ai: 1 });
+const nextWave = async () => {
+  const st = B.setup, foes = B.sides[1].mons; B.hKO = (B.hKO || 0) + foes.length; B.hXP = (B.hXP || 0) + foes.reduce((x, m) => x + 10 + m.c.lv * 4, 0);
+  B.wave = (B.wave || 1) + 1; call('win'); if (sfx.fanfare) sfx.fanfare();
+  const S = B.sides[0]; S.mons.forEach(m => { if (m.hp > 0) m.hp = Math.min(m.max, m.hp + Math.round(m.max * .2)); }); S.ki = Math.max(S.ki, 5); hud();
+  const nf = hordeFoes(B.wave);
+  const o = overlay(`<div class="modal center ar-wave"><div style="font-size:54px">🌊</div><h2>¡Oleada ${B.wave - 1} superada!</h2><p class="muted">Llevas <b>${B.hKO}</b> enemigos vencidos. Tu equipo recupera un poco de vida.</p><p><b>Oleada ${B.wave}</b>: llegan ${nf.length} enemigos de nivel ${Math.max(2, nf[0].lv - 2)} a ${Math.max(...nf.map(c => c.lv))}</p><button class="btn" id="go">¡A pelear!</button></div>`);
+  await new Promise(r => { $('#go', o).onclick = () => { o.remove(); r(); }; });
+  st.foeName = 'Horda · Oleada ' + B.wave; B.sides[1].name = st.foeName;
+  B.sides[1].mons = nf.map((c, k) => mk(c, 'h' + B.wave + '-' + k)); B.sides[1].act = 0; B.sides[1].ki = 3 + Math.min(4, Math.floor(B.wave / 4)); B.sides[1].finCalled = false; B.sides[0].finCalled = false;
+  msg(`🌊 ¡Llega la oleada ${B.wave}!`); await SC.setMon(1, B.sides[1].mons[0].c); B.sides[1].mons[0].seen = true; hud();
 };
 // 1 contra 1: una sola criatura por lado
 const pickOne = (title, Q, then, back) => {
@@ -619,7 +637,7 @@ const checkFaints = async () => {
     if (m.hp > 0 || m.koDone) continue;
     m.koDone = true; msg(`${esc(m.name)} ya no puede pelear`); await SC.faint(si); await sleep(300);
     const alive = S.mons.map((x, k) => x.hp > 0 ? k : -1).filter(k => k >= 0);
-    if (!alive.length) { await endBattle(si === 1); return true; }
+    if (!alive.length) { if (si === 1 && B.setup.kind === 'horde') { await nextWave(); B.sides[1].replaced = true; continue; } await endBattle(si === 1); return true; }
     call('ko'); await sleep(500);
     let to; if (si === 0 || B.setup.hot) to = await pickReplacement(si); else { const pm = act(B.sides[0]); to = alive.sort((x, y) => A.mult(S.mons[y].t, pm.t) - A.mult(S.mons[x].t, pm.t) || S.mons[y].c.lv - S.mons[x].c.lv)[0]; }
     S.act = to; S.mons[to].seen = true; S.replaced = true;
@@ -663,6 +681,10 @@ const endBattle = async (win, fled) => {
   const foes = B.sides[1].mons;
   let xp = Math.round(foes.reduce((s, m) => s + 10 + m.c.lv * 4, 0) * (setup.boss ? 1.5 : 1) * (setup.kind === 'duel' ? .6 : 1));
   if (!win) xp = fled ? 0 : Math.round(xp * .25);
+  let hordeInfo = null;
+  if (setup.kind === 'horde') { const waves = (B.wave || 1) - 1, ko = (B.hKO || 0) + foes.filter(m => m.hp <= 0).length; xp = Math.round((B.hXP || 0) * .5); const h = a.horde = a.horde || { best: 0, ko: 0 };
+    const rec = waves > h.best || (waves === h.best && ko > (h.ko || 0)); if (rec) { h.best = waves; h.ko = ko; } h.last = K.today(); h.runs = (h.runs || 0) + 1;
+    hordeInfo = { waves, ko, rec, ess: waves ? K.essGain(P, waves * 6) : 0 }; }
   const key = setup.kind === 'trainer' ? setup.r + '-' + setup.t : null;
   const first = win && key && !a.beaten[key]; if (first) xp = Math.round(xp * 1.25);
   const res = B.sides[0].mons.filter(m => m.seen).map(m => { const c = a.coll[m.uid]; if (!c) return null; const lv0 = c.lv; const g = gainXP(c, xp); return { c, lv0, ...g }; }).filter(Boolean);
@@ -671,11 +693,12 @@ const endBattle = async (win, fled) => {
   if (win) { a.wins++; if (key) a.beaten[key] = a.beaten[key] || K.today(); if (setup.boss) a.badges[setup.r] = a.badges[setup.r] || K.today(); }
   K.save(P.id); K.inLesson = false;
   if (!fled) { const winner = B.sides[win ? 0 : 1]; call(setup.hot ? 'win' : win ? (B.sides[0].mons.every(m => m.hp > 0) ? 'perfect' : 'win') : 'lose'); await sleep(1500); if (win || setup.hot) sfx.fanfare(); else sfx.wrong(); B.finWin = winner.finished; }
-  const o = overlay(`<div class="ar-res ${win ? 'win' : 'lose'}"><h1>${setup.hot && !fled ? (win ? '¡Gana ' + esc(P.name) + '!' : '¡Gana ' + esc(setup.foeName) + '!') : win ? '¡Victoria!' : fled ? 'Te retiraste' : 'Derrota'}</h1>
+  const o = overlay(`<div class="ar-res ${win || setup.kind === 'horde' ? 'win' : 'lose'}"><h1>${setup.kind === 'horde' ? '¡Fin de la horda!' : setup.hot && !fled ? (win ? '¡Gana ' + esc(P.name) + '!' : '¡Gana ' + esc(setup.foeName) + '!') : win ? '¡Victoria!' : fled ? 'Te retiraste' : 'Derrota'}</h1>
+    ${hordeInfo ? `<p class="ar-finok">🌊 Superaste <b>${hordeInfo.waves}</b> ${hordeInfo.waves === 1 ? 'oleada' : 'oleadas'} · ${hordeInfo.ko} enemigos vencidos${hordeInfo.rec && hordeInfo.waves ? ' · <b>¡Nuevo récord!</b>' : ''}${hordeInfo.ess ? ` · +${hordeInfo.ess} ✨` : ''}</p><p class="small">Sube de nivel a tus criaturas para llegar más lejos. Compara tu récord en Ranking.</p>` : ''}
     ${towerPrize ? `<p class="ar-finok">🗼 ¡Piso ${setup.floor} superado! +${towerPrize} ✨ Esencia</p>` : ''}
     ${B.finWin ? '<p class="ar-finok">⚡ ¡Con Golpe Final Kotodama!</p>' : ''}
     ${win && setup.boss && first ? `<div class="ar-badge">🏅</div><p><b>¡Ganaste la medalla de ${esc(REGIONS[setup.r])}!</b></p>` : ''}
-    ${!win && !fled ? '<p>¡No te rindas! Entrena, evoluciona y prueba con tipos que ganen a los de tu rival.</p>' : ''}
+    ${!win && !fled && setup.kind !== 'horde' ? '<p>¡No te rindas! Entrena, evoluciona y prueba con tipos que ganen a los de tu rival.</p>' : ''}
     <div class="ar-xp">${res.map(r => `<div>${imgTag(r.c)}<b>${esc(nameOf(r.c))}</b><small>${xp ? '+' + xp + ' XP' : 'Sin XP'}${r.up ? ` · <span class="up">¡Nivel ${r.c.lv}!</span>` : ''}${r.capped && r.c.f < 5 ? '<br><span class="cap">Nivel máximo: ¡evoluciona con goshuin!</span>' : ''}</small></div>`).join('')}</div>
     <button class="btn" id="ok">Continuar</button></div>`, 'dark');
   if (res.some(r => r.up)) setTimeout(() => sfx.levelup(), 700);
