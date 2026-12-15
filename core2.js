@@ -69,6 +69,41 @@ K.refreshEarn = (P) => {
 K.azureReady = () => { const s = K.state.settings; return !!(s.azKey && s.azRegion) && !inArtifact(); };
 let sdkP = null;
 K.loadAzure = () => sdkP || (sdkP = new Promise((res, rej) => { if (window.SpeechSDK) return res(window.SpeechSDK); const s = document.createElement('script'); s.src = 'vendor/speech.sdk.js'; s.onload = () => res(window.SpeechSDK); s.onerror = () => { sdkP = null; rej({ code: 'sdk' }); }; document.head.appendChild(s); }));
+
+// ---------- voces naturales de Azure (misma clave que la pronunciación) ----------
+const AZV = { 'en-US': ['en-US-AvaNeural', 'en-US-AnaNeural'], 'en-GB': ['en-GB-SoniaNeural'], 'en-AU': ['en-AU-NatashaNeural'], 'en-NZ': ['en-NZ-MollyNeural'],
+  'ja-JP': ['ja-JP-NanamiNeural'], 'es-MX': ['es-MX-DaliaNeural'], 'es-ES': ['es-ES-ElviraNeural'], 'es-AR': ['es-AR-ElenaNeural'], 'es': ['es-MX-DaliaNeural'],
+  'ko-KR': ['ko-KR-SunHiNeural'], 'zh-CN': ['zh-CN-XiaoxiaoNeural'], 'vi-VN': ['vi-VN-HoaiMyNeural'], 'th-TH': ['th-TH-PremwadeeNeural'], 'pt-BR': ['pt-BR-FranciscaNeural'],
+  'fr-FR': ['fr-FR-DeniseNeural'], 'fr-CA': ['fr-CA-SylvieNeural'], 'it-IT': ['it-IT-ElsaNeural'], 'de-DE': ['de-DE-KatjaNeural'], 'el-GR': ['el-GR-AthinaNeural'], 'nl-NL': ['nl-NL-ColetteNeural'],
+  'ar-EG': ['ar-EG-SalmaNeural'], 'ar-SA': ['ar-SA-ZariyahNeural'], 'tr-TR': ['tr-TR-EmelNeural'], 'id-ID': ['id-ID-GadisNeural'], 'hi-IN': ['hi-IN-SwaraNeural'], 'is-IS': ['is-IS-GudrunNeural'], 'nb-NO': ['nb-NO-PernilleNeural'] };
+const azCache = new Map(); let azPlayer = null;
+const silentWav = () => { const n = 800, b = new DataView(new ArrayBuffer(44 + n)); const w = (o, s) => [...s].forEach((ch, k) => b.setUint8(o + k, ch.charCodeAt(0)));
+  w(0, 'RIFF'); b.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, 8000, true); b.setUint32(28, 8000, true); b.setUint16(32, 1, true); b.setUint16(34, 8, true); w(36, 'data'); b.setUint32(40, n, true);
+  for (let k = 0; k < n; k++) b.setUint8(44 + k, 128); return URL.createObjectURL(new Blob([b.buffer], { type: 'audio/wav' })); };
+const player = () => { if (!azPlayer) { azPlayer = new Audio(); azPlayer.setAttribute('playsinline', ''); } return azPlayer; };
+// iOS: el reproductor se "desbloquea" con el primer toque y luego puede sonar después de esperar a Azure
+document.addEventListener('pointerdown', function unlock() { const a = player(); a.src = silentWav(); a.play().catch(() => { }); document.removeEventListener('pointerdown', unlock, true); }, true);
+K.azSpeak = async (text, lang, slow, kid) => {
+  const s = K.state.settings; const L = AZV[lang] ? lang : (AZV[lang.slice(0, 2)] ? lang.slice(0, 2) : null); if (!L || !text) return false;
+  const voice = (kid && AZV[L][1]) || AZV[L][0]; const rate = slow ? '-30%' : kid ? '-8%' : '0%';
+  const key = voice + rate + text; let url = azCache.get(key);
+  if (!url) {
+    const SDK = await K.loadAzure();
+    const cfg = SDK.SpeechConfig.fromSubscription(s.azKey, s.azRegion);
+    cfg.speechSynthesisOutputFormat = SDK.SpeechSynthesisOutputFormat.Audio24Khz48KBitRateMonoMp3;
+    const x = (t) => t.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
+    const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${voice.slice(0, 5)}"><voice name="${voice}"><prosody rate="${rate}">${x(text)}</prosody></voice></speak>`;
+    const syn = new SDK.SpeechSynthesizer(cfg, null);
+    const data = await new Promise((res, rej) => syn.speakSsmlAsync(ssml, r => { syn.close(); r && r.audioData && r.audioData.byteLength ? res(r.audioData) : rej(r && r.errorDetails); }, e => { syn.close(); rej(e); }));
+    url = URL.createObjectURL(new Blob([data], { type: 'audio/mpeg' }));
+    if (azCache.size > 300) { const [k0, u0] = azCache.entries().next().value; URL.revokeObjectURL(u0); azCache.delete(k0); }
+    azCache.set(key, url);
+  }
+  try { speechSynthesis.cancel(); } catch (e) { }
+  const a = player(); a.pause(); a.src = url;
+  await new Promise((res) => { a.onended = res; a.onerror = res; a.play().catch(res); setTimeout(res, 20000); });
+  return true;
+};
 let micStream = null;
 K.assess = async (lang, ref) => {
   const SDK = await K.loadAzure(); const s = K.state.settings;

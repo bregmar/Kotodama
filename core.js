@@ -91,6 +91,7 @@ K.speak = async (text, lang, slow) => {
   if (K.cap.tts && st.voice !== 'device') {
     try { await K.cap.tts.speak(text, { language: lang.slice(0, 2), rate: Math.max(.7, rate), voice: lang.startsWith('ja') ? 'airy' : 'buttery' }); return; } catch (e) { if (e && e.code === 'not_granted') K.cap.tts = null; }
   }
+  if (K.azureReady && K.azureReady() && st.voice !== 'device' && !(K.azOff > Date.now())) { try { if (await K.azSpeak(text, lang, slow, P && P.kid)) return; } catch (e) { K.azOff = Date.now() + 120000; console.warn('azure tts', e); } }
   if (!('speechSynthesis' in window)) return;
   return new Promise(res => {
     try {
