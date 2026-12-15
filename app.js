@@ -69,7 +69,7 @@ const renderWho = () => {
   </div>`;
   const lk = $('#lnk'); if (lk) lk.onclick = () => linkDevice('');
   const enter = (id) => { S.current = id; K.save(); const P = K.cur(); K.rollDay(P); if (!P.placed) renderPlacementIntro(); else { tab = 'path'; renderHome(); } };
-  $$('[data-who]').forEach(b => b.onclick = () => { sfx.tap(); const P = S.profiles[b.dataset.who]; if (P.pin) askPin(() => enter(P.id), { title: `Hola, ${P.name}`, sub: 'Escribe tu clave secreta de 4 números', ok: (v) => v === P.pin || v === K.state.settings.pin }); else enter(P.id); });
+  $$('[data-who]').forEach(b => b.onclick = () => { sfx.tap(); K.micAsk && K.micAsk(); const P = S.profiles[b.dataset.who]; if (P.pin) askPin(() => enter(P.id), { title: `Hola, ${P.name}`, sub: 'Escribe tu clave secreta de 4 números', ok: (v) => v === P.pin || v === K.state.settings.pin }); else enter(P.id); });
   $('[data-act=parents]').onclick = () => askPin(renderParents);
 };
 

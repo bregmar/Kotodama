@@ -138,6 +138,9 @@ const micStreamGet = async () => {
   try { mstream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); } catch (e) { throw { code: 'not-allowed' }; }
   return mstream;
 };
+// pide el permiso del micrófono al entrar (con el toque del jugador) y lo suelta enseguida, para que luego no pregunte en plena lección
+K.micAsk = () => { if (K.micAsked || K.inArtifact() || !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return; K.micAsked = true; K.micPrime();
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(s => setTimeout(() => s.getTracks().forEach(t => t.stop()), 300)).catch(() => { K.micAsked = false; }); };
 K.capStop = () => { K._capStop = true; };
 // manda audio PCM 16 kHz al "push" hasta que la persona termine de hablar; devuelve true si hubo voz
 // iOS a veces entrega el micrófono "muerto" (contexto de audio interrumpido o pista en silencio digital tras
