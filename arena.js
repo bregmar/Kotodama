@@ -166,11 +166,16 @@ K.animUnlock = () => {
   const card = document.querySelector('.nu.got'); if (card) setTimeout(() => { card.classList.add('boom'); sfx.fanfare(); K.announce && K.announce('New creature unlocked!'); }, 1900);
   const e = document.querySelector('[data-ess]'); if (e) { const tot = +e.dataset.ess; let v = 0; setTimeout(() => { const t = setInterval(() => { v = Math.min(tot, v + Math.ceil(tot / 20)); e.textContent = v; if (v >= tot) clearInterval(t); }, 45); }, 1200); }
 };
+// rivales: solo criaturas que este jugador ya desbloqueó, más los enemigos genéricos, para no revelar criaturas que aún no conoce
+const rivalPool = (P) => { const a = A.st(P), mine = [...new Set(Object.values(a.coll || {}).map(c => c.sp))].filter(id => A.SPECIES.some(s => s.id === id)); return mine.concat(A.MINIONS.filter(m => !m.boss).map(m => m.id)); };
+// y nunca en una forma que el jugador aún no ha visto
+const capForms = (P, team) => { const a = A.st(P), mx = {}; Object.values(a.coll || {}).forEach(c => { mx[c.sp] = Math.max(mx[c.sp] ?? 0, c.f); }); team.forEach(c => { if (mx[c.sp] !== undefined) { c.f = Math.min(c.f, mx[c.sp]); } }); return team; };
+const rivalSp = (P) => { const p = rivalPool(P); return p[Math.floor(rnd() * p.length)]; };
 const towerSetup = (P) => {
   const a = A.st(P), tw = a.tower = a.tower || { floor: 1, best: 0 }, f = tw.floor; seed = 4243 + f * 97;
   const boss = f % 5 === 0, size = Math.min(5, 2 + Math.floor(f / 3)), lv = Math.min(70, 6 + f * 3 + (boss ? 4 : 0));
-  const team = []; for (let k = 0; k < size; k++) team.push(foe(A.SPECIES[Math.floor(rnd() * A.SPECIES.length)].id, Math.max(3, lv - (size - 1 - k))));
-  return { kind: 'tower', floor: f, boss, theme: f % 8, foeName: `Torre · Piso ${f}${boss ? ' 👑' : ''}`, foeEmoji: '🗼', team, ai: f >= 8 || boss ? 2 : 1 };
+  const team = []; for (let k = 0; k < size; k++) team.push(foe(rivalSp(P), Math.max(3, lv - (size - 1 - k))));
+  capForms(P, team); return { kind: 'tower', floor: f, boss, theme: f % 8, foeName: `Torre · Piso ${f}${boss ? ' 👑' : ''}`, foeEmoji: '🗼', team, ai: f >= 8 || boss ? 2 : 1 };
 };
 
 // ---------- pantalla principal de la arena ----------
@@ -213,7 +218,7 @@ K.renderArena = (P, ui) => {
   $$('[data-coll]').forEach(b => b.onclick = () => { sfx.tap(); collection(P); });
   $('[data-help]').onclick = () => help();
   $('[data-kdx]').onclick = () => { sfx.tap(); kotodex(P); };
-  $$('[data-fight]').forEach(b => b.onclick = () => { const [r, t] = b.dataset.fight.split('-').map(Number); startBattle(P, trainerSetup(r, t)); });
+  $$('[data-fight]').forEach(b => b.onclick = () => { const [r, t] = b.dataset.fight.split('-').map(Number); startBattle(P, trainerSetup(r, t, P)); });
   $('[data-train]').onclick = () => startBattle(P, wildSetup(P));
   $('[data-horde]').onclick = () => startBattle(P, hordeSetup());
   const tw = $('[data-tower]'); if (tw) tw.onclick = () => startBattle(P, towerSetup(P));
@@ -375,22 +380,22 @@ const evolve = async (P, uid) => {
 // ---------- rivales ----------
 let seed = 1; const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 const foe = (sp, lv) => { const c = { sp, f: A.formFor(lv), lv, xp: 0, ranks: {} }; if (lv >= 30 && rnd() < .3) c.secret = ['s_exam', 's_talk', 's_ach'][Math.floor(rnd() * 3)]; return c; };
-const trainerSetup = (r, t) => {
+const trainerSetup = (r, t, P) => {
   seed = 977 + r * 131 + t * 17;
   const boss = t === 4, lv = boss ? 12 + r * 8 : 4 + r * 8 + t * 2;
   const size = boss ? Math.min(5, 3 + r) : Math.min(5, 1 + Math.floor((t + r * 2) / 2));
   const home = A.SPECIES.find(s => s.zone === r);
-  const pool = A.SPECIES.map(s => s.id);
-  const team = []; for (let k = 0; k < size; k++) { const sp = (boss && k === size - 1 && home) ? home.id : pool[Math.floor(rnd() * pool.length)]; team.push(foe(sp, Math.max(3, lv - (size - 1 - k)))); }
+  const pool = rivalPool(P);
+  const team = []; for (let k = 0; k < size; k++) { const sp = (boss && k === size - 1 && home && owns(P, home.id)) ? home.id : pool[Math.floor(rnd() * pool.length)]; team.push(foe(sp, Math.max(3, lv - (size - 1 - k)))); }
   const [n, e] = TRAINERS[r][t];
-  return { kind: 'trainer', r, t, boss, theme: r, foeName: n, foeEmoji: e, team, ai: boss ? 2 : t >= 2 ? 1 : 0 };
+  capForms(P, team); return { kind: 'trainer', r, t, boss, theme: r, foeName: n, foeEmoji: e, team, ai: boss ? 2 : t >= 2 ? 1 : 0 };
 };
 const wildSetup = (P) => {
   const a = A.st(P); seed = (Date.now() % 100000) + 7;
   const lvs = a.team.map(u => a.coll[u]).filter(Boolean).map(c => c.lv); const avg = Math.round(lvs.reduce((x, y) => x + y, 0) / Math.max(1, lvs.length));
   const n = 1 + Math.floor(rnd() * Math.min(3, a.team.length)); const team = [];
-  for (let k = 0; k < n; k++) team.push(foe(A.SPECIES[Math.floor(rnd() * A.SPECIES.length)].id, Math.max(3, avg - 1 + Math.floor(rnd() * 3))));
-  return { kind: 'wild', theme: Math.min(6, A.zonesDone(P)), foeName: 'Criaturas salvajes', foeEmoji: '🌿', team, ai: 0 };
+  for (let k = 0; k < n; k++) team.push(foe(rivalSp(P), Math.max(3, avg - 1 + Math.floor(rnd() * 3))));
+  capForms(P, team); return { kind: 'wild', theme: Math.min(6, A.zonesDone(P)), foeName: 'Criaturas salvajes', foeEmoji: '🌿', team, ai: 0 };
 };
 // Hordas: oleadas cada vez más grandes y fuertes; tu equipo no se cura del todo entre oleadas
 const hordeFoes = (n) => { seed = 7001 + n * 53 + (Date.now() % 997); const size = Math.min(8, 1 + Math.floor((n + 1) / 2)), lv = Math.min(80, 2 + Math.round(n * 2.2));
@@ -427,7 +432,7 @@ const soloPick = (P, others) => {
       ${others.map(id => { const O = K.state.profiles[id]; return `<div class="ar-duel"><b>${esc(O.name)}</b><div class="grid2"><button class="btn sm" data-hot="${id}">🤝 Juntos en este aparato</button><button class="btn sm ghost" data-o="${id}">🤖 La compu maneja su criatura</button></div></div>`; }).join('')}
       <button class="btn ghost" id="x">Cancelar</button></div>`);
     $('#x', ov).onclick = () => ov.remove();
-    $('#pc', ov).onclick = () => { ov.remove(); seed = (Date.now() % 100000) + 11; const sp = A.SPECIES[Math.floor(rnd() * A.SPECIES.length)].id; const f = foe(sp, c.lv); f.f = Math.min(5, c.f);
+    $('#pc', ov).onclick = () => { ov.remove(); seed = (Date.now() % 100000) + 11; const sp = rivalSp(P); const f = foe(sp, c.lv); f.f = Math.min(5, c.f); capForms(P, [f]);
       startBattle(P, { kind: 'wild', solo: true, mine: [mine], theme: Math.floor(rnd() * 7), foeName: 'La computadora', foeEmoji: '🤖', team: [f], ai: 1 }); };
     $$('[data-o]', ov).forEach(b => b.onclick = () => { ov.remove(); const O = K.state.profiles[b.dataset.o];
       pickOne(`Criatura de ${O.name}`, O, (u) => startBattle(P, { kind: 'duel', solo: true, mine: [mine], theme: 7, foeName: O.name, foeEmoji: '🏠', team: [JSON.parse(JSON.stringify(O.arena.coll[u]))], ai: 1, oid: O.id }), () => soloPick(P, others)); });
