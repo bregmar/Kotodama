@@ -140,24 +140,40 @@ const micStreamGet = async () => {
 };
 K.capStop = () => { K._capStop = true; };
 // manda audio PCM 16 kHz al "push" hasta que la persona termine de hablar; devuelve true si hubo voz
-K.capture = async (push, onLevel, hold) => {
+// iOS a veces entrega el micrófono "muerto" (contexto de audio interrumpido o pista en silencio digital tras
+// reproducir voz). Se vigila: si en ~0.9 s no llega audio real, se rehace el contexto y el micrófono y se reintenta.
+const micReset = () => { try { mstream && mstream.getTracks().forEach(t => t.stop()); } catch (e) { } mstream = null; try { actx && actx.close(); } catch (e) { } actx = null; };
+const capOnce = async (push, onLevel, hold, t0) => {
   K.micPrime(); const st = await micStreamGet(); try { await actx.resume(); } catch (e) { }
   const src = actx.createMediaStreamSource(st), proc = actx.createScriptProcessor(4096, 1, 1), g = actx.createGain(); g.gain.value = 0;
   src.connect(proc); proc.connect(g); g.connect(actx.destination);
-  const ratio = actx.sampleRate / 16000, t0 = performance.now(); let speechAt = 0, lastLoud = 0, noise = .008, stopped = false;
+  const ratio = actx.sampleRate / 16000; let speechAt = 0, lastLoud = 0, noise = .008, stopped = false, frames = 0, peak = 0;
   return await new Promise(done => {
-    const end = () => { if (stopped) return; stopped = true; K._capStop = false; try { proc.disconnect(); src.disconnect(); g.disconnect(); } catch (e) { } try { push.close(); } catch (e) { } onLevel && onLevel(0); done(!!speechAt); };
+    const end = (v) => { if (stopped) return; stopped = true; clearTimeout(dog); try { proc.disconnect(); src.disconnect(); g.disconnect(); } catch (e) { } if (v !== 'dead') { K._capStop = false; try { push.close(); } catch (e) { } onLevel && onLevel(0); } done(v === 'dead' ? 'dead' : !!speechAt); };
+    const dog = setTimeout(() => { if (!frames || peak < 1e-5) end('dead'); }, 900);
     proc.onaudioprocess = (e) => {
-      if (stopped) return; const x = e.inputBuffer.getChannelData(0); let sum = 0; for (let i = 0; i < x.length; i++) sum += x[i] * x[i];
+      if (stopped) return; const x = e.inputBuffer.getChannelData(0); let sum = 0, pk = 0; for (let i = 0; i < x.length; i++) { const a = x[i]; sum += a * a; if (a > pk) pk = a; else if (-a > pk) pk = -a; }
+      frames++; if (pk > peak) peak = pk;
       const rms = Math.sqrt(sum / x.length), n = Math.floor(x.length / ratio), out = new Int16Array(n);
       for (let i = 0; i < n; i++) { const v = x[Math.floor(i * ratio)]; out[i] = Math.max(-1, Math.min(1, v)) * 0x7fff; }
-      try { push.write(out.buffer); } catch (err) { }
+      if (peak >= 1e-5) { try { push.write(out.buffer); } catch (err) { } }
       const now = performance.now(); if (!speechAt) noise = noise * .9 + Math.min(rms, .05) * .1;
       if (rms > Math.max(.015, noise * 2.5)) { lastLoud = now; if (!speechAt) speechAt = now; }
-      onLevel && onLevel(Math.min(1, rms * 10));
+      onLevel && onLevel(Math.max(.06, Math.min(1, rms * 10)));
       if (K._capStop || now - t0 > 30000 || (!hold && ((speechAt && now - lastLoud > 1400 && now - speechAt > 500) || now - t0 > (speechAt ? 16000 : 10000)))) end();
     };
   });
+};
+K.capture = async (push, onLevel, hold) => {
+  const t0 = performance.now();
+  for (let k = 0; k < 3; k++) {
+    if (k) { micReset(); K.micDead = (K.micDead || 0) + 1; }
+    const r = await capOnce(push, onLevel, hold, t0);
+    if (r !== 'dead') return r;
+    if (K._capStop) break;
+  }
+  try { push.close(); } catch (e) { } onLevel && onLevel(0); K._capStop = false; micReset();
+  throw { code: 'deadmic' };
 };
 K.azRecognizer = (SDK, lang) => {
   const s = K.state.settings, cfg = SDK.SpeechConfig.fromSubscription(s.azKey, s.azRegion); cfg.speechRecognitionLanguage = lang;
