@@ -129,7 +129,7 @@ const renderPath = (P) => {
     const off = Math.round(Math.sin(i * .85) * 80);
     if (prevOff !== null) z.html += `<svg class="trail ${lock ? 'lk' : ''}" viewBox="-130 0 260 34" aria-hidden="true"><path d="M${prevOff} 0C${prevOff} 18 ${off} 16 ${off} 34"/></svg>`;
     prevOff = off; z.n++;
-    const icon = lock ? ic.lock : done ? ic.check : n.kind === 'exam' ? ic.torii : n.kind === 'inf' ? ic.inf : n.kind === 'review' ? `<span style="font-size:13px;line-height:1.05">Repaso<br>💬</span>` : `<span>${(n.step || 0) + 1}</span>`;
+    const icon = lock ? ic.lock : done ? ic.check : n.kind === 'exam' ? ic.torii : n.kind === 'inf' ? ic.inf : n.kind === 'review' ? `<span style="font-size:13px;line-height:1.05">${(P.talkPend || {})[P.lang + ':' + i] ? 'Solo<br>💬' : 'Repaso<br>💬'}</span>` : `<span>${(n.step || 0) + 1}</span>`;
     const m = n.kind === 'lesson' ? (isJa(P) && c.units[n.unit].ids.some(id => id.includes(':k')) ? 'kappa' : c.units[n.unit].m) : n.kind === 'review' ? 'ryu' : n.kind === 'exam' ? 'koma' : 'kitsu';
     z.html += `<div style="transform:translateX(${off}px);position:relative">
       <button class="node ${lock ? 'lock' : ''} ${cur ? 'cur' : ''} ${n.kind === 'exam' ? 'exam' : ''}" style="background:${nodeColor(P, n)}" data-node="${i}" aria-label="Nivel ${i + 1}">
@@ -305,7 +305,12 @@ const startNode = async (P, i) => {
   }
   const les = buildLesson(P, i);
   if (!les.q.length) { K.toast('No hay ejercicios todavía'); return; }
-  if (n.kind === 'review' || (n.kind === 'inf' && n.n % 3 === 0)) return runSession(P, les, (r) => K.runTalk(P, i, (t) => { r.talk = t; finishLesson(P, les, r); }));
+  if (n.kind === 'review' || (n.kind === 'inf' && n.n % 3 === 0)) {
+    // si ya hizo los ejercicios y solo le faltó la conversación, va directo a ella
+    const pk = P.lang + ':' + i, pend = (P.talkPend || {})[pk];
+    if (pend && i === P.node) { K.inLesson = true; return K.runTalk(P, i, (t) => { K.inLesson = false; finishLesson(P, les, Object.assign({}, pend, { first: {}, talk: t, retryTalk: true })); }); }
+    return runSession(P, les, (r) => K.runTalk(P, i, (t) => { r.talk = t; finishLesson(P, les, r); }));
+  }
   runSession(P, les, (r) => finishLesson(P, les, r));
 };
 const runSession = (P, les, onEnd) => {
@@ -660,6 +665,7 @@ const finishLesson = (P, les, r) => {
   let passed = true;
   if (n.kind === 'exam') passed = firstAcc >= .8;
   if (r.talk) passed = r.talk.pass;
+  if (r.talk) { const pk = P.lang + ':' + i; P.talkPend = P.talkPend || {}; if (passed) delete P.talkPend[pk]; else if (i === P.node) { const { talk, ...rest } = r; P.talkPend[pk] = { ok: rest.ok, tot: rest.tot, coins: 0, xp: 0, eff: 0, secs: 0, fast: 0, speak: [] }; } }
   const stamps = [];
   if (passed) {
     if (i === P.node) {
@@ -713,7 +719,7 @@ const renderResults = (P, les, r, o) => {
   const m = o.passed ? 'happy' : 'sad';
   app.innerHTML = `<div class="res">${mascot(o.exam ? 'koma' : o.passed ? les.masc : 'kitsu', m, 170, lvlOf2(P))}
     <h2 style="font-size:34px">${o.exam ? (o.passed ? '¡Examen aprobado!' : 'Casi lo logras') : o.stars === 3 ? '¡Lección perfecta!' : '¡Lección completada!'}</h2>
-    ${o.talk ? `<div class="card" style="width:100%"><b>Conversación: ${o.talk.avg}/100</b> ${o.talk.pass ? '· ¡superada!' : '· necesitas 60 para avanzar. Vuelve a intentarlo.'}</div>` : ''}
+    ${o.talk ? `<div class="card" style="width:100%"><b>Conversación: ${o.talk.avg}/100</b> ${o.talk.pass ? '· ¡superada!' : '· necesitas 60 para avanzar. Al volver a tocar este nodo irás directo a la conversación, sin repetir los ejercicios.'}</div>` : ''}
     ${o.exam && !o.passed ? `<p class="muted">Necesitas 80% para aprobar. Obtuviste ${Math.round(o.acc * 100)}%. Repasa con flashcards y vuelve a intentarlo.</p>` : ''}
     <div class="bigstars">${[0, 1, 2].map(i => i < o.stars ? ic.star : ic.stargrey).join('')}</div>
     ${o.note ? `<div class="card tip" style="width:100%;text-align:left">${o.note}</div>` : ''}
@@ -1050,7 +1056,7 @@ const confirmBox = (title, text, yes, fn) => {
 K.load();
 try { sfx.on = localStorage.getItem('kotodama_snd') !== '0'; } catch (e) { }
 document.addEventListener('pointerdown', () => { try { const a = new (window.AudioContext || window.webkitAudioContext)(); a.close(); } catch (e) { } }, { once: true });
-K.VER = 41;
+K.VER = 42;
 for (const id of Object.keys(K.state.profiles || {})) if (K.applyResets(K.state.profiles[id])) { K.state.profiles[id].t = Date.now(); K.save(id); }
 K.state.current = '';
 renderWho();

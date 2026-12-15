@@ -262,6 +262,7 @@ const mergeP0 = (x, y) => {
   (b.stamps || []).forEach(s => { if (!have.has(sk(s))) { m.stamps.push(s); have.add(sk(s)); } });
   if ((b.aiUnits || []).length > (m.aiUnits || []).length) m.aiUnits = b.aiUnits;
   m.fixes = K.unionFixes(m.fixes, b.fixes);
+  m.talkPend = Object.assign({}, b.talkPend || {}, a.talkPend || {});
   if (b.streak && m.streak && ((b.streak.last || '') > (m.streak.last || '') || (b.streak.last === m.streak.last && b.streak.n > m.streak.n))) m.streak = b.streak;
   const rsA = (a.arena || {}).rs || 0, rsB = (b.arena || {}).rs || 0;
   if (rsB > rsA) { m.arena = JSON.parse(JSON.stringify(b.arena)); m.ess = b.ess || 0; }
