@@ -27,7 +27,8 @@ const ctxFor = (P, node) => {
   const recent = c.units.filter((u, i) => i <= upto && i >= upto - 1);
   const older = c.units.filter((u, i) => i < upto - 1 && u.b <= n.b).slice(-6);
   const words = (us) => us.flatMap(u => u.ids.map(id => c.items[id])).filter(Boolean);
-  return { P, n, lang: c.voice || 'en-US', ja: P.lang === 'ja', code: P.lang, cjk: K.isCJK(P.lang), L: K.lang(P.lang), topics: recent.map(u => u.t), recent: words(recent), older: words(older),
+  const weak = K.weakest(P, 12).map(id => c.items[id]).filter(i => i && i.ty !== 's');
+  return { weak, P, n, lang: c.voice || 'en-US', ja: P.lang === 'ja', code: P.lang, cjk: K.isCJK(P.lang), L: K.lang(P.lang), topics: recent.map(u => u.t), recent: words(recent), older: words(older),
     sents: recent.flatMap(u => u.sids.map(id => c.items[id])).filter(Boolean), level: K.levelLabel(P), age: K.age(P), kid: P.kid, name: P.name };
 };
 
@@ -39,17 +40,39 @@ const sysPrompt = (x) => {
   const vocab = x.recent.map(i => i.tgt).slice(0, 40).join(', ');
   const old = x.older.map(i => i.tgt).slice(0, 30).join(', ');
   return `You are a warm, playful conversation partner inside a family language-learning game. The learner is ${x.kid ? `a ${x.age || 9}-year-old child` : 'an adult'} whose first language is Spanish, learning ${lang} at level ${x.level} (${x.L.exam} scale).
-This conversation is a short speaking checkpoint about what they just studied. Topics: ${x.topics.join(', ')}. Words just learned: ${vocab}. Earlier words they know: ${old || 'none yet'}.
+This conversation is a short speaking checkpoint about what they just studied. Topics: ${x.topics.join(', ')}. Words just learned: ${vocab}. Earlier words they know: ${old || 'none yet'}.${x.weak.length ? ` Words they keep forgetting (spaced-repetition review: work several of these into your questions so they must use them): ${x.weak.map(i => i.tgt).join(', ')}.` : ''}
 How to talk: write every "reply" in ${lang} only, at the learner's level: one or two short sentences, simple grammar, mostly the words above, ending with one easy question they can answer with what they know.${x.ja ? ' Write Japanese in kana with only the kanji they have studied, and keep sentences in polite です/ます form.' : x.code === 'zh' ? ' Write in simplified Chinese characters only (no pinyin in the reply), with short, very common words.' : ''} Keep it friendly and concrete (their family, food, colors, school, daily life, Japan where they live). Never ask for personal data such as addresses, phone numbers or passwords.
 How to correct: judge only the learner's latest message. "correct" is true when it is understandable and grammatical for their level. "corrected" is the natural corrected version of what they meant (or the same sentence if already correct; empty string on the very first turn). "tip_es" is one short, kind explanation in Spanish of the most useful fix, or brief praise if correct; speak to them as "tú". "score" is 0-100 for how well their message answers the question with correct grammar and suitable vocabulary at their level; a reply in Spanish, nonsense, copying your question, or one unrelated word scores under 30. Text may come from speech recognition, so ignore capitalization and punctuation. "reply_es" is the Spanish translation of "reply".
 The conversation lasts ${TURNS} learner turns. On the final turn, "reply" says a cheerful goodbye in ${lang} with no new question.`;
 };
 let client = null;
+const ensureClient = async () => {
+  const st = K.state.settings;
+  if (!window.Anthropic) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'vendor/anthropic.js'; s.onload = res; s.onerror = () => rej({ code: 'sdk' }); document.head.appendChild(s); });
+  if (!client || client._k !== st.anKey) { client = new window.Anthropic({ apiKey: st.anKey, dangerouslyAllowBrowser: true }); client._k = st.anKey; }
+  return client;
+};
+K.aiReady = () => !!((K.state.settings.anKey && !K.inArtifact()) || K.cap.sample);
+// pide a Claude un objeto JSON (lecciones infinitas): con la clave del Panel o, dentro de claude.ai, con sample
+K.aiJson = async (prompt) => {
+  if (K.state.settings.anKey && !K.inArtifact()) {
+    await ensureClient();
+    const req = { model: 'claude-opus-5-5', max_tokens: 6000, messages: [{ role: 'user', content: prompt + '\n\nReply with only the JSON object, no other text.' }], output_config: { effort: 'low' } };
+    let r;
+    try { r = await client.beta.messages.create({ ...req, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }); }
+    catch (e) { if (e && e.status === 400) r = await client.messages.create(req); else throw e; }
+    if (r.stop_reason === 'refusal') throw { code: 'refusal' };
+    const t = r.content.filter(b => b.type === 'text').map(b => b.text).join('');
+    const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a < 0 || b < a) throw { code: 'json' };
+    return JSON.parse(t.slice(a, b + 1));
+  }
+  if (K.cap.sample) return K.cap.sample.json(prompt, { modelTier: 'default' });
+  throw { code: 'not_granted' };
+};
 const claudeTurn = async (x, msgs) => {
   const st = K.state.settings;
   if (st.anKey && !K.inArtifact()) {
-    if (!window.Anthropic) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'vendor/anthropic.js'; s.onload = res; s.onerror = () => rej({ code: 'sdk' }); document.head.appendChild(s); });
-    if (!client || client._k !== st.anKey) { client = new window.Anthropic({ apiKey: st.anKey, dangerouslyAllowBrowser: true }); client._k = st.anKey; }
+    await ensureClient();
     const req = { model: 'claude-opus-5-5', max_tokens: 4000, system: sysPrompt(x), messages: msgs, output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } } };
     let r;
     try { r = await client.beta.messages.create({ ...req, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }); }

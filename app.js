@@ -294,10 +294,10 @@ const startNode = async (P, i) => {
   const n = K.node(P.lang, i);
   const first = K.path(P.lang).findIndex(x => x.b === n.b);
   if (n.kind !== 'inf' && i === first && !(P.stories || {})[n.b]) { P.stories = P.stories || {}; return showStory(P, n.b, () => startNode(P, i)); }
-  if (n.kind === 'inf' && K.cap.sample && i === P.node) { await genAIUnit(P); }
+  if (n.kind === 'inf' && K.aiReady() && i === P.node) { await genAIUnit(P); }
   const les = buildLesson(P, i);
   if (!les.q.length) { K.toast('No hay ejercicios todavía'); return; }
-  if (n.kind === 'review') return runSession(P, les, (r) => K.runTalk(P, i, (t) => { r.talk = t; finishLesson(P, les, r); }));
+  if (n.kind === 'review' || (n.kind === 'inf' && n.n % 3 === 0)) return runSession(P, les, (r) => K.runTalk(P, i, (t) => { r.talk = t; finishLesson(P, les, r); }));
   runSession(P, les, (r) => finishLesson(P, les, r));
 };
 const runSession = (P, les, onEnd) => {
@@ -705,10 +705,12 @@ const renderCardsIntro = (P) => {
   const due = K.due(P), seen = Object.keys(P.srs).length;
   app.innerHTML = header(P) + `<div class="page"><div class="card row" style="flex-wrap:nowrap;gap:14px">${mascot('ryu', 'happy', 110)}<div><h2>Flashcards de Ryu</h2><p class="muted" style="margin:6px 0 0">Ryu arma tu mazo con lo que te toca repasar hoy y lo que más te cuesta. Cuanto mejor lo recuerdes, más tarde volverá.</p></div></div>
     ${seen ? `<div class="grid2"><button class="btn blue" data-m="f">Idioma → español</button><button class="btn gold" data-m="r">Español → idioma</button></div>
+    <div class="card row" style="flex-wrap:nowrap;gap:12px">${mascot('baku', 'happy', 64)}<div style="flex:1"><b>Conversación libre con Baku</b><div class="small muted">${K.talkMode() === 'claude' ? 'Claude conversa contigo con lo que estás aprendiendo y repasa tus palabras difíciles.' : 'Práctica guiada con lo que estás aprendiendo.'}</div></div><button class="btn" id="ftalk">💬 Conversar</button></div>
     <div class="card"><b>${due.length}</b> para hoy · <b>${seen}</b> en tu colección · <b>${K.mastery(P).strong}</b> dominadas</div>` : `<div class="card center">Primero completa una lección del camino para crear tus tarjetas.</div>`}
     </div>` + tabsBar();
   bindChrome();
   $$('[data-m]').forEach(b => b.onclick = () => runCards(P, b.dataset.m === 'r'));
+  const tk = $('#ftalk'); if (tk) tk.onclick = () => { sfx.tap(); K.inLesson = true; K.runTalk(P, P.node, (t) => { K.inLesson = false; if (t.turns >= 4) { K.addTime(P, Math.round(Math.min(600, t.secs))); P.stats.talks = (P.stats.talks || 0) + 1; K.save(P.id); K.toast(`Conversación: ${t.avg}/100 · ${Math.round(Math.min(600, t.secs) / 60)} min de práctica`); } renderCardsIntro(P); }); };
 };
 const runCards = (P, reverse) => {
   K.inLesson = true; const all = K.items(P);
@@ -902,7 +904,7 @@ const genAIUnit = async (P) => {
       : isJp(P)
       ? `Create a Japanese vocabulary lesson for a Spanish-speaking adult at ${lvl} level about "${theme}". Return JSON {"title": "short Spanish title", "words": [8 items {"tgt": kanji word, "kana": reading in hiragana, "ro": hepburn romaji, "es": Spanish meaning}], "sentences": [3 items {"tgt": natural Japanese sentence, "kana": full hiragana reading, "ro": romaji with spaces between words, "es": Spanish translation}]}. Words must be accurate and useful; no duplicates of basic N5 words.`
       : `Create an English vocabulary lesson for a Spanish-speaking adult at ${lvl} level about "${theme}". Return JSON {"title": "short Spanish title", "words": [8 items {"tgt": English word or collocation, "es": Spanish meaning}], "sentences": [3 items {"tgt": natural English sentence using one of the words, "es": Spanish translation}]}. Be accurate, advanced and natural.`;
-    const v = await K.cap.sample.json(prompt, { modelTier: 'default' });
+    const v = await K.aiJson(prompt);
     const base = `${P.lang}:AI:${n.n}`; const items = [];
     (v.words || []).slice(0, 10).forEach((w, i) => { if (w && w.tgt && w.es) items.push({ id: `${base}:w${i}`, ty: 'w', tgt: String(w.tgt), kana: w.kana ? String(w.kana) : undefined, ro: w.ro ? String(w.ro) : undefined, es: String(w.es), pic: '' }); });
     (v.sentences || []).slice(0, 4).forEach((w, i) => { if (w && w.tgt && w.es) items.push({ id: `${base}:s${i}`, ty: 's', tgt: String(w.tgt), kana: w.kana ? String(w.kana) : undefined, ro: w.ro ? String(w.ro) : undefined, es: String(w.es) }); });
@@ -997,7 +999,7 @@ const confirmBox = (title, text, yes, fn) => {
 K.load();
 try { sfx.on = localStorage.getItem('kotodama_snd') !== '0'; } catch (e) { }
 document.addEventListener('pointerdown', () => { try { const a = new (window.AudioContext || window.webkitAudioContext)(); a.close(); } catch (e) { } }, { once: true });
-K.VER = 36;
+K.VER = 37;
 K.state.current = '';
 renderWho();
 K.loadCaps().then(() => { if ($('.who')) renderWho(); });
