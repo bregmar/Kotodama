@@ -170,6 +170,7 @@ const sidePanel = (P) => {
   </div>`;
 };
 const renderHome = () => {
+  { const P0 = K.cur(); if (P0 && K.prefetchExtra && K.aiReady() && !K.inLesson) setTimeout(() => K.prefetchExtra(P0), 1500); }
   K.inLesson = false;
   const P = K.cur(); if (!P) return renderWho(); K.rollDay(P);
   document.body.classList.toggle('kid', !!P.kid);
@@ -249,6 +250,9 @@ const buildLesson = (P, i) => {
     early.forEach(e => ordered.push(e));
     if (prac.length >= 4 && !u.k) ordered.push({ t: 'match', its: shuffle(prac.filter(id => all[id].ty !== 's')).slice(0, 4).map(id => all[id]) });
     rest.forEach(e => ordered.push(e));
+    const xt = K.getExtra && K.getExtra(P, n.unit);
+    if (xt && n.step === 0) ordered.unshift({ t: 'gram', g: xt.grammar, its: [] });
+    if (xt && n.step === 2) ordered.splice(Math.max(0, ordered.length - 2), 0, { t: 'dlg', d: xt.dialogue, its: [] });
     q.push(...ordered);
   } else if (n.kind === 'review' || n.kind === 'inf') {
     masc = 'ryu'; title = n.kind === 'review' ? 'Repaso del dragón' : `Maestría ${n.n}`;
@@ -295,6 +299,10 @@ const startNode = async (P, i) => {
   const first = K.path(P.lang).findIndex(x => x.b === n.b);
   if (n.kind !== 'inf' && i === first && !(P.stories || {})[n.b]) { P.stories = P.stories || {}; return showStory(P, n.b, () => startNode(P, i)); }
   if (n.kind === 'inf' && K.aiReady() && i === P.node) { await genAIUnit(P); }
+  if (n.kind === 'lesson' && n.step !== 1 && K.aiReady() && K.getExtra && !K.getExtra(P, n.unit)) {
+    const ov = document.createElement('div'); ov.className = 'ov'; ov.innerHTML = `<div class="modal center">${mascot(n.step === 0 ? 'wombi' : 'oka', 'wow', 110)}<h3>${n.step === 0 ? 'Wombi prepara la gramática de esta unidad…' : 'Oka prepara un diálogo para escuchar…'}</h3><p class="muted small">Solo la primera vez; luego queda guardado.</p></div>`; document.body.appendChild(ov);
+    await Promise.race([K.fetchExtra(P, n.unit), new Promise(r => setTimeout(r, 30000))]); ov.remove();
+  }
   const les = buildLesson(P, i);
   if (!les.q.length) { K.toast('No hay ejercicios todavía'); return; }
   if (n.kind === 'review' || (n.kind === 'inf' && n.n % 3 === 0)) return runSession(P, les, (r) => K.runTalk(P, i, (t) => { r.talk = t; finishLesson(P, les, r); }));
@@ -362,6 +370,41 @@ const bindOpts = (root, good, correctHTML) => {
 const tgtHTML = (P, it) => it.ty === 'k' ? `<span style="font-size:1.8em">${esc(it.tgt)}</span>` : isJa(P) ? `${jpText(it)}${showRomaji(P) && it.ro ? `<div class="ro">${esc(it.ro)}</div>` : ''}` : esc(it.tgt);
 
 const EX = {
+  gram(ex, q, foot) {
+    const P = S.P, g = ex.g, cjk = isJa(P);
+    q.innerHTML = qhead('wombi', 'Gramática corta', g.title, 'wow') + `<div class="card" style="display:flex;flex-direction:column;gap:12px">${g.points.map((p, k) => `<div class="tip" style="margin:0"><div>${esc(p.es)}</div>
+      <div class="row" style="margin-top:6px;gap:8px;flex-wrap:nowrap"><button class="spk sm" data-gx="${k}" aria-label="Escuchar">${ic.speaker}</button><div><b style="font-size:18px">${esc(p.ex)}</b>${cjk && p.ro && showRomaji(P) ? `<div class="ro">${esc(p.ro)}</div>` : ''}<div class="small muted">${esc(p.ex_es)}</div></div></div></div>`).join('')}</div>`;
+    $$('[data-gx]', q).forEach(b => b.onclick = () => K.speak(g.points[+b.dataset.gx].ex, voiceOf(P)));
+    foot.innerHTML = `<button class="btn wide" id="chk">¡Entendido!</button>`;
+    $('#chk').onclick = () => { tick(); sfx.tap(); S.eff += Math.min(60, (Date.now() - S.qStart) / 1000); S.i++; renderQ(); };
+  },
+  dlg(ex, q, foot) {
+    const P = S.P, d = ex.d, cjk = isJa(P); let k = 0, good = 0, playing = false;
+    const lines = () => d.lines.map((l, j) => `<div data-l="${j}" style="max-width:86%;padding:8px 12px;border-radius:16px;cursor:pointer;font-size:17px;font-weight:700;${l.who === 'A' ? 'background:#fff4d6;align-self:flex-start' : 'background:#dff0ff;align-self:flex-end;text-align:right'}"><small class="muted">${esc(l.name)}</small><div>${esc(l.tgt)}</div>${cjk && l.ro && showRomaji(P) ? `<div class="ro">${esc(l.ro)}</div>` : ''}<div class="small muted es" hidden>${esc(l.es)}</div></div>`).join('');
+    const play = async () => { if (playing) return; playing = true; for (let j = 0; j < d.lines.length; j++) { if (!document.body.contains(q) || !$('#dplay', q)) break; const el = $(`[data-l="${j}"]`, q); if (el) el.style.outline = '3px solid #8ad'; try { await K.speak(d.lines[j].tgt, voiceOf(P)); } catch (e) { } await new Promise(r => setTimeout(r, 350)); if (el) el.style.outline = ''; } playing = false; };
+    const stage1 = () => {
+      q.innerHTML = qhead('oka', 'Escucha el diálogo', d.title, 'wow') + `<div class="card"><div class="row" style="gap:8px;margin-bottom:8px"><button class="btn ghost" id="dplay">▶️ Escuchar</button><button class="btn ghost" id="dtx">Ver texto</button><button class="btn ghost" id="des" hidden>Ver en español</button></div><div id="dlines" hidden style="flex-direction:column;gap:6px">${lines()}</div></div>`;
+      $('#dplay', q).onclick = play; $('#dtx', q).onclick = () => { const dl = $('#dlines', q); dl.hidden = false; dl.style.display = 'flex'; $('#des', q).hidden = false; };
+      $('#des', q).onclick = () => $$('.es', q).forEach(e => e.hidden = false);
+      $$('[data-l]', q).forEach(e => e.onclick = () => K.speak(d.lines[+e.dataset.l].tgt, voiceOf(P)));
+      setTimeout(play, 400);
+      foot.innerHTML = `<button class="btn wide" id="chk">Responder preguntas</button>`;
+      $('#chk').onclick = () => { try { speechSynthesis.cancel(); } catch (e) { } sfx.tap(); stage2(); };
+    };
+    const stage2 = () => {
+      const qq = d.questions[k];
+      q.innerHTML = qhead('oka', `Pregunta ${k + 1} de ${d.questions.length}`, qq.q) + `<div class="opts">${qq.options.map((o, j) => `<button class="opt" data-v="${j}"><span>${esc(o)}</span></button>`).join('')}</div><div class="center" style="margin-top:8px"><button class="btn ghost" id="dback">🔁 Escuchar otra vez</button></div>`;
+      $('#dback', q).onclick = () => stage1();
+      foot.innerHTML = '';
+      $$('.opt', q).forEach(b => b.onclick = () => {
+        if (q.dataset.done) return; q.dataset.done = 1; const ok = +b.dataset.v === qq.answer; if (ok) good++;
+        b.classList.add(ok ? 'ok' : 'bad'); if (!ok) $$('.opt', q).forEach(x => { if (+x.dataset.v === qq.answer) x.classList.add('ok'); });
+        if (ok) sfx.correct(); else sfx.wrong();
+        setTimeout(() => { delete q.dataset.done; k++; if (k < d.questions.length) return stage2(); answer(good >= Math.ceil(d.questions.length * 2 / 3), { correct: `Acertaste ${good} de ${d.questions.length}`, note: 'Puedes repasar el diálogo cuando quieras.' }); }, 900);
+      });
+    };
+    stage1();
+  },
   intro(ex, q, foot) {
     const P = S.P, it = ex.it;
     const label = it.ty === 'k' ? 'Nuevo carácter' : it.ty === 'v' ? 'Verbo irregular' : it.ty === 'jv' ? 'Verbo nuevo' : 'Palabra nueva';
@@ -657,6 +700,7 @@ const finishLesson = (P, les, r) => {
   K.save(P.id);
   renderResults(P, les, r, { stars, acc: firstAcc, passed, bonus, earned, effective, planJust: nowMet && !wasMet, streak, stamps, exam: n.kind === 'exam', talk: r.talk, nu0, ess, note, xpGot });
 };
+K._build = (P, i) => buildLesson(P, i); K._run = (P, les) => runSession(P, les, () => {});
 K._finish = (...a) => finishLesson(...a); K._tab = (t) => { tab = t; renderHome(); };
 const unitKanji = (u) => ({ Colores: '色', Números: '数', Animales: '獣', Familia: '家', Cuerpo: '体', Comida: '食', Escuela: '学', Saludos: '礼', 'La casa': '宅', Ropa: '衣', 'Días y tiempo': '暦', 'Verbos básicos': '動', Lugares: '所', Describir: '形', Viajes: '旅', 'De compras': '買', Salud: '健', Clima: '天', Trabajos: '職', Emociones: '心', Experiencias: '験', Opiniones: '論', 'Medio ambiente': '森', Tecnología: '技', Tiempo: '時', Adjetivos: '形', 'En el médico': '医', 'Forma て': '繋', 'Viaje en Japón': '旅', Sentimientos: '情', Trabajo: '業', 'Keigo básico': '敬', Sociedad: '社', Noticias: '報', Medicina: '療', Conectores: '繋', Expresiones: '句' }[u.t] || (u.t.startsWith('Hiragana') ? 'ひ' : u.t.startsWith('Katakana') ? 'カ' : u.t.includes('erbos') ? '動' : u.t.includes('hrasal') ? '句' : '学'));
 
@@ -999,7 +1043,7 @@ const confirmBox = (title, text, yes, fn) => {
 K.load();
 try { sfx.on = localStorage.getItem('kotodama_snd') !== '0'; } catch (e) { }
 document.addEventListener('pointerdown', () => { try { const a = new (window.AudioContext || window.webkitAudioContext)(); a.close(); } catch (e) { } }, { once: true });
-K.VER = 37;
+K.VER = 38;
 K.state.current = '';
 renderWho();
 K.loadCaps().then(() => { if ($('.who')) renderWho(); });

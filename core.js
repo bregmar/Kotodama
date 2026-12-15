@@ -190,8 +190,8 @@ K.lang = (l) => K.LANGS[l] || K.LANGS.en;
 K.isCJK = (l) => !!K.lang(l).cjk;
 K.strip = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC');
 // lo que cambia por idioma: cada curso guarda su propio avance
-K.COURSE = ['node', 'srs', 'stars', 'level', 'placed', 'placeRun', 'aiUnits', 'phon', 'adapt', 'stories'];
-const blankCourse = () => ({ node: 0, srs: {}, stars: {}, level: '', placed: false, aiUnits: [], phon: {}, adapt: .8, stories: {} });
+K.COURSE = ['node', 'srs', 'stars', 'level', 'placed', 'placeRun', 'aiUnits', 'phon', 'adapt', 'stories', 'fixes'];
+const blankCourse = () => ({ node: 0, srs: {}, stars: {}, level: '', placed: false, aiUnits: [], phon: {}, adapt: .8, stories: {}, fixes: [] });
 K.snapCourse = (P) => { const c = {}; K.COURSE.forEach(k => { if (P[k] !== undefined) c[k] = P[k]; }); return JSON.parse(JSON.stringify(c)); };
 K.langsOf = (P) => { const l = new Set([P.lang, ...(P.langs || []), ...Object.keys(P.courses || {})]); return [...l].filter(x => window.CONTENT[x]); };
 K.courseOf = (P, lang) => lang === P.lang ? K.snapCourse(P) : Object.assign(blankCourse(), (P.courses || {})[lang] || {});
@@ -211,7 +211,7 @@ const mergeCourse = (a, b) => {
   m.stars = m.stars || {}; for (const [k, v] of Object.entries(y.stars || {})) m.stars[k] = Math.max(m.stars[k] || 0, v);
   m.srs = m.srs || {}; for (const [id, c] of Object.entries(y.srs || {})) if (!m.srs[id] || (c.s || 0) > (m.srs[id].s || 0)) m.srs[id] = c;
   if ((y.aiUnits || []).length > (m.aiUnits || []).length) m.aiUnits = y.aiUnits;
-  m.stories = Object.assign({}, y.stories || {}, m.stories || {}); return m;
+  m.stories = Object.assign({}, y.stories || {}, m.stories || {}); m.fixes = K.unionFixes(m.fixes, y.fixes); return m;
 };
 K.mergeCourses = (a, b) => { const out = {}; for (const l of new Set([...Object.keys(a || {}), ...Object.keys(b || {})])) out[l] = mergeCourse((a || {})[l], (b || {})[l]); return out; };
 const numWords = { 0: 'zero', 1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten' };
@@ -412,11 +412,21 @@ K.catalog = (lang) => {
   return (cache[lang] = { items, units, bands: L.bands, voice: L.voice, name: L.name });
 };
 // unidades generadas por IA (niveles infinitos) se agregan al catálogo del perfil
+K.unionFixes = (a, b) => { const out = [...(a || [])]; const ids = new Set(out.map(f => f.id)); (b || []).forEach(f => { if (f && !ids.has(f.id)) { out.push(f); ids.add(f.id); } }); return out.slice(-80); };
 K.items = (P) => {
-  const c = K.catalog(P.lang); if (!P.aiUnits || !P.aiUnits.length) return c.items;
+  const c = K.catalog(P.lang); if ((!P.aiUnits || !P.aiUnits.length) && !(P.fixes || []).length) return c.items;
   const all = Object.assign({}, c.items);
-  P.aiUnits.forEach((u) => { (u.items || []).forEach(it => { all[it.id] = it; }); });
+  (P.aiUnits || []).forEach((u) => { (u.items || []).forEach(it => { all[it.id] = it; }); });
+  (P.fixes || []).forEach(it => { all[it.id] = it; });
   return all;
+};
+// frase corregida en una conversación → tarjeta de repaso (vence en 10 min)
+K.addFix = (P, tgt, es) => {
+  tgt = String(tgt || '').trim(); es = String(es || '').trim(); if (!tgt || !es || tgt.length > 140) return;
+  let h = 0; for (const ch of tgt) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  const id = `${P.lang}:FIX:${h.toString(36)}`; P.fixes = P.fixes || [];
+  if (!P.fixes.some(f => f.id === id)) { P.fixes.push({ id, ty: 's', tgt, es, fix: 1, kana: K.isCJK(P.lang) ? tgt : undefined }); if (P.fixes.length > 80) P.fixes.shift(); }
+  K.grade(P, id, 0);
 };
 
 // ---------- camino de niveles ----------

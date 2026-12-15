@@ -33,8 +33,8 @@ const ctxFor = (P, node) => {
 };
 
 // ---------- Claude ----------
-const SCHEMA = { type: 'object', additionalProperties: false, required: ['correct', 'corrected', 'tip_es', 'score', 'reply', 'reply_es'],
-  properties: { correct: { type: 'boolean' }, corrected: { type: 'string' }, tip_es: { type: 'string' }, score: { type: 'integer' }, reply: { type: 'string' }, reply_es: { type: 'string' } } };
+const SCHEMA = { type: 'object', additionalProperties: false, required: ['correct', 'corrected', 'corrected_es', 'tip_es', 'score', 'reply', 'reply_es'],
+  properties: { correct: { type: 'boolean' }, corrected: { type: 'string' }, corrected_es: { type: 'string' }, tip_es: { type: 'string' }, score: { type: 'integer' }, reply: { type: 'string' }, reply_es: { type: 'string' } } };
 const sysPrompt = (x) => {
   const lang = x.L.en;
   const vocab = x.recent.map(i => i.tgt).slice(0, 40).join(', ');
@@ -42,7 +42,7 @@ const sysPrompt = (x) => {
   return `You are a warm, playful conversation partner inside a family language-learning game. The learner is ${x.kid ? `a ${x.age || 9}-year-old child` : 'an adult'} whose first language is Spanish, learning ${lang} at level ${x.level} (${x.L.exam} scale).
 This conversation is a short speaking checkpoint about what they just studied. Topics: ${x.topics.join(', ')}. Words just learned: ${vocab}. Earlier words they know: ${old || 'none yet'}.${x.weak.length ? ` Words they keep forgetting (spaced-repetition review: work several of these into your questions so they must use them): ${x.weak.map(i => i.tgt).join(', ')}.` : ''}
 How to talk: write every "reply" in ${lang} only, at the learner's level: one or two short sentences, simple grammar, mostly the words above, ending with one easy question they can answer with what they know.${x.ja ? ' Write Japanese in kana with only the kanji they have studied, and keep sentences in polite です/ます form.' : x.code === 'zh' ? ' Write in simplified Chinese characters only (no pinyin in the reply), with short, very common words.' : ''} Keep it friendly and concrete (their family, food, colors, school, daily life, Japan where they live). Never ask for personal data such as addresses, phone numbers or passwords.
-How to correct: judge only the learner's latest message. "correct" is true when it is understandable and grammatical for their level. "corrected" is the natural corrected version of what they meant (or the same sentence if already correct; empty string on the very first turn). "tip_es" is one short, kind explanation in Spanish of the most useful fix, or brief praise if correct; speak to them as "tú". "score" is 0-100 for how well their message answers the question with correct grammar and suitable vocabulary at their level; a reply in Spanish, nonsense, copying your question, or one unrelated word scores under 30. Text may come from speech recognition, so ignore capitalization and punctuation. "reply_es" is the Spanish translation of "reply".
+"corrected_es" is the Spanish meaning of "corrected". How to correct: judge only the learner's latest message. "correct" is true when it is understandable and grammatical for their level. "corrected" is the natural corrected version of what they meant (or the same sentence if already correct; empty string on the very first turn). "tip_es" is one short, kind explanation in Spanish of the most useful fix, or brief praise if correct; speak to them as "tú". "score" is 0-100 for how well their message answers the question with correct grammar and suitable vocabulary at their level; a reply in Spanish, nonsense, copying your question, or one unrelated word scores under 30. Text may come from speech recognition, so ignore capitalization and punctuation. "reply_es" is the Spanish translation of "reply".
 The conversation lasts ${TURNS} learner turns. On the final turn, "reply" says a cheerful goodbye in ${lang} with no new question.`;
 };
 let client = null;
@@ -83,7 +83,7 @@ const claudeTurn = async (x, msgs) => {
   }
   if (K.cap.sample) {
     const transcript = msgs.map(m => `${m.role === 'user' ? 'LEARNER' : 'YOU'}: ${m.content}`).join('\n');
-    const v = await K.cap.sample.json(`${sysPrompt(x)}\n\nConversation so far:\n${transcript}\n\nRespond with only a JSON object with keys correct (boolean), corrected, tip_es, score (integer), reply, reply_es.`, { modelTier: 'default' });
+    const v = await K.cap.sample.json(`${sysPrompt(x)}\n\nConversation so far:\n${transcript}\n\nRespond with only a JSON object with keys correct (boolean), corrected, corrected_es, tip_es, score (integer), reply, reply_es.`, { modelTier: 'default' });
     return { raw: JSON.stringify(v), v };
   }
   return null;
@@ -117,7 +117,7 @@ const guided = (x) => {
     sh(nouns).slice(0, 2).forEach(i => T.push({ q: `Look! What is this? ${i.pic}`, es: `¡Mira! ¿Qué es esto? ${i.pic}`, model: /\u20e3|[🔴🟠🟡🟢🔵🟣🟤⚫⚪]/u.test(i.pic) ? `It's ${i.tgt}.` : `It's ${article(i.tgt)} ${i.tgt}.`, need: [i.tgt.toLowerCase()], also: ["it's", 'it is', 'this is'] }));
     sh(verbs).slice(0, 1).forEach(i => T.push({ q: `Did you ${i.tgt} today?`, es: `¿Hoy ${i.es}?`, model: `Yes, I ${i.past || i.tgt} today.`, need: [String(i.past || '').split('/')[0].toLowerCase(), "didn't", 'did not'] }));
   }
-  sh(x.sents).slice(0, TURNS).forEach(i => { if (T.length < TURNS) T.push({ q: x.ja ? `「${i.es}」は にほんごで？` : x.code !== 'en' ? GL[x.code].how(i.es) : `How do you say this in English? "${i.es}"`, es: `¿Cómo se dice: «${i.es}»?`, model: i.tgt, overlap: norm(i.kana || i.tgt) }); });
+  sh(x.sents).slice(0, TURNS).forEach(i => { if (T.length < TURNS) T.push({ q: x.ja ? `「${i.es}」は にほんごで？` : x.code !== 'en' ? GL[x.code].how(i.es) : `How do you say this in English? "${i.es}"`, es: `¿Cómo se dice: «${i.es}»?`, model: i.tgt, id: i.id, overlap: norm(i.kana || i.tgt) }); });
   return T.slice(0, TURNS);
 };
 const gradeGuided = (t, said) => {
@@ -133,7 +133,7 @@ const similarity = (a, b) => { a = a.replace(/\s/g, ''); b = b.replace(/\s/g, ''
 // ---------- pantalla ----------
 K.runTalk = (P, node, done) => {
   const x = ctxFor(P, node); const mode = K.talkMode(); const script = mode === 'guided' ? guided(x) : null;
-  const msgs = []; const scores = []; let turn = 0, busy = false; const t0 = Date.now();
+  const msgs = []; const scores = []; let turn = 0, busy = false, fixes = 0; const t0 = Date.now();
   const ov = document.createElement('div'); ov.className = 'talk-ov';
   ov.innerHTML = `<div class="talk-top">${window.mascot('baku', 'idle', 64)}<div style="flex:1"><b>Conversación con Baku</b><small>${esc(x.topics.join(' · '))} · ${mode === 'guided' ? 'práctica guiada' : 'con Claude'}</small></div><div class="talk-dots">${Array.from({ length: TURNS }, (_, k) => `<i data-d="${k}"></i>`).join('')}</div></div>
     <div class="talk-log" id="tlog"></div>
@@ -173,10 +173,12 @@ K.runTalk = (P, node, done) => {
       catch (e) { w.remove(); msgs.pop(); fail(e); guidedFallback = true; gscript = guided(x); turn = 0; scores.length = 0; [...ov.querySelectorAll('.talk-dots i')].forEach(i => i.className = ''); say(gscript[0].q, gscript[0].es); setBusy(false); return; }
     } else {
       const t = gscript[turn]; const g = gradeGuided(t, said);
+      if (!g.correct && t.id && K.items(x.P)[t.id]) K.grade(x.P, t.id, 0);
       v = { correct: g.correct, score: g.score, corrected: t.model, tip_es: g.correct ? '¡Muy bien!' : 'Escucha el ejemplo y repítelo.' };
       const nt = gscript[turn + 1]; v.reply = nt ? nt.q : (GL[x.code] || GL.en).bye; v.reply_es = nt ? nt.es : '¡Fue divertido! ¡Hasta la próxima!';
     }
     const sc = Math.max(0, Math.min(100, +v.score || 0)); scores.push(sc); feedback(bub, v);
+    if (!guidedFallback && !(v.correct || sc >= 85) && v.corrected && v.corrected_es) { K.addFix(x.P, v.corrected, v.corrected_es); fixes++; }
     const dot = ov.querySelector(`[data-d="${turn}"]`); if (dot) dot.className = sc >= 70 ? 'g' : sc >= 40 ? 'y' : 'r';
     turn++;
     await new Promise(r => setTimeout(r, 600));
@@ -187,7 +189,7 @@ K.runTalk = (P, node, done) => {
   const finish = () => {
     const avg = Math.round(scores.reduce((a, b) => a + b, 0) / Math.max(1, scores.length)); const pass = avg >= PASS;
     setTimeout(() => {
-      const card = add(`<div class="center">${window.mascot('baku', pass ? 'happy' : 'sad', 110)}<h3>${pass ? '¡Conversación superada!' : 'Casi, ¡inténtalo otra vez!'}</h3><div class="money" style="font-size:40px">${avg}<small> / 100</small></div><p class="small muted">${pass ? 'Ganaste el sello especial 話 (conversación). En la Arena enseña una técnica secreta.' : `Necesitas ${PASS} para pasar. Lee las correcciones y repite las frases en voz alta.`}</p><button class="btn wide" id="tend">Continuar</button></div>`, 'sys end');
+      const card = add(`<div class="center">${window.mascot('baku', pass ? 'happy' : 'sad', 110)}<h3>${pass ? '¡Conversación superada!' : 'Casi, ¡inténtalo otra vez!'}</h3><div class="money" style="font-size:40px">${avg}<small> / 100</small></div>${fixes ? `<p class="small">🐉 ${fixes} frase${fixes > 1 ? 's' : ''} corregida${fixes > 1 ? 's' : ''} pasaron a tus Flashcards para repasarlas.</p>` : ''}<p class="small muted">${pass ? 'Ganaste el sello especial 話 (conversación). En la Arena enseña una técnica secreta.' : `Necesitas ${PASS} para pasar. Lee las correcciones y repite las frases en voz alta.`}</p><button class="btn wide" id="tend">Continuar</button></div>`, 'sys end');
       if (pass) { K.sfx.levelup(); K.petals && K.petals(30); }
       card.querySelector('#tend').onclick = () => { ov.remove(); done({ avg, pass, turns: scores.length, secs: (Date.now() - t0) / 1000, mode: guidedFallback ? 'guided' : 'claude' }); };
     }, 900);
