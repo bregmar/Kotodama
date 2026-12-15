@@ -50,7 +50,7 @@ if (!window.__spinBound) { window.__spinBound = true;
     pic.addEventListener('pointermove', mv); pic.addEventListener('pointerup', up); pic.addEventListener('pointercancel', up); });
   document.addEventListener('click', (e) => { const t = e.target.closest && e.target.closest('.kdx-f[data-sp]'); if (!t || t.classList.contains('lock')) return;
     const c = { sp: t.dataset.sp, f: +t.dataset.f }, sp = A.sp(c.sp); if (!sp) return;
-    const ov = overlay(`<div class="ar-rev"><div class="rays" style="--c:${TY[sp.t].c}"></div>${imgTag(c, 'big spin')}<h2>${esc(sp.forms[c.f])}</h2><p>${tyBadge(sp.t)} ${A.FORM_NAMES[c.f]}</p><p class="small muted">↔ Desliza el dedo para girarla</p><button class="btn" id="ok">Cerrar</button></div>`, 'dark');
+    const ov = overlay(`<div class="ar-rev"><div class="raysW"><div class="rays" style="--c:${TY[sp.t].c}"></div></div>${imgTag(c, 'big spin')}<h2>${esc(sp.forms[c.f])}</h2><p>${tyBadge(sp.t)} ${A.FORM_NAMES[c.f]}</p><p class="small muted">↔ Desliza el dedo para girarla</p><button class="btn" id="ok">Cerrar</button></div>`, 'dark');
     K.spinIntro(ov); $('#ok', ov).onclick = () => ov.remove(); });
 }
 const kotodex = (P, onBack) => {
@@ -282,7 +282,7 @@ const reveal = (P, uids, done, isStarter) => {
   const next = () => {
     const u = q.shift(); if (!u) { done && done(); return; }
     const c = A.st(P).coll[u], s = A.sp(c.sp);
-    const ov = overlay(`<div class="ar-rev"><div class="rays" style="--c:${TY[s.t].c}"></div>${imgTag(c, 'big pop spin')}<div class="kdx-new">📕 KOTODEX #${dexNo(s.id)} · NUEVA ENTRADA</div><h2>${isStarter ? '¡' + esc(s.forms[0]) + ' es tu compañero!' : '¡Nueva criatura: ' + esc(s.forms[0]) + '!'}</h2>
+    const ov = overlay(`<div class="ar-rev"><div class="raysW"><div class="rays" style="--c:${TY[s.t].c}"></div></div>${imgTag(c, 'big pop spin')}<div class="kdx-new">📕 KOTODEX #${dexNo(s.id)} · NUEVA ENTRADA</div><h2>${isStarter ? '¡' + esc(s.forms[0]) + ' es tu compañero!' : '¡Nueva criatura: ' + esc(s.forms[0]) + '!'}</h2>
       <p>${tyBadge(s.t)} ${originOf(s)}</p><p class="muted">${esc(s.passive[0])}: ${esc(s.passive[1])}</p><p class="small muted">↔ Desliza el dedo para girarla</p><button class="btn" id="ok">¡Genial!</button></div>`, 'dark'); setTimeout(() => K.spinIntro(ov), 500);
     sfx.levelup(); K.announce && K.announce(isStarter ? 'Your partner is ready!' : 'New creature discovered!'); $('#ok', ov).onclick = () => { ov.remove(); nameIt(P, u, next); };
   };
@@ -372,11 +372,11 @@ const evolve = async (P, uid) => {
   const a = A.st(P), c = a.coll[uid], s = A.sp(c.sp), from = { ...c };
   c.f++; c.evo = 0; c.xp = 0; a.dex = dexOf(P); K.save(P.id);
   const leg = c.f === 5;
-  const ov = overlay(`<div class="ar-evoA ${leg ? 'leg' : ''}" style="--c:${TY[s.t].c}"><div class="rays"></div><div class="ar-evoS">${imgTag(from, 'big a')}${imgTag(c, 'big b')}</div><h2 id="et">¿Qué está pasando?</h2><p id="ep" class="muted"></p><button class="btn" id="ok" style="visibility:hidden">¡Increíble!</button></div>`, 'dark');
-  sfx.bell(); await sleep(900);
-  ov.classList.add('go'); for (let i = 0; i < 10; i++) { K.tone && K.tone(300 + i * 90, 0, .18, 'triangle', .07); await sleep(260 - i * 18); }
-  ov.classList.add('flash'); sfx.fanfare(); await sleep(450);
-  ov.classList.add('done'); K.announce && K.announce(leg ? 'Legendary form!' : 'Evolution complete!');
+  const ov = overlay(`<div class="ar-evoA ${leg ? 'leg' : ''}" style="--c:${TY[s.t].c}"><div class="raysW"><div class="rays"></div></div><div class="ar-evoS">${imgTag(from, 'big a')}${imgTag(c, 'big b')}</div><h2 id="et">¿Qué está pasando?</h2><p id="ep" class="muted"></p><button class="btn" id="ok" style="visibility:hidden">¡Increíble!</button></div>`, 'dark');
+  const box = $('.ar-evoA', ov); sfx.bell(); await sleep(900);
+  box.classList.add('evGo'); for (let i = 0; i < 10; i++) { K.tone && K.tone(300 + i * 90, 0, .18, 'triangle', .07); await sleep(260 - i * 18); }
+  box.classList.add('evFlash'); sfx.fanfare(); await sleep(450);
+  box.classList.add('evDone'); K.announce && K.announce(leg ? 'Legendary form!' : 'Evolution complete!');
   $('.ar-evoS', ov).insertAdjacentHTML('afterend', `<div class="kdx-new">📕 KOTODEX #${dexNo(s.id)} · ${leg ? 'FORMA LEGENDARIA' : 'NUEVA FORMA ' + (c.f + 1) + ' de 6'}</div>`);
   $('#et', ov).innerHTML = leg ? `¡${esc(c.nick || s.forms[from.f])} alcanzó su forma <span class="ar-leg">LEGENDARIA</span>!` : `¡${esc(c.nick || s.forms[from.f])} evolucionó en ${esc(s.forms[c.f])}!`;
   const nm = A.POOLS[s.t][[2, 3, 4, 5, 5][from.f]];
