@@ -5,7 +5,9 @@ const app = $('#app');
 let tab = 'path';
 const M = window.MASCOTS;
 const L = (P) => K.catalog(P.lang);
-const isJa = (P) => P.lang === 'ja';
+const isJa = (P) => K.isCJK(P.lang); // japonés o mandarín: escritura propia + romaji/pinyin
+const isJp = (P) => P.lang === 'ja';
+const LG = (P) => K.lang(P.lang);
 const voiceOf = (P) => L(P).voice;
 const showRomaji = (P) => isJa(P) && (K.state.settings.romaji !== false);
 
@@ -60,7 +62,7 @@ const renderWho = () => {
     <div class="logo"><span class="jp">言霊</span><h1>Kotodama</h1></div>
     <p class="muted center" style="margin:-10px 0 0">¿Quién va a jugar hoy?</p>
     <div class="players">${K.order().map(id => { const P = S.profiles[id]; return `<button class="pl" data-who="${id}">${avatar(P)}<span class="nm">${esc(P.name)}</span>
-      <span class="tag ${P.kid ? 'kid' : ''}">${isJa(P) ? 'Japonés' : 'Inglés'} · ${P.placed ? esc(K.levelLabel(P)) : 'nuevo'}</span>
+      <span class="tag ${P.kid ? 'kid' : ''}">${LG(P).flag} ${LG(P).name} · ${P.placed ? esc(K.levelLabel(P)) : 'nuevo'}${K.langsOf(P).length > 1 ? ` <small>+${K.langsOf(P).length - 1}</small>` : ''}</span>
       <span class="small muted">${P.pin ? '🔒 ' : ''}${P.streak.n ? `🔥 ${P.streak.n} días` : '&nbsp;'}</span></button>`; }).join('')}</div>
     <div class="row" style="justify-content:center"><button class="btn ghost" data-act="parents">Panel de padres</button></div>
     ${K.cap.db ? '<p class="small muted center">Progreso sincronizado entre tus dispositivos.</p>' : K.ghReady() ? `<p class="small muted center">🔄 Progreso sincronizado entre los aparatos de la familia.</p>` : `<div class="card tip center" style="max-width:520px;margin:0 auto"><b>Este aparato todavía no comparte el progreso.</b><br><span class="small">Enlázalo para que el avance y el examen de nivel sean los mismos en todos los iPad y iPhone.</span><div class="row" style="justify-content:center;margin-top:8px"><button class="btn" id="lnk">🔗 Enlazar este aparato</button></div></div>`}
@@ -74,7 +76,7 @@ const renderWho = () => {
 // ---------- cabecera y pestañas ----------
 const header = (P) => `<div class="top">
   <button class="me" data-act="who" aria-label="Cambiar de jugador">${avatar(P)}<span>${esc(P.name)}</span></button>
-  <span class="pill" title="Nivel oficial">${isJa(P) ? 'JLPT' : 'CEFR'} ${esc(K.levelLabel(P))}</span>
+  <button class="pill" data-act="lang" title="Cambiar de idioma" style="border:0;cursor:pointer;font:inherit">${LG(P).flag} ${LG(P).exam} ${esc(K.levelLabel(P))} ▾</button>
   <span class="sp"></span>
   <span class="stat" title="Racha">${ic.flame}${P.streak.n}</span>
   <span class="stat" title="Experiencia">${ic.gem}${P.xp}</span>
@@ -84,6 +86,21 @@ const tabsBar = () => `<nav class="tabs">${[['path', 'Camino', ic.path], ['cards
 const bindChrome = () => {
   $$('[data-tab]').forEach(b => b.onclick = () => { sfx.tap(); tab = b.dataset.tab; renderHome(); });
   const w = $('[data-act=who]'); if (w) w.onclick = renderWho;
+  const lg = $('[data-act=lang]'); if (lg) lg.onclick = () => { sfx.tap(); pickLang(K.cur()); };
+};
+// ---------- idiomas: cada perfil puede estudiar varios ----------
+const pickLang = (P) => {
+  const ov = document.createElement('div'); ov.className = 'ov';
+  const row = (l) => { const m = K.lang(l), c = K.courseOf(P, l), on = l === P.lang, has = K.langsOf(P).includes(l) && (c.placed || c.node);
+    return `<button class="opt" data-l="${l}" style="display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;text-align:left;min-height:0;padding:10px 12px;${on ? 'outline:3px solid #8e7cff;' : ''}"><span style="font-size:30px">${m.flag}</span><span style="flex:1"><b>${esc(m.name)}</b><br><span class="small muted">${on ? 'Estudiando ahora · ' : ''}${has ? `${m.exam} ${esc(K.levelLabel({ lang: l, node: c.node }))}` : 'Empezar'}</span></span></button>`; };
+  ov.innerHTML = `<div class="modal" style="max-height:90vh;overflow:auto"><h3>¿Qué idioma quieres practicar?</h3><p class="muted small">Puedes estudiar varios. Cada idioma guarda su propio avance; tu racha, gemas, monedas y criaturas son las mismas.</p>
+    <div class="opts" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${Object.keys(K.LANGS).filter(l => window.CONTENT[l]).map(row).join('')}</div>
+    <button class="btn ghost wide" id="lx" style="margin-top:10px">Cerrar</button></div>`;
+  document.body.appendChild(ov);
+  $('#lx', ov).onclick = () => ov.remove();
+  $$('[data-l]', ov).forEach(b => b.onclick = () => { sfx.tap(); const l = b.dataset.l; ov.remove(); if (l === P.lang) return;
+    K.switchLang(P, l); K.save(P.id); K.toast(`${K.lang(l).flag} Ahora practicas ${K.lang(l).low}`);
+    if (!P.placed) renderPlacementIntro(); else { tab = 'path'; renderHome(); } });
 };
 
 // ---------- 2. Camino ----------
@@ -148,7 +165,7 @@ const sidePanel = (P) => {
     <button class="btn blue wide" data-act="cards">${ic.cards.replace('currentColor', '#fff')} Flashcards${due ? ` (${due})` : ''}</button></div>
   <div class="card"><h3 style="margin-bottom:8px">Tu progreso</h3><p class="small muted" style="margin:0 0 6px">${esc(K.levelLabel(P))} · ${Math.round(K.bandProgress(P) * 100)}% del nivel</p><div class="bar"><i style="width:${Math.round(K.bandProgress(P) * 100)}%"></i></div>
     <p class="small muted" style="margin:10px 0 0">${ms.seen} palabras vistas · ${ms.strong} dominadas</p></div>
-  <div class="card"><h3 style="margin-bottom:8px">Tus guías · ${esc(rankOf(P))} ${esc(K.levelLabel(P))}</h3><div class="mrow">${Object.keys(M).filter(k => isJa(P) || k !== 'kappa').map(k => `<div>${mascot(k, 'idle', 64, lvlOf2(P))}<br>${M[k].name}<br><span style="font-weight:700">${catName[k]}</span></div>`).join('')}</div></div>
+  <div class="card"><h3 style="margin-bottom:8px">Tus guías · ${esc(rankOf(P))} ${esc(K.levelLabel(P))}</h3><div class="mrow">${Object.keys(M).filter(k => isJp(P) || k !== 'kappa').map(k => `<div>${mascot(k, 'idle', 64, lvlOf2(P))}<br>${M[k].name}<br><span style="font-weight:700">${catName[k]}</span></div>`).join('')}</div></div>
   </div>`;
 };
 const renderHome = () => {
@@ -400,7 +417,7 @@ const EX = {
   ktype(ex, q, foot) { EX.type(ex, q, foot, 'wombi', true); },
   type(ex, q, foot, m, kana) {
     const P = S.P, it = ex.it;
-    const prompt = kana ? `Escribe en romaji cómo se lee <b style="font-size:34px">${esc(it.tgt)}</b>` : `Escribe en ${isJa(P) ? 'japonés (romaji o kana)' : 'inglés'}: <b>“${esc(it.es)}”</b>`;
+    const prompt = kana ? `Escribe en romaji cómo se lee <b style="font-size:34px">${esc(it.tgt)}</b>` : `Escribe en ${isJp(P) ? 'japonés (romaji o kana)' : P.lang === 'zh' ? 'mandarín (pinyin, sin tonos está bien)' : LG(P).low}: <b>“${esc(it.es)}”</b>`;
     q.innerHTML = qhead(kana ? 'kappa' : 'wombi', kana ? 'Kana' : 'Escritura', prompt) + (it.pic && !kana ? `<div class="pic">${esc(it.pic)}</div>` : '') +
       `<input class="inp" id="in" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="Escribe aquí…">
       <div class="hint"><button class="pill" id="hint">Pista</button> <span id="hs"></span></div>`;
@@ -410,13 +427,13 @@ const EX = {
     $('#hint').onclick = () => { hints++; $('#hs').textContent = goal.slice(0, hints + 1) + '…'; };
     inp.oninput = () => { chk.disabled = !inp.value.trim(); };
     const go = () => {
-      if (!inp.value.trim()) return; const v = inp.value.trim().toLowerCase().replace(/[.!?¿¡,]/g, '');
+      if (!inp.value.trim()) return; const v = inp.value.trim().toLowerCase().replace(/’/g, "'").replace(/[.!?¿¡,。，！？]/g, '');
       let ok = false, close = false;
       if (kana) ok = v === it.ro;
-      else if (isJa(P)) { const r = (it.ro || '').toLowerCase().replace(/[\s.'’-]/g, ''); const vv = v.replace(/[\s'’-]/g, ''); ok = vv === r || K.normJa(v) === K.normJa(it.kana || '') || v === it.tgt; if (!ok && r.length > 4 && K.lev(vv, r) <= 1) { ok = true; close = true; } if (!ok && K.lev(vv.replace(/ou/g, 'o').replace(/uu/g, 'u'), r.replace(/ou/g, 'o').replace(/uu/g, 'u')) === 0) ok = true; }
-      else { const t = it.tgt.toLowerCase().replace(/[.!?,]/g, ''); ok = v === t; if (!ok && t.length > 4 && K.lev(v, t) <= 1) { ok = true; close = true; } }
+      else if (isJa(P)) { const r = K.strip(it.ro || '').toLowerCase().replace(/[\s.'’?!,-]/g, ''); const vv = K.strip(v).replace(/[\s'’-]/g, ''); ok = vv === r || K.normJa(v) === K.normJa(it.kana || '') || v === it.tgt; if (!ok && r.length > 4 && K.lev(vv, r) <= 1) { ok = true; close = true; } if (!ok && K.lev(vv.replace(/ou/g, 'o').replace(/uu/g, 'u'), r.replace(/ou/g, 'o').replace(/uu/g, 'u')) === 0) ok = true; }
+      else { const t = it.tgt.toLowerCase().replace(/’/g, "'").replace(/[.!?¿¡,]/g, ''); ok = v === t; if (!ok && K.strip(v) === K.strip(t)) { ok = true; close = true; } if (!ok && t.length > 4 && K.lev(K.strip(v), K.strip(t)) <= 1) { ok = true; close = true; } }
       inp.disabled = true;
-      answer(ok, { q: hints ? 1 : close ? 2 : 3, correct: ok && !close ? '' : tgtHTML(P, it), note: close ? `Cuidado con la ortografía: <b>${esc(goal)}</b>` : '' });
+      answer(ok, { q: hints ? 1 : close ? 2 : 3, correct: ok && !close ? '' : tgtHTML(P, it), note: close ? `Cuidado con la ortografía y los acentos: <b>${esc(goal)}</b>` : '' });
     };
     chk.onclick = go; inp.onkeydown = (e) => { if (e.key === 'Enter') go(); };
   },
@@ -608,7 +625,7 @@ const finishLesson = (P, les, r) => {
   const nowMet = K.planMet(P, D);
   const ess = effective && K.essGain ? K.essGain(P, r.xp + (passed ? 15 : 0) + (stars === 3 ? 10 : 0)) : 0;
   stamps.push(...K.checkAch(P));
-  stamps.forEach(s => { s.date = K.today(); s.sub = isJa(P) ? '日本語' : '英語'; P.stamps.push(s); });
+  stamps.forEach(s => { s.date = K.today(); s.sub = LG(P).sub; P.stamps.push(s); });
   K.save(P.id);
   renderResults(P, les, r, { stars, acc: firstAcc, passed, bonus, earned, effective, planJust: nowMet && !wasMet, streak, stamps, exam: n.kind === 'exam', talk: r.talk, nu0, ess });
 };
@@ -692,7 +709,7 @@ const runCards = (P, reverse) => {
     if (okRun) { K.addTime(P, Math.round(eff)); D.rev += deck.length; if (P.kid) K.addCoins(P, coins); } else { coins = 0; D.lazy++; }
     const streak = K.addXP(P, okRun ? deck.length * 3 : deck.length);
     const ess = okRun && K.essGain ? K.essGain(P, deck.length * 3) : 0;
-    const st = K.checkAch(P); st.forEach(s => { s.date = K.today(); s.sub = isJa(P) ? '日本語' : '英語'; P.stamps.push(s); }); K.save(P.id);
+    const st = K.checkAch(P); st.forEach(s => { s.date = K.today(); s.sub = LG(P).sub; P.stamps.push(s); }); K.save(P.id);
     app.innerHTML = `<div class="res">${mascot('ryu', 'happy', 150)}<h2>¡Mazo terminado!</h2><div class="kpis"><div class="kpi" style="background:#3d8bff"><small>XP</small><b>+${deck.length * 3}</b></div><div class="kpi" style="background:#3cc47c"><small>Recordadas</small><b>${good}/${deck.length}</b></div><div class="kpi" style="background:#ffc83d;color:#5b3b00"><small>${P.kid ? 'Monedas' : 'Racha'}</small><b>${P.kid ? '+' + coins : P.streak.n}</b></div></div>${okRun ? '' : '<div class="card tip">Volteaste las tarjetas muy rápido. Para que cuenten, intenta recordar la respuesta antes de voltear.</div>'}${K.unlockCard ? K.unlockCard(P, null, ess) : ''}<button class="btn wide" id="cont">Continuar</button></div>`;
     sfx.levelup(); K.petals(20); K.animUnlock && K.animUnlock();
     $('#cont').onclick = () => { const next = () => { const s = st.shift(); if (s) showGoshuin(s, true, next); else { tab = 'path'; renderHome(); } }; next(); };
@@ -709,7 +726,7 @@ const renderRank = () => {
   const sorted = ps.slice().sort((a, b) => val(b) - val(a)); const max = Math.max(1, ...ps.map(val));
   return `<div class="page"><h2>Tabla de posiciones</h2><div class="seg"><button data-rk="week" class="${rankMode === 'week' ? 'on' : ''}">Esta semana</button><button data-rk="all" class="${rankMode === 'all' ? 'on' : ''}">Total</button></div>
   <div class="lb">${sorted.map((P, i) => `<div class="lbr ${i === 0 && val(P) ? 'top1' : ''}"><span class="pos">${i === 0 && val(P) ? ic.crown.replace('<svg', '<svg width="30" height="30"') : i + 1}</span>${avatar(P)}
-    <div class="info"><div class="row" style="gap:6px"><span class="nm">${esc(P.name)}</span><span class="tag ${P.kid ? 'kid' : ''}">${isJa(P) ? 'JLPT' : 'CEFR'} ${esc(K.levelLabel(P))}</span></div>
+    <div class="info"><div class="row" style="gap:6px"><span class="nm">${esc(P.name)}</span><span class="tag ${P.kid ? 'kid' : ''}">${LG(P).flag} ${LG(P).exam} ${esc(K.levelLabel(P))}</span></div>
     <div class="small muted">${ic.flame.replace('<svg', '<svg width="16" height="16" style="vertical-align:-3px"')} ${P.streak.n} · ${Math.round((rankMode === 'week' ? P.week.secs : P.stats.secs) / 60)} min · ${P.stamps.length} sellos${P.kid ? ` · ${P.coins} monedas` : ''}</div>
     <div class="bar"><i style="width:${Math.round(val(P) / max * 100)}%"></i></div></div><b style="font-size:20px">${val(P)}<span class="small muted"> XP</span></b></div>`).join('')}</div>
   ${(() => { const hs = ps.map(P => ({ P, h: (P.arena || {}).horde || {} })).sort((x, y) => (y.h.best || 0) - (x.h.best || 0) || (y.h.ko || 0) - (x.h.ko || 0)); const mx = Math.max(1, ...hs.map(x => x.h.best || 0));
@@ -726,7 +743,7 @@ const renderBook = (P) => `<div class="page"><h2>Libro de sellos</h2><p class="m
 // ---------- 10. Perfil ----------
 const renderMe = (P) => {
   const st = K.state.settings; K.refreshEarn(P); const pend = st.requests.filter(r => r.id === P.id && r.st === 'p'); const weak = K.weakSounds(P);
-  return `<div class="page"><div class="card row" style="gap:16px">${avatar(P).replace('class="av"', 'class="av" style="width:110px;height:110px"')}<div style="flex:1"><h2>${esc(P.name)}</h2><p class="muted" style="margin:4px 0 10px">${isJa(P) ? 'Japonés' : 'Inglés'} · ${isJa(P) ? 'JLPT' : 'CEFR'} ${esc(K.levelLabel(P))} · ${P.kid ? 'Modo niños' : 'Modo adultos'}</p>
+  return `<div class="page"><div class="card row" style="gap:16px">${avatar(P).replace('class="av"', 'class="av" style="width:110px;height:110px"')}<div style="flex:1"><h2>${esc(P.name)}</h2><p class="muted" style="margin:4px 0 10px">${LG(P).flag} ${LG(P).name} · ${LG(P).exam} ${esc(K.levelLabel(P))} · ${P.kid ? 'Modo niños' : 'Modo adultos'}</p>
     <label class="btn ghost" style="min-height:46px;font-size:16px">Subir foto<input type="file" accept="image/*" id="photo" hidden></label></div></div>
   ${P.kid ? `<div class="card"><div class="row" style="flex-wrap:nowrap;gap:14px">${mascot('capi', 'happy', 96)}<div><h3>Mi alcancía</h3><p style="margin:6px 0;font-size:22px;font-weight:800">${ic.coin.replace('<svg', '<svg width="26" height="26" style="vertical-align:-6px"')} ${P.coins} monedas = <span style="color:#27a362">${K.usd(P.coins)}</span></p><p class="small muted" style="margin:0">Cada moneda vale 1 centavo de dólar. Papá o mamá aprueban el pago.</p></div></div>
     ${planCard(P)}
@@ -742,7 +759,7 @@ const renderMe = (P) => {
   <div class="card"><h3 style="margin-bottom:10px">Ajustes</h3><div class="grid2">
     <label class="field">Sonidos<select id="snd"><option value="1">Activados</option><option value="0" ${sfx.on ? '' : 'selected'}>Silencio</option></select></label>
     <label class="field">Voz<select id="vc"><option value="auto">Natural (recomendada)</option><option value="device" ${st.voice === 'device' ? 'selected' : ''}>Del dispositivo</option></select></label>
-    ${isJa(P) ? `<label class="field">Romaji<select id="rj"><option value="1">Mostrar</option><option value="0" ${st.romaji === false ? 'selected' : ''}>Ocultar</option></select></label>` : ''}
+    ${isJa(P) ? `<label class="field">${LG(P).rom}<select id="rj"><option value="1">Mostrar</option><option value="0" ${st.romaji === false ? 'selected' : ''}>Ocultar</option></select></label>` : ''}
   </div><div class="row" style="margin-top:14px"><button class="btn ghost" id="retest">Repetir examen de nivel</button><button class="btn ghost" id="who">Cambiar de jugador</button><button class="btn ghost" id="par">Panel de padres</button></div></div>
   <div class="card"><h3>Cómo aprendes aquí</h3><ul class="small" style="margin:8px 0 0;padding-left:18px">
     <li><b>Repetición espaciada:</b> cada palabra vuelve justo antes de que la olvides (1, 3, 7, 15… días).</li>
@@ -758,7 +775,7 @@ const bindMe = (P) => {
     try { const url = await resizeImg(f, 256); P.photo = url; K.save(P.id); sfx.correct(); renderHome(); } catch (err) { K.toast('No se pudo leer la foto'); }
   };
   $('#snd').onchange = (e) => { sfx.on = e.target.value === '1'; try { localStorage.setItem('kotodama_snd', sfx.on ? '1' : '0'); } catch (x) { } };
-  $('#vc').onchange = (e) => { K.state.settings.voice = e.target.value; K.save('_settings'); K.speak(isJa(P) ? 'こんにちは' : 'Hello! Let\'s learn together.', voiceOf(P)); };
+  $('#vc').onchange = (e) => { K.state.settings.voice = e.target.value; K.save('_settings'); K.speak(LG(P).hi, voiceOf(P)); };
   const rj = $('#rj'); if (rj) rj.onchange = (e) => { K.state.settings.romaji = e.target.value === '1'; K.save('_settings'); };
   $('#retest').onclick = () => confirmBox('¿Repetir el examen de nivel?', 'Tu progreso y tus sellos se conservan; solo se ajusta el punto de partida si subes de nivel.', 'Hacer examen', () => renderPlacementIntro(true));
   const setNew = () => askPin((a) => askPin(() => { P.pin = a; K.save(P.id); sfx.correct(); K.toast('¡Clave guardada!'); renderHome(); }, { title: 'Repite tu clave', sub: 'Escríbela otra vez para confirmar', ok: (b) => b === a }), { title: 'Nueva clave', sub: 'Elige 4 números que recuerdes', ok: () => true });
@@ -780,7 +797,7 @@ const resizeImg = (file, size) => new Promise((res, rej) => {
 const renderPlacementIntro = (again) => {
   const P = K.cur(); const off = !P.kid;
   app.innerHTML = `<div class="res">${mascot('koma', 'wow', 170)}<h2>¡Hola, ${esc(P.name)}!</h2>
-    <p style="font-size:19px">Vamos a ver en qué nivel de <b>${isJa(P) ? 'japonés' : 'inglés'}</b> estás con un examen corto. Las preguntas suben de dificultad hasta encontrar tu nivel ${isJa(P) ? 'JLPT (N5 a N1)' : 'CEFR (Pre-A1 a C2)'}.</p>
+    <p style="font-size:19px">Vamos a ver en qué nivel de <b>${LG(P).flag} ${LG(P).low}</b> estás con un examen corto. Las preguntas suben de dificultad hasta encontrar tu nivel ${LG(P).exam} (${esc(L(P).bands[0].label)} a ${esc(L(P).bands[L(P).bands.length - 1].label)}).</p>
     <p class="muted small">Si no sabes una respuesta, toca “No lo sé”. No pasa nada.</p>
     ${P.placeRun ? `<button class="btn wide" id="cont">Continuar examen (pregunta ${P.placeRun.qn + 1})</button>` : ''}<button class="btn ${P.placeRun ? 'ghost ' : ''}wide" id="go">${P.placeRun ? 'Empezar de nuevo' : 'Empezar examen'}</button><button class="btn ghost wide" id="zero">Empezar desde el principio</button>${again ? '<button class="btn ghost wide" id="back">Volver</button>' : ''}</div>`;
   $('#go').onclick = () => { delete P.placeRun; runPlacement(P); };
@@ -826,11 +843,11 @@ const runPlacement = (P, run) => {
     // lo de niveles superados entra al repaso con intervalos largos
     if (passedTo >= 0) c.units.filter(u => u.b <= passedTo).forEach(u => u.ids.forEach(id => { if (!P.srs[id]) P.srs[id] = { n: 2, i: 10, e: 2.5, d: Date.now() + (3 + Math.random() * 25) * K.DAY, l: 0, s: Date.now() }; }));
     for (let i = prevNode; i < P.node; i++) P.stars[i] = P.stars[i] || 2;
-    const label = passedTo >= 0 ? c.bands[passedTo].label : (isJa(P) ? 'antes de N5' : 'Pre-A1');
-    P.level = label; const s = { k: '始', t: `Nivel inicial: ${label}`, d: `Examen de nivel: ${label}`, kind: 'exam', date: K.today(), sub: isJa(P) ? '日本語' : '英語' };
+    const label = passedTo >= 0 ? c.bands[passedTo].label : LG(P).start;
+    P.level = label; const s = { k: '始', t: `Nivel inicial: ${label}`, d: `Examen de nivel: ${label}`, kind: 'exam', date: K.today(), sub: LG(P).sub };
     P.stamps.push(s); K.save(P.id);
     app.innerHTML = `<div class="res">${mascot('kitsu', 'happy', 150)}<h2>Tu nivel: ${esc(label)}</h2>
-      <p style="font-size:18px">${passedTo >= 0 ? `Dominas lo básico de <b>${esc(label)}</b> (${isJa(P) ? 'JLPT' : 'CEFR'}). Empezarás en <b>${esc(c.bands[startBand].label)} · ${esc(c.bands[startBand].title)}</b>.` : `Empezaremos desde el principio, paso a paso.`}</p>
+      <p style="font-size:18px">${passedTo >= 0 ? `Dominas lo básico de <b>${esc(label)}</b> (${LG(P).exam}). Empezarás en <b>${esc(c.bands[startBand].label)} · ${esc(c.bands[startBand].title)}</b>.` : `Empezaremos desde el principio, paso a paso.`}</p>
       <p class="muted small">Lo que ya sabes entrará a tus repasos para no olvidarlo.</p><button class="btn wide" id="cont">¡Vamos al camino!</button></div>`;
     sfx.fanfare(); K.petals(40);
     $('#cont').onclick = () => showGoshuin(s, true, () => { tab = 'path'; renderHome(); });
@@ -843,10 +860,13 @@ const THEMES_EN = ['the airport', 'a job interview', 'cooking', 'the doctor', 'f
 const THEMES_JA = ['駅で', 'レストラン', '病院', '会社', '旅行', '季節', '趣味', '天気', '買い物', '家族', 'ニュース', '温泉', '祭り', '電話', '自然', '料理'];
 const genAIUnit = async (P) => {
   const n = K.node(P.lang, P.node); if (P.aiUnits.some(u => u.n === n.n)) return;
-  const lvl = isJa(P) ? 'JLPT N2-N1' : 'CEFR C1-C2'; const theme = pick(isJa(P) ? THEMES_JA : THEMES_EN);
+  const lvl = isJp(P) ? 'JLPT N2-N1' : P.lang === 'zh' ? 'HSK 4-5' : P.lang === 'en' ? 'CEFR C1-C2' : 'CEFR B1-B2'; const theme = pick(isJp(P) ? THEMES_JA : THEMES_EN);
   const ov = document.createElement('div'); ov.className = 'ov'; ov.innerHTML = `<div class="modal center">${mascot('kitsu', 'wow', 110)}<h3>Kitsu está creando una lección nueva…</h3><p class="muted small">Tema: ${esc(theme)}</p></div>`; document.body.appendChild(ov);
   try {
-    const prompt = isJa(P)
+    const prompt = P.lang === 'zh'
+      ? `Create a Mandarin Chinese (simplified characters) vocabulary lesson for a Spanish-speaking adult at ${lvl} level about "${theme}". Return JSON {"title": "short Spanish title", "words": [8 items {"tgt": word in simplified Chinese characters, "ro": pinyin with tone marks, "es": Spanish meaning}], "sentences": [3 items {"tgt": natural sentence in simplified Chinese, "ro": pinyin with tone marks and spaces between words, "es": Spanish translation}]}. Be accurate and natural.`
+      : P.lang !== 'en' && P.lang !== 'ja' ? `Create a ${LG(P).en} vocabulary lesson for a Spanish-speaking adult at ${lvl} level about "${theme}". Return JSON {"title": "short Spanish title", "words": [8 items {"tgt": ${LG(P).en} word or collocation, "es": Spanish meaning}], "sentences": [3 items {"tgt": natural ${LG(P).en} sentence using one of the words, "es": Spanish translation}]}. Be accurate and natural.`
+      : isJp(P)
       ? `Create a Japanese vocabulary lesson for a Spanish-speaking adult at ${lvl} level about "${theme}". Return JSON {"title": "short Spanish title", "words": [8 items {"tgt": kanji word, "kana": reading in hiragana, "ro": hepburn romaji, "es": Spanish meaning}], "sentences": [3 items {"tgt": natural Japanese sentence, "kana": full hiragana reading, "ro": romaji with spaces between words, "es": Spanish translation}]}. Words must be accurate and useful; no duplicates of basic N5 words.`
       : `Create an English vocabulary lesson for a Spanish-speaking adult at ${lvl} level about "${theme}". Return JSON {"title": "short Spanish title", "words": [8 items {"tgt": English word or collocation, "es": Spanish meaning}], "sentences": [3 items {"tgt": natural English sentence using one of the words, "es": Spanish translation}]}. Be accurate, advanced and natural.`;
     const v = await K.cap.sample.json(prompt, { modelTier: 'default' });

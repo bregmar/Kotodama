@@ -93,7 +93,8 @@ A.st = (P) => {
 const give = (P, sp, lv = 5) => { const a = A.st(P); const uid = 'c' + (++a.n) + Math.random().toString(36).slice(2, 5); a.coll[uid] = { sp, f: 0, lv, xp: 0, evo: 0, secret: null, ranks: {}, got: K.today() }; if (a.team.length < 5) a.team.push(uid); return uid; };
 const owns = (P, sp) => Object.values(A.st(P).coll).some(c => c.sp === sp);
 // países (unidades) completados del Camino: 1 criatura por país; después del Camino, 1 cada 3 lecciones infinitas
-A.unitsDone = (P) => { const p = K.path(P.lang); let n = 0; p.forEach((nd, i) => { if (nd.kind === 'lesson' && nd.step === 2 && i < P.node) n++; }); return n + Math.floor(Math.max(0, P.node - p.length) / 3); };
+A.unitsDone = (P) => Math.max(0, ...K.langsOf(P).map(l => A.unitsDone1({ lang: l, node: K.courseOf(P, l).node })));
+A.unitsDone1 = (P) => { const p = K.path(P.lang); let n = 0; p.forEach((nd, i) => { if (nd.kind === 'lesson' && nd.step === 2 && i < P.node) n++; }); return n + Math.floor(Math.max(0, P.node - p.length) / 3); };
 A.unitEnd = (P, u) => { const p = K.path(P.lang), ends = []; p.forEach((nd, i) => { if (nd.kind === 'lesson' && nd.step === 2) ends.push(i); }); return u < ends.length ? ends[u] : p.length + 3 * (u - ends.length) + 2; };
 A.unitBand = (u) => { const p = K.path('en'); let k = 0; for (const nd of p) if (nd.kind === 'lesson' && nd.step === 2) { if (k === u) return nd.b; k++; } return 6; };
 A.homeBg = (s) => typeof s.zone === 'number' ? s.zone : typeof s.unit === 'number' ? A.unitBand(s.unit) : 7;
@@ -103,7 +104,8 @@ A.LPC = 3;
 A.unlockOrder = () => { const us = A.SPECIES.filter(x => typeof x.unit === 'number').sort((x, y) => x.unit - y.unit), zs = A.SPECIES.filter(x => typeof x.zone === 'number').sort((x, y) => x.zone - y.zone), out = [];
   us.forEach((x, i) => { out.push(x); if (i % 5 === 4 && zs.length) out.push(zs.shift()); }); return out.concat(zs); };
 A.pracLeft = (P) => Math.max(0, A.prac(P) - (A.st(P).base || 0));
-A.zonesDone = (P) => { const p = K.path(P.lang); let n = 0; p.forEach((nd, i) => { if (nd.kind === 'exam' && i < P.node) n++; }); if (P.node >= p.length) n = 7; return Math.min(7, n); };
+A.zonesDone = (P) => Math.max(0, ...K.langsOf(P).map(l => A.zonesDone1({ lang: l, node: K.courseOf(P, l).node })));
+A.zonesDone1 = (P) => { const p = K.path(P.lang); let n = 0; p.forEach((nd, i) => { if (nd.kind === 'exam' && i < P.node) n++; }); if (P.node >= p.length) n = 7; return Math.min(7, n); };
 A.energy = (P) => { const a = A.st(P), D = K.day(P), max = Math.min(20, 3 + 3 * (D.les || 0)), used = a.fought[K.today()] || 0; return { max, used, left: Math.max(0, max - used) }; };
 A.dojoPts = (P) => {
   const a = A.st(P), pl = K.plan(P);
@@ -561,7 +563,7 @@ const quiz = (si) => new Promise(res => {
   const pool = sh(ids), it = all[pool[0]], opts = [it];
   for (const id of pool.slice(1)) { const x = all[id]; if (opts.length < 3 && !opts.some(o => o.tgt === x.tgt || o.es === x.es)) opts.push(x); }
   const o3 = sh(opts), ja = Q.lang === 'ja', voice = (K.catalog(Q.lang) || {}).voice || 'en-US', T0 = Q.kid ? 10 : 8; let left = T0, done = false;
-  const o = overlay(`<div class="modal center ar-quiz"><div class="ar-qh">⚡ GOLPE FINAL KOTODAMA</div><p class="muted" style="margin:6px 0">${esc(Q.name)}, ¿cómo se dice en ${ja ? 'japonés' : 'inglés'}?</p><h2 style="margin:4px 0 10px">«${esc(it.es)}»</h2><div class="ar-qt"><i id="qt"></i></div><div class="ar-qo">${o3.map((x, k) => `<button class="btn" data-q="${k}">${esc(x.tgt)}</button>`).join('')}</div></div>`);
+  const o = overlay(`<div class="modal center ar-quiz"><div class="ar-qh">⚡ GOLPE FINAL KOTODAMA</div><p class="muted" style="margin:6px 0">${esc(Q.name)}, ¿cómo se dice en ${K.lang(Q.lang).low}?</p><h2 style="margin:4px 0 10px">«${esc(it.es)}»</h2><div class="ar-qt"><i id="qt"></i></div><div class="ar-qo">${o3.map((x, k) => `<button class="btn" data-q="${k}">${esc(x.tgt)}</button>`).join('')}</div></div>`);
   const end = (k) => { if (done) return; done = true; clearInterval(iv); const ok = k >= 0 && o3[k] === it;
     $$('[data-q]', o).forEach((b, j) => { b.disabled = true; if (o3[j] === it) b.classList.add('ok'); else if (j === k) b.classList.add('bad'); });
     if (ok) sfx.correct(); else sfx.wrong(); try { K.speak(it.tgt, voice); } catch (e) { }

@@ -218,6 +218,12 @@ const gh = async (path, opt = {}) => {
 };
 // une dos copias del mismo perfil sin perder avance (la más nueva manda en lo demás)
 K.mergeP = (x, y) => {
+  const lang = x.lang || y.lang; y = K.alignLang(y, lang);
+  const courses = K.mergeCourses(x.courses, y.courses); delete courses[lang];
+  const langs = [...new Set([lang, ...(x.langs || []), ...(y.langs || []), ...Object.keys(courses)])];
+  const out = mergeP0(x, y); out.lang = lang; out.courses = courses; out.langs = langs; return out;
+};
+const mergeP0 = (x, y) => {
   const [a, b] = (x.t || 0) >= (y.t || 0) ? [x, y] : [y, x]; const m = JSON.parse(JSON.stringify(a));
   const mx = (k) => { m[k] = Math.max(a[k] || 0, b[k] || 0); };
   m.placed = !!(a.placed || b.placed); ['node', 'xp', 'coinsTotal'].forEach(mx);

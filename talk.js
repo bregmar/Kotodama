@@ -27,7 +27,7 @@ const ctxFor = (P, node) => {
   const recent = c.units.filter((u, i) => i <= upto && i >= upto - 1);
   const older = c.units.filter((u, i) => i < upto - 1 && u.b <= n.b).slice(-6);
   const words = (us) => us.flatMap(u => u.ids.map(id => c.items[id])).filter(Boolean);
-  return { P, n, lang: P.lang === 'ja' ? 'ja-JP' : 'en-US', ja: P.lang === 'ja', topics: recent.map(u => u.t), recent: words(recent), older: words(older),
+  return { P, n, lang: c.voice || 'en-US', ja: P.lang === 'ja', code: P.lang, cjk: K.isCJK(P.lang), L: K.lang(P.lang), topics: recent.map(u => u.t), recent: words(recent), older: words(older),
     sents: recent.flatMap(u => u.sids.map(id => c.items[id])).filter(Boolean), level: K.levelLabel(P), age: K.age(P), kid: P.kid, name: P.name };
 };
 
@@ -35,12 +35,12 @@ const ctxFor = (P, node) => {
 const SCHEMA = { type: 'object', additionalProperties: false, required: ['correct', 'corrected', 'tip_es', 'score', 'reply', 'reply_es'],
   properties: { correct: { type: 'boolean' }, corrected: { type: 'string' }, tip_es: { type: 'string' }, score: { type: 'integer' }, reply: { type: 'string' }, reply_es: { type: 'string' } } };
 const sysPrompt = (x) => {
-  const lang = x.ja ? 'Japanese' : 'English';
+  const lang = x.L.en;
   const vocab = x.recent.map(i => i.tgt).slice(0, 40).join(', ');
   const old = x.older.map(i => i.tgt).slice(0, 30).join(', ');
-  return `You are a warm, playful conversation partner inside a family language-learning game. The learner is ${x.kid ? `a ${x.age || 9}-year-old child` : 'an adult'} whose first language is Spanish, learning ${lang} at level ${x.level} (${x.ja ? 'JLPT scale' : 'CEFR scale'}).
+  return `You are a warm, playful conversation partner inside a family language-learning game. The learner is ${x.kid ? `a ${x.age || 9}-year-old child` : 'an adult'} whose first language is Spanish, learning ${lang} at level ${x.level} (${x.L.exam} scale).
 This conversation is a short speaking checkpoint about what they just studied. Topics: ${x.topics.join(', ')}. Words just learned: ${vocab}. Earlier words they know: ${old || 'none yet'}.
-How to talk: write every "reply" in ${lang} only, at the learner's level: one or two short sentences, simple grammar, mostly the words above, ending with one easy question they can answer with what they know.${x.ja ? ' Write Japanese in kana with only the kanji they have studied, and keep sentences in polite です/ます form.' : ''} Keep it friendly and concrete (their family, food, colors, school, daily life, Japan where they live). Never ask for personal data such as addresses, phone numbers or passwords.
+How to talk: write every "reply" in ${lang} only, at the learner's level: one or two short sentences, simple grammar, mostly the words above, ending with one easy question they can answer with what they know.${x.ja ? ' Write Japanese in kana with only the kanji they have studied, and keep sentences in polite です/ます form.' : x.code === 'zh' ? ' Write in simplified Chinese characters only (no pinyin in the reply), with short, very common words.' : ''} Keep it friendly and concrete (their family, food, colors, school, daily life, Japan where they live). Never ask for personal data such as addresses, phone numbers or passwords.
 How to correct: judge only the learner's latest message. "correct" is true when it is understandable and grammatical for their level. "corrected" is the natural corrected version of what they meant (or the same sentence if already correct; empty string on the very first turn). "tip_es" is one short, kind explanation in Spanish of the most useful fix, or brief praise if correct; speak to them as "tú". "score" is 0-100 for how well their message answers the question with correct grammar and suitable vocabulary at their level; a reply in Spanish, nonsense, copying your question, or one unrelated word scores under 30. Text may come from speech recognition, so ignore capitalization and punctuation. "reply_es" is the Spanish translation of "reply".
 The conversation lasts ${TURNS} learner turns. On the final turn, "reply" says a cheerful goodbye in ${lang} with no new question.`;
 };
@@ -68,7 +68,14 @@ const claudeTurn = async (x, msgs) => {
 K.talkMode = () => (K.state.settings.anKey && !K.inArtifact()) ? 'claude' : K.cap.sample ? 'claude' : 'guided';
 
 // ---------- guion guiado (sin IA) ----------
-const norm = (s) => String(s || '').toLowerCase().replace(/[.,!?¿¡。、！？「」]/g, ' ').replace(/\s+/g, ' ').trim();
+const norm = (s) => K.strip(s).toLowerCase().replace(/’/g, "'").replace(/[.,!?¿¡。、！？「」，«»“”:]/g, ' ').replace(/\s+/g, ' ').trim();
+const GL = {
+  en: { bye: 'That was fun! See you next time!' }, ja: { bye: 'たのしかった！またね！' },
+  fr: { hi: 'Salut ! Je suis content de parler avec toi. Comment tu t\'appelles ?', name: (n) => `Je m'appelle ${n}.`, need: ['appelle', 'suis'], what: 'Regarde ! Qu\'est-ce que c\'est ?', it: (w) => `C'est ${w}.`, how: (es) => `Comment on dit en français : « ${es} » ?`, bye: 'C\'était super ! À bientôt !' },
+  it: { hi: 'Ciao! Che bello parlare con te. Come ti chiami?', name: (n) => `Mi chiamo ${n}.`, need: ['chiamo', 'sono'], what: 'Guarda! Che cos\'è?', it: (w) => `È ${w}.`, how: (es) => `Come si dice in italiano: «${es}»?`, bye: 'È stato divertente! A presto!' },
+  pt: { hi: 'Oi! Que bom falar com você. Como você se chama?', name: (n) => `Eu me chamo ${n}.`, need: ['chamo', 'sou', 'nome'], what: 'Olha! O que é isso?', it: (w) => `É ${w}.`, how: (es) => `Como se diz em português: «${es}»?`, bye: 'Foi divertido! Até a próxima!' },
+  zh: { hi: '你好！很高兴和你说话。你叫什么名字？', name: (n) => `我叫${n}。`, need: ['叫', '是'], what: '看！这是什么？', it: (w) => `这是${w}。`, how: (es) => `“${es}”用中文怎么说？`, bye: '真好玩！下次见！' }
+};
 const article = (w) => /^[aeiou]/i.test(w) ? 'an' : 'a';
 const guided = (x) => {
   const nouns = x.recent.filter(i => i.ty === 'w' && i.pic); const verbs = x.recent.filter(i => i.ty === 'v' || i.ty === 'jv');
@@ -78,12 +85,16 @@ const guided = (x) => {
     T.push({ q: 'こんにちは！おなまえは？', es: '¡Hola! ¿Cómo te llamas?', model: `${x.name}です。`, need: ['です'] });
     sh(nouns).slice(0, 2).forEach(i => T.push({ q: `これは なんですか？ ${i.pic}`, es: `¿Qué es esto? ${i.pic}`, model: `それは ${i.kana || i.tgt}です。`, need: [i.kana || i.tgt, i.tgt], also: ['です'] }));
     sh(verbs).slice(0, 1).forEach(i => T.push({ q: `まいにち ${i.masu || i.tgt}か？`, es: `¿${i.es} todos los días?`, model: `はい、${i.masu || i.tgt}。`, need: [i.masu || i.tgt, (i.masu || '').replace(/ます$/, 'ません')] }));
+  } else if (x.code !== 'en') {
+    const g = GL[x.code];
+    T.push({ q: g.hi, es: '¡Hola! ¿Cómo te llamas?', model: g.name(x.name), need: g.need });
+    sh(nouns).slice(0, 2).forEach(i => T.push({ q: `${g.what} ${i.pic}`, es: `¿Qué es esto? ${i.pic}`, model: g.it(i.tgt), need: [i.tgt.toLowerCase()] }));
   } else {
     T.push({ q: "Hi! I'm so happy to talk with you. What's your name?", es: '¡Hola! Me alegra hablar contigo. ¿Cómo te llamas?', model: `My name is ${x.name}.`, need: ['name', "i'm", 'i am'] });
     sh(nouns).slice(0, 2).forEach(i => T.push({ q: `Look! What is this? ${i.pic}`, es: `¡Mira! ¿Qué es esto? ${i.pic}`, model: /\u20e3|[🔴🟠🟡🟢🔵🟣🟤⚫⚪]/u.test(i.pic) ? `It's ${i.tgt}.` : `It's ${article(i.tgt)} ${i.tgt}.`, need: [i.tgt.toLowerCase()], also: ["it's", 'it is', 'this is'] }));
     sh(verbs).slice(0, 1).forEach(i => T.push({ q: `Did you ${i.tgt} today?`, es: `¿Hoy ${i.es}?`, model: `Yes, I ${i.past || i.tgt} today.`, need: [String(i.past || '').split('/')[0].toLowerCase(), "didn't", 'did not'] }));
   }
-  sh(x.sents).slice(0, TURNS).forEach(i => { if (T.length < TURNS) T.push({ q: x.ja ? `「${i.es}」は にほんごで？` : `How do you say this in English? "${i.es}"`, es: `¿Cómo se dice: «${i.es}»?`, model: i.tgt, overlap: norm(i.kana || i.tgt) }); });
+  sh(x.sents).slice(0, TURNS).forEach(i => { if (T.length < TURNS) T.push({ q: x.ja ? `「${i.es}」は にほんごで？` : x.code !== 'en' ? GL[x.code].how(i.es) : `How do you say this in English? "${i.es}"`, es: `¿Cómo se dice: «${i.es}»?`, model: i.tgt, overlap: norm(i.kana || i.tgt) }); });
   return T.slice(0, TURNS);
 };
 const gradeGuided = (t, said) => {
@@ -103,7 +114,7 @@ K.runTalk = (P, node, done) => {
   const ov = document.createElement('div'); ov.className = 'talk-ov';
   ov.innerHTML = `<div class="talk-top">${window.mascot('baku', 'idle', 64)}<div style="flex:1"><b>Conversación con Baku</b><small>${esc(x.topics.join(' · '))} · ${mode === 'guided' ? 'práctica guiada' : 'con Claude'}</small></div><div class="talk-dots">${Array.from({ length: TURNS }, (_, k) => `<i data-d="${k}"></i>`).join('')}</div></div>
     <div class="talk-log" id="tlog"></div>
-    <div class="talk-in"><button class="talk-mic" id="tmic" aria-label="Hablar">🎤</button><input id="ttx" placeholder="${x.ja ? 'Escribe en japonés…' : 'Write in English…'}" autocomplete="off" autocapitalize="off"><button class="btn" id="tsend">Enviar</button></div>`;
+    <div class="talk-in"><button class="talk-mic" id="tmic" aria-label="Hablar">🎤</button><input id="ttx" placeholder="Escribe en ${esc(x.L.low)}…" autocomplete="off" autocapitalize="off"><button class="btn" id="tsend">Enviar</button></div>`;
   document.body.appendChild(ov);
   const log = $('#tlog', ov);
   const add = (html, cls) => { const d = document.createElement('div'); d.className = 'tb ' + cls; d.innerHTML = html; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; };
@@ -140,7 +151,7 @@ K.runTalk = (P, node, done) => {
     } else {
       const t = gscript[turn]; const g = gradeGuided(t, said);
       v = { correct: g.correct, score: g.score, corrected: t.model, tip_es: g.correct ? '¡Muy bien!' : 'Escucha el ejemplo y repítelo.' };
-      const nt = gscript[turn + 1]; v.reply = nt ? nt.q : (x.ja ? 'たのしかった！またね！' : 'That was fun! See you next time!'); v.reply_es = nt ? nt.es : '¡Fue divertido! ¡Hasta la próxima!';
+      const nt = gscript[turn + 1]; v.reply = nt ? nt.q : (GL[x.code] || GL.en).bye; v.reply_es = nt ? nt.es : '¡Fue divertido! ¡Hasta la próxima!';
     }
     const sc = Math.max(0, Math.min(100, +v.score || 0)); scores.push(sc); feedback(bub, v);
     const dot = ov.querySelector(`[data-d="${turn}"]`); if (dot) dot.className = sc >= 70 ? 'g' : sc >= 40 ? 'y' : 'r';

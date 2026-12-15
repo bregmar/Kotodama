@@ -177,12 +177,57 @@ K.listen = (lang, onPartial, opt = {}) => {
 const lev = (a, b) => { const m = a.length, n = b.length; if (!m) return n; if (!n) return m; let prev = Array.from({ length: n + 1 }, (_, i) => i); for (let i = 1; i <= m; i++) { const cur = [i]; for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = cur; } return prev[n]; };
 K.lev = lev;
 K.sim = (a, b) => { if (!a && !b) return 1; return 1 - lev(a, b) / Math.max(a.length, b.length); };
+// idiomas disponibles
+K.LANGS = {
+  en: { name: 'Inglés', low: 'inglés', flag: '🇺🇸', exam: 'CEFR', sub: '英語', top: 'C2+', start: 'Pre-A1', hi: "Hello! Let's learn together.", en: 'English' },
+  ja: { name: 'Japonés', low: 'japonés', flag: '🇯🇵', exam: 'JLPT', sub: '日本語', top: 'N1+', start: 'antes de N5', cjk: true, rom: 'Romaji', hi: 'こんにちは！いっしょにべんきょうしましょう。', en: 'Japanese' },
+  zh: { name: 'Mandarín', low: 'mandarín', flag: '🇨🇳', exam: 'HSK', sub: '中文', top: 'HSK 4+', start: 'antes de HSK 1', cjk: true, rom: 'Pinyin', hi: '你好！我们一起学习吧。', en: 'Mandarin Chinese' },
+  fr: { name: 'Francés', low: 'francés', flag: '🇫🇷', exam: 'CEFR', sub: 'Français', top: 'B1+', start: 'Pre-A1', hi: 'Bonjour ! On apprend ensemble ?', en: 'French' },
+  it: { name: 'Italiano', low: 'italiano', flag: '🇮🇹', exam: 'CEFR', sub: 'Italiano', top: 'B1+', start: 'Pre-A1', hi: 'Ciao! Impariamo insieme?', en: 'Italian' },
+  pt: { name: 'Portugués', low: 'portugués', flag: '🇧🇷', exam: 'CEFR', sub: 'Português', top: 'B1+', start: 'Pre-A1', hi: 'Olá! Vamos aprender juntos?', en: 'Brazilian Portuguese' }
+};
+K.lang = (l) => K.LANGS[l] || K.LANGS.en;
+K.isCJK = (l) => !!K.lang(l).cjk;
+K.strip = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC');
+// lo que cambia por idioma: cada curso guarda su propio avance
+K.COURSE = ['node', 'srs', 'stars', 'level', 'placed', 'placeRun', 'aiUnits', 'phon', 'adapt', 'stories'];
+const blankCourse = () => ({ node: 0, srs: {}, stars: {}, level: '', placed: false, aiUnits: [], phon: {}, adapt: .8, stories: {} });
+K.snapCourse = (P) => { const c = {}; K.COURSE.forEach(k => { if (P[k] !== undefined) c[k] = P[k]; }); return JSON.parse(JSON.stringify(c)); };
+K.langsOf = (P) => { const l = new Set([P.lang, ...(P.langs || []), ...Object.keys(P.courses || {})]); return [...l].filter(x => window.CONTENT[x]); };
+K.courseOf = (P, lang) => lang === P.lang ? K.snapCourse(P) : Object.assign(blankCourse(), (P.courses || {})[lang] || {});
+K.switchLang = (P, lang) => {
+  if (!window.CONTENT[lang] || lang === P.lang) return;
+  P.courses = P.courses || {}; P.courses[P.lang] = K.snapCourse(P);
+  const c = Object.assign(blankCourse(), P.courses[lang] || {}); delete P.courses[lang];
+  K.COURSE.forEach(k => { delete P[k]; }); Object.assign(P, c);
+  P.lang = lang; P.langs = [...new Set([...(P.langs || []), lang])];
+};
+// pone un perfil (copia) en el idioma activo de otro, para poder unirlos
+K.alignLang = (o, lang) => { const c = JSON.parse(JSON.stringify(o)); if (c.lang && c.lang !== lang && window.CONTENT[lang]) K.switchLang(c, lang); return c; };
+const mergeCourse = (a, b) => {
+  if (!a) return b; if (!b) return a;
+  const [x, y] = (a.node || 0) >= (b.node || 0) ? [a, b] : [b, a]; const m = JSON.parse(JSON.stringify(x));
+  m.placed = !!(x.placed || y.placed); if (m.placed) delete m.placeRun;
+  m.stars = m.stars || {}; for (const [k, v] of Object.entries(y.stars || {})) m.stars[k] = Math.max(m.stars[k] || 0, v);
+  m.srs = m.srs || {}; for (const [id, c] of Object.entries(y.srs || {})) if (!m.srs[id] || (c.s || 0) > (m.srs[id].s || 0)) m.srs[id] = c;
+  if ((y.aiUnits || []).length > (m.aiUnits || []).length) m.aiUnits = y.aiUnits;
+  m.stories = Object.assign({}, y.stories || {}, m.stories || {}); return m;
+};
+K.mergeCourses = (a, b) => { const out = {}; for (const l of new Set([...Object.keys(a || {}), ...Object.keys(b || {})])) out[l] = mergeCourse((a || {})[l], (b || {})[l]); return out; };
 const numWords = { 0: 'zero', 1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten' };
-K.normEn = (s) => s.toLowerCase().replace(/’/g, "'").replace(/\b(\d+)\b/g, (m) => numWords[m] || m).replace(/[^a-z' ]+/g, ' ').replace(/\s+/g, ' ').trim();
+K.normEn = (s) => K.strip(s).toLowerCase().replace(/’/g, "'").replace(/\b(\d+)\b/g, (m) => numWords[m] || m).replace(/[^a-z' ]+/g, ' ').replace(/\s+/g, ' ').trim();
 K.kata2hira = (s) => s.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
 K.normJa = (s) => K.kata2hira(String(s).replace(/[\s、。！？!?.,「」・ー]/g, ''));
 // target: {text, kana} ; heard: [alternativas]
 K.scoreSpeech = (lang, target, heardAlts) => {
+  if (lang === 'zh') {
+    const nz = (x) => String(x || '').replace(/[\s，。！？、,.!?“”"']/g, '');
+    let best = { score: 0, heard: heardAlts[0] || '' };
+    for (const h of heardAlts) { const s = K.sim(nz(h), nz(target.text)); if (s > best.score) best = { score: s, heard: h }; }
+    const hk = nz(best.heard);
+    const marks = [...nz(target.text)].map(c => ({ w: c, s: hk.includes(c) ? 1 : (best.score > .85 ? .7 : 0) }));
+    return { score: Math.round(best.score * 100), heard: best.heard, marks };
+  }
   if (lang === 'ja') {
     let best = { score: 0, heard: heardAlts[0] || '' };
     for (const h of heardAlts) {
@@ -225,7 +270,32 @@ K.tips = (lang, text) => {
     if (/[^aeiou]\b/.test(s) && /[dtkg]\b/.test(s)) t.push(['final', 'Pronuncia la consonante final: "dog", "cat". En español solemos comerla.']);
     if (/\by|j/.test(s)) t.push(['j / y', '"j" en inglés es como "ch" sonora ("jam"); "y" es como "i" ("yes").']);
     if (/w/.test(s)) t.push(['w', 'Empieza con labios redondos, como "u": "water" = uóter.']);
-  } else {
+  } else if (lang === 'fr') {
+    if (/r/.test(s)) t.push(['r francesa', 'Suena al fondo de la garganta, casi como una "j" suave: "rouge".']);
+    if (/u/.test(s.replace(/ou|eu|au|œu/g, ''))) t.push(['u', 'Di "i" con los labios redondos como para silbar: "tu", "une".']);
+    if (/ou/.test(s)) t.push(['ou', '"ou" suena como nuestra "u": "nous" = nu.']);
+    if (/(an|en|on|in|un)\b|(an|en|on|in)[^aeiouyn]/.test(s)) t.push(['nasales', '"an", "on", "in" salen por la nariz y la "n" casi no se oye.']);
+    if (/[a-z][st]\b|[a-z]x\b|ent\b/.test(s)) t.push(['final muda', 'Casi nunca se pronuncian la s, t o x del final: "petit" = petí.']);
+    if (/eu|œu/.test(s)) t.push(['eu', 'Como una "e" con labios redondos: "deux", "bleu".']);
+  } else if (lang === 'it') {
+    if (/([bcdfglmnprstvz])\1/.test(s)) t.push(['dobles', 'Las consonantes dobles se sostienen un poquito: "gatto" = gat-to, "nonno" = non-no.']);
+    if (/c[ei]|ci[aou]/.test(s)) t.push(['ci / ce', 'Suenan como "ch": "ciao" = chao, "cena" = chena.']);
+    if (/ch[ei]/.test(s)) t.push(['chi / che', 'Suenan como "qui / que": "chiave" = kiave.']);
+    if (/g[ei]/.test(s)) t.push(['gi / ge', 'Suenan como una "y" fuerte: "gelato" = yelato.']);
+    if (/gli/.test(s)) t.push(['gli', 'Parecida a "ll" en "calle": "figlio".']);
+    if (/gn/.test(s)) t.push(['gn', 'Suena como nuestra "ñ": "bagno" = baño.']);
+    if (/sc[ei]/.test(s)) t.push(['sce / sci', 'Suena como "sh": "pesce" = peshe.']);
+  } else if (lang === 'pt') {
+    if (/ão|õe|ãe/.test(s)) t.push(['ão', 'Vocal nasal: sale por la nariz, como "aun" sin cerrar: "mão".']);
+    if (/lh/.test(s)) t.push(['lh', 'Como la "ll" de "calle" bien suave: "olho".']);
+    if (/nh/.test(s)) t.push(['nh', 'Suena como nuestra "ñ": "banho" = baño.']);
+    if (/t[ie]\b|ti|d[ie]\b|di/.test(s)) t.push(['ti / di', 'En Brasil "ti" suena "chi" y "di" suena "yi": "dia" = yía.']);
+    if (/^r|rr/.test(s)) t.push(['r fuerte', 'La "r" del inicio o "rr" suena como una "j" suave: "rio" = jío.']);
+    if (/o\b/.test(s)) t.push(['o final', 'La "o" final suena casi como "u": "obrigado" = obrigadu.']);
+  } else if (lang === 'zh') {
+    t.push(['tonos', 'Cada sílaba tiene su tono: ā plano y alto, á sube, ǎ baja y sube, à baja fuerte. Cambiar el tono cambia la palabra.']);
+    if (/[shzc]h|x|q/.test(text.ro || '')) t.push(['zh, ch, sh, x, q', 'zh/ch/sh con la lengua hacia atrás; x suena entre "s" y "sh"; q como "ch" con sonrisa.']);
+  } else if (lang === 'ja') {
     if (/[ーうおう]{1}/.test(s) && /(ou|uu|oo|ō|ū|ー)/.test(s + (text.ro || ''))) t.push(['vocal larga', 'Las vocales largas duran el doble: おばさん (tía) ≠ おばあさん (abuela).']);
     if (/っ/.test(s)) t.push(['っ pequeña', 'Haz una pausita antes de la consonante: きって = kit·te.']);
     if (/[らりるれろ]/.test(s)) t.push(['r japonesa', 'Es un golpecito suave de lengua, entre "r" y "l", nunca la "rr".']);
@@ -249,13 +319,13 @@ const blankProfile = (p) => ({
   placed: false, node: 0, stars: {}, srs: {}, xp: 0, coins: 0, coinsTotal: 0, stamps: [], ach: {},
   streak: { n: 0, last: '' }, daily: { d: '', xp: 0, coins: 0, secs: 0 }, week: { k: '', xp: 0, secs: 0, yen: 0 },
   stats: { ok: 0, tot: 0, speakN: 0, speakHi: 0, lessons: 0, cards: 0, secs: 0, perfect: 0 },
-  adapt: .8, aiUnits: [], level: '', days: {}, paid: 0, earned: {}, phon: {}, stories: {}, t: 0
+  adapt: .8, aiUnits: [], langs: [p.lang], courses: {}, level: '', days: {}, paid: 0, earned: {}, phon: {}, stories: {}, t: 0
 });
 K.defaultSettings = () => ({ pin: '1234', ages: {}, born: { mario2: '2014-11-15', daniel: '2017-02-02', ian: '2018-08-20' }, goalXP: 50, voice: 'auto', requests: [], ledger: [], azKey: '', azRegion: 'japaneast', t: 0 });
 K.load = () => {
   let s = null; try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) { }
   if (!s || !s.profiles) s = { profiles: {}, settings: K.defaultSettings(), current: '' };
-  for (const p of PEOPLE) s.profiles[p.id] = Object.assign(blankProfile(p), s.profiles[p.id] || {}, { name: p.name, kid: p.kid, lang: p.lang });
+  for (const p of PEOPLE) { s.profiles[p.id] = Object.assign(blankProfile(p), s.profiles[p.id] || {}, { name: p.name, kid: p.kid }); if (!window.CONTENT[s.profiles[p.id].lang]) s.profiles[p.id].lang = p.lang; }
   s.settings = Object.assign(K.defaultSettings(), s.settings || {}); s.settings.ages = s.settings.ages || {}; s.settings.born = Object.assign(K.defaultSettings().born, s.settings.born || {});
   K.state = s;
 };
@@ -299,7 +369,7 @@ K.startSync = () => {
         else if (K.state.profiles[id] && JSON.stringify(o) !== JSON.stringify(K.state.profiles[id])) {
           if (K.inLesson && K.state.current === id) continue;
           const pp = PEOPLE.find(p => p.id === id), local = K.state.profiles[id];
-          const merged = K.mergeP ? Object.assign(blankProfile(pp), K.mergeP(local, Object.assign(blankProfile(pp), o)), { name: pp.name, kid: pp.kid, lang: pp.lang }) : ((o.t || 0) > (local.t || 0) ? Object.assign(blankProfile(pp), o, { name: pp.name, kid: pp.kid, lang: pp.lang }) : local);
+          const merged = K.mergeP ? Object.assign(blankProfile(pp), K.mergeP(local, Object.assign(blankProfile(pp), o)), { name: pp.name, kid: pp.kid, lang: local.lang }) : ((o.t || 0) > (local.t || 0) ? Object.assign(blankProfile(pp), K.alignLang(o, local.lang), { name: pp.name, kid: pp.kid, lang: local.lang }) : local);
           if (JSON.stringify(merged) !== JSON.stringify(local)) { K.state.profiles[id] = merged; changed = true; }
           if (JSON.stringify(Object.assign({}, merged, { t: 0 })) !== JSON.stringify(Object.assign({}, o, { t: 0 }))) dirty.add(id);
         }
@@ -320,13 +390,13 @@ K.startSync = () => {
 const cache = {};
 K.catalog = (lang) => {
   if (cache[lang]) return cache[lang];
-  const L = window.CONTENT[lang]; const items = {}; const units = [];
+  const L = Object.assign({}, window.CONTENT[lang], { cjk: K.isCJK(lang) }); const items = {}; const units = [];
   L.bands.forEach((band, b) => band.units.forEach((u, ui) => {
     const ids = [], sids = [];
     const base = `${lang}:${band.id}:${ui}`;
     (u.w || []).forEach((w, i) => {
       const f = w.split('|'); const id = `${base}:w${i}`;
-      items[id] = lang === 'en' ? { id, ty: 'w', tgt: f[0], es: f[1], pic: f[2] || '' } : { id, ty: 'w', tgt: f[0], kana: f[1], ro: f[2], es: f[3], pic: f[4] || '' };
+      items[id] = !L.cjk ? { id, ty: 'w', tgt: f[0], es: f[1], pic: f[2] || '' } : { id, ty: 'w', tgt: f[0], kana: f[1] || undefined, ro: f[2], es: f[3], pic: f[4] || '' };
       ids.push(id);
     });
     (u.k || []).forEach((w, i) => { const f = w.split('|'); const id = `${base}:k${i}`; items[id] = { id, ty: 'k', tgt: f[0], kana: f[0], ro: f[1], es: f[1] }; ids.push(id); });
@@ -334,12 +404,12 @@ K.catalog = (lang) => {
     (u.jv || []).forEach((w, i) => { const f = w.split('|'); const id = `${base}:j${i}`; items[id] = { id, ty: 'jv', tgt: f[0], kana: f[1], ro: f[2], es: f[3], masu: f[4], te: f[5] }; ids.push(id); });
     (u.s || []).forEach((w, i) => {
       const f = w.split('|'); const id = `${base}:s${i}`;
-      items[id] = lang === 'en' ? { id, ty: 's', tgt: f[0], es: f[1] } : { id, ty: 's', tgt: f[0], kana: f[1], ro: f[2], es: f[3] };
+      items[id] = !L.cjk ? { id, ty: 's', tgt: f[0], es: f[1] } : { id, ty: 's', tgt: f[0], kana: f[1] || undefined, ro: f[2], es: f[3] };
       sids.push(id);
     });
     units.push({ b, ui, band, t: u.t, m: u.m, ids, sids });
   }));
-  return (cache[lang] = { items, units, bands: L.bands, voice: L.voice });
+  return (cache[lang] = { items, units, bands: L.bands, voice: L.voice, name: L.name });
 };
 // unidades generadas por IA (niveles infinitos) se agregan al catálogo del perfil
 K.items = (P) => {
@@ -369,7 +439,7 @@ K.node = (lang, i) => { const p = K.path(lang); return i < p.length ? p[i] : { k
 K.bandOfNode = (P) => K.node(P.lang, P.node).b;
 K.levelLabel = (P) => {
   const c = K.catalog(P.lang); const n = K.node(P.lang, P.node); const band = c.bands[n.b];
-  return n.kind === 'inf' ? (P.lang === 'en' ? 'C2+' : 'N1+') : band.label;
+  return n.kind === 'inf' ? K.lang(P.lang).top : band.label;
 };
 K.bandProgress = (P) => {
   const p = K.path(P.lang); const n = K.node(P.lang, P.node); if (n.kind === 'inf') return 1;
