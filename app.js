@@ -823,12 +823,19 @@ const renderRank = () => {
 };
 
 // ---------- 9. Libro de sellos ----------
-const missingGos = (P) => { const c = L(P); return c.units.map((u, ui) => ({ u, ui })).filter(x => !catDone(P, x.u.t)).map(x => { const open = unitNodes(P, x.ui)[0] <= P.node; return `<button ${open ? `data-gonode="${unitFirstOpen(P, x.ui)}"` : 'disabled'} style="${open ? '' : 'opacity:.45'}"><div class="gpage empty">${esc(unitKanji(x.u))}</div><div class="gcap ${open ? '' : 'muted'}">${esc(x.u.t)} · ★${unitStars(P, x.ui)}/9${open ? '<br><b>Ir a conseguirlo →</b>' : '<br>🔒 Aún cerrado'}</div></button>`; }).join(''); };
+const gbar = (cur, goal) => { const p = Math.max(0, Math.min(1, cur / goal)); return `<div class="gbar"><i style="width:${Math.round(p * 100)}%"></i></div><div class="gnum">${Math.min(cur, goal).toLocaleString()} / ${goal.toLocaleString()}</div>`; };
+const ACHP = { first: ['lessons', 1], l10: ['lessons', 10], l50: ['lessons', 50], w25: ['srs', 25], w100: ['srs', 100], w300: ['srs', 300], s10: ['speakHi', 10], s50: ['speakHi', 50], p5: ['perfect', 5], c50: ['cards', 50], c300: ['cards', 300], st3: ['streak', 3], st7: ['streak', 7], st30: ['streak', 30], h1: ['min', 60], h10: ['min', 600] };
+const achCur = (P, k) => k === 'srs' ? Object.keys(P.srs || {}).length : k === 'streak' ? (P.streak || {}).n || 0 : k === 'min' ? Math.floor((P.stats.secs || 0) / 60) : P.stats[k] || 0;
+const achMissing = (P) => K.ACH.filter(x => !P.ach[x.id]).map(x => { const g = ACHP[x.id]; return `<div><div class="gpage empty">${esc(x.k)}</div><div class="gcap muted">${esc(x.d)}</div>${g ? gbar(achCur(P, g[0]), g[1]) : ''}</div>`; }).join('');
+const infMissing = (P) => { const n = K.node(P.lang, P.node); if (n.kind !== 'inf') return ''; const done = (n.n - 1) % 3, ui = K.infUnit(n.n), au = (P.aiUnits || []).find(u => u.n === ui); const toRank = 10 - ((ui - 1) % 10);
+  return `<button data-gonode="${P.node}"><div class="gpage empty">極</div><div class="gcap">Maestría: ${esc(au ? au.t : 'unidad ' + ui)}</div>${gbar(done, 3)}</button><div><div class="gpage empty">極</div><div class="gcap muted">Maestría ${K.roman(K.infRank(n.n) + 1)}</div>${gbar(10 - toRank, 10)}</div>`; };
+const missingGos = (P) => { const c = L(P); return c.units.map((u, ui) => ({ u, ui })).filter(x => !catDone(P, x.u.t)).map(x => { const open = unitNodes(P, x.ui)[0] <= P.node; return `<button ${open ? `data-gonode="${unitFirstOpen(P, x.ui)}"` : 'disabled'} style="${open ? '' : 'opacity:.45'}"><div class="gpage empty">${esc(unitKanji(x.u))}</div><div class="gcap ${open ? '' : 'muted'}">${esc(x.u.t)} · ★${unitStars(P, x.ui)}/9${open ? '<br><b>Ir a conseguirlo →</b>' : '<br>🔒 Aún cerrado'}</div>${gbar(unitStars(P, x.ui), 9)}</button>`; }).join(''); };
 const renderBook = (P) => `<div class="page"><h2>Libro de sellos</h2><p class="muted" style="margin:-6px 0 0">Ganas un goshuin con 3 estrellas en las 3 lecciones de una categoría, al aprobar un examen o con un logro especial.</p>
   <div class="book">${P.stamps.map((s, i) => `<button data-stamp="${i}"><div class="gpage">${K.goshuinSVG(s, false)}</div><div class="gcap">${esc(s.t)}</div>${s.used ? '<div class="gused">🎴 Ofrecido</div>' : ''}</button>`).reverse().join('')}
-  ${K.ACH.filter(a => !P.ach[a.id]).slice(0, 6).map(a => `<div><div class="gpage empty">${esc(a.k)}</div><div class="gcap muted">${esc(a.d)}</div></div>`).join('')}</div>
+</div>
   <h3 id="missing" style="margin-top:18px">⛩️ Goshuin por conseguir · ${LG(P).flag} ${esc(LG(P).name)}</h3><p class="muted small" style="margin-top:-4px">Toca uno para ir a la lección donde te faltan estrellas.</p>
-  <div class="book">${missingGos(P)}</div></div>`;
+  <div class="book">${infMissing(P)}${missingGos(P)}</div>
+  <h3 style="margin-top:18px">🏅 Logros por conseguir</h3><div class="book">${achMissing(P)}</div></div>`;
 
 // ---------- 10. Perfil ----------
 const renderMe = (P) => {
@@ -1056,7 +1063,7 @@ const confirmBox = (title, text, yes, fn) => {
 K.load();
 try { sfx.on = localStorage.getItem('kotodama_snd') !== '0'; } catch (e) { }
 document.addEventListener('pointerdown', () => { try { const a = new (window.AudioContext || window.webkitAudioContext)(); a.close(); } catch (e) { } }, { once: true });
-K.VER = 42;
+K.VER = 43;
 for (const id of Object.keys(K.state.profiles || {})) if (K.applyResets(K.state.profiles[id])) { K.state.profiles[id].t = Date.now(); K.save(id); }
 K.state.current = '';
 renderWho();
