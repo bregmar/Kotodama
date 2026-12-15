@@ -222,7 +222,7 @@ K.renderArena = (P, ui) => {
     <h3 class="ar-h">Viaje de batallas</h3>
     <div class="ar-regs">${regs}</div>
     <div class="ar-essbar">✨ <b>${P.ess || 0}</b> Esencia <small>Se gana con cada lección y repaso bien hecho (sin límite). Úsala en la ficha de la criatura que quieras hacer más fuerte.</small></div>
-    <button class="ar-big pz-entry" data-games style="background:linear-gradient(110deg,#6b3fd1,#e8453c 55%,#ffc83d)"><b>🎲 Juegos de mesa en familia</b><small>Parchís, dominó y ajedrez: contra la compu, en un aparato o cada quien en el suyo</small></button>
+    <button class="ar-big pz-entry" data-games style="background:linear-gradient(110deg,#6b3fd1,#e8453c 55%,#ffc83d)"><b>🎲 Juegos de mesa en familia</b><small>Parchís, dominó, ajedrez y dados mentirosos: contra la compu, en un aparato o cada quien en el suyo</small></button>
     <h3 class="ar-h">Más batallas</h3>
     ${Object.keys(a.coll).length >= 5 ? `<button class="ar-big ar-tower" data-tower style="background-image:linear-gradient(90deg,#1b0f3add,#1b0f3a55),url(${A.bgUrl(7)})"><b>🗼 Torre del Desafío · Piso ${(a.tower || {}).floor || 1}</b><small>Contra la computadora: cada piso es más difícil. Récord: piso ${(a.tower || {}).best || 0}. Premio en Esencia ✨</small></button>` : `<div class="ar-big lock"><b>🔒 Torre del Desafío</b><small>Se abre cuando tengas 5 criaturas (tienes ${Object.keys(a.coll).length})</small></div>`}
     <button class="ar-big" data-horde style="background-image:linear-gradient(90deg,#0d2f4add,#0d2f4a55),url(${A.bgUrl(5)})"><b>🌊 Hordas</b><small>Cada oleada trae más enemigos y más fuertes. ¿Cuántas aguantas? Récord: ${(a.horde || {}).best || 0} oleadas</small></button>
