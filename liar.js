@@ -86,7 +86,7 @@
   const dieMats = () => { if (DM) return DM; const THREE = T3(); const mk = (v) => { const c = cv(128, 128), g = c.getContext('2d'); const gr = g.createRadialGradient(50, 40, 10, 64, 64, 90); gr.addColorStop(0, '#fffdf6'); gr.addColorStop(1, '#e6dccb'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
       PIPS[v].forEach(([x, y]) => { g.fillStyle = v === 1 ? '#c62828' : '#1b1b1b'; g.beginPath(); g.arc(x * 128, y * 128, v === 1 ? 17 : 12, 0, 7); g.fill(); g.fillStyle = '#ffffff55'; g.beginPath(); g.arc(x * 128 - 3, y * 128 - 3, 4, 0, 7); g.fill(); });
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshStandardMaterial({ map: t, roughness: .28, emissive: 0x000000 }); };
-    const m = {}; for (let v = 1; v <= 6; v++) m[v] = mk(v); DM = [m[2], m[5], m[1], m[6], m[3], m[4]]; return DM; };
+    const m = {}; for (let v = 1; v <= 6; v++) m[v] = mk(v); DM = [m[2], m[5], m[1], m[6], m[3], m[4]]; DM.glow = DM.map(x => { const c = x.clone(); c.emissive.setHex(0x7a5e00); return c; }); return DM; };
   const BASE = { 1: [0, 0], 6: [Math.PI, 0], 2: [0, Math.PI / 2], 5: [0, -Math.PI / 2], 3: [-Math.PI / 2, 0], 4: [Math.PI / 2, 0] };
   const felt = () => { const c = cv(512, 512), g = c.getContext('2d'); const gr = g.createRadialGradient(256, 256, 20, 256, 256, 256); gr.addColorStop(0, '#2f7a4c'); gr.addColorStop(1, '#174a2c'); g.fillStyle = gr; g.fillRect(0, 0, 512, 512);
     for (let k = 0; k < 6000; k++) { g.fillStyle = Math.random() < .5 ? '#ffffff08' : '#00000010'; g.fillRect(Math.random() * 512, Math.random() * 512, 2, 2); } g.strokeStyle = '#e8c66a44'; g.lineWidth = 6; g.beginPath(); g.arc(256, 256, 120, 0, 7); g.stroke();
@@ -125,7 +125,7 @@
         t.o.position.set(...p); if (t.rot) t.o.rotation.set(...t.r0.map((v, j) => v + (t.rot[j] - v) * e)); dirty = 2; if (k >= 1) { tweens.splice(i, 1); t.done(); } }
       if (dirty > 0) { R.render(sc, cam); dirty--; onFrame && onFrame(); } };
     const ro = new ResizeObserver(fit); ro.observe(host); fit(); loop();
-    const mkDie = (v, yaw) => { const d = new THREE.Mesh(dieG, dieMats().map(m => m.clone())); d.castShadow = true; d.receiveShadow = true; setFace(d, v, yaw); sc.add(d); return d; };
+    const mkDie = (v, yaw) => { const d = new THREE.Mesh(dieG, dieMats()); d.castShadow = true; d.receiveShadow = true; setFace(d, v, yaw); sc.add(d); return d; };
     const setFace = (d, v, yaw) => { d.rotation.order = 'YXZ'; const [x, z] = BASE[v]; d.rotation.set(x, yaw == null ? Math.random() * 6.28 : yaw, z); d.userData.v = v; };
     const spots = (n) => { const out = []; const R0 = n <= 1 ? 0 : n <= 3 ? .26 : .4; for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + .4; out.push([Math.cos(a) * R0, Math.sin(a) * R0]); } if (n === 5) out[4] = [0, 0], out.slice(0, 4).forEach((p, k) => { const a = k / 4 * Math.PI * 2 + .78; p[0] = Math.cos(a) * .4; p[1] = Math.sin(a) * .4; }); return out; };
     const clearDice = (i) => { dice[i].forEach(d => sc.remove(d)); dice[i] = []; };
@@ -138,8 +138,8 @@
       vals.forEach((v, k) => { if (only && !only.includes(k)) return; let d = dice[i][k]; if (!d) { d = mkDie(v); dice[i][k] = d; } const [cx, , cz] = cups[i].userData.home; d.position.set(cx, 1.2, cz); setFace(d, v); const end = d.rotation.toArray().slice(0, 3); d.rotation.set(end[0] + 9 + Math.random() * 3, end[1] + 4, end[2] + 7);
         list.push(tw(d, rowPos(i, k, n), 650 + Math.random() * 250, { hop: .9, rot: end, delay: k * 60 })); });
       await Promise.all(list); };
-    const glow = (i, k, on) => { const d = dice[i][k]; if (!d) return; d.material.forEach(m => m.emissive.setHex(on ? 0x8a6a00 : 0)); d.position.y = on ? .42 : .18; dirty = 2; };
-    const glowFace = (f, wild) => { dice.forEach(row => row.forEach(d => { const on = d.userData.v === f || (wild && f !== 1 && d.userData.v === 1); d.material.forEach(m => m.emissive.setHex(on ? 0x6a5200 : 0)); if (on) tw(d, [d.position.x, .5, d.position.z], 300); })); dirty = 2; };
+    const glow = (i, k, on) => { const d = dice[i][k]; if (!d) return; d.material = on ? dieMats().glow : dieMats(); d.position.y = on ? .42 : .18; dirty = 2; };
+    const glowFace = (f, wild) => { dice.forEach(row => row.forEach(d => { const on = d.userData.v === f || (wild && f !== 1 && d.userData.v === 1); d.material = on ? dieMats().glow : dieMats(); if (on) tw(d, [d.position.x, .5, d.position.z], 300); })); dirty = 2; };
     const unglow = () => dice.forEach(row => row.forEach(d => d.material.forEach(m => m.emissive.setHex(0))));
     const cupUp = (i, up, tilt) => { const c = cups[i], h = c.userData.home, a = ang(i); c.userData.up = up;
       const sx = -Math.sin(a), sz = Math.cos(a); return tw(c, up ? [h[0] + sx * 1.25 + Math.cos(a) * .3, 1.55, h[2] + sz * 1.25 + Math.sin(a) * .3] : h, up ? 380 : 300, { hop: up ? .5 : 0, rot: up ? [sz * -(tilt || .55), 0, sx * (tilt || .55)] : [0, 0, 0] }); };
