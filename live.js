@@ -1,0 +1,62 @@
+// Kotodama: conexión en vivo entre aparatos (WebRTC con PeerJS, sin cuentas).
+// Una persona crea una sala con un código de 4 letras y la otra se une con ese código.
+// Si se configura un relevo TURN de Metered en Panel de padres, también funciona con datos o en otra casa.
+(() => {
+  const L = K.live = {};
+  const PFX = 'kotodama-sala-';
+  const loadPeer = () => window.Peer ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'vendor/peerjs.min.js'; s.onload = res; s.onerror = () => rej({ code: 'nolib' }); document.head.appendChild(s); });
+  const iceServers = async () => {
+    const st = K.state.settings || {}, list = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.relay.metered.ca:80' }];
+    if (st.turnUser && st.turnPass) { const c = { username: st.turnUser, credential: st.turnPass };
+      list.push(Object.assign({ urls: 'turn:global.relay.metered.ca:80' }, c), Object.assign({ urls: 'turn:global.relay.metered.ca:80?transport=tcp' }, c), Object.assign({ urls: 'turn:global.relay.metered.ca:443' }, c), Object.assign({ urls: 'turns:global.relay.metered.ca:443?transport=tcp' }, c)); }
+    return list;
+  };
+  L.relayReady = () => { const st = K.state.settings || {}; return !!(st.turnUser && st.turnPass); };
+  L.newCode = () => Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random() * 24)]).join('');
+  // enlace: send(obj), recv(tipo) → promesa del siguiente mensaje de ese tipo ({gone:true} si se corta), close()
+  const link = (peer, conn, host) => {
+    const box = {}, wait = {}; let gone = false;
+    const take = (t) => { if (box[t] && box[t].length) return box[t].shift(); return null; };
+    const k = { host, code: null, peer, conn,
+      send: (o) => { try { if (!gone) conn.send(o); } catch (e) { } },
+      recv: (t) => { const m = take(t); if (m) return Promise.resolve(m); if (gone) return Promise.resolve({ gone: true }); return new Promise(r => { (wait[t] = wait[t] || []).push(r); }); },
+      onGone: null,
+      close: () => { gone = true; try { conn.close(); } catch (e) { } try { peer.destroy(); } catch (e) { } },
+      get gone() { return gone; } };
+    const end = (why) => { if (gone) return; gone = true; Object.values(wait).forEach(ws => ws.splice(0).forEach(r => r({ gone: true, why }))); k.onGone && k.onGone(why); try { peer.destroy(); } catch (e) { } };
+    conn.on('data', (m) => { if (!m || !m.t) return; if (m.t === 'bye') return end('bye'); const ws = wait[m.t]; if (ws && ws.length) ws.shift()(m); else (box[m.t] = box[m.t] || []).push(m); });
+    conn.on('close', () => end('close')); conn.on('error', () => end('error'));
+    window.addEventListener('pagehide', () => { try { conn.send({ t: 'bye' }); } catch (e) { } });
+    return k;
+  };
+  // crea una sala; onCode(código) en cuanto esté lista; resuelve con el enlace cuando alguien se une
+  L.host = async (onCode) => {
+    await loadPeer(); const cfg = Object.assign({ config: { iceServers: await iceServers() }, debug: 0 }, window.KOTO_PEER || {});
+    for (let tries = 0; tries < 4; tries++) {
+      const code = L.newCode();
+      const r = await new Promise((res) => {
+        const peer = new Peer(PFX + code, cfg); let ok = false;
+        peer.on('open', () => { ok = true; onCode && onCode(code, () => { try { peer.destroy(); } catch (e) { } }); });
+        peer.on('connection', (conn) => conn.on('open', () => { const k = link(peer, conn, true); k.code = code; res(k); }));
+        peer.on('error', (e) => { if (!ok) { try { peer.destroy(); } catch (x) { } res(e && e.type === 'unavailable-id' ? 'again' : { err: e && e.type || 'red' }); } });
+      });
+      if (r !== 'again') { if (r && r.err) throw { code: r.err }; return r; }
+    }
+    throw { code: 'unavailable-id' };
+  };
+  // se une a la sala con ese código
+  L.join = async (code) => {
+    await loadPeer(); const cfg = Object.assign({ config: { iceServers: await iceServers() }, debug: 0 }, window.KOTO_PEER || {});
+    code = String(code || '').toUpperCase().replace(/[^A-Z]/g, '');
+    return await new Promise((res, rej) => {
+      const peer = new Peer(cfg); let done = false;
+      const fail = (c) => { if (done) return; done = true; try { peer.destroy(); } catch (e) { } rej({ code: c }); };
+      const to = setTimeout(() => fail('timeout'), 20000);
+      peer.on('open', () => { const conn = peer.connect(PFX + code, { reliable: true }); conn.on('open', () => { if (done) return; done = true; clearTimeout(to); const k = link(peer, conn, false); k.code = code; res(k); }); conn.on('error', () => fail('conn')); });
+      peer.on('error', (e) => fail(e && e.type === 'peer-unavailable' ? 'nosala' : (e && e.type) || 'red'));
+    });
+  };
+  L.errText = (e) => ({ nosala: 'No existe una sala con ese código. Revisa las letras.', timeout: 'No se pudo conectar. Si están en redes distintas, configura el relevo en Panel de padres.', conn: 'Se cortó la conexión.', nolib: 'No se pudo cargar la conexión en vivo. Revisa el internet.', network: 'Sin internet o red bloqueada.', 'server-error': 'El servidor de salas no responde. Intenta en un momento.' })[e && e.code] || 'No se pudo conectar. Intenta otra vez.';
+  // números al azar iguales en los dos aparatos (misma semilla)
+  L.rng = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+})();

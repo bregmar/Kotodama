@@ -343,14 +343,18 @@ K.save = (id) => {
   clearTimeout(saveT); saveT = setTimeout(K.push, 1200);
 };
 // ---------- sincronización entre dispositivos (db del artifact) ----------
-let pushing = false;
+let pushing = false; const lastPush = {};
+// al salir de la app se sube enseguida lo pendiente
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && dirty.size) { K._pushNow = true; K.push().finally(() => { K._pushNow = false; }); } });
 K.push = async () => {
   const db = K.cap.db; for (let i = 0; pushing && i < 60; i++) await new Promise(r => setTimeout(r, 250)); if (pushing) return; if (!db && !(K.ghReady && K.ghReady())) return; pushing = true;
   try {
     let err = null;
     for (const id of [...dirty]) {
       dirty.delete(id);
-      if (!db) { await K.ghPush(id).catch(e => { dirty.add(id); err = (e && e.code) || 'red'; console.warn('gh push', e); }); continue; }
+      // GitHub limita las escrituras (unas 500 por hora para toda la familia): como mucho una subida cada 20 s por perfil
+      if (!db) { const now = Date.now(); if (!K._pushNow && now - (lastPush[id] || 0) < 20000) { dirty.add(id); clearTimeout(saveT); saveT = setTimeout(K.push, 20000 - (now - (lastPush[id] || 0)) + 200); continue; }
+        lastPush[id] = now; await K.ghPush(id).catch(e => { dirty.add(id); err = (e && e.code) || 'red'; console.warn('gh push', e); }); continue; }
       const obj = id === '_settings' ? K.state.settings : K.state.profiles[id];
       await db.doc('fam/' + (id === '_settings' ? 'ajustes' : id)).set({ json: JSON.stringify(obj), t: obj.t || Date.now() });
     }
@@ -416,7 +420,7 @@ K.catalog = (lang) => {
 // unidades generadas por IA (niveles infinitos) se agregan al catálogo del perfil
 // crs sube cada vez que hay que corregir un avance: en el merge gana el crs mayor
 // mario2: B2 (crs 2 corrige un aparato que volvía a C2; conserva hasta el nodo 106). daniel: repite el examen de nivel nuevo
-K.RESETS = [{ id: 'mario2', lang: 'en', crs: 2, band: 4, node: 106, level: 'B1' }, { id: 'daniel', lang: 'en', crs: 1, exam: true }];
+K.RESETS = [{ id: 'mario2', lang: 'en', crs: 2, band: 4, node: 106, level: 'B1' }, { id: 'daniel', lang: 'en', crs: 1, exam: true }, { id: 'ian', lang: 'en', crs: 1, exam: true }];
 K.applyResets = (P) => {
   if (!P) return false; let ch = false;
   for (const r of K.RESETS) {

@@ -1009,6 +1009,10 @@ const renderParents = () => {
     <p class="small muted">${K.inArtifact() ? 'Disponible en la versión instalada desde GitHub; aquí dentro de claude.ai el micrófono está bloqueado.' : K.azureReady() ? 'Activa: califica cada sonido, la fluidez y la entonación.' : 'Pega la clave y la región de tu recurso Speech de Azure.'}</p>
     <div class="grid2"><label class="field">Clave<input id="azk" type="password" autocomplete="off" value="${esc(st.azKey || '')}"></label><label class="field">Región<input id="azr" value="${esc(st.azRegion || 'japaneast')}"></label></div>
     <div class="row" style="margin-top:10px"><button class="btn ghost" id="azt">Probar micrófono</button><span class="small" id="azo"></span></div></div>
+  <div class="card"><h3 style="margin-bottom:10px">📡 Peleas en vivo (relevo)</h3>
+    <p class="small muted">Opcional. Sin esto, las peleas en vivo funcionan en el mismo Wi‑Fi. Con el relevo gratis de Metered también funcionan con datos o desde otra casa. Copia el «Username» y el «Password» de tu credencial TURN de Metered. Se pasan solos a los demás aparatos.</p>
+    <div class="grid2"><label class="field">Usuario TURN<input id="tua" autocomplete="off" value="${esc(st.turnUser || '')}"></label><label class="field">Contraseña TURN<input id="tuk" type="password" autocomplete="off" value="${esc(st.turnPass || '')}"></label></div>
+    <p class="small" id="tuo">${st.turnUser && st.turnPass ? '✅ Relevo guardado.' : ''}</p></div>
   <div class="card"><h3 style="margin-bottom:10px">Conversaciones con Claude</h3>
     <p class="small muted">${K.inArtifact() ? 'Dentro de claude.ai las conversaciones ya usan a Claude.' : st.anKey ? 'Activas: Claude conversa a su nivel y corrige cada frase.' : 'Sin clave, las conversaciones siguen un guion. Crea una clave en console.anthropic.com y pégala aquí.'}</p>
     <label class="field">Clave de Anthropic<input id="ank" type="password" autocomplete="off" placeholder="sk-ant-…" value="${esc(st.anKey || '')}"></label></div>
@@ -1031,6 +1035,8 @@ const renderParents = () => {
   const saveAz = () => { st.azKey = $('#azk').value.trim(); st.azRegion = $('#azr').value.trim().toLowerCase(); K.save('_settings'); };
   $('#ank').onchange = () => { st.anKey = $('#ank').value.trim(); K.save('_settings'); renderParents(); };
   $('#azk').onchange = saveAz; $('#azr').onchange = saveAz;
+  const saveTu = () => { st.turnUser = $('#tua').value.trim(); st.turnPass = $('#tuk').value.trim(); K.save('_settings'); const o = $('#tuo'); if (o) o.textContent = st.turnUser && st.turnPass ? '✅ Relevo guardado.' : ''; };
+  $('#tua').onchange = saveTu; $('#tuk').onchange = saveTu;
   $('#azt').onclick = async () => { saveAz(); const o = $('#azo'); if (!K.azureReady()) { o.textContent = K.inArtifact() ? 'Solo en la versión instalada.' : 'Falta la clave.'; return; } o.textContent = 'Di: “Hello, my name is Mario”…'; try { const r = await K.assess('en-US', 'Hello, my name is Mario'); o.textContent = `Funciona: ${r.score} puntos (escuché “${r.heard}”)`; } catch (e) { o.textContent = 'No funcionó: ' + (e.code === 'not-allowed' ? 'permite el micrófono' : (e.msg || e.code || 'revisa clave y región')); } };
   const ghs = $('#ghs'); if (ghs) ghs.onclick = async () => { K.ghSet({ repo: $('#ghr').value.trim(), token: $('#ght').value.trim() }); const o = $('#gho'); o.textContent = 'Sincronizando…'; if (!K.ghReady()) { o.textContent = '❌ Falta el token de GitHub.'; return; } try { const r0 = await fetch(`https://api.github.com/repos/${K.ghCfg().repo}`, { headers: { Authorization: 'Bearer ' + K.ghCfg().token, Accept: 'application/vnd.github+json' }, cache: 'no-store' }); if (!r0.ok) throw { code: r0.status }; $('#ghr').value = K.ghCfg().repo; await K.ghPull(); for (const id of K.order()) K.save(id); K.save('_settings'); clearTimeout(K._st); await K.push(); if (K.syncErr) throw { code: K.syncErr }; o.textContent = '✅ Listo, sincronizado. Ya se ve en los demás aparatos enlazados.'; K.ghStart(); } catch (e) { o.textContent = K.syncWhy(e.code); } };
   const ul = $('#usel'); if (ul) ul.onclick = () => linkDevice('');
@@ -1063,7 +1069,7 @@ const confirmBox = (title, text, yes, fn) => {
 K.load();
 try { sfx.on = localStorage.getItem('kotodama_snd') !== '0'; } catch (e) { }
 document.addEventListener('pointerdown', () => { try { const a = new (window.AudioContext || window.webkitAudioContext)(); a.close(); } catch (e) { } }, { once: true });
-K.VER = 48;
+K.VER = 49;
 for (const id of Object.keys(K.state.profiles || {})) if (K.applyResets(K.state.profiles[id])) { K.state.profiles[id].t = Date.now(); K.save(id); }
 K.state.current = '';
 renderWho();

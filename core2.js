@@ -294,7 +294,7 @@ K.ghPull = async () => {
     const id = f.name.replace(/\.json$/, ''); if (shas[id] === f.sha) continue;
     const doc = await gh('fam/' + f.name); if (!doc) continue; shas[id] = doc.sha;
     let o; try { o = JSON.parse(b64d(doc.content)); } catch (e) { continue; }
-    if (id === 'ajustes') { const local = K.state.settings; if ((o.t || 0) > (local.t || 0)) { const keep = { azKey: local.azKey, azRegion: local.azRegion }; K.state.settings = Object.assign(K.defaultSettings(), o, o.azKey ? {} : keep); changed = true; } }
+    if (id === 'ajustes') { const local = K.state.settings; if ((o.t || 0) > (local.t || 0)) { const keep = { azKey: local.azKey, azRegion: local.azRegion, turnUser: local.turnUser, turnPass: local.turnPass }; K.state.settings = Object.assign(K.defaultSettings(), o, o.azKey ? {} : keep); changed = true; } }
     else if (K.state.profiles[id]) {
       if (K.inLesson && K.state.current === id) continue;
       const local = K.state.profiles[id], merged = Object.assign(K.blankProfile(id), K.mergeP(local, Object.assign(K.blankProfile(id), o)), { name: local.name, kid: local.kid, lang: local.lang });
