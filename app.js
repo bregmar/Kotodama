@@ -65,7 +65,7 @@ const renderWho = () => {
       <span class="tag ${P.kid ? 'kid' : ''}">${LG(P).flag} ${LG(P).name} · ${P.placed ? esc(K.levelLabel(P)) : 'nuevo'}${K.langsOf(P).length > 1 ? ` <small>+${K.langsOf(P).length - 1}</small>` : ''}</span>
       <span class="small muted">${P.pin ? '🔒 ' : ''}${P.streak.n ? `🔥 ${P.streak.n} días` : '&nbsp;'}</span></button>`; }).join('')}</div>
     <div class="row" style="justify-content:center"><button class="btn ghost" data-act="parents">Panel de padres</button></div>
-    ${K.cap.db ? '<p class="small muted center">Progreso sincronizado entre tus dispositivos.</p>' : K.ghReady() ? `<p class="small muted center">🔄 Progreso sincronizado entre los aparatos de la familia.</p>` : `<div class="card tip center" style="max-width:520px;margin:0 auto"><b>Este aparato todavía no comparte el progreso.</b><br><span class="small">Enlázalo para que el avance y el examen de nivel sean los mismos en todos los iPad y iPhone.</span><div class="row" style="justify-content:center;margin-top:8px"><button class="btn" id="lnk">🔗 Enlazar este aparato</button></div></div>`}
+    ${K.cap.db ? '<p class="small muted center">Progreso sincronizado entre tus dispositivos.</p>' : K.ghReady() && !K.syncErr ? `<p class="small muted center">🔄 Progreso sincronizado entre los aparatos de la familia.</p>` : `<div class="card tip center" style="max-width:520px;margin:0 auto"><b>${K.syncErr ? 'Este aparato no logra sincronizar.' : 'Este aparato todavía no comparte el progreso.'}</b><br><span class="small">Enlázalo para que el avance y el examen de nivel sean los mismos en todos los iPad y iPhone.</span><div class="row" style="justify-content:center;margin-top:8px"><button class="btn" id="lnk">🔗 Enlazar este aparato</button></div></div>`}
   </div>`;
   const lk = $('#lnk'); if (lk) lk.onclick = () => linkDevice('');
   const enter = (id) => { S.current = id; K.save(); const P = K.cur(); K.rollDay(P); if (!P.placed) renderPlacementIntro(); else { tab = 'path'; renderHome(); } };
@@ -950,7 +950,7 @@ const renderParents = () => {
     <label class="field">Meta diaria de XP<input id="gx" type="number" min="10" step="10" value="${st.goalXP}"></label>
     <label class="field">Nuevo PIN (4 dígitos)<input id="pin" inputmode="numeric" maxlength="4" placeholder="••••"></label></div>
     <button class="btn" id="sv" style="margin-top:12px">Guardar</button></div>
-  <div class="card"><h3 style="margin-bottom:10px">Sincronizar dispositivos</h3>
+  <div class="card"><h3 style="margin-bottom:10px">Sincronizar dispositivos <span class="small muted">· versión ${K.VER}</span></h3>
     ${K.cap.db ? '<p class="small muted">Aquí en claude.ai se sincroniza solo con tu sesión.</p>' : `<p class="small muted">Pega el token de GitHub y el repositorio de datos en cada iPad y iPhone (se guarda solo en este dispositivo).</p>
     <div class="grid2"><label class="field">Repositorio<input id="ghr" placeholder="bregmar/Kotodam-datos" value="${esc(g.repo || '')}"></label><label class="field">Token<input id="ght" type="password" autocomplete="off" value="${esc(g.token || '')}"></label></div>
     <div class="row" style="margin-top:10px"><button class="btn ghost" id="ghs">Guardar y sincronizar</button><span class="small" id="gho">${K.ghReady() ? (K.syncErr ? K.syncWhy(K.syncErr) : K.syncOk ? '✅ Sincronizado a las ' + new Date(K.syncOk).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '') : ''}</span><button class="btn ghost" id="usel" style="margin-top:8px">🔗 Pegar código de enlace de otro aparato</button></div>
@@ -997,11 +997,13 @@ const confirmBox = (title, text, yes, fn) => {
 K.load();
 try { sfx.on = localStorage.getItem('kotodama_snd') !== '0'; } catch (e) { }
 document.addEventListener('pointerdown', () => { try { const a = new (window.AudioContext || window.webkitAudioContext)(); a.close(); } catch (e) { } }, { once: true });
+K.VER = 34;
 K.state.current = '';
 renderWho();
 K.loadCaps().then(() => { if ($('.who')) renderWho(); });
 if (K.ghReady && K.ghReady()) K.ghStart();
 // enlace por dirección (#enlace=KTD1...)
 if (/#enlace=/.test(location.hash)) { const code = decodeURIComponent(location.hash.split('#enlace=')[1]); history.replaceState(null, '', location.pathname); setTimeout(() => linkDevice(code), 400); }
+if (location.protocol === 'https:' && !K.inArtifact()) fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => { if (j.v > K.VER && sessionStorage.kVer != j.v) { sessionStorage.kVer = j.v; (window.caches ? caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))) : Promise.resolve()).then(() => navigator.serviceWorker && navigator.serviceWorker.getRegistration()).then(g => g && g.update()).catch(() => { }).then(() => location.reload()); } }).catch(() => { });
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|claudeusercontent/.test(location.host)) { navigator.serviceWorker.register('sw.js').catch(() => { }); }
 }
