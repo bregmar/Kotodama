@@ -36,7 +36,9 @@ K.ic = {
 
 // ---------- sonido (sintetizado, sin archivos) ----------
 let AC = null;
-const ac = () => { try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { } return AC; };
+const ac = () => { try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume(); } catch (e) { } return AC; };
+// iOS deja el audio «interrumpido» al volver de otra app: se reanuda con el siguiente toque
+['touchend', 'click'].forEach(ev => document.addEventListener(ev, () => { try { if (AC && AC.state !== 'running') AC.resume(); } catch (e) { } }, true));
 const tone = (f, t0, dur, type = 'sine', vol = .18, f2) => {
   const a = ac(); if (!a) return; const o = a.createOscillator(), g = a.createGain(); o.type = type;
   o.frequency.setValueAtTime(f, a.currentTime + t0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, a.currentTime + t0 + dur);

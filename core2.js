@@ -146,6 +146,10 @@ K.capStop = () => { K._capStop = true; };
 // iOS a veces entrega el micrófono "muerto" (contexto de audio interrumpido o pista en silencio digital tras
 // reproducir voz). Se vigila: si en ~0.9 s no llega audio real, se rehace el contexto y el micrófono y se reintenta.
 const micReset = () => { try { mstream && mstream.getTracks().forEach(t => t.stop()); } catch (e) { } mstream = null; try { actx && actx.close(); } catch (e) { } actx = null; };
+// al salir a otra app (WhatsApp, llamada…) iOS interrumpe el audio y deja el micrófono muerto:
+// lo soltamos al ocultarse para que el siguiente toque cree uno nuevo dentro del gesto
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') micReset(); });
+window.addEventListener('pagehide', () => micReset());
 const capOnce = async (push, onLevel, hold, t0) => {
   K.micPrime(); const st = await micStreamGet(); try { await actx.resume(); } catch (e) { }
   const src = actx.createMediaStreamSource(st), proc = actx.createScriptProcessor(4096, 1, 1), g = actx.createGain(); g.gain.value = 0;
