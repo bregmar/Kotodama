@@ -183,10 +183,10 @@ K.sim = (a, b) => { if (!a && !b) return 1; return 1 - lev(a, b) / Math.max(a.le
 K.LANGS = {
   en: { name: 'Inglés', low: 'inglés', flag: '🇺🇸', exam: 'CEFR', sub: '英語', top: 'C2+', start: 'Pre-A1', hi: "Hello! Let's learn together.", en: 'English' },
   ja: { name: 'Japonés', low: 'japonés', flag: '🇯🇵', exam: 'JLPT', sub: '日本語', top: 'N1+', start: 'antes de N5', cjk: true, rom: 'Romaji', hi: 'こんにちは！いっしょにべんきょうしましょう。', en: 'Japanese' },
-  zh: { name: 'Mandarín', low: 'mandarín', flag: '🇨🇳', exam: 'HSK', sub: '中文', top: 'HSK 4+', start: 'antes de HSK 1', cjk: true, rom: 'Pinyin', hi: '你好！我们一起学习吧。', en: 'Mandarin Chinese' },
-  fr: { name: 'Francés', low: 'francés', flag: '🇫🇷', exam: 'CEFR', sub: 'Français', top: 'B1+', start: 'Pre-A1', hi: 'Bonjour ! On apprend ensemble ?', en: 'French' },
-  it: { name: 'Italiano', low: 'italiano', flag: '🇮🇹', exam: 'CEFR', sub: 'Italiano', top: 'B1+', start: 'Pre-A1', hi: 'Ciao! Impariamo insieme?', en: 'Italian' },
-  pt: { name: 'Portugués', low: 'portugués', flag: '🇧🇷', exam: 'CEFR', sub: 'Português', top: 'B1+', start: 'Pre-A1', hi: 'Olá! Vamos aprender juntos?', en: 'Brazilian Portuguese' }
+  zh: { name: 'Mandarín', low: 'mandarín', flag: '🇨🇳', exam: 'HSK', sub: '中文', top: 'HSK 7–9+', start: 'antes de HSK 1', cjk: true, rom: 'Pinyin', hi: '你好！我们一起学习吧。', en: 'Mandarin Chinese' },
+  fr: { name: 'Francés', low: 'francés', flag: '🇫🇷', exam: 'CEFR', sub: 'Français', top: 'C2+', start: 'Pre-A1', hi: 'Bonjour ! On apprend ensemble ?', en: 'French' },
+  it: { name: 'Italiano', low: 'italiano', flag: '🇮🇹', exam: 'CEFR', sub: 'Italiano', top: 'C2+', start: 'Pre-A1', hi: 'Ciao! Impariamo insieme?', en: 'Italian' },
+  pt: { name: 'Portugués', low: 'portugués', flag: '🇧🇷', exam: 'CEFR', sub: 'Português', top: 'C2+', start: 'Pre-A1', hi: 'Olá! Vamos aprender juntos?', en: 'Brazilian Portuguese' }
 };
 K.lang = (l) => K.LANGS[l] || K.LANGS.en;
 K.isCJK = (l) => !!K.lang(l).cjk;

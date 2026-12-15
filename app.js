@@ -76,7 +76,7 @@ const renderWho = () => {
 // ---------- cabecera y pestañas ----------
 const header = (P) => `<div class="top">
   <button class="me" data-act="who" aria-label="Cambiar de jugador">${avatar(P)}<span>${esc(P.name)}</span></button>
-  <button class="pill" data-act="lang" title="Cambiar de idioma" style="border:0;cursor:pointer;font:inherit">${LG(P).flag} ${LG(P).exam} ${esc(K.levelLabel(P))} ▾</button>
+  <button class="pill" data-act="lang" title="Cambiar de idioma" style="border:0;cursor:pointer;font:inherit">${LG(P).flag} ${K.levelLabel(P).startsWith(LG(P).exam) ? '' : LG(P).exam + ' '}${esc(K.levelLabel(P))} ▾</button>
   <span class="sp"></span>
   <span class="stat" title="Racha">${ic.flame}${P.streak.n}</span>
   <span class="stat" title="Experiencia">${ic.gem}${P.xp}</span>
@@ -92,7 +92,7 @@ const bindChrome = () => {
 const pickLang = (P) => {
   const ov = document.createElement('div'); ov.className = 'ov';
   const row = (l) => { const m = K.lang(l), c = K.courseOf(P, l), on = l === P.lang, has = K.langsOf(P).includes(l) && (c.placed || c.node);
-    return `<button class="opt" data-l="${l}" style="display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;text-align:left;min-height:0;padding:10px 12px;${on ? 'outline:3px solid #8e7cff;' : ''}"><span style="font-size:30px">${m.flag}</span><span style="flex:1"><b>${esc(m.name)}</b><br><span class="small muted">${on ? 'Estudiando ahora · ' : ''}${has ? `${m.exam} ${esc(K.levelLabel({ lang: l, node: c.node }))}` : 'Empezar'}</span></span></button>`; };
+    return `<button class="opt" data-l="${l}" style="display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;text-align:left;min-height:0;padding:10px 12px;${on ? 'outline:3px solid #8e7cff;' : ''}"><span style="font-size:30px">${m.flag}</span><span style="flex:1"><b>${esc(m.name)}</b><br><span class="small muted">${on ? 'Estudiando ahora · ' : ''}${has ? `${K.levelLabel({ lang: l, node: c.node }).startsWith(m.exam) ? '' : m.exam + ' '}${esc(K.levelLabel({ lang: l, node: c.node }))}` : 'Empezar'}</span></span></button>`; };
   ov.innerHTML = `<div class="modal" style="max-height:90vh;overflow:auto"><h3>¿Qué idioma quieres practicar?</h3><p class="muted small">Puedes estudiar varios. Cada idioma guarda su propio avance; tu racha, gemas, monedas y criaturas son las mismas.</p>
     <div class="opts" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${Object.keys(K.LANGS).filter(l => window.CONTENT[l]).map(row).join('')}</div>
     <button class="btn ghost wide" id="lx" style="margin-top:10px">Cerrar</button></div>`;
@@ -813,7 +813,7 @@ const renderRank = () => {
   const sorted = ps.slice().sort((a, b) => val(b) - val(a)); const max = Math.max(1, ...ps.map(val));
   return `<div class="page"><h2>Tabla de posiciones</h2><div class="seg"><button data-rk="week" class="${rankMode === 'week' ? 'on' : ''}">Esta semana</button><button data-rk="all" class="${rankMode === 'all' ? 'on' : ''}">Total</button></div>
   <div class="lb">${sorted.map((P, i) => `<div class="lbr ${i === 0 && val(P) ? 'top1' : ''}"><span class="pos">${i === 0 && val(P) ? ic.crown.replace('<svg', '<svg width="30" height="30"') : i + 1}</span>${avatar(P)}
-    <div class="info"><div class="row" style="gap:6px"><span class="nm">${esc(P.name)}</span><span class="tag ${P.kid ? 'kid' : ''}">${LG(P).flag} ${LG(P).exam} ${esc(K.levelLabel(P))}</span></div>
+    <div class="info"><div class="row" style="gap:6px"><span class="nm">${esc(P.name)}</span><span class="tag ${P.kid ? 'kid' : ''}">${LG(P).flag} ${K.levelLabel(P).startsWith(LG(P).exam) ? '' : LG(P).exam + ' '}${esc(K.levelLabel(P))}</span></div>
     <div class="small muted">${ic.flame.replace('<svg', '<svg width="16" height="16" style="vertical-align:-3px"')} ${P.streak.n} · ${Math.round((rankMode === 'week' ? P.week.secs : P.stats.secs) / 60)} min · ${P.stamps.length} sellos${P.kid ? ` · ${P.coins} monedas` : ''}</div>
     <div class="bar"><i style="width:${Math.round(val(P) / max * 100)}%"></i></div></div><b style="font-size:20px">${val(P)}<span class="small muted"> XP</span></b></div>`).join('')}</div>
   ${(() => { const hs = ps.map(P => ({ P, h: (P.arena || {}).horde || {} })).sort((x, y) => (y.h.best || 0) - (x.h.best || 0) || (y.h.ko || 0) - (x.h.ko || 0)); const mx = Math.max(1, ...hs.map(x => x.h.best || 0));
@@ -840,7 +840,7 @@ const renderBook = (P) => `<div class="page"><h2>Libro de sellos</h2><p class="m
 // ---------- 10. Perfil ----------
 const renderMe = (P) => {
   const st = K.state.settings; K.refreshEarn(P); const pend = st.requests.filter(r => r.id === P.id && r.st === 'p'); const weak = K.weakSounds(P);
-  return `<div class="page"><div class="card row" style="gap:16px">${avatar(P).replace('class="av"', 'class="av" style="width:110px;height:110px"')}<div style="flex:1"><h2>${esc(P.name)}</h2><p class="muted" style="margin:4px 0 10px">${LG(P).flag} ${LG(P).name} · ${LG(P).exam} ${esc(K.levelLabel(P))} · ${P.kid ? 'Modo niños' : 'Modo adultos'}</p>
+  return `<div class="page"><div class="card row" style="gap:16px">${avatar(P).replace('class="av"', 'class="av" style="width:110px;height:110px"')}<div style="flex:1"><h2>${esc(P.name)}</h2><p class="muted" style="margin:4px 0 10px">${LG(P).flag} ${LG(P).name} · ${K.levelLabel(P).startsWith(LG(P).exam) ? '' : LG(P).exam + ' '}${esc(K.levelLabel(P))} · ${P.kid ? 'Modo niños' : 'Modo adultos'}</p>
     <label class="btn ghost" style="min-height:46px;font-size:16px">Subir foto<input type="file" accept="image/*" id="photo" hidden></label></div></div>
   ${P.kid ? `<div class="card"><div class="row" style="flex-wrap:nowrap;gap:14px">${mascot('capi', 'happy', 96)}<div><h3>Mi alcancía</h3><p style="margin:6px 0;font-size:22px;font-weight:800">${ic.coin.replace('<svg', '<svg width="26" height="26" style="vertical-align:-6px"')} ${P.coins} monedas = <span style="color:#27a362">${K.usd(P.coins)}</span></p><p class="small muted" style="margin:0">Cada moneda vale 1 centavo de dólar. Papá o mamá aprueban el pago.</p></div></div>
     ${planCard(P)}
@@ -1063,7 +1063,7 @@ const confirmBox = (title, text, yes, fn) => {
 K.load();
 try { sfx.on = localStorage.getItem('kotodama_snd') !== '0'; } catch (e) { }
 document.addEventListener('pointerdown', () => { try { const a = new (window.AudioContext || window.webkitAudioContext)(); a.close(); } catch (e) { } }, { once: true });
-K.VER = 47;
+K.VER = 48;
 for (const id of Object.keys(K.state.profiles || {})) if (K.applyResets(K.state.profiles[id])) { K.state.profiles[id].t = Date.now(); K.save(id); }
 K.state.current = '';
 renderWho();

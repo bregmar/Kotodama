@@ -544,6 +544,243 @@ Object.assign(window.CONTENT, {
 ]
 }
 ]
+},
+{
+"id": "B2",
+"label": "B2",
+"title": "Intermedio alto",
+"units": [
+{
+"t": "Trabajo y estudios",
+"m": "oka",
+"w": [
+"date limite|fecha límite|📆",
+"réunion|reunión|🤝",
+"atteindre|lograr|🎯",
+"améliorer|mejorar|📈",
+"défi|reto|🧗",
+"compétence|habilidad|🛠️",
+"être responsable de|ser responsable de|🧑‍💼",
+"CV|currículum|📄"
+],
+"s": [
+"Nous devons respecter la date limite.|Tenemos que cumplir la fecha límite.",
+"Elle est responsable du projet.|Ella es responsable del proyecto.",
+"Je veux améliorer mes compétences.|Quiero mejorar mis habilidades."
+]
+},
+{
+"t": "Conectores",
+"m": "oka",
+"w": [
+"bien que|aunque|🔀",
+"donc|por lo tanto|➡️",
+"de plus|además|➕",
+"malgré|a pesar de|🧱",
+"à moins que|a menos que|❗",
+"pendant ce temps|mientras tanto|⏱️",
+"en revanche|en cambio|🔁"
+],
+"s": [
+"Bien qu'il soit tard, nous avons continué à travailler.|Aunque era tarde, seguimos trabajando.",
+"Malgré la pluie, le match a continué.|A pesar de la lluvia, el partido continuó.",
+"Je n'irai pas à moins que tu viennes aussi.|No iré a menos que tú también vengas."
+]
+},
+{
+"t": "Medio ambiente",
+"m": "kitsu",
+"w": [
+"réchauffement|calentamiento|🌡️",
+"recycler|reciclar|♻️",
+"pollution|contaminación|🏭",
+"énergie|energía|☀️",
+"forêt|bosque|🌳",
+"économiser l'eau|ahorrar agua|💧",
+"espèce menacée|especie en peligro|🐯"
+],
+"s": [
+"Nous devons réduire la pollution.|Debemos reducir la contaminación.",
+"À la maison, nous recyclons le plastique.|En casa reciclamos el plástico.",
+"Le tigre est une espèce menacée.|El tigre es una especie en peligro."
+]
+},
+{
+"t": "Ciencia y salud",
+"m": "wombi",
+"w": [
+"recherche|investigación|🔬",
+"preuve|evidencia|📊",
+"maladie|enfermedad|🦠",
+"vaccin|vacuna|💉",
+"expérience|experimento|🧪",
+"découvrir|descubrir|🔭",
+"symptôme|síntoma|🩺"
+],
+"s": [
+"La recherche montre des preuves claires.|La investigación muestra evidencia clara.",
+"Les scientifiques ont découvert une nouvelle espèce.|Los científicos descubrieron una especie nueva.",
+"Quels symptômes as-tu ?|¿Qué síntomas tienes?"
+]
+},
+{
+"t": "Medios y sociedad",
+"m": "capi",
+"w": [
+"nouvelle|noticia|📰",
+"publicité|anuncio|📺",
+"voter|votar|🗳️",
+"société|sociedad|👥",
+"égalité|igualdad|⚖️",
+"réseaux sociaux|redes sociales|🌐",
+"journaliste|periodista|🗞️"
+],
+"s": [
+"J'ai lu la nouvelle ce matin.|Leí la noticia esta mañana.",
+"Je passe trop de temps sur les réseaux sociaux.|Paso demasiado tiempo en las redes sociales.",
+"Tout le monde a le droit de voter.|Todos tienen derecho a votar."
+]
+}
+]
+},
+{
+"id": "C1",
+"label": "C1",
+"title": "Avanzado",
+"units": [
+{
+"t": "Vocabulario académico",
+"m": "wombi",
+"w": [
+"évaluer|evaluar|📏",
+"significatif|significativo|❗",
+"approche|enfoque|🧭",
+"impliquer|implicar|🔗",
+"résultat|resultado|🎯",
+"durable|sostenible|🌱",
+"hypothèse|hipótesis|📚",
+"analyser|analizar|🧩"
+],
+"s": [
+"Les résultats impliquent un changement significatif.|Los resultados implican un cambio significativo.",
+"Nous avons besoin d'une approche plus durable.|Necesitamos un enfoque más sostenible.",
+"Il faut analyser les données avec soin.|Hay que analizar los datos con cuidado."
+]
+},
+{
+"t": "Matices de carácter",
+"m": "kitsu",
+"w": [
+"réticent|reacio|🙅",
+"enthousiaste|entusiasta|🙋",
+"subtil|sutil|🪶",
+"franc|franco|🔨",
+"minutieux|minucioso|🔍",
+"vague|vago|🌫️",
+"résilient|resiliente|🌿",
+"arrogant|arrogante|😏"
+],
+"s": [
+"Il était réticent à admettre son erreur.|Él se resistía a admitir su error.",
+"Elle a donné une explication minutieuse.|Ella dio una explicación minuciosa.",
+"Sa réponse était très vague.|Su respuesta fue muy vaga."
+]
+},
+{
+"t": "Economía y dinero",
+"m": "oka",
+"w": [
+"épargne|ahorro|💰",
+"crise|crisis|📉",
+"prêt|préstamo|🏦",
+"investissement|inversión|💹",
+"impôt|impuesto|🧾",
+"entreprise|empresa|📦",
+"dette|deuda|💸"
+],
+"s": [
+"Ils ont demandé un prêt pour créer une entreprise.|Pidieron un préstamo para abrir una empresa.",
+"L'investissement comporte des risques.|La inversión tiene riesgos.",
+"Il est important d'épargner chaque mois.|Es importante ahorrar cada mes."
+]
+},
+{
+"t": "Política y derecho",
+"m": "tanu",
+"w": [
+"gouvernement|gobierno|🏛️",
+"loi|ley|📜",
+"juge|juez|👩‍⚖️",
+"élections|elecciones|🗳️",
+"accord|acuerdo|🤝",
+"droits|derechos|🛡️",
+"paix|paz|🕊️"
+],
+"s": [
+"Le gouvernement a adopté une nouvelle loi.|El gobierno aprobó una nueva ley.",
+"Les deux pays ont signé un accord de paix.|Los dos países firmaron un acuerdo de paz.",
+"Nous devons tous respecter les droits humains.|Todos debemos respetar los derechos humanos."
+]
+}
+]
+},
+{
+"id": "C2",
+"label": "C2",
+"title": "Maestría",
+"units": [
+{
+"t": "Registro formal",
+"m": "oka",
+"w": [
+"néanmoins|no obstante|⚖️",
+"désormais|de ahora en adelante|⏭️",
+"quoique|si bien|🪢",
+"quant à|en cuanto a|📐",
+"au moyen de|mediante|🔧",
+"il convient de souligner|cabe destacar|📌"
+],
+"s": [
+"Le plan est ambitieux ; néanmoins, il est réalisable.|El plan es ambicioso; no obstante, es viable.",
+"Désormais, tous les rapports doivent être signés.|De ahora en adelante, todos los informes deben firmarse.",
+"Il convient de souligner que personne ne s'y est opposé.|Cabe destacar que nadie se opuso."
+]
+},
+{
+"t": "Arte y cultura",
+"m": "kitsu",
+"w": [
+"pièce de théâtre|obra de teatro|🎭",
+"chef-d'œuvre|obra maestra|🖼️",
+"roman|novela|📖",
+"compositeur|compositor|🎼",
+"patrimoine|patrimonio|🏺",
+"poésie|poesía|✒️"
+],
+"s": [
+"Ce roman est un chef-d'œuvre.|Esta novela es una obra maestra.",
+"Le temple fait partie du patrimoine mondial.|El templo es patrimonio de la humanidad.",
+"La poésie exprime ce qu'on ne peut pas dire.|La poesía expresa lo que no se puede decir."
+]
+},
+{
+"t": "Pensamiento",
+"m": "wombi",
+"w": [
+"conscience|conciencia|🧠",
+"éthique|ética|🤲",
+"paradoxe|paradoja|🌀",
+"remettre en question|cuestionar|🔎",
+"raisonnement|razonamiento|💭",
+"réfléchir|reflexionar|🪞"
+],
+"s": [
+"C'est un paradoxe difficile à expliquer.|Es una paradoja difícil de explicar.",
+"Il faut remettre en question ce que nous lisons.|Hay que cuestionar lo que leemos.",
+"Après l'examen, j'ai réfléchi à mes erreurs.|Después del examen, reflexioné sobre mis errores."
+]
+}
+]
 }
 ]
 },
@@ -1087,6 +1324,243 @@ Object.assign(window.CONTENT, {
 "Penso che sia una buona idea.|Creo que es una buena idea.",
 "Non sono d'accordo con te.|No estoy de acuerdo contigo.",
 "Me lo puoi spiegare di nuovo?|¿Me lo puedes explicar otra vez?"
+]
+}
+]
+},
+{
+"id": "B2",
+"label": "B2",
+"title": "Intermedio alto",
+"units": [
+{
+"t": "Trabajo y estudios",
+"m": "oka",
+"w": [
+"scadenza|fecha límite|📆",
+"riunione|reunión|🤝",
+"raggiungere|lograr|🎯",
+"migliorare|mejorar|📈",
+"sfida|reto|🧗",
+"abilità|habilidad|🛠️",
+"essere responsabile di|ser responsable de|🧑‍💼",
+"curriculum|currículum|📄"
+],
+"s": [
+"Dobbiamo rispettare la scadenza.|Tenemos que cumplir la fecha límite.",
+"Lei è responsabile del progetto.|Ella es responsable del proyecto.",
+"Voglio migliorare le mie abilità.|Quiero mejorar mis habilidades."
+]
+},
+{
+"t": "Conectores",
+"m": "oka",
+"w": [
+"anche se|aunque|🔀",
+"quindi|por lo tanto|➡️",
+"inoltre|además|➕",
+"nonostante|a pesar de|🧱",
+"a meno che|a menos que|❗",
+"nel frattempo|mientras tanto|⏱️",
+"invece|en cambio|🔁"
+],
+"s": [
+"Anche se era tardi, abbiamo continuato a lavorare.|Aunque era tarde, seguimos trabajando.",
+"Nonostante la pioggia, la partita è continuata.|A pesar de la lluvia, el partido continuó.",
+"Non andrò a meno che venga anche tu.|No iré a menos que tú también vengas."
+]
+},
+{
+"t": "Medio ambiente",
+"m": "kitsu",
+"w": [
+"riscaldamento|calentamiento|🌡️",
+"riciclare|reciclar|♻️",
+"inquinamento|contaminación|🏭",
+"energia|energía|☀️",
+"foresta|bosque|🌳",
+"risparmiare acqua|ahorrar agua|💧",
+"specie in pericolo|especie en peligro|🐯"
+],
+"s": [
+"Dobbiamo ridurre l'inquinamento.|Debemos reducir la contaminación.",
+"A casa ricicliamo la plastica.|En casa reciclamos el plástico.",
+"La tigre è una specie in pericolo.|El tigre es una especie en peligro."
+]
+},
+{
+"t": "Ciencia y salud",
+"m": "wombi",
+"w": [
+"ricerca|investigación|🔬",
+"prova|evidencia|📊",
+"malattia|enfermedad|🦠",
+"vaccino|vacuna|💉",
+"esperimento|experimento|🧪",
+"scoprire|descubrir|🔭",
+"sintomo|síntoma|🩺"
+],
+"s": [
+"La ricerca mostra prove chiare.|La investigación muestra evidencia clara.",
+"Gli scienziati hanno scoperto una nuova specie.|Los científicos descubrieron una especie nueva.",
+"Che sintomi hai?|¿Qué síntomas tienes?"
+]
+},
+{
+"t": "Medios y sociedad",
+"m": "capi",
+"w": [
+"notizia|noticia|📰",
+"pubblicità|anuncio|📺",
+"votare|votar|🗳️",
+"società|sociedad|👥",
+"uguaglianza|igualdad|⚖️",
+"social network|redes sociales|🌐",
+"giornalista|periodista|🗞️"
+],
+"s": [
+"Ho letto la notizia stamattina.|Leí la noticia esta mañana.",
+"Passo troppo tempo sui social network.|Paso demasiado tiempo en las redes sociales.",
+"Tutti hanno il diritto di votare.|Todos tienen derecho a votar."
+]
+}
+]
+},
+{
+"id": "C1",
+"label": "C1",
+"title": "Avanzado",
+"units": [
+{
+"t": "Vocabulario académico",
+"m": "wombi",
+"w": [
+"valutare|evaluar|📏",
+"significativo|significativo|❗",
+"approccio|enfoque|🧭",
+"implicare|implicar|🔗",
+"risultato|resultado|🎯",
+"sostenibile|sostenible|🌱",
+"ipotesi|hipótesis|📚",
+"analizzare|analizar|🧩"
+],
+"s": [
+"I risultati implicano un cambiamento significativo.|Los resultados implican un cambio significativo.",
+"Abbiamo bisogno di un approccio più sostenibile.|Necesitamos un enfoque más sostenible.",
+"Bisogna analizzare i dati con attenzione.|Hay que analizar los datos con cuidado."
+]
+},
+{
+"t": "Matices de carácter",
+"m": "kitsu",
+"w": [
+"riluttante|reacio|🙅",
+"entusiasta|entusiasta|🙋",
+"sottile|sutil|🪶",
+"schietto|franco|🔨",
+"meticoloso|minucioso|🔍",
+"vago|vago|🌫️",
+"resiliente|resiliente|🌿",
+"arrogante|arrogante|😏"
+],
+"s": [
+"Era riluttante ad ammettere il suo errore.|Él se resistía a admitir su error.",
+"Ha dato una spiegazione meticolosa.|Ella dio una explicación minuciosa.",
+"La sua risposta è stata molto vaga.|Su respuesta fue muy vaga."
+]
+},
+{
+"t": "Economía y dinero",
+"m": "oka",
+"w": [
+"risparmio|ahorro|💰",
+"crisi|crisis|📉",
+"prestito|préstamo|🏦",
+"investimento|inversión|💹",
+"tassa|impuesto|🧾",
+"azienda|empresa|📦",
+"debito|deuda|💸"
+],
+"s": [
+"Hanno chiesto un prestito per aprire un'azienda.|Pidieron un préstamo para abrir una empresa.",
+"L'investimento comporta dei rischi.|La inversión tiene riesgos.",
+"È importante risparmiare ogni mese.|Es importante ahorrar cada mes."
+]
+},
+{
+"t": "Política y derecho",
+"m": "tanu",
+"w": [
+"governo|gobierno|🏛️",
+"legge|ley|📜",
+"giudice|juez|👩‍⚖️",
+"elezioni|elecciones|🗳️",
+"accordo|acuerdo|🤝",
+"diritti|derechos|🛡️",
+"pace|paz|🕊️"
+],
+"s": [
+"Il governo ha approvato una nuova legge.|El gobierno aprobó una nueva ley.",
+"I due paesi hanno firmato un accordo di pace.|Los dos países firmaron un acuerdo de paz.",
+"Dobbiamo tutti rispettare i diritti umani.|Todos debemos respetar los derechos humanos."
+]
+}
+]
+},
+{
+"id": "C2",
+"label": "C2",
+"title": "Maestría",
+"units": [
+{
+"t": "Registro formal",
+"m": "oka",
+"w": [
+"tuttavia|no obstante|⚖️",
+"d'ora in poi|de ahora en adelante|⏭️",
+"sebbene|si bien|🪢",
+"quanto a|en cuanto a|📐",
+"mediante|mediante|🔧",
+"va sottolineato|cabe destacar|📌"
+],
+"s": [
+"Il piano è ambizioso; tuttavia, è fattibile.|El plan es ambicioso; no obstante, es viable.",
+"D'ora in poi, tutti i rapporti devono essere firmati.|De ahora en adelante, todos los informes deben firmarse.",
+"Va sottolineato che nessuno si è opposto.|Cabe destacar que nadie se opuso."
+]
+},
+{
+"t": "Arte y cultura",
+"m": "kitsu",
+"w": [
+"opera teatrale|obra de teatro|🎭",
+"capolavoro|obra maestra|🖼️",
+"romanzo|novela|📖",
+"compositore|compositor|🎼",
+"patrimonio|patrimonio|🏺",
+"poesia|poesía|✒️"
+],
+"s": [
+"Questo romanzo è un capolavoro.|Esta novela es una obra maestra.",
+"Il tempio è patrimonio dell'umanità.|El templo es patrimonio de la humanidad.",
+"La poesia esprime ciò che non si può dire.|La poesía expresa lo que no se puede decir."
+]
+},
+{
+"t": "Pensamiento",
+"m": "wombi",
+"w": [
+"coscienza|conciencia|🧠",
+"etica|ética|🤲",
+"paradosso|paradoja|🌀",
+"mettere in discussione|cuestionar|🔎",
+"ragionamento|razonamiento|💭",
+"riflettere|reflexionar|🪞"
+],
+"s": [
+"È un paradosso difficile da spiegare.|Es una paradoja difícil de explicar.",
+"Bisogna mettere in discussione ciò che leggiamo.|Hay que cuestionar lo que leemos.",
+"Dopo l'esame, ho riflettuto sui miei errori.|Después del examen, reflexioné sobre mis errores."
 ]
 }
 ]
@@ -1636,6 +2110,243 @@ Object.assign(window.CONTENT, {
 ]
 }
 ]
+},
+{
+"id": "B2",
+"label": "B2",
+"title": "Intermedio alto",
+"units": [
+{
+"t": "Trabajo y estudios",
+"m": "oka",
+"w": [
+"prazo|fecha límite|📆",
+"reunião|reunión|🤝",
+"alcançar|lograr|🎯",
+"melhorar|mejorar|📈",
+"desafio|reto|🧗",
+"habilidade|habilidad|🛠️",
+"ser responsável por|ser responsable de|🧑‍💼",
+"currículo|currículum|📄"
+],
+"s": [
+"Precisamos cumprir o prazo.|Tenemos que cumplir la fecha límite.",
+"Ela é responsável pelo projeto.|Ella es responsable del proyecto.",
+"Quero melhorar minhas habilidades.|Quiero mejorar mis habilidades."
+]
+},
+{
+"t": "Conectores",
+"m": "oka",
+"w": [
+"embora|aunque|🔀",
+"portanto|por lo tanto|➡️",
+"além disso|además|➕",
+"apesar de|a pesar de|🧱",
+"a menos que|a menos que|❗",
+"enquanto isso|mientras tanto|⏱️",
+"por outro lado|en cambio|🔁"
+],
+"s": [
+"Embora fosse tarde, continuamos trabalhando.|Aunque era tarde, seguimos trabajando.",
+"Apesar da chuva, o jogo continuou.|A pesar de la lluvia, el partido continuó.",
+"Não vou a menos que você também venha.|No iré a menos que tú también vengas."
+]
+},
+{
+"t": "Medio ambiente",
+"m": "kitsu",
+"w": [
+"aquecimento|calentamiento|🌡️",
+"reciclar|reciclar|♻️",
+"poluição|contaminación|🏭",
+"energia|energía|☀️",
+"floresta|bosque|🌳",
+"economizar água|ahorrar agua|💧",
+"espécie ameaçada|especie en peligro|🐯"
+],
+"s": [
+"Devemos reduzir a poluição.|Debemos reducir la contaminación.",
+"Em casa, reciclamos o plástico.|En casa reciclamos el plástico.",
+"O tigre é uma espécie ameaçada.|El tigre es una especie en peligro."
+]
+},
+{
+"t": "Ciencia y salud",
+"m": "wombi",
+"w": [
+"pesquisa|investigación|🔬",
+"evidência|evidencia|📊",
+"doença|enfermedad|🦠",
+"vacina|vacuna|💉",
+"experimento|experimento|🧪",
+"descobrir|descubrir|🔭",
+"sintoma|síntoma|🩺"
+],
+"s": [
+"A pesquisa mostra evidências claras.|La investigación muestra evidencia clara.",
+"Os cientistas descobriram uma nova espécie.|Los científicos descubrieron una especie nueva.",
+"Que sintomas você tem?|¿Qué síntomas tienes?"
+]
+},
+{
+"t": "Medios y sociedad",
+"m": "capi",
+"w": [
+"notícia|noticia|📰",
+"anúncio|anuncio|📺",
+"votar|votar|🗳️",
+"sociedade|sociedad|👥",
+"igualdade|igualdad|⚖️",
+"redes sociais|redes sociales|🌐",
+"jornalista|periodista|🗞️"
+],
+"s": [
+"Li a notícia hoje de manhã.|Leí la noticia esta mañana.",
+"Passo tempo demais nas redes sociais.|Paso demasiado tiempo en las redes sociales.",
+"Todos têm direito de votar.|Todos tienen derecho a votar."
+]
+}
+]
+},
+{
+"id": "C1",
+"label": "C1",
+"title": "Avanzado",
+"units": [
+{
+"t": "Vocabulario académico",
+"m": "wombi",
+"w": [
+"avaliar|evaluar|📏",
+"significativo|significativo|❗",
+"abordagem|enfoque|🧭",
+"implicar|implicar|🔗",
+"resultado|resultado|🎯",
+"sustentável|sostenible|🌱",
+"hipótese|hipótesis|📚",
+"analisar|analizar|🧩"
+],
+"s": [
+"Os resultados implicam uma mudança significativa.|Los resultados implican un cambio significativo.",
+"Precisamos de uma abordagem mais sustentável.|Necesitamos un enfoque más sostenible.",
+"É preciso analisar os dados com cuidado.|Hay que analizar los datos con cuidado."
+]
+},
+{
+"t": "Matices de carácter",
+"m": "kitsu",
+"w": [
+"relutante|reacio|🙅",
+"entusiasmado|entusiasta|🙋",
+"sutil|sutil|🪶",
+"franco|franco|🔨",
+"minucioso|minucioso|🔍",
+"vago|vago|🌫️",
+"resiliente|resiliente|🌿",
+"arrogante|arrogante|😏"
+],
+"s": [
+"Ele relutava em admitir o erro.|Él se resistía a admitir su error.",
+"Ela deu uma explicação minuciosa.|Ella dio una explicación minuciosa.",
+"A resposta dele foi muito vaga.|Su respuesta fue muy vaga."
+]
+},
+{
+"t": "Economía y dinero",
+"m": "oka",
+"w": [
+"poupança|ahorro|💰",
+"crise|crisis|📉",
+"empréstimo|préstamo|🏦",
+"investimento|inversión|💹",
+"imposto|impuesto|🧾",
+"empresa|empresa|📦",
+"dívida|deuda|💸"
+],
+"s": [
+"Eles pediram um empréstimo para abrir uma empresa.|Pidieron un préstamo para abrir una empresa.",
+"O investimento tem riscos.|La inversión tiene riesgos.",
+"É importante poupar todo mês.|Es importante ahorrar cada mes."
+]
+},
+{
+"t": "Política y derecho",
+"m": "tanu",
+"w": [
+"governo|gobierno|🏛️",
+"lei|ley|📜",
+"juiz|juez|👩‍⚖️",
+"eleições|elecciones|🗳️",
+"acordo|acuerdo|🤝",
+"direitos|derechos|🛡️",
+"paz|paz|🕊️"
+],
+"s": [
+"O governo aprovou uma nova lei.|El gobierno aprobó una nueva ley.",
+"Os dois países assinaram um acordo de paz.|Los dos países firmaron un acuerdo de paz.",
+"Todos devemos respeitar os direitos humanos.|Todos debemos respetar los derechos humanos."
+]
+}
+]
+},
+{
+"id": "C2",
+"label": "C2",
+"title": "Maestría",
+"units": [
+{
+"t": "Registro formal",
+"m": "oka",
+"w": [
+"no entanto|no obstante|⚖️",
+"doravante|de ahora en adelante|⏭️",
+"ainda que|si bien|🪢",
+"quanto a|en cuanto a|📐",
+"mediante|mediante|🔧",
+"vale destacar|cabe destacar|📌"
+],
+"s": [
+"O plano é ambicioso; no entanto, é viável.|El plan es ambicioso; no obstante, es viable.",
+"Doravante, todos os relatórios devem ser assinados.|De ahora en adelante, todos los informes deben firmarse.",
+"Vale destacar que ninguém se opôs.|Cabe destacar que nadie se opuso."
+]
+},
+{
+"t": "Arte y cultura",
+"m": "kitsu",
+"w": [
+"peça de teatro|obra de teatro|🎭",
+"obra-prima|obra maestra|🖼️",
+"romance|novela|📖",
+"compositor|compositor|🎼",
+"patrimônio|patrimonio|🏺",
+"poesia|poesía|✒️"
+],
+"s": [
+"Este romance é uma obra-prima.|Esta novela es una obra maestra.",
+"O templo é patrimônio da humanidade.|El templo es patrimonio de la humanidad.",
+"A poesia expressa o que não se pode dizer.|La poesía expresa lo que no se puede decir."
+]
+},
+{
+"t": "Pensamiento",
+"m": "wombi",
+"w": [
+"consciência|conciencia|🧠",
+"ética|ética|🤲",
+"paradoxo|paradoja|🌀",
+"questionar|cuestionar|🔎",
+"raciocínio|razonamiento|💭",
+"refletir|reflexionar|🪞"
+],
+"s": [
+"É um paradoxo difícil de explicar.|Es una paradoja difícil de explicar.",
+"É preciso questionar o que lemos.|Hay que cuestionar lo que leemos.",
+"Depois da prova, refleti sobre meus erros.|Después del examen, reflexioné sobre mis errores."
+]
+}
+]
 }
 ]
 },
@@ -2179,6 +2890,243 @@ Object.assign(window.CONTENT, {
 "我觉得这是个好主意。||Wǒ juéde zhè shì ge hǎo zhǔyi.|Creo que es una buena idea.",
 "我不同意你的看法。||Wǒ bù tóngyì nǐ de kànfǎ.|No estoy de acuerdo contigo.",
 "你能再解释一下吗？||Nǐ néng zài jiěshì yíxià ma?|¿Me lo puedes explicar otra vez?"
+]
+}
+]
+},
+{
+"id": "HSK5",
+"label": "HSK 5",
+"title": "Intermedio alto",
+"units": [
+{
+"t": "Trabajo y estudios",
+"m": "oka",
+"w": [
+"截止日期||jiézhǐ rìqī|fecha límite|📆",
+"会议||huìyì|reunión|🤝",
+"实现||shíxiàn|lograr|🎯",
+"提高||tígāo|mejorar|📈",
+"挑战||tiǎozhàn|reto|🧗",
+"技能||jìnéng|habilidad|🛠️",
+"负责||fùzé|ser responsable de|🧑‍💼",
+"简历||jiǎnlì|currículum|📄"
+],
+"s": [
+"我们必须在截止日期前完成。||Wǒmen bìxū zài jiézhǐ rìqī qián wánchéng.|Tenemos que cumplir la fecha límite.",
+"她负责这个项目。||Tā fùzé zhège xiàngmù.|Ella es responsable del proyecto.",
+"我想提高我的技能。||Wǒ xiǎng tígāo wǒ de jìnéng.|Quiero mejorar mis habilidades."
+]
+},
+{
+"t": "Conectores",
+"m": "oka",
+"w": [
+"虽然||suīrán|aunque|🔀",
+"因此||yīncǐ|por lo tanto|➡️",
+"此外||cǐwài|además|➕",
+"尽管||jǐnguǎn|a pesar de|🧱",
+"除非||chúfēi|a menos que|❗",
+"同时||tóngshí|mientras tanto|⏱️",
+"相反||xiāngfǎn|en cambio|🔁"
+],
+"s": [
+"虽然很晚了，我们还是继续工作。||Suīrán hěn wǎn le, wǒmen háishi jìxù gōngzuò.|Aunque era tarde, seguimos trabajando.",
+"尽管下雨，比赛还是继续了。||Jǐnguǎn xià yǔ, bǐsài háishi jìxù le.|A pesar de la lluvia, el partido continuó.",
+"除非你也来，否则我不去。||Chúfēi nǐ yě lái, fǒuzé wǒ bú qù.|No iré a menos que tú también vengas."
+]
+},
+{
+"t": "Medio ambiente",
+"m": "kitsu",
+"w": [
+"变暖||biànnuǎn|calentamiento|🌡️",
+"回收||huíshōu|reciclar|♻️",
+"污染||wūrǎn|contaminación|🏭",
+"能源||néngyuán|energía|☀️",
+"森林||sēnlín|bosque|🌳",
+"节约用水||jiéyuē yòng shuǐ|ahorrar agua|💧",
+"濒危物种||bīnwēi wùzhǒng|especie en peligro|🐯"
+],
+"s": [
+"我们应该减少污染。||Wǒmen yīnggāi jiǎnshǎo wūrǎn.|Debemos reducir la contaminación.",
+"我们在家回收塑料。||Wǒmen zài jiā huíshōu sùliào.|En casa reciclamos el plástico.",
+"老虎是濒危物种。||Lǎohǔ shì bīnwēi wùzhǒng.|El tigre es una especie en peligro."
+]
+},
+{
+"t": "Ciencia y salud",
+"m": "wombi",
+"w": [
+"研究||yánjiū|investigación|🔬",
+"证据||zhèngjù|evidencia|📊",
+"疾病||jíbìng|enfermedad|🦠",
+"疫苗||yìmiáo|vacuna|💉",
+"实验||shíyàn|experimento|🧪",
+"发现||fāxiàn|descubrir|🔭",
+"症状||zhèngzhuàng|síntoma|🩺"
+],
+"s": [
+"研究显示了明确的证据。||Yánjiū xiǎnshì le míngquè de zhèngjù.|La investigación muestra evidencia clara.",
+"科学家发现了一个新物种。||Kēxuéjiā fāxiàn le yí ge xīn wùzhǒng.|Los científicos descubrieron una especie nueva.",
+"你有什么症状？||Nǐ yǒu shénme zhèngzhuàng?|¿Qué síntomas tienes?"
+]
+},
+{
+"t": "Medios y sociedad",
+"m": "capi",
+"w": [
+"新闻||xīnwén|noticia|📰",
+"广告||guǎnggào|anuncio|📺",
+"投票||tóupiào|votar|🗳️",
+"社会||shèhuì|sociedad|👥",
+"平等||píngděng|igualdad|⚖️",
+"社交媒体||shèjiāo méitǐ|redes sociales|🌐",
+"记者||jìzhě|periodista|🗞️"
+],
+"s": [
+"我今天早上看了这条新闻。||Wǒ jīntiān zǎoshang kàn le zhè tiáo xīnwén.|Leí la noticia esta mañana.",
+"我在社交媒体上花太多时间了。||Wǒ zài shèjiāo méitǐ shang huā tài duō shíjiān le.|Paso demasiado tiempo en las redes sociales.",
+"每个人都有投票的权利。||Měi ge rén dōu yǒu tóupiào de quánlì.|Todos tienen derecho a votar."
+]
+}
+]
+},
+{
+"id": "HSK6",
+"label": "HSK 6",
+"title": "Avanzado",
+"units": [
+{
+"t": "Vocabulario académico",
+"m": "wombi",
+"w": [
+"评估||pínggū|evaluar|📏",
+"显著||xiǎnzhù|significativo|❗",
+"方法||fāngfǎ|enfoque|🧭",
+"意味着||yìwèizhe|implicar|🔗",
+"结果||jiéguǒ|resultado|🎯",
+"可持续||kě chíxù|sostenible|🌱",
+"假设||jiǎshè|hipótesis|📚",
+"分析||fēnxī|analizar|🧩"
+],
+"s": [
+"结果意味着一个显著的变化。||Jiéguǒ yìwèizhe yí ge xiǎnzhù de biànhuà.|Los resultados implican un cambio significativo.",
+"我们需要一种更可持续的方法。||Wǒmen xūyào yì zhǒng gèng kě chíxù de fāngfǎ.|Necesitamos un enfoque más sostenible.",
+"我们要仔细分析数据。||Wǒmen yào zǐxì fēnxī shùjù.|Hay que analizar los datos con cuidado."
+]
+},
+{
+"t": "Matices de carácter",
+"m": "kitsu",
+"w": [
+"不情愿||bù qíngyuàn|reacio|🙅",
+"热情||rèqíng|entusiasta|🙋",
+"微妙||wēimiào|sutil|🪶",
+"直率||zhíshuài|franco|🔨",
+"细致||xìzhì|minucioso|🔍",
+"含糊||hánhu|vago|🌫️",
+"坚韧||jiānrèn|resiliente|🌿",
+"傲慢||àomàn|arrogante|😏"
+],
+"s": [
+"他不情愿承认自己的错误。||Tā bù qíngyuàn chéngrèn zìjǐ de cuòwù.|Él se resistía a admitir su error.",
+"她做了很细致的解释。||Tā zuò le hěn xìzhì de jiěshì.|Ella dio una explicación minuciosa.",
+"他的回答很含糊。||Tā de huídá hěn hánhu.|Su respuesta fue muy vaga."
+]
+},
+{
+"t": "Economía y dinero",
+"m": "oka",
+"w": [
+"储蓄||chǔxù|ahorro|💰",
+"危机||wēijī|crisis|📉",
+"贷款||dàikuǎn|préstamo|🏦",
+"投资||tóuzī|inversión|💹",
+"税||shuì|impuesto|🧾",
+"企业||qǐyè|empresa|📦",
+"债务||zhàiwù|deuda|💸"
+],
+"s": [
+"他们申请了贷款来开公司。||Tāmen shēnqǐng le dàikuǎn lái kāi gōngsī.|Pidieron un préstamo para abrir una empresa.",
+"投资有风险。||Tóuzī yǒu fēngxiǎn.|La inversión tiene riesgos.",
+"每个月存钱很重要。||Měi ge yuè cún qián hěn zhòngyào.|Es importante ahorrar cada mes."
+]
+},
+{
+"t": "Política y derecho",
+"m": "tanu",
+"w": [
+"政府||zhèngfǔ|gobierno|🏛️",
+"法律||fǎlǜ|ley|📜",
+"法官||fǎguān|juez|👩‍⚖️",
+"选举||xuǎnjǔ|elecciones|🗳️",
+"协议||xiéyì|acuerdo|🤝",
+"权利||quánlì|derechos|🛡️",
+"和平||hépíng|paz|🕊️"
+],
+"s": [
+"政府通过了一项新法律。||Zhèngfǔ tōngguò le yí xiàng xīn fǎlǜ.|El gobierno aprobó una nueva ley.",
+"两国签署了和平协议。||Liǎng guó qiānshǔ le hépíng xiéyì.|Los dos países firmaron un acuerdo de paz.",
+"我们都应该尊重人权。||Wǒmen dōu yīnggāi zūnzhòng rénquán.|Todos debemos respetar los derechos humanos."
+]
+}
+]
+},
+{
+"id": "HSK7",
+"label": "HSK 7–9",
+"title": "Maestría",
+"units": [
+{
+"t": "Registro formal",
+"m": "oka",
+"w": [
+"然而||rán'ér|no obstante|⚖️",
+"今后||jīnhòu|de ahora en adelante|⏭️",
+"尽管如此||jǐnguǎn rúcǐ|si bien|🪢",
+"至于||zhìyú|en cuanto a|📐",
+"通过||tōngguò|mediante|🔧",
+"值得注意的是||zhídé zhùyì de shì|cabe destacar|📌"
+],
+"s": [
+"这个计划很有野心，然而是可行的。||Zhège jìhuà hěn yǒu yěxīn, rán'ér shì kěxíng de.|El plan es ambicioso; no obstante, es viable.",
+"今后，所有报告都必须签字。||Jīnhòu, suǒyǒu bàogào dōu bìxū qiānzì.|De ahora en adelante, todos los informes deben firmarse.",
+"值得注意的是，没有人反对。||Zhídé zhùyì de shì, méiyǒu rén fǎnduì.|Cabe destacar que nadie se opuso."
+]
+},
+{
+"t": "Arte y cultura",
+"m": "kitsu",
+"w": [
+"戏剧||xìjù|obra de teatro|🎭",
+"杰作||jiézuò|obra maestra|🖼️",
+"小说||xiǎoshuō|novela|📖",
+"作曲家||zuòqǔjiā|compositor|🎼",
+"遗产||yíchǎn|patrimonio|🏺",
+"诗歌||shīgē|poesía|✒️"
+],
+"s": [
+"这部小说是一部杰作。||Zhè bù xiǎoshuō shì yí bù jiézuò.|Esta novela es una obra maestra.",
+"这座寺庙是世界遗产。||Zhè zuò sìmiào shì shìjiè yíchǎn.|El templo es patrimonio de la humanidad.",
+"诗歌表达了说不出的东西。||Shīgē biǎodá le shuō bu chū de dōngxi.|La poesía expresa lo que no se puede decir."
+]
+},
+{
+"t": "Pensamiento",
+"m": "wombi",
+"w": [
+"意识||yìshí|conciencia|🧠",
+"伦理||lúnlǐ|ética|🤲",
+"悖论||bèilùn|paradoja|🌀",
+"质疑||zhìyí|cuestionar|🔎",
+"推理||tuīlǐ|razonamiento|💭",
+"反思||fǎnsī|reflexionar|🪞"
+],
+"s": [
+"这是一个很难解释的悖论。||Zhè shì yí ge hěn nán jiěshì de bèilùn.|Es una paradoja difícil de explicar.",
+"我们应该质疑我们读到的东西。||Wǒmen yīnggāi zhìyí wǒmen dú dào de dōngxi.|Hay que cuestionar lo que leemos.",
+"考试后，我反思了自己的错误。||Kǎoshì hòu, wǒ fǎnsī le zìjǐ de cuòwù.|Después del examen, reflexioné sobre mis errores."
 ]
 }
 ]
