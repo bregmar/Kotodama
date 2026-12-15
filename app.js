@@ -553,7 +553,7 @@ const endSession = () => { tick(); const r = { ok: S.ok, tot: S.tot, xp: S.xp, c
 
 // ---------- 5. Final de lección ----------
 const finishLesson = (P, les, r) => {
-  const i = les.node, n = K.node(P.lang, i);
+  const i = les.node, n = K.node(P.lang, i); const nu0 = K.nextUnlock ? K.nextUnlock(P) : null;
   // repetición espaciada
   for (const [id, q] of Object.entries(r.first)) K.grade(P, id, q);
   les.q.filter(x => x.t === 'intro' && !(x.it.id in r.first)).forEach(x => K.grade(P, x.it.id, 1));
@@ -587,10 +587,11 @@ const finishLesson = (P, les, r) => {
     const before = P.coins; K.addCoins(P, b); bonus = b; earned = P.coins - before;
   }
   const nowMet = K.planMet(P, D);
+  const ess = effective && K.essGain ? K.essGain(P, r.xp + (passed ? 15 : 0) + (stars === 3 ? 10 : 0)) : 0;
   stamps.push(...K.checkAch(P));
   stamps.forEach(s => { s.date = K.today(); s.sub = isJa(P) ? '日本語' : '英語'; P.stamps.push(s); });
   K.save(P.id);
-  renderResults(P, les, r, { stars, acc: firstAcc, passed, bonus, earned, effective, planJust: nowMet && !wasMet, streak, stamps, exam: n.kind === 'exam', talk: r.talk });
+  renderResults(P, les, r, { stars, acc: firstAcc, passed, bonus, earned, effective, planJust: nowMet && !wasMet, streak, stamps, exam: n.kind === 'exam', talk: r.talk, nu0, ess });
 };
 const unitKanji = (u) => ({ Colores: '色', Números: '数', Animales: '獣', Familia: '家', Cuerpo: '体', Comida: '食', Escuela: '学', Saludos: '礼', 'La casa': '宅', Ropa: '衣', 'Días y tiempo': '暦', 'Verbos básicos': '動', Lugares: '所', Describir: '形', Viajes: '旅', 'De compras': '買', Salud: '健', Clima: '天', Trabajos: '職', Emociones: '心', Experiencias: '験', Opiniones: '論', 'Medio ambiente': '森', Tecnología: '技', Tiempo: '時', Adjetivos: '形', 'En el médico': '医', 'Forma て': '繋', 'Viaje en Japón': '旅', Sentimientos: '情', Trabajo: '業', 'Keigo básico': '敬', Sociedad: '社', Noticias: '報', Medicina: '療', Conectores: '繋', Expresiones: '句' }[u.t] || (u.t.startsWith('Hiragana') ? 'ひ' : u.t.startsWith('Katakana') ? 'カ' : u.t.includes('erbos') ? '動' : u.t.includes('hrasal') ? '句' : '学'));
 
@@ -607,7 +608,9 @@ const renderResults = (P, les, r, o) => {
     ${o.planJust ? `<div class="card" style="width:100%;font-weight:800;background:#e6f9ee">¡Plan de hoy cumplido! ${P.kid ? '+50 monedas de bono' : ''}</div>` : ''}
     ${r.speak.length ? `<div class="card" style="width:100%"><b>Pronunciación promedio: ${Math.round(r.speak.reduce((a, b) => a + b, 0) / r.speak.length)}%</b></div>` : ''}
     ${o.streak ? `<div class="card" style="width:100%;font-weight:800">${ic.flame.replace('<svg', '<svg width="28" height="28" style="vertical-align:middle"')} ¡Racha de ${P.streak.n} ${P.streak.n === 1 ? 'día' : 'días'}! Meta diaria cumplida.</div>` : ''}
+    ${K.unlockCard ? K.unlockCard(P, o.nu0, o.ess) : ''}
     <button class="btn wide" id="cont">Continuar</button></div>`;
+  K.animUnlock && K.animUnlock();
   $$('.bigstars svg').forEach((s, k) => setTimeout(() => { s.classList.add('in'); if (k < o.stars) { sfx.combo(k * 4); const b = s.getBoundingClientRect(); K.burst(b.left + b.width / 2, b.top + b.height / 2, 12); } }, 400 + k * 350));
   if (o.passed) { setTimeout(() => sfx.levelup(), 200); K.petals(30); }
   const kx = $('#kx'); const total = r.xp + (o.passed ? 15 : 0); let v = 0; const st = setInterval(() => { v = Math.min(total, v + Math.ceil(total / 25)); kx.textContent = '+' + v; if (v >= total) clearInterval(st); }, 40);
@@ -669,9 +672,10 @@ const runCards = (P, reverse) => {
     K.inLesson = false; const okRun = fastN / deck.length < .3; const D = K.day(P);
     if (okRun) { K.addTime(P, Math.round(eff)); D.rev += deck.length; if (P.kid) K.addCoins(P, coins); } else { coins = 0; D.lazy++; }
     const streak = K.addXP(P, okRun ? deck.length * 3 : deck.length);
+    const ess = okRun && K.essGain ? K.essGain(P, deck.length * 3) : 0;
     const st = K.checkAch(P); st.forEach(s => { s.date = K.today(); s.sub = isJa(P) ? '日本語' : '英語'; P.stamps.push(s); }); K.save(P.id);
-    app.innerHTML = `<div class="res">${mascot('ryu', 'happy', 150)}<h2>¡Mazo terminado!</h2><div class="kpis"><div class="kpi" style="background:#3d8bff"><small>XP</small><b>+${deck.length * 3}</b></div><div class="kpi" style="background:#3cc47c"><small>Recordadas</small><b>${good}/${deck.length}</b></div><div class="kpi" style="background:#ffc83d;color:#5b3b00"><small>${P.kid ? 'Monedas' : 'Racha'}</small><b>${P.kid ? '+' + coins : P.streak.n}</b></div></div>${okRun ? '' : '<div class="card tip">Volteaste las tarjetas muy rápido. Para que cuenten, intenta recordar la respuesta antes de voltear.</div>'}<button class="btn wide" id="cont">Continuar</button></div>`;
-    sfx.levelup(); K.petals(20);
+    app.innerHTML = `<div class="res">${mascot('ryu', 'happy', 150)}<h2>¡Mazo terminado!</h2><div class="kpis"><div class="kpi" style="background:#3d8bff"><small>XP</small><b>+${deck.length * 3}</b></div><div class="kpi" style="background:#3cc47c"><small>Recordadas</small><b>${good}/${deck.length}</b></div><div class="kpi" style="background:#ffc83d;color:#5b3b00"><small>${P.kid ? 'Monedas' : 'Racha'}</small><b>${P.kid ? '+' + coins : P.streak.n}</b></div></div>${okRun ? '' : '<div class="card tip">Volteaste las tarjetas muy rápido. Para que cuenten, intenta recordar la respuesta antes de voltear.</div>'}${K.unlockCard ? K.unlockCard(P, null, ess) : ''}<button class="btn wide" id="cont">Continuar</button></div>`;
+    sfx.levelup(); K.petals(20); K.animUnlock && K.animUnlock();
     $('#cont').onclick = () => { const next = () => { const s = st.shift(); if (s) showGoshuin(s, true, next); else { tab = 'path'; renderHome(); } }; next(); };
   };
   if (!deck.length) { K.inLesson = false; K.toast('No hay tarjetas todavía'); return; }

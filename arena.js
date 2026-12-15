@@ -100,6 +100,39 @@ const gainXP = (c, xp) => {
   return { up: c.lv - before, capped };
 };
 
+// ---------- Esencia ✨: se gana practicando el idioma (sin tope) y sube de nivel a la criatura que elijas ----------
+K.essGain = (P, n) => { n = Math.max(0, Math.round(n)); P.ess = (P.ess || 0) + n; P.essTot = (P.essTot || 0) + n; return n; };
+A.trainCost = (lv) => Math.round(15 * Math.pow(1.09, lv));
+// progreso hacia la próxima criatura: se desbloquea al aprobar el examen de cada zona del Camino
+K.nextUnlock = (P) => {
+  const z = A.zonesDone(P); const sp = A.SPECIES.find(s => s.zone === z); if (!sp) return null;
+  const p = K.path(P.lang), ex = []; p.forEach((nd, i) => { if (nd.kind === 'exam') ex.push(i); });
+  const to = ex[z]; if (to === undefined) return null; const from = z ? ex[z - 1] + 1 : 0;
+  const frac = Math.max(0, Math.min(1, (P.node - from) / Math.max(1, to + 1 - from)));
+  return { sp: sp.id, z, frac, left: Math.max(0, to + 1 - P.node) };
+};
+K.unlockCard = (P, before, ess) => {
+  const now = K.nextUnlock(P); const got = before && (!now || now.sp !== before.sp);
+  const cur = got ? before : now; if (!cur && !ess) return '';
+  const s = cur && A.sp(cur.sp), f0 = before && !got ? before.frac : 0, f1 = got ? 1 : cur ? cur.frac : 0;
+  return `<div class="card nu ${got ? 'got' : ''}" style="width:100%;--c:${s ? TY[s.t].c : '#ffd45a'}">
+    ${cur ? `<div class="nu-row"><div class="nu-pic"><div class="nu-rays"></div><img src="${A.imgOf(cur.sp, 0)}" class="${got ? 'pop' : 'sil'}" alt=""></div>
+      <div class="nu-txt"><small>${got ? '¡NUEVA CRIATURA DESBLOQUEADA!' : 'PRÓXIMA CRIATURA · ' + esc(REGIONS[cur.z])}</small><b>${got ? esc(s.forms[0]) + ' te espera en la Arena' : '???'}</b>
+      <div class="nu-bar"><i data-f0="${f0}" data-f1="${f1}" style="width:${f0 * 100}%"></i></div><span>${got ? '¡Ve a la pestaña Arena!' : `Faltan ${cur.left} ${cur.left === 1 ? 'paso' : 'pasos'} del Camino (con el examen de la zona)`}</span></div></div>` : ''}
+    ${ess ? `<div class="nu-ess">✨ +<b data-ess="${ess}">0</b> Esencia <small>para entrenar a tus criaturas · tienes ${P.ess || 0}</small></div>` : ''}</div>`;
+};
+K.animUnlock = () => {
+  const i = document.querySelector('.nu-bar i'); if (i) setTimeout(() => { i.style.width = (+i.dataset.f1 * 100) + '%'; if (K.tone && K.sfx.on) K.tone(400, 0, .9, 'triangle', .05, 900); }, 900);
+  const card = document.querySelector('.nu.got'); if (card) setTimeout(() => { card.classList.add('boom'); sfx.fanfare(); K.announce && K.announce('New creature unlocked!'); }, 1900);
+  const e = document.querySelector('[data-ess]'); if (e) { const tot = +e.dataset.ess; let v = 0; setTimeout(() => { const t = setInterval(() => { v = Math.min(tot, v + Math.ceil(tot / 20)); e.textContent = v; if (v >= tot) clearInterval(t); }, 45); }, 1200); }
+};
+const towerSetup = (P) => {
+  const a = A.st(P), tw = a.tower = a.tower || { floor: 1, best: 0 }, f = tw.floor; seed = 4243 + f * 97;
+  const boss = f % 5 === 0, size = Math.min(5, 2 + Math.floor(f / 3)), lv = Math.min(70, 6 + f * 3 + (boss ? 4 : 0));
+  const team = []; for (let k = 0; k < size; k++) team.push(foe(A.SPECIES[Math.floor(rnd() * A.SPECIES.length)].id, Math.max(3, lv - (size - 1 - k))));
+  return { kind: 'tower', floor: f, boss, theme: f % 8, foeName: `Torre · Piso ${f}${boss ? ' 👑' : ''}`, foeEmoji: '🗼', team, ai: f >= 8 || boss ? 2 : 1 };
+};
+
 // ---------- pantalla principal de la arena ----------
 let ctx = null;
 K.renderArena = (P, ui) => {
@@ -127,7 +160,9 @@ K.renderArena = (P, ui) => {
     <div class="row" style="gap:10px;flex-wrap:wrap;margin:8px 0 2px"><button class="btn ghost" data-coll>📖 Colección (${Object.keys(a.coll).length})</button><button class="btn ghost" data-kdx>📕 Kotodex (${Object.keys(dexOf(P)).length}/${SEASON})</button><button class="btn ghost" data-help>❓ Cómo se juega</button></div>
     <h3 class="ar-h">Viaje de batallas</h3>
     <div class="ar-regs">${regs}</div>
+    <div class="ar-essbar">✨ <b>${P.ess || 0}</b> Esencia <small>Se gana con cada lección y repaso bien hecho (sin límite). Úsala en la ficha de la criatura que quieras hacer más fuerte.</small></div>
     <h3 class="ar-h">Más batallas</h3>
+    ${Object.keys(a.coll).length >= 5 ? `<button class="ar-big ar-tower" data-tower style="background-image:linear-gradient(90deg,#1b0f3add,#1b0f3a55),url(${A.bgUrl(7)})"><b>🗼 Torre del Desafío · Piso ${(a.tower || {}).floor || 1}</b><small>Contra la computadora: cada piso es más difícil. Récord: piso ${(a.tower || {}).best || 0}. Premio en Esencia ✨</small></button>` : `<div class="ar-big lock"><b>🔒 Torre del Desafío</b><small>Se abre cuando tengas 5 criaturas (tienes ${Object.keys(a.coll).length})</small></div>`}
     <div class="grid2"><button class="ar-big" data-train style="background-image:linear-gradient(90deg,#2b1d58dd,#2b1d5866),url(${A.bgUrl(Math.min(6, z))})"><b>🌿 Criaturas salvajes</b><small>Batalla de entrenamiento a tu nivel</small></button>
     <button class="ar-big" data-duels style="background-image:linear-gradient(90deg,#3a1d1ddd,#3a1d1d66),url(${A.bgUrl(7)})"><b>⚔️ Duelo familiar</b><small>${others.length ? 'Reta al equipo de alguien de tu familia' : 'Cuando otra persona tenga equipo, podrás retarla'}</small></button></div>
   </div>`;
@@ -138,6 +173,7 @@ K.renderArena = (P, ui) => {
   $('[data-kdx]').onclick = () => { sfx.tap(); kotodex(P); };
   $$('[data-fight]').forEach(b => b.onclick = () => { const [r, t] = b.dataset.fight.split('-').map(Number); startBattle(P, trainerSetup(r, t)); });
   $('[data-train]').onclick = () => startBattle(P, wildSetup(P));
+  const tw = $('[data-tower]'); if (tw) tw.onclick = () => startBattle(P, towerSetup(P));
   $('[data-duels]').onclick = () => { if (!others.length) { K.toast('Todavía nadie más tiene equipo'); return; } duelPick(P, others); };
 };
 const card = (u, c) => `<button class="ar-card" data-uid="${u}" style="--c:${TY[A.sp(c.sp).t].c}">${imgTag(c)}<b>${esc(nameOf(c))}</b><small>Nv ${c.lv} · ${TY[A.sp(c.sp).t].e}</small><span class="ar-st">${stars(c.f)}</span>${c.lv >= A.CAPS[c.f] && c.f < 5 ? '<em>¡Evoluciona!</em>' : ''}</button>`;
@@ -223,7 +259,8 @@ const creature = (P, uid) => {
     <div class="ar-crtop"><div class="ar-stage" style="background-image:linear-gradient(#0000,#0008),url(${A.bgUrl(typeof s.zone === 'number' ? s.zone : 7)})">${imgTag(c, 'big')}</div>
     <div class="ar-info"><h2>${esc(nameOf(c))} <button class="btn ghost sm" id="rn" title="Cambiar nombre">✏️</button></h2>${c.nick ? `<p class="small muted" style="margin:-4px 0 4px">Especie: ${esc(s.forms[c.f])}</p>` : ''}<div>${tyBadge(s.t)} <span class="ar-form">${A.FORM_NAMES[c.f]}</span></div><div class="ar-st big">${stars(c.f)}</div>
       <div class="ar-stats">${[['❤️ Vida', st.hp, 900], ['⚔️ Ataque', st.atk, 380], ['🛡️ Defensa', st.def, 380], ['💨 Velocidad', st.spd, 380]].map(([n, v, m]) => `<div><small>${n}</small>${bar(v, m, 'var(--c)')}<b>${v}</b></div>`).join('')}</div>
-      <p class="small"><b>Habilidad de banca · ${esc(s.passive[0])}:</b> ${esc(s.passive[1])}</p></div></div>
+      <p class="small"><b>Habilidad de banca · ${esc(s.passive[0])}:</b> ${esc(s.passive[1])}</p>
+      <div class="ar-train">${c.lv >= cap ? `<small>${c.f < 5 ? `Nivel máximo de esta forma (${cap}). Evoluciona con goshuin para seguir subiendo.` : 'Nivel máximo alcanzado. ¡Es una leyenda!'}</small>` : `<button class="btn glow" id="trn">✨ Entrenar: nivel ${c.lv} → ${c.lv + 1} · ${A.trainCost(c.lv)} Esencia</button><small>Tienes ${P.ess || 0} ✨ · cada nivel cuesta un poco más (máximo ${cap} en esta forma)</small>`}</div></div></div>
     <div class="card ar-evo"><h3>Evolución ${c.f < 5 ? `→ <span class="muted">${c.f + 1 < 5 ? '???' : '¿Legendario?'}</span>` : '· ¡forma legendaria!'}</h3>
       <div class="ar-line big">${s.forms.map((n, f) => `<div class="${f === c.f ? 'cur' : ''}"><img src="${A.imgOf(s.id, f)}" class="${f > c.f ? 'sil' : ''}" alt=""><small>${f <= c.f ? esc(n) : '???'}</small></div>`).join('')}</div>
       ${c.f < 5 ? `<div class="ar-prog"><div><small>⬆️ Nivel ${c.lv} / ${cap} ${lvlOk ? '✅' : '(solo peleando)'}</small>${bar(c.lv, cap, '#5bc0ff')}${!lvlOk ? `<small class="muted">XP ${c.xp}/${A.xpNext(c.lv)}</small>` : ''}</div>
@@ -244,6 +281,7 @@ const creature = (P, uid) => {
   </div>`, 'sheet');
   const reopen = () => { ov.remove(); creature(P, uid); };
   $('#bk', ov).onclick = () => { ov.remove(); back(P); };
+  const tr = $('#trn', ov); if (tr) tr.onclick = () => { const cost = A.trainCost(c.lv); if ((P.ess || 0) < cost) { K.toast(`Te faltan ${cost - (P.ess || 0)} ✨. ¡Haz una lección!`); return; } P.ess -= cost; c.lv++; c.xp = 0; K.save(P.id); sfx.levelup(); K.announce && K.announce('Level up!'); const st = $('.ar-stage', ov); if (st) { st.classList.add('trainfx'); } setTimeout(() => { ov.remove(); creature(P, uid); }, 900); };
   $('#rn', ov).onclick = () => { sfx.tap(); nameIt(P, uid, () => { ov.remove(); creature(P, uid); }); };
   $('#tm', ov).onclick = () => { sfx.tap(); if (a.team.includes(uid)) { if (a.team.length <= 1) { K.toast('Tu equipo necesita al menos una criatura'); return; } a.team = a.team.filter(x => x !== uid); } else if (a.team.length < 5) a.team.push(uid); K.save(P.id); reopen(); };
   const off = $('#off', ov); if (off) off.onclick = () => { ov.remove(); offer(P, uid); };
@@ -559,10 +597,12 @@ const endBattle = async (win, fled) => {
   const first = win && key && !a.beaten[key]; if (first) xp = Math.round(xp * 1.25);
   const res = B.sides[0].mons.filter(m => m.seen).map(m => { const c = a.coll[m.uid]; if (!c) return null; const lv0 = c.lv; const g = gainXP(c, xp); return { c, lv0, ...g }; }).filter(Boolean);
   if (setup.hot) { const OP = K.state.profiles[setup.oid], oa = OP && A.st(OP); if (oa) { const oxp = Math.round(B.sides[0].mons.reduce((s, m) => s + 10 + m.c.lv * 4, 0) * .6 * (win ? .25 : 1)); B.sides[1].mons.filter(m => m.seen).forEach(m => { const c = oa.coll[m.uid]; if (c) gainXP(c, oxp); }); if (!win) oa.wins++; K.save(OP.id); } }
+  let towerPrize = 0; if (setup.kind === 'tower' && win) { const tw = a.tower = a.tower || { floor: 1, best: 0 }; tw.best = Math.max(tw.best, tw.floor); tw.floor++; towerPrize = K.essGain(P, 20 + setup.floor * 10 + (setup.boss ? 50 : 0)); }
   if (win) { a.wins++; if (key) a.beaten[key] = a.beaten[key] || K.today(); if (setup.boss) a.badges[setup.r] = a.badges[setup.r] || K.today(); }
   K.save(P.id); K.inLesson = false;
   if (!fled) { const winner = B.sides[win ? 0 : 1]; call(setup.hot ? 'win' : win ? (B.sides[0].mons.every(m => m.hp > 0) ? 'perfect' : 'win') : 'lose'); await sleep(1500); if (win || setup.hot) sfx.fanfare(); else sfx.wrong(); B.finWin = winner.finished; }
   const o = overlay(`<div class="ar-res ${win ? 'win' : 'lose'}"><h1>${setup.hot && !fled ? (win ? '¡Gana ' + esc(P.name) + '!' : '¡Gana ' + esc(setup.foeName) + '!') : win ? '¡Victoria!' : fled ? 'Te retiraste' : 'Derrota'}</h1>
+    ${towerPrize ? `<p class="ar-finok">🗼 ¡Piso ${setup.floor} superado! +${towerPrize} ✨ Esencia</p>` : ''}
     ${B.finWin ? '<p class="ar-finok">⚡ ¡Con Golpe Final Kotodama!</p>' : ''}
     ${win && setup.boss && first ? `<div class="ar-badge">🏅</div><p><b>¡Ganaste la medalla de ${esc(REGIONS[setup.r])}!</b></p>` : ''}
     ${!win && !fled ? '<p>¡No te rindas! Entrena, evoluciona y prueba con tipos que ganen a los de tu rival.</p>' : ''}
