@@ -257,6 +257,7 @@ const mergeP0 = (x, y) => {
   m.stars = m.stars || {}; for (const [k, v] of Object.entries(b.stars || {})) m.stars[k] = Math.max(m.stars[k] || 0, v);
   m.srs = m.srs || {}; for (const [id, c] of Object.entries(b.srs || {})) if (!m.srs[id] || (c.s || 0) > (m.srs[id].s || 0)) m.srs[id] = c;
   m.ach = Object.assign({}, b.ach || {}, m.ach || {});
+  if (b.acad) { m.acad = m.acad || {}; for (const [c, o] of Object.entries(b.acad)) { const x = m.acad[c] = m.acad[c] || {}; for (const [k, v] of Object.entries(o || {})) x[k] = Math.max(x[k] || 0, v); } }
   m.stats = m.stats || {}; for (const [k, v] of Object.entries(b.stats || {})) if (typeof v === 'number') m.stats[k] = Math.max(m.stats[k] || 0, v);
   m.days = m.days || {}; for (const [d, v] of Object.entries(b.days || {})) if (!m.days[d] || ((v && v.secs) || 0) > ((m.days[d] && m.days[d].secs) || 0)) m.days[d] = v;
   m.earned = m.earned || {}; for (const [k, v] of Object.entries(b.earned || {})) if (m.earned[k] === undefined || (typeof v === 'number' && v > m.earned[k])) m.earned[k] = v;

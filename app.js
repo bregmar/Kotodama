@@ -742,6 +742,7 @@ const renderResults = (P, les, r, o) => {
 };
 
 // ---------- 6. Animación del sello goshuin ----------
+K.showGoshuin = (...a) => showGoshuin(...a);
 const showGoshuin = (st, animated, onClose) => {
   const ov = document.createElement('div'); ov.className = 'ov'; ov.style.background = 'radial-gradient(circle at 50% 40%,#5b2a2a,#1d1220)';
   ov.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center"><div class="goshu" id="gs"><div class="washi"></div>${K.goshuinSVG(st, animated)}</div>
@@ -1070,7 +1071,7 @@ const confirmBox = (title, text, yes, fn) => {
 K.load();
 try { sfx.on = localStorage.getItem('kotodama_snd') !== '0'; } catch (e) { }
 document.addEventListener('pointerdown', () => { try { const a = new (window.AudioContext || window.webkitAudioContext)(); a.close(); } catch (e) { } }, { once: true });
-K.VER = 52;
+K.VER = 53;
 for (const id of Object.keys(K.state.profiles || {})) if (K.applyResets(K.state.profiles[id])) { K.state.profiles[id].t = Date.now(); K.save(id); }
 K.state.current = '';
 renderWho();

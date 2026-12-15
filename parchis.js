@@ -456,9 +456,10 @@
   G.menu = (P) => {
     const ov = ovl(`<div class="modal pz-menu"><h3>🎲 Juegos de mesa</h3><p class="muted small">Para jugar en familia, en un aparato o cada quien en el suyo.</p>
       <button class="ar-big pz-gm" id="g1"><b>🎲 Parchís</b><small>Individual o por parejas, contra la compu o en vivo</small></button>
-      <div class="ar-big lock"><b>🁫 Dominó</b><small>Muy pronto</small></div><div class="ar-big lock"><b>♟️ Ajedrez</b><small>Muy pronto, con escuela de aperturas</small></div>
+      <button class="ar-big pz-gm" id="g2" style="background:linear-gradient(135deg,#8a5a2b,#3b2414)"><b>🁫 Dominó</b><small>Doble seis, por parejas o individual · con escuelita</small></button>
+      <button class="ar-big pz-gm" id="g3" style="background:linear-gradient(135deg,#3a3f5c,#111526)"><b>♟️ Ajedrez</b><small>3D, con reloj de torneo y escuela de aperturas</small></button>
       <button class="btn wide ghost" id="cl" style="margin-top:10px">Cerrar</button></div>`);
-    $('#cl', ov).onclick = () => ov.remove(); $('#g1', ov).onclick = () => { ov.remove(); G.parchisMenu(P); };
+    $('#cl', ov).onclick = () => ov.remove(); $('#g1', ov).onclick = () => { ov.remove(); G.parchisMenu(P); }; $('#g2', ov).onclick = () => { ov.remove(); G.dominoMenu(P); }; $('#g3', ov).onclick = () => { ov.remove(); if (G.chessMenu) G.chessMenu(P); else K.toast('El ajedrez llega muy pronto'); };
   };
   // para pruebas: abre una partida directa
   G._open = (sess) => open(sess); G._S = () => S; G.pz.bot = botPick;
