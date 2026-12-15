@@ -205,7 +205,9 @@ K.weakSounds = (P, n = 3) => Object.entries(P.phon || {}).filter(([, o]) => o.n 
 
 // ---------- sincronización con GitHub (fuera de claude.ai) ----------
 const GHK = 'kotodama_gh';
-K.ghCfg = () => { try { return JSON.parse(localStorage.getItem(GHK)) || {}; } catch (e) { return {}; } };
+K.GH_REPO = 'bregmar/Kotodam-datos'; // repositorio de datos de la familia (el token sigue solo en cada aparato)
+const normRepo = (r) => { r = String(r || '').trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/, '').replace(/\/+$/, ''); const m = r.match(/^([\w.-]+)\/([\w.-]+)/); return m ? m[1] + '/' + m[2] : ''; };
+K.ghCfg = () => { let c = {}; try { c = JSON.parse(localStorage.getItem(GHK)) || {}; } catch (e) { } c.repo = normRepo(c.repo) || K.GH_REPO; if (c.token) c.token = String(c.token).trim(); return c; };
 K.ghSet = (c) => { try { localStorage.setItem(GHK, JSON.stringify(c)); } catch (e) { } };
 K.ghReady = () => { const c = K.ghCfg(); return !!(c.token && c.repo) && !inArtifact(); };
 const b64e = (s) => btoa(unescape(encodeURIComponent(s)));
