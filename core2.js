@@ -256,6 +256,7 @@ const mergeP0 = (x, y) => {
   m.t = Math.max(a.t || 0, b.t || 0); return m;
 };
 const same = (p, q) => { const f = (o) => JSON.stringify(Object.assign({}, o, { t: 0 })); return f(p) === f(q); };
+K.devName = () => { const u = navigator.userAgent; return /iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? 'iPad' : /iPhone/.test(u) ? 'iPhone' : /Android/.test(u) ? 'Android' : 'compu'; };
 K.ghPull = async () => {
   if (!K.ghReady()) return;
   const list = (await gh('fam')) || []; let changed = false; // repositorio vacío: igual subimos lo de este aparato
@@ -274,11 +275,11 @@ K.ghPull = async () => {
   if (!list.some(f => f.name === 'ajustes.json') && K.state.settings.t) K.save('_settings');
   for (const id of K.order()) if (K.state.profiles[id].t && !list.some(f => f.name === id + '.json')) K.save(id);
   if (changed) { try { localStorage.setItem('kotodama_v1', JSON.stringify(K.state)); } catch (e) { } K.onRemote && K.onRemote(); }
-  K.synced = true;
+  K.synced = true; K.lastPull = Date.now();
 };
 K.ghPush = async (id) => {
   const name = id === '_settings' ? 'ajustes' : id; const obj = id === '_settings' ? K.state.settings : K.state.profiles[id];
-  const body = (sha) => JSON.stringify({ message: 'progreso ' + name, content: b64e(JSON.stringify(obj)), sha: sha || undefined });
+  const body = (sha) => JSON.stringify({ message: 'progreso ' + name + ' (' + K.devName() + ')', content: b64e(JSON.stringify(obj)), sha: sha || undefined });
   if (!shas[name]) { const d = await gh('fam/' + name + '.json'); if (d) shas[name] = d.sha; }
   let r = await gh('fam/' + name + '.json', { method: 'PUT', body: body(shas[name]) }).catch(e => e);
   if (r && r.code === 409 || r && r.code === 422) { const d = await gh('fam/' + name + '.json'); shas[name] = d && d.sha; r = await gh('fam/' + name + '.json', { method: 'PUT', body: body(shas[name]) }); }

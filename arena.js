@@ -604,7 +604,7 @@ const doMove = async (si, id) => {
   if (mv.pow > 0) {
     const hit = mv.sure || Math.random() * 100 < mv.acc;
     if (tier >= 3) await cutIn(me, mv, si);
-    await SC.attack(si, mv.t, tier, () => banner(mv, si, tier));
+    await SC.attack(si, mv.t, tier, () => banner(mv, si, tier), mv.id);
     if (!hit) { S.combo = 0; call('miss'); floatTxt(1 - si, '¡Falló!', 'miss'); await SC.miss(1 - si); msg(`¡${esc(op.name)} lo esquivó!`); await sleep(500); await SC.camHome(); return; }
     const r = calc(S, O, mv); op.hp = Math.max(0, op.hp - r.n);
     floatTxt(1 - si, '-' + r.n, r.type === 2 ? 'super' : r.type < 1 ? 'weak' : ''); hud();
@@ -623,8 +623,8 @@ const doMove = async (si, id) => {
     hud(); await sleep(600); await SC.camHome(500);
   } else {
     banner(mv, si, tier);
-    if (mv.heal) { me.healN = (me.healN || 0) + 1; const h = Math.round(me.max * mv.heal * rk * Math.pow(.6, me.healN - 1)); me.hp = Math.min(me.max, me.hp + h); await SC.heal(si); floatTxt(si, '+' + h, 'heal'); }
-    if (mv.buff) { me.buf[mv.buff] = Math.min(2, me.buf[mv.buff] + 1); await SC.buff(si, mv.buff === 'atk' ? '#ff9a3d' : '#5bc0ff'); msg(`${esc(me.name)} sube su ${mv.buff === 'atk' ? 'ataque ⚔️' : 'defensa 🛡️'}`); }
+    if (mv.heal) { me.healN = (me.healN || 0) + 1; const h = Math.round(me.max * mv.heal * rk * Math.pow(.6, me.healN - 1)); me.hp = Math.min(me.max, me.hp + h); await SC.heal(si, undefined, mv.id); floatTxt(si, '+' + h, 'heal'); }
+    if (mv.buff) { me.buf[mv.buff] = Math.min(2, me.buf[mv.buff] + 1); await SC.buff(si, mv.buff === 'atk' ? '#ff9a3d' : '#5bc0ff', mv.heal ? null : mv.id); msg(`${esc(me.name)} sube su ${mv.buff === 'atk' ? 'ataque ⚔️' : 'defensa 🛡️'}`); }
     hud(); await sleep(500);
   }
 };

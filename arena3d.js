@@ -278,7 +278,7 @@ A.Scene = class {
     this.tween(300, (k) => { m.g.position.lerpVectors(m.g.position.clone(), p0, k); }, 'out').then(() => m.g.position.copy(p0));
   }
   // un ataque completo según el tipo y la fuerza
-  async attack(i, type, tier, banner) {
+  async attack(i, type, tier, banner, id) {
     const TH = T(); const j = 1 - i; const me = this.mons[i], tg = this.mons[j]; if (!me || !tg) return;
     const col = typeColor(type === 'neutro' ? null : type) || '#ffd45a';
     const from = me.g.position.clone().setY(me.h * .55), to = tg.g.position.clone().setY(tg.h * .5), ground = tg.g.position.clone();
@@ -309,7 +309,9 @@ A.Scene = class {
     } else { banner && banner(); }
     await this.lunge(i);
     const big = tier >= 3, n = ult ? 3 : 1, sz = ult ? 2 : big ? 1.4 : .9;
-    switch (type) {
+    const own = id && FX[id];
+    if (own) await own(this, from, to, ground, me, tg, big);
+    else switch (type) {
       case 'agua': this.snd('water'); await this.projectile(from, to, col, sz, 420, 1.4, n); this.spiral(ground, '#bfe8ff', big ? 120 : 60, big ? 5 : 3, 900); this.burst(to, '#9fd8ff', big ? 90 : 45, { spd: 7, up: 1, size: .5 }); this.shockRing(ground, col, big ? 9 : 5); break;
       case 'fuego': this.snd('fire'); await this.projectile(from, to, '#ff7a2e', sz, 400, 1, n); this.burst(to, '#ffb347', big ? 120 : 60, { spd: 8, up: 2, size: .6 }); this.burst(to, '#ff3d1f', big ? 60 : 30, { spd: 4, grav: -2, life: 1300, size: .5 }); this.glowAt(to, '#ff8a3d', big ? 8 : 5, 600); this.flash('#ff7a2e', big ? 8 : 5); break;
       case 'planta': this.snd('leaf'); this.spiral(ground, '#7be07f', big ? 110 : 55, big ? 5 : 3.2, 1000, LEAF); await this.projectile(from, to, col, sz * .8, 380, .6, ult ? 5 : 2); this.burst(to, '#b9ff9a', big ? 70 : 35, { spd: 6, up: 1, size: .55, tex: LEAF, normal: 1 }); break;
@@ -320,8 +322,8 @@ A.Scene = class {
     }
     if (ult) { this.shockRing(ground, '#ffffff', 16, 900); this.flash('#ffffff', 12, 600); this.shake = 1.2; }
   }
-  async heal(i, color = '#8dff9c') { const m = this.mons[i]; this.snd('heal'); this.spiral(m.g.position, color, 70, m.h * 1.2, 1000); this.glowAt(m.g.position.clone().setY(m.h * .5), color, m.h * 2, 900); await sleep(700); }
-  async buff(i, color = '#ffd45a') { const m = this.mons[i]; this.snd('buff'); this.shockRing(m.g.position, color, 5, 700); this.burst(m.g.position.clone().setY(.2), color, 40, { spd: 1.5, grav: -5, life: 1000, size: .4 }); await sleep(600); }
+  async heal(i, color = '#8dff9c', id) { const m = this.mons[i]; this.snd('heal'); if (id && await this.selfFx(i, id)) return; this.spiral(m.g.position, color, 70, m.h * 1.2, 1000); this.glowAt(m.g.position.clone().setY(m.h * .5), color, m.h * 2, 900); await sleep(700); }
+  async buff(i, color = '#ffd45a', id) { const m = this.mons[i]; this.snd('buff'); if (id && await this.selfFx(i, id)) return; this.shockRing(m.g.position, color, 5, 700); this.burst(m.g.position.clone().setY(.2), color, 40, { spd: 1.5, grav: -5, life: 1000, size: .4 }); await sleep(600); }
   async miss(i) { const m = this.mons[i]; const x0 = m.g.position.x; await this.tween(380, (k) => { m.g.position.x = x0 + Math.sin(k * Math.PI) * (i ? .9 : -.9); }); m.g.position.x = x0; }
   // Golpe Final Kotodama: cámara lenta, órbita, ráfaga y el rival se deshace en luz
   async finisher(i, type) {
@@ -381,4 +383,146 @@ A.Scene = class {
   }
   dispose() { this.dead = true; window.removeEventListener('resize', this.onR); try { this.r.dispose(); this.r.forceContextLoss && this.r.forceContextLoss(); } catch (e) { } this.r.domElement.remove(); }
 };
+// ---------- animación propia de cada poder ----------
+const SP = A.Scene.prototype;
+const addFx = (sc, obj, ms, fn, delay = 0) => { sc.s.add(obj); const t0 = performance.now() + delay; obj.visible = !delay; sc.fx.push({ obj, update: (now) => { const k = (now - t0) / ms; if (k < 0) return true; obj.visible = true; fn(Math.min(1, k)); return k < 1; } }); return obj; };
+const addMat = (color, o = {}) => new (T().MeshBasicMaterial)(Object.assign({ color, transparent: true, depthWrite: false, blending: T().AdditiveBlending, side: T().DoubleSide }, o));
+const spriteOf = (color, size, tex) => { const s = new (T().Sprite)(new (T().SpriteMaterial)({ map: tex || GLOW, color, transparent: true, blending: T().AdditiveBlending, depthWrite: false })); s.scale.set(size, size, 1); return s; };
+const lerp3 = (a, b, k) => a.clone().lerp(b, k);
+// chorro continuo de partículas (llamas, agua, esporas)
+SP.stream = function (from, to, color, ms = 700, n = 140, o = {}) {
+  const TH = T(); const pos = new Float32Array(n * 3).fill(-999); const st = [];
+  for (let i = 0; i < n; i++) st.push([Math.random() * .7, (Math.random() - .5) * (o.spread || 1), (Math.random() - .5) * (o.spread || 1), (Math.random() - .5) * (o.spread || 1), Math.random() * 6]);
+  const geo = new TH.BufferGeometry(); geo.setAttribute('position', new TH.Float32BufferAttribute(pos, 3));
+  const pts = new TH.Points(geo, new TH.PointsMaterial({ map: o.tex || DOT, color, size: o.size || .55, transparent: true, depthWrite: false, blending: o.normal ? TH.NormalBlending : TH.AdditiveBlending }));
+  const life = o.life || .35;
+  addFx(this, pts, ms, (k) => { const p = geo.attributes.position; for (let i = 0; i < n; i++) { const s = st[i]; const q = (k - s[0] * (1 - life)) / life; if (q < 0 || q > 1) { p.setXYZ(i, -999, -999, -999); continue; } const w = o.wave ? Math.sin(q * 9 + s[4]) * o.wave : 0; const sp = q * (o.grow || 1);
+    p.setXYZ(i, from.x + (to.x - from.x) * q + s[1] * sp + w, from.y + (to.y - from.y) * q + s[2] * sp + Math.sin(q * Math.PI) * (o.arc || 0), from.z + (to.z - from.z) * q + s[3] * sp); } p.needsUpdate = true; });
+};
+// rayo entre dos puntos
+SP.bolt = function (a, b, color, delay = 0, ms = 360, w = .9) {
+  const TH = T(); const pts = []; const n = 14;
+  for (let i = 0; i <= n; i++) { const q = i / n; const j = (i && i < n) ? w : 0; pts.push(new TH.Vector3(a.x + (b.x - a.x) * q + (Math.random() - .5) * j, a.y + (b.y - a.y) * q + (Math.random() - .5) * j, a.z + (b.z - a.z) * q + (Math.random() - .5) * j)); }
+  const ln = new TH.Line(new TH.BufferGeometry().setFromPoints(pts), new TH.LineBasicMaterial({ color, transparent: true, blending: TH.AdditiveBlending }));
+  addFx(this, ln, ms, (k) => { ln.visible = Math.floor(k * 10) % 2 === 0 || k > .5; ln.material.opacity = 1 - k; }, delay);
+};
+// objeto sólido lanzado (piedra, sello)
+SP.throwMesh = async function (mesh, from, to, ms = 450, arc = 1.5, spin = 8) {
+  this.s.add(mesh); await this.tween(ms, (k) => { mesh.position.set(from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k + Math.sin(k * Math.PI) * arc, from.z + (to.z - from.z) * k); mesh.rotation.set(k * spin, k * spin * .7, 0); }, 'lin');
+  this.s.remove(mesh); mesh.geometry.dispose(); mesh.material.dispose();
+};
+const rockMesh = (r, color = '#8b6a45') => new (T().Mesh)(new (T().IcosahedronGeometry)(r, 0), new (T().MeshStandardMaterial)({ color, roughness: .9, flatShading: true }));
+// lluvia sobre un punto (rocas, gotas, estrellas)
+SP.rain = function (at, color, n = 30, o = {}) {
+  const TH = T(); const pos = new Float32Array(n * 3); const st = [];
+  for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, r = Math.random() * (o.r || 1.6); st.push([at.x + Math.cos(a) * r, at.z + Math.sin(a) * r, Math.random() * .6]); }
+  const geo = new TH.BufferGeometry(); geo.setAttribute('position', new TH.Float32BufferAttribute(pos, 3));
+  const pts = new TH.Points(geo, new TH.PointsMaterial({ map: o.tex || DOT, color, size: o.size || .4, transparent: true, depthWrite: false, blending: o.normal ? TH.NormalBlending : TH.AdditiveBlending }));
+  const h = o.h || 9;
+  addFx(this, pts, o.ms || 900, (k) => { const p = geo.attributes.position; for (let i = 0; i < n; i++) { const q = Math.max(0, Math.min(1, (k - st[i][2]) / .4)); p.setXYZ(i, st[i][0], (o.y || 0) + h * (1 - q * q), st[i][1]); } p.needsUpdate = true; pts.material.opacity = k > .85 ? (1 - k) / .15 : 1; });
+};
+// corte en arco mirando a la cámara
+SP.slash = function (at, color, ang = 0, size = 3, delay = 0, ms = 320) {
+  const TH = T(); const m = new TH.Mesh(new TH.RingGeometry(.92, 1, 32, 1, 0, Math.PI * .9), addMat(color)); m.position.copy(at); m.lookAt(this.camPos); m.rotateZ(ang);
+  addFx(this, m, ms, (k) => { const s = size * (.4 + ease.out(k) * .8); m.scale.set(s, s, 1); m.material.opacity = 1 - k; m.rotateZ(.06); }, delay);
+};
+// muro que avanza (ola gigante)
+SP.wall = async function (from, to, color, ms = 800, h = 5, w = 8) {
+  const TH = T(); const g = new TH.Group(); const d = new TH.Vector3(to.x - from.x, 0, to.z - from.z); const yaw = Math.atan2(d.x, d.z);
+  for (let i = 0; i < 3; i++) { const m = new TH.Mesh(new TH.PlaneGeometry(w, h, 1, 1), addMat(i ? '#ffffff' : color, { opacity: i ? .25 : .55 })); m.position.set(0, h / 2, -i * .6); g.add(m); }
+  g.rotation.y = yaw; this.s.add(g); let last = 0;
+  await this.tween(ms, (k) => { g.position.set(from.x + d.x * k, 0, from.z + d.z * k); g.scale.set(1, .4 + Math.sin(k * Math.PI) * .8, 1); const now = performance.now(); if (now - last > 50) { last = now; this.burst(g.position.clone().setY(h * .7), '#dff4ff', 8, { spd: 3, up: 1, size: .4, life: 500 }); } }, 'in');
+  this.s.remove(g); g.traverse(o => { o.geometry && o.geometry.dispose(); o.material && o.material.dispose(); });
+};
+// conos que brotan del suelo (púas, raíces, árboles)
+SP.spikes = function (at, color, n = 7, o = {}) {
+  const TH = T();
+  for (let i = 0; i < n; i++) {
+    const a = i / n * Math.PI * 2 + Math.random() * .5, r = (o.r || 1.4) * (.5 + Math.random() * .6), h = (o.h || 2) * (.6 + Math.random() * .6);
+    const m = new TH.Mesh(new TH.ConeGeometry(o.w || .35, h, 6), new TH.MeshStandardMaterial({ color: i % 2 && o.c2 ? o.c2 : color, roughness: .8, flatShading: true, transparent: true }));
+    m.position.set(at.x + Math.cos(a) * r, -h / 2, at.z + Math.sin(a) * r); m.rotation.z = (Math.random() - .5) * .5; m.rotation.x = (Math.random() - .5) * .5;
+    addFx(this, m, o.ms || 1100, (k) => { const up = k < .25 ? ease.back(k / .25) : 1; m.position.y = -h / 2 + h * up * .95; if (k > .75) m.material.opacity = (1 - k) / .25; }, i * 40);
+  }
+};
+// sello o círculo mágico en el suelo
+SP.sigil = function (at, color, size = 5, ms = 1200, spin = 3) {
+  const TH = T(); for (let i = 0; i < 2; i++) { const m = new TH.Mesh(new TH.PlaneGeometry(1, 1), addMat(color, { map: RING })); m.rotation.x = -Math.PI / 2; m.position.set(at.x, .12 + i * .02, at.z);
+    addFx(this, m, ms, (k) => { const s = size * (i ? .62 : 1) * Math.min(1, k * 4); m.scale.set(s, s, 1); m.rotation.z = (i ? -1 : 1) * k * spin; m.material.opacity = k > .7 ? (1 - k) / .3 : 1; }); }
+};
+// esfera que crece y luego vuela
+SP.orbShot = async function (from, to, color, size = 2, grow = 600, fly = 420) {
+  const s = spriteOf(color, .1); const c = spriteOf('#200a33', .1, DOT); c.material.blending = T().NormalBlending; s.add(c); s.position.copy(from); this.s.add(s);
+  await this.tween(grow, (k) => { const z = size * ease.out(k); s.scale.set(z, z, 1); c.scale.set(.55, .55, 1); s.position.y = from.y + k * .6; }, 'out');
+  const f2 = s.position.clone(); let last = 0;
+  await this.tween(fly, (k) => { s.position.lerpVectors(f2, to, k); const now = performance.now(); if (now - last > 35) { last = now; this.burst(s.position.clone(), color, 5, { spd: .5, grav: 0, life: 400, size: .5 }); } }, 'in');
+  this.s.remove(s);
+};
+// golpe del cielo (sol, puño, sello)
+SP.dropMesh = async function (mesh, at, ms = 450, h = 10) { mesh.position.set(at.x, h, at.z); this.s.add(mesh); await this.tween(ms, (k) => { mesh.position.y = h - (h - mesh.userData.land) * k; }, 'in'); return mesh; };
+const fade = (sc, mesh, ms = 400) => sc.tween(ms, (k) => { mesh.traverse(o => { if (o.material) { o.material.transparent = true; o.material.opacity = 1 - k; } }); }).then(() => { sc.s.remove(mesh); mesh.traverse(o => { o.geometry && o.geometry.dispose(); o.material && o.material.dispose(); }); });
+
+// cada poder: (escena, desde, hasta, suelo del rival, yo, rival, grande)
+const FX = {
+  // --- agua ---
+  a1: async (s, f, t, g) => { s.snd('water'); await s.projectile(f, t, '#7cc8ff', .8, 380, 1.6, 1); s.burst(g.clone().setY(.2), '#bfe8ff', 70, { spd: 3, up: 3, grav: 9, size: .5, life: 1000 }); s.shockRing(g, '#7cc8ff', 4, 500); },
+  a2: async (s, f, t, g) => { s.snd('water'); for (let i = 0; i < 7; i++) { s.projectile(f, t.clone().add(new (T().Vector3)((Math.random() - .5) * 1.2, (Math.random() - .5) * 1.2, 0)), '#aee3ff', .5 + Math.random() * .5, 520, .8 + Math.random(), 1).then(() => { s.shockRing(t, '#e6f7ff', 2, 300); s.burst(t, '#e6f7ff', 8, { spd: 3, size: .3 }); }); await sleep(70); } await sleep(520); },
+  a4: async (s, f, t, g, me, tg, big) => { s.snd('water'); s.stream(new (T().Vector3)(g.x, 14, g.z), g.clone().setY(0), '#8fd3ff', 900, 220, { spread: 1.4, size: .6, life: .3 }); await sleep(500); s.shockRing(g, '#bfe8ff', big ? 10 : 7, 700); s.burst(g.clone().setY(.3), '#dff4ff', 90, { spd: 7, up: 2, size: .5, flat: 1 }); s.shake = .5; await sleep(300); },
+  a5: async (s, f, t, g, me) => { s.snd('water'); await s.wall(me.g.position.clone(), g.clone().add(new (T().Vector3)(g.x - me.g.position.x, 0, g.z - me.g.position.z).multiplyScalar(.3)), '#2f8fe0', 900, 6, 10); s.spiral(g, '#bfe8ff', 140, 6, 1000); s.burst(t, '#9fd8ff', 140, { spd: 9, up: 2, size: .55 }); s.shake = 1; },
+  d_agua: async (s, f, t, g) => { s.snd('water'); s.spiral(g, '#5fb8ff', 160, 7, 1300); s.spiral(g, '#ffffff', 60, 5, 1300); await s.projectile(f, t, '#3aa0ff', 1.6, 700, 4, 1); s.sigil(g, '#5fb8ff', 6, 900, 8); s.burst(t, '#bfe8ff', 120, { spd: 8, up: 1, size: .55 }); },
+  // --- fuego ---
+  f1: async (s, f, t) => { s.snd('fire'); for (let i = 0; i < 3; i++) { s.projectile(f, t, '#ffb347', .5, 300, .6 + i * .5, 1); await sleep(90); } await sleep(260); s.burst(t, '#ffd27a', 40, { spd: 5, size: .4 }); },
+  f2: async (s, f, t) => { s.snd('fire'); s.stream(f, t, '#ff8a2e', 750, 180, { spread: 1.6, grow: 1.4, size: .7 }); s.stream(f, t, '#ffe08a', 750, 80, { spread: .6, size: .45 }); await sleep(650); s.burst(t, '#ff5a1f', 70, { spd: 6, up: 2, size: .6 }); s.glowAt(t, '#ff7a2e', 6, 500); },
+  f4: async (s, f, t, g) => { s.snd('fire'); s.stream(f, t, '#ff5a1f', 1200, 320, { spread: 1.2, grow: 1.6, size: .75, wave: .25 }); s.stream(f, t, '#ffd27a', 1200, 120, { spread: .4, size: .5 }); await sleep(800); s.spiral(g, '#ff7a2e', 90, 3.5, 900); s.shockRing(g, '#ff5a1f', 8, 700); await sleep(300); },
+  f5: async (s, f, t, g, me) => { s.snd('fire'); const sun = spriteOf('#ffb52e', .1); sun.add(spriteOf('#fff6c8', .5)); const top = me.g.position.clone().setY(me.h + 3.5); sun.position.copy(top); s.s.add(sun);
+    await s.tween(700, (k) => { const z = 6 * ease.out(k); sun.scale.set(z, z, 1); }, 'out'); s.flash('#ffb52e', 8, 400);
+    await s.tween(500, (k) => { sun.position.lerpVectors(top, t, k); }, 'in'); s.s.remove(sun); s.burst(t, '#ffb347', 160, { spd: 10, up: 2, size: .7 }); s.shockRing(g, '#ff7a2e', 14, 900); s.shake = 1; },
+  d_fuego: async (s, f, t, g, me) => { s.snd('fire'); const bird = spriteOf('#ff6a1f', 1.6); const wl = spriteOf('#ffb347', 1.2), wr = spriteOf('#ffb347', 1.2); bird.add(wl); bird.add(wr); s.s.add(bird); const top = f.clone().setY(f.y + 5); let last = 0;
+    await s.tween(900, (k) => { const p = k < .5 ? lerp3(f, top, k * 2) : lerp3(top, t, (k - .5) * 2); bird.position.copy(p); const fl = Math.sin(k * 40) * .35; wl.position.set(-.9, fl, 0); wr.position.set(.9, fl, 0); const now = performance.now(); if (now - last > 30) { last = now; s.burst(p, '#ff8a2e', 6, { spd: 1, grav: -2, life: 500, size: .5 }); } }, 'io');
+    s.s.remove(bird); s.burst(t, '#ffb347', 120, { spd: 9, up: 2, size: .6 }); s.glowAt(t, '#ff5a1f', 8, 600); s.spiral(me.g.position, '#ffd27a', 50, me.h, 800); },
+  // --- planta ---
+  p1: async (s, f, t) => { s.snd('leaf'); await s.projectile(f, t, '#7be07f', .7, 300, .4, 3); for (let i = 0; i < 4; i++) s.slash(t, '#b9ff9a', i * 1.4, 2.6, i * 70); s.burst(t, '#b9ff9a', 30, { spd: 5, size: .5, tex: LEAF }); await sleep(300); },
+  p2: async (s, f, t) => { s.snd('leaf'); s.stream(f, t, '#c8a6ff', 1300, 120, { spread: 2.2, grow: 1, size: .55, wave: .5, arc: 1.5, life: .7 }); s.stream(f, t, '#9be38f', 1300, 60, { spread: 2, size: .45, wave: .4, arc: 1, life: .7 }); await sleep(1100); s.burst(t, '#d8c4ff', 50, { spd: 2, grav: -.5, life: 1200, size: .5 }); },
+  p4: async (s, f, t, g) => { s.snd('leaf'); const TH = T(); const grp = new TH.Group(); s.s.add(grp); const n = 22, segs = [];
+    for (let i = 0; i <= n; i++) { const q = i / n; const m = new TH.Mesh(new TH.SphereGeometry(.16 - q * .05, 6, 5), new TH.MeshStandardMaterial({ color: i % 4 ? '#3e9b4a' : '#6fd36f', roughness: .7 })); m.position.set(f.x + (t.x - f.x) * q, f.y + (t.y - f.y) * q + Math.sin(q * Math.PI) * 1.5 + Math.sin(q * 14) * .2, f.z + (t.z - f.z) * q); m.visible = false; grp.add(m); segs.push(m); }
+    await s.tween(420, (k) => { segs.forEach((m, i) => { m.visible = i / n <= k; }); }, 'out'); s.slash(t, '#b9ff9a', .3, 3.4); s.slash(t, '#ffffff', 2, 2.6, 80); s.burst(t, '#b9ff9a', 50, { spd: 6, size: .5, tex: LEAF }); await sleep(250); fade(s, grp, 300); },
+  p5: async (s, f, t, g, me, tg, big) => { s.snd('leaf'); s.spikes(g, '#2f7d3a', 9, { r: 2.6, h: 3.4, w: .7, c2: '#4fae4f', ms: 1500 }); s.spiral(g, '#7be07f', 120, 5, 1300, LEAF); await sleep(600); s.rain(g, '#b9ff9a', 50, { tex: LEAF, normal: 1, size: .6, ms: 1000 }); s.glowAt(t, '#9bff8a', 8, 800); await sleep(500); },
+  d_planta: async (s, f, t, g, me) => { s.snd('leaf'); s.spikes(g, '#6b4a2b', 8, { r: 1.3, h: 2.6, w: .25, ms: 1200 }); s.shake = .5; await sleep(500); s.stream(t, me.g.position.clone().setY(me.h * .5), '#8dff9c', 900, 60, { spread: .8, size: .6, arc: 1.2 }); await sleep(800); s.glowAt(me.g.position.clone().setY(me.h * .5), '#8dff9c', me.h * 2, 600); },
+  // --- tierra ---
+  t1: async (s, f, t) => { s.snd('rock'); await s.throwMesh(rockMesh(.45), f, t, 420, 1.8); s.burst(t, '#d9b98a', 40, { spd: 5, size: .5 }); s.shake = .4; },
+  t2: async (s, f, t, g) => { for (let i = 0; i < 3; i++) { s.snd('rock'); s.shockRing(g, '#c79a5b', 5 + i * 3, 600); s.burst(g.clone().setY(.2), '#d9b98a', 30, { spd: 4, up: 1, size: .5, flat: 1 }); s.shake = .5 + i * .2; await sleep(260); } },
+  t4: async (s, f, t, g) => { s.snd('rock'); for (let i = 0; i < 9; i++) { const r = rockMesh(.3 + Math.random() * .5); const p = g.clone().add(new (T().Vector3)((Math.random() - .5) * 3, 0, (Math.random() - .5) * 3)); s.throwMesh(r, p.clone().setY(11), p.setY(.3), 520, 0, 5); await sleep(70); } await sleep(450); s.shockRing(g, '#c79a5b', 9, 700); s.burst(g.clone().setY(.4), '#d9b98a', 80, { spd: 6, up: 1.5, size: .55 }); s.shake = .9; },
+  t5: async (s, f, t, g, me) => { s.snd('rock'); const a = me.g.position.clone(); for (let i = 1; i <= 6; i++) { const p = lerp3(a, g, i / 6); s.rocks(p, '#c79a5b', i === 6); s.shockRing(p, '#c79a5b', 3 + i, 500); s.shake = .4 + i * .12; await sleep(110); } s.spikes(g, '#8b6a45', 8, { r: 1.8, h: 3, w: .5 }); s.flash('#ffcf8a', 6, 400); },
+  d_tierra: async (s, f, t, g, me, tg) => { s.snd('whoosh'); const fist = rockMesh(1.6, '#a07a4a'); fist.userData.land = tg.h * .6 + 1; await s.dropMesh(fist, g, 500, 12); s.snd('slam'); s.shockRing(g, '#c79a5b', 13, 800); s.rocks(g, '#c79a5b', true); s.shake = 1.3; s.flash('#ffcf8a', 8, 400); await sleep(300); fade(s, fist, 400); },
+  // --- rayo ---
+  r1: async (s, f, t) => { s.snd('zap'); s.bolt(f, t, '#fff19a', 0, 300, .7); s.bolt(f, t, '#ffffff', 60, 260, .5); await sleep(200); s.glowAt(t, '#fff19a', 3, 300); s.burst(t, '#fff6c0', 25, { spd: 6, size: .35 }); },
+  r2: async (s, f, t, g, me, tg, big) => { s.snd('zap'); s.lightning(t.clone().setY(0), '#ffe14a'); s.flash('#fff6c0', big ? 10 : 6, 300); s.glowAt(t, '#fff19a', 6, 420); await sleep(260); s.burst(t, '#fff6a0', 60, { spd: 8, size: .4 }); },
+  r4: async (s, f, t, g) => { s.snd('zap'); const TH = T(); const l = t.clone().add(new TH.Vector3(-.8, 0, 0)), r = t.clone().add(new TH.Vector3(.8, 0, 0)); s.bolt(f, l, '#ffe14a', 0); s.bolt(f, r, '#7fd8ff', 160); s.lightning(l.clone().setY(0), '#ffe14a'); await sleep(180); s.lightning(r.clone().setY(0), '#7fd8ff'); s.flash('#fff6c0', 8, 300); await sleep(220); s.burst(t, '#fff6a0', 80, { spd: 8, size: .45 }); },
+  r5: async (s, f, t, g) => { s.snd('zap'); s.flash('#2a2a5a', 4, 600); s.sigil(g, '#ffe14a', 8, 1300, 2); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; s.lightning(g.clone().add(new (T().Vector3)(Math.cos(a) * 2, 0, Math.sin(a) * 2)), i % 2 ? '#ffffff' : '#ffe14a'); await sleep(110); } s.lightning(g.clone(), '#ffffff'); s.flash('#fff6c0', 12, 500); s.burst(t, '#fff19a', 120, { spd: 10, size: .5 }); s.shake = 1; },
+  d_rayo: async (s, f, t, g, me) => { s.snd('zap'); const p0 = me.g.position.clone(); const hit = lerp3(p0, g, .8); for (let i = 0; i < 5; i++) s.glowAt(lerp3(p0, hit, i / 5).setY(me.h * .5), '#fff19a', me.h * 1.2, 400 + i * 60);
+    await s.tween(120, (k) => { me.g.position.lerpVectors(p0, hit, k); }, 'in'); s.bolt(t.clone().setY(t.y + 1), t, '#ffffff', 0, 300, 1.2); s.slash(t, '#fff19a', .4, 3.4); s.slash(t, '#ffffff', 2.2, 3, 60); s.flash('#fff6c0', 8, 300); await sleep(220); await s.tween(220, (k) => { me.g.position.lerpVectors(hit, p0, k); }, 'out'); me.g.position.copy(p0); },
+  // --- espíritu ---
+  e1: async (s, f, t) => { s.snd('ghost'); s.stream(f, t, '#c7a6ff', 900, 50, { spread: .6, wave: .8, size: .6, life: .55 }); await sleep(800); s.glowAt(t, '#b48cff', 3.5, 500); },
+  e2: async (s, f, t, g) => { s.snd('ghost'); s.sigil(g, '#9a5bff', 5, 1300, 6); s.spiral(g, '#5a2a8a', 90, 3.5, 1200); await sleep(700); s.burst(t, '#c7a6ff', 50, { spd: 3, grav: -2, life: 1100, size: .55 }); s.glowAt(t, '#6a2aa8', 5, 600); await sleep(300); },
+  e4: async (s, f, t, g) => { s.snd('ghost'); await s.orbShot(f.clone().add(new (T().Vector3)(0, .8, 0)), t, '#8a4bff', 2.4, 650, 420); s.glowAt(t, '#b48cff', 8, 700); s.shockRing(g, '#8a4bff', 9, 700); s.burst(t, '#c7a6ff', 90, { spd: 6, size: .55 }); },
+  e5: async (s, f, t, g, me) => { s.snd('ghost'); const TH = T(); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; const m = new TH.Mesh(new TH.CircleGeometry(1, 16, 0, Math.PI), addMat(i % 2 ? '#ff9ad5' : '#ffc8ec', { opacity: .7 })); m.position.set(g.x, .3, g.z); m.rotation.set(-Math.PI / 2, 0, a);
+      addFx(s, m, 1400, (k) => { const o = ease.out(Math.min(1, k * 2)); m.rotation.x = -Math.PI / 2 + o * 1.0; m.scale.setScalar(.4 + o * 2.2); m.material.opacity = k > .7 ? (1 - k) / .3 * .7 : .7; }, i * 30); }
+    await sleep(700); s.glowAt(t, '#ffc8ec', 8, 700); s.burst(t, '#ffd6f0', 80, { spd: 3, grav: -2, life: 1300, size: .5 }); s.spiral(me.g.position, '#ffc8ec', 50, me.h, 800); await sleep(400); },
+  d_espiritu: async (s, f, t, g) => { s.snd('ghost'); s.orbs(t, '#c7a6ff', 1100); s.orbs(t, '#ffffff', 1100); await sleep(900); for (let i = 0; i < 4; i++) s.slash(t, '#b48cff', i * .8, 3, i * 60); s.glowAt(t, '#9a5bff', 9, 700); s.burst(t, '#c7a6ff', 100, { spd: 6, grav: -1.5, life: 1200, size: .55 }); },
+  // --- secretas ---
+  s_exam: async (s, f, t, g, me, tg) => { s.snd('whoosh'); const TH = T(); const st = new TH.Mesh(new TH.BoxGeometry(3, .7, 3), new TH.MeshStandardMaterial({ color: '#d7263d', roughness: .5 })); st.userData.land = tg.h + .5; await s.dropMesh(st, g, 450, 12);
+    s.snd('slam'); s.sigil(g, '#ff4b5c', 9, 1200, 1); s.shockRing(g, '#ffd45a', 12, 800); s.flash('#ff6b6b', 10, 400); s.shake = 1.2; s.burst(t, '#ffd45a', 100, { spd: 8, size: .5 }); await sleep(350); fade(s, st, 400); },
+  s_ach: async (s, f, t, g) => { s.snd('gold'); s.rain(g, '#ffe14a', 40, { size: .8, ms: 900, r: 1.5 }); for (let i = 0; i < 5; i++) { s.projectile(f, t, i % 2 ? '#ffffff' : '#ffd45a', .7, 450, 2 + i * .4, 1); await sleep(80); } await sleep(450); s.glowAt(t, '#fff0a0', 9, 700); s.burst(t, '#ffe28a', 100, { spd: 8, size: .5 }); }
+};
+// curas y mejoras con su propio estilo
+const SELF = {
+  a3: (s, m, p) => { s.rain(p, '#9fd8ff', 60, { size: .35, r: 1.4, h: m.h + 4, ms: 1000 }); s.spiral(p, '#bfe8ff', 60, m.h * 1.2, 1000); },
+  p3: (s, m, p) => { s.beam(p, '#ffe9a0'); s.rain(p, '#9bff8a', 30, { tex: LEAF, normal: 1, size: .5, h: m.h + 3 }); },
+  f3: (s, m, p) => { s.spiral(p, '#ff7a2e', 120, m.h * 1.3, 1000); s.shockRing(p, '#ff5a1f', 5, 800); },
+  t3: (s, m, p) => { s.spikes(p, '#8b6a45', 8, { r: 1.9, h: m.h * .9, w: .45, ms: 1300 }); },
+  r3: (s, m, p) => { s.lightning(p.clone(), '#ffe14a'); s.glowAt(p.clone().setY(m.h * .5), '#fff19a', m.h * 2.4, 800); s.charge(s.mons.indexOf(m), '#ffe14a', 700); },
+  e3: (s, m, p) => { s.orbs(p.clone().setY(m.h * .5), '#c7a6ff', 1000); s.sigil(p, '#9a5bff', 4, 1000); },
+  s_talk: (s, m, p) => { for (let i = 0; i < 3; i++) setTimeout(() => s.shockRing(p, '#ffd45a', 4 + i * 2, 600), i * 180); s.burst(p.clone().setY(.3), '#ffe28a', 60, { spd: 2, grav: -4, life: 1100, size: .45 }); s.spiral(p, '#8dff9c', 60, m.h * 1.2, 1000); }
+};
+SP.selfFx = async function (i, id) { const m = this.mons[i]; const f = m && SELF[id]; if (!f) return false; f(this, m, m.g.position.clone()); await sleep(800); return true; };
+A.MOVEFX = FX;
 })();
