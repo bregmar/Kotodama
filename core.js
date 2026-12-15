@@ -86,7 +86,14 @@ const bestVoice = (lang) => {
   for (const p of pref) { const v = vs.find(v => v.name.includes(p)); if (v) return v; }
   return vs.find(v => /premium|enhanced|natural/i.test(v.name)) || vs.find(v => v.lang.replace('_', '-') === lang) || vs[0];
 };
+// japonés: las palabras sueltas en kanji se leen con su lectura en kana (si no, la voz dice 頭 = "tō" en vez de "atama")
+let jaRd = null;
+K.jaSay = (text) => {
+  if (!jaRd) { jaRd = new Map(); try { const c = K.catalog('ja'); for (const it of Object.values(c.items || {})) if (it.kana && it.ty !== 's' && it.tgt && it.tgt !== it.kana) jaRd.set(it.tgt, it.kana); } catch (e) { } }
+  const t = String(text || '').trim(); return jaRd.get(t) || text;
+};
 K.speak = async (text, lang, slow) => {
+  if (lang && lang.startsWith('ja')) text = K.jaSay(text);
   const P = K.cur(); const rate0 = P && P.kid ? .88 : 1; const rate = slow ? .62 : rate0;
   const st = K.state.settings;
   if (K.cap.tts && st.voice !== 'device') {
