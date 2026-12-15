@@ -270,14 +270,16 @@ K.save = (id) => {
 // ---------- sincronización entre dispositivos (db del artifact) ----------
 let pushing = false;
 K.push = async () => {
-  const db = K.cap.db; if (pushing) return; if (!db && !(K.ghReady && K.ghReady())) return; pushing = true;
+  const db = K.cap.db; for (let i = 0; pushing && i < 60; i++) await new Promise(r => setTimeout(r, 250)); if (pushing) return; if (!db && !(K.ghReady && K.ghReady())) return; pushing = true;
   try {
+    let err = null;
     for (const id of [...dirty]) {
       dirty.delete(id);
-      if (!db) { await K.ghPush(id).catch(e => { dirty.add(id); console.warn('gh push', e); }); continue; }
+      if (!db) { await K.ghPush(id).catch(e => { dirty.add(id); err = (e && e.code) || 'red'; console.warn('gh push', e); }); continue; }
       const obj = id === '_settings' ? K.state.settings : K.state.profiles[id];
       await db.doc('fam/' + (id === '_settings' ? 'ajustes' : id)).set({ json: JSON.stringify(obj), t: obj.t || Date.now() });
     }
+    if (!db) { K.syncErr = err; if (!err) K.syncOk = Date.now(); }
     K.synced = true;
   } catch (e) { console.warn('sync', e); } finally { pushing = false; }
 };

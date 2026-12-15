@@ -214,7 +214,7 @@ const shas = {};
 const gh = async (path, opt = {}) => {
   const c = K.ghCfg();
   const r = await fetch(`https://api.github.com/repos/${c.repo}/contents/${path}`, Object.assign({ headers: { Authorization: 'Bearer ' + c.token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }, cache: 'no-store' }, opt));
-  if (r.status === 404) return null; if (!r.ok) throw { code: r.status }; return r.json();
+  if (r.status === 404 && (!opt.method || opt.method === 'GET')) return null; if (!r.ok) throw { code: r.status }; return r.json();
 };
 // une dos copias del mismo perfil sin perder avance (la más nueva manda en lo demás)
 K.mergeP = (x, y) => {
@@ -250,7 +250,7 @@ K.mergeP = (x, y) => {
 const same = (p, q) => { const f = (o) => JSON.stringify(Object.assign({}, o, { t: 0 })); return f(p) === f(q); };
 K.ghPull = async () => {
   if (!K.ghReady()) return;
-  const list = await gh('fam'); if (!list) return; let changed = false;
+  const list = (await gh('fam')) || []; let changed = false; // repositorio vacío: igual subimos lo de este aparato
   for (const f of list) {
     const id = f.name.replace(/\.json$/, ''); if (shas[id] === f.sha) continue;
     const doc = await gh('fam/' + f.name); if (!doc) continue; shas[id] = doc.sha;
@@ -274,6 +274,7 @@ K.ghPush = async (id) => {
   if (!shas[name]) { const d = await gh('fam/' + name + '.json'); if (d) shas[name] = d.sha; }
   let r = await gh('fam/' + name + '.json', { method: 'PUT', body: body(shas[name]) }).catch(e => e);
   if (r && r.code === 409 || r && r.code === 422) { const d = await gh('fam/' + name + '.json'); shas[name] = d && d.sha; r = await gh('fam/' + name + '.json', { method: 'PUT', body: body(shas[name]) }); }
+  if (r && r.code) throw r;
   if (r && r.content) shas[name] = r.content.sha;
 };
 // código para enlazar otro aparato (cifrado con el PIN de padres)
@@ -282,11 +283,12 @@ const b64u = (u8) => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replac
 const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 K.linkCode = async (pin) => { const c = K.ghCfg(), st = K.state.settings; if (!(c.token && c.repo) && !st.azKey && !st.anKey) throw { code: 'nocfg' }; const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)); const key = await kdf(pin, salt); const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify({ r: c.repo || '', k: c.token || '', az: st.azKey || '', azr: st.azRegion || '', an: st.anKey || '' })))); const all = new Uint8Array(28 + ct.length); all.set(salt); all.set(iv, 16); all.set(ct, 28); return 'KTD1.' + b64u(all); };
 K.useLinkCode = async (code, pin) => { const m = (code || '').trim().match(/KTD1\.([A-Za-z0-9_-]+)/); if (!m) throw { code: 'format' }; const all = unb64u(m[1]); const key = await kdf(pin, all.slice(0, 16)); let o; try { o = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(16, 28) }, key, all.slice(28)))); } catch (e) { throw { code: 'pin' }; } if (o.r && o.k) K.ghSet({ repo: o.r, token: o.k }); const st = K.state.settings; if (o.az) { st.azKey = o.az; st.azRegion = o.azr; } if (o.an) st.anKey = o.an; if (o.az || o.an) K.save('_settings'); return o; };
+K.syncWhy = (c) => c === 401 ? '❌ El token no sirve o ya venció. Crea uno nuevo en GitHub y pégalo.' : c === 403 ? '❌ El token no tiene permiso de escritura: en GitHub, edita el token y pon Contents: Read and write.' : c === 404 ? '❌ No encuentro el repositorio. Revisa que diga bregmar/Kotodam-datos y que el token tenga acceso a ese repositorio.' : c === 'red' || !c ? '❌ No se pudo conectar. Revisa internet e inténtalo otra vez.' : '❌ Error ' + c + ' al sincronizar.';
 let ghOn = false;
 K.ghStart = () => {
   if (!K.ghReady() || ghOn) return; ghOn = true;
   K.ghPull().catch(e => console.warn('gh', e));
-  setInterval(() => { if (document.visibilityState === 'visible') K.ghPull().catch(() => { }); }, 45000);
+  setInterval(() => { if (document.visibilityState === 'visible') { K.ghPull().catch(() => { }); if (K.syncErr) K.push(); } }, 45000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') K.ghPull().catch(() => { }); });
 };
 
