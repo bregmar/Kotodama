@@ -260,6 +260,7 @@ const mergeP0 = (x, y) => {
   if ((a.crs || 0) !== (b.crs || 0)) { const w = (a.crs || 0) > (b.crs || 0) ? a : b; ['node', 'stars', 'level', 'aiUnits', 'placed', 'crs'].forEach(k => { m[k] = JSON.parse(JSON.stringify(w[k] === undefined ? null : w[k])); }); if (m.aiUnits == null) m.aiUnits = []; if (m.stars == null) m.stars = {}; }
   const sk = (s) => [s.k, s.t, s.date, s.kind].join('|'); const have = new Set((m.stamps || []).map(sk)); m.stamps = m.stamps || [];
   (b.stamps || []).forEach(s => { if (!have.has(sk(s))) { m.stamps.push(s); have.add(sk(s)); } });
+  { const usedB = new Map((b.stamps || []).filter(s => s.used).map(s => [sk(s), s.used])); m.stamps.forEach(s => { if (!s.used && usedB.has(sk(s))) s.used = usedB.get(sk(s)); }); }
   if ((b.aiUnits || []).length > (m.aiUnits || []).length) m.aiUnits = b.aiUnits;
   m.fixes = K.unionFixes(m.fixes, b.fixes);
   m.talkPend = Object.assign({}, b.talkPend || {}, a.talkPend || {});
@@ -272,6 +273,8 @@ const mergeP0 = (x, y) => {
     ma.beaten = Object.assign({}, ba.beaten || {}, ma.beaten || {}); ma.badges = Object.assign({}, ba.badges || {}, ma.badges || {}); ma.dex = Object.assign({}, ba.dex || {}, ma.dex || {});
     const hA = ma.horde || {}, hB = ba.horde || {}; if (hA.best !== undefined || hB.best !== undefined) { const top = (hB.best || 0) > (hA.best || 0) || ((hB.best || 0) === (hA.best || 0) && (hB.ko || 0) > (hA.ko || 0)) ? hB : hA; ma.horde = Object.assign({}, top, { runs: Math.max(hA.runs || 0, hB.runs || 0), last: [hA.last || '', hB.last || ''].sort()[1] }); }
     if (ba.tower && (!ma.tower || (ba.tower.best || 0) > (ma.tower.best || 0))) ma.tower = ba.tower;
+    if (ba.raid) { ma.raid = ma.raid || {}; for (const [w, r] of Object.entries(ba.raid)) { const o = ma.raid[w] || {}, d = Object.assign({}, o.days || {}); for (const [k, v] of Object.entries(r.days || {})) d[k] = Math.max(d[k] || 0, v);
+      ma.raid[w] = { pts: Math.max(o.pts || 0, r.pts || 0), hits: Math.max(o.hits || 0, r.hits || 0), best: Math.max(o.best || 0, r.best || 0), gold: Math.max(o.gold || 0, r.gold || 0), kill: Math.max(o.kill || 0, r.kill || 0), days: d }; } }
     if (!(ma.team || []).length) ma.team = ba.team || []; }
   if (!m.pin && b.pin && (b.t || 0) >= (a.t || 0)) m.pin = b.pin;
   if (!m.photo && b.photo) m.photo = b.photo;

@@ -193,6 +193,7 @@ K.renderArena = (P, ui) => {
   if (!Object.keys(a.coll).length) return pickStarter(P, true);
   const news = syncNew(P); if (news.length) { K.save(P.id); return reveal(P, news, () => K.renderArena(P, ui)); }
   if (startersOwned(P) < startersAllowed(P)) return pickStarter(P, false);
+  { const g = claimGold(P); if (g.length) { K.save(P.id); return goldReveal(g, () => K.renderArena(P, ui)); } }
   { const d = dexOf(P); if (JSON.stringify(d) !== JSON.stringify(a.dex || {})) { a.dex = d; K.save(P.id); } }
   const en = A.energy(P), dj = A.dojoPts(P), z = A.zonesDone(P), fs = freeStamps(P).length;
   const team = a.team.map(u => [u, a.coll[u]]).filter(x => x[1]);
@@ -208,6 +209,7 @@ K.renderArena = (P, ui) => {
     <div class="ar-hero"><div><h2 style="margin:0">Arena Kotodama</h2><p class="muted" style="margin:4px 0 0">Tus criaturas suben de nivel peleando y evolucionan con tus goshuin.</p></div>
       <div class="ar-meters"><div class="ar-meter" title="Batallas de hoy">⚡ <b>${en.left}</b>/${en.max}<small>batallas hoy</small></div><div class="ar-meter">🎴 <b>${fs}</b><small>goshuin libres</small></div><div class="ar-meter">🥋 <b>${dj.left}</b><small>puntos dojo</small></div></div></div>
     ${en.left === 0 ? `<div class="card tip">Se acabaron las batallas de hoy. Cada lección bien hecha te da <b>3 batallas más</b>. ¡Aprende y vuelve más fuerte!</div>` : ''}
+    ${vilCard(P)}
     <h3 class="ar-h">Mi equipo <small class="muted">(hasta 5)</small></h3>
     <div class="ar-team">${team.map(([u, c]) => card(u, c)).join('')}${team.length < 5 ? `<button class="ar-card add" data-coll>＋<small>Agregar</small></button>` : ''}</div>
     <div class="row" style="gap:10px;flex-wrap:wrap;margin:8px 0 2px"><button class="btn ghost" data-coll>📖 Colección (${Object.keys(a.coll).length})</button><button class="btn ghost" data-kdx>📕 Kotodex (${Object.keys(dexOf(P)).length}/${SEASON})</button><button class="btn ghost" data-help>❓ Cómo se juega</button></div>
@@ -229,9 +231,62 @@ K.renderArena = (P, ui) => {
   $$('[data-fight]').forEach(b => b.onclick = () => { const [r, t] = b.dataset.fight.split('-').map(Number); startBattle(P, trainerSetup(r, t, P)); });
   $('[data-train]').onclick = () => startBattle(P, wildSetup(P));
   $('[data-horde]').onclick = () => startBattle(P, hordeSetup());
+  const vb = $('[data-vil]'); if (vb) vb.onclick = () => startBattle(P, villainSetup(P));
   const tw = $('[data-tower]'); if (tw) tw.onclick = () => startBattle(P, towerSetup(P));
   $('[data-solo]').onclick = () => { sfx.tap(); soloPick(P, others); };
   $('[data-duels]').onclick = () => { if (!others.length) { K.toast('Todavía nadie más tiene equipo'); return; } duelPick(P, others); };
+};
+// ---------- villano de la semana ----------
+const vilCard = (P) => {
+  const wk = A.weekKey(), V = A.villainOf(wk), HP = A.raidHP(wk), tot = A.raidTotal(wk), left = Math.max(0, HP - tot), dead = left <= 0;
+  const mine = A.raidOf(P, wk), today = (mine.days || {})[K.today()] || 0, ms = Math.max(0, A.weekEnd(wk) - Date.now());
+  const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5);
+  const fam = K.order().map(id => K.state.profiles[id]).filter(Q => Q && A.raidOf(Q, wk).pts).map(Q => [Q, A.raidOf(Q, wk).pts]).sort((x, y) => y[1] - x[1]);
+  const can = !dead && today < A.RAID_DAY;
+  return `<div class="ar-vil ${dead ? 'dead' : ''}" style="--vc:${TY[V.t].c}"><div class="ar-vpic"><img src="img/arena/${V.id}0.webp" alt="">${dead ? '<i>✖</i>' : ''}</div><div class="ar-vin">
+    <small class="ar-vtag">👹 VILLANO DE LA SEMANA · ${dead ? 'otro llega el lunes' : `quedan ${d} d ${h} h`}</small><b>${esc(V.forms[0])}</b><small>${esc(V.desc)} ¡Vénzanlo entre todos antes del domingo!</small>
+    <div class="ar-vhp"><i style="width:${left / HP * 100}%"></i><span>${dead ? '¡DERROTADO!' : `❤️ ${left.toLocaleString('es')} / ${HP.toLocaleString('es')}`}</span></div>
+    <div class="ar-vfam">${fam.length ? fam.map(([Q, p]) => `<span>${Q.photo ? `<img src="${Q.photo}" alt="">` : '⚔️'} ${esc(Q.name)} <b>${p.toLocaleString('es')}</b></span>`).join('') : '<span>Nadie lo ha golpeado todavía. ¡Sé el primero!</span>'}</div>
+    ${dead ? `<p class="ar-vwin">🥇 ¡La familia lo venció! ${mine.pts ? 'Tu goshuin dorado ya está en tu colección.' : 'El goshuin dorado es para quien le dio al menos un golpe.'}</p>`
+      : `<button class="btn ar-vgo" data-vil ${can ? '' : 'disabled'}>⚔️ ${can ? '¡Atacar!' : 'Vuelve mañana'} <small>${A.RAID_DAY - today} de ${A.RAID_DAY} ataques hoy</small></button>`}
+    <small class="ar-vprize">Premio: 🥇 goshuin dorado para cada quien que le pegue. Hace evolucionar una criatura al instante.</small></div></div>`;
+};
+const villainSetup = (P) => {
+  const a = A.st(P), wk = A.weekKey(), V = A.villainOf(wk), ts = a.team.map(u => a.coll[u]).filter(Boolean);
+  const lv = Math.max(3, Math.round(ts.reduce((s, c) => s + c.lv, 0) / Math.max(1, ts.length)) + 2), f = Math.min(5, Math.round(ts.reduce((s, c) => s + c.f, 0) / Math.max(1, ts.length)));
+  const c = { sp: V.id, f, lv, xp: 0, ranks: {}, big: true };
+  const unit = A.stats(c).hp, HP = A.raidHP(wk), left = Math.max(1, HP - A.raidTotal(wk));
+  return { kind: 'villain', wk, theme: 7, foeName: V.forms[0].split(',')[0], foeEmoji: '👹', team: [c], ai: 2, unit, max: Math.round(HP / 100 * unit), hp0: Math.round(left / 100 * unit), turns: A.RAID_TURNS };
+};
+// goshuin dorado: uno por semana para cada quien que golpeó al villano, cuando la familia lo vence
+const claimGold = (P) => {
+  const a = A.st(P), out = [];
+  for (const [wk, r] of Object.entries(a.raid || {})) {
+    if (!r.pts || r.gold || A.raidTotal(wk) < A.raidHP(wk)) continue; r.gold = 1;
+    if (P.stamps.some(s => s.kind === 'gold' && s.date === wk)) continue;
+    const V = A.villainOf(wk), s = { k: '金', t: `Goshuin dorado · ${V.forms[0].split(',')[0]}`, d: `La familia venció a ${V.forms[0]} (semana del ${wk})`, kind: 'gold', gold: true, special: true, date: wk };
+    P.stamps.push(s); out.push(s);
+  }
+  return out;
+};
+const goldReveal = (list, done) => {
+  const o = overlay(`<div class="ar-goldR"><div class="raysW"><div class="rays"></div></div><div class="gst">金</div><h1>¡Goshuin dorado!</h1><p>${list.map(s => esc(s.d)).join('<br>')}</p><p class="small">Úsalo en la ficha de una criatura: <b>evoluciona al instante</b> a su forma siguiente.</p><button class="btn" id="ok">¡Genial!</button></div>`, 'dark');
+  sfx.fanfare(); K.announce && K.announce('Villain defeated!');
+  $('#ok', o).onclick = () => { o.remove(); done(); };
+};
+// música épica del villano: usa snd/villano.mp3 si existe; si no, tambores taiko sintetizados
+const vMusic = {
+  on: false,
+  start() { if (this.on || !K.sfx.on) return; this.on = true; const au = new Audio('snd/villano.mp3'); au.loop = true; au.volume = .4;
+    au.play().then(() => { if (this.on) this.au = au; else au.pause(); }).catch(() => { if (this.on) this.bar(0); }); },
+  bar(n) { if (!this.on) return; const b = .6, T = K.tone, N = K.noise; // 100 bpm, re menor
+    [0, 1.5, 2, 3].forEach((x, k) => { N(x * b, .5, k ? .35 : .55, 150); T(68, x * b, .45, 'sine', k ? .16 : .24, 38); });
+    if (n % 2) [3.5, 3.75].forEach(x => N(x * b, .2, .25, 400));
+    T(73.4, 0, 4 * b, 'sawtooth', .025); T(110, 0, 4 * b, 'sawtooth', .018);
+    const mel = [[293.7, 349.2, 440, 415.3], [440, 392, 349.2, 293.7], [293.7, 349.2, 440, 523.3], [466.2, 440, 392, 440]][n % 4];
+    if (n >= 2) mel.forEach((f, k) => T(f, k * b, b * .9, 'square', .022));
+    this.t = setTimeout(() => this.bar(n + 1), 4 * b * 1000); },
+  stop() { this.on = false; clearTimeout(this.t); if (this.au) { this.au.pause(); this.au = null; } }
 };
 const card = (u, c) => `<button class="ar-card" data-uid="${u}" style="--c:${TY[A.sp(c.sp).t].c}">${imgTag(c)}<b>${esc(nameOf(c))}</b><small>Nv ${c.lv} · ${TY[A.sp(c.sp).t].e}</small><span class="ar-st">${stars(c.f)}</span>${c.lv >= A.CAPS[c.f] && c.f < 5 ? (c.evo >= A.COST[c.f] ? '<em data-jump="evo">✨ ¡Puede evolucionar!</em>' : '<em data-jump="gos">🎴 Dale goshuin</em>') : ''}</button>`;
 // atajos: tocar el aviso lleva directo a evolucionar o a dar goshuin
@@ -328,6 +383,7 @@ const creature = (P, uid) => {
       ${c.f < 5 ? `<div class="ar-prog"><div><small>⬆️ Nivel ${c.lv} / ${cap} ${lvlOk ? '✅' : '(solo peleando)'}</small>${bar(c.lv, cap, '#5bc0ff')}${!lvlOk ? `<small class="muted">XP ${c.xp}/${A.xpNext(c.lv)}</small>` : ''}</div>
         <div><small>🎴 Goshuin ${c.evo} / ${cost} ${evoOk ? '✅' : ''}</small>${bar(c.evo, cost, '#e8453c')}<small class="muted">Te quedan ${fs.length} goshuin libres</small></div></div>
         <div class="grid2">${!fs.length && c.evo < cost ? '<button class="btn" id="gget">🎴 Conseguir goshuin</button>' : `<button class="btn ghost" id="off" ${c.evo >= cost || !fs.length ? 'disabled' : ''}>🎴 Ofrecer goshuin</button>`}<button class="btn ${lvlOk && evoOk ? 'glow' : ''}" id="evo" ${lvlOk && evoOk ? '' : 'disabled'}>✨ ¡Evolucionar!</button></div>
+        ${fs.some(o => o.s.kind === 'gold') ? `<button class="btn ar-goldb" id="gold">🥇 Usar goshuin dorado: ¡evoluciona ya! <small>(tienes ${fs.filter(o => o.s.kind === 'gold').length})</small></button>` : ''}
         <p class="small muted">${!lvlOk ? `Necesita llegar al nivel ${cap} peleando` : ''}${!lvlOk && !evoOk ? ' y ' : ''}${!evoOk ? `${!lvlOk ? 'reunir' : 'Necesita'} ${cost - c.evo} goshuin más` : ''}${lvlOk && evoOk ? '¡Todo listo para evolucionar!' : '.'} Cada goshuin se usa una sola vez.</p>`
       : `<p>Tu criatura llegó a su forma final. Ahora puede subir hasta el nivel 60.</p>`}
     </div>
@@ -350,6 +406,8 @@ const creature = (P, uid) => {
   const off = $('#off', ov); if (off) off.onclick = () => { ov.remove(); offer(P, uid); };
   const gg = $('#gget', ov); if (gg) gg.onclick = () => K.goGoshuin();
   const evo = $('#evo', ov); if (evo) evo.onclick = () => { ov.remove(); evolve(P, uid); };
+  const gb = $('#gold', ov); if (gb) gb.onclick = () => { const q = overlay(`<div class="modal center"><div class="ar-gst">金</div><h3>¿Usar tu goshuin dorado?</h3><p>${esc(nameOf(c))} evolucionará <b>ahora mismo</b> a su forma siguiente, sin importar su nivel. Los goshuin que ya le diste se guardan.</p><div class="grid2"><button class="btn ghost" id="n">Todavía no</button><button class="btn" id="y">🥇 ¡Sí, evoluciona!</button></div></div>`);
+    $('#n', q).onclick = () => q.remove(); $('#y', q).onclick = () => { const o = freeStamps(P).find(o => o.s.kind === 'gold'); if (!o) return; q.remove(); ov.remove(); o.s.used = uid; const keep = c.evo || 0; evolve(P, uid); c.evo = Math.min(keep, A.COST[c.f] || 0); K.save(P.id); }; };
   const djb = $('#dj', ov); if (djb) djb.onclick = () => { if (A.dojoPts(P).left < A.DOJO_COST) return; c.dojo = A.DOJO[s.t].id; a.dojo.spent = (a.dojo.spent || 0) + A.DOJO_COST; K.save(P.id); sfx.levelup(); K.toast(`¡${nameOf(c)} aprendió ${A.DOJO[s.t].n}!`); reopen(); };
   $$('[data-rank]', ov).forEach(b => b.onclick = () => { const id = b.dataset.rank, r = (c.ranks || {})[id] || 0, rc = A.RANK_COST[r]; if (A.dojoPts(P).left < rc) return; c.ranks = c.ranks || {}; c.ranks[id] = r + 1; a.dojo.spent = (a.dojo.spent || 0) + rc; K.save(P.id); sfx.levelup(); K.toast(`¡${A.MOVES[id].n} sube a rango ${A.RANKS[r + 1]}!`); reopen(); });
   $$('[data-secret]', ov).forEach(b => b.onclick = () => { const k = b.dataset.secret; const o = freeStamps(P).find(o => o.s.kind === k); if (!o) return; o.s.used = uid; c.secret = SPECIAL[k]; K.save(P.id); sfx.stamp(); K.toast(`¡${nameOf(c)} aprendió ${A.MOVES[c.secret].n}!`); reopen(); });
@@ -358,7 +416,7 @@ const creature = (P, uid) => {
 // ---------- ofrecer goshuin ----------
 const offer = (P, uid) => {
   const a = A.st(P), c = a.coll[uid], need = A.COST[c.f] - c.evo;
-  const fs = freeStamps(P).reverse(); const sel = new Set();
+  const fs = freeStamps(P).filter(o => o.s.kind !== 'gold').reverse(); const sel = new Set();
   const ov = overlay(`<div class="ar-sheet"><div class="row"><button class="btn ghost sm" id="bk">← Volver</button><h2 style="margin:0 0 0 8px">Ofrecer goshuin</h2></div>
     <p>Elige hasta <b>${need}</b> goshuin para ${esc(nameOf(c))}. <b>Cada goshuin solo se puede usar una vez.</b> Los especiales ✦ también pueden enseñar técnicas secretas, ¡piénsalo bien!</p>
     <div class="ar-stamps">${fs.map(o => `<button class="ar-stp ${o.s.kind === 'exam' || o.s.kind === 'talk' || o.s.kind === 'ach' ? 'sp' : ''}" data-i="${o.i}"><span>${esc(o.s.k || '印')}</span><small>${esc((o.s.t || '').slice(0, 22))}</small></button>`).join('')}</div>
@@ -510,10 +568,12 @@ const startBattle = async (P, setup) => {
   const a = A.st(P), en = A.energy(P);
   if (en.left <= 0) { K.toast('Ya no tienes batallas hoy. ¡Haz una lección para ganar 3 más!'); return; }
   const team = (setup.mine || a.team).filter(u => a.coll[u]); if (!team.length) { K.toast('Arma tu equipo primero'); return; }
+  if (setup.kind === 'villain') { const r = A.raidMine(P, setup.wk); r.days = r.days || {}; if ((r.days[K.today()] || 0) >= A.RAID_DAY) { K.toast('Ya atacaste 3 veces hoy. ¡Vuelve mañana!'); return; } r.days[K.today()] = (r.days[K.today()] || 0) + 1; }
   a.fought[K.today()] = (a.fought[K.today()] || 0) + 1; const ks = Object.keys(a.fought).sort(); while (ks.length > 8) delete a.fought[ks.shift()]; K.save(P.id);
   const me = { name: P.name, mons: team.map(u => mk(a.coll[u], u)), act: 0, ki: 3, ai: 0, player: true };
   const op = { name: setup.foeName, mons: setup.team.map((c, k) => mk(c, setup.uids ? setup.uids[k] : 'f' + k)), act: 0, ki: 3, ai: setup.ai };
   [me, op].forEach(S => { if (S.mons.some(m => A.sp(m.c.sp).pk === 'ki')) S.ki = 4; });
+  if (setup.kind === 'villain') { const v = op.mons[0]; v.max = setup.max; v.hp = setup.hp0; }
   B = { P, setup, sides: [me, op], turn: 1, over: false };
   K.inLesson = true;
   const ov = overlay(`<div class="ar-bt"><div id="ar3d" class="ar-3d"></div><div class="ar-vig"></div>
@@ -523,7 +583,8 @@ const startBattle = async (P, setup) => {
   const host = $('#ar3d', ov);
   try { if (!A.webgl) throw 0; SC = new A.Scene(host, setup.theme); } catch (e) { SC = new Flat(host, setup.theme); }
   $('#flee', ov).onclick = () => { if (busy) return; confirmFlee(); };
-  hud(); msg(`${setup.foeEmoji} ${esc(setup.foeName)} te reta a una batalla`);
+  if (setup.kind === 'villain') { $('.ar-bt', ov).classList.add('vil'); vMusic.start(); }
+  hud(); msg(setup.kind === 'villain' ? `👹 ¡${esc(setup.foeName)} aparece! Tienes ${setup.turns} turnos para hacerle todo el daño que puedas` : `${setup.foeEmoji} ${esc(setup.foeName)} te reta a una batalla`);
   busy = true; K.announcePreload && K.announcePreload(Object.values(CALLS).map(c => c[0]).concat(['Ultimate power!', 'Final strike!']));
   const vs = document.createElement('div'); vs.className = 'ar-vs';
   vs.innerHTML = `<div class="l" style="--c:${TY[me.mons[0].t].c}"><img src="${A.img(me.mons[0].c)}" alt=""><b>${esc(P.name)}</b></div><div class="v">VS</div><div class="r" style="--c:${TY[op.mons[0].t].c}"><img src="${A.img(op.mons[0].c)}" alt=""><b>${setup.foeEmoji || ''} ${esc(setup.foeName)}</b></div>`;
@@ -538,7 +599,7 @@ const msg = (t) => { const m = $('#msg'); if (m) { m.innerHTML = t; m.classList.
 const plate = (S, i) => {
   const m = act(S); const pct = Math.max(0, m.hp / m.max * 100); const col = pct > 50 ? '#3ddc84' : pct > 20 ? '#ffc21a' : '#ff4d4d';
   return `<div class="ar-pn"><b>${esc(m.name)}</b> <small>Nv ${m.c.lv}</small> ${tyBadge(m.t)} ${m.st ? `<span class="ar-stt" title="${A.STATUS[m.st].d}">${A.STATUS[m.st].e} ${A.STATUS[m.st].n}</span>` : ''}${m.buf.atk ? ' <span class="ar-stt">⚔️+' + m.buf.atk + '</span>' : ''}${m.buf.def ? ' <span class="ar-stt">🛡️+' + m.buf.def + '</span>' : ''}</div>
-  <div class="ar-hp"><i style="width:${pct}%;background:${col}"></i></div><div class="ar-pf"><span>${S.mons.map((x, k) => `<em class="${x.hp <= 0 ? 'ko' : k === S.act ? 'on' : ''}"></em>`).join('')}</span><span>${i === 0 ? `${Math.ceil(m.hp)}/${m.max}` : esc(S.name)}</span></div>
+  <div class="ar-hp"><i style="width:${pct}%;background:${col}"></i></div><div class="ar-pf"><span>${S.mons.map((x, k) => `<em class="${x.hp <= 0 ? 'ko' : k === S.act ? 'on' : ''}"></em>`).join('')}</span><span>${i === 0 ? `${Math.ceil(m.hp)}/${m.max}` : B.setup.kind === 'villain' ? `⏳ Turno ${Math.min(B.turn, B.setup.turns)} de ${B.setup.turns}` : esc(S.name)}</span></div>
   <div class="ar-ki">${Array.from({ length: 10 }, (_, k) => `<i class="${k < S.ki ? 'on' : ''}"></i>`).join('')}<small>Ki ${S.ki}</small></div>`;
 };
 const hud = () => { if (!B) return; const a = $('#pl0'), b = $('#pl1'); if (a) a.innerHTML = plate(B.sides[0], 0); if (b) b.innerHTML = plate(B.sides[1], 1); if (SC && SC.setMood) [0, 1].forEach(i => { const s = B.sides[i], m = s && s.mons[s.act]; if (m) SC.setMood(i, m.hp / m.max); }); [0, 1].forEach(i => { const s = B.sides[i], m = s && s.mons[s.act]; if (m && m.c && !m._pre) { m._pre = ['atk', 'hurt', 'joy', 'tired'].map(e => { const im = new Image(); im.src = A.face(m.c, e); return im; }); } }); };
@@ -556,14 +617,14 @@ const controls = (si = 0) => new Promise(res => {
   c.classList.remove('wait');
   const S = B.sides[si], O = B.sides[1 - si], me = act(S), op = act(O), fin = canFinish(si);
   if (fin && !S.finCalled) { S.finCalled = true; call('ready'); }
-  c.innerHTML = `${fin ? '<button class="ar-fin" data-fin>⚡ GOLPE FINAL KOTODAMA<small>Responde bien en inglés para rematar</small></button>' : ''}<div class="ar-moves">${me.moves.map(id => { const m = A.MOVES[id], ok = m.ki <= S.ki; const e = m.pow ? (m.t === 'neutro' ? 1 : m.sure ? Math.max(1, A.mult(m.t, op.t)) : A.mult(m.t, op.t)) : 0; const r = (me.c.ranks || {})[id] || 0;
+  c.innerHTML = `${fin ? (B.setup.kind === 'villain' ? '<button class="ar-fin" data-fin>⚡ GOLPE KOTODAMA<small>Una vez por ataque: responde bien y le quitas mucha vida</small></button>' : '<button class="ar-fin" data-fin>⚡ GOLPE FINAL KOTODAMA<small>Responde bien en inglés para rematar</small></button>') : ''}<div class="ar-moves">${me.moves.map(id => { const m = A.MOVES[id], ok = m.ki <= S.ki; const e = m.pow ? (m.t === 'neutro' ? 1 : m.sure ? Math.max(1, A.mult(m.t, op.t)) : A.mult(m.t, op.t)) : 0; const r = (me.c.ranks || {})[id] || 0;
     return `<button class="ar-mb ${ok ? '' : 'no'} ${m.ki >= 7 ? 'ult' : ''}" data-mv="${id}" style="--c:${m.t === 'neutro' ? '#d9a400' : TY[m.t].c}" ${ok ? '' : 'disabled'}><b>${esc(m.n)}${r ? ' ' + A.RANKS[r] : ''}</b><small>💎${m.ki} · ${m.pow ? 'Poder ' + Math.round(m.pow * A.rankPow(r)) : m.heal ? 'Cura' : 'Mejora'}</small>${e === 2 ? '<em class="good">¡Súper eficaz!</em>' : e === .5 ? '<em class="bad">Poco eficaz</em>' : ''}</button>`; }).join('')}</div>
     <div class="ar-sw">${B.setup.hot ? `<small class="ar-who">${esc(S.name)} · ${esc(me.name)}</small>` : ''}${S.mons.map((m, k) => k === S.act ? '' : `<button data-sw="${k}" ${m.hp > 0 ? '' : 'disabled'} title="Cambiar"><img src="${A.img(m.c)}" alt=""><i style="width:${m.hp / m.max * 100}%"></i></button>`).join('')}${S.mons.length > 1 ? '<small>Cambiar</small>' : ''}</div>`;
   $$('[data-mv]', c).forEach(b => b.onclick = () => { if (busy) return; sfx.tap(); c.classList.add('wait'); res({ kind: 'move', id: b.dataset.mv }); });
   $$('[data-sw]', c).forEach(b => b.onclick = () => { if (busy) return; sfx.tap(); c.classList.add('wait'); res({ kind: 'switch', to: +b.dataset.sw }); });
   const fb = $('[data-fin]', c); if (fb) fb.onclick = () => { if (busy) return; sfx.tap(); c.classList.add('wait'); quiz(si).then(ok => res({ kind: 'fin', ok })); };
 });
-const canFinish = (si) => { const O = B.sides[1 - si], op = act(O); return op.hp > 0 && op.hp <= op.max * .22 && O.mons.filter(m => m.hp > 0).length === 1 && act(B.sides[si]).hp > 0; };
+const canFinish = (si) => { if (B.setup.kind === 'villain') { const S = B.sides[si]; return si === 0 && !S.vfin && B.turn >= 3 && act(S).hp > 0 && act(B.sides[1]).hp > 0; } const O = B.sides[1 - si], op = act(O); return op.hp > 0 && op.hp <= op.max * .22 && O.mons.filter(m => m.hp > 0).length === 1 && act(B.sides[si]).hp > 0; };
 // reto de idioma para el Golpe Final: una palabra que ya practicaste
 const quiz = (si) => new Promise(res => {
   const Q = si && B.setup.hot ? K.state.profiles[B.setup.oid] : B.P; if (!Q) return res(true);
@@ -584,14 +645,16 @@ const quiz = (si) => new Promise(res => {
 });
 const doFinisher = async (si, ok) => {
   const S = B.sides[si], O = B.sides[1 - si], me = act(S), op = act(O); if (op.hp <= 0) return;
+  if (B.setup.kind === 'villain') S.vfin = true;
   if (!ok) { S.combo = 0; msg(`¡Respuesta equivocada! ${esc(op.name)} resiste el golpe final`); floatTxt(1 - si, '¡Resistió!', 'miss'); await SC.miss(1 - si); await sleep(500); return; }
   const bt = $('.ar-bt'); B.finFx = true; S.finished = true;
   msg(`${esc(me.name)} desata el <b>Golpe Final Kotodama</b>`);
   bt.classList.add('cine', 'fin'); const kj = document.createElement('div'); kj.className = 'ar-kanji'; kj.textContent = '言霊'; bt.appendChild(kj); K.announce && K.announce('Final strike!');
   await sleep(700);
   if (SC.finisher) { setTimeout(() => bt.classList.add('wflash'), 3400); await SC.finisher(si, me.t); } else await SC.attack(si, me.t, 4);
-  op.hp = 0; hud(); kj.remove(); bt.classList.remove('cine', 'fin', 'wflash');
-  call('fin'); floatTxt(1 - si, 'K.O.', 'super'); await sleep(1500);
+  const vd = B.setup.kind === 'villain' ? Math.min(op.hp, Math.round(B.setup.unit * A.RAID_FIN)) : 0;
+  op.hp = vd ? op.hp - vd : 0; hud(); kj.remove(); bt.classList.remove('cine', 'fin', 'wflash');
+  call('fin'); floatTxt(1 - si, vd ? '-' + Math.round(vd / B.setup.unit * 100) + ' ❤️' : 'K.O.', 'super'); if (vd) faceIn(1 - si, op, 'hurt', 1600); await sleep(1500);
 };
 const floatTxt = (i, t, cls) => { if (!SC || !SC.monTop) return; const p = SC.monTop(i); const e = document.createElement('div'); e.className = 'ar-float ' + (cls || ''); e.innerHTML = t; e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; document.body.appendChild(e); setTimeout(() => e.remove(), 1500); };
 const banner = (mv, si, tier) => {
@@ -695,6 +758,7 @@ const turn = async (pAct, eAct) => {
   }
   if (B.over) return;
   await endTurn(); if (await checkFaints()) return;
+  if (B.setup.kind === 'villain' && B.turn > B.setup.turns) { msg(`👹 ${esc(B.setup.foeName)} se retira… ¡por ahora!`); await sleep(1400); await endBattle(false); return; }
   busy = false;
 };
 const endBattle = async (win, fled) => {
@@ -707,6 +771,11 @@ const endBattle = async (win, fled) => {
   if (setup.kind === 'horde') { const waves = (B.wave || 1) - 1, ko = (B.hKO || 0) + foes.filter(m => m.hp <= 0).length; xp = Math.round((B.hXP || 0) * .5); const h = a.horde = a.horde || { best: 0, ko: 0 };
     const rec = waves > h.best || (waves === h.best && ko > (h.ko || 0)); if (rec) { h.best = waves; h.ko = ko; } h.last = K.today(); h.runs = (h.runs || 0) + 1;
     hordeInfo = { waves, ko, rec, ess: waves ? K.essGain(P, waves * 6) : 0 }; }
+  let vInfo = null;
+  if (setup.kind === 'villain') { const v = foes[0], dmg = Math.max(0, setup.hp0 - v.hp), pts = Math.round(dmg / setup.unit * 100), r = A.raidMine(P, setup.wk);
+    r.pts = (r.pts || 0) + pts; r.hits = (r.hits || 0) + 1; r.best = Math.max(r.best || 0, pts); if (v.hp <= 0) r.kill = 1;
+    xp = fled ? 0 : Math.round((10 + v.c.lv * 4) * Math.min(3, .6 + pts / 50)); const tot = A.raidTotal(setup.wk), HP = A.raidHP(setup.wk);
+    vInfo = { pts, tot, HP, dead: tot >= HP, kill: v.hp <= 0, ess: pts ? K.essGain(P, Math.round(pts / 12)) : 0 }; win = vInfo.dead; }
   const key = setup.kind === 'trainer' ? setup.r + '-' + setup.t : null;
   const first = win && key && !a.beaten[key]; if (first) xp = Math.round(xp * 1.25);
   const res = B.sides[0].mons.filter(m => m.seen).map(m => { const c = a.coll[m.uid]; if (!c) return null; const lv0 = c.lv; const g = gainXP(c, xp); return { c, lv0, ...g }; }).filter(Boolean);
@@ -714,19 +783,20 @@ const endBattle = async (win, fled) => {
   let towerPrize = 0; if (setup.kind === 'tower' && win) { const tw = a.tower = a.tower || { floor: 1, best: 0 }; tw.best = Math.max(tw.best, tw.floor); tw.floor++; towerPrize = K.essGain(P, 20 + setup.floor * 10 + (setup.boss ? 50 : 0)); }
   if (win) { a.wins++; if (key) a.beaten[key] = a.beaten[key] || K.today(); if (setup.boss) a.badges[setup.r] = a.badges[setup.r] || K.today(); }
   K.save(P.id); K.inLesson = false;
-  if (!fled) { const winner = B.sides[win ? 0 : 1]; if (SC && SC.cheer) SC.cheer(win ? 0 : 1); { const ws = B.sides[win ? 0 : 1], wm = ws && ws.mons[ws.act]; if (wm && wm.hp > 0) faceIn(win ? 0 : 1, wm, 'joy', 2600); } call(setup.hot ? 'win' : win ? (B.sides[0].mons.every(m => m.hp > 0) ? 'perfect' : 'win') : 'lose'); await sleep(1500); if (win || setup.hot) sfx.fanfare(); else sfx.wrong(); B.finWin = winner.finished; }
-  const o = overlay(`<div class="ar-res ${win || setup.kind === 'horde' ? 'win' : 'lose'}"><h1>${setup.kind === 'horde' ? '¡Fin de la horda!' : setup.hot && !fled ? (win ? '¡Gana ' + esc(P.name) + '!' : '¡Gana ' + esc(setup.foeName) + '!') : win ? '¡Victoria!' : fled ? 'Te retiraste' : 'Derrota'}</h1>
+  if (!fled) { const winner = B.sides[win ? 0 : 1]; if (SC && SC.cheer) SC.cheer(win ? 0 : 1); { const ws = B.sides[win ? 0 : 1], wm = ws && ws.mons[ws.act]; if (wm && wm.hp > 0) faceIn(win ? 0 : 1, wm, 'joy', 2600); } call(setup.hot ? 'win' : win ? (B.sides[0].mons.every(m => m.hp > 0) ? 'perfect' : 'win') : 'lose'); await sleep(1500); if (win || setup.hot || (vInfo && vInfo.pts)) sfx.fanfare(); else sfx.wrong(); B.finWin = winner.finished; }
+  const o = overlay(`<div class="ar-res ${win || setup.kind === 'horde' || vInfo ? 'win' : 'lose'} ${vInfo ? 'vil' : ''}"><h1>${vInfo ? (vInfo.dead ? '¡VILLANO DERROTADO!' : vInfo.pts ? '¡Buen golpe!' : 'El villano resistió') : setup.kind === 'horde' ? '¡Fin de la horda!' : setup.hot && !fled ? (win ? '¡Gana ' + esc(P.name) + '!' : '¡Gana ' + esc(setup.foeName) + '!') : win ? '¡Victoria!' : fled ? 'Te retiraste' : 'Derrota'}</h1>
     ${hordeInfo ? `<p class="ar-finok">🌊 Superaste <b>${hordeInfo.waves}</b> ${hordeInfo.waves === 1 ? 'oleada' : 'oleadas'} · ${hordeInfo.ko} enemigos vencidos${hordeInfo.rec && hordeInfo.waves ? ' · <b>¡Nuevo récord!</b>' : ''}${hordeInfo.ess ? ` · +${hordeInfo.ess} ✨` : ''}</p><p class="small">Sube de nivel a tus criaturas para llegar más lejos. Compara tu récord en Ranking.</p>` : ''}
+    ${vInfo ? `<p class="ar-finok">👹 Le quitaste <b>${vInfo.pts}</b> de vida${vInfo.ess ? ` · +${vInfo.ess} ✨` : ''}</p><div class="ar-vhp big"><i style="width:${Math.max(0, vInfo.HP - vInfo.tot) / vInfo.HP * 100}%"></i><span>${vInfo.dead ? '¡DERROTADO!' : `❤️ ${Math.max(0, vInfo.HP - vInfo.tot).toLocaleString('es')} / ${vInfo.HP.toLocaleString('es')}`}</span></div><p class="small">${vInfo.dead ? (vInfo.kill ? '¡Tú le diste el golpe final! ' : '') + '🥇 Cada quien que le pegó esta semana gana un goshuin dorado.' : 'Entre toda la familia lo vencerán. ¡Avísales que le peguen!'}</p>` : ''}
     ${towerPrize ? `<p class="ar-finok">🗼 ¡Piso ${setup.floor} superado! +${towerPrize} ✨ Esencia</p>` : ''}
     ${B.finWin ? '<p class="ar-finok">⚡ ¡Con Golpe Final Kotodama!</p>' : ''}
     ${win && setup.boss && first ? `<div class="ar-badge">🏅</div><p><b>¡Ganaste la medalla de ${esc(REGIONS[setup.r])}!</b></p>` : ''}
-    ${!win && !fled && setup.kind !== 'horde' ? '<p>¡No te rindas! Entrena, evoluciona y prueba con tipos que ganen a los de tu rival.</p>' : ''}
+    ${!win && !fled && setup.kind !== 'horde' && !vInfo ? '<p>¡No te rindas! Entrena, evoluciona y prueba con tipos que ganen a los de tu rival.</p>' : ''}
     <div class="ar-xp">${res.map(r => `<div>${imgTag(r.c)}<b>${esc(nameOf(r.c))}</b><small>${xp ? '+' + xp + ' XP' : 'Sin XP'}${r.up ? ` · <span class="up">¡Nivel ${r.c.lv}!</span>` : ''}${r.capped && r.c.f < 5 ? '<br><span class="cap">Nivel máximo: ¡evoluciona con goshuin!</span>' : ''}</small></div>`).join('')}</div>
     <button class="btn" id="ok">Continuar</button></div>`, 'dark');
   if (res.some(r => r.up)) setTimeout(() => sfx.levelup(), 700);
   $('#ok', o).onclick = () => { o.remove(); closeBattle(); back(P); };
 };
-const closeBattle = () => { if (SC) SC.dispose(); SC = null; B = null; const b = $('.ar-ov.bt'); if (b) b.remove(); };
+const closeBattle = () => { vMusic.stop(); if (SC) SC.dispose(); SC = null; B = null; const b = $('.ar-ov.bt'); if (b) b.remove(); };
 
 // ---------- respaldo sin WebGL: escena plana con imágenes ----------
 class Flat {

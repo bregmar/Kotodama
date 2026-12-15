@@ -336,3 +336,25 @@ img.sil{filter:brightness(0) opacity(.55)!important}
 @keyframes arFaceIn{from{transform:scale(0) rotate(-12deg);opacity:0}to{transform:none;opacity:1}}
 @keyframes arFaceShake{20%{translate:-8px 0}40%{translate:8px 0}60%{translate:-5px 0}80%{translate:4px 0}}
 @media (max-width:560px){.ar-face.s0{bottom:calc(env(safe-area-inset-bottom) + 262px)}.ar-face.s1{top:calc(env(safe-area-inset-top) + 92px)}}
+
+/* villano de la semana */
+.ar-vil{position:relative;display:flex;gap:14px;align-items:center;border-radius:24px;padding:14px 16px;margin:14px 0 6px;color:#fff;overflow:hidden;background:radial-gradient(circle at 18% 50%,color-mix(in srgb,var(--vc) 55%,#000) 0,#17071f 62%);box-shadow:0 8px 26px #3a0a3a55,inset 0 0 0 2px #ff4d6d55}
+.ar-vil::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(115deg,#ffffff07 0 12px,#0000 12px 26px);pointer-events:none}
+.ar-vpic{position:relative;flex:0 0 132px;height:132px}.ar-vpic img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 6px 14px #000c);animation:vbob 3s ease-in-out infinite}
+.ar-vpic i{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;font-size:96px;color:#ff3355;text-shadow:0 0 18px #000}
+.ar-vil.dead .ar-vpic img{filter:grayscale(1) brightness(.6);animation:none}
+@keyframes vbob{50%{transform:translateY(-6px) scale(1.03)}}
+.ar-vin{flex:1;display:flex;flex-direction:column;gap:5px;min-width:0}.ar-vin>b{font-size:21px;line-height:1.1}.ar-vtag{color:#ffb3c1;font-weight:800;letter-spacing:.04em}
+.ar-vhp{position:relative;height:24px;border-radius:12px;background:#000a;overflow:hidden;box-shadow:inset 0 0 0 2px #fff3}.ar-vhp i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#ff2d55,#ff7a3d);box-shadow:0 0 14px #ff2d55;transition:width 1.2s}
+.ar-vhp span{position:relative;display:block;text-align:center;font-weight:800;font-size:13px;line-height:24px;text-shadow:0 1px 2px #000}.ar-vhp.big{height:30px;margin:8px auto;max-width:420px}.ar-vhp.big span{line-height:30px;font-size:15px}
+.ar-vfam{display:flex;flex-wrap:wrap;gap:6px}.ar-vfam span{display:inline-flex;align-items:center;gap:5px;background:#ffffff1c;border-radius:20px;padding:3px 10px 3px 4px;font-size:13px}.ar-vfam img{width:22px;height:22px;border-radius:50%;object-fit:cover}
+.ar-vgo{align-self:flex-start;background:linear-gradient(90deg,#ff2d55,#ff8a00);box-shadow:0 4px 16px #ff2d5580;font-size:18px}.ar-vgo small{display:block;font-size:11px;opacity:.9}
+.ar-vprize{opacity:.8;font-size:12px}.ar-vwin{margin:2px 0;font-weight:700;color:#ffe08a}
+.ar-bt.vil .ar-vig{box-shadow:inset 0 0 160px 40px #5a0016cc}
+.ar-res.vil h1{color:#ffd24a;text-shadow:0 0 20px #ff2d55}
+.ar-goldR{position:relative;text-align:center;color:#fff;padding:30px 20px;max-width:520px;margin:auto}.ar-goldR h1{color:#ffd24a;font-size:38px;margin:10px 0}
+.ar-goldR .gst,.ar-gst{width:150px;height:150px;margin:20px auto 0;border-radius:50%;display:grid;place-items:center;font-size:84px;font-weight:900;color:#7a4a00;background:radial-gradient(circle at 35% 30%,#fff6c4,#ffd24a 45%,#c8900a 80%);box-shadow:0 0 40px #ffd24a,inset 0 0 0 6px #fff3,inset 0 0 0 12px #b07a00;animation:gpop 1.1s cubic-bezier(.2,1.6,.4,1) both}
+.ar-gst{width:90px;height:90px;font-size:50px;margin:0 auto 8px;animation:none}
+@keyframes gpop{0%{transform:scale(0) rotate(-200deg)}100%{transform:scale(1) rotate(0)}}
+.ar-goldb{width:100%;margin-top:8px;background:linear-gradient(90deg,#c8900a,#ffd24a,#c8900a);color:#4a2c00;box-shadow:0 0 16px #ffd24a99}.ar-goldb small{font-weight:600}
+@media (max-width:560px){.ar-vpic{flex-basis:96px;height:96px}.ar-vin>b{font-size:18px}}

@@ -145,6 +145,27 @@ A.MINIONS = [
   ['chispa', 'fuego', 'Chispón', [48, 62, 46, 60]], ['roca', 'tierra', 'Rocalín', [60, 50, 66, 40]], ['zumbi', 'rayo', 'Zumbido', [46, 58, 44, 68]],
   ['reybrote', 'planta', 'Rey Brote', [70, 62, 62, 40]]
 ].map(([id, t, n, b]) => ({ id, t, minion: true, boss: id === 'reybrote', base: { hp: b[0], atk: b[1], def: b[2], spd: b[3] }, pk: 'atk', passive: ['Horda', 'Enemigo de las Hordas'], forms: [n, n, n, n, n, n] }));
+// Villano de la semana: jefe que toda la familia golpea durante la semana (vida compartida)
+A.VILLAINS = [
+  ['mudoni', 'espiritu', 'Mudoni, el Oni del Silencio', 'Se roba las palabras de quien deja de practicar.', [82, 64, 58, 40]],
+  ['olvidra', 'agua', 'Olvidra, la Bestia del Olvido', 'Borra de tu memoria todo lo que no repasas.', [86, 56, 62, 38]],
+  ['ruidon', 'tierra', 'Ruidón, el Gólem del Ruido', 'Hace tanto ruido que nadie entiende a nadie.', [88, 60, 66, 30]],
+  ['enredo', 'fuego', 'Enredo, el Dragón de las Frases', 'Enreda las frases hasta que nadie las entiende.', [78, 68, 54, 48]]
+].map(([id, t, n, d, b]) => ({ id, t, minion: true, villain: true, boss: true, desc: d, base: { hp: b[0], atk: b[1], def: b[2], spd: b[3] }, pk: 'atk', passive: ['Villano', 'Jefe de la semana'], forms: [n, n, n, n, n, n] }));
+A.MINIONS.push(...A.VILLAINS);
+A.RAID_DAY = 3;      // ataques al villano por persona y día
+A.RAID_TURNS = 8;    // turnos por ataque; luego el villano se retira
+A.RAID_FIN = .45;    // Golpe Kotodama: 45 puntos de vida
+A.RAID_BASE = 20000; // vida de la primera semana (unos 28 ataques) (100 = una criatura de tu nivel)
+// la semana empieza el lunes 00:00 hora de Japón
+A.weekKey = (t = Date.now()) => { const d = new Date(t + 9 * 3600e3), dow = (d.getUTCDay() + 6) % 7; return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - dow)).toISOString().slice(0, 10); };
+A.weekEnd = (wk) => Date.parse(wk + 'T00:00:00+09:00') + 7 * 864e5;
+A.weekNo = (wk) => Math.round((Date.parse(wk) - Date.parse('2026-12-14')) / (7 * 864e5));
+A.villainOf = (wk) => A.VILLAINS[((A.weekNo(wk) % 4) + 4) % 4];
+A.raidHP = (wk) => Math.round(A.RAID_BASE * (1 + .1 * Math.min(10, Math.max(0, A.weekNo(wk)))) / 50) * 50;
+A.raidOf = (Q, wk) => (((Q && Q.arena) || {}).raid || {})[wk] || {};
+A.raidTotal = (wk) => { const seen = new Set(); let t = 0; Object.values(K.state.profiles || {}).forEach(Q => { if (!Q || seen.has(Q.id)) return; seen.add(Q.id); t += A.raidOf(Q, wk).pts || 0; }); return t; };
+A.raidMine = (P, wk) => { const a = A.st(P); a.raid = a.raid || {}; const ks = Object.keys(a.raid).sort(); while (ks.length > 6) delete a.raid[ks.shift()]; return a.raid[wk] = a.raid[wk] || { pts: 0, hits: 0, days: {} }; };
 A.sp = (id) => A.SPECIES.find(s => s.id === id) || A.MINIONS.find(s => s.id === id);
 // movimientos que conoce según la forma
 A.movesFor = (c) => { const p = pools[A.sp(c.sp).t]; const n = [2, 3, 4, 5, 5, 5][c.f]; const ms = p.slice(0, n).map(m => m.id); if (c.dojo) ms.push(c.dojo); if (c.secret) ms.push(c.secret); return ms; };

@@ -142,7 +142,7 @@ A.Scene = class {
     const glb = K.glbFor ? await K.glbFor(A.img(c)).catch(() => null) : null;
     const tex = glb ? null : await loadTex(A.img(c)); if (this.dead) return;
     const g = new TH.Group(); g.position.copy(this.P[i]);
-    const h = (i === 0 ? 2.3 : 2.6) + c.f * .38 + (c.f === 5 ? .3 : 0);
+    const h = (i === 0 ? 2.3 : 2.6) + c.f * .38 + (c.f === 5 ? .3 : 0) + (c.big ? 1.5 : 0);
     let spr, w, gl = null;
     if (glb) { // modelo 3D real: normalizado a altura 1, pies en el suelo, mirando hacia el rival
       const mdl = glb.clone(true); mdl.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o._c0 = o.material.color.clone(); o.castShadow = true; } });
