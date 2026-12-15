@@ -1,0 +1,443 @@
+// Kotodama: Parchís (reglas españolas con las variantes de la familia).
+// Dos dados; un 5 o una suma de 5 saca ficha; puentes solo en las casillas con estrella;
+// tres dobles mandan a casa la ficha más adelantada que no esté en seguro; comer cuenta 20 y meter cuenta 10.
+// Individual o por parejas (colores opuestos). En este aparato (con la compu o pasando el aparato) o en vivo con código.
+(() => {
+  const { $, $$, esc, sfx } = K;
+  const AR = () => window.ARENA;
+  const G = K.games = K.games || {};
+  const COLS = ['am', 'az', 'ro', 've'];
+  const CN = { am: 'Amarillo', az: 'Azul', ro: 'Rojo', ve: 'Verde' };
+  const CC = { am: ['#ffd23f', '#e0a000', '#fff3b8'], az: ['#3d8bff', '#1f5fc7', '#cfe2ff'], ro: ['#f2544b', '#b8312a', '#ffd3cf'], ve: ['#35c46f', '#1f8f4c', '#c9f2d9'] };
+  const EXIT = { am: 5, az: 22, ro: 39, ve: 56 };
+  const ENTRY = { am: 68, az: 17, ro: 34, ve: 51 };
+  const SAFE = new Set([5, 12, 17, 22, 29, 34, 39, 46, 51, 56, 63, 68]);
+  const MATE = { am: 'ro', ro: 'am', az: 've', ve: 'az' };
+  const LAST_RING = 63, GOAL = 71;
+
+  // ---------- geometría: tablero de 19 × 19 ----------
+  const cellOf = (n) => {
+    if (n === 68) return [0, 9];
+    if (n <= 8) return [n - 1, 10];
+    if (n <= 16) return [8, n + 2];
+    if (n === 17) return [9, 18];
+    if (n <= 25) return [10, 36 - n];
+    if (n <= 33) return [n - 15, 10];
+    if (n === 34) return [18, 9];
+    if (n <= 42) return [53 - n, 8];
+    if (n <= 50) return [10, 50 - n];
+    if (n === 51) return [9, 0];
+    if (n <= 59) return [8, n - 52];
+    return [67 - n, 8];
+  };
+  const lane = (c, k) => ({ am: [k, 9], az: [9, 18 - k], ro: [18 - k, 9], ve: [9, k] })[c];
+  const HOME = { am: [4, 15], az: [15, 15], ro: [15, 4], ve: [4, 4] };
+  const META = { am: [8.55, 9.5], az: [9.5, 10.45], ro: [10.45, 9.5], ve: [9.5, 8.55] };
+  const ringNo = (c, s) => ((EXIT[c] - 1 + s) % 68) + 1;
+  // centro (en unidades de casilla) donde se dibuja una ficha en el paso s
+  const spot = (c, s, i) => {
+    if (s < 0) { const [x, y] = HOME[c]; return [x + (i % 2 ? 1.5 : -1.5) - .5 + .5, y + (i < 2 ? -1.5 : 1.5)]; }
+    if (s <= LAST_RING) { const [x, y] = cellOf(ringNo(c, s)); return [x + .5, y + .5]; }
+    if (s < GOAL) { const [x, y] = lane(c, s - LAST_RING); return [x + .5, y + .5]; }
+    const [x, y] = META[c]; const d = [[-.32, -.32], [.32, -.32], [-.32, .32], [.32, .32]][i]; const h = c === 'am' || c === 'ro';
+    return [x + (h ? d[1] * .55 : d[0]), y + (h ? d[0] : d[1] * .55)];
+  };
+
+  // ---------- reglas ----------
+  const active = (st) => st.seats.map(s => s.c);
+  const isMate = (st, a, b) => st.team && MATE[a] === b;
+  const done = (st, c) => st.p[c].every(s => s === GOAL);
+  const ctrl = (st, seat) => { const c = st.seats[seat].c; return st.team && done(st, c) ? MATE[c] : c; };
+  const occ = (st, n) => { const r = []; for (const c of active(st)) st.p[c].forEach((s, i) => { if (s >= 0 && s <= LAST_RING && ringNo(c, s) === n) r.push({ c, i }); }); return r; };
+  const bridge = (st, n) => { if (!SAFE.has(n)) return false; const o = occ(st, n); return o.length === 2 && o[0].c === o[1].c; };
+  // ¿puede la ficha (c, i) avanzar n? → {to, cap} o null
+  const canGo = (st, c, i, n) => {
+    const s = st.p[c][i]; if (s < 0 || s === GOAL) return null; const t = s + n; if (t > GOAL) return null;
+    for (let k = s + 1; k < t; k++) if (k <= LAST_RING && bridge(st, ringNo(c, k))) return null;
+    if (t > LAST_RING) return { to: t, cap: null };
+    const no = ringNo(c, t), o = occ(st, no);
+    if (o.length >= 2) return null;
+    if (o.length === 1) { const x = o[0]; if (x.c === c || isMate(st, x.c, c) || SAFE.has(no)) return { to: t, cap: null }; return { to: t, cap: x }; }
+    return { to: t, cap: null };
+  };
+  const canExit = (st, c) => {
+    const i = st.p[c].indexOf(-1); if (i < 0) return null; const o = occ(st, EXIT[c]);
+    if (o.length < 2) return { i, to: 0, cap: null };
+    const foe = o.slice().reverse().find(x => x.c !== c && !isMate(st, x.c, c)); if (!foe) return null;
+    return { i, to: 0, cap: foe };
+  };
+  // opciones de jugada del turno actual
+  const options = (st) => {
+    if (st.ph !== 'move') return [];
+    const c = ctrl(st, st.turn), out = [];
+    if (st.bon.length) { const n = st.bon[0]; st.p[c].forEach((s, i) => { const g = canGo(st, c, i, n); if (g) out.push({ c, i, n, use: 'b', to: g.to, cap: g.cap }); }); return out; }
+    const [a, b] = st.d, fa = !st.u[0], fb = !st.u[1], ex = canExit(st, c);
+    if (ex && fa && fb && a !== 5 && b !== 5 && a + b === 5) return [{ c, i: ex.i, n: 5, use: [0, 1], exit: true, to: 0, cap: ex.cap }];
+    [[0, a, fa], [1, b, fb]].forEach(([j, v, free]) => {
+      if (!free) return;
+      if (v === 5 && ex) { if (!out.some(o => o.exit)) out.push({ c, i: ex.i, n: 5, use: [j], exit: true, to: 0, cap: ex.cap }); else out.push({ c, i: ex.i, n: 5, use: [j], exit: true, to: 0, cap: ex.cap, alt: true }); return; }
+      st.p[c].forEach((s, i) => { const g = canGo(st, c, i, v); if (g) out.push({ c, i, n: v, use: [j], to: g.to, cap: g.cap }); });
+    });
+    // con un 5 y fichas en casa, sacar es obligatorio para ese dado
+    const ex5 = out.filter(o => o.exit && !o.alt); if (ex5.length) { const j = ex5[0].use[0]; return out.filter(o => !(o.use[0] === j && !o.exit) && !o.alt).concat(out.filter(o => o.alt && o.use[0] !== j)); }
+    return out;
+  };
+  const winner = (st) => {
+    if (st.team) { for (const [x, y] of [['am', 'ro'], ['az', 've']]) if (st.p[x] && st.p[y] && done(st, x) && done(st, y)) return [x, y]; return null; }
+    for (const c of active(st)) if (done(st, c)) return [c]; return null;
+  };
+  const nextTurn = (st, ev) => { st.turn = (st.turn + 1) % st.seats.length; st.ph = 'roll'; st.dbl = 0; st.u = [true, true]; st.bon = []; ev.push({ e: 'turn', seat: st.turn }); };
+  const settle = (st, ev) => {
+    for (;;) {
+      const w = winner(st); if (w) { st.ph = 'over'; st.win = w; ev.push({ e: 'win', w }); return; }
+      if (st.bon.length) { st.ph = 'move'; if (options(st).length) return; ev.push({ e: 'lost', n: st.bon[0] }); st.bon.shift(); continue; }
+      st.ph = 'move'; if (!st.u.every(Boolean) && options(st).length) return;
+      if (!st.u.every(Boolean)) { ev.push({ e: 'stuck' }); st.u = [true, true]; }
+      if (st.d[0] === st.d[1]) { st.ph = 'roll'; ev.push({ e: 'again' }); return; }
+      nextTurn(st, ev); return;
+    }
+  };
+  // aplica una acción (igual en todos los aparatos); devuelve eventos para animar
+  const step = (st, a) => {
+    const ev = [];
+    if (a.t === 'bot') { const s = st.seats.find(x => x.c === a.c); if (s) { s.kind = 'bot'; s.dev = null; ev.push({ e: 'bot', c: a.c }); } return ev; }
+    if (a.t === 'roll') {
+      if (st.ph !== 'roll') return ev;
+      st.d = a.d.slice(); st.u = [false, false]; st.bon = []; ev.push({ e: 'roll', d: st.d, seat: st.turn });
+      if (st.d[0] === st.d[1]) { st.dbl++; if (st.dbl >= 3) {
+        const c = ctrl(st, st.turn); let best = -1, bi = -1; st.p[c].forEach((s, i) => { if (s >= 0 && s <= LAST_RING && !SAFE.has(ringNo(c, s)) && s > best) { best = s; bi = i; } });
+        ev.push({ e: 'triple', c, i: bi, from: best }); if (bi >= 0) st.p[c][bi] = -1; st.u = [true, true]; nextTurn(st, ev); return ev; } }
+      st.ph = 'move'; if (!options(st).length) ev.push({ e: 'none' });
+      settle(st, ev); return ev;
+    }
+    if (a.t === 'mv') {
+      const o = options(st).find(x => x.c === a.c && x.i === a.i && JSON.stringify(x.use) === JSON.stringify(a.use) && !!x.exit === !!a.exit); if (!o) return ev;
+      const from = st.p[o.c][o.i];
+      if (o.use === 'b') st.bon.shift(); else o.use.forEach(j => { st.u[j] = true; });
+      if (o.cap) { ev.push({ e: 'move', c: o.c, i: o.i, from, to: o.to, exit: !!o.exit, cap: o.cap }); st.p[o.cap.c][o.cap.i] = -1; ev.push({ e: 'eat', c: o.cap.c, i: o.cap.i, by: o.c, byI: o.i }); st.p[o.c][o.i] = o.to; st.bon.push(20); }
+      else { st.p[o.c][o.i] = o.to; ev.push({ e: 'move', c: o.c, i: o.i, from, to: o.to, exit: !!o.exit }); }
+      if (o.to === GOAL) { ev.push({ e: 'goal', c: o.c, i: o.i }); if (!done(st, o.c) || !winner(st)) st.bon.push(10); }
+      if (o.to <= LAST_RING && bridge(st, ringNo(o.c, o.to))) ev.push({ e: 'bridge' });
+      settle(st, ev); return ev;
+    }
+    return ev;
+  };
+  const newGame = (seats, team) => { const st = { v: 1, seats, team: !!team, p: {}, turn: 0, ph: 'roll', d: [5, 2], u: [true, true], bon: [], dbl: 0, win: null }; seats.forEach(s => { st.p[s.c] = [-1, -1, -1, -1]; }); return st; };
+  G.pz = { cellOf, canGo, options, step, newGame, ringNo, SAFE, EXIT, spot };
+
+  // ---------- la compu ----------
+  const threat = (st, c, n) => { // ¿hay rivales detrás a 1–12 casillas que puedan comer en n?
+    if (SAFE.has(n)) return 0; let t = 0;
+    for (const x of active(st)) { if (x === c || isMate(st, x, c)) continue; st.p[x].forEach(s => { if (s < 0 || s > LAST_RING) return; for (let k = 1; k <= 12; k++) if (s + k <= LAST_RING && ringNo(x, s + k) === n) t++; }); }
+    return t;
+  };
+  const botPick = (st) => {
+    const ops = options(st); if (!ops.length) return null; let best = null, bs = -1e9;
+    for (const o of ops) { const s0 = st.p[o.c][o.i]; let v = Math.random() * 3;
+      if (o.cap) v += 120; if (o.exit) v += 60; if (o.to === GOAL) v += 90; else if (o.to > LAST_RING) v += 45;
+      if (o.to <= LAST_RING) { const n = ringNo(o.c, o.to); if (SAFE.has(n)) v += 25; v -= 22 * threat(st, o.c, n); }
+      if (s0 >= 0 && s0 <= LAST_RING && threat(st, o.c, ringNo(o.c, s0))) v += 18;
+      v += (o.to - Math.max(0, s0)) * .4 + o.to * .15;
+      if (v > bs) { bs = v; best = o; } }
+    return { t: 'mv', c: best.c, i: best.i, use: best.use, exit: !!best.exit };
+  };
+
+  // ---------- temas de tablero (se compran con boletos 🎟️ que da cada lección) ----------
+  const THEMES = [
+    { id: 'madera', n: 'Madera clásica', cost: 0, bg: 'linear-gradient(160deg,#3b2a6b,#1b1238)', frame: '#c98a4b', frame2: '#8a5a2b', cell: '#fffaf0', line: '#d8c7a8', safe: '#d9d2c4', num: '#a39579', deco: '' },
+    { id: 'sakura', n: 'Sakura', cost: 8, bg: 'linear-gradient(160deg,#ffb3cf,#7a3d6b)', frame: '#f6a7c1', frame2: '#b85c84', cell: '#fff5f8', line: '#f2c9d8', safe: '#ffd6e5', num: '#c48aa2', deco: '🌸' },
+    { id: 'oceano', n: 'Océano', cost: 15, bg: 'linear-gradient(160deg,#2bb3d9,#0b2a5b)', frame: '#3fa3c9', frame2: '#1d5f8a', cell: '#f2fbff', line: '#bfe3f2', safe: '#cdeaf6', num: '#6ea7c0', deco: '🐚' },
+    { id: 'bambu', n: 'Bosque de bambú', cost: 25, bg: 'linear-gradient(160deg,#7bc96f,#1c3d22)', frame: '#6aa84f', frame2: '#2f6b2a', cell: '#f8fff2', line: '#cfe5bf', safe: '#dcefcf', num: '#7fa36a', deco: '🎋' },
+    { id: 'estrellas', n: 'Noche de estrellas', cost: 40, bg: 'radial-gradient(circle at 30% 20%,#3a3f8f,#0a0b24 70%)', frame: '#2b2f6b', frame2: '#14163d', cell: '#f4f2ff', line: '#c9c4ee', safe: '#d9d4ff', num: '#8a84c4', deco: '✨' },
+    { id: 'volcan', n: 'Volcán', cost: 60, bg: 'linear-gradient(160deg,#ff7a2f,#3a0d0d)', frame: '#5a2a1f', frame2: '#2a0f0a', cell: '#fff6ec', line: '#e8c9b0', safe: '#f2d4bf', num: '#b8836a', deco: '🌋' },
+    { id: 'oro', n: 'Dorado imperial', cost: 100, bg: 'linear-gradient(160deg,#f7d774,#6b4a00)', frame: '#d4a017', frame2: '#8a6200', cell: '#fffcf0', line: '#ecd9a0', safe: '#f5e6b3', num: '#b8962e', deco: '👑' }
+  ];
+  const gm = (P) => { P.games = P.games || {}; const g = P.games; g.spent = g.spent || 0; g.own = g.own || ['madera']; g.board = g.board || 'madera'; return g; };
+  const tickets = (P) => Math.max(0, ((P.stats && P.stats.lessons) || 0) - gm(P).spent);
+  const theme = (id) => THEMES.find(t => t.id === id) || THEMES[0];
+  const skinUrl = (P) => { const g = gm(P), a = P.arena && P.arena.coll; const c = g.skin && a && a[g.skin]; return c && AR() ? AR().img(c) : ''; };
+  G.tickets = tickets; G.gm = gm;
+
+  // ---------- sonido ----------
+  const snd = {
+    roll() { if (!sfx.on) return; for (let k = 0; k < 9; k++) K.noise(k * .055 + Math.random() * .02, .035, .22, 2600 + Math.random() * 2600); K.tone(150, .62, .09, 'triangle', .22); K.noise(.62, .06, .3, 900); },
+    hop(k) { if (!sfx.on) return; K.tone(560 + k * 18, 0, .06, 'triangle', .08); K.noise(0, .025, .12, 1800); },
+    eat() { if (!sfx.on) return; K.noise(0, .35, .35, 700); K.tone(820, 0, .32, 'square', .07, 140); K.tone(90, .1, .3, 'sine', .4, 50); },
+    home() { if (!sfx.on) return;[784, 988, 1175, 1568].forEach((f, i) => K.tone(f, i * .08, .28, 'triangle', .12)); },
+    bridge() { if (!sfx.on) return; K.tone(110, 0, .25, 'sine', .35, 70); K.noise(0, .12, .2, 400); },
+    bad() { if (!sfx.on) return; K.tone(330, 0, .2, 'sawtooth', .08, 160); K.tone(220, .18, .35, 'sawtooth', .08, 90); },
+    mine() { if (!sfx.on) return; K.tone(1047, 0, .18, 'sine', .1); K.tone(1568, .1, .3, 'sine', .08); }
+  };
+
+  // ---------- dibujo del tablero ----------
+  const star = (cx, cy, r, fill) => { let d = ''; for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? r * .45 : r; d += (k ? 'L' : 'M') + (cx + rr * Math.cos(a)).toFixed(2) + ' ' + (cy + rr * Math.sin(a)).toFixed(2); } return `<path d="${d}Z" fill="${fill}"/>`; };
+  const boardSVG = (T, seats) => {
+    const U = 10; let s = `<svg viewBox="-6 -6 202 202" class="pz-svg" xmlns="http://www.w3.org/2000/svg"><defs>
+      <linearGradient id="fr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${T.frame}"/><stop offset="1" stop-color="${T.frame2}"/></linearGradient>
+      <filter id="sh" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="1.2" stdDeviation="1" flood-opacity=".28"/></filter></defs>
+      <rect x="-6" y="-6" width="202" height="202" rx="10" fill="url(#fr)"/><rect x="-2" y="-2" width="194" height="194" rx="6" fill="${T.line}"/>`;
+    const used = new Set(seats);
+    for (const c of COLS) { const [hx, hy] = HOME[c], x0 = (hx - 4) * U, y0 = (hy - 4) * U, [c1, c2, c3] = CC[c], on = used.has(c);
+      s += `<rect x="${x0}" y="${y0}" width="80" height="80" fill="${on ? c1 : '#cfc8bd'}"/><rect x="${x0 + 9}" y="${y0 + 9}" width="62" height="62" rx="9" fill="${on ? c2 : '#b9b1a5'}" opacity=".55"/>`;
+      for (let i = 0; i < 4; i++) { const [px, py] = spot(c, -1, i); s += `<circle cx="${px * U}" cy="${py * U}" r="9.5" fill="${on ? c2 : '#a9a196'}" opacity=".5"/>`; }
+      if (T.deco) s += `<text x="${x0 + 40}" y="${y0 + 46}" font-size="16" text-anchor="middle" opacity=".35">${T.deco}</text>`; }
+    for (let n = 1; n <= 68; n++) { const [x, y] = cellOf(n), sf = SAFE.has(n), ex = Object.keys(EXIT).find(c => EXIT[c] === n);
+      const fill = ex ? CC[ex][2] : sf ? T.safe : T.cell;
+      s += `<rect x="${x * U + .4}" y="${y * U + .4}" width="${U - .8}" height="${U - .8}" rx="1.2" fill="${fill}"/>`;
+      if (sf) s += star(x * U + 5, y * U + 5, 3.4, ex ? CC[ex][1] : T.num);
+      else s += `<text x="${x * U + 5}" y="${y * U + 6.6}" font-size="3.6" text-anchor="middle" fill="${T.num}" font-family="system-ui" font-weight="700">${n}</text>`; }
+    for (const c of COLS) for (let k = 1; k <= 7; k++) { const [x, y] = lane(c, k); s += `<rect x="${x * U + .4}" y="${y * U + .4}" width="${U - .8}" height="${U - .8}" rx="1.2" fill="${CC[c][0]}"/>`; }
+    const C = [[80, 80], [110, 80], [110, 110], [80, 110]], m = [95, 95];
+    const tri = { ve: [C[0], C[1]], ro: [C[1], C[2]], az: [C[2], C[3]], am: [C[3], C[0]] };
+    for (const c of COLS) { const [p, q] = tri[c]; s += `<polygon points="${p} ${q} ${m}" fill="${CC[c][0]}" stroke="${T.line}" stroke-width=".8"/>`; }
+    s += `<circle cx="95" cy="95" r="4.2" fill="#fff" opacity=".9"/><text x="95" y="97.6" font-size="6.5" text-anchor="middle">${T.deco || '🎲'}</text></svg>`;
+    return s;
+  };
+
+  // ---------- dados 3D ----------
+  const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+  const face = (v) => `<div class="pz-f f${v}">${Array.from({ length: 9 }, (_, k) => `<i${PIPS[v].includes(k) ? ' class="on"' : ''}></i>`).join('')}</div>`;
+  const dieHTML = () => `<div class="pz-die"><div class="pz-cube">${[1, 2, 3, 4, 5, 6].map(face).join('')}</div><b class="pz-dsh"></b></div>`;
+  const ROT = { 1: [0, 0], 6: [0, 180], 2: [0, -90], 5: [0, 90], 3: [-90, 0], 4: [90, 0] };
+  const spin = [0, 0];
+  const showDie = (el, v, k, roll) => {
+    const cube = el.querySelector('.pz-cube'); const [rx, ry] = ROT[v];
+    if (roll) { spin[k] += 2 + Math.floor(Math.random() * 2); }
+    const X = rx + 360 * spin[k], Y = ry + 360 * (spin[k] + (roll ? 1 : 0)), Z = roll ? (Math.random() < .5 ? -1 : 1) * 360 : 0;
+    cube.style.transition = roll ? 'transform 1s cubic-bezier(.15,.75,.25,1)' : 'none'; cube.style.transform = `rotateX(${X}deg) rotateY(${Y}deg) rotateZ(${Z}deg)`;
+    if (roll) { const dx = (k ? 1 : -1) * (10 + Math.random() * 14); el.animate([{ transform: `translate(${-dx}px,-70px) scale(1.15)` }, { transform: 'translate(0,0) scale(1)', offset: .45 }, { transform: 'translate(0,-16px)', offset: .62 }, { transform: 'translate(0,0)', offset: .78 }, { transform: 'translate(0,-4px)', offset: .88 }, { transform: 'none' }], { duration: 1000, easing: 'ease-out' }); }
+  };
+
+  // ---------- pantalla del juego ----------
+  let S = null; // sesión actual
+  const wait = (ms) => new Promise(r => setTimeout(r, ms));
+  const seatOf = (c) => S.st.seats.findIndex(x => x.c === c);
+  const myTurn = () => { const s = S.st.seats[S.st.turn]; return s && s.kind === 'human' && (S.mode === 'local' || s.dev === S.dev); };
+  const px = (u) => (u / 19 * 100).toFixed(3) + '%';
+  const pcHTML = (c, i, skin) => `<div class="pz-pc c-${c}" id="pc-${c}${i}" data-c="${c}" data-i="${i}"><i style="--a:${CC[c][0]};--b:${CC[c][1]}">${skin ? `<img src="${esc(skin)}" alt="">` : ''}</i></div>`;
+  const plateHTML = (s, k) => `<div class="pz-pl c-${s.c}" data-seat="${k}" style="--a:${CC[s.c][0]};--b:${CC[s.c][1]}"><div class="pz-av">${s.skin ? `<img src="${esc(s.skin)}" alt="">` : (s.kind === 'bot' ? '<b>🤖</b>' : `<b>${esc((s.name || '?')[0])}</b>`)}</div><div class="pz-nm"><b>${esc(s.name)}</b><small>${CN[s.c]}${s.kind === 'bot' ? ' · 🤖' : ''}${S.st.team ? ' · Pareja ' + (s.c === 'am' || s.c === 'ro' ? 'A' : 'B') : ''}</small><span class="pz-home"></span></div><div class="pz-dslot"></div></div>`;
+  const layout = (instant) => {
+    const st = S.st, groups = {};
+    for (const s of st.seats) st.p[s.c].forEach((v, i) => { const [x, y] = spot(s.c, v, i); const key = v >= 0 && v < GOAL ? x + ',' + y : 'x' + s.c + i; (groups[key] = groups[key] || []).push([s.c, i, x, y]); });
+    Object.values(groups).forEach(g => g.forEach(([c, i, x, y], j) => { const el = $('#pc-' + c + i); if (!el) return; let dx = 0, dy = 0; if (g.length > 1) { dx = j ? .2 : -.2; dy = j ? .2 : -.2; }
+      el.style.transition = instant ? 'none' : ''; el.style.left = px(x + dx); el.style.top = px(y + dy); el.classList.toggle('pz-in', st.p[c][i] === GOAL); }));
+    st.seats.forEach((s, k) => { const pl = $(`[data-seat="${k}"]`); if (!pl) return; pl.classList.toggle('on', k === st.turn && st.ph !== 'over'); const h = st.p[s.c]; pl.querySelector('.pz-home').textContent = `🏠 ${h.filter(v => v < 0).length} · 🏁 ${h.filter(v => v === GOAL).length}`; });
+  };
+  const say = (t, cls = '') => { const m = $('#pzmsg'); if (!m) return; m.className = 'pz-msg show ' + cls; m.innerHTML = t; clearTimeout(say.t); say.t = setTimeout(() => { m.className = 'pz-msg'; }, 2600); };
+  const floatAt = (c, i, txt) => { const el = $('#pc-' + c + i), b = $('#pzb'); if (!el || !b) return; const f = document.createElement('div'); f.className = 'pz-float'; f.textContent = txt; f.style.left = el.style.left; f.style.top = el.style.top; b.appendChild(f); setTimeout(() => f.remove(), 1400); };
+  const placeDice = () => { const sl = innerWidth < 600 ? $('#pzdt') : $(`[data-seat="${S.st.turn}"] .pz-dslot`), d = $('#pzd'); if (sl && d && d.parentNode !== sl) sl.appendChild(d); };
+  const hopTo = (el, pts) => new Promise(async (res) => {
+    el.style.transition = 'none'; el.classList.add('moving');
+    for (let k = 0; k < pts.length; k++) { const [x, y] = pts[k], a = { left: el.style.left, top: el.style.top }, b = { left: px(x), top: px(y) };
+      const dur = pts.length > 8 ? 120 : 165, big = pts.length === 1 ? 1.6 : 1.32;
+      await el.animate([Object.assign({ transform: 'translate(-50%,-50%) scale(1)' }, a), Object.assign({ transform: `translate(-50%,-50%) translateY(-28%) scale(${big})`, offset: .5 }), Object.assign({ transform: 'translate(-50%,-50%) scale(1)' }, b)], { duration: pts.length === 1 ? 380 : dur, easing: 'ease-in-out' }).finished.catch(() => { });
+      el.style.left = b.left; el.style.top = b.top; snd.hop(k); }
+    el.classList.remove('moving'); res();
+  });
+  const pathPts = (c, i, from, to) => { if (from < 0) return [spot(c, 0, i)]; const r = []; for (let s = from + 1; s <= to; s++) r.push(spot(c, s, i)); return r; };
+  const nameC = (c) => { const s = S.st.seats.find(x => x.c === c); return s ? s.name : CN[c]; };
+  const animate = async (evs) => {
+    for (const e of evs) {
+      if (!S || S.dead) return;
+      if (e.e === 'roll') { placeDice(); snd.roll(); $$('#pzd .pz-die').forEach((d, k) => showDie(d, e.d[k], k, true)); await wait(1050); if (e.d[0] === e.d[1]) say('¡Dobles! 🎲🎲', 'gold'); }
+      else if (e.e === 'move') { const el = $('#pc-' + e.c + e.i); if (el) await hopTo(el, pathPts(e.c, e.i, e.from, e.to)); if (e.exit) say(`${esc(nameC(e.c))} saca ficha`); }
+      else if (e.e === 'eat') { const el = $('#pc-' + e.c + e.i); snd.eat(); floatAt(e.by, e.byI, '+20'); if (el) { const [x, y] = spot(e.c, -1, e.i); el.style.transition = 'none'; await el.animate([{ left: el.style.left, top: el.style.top, transform: 'translate(-50%,-50%) rotate(0) scale(1)' }, { transform: 'translate(-50%,-50%) translateY(-60%) rotate(360deg) scale(1.7)', offset: .4 }, { left: px(x), top: px(y), transform: 'translate(-50%,-50%) rotate(720deg) scale(1)' }], { duration: 650, easing: 'ease-in-out' }).finished.catch(() => { }); el.style.left = px(x); el.style.top = px(y); }
+        say(`💥 ¡${esc(nameC(e.by))} se comió una ficha de ${esc(nameC(e.c))}! <b>+20</b>`, 'red'); await wait(350); }
+      else if (e.e === 'goal') { snd.home(); floatAt(e.c, e.i, '+10'); say(`🏁 ¡Ficha en la meta! <b>+10</b>`, 'gold'); await wait(300); }
+      else if (e.e === 'bridge') { snd.bridge(); say('🌉 ¡Puente en la estrella! Nadie pasa'); }
+      else if (e.e === 'triple') { snd.bad(); say('😱 ¡Tres dobles! La ficha más adelantada vuelve a casa', 'red'); if (e.i >= 0) { const el = $('#pc-' + e.c + e.i); if (el) { const [x, y] = spot(e.c, -1, e.i); await el.animate([{ left: el.style.left, top: el.style.top, transform: 'translate(-50%,-50%) scale(1)' }, { left: px(x), top: px(y), transform: 'translate(-50%,-50%) rotate(540deg) scale(1)' }], { duration: 700 }).finished.catch(() => { }); } } await wait(600); }
+      else if (e.e === 'none') { say('No hay jugada posible con esos dados'); await wait(700); }
+      else if (e.e === 'lost') { say(`No se pueden contar ${e.n}: ninguna ficha puede moverse`); await wait(500); }
+      else if (e.e === 'again') { await wait(250); }
+      else if (e.e === 'bot') say(`${esc(nameC(e.c))} se desconectó: sigue la compu 🤖`);
+      else if (e.e === 'turn') { await wait(200); layout(); placeDice(); if (myTurn()) snd.mine(); }
+      else if (e.e === 'win') { layout(); await wait(300); return finish(e.w); }
+      layout();
+    }
+  };
+  // cola: todas las acciones pasan por aquí, en orden, en cada aparato
+  const run = async () => {
+    if (S.busy) return; S.busy = true;
+    while (S.q.length && !S.dead) { const a = S.q.shift(); const evs = step(S.st, a); await animate(evs); }
+    S.busy = false; if (!S.dead) prompt();
+  };
+  const push = (a) => { S.q.push(a); run(); };
+  // quien manda (este aparato en local, el anfitrión en vivo) decide dados y jugadas de la compu
+  const boss = () => S.mode === 'local' || S.host;
+  const act = (a) => {
+    if (S.mode === 'local') return push(a);
+    if (S.host) { S.peers.forEach(p => p.send({ t: 'do', a })); push(a); } else S.link.send({ t: 'want', a });
+  };
+  const roll = () => { const d = [1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)]; if (S.cheat) { const c = S.cheat.shift(); if (c) { d[0] = c[0]; d[1] = c[1]; } } return { t: 'roll', d }; };
+  const prompt = () => {
+    const st = S.st; $$('.pz-pc').forEach(e => e.classList.remove('can')); const dz = $('#pzd'); if (dz) dz.classList.remove('tap');
+    if (st.ph === 'over') return; const seat = st.seats[st.turn];
+    $$('#pzd .pz-die').forEach((d, k) => d.classList.toggle('used', st.ph === 'move' && st.u[k] && !st.bon.length));
+    const hint = $('#pzhint');
+    if (seat.kind === 'bot') { if (hint) hint.textContent = `Turno de ${seat.name} 🤖`; if (boss()) { clearTimeout(S.bt); S.bt = setTimeout(() => { if (S.dead || S.busy) return; if (st.ph === 'roll') act(roll()); else { const m = botPick(st); if (m) act(m); } }, st.ph === 'roll' ? 650 : 750); } return; }
+    if (!myTurn()) { if (hint) hint.textContent = `Turno de ${seat.name}…`; return; }
+    if (st.ph === 'roll') { if (hint) hint.innerHTML = `${S.mode === 'local' && S.humans > 1 ? `<b>${esc(seat.name)}</b>: ` : ''}Toca los dados para tirar`; if (dz) dz.classList.add('tap'); return; }
+    const ops = options(st); if (hint) hint.innerHTML = st.bon.length ? `🎁 Cuenta <b>${st.bon[0]}</b> con la ficha que elijas` : 'Toca una ficha que brilla para moverla';
+    const seen = new Set(); ops.forEach(o => { const k = o.c + o.i; if (seen.has(k)) return; seen.add(k); const el = $('#pc-' + k); if (el) el.classList.add('can'); });
+  };
+  const choose = (c, i) => {
+    if (!myTurn() || S.busy || S.st.ph !== 'move') return; const ops = options(S.st).filter(o => o.c === c && o.i === +i); if (!ops.length) return;
+    const uniq = []; ops.forEach(o => { if (!uniq.some(u => JSON.stringify(u.use) === JSON.stringify(o.use) && u.exit === o.exit)) uniq.push(o); });
+    const go = (o) => { $$('.pz-chips').forEach(x => x.remove()); act({ t: 'mv', c: o.c, i: o.i, use: o.use, exit: !!o.exit }); };
+    if (uniq.length === 1 || uniq.every(o => o.n === uniq[0].n && o.to === uniq[0].to)) return go(uniq[0]);
+    $$('.pz-chips').forEach(x => x.remove()); const el = $('#pc-' + c + i), ch = document.createElement('div'); ch.className = 'pz-chips'; ch.style.left = el.style.left; ch.style.top = el.style.top;
+    ch.innerHTML = uniq.map((o, k) => `<button data-k="${k}">${o.exit ? '🚪 Sacar' : '➜ ' + o.n}${o.use === 'b' ? '' : o.use.length > 1 ? ' (suma)' : ''}${o.cap ? ' 💥' : ''}${o.to === GOAL ? ' 🏁' : ''}</button>`).join('');
+    $('#pzb').appendChild(ch); ch.querySelectorAll('button').forEach(b => b.onclick = (ev) => { ev.stopPropagation(); go(uniq[+b.dataset.k]); });
+  };
+  const finish = (w) => {
+    const st = S.st, names = st.seats.filter(s => w.includes(s.c)).map(s => s.name);
+    sfx.levelup && sfx.levelup(); setTimeout(() => sfx.fanfare && sfx.fanfare(), 600);
+    const me = st.seats.filter(s => s.kind === 'human' && (S.mode === 'local' || s.dev === S.dev) && s.pid);
+    me.forEach(s => { const P = K.state.profiles[s.pid]; if (!P) return; const g = gm(P); g.pz = g.pz || { n: 0, w: 0 }; g.pz.n++; if (w.includes(s.c)) g.pz.w++; K.save(P.id); });
+    const ov = document.createElement('div'); ov.className = 'ar-ov dark'; ov.innerHTML = `<div class="pz-win"><div class="pz-conf">${'🎉🎲⭐🏁✨'.repeat(4).split('').map((x, k) => `<i style="--d:${k * 0.07}s;--x:${(k * 37) % 100}%">${x}</i>`).join('')}</div><h2>🏆 ¡${esc(names.join(' y '))} ${names.length > 1 ? 'ganan' : 'gana'}!</h2><p class="muted" style="color:#ddd">${st.team ? 'La pareja metió sus 8 fichas.' : 'Metió sus 4 fichas en la meta.'}</p><button class="btn" id="ok">Volver</button></div>`;
+    document.body.appendChild(ov); ov.querySelector('#ok').onclick = () => { ov.remove(); leave(); };
+  };
+  const leave = () => { if (!S) return; S.dead = true; clearTimeout(S.bt); try { (S.peers || []).forEach(p => p.close()); S.link && S.link.close(); S.room && S.room.close(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const ov = $('#pzov'); if (ov) ov.remove(); K._tab && K._tab('arena'); };
+  const open = (sess) => {
+    S = Object.assign({ q: [], busy: false, dead: false }, sess);
+    const st = S.st, T = theme(S.theme), skins = {}; st.seats.forEach(s => { skins[s.c] = s.skin || ''; });
+    S.humans = st.seats.filter(s => s.kind === 'human').length;
+    document.querySelectorAll('.ar-ov').forEach(o => o.remove()); document.body.classList.add('pz-on');
+    const order = ['ve', 'ro', 'am', 'az'], pl = (c) => { const k = seatOf(c); return k < 0 ? '<div></div>' : plateHTML(st.seats[k], k); };
+    const ov = document.createElement('div'); ov.id = 'pzov'; ov.className = 'pz'; ov.style.background = T.bg;
+    ov.innerHTML = `<div class="pz-top"><button class="pz-x" id="pzx">✕</button><b>🎲 Parchís${st.team ? ' por parejas' : ''}</b>${S.code ? `<span class="pz-code">Sala ${esc(S.code)}</span>` : '<span></span>'}<button class="pz-x" id="pzs">${sfx.on ? '🔊' : '🔇'}</button></div>
+      <div class="pz-row">${pl(order[0])}${pl(order[1])}</div>
+      <div class="pz-bw"><div class="pz-board" id="pzb">${boardSVG(T, st.seats.map(s => s.c))}${st.seats.map(s => [0, 1, 2, 3].map(i => pcHTML(s.c, i, skins[s.c])).join('')).join('')}<div class="pz-msg" id="pzmsg"></div></div></div>
+      <div class="pz-row">${pl(order[2])}${pl(order[3])}</div>
+      <div class="pz-hint" id="pzhint"></div><div class="pz-dt" id="pzdt"></div>
+      <div id="pzd" class="pz-dice">${dieHTML()}${dieHTML()}</div>`;
+    document.body.appendChild(ov);
+    $$('#pzd .pz-die').forEach((d, k) => showDie(d, st.d[k], k, false));
+    layout(true); placeDice();
+    $('#pzx').onclick = () => { if (confirmLeave()) leave(); };
+    $('#pzs').onclick = (e) => { sfx.on = !sfx.on; e.target.textContent = sfx.on ? '🔊' : '🔇'; };
+    $('#pzd').onclick = () => { if (S.busy || !myTurn() || S.st.ph !== 'roll') return; if (boss()) act(roll()); else S.link.send({ t: 'want', a: { t: 'roll' } }); $('#pzd').classList.remove('tap'); };
+    $('#pzb').onclick = (ev) => { const p = ev.target.closest('.pz-pc'); if (p) choose(p.dataset.c, p.dataset.i); else $$('.pz-chips').forEach(x => x.remove()); };
+    prompt();
+  };
+  const confirmLeave = () => S.st.ph === 'over' || window.confirm('¿Salir de la partida?');
+
+  // ---------- en vivo ----------
+  const hostNet = () => {
+    S.peers.forEach(p => wireHostPeer(p));
+  };
+  const wireHostPeer = (p) => {
+    p.on((m) => { if (!S || S.dead) return; if (m.t === 'want') { const st = S.st, seat = st.seats[st.turn]; if (!seat || seat.dev !== p.dev) return;
+      if (m.a.t === 'roll') { if (st.ph === 'roll' && !S.busy) act(roll()); }
+      else if (m.a.t === 'mv') { if (options(st).some(o => o.c === m.a.c && o.i === m.a.i)) act(m.a); } } });
+    p.onclose = () => { if (!S || S.dead) return; const s = S.st.seats.find(x => x.dev === p.dev); if (s && S.st.ph !== 'over') act({ t: 'bot', c: s.c }); };
+  };
+  const guestNet = () => {
+    S.link.on((m) => { if (!S || S.dead) return; if (m.t === 'do') push(m.a); });
+    S.link.onclose = () => { if (!S || S.dead || S.st.ph === 'over') return; say('Se cortó la conexión con la sala', 'red'); setTimeout(() => { if (S && !S.dead) { K.toast('La partida en vivo terminó: se fue el anfitrión'); leave(); } }, 2500); };
+  };
+
+  // ---------- menús ----------
+  const ovl = (html, cls = '') => { const o = document.createElement('div'); o.className = 'ar-ov ' + cls; o.innerHTML = html; document.body.appendChild(o); return o; };
+  const meSeat = (P, c) => ({ c, name: P.name, pid: P.id, kind: 'human', skin: skinUrl(P) });
+  const BOTN = { am: 'Compu Sol', az: 'Compu Mar', ro: 'Compu Fuego', ve: 'Compu Hoja' };
+  G.parchisMenu = (P) => {
+    const ov = ovl(`<div class="modal pz-menu"><h3>🎲 Parchís</h3><p class="muted small">Reglas de la casa: un 5 o una suma de 5 saca ficha · puentes solo en las estrellas · tres dobles: a casa la más adelantada · comer cuenta 20 · meter cuenta 10.</p>
+      <button class="btn wide" id="vsc">🤖 Contra la compu</button>
+      <button class="btn wide blue" id="loc" style="margin-top:10px">👨‍👩‍👦 En este aparato (pasando el turno)</button>
+      <button class="btn wide gold" id="liv" style="margin-top:10px">📡 En vivo: cada quien en su aparato</button>
+      <button class="btn wide ghost" id="shop" style="margin-top:10px">🎨 Tableros y fichas (🎟️ ${tickets(P)})</button>
+      <button class="btn wide ghost" id="cl" style="margin-top:10px">Cerrar</button></div>`);
+    $('#cl', ov).onclick = () => ov.remove();
+    $('#vsc', ov).onclick = () => { ov.remove(); setupLocal(P, false); };
+    $('#loc', ov).onclick = () => { ov.remove(); setupLocal(P, true); };
+    $('#liv', ov).onclick = () => { ov.remove(); liveMenu(P); };
+    $('#shop', ov).onclick = () => { ov.remove(); shop(P, () => G.parchisMenu(P)); };
+  };
+  // mesa en este aparato: cada color puede ser nadie, la compu o una persona de la familia
+  const setupLocal = (P, fam) => {
+    const ppl = K.order().map(id => K.state.profiles[id]).filter(Boolean);
+    const seat = { am: P.id, az: fam ? null : 'bot', ro: 'bot', ve: fam ? null : 'bot' }; let team = false;
+    if (fam) { const o = ppl.filter(x => x.id !== P.id); if (o[0]) seat.ro = o[0].id; }
+    const opts = (c) => [['', 'Nadie'], ['bot', '🤖 Compu'], ...ppl.map(x => [x.id, x.name])].map(([v, t]) => `<option value="${v}" ${String(seat[c] || '') === v ? 'selected' : ''}>${esc(t)}</option>`).join('');
+    const draw = () => { ov.querySelector('.pz-seats').innerHTML = COLS.map(c => `<label class="pz-seat" style="--a:${CC[c][0]}"><i></i><span>${CN[c]}</span><select data-c="${c}">${opts(c)}</select></label>`).join('');
+      ov.querySelectorAll('select').forEach(s => s.onchange = () => { seat[s.dataset.c] = s.value || null; check(); }); check(); };
+    const check = () => { const n = COLS.filter(c => seat[c]).length; const tb = $('#tm', ov); tb.disabled = n < 4; if (n < 4) team = false; tb.textContent = team ? '🤝 Por parejas (opuestos)' : '👤 Individual'; $('#go', ov).disabled = n < 2; };
+    const ov = ovl(`<div class="modal pz-menu"><h3>${fam ? '👨‍👩‍👦 Partida en este aparato' : '🤖 Contra la compu'}</h3><p class="muted small">Elige quién juega con cada color (de 2 a 4).</p><div class="pz-seats"></div>
+      <button class="btn wide ghost" id="tm">👤 Individual</button><p class="muted small" style="margin:6px 0 10px">Por parejas necesita 4 jugadores: Amarillo con Rojo y Azul con Verde.</p>
+      <div class="grid2"><button class="btn ghost" id="bk">← Volver</button><button class="btn" id="go">¡Jugar!</button></div></div>`);
+    $('#tm', ov).onclick = () => { team = !team; check(); };
+    $('#bk', ov).onclick = () => { ov.remove(); G.parchisMenu(P); };
+    $('#go', ov).onclick = () => { const seats = COLS.filter(c => seat[c]).map(c => seat[c] === 'bot' ? { c, name: BOTN[c], kind: 'bot' } : meSeat(K.state.profiles[seat[c]], c));
+      ov.remove(); open({ mode: 'local', st: newGame(seats, team), theme: gm(P).board }); };
+    draw();
+  };
+  const liveMenu = (P) => {
+    const ov = ovl(`<div class="modal center pz-menu"><h3>📡 Parchís en vivo</h3><p class="muted">Una persona crea la mesa y los demás entran con el código, cada quien en su iPad o iPhone.</p>
+      <button class="btn wide" id="mk">Crear mesa</button><div class="row" style="margin-top:12px;justify-content:center"><input id="cd" maxlength="4" placeholder="CÓDIGO" class="ar-in" style="text-transform:uppercase;letter-spacing:.3em;text-align:center;width:150px;font-size:22px;padding:10px;border-radius:14px;border:2px solid var(--line)"><button class="btn blue" id="jn">Entrar</button></div>
+      <p class="small muted" id="st"></p><button class="btn ghost" id="bk">← Volver</button></div>`);
+    $('#bk', ov).onclick = () => { ov.remove(); G.parchisMenu(P); };
+    $('#mk', ov).onclick = () => { ov.remove(); hostLobby(P); };
+    $('#jn', ov).onclick = async () => { const code = $('#cd', ov).value.trim(); if (code.length < 4) return; $('#st', ov).textContent = 'Conectando…';
+      try { const link = await K.live.enter(code); ov.remove(); guestLobby(P, link); } catch (e) { $('#st', ov).textContent = K.live.errText(e); } };
+  };
+  const devId = () => { let d = sessionStorage.kDev; if (!d) { d = Math.random().toString(36).slice(2, 10); sessionStorage.kDev = d; } return d; };
+  const hostLobby = async (P) => {
+    const dev = devId(); const seats = { am: Object.assign(meSeat(P, 'am'), { dev }), az: null, ro: null, ve: null }; const peers = []; let team = false, room = null, started = false;
+    const ov = ovl(`<div class="modal center pz-menu"><h3>📡 Mesa de parchís</h3><div class="ar-code" id="code">····</div><p class="muted small">Diles este código. Cada quien toca «Entrar» en su aparato.</p><div class="pz-seats" id="ls"></div>
+      <button class="btn wide ghost" id="tm">👤 Individual</button><div class="grid2" style="margin-top:10px"><button class="btn ghost" id="bk">Cancelar</button><button class="btn" id="go">¡Empezar!</button></div><p class="small muted" id="st">Abriendo mesa…</p></div>`);
+    const send = (o) => peers.forEach(p => p.send(o));
+    const lobby = () => send({ t: 'lobby', seats, team });
+    const draw = () => { $('#ls', ov).innerHTML = COLS.map(c => { const s = seats[c]; return `<label class="pz-seat" style="--a:${CC[c][0]}"><i></i><span>${CN[c]}</span>${s && s.dev ? `<b>${esc(s.name)}${s.dev === dev ? ' (tú)' : ''}</b>` : `<select data-c="${c}"><option value="" ${!s ? 'selected' : ''}>Libre / nadie</option><option value="bot" ${s && s.kind === 'bot' ? 'selected' : ''}>🤖 Compu</option></select>`}</label>`; }).join('');
+      ov.querySelectorAll('select').forEach(x => x.onchange = () => { seats[x.dataset.c] = x.value === 'bot' ? { c: x.dataset.c, name: BOTN[x.dataset.c], kind: 'bot' } : null; draw(); lobby(); });
+      const n = COLS.filter(c => seats[c]).length; if (n < 4) team = false; $('#tm', ov).disabled = n < 4; $('#tm', ov).textContent = team ? '🤝 Por parejas (opuestos)' : '👤 Individual'; $('#go', ov).disabled = n < 2; };
+    $('#tm', ov).onclick = () => { team = !team; draw(); lobby(); };
+    $('#bk', ov).onclick = () => { send({ t: 'bye' }); peers.forEach(p => p.close()); room && room.close(); ov.remove(); G.parchisMenu(P); };
+    draw();
+    try { room = await K.live.room((p) => {
+        if (started) { p.send({ t: 'full' }); return; }
+        p.on((m) => { if (m.t === 'hi') { const c = COLS.find(x => !seats[x] || (seats[x].kind === 'bot')); if (!c) { p.send({ t: 'full' }); return; } p.dev = m.dev; seats[c] = { c, name: m.name, kind: 'human', dev: m.dev, skin: m.skin || '' }; peers.push(p); sfx.coin(); draw(); lobby(); } });
+        p.onclose = () => { const i = peers.indexOf(p); if (i >= 0) peers.splice(i, 1); const c = COLS.find(x => seats[x] && seats[x].dev === p.dev); if (c && !started) { seats[c] = null; draw(); lobby(); } };
+      });
+      $('#code', ov).textContent = room.code; $('#st', ov).textContent = 'Esperando jugadores…';
+    } catch (e) { $('#st', ov).textContent = K.live.errText(e); }
+    $('#go', ov).onclick = () => { if (!room) return; started = true; const list = COLS.filter(c => seats[c]).map(c => seats[c]); const st = newGame(list, team);
+      send({ t: 'go', st, theme: gm(P).board }); ov.remove(); open({ mode: 'live', host: true, dev, peers, room, code: room.code, st, theme: gm(P).board }); peers.forEach(wireHostPeer); };
+  };
+  const guestLobby = (P, link) => {
+    const dev = devId();
+    const ov = ovl(`<div class="modal center pz-menu"><h3>📡 Mesa ${esc(link.code)}</h3><p class="muted small">Ya estás dentro. Espera a que quien creó la mesa toque «Empezar».</p><div class="pz-seats" id="ls"></div><button class="btn ghost" id="bk">Salir</button></div>`);
+    $('#bk', ov).onclick = () => { link.close(); ov.remove(); G.parchisMenu(P); };
+    link.on((m) => {
+      if (m.t === 'lobby') $('#ls', ov).innerHTML = COLS.map(c => { const s = m.seats[c]; return `<div class="pz-seat" style="--a:${CC[c][0]}"><i></i><span>${CN[c]}</span><b>${s ? esc(s.name) + (s.dev === dev ? ' (tú)' : '') : '—'}</b></div>`; }).join('') + (m.team ? '<p class="small">🤝 Por parejas</p>' : '');
+      else if (m.t === 'full') { K.toast('La mesa ya está llena o empezó'); link.close(); ov.remove(); }
+      else if (m.t === 'go') { ov.remove(); open({ mode: 'live', host: false, dev, link, code: link.code, st: m.st, theme: m.theme }); guestNet(); }
+    });
+    link.onclose = () => { if (document.body.contains(ov)) { K.toast('La mesa se cerró'); ov.remove(); } };
+    link.send({ t: 'hi', name: P.name, dev, skin: skinUrl(P) });
+  };
+  // tienda: tableros con tema (boletos) y criatura sobre tus fichas
+  const shop = (P, back) => {
+    const g = gm(P), coll = (P.arena && P.arena.coll) || {};
+    const ov = ovl(`<div class="ar-sheet pz-shop"><div class="row"><button class="btn ghost sm" id="bk">← Volver</button><h2 style="margin:0 0 0 8px">🎨 Tableros y fichas</h2><span class="pill" style="margin-left:auto">🎟️ ${tickets(P)}</span></div>
+      <p class="muted small">Cada lección terminada te da 1 boleto 🎟️. Mientras más avanzas en tu idioma, más tableros puedes comprar.</p>
+      <div class="pz-th">${THEMES.map(t => { const own = g.own.includes(t.id); return `<button class="pz-tc ${g.board === t.id ? 'on' : ''}" data-t="${t.id}" style="background:${t.bg}"><div class="pz-mini" style="background:${t.frame}"><i style="background:${t.cell}"></i><i style="background:${CC.am[0]}"></i><i style="background:${t.safe}"></i><i style="background:${CC.az[0]}"></i></div><b>${t.deco} ${esc(t.n)}</b><small>${g.board === t.id ? '✓ En uso' : own ? 'Usar' : '🎟️ ' + t.cost}</small></button>`; }).join('')}</div>
+      <h3 class="ar-h">Criatura sobre tus fichas</h3><p class="muted small">Los colores no cambian; tu criatura aparece encima de tus fichas.</p>
+      <div class="pz-sk"><button class="pz-skc ${!g.skin ? 'on' : ''}" data-s=""><i class="pz-pc0" style="--a:${CC.am[0]};--b:${CC.am[1]}"></i><small>Clásica</small></button>${Object.entries(coll).map(([u, c]) => `<button class="pz-skc ${g.skin === u ? 'on' : ''}" data-s="${u}"><i class="pz-pc0" style="--a:${CC.am[0]};--b:${CC.am[1]}"><img src="${AR().img(c)}" alt=""></i><small>${esc(c.nick || (AR().sp(c.sp).forms || [])[c.f] || '')}</small></button>`).join('') || '<p class="muted small">Todavía no tienes criaturas: gánalas practicando.</p>'}</div></div>`, 'sheet');
+    $('#bk', ov).onclick = () => { ov.remove(); back && back(); };
+    ov.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { const t = theme(b.dataset.t);
+      if (!g.own.includes(t.id)) { if (tickets(P) < t.cost) { sfx.wrong(); K.toast(`Te faltan ${t.cost - tickets(P)} boletos: completa más lecciones`); return; } if (!window.confirm(`¿Comprar el tablero ${t.n} por ${t.cost} boletos?`)) return; g.spent += t.cost; g.own.push(t.id); sfx.coin(); }
+      g.board = t.id; K.save(P.id); sfx.tap(); ov.remove(); shop(P, back); });
+    ov.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { g.skin = b.dataset.s || null; K.save(P.id); sfx.tap(); ov.remove(); shop(P, back); });
+  };
+  // menú de juegos de mesa
+  G.menu = (P) => {
+    const ov = ovl(`<div class="modal pz-menu"><h3>🎲 Juegos de mesa</h3><p class="muted small">Para jugar en familia, en un aparato o cada quien en el suyo.</p>
+      <button class="ar-big pz-gm" id="g1"><b>🎲 Parchís</b><small>Individual o por parejas, contra la compu o en vivo</small></button>
+      <div class="ar-big lock"><b>🁫 Dominó</b><small>Muy pronto</small></div><div class="ar-big lock"><b>♟️ Ajedrez</b><small>Muy pronto, con escuela de aperturas</small></div>
+      <button class="btn wide ghost" id="cl" style="margin-top:10px">Cerrar</button></div>`);
+    $('#cl', ov).onclick = () => ov.remove(); $('#g1', ov).onclick = () => { ov.remove(); G.parchisMenu(P); };
+  };
+  // para pruebas: abre una partida directa
+  G._open = (sess) => open(sess); G._S = () => S; G.pz.bot = botPick;
+})();

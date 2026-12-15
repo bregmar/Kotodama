@@ -280,6 +280,8 @@ const mergeP0 = (x, y) => {
     if (ba.raid) { ma.raid = ma.raid || {}; for (const [w, r] of Object.entries(ba.raid)) { const o = ma.raid[w] || {}, d = Object.assign({}, o.days || {}); for (const [k, v] of Object.entries(r.days || {})) d[k] = Math.max(d[k] || 0, v);
       ma.raid[w] = { pts: Math.max(o.pts || 0, r.pts || 0), hits: Math.max(o.hits || 0, r.hits || 0), best: Math.max(o.best || 0, r.best || 0), gold: Math.max(o.gold || 0, r.gold || 0), kill: Math.max(o.kill || 0, r.kill || 0), days: d }; } }
     if (!(ma.team || []).length) ma.team = ba.team || []; }
+  if (b.games) { const g = m.games = m.games || {}, h = b.games; g.spent = Math.max(g.spent || 0, h.spent || 0); g.own = [...new Set([...(g.own || []), ...(h.own || [])])]; if (!g.board) g.board = h.board; if (g.skin === undefined) g.skin = h.skin;
+    if (h.pz) { const x = g.pz || { n: 0, w: 0 }; g.pz = { n: Math.max(x.n || 0, h.pz.n || 0), w: Math.max(x.w || 0, h.pz.w || 0) }; } }
   if (!m.pin && b.pin && (b.t || 0) >= (a.t || 0)) m.pin = b.pin;
   if (!m.photo && b.photo) m.photo = b.photo;
   m.t = Math.max(a.t || 0, b.t || 0); return m;

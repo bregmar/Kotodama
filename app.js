@@ -13,6 +13,7 @@ const showRomaji = (P) => isJa(P) && (K.state.settings.romaji !== false);
 
 // ---------- piezas visuales ----------
 const avatar = (P) => `<div class="av">${P.photo && P.photo.startsWith('data:image/') ? `<img src="${esc(P.photo)}" alt="">` : mascot(P.masc, 'idle', 80)}</div>`;
+K.avatar = avatar;
 const starRow = (n) => [0, 1, 2].map(i => i < n ? ic.star : ic.stargrey).join('');
 const jpText = (it, size) => {
   if (!it.kana || it.kana === it.tgt) return `<span>${esc(it.tgt)}</span>`;
@@ -1069,7 +1070,7 @@ const confirmBox = (title, text, yes, fn) => {
 K.load();
 try { sfx.on = localStorage.getItem('kotodama_snd') !== '0'; } catch (e) { }
 document.addEventListener('pointerdown', () => { try { const a = new (window.AudioContext || window.webkitAudioContext)(); a.close(); } catch (e) { } }, { once: true });
-K.VER = 49;
+K.VER = 50;
 for (const id of Object.keys(K.state.profiles || {})) if (K.applyResets(K.state.profiles[id])) { K.state.profiles[id].t = Date.now(); K.save(id); }
 K.state.current = '';
 renderWho();

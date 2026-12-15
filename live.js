@@ -59,4 +59,35 @@
   L.errText = (e) => ({ nosala: 'No existe una sala con ese código. Revisa las letras.', timeout: 'No se pudo conectar. Si están en redes distintas, configura el relevo en Panel de padres.', conn: 'Se cortó la conexión.', nolib: 'No se pudo cargar la conexión en vivo. Revisa el internet.', network: 'Sin internet o red bloqueada.', 'server-error': 'El servidor de salas no responde. Intenta en un momento.' })[e && e.code] || 'No se pudo conectar. Intenta otra vez.';
   // números al azar iguales en los dos aparatos (misma semilla)
   L.rng = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+
+  // ---------- mesas de juego (parchís, dominó…): un anfitrión y varios invitados ----------
+  const MESA = 'kotodama-mesa-';
+  const wrap = (conn) => { const k = { conn, h: null, onclose: null, closed: false,
+      send: (o) => { try { if (!k.closed) conn.send(o); } catch (e) { } }, on: (fn) => { k.h = fn; } };
+    const end = () => { if (k.closed) return; k.closed = true; k.onclose && k.onclose(); };
+    conn.on('data', (m) => { if (m && m.t === 'bye') return end(); k.h && k.h(m); }); conn.on('close', end); conn.on('error', end);
+    window.addEventListener('pagehide', () => { try { conn.send({ t: 'bye' }); } catch (e) { } });
+    k.close = () => { try { conn.send({ t: 'bye' }); } catch (e) { } end(); try { conn.close(); } catch (e) { } }; return k; };
+  // abre una mesa; onConn(enlace) por cada persona que entra. Resuelve con {code, close}
+  L.room = async (onConn) => {
+    await loadPeer(); const cfg = Object.assign({ config: { iceServers: await iceServers() }, debug: 0 }, window.KOTO_PEER || {});
+    for (let tries = 0; tries < 4; tries++) {
+      const code = L.newCode();
+      const r = await new Promise((res) => { const peer = new Peer(MESA + code, cfg); let ok = false;
+        peer.on('open', () => { ok = true; res({ code, peer, close: () => { try { peer.destroy(); } catch (e) { } } }); });
+        peer.on('connection', (conn) => conn.on('open', () => onConn(wrap(conn))));
+        peer.on('error', (e) => { if (!ok) { try { peer.destroy(); } catch (x) { } res(e && e.type === 'unavailable-id' ? 'again' : { err: e && e.type || 'red' }); } }); });
+      if (r !== 'again') { if (r.err) throw { code: r.err }; return r; }
+    }
+    throw { code: 'unavailable-id' };
+  };
+  L.enter = async (code) => {
+    await loadPeer(); const cfg = Object.assign({ config: { iceServers: await iceServers() }, debug: 0 }, window.KOTO_PEER || {});
+    code = String(code || '').toUpperCase().replace(/[^A-Z]/g, '');
+    return await new Promise((res, rej) => { const peer = new Peer(cfg); let done = false;
+      const fail = (c) => { if (done) return; done = true; try { peer.destroy(); } catch (e) { } rej({ code: c }); };
+      const to = setTimeout(() => fail('timeout'), 20000);
+      peer.on('open', () => { const conn = peer.connect(MESA + code, { reliable: true }); conn.on('open', () => { if (done) return; done = true; clearTimeout(to); const k = wrap(conn); const c0 = k.close; k.close = () => { c0(); setTimeout(() => { try { peer.destroy(); } catch (e) { } }, 300); }; k.code = code; res(k); }); conn.on('error', () => fail('conn')); });
+      peer.on('error', (e) => fail(e && e.type === 'peer-unavailable' ? 'nosala' : (e && e.type) || 'red')); });
+  };
 })();
