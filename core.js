@@ -190,7 +190,7 @@ K.lang = (l) => K.LANGS[l] || K.LANGS.en;
 K.isCJK = (l) => !!K.lang(l).cjk;
 K.strip = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC');
 // lo que cambia por idioma: cada curso guarda su propio avance
-K.COURSE = ['node', 'srs', 'stars', 'level', 'placed', 'placeRun', 'aiUnits', 'phon', 'adapt', 'stories', 'fixes'];
+K.COURSE = ['node', 'srs', 'stars', 'level', 'placed', 'placeRun', 'aiUnits', 'phon', 'adapt', 'stories', 'fixes', 'crs'];
 const blankCourse = () => ({ node: 0, srs: {}, stars: {}, level: '', placed: false, aiUnits: [], phon: {}, adapt: .8, stories: {}, fixes: [] });
 K.snapCourse = (P) => { const c = {}; K.COURSE.forEach(k => { if (P[k] !== undefined) c[k] = P[k]; }); return JSON.parse(JSON.stringify(c)); };
 K.langsOf = (P) => { const l = new Set([P.lang, ...(P.langs || []), ...Object.keys(P.courses || {})]); return [...l].filter(x => window.CONTENT[x]); };
@@ -206,9 +206,9 @@ K.switchLang = (P, lang) => {
 K.alignLang = (o, lang) => { const c = JSON.parse(JSON.stringify(o)); if (c.lang && c.lang !== lang && window.CONTENT[lang]) K.switchLang(c, lang); return c; };
 const mergeCourse = (a, b) => {
   if (!a) return b; if (!b) return a;
-  const [x, y] = (a.node || 0) >= (b.node || 0) ? [a, b] : [b, a]; const m = JSON.parse(JSON.stringify(x));
+  const [x, y] = (a.crs || 0) !== (b.crs || 0) ? ((a.crs || 0) > (b.crs || 0) ? [a, b] : [b, a]) : (a.node || 0) >= (b.node || 0) ? [a, b] : [b, a]; const m = JSON.parse(JSON.stringify(x));
   m.placed = !!(x.placed || y.placed); if (m.placed) delete m.placeRun;
-  m.stars = m.stars || {}; for (const [k, v] of Object.entries(y.stars || {})) m.stars[k] = Math.max(m.stars[k] || 0, v);
+  if ((x.crs || 0) === (y.crs || 0)) { m.stars = m.stars || {}; for (const [k, v] of Object.entries(y.stars || {})) m.stars[k] = Math.max(m.stars[k] || 0, v); }
   m.srs = m.srs || {}; for (const [id, c] of Object.entries(y.srs || {})) if (!m.srs[id] || (c.s || 0) > (m.srs[id].s || 0)) m.srs[id] = c;
   if ((y.aiUnits || []).length > (m.aiUnits || []).length) m.aiUnits = y.aiUnits;
   m.stories = Object.assign({}, y.stories || {}, m.stories || {}); m.fixes = K.unionFixes(m.fixes, y.fixes); return m;
@@ -412,6 +412,17 @@ K.catalog = (lang) => {
   return (cache[lang] = { items, units, bands: L.bands, voice: L.voice, name: L.name });
 };
 // unidades generadas por IA (niveles infinitos) se agregan al catálogo del perfil
+K.RESETS = [{ id: 'mario2', lang: 'en', crs: 1, band: 4, level: 'B1' }];
+K.applyResets = (P) => {
+  if (!P) return false; let ch = false;
+  for (const r of K.RESETS) {
+    if (r.id !== P.id) continue;
+    const reset = (o) => { const idx = K.path(r.lang).findIndex(n => n.b === r.band); if (idx < 0) return; o.node = Math.min(o.node || 0, idx); for (const k of Object.keys(o.stars || {})) if (+k >= idx) delete o.stars[k]; o.level = r.level; o.aiUnits = []; o.placed = true; delete o.placeRun; o.crs = r.crs; ch = true; };
+    if (P.lang === r.lang) { if ((P.crs || 0) < r.crs) reset(P); }
+    else if (P.courses && P.courses[r.lang] && (P.courses[r.lang].crs || 0) < r.crs) reset(P.courses[r.lang]);
+  }
+  return ch;
+};
 K.unionFixes = (a, b) => { const out = [...(a || [])]; const ids = new Set(out.map(f => f.id)); (b || []).forEach(f => { if (f && !ids.has(f.id)) { out.push(f); ids.add(f.id); } }); return out.slice(-80); };
 K.items = (P) => {
   const c = K.catalog(P.lang); if ((!P.aiUnits || !P.aiUnits.length) && !(P.fixes || []).length) return c.items;

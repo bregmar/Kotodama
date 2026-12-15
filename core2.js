@@ -242,7 +242,7 @@ K.mergeP = (x, y) => {
   const lang = x.lang || y.lang; y = K.alignLang(y, lang);
   const courses = K.mergeCourses(x.courses, y.courses); delete courses[lang];
   const langs = [...new Set([lang, ...(x.langs || []), ...(y.langs || []), ...Object.keys(courses)])];
-  const out = mergeP0(x, y); out.lang = lang; out.courses = courses; out.langs = langs; return out;
+  const out = mergeP0(x, y); out.lang = lang; out.courses = courses; out.langs = langs; K.applyResets && K.applyResets(out); return out;
 };
 const mergeP0 = (x, y) => {
   const [a, b] = (x.t || 0) >= (y.t || 0) ? [x, y] : [y, x]; const m = JSON.parse(JSON.stringify(a));
@@ -257,6 +257,7 @@ const mergeP0 = (x, y) => {
   m.days = m.days || {}; for (const [d, v] of Object.entries(b.days || {})) if (!m.days[d] || ((v && v.secs) || 0) > ((m.days[d] && m.days[d].secs) || 0)) m.days[d] = v;
   m.earned = m.earned || {}; for (const [k, v] of Object.entries(b.earned || {})) if (m.earned[k] === undefined || (typeof v === 'number' && v > m.earned[k])) m.earned[k] = v;
   m.stories = Object.assign({}, b.stories || {}, m.stories || {});
+  if ((a.crs || 0) !== (b.crs || 0)) { const w = (a.crs || 0) > (b.crs || 0) ? a : b; ['node', 'stars', 'level', 'aiUnits', 'placed', 'crs'].forEach(k => { m[k] = JSON.parse(JSON.stringify(w[k] === undefined ? null : w[k])); }); if (m.aiUnits == null) m.aiUnits = []; if (m.stars == null) m.stars = {}; }
   const sk = (s) => [s.k, s.t, s.date, s.kind].join('|'); const have = new Set((m.stamps || []).map(sk)); m.stamps = m.stamps || [];
   (b.stamps || []).forEach(s => { if (!have.has(sk(s))) { m.stamps.push(s); have.add(sk(s)); } });
   if ((b.aiUnits || []).length > (m.aiUnits || []).length) m.aiUnits = b.aiUnits;
