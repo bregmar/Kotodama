@@ -24,6 +24,16 @@
       geo.setIndex(idx); geo.computeVertexNormals(); return geo; };
     return [mk(1), mk(-1)];
   };
+  // modelos 3D reales (GLB) cuando existen: img/arena3d/{especie}{forma}.glb, listados en img/arena3d/lista.json
+  let lista = null; const glbs = new Map();
+  const listaP = () => lista || (lista = fetch('img/arena3d/lista.json').then(r => r.ok ? r.json() : []).then(a => new Set(a)).catch(() => new Set()));
+  K.glbFor = async (src) => {
+    const m = /arena\/([a-z]+\d)\.webp/.exec(src || ''); const T = window.THREE; if (!m || !T || !T.GLTFLoader) return null;
+    const set = await listaP(); if (!set.has(m[1])) return null;
+    if (!glbs.has(m[1])) glbs.set(m[1], new Promise((res) => { const L = new T.GLTFLoader(); if (T.MeshoptDecoder) L.setMeshoptDecoder(T.MeshoptDecoder);
+      L.load('img/arena3d/' + m[1] + '.glb', g => res(g.scene), undefined, () => res(null)); }));
+    return glbs.get(m[1]);
+  };
   const load = (src) => { if (cache.has(src)) return cache.get(src);
     const pr = new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; }); cache.set(src, pr); return pr; };
   // monta la figura dentro de .ar-pic; devuelve {setRot(deg), dispose()}
@@ -37,14 +47,23 @@
     sc.add(new T.AmbientLight(0xffffff, 1.6)); const dl = new T.DirectionalLight(0xffffff, 1.5); dl.position.set(1.5, 2, 3); sc.add(dl);
     const dl2 = new T.DirectionalLight(0xbfd8ff, .8); dl2.position.set(-2, 1, -3); sc.add(dl2);
     const tc = document.createElement('canvas'); tc.width = tc.height = 512; { const g2 = tc.getContext('2d'); for (const r of [12, 8, 5, 3, 1]) for (const [dx, dy] of [[r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, -r], [r, -r], [-r, r]]) g2.drawImage(im, dx, dy, 512, 512); g2.drawImage(im, 0, 0, 512, 512); } const tex = new T.CanvasTexture(tc); if (T.SRGBColorSpace) tex.colorSpace = T.SRGBColorSpace;
-    const [gf, gb] = buildGeo(im);
-    const mf = new T.MeshStandardMaterial({ map: tex,  roughness: .55, metalness: pic.classList.contains('leg') ? .35 : .05 });
-    const mb = new T.MeshStandardMaterial({ map: tex, roughness: .7, metalness: .05, color: 0xb8b8c8 });
-    const grp = new T.Group(); grp.add(new T.Mesh(gf, mf), new T.Mesh(gb, mb)); sc.add(grp);
+    const disp = [];
+    const glb = await K.glbFor(img.currentSrc || img.src), grp = new T.Group(); sc.add(grp);
+    if (glb) {
+      const m = glb.clone(true), bx = new T.Box3().setFromObject(m), sz = new T.Vector3(), ct = new T.Vector3(); bx.getSize(sz); bx.getCenter(ct);
+      const k = 2 / Math.max(sz.x, sz.y, sz.z || 1e-3); m.position.set(-ct.x * k, -ct.y * k, -ct.z * k); m.scale.setScalar(k); grp.add(m);
+      if (pic.classList.contains('leg')) m.traverse(o => { if (o.material && o.material.metalness !== undefined) { o.material = o.material.clone(); o.material.metalness = Math.max(o.material.metalness, .45); o.material.roughness = Math.min(o.material.roughness, .4); disp.push(o.material); } });
+    } else {
+      const tc = document.createElement('canvas'); tc.width = tc.height = 512; { const g2 = tc.getContext('2d'); for (const r of [12, 8, 5, 3, 1]) for (const [dx, dy] of [[r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, -r], [r, -r], [-r, r]]) g2.drawImage(im, dx, dy, 512, 512); g2.drawImage(im, 0, 0, 512, 512); } const tex = new T.CanvasTexture(tc); if (T.SRGBColorSpace) tex.colorSpace = T.SRGBColorSpace;
+      const [gf, gb] = buildGeo(im);
+      const mf = new T.MeshStandardMaterial({ map: tex, roughness: .55, metalness: pic.classList.contains('leg') ? .35 : .05 });
+      const mb = new T.MeshStandardMaterial({ map: tex, roughness: .7, metalness: .05, color: 0xb8b8c8 });
+      grp.add(new T.Mesh(gf, mf), new T.Mesh(gb, mb)); disp.push(gf, gb, tex, mf, mb);
+    }
     const cvs = r.domElement; cvs.className = 'fig3d'; pic.appendChild(cvs); img.style.visibility = 'hidden';
     let rot = 0, dead = false; const draw = () => { if (dead) return; grp.rotation.y = rot * Math.PI / 180; grp.position.y = Math.sin(performance.now() / 700) * .03; r.render(sc, cam); requestAnimationFrame(draw); };
     requestAnimationFrame(draw);
-    const obs = new MutationObserver(() => { if (!document.body.contains(pic)) { dead = true; obs.disconnect(); r.dispose(); gf.dispose(); gb.dispose(); tex.dispose(); } });
+    const obs = new MutationObserver(() => { if (!document.body.contains(pic)) { dead = true; obs.disconnect(); r.dispose(); disp.forEach(x => x.dispose()); } });
     obs.observe(document.body, { childList: true, subtree: true });
     return { setRot: (d) => { rot = d; } };
   };
