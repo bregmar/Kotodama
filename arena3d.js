@@ -109,7 +109,12 @@ A.Scene = class {
     const t = (now - this.t0) / 1000;
     this.tweens = this.tweens.filter(tw => { const k = Math.min(1, (now - tw.t0) / tw.ms); tw.fn(tw.e(k), k); if (k >= 1) { tw.res(); return false; } return true; });
     this.fx = this.fx.filter(f => { const alive = f.update(now); if (!alive) { this.s.remove(f.obj); f.obj.traverse && f.obj.traverse(o => { o.geometry && o.geometry.dispose(); o.material && o.material.dispose && o.material.dispose(); }); } return alive; });
-    this.mons.forEach((m, i) => { if (!m || m.gone) return; const b = Math.sin(t * 2.2 + i * 1.7); m.spr.position.y = m.baseY + b * .06; m.spr.scale.set(m.w * (1 + b * .012), m.h * (1 - b * .012), 1); m.ring.material.opacity = .45 + Math.sin(t * 3 + i) * .2; m.ring.rotation.z = t * .4; if (m.aura) { m.aura.forEach((a, k) => { a.material.rotation = t * (k ? -.35 : .5); const sc = m.h * (1.25 + .06 * Math.sin(t * 2.5 + k)); a.scale.set(sc, sc, 1); }); } if (m.orbit) { const p = m.orbit.geometry.attributes.position; for (let k = 0; k < p.count; k++) { const a = t * (0.8 + (k % 5) * .15) + k * 2.4, rr = m.w * .55 + (k % 3) * .25; p.setXYZ(k, Math.cos(a) * rr, ((k * 37) % 100) / 100 * m.h + Math.sin(t * 2 + k) * .2, Math.sin(a) * rr); } p.needsUpdate = true; } });
+    this.mons.forEach((m, i) => { if (!m || m.gone) return; const b = Math.sin(t * 2.2 + i * 1.7); m.spr.position.y = m.baseY + b * .06; if (m.glb) { // reposo natural: respiración, balanceo de peso, mirada que va y viene y un pequeño rebote de vez en cuando
+        const ph = m.ph || (m.ph = Math.random() * 10), br = Math.sin(t * 2.3 + ph), sw = Math.sin(t * .9 + ph), lk = Math.sin(t * .37 + ph) * .7 + Math.sin(t * 1.3 + ph * 2) * .3, hop = Math.max(0, Math.sin(t * .8 + ph * 3)) ** 24;
+        m.spr.scale.set(m.sx * (1 - br * .018), m.h * (1 + br * .03), m.sz * (1 - br * .018));
+        m.spr.position.y = m.baseY + hop * .35 + Math.abs(sw) * .03; m.spr.rotation.z = sw * .045 * (i ? -1 : 1); m.spr.rotation.x = br * .02;
+        m.spr.rotation.y = m.face + lk * .22;
+      } else { m.spr.scale.set(m.w * (1 + b * .02), m.h * (1 - b * .02), 1); m.spr.material.rotation = Math.sin(t * .9 + i * 2) * .03; } m.ring.material.opacity = .45 + Math.sin(t * 3 + i) * .2; m.ring.rotation.z = t * .4; if (m.aura) { m.aura.forEach((a, k) => { a.material.rotation = t * (k ? -.35 : .5); const sc = m.h * (1.25 + .06 * Math.sin(t * 2.5 + k)); a.scale.set(sc, sc, 1); }); } if (m.orbit) { const p = m.orbit.geometry.attributes.position; for (let k = 0; k < p.count; k++) { const a = t * (0.8 + (k % 5) * .15) + k * 2.4, rr = m.w * .55 + (k % 3) * .25; p.setXYZ(k, Math.cos(a) * rr, ((k * 37) % 100) / 100 * m.h + Math.sin(t * 2 + k) * .2, Math.sin(a) * rr); } p.needsUpdate = true; } });
     if (this.amb) { const p = this.amb.pts.geometry.attributes.position; for (let i = 0; i < p.count; i++) { let y = p.getY(i) - (this.th.part === 'bubble' || this.th.part === 'firefly' ? -.01 : .012) * (.5 + this.amb.v[i]); if (y < 0) y = 18; if (y > 18) y = 0; p.setY(i, y); p.setX(i, p.getX(i) + Math.sin(t + i) * .006); } p.needsUpdate = true; }
     if (this.flames) this.flames.forEach((f, i) => { const k = 1 + Math.sin(t * 9 + i * 2) * .08 + Math.sin(t * 23 + i) * .05; f.scale.set(1.5 * k, 1.9 * k, 1); });
     // cámara con balanceo suave
@@ -125,18 +130,31 @@ A.Scene = class {
   async setMon(i, c, opt = {}) {
     const TH = T(), old = this.mons[i];
     if (old) { this.s.remove(old.g); }
-    const tex = await loadTex(A.img(c)); if (this.dead) return;
+    const glb = K.glbFor ? await K.glbFor(A.img(c)).catch(() => null) : null;
+    const tex = glb ? null : await loadTex(A.img(c)); if (this.dead) return;
     const g = new TH.Group(); g.position.copy(this.P[i]);
-    const ar = tex ? tex.image.width / tex.image.height : 1;
-    const h = (i === 0 ? 2.3 : 2.6) + c.f * .38 + (c.f === 5 ? .3 : 0), w = h * ar;
-    const spr = new TH.Sprite(new TH.SpriteMaterial({ map: tex, transparent: true, alphaTest: .05 }));
-    spr.center.set(.5, .03); spr.scale.set(w, h, 1); g.add(spr);
+    const h = (i === 0 ? 2.3 : 2.6) + c.f * .38 + (c.f === 5 ? .3 : 0);
+    let spr, w, gl = null;
+    if (glb) { // modelo 3D real: normalizado a altura 1, pies en el suelo, mirando hacia el rival
+      const mdl = glb.clone(true); mdl.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o._c0 = o.material.color.clone(); o.castShadow = true; } });
+      const bx = new TH.Box3().setFromObject(mdl), sz = new TH.Vector3(), ct = new TH.Vector3(); bx.getSize(sz); bx.getCenter(ct);
+      const k = 1 / (sz.y || 1); mdl.scale.setScalar(k); mdl.position.set(-ct.x * k, -bx.min.y * k, -ct.z * k);
+      const pv = new TH.Group(); pv.rotation.y = -Math.PI / 2; pv.add(mdl); spr = new TH.Group(); spr.add(pv); g.add(spr);
+      const mats = []; mdl.traverse(o => { if (o.isMesh) mats.push(o); });
+      let op = 1; spr.material = { get opacity() { return op; }, set opacity(v) { op = v; mats.forEach(o => { o.material.opacity = v; }); }, color: { setRGB: (r, gg, b) => mats.forEach(o => o.material.color.setRGB(o._c0.r * r, o._c0.g * gg, o._c0.b * b)) } };
+      w = h * Math.max(.6, Math.min(1.4, Math.max(sz.x, sz.z) / (sz.y || 1))); gl = { sx: h, sz: h, face: i === 0 ? .55 : -.55 };
+      spr.scale.set(h, h, h);
+    } else {
+      const ar = tex ? tex.image.width / tex.image.height : 1; w = h * ar;
+      spr = new TH.Sprite(new TH.SpriteMaterial({ map: tex, transparent: true, alphaTest: .05 }));
+      spr.center.set(.5, .03); spr.scale.set(w, h, 1); g.add(spr);
+    }
     const sh = new TH.Mesh(new TH.PlaneGeometry(w * 1.1, w * .55), new TH.MeshBasicMaterial({ map: SHADOW, transparent: true, depthWrite: false }));
     sh.rotation.x = -Math.PI / 2; sh.position.y = .03; g.add(sh);
     const col = typeColor(A.sp(c.sp).t);
     const ring = new TH.Mesh(new TH.PlaneGeometry(w * 1.3, w * 1.3), new TH.MeshBasicMaterial({ map: RING, color: col, transparent: true, blending: TH.AdditiveBlending, depthWrite: false }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = .05; g.add(ring);
-    const m = { g, spr, ring, w, h, baseY: 0, c, col };
+    const m = { g, spr, ring, w, h, baseY: 0, c, col }; if (gl) { m.glb = true; Object.assign(m, gl); }
     if (c.f === 5) { // aura legendaria: oro metálico + color del tipo, chispas en órbita y pilar de luz
       m.aura = [col, '#ffd86b'].map((cc, k) => { const a = new TH.Sprite(new TH.SpriteMaterial({ map: k ? RING : GLOW, color: cc, transparent: true, blending: TH.AdditiveBlending, depthWrite: false, opacity: k ? .55 : .75 })); a.center.set(.5, .38); a.renderOrder = -1; g.add(a); return a; });
       const n = 40, pp = new Float32Array(n * 3), geo = new TH.BufferGeometry(); geo.setAttribute('position', new TH.Float32BufferAttribute(pp, 3));
@@ -258,12 +276,26 @@ A.Scene = class {
     const col = typeColor(type === 'neutro' ? null : type) || '#ffd45a';
     const from = me.g.position.clone().setY(me.h * .55), to = tg.g.position.clone().setY(tg.h * .5), ground = tg.g.position.clone();
     const ult = tier >= 4;
-    if (ult) {
+    // tomas de película para figuras 3D: plano heroico de frente en contrapicado, carga con acercamiento lento y paneo lateral al disparar
+    const d = new TH.Vector3(tg.g.position.x - me.g.position.x, 0, tg.g.position.z - me.g.position.z).normalize();
+    let side = new TH.Vector3(-d.z, 0, d.x); const hp = this.home.pos.clone().sub(me.g.position); if (side.dot(hp) < 0) side.negate();
+    const R = Math.max(me.h, me.w) * 1.25, look = me.g.position.clone().setY(me.h * .55), mid = me.g.position.clone().lerp(tg.g.position, .5).setY(1.4);
+    const hero = (r, y) => me.g.position.clone().addScaledVector(d, r * .85).addScaledVector(side, r * .62).setY(y);
+    if (ult && me.glb) {
+      await this.camTo(hero(R * 1.35, me.h * .35), look, 420, 'out');
+      this.charge(i, col, 1300); K.tone && K.tone(180, 0, 1.3, 'sawtooth', .05, 900);
+      const dolly = this.camTo(hero(R * .85, me.h * .22), look.clone().setY(me.h * .62), 1300, 'io'); banner && banner(); await dolly;
+      this.flash(col, 6, 250); this.shake = .35;
+      await this.camTo(mid.clone().addScaledVector(side, 13).setY(3.2), mid, 300, 'out');
+    } else if (ult) {
       const back = me.g.position.clone().add(new TH.Vector3(i ? 2.5 : -2.5, me.h * .6, i ? -4 : 4.5));
       await this.camTo(back, me.g.position.clone().setY(me.h * .6), 500);
       this.charge(i, col, 1100); K.tone && K.tone(180, 0, 1.1, 'sawtooth', .05, 900);
       banner && banner(); await sleep(1100);
       await this.camTo(new TH.Vector3(i ? 6 : -6, 4.5, i ? -3 : 8), new TH.Vector3((from.x + to.x) / 2, 1.4, (from.z + to.z) / 2), 380);
+    } else if (tier >= 2 && me.glb) {
+      await this.camTo(hero(R * 1.15, me.h * .4), look, 380, 'out'); banner && banner(); this.charge(i, col, 500); await sleep(450);
+      await this.camTo(mid.clone().addScaledVector(side, 11).setY(2.8), mid, 260, 'out');
     } else if (tier >= 2) {
       const over = me.g.position.clone().add(new TH.Vector3(i ? 3 : -3.2, 2.4, i ? -3.6 : 4.2));
       await this.camTo(over, to, 420); banner && banner();
@@ -290,11 +322,15 @@ A.Scene = class {
     const col = typeColor(type === 'neutro' ? null : type) || '#ffd45a';
     const tp = tg.g.position.clone(), to = tp.clone().setY(tg.h * .5), from = me.g.position.clone().setY(me.h * .55);
     this.snd('fin');
-    await this.camTo(me.g.position.clone().add(new TH.Vector3(i ? 1.6 : -1.6, me.h * .75, i ? -2.8 : 3)), me.g.position.clone().setY(me.h * .65), 650);
+    if (me.glb) { const d = new TH.Vector3(tp.x - me.g.position.x, 0, tp.z - me.g.position.z).normalize(); let sd = new TH.Vector3(-d.z, 0, d.x); if (sd.dot(this.home.pos.clone().sub(me.g.position)) < 0) sd.negate(); const R = Math.max(me.h, me.w) * 1.3;
+      await this.camTo(me.g.position.clone().addScaledVector(d, R).addScaledVector(sd, R * .5).setY(me.h * .3), me.g.position.clone().setY(me.h * .6), 650);
+      this.camTo(me.g.position.clone().addScaledVector(d, R * .75).addScaledVector(sd, R * .35).setY(me.h * .2), me.g.position.clone().setY(me.h * .7), 1700, 'io');
+    } else await this.camTo(me.g.position.clone().add(new TH.Vector3(i ? 1.6 : -1.6, me.h * .75, i ? -2.8 : 3)), me.g.position.clone().setY(me.h * .65), 650);
     this.charge(i, col, 1700); this.charge(i, '#ffffff', 1700); this.spiral(me.g.position, col, 160, me.h * 1.8, 1700); this.spiral(me.g.position, '#fff3b0', 80, me.h * 2.2, 1700);
     this.glowAt(me.g.position.clone().setY(me.h * .5), col, me.h * 3, 1700); this.shake = .25;
     await sleep(1700);
     const a0 = Math.atan2(this.camPos.x - tp.x, this.camPos.z - tp.z);
+    if (me.glb) this.tween(400, (k) => { me.spr.material.opacity = 1 - k * .8; });
     const orbit = this.tween(2300, (k) => { const a = a0 + (i ? -1 : 1) * k * 1.9; const r = 8 - k * 2.5; this.camPos.set(tp.x + Math.sin(a) * r, 1.6 + k * 2.4, tp.z + Math.cos(a) * r); this.camLook.copy(to); }, 'io');
     this.snd('whoosh');
     this.projectile(from, to, col, 2.4, 800, 1.8, 3);
@@ -310,6 +346,7 @@ A.Scene = class {
     this.burst(to, '#ffffff', 220, { spd: 4, grav: -3, life: 1600, size: .45, normal: 1 }); this.burst(to, col, 120, { spd: 3, grav: -4, life: 1800, size: .55 });
     await this.tween(1100, (k) => { tg.spr.material.opacity = 1 - k; tg.spr.scale.multiplyScalar(1.012); tg.ring.material.opacity = 0; }, 'in');
     tg.gone = true; this.s.remove(tg.g); this.shake = 0;
+    if (me.glb) this.tween(500, (k) => { me.spr.material.opacity = .2 + k * .8; });
     await this.camHome(900);
   }
   async faint(i) {
