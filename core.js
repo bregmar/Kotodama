@@ -447,9 +447,13 @@ K.path = (lang) => {
 };
 K.node = (lang, i) => { const p = K.path(lang); return i < p.length ? p[i] : { kind: 'inf', b: K.catalog(lang).bands.length - 1, n: i - p.length + 1 }; };
 K.bandOfNode = (P) => K.node(P.lang, P.node).b;
+// Maestría infinita: 3 lecciones = 1 unidad de Claude; 10 unidades = 1 rango (cada rango sube la dificultad)
+K.infUnit = (n) => Math.ceil(n / 3);
+K.infRank = (n) => 1 + Math.floor((K.infUnit(n) - 1) / 10);
+K.roman = (x) => { const r = [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]; let s = ''; for (const [v, l] of r) while (x >= v) { s += l; x -= v; } return s; };
 K.levelLabel = (P) => {
   const c = K.catalog(P.lang); const n = K.node(P.lang, P.node); const band = c.bands[n.b];
-  return n.kind === 'inf' ? K.lang(P.lang).top : band.label;
+  return n.kind === 'inf' ? `${K.lang(P.lang).top} · Maestría ${K.roman(K.infRank(n.n))}` : band.label;
 };
 K.bandProgress = (P) => {
   const p = K.path(P.lang); const n = K.node(P.lang, P.node); if (n.kind === 'inf') return 1;

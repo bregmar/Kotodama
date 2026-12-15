@@ -665,6 +665,11 @@ const finishLesson = (P, les, r) => {
     if (i === P.node) {
       P.node++;
       if (r.talk && r.talk.pass) stamps.push({ k: '話', t: 'Conversación superada', d: `Conversación: ${r.talk.avg}/100`, kind: 'talk', special: true });
+      if (n.kind === 'inf' && n.n % 3 === 0) {
+        const ui = K.infUnit(n.n), au = (P.aiUnits || []).find(u => u.n === ui), t = au ? au.t : `Unidad ${ui}`;
+        stamps.push({ k: '極', t: `Maestría: ${t}`, d: `Unidad ${ui} de Maestría infinita (${LG(P).name})`, kind: 'unit', cat: '∞ ' + t, lang: P.lang, n: 1 });
+        if (ui % 10 === 0) { const rk = K.infRank(n.n) + 1; P.level = `${LG(P).top} · Maestría ${K.roman(rk)}`; stamps.push({ k: '極', t: `¡Maestría ${K.roman(rk)}!`, d: `Rango ${rk} de Maestría en ${LG(P).name}: las lecciones serán aún más avanzadas`, kind: 'exam', special: true }); }
+      }
       if (n.kind === 'exam') { const band = L(P).bands[n.b]; stamps.push({ k: '合', t: `¡Nivel ${band.label} aprobado!`, d: `Examen ${band.label} superado`, kind: 'exam' }); P.level = band.label; }
     }
     P.stars[i] = Math.max(P.stars[i] || 0, stars);
@@ -884,12 +889,13 @@ const renderPlacementIntro = (again) => {
   $('#zero').onclick = () => { if (!again) { P.placed = true; P.node = 0; K.save(P.id); } tab = 'path'; renderHome(); };
   const b = $('#back'); if (b) b.onclick = renderHome;
 };
+K.PLACE_MAX = 3; // el examen de nivel puede dar por aprobado hasta la 4.ª banda (B1 en inglés); lo demás se gana con lecciones
 const runPlacement = (P, run) => {
   K.inLesson = true; const c = L(P); const all = K.catalog(P.lang).items;
   let b = P.kid ? 0 : (isJa(P) ? 0 : 1); let passedTo = b - 1; let qn = 0;
   const bandQs = (bi) => {
-    const us = c.units.filter(u => u.b === bi); const ids = shuffle(us.flatMap(u => u.ids)).slice(0, 4); const ss = shuffle(us.flatMap(u => u.sids)).slice(0, 1);
-    return ids.map(id => ({ it: all[id], t: all[id].ty === 'k' ? 'kmc' : pick(['mc', 'rev']) })).concat(ss.map(id => ({ it: all[id], t: 'smc' }))).slice(0, 5);
+    const us = c.units.filter(u => u.b === bi); const ids = shuffle(us.flatMap(u => u.ids)).slice(0, 5); const ss = shuffle(us.flatMap(u => u.sids)).slice(0, 2);
+    return ids.map(id => ({ it: all[id], t: all[id].ty === 'k' ? 'kmc' : bi >= 2 ? 'rev' : pick(['mc', 'rev']) })).concat(ss.map(id => ({ it: all[id], t: 'smc' }))).slice(0, 7);
   };
   let qs = bandQs(b), k = 0, right = 0;
   if (run && run.qs && run.qs.every(x => all[x.id])) { b = run.b; passedTo = run.passedTo; qn = run.qn; k = run.k; right = run.right; qs = run.qs.map(x => ({ it: all[x.id], t: x.t })); }
@@ -898,7 +904,7 @@ const runPlacement = (P, run) => {
   const step = () => {
     if (k > 0 || qn > 0) keep();
     if (k >= qs.length) {
-      if (right >= Math.ceil(qs.length * .7)) { passedTo = b; b++; if (b >= c.bands.length) return done(); qs = bandQs(b); k = 0; right = 0; }
+      if (right >= Math.ceil(qs.length * .8)) { passedTo = b; b++; if (b >= Math.min(c.bands.length, K.PLACE_MAX + 1)) return done(); qs = bandQs(b); k = 0; right = 0; }
       else return done();
     }
     const ex = qs[k]; const it = ex.it; qn = Math.max(qn, 0);
@@ -938,8 +944,9 @@ const runPlacement = (P, run) => {
 const THEMES_EN = ['the airport', 'a job interview', 'cooking', 'the doctor', 'feelings', 'science', 'sports', 'movies', 'nature', 'money', 'school life', 'travel stories', 'technology', 'friendship', 'the city', 'music', 'history', 'the ocean', 'space', 'shopping'];
 const THEMES_JA = ['駅で', 'レストラン', '病院', '会社', '旅行', '季節', '趣味', '天気', '買い物', '家族', 'ニュース', '温泉', '祭り', '電話', '自然', '料理'];
 const genAIUnit = async (P) => {
-  const n = K.node(P.lang, P.node); if (P.aiUnits.some(u => u.n === n.n)) return;
-  const lvl = isJp(P) ? 'JLPT N2-N1' : P.lang === 'zh' ? 'HSK 4-5' : P.lang === 'en' ? 'CEFR C1-C2' : 'CEFR B1-B2'; const theme = pick(isJp(P) ? THEMES_JA : THEMES_EN);
+  const n = K.node(P.lang, P.node), ui = K.infUnit(n.n), rk = K.infRank(n.n); if (P.aiUnits.some(u => u.n === ui)) return;
+  const LV = isJp(P) ? ['JLPT N2', 'JLPT N1', 'beyond JLPT N1: near-native Japanese (keigo nuance, idioms, yojijukugo, literature, news)'] : P.lang === 'zh' ? ['HSK 5', 'HSK 6', 'beyond HSK 6: near-native Chinese (chengyu, formal writing, news, literature)'] : P.lang === 'en' ? ['CEFR C1', 'CEFR C2', 'beyond C2: near-native English (idioms, nuanced phrasal verbs, literary, academic and professional register, debate)'] : ['CEFR B2', 'CEFR C1', 'CEFR C2 near-native'];
+  const lvl = LV[Math.min(rk - 1, LV.length - 1)] + (rk > LV.length ? ` (mastery rank ${rk}: rarer, more sophisticated words each time)` : ''); const theme = pick(isJp(P) ? THEMES_JA : THEMES_EN);
   const ov = document.createElement('div'); ov.className = 'ov'; ov.innerHTML = `<div class="modal center">${mascot('kitsu', 'wow', 110)}<h3>Kitsu está creando una lección nueva…</h3><p class="muted small">Tema: ${esc(theme)}</p></div>`; document.body.appendChild(ov);
   try {
     const prompt = P.lang === 'zh'
@@ -949,10 +956,10 @@ const genAIUnit = async (P) => {
       ? `Create a Japanese vocabulary lesson for a Spanish-speaking adult at ${lvl} level about "${theme}". Return JSON {"title": "short Spanish title", "words": [8 items {"tgt": kanji word, "kana": reading in hiragana, "ro": hepburn romaji, "es": Spanish meaning}], "sentences": [3 items {"tgt": natural Japanese sentence, "kana": full hiragana reading, "ro": romaji with spaces between words, "es": Spanish translation}]}. Words must be accurate and useful; no duplicates of basic N5 words.`
       : `Create an English vocabulary lesson for a Spanish-speaking adult at ${lvl} level about "${theme}". Return JSON {"title": "short Spanish title", "words": [8 items {"tgt": English word or collocation, "es": Spanish meaning}], "sentences": [3 items {"tgt": natural English sentence using one of the words, "es": Spanish translation}]}. Be accurate, advanced and natural.`;
     const v = await K.aiJson(prompt);
-    const base = `${P.lang}:AI:${n.n}`; const items = [];
+    const base = `${P.lang}:AI:${ui}`; const items = [];
     (v.words || []).slice(0, 10).forEach((w, i) => { if (w && w.tgt && w.es) items.push({ id: `${base}:w${i}`, ty: 'w', tgt: String(w.tgt), kana: w.kana ? String(w.kana) : undefined, ro: w.ro ? String(w.ro) : undefined, es: String(w.es), pic: '' }); });
     (v.sentences || []).slice(0, 4).forEach((w, i) => { if (w && w.tgt && w.es) items.push({ id: `${base}:s${i}`, ty: 's', tgt: String(w.tgt), kana: w.kana ? String(w.kana) : undefined, ro: w.ro ? String(w.ro) : undefined, es: String(w.es) }); });
-    if (items.length >= 4) { P.aiUnits.push({ n: n.n, t: String(v.title || theme).slice(0, 40), items }); if (P.aiUnits.length > 40) P.aiUnits.shift(); K.save(P.id); }
+    if (items.length >= 4) { P.aiUnits.push({ n: ui, rk, t: String(v.title || theme).slice(0, 40), items }); if (P.aiUnits.length > 40) P.aiUnits.shift(); K.save(P.id); }
   } catch (e) { if (e && e.code === 'not_granted') K.cap.sample = null; }
   ov.remove();
 };
@@ -1043,7 +1050,7 @@ const confirmBox = (title, text, yes, fn) => {
 K.load();
 try { sfx.on = localStorage.getItem('kotodama_snd') !== '0'; } catch (e) { }
 document.addEventListener('pointerdown', () => { try { const a = new (window.AudioContext || window.webkitAudioContext)(); a.close(); } catch (e) { } }, { once: true });
-K.VER = 39;
+K.VER = 40;
 K.state.current = '';
 renderWho();
 K.loadCaps().then(() => { if ($('.who')) renderWho(); });
