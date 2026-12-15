@@ -129,7 +129,7 @@ const NEW = [
   ['levi', 'agua', 'Torre · piso 25', [66, 60, 58, 42], 'heal', 'Abismo', ['Levi', 'Levito', 'Leviatán', 'Leviathor', 'Señor del Mar', 'Leviatán Abisal']]
 ];
 // solo entran al juego las que ya tienen sus 6 dibujos
-A.READY = new Set(['koi', 'haetae', 'kirin', 'takhi', 'nhai', 'naga', 'tarsi', 'ajolo', 'alpi', 'jagu', 'quirqui', 'thundi', 'alci', 'zunzu']);
+A.READY = new Set(['koi', 'haetae', 'kirin', 'takhi', 'nhai', 'naga', 'tarsi', 'ajolo', 'alpi', 'jagu', 'quirqui', 'thundi', 'alci', 'zunzu', 'nessi', 'galo', 'vesu', 'linci', 'eulo', 'pegi', 'tuli', 'basti']);
 NEW.forEach(([id, t, from, b, pk, pn, forms], k) => {
   if (!A.READY.has(id)) return;
   const sp = { id, t, from, base: { hp: b[0], atk: b[1], def: b[2], spd: b[3] }, pk, passive: PASS[pk](pn), forms };
