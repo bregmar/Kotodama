@@ -88,3 +88,14 @@ body.pz-on{overflow:hidden}
 .pz-boom i{position:absolute;left:-12px;top:-12px;font-style:normal;font-size:22px;animation:pzspark .9s ease-out forwards;transform:rotate(var(--r)) translateY(0)}
 @keyframes pzring{from{transform:scale(.2);opacity:1}to{transform:scale(1.6);opacity:0}}
 @keyframes pzspark{from{transform:rotate(var(--r)) translateY(0) scale(.4);opacity:1}to{transform:rotate(var(--r)) translateY(-70px) scale(1.1);opacity:0}}
+/* iPad horizontal: placas a los lados y tablero grande al centro */
+@media (orientation:landscape) and (min-width:800px){
+.pz{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);grid-template-rows:1fr 1fr auto;align-items:center;justify-items:center;column-gap:18px;padding-top:calc(var(--sa-t) + 60px)}
+.pz-row{display:contents}.pz-row>div:not(.pz-pl){display:none}
+.pz-pl{flex-direction:column;text-align:center;padding:12px;min-width:170px;max-width:240px}
+.pz-pl .pz-nm{align-items:center}.pz-pl .pz-nm b{max-width:200px}
+.pz-pl.c-ve{grid-area:1/1}.pz-pl.c-ro{grid-area:1/3}.pz-pl.c-am{grid-area:2/1}.pz-pl.c-az{grid-area:2/3}
+.pz-bw{grid-area:1/2/3/3;margin:0}
+.pz-board{width:min(calc(100vh - 150px),calc(100vw - 480px),900px)}
+.pz-hint{grid-area:3/2}.pz-dt{display:none}
+.pz-av{width:70px;height:70px}.pz-die{--s:54px}}
