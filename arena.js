@@ -130,6 +130,11 @@ const syncNew = (P) => {
   A.SPECIES.filter(s => s.tower && tb >= s.tower && !owns(P, s.id)).forEach(s => out.push(give(P, s.id, s.tower === 10 ? 30 : 50)));
   return out;
 };
+// si dos aparatos dieron el mismo huevo inicial antes de sincronizar, el repetido se vuelve el inicial que falta (siempre igual en todos los aparatos)
+const fixDupStarters = (P) => { const a = A.st(P), st = A.SPECIES.filter(s => s.zone === 'starter').map(s => s.id); let changed = false;
+  const missing = st.filter(id => !Object.values(a.coll).some(c => c.sp === id));
+  for (const id of st) { const us = Object.keys(a.coll).filter(u => a.coll[u].sp === id).sort(); us.slice(1).forEach(u => { const m = missing.shift(); if (m && a.coll[u].f === 0 && !a.coll[u].nick) { a.coll[u].sp = m; changed = true; } }); }
+  return changed; };
 const startersOwned = (P) => A.SPECIES.filter(s => s.zone === 'starter' && owns(P, s.id)).length;
 const startersAllowed = (P) => 1 + (A.st(P).wins >= 5 ? 1 : 0) + (A.st(P).wins >= 15 ? 1 : 0);
 
@@ -192,6 +197,7 @@ K.renderArena = (P, ui) => {
   ctx = ui; const a = A.st(P);
   if (!Object.keys(a.coll).length) return pickStarter(P, true);
   const news = syncNew(P); if (news.length) { K.save(P.id); return reveal(P, news, () => K.renderArena(P, ui)); }
+  if (fixDupStarters(P)) { K.save(P.id); K.toast('Tu huevo repetido ahora es otra criatura inicial 🥚'); }
   if (startersOwned(P) < startersAllowed(P)) return pickStarter(P, false);
   { const g = claimGold(P); if (g.length) { K.save(P.id); return goldReveal(g, () => K.renderArena(P, ui)); } }
   { const d = dexOf(P); if (JSON.stringify(d) !== JSON.stringify(a.dex || {})) { a.dex = d; K.save(P.id); } }

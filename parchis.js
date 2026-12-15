@@ -31,16 +31,23 @@
     return [67 - n, 8];
   };
   const lane = (c, k) => ({ am: [k, 9], az: [9, 18 - k], ro: [18 - k, 9], ve: [9, k] })[c];
-  const HOME = { am: [4, 15], az: [15, 15], ro: [15, 4], ve: [4, 4] };
-  const META = { am: [8.55, 9.5], az: [9.5, 10.45], ro: [10.45, 9.5], ve: [9.5, 8.55] };
+  // las 3 columnas de cada brazo son más anchas (B) para que quepan dos fichas lado a lado
+  const B = 1.85, W = 16 + 3 * B, CTR = 8 + 1.5 * B, FAR = 8 + 3 * B;
+  const M = (i) => i <= 8 ? i : i <= 11 ? 8 + (i - 8) * B : FAR + (i - 11);
+  const SZ = (i) => i >= 8 && i <= 10 ? B : 1;
+  const ctr = (x, y) => [M(x) + SZ(x) / 2, M(y) + SZ(y) / 2];
+  const hc = (v) => v < 8 ? 4 : FAR + 4;
+  const HOME = { am: [hc(4), hc(15)], az: [hc(15), hc(15)], ro: [hc(15), hc(4)], ve: [hc(4), hc(4)] };
+  const META = { am: [(16 + CTR) / 3, CTR], az: [CTR, (2 * FAR + CTR) / 3], ro: [(2 * FAR + CTR) / 3, CTR], ve: [CTR, (16 + CTR) / 3] };
   const ringNo = (c, s) => ((EXIT[c] - 1 + s) % 68) + 1;
+  const gridOf = (c, s) => s >= 0 && s <= LAST_RING ? cellOf(ringNo(c, s)) : s > LAST_RING && s < GOAL ? lane(c, s - LAST_RING) : null;
   // centro (en unidades de casilla) donde se dibuja una ficha en el paso s
   const spot = (c, s, i) => {
     if (s < 0) { const [x, y] = HOME[c]; return [x + (i % 2 ? 1.5 : -1.5) - .5 + .5, y + (i < 2 ? -1.5 : 1.5)]; }
-    if (s <= LAST_RING) { const [x, y] = cellOf(ringNo(c, s)); return [x + .5, y + .5]; }
-    if (s < GOAL) { const [x, y] = lane(c, s - LAST_RING); return [x + .5, y + .5]; }
-    const [x, y] = META[c]; const d = [[-.32, -.32], [.32, -.32], [-.32, .32], [.32, .32]][i]; const h = c === 'am' || c === 'ro';
-    return [x + (h ? d[1] * .55 : d[0]), y + (h ? d[0] : d[1] * .55)];
+    if (s <= LAST_RING) return ctr(...cellOf(ringNo(c, s)));
+    if (s < GOAL) return ctr(...lane(c, s - LAST_RING));
+    const [x, y] = META[c], a = [-.36, .36][i % 2], b = [-.62, .62][i >> 1], h = c === 'am' || c === 'ro';
+    return h ? [x + a, y + b] : [x + b, y + a];
   };
 
   // ---------- reglas ----------
@@ -165,6 +172,8 @@
     eat() { if (!sfx.on) return; K.noise(0, .35, .35, 700); K.tone(820, 0, .32, 'square', .07, 140); K.tone(90, .1, .3, 'sine', .4, 50); },
     home() { if (!sfx.on) return;[784, 988, 1175, 1568].forEach((f, i) => K.tone(f, i * .08, .28, 'triangle', .12)); },
     bridge() { if (!sfx.on) return; K.tone(110, 0, .25, 'sine', .35, 70); K.noise(0, .12, .2, 400); },
+    ko() { if (!sfx.on) return; K.noise(0, .18, .5, 2500); K.tone(95, 0, .35, 'sine', .5, 40); K.tone(1400, .05, .7, 'sine', .09, 180); K.tone(700, .08, .5, 'square', .05, 90); },
+    boing(k) { if (!sfx.on) return; const f = 260 + k * 30; K.tone(f, 0, .22, 'sine', .14, f * 2.6); K.tone(f / 2, 0, .1, 'triangle', .12); },
     bad() { if (!sfx.on) return; K.tone(330, 0, .2, 'sawtooth', .08, 160); K.tone(220, .18, .35, 'sawtooth', .08, 90); },
     mine() { if (!sfx.on) return; K.tone(1047, 0, .18, 'sine', .1); K.tone(1568, .1, .3, 'sine', .08); }
   };
@@ -172,25 +181,24 @@
   // ---------- dibujo del tablero ----------
   const star = (cx, cy, r, fill) => { let d = ''; for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? r * .45 : r; d += (k ? 'L' : 'M') + (cx + rr * Math.cos(a)).toFixed(2) + ' ' + (cy + rr * Math.sin(a)).toFixed(2); } return `<path d="${d}Z" fill="${fill}"/>`; };
   const boardSVG = (T, seats) => {
-    const U = 10; let s = `<svg viewBox="-6 -6 202 202" class="pz-svg" xmlns="http://www.w3.org/2000/svg"><defs>
-      <linearGradient id="fr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${T.frame}"/><stop offset="1" stop-color="${T.frame2}"/></linearGradient>
-      <filter id="sh" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="1.2" stdDeviation="1" flood-opacity=".28"/></filter></defs>
-      <rect x="-6" y="-6" width="202" height="202" rx="10" fill="url(#fr)"/><rect x="-2" y="-2" width="194" height="194" rx="6" fill="${T.line}"/>`;
+    const U = 10, V = W * U, R = (x, y, fill) => `<rect x="${M(x) * U + .4}" y="${M(y) * U + .4}" width="${SZ(x) * U - .8}" height="${SZ(y) * U - .8}" rx="1.4" fill="${fill}"/>`;
+    let s = `<svg viewBox="-6 -6 ${V + 12} ${V + 12}" class="pz-svg" xmlns="http://www.w3.org/2000/svg"><defs>
+      <linearGradient id="fr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${T.frame}"/><stop offset="1" stop-color="${T.frame2}"/></linearGradient></defs>
+      <rect x="-6" y="-6" width="${V + 12}" height="${V + 12}" rx="10" fill="url(#fr)"/><rect x="-2" y="-2" width="${V + 4}" height="${V + 4}" rx="6" fill="${T.line}"/>`;
     const used = new Set(seats);
-    for (const c of COLS) { const [hx, hy] = HOME[c], x0 = (hx - 4) * U, y0 = (hy - 4) * U, [c1, c2, c3] = CC[c], on = used.has(c);
+    for (const c of COLS) { const [hx, hy] = HOME[c], x0 = (hx - 4) * U, y0 = (hy - 4) * U, [c1, c2] = CC[c], on = used.has(c);
       s += `<rect x="${x0}" y="${y0}" width="80" height="80" fill="${on ? c1 : '#cfc8bd'}"/><rect x="${x0 + 9}" y="${y0 + 9}" width="62" height="62" rx="9" fill="${on ? c2 : '#b9b1a5'}" opacity=".55"/>`;
       for (let i = 0; i < 4; i++) { const [px, py] = spot(c, -1, i); s += `<circle cx="${px * U}" cy="${py * U}" r="9.5" fill="${on ? c2 : '#a9a196'}" opacity=".5"/>`; }
       if (T.deco) s += `<text x="${x0 + 40}" y="${y0 + 46}" font-size="16" text-anchor="middle" opacity=".35">${T.deco}</text>`; }
-    for (let n = 1; n <= 68; n++) { const [x, y] = cellOf(n), sf = SAFE.has(n), ex = Object.keys(EXIT).find(c => EXIT[c] === n);
-      const fill = ex ? CC[ex][2] : sf ? T.safe : T.cell;
-      s += `<rect x="${x * U + .4}" y="${y * U + .4}" width="${U - .8}" height="${U - .8}" rx="1.2" fill="${fill}"/>`;
-      if (sf) s += star(x * U + 5, y * U + 5, 3.4, ex ? CC[ex][1] : T.num);
-      else s += `<text x="${x * U + 5}" y="${y * U + 6.6}" font-size="3.6" text-anchor="middle" fill="${T.num}" font-family="system-ui" font-weight="700">${n}</text>`; }
-    for (const c of COLS) for (let k = 1; k <= 7; k++) { const [x, y] = lane(c, k); s += `<rect x="${x * U + .4}" y="${y * U + .4}" width="${U - .8}" height="${U - .8}" rx="1.2" fill="${CC[c][0]}"/>`; }
-    const C = [[80, 80], [110, 80], [110, 110], [80, 110]], m = [95, 95];
+    for (let n = 1; n <= 68; n++) { const [x, y] = cellOf(n), sf = SAFE.has(n), ex = Object.keys(EXIT).find(c => EXIT[c] === n), [cx, cy] = ctr(x, y);
+      s += R(x, y, ex ? CC[ex][2] : sf ? T.safe : T.cell);
+      if (sf) s += star(cx * U, cy * U, 3.6, ex ? CC[ex][1] : T.num);
+      else s += `<text x="${cx * U}" y="${cy * U + 1.4}" font-size="3.8" text-anchor="middle" fill="${T.num}" font-family="system-ui" font-weight="700">${n}</text>`; }
+    for (const c of COLS) for (let k = 1; k <= 7; k++) s += R(...lane(c, k), CC[c][0]);
+    const lo = 8 * U, hi = FAR * U, m = CTR * U, C = [[lo, lo], [hi, lo], [hi, hi], [lo, hi]];
     const tri = { ve: [C[0], C[1]], ro: [C[1], C[2]], az: [C[2], C[3]], am: [C[3], C[0]] };
-    for (const c of COLS) { const [p, q] = tri[c]; s += `<polygon points="${p} ${q} ${m}" fill="${CC[c][0]}" stroke="${T.line}" stroke-width=".8"/>`; }
-    s += `<circle cx="95" cy="95" r="4.2" fill="#fff" opacity=".9"/><text x="95" y="97.6" font-size="6.5" text-anchor="middle">${T.deco || '🎲'}</text></svg>`;
+    for (const c of COLS) { const [p, q] = tri[c]; s += `<polygon points="${p} ${q} ${m},${m}" fill="${CC[c][0]}" stroke="${T.line}" stroke-width=".8"/>`; }
+    s += `<circle cx="${m}" cy="${m}" r="5" fill="#fff" opacity=".9"/><text x="${m}" y="${m + 2.6}" font-size="7" text-anchor="middle">${T.deco || '🎲'}</text></svg>`;
     return s;
   };
 
@@ -213,13 +221,13 @@
   const wait = (ms) => new Promise(r => setTimeout(r, ms));
   const seatOf = (c) => S.st.seats.findIndex(x => x.c === c);
   const myTurn = () => { const s = S.st.seats[S.st.turn]; return s && s.kind === 'human' && (S.mode === 'local' || s.dev === S.dev); };
-  const px = (u) => (u / 19 * 100).toFixed(3) + '%';
+  const px = (u) => (u / W * 100).toFixed(3) + '%';
   const pcHTML = (c, i, skin) => `<div class="pz-pc c-${c}" id="pc-${c}${i}" data-c="${c}" data-i="${i}"><i style="--a:${CC[c][0]};--b:${CC[c][1]}">${skin ? `<img src="${esc(skin)}" alt="">` : ''}</i></div>`;
   const plateHTML = (s, k) => `<div class="pz-pl c-${s.c}" data-seat="${k}" style="--a:${CC[s.c][0]};--b:${CC[s.c][1]}"><div class="pz-av">${s.skin ? `<img src="${esc(s.skin)}" alt="">` : (s.kind === 'bot' ? '<b>🤖</b>' : `<b>${esc((s.name || '?')[0])}</b>`)}</div><div class="pz-nm"><b>${esc(s.name)}</b><small>${CN[s.c]}${s.kind === 'bot' ? ' · 🤖' : ''}${S.st.team ? ' · Pareja ' + (s.c === 'am' || s.c === 'ro' ? 'A' : 'B') : ''}</small><span class="pz-home"></span></div><div class="pz-dslot"></div></div>`;
   const layout = (instant) => {
     const st = S.st, groups = {};
     for (const s of st.seats) st.p[s.c].forEach((v, i) => { const [x, y] = spot(s.c, v, i); const key = v >= 0 && v < GOAL ? x + ',' + y : 'x' + s.c + i; (groups[key] = groups[key] || []).push([s.c, i, x, y]); });
-    Object.values(groups).forEach(g => g.forEach(([c, i, x, y], j) => { const el = $('#pc-' + c + i); if (!el) return; let dx = 0, dy = 0; if (g.length > 1) { dx = j ? .2 : -.2; dy = j ? .2 : -.2; }
+    Object.values(groups).forEach(g => g.forEach(([c, i, x, y], j) => { const el = $('#pc-' + c + i); if (!el) return; let dx = 0, dy = 0; if (g.length > 1) { const gg = gridOf(c, st.p[c][i]), o = j ? .47 : -.47; if (gg && SZ(gg[1]) > SZ(gg[0])) dy = o; else dx = o; }
       el.style.transition = instant ? 'none' : ''; el.style.left = px(x + dx); el.style.top = px(y + dy); el.classList.toggle('pz-in', st.p[c][i] === GOAL); }));
     st.seats.forEach((s, k) => { const pl = $(`[data-seat="${k}"]`); if (!pl) return; pl.classList.toggle('on', k === st.turn && st.ph !== 'over'); const h = st.p[s.c]; pl.querySelector('.pz-home').textContent = `🏠 ${h.filter(v => v < 0).length} · 🏁 ${h.filter(v => v === GOAL).length}`; });
   };
@@ -234,15 +242,29 @@
       el.style.left = b.left; el.style.top = b.top; snd.hop(k); }
     el.classList.remove('moving'); res();
   });
+  // explosión de estrellas donde comen
+  const boom = (el) => { const b = $('#pzb'); if (!b) return; const f = document.createElement('div'); f.className = 'pz-boom'; f.style.left = el.style.left; f.style.top = el.style.top;
+    f.innerHTML = '<b></b>' + Array.from({ length: 10 }, (_, k) => `<i style="--r:${k * 36}deg">${['⭐', '💥', '✨'][k % 3]}</i>`).join(''); b.appendChild(f); setTimeout(() => f.remove(), 1100); };
+  // la ficha comida regresa a su casa brincando
+  const bounceHome = async (el, [hx, hy]) => {
+    el.style.transition = 'none'; const x0 = parseFloat(el.style.left) / 100 * W, y0 = parseFloat(el.style.top) / 100 * W, n = 5;
+    for (let k = 1; k <= n; k++) { const ax = x0 + (hx - x0) * (k - 1) / n, ay = y0 + (hy - y0) * (k - 1) / n, bx = x0 + (hx - x0) * k / n, by = y0 + (hy - y0) * k / n, hgt = 150 - k * 22;
+      snd.boing(k); await el.animate([{ left: px(ax), top: px(ay), transform: 'translate(-50%,-50%) scaleX(1.25) scaleY(.75)' }, { transform: `translate(-50%,-50%) translateY(-${hgt}%) rotate(${k * 72}deg) scale(1.25)`, offset: .5 }, { left: px(bx), top: px(by), transform: 'translate(-50%,-50%) scaleX(1.3) scaleY(.7)' }], { duration: 300 - k * 12, easing: 'ease-in-out' }).finished.catch(() => { });
+      el.style.left = px(bx); el.style.top = px(by); }
+    await el.animate([{ transform: 'translate(-50%,-50%) scaleX(1.3) scaleY(.7)' }, { transform: 'translate(-50%,-50%) scale(1)' }], { duration: 160 }).finished.catch(() => { });
+  };
   const pathPts = (c, i, from, to) => { if (from < 0) return [spot(c, 0, i)]; const r = []; for (let s = from + 1; s <= to; s++) r.push(spot(c, s, i)); return r; };
   const nameC = (c) => { const s = S.st.seats.find(x => x.c === c); return s ? s.name : CN[c]; };
   const animate = async (evs) => {
-    for (const e of evs) {
+    for (let ix = 0; ix < evs.length; ix++) { const e = evs[ix];
       if (!S || S.dead) return;
       if (e.e === 'roll') { placeDice(); snd.roll(); $$('#pzd .pz-die').forEach((d, k) => showDie(d, e.d[k], k, true)); await wait(1050); if (e.d[0] === e.d[1]) say('¡Dobles! 🎲🎲', 'gold'); }
       else if (e.e === 'move') { const el = $('#pc-' + e.c + e.i); if (el) await hopTo(el, pathPts(e.c, e.i, e.from, e.to)); if (e.exit) say(`${esc(nameC(e.c))} saca ficha`); }
-      else if (e.e === 'eat') { const el = $('#pc-' + e.c + e.i); snd.eat(); floatAt(e.by, e.byI, '+20'); if (el) { const [x, y] = spot(e.c, -1, e.i); el.style.transition = 'none'; await el.animate([{ left: el.style.left, top: el.style.top, transform: 'translate(-50%,-50%) rotate(0) scale(1)' }, { transform: 'translate(-50%,-50%) translateY(-60%) rotate(360deg) scale(1.7)', offset: .4 }, { left: px(x), top: px(y), transform: 'translate(-50%,-50%) rotate(720deg) scale(1)' }], { duration: 650, easing: 'ease-in-out' }).finished.catch(() => { }); el.style.left = px(x); el.style.top = px(y); }
-        say(`💥 ¡${esc(nameC(e.by))} se comió una ficha de ${esc(nameC(e.c))}! <b>+20</b>`, 'red'); await wait(350); }
+      else if (e.e === 'eat') { const el = $('#pc-' + e.c + e.i), by = $('#pc-' + e.by + e.byI); snd.ko(); floatAt(e.by, e.byI, '+20');
+        if (by) by.animate([{ transform: 'translate(-50%,-50%) scale(1)' }, { transform: 'translate(-50%,-50%) translateY(-45%) scale(1.7)', offset: .35 }, { transform: 'translate(-50%,-50%) scaleX(1.35) scaleY(.6)', offset: .6 }, { transform: 'translate(-50%,-50%) scale(1)' }], { duration: 520 });
+        if (el) { boom(el); const bd = $('#pzb'); bd && bd.animate([{ transform: 'none' }, { transform: 'translate(-6px,3px)' }, { transform: 'translate(5px,-4px)' }, { transform: 'translate(-3px,2px)' }, { transform: 'none' }], { duration: 380 });
+          el.classList.add('ko'); await wait(380); await bounceHome(el, spot(e.c, -1, e.i)); el.classList.remove('ko'); }
+        say(`💥 ¡${esc(nameC(e.by))} se comió una ficha de ${esc(nameC(e.c))}! <b>+20</b>`, 'red'); await wait(250); }
       else if (e.e === 'goal') { snd.home(); floatAt(e.c, e.i, '+10'); say(`🏁 ¡Ficha en la meta! <b>+10</b>`, 'gold'); await wait(300); }
       else if (e.e === 'bridge') { snd.bridge(); say('🌉 ¡Puente en la estrella! Nadie pasa'); }
       else if (e.e === 'triple') { snd.bad(); say('😱 ¡Tres dobles! La ficha más adelantada vuelve a casa', 'red'); if (e.i >= 0) { const el = $('#pc-' + e.c + e.i); if (el) { const [x, y] = spot(e.c, -1, e.i); await el.animate([{ left: el.style.left, top: el.style.top, transform: 'translate(-50%,-50%) scale(1)' }, { left: px(x), top: px(y), transform: 'translate(-50%,-50%) rotate(540deg) scale(1)' }], { duration: 700 }).finished.catch(() => { }); } } await wait(600); }
@@ -252,7 +274,7 @@
       else if (e.e === 'bot') say(`${esc(nameC(e.c))} se desconectó: sigue la compu 🤖`);
       else if (e.e === 'turn') { await wait(200); layout(); placeDice(); if (myTurn()) snd.mine(); }
       else if (e.e === 'win') { layout(); await wait(300); return finish(e.w); }
-      layout();
+      if (!(e.e === 'move' && evs[ix + 1] && evs[ix + 1].e === 'eat')) layout();
     }
   };
   // cola: todas las acciones pasan por aquí, en orden, en cada aparato
