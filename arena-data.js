@@ -156,7 +156,7 @@ A.MINIONS.push(...A.VILLAINS);
 A.RAID_DAY = 3;      // ataques al villano por persona y día
 A.RAID_TURNS = 8;    // turnos por ataque; luego el villano se retira
 A.RAID_FIN = .45;    // Golpe Kotodama: 45 puntos de vida
-A.RAID_BASE = 20000; // vida de la primera semana (unos 28 ataques) (100 = una criatura de tu nivel)
+A.RAID_BASE = 6000;  // vida de la primera semana (unos 30 ataques de ~200) (100 = una criatura de tu nivel)
 // la semana empieza el lunes 00:00 hora de Japón
 A.weekKey = (t = Date.now()) => { const d = new Date(t + 9 * 3600e3), dow = (d.getUTCDay() + 6) % 7; return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - dow)).toISOString().slice(0, 10); };
 A.weekEnd = (wk) => Date.parse(wk + 'T00:00:00+09:00') + 7 * 864e5;

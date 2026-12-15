@@ -556,7 +556,7 @@ const aiPick = (B, si) => {
     if (mv.pow > 0) { const d = calc(S, O, mv, false).n; v = Math.min(d, op.hp) * (mv.sure ? 1 : mv.acc / 100); if (d >= op.hp) v += 40; if (mv.st && !op.st) v += 6; }
     else if (mv.heal) v = me.hp / me.max < .45 ? me.max * mv.heal * .9 * Math.pow(.6, me.healN || 0) : 2;
     else v = me.hp / me.max > .6 && !me.buf[mv.buff] ? 14 : 1;
-    if (S.ai === 2 && hasUlt && mv.ki > 0 && mv.ki < 7 && S.ki + 2 >= 7 && op.hp > me.max * .25) v *= .6;
+    if (S.ai === 2 && hasUlt && mv.ki > 0 && mv.ki < 7 && S.ki + 2 >= 7 && op.hp > (me.vunit || me.max) * .25) v *= .6;
     v *= S.ai === 0 ? (.55 + Math.random() * .9) : S.ai === 1 ? (.85 + Math.random() * .3) : 1;
     if (v > bv) { bv = v; best = id; }
   }
@@ -573,7 +573,7 @@ const startBattle = async (P, setup) => {
   const me = { name: P.name, mons: team.map(u => mk(a.coll[u], u)), act: 0, ki: 3, ai: 0, player: true };
   const op = { name: setup.foeName, mons: setup.team.map((c, k) => mk(c, setup.uids ? setup.uids[k] : 'f' + k)), act: 0, ki: 3, ai: setup.ai };
   [me, op].forEach(S => { if (S.mons.some(m => A.sp(m.c.sp).pk === 'ki')) S.ki = 4; });
-  if (setup.kind === 'villain') { const v = op.mons[0]; v.max = setup.max; v.hp = setup.hp0; }
+  if (setup.kind === 'villain') { const v = op.mons[0]; v.max = setup.max; v.hp = setup.hp0; v.vunit = setup.unit; }
   B = { P, setup, sides: [me, op], turn: 1, over: false };
   K.inLesson = true;
   const ov = overlay(`<div class="ar-bt"><div id="ar3d" class="ar-3d"></div><div class="ar-vig"></div>
@@ -684,7 +684,7 @@ const doMove = async (si, id) => {
     floatTxt(1 - si, '-' + r.n, r.type === 2 ? 'super' : r.type < 1 ? 'weak' : ''); hud();
     if (r.crit) setTimeout(() => floatTxt(1 - si, '¡Crítico!', 'crit'), 200);
     S.combo = (S.combo || 0) + 1; O.combo = 0;
-    if (r.n >= op.max * .4) call('max'); else if (r.crit) call('crit'); else if (r.type === 2) call('super'); else if (S.combo === 3) call('combo');
+    if (r.n >= (op.vunit || op.max) * .4) call('max'); else if (r.crit) call('crit'); else if (r.type === 2) call('super'); else if (S.combo === 3) call('combo');
     faceIn(1 - si, op, op.hp > 0 && op.hp / op.max < .3 ? 'tired' : 'hurt', 1500);
     await SC.hitMon(1 - si, r.crit);
     if (r.type === 2) msg(`¡Es <b>súper eficaz</b>! ${TY[mv.t].e} gana a ${TY[op.t].e}`); else if (r.type < 1) msg(`No es muy eficaz…`);
@@ -698,7 +698,7 @@ const doMove = async (si, id) => {
     hud(); await sleep(600); await SC.camHome(500);
   } else {
     banner(mv, si, tier);
-    if (mv.heal) { me.healN = (me.healN || 0) + 1; const h = Math.round(me.max * mv.heal * rk * Math.pow(.6, me.healN - 1)); me.hp = Math.min(me.max, me.hp + h); await SC.heal(si, undefined, mv.id); floatTxt(si, '+' + h, 'heal'); }
+    if (mv.heal) { me.healN = (me.healN || 0) + 1; const h = Math.round((me.vunit || me.max) * mv.heal * rk * Math.pow(.6, me.healN - 1)); me.hp = Math.min(me.max, me.hp + h); await SC.heal(si, undefined, mv.id); floatTxt(si, '+' + h, 'heal'); }
     if (mv.buff) { me.buf[mv.buff] = Math.min(2, me.buf[mv.buff] + 1); await SC.buff(si, mv.buff === 'atk' ? '#ff9a3d' : '#5bc0ff', mv.heal ? null : mv.id); msg(`${esc(me.name)} sube su ${mv.buff === 'atk' ? 'ataque ⚔️' : 'defensa 🛡️'}`); }
     hud(); await sleep(500);
   }
@@ -734,8 +734,8 @@ const checkFaints = async () => {
 const endTurn = async () => {
   for (const si of [0, 1]) {
     const S = B.sides[si], O = B.sides[1 - si], m = act(S); if (m.hp <= 0) continue;
-    if (m.st === 'quemado') { const d = Math.max(1, Math.round(m.max * .08)); m.hp = Math.max(0, m.hp - d); floatTxt(si, '🔥 -' + d, 'weak'); await sleep(350); }
-    if (m.st === 'enraizado') { const d = Math.max(1, Math.round(m.max * .06)); m.hp = Math.max(0, m.hp - d); const o = act(O); if (o.hp > 0) o.hp = Math.min(o.max, o.hp + d); floatTxt(si, '🌿 -' + d, 'weak'); await sleep(350); }
+    if (m.st === 'quemado') { const d = Math.max(1, Math.round((m.vunit || m.max) * .08)); m.hp = Math.max(0, m.hp - d); floatTxt(si, '🔥 -' + d, 'weak'); await sleep(350); }
+    if (m.st === 'enraizado') { const d = Math.max(1, Math.round((m.vunit || m.max) * .06)); m.hp = Math.max(0, m.hp - d); const o = act(O); if (o.hp > 0) o.hp = Math.min(o.max, o.hp + d); floatTxt(si, '🌿 -' + d, 'weak'); await sleep(350); }
     if (bench(S, 'puri') && m.hp > 0 && m.hp < m.max) { const h = Math.max(1, Math.round(m.max * .04)); m.hp = Math.min(m.max, m.hp + h); floatTxt(si, '💧 +' + h, 'heal'); }
     if (m.st && m.st !== 'aturdido' && --m.stT <= 0) { msg(`${esc(m.name)} ya no está ${A.STATUS[m.st].n.toLowerCase()}`); m.st = null; }
     S.ki = Math.min(10, S.ki + 2);
