@@ -49,6 +49,7 @@ const noise = (t0, dur, vol = .3, freq = 120) => {
   const s = a.createBufferSource(); s.buffer = b; const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq; const g = a.createGain(); g.gain.value = vol;
   s.connect(f).connect(g).connect(a.destination); s.start(a.currentTime + t0);
 };
+K.tone = (...a) => tone(...a); K.noise = (...a) => noise(...a);
 K.sfx = {
   on: true,
   tap() { if (this.on) tone(660, 0, .06, 'triangle', .08); },
@@ -258,9 +259,12 @@ K.startSync = () => {
         let o; try { o = JSON.parse(v.json); } catch (e) { continue; }
         const id = d.id || (d.ref && d.ref.id) || (d.path || '').split('/').pop();
         if (id === 'ajustes') { if ((o.t || 0) > (K.state.settings.t || 0)) { K.state.settings = Object.assign(K.defaultSettings(), o); changed = true; } }
-        else if (K.state.profiles[id] && (o.t || 0) > (K.state.profiles[id].t || 0)) {
+        else if (K.state.profiles[id] && JSON.stringify(o) !== JSON.stringify(K.state.profiles[id])) {
           if (K.inLesson && K.state.current === id) continue;
-          { const pp = PEOPLE.find(p => p.id === id); K.state.profiles[id] = Object.assign(blankProfile(pp), o, { name: pp.name, kid: pp.kid, lang: pp.lang }); } changed = true;
+          const pp = PEOPLE.find(p => p.id === id), local = K.state.profiles[id];
+          const merged = K.mergeP ? Object.assign(blankProfile(pp), K.mergeP(local, Object.assign(blankProfile(pp), o)), { name: pp.name, kid: pp.kid, lang: pp.lang }) : ((o.t || 0) > (local.t || 0) ? Object.assign(blankProfile(pp), o, { name: pp.name, kid: pp.kid, lang: pp.lang }) : local);
+          if (JSON.stringify(merged) !== JSON.stringify(local)) { K.state.profiles[id] = merged; changed = true; }
+          if (JSON.stringify(Object.assign({}, merged, { t: 0 })) !== JSON.stringify(Object.assign({}, o, { t: 0 }))) dirty.add(id);
         }
       }
       // lo local más nuevo sube

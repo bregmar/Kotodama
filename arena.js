@@ -1,0 +1,568 @@
+// Kotodama Arena: colección, evolución con goshuin, dojo y batallas por turnos
+(function () {
+const A = window.ARENA, { $, $$, esc, sfx } = K;
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const app = () => $('#app');
+const TY = A.TYPES;
+const tyBadge = (t) => t === 'neutro' ? `<span class="ar-ty" style="--c:#d9a400">✦ Secreta</span>` : `<span class="ar-ty" style="--c:${TY[t].c}">${TY[t].e} ${TY[t].n}</span>`;
+const stars = (f) => f === 5 ? '<span class="ar-leg">LEGENDARIO</span>' : '★'.repeat(f + 1) + '<span style="opacity:.25">' + '★'.repeat(4 - f) + '</span>';
+const nameOf = (c) => A.sp(c.sp).forms[c.f];
+const imgTag = (c, cls = '') => { const src = A.img(c); return `<div class="ar-pic ${c.f === 5 ? 'leg' : ''} ${cls}" style="--c:${TY[A.sp(c.sp).t].c}"><img src="${src}" alt="" loading="lazy">${c.f === 5 ? `<i class="shine" style="-webkit-mask-image:url(${src});mask-image:url(${src})"></i>` : ''}</div>`; };
+const SPECIAL = { exam: 's_exam', talk: 's_talk', ach: 's_ach' };
+const SEASON = 50;
+const dexOf = (P) => { const a = A.st(P), d = Object.assign({}, a.dex || {}); Object.values(a.coll).forEach(c => { d[c.sp] = Math.max(d[c.sp] ?? -1, c.f); }); return d; };
+const dexNo = (sp) => String(A.SPECIES.findIndex(s => s.id === sp) + 1).padStart(3, '0');
+// frases originales del anunciador (en inglés, con subtítulo en español para aprender)
+const CALLS = { start: ['Kotodama Arena! Ready... go!', '¡Arena Kotodama! ¿Listos? ¡Ya!'], super: ['Super effective!', '¡Súper eficaz!'], crit: ['Critical hit!', '¡Golpe crítico!'], max: ['Maximum damage!', '¡Daño máximo!'],
+  combo: ['Triple combo!', '¡Combo triple!'], miss: ['So close!', '¡Casi!'], ko: ['Knockout!', '¡Fuera de combate!'], ready: ['Final strike ready!', '¡Golpe final listo!'], fin: ['Kotodama finish!', '¡Golpe final Kotodama!'],
+  win: ['Victory!', '¡Victoria!'], perfect: ['Perfect victory!', '¡Victoria perfecta!'], lose: ['Good fight! Train and come back!', '¡Buena pelea! Entrena y vuelve'] };
+const call = (k) => { const [en, es] = CALLS[k]; K.announce && K.announce(en); const host = $('.ar-bt'); if (!host) return; $$('.ar-call', host).forEach(x => x.remove()); const e = document.createElement('div'); e.className = 'ar-call c-' + k; e.innerHTML = `<b>${esc(en.toUpperCase())}</b><small>${esc(es)}</small>`; host.appendChild(e); if (K.noise && K.sfx.on) K.noise(0, .25, .35, 200); setTimeout(() => e.remove(), 1800); };
+// cut-in tipo anime para técnicas especiales
+const cutIn = (m, mv, si) => new Promise(res => {
+  const host = $('.ar-bt'); if (!host) return res(); const col = mv.t === 'neutro' ? '#ffd45a' : TY[mv.t].c;
+  const e = document.createElement('div'); e.className = 'ar-cut' + (si ? ' foe' : ''); e.style.setProperty('--c', col);
+  e.innerHTML = `<div class="ar-cutb"><i class="ln"></i><img src="${A.img(m.c)}" alt=""><div class="ar-cutt"><small>${esc(m.name)}</small><b>${esc(mv.n)}</b></div></div>`;
+  host.appendChild(e); if (K.tone && K.sfx.on) { K.tone(220, 0, .5, 'sawtooth', .05, 1400); K.noise(0, .45, .22, 2600); }
+  setTimeout(() => e.classList.add('out'), 1000); setTimeout(() => { e.remove(); res(); }, 1300);
+});
+const kdxHTML = (P) => {
+  const d = dexOf(P), got = Object.keys(d).length, forms = Object.values(d).reduce((x, y) => x + y + 1, 0);
+  const rows = A.SPECIES.map((s) => { const f = d[s.id], has = f !== undefined;
+    return `<div class="kdx-row ${has ? '' : 'unk'}" style="--c:${TY[s.t].c}"><div class="kdx-h"><b>#${dexNo(s.id)}</b> ${has ? esc(s.forms[0]) + ' ' + tyBadge(s.t) : '???'}</div>
+      <div class="kdx-forms">${s.forms.map((n, i) => { const ok = has && i <= f; return `<div class="kdx-f ${ok ? '' : 'lock'}">${ok ? imgTag({ sp: s.id, f: i }) : `<div class="ar-pic"><img src="${A.imgOf(s.id, i)}" class="sil" alt="" loading="lazy"></div>`}<small>${ok ? esc(n) : i === 5 ? 'Legendaria' : 'Forma ' + (i + 1)}</small></div>`; }).join('')}</div>
+      <p class="small muted" style="margin:6px 0 0">${has ? esc(s.passive[0]) + ': ' + esc(s.passive[1]) : typeof s.zone === 'number' ? 'Se descubre al completar la zona ' + esc(REGIONS[s.zone]) + ' del Camino' : 'Compañero inicial: se desbloquea ganando batallas (5 y 15 victorias)'}</p></div>`; }).join('');
+  const soon = Array.from({ length: SEASON - A.SPECIES.length }, (_, k) => `<div class="kdx-soon">#${String(A.SPECIES.length + k + 1).padStart(3, '0')}<b>?</b></div>`).join('');
+  return `<p class="muted">Temporada 1 · <b>${got}</b> de ${SEASON} criaturas · <b>${forms}</b> formas descubiertas</p>${rows}<h3 class="ar-h">Llegan con los países del Camino</h3><div class="kdx-soons">${soon}</div>`;
+};
+const kotodex = (P, onBack) => {
+  const ov = overlay(`<div class="ar-sheet kdx"><div class="row"><button class="btn ghost sm" id="bk">← Volver</button><h2 style="margin:0 0 0 8px">📕 Kotodex</h2></div>${kdxHTML(P)}</div>`, 'sheet');
+  $('#bk', ov).onclick = () => { ov.remove(); onBack && onBack(); };
+};
+// ver la colección de otra persona de la familia (solo mirar)
+K.viewFamily = (Q) => {
+  if (!Q) return; const a = A.st(Q);
+  const ov = overlay(`<div class="ar-sheet"><div class="row"><button class="btn ghost sm" id="bk">← Volver</button><h2 style="margin:0 0 0 8px">Colección de ${esc(Q.name)}</h2></div>
+    <div class="ar-tabs"><button class="on" data-t="g">🎴 Goshuin (${Q.stamps.length})</button><button data-t="k">📕 Kotodex</button><button data-t="e">⚔️ Equipo</button></div><div id="fv"></div></div>`, 'sheet');
+  const show = (t) => {
+    $$('[data-t]', ov).forEach(b => b.classList.toggle('on', b.dataset.t === t)); const box = $('#fv', ov);
+    if (t === 'g') box.innerHTML = Q.stamps.length ? `<div class="book">${Q.stamps.map(st => `<div><div class="gpage">${K.goshuinSVG(st, false)}</div><div class="gcap">${esc(st.t)}</div>${st.used ? '<div class="gused">🎴 Ofrecido</div>' : ''}</div>`).reverse().join('')}</div>` : '<p class="muted">Todavía no tiene sellos.</p>';
+    else if (t === 'k') box.innerHTML = kdxHTML(Q);
+    else { const team = (a.team || []).map(u => a.coll[u]).filter(Boolean); box.innerHTML = `<p class="muted">🏆 ${a.wins} victorias · 🏅 ${Object.keys(a.badges || {}).length} medallas</p><div class="ar-team">${team.map(c => `<div class="ar-card" style="--c:${TY[A.sp(c.sp).t].c}">${imgTag(c)}<b>${esc(nameOf(c))}</b><small>Nv ${c.lv}</small><span class="ar-st">${stars(c.f)}</span></div>`).join('') || '<p class="muted">Sin equipo todavía.</p>'}</div>`; }
+  };
+  $$('[data-t]', ov).forEach(b => b.onclick = () => { sfx.tap(); show(b.dataset.t); }); show('g');
+  $('#bk', ov).onclick = () => ov.remove();
+};
+const REGIONS = ['Asia Oriental', 'América', 'Europa', 'África y Medio Oriente', 'Oceanía', 'Asia del Sur', 'La cima del mundo'];
+const TRAINERS = [
+  [['Aprendiz Hana', '🌸'], ['Monje Taro', '🧘'], ['Ninja Ren', '🥷'], ['Samurái Aiko', '⚔️'], ['Maestra Sakura', '🏯']],
+  [['Exploradora Luna', '🧭'], ['Guía Inti', '🦙'], ['Capitán Río', '🛶'], ['Guardiana Ixchel', '🌽'], ['Gran Jaguar Tlaloc', '🐆']],
+  [['Escudero Leo', '🛡️'], ['Arquera Elena', '🏹'], ['Caballero Hugo', '🐴'], ['Hechicera Morgana', '🔮'], ['Rey Arturo del Valle', '👑']],
+  [['Nómada Amir', '🐪'], ['Cazadora Zuri', '🦁'], ['Escriba Nefer', '📜'], ['Chamán Kofi', '🥁'], ['Faraona Nefertari', '🔱']],
+  [['Surfista Kai', '🏄'], ['Buzo Mere', '🤿'], ['Navegante Moana', '⛵'], ['Anciano Tama', '🪃'], ['Reina del Arrecife', '🐚']],
+  [['Yogui Ravi', '🧘'], ['Bailarina Priya', '💃'], ['Sherpa Tenzin', '🏔️'], ['Sabio Arjun', '📿'], ['Maharajá Vikram', '🐘']],
+  [['Inuk Siku', '🧊'], ['Vigía Freya', '🌌'], ['Lobo Gris Odín', '🐺'], ['Chamana Aurora', '✨'], ['Guardián de la Cima', '🌠']]
+];
+
+// ---------- estado ----------
+A.st = (P) => {
+  const a = P.arena = P.arena || {};
+  a.coll = a.coll || {}; a.team = a.team || []; a.wins = a.wins || 0; a.beaten = a.beaten || {}; a.n = a.n || 0; a.fought = a.fought || {}; a.badges = a.badges || {}; a.dojo = a.dojo || { days: {}, spent: 0 }; a.seen = a.seen || {};
+  return a;
+};
+const give = (P, sp, lv = 5) => { const a = A.st(P); const uid = 'c' + (++a.n) + Math.random().toString(36).slice(2, 5); a.coll[uid] = { sp, f: 0, lv, xp: 0, evo: 0, secret: null, ranks: {}, got: K.today() }; if (a.team.length < 5) a.team.push(uid); return uid; };
+const owns = (P, sp) => Object.values(A.st(P).coll).some(c => c.sp === sp);
+A.zonesDone = (P) => { const p = K.path(P.lang); let n = 0; p.forEach((nd, i) => { if (nd.kind === 'exam' && i < P.node) n++; }); if (P.node >= p.length) n = 7; return Math.min(7, n); };
+A.energy = (P) => { const a = A.st(P), D = K.day(P), max = Math.min(20, 3 + 3 * (D.les || 0)), used = a.fought[K.today()] || 0; return { max, used, left: Math.max(0, max - used) }; };
+A.dojoPts = (P) => {
+  const a = A.st(P), pl = K.plan(P);
+  for (const [d, D] of Object.entries(P.days || {})) { const extra = Math.max(0, Math.floor((D.eff || 0) / 60) - pl.min); if (extra > (a.dojo.days[d] || 0)) a.dojo.days[d] = extra; }
+  const earned = Object.values(a.dojo.days).reduce((x, y) => x + y, 0);
+  return { earned, left: earned - (a.dojo.spent || 0) };
+};
+const freeStamps = (P) => P.stamps.map((s, i) => ({ s, i })).filter(o => !o.s.used);
+// criaturas nuevas por zona superada; segundo y tercer compañero inicial por victorias
+const syncNew = (P) => {
+  const a = A.st(P), out = [];
+  if (!Object.keys(a.coll).length) return out;
+  const z = A.zonesDone(P);
+  A.SPECIES.filter(s => typeof s.zone === 'number' && s.zone < z && !owns(P, s.id)).forEach(s => { const uid = give(P, s.id, 5 + s.zone * 3); out.push(uid); });
+  return out;
+};
+const startersOwned = (P) => A.SPECIES.filter(s => s.zone === 'starter' && owns(P, s.id)).length;
+const startersAllowed = (P) => 1 + (A.st(P).wins >= 5 ? 1 : 0) + (A.st(P).wins >= 15 ? 1 : 0);
+
+// ---------- experiencia ----------
+const gainXP = (c, xp) => {
+  const before = c.lv; let capped = false;
+  if (c.lv >= A.CAPS[c.f]) return { up: 0, capped: true };
+  c.xp += xp;
+  while (c.xp >= A.xpNext(c.lv)) { c.xp -= A.xpNext(c.lv); c.lv++; if (c.lv >= A.CAPS[c.f]) { c.xp = 0; capped = true; break; } }
+  return { up: c.lv - before, capped };
+};
+
+// ---------- pantalla principal de la arena ----------
+let ctx = null;
+K.renderArena = (P, ui) => {
+  ctx = ui; const a = A.st(P);
+  if (!Object.keys(a.coll).length) return pickStarter(P, true);
+  const news = syncNew(P); if (news.length) { K.save(P.id); return reveal(P, news, () => K.renderArena(P, ui)); }
+  if (startersOwned(P) < startersAllowed(P)) return pickStarter(P, false);
+  { const d = dexOf(P); if (JSON.stringify(d) !== JSON.stringify(a.dex || {})) { a.dex = d; K.save(P.id); } }
+  const en = A.energy(P), dj = A.dojoPts(P), z = A.zonesDone(P), fs = freeStamps(P).length;
+  const team = a.team.map(u => [u, a.coll[u]]).filter(x => x[1]);
+  const regs = REGIONS.map((r, ri) => {
+    const open = ri <= z; const done = TRAINERS[ri].map((_, ti) => !!a.beaten[ri + '-' + ti]);
+    return `<div class="ar-reg ${open ? '' : 'lock'}" style="background-image:linear-gradient(90deg,#000a,#0003 60%,#0000),url(${A.bgUrl(ri)})">
+      <div class="ar-regh"><b>${a.badges[ri] ? '🏅 ' : ''}${esc(r)}</b><small>${open ? `Nivel ${4 + ri * 8}–${12 + ri * 8}` : '🔒 Completa la zona ' + (ri + 1) + ' del Camino'}</small></div>
+      ${open ? `<div class="ar-trs">${TRAINERS[ri].map(([n, e], ti) => { const can = ti === 0 || done[ti - 1]; return `<button class="ar-tr ${done[ti] ? 'won' : ''} ${ti === 4 ? 'boss' : ''}" ${can ? `data-fight="${ri}-${ti}"` : 'disabled'}><span>${can ? e : '🔒'}</span><small>${esc(n.split(' ')[0])}${ti === 4 ? ' 👑' : ''}</small>${done[ti] ? '<i>✓</i>' : ''}</button>`; }).join('')}</div>` : ''}
+    </div>`;
+  }).join('');
+  const others = K.order().filter(id => id !== P.id && K.state.profiles[id] && K.state.profiles[id].arena && (K.state.profiles[id].arena.team || []).length);
+  const body = `<div class="page ar-home">
+    <div class="ar-hero"><div><h2 style="margin:0">Arena Kotodama</h2><p class="muted" style="margin:4px 0 0">Tus criaturas suben de nivel peleando y evolucionan con tus goshuin.</p></div>
+      <div class="ar-meters"><div class="ar-meter" title="Batallas de hoy">⚡ <b>${en.left}</b>/${en.max}<small>batallas hoy</small></div><div class="ar-meter">🎴 <b>${fs}</b><small>goshuin libres</small></div><div class="ar-meter">🥋 <b>${dj.left}</b><small>puntos dojo</small></div></div></div>
+    ${en.left === 0 ? `<div class="card tip">Se acabaron las batallas de hoy. Cada lección bien hecha te da <b>3 batallas más</b>. ¡Aprende y vuelve más fuerte!</div>` : ''}
+    <h3 class="ar-h">Mi equipo <small class="muted">(hasta 5)</small></h3>
+    <div class="ar-team">${team.map(([u, c]) => card(u, c)).join('')}${team.length < 5 ? `<button class="ar-card add" data-coll>＋<small>Agregar</small></button>` : ''}</div>
+    <div class="row" style="gap:10px;flex-wrap:wrap;margin:8px 0 2px"><button class="btn ghost" data-coll>📖 Colección (${Object.keys(a.coll).length})</button><button class="btn ghost" data-kdx>📕 Kotodex (${Object.keys(dexOf(P)).length}/${SEASON})</button><button class="btn ghost" data-help>❓ Cómo se juega</button></div>
+    <h3 class="ar-h">Viaje de batallas</h3>
+    <div class="ar-regs">${regs}</div>
+    <h3 class="ar-h">Más batallas</h3>
+    <div class="grid2"><button class="ar-big" data-train style="background-image:linear-gradient(90deg,#2b1d58dd,#2b1d5866),url(${A.bgUrl(Math.min(6, z))})"><b>🌿 Criaturas salvajes</b><small>Batalla de entrenamiento a tu nivel</small></button>
+    <button class="ar-big" data-duels style="background-image:linear-gradient(90deg,#3a1d1ddd,#3a1d1d66),url(${A.bgUrl(7)})"><b>⚔️ Duelo familiar</b><small>${others.length ? 'Reta al equipo de alguien de tu familia' : 'Cuando otra persona tenga equipo, podrás retarla'}</small></button></div>
+  </div>`;
+  app().innerHTML = ui.header(P) + body + ui.tabsBar(); ui.bindChrome();
+  $$('[data-uid]').forEach(b => b.onclick = () => { sfx.tap(); creature(P, b.dataset.uid); });
+  $$('[data-coll]').forEach(b => b.onclick = () => { sfx.tap(); collection(P); });
+  $('[data-help]').onclick = () => help();
+  $('[data-kdx]').onclick = () => { sfx.tap(); kotodex(P); };
+  $$('[data-fight]').forEach(b => b.onclick = () => { const [r, t] = b.dataset.fight.split('-').map(Number); startBattle(P, trainerSetup(r, t)); });
+  $('[data-train]').onclick = () => startBattle(P, wildSetup(P));
+  $('[data-duels]').onclick = () => { if (!others.length) { K.toast('Todavía nadie más tiene equipo'); return; } duelPick(P, others); };
+};
+const card = (u, c) => `<button class="ar-card" data-uid="${u}" style="--c:${TY[A.sp(c.sp).t].c}">${imgTag(c)}<b>${esc(nameOf(c))}</b><small>Nv ${c.lv} · ${TY[A.sp(c.sp).t].e}</small><span class="ar-st">${stars(c.f)}</span>${c.lv >= A.CAPS[c.f] && c.f < 5 ? '<em>¡Evoluciona!</em>' : ''}</button>`;
+const back = (P) => K.renderArena(P, ctx);
+const overlay = (html, cls = '') => { const ov = document.createElement('div'); ov.className = 'ar-ov ' + cls; ov.innerHTML = html; document.body.appendChild(ov); return ov; };
+
+const help = () => {
+  const ov = overlay(`<div class="modal ar-help"><h3>Cómo se juega</h3>
+  <p>🎴 <b>Goshuin</b>: los ganas aprendiendo (unidades, conversaciones, exámenes, logros). Cada uno se ofrece <b>una sola vez</b> para que tu criatura evolucione.</p>
+  <p>⬆️ <b>Niveles</b>: solo se suben peleando. Cada forma tiene un nivel máximo; para pasarlo hay que evolucionar.</p>
+  <p>🌟 <b>6 formas</b>: Cría → Joven → Guerrero → Campeón → Maestro → <b>Legendario</b> metálico con aura. Evolucionar cuesta 3, 5, 8, 12 y 20 goshuin (48 en total).</p>
+  <p>✦ <b>Goshuin especiales</b> (examen 合, conversación 話, logro) pueden enseñar una <b>técnica secreta</b>.</p>
+  <p>💎 <b>Ki</b>: tu equipo empieza con 3 y gana 2 por turno (máx. 10). Los ataques fuertes cuestan más Ki: ¡ahorra para el definitivo!</p>
+  <p>🔥 <b>Tipos</b>: ${Object.entries(TY).map(([k, t]) => `${t.e} ${t.n} gana a ${t.strong.map(s => TY[s].e).join('')}`).join(' · ')}. Un ataque súper eficaz hace el doble.</p>
+  <p>🛡️ <b>Banca</b>: las criaturas que esperan en tu equipo dan su habilidad pasiva a la que pelea.</p>
+  <p>🥋 <b>Dojo</b>: cada minuto extra de práctica, después de cumplir tu plan del día, da 1 punto para subir el rango de un ataque.</p>
+  <p>⚡ <b>Energía</b>: 3 batallas al día, +3 por cada lección bien hecha.</p>
+  <button class="btn" id="ok">¡Entendido!</button></div>`);
+  $('#ok', ov).onclick = () => ov.remove();
+};
+
+// ---------- elegir compañero inicial ----------
+const pickStarter = (P, first) => {
+  const opts = A.SPECIES.filter(s => s.zone === 'starter' && !owns(P, s.id));
+  const ov = overlay(`<div class="ar-pick"><h2>${first ? 'Elige a tu primer compañero' : '¡Puedes elegir otro compañero!'}</h2><p class="muted">${first ? 'Te acompañará en todo el viaje. Sube de nivel peleando y evoluciona con tus goshuin.' : `Ganaste ${A.st(P).wins} batallas. Elige quién se une a tu equipo.`}</p>
+  <div class="ar-picks">${opts.map(s => `<button class="ar-pk" data-sp="${s.id}" style="--c:${TY[s.t].c}">${imgTag({ sp: s.id, f: 0 })}<b>${esc(s.forms[0])}</b>${tyBadge(s.t)}<div class="ar-line">${[1, 2, 3, 4, 5].map(f => `<img src="${A.imgOf(s.id, f)}" class="sil" alt="">`).join('')}</div><small>${esc(s.passive[0])}: ${esc(s.passive[1])}</small></button>`).join('')}</div></div>`, 'dark');
+  $$('[data-sp]', ov).forEach(b => b.onclick = () => { sfx.fanfare(); const uid = give(P, b.dataset.sp, 5); K.save(P.id); ov.remove(); reveal(P, [uid], () => back(P), true); });
+};
+const reveal = (P, uids, done, isStarter) => {
+  const q = uids.slice();
+  const next = () => {
+    const u = q.shift(); if (!u) { done && done(); return; }
+    const c = A.st(P).coll[u], s = A.sp(c.sp);
+    const ov = overlay(`<div class="ar-rev"><div class="rays" style="--c:${TY[s.t].c}"></div>${imgTag(c, 'big pop')}<div class="kdx-new">📕 KOTODEX #${dexNo(s.id)} · NUEVA ENTRADA</div><h2>${isStarter ? '¡' + esc(s.forms[0]) + ' es tu compañero!' : '¡Nueva criatura: ' + esc(s.forms[0]) + '!'}</h2>
+      <p>${tyBadge(s.t)} ${typeof s.zone === 'number' ? 'Te la ganaste al completar la zona <b>' + esc(REGIONS[s.zone]) + '</b>.' : ''}</p><p class="muted">${esc(s.passive[0])}: ${esc(s.passive[1])}</p><button class="btn" id="ok">¡Genial!</button></div>`, 'dark');
+    sfx.levelup(); K.announce && K.announce(isStarter ? 'Your partner is ready!' : 'New creature discovered!'); $('#ok', ov).onclick = () => { ov.remove(); next(); };
+  };
+  next();
+};
+
+// ---------- colección ----------
+const collection = (P) => {
+  const a = A.st(P);
+  const all = Object.entries(a.coll).sort((x, y) => y[1].lv - x[1].lv);
+  const missing = A.SPECIES.filter(s => !owns(P, s.id));
+  const ov = overlay(`<div class="ar-sheet"><div class="row"><button class="btn ghost sm" id="bk">← Volver</button><h2 style="margin:0 0 0 8px">Colección</h2></div>
+    <p class="muted">Toca una criatura para verla, ponerla en tu equipo o evolucionarla.</p>
+    <div class="ar-team">${all.map(([u, c]) => card(u, c).replace('class="ar-card"', `class="ar-card ${a.team.includes(u) ? 'inteam' : ''}"`)).join('')}
+    ${missing.map(s => `<div class="ar-card unk">${`<div class="ar-pic"><img src="${A.imgOf(s.id, 0)}" class="sil" alt=""></div>`}<b>???</b><small>${typeof s.zone === 'number' ? 'Zona: ' + esc(REGIONS[s.zone]) : 'Compañero inicial'}</small></div>`).join('')}</div></div>`, 'sheet');
+  $('#bk', ov).onclick = () => { ov.remove(); back(P); };
+  $$('[data-uid]', ov).forEach(b => b.onclick = () => { ov.remove(); creature(P, b.dataset.uid); });
+};
+
+// ---------- ficha de criatura: evolución, goshuin, dojo ----------
+const creature = (P, uid) => {
+  const a = A.st(P), c = a.coll[uid]; if (!c) return back(P);
+  const s = A.sp(c.sp), st = A.stats(c), cap = A.CAPS[c.f], cost = A.COST[c.f], dj = A.dojoPts(P), fs = freeStamps(P);
+  const lvlOk = c.lv >= cap, evoOk = c.f < 5 && c.evo >= cost;
+  const mv = A.movesFor(c);
+  const nextMoves = c.f < 4 ? A.POOLS[s.t][[2, 3, 4, 5][c.f]] : null;
+  const bar = (v, m, col) => `<div class="ar-bar"><i style="width:${Math.min(100, v / m * 100)}%;background:${col}"></i></div>`;
+  const ov = overlay(`<div class="ar-sheet ar-cr" style="--c:${TY[s.t].c}">
+    <div class="row"><button class="btn ghost sm" id="bk">← Volver</button><span class="sp"></span>${a.team.includes(uid) ? `<button class="btn ghost sm" id="tm">Quitar del equipo</button>` : `<button class="btn sm" id="tm" ${a.team.length >= 5 ? 'disabled' : ''}>＋ Al equipo</button>`}</div>
+    <div class="ar-crtop"><div class="ar-stage" style="background-image:linear-gradient(#0000,#0008),url(${A.bgUrl(typeof s.zone === 'number' ? s.zone : 7)})">${imgTag(c, 'big')}</div>
+    <div class="ar-info"><h2>${esc(nameOf(c))}</h2><div>${tyBadge(s.t)} <span class="ar-form">${A.FORM_NAMES[c.f]}</span></div><div class="ar-st big">${stars(c.f)}</div>
+      <div class="ar-stats">${[['❤️ Vida', st.hp, 900], ['⚔️ Ataque', st.atk, 380], ['🛡️ Defensa', st.def, 380], ['💨 Velocidad', st.spd, 380]].map(([n, v, m]) => `<div><small>${n}</small>${bar(v, m, 'var(--c)')}<b>${v}</b></div>`).join('')}</div>
+      <p class="small"><b>Habilidad de banca · ${esc(s.passive[0])}:</b> ${esc(s.passive[1])}</p></div></div>
+    <div class="card ar-evo"><h3>Evolución ${c.f < 5 ? `→ <span class="muted">${c.f + 1 < 5 ? '???' : '¿Legendario?'}</span>` : '· ¡forma legendaria!'}</h3>
+      <div class="ar-line big">${s.forms.map((n, f) => `<div class="${f === c.f ? 'cur' : ''}"><img src="${A.imgOf(s.id, f)}" class="${f > c.f ? 'sil' : ''}" alt=""><small>${f <= c.f ? esc(n) : '???'}</small></div>`).join('')}</div>
+      ${c.f < 5 ? `<div class="ar-prog"><div><small>⬆️ Nivel ${c.lv} / ${cap} ${lvlOk ? '✅' : '(solo peleando)'}</small>${bar(c.lv, cap, '#5bc0ff')}${!lvlOk ? `<small class="muted">XP ${c.xp}/${A.xpNext(c.lv)}</small>` : ''}</div>
+        <div><small>🎴 Goshuin ${c.evo} / ${cost} ${evoOk ? '✅' : ''}</small>${bar(c.evo, cost, '#e8453c')}<small class="muted">Te quedan ${fs.length} goshuin libres</small></div></div>
+        <div class="grid2"><button class="btn ghost" id="off" ${c.evo >= cost || !fs.length ? 'disabled' : ''}>🎴 Ofrecer goshuin</button><button class="btn ${lvlOk && evoOk ? 'glow' : ''}" id="evo" ${lvlOk && evoOk ? '' : 'disabled'}>✨ ¡Evolucionar!</button></div>
+        <p class="small muted">${!lvlOk ? `Necesita llegar al nivel ${cap} peleando` : ''}${!lvlOk && !evoOk ? ' y ' : ''}${!evoOk ? `${!lvlOk ? 'reunir' : 'Necesita'} ${cost - c.evo} goshuin más` : ''}${lvlOk && evoOk ? '¡Todo listo para evolucionar!' : '.'} Cada goshuin se usa una sola vez.</p>`
+      : `<p>Tu criatura llegó a su forma final. Ahora puede subir hasta el nivel 60.</p>`}
+    </div>
+    <div class="card"><h3>Ataques <small class="muted">· 🥋 ${dj.left} puntos de dojo</small></h3>
+      ${mv.map(id => { const m = A.MOVES[id], r = (c.ranks || {})[id] || 0, rc = A.RANK_COST[r]; return `<div class="ar-mv" style="--c:${m.t === 'neutro' ? '#d9a400' : TY[m.t].c}"><div><b>${esc(m.n)}</b> ${tyBadge(m.t)} <span class="ar-rk">${A.RANKS[r]}</span><br><small>${m.pow ? `Poder ${Math.round(m.pow * A.rankPow(r))}` : m.heal ? `Cura ${Math.round(m.heal * 100 * A.rankPow(r))}%` : 'Mejora'} · 💎 ${m.ki} Ki · Precisión ${m.acc}%${m.d ? ' · ' + esc(m.d) : ''}${m.st ? ` · ${m.st}% de ${A.STATUS[TY[m.t].status].e} ${A.STATUS[TY[m.t].status].n.toLowerCase()}` : ''}</small></div>
+        ${rc && !'sd'.includes(m.id[0]) ? `<button class="btn sm ghost" data-rank="${id}" ${dj.left >= rc ? '' : 'disabled'}>🥋 Rango ${A.RANKS[r + 1]} · ${rc} min</button>` : !'sd'.includes(m.id[0]) ? '<small class="muted">Rango máximo</small>' : ''}</div>`; }).join('')}
+      ${nextMoves ? `<p class="small muted">Al evolucionar aprenderá: <b>${esc(nextMoves.n)}</b>${nextMoves.ki >= 7 ? ' (¡ataque definitivo!)' : ''}.</p>` : ''}
+      <p class="small muted">🥋 Los puntos de dojo salen de los minutos extra que practicas después de cumplir tu plan del día.</p></div>
+    <div class="card"><h3>🥋 Técnica de dojo</h3>${c.dojo ? `<p>Domina <b>${esc(A.MOVES[c.dojo].n)}</b> ${tyBadge(s.t)}.</p>` : `<p>Con <b>${A.DOJO_COST} minutos</b> de práctica extra aprende <b>${esc(A.DOJO[s.t].n)}</b> (poder ${A.DOJO[s.t].pow}, 💎${A.DOJO[s.t].ki}).</p><button class="btn sm" id="dj" ${dj.left >= A.DOJO_COST ? '' : 'disabled'}>🥋 Entrenar (${A.DOJO_COST} min)</button>`}</div>
+    <div class="card"><h3>✦ Técnica secreta</h3>${c.secret ? `<p>Conoce <b>${esc(A.MOVES[c.secret].n)}</b>: ${esc(A.MOVES[c.secret].d)}</p>` : '<p class="muted">Ofrece un goshuin especial para enseñarle una técnica secreta (solo una a la vez).</p>'}
+      <div class="ar-secrets">${Object.entries(SPECIAL).map(([k, id]) => { const n = fs.filter(o => o.s.kind === k).length; const m = A.MOVES[id]; return `<button class="btn sm ${n ? '' : 'ghost'}" data-secret="${k}" ${n && c.secret !== id ? '' : 'disabled'}>${k === 'exam' ? '合' : k === 'talk' ? '話' : '★'} ${esc(m.n)} <small>(${n})</small></button>`; }).join('')}</div>
+      <p class="small muted">Sello de examen 合 → Sello del Maestro · Sello de conversación 話 → Voz del Equipo · Sello de logro → Estrella de la Fortuna</p></div>
+  </div>`, 'sheet');
+  const reopen = () => { ov.remove(); creature(P, uid); };
+  $('#bk', ov).onclick = () => { ov.remove(); back(P); };
+  $('#tm', ov).onclick = () => { sfx.tap(); if (a.team.includes(uid)) { if (a.team.length <= 1) { K.toast('Tu equipo necesita al menos una criatura'); return; } a.team = a.team.filter(x => x !== uid); } else if (a.team.length < 5) a.team.push(uid); K.save(P.id); reopen(); };
+  const off = $('#off', ov); if (off) off.onclick = () => { ov.remove(); offer(P, uid); };
+  const evo = $('#evo', ov); if (evo) evo.onclick = () => { ov.remove(); evolve(P, uid); };
+  const djb = $('#dj', ov); if (djb) djb.onclick = () => { if (A.dojoPts(P).left < A.DOJO_COST) return; c.dojo = A.DOJO[s.t].id; a.dojo.spent = (a.dojo.spent || 0) + A.DOJO_COST; K.save(P.id); sfx.levelup(); K.toast(`¡${nameOf(c)} aprendió ${A.DOJO[s.t].n}!`); reopen(); };
+  $$('[data-rank]', ov).forEach(b => b.onclick = () => { const id = b.dataset.rank, r = (c.ranks || {})[id] || 0, rc = A.RANK_COST[r]; if (A.dojoPts(P).left < rc) return; c.ranks = c.ranks || {}; c.ranks[id] = r + 1; a.dojo.spent = (a.dojo.spent || 0) + rc; K.save(P.id); sfx.levelup(); K.toast(`¡${A.MOVES[id].n} sube a rango ${A.RANKS[r + 1]}!`); reopen(); });
+  $$('[data-secret]', ov).forEach(b => b.onclick = () => { const k = b.dataset.secret; const o = freeStamps(P).find(o => o.s.kind === k); if (!o) return; o.s.used = uid; c.secret = SPECIAL[k]; K.save(P.id); sfx.stamp(); K.toast(`¡${nameOf(c)} aprendió ${A.MOVES[c.secret].n}!`); reopen(); });
+};
+
+// ---------- ofrecer goshuin ----------
+const offer = (P, uid) => {
+  const a = A.st(P), c = a.coll[uid], need = A.COST[c.f] - c.evo;
+  const fs = freeStamps(P).reverse(); const sel = new Set();
+  const ov = overlay(`<div class="ar-sheet"><div class="row"><button class="btn ghost sm" id="bk">← Volver</button><h2 style="margin:0 0 0 8px">Ofrecer goshuin</h2></div>
+    <p>Elige hasta <b>${need}</b> goshuin para ${esc(nameOf(c))}. <b>Cada goshuin solo se puede usar una vez.</b> Los especiales ✦ también pueden enseñar técnicas secretas, ¡piénsalo bien!</p>
+    <div class="ar-stamps">${fs.map(o => `<button class="ar-stp ${o.s.kind === 'exam' || o.s.kind === 'talk' || o.s.kind === 'ach' ? 'sp' : ''}" data-i="${o.i}"><span>${esc(o.s.k || '印')}</span><small>${esc((o.s.t || '').slice(0, 22))}</small></button>`).join('')}</div>
+    <div class="ar-offbar"><span id="cnt">0 / ${need}</span><button class="btn" id="go" disabled>🎴 Ofrecer</button></div></div>`, 'sheet');
+  $('#bk', ov).onclick = () => { ov.remove(); creature(P, uid); };
+  $$('[data-i]', ov).forEach(b => b.onclick = () => { const i = +b.dataset.i; if (sel.has(i)) sel.delete(i); else if (sel.size < need) sel.add(i); else { K.toast('Ya elegiste los que necesita'); return; } sfx.tap(); b.classList.toggle('on', sel.has(i)); $('#cnt', ov).textContent = `${sel.size} / ${need}`; $('#go', ov).disabled = !sel.size; });
+  $('#go', ov).onclick = async () => {
+    const list = [...sel]; ov.remove();
+    const anim = overlay(`<div class="ar-offer">${imgTag(c, 'big')}<div class="ar-fly" id="fly"></div><h2 id="ot">Ofreciendo goshuin…</h2></div>`, 'dark');
+    for (const i of list) { const st = P.stamps[i]; st.used = uid; c.evo++; const f = document.createElement('div'); f.className = 'ar-flys'; f.textContent = st.k || '印'; $('#fly', anim).appendChild(f); sfx.stamp(); await sleep(520); }
+    K.save(P.id); $('#ot', anim).textContent = `Progreso de evolución: ${c.evo} / ${A.COST[c.f]}`; sfx.bell(); await sleep(1300); anim.remove(); creature(P, uid);
+  };
+};
+
+// ---------- animación de evolución ----------
+const evolve = async (P, uid) => {
+  const a = A.st(P), c = a.coll[uid], s = A.sp(c.sp), from = { ...c };
+  c.f++; c.evo = 0; c.xp = 0; a.dex = dexOf(P); K.save(P.id);
+  const leg = c.f === 5;
+  const ov = overlay(`<div class="ar-evoA ${leg ? 'leg' : ''}" style="--c:${TY[s.t].c}"><div class="rays"></div><div class="ar-evoS">${imgTag(from, 'big a')}${imgTag(c, 'big b')}</div><h2 id="et">¿Qué está pasando?</h2><p id="ep" class="muted"></p><button class="btn" id="ok" style="visibility:hidden">¡Increíble!</button></div>`, 'dark');
+  sfx.bell(); await sleep(900);
+  ov.classList.add('go'); for (let i = 0; i < 10; i++) { K.tone && K.tone(300 + i * 90, 0, .18, 'triangle', .07); await sleep(260 - i * 18); }
+  ov.classList.add('flash'); sfx.fanfare(); await sleep(450);
+  ov.classList.add('done'); K.announce && K.announce(leg ? 'Legendary form!' : 'Evolution complete!');
+  $('.ar-evoS', ov).insertAdjacentHTML('afterend', `<div class="kdx-new">📕 KOTODEX #${dexNo(s.id)} · ${leg ? 'FORMA LEGENDARIA' : 'NUEVA FORMA ' + (c.f + 1) + ' de 6'}</div>`);
+  $('#et', ov).innerHTML = leg ? `¡${esc(s.forms[from.f])} alcanzó su forma <span class="ar-leg">LEGENDARIA</span>!` : `¡${esc(s.forms[from.f])} evolucionó en ${esc(s.forms[c.f])}!`;
+  const nm = A.POOLS[s.t][[2, 3, 4, 5, 5][from.f]];
+  $('#ep', ov).textContent = from.f < 3 ? `Aprendió ${nm.n}. Ahora puede subir hasta el nivel ${A.CAPS[c.f]}.` : `Ahora puede subir hasta el nivel ${A.CAPS[c.f]}.`;
+  $('#ok', ov).style.visibility = 'visible'; $('#ok', ov).onclick = () => { ov.remove(); creature(P, uid); };
+};
+
+// ---------- rivales ----------
+let seed = 1; const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+const foe = (sp, lv) => { const c = { sp, f: A.formFor(lv), lv, xp: 0, ranks: {} }; if (lv >= 30 && rnd() < .3) c.secret = ['s_exam', 's_talk', 's_ach'][Math.floor(rnd() * 3)]; return c; };
+const trainerSetup = (r, t) => {
+  seed = 977 + r * 131 + t * 17;
+  const boss = t === 4, lv = boss ? 12 + r * 8 : 4 + r * 8 + t * 2;
+  const size = boss ? Math.min(5, 3 + r) : Math.min(5, 1 + Math.floor((t + r * 2) / 2));
+  const home = A.SPECIES.find(s => s.zone === r);
+  const pool = A.SPECIES.map(s => s.id);
+  const team = []; for (let k = 0; k < size; k++) { const sp = (boss && k === size - 1 && home) ? home.id : pool[Math.floor(rnd() * pool.length)]; team.push(foe(sp, Math.max(3, lv - (size - 1 - k)))); }
+  const [n, e] = TRAINERS[r][t];
+  return { kind: 'trainer', r, t, boss, theme: r, foeName: n, foeEmoji: e, team, ai: boss ? 2 : t >= 2 ? 1 : 0 };
+};
+const wildSetup = (P) => {
+  const a = A.st(P); seed = (Date.now() % 100000) + 7;
+  const lvs = a.team.map(u => a.coll[u]).filter(Boolean).map(c => c.lv); const avg = Math.round(lvs.reduce((x, y) => x + y, 0) / Math.max(1, lvs.length));
+  const n = 1 + Math.floor(rnd() * Math.min(3, a.team.length)); const team = [];
+  for (let k = 0; k < n; k++) team.push(foe(A.SPECIES[Math.floor(rnd() * A.SPECIES.length)].id, Math.max(3, avg - 1 + Math.floor(rnd() * 3))));
+  return { kind: 'wild', theme: Math.min(6, A.zonesDone(P)), foeName: 'Criaturas salvajes', foeEmoji: '🌿', team, ai: 0 };
+};
+const duelPick = (P, others) => {
+  const ov = overlay(`<div class="modal"><h3>⚔️ Duelo familiar</h3><p class="muted">Elige a quién retar y cómo pelear.</p>${others.map(id => { const O = K.state.profiles[id]; return `<div class="ar-duel"><b>${esc(O.name)}</b> <small class="muted">${(O.arena.team || []).length} criaturas</small><div class="grid2"><button class="btn sm" data-hot="${id}">🤝 Juntos en este aparato</button><button class="btn sm ghost" data-o="${id}">🤖 Contra su equipo</button></div></div>`; }).join('')}
+    <p class="small muted">«Juntos»: cada quien elige su ataque en secreto y se pasan el aparato. «Contra su equipo»: la computadora maneja sus criaturas.</p><button class="btn ghost" id="x">Cancelar</button></div>`);
+  $('#x', ov).onclick = () => ov.remove();
+  $$('[data-o]', ov).forEach(b => b.onclick = () => { ov.remove(); const O = K.state.profiles[b.dataset.o]; const team = O.arena.team.map(u => O.arena.coll[u]).filter(Boolean).map(c => JSON.parse(JSON.stringify(c))); startBattle(P, { kind: 'duel', theme: 7, foeName: O.name, foeEmoji: '🏠', team, ai: 1, oid: O.id }); });
+  $$('[data-hot]', ov).forEach(b => b.onclick = () => { const O = K.state.profiles[b.dataset.hot]; const go = () => { ov.remove(); const uids = O.arena.team.filter(u => O.arena.coll[u]); startBattle(P, { kind: 'duel', hot: true, theme: 7, foeName: O.name, foeEmoji: '🤝', team: uids.map(u => O.arena.coll[u]), uids, ai: 0, oid: O.id }); }; if (O.pin && K.askPin) K.askPin(go, { title: `Clave de ${O.name}`, sub: `${O.name} debe escribir su clave para aceptar el duelo`, ok: (v) => v === O.pin || v === K.state.settings.pin }); else go(); });
+};
+
+// ---------- motor de batalla ----------
+const mk = (c, uid) => { const s = A.stats(c); return { uid, c, t: A.sp(c.sp).t, name: nameOf(c), ...s, max: s.hp, hp: s.hp, st: null, stT: 0, buf: { atk: 0, def: 0 }, moves: A.movesFor(c), seen: false }; };
+const act = (S) => S.mons[S.act];
+const bench = (S, id) => S.mons.some((m, k) => k !== S.act && m.hp > 0 && m.c.sp === id);
+const spdOf = (S) => { const m = act(S); return m.spd * (m.st === 'empapado' ? .5 : 1) * (bench(S, 'rai') ? 1.1 : 1); };
+const tierOf = (mv) => 'sd'.includes(mv.id[0]) ? 3 : mv.ki >= 7 ? 4 : mv.ki >= 4 ? 3 : mv.ki >= 2 ? 2 : 1;
+const calc = (S, O, mv, rand = true) => {
+  const a = act(S), d = act(O), kD = A.kOf(d.c);
+  const ref = 60 * 1.6 * kD + 15;
+  const atk = a.atk * (1 + .25 * a.buf.atk) * (a.st === 'maldito' ? .7 : 1) * (bench(S, 'gobi') ? 1.1 : 1);
+  const def = d.def * (1 + .25 * d.buf.def) * (bench(O, 'khepri') ? 1.1 : 1);
+  let type = mv.t === 'neutro' ? 1 : A.mult(mv.t, d.t); if (mv.sure) type = Math.max(1, type);
+  const stab = mv.t === a.t ? 1.15 : 1;
+  const crit = rand && Math.random() < (mv.crit || .06);
+  const rank = A.rankPow(((a.c.ranks || {})[mv.id]) || 0);
+  const x = .15 * mv.pow / 40 * ref * Math.pow(atk / def, 1.1) * type * stab * (crit ? 1.5 : 1) * rank * (rand ? .88 + Math.random() * .12 : .94);
+  return { n: Math.max(1, Math.round(x)), type, crit };
+};
+const aiPick = (B, si) => {
+  const S = B.sides[si], O = B.sides[1 - si], me = act(S), op = act(O);
+  if (S.ai >= 1 && me.hp / me.max > .3 && A.mult(op.t, me.t) === 2 && !((S.swT || 0) > B.turn)) {
+    const k = S.mons.findIndex((m, k) => k !== S.act && m.hp > 0 && A.mult(op.t, m.t) < 1);
+    if (k >= 0 && Math.random() < (S.ai === 2 ? .65 : .3)) { S.swT = B.turn + 3; return { kind: 'switch', to: k }; }
+  }
+  if (S.ai >= 1 && !((S.swT || 0) > B.turn) && me.moves.every(id => { const m = A.MOVES[id]; return !m.pow || m.t === 'neutro' || A.mult(m.t, op.t) < 1; })) {
+    const k = S.mons.findIndex((m, k) => k !== S.act && m.hp > m.max * .3 && A.POOLS[m.t] && A.mult(m.t, op.t) >= 1);
+    if (k >= 0 && Math.random() < .7) { S.swT = B.turn + 3; return { kind: 'switch', to: k }; }
+  }
+  let best = me.moves[0], bv = -1;
+  const hasUlt = me.moves.some(id => A.MOVES[id].ki >= 7);
+  for (const id of me.moves) {
+    const mv = A.MOVES[id]; if (mv.ki > S.ki) continue; let v;
+    if (mv.pow > 0) { const d = calc(S, O, mv, false).n; v = Math.min(d, op.hp) * (mv.sure ? 1 : mv.acc / 100); if (d >= op.hp) v += 40; if (mv.st && !op.st) v += 6; }
+    else if (mv.heal) v = me.hp / me.max < .45 ? me.max * mv.heal * .9 * Math.pow(.6, me.healN || 0) : 2;
+    else v = me.hp / me.max > .6 && !me.buf[mv.buff] ? 14 : 1;
+    if (S.ai === 2 && hasUlt && mv.ki > 0 && mv.ki < 7 && S.ki + 2 >= 7 && op.hp > me.max * .25) v *= .6;
+    v *= S.ai === 0 ? (.55 + Math.random() * .9) : S.ai === 1 ? (.85 + Math.random() * .3) : 1;
+    if (v > bv) { bv = v; best = id; }
+  }
+  return { kind: 'move', id: best };
+};
+
+let B = null, SC = null, busy = false;
+const startBattle = async (P, setup) => {
+  const a = A.st(P), en = A.energy(P);
+  if (en.left <= 0) { K.toast('Ya no tienes batallas hoy. ¡Haz una lección para ganar 3 más!'); return; }
+  const team = a.team.filter(u => a.coll[u]); if (!team.length) { K.toast('Arma tu equipo primero'); return; }
+  a.fought[K.today()] = (a.fought[K.today()] || 0) + 1; const ks = Object.keys(a.fought).sort(); while (ks.length > 8) delete a.fought[ks.shift()]; K.save(P.id);
+  const me = { name: P.name, mons: team.map(u => mk(a.coll[u], u)), act: 0, ki: 3, ai: 0, player: true };
+  const op = { name: setup.foeName, mons: setup.team.map((c, k) => mk(c, setup.uids ? setup.uids[k] : 'f' + k)), act: 0, ki: 3, ai: setup.ai };
+  [me, op].forEach(S => { if (S.mons.some(m => m.c.sp === 'quetzi')) S.ki = 4; });
+  B = { P, setup, sides: [me, op], turn: 1, over: false };
+  K.inLesson = true;
+  const ov = overlay(`<div class="ar-bt"><div id="ar3d" class="ar-3d"></div><div class="ar-vig"></div>
+    <div class="ar-plate foe" id="pl1"></div><div class="ar-plate me" id="pl0"></div>
+    <div class="ar-msg" id="msg"></div><div class="ar-ban" id="ban"></div><div class="ar-lbox"><i></i><i></i></div>
+    <div class="ar-ctrl" id="ctrl"></div><button class="ar-x" id="flee" aria-label="Rendirse">✕</button></div>`, 'bt');
+  const host = $('#ar3d', ov);
+  try { if (!A.webgl) throw 0; SC = new A.Scene(host, setup.theme); } catch (e) { SC = new Flat(host, setup.theme); }
+  $('#flee', ov).onclick = () => { if (busy) return; confirmFlee(); };
+  hud(); msg(`${setup.foeEmoji} ${esc(setup.foeName)} te reta a una batalla`);
+  busy = true; K.announcePreload && K.announcePreload(Object.values(CALLS).map(c => c[0]).concat(['Ultimate power!', 'Final strike!']));
+  const vs = document.createElement('div'); vs.className = 'ar-vs';
+  vs.innerHTML = `<div class="l" style="--c:${TY[me.mons[0].t].c}"><img src="${A.img(me.mons[0].c)}" alt=""><b>${esc(P.name)}</b></div><div class="v">VS</div><div class="r" style="--c:${TY[op.mons[0].t].c}"><img src="${A.img(op.mons[0].c)}" alt=""><b>${setup.foeEmoji || ''} ${esc(setup.foeName)}</b></div>`;
+  $('.ar-bt', ov).appendChild(vs); if (K.noise && K.sfx.on) { K.noise(0, .5, .4, 160); K.tone(80, 0, .6, 'sine', .4, 40); K.tone(1200, .35, .25, 'square', .04, 300); }
+  await sleep(1700); vs.classList.add('out'); setTimeout(() => vs.remove(), 500);
+  await sleep(500); await SC.setMon(1, op.mons[0].c); op.mons[0].seen = true; hud();
+  await sleep(250); await SC.setMon(0, me.mons[0].c); me.mons[0].seen = true; enterHeal(me); hud();
+  msg(`¡Adelante, ${esc(me.mons[0].name)}!`); call('start'); busy = false; loop();
+};
+const confirmFlee = () => { const o = overlay(`<div class="modal center"><h3>¿Rendirte?</h3><p class="muted">Tus criaturas no ganarán experiencia en esta batalla.</p><div class="grid2"><button class="btn ghost" id="n">Seguir peleando</button><button class="btn red" id="y">Rendirme</button></div></div>`); $('#n', o).onclick = () => o.remove(); $('#y', o).onclick = () => { o.remove(); endBattle(false, true); }; };
+const msg = (t) => { const m = $('#msg'); if (m) { m.innerHTML = t; m.classList.remove('in'); void m.offsetWidth; m.classList.add('in'); } };
+const plate = (S, i) => {
+  const m = act(S); const pct = Math.max(0, m.hp / m.max * 100); const col = pct > 50 ? '#3ddc84' : pct > 20 ? '#ffc21a' : '#ff4d4d';
+  return `<div class="ar-pn"><b>${esc(m.name)}</b> <small>Nv ${m.c.lv}</small> ${tyBadge(m.t)} ${m.st ? `<span class="ar-stt" title="${A.STATUS[m.st].d}">${A.STATUS[m.st].e} ${A.STATUS[m.st].n}</span>` : ''}${m.buf.atk ? ' <span class="ar-stt">⚔️+' + m.buf.atk + '</span>' : ''}${m.buf.def ? ' <span class="ar-stt">🛡️+' + m.buf.def + '</span>' : ''}</div>
+  <div class="ar-hp"><i style="width:${pct}%;background:${col}"></i></div><div class="ar-pf"><span>${S.mons.map((x, k) => `<em class="${x.hp <= 0 ? 'ko' : k === S.act ? 'on' : ''}"></em>`).join('')}</span><span>${i === 0 ? `${Math.ceil(m.hp)}/${m.max}` : esc(S.name)}</span></div>
+  <div class="ar-ki">${Array.from({ length: 10 }, (_, k) => `<i class="${k < S.ki ? 'on' : ''}"></i>`).join('')}<small>Ki ${S.ki}</small></div>`;
+};
+const hud = () => { if (!B) return; const a = $('#pl0'), b = $('#pl1'); if (a) a.innerHTML = plate(B.sides[0], 0); if (b) b.innerHTML = plate(B.sides[1], 1); };
+const loop = async () => {
+  while (B && !B.over) {
+    if (B.setup.hot) await cover(0);
+    const a0 = await controls(0); if (!B || B.over) return;
+    let a1; if (B.setup.hot) { await cover(1); a1 = await controls(1); } else a1 = aiPick(B, 1);
+    if (!B || B.over) return; await turn(a0, a1);
+  }
+};
+const cover = (si) => new Promise(res => { const c = $('#ctrl'); if (c) c.innerHTML = ''; const o = overlay(`<div class="modal center"><h3>Turno de ${esc(B.sides[si].name)}</h3><p class="muted">Pásale el aparato. Que ${si ? 'el otro jugador' : 'tu rival'} no vea tu ataque.</p><button class="btn" id="go">¡Listo, elijo yo!</button></div>`); $('#go', o).onclick = () => { o.remove(); res(); }; });
+const controls = (si = 0) => new Promise(res => {
+  const c = $('#ctrl'); if (!c || !B || B.over) return res(null);
+  c.classList.remove('wait');
+  const S = B.sides[si], O = B.sides[1 - si], me = act(S), op = act(O), fin = canFinish(si);
+  if (fin && !S.finCalled) { S.finCalled = true; call('ready'); }
+  c.innerHTML = `${fin ? '<button class="ar-fin" data-fin>⚡ GOLPE FINAL KOTODAMA<small>Responde bien en inglés para rematar</small></button>' : ''}<div class="ar-moves">${me.moves.map(id => { const m = A.MOVES[id], ok = m.ki <= S.ki; const e = m.pow ? (m.t === 'neutro' ? 1 : m.sure ? Math.max(1, A.mult(m.t, op.t)) : A.mult(m.t, op.t)) : 0; const r = (me.c.ranks || {})[id] || 0;
+    return `<button class="ar-mb ${ok ? '' : 'no'} ${m.ki >= 7 ? 'ult' : ''}" data-mv="${id}" style="--c:${m.t === 'neutro' ? '#d9a400' : TY[m.t].c}" ${ok ? '' : 'disabled'}><b>${esc(m.n)}${r ? ' ' + A.RANKS[r] : ''}</b><small>💎${m.ki} · ${m.pow ? 'Poder ' + Math.round(m.pow * A.rankPow(r)) : m.heal ? 'Cura' : 'Mejora'}</small>${e === 2 ? '<em class="good">¡Súper eficaz!</em>' : e === .5 ? '<em class="bad">Poco eficaz</em>' : ''}</button>`; }).join('')}</div>
+    <div class="ar-sw">${B.setup.hot ? `<small class="ar-who">${esc(S.name)} · ${esc(me.name)}</small>` : ''}${S.mons.map((m, k) => k === S.act ? '' : `<button data-sw="${k}" ${m.hp > 0 ? '' : 'disabled'} title="Cambiar"><img src="${A.img(m.c)}" alt=""><i style="width:${m.hp / m.max * 100}%"></i></button>`).join('')}${S.mons.length > 1 ? '<small>Cambiar</small>' : ''}</div>`;
+  $$('[data-mv]', c).forEach(b => b.onclick = () => { if (busy) return; sfx.tap(); c.classList.add('wait'); res({ kind: 'move', id: b.dataset.mv }); });
+  $$('[data-sw]', c).forEach(b => b.onclick = () => { if (busy) return; sfx.tap(); c.classList.add('wait'); res({ kind: 'switch', to: +b.dataset.sw }); });
+  const fb = $('[data-fin]', c); if (fb) fb.onclick = () => { if (busy) return; sfx.tap(); c.classList.add('wait'); quiz(si).then(ok => res({ kind: 'fin', ok })); };
+});
+const canFinish = (si) => { const O = B.sides[1 - si], op = act(O); return op.hp > 0 && op.hp <= op.max * .22 && O.mons.filter(m => m.hp > 0).length === 1 && act(B.sides[si]).hp > 0; };
+// reto de idioma para el Golpe Final: una palabra que ya practicaste
+const quiz = (si) => new Promise(res => {
+  const Q = si && B.setup.hot ? K.state.profiles[B.setup.oid] : B.P; if (!Q) return res(true);
+  const all = K.items(Q), good = (id) => all[id] && all[id].es && all[id].tgt && all[id].ty !== 's' && all[id].tgt.length < 26;
+  let ids = Object.keys(Q.srs || {}).filter(good); if (ids.length < 6) ids = ids.concat(Object.keys(all).filter(good).slice(0, 40));
+  ids = [...new Set(ids)]; if (ids.length < 3) return res(true);
+  const sh = (x) => x.map(v => [Math.random(), v]).sort((p, q) => p[0] - q[0]).map(p => p[1]);
+  const pool = sh(ids), it = all[pool[0]], opts = [it];
+  for (const id of pool.slice(1)) { const x = all[id]; if (opts.length < 3 && !opts.some(o => o.tgt === x.tgt || o.es === x.es)) opts.push(x); }
+  const o3 = sh(opts), ja = Q.lang === 'ja', voice = (K.catalog(Q.lang) || {}).voice || 'en-US', T0 = Q.kid ? 10 : 8; let left = T0, done = false;
+  const o = overlay(`<div class="modal center ar-quiz"><div class="ar-qh">⚡ GOLPE FINAL KOTODAMA</div><p class="muted" style="margin:6px 0">${esc(Q.name)}, ¿cómo se dice en ${ja ? 'japonés' : 'inglés'}?</p><h2 style="margin:4px 0 10px">«${esc(it.es)}»</h2><div class="ar-qt"><i id="qt"></i></div><div class="ar-qo">${o3.map((x, k) => `<button class="btn" data-q="${k}">${esc(x.tgt)}</button>`).join('')}</div></div>`);
+  const end = (k) => { if (done) return; done = true; clearInterval(iv); const ok = k >= 0 && o3[k] === it;
+    $$('[data-q]', o).forEach((b, j) => { b.disabled = true; if (o3[j] === it) b.classList.add('ok'); else if (j === k) b.classList.add('bad'); });
+    if (ok) sfx.correct(); else sfx.wrong(); try { K.speak(it.tgt, voice); } catch (e) { }
+    setTimeout(() => { o.remove(); res(ok); }, ok ? 1000 : 2000); };
+  const iv = setInterval(() => { left -= .1; const b = $('#qt', o); if (b) b.style.width = Math.max(0, left / T0 * 100) + '%'; if (left <= 0) end(-1); }, 100);
+  $$('[data-q]', o).forEach(b => b.onclick = () => end(+b.dataset.q));
+});
+const doFinisher = async (si, ok) => {
+  const S = B.sides[si], O = B.sides[1 - si], me = act(S), op = act(O); if (op.hp <= 0) return;
+  if (!ok) { S.combo = 0; msg(`¡Respuesta equivocada! ${esc(op.name)} resiste el golpe final`); floatTxt(1 - si, '¡Resistió!', 'miss'); await SC.miss(1 - si); await sleep(500); return; }
+  const bt = $('.ar-bt'); B.finFx = true; S.finished = true;
+  msg(`${esc(me.name)} desata el <b>Golpe Final Kotodama</b>`);
+  bt.classList.add('cine', 'fin'); const kj = document.createElement('div'); kj.className = 'ar-kanji'; kj.textContent = '言霊'; bt.appendChild(kj); K.announce && K.announce('Final strike!');
+  await sleep(700);
+  if (SC.finisher) { setTimeout(() => bt.classList.add('wflash'), 3400); await SC.finisher(si, me.t); } else await SC.attack(si, me.t, 4);
+  op.hp = 0; hud(); kj.remove(); bt.classList.remove('cine', 'fin', 'wflash');
+  call('fin'); floatTxt(1 - si, 'K.O.', 'super'); await sleep(1500);
+};
+const floatTxt = (i, t, cls) => { if (!SC || !SC.monTop) return; const p = SC.monTop(i); const e = document.createElement('div'); e.className = 'ar-float ' + (cls || ''); e.innerHTML = t; e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; document.body.appendChild(e); setTimeout(() => e.remove(), 1500); };
+const banner = (mv, si, tier) => {
+  const b = $('#ban'); if (!b) return; const col = mv.t === 'neutro' ? '#ffd45a' : TY[mv.t].c;
+  b.className = 'ar-ban ' + (tier >= 4 ? 'ult' : 'on') + (si ? ' foe' : ''); b.style.setProperty('--c', col); b.innerHTML = `<span>${tier >= 4 ? '¡ATAQUE DEFINITIVO!' : si ? esc(B.sides[1].name) : ''}</span><b>${esc(mv.n)}</b>`;
+  if (tier >= 4) { $('.ar-bt').classList.add('cine'); K.announce && K.announce('Ultimate power!'); }
+  setTimeout(() => { b.className = 'ar-ban'; $('.ar-bt') && $('.ar-bt').classList.remove('cine'); }, tier >= 4 ? 2300 : 1200);
+};
+const setStatus = (O, m, st) => {
+  if (!st || m.st || m.hp <= 0) return false;
+  if ((st === 'maldito' || st === 'aturdido') && bench(O, 'loto')) { msg(`La calma del loto protege a ${esc(m.name)}`); return false; }
+  m.st = st; m.stT = st === 'aturdido' ? 1 : 3; return true;
+};
+const doMove = async (si, id) => {
+  const S = B.sides[si], O = B.sides[1 - si], me = act(S), op = act(O), mv = A.MOVES[id];
+  if (mv.ki > S.ki) return; S.ki -= mv.ki; hud();
+  if (me.st === 'aturdido') { msg(`💫 ${esc(me.name)} está aturdido y pierde el turno`); me.st = null; await sleep(1000); hud(); return; }
+  if (me.st === 'paralizado' && Math.random() < .25) { msg(`⚡ ${esc(me.name)} está paralizado y no puede moverse`); await sleep(1000); return; }
+  const tier = tierOf(mv), rk = A.rankPow(((me.c.ranks || {})[id]) || 0);
+  msg(`${esc(me.name)} usa <b>${esc(mv.n)}</b>`);
+  if (mv.pow > 0) {
+    const hit = mv.sure || Math.random() * 100 < mv.acc;
+    if (tier >= 3) await cutIn(me, mv, si);
+    await SC.attack(si, mv.t, tier, () => banner(mv, si, tier));
+    if (!hit) { S.combo = 0; call('miss'); floatTxt(1 - si, '¡Falló!', 'miss'); await SC.miss(1 - si); msg(`¡${esc(op.name)} lo esquivó!`); await sleep(500); await SC.camHome(); return; }
+    const r = calc(S, O, mv); op.hp = Math.max(0, op.hp - r.n);
+    floatTxt(1 - si, '-' + r.n, r.type === 2 ? 'super' : r.type < 1 ? 'weak' : ''); hud();
+    if (r.crit) setTimeout(() => floatTxt(1 - si, '¡Crítico!', 'crit'), 200);
+    S.combo = (S.combo || 0) + 1; O.combo = 0;
+    if (r.n >= op.max * .4) call('max'); else if (r.crit) call('crit'); else if (r.type === 2) call('super'); else if (S.combo === 3) call('combo');
+    await SC.hitMon(1 - si, r.crit);
+    if (r.type === 2) msg(`¡Es <b>súper eficaz</b>! ${TY[mv.t].e} gana a ${TY[op.t].e}`); else if (r.type < 1) msg(`No es muy eficaz…`);
+    if (mv.drain) { const h = Math.round(r.n * mv.drain); me.hp = Math.min(me.max, me.hp + h); floatTxt(si, '+' + h, 'heal'); }
+    if (op.hp > 0) {
+      const ts = mv.t !== 'neutro' && TY[mv.t].status;
+      let st = null; if (mv.st && Math.random() * 100 < mv.st) st = ts;
+      else if (bench(S, 'seti') && Math.random() < .1) st = 'enraizado'; else if (bench(S, 'drako') && Math.random() < .1) st = 'quemado'; else if (bench(S, 'aurora') && Math.random() < .1) st = 'paralizado';
+      if (setStatus(O, op, st)) { await sleep(350); msg(`${A.STATUS[st].e} ¡${esc(op.name)} quedó ${A.STATUS[st].n.toLowerCase()}!`); floatTxt(1 - si, A.STATUS[st].e + ' ' + A.STATUS[st].n, 'st'); }
+    }
+    hud(); await sleep(600); await SC.camHome(500);
+  } else {
+    banner(mv, si, tier);
+    if (mv.heal) { me.healN = (me.healN || 0) + 1; const h = Math.round(me.max * mv.heal * rk * Math.pow(.6, me.healN - 1)); me.hp = Math.min(me.max, me.hp + h); await SC.heal(si); floatTxt(si, '+' + h, 'heal'); }
+    if (mv.buff) { me.buf[mv.buff] = Math.min(2, me.buf[mv.buff] + 1); await SC.buff(si, mv.buff === 'atk' ? '#ff9a3d' : '#5bc0ff'); msg(`${esc(me.name)} sube su ${mv.buff === 'atk' ? 'ataque ⚔️' : 'defensa 🛡️'}`); }
+    hud(); await sleep(500);
+  }
+};
+const enterHeal = (S) => { if (bench(S, 'koral')) { const m = act(S); const h = Math.round(m.max * .1); if (m.hp < m.max) { m.hp = Math.min(m.max, m.hp + h); setTimeout(() => floatTxt(B.sides.indexOf(S), '+' + h + ' 🪸', 'heal'), 300); } } };
+const doSwitch = async (si, to) => {
+  const S = B.sides[si]; if (to === S.act || !S.mons[to] || S.mons[to].hp <= 0) return;
+  const old = act(S); old.buf = { atk: 0, def: 0 }; if (old.st === 'aturdido') old.st = null;
+  S.act = to; const m = act(S); m.seen = true;
+  msg(si ? `${esc(S.name)} cambia a <b>${esc(m.name)}</b>` : `¡Vuelve, ${esc(old.name)}! ¡Adelante, <b>${esc(m.name)}</b>!`);
+  await SC.setMon(si, m.c); enterHeal(S); hud();
+};
+const pickReplacement = (si = 0) => new Promise(res => {
+  const S = B.sides[si], O = B.sides[1 - si];
+  const o = overlay(`<div class="modal center"><h3>${B.setup.hot ? esc(S.name) + ': ' : ''}¿Quién sigue peleando?</h3><div class="ar-rep">${S.mons.map((m, k) => m.hp > 0 ? `<button data-k="${k}"><img src="${A.img(m.c)}" alt=""><b>${esc(m.name)}</b><small>${Math.ceil(m.hp)}/${m.max} ${TY[m.t].e} · vs ${TY[act(O).t].e} ×${A.mult(m.t, act(O).t)}</small></button>` : '').join('')}</div></div>`);
+  $$('[data-k]', o).forEach(b => b.onclick = () => { o.remove(); res(+b.dataset.k); });
+});
+const checkFaints = async () => {
+  for (const si of [1, 0]) {
+    const S = B.sides[si]; const m = act(S);
+    if (m.hp > 0 || m.koDone) continue;
+    m.koDone = true; msg(`${esc(m.name)} ya no puede pelear`); await SC.faint(si); await sleep(300);
+    const alive = S.mons.map((x, k) => x.hp > 0 ? k : -1).filter(k => k >= 0);
+    if (!alive.length) { await endBattle(si === 1); return true; }
+    call('ko'); await sleep(500);
+    let to; if (si === 0 || B.setup.hot) to = await pickReplacement(si); else { const pm = act(B.sides[0]); to = alive.sort((x, y) => A.mult(S.mons[y].t, pm.t) - A.mult(S.mons[x].t, pm.t) || S.mons[y].c.lv - S.mons[x].c.lv)[0]; }
+    S.act = to; S.mons[to].seen = true; S.replaced = true;
+    msg(si ? `${esc(S.name)} envía a <b>${esc(S.mons[to].name)}</b>` : `¡Adelante, <b>${esc(S.mons[to].name)}</b>!`);
+    await SC.setMon(si, S.mons[to].c); enterHeal(S); hud();
+  }
+  return false;
+};
+const endTurn = async () => {
+  for (const si of [0, 1]) {
+    const S = B.sides[si], O = B.sides[1 - si], m = act(S); if (m.hp <= 0) continue;
+    if (m.st === 'quemado') { const d = Math.max(1, Math.round(m.max * .08)); m.hp = Math.max(0, m.hp - d); floatTxt(si, '🔥 -' + d, 'weak'); await sleep(350); }
+    if (m.st === 'enraizado') { const d = Math.max(1, Math.round(m.max * .06)); m.hp = Math.max(0, m.hp - d); const o = act(O); if (o.hp > 0) o.hp = Math.min(o.max, o.hp + d); floatTxt(si, '🌿 -' + d, 'weak'); await sleep(350); }
+    if (bench(S, 'puri') && m.hp > 0 && m.hp < m.max) { const h = Math.max(1, Math.round(m.max * .04)); m.hp = Math.min(m.max, m.hp + h); floatTxt(si, '💧 +' + h, 'heal'); }
+    if (m.st && m.st !== 'aturdido' && --m.stT <= 0) { msg(`${esc(m.name)} ya no está ${A.STATUS[m.st].n.toLowerCase()}`); m.st = null; }
+    S.ki = Math.min(10, S.ki + 2);
+  }
+  B.turn++; hud();
+};
+const turn = async (pAct, eAct) => {
+  if (busy || !B || B.over) return; busy = true; $('#ctrl').classList.add('wait');
+  B.sides.forEach(S => S.replaced = false);
+  const acts = [[0, pAct], [1, eAct]];
+  const pri = (a) => a.kind === 'switch' ? 2 : a.kind === 'fin' ? 1 : 0;
+  acts.sort((x, y) => pri(y[1]) - pri(x[1]) || spdOf(B.sides[y[0]]) - spdOf(B.sides[x[0]]) || Math.random() - .5);
+  for (const [si, ac] of acts) {
+    if (B.over) break; const S = B.sides[si];
+    if (S.replaced) continue;
+    if (ac.kind === 'switch') await doSwitch(si, ac.to);
+    else if (ac.kind === 'fin') { if (act(S).hp <= 0) continue; await doFinisher(si, ac.ok); }
+    else { if (act(S).hp <= 0) continue; await doMove(si, ac.id); }
+    if (await checkFaints()) return;
+  }
+  if (B.over) return;
+  await endTurn(); if (await checkFaints()) return;
+  busy = false;
+};
+const endBattle = async (win, fled) => {
+  if (!B || B.over) return; B.over = true; busy = false;
+  const P = B.P, a = A.st(P), setup = B.setup;
+  const foes = B.sides[1].mons;
+  let xp = Math.round(foes.reduce((s, m) => s + 10 + m.c.lv * 4, 0) * (setup.boss ? 1.5 : 1) * (setup.kind === 'duel' ? .6 : 1));
+  if (!win) xp = fled ? 0 : Math.round(xp * .25);
+  const key = setup.kind === 'trainer' ? setup.r + '-' + setup.t : null;
+  const first = win && key && !a.beaten[key]; if (first) xp = Math.round(xp * 1.25);
+  const res = B.sides[0].mons.filter(m => m.seen).map(m => { const c = a.coll[m.uid]; if (!c) return null; const lv0 = c.lv; const g = gainXP(c, xp); return { c, lv0, ...g }; }).filter(Boolean);
+  if (setup.hot) { const OP = K.state.profiles[setup.oid], oa = OP && A.st(OP); if (oa) { const oxp = Math.round(B.sides[0].mons.reduce((s, m) => s + 10 + m.c.lv * 4, 0) * .6 * (win ? .25 : 1)); B.sides[1].mons.filter(m => m.seen).forEach(m => { const c = oa.coll[m.uid]; if (c) gainXP(c, oxp); }); if (!win) oa.wins++; K.save(OP.id); } }
+  if (win) { a.wins++; if (key) a.beaten[key] = a.beaten[key] || K.today(); if (setup.boss) a.badges[setup.r] = a.badges[setup.r] || K.today(); }
+  K.save(P.id); K.inLesson = false;
+  if (!fled) { const winner = B.sides[win ? 0 : 1]; call(setup.hot ? 'win' : win ? (B.sides[0].mons.every(m => m.hp > 0) ? 'perfect' : 'win') : 'lose'); await sleep(1500); if (win || setup.hot) sfx.fanfare(); else sfx.wrong(); B.finWin = winner.finished; }
+  const o = overlay(`<div class="ar-res ${win ? 'win' : 'lose'}"><h1>${setup.hot && !fled ? (win ? '¡Gana ' + esc(P.name) + '!' : '¡Gana ' + esc(setup.foeName) + '!') : win ? '¡Victoria!' : fled ? 'Te retiraste' : 'Derrota'}</h1>
+    ${B.finWin ? '<p class="ar-finok">⚡ ¡Con Golpe Final Kotodama!</p>' : ''}
+    ${win && setup.boss && first ? `<div class="ar-badge">🏅</div><p><b>¡Ganaste la medalla de ${esc(REGIONS[setup.r])}!</b></p>` : ''}
+    ${!win && !fled ? '<p>¡No te rindas! Entrena, evoluciona y prueba con tipos que ganen a los de tu rival.</p>' : ''}
+    <div class="ar-xp">${res.map(r => `<div>${imgTag(r.c)}<b>${esc(nameOf(r.c))}</b><small>${xp ? '+' + xp + ' XP' : 'Sin XP'}${r.up ? ` · <span class="up">¡Nivel ${r.c.lv}!</span>` : ''}${r.capped && r.c.f < 5 ? '<br><span class="cap">Nivel máximo: ¡evoluciona con goshuin!</span>' : ''}</small></div>`).join('')}</div>
+    <button class="btn" id="ok">Continuar</button></div>`, 'dark');
+  if (res.some(r => r.up)) setTimeout(() => sfx.levelup(), 700);
+  $('#ok', o).onclick = () => { o.remove(); closeBattle(); back(P); };
+};
+const closeBattle = () => { if (SC) SC.dispose(); SC = null; B = null; const b = $('.ar-ov.bt'); if (b) b.remove(); };
+
+// ---------- respaldo sin WebGL: escena plana con imágenes ----------
+class Flat {
+  constructor(host, theme) { this.host = host; host.classList.add('flat'); host.style.backgroundImage = `url(${A.bgUrl(theme)})`; this.el = [0, 1].map(i => { const d = document.createElement('div'); d.className = 'ar-fm s' + i; host.appendChild(d); return d; }); }
+  async setMon(i, c) { this.el[i].innerHTML = `<img src="${A.img(c)}" alt="">`; this.el[i].className = 'ar-fm s' + i + ' in'; await sleep(450); }
+  monTop(i) { const r = this.el[i].getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 10 }; }
+  async attack(i, type, tier, ban) { ban && ban(); this.el[i].classList.add('lunge'); await sleep(300); this.el[i].classList.remove('lunge'); this.host.style.setProperty('--fx', type === 'neutro' ? '#ffd45a' : TY[type].c); this.host.classList.add('fxon'); await sleep(350); this.host.classList.remove('fxon'); }
+  async hitMon(i) { this.el[i].classList.add('hit'); await sleep(400); this.el[i].classList.remove('hit'); }
+  async miss(i) { await sleep(300); }
+  async heal() { await sleep(500); } async buff() { await sleep(400); } async camHome() { }
+  async faint(i) { this.el[i].classList.add('ko'); await sleep(600); }
+  dispose() { }
+}
+})();

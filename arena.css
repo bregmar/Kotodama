@@ -184,3 +184,82 @@ img.sil{filter:brightness(0) opacity(.55)!important}
 .ar-rev .rays,.ar-evoA .rays{position:absolute}
 .ar-evoA.flash::after{position:absolute}
 .ar-rev .rays,.ar-evoA .rays{inset:auto;left:50%;top:50%;width:220vmax;height:220vmax;margin:-110vmax 0 0 -110vmax}
+/* ---- botones estilo videojuego ---- */
+.ar-mb{transition:transform .08s,box-shadow .08s;overflow:hidden;border:2px solid color-mix(in srgb,var(--c) 40%,#fff)}
+.ar-mb::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,#fff5 45%,transparent 60%);background-size:250% 100%;animation:arShine 3.2s ease-in-out infinite;pointer-events:none}
+.ar-mb:active:not(.no){transform:translateY(4px);box-shadow:0 0 0 color-mix(in srgb,var(--c) 50%,#000),inset 0 1px 0 #fff6}
+.ar-fin{display:block;width:100%;margin:0 0 8px;padding:12px 10px;border-radius:18px;border:3px solid #fff3b0;font-size:20px;font-weight:900;font-style:italic;letter-spacing:1px;color:#2b1700;background:linear-gradient(120deg,#b8860b,#ffe28a,#fff,#ffe28a,#b8860b);background-size:250% 100%;animation:arMetal 1.6s linear infinite,arFinP .9s ease-in-out infinite;box-shadow:0 5px 0 #7a5400,0 0 30px #ffd45a}
+.ar-fin small{display:block;font-size:12px;font-style:normal;letter-spacing:0;opacity:.8}
+.ar-fin:active{transform:translateY(4px);box-shadow:0 1px 0 #7a5400,0 0 30px #ffd45a}
+@keyframes arFinP{50%{filter:brightness(1.25)}}
+/* ---- frases del anunciador ---- */
+.ar-call{position:absolute;left:0;right:0;top:24%;z-index:8;text-align:center;pointer-events:none;animation:arCall 1.8s cubic-bezier(.2,1.4,.4,1) forwards}
+.ar-call b{display:inline-block;font-size:clamp(32px,8vw,76px);font-weight:900;font-style:italic;letter-spacing:2px;color:#fff;-webkit-text-stroke:2px #000;text-shadow:0 5px 0 #000,0 0 30px #ffb300;transform:skewX(-10deg)}
+.ar-call small{display:block;font-size:16px;font-weight:800;color:#ffe9a8;text-shadow:0 2px 4px #000}
+.ar-call.c-super b{color:#ffe14d}.ar-call.c-crit b{color:#ff6b6b}.ar-call.c-max b{color:#ff3d1f;text-shadow:0 5px 0 #000,0 0 40px #ff3d1f}.ar-call.c-ko b{color:#c7a6ff}.ar-call.c-miss b{color:#ddd}
+.ar-call.c-fin b,.ar-call.c-perfect b,.ar-call.c-win b{background:linear-gradient(90deg,#b8860b,#ffe28a,#fff,#ffe28a,#b8860b);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:0;filter:drop-shadow(0 4px 0 #000) drop-shadow(0 0 24px #ffd45a);animation:arMetal 1.5s linear infinite}
+.ar-call.c-fin{top:34%}.ar-call.c-fin b{font-size:clamp(38px,10vw,96px)}
+@keyframes arCall{0%{opacity:0;transform:scale(3)}12%{opacity:1;transform:scale(.92)}18%{transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:scale(1.08)}}
+/* ---- cut-in de técnica especial ---- */
+.ar-cut{position:absolute;inset:0;z-index:9;pointer-events:none;display:flex;align-items:center}
+.ar-cutb{position:relative;width:100%;height:clamp(140px,30vh,240px);background:linear-gradient(90deg,#000d,color-mix(in srgb,var(--c) 70%,#000) 45%,#000d);transform:skewY(-6deg);border-top:4px solid var(--c);border-bottom:4px solid var(--c);overflow:hidden;animation:arCutIn .28s cubic-bezier(.2,1.3,.4,1) both;box-shadow:0 0 40px var(--c)}
+.ar-cut.foe .ar-cutb{animation-name:arCutInR;transform:skewY(6deg)}
+.ar-cutb .ln{position:absolute;inset:-50% 0;background:repeating-linear-gradient(90deg,transparent 0 38px,#fff3 38px 41px);animation:arLines .25s linear infinite}
+.ar-cutb img{position:absolute;left:4%;bottom:-12%;height:125%;filter:drop-shadow(0 0 18px var(--c));transform:skewY(6deg);animation:arCutImg 1.2s ease-out both}
+.ar-cut.foe .ar-cutb img{left:auto;right:4%;transform:skewY(-6deg) scaleX(-1)}
+.ar-cutt{position:absolute;right:5%;top:50%;transform:translateY(-50%) skewY(6deg);text-align:right;color:#fff}
+.ar-cut.foe .ar-cutt{right:auto;left:5%;text-align:left;transform:translateY(-50%) skewY(-6deg)}
+.ar-cutt small{display:block;font-size:14px;font-weight:800;letter-spacing:3px;opacity:.85;text-transform:uppercase}
+.ar-cutt b{display:block;font-size:clamp(24px,6vw,52px);font-weight:900;font-style:italic;text-shadow:0 4px 0 #000,0 0 20px var(--c)}
+.ar-cut.out .ar-cutb{transition:transform .3s,opacity .3s;opacity:0;transform:skewY(-6deg) translateX(-30%)}
+@keyframes arCutIn{from{transform:skewY(-6deg) translateX(110%)}}
+@keyframes arCutInR{from{transform:skewY(6deg) translateX(-110%)}}
+@keyframes arLines{to{transform:translateX(41px)}}
+@keyframes arCutImg{from{transform:skewY(6deg) translateX(-25%) scale(.9)}to{transform:skewY(6deg) translateX(4%) scale(1.04)}}
+/* ---- pantalla VS ---- */
+.ar-vs{position:absolute;inset:0;z-index:12;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;background:#000c;overflow:hidden;transition:opacity .45s}
+.ar-vs.out{opacity:0}
+.ar-vs>div:not(.v){height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 55%,#000),#000);animation:arVsL .45s cubic-bezier(.2,1.3,.4,1) both}
+.ar-vs .r{animation-name:arVsR!important}
+.ar-vs img{height:min(46vh,300px);max-width:90%;object-fit:contain;filter:drop-shadow(0 0 24px var(--c))}
+.ar-vs .r img{transform:scaleX(-1)}
+.ar-vs b{color:#fff;font-size:clamp(18px,4vw,30px);font-weight:900;text-shadow:0 3px 0 #000;margin-top:8px}
+.ar-vs .v{font-size:clamp(60px,14vw,140px);font-weight:900;font-style:italic;color:#ffe28a;-webkit-text-stroke:3px #000;text-shadow:0 0 40px #ff7a00;padding:0 8px;animation:arVsV .6s .3s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes arVsL{from{transform:translateX(-100%)}}@keyframes arVsR{from{transform:translateX(100%)}}@keyframes arVsV{from{transform:scale(4) rotate(-20deg);opacity:0}}
+/* ---- Golpe Final ---- */
+.ar-bt.fin .ar-vig{background:radial-gradient(ellipse at center,transparent 30%,#000d 100%)}
+.ar-kanji{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);z-index:7;pointer-events:none;font-size:clamp(90px,26vw,240px);font-weight:900;color:transparent;-webkit-text-stroke:3px #ffe28a;text-shadow:0 0 50px #ffb300;opacity:0;animation:arKanji 3.6s ease-out forwards;font-family:serif}
+@keyframes arKanji{0%{opacity:0;transform:translate(-50%,-50%) scale(2.5)}15%{opacity:.95;transform:translate(-50%,-50%) scale(1)}70%{opacity:.5}100%{opacity:0;transform:translate(-50%,-50%) scale(1.3)}}
+.ar-bt.wflash::after{content:"";position:absolute;inset:0;z-index:11;background:#fff;pointer-events:none;animation:arFlash .7s ease-out forwards}
+.ar-finok{font-size:20px;font-weight:900;color:#ffe28a;text-shadow:0 2px 0 #000}
+.ar-quiz .ar-qh{font-weight:900;font-style:italic;font-size:20px;color:#b8860b;letter-spacing:1px}
+.ar-qt{height:10px;border-radius:6px;background:#0002;overflow:hidden;margin-bottom:12px}.ar-qt i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff4d4d,#ffc21a,#3ddc84)}
+.ar-qo{display:grid;gap:8px}.ar-qo .btn{font-size:18px}.ar-qo .btn.ok{background:#27a362!important;color:#fff}.ar-qo .btn.bad{background:#d84545!important;color:#fff}
+/* ---- Kotodex ---- */
+.kdx-new{display:inline-block;margin:8px auto 0;padding:6px 14px;border-radius:20px;background:linear-gradient(90deg,#b8860b,#ffe28a,#b8860b);background-size:250% 100%;animation:arMetal 2s linear infinite,arPop .6s .4s both;color:#2b1700;font-weight:900;letter-spacing:1px;font-size:14px}
+.kdx-row{background:#fff;border-radius:18px;padding:12px;margin:10px 0;border-left:6px solid var(--c);box-shadow:0 2px 8px #0001}
+.kdx-row.unk{opacity:.75}
+.kdx-h{font-size:17px;margin-bottom:6px}.kdx-h b{color:var(--c)}
+.kdx-forms{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.kdx-f{text-align:center}.kdx-f .ar-pic{width:100%;aspect-ratio:1;height:auto}.kdx-f small{display:block;font-size:10px;line-height:1.15;margin-top:2px}
+.kdx-f.lock small{opacity:.5}
+.kdx-soons{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}
+.kdx-soon{background:#2b1d58;color:#fff8;border-radius:12px;text-align:center;padding:8px 2px;font-size:11px;font-weight:800}.kdx-soon b{display:block;font-size:22px;color:#ffe28a}
+.ar-tabs{display:flex;gap:6px;margin:10px 0;flex-wrap:wrap}.ar-tabs button{flex:1;min-height:42px;border-radius:14px;border:0;background:#eee9f8;font-weight:800;font-size:14px}.ar-tabs button.on{background:#6a4bd8;color:#fff}
+/* ---- familia y duelos ---- */
+.fam{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.famb{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px;border-radius:16px;border:0;background:#f5f1ff;text-align:center}.famb .av{width:56px;height:56px}.famb small{font-size:11px;color:#6b6282}
+.ar-duel{padding:10px;border-radius:14px;background:#f5f1ff;margin:8px 0}.ar-duel .grid2{margin-top:6px}
+.ar-who{display:block;color:#fff;font-weight:800;font-size:12px;opacity:.85;margin-right:6px}
+@media (max-aspect-ratio:4/5){
+  .ar-vs{grid-template-columns:1fr;grid-template-rows:1fr auto 1fr}
+  .ar-vs>div:not(.v){width:100%}
+  .ar-vs img{height:min(26vh,220px)}
+  .ar-vs .v{padding:0;line-height:1}
+  .ar-call b{font-size:clamp(24px,8.6vw,60px)}
+  .ar-call.c-fin b{font-size:9.4vw;white-space:nowrap}
+}
+@keyframes arVsT{from{transform:translateY(-100%)}}@keyframes arVsB{from{transform:translateY(100%)}}
+.ar-vs .v{text-align:center}
+.ar-ctrl.wait .ar-fin{display:none}
+@media (max-aspect-ratio:4/5){.ar-fin{font-size:16px;padding:7px 8px;margin-bottom:6px}.ar-fin small{font-size:11px}}

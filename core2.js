@@ -104,6 +104,29 @@ K.azSpeak = async (text, lang, slow, kid) => {
   await new Promise((res) => { a.onended = res; a.onerror = res; a.play().catch(res); setTimeout(res, 20000); });
   return true;
 };
+// ---------- voz de anunciador para la Arena (frases originales en inglés) ----------
+const anCache = new Map(); let anPlayer = null;
+const anSynth = async (text) => {
+  if (anCache.has(text)) return anCache.get(text);
+  const s = K.state.settings; const SDK = await K.loadAzure();
+  const cfg = SDK.SpeechConfig.fromSubscription(s.azKey, s.azRegion);
+  cfg.speechSynthesisOutputFormat = SDK.SpeechSynthesisOutputFormat.Audio24Khz48KBitRateMonoMp3;
+  const x = (t) => t.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
+  const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="https://www.w3.org/2001/mstts" xml:lang="en-US"><voice name="en-US-DavisNeural"><mstts:express-as style="shouting" styledegree="2"><prosody pitch="-12%" rate="-6%">${x(text)}</prosody></mstts:express-as></voice></speak>`;
+  const syn = new SDK.SpeechSynthesizer(cfg, null);
+  const p = new Promise((res, rej) => syn.speakSsmlAsync(ssml, r => { syn.close(); r && r.audioData && r.audioData.byteLength ? res(URL.createObjectURL(new Blob([r.audioData], { type: 'audio/mpeg' }))) : rej(r && r.errorDetails); }, e => { syn.close(); rej(e); }));
+  anCache.set(text, p); p.catch(() => anCache.delete(text)); return p;
+};
+K.announcerOn = () => K.state.settings.announcer !== false && K.sfx.on;
+K.announcePreload = (list) => { if (!K.announcerOn() || !(K.azureReady && K.azureReady()) || K.azOff > Date.now()) return; list.forEach(t => anSynth(t).catch(() => { })); };
+K.announce = async (text) => {
+  if (!K.announcerOn() || !text) return;
+  if (K.azureReady && K.azureReady() && !(K.azOff > Date.now())) {
+    try { const url = await anSynth(text); if (!anPlayer) { anPlayer = new Audio(); anPlayer.setAttribute('playsinline', ''); } anPlayer.pause(); anPlayer.src = url; anPlayer.volume = 1; await anPlayer.play(); return; } catch (e) { console.warn('announcer', e); }
+  }
+  if (!('speechSynthesis' in window)) return;
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.pitch = .45; u.rate = .92; u.volume = 1; const v = speechSynthesis.getVoices().find(v => /^en[-_]US/.test(v.lang) && /Daniel|Fred|Alex|Aaron|Guy|Male|David/i.test(v.name)) || speechSynthesis.getVoices().find(v => /^en[-_]US/.test(v.lang)); if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) { }
+};
 let micStream = null;
 K.assess = async (lang, ref) => {
   const SDK = await K.loadAzure(); const s = K.state.settings;
@@ -156,6 +179,34 @@ const gh = async (path, opt = {}) => {
   const r = await fetch(`https://api.github.com/repos/${c.repo}/contents/${path}`, Object.assign({ headers: { Authorization: 'Bearer ' + c.token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }, cache: 'no-store' }, opt));
   if (r.status === 404) return null; if (!r.ok) throw { code: r.status }; return r.json();
 };
+// une dos copias del mismo perfil sin perder avance (la más nueva manda en lo demás)
+K.mergeP = (x, y) => {
+  const [a, b] = (x.t || 0) >= (y.t || 0) ? [x, y] : [y, x]; const m = JSON.parse(JSON.stringify(a));
+  const mx = (k) => { m[k] = Math.max(a[k] || 0, b[k] || 0); };
+  m.placed = !!(a.placed || b.placed); ['node', 'xp', 'coinsTotal'].forEach(mx);
+  if (m.placed) delete m.placeRun;
+  if ((b.node || 0) > (a.node || 0) && b.level) m.level = b.level;
+  m.stars = m.stars || {}; for (const [k, v] of Object.entries(b.stars || {})) m.stars[k] = Math.max(m.stars[k] || 0, v);
+  m.srs = m.srs || {}; for (const [id, c] of Object.entries(b.srs || {})) if (!m.srs[id] || (c.s || 0) > (m.srs[id].s || 0)) m.srs[id] = c;
+  m.ach = Object.assign({}, b.ach || {}, m.ach || {});
+  m.stats = m.stats || {}; for (const [k, v] of Object.entries(b.stats || {})) if (typeof v === 'number') m.stats[k] = Math.max(m.stats[k] || 0, v);
+  m.days = m.days || {}; for (const [d, v] of Object.entries(b.days || {})) if (!m.days[d] || ((v && v.secs) || 0) > ((m.days[d] && m.days[d].secs) || 0)) m.days[d] = v;
+  m.earned = m.earned || {}; for (const [k, v] of Object.entries(b.earned || {})) if (m.earned[k] === undefined || (typeof v === 'number' && v > m.earned[k])) m.earned[k] = v;
+  m.stories = Object.assign({}, b.stories || {}, m.stories || {});
+  const sk = (s) => [s.k, s.t, s.date, s.kind].join('|'); const have = new Set((m.stamps || []).map(sk)); m.stamps = m.stamps || [];
+  (b.stamps || []).forEach(s => { if (!have.has(sk(s))) { m.stamps.push(s); have.add(sk(s)); } });
+  if ((b.aiUnits || []).length > (m.aiUnits || []).length) m.aiUnits = b.aiUnits;
+  if (b.streak && m.streak && ((b.streak.last || '') > (m.streak.last || '') || (b.streak.last === m.streak.last && b.streak.n > m.streak.n))) m.streak = b.streak;
+  if (b.arena) { const ma = m.arena = m.arena || {}; const ba = b.arena; ma.coll = ma.coll || {};
+    for (const [u, c] of Object.entries(ba.coll || {})) { const o = ma.coll[u]; if (!o || c.f > o.f || (c.f === o.f && c.lv > o.lv)) ma.coll[u] = c; }
+    ma.wins = Math.max(ma.wins || 0, ba.wins || 0); ma.n = Math.max(ma.n || 0, ba.n || 0);
+    ma.beaten = Object.assign({}, ba.beaten || {}, ma.beaten || {}); ma.badges = Object.assign({}, ba.badges || {}, ma.badges || {}); ma.dex = Object.assign({}, ba.dex || {}, ma.dex || {});
+    if (!(ma.team || []).length) ma.team = ba.team || []; }
+  if (!m.pin && b.pin && (b.t || 0) >= (a.t || 0)) m.pin = b.pin;
+  if (!m.photo && b.photo) m.photo = b.photo;
+  m.t = Math.max(a.t || 0, b.t || 0); return m;
+};
+const same = (p, q) => { const f = (o) => JSON.stringify(Object.assign({}, o, { t: 0 })); return f(p) === f(q); };
 K.ghPull = async () => {
   if (!K.ghReady()) return;
   const list = await gh('fam'); if (!list) return; let changed = false;
@@ -164,8 +215,15 @@ K.ghPull = async () => {
     const doc = await gh('fam/' + f.name); if (!doc) continue; shas[id] = doc.sha;
     let o; try { o = JSON.parse(b64d(doc.content)); } catch (e) { continue; }
     if (id === 'ajustes') { const local = K.state.settings; if ((o.t || 0) > (local.t || 0)) { const keep = { azKey: local.azKey, azRegion: local.azRegion }; K.state.settings = Object.assign(K.defaultSettings(), o, o.azKey ? {} : keep); changed = true; } }
-    else if (K.state.profiles[id] && (o.t || 0) > (K.state.profiles[id].t || 0)) { if (K.inLesson && K.state.current === id) continue; K.state.profiles[id] = Object.assign(K.blankProfile(id), o); changed = true; }
+    else if (K.state.profiles[id]) {
+      if (K.inLesson && K.state.current === id) continue;
+      const local = K.state.profiles[id], merged = Object.assign(K.blankProfile(id), K.mergeP(local, Object.assign(K.blankProfile(id), o)), { name: local.name, kid: local.kid, lang: local.lang });
+      if (!same(merged, local)) { K.state.profiles[id] = merged; changed = true; }
+      if (!same(merged, o)) K.save(id);
+    }
   }
+  if (!list.some(f => f.name === 'ajustes.json') && K.state.settings.t) K.save('_settings');
+  for (const id of K.order()) if (K.state.profiles[id].t && !list.some(f => f.name === id + '.json')) K.save(id);
   if (changed) { try { localStorage.setItem('kotodama_v1', JSON.stringify(K.state)); } catch (e) { } K.onRemote && K.onRemote(); }
   K.synced = true;
 };
@@ -177,8 +235,15 @@ K.ghPush = async (id) => {
   if (r && r.code === 409 || r && r.code === 422) { const d = await gh('fam/' + name + '.json'); shas[name] = d && d.sha; r = await gh('fam/' + name + '.json', { method: 'PUT', body: body(shas[name]) }); }
   if (r && r.content) shas[name] = r.content.sha;
 };
+// código para enlazar otro aparato (cifrado con el PIN de padres)
+const kdf = async (pin, salt) => { const base = await crypto.subtle.importKey('raw', new TextEncoder().encode('kotodama:' + pin), 'PBKDF2', false, ['deriveKey']); return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 250000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); };
+const b64u = (u8) => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+K.linkCode = async (pin) => { const c = K.ghCfg(); if (!c.token || !c.repo) throw { code: 'nocfg' }; const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)); const key = await kdf(pin, salt); const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify({ r: c.repo, k: c.token })))); const all = new Uint8Array(28 + ct.length); all.set(salt); all.set(iv, 16); all.set(ct, 28); return 'KTD1.' + b64u(all); };
+K.useLinkCode = async (code, pin) => { const m = (code || '').trim().match(/KTD1\.([A-Za-z0-9_-]+)/); if (!m) throw { code: 'format' }; const all = unb64u(m[1]); const key = await kdf(pin, all.slice(0, 16)); let o; try { o = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(16, 28) }, key, all.slice(28)))); } catch (e) { throw { code: 'pin' }; } K.ghSet({ repo: o.r, token: o.k }); return o; };
+let ghOn = false;
 K.ghStart = () => {
-  if (!K.ghReady()) return;
+  if (!K.ghReady() || ghOn) return; ghOn = true;
   K.ghPull().catch(e => console.warn('gh', e));
   setInterval(() => { if (document.visibilityState === 'visible') K.ghPull().catch(() => { }); }, 45000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') K.ghPull().catch(() => { }); });

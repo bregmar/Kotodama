@@ -61,11 +61,13 @@ const renderWho = () => {
     <p class="muted center" style="margin:-10px 0 0">¿Quién va a jugar hoy?</p>
     <div class="players">${K.order().map(id => { const P = S.profiles[id]; return `<button class="pl" data-who="${id}">${avatar(P)}<span class="nm">${esc(P.name)}</span>
       <span class="tag ${P.kid ? 'kid' : ''}">${isJa(P) ? 'Japonés' : 'Inglés'} · ${P.placed ? esc(K.levelLabel(P)) : 'nuevo'}</span>
-      <span class="small muted">${P.streak.n ? `🔥 ${P.streak.n} días` : '&nbsp;'}</span></button>`; }).join('')}</div>
+      <span class="small muted">${P.pin ? '🔒 ' : ''}${P.streak.n ? `🔥 ${P.streak.n} días` : '&nbsp;'}</span></button>`; }).join('')}</div>
     <div class="row" style="justify-content:center"><button class="btn ghost" data-act="parents">Panel de padres</button></div>
-    <p class="small muted center" style="max-width:520px">${K.cap.db ? 'Progreso sincronizado entre tus dispositivos.' : 'Progreso guardado en este dispositivo.'}</p>
+    ${K.cap.db ? '<p class="small muted center">Progreso sincronizado entre tus dispositivos.</p>' : K.ghReady() ? `<p class="small muted center">🔄 Progreso sincronizado entre los aparatos de la familia.</p>` : `<div class="card tip center" style="max-width:520px;margin:0 auto"><b>Este aparato todavía no comparte el progreso.</b><br><span class="small">Enlázalo para que el avance y el examen de nivel sean los mismos en todos los iPad y iPhone.</span><div class="row" style="justify-content:center;margin-top:8px"><button class="btn" id="lnk">🔗 Enlazar este aparato</button></div></div>`}
   </div>`;
-  $$('[data-who]').forEach(b => b.onclick = () => { sfx.tap(); S.current = b.dataset.who; K.save(); const P = K.cur(); K.rollDay(P); if (!P.placed) renderPlacementIntro(); else { tab = 'path'; renderHome(); } });
+  const lk = $('#lnk'); if (lk) lk.onclick = () => linkDevice('');
+  const enter = (id) => { S.current = id; K.save(); const P = K.cur(); K.rollDay(P); if (!P.placed) renderPlacementIntro(); else { tab = 'path'; renderHome(); } };
+  $$('[data-who]').forEach(b => b.onclick = () => { sfx.tap(); const P = S.profiles[b.dataset.who]; if (P.pin) askPin(() => enter(P.id), { title: `Hola, ${P.name}`, sub: 'Escribe tu clave secreta de 4 números', ok: (v) => v === P.pin || v === K.state.settings.pin }); else enter(P.id); });
   $('[data-act=parents]').onclick = () => askPin(renderParents);
 };
 
@@ -78,7 +80,7 @@ const header = (P) => `<div class="top">
   <span class="stat" title="Experiencia">${ic.gem}${P.xp}</span>
   ${P.kid ? `<span class="stat" id="coinStat" title="Monedas">${ic.coin}${P.coins}<small class="usd">${K.usd(P.coins)}</small></span>` : ''}
 </div>`;
-const tabsBar = () => `<nav class="tabs">${[['path', 'Camino', ic.path], ['cards', 'Flashcards', ic.cards], ['rank', 'Ranking', ic.trophy], ['book', 'Sellos', ic.stamp], ['me', 'Perfil', ic.user]].map(([k, t, i]) => `<button class="${tab === k ? 'on' : ''}" data-tab="${k}">${i}${t}</button>`).join('')}</nav>`;
+const tabsBar = () => `<nav class="tabs">${[['path', 'Camino', ic.path], ['cards', 'Flashcards', ic.cards], ['arena', 'Arena', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/><path d="M14.5 6.5 18 3h3v3l-3.5 3.5"/><path d="m5 14 4 4"/><path d="m7 17-3 3"/><path d="m3 19 2 2"/></svg>'], ['rank', 'Ranking', ic.trophy], ['book', 'Sellos', ic.stamp], ['me', 'Perfil', ic.user]].map(([k, t, i]) => `<button class="${tab === k ? 'on' : ''}" data-tab="${k}">${i}${t}</button>`).join('')}</nav>`;
 const bindChrome = () => {
   $$('[data-tab]').forEach(b => b.onclick = () => { sfx.tap(); tab = b.dataset.tab; renderHome(); });
   const w = $('[data-act=who]'); if (w) w.onclick = renderWho;
@@ -156,6 +158,7 @@ const renderHome = () => {
   let body = '';
   if (tab === 'path') body = `<div class="home"><div><div class="mobplan">${planCard(P)}</div>${renderPath(P)}</div>${sidePanel(P)}</div>`;
   else if (tab === 'cards') return renderCardsIntro(P);
+  else if (tab === 'arena') { if (K.renderArena) return K.renderArena(P, { header, tabsBar, bindChrome }); }
   else if (tab === 'rank') body = renderRank();
   else if (tab === 'book') body = renderBook(P);
   else if (tab === 'me') body = renderMe(P);
@@ -175,7 +178,7 @@ const renderHome = () => {
   }
   if (tab === 'me') bindMe(P);
   if (tab === 'book') $$('[data-stamp]').forEach(b => b.onclick = () => showGoshuin(P.stamps[+b.dataset.stamp], false));
-  if (tab === 'rank') $$('[data-rk]').forEach(b => b.onclick = () => { rankMode = b.dataset.rk; renderHome(); });
+  if (tab === 'rank') { $$('[data-rk]').forEach(b => b.onclick = () => { rankMode = b.dataset.rk; renderHome(); }); $$('[data-fam]').forEach(b => b.onclick = () => { sfx.tap(); K.viewFamily && K.viewFamily(K.state.profiles[b.dataset.fam]); }); }
 };
 K.onRemote = () => { if (!K.inLesson && K.state.current) { if ($('.top')) renderHome(); } else if (!K.inLesson && $('.who')) renderWho(); };
 
@@ -686,12 +689,13 @@ const renderRank = () => {
     <div class="info"><div class="row" style="gap:6px"><span class="nm">${esc(P.name)}</span><span class="tag ${P.kid ? 'kid' : ''}">${isJa(P) ? 'JLPT' : 'CEFR'} ${esc(K.levelLabel(P))}</span></div>
     <div class="small muted">${ic.flame.replace('<svg', '<svg width="16" height="16" style="vertical-align:-3px"')} ${P.streak.n} · ${Math.round((rankMode === 'week' ? P.week.secs : P.stats.secs) / 60)} min · ${P.stamps.length} sellos${P.kid ? ` · ${P.coins} monedas` : ''}</div>
     <div class="bar"><i style="width:${Math.round(val(P) / max * 100)}%"></i></div></div><b style="font-size:20px">${val(P)}<span class="small muted"> XP</span></b></div>`).join('')}</div>
+  <div class="card"><h3 style="margin-bottom:8px">👨‍👩‍👦 Colecciones de la familia</h3><div class="fam">${ps.map(P => { const a = P.arena || {}; const n = Object.keys(a.coll || {}).length; return `<button class="famb" data-fam="${P.id}">${avatar(P)}<b>${esc(P.name)}</b><small>🎴 ${P.stamps.length} goshuin · 🐉 ${n} criaturas${a.dex ? ' · 📕 ' + Object.values(a.dex).reduce((x, y) => x + y + 1, 0) + ' formas' : ''}</small></button>`; }).join('')}</div></div>
   <div class="card"><h3 style="margin-bottom:8px">Avance hacia el siguiente nivel oficial</h3>${ps.map(P => `<div style="margin:10px 0"><div class="row" style="justify-content:space-between"><b>${esc(P.name)}</b><span class="small muted">${isJa(P) ? 'Japonés' : 'Inglés'} · ${esc(K.levelLabel(P))} · ${Math.round(K.bandProgress(P) * 100)}%</span></div><div class="bar"><i style="width:${Math.round(K.bandProgress(P) * 100)}%"></i></div></div>`).join('')}</div></div>`;
 };
 
 // ---------- 9. Libro de sellos ----------
 const renderBook = (P) => `<div class="page"><h2>Libro de sellos</h2><p class="muted" style="margin:-6px 0 0">Cada unidad terminada, examen aprobado o logro especial te da un sello goshuin.</p>
-  <div class="book">${P.stamps.map((s, i) => `<button data-stamp="${i}"><div class="gpage">${K.goshuinSVG(s, false)}</div><div class="gcap">${esc(s.t)}</div></button>`).reverse().join('')}
+  <div class="book">${P.stamps.map((s, i) => `<button data-stamp="${i}"><div class="gpage">${K.goshuinSVG(s, false)}</div><div class="gcap">${esc(s.t)}</div>${s.used ? '<div class="gused">🎴 Ofrecido</div>' : ''}</button>`).reverse().join('')}
   ${K.ACH.filter(a => !P.ach[a.id]).slice(0, 6).map(a => `<div><div class="gpage empty">${esc(a.k)}</div><div class="gcap muted">${esc(a.d)}</div></div>`).join('')}</div></div>`;
 
 // ---------- 10. Perfil ----------
@@ -708,6 +712,8 @@ const renderMe = (P) => {
       <li>Responder al azar o muy rápido no cuenta.</li></ul></details>
     ${pend.length ? `<p class="tip">Tienes una solicitud de ${K.usd(pend[0].coins)} esperando aprobación.</p>` : `<button class="btn gold wide" id="ask" ${P.coins < 100 ? 'disabled' : ''} style="margin-top:12px">Pedir mi mesada (${K.usd(P.coins)})</button>`}</div>` : `<div class="card">${planCard(P)}</div>`}
   ${weak.length ? `<div class="card"><h3 style="margin-bottom:8px">Sonidos para mejorar</h3>${weak.map(w => `<div class="tip" style="margin:6px 0"><b>/${esc(w.p)}/ · ${w.avg} puntos</b> ${esc(K.PH[w.p] || '')}</div>`).join('')}</div>` : ''}
+  <div class="card"><h3>🔒 Mi clave secreta</h3><p class="small muted" style="margin:4px 0 10px">${P.pin ? 'Tu perfil tiene clave: nadie más puede entrar a tu entrenamiento. Funciona en cualquier aparato de la familia que esté sincronizado.' : 'Pon una clave de 4 números para que nadie más entre a tu entrenamiento. Podrás entrar desde cualquier aparato de la familia.'}</p>
+    <div class="row"><button class="btn ${P.pin ? 'ghost' : ''}" id="setpin">${P.pin ? 'Cambiar clave' : 'Poner clave'}</button>${P.pin ? '<button class="btn ghost" id="delpin">Quitar clave</button>' : ''}</div><p class="small muted">Si la olvidas, papá o mamá pueden entrar con el PIN de padres.</p></div>
   <div class="card"><h3 style="margin-bottom:10px">Ajustes</h3><div class="grid2">
     <label class="field">Sonidos<select id="snd"><option value="1">Activados</option><option value="0" ${sfx.on ? '' : 'selected'}>Silencio</option></select></label>
     <label class="field">Voz<select id="vc"><option value="auto">Natural (recomendada)</option><option value="device" ${st.voice === 'device' ? 'selected' : ''}>Del dispositivo</option></select></label>
@@ -730,6 +736,9 @@ const bindMe = (P) => {
   $('#vc').onchange = (e) => { K.state.settings.voice = e.target.value; K.save('_settings'); K.speak(isJa(P) ? 'こんにちは' : 'Hello! Let\'s learn together.', voiceOf(P)); };
   const rj = $('#rj'); if (rj) rj.onchange = (e) => { K.state.settings.romaji = e.target.value === '1'; K.save('_settings'); };
   $('#retest').onclick = () => confirmBox('¿Repetir el examen de nivel?', 'Tu progreso y tus sellos se conservan; solo se ajusta el punto de partida si subes de nivel.', 'Hacer examen', () => renderPlacementIntro(true));
+  const setNew = () => askPin((a) => askPin(() => { P.pin = a; K.save(P.id); sfx.correct(); K.toast('¡Clave guardada!'); renderHome(); }, { title: 'Repite tu clave', sub: 'Escríbela otra vez para confirmar', ok: (b) => b === a }), { title: 'Nueva clave', sub: 'Elige 4 números que recuerdes', ok: () => true });
+  $('#setpin').onclick = () => P.pin ? askPin(setNew, { title: 'Clave actual', sub: 'Escribe tu clave actual', ok: (v) => v === P.pin || v === K.state.settings.pin }) : setNew();
+  const dp = $('#delpin'); if (dp) dp.onclick = () => askPin(() => { P.pin = ''; K.save(P.id); K.toast('Clave quitada'); renderHome(); }, { title: 'Quitar clave', sub: 'Escribe tu clave actual', ok: (v) => v === P.pin || v === K.state.settings.pin });
   $('#who').onclick = renderWho; $('#par').onclick = () => askPin(renderParents);
   const ask = $('#ask'); if (ask) ask.onclick = () => {
     const st = K.state.settings;
@@ -748,12 +757,13 @@ const renderPlacementIntro = (again) => {
   app.innerHTML = `<div class="res">${mascot('koma', 'wow', 170)}<h2>¡Hola, ${esc(P.name)}!</h2>
     <p style="font-size:19px">Vamos a ver en qué nivel de <b>${isJa(P) ? 'japonés' : 'inglés'}</b> estás con un examen corto. Las preguntas suben de dificultad hasta encontrar tu nivel ${isJa(P) ? 'JLPT (N5 a N1)' : 'CEFR (Pre-A1 a C2)'}.</p>
     <p class="muted small">Si no sabes una respuesta, toca “No lo sé”. No pasa nada.</p>
-    <button class="btn wide" id="go">Empezar examen</button><button class="btn ghost wide" id="zero">Empezar desde el principio</button>${again ? '<button class="btn ghost wide" id="back">Volver</button>' : ''}</div>`;
-  $('#go').onclick = () => runPlacement(P);
+    ${P.placeRun ? `<button class="btn wide" id="cont">Continuar examen (pregunta ${P.placeRun.qn + 1})</button>` : ''}<button class="btn ${P.placeRun ? 'ghost ' : ''}wide" id="go">${P.placeRun ? 'Empezar de nuevo' : 'Empezar examen'}</button><button class="btn ghost wide" id="zero">Empezar desde el principio</button>${again ? '<button class="btn ghost wide" id="back">Volver</button>' : ''}</div>`;
+  $('#go').onclick = () => { delete P.placeRun; runPlacement(P); };
+  const cn = $('#cont'); if (cn) cn.onclick = () => runPlacement(P, P.placeRun);
   $('#zero').onclick = () => { if (!again) { P.placed = true; P.node = 0; K.save(P.id); } tab = 'path'; renderHome(); };
   const b = $('#back'); if (b) b.onclick = renderHome;
 };
-const runPlacement = (P) => {
+const runPlacement = (P, run) => {
   K.inLesson = true; const c = L(P); const all = K.catalog(P.lang).items;
   let b = P.kid ? 0 : (isJa(P) ? 0 : 1); let passedTo = b - 1; let qn = 0;
   const bandQs = (bi) => {
@@ -761,12 +771,16 @@ const runPlacement = (P) => {
     return ids.map(id => ({ it: all[id], t: all[id].ty === 'k' ? 'kmc' : pick(['mc', 'rev']) })).concat(ss.map(id => ({ it: all[id], t: 'smc' }))).slice(0, 5);
   };
   let qs = bandQs(b), k = 0, right = 0;
+  if (run && run.qs && run.qs.every(x => all[x.id])) { b = run.b; passedTo = run.passedTo; qn = run.qn; k = run.k; right = run.right; qs = run.qs.map(x => ({ it: all[x.id], t: x.t })); }
+  // se guarda después de cada respuesta: si la app se cierra, el examen sigue donde iba (también en otro aparato)
+  const keep = () => { P.placeRun = { b, passedTo, qn, k, right, qs: qs.map(x => ({ id: x.it.id, t: x.t })) }; K.save(P.id); };
   const step = () => {
+    if (k > 0 || qn > 0) keep();
     if (k >= qs.length) {
       if (right >= Math.ceil(qs.length * .7)) { passedTo = b; b++; if (b >= c.bands.length) return done(); qs = bandQs(b); k = 0; right = 0; }
       else return done();
     }
-    const ex = qs[k]; qn++; const it = ex.it;
+    const ex = qs[k]; const it = ex.it; qn = Math.max(qn, 0);
     let opts, good, prompt;
     if (ex.t === 'kmc') { prompt = `¿Cómo se lee <b style="font-size:40px">${esc(it.tgt)}</b>?`; good = it.ro; opts = shuffle([it.ro, ...distract(P, it, 3, 'ro').map(x => x.ro)]); }
     else if (ex.t === 'rev') { prompt = `¿Cómo se dice <b>“${esc(it.es)}”</b>?`; good = it.tgt; opts = shuffle([it.tgt, ...distract(P, it, 3, 'tgt').map(x => x.tgt)]); }
@@ -775,14 +789,15 @@ const runPlacement = (P) => {
       <div class="q">${qhead('koma', 'Examen de nivel', prompt)}<div class="opts" id="o" ${ex.t === 'smc' ? 'style="grid-template-columns:1fr"' : ''}>${opts.map(v => optBtn(v, esc(v))).join('')}</div>
       <button class="btn ghost wide" id="idk">No lo sé</button></div></div>`;
     if (!isJa(P) || ex.t !== 'kmc') setTimeout(() => { if (ex.t !== 'rev') say(P, it); }, 300);
-    $$('.opt').forEach(o => o.onclick = () => { const ok = o.dataset.v === good; o.classList.add(ok ? 'ok' : 'bad'); ok ? sfx.correct() : sfx.wrong(); if (ok) right++; k++; setTimeout(step, 450); });
-    $('#idk').onclick = () => { k++; step(); };
+    let ans = false;
+    $$('.opt').forEach(o => o.onclick = () => { if (ans) return; ans = true; const ok = o.dataset.v === good; o.classList.add(ok ? 'ok' : 'bad'); ok ? sfx.correct() : sfx.wrong(); if (ok) right++; k++; qn++; setTimeout(step, 450); });
+    $('#idk').onclick = () => { if (ans) return; ans = true; k++; qn++; step(); };
   };
   const done = () => {
     K.inLesson = false;
     const startBand = Math.min(passedTo + 1, c.bands.length - 1);
     const p = K.path(P.lang); let idx = p.findIndex(n => n.b === startBand); if (passedTo >= c.bands.length - 1) idx = p.length;
-    const prevNode = P.node; P.node = Math.max(P.node, idx); P.placed = true;
+    const prevNode = P.node; P.node = Math.max(P.node, idx); P.placed = true; delete P.placeRun;
     // lo de niveles superados entra al repaso con intervalos largos
     if (passedTo >= 0) c.units.filter(u => u.b <= passedTo).forEach(u => u.ids.forEach(id => { if (!P.srs[id]) P.srs[id] = { n: 2, i: 10, e: 2.5, d: Date.now() + (3 + Math.random() * 25) * K.DAY, l: 0, s: Date.now() }; }));
     for (let i = prevNode; i < P.node; i++) P.stars[i] = P.stars[i] || 2;
@@ -819,18 +834,19 @@ const genAIUnit = async (P) => {
 };
 
 // ---------- 13. Panel de padres ----------
-const askPin = (then) => {
-  const ov = document.createElement('div'); ov.className = 'ov'; let v = '';
-  ov.innerHTML = `<div class="modal center"><h3>Panel de padres</h3><p class="muted small">Escribe el PIN (al inicio es 1234)</p><div id="pd" style="font-size:34px;letter-spacing:12px;min-height:46px">····</div>
+const askPin = (then, o = {}) => {
+  const ov = document.createElement('div'); ov.className = 'ov'; let v = ''; const ok = o.ok || ((x) => x === K.state.settings.pin);
+  ov.innerHTML = `<div class="modal center"><h3>${esc(o.title || 'Panel de padres')}</h3><p class="muted small">${esc(o.sub || 'Escribe el PIN (al inicio es 1234)')}</p><div id="pd" style="font-size:34px;letter-spacing:12px;min-height:46px">····</div>
     <div class="opts" style="grid-template-columns:repeat(3,minmax(0,1fr))">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '✕', 0, '←'].map(d => `<button class="opt" data-d="${d}">${d}</button>`).join('')}</div></div>`;
   document.body.appendChild(ov);
   $$('[data-d]', ov).forEach(b => b.onclick = () => {
     const d = b.dataset.d; sfx.tap();
     if (d === '✕') return ov.remove(); if (d === '←') v = v.slice(0, -1); else v += d;
     $('#pd', ov).textContent = '•'.repeat(v.length).padEnd(4, '·');
-    if (v.length >= 4) { if (v === K.state.settings.pin) { ov.remove(); then(); } else { sfx.wrong(); $('.modal', ov).classList.add('shake'); setTimeout(() => { v = ''; $('#pd', ov).textContent = '····'; $('.modal', ov).classList.remove('shake'); }, 400); } }
+    if (v.length >= 4) { if (ok(v)) { ov.remove(); then(v); } else { sfx.wrong(); $('.modal', ov).classList.add('shake'); setTimeout(() => { v = ''; $('#pd', ov).textContent = '····'; $('.modal', ov).classList.remove('shake'); }, 400); } }
   });
 };
+K.askPin = (then, o) => askPin(then, o);
 const renderParents = () => {
   const st = K.state.settings; const all = K.order().map(id => K.state.profiles[id]); all.forEach(P => { K.rollDay(P); K.refreshEarn(P); });
   const g = K.ghCfg();
@@ -859,7 +875,8 @@ const renderParents = () => {
   <div class="card"><h3 style="margin-bottom:10px">Sincronizar dispositivos</h3>
     ${K.cap.db ? '<p class="small muted">Aquí en claude.ai se sincroniza solo con tu sesión.</p>' : `<p class="small muted">Pega el token de GitHub y el repositorio de datos en cada iPad y iPhone (se guarda solo en este dispositivo).</p>
     <div class="grid2"><label class="field">Repositorio<input id="ghr" placeholder="usuario/kotodama-datos" value="${esc(g.repo || '')}"></label><label class="field">Token<input id="ght" type="password" autocomplete="off" value="${esc(g.token || '')}"></label></div>
-    <div class="row" style="margin-top:10px"><button class="btn ghost" id="ghs">Guardar y sincronizar</button><span class="small" id="gho"></span></div>`}
+    <div class="row" style="margin-top:10px"><button class="btn ghost" id="ghs">Guardar y sincronizar</button><span class="small" id="gho"></span></div>
+    ${K.ghReady() ? `<div style="margin-top:12px;padding-top:12px;border-top:2px dashed #eadfce"><b>📲 Enlazar otro iPad o iPhone</b><p class="small muted" style="margin:4px 0 8px">Crea un código y mándalo por AirDrop o Mensajes a tu otro aparato. Allí, en «¿Quién va a jugar hoy?», toca «Enlazar este aparato», pega el código y escribe el PIN de padres. Así no hay que copiar el token.</p><button class="btn ghost" id="mkl">Crear código de enlace</button></div>` : ''}`}
     <div class="row" style="margin-top:10px"><button class="btn ghost" id="cp">Copiar respaldo</button><button class="btn ghost" id="ld">Pegar respaldo</button></div><textarea id="ta" style="width:100%;height:90px;margin-top:10px;display:none;border-radius:12px;border:2px solid #eadfce;padding:8px"></textarea></div>
   <div class="card"><h3 style="margin-bottom:10px">Reiniciar a un jugador</h3><div class="row">${all.map(P => `<button class="btn ghost" data-reset="${P.id}">${esc(P.name)}</button>`).join('')}</div></div></div>`;
   $('#bk').onclick = () => (K.cur() ? (tab = 'me', renderHome()) : renderWho());
@@ -872,9 +889,24 @@ const renderParents = () => {
   $('#azk').onchange = saveAz; $('#azr').onchange = saveAz;
   $('#azt').onclick = async () => { saveAz(); const o = $('#azo'); if (!K.azureReady()) { o.textContent = K.inArtifact() ? 'Solo en la versión instalada.' : 'Falta la clave.'; return; } o.textContent = 'Di: “Hello, my name is Mario”…'; try { const r = await K.assess('en-US', 'Hello, my name is Mario'); o.textContent = `Funciona: ${r.score} puntos (escuché “${r.heard}”)`; } catch (e) { o.textContent = 'No funcionó: ' + (e.code === 'not-allowed' ? 'permite el micrófono' : (e.msg || e.code || 'revisa clave y región')); } };
   const ghs = $('#ghs'); if (ghs) ghs.onclick = async () => { K.ghSet({ repo: $('#ghr').value.trim(), token: $('#ght').value.trim() }); const o = $('#gho'); o.textContent = 'Sincronizando…'; try { await K.ghPull(); for (const id of K.order()) K.save(id); K.save('_settings'); await K.push(); o.textContent = 'Listo, sincronizado.'; K.ghStart(); } catch (e) { o.textContent = 'Error ' + (e.code || '') + ': revisa token y repositorio.'; } };
+  const mk = $('#mkl'); if (mk) mk.onclick = async () => { try { const code = await K.linkCode(st.pin); const ta = $('#ta'); ta.style.display = 'block'; ta.value = code; if (navigator.share) { try { await navigator.share({ text: code }); return; } catch (e) { } } try { await navigator.clipboard.writeText(code); K.toast('Código copiado'); } catch (e) { ta.select(); K.toast('Selecciona y copia el código'); } } catch (e) { K.toast('No se pudo crear el código'); } };
   $('#cp').onclick = async () => { const t = JSON.stringify(K.state); const ta = $('#ta'); ta.style.display = 'block'; ta.value = t; try { await navigator.clipboard.writeText(t); K.toast('Respaldo copiado'); } catch (e) { ta.select(); K.toast('Selecciona y copia el texto'); } };
   $('#ld').onclick = () => { const ta = $('#ta'); if (ta.style.display !== 'block') { ta.style.display = 'block'; ta.value = ''; ta.placeholder = 'Pega aquí el respaldo y vuelve a tocar “Pegar respaldo”'; return; } try { const o = JSON.parse(ta.value); if (!o.profiles) throw 0; const now = Date.now(); for (const id of K.order()) if (o.profiles[id]) { K.state.profiles[id] = Object.assign(K.blankProfile(id), o.profiles[id], { t: now }); K.save(id); } if (o.settings) { K.state.settings = Object.assign(K.defaultSettings(), o.settings); K.save('_settings'); } K.toast('Respaldo cargado'); renderParents(); } catch (e) { K.toast('El texto no es un respaldo válido'); } };
   $$('[data-reset]').forEach(b => b.onclick = () => { const P = K.state.profiles[b.dataset.reset]; confirmBox(`¿Reiniciar a ${P.name}?`, 'Se borra su progreso, monedas y sellos. No se puede deshacer.', 'Reiniciar', () => { const fresh = Object.assign(K.blankProfile(P.id), { photo: P.photo }); K.state.profiles[P.id] = fresh; K.save(P.id); renderParents(); }); });
+};
+// enlazar este aparato con el código que se creó en otro
+const linkDevice = (code) => {
+  const ov = document.createElement('div'); ov.className = 'ov';
+  ov.innerHTML = `<div class="modal"><h3>🔗 Enlazar este aparato</h3><p class="small muted">En un aparato que ya sincroniza, abre Panel de padres → Sincronizar → «Crear código de enlace» y mándalo aquí (AirDrop o Mensajes). Pega el código y escribe el PIN de padres.</p>
+    <textarea id="lc" style="width:100%;height:80px;border-radius:12px;border:2px solid #eadfce;padding:8px" placeholder="KTD1.…">${esc(code || '')}</textarea>
+    <label class="field">PIN de padres<input id="lp" inputmode="numeric" maxlength="4" type="password" placeholder="••••"></label>
+    <p class="small" id="lo"></p><div class="grid2"><button class="btn ghost" id="lx">Cancelar</button><button class="btn" id="ly">Enlazar</button></div>
+    <p class="small muted" style="margin-top:8px">¿Es el primer aparato? Entra a Panel de padres → Sincronizar y pega el repositorio y el token de GitHub una sola vez.</p></div>`;
+  document.body.appendChild(ov);
+  $('#lx', ov).onclick = () => ov.remove();
+  $('#ly', ov).onclick = async () => { const o = $('#lo', ov); o.textContent = 'Enlazando…';
+    try { await K.useLinkCode($('#lc', ov).value, $('#lp', ov).value.trim()); await K.ghPull(); await K.push(); K.ghStart(); ov.remove(); sfx.correct(); K.toast('¡Listo! Este aparato ya comparte el progreso'); renderWho(); }
+    catch (e) { o.textContent = e.code === 'pin' ? 'El PIN no coincide con el código.' : e.code === 'format' ? 'Eso no parece un código de enlace (empieza con KTD1.).' : 'No se pudo conectar: ' + (e.code || 'revisa internet'); } };
 };
 const confirmBox = (title, text, yes, fn) => {
   const ov = document.createElement('div'); ov.className = 'ov';
@@ -889,5 +921,8 @@ document.addEventListener('pointerdown', () => { try { const a = new (window.Aud
 K.state.current = '';
 renderWho();
 K.loadCaps().then(() => { if ($('.who')) renderWho(); });
+if (K.ghReady && K.ghReady()) K.ghStart();
+// enlace por dirección (#enlace=KTD1...)
+if (/#enlace=/.test(location.hash)) { const code = decodeURIComponent(location.hash.split('#enlace=')[1]); history.replaceState(null, '', location.pathname); setTimeout(() => linkDevice(code), 400); }
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|claudeusercontent/.test(location.host)) { navigator.serviceWorker.register('sw.js').catch(() => { }); }
 }

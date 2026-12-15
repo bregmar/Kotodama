@@ -72,11 +72,13 @@ A.SPECIES = [
     forms: ['Khepri', 'Escarabol', 'Solarabajo', 'Faraón Escarabajo', 'Khepri Sol', 'Khepri Dorado'] },
   { id: 'koral', t: 'agua', zone: 4, base: { hp: 72, atk: 45, def: 66, spd: 32 }, passive: ['Arrecife', 'Al entrar, el aliado se cura 10%'],
     forms: ['Koral', 'Koralito', 'Tortucoral', 'Arrecifón', 'Isla Viviente', 'Koral Perla'] },
-  { id: 'loto', t: 'espiritu', zone: 5, base: { hp: 64, atk: 50, def: 56, spd: 45 }, passive: ['Calma', 'El aliado activo no puede ser maldito'],
+  { id: 'loto', t: 'espiritu', zone: 5, base: { hp: 64, atk: 50, def: 56, spd: 45 }, passive: ['Calma', 'El aliado activo no puede ser maldito ni aturdido'],
     forms: ['Lotín', 'Lotofante', 'Elefante Loto', 'Guardián Loto', 'Mahaloto', 'Loto Celestial'] },
   { id: 'aurora', t: 'rayo', zone: 6, base: { hp: 56, atk: 62, def: 46, spd: 62 }, passive: ['Aurora', 'Los ataques del aliado pueden paralizar (10%)'],
     forms: ['Lumi', 'Lobaurora', 'Aurorlobo', 'Lobo Boreal', 'Fenrir Aurora', 'Aurora Eterna'] }
 ];
+// equilibrio: todas las especies tienen el mismo total de estadísticas (216); cambia solo el estilo
+A.SPECIES.forEach(s => { const b = s.base, t = b.hp + b.atk + b.def + b.spd; for (const k in b) b[k] = Math.round(b[k] * 216 / t * 10) / 10; });
 A.sp = (id) => A.SPECIES.find(s => s.id === id);
 // movimientos que conoce según la forma
 A.movesFor = (c) => { const p = pools[A.sp(c.sp).t]; const n = [2, 3, 4, 5, 5, 5][c.f]; const ms = p.slice(0, n).map(m => m.id); if (c.dojo) ms.push(c.dojo); if (c.secret) ms.push(c.secret); return ms; };
