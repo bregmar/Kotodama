@@ -226,3 +226,4 @@ background:linear-gradient(160deg,#fff 0%,#f6f4ef 55%,#e4e0d7 100%);box-shadow:i
 
 .pz-pc.can::before{content:"";position:absolute;left:50%;top:50%;width:calc(var(--rr,30px) * 2);height:calc(var(--rr,30px) * 2);transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,#ffffff00 40%,#ffffff55 62%,#fff9 70%,#ffffff33 72%,#fff0 74%);box-shadow:0 0 0 2px #ffffffaa inset;animation:pzring 1.1s ease-in-out infinite alternate;pointer-events:none}
 @keyframes pzring{to{opacity:.55;transform:translate(-50%,-50%) scale(.92)}}
+body.pz-on .ar-ov{z-index:220}
