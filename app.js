@@ -891,7 +891,7 @@ const renderParents = () => {
     ${K.cap.db ? '<p class="small muted">Aquí en claude.ai se sincroniza solo con tu sesión.</p>' : `<p class="small muted">Pega el token de GitHub y el repositorio de datos en cada iPad y iPhone (se guarda solo en este dispositivo).</p>
     <div class="grid2"><label class="field">Repositorio<input id="ghr" placeholder="usuario/kotodama-datos" value="${esc(g.repo || '')}"></label><label class="field">Token<input id="ght" type="password" autocomplete="off" value="${esc(g.token || '')}"></label></div>
     <div class="row" style="margin-top:10px"><button class="btn ghost" id="ghs">Guardar y sincronizar</button><span class="small" id="gho"></span></div>
-    ${K.ghReady() ? `<div style="margin-top:12px;padding-top:12px;border-top:2px dashed #eadfce"><b>📲 Enlazar otro iPad o iPhone</b><p class="small muted" style="margin:4px 0 8px">Crea un código y mándalo por AirDrop o Mensajes a tu otro aparato. Allí, en «¿Quién va a jugar hoy?», toca «Enlazar este aparato», pega el código y escribe el PIN de padres. Así no hay que copiar el token.</p><button class="btn ghost" id="mkl">Crear código de enlace</button></div>` : ''}`}
+    ${K.ghReady() || st.azKey || st.anKey ? `<div style="margin-top:12px;padding-top:12px;border-top:2px dashed #eadfce"><b>📲 Enlazar otro iPad o iPhone</b><p class="small muted" style="margin:4px 0 8px">Crea un código y mándalo por AirDrop o Mensajes a tu otro aparato. Allí, en «¿Quién va a jugar hoy?», toca «Enlazar este aparato», pega el código y escribe el PIN de padres. Así no hay que copiar el token.</p><button class="btn ghost" id="mkl">Crear código de enlace</button></div>` : ''}`}
     <div class="row" style="margin-top:10px"><button class="btn ghost" id="cp">Copiar respaldo</button><button class="btn ghost" id="ld">Pegar respaldo</button></div><textarea id="ta" style="width:100%;height:90px;margin-top:10px;display:none;border-radius:12px;border:2px solid #eadfce;padding:8px"></textarea></div>
   <div class="card"><h3 style="margin-bottom:10px">Reiniciar a un jugador</h3><div class="row">${all.map(P => `<button class="btn ghost" data-reset="${P.id}">${esc(P.name)}</button>`).join('')}</div></div></div>`;
   $('#bk').onclick = () => (K.cur() ? (tab = 'me', renderHome()) : renderWho());
@@ -920,7 +920,7 @@ const linkDevice = (code) => {
   document.body.appendChild(ov);
   $('#lx', ov).onclick = () => ov.remove();
   $('#ly', ov).onclick = async () => { const o = $('#lo', ov); o.textContent = 'Enlazando…';
-    try { await K.useLinkCode($('#lc', ov).value, $('#lp', ov).value.trim()); await K.ghPull(); await K.push(); K.ghStart(); ov.remove(); sfx.correct(); K.toast('¡Listo! Este aparato ya comparte el progreso'); renderWho(); }
+    try { const lk = await K.useLinkCode($('#lc', ov).value, $('#lp', ov).value.trim()); if (lk.r && lk.k) { await K.ghPull(); await K.push(); K.ghStart(); } ov.remove(); sfx.correct(); K.toast(lk.r ? '¡Listo! Este aparato ya comparte el progreso y la voz' : '¡Listo! Este aparato ya tiene la voz natural y las claves'); renderWho(); }
     catch (e) { o.textContent = e.code === 'pin' ? 'El PIN no coincide con el código.' : e.code === 'format' ? 'Eso no parece un código de enlace (empieza con KTD1.).' : 'No se pudo conectar: ' + (e.code || 'revisa internet'); } };
 };
 const confirmBox = (title, text, yes, fn) => {
