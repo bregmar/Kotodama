@@ -492,7 +492,7 @@ const EX = {
       ${isJa(P) && it.ro ? `<div class="ro">${esc(it.ro)}</div>` : ''}<div class="small muted">${esc(it.es)}</div>
       <div class="row" style="justify-content:center"><button class="spk" data-a="n">${ic.speaker}</button><button class="spk slow" data-a="s">${ic.turtle}</button></div></div>
       <button class="mic" id="mic" aria-label="Grabar">${ic.mic}</button>
-      <div class="center small muted" id="heard">${mode === 'azure' ? 'Toca el micrófono y lee la frase. Kitsu califica cada sonido.' : mode === 'sr' ? 'Toca el micrófono y lee la frase' : 'En esta versión no se puede usar el micrófono; repite en voz alta y elige cómo te salió.'}</div>
+      <div class="center small muted" id="heard">${mode === 'azure' ? 'Mantén presionado el micrófono mientras lees la frase. Kitsu califica cada sonido.' : mode === 'sr' ? 'Mantén presionado el micrófono mientras lees la frase' : 'En esta versión no se puede usar el micrófono; repite en voz alta y elige cómo te salió.'}</div>
       <div id="sc"></div><div id="ph"></div>${tips.map(([h, t]) => `<div class="tip"><b>${esc(h)}:</b> ${esc(t)}</div>`).join('')}`;
     const talk = (slow) => { const m = $('.qhead .masc'); if (m) m.classList.add('talk'); Promise.resolve(K.speak(text, lang, slow)).finally(() => { const m2 = $('.qhead .masc'); if (m2) m2.classList.remove('talk'); }); };
     $('[data-a=n]', q).onclick = () => talk(false); $('[data-a=s]', q).onclick = () => talk(true);
@@ -540,21 +540,31 @@ const EX = {
       if (c === 'azure') return 'No pude conectar con el calificador. Revisa internet o la clave en el Panel de padres.';
       return 'No se pudo usar el micrófono. Toca otra vez.'; };
     const fail = (e) => { mic.classList.remove('on'); mic.style.removeProperty('--lv'); rec = null; busy = false; $('#heard').textContent = why(e); };
-    const deaf = () => { mic.classList.remove('on'); mic.style.removeProperty('--lv'); rec = null; busy = false; $('#heard').innerHTML = '🙉 <b>No te escuché.</b> Toca el micrófono, acerca el aparato y habla fuerte y claro. (No cuenta como intento.)'; };
+    const deaf = () => { mic.classList.remove('on'); mic.style.removeProperty('--lv'); rec = null; busy = false; $('#heard').innerHTML = '🙉 <b>No te escuché.</b> Mantén presionado el micrófono, acerca el aparato y habla fuerte y claro. (No cuenta como intento.)'; };
     const lvl = (v) => mic.style.setProperty('--lv', v.toFixed(2));
-    mic.onclick = () => {
+    // mantener presionado mientras hablas (como walkie-talkie): al soltar, se califica
+    let downAt = 0, held = false;
+    const press = (ev) => {
+      ev.preventDefault(); if (held || busy || rec) return; held = true; downAt = Date.now(); tick(); try { speechSynthesis.cancel(); } catch (e) { }
+      try { mic.setPointerCapture && mic.setPointerCapture(ev.pointerId); } catch (e) { }
+      mic.classList.add('on'); $('#heard').textContent = '🎙️ Te escucho… habla y suelta el botón al terminar';
       if (mode === 'azure') {
-        if (busy) { K.capStop(); return; } busy = true; tick(); try { speechSynthesis.cancel(); } catch (e) { }
-        mic.classList.add('on'); $('#heard').textContent = 'Te escucho… lee la frase completa (toca otra vez para terminar)';
-        K.assess(lang, ref, lvl).then(r => { if (!r.spoke && !r.heard) return deaf(); mic.classList.remove('on'); mic.style.removeProperty('--lv'); busy = false; if (!r.heard && !(r.words || []).length) return deaf(); show(r); }).catch(fail);
+        busy = true;
+        K.assess(lang, ref, lvl, true).then(r => { mic.classList.remove('on'); mic.style.removeProperty('--lv'); busy = false; if (!r.spoke && !r.heard) return deaf(); if (!r.heard && !(r.words || []).length) return deaf(); show(r); }).catch(fail);
         return;
       }
-      if (rec) { rec.stop(); return; }
-      tick(); try { speechSynthesis.cancel(); } catch (e) { }
-      mic.classList.add('on'); $('#heard').textContent = 'Te escucho… habla ahora (toca otra vez para terminar)';
-      rec = K.listen(lang, (t) => { $('#heard').textContent = '“' + t + '”'; });
+      rec = K.listen(lang, (t) => { $('#heard').textContent = '“' + t + '”'; }, { hold: true });
       rec.promise.then((alts) => { if (!alts.some(a => a && a.trim())) return deaf(); mic.classList.remove('on'); rec = null; show(K.scoreSpeech(P.lang, { text: it.tgt, kana: it.kana }, alts)); }).catch(fail);
     };
+    const release = (ev) => {
+      if (!held) return; held = false; ev && ev.preventDefault && ev.preventDefault();
+      const quick = Date.now() - downAt < 450;
+      if (mode === 'azure') K.capStop(); else if (rec) rec.stop();
+      if (quick) setTimeout(() => { $('#heard').innerHTML = '👆 <b>Mantén presionado</b> el micrófono mientras hablas y suéltalo al terminar.'; }, 900);
+      else $('#heard').textContent = 'Calificando…';
+    };
+    mic.addEventListener('pointerdown', press); mic.addEventListener('pointerup', release); mic.addEventListener('pointercancel', release); mic.addEventListener('lostpointercapture', release);
+    mic.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 };
 

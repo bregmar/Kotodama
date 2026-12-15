@@ -5,17 +5,18 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '
 const TURNS = 6, PASS = 60;
 
 // ---------- escuchar (Azure, luego Web Speech) ----------
-K.hear = async (lang, onPartial) => {
+K.hearStop = () => { K.capStop && K.capStop(); if (K._hearH) K._hearH.stop(); };
+K.hear = async (lang, onPartial, hold) => {
   if (K.azureReady()) {
-    K.micPrime(); const SDK = await K.loadAzure();
+    K.micPrime(); K._capStop = false; const SDK = await K.loadAzure();
     const { cfg, push, audio } = K.azRecognizer(SDK, lang);
     const rec = new SDK.SpeechRecognizer(cfg, audio);
     rec.recognizing = (_, e) => onPartial && onPartial(e.result.text);
     const heard = new Promise((res, rej) => rec.recognizeOnceAsync(r => { rec.close(); res((r && r.text) || ''); }, e => { rec.close(); rej(e); }));
-    const cap = K.capture(push, K._onLevel).catch(e => { try { push.close(); } catch (x) { } throw e; });
+    const cap = K.capture(push, K._onLevel, hold).catch(e => { try { push.close(); } catch (x) { } throw e; });
     return (await Promise.all([heard, cap]))[0];
   }
-  if (K.canListen()) { const h = K.listen(lang, onPartial); const alts = await h.promise; return alts[0] || ''; }
+  if (K.canListen()) { const h = K._hearH = K.listen(lang, onPartial, { hold }); const alts = await h.promise; K._hearH = null; return alts[0] || ''; }
   return null;
 };
 
@@ -160,11 +161,17 @@ K.runTalk = (P, node, done) => {
   $('#tsend', ov).onclick = () => send($('#ttx', ov).value);
   $('#ttx', ov).onkeydown = (e) => { if (e.key === 'Enter') send(e.target.value); };
   const mic = $('#tmic', ov);
-  mic.onclick = async () => {
-    if (busy) return; try { speechSynthesis.cancel(); } catch (e) { } mic.classList.add('rec'); const inp = $('#ttx', ov); inp.placeholder = 'Te escucho…';
-    try { const t = await K.hear(x.lang, p => { inp.value = p; }); mic.classList.remove('rec'); inp.placeholder = ''; if (t == null) { K.toast('Aquí no hay micrófono: escribe tu respuesta'); return; } if (t) send(t); else K.toast('No te escuché bien, intenta otra vez'); }
+  // mantener presionado mientras hablas
+  let held = false, downAt = 0;
+  mic.addEventListener('pointerdown', async (ev) => {
+    ev.preventDefault(); if (busy || held) return; held = true; downAt = Date.now(); try { mic.setPointerCapture(ev.pointerId); } catch (e) { }
+    try { speechSynthesis.cancel(); } catch (e) { } mic.classList.add('rec'); const inp = $('#ttx', ov); inp.placeholder = 'Te escucho… suelta al terminar';
+    try { const t = await K.hear(x.lang, p => { inp.value = p; }, true); mic.classList.remove('rec'); inp.placeholder = ''; if (t == null) { K.toast('Aquí no hay micrófono: escribe tu respuesta'); return; } if (t) send(t); else K.toast(Date.now() - downAt < 600 ? 'Mantén presionado el micrófono mientras hablas' : 'No te escuché bien, intenta otra vez'); }
     catch (e) { mic.classList.remove('rec'); inp.placeholder = ''; K.toast(e && e.code === 'not-allowed' ? 'Permite el micrófono para hablar' : 'No pude escuchar; puedes escribir'); }
-  };
+  });
+  const up = () => { if (!held) return; held = false; K.hearStop(); };
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(e => mic.addEventListener(e, up));
+  mic.addEventListener('contextmenu', (e) => e.preventDefault());
   botFirst();
 };
 })();

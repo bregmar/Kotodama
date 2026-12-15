@@ -140,11 +140,11 @@ const micStreamGet = async () => {
 };
 K.capStop = () => { K._capStop = true; };
 // manda audio PCM 16 kHz al "push" hasta que la persona termine de hablar; devuelve true si hubo voz
-K.capture = async (push, onLevel) => {
+K.capture = async (push, onLevel, hold) => {
   K.micPrime(); const st = await micStreamGet(); try { await actx.resume(); } catch (e) { }
   const src = actx.createMediaStreamSource(st), proc = actx.createScriptProcessor(4096, 1, 1), g = actx.createGain(); g.gain.value = 0;
   src.connect(proc); proc.connect(g); g.connect(actx.destination);
-  const ratio = actx.sampleRate / 16000, t0 = performance.now(); let speechAt = 0, lastLoud = 0, noise = .008, stopped = false; K._capStop = false;
+  const ratio = actx.sampleRate / 16000, t0 = performance.now(); let speechAt = 0, lastLoud = 0, noise = .008, stopped = false;
   return await new Promise(done => {
     const end = () => { if (stopped) return; stopped = true; K._capStop = false; try { proc.disconnect(); src.disconnect(); g.disconnect(); } catch (e) { } try { push.close(); } catch (e) { } onLevel && onLevel(0); done(!!speechAt); };
     proc.onaudioprocess = (e) => {
@@ -155,7 +155,7 @@ K.capture = async (push, onLevel) => {
       const now = performance.now(); if (!speechAt) noise = noise * .9 + Math.min(rms, .05) * .1;
       if (rms > Math.max(.015, noise * 2.5)) { lastLoud = now; if (!speechAt) speechAt = now; }
       onLevel && onLevel(Math.min(1, rms * 10));
-      if ((speechAt && now - lastLoud > 1400 && now - speechAt > 500) || now - t0 > (speechAt ? 16000 : 10000) || K._capStop) end();
+      if (K._capStop || now - t0 > 30000 || (!hold && ((speechAt && now - lastLoud > 1400 && now - speechAt > 500) || now - t0 > (speechAt ? 16000 : 10000)))) end();
     };
   });
 };
@@ -165,8 +165,8 @@ K.azRecognizer = (SDK, lang) => {
   const push = SDK.AudioInputStream.createPushStream(SDK.AudioStreamFormat.getWaveFormatPCM(16000, 16, 1));
   return { cfg, push, audio: SDK.AudioConfig.fromStreamInput(push) };
 };
-K.assess = async (lang, ref, onLevel) => {
-  K.micPrime(); // tiene que ir antes de cualquier await (iOS)
+K.assess = async (lang, ref, onLevel, hold) => {
+  K.micPrime(); K._capStop = false; // tiene que ir antes de cualquier await (iOS)
   const SDK = await K.loadAzure();
   const { cfg, push, audio } = K.azRecognizer(SDK, lang);
   const pa = new SDK.PronunciationAssessmentConfig(ref, SDK.PronunciationAssessmentGradingSystem.HundredMark, SDK.PronunciationAssessmentGranularity.Phoneme, true);
@@ -185,7 +185,7 @@ K.assess = async (lang, ref, onLevel) => {
       } catch (e) { reject({ code: 'parse' }); }
     }, (err) => { try { rec.close(); } catch (e) { } reject({ code: 'azure', msg: String(err) }); });
   });
-  const cap = K.capture(push, onLevel).catch(e => { try { push.close(); } catch (x) { } throw e; });
+  const cap = K.capture(push, onLevel, hold).catch(e => { try { push.close(); } catch (x) { } throw e; });
   const [res, spoke] = await Promise.all([heard, cap]); res.spoke = spoke; return res;
 };
 // consejos por sonido (IPA) para hispanohablantes

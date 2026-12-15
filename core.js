@@ -115,7 +115,8 @@ K.speak = async (text, lang, slow) => {
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 K.canListen = () => !!(K.cap.dict || (SR && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches));
 // devuelve un objeto con stop() y una promesa con lo escuchado
-K.listen = (lang, onPartial) => {
+K.listen = (lang, onPartial, opt = {}) => {
+  const hold = !!opt.hold; // modo «mantén presionado»: escucha hasta que suelten el botón
   let stopFn = () => { }, done;
   const p = new Promise((resolve, reject) => {
     done = resolve;
@@ -151,9 +152,10 @@ K.listen = (lang, onPartial) => {
       r.onend = () => {
         if (over) return;
         // si se cortó solo antes de que hablaran (pasa mucho en iPad), vuelve a escuchar sin que tengan que tocar otra vez
-        if (!mine && !heardAt && Date.now() - t0 < 9000 && restarts < 3) { restarts++; try { make(); r.start(); return; } catch (e) { } }
+        if (hold && !mine && Date.now() - t0 < 30000 && restarts < 12) { prev = last[0] || prev; finals = []; restarts++; try { make(); r.start(); return; } catch (e) { } }
+        if (!hold && !mine && !heardAt && Date.now() - t0 < 9000 && restarts < 3) { restarts++; try { make(); r.start(); return; } catch (e) { } }
         // si se cortó a media frase (una pausa del niño), sigue escuchando y junta lo que diga después
-        if (!mine && heardAt && Date.now() - heardAt < 1200 && Date.now() - t0 < 15000 && restarts < 4) { prev = last[0] || prev; finals = []; restarts++; try { make(); r.start(); return; } catch (e) { } }
+        if (!hold && !mine && heardAt && Date.now() - heardAt < 1200 && Date.now() - t0 < 15000 && restarts < 4) { prev = last[0] || prev; finals = []; restarts++; try { make(); r.start(); return; } catch (e) { } }
         finish();
       };
     };
@@ -161,11 +163,12 @@ K.listen = (lang, onPartial) => {
     try { r.start(); } catch (e) { return reject({ code: 'start' }); }
     tm = setInterval(() => {
       const now = Date.now();
+      if (hold) { if (now - t0 > 30000) { mine = true; finish(); } return; }
       if (heardAt && now - heardAt > 1500) { mine = true; finish(); }       // ya habló y se quedó callado
       else if (!heardAt && now - t0 > 10000) { mine = true; finish(); }    // nunca habló
       else if (now - t0 > 20000) { mine = true; finish(); }                // tope
     }, 250);
-    stopFn = () => { mine = true; setTimeout(finish, 350); try { r.stop(); } catch (e) { } };
+    stopFn = () => { mine = true; setTimeout(finish, hold ? 700 : 350); try { r.stop(); } catch (e) { } };
   });
   return { promise: p, stop: () => stopFn() };
 };
