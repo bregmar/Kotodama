@@ -192,8 +192,9 @@
       if (T.deco) s += `<text x="${x0 + 40}" y="${y0 + 46}" font-size="16" text-anchor="middle" opacity=".35">${T.deco}</text>`; }
     for (let n = 1; n <= 68; n++) { const [x, y] = cellOf(n), sf = SAFE.has(n), ex = Object.keys(EXIT).find(c => EXIT[c] === n), [cx, cy] = ctr(x, y);
       s += R(x, y, ex ? CC[ex][2] : sf ? T.safe : T.cell);
-      if (sf) s += star(cx * U, cy * U, 3.6, ex ? CC[ex][1] : T.num);
-      else s += `<text x="${cx * U}" y="${cy * U + 1.4}" font-size="3.8" text-anchor="middle" fill="${T.num}" font-family="system-ui" font-weight="700">${n}</text>`; }
+      const vert = x >= 8 && x <= 10 && !(y >= 8 && y <= 10), tx = vert ? cx * U : cx * U, ty = cy * U;
+      if (sf) { s += star(cx * U, cy * U - (vert ? 0 : 0), 3.3, ex ? CC[ex][1] : T.num); s += `<text x="${tx + (vert ? 6.2 : 0)}" y="${ty + (vert ? 1.6 : 6.4)}" font-size="3.4" text-anchor="middle" fill="${ex ? CC[ex][1] : T.num}" font-family="system-ui" font-weight="800">${n}</text>`; }
+      else s += `<text x="${tx}" y="${ty + 2}" font-size="5.4" text-anchor="middle" fill="${T.num}" font-family="system-ui" font-weight="800" opacity=".9">${n}</text>`; }
     for (const c of COLS) for (let k = 1; k <= 7; k++) s += R(...lane(c, k), CC[c][0]);
     const lo = 8 * U, hi = FAR * U, m = CTR * U, C = [[lo, lo], [hi, lo], [hi, hi], [lo, hi]];
     const tri = { ve: [C[0], C[1]], ro: [C[1], C[2]], az: [C[2], C[3]], am: [C[3], C[0]] };
@@ -301,7 +302,13 @@
     if (st.ph === 'roll') { if (hint) hint.innerHTML = `${S.mode === 'local' && S.humans > 1 ? `<b>${esc(seat.name)}</b>: ` : ''}Toca los dados para tirar`; if (dz) dz.classList.add('tap'); return; }
     const ops = options(st); if (hint) hint.innerHTML = st.bon.length ? `🎁 Cuenta <b>${st.bon[0]}</b> con la ficha que elijas` : 'Toca una ficha que brilla para moverla';
     const seen = new Set(); ops.forEach(o => { const k = o.c + o.i; if (seen.has(k)) return; seen.add(k); const el = $('#pc-' + k); if (el) el.classList.add('can'); });
+    ringSizes();
   };
+  // círculo grande y translúcido en cada ficha que se puede mover; no se encima con las fichas vecinas
+  const cen = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width]; };
+  const ringSizes = () => { const all = $$('.pz-pc'), can = $$('.pz-pc.can');
+    can.forEach(el => { const [x, y, w] = cen(el); let d = w * 1.25; all.forEach(o => { if (o === el) return; const [a, b] = cen(o); const dd = Math.hypot(a - x, b - y); if (dd > 1) d = Math.min(d, dd * (o.classList.contains('can') ? .5 : .92)); }); el.style.setProperty('--rr', Math.max(w * .62, d) + 'px'); }); };
+  const nearCan = (ev) => { let best = null, bd = 1e9; $$('.pz-pc.can').forEach(el => { const [x, y] = cen(el), d = Math.hypot(ev.clientX - x, ev.clientY - y), rr = parseFloat(el.style.getPropertyValue('--rr')) || 0; if (d <= rr + 2 && d < bd) { bd = d; best = el; } }); return best; };
   const choose = (c, i) => {
     if (!myTurn() || S.busy || S.st.ph !== 'move') return; const ops = options(S.st).filter(o => o.c === c && o.i === +i); if (!ops.length) return;
     const uniq = []; ops.forEach(o => { if (!uniq.some(u => JSON.stringify(u.use) === JSON.stringify(o.use) && u.exit === o.exit)) uniq.push(o); });
@@ -311,12 +318,15 @@
     ch.innerHTML = uniq.map((o, k) => `<button data-k="${k}">${o.exit ? '🚪 Sacar' : '➜ ' + o.n}${o.use === 'b' ? '' : o.use.length > 1 ? ' (suma)' : ''}${o.cap ? ' 💥' : ''}${o.to === GOAL ? ' 🏁' : ''}</button>`).join('');
     $('#pzb').appendChild(ch); ch.querySelectorAll('button').forEach(b => b.onclick = (ev) => { ev.stopPropagation(); go(uniq[+b.dataset.k]); });
   };
+  // experiencia (Esencia ✨) para las criaturas al terminar cualquier juego de mesa: más al ganador; tope diario para que no reemplace a estudiar
+  G.reward = (P, how, len) => { if (!K.essGain) return 0; P.games = P.games || {}; const d = K.today ? K.today() : new Date().toISOString().slice(0, 10), g = P.games.essDay && P.games.essDay.d === d ? P.games.essDay : (P.games.essDay = { d, n: 0 });
+    let n = how === 'win' ? 30 : how === 'draw' ? 18 : 12; if (len != null && len < 10) n = 3; n = Math.min(n, Math.max(0, 150 - g.n)); g.n += n; return n ? K.essGain(P, n) : 0; };
   const finish = (w) => {
     const st = S.st, names = st.seats.filter(s => w.includes(s.c)).map(s => s.name);
     sfx.levelup && sfx.levelup(); setTimeout(() => sfx.fanfare && sfx.fanfare(), 600);
     const me = st.seats.filter(s => s.kind === 'human' && (S.mode === 'local' || s.dev === S.dev) && s.pid);
-    me.forEach(s => { const P = K.state.profiles[s.pid]; if (!P) return; const g = gm(P); g.pz = g.pz || { n: 0, w: 0 }; g.pz.n++; if (w.includes(s.c)) g.pz.w++; K.save(P.id); });
-    const ov = document.createElement('div'); ov.className = 'ar-ov dark'; ov.innerHTML = `<div class="pz-win"><div class="pz-conf">${'🎉🎲⭐🏁✨'.repeat(4).split('').map((x, k) => `<i style="--d:${k * 0.07}s;--x:${(k * 37) % 100}%">${x}</i>`).join('')}</div><h2>🏆 ¡${esc(names.join(' y '))} ${names.length > 1 ? 'ganan' : 'gana'}!</h2><p class="muted" style="color:#ddd">${st.team ? 'La pareja metió sus 8 fichas.' : 'Metió sus 4 fichas en la meta.'}</p><button class="btn" id="ok">Volver</button></div>`;
+    const ess = []; me.forEach(s => { const P = K.state.profiles[s.pid]; if (!P) return; const g = gm(P); g.pz = g.pz || { n: 0, w: 0 }; g.pz.n++; if (w.includes(s.c)) g.pz.w++; const e = G.reward(P, w.includes(s.c) ? 'win' : 'lose'); if (e) ess.push(`✨ ${esc(s.name)}: +${e} Esencia`); K.save(P.id); });
+    const ov = document.createElement('div'); ov.className = 'ar-ov dark'; ov.innerHTML = `<div class="pz-win"><div class="pz-conf">${'🎉🎲⭐🏁✨'.repeat(4).split('').map((x, k) => `<i style="--d:${k * 0.07}s;--x:${(k * 37) % 100}%">${x}</i>`).join('')}</div><h2>🏆 ¡${esc(names.join(' y '))} ${names.length > 1 ? 'ganan' : 'gana'}!</h2><p class="muted" style="color:#ddd">${st.team ? 'La pareja metió sus 8 fichas.' : 'Metió sus 4 fichas en la meta.'}</p>${ess.map(x => `<p style="color:#ffe9a8">${x}</p>`).join('')}<button class="btn" id="ok">Volver</button></div>`;
     document.body.appendChild(ov); ov.querySelector('#ok').onclick = () => { ov.remove(); leave(); };
   };
   const leave = () => { if (!S) return; S.dead = true; clearTimeout(S.bt); try { (S.peers || []).forEach(p => p.close()); S.link && S.link.close(); S.room && S.room.close(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const ov = $('#pzov'); if (ov) ov.remove(); K._tab && K._tab('arena'); };
@@ -339,7 +349,7 @@
     $('#pzx').onclick = () => { if (confirmLeave()) leave(); };
     $('#pzs').onclick = (e) => { sfx.on = !sfx.on; e.target.textContent = sfx.on ? '🔊' : '🔇'; };
     $('#pzd').onclick = () => { if (S.busy || !myTurn() || S.st.ph !== 'roll') return; if (boss()) act(roll()); else S.link.send({ t: 'want', a: { t: 'roll' } }); $('#pzd').classList.remove('tap'); };
-    $('#pzb').onclick = (ev) => { const p = ev.target.closest('.pz-pc'); if (p) choose(p.dataset.c, p.dataset.i); else $$('.pz-chips').forEach(x => x.remove()); };
+    $('#pzb').onclick = (ev) => { if (ev.target.closest('.pz-chips')) return; const p = nearCan(ev) || ev.target.closest('.pz-pc'); if (p) choose(p.dataset.c, p.dataset.i); else $$('.pz-chips').forEach(x => x.remove()); };
     prompt();
   };
   const confirmLeave = () => S.st.ph === 'over' || window.confirm('¿Salir de la partida?');

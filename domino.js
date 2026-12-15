@@ -214,16 +214,20 @@
   };
   const choose = (t) => {
     if (!myTurn() || S.busy || S.st.ph !== 'play') return; const ms = moves(S.st, S.st.turn).filter(m => m.t === t); if (!ms.length) { sfx.wrong(); return; }
-    $$('.dm-chips').forEach(x => x.remove());
+    $$('.dm-chips,.dm-ghost').forEach(x => x.remove());
     if (ms.length === 1) return act({ t: 'play', tile: t, side: ms[0].side });
-    const el = $(`#dmhand .dm-t[data-t="${t}"]`), ch = document.createElement('div'); ch.className = 'dm-chips';
-    ch.innerHTML = `<button data-sd="L">◀ Izquierda</button><button data-sd="R">Derecha ▶</button>`; el.appendChild(ch);
-    ch.querySelectorAll('button').forEach(b => b.onclick = (ev) => { ev.stopPropagation(); ch.remove(); act({ t: 'play', tile: t, side: b.dataset.sd }); });
+    // cabe en los dos extremos: se marcan en amarillo los dos lugares de la mesa y se toca el que quieras
+    $$('#dmhand .dm-t').forEach(x => x.classList.toggle('pick', +x.dataset.t === t));
+    const tb = $('#dmtab'), u = S.u; ms.forEach(m => { const c = JSON.parse(JSON.stringify(S.st)); place(c, t, m.side); const p = snake(c, S.TW).find(q => q.t === t); if (!p) return;
+      const v = p.rot % 180 !== 0, sw = p.rot === 180 || p.rot === -90, g = document.createElement('div'); g.className = 'dm-t on dm-ghost' + (v ? ' v' : ''); g.innerHTML = `${half(sw ? p.b : p.a)}<b class="dm-bar"></b>${half(sw ? p.a : p.b)}`;
+      g.style.setProperty('--u', (u * .97) + 'px'); g.style.left = (S.ox + p.x * u) + 'px'; g.style.top = (S.oy + p.y * u) + 'px';
+      g.onclick = (ev) => { ev.stopPropagation(); $$('.dm-chips,.dm-ghost').forEach(x => x.remove()); $$('#dmhand .dm-t.pick').forEach(x => x.classList.remove('pick')); act({ t: 'play', tile: t, side: m.side }); }; tb.appendChild(g); });
+    say('Toca en la mesa el lado amarillo donde la quieres poner');
   };
   const finish = (team) => {
     const st = S.st, names = tname(st, team); sfx.levelup && sfx.levelup(); setTimeout(() => sfx.fanfare && sfx.fanfare(), 600);
-    st.seats.forEach((s, k) => { if (s.kind !== 'human' || !s.pid || (S.mode !== 'local' && k !== S.me)) return; const P = K.state.profiles[s.pid]; if (!P) return; P.games = P.games || {}; const g = P.games.dm = P.games.dm || { n: 0, w: 0 }; g.n++; if (teamOf(st, k) === team) g.w++; K.save(P.id); });
-    const ov = document.createElement('div'); ov.className = 'ar-ov dark'; ov.innerHTML = `<div class="pz-win"><div class="pz-conf">${'🁫🎉⭐✨'.repeat(5).split(/(?=[\s\S])/u).filter(x => x.trim()).map((x, k) => `<i style="--d:${k * .07}s;--x:${(k * 37) % 100}%">${x}</i>`).join('')}</div><h2>🏆 ¡${esc(names)} ${st.team ? 'ganan' : 'gana'}!</h2><p style="color:#ddd">${st.score.map((v, k) => `${esc(tname(st, k))}: ${v}`).join(' · ')}</p><button class="btn" id="ok">Volver</button></div>`;
+    const ess = []; st.seats.forEach((s, k) => { if (s.kind !== 'human' || !s.pid || (S.mode !== 'local' && k !== S.me)) return; const P = K.state.profiles[s.pid]; if (!P) return; P.games = P.games || {}; const g = P.games.dm = P.games.dm || { n: 0, w: 0 }; g.n++; if (teamOf(st, k) === team) g.w++; const e = G.reward ? G.reward(P, teamOf(st, k) === team ? 'win' : 'lose') : 0; if (e) ess.push(`✨ ${esc(s.name)}: +${e} Esencia`); K.save(P.id); });
+    const ov = document.createElement('div'); ov.className = 'ar-ov dark'; ov.innerHTML = `<div class="pz-win"><div class="pz-conf">${'🁫🎉⭐✨'.repeat(5).split(/(?=[\s\S])/u).filter(x => x.trim()).map((x, k) => `<i style="--d:${k * .07}s;--x:${(k * 37) % 100}%">${x}</i>`).join('')}</div><h2>🏆 ¡${esc(names)} ${st.team ? 'ganan' : 'gana'}!</h2><p style="color:#ddd">${st.score.map((v, k) => `${esc(tname(st, k))}: ${v}`).join(' · ')}</p>${ess.map(x => `<p style="color:#ffe9a8">${x}</p>`).join('')}<button class="btn" id="ok">Volver</button></div>`;
     document.body.appendChild(ov); ov.querySelector('#ok').onclick = () => { ov.remove(); leave(); };
   };
   const leave = () => { if (!S) return; S.dead = true; clearTimeout(S.bt); clearTimeout(S.autoNext); try { (S.peers || []).forEach(p => p.close()); S.link && S.link.close(); S.room && S.room.close(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const o = $('#dmov'); if (o) o.remove(); K._tab && K._tab('arena'); };
@@ -240,7 +244,7 @@
     document.body.appendChild(ov);
     $('#dmx').onclick = () => { if (S.st.ph === 'over' || window.confirm('¿Salir de la partida?')) leave(); };
     $('#dms').onclick = (e) => { sfx.on = !sfx.on; e.target.textContent = sfx.on ? '🔊' : '🔇'; };
-    $('#dmtab').onclick = () => $$('.dm-chips').forEach(x => x.remove());
+    $('#dmtab').onclick = () => $$('.dm-chips,.dm-ghost').forEach(x => x.remove());
     window.addEventListener('resize', () => { if (S && !S.dead) drawTable(); });
     { const tb = $('#dmtab'); S.TW = tb.clientWidth / Math.max(1, tb.clientHeight) < 1 ? 11 : 16; }
     drawSeats(); drawTable(); drawHand();

@@ -135,6 +135,22 @@
         { t: 'Estrategia básica', steps: [
           { k: 'info', say: 'Tres consejos: <b>1)</b> suelta pronto las fichas grandes, <b>2)</b> guarda números variados para no quedarte sin jugada, <b>3)</b> pon los números que tus rivales no tienen.' },
           { k: 'mc', say: 'Tienes 6|6 y 1|0, y los dos se pueden jugar. Al inicio conviene…', fig: row(T(6, 6), T(0, 1)), opts: ['Jugar la mula de seises', 'Jugar el 1|0'], ok: 0, why: 'Así no te quedas con 12 puntos si alguien domina.' },
-          { k: 'mc', say: 'Tienes 4|1, 4|3, 4|6 y 2|5. Las puntas son 4 y 5. ¿Cuál juegas?', fig: row(T(1, 4), T(3, 4), T(4, 6), T(2, 5)), opts: [T(2, 5), T(1, 4), T(3, 4)], ok: 0, why: 'Con el 2|5 te quedas con tres cuatros para las siguientes jugadas.' }] }] }
+          { k: 'mc', say: 'Tienes 4|1, 4|3, 4|6 y 2|5. Las puntas son 4 y 5. ¿Cuál juegas?', fig: row(T(1, 4), T(3, 4), T(4, 6), T(2, 5)), opts: [T(2, 5), T(1, 4), T(3, 4)], ok: 0, why: 'Con el 2|5 te quedas con tres cuatros para las siguientes jugadas.' }] }] },
+      { t: 'Contar las fichas', k: '数', lessons: [
+        { t: 'Siete de cada número', steps: [
+          { k: 'info', say: 'El secreto de los buenos jugadores es <b>contar</b>. De cada número hay exactamente <b>7 fichas</b>. Por ejemplo, los cincos: 5|0, 5|1, 5|2, 5|3, 5|4, 5|5 y 5|6.', fig: row(T(0, 5), T(1, 5), T(2, 5), T(3, 5), T(4, 5), T(5, 5), T(5, 6)) },
+          { k: 'info', say: 'Cuenta los cincos que ya están en la mesa y los que tienes en la mano. Los que faltan los tienen los demás (o están en el pozo).' },
+          { k: 'mc', say: '¿Cuántas fichas tienen el número 3?', fig: row(T(3, 3), T(1, 3), T(3, 6)), opts: ['7', '6', '8'], ok: 0, why: '3|0, 3|1, 3|2, 3|3, 3|4, 3|5 y 3|6: siete.' },
+          { k: 'mc', say: 'En la mesa hay 4 fichas con 2 y tú tienes otras 2. ¿Cuántas fichas con 2 faltan por salir?', fig: row(T(2, 2), T(0, 2), T(2, 5), T(2, 6)), opts: ['1', '3', 'Ninguna'], ok: 0, why: '7 − 4 − 2 = 1. Si nadie la ha jugado, alguien la está guardando.' }] },
+        { t: 'Lo que dice un «paso»', steps: [
+          { k: 'info', say: 'Cuando alguien <b>pasa</b> (o tiene que robar), te está diciendo que <b>no tiene</b> ninguno de los números de las puntas. ¡Anótalo en tu cabeza!' },
+          { k: 'mc', say: 'Las puntas eran 4 y 6 y tu rival de la derecha pasó. ¿Qué sabes?', fig: chain([[4, 1], [1, 1], [1, 6]]), opts: ['No tiene cuatros ni seises', 'No tiene unos', 'Tiene la mula de seises'], ok: 0, why: 'Si tuviera un 4 o un 6, lo habría jugado.' },
+          { k: 'mc', say: 'Ya sabes que tu rival no tiene cincos. Puedes dejar en la punta un 5 o un 2. ¿Cuál conviene?', fig: row(T(2, 5)), opts: ['Dejar el 5, para que pase otra vez', 'Dejar el 2', 'Da igual'], ok: 0, why: 'Si dejas un número que no tiene, tendrá que pasar o robar.' },
+          { k: 'mc', say: 'En pareja: tu compañero pasó con 3 en la punta. ¿Qué haces?', opts: ['Evito dejarle treses', 'Le pongo más treses', 'Paso yo también'], ok: 0, why: 'Ya sabes que no tiene treses: ayúdalo dejándole otros números.' }] },
+        { t: 'Contar los puntos', steps: [
+          { k: 'info', say: 'Al terminar la mano se cuentan los <b>puntos</b> (los puntitos) de las fichas que quedaron. Quien domina se lleva los puntos de los demás; en pareja, los de la pareja rival.', fig: row(T(6, 6), T(2, 3), T(0, 1)) },
+          { k: 'mc', say: 'A tus rivales les quedaron 6|6, 2|3 y 0|1. ¿Cuántos puntos ganas?', fig: row(T(6, 6), T(2, 3), T(0, 1)), opts: ['18', '15', '12'], ok: 0, why: '12 + 5 + 1 = 18.' },
+          { k: 'info', say: 'Todo el juego suma <b>168 puntos</b>. Si cuentas lo que hay en la mesa y en tu mano, sabes cuántos puntos tienen los demás. Así decides si conviene trancar.' },
+          { k: 'mc', say: 'Hay tranque. Tu pareja tiene 9 puntos y la pareja rival 14. ¿Quién gana la mano?', opts: ['Tu pareja, por tener menos', 'La pareja rival', 'Nadie'], ok: 0, why: 'En el tranque gana quien tiene menos puntos.' }] }] }
     ] };
 })();
