@@ -1,0 +1,422 @@
+// Kotodama: núcleo (utilidades, sonido, voz, datos, repetición espaciada, camino, monedas, sellos)
+(function () {
+const K = window.K = {};
+const DAY = 864e5;
+K.DAY = DAY;
+K.$ = (s, r = document) => r.querySelector(s);
+K.$$ = (s, r = document) => [...r.querySelectorAll(s)];
+K.esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+K.shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+K.pick = (a) => a[Math.random() * a.length | 0];
+K.today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+K.weekKey = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+K.toast = (t, ms = 2200) => { const e = document.createElement('div'); e.className = 'toast'; e.textContent = t; document.body.appendChild(e); setTimeout(() => e.remove(), ms); };
+
+// ---------- iconos ----------
+K.ic = {
+  flame: '<svg viewBox="0 0 24 24"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-4-1-6 1-9z" fill="#ff7a1a"/><path d="M12 12c2 2 3 3 3 5a3 3 0 0 1-6 0c0-1.5 1-2.5 3-5z" fill="#ffd23d"/></svg>',
+  coin: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#ffc83d"/><circle cx="12" cy="12" r="7.4" fill="#ffdb6e" stroke="#e9a515" stroke-width="1.4"/><rect x="10" y="8" width="4" height="8" rx="1" fill="#e9a515"/></svg>',
+  star: '<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.2 1.3-6.6L2.5 9.3l6.6-.8z" fill="#ffc83d" stroke="#e9a515" stroke-width="1.2" stroke-linejoin="round"/></svg>',
+  stargrey: '<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.2 1.3-6.6L2.5 9.3l6.6-.8z" fill="#e4dfeb"/></svg>',
+  gem: '<svg viewBox="0 0 24 24"><path d="M6 3h12l4 6-10 12L2 9z" fill="#5fb8ff"/><path d="M2 9h20L12 21z" fill="#3d8bff"/><path d="M8 9l4-6 4 6z" fill="#a8dcff"/></svg>',
+  path: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 21V8l8-5 8 5v13"/><path d="M2 8h20M7 8v13M17 8v13"/></svg>',
+  cards: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><rect x="3" y="6" width="13" height="15" rx="3"/><path d="M8 3h10a3 3 0 0 1 3 3v12"/></svg>',
+  trophy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 4 5M17 6h3a3 3 0 0 1-4 5M12 14v4M8 21h8"/></svg>',
+  stamp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><circle cx="12" cy="10" r="7"/><path d="M9 10h6M12 7v6M5 21h14"/></svg>',
+  user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>',
+  speaker: '<svg viewBox="0 0 24 24" fill="#fff"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8a5 5 0 0 1 0 8M18.5 5.5a9 9 0 0 1 0 13" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>',
+  turtle: '<svg viewBox="0 0 24 24" fill="#fff"><ellipse cx="11" cy="13" rx="7" ry="5"/><circle cx="19.5" cy="12" r="2.5"/><rect x="5" y="16" width="3" height="4" rx="1.5"/><rect x="13" y="16" width="3" height="4" rx="1.5"/></svg>',
+  mic: '<svg viewBox="0 0 24 24" fill="#fff"><rect x="8" y="2" width="8" height="13" rx="4"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>',
+  lock: '<svg class="ic" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="2.6" fill="none"/></svg>',
+  torii: '<svg class="ic" viewBox="0 0 24 24" fill="#fff"><path d="M2 5q10 -3 20 0v2.5q-10-2.5-20 0z"/><rect x="4" y="9" width="16" height="2.2" rx="1"/><rect x="6" y="7" width="2.4" height="15"/><rect x="15.6" y="7" width="2.4" height="15"/><rect x="11" y="9" width="2" height="3"/></svg>',
+  crown: '<svg viewBox="0 0 24 24"><path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z" fill="#ffc83d" stroke="#e9a515" stroke-width="1.3" stroke-linejoin="round"/></svg>',
+  check: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
+  inf: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M7 8a4 4 0 1 0 0 8c3 0 7-8 10-8a4 4 0 1 1 0 8c-3 0-7-8-10-8z"/></svg>'
+};
+
+// ---------- sonido (sintetizado, sin archivos) ----------
+let AC = null;
+const ac = () => { try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { } return AC; };
+const tone = (f, t0, dur, type = 'sine', vol = .18, f2) => {
+  const a = ac(); if (!a) return; const o = a.createOscillator(), g = a.createGain(); o.type = type;
+  o.frequency.setValueAtTime(f, a.currentTime + t0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, a.currentTime + t0 + dur);
+  g.gain.setValueAtTime(0, a.currentTime + t0); g.gain.linearRampToValueAtTime(vol, a.currentTime + t0 + .012); g.gain.exponentialRampToValueAtTime(.0008, a.currentTime + t0 + dur);
+  o.connect(g).connect(a.destination); o.start(a.currentTime + t0); o.stop(a.currentTime + t0 + dur + .05);
+};
+const noise = (t0, dur, vol = .3, freq = 120) => {
+  const a = ac(); if (!a) return; const len = a.sampleRate * dur, b = a.createBuffer(1, len, a.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+  const s = a.createBufferSource(); s.buffer = b; const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq; const g = a.createGain(); g.gain.value = vol;
+  s.connect(f).connect(g).connect(a.destination); s.start(a.currentTime + t0);
+};
+K.sfx = {
+  on: true,
+  tap() { if (this.on) tone(660, 0, .06, 'triangle', .08); },
+  correct() { if (!this.on) return; tone(880, 0, .12, 'triangle', .16); tone(1320, .09, .22, 'triangle', .16); tone(2640, .12, .25, 'sine', .05); },
+  wrong() { if (!this.on) return; tone(220, 0, .18, 'square', .06, 180); tone(196, .12, .25, 'triangle', .1, 150); },
+  coin() { if (!this.on) return; tone(988, 0, .07, 'square', .07); tone(1319, .06, .22, 'square', .07); },
+  combo(n) { if (!this.on) return; const base = 523 * Math.pow(2, Math.min(n, 12) / 12); tone(base, 0, .1, 'triangle', .12); tone(base * 1.5, .07, .18, 'triangle', .1); },
+  flip() { if (this.on) noise(0, .12, .12, 2400); },
+  levelup() { if (!this.on) return;[523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, i * .09, .35, 'triangle', .14)); tone(1568, .5, .7, 'sine', .08); },
+  fanfare() { if (!this.on) return;[392, 523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(f, i * .12, .3, 'triangle', .13)); },
+  stamp() { if (!this.on) return; noise(0, .35, .9, 140); tone(70, 0, .4, 'sine', .5, 40); noise(.02, .15, .15, 3000); },
+  brush() { if (this.on) noise(0, .5, .05, 5000); },
+  bell() { if (!this.on) return; tone(1568, 0, 1.2, 'sine', .1); tone(2093, .02, 1, 'sine', .05); tone(3136, .04, .6, 'sine', .03); }
+};
+
+// ---------- capacidades del entorno ----------
+K.cap = { db: null, tts: null, dict: null, sample: null };
+K.loadCaps = async () => {
+  if (!window.claude || !window.claude.use) return;
+  const get = async (n) => { try { return await window.claude.use(n); } catch (e) { return null; } };
+  [K.cap.tts, K.cap.dict, K.cap.sample] = await Promise.all([get('tts'), get('dictation'), get('sample')]);
+  K.cap.db = await get('db');
+  if (K.cap.db) K.startSync();
+};
+
+// ---------- voz: hablar ----------
+let voices = [];
+const loadVoices = () => { try { voices = speechSynthesis.getVoices(); } catch (e) { } };
+if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+const bestVoice = (lang) => {
+  const L = lang.slice(0, 2);
+  const vs = voices.filter(v => v.lang && v.lang.replace('_', '-').toLowerCase().startsWith(L));
+  const pref = L === 'en' ? ['Samantha (Enhanced)', 'Ava', 'Samantha', 'Google US English', 'Microsoft Aria', 'Allison', 'Karen', 'Daniel'] : ['Kyoko (Enhanced)', 'O-Ren', 'Kyoko', 'Google 日本語', 'Microsoft Nanami', 'Hattori'];
+  for (const p of pref) { const v = vs.find(v => v.name.includes(p)); if (v) return v; }
+  return vs.find(v => /premium|enhanced|natural/i.test(v.name)) || vs.find(v => v.lang.replace('_', '-') === lang) || vs[0];
+};
+K.speak = async (text, lang, slow) => {
+  const P = K.cur(); const rate0 = P && P.kid ? .88 : 1; const rate = slow ? .62 : rate0;
+  const st = K.state.settings;
+  if (K.cap.tts && st.voice !== 'device') {
+    try { await K.cap.tts.speak(text, { language: lang.slice(0, 2), rate: Math.max(.7, rate), voice: lang.startsWith('ja') ? 'airy' : 'buttery' }); return; } catch (e) { if (e && e.code === 'not_granted') K.cap.tts = null; }
+  }
+  if (!('speechSynthesis' in window)) return;
+  return new Promise(res => {
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text); u.lang = lang; const v = bestVoice(lang); if (v) u.voice = v;
+      u.rate = slow ? .6 : (P && P.kid ? .85 : .95); u.pitch = P && P.kid ? 1.1 : 1;
+      u.onend = res; u.onerror = res; speechSynthesis.speak(u); setTimeout(res, 8000);
+    } catch (e) { res(); }
+  });
+};
+
+// ---------- voz: escuchar ----------
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+K.canListen = () => !!(K.cap.dict || (SR && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches));
+// devuelve un objeto con stop() y una promesa con lo escuchado
+K.listen = (lang, onPartial) => {
+  let stopFn = () => { }, done;
+  const p = new Promise((resolve, reject) => {
+    done = resolve;
+    if (K.cap.dict) {
+      const d = K.cap.dict; let text = '';
+      d.onPartial(({ text: t }) => onPartial && onPartial(text + ' ' + t));
+      d.onFinal(({ text: t }) => { text += ' ' + t; onPartial && onPartial(text); });
+      d.onState(({ state }) => { if (state === 'idle') resolve([text.trim()]); });
+      d.start().catch(e => reject(e));
+      stopFn = () => d.stop().then(() => resolve([text.trim()])).catch(() => resolve([text.trim()]));
+      return;
+    }
+    if (!SR) return reject({ code: 'no_sr' });
+    const r = new SR(); r.lang = lang; r.interimResults = true; r.maxAlternatives = 4; r.continuous = false;
+    let finals = [];
+    r.onresult = (ev) => {
+      const res = ev.results[ev.results.length - 1]; const alts = [...res].map(a => a.transcript);
+      onPartial && onPartial(alts[0]);
+      if (res.isFinal) finals = alts;
+    };
+    r.onerror = (e) => { if (e.error === 'no-speech') resolve(['']); else reject({ code: e.error }); };
+    r.onend = () => resolve(finals.length ? finals : ['']);
+    try { r.start(); } catch (e) { reject({ code: 'start' }); }
+    stopFn = () => { try { r.stop(); } catch (e) { } };
+    setTimeout(stopFn, 12000);
+  });
+  return { promise: p, stop: () => stopFn() };
+};
+
+// ---------- comparación de pronunciación ----------
+const lev = (a, b) => { const m = a.length, n = b.length; if (!m) return n; if (!n) return m; let prev = Array.from({ length: n + 1 }, (_, i) => i); for (let i = 1; i <= m; i++) { const cur = [i]; for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = cur; } return prev[n]; };
+K.lev = lev;
+K.sim = (a, b) => { if (!a && !b) return 1; return 1 - lev(a, b) / Math.max(a.length, b.length); };
+const numWords = { 0: 'zero', 1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten' };
+K.normEn = (s) => s.toLowerCase().replace(/’/g, "'").replace(/\b(\d+)\b/g, (m) => numWords[m] || m).replace(/[^a-z' ]+/g, ' ').replace(/\s+/g, ' ').trim();
+K.kata2hira = (s) => s.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
+K.normJa = (s) => K.kata2hira(String(s).replace(/[\s、。！？!?.,「」・ー]/g, ''));
+// target: {text, kana} ; heard: [alternativas]
+K.scoreSpeech = (lang, target, heardAlts) => {
+  if (lang === 'ja') {
+    let best = { score: 0, heard: heardAlts[0] || '' };
+    for (const h of heardAlts) {
+      const hn = K.normJa(h);
+      const s = Math.max(K.sim(hn, K.normJa(target.text)), target.kana ? K.sim(hn, K.normJa(target.kana)) : 0);
+      if (s > best.score) best = { score: s, heard: h };
+    }
+    const chars = [...(target.kana || target.text)].filter(c => !/[、。！？\s]/.test(c));
+    const hk = K.normJa(best.heard);
+    const marks = chars.map(c => ({ w: c, s: hk.includes(K.kata2hira(c)) ? 1 : (best.score > .85 ? .7 : 0) }));
+    return { score: Math.round(best.score * 100), heard: best.heard, marks };
+  }
+  const tw = K.normEn(target.text).split(' ');
+  let best = null;
+  for (const h of heardAlts) {
+    const hw = K.normEn(h).split(' ').filter(Boolean);
+    const used = new Set();
+    const marks = tw.map((w, i) => {
+      let bs = 0, bj = -1;
+      hw.forEach((x, j) => { if (used.has(j)) return; const s = K.sim(w.replace(/'/g, ''), x.replace(/'/g, '')) - Math.abs(j - i) * .02; if (s > bs) { bs = s; bj = j; } });
+      if (bs >= .55 && bj >= 0) used.add(bj);
+      return { w, s: bs >= .99 ? 1 : bs >= .7 ? .7 : 0 };
+    });
+    const extra = Math.max(0, hw.length - used.size) * .05;
+    const score = Math.max(0, Math.round((marks.reduce((a, m) => a + m.s, 0) / tw.length - extra) * 100));
+    if (!best || score > best.score) best = { score, heard: h, marks };
+  }
+  return best || { score: 0, heard: '', marks: tw.map(w => ({ w, s: 0 })) };
+};
+// consejos para hispanohablantes
+K.tips = (lang, text) => {
+  const t = []; const s = text.toLowerCase();
+  if (lang === 'en') {
+    if (/th/.test(s)) t.push(['th', 'Pon la punta de la lengua entre los dientes y sopla suave: "think", "this". No es "t" ni "d".']);
+    if (/\bs[ptkcmnlw]/.test(s)) t.push(['s + consonante', 'No agregues "e" al inicio: di "sschool", no "eschool".']);
+    if (/v/.test(s)) t.push(['v', 'La "v" inglesa vibra: dientes de arriba sobre el labio de abajo. Distinta de la "b".']);
+    if (/\bh/.test(s)) t.push(['h', 'La "h" suena como un suspiro suave (como una "j" muy ligera).']);
+    if (/[a-z]{3}[^e]ed\b|[a-z]{2}[^aeiou]ed\b/.test(s) && !/\b(red|bed|need|speed|seed|feed)\b/.test(s)) t.push(['-ed', 'El pasado "-ed" casi nunca es "ed": "played" = pleid, "worked" = workt.']);
+    if (/(ee|ea)/.test(s) || /\bi[^aeiou]/.test(s)) t.push(['i corta / ii larga', '"ship" es corta y relajada; "sheep" es larga y sonriente.']);
+    if (/[^aeiou]\b/.test(s) && /[dtkg]\b/.test(s)) t.push(['final', 'Pronuncia la consonante final: "dog", "cat". En español solemos comerla.']);
+    if (/\by|j/.test(s)) t.push(['j / y', '"j" en inglés es como "ch" sonora ("jam"); "y" es como "i" ("yes").']);
+    if (/w/.test(s)) t.push(['w', 'Empieza con labios redondos, como "u": "water" = uóter.']);
+  } else {
+    if (/[ーうおう]{1}/.test(s) && /(ou|uu|oo|ō|ū|ー)/.test(s + (text.ro || ''))) t.push(['vocal larga', 'Las vocales largas duran el doble: おばさん (tía) ≠ おばあさん (abuela).']);
+    if (/っ/.test(s)) t.push(['っ pequeña', 'Haz una pausita antes de la consonante: きって = kit·te.']);
+    if (/[らりるれろ]/.test(s)) t.push(['r japonesa', 'Es un golpecito suave de lengua, entre "r" y "l", nunca la "rr".']);
+    if (/(です|ます)/.test(s)) t.push(['です・ます', 'La "u" final casi no suena: "des", "mas".']);
+    if (/ん/.test(s)) t.push(['ん', 'ん es una sílaba completa: dale su propio tiempo.']);
+  }
+  return t.slice(0, 2);
+};
+
+// ---------- datos ----------
+const KEY = 'kotodama_v1';
+const PEOPLE = [
+  { id: 'mario', name: 'Mario papá', kid: false, lang: 'ja', masc: 'kitsu' },
+  { id: 'brenda', name: 'Brenda', kid: false, lang: 'en', masc: 'oka' },
+  { id: 'mario2', name: 'Mario', kid: true, lang: 'en', masc: 'tanu' },
+  { id: 'daniel', name: 'Daniel', kid: true, lang: 'en', masc: 'ryu' },
+  { id: 'ian', name: 'Ian', kid: true, lang: 'en', masc: 'capi' }
+];
+const blankProfile = (p) => ({
+  id: p.id, name: p.name, kid: p.kid, lang: p.lang, masc: p.masc, photo: '',
+  placed: false, node: 0, stars: {}, srs: {}, xp: 0, coins: 0, coinsTotal: 0, stamps: [], ach: {},
+  streak: { n: 0, last: '' }, daily: { d: '', xp: 0, coins: 0, secs: 0 }, week: { k: '', xp: 0, secs: 0, yen: 0 },
+  stats: { ok: 0, tot: 0, speakN: 0, speakHi: 0, lessons: 0, cards: 0, secs: 0, perfect: 0 },
+  adapt: .8, aiUnits: [], level: '', days: {}, paid: 0, earned: {}, phon: {}, stories: {}, t: 0
+});
+K.defaultSettings = () => ({ pin: '1234', ages: {}, born: { mario2: '2014-11-15', daniel: '2017-02-02', ian: '2018-08-20' }, goalXP: 50, voice: 'auto', requests: [], ledger: [], azKey: '', azRegion: 'japaneast', t: 0 });
+K.load = () => {
+  let s = null; try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) { }
+  if (!s || !s.profiles) s = { profiles: {}, settings: K.defaultSettings(), current: '' };
+  for (const p of PEOPLE) s.profiles[p.id] = Object.assign(blankProfile(p), s.profiles[p.id] || {}, { name: p.name, kid: p.kid, lang: p.lang });
+  s.settings = Object.assign(K.defaultSettings(), s.settings || {}); s.settings.ages = s.settings.ages || {}; s.settings.born = Object.assign(K.defaultSettings().born, s.settings.born || {});
+  K.state = s;
+};
+K.order = () => PEOPLE.map(p => p.id);
+K.blankProfile = (id) => blankProfile(PEOPLE.find(p => p.id === id));
+K.cur = () => K.state && K.state.profiles[K.state.current];
+let saveT = null; const dirty = new Set();
+K.save = (id) => {
+  const now = Date.now();
+  if (id === '_settings') K.state.settings.t = now; else if (id) K.state.profiles[id].t = now;
+  if (id) dirty.add(id);
+  try { localStorage.setItem(KEY, JSON.stringify(K.state)); } catch (e) { }
+  clearTimeout(saveT); saveT = setTimeout(K.push, 1200);
+};
+// ---------- sincronización entre dispositivos (db del artifact) ----------
+let pushing = false;
+K.push = async () => {
+  const db = K.cap.db; if (pushing) return; if (!db && !(K.ghReady && K.ghReady())) return; pushing = true;
+  try {
+    for (const id of [...dirty]) {
+      dirty.delete(id);
+      if (!db) { await K.ghPush(id).catch(e => { dirty.add(id); console.warn('gh push', e); }); continue; }
+      const obj = id === '_settings' ? K.state.settings : K.state.profiles[id];
+      await db.doc('fam/' + (id === '_settings' ? 'ajustes' : id)).set({ json: JSON.stringify(obj), t: obj.t || Date.now() });
+    }
+    K.synced = true;
+  } catch (e) { console.warn('sync', e); } finally { pushing = false; }
+};
+K.startSync = () => {
+  const db = K.cap.db;
+  try {
+    db.collection('fam').onSnapshot((snap) => {
+      let changed = false;
+      for (const d of snap.docs) {
+        const v = d.data(); if (!v || !v.json) continue;
+        let o; try { o = JSON.parse(v.json); } catch (e) { continue; }
+        const id = d.id || (d.ref && d.ref.id) || (d.path || '').split('/').pop();
+        if (id === 'ajustes') { if ((o.t || 0) > (K.state.settings.t || 0)) { K.state.settings = Object.assign(K.defaultSettings(), o); changed = true; } }
+        else if (K.state.profiles[id] && (o.t || 0) > (K.state.profiles[id].t || 0)) {
+          if (K.inLesson && K.state.current === id) continue;
+          { const pp = PEOPLE.find(p => p.id === id); K.state.profiles[id] = Object.assign(blankProfile(pp), o, { name: pp.name, kid: pp.kid, lang: pp.lang }); } changed = true;
+        }
+      }
+      // lo local más nuevo sube
+      if (!snap.metadata || !snap.metadata.fromCache) {
+        const remote = new Set(snap.docs.map(d => d.id || (d.path || '').split('/').pop()));
+        for (const id of K.order()) if (K.state.profiles[id].t && !remote.has(id)) dirty.add(id);
+        if (K.state.settings.t && !remote.has('ajustes')) dirty.add('_settings');
+        if (dirty.size) K.push();
+      }
+      if (changed) { try { localStorage.setItem(KEY, JSON.stringify(K.state)); } catch (e) { } K.synced = true; K.onRemote && K.onRemote(); }
+    }, (e) => console.warn('sync err', e));
+  } catch (e) { console.warn(e); }
+};
+
+// ---------- catálogo de ítems ----------
+const cache = {};
+K.catalog = (lang) => {
+  if (cache[lang]) return cache[lang];
+  const L = window.CONTENT[lang]; const items = {}; const units = [];
+  L.bands.forEach((band, b) => band.units.forEach((u, ui) => {
+    const ids = [], sids = [];
+    const base = `${lang}:${band.id}:${ui}`;
+    (u.w || []).forEach((w, i) => {
+      const f = w.split('|'); const id = `${base}:w${i}`;
+      items[id] = lang === 'en' ? { id, ty: 'w', tgt: f[0], es: f[1], pic: f[2] || '' } : { id, ty: 'w', tgt: f[0], kana: f[1], ro: f[2], es: f[3], pic: f[4] || '' };
+      ids.push(id);
+    });
+    (u.k || []).forEach((w, i) => { const f = w.split('|'); const id = `${base}:k${i}`; items[id] = { id, ty: 'k', tgt: f[0], kana: f[0], ro: f[1], es: f[1] }; ids.push(id); });
+    (u.v || []).forEach((w, i) => { const f = w.split('|'); const id = `${base}:v${i}`; items[id] = { id, ty: 'v', tgt: f[0], past: f[1], pp: f[2], es: f[3] }; ids.push(id); });
+    (u.jv || []).forEach((w, i) => { const f = w.split('|'); const id = `${base}:j${i}`; items[id] = { id, ty: 'jv', tgt: f[0], kana: f[1], ro: f[2], es: f[3], masu: f[4], te: f[5] }; ids.push(id); });
+    (u.s || []).forEach((w, i) => {
+      const f = w.split('|'); const id = `${base}:s${i}`;
+      items[id] = lang === 'en' ? { id, ty: 's', tgt: f[0], es: f[1] } : { id, ty: 's', tgt: f[0], kana: f[1], ro: f[2], es: f[3] };
+      sids.push(id);
+    });
+    units.push({ b, ui, band, t: u.t, m: u.m, ids, sids });
+  }));
+  return (cache[lang] = { items, units, bands: L.bands, voice: L.voice });
+};
+// unidades generadas por IA (niveles infinitos) se agregan al catálogo del perfil
+K.items = (P) => {
+  const c = K.catalog(P.lang); if (!P.aiUnits || !P.aiUnits.length) return c.items;
+  const all = Object.assign({}, c.items);
+  P.aiUnits.forEach((u) => { (u.items || []).forEach(it => { all[it.id] = it; }); });
+  return all;
+};
+
+// ---------- camino de niveles ----------
+// nodos: lecciones (3 por unidad), repaso cada 2 unidades, examen al final de cada banda, luego infinito
+const pathCache = {};
+K.path = (lang) => {
+  if (pathCache[lang]) return pathCache[lang];
+  const c = K.catalog(lang); const nodes = [];
+  c.bands.forEach((band, b) => {
+    const us = c.units.filter(u => u.b === b);
+    us.forEach((u, k) => {
+      for (let s = 0; s < 3; s++) nodes.push({ kind: 'lesson', b, unit: c.units.indexOf(u), step: s });
+      if (k % 2 === 1 && k < us.length - 1) nodes.push({ kind: 'review', b, unit: c.units.indexOf(u) });
+    });
+    nodes.push({ kind: 'exam', b });
+  });
+  return (pathCache[lang] = nodes);
+};
+K.node = (lang, i) => { const p = K.path(lang); return i < p.length ? p[i] : { kind: 'inf', b: K.catalog(lang).bands.length - 1, n: i - p.length + 1 }; };
+K.bandOfNode = (P) => K.node(P.lang, P.node).b;
+K.levelLabel = (P) => {
+  const c = K.catalog(P.lang); const n = K.node(P.lang, P.node); const band = c.bands[n.b];
+  return n.kind === 'inf' ? (P.lang === 'en' ? 'C2+' : 'N1+') : band.label;
+};
+K.bandProgress = (P) => {
+  const p = K.path(P.lang); const n = K.node(P.lang, P.node); if (n.kind === 'inf') return 1;
+  const idx = p.map((x, i) => [x, i]).filter(([x]) => x.b === n.b).map(([, i]) => i);
+  return Math.max(0, (P.node - idx[0]) / idx.length);
+};
+
+// ---------- repetición espaciada (SM-2 simplificado) ----------
+// q: 0 = fallé, 1 = difícil, 2 = bien, 3 = fácil
+K.grade = (P, id, q) => {
+  const now = Date.now(); const c = P.srs[id] || { n: 0, i: 0, e: 2.5, d: 0, l: 0, s: 0 };
+  if (q === 0) { c.n = 0; c.i = 0; c.l++; c.e = Math.max(1.3, c.e - .2); c.d = now + 10 * 60e3; }
+  else {
+    c.n++; c.i = c.n === 1 ? 1 : c.n === 2 ? (q === 3 ? 4 : 3) : Math.round(c.i * c.e * (q === 1 ? .7 : q === 3 ? 1.3 : 1));
+    c.e = Math.min(3, Math.max(1.3, c.e + (q === 1 ? -.15 : q === 3 ? .1 : 0)));
+    c.d = now + c.i * DAY - 3 * 3600e3;
+  }
+  c.s = now; P.srs[id] = c;
+};
+K.due = (P) => { const now = Date.now(); return Object.entries(P.srs).filter(([, c]) => c.d <= now).map(([id]) => id); };
+K.difficulty = (c) => (c.l * 2) + (2.5 - c.e) * 4 + (c.d <= Date.now() ? 3 : 0) - Math.min(c.n, 6) * .5;
+K.weakest = (P, n) => Object.entries(P.srs).sort((a, b) => K.difficulty(b[1]) - K.difficulty(a[1])).slice(0, n).map(([id]) => id);
+K.mastery = (P) => { const v = Object.values(P.srs); return { seen: v.length, strong: v.filter(c => c.i >= 7).length }; };
+
+// ---------- racha, tiempo, XP, monedas ----------
+K.rollDay = (P) => {
+  const t = K.today(); if (P.daily.d !== t) P.daily = { d: t, xp: 0, coins: 0, secs: 0, goal: false };
+  const w = K.weekKey(); if (P.week.k !== w) P.week = { k: w, xp: 0, secs: 0, yen: 0 };
+  if (P.streak.last) { const gap = Math.round((new Date(t) - new Date(P.streak.last)) / DAY); if (gap > 1) P.streak.n = 0; }
+};
+K.addXP = (P, n) => {
+  K.rollDay(P); P.xp += n; P.daily.xp += n; P.week.xp += n;
+  const goal = P.kid ? K.state.settings.goalXP : Math.round(K.state.settings.goalXP * .8);
+  if (!P.daily.goal && P.daily.xp >= goal) {
+    P.daily.goal = true; if (P.streak.last !== P.daily.d) { P.streak.n++; P.streak.last = P.daily.d; return 'streak'; }
+  }
+  return '';
+};
+// devuelve monedas efectivamente dadas (respeta el tope diario)
+K.addCoins = (P, n) => { if (!P.kid || n <= 0) return 0; const D = K.day(P); D.raw += n; K.refreshEarn(P); return n; };
+K.addTime = (P, secs) => { K.rollDay(P); P.daily.secs += secs; P.week.secs += secs; P.stats.secs += secs; K.day(P).eff += secs; };
+
+// ---------- logros (cada uno da un sello) ----------
+K.ACH = [
+  { id: 'first', k: '始', t: 'Primera lección', d: 'Completaste tu primera lección', test: P => P.stats.lessons >= 1 },
+  { id: 'l10', k: '進', t: '10 lecciones', d: 'Diez lecciones completadas', test: P => P.stats.lessons >= 10 },
+  { id: 'l50', k: '道', t: '50 lecciones', d: 'Cincuenta lecciones en el camino', test: P => P.stats.lessons >= 50 },
+  { id: 'w25', k: '語', t: '25 palabras', d: 'Capi: 25 palabras aprendidas', test: P => Object.keys(P.srs).length >= 25, m: 'capi' },
+  { id: 'w100', k: '辞', t: '100 palabras', d: 'Capi: 100 palabras aprendidas', test: P => Object.keys(P.srs).length >= 100, m: 'capi' },
+  { id: 'w300', k: '博', t: '300 palabras', d: 'Capi: 300 palabras', test: P => Object.keys(P.srs).length >= 300, m: 'capi' },
+  { id: 's10', k: '声', t: 'Voz clara', d: 'Kitsu: 10 pronunciaciones de 85% o más', test: P => P.stats.speakHi >= 10, m: 'kitsu' },
+  { id: 's50', k: '響', t: 'Voz de templo', d: 'Kitsu: 50 pronunciaciones de 85% o más', test: P => P.stats.speakHi >= 50, m: 'kitsu' },
+  { id: 'p5', k: '完', t: 'Perfección', d: '5 lecciones perfectas', test: P => P.stats.perfect >= 5 },
+  { id: 'c50', k: '覚', t: 'Memoria de dragón', d: 'Ryu: 50 flashcards repasadas', test: P => P.stats.cards >= 50, m: 'ryu' },
+  { id: 'c300', k: '龍', t: 'Gran dragón', d: 'Ryu: 300 flashcards repasadas', test: P => P.stats.cards >= 300, m: 'ryu' },
+  { id: 'st3', k: '火', t: 'Racha de 3 días', d: 'Practicaste 3 días seguidos', test: P => P.streak.n >= 3 },
+  { id: 'st7', k: '継', t: 'Racha de 7 días', d: 'Una semana completa', test: P => P.streak.n >= 7 },
+  { id: 'st30', k: '鉄', t: 'Racha de 30 días', d: 'Un mes sin fallar', test: P => P.streak.n >= 30 },
+  { id: 'h1', k: '時', t: '1 hora', d: 'Una hora de práctica total', test: P => P.stats.secs >= 3600 },
+  { id: 'h10', k: '刻', t: '10 horas', d: 'Diez horas de práctica', test: P => P.stats.secs >= 36000 }
+];
+K.checkAch = (P) => { const got = []; for (const a of K.ACH) if (!P.ach[a.id] && a.test(P)) { P.ach[a.id] = K.today(); got.push({ k: a.k, t: a.t, d: a.d, kind: 'ach' }); } return got; };
+
+// ---------- sello goshuin (SVG) ----------
+const KN = ['〇', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+const kNum = (n) => n <= 10 ? KN[n] : n < 20 ? '十' + KN[n - 10] : (KN[Math.floor(n / 10)] + '十' + (n % 10 ? KN[n % 10] : ''));
+K.reiwa = (dstr) => { const d = dstr ? new Date(dstr + 'T12:00:00') : new Date(); return '令和' + kNum(d.getFullYear() - 2018) + '年' + kNum(d.getMonth() + 1) + '月' + kNum(d.getDate()) + '日'; };
+K.goshuinSVG = (st, animated) => {
+  const big = K.esc(st.k || '合'); const date = K.reiwa(st.date); const top = st.kind === 'exam' ? '合格' : st.kind === 'unit' ? '修了' : '達成';
+  const sub = st.sub || '言霊';
+  const vt = (txt, x, y, size, cls, delay) => [...txt].map((c, i) => `<text class="cal ${animated ? 'w' : ''}" x="${x}" y="${y + i * size * 1.05}" font-size="${size}" text-anchor="middle" style="${animated ? `animation-delay:${delay + i * .12}s` : 'opacity:1'}">${K.esc(c)}</text>`).join('');
+  return `<svg viewBox="0 0 340 476" xmlns="http://www.w3.org/2000/svg">
+  <defs><filter id="rough"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="${(st.k || 'a').charCodeAt(0) % 50}"/><feDisplacementMap in="SourceGraphic" scale="3.5"/></filter>
+  <filter id="inkb"><feTurbulence type="fractalNoise" baseFrequency=".05" numOctaves="2"/><feDisplacementMap in="SourceGraphic" scale="2"/></filter></defs>
+  ${animated ? '' : '<rect width="340" height="476" fill="#fbf4e6"/>'}
+  <g filter="url(#inkb)">
+  ${vt('奉拝', 290, 70, 30, '', .2)}
+  ${vt(top, 290, 150, 26, '', .5)}
+  ${vt(date, 52, 70, 19, '', 1.3)}
+  ${vt(sub, 52, 300, 21, '', 1.7)}
+  </g>
+  <g class="seal ${animated ? '' : 'hit'}" filter="url(#rough)" style="${animated ? '' : 'opacity:.92;transform:rotate(-7deg)'}">
+    <circle cx="170" cy="250" r="92" fill="none" stroke="#d93a2f" stroke-width="9"/>
+    <circle cx="170" cy="250" r="78" fill="none" stroke="#d93a2f" stroke-width="2.5"/>
+    <text x="170" y="285" text-anchor="middle" font-size="98" font-family="Yuji Syuku,serif" fill="#d93a2f">${big}</text>
+    <text x="170" y="198" text-anchor="middle" font-size="16" font-family="Yuji Syuku,serif" fill="#d93a2f">言 霊</text>
+    ${[0, 1, 2, 3, 4, 5, 6, 7].map(i => `<circle cx="${170 + Math.cos(i * .785) * 85}" cy="${250 + Math.sin(i * .785) * 85}" r="3.4" fill="#d93a2f"/>`).join('')}
+  </g>
+  <text class="cal ${animated ? 'w' : ''}" x="170" y="450" font-size="17" text-anchor="middle" style="${animated ? 'animation-delay:2s' : 'opacity:1'};font-family:'M PLUS Rounded 1c',sans-serif;font-weight:800">${K.esc(st.t || '')}</text>
+  </svg>`;
+};
+})();
