@@ -352,7 +352,7 @@ K.push = async () => {
       const obj = id === '_settings' ? K.state.settings : K.state.profiles[id];
       await db.doc('fam/' + (id === '_settings' ? 'ajustes' : id)).set({ json: JSON.stringify(obj), t: obj.t || Date.now() });
     }
-    if (!db) { K.syncErr = err; if (!err) K.syncOk = Date.now(); }
+    if (!db) { const was = K.syncErr; K.syncErr = err; if (!err) K.syncOk = Date.now(); if (!was !== !err && K.onRemote) K.onRemote(); }
     K.synced = true;
   } catch (e) { console.warn('sync', e); } finally { pushing = false; }
 };

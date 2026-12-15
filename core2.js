@@ -278,7 +278,8 @@ const same = (p, q) => { const f = (o) => JSON.stringify(Object.assign({}, o, { 
 K.devName = () => { const u = navigator.userAgent; return /iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? 'iPad' : /iPhone/.test(u) ? 'iPhone' : /Android/.test(u) ? 'Android' : 'compu'; };
 K.ghPull = async () => {
   if (!K.ghReady()) return;
-  const list = (await gh('fam')) || []; let changed = false; // repositorio vacío: igual subimos lo de este aparato
+  let list = await gh('fam').catch(e => { K.syncErr = e.code || 'red'; K.onRemote && K.onRemote(); throw e; }); let changed = false;
+  if (!list) { const c = K.ghCfg(); const r0 = await fetch(`https://api.github.com/repos/${c.repo}`, { headers: { Authorization: 'Bearer ' + c.token, Accept: 'application/vnd.github+json' }, cache: 'no-store' }).catch(() => null); if (!r0 || !r0.ok) { K.syncErr = r0 ? r0.status : 'red'; K.onRemote && K.onRemote(); throw { code: K.syncErr }; } list = []; } // repositorio vacío: igual subimos lo de este aparato
   for (const f of list) {
     const id = f.name.replace(/\.json$/, ''); if (shas[id] === f.sha) continue;
     const doc = await gh('fam/' + f.name); if (!doc) continue; shas[id] = doc.sha;
