@@ -1043,7 +1043,7 @@ const confirmBox = (title, text, yes, fn) => {
 K.load();
 try { sfx.on = localStorage.getItem('kotodama_snd') !== '0'; } catch (e) { }
 document.addEventListener('pointerdown', () => { try { const a = new (window.AudioContext || window.webkitAudioContext)(); a.close(); } catch (e) { } }, { once: true });
-K.VER = 38;
+K.VER = 39;
 K.state.current = '';
 renderWho();
 K.loadCaps().then(() => { if ($('.who')) renderWho(); });

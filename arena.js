@@ -21,10 +21,16 @@ const call = (k) => { const [en, es] = CALLS[k]; K.announce && K.announce(en); c
 const cutIn = (m, mv, si) => new Promise(res => {
   const host = $('.ar-bt'); if (!host) return res(); const col = mv.t === 'neutro' ? '#ffd45a' : TY[mv.t].c;
   const e = document.createElement('div'); e.className = 'ar-cut' + (si ? ' foe' : ''); e.style.setProperty('--c', col);
-  e.innerHTML = `<div class="ar-cutb"><i class="ln"></i><img src="${A.img(m.c)}" alt=""><div class="ar-cutt"><small>${esc(m.name)}</small><b>${esc(mv.n)}</b></div></div>`;
+  e.innerHTML = `<div class="ar-cutb"><i class="ln"></i><img src="${A.face(m.c, 'atk')}" onerror="this.onerror=null;this.src='${A.img(m.c)}'" alt=""><div class="ar-cutt"><small>${esc(m.name)}</small><b>${esc(mv.n)}</b></div></div>`;
   host.appendChild(e); if (K.tone && K.sfx.on) { K.tone(220, 0, .5, 'sawtooth', .05, 1400); K.noise(0, .45, .22, 2600); }
   setTimeout(() => e.classList.add('out'), 1000); setTimeout(() => { e.remove(); res(); }, 1300);
 });
+const faceIn = (i, m, e, ms = 1500) => {
+  const host = $('.ar-bt'); if (!host || !m || !m.c) return; const old = host.querySelector('.ar-face.s' + i); if (old) old.remove();
+  const col = TY[A.sp(m.c.sp).t].c, f = document.createElement('div'); f.className = `ar-face s${i} ${e}`; f.style.setProperty('--c', col);
+  f.innerHTML = `<img src="${A.face(m.c, e)}" alt="">`; const im = f.querySelector('img'); im.onerror = () => f.remove();
+  host.appendChild(f); setTimeout(() => f.classList.add('out'), ms); setTimeout(() => f.remove(), ms + 400);
+};
 const kdxHTML = (P) => {
   const d = dexOf(P), got = Object.keys(d).length, forms = Object.values(d).reduce((x, y) => x + y + 1, 0);
   const rows = A.SPECIES.map((s) => { const f = d[s.id], has = f !== undefined;
@@ -376,7 +382,7 @@ const evolve = async (P, uid) => {
   const box = $('.ar-evoA', ov); sfx.bell(); await sleep(900);
   box.classList.add('evGo'); for (let i = 0; i < 10; i++) { K.tone && K.tone(300 + i * 90, 0, .18, 'triangle', .07); await sleep(260 - i * 18); }
   box.classList.add('evFlash'); sfx.fanfare(); await sleep(450);
-  box.classList.add('evDone'); K.announce && K.announce(leg ? 'Legendary form!' : 'Evolution complete!');
+  box.classList.add('evDone'); { const bi = $('.ar-evoS .b img', ov); if (bi) { const src0 = bi.src; const j = new Image(); j.onload = () => { bi.src = j.src; setTimeout(() => { bi.src = src0; }, 2600); }; j.src = A.face(c, 'joy'); } } K.announce && K.announce(leg ? 'Legendary form!' : 'Evolution complete!');
   $('.ar-evoS', ov).insertAdjacentHTML('afterend', `<div class="kdx-new">📕 KOTODEX #${dexNo(s.id)} · ${leg ? 'FORMA LEGENDARIA' : 'NUEVA FORMA ' + (c.f + 1) + ' de 6'}</div>`);
   $('#et', ov).innerHTML = leg ? `¡${esc(c.nick || s.forms[from.f])} alcanzó su forma <span class="ar-leg">LEGENDARIA</span>!` : `¡${esc(c.nick || s.forms[from.f])} evolucionó en ${esc(s.forms[c.f])}!`;
   const nm = A.POOLS[s.t][[2, 3, 4, 5, 5][from.f]];
@@ -499,7 +505,7 @@ const aiPick = (B, si) => {
   return { kind: 'move', id: best };
 };
 
-let B = null, SC = null, busy = false;
+let B = null, SC = null, busy = false; K._dbgB = () => B; K._trainer = (r, t) => startBattle(K.cur(), trainerSetup(r, t, K.cur()));
 const startBattle = async (P, setup) => {
   const a = A.st(P), en = A.energy(P);
   if (en.left <= 0) { K.toast('Ya no tienes batallas hoy. ¡Haz una lección para ganar 3 más!'); return; }
@@ -535,7 +541,7 @@ const plate = (S, i) => {
   <div class="ar-hp"><i style="width:${pct}%;background:${col}"></i></div><div class="ar-pf"><span>${S.mons.map((x, k) => `<em class="${x.hp <= 0 ? 'ko' : k === S.act ? 'on' : ''}"></em>`).join('')}</span><span>${i === 0 ? `${Math.ceil(m.hp)}/${m.max}` : esc(S.name)}</span></div>
   <div class="ar-ki">${Array.from({ length: 10 }, (_, k) => `<i class="${k < S.ki ? 'on' : ''}"></i>`).join('')}<small>Ki ${S.ki}</small></div>`;
 };
-const hud = () => { if (!B) return; const a = $('#pl0'), b = $('#pl1'); if (a) a.innerHTML = plate(B.sides[0], 0); if (b) b.innerHTML = plate(B.sides[1], 1); };
+const hud = () => { if (!B) return; const a = $('#pl0'), b = $('#pl1'); if (a) a.innerHTML = plate(B.sides[0], 0); if (b) b.innerHTML = plate(B.sides[1], 1); if (SC && SC.setMood) [0, 1].forEach(i => { const s = B.sides[i], m = s && s.mons[s.act]; if (m) SC.setMood(i, m.hp / m.max); }); [0, 1].forEach(i => { const s = B.sides[i], m = s && s.mons[s.act]; if (m && m.c && !m._pre) { m._pre = ['atk', 'hurt', 'joy', 'tired'].map(e => { const im = new Image(); im.src = A.face(m.c, e); return im; }); } }); };
 const loop = async () => {
   while (B && !B.over) {
     if (B.setup.hot) await cover(0);
@@ -608,7 +614,7 @@ const doMove = async (si, id) => {
   msg(`${esc(me.name)} usa <b>${esc(mv.n)}</b>`);
   if (mv.pow > 0) {
     const hit = mv.sure || Math.random() * 100 < mv.acc;
-    if (tier >= 3) await cutIn(me, mv, si);
+    if (tier >= 3) await cutIn(me, mv, si); else faceIn(si, me, 'atk', 1300);
     await SC.attack(si, mv.t, tier, () => banner(mv, si, tier), mv.id);
     if (!hit) { S.combo = 0; call('miss'); floatTxt(1 - si, '¡Falló!', 'miss'); await SC.miss(1 - si); msg(`¡${esc(op.name)} lo esquivó!`); await sleep(500); await SC.camHome(); return; }
     const r = calc(S, O, mv); op.hp = Math.max(0, op.hp - r.n);
@@ -616,6 +622,7 @@ const doMove = async (si, id) => {
     if (r.crit) setTimeout(() => floatTxt(1 - si, '¡Crítico!', 'crit'), 200);
     S.combo = (S.combo || 0) + 1; O.combo = 0;
     if (r.n >= op.max * .4) call('max'); else if (r.crit) call('crit'); else if (r.type === 2) call('super'); else if (S.combo === 3) call('combo');
+    faceIn(1 - si, op, op.hp > 0 && op.hp / op.max < .3 ? 'tired' : 'hurt', 1500);
     await SC.hitMon(1 - si, r.crit);
     if (r.type === 2) msg(`¡Es <b>súper eficaz</b>! ${TY[mv.t].e} gana a ${TY[op.t].e}`); else if (r.type < 1) msg(`No es muy eficaz…`);
     if (mv.drain) { const h = Math.round(r.n * mv.drain); me.hp = Math.min(me.max, me.hp + h); floatTxt(si, '+' + h, 'heal'); }
@@ -650,7 +657,7 @@ const checkFaints = async () => {
   for (const si of [1, 0]) {
     const S = B.sides[si]; const m = act(S);
     if (m.hp > 0 || m.koDone) continue;
-    m.koDone = true; msg(`${esc(m.name)} ya no puede pelear`); await SC.faint(si); await sleep(300);
+    m.koDone = true; msg(`${esc(m.name)} ya no puede pelear`); faceIn(si, m, 'tired', 1800); await SC.faint(si); await sleep(300);
     const alive = S.mons.map((x, k) => x.hp > 0 ? k : -1).filter(k => k >= 0);
     if (!alive.length) { if (si === 1 && B.setup.kind === 'horde') { await nextWave(); B.sides[1].replaced = true; continue; } await endBattle(si === 1); return true; }
     call('ko'); await sleep(500);
@@ -707,7 +714,7 @@ const endBattle = async (win, fled) => {
   let towerPrize = 0; if (setup.kind === 'tower' && win) { const tw = a.tower = a.tower || { floor: 1, best: 0 }; tw.best = Math.max(tw.best, tw.floor); tw.floor++; towerPrize = K.essGain(P, 20 + setup.floor * 10 + (setup.boss ? 50 : 0)); }
   if (win) { a.wins++; if (key) a.beaten[key] = a.beaten[key] || K.today(); if (setup.boss) a.badges[setup.r] = a.badges[setup.r] || K.today(); }
   K.save(P.id); K.inLesson = false;
-  if (!fled) { const winner = B.sides[win ? 0 : 1]; call(setup.hot ? 'win' : win ? (B.sides[0].mons.every(m => m.hp > 0) ? 'perfect' : 'win') : 'lose'); await sleep(1500); if (win || setup.hot) sfx.fanfare(); else sfx.wrong(); B.finWin = winner.finished; }
+  if (!fled) { const winner = B.sides[win ? 0 : 1]; if (SC && SC.cheer) SC.cheer(win ? 0 : 1); { const ws = B.sides[win ? 0 : 1], wm = ws && ws.mons[ws.act]; if (wm && wm.hp > 0) faceIn(win ? 0 : 1, wm, 'joy', 2600); } call(setup.hot ? 'win' : win ? (B.sides[0].mons.every(m => m.hp > 0) ? 'perfect' : 'win') : 'lose'); await sleep(1500); if (win || setup.hot) sfx.fanfare(); else sfx.wrong(); B.finWin = winner.finished; }
   const o = overlay(`<div class="ar-res ${win || setup.kind === 'horde' ? 'win' : 'lose'}"><h1>${setup.kind === 'horde' ? '¡Fin de la horda!' : setup.hot && !fled ? (win ? '¡Gana ' + esc(P.name) + '!' : '¡Gana ' + esc(setup.foeName) + '!') : win ? '¡Victoria!' : fled ? 'Te retiraste' : 'Derrota'}</h1>
     ${hordeInfo ? `<p class="ar-finok">🌊 Superaste <b>${hordeInfo.waves}</b> ${hordeInfo.waves === 1 ? 'oleada' : 'oleadas'} · ${hordeInfo.ko} enemigos vencidos${hordeInfo.rec && hordeInfo.waves ? ' · <b>¡Nuevo récord!</b>' : ''}${hordeInfo.ess ? ` · +${hordeInfo.ess} ✨` : ''}</p><p class="small">Sube de nivel a tus criaturas para llegar más lejos. Compara tu récord en Ranking.</p>` : ''}
     ${towerPrize ? `<p class="ar-finok">🗼 ¡Piso ${setup.floor} superado! +${towerPrize} ✨ Esencia</p>` : ''}

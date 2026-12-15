@@ -150,6 +150,7 @@ A.sp = (id) => A.SPECIES.find(s => s.id === id) || A.MINIONS.find(s => s.id === 
 A.movesFor = (c) => { const p = pools[A.sp(c.sp).t]; const n = [2, 3, 4, 5, 5, 5][c.f]; const ms = p.slice(0, n).map(m => m.id); if (c.dojo) ms.push(c.dojo); if (c.secret) ms.push(c.secret); return ms; };
 A.stats = (c) => { const s = A.sp(c.sp), k = A.FORM_MULT[c.f] * (1 + c.lv / 18); return { hp: Math.round(s.base.hp * 1.6 * k + 15), atk: Math.round(s.base.atk * k), def: Math.round(s.base.def * k), spd: Math.round(s.base.spd * k) }; };
 A.xpNext = (lv) => 20 + lv * 9;
+A.face = (c, e) => `img/arena/expr/${c.sp}${A.MINIONS.some(m => m.id === c.sp) ? 0 : c.f}_${e}.webp`;
 A.img = (c) => `img/arena/${c.sp}${A.MINIONS.some(m => m.id === c.sp) ? 0 : c.f}.webp`;
 A.imgOf = (sp, f) => `img/arena/${sp}${f}.webp`;
 A.kOf = (c) => A.FORM_MULT[c.f] * (1 + c.lv / 18);

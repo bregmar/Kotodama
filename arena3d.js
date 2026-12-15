@@ -114,7 +114,9 @@ A.Scene = class {
         m.spr.scale.set(m.sx * (1 - br * .018), m.h * (1 + br * .03), m.sz * (1 - br * .018));
         m.spr.position.y = m.baseY + hop * .35 + Math.abs(sw) * .03; m.spr.rotation.z = sw * .045 * (i ? -1 : 1); m.spr.rotation.x = br * .02;
         m.spr.rotation.y = m.face + lk * .12;
-      } else { m.spr.scale.set(m.w * (1 + b * .02), m.h * (1 - b * .02), 1); m.spr.material.rotation = Math.sin(t * .9 + i * 2) * .03; } m.ring.material.opacity = .45 + Math.sin(t * 3 + i) * .2; m.ring.rotation.z = t * .4; if (m.aura) { m.aura.forEach((a, k) => { a.material.rotation = t * (k ? -.35 : .5); const sc = m.h * (1.25 + .06 * Math.sin(t * 2.5 + k)); a.scale.set(sc, sc, 1); }); } if (m.orbit) { const p = m.orbit.geometry.attributes.position; for (let k = 0; k < p.count; k++) { const a = t * (0.8 + (k % 5) * .15) + k * 2.4, rr = m.w * .55 + (k % 3) * .25; p.setXYZ(k, Math.cos(a) * rr, ((k * 37) % 100) / 100 * m.h + Math.sin(t * 2 + k) * .2, Math.sin(a) * rr); } p.needsUpdate = true; } });
+        if (m.mood != null && m.mood < .3) { m.spr.rotation.x += .1 + Math.sin(t * 7 + ph) * .025; m.spr.scale.y *= 1 + Math.sin(t * 7 + ph) * .035; }
+      } else { m.spr.scale.set(m.w * (1 + b * .02), m.h * (1 - b * .02), 1); m.spr.material.rotation = Math.sin(t * .9 + i * 2) * .03; } if (m.lean || m.sq || m.dy || m.spin) { const u = this.awayOf(i), L = m.lean || 0, q = m.sq || 0; if (m.glb) { m.spr.rotation.x += L * u.z; m.spr.rotation.z += -L * u.x; m.spr.rotation.y += m.spin || 0; m.spr.scale.x *= 1 - q * .5; m.spr.scale.z *= 1 - q * .5; } else { m.spr.material.rotation += -L * u.x * .6; m.spr.scale.x *= 1 - q * .5; } m.spr.scale.y *= 1 + q; m.spr.position.y += m.dy || 0; }
+      m.ring.material.opacity = .45 + Math.sin(t * 3 + i) * .2; m.ring.rotation.z = t * .4; if (m.aura) { m.aura.forEach((a, k) => { a.material.rotation = t * (k ? -.35 : .5); const sc = m.h * (1.25 + .06 * Math.sin(t * 2.5 + k)); a.scale.set(sc, sc, 1); }); } if (m.orbit) { const p = m.orbit.geometry.attributes.position; for (let k = 0; k < p.count; k++) { const a = t * (0.8 + (k % 5) * .15) + k * 2.4, rr = m.w * .55 + (k % 3) * .25; p.setXYZ(k, Math.cos(a) * rr, ((k * 37) % 100) / 100 * m.h + Math.sin(t * 2 + k) * .2, Math.sin(a) * rr); } p.needsUpdate = true; } });
     if (this.amb) { const p = this.amb.pts.geometry.attributes.position; for (let i = 0; i < p.count; i++) { let y = p.getY(i) - (this.th.part === 'bubble' || this.th.part === 'firefly' ? -.01 : .012) * (.5 + this.amb.v[i]); if (y < 0) y = 18; if (y > 18) y = 0; p.setY(i, y); p.setX(i, p.getX(i) + Math.sin(t + i) * .006); } p.needsUpdate = true; }
     if (this.flames) this.flames.forEach((f, i) => { const k = 1 + Math.sin(t * 9 + i * 2) * .08 + Math.sin(t * 23 + i) * .05; f.scale.set(1.5 * k, 1.9 * k, 1); });
     // cámara con balanceo suave
@@ -385,6 +387,56 @@ A.Scene = class {
 };
 // ---------- animación propia de cada poder ----------
 const SP = A.Scene.prototype;
+// ---------- lujo: emociones, reacciones del cuerpo y celebración ----------
+SP.awayOf = function (i) { const me = this.P[i], op = this.P[1 - i]; const x = me.x - op.x, z = me.z - op.z, l = Math.hypot(x, z) || 1; return { x: x / l, z: z / l }; };
+const EMO = { angry: '💢', sweat: '💦', dizzy: '💫', joy: '🎵', heart: '💖', spark: '✨', fire: '🔥', shock: '❗', tear: '😣' };
+SP.emote = function (i, k, ms = 1200) {
+  const m = this.mons[i]; if (!m || m.gone || this.dead) return;
+  const p = this.monTop(i), e = document.createElement('div'); e.className = 'ar-emo ' + k; e.textContent = EMO[k] || k;
+  e.style.left = (p.x + (i ? -1 : 1) * 38) + 'px'; e.style.top = (p.y - 4) + 'px'; e.style.animationDuration = ms + 'ms';
+  document.body.appendChild(e); setTimeout(() => e.remove(), ms + 60);
+};
+SP.setMood = function (i, r) { const m = this.mons[i]; if (!m) return; const was = m.mood == null ? 1 : m.mood; m.mood = r; if (r < .3 && was >= .3 && r > 0) setTimeout(() => this.emote(i, 'tear', 1300), 500); };
+const _hit = SP.hitMon;
+SP.hitMon = async function (i, crit) {
+  const m = this.mons[i]; if (!m || m.gone) return _hit.call(this, i, crit);
+  const at = m.g.position.clone().setY(m.h * .55);
+  this.burst(at, '#fff3c4', crit ? 46 : 26, { spd: crit ? 9 : 6, life: 420, size: .35 });
+  this.shockRing(at, crit ? '#ff6b6b' : '#ffffff', crit ? 5 : 3.2, 380);
+  this.emote(i, crit ? 'dizzy' : 'sweat', 1100);
+  const p = this.tween(560, (e, k) => { const s = k < .1 ? k / .1 : 1 - ease.out((k - .1) / .9); m.lean = (crit ? .6 : .38) * s; m.sq = -.2 * s; }, 'lin').then(() => { m.lean = 0; m.sq = 0; });
+  await _hit.call(this, i, crit); await p;
+};
+const _lunge = SP.lunge;
+SP.lunge = async function (i) {
+  const m = this.mons[i]; if (!m || m.gone) return _lunge.call(this, i);
+  this.emote(i, 'angry', 900);
+  await this.tween(190, (k) => { m.sq = -.17 * k; m.lean = .2 * k; }, 'out');
+  const p = _lunge.call(this, i);
+  await this.tween(170, (k) => { m.sq = -.17 + .37 * k; m.lean = .2 - .5 * k; m.dy = Math.sin(k * Math.PI) * .45; }, 'out');
+  this.tween(380, (k) => { m.sq = .2 * (1 - k); m.lean = -.3 * (1 - k); m.dy = 0; }, 'out').then(() => { m.sq = 0; m.lean = 0; m.dy = 0; });
+  return p;
+};
+const _faint = SP.faint;
+SP.faint = async function (i) {
+  const m = this.mons[i]; if (!m || m.gone) return _faint.call(this, i);
+  this.emote(i, 'dizzy', 1400);
+  await this.tween(260, (k) => { m.sq = -.15 * Math.sin(k * Math.PI); m.spin = Math.sin(k * Math.PI * 4) * .25; }, 'lin');
+  await this.tween(520, (k) => { m.lean = 1.25 * k; m.spin = 0; m.dy = -k * .2; }, 'in');
+  this.shake = .3; this.burst(m.g.position.clone().setY(.2), '#d9c7a3', 30, { spd: 4, up: 1, life: 600, size: .5, flat: 1 });
+  await _faint.call(this, i);
+};
+for (const k of ['heal', 'buff']) { const f = SP[k]; SP[k] = function (i, ...r) { this.emote(i, k === 'heal' ? 'heart' : 'spark', 1200); return f.call(this, i, ...r); }; }
+SP.cheer = async function (i) {
+  const m = this.mons[i]; if (!m || m.gone || this.dead) return;
+  this.emote(i, 'joy', 1600); setTimeout(() => this.emote(i, 'heart', 1400), 600);
+  for (let h = 0; h < 3; h++) {
+    await this.tween(110, (k) => { m.sq = -.22 * k; }, 'out');
+    await this.tween(360, (e, k) => { m.sq = -.22 * (1 - k) + .16 * Math.sin(k * Math.PI); m.dy = Math.sin(k * Math.PI) * 1.2; if (h === 1) m.spin = k * Math.PI * 2; }, 'lin');
+    m.dy = 0; m.spin = 0;
+  }
+  await this.tween(180, (k) => { m.sq = -.1 * (1 - k); }, 'out'); m.sq = 0;
+};
 const addFx = (sc, obj, ms, fn, delay = 0) => { sc.s.add(obj); const t0 = performance.now() + delay; obj.visible = !delay; sc.fx.push({ obj, update: (now) => { const k = (now - t0) / ms; if (k < 0) return true; obj.visible = true; fn(Math.min(1, k)); return k < 1; } }); return obj; };
 const addMat = (color, o = {}) => new (T().MeshBasicMaterial)(Object.assign({ color, transparent: true, depthWrite: false, blending: T().AdditiveBlending, side: T().DoubleSide }, o));
 const spriteOf = (color, size, tex) => { const s = new (T().Sprite)(new (T().SpriteMaterial)({ map: tex || GLOW, color, transparent: true, blending: T().AdditiveBlending, depthWrite: false })); s.scale.set(size, size, 1); return s; };

@@ -321,3 +321,18 @@ img.sil{filter:brightness(0) opacity(.55)!important}
 .ar-evoA h2{font-size:clamp(20px,6vw,30px);margin:8px 0}
 .ar-evoA{max-width:100%;box-sizing:border-box}.ar-evoA .kdx-new{white-space:normal;max-width:100%}
 .ar-evoS .ar-pic.big{width:100%;height:100%}
+.ar-emo{position:fixed;z-index:131;transform:translate(-50%,-50%);font-size:44px;pointer-events:none;filter:drop-shadow(0 3px 4px #0008);animation:arEmo 1.2s ease-out forwards}
+@keyframes arEmo{0%{transform:translate(-50%,-30%) scale(0) rotate(-20deg);opacity:0}15%{transform:translate(-50%,-50%) scale(1.35) rotate(8deg);opacity:1}30%{transform:translate(-50%,-55%) scale(1) rotate(0)}80%{opacity:1}100%{transform:translate(-50%,-110%) scale(.9);opacity:0}}
+.ar-emo.angry{animation-name:arEmo,arThrob}.ar-emo.sweat{font-size:36px}
+@keyframes arThrob{50%{filter:drop-shadow(0 0 8px #f33)}}
+.ar-face{position:absolute;z-index:5;width:min(124px,28vw);height:min(124px,28vw);border-radius:50%;overflow:hidden;background:radial-gradient(circle at 50% 35%,#fff,color-mix(in srgb,var(--c) 55%,#fff) 70%);border:4px solid #fff;box-shadow:0 0 0 4px var(--c),0 10px 24px #0008;animation:arFaceIn .35s cubic-bezier(.2,1.6,.4,1) both;pointer-events:none}
+.ar-face img{width:100%;height:100%;object-fit:cover;object-position:50% 8%;transform:scale(1.55);transform-origin:50% 0}
+.ar-face.s0{left:14px;bottom:calc(env(safe-area-inset-bottom) + 290px)}
+.ar-face.s1{right:14px;top:calc(env(safe-area-inset-top) + 104px)}
+.ar-face.hurt{animation:arFaceIn .35s cubic-bezier(.2,1.6,.4,1) both,arFaceShake .45s .2s}
+.ar-face.joy{box-shadow:0 0 0 4px #ffd45a,0 0 30px #ffd45a,0 10px 24px #0008}
+.ar-face.tired{filter:saturate(.75)}
+.ar-face.out{transition:transform .35s,opacity .35s;transform:scale(.6);opacity:0}
+@keyframes arFaceIn{from{transform:scale(0) rotate(-12deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes arFaceShake{20%{translate:-8px 0}40%{translate:8px 0}60%{translate:-5px 0}80%{translate:4px 0}}
+@media (max-width:560px){.ar-face.s0{bottom:calc(env(safe-area-inset-bottom) + 262px)}.ar-face.s1{top:calc(env(safe-area-inset-top) + 92px)}}
