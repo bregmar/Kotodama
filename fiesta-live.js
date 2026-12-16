@@ -12,11 +12,11 @@
   N.code = () => code;
   const all = (o) => Object.values(links).forEach(l => l.send(o));
   const S = () => G._fz && G._fz();
-  const reset = () => { clearInterval(loop); loop = null; Object.values(links).forEach(l => { try { l.close(); } catch (e) { } }); links = {}; try { room && room.close(); } catch (e) { } room = null; code = null; ctx = null; inGame = false; Object.keys(sent).forEach(k => delete sent[k]); };
+  const reset = () => { clearInterval(loop); loop = null; Object.values(calls).forEach(c => { try { c.close(); } catch (e) { } }); Object.keys(calls).forEach(k => delete calls[k]); N.stream = null; Object.values(links).forEach(l => { try { l.close(); } catch (e) { } }); links = {}; try { room && room.close(); } catch (e) { } room = null; code = null; ctx = null; inGame = false; Object.keys(sent).forEach(k => delete sent[k]); };
   N.stop = () => { if (!room) return; all({ t: 'end', html: 'La fiesta se canceló' }); reset(); K.live.forget('fz'); };
   N.end = (s) => { if (!room) return; const pl = s && s.pl || [], w = pl.slice().sort((a, b) => b.lan - a.lan || b.f - a.f)[0];
     all({ t: 'end', html: w ? `🏆 ¡${esc(w.name)} gana la Fiesta!` : 'La fiesta terminó' }); reset(); K.live.forget('fz'); };
-  N.start = () => { if (!room) return; inGame = true; ctx = null; clearInterval(loop); loop = setInterval(mirror, 180); const s = S(); if (s) N.hud(s); all({ t: 'msg', html: '🎉 ¡Empieza la fiesta!' }); };
+  N.start = () => { if (!room) return; inGame = true; ctx = null; clearInterval(loop); loop = setInterval(mirror, 180); setTimeout(() => Object.values(links).forEach(l => l.tv && tv(l, true)), 1500); const s = S(); if (s) N.hud(s); all({ t: 'msg', html: '🎉 ¡Empieza la fiesta!' }); };
   N.msg = (html) => { if (room) all({ t: 'msg', html }); };
   N.hud = (s) => { if (!room || !s || !s.pl) return; const img = G._fzImg, C = G._fzCOLS;
     all({ t: 'hud', round: s.round, rounds: s.rounds, cur: s.cur, pl: s.pl.map((p, i) => ({ n: p.name, f: p.f, lan: p.lan, img: img(p.c), c: C[i], dev: p.dev || null, it: (p.items || []).map(k => (G.FZ_ITEMS[k] || {}).e || '') })) }); };
@@ -37,7 +37,7 @@
   };
   const openRoom = async (st) => {
     st('Abriendo sala…');
-    try { room = await K.live.room((p) => { p.on((m) => { if (m.t === 'hi') onHi(p, m); else if (m.t === 'ptr') ptr(p.dev, m); });
+    try { room = await K.live.room((p) => { p.on((m) => { if (m.t === 'hi') onHi(p, m); else if (m.t === 'ptr') ptr(p.dev, m); else if (m.t === 'tv') { p.tv = m.on; tv(p, m.on); } });
         p.onclose = () => { if (links[p.dev] === p) { delete links[p.dev]; delete sent[p.dev]; drawRoom(); } }; });
       code = room.code; K.live.remember('fz', code); st(''); } catch (e) { st('❌ ' + K.live.errText(e)); }
   };
@@ -59,6 +59,14 @@
       st('Conectando…'); try { await join(c.P, cd); o.remove(); roomBox = null; ctx = null; c.close(); } catch (e) { st('❌ ' + (e && e.why || K.live.errText(e))); } };
     drawRoom(); };
 
+  // ---------- el tablero en cada aparato: video en vivo de la pantalla central (WebRTC) ----------
+  const calls = {};
+  const tv = (p, on) => { const dev = p.dev; if (calls[dev]) { try { calls[dev].close(); } catch (e) { } delete calls[dev]; }
+    if (!on || !inGame || !room || links[dev] !== p) return; const s = S(), cv = s && s.st && s.st.r && s.st.r.domElement;
+    if (!cv || !cv.captureStream) { p.send({ t: 'tvno' }); return; }
+    try { if (!N.stream || N.stream.getVideoTracks().every(t => t.readyState === 'ended')) N.stream = cv.captureStream(24); calls[dev] = room.peer.call(p.conn.peer, N.stream);
+      // más calidad de imagen (el wifi de casa aguanta; WebRTC la baja solo si hace falta)
+      setTimeout(() => { try { const pc = calls[dev] && calls[dev].peerConnection; pc && pc.getSenders().forEach(sd => { if (!sd.track || sd.track.kind !== 'video') return; const pa = sd.getParameters(); pa.encodings = pa.encodings && pa.encodings.length ? pa.encodings : [{}]; pa.encodings[0].maxBitrate = 3000000; pa.encodings[0].maxFramerate = 30; sd.setParameters(pa).catch(() => { }); }); } catch (e) { } }, 1500); } catch (e) { p.send({ t: 'tvno' }); } };
   // ---------- espejo: lo que cada control debe ver ----------
   const srcOf = (i) => { const s = S(); return s ? G._fzImg(s.pl[i].c) : ''; };
   const hasImg = (el, src) => $$('img', el).some(im => im.getAttribute('src') === src);
@@ -99,14 +107,22 @@
     let ov = $('#fzctl'); if (!ov) { ov = document.createElement('div'); ov.id = 'fzctl'; ov.className = 'fzc'; document.body.appendChild(ov);
       ov.innerHTML = `<div class="fzc-top"><button class="pz-x" id="fzcx">✕</button><b>🎉 Fiesta · sala ${esc(cd)}</b><span class="fzc-me" id="fzcme">${m0.i + 1}P</span></div>
         <div class="fzc-hud" id="fzchud"></div><div class="fzc-msg" id="fzcmsg">${m0.game ? '📡 ¡De vuelta en la fiesta!' : `Estás dentro como <b>${m0.i + 1}P</b>. Elijan personajes y tablero en la pantalla central.`}</div>
+        <div class="fzc-tvw" id="fzctvw" hidden><video id="fzctv" muted playsinline autoplay></video></div><button class="fzc-tvb" id="fzctvb">📺 Ver el tablero aquí</button>
         <div class="fzc-view" id="fzcv"></div><div class="fzc-idle" id="fzcidle">👀 Mira la pantalla grande</div>`; }
     if (C && C.link && C.link !== link) { C.link.onclose = null; try { C.link.close(); } catch (e) { } }
     C = Object.assign(C || { P, cd, down: null, pend: null }, { link });
     $('#fzcx').onclick = () => { if (!window.confirm('¿Salir de la fiesta?')) return; quitCtl(); };
+    // video del tablero: llega como llamada de la pantalla central
+    const pr = link.conn && link.conn.provider; if (pr && !pr._fzTv) { pr._fzTv = 1; pr.on('call', (c) => { c.answer(); c.on('stream', (st) => { const v = $('#fzctv'); if (!v) return; v.srcObject = st; v.play().catch(() => { }); $('#fzctvw').hidden = !C || !C.tv; }); }); }
+    if (C.tv == null) { try { C.tv = localStorage.kFzTv !== '0'; } catch (e) { C.tv = true; } }
+    const tvBtn = () => { const b = $('#fzctvb'); b.textContent = C.tv ? '🙈 Ocultar el tablero' : '📺 Ver el tablero aquí'; $('#fzctvw').hidden = !C.tv || !($('#fzctv').srcObject); ov.classList.toggle('tv', !!C.tv); $('#fzcidle').textContent = C.tv ? '👆 Aquí salen tus botones cuando te toque' : '👀 Mira la pantalla grande'; };
+    $('#fzctvb').onclick = () => { C.tv = !C.tv; try { localStorage.kFzTv = C.tv ? '1' : '0'; } catch (e) { } tvBtn(); C.link.send({ t: 'tv', on: C.tv }); };
+    tvBtn(); link.send({ t: 'tv', on: C.tv });
     link.on((m) => {
       if (m.t === 'view') { if (C.down) C.pend = m; else render(m); }
       else if (m.t === 'msg') { const e = $('#fzcmsg'); if (e) { e.innerHTML = m.html; e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); } }
       else if (m.t === 'hud') hudC(m);
+      else if (m.t === 'tvno') { $('#fzctvw').hidden = true; $('#fzctvb').hidden = true; }
       else if (m.t === 'end') { C.ended = true; const e = $('#fzcmsg'); if (e) e.innerHTML = m.html || 'La fiesta terminó'; $('#fzcv').innerHTML = ''; $('#fzcidle').innerHTML = '<button class="btn" id="fzcok">Salir</button>'; $('#fzcok').onclick = quitCtl; K.live.forget('fz'); } });
     link.onclose = () => { if (!C || C.ended || C.link !== link) return; C.re = K.live.rejoin({ code: cd, hello: { t: 'hi', name: P.name, pid: P.id, dev: K.live.dev() }, onQuit: quitCtl,
       onGo: (l2, m) => ctl(P, cd, l2, m) }); };
