@@ -51,7 +51,7 @@ const noise = (t0, dur, vol = .3, freq = 120) => {
   const s = a.createBufferSource(); s.buffer = b; const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq; const g = a.createGain(); g.gain.value = vol;
   s.connect(f).connect(g).connect(a.destination); s.start(a.currentTime + t0);
 };
-K.tone = (...a) => tone(...a); K.noise = (...a) => noise(...a);
+K.tone = (...a) => tone(...a); K.noise = (...a) => noise(...a); K.ac = () => ac();
 K.sfx = {
   on: true,
   tap() { if (this.on) tone(660, 0, .06, 'triangle', .08); },

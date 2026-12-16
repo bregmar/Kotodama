@@ -49,11 +49,11 @@
     sc.add(new T.AmbientLight(0xffffff, 1.6)); const dl = new T.DirectionalLight(0xffffff, 1.5); dl.position.set(1.5, 2, 3); sc.add(dl);
     const dl2 = new T.DirectionalLight(0xbfd8ff, .8); dl2.position.set(-2, 1, -3); sc.add(dl2);
     const tc = document.createElement('canvas'); tc.width = tc.height = 512; { const g2 = tc.getContext('2d'); for (const r of [12, 8, 5, 3, 1]) for (const [dx, dy] of [[r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, -r], [r, -r], [-r, r]]) g2.drawImage(im, dx, dy, 512, 512); g2.drawImage(im, 0, 0, 512, 512); } const tex = new T.CanvasTexture(tc); if (T.SRGBColorSpace) tex.colorSpace = T.SRGBColorSpace;
-    const disp = [];
+    const disp = []; let soft = null;
     const glb = await K.glbFor(img.currentSrc || img.src), grp = new T.Group(); sc.add(grp);
     if (glb) {
       const m = glb.clone(true), bx = new T.Box3().setFromObject(m), sz = new T.Vector3(), ct = new T.Vector3(); bx.getSize(sz); bx.getCenter(ct);
-      const k = 2 / Math.max(sz.x, sz.y, sz.z || 1e-3); m.position.set(-ct.x * k, -ct.y * k, -ct.z * k); m.scale.setScalar(k); const pv = new T.Group(); pv.rotation.y = -Math.PI / 2 - (glb.userData.yaw || 0); pv.add(m); grp.add(pv);
+      const k = 2 / Math.max(sz.x, sz.y, sz.z || 1e-3); m.position.set(-ct.x * k, -ct.y * k, -ct.z * k); m.scale.setScalar(k); const pv = new T.Group(); pv.rotation.y = -Math.PI / 2 - (glb.userData.yaw || 0); pv.add(m); grp.add(pv); soft = K.softBody ? K.softBody(pv) : null; if (soft) { soft.uBase.value = -sz.y * k / 2; soft.uH.value = sz.y * k; }
       if (pic.classList.contains('leg')) m.traverse(o => { if (o.material && o.material.metalness !== undefined) { o.material = o.material.clone(); o.material.metalness = Math.max(o.material.metalness, .45); o.material.roughness = Math.min(o.material.roughness, .4); disp.push(o.material); } });
     } else {
       const tc = document.createElement('canvas'); tc.width = tc.height = 512; { const g2 = tc.getContext('2d'); for (const r of [12, 8, 5, 3, 1]) for (const [dx, dy] of [[r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, -r], [r, -r], [-r, r]]) g2.drawImage(im, dx, dy, 512, 512); g2.drawImage(im, 0, 0, 512, 512); } const tex = new T.CanvasTexture(tc); if (T.SRGBColorSpace) tex.colorSpace = T.SRGBColorSpace;
@@ -63,7 +63,7 @@
       grp.add(new T.Mesh(gf, mf), new T.Mesh(gb, mb)); disp.push(gf, gb, tex, mf, mb);
     }
     const cvs = r.domElement; cvs.className = 'fig3d'; pic.appendChild(cvs); img.style.visibility = 'hidden';
-    let rot = 0, dead = false; const draw = () => { if (dead) return; const tt = performance.now() / 1000, br = Math.sin(tt * 2.3); grp.rotation.y = rot * Math.PI / 180; grp.position.y = Math.sin(tt * 1.4) * .03; grp.scale.set(1 - br * .015, 1 + br * .025, 1 - br * .015); grp.rotation.z = Math.sin(tt * .9) * .035; r.render(sc, cam); requestAnimationFrame(draw); };
+    let rot = 0, dead = false; const draw = () => { if (dead) return; const tt = performance.now() / 1000; if (soft) soft.uT.value = tt; const _ = 0, br = Math.sin(tt * 2.3); grp.rotation.y = rot * Math.PI / 180; grp.position.y = Math.sin(tt * 1.4) * .03; grp.scale.set(1 - br * .015, 1 + br * .025, 1 - br * .015); grp.rotation.z = Math.sin(tt * .9) * .035; r.render(sc, cam); requestAnimationFrame(draw); };
     requestAnimationFrame(draw);
     const obs = new MutationObserver(() => { if (!document.body.contains(pic)) { dead = true; obs.disconnect(); r.dispose(); disp.forEach(x => x.dispose()); } });
     obs.observe(document.body, { childList: true, subtree: true });

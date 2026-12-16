@@ -94,9 +94,10 @@ A.st = (P) => {
   if (P.id === 'mario' && !((a.rs || 0) >= 1)) { for (const k of Object.keys(a)) delete a[k]; a.rs = 1; a.base = A.prac(P); P.ess = 0; if (K.save) setTimeout(() => K.save(P.id), 0); }
   if (a.base === undefined) a.base = 0;
   a.coll = a.coll || {}; a.team = a.team || []; a.wins = a.wins || 0; a.beaten = a.beaten || {}; a.n = a.n || 0; a.fought = a.fought || {}; a.badges = a.badges || {}; a.dojo = a.dojo || { days: {}, spent: 0 }; a.seen = a.seen || {};
+  for (const u in a.coll) if (a.coll[u] && !a.coll[u].gid) a.coll[u].gid = u;
   return a;
 };
-const give = (P, sp, lv = 5) => { const a = A.st(P); const uid = 'c' + (++a.n) + Math.random().toString(36).slice(2, 5); a.coll[uid] = { sp, f: 0, lv, xp: 0, evo: 0, secret: null, ranks: {}, got: K.today() }; if (a.team.length < 5) a.team.push(uid); return uid; };
+const give = (P, sp, lv = 5) => { const a = A.st(P); const uid = 'c' + (++a.n) + Math.random().toString(36).slice(2, 5); a.coll[uid] = { sp, f: 0, lv, xp: 0, evo: 0, secret: null, ranks: {}, got: K.today(), gid: uid }; if (a.team.length < 5) a.team.push(uid); return uid; };
 const owns = (P, sp) => Object.values(A.st(P).coll).some(c => c.sp === sp);
 // países (unidades) completados del Camino: 1 criatura por país; después del Camino, 1 cada 3 lecciones infinitas
 A.unitsDone = (P) => Math.max(0, ...K.langsOf(P).map(l => A.unitsDone1({ lang: l, node: K.courseOf(P, l).node })));
@@ -124,7 +125,7 @@ const freeStamps = (P) => P.stamps.map((s, i) => ({ s, i })).filter(o => !o.s.us
 const syncNew = (P) => {
   const a = A.st(P), out = [];
   if (!Object.keys(a.coll).length) return out;
-  const ord = A.unlockOrder(), allowed = Math.floor(A.pracLeft(P) / A.LPC); let have = ord.filter(x => owns(P, x.id)).length;
+  const ord = A.unlockOrderFor(P), allowed = Math.floor(A.pracLeft(P) / A.LPC); let have = ord.filter(x => owns(P, x.id)).length;
   for (const x of ord) { if (have >= allowed) break; if (owns(P, x.id)) continue; out.push(give(P, x.id, 5 + Math.min(25, have))); have++; }
   const tb = (a.tower || {}).best || 0;
   A.SPECIES.filter(s => s.tower && tb >= s.tower && !owns(P, s.id)).forEach(s => out.push(give(P, s.id, s.tower === 10 ? 30 : 50)));
@@ -160,7 +161,7 @@ K.nextUnlock = (P) => {
 };
 K.nextUnlock = (P) => {
   if (!Object.keys(A.st(P).coll).length) return null;
-  const ord = A.unlockOrder(), nx = ord.find(x => !owns(P, x.id)); if (!nx) return null;
+  const ord = A.unlockOrderFor(P), nx = ord.find(x => !owns(P, x.id)); if (!nx) return null;
   const have = ord.filter(x => owns(P, x.id)).length, pr = A.pracLeft(P), need = A.LPC * (have + 1);
   return { sp: nx.id, frac: Math.max(0, Math.min(1, 1 - (need - pr) / A.LPC)), left: Math.max(0, need - pr), label: nx.from || REGIONS[nx.zone] || '', kind: 'prac' };
 };
@@ -218,6 +219,7 @@ K.renderArena = (P, ui) => {
     ${vilCard(P)}
     <h3 class="ar-h">Mi equipo <small class="muted">(hasta 5)</small></h3>
     <div class="ar-team">${team.map(([u, c]) => card(u, c)).join('')}${team.length < 5 ? `<button class="ar-card add" data-coll>＋<small>Agregar</small></button>` : ''}</div>
+    <div class="ar-syns"><small>Sinergias:</small> ${A.synHTML(team.map(x => x[1]))}</div>
     <div class="row" style="gap:10px;flex-wrap:wrap;margin:8px 0 2px"><button class="btn ghost" data-coll>📖 Colección (${Object.keys(a.coll).length})</button><button class="btn ghost" data-kdx>📕 Kotodex (${Object.keys(dexOf(P)).length}/${SEASON})</button><button class="btn ghost" data-help>❓ Cómo se juega</button></div>
     <h3 class="ar-h">Viaje de batallas</h3>
     <div class="ar-regs">${regs}</div>
@@ -386,7 +388,7 @@ const creature = (P, uid) => {
     <div class="ar-crtop"><div class="ar-stage" style="background-image:linear-gradient(#0000,#0008),url(${A.bgUrl(A.homeBg(s))})">${imgTag(c, 'big spin')}</div>
     <div class="ar-info"><h2>${esc(nameOf(c))} <button class="btn ghost sm" id="rn" title="Cambiar nombre">✏️</button></h2>${c.nick ? `<p class="small muted" style="margin:-4px 0 4px">Especie: ${esc(s.forms[c.f])}</p>` : ''}<div>${tyBadge(s.t)} <span class="ar-form">${A.FORM_NAMES[c.f]}</span></div><div class="ar-st big">${stars(c.f)}</div>
       <div class="ar-stats">${[['❤️ Vida', st.hp, 900], ['⚔️ Ataque', st.atk, 380], ['🛡️ Defensa', st.def, 380], ['💨 Velocidad', st.spd, 380]].map(([n, v, m]) => `<div><small>${n}</small>${bar(v, m, 'var(--c)')}<b>${v}</b></div>`).join('')}</div>
-      <p class="small"><b>Habilidad de banca · ${esc(s.passive[0])}:</b> ${esc(s.passive[1])}</p>
+      ${(() => { const g = A.genes(c), T = A.TRAITS[g.tr], R = A.MOVES[g.rm], pb = A.passiveOf(c); return `<div class="ar-genes"><div><small>RASGO ÚNICO</small><b>${T.e} ${esc(T.n)}</b><span>${esc(T.d)}</span></div><div><small>PODER RARO</small><b>${esc(R.n)}</b><span>${esc(R.d || '')}</span></div><div><small>HABILIDAD DE BANCA</small><b>${esc(pb[0])}</b><span>${esc(pb[1])}</span></div></div>`; })()}
       <div class="ar-train">${c.lv >= cap ? `<small>${c.f < 5 ? `Nivel máximo de esta forma (${cap}). Evoluciona con goshuin para seguir subiendo.` : 'Nivel máximo alcanzado. ¡Es una leyenda!'}</small>` : `<button class="btn glow" id="trn">✨ Entrenar: nivel ${c.lv} → ${c.lv + 1} · ${A.trainCost(c.lv)} Esencia</button><small>Tienes ${P.ess || 0} ✨ · cada nivel cuesta un poco más (máximo ${cap} en esta forma)</small>`}</div></div></div>
     <div class="card ar-evo"><h3>Evolución ${c.f < 5 ? `→ <span class="muted">${c.f + 1 < 5 ? '???' : '¿Legendario?'}</span>` : '· ¡forma legendaria!'}</h3>
       <div class="ar-line big">${s.forms.map((n, f) => `<div class="${f === c.f ? 'cur' : ''}"><img src="${A.imgOf(s.id, f)}" class="${f > c.f ? 'sil' : ''}" alt=""><small>${f <= c.f ? esc(n) : '???'}</small></div>`).join('')}</div>
@@ -560,21 +562,25 @@ const duelPick = (P, others) => {
 };
 
 // ---------- motor de batalla ----------
-const mk = (c, uid) => { const s = A.stats(c); return { uid, c, t: A.sp(c.sp).t, name: nameOf(c), ...s, max: s.hp, hp: s.hp, st: null, stT: 0, buf: { atk: 0, def: 0 }, moves: A.movesFor(c), seen: false }; };
+const mk = (c, uid) => { const s = A.stats(c); return { uid, c, t: A.sp(c.sp).t, tr: A.trait(c), name: nameOf(c), ...s, max: s.hp, hp: s.hp, st: null, stT: 0, buf: { atk: 0, def: 0, acc: 0 }, moves: A.movesFor(c), seen: false, first: true }; };
+const trK = (S, m, t) => m && m.tr === t ? (S.syn && S.syn.hermanos && S.syn.hermanos.includes(t) ? 1.5 : 1) : 0;
+const WX = () => (B && B.wx) || {};
 const act = (S) => S.mons[S.act];
 const RR = (S) => (S && S.rng) ? S.rng() : Math.random();
 const PKOF = { puri: 'heal', gobi: 'atk', seti: 'st:enraizado', rai: 'spd', quetzi: 'ki', drako: 'st:quemado', khepri: 'def', koral: 'enter', loto: 'calm', aurora: 'st:paralizado' };
-const bench = (S, id) => { const pk = PKOF[id] || id; return S.mons.some((m, k) => k !== S.act && m.hp > 0 && A.sp(m.c.sp).pk === pk); };
-const spdOf = (S) => { const m = act(S); return m.spd * (m.st === 'empapado' ? .5 : 1) * (bench(S, 'rai') ? 1.1 : 1); };
+const bench = (S, id) => { const pk = PKOF[id] || id; const n = S.mons.filter((m, k) => k !== S.act && m.hp > 0 && A.bk(m.c) === pk).length; return n >= 2 && S.syn && S.syn.eco ? 2 : n ? 1 : 0; };
+const lider = (S) => S.mons.some((m, k) => k !== S.act && m.hp > 0 && m.tr === 'lider') ? 1.06 : 1;
+const spdOf = (S) => { const m = act(S); return m.spd * (m.st === 'empapado' ? .5 : 1) * (1 + .1 * bench(S, 'rai')) * (1 + .15 * trK(S, m, 'veloz')); };
 const tierOf = (mv) => 'sd'.includes(mv.id[0]) ? 3 : mv.ki >= 7 ? 4 : mv.ki >= 4 ? 3 : mv.ki >= 2 ? 2 : 1;
 const calc = (S, O, mv, rand = true) => {
   const a = act(S), d = act(O), kD = A.kOf(d.c);
   const ref = 60 * 1.6 * kD + 15;
-  const atk = a.atk * (1 + .25 * a.buf.atk) * (a.st === 'maldito' ? .7 : 1) * (bench(S, 'gobi') ? 1.1 : 1);
-  const def = d.def * (1 + .25 * d.buf.def) * (bench(O, 'khepri') ? 1.1 : 1);
+  const atk = a.atk * (1 + .25 * a.buf.atk) * (a.st === 'maldito' ? .7 : 1) * (1 + .1 * bench(S, 'gobi')) * lider(S) * (S.syn && S.syn.arcoiris ? 1.08 : 1) * (a.hp / a.max < .4 ? 1 + .25 * trK(S, a, 'furia') : 1);
+  const def = d.def * (1 + .25 * d.buf.def) * (1 + .1 * bench(O, 'khepri')) * lider(O) * (O.syn && O.syn.arcoiris ? 1.08 : 1) * (1 + .12 * trK(O, d, 'coraza'));
   let type = mv.t === 'neutro' ? 1 : A.mult(mv.t, d.t); if (mv.sure) type = Math.max(1, type);
-  const stab = mv.t === a.t ? 1.15 : 1;
-  const crit = rand && RR(S) < (mv.crit || .06);
+  const W = WX(), wx = mv.t === W.up ? 1.2 : mv.t === W.down ? .85 : 1, pack = S.syn && S.syn.manada && S.syn.manada.includes(mv.t) ? 1.15 : 1;
+  const stab = (mv.t === a.t ? 1.15 : 1) * wx * pack * (mv.desp && a.hp / a.max < .4 ? 2 : 1) * (a.first ? 1 + .3 * trK(S, a, 'primer') : 1);
+  const crit = rand && RR(S) < (mv.crit || .06) + .12 * trK(S, a, 'suerte') + (S.syn && S.syn.volcan ? .1 : 0) + (W.crit || 0);
   const rank = A.rankPow(((a.c.ranks || {})[mv.id]) || 0);
   const x = .15 * mv.pow / 40 * ref * Math.pow(atk / def, 1.1) * type * stab * (crit ? 1.5 : 1) * rank * (rand ? .88 + RR(S) * .12 : .94);
   return { n: Math.max(1, Math.round(x)), type, crit };
@@ -612,11 +618,13 @@ const startBattle = async (P, setup) => {
   a.fought[K.today()] = (a.fought[K.today()] || 0) + 1; const ks = Object.keys(a.fought).sort(); while (ks.length > 8) delete a.fought[ks.shift()]; K.save(P.id);
   const me = { name: P.name, mons: team.map(u => mk(a.coll[u], u)), act: 0, ki: 3, ai: 0, player: true };
   const op = { name: setup.foeName, mons: setup.team.map((c, k) => mk(c, setup.uids ? setup.uids[k] : 'f' + k)), act: 0, ki: 3, ai: setup.ai };
-  [me, op].forEach(S => { if (S.mons.some(m => A.sp(m.c.sp).pk === 'ki')) S.ki = 4; });
+  [me, op].forEach(S => { S.syn = A.synOf(S.mons.map(m => m.c)); if (S.mons.some(m => A.bk(m.c) === 'ki')) S.ki = 4; if (S.mons.some(m => m.tr === 'sabio')) S.ki += 1; });
   if (setup.kind === 'villain') { const v = op.mons[0]; v.max = setup.max; v.hp = setup.hp0; v.vunit = setup.unit; }
   B = { P, setup, sides: [me, op], turn: 1, over: false };
   if (setup.live) { const h = K.live.rng(setup.seed + 1), g = K.live.rng(setup.seed + 2); me.rng = setup.live.host ? h : g; op.rng = setup.live.host ? g : h; B.shared = K.live.rng(setup.seed + 3); me.ai = op.ai = 0;
+    B.wxr = B.shared();
     setup.live.onGone = () => { if (B && !B.over && setup.live === (B.setup || {}).live) { msg(`📡 ${esc(setup.foeName)} se desconectó`); } }; }
+  B.wx = setup.kind === 'villain' ? A.WEATHER[A.WEATHER.length - 1] : (window.KOTO_WX && A.WEATHER.find(w => w.id === window.KOTO_WX)) || A.weatherFor(B.wxr != null ? B.wxr : Math.random());
   K.inLesson = true;
   const ov = overlay(`<div class="ar-bt"><div id="ar3d" class="ar-3d"></div><div class="ar-vig"></div>
     <div class="ar-plate foe" id="pl1"></div><div class="ar-plate me" id="pl0"></div>
@@ -634,7 +642,8 @@ const startBattle = async (P, setup) => {
   await sleep(1700); vs.classList.add('out'); setTimeout(() => vs.remove(), 500);
   await sleep(500); await SC.setMon(1, op.mons[0].c); op.mons[0].seen = true; hud();
   await sleep(250); await SC.setMon(0, me.mons[0].c); me.mons[0].seen = true; enterHeal(me); hud();
-  msg(`¡Adelante, ${esc(me.mons[0].name)}!`); call('start'); busy = false; loop();
+  msg(`¡Adelante, ${esc(me.mons[0].name)}!`); call('start');
+  await A.battleIntro(ov, B); busy = false; loop();
 };
 const confirmFlee = () => { const o = overlay(`<div class="modal center"><h3>¿Rendirte?</h3><p class="muted">Tus criaturas no ganarán experiencia en esta batalla.</p><div class="grid2"><button class="btn ghost" id="n">Seguir peleando</button><button class="btn red" id="y">Rendirme</button></div></div>`); $('#n', o).onclick = () => o.remove(); $('#y', o).onclick = () => { o.remove(); if (B && B.setup.live) B.setup.live.send({ t: 'act', n: B.turn, a: { kind: 'flee' } }); endBattle(false, true); }; };
 const msg = (t) => { const m = $('#msg'); if (m) { m.innerHTML = t; m.classList.remove('in'); void m.offsetWidth; m.classList.add('in'); } };
@@ -723,12 +732,20 @@ const doMove = async (si, id) => {
   const tier = tierOf(mv), rk = A.rankPow(((me.c.ranks || {})[id]) || 0);
   msg(`${esc(me.name)} usa <b>${esc(mv.n)}</b>`);
   if (mv.pow > 0) {
-    const hit = mv.sure || RR(S) * 100 < mv.acc;
+    const dodge = !mv.sure && RR(S) < .08 * trK(O, op, 'esquivo');
+    const hit = !dodge && (mv.sure || RR(S) * 100 < mv.acc + (WX().acc || 0) - 10 * (me.buf.acc || 0));
     if (tier >= 3) await cutIn(me, mv, si); else faceIn(si, me, 'atk', 1300);
     await SC.attack(si, mv.t, tier, () => banner(mv, si, tier), mv.id);
-    if (!hit) { S.combo = 0; call('miss'); floatTxt(1 - si, '¡Falló!', 'miss'); await SC.miss(1 - si); msg(`¡${esc(op.name)} lo esquivó!`); await sleep(500); await SC.camHome(); return; }
-    const r = calc(S, O, mv); op.hp = Math.max(0, op.hp - r.n);
-    floatTxt(1 - si, '-' + r.n, r.type === 2 ? 'super' : r.type < 1 ? 'weak' : ''); hud();
+    if (!hit) { S.combo = 0; call('miss'); if (dodge) setTimeout(() => msg(`🌀 ¡${esc(op.name)} se escurrió!`), 300); floatTxt(1 - si, '¡Falló!', 'miss'); await SC.miss(1 - si); msg(`¡${esc(op.name)} lo esquivó!`); await sleep(500); await SC.camHome(); return; }
+    const r = calc(S, O, mv); me.first = false;
+    if (mv.hits) { const nh = mv.hits[0] + Math.floor(RR(S) * (mv.hits[1] - mv.hits[0] + 1)); r.n = Math.round(r.n * nh); r.hits = nh; }
+    if (op.hp - r.n <= 0 && op.tr === 'tenaz' && !op.tenazUsed && op.hp > 1) { op.tenazUsed = true; r.n = op.hp - 1; setTimeout(() => { floatTxt(1 - si, '🛡️ ¡Aguantó!', 'crit'); msg(`🛡️ ¡${esc(op.name)} aguantó con su rasgo Tenaz!`); }, 500); }
+    op.hp = Math.max(0, op.hp - r.n);
+    floatTxt(1 - si, '-' + r.n + (r.hits ? ' <small>×' + r.hits + '</small>' : ''), r.type === 2 ? 'super' : r.type < 1 ? 'weak' : ''); hud();
+    A.sfxHit && A.sfxHit(mv.t, r.crit, r.type, r.hits);
+    { const v = trK(S, me, 'vampiro'); if (v) { const h = Math.max(1, Math.round(r.n * .12 * v)); me.hp = Math.min(me.max, me.hp + h); setTimeout(() => floatTxt(si, '🦇 +' + h, 'heal'), 450); } }
+    { const sp = trK(O, op, 'espinas'); if (sp && me.hp > 0) { const d = Math.max(1, Math.round(r.n * .15 * sp)); me.hp = Math.max(0, me.hp - d); setTimeout(() => floatTxt(si, '🌵 -' + d, 'weak'), 650); } }
+    if (mv.recoil) { const d = Math.max(1, Math.round(r.n * mv.recoil)); me.hp = Math.max(0, me.hp - d); setTimeout(() => floatTxt(si, '💥 -' + d, 'weak'), 800); }
     if (r.crit) setTimeout(() => floatTxt(1 - si, '¡Crítico!', 'crit'), 200);
     S.combo = (S.combo || 0) + 1; O.combo = 0;
     if (r.n >= (op.vunit || op.max) * .4) call('max'); else if (r.crit) call('crit'); else if (r.type === 2) call('super'); else if (S.combo === 3) call('combo');
@@ -738,19 +755,24 @@ const doMove = async (si, id) => {
     if (mv.drain) { const h = Math.round(r.n * mv.drain); me.hp = Math.min(me.max, me.hp + h); floatTxt(si, '+' + h, 'heal'); }
     if (op.hp > 0) {
       const ts = mv.t !== 'neutro' && TY[mv.t].status;
-      let st = null; if (mv.st && RR(S) * 100 < mv.st) st = ts;
-      else { const bs = S.mons.filter((m, k) => k !== S.act && m.hp > 0 && (A.sp(m.c.sp).pk || '').startsWith('st:')).map(m => A.sp(m.c.sp).pk.slice(3)); if (bs.length && RR(S) < .1) st = bs[Math.floor(RR(S) * bs.length)]; }
+      const stUp = 1 + .15 * trK(S, me, 'toxico') + (S.syn && S.syn.tormenta ? .15 : 0) + (WX().st || 0);
+      let st = null; if (mv.stx && RR(S) * 100 < mv.stc * stUp) st = mv.stx; else if (mv.st && RR(S) * 100 < mv.st * stUp) st = ts;
+      else { const bs = S.mons.filter((m, k) => k !== S.act && m.hp > 0 && (A.bk(m.c) || '').startsWith('st:')).map(m => A.bk(m.c).slice(3)); if (bs.length && RR(S) < .1 * stUp) st = bs[Math.floor(RR(S) * bs.length)]; }
       if (setStatus(O, op, st)) { await sleep(350); msg(`${A.STATUS[st].e} ¡${esc(op.name)} quedó ${A.STATUS[st].n.toLowerCase()}!`); floatTxt(1 - si, A.STATUS[st].e + ' ' + A.STATUS[st].n, 'st'); }
     }
     hud(); await sleep(600); await SC.camHome(500);
   } else {
     banner(mv, si, tier);
-    if (mv.heal) { me.healN = (me.healN || 0) + 1; const h = Math.round((me.vunit || me.max) * mv.heal * rk * Math.pow(.6, me.healN - 1)); me.hp = Math.min(me.max, me.hp + h); await SC.heal(si, undefined, mv.id); floatTxt(si, '+' + h, 'heal'); }
-    if (mv.buff) { me.buf[mv.buff] = Math.min(2, me.buf[mv.buff] + 1); await SC.buff(si, mv.buff === 'atk' ? '#ff9a3d' : '#5bc0ff', mv.heal ? null : mv.id); msg(`${esc(me.name)} sube su ${mv.buff === 'atk' ? 'ataque ⚔️' : 'defensa 🛡️'}`); }
+    if (mv.kig) { S.ki = Math.min(10, S.ki + mv.kig); floatTxt(si, '💎 +' + mv.kig + ' Ki', 'heal'); }
+    if (mv.cleanse && me.st) { msg(`✨ ${esc(me.name)} se libera de ${A.STATUS[me.st].n.toLowerCase()}`); me.st = null; }
+    if (mv.debuff) { op.buf[mv.debuff] = mv.debuff === 'acc' ? Math.min(2, (op.buf.acc || 0) + 1) : Math.max(-2, (op.buf[mv.debuff] || 0) - 1); await SC.buff(1 - si, '#8a7cff', null); msg(mv.debuff === 'acc' ? `🌫️ ¡${esc(op.name)} casi no ve! Fallará más` : `😨 ¡${esc(op.name)} se intimida! Baja su ataque`); }
+    if (mv.heal) { me.healN = (me.healN || 0) + 1; const h = Math.round((me.vunit || me.max) * mv.heal * rk * Math.pow(.6, me.healN - 1) * (S.syn && S.syn.santuario ? 1.3 : 1)); me.hp = Math.min(me.max, me.hp + h); await SC.heal(si, undefined, mv.id); floatTxt(si, '+' + h, 'heal'); }
+    if (mv.buff === 'both') { me.buf.atk = Math.min(2, me.buf.atk + 1); me.buf.def = Math.min(2, me.buf.def + 1); await SC.buff(si, '#ff9a3d', null); msg(`💃 ${esc(me.name)} sube ataque ⚔️ y defensa 🛡️`); }
+    else if (mv.buff) { me.buf[mv.buff] = Math.min(2, me.buf[mv.buff] + 1); await SC.buff(si, mv.buff === 'atk' ? '#ff9a3d' : '#5bc0ff', mv.heal ? null : mv.id); msg(`${esc(me.name)} sube su ${mv.buff === 'atk' ? 'ataque ⚔️' : 'defensa 🛡️'}`); }
     hud(); await sleep(500);
   }
 };
-const enterHeal = (S) => { if (bench(S, 'koral')) { const m = act(S); const h = Math.round(m.max * .1); if (m.hp < m.max) { m.hp = Math.min(m.max, m.hp + h); setTimeout(() => floatTxt(B.sides.indexOf(S), '+' + h + ' 🪸', 'heal'), 300); } } };
+const enterHeal = (S) => { act(S).first = true; if (bench(S, 'koral')) { const m = act(S); const h = Math.round(m.max * .1 * bench(S, 'koral')); if (m.hp < m.max) { m.hp = Math.min(m.max, m.hp + h); setTimeout(() => floatTxt(B.sides.indexOf(S), '+' + h + ' 🪸', 'heal'), 300); } } };
 const doSwitch = async (si, to) => {
   const S = B.sides[si]; if (to === S.act || !S.mons[to] || S.mons[to].hp <= 0) return;
   const old = act(S); old.buf = { atk: 0, def: 0 }; if (old.st === 'aturdido') old.st = null;
@@ -784,9 +806,10 @@ const endTurn = async () => {
     const S = B.sides[si], O = B.sides[1 - si], m = act(S); if (m.hp <= 0) continue;
     if (m.st === 'quemado') { const d = Math.max(1, Math.round((m.vunit || m.max) * .08)); m.hp = Math.max(0, m.hp - d); floatTxt(si, '🔥 -' + d, 'weak'); await sleep(350); }
     if (m.st === 'enraizado') { const d = Math.max(1, Math.round((m.vunit || m.max) * .06)); m.hp = Math.max(0, m.hp - d); const o = act(O); if (o.hp > 0) o.hp = Math.min(o.max, o.hp + d); floatTxt(si, '🌿 -' + d, 'weak'); await sleep(350); }
-    if (bench(S, 'puri') && m.hp > 0 && m.hp < m.max) { const h = Math.max(1, Math.round(m.max * .04)); m.hp = Math.min(m.max, m.hp + h); floatTxt(si, '💧 +' + h, 'heal'); }
+    if (bench(S, 'puri') && m.hp > 0 && m.hp < m.max) { const h = Math.max(1, Math.round(m.max * .04 * bench(S, 'puri') * (S.syn && S.syn.santuario ? 1.3 : 1))); m.hp = Math.min(m.max, m.hp + h); floatTxt(si, '💧 +' + h, 'heal'); }
+    { const rg = .03 * trK(S, m, 'regen') + (WX().regen && m.t === 'planta' ? WX().regen : 0); if (rg && m.hp > 0 && m.hp < m.max) { const h = Math.max(1, Math.round(m.max * rg)); m.hp = Math.min(m.max, m.hp + h); setTimeout(() => floatTxt(si, '💚 +' + h, 'heal'), 250); } }
     if (m.st && m.st !== 'aturdido' && --m.stT <= 0) { msg(`${esc(m.name)} ya no está ${A.STATUS[m.st].n.toLowerCase()}`); m.st = null; }
-    S.ki = Math.min(10, S.ki + 2);
+    S.ki = Math.min(10, S.ki + 2 + (WX().ki || 0));
   }
   B.turn++; hud();
 };
@@ -794,7 +817,7 @@ const turn = async (pAct, eAct) => {
   if (busy || !B || B.over) return; busy = true; $('#ctrl').classList.add('wait');
   B.sides.forEach(S => S.replaced = false);
   const acts = [[0, pAct], [1, eAct]]; const LV = B.setup.live, coin = LV ? B.shared() : 0, first = LV ? (coin < .5 ? (LV.host ? 0 : 1) : (LV.host ? 1 : 0)) : 0;
-  const pri = (a) => a.kind === 'switch' ? 2 : a.kind === 'fin' ? 1 : 0;
+  const pri = (a) => a.kind === 'switch' ? 3 : a.kind === 'fin' ? 2 : a.kind === 'move' && A.MOVES[a.id] && A.MOVES[a.id].prio ? 1 : 0;
   acts.sort((x, y) => pri(y[1]) - pri(x[1]) || spdOf(B.sides[y[0]]) - spdOf(B.sides[x[0]]) || (LV ? (x[0] === first ? -1 : 1) : Math.random() - .5));
   for (const [si, ac] of acts) {
     if (B.over) break; const S = B.sides[si];
