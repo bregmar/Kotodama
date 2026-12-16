@@ -54,8 +54,9 @@ const Merge = () => { const parts = []; const o = new (T().Object3D)(), c = new 
   return { add(k, x, y, z, sx, sy, sz, col, ry = 0, rx = 0, rz = 0) { o.position.set(x, y, z); o.rotation.set(rx, ry, rz, 'YXZ'); o.scale.set(sx, sy, sz); o.updateMatrix(); parts.push([geo(k), o.matrix.clone(), col]); },
     mesh(opt = {}) { const TH = T(); let n = 0; parts.forEach(p => n += p[0].attributes.position.count); const pos = new Float32Array(n * 3), cl = new Float32Array(n * 3); let j = 0;
       parts.forEach(([g, m, col]) => { const a = g.attributes.position; c.set(col); for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(m); pos[j * 3] = v.x; pos[j * 3 + 1] = v.y; pos[j * 3 + 2] = v.z; cl[j * 3] = c.r; cl[j * 3 + 1] = c.g; cl[j * 3 + 2] = c.b; j++; } });
+      if (opt.ao) { let y0 = 1e9, y1 = -1e9; for (let i = 0; i < n; i++) { y0 = Math.min(y0, pos[i * 3 + 1]); y1 = Math.max(y1, pos[i * 3 + 1]); } for (let i = 0; i < n; i++) { const k = .55 + .6 * Math.pow((pos[i * 3 + 1] - y0) / ((y1 - y0) || 1), .8); cl[i * 3] *= k; cl[i * 3 + 1] *= k; cl[i * 3 + 2] *= k; } }
       const bg = new TH.BufferGeometry(); bg.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); bg.setAttribute('color', new TH.Float32BufferAttribute(cl, 3)); bg.computeVertexNormals();
-      const me = new TH.Mesh(bg, MS(0xffffff, Object.assign({ vertexColors: true, roughness: .8, flatShading: true }, opt))); me.castShadow = opt.cast !== false; me.receiveShadow = true; return me; }, get n() { return parts.length; } }; };
+      const o2 = Object.assign({}, opt); delete o2.ao; delete o2.cast; delete o2.mat; const me = new TH.Mesh(bg, opt.mat || MS(0xffffff, Object.assign({ vertexColors: true, roughness: .8, flatShading: true }, o2))); me.castShadow = opt.cast !== false; me.receiveShadow = true; return me; }, get n() { return parts.length; } }; };
 const shade = (hex, k) => { const c = new (T().Color)(hex); c.offsetHSL(0, 0, k); return c.getHex(); };
 const pick = (arr) => arr[Math.floor(sr() * arr.length)];
 // texturas animadas
@@ -82,7 +83,9 @@ const PATHS = {
   // adoquín rojo y arena (Namba Yasaka)
   adoquin: { step: .36, piece: (M, x, y, z, ry) => { for (let k = -2; k <= 1; k++) { const o = (k + .5) * .36 + ((Math.round(x * 3 + z * 3) % 2) ? .09 : -.09); M.add('box', x + Math.cos(ry) * o, y, z - Math.sin(ry) * o, .33, .13, .32, pick([0xc2512f, 0xb24527, 0xd0683a, 0xd9a066, 0xa63c22]), ry + sR(-.1, .1)); } }, side: (M, x, y, z, ry) => { M.add('box', x, y + .02, z, .16, .2, .38, 0x7a7068, ry); }, stair: 0x9a3a24, stairTop: 0xc85a34 }
 };
-const buildGround = (st, S, B) => { const TH = T(), s = st.s, w = W[B.id], N = S.nodes; SEED = 11 + S.bi;
+// textura fina de pasto (motas y hojitas) que se multiplica con los colores del terreno
+let GT = null; const grassTex = () => GT || (GT = G.FZ_FX.tex(256, 256, (g, w, h) => { g.fillStyle = '#e8e8e8'; g.fillRect(0, 0, w, h); for (let k = 0; k < 2600; k++) { const v = 170 + Math.random() * 85 | 0; g.fillStyle = `rgb(${v},${v},${v})`; const x = Math.random() * w, y = Math.random() * h; g.fillRect(x, y, 1 + Math.random() * 2, 2 + Math.random() * 5); } for (let k = 0; k < 60; k++) { const v = 200 + Math.random() * 55 | 0, r = 6 + Math.random() * 18; const gr = g.createRadialGradient(Math.random() * w, Math.random() * h, 0, 0, 0, 0); g.globalAlpha = .25; g.fillStyle = `rgb(${v},${v},${v})`; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, r, 0, 7); g.fill(); g.globalAlpha = 1; } }, [56, 46]));
+const buildGround = (st, S, B) => { const TH = T(), s = st.s, w = W[B.id], N = S.nodes, FX = G.FZ_FX; SEED = 11 + S.bi; if (FX && w.mood) FX.mood(st, S, w.mood);
   // mar y olas
   const sea = new TH.Mesh(new TH.CircleGeometry(170, 64), MS(w.sea || 0x29b4e8, { roughness: .15, metalness: .15, map: waterTex(w.seaTex || '#29b4e8', .28) })); sea.material.map.repeat.set(30, 30); sea.rotation.x = -Math.PI / 2; sea.position.y = -.9; sea.receiveShadow = true; s.add(sea);
   st.upd.push((t) => { sea.material.map.offset.set(t * .004, t * .006); });
@@ -97,12 +100,18 @@ const buildGround = (st, S, B) => { const TH = T(), s = st.s, w = W[B.id], N = S
     if (pond && y < (w.ponds[0] ? w.ponds[0].lvl : 0) + .1) c.set(w.bed || 0x6f8f6a);
     if (sl > .25 && y > -.6) { c2.set(w.rock).offsetHSL(0, 0, Math.sin(y * 7) * .06 + nz * .03); c.lerp(c2, sstep(.25, .4, sl)); }
     cols[i * 3] = c.r; cols[i * 3 + 1] = c.g; cols[i * 3 + 2] = c.b; }
-  pg.setAttribute('color', new TH.Float32BufferAttribute(cols, 3)); const gm = new TH.Mesh(pg, MS(0xffffff, { vertexColors: true, roughness: .92, flatShading: true })); gm.receiveShadow = true; s.add(gm); S.terrain = gm;
+  pg.setAttribute('color', new TH.Float32BufferAttribute(cols, 3)); const gm = new TH.Mesh(pg, MS(0xffffff, { vertexColors: true, roughness: .95, map: grassTex() })); gm.receiveShadow = true; s.add(gm); S.terrain = gm;
+  // rocas a lo largo de los acantilados de cada terraza (se ven como roca de verdad)
+  { const CR = Merge(), rc = w.rockC || [0x9a9488, 0x8a857a, 0xa8a294]; w.terr.forEach(t => { const per = 2 * Math.PI * Math.sqrt((t.b.rx * t.b.rx + t.b.rz * t.b.rz) / 2), n = Math.round(per / .95);
+      for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + sR(-.02, .02), r = bR(t.b, a), x = t.b.cx + Math.cos(a) * t.b.rx * r, z = t.b.cz + Math.sin(a) * t.b.rz * r;
+        if (N.some(nd => Math.hypot(nd.x - x, nd.z - z) < 1.6)) continue; let onPath = false; for (const nd of N) { for (const bi of nd.nx) { const b2 = N[bi]; if (segD(x, z, nd.x, nd.z, b2.x, b2.z)[0] < 1.25) { onPath = true; break; } } if (onPath) break; } if (onPath) continue;
+        if ((w.rivers || []).some(rv => lineD(rv.pts, x, z)[0] < rv.w * .9)) continue;
+        const base = H(w, x + Math.cos(a) * 1.2, z + Math.sin(a) * 1.2 * t.b.rz / t.b.rx), top = t.h, hh = top - base; if (hh < .5) continue;
+        const L = Math.max(2, Math.round(hh / .55)); for (let j = 0; j < L; j++) { const q = (j + .5) / L, out = (1 - q) * .55 + sR(0, .15); CR.add('box', x + Math.cos(a) * out, base + hh * q - .05, z + Math.sin(a) * out, sR(1.1, 1.5), hh / L * 1.08, sR(.7, 1.1), shade(rc[j % rc.length], sR(-.04, .04) + (j % 2 ? .03 : -.02)), -a + sR(-.25, .25), sR(-.06, .06), sR(-.06, .06)); } } });
+    if (CR.n) s.add(CR.mesh({ flatShading: true, roughness: .95 })); }
   // estanques
-  S.waters = w.ponds.map(p => { const b = p.b, tx = waterTex(w.water || '#2f9fd8'), pos = [b.cx, 0, b.cz], uv = [b.cx / 7, b.cz / 7], idx = [], n = 72;
-    for (let k = 0; k <= n; k++) { const a = k / n * Math.PI * 2, r = bR(b, a), x = b.cx + Math.cos(a) * (b.rx * r + .9), z = b.cz + Math.sin(a) * (b.rz * r + .9); pos.push(x, 0, z); uv.push(x / 7, z / 7); if (k) idx.push(0, k + 1, k); }
-    const gg = new TH.BufferGeometry(); gg.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); gg.setAttribute('uv', new TH.Float32BufferAttribute(uv, 2)); gg.setIndex(idx); gg.computeVertexNormals();
-    const m = new TH.Mesh(gg, MS(0xffffff, { map: tx, transparent: true, opacity: .86, roughness: .06, metalness: .25 })); m.position.y = p.lvl; m.receiveShadow = true; s.add(m); st.upd.push((t) => { tx.offset.set(Math.sin(t * .2) * .05, t * .01); }); return m; });
+  S.waters = w.ponds.map(p => { const b = p.b, rim = []; for (let k = 0; k < 72; k++) { const a = k / 72 * Math.PI * 2, r = bR(b, a); rim.push([b.cx + Math.cos(a) * (b.rx * r + .9), b.cz + Math.sin(a) * (b.rz * r + .9)]); }
+    const m = new TH.Mesh(FX.pondGeo(b.cx, b.cz, rim), FX.water(w.wcol || {})); m.position.y = p.lvl; m.renderOrder = 2; s.add(m); return m; });
   // ríos y cascadas
   const ft = fallTex(); (w.rivers || []).forEach(r => { const pts = []; const lv = w.ponds.reduce((m, p) => Math.max(m, p.lvl), -.9);
     for (let i = 0; i < r.pts.length - 1; i++) { const a = r.pts[i], b = r.pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / .25)); for (let k = 0; k < n; k++) { const x = lerp(a[0], b[0], k / n), z = lerp(a[1], b[1], k / n); pts.push([x, Math.max(r.min != null ? r.min : lv, rawH(w, x, z, true) - .16), z]); } }
@@ -111,7 +120,7 @@ const buildGround = (st, S, B) => { const TH = T(), s = st.s, w = W[B.id], N = S
     // tramos empinados = cascada con espuma
     let i0 = -1; for (let i = 1; i <= pts.length; i++) { const steep = i < pts.length && (pts[i - 1][1] - pts[i][1]) / (Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][2] - pts[i - 1][2]) || .01) > .9;
       if (steep && i0 < 0) i0 = i - 1; if (!steep && i0 >= 0) { const seg = pts.slice(Math.max(0, i0 - 1), i + 1).map(p => [p[0], p[1] + .06, p[2]]); const fm = ribbon(seg, r.w * 1.05, new TH.MeshBasicMaterial({ map: ft, transparent: true, depthWrite: false, side: 2 })); s.add(fm); const tex = fm.material.map; st.upd.push((t) => { tex.offset.y = t * 1.6; });
-        const bot = pts[Math.min(pts.length - 1, i)]; foam(st, bot[0], bot[1] + .1, bot[2], r.w); i0 = -1; } } });
+        const bot = pts[Math.min(pts.length - 1, i)]; foam(st, bot[0], bot[1] + .1, bot[2], r.w); if (FX) FX.mist(st, bot[0], bot[1] + .2, bot[2], r.w); i0 = -1; } } });
   // caminos con material, escaleras y puentes
   const PM = PATHS[w.path], M = Merge(), BR = Merge();
   N.forEach((a, ai) => a.nx.forEach((bi) => { const b = N[bi], dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, ry = Math.atan2(ux, uz), ry2 = ry;
@@ -155,7 +164,7 @@ const occl = (st, S, o) => { if (!S.occ) { S.occ = []; const TH = T(), v = new T
     S.occ.forEach(q0 => { const q = q0.position, k = Math.max(0, Math.min(1, ((q.x - c.x) * ab.x + (q.y + 2 - c.y) * ab.y + (q.z - c.z) * ab.z) / L2)); const px = c.x + ab.x * k - q.x, py = c.y + ab.y * k - q.y - 2, pz = c.z + ab.z * k - q.z; q0.visible = !(k < .92 && px * px + py * py + pz * pz < 7) && c.distanceTo(q) > 4; }); }); }
   S.occ.push(o); };
 const shadowAll = (g) => { g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return g; };
-const one = (fn) => { const M = Merge(); fn(M); const m = M.mesh({ flatShading: true }); const g = new (T().Group)(); g.add(m); return g; };
+const one = (fn, wind = .045) => { const M = Merge(); fn(M); const m = M.mesh({ ao: true, mat: G.FZ_FX ? G.FZ_FX.vmat('tree', { flatShading: true, roughness: .85 }, wind) : null }); const g = new (T().Group)(); g.add(m); return g; };
 const maple = (s = 1, cols = [0xe0401f, 0xf07a1e, 0xd42a1a, 0xf5a623]) => one(M => { M.add('cyl', 0, .7 * s, 0, .32 * s, 1.4 * s, .32 * s, 0x5e3a22); for (let k = 0; k < 6; k++) { const r = sR(1.1, 1.6) * s; M.add('ico1', sR(-.6, .6) * s, (1.5 + sR(0, .8)) * s, sR(-.6, .6) * s, r, r * .75, r, pick(cols), sR(0, 6)); } });
 const pine2 = (s = 1) => one(M => { M.add('cyl', 0, .5 * s, 0, .3 * s, 1 * s, .3 * s, 0x6b4423); for (let k = 0; k < 3; k++) M.add('cone', 0, (1.3 + k * .6) * s, 0, (2.2 - k * .56) * s, 1.3 * s, (2.2 - k * .56) * s, shade(0x2f7d4a, k * .03), sR(0, 6)); });
 const niwaki = (s = 1) => one(M => { M.add('cyl', 0, 1.1 * s, 0, .28 * s, 2.2 * s, .28 * s, 0x5a3d26, 0, 0, .12); [[0, 2.4, 0, .9], [.8, 1.7, .2, .65], [-.7, 1.3, -.2, .6], [.3, 1, .7, .5]].forEach(([x, y, z, r]) => { M.add('sph', x * s, y * s, z * s, r * 2 * s, r * .9 * s, r * 2 * s, shade(0x2f7a3e, sR(-.03, .03))); if (x) M.add('cyl', x / 2 * s, y * s - .05, z / 2 * s, .1 * s, Math.hypot(x, z) * s, .1 * s, 0x5a3d26, -Math.atan2(z, x), 0, Math.PI / 2); }); });
@@ -175,11 +184,58 @@ const flyTo = async (A, i, to, arc = 6) => { const S = A.S, p = S.pl[i], o = p.o
   await S.st.tween(1400, (k) => { o.position.set(lerp(a.x, q.x, k), lerp(a.y, q.y + .3, k) + Math.sin(k * Math.PI) * arc, lerp(a.z, q.z, k)); S.st.look(o.position.clone(), 12, 8); o.rotation.y += .12; });
   p.pos = to; p.hist = []; A.placeAll(); S.st.burst(o.position.clone().setY(q.y + 1), ['#ffd45a', '#fff'], 30, { spd: 4 }); };
 
+// vida y vegetación densa común: pasto que se mece, flores, mariposas, pájaros y libélulas
+const life = (st, S, w, o = {}) => { const FX = G.FZ_FX; if (!FX) return; const N = S.nodes, A = o.area || [-26, 26, -20, 20];
+  const spot = (rn, re, test) => () => { const x = sR(A[0], A[1]), z = sR(A[2], A[3]); if (!clear(w, N, x, z, rn, re)) return null; if (test && !test(x, z)) return null; return [x, H(w, x, z), z]; };
+  FX.grass(st, o.grass || 5200, spot(1.25, .95, o.gtest), o.gcols || [0x4fb02e, 0x5cc23a, 0x3f9a28, 0x6fcf44, 0x86d64e], o.gscale || 1);
+  FX.flowers(st, o.flowers || 360, spot(1.3, 1, o.gtest), o.fcols || [0xffffff, 0xffd23a, 0xff8ab0, 0xb98aff, 0xff5a5a]);
+  FX.butterflies(st, o.bf || 7, spot(2, 1.5, o.gtest));
+  FX.birds(st, o.birds || 7, 0, -4, 26, 15, o.birdCol);
+  w.ponds.forEach(p => FX.dragonflies(st, 3, p.b.cx, p.b.cz, p.b.rx * .6, p.lvl));
+};
+const _pet0 = G.FZ_PETALS; G.FZ_PETALS = (st, B) => { const X = G.FZ_SCENE && G.FZ_SCENE[B.id]; if (X && X.leaves && G.FZ_FX && G.FZ_FX.leaves(st, X.leaves, 200)) return; return _pet0 && _pet0(st, B); };
+
+// ---------- templos con detalle (techos con aleros curvos, oro, celosías) ----------
+const roofF = (w, d, h, col) => { const TH = T(), R = Math.max(w, d) * .64, g = new TH.ConeGeometry(R, h, 4, 5); const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i), t = (h / 2 - y) / h, x = p.getX(i), z = p.getZ(i), k = 1 + .16 * t * t; p.setXYZ(i, x * k * w / Math.max(w, d) / .74 * .74, y + (t > .98 ? .16 * R / 3 : 0) - .1 * t * t * h, z * k * d / Math.max(w, d)); }
+  g.rotateY(Math.PI / 4); g.computeVertexNormals(); const m = new TH.Mesh(g, MS(col, { roughness: .75, flatShading: true })); m.position.y = h / 2; const grp = new TH.Group(); grp.add(m);
+  const eave = new TH.Mesh(new TH.BoxGeometry(w * 1.02, .12, d * 1.02), MS(shade(col, -.06))); eave.position.y = .02; grp.add(eave); return grp; };
+const goldM = () => MS(0xffd23f, { metalness: .25, roughness: .25, emissive: 0xb07000, emissiveIntensity: .5 });
+const phoenix = (mat) => { const TH = T(), g = new TH.Group(); const b = new TH.Mesh(new TH.ConeGeometry(.12, .5, 6), mat); b.rotation.x = Math.PI / 2.4; b.position.y = .25; g.add(b);
+  [-1, 1].forEach(sd => { const wg = new TH.Mesh(new TH.BoxGeometry(.5, .03, .18), mat); wg.position.set(sd * .25, .35, -.05); wg.rotation.z = sd * .5; g.add(wg); }); const tl = new TH.Mesh(new TH.BoxGeometry(.08, .03, .45), mat); tl.position.set(0, .2, -.3); tl.rotation.x = -.5; g.add(tl); return g; };
+const floor = (g, w, d, h, y, wall, post, opt = {}) => { const TH = T(); const wl = new TH.Mesh(new TH.BoxGeometry(w * .94, h, d * .94), wall); wl.position.y = y + h / 2; g.add(wl);
+  const n = Math.max(3, Math.round(w / .9)); for (let k = 0; k <= n; k++) [-1, 1].forEach(sd => { const pp = new TH.Mesh(new TH.BoxGeometry(.12, h, .12), post); pp.position.set(-w / 2 + k * w / n, y + h / 2, sd * d / 2); g.add(pp); });
+  const m2 = Math.max(2, Math.round(d / .9)); for (let k = 1; k < m2; k++) [-1, 1].forEach(sd => { const pp = new TH.Mesh(new TH.BoxGeometry(.12, h, .12), post); pp.position.set(sd * w / 2, y + h / 2, -d / 2 + k * d / m2); g.add(pp); });
+  [y + .08, y + h - .08].forEach(yy => { const bm = new TH.Mesh(new TH.BoxGeometry(w + .1, .12, d + .1), post); bm.position.y = yy; g.add(bm); });
+  if (opt.win) for (let k = 0; k < 2; k++) { const wn = new TH.Mesh(new TH.CircleGeometry(.28, 10, 0, Math.PI), opt.win); wn.position.set(-w * .22 + k * w * .44, y + h * .45, d / 2 + .01); g.add(wn); const wb = new TH.Mesh(new TH.PlaneGeometry(.56, .3), opt.win); wb.position.set(-w * .22 + k * w * .44, y + h * .45 - .15, d / 2 + .01); g.add(wb); }
+  if (opt.rail) { const rl = new TH.Mesh(new TH.BoxGeometry(w + .5, .06, d + .5), opt.rail); rl.position.y = y + .45; g.add(rl); const dk = new TH.Mesh(new TH.BoxGeometry(w + .5, .08, d + .5), post); dk.position.y = y + .02; g.add(dk); for (let k = 0; k <= 8; k++) [-1, 1].forEach(sd => { const b = new TH.Mesh(new TH.BoxGeometry(.05, .45, .05), opt.rail); b.position.set(-(w + .5) / 2 + k * (w + .5) / 8, y + .24, sd * (d + .5) / 2); g.add(b); }); } };
+const kinkakuModel = () => { const TH = T(), g = new TH.Group(), gold = goldM(), wood = MS(0x3b2a1e, { roughness: .8 }), white = MS(0xf3ecdc, { roughness: .9 }), roofC = 0x4a3426;
+  const pod = new TH.Mesh(new TH.BoxGeometry(6.2, .5, 4.9), MS(0x9a968a, { flatShading: true })); pod.position.y = -.1; g.add(pod);
+  const dk = new TH.Mesh(new TH.BoxGeometry(5.8, .12, 4.5), MS(0x7a5a3a)); dk.position.y = .2; g.add(dk);
+  floor(g, 5, 3.8, 1.4, .25, white, wood); const r1 = roofF(6.4, 5.2, 1.25, roofC); r1.position.y = 1.65; g.add(r1);
+  floor(g, 4.2, 3.2, 1.15, 2.3, gold, gold, { rail: gold, win: wood }); const r2 = roofF(5.2, 4.2, 1.1, roofC); r2.position.y = 3.45; g.add(r2);
+  floor(g, 2.9, 2.3, 1.05, 4.0, gold, gold, { win: wood }); const r3 = roofF(3.9, 3.3, 1.5, roofC); r3.position.y = 5.05; g.add(r3);
+  const fx = phoenix(gold); fx.position.y = 6.5; g.add(fx); g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return g; };
+const ginkakuModel = () => { const TH = T(), g = new TH.Group(), wood = MS(0x4a3626, { roughness: .85 }), shoji = MS(0xf3ecdc, { roughness: .95 }), lac = MS(0x2a1f1a, { roughness: .6 }), roofC = 0x5a4636, win = MS(0xe6dcc6);
+  const pod = new TH.Mesh(new TH.BoxGeometry(5.8, .4, 4.8), MS(0x8f8b80, { flatShading: true })); pod.position.y = -.05; g.add(pod);
+  floor(g, 5, 4, 1.45, .15, shoji, wood, { rail: wood }); const r1 = roofF(6.2, 5.2, 1.2, roofC); r1.position.y = 1.6; g.add(r1);
+  floor(g, 3.4, 3, 1.25, 2.2, lac, wood, { win }); const r2 = roofF(4.6, 4, 1.6, roofC); r2.position.y = 3.45; g.add(r2);
+  const fx = phoenix(MS(0x8a7a4a, { metalness: .5, roughness: .4 })); fx.position.y = 5.05; g.add(fx); g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return g; };
+const swapTemple = (S, model, refl) => { const tg = S.templeObj; tg.children.slice().forEach(c => tg.remove(c)); tg.scale.setScalar(1); tg.add(model); if (refl != null) { const r = model.clone(); r.scale.y = -1; r.position.y = refl; r.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = .32; o.castShadow = false; o.renderOrder = 3; } }); tg.add(r); } };
+
+// cordilleras lejanas en capas (la niebla las aclara)
+const mountains = (s, cols, z0 = -110) => { const TH = T(); cols.forEach((c, l) => { for (let k = 0; k < 9; k++) { const r = sR(18, 34), m = new TH.Mesh(new TH.ConeGeometry(r, r * sR(.5, .8), 7, 1), MS(c, { roughness: 1, flatShading: true })); m.position.set(-120 + k * 30 + sR(-8, 8), r * .25 - 4, z0 - l * 22 + sR(-5, 5)); m.rotation.y = sR(0, 3); s.add(m); } }); };
+// ciervos, garzas y gente del templo en lugares despejados cerca de donde se piden
+const extras = (st, S, w, o) => { const FX = G.FZ_FX; if (!FX) return; const N = S.nodes; const near = (x, z) => { for (let k = 0; k < 40; k++) { const a = sR(0, 6.28), r = k * .12, xx = x + Math.cos(a) * r, zz = z + Math.sin(a) * r; if (clear(w, N, xx, zz, 1.7, 1.2)) return [xx, H(w, xx, zz), zz]; } return null; };
+  (o.deer || []).forEach(([x, z, ry]) => { const p = near(x, z); if (p) FX.deer(st, p[0], p[1], p[2], ry); });
+  (o.npc || []).forEach(([k, x, z, ry]) => { const p = near(x, z); if (p) FX.npc(st, k === 'monk' ? 'monk' : 'v', p[0], p[1], p[2], ry); });
+  (o.heron || []).forEach(([x, z, ry]) => FX.heron(st, x, w.ponds[0].lvl - .5, z, ry)); };
+
 // =====================================================================
 // TABLERO 4 · KINKAKU-JI: estanque del espejo, puente rojo, colina con cascada del Dragón y tablones de madera
 // =====================================================================
 const kinkakuji = () => { const g = graph(); SEED = 41;
-  const w = { path: 'grava', grass: 0x5bbf3a, rock: 0x9a8670, bed: 0x2f6f5a, water: '#2a9ad6', deck: .45, wall: 0x6b4423,
+  const w = { path: 'grava', mood: { sky: ['#3f8fe0', '#a8d4ff', '#ffe0b0'], sun: 0xffd49a, sunI: 2.7, hemi: ['#d2e9ff', '#6a5a3a'], hemiI: 1.05, fill: 0x8fb8ff, fillI: .5, fog: ['#d6e6f0', 55, 160], exp: 1.1, glow: [.72, .6], sunPos: [16, 22, 8] }, wcol: { deep: 0x06284a, shallow: 0x127a92, sky: 0xa9cce6 }, grass: 0x5bbf3a, rock: 0x9a8670, bed: 0x2f6f5a, water: '#2a9ad6', deck: .45, wall: 0x6b4423,
     island: blob(0, 0, 27, 20.5, .07, 1.3),
     terr: [{ b: blob(-20.5, -3, 6.2, 9.5, .1, 2), h: 3.2 }, { b: blob(-22.5, -10.5, 3.8, 3.6, .1, 1), h: 6.2 }, { b: blob(21, -6, 4.2, 4.6, .12, 4), h: 1.6 }],
     ponds: [{ b: blob(-.5, -1, 10.5, 7.2, .1, .4), bed: -1.1, lvl: -.3 }, { b: blob(-5, -18.6, 5.5, 2.1, .06, 2), bed: -1.1, lvl: -.3 }],
@@ -202,12 +258,11 @@ const kinkakuji = () => { const g = graph(); SEED = 41;
 
 G.FZ_SCENE = G.FZ_SCENE || {};
 G.FZ_SCENE.kinkakuji = {
-  ground: buildGround,
+  ground: buildGround, leaves: [0xe8532a, 0xf09a2a, 0xd7261e, 0xffc21a],
   decor: (st, S, B) => { const TH = T(), s = st.s, w = W[B.id]; SEED = 401;
     // pabellón dorado a la orilla del estanque, con su reflejo
-    const tg = S.templeObj; tg.children.slice().forEach((c, k) => { if (k === 0 || k > 2) tg.remove(c); }); tg.children[1].position.y = -2 * (0 - w.ponds[0].lvl);
-    placeTemple(S, w, -5, -18.4, 0, .05);
-    const base = new TH.Mesh(new TH.BoxGeometry(5.2, .5, 3.8), MS(0x8d8a80, { flatShading: true })); base.position.set(-5, -.2, -18.4); base.castShadow = base.receiveShadow = true; s.add(base); tg.scale.setScalar(1.15);
+    swapTemple(S, kinkakuModel(), -.72); placeTemple(S, w, -5, -18.4, 0, .05); S.templeObj.scale.setScalar(1.05);
+    life(st, S, w, { gcols: [0x5cb83a, 0x6fc844, 0x4ea52c, 0x8acb4a, 0xb9c24a], fcols: [0xffffff, 0xffd23a, 0xff8ab0, 0xff6a3a] }); extras(st, S, w, { deer: [[-23, -1, 1.2], [23.5, -5, -2], [12, 10.5, 2.6]], npc: [['monk', -9, -17, .4], ['v', 4, -11, 2.4], ['v', 14, 8, -1], ['v', -14, 13.5, 2]], heron: [[5, -4.5, 1]] });
     const R = Merge();
     // islas de pinos en el estanque (como en el jardín real)
     [[4, -3, 1.2], [-1, 1.2, .9], [6, 1.8, .7]].forEach(([x, z, r]) => { R.add('ico1', x, -.45, z, r * 2.2, .9, r * 1.8, 0x8a8f8c); R.add('cyl', x, -.05, z, r * 1.9, .18, r * 1.5, 0x4f9a3a); const p = pine2(r * .9); p.position.set(x, .05, z); s.add(p); });
@@ -230,7 +285,7 @@ G.FZ_SCENE.kinkakuji = {
     // pabellón de té Sekka-tei en la colina
     const tea = P().hall(2.4, 1.6, 0x7a4a2a, 0x5a4a3a); tea.scale.setScalar(.7); tea.position.set(-23.6, H(w, -23.6, 3), 3); tea.rotation.y = Math.PI / 2; s.add(tea);
     // montañas de Kioto al fondo
-    [[-30, -95, 40, 0x3e7d3a], [20, -100, 34, 0x4a8a44], [55, -85, 26, 0x5a9a50], [-65, -80, 24, 0x5a9a50]].forEach(([x, z, r, c]) => { const h = new TH.Mesh(new TH.SphereGeometry(r, 24, 12), MS(c, { roughness: 1, flatShading: true })); h.scale.y = .45; h.position.set(x, -6, z); s.add(h); });
+    mountains(s, [0x5f8f6a, 0x7fa4a0, 0x9fb8c0]);
   },
   event: async (i, A, n) => { const S = A.S, p = S.pl[i];
     const w = W.kinkakuji; if (n.ev !== 'dragon') { // la carpa dorada te cruza el estanque hasta el pabellón
@@ -253,7 +308,7 @@ Object.assign(G.FZ_BOARDS.find(b => b.id === 'kinkakuji') || {}, {
 const TIDE = { low: -.78, high: -.1 };
 const ginkakuji = () => { const g = graph(); SEED = 53;
   const sand = blob(11.5, 6, 6.2, 4.2, .08, 1), moss = blob(-15, 1, 7, 10, .15, 2);
-  const w = { path: 'tobi', grass: 0x56b04a, rock: 0x8f8c84, bed: 0x3a5a4a, water: '#2e8fbf', wall: 0x7d7a72,
+  const w = { path: 'tobi', mood: { sky: ['#6fa6d8', '#cde0ee', '#f8ecdc'], sun: 0xfff0d6, sunI: 2.2, hemi: ['#e6f2ff', '#56664a'], hemiI: 1.25, fill: 0xa8c8ff, fillI: .55, fog: ['#dde8ee', 40, 130], exp: 1.06, glow: [.3, .58], sunPos: [-14, 22, 10], cloud: 'rgba(255,255,255,.7)' }, wcol: { deep: 0x08304a, shallow: 0x177a80, sky: 0xb8d0dc }, grass: 0x56b04a, rock: 0x8f8c84, bed: 0x3a5a4a, water: '#2e8fbf', wall: 0x7d7a72,
     island: blob(0, 0, 27, 20.5, .07, 2.1),
     terr: [{ b: blob(14, -12.5, 8.5, 5.8, .1, 3), h: 2.6 }, { b: blob(17.5, -16, 4.6, 3.4, .1, 1), h: 5.2 }, { b: blob(-22, -12, 3.5, 3.5, .12, 2), h: 1.4 }],
     ponds: [{ b: blob(-3, -2, 9.5, 6.2, .12, .8), bed: -1.35, lvl: TIDE.high }],
@@ -280,12 +335,13 @@ const ginkakuji = () => { const g = graph(); SEED = 53;
   return finalize('ginkakuji', g, w, { start: L[0], shrine: sh }); };
 
 G.FZ_SCENE.ginkakuji = {
-  ground: buildGround,
+  ground: buildGround, leaves: [0x9ccf5a, 0xe8532a, 0xf0c23a, 0x7cc243],
   tide: (S, low) => { const wm = S.waters && S.waters[0]; if (!wm) return; const y0 = wm.position.y, y1 = low ? TIDE.low : TIDE.high; S.st.tween(1600, (k) => { wm.position.y = lerp(y0, y1, k); if (S.lily) S.lily.position.y = wm.position.y; });
     S.nodes.forEach((n, i) => { if (n.sea && S.tiles[i]) S.tiles[i].g.visible = true; }); if (S.gates) S.gates.forEach(gt => S.st.tween(1200, (k) => { gt.rotation.y = lerp(gt.rotation.y, low ? gt.userData.open : 0, k); })); },
   decor: (st, S, B) => { const TH = T(), s = st.s, w = W[B.id]; SEED = 501;
     // pabellón plateado (Kannon-den) al fondo, con su reflejo
-    const tg = S.templeObj; tg.children.slice().forEach((c, k) => { if (k > 0) tg.remove(c); }); tg.scale.setScalar(1.25); placeTemple(S, w, -5.5, -18.6, 0, .02);
+    swapTemple(S, ginkakuModel()); placeTemple(S, w, -5.5, -18.6, 0, .02); S.templeObj.scale.setScalar(1.1);
+    life(st, S, w, { gtest: (x, z) => bD(w.sand, x, z) < -.6, gcols: [0x4f9e34, 0x5cae3a, 0x3f8a2a, 0x6fb844], fcols: [0xffffff, 0xf2f2ff, 0xffd6e8, 0xb98aff], birds: 5 }); extras(st, S, w, { deer: [[-19, 6, 1.4], [20, -3, -2.2]], npc: [['monk', 6.5, 1.5, 1.2], ['v', -9, -16.5, .3], ['v', 17, 12.8, -2.4], ['monk', -19, -2, 1.6]], heron: [[-7.5, 1.5, 2], [1.5, -5.5, -1]] });
     const R = Merge();
     // mar de arena plateada: bordes de piedra y el cono de la luna (Kōgetsudai)
     for (let k = 0; k < 64; k++) { const a = k / 64 * 6.28, r = bR(w.sand, a); const x = w.sand.cx + Math.cos(a) * w.sand.rx * r, z = w.sand.cz + Math.sin(a) * w.sand.rz * r; if (clear(w, S.nodes, x, z, 1.4, 1)) R.add('box', x, .05, z, .5, .14, .28, pick([0x8f9496, 0xa4a8a9]), -a); }
@@ -311,7 +367,7 @@ G.FZ_SCENE.ginkakuji = {
     S.gates = []; const ga = S.nodes.find(n => n.tide); if (ga) [-1, 1].forEach(sd => { const gt = new TH.Group(); const door = new TH.Mesh(new TH.BoxGeometry(1, 1.3, .12), MS(0x6b4423)); door.position.x = sd * .5; gt.add(door); const cap = new TH.Mesh(new TH.BoxGeometry(1.1, .12, .2), MS(0x3a2a1a)); cap.position.set(sd * .5, .7, 0); gt.add(cap); gt.position.set(ga.x - sd * 1.1, ga.y + .65, ga.z - 1.3); gt.userData.open = sd * 1.4; shadowAll(gt); s.add(gt); S.gates.push(gt); });
     // monte Daimonji al fondo, con el gran 大
     const mt = new TH.Mesh(new TH.ConeGeometry(34, 22, 9), MS(0x4f7d4a, { flatShading: true, roughness: 1 })); mt.position.set(-10, 6, -95); s.add(mt); const dai = new TH.Mesh(new TH.PlaneGeometry(14, 14), new TH.MeshBasicMaterial({ map: (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g2 = cv.getContext('2d'); g2.fillStyle = '#e9e2cc'; g2.font = 'bold 110px serif'; g2.textAlign = 'center'; g2.fillText('大', 64, 108); return new TH.CanvasTexture(cv); })(), transparent: true })); dai.position.set(-10, 10, -86); dai.rotation.x = -.25; s.add(dai);
-    [[35, -90, 28], [-55, -75, 22]].forEach(([x, z, r]) => { const h = new TH.Mesh(new TH.SphereGeometry(r, 20, 10), MS(0x5a8a50, { roughness: 1, flatShading: true })); h.scale.y = .45; h.position.set(x, -5, z); s.add(h); });
+    mountains(s, [0x6f9a7a, 0x8fb0b0, 0xa8c0c8], -125); [[35, -90, 28], [-55, -75, 22]].slice(0, 0).forEach(([x, z, r]) => { const h = new TH.Mesh(new TH.SphereGeometry(r, 20, 10), MS(0x5a8a50, { roughness: 1, flatShading: true })); h.scale.y = .45; h.position.set(x, -5, z); s.add(h); });
   },
   event: async (i, A, n) => { const S = A.S, w = W.ginkakuji;
     if (n.ev === 'moon') { await A.banner('🌕 <b>¡Mirador de la Luna!</b><small>El cono de arena brilla: +5 fichas para ti y +5 para quien va último</small>', 2200, 'gold'); const c = S.moonCone; if (c) { c.material.emissive = new (T().Color)(0xfff1b0); S.st.tween(1500, (k) => { c.material.emissiveIntensity = Math.sin(k * Math.PI) * .9; }); S.st.burst(c.position.clone().setY(2), ['#fff6c8', '#ffffff'], 40, { spd: 4 }); }
@@ -332,7 +388,7 @@ const _tide0 = G.FZ_TIDE; G.FZ_TIDE = (S, low) => { const X = G.FZ_SCENE[G.FZ_BO
 // =====================================================================
 const yasaka = () => { const g = graph(); SEED = 67; const CX = 2, CZ = -9, RX = 17, RZ = 10.5, pt = (th, r) => [CX + Math.cos(th * Math.PI / 180) * r * RX, CZ + Math.sin(th * Math.PI / 180) * r * RZ];
   const lv = [2.4, 4.8, 7.2, 9.6], tb = (f, ph) => blob(CX, CZ - (1 - f) * 1.2, RX * f, RZ * f, .07, ph);
-  const w = { path: 'adoquin', grass: 0x62b043, rock: 0x9a7c62, bed: 0x3a6a6a, water: '#2a9ad0', wall: 0x6e5a4a,
+  const w = { path: 'adoquin', rockC: [0xb7875f, 0xa5764f, 0xc49a72], mood: { sky: ['#30468f', '#e98a72', '#ffcf8a'], sun: 0xffb478, sunI: 2.8, hemi: ['#ffd8c4', '#6a5a7a'], hemiI: 1.35, fill: 0x8a9cff, fillI: .7, fog: ['#f0b48e', 60, 170], exp: 1.22, glow: [.5, .6], sunPos: [-6, 14, -22], sunGlow: 'rgba(255,214,150,1)', cloud: 'rgba(255,200,170,.55)', grade: 'linear-gradient(180deg, rgba(255,150,90,.10), rgba(80,40,120,.10))' }, wcol: { deep: 0x0c2a5a, shallow: 0x1a7090, sky: 0xe8a888 }, grass: 0x62b043, rock: 0x9a7c62, bed: 0x3a6a6a, water: '#2a9ad0', wall: 0x6e5a4a,
     island: blob(0, 0, 27.5, 21, .06, 3),
     terr: [{ b: tb(1, 1), h: lv[0], e: .45 }, { b: tb(.72, 2), h: lv[1], e: .45 }, { b: tb(.46, 3), h: lv[2], e: .45 }, { b: tb(.25, 4), h: lv[3], e: .4 }],
     ponds: [{ b: blob(-15, 4.5, 3.6, 2.6, .12, 1), bed: -1.1, lvl: -.3 }],
@@ -363,16 +419,24 @@ const yasaka = () => { const g = graph(); SEED = 67; const CX = 2, CZ = -9, RX =
   return finalize('yasaka', g, w, { start: L[0], shrine: top }); };
 const chochin2 = (s = 1) => { const TH = T(), g = new TH.Group(); const b = new TH.Mesh(new TH.SphereGeometry(.3 * s, 12, 10), MS(0xe8392a, { emissive: 0xff5a2a, emissiveIntensity: .5 })); b.scale.y = 1.3; g.add(b); [-.38, .38].forEach(y => { const c = new TH.Mesh(new TH.CylinderGeometry(.18 * s, .18 * s, .06 * s, 10), MS(0x222222)); c.position.y = y * s; g.add(c); }); return g; };
 G.FZ_SCENE.yasaka = {
-  ground: buildGround,
+  ground: buildGround, leaves: [0xffc4d6, 0xffb0c8, 0xffe0ea, 0xff9ab8],
   decor: (st, S, B) => { const TH = T(), s = st.s, w = W[B.id]; SEED = 601;
+    life(st, S, w, { gcols: [0x5aae3a, 0x6abc44, 0x4a9a2e, 0x8ac04a], fcols: [0xffffff, 0xff8ab0, 0xffb7d0, 0xffd23a], birds: 6, birdCol: 0x3a2a3a }); extras(st, S, w, { npc: [['v', 8, 13, -2], ['v', -12, 14.5, 2.6], ['monk', 6, -7.5, -.8], ['v', -2, -20.5, 0]] });
+    G.FZ_FX && G.FZ_FX.fireflies(st, 90, [-24, 24, -20, 18], .6, 4.5, 0xffd88a);
     // la gran cabeza de león en la cima (sin la base vieja)
     const ix = s.children.indexOf(S.monk), old = s.children[ix - 1]; if (old && old !== S.templeObj && old.geometry && old.geometry.type === 'CylinderGeometry') s.remove(old);
     const tg = S.templeObj; tg.scale.setScalar(.62); placeTemple(S, w, w.lion[0], w.lion[1], 0, w.lv[3] - .05); tg.children.forEach(c => { if (c.scale && c !== tg.children[0]) c.visible = false; });
     const R = Merge();
     // túnel de torii sobre la gran escalinata
-    const N = S.nodes; const bt = w.torii; for (let k = 0; k < bt.length; k++) { const a = N[bt[k]], b2 = N[a.nx[0]]; const Le = Math.hypot(b2.x - a.x, b2.z - a.z); for (let d = 1.3; d < Le - 1.25; d += .85) { const q = d / Le, x = lerp(a.x, b2.x, q), z = lerp(a.z, b2.z, q), y = lerp(a.y, b2.y, q); const t = P().torii(.82, 0xe8402a); t.position.set(x, y, z); t.rotation.y = Math.atan2(b2.x - a.x, b2.z - a.z); s.add(t); } }
-    // linternas rojas colgadas a lo largo del camino
-    N.forEach((n, i) => { if (i % 3 || n.k === 'shrine') return; const l = chochin2(1); const m = N[n.nx[0]]; const dx = m.x - n.x, dz = m.z - n.z, Lh = Math.hypot(dx, dz) || 1; l.position.set(n.x - dz / Lh * 1.5, n.y + 1.9, n.z + dx / Lh * 1.5); s.add(l); const pole = new TH.Mesh(new TH.CylinderGeometry(.05, .05, 2.2, 5), MS(0x3a2a1a)); pole.position.set(l.position.x, n.y + 1.1, l.position.z); s.add(pole); const ph = i; st.upd.push((t) => { l.rotation.z = Math.sin(t * 1.6 + ph) * .08; }); });
+    const N = S.nodes, TM = Merge(), LM = Merge(), PM2 = Merge(); const bt = w.torii; for (let k = 0; k < bt.length; k++) { const a = N[bt[k]], b2 = N[a.nx[0]]; const Le = Math.hypot(b2.x - a.x, b2.z - a.z), ry = Math.atan2(b2.x - a.x, b2.z - a.z), cx = Math.cos(ry), sx = -Math.sin(ry);
+      for (let d = 1.3; d < Le - 1.25; d += .85) { const q = d / Le, x = lerp(a.x, b2.x, q), z = lerp(a.z, b2.z, q), y = lerp(a.y, b2.y, q), sc = .82;
+        [-1, 1].forEach(sd => TM.add('cyl', x + cx * sd * 1.05 * sc, y + 1.3 * sc, z + sx * sd * 1.05 * sc, .3 * sc, 2.6 * sc, .3 * sc, 0xe8402a, ry)); TM.add('box', x, y + 2.7 * sc, z, 3 * sc, .22 * sc, .3 * sc, 0x1d1712, ry); TM.add('box', x, y + 2.2 * sc, z, 2.6 * sc, .16 * sc, .22 * sc, 0xe8402a, ry); } }
+    // linternas rojas a lo largo del camino (brillan al atardecer)
+    N.forEach((n, i) => { if (i % 3 || n.k === 'shrine') return; const m = N[n.nx[0]]; const dx = m.x - n.x, dz = m.z - n.z, Lh = Math.hypot(dx, dz) || 1, x = n.x - dz / Lh * 1.5, z = n.z + dx / Lh * 1.5;
+      PM2.add('cyl6', x, n.y + 1.1, z, .1, 2.2, .1, 0x3a2a1a); LM.add('sph', x, n.y + 1.9, z, .6, .78, .6, 0xff6a3a); [-.23, .23].forEach(dy => PM2.add('cyl', x, n.y + 1.9 + dy, z, .36, .06, .36, 0x222222));
+      const gl = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffa060, transparent: true, depthWrite: false, blending: TH.AdditiveBlending, opacity: .55 })); gl.scale.set(2.2, 2.2, 1); gl.position.set(x, n.y + 1.9, z); s.add(gl); });
+    s.add(TM.mesh({ flatShading: false, roughness: .5 })); s.add(PM2.mesh()); s.add(LM.mesh({ flatShading: false, emissive: 0xff5a20, emissiveIntensity: .9, roughness: .5, cast: false }));
+
     // rocas, pasto, arbustos
     scatter(st, S, w, (x, z) => { rocks(R, x, H(w, x, z), z, sR(.6, 1.2), 0x8a7a6a); return 1; }, 34, [-26, 26, -20, 20], { tr: 5 });
     scatter(st, S, w, (x, z) => { tufts(R, x, H(w, x, z), z, 0x56a83a); return 1; }, 140, [-26, 26, -20, 20], { rn: 1.4, re: 1.1, tr: 4 });
@@ -401,5 +465,5 @@ Object.assign(G.FZ_BOARDS.find(b => b.id === 'yasaka') || {}, {
 // cambiar los tableros 4 a 6 (los de los otros templos no se tocan)
 const LAY = { kinkakuji, ginkakuji, yasaka };
 G.FZ_BOARDS.forEach((B, k) => { if (LAY[B.id]) G.FZ_LAYOUT[k] = LAY[B.id]; });
-G.FZ_W = W; G.FZ_H = H;
+G.FZ_W = W; G.FZ_H = H; G.FZ_MERGE = Merge;
 })();
