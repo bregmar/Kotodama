@@ -49,7 +49,7 @@ if (SP) {
   };
   const _hit = SP.hitMon; SP.hitMon = function (i, crit) { const m = this.mons[i]; if (m) m.hitK = crit ? 1.4 : 1; return _hit.call(this, i, crit); };
   const _lunge = SP.lunge; SP.lunge = function (i) { sfx.whoosh(); return _lunge.call(this, i); };
-  const _faint = SP.faint; SP.faint = function (i) { setTimeout(() => sfx.crowd(i ? 1 : -1), 500); return _faint.call(this, i); };
+  const _faint = SP.faint; SP.faint = function (i) { setTimeout(() => sfx.crowd(i ? 1 : -1), 500); { const bt = document.querySelector('.ar-bt'); if (bt) { const k = document.createElement('div'); k.className = 'ar-ko'; k.textContent = 'K.O.'; bt.appendChild(k); setTimeout(() => k.remove(), 1600); } } return _faint.call(this, i); };
   const _cheer = SP.cheer; SP.cheer = function (i) { sfx.applause(); return _cheer.call(this, i); };
   const _miss = SP.miss; SP.miss = function (i) { sfx.dodge(); return _miss.call(this, i); };
   const _buff = SP.buff; SP.buff = function (...a) { sfx.powerUp(); return _buff.call(this, ...a); };
@@ -92,7 +92,11 @@ const sfx = A.sfx2 = {
     else if (id === 'luna') [0, 5, 9].forEach((s, k) => osc(a, 440 * Math.pow(2, s / 12), 0, k * .2, 1.2, 'sine', .05));
     else if (id === 'primavera') [0, 4, 7, 11, 14].forEach((s, k) => osc(a, 660 * Math.pow(2, s / 12), 0, k * .1, .3, 'triangle', .05)); }
 };
-A.sfxHit = (type, crit, eff, hits) => { const a = on(); if (!a) return; const f = HIT[type] || HIT.neutro, p = rnd(.88, 1.14);
+const flash = (cls, ms) => { const bt = document.querySelector('.ar-bt'); if (!bt) return; const f = document.createElement('div'); f.className = 'ar-flash ' + cls; bt.appendChild(f); setTimeout(() => f.remove(), ms); };
+A.hitFx = (type, crit, eff) => { const col = (A.TYPES[type] || {}).c || '#ffd45a'; const bt = document.querySelector('.ar-bt'); if (bt) bt.style.setProperty('--hit', col);
+  if (crit) { flash('crit', 520); bt && (bt.classList.remove('zoomhit'), void bt.offsetWidth, bt.classList.add('zoomhit')); }
+  else if (eff === 2) flash('super', 600); else flash('norm', 300); };
+A.sfxHit = (type, crit, eff, hits) => { A.hitFx(type, crit, eff); const a = on(); if (!a) return; const f = HIT[type] || HIT.neutro, p = rnd(.88, 1.14);
   const n = hits || 1; for (let k = 0; k < n; k++) f(a, p * (1 + k * .06), k * .11);
   if (crit) { osc(a, 1320 * p, 0, .02, .25, 'square', .05); osc(a, 1760 * p, 0, .06, .3, 'square', .04); osc(a, 60, 30, 0, .5, 'sine', .5); }
   if (eff === 2) [0, 4, 7].forEach((s, k) => osc(a, 523 * Math.pow(2, s / 12) * p, 0, .15 + k * .05, .15, 'triangle', .06));

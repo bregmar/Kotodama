@@ -707,10 +707,11 @@ const finishLesson = (P, les, r) => {
   }
   const nowMet = K.planMet(P, D);
   const ess = effective && !replay && K.essGain ? K.essGain(P, r.xp + (passed ? 15 : 0) + (stars === 3 ? 10 : 0)) : 0;
+  const chest = effective && !replay && K.rollChest ? K.rollChest(P, stars) : null;
   stamps.push(...K.checkAch(P));
   stamps.forEach(s => { s.date = K.today(); s.sub = LG(P).sub; P.stamps.push(s); });
   K.save(P.id);
-  renderResults(P, les, r, { stars, acc: firstAcc, passed, bonus, earned, effective, planJust: nowMet && !wasMet, streak, stamps, exam: n.kind === 'exam', talk: r.talk, nu0, ess, note, xpGot });
+  renderResults(P, les, r, { stars, acc: firstAcc, passed, bonus, earned, effective, planJust: nowMet && !wasMet, streak, stamps, exam: n.kind === 'exam', talk: r.talk, nu0, ess, note, xpGot, chest });
 };
 K._build = (P, i) => buildLesson(P, i); K._run = (P, les) => runSession(P, les, () => {});
 K._finish = (...a) => finishLesson(...a); K._tab = (t) => { tab = t; renderHome(); };
@@ -731,8 +732,9 @@ const renderResults = (P, les, r, o) => {
     ${r.speak.length ? `<div class="card" style="width:100%"><b>Pronunciación promedio: ${Math.round(r.speak.reduce((a, b) => a + b, 0) / r.speak.length)}%</b></div>` : ''}
     ${o.streak ? `<div class="card" style="width:100%;font-weight:800">${ic.flame.replace('<svg', '<svg width="28" height="28" style="vertical-align:middle"')} ¡Racha de ${P.streak.n} ${P.streak.n === 1 ? 'día' : 'días'}! Meta diaria cumplida.</div>` : ''}
     ${K.unlockCard ? K.unlockCard(P, o.nu0, o.ess) : ''}
+    ${K.chestCard ? K.chestCard(o.chest) : ''}
     <button class="btn wide" id="cont">Continuar</button></div>`;
-  K.animUnlock && K.animUnlock();
+  K.animUnlock && K.animUnlock(); K.chestWire && K.chestWire(o.chest, P);
   $$('.bigstars svg').forEach((s, k) => setTimeout(() => { s.classList.add('in'); if (k < o.stars) { sfx.combo(k * 4); const b = s.getBoundingClientRect(); K.burst(b.left + b.width / 2, b.top + b.height / 2, 12); } }, 400 + k * 350));
   if (o.passed) { setTimeout(() => sfx.levelup(), 200); K.petals(30); }
   const kx = $('#kx'); const total = r.xp + (o.passed ? 15 : 0); let v = 0; const st = setInterval(() => { v = Math.min(total, v + Math.ceil(total / 25)); kx.textContent = '+' + v; if (v >= total) clearInterval(st); }, 40);
@@ -1071,7 +1073,7 @@ const confirmBox = (title, text, yes, fn) => {
 K.load();
 try { sfx.on = localStorage.getItem('kotodama_snd') !== '0'; } catch (e) { }
 document.addEventListener('pointerdown', () => { try { const a = new (window.AudioContext || window.webkitAudioContext)(); a.close(); } catch (e) { } }, { once: true });
-K.VER = 63;
+K.VER = 64;
 for (const id of Object.keys(K.state.profiles || {})) if (K.applyResets(K.state.profiles[id])) { K.state.profiles[id].t = Date.now(); K.save(id); }
 K.state.current = '';
 renderWho();

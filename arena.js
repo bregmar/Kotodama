@@ -98,6 +98,7 @@ A.st = (P) => {
   return a;
 };
 const give = (P, sp, lv = 5) => { const a = A.st(P); const uid = 'c' + (++a.n) + Math.random().toString(36).slice(2, 5); a.coll[uid] = { sp, f: 0, lv, xp: 0, evo: 0, secret: null, ranks: {}, got: K.today(), gid: uid }; if (a.team.length < 5) a.team.push(uid); return uid; };
+A.giveBonus = (P, sp) => give(P, sp, 5 + Math.min(20, Object.keys(A.st(P).coll).length));
 const owns = (P, sp) => Object.values(A.st(P).coll).some(c => c.sp === sp);
 // países (unidades) completados del Camino: 1 criatura por país; después del Camino, 1 cada 3 lecciones infinitas
 A.unitsDone = (P) => Math.max(0, ...K.langsOf(P).map(l => A.unitsDone1({ lang: l, node: K.courseOf(P, l).node })));
@@ -125,7 +126,7 @@ const freeStamps = (P) => P.stamps.map((s, i) => ({ s, i })).filter(o => !o.s.us
 const syncNew = (P) => {
   const a = A.st(P), out = [];
   if (!Object.keys(a.coll).length) return out;
-  const ord = A.unlockOrderFor(P), allowed = Math.floor(A.pracLeft(P) / A.LPC); let have = ord.filter(x => owns(P, x.id)).length;
+  const ord = A.unlockOrderFor(P), allowed = Math.floor(A.pracLeft(P) / A.LPC) + (a.bonus || 0); let have = ord.filter(x => owns(P, x.id)).length;
   for (const x of ord) { if (have >= allowed) break; if (owns(P, x.id)) continue; out.push(give(P, x.id, 5 + Math.min(25, have))); have++; }
   const tb = (a.tower || {}).best || 0;
   A.SPECIES.filter(s => s.tower && tb >= s.tower && !owns(P, s.id)).forEach(s => out.push(give(P, s.id, s.tower === 10 ? 30 : 50)));
@@ -162,7 +163,7 @@ K.nextUnlock = (P) => {
 K.nextUnlock = (P) => {
   if (!Object.keys(A.st(P).coll).length) return null;
   const ord = A.unlockOrderFor(P), nx = ord.find(x => !owns(P, x.id)); if (!nx) return null;
-  const have = ord.filter(x => owns(P, x.id)).length, pr = A.pracLeft(P), need = A.LPC * (have + 1);
+  const have = ord.filter(x => owns(P, x.id)).length - (A.st(P).bonus || 0), pr = A.pracLeft(P), need = A.LPC * (have + 1);
   return { sp: nx.id, frac: Math.max(0, Math.min(1, 1 - (need - pr) / A.LPC)), left: Math.max(0, need - pr), label: nx.from || REGIONS[nx.zone] || '', kind: 'prac' };
 };
 K.unlockCard = (P, before, ess) => {

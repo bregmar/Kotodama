@@ -395,3 +395,31 @@ img.sil{filter:brightness(0) opacity(.55)!important}
 .wx-sismo::after{content:'';position:absolute;inset:0;background:linear-gradient(#fff0 60%,#8a5a2a33)}
 .wx-primavera i{position:absolute;top:-30px;font-style:normal;font-size:18px;animation:wxPetal linear infinite;opacity:.85}
 @keyframes wxPetal{to{transform:translate(-120px,110vh) rotate(540deg)}}
+.ar-flash{position:absolute;inset:0;pointer-events:none;z-index:25}
+.ar-flash.norm{background:radial-gradient(circle at 50% 45%,color-mix(in srgb,var(--hit) 35%,transparent),transparent 60%);animation:flA .3s ease-out forwards}
+.ar-flash.super{background:radial-gradient(circle at 50% 45%,color-mix(in srgb,var(--hit) 60%,transparent),transparent 70%);animation:flA .6s ease-out forwards}
+.ar-flash.crit{background:#fff;mix-blend-mode:screen;animation:flC .52s ease-out forwards}
+@keyframes flA{from{opacity:1}to{opacity:0}}
+@keyframes flC{0%{opacity:.95}15%{opacity:0}25%{opacity:.6;background:var(--hit)}100%{opacity:0}}
+.ar-bt.zoomhit .ar-3d{animation:zh .45s cubic-bezier(.2,1.6,.4,1)}
+@keyframes zh{30%{transform:scale(1.06) rotate(-.6deg)}60%{transform:scale(.99) rotate(.3deg)}}
+.ar-ko{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);z-index:26;font:900 96px/1 system-ui;color:#fff;-webkit-text-stroke:4px #c8102e;text-shadow:0 8px 0 #7a0a1c,0 0 40px #ff3b3b;pointer-events:none;animation:ko 1.6s cubic-bezier(.2,1.5,.4,1) forwards}
+@keyframes ko{0%{transform:translate(-50%,-50%) scale(3) rotate(-12deg);opacity:0}18%{transform:translate(-50%,-50%) scale(1) rotate(-6deg);opacity:1}80%{opacity:1}100%{transform:translate(-50%,-60%) scale(1.05) rotate(-6deg);opacity:0}}
+/* cofre sorpresa */
+.chest{position:relative;overflow:hidden;width:100%;display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,#3b1f6b,#6b3fd1);color:#fff;border-radius:20px;padding:12px 16px;cursor:pointer;box-shadow:0 6px 20px #6b3fd155;animation:chIn .6s cubic-bezier(.2,1.5,.4,1)}
+@keyframes chIn{from{transform:scale(.5);opacity:0}}
+.chest-box{position:relative;width:74px;height:64px;flex:none}
+.chest-body{position:absolute;left:4px;right:4px;bottom:0;height:38px;background:linear-gradient(#c8832e,#8a4e17);border-radius:6px 6px 10px 10px;border:3px solid #ffd45a}
+.chest-lid{position:absolute;left:2px;right:2px;top:6px;height:24px;background:linear-gradient(#e2a04a,#b06a22);border-radius:14px 14px 4px 4px;border:3px solid #ffd45a;transform-origin:50% 100%;transition:transform .4s cubic-bezier(.2,1.6,.4,1)}
+.chest-lock{position:absolute;left:50%;top:24px;transform:translateX(-50%);width:20px;height:20px;border-radius:6px;background:#ffd45a;color:#7a4a00;font:900 14px/20px system-ui;text-align:center}
+.chest-rays{position:absolute;left:50%;top:40%;width:160px;height:160px;margin:-80px;background:repeating-conic-gradient(#fff6 0 10deg,#fff0 10deg 30deg);border-radius:50%;opacity:0;transition:opacity .4s}
+.chest.open .chest-lid{transform:rotateX(70deg) translateY(-14px) rotate(-14deg)}
+.chest.open .chest-lock{opacity:0}
+.chest.open .chest-rays{opacity:1;animation:spinR 4s linear infinite}
+@keyframes spinR{to{transform:rotate(360deg)}}
+.chest.shake .chest-box{animation:chSh .14s linear infinite}
+@keyframes chSh{25%{transform:rotate(-6deg)}75%{transform:rotate(6deg)}}
+.chest-txt{display:flex;flex-direction:column;text-align:left}.chest-txt b{font-size:20px}.chest-txt small{opacity:.85}
+.chest-txt b.pop{animation:chPop .5s cubic-bezier(.2,1.8,.4,1)}
+@keyframes chPop{from{transform:scale(2);opacity:0}}
+.chest-egg{width:64px;height:64px;object-fit:contain;margin-top:4px;animation:chPop .6s .2s both}
