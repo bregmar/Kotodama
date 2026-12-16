@@ -268,4 +268,5 @@ MINI.toriicielo = { n: 'Nube Saltarina', e: '⛩️', d: 'Cada quien va en su nu
       fuji.position.set(0, 4, z - 150); gates.forEach(gt => { gt.t.visible = gt.s.z > z - 48 && gt.s.z < z + 3; }); cam(); tg.place(); return t >= D; });
     st._fzGo = false; off(); ck.rm(); await C.banner('⏱ ¡Aterrizamos!', 1000);
     const order = F.rankBy(n, i => P[i].pts); const w = P[order[0]]; act(w.mon, 'cheer', 3); st.confetti(w.g.position.clone().setY(w.y + 2), 60); C.sfx.fan(); await sleep(1500); tg.rm(); return order; } };
+G.FZM5 = { holdPads, pop, templeBack, stoneFloor };
 })();

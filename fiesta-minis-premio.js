@@ -37,7 +37,7 @@ const shrineBack = (sc, z0 = -7, opt = {}) => { const TH = T(), PT = G.FZ_PARTS;
   for (let k = 0; k < 6; k++) { const t = k % 3 === 2 ? PT.pine(1.4) : PT.tree(k % 2 === 0, rnd(1.2, 1.6)); t.position.set((k < 3 ? -1 : 1) * (5.5 + (k % 3) * 2.4), 0, z0 + rnd(-1.5, 1.5)); sc.add(t); }
   [-3.6, 3.6].forEach(x => { const l = PT.lanternStone(1.1); l.position.set(x, 0, z0 + 2.5); sc.add(l); });
   const path = mesh(new TH.PlaneGeometry(2.6, 30), Mt(0xcfc6b4, { roughness: 1 })); path.rotation.x = -Math.PI / 2; path.position.set(0, .01, z0 + 10); sc.add(path); };
-const scene = async (S0, sky, ground, back) => { const C = X(), F = Z(), st = S0.st, sc = st.newScene(...sky); st.setScene(sc); F.floor(sc, ground, 90); if (back !== false) shrineBack(sc, -7, back || {}); const mon = await C.makeMon(S0.pl[0].c, 1.35); sc.add(mon); return { sc, mon, C, F, TH: T(), st }; };
+const scene = async (S0, sky, ground, back) => { const C = X(), F = Z(), st = S0.st, sc = st.newScene(...sky); st.setScene(sc); F.floor(sc, ground, 90); if (back !== false) shrineBack(sc, -7, back || {}); st.look(new (T().Vector3)(0, 1.5, 0), 7, 2.5); st.camP.copy(st.camT); const mon = await C.makeMon(S0.pl[0].c, 1.35); sc.add(mon); return { sc, mon, C, F, TH: T(), st }; };
 // botones grandes en pantalla; devuelve {box, btns, off}
 const buttons = (labels, onTap, cls = '') => { const box = document.createElement('div'); box.className = 'fzp-box ' + cls;
   const btns = labels.map((l, k) => { const b = document.createElement('button'); b.innerHTML = l; b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); onTap(k, b); }); box.appendChild(b); return b; });
