@@ -514,3 +514,4 @@ body.pz-on .ar-ov{z-index:220}
 .fz-emb{width:clamp(84px,22vw,140px);right:-8px;bottom:-10px}
 .fz-emb b{display:block;writing-mode:vertical-rl;font-size:clamp(20px,5.2vw,34px);line-height:1.05;letter-spacing:2px}
 .fz-emb b{writing-mode:horizontal-tb;display:block;text-align:center;line-height:1.05;letter-spacing:0;white-space:normal;width:80%;word-break:break-all;font-size:var(--ks,34px)}
+.fz-pad.tap.fz-hold.on{transform:scale(.92);filter:brightness(1.25);box-shadow:0 3px 0 #0005}
