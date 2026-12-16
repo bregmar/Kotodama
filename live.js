@@ -5,13 +5,44 @@
   const L = K.live = {};
   const PFX = 'kotodama-sala-';
   const loadPeer = () => window.Peer ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'vendor/peerjs.min.js'; s.onload = res; s.onerror = () => rej({ code: 'nolib' }); document.head.appendChild(s); });
+  // relevo gratuito sin cuenta (Open Relay de Metered, clave compartida pública): sirve cuando los aparatos
+  // no logran verse directo (iPhone/iPad en el mismo wifi a veces no se encuentran)
+  const openRelay = async () => {
+    const user = (Math.floor(Date.now() / 1000) + 24 * 3600) + ':kotodama';
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode('openrelayprojectsecret'), { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
+    const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(user));
+    const credential = btoa(String.fromCharCode(...new Uint8Array(sig)));
+    const h = 'staticauth.openrelay.metered.ca';
+    return { urls: ['turn:' + h + ':80', 'turn:' + h + ':80?transport=tcp', 'turn:' + h + ':443', 'turns:' + h + ':443?transport=tcp'], username: user, credential };
+  };
   const iceServers = async () => {
     const st = K.state.settings || {}, list = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.relay.metered.ca:80' }];
     if (st.turnUser && st.turnPass) { const c = { username: st.turnUser, credential: st.turnPass };
       list.push(Object.assign({ urls: 'turn:global.relay.metered.ca:80' }, c), Object.assign({ urls: 'turn:global.relay.metered.ca:80?transport=tcp' }, c), Object.assign({ urls: 'turn:global.relay.metered.ca:443' }, c), Object.assign({ urls: 'turns:global.relay.metered.ca:443?transport=tcp' }, c)); }
+    else { try { list.push(await openRelay()); } catch (e) { } }
     return list;
   };
   L.relayReady = () => { const st = K.state.settings || {}; return !!(st.turnUser && st.turnPass); };
+  // el iPhone corta la conexión con el servidor de salas al cambiar de app o apagar la pantalla:
+  // la sala sigue "abierta" en pantalla pero ya nadie la encuentra. La volvemos a registrar sola.
+  const keepAlive = (peer) => {
+    const again = () => { if (peer.destroyed || !peer.disconnected) return; try { peer.reconnect(); } catch (e) { } };
+    peer.on('disconnected', () => setTimeout(again, 400));
+    // al volver de otra app la conexión puede quedar "medio muerta" sin avisar: se renueva a la fuerza
+    let hid = 0;
+    const vis = () => { if (peer.destroyed) { document.removeEventListener('visibilitychange', vis); window.removeEventListener('online', vis); return; }
+      if (document.hidden) { hid = Date.now(); return; }
+      if (hid && Date.now() - hid > 2000 && !peer.disconnected) { hid = 0; try { peer.disconnect(); } catch (e) { } setTimeout(again, 300); return; }
+      hid = 0; again(); };
+    document.addEventListener('visibilitychange', vis); window.addEventListener('online', vis);
+    const t = setInterval(() => { if (peer.destroyed) clearInterval(t); else if (!document.hidden) again(); }, 5000);
+  };
+  // al entrar: si la sala no aparece puede estar reconectándose; reintenta unos segundos
+  // si el servidor de códigos falla un momento (red, servidor ocupado) o la sala no aparece aún, reintenta solo
+  const SOFT = ['nosala', 'network', 'server-error', 'socket-error', 'socket-closed', 'red'];
+  const retry = async (fn) => { for (let i = 0; ; i++) { try { return await fn(); } catch (e) { if (!(e && SOFT.includes(e.code)) || i >= 4) throw e; await new Promise(r => setTimeout(r, 1500 + i * 1500)); } } };
+  // teclado del iPhone: sin autocorrector en la casilla del código
+  document.addEventListener('focusin', (e) => { const t = e.target; if (t && t.tagName === 'INPUT' && t.id === 'cd') { t.setAttribute('autocorrect', 'off'); t.setAttribute('autocapitalize', 'characters'); t.setAttribute('autocomplete', 'off'); t.spellcheck = false; } });
   L.newCode = () => Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random() * 24)]).join('');
   // enlace: send(obj), recv(tipo) → promesa del siguiente mensaje de ese tipo ({gone:true} si se corta), close()
   const link = (peer, conn, host) => {
@@ -30,13 +61,14 @@
     return k;
   };
   // crea una sala; onCode(código) en cuanto esté lista; resuelve con el enlace cuando alguien se une
-  L.host = async (onCode) => {
+  L.host = (onCode) => retry(() => host1(onCode));
+  const host1 = async (onCode) => {
     await loadPeer(); const cfg = Object.assign({ config: { iceServers: await iceServers() }, debug: 0 }, window.KOTO_PEER || {});
     for (let tries = 0; tries < 4; tries++) {
       const code = L.newCode();
       const r = await new Promise((res) => {
         const peer = new Peer(PFX + code, cfg); let ok = false;
-        peer.on('open', () => { ok = true; onCode && onCode(code, () => { try { peer.destroy(); } catch (e) { } }); });
+        peer.on('open', () => { if (ok) return; ok = true; keepAlive(peer); onCode && onCode(code, () => { try { peer.destroy(); } catch (e) { } }); });
         peer.on('connection', (conn) => conn.on('open', () => { const k = link(peer, conn, true); k.code = code; res(k); }));
         peer.on('error', (e) => { if (!ok) { try { peer.destroy(); } catch (x) { } res(e && e.type === 'unavailable-id' ? 'again' : { err: e && e.type || 'red' }); } });
       });
@@ -45,7 +77,8 @@
     throw { code: 'unavailable-id' };
   };
   // se une a la sala con ese código
-  L.join = async (code) => {
+  L.join = (code) => retry(() => join1(code));
+  const join1 = async (code) => {
     await loadPeer(); const cfg = Object.assign({ config: { iceServers: await iceServers() }, debug: 0 }, window.KOTO_PEER || {});
     code = String(code || '').toUpperCase().replace(/[^A-Z]/g, '');
     return await new Promise((res, rej) => {
@@ -56,7 +89,7 @@
       peer.on('error', (e) => fail(e && e.type === 'peer-unavailable' ? 'nosala' : (e && e.type) || 'red'));
     });
   };
-  L.errText = (e) => ({ nosala: 'No existe una sala con ese código. Revisa las letras.', timeout: 'No se pudo conectar. Si están en redes distintas, configura el relevo en Panel de padres.', conn: 'Se cortó la conexión.', nolib: 'No se pudo cargar la conexión en vivo. Revisa el internet.', network: 'Sin internet o red bloqueada.', 'server-error': 'El servidor de salas no responde. Intenta en un momento.' })[e && e.code] || 'No se pudo conectar. Intenta otra vez.';
+  L.errText = (e) => ({ nosala: 'No aparece una sala con ese código. Revisa las letras. Si quien la creó salió de la app, que vuelva a abrirla o cree otra.', timeout: 'No se pudo conectar. Si están en redes distintas, configura el relevo en Panel de padres.', conn: 'Los aparatos no lograron conectarse entre sí. Toquen Entrar otra vez; si sigue, revisen que todos tengan internet.', nolib: 'No se pudo cargar la conexión en vivo. Revisa el internet.', network: 'Sin internet o red bloqueada.', 'server-error': 'El servidor de salas no responde. Intenta en un momento.' })[e && e.code] || 'No se pudo conectar. Intenta otra vez.';
   // números al azar iguales en los dos aparatos (misma semilla)
   L.rng = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
@@ -69,19 +102,21 @@
     window.addEventListener('pagehide', () => { try { conn.send({ t: 'bye' }); } catch (e) { } });
     k.close = () => { try { conn.send({ t: 'bye' }); } catch (e) { } end(); try { conn.close(); } catch (e) { } }; return k; };
   // abre una mesa; onConn(enlace) por cada persona que entra. Resuelve con {code, close}
-  L.room = async (onConn) => {
+  L.room = (onConn) => retry(() => room1(onConn));
+  const room1 = async (onConn) => {
     await loadPeer(); const cfg = Object.assign({ config: { iceServers: await iceServers() }, debug: 0 }, window.KOTO_PEER || {});
     for (let tries = 0; tries < 4; tries++) {
       const code = L.newCode();
       const r = await new Promise((res) => { const peer = new Peer(MESA + code, cfg); let ok = false;
-        peer.on('open', () => { ok = true; res({ code, peer, close: () => { try { peer.destroy(); } catch (e) { } } }); });
+        peer.on('open', () => { if (ok) return; ok = true; keepAlive(peer); res({ code, peer, close: () => { try { peer.destroy(); } catch (e) { } } }); });
         peer.on('connection', (conn) => conn.on('open', () => onConn(wrap(conn))));
         peer.on('error', (e) => { if (!ok) { try { peer.destroy(); } catch (x) { } res(e && e.type === 'unavailable-id' ? 'again' : { err: e && e.type || 'red' }); } }); });
       if (r !== 'again') { if (r.err) throw { code: r.err }; return r; }
     }
     throw { code: 'unavailable-id' };
   };
-  L.enter = async (code) => {
+  L.enter = (code) => retry(() => enter1(code));
+  const enter1 = async (code) => {
     await loadPeer(); const cfg = Object.assign({ config: { iceServers: await iceServers() }, debug: 0 }, window.KOTO_PEER || {});
     code = String(code || '').toUpperCase().replace(/[^A-Z]/g, '');
     return await new Promise((res, rej) => { const peer = new Peer(cfg); let done = false;
