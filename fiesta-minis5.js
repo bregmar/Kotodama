@@ -17,7 +17,7 @@ const holdPads = (players, onInput, label = '¡MANTÉN!') => {
     el.innerHTML = `<b>${label}</b><img src="${(C.img || C.AR().img)(players[i].c)}" alt="">`; box.appendChild(el);
     const on = (e) => { e.preventDefault(); if (down[i]) return; down[i] = true; el.classList.add('on'); onInput(i, true); };
     const offF = (e) => { if (!down[i]) return; down[i] = false; el.classList.remove('on'); onInput(i, false); };
-    el.addEventListener('pointerdown', (e) => { el.setPointerCapture && el.setPointerCapture(e.pointerId); on(e); }); el.addEventListener('pointerup', offF); el.addEventListener('pointercancel', offF); el.addEventListener('lostpointercapture', offF); });
+    el.addEventListener('pointerdown', (e) => { try { el.setPointerCapture(e.pointerId); } catch (_) { } on(e); }); el.addEventListener('pointerup', offF); el.addEventListener('pointercancel', offF); el.addEventListener('lostpointercapture', offF); });
   const km = { ' ': 0, Enter: 1 }; const kd = (e) => { const k = km[e.key]; if (k == null || hs[k] == null || e.repeat) return; const i = hs[k]; if (e.type === 'keydown' && !down[i]) { down[i] = true; onInput(i, true); } else if (e.type === 'keyup' && down[i]) { down[i] = false; onInput(i, false); } };
   addEventListener('keydown', kd); addEventListener('keyup', kd); $ov().appendChild(box);
   return () => { box.remove(); removeEventListener('keydown', kd); removeEventListener('keyup', kd); };
@@ -191,7 +191,7 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', d: 'Pide un deseo y pinta con 
     const score = (p) => { const d = p.ig.getImageData(0, 0, 320, 320).data, c = 160, R = 128; let inI = 0, inT = 0, out = 0; for (let y = 0; y < 320; y += 2) for (let x = 0; x < 320; x += 2) { const a = d[(y * 320 + x) * 4 + 3] > 60, r = Math.hypot(x + .5 - c, y + .5 - c); if (r <= R) { inT++; if (a) inI++; } else if (r > R + 6 && a) out++; } const fill = inI / inT, spill = out / inT; return { fill, spill, s: Math.max(0, Math.round(100 * fill - 160 * spill)) }; };
     const stroke = (p, x0, y0, x1, y1) => { const k = 128 / p.R, g = p.ig; g.lineCap = 'round'; g.lineWidth = p.brush * k * 2; g.strokeStyle = '#111'; g.beginPath(); g.moveTo(160 + (x0 - p.cx) * k, 160 + (y0 - p.cy) * k); g.lineTo(160 + (x1 - p.cx) * k, 160 + (y1 - p.cy) * k); g.stroke(); p.dirty = true; };
     let live = false;
-    P.forEach((p) => { if (p.cpu) return; let last = null; p.el.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!live) return; p.el.setPointerCapture(e.pointerId); const r = p.el.getBoundingClientRect(); last = [e.clientX - r.left, e.clientY - r.top]; stroke(p, ...last, ...last); });
+    P.forEach((p) => { if (p.cpu) return; let last = null; p.el.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!live) return; try { p.el.setPointerCapture(e.pointerId); } catch (_) { }; const r = p.el.getBoundingClientRect(); last = [e.clientX - r.left, e.clientY - r.top]; stroke(p, ...last, ...last); });
       p.el.addEventListener('pointermove', (e) => { if (!last || !live) return; const r = p.el.getBoundingClientRect(), q = [e.clientX - r.left, e.clientY - r.top]; stroke(p, ...last, ...q); last = q; if (Math.random() < .15) C.tone(rnd(1800, 2400), 0, .03, 'sine', .01); });
       const up = () => { last = null; }; p.el.addEventListener('pointerup', up); p.el.addEventListener('pointercancel', up); });
     // la compu pinta en espiral con algo de temblor

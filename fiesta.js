@@ -159,7 +159,7 @@ class Stage {
     if (TH.ACESFilmicToneMapping) { this.r.toneMapping = TH.ACESFilmicToneMapping; this.r.toneMappingExposure = 1.05; }
     host.appendChild(this.r.domElement); this.r.domElement.className = 'fz-cv';
     { const el = this.r.domElement, pts = new Map(); let pd = 0; el.style.touchAction = 'none';
-      el.addEventListener('pointerdown', (e) => { if (!this.orbOn) return; pts.set(e.pointerId, [e.clientX, e.clientY]); el.setPointerCapture(e.pointerId); if (pts.size === 2) { const [a, b] = [...pts.values()]; pd = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
+      el.addEventListener('pointerdown', (e) => { if (!this.orbOn) return; pts.set(e.pointerId, [e.clientX, e.clientY]); try { el.setPointerCapture(e.pointerId); } catch (_) { } if (pts.size === 2) { const [a, b] = [...pts.values()]; pd = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
       el.addEventListener('pointermove', (e) => { if (!this.orbOn || !pts.has(e.pointerId)) return; const p0 = pts.get(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
         if (pts.size === 1) this.orbit(-(e.clientX - p0[0]) * .008, 1, (e.clientY - p0[1]) * .004); else { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pd) this.orbit(0, pd / d); pd = d; } this.onOrbit && this.onOrbit(); });
       const up = (e) => { pts.delete(e.pointerId); pd = 0; }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
@@ -408,7 +408,7 @@ const choose = async (i, at) => {
   const p = S.pl[i], opts = nexts(at).map(b => { const m = S.nodes[b]; const blocked = (m.tide && !S.tideLow) || (!S.rev && m.cost && p.f < m.cost); return { b, m, blocked, d: distTo(b, S.shrineAt) }; });
   if (opts.length === 1) return opts[0].b; const ok = opts.filter(o => !o.blocked); if (ok.length === 1) return ok[0].b;
   if (!human(i)) { const want = p.f >= sello() && !S.rev ? ok.sort((a, b) => a.d - b.d)[0] : ok[ri(ok.length)]; if (want !== opts[0]) p.sx.short++; if (want.m.cost && !S.rev) addF(i, -want.m.cost); return want.b; }
-  const TH = T(), marks = [], LC = ['#ffd21a', '#3dd6ff', '#ff6bd5'], LL = ['A', 'B', 'C'];
+  const TH = T(), n = S.pts[at], marks = [], LC = ['#ffd21a', '#3dd6ff', '#ff6bd5'], LL = ['A', 'B', 'C'];
   opts.forEach((o, k) => { let c = o.b; for (let s2 = 0; s2 < 5 && c != null; s2++) { const q = S.pts[c]; const m = new TH.Mesh(new TH.RingGeometry(.95, 1.25, 32), new TH.MeshBasicMaterial({ color: o.blocked ? 0x888888 : LC[k], transparent: true, opacity: .95 - s2 * .14, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(q.x, .45 + tileY(c), q.z); S.st.s.add(m); marks.push(m);
       if (s2 === 0) { const sp = emojiSprite(o.blocked ? '🚫' : LL[k], 2, o.blocked ? '#888' : LC[k]); sp.position.set(q.x, 2.6, q.z); S.st.s.add(sp); marks.push(sp); const ar = new TH.Mesh(new TH.ConeGeometry(.45, 1, 4), new TH.MeshBasicMaterial({ color: LC[k] })); const a = Math.atan2(q.x - n.x, q.z - n.z); ar.rotation.order = 'YXZ'; ar.rotation.set(Math.PI / 2, a, 0); ar.position.set((q.x + n.x) / 2, 1, (q.z + n.z) / 2); S.st.s.add(ar); marks.push(ar); }
       c = S.nodes[c].nx[0]; } });
@@ -626,7 +626,7 @@ const pads = (players, kind, onInput) => {
   hs.forEach((i, k) => { const [x, y] = cs[k]; const el = document.createElement('div'); el.className = `fz-pad ${kind} ${x} ${y}`; el.style.setProperty('--c', COLS[i]);
     el.innerHTML = kind === 'stick' ? `<div class="knob"><img src="${img(players[i].c)}" alt=""></div>` : `<b>¡TOCA!</b><img src="${img(players[i].c)}" alt="">`; box.appendChild(el);
     if (kind === 'stick') { let id = null, c0 = null; const R = 46; const knob = $('.knob', el);
-      el.addEventListener('pointerdown', (e) => { id = e.pointerId; el.setPointerCapture(id); const r = el.getBoundingClientRect(); c0 = [r.left + r.width / 2, r.top + r.height / 2]; mv(e); });
+      el.addEventListener('pointerdown', (e) => { id = e.pointerId; try { el.setPointerCapture(id); } catch (_) { } const r = el.getBoundingClientRect(); c0 = [r.left + r.width / 2, r.top + r.height / 2]; mv(e); });
       const mv = (e) => { if (e.pointerId !== id) return; let dx = e.clientX - c0[0], dy = e.clientY - c0[1]; const l = Math.hypot(dx, dy); if (l > R) { dx *= R / l; dy *= R / l; } knob.style.transform = `translate(${dx}px,${dy}px)`; onInput(i, dx / R, dy / R); };
       el.addEventListener('pointermove', mv); const up = (e) => { if (e.pointerId !== id) return; id = null; knob.style.transform = ''; onInput(i, 0, 0); }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
     } else el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); onInput(i); });
@@ -769,7 +769,7 @@ const csStage = (host) => {
   const root = new TH.Group(); s.add(root); let cur = null, spin = 0, t0 = performance.now(), pop = 1, dead = false;
   let lw = 0, lh = 0; const size = () => { const w = host.clientWidth || 300, h = host.clientHeight || 300; if (w === lw && h === lh) return; lw = w; lh = h; r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
   const loop = () => { if (dead) return; requestAnimationFrame(loop); size(); const t = (performance.now() - t0) / 1000; tickU && tickU(); if (cur) { cur.rotation.y = (drag == null && Math.abs(vel) < .002 ? Math.sin(t * .6) * .35 : 0) + spin; spin *= .92; pop = Math.min(1, pop + .045); cur.scale.setScalar(eBack(pop)); } disc.rotation.y = t * .2; r.render(s, cam); };
-  let uy = 0, drag = null, vel = 0; const el = host; el.addEventListener('pointerdown', e => { drag = e.clientX; vel = 0; el.setPointerCapture && el.setPointerCapture(e.pointerId); });
+  let uy = 0, drag = null, vel = 0; const el = host; el.addEventListener('pointerdown', e => { drag = e.clientX; vel = 0; try { el.setPointerCapture(e.pointerId); } catch (_) { } });
   el.addEventListener('pointermove', e => { if (drag == null) return; const d = (e.clientX - drag) * .012; drag = e.clientX; uy += d; vel = d; });
   const up = () => { drag = null; }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
   root.onBeforeRender = () => {}; const tickU = () => { if (drag == null) { uy += vel; vel *= .94; } root.rotation.y = uy; };
