@@ -515,3 +515,6 @@ body.pz-on .ar-ov{z-index:220}
 .fz-emb b{display:block;writing-mode:vertical-rl;font-size:clamp(20px,5.2vw,34px);line-height:1.05;letter-spacing:2px}
 .fz-emb b{writing-mode:horizontal-tb;display:block;text-align:center;line-height:1.05;letter-spacing:0;white-space:normal;width:80%;word-break:break-all;font-size:var(--ks,34px)}
 .fz-pad.tap.fz-hold.on{transform:scale(.92);filter:brightness(1.25);box-shadow:0 3px 0 #0005}
+/* personaje propio apartado para su dueño */
+.fz-card.resv{filter:grayscale(.75) brightness(.92);}
+.fz-card .fz-own{position:absolute;left:50%;top:6px;transform:translateX(-50%);background:rgba(20,16,40,.82);color:#ffd21a;font:700 10px/1.2 inherit;padding:2px 6px;border-radius:8px;white-space:nowrap;max-width:94%;overflow:hidden;text-overflow:ellipsis;z-index:2}
