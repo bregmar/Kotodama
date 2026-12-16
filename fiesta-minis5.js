@@ -206,40 +206,40 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', d: 'Pide un deseo y pinta con 
     const order = F.rankBy(n, i => P[i].pts); P[order[0]].el.style.boxShadow = '0 0 0 6px #ffd23a, 0 6px 16px #0004'; P[order[0]].sc.textContent = '🏆 ' + P[order[0]].pts + ' pts'; C.sfx.fan(); await sleep(2200);
     box.remove(); return order; } };
 
-// ===================== 5) Mamemaki: ¡Oni fuera, suerte adentro! =====================
-MINI.mamemaki = { n: '¡Oni Fuera!', e: '👹', d: 'Es Setsubun: por las puertas del templo se asoman caras. Si sale un ogro 👹, ¡tócale para lanzarle frijoles! El más rápido gana 2 puntos y los demás que atinen, 1. Pero si sale Otafuku 😊, la cara de la buena suerte, ¡no le tires! Eso resta.', how: () => '👆 Toca solo al ogro',
+// ===================== 5) Omikuji: atrapa la gran suerte =====================
+MINI.omikuji = { n: '¡Gran Suerte!', e: '🎋', d: 'Por las puertas del templo salen papelitos de la fortuna (omikuji). Si sale 大吉, ¡la gran suerte!, tócalo rápido para atraparlo: el más rápido gana 2 puntos y los demás que atinen, 1. Pero si sale 凶, mala suerte, ¡no lo toques! Eso resta.', how: () => '👆 Toca solo el 大吉',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#9ad0ff', '#d6eeff', '#fff4e0'); st.setScene(sc); const n = S0.pl.length;
     stoneFloor(sc); templeBack(sc, -10);
     // fachada con 3 puertas corredizas
     const front = new TH.Group(); front.position.set(0, 0, -4.5); sc.add(front); front.add(mesh(new TH.BoxGeometry(11, 4.2, .4), Mt(0x8a2b1f), 0, 2.1, -.3)); front.add(mesh(new TH.BoxGeometry(12, .5, 1.6), Mt(0x2e3a3a), 0, 4.4, 0));
     const doors = [-3.4, 0, 3.4].map(x => { const fr = mesh(new TH.BoxGeometry(2.6, 3, .1), Mt(0x3b2a20), x, 1.6, -.05); front.add(fr); const L = mesh(new TH.BoxGeometry(1.25, 2.8, .12), Mt(0xf4ead2), x - .63, 1.6, .05), R = mesh(new TH.BoxGeometry(1.25, 2.8, .12), Mt(0xf4ead2), x + .63, 1.6, .05); front.add(L); front.add(R);
       const face = new TH.Group(); face.position.set(x, 1.7, -.02); front.add(face); return { x, L, R, face, open: 0 }; });
-    const mkFace = (oni) => { const g = new TH.Group(); if (oni) { g.add(mesh(new TH.SphereGeometry(.85, 20, 16), Mt(0xd8352a, { roughness: .5 }))); for (const s of [-1, 1]) { const h = mesh(new TH.ConeGeometry(.17, .55, 10), Mt(0xf3e2b0), s * .45, .82, 0); h.rotation.z = -s * .3; g.add(h); }
-        for (const s of [-1, 1]) { g.add(mesh(new TH.SphereGeometry(.17, 10, 8), Mt(0xffffff), s * .3, .18, .7)); g.add(mesh(new TH.SphereGeometry(.08, 8, 6), Mt(0x111111), s * .3, .18, .85)); const b = mesh(new TH.BoxGeometry(.38, .09, .06), Mt(0x222222), s * .3, .42, .74); b.rotation.z = s * .35; g.add(b); }
-        g.add(mesh(new TH.BoxGeometry(.6, .16, .1), Mt(0xffffff), 0, -.35, .78)); for (const s of [-1, 1]) g.add(mesh(new TH.ConeGeometry(.06, .2, 6), Mt(0xffffff), s * .22, -.2, .8)); const hair = mesh(new TH.SphereGeometry(.9, 16, 8, 0, Math.PI * 2, 0, 1.1), Mt(0x2b2b2b)); hair.position.y = .1; g.add(hair); }
-      else { g.add(mesh(new TH.SphereGeometry(.85, 20, 16), Mt(0xfff1e6, { roughness: .6 }))); for (const s of [-1, 1]) { g.add(mesh(new TH.SphereGeometry(.2, 12, 8), Mt(0xff9aa8), s * .45, -.15, .62)); const e = mesh(new TH.TorusGeometry(.12, .03, 6, 12, Math.PI), Mt(0x222222), s * .3, .18, .8); g.add(e); g.add(mesh(new TH.BoxGeometry(.22, .1, .05), Mt(0x222222), s * .26, .55, .76)); }
-        const m = mesh(new TH.TorusGeometry(.12, .035, 6, 12, Math.PI), Mt(0xc0392b), 0, -.25, .82); m.rotation.z = Math.PI; g.add(m); const hair = mesh(new TH.SphereGeometry(.9, 16, 8, 0, Math.PI * 2, 0, .9), Mt(0x1a1a1a)); hair.position.y = .2; g.add(hair); }
+    // papelito de omikuji: 大吉 (gran suerte) o 凶 (mala suerte)
+    const mkFace = (good) => { const TH = T(), C = X(), g = new TH.Group(); const t = C.canvasTex(256, 400, (c) => { c.fillStyle = good ? '#fffaf0' : '#d9d4cc'; c.fillRect(0, 0, 256, 400); c.lineWidth = 14; c.strokeStyle = good ? '#d7261e' : '#555'; c.strokeRect(10, 10, 236, 380);
+        c.fillStyle = good ? '#d7261e' : '#333'; c.font = '900 150px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; if (good) { c.fillText('大', 128, 120); c.fillText('吉', 128, 270); } else c.fillText('凶', 128, 190);
+        c.font = '900 34px system-ui'; c.fillText(good ? '¡Gran suerte!' : 'Mala suerte', 128, 365); });
+      const pa = mesh(new TH.PlaneGeometry(1.2, 1.9), new TH.MeshStandardMaterial({ map: t, roughness: .8, side: 2 })); g.add(pa); if (good) { const gl = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffd23a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); gl.scale.setScalar(2.6); gl.position.z = -.1; g.add(gl); }
       g.scale.setScalar(.01); return g; };
-    const P = []; for (let i = 0; i < n; i++) { const x = F.laneX(i, n, 2.4); const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(x, 0, 2.6); mon.rotation.y = Math.PI; sc.add(mon); const box = mesh(new TH.BoxGeometry(.45, .3, .45), Mt(0xc9a46a), .45, .7, -.2); mon.add(box); P.push({ mon, pts: 0, cpu: cpu(S0, i), rt: rnd(.42, .7), cool: 0 }); }
-    st.look(new TH.Vector3(0, 1.6, -1.5), 9.5, 2.6); st.camP.copy(st.camT); st.camP.z += 1; st.camT.z += 1; const tg = F.tags(st, P.map(p => p.mon), 'sm'); P.forEach((p, i) => tg.set(i, '🫘 0')); tg.place();
-    let cur = null; const throwBean = (i, d) => { const p = P[i], TH2 = T(), b = mesh(new TH2.SphereGeometry(.12, 8, 6), Mt(0xd9b77a)); const a = p.mon.position.clone().setY(1.3), to = new TH2.Vector3(d.x, 1.7, -4.2); st.s.add(b); const t0 = performance.now();
+    const P = []; for (let i = 0; i < n; i++) { const x = F.laneX(i, n, 2.4); const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(x, 0, 2.6); mon.rotation.y = Math.PI; sc.add(mon);  P.push({ mon, pts: 0, cpu: cpu(S0, i), rt: rnd(.42, .7), cool: 0 }); }
+    st.look(new TH.Vector3(0, 1.6, -1.5), 9.5, 2.6); st.camP.copy(st.camT); st.camP.z += 1; st.camT.z += 1; const tg = F.tags(st, P.map(p => p.mon), 'sm'); P.forEach((p, i) => tg.set(i, '🍀 0')); tg.place();
+    let cur = null; const throwBean = (i, d) => { const p = P[i], TH2 = T(), b = new TH2.Sprite(new TH2.SpriteMaterial({ map: st.glow, color: X().COLS[i], transparent: true, depthWrite: false, blending: TH2.AdditiveBlending })); b.scale.setScalar(.6); const a = p.mon.position.clone().setY(1.3), to = new TH2.Vector3(d.x, 1.7, -4.2); st.s.add(b); const t0 = performance.now();
       st.fx.push({ obj: b, upd: (now) => { const k = Math.min(1, (now - t0) / 280); b.position.lerpVectors(a, to, k); b.position.y += Math.sin(k * Math.PI) * 1.2; return k < 1; } }); act(p.mon, 'jump', .8); };
     const tap = (i) => { const p = P[i]; if (p.cool > 0 || !st._fzGo) return; p.cool = .35;
-      if (!cur || cur.open < .6) { p.pts = Math.max(0, p.pts - 1); C.sfx.lose(); tg.set(i, '🫘 ' + p.pts + ' ❌'); tg.place(); return; }
+      if (!cur || cur.open < .6) { p.pts = Math.max(0, p.pts - 1); C.sfx.lose(); tg.set(i, '🍀 ' + p.pts + ' ❌'); tg.place(); return; }
       if (cur.hit.includes(i)) return; cur.hit.push(i); throwBean(i, cur.d);
-      if (cur.oni) { const g = cur.hit.length === 1 ? 2 : 1; p.pts += g; C.sfx.hit(); setTimeout(() => { st.burst(new (T().Vector3)(cur ? cur.d.x : 0, 1.7, -4), ['#d9b77a', '#fff'], 10, { spd: 3, size: .3 }); }, 280); pop(st, p.mon.position.clone().setY(2.8), '+' + g, g === 2 ? '#ffd23a' : '#fff'); }
+      if (cur.oni) { const g = cur.hit.length === 1 ? 2 : 1; p.pts += g; C.sfx.hit(); setTimeout(() => { st.burst(new (T().Vector3)(cur ? cur.d.x : 0, 1.7, -4), ['#ffd23a', '#fff'], 12, { spd: 3, size: .3 }); }, 280); pop(st, p.mon.position.clone().setY(2.8), '+' + g, g === 2 ? '#ffd23a' : '#fff'); }
       else { p.pts = Math.max(0, p.pts - 2); C.sfx.lose(); act(p.mon, 'fall', 1.2); pop(st, p.mon.position.clone().setY(2.8), '¡Ay! −2', '#ff8a8a'); }
-      tg.set(i, '🫘 ' + p.pts); tg.place(); };
+      tg.set(i, '🍀 ' + p.pts); tg.place(); };
     const off = C.pads(S0.pl, 'tap', tap); await C.countdown(); st._fzGo = true; const N = 12;
     for (let r = 0; r < N; r++) { await sleep(rnd(600, 1500)); const d = doors[ri(3)], oni = r < 2 ? true : Math.random() < .68, face = mkFace(oni); d.face.add(face); cur = { d, oni, hit: [], open: 0, face }; const show = rnd(1.1, 1.6) - r * .03;
-      C.tone(oni ? 180 : 660, 0, .15, oni ? 'sawtooth' : 'sine', .04);
+      C.tone(oni ? 880 : 200, 0, .15, oni ? 'sine' : 'triangle', .05);
       P.forEach((p, i) => { if (!p.cpu) return; const ok = oni ? Math.random() < .9 : Math.random() < .12; if (ok) setTimeout(() => tap(i), (p.rt + rnd(0, .35)) * 1000 + 200); });
       await st.tween(200, k => { cur.open = k; d.L.position.x = d.x - .63 - k * .95; d.R.position.x = d.x + .63 + k * .95; face.scale.setScalar(Math.max(.01, k)); });
       await F.runLoop(st, (t) => { face.rotation.y = Math.sin(t * 6) * .15; face.position.y = Math.sin(t * 8) * .05; P.forEach(p => p.cool -= 1 / 60); return t > show; });
       if (oni && cur.hit.length) await st.tween(220, k => { face.position.y = k * -.8; face.rotation.z = k * .8; });
       await st.tween(180, k => { cur.open = 1 - k; d.L.position.x = d.x - .63 - (1 - k) * .95; d.R.position.x = d.x + .63 + (1 - k) * .95; face.scale.setScalar(Math.max(.01, 1 - k)); });
       d.face.remove(face); cur = null; }
-    st._fzGo = false; off(); await C.banner('¡Fuku wa uchi! 🍀', 1100);
+    st._fzGo = false; off(); await C.banner('🍀 ¡Qué suerte!', 1100);
     const order = F.rankBy(n, i => P[i].pts); act(P[order[0]].mon, 'dance', 3); st.confetti(P[order[0]].mon.position.clone().setY(3), 60); C.sfx.fan(); await sleep(1500); tg.rm(); return order; } };
 
 // ===================== 6) Torii en el cielo: vuela en tu nube y cruza las puertas =====================
