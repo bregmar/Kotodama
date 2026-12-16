@@ -1,5 +1,5 @@
 // Kotodama: Parchís (reglas españolas con las variantes de la familia).
-// Dos dados; un 5 o una suma de 5 saca ficha; puentes solo en las casillas con estrella;
+// Dos dados; un 5 o una suma de 5 saca ficha; puentes de 2 fichas en cualquier casilla (en estrella pueden ser de 2 colores);
 // tres dobles mandan a casa la ficha más adelantada que no esté en seguro; comer cuenta 20 y meter cuenta 10.
 // Individual o por parejas (colores opuestos). En este aparato (con la compu o pasando el aparato) o en vivo con código.
 (() => {
@@ -56,21 +56,27 @@
   const done = (st, c) => st.p[c].every(s => s === GOAL);
   const ctrl = (st, seat) => { const c = st.seats[seat].c; return st.team && done(st, c) ? MATE[c] : c; };
   const occ = (st, n) => { const r = []; for (const c of active(st)) st.p[c].forEach((s, i) => { if (s >= 0 && s <= LAST_RING && ringNo(c, s) === n) r.push({ c, i }); }); return r; };
-  const bridge = (st, n) => { if (!SAFE.has(n)) return false; const o = occ(st, n); return o.length === 2 && o[0].c === o[1].c; };
+  // puente = 2 fichas en la misma casilla. De un color (en cualquier casilla): solo pasa el dueño y, por parejas, su compañero.
+  // De dos colores (solo posible en estrella): solo pasan esos dos colores.
+  const bridge = (st, n) => occ(st, n).length === 2;
+  const blocks = (st, n, c) => { const o = occ(st, n); if (o.length < 2) return false;
+    if (o[0].c === o[1].c) return !(o[0].c === c || isMate(st, o[0].c, c)); return !o.some(x => x.c === c); };
+  // fichas del jugador que forman puente (para que un doble lo obligue a romperlo)
+  const ownBridges = (st, c) => { const r = []; st.p[c].forEach((s, i) => { if (s < 0 || s > LAST_RING) return; const j = st.p[c].findIndex((t, k) => k !== i && t === s); if (j >= 0) r.push(i); }); return r; };
   // ¿puede la ficha (c, i) avanzar n? → {to, cap} o null
   const canGo = (st, c, i, n) => {
     const s = st.p[c][i]; if (s < 0 || s === GOAL) return null; const t = s + n; if (t > GOAL) return null;
-    for (let k = s + 1; k < t; k++) if (k <= LAST_RING && bridge(st, ringNo(c, k))) return null;
+    for (let k = s + 1; k < t; k++) if (k <= LAST_RING && blocks(st, ringNo(c, k), c)) return null;
     if (t > LAST_RING) return { to: t, cap: null };
     const no = ringNo(c, t), o = occ(st, no);
     if (o.length >= 2) return null;
-    if (o.length === 1) { const x = o[0]; if (x.c === c || isMate(st, x.c, c) || SAFE.has(no)) return { to: t, cap: null }; return { to: t, cap: x }; }
+    if (o.length === 1) { const x = o[0]; if (x.c === c || SAFE.has(no)) return { to: t, cap: null }; return { to: t, cap: x }; }
     return { to: t, cap: null };
   };
   const canExit = (st, c) => {
     const i = st.p[c].indexOf(-1); if (i < 0) return null; const o = occ(st, EXIT[c]);
     if (o.length < 2) return { i, to: 0, cap: null };
-    const foe = o.slice().reverse().find(x => x.c !== c && !isMate(st, x.c, c)); if (!foe) return null;
+    const foe = o.slice().reverse().find(x => x.c !== c); if (!foe) return null;
     return { i, to: 0, cap: foe };
   };
   // opciones de jugada del turno actual
@@ -87,13 +93,16 @@
     });
     // con un 5 y fichas en casa, sacar es obligatorio para ese dado
     const ex5 = out.filter(o => o.exit && !o.alt); if (ex5.length) { const j = ex5[0].use[0]; return out.filter(o => !(o.use[0] === j && !o.exit) && !o.alt).concat(out.filter(o => o.alt && o.use[0] !== j)); }
+    // doble: hay que romper el puente propio; con el otro dado no se puede mover la otra ficha de ese puente
+    if (st.must && st.must.length && fa && fb) { const m = out.filter(o => st.must.includes(o.i)); if (m.length) return m; }
+    if (st.ban != null) return out.filter(o => o.i !== st.ban);
     return out;
   };
   const winner = (st) => {
     if (st.team) { for (const [x, y] of [['am', 'ro'], ['az', 've']]) if (st.p[x] && st.p[y] && done(st, x) && done(st, y)) return [x, y]; return null; }
     for (const c of active(st)) if (done(st, c)) return [c]; return null;
   };
-  const nextTurn = (st, ev) => { st.turn = (st.turn + 1) % st.seats.length; st.ph = 'roll'; st.dbl = 0; st.u = [true, true]; st.bon = []; ev.push({ e: 'turn', seat: st.turn }); };
+  const nextTurn = (st, ev) => { st.turn = (st.turn + 1) % st.seats.length; st.ph = 'roll'; st.dbl = 0; st.must = null; st.ban = null; st.u = [true, true]; st.bon = []; ev.push({ e: 'turn', seat: st.turn }); };
   const settle = (st, ev) => {
     for (;;) {
       const w = winner(st); if (w) { st.ph = 'over'; st.win = w; ev.push({ e: 'win', w }); return; }
@@ -110,10 +119,11 @@
     if (a.t === 'bot') { const s = st.seats.find(x => x.c === a.c); if (s) { s.kind = 'bot'; s.dev = null; ev.push({ e: 'bot', c: a.c }); } return ev; }
     if (a.t === 'roll') {
       if (st.ph !== 'roll') return ev;
-      st.d = a.d.slice(); st.u = [false, false]; st.bon = []; ev.push({ e: 'roll', d: st.d, seat: st.turn });
+      st.d = a.d.slice(); st.u = [false, false]; st.bon = []; st.must = null; st.ban = null; ev.push({ e: 'roll', d: st.d, seat: st.turn });
       if (st.d[0] === st.d[1]) { st.dbl++; if (st.dbl >= 3) {
         const c = ctrl(st, st.turn); let best = -1, bi = -1; st.p[c].forEach((s, i) => { if (s >= 0 && s <= LAST_RING && !SAFE.has(ringNo(c, s)) && s > best) { best = s; bi = i; } });
         ev.push({ e: 'triple', c, i: bi, from: best }); if (bi >= 0) st.p[c][bi] = -1; st.u = [true, true]; nextTurn(st, ev); return ev; } }
+      if (st.d[0] === st.d[1]) { const mb = ownBridges(st, ctrl(st, st.turn)); if (mb.length) { st.must = mb; ev.push({ e: 'mustbreak' }); } }
       st.ph = 'move'; if (!options(st).length) ev.push({ e: 'none' });
       settle(st, ev); return ev;
     }
@@ -121,10 +131,11 @@
       const o = options(st).find(x => x.c === a.c && x.i === a.i && JSON.stringify(x.use) === JSON.stringify(a.use) && !!x.exit === !!a.exit); if (!o) return ev;
       const from = st.p[o.c][o.i];
       if (o.use === 'b') st.bon.shift(); else o.use.forEach(j => { st.u[j] = true; });
+      if (st.must && o.use !== 'b') { if (st.must.includes(o.i)) st.ban = st.p[o.c].findIndex((t, k) => k !== o.i && t === from); st.must = null; }
       if (o.cap) { ev.push({ e: 'move', c: o.c, i: o.i, from, to: o.to, exit: !!o.exit, cap: o.cap }); st.p[o.cap.c][o.cap.i] = -1; ev.push({ e: 'eat', c: o.cap.c, i: o.cap.i, by: o.c, byI: o.i }); st.p[o.c][o.i] = o.to; st.bon.push(20); }
       else { st.p[o.c][o.i] = o.to; ev.push({ e: 'move', c: o.c, i: o.i, from, to: o.to, exit: !!o.exit }); }
       if (o.to === GOAL) { ev.push({ e: 'goal', c: o.c, i: o.i }); if (!done(st, o.c) || !winner(st)) st.bon.push(10); }
-      if (o.to <= LAST_RING && bridge(st, ringNo(o.c, o.to))) ev.push({ e: 'bridge' });
+      if (o.to <= LAST_RING && bridge(st, ringNo(o.c, o.to))) { const bo = occ(st, ringNo(o.c, o.to)); ev.push({ e: 'bridge', mix: bo[0].c !== bo[1].c, cs: bo.map(x => x.c) }); }
       settle(st, ev); return ev;
     }
     return ev;
@@ -141,7 +152,7 @@
   const botPick = (st) => {
     const ops = options(st); if (!ops.length) return null; let best = null, bs = -1e9;
     for (const o of ops) { const s0 = st.p[o.c][o.i]; let v = Math.random() * 3;
-      if (o.cap) v += 120; if (o.exit) v += 60; if (o.to === GOAL) v += 90; else if (o.to > LAST_RING) v += 45;
+      if (o.cap) v += isMate(st, o.cap.c, o.c) ? -90 : 120; if (o.exit) v += 60; if (o.to === GOAL) v += 90; else if (o.to > LAST_RING) v += 45;
       if (o.to <= LAST_RING) { const n = ringNo(o.c, o.to); if (SAFE.has(n)) v += 25; v -= 22 * threat(st, o.c, n); }
       if (s0 >= 0 && s0 <= LAST_RING && threat(st, o.c, ringNo(o.c, s0))) v += 18;
       v += (o.to - Math.max(0, s0)) * .4 + o.to * .15;
@@ -280,7 +291,8 @@
           el.classList.add('ko'); await wait(380); await bounceHome(el, spot(e.c, -1, e.i)); el.classList.remove('ko'); }
         say(`💥 ¡${esc(nameC(e.by))} se comió una ficha de ${esc(nameC(e.c))}! <b>+20</b>`, 'red'); await wait(250); }
       else if (e.e === 'goal') { snd.home(); floatAt(e.c, e.i, '+10'); say(`🏁 ¡Ficha en la meta! <b>+10</b>`, 'gold'); await wait(300); }
-      else if (e.e === 'bridge') { snd.bridge(); say('🌉 ¡Puente en la estrella! Nadie pasa'); }
+      else if (e.e === 'bridge') { snd.bridge(); say(e.mix ? `🌉 ¡Puente de ${e.cs.map(x => CN[x]).join(' y ')}! Solo pasan esos colores` : `🌉 ¡Puente de ${CN[e.cs[0]]}! Solo pasa ${S && S.st.team ? 'su equipo' : 'su dueño'}`); }
+      else if (e.e === 'mustbreak') say('🎲 ¡Doble! Tienes que abrir tu puente');
       else if (e.e === 'triple') { snd.bad(); say('😱 ¡Tres dobles! La ficha más adelantada vuelve a casa', 'red'); if (e.i >= 0) { const el = $('#pc-' + e.c + e.i); if (el) { const [x, y] = spot(e.c, -1, e.i); await el.animate([{ left: el.style.left, top: el.style.top, transform: 'translate(-50%,-50%) scale(1)' }, { left: px(x), top: px(y), transform: 'translate(-50%,-50%) rotate(540deg) scale(1)' }], { duration: 700 }).finished.catch(() => { }); } } await wait(600); }
       else if (e.e === 'none') { say('No hay jugada posible con esos dados'); await wait(700); }
       else if (e.e === 'lost') { say(`No se pueden contar ${e.n}: ninguna ficha puede moverse`); await wait(500); }
@@ -350,7 +362,7 @@
     document.querySelectorAll('.ar-ov').forEach(o => o.remove()); document.body.classList.add('pz-on');
     const order = ['ve', 'ro', 'am', 'az'], pl = (c) => { const k = seatOf(c); return k < 0 ? '<div></div>' : plateHTML(st.seats[k], k); };
     const ov = document.createElement('div'); ov.id = 'pzov'; ov.className = 'pz'; ov.style.background = T.bg;
-    ov.innerHTML = `<div class="pz-top"><button class="pz-x" id="pzx">✕</button><b>🎲 Parchís${st.team ? ' por parejas' : ''}</b>${S.code ? `<span class="pz-code">Sala ${esc(S.code)}</span>` : '<span></span>'}<button class="pz-x" id="pzs">${sfx.on ? '🔊' : '🔇'}</button></div>
+    ov.innerHTML = `<div class="pz-top"><button class="pz-x" id="pzx">✕</button><b>🎲 Parchís${st.team ? ' en equipos' : ''}</b>${S.code ? `<span class="pz-code">Sala ${esc(S.code)}</span>` : '<span></span>'}<button class="pz-x" id="pzs">${sfx.on ? '🔊' : '🔇'}</button></div>
       <div class="pz-row">${pl(order[0])}${pl(order[1])}</div>
       <div class="pz-bw"><div class="pz-board" id="pzb">${boardSVG(T, st.seats.map(s => s.c))}${st.seats.map(s => [0, 1, 2, 3].map(i => pcHTML(s.c, i, skins[s.c])).join('')).join('')}<div class="pz-msg" id="pzmsg"></div></div></div>
       <div class="pz-row">${pl(order[2])}${pl(order[3])}</div>
@@ -385,9 +397,17 @@
   // ---------- menús ----------
   const ovl = (html, cls = '') => { const o = document.createElement('div'); o.className = 'ar-ov ' + cls; o.innerHTML = html; document.body.appendChild(o); return o; };
   const meSeat = (P, c) => ({ c, name: P.name, pid: P.id, kind: 'human', skin: skinUrl(P) });
+  // elegir modo: individual o en equipos (Amarillo + Rojo contra Azul + Verde), con los nombres de cada equipo
+  const modeUI = (ov, team, n, nameOf, set) => {
+    if (n < 4) team = false;
+    ov.querySelectorAll('.pz-mode [data-m]').forEach(b => { const on = (b.dataset.m === '1') === team; b.className = 'btn ' + (on ? '' : 'ghost'); b.disabled = b.dataset.m === '1' && n < 4; b.onclick = () => set(b.dataset.m === '1'); });
+    const nm = (c) => esc(nameOf(c) || '—');
+    ov.querySelector('.pz-tinfo').innerHTML = n < 4 ? 'Para jugar en equipos hacen falta 4 jugadores.' : team
+      ? `Equipo 1: 🟡 ${nm('am')} + 🔴 ${nm('ro')}<br>Equipo 2: 🔵 ${nm('az')} + 🟢 ${nm('ve')}<br><span class="muted">Los compañeros se ayudan con los puentes, pero también se pueden comer.</span>` : 'Cada quien juega solo.';
+    return team; };
   const BOTN = { am: 'Compu Sol', az: 'Compu Mar', ro: 'Compu Fuego', ve: 'Compu Hoja' };
   G.parchisMenu = (P) => {
-    const ov = ovl(`<div class="modal pz-menu"><h3>🎲 Parchís</h3><p class="muted small">Reglas de la casa: un 5 o una suma de 5 saca ficha · puentes solo en las estrellas · tres dobles: a casa la más adelantada · comer cuenta 20 · meter cuenta 10.</p>
+    const ov = ovl(`<div class="modal pz-menu"><h3>🎲 Parchís</h3><p class="muted small">Reglas de la casa: un 5 o una suma de 5 saca ficha · puentes en cualquier casilla (solo pasa su dueño o su equipo; en estrella, solo esos colores) · un doble obliga a abrir puente · tres dobles: a casa la más adelantada que no esté en estrella ni en su carril final · por parejas también se pueden comer · comer cuenta 20 · meter cuenta 10.</p>
       <button class="btn wide" id="vsc">🤖 Contra la compu</button>
       <button class="btn wide blue" id="loc" style="margin-top:10px">👨‍👩‍👦 En este aparato (pasando el turno)</button>
       <button class="btn wide gold" id="liv" style="margin-top:10px">📡 En vivo: cada quien en su aparato</button>
@@ -407,11 +427,10 @@
     const opts = (c) => [['', 'Nadie'], ['bot', '🤖 Compu'], ...ppl.map(x => [x.id, x.name])].map(([v, t]) => `<option value="${v}" ${String(seat[c] || '') === v ? 'selected' : ''}>${esc(t)}</option>`).join('');
     const draw = () => { ov.querySelector('.pz-seats').innerHTML = COLS.map(c => `<label class="pz-seat" style="--a:${CC[c][0]}"><i></i><span>${CN[c]}</span><select data-c="${c}">${opts(c)}</select></label>`).join('');
       ov.querySelectorAll('select').forEach(s => s.onchange = () => { seat[s.dataset.c] = s.value || null; check(); }); check(); };
-    const check = () => { const n = COLS.filter(c => seat[c]).length; const tb = $('#tm', ov); tb.disabled = n < 4; if (n < 4) team = false; tb.textContent = team ? '🤝 Por parejas (opuestos)' : '👤 Individual'; $('#go', ov).disabled = n < 2; };
+    const check = () => { const n = COLS.filter(c => seat[c]).length; team = modeUI(ov, team, n, (c) => seat[c] === 'bot' ? BOTN[c] : seat[c] && K.state.profiles[seat[c]] ? K.state.profiles[seat[c]].name : '', (v) => { team = v; check(); }); $('#go', ov).disabled = n < 2; };
     const ov = ovl(`<div class="modal pz-menu"><h3>${fam ? '👨‍👩‍👦 Partida en este aparato' : '🤖 Contra la compu'}</h3><p class="muted small">Elige quién juega con cada color (de 2 a 4).</p><div class="pz-seats"></div>
-      <button class="btn wide ghost" id="tm">👤 Individual</button><p class="muted small" style="margin:6px 0 10px">Por parejas necesita 4 jugadores: Amarillo con Rojo y Azul con Verde.</p>
+      <div class="grid2 pz-mode" style="margin-top:8px"><button class="btn ghost" data-m="0">👤 Individual</button><button class="btn ghost" data-m="1">🤝 En equipos</button></div><p class="small pz-tinfo" style="margin:6px 0 10px;font-weight:700"></p>
       <div class="grid2"><button class="btn ghost" id="bk">← Volver</button><button class="btn" id="go">¡Jugar!</button></div></div>`);
-    $('#tm', ov).onclick = () => { team = !team; check(); };
     $('#bk', ov).onclick = () => { ov.remove(); G.parchisMenu(P); };
     $('#go', ov).onclick = () => { const seats = COLS.filter(c => seat[c]).map(c => seat[c] === 'bot' ? { c, name: BOTN[c], kind: 'bot' } : meSeat(K.state.profiles[seat[c]], c));
       ov.remove(); open({ mode: 'local', st: newGame(seats, team), theme: gm(P).board }); };
@@ -430,13 +449,12 @@
   const hostLobby = async (P) => {
     const dev = devId(); const seats = { am: Object.assign(meSeat(P, 'am'), { dev }), az: null, ro: null, ve: null }; const peers = []; let team = false, room = null, started = false;
     const ov = ovl(`<div class="modal center pz-menu"><h3>📡 Mesa de parchís</h3><div class="ar-code" id="code">····</div><p class="muted small">Diles este código. Cada quien toca «Entrar» en su aparato.</p><div class="pz-seats" id="ls"></div>
-      <button class="btn wide ghost" id="tm">👤 Individual</button><div class="grid2" style="margin-top:10px"><button class="btn ghost" id="bk">Cancelar</button><button class="btn" id="go">¡Empezar!</button></div><p class="small muted" id="st">Abriendo mesa…</p></div>`);
+      <div class="grid2 pz-mode" style="margin-top:8px"><button class="btn ghost" data-m="0">👤 Individual</button><button class="btn ghost" data-m="1">🤝 En equipos</button></div><p class="small pz-tinfo" style="margin:6px 0 10px;font-weight:700"></p><div class="grid2" style="margin-top:10px"><button class="btn ghost" id="bk">Cancelar</button><button class="btn" id="go">¡Empezar!</button></div><p class="small muted" id="st">Abriendo mesa…</p></div>`);
     const send = (o) => peers.forEach(p => p.send(o));
     const lobby = () => send({ t: 'lobby', seats, team });
     const draw = () => { $('#ls', ov).innerHTML = COLS.map(c => { const s = seats[c]; return `<label class="pz-seat" style="--a:${CC[c][0]}"><i></i><span>${CN[c]}</span>${s && s.dev ? `<b>${esc(s.name)}${s.dev === dev ? ' (tú)' : ''}</b>` : `<select data-c="${c}"><option value="" ${!s ? 'selected' : ''}>Libre / nadie</option><option value="bot" ${s && s.kind === 'bot' ? 'selected' : ''}>🤖 Compu</option></select>`}</label>`; }).join('');
       ov.querySelectorAll('select').forEach(x => x.onchange = () => { seats[x.dataset.c] = x.value === 'bot' ? { c: x.dataset.c, name: BOTN[x.dataset.c], kind: 'bot' } : null; draw(); lobby(); });
-      const n = COLS.filter(c => seats[c]).length; if (n < 4) team = false; $('#tm', ov).disabled = n < 4; $('#tm', ov).textContent = team ? '🤝 Por parejas (opuestos)' : '👤 Individual'; $('#go', ov).disabled = n < 2; };
-    $('#tm', ov).onclick = () => { team = !team; draw(); lobby(); };
+      const n = COLS.filter(c => seats[c]).length; team = modeUI(ov, team, n, (c) => seats[c] && seats[c].name, (v) => { team = v; draw(); lobby(); }); $('#go', ov).disabled = n < 2; };
     $('#bk', ov).onclick = () => { send({ t: 'bye' }); peers.forEach(p => p.close()); room && room.close(); ov.remove(); G.parchisMenu(P); };
     draw();
     try { room = await K.live.room((p) => {
@@ -454,7 +472,7 @@
     const ov = ovl(`<div class="modal center pz-menu"><h3>📡 Mesa ${esc(link.code)}</h3><p class="muted small">Ya estás dentro. Espera a que quien creó la mesa toque «Empezar».</p><div class="pz-seats" id="ls"></div><button class="btn ghost" id="bk">Salir</button></div>`);
     $('#bk', ov).onclick = () => { link.close(); ov.remove(); G.parchisMenu(P); };
     link.on((m) => {
-      if (m.t === 'lobby') $('#ls', ov).innerHTML = COLS.map(c => { const s = m.seats[c]; return `<div class="pz-seat" style="--a:${CC[c][0]}"><i></i><span>${CN[c]}</span><b>${s ? esc(s.name) + (s.dev === dev ? ' (tú)' : '') : '—'}</b></div>`; }).join('') + (m.team ? '<p class="small">🤝 Por parejas</p>' : '');
+      if (m.t === 'lobby') $('#ls', ov).innerHTML = COLS.map(c => { const s = m.seats[c]; return `<div class="pz-seat" style="--a:${CC[c][0]}"><i></i><span>${CN[c]}</span><b>${s ? esc(s.name) + (s.dev === dev ? ' (tú)' : '') : '—'}</b></div>`; }).join('') + (m.team ? `<p class="small" style="font-weight:700">🤝 En equipos<br>Equipo 1: 🟡 ${esc((m.seats.am || {}).name || '—')} + 🔴 ${esc((m.seats.ro || {}).name || '—')}<br>Equipo 2: 🔵 ${esc((m.seats.az || {}).name || '—')} + 🟢 ${esc((m.seats.ve || {}).name || '—')}</p>` : '<p class="small">👤 Individual</p>');
       else if (m.t === 'full') { K.toast('La mesa ya está llena o empezó'); link.close(); ov.remove(); }
       else if (m.t === 'go') { ov.remove(); open({ mode: 'live', host: false, dev, link, code: link.code, st: m.st, theme: m.theme }); guestNet(); }
     });
