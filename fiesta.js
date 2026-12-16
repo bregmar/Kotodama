@@ -102,6 +102,22 @@ const pjBuf = {}; const pjLoad = (k) => pjBuf[k] || (pjBuf[k] = fetch('img/fiest
 const pjParse = async (k) => { const b = await pjLoad(k); const TH = T(); if (!b || !TH.GLTFLoader) return null; const L = new TH.GLTFLoader(); if (TH.MeshoptDecoder) L.setMeshoptDecoder(TH.MeshoptDecoder); return new Promise(res => { try { L.parse(b.slice(0), '', res, () => res(null)); } catch (e) { res(null); } }); };
 const MIX = new Set(); let mixT = 0;
 const mixLoop = (t) => { const dt = Math.min(.05, mixT ? (t - mixT) / 1000 : 0); mixT = t; const now = performance.now(); MIX.forEach(a => { if (now - a.seen < 300) a.tick(dt); else if (a.seen && now - a.seen > 60000) MIX.delete(a); }); if (MIX.size) requestAnimationFrame(mixLoop); else mixT = 0; };
+// Costuras: los vértices repetidos en la misma posición (bordes de la textura) reciben el mismo peso, y en la frontera entre
+// piezas (brazo-torso, pierna-cadera) el peso se suaviza unas vueltas: así no se abren grietas ni se forman losas al moverse.
+const seam = (g, si, sw, H, B) => { const side = (b) => { const nm = B && B[b] ? B[b].name : ''; return /^Left/.test(nm) ? 'L' : /^Right/.test(nm) ? 'R' : ''; }; const pos = g.attributes.position, n = pos.count, key = new Map(), wid = new Int32Array(n); let m = 0;
+  for (let i = 0; i < n; i++) { const k = Math.round(pos.getX(i) * 2e3) + ',' + Math.round(pos.getY(i) * 2e3) + ',' + Math.round(pos.getZ(i) * 2e3); let w = key.get(k); if (w == null) { w = m++; key.set(k, w); } wid[i] = w; }
+  const W = Array.from({ length: m }, () => new Map()), cnt = new Uint16Array(m);
+  for (let i = 0; i < n; i++) { const M = W[wid[i]]; cnt[wid[i]]++; [[si.getX(i), sw.getX(i)], [si.getY(i), sw.getY(i)], [si.getZ(i), sw.getZ(i)], [si.getW(i), sw.getW(i)]].forEach(([b, w]) => { if (w > 0) M.set(b, (M.get(b) || 0) + w); }); }
+  const nb = Array.from({ length: m }, () => new Set()), ix = g.index; const tri = ix ? ix.count : n;
+  for (let t = 0; t + 2 < tri; t += 3) { const a = wid[ix ? ix.getX(t) : t], b = wid[ix ? ix.getX(t + 1) : t + 1], c = wid[ix ? ix.getX(t + 2) : t + 2]; nb[a].add(b).add(c); nb[b].add(a).add(c); nb[c].add(a).add(b); }
+  const top = (M) => { let d = -1, dw = -1; M.forEach((w, b) => { if (w > dw) { dw = w; d = b; } }); return d; }; const rigidHead = (M) => top(M) === H && (M.get(H) || 0) >= .999 * [...M.values()].reduce((a, b) => a + b, 0);
+  let cur = W; for (let it = 0; it < 3; it++) { const nx = cur.map((M, v) => { if (rigidHead(M) || !nb[v].size) return M; const d = top(M); const sd = side(d), ok = [...nb[v]].filter(u => { const s2 = side(top(cur[u])); return !sd || !s2 || s2 === sd; }); let edge = false; ok.forEach(u => { if (top(cur[u]) !== d) edge = true; }); if (!edge) return M; // nunca mezcla pie izquierdo con derecho
+      const sum = new Map(), tot = [...M.values()].reduce((a, b) => a + b, 0) || 1; M.forEach((w, b) => sum.set(b, w / tot * .5)); const k = .5 / ok.length;
+      ok.forEach(u => { const U = cur[u], tu = [...U.values()].reduce((a, b) => a + b, 0) || 1; U.forEach((w, b) => sum.set(b, (sum.get(b) || 0) + w / tu * k)); }); return sum; }); cur = nx; }
+  for (let i = 0; i < n; i++) { const M = cur[wid[i]], arr = [...M.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4), tot = arr.reduce((a, e) => a + e[1], 0) || 1; while (arr.length < 4) arr.push([0, 0]);
+    si.setXYZW(i, arr[0][0], arr[1][0], arr[2][0], arr[3][0]); sw.setXYZW(i, arr[0][1] / tot, arr[1][1] / tot, arr[2][1] / tot, arr[3][1] / tot); }
+  // triángulos que unen el pie izquierdo con el derecho (piezas pegadas en el modelo): se quitan para que no se estire una «membrana» al caminar
+  if (ix) { const sv = (t) => side(top(cur[wid[ix.getX(t)]])); let cut = 0; for (let t = 0; t + 2 < ix.count; t += 3) { const a = sv(t), b = sv(t + 1), c = sv(t + 2); const S2 = new Set([a, b, c]); if (S2.has('L') && S2.has('R')) { const v0 = ix.getX(t); ix.setX(t + 1, v0); ix.setX(t + 2, v0); cut++; } } if (cut) ix.needsUpdate = true; } };
 // Re-pesado del esqueleto automático: cabeza, torso y cola rígidos; solo brazos y piernas se doblan
 const pjFix = (m) => { const TH = T(), rest = [];
   m.traverse(o => { if (!o.isSkinnedMesh || o.userData.fixed) return; o.userData.fixed = 1; const sk = o.skeleton, B = sk.bones, idx = (n) => B.findIndex(b => b.name === n);
@@ -117,16 +133,26 @@ const pjFix = (m) => { const TH = T(), rest = [];
     const chains = {}; const near = (p, i) => { const c = chains[i] || (chains[i] = chain(i)); return c.length ? Math.min(...c.map(([a, b]) => segD(p, a, b))) : 9; };
     const xHip = bp[HP].x, aX = { Left: idx('LeftArm'), Right: idx('RightArm') }; const armOut = (p, i) => { if (/Shoulder/.test(B[i].name)) return false; const s = /^Right/.test(B[i].name) ? 'Right' : 'Left', a = aX[s]; return a < 0 || (Math.abs(p.x - xHip) > Math.abs(bp[a].x - xHip) - .04 && p.z > bp[a].z - .15); }; // brazo: solo lo que sale del hombro hacia fuera, el pecho no se jala
     const bz = {}; const backZ = (i) => bz[i] != null ? bz[i] : (bz[i] = Math.min(...(chains[i] || (chains[i] = chain(i))).flat().map(p => p.z), bp[i].z)); // la cola queda detrás de las piernas: no la mueve la pierna
+    const KN = { Left: idx('LeftLeg'), Right: idx('RightLeg') }; const kneeY = (i) => { const j = KN[/^Right/.test(B[i].name) ? 'Right' : 'Left']; return j >= 0 ? bp[j].y : yHip - span * .5; };
+    const LOW = ['LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightLeg', 'RightFoot', 'RightToeBase'].map(idx).filter(j => j >= 0), lowY = Math.min(...['LeftLeg', 'RightLeg'].map(idx).filter(j => j >= 0).map(j => bp[j].y), yHip - span * .3);
     const set = (i, a, wa, b = 0, wb = 0) => { si.setXYZW(i, a, b, 0, 0); sw.setXYZW(i, wa, wb, 0, 0); };
     for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i); let d = si.getX(i), dw = sw.getX(i); [si.getY(i), si.getZ(i), si.getW(i)].forEach((j, q) => { const w = [sw.getY(i), sw.getZ(i), sw.getW(i)][q]; if (w > dw) { dw = w; d = j; } });
       const gr = grp[d];
+      if (LOW.length && v.y < lowY) { let bj = -1, bd = 9; for (const j of LOW) { if (v.z < backZ(j) - .2) continue; const dd = v.distanceTo(bp[j]); if (dd < bd) { bd = dd; bj = j; } } if (bj >= 0 && bd < .32 && grp[d] !== 'arm') { set(i, bj, 1); continue; } } // pie que el esqueleto automático pegó a la cadera: va con el hueso de pierna más cercano
+      if (gr === 'leg' && v.y < kneeY(d) + .03 && v.z > backZ(d) - .2 && near(v, d) < .2) continue; // de la rodilla para abajo (espinilla, pie, dedos) siempre con su pierna: antes el pie se quedaba pegado a la cadera y se aplastaba
       if ((gr === 'arm' || gr === 'leg') && (gr === 'leg' || armOut(v, d)) && v.y < cut + .02 && near(v, d) < (gr === 'arm' ? (/Hand/.test(B[d].name) ? .06 : .13) : .15) && v.z > zHip - .2 && (gr === 'arm' || v.z > backZ(d) - .07)) continue; // brazos y piernas: solo cerca de su hueso
       if (v.y >= cut + .03) { set(i, H, 1); continue; } // cabeza rígida (orejas, cuernos, pelo); cuello, columna y cabeza quedan en reposo: el cuerpo entero es un bloque que sigue la cadera, y la cola no se rompe
       if (v.y >= cut - .05) { const t = (v.y - (cut - .05)) / .08; set(i, H, t, SP, 1 - t); continue; } // cuello suave
       const t = Math.max(0, Math.min(1, (v.y - yHip) / span)); set(i, SP, t, HP, 1 - t); } // torso y cola
+    seam(g, si, sw, H, B);
     si.needsUpdate = true; sw.needsUpdate = true;
-    B.forEach(b => rest.push([b, b.quaternion.clone(), grp[B.indexOf(b)], b.position.clone(), b.scale.clone()])); });
+    rest.auto = true; B.forEach(b => rest.push([b, b.quaternion.clone(), grp[B.indexOf(b)], b.position.clone(), b.scale.clone()])); });
   return rest; };
+// Los huesos se acercan a su pose de reposo después de cada cuadro de animación: cabeza y columna fijas, torso suave,
+// y manos, pies y dedos SIEMPRE en reposo (el auto-esqueleto los doblaba de más y aplastaba pies y manos). Antebrazo y
+// espinilla a medias: los brazos y las piernas se mueven como piezas de un muñeco, sin estirarse ni aplanarse.
+const RELAX = (b, gr, auto) => gr === 'head' || /^Spine/.test(b.name) || /Foot|Toe|Hand/.test(b.name) ? 1 : gr === 'torso' ? .55 : gr === 'arm' ? (auto ? .75 : .8) : /Leg$/.test(b.name) && !/UpLeg/.test(b.name) ? (auto ? .5 : .3) : .35;
+const relax = (rest) => { for (const r of rest) { const [b, q, gr, p0, s0] = r; const k = r[5] != null ? r[5] : (r[5] = RELAX(b, gr, rest.auto)); b.quaternion.slerp(q, k); if (k === 1 || gr === 'head' || /^Spine/.test(b.name)) { b.position.copy(p0); b.scale.copy(s0); } else if (gr !== 'torso') b.scale.copy(s0); } };
 const pjMon = async (k, h) => {
   const TH = T(), gl = await pjParse(k); if (!gl) return null; const g = new TH.Group(), m = gl.scene;
   m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; if (k === 'buda' && o.material) { o.material = o.material.clone(); o.material.metalness = .85; o.material.roughness = .28; o.material.color && o.material.color.multiply(new TH.Color(1, .82, .45)); o.material.emissive && o.material.emissive.setHex(0x3a2600); } } });
@@ -139,7 +165,7 @@ const pjMon = async (k, h) => {
   let cur = null, until = 0, last = null; const W = new TH.Vector3(), P0 = new TH.Vector3(), CQ = new TH.Quaternion(), CF = new TH.Vector3(), CP = new TH.Vector3(); let spd = 0, mode = 'idle', idleT = 0, hold = 0, ry = null;
   // paso natural de cada animación (cuánto avanza el pie por ciclo): así la velocidad de las piernas iguala a la del cuerpo y no «patina»
   const NAT = { walk: .42 * h / 1.3, run: .85 * h / 1.3 }; try { const ft = []; m.traverse(o => { if (o.isBone && /foot$/i.test(o.name)) ft.push(o); }); const f = ft[0], v = new TH.Vector3(), q = new TH.Vector3();
-    if (f) for (const cl of ['walk', 'run']) { const a = acts[cl]; if (!a) continue; let mn = [1e9, 1e9], mx = [-1e9, -1e9]; for (let s = 0; s < 16; s++) { a.reset(); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * s / 16); for (const [b, q2, gr] of rest) if (!(gr === 'head' || /^Spine/.test(b.name))) b.quaternion.slerp(q2, gr === 'torso' ? .55 : .35); g.updateMatrixWorld(true); f.getWorldPosition(v); g.worldToLocal(q.copy(v)); mn = [Math.min(mn[0], q.x), Math.min(mn[1], q.z)]; mx = [Math.max(mx[0], q.x), Math.max(mx[1], q.z)]; mixer.stopAllAction(); }
+    if (f) for (const cl of ['walk', 'run']) { const a = acts[cl]; if (!a) continue; let mn = [1e9, 1e9], mx = [-1e9, -1e9]; for (let s = 0; s < 16; s++) { a.reset(); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * s / 16); relax(rest); g.updateMatrixWorld(true); f.getWorldPosition(v); g.worldToLocal(q.copy(v)); mn = [Math.min(mn[0], q.x), Math.min(mn[1], q.z)]; mx = [Math.max(mx[0], q.x), Math.max(mx[1], q.z)]; mixer.stopAllAction(); }
       const rg = Math.max(mx[0] - mn[0], mx[1] - mn[1]); if (rg > .02 * h) NAT[cl] = 2 * rg / a.getClip().duration; } } catch (e) { }
   g.userData.nat = NAT;
   const go = (n, fade = .35, from = 0) => { const a = acts[n]; if (!a || cur === a) return; a.reset(); a.time = from; a.setEffectiveWeight(1); a.enabled = true; a.play(); if (cur) cur.crossFadeTo(a, fade, true); else a.fadeIn(fade); cur = a; };
@@ -157,8 +183,8 @@ const pjMon = async (k, h) => {
     if (FACE && !g.userData.noFace && g.parent) { if (ry != null && Math.abs(g.rotation.y - ry) > 1e-4) hold = now + 1500;
       if (idleT > .5 && now > hold) { FACE.cam.getWorldPosition(CP); g.parent.getWorldQuaternion(CQ); CF.set(0, 0, 1).applyQuaternion(CQ); let d = Math.atan2(CP.x - W.x, CP.z - W.z) - Math.atan2(CF.x, CF.z) - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); g.rotation.y += d * (1 - Math.exp(-dt * 3.5)); }
       ry = g.rotation.y; } else ry = null;
-    mixer.update(dt); for (const [b, q, gr, p0, s0] of rest) { const fix = gr === 'head' || /^Spine/.test(b.name); b.quaternion.slerp(q, fix ? 1 : gr === 'torso' ? .55 : .35); if (fix) { b.position.copy(p0); b.scale.copy(s0); } else if (gr !== 'torso') b.scale.copy(s0); } } };
-  g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; mixer.stopAllAction(); cur = null; a.reset(); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); for (const [b, q, gr, p0, s0] of rest) { const fix = gr === 'head' || /^Spine/.test(b.name); b.quaternion.slerp(q, fix ? 1 : gr === 'torso' ? .55 : .35); if (fix) { b.position.copy(p0); b.scale.copy(s0); } else if (gr !== 'torso') b.scale.copy(s0); } return 1; };
+    mixer.update(dt); relax(rest); } };
+  g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; mixer.stopAllAction(); cur = null; a.reset(); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); relax(rest); return 1; };
   g.userData.has = (n) => !!acts[n];
   // para el control de cada quien: qué animación lleva y a qué ritmo; y forzar una animación (en el control se repite la de la pantalla grande)
   g.userData.anim = () => { const n = Object.keys(acts).find(x => acts[x] === cur) || 'idle'; return [n, cur ? +cur.timeScale.toFixed(2) : 1]; };
