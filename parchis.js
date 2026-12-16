@@ -225,23 +225,36 @@
   const px = (u) => (u / W * 100).toFixed(3) + '%';
   const pcHTML = (c, i, skin) => `<div class="pz-pc c-${c}" id="pc-${c}${i}" data-c="${c}" data-i="${i}"><i style="--a:${CC[c][0]};--b:${CC[c][1]}">${skin ? `<img src="${esc(skin)}" alt="">` : ''}</i></div>`;
   const plateHTML = (s, k) => `<div class="pz-pl c-${s.c}" data-seat="${k}" style="--a:${CC[s.c][0]};--b:${CC[s.c][1]}"><div class="pz-av">${s.skin ? `<img src="${esc(s.skin)}" alt="">` : (s.kind === 'bot' ? '<b>🤖</b>' : `<b>${esc((s.name || '?')[0])}</b>`)}</div><div class="pz-nm"><b>${esc(s.name)}</b><small>${CN[s.c]}${s.kind === 'bot' ? ' · 🤖' : ''}${S.st.team ? ' · Pareja ' + (s.c === 'am' || s.c === 'ro' ? 'A' : 'B') : ''}</small><span class="pz-home"></span></div><div class="pz-dslot"></div></div>`;
-  const layout = (instant) => {
-    const st = S.st, groups = {};
+  // posición final de cada ficha (con el lado a lado cuando hay dos en la misma casilla)
+  const finalPos = () => { const st = S.st, groups = {}, out = {};
     for (const s of st.seats) st.p[s.c].forEach((v, i) => { const [x, y] = spot(s.c, v, i); const key = v >= 0 && v < GOAL ? x + ',' + y : 'x' + s.c + i; (groups[key] = groups[key] || []).push([s.c, i, x, y]); });
-    Object.values(groups).forEach(g => g.forEach(([c, i, x, y], j) => { const el = $('#pc-' + c + i); if (!el) return; let dx = 0, dy = 0; if (g.length > 1) { const gg = gridOf(c, st.p[c][i]), o = j ? .47 : -.47; if (gg && SZ(gg[1]) > SZ(gg[0])) dy = o; else dx = o; }
-      el.style.transition = instant ? 'none' : ''; el.style.left = px(x + dx); el.style.top = px(y + dy); el.classList.toggle('pz-in', st.p[c][i] === GOAL); }));
+    Object.values(groups).forEach(g => g.forEach(([c, i, x, y], j) => { let dx = 0, dy = 0; if (g.length > 1) { const gg = gridOf(c, st.p[c][i]), o = j ? .47 : -.47; if (gg && SZ(gg[1]) > SZ(gg[0])) dy = o; else dx = o; } out[c + i] = [x + dx, y + dy]; }));
+    return out; };
+  const layout = (instant) => {
+    const st = S.st, fp = finalPos();
+    for (const s of st.seats) st.p[s.c].forEach((v, i) => { const el = $('#pc-' + s.c + i); if (!el || el.classList.contains('moving')) return; const [x, y] = fp[s.c + i], L = px(x), T = px(y);
+      if (el.style.left !== L || el.style.top !== T) { el.style.transition = instant ? 'none' : ''; el.style.left = L; el.style.top = T; } el.classList.toggle('pz-in', v === GOAL); });
     st.seats.forEach((s, k) => { const pl = $(`[data-seat="${k}"]`); if (!pl) return; pl.classList.toggle('on', k === st.turn && st.ph !== 'over'); const h = st.p[s.c]; pl.querySelector('.pz-home').textContent = `🏠 ${h.filter(v => v < 0).length} · 🏁 ${h.filter(v => v === GOAL).length}`; });
   };
   const say = (t, cls = '') => { const m = $('#pzmsg'); if (!m) return; m.className = 'pz-msg show ' + cls; m.innerHTML = t; clearTimeout(say.t); say.t = setTimeout(() => { m.className = 'pz-msg'; }, 2600); };
   const floatAt = (c, i, txt) => { const el = $('#pc-' + c + i), b = $('#pzb'); if (!el || !b) return; const f = document.createElement('div'); f.className = 'pz-float'; f.textContent = txt; f.style.left = el.style.left; f.style.top = el.style.top; b.appendChild(f); setTimeout(() => f.remove(), 1400); };
   const placeDice = () => { const sl = innerWidth < 600 ? $('#pzdt') : $(`[data-seat="${S.st.turn}"] .pz-dslot`), d = $('#pzd'); if (sl && d && d.parentNode !== sl) sl.appendChild(d); };
-  const hopTo = (el, pts) => new Promise(async (res) => {
-    el.style.transition = 'none'; el.classList.add('moving');
-    for (let k = 0; k < pts.length; k++) { const [x, y] = pts[k], a = { left: el.style.left, top: el.style.top }, b = { left: px(x), top: px(y) };
-      const dur = pts.length > 8 ? 120 : 165, big = pts.length === 1 ? 1.6 : 1.32;
-      await el.animate([Object.assign({ transform: 'translate(-50%,-50%) scale(1)' }, a), Object.assign({ transform: `translate(-50%,-50%) translateY(-28%) scale(${big})`, offset: .5 }), Object.assign({ transform: 'translate(-50%,-50%) scale(1)' }, b)], { duration: pts.length === 1 ? 380 : dur, easing: 'ease-in-out' }).finished.catch(() => { });
-      el.style.left = b.left; el.style.top = b.top; snd.hop(k); }
-    el.classList.remove('moving'); res();
+  // movimiento suave: una sola animación continua por todas las casillas, con un saltito por casilla, y termina justo en su lugar final
+  const hopTo = (el, pts, fin) => new Promise((res) => {
+    if (fin) pts = pts.slice(0, -1).concat([fin]); if (!pts.length) return res();
+    el.getAnimations().forEach(a => a.cancel()); $$('.pz-pc.can').forEach(x => x.classList.remove('can')); $$('.pz-chips').forEach(x => x.remove()); el.style.transition = 'none'; el.classList.add('moving');
+    const n = pts.length, per = n === 1 ? 420 : n > 8 ? 115 : 150, lift = n === 1 ? -38 : -22, sc = n === 1 ? 1.25 : 1.1, frames = [];
+    let ax = el.style.left, ay = el.style.top;
+    frames.push({ left: ax, top: ay, transform: 'translate(-50%,-50%) scale(1)', offset: 0, easing: 'ease-out' });
+    pts.forEach(([x, y], k) => { const L = px(x), T = px(y); const o0 = k / n, o1 = (k + 1) / n;
+      frames.push({ transform: `translate(-50%,-50%) translateY(${lift}%) scale(${sc})`, offset: o0 + (o1 - o0) / 2, easing: 'ease-in' });
+      frames.push({ left: L, top: T, transform: 'translate(-50%,-50%) scale(1)', offset: o1, easing: 'ease-out' }); });
+    // left/top intermedios: interpolar en los fotogramas del salto
+    for (let k = 1; k < frames.length; k += 2) { const p = frames[k - 1], q = frames[k + 1]; frames[k].left = ((parseFloat(p.left) + parseFloat(q.left)) / 2).toFixed(3) + '%'; frames[k].top = ((parseFloat(p.top) + parseFloat(q.top)) / 2).toFixed(3) + '%'; }
+    for (let k = 0; k < n; k++) setTimeout(() => snd.hop(k), (k + 1) * per - 30);
+    const last = pts[n - 1]; el.style.left = px(last[0]); el.style.top = px(last[1]);
+    const an = el.animate(frames, { duration: n * per, easing: 'linear' });
+    an.finished.catch(() => { }).then(() => { el.classList.remove('moving'); res(); });
   });
   // explosión de estrellas donde comen
   const boom = (el) => { const b = $('#pzb'); if (!b) return; const f = document.createElement('div'); f.className = 'pz-boom'; f.style.left = el.style.left; f.style.top = el.style.top;
@@ -260,7 +273,7 @@
     for (let ix = 0; ix < evs.length; ix++) { const e = evs[ix];
       if (!S || S.dead) return;
       if (e.e === 'roll') { placeDice(); snd.roll(); $$('#pzd .pz-die').forEach((d, k) => showDie(d, e.d[k], k, true)); await wait(1050); if (e.d[0] === e.d[1]) say('¡Dobles! 🎲🎲', 'gold'); }
-      else if (e.e === 'move') { const el = $('#pc-' + e.c + e.i); if (el) await hopTo(el, pathPts(e.c, e.i, e.from, e.to)); if (e.exit) say(`${esc(nameC(e.c))} saca ficha`); }
+      else if (e.e === 'move') { const el = $('#pc-' + e.c + e.i); if (el) { const nextEat = evs[ix + 1] && evs[ix + 1].e === 'eat'; await hopTo(el, pathPts(e.c, e.i, e.from, e.to), nextEat ? null : finalPos()[e.c + e.i]); } if (e.exit) say(`${esc(nameC(e.c))} saca ficha`); }
       else if (e.e === 'eat') { const el = $('#pc-' + e.c + e.i), by = $('#pc-' + e.by + e.byI); snd.ko(); floatAt(e.by, e.byI, '+20');
         if (by) by.animate([{ transform: 'translate(-50%,-50%) scale(1)' }, { transform: 'translate(-50%,-50%) translateY(-45%) scale(1.7)', offset: .35 }, { transform: 'translate(-50%,-50%) scaleX(1.35) scaleY(.6)', offset: .6 }, { transform: 'translate(-50%,-50%) scale(1)' }], { duration: 520 });
         if (el) { boom(el); const bd = $('#pzb'); bd && bd.animate([{ transform: 'none' }, { transform: 'translate(-6px,3px)' }, { transform: 'translate(5px,-4px)' }, { transform: 'translate(-3px,2px)' }, { transform: 'none' }], { duration: 380 });
