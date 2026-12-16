@@ -819,5 +819,5 @@ G.fiestaMenu = async (P) => {
   act0 = 0; charScreen(); wipe(null, '🎉');
 };
 G.FZK = { img, PJ, T, AR, $, $$, esc, sleep, rnd, ri, ease, eOut, eBack, COLS, ovl, tone, sfx, ac, makeMon, canvasTex, emojiSprite, glowTex, pads, countdown, banner, human: (i) => S.pl[i].kind === 'human' };
-G._fz = () => S; G._fzSeal = (i) => sealCine(i); G._fzOpen = open; G._fzMini = MINI;
+G._fz = () => S; G._fzA = () => ({ S, banner, hopTo, teleport, addF, focus, placeAll, act, sleep, ask, human, hud, sfx, tileY }); G._fzSeal = (i) => sealCine(i); G._fzOpen = open; G._fzMini = MINI;
 })();
