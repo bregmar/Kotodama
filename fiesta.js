@@ -63,6 +63,7 @@ const pjHas = (Q, k) => { const F = (Q && Q.fiesta) || {}, nb = (G.FZ_BOARDS || 
 PJ_SECRET.forEach(([k, n]) => PJ[k] = n);
 // personajes propios (pedido de Mario): G.PJ_OWNER[clave] = id de perfil. Solo su dueño lo elige si está jugando, salvo que confirme otro personaje.
 const PJ_OWNER = G.PJ_OWNER = G.PJ_OWNER || {};
+PJ.samurai = 'Samurái'; PJ_OWNER.samurai = 'daniel'; // el samurái de Daniel (pidió el más detallado de todos)
 const PJ_READY = G.FZ_PJ_READY || ['kitsune', 'komaa', 'komaun', 'kappa', 'tengu', 'raijin', 'neko', 'ryu'];
 const pjPrac = (Q) => { try { return AR().prac(Q) || 0; } catch (e) { return (Q.stats && Q.stats.prac) || 0; } };
 const pjOpen = (Q) => PJ_READY.concat(PJ_SECRET.filter(([k]) => pjHas(Q, k)).map(x => x[0]));
@@ -78,6 +79,7 @@ const PJ_STORY = {
   grulla: ['折り鶴', 'La grulla (tsuru) es símbolo de larga vida: dicen que vive mil años. Hay una tradición que dice que si doblas mil grullas de papel (senbazuru) se cumple un deseo. La niña Sadako Sasaki, de Hiroshima, dobló grullas deseando la paz, y desde entonces niños de todo el mundo mandan grullas de colores al Parque de la Paz.'],
   fenix: ['鳳凰', 'El hōō es el ave fénix de Japón. Solo aparece en tiempos de paz y cuando los gobernantes son justos y buenos. Hay un fénix dorado en el techo del Pabellón Dorado, Kinkaku-ji, ¡uno de nuestros tableros! También está en el templo Byōdō-in, que sale en la moneda de 10 yenes.'],
   kodama: ['木霊', 'Los kodama son espíritus que viven dentro de árboles muy, muy viejos. Por eso en Japón algunos árboles sagrados llevan una cuerda gruesa llamada shimenawa: ahí vive alguien especial y no se deben cortar. Cuando gritas en la montaña y oyes el eco, antes se decía que era un kodama contestándote. ¡Kodama también significa eco!'],
+  samurai: ['侍', 'Samurái viene de «saburau», que significa «servir». Eran guerreros que protegían a su señor y a su pueblo, y seguían un código llamado bushido: valentía, honestidad, respeto y cuidar a los más débiles. Su armadura no era de una sola pieza: eran cientos de plaquitas laqueadas atadas con cordones de seda de colores, y en el casco (kabuto) llevaban un adorno para que los reconocieran en batalla. Solo un samurái podía llevar dos espadas juntas, la katana larga y la wakizashi corta. Cada familia tenía su escudo, el kamon, y también aprendían caligrafía, poesía y la ceremonia del té. Hoy, cada 5 de mayo, en el Día de los Niños (Kodomo no Hi), las familias japonesas ponen en casa un casco o una armadura de samurái en miniatura y cuelgan carpas koinobori, para que los niños crezcan fuertes, sanos y valientes.'],
   buda: ['誕生仏', 'Este es el Buda niño. La historia cuenta que al nacer dio siete pasos, apuntó con una mano al cielo y con la otra a la tierra, y de cada paso brotó una flor de loto. Cada 8 de abril, en el Hana-matsuri (festival de las flores), la gente le echa té dulce a su estatua con un cucharón para celebrar su cumpleaños.']
 };
 const pjStory = (k, name) => new Promise(res => { const st = PJ_STORY[k]; if (!st) return res(true);
@@ -98,6 +100,7 @@ const pjFix = (m) => { const TH = T(), rest = [];
     const bp = sk.boneInverses.map(M => new TH.Vector3().setFromMatrixPosition(M.clone().invert()));
     const H = idx('Head'), N = idx('neck'), HP = idx('Hips'), SP = idx('Spine'); if (H < 0 || HP < 0 || SP < 0) return;
     const grp = B.map(b => /Arm|Hand|Shoulder/.test(b.name) ? 'arm' : /Leg|Foot|Toe/.test(b.name) ? 'leg' : /head|neck/i.test(b.name) ? 'head' : 'torso');
+    if (o.userData.keepW) { B.forEach((b, i) => rest.push([b, b.quaternion.clone(), grp[i]])); return; } // el GLB ya viene re-pesado a mano (samurái): solo se guarda la pose de reposo
     const g = o.geometry, pos = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, v = new TH.Vector3();
     const yN = bp[N >= 0 ? N : H].y, yH = bp[H].y, cut = (yN + yH) / 2, yHip = bp[HP].y, zHip = bp[HP].z, span = Math.max(.05, yN - yHip);
     const segD = (p, a, b) => { const ab = b.clone().sub(a), t = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / (ab.lengthSq() || 1))); return p.distanceTo(a.clone().addScaledVector(ab, t)); };
@@ -133,7 +136,7 @@ const pjMon = async (k, h) => {
       if (cur) cur.timeScale = cur === acts.walk ? Math.max(.7, Math.min(1.8, v / 1.2)) : 1; }
     mixer.update(dt); for (const [b, q, gr] of rest) b.quaternion.slerp(q, gr === 'head' || /^Spine/.test(b.name) ? 1 : gr === 'torso' ? .55 : .35); } };
   g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; mixer.stopAllAction(); cur = null; a.reset(); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); for (const [b, q, gr] of rest) b.quaternion.slerp(q, gr === 'head' || /^Spine/.test(b.name) ? 1 : gr === 'torso' ? .55 : .35); return 1; };
-  g.userData.act = (n, secs) => { if (n === 'bow' || n === 'skip') n = 'cheer'; if (!acts[n]) return; go(n, .25, n === 'jump' || n === 'cheer' ? .2 : 0); until = performance.now() + 1000 * (secs || ONCE[n] || 2); };
+  g.userData.act = (n, secs) => { if (n === 'bow' && k !== 'samurai' || n === 'skip') n = 'cheer'; if (!acts[n]) return; go(n, .25, n === 'jump' || n === 'cheer' ? .2 : 0); until = performance.now() + 1000 * (secs || ONCE[n] || 2); };
   m.traverse(o => { if (o.isSkinnedMesh || o.isMesh) o.onBeforeRender = () => { if (!A.seen) { MIX.add(A); if (MIX.size === 1 || !mixT) requestAnimationFrame(mixLoop); } A.seen = performance.now(); }; });
   go('idle', 0, Math.random() * 3); mixer.update(0); return g;
 };
@@ -762,7 +765,7 @@ const open = async (players, rounds, bi = 0) => {
 
 // ---------- menú: elegir jugadores y criaturas ----------
 // Menú de inicio tipo videojuego: 1) selección de personaje en 3D, 2) selección de mapa
-const SIG = { kitsune: ['cheer', '🔥'], komaa: ['wave', '🛡️'], komaun: ['cheer', '🛡️'], kappa: ['wave', '💧'], tengu: ['jump', '🪶'], raijin: ['cheer', '⚡'], neko: ['wave', '🐾'], ryu: ['jump', '🌊'], grulla: ['wave', '🌸'], fenix: ['jump', '🔥'], kodama: ['wave', '🍃'], buda: ['cheer', '✨'] };
+const SIG = { kitsune: ['cheer', '🔥'], komaa: ['wave', '🛡️'], komaun: ['cheer', '🛡️'], kappa: ['wave', '💧'], tengu: ['jump', '🪶'], raijin: ['cheer', '⚡'], neko: ['wave', '🐾'], ryu: ['jump', '🌊'], grulla: ['wave', '🌸'], fenix: ['jump', '🔥'], kodama: ['wave', '🍃'], buda: ['cheer', '✨'], samurai: ['bow', '⚔️'] };
 const csStage = (host) => {
   const TH = T(); if (!TH) return null; const r = new TH.WebGLRenderer({ antialias: true, alpha: true }); r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
   if (TH.ACESFilmicToneMapping) { r.toneMapping = TH.ACESFilmicToneMapping; r.toneMappingExposure = 1.1; } r.domElement.className = 'fz-cs-cv'; host.appendChild(r.domElement);
