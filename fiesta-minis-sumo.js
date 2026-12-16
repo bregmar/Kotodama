@@ -1,0 +1,215 @@
+// Kotodama: «¡Hakkeyoi! Gran Sumo», minijuego de sumo en un dohyō de verdad (pedido de Mario para Ian). Diseño original.
+// Reemplaza al sumo sencillo de fiesta-minis2.js: ring de arcilla con tawara, techo colgante con borlas, sal, shiko y Tanuki gyōji.
+(function () {
+const G = K.games = K.games || {}, MINI = G.FZ_MINI = G.FZ_MINI || {};
+const X = () => G.FZK, Z = () => G.FZM, T = () => window.THREE;
+const rnd = (a, b) => a + Math.random() * (b - a), ri = (n) => Math.floor(Math.random() * n), sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const Mt = (c, o) => Z().M(c, o), mesh = (...a) => Z().mesh(...a);
+const S2 = () => { try { return X().AR().sfx2 || {}; } catch (e) { return {}; } };
+const R = 4.2; // radio del círculo (dentro de los tawara)
+const TOP = 1; // altura de la tarima
+// técnicas ganadoras (kimarite) que se anuncian, con explicación para niños
+const KIM = {
+  oshidashi: ['押し出し', 'Oshidashi', 'empujó hasta sacarlo'],
+  tsukidashi: ['突き出し', 'Tsukidashi', '¡lo sacó a palmadas!'],
+  yorikiri: ['寄り切り', 'Yorikiri', 'lo sacó pegadito, panza con panza'],
+  okuridashi: ['送り出し', 'Okuridashi', '¡lo empujó por la espalda!'],
+  isamiashi: ['勇み足', 'Isamiashi', '¡se salió solito!']
+};
+
+// ---------- escenario: la sala del torneo ----------
+const buildHall = (sc, st) => {
+  const TH = T(), F = Z();
+  const wood = F.floor(sc, 0x4a2f1c, 120); wood.material.roughness = .7;
+  // arena alrededor (janome) y tarima de arcilla con lados inclinados
+  const sand = mesh(new TH.CircleGeometry(9.5, 64), Mt(0x8a6a44, { roughness: 1 })); sand.rotation.x = -Math.PI / 2; sand.position.y = .01; sc.add(sand);
+  const base = mesh(new TH.CylinderGeometry(5.1 * Math.SQRT2, 5.9 * Math.SQRT2, TOP, 4, 1), Mt(0xc29a66, { roughness: 1, flatShading: true })); base.rotation.y = Math.PI / 4; base.position.y = TOP / 2; sc.add(base);
+  const top = mesh(new TH.PlaneGeometry(10.2, 10.2), Mt(0xcfa877, { roughness: 1 })); top.rotation.x = -Math.PI / 2; top.position.y = TOP + .004; sc.add(top);
+  const ring = mesh(new TH.CircleGeometry(R, 64), Mt(0xe6cd98, { roughness: 1 })); ring.rotation.x = -Math.PI / 2; ring.position.y = TOP + .008; sc.add(ring);
+  // granitos de arena barrida
+  for (let k = 0; k < 140; k++) { const a = rnd(0, 6.283), r = Math.sqrt(Math.random()) * R * .95; const g = mesh(new TH.CircleGeometry(rnd(.03, .07), 5), Mt(0xf3e2b8, { roughness: 1 })); g.rotation.x = -Math.PI / 2; g.position.set(Math.cos(a) * r, TOP + .012, Math.sin(a) * r); g.castShadow = false; sc.add(g); }
+  // tawara: sacos de paja en círculo; los 4 de los puntos cardinales (tokudawara) van un poco hacia fuera
+  const straw = Mt(0xd9c27e, { roughness: .95 }), rope = Mt(0xb59a55, { roughness: .9 });
+  const bale = (len) => { const g = new TH.Group(); const c = mesh(new TH.CylinderGeometry(.17, .17, len, 12), straw); c.rotation.z = Math.PI / 2; g.add(c);
+    for (let q = -1; q <= 1; q += 2) { const b = mesh(new TH.TorusGeometry(.175, .025, 6, 14), rope); b.rotation.y = Math.PI / 2; b.position.x = q * len * .3; g.add(b); } return g; };
+  const NB = 20; for (let k = 0; k < NB; k++) { const a = (k + .5) / NB * Math.PI * 2, card = k % 5 === 2, rr = R + .17 + (card ? .32 : 0); const b = bale(2 * Math.PI * (R + .17) / NB * .94); b.position.set(Math.cos(a) * rr, TOP + .1, Math.sin(a) * rr); b.rotation.y = -a + Math.PI / 2; sc.add(b); }
+  // tawara del borde cuadrado y escalones (fumidawara)
+  for (let s = 0; s < 4; s++) { const b = bale(10); const a = s * Math.PI / 2; b.position.set(Math.cos(a) * 5, TOP + .1, Math.sin(a) * 5); b.rotation.y = -a + Math.PI / 2; sc.add(b);
+    for (let q = 0; q < 2; q++) { const st2 = bale(1.3); const d = 5.35 + q * .35; st2.position.set(Math.cos(a) * d + Math.sin(a) * 1.2, TOP - .35 - q * .3, Math.sin(a) * d - Math.cos(a) * 1.2); st2.rotation.y = -a + Math.PI / 2; sc.add(st2); } }
+  // líneas de salida (shikiri-sen)
+  [-1, 1].forEach(z => { const l = mesh(new TH.BoxGeometry(.9, .02, .09), Mt(0xffffff, { roughness: .6 })); l.position.set(0, TOP + .015, z * .6); sc.add(l); });
+  // cestas de sal en las esquinas
+  const salt = [];
+  [[1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(([x, z]) => { const g = new TH.Group(); g.position.set(x * 4.45, TOP, z * 4.45); sc.add(g); g.add(mesh(new TH.CylinderGeometry(.32, .26, .3, 12), Mt(0x9a7040, { roughness: .9 }), 0, .15, 0)); const s = mesh(new TH.SphereGeometry(.3, 12, 8, 0, 6.283, 0, 1.4), Mt(0xffffff, { roughness: .8 }), 0, .26, 0); s.scale.y = .55; g.add(s); salt.push(g); });
+  // techo colgante (tsuriyane) con cortina morada y 4 borlas de colores
+  const roof = new TH.Group(); roof.position.y = 9.2; sc.add(roof);
+  const rf = G.FZ_PARTS.roof(11, 11, 2.6, 0x4a3420); roof.add(rf);
+  const eave = mesh(new TH.BoxGeometry(11.4, .35, 11.4), Mt(0x6b4a2a)); eave.position.y = -.1; roof.add(eave);
+  const cur = mesh(new TH.CylinderGeometry(7.6, 7.6, .9, 4, 1, true), Mt(0x5b2a86, { side: 2, roughness: .8 })); cur.rotation.y = Math.PI / 4; cur.position.y = -.75; roof.add(cur);
+  const curB = mesh(new TH.CylinderGeometry(7.62, 7.62, .12, 4, 1, true), Mt(0xf0c040, { side: 2, metalness: .3, roughness: .4 })); curB.rotation.y = Math.PI / 4; curB.position.y = -1.18; roof.add(curB);
+  const tassels = [];
+  [[1, -1, 0x2b8a5a], [1, 1, 0xd7261e], [-1, 1, 0xf5f5f5], [-1, -1, 0x1a1a1a]].forEach(([x, z, c]) => { const g = new TH.Group(); g.position.set(x * 5.3, -1.2, z * 5.3); roof.add(g);
+    g.add(mesh(new TH.SphereGeometry(.32, 14, 10), Mt(c, { roughness: .6 }), 0, -.2, 0)); const tl = mesh(new TH.CylinderGeometry(.22, .42, 1.6, 14, 1, true), Mt(c, { roughness: .9, side: 2 }), 0, -1.15, 0); g.add(tl); tassels.push(g); });
+  roof.traverse(o => { if (o.isMesh) o.castShadow = false; });
+  const lamp = new TH.PointLight(0xffe2b0, 1.6, 20, 1.5); lamp.position.set(0, 7.5, 0); sc.add(lamp);
+  // público en sus cojines (masu-seki), animado
+  const fans = []; const cols = [0x2b6cd6, 0xd7261e, 0x3cc47c, 0xffc21a, 0x8a4dd6, 0xff7aa8, 0x2aa8a8, 0xff8a3a], skin = Mt(0xf3cfa8, { roughness: .7 }), hair = Mt(0x221a14, { roughness: .6 });
+  const bodyG = new TH.CylinderGeometry(.28, .42, .8, 10), headG = new TH.SphereGeometry(.26, 12, 10), hairG = new TH.SphereGeometry(.27, 12, 8, 0, 6.283, 0, 1.6), cushG = new TH.BoxGeometry(.9, .14, .9);
+  for (let row = 0; row < 3; row++) { const rr = 10.4 + row * 1.6, nn = 20 + row * 6; for (let k = 0; k < nn; k++) { const a = k / nn * Math.PI * 2 + row * .2; if (Math.abs(Math.sin(a)) < .12 && Math.cos(a) > 0 && row === 0) continue;
+      const g = new TH.Group(); g.position.set(Math.cos(a) * rr, row * .45, Math.sin(a) * rr); g.rotation.y = Math.atan2(-Math.cos(a), -Math.sin(a)); sc.add(g);
+      const cu = mesh(cushG, Mt(row % 2 ? 0x7a2a3a : 0x2a3a7a), 0, .07, 0); g.add(cu); const per = new TH.Group(); g.add(per);
+      per.add(mesh(bodyG, Mt(cols[(k + row) % cols.length], { roughness: .8 }), 0, .55, 0)); per.add(mesh(headG, skin, 0, 1.15, 0)); const hr = mesh(hairG, hair, 0, 1.2, -.02); per.add(hr);
+      fans.push({ per, ph: rnd(0, 6), sp: rnd(1.5, 3) }); } }
+  // estandartes de colores (nobori) detrás del público
+  for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2 + .1, rr = 16.5; const pole = mesh(new TH.CylinderGeometry(.06, .06, 6, 6), Mt(0x6b4a2a), Math.cos(a) * rr, 3, Math.sin(a) * rr); sc.add(pole);
+    const fl = mesh(new TH.PlaneGeometry(1.1, 4), Mt(cols[k % cols.length], { side: 2, roughness: .9 }), Math.cos(a) * rr, 3.6, Math.sin(a) * rr); fl.rotation.y = Math.atan2(-Math.cos(a), -Math.sin(a)) + Math.PI / 2; fl.position.x += Math.cos(a + Math.PI / 2) * .6; fl.position.z += Math.sin(a + Math.PI / 2) * .6; sc.add(fl); }
+  let hype = 0; // el público salta cuando pasa algo
+  st.upd.push((t, dt) => { hype = Math.max(0, hype - dt * .5); fans.forEach(f => { const j = Math.max(0, Math.sin(t * f.sp * (1 + hype * 2) + f.ph)); f.per.position.y = j * (.04 + hype * .35); f.per.rotation.z = Math.sin(t * 1.3 + f.ph) * .05; });
+    tassels.forEach((g, k) => { g.rotation.z = Math.sin(t * .8 + k) * .04; g.rotation.x = Math.cos(t * .7 + k) * .04; }); });
+  return { salt, cheer: (v = 1) => { hype = Math.min(1.4, hype + v); } };
+};
+
+// Tanuki árbitro (gyōji) con gorro eboshi y abanico gunbai
+const gyoji = () => {
+  const TH = T(), g = G.FZ_TANUKI(); const head = g.userData.head;
+  if (head) { head.children.forEach(c => { if (c.isGroup) c.visible = false; }); // sin sombrero de paja
+    const eb = new TH.Group(); eb.position.set(0, .5, -.05); eb.rotation.x = -.25; head.add(eb); const cap = mesh(new TH.CylinderGeometry(.32, .42, .7, 16), Mt(0x161616, { roughness: .4 }), 0, .3, 0); cap.scale.z = .75; eb.add(cap);
+    const tip = mesh(new TH.SphereGeometry(.2, 12, 8), Mt(0x161616, { roughness: .4 }), 0, .66, -.1); tip.scale.set(1.2, .7, 1.4); eb.add(tip);
+    const cord = mesh(new TH.TorusGeometry(.5, .03, 6, 20, Math.PI), Mt(0x7a3ad0)); cord.rotation.y = Math.PI / 2; cord.position.y = -.05; eb.add(cord); }
+  g.traverse(o => { if (o.isMesh && o.geometry && o.geometry.parameters && Math.abs((o.geometry.parameters.radius || 0) - .22) < .001 && o.parent && o.parent !== g) o.parent.visible = false; }); // sin botella
+  // kimono del árbitro
+  const kim = mesh(new TH.CylinderGeometry(.7, 1.05, 1.3, 20, 1, true), Mt(0x6a2fb0, { side: 2, roughness: .7 }), 0, .75, 0); g.add(kim);
+  const obi = mesh(new TH.TorusGeometry(.78, .09, 8, 24), Mt(0xf0c040, { metalness: .3, roughness: .4 }), 0, 1.15, 0); obi.rotation.x = Math.PI / 2; g.add(obi);
+  const fan = new TH.Group(); const disc = mesh(new TH.CylinderGeometry(.42, .42, .05, 24), Mt(0x1a1a1a, { roughness: .4 })); disc.rotation.x = Math.PI / 2; disc.scale.y = 1; fan.add(disc);
+  const face = mesh(new TH.CircleGeometry(.36, 24), Mt(0xf0c040, { metalness: .4, roughness: .35 }), 0, 0, .03); fan.add(face); const yy = mesh(new TH.CircleGeometry(.14, 20), Mt(0xd7261e), 0, 0, .035); fan.add(yy);
+  fan.add(mesh(new TH.CylinderGeometry(.05, .05, .7, 8), Mt(0x6b4a2a), 0, -.7, 0)); fan.position.set(.2, .5, .4);
+  const arm = g.userData.armR; if (arm) arm.add(fan); else { fan.position.set(.9, 1.4, .3); g.add(fan); }
+  g.userData.fan = fan; return g;
+};
+
+// controles: palanca + botón de empuje en la esquina de cada jugador
+const pads = (players, onStick, onPush) => {
+  const C = X(), $ = (s, el) => el.querySelector(s), box = document.createElement('div'); box.className = 'fz-pads'; const hs = players.map((p, i) => i).filter(i => players[i].kind === 'human');
+  const cs = [['l', 'b'], ['r', 'b'], ['l', 't'], ['r', 't']]; const btns = {};
+  hs.forEach((i, k) => { const [x, y] = cs[k]; const el = document.createElement('div'); el.className = `fz-spad ${x} ${y}`; el.style.setProperty('--c', C.COLS[i]);
+    el.innerHTML = `<div class="fz-pad stick"><div class="knob"><img src="${C.img(players[i].c)}" alt=""></div></div><button class="fz-spush"><b>💥</b><small>¡Empuja!</small></button>`; box.appendChild(el);
+    const st = $('.stick', el), knob = $('.knob', el); let id = null, c0 = null; const RR = 46;
+    st.addEventListener('pointerdown', (e) => { id = e.pointerId; try { st.setPointerCapture(id); } catch (_) { } const r = st.getBoundingClientRect(); c0 = [r.left + r.width / 2, r.top + r.height / 2]; mv(e); });
+    const mv = (e) => { if (e.pointerId !== id) return; let dx = e.clientX - c0[0], dy = e.clientY - c0[1]; const l = Math.hypot(dx, dy); if (l > RR) { dx *= RR / l; dy *= RR / l; } knob.style.transform = `translate(${dx}px,${dy}px)`; onStick(i, dx / RR, dy / RR); };
+    st.addEventListener('pointermove', mv); const up = (e) => { if (e.pointerId !== id) return; id = null; knob.style.transform = ''; onStick(i, 0, 0); }; st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
+    const b = $('.fz-spush', el); btns[i] = b; b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); onPush(i); }); });
+  // teclado para probar en computadora: flechas + espacio (jugador 1), WASD + Enter (jugador 2)
+  const keys = {}; const kd = (e) => { keys[e.key] = e.type === 'keydown'; if (e.type === 'keydown' && !e.repeat) { if (e.key === ' ' && hs[0] != null) onPush(hs[0]); if (e.key === 'Enter' && hs[1] != null) onPush(hs[1]); }
+    const ax = (a, b) => (keys[b] ? 1 : 0) - (keys[a] ? 1 : 0); if (hs[0] != null) onStick(hs[0], ax('ArrowLeft', 'ArrowRight'), ax('ArrowUp', 'ArrowDown')); if (hs[1] != null) onStick(hs[1], ax('a', 'd'), ax('w', 's')); };
+  addEventListener('keydown', kd); addEventListener('keyup', kd); document.getElementById('fzov').appendChild(box);
+  return { cd: (i, k) => { const b = btns[i]; if (b) { b.style.setProperty('--cd', Math.round(k * 360) + 'deg'); b.classList.toggle('wait', k < 1); } }, off: () => { box.remove(); removeEventListener('keydown', kd); removeEventListener('keyup', kd); } };
+};
+
+// sal que vuela de la mano al ring (shio-maki)
+const throwSalt = (st, from, to) => { const TH = T(); for (let k = 0; k < 34; k++) { const m = new TH.Mesh(new TH.BoxGeometry(.05, .05, .05), new TH.MeshBasicMaterial({ color: 0xffffff })); m.position.copy(from); st.s.add(m);
+    const tt = rnd(.55, .9), tgt = to.clone().add(new TH.Vector3(rnd(-.9, .9), 0, rnd(-.9, .9))), v = tgt.clone().sub(from).divideScalar(tt); v.y = (tgt.y - from.y) / tt + 4.9 * tt; const t0 = performance.now(); let land = false;
+    st.fx.push({ obj: m, upd: (now, dt) => { if (!land) { m.position.addScaledVector(v, dt); v.y -= 9.8 * dt; m.rotation.x += dt * 9; if (m.position.y <= TOP + .02) { m.position.y = TOP + .02; land = true; } } return now - t0 < 2600; } }); }
+  st.burst(from.clone(), ['#ffffff', '#fff6e0'], 10, { spd: 2, size: .25, g: 4 }); };
+const dust = (st, at, n = 14, s = 1) => st.burst(at.clone().setY(TOP + .1), ['#e6cd98', '#fff3d6', '#c9a46a'], n, { spd: 2.6 * s, size: .5 * s, g: 3, up: .5, life: 650 });
+
+// ===================== ¡Hakkeyoi! Gran Sumo =====================
+MINI.sumo = { n: '¡Hakkeyoi! Gran Sumo', e: '🤼', d: 'Combates de sumo en un dohyō de verdad. Muévete con la palanca y toca 💥 para una embestida. Saca a los demás del círculo de paja; cerca del borde, empuja hacia el centro para aguantar en el tawara. 3 combates: ¡el que gane más será Yokozuna!', how: () => '🕹️ Muévete · 💥 Embiste',
+  run: async (S0) => {
+    const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#2a1a3a', '#6a4a5a', '#d9a86a'); st.setScene(sc); const n = S0.pl.length, A2 = S2();
+    sc.fog = new TH.Fog(0x4a3040, 26, 70); const hall = buildHall(sc, st);
+    const ref = gyoji(); ref.scale.setScalar(.55); ref.position.set(0, TOP, -(R + .55)); sc.add(ref);
+    const P = []; for (let i = 0; i < n; i++) { const mon = await C.makeMon(S0.pl[i].c, 1.45); sc.add(mon); mon.userData.tagY = 2.1;
+      const ring = new TH.Mesh(new TH.RingGeometry(.55, .7, 32), new TH.MeshBasicMaterial({ color: C.COLS[i], transparent: true, opacity: .85, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .03; mon.add(ring);
+      P.push({ mon, ring, v: new TH.Vector2(), in: [0, 0], alive: true, cpu: S0.pl[i].kind !== 'human', pts: 0, wins: 0, cd: 0, dash: 0, grip: 1.2, hit: null, touch: {}, iq: rnd(.55, .95), think: 0, aim: null, fly: null }); }
+    const has = (p, a) => p.mon.userData.has && p.mon.userData.has(a);
+    const startPos = (i) => { if (n === 2) return [0, i ? -1.05 : 1.05]; const a = i / n * Math.PI * 2 + Math.PI / 2; return [Math.cos(a) * 1.7, Math.sin(a) * 1.7]; };
+    const reset = () => P.forEach((p, i) => { const [x, z] = startPos(i); p.mon.position.set(x, TOP, z); p.mon.rotation.set(0, Math.atan2(-x, -z), 0); p.v.set(0, 0); p.in = [0, 0]; p.alive = true; p.cd = 0; p.dash = 0; p.grip = 1.2; p.hit = null; p.touch = {}; p.fly = null; p.mon.visible = true; p.mon.userData.lean = 0; });
+    const tg = F.tags(st, P.map(p => p.mon), 'sm'); const showPts = () => { P.forEach((p, i) => tg.set(i, `${C.esc(S0.pl[i].name)} ${'🏅'.repeat(p.wins) || ''}`)); tg.place(); };
+    const camAt = new TH.Vector3(0, TOP + .6, 0); let shake = 0;
+    const camF = () => { const al = P.filter(p => p.alive && !p.fly); const c = new TH.Vector3(); al.forEach(p => c.add(p.mon.position)); if (al.length) c.divideScalar(al.length); c.y = TOP + .6; c.multiplyScalar(.85);
+      const spread = al.reduce((m, p) => Math.max(m, p.mon.position.distanceTo(c)), 0); camAt.lerp(c, .08); st.look(camAt, 5.6 + spread * .85, 3.9 + spread * .4); if (shake > 0) { st.camP.x += rnd(-1, 1) * shake; st.camP.y += rnd(-1, 1) * shake; shake *= .85; } };
+    const stomp = async (p) => { if (has(p, 'shiko')) C.act(p.mon, 'shiko', 2.2); else C.act(p.mon, 'jump', 1.2); await sleep(650); dust(st, p.mon.position, 18); shake = .18; C.tone(70, 0, .35, 'sine', .35, 40); K.noise && C.ac() && K.noise(0, .12, .18, 300); };
+    // ---------- intro cinematográfica ----------
+    reset(); showPts(); tg.place(); st.look(new TH.Vector3(0, 3, 0), 22, 12); st.camP.copy(st.camT);
+    let skip = false; const skipEl = document.createElement('button'); skipEl.className = 'fz-skip'; skipEl.textContent = '⏭ Saltar'; skipEl.onclick = () => { skip = true; skipEl.remove(); }; document.getElementById('fzov').appendChild(skipEl);
+    const wait = async (ms) => { const t0 = performance.now(); while (!skip && performance.now() - t0 < ms) await sleep(50); };
+    { const orbit = (t) => { const a = t * .35; st.camT.set(Math.sin(a) * 15, 7.5, Math.cos(a) * 15); st.camAt.set(0, TOP + 1, 0); }; let ot = 0; const ou = (t, dt) => { ot += dt; if (!skip && ot < 4.2) orbit(ot); }; st.upd.push(ou);
+      A2.drum && A2.drum(); hall.cheer(.6); A2.crowd && A2.crowd(1); C.banner('<b class="big">🏟️ Gran Torneo de Sumo</b>', 1800, 'cd'); await wait(2200);
+      C.banner('🦝 Tanuki gyōji: «¡Higaaashi… Nishiiii!»', 1500); await wait(1900); const k = st.upd.indexOf(ou); if (k >= 0) st.upd.splice(k, 1); }
+    if (!skip) { for (const [i, p] of P.entries()) { if (skip) break; st.look(p.mon.position.clone().setY(TOP + .9), 3.6, 1.4); await wait(500);
+        const hand = p.mon.position.clone().add(new TH.Vector3(0, 1.3, 0)); throwSalt(st, hand, new TH.Vector3(0, TOP, 0).lerp(p.mon.position, .5)); A2.whoosh && A2.whoosh(); C.banner(`🧂 ${C.esc(S0.pl[i].name)} lanza la sal`, 900); await wait(900); stomp(p); await wait(700); } }
+    skipEl.remove(); skip = false;
+    const off = pads(S0.pl, (i, x, y) => { P[i].in = [x, y]; }, (i) => push(i));
+    const push = (i) => { const p = P[i]; if (!live || !p.alive || p.fly || p.cd > 0) return; let dx = p.in[0], dz = p.in[1]; if (Math.hypot(dx, dz) < .3) { const a = p.mon.rotation.y; dx = Math.sin(a); dz = Math.cos(a); } const l = Math.hypot(dx, dz) || 1;
+      p.v.x += dx / l * (8.5 * boost); p.v.y += dz / l * (8.5 * boost); p.dash = .32; p.cd = 1.1; A2.whoosh && A2.whoosh(); dust(st, p.mon.position, 8, .7); if (has(p, 'push')) C.act(p.mon, 'push', .8); else p.mon.userData.lean = -.4; };
+    let live = false, boost = 1;
+    // ---------- combates ----------
+    const BOUTS = 3;
+    for (let b = 0; b < BOUTS; b++) {
+      if (b > 0) { reset(); await C.banner(`Combate ${b + 1} de ${BOUTS}`, 900); hall.cheer(.4); P.forEach(p => stomp(p)); await sleep(900); }
+      showPts(); P.forEach(p => { if (has(p, 'squat')) C.act(p.mon, 'squat', 2.2); });
+      st.look(new TH.Vector3(0, TOP + .6, 0), 6.4, 4.4); camAt.set(0, TOP + .6, 0);
+      ref.userData.fan && (ref.userData.fan.rotation.z = .9); await C.banner('<b class="big">Hakkeyoi…</b>', 900, 'cd'); C.sfx.go(); ref.userData.fan && (ref.userData.fan.rotation.z = -.6); A2.crowd && A2.crowd(1); hall.cheer(.5);
+      C.banner('<b class="big">¡NOKOTTA!</b>', 700, 'cd'); live = true; boost = 1; const outs = []; let late = false;
+      await F.runLoop(st, (t, dt) => {
+        if (t > 8 && !late) { late = true; boost = 1.6; C.banner('🔥 ¡Últimos segundos: embestidas más fuertes!', 1100); }
+        P.forEach((p, i) => { const pos = p.mon.position; p.cd = Math.max(0, p.cd - dt); p.dash = Math.max(0, p.dash - dt); off.cd(i, 1 - p.cd / 1.1);
+          if (p.fly) { const f = p.fly; f.t += dt; pos.x += f.v.x * dt; pos.z += f.v.z * dt; f.vy -= 16 * dt; pos.y += f.vy * dt; p.mon.rotation.x = Math.min(1.2, f.t * 2.5) * f.side; if (pos.y <= 0) { pos.y = 0; if (!f.land) { f.land = true; dust(st, pos.clone().setY(-.9), 16, 1.2); C.tone(90, 0, .3, 'sine', .3, 45); } f.v.multiplyScalar(Math.pow(.02, dt)); f.vy = 0; } return; }
+          if (!p.alive) return;
+          const d = Math.hypot(pos.x, pos.z), u = d > .001 ? [pos.x / d, pos.z / d] : [0, 0];
+          if (p.cpu) { p.think -= dt; if (p.think <= 0) { p.think = rnd(.12, .3) / p.iq;
+              const foes = P.filter((q, k) => k !== i && q.alive && !q.fly); const q = foes.sort((a, b2) => (b2.mon.position.length() - a.mon.position.length()) * .6 + (a.mon.position.distanceTo(pos) - b2.mon.position.distanceTo(pos)))[0];
+              if (q) { const qp = q.mon.position, qd = Math.hypot(qp.x, qp.z) || 1, ux = qp.x / qd, uz = qp.z / qd; let gx = qp.x - ux * .9 - pos.x, gz = qp.z - uz * .9 - pos.z; // ponerse entre el centro y el rival
+                const dq = Math.hypot(qp.x - pos.x, qp.z - pos.z); if (dq < 2.4 || d < qd - .4) { gx = qp.x - pos.x; gz = qp.z - pos.z; }
+                if (d > R - .9) { gx -= u[0] * 2.2; gz -= u[1] * 2.2; } const gl = Math.hypot(gx, gz) || 1; p.in = [gx / gl * (.75 + .25 * p.iq), gz / gl * (.75 + .25 * p.iq)];
+                if (p.cd <= 0 && dq < 2.6 && d < qd + .6 && Math.random() < p.iq * .8) { p.aim = .1 + rnd(0, .25) / p.iq; } } else p.in = [-u[0] * .5, -u[1] * .5]; }
+            if (p.aim != null) { p.aim -= dt; if (p.aim <= 0) { p.aim = null; push(i); } } }
+          const ac2 = 15; p.v.x += p.in[0] * ac2 * dt; p.v.y += p.in[1] * ac2 * dt; p.v.multiplyScalar(Math.pow(.09, dt));
+          // aguantar en el tawara: cerca del borde y empujando hacia el centro
+          const inward = -(p.in[0] * u[0] + p.in[1] * u[1]), vo = p.v.x * u[0] + p.v.y * u[1];
+          if (d > R - .6 && inward > .3 && p.grip > 0 && vo > 0) { const k = 1 - Math.pow(.015, dt); p.v.x -= u[0] * vo * k; p.v.y -= u[1] * vo * k; p.grip -= dt; if (Math.random() < dt * 14) dust(st, pos, 3, .5); if (!p.gripMsg) { p.gripMsg = 1; tg.set(i, '💪 ¡Aguanta!'); setTimeout(() => { p.gripMsg = 0; showPts(); }, 700); } }
+          else if (d < R - 1.2) p.grip = Math.min(1.2, p.grip + dt * .3);
+          pos.x += p.v.x * dt; pos.z += p.v.y * dt;
+          const sp = p.v.length(); let face = null; if (sp > .5) face = Math.atan2(p.v.x, p.v.y); else { const q = P.filter((q2, k) => k !== i && q2.alive && !q2.fly).sort((a, b2) => a.mon.position.distanceTo(pos) - b2.mon.position.distanceTo(pos))[0]; if (q) face = Math.atan2(q.mon.position.x - pos.x, q.mon.position.z - pos.z); }
+          if (face != null) { let dA = face - p.mon.rotation.y; dA = Math.atan2(Math.sin(dA), Math.cos(dA)); p.mon.rotation.y += dA * Math.min(1, dt * 9); }
+          if (!has(p, 'push')) p.mon.userData.lean = (p.mon.userData.lean || 0) * Math.pow(.05, dt) - Math.min(.25, sp * .05) * dt * 4;
+          // ¿salió del círculo?
+          if (d > R + .22) { p.alive = false; const ht = p.hit && t - p.hit.t < 1.2 ? p.hit : null; const by = ht ? ht.by : -1;
+            const kim = !ht ? 'isamiashi' : ht.back ? 'okuridashi' : ht.dash && t - ht.t < .7 ? 'tsukidashi' : (p.touch[by] || 0) > .5 ? 'yorikiri' : 'oshidashi';
+            outs.push(i); const ov = new TH.Vector2(u[0], u[1]).multiplyScalar(Math.max(3.4, vo + 2)); p.fly = { t: 0, v: ov, vy: 4.8, side: 1 }; const k2 = KIM[kim];
+            shake = .25; C.sfx.fall(); C.sfx.bump(); A2.crowd && A2.crowd(1); hall.cheer(1); dust(st, pos, 22, 1.2); if (has(p, 'fall')) C.act(p.mon, 'fall', 3); tg.set(i, '');
+            C.banner(`🎌 <b>${k2[1]}</b> <span class="jp">${k2[0]}</span><br><small>${by >= 0 ? C.esc(S0.pl[by].name) + ' ' : C.esc(S0.pl[i].name) + ': '}${k2[2]}</small>`, 1300); } });
+        // choques entre luchadores
+        for (let a = 0; a < n; a++) for (let c = a + 1; c < n; c++) { const A = P[a], B = P[c]; if (!A.alive || !B.alive || A.fly || B.fly) continue; const dx = A.mon.position.x - B.mon.position.x, dz = A.mon.position.z - B.mon.position.z, l = Math.hypot(dx, dz), MIN = 1.2;
+          if (l < MIN + .05) { A.touch[c] = (A.touch[c] || 0) + dt; B.touch[a] = (B.touch[a] || 0) + dt; } else { A.touch[c] = 0; B.touch[a] = 0; }
+          if (l < MIN && l > 0) { const nx = dx / l, nz = dz / l, mA = A.dash > 0 ? 2.4 : 1, mB = B.dash > 0 ? 2.4 : 1, rv = (A.v.x - B.v.x) * nx + (A.v.y - B.v.y) * nz;
+            if (rv < 0) { const j = -(1.55) * rv / (1 / mA + 1 / mB); A.v.x += j / mA * nx; A.v.y += j / mA * nz; B.v.x -= j / mB * nx; B.v.y -= j / mB * nz;
+              if (A.dash > 0) { B.v.x -= nx * 2.6 * boost; B.v.y -= nz * 2.6 * boost; } if (B.dash > 0) { A.v.x += nx * 2.6 * boost; A.v.y += nz * 2.6 * boost; }
+              const hard = -rv > 3 || A.dash > 0 || B.dash > 0; const fA = Math.atan2(nx, nz), backA = Math.cos(A.mon.rotation.y - fA) > .5, backB = Math.cos(B.mon.rotation.y - fA - Math.PI) > .5; // ¿le pegaron por la espalda?
+              A.hit = { by: c, t: tt(), dash: B.dash > 0, back: backA && !(A.dash > 0) }; B.hit = { by: a, t: tt(), dash: A.dash > 0, back: backB && !(B.dash > 0) };
+              if (hard) { C.sfx.bump(); X().tone(140, 0, .1, 'square', .05, 90); shake = Math.max(shake, .12); A.mon.userData.hitK = B.mon.userData.hitK = 1; const mid = A.mon.position.clone().add(B.mon.position).multiplyScalar(.5).setY(TOP + 1); st.burst(mid, ['#ffffff', '#ffd45a', '#ff8a5a'], 12, { spd: 3.5, size: .35, g: 2 }); hall.cheer(.25); } }
+            const push2 = (MIN - l) / 2; A.mon.position.x += nx * push2; A.mon.position.z += nz * push2; B.mon.position.x -= nx * push2; B.mon.position.z -= nz * push2; } }
+        clock = t; camF(); tg.place();
+        const al = P.filter(p => p.alive); return (al.length <= 1 && P.every(p => !p.fly || p.fly.t > 1.1)) || t > 17; });
+      live = false; P.forEach(p => { p.in = [0, 0]; });
+      const al = P.map((p, i) => i).filter(i => P[i].alive).sort((x, y) => P[x].mon.position.length() - P[y].mon.position.length()), order = al.concat(outs.slice().reverse());
+      order.forEach((i, k) => { P[i].pts += n - 1 - k + (k === 0 ? 1 : 0); }); const w = order[0]; P[w].wins++;
+      // el árbitro señala al ganador con su abanico
+      const wp = P[w].mon.position; ref.lookAt(wp.x, ref.position.y, wp.z); if (ref.userData.fan) ref.userData.fan.rotation.z = 1.2; C.act(P[w].mon, 'cheer', 2); A2.applause && A2.applause(); hall.cheer(1);
+      st.look(wp.clone().setY(TOP + .9), 4.2, 1.6); await C.banner(`🏅 ¡${C.esc(S0.pl[w].name)} gana el combate ${b + 1}!`, 1500); showPts(); ref.rotation.set(0, 0, 0);
+      P.forEach(p => { p.mon.rotation.x = 0; });
+    }
+    off.off();
+    // ---------- campeón: Yokozuna, lluvia de cojines ----------
+    const fin = F.rankBy(n, i => P[i].pts * 10 + P[i].wins); const champ = P[fin[0]]; reset(); { let q = 0; P.forEach((p, i) => { if (i === fin[0]) return; const x = (q++ - (n - 2) / 2) * 1.6; p.mon.position.set(x, TOP, -1.9); p.mon.rotation.y = 0; C.act(p.mon, 'wave', 3); }); }
+    champ.mon.position.set(0, TOP, 0); champ.mon.rotation.y = 0; st.look(new TH.Vector3(0, TOP + 1, 0), 5.5, 2.2); st.camP.copy(st.camT);
+    const belt = new TH.Mesh(new TH.TorusGeometry(.62, .1, 8, 28), new TH.MeshStandardMaterial({ color: 0xffffff, emissive: 0x666655, roughness: .5 })); belt.rotation.x = Math.PI / 2; belt.position.y = .62; champ.mon.add(belt); // cuerda blanca de yokozuna (tsuna)
+    C.act(champ.mon, has(champ, 'dance') ? 'dance' : 'cheer', 4); C.sfx.fan(); A2.applause && A2.applause(); hall.cheer(1.4); st.confetti(new TH.Vector3(0, TOP + 4, 0), 70);
+    const zab = []; for (let k = 0; k < 18; k++) { const m = mesh(new TH.BoxGeometry(.8, .14, .8), Mt([0x7a2a3a, 0x2a3a7a, 0x8a4dd6][k % 3])); const a = rnd(0, 6.283); m.position.set(Math.cos(a) * 11, 1.5, Math.sin(a) * 11); sc.add(m); zab.push(m);
+      const tgt = new TH.Vector3(rnd(-3, 3), TOP + .1, rnd(-3, 3)), tt2 = rnd(1, 1.6), v = tgt.clone().sub(m.position).divideScalar(tt2); v.y = (tgt.y - m.position.y) / tt2 + 4.9 * tt2; const sp = new TH.Vector3(rnd(-6, 6), rnd(-6, 6), rnd(-6, 6)); const t0 = performance.now() + k * 70;
+      st.fx.push({ obj: m, upd: (now, dt) => { if (now < t0) return true; if (m.position.y > TOP + .08) { m.position.addScaledVector(v, dt); v.y -= 9.8 * dt; m.rotation.x += sp.x * dt; m.rotation.z += sp.z * dt; } else m.rotation.set(0, m.rotation.y, 0); return now - t0 < 4200; } }); }
+    await C.banner(`🏆 ¡${C.esc(S0.pl[fin[0]].name)} es el Yokozuna!`, 2200, 'cd'); champ.mon.remove(belt); tg.rm();
+    return fin;
+  } };
+let clock = 0; const tt = () => clock;
+})();
