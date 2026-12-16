@@ -34,8 +34,12 @@ const sfx = {
   bump: () => { tone(200, 0, .14, 'sine', .2, 110); K.noise && ac() && K.noise(0, .06, .1, 900); },
   fall: () => tone(800, 0, .8, 'sine', .08, 200),
   boost: () => { tone(500, 0, .1, 'sine', .05, 900); },
-  jump: () => tone(400, 0, .3, 'sine', .07, 1000)
+  jump: () => tone(400, 0, .3, 'sine', .07, 1000),
+  // pasitos suaves (en los minijuegos, al ritmo de las piernas) y un «fiu» al brincar
+  step: (run) => { if (!ac()) return; K.noise && K.noise(0, .045, run ? .05 : .035, rnd(900, 1400)); tone(rnd(110, 140), 0, .05, 'sine', run ? .035 : .025, 80); },
+  whoosh: () => { if (!ac()) return; K.noise && K.noise(0, .18, .05, 2400); tone(300, 0, .22, 'sine', .035, 620); }
 };
+let STEPT = 0;
 // música alegre sencilla (se puede apagar)
 const koto = (f, t0, v = .07) => { const a2 = ac(); if (!a2) return; tone(f, t0, 1.1, 'triangle', v); tone(f * 1.003, t0, .9, 'sine', v * .6); tone(f * 2, t0, .25, 'sine', v * .25); K.noise && K.noise(t0, .02, v * .4, 3000); };
 const flute = (f, t0, d, v = .035) => { const a2 = ac(); if (!a2) return; const o = a2.createOscillator(), g = a2.createGain(), lf = a2.createOscillator(), lg = a2.createGain(), t = a2.currentTime + t0; o.type = 'sine'; o.frequency.setValueAtTime(f * .985, t); o.frequency.linearRampToValueAtTime(f, t + .12);
@@ -98,6 +102,22 @@ const pjBuf = {}; const pjLoad = (k) => pjBuf[k] || (pjBuf[k] = fetch('img/fiest
 const pjParse = async (k) => { const b = await pjLoad(k); const TH = T(); if (!b || !TH.GLTFLoader) return null; const L = new TH.GLTFLoader(); if (TH.MeshoptDecoder) L.setMeshoptDecoder(TH.MeshoptDecoder); return new Promise(res => { try { L.parse(b.slice(0), '', res, () => res(null)); } catch (e) { res(null); } }); };
 const MIX = new Set(); let mixT = 0;
 const mixLoop = (t) => { const dt = Math.min(.05, mixT ? (t - mixT) / 1000 : 0); mixT = t; const now = performance.now(); MIX.forEach(a => { if (now - a.seen < 300) a.tick(dt); else if (a.seen && now - a.seen > 60000) MIX.delete(a); }); if (MIX.size) requestAnimationFrame(mixLoop); else mixT = 0; };
+// Costuras: los vértices repetidos en la misma posición (bordes de la textura) reciben el mismo peso, y en la frontera entre
+// piezas (brazo-torso, pierna-cadera) el peso se suaviza unas vueltas: así no se abren grietas ni se forman losas al moverse.
+const seam = (g, si, sw, H, B) => { const side = (b) => { const nm = B && B[b] ? B[b].name : ''; return /^Left/.test(nm) ? 'L' : /^Right/.test(nm) ? 'R' : ''; }; const pos = g.attributes.position, n = pos.count, key = new Map(), wid = new Int32Array(n); let m = 0;
+  for (let i = 0; i < n; i++) { const k = Math.round(pos.getX(i) * 2e3) + ',' + Math.round(pos.getY(i) * 2e3) + ',' + Math.round(pos.getZ(i) * 2e3); let w = key.get(k); if (w == null) { w = m++; key.set(k, w); } wid[i] = w; }
+  const W = Array.from({ length: m }, () => new Map()), cnt = new Uint16Array(m);
+  for (let i = 0; i < n; i++) { const M = W[wid[i]]; cnt[wid[i]]++; [[si.getX(i), sw.getX(i)], [si.getY(i), sw.getY(i)], [si.getZ(i), sw.getZ(i)], [si.getW(i), sw.getW(i)]].forEach(([b, w]) => { if (w > 0) M.set(b, (M.get(b) || 0) + w); }); }
+  const nb = Array.from({ length: m }, () => new Set()), ix = g.index; const tri = ix ? ix.count : n;
+  for (let t = 0; t + 2 < tri; t += 3) { const a = wid[ix ? ix.getX(t) : t], b = wid[ix ? ix.getX(t + 1) : t + 1], c = wid[ix ? ix.getX(t + 2) : t + 2]; nb[a].add(b).add(c); nb[b].add(a).add(c); nb[c].add(a).add(b); }
+  const top = (M) => { let d = -1, dw = -1; M.forEach((w, b) => { if (w > dw) { dw = w; d = b; } }); return d; }; const rigidHead = (M) => top(M) === H && (M.get(H) || 0) >= .999 * [...M.values()].reduce((a, b) => a + b, 0);
+  let cur = W; for (let it = 0; it < 3; it++) { const nx = cur.map((M, v) => { if (rigidHead(M) || !nb[v].size) return M; const d = top(M); const sd = side(d), ok = [...nb[v]].filter(u => { const s2 = side(top(cur[u])); return !sd || !s2 || s2 === sd; }); let edge = false; ok.forEach(u => { if (top(cur[u]) !== d) edge = true; }); if (!edge) return M; // nunca mezcla pie izquierdo con derecho
+      const sum = new Map(), tot = [...M.values()].reduce((a, b) => a + b, 0) || 1; M.forEach((w, b) => sum.set(b, w / tot * .5)); const k = .5 / ok.length;
+      ok.forEach(u => { const U = cur[u], tu = [...U.values()].reduce((a, b) => a + b, 0) || 1; U.forEach((w, b) => sum.set(b, (sum.get(b) || 0) + w / tu * k)); }); return sum; }); cur = nx; }
+  for (let i = 0; i < n; i++) { const M = cur[wid[i]], arr = [...M.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4), tot = arr.reduce((a, e) => a + e[1], 0) || 1; while (arr.length < 4) arr.push([0, 0]);
+    si.setXYZW(i, arr[0][0], arr[1][0], arr[2][0], arr[3][0]); sw.setXYZW(i, arr[0][1] / tot, arr[1][1] / tot, arr[2][1] / tot, arr[3][1] / tot); }
+  // triángulos que unen el pie izquierdo con el derecho (piezas pegadas en el modelo): se quitan para que no se estire una «membrana» al caminar
+  if (ix) { const sv = (t) => side(top(cur[wid[ix.getX(t)]])); let cut = 0; for (let t = 0; t + 2 < ix.count; t += 3) { const a = sv(t), b = sv(t + 1), c = sv(t + 2); const S2 = new Set([a, b, c]); if (S2.has('L') && S2.has('R')) { const v0 = ix.getX(t); ix.setX(t + 1, v0); ix.setX(t + 2, v0); cut++; } } if (cut) ix.needsUpdate = true; } };
 // Re-pesado del esqueleto automático: cabeza, torso y cola rígidos; solo brazos y piernas se doblan
 const pjFix = (m) => { const TH = T(), rest = [];
   m.traverse(o => { if (!o.isSkinnedMesh || o.userData.fixed) return; o.userData.fixed = 1; const sk = o.skeleton, B = sk.bones, idx = (n) => B.findIndex(b => b.name === n);
@@ -113,44 +133,71 @@ const pjFix = (m) => { const TH = T(), rest = [];
     const chains = {}; const near = (p, i) => { const c = chains[i] || (chains[i] = chain(i)); return c.length ? Math.min(...c.map(([a, b]) => segD(p, a, b))) : 9; };
     const xHip = bp[HP].x, aX = { Left: idx('LeftArm'), Right: idx('RightArm') }; const armOut = (p, i) => { if (/Shoulder/.test(B[i].name)) return false; const s = /^Right/.test(B[i].name) ? 'Right' : 'Left', a = aX[s]; return a < 0 || (Math.abs(p.x - xHip) > Math.abs(bp[a].x - xHip) - .04 && p.z > bp[a].z - .15); }; // brazo: solo lo que sale del hombro hacia fuera, el pecho no se jala
     const bz = {}; const backZ = (i) => bz[i] != null ? bz[i] : (bz[i] = Math.min(...(chains[i] || (chains[i] = chain(i))).flat().map(p => p.z), bp[i].z)); // la cola queda detrás de las piernas: no la mueve la pierna
+    const KN = { Left: idx('LeftLeg'), Right: idx('RightLeg') }; const kneeY = (i) => { const j = KN[/^Right/.test(B[i].name) ? 'Right' : 'Left']; return j >= 0 ? bp[j].y : yHip - span * .5; };
+    const LOW = ['LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightLeg', 'RightFoot', 'RightToeBase'].map(idx).filter(j => j >= 0), lowY = Math.min(...['LeftLeg', 'RightLeg'].map(idx).filter(j => j >= 0).map(j => bp[j].y), yHip - span * .3);
     const set = (i, a, wa, b = 0, wb = 0) => { si.setXYZW(i, a, b, 0, 0); sw.setXYZW(i, wa, wb, 0, 0); };
     for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i); let d = si.getX(i), dw = sw.getX(i); [si.getY(i), si.getZ(i), si.getW(i)].forEach((j, q) => { const w = [sw.getY(i), sw.getZ(i), sw.getW(i)][q]; if (w > dw) { dw = w; d = j; } });
       const gr = grp[d];
+      if (LOW.length && v.y < lowY) { let bj = -1, bd = 9; for (const j of LOW) { if (v.z < backZ(j) - .2) continue; const dd = v.distanceTo(bp[j]); if (dd < bd) { bd = dd; bj = j; } } if (bj >= 0 && bd < .32 && grp[d] !== 'arm') { set(i, bj, 1); continue; } } // pie que el esqueleto automático pegó a la cadera: va con el hueso de pierna más cercano
+      if (gr === 'leg' && v.y < kneeY(d) + .03 && v.z > backZ(d) - .2 && near(v, d) < .2) continue; // de la rodilla para abajo (espinilla, pie, dedos) siempre con su pierna: antes el pie se quedaba pegado a la cadera y se aplastaba
       if ((gr === 'arm' || gr === 'leg') && (gr === 'leg' || armOut(v, d)) && v.y < cut + .02 && near(v, d) < (gr === 'arm' ? (/Hand/.test(B[d].name) ? .06 : .13) : .15) && v.z > zHip - .2 && (gr === 'arm' || v.z > backZ(d) - .07)) continue; // brazos y piernas: solo cerca de su hueso
       if (v.y >= cut + .03) { set(i, H, 1); continue; } // cabeza rígida (orejas, cuernos, pelo); cuello, columna y cabeza quedan en reposo: el cuerpo entero es un bloque que sigue la cadera, y la cola no se rompe
       if (v.y >= cut - .05) { const t = (v.y - (cut - .05)) / .08; set(i, H, t, SP, 1 - t); continue; } // cuello suave
       const t = Math.max(0, Math.min(1, (v.y - yHip) / span)); set(i, SP, t, HP, 1 - t); } // torso y cola
+    seam(g, si, sw, H, B);
     si.needsUpdate = true; sw.needsUpdate = true;
-    B.forEach(b => rest.push([b, b.quaternion.clone(), grp[B.indexOf(b)], b.position.clone(), b.scale.clone()])); });
+    rest.auto = true; B.forEach(b => rest.push([b, b.quaternion.clone(), grp[B.indexOf(b)], b.position.clone(), b.scale.clone()])); });
   return rest; };
+// Los huesos se acercan a su pose de reposo después de cada cuadro de animación: cabeza y columna fijas, torso suave,
+// y manos, pies y dedos SIEMPRE en reposo (el auto-esqueleto los doblaba de más y aplastaba pies y manos). Antebrazo y
+// espinilla a medias: los brazos y las piernas se mueven como piezas de un muñeco, sin estirarse ni aplanarse.
+const RELAX = (b, gr, auto) => gr === 'head' || /^Spine/.test(b.name) || /Foot|Toe|Hand/.test(b.name) ? 1 : gr === 'torso' ? .55 : gr === 'arm' ? (auto ? .75 : .8) : /Leg$/.test(b.name) && !/UpLeg/.test(b.name) ? (auto ? .5 : .3) : .35;
+const relax = (rest) => { for (const r of rest) { const [b, q, gr, p0, s0] = r; const k = r[5] != null ? r[5] : (r[5] = RELAX(b, gr, rest.auto)); b.quaternion.slerp(q, k); if (k === 1 || gr === 'head' || /^Spine/.test(b.name)) { b.position.copy(p0); b.scale.copy(s0); } else if (gr !== 'torso') b.scale.copy(s0); } };
 const pjMon = async (k, h) => {
   const TH = T(), gl = await pjParse(k); if (!gl) return null; const g = new TH.Group(), m = gl.scene;
   m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; if (k === 'buda' && o.material) { o.material = o.material.clone(); o.material.metalness = .85; o.material.roughness = .28; o.material.color && o.material.color.multiply(new TH.Color(1, .82, .45)); o.material.emissive && o.material.emissive.setHex(0x3a2600); } } });
   const bx = new TH.Box3().setFromObject(m), sz = new TH.Vector3(), ct = new TH.Vector3(); bx.getSize(sz); bx.getCenter(ct); const s0 = h / (sz.y || 1);
-  m.scale.setScalar(s0); m.userData.s0 = s0; m.position.set(-ct.x * s0, -bx.min.y * s0, -ct.z * s0); const pv = new TH.Group(); pv.rotation.y = k === 'zumian' ? 0 : -Math.PI / 2; pv.add(m); g.add(pv);
+  m.scale.setScalar(s0); m.position.set(-ct.x * s0, -bx.min.y * s0, -ct.z * s0); const pv = new TH.Group(); pv.rotation.y = k === 'zumian' || k === 'monje' ? 0 : -Math.PI / 2; pv.add(m); g.add(pv);
   g.userData.h = h; g.userData.w = h * .8; g.userData.pj = k;
-  const rest = pjFix(m);
+  const rest = k === 'monje' ? [] : pjFix(m); // el monje usa los pesos de Meshy tal cual (humano sin cola: la reverencia necesita la espalda)
   const mixer = new TH.AnimationMixer(m), acts = {}; gl.animations.forEach(c => { const a = mixer.clipAction(c); acts[c.name] = a; });
   const ONCE = { jump: 2.2, cheer: 2.4, wave: 2.4, bow: 2.6, fall: 2.3, dance: 4 };
-  let cur = null, until = 0, last = null; const W = new TH.Vector3(), P0 = new TH.Vector3(); let spd = 0;
+  let cur = null, until = 0, last = null; const W = new TH.Vector3(), P0 = new TH.Vector3(), CQ = new TH.Quaternion(), CF = new TH.Vector3(), CP = new TH.Vector3(); let spd = 0, mode = 'idle', idleT = 0, hold = 0, ry = null;
+  // paso natural de cada animación (cuánto avanza el pie por ciclo): así la velocidad de las piernas iguala a la del cuerpo y no «patina»
+  const NAT = { walk: .42 * h / 1.3, run: .85 * h / 1.3 }; try { const ft = []; m.traverse(o => { if (o.isBone && /foot$/i.test(o.name)) ft.push(o); }); const f = ft[0], v = new TH.Vector3(), q = new TH.Vector3();
+    if (f) for (const cl of ['walk', 'run']) { const a = acts[cl]; if (!a) continue; let mn = [1e9, 1e9], mx = [-1e9, -1e9]; for (let s = 0; s < 16; s++) { a.reset(); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * s / 16); relax(rest); g.updateMatrixWorld(true); f.getWorldPosition(v); g.worldToLocal(q.copy(v)); mn = [Math.min(mn[0], q.x), Math.min(mn[1], q.z)]; mx = [Math.max(mx[0], q.x), Math.max(mx[1], q.z)]; mixer.stopAllAction(); }
+      const rg = Math.max(mx[0] - mn[0], mx[1] - mn[1]); if (rg > .02 * h) NAT[cl] = 2 * rg / a.getClip().duration; } } catch (e) { }
+  g.userData.nat = NAT;
   const go = (n, fade = .35, from = 0) => { const a = acts[n]; if (!a || cur === a) return; a.reset(); a.time = from; a.setEffectiveWeight(1); a.enabled = true; a.play(); if (cur) cur.crossFadeTo(a, fade, true); else a.fadeIn(fade); cur = a; };
   const A = { seen: 0, tick: (dt) => {
     g.getWorldPosition(W); if (last) { const d = Math.hypot(W.x - last.x, W.z - last.z); spd += ((dt ? d / dt : 0) - spd) * Math.min(1, dt * 8); } last = (last || P0).copy(W);
     const now = performance.now();
-    if (now > until) { const sc = g.getWorldScale(P0.clone()).x || 1, v = spd / sc; const want = 'idle'; // caminar/correr del esqueleto deforma las piernas: se mueven con saltitos (abajo), estilo consola if (want !== 'idle' && cur === acts.idle || want === 'idle' || !cur || cur === acts.jump || cur === acts.cheer || cur === acts.wave || cur === acts.bow || cur === acts.fall || cur === acts.dance || want === 'run' && cur === acts.walk || want === 'walk' && cur === acts.run) go(want, want === 'idle' ? .45 : .25);
-      if (cur) cur.timeScale = 1; }
-    { const sc = g.getWorldScale(P0.clone()).x || 1, v = g.userData.ride ? 0 : spd / sc; A.ph = (A.ph || 0) + dt * (9 + Math.min(6, v * 1.5)); const on = v > .5 ? 1 : 0; A.mv = (A.mv || 0) + (on - (A.mv || 0)) * Math.min(1, dt * 10);
-      const b = Math.abs(Math.sin(A.ph)); pv.position.y = A.mv * b * h * .09; pv.rotation.x = A.mv * Math.sin(A.ph * 2) * .05; m.scale.set(m.userData.s0 * (1 + A.mv * (1 - b) * .06), m.userData.s0 * (1 - A.mv * (1 - b) * .08), m.userData.s0 * (1 + A.mv * (1 - b) * .06)); }
-    mixer.update(dt); for (const [b, q, gr, p0, s0] of rest) { const fix = gr === 'head' || /^Spine/.test(b.name); b.quaternion.slerp(q, fix ? 1 : gr === 'torso' ? .55 : .35); if (fix) { b.position.copy(p0); b.scale.copy(s0); } else if (gr !== 'torso') b.scale.copy(s0); } } };
-  g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; mixer.stopAllAction(); cur = null; a.reset(); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); for (const [b, q, gr, p0, s0] of rest) { const fix = gr === 'head' || /^Spine/.test(b.name); b.quaternion.slerp(q, fix ? 1 : gr === 'torso' ? .55 : .35); if (fix) { b.position.copy(p0); b.scale.copy(s0); } else if (gr !== 'torso') b.scale.copy(s0); } return 1; };
+    if (now > until) { const sc = g.getWorldScale(P0.clone()).x || 1, v = spd / sc;
+      // con margen (histéresis) para no parpadear entre quieto, caminar y correr
+      const runAt = NAT.walk * 1.8; mode = g.userData.ride || v < h * (mode === 'idle' ? .16 : .09) ? 'idle' : v > runAt * (mode === 'run' ? .8 : 1) ? 'run' : 'walk'; const want = mode;
+      if (want !== 'idle' && cur === acts.idle || want === 'idle' || !cur || cur === acts.jump || cur === acts.cheer || cur === acts.wave || cur === acts.bow || cur === acts.fall || cur === acts.dance || want === 'run' && cur === acts.walk || want === 'walk' && cur === acts.run) go(want, want === 'idle' ? .35 : .2);
+      if (cur) cur.timeScale = cur === acts.walk ? Math.max(.75, Math.min(2.2, v / NAT.walk)) : cur === acts.run ? Math.max(.85, Math.min(3, v / NAT.run)) : 1; }
+    if (FACE && cur && (cur === acts.walk || cur === acts.run)) { A.ph = (A.ph || 0) + dt * cur.timeScale * 2 / cur.getClip().duration; if (A.ph >= 1) { A.ph -= Math.floor(A.ph); if (now - STEPT > 70) { STEPT = now; sfx.step(cur === acts.run); } } } else A.ph = .5;
+    // en los minijuegos, quien está quieto se voltea poco a poco hacia la cámara (de frente), salvo que el juego lo esté girando
+    idleT = mode === 'idle' && now > until ? idleT + dt : 0;
+    if (FACE && !g.userData.noFace && g.parent) { if (ry != null && Math.abs(g.rotation.y - ry) > 1e-4) hold = now + 1500;
+      if (idleT > .5 && now > hold) { FACE.cam.getWorldPosition(CP); g.parent.getWorldQuaternion(CQ); CF.set(0, 0, 1).applyQuaternion(CQ); let d = Math.atan2(CP.x - W.x, CP.z - W.z) - Math.atan2(CF.x, CF.z) - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); g.rotation.y += d * (1 - Math.exp(-dt * 3.5)); }
+      ry = g.rotation.y; } else ry = null;
+    mixer.update(dt); relax(rest); } };
+  g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; mixer.stopAllAction(); cur = null; a.reset(); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); relax(rest); return 1; };
   g.userData.has = (n) => !!acts[n];
-  g.userData.act = (n, secs) => { if (n === 'bow' && k !== 'samurai' || n === 'skip') n = 'cheer'; if (n === 'cheer' && k === 'inoshishi') n = 'jump'; /* su brazo derecho estira la ropa al festejar */ if (!acts[n]) return; go(n, .25, n === 'jump' || n === 'cheer' ? .2 : 0); until = performance.now() + 1000 * (secs || ONCE[n] || 2); };
+  // para el control de cada quien: qué animación lleva y a qué ritmo; y forzar una animación (en el control se repite la de la pantalla grande)
+  g.userData.anim = () => { const n = Object.keys(acts).find(x => acts[x] === cur) || 'idle'; return [n, cur ? +cur.timeScale.toFixed(2) : 1]; };
+  g.userData.force = (n, ts = 1) => { if (!acts[n]) return; go(n, .2, n === 'jump' || n === 'cheer' ? .2 : 0); if (cur) cur.timeScale = ts; until = performance.now() + 864e5; };
+  g.userData.act = (n, secs) => { if (FACE && n === 'jump') sfx.whoosh(); if (n === 'bow' && k !== 'samurai' && k !== 'monje' || n === 'skip') n = 'cheer'; if (n === 'cheer' && k === 'inoshishi') n = 'jump'; /* su brazo derecho estira la ropa al festejar */ if (!acts[n]) return; go(n, .25, n === 'jump' || n === 'cheer' ? .2 : 0); until = performance.now() + 1000 * (secs || ONCE[n] || 2); };
   m.traverse(o => { if (o.isSkinnedMesh || o.isMesh) o.onBeforeRender = () => { if (!A.seen) { MIX.add(A); if (MIX.size === 1 || !mixT) requestAnimationFrame(mixLoop); } A.seen = performance.now(); }; });
   go('idle', 0, Math.random() * 3); mixer.update(0); return g;
 };
 const act = (o, n, secs) => o && o.userData && o.userData.act && o.userData.act(n, secs);
+// girar suave hacia un ángulo (en vez de voltear de golpe): k = qué tan rápido
+const turnTo = (o, a, dt, k = 11) => { let d = a - o.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); o.rotation.y += d * (1 - Math.exp(-dt * k)); };
 const makeMon = async (c, h) => {
-  if (c && c.pj) { const pm = await pjMon(c.pj, h * 1.05); if (pm) return pm; }
+  if (c && c.pj) { const pm = await pjMon(c.pj, h * 1.05); if (pm) { pm.userData.pc = c; return pm; } }
   const TH = T(), g = new TH.Group(), A = AR();
   const glb = c && c.pj ? null : K.glbFor ? await K.glbFor(A.img(c)).catch(() => null) : null;
   if (glb) { const m = glb.clone(true); m.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.castShadow = true; } });
@@ -195,7 +242,7 @@ class Stage {
   confetti(at, n = 60) { const TH = T(); for (let k = 0; k < n; k++) { const m = new TH.Mesh(new TH.PlaneGeometry(.18, .3), new TH.MeshBasicMaterial({ color: COLS[k % 4], side: 2 })); m.position.copy(at); this.s.add(m);
       const v = new TH.Vector3(rnd(-4, 4), rnd(5, 10), rnd(-4, 4)), spin = new TH.Vector3(rnd(-8, 8), rnd(-8, 8), rnd(-8, 8)), t0 = performance.now();
       this.fx.push({ obj: m, upd: (now, dt) => { m.position.addScaledVector(v, dt); v.y -= 9 * dt; v.multiplyScalar(.985); m.rotation.x += spin.x * dt; m.rotation.y += spin.y * dt; return now - t0 < 2600; } }); } }
-  loop(now) { if (this.dead) return; requestAnimationFrame(this.loop); const dt = Math.min(.05, (now - (this.last || now)) / 1000); this.last = now; const t = (now - this.t0) / 1000;
+  loop(now) { if (this.dead) return; requestAnimationFrame(this.loop); const dt = Math.min(.05, (now - (this.last || now)) / 1000) * (this.pace || 1); this.last = now; const t = (now - this.t0) / 1000;
     this.tw = this.tw.filter(w => { const k = Math.min(1, (now - w.t0) / w.ms); w.fn(w.e(k), k); if (k >= 1) { w.res(); return false; } return true; });
     this.fx = this.fx.filter(f => { const ok = f.upd(now, dt); if (!ok) { this.s.remove(f.obj); f.obj.geometry && f.obj.geometry.dispose && f.obj.geometry.dispose(); f.obj.material && f.obj.material.dispose(); } return ok; });
     this.upd.forEach(f => f(t, dt));
@@ -409,6 +456,14 @@ const templeArt = (B) => { const cv = document.createElement('canvas'); cv.width
   g.fillStyle = '#00000022'; g.beginPath(); g.moveTo(0, 330); for (let x = 0; x <= 640; x += 40) g.lineTo(x, 300 + Math.sin(x / 70) * 20); g.lineTo(640, 400); g.lineTo(0, 400); g.fill();
   const red = '#' + B.accent.toString(16).padStart(6, '0'); g.fillStyle = red; g.fillRect(150, 150, 22, 200); g.fillRect(468, 150, 22, 200); g.fillStyle = '#222'; g.fillRect(110, 120, 420, 26); g.fillStyle = red; g.fillRect(130, 170, 380, 18);
   g.font = 'bold 64px serif'; g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(B.kanji, 320, 290); return cv.toDataURL(); };
+// monje 3D (cute, con esqueleto y animaciones): reemplaza al monje de piezas cuando termina de cargar
+const monkUp = async () => { const mk = S && S.monk; if (!mk) return; const g = await pjMon('monje', 2.25).catch(() => null); if (!g || !S || S.monk !== mk) return;
+  mk.children.slice().forEach(c => { c.visible = false; }); mk.add(g); mk.userData.pj = g;
+  const TH = T(); let hand = null; g.traverse(o => { if (!hand && o.isBone && /RightHand$/i.test(o.name)) hand = o; });
+  const brush = new TH.Group(), wood = new TH.MeshStandardMaterial({ color: 0x8a5a2b, roughness: .6 }), hair = new TH.MeshStandardMaterial({ color: 0x151515, roughness: .9 });
+  const bh = new TH.Mesh(new TH.CylinderGeometry(.03, .03, .5, 10), wood); brush.add(bh); const tip = new TH.Mesh(new TH.ConeGeometry(.05, .14, 10), hair); tip.position.y = -.31; tip.rotation.x = Math.PI; brush.add(tip);
+  brush.visible = false; mk.userData.brush3 = brush; mk.userData.hand = hand; (hand || g).add(brush);
+  if (hand) { const ws = new TH.Vector3(); hand.getWorldScale(ws); brush.scale.setScalar(1 / (ws.x || 1)); } };
 const sealCine = async (i) => {
   const TH = T(), p = S.pl[i], B = G.FZ_BOARDS[S.bi], st = S.st, monk = S.monk, ov = $('#fzov'); ov.classList.add('cine');
   const mp = monk.position.clone(), fwd = new TH.Vector3(Math.sin(monk.rotation.y), 0, Math.cos(monk.rotation.y));
@@ -417,7 +472,8 @@ const sealCine = async (i) => {
   await st.tween(700, (k) => { o.position.lerpVectors(from, to, k); o.position.y = from.y + (mp.y + .3 - from.y) * k + Math.sin(k * Math.PI) * 1; });
   gong(); await banner(`⛩️ <b>${esc(B.n)}</b><small>El monje sellará el libro de ${esc(p.name)}</small>`, 1600, 'gold');
   // reverencia
-  await st.tween(600, (k) => { monk.rotation.x = Math.sin(k * Math.PI) * .35; o.userData.lean = Math.sin(k * Math.PI) * .4; });
+  const pj = monk.userData.pj; if (pj) { act(pj, 'bow', 2.6); await sleep(500); }
+  await st.tween(pj ? 1300 : 600, (k) => { if (!pj) monk.rotation.x = Math.sin(k * Math.PI) * .35; o.userData.lean = Math.sin(k * Math.PI) * .4; });
   // libro de sellos
   const book = new TH.Group(); const pg = canvasTex(512, 360, (g) => { g.fillStyle = '#f8f1e0'; g.fillRect(0, 0, 512, 360); g.strokeStyle = '#d8c9a5'; g.lineWidth = 4; g.strokeRect(8, 8, 496, 344); g.beginPath(); g.moveTo(256, 8); g.lineTo(256, 352); g.stroke(); });
   const pgM = new TH.Mesh(new TH.PlaneGeometry(1.6, 1.12), new TH.MeshStandardMaterial({ map: pg, roughness: .9 })); pgM.rotation.x = -Math.PI / 2 + .5; book.add(pgM); const cover = new TH.Mesh(new TH.BoxGeometry(1.7, .06, 1.2), new TH.MeshStandardMaterial({ color: 0x2a3b6b })); cover.position.y = -.05; cover.rotation.x = .5; book.add(cover);
@@ -425,14 +481,14 @@ const sealCine = async (i) => {
   st.camT.copy(mp.clone().addScaledVector(fwd, 2.6).addScaledVector(side, -1).setY(mp.y + 3.1)); st.camAt.copy(book.position);
   // pinceladas
   const ink = canvasTex(512, 360, (g) => { g.clearRect(0, 0, 512, 360); }); const inkM = new TH.Mesh(new TH.PlaneGeometry(1.6, 1.12), new TH.MeshBasicMaterial({ map: ink, transparent: true })); inkM.rotation.x = -Math.PI / 2 + .5; inkM.position.y = .005; book.add(inkM);
-  const cv = ink.image, g2 = cv.getContext('2d'); const arms = monk.userData.arms;
-  for (let k = 0; k < B.kanji.length; k++) { brushSnd(); await st.tween(420, (q) => { arms.rotation.x = -.2 + Math.sin(q * Math.PI * 2) * .15; arms.rotation.z = Math.sin(q * Math.PI * 3) * .1; g2.save(); g2.font = `bold ${Math.min(80, 300 / B.kanji.length)}px serif`; g2.fillStyle = `rgba(20,20,20,${q})`; g2.textAlign = 'center'; const step = 300 / B.kanji.length; g2.fillText(B.kanji[k], 384, 40 + step * (k + .8)); g2.restore(); ink.needsUpdate = true; }); }
-  arms.rotation.set(0, 0, 0);
+  const cv = ink.image, g2 = cv.getContext('2d'); const arms = pj ? new (T().Object3D)() : monk.userData.arms; if (pj) { const b3 = monk.userData.brush3; if (b3) b3.visible = true; }
+  for (let k = 0; k < B.kanji.length; k++) { brushSnd(); await st.tween(420, (q) => { if (pj) { monk.rotation.x = .1 + Math.sin(q * Math.PI * 2) * .05; monk.rotation.z = Math.sin(q * Math.PI * 3) * .04; } arms.rotation.x = -.2 + Math.sin(q * Math.PI * 2) * .15; arms.rotation.z = Math.sin(q * Math.PI * 3) * .1; g2.save(); g2.font = `bold ${Math.min(80, 300 / B.kanji.length)}px serif`; g2.fillStyle = `rgba(20,20,20,${q})`; g2.textAlign = 'center'; const step = 300 / B.kanji.length; g2.fillText(B.kanji[k], 384, 40 + step * (k + .8)); g2.restore(); ink.needsUpdate = true; }); }
+  arms.rotation.set(0, 0, 0); if (pj) { monk.rotation.x = 0; monk.rotation.z = 0; if (monk.userData.brush3) monk.userData.brush3.visible = false; }
   // sello rojo que cae
   const seal = new TH.Mesh(new TH.CylinderGeometry(.32, .32, .3, 24), new TH.MeshStandardMaterial({ color: 0xc8102e, roughness: .4 })); seal.position.copy(book.position).add(new TH.Vector3(0, 2, 0)); st.s.add(seal);
   await st.tween(450, (k) => { seal.position.y = book.position.y + 2 - k * k * 1.9; }, (t) => t);
   stampSnd(); g2.save(); g2.translate(130, 180); g2.rotate(-.12); g2.fillStyle = '#c8102e'; g2.fillRect(-80, -80, 160, 160); g2.fillStyle = '#f8f1e0'; g2.fillRect(-68, -68, 136, 136); g2.fillStyle = '#c8102e'; g2.font = 'bold 54px serif'; g2.textAlign = 'center'; g2.fillText(B.kanji.slice(0, 2), 0, 18); g2.restore(); ink.needsUpdate = true;
-  st.burst(seal.position.clone(), ['#c8102e', '#ffd45a', '#fff'], 50, { spd: 6, size: .5 }); st.confetti(book.position.clone().setY(mp.y + 2.5), 60); p.obj.userData.hitK = 1; act(p.obj, 'bow');
+  st.burst(seal.position.clone(), ['#c8102e', '#ffd45a', '#fff'], 50, { spd: 6, size: .5 }); st.confetti(book.position.clone().setY(mp.y + 2.5), 60); p.obj.userData.hitK = 1; act(p.obj, 'bow'); if (pj) act(pj, 'cheer');
   await st.tween(400, (k) => { seal.position.y = book.position.y + .1 + k * 1.5; seal.material.opacity = 1 - k; seal.material.transparent = true; }); st.s.remove(seal);
   await sleep(500); sfx.fan();
   const card = ovl(`<div class="modal center fz-seal"><small>SELLO DEL TEMPLO</small><div class="fz-photo"><img id="fzph" src="${templeArt(B)}" alt=""></div><h2>${esc(B.n)}</h2><p class="muted">${esc(B.city)} · ${B.kanji}</p><p><b>${esc(p.name)}</b> tiene ahora <b>${p.lan} ⛩️</b></p><button class="btn wide" id="ok">¡Gracias, monje!</button></div>`); photoInto($('#fzph', card), B.photo);
@@ -571,7 +627,7 @@ const sealToll = async (i) => { const p = S.pl[i], mk = S.marks && S.marks[p.pos
   S.st.look(a.clone().lerp(b, .5), Math.max(8, a.distanceTo(b) * .9), 8);
   await Promise.all(coins.map((c, k) => sleep(k * 90).then(() => S.st.tween(900, (q) => { c.position.lerpVectors(a, b, q); c.position.y += Math.sin(q * Math.PI) * 3; }).then(() => { S.st.s.remove(c); bell(1319, 0, .2, .05); }))));
   addF(i, -pay); addF(mk.i, pay); await sleep(700); };
-G._fzSeal2 = (i, at) => stampCine(i, at); G._fzStep = stepFx; G._fzToll = (i) => sealToll(i);
+G._fzMonk = (i) => sealCine(i); G._fzSeal2 = (i, at) => stampCine(i, at); G._fzStep = stepFx; G._fzToll = (i) => sealToll(i);
 const walk = async (i, n, num) => {
   const p = S.pl[i]; S._w0 = 1; S._wPrev = null; if (n > 0 && p.obj && p.obj.userData.act) await cloudOn(i);
   for (let k = n; k > 0; k--) { const nx = await choose(i, p.pos, k); p.hist.push(p.pos); p.pos = nx; p.sx.steps++; await hopTo(i, p.pos, k === 1); stepFx(i, p.pos, n - k, k === 1);
@@ -593,8 +649,10 @@ const useItem = async (i) => {
   return 1;
 };
 // minijuego aparte (duelo o premio) con su presentación
+// Mario (2026-12-16): los minijuegos iban muy acelerados; todo lo que se mueve en ellos va a este ritmo
+const PACE = .8; let FACE = null; const minOn = (on, M) => { S.st.pace = on ? PACE : 1; FACE = on && !(M && M.noFace) ? { cam: S.st.cam } : null; };
 const playSub = async (M, pl) => { const S0 = Object.create(S); S0.pl = pl; S0.st = S.st;
-  await miniIntro(M, pl, pl.length === 1 ? 'MINIJUEGO DE PREMIO' : 'DUELO 1 CONTRA 1'); S.st.orbOn = false; $('#fzrc').hidden = true; let res; try { res = await wipe(() => M.run(S0), pl.length === 1 ? '🏆' : '⚔️'); } catch (e) { console.error(e); res = pl.length === 1 ? 0 : [0, 1]; } S.st.orbOn = true; S.miInfo = null; await wipe(() => { S.st.render2 = null; S.st.setScene(S.board); }, '🎲'); return res; };
+  await miniIntro(M, pl, pl.length === 1 ? 'MINIJUEGO DE PREMIO' : 'DUELO 1 CONTRA 1'); S.st.orbOn = false; $('#fzrc').hidden = true; let res; minOn(1, M); try { res = await wipe(() => M.run(S0), pl.length === 1 ? '🏆' : '⚔️'); } catch (e) { console.error(e); res = pl.length === 1 ? 0 : [0, 1]; } minOn(0); S.st.orbOn = true; S.miInfo = null; await wipe(() => { S.st.render2 = null; S.st.setScene(S.board); }, '🎲'); return res; };
 const pickSub = (REG, key) => { if (S.forceSub && REG[S.forceSub]) return REG[S.forceSub]; const ks = Object.keys(REG); S[key] = (S[key] && S[key].length ? S[key] : ks.slice().sort(() => Math.random() - .5)); return REG[S[key].pop()]; };
 const vsSpace = async (i) => { const p = S.pl[i], os = S.pl.map((q, j) => j).filter(j => j !== i); if (!os.length || !G.FZ_DUEL) return;
   await banner('⚔️ <b>¡CASILLA VS!</b><small>Reta a alguien a un duelo</small>', 1300);
@@ -760,7 +818,7 @@ const miniIntro = async (M, pl, tag) => { const S0 = Object.create(S); S0.pl = p
     sfx.event(); const r = await new Promise(res => { $('#go', o).onclick = () => res('go'); $('#pr', o).onclick = () => res('pr'); $$('[data-rd]', o).forEach(b => b.onclick = () => { const k = +b.dataset.rd; ready[k] = !ready[k]; b.classList.toggle('on', ready[k]); b.textContent = ready[k] ? '✅ ¡Listo!' : '¿Listo?'; $('#go', o).disabled = !ready.every(x => x); sfx.beep && sfx.beep(); }); });
     o.remove(); if (r === 'go') return;
     const tagEl = document.createElement('div'); tagEl.className = 'fz-practice'; tagEl.textContent = '🎯 PRÁCTICA'; $('#fzov').appendChild(tagEl); S.st.orbOn = false; $('#fzrc').hidden = true;
-    try { await M.run(S0); } catch (e) { console.error(e); } tagEl.remove(); S.st.render2 = null; S.st.setScene(S.board); S.st.orbOn = true; } };
+    minOn(1, M); try { await M.run(S0); } catch (e) { console.error(e); } minOn(0); tagEl.remove(); S.st.render2 = null; S.st.setScene(S.board); S.st.orbOn = true; } };
 const miniTime = async (pick, M) => { const ks = Object.keys(MINI).filter(k => k !== pick).sort(() => Math.random() - .5).slice(0, 7).concat(pick).sort(() => Math.random() - .5), n = ks.length, at = ks.indexOf(pick), seg = 360 / n;
   const cols = ['#ff6b8a', '#ffd45a', '#5ed3ff', '#7ee08a', '#c39bff', '#ffa45a', '#ff8ad8', '#8ab4ff'];
   const o = ovl(`<div class="fz-mtime"><div class="fz-mt1">¡HORA DEL<br>MINIJUEGO!</div><div class="fz-wheel"><div class="fz-wh" style="background:conic-gradient(${ks.map((k, j) => `${cols[j % 8]} ${j * seg}deg ${(j + 1) * seg}deg`).join(',')})">${ks.map((k, j) => `<span style="transform:rotate(${j * seg + seg / 2}deg) translateY(-118px) rotate(${-(j * seg + seg / 2)}deg)"><b>${MINI[k].e}</b><i>${esc(MINI[k].n)}</i></span>`).join('')}</div><em>▼</em></div></div>`, 'fz-mtov');
@@ -771,28 +829,40 @@ const miniTime = async (pick, M) => { const ks = Object.keys(MINI).filter(k => k
 const miniRound = async () => {
   if (!S.bag || !S.bag.length) { S.bag = Object.keys(MINI).filter(k => k !== S.lastMini).sort(() => Math.random() - .5); } const k = S.forceMini || S.bag.pop(), M = MINI[k]; S.lastMini = k;
   await miniTime(k, M); await miniIntro(M, S.pl, 'MINIJUEGO');
-  S.st.orbOn = false; $('#fzrc').hidden = true; const order = (await wipe(() => M.run(S), '🎮')) || S.pl.map((p, i) => i); S.st.orbOn = true; S.miInfo = null; const pts = [10, 6, 3, 1];
+  S.st.orbOn = false; $('#fzrc').hidden = true; minOn(1, M); let order; try { order = (await wipe(() => M.run(S), '🎮')) || S.pl.map((p, i) => i); } finally { minOn(0); } S.st.orbOn = true; S.miInfo = null; const pts = [10, 6, 3, 1];
   const res = ovl(`<div class="modal center fz-mi"><h2>🏁 Resultados</h2>${order.map((i, k) => `<div class="fz-rk" style="--c:${COLS[i]}"><em>${k + 1}°</em><img src="${img(S.pl[i].c)}" alt=""><b>${esc(S.pl[i].name)}</b><span>+${(pts[k] || 0) * (S.fin5 && S.fin5.dbl ? 2 : 1)} 🎉</span></div>`).join('')}<button class="btn wide" id="ok">Seguir</button></div>`);
   sfx.fan(); const mul = S.fin5 && S.fin5.dbl ? 2 : 1; order.forEach((i, k) => { const g = (pts[k] || 0) * mul; S.pl[i].f += g; S.pl[i].sx.miniF += g; if (k === 0) { S.pl[i].sx.mini1++; act(S.pl[i].obj, 'jump', 2.4); } if (k === order.length - 1) S.pl[i].sx.miniL++; }); hud();
   await new Promise(r => $('#ok', res).onclick = r); res.remove();
   await wipe(() => { S.st.render2 = null; S.st.setScene(S.board); focus(0, 18, 22); }, '🎲');
 };
+// mantener apretado un botón o una imagen no abre el menú del sistema (guardar imagen, compartir, seleccionar)
+['contextmenu', 'selectstart', 'dragstart'].forEach(ev => document.addEventListener(ev, (e) => { if (e.target && e.target.closest && e.target.closest('.fz,.fzc') && !e.target.closest('input,textarea')) e.preventDefault(); }, true));
 // controles en pantalla para varios jugadores en un mismo aparato
 const CORNERS = (n) => [['l', 'b'], ['r', 'b'], ['l', 't'], ['r', 't']].slice(0, n);
 const pads = (players, kind, onInput) => {
-  const box = document.createElement('div'); box.className = 'fz-pads'; const hs = players.map((p, i) => i).filter(i => players[i].kind === 'human'); const cs = CORNERS(hs.length);
+  const box = document.createElement('div'); box.className = 'fz-pads'; const hs = players.map((p, i) => i).filter(i => players[i].kind === 'human'); const cs = CORNERS(hs.length); const sticks = [], wl = [];
   hs.forEach((i, k) => { const [x, y] = cs[k]; const el = document.createElement('div'); el.className = `fz-pad ${kind} ${x} ${y}`; el.style.setProperty('--c', COLS[i]);
     el.innerHTML = kind === 'stick' ? `<div class="knob"><img src="${img(players[i].c)}" alt=""></div>` : `<b>¡TOCA!</b><img src="${img(players[i].c)}" alt="">`; box.appendChild(el);
-    if (kind === 'stick') { let id = null, c0 = null; const R = 46; const knob = $('.knob', el);
-      el.addEventListener('pointerdown', (e) => { id = e.pointerId; try { el.setPointerCapture(id); } catch (_) { } const r = el.getBoundingClientRect(); c0 = [r.left + r.width / 2, r.top + r.height / 2]; mv(e); });
-      const mv = (e) => { if (e.pointerId !== id) return; let dx = e.clientX - c0[0], dy = e.clientY - c0[1]; const l = Math.hypot(dx, dy); if (l > R) { dx *= R / l; dy *= R / l; } knob.style.transform = `translate(${dx}px,${dy}px)`; onInput(i, dx / R, dy / R); };
-      el.addEventListener('pointermove', mv); const up = (e) => { if (e.pointerId !== id) return; id = null; knob.style.transform = ''; onInput(i, 0, 0); }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    if (kind === 'stick') { let id = null, c0 = null; const R = 48, DZ = .12; const knob = $('.knob', el); const tgt = [0, 0], cur = [0, 0]; sticks.push({ i, tgt, cur });
+      const down = (e) => { if (id != null && id !== e.pointerId) return; e.preventDefault(); id = e.pointerId; try { el.setPointerCapture(id); } catch (_) { } const r = el.getBoundingClientRect(); c0 = [r.left + r.width / 2, r.top + r.height / 2]; knob.classList.add('on'); el.classList.add('on'); mv(e); };
+      // zona muerta pequeña y respuesta suave: un toque leve camina, hasta el borde corre
+      const mv = (e) => { if (e.pointerId !== id || !c0) return; let dx = e.clientX - c0[0], dy = e.clientY - c0[1]; const l = Math.hypot(dx, dy); if (l > R) { dx *= R / l; dy *= R / l; } knob.style.transform = `translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px)`;
+        const m = Math.min(1, l / R), k = m < DZ ? 0 : Math.pow((m - DZ) / (1 - DZ), 1.3) / (m || 1); tgt[0] = dx / R * k; tgt[1] = dy / R * k; };
+      const up = (e) => { if (e.pointerId !== id) return; id = null; c0 = null; knob.classList.remove('on'); el.classList.remove('on'); knob.style.transform = ''; tgt[0] = tgt[1] = 0; };
+      el.addEventListener('pointerdown', down); el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
+      // si el dedo se sale del círculo y el aparato no respeta la captura, se sigue escuchando en la ventana
+      addEventListener('pointermove', mv); addEventListener('pointerup', up); wl.push(mv, up);
     } else el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); onInput(i); });
   });
   // teclado para pruebas en computadora: flechas = jugador 1, WASD = jugador 2; espacio/enter = tocar
-  const keys = {}; const kd = (e) => { keys[e.key] = e.type === 'keydown'; if (kind === 'tap' && e.type === 'keydown' && !e.repeat) { if (e.key === ' ' && hs[0] != null) onInput(hs[0]); if (e.key === 'Enter' && hs[1] != null) onInput(hs[1]); } if (kind === 'stick') { const ax = (a, b) => (keys[b] ? 1 : 0) - (keys[a] ? 1 : 0); if (hs[0] != null) onInput(hs[0], ax('ArrowLeft', 'ArrowRight'), ax('ArrowUp', 'ArrowDown')); if (hs[1] != null) onInput(hs[1], ax('a', 'd'), ax('w', 's')); } };
+  const keys = {}; const kd = (e) => { keys[e.key] = e.type === 'keydown'; if (kind === 'tap' && e.type === 'keydown' && !e.repeat) { if (e.key === ' ' && hs[0] != null) onInput(hs[0]); if (e.key === 'Enter' && hs[1] != null) onInput(hs[1]); } if (kind === 'stick') { const ax = (a, b) => (keys[b] ? 1 : 0) - (keys[a] ? 1 : 0); const kb = (k, x, y) => { const s = sticks[k]; if (!s) return; const l = Math.hypot(x, y) || 1; s.tgt[0] = x / l; s.tgt[1] = y / l; }; kb(0, ax('ArrowLeft', 'ArrowRight'), ax('ArrowUp', 'ArrowDown')); kb(1, ax('a', 'd'), ax('w', 's')); } };
   addEventListener('keydown', kd); addEventListener('keyup', kd);
-  $('#fzov').appendChild(box); return () => { box.remove(); removeEventListener('keydown', kd); removeEventListener('keyup', kd); };
+  // la palanca se entrega cada cuadro ya suavizada (sin saltos aunque el dedo o la red vayan a tirones)
+  let raf = 0, lt = 0; const tick = (t) => { raf = requestAnimationFrame(tick); const dt = Math.min(.05, lt ? (t - lt) / 1000 : .016); lt = t;
+    sticks.forEach(s => { const a = 1 - Math.exp(-dt * (s.tgt[0] || s.tgt[1] ? 22 : 30)); const nx = s.cur[0] + (s.tgt[0] - s.cur[0]) * a, ny = s.cur[1] + (s.tgt[1] - s.cur[1]) * a; const z = Math.abs(nx) < .01 && Math.abs(ny) < .01 && !s.tgt[0] && !s.tgt[1];
+      if (z && !s.cur[0] && !s.cur[1]) return; s.cur[0] = z ? 0 : nx; s.cur[1] = z ? 0 : ny; onInput(s.i, s.cur[0], s.cur[1]); }); };
+  if (sticks.length) raf = requestAnimationFrame(tick);
+  $('#fzov').appendChild(box); return () => { cancelAnimationFrame(raf); box.remove(); removeEventListener('keydown', kd); removeEventListener('keyup', kd); removeEventListener('pointermove', wl[0]); for (let k = 0; k < wl.length; k += 2) { removeEventListener('pointermove', wl[k]); removeEventListener('pointerup', wl[k + 1]); } };
 };
 const countdown = async () => { for (const t of ['3', '2', '1']) { sfx.beep(); await banner(`<b class="big">${t}</b>`, 520, 'cd'); } sfx.go(); banner('<b class="big">¡YA!</b>', 600, 'cd'); };
 
@@ -823,7 +893,7 @@ MINI.bola = { n: 'Bola Loca', e: '🔵', d: 'Todos van montados en una pelota so
           p.v.x += ax * dt; p.v.z += az * dt; p.v.multiplyScalar(Math.pow(.35, dt));
           const pos = p.g.position, px = pos.x, pz = pos.z; const c = Math.cos(w * dt * .8), s2 = Math.sin(w * dt * .8); pos.x = px * c + pz * s2; pos.z = -px * s2 + pz * c; // la plataforma te arrastra
           pos.x += p.v.x * dt; pos.z += p.v.z * dt; p.ball.rotation.x += p.v.z * dt / .75; p.ball.rotation.z -= p.v.x * dt / .75;
-          if (Math.hypot(p.v.x, p.v.z) > .3) p.mon.rotation.y = Math.atan2(p.v.x, p.v.z); p.mon.userData.lean = -Math.min(.3, Math.hypot(p.v.x, p.v.z) * .05);
+          if (Math.hypot(p.v.x, p.v.z) > .3) turnTo(p.mon, Math.atan2(p.v.x, p.v.z), dt); p.mon.userData.lean = -Math.min(.3, Math.hypot(p.v.x, p.v.z) * .05);
           if (Math.hypot(pos.x, pos.z) > R + .3) { p.alive = false; p.vy = 2; done.push(i); sfx.fall(); st.burst(pos.clone(), [COLS[i], '#fff'], 20, { spd: 4 }); } });
         for (let a = 0; a < P.length; a++) for (let b = a + 1; b < P.length; b++) { const A = P[a], B = P[b]; if (!A.alive || !B.alive) continue; const d = A.g.position.clone().sub(B.g.position); d.y = 0; const l = d.length();
           if (l < 1.5 && l > 0) { d.divideScalar(l); const rv = A.v.clone().sub(B.v).dot(d); if (rv < 0) { const j = -rv * 1.6; A.v.addScaledVector(d, j * .5 + 1.2); B.v.addScaledVector(d, -j * .5 - 1.2); sfx.bump(); A.mon.userData.hitK = B.mon.userData.hitK = .8; st.burst(A.g.position.clone().addScaledVector(d, -.75).setY(1), '#fff', 10, { spd: 3, size: .3, life: 300 }); }
@@ -908,7 +978,7 @@ const open = async (players, rounds, bi = 0) => { fullOn();
   ov.innerHTML = `<div class="fz-stage" id="fzst"></div><div class="fz-top"><button class="pz-x" id="fzx">✕</button><b id="fzround"></b><button class="pz-x" id="fzm">🎵</button></div><button class="fz-rc" id="fzrc" hidden>🎯 Centrar</button><div class="fz-hud" id="fzhud"></div>`;
   document.body.appendChild(ov); wipe(null, '🎉');
   let st; try { st = new Stage($('#fzst')); } catch (e) { ov.remove(); document.body.classList.remove('pz-on'); K.toast('Este aparato no puede mostrar 3D'); return; }
-  S = { st, bi, pl: players.map((p, i) => Object.assign({ pos: 0, f: 10, lan: 0, items: [], hist: [], sx: { mini1: 0, miniL: 0, miniF: 0, steps: 0, bad: 0, blue: 0, evt: 0, spent: 0, items: 0, short: 0, lost: 0, shrine: 0 } }, p)), rounds, round: 1, cur: 0, seed: ri(10) }; S.board = st.s; buildBoard(st, S); S.pl.forEach(p => p.pos = S.startAt);
+  S = { st, bi, pl: players.map((p, i) => Object.assign({ pos: 0, f: 10, lan: 0, items: [], hist: [], sx: { mini1: 0, miniL: 0, miniF: 0, steps: 0, bad: 0, blue: 0, evt: 0, spent: 0, items: 0, short: 0, lost: 0, shrine: 0 } }, p)), rounds, round: 1, cur: 0, seed: ri(10) }; S.board = st.s; buildBoard(st, S); monkUp(); S.pl.forEach(p => p.pos = S.startAt);
   for (const [i, p] of S.pl.entries()) { p.obj = await makeMon(p.c, 1.4); p.obj.rotation.y = 0; st.s.add(p.obj); const ring = new (T().Mesh)(new (T().RingGeometry)(.45, .6, 32), new (T().MeshBasicMaterial)({ color: COLS[i], transparent: true, opacity: .9 })); ring.rotation.x = -Math.PI / 2; ring.position.y = .02; p.obj.add(ring); }
   $('#fzx').onclick = () => { if (window.confirm('¿Salir de la fiesta? Se pierde esta partida.')) leave(); };
   st.orbOn = true; st.onOrbit = () => { $('#fzrc').hidden = false; }; $('#fzrc').onclick = () => { st.orb = { yaw: 0, zoom: 1, tilt: 1 }; if (st._last) st.look(...st._last); $('#fzrc').hidden = true; };
@@ -1036,6 +1106,6 @@ const fiestaMain = async (P, how) => {
   act0 = 0; charScreen(); wipe(null, '🎉');
   if (how === 'host' && G.FZ_NET) G.FZ_NET.menu(Object.assign(net, { autoOpen: true }));
 };
-G.FZK = { img, PJ, act, T, AR, $, $$, esc, sleep, rnd, ri, ease, eOut, eBack, COLS, ovl, tone, sfx, ac, makeMon, canvasTex, emojiSprite, glowTex, pads, countdown, banner, human: (i) => S.pl[i].kind === 'human' };
-G._fz = () => S; G._fzChoose = (i, at, r) => choose(i, at, r); G._fzAsk = ask; G._fzImg = img; G._fzCOLS = COLS; G._fzA = () => ({ S, banner, hopTo, teleport, addF, focus, placeAll, act, sleep, ask, human, hud, sfx, tileY }); G._fzSeal = (i) => sealCine(i); G._fzOpen = open; G._fzMini = MINI;
+G.FZK = { img, PJ, act, turnTo, T, AR, $, $$, esc, sleep, rnd, ri, ease, eOut, eBack, COLS, ovl, tone, sfx, ac, makeMon, canvasTex, emojiSprite, glowTex, pads, countdown, banner, human: (i) => S.pl[i].kind === 'human' };
+G._fz = () => S; G._fzChoose = (i, at, r) => choose(i, at, r); G._fzMinOn = (on, M) => minOn(on, M); G._fzAsk = ask; G._fzImg = img; G._fzCOLS = COLS; G._fzA = () => ({ S, banner, hopTo, teleport, addF, focus, placeAll, act, sleep, ask, human, hud, sfx, tileY }); G._fzSeal = (i) => sealCine(i); G._fzOpen = open; G._fzMini = MINI;
 })();
