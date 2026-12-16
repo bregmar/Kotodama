@@ -22,7 +22,7 @@ body.pz-on{overflow:hidden}
 .pz-dslot{display:flex;min-width:0}
 .pz-hint{position:relative;z-index:2;font-weight:800;text-shadow:0 2px 0 #0005;min-height:24px;text-align:center}
 /* fichas */
-.pz-pc{position:absolute;width:4.45%;aspect-ratio:1;transform:translate(-50%,-50%);transition:left .28s ease,top .28s ease;z-index:5;cursor:pointer}
+.pz-pc{position:absolute;width:var(--pw,4.45%);aspect-ratio:1;transform:translate(-50%,-50%);transition:left .28s ease,top .28s ease;z-index:5;cursor:pointer}
 .pz-pc i,.pz-pc0{display:block;width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 35% 28%,#fff9 0 12%,#0000 30%),radial-gradient(circle at 50% 45%,var(--a) 0 55%,var(--b) 72%);box-shadow:0 2px 0 var(--b),0 4px 6px #0006,inset 0 -3px 4px #0003;border:2px solid #fff;position:relative;overflow:hidden}
 .pz-pc img,.pz-pc0 img{position:absolute;inset:-4%;width:108%;height:108%;object-fit:contain;filter:drop-shadow(0 1px 1px #0008)}
 .pz-pc.moving{z-index:9}
@@ -515,3 +515,94 @@ body.pz-on .ar-ov{z-index:220}
 .fz-emb b{display:block;writing-mode:vertical-rl;font-size:clamp(20px,5.2vw,34px);line-height:1.05;letter-spacing:2px}
 .fz-emb b{writing-mode:horizontal-tb;display:block;text-align:center;line-height:1.05;letter-spacing:0;white-space:normal;width:80%;word-break:break-all;font-size:var(--ks,34px)}
 .fz-pad.tap.fz-hold.on{transform:scale(.92);filter:brightness(1.25);box-shadow:0 3px 0 #0005}
+/* aviso «volviendo a la mesa» de los juegos en vivo */
+.k-rejoin{position:fixed;left:50%;top:calc(var(--sa-t) + 54px);transform:translateX(-50%);z-index:400;display:flex;gap:8px;align-items:center;background:#2b2340ee;color:#fff;padding:8px 10px 8px 14px;border-radius:16px;font-weight:800;font-size:15px;box-shadow:0 6px 20px #0006;max-width:94vw}
+.k-rejoin button{background:#fff;color:#2b2340;border-radius:10px;padding:6px 10px;font-weight:800;font-size:14px}
+/* ---------- Fiesta en vivo: control en el aparato de cada quien ---------- */
+.fz-secret .fz-btns{filter:blur(7px)}
+.fz-livem .fzl-a,.fz-livem .fzl-b{background:#f6f1ff;border-radius:18px;padding:12px;margin:10px 0;text-align:center}
+.fzc{position:fixed;inset:0;z-index:150;display:flex;flex-direction:column;gap:8px;padding:calc(var(--sa-t) + 8px) 10px calc(var(--sa-b) + 10px);color:#fff;background:radial-gradient(circle at 50% 0%,#ff4d6d55,transparent 60%),linear-gradient(160deg,#3a1a5c,#151030);overflow:hidden}
+.fzc-top{display:flex;align-items:center;gap:8px;font-size:17px}.fzc-top b{flex:1}
+.fzc-me{display:flex;align-items:center;gap:6px;padding:4px 10px 4px 4px;border-radius:99px;background:var(--c,#ff4d6d);font-weight:900}.fzc-me img{width:30px;height:30px;object-fit:contain;background:#fff;border-radius:50%}
+.fzc-hud{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.fzc-hud small{width:100%;opacity:.8;font-weight:800}
+.fzc-hud>div{display:flex;align-items:center;gap:6px;background:#ffffff1a;border:2px solid transparent;border-radius:14px;padding:4px 8px;font-size:13px;flex:1 1 45%}
+.fzc-hud>div.on{border-color:var(--c)}.fzc-hud>div.me{background:color-mix(in srgb,var(--c) 45%,transparent)}
+.fzc-hud img{width:30px;height:30px;object-fit:contain}.fzc-hud b{font-weight:900}.fzc-hud span{margin-left:auto;white-space:nowrap}
+.fzc-msg{background:#fff;color:#2b2340;border-radius:16px;padding:10px 12px;font-weight:700;text-align:center;min-height:44px}.fzc-msg small{display:block;opacity:.75}.fzc-msg.pop{animation:fzcPop .35s}
+@keyframes fzcPop{0%{transform:scale(.94)}60%{transform:scale(1.03)}100%{transform:none}}
+.fzc-view{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;overflow:auto;touch-action:none}
+.fzc-part{display:flex;justify-content:center;width:100%}
+.fzc-part>*{position:relative!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;inset:auto!important;transform:none!important;margin:0 auto!important;animation:none!important;max-width:100%}
+.fzc-part>.fz-pad,.fzc-part>.fzv-pad,.fzc-part>.fz-pad2{zoom:1.9}
+.fzc-part>.modal{color:#2b2340}
+.fzc-part .fz-roll{zoom:1.3}
+.fzc-hit{filter:brightness(1.25)}
+.fzc-idle{text-align:center;font-weight:900;font-size:22px;opacity:.85;padding:20px}
+/* personaje propio apartado para su dueño */
+.fz-card.resv{filter:grayscale(.75) brightness(.92);}
+.fz-card .fz-own{position:absolute;left:50%;top:6px;transform:translateX(-50%);background:rgba(20,16,40,.82);color:#ffd21a;font:700 10px/1.2 inherit;padding:2px 6px;border-radius:8px;white-space:nowrap;max-width:94%;overflow:hidden;text-overflow:ellipsis;z-index:2}
+/* parchís de 5 a 8 colores: jugadores en dos filas arriba y abajo del tablero */
+.pz.many .pz-row{display:grid!important;grid-template-columns:repeat(var(--k),minmax(0,1fr));gap:5px}
+.pz.many .pz-row>.pz-pl{grid-area:auto!important;justify-self:stretch;flex-direction:row;text-align:left;min-width:0;max-width:none;min-height:44px;padding:3px 5px 3px 3px;gap:4px}
+.pz.many .pz-av{width:30px;height:30px;font-size:14px}
+.pz.many .pz-nm b{font-size:12px}.pz.many .pz-nm small{font-size:10px}
+.pz.many .pz-board{width:min(96vw,calc(100vh - 250px),860px)}
+@media (orientation:landscape) and (min-width:800px){
+.pz.many .pz-row{grid-template-columns:1fr;width:auto;align-content:center;gap:8px}
+.pz.many .pz-row.r1{grid-area:1/1/3/2}.pz.many .pz-row.r2{grid-area:1/3/3/4}
+.pz.many .pz-row>.pz-pl{min-width:170px;max-width:230px;min-height:54px}
+.pz.many .pz-board{width:min(calc(100vh - 150px),calc(100vw - 480px),900px)}}
+.fzc-tvw{width:100%;border-radius:16px;overflow:hidden;background:#000;flex:none;max-height:42vh;display:flex;justify-content:center}.fzc-tvw[hidden]{display:none}
+.fzc-tvw video{width:100%;max-height:42vh;object-fit:contain;display:block}
+.fzc-tvb{align-self:center;background:#ffffff22;color:#fff;border-radius:99px;padding:6px 14px;font-weight:800;font-size:14px}
+.fzc.tv .fzc-hud>div{flex-basis:22%;font-size:11px}.fzc.tv .fzc-hud span{display:none}
+.fzc.tv .fzc-part>.fz-pad,.fzc.tv .fzc-part>.fzv-pad,.fzc.tv .fzc-part>.fz-pad2{zoom:1.5}
+/* sumo: palanca + botón de embestida */
+.fz-spad{position:absolute;pointer-events:auto;touch-action:none;display:flex;align-items:center;gap:12px}
+.fz-spad.r{flex-direction:row-reverse}
+.fz-spad.l{left:calc(env(safe-area-inset-left) + 12px)}.fz-spad.r{right:calc(env(safe-area-inset-right) + 12px)}.fz-spad.b{bottom:calc(env(safe-area-inset-bottom) + 12px)}.fz-spad.t{top:calc(env(safe-area-inset-top) + 120px)}
+.fz-spad .fz-pad.stick{position:relative;left:auto;right:auto;top:auto;bottom:auto}
+.fz-spush{position:relative;width:92px;height:92px;border-radius:50%;border:5px solid #fff;background:conic-gradient(var(--c) var(--cd,360deg),#0006 0);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 6px 0 #0005;touch-action:none;font:900 13px system-ui;padding:0}
+.fz-spush b{font-size:34px;line-height:1}.fz-spush.wait{filter:saturate(.5) brightness(.85)}.fz-spush.hit{animation:fzTap .12s}
+.fz-skip{position:absolute;right:calc(env(safe-area-inset-right) + 14px);top:calc(env(safe-area-inset-top) + 70px);z-index:9;border:0;border-radius:20px;padding:8px 16px;background:#0008;color:#fff;font:800 16px system-ui}
+/* «Un solo aparato»: cada jugador en su lado del iPad (fiesta-edges.js) */
+.fz-ew{position:absolute;z-index:7;pointer-events:none;transform-origin:50% 50%}
+.fz-ew>.fz-in-edge{position:relative!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;margin:0!important;pointer-events:auto}
+.fz.fz-has-top .fz-clock{left:calc(env(safe-area-inset-left) + 14px);top:calc(env(safe-area-inset-top) + 60px);transform:none}
+
+/* tarjetas grandes para elegir modo (parchís, dominó) */
+.k-modes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 6px}
+.k-mode{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 8px;border-radius:18px;border:3px solid var(--line,#ddd);background:#fff;color:inherit;font:inherit;cursor:pointer;transition:transform .15s,box-shadow .2s,border-color .2s;box-shadow:0 4px 0 #0002}
+.k-mode i{font-style:normal;font-size:34px;line-height:1.1;filter:grayscale(.5);transition:filter .2s,transform .2s}
+.k-mode b{font-size:17px}.k-mode small{font-size:12px;opacity:.75;line-height:1.2;text-align:center}
+.k-mode.on{border-color:#ffb300;background:linear-gradient(#fff8d6,#ffe9a0);box-shadow:0 4px 0 #d18f00,0 0 0 4px #ffd23f66;transform:translateY(-2px)}
+.k-mode.on i{filter:none;transform:scale(1.15)}
+.k-mode:active{transform:translateY(2px);box-shadow:0 1px 0 #0002}
+.k-mode:disabled{opacity:.45;cursor:default}
+.k-mode.wide{width:100%;flex-direction:row;flex-wrap:wrap;justify-content:center;gap:4px 8px;margin:0 0 10px}
+.k-mode.wide small{flex-basis:100%}
+.k-mode.wide.on{border-color:#35c46f;background:linear-gradient(#eafff0,#bff0cf);box-shadow:0 4px 0 #1f9a4f,0 0 0 4px #35c46f55}
+/* dominó principiante: cada ficha con el color de quien la jugó */
+.dm-t.by{background:linear-gradient(color-mix(in srgb,var(--pc) 22%,#fff),color-mix(in srgb,var(--pc) 34%,#fff));outline:3px solid var(--pc);outline-offset:-1px}
+.dm-t.by .dm-bar{background:var(--pc)}
+.dm-seat.lrn{border-color:var(--pc)}.dm-seat.lrn .dm-av{border-color:var(--pc);box-shadow:0 0 0 3px var(--pc)}
+.dm-seat.lrn.on{border-color:#fff;box-shadow:0 0 18px var(--pc)}
+.dm-dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--pc);vertical-align:middle;border:2px solid #fff}
+.dm-lrn{margin:4px 10px 6px;background:#0005;border-radius:14px;padding:4px 8px;color:#fff;font-size:13px;max-height:30vh;overflow:auto}
+.dm-lrnb{background:none;border:0;color:#fff;font:inherit;font-weight:800;padding:4px 0;cursor:pointer}
+.dm-lrow{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;padding:3px 0;border-top:1px solid #fff2}
+.dm-lrow>i{width:14px;height:14px;border-radius:50%;background:var(--pc);border:2px solid #fff}
+.dm-lrow small{opacity:.7}.dm-lrow em{opacity:.6}.dm-lrow u{text-decoration:none;background:#f2544b;border-radius:8px;padding:0 6px;font-weight:700;font-size:12px}
+.dm-lrow .dm-t.mini{--u:16px}
+#dmhand .dm-t.can.dm-sug{box-shadow:inset 0 1px 0 #fff,0 3px 0 #d9d4c9,0 6px 0 #b9b2a4,0 0 0 4px #ffd23f,0 0 22px 4px #ffd23f;transform:translateY(-16px) scale(1.06)}
+@keyframes dmtip{to{box-shadow:inset 0 1px 0 #fff,0 3px 0 #d9d4c9,0 6px 0 #b9b2a4,0 0 0 4px #ffb300,0 0 8px 1px #ffd23f}}
+
+/* Fiesta: pantalla de inicio y elegir personaje desde el control */
+.fz-start{max-width:560px}.fz-start h2{margin:0 0 4px;font-size:28px}
+.fz-start .k-mode{min-height:150px;justify-content:center}.fz-start .k-mode i{font-size:46px}
+.fz-steps{text-align:left;margin:4px 0 12px;padding-left:22px;font-size:14px;line-height:1.45}.fz-steps li{margin:4px 0}
+.fzc-pick{padding:6px 4px;text-align:center}.fzc-pick h3{margin:6px 0 10px}
+.fzc-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-bottom:12px;max-height:52vh;overflow:auto;padding:4px}
+.fzc-card{background:#fff2;border:3px solid transparent;border-radius:16px;padding:6px 4px;color:#fff;font:inherit;display:flex;flex-direction:column;align-items:center;gap:2px}
+.fzc-card img{width:72px;height:72px;object-fit:contain}.fzc-card small{font-size:12px;font-weight:700;line-height:1.1}
+.fzc-card.on{border-color:#ffd23f;background:#ffd23f33;box-shadow:0 0 14px #ffd23f}.fzc-card.no{opacity:.35}

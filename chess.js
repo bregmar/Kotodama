@@ -211,7 +211,7 @@
   const sideOf = (w) => w ? 'w' : 'b';
   const player = (c) => S[c === 'w' ? 'white' : 'black'];
   const humanTurn = () => { const c = sideOf(S.st.w), p = player(c); return p.kind === 'human' && (S.mode !== 'live' || c === S.me); };
-  const canMove = () => S && !S.over && !S.busy && humanTurn() && !(S.clk && (S.clk.pend || S.clk.paused));
+  const canMove = () => S && !S.over && !S.busy && !S.off && humanTurn() && !(S.clk && (S.clk.pend || S.clk.paused));
   const glyph = (p) => `<svg viewBox="0 0 45 45" class="ch-g ${E.isW(p) ? 'w' : 'b'}">${GL[p.toLowerCase()]}</svg>`;
   const GL = {
     p: '<circle cx="22.5" cy="14" r="6"/><path d="M16 21h13l-2 4c2 3 4 7 4 10H14c0-3 2-7 4-10z"/><rect x="11" y="35" width="23" height="5" rx="2"/>',
@@ -308,7 +308,7 @@
       <div class="ck-tools"><button class="btn sm ghost" id="ckp">⏸ Pausa / corregir</button></div></div>`;
   const drawClock = () => { const k = S.clk; if (!k) return; ['w', 'b'].forEach((c, i) => { const f = $(`.ck-face[data-f="${c}"]`); if (!f) return; f.querySelector('b').textContent = fmt(k.t[i]); f.classList.toggle('run', k.run === c && !k.paused && !S.over); f.classList.toggle('low', k.t[i] < 10000);
       const b = $(`.ck-b[data-c="${c}"]`); const up = !S.over && (k.run == null ? c === 'w' : k.run === c); b.classList.toggle('up', up); b.classList.toggle('ready', up && k.pend && sideOf(!S.st.w) === c && player(c).kind === 'human' && (S.mode !== 'live' || c === S.me)); }); };
-  const tick = () => { if (!S || S.dead || !S.clk) return; const k = S.clk, now = performance.now(), dt = now - (k.last || now); k.last = now;
+  const tick = () => { if (!S || S.dead || !S.clk) return; const k = S.clk, now = performance.now(), dt = now - (k.last || now); k.last = now; if (S.off) return drawClock();
     if (k.run && !k.paused && !S.over) { const i = k.run === 'w' ? 0 : 1; k.t[i] -= dt; if (k.t[i] <= 0) { k.t[i] = 0; if (S.mode !== 'live' || k.run === S.me || player(k.run).kind === 'bot') act({ t: 'flag', c: k.run }); else if (k.t[i] <= -1500) apply({ t: 'flag', c: k.run }); } }
     drawClock(); };
   const pressBtn = (c) => { if (!S || !S.clk || S.over) return; const k = S.clk; if (k.paused) return say('El reloj está en pausa');
@@ -327,11 +327,11 @@
     const h = S.hist[S.hist.length - n]; S.hist.length -= n; S.keys.length -= n; S.st = E.fromFEN(h.fen); S.capList.length = h.caps; S.thinking = false;
     S.last = S.hist.length ? E.fromUci(E.fromFEN(S.hist[S.hist.length - 1].fen), S.hist[S.hist.length - 1].u) : null; S.g.sync(S.st); S.g.setCaps(S.capList); S.g.mark(S.last); S.status = E.status(S.st, S.keys); S.g.check(S.status.check ? E.kingSq(S.st.b, S.st.w) : -1);
     if (S.clk) { S.clk.pend = false; if (S.clk.run) S.clk.run = sideOf(S.st.w); } S.selected = -1; drawMoves(); drawClock(); prompt(); say('↩️ Jugada deshecha'); };
-  const leave = (quiet) => { if (!S) return; S.dead = true; clearInterval(S.tk); try { S.g.dispose(); } catch (e) { } try { S.link && S.link.close(); S.room && S.room.close(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const o = $('#chov'); if (o) o.remove(); if (!quiet) K._tab && K._tab('arena'); };
+  const leave = (quiet) => { if (!S) return; S.dead = true; clearInterval(S.tk); S.re && S.re.stop(); K.live.bar && K.live.bar(null); if (S.mode === 'live') { K.live.forget('ch'); if (!S.over && S.link) S.link.send({ t: 'end' }); } try { S.g.dispose(); } catch (e) { } try { S.link && S.link.close(); S.room && S.room.close(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const o = $('#chov'); if (o) o.remove(); if (!quiet) K._tab && K._tab('arena'); };
 
   const start = (cfg) => {
     const THREE = T3(); if (!THREE) return K.toast('No se pudo cargar el 3D');
-    S = { cfg, mode: cfg.mode, white: Object.assign({}, cfg.white), black: Object.assign({}, cfg.black), me: cfg.me || null, link: cfg.link, room: cfg.room, code: cfg.code,
+    S = { cfg, P: cfg.P, mode: cfg.mode, white: Object.assign({}, cfg.white), black: Object.assign({}, cfg.black), me: cfg.me || null, link: cfg.link, room: cfg.room, code: cfg.code,
       st: E.fromFEN(cfg.fen), keys: [], hist: [], capList: [], selected: -1, over: null, busy: false, autoTurn: cfg.mode === 'local', top: false };
     S.view = cfg.mode === 'live' ? cfg.me : (S.white.kind === 'bot' && S.black.kind === 'human') ? 'b' : 'w';
     S.clk = cfg.clock ? { t: [cfg.clock[0] * 60000, cfg.clock[0] * 60000], inc: cfg.clock[1], run: null, pend: false, paused: false, last: performance.now() } : null;
@@ -377,9 +377,33 @@
   };
 
   // ---------- en vivo ----------
-  const wireLive = (link) => { link.on((m) => { if (!S || S.dead) return; if (m.t === 'do') apply(Object.assign({}, m.a, { remote: true })); });
-    link.onclose = () => { if (!S || S.dead || S.over) return; say('Se cortó la conexión', 'red'); const o = S.me === 'w' ? 'b' : 'w';
-      setTimeout(() => { if (!S || S.dead || S.over) return; if (window.confirm('Tu rival se desconectó. ¿Seguir la partida contra la compu?')) { S.mode = 'cpu'; apply({ t: 'bot', c: o }); } else leave(); }, 600); }; };
+  // si se corta (iPhone en segundo plano, wifi…): la partida se congela con el reloj parado; quien se unió vuelve solo
+  // con el mismo código y los dos aparatos comparan jugadas para quedar iguales
+  const wireLive = (link) => { S.link = link; S.off = false; K.live.bar && K.live.bar(null); prompt();
+    link.on((m) => { if (!S || S.dead) return; if (m.t === 'do') apply(Object.assign({}, m.a, { remote: true }));
+      else if (m.t === 'sync') syncTo(m.moves, m.clk);
+      else if (m.t === 'end') { S.ended = true; K.toast('Tu rival salió de la partida'); if (!S.over) leave(); } });
+    link.onclose = () => { if (!S || S.dead || S.over || S.ended || S.link !== link) return; S.off = true; say('Se cortó la conexión', 'red'); prompt();
+      if (S.room) waitBack(); else { const me = S, P = S.P || {};
+        S.re = K.live.rejoin({ code: S.code, hello: { t: 'hi', name: P.name, dev: K.live.dev(), skin: P.id ? skinOf(P) : '' }, onQuit: () => { if (S === me) leave(); },
+          onGo: (l2, m) => { if (S !== me || S.dead) { l2.close(); return; } wireLive(l2); syncTo(m.moves, m.clk); l2.send({ t: 'sync', moves: S.hist.map(h => h.u) }); say('📡 ¡De vuelta en la partida!'); } }); } }; };
+  // anfitrión: espera a que su rival vuelva; si tarda, puede seguir contra la compu
+  const waitBack = () => { const me = S; const show = (t) => { const b = K.live.bar(`<span>📡 ${t}</span><button data-c>🤖 Seguir con la compu</button><button data-q>Salir</button>`);
+      b.querySelector('[data-q]').onclick = () => { K.live.bar(null); leave(); }; b.querySelector('[data-c]').onclick = () => { K.live.bar(null); if (S !== me) return; S.off = false; S.mode = 'cpu'; S.room && S.room.close(); S.room = null; apply({ t: 'bot', c: S.me === 'w' ? 'b' : 'w' }); }; };
+    show(`Esperando a que ${esc(player(S.me === 'w' ? 'b' : 'w').name)} vuelva a la sala ${esc(S.code)}…`); };
+  // alguien vuelve a entrar a la sala a media partida
+  const resumeRival = (p, m) => { if (!S || S.dead || S.over || S.mode !== 'live' || !S.room) { p.send({ t: 'full' }); return; }
+    const o = player(S.me === 'w' ? 'b' : 'w'); if (o.dev ? o.dev !== m.dev && o.name !== m.name : o.name !== m.name) { p.send({ t: 'full' }); return; }
+    const old = S.link; S.link = null; if (old) { old.onclose = null; try { old.close(); } catch (e) { } }
+    wireLive(p); p.send({ t: 'go', cfg: S.cfg.wire, me: S.me === 'w' ? 'b' : 'w', moves: S.hist.map(h => h.u), clk: S.clk && { t: S.clk.t.slice(), run: S.clk.run, pend: S.clk.pend, inc: S.clk.inc, paused: S.clk.paused } }); say('📡 ¡Tu rival volvió!'); };
+  // deja el tablero igual a la lista de jugadas (si la otra lista es más larga o distinta)
+  const syncTo = (moves, clk) => { if (!S || !moves) return; const mine = S.hist.map(h => h.u);
+    if (clk && S.clk) { Object.assign(S.clk, { t: clk.t.slice(), run: clk.run, pend: clk.pend, inc: clk.inc, paused: clk.paused }); S.clk.last = performance.now(); }
+    if (moves.length <= mine.length && moves.every((u, i) => u === mine[i])) { drawClock && S.clk && drawClock(); prompt(); return; }
+    let st = E.fromFEN(S.cfg.fen); S.hist = []; S.keys = []; S.capList = []; let last = null;
+    for (const u of moves) { const m = E.fromUci(st, u); if (!m) break; if (m.x) S.capList.push(m.x); S.keys.push(E.key(st)); S.hist.push({ u, san: E.san(st, m), fen: E.toFEN(st), caps: S.capList.length - (m.x ? 1 : 0) }); st = E.apply(st, m); last = m; }
+    S.st = st; S.last = last; S.selected = -1; S.busy = false; S.g.sync(S.st); S.g.setCaps(S.capList); S.g.mark(last); S.status = E.status(S.st, S.keys); S.g.check(S.status.check ? E.kingSq(S.st.b, S.st.w) : -1);
+    drawMoves(); if (S.clk) drawClock(); if (S.status.over) return finish(S.status); prompt(); };
 
   // ---------- menús ----------
   const ovl = (html, cls = '') => { const o = document.createElement('div'); o.className = 'ar-ov ' + cls; o.innerHTML = html; document.body.appendChild(o); return o; };
@@ -423,7 +447,7 @@
   };
   const liveMenu = (P) => {
     const ov = ovl(`<div class="modal center pz-menu"><h3>📡 Ajedrez en vivo</h3><p class="muted">Una persona crea la sala y la otra entra con el código en su aparato.</p>
-      <button class="btn wide" id="mk">Crear sala</button><div class="row" style="margin-top:12px;justify-content:center"><input id="cd" maxlength="4" placeholder="CÓDIGO" style="text-transform:uppercase;letter-spacing:.3em;text-align:center;width:150px;font-size:22px;padding:10px;border-radius:14px;border:2px solid var(--line)"><button class="btn blue" id="jn">Entrar</button></div>
+      <button class="btn wide" id="mk">Crear sala</button><div class="row" style="margin-top:12px;justify-content:center"><input id="cd" maxlength="4" placeholder="CÓDIGO" value="${K.live.recent('ch')}" style="text-transform:uppercase;letter-spacing:.3em;text-align:center;width:150px;font-size:22px;padding:10px;border-radius:14px;border:2px solid var(--line)"><button class="btn blue" id="jn">Entrar</button></div>
       <p class="small muted" id="st"></p><button class="btn ghost" id="bk">← Volver</button></div>`);
     $('#bk', ov).onclick = () => { ov.remove(); G.chessMenu(P); };
     $('#mk', ov).onclick = () => { ov.remove(); hostLobby(P); };
@@ -437,21 +461,22 @@
     const draw = () => ov.querySelectorAll('[data-co]').forEach(b => b.classList.toggle('on', b.dataset.co === color)); draw();
     ov.querySelectorAll('[data-co]').forEach(b => b.onclick = () => { color = b.dataset.co; draw(); }); wireClock(ov, (v) => clock = v);
     $('#bk', ov).onclick = () => { link && link.close(); room && room.close(); ov.remove(); G.chessMenu(P); };
-    try { room = await K.live.room((p) => { if (link) { p.send({ t: 'full' }); return; }
-        p.on((m) => { if (m.t !== 'hi') return; link = p; guest = { name: m.name, kind: 'human', skin: m.skin || '' }; $('#who', ov).textContent = `✅ ${m.name} está en la sala`; $('#go', ov).disabled = false; sfx.coin(); });
+    let started = false;
+    try { room = await K.live.room((p) => { if (started) { p.on((m) => { if (m.t === 'hi') resumeRival(p, m); }); return; }
+        p.on((m) => { if (m.t !== 'hi') return; if (link && link !== p) { if (m.dev && guest && guest.dev === m.dev) { link.onclose = null; try { link.close(); } catch (e) { } } else { p.send({ t: 'full' }); return; } } link = p; guest = { name: m.name, kind: 'human', skin: m.skin || '', dev: m.dev }; $('#who', ov).textContent = `✅ ${m.name} está en la sala`; $('#go', ov).disabled = false; sfx.coin(); });
         p.onclose = () => { if (p === link && document.body.contains(ov)) { link = null; guest = null; $('#who', ov).textContent = 'Esperando rival…'; $('#go', ov).disabled = true; } }; });
       $('#code', ov).textContent = room.code; $('#st', ov).textContent = 'Sala abierta';
     } catch (e) { $('#st', ov).textContent = K.live.errText(e); }
     $('#go', ov).onclick = () => { if (!link) return; pref(P).clock = clock; const c = color === 'r' ? (Math.random() < .5 ? 'w' : 'b') : color, mine = me(P);
-      const cfg = { white: c === 'w' ? mine : guest, black: c === 'w' ? guest : mine, clock }; link.send({ t: 'go', cfg, me: c === 'w' ? 'b' : 'w' }); ov.remove();
-      start(Object.assign({ mode: 'live', me: c, link, room, code: room.code }, cfg)); wireLive(link); };
+      const cfg = { white: c === 'w' ? mine : guest, black: c === 'w' ? guest : mine, clock }; link.send({ t: 'go', cfg, me: c === 'w' ? 'b' : 'w' }); ov.remove(); started = true; K.live.remember('ch', room.code);
+      start(Object.assign({ mode: 'live', me: c, link, room, code: room.code, P, wire: cfg }, cfg)); wireLive(link); };
   };
   const guestLobby = (P, link) => { const ov = ovl(`<div class="modal center pz-menu"><h3>📡 Sala ${esc(link.code)}</h3><p class="muted small">Ya estás dentro. Espera a que tu rival toque «Empezar».</p><button class="btn ghost" id="bk">Salir</button></div>`);
     $('#bk', ov).onclick = () => { link.close(); ov.remove(); G.chessMenu(P); };
     link.on((m) => { if (m.t === 'full') { K.toast('La sala ya está ocupada'); link.close(); ov.remove(); }
-      else if (m.t === 'go') { ov.remove(); start(Object.assign({ mode: 'live', me: m.me, link, code: link.code }, m.cfg)); wireLive(link); } });
+      else if (m.t === 'go') { ov.remove(); K.live.remember('ch', link.code); start(Object.assign({ mode: 'live', me: m.me, link, code: link.code, P }, m.cfg)); wireLive(link); if (m.moves) { syncTo(m.moves, m.clk); link.send({ t: 'sync', moves: S.hist.map(h => h.u) }); } } });
     link.onclose = () => { if (document.body.contains(ov)) { K.toast('La sala se cerró'); ov.remove(); } };
-    link.send({ t: 'hi', name: P.name, skin: skinOf(P) });
+    link.send({ t: 'hi', name: P.name, dev: K.live.dev(), skin: skinOf(P) });
   };
 
   // ---------- diagramas 2D para la escuela (amarillo = jugada que se explica) ----------

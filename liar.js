@@ -44,7 +44,8 @@
       ev.push({ e: 'reveal', caller: a.s, bidder: b.s, q: b.q, f: b.f, count: c, loser, wild: st.wild, dice: st.seats.map(s => s.dice.slice()) });
       st.starter = st.seats[loser].n > 0 ? loser : nextAlive(st, loser); st.ph = 'between'; st.bid = null;
       const al = alive(st); if (al.length === 1) { st.ph = 'over'; st.win = al[0]; ev.push({ e: 'win', s: al[0] }); } return ev; }
-    if (a.t === 'bot') { if (st.seats[a.s]) { st.seats[a.s].kind = 'bot'; st.seats[a.s].dev = null; } ev.push({ e: 'bot', s: a.s }); return ev; }
+    if (a.t === 'bot') { const s = st.seats[a.s]; if (s) { s.kind = 'bot'; if (a.away) s.away = s.dev; s.dev = null; } ev.push({ e: 'bot', s: a.s }); return ev; }
+    if (a.t === 'back') { const s = st.seats[a.s]; if (s) { s.kind = 'human'; s.dev = a.dev; s.away = null; } ev.push({ e: 'back', s: a.s }); return ev; }
     return ev;
   };
   const rollVals = (st) => st.seats.map(s => Array.from({ length: s.n }, () => 1 + Math.floor(Math.random() * 6)));
@@ -165,7 +166,7 @@
   const bidTxt = (b) => `${b.q} × ${dieIcon(b.f)}`;
   const act = (a) => { if (S.mode !== 'live') return push(a); if (S.host) { S.peers.forEach(p => p.send({ t: 'do', a })); push(a); } else S.link.send({ t: 'want', a }); };
   const push = (a) => { S.q.push(a); run(); };
-  const run = async () => { if (S.busy) return; S.busy = true; while (S.q.length && !S.dead) { const a = S.q.shift(); const evs = step(S.st, a); for (const e of evs) await animate(e, a); } S.busy = false; if (S && !S.dead) prompt(); };
+  const run = async () => { if (S.busy) return; const me = S; S.busy = true; while (S === me && S.q.length && !S.dead) { const a = S.q.shift(); const evs = step(S.st, a); for (const e of evs) { if (S !== me) return; await animate(e, a); } } if (S !== me) return; S.busy = false; if (S && !S.dead) prompt(); };
   const animate = async (e, a) => {
     const st = S.st, g = S.g;
     if (e.e === 'sroll') { await g.cupsHide(false); snd.roll(5 * st.seats.length); await Promise.all(st.seats.map((s, i) => g.throwOpen(i, st.sd[i]))); S.mark = new Set(); drawSeats(); return; }
@@ -183,7 +184,8 @@
       if (S.st.seats[e.loser].n === 0) say(`${esc(st.seats[e.loser].name)} se quedó sin dados`, 'red');
       g.unglow(); await Promise.all(st.seats.map((s, i) => g.cupUp(i, false))); return; }
     if (e.e === 'win') { return finish(e.s); }
-    if (e.e === 'bot') { drawSeats(); return; }
+    if (e.e === 'bot') { drawSeats(); say(`${esc(S.st.seats[e.s].name)} se desconectó: sigue la compu hasta que vuelva`); return; }
+    if (e.e === 'back') { drawSeats(); say(`📡 ¡${esc(S.st.seats[e.s].name)} volvió a la mesa!`); return; }
   };
   const bubble = (s, html, cls = '') => { const b = $(`.ld-seat[data-s="${s}"] .ld-bub`); if (!b) return; b.className = 'ld-bub show ' + cls; b.innerHTML = html; };
   const drawSeats = () => { const st = S.st; $('#ldtot').innerHTML = `🎲 Dados en juego: <b>${total(st)}</b>${st.ph === 'bid' && st.bid ? ` · Apuesta: <b>${bidTxt(st.bid)}</b>` : ''}${st.ph === 'bid' && !st.wild ? ' · <small>unos sin comodín</small>' : ''}`;
@@ -222,7 +224,7 @@
       const e = G.reward ? G.reward(P, i === w ? 'win' : 'lose') : 0; if (e) ess.push(`✨ ${esc(s.name)}: +${e} Esencia`); K.save(P.id); });
     const ov = document.createElement('div'); ov.className = 'ar-ov dark'; ov.innerHTML = `<div class="pz-win"><div class="pz-conf">${'🎲🎉⭐✨'.repeat(6).split(/(?=[\s\S])/u).filter(x => x.trim()).map((x, k) => `<i style="--d:${k * .07}s;--x:${(k * 37) % 100}%">${x}</i>`).join('')}</div><h2>🏆 ¡${esc(st.seats[w].name)} gana!</h2><p style="color:#ddd">Fue quien conservó sus dados hasta el final.</p>${ess.map(x => `<p style="color:#ffe9a8">${x}</p>`).join('')}<button class="btn" id="ok">Volver</button></div>`;
     document.body.appendChild(ov); $('#ok', ov).onclick = () => { ov.remove(); leave(); }; };
-  const leave = () => { if (!S) return; S.dead = true; clearTimeout(S.bt); try { S.g.dispose(); } catch (e) { } try { (S.peers || []).forEach(p => p.close()); S.link && S.link.close(); S.room && S.room.close(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const o = $('#ldov'); if (o) o.remove(); K._tab && K._tab('arena'); };
+  const leave = () => { if (!S) return; S.dead = true; clearTimeout(S.bt); S.re && S.re.stop(); if (S.mode === 'live') { K.live.forget('ld'); if (S.host) (S.peers || []).forEach(p => p.send({ t: 'end' })); else if (S.link) S.link.send({ t: 'quit' }); } try { S.g.dispose(); } catch (e) { } try { (S.peers || []).forEach(p => p.close()); S.link && S.link.close(); S.room && S.room.close(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const o = $('#ldov'); if (o) o.remove(); K._tab && K._tab('arena'); };
   const rules = () => { const o = document.createElement('div'); o.className = 'ar-ov dark'; o.innerHTML = `<div class="modal"><h3>📜 Reglas de los dados mentirosos</h3><ol class="ld-rules">
       <li>Cada quien tiene 5 dados bajo su vaso. Solo tú ves los tuyos (toca «Ver mis dados»).</li>
       <li>Para empezar, todos tiran 5 dados como en póker, pueden cambiar los que quieran una vez y la mejor mano empieza.</li>
@@ -251,15 +253,34 @@
   // ---------- en vivo ----------
   const wireHostPeer = (p) => { p.on((m) => { if (!S || S.dead || m.t !== 'want') return; const a = m.a, st = S.st, s = st.seats[a.s]; if (!s || s.dev !== p.dev) return;
       if (a.t === 'bid' || a.t === 'liar' || a.t === 'skeep') act(a); });
-    p.onclose = () => { if (!S || S.dead) return; const s = S.st.seats.findIndex(x => x.dev === p.dev); if (s >= 0 && S.st.ph !== 'over') { act({ t: 'bot', s }); say(`${esc(S.st.seats[s].name)} se desconectó: sigue la compu`); } }; };
-  const guestNet = () => { S.link.on((m) => { if (S && !S.dead && m.t === 'do') push(m.a); });
-    S.link.onclose = () => { if (!S || S.dead || S.st.ph === 'over') return; say('Se cortó la conexión con la mesa', 'red'); setTimeout(() => { if (S && !S.dead) { K.toast('La partida terminó: se fue quien creó la mesa'); leave(); } }, 2500); }; };
+    // si se corta (iPhone en segundo plano), se le espera unos segundos; luego juega la compu hasta que vuelva
+    p.onclose = () => { if (!S || S.dead) return; const i = S.peers.indexOf(p); if (i >= 0) S.peers.splice(i, 1); const me = S;
+      setTimeout(() => { if (S !== me || S.dead || S.st.ph === 'over' || S.peers.some(q => q.dev === p.dev)) return; const s = S.st.seats.findIndex(x => x.dev === p.dev); if (s > 0) act({ t: 'bot', s, away: true }); }, p.quit ? 0 : 12000); };
+    p.on0 = p.h; p.on((m) => { if (m.t === 'quit') p.quit = true; else p.on0 && p.on0(m); }); };
+  const guestNet = () => { S.link.on((m) => { if (!S || S.dead) return; if (m.t === 'do') push(m.a); else if (m.t === 'end') { S.ended = true; K.toast('Quien creó la mesa terminó la partida'); leave(); } });
+    // se cortó: se vuelve a entrar solo con el mismo código y se sigue en el mismo lugar
+    S.link.onclose = () => { if (!S || S.dead || S.st.ph === 'over' || S.ended) return; say('Se cortó la conexión: volviendo a la mesa…', 'red'); const me = S, P = S.P;
+      S.re = K.live.rejoin({ code: S.code, hello: { t: 'hi', name: P.name, dev: S.dev, skin: skinOf(P) }, onQuit: () => { if (S === me) leave(); },
+        onGo: (link, m) => { if (S !== me || S.dead) { link.close(); return; } reopen(link, m); } }); }; };
+  // alguien vuelve a entrar con el mismo código a media partida: recibe la partida tal como va y su mismo lugar
+  const resumeGuest = (p, m) => {
+    if (!S || S.dead || S.mode !== 'live' || !S.host || S.st.ph === 'over') { p.send({ t: 'full' }); return; }
+    const st = S.st; let k = st.seats.findIndex((x, i) => i > 0 && (x.kind !== 'bot' ? x.dev === m.dev : x.away === m.dev)); if (k < 0) k = st.seats.findIndex((x, i) => i > 0 && x.kind === 'bot' && x.away && x.name === m.name);
+    if (k < 0) { p.send({ t: 'full' }); return; }
+    S.peers.filter(q => q.dev === m.dev).forEach(q => { q.onclose = null; S.peers.splice(S.peers.indexOf(q), 1); try { q.close(); } catch (e) { } });
+    p.dev = m.dev; S.peers.push(p); wireHostPeer(p);
+    p.send({ t: 'go', st: JSON.parse(JSON.stringify(st)), q: S.q.slice(), me: k });
+    if (st.seats[k].kind === 'bot') act({ t: 'back', s: k, dev: m.dev });
+  };
+  // el invitado vuelve: se arma otra vez la mesa con el estado que manda el anfitrión
+  const reopen = (link, m) => { const o = S; o.dead = true; clearTimeout(o.bt); clearTimeout(o.autoNext); try { o.g.dispose(); } catch (e) { } const ov = $('#ldov'); if (ov) ov.remove();
+    open({ mode: 'live', host: false, me: m.me, P: o.P, dev: o.dev, link, code: o.code, st: m.st }); guestNet(); (m.q || []).forEach(a => push(a)); };
   // ---------- menús ----------
   const ovl = (html, cls = '') => { const o = document.createElement('div'); o.className = 'ar-ov ' + cls; o.innerHTML = html; document.body.appendChild(o); return o; };
   const skinOf = (P) => { const g = P.games || {}, a = P.arena && P.arena.coll, c = g.skin && a && a[g.skin]; return c && window.ARENA ? ARENA.img(c) : ''; };
   const me = (P) => ({ name: P.name, pid: P.id, kind: 'human', skin: skinOf(P) });
   const BOTN = ['Compu Sol', 'Compu Mar', 'Compu Luna', 'Compu Río', 'Compu Nube'];
-  const devId = () => { let d = sessionStorage.kDev; if (!d) { d = Math.random().toString(36).slice(2, 10); sessionStorage.kDev = d; } return d; };
+  const devId = () => K.live.dev();
   G.liarMenu = (P) => { const ov = ovl(`<div class="modal pz-menu"><h3>🎲 Dados mentirosos</h3><p class="muted small">Cada quien con 5 dados bajo su vaso. Apuesta cuántos hay en toda la mesa… o grita «¡Mentiroso!».</p>
       <button class="btn wide gold" id="liv">📡 En vivo: cada quien en su aparato</button><button class="btn wide" id="vsc" style="margin-top:10px">🤖 Contra la compu</button>
       <button class="btn wide ghost" id="rl" style="margin-top:10px">📜 Reglas</button><button class="btn wide ghost" id="cl" style="margin-top:10px">Cerrar</button></div>`);
@@ -269,7 +290,7 @@
       $('#bk', o2).onclick = () => { o2.remove(); G.liarMenu(P); }; $('#go', o2).onclick = () => { o2.remove(); const seats = [me(P), ...BOTN.slice(0, n).map(name => ({ name, kind: 'bot' }))]; open({ mode: 'cpu', me: 0, st: newGame(seats) }); }; };
     $('#liv', ov).onclick = () => { ov.remove(); liveMenu(P); }; };
   const liveMenu = (P) => { const ov = ovl(`<div class="modal center pz-menu"><h3>📡 Dados mentirosos en vivo</h3><p class="muted">Una persona crea la mesa y los demás entran con el código.</p>
-      <button class="btn wide" id="mk">Crear mesa</button><div class="row" style="margin-top:12px;justify-content:center"><input id="cd" maxlength="4" placeholder="CÓDIGO" style="text-transform:uppercase;letter-spacing:.3em;text-align:center;width:150px;font-size:22px;padding:10px;border-radius:14px;border:2px solid var(--line)"><button class="btn blue" id="jn">Entrar</button></div>
+      <button class="btn wide" id="mk">Crear mesa</button><div class="row" style="margin-top:12px;justify-content:center"><input id="cd" maxlength="4" placeholder="CÓDIGO" value="${K.live.recent('ld')}" style="text-transform:uppercase;letter-spacing:.3em;text-align:center;width:150px;font-size:22px;padding:10px;border-radius:14px;border:2px solid var(--line)"><button class="btn blue" id="jn">Entrar</button></div>
       <p class="small muted" id="st"></p><button class="btn ghost" id="bk">← Volver</button></div>`);
     $('#bk', ov).onclick = () => { ov.remove(); G.liarMenu(P); }; $('#mk', ov).onclick = () => { ov.remove(); hostLobby(P); };
     $('#jn', ov).onclick = async () => { const code = $('#cd', ov).value.trim(); if (code.length < 4) return; $('#st', ov).textContent = 'Conectando…'; try { const link = await K.live.enter(code); ov.remove(); guestLobby(P, link); } catch (e) { $('#st', ov).textContent = K.live.errText(e); } }; };
@@ -282,17 +303,17 @@
     const draw = () => { $('#ls', ov).innerHTML = list().map((s, k) => `<div class="pz-seat" style="--a:${CUPC[k % 6]}"><i></i><span>${k + 1}</span><b>${esc(s.name)}${s.dev === dev ? ' (tú)' : ''}</b></div>`).join(''); $('#bn', ov).textContent = bots; $('#go', ov).disabled = list().length < 2; };
     $('#bm', ov).onclick = () => { bots = Math.max(0, bots - 1); draw(); lobby(); }; $('#bp', ov).onclick = () => { if (list().length < 6) bots++; draw(); lobby(); };
     $('#bk', ov).onclick = () => { peers.forEach(p => p.close()); room && room.close(); ov.remove(); G.liarMenu(P); }; draw();
-    try { room = await K.live.room((p) => { if (started || list().length >= 6) { p.send({ t: 'full' }); return; }
-        p.on((m) => { if (m.t !== 'hi') return; p.dev = m.dev; seats.push({ name: m.name, kind: 'human', dev: m.dev, skin: m.skin || '' }); peers.push(p); sfx.coin(); draw(); lobby(); });
+    try { room = await K.live.room((p) => { if (started) { p.on((m) => { if (m.t === 'hi') resumeGuest(p, m); }); return; }
+        p.on((m) => { if (m.t !== 'hi') return; peers.filter(q => q.dev === m.dev).forEach(q => { q.onclose = null; peers.splice(peers.indexOf(q), 1); try { q.close(); } catch (e) { } }); const j = seats.findIndex((x, i) => i > 0 && x.dev === m.dev); if (j > 0) seats.splice(j, 1); if (list().length >= 6) { p.send({ t: 'full' }); return; } p.dev = m.dev; seats.push({ name: m.name, kind: 'human', dev: m.dev, skin: m.skin || '' }); peers.push(p); sfx.coin(); draw(); lobby(); });
         p.onclose = () => { const i = peers.indexOf(p); if (i >= 0) peers.splice(i, 1); const k = seats.findIndex(x => x.dev === p.dev); if (k > 0 && !started) { seats.splice(k, 1); draw(); lobby(); } }; });
       $('#code', ov).textContent = room.code; $('#st', ov).textContent = 'Esperando jugadores…'; } catch (e) { $('#st', ov).textContent = K.live.errText(e); }
     $('#go', ov).onclick = () => { if (!room) return; started = true; const L = list(), st = newGame(L); L.forEach((s, k) => { if (s.dev && s.dev !== dev) { const p = peers.find(x => x.dev === s.dev); p && p.send({ t: 'go', st, me: k }); } });
-      ov.remove(); open({ mode: 'live', host: true, me: 0, peers, room, code: room.code, st }); peers.forEach(wireHostPeer); }; };
+      ov.remove(); K.live.remember('ld', room.code); open({ mode: 'live', host: true, me: 0, P, dev, peers, room, code: room.code, st }); peers.forEach(wireHostPeer); }; };
   const guestLobby = (P, link) => { const dev = devId(); const ov = ovl(`<div class="modal center pz-menu"><h3>📡 Mesa ${esc(link.code)}</h3><p class="muted small">Ya estás dentro. Espera a que quien creó la mesa toque «Empezar».</p><div class="pz-seats" id="ls"></div><button class="btn ghost" id="bk">Salir</button></div>`);
     $('#bk', ov).onclick = () => { link.close(); ov.remove(); G.liarMenu(P); };
     link.on((m) => { if (m.t === 'lobby') $('#ls', ov).innerHTML = m.seats.map((s, k) => `<div class="pz-seat" style="--a:${CUPC[k % 6]}"><i></i><span>${k + 1}</span><b>${esc(s.name)}${s.dev === dev ? ' (tú)' : ''}</b></div>`).join('');
       else if (m.t === 'full') { K.toast('La mesa ya está llena o empezó'); link.close(); ov.remove(); }
-      else if (m.t === 'go') { ov.remove(); open({ mode: 'live', host: false, me: m.me, link, code: link.code, st: m.st }); guestNet(); } });
+      else if (m.t === 'go') { ov.remove(); K.live.remember('ld', link.code); open({ mode: 'live', host: false, me: m.me, P, dev, link, code: link.code, st: m.st }); guestNet(); (m.q || []).forEach(a => push(a)); } });
     link.onclose = () => { if (document.body.contains(ov)) { K.toast('La mesa se cerró'); ov.remove(); } };
     link.send({ t: 'hi', name: P.name, dev, skin: skinOf(P) }); };
   G.ld = { newGame, step, valid, minQ, counts, pokerRank, botAct, botKeep, HANDS, rollVals }; G._ldS = () => S; G._ldOpen = open;
