@@ -132,6 +132,7 @@
   // y al volver el anfitrión le manda el estado actual de la partida. opts: { code, hello, onGo(link, m), onQuit() }
   const bar = (html) => { let b = document.getElementById('kreb'); if (!html) { if (b) b.remove(); return null; }
     if (!b) { b = document.createElement('div'); b.id = 'kreb'; b.className = 'k-rejoin'; document.body.appendChild(b); } b.innerHTML = html; return b; };
+  L.bar = bar;
   L.rejoin = (o) => {
     const WAIT = [1500, 3000, 5000, 8000, 12000, 20000, 30000, 30000, 30000, 30000, 30000, 30000];
     let n = 0, timer = null, stop = false, busy = false;
