@@ -1073,7 +1073,7 @@ const confirmBox = (title, text, yes, fn) => {
 K.load();
 try { sfx.on = localStorage.getItem('kotodama_snd') !== '0'; } catch (e) { }
 document.addEventListener('pointerdown', () => { try { const a = new (window.AudioContext || window.webkitAudioContext)(); a.close(); } catch (e) { } }, { once: true });
-K.VER = 72;
+K.VER = 73;
 for (const id of Object.keys(K.state.profiles || {})) if (K.applyResets(K.state.profiles[id])) { K.state.profiles[id].t = Date.now(); K.save(id); }
 K.state.current = '';
 renderWho();
