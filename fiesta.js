@@ -57,12 +57,13 @@ const music = { on: false, t: null, step: 0, mel: [],
 const texCache = new Map();
 const loadTex = (src) => { if (texCache.has(src)) return texCache.get(src); const p = new Promise(res => new (T().TextureLoader)().load(src, t => { t.colorSpace = 'srgb'; res(t); }, undefined, () => res(null))); texCache.set(src, p); return p; };
 // Personajes de la fiesta (mitología japonesa) con esqueleto real y animaciones
-const PJ = { kitsune: 'Kitsune', komaa: 'Komainu A', komaun: 'Komainu Un', kappa: 'Kappa', tengu: 'Karasu-tengu', raijin: 'Raijin', neko: 'Nekomata', ryu: 'Ryūjin' };
+const PJ = { kitsune: 'Kitsune', komaa: 'Komainu A', komaun: 'Komainu Un', kappa: 'Kappa', tengu: 'Karasu-tengu', raijin: 'Raijin', neko: 'Nekomata', ryu: 'Ryūjin', zumian: 'Zumian' };
 const PJ_SECRET = [['grulla', 'Grulla de origami', 'Termina una fiesta de 15 rondas'], ['fenix', 'Fénix niño', 'Termina una fiesta de 30 rondas'], ['kodama', 'Kodama', 'Compra un portal en la tienda en los 6 tableros'], ['buda', 'Buda niño de oro', 'Queda 1.º o 2.º en los 6 tableros']];
 const pjHas = (Q, k) => { const F = (Q && Q.fiesta) || {}, nb = (G.FZ_BOARDS || []).length || 6; return k === 'grulla' ? (F.r15 || 0) > 0 : k === 'fenix' ? (F.r30 || 0) > 0 : k === 'kodama' ? (F.portal || []).length >= nb : k === 'buda' ? (F.top2 || []).length >= nb : false; };
 PJ_SECRET.forEach(([k, n]) => PJ[k] = n);
 // personajes propios (pedido de Mario): G.PJ_OWNER[clave] = id de perfil. Solo su dueño lo elige si está jugando, salvo que confirme otro personaje.
 const PJ_OWNER = G.PJ_OWNER = G.PJ_OWNER || {};
+PJ_OWNER.zumian = 'ian'; // Zumian, el luchador de sumo de Ian
 const PJ_READY = G.FZ_PJ_READY || ['kitsune', 'komaa', 'komaun', 'kappa', 'tengu', 'raijin', 'neko', 'ryu'];
 const pjPrac = (Q) => { try { return AR().prac(Q) || 0; } catch (e) { return (Q.stats && Q.stats.prac) || 0; } };
 const pjOpen = (Q) => PJ_READY.concat(PJ_SECRET.filter(([k]) => pjHas(Q, k)).map(x => x[0]));
@@ -78,6 +79,7 @@ const PJ_STORY = {
   grulla: ['折り鶴', 'La grulla (tsuru) es símbolo de larga vida: dicen que vive mil años. Hay una tradición que dice que si doblas mil grullas de papel (senbazuru) se cumple un deseo. La niña Sadako Sasaki, de Hiroshima, dobló grullas deseando la paz, y desde entonces niños de todo el mundo mandan grullas de colores al Parque de la Paz.'],
   fenix: ['鳳凰', 'El hōō es el ave fénix de Japón. Solo aparece en tiempos de paz y cuando los gobernantes son justos y buenos. Hay un fénix dorado en el techo del Pabellón Dorado, Kinkaku-ji, ¡uno de nuestros tableros! También está en el templo Byōdō-in, que sale en la moneda de 10 yenes.'],
   kodama: ['木霊', 'Los kodama son espíritus que viven dentro de árboles muy, muy viejos. Por eso en Japón algunos árboles sagrados llevan una cuerda gruesa llamada shimenawa: ahí vive alguien especial y no se deben cortar. Cuando gritas en la montaña y oyes el eco, antes se decía que era un kodama contestándote. ¡Kodama también significa eco!'],
+  zumian: ['相撲', '¡Zumian es el luchador de sumo más pequeño y más valiente de Ryōgoku, el barrio del sumo en Tokio! Cada mañana hace 100 shiko: levanta una pierna bien alto y ¡PUM!, pisa fuerte para espantar a los malos espíritus. Antes de pelear lanza un puñado de sal al ring para dejarlo limpio, y su comida favorita es el chanko-nabe, una olla gigante que comen los luchadores para ponerse fuertes. El sumo tiene más de 1,500 años y el campeón más grande se llama yokozuna. Zumian todavía es un niño, pero su panza ya rebota como un tambor taiko… ¡y su sueño es ser yokozuna!'],
   buda: ['誕生仏', 'Este es el Buda niño. La historia cuenta que al nacer dio siete pasos, apuntó con una mano al cielo y con la otra a la tierra, y de cada paso brotó una flor de loto. Cada 8 de abril, en el Hana-matsuri (festival de las flores), la gente le echa té dulce a su estatua con un cucharón para celebrar su cumpleaños.']
 };
 const pjStory = (k, name) => new Promise(res => { const st = PJ_STORY[k]; if (!st) return res(true);
@@ -95,6 +97,7 @@ const mixLoop = (t) => { const dt = Math.min(.05, mixT ? (t - mixT) / 1000 : 0);
 // Re-pesado del esqueleto automático: cabeza, torso y cola rígidos; solo brazos y piernas se doblan
 const pjFix = (m) => { const TH = T(), rest = [];
   m.traverse(o => { if (!o.isSkinnedMesh || o.userData.fixed) return; o.userData.fixed = 1; const sk = o.skeleton, B = sk.bones, idx = (n) => B.findIndex(b => b.name === n);
+    if (o.userData.pjw) { const g0 = B.map(b => /Arm|Hand|Shoulder/.test(b.name) ? 'arm' : /Leg|Foot|Toe/.test(b.name) ? 'leg' : /head|neck/i.test(b.name) ? 'head' : 'torso'); B.forEach((b, i) => rest.push([b, b.quaternion.clone(), g0[i]])); return; } // pesos hechos a mano (Zumian): brazos y piernas rígidos que giran desde el hombro, la cadera y la rodilla
     const bp = sk.boneInverses.map(M => new TH.Vector3().setFromMatrixPosition(M.clone().invert()));
     const H = idx('Head'), N = idx('neck'), HP = idx('Hips'), SP = idx('Spine'); if (H < 0 || HP < 0 || SP < 0) return;
     const grp = B.map(b => /Arm|Hand|Shoulder/.test(b.name) ? 'arm' : /Leg|Foot|Toe/.test(b.name) ? 'leg' : /head|neck/i.test(b.name) ? 'head' : 'torso');
@@ -119,7 +122,7 @@ const pjMon = async (k, h) => {
   const TH = T(), gl = await pjParse(k); if (!gl) return null; const g = new TH.Group(), m = gl.scene;
   m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; if (k === 'buda' && o.material) { o.material = o.material.clone(); o.material.metalness = .85; o.material.roughness = .28; o.material.color && o.material.color.multiply(new TH.Color(1, .82, .45)); o.material.emissive && o.material.emissive.setHex(0x3a2600); } } });
   const bx = new TH.Box3().setFromObject(m), sz = new TH.Vector3(), ct = new TH.Vector3(); bx.getSize(sz); bx.getCenter(ct); const s0 = h / (sz.y || 1);
-  m.scale.setScalar(s0); m.position.set(-ct.x * s0, -bx.min.y * s0, -ct.z * s0); const pv = new TH.Group(); pv.rotation.y = -Math.PI / 2; pv.add(m); g.add(pv);
+  m.scale.setScalar(s0); m.position.set(-ct.x * s0, -bx.min.y * s0, -ct.z * s0); const pv = new TH.Group(); pv.rotation.y = k === 'zumian' ? 0 : -Math.PI / 2; pv.add(m); g.add(pv);
   g.userData.h = h; g.userData.w = h * .8; g.userData.pj = k;
   const rest = pjFix(m);
   const mixer = new TH.AnimationMixer(m), acts = {}; gl.animations.forEach(c => { const a = mixer.clipAction(c); acts[c.name] = a; });
