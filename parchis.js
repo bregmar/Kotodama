@@ -441,7 +441,7 @@
     draw();
     try { room = await K.live.room((p) => {
         if (started) { p.send({ t: 'full' }); return; }
-        p.on((m) => { if (m.t === 'hi') { const c = COLS.find(x => !seats[x] || (seats[x].kind === 'bot')); if (!c) { p.send({ t: 'full' }); return; } p.dev = m.dev; seats[c] = { c, name: m.name, kind: 'human', dev: m.dev, skin: m.skin || '' }; peers.push(p); sfx.coin(); draw(); lobby(); } });
+        p.on((m) => { if (m.t === 'hi') { peers.filter(q => q.dev === m.dev).forEach(q => { q.onclose = null; peers.splice(peers.indexOf(q), 1); try { q.close(); } catch (e) { } }); COLS.forEach(x => { if (seats[x] && seats[x].dev === m.dev && x !== 'am') seats[x] = null; }); const c = COLS.find(x => !seats[x] || (seats[x].kind === 'bot')); if (!c) { p.send({ t: 'full' }); return; } p.dev = m.dev; seats[c] = { c, name: m.name, kind: 'human', dev: m.dev, skin: m.skin || '' }; peers.push(p); sfx.coin(); draw(); lobby(); } });
         p.onclose = () => { const i = peers.indexOf(p); if (i >= 0) peers.splice(i, 1); const c = COLS.find(x => seats[x] && seats[x].dev === p.dev); if (c && !started) { seats[c] = null; draw(); lobby(); } };
       });
       $('#code', ov).textContent = room.code; $('#st', ov).textContent = 'Esperando jugadores…';
