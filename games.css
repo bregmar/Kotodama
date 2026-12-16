@@ -640,3 +640,33 @@ body.pz-on .ar-ov{z-index:220}
   .fzc.tv .fzc-view{max-height:none}.fzc.tv.act .fzc-tvw{flex:none}.fzc-info,.fzc-msg,.fzc-hud{align-self:start}
   .fzc.big:not(.act) .fzc-tvw{grid-column:1/-1}
 }
+/* Fiesta: tarjetas de jugador compactas para que el tablero se vea grande en iPad y iPhone */
+.fz-hud{left:50%;right:auto;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:6px;width:min(calc(100vw - 16px),780px)}
+.fz-pc{flex:0 1 180px;min-width:0;padding:3px 24px 3px 3px;gap:5px;background:#fffffff0;border-width:2.5px;border-radius:12px}
+.fz-pc img{width:34px;height:34px;flex:none}
+.fz-pc>div{flex:1;min-width:0}
+.fz-pc .fz-st{gap:2px}.fz-pc .fz-st em{position:static;font-size:13px;color:inherit}.fz-pc .fz-st u{font-size:14px;margin-right:4px}
+.fz-pc .fz-bag{display:flex;gap:2px;min-height:0}.fz-pc .fz-bag s{width:15px;height:15px;font-size:10px;border-radius:4px}.fz-pc .fz-bag s:empty{opacity:.45}
+.fz-pc>em{right:5px;top:3px}
+.fz-hb{max-width:min(520px,92vw);padding:10px 52px 11px 14px}.fz-hb p{font-size:17px}
+@media (max-width:540px){.fz-hud{gap:4px}.fz-pc{flex:0 1 calc(50% - 4px)}.fz-pc img{width:28px;height:28px}.fz-pc b{font-size:12px}.fz-hb p{font-size:15px;line-height:1.3}.fz-hb{border-width:3px;border-radius:16px}}
+@media (max-height:540px){.fz-hud{top:calc(env(safe-area-inset-top) + 44px);gap:4px}.fz-pc{flex:0 1 150px;padding:2px 20px 2px 2px}.fz-pc img{width:26px;height:26px}.fz-pc b{font-size:11px}.fz-pc .fz-bag{display:none}
+  .fz-host{bottom:calc(env(safe-area-inset-bottom) + 6px)}.fz-hb{max-width:min(460px,60vw);padding:6px 46px 8px 12px}.fz-hb p{font-size:14px;line-height:1.25}.fz-hb b{font-size:12px;margin-top:-20px}.fz-hb button{width:34px;height:34px;right:6px;bottom:6px}}
+.fz-pc .fz-st{white-space:nowrap}.fz-pc .fz-st u{margin-right:3px}
+.fz-pc .fz-st em.fz-coin{position:relative}
+@media (max-width:540px){.fz-top b{font-size:12px;max-width:62vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+/* letreros abajo y más chicos para no tapar al jugador ni el tablero (la cuenta regresiva sigue al centro) */
+.fz-ban:not(.cd){top:auto;bottom:calc(env(safe-area-inset-bottom) + 22px);transform:translateX(-50%);max-width:min(560px,90vw);padding:10px 18px;font-size:19px;background:linear-gradient(135deg,#fffffff2,#fff3d6f2)}
+.fz-ban:not(.cd) small{font-size:14px}
+@media (max-width:540px),(max-height:540px){.fz-ban:not(.cd){font-size:16px;padding:8px 14px;border-width:3px;border-radius:16px}.fz-ban:not(.cd) small{font-size:12.5px}}
+.fz-ban:not(.cd){animation:fzInB .4s cubic-bezier(.2,1.4,.4,1)}.fz-ban:not(.cd).out{animation:fzOutB .35s forwards}
+@keyframes fzInB{from{transform:translate(-50%,40px) scale(.7);opacity:0}}@keyframes fzOutB{to{transform:translate(-50%,30px) scale(.9);opacity:0}}
+#fzov:has(.fz-host) .fz-ban:not(.cd){bottom:auto;top:calc(env(safe-area-inset-top) + 130px)}
+
+/* Mario: en el tablero las tarjetas de jugador no tapan el paisaje (translúcidas y chicas) */
+.fz-pc{background:#ffffff8c;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);box-shadow:none}
+.fz-pc:not(.on){opacity:.82}
+@media (max-width:540px){.fz-hud{width:calc(100vw - 110px);left:auto;right:6px;transform:none;justify-content:flex-end}.fz-pc{flex:0 1 calc(50% - 4px);padding:2px 18px 2px 2px}.fz-pc img{width:24px;height:24px}.fz-pc .fz-bag s{width:12px;height:12px}}
+.fz-hb{cursor:pointer}.fz-hb button{animation:fzTap 1s infinite alternate}
+@keyframes fzTap{to{transform:scale(1.15)}}
+.fz-hbt{display:block;font-size:11px;opacity:.6;margin-top:2px}
