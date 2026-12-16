@@ -93,7 +93,7 @@
       peer.on('error', (e) => fail(e && e.type === 'peer-unavailable' ? 'nosala' : (e && e.type) || 'red'));
     });
   };
-  L.errText = (e) => ({ nosala: 'No aparece una sala con ese código. Revisa las letras. Si quien la creó salió de la app, que vuelva a abrirla o cree otra.', timeout: 'No se pudo conectar. Si están en redes distintas, configura el relevo en Panel de padres.', conn: 'Los aparatos no lograron conectarse entre sí. Toquen Entrar otra vez; si sigue, revisen que todos tengan internet.', nolib: 'No se pudo cargar la conexión en vivo. Revisa el internet.', network: 'Sin internet o red bloqueada.', 'server-error': 'El servidor de salas no responde. Intenta en un momento.' })[e && e.code] || 'No se pudo conectar. Intenta otra vez.';
+  L.errText = (e) => ({ nosala: 'No aparece una sala con ese código. Revisa las letras. Si quien la creó salió de la app, que vuelva a abrirla o cree otra.', timeout: 'No se pudo conectar. Si están en redes distintas, configura el relevo en Panel de padres.', conn: L.relayReady() ? 'Los aparatos no lograron conectarse entre sí. Toquen Entrar otra vez; si sigue, revisen que todos tengan internet.' : 'Los aparatos no lograron conectarse entre sí. Pongan el relevo en Panel de padres › Peleas en vivo (relevo) en este aparato y en la pantalla grande, y vuelvan a intentar.', nolib: 'No se pudo cargar la conexión en vivo. Revisa el internet.', network: 'Sin internet o red bloqueada.', 'server-error': 'El servidor de salas no responde. Intenta en un momento.' })[e && e.code] || 'No se pudo conectar. Intenta otra vez.';
   // números al azar iguales en los dos aparatos (misma semilla)
   L.rng = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
@@ -158,9 +158,10 @@
   };
   // un solo intento a la vez aunque toquen «Entrar» varias veces
   let entering = null;
-  L.enter = (code) => entering || (entering = retry(() => enter1(code)).finally(() => { entering = null; }));
-  const enter1 = async (code) => {
-    await loadPeer(); const cfg = Object.assign({ config: { iceServers: await iceServers() }, debug: 0 }, window.KOTO_PEER || {});
+  L.enter = (code) => entering || (entering = retry(() => enter1(code).catch(e => { if (!(e && e.code === 'conn')) throw e; return enter1(code, true); })).finally(() => { entering = null; }));
+  // relay = segundo intento solo por el relevo TURN (iPhone y iPad en el mismo wifi a veces no se ven directo)
+  const enter1 = async (code, relay) => {
+    await loadPeer(); const cfg = Object.assign({ config: { iceServers: await iceServers(), iceTransportPolicy: relay ? 'relay' : 'all' }, debug: 0 }, window.KOTO_PEER || {});
     code = String(code || '').toUpperCase().replace(/[^A-Z]/g, '');
     return await new Promise((res, rej) => { const peer = new Peer(cfg); let done = false;
       const fail = (c) => { if (done) return; done = true; try { peer.destroy(); } catch (e) { } rej({ code: c }); };
