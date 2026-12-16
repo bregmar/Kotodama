@@ -105,7 +105,7 @@ const pjMon = async (k, h) => {
     if (now > until) { const sc = g.getWorldScale(P0.clone()).x || 1, v = spd / sc; const want = v > 3.2 ? 'run' : v > .5 ? 'walk' : 'idle'; if (want !== 'idle' && cur === acts.idle || want === 'idle' || !cur || cur === acts.jump || cur === acts.cheer || cur === acts.wave || cur === acts.bow || cur === acts.fall || cur === acts.dance || want === 'run' && cur === acts.walk || want === 'walk' && cur === acts.run) go(want, want === 'idle' ? .45 : .25);
       if (cur) cur.timeScale = cur === acts.walk ? Math.max(.7, Math.min(1.8, v / 1.2)) : 1; }
     mixer.update(dt); } };
-  g.userData.act = (n, secs) => { if (!acts[n]) return; go(n, .25, n === 'jump' || n === 'cheer' ? .2 : 0); until = performance.now() + 1000 * (secs || ONCE[n] || 2); };
+  g.userData.act = (n, secs) => { if (n === 'bow' || n === 'skip') n = 'cheer'; if (!acts[n]) return; go(n, .25, n === 'jump' || n === 'cheer' ? .2 : 0); until = performance.now() + 1000 * (secs || ONCE[n] || 2); };
   m.traverse(o => { if (o.isSkinnedMesh || o.isMesh) o.onBeforeRender = () => { if (!A.seen) { MIX.add(A); if (MIX.size === 1 || !mixT) requestAnimationFrame(mixLoop); } A.seen = performance.now(); }; });
   go('idle', 0, Math.random() * 3); mixer.update(0); return g;
 };
@@ -728,7 +728,7 @@ const open = async (players, rounds, bi = 0) => {
 
 // ---------- menú: elegir jugadores y criaturas ----------
 // Menú de inicio tipo videojuego: 1) selección de personaje en 3D, 2) selección de mapa
-const SIG = { kitsune: ['dance', '🔥'], komaa: ['bow', '🛡️'], komaun: ['cheer', '🛡️'], kappa: ['skip', '💧'], tengu: ['jump', '🪶'], raijin: ['cheer', '⚡'], neko: ['dance', '🐾'], ryu: ['jump', '🌊'], grulla: ['skip', '🌸'], fenix: ['jump', '🔥'], kodama: ['wave', '🍃'], buda: ['bow', '✨'] };
+const SIG = { kitsune: ['cheer', '🔥'], komaa: ['wave', '🛡️'], komaun: ['cheer', '🛡️'], kappa: ['wave', '💧'], tengu: ['jump', '🪶'], raijin: ['cheer', '⚡'], neko: ['wave', '🐾'], ryu: ['jump', '🌊'], grulla: ['wave', '🌸'], fenix: ['jump', '🔥'], kodama: ['wave', '🍃'], buda: ['cheer', '✨'] };
 const csStage = (host) => {
   const TH = T(); if (!TH) return null; const r = new TH.WebGLRenderer({ antialias: true, alpha: true }); r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
   if (TH.ACESFilmicToneMapping) { r.toneMapping = TH.ACESFilmicToneMapping; r.toneMappingExposure = 1.1; } r.domElement.className = 'fz-cs-cv'; host.appendChild(r.domElement);
@@ -745,7 +745,7 @@ const csStage = (host) => {
   root.onBeforeRender = () => {}; const tickU = () => { if (drag == null) { uy += vel; vel *= .94; } root.rotation.y = uy; };
   loop();
   return { color: (c) => { ring.material.color.set(c); ring.material.emissive.set(c); },
-    show: async (c) => { const my = {}; root.userData.want = my; const m = await makeMon(c, 1.6); if (root.userData.want !== my || dead) return; if (cur) root.remove(cur); cur = m; root.add(m); pop = 0; spin = Math.PI * 2;
+    show: async (c) => { const my = {}; root.userData.want = my; const m = await makeMon(c, 1.6); if (root.userData.want !== my || dead) return; if (cur) root.remove(cur); cur = m; root.add(m); pop = 0; spin = 0;
       const sg = c && c.pj && SIG[c.pj]; setTimeout(() => act(m, sg ? sg[0] : 'cheer', 3), 300); return m; },
     act: (n) => cur && act(cur, n, 3), dispose: () => { dead = true; try { r.dispose(); } catch (e) {} r.domElement.remove(); } };
 };
