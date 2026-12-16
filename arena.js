@@ -423,7 +423,7 @@ const creature = (P, uid) => {
   const gg = $('#gget', ov); if (gg) gg.onclick = () => K.goGoshuin();
   const evo = $('#evo', ov); if (evo) evo.onclick = () => { ov.remove(); evolve(P, uid); };
   const gb = $('#gold', ov); if (gb) gb.onclick = () => { const q = overlay(`<div class="modal center"><div class="ar-gst">金</div><h3>¿Usar tu goshuin dorado?</h3><p>${esc(nameOf(c))} evolucionará <b>ahora mismo</b> a su forma siguiente, sin importar su nivel. Los goshuin que ya le diste se guardan.</p><div class="grid2"><button class="btn ghost" id="n">Todavía no</button><button class="btn" id="y">🥇 ¡Sí, evoluciona!</button></div></div>`);
-    $('#n', q).onclick = () => q.remove(); $('#y', q).onclick = () => { const o = freeStamps(P).find(o => o.s.kind === 'gold'); if (!o) return; q.remove(); ov.remove(); o.s.used = uid; if (c.f >= 5) return; const keep = c.evo || 0; evolve(P, uid, true); c.evo = Math.min(keep, A.COST[c.f] || 0); K.save(P.id); }; };
+    $('#n', q).onclick = () => q.remove(); $('#y', q).onclick = () => { const o = freeStamps(P).find(o => o.s.kind === 'gold'); if (!o) return; q.remove(); ov.remove(); o.s.used = uid; if (c.f >= 5 || Date.now() - evolving < 8000) return; const keep = c.evo || 0; evolve(P, uid, true); c.evo = Math.min(keep, A.COST[c.f] || 0); K.save(P.id); }; };
   const djb = $('#dj', ov); if (djb) djb.onclick = () => { if (A.dojoPts(P).left < A.DOJO_COST) return; c.dojo = A.DOJO[s.t].id; a.dojo.spent = (a.dojo.spent || 0) + A.DOJO_COST; K.save(P.id); sfx.levelup(); K.toast(`¡${nameOf(c)} aprendió ${A.DOJO[s.t].n}!`); reopen(); };
   $$('[data-rank]', ov).forEach(b => b.onclick = () => { const id = b.dataset.rank, r = (c.ranks || {})[id] || 0, rc = A.RANK_COST[r]; if (A.dojoPts(P).left < rc) return; c.ranks = c.ranks || {}; c.ranks[id] = r + 1; a.dojo.spent = (a.dojo.spent || 0) + rc; K.save(P.id); sfx.levelup(); K.toast(`¡${A.MOVES[id].n} sube a rango ${A.RANKS[r + 1]}!`); reopen(); });
   $$('[data-secret]', ov).forEach(b => b.onclick = () => { const k = b.dataset.secret; const o = freeStamps(P).find(o => o.s.kind === k); if (!o) return; o.s.used = uid; c.secret = SPECIAL[k]; K.save(P.id); sfx.stamp(); K.toast(`¡${nameOf(c)} aprendió ${A.MOVES[c.secret].n}!`); reopen(); });
@@ -448,8 +448,11 @@ const offer = (P, uid) => {
 };
 
 // ---------- animación de evolución ----------
+let evolving = 0; // evita evolucionar dos veces mientras corre la animación
 const evolve = async (P, uid, gold = false) => {
+  if (Date.now() - evolving < 8000) return;
   const a = A.st(P), c = a.coll[uid]; if (!c || c.f >= 5 || (!gold && (c.lv < A.CAPS[c.f] || c.evo < A.COST[c.f]))) return c ? creature(P, uid) : back(P);
+  evolving = Date.now();
   const s = A.sp(c.sp), from = { ...c };
   c.f++; c.evo = 0; c.xp = 0; a.dex = dexOf(P); K.save(P.id);
   const leg = c.f === 5;
@@ -462,7 +465,7 @@ const evolve = async (P, uid, gold = false) => {
   $('#et', ov).innerHTML = leg ? `¡${esc(c.nick || s.forms[from.f])} alcanzó su forma <span class="ar-leg">LEGENDARIA</span>!` : `¡${esc(c.nick || s.forms[from.f])} evolucionó en ${esc(s.forms[c.f])}!`;
   const nm = A.POOLS[s.t][[2, 3, 4, 5, 5][from.f]];
   $('#ep', ov).textContent = from.f < 3 ? `Aprendió ${nm.n}. Ahora puede subir hasta el nivel ${A.CAPS[c.f]}.` : `Ahora puede subir hasta el nivel ${A.CAPS[c.f]}.`;
-  $('#ok', ov).style.visibility = 'visible'; $('#ok', ov).onclick = () => { ov.remove(); creature(P, uid); };
+  $('#ok', ov).style.visibility = 'visible'; $('#ok', ov).onclick = () => { evolving = 0; ov.remove(); creature(P, uid); };
 };
 
 // ---------- rivales ----------
