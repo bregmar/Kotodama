@@ -29,6 +29,12 @@ if (!document.getElementById('fzvs-css')) { const s = document.createElement('st
 .fzv-order{position:absolute;top:92px;display:flex;gap:6px;padding:6px 10px;border-radius:16px;background:#fffe;border:3px solid var(--c);font-size:34px}
 .fzv-order.l{left:3vw}.fzv-order.r{right:3vw}.fzv-order span{opacity:1;transition:.3s}.fzv-order span.ok{opacity:.25;filter:grayscale(1)}.fzv-order span.nx{transform:scale(1.25)}
 @media (max-width:560px){.fzv-pad button{min-width:58px;height:74px;font-size:26px;border-radius:20px}.fzv-pad img{width:30px;height:30px}.fzv-pad.l.two{bottom:calc(env(safe-area-inset-bottom) + 108px)}.fzv-order{font-size:26px}.fzv-order.r{top:146px}}
+.fz-has-top .fzv-bar.l,.fz-has-top .fzv-order.l,.fz-has-top .fzs-seq.l{top:auto!important;bottom:calc(env(safe-area-inset-bottom) + 132px);left:50%;right:auto;transform:translateX(-50%)}
+.fz-has-top .fzv-bar.r,.fz-has-top .fzv-order.r,.fz-has-top .fzs-seq.r{top:calc(env(safe-area-inset-top) + 182px)!important;bottom:auto;left:50%;right:auto;transform:translateX(-50%) rotate(180deg)}
+.fz-has-top .fzv-wind,.fz-has-top .fzs-time{top:50%!important;transform:translate(-50%,-50%)}
+.fz-has-top .fz-meters{top:50%;transform:translateY(-50%)}
+.fz-has-top .fzv-order.l{left:10px;transform:none}.fz-has-top .fzv-order.r{left:auto;right:10px;transform:rotate(180deg)}
+.fz-has-top .fzs-seq.l{bottom:calc(env(safe-area-inset-bottom) + 230px)}.fz-has-top .fzs-seq.r{top:calc(env(safe-area-inset-top) + 282px)!important}
 .fzv-wind{position:absolute;left:50%;top:150px;transform:translateX(-50%);font:900 30px system-ui;color:#fff;text-shadow:0 2px 6px #0008;background:#0003;padding:4px 16px;border-radius:16px}
 `; document.head.appendChild(s); }
 
@@ -38,13 +44,15 @@ const KEYS = [[' ', 'ArrowLeft', 'ArrowUp', 'ArrowRight'], ['Enter', 'a', 'w', '
 const vsPads = (S0, btns, onDown, onUp) => { const C = X(), box = document.createElement('div'); box.className = 'fz-pads'; const hs = [0, 1].filter(i => !cpu(S0, i));
   hs.forEach((i, k) => { const el = document.createElement('div'); el.className = 'fzv-pad ' + (i ? 'r' : 'l') + (hs.length > 1 ? ' two' : ''); el.style.setProperty('--c', colOf(S0, i));
     const im = `<img src="${(C.img || C.AR().img)(S0.pl[i].c)}" alt="">`; el.innerHTML = (k ? '' : im) + btns.map((b, j) => `<button data-s="${j}" class="${b.cls || ''}">${b.t}</button>`).join('') + (k ? im : ''); box.appendChild(el);
-    el.querySelectorAll('button').forEach(b => { const s = +b.dataset.s;
-      b.addEventListener('pointerdown', (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) { } b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit', 'hold'); onDown(i, s); });
+    el.querySelectorAll('button').forEach(b => { const n = btns.length; // s se lee al tocar: fiesta-edges.js puede cambiarlo para quien juega arriba (girado)
+      const sOf = () => { let v = +b.dataset.s; if (n >= 3 && b.closest('.fz-e-t')) v = n - 1 - v; return v; }; let s = 0;
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) { } b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit', 'hold'); s = sOf(); onDown(i, s); });
       const up = (e) => { if (!b.classList.contains('hold')) return; b.classList.remove('hold'); onUp && onUp(i, s); }; b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); }); });
   const kmap = (e) => { for (const [k, i] of [[0, hs[0]], [1, hs[1]]]) { if (i == null) continue; const j = KEYS[k].indexOf(e.key); if (j < 0) continue; const s = btns.length === 1 ? 0 : btns.length === 2 ? (j === 3 ? 1 : 0) : j === 1 ? 0 : j === 2 || j === 0 ? 1 : 2; return [i, s]; } return null; };
   const kd = (e) => { if (e.repeat) return; const m = kmap(e); if (m) onDown(m[0], m[1]); }, ku = (e) => { const m = kmap(e); if (m && onUp) onUp(m[0], m[1]); };
   addEventListener('keydown', kd); addEventListener('keyup', ku); ov().appendChild(box); return () => { box.remove(); removeEventListener('keydown', kd); removeEventListener('keyup', ku); }; };
-const el = (cls, html, c) => { const e = document.createElement('div'); e.className = cls; if (c) e.style.setProperty('--c', c); e.innerHTML = html || ''; ov().appendChild(e); return e; };
+// pads = true: va dentro de un .fz-pads para que el modo «cada quien en su aparato» (fiesta-live.js) lo mande al control de ese jugador
+const el = (cls, html, c, pads) => { const e = document.createElement('div'); e.className = cls; if (c) e.style.setProperty('--c', c); e.innerHTML = html || ''; let par = ov(); if (pads) { par = document.createElement('div'); par.className = 'fz-pads'; ov().appendChild(par); e._box = par; } par.appendChild(e); const rm = e.remove.bind(e); e.remove = () => { rm(); if (e._box) e._box.remove(); }; return e; };
 // fondo de festival
 const backdrop = (sc, z0 = -7) => { const TH = T(), PT = G.FZ_PARTS; for (let k = 0; k < 7; k++) { const h = mesh(new TH.ConeGeometry(rnd(6, 10), rnd(5, 9), 8), Mt([0x4caf50, 0x66bb6a, 0x2e7d32][k % 3], { flatShading: true })); h.position.set(-24 + k * 8, 2, z0 - 16 - rnd(0, 6)); sc.add(h); }
   for (let k = 0; k < 6; k++) { const t = PT.tree(k % 2 === 0, rnd(1.1, 1.5)); t.position.set((k < 3 ? -1 : 1) * (6 + (k % 3) * 2.4), 0, z0 + rnd(-1, 1)); sc.add(t); } };
