@@ -171,7 +171,7 @@ background:linear-gradient(160deg,#fff 0%,#f6f4ef 55%,#e4e0d7 100%);box-shadow:i
 .ch{position:fixed;inset:0;z-index:150;display:flex;flex-direction:column;color:#fff;background:radial-gradient(circle at 50% 40%,#3a2616,#120b06 75%);padding:calc(var(--sa-t) + 60px) 8px calc(var(--sa-b) + 8px);animation:fade .3s;overflow:hidden}
 .ch-main{flex:1;display:flex;flex-direction:column;gap:6px;min-height:0}
 .ch-col{flex:1;display:flex;flex-direction:column;gap:4px;min-height:0}
-.ch-stage{position:relative;flex:1;min-height:200px;border-radius:18px;overflow:hidden;touch-action:manipulation;box-shadow:inset 0 0 40px #0008}
+.ch-stage{position:relative;flex:1;min-height:200px;border-radius:18px;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;box-shadow:inset 0 0 40px #0008}
 .ch-cv{position:absolute;inset:0;width:100%!important;height:100%!important;display:block}
 .ch-pl{display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:16px;background:#0004;border:2px solid transparent;transition:all .3s;min-height:46px}
 .ch-pl.on{border-color:#ffd23f;box-shadow:0 0 18px #ffd23f55}
@@ -253,3 +253,9 @@ body.pz-on .ar-ov{z-index:220}
 .ld-rules li{margin:6px 0;line-height:1.35}
 @media (orientation:landscape) and (min-width:760px){.ld-pan{position:absolute;right:12px;bottom:calc(var(--sa-b) + 12px);width:360px;background:#000a;border-radius:18px;padding:10px;z-index:3}}
 .ld-seat.me .ld-bub{left:0;transform:translate(0,-6px)}
+
+.ch-stage.orb{cursor:grabbing}
+.ch-rc{position:absolute;right:10px;bottom:10px;z-index:3;border:0;border-radius:999px;padding:7px 13px;font:600 13px system-ui;background:#000a;color:#fff;backdrop-filter:blur(6px);opacity:0;pointer-events:none;transform:translateY(6px);transition:.25s}
+.ch-rc.on{opacity:1;pointer-events:auto;transform:none}
+.ch-orbtip{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:3;background:#000b;color:#fff;font:600 13px system-ui;padding:8px 14px;border-radius:16px;width:max-content;max-width:88%;text-align:center;pointer-events:none;animation:chtip 4.2s ease forwards}
+@keyframes chtip{0%{opacity:0}10%,80%{opacity:1}100%{opacity:0}}

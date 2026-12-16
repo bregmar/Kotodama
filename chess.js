@@ -141,7 +141,7 @@
     const dotM = new THREE.MeshBasicMaterial({ color: 0x1f8f6a, transparent: true, opacity: .6, depthWrite: false }), dotG = new THREE.CircleGeometry(.15, 24), ringG = new THREE.RingGeometry(.36, .46, 32); dotG.rotateX(-Math.PI / 2); ringG.rotateX(-Math.PI / 2);
     const selM = new THREE.MeshBasicMaterial({ color: 0x1f8f6a, transparent: true, opacity: .28, depthWrite: false }), sel = new THREE.Mesh(sqGeo, selM); sel.visible = false; sel.position.y = .004; sc.add(sel);
     let dots = [];
-    const P = {}; let caps = { w: [], b: [] }; const tweens = []; let dirty = 2, view = { yaw: 0, top: false }, camT = null, dead = false;
+    const P = {}; let caps = { w: [], b: [] }; const tweens = []; let dirty = 2, view = { yaw: 0, top: false, tilt: null, zoom: 1 }, camT = null, dead = false;
     const place = (o, s) => { const [x, z] = sxz(s); o.position.set(x, 0, z); if (o.userData.p && o.userData.p.toLowerCase() === 'n') o.rotation.y = (x < 0 ? 0 : Math.PI) + (E.isW(o.userData.p) ? 1 : -1) * (x < 0 ? .45 : -.45); };
     const sync = (st) => { Object.values(P).forEach(o => sc.remove(o)); for (const k in P) delete P[k]; st.b.forEach((p, s) => { if (!p) return; const o = makePiece(p, M); place(o, s); sc.add(o); P[s] = o; }); dirty = 2; };
     const setCaps = (list) => { caps.w.concat(caps.b).forEach(o => sc.remove(o)); caps = { w: [], b: [] }; list.forEach(p => addCap(p, true)); };
@@ -149,11 +149,15 @@
     const addCap = (p, instant, from) => { const o = makePiece(p, M); o.scale.setScalar(.62); const arr = caps[E.isW(p) ? 'w' : 'b'], [x, y, z] = capPos(p, arr.length); arr.push(o); sc.add(o);
       if (instant || !from) o.position.set(x, y, z); else { o.position.copy(from); tween(o, [x, y, z], 520, .9); } };
     const fit = () => { const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); aimCam(true); };
-    const camPos = () => { const a = cam.aspect || 1, d = view.top ? 15.5 * Math.max(1, 1.02 / a) : 12.6 * Math.max(1, 1.18 / a); const tilt = view.top ? 1.5 : .86;
-      return [Math.sin(view.yaw) * Math.cos(tilt) * d, Math.sin(tilt) * d, Math.cos(view.yaw) * Math.cos(tilt) * d + (view.top ? .001 : 0)]; };
+    const camPos = () => { const a = cam.aspect || 1, tilt = view.tilt != null ? view.tilt : (view.top ? 1.5 : .86), k = Math.max(0, Math.min(1, (tilt - .86) / .64));
+      const d = (12.6 * Math.max(1, 1.18 / a) * (1 - k) + 15.5 * Math.max(1, 1.02 / a) * k) * view.zoom;
+      return [Math.sin(view.yaw) * Math.cos(tilt) * d, Math.sin(tilt) * d, Math.cos(view.yaw) * Math.cos(tilt) * d + (tilt > 1.45 ? .001 : 0)]; };
+    const orbit = (dx, dy, dz) => { camT = null; view.yaw -= dx * .0085; const t0 = view.tilt != null ? view.tilt : (view.top ? 1.5 : .86);
+      view.tilt = Math.max(.42, Math.min(1.5, t0 + dy * .006)); if (dz) view.zoom = Math.max(.62, Math.min(1.45, view.zoom * dz));
+      cam.position.set(...camPos()); cam.lookAt(0, -.3, 0); dirty = 2; };
     const aimCam = (now) => { const to = camPos(); if (now || !camT) { if (now) { cam.position.set(...to); cam.lookAt(0, -.3, 0); dirty = 2; return; } }
       const from = cam.position.toArray(), y0 = view._y0 != null ? view._y0 : view.yaw; camT = { t0: performance.now(), dur: 900, from, to }; };
-    const setView = (yaw, top) => { const y0 = Math.atan2(cam.position.x, cam.position.z); view.yaw = yaw; view.top = top; const to = camPos(), r0 = Math.hypot(cam.position.x, cam.position.z), h0 = cam.position.y;
+    const setView = (yaw, top) => { const y0 = Math.atan2(cam.position.x, cam.position.z); view.yaw = yaw; view.top = top; view.tilt = null; view.zoom = 1; const to = camPos(), r0 = Math.hypot(cam.position.x, cam.position.z), h0 = cam.position.y;
       camT = { t0: performance.now(), dur: 1000, y0, y1: y0 + (((yaw - y0) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI, r0, r1: Math.hypot(to[0], to[2]), h0, h1: to[1] }; };
     const tween = (o, to, dur, hop, done) => { tweens.push({ o, from: o.position.toArray(), to, t0: performance.now(), dur, hop: hop || 0, done }); };
     const ease = (t) => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
@@ -193,7 +197,7 @@
     };
     const scr = (s, y = 0) => { const r = R.domElement.getBoundingClientRect(), [a, b] = sxz(s), p = new THREE.Vector3(a, y, b).project(cam); return [(p.x + 1) / 2 * r.width + r.left, (1 - p.y) / 2 * r.height + r.top]; };
     const dispose = () => { dead = true; ro.disconnect(); try { R.dispose(); R.forceContextLoss && R.forceContextLoss(); } catch (e) { } R.domElement.remove(); };
-    return { scr, sync, move, mark, check, select, setView, setCaps, pick, dispose, view, redraw: () => { dirty = 2; }, P };
+    return { scr, sync, move, mark, check, select, setView, orbit, setCaps, pick, dispose, view, redraw: () => { dirty = 2; }, P };
   };
 
   // ---------- reloj de torneo ----------
@@ -340,12 +344,29 @@
         <div class="ch-moves" id="chmv"></div></div></div>`;
     document.body.appendChild(ov);
     S.g = Scene3D($('#chst')); S.g.sync(S.st); S.g.setView(S.view === 'b' ? Math.PI : 0, false);
-    $('#chst').addEventListener('pointerdown', (e) => { S && (S.pd = [e.clientX, e.clientY]); });
-    $('#chst').addEventListener('pointerup', (e) => { if (!S || !S.pd || Math.hypot(e.clientX - S.pd[0], e.clientY - S.pd[1]) > 18) return; tap(e); });
+    const st = $('#chst'), ptrs = new Map(); let drag = null;
+    const custom = () => { const b = $('#chrc'); if (b) b.classList.add('on'); };
+    st.addEventListener('pointerdown', (e) => { if (!S) return; ptrs.set(e.pointerId, [e.clientX, e.clientY]); try { st.setPointerCapture(e.pointerId); } catch (_) {}
+      if (ptrs.size === 1) { S.pd = [e.clientX, e.clientY]; drag = { x: e.clientX, y: e.clientY, moved: false }; } else { S.pd = null; drag = null; } });
+    st.addEventListener('pointermove', (e) => { if (!S || !ptrs.has(e.pointerId)) return; const prev = ptrs.get(e.pointerId);
+      if (ptrs.size >= 2) { const [a, b] = [...ptrs.values()], d0 = Math.hypot(a[0] - b[0], a[1] - b[1]); ptrs.set(e.pointerId, [e.clientX, e.clientY]); const [c, d] = [...ptrs.values()], d1 = Math.hypot(c[0] - d[0], c[1] - d[1]);
+        if (d0 > 10 && d1 > 10) { S.g.orbit((e.clientX - prev[0]) / 2, (e.clientY - prev[1]) / 2, d0 / d1); custom(); } return; }
+      ptrs.set(e.pointerId, [e.clientX, e.clientY]); if (!drag) return;
+      if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 14) { drag.moved = true; S.pd = null; st.classList.add('orb'); }
+      if (drag.moved) { S.g.orbit(e.clientX - prev[0], e.clientY - prev[1]); custom(); } });
+    const up = (e) => { if (!S) return; const was = ptrs.has(e.pointerId); ptrs.delete(e.pointerId); if (!ptrs.size) st.classList.remove('orb');
+      if (e.type === 'pointerup' && was && S.pd && drag && !drag.moved && Math.hypot(e.clientX - S.pd[0], e.clientY - S.pd[1]) <= 14) tap(e);
+      if (!ptrs.size) { drag = null; S.pd = null; } };
+    st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
+    st.addEventListener('wheel', (e) => { e.preventDefault(); S && S.g.orbit(0, 0, e.deltaY > 0 ? 1.06 : 1 / 1.06); custom(); }, { passive: false });
+    const rc = document.createElement('button'); rc.id = 'chrc'; rc.className = 'ch-rc'; rc.textContent = '🎯 Centrar'; st.appendChild(rc);
+    rc.onclick = (e) => { e.stopPropagation(); rc.classList.remove('on'); S.g.setView(S.view === 'b' ? Math.PI : 0, S.top); };
+    rc.addEventListener('pointerdown', (e) => e.stopPropagation()); rc.addEventListener('pointerup', (e) => e.stopPropagation());
+    if (!localStorage.getItem('kotodama_chorb')) { localStorage.setItem('kotodama_chorb', '1'); const t = document.createElement('div'); t.className = 'ch-orbtip'; t.textContent = '☝️ Arrastra el tablero para girarlo · 🤏 pellizca para acercar'; st.appendChild(t); setTimeout(() => t.remove(), 4200); }
     $('#chx').onclick = () => { if (S.over || !S.hist.length || window.confirm('¿Salir de la partida?')) leave(); };
     $('#chs').onclick = (e) => { sfx.on = !sfx.on; e.target.textContent = sfx.on ? '🔊' : '🔇'; };
-    $('#chv').onclick = () => { S.view = S.view === 'w' ? 'b' : 'w'; if (S.mode === 'local') S.autoTurn = false; S.g.setView(S.view === 'b' ? Math.PI : 0, S.top); drawPlayers(); };
-    $('#cht').onclick = () => { S.top = !S.top; S.g.setView(S.view === 'b' ? Math.PI : 0, S.top); };
+    $('#chv').onclick = () => { $('#chrc').classList.remove('on'); S.view = S.view === 'w' ? 'b' : 'w'; if (S.mode === 'local') S.autoTurn = false; S.g.setView(S.view === 'b' ? Math.PI : 0, S.top); drawPlayers(); };
+    $('#cht').onclick = () => { $('#chrc').classList.remove('on'); S.top = !S.top; S.g.setView(S.view === 'b' ? Math.PI : 0, S.top); };
     const u = $('#chu'); if (u) u.onclick = undo;
     $('#chr').onclick = () => { if (S.over) return; const c = S.mode === 'live' ? S.me : (player(sideOf(S.st.w)).kind === 'human' ? sideOf(S.st.w) : sideOf(!S.st.w)); if (window.confirm(`¿${player(c).name} se rinde?`)) act({ t: 'resign', c }); };
     $('#chd').onclick = () => { if (S.over) return; const c = S.mode === 'live' ? S.me : sideOf(S.st.w), o = c === 'w' ? 'b' : 'w';
