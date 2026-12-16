@@ -127,7 +127,7 @@ const pjMon = async (k, h) => {
   const TH = T(), gl = await pjParse(k); if (!gl) return null; const g = new TH.Group(), m = gl.scene;
   m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; if (k === 'buda' && o.material) { o.material = o.material.clone(); o.material.metalness = .85; o.material.roughness = .28; o.material.color && o.material.color.multiply(new TH.Color(1, .82, .45)); o.material.emissive && o.material.emissive.setHex(0x3a2600); } } });
   const bx = new TH.Box3().setFromObject(m), sz = new TH.Vector3(), ct = new TH.Vector3(); bx.getSize(sz); bx.getCenter(ct); const s0 = h / (sz.y || 1);
-  m.scale.setScalar(s0); m.position.set(-ct.x * s0, -bx.min.y * s0, -ct.z * s0); const pv = new TH.Group(); pv.rotation.y = k === 'zumian' ? 0 : -Math.PI / 2; pv.add(m); g.add(pv);
+  m.scale.setScalar(s0); m.userData.s0 = s0; m.position.set(-ct.x * s0, -bx.min.y * s0, -ct.z * s0); const pv = new TH.Group(); pv.rotation.y = k === 'zumian' ? 0 : -Math.PI / 2; pv.add(m); g.add(pv);
   g.userData.h = h; g.userData.w = h * .8; g.userData.pj = k;
   const rest = pjFix(m);
   const mixer = new TH.AnimationMixer(m), acts = {}; gl.animations.forEach(c => { const a = mixer.clipAction(c); acts[c.name] = a; });
@@ -137,8 +137,10 @@ const pjMon = async (k, h) => {
   const A = { seen: 0, tick: (dt) => {
     g.getWorldPosition(W); if (last) { const d = Math.hypot(W.x - last.x, W.z - last.z); spd += ((dt ? d / dt : 0) - spd) * Math.min(1, dt * 8); } last = (last || P0).copy(W);
     const now = performance.now();
-    if (now > until) { const sc = g.getWorldScale(P0.clone()).x || 1, v = spd / sc; const want = g.userData.ride ? 'idle' : v > 3.2 ? 'run' : v > .5 ? 'walk' : 'idle'; if (want !== 'idle' && cur === acts.idle || want === 'idle' || !cur || cur === acts.jump || cur === acts.cheer || cur === acts.wave || cur === acts.bow || cur === acts.fall || cur === acts.dance || want === 'run' && cur === acts.walk || want === 'walk' && cur === acts.run) go(want, want === 'idle' ? .45 : .25);
-      if (cur) cur.timeScale = cur === acts.walk ? Math.max(.7, Math.min(1.8, v / 1.2)) : 1; }
+    if (now > until) { const sc = g.getWorldScale(P0.clone()).x || 1, v = spd / sc; const want = 'idle'; // caminar/correr del esqueleto deforma las piernas: se mueven con saltitos (abajo), estilo consola if (want !== 'idle' && cur === acts.idle || want === 'idle' || !cur || cur === acts.jump || cur === acts.cheer || cur === acts.wave || cur === acts.bow || cur === acts.fall || cur === acts.dance || want === 'run' && cur === acts.walk || want === 'walk' && cur === acts.run) go(want, want === 'idle' ? .45 : .25);
+      if (cur) cur.timeScale = 1; }
+    { const sc = g.getWorldScale(P0.clone()).x || 1, v = g.userData.ride ? 0 : spd / sc; A.ph = (A.ph || 0) + dt * (9 + Math.min(6, v * 1.5)); const on = v > .5 ? 1 : 0; A.mv = (A.mv || 0) + (on - (A.mv || 0)) * Math.min(1, dt * 10);
+      const b = Math.abs(Math.sin(A.ph)); pv.position.y = A.mv * b * h * .09; pv.rotation.x = A.mv * Math.sin(A.ph * 2) * .05; m.scale.set(m.userData.s0 * (1 + A.mv * (1 - b) * .06), m.userData.s0 * (1 - A.mv * (1 - b) * .08), m.userData.s0 * (1 + A.mv * (1 - b) * .06)); }
     mixer.update(dt); for (const [b, q, gr, p0, s0] of rest) { const fix = gr === 'head' || /^Spine/.test(b.name); b.quaternion.slerp(q, fix ? 1 : gr === 'torso' ? .55 : .35); if (fix) { b.position.copy(p0); b.scale.copy(s0); } else if (gr !== 'torso') b.scale.copy(s0); } } };
   g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; mixer.stopAllAction(); cur = null; a.reset(); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); for (const [b, q, gr, p0, s0] of rest) { const fix = gr === 'head' || /^Spine/.test(b.name); b.quaternion.slerp(q, fix ? 1 : gr === 'torso' ? .55 : .35); if (fix) { b.position.copy(p0); b.scale.copy(s0); } else if (gr !== 'torso') b.scale.copy(s0); } return 1; };
   g.userData.has = (n) => !!acts[n];
