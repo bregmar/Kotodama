@@ -191,8 +191,9 @@ TK.inst = (s, proto, list, o = {}) => { const TH = T(); if (!list.length) return
 // lo que tapa la cámara (árboles) se esconde mientras estorba, como en los juegos de consola
 TK.occl = (st, ims, list, rad = 2.4) => { const TH = T(), base = ims.map(im => list.map((p, i) => { const m = new TH.Matrix4(); im.getMatrixAt(i, m); return m; })), zero = new TH.Matrix4().makeScale(0, 0, 0), hid = list.map(() => false); let fr = 0;
   st.upd.push(() => { if ((fr++ & 3) !== 0) return; const c = st.cam.position, a = st.camAt, abx = a.x - c.x, aby = a.y - c.y, abz = a.z - c.z, L2 = abx * abx + aby * aby + abz * abz || 1; let ch = false;
-    list.forEach((p, i) => { const q = p.oc || p, qx = q.x, qy = (q.y || 0) + 1.8 * (p.oc ? 0 : (p.s || 1)), qz = q.z, k = Math.max(0, Math.min(1, ((qx - c.x) * abx + (qy - c.y) * aby + (qz - c.z) * abz) / L2)); const dx = c.x + abx * k - qx, dy = c.y + aby * k - qy, dz = c.z + abz * k - qz;
-      const h = k < .93 && dx * dx + dy * dy + dz * dz < Math.pow(rad * (p.oc ? p.oc.s || 1 : p.s || 1), 2); if (h !== hid[i]) { hid[i] = h; ch = true; ims.forEach((im, j) => im.setMatrixAt(i, h ? zero : base[j][i])); } });
+    list.forEach((p, i) => { const q = p.oc || p, qx = q.x, qz = q.z, sc = p.oc ? p.oc.s || 1 : p.s || 1, R2 = Math.pow(rad * sc, 2); let h = false;
+      // mira el tronco y la copa: con la cámara alta al caminar, la copa es la que tapa
+      for (const up of p.oc ? [0] : [1.8, 3.4]) { const qy = (q.y || 0) + up * (p.s || 1), k = Math.max(0, Math.min(1, ((qx - c.x) * abx + (qy - c.y) * aby + (qz - c.z) * abz) / L2)); const dx = c.x + abx * k - qx, dy = c.y + aby * k - qy, dz = c.z + abz * k - qz; if (k < .93 && dx * dx + dy * dy + dz * dz < R2) { h = true; break; } } if (h !== hid[i]) { hid[i] = h; ch = true; ims.forEach((im, j) => im.setMatrixAt(i, h ? zero : base[j][i])); } });
     if (ch) ims.forEach(im => { im.instanceMatrix.needsUpdate = true; }); }); };
 // lugares libres sobre el terreno (lejos del camino, del agua y de zonas reservadas)
 TK.spots = (S, n, f) => { const { def, ground, E } = S.scn, out = []; f = Object.assign({ clear: 1.9, minH: def.wl + .35, rx: def.rx * .97, rz: def.rz * .97, area: null, avoid: [] }, f);
