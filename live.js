@@ -26,16 +26,19 @@
   // el iPhone corta la conexión con el servidor de salas al cambiar de app o apagar la pantalla:
   // la sala sigue "abierta" en pantalla pero ya nadie la encuentra. La volvemos a registrar sola.
   const keepAlive = (peer) => {
-    const again = () => { if (peer.destroyed || !peer.disconnected) return; try { peer.reconnect(); } catch (e) { } };
-    peer.on('disconnected', () => setTimeout(again, 400));
-    // al volver de otra app la conexión puede quedar "medio muerta" sin avisar: se renueva a la fuerza
-    let hid = 0;
-    const vis = () => { if (peer.destroyed) { document.removeEventListener('visibilitychange', vis); window.removeEventListener('online', vis); return; }
+    // reintentos espaciados (2 s, 4 s, 8 s… hasta 30 s), máximo 8 seguidos, para no saturar el servidor
+    let n = 0, timer = null, hid = 0;
+    const again = () => { timer = null; if (peer.destroyed || !peer.disconnected || n >= 8) return; n++; try { peer.reconnect(); } catch (e) { } };
+    const later = () => { if (timer || peer.destroyed || n >= 8) return; timer = setTimeout(again, Math.min(30000, 2000 * Math.pow(2, n))); };
+    peer.on('open', () => { n = 0; });
+    peer.on('disconnected', later);
+    // al volver de otra app la conexión puede quedar "medio muerta" sin avisar: se renueva una vez
+    const vis = () => { if (peer.destroyed) { document.removeEventListener('visibilitychange', vis); return; }
       if (document.hidden) { hid = Date.now(); return; }
-      if (hid && Date.now() - hid > 2000 && !peer.disconnected) { hid = 0; try { peer.disconnect(); } catch (e) { } setTimeout(again, 300); return; }
-      hid = 0; again(); };
-    document.addEventListener('visibilitychange', vis); window.addEventListener('online', vis);
-    const t = setInterval(() => { if (peer.destroyed) clearInterval(t); else if (!document.hidden) again(); }, 5000);
+      const away = hid && Date.now() - hid > 5000; hid = 0;
+      if (peer.disconnected) { n = 0; later(); }
+      else if (away) { try { peer.disconnect(); } catch (e) { } } };
+    document.addEventListener('visibilitychange', vis);
   };
   // al entrar: si la sala no aparece puede estar reconectándose; reintenta unos segundos
   // si el servidor de códigos falla un momento (red, servidor ocupado) o la sala no aparece aún, reintenta solo
@@ -68,6 +71,7 @@
       const code = L.newCode();
       const r = await new Promise((res) => {
         const peer = new Peer(PFX + code, cfg); let ok = false;
+        const to = setTimeout(() => { if (!ok) { ok = true; try { peer.destroy(); } catch (x) { } res({ err: 'red' }); } }, 10000); peer.on('open', () => clearTimeout(to));
         peer.on('open', () => { if (ok) return; ok = true; keepAlive(peer); onCode && onCode(code, () => { try { peer.destroy(); } catch (e) { } }); });
         peer.on('connection', (conn) => conn.on('open', () => { const k = link(peer, conn, true); k.code = code; res(k); }));
         peer.on('error', (e) => { if (!ok) { try { peer.destroy(); } catch (x) { } res(e && e.type === 'unavailable-id' ? 'again' : { err: e && e.type || 'red' }); } });
@@ -108,6 +112,7 @@
     for (let tries = 0; tries < 4; tries++) {
       const code = L.newCode();
       const r = await new Promise((res) => { const peer = new Peer(MESA + code, cfg); let ok = false;
+        const to = setTimeout(() => { if (!ok) { ok = true; try { peer.destroy(); } catch (x) { } res({ err: 'red' }); } }, 10000); peer.on('open', () => clearTimeout(to));
         peer.on('open', () => { if (ok) return; ok = true; keepAlive(peer); res({ code, peer, close: () => { try { peer.destroy(); } catch (e) { } } }); });
         peer.on('connection', (conn) => conn.on('open', () => onConn(wrap(conn))));
         peer.on('error', (e) => { if (!ok) { try { peer.destroy(); } catch (x) { } res(e && e.type === 'unavailable-id' ? 'again' : { err: e && e.type || 'red' }); } }); });
@@ -115,7 +120,9 @@
     }
     throw { code: 'unavailable-id' };
   };
-  L.enter = (code) => retry(() => enter1(code));
+  // un solo intento a la vez aunque toquen «Entrar» varias veces
+  let entering = null;
+  L.enter = (code) => entering || (entering = retry(() => enter1(code)).finally(() => { entering = null; }));
   const enter1 = async (code) => {
     await loadPeer(); const cfg = Object.assign({ config: { iceServers: await iceServers() }, debug: 0 }, window.KOTO_PEER || {});
     code = String(code || '').toUpperCase().replace(/[^A-Z]/g, '');
