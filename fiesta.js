@@ -175,8 +175,8 @@ class Stage {
 const SELLO = 20; // fichas que cuesta el sello del templo
 const SELLOS = [20, 25, 30, 35, 40, 45]; // sube con la dificultad del tablero
 const sello = () => S ? (SELLOS[S.bi] || 20) - (S.fin5 && S.fin5.cheap ? 5 : 0) : SELLO;
-const KC = { vs: 0xe0325a, flip: 0x7c4dff, prz: 0xffb31a, blue: 0x3d8bff, red: 0xff4d6d, evt: 0x3cc47c, start: 0xffffff, shop: 0xffb000, item: 0xb36bff, jct: 0x3d8bff, rev: 0x22c3c9, fox: 0xff7a1a, shrine: 0xffd45a };
-const KI = { vs: 'VS', flip: '🔄', prz: '🏆', blue: '＋', red: '－', evt: '❓', start: '🏁', shop: '🏪', item: '🎁', jct: '＋', rev: '🌀', fox: '🦊', shrine: '⛩️' };
+const KC = { vs: 0xe0325a, flip: 0x7c4dff, prz: 0xffb31a, blue: 0x3d8bff, red: 0xff4d6d, evt: 0x3cc47c, start: 0xffffff, shop: 0xffb000, item: 0xb36bff, jct: 0x3d8bff, rev: 0x22c3c9, fox: 0xff7a1a, shrine: 0xffd45a, bev: 0xffb21a };
+const KI = { vs: 'VS', flip: '🔄', prz: '🏆', blue: '＋', red: '－', evt: '❓', start: '🏁', shop: '🏪', item: '🎁', jct: '＋', rev: '🌀', fox: '🦊', shrine: '⛩️', bev: '⭐' };
 const buildBoard = (st, S) => {
   const TH = T(), s = st.s, B = G.FZ_BOARDS[S.bi], L = G.FZ_LAYOUT[S.bi](); S.nodes = L.N; S.shrineAt = L.shrine; S.startAt = L.start; specialTiles();
   s.background = skyTex(...B.sky); s.fog.color.set(B.sky[1]);
@@ -195,7 +195,7 @@ const buildBoard = (st, S) => {
   S.tiles = S.nodes.map((n, i) => { const g = new TH.Group(); g.position.set(n.x, n.y || 0, n.z); if ((n.y || 0) > .3 && !n.gnd) { const pil = new TH.Mesh(new TH.CylinderGeometry(.9, 1.1, n.y, 10), stoneM); pil.position.set(n.x, n.y / 2 - .1, n.z); pil.castShadow = pil.receiveShadow = true; s.add(pil); } const big = n.k === 'shrine' ? 1.5 : 1;
     const base = new TH.Mesh(new TH.CylinderGeometry(1.05 * big, 1.15 * big, .35, 32), new TH.MeshStandardMaterial({ color: n.sea ? 0x8f949a : 0xffffff, roughness: .5 })); base.position.y = .05; base.castShadow = base.receiveShadow = true; g.add(base);
     const top = new TH.Mesh(new TH.CylinderGeometry(.9 * big, .9 * big, .08, 32), new TH.MeshStandardMaterial({ color: KC[n.k], roughness: .35, emissive: KC[n.k], emissiveIntensity: n.k === 'shrine' ? .6 : .15 })); top.position.y = .26; top.receiveShadow = true; g.add(top);
-    const ic = emojiSprite(KI[n.k], .9); const icm = new TH.Mesh(new TH.PlaneGeometry(.9 * big, .9 * big), new TH.MeshBasicMaterial({ map: ic.material.map, transparent: true, depthWrite: false })); icm.rotation.x = -Math.PI / 2; icm.position.y = .31; g.add(icm);
+    const ic = emojiSprite(n.ico || KI[n.k], .9); const icm = new TH.Mesh(new TH.PlaneGeometry(.9 * big, .9 * big), new TH.MeshBasicMaterial({ map: ic.material.map, transparent: true, depthWrite: false })); icm.rotation.x = -Math.PI / 2; icm.position.y = .31; g.add(icm);
     if (n.k === 'jct' || n.nx.length > 1) n.nx.forEach((b) => { const m = S.nodes[b]; const ar = new TH.Mesh(new TH.ConeGeometry(.22, .5, 3), new TH.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: .3 })); const a = Math.atan2(m.x - n.x, m.z - n.z); ar.rotation.set(Math.PI / 2, 0, 0); const hold = new TH.Group(); hold.add(ar); hold.rotation.y = a; hold.position.set(Math.sin(a) * 1.15, .35, Math.cos(a) * 1.15); g.add(hold); });
     if (n.cost) { const tag = emojiSprite('🚧', .9); tag.position.set(0, 1.2, 0); g.add(tag); }
     if (n.k === 'shrine') { const lg = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffd45a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); lg.scale.set(5, 5, 1); lg.position.y = .6; g.add(lg); st.upd.push((t) => { lg.material.opacity = .6 + Math.sin(t * 3) * .3; }); }
@@ -444,6 +444,7 @@ const turnOf = async (i) => {
   else if (t === 'flip') { S.rev = !S.rev; sfx.event(); S.st.burst(p.obj.position.clone().setY(1.5), ['#7c4dff', '#fff', '#3dd6ff'], 40, { spd: 5 }); await banner(`🔄 <b>¡REVERSA!</b><small>${S.rev ? 'Ahora todos avanzan hacia el otro lado' : 'Todos vuelven a avanzar como al principio'}</small>`, 1800); S.pl.forEach(q => act(q.obj, 'jump', 1)); hud(); }
   else if (t === 'vs') await vsSpace(i);
   else if (t === 'prz') await prizeSpace(i);
+  else if (t === 'bev') { p.sx.evt++; const X = G.FZ_SCENE && G.FZ_SCENE[G.FZ_BOARDS[S.bi].id]; if (X && X.event) await X.event(i, { S, banner, hopTo, teleport, addF, focus, placeAll, act, sleep, ask, human, hud, sfx, tileY }, S.nodes[p.pos]); else { addF(i, 3); } hud(); } // casilla especial del tablero (algo pasa en el mapa)
   else if (t === 'evt') { p.sx.evt++; await eventSpace(i); } else if (t === 'shop') await shopStop(i);
   else if (t === 'item') { const ks = Object.keys(G.FZ_ITEMS).filter(k => k !== 'sello'), k = ks[ri(ks.length)]; if (p.items.length < 3) { p.items.push(k); hud(); await itemFx(i, k); } else addF(i, 3); hud(); }
   else if (t === 'rev') { p.sx.bad++; const back = Math.min(3, p.hist.length); await banner(`🌀 <b>¡Remolino!</b><small>Retrocedes ${back} casillas</small>`, 1200, 'bad'); for (let k = 0; k < back; k++) { p.pos = p.hist.pop(); await hopTo(i, p.pos); } placeAll(); }
@@ -545,6 +546,7 @@ const boardTour = (B) => { const TH = T(), N = S.nodes, P = (k) => S.pts[k] ? S.
   const z = find('prz'); if (z != null) L.push({ t: `Casilla de <b>premio 🏆</b>: juegas tú solo un minijuego. Si lo haces muy bien, ganas un artículo de la tienda.`, at: P(z), d: 8, h: 5 });
   const f = find('flip'); if (f != null) L.push({ t: `¡Cuidado con la <b>reversa 🔄</b>! Si alguien cae aquí, <b>todos</b> empiezan a avanzar hacia el otro lado.`, at: P(f), d: 8, h: 5 });
   const fx = find('fox'); if (fx != null) L.push({ t: `Ese es el <b>zorro travieso 🦊</b>: si caes ahí se lleva fichas o un artículo.`, at: P(fx), d: 8, h: 5 });
+  const bv = find('bev'); if (bv != null && B.bevTxt) L.push({ t: `⭐ ${B.bevTxt}`, at: P(bv), d: 10, h: 7 });
   const rv = find('rev'); if (rv != null) L.push({ t: `El <b>remolino 🌀</b> te regresa unas casillas.`, at: P(rv), d: 8, h: 5 });
   L.push({ t: `Y allá arriba está el <b>templo ⛩️</b>. El monje sella tu libro por <b>${sello()} fichas</b>. <b>Gana quien tenga más sellos.</b>`, at: P(S.shrineAt), d: 11, h: 7, act: 'bow' });
   L.push({ t: `Al final de cada ronda gira la ruleta del <b>minijuego</b>, y en las últimas 5 rondas… ¡hay sorpresas! ¿Listos? ¡Que empiece la fiesta! 🎉`, home: true, act: 'cheer' });
