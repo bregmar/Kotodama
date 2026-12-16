@@ -79,20 +79,24 @@ MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol sal
       const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(0, 0, .7); g.add(mon);
       const cam = new TH.PerspectiveCamera(50, 1, .1, 300); vps.push(cam);
       P.push({ g, br, mon, cam, lv: 0, side: 0, busy: 0, stun: 0, y: 0, t: 0, cpu: S0.pl[i].kind !== 'human', rate: rnd(2.8, 4), acc: 0, best: 0, bestT: 0 }); }
-    const size = new TH.Vector2(); const portrait = st.portrait, cols = n <= 1 ? 1 : n === 2 ? (portrait ? 1 : 2) : 2, rows = Math.ceil(n / cols);
-    const VP = P.map((p, i) => { const c = i % cols, r0 = Math.floor(i / cols); return [c / cols, 1 - (r0 + 1) / rows, 1 / cols, 1 / rows]; });
-    const lines = document.createElement('div'); lines.className = 'fz-split'; lines.style.setProperty('--cols', cols); lines.style.setProperty('--rows', rows); lines.innerHTML = P.map((p, i) => `<div style="--c:${C.COLS[i]}"></div>`).join(''); document.getElementById('fzov').appendChild(lines);
+    const size = new TH.Vector2(); const cols = n <= 2 ? 1 : 2, rows = n <= 1 ? 1 : 2;
+    // cada humano ve su parte de la pantalla en su lado del iPad (como sus botones, fiesta-edges.js); la de arriba se ve girada hacia él
+    const CELLS = n <= 2 ? [[1, 0], [0, 0]] : [[1, 0], [0, 1], [1, 1], [0, 0]], cell = [], used = []; S0.pl.forEach((q, i) => { if (q.kind === 'human') { const k = used.length; cell[i] = CELLS[k]; used.push(k); } });
+    S0.pl.forEach((q, i) => { if (cell[i]) return; const k = n <= 1 ? 0 : CELLS.findIndex((c, j) => !used.includes(j)); used.push(k); cell[i] = n <= 1 ? [0, 0] : CELLS[k]; });
+    P.forEach((p, i) => { p.flip = rows > 1 && cell[i][0] === 0 && S0.pl[i].kind === 'human'; });
+    const VP = P.map((p, i) => { const [r0, c] = cell[i]; return [c / cols, 1 - (r0 + 1) / rows, 1 / cols, 1 / rows]; });
+    const lines = document.createElement('div'); lines.className = 'fz-split'; lines.style.setProperty('--cols', cols); lines.style.setProperty('--rows', rows); lines.innerHTML = P.map((p, i) => `<div style="--c:${C.COLS[i]};grid-row:${cell[i][0] + 1};grid-column:${cell[i][1] + 1}"></div>`).join(''); document.getElementById('fzov').appendChild(lines);
     st.render2 = (r) => { r.getSize(size); r.setScissorTest(true); P.forEach((p, i) => { const [vx, vy, vw, vh] = VP[i], x = vx * size.x, y = vy * size.y, w = vw * size.x, h = vh * size.y; r.setViewport(x, y, w, h); r.setScissor(x, y, w, h); p.cam.aspect = w / h; p.cam.fov = w / h < .8 ? 62 : 50; p.cam.updateProjectionMatrix(); r.render(sc, p.cam); }); r.setScissorTest(false); r.setViewport(0, 0, size.x, size.y); };
     const tg = tags(st, P.map(p => p.mon), 'sm'); const hop = (i, s) => { const p = P[i]; if (p.busy > 0 || p.stun > 0 || p.lv >= LV) return; const nl = p.lv + 1, b = p.br[nl - 1][s];
       if (safe[nl] === s) { p.lv = nl; p.side = s; p.busy = .13; C.sfx.hop(); p.mon.userData.hitK = .4; if (p.lv > p.best) { p.best = p.lv; p.bestT = p.t; } }
       else { p.busy = .5; p.stun = 1; C.sfx.bump(); C.tone(500, .05, .5, 'triangle', .05, 120); const b0 = b; b0.userData.fall = 1; p.side = s; p.lv = Math.max(0, p.lv - 1); p.mon.userData.hitK = 1; st.burst(p.g.position.clone().add(new TH.Vector3(s ? 1 : -1, nl * H, 0)), ['#8a5a2b', '#3fae4a'], 14, { spd: 3 }); } };
-    const off = pads2(S0.pl, hop); await C.countdown(); const ck = clock(D);
+    const off = pads2(S0.pl, (i, s) => hop(i, P[i].flip ? 1 - s : s)); /* arriba la vista va girada */ await C.countdown(); const ck = clock(D);
     await runLoop(st, (t, dt) => { ck.set(t);
       P.forEach((p, i) => { p.t = t; p.busy -= dt; if (p.stun > 0) { p.stun -= dt; p.mon.rotation.y += dt * 14; } else p.mon.rotation.y += ((p.side ? -.5 : .5) - p.mon.rotation.y) * Math.min(1, dt * 10);
         if (p.cpu && p.stun <= 0) { p.acc += dt * p.rate; if (p.acc > 1) { p.acc = 0; const s = Math.random() < .86 ? safe[p.lv + 1] : 1 - safe[p.lv + 1]; hop(i, s); } }
         const ty = p.lv * H + .1, tx = p.lv ? (p.side ? 1.15 : -1.15) : 0; p.y += (ty - p.y) * Math.min(1, dt * 16); p.mon.position.set(p.mon.position.x + (tx - p.mon.position.x) * Math.min(1, dt * 16), p.y + Math.max(0, Math.sin(Math.min(1, (.13 - p.busy) / .13) * Math.PI)) * .3 * (p.busy > 0 ? 1 : 0), .35);
         p.br.forEach(row => row.forEach(b => { if (b.userData.fall) { b.userData.fall += dt; b.position.y -= dt * 9 * b.userData.fall; b.rotation.z += dt * 3; if (b.position.y < -5) { b.visible = false; b.userData.fall = 0; } } }));
-        p.cam.position.set(p.g.position.x + (p.side ? .6 : -.6), p.y + 2.4, 8.5); p.cam.lookAt(p.g.position.x, p.y + 2.3, 0); tg.set(i, `${p.stun > 0 ? '💫 ' : ''}<b>${p.lv}</b>`); });
+        p.cam.position.set(p.g.position.x + (p.side ? .6 : -.6), p.y + 2.4, 8.5); p.cam.lookAt(p.g.position.x, p.y + 2.3, 0); if (p.flip) p.cam.rotateZ(Math.PI); tg.set(i, `${p.stun > 0 ? '💫 ' : ''}<b>${p.lv}</b>`); });
       tg.place(P.map(p => p.cam), VP); return t >= D || P.every(p => p.lv >= LV); });
     off(); ck.rm(); tg.rm(); lines.remove(); await C.banner('⏱ ¡Tiempo!', 1100); st.render2 = null;
     const order = [...P.keys()].sort((a, b) => P[b].best - P[a].best || P[a].bestT - P[b].bestT);
