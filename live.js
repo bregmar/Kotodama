@@ -120,7 +120,9 @@
     }
     throw { code: 'unavailable-id' };
   };
-  L.enter = (code) => retry(() => enter1(code));
+  // un solo intento a la vez aunque toquen «Entrar» varias veces
+  let entering = null;
+  L.enter = (code) => entering || (entering = retry(() => enter1(code)).finally(() => { entering = null; }));
   const enter1 = async (code) => {
     await loadPeer(); const cfg = Object.assign({ config: { iceServers: await iceServers() }, debug: 0 }, window.KOTO_PEER || {});
     code = String(code || '').toUpperCase().replace(/[^A-Z]/g, '');
