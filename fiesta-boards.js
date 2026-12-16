@@ -14,9 +14,11 @@ G.FZ_BOARDS = [
     d: 'El pabellón de oro sobre el estanque. Los zorros guardianes cobran peaje y hacen travesuras.', rules: ['Peajes de zorro en los atajos', 'Casillas de zorro 🦊 que roban fichas', 'Más casillas rojas'] },
   { id: 'ginkakuji', n: 'Templo Ginkaku-ji', city: 'Kioto · Pabellón Plateado', kanji: '銀閣寺', diff: 5, sky: ['#8fb5d9', '#dfe9f2', '#f3efe6'], ground: 0x5f8f4a, accent: 0x9aa3ad,
     d: 'El favorito de la familia: jardín de arena y musgo. El agua del estanque sube y baja cada ronda y abre o cierra el puente de piedras.', rules: ['Puente de piedras: solo se cruza con el agua baja', 'Peajes, remolinos y zorros', 'Muchas casillas rojas'],
-    tide: ['🪨 El agua bajó: el puente de piedras está abierto', '💧 El agua subió: el puente de piedras está cerrado'] }
+    tide: ['🪨 El agua bajó: el puente de piedras está abierto', '💧 El agua subió: el puente de piedras está cerrado'] },
+  { id: 'yasaka', n: 'Santuario Namba Yasaka', city: 'Osaka · el gran león', kanji: '難波八阪神社', diff: 6, sky: ['#6a8fd6', '#c9d9f2', '#ffe9cf'], ground: 0x6f8f5a, accent: 0x7f9488,
+    d: 'El más difícil: un camino de montaña que sube y sube hasta la gran cabeza de león en la cima. El sello es el más caro.', rules: ['El templo está en la cima: el camino sube por la montaña', 'Peajes, remolinos, zorros y muchas casillas rojas', 'El sello cuesta 45 fichas'], nophoto: true }
 ];
-G.FZ_BOARDS.forEach(B => { B.photo = 'fotos/' + B.id + '.webp'; });
+G.FZ_BOARDS.forEach(B => { if (!B.nophoto) B.photo = 'fotos/' + B.id + '.webp'; });
 G.FZ_POSTALES = [
   { id: 'byodoin', n: 'Templo Byōdō-in', city: 'Uji · Kioto', photo: 'fotos/byodoin.webp' },
   { id: 'nijo', n: 'Castillo Nijō', city: 'Kioto', photo: 'fotos/nijo.webp' },
@@ -61,7 +63,13 @@ G.FZ_LAYOUT = [
     g.N[L[0]].k = 'start'; g.N[L[22]].k = 'shrine'; g.N[L[6]].k = 'jct'; g.N[L[15]].k = 'jct'; g.N[L[27]].k = 'jct';
     const sea = g.path(L[6], L[20], 5, -9, pat('ebibe')); sea.forEach(i => g.N[i].sea = 1); g.N[sea[0]].tide = 1;
     const b = g.path(L[15], L[23], 3, -3, pat('fib')); g.N[b[0]].cost = 8; g.path(L[27], L[3], 4, 4, pat('rvsb'));
-    return { N: g.N, start: L[0], shrine: L[22] }; }
+    return { N: g.N, start: L[0], shrine: L[22] }; },
+  // 6: montaña en espiral hasta la cabeza de león (las casillas suben)
+  () => { const g = graph(); const L = g.loop(34, (a) => [Math.cos(a) * 16.5 * 1.15, Math.sin(a) * 12.5 + Math.sin(a * 2) * 1.2], pat('brbrfbervbsbrbfbrebivbrbfbrsbrevbi'));
+    g.N[L[0]].k = 'start'; g.N[L[21]].k = 'shrine'; g.N[L[5]].k = 'jct'; g.N[L[13]].k = 'jct'; g.N[L[26]].k = 'jct';
+    const a = g.path(L[5], L[11], 3, -4, pat('evf')); g.N[a[0]].cost = 8; const b = g.path(L[13], L[19], 3, -3.5, pat('ifr')); g.N[b[0]].cost = 12; g.path(L[26], L[32], 3, 3, pat('rvb'));
+    const sh = g.N[L[21]], sa = Math.atan2(sh.z, sh.x); g.N.forEach(n => { let d = Math.abs(Math.atan2(n.z, n.x) - sa); if (d > Math.PI) d = 2 * Math.PI - d; n.y = 7 * Math.pow(1 - d / Math.PI, 1.4); });
+    return { N: g.N, start: L[0], shrine: L[21] }; }
 ];
 
 // ---------- piezas de decoración ----------
@@ -114,6 +122,18 @@ const pavilion = (gold) => { const TH = T(), g = new TH.Group(); const mat = gol
   if (gold) { const f3 = new TH.Mesh(new TH.BoxGeometry(2.2, 1.1, 1.8), mat); f3.position.y = 4.4; g.add(f3); const r3 = roof(3, 2.6, .9, 0x3a2f22); r3.position.y = 4.95; g.add(r3); const bird = new TH.Mesh(new TH.ConeGeometry(.18, .5, 6), mat); bird.position.y = 6.05; g.add(bird); }
   else { const silver = new TH.Mesh(new TH.BoxGeometry(3.25, .12, 2.45), M(0xd9dee6, { metalness: .3, roughness: .3 })); silver.position.y = 3.2; g.add(silver); const tip = new TH.Mesh(new TH.ConeGeometry(.16, .5, 6), M(0xd9dee6, { metalness: .3 })); tip.position.y = 4.15; g.add(tip); }
   return shadowAll(g); };
+const lionHead = () => { const TH = T(), g = new TH.Group(), stone = M(0x8fa396, { roughness: .85, flatShading: true }), gold = M(0xd4a24a, { metalness: .4, roughness: .35 });
+  const head = new TH.Mesh(new TH.SphereGeometry(4, 24, 18), stone); head.scale.set(1.25, 1, .9); head.position.y = 4.6; g.add(head);
+  for (let k = 0; k < 9; k++) { const c = new TH.Mesh(new TH.TorusGeometry(.9, .35, 8, 16), stone); const a = -1.1 + k * .28; c.position.set(Math.sin(a) * 4.6, 7.3 + Math.cos(a * 1.5) * .9, -.5); c.rotation.y = a; g.add(c); }
+  [-1, 1].forEach(x => { const eb = new TH.Mesh(new TH.SphereGeometry(1, 18, 14), M(0xf3f0e8)); eb.scale.set(1.1, .8, .5); eb.position.set(x * 1.8, 5.6, 3.1); g.add(eb); const ir = new TH.Mesh(new TH.SphereGeometry(.62, 16, 12), gold); ir.scale.z = .5; ir.position.set(x * 1.8, 5.6, 3.45); g.add(ir); const pu = new TH.Mesh(new TH.SphereGeometry(.3, 12, 8), M(0x111111)); pu.position.set(x * 1.8, 5.6, 3.72); g.add(pu); g.userData['eye' + x] = pu;
+    const brow = new TH.Mesh(new TH.TorusGeometry(1.1, .3, 8, 16, Math.PI), stone); brow.position.set(x * 1.8, 6.1, 3); brow.rotation.z = x * .15; g.add(brow); });
+  const nose = new TH.Mesh(new TH.SphereGeometry(1, 16, 12), stone); nose.scale.set(1.3, .8, .9); nose.position.set(0, 4.4, 3.4); g.add(nose);
+  const mouth = new TH.Mesh(new TH.BoxGeometry(5.6, 2.6, 2), M(0x1d1712)); mouth.position.set(0, 2.1, 2.6); g.add(mouth);
+  const jaw = new TH.Mesh(new TH.BoxGeometry(6.4, .9, 3.4), stone); jaw.position.set(0, .45, 2.4); g.add(jaw); const lip = new TH.Mesh(new TH.BoxGeometry(6.2, .6, 1), stone); lip.position.set(0, 3.6, 3.3); g.add(lip);
+  for (let k = 0; k < 8; k++) { const x = -2.6 + k * .74; const tt = new TH.Mesh(new TH.BoxGeometry(.5, .45, .3), M(0xf3f0e8)); tt.position.set(x, 3.15, 3.5); g.add(tt); }
+  [-1, 1].forEach(x => { const f = new TH.Mesh(new TH.ConeGeometry(.32, 1.1, 8), gold); f.rotation.x = Math.PI; f.position.set(x * 2.4, 2.8, 3.6); g.add(f); const f2 = new TH.Mesh(new TH.ConeGeometry(.3, .9, 8), gold); f2.position.set(x * 2.6, 1.3, 3.6); g.add(f2); });
+  const stage = new TH.Mesh(new TH.BoxGeometry(4.6, .2, 1.6), M(0xc8202a)); stage.position.set(0, 1, 2.8); g.add(stage); for (let k = 0; k < 6; k++) { const ch = chochin(.28); ch.position.set(-2 + k * .8, 3, 2.9); g.add(ch); }
+  return shadowAll(g); };
 // templo final de cada tablero (estructura 3D estilizada)
 const TEMPLE = {
   sensoji: () => { const g = new (T().Group)(); const h = hall(5, 3.4, 0xc8202a, 0x2e3a3a); g.add(h); const gate = new (T().Group)(); const gb = hall(3.4, 1.6, 0xc8202a, 0x2e3a3a); gate.add(gb); const ch = chochin(1.3); ch.position.set(0, 1.4, 1.2); gate.add(ch); gate.position.set(-6.5, 0, 1.5); gate.rotation.y = .5; g.add(gate); const p = pagoda(5, 0xc8202a, 0x2e3a3a, .9); p.position.set(6, 0, -1); g.add(p); return g; },
@@ -123,6 +143,7 @@ const TEMPLE = {
   kinkakuji: () => { const TH = T(), g = new TH.Group(); const pond = new TH.Mesh(new TH.CircleGeometry(6.5, 40), M(0x3c8fbf, { roughness: .1, metalness: .3 })); pond.rotation.x = -Math.PI / 2; pond.position.set(0, .03, -1); pond.scale.x = 1.4; g.add(pond);
     const pv = pavilion(true); pv.position.set(0, 0, -2.5); g.add(pv); const refl = pavilion(true); refl.scale.y = -1; refl.position.set(0, .02, -2.5); refl.traverse(o => { if (o.material) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = .35; } }); g.add(refl);
     for (let k = 0; k < 4; k++) { const pi = pine(rnd(.8, 1.1)); pi.position.set(rnd(-7, 7), 0, rnd(-6, -4)); g.add(pi); } return g; },
+  yasaka: () => { const g = new (T().Group)(); const h = lionHead(); h.scale.setScalar(.85); g.add(h); [-1, 1].forEach(x => { const l = lanternStone(1.4); l.position.set(x * 5, 0, 3.5); g.add(l); }); return g; },
   ginkakuji: () => { const TH = T(), g = new TH.Group(); const pv = pavilion(false); pv.position.set(-2.5, 0, -1.5); g.add(pv);
     const sand = new TH.Mesh(new TH.BoxGeometry(6, .12, 4), M(0xece6d6, { roughness: 1 })); sand.position.set(3, .06, 0); g.add(sand);
     for (let k = 0; k < 6; k++) { const ln = new TH.Mesh(new TH.BoxGeometry(6, .02, .06), M(0xd2c9b2)); ln.position.set(3, .13, -1.6 + k * .6); g.add(ln); }
@@ -133,8 +154,8 @@ const TEMPLE = {
 // decoración de cada tablero
 G.FZ_DECOR = (bi, st, S) => {
   const TH = T(), s = st.s, B = G.FZ_BOARDS[bi], N = S.nodes, near = (x, z, d = 2.3) => N.some(n => Math.hypot(n.x - x, n.z - z) < d);
-  const shrine = N[S.shrineAt], tg = TEMPLE[B.id](); const ang = Math.atan2(shrine.x, shrine.z); tg.position.set(shrine.x * 1.38, 0, shrine.z * 1.38); tg.rotation.y = ang + Math.PI; s.add(tg); S.templeObj = tg;
-  const monk = G.FZ_MONK(); monk.position.set(shrine.x * 1.17, 0, shrine.z * 1.17); monk.rotation.y = ang + Math.PI; s.add(monk); S.monk = monk; st.upd.push((t) => { monk.userData.head.rotation.x = Math.sin(t * 1.2) * .05; });
+  const shrine = N[S.shrineAt], tg = TEMPLE[B.id](); const ang = Math.atan2(shrine.x, shrine.z); const sy = shrine.y || 0; tg.position.set(shrine.x * 1.38, sy, shrine.z * 1.38); tg.rotation.y = ang + Math.PI; s.add(tg); S.templeObj = tg; if (sy > .5) { const pl = new TH.Mesh(new TH.CylinderGeometry(7, 9, sy + 1, 24), M(0x8a7a5a, { flatShading: true })); pl.position.set(shrine.x * 1.25, (sy - 1) / 2, shrine.z * 1.25); pl.receiveShadow = true; s.add(pl); }
+  const monk = G.FZ_MONK(); monk.position.set(shrine.x * 1.17, sy, shrine.z * 1.17); monk.rotation.y = ang + Math.PI; s.add(monk); S.monk = monk; st.upd.push((t) => { monk.userData.head.rotation.x = Math.sin(t * 1.2) * .05; });
   const place = (obj, n, r0, r1, avoid = 2.3) => { for (let k = 0, tries = 0; k < n && tries < n * 20; tries++) { const a = rnd(0, 6.28), r = rnd(r0, r1), x = Math.cos(a) * r * 1.2, z = Math.sin(a) * r * .85; if (near(x, z, avoid) || Math.hypot(x - tg.position.x, z - tg.position.z) < 6) continue; const o = obj(); o.position.set(x, 0, z); o.rotation.y = rnd(0, 6.28); s.add(o); k++; } };
   if (B.id === 'sensoji' || B.id === 'chureito' || B.id === 'ginkakuji') { const occ = []; N.forEach((n, i) => { if (i % 4 || n.k === 'shrine' || Math.hypot(n.x - shrine.x, n.z - shrine.z) < 7) return; const m = N[n.nx[0]]; if (!m) return; const dx = m.x - n.x, dz = m.z - n.z, L = Math.hypot(dx, dz) || 1; [-1, 1].forEach(sd => { const t2 = tree(true, rnd(.95, 1.15)); t2.position.set(n.x - dz / L * 2.5 * sd, 0, n.z + dx / L * 2.5 * sd); t2.rotation.z = sd * .12; s.add(t2); occ.push(t2); }); });
     const v = new TH.Vector3(); st.upd.push(() => { const c = st.cam.position, a = st.camAt, ab = v.copy(a).sub(c), L2 = ab.lengthSq(); occ.forEach(o => { const q = o.position, k = Math.max(0, Math.min(1, ((q.x - c.x) * ab.x + (q.y + 2 - c.y) * ab.y + (q.z - c.z) * ab.z) / L2)); const px = c.x + ab.x * k - q.x, py = c.y + ab.y * k - q.y - 2, pz = c.z + ab.z * k - q.z; o.visible = !(k < .92 && px * px + py * py + pz * pz < 6.5) && c.distanceTo(q) > 3.5; }); }); }
@@ -148,6 +169,7 @@ G.FZ_DECOR = (bi, st, S) => {
     const hill = new TH.Mesh(new TH.SphereGeometry(40, 32, 16), M(0xb55a2a, { roughness: 1 })); hill.position.set(0, -26, -70); s.add(hill); const hill2 = new TH.Mesh(new TH.SphereGeometry(30, 24, 12), M(0xd98a3a, { roughness: 1 })); hill2.position.set(-40, -18, -55); s.add(hill2); }
   if (B.id === 'kinkakuji') { place(() => pine(rnd(1, 1.6)), 28, 16, 24); place(() => fox(1), 4, 3, 9); place(() => lanternStone(1), 8, 3, 10); place(() => tree(false, 1), 6, 2, 8);
     const hill = new TH.Mesh(new TH.SphereGeometry(40, 32, 16), M(0x3e7d3a, { roughness: 1 })); hill.position.set(0, -24, -70); s.add(hill); }
+  if (B.id === 'yasaka') { place(() => pine(rnd(1, 1.5)), 26, 17, 24); place(() => lanternStone(1), 8, 3, 9); const sh = shrine, mtn = new TH.Mesh(new TH.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), M(0x7a8f5e, { flatShading: true })); mtn.scale.set(15, (sh.y || 0) * .75, 13); mtn.position.set(sh.x * 1.05, -.05, sh.z * 1.05); mtn.receiveShadow = true; s.add(mtn); const c = city(36, false); c.position.z = -48; s.add(c); }
   if (B.id === 'ginkakuji') { place(() => pine(rnd(1, 1.5)), 22, 16, 23); place(() => lanternStone(1), 10, 3, 9); place(() => tree(false, rnd(.8, 1.1)), 8, 2, 9);
     const mt = new TH.Mesh(new TH.ConeGeometry(32, 20, 32), M(0x4f7d4a, { flatShading: true })); mt.position.set(-20, 7, -70); s.add(mt);
     for (let k = 0; k < 7; k++) { const bam = new TH.Mesh(new TH.CylinderGeometry(.08, .08, 5, 6), M(0x7fae4a)); bam.position.set(22 + rnd(-3, 3), 2.5, -14 + rnd(-3, 3)); s.add(bam); } }

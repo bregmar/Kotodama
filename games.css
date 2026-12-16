@@ -298,7 +298,7 @@ body.pz-on .ar-ov{z-index:220}
 .fz-fichas{background:#fff3d6;border-radius:14px;padding:8px 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between}
 .fz-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px;max-height:60vh;overflow:auto}.fz-grid button{border:2px solid #eee;border-radius:12px;background:#fff;padding:6px;display:flex;flex-direction:column;align-items:center}.fz-grid img{width:64px;height:64px;object-fit:contain}
 /* Fiesta v66: tableros, tienda, cruces, sello del monje */
-.fz-boards{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:4px 0}
+.fz-boards{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:4px 0}
 .fz-bd{border:2px solid #0001;border-radius:14px;background:#fff;padding:8px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;font:inherit;color:#333}
 .fz-bd b{font-size:18px;color:var(--a);font-family:serif}
 .fz-bd span{font-size:11px;font-weight:700;line-height:1.15;text-align:center}
@@ -306,7 +306,8 @@ body.pz-on .ar-ov{z-index:220}
 .fz-bd.on{border-color:var(--a);box-shadow:0 0 0 3px color-mix(in srgb,var(--a) 30%,transparent);background:color-mix(in srgb,var(--a) 8%,#fff)}
 .fz-bd.lock{opacity:.45;filter:grayscale(1)}
 .fz-bdd{background:#fff8e8;border-radius:10px;padding:8px 10px;margin:4px 0 6px}
-@media (max-width:520px){.fz-boards{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:700px){.fz-boards{grid-template-columns:repeat(3,1fr)}}
+.fz-bd.sec{background:linear-gradient(160deg,#fff6d8,#ffe7a8);border-color:#d4a24a}.fz-bd.sec.lock{filter:none;opacity:.8}
 .fz-btns{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .fz-btns .btn{display:flex;flex-direction:column;align-items:center;line-height:1.2}
 .fz-btns .btn small{font-size:11px;opacity:.8;font-weight:500}
