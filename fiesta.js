@@ -127,9 +127,9 @@ const pjMon = async (k, h) => {
   const TH = T(), gl = await pjParse(k); if (!gl) return null; const g = new TH.Group(), m = gl.scene;
   m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; if (k === 'buda' && o.material) { o.material = o.material.clone(); o.material.metalness = .85; o.material.roughness = .28; o.material.color && o.material.color.multiply(new TH.Color(1, .82, .45)); o.material.emissive && o.material.emissive.setHex(0x3a2600); } } });
   const bx = new TH.Box3().setFromObject(m), sz = new TH.Vector3(), ct = new TH.Vector3(); bx.getSize(sz); bx.getCenter(ct); const s0 = h / (sz.y || 1);
-  m.scale.setScalar(s0); m.position.set(-ct.x * s0, -bx.min.y * s0, -ct.z * s0); const pv = new TH.Group(); pv.rotation.y = k === 'zumian' ? 0 : -Math.PI / 2; pv.add(m); g.add(pv);
+  m.scale.setScalar(s0); m.position.set(-ct.x * s0, -bx.min.y * s0, -ct.z * s0); const pv = new TH.Group(); pv.rotation.y = k === 'zumian' || k === 'monje' ? 0 : -Math.PI / 2; pv.add(m); g.add(pv);
   g.userData.h = h; g.userData.w = h * .8; g.userData.pj = k;
-  const rest = pjFix(m);
+  const rest = k === 'monje' ? [] : pjFix(m); // el monje usa los pesos de Meshy tal cual (humano sin cola: la reverencia necesita la espalda)
   const mixer = new TH.AnimationMixer(m), acts = {}; gl.animations.forEach(c => { const a = mixer.clipAction(c); acts[c.name] = a; });
   const ONCE = { jump: 2.2, cheer: 2.4, wave: 2.4, bow: 2.6, fall: 2.3, dance: 4 };
   let cur = null, until = 0, last = null; const W = new TH.Vector3(), P0 = new TH.Vector3(); let spd = 0;
@@ -142,7 +142,7 @@ const pjMon = async (k, h) => {
     mixer.update(dt); for (const [b, q, gr, p0, s0] of rest) { const fix = gr === 'head' || /^Spine/.test(b.name); b.quaternion.slerp(q, fix ? 1 : gr === 'torso' ? .55 : .35); if (fix) { b.position.copy(p0); b.scale.copy(s0); } else if (gr !== 'torso') b.scale.copy(s0); } } };
   g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; mixer.stopAllAction(); cur = null; a.reset(); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); for (const [b, q, gr, p0, s0] of rest) { const fix = gr === 'head' || /^Spine/.test(b.name); b.quaternion.slerp(q, fix ? 1 : gr === 'torso' ? .55 : .35); if (fix) { b.position.copy(p0); b.scale.copy(s0); } else if (gr !== 'torso') b.scale.copy(s0); } return 1; };
   g.userData.has = (n) => !!acts[n];
-  g.userData.act = (n, secs) => { if (n === 'bow' && k !== 'samurai' || n === 'skip') n = 'cheer'; if (n === 'cheer' && k === 'inoshishi') n = 'jump'; /* su brazo derecho estira la ropa al festejar */ if (!acts[n]) return; go(n, .25, n === 'jump' || n === 'cheer' ? .2 : 0); until = performance.now() + 1000 * (secs || ONCE[n] || 2); };
+  g.userData.act = (n, secs) => { if (n === 'bow' && k !== 'samurai' && k !== 'monje' || n === 'skip') n = 'cheer'; if (n === 'cheer' && k === 'inoshishi') n = 'jump'; /* su brazo derecho estira la ropa al festejar */ if (!acts[n]) return; go(n, .25, n === 'jump' || n === 'cheer' ? .2 : 0); until = performance.now() + 1000 * (secs || ONCE[n] || 2); };
   m.traverse(o => { if (o.isSkinnedMesh || o.isMesh) o.onBeforeRender = () => { if (!A.seen) { MIX.add(A); if (MIX.size === 1 || !mixT) requestAnimationFrame(mixLoop); } A.seen = performance.now(); }; });
   go('idle', 0, Math.random() * 3); mixer.update(0); return g;
 };
@@ -386,6 +386,14 @@ const templeArt = (B) => { const cv = document.createElement('canvas'); cv.width
   g.fillStyle = '#00000022'; g.beginPath(); g.moveTo(0, 330); for (let x = 0; x <= 640; x += 40) g.lineTo(x, 300 + Math.sin(x / 70) * 20); g.lineTo(640, 400); g.lineTo(0, 400); g.fill();
   const red = '#' + B.accent.toString(16).padStart(6, '0'); g.fillStyle = red; g.fillRect(150, 150, 22, 200); g.fillRect(468, 150, 22, 200); g.fillStyle = '#222'; g.fillRect(110, 120, 420, 26); g.fillStyle = red; g.fillRect(130, 170, 380, 18);
   g.font = 'bold 64px serif'; g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(B.kanji, 320, 290); return cv.toDataURL(); };
+// monje 3D (cute, con esqueleto y animaciones): reemplaza al monje de piezas cuando termina de cargar
+const monkUp = async () => { const mk = S && S.monk; if (!mk) return; const g = await pjMon('monje', 2.25).catch(() => null); if (!g || !S || S.monk !== mk) return;
+  mk.children.slice().forEach(c => { c.visible = false; }); mk.add(g); mk.userData.pj = g;
+  const TH = T(); let hand = null; g.traverse(o => { if (!hand && o.isBone && /RightHand$/i.test(o.name)) hand = o; });
+  const brush = new TH.Group(), wood = new TH.MeshStandardMaterial({ color: 0x8a5a2b, roughness: .6 }), hair = new TH.MeshStandardMaterial({ color: 0x151515, roughness: .9 });
+  const bh = new TH.Mesh(new TH.CylinderGeometry(.03, .03, .5, 10), wood); brush.add(bh); const tip = new TH.Mesh(new TH.ConeGeometry(.05, .14, 10), hair); tip.position.y = -.31; tip.rotation.x = Math.PI; brush.add(tip);
+  brush.visible = false; mk.userData.brush3 = brush; mk.userData.hand = hand; (hand || g).add(brush);
+  if (hand) { const ws = new TH.Vector3(); hand.getWorldScale(ws); brush.scale.setScalar(1 / (ws.x || 1)); } };
 const sealCine = async (i) => {
   const TH = T(), p = S.pl[i], B = G.FZ_BOARDS[S.bi], st = S.st, monk = S.monk, ov = $('#fzov'); ov.classList.add('cine');
   const mp = monk.position.clone(), fwd = new TH.Vector3(Math.sin(monk.rotation.y), 0, Math.cos(monk.rotation.y));
@@ -394,7 +402,8 @@ const sealCine = async (i) => {
   await st.tween(700, (k) => { o.position.lerpVectors(from, to, k); o.position.y = from.y + (mp.y + .3 - from.y) * k + Math.sin(k * Math.PI) * 1; });
   gong(); await banner(`⛩️ <b>${esc(B.n)}</b><small>El monje sellará el libro de ${esc(p.name)}</small>`, 1600, 'gold');
   // reverencia
-  await st.tween(600, (k) => { monk.rotation.x = Math.sin(k * Math.PI) * .35; o.userData.lean = Math.sin(k * Math.PI) * .4; });
+  const pj = monk.userData.pj; if (pj) { act(pj, 'bow', 2.6); await sleep(500); }
+  await st.tween(pj ? 1300 : 600, (k) => { if (!pj) monk.rotation.x = Math.sin(k * Math.PI) * .35; o.userData.lean = Math.sin(k * Math.PI) * .4; });
   // libro de sellos
   const book = new TH.Group(); const pg = canvasTex(512, 360, (g) => { g.fillStyle = '#f8f1e0'; g.fillRect(0, 0, 512, 360); g.strokeStyle = '#d8c9a5'; g.lineWidth = 4; g.strokeRect(8, 8, 496, 344); g.beginPath(); g.moveTo(256, 8); g.lineTo(256, 352); g.stroke(); });
   const pgM = new TH.Mesh(new TH.PlaneGeometry(1.6, 1.12), new TH.MeshStandardMaterial({ map: pg, roughness: .9 })); pgM.rotation.x = -Math.PI / 2 + .5; book.add(pgM); const cover = new TH.Mesh(new TH.BoxGeometry(1.7, .06, 1.2), new TH.MeshStandardMaterial({ color: 0x2a3b6b })); cover.position.y = -.05; cover.rotation.x = .5; book.add(cover);
@@ -402,14 +411,14 @@ const sealCine = async (i) => {
   st.camT.copy(mp.clone().addScaledVector(fwd, 2.6).addScaledVector(side, -1).setY(mp.y + 3.1)); st.camAt.copy(book.position);
   // pinceladas
   const ink = canvasTex(512, 360, (g) => { g.clearRect(0, 0, 512, 360); }); const inkM = new TH.Mesh(new TH.PlaneGeometry(1.6, 1.12), new TH.MeshBasicMaterial({ map: ink, transparent: true })); inkM.rotation.x = -Math.PI / 2 + .5; inkM.position.y = .005; book.add(inkM);
-  const cv = ink.image, g2 = cv.getContext('2d'); const arms = monk.userData.arms;
-  for (let k = 0; k < B.kanji.length; k++) { brushSnd(); await st.tween(420, (q) => { arms.rotation.x = -.2 + Math.sin(q * Math.PI * 2) * .15; arms.rotation.z = Math.sin(q * Math.PI * 3) * .1; g2.save(); g2.font = `bold ${Math.min(80, 300 / B.kanji.length)}px serif`; g2.fillStyle = `rgba(20,20,20,${q})`; g2.textAlign = 'center'; const step = 300 / B.kanji.length; g2.fillText(B.kanji[k], 384, 40 + step * (k + .8)); g2.restore(); ink.needsUpdate = true; }); }
-  arms.rotation.set(0, 0, 0);
+  const cv = ink.image, g2 = cv.getContext('2d'); const arms = pj ? new (T().Object3D)() : monk.userData.arms; if (pj) { const b3 = monk.userData.brush3; if (b3) b3.visible = true; }
+  for (let k = 0; k < B.kanji.length; k++) { brushSnd(); await st.tween(420, (q) => { if (pj) { monk.rotation.x = .1 + Math.sin(q * Math.PI * 2) * .05; monk.rotation.z = Math.sin(q * Math.PI * 3) * .04; } arms.rotation.x = -.2 + Math.sin(q * Math.PI * 2) * .15; arms.rotation.z = Math.sin(q * Math.PI * 3) * .1; g2.save(); g2.font = `bold ${Math.min(80, 300 / B.kanji.length)}px serif`; g2.fillStyle = `rgba(20,20,20,${q})`; g2.textAlign = 'center'; const step = 300 / B.kanji.length; g2.fillText(B.kanji[k], 384, 40 + step * (k + .8)); g2.restore(); ink.needsUpdate = true; }); }
+  arms.rotation.set(0, 0, 0); if (pj) { monk.rotation.x = 0; monk.rotation.z = 0; if (monk.userData.brush3) monk.userData.brush3.visible = false; }
   // sello rojo que cae
   const seal = new TH.Mesh(new TH.CylinderGeometry(.32, .32, .3, 24), new TH.MeshStandardMaterial({ color: 0xc8102e, roughness: .4 })); seal.position.copy(book.position).add(new TH.Vector3(0, 2, 0)); st.s.add(seal);
   await st.tween(450, (k) => { seal.position.y = book.position.y + 2 - k * k * 1.9; }, (t) => t);
   stampSnd(); g2.save(); g2.translate(130, 180); g2.rotate(-.12); g2.fillStyle = '#c8102e'; g2.fillRect(-80, -80, 160, 160); g2.fillStyle = '#f8f1e0'; g2.fillRect(-68, -68, 136, 136); g2.fillStyle = '#c8102e'; g2.font = 'bold 54px serif'; g2.textAlign = 'center'; g2.fillText(B.kanji.slice(0, 2), 0, 18); g2.restore(); ink.needsUpdate = true;
-  st.burst(seal.position.clone(), ['#c8102e', '#ffd45a', '#fff'], 50, { spd: 6, size: .5 }); st.confetti(book.position.clone().setY(mp.y + 2.5), 60); p.obj.userData.hitK = 1; act(p.obj, 'bow');
+  st.burst(seal.position.clone(), ['#c8102e', '#ffd45a', '#fff'], 50, { spd: 6, size: .5 }); st.confetti(book.position.clone().setY(mp.y + 2.5), 60); p.obj.userData.hitK = 1; act(p.obj, 'bow'); if (pj) act(pj, 'cheer');
   await st.tween(400, (k) => { seal.position.y = book.position.y + .1 + k * 1.5; seal.material.opacity = 1 - k; seal.material.transparent = true; }); st.s.remove(seal);
   await sleep(500); sfx.fan();
   const card = ovl(`<div class="modal center fz-seal"><small>SELLO DEL TEMPLO</small><div class="fz-photo"><img id="fzph" src="${templeArt(B)}" alt=""></div><h2>${esc(B.n)}</h2><p class="muted">${esc(B.city)} · ${B.kanji}</p><p><b>${esc(p.name)}</b> tiene ahora <b>${p.lan} ⛩️</b></p><button class="btn wide" id="ok">¡Gracias, monje!</button></div>`); photoInto($('#fzph', card), B.photo);
@@ -540,7 +549,7 @@ const sealToll = async (i) => { const p = S.pl[i], mk = S.marks && S.marks[p.pos
   S.st.look(a.clone().lerp(b, .5), Math.max(8, a.distanceTo(b) * .9), 8);
   await Promise.all(coins.map((c, k) => sleep(k * 90).then(() => S.st.tween(900, (q) => { c.position.lerpVectors(a, b, q); c.position.y += Math.sin(q * Math.PI) * 3; }).then(() => { S.st.s.remove(c); bell(1319, 0, .2, .05); }))));
   addF(i, -pay); addF(mk.i, pay); await sleep(700); };
-G._fzSeal2 = (i, at) => stampCine(i, at); G._fzStep = stepFx; G._fzToll = (i) => sealToll(i);
+G._fzMonk = (i) => sealCine(i); G._fzSeal2 = (i, at) => stampCine(i, at); G._fzStep = stepFx; G._fzToll = (i) => sealToll(i);
 const walk = async (i, n, num) => {
   const p = S.pl[i]; S._w0 = 1; S._wPrev = null;
   for (let k = n; k > 0; k--) { const nx = await choose(i, p.pos); p.hist.push(p.pos); p.pos = nx; p.sx.steps++; await hopTo(i, p.pos, k === 1); stepFx(i, p.pos, n - k, k === 1);
@@ -876,7 +885,7 @@ const open = async (players, rounds, bi = 0) => { fullOn();
   ov.innerHTML = `<div class="fz-stage" id="fzst"></div><div class="fz-top"><button class="pz-x" id="fzx">✕</button><b id="fzround"></b><button class="pz-x" id="fzm">🎵</button></div><button class="fz-rc" id="fzrc" hidden>🎯 Centrar</button><div class="fz-hud" id="fzhud"></div>`;
   document.body.appendChild(ov); wipe(null, '🎉');
   let st; try { st = new Stage($('#fzst')); } catch (e) { ov.remove(); document.body.classList.remove('pz-on'); K.toast('Este aparato no puede mostrar 3D'); return; }
-  S = { st, bi, pl: players.map((p, i) => Object.assign({ pos: 0, f: 10, lan: 0, items: [], hist: [], sx: { mini1: 0, miniL: 0, miniF: 0, steps: 0, bad: 0, blue: 0, evt: 0, spent: 0, items: 0, short: 0, lost: 0, shrine: 0 } }, p)), rounds, round: 1, cur: 0, seed: ri(10) }; S.board = st.s; buildBoard(st, S); S.pl.forEach(p => p.pos = S.startAt);
+  S = { st, bi, pl: players.map((p, i) => Object.assign({ pos: 0, f: 10, lan: 0, items: [], hist: [], sx: { mini1: 0, miniL: 0, miniF: 0, steps: 0, bad: 0, blue: 0, evt: 0, spent: 0, items: 0, short: 0, lost: 0, shrine: 0 } }, p)), rounds, round: 1, cur: 0, seed: ri(10) }; S.board = st.s; buildBoard(st, S); monkUp(); S.pl.forEach(p => p.pos = S.startAt);
   for (const [i, p] of S.pl.entries()) { p.obj = await makeMon(p.c, 1.4); p.obj.rotation.y = 0; st.s.add(p.obj); const ring = new (T().Mesh)(new (T().RingGeometry)(.45, .6, 32), new (T().MeshBasicMaterial)({ color: COLS[i], transparent: true, opacity: .9 })); ring.rotation.x = -Math.PI / 2; ring.position.y = .02; p.obj.add(ring); }
   $('#fzx').onclick = () => { if (window.confirm('¿Salir de la fiesta? Se pierde esta partida.')) leave(); };
   st.orbOn = true; st.onOrbit = () => { $('#fzrc').hidden = false; }; $('#fzrc').onclick = () => { st.orb = { yaw: 0, zoom: 1, tilt: 1 }; if (st._last) st.look(...st._last); $('#fzrc').hidden = true; };
