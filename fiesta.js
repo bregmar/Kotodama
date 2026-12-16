@@ -105,17 +105,17 @@ const pjFix = (m) => { const TH = T(), rest = [];
     const segD = (p, a, b) => { const ab = b.clone().sub(a), t = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / (ab.lengthSq() || 1))); return p.distanceTo(a.clone().addScaledVector(ab, t)); };
     const chain = (i) => { const out = []; let b = B[i]; while (b && b.parent && b.parent.isBone && /Arm|Hand|Shoulder|Leg|Foot|Toe/.test(b.parent.name)) b = b.parent; const walk = (x) => { const ix = B.indexOf(x); x.children.filter(c => c.isBone).forEach(c => { const jc = B.indexOf(c); if (ix >= 0 && jc >= 0 && bp[jc].z > zHip - .2) out.push([bp[ix], bp[jc]]); walk(c); }); }; walk(b); return out; };
     const chains = {}; const near = (p, i) => { const c = chains[i] || (chains[i] = chain(i)); return c.length ? Math.min(...c.map(([a, b]) => segD(p, a, b))) : 9; };
-    const xHip = bp[HP].x, aX = { Left: idx('LeftArm'), Right: idx('RightArm') }; const armOut = (p, i) => { if (/Shoulder/.test(B[i].name)) return false; const s = /^Right/.test(B[i].name) ? 'Right' : 'Left', a = aX[s]; return a < 0 || Math.abs(p.x - xHip) > Math.abs(bp[a].x - xHip) - .04; }; // brazo: solo lo que sale del hombro hacia fuera, el pecho no se jala
+    const xHip = bp[HP].x, aX = { Left: idx('LeftArm'), Right: idx('RightArm') }; const armOut = (p, i) => { if (/Shoulder/.test(B[i].name)) return false; const s = /^Right/.test(B[i].name) ? 'Right' : 'Left', a = aX[s]; return a < 0 || (Math.abs(p.x - xHip) > Math.abs(bp[a].x - xHip) - .04 && p.z > bp[a].z - .15); }; // brazo: solo lo que sale del hombro hacia fuera, el pecho no se jala
     const bz = {}; const backZ = (i) => bz[i] != null ? bz[i] : (bz[i] = Math.min(...(chains[i] || (chains[i] = chain(i))).flat().map(p => p.z), bp[i].z)); // la cola queda detrás de las piernas: no la mueve la pierna
     const set = (i, a, wa, b = 0, wb = 0) => { si.setXYZW(i, a, b, 0, 0); sw.setXYZW(i, wa, wb, 0, 0); };
     for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i); let d = si.getX(i), dw = sw.getX(i); [si.getY(i), si.getZ(i), si.getW(i)].forEach((j, q) => { const w = [sw.getY(i), sw.getZ(i), sw.getW(i)][q]; if (w > dw) { dw = w; d = j; } });
       const gr = grp[d];
-      if ((gr === 'arm' || gr === 'leg') && (gr === 'leg' || armOut(v, d)) && v.y < cut + .02 && near(v, d) < (gr === 'arm' ? .13 : .15) && v.z > zHip - .2 && (gr === 'arm' || v.z > backZ(d) - .07)) continue; // brazos y piernas: solo cerca de su hueso
+      if ((gr === 'arm' || gr === 'leg') && (gr === 'leg' || armOut(v, d)) && v.y < cut + .02 && near(v, d) < (gr === 'arm' ? (/Hand/.test(B[d].name) ? .06 : .13) : .15) && v.z > zHip - .2 && (gr === 'arm' || v.z > backZ(d) - .07)) continue; // brazos y piernas: solo cerca de su hueso
       if (v.y >= cut + .03) { set(i, H, 1); continue; } // cabeza rígida (orejas, cuernos, pelo); cuello, columna y cabeza quedan en reposo: el cuerpo entero es un bloque que sigue la cadera, y la cola no se rompe
       if (v.y >= cut - .05) { const t = (v.y - (cut - .05)) / .08; set(i, H, t, SP, 1 - t); continue; } // cuello suave
       const t = Math.max(0, Math.min(1, (v.y - yHip) / span)); set(i, SP, t, HP, 1 - t); } // torso y cola
     si.needsUpdate = true; sw.needsUpdate = true;
-    B.forEach(b => rest.push([b, b.quaternion.clone(), grp[B.indexOf(b)]])); });
+    B.forEach(b => rest.push([b, b.quaternion.clone(), grp[B.indexOf(b)], b.position.clone(), b.scale.clone()])); });
   return rest; };
 const pjMon = async (k, h) => {
   const TH = T(), gl = await pjParse(k); if (!gl) return null; const g = new TH.Group(), m = gl.scene;
@@ -133,9 +133,9 @@ const pjMon = async (k, h) => {
     const now = performance.now();
     if (now > until) { const sc = g.getWorldScale(P0.clone()).x || 1, v = spd / sc; const want = v > 3.2 ? 'run' : v > .5 ? 'walk' : 'idle'; if (want !== 'idle' && cur === acts.idle || want === 'idle' || !cur || cur === acts.jump || cur === acts.cheer || cur === acts.wave || cur === acts.bow || cur === acts.fall || cur === acts.dance || want === 'run' && cur === acts.walk || want === 'walk' && cur === acts.run) go(want, want === 'idle' ? .45 : .25);
       if (cur) cur.timeScale = cur === acts.walk ? Math.max(.7, Math.min(1.8, v / 1.2)) : 1; }
-    mixer.update(dt); for (const [b, q, gr] of rest) b.quaternion.slerp(q, gr === 'head' || /^Spine/.test(b.name) ? 1 : gr === 'torso' ? .55 : .35); } };
-  g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; mixer.stopAllAction(); cur = null; a.reset(); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); for (const [b, q, gr] of rest) b.quaternion.slerp(q, gr === 'head' || /^Spine/.test(b.name) ? 1 : gr === 'torso' ? .55 : .35); return 1; };
-  g.userData.act = (n, secs) => { if (n === 'bow' || n === 'skip') n = 'cheer'; if (!acts[n]) return; go(n, .25, n === 'jump' || n === 'cheer' ? .2 : 0); until = performance.now() + 1000 * (secs || ONCE[n] || 2); };
+    mixer.update(dt); for (const [b, q, gr, p0, s0] of rest) { const fix = gr === 'head' || /^Spine/.test(b.name); b.quaternion.slerp(q, fix ? 1 : gr === 'torso' ? .55 : .35); if (fix) { b.position.copy(p0); b.scale.copy(s0); } else if (gr !== 'torso') b.scale.copy(s0); } } };
+  g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; mixer.stopAllAction(); cur = null; a.reset(); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); for (const [b, q, gr, p0, s0] of rest) { const fix = gr === 'head' || /^Spine/.test(b.name); b.quaternion.slerp(q, fix ? 1 : gr === 'torso' ? .55 : .35); if (fix) { b.position.copy(p0); b.scale.copy(s0); } else if (gr !== 'torso') b.scale.copy(s0); } return 1; };
+  g.userData.act = (n, secs) => { if (n === 'bow' || n === 'skip') n = 'cheer'; if (n === 'cheer' && k === 'inoshishi') n = 'jump'; /* su brazo derecho estira la ropa al festejar */ if (!acts[n]) return; go(n, .25, n === 'jump' || n === 'cheer' ? .2 : 0); until = performance.now() + 1000 * (secs || ONCE[n] || 2); };
   m.traverse(o => { if (o.isSkinnedMesh || o.isMesh) o.onBeforeRender = () => { if (!A.seen) { MIX.add(A); if (MIX.size === 1 || !mixT) requestAnimationFrame(mixLoop); } A.seen = performance.now(); }; });
   go('idle', 0, Math.random() * 3); mixer.update(0); return g;
 };
