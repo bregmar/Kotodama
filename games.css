@@ -621,3 +621,10 @@ body.pz-on .ar-ov{z-index:220}
 .fz-pc .fz-st{white-space:nowrap}.fz-pc .fz-st u{margin-right:3px}
 .fz-pc .fz-st em.fz-coin{position:relative}
 @media (max-width:540px){.fz-top b{font-size:12px;max-width:62vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+/* letreros abajo y más chicos para no tapar al jugador ni el tablero (la cuenta regresiva sigue al centro) */
+.fz-ban:not(.cd){top:auto;bottom:calc(env(safe-area-inset-bottom) + 22px);transform:translateX(-50%);max-width:min(560px,90vw);padding:10px 18px;font-size:19px;background:linear-gradient(135deg,#fffffff2,#fff3d6f2)}
+.fz-ban:not(.cd) small{font-size:14px}
+@media (max-width:540px),(max-height:540px){.fz-ban:not(.cd){font-size:16px;padding:8px 14px;border-width:3px;border-radius:16px}.fz-ban:not(.cd) small{font-size:12.5px}}
+.fz-ban:not(.cd){animation:fzInB .4s cubic-bezier(.2,1.4,.4,1)}.fz-ban:not(.cd).out{animation:fzOutB .35s forwards}
+@keyframes fzInB{from{transform:translate(-50%,40px) scale(.7);opacity:0}}@keyframes fzOutB{to{transform:translate(-50%,30px) scale(.9);opacity:0}}
+#fzov:has(.fz-host) .fz-ban:not(.cd){bottom:auto;top:calc(env(safe-area-inset-top) + 130px)}
