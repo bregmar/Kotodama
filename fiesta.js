@@ -34,8 +34,12 @@ const sfx = {
   bump: () => { tone(200, 0, .14, 'sine', .2, 110); K.noise && ac() && K.noise(0, .06, .1, 900); },
   fall: () => tone(800, 0, .8, 'sine', .08, 200),
   boost: () => { tone(500, 0, .1, 'sine', .05, 900); },
-  jump: () => tone(400, 0, .3, 'sine', .07, 1000)
+  jump: () => tone(400, 0, .3, 'sine', .07, 1000),
+  // pasitos suaves (en los minijuegos, al ritmo de las piernas) y un «fiu» al brincar
+  step: (run) => { if (!ac()) return; K.noise && K.noise(0, .045, run ? .05 : .035, rnd(900, 1400)); tone(rnd(110, 140), 0, .05, 'sine', run ? .035 : .025, 80); },
+  whoosh: () => { if (!ac()) return; K.noise && K.noise(0, .18, .05, 2400); tone(300, 0, .22, 'sine', .035, 620); }
 };
+let STEPT = 0;
 // música alegre sencilla (se puede apagar)
 const koto = (f, t0, v = .07) => { const a2 = ac(); if (!a2) return; tone(f, t0, 1.1, 'triangle', v); tone(f * 1.003, t0, .9, 'sine', v * .6); tone(f * 2, t0, .25, 'sine', v * .25); K.noise && K.noise(t0, .02, v * .4, 3000); };
 const flute = (f, t0, d, v = .035) => { const a2 = ac(); if (!a2) return; const o = a2.createOscillator(), g = a2.createGain(), lf = a2.createOscillator(), lg = a2.createGain(), t = a2.currentTime + t0; o.type = 'sine'; o.frequency.setValueAtTime(f * .985, t); o.frequency.linearRampToValueAtTime(f, t + .12);
@@ -132,23 +136,42 @@ const pjMon = async (k, h) => {
   const rest = pjFix(m);
   const mixer = new TH.AnimationMixer(m), acts = {}; gl.animations.forEach(c => { const a = mixer.clipAction(c); acts[c.name] = a; });
   const ONCE = { jump: 2.2, cheer: 2.4, wave: 2.4, bow: 2.6, fall: 2.3, dance: 4 };
-  let cur = null, until = 0, last = null; const W = new TH.Vector3(), P0 = new TH.Vector3(); let spd = 0;
+  let cur = null, until = 0, last = null; const W = new TH.Vector3(), P0 = new TH.Vector3(), CQ = new TH.Quaternion(), CF = new TH.Vector3(), CP = new TH.Vector3(); let spd = 0, mode = 'idle', idleT = 0, hold = 0, ry = null;
+  // paso natural de cada animación (cuánto avanza el pie por ciclo): así la velocidad de las piernas iguala a la del cuerpo y no «patina»
+  const NAT = { walk: .42 * h / 1.3, run: .85 * h / 1.3 }; try { const ft = []; m.traverse(o => { if (o.isBone && /foot$/i.test(o.name)) ft.push(o); }); const f = ft[0], v = new TH.Vector3(), q = new TH.Vector3();
+    if (f) for (const cl of ['walk', 'run']) { const a = acts[cl]; if (!a) continue; let mn = [1e9, 1e9], mx = [-1e9, -1e9]; for (let s = 0; s < 16; s++) { a.reset(); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * s / 16); for (const [b, q2, gr] of rest) if (!(gr === 'head' || /^Spine/.test(b.name))) b.quaternion.slerp(q2, gr === 'torso' ? .55 : .35); g.updateMatrixWorld(true); f.getWorldPosition(v); g.worldToLocal(q.copy(v)); mn = [Math.min(mn[0], q.x), Math.min(mn[1], q.z)]; mx = [Math.max(mx[0], q.x), Math.max(mx[1], q.z)]; mixer.stopAllAction(); }
+      const rg = Math.max(mx[0] - mn[0], mx[1] - mn[1]); if (rg > .02 * h) NAT[cl] = 2 * rg / a.getClip().duration; } } catch (e) { }
+  g.userData.nat = NAT;
   const go = (n, fade = .35, from = 0) => { const a = acts[n]; if (!a || cur === a) return; a.reset(); a.time = from; a.setEffectiveWeight(1); a.enabled = true; a.play(); if (cur) cur.crossFadeTo(a, fade, true); else a.fadeIn(fade); cur = a; };
   const A = { seen: 0, tick: (dt) => {
     g.getWorldPosition(W); if (last) { const d = Math.hypot(W.x - last.x, W.z - last.z); spd += ((dt ? d / dt : 0) - spd) * Math.min(1, dt * 8); } last = (last || P0).copy(W);
     const now = performance.now();
-    if (now > until) { const sc = g.getWorldScale(P0.clone()).x || 1, v = spd / sc; const want = v > 3.2 ? 'run' : v > .5 ? 'walk' : 'idle'; if (want !== 'idle' && cur === acts.idle || want === 'idle' || !cur || cur === acts.jump || cur === acts.cheer || cur === acts.wave || cur === acts.bow || cur === acts.fall || cur === acts.dance || want === 'run' && cur === acts.walk || want === 'walk' && cur === acts.run) go(want, want === 'idle' ? .45 : .25);
-      if (cur) cur.timeScale = cur === acts.walk ? Math.max(.7, Math.min(1.8, v / 1.2)) : 1; }
+    if (now > until) { const sc = g.getWorldScale(P0.clone()).x || 1, v = spd / sc;
+      // con margen (histéresis) para no parpadear entre quieto, caminar y correr
+      const runAt = NAT.walk * 1.8; mode = v < h * (mode === 'idle' ? .16 : .09) ? 'idle' : v > runAt * (mode === 'run' ? .8 : 1) ? 'run' : 'walk'; const want = mode;
+      if (want !== 'idle' && cur === acts.idle || want === 'idle' || !cur || cur === acts.jump || cur === acts.cheer || cur === acts.wave || cur === acts.bow || cur === acts.fall || cur === acts.dance || want === 'run' && cur === acts.walk || want === 'walk' && cur === acts.run) go(want, want === 'idle' ? .35 : .2);
+      if (cur) cur.timeScale = cur === acts.walk ? Math.max(.75, Math.min(2.2, v / NAT.walk)) : cur === acts.run ? Math.max(.85, Math.min(3, v / NAT.run)) : 1; }
+    if (FACE && cur && (cur === acts.walk || cur === acts.run)) { A.ph = (A.ph || 0) + dt * cur.timeScale * 2 / cur.getClip().duration; if (A.ph >= 1) { A.ph -= Math.floor(A.ph); if (now - STEPT > 70) { STEPT = now; sfx.step(cur === acts.run); } } } else A.ph = .5;
+    // en los minijuegos, quien está quieto se voltea poco a poco hacia la cámara (de frente), salvo que el juego lo esté girando
+    idleT = mode === 'idle' && now > until ? idleT + dt : 0;
+    if (FACE && !g.userData.noFace && g.parent) { if (ry != null && Math.abs(g.rotation.y - ry) > 1e-4) hold = now + 1500;
+      if (idleT > .5 && now > hold) { FACE.cam.getWorldPosition(CP); g.parent.getWorldQuaternion(CQ); CF.set(0, 0, 1).applyQuaternion(CQ); let d = Math.atan2(CP.x - W.x, CP.z - W.z) - Math.atan2(CF.x, CF.z) - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); g.rotation.y += d * (1 - Math.exp(-dt * 3.5)); }
+      ry = g.rotation.y; } else ry = null;
     mixer.update(dt); for (const [b, q, gr, p0, s0] of rest) { const fix = gr === 'head' || /^Spine/.test(b.name); b.quaternion.slerp(q, fix ? 1 : gr === 'torso' ? .55 : .35); if (fix) { b.position.copy(p0); b.scale.copy(s0); } else if (gr !== 'torso') b.scale.copy(s0); } } };
   g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; mixer.stopAllAction(); cur = null; a.reset(); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); for (const [b, q, gr, p0, s0] of rest) { const fix = gr === 'head' || /^Spine/.test(b.name); b.quaternion.slerp(q, fix ? 1 : gr === 'torso' ? .55 : .35); if (fix) { b.position.copy(p0); b.scale.copy(s0); } else if (gr !== 'torso') b.scale.copy(s0); } return 1; };
   g.userData.has = (n) => !!acts[n];
-  g.userData.act = (n, secs) => { if (n === 'bow' && k !== 'samurai' || n === 'skip') n = 'cheer'; if (n === 'cheer' && k === 'inoshishi') n = 'jump'; /* su brazo derecho estira la ropa al festejar */ if (!acts[n]) return; go(n, .25, n === 'jump' || n === 'cheer' ? .2 : 0); until = performance.now() + 1000 * (secs || ONCE[n] || 2); };
+  // para el control de cada quien: qué animación lleva y a qué ritmo; y forzar una animación (en el control se repite la de la pantalla grande)
+  g.userData.anim = () => { const n = Object.keys(acts).find(x => acts[x] === cur) || 'idle'; return [n, cur ? +cur.timeScale.toFixed(2) : 1]; };
+  g.userData.force = (n, ts = 1) => { if (!acts[n]) return; go(n, .2, n === 'jump' || n === 'cheer' ? .2 : 0); if (cur) cur.timeScale = ts; until = performance.now() + 864e5; };
+  g.userData.act = (n, secs) => { if (FACE && n === 'jump') sfx.whoosh(); if (n === 'bow' && k !== 'samurai' || n === 'skip') n = 'cheer'; if (n === 'cheer' && k === 'inoshishi') n = 'jump'; /* su brazo derecho estira la ropa al festejar */ if (!acts[n]) return; go(n, .25, n === 'jump' || n === 'cheer' ? .2 : 0); until = performance.now() + 1000 * (secs || ONCE[n] || 2); };
   m.traverse(o => { if (o.isSkinnedMesh || o.isMesh) o.onBeforeRender = () => { if (!A.seen) { MIX.add(A); if (MIX.size === 1 || !mixT) requestAnimationFrame(mixLoop); } A.seen = performance.now(); }; });
   go('idle', 0, Math.random() * 3); mixer.update(0); return g;
 };
 const act = (o, n, secs) => o && o.userData && o.userData.act && o.userData.act(n, secs);
+// girar suave hacia un ángulo (en vez de voltear de golpe): k = qué tan rápido
+const turnTo = (o, a, dt, k = 11) => { let d = a - o.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); o.rotation.y += d * (1 - Math.exp(-dt * k)); };
 const makeMon = async (c, h) => {
-  if (c && c.pj) { const pm = await pjMon(c.pj, h * 1.05); if (pm) return pm; }
+  if (c && c.pj) { const pm = await pjMon(c.pj, h * 1.05); if (pm) { pm.userData.pc = c; return pm; } }
   const TH = T(), g = new TH.Group(), A = AR();
   const glb = c && c.pj ? null : K.glbFor ? await K.glbFor(A.img(c)).catch(() => null) : null;
   if (glb) { const m = glb.clone(true); m.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.castShadow = true; } });
@@ -193,7 +216,7 @@ class Stage {
   confetti(at, n = 60) { const TH = T(); for (let k = 0; k < n; k++) { const m = new TH.Mesh(new TH.PlaneGeometry(.18, .3), new TH.MeshBasicMaterial({ color: COLS[k % 4], side: 2 })); m.position.copy(at); this.s.add(m);
       const v = new TH.Vector3(rnd(-4, 4), rnd(5, 10), rnd(-4, 4)), spin = new TH.Vector3(rnd(-8, 8), rnd(-8, 8), rnd(-8, 8)), t0 = performance.now();
       this.fx.push({ obj: m, upd: (now, dt) => { m.position.addScaledVector(v, dt); v.y -= 9 * dt; v.multiplyScalar(.985); m.rotation.x += spin.x * dt; m.rotation.y += spin.y * dt; return now - t0 < 2600; } }); } }
-  loop(now) { if (this.dead) return; requestAnimationFrame(this.loop); const dt = Math.min(.05, (now - (this.last || now)) / 1000); this.last = now; const t = (now - this.t0) / 1000;
+  loop(now) { if (this.dead) return; requestAnimationFrame(this.loop); const dt = Math.min(.05, (now - (this.last || now)) / 1000) * (this.pace || 1); this.last = now; const t = (now - this.t0) / 1000;
     this.tw = this.tw.filter(w => { const k = Math.min(1, (now - w.t0) / w.ms); w.fn(w.e(k), k); if (k >= 1) { w.res(); return false; } return true; });
     this.fx = this.fx.filter(f => { const ok = f.upd(now, dt); if (!ok) { this.s.remove(f.obj); f.obj.geometry && f.obj.geometry.dispose && f.obj.geometry.dispose(); f.obj.material && f.obj.material.dispose(); } return ok; });
     this.upd.forEach(f => f(t, dt));
@@ -451,8 +474,10 @@ const useItem = async (i) => {
   return 1;
 };
 // minijuego aparte (duelo o premio) con su presentación
+// Mario (2026-12-16): los minijuegos iban muy acelerados; todo lo que se mueve en ellos va a este ritmo
+const PACE = .8; let FACE = null; const minOn = (on, M) => { S.st.pace = on ? PACE : 1; FACE = on && !(M && M.noFace) ? { cam: S.st.cam } : null; };
 const playSub = async (M, pl) => { const S0 = Object.create(S); S0.pl = pl; S0.st = S.st;
-  await miniIntro(M, pl, pl.length === 1 ? 'MINIJUEGO DE PREMIO' : 'DUELO 1 CONTRA 1'); S.st.orbOn = false; $('#fzrc').hidden = true; let res; try { res = await wipe(() => M.run(S0), pl.length === 1 ? '🏆' : '⚔️'); } catch (e) { console.error(e); res = pl.length === 1 ? 0 : [0, 1]; } S.st.orbOn = true; S.miInfo = null; await wipe(() => { S.st.render2 = null; S.st.setScene(S.board); }, '🎲'); return res; };
+  await miniIntro(M, pl, pl.length === 1 ? 'MINIJUEGO DE PREMIO' : 'DUELO 1 CONTRA 1'); S.st.orbOn = false; $('#fzrc').hidden = true; let res; minOn(1, M); try { res = await wipe(() => M.run(S0), pl.length === 1 ? '🏆' : '⚔️'); } catch (e) { console.error(e); res = pl.length === 1 ? 0 : [0, 1]; } minOn(0); S.st.orbOn = true; S.miInfo = null; await wipe(() => { S.st.render2 = null; S.st.setScene(S.board); }, '🎲'); return res; };
 const pickSub = (REG, key) => { if (S.forceSub && REG[S.forceSub]) return REG[S.forceSub]; const ks = Object.keys(REG); S[key] = (S[key] && S[key].length ? S[key] : ks.slice().sort(() => Math.random() - .5)); return REG[S[key].pop()]; };
 const vsSpace = async (i) => { const p = S.pl[i], os = S.pl.map((q, j) => j).filter(j => j !== i); if (!os.length || !G.FZ_DUEL) return;
   await banner('⚔️ <b>¡CASILLA VS!</b><small>Reta a alguien a un duelo</small>', 1300);
@@ -617,7 +642,7 @@ const miniIntro = async (M, pl, tag) => { const S0 = Object.create(S); S0.pl = p
     sfx.event(); const r = await new Promise(res => { $('#go', o).onclick = () => res('go'); $('#pr', o).onclick = () => res('pr'); $$('[data-rd]', o).forEach(b => b.onclick = () => { const k = +b.dataset.rd; ready[k] = !ready[k]; b.classList.toggle('on', ready[k]); b.textContent = ready[k] ? '✅ ¡Listo!' : '¿Listo?'; $('#go', o).disabled = !ready.every(x => x); sfx.beep && sfx.beep(); }); });
     o.remove(); if (r === 'go') return;
     const tagEl = document.createElement('div'); tagEl.className = 'fz-practice'; tagEl.textContent = '🎯 PRÁCTICA'; $('#fzov').appendChild(tagEl); S.st.orbOn = false; $('#fzrc').hidden = true;
-    try { await M.run(S0); } catch (e) { console.error(e); } tagEl.remove(); S.st.render2 = null; S.st.setScene(S.board); S.st.orbOn = true; } };
+    minOn(1, M); try { await M.run(S0); } catch (e) { console.error(e); } minOn(0); tagEl.remove(); S.st.render2 = null; S.st.setScene(S.board); S.st.orbOn = true; } };
 const miniTime = async (pick, M) => { const ks = Object.keys(MINI).filter(k => k !== pick).sort(() => Math.random() - .5).slice(0, 7).concat(pick).sort(() => Math.random() - .5), n = ks.length, at = ks.indexOf(pick), seg = 360 / n;
   const cols = ['#ff6b8a', '#ffd45a', '#5ed3ff', '#7ee08a', '#c39bff', '#ffa45a', '#ff8ad8', '#8ab4ff'];
   const o = ovl(`<div class="fz-mtime"><div class="fz-mt1">¡HORA DEL<br>MINIJUEGO!</div><div class="fz-wheel"><div class="fz-wh" style="background:conic-gradient(${ks.map((k, j) => `${cols[j % 8]} ${j * seg}deg ${(j + 1) * seg}deg`).join(',')})">${ks.map((k, j) => `<span style="transform:rotate(${j * seg + seg / 2}deg) translateY(-118px) rotate(${-(j * seg + seg / 2)}deg)"><b>${MINI[k].e}</b><i>${esc(MINI[k].n)}</i></span>`).join('')}</div><em>▼</em></div></div>`, 'fz-mtov');
@@ -628,28 +653,40 @@ const miniTime = async (pick, M) => { const ks = Object.keys(MINI).filter(k => k
 const miniRound = async () => {
   if (!S.bag || !S.bag.length) { S.bag = Object.keys(MINI).filter(k => k !== S.lastMini).sort(() => Math.random() - .5); } const k = S.forceMini || S.bag.pop(), M = MINI[k]; S.lastMini = k;
   await miniTime(k, M); await miniIntro(M, S.pl, 'MINIJUEGO');
-  S.st.orbOn = false; $('#fzrc').hidden = true; const order = (await wipe(() => M.run(S), '🎮')) || S.pl.map((p, i) => i); S.st.orbOn = true; S.miInfo = null; const pts = [10, 6, 3, 1];
+  S.st.orbOn = false; $('#fzrc').hidden = true; minOn(1, M); let order; try { order = (await wipe(() => M.run(S), '🎮')) || S.pl.map((p, i) => i); } finally { minOn(0); } S.st.orbOn = true; S.miInfo = null; const pts = [10, 6, 3, 1];
   const res = ovl(`<div class="modal center fz-mi"><h2>🏁 Resultados</h2>${order.map((i, k) => `<div class="fz-rk" style="--c:${COLS[i]}"><em>${k + 1}°</em><img src="${img(S.pl[i].c)}" alt=""><b>${esc(S.pl[i].name)}</b><span>+${(pts[k] || 0) * (S.fin5 && S.fin5.dbl ? 2 : 1)} 🎉</span></div>`).join('')}<button class="btn wide" id="ok">Seguir</button></div>`);
   sfx.fan(); const mul = S.fin5 && S.fin5.dbl ? 2 : 1; order.forEach((i, k) => { const g = (pts[k] || 0) * mul; S.pl[i].f += g; S.pl[i].sx.miniF += g; if (k === 0) { S.pl[i].sx.mini1++; act(S.pl[i].obj, 'jump', 2.4); } if (k === order.length - 1) S.pl[i].sx.miniL++; }); hud();
   await new Promise(r => $('#ok', res).onclick = r); res.remove();
   await wipe(() => { S.st.render2 = null; S.st.setScene(S.board); focus(0, 18, 22); }, '🎲');
 };
+// mantener apretado un botón o una imagen no abre el menú del sistema (guardar imagen, compartir, seleccionar)
+['contextmenu', 'selectstart', 'dragstart'].forEach(ev => document.addEventListener(ev, (e) => { if (e.target && e.target.closest && e.target.closest('.fz,.fzc') && !e.target.closest('input,textarea')) e.preventDefault(); }, true));
 // controles en pantalla para varios jugadores en un mismo aparato
 const CORNERS = (n) => [['l', 'b'], ['r', 'b'], ['l', 't'], ['r', 't']].slice(0, n);
 const pads = (players, kind, onInput) => {
-  const box = document.createElement('div'); box.className = 'fz-pads'; const hs = players.map((p, i) => i).filter(i => players[i].kind === 'human'); const cs = CORNERS(hs.length);
+  const box = document.createElement('div'); box.className = 'fz-pads'; const hs = players.map((p, i) => i).filter(i => players[i].kind === 'human'); const cs = CORNERS(hs.length); const sticks = [], wl = [];
   hs.forEach((i, k) => { const [x, y] = cs[k]; const el = document.createElement('div'); el.className = `fz-pad ${kind} ${x} ${y}`; el.style.setProperty('--c', COLS[i]);
     el.innerHTML = kind === 'stick' ? `<div class="knob"><img src="${img(players[i].c)}" alt=""></div>` : `<b>¡TOCA!</b><img src="${img(players[i].c)}" alt="">`; box.appendChild(el);
-    if (kind === 'stick') { let id = null, c0 = null; const R = 46; const knob = $('.knob', el);
-      el.addEventListener('pointerdown', (e) => { id = e.pointerId; try { el.setPointerCapture(id); } catch (_) { } const r = el.getBoundingClientRect(); c0 = [r.left + r.width / 2, r.top + r.height / 2]; mv(e); });
-      const mv = (e) => { if (e.pointerId !== id) return; let dx = e.clientX - c0[0], dy = e.clientY - c0[1]; const l = Math.hypot(dx, dy); if (l > R) { dx *= R / l; dy *= R / l; } knob.style.transform = `translate(${dx}px,${dy}px)`; onInput(i, dx / R, dy / R); };
-      el.addEventListener('pointermove', mv); const up = (e) => { if (e.pointerId !== id) return; id = null; knob.style.transform = ''; onInput(i, 0, 0); }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    if (kind === 'stick') { let id = null, c0 = null; const R = 48, DZ = .12; const knob = $('.knob', el); const tgt = [0, 0], cur = [0, 0]; sticks.push({ i, tgt, cur });
+      const down = (e) => { if (id != null && id !== e.pointerId) return; e.preventDefault(); id = e.pointerId; try { el.setPointerCapture(id); } catch (_) { } const r = el.getBoundingClientRect(); c0 = [r.left + r.width / 2, r.top + r.height / 2]; knob.classList.add('on'); el.classList.add('on'); mv(e); };
+      // zona muerta pequeña y respuesta suave: un toque leve camina, hasta el borde corre
+      const mv = (e) => { if (e.pointerId !== id || !c0) return; let dx = e.clientX - c0[0], dy = e.clientY - c0[1]; const l = Math.hypot(dx, dy); if (l > R) { dx *= R / l; dy *= R / l; } knob.style.transform = `translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px)`;
+        const m = Math.min(1, l / R), k = m < DZ ? 0 : Math.pow((m - DZ) / (1 - DZ), 1.3) / (m || 1); tgt[0] = dx / R * k; tgt[1] = dy / R * k; };
+      const up = (e) => { if (e.pointerId !== id) return; id = null; c0 = null; knob.classList.remove('on'); el.classList.remove('on'); knob.style.transform = ''; tgt[0] = tgt[1] = 0; };
+      el.addEventListener('pointerdown', down); el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
+      // si el dedo se sale del círculo y el aparato no respeta la captura, se sigue escuchando en la ventana
+      addEventListener('pointermove', mv); addEventListener('pointerup', up); wl.push(mv, up);
     } else el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); onInput(i); });
   });
   // teclado para pruebas en computadora: flechas = jugador 1, WASD = jugador 2; espacio/enter = tocar
-  const keys = {}; const kd = (e) => { keys[e.key] = e.type === 'keydown'; if (kind === 'tap' && e.type === 'keydown' && !e.repeat) { if (e.key === ' ' && hs[0] != null) onInput(hs[0]); if (e.key === 'Enter' && hs[1] != null) onInput(hs[1]); } if (kind === 'stick') { const ax = (a, b) => (keys[b] ? 1 : 0) - (keys[a] ? 1 : 0); if (hs[0] != null) onInput(hs[0], ax('ArrowLeft', 'ArrowRight'), ax('ArrowUp', 'ArrowDown')); if (hs[1] != null) onInput(hs[1], ax('a', 'd'), ax('w', 's')); } };
+  const keys = {}; const kd = (e) => { keys[e.key] = e.type === 'keydown'; if (kind === 'tap' && e.type === 'keydown' && !e.repeat) { if (e.key === ' ' && hs[0] != null) onInput(hs[0]); if (e.key === 'Enter' && hs[1] != null) onInput(hs[1]); } if (kind === 'stick') { const ax = (a, b) => (keys[b] ? 1 : 0) - (keys[a] ? 1 : 0); const kb = (k, x, y) => { const s = sticks[k]; if (!s) return; const l = Math.hypot(x, y) || 1; s.tgt[0] = x / l; s.tgt[1] = y / l; }; kb(0, ax('ArrowLeft', 'ArrowRight'), ax('ArrowUp', 'ArrowDown')); kb(1, ax('a', 'd'), ax('w', 's')); } };
   addEventListener('keydown', kd); addEventListener('keyup', kd);
-  $('#fzov').appendChild(box); return () => { box.remove(); removeEventListener('keydown', kd); removeEventListener('keyup', kd); };
+  // la palanca se entrega cada cuadro ya suavizada (sin saltos aunque el dedo o la red vayan a tirones)
+  let raf = 0, lt = 0; const tick = (t) => { raf = requestAnimationFrame(tick); const dt = Math.min(.05, lt ? (t - lt) / 1000 : .016); lt = t;
+    sticks.forEach(s => { const a = 1 - Math.exp(-dt * (s.tgt[0] || s.tgt[1] ? 22 : 30)); const nx = s.cur[0] + (s.tgt[0] - s.cur[0]) * a, ny = s.cur[1] + (s.tgt[1] - s.cur[1]) * a; const z = Math.abs(nx) < .01 && Math.abs(ny) < .01 && !s.tgt[0] && !s.tgt[1];
+      if (z && !s.cur[0] && !s.cur[1]) return; s.cur[0] = z ? 0 : nx; s.cur[1] = z ? 0 : ny; onInput(s.i, s.cur[0], s.cur[1]); }); };
+  if (sticks.length) raf = requestAnimationFrame(tick);
+  $('#fzov').appendChild(box); return () => { cancelAnimationFrame(raf); box.remove(); removeEventListener('keydown', kd); removeEventListener('keyup', kd); removeEventListener('pointermove', wl[0]); for (let k = 0; k < wl.length; k += 2) { removeEventListener('pointermove', wl[k]); removeEventListener('pointerup', wl[k + 1]); } };
 };
 const countdown = async () => { for (const t of ['3', '2', '1']) { sfx.beep(); await banner(`<b class="big">${t}</b>`, 520, 'cd'); } sfx.go(); banner('<b class="big">¡YA!</b>', 600, 'cd'); };
 
@@ -680,7 +717,7 @@ MINI.bola = { n: 'Bola Loca', e: '🔵', d: 'Todos van montados en una pelota so
           p.v.x += ax * dt; p.v.z += az * dt; p.v.multiplyScalar(Math.pow(.35, dt));
           const pos = p.g.position, px = pos.x, pz = pos.z; const c = Math.cos(w * dt * .8), s2 = Math.sin(w * dt * .8); pos.x = px * c + pz * s2; pos.z = -px * s2 + pz * c; // la plataforma te arrastra
           pos.x += p.v.x * dt; pos.z += p.v.z * dt; p.ball.rotation.x += p.v.z * dt / .75; p.ball.rotation.z -= p.v.x * dt / .75;
-          if (Math.hypot(p.v.x, p.v.z) > .3) p.mon.rotation.y = Math.atan2(p.v.x, p.v.z); p.mon.userData.lean = -Math.min(.3, Math.hypot(p.v.x, p.v.z) * .05);
+          if (Math.hypot(p.v.x, p.v.z) > .3) turnTo(p.mon, Math.atan2(p.v.x, p.v.z), dt); p.mon.userData.lean = -Math.min(.3, Math.hypot(p.v.x, p.v.z) * .05);
           if (Math.hypot(pos.x, pos.z) > R + .3) { p.alive = false; p.vy = 2; done.push(i); sfx.fall(); st.burst(pos.clone(), [COLS[i], '#fff'], 20, { spd: 4 }); } });
         for (let a = 0; a < P.length; a++) for (let b = a + 1; b < P.length; b++) { const A = P[a], B = P[b]; if (!A.alive || !B.alive) continue; const d = A.g.position.clone().sub(B.g.position); d.y = 0; const l = d.length();
           if (l < 1.5 && l > 0) { d.divideScalar(l); const rv = A.v.clone().sub(B.v).dot(d); if (rv < 0) { const j = -rv * 1.6; A.v.addScaledVector(d, j * .5 + 1.2); B.v.addScaledVector(d, -j * .5 - 1.2); sfx.bump(); A.mon.userData.hitK = B.mon.userData.hitK = .8; st.burst(A.g.position.clone().addScaledVector(d, -.75).setY(1), '#fff', 10, { spd: 3, size: .3, life: 300 }); }
@@ -890,6 +927,6 @@ const fiestaMain = async (P, how) => {
   act0 = 0; charScreen(); wipe(null, '🎉');
   if (how === 'host' && G.FZ_NET) G.FZ_NET.menu(Object.assign(net, { autoOpen: true }));
 };
-G.FZK = { img, PJ, act, T, AR, $, $$, esc, sleep, rnd, ri, ease, eOut, eBack, COLS, ovl, tone, sfx, ac, makeMon, canvasTex, emojiSprite, glowTex, pads, countdown, banner, human: (i) => S.pl[i].kind === 'human' };
-G._fz = () => S; G._fzAsk = ask; G._fzImg = img; G._fzCOLS = COLS; G._fzA = () => ({ S, banner, hopTo, teleport, addF, focus, placeAll, act, sleep, ask, human, hud, sfx, tileY }); G._fzSeal = (i) => sealCine(i); G._fzOpen = open; G._fzMini = MINI;
+G.FZK = { img, PJ, act, turnTo, T, AR, $, $$, esc, sleep, rnd, ri, ease, eOut, eBack, COLS, ovl, tone, sfx, ac, makeMon, canvasTex, emojiSprite, glowTex, pads, countdown, banner, human: (i) => S.pl[i].kind === 'human' };
+G._fz = () => S; G._fzMinOn = (on, M) => minOn(on, M); G._fzAsk = ask; G._fzImg = img; G._fzCOLS = COLS; G._fzA = () => ({ S, banner, hopTo, teleport, addF, focus, placeAll, act, sleep, ask, human, hud, sfx, tileY }); G._fzSeal = (i) => sealCine(i); G._fzOpen = open; G._fzMini = MINI;
 })();

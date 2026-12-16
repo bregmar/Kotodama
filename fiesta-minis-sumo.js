@@ -94,15 +94,16 @@ const pads = (players, onStick, onPush) => {
   hs.forEach((i, k) => { const [x, y] = cs[k]; const el = document.createElement('div'); el.className = `fz-spad ${x} ${y}`; el.style.setProperty('--c', C.COLS[i]);
     el.innerHTML = `<div class="fz-pad stick"><div class="knob"><img src="${C.img(players[i].c)}" alt=""></div></div><button class="fz-spush"><b>💥</b><small>¡Empuja!</small></button>`; box.appendChild(el);
     const st = $('.stick', el), knob = $('.knob', el); let id = null, c0 = null; const RR = 46;
-    st.addEventListener('pointerdown', (e) => { id = e.pointerId; try { st.setPointerCapture(id); } catch (_) { } const r = st.getBoundingClientRect(); c0 = [r.left + r.width / 2, r.top + r.height / 2]; mv(e); });
-    const mv = (e) => { if (e.pointerId !== id) return; let dx = e.clientX - c0[0], dy = e.clientY - c0[1]; const l = Math.hypot(dx, dy); if (l > RR) { dx *= RR / l; dy *= RR / l; } knob.style.transform = `translate(${dx}px,${dy}px)`; onStick(i, dx / RR, dy / RR); };
-    st.addEventListener('pointermove', mv); const up = (e) => { if (e.pointerId !== id) return; id = null; knob.style.transform = ''; onStick(i, 0, 0); }; st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
+    st.addEventListener('pointerdown', (e) => { if (id != null && id !== e.pointerId) return; e.preventDefault(); id = e.pointerId; try { st.setPointerCapture(id); } catch (_) { } const r = st.getBoundingClientRect(); c0 = [r.left + r.width / 2, r.top + r.height / 2]; knob.classList.add('on'); st.classList.add('on'); mv(e); });
+    const mv = (e) => { if (e.pointerId !== id || !c0) return; let dx = e.clientX - c0[0], dy = e.clientY - c0[1]; const l = Math.hypot(dx, dy); if (l > RR) { dx *= RR / l; dy *= RR / l; } knob.style.transform = `translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px)`; const m = Math.min(1, l / RR), k = m < .1 ? 0 : (m - .1) / .9 / (m || 1); onStick(i, dx / RR * k, dy / RR * k); };
+    const up = (e) => { if (e.pointerId !== id) return; id = null; c0 = null; knob.classList.remove('on'); st.classList.remove('on'); knob.style.transform = ''; onStick(i, 0, 0); };
+    st.addEventListener('pointermove', mv); st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up); st.addEventListener('lostpointercapture', up); addEventListener('pointermove', mv); addEventListener('pointerup', up); box._wl = (box._wl || []).concat([mv, up]);
     const b = $('.fz-spush', el); btns[i] = b; b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); onPush(i); }); });
   // teclado para probar en computadora: flechas + espacio (jugador 1), WASD + Enter (jugador 2)
   const keys = {}; const kd = (e) => { keys[e.key] = e.type === 'keydown'; if (e.type === 'keydown' && !e.repeat) { if (e.key === ' ' && hs[0] != null) onPush(hs[0]); if (e.key === 'Enter' && hs[1] != null) onPush(hs[1]); }
     const ax = (a, b) => (keys[b] ? 1 : 0) - (keys[a] ? 1 : 0); if (hs[0] != null) onStick(hs[0], ax('ArrowLeft', 'ArrowRight'), ax('ArrowUp', 'ArrowDown')); if (hs[1] != null) onStick(hs[1], ax('a', 'd'), ax('w', 's')); };
   addEventListener('keydown', kd); addEventListener('keyup', kd); document.getElementById('fzov').appendChild(box);
-  return { cd: (i, k) => { const b = btns[i]; if (b) { b.style.setProperty('--cd', Math.round(k * 360) + 'deg'); b.classList.toggle('wait', k < 1); } }, off: () => { box.remove(); removeEventListener('keydown', kd); removeEventListener('keyup', kd); } };
+  return { cd: (i, k) => { const b = btns[i]; if (b) { b.style.setProperty('--cd', Math.round(k * 360) + 'deg'); b.classList.toggle('wait', k < 1); } }, off: () => { box.remove(); removeEventListener('keydown', kd); removeEventListener('keyup', kd); const w = box._wl || []; for (let k = 0; k < w.length; k += 2) { removeEventListener('pointermove', w[k]); removeEventListener('pointerup', w[k + 1]); } } };
 };
 
 // sal que vuela de la mano al ring (shio-maki)
@@ -113,7 +114,7 @@ const throwSalt = (st, from, to) => { const TH = T(); for (let k = 0; k < 34; k+
 const dust = (st, at, n = 14, s = 1) => st.burst(at.clone().setY(TOP + .1), ['#e6cd98', '#fff3d6', '#c9a46a'], n, { spd: 2.6 * s, size: .5 * s, g: 3, up: .5, life: 650 });
 
 // ===================== ¡Hakkeyoi! Gran Sumo =====================
-MINI.sumo = { n: '¡Hakkeyoi! Gran Sumo', e: '🤼', d: 'Combates de sumo en un dohyō de verdad. Muévete con la palanca y toca 💥 para una embestida. Saca a los demás del círculo de paja; cerca del borde, empuja hacia el centro para aguantar en el tawara. 3 combates: ¡el que gane más será Yokozuna!', how: () => '🕹️ Muévete · 💥 Embiste',
+MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '🤼', d: 'Combates de sumo en un dohyō de verdad. Muévete con la palanca y toca 💥 para una embestida. Saca a los demás del círculo de paja; cerca del borde, empuja hacia el centro para aguantar en el tawara. 3 combates: ¡el que gane más será Yokozuna!', how: () => '🕹️ Muévete · 💥 Embiste',
   run: async (S0) => {
     const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#2a1a3a', '#6a4a5a', '#d9a86a'); st.setScene(sc); const n = S0.pl.length, A2 = S2();
     sc.fog = new TH.Fog(0x4a3040, 26, 70); const hall = buildHall(sc, st);
