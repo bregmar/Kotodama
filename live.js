@@ -5,10 +5,21 @@
   const L = K.live = {};
   const PFX = 'kotodama-sala-';
   const loadPeer = () => window.Peer ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'vendor/peerjs.min.js'; s.onload = res; s.onerror = () => rej({ code: 'nolib' }); document.head.appendChild(s); });
+  // relevo gratuito sin cuenta (Open Relay de Metered, clave compartida pública): sirve cuando los aparatos
+  // no logran verse directo (iPhone/iPad en el mismo wifi a veces no se encuentran)
+  const openRelay = async () => {
+    const user = (Math.floor(Date.now() / 1000) + 24 * 3600) + ':kotodama';
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode('openrelayprojectsecret'), { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
+    const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(user));
+    const credential = btoa(String.fromCharCode(...new Uint8Array(sig)));
+    const h = 'staticauth.openrelay.metered.ca';
+    return { urls: ['turn:' + h + ':80', 'turn:' + h + ':80?transport=tcp', 'turn:' + h + ':443', 'turns:' + h + ':443?transport=tcp'], username: user, credential };
+  };
   const iceServers = async () => {
     const st = K.state.settings || {}, list = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.relay.metered.ca:80' }];
     if (st.turnUser && st.turnPass) { const c = { username: st.turnUser, credential: st.turnPass };
       list.push(Object.assign({ urls: 'turn:global.relay.metered.ca:80' }, c), Object.assign({ urls: 'turn:global.relay.metered.ca:80?transport=tcp' }, c), Object.assign({ urls: 'turn:global.relay.metered.ca:443' }, c), Object.assign({ urls: 'turns:global.relay.metered.ca:443?transport=tcp' }, c)); }
+    else { try { list.push(await openRelay()); } catch (e) { } }
     return list;
   };
   L.relayReady = () => { const st = K.state.settings || {}; return !!(st.turnUser && st.turnPass); };
@@ -75,7 +86,7 @@
       peer.on('error', (e) => fail(e && e.type === 'peer-unavailable' ? 'nosala' : (e && e.type) || 'red'));
     });
   };
-  L.errText = (e) => ({ nosala: 'No aparece una sala con ese código. Revisa las letras. Si quien la creó salió de la app, que vuelva a abrirla o cree otra.', timeout: 'No se pudo conectar. Si están en redes distintas, configura el relevo en Panel de padres.', conn: 'Se cortó la conexión.', nolib: 'No se pudo cargar la conexión en vivo. Revisa el internet.', network: 'Sin internet o red bloqueada.', 'server-error': 'El servidor de salas no responde. Intenta en un momento.' })[e && e.code] || 'No se pudo conectar. Intenta otra vez.';
+  L.errText = (e) => ({ nosala: 'No aparece una sala con ese código. Revisa las letras. Si quien la creó salió de la app, que vuelva a abrirla o cree otra.', timeout: 'No se pudo conectar. Si están en redes distintas, configura el relevo en Panel de padres.', conn: 'Los aparatos no lograron conectarse entre sí. Toquen Entrar otra vez; si sigue, revisen que todos tengan internet.', nolib: 'No se pudo cargar la conexión en vivo. Revisa el internet.', network: 'Sin internet o red bloqueada.', 'server-error': 'El servidor de salas no responde. Intenta en un momento.' })[e && e.code] || 'No se pudo conectar. Intenta otra vez.';
   // números al azar iguales en los dos aparatos (misma semilla)
   L.rng = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
