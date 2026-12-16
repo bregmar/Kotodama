@@ -281,7 +281,7 @@ const ginkakuji = () => { const g = graph(); SEED = 53;
 
 G.FZ_SCENE.ginkakuji = {
   ground: buildGround,
-  tide: (S, low) => { const wm = S.waters && S.waters[0]; if (!wm) return; const y0 = wm.position.y, y1 = low ? TIDE.low : TIDE.high; S.st.tween(1600, (k) => { wm.position.y = lerp(y0, y1, k); });
+  tide: (S, low) => { const wm = S.waters && S.waters[0]; if (!wm) return; const y0 = wm.position.y, y1 = low ? TIDE.low : TIDE.high; S.st.tween(1600, (k) => { wm.position.y = lerp(y0, y1, k); if (S.lily) S.lily.position.y = wm.position.y; });
     S.nodes.forEach((n, i) => { if (n.sea && S.tiles[i]) S.tiles[i].g.visible = true; }); if (S.gates) S.gates.forEach(gt => S.st.tween(1200, (k) => { gt.rotation.y = lerp(gt.rotation.y, low ? gt.userData.open : 0, k); })); },
   decor: (st, S, B) => { const TH = T(), s = st.s, w = W[B.id]; SEED = 501;
     // pabellón plateado (Kannon-den) al fondo, con su reflejo
@@ -299,7 +299,7 @@ G.FZ_SCENE.ginkakuji = {
     // rocas del estanque y de la cascada
     for (let k = 0; k < 44; k++) { const a = k / 44 * 6.28, r = bR(w.ponds[0].b, a), b = w.ponds[0].b; const x = b.cx + Math.cos(a) * b.rx * r * 1.03, z = b.cz + Math.sin(a) * b.rz * r * 1.03; if (clear(w, S.nodes, x, z, 1.5, 1.2) || sr() < .4) rocks(R, x, H(w, x, z) - .15, z, sR(.5, .9), 0x8a8f8c); }
     [[8.8, -8.4], [7.4, -6.6], [11.6, -10.4], [6, -4.4]].forEach(([x, z]) => rocks(R, x, H(w, x, z), z, 1.2, 0x76746c));
-    lilies(R, -6, 0, 5, TIDE.high, 8); s.add(R.mesh());
+    s.add(R.mesh()); const LM = Merge(); lilies(LM, -6, 0, 5, 0, 8); S.lily = LM.mesh({ cast: false }); S.lily.position.y = TIDE.high; s.add(S.lily);
     koi(st, -3, -2, 6.5, TIDE.low + .1, 6);
     // árboles: pinos podados, arces, camelias, bambú y cedros del monte
     scatter(st, S, w, () => niwaki(sR(.9, 1.3)), 12, [-24, 24, -18, 18], { tr: 6, test: (x, z) => bD(w.sand, x, z) < -1.5 });
@@ -370,7 +370,7 @@ G.FZ_SCENE.yasaka = {
     const tg = S.templeObj; tg.scale.setScalar(.62); placeTemple(S, w, w.lion[0], w.lion[1], 0, w.lv[3] - .05); tg.children.forEach(c => { if (c.scale && c !== tg.children[0]) c.visible = false; });
     const R = Merge();
     // túnel de torii sobre la gran escalinata
-    const N = S.nodes; const bt = w.torii; for (let k = 0; k < bt.length; k++) { const a = N[bt[k]], b2 = N[a.nx[0]]; for (let q = .25; q < 1; q += .25) { const x = lerp(a.x, b2.x, q), z = lerp(a.z, b2.z, q), y = lerp(a.y, b2.y, q); const t = P().torii(.62, 0xe8402a); t.position.set(x, y, z); t.rotation.y = Math.atan2(b2.x - a.x, b2.z - a.z); s.add(t); } }
+    const N = S.nodes; const bt = w.torii; for (let k = 0; k < bt.length; k++) { const a = N[bt[k]], b2 = N[a.nx[0]]; const Le = Math.hypot(b2.x - a.x, b2.z - a.z); for (let d = 1.3; d < Le - 1.25; d += .85) { const q = d / Le, x = lerp(a.x, b2.x, q), z = lerp(a.z, b2.z, q), y = lerp(a.y, b2.y, q); const t = P().torii(.82, 0xe8402a); t.position.set(x, y, z); t.rotation.y = Math.atan2(b2.x - a.x, b2.z - a.z); s.add(t); } }
     // linternas rojas colgadas a lo largo del camino
     N.forEach((n, i) => { if (i % 3 || n.k === 'shrine') return; const l = chochin2(1); const m = N[n.nx[0]]; const dx = m.x - n.x, dz = m.z - n.z, Lh = Math.hypot(dx, dz) || 1; l.position.set(n.x - dz / Lh * 1.5, n.y + 1.9, n.z + dx / Lh * 1.5); s.add(l); const pole = new TH.Mesh(new TH.CylinderGeometry(.05, .05, 2.2, 5), MS(0x3a2a1a)); pole.position.set(l.position.x, n.y + 1.1, l.position.z); s.add(pole); const ph = i; st.upd.push((t) => { l.rotation.z = Math.sin(t * 1.6 + ph) * .08; }); });
     // rocas, pasto, arbustos
