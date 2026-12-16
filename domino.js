@@ -198,7 +198,8 @@
   const run = async () => { if (S.busy) return; S.busy = true;
     while (S.q.length && !S.dead) { const a = S.q.shift(); if (a.t === 'deal' && S.waitDeal) { S.waitDeal(); S.waitDeal = null; } clearTimeout(S.autoNext); const evs = step(S.st, a); await animate(evs); }
     S.busy = false; if (!S.dead) prompt(); };
-  const push = (a) => { S.q.push(a); run(); };
+  // en vivo la nueva mano llega mientras el resumen sigue en pantalla (la cola espera ese resumen): se cierra aquí
+  const push = (a) => { S.q.push(a); if (a.t === 'deal' && S.waitDeal) { const w = S.waitDeal; S.waitDeal = null; w(); } run(); };
   const boss = () => S.mode === 'local' || S.host;
   const act = (a) => { if (S.mode === 'local') return push(a); if (S.host) { S.peers.forEach(p => p.send({ t: 'do', a })); push(a); } else S.link.send({ t: 'want', a }); };
   const prompt = () => {
