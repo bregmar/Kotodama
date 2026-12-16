@@ -89,7 +89,8 @@
     // palancas y botones de minijuegos (cada control tiene la imagen de su personaje o su color)
     $$('#fzov .fz-pads > *').forEach(el => { if (!visible(el)) return; if (hasImg(el, src) || (!$('img', el) && (el.style.getPropertyValue('--c') || '').trim() === col)) out.push(el); });
     // listo para el minijuego
-    $$('.fz-mi .fz-ctl > div').forEach(el => { if (hasImg(el, src) && $('[data-rd]', el)) out.push(el); });
+    $$('.fz-mi .fz-ctl > div').forEach(el => { if (!hasImg(el, src) || !$('[data-rd]', el)) return; const mi = el.closest('.fz-mi'), d = document.createElement('div'); d.className = 'fzc-intro';
+      d.innerHTML = [...mi.children].filter(x => /^(SMALL|H2|P)$/.test(x.tagName) && !x.classList.contains('muted')).map(x => x.outerHTML).join(''); out.push(d, el); });
     if (s.who === i) {
       $$('#fzov .fzp-box').forEach(el => visible(el) && out.push(el));
       $$('#fzov .fz-rollbox, #fzov .fz-peekbk').forEach(el => !el.hidden && out.push(el));
@@ -99,7 +100,8 @@
   const clean = (el) => { const c = el.cloneNode(true); c.removeAttribute('id'); $$('[id]', c).forEach(x => { x.dataset.hid = x.id; x.removeAttribute('id'); }); $$('canvas', c).forEach(x => x.remove()); return c.outerHTML; };
   const mirror = () => { const s = S(); if (!s) { if (inGame) N.end(null); return; }
     s.pl.forEach((p, i) => { if (!p.dev || !links[p.dev]) return; const els = view(i); roots[p.dev] = els; const html = els.map(clean), key = html.join('\u0001') + '|' + (s.who === i ? 1 : 0);
-      if (sent[p.dev] === key) return; sent[p.dev] = key; links[p.dev].send({ t: 'view', parts: html, mine: s.who === i }); }); };
+      const info = s.miInfo && s.miInfo.how[i] ? { t: s.miInfo.t, how: s.miInfo.how[i] } : null, k2 = key + (info ? info.t : '');
+      if (sent[p.dev] === k2) return; sent[p.dev] = k2; links[p.dev].send({ t: 'view', parts: html, mine: s.who === i, info }); }); };
   // toques que llegan del control: se repiten sobre el mismo botón de la pantalla central
   const ptr = (dev, m) => { const rs = roots[dev]; if (window.KOTO_PEER) (N._log = N._log || []).push([m.ty, JSON.stringify(m.path), rs ? rs.length : -1, rs && rs[m.path[0]] ? rs[m.path[0]].className + (document.body.contains(rs[m.path[0]]) ? '' : ' (fuera)') : 'none'].join(' ')); if (!rs) return; let el = rs[m.path[0]]; if (!el || !document.body.contains(el)) return;
     for (const k of m.path.slice(1)) { const nx = el.children[k]; if (!nx) break; el = nx; }
@@ -119,17 +121,18 @@
   const ctl = (P, cd, link, m0) => {
     document.body.classList.add('pz-on');
     let ov = $('#fzctl'); if (!ov) { ov = document.createElement('div'); ov.id = 'fzctl'; ov.className = 'fzc'; document.body.appendChild(ov);
-      ov.innerHTML = `<div class="fzc-top"><button class="pz-x" id="fzcx">✕</button><b>🎉 Fiesta · sala ${esc(cd)}</b><span class="fzc-me" id="fzcme">${m0.i + 1}P</span></div>
+      ov.innerHTML = `<div class="fzc-top"><button class="pz-x" id="fzcx">✕</button><b>🎉 Fiesta · sala ${esc(cd)}</b><button class="fzc-tvb" id="fzctvb"></button><span class="fzc-me" id="fzcme">${m0.i + 1}P</span></div>
         <div class="fzc-hud" id="fzchud"></div><div class="fzc-msg" id="fzcmsg">${m0.game ? '📡 ¡De vuelta en la fiesta!' : `Estás dentro como <b>${m0.i + 1}P</b>. Elige tu personaje aquí abajo y toca «¡Listo!».`}</div>
-        <div class="fzc-tvw" id="fzctvw" hidden><video id="fzctv" muted playsinline autoplay></video></div><button class="fzc-tvb" id="fzctvb">📺 Ver el tablero aquí</button>
-        <div class="fzc-view" id="fzcv"></div><div class="fzc-idle" id="fzcidle">👀 Mira la pantalla grande</div>`; }
+        <div class="fzc-tvw" id="fzctvw" hidden><video id="fzctv" muted playsinline autoplay></video><span class="fzc-tvh">⤢</span></div>
+        <div class="fzc-info" id="fzcinfo" hidden></div><div class="fzc-view" id="fzcv"></div><div class="fzc-idle" id="fzcidle">👀 Mira la pantalla grande</div>`; }
     if (C && C.link && C.link !== link) { C.link.onclose = null; try { C.link.close(); } catch (e) { } }
     C = Object.assign(C || { P, cd, down: null, pend: null }, { link });
     $('#fzcx').onclick = () => { if (!window.confirm('¿Salir de la fiesta?')) return; quitCtl(); };
     // video del tablero: llega como llamada de la pantalla central
     const pr = link.conn && link.conn.provider; if (pr && !pr._fzTv) { pr._fzTv = 1; pr.on('call', (c) => { c.answer(); c.on('stream', (st) => { const v = $('#fzctv'); if (!v) return; v.srcObject = st; v.play().catch(() => { }); $('#fzctvw').hidden = !C || !C.tv; }); }); }
     if (C.tv == null) { try { C.tv = localStorage.kFzTv !== '0'; } catch (e) { C.tv = true; } }
-    const tvBtn = () => { const b = $('#fzctvb'); b.textContent = C.tv ? '🙈 Ocultar el tablero' : '📺 Ver el tablero aquí'; $('#fzctvw').hidden = !C.tv || !($('#fzctv').srcObject); ov.classList.toggle('tv', !!C.tv); $('#fzcidle').textContent = C.tv ? '👆 Aquí salen tus botones cuando te toque' : '👀 Mira la pantalla grande'; };
+    $('#fzctvw').onclick = () => { ov.classList.toggle('big'); };
+    const tvBtn = () => { const b = $('#fzctvb'); b.textContent = C.tv ? '🙈 Tablero' : '📺 Tablero'; $('#fzctvw').hidden = !C.tv || !($('#fzctv').srcObject); ov.classList.toggle('tv', !!C.tv); $('#fzcidle').textContent = C.tv ? '👆 Aquí salen tus botones cuando te toque' : '👀 Mira la pantalla grande'; };
     $('#fzctvb').onclick = () => { C.tv = !C.tv; try { localStorage.kFzTv = C.tv ? '1' : '0'; } catch (e) { } tvBtn(); C.link.send({ t: 'tv', on: C.tv }); };
     tvBtn(); link.send({ t: 'tv', on: C.tv });
     link.on((m) => {
@@ -146,12 +149,13 @@
   const hudC = (m) => { const me = K.live.dev(), h = $('#fzchud'); if (!h) return; const mi = m.pl.findIndex(p => p.dev === me);
     if (mi >= 0) { const b = $('#fzcme'); b.innerHTML = `<img src="${esc(m.pl[mi].img)}" alt=""> ${esc(m.pl[mi].n)}`; b.style.setProperty('--c', m.pl[mi].c); }
     h.innerHTML = `<small>Ronda ${Math.min(m.round, m.rounds)}/${m.rounds}</small>` + m.pl.map((p, i) => `<div class="${i === m.cur ? 'on' : ''} ${i === mi ? 'me' : ''}" style="--c:${p.c}"><img src="${esc(p.img)}" alt=""><b>${esc(p.n)}</b><span>⛩️${p.lan} · 🎉${p.f}${p.it.length ? ' · ' + p.it.join('') : ''}</span></div>`).join(''); };
-  const chars = (m) => { const v = $('#fzcv'); if (!v || C.inView) return; C.chars = true; $('#fzcidle').hidden = true;
+  const chars = (m) => { const v = $('#fzcv'); if (!v || C.inView) return; C.chars = true; $('#fzcidle').hidden = true; $('#fzctl').classList.add('act');
     v.innerHTML = `<div class="fzc-pick"><h3>${m.ready ? '✔ ¡Listo! Esperando a los demás…' : '🎭 Elige tu personaje'}</h3><div class="fzc-cards">${m.list.map(x => `<button class="fzc-card ${x.u === m.mine ? 'on' : ''} ${x.no ? 'no' : ''}" data-u="${esc(x.u)}"><img src="${esc(x.img)}" alt=""><small>${esc(x.n)}</small></button>`).join('')}</div>
       <button class="btn wide ${m.ready ? 'ghost' : ''}" id="fzcrd">${m.ready ? '↩ Cambiar personaje' : `¡Listo con ${esc(m.name)}! ✔`}</button></div>`;
     $$('.fzc-card', v).forEach(b => b.onclick = () => { if (b.classList.contains('no')) { K.toast('Ese personaje ya está ocupado'); return; } $$('.fzc-card', v).forEach(x => x.classList.toggle('on', x === b)); C.link.send({ t: 'pick', u: b.dataset.u }); });
     $('#fzcrd').onclick = () => C.link.send({ t: 'rdy', on: !m.ready }); };
   const render = (m) => { const v = $('#fzcv'); if (!v) return; v.innerHTML = m.parts.map(h => `<div class="fzc-part">${h}</div>`).join(''); v.classList.toggle('mine', !!m.mine);
+    const ov = $('#fzctl'); ov && ov.classList.toggle('act', !!m.parts.length); const inf = $('#fzcinfo'); if (inf) { inf.hidden = !m.info || m.parts.some(h => h.includes('fzc-intro')); if (m.info) inf.innerHTML = `<b>${esc(m.info.t)}</b> ${m.info.how}`; }
     $$('[data-hid]', v).forEach(x => { x.id = 'c-' + x.dataset.hid; }); $('#fzcidle').hidden = !!m.parts.length; if (m.parts.length && navigator.vibrate) try { navigator.vibrate(30); } catch (e) { } };
   // los toques del control se mandan con su posición dentro del botón
   const pathOf = (t) => { const part = t.closest('.fzc-part'); if (!part) return null; const root = part.firstElementChild, path = []; let el = t;
