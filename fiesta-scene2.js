@@ -345,8 +345,13 @@ G.FZ_SCENE.ginkakuji = {
     const R = Merge();
     // mar de arena plateada: bordes de piedra y el cono de la luna (Kōgetsudai)
     for (let k = 0; k < 64; k++) { const a = k / 64 * 6.28, r = bR(w.sand, a); const x = w.sand.cx + Math.cos(a) * w.sand.rx * r, z = w.sand.cz + Math.sin(a) * w.sand.rz * r; if (clear(w, S.nodes, x, z, 1.4, 1)) R.add('box', x, .05, z, .5, .14, .28, pick([0x8f9496, 0xa4a8a9]), -a); }
-    const cone = new TH.Mesh(new TH.CylinderGeometry(1.05, 1.9, 1.7, 28, 4), MS(0xf4f1e8, { roughness: 1 })); cone.position.set(w.moonAt[0], .85, w.moonAt[1]); cone.castShadow = cone.receiveShadow = true; s.add(cone); S.moonCone = cone;
-    for (let k = 0; k < 4; k++) { const rg = new TH.Mesh(new TH.TorusGeometry(1.15 + k * .22, .025, 4, 40), MS(0xdedad0)); rg.rotation.x = Math.PI / 2; rg.position.set(w.moonAt[0], 1.72 - k * .42, w.moonAt[1]); rg.scale.setScalar(1 + k * .22); s.add(rg); }
+    const cone = new TH.Group(); for (let k = 0; k < 7; k++) { const r0 = 1.95 - k * .13, sl = new TH.Mesh(new TH.CylinderGeometry(r0 - .13, r0, .25, 40), MS(k % 2 ? 0xf7f4ea : 0xe9e4d6, { roughness: 1 })); sl.position.y = .125 + k * .25; sl.castShadow = sl.receiveShadow = true; cone.add(sl); }
+    { let best = -1; for (let zz = w.sand.cz - w.sand.rz; zz <= w.sand.cz + w.sand.rz; zz += .3) for (let xx = w.sand.cx - w.sand.rx; xx <= w.sand.cx + w.sand.rx; xx += .3) { if (bD(w.sand, xx, zz) < .6) continue; let d = 9; for (const n of S.nodes) { d = Math.min(d, Math.hypot(n.x - xx, n.z - zz) - .4); for (const bi of n.nx) { const b = S.nodes[bi]; d = Math.min(d, segD(xx, zz, n.x, n.z, b.x, b.z)[0]); } } if (d > best) { best = d; w.moonAt = [xx, zz]; } }
+      const sc = Math.min(1, Math.max(.6, (best - .3) / 1.95)); cone.scale.set(sc, 1, sc); }
+    cone.position.set(w.moonAt[0], 0, w.moonAt[1]); s.add(cone); S.moonCone = cone.children[6]; S.moonCone.material = S.moonCone.material.clone();
+    // surcos rastrillados en el mar de arena
+    const RK = Merge(); for (let zz = w.sand.cz - w.sand.rz * 1.1; zz < w.sand.cz + w.sand.rz * 1.1; zz += .3) for (let xx = w.sand.cx - w.sand.rx * 1.15; xx < w.sand.cx + w.sand.rx * 1.15; xx += .9) { if (bD(w.sand, xx, zz) < .35 || Math.hypot(xx - w.moonAt[0], zz - w.moonAt[1]) < 2.3) continue; if (!clear(w, S.nodes, xx, zz, 1.25, .95)) continue; RK.add('box', xx, H(w, xx, zz) + .015, zz, .92, .035, .1, 0xfdfbf4); }
+    if (RK.n) s.add(RK.mesh({ cast: false, roughness: 1 }));
     // jardín de musgo: montículos, rocas con musgo, linternas
     scatter(st, S, w, (x, z) => { R.add('sph', x, H(w, x, z) - .05, z, sR(1, 2.2), sR(.3, .55), sR(1, 2), pick([0x3f8a2c, 0x4a9a34, 0x367a26])); return 1; }, 40, [-24, -6, -12, 14], { test: (x, z) => bD(w.moss, x, z) > 0, rn: 1.6, re: 1.2, tr: 3 });
     scatter(st, S, w, (x, z) => { rocks(R, x, H(w, x, z), z, sR(.6, 1.1), 0x7f8580); return 1; }, 26, [-26, 26, -19, 19], { tr: 4 });
