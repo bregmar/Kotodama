@@ -10,9 +10,10 @@ const ov = () => document.getElementById('fzov');
 const now = () => performance.now();
 
 if (!document.getElementById('fzvs2-css')) { const s = document.createElement('style'); s.id = 'fzvs2-css'; s.textContent = `
-.fzs-zone{position:absolute;top:0;bottom:0;pointer-events:auto;touch-action:none;z-index:6}
-.fzs-zone.l{left:0;width:50%}.fzs-zone.r{right:0;width:50%}.fzs-zone.full{left:0;right:0;width:auto}
-.fzs-zone .hint{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 16px);left:50%;transform:translateX(-50%);font:900 18px system-ui;color:#fff;background:#0005;border:3px solid var(--c);padding:6px 14px;border-radius:16px;white-space:nowrap}
+.fzs-zone{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 12px);width:min(44vw,340px);height:200px;pointer-events:auto;touch-action:none;z-index:6;border:4px dashed var(--c);border-radius:26px;background:#ffffff26;box-sizing:border-box}
+.fzs-zone.l{left:10px}.fzs-zone.r{right:10px}.fzs-zone.full{left:calc(50% - min(22vw,170px))}
+.fzs-zone .hint{position:absolute;bottom:12px;left:0;right:0;text-align:center;font:900 18px system-ui;color:#fff;text-shadow:0 2px 4px #0008;pointer-events:none}
+.fzs-zone .big{position:absolute;top:30%;left:0;right:0;text-align:center;font-size:52px;opacity:.55;pointer-events:none}
 .fzs-seq{position:absolute;top:92px;display:flex;gap:6px;padding:6px 10px;border-radius:16px;background:#fff8ea;border:3px solid var(--c);font:900 34px system-ui;color:#222}
 .fzs-seq.l{left:3vw}.fzs-seq.r{right:3vw}.fzs-seq span{width:40px;text-align:center;transition:.2s}.fzs-seq span.ok{color:#3cc47c;transform:scale(.8)}.fzs-seq span.nx{color:#e0262e;transform:scale(1.2)}
 .fzs-seq.bad{animation:fzsShake .3s}@keyframes fzsShake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
@@ -49,10 +50,13 @@ DUEL.kaze = { n: 'Molinetes al Viento', e: '🎐', d: 'En las fiestas de verano 
       else { p.stun = .7; p.spin = 0; C.sfx.lose(); boxes[i].classList.remove('bad'); void boxes[i].offsetWidth; boxes[i].classList.add('bad'); }
       show(i); };
     // zonas para deslizar (una por jugador humano) + teclado: flechas jugador 1, WASD jugador 2
-    const hs = [0, 1].filter(i => !P[i].cpu), zones = hs.map(i => { const z = H.el('fzs-zone ' + (hs.length === 1 ? 'full' : i ? 'r' : 'l'), `<div class="hint">👆 Desliza aquí</div>`, H.colOf(S0, i)); let p0 = null;
+    // un solo .fz-pads con la zona de cada humano (en orden): fiesta-edges.js pone a cada quien en su lado del iPad y fiesta-live.js la manda a su control
+    const hs = [0, 1].filter(i => !P[i].cpu), zbox = document.createElement('div'); zbox.className = 'fz-pads'; ov().appendChild(zbox);
+    const zones = hs.map(i => { const z = document.createElement('div'); z.className = 'fzs-zone ' + (hs.length === 1 ? 'full' : i ? 'r' : 'l'); z.style.setProperty('--c', H.colOf(S0, i)); z.innerHTML = `<div class="big">👆</div><div class="hint">Desliza aquí</div>`; zbox.appendChild(z); let p0 = null;
+      const turn = (d) => z.closest('.fz-e-t') ? (d + 2) % 4 : d; // si juegas arriba (girado), tu «arriba» es el «abajo» de la pantalla
       z.addEventListener('pointerdown', e => { e.preventDefault(); p0 = [e.clientX, e.clientY, e.pointerId]; try { z.setPointerCapture(e.pointerId); } catch (x) { } });
       z.addEventListener('pointermove', e => { if (!p0 || e.pointerId !== p0[2]) return; const t = document.createElement('div'); t.className = 'fzs-trail'; t.style.left = e.clientX + 'px'; t.style.top = e.clientY + 'px'; ov().appendChild(t); setTimeout(() => t.style.opacity = 0, 30); setTimeout(() => t.remove(), 450);
-        const dx = e.clientX - p0[0], dy = e.clientY - p0[1]; if (Math.hypot(dx, dy) > 45) { stroke(i, Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0)); p0 = null; } });
+        const dx = e.clientX - p0[0], dy = e.clientY - p0[1]; if (Math.hypot(dx, dy) > 40) { stroke(i, turn(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0))); p0 = null; } });
       z.addEventListener('pointerup', () => p0 = null); return z; });
     const KM = [{ ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3 }, { w: 0, d: 1, s: 2, a: 3 }];
     const kd = (e) => { if (e.repeat) return; hs.forEach((i, k) => { const d = KM[k][e.key]; if (d != null) stroke(i, d); }); }; addEventListener('keydown', kd);
@@ -61,7 +65,7 @@ DUEL.kaze = { n: 'Molinetes al Viento', e: '🎐', d: 'En las fiestas de verano 
         p.wh.forEach((w, k) => { w.userData.hub.rotation.z -= dt * (w.userData.done ? 14 : k === p.k ? p.spin : 0); if (!w.userData.done) w.scale.setScalar(k === p.k ? .36 + .06 * (1 + Math.sin(t * 5)) / 2 + .04 : .36); });
         if (p.cpu && p.k < 5 && p.stun <= 0) { p.cd = (p.cd == null ? rnd(.5, .9) : p.cd) - dt; if (p.cd <= 0) { p.cd = rnd(.42, .85); const w = seqs[p.k][p.s]; stroke(i, Math.random() < .08 ? (w + 1) % 4 : w); } } });
       return win >= 0 || t > 75; });
-    run = false; removeEventListener('keydown', kd); zones.forEach(z => z.remove()); boxes.forEach(b => b.remove()); if (win < 0) win = P[0].k === P[1].k ? (P[0].s >= P[1].s ? 0 : 1) : P[0].k > P[1].k ? 0 : 1; P[win].pts = 1;
+    run = false; removeEventListener('keydown', kd); zbox.remove(); boxes.forEach(b => b.remove()); if (win < 0) win = P[0].k === P[1].k ? (P[0].s >= P[1].s ? 0 : 1) : P[0].k > P[1].k ? 0 : 1; P[win].pts = 1;
     C.banner(`🎐 ¡Los 5 molinetes de ${C.esc(S0.pl[win].name)} giran!`, 1200); await H.winFx(st, P, win); tags.rm(); return H.end(P); } };
 
 // ===================== VS 8) Diez Segundos Zen: reloj interno =====================
@@ -125,18 +129,19 @@ DUEL.maneki = { n: '¡El Gato Distinto!', e: '🐱', d: 'En la tienda de la suer
     const nor = mesh(new TH.BoxGeometry(9, .9, .1), Mt(0xc0392b), 0, 4.2, -2.4); sc.add(nor); for (let k = -3; k <= 3; k++) sc.add(H.lantern(k * 1.3, 3.6, -2.2, .6));
     const P = []; for (let i = 0; i < 2; i++) { const mon = await C.makeMon(S0.pl[i].c, 1.25); mon.position.set(i ? 2.1 : -2.1, 0, .6); mon.rotation.y = i ? -.4 : .4; mon.userData.tagY = 1.8; sc.add(mon); P.push({ mon, pts: 0, stun: 0, cpu: H.cpu(S0, i) }); }
     const tags = F.tags(st, P.map(p => p.mon), 'sm'); const hs = [0, 1];
-    const grids = hs.map(i => { const g = H.el('fzs-grid ' + (i ? 'r' : 'l'), '', H.colOf(S0, i)); if (P[i].cpu) g.style.pointerEvents = 'none'; return g; });
+    const gbox = document.createElement('div'); gbox.className = 'fz-pads'; ov().appendChild(gbox);
+    const grids = hs.map(i => { const g = document.createElement('div'); g.className = 'fzs-grid ' + (i ? 'r' : 'l'); g.style.setProperty('--c', H.colOf(S0, i)); g.innerHTML = '<button></button>'.repeat(9); gbox.appendChild(g); if (P[i].cpu) g.style.pointerEvents = 'none'; return g; });
     let pair = null, odd = [0, 0], open = false, won = -1;
     const pick = (i, j, btn) => { const p = P[i]; if (!open || p.stun > 0) return; if (j === odd[i]) { if (won < 0) { won = i; open = false; } if (btn) btn.classList.add('good'); }
       else { p.stun = 1; C.sfx.lose(); if (btn) btn.classList.add('bad'); const g = grids[hs.indexOf(i)]; if (g) { g.classList.add('off'); setTimeout(() => g.classList.remove('off'), 1000); } tags.set(i, '😵'); tags.place(); } };
     H.vlook(st, new TH.Vector3(0, 1.4, -.6), 7, 2.6); st.camP.copy(st.camT); P.forEach((p, i) => tags.set(i, '🐱 0')); tags.place(); await C.countdown();
     let round = 0; while (P[0].pts < 5 && P[1].pts < 5 && round < 14) { round++; const easy = round <= 3; pair = ODD[ri(easy ? 6 : ODD.length)]; const swap = Math.random() < .5, base = swap ? pair[1] : pair[0], dif = swap ? pair[0] : pair[1];
       odd = [ri(9), ri(9)]; won = -1; P.forEach(p => p.stun = 0);
-      hs.forEach((i, k) => { const g = grids[k]; g.innerHTML = [...Array(9)].map((_, j) => `<button data-j="${j}">${j === odd[i] ? dif : base}</button>`).join(''); g.querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', ev => { ev.preventDefault(); pick(i, +b.dataset.j, b); })); });
+      hs.forEach((i, k) => { const g = grids[k]; g.innerHTML = [...Array(9)].map((_, j) => `<button data-j="${j}">${j === odd[i] ? dif : base}</button>`).join(''); g.querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', ev => { ev.preventDefault(); pick(i, +b.dataset.j, b); })); }); dispatchEvent(new Event('resize'));
       cats.forEach((c, k) => c.visible = true); C.tone(880, 0, .1, 'sine', .05); open = true; const tR = now();
       P.forEach((p, i) => { if (p.cpu) { const tm = rnd(1.5, 3.2) * 1000; setTimeout(() => { if (!open) return; const j = Math.random() < .88 ? odd[i] : (odd[i] + 1 + ri(8)) % 9; pick(i, j, grids[i].querySelectorAll('button')[j]); }, tm); } });
       await F.runLoop(st, (t, dt) => { P.forEach(p => p.stun -= dt); return !open || (now() - tR) > 9000; }); open = false;
       if (won >= 0) { P[won].pts++; C.sfx.coin(P[won].pts); H.act(P[won].mon, 'jump', .8); const c = cats[ri(cats.length)]; st.tween(500, k => c.rotation.z = Math.sin(k * Math.PI * 4) * .4); st.burst(P[won].mon.position.clone().setY(2), ['#ffd45a', '#fff'], 14, { spd: 3 }); tags.set(won, `🐱 ${P[won].pts} · ¡${dif}!`); tags.set(1 - won, `🐱 ${P[1 - won].pts}`); }
       else { await C.banner('Nadie lo encontró', 700); } tags.place(); await sleep(900); }
-    grids.forEach(g => g.remove()); if (P[0].pts === P[1].pts) P[ri(2)].pts += .5; const w = P[0].pts > P[1].pts ? 0 : 1; await H.winFx(st, P, w); tags.rm(); return H.end(P); } };
+    gbox.remove(); if (P[0].pts === P[1].pts) P[ri(2)].pts += .5; const w = P[0].pts > P[1].pts ? 0 : 1; await H.winFx(st, P, w); tags.rm(); return H.end(P); } };
 })();

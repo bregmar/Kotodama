@@ -168,12 +168,17 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', d: 'Pide un deseo y pinta con 
     stoneFloor(sc); templeBack(sc); const shelf = []; for (let k = 0; k < 9; k++) { const d = G.FZ_DARUMA(.9 + (k % 3) * .2, [0xd7261e, 0xd7261e, 0xe0a800, 0x2b6cd6][k % 4]); d.position.set(-6 + k * 1.5, 0, -3.5 + (k % 2) * .4); sc.add(d); shelf.push(d); }
     st.look(new TH.Vector3(0, 1, -2), 9, 3); st.camP.copy(st.camT);
     // paneles 2D por jugador
-    const box = document.createElement('div'); box.className = 'fz-ojos'; const portrait = innerWidth < innerHeight, cols = n === 1 ? 1 : n === 2 ? (portrait ? 1 : 2) : 2, rows = Math.ceil(n / cols);
+    const box = document.createElement('div'); box.className = 'fz-ojos'; const cols = n <= 2 ? 1 : 2, rows = n <= 1 ? 1 : 2;
+    // cada humano pinta en su lado del iPad: abajo derecho, arriba girado 180° (igual que sus botones en fiesta-edges.js)
+    const CELLS = n <= 2 ? [[2, 1], [1, 1]] : [[2, 1], [1, 2], [2, 2], [1, 1]], used = [], cellOf = []; const hs = S0.pl.map((q, i) => i).filter(i => S0.pl[i].kind === 'human');
+    hs.forEach((i, k) => { cellOf[i] = CELLS[k]; used.push(k); }); S0.pl.forEach((q, i) => { if (cellOf[i] || n === 1) return; const k = CELLS.findIndex((c, j) => !used.includes(j)); used.push(k); cellOf[i] = CELLS[k]; }); if (n === 1) cellOf[0] = [1, 1];
     box.style.cssText = `position:absolute;inset:calc(env(safe-area-inset-top) + 120px) 8px calc(env(safe-area-inset-bottom) + 8px) 8px;display:grid;grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rows},1fr);gap:8px;z-index:6;pointer-events:none`;
     $ov().appendChild(box); const DPR = Math.min(2, devicePixelRatio || 1);
     const P = S0.pl.map((pl, i) => { const el = document.createElement('div'); el.style.cssText = `position:relative;border-radius:22px;border:4px solid ${C.COLS[i]};background:#fff8ef;box-shadow:0 6px 16px #0004;overflow:hidden;pointer-events:auto;touch-action:none`;
       el.innerHTML = `<canvas style="position:absolute;inset:0;width:100%;height:100%"></canvas><div style="position:absolute;left:8px;top:6px;display:flex;gap:6px;align-items:center;font:900 16px system-ui;color:#333"><img src="${C.img(pl.c)}" style="width:30px;height:30px;object-fit:contain">${C.esc(pl.name)}${pl.kind !== 'human' ? ' 🤖' : ''}</div><b class="sc" style="position:absolute;right:10px;top:6px;font:900 22px system-ui;color:#333"></b>`;
-      box.appendChild(el); return { el, cv: el.querySelector('canvas'), sc: el.querySelector('.sc'), cpu: pl.kind !== 'human', pts: 0 }; });
+      const [gr, gc] = cellOf[i]; el.style.gridRow = gr; el.style.gridColumn = gc; const flip = rows > 1 && gr === 1; if (flip) el.style.transform = 'rotate(180deg)';
+      box.appendChild(el); return { el, flip, cv: el.querySelector('canvas'), sc: el.querySelector('.sc'), cpu: pl.kind !== 'human', pts: 0 }; });
+    const loc = (p, e) => { const r = p.el.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; return p.flip ? [r.width - x, r.height - y] : [x, y]; };
     await sleep(50);
     P.forEach((p) => { const r = p.el.getBoundingClientRect(); p.w = Math.max(10, r.width); p.h = Math.max(10, r.height); p.cv.width = p.w * DPR; p.cv.height = p.h * DPR; p.g = p.cv.getContext('2d'); p.g.scale(DPR, DPR);
       p.R = Math.min(p.w / 7.6, p.h / 5.2); p.cx = p.w / 2 - p.R * 1.15; p.cy = p.h * .5; p.brush = p.R * .3; // radio del ojo y del pincel
@@ -191,8 +196,8 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', d: 'Pide un deseo y pinta con 
     const score = (p) => { const d = p.ig.getImageData(0, 0, 320, 320).data, c = 160, R = 128; let inI = 0, inT = 0, out = 0; for (let y = 0; y < 320; y += 2) for (let x = 0; x < 320; x += 2) { const a = d[(y * 320 + x) * 4 + 3] > 60, r = Math.hypot(x + .5 - c, y + .5 - c); if (r <= R) { inT++; if (a) inI++; } else if (r > R + 6 && a) out++; } const fill = inI / inT, spill = out / inT; return { fill, spill, s: Math.max(0, Math.round(100 * fill - 160 * spill)) }; };
     const stroke = (p, x0, y0, x1, y1) => { const k = 128 / p.R, g = p.ig; g.lineCap = 'round'; g.lineWidth = p.brush * k * 2; g.strokeStyle = '#111'; g.beginPath(); g.moveTo(160 + (x0 - p.cx) * k, 160 + (y0 - p.cy) * k); g.lineTo(160 + (x1 - p.cx) * k, 160 + (y1 - p.cy) * k); g.stroke(); p.dirty = true; };
     let live = false;
-    P.forEach((p) => { if (p.cpu) return; let last = null; p.el.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!live) return; try { p.el.setPointerCapture(e.pointerId); } catch (_) { }; const r = p.el.getBoundingClientRect(); last = [e.clientX - r.left, e.clientY - r.top]; stroke(p, ...last, ...last); });
-      p.el.addEventListener('pointermove', (e) => { if (!last || !live) return; const r = p.el.getBoundingClientRect(), q = [e.clientX - r.left, e.clientY - r.top]; stroke(p, ...last, ...q); last = q; if (Math.random() < .15) C.tone(rnd(1800, 2400), 0, .03, 'sine', .01); });
+    P.forEach((p) => { if (p.cpu) return; let last = null; p.el.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!live) return; try { p.el.setPointerCapture(e.pointerId); } catch (_) { }; last = loc(p, e); stroke(p, ...last, ...last); });
+      p.el.addEventListener('pointermove', (e) => { if (!last || !live) return; const q = loc(p, e); stroke(p, ...last, ...q); last = q; if (Math.random() < .15) C.tone(rnd(1800, 2400), 0, .03, 'sine', .01); });
       const up = () => { last = null; }; p.el.addEventListener('pointerup', up); p.el.addEventListener('pointercancel', up); });
     // la compu pinta en espiral con algo de temblor
     P.forEach(p => { if (!p.cpu) return; p.skill = rnd(.55, .9); p.ang = 0; p.rad = p.R * rnd(.75, .9); p.prev = null; });
