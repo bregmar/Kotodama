@@ -279,18 +279,28 @@ const focus = (i, h = 7.6, d = 9.2) => { const p = S.pl[i], k = S.st.portrait ? 
 const angTo = (a, b) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d; };
 const faceTo = (o, x, z, ms = 280) => { const a0 = o.rotation.y, a1 = angTo(a0, Math.atan2(x - o.position.x, z - o.position.z)); return S.st.tween(ms, (k) => { o.rotation.y = a0 + (a1 - a0) * k; }); };
 // personaje con esqueleto: camina/corre de casilla en casilla, rodea a quien está en el camino
+const walkCam = () => S.st.portrait ? [6.6, 5.4, 2.2] : [8.4, 6.2, 3.4];
 const pjStep = async (i, to, last) => { const TH = T(), p = S.pl[i], o = p.obj, a = o.position.clone(), q = S.pts[to], [dx, dz] = last ? spot(i, to) : [0, 0], b = new TH.Vector3(q.x + dx, .3 + tileY(to), q.z + dz);
   const others = S.pl.filter((r, j) => j !== i && r.pos === to && r.obj), dir = b.clone().sub(a).setY(0), len = dir.length() || 1; dir.divideScalar(len); const side = new TH.Vector3(dir.z, 0, -dir.x);
   if (!last && others.length) others.forEach(r => { const ro = r.obj; faceTo(ro, a.x, a.z, 250); act(ro, Math.random() < .5 ? 'wave' : 'cheer', 1.4); const r0 = ro.position.clone(); S.st.tween(700, (k) => { ro.position.copy(r0).addScaledVector(side, -.45 * Math.sin(k * Math.PI)); }); });
-  const swerve = !last && others.length ? .95 : 0, a0 = o.rotation.y, a1 = angTo(a0, Math.atan2(dir.x, dir.z)), ms = Math.max(260, len * 85);
-  await S.st.tween(ms, (k) => { o.position.lerpVectors(a, b, k); o.position.addScaledVector(side, swerve * Math.sin(k * Math.PI)); o.position.y = a.y + (b.y - a.y) * k; o.rotation.y = a0 + (a1 - a0) * Math.min(1, k * 3.5) + (swerve ? -.5 * Math.cos(k * Math.PI) * Math.sign(swerve) * 0 : 0); }, (t) => t);
+  // camino suave: curva por las casillas (antes, ahora, la que sigue), paso tranquilo y cámara lateral fija que lo sigue
+  const swerve = !last && others.length ? .95 : 0, first = !!S._w0; S._w0 = 0;
+  const pv = S._wPrev || a.clone().sub(b.clone().sub(a)), nn = !last ? nexts(to)[0] : null, nq = nn != null ? S.pts[nn] : null;
+  const c3 = nq ? new TH.Vector3(nq.x, .3 + tileY(nn), nq.z) : b.clone().add(b.clone().sub(a)); S._wPrev = a.clone();
+  const cr = (p0, p1, p2, p3, t, out) => { const t2 = t * t, t3 = t2 * t; ['x', 'y', 'z'].forEach(c => { out[c] = .5 * (2 * p1[c] + (-p0[c] + p2[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t2 + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * t3); }); return out; };
+  const SPD = S.walkSpd || 3.6, ms = Math.max(420, len / SPD * 1000) * (first || last ? 1.25 : 1), ease = first && last ? (t) => t * t * (3 - 2 * t) : first ? (t) => t * t * (2 - t) * .5 + t * .5 * t : last ? (t) => 1 - (1 - t) * (1 - t) * .5 - (1 - t) * .5 * (1 - t) : (t) => t;
+  const tmp = new TH.Vector3(), tan = new TH.Vector3(), cam = walkCam();
+  await S.st.tween(ms, (k) => { cr(pv, a, b, c3, k, tmp); o.position.copy(tmp); o.position.addScaledVector(side, swerve * Math.sin(k * Math.PI)); o.position.y = a.y + (b.y - a.y) * k;
+    cr(pv, a, b, c3, Math.min(1, k + .04), tan); tan.sub(tmp); if (tan.lengthSq() > 1e-6) { const want = angTo(o.rotation.y, Math.atan2(tan.x, tan.z)); o.rotation.y += (want - o.rotation.y) * .18; }
+    S.st.look(o.position.clone(), ...cam); }, ease);
+  if (last) S._wPrev = null;
   if (last) { sfx.land(); S.st.burst(b.clone().setY(b.y + .1), '#fff3d6', 6, { spd: 2, size: .3, life: 350, g: 2 });
     if (others.length) { others.forEach(r => { const ri2 = S.pl.indexOf(r), [ex, ez] = spot(ri2, to), r0 = r.obj.position.clone(), r1 = new TH.Vector3(q.x + ex, r0.y, q.z + ez); S.st.tween(450, (k) => r.obj.position.lerpVectors(r0, r1, eOut(k))); });
       await sleep(300); const r = others[0].obj; faceTo(o, r.position.x, r.position.z); others.forEach(r2 => faceTo(r2.obj, b.x, b.z)); await sleep(300);
       const bump = Math.random() < .5; act(o, bump ? 'jump' : 'wave', 1.6); others.forEach(r2 => act(r2.obj, bump ? 'fall' : 'wave', bump ? 1.4 : 1.6));
       if (bump) { sfx.hit && sfx.hit(); others.forEach(r2 => { const r0 = r2.obj.position.clone(), v = r0.clone().sub(b).setY(0).normalize(); S.st.tween(500, (k) => r2.obj.position.copy(r0).addScaledVector(v, .35 * Math.sin(k * Math.PI))); }); }
       await sleep(900); } }
-  S.st.look(o.position.clone(), ...(S.st.portrait ? [7.2, 5.9] : [9.2, 7.6])); };
+  S.st.look(o.position.clone(), ...walkCam()); };
 const hopTo = async (i, to, last) => { if (S.pl[i].obj && S.pl[i].obj.userData.act) return pjStep(i, to, last); const p = S.pl[i], o = p.obj, a = o.position.clone(), q = S.pts[to], b = new (T().Vector3)(q.x, .3 + tileY(to), q.z);
   o.rotation.y = Math.atan2(b.x - a.x, b.z - a.z); sfx.hop();
   await S.st.tween(110, (k) => { o.scale.set(1 + .15 * k, 1 - .22 * k, 1 + .15 * k); });
@@ -440,9 +450,95 @@ const choose = async (i, at) => {
   S.st.upd.splice(S.st.upd.indexOf(pulse), 1); marks.forEach(m => S.st.s.remove(m)); focus(i);
   const o = opts[k]; if (k > 0) p.sx.short++; if (o.m.cost) { addF(i, -o.m.cost); await banner(`🦊 Pagas el peaje de ${o.m.cost} fichas`, 900); } return o.b;
 };
+// ---------- casillas que brillan al pasar y sellos de goshuin del jugador (artículo «Sello de goshuin») ----------
+const PENT = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+const stepFx = (i, at, n, last) => { const t = S.tiles[at]; if (!t) return; const TH = T(), g = t.g, col = new TH.Color(COLS[i]), base = new TH.Color(KC[t.k] || 0xffffff), m = t.top.material, e0 = m.emissiveIntensity;
+  bell(523 * Math.pow(2, PENT[Math.min(PENT.length - 1, n)] / 12), 0, last ? .6 : .35, last ? .07 : .05);
+  const ring = new TH.Mesh(new TH.RingGeometry(.86, 1.02, 40), new TH.MeshBasicMaterial({ color: col, transparent: true, depthWrite: false, side: 2 })); ring.rotation.x = -Math.PI / 2; ring.position.y = .34; g.add(ring);
+  const glow = new TH.Sprite(new TH.SpriteMaterial({ map: S.st.glow, color: col, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); glow.position.y = .5; glow.scale.set(3, 3, 1); g.add(glow);
+  S.st.burst(g.position.clone().setY(g.position.y + .45), [COLS[i], '#ffffff'], last ? 18 : 8, { spd: last ? 3 : 2, size: .28, life: 600, g: 1.5, up: 1.6 });
+  const mk = S.marks && S.marks[at]; const y0 = g.position.y;
+  S.st.tween(last ? 1100 : 700, (k) => { const pz = Math.sin(Math.min(1, k * 2.2) * Math.PI); g.scale.setScalar(1 + .12 * pz); g.position.y = y0 + .12 * pz;
+    m.emissive.copy(base).lerp(col, 1 - k); m.emissiveIntensity = e0 + (1 - k) * .9; ring.scale.setScalar(1 + k * (last ? 1.1 : .7)); ring.material.opacity = 1 - k; glow.material.opacity = (1 - k) * .9;
+    if (mk) mk.dec.scale.setScalar(1 + .15 * pz); }).then(() => { g.scale.setScalar(1); g.position.y = y0; m.emissive.copy(base); m.emissiveIntensity = e0; g.remove(ring); g.remove(glow); ring.geometry.dispose(); ring.material.dispose(); glow.material.dispose(); }); };
+// estampa roja estilo goshuin con la cara del personaje (se dibuja una vez por jugador)
+const loadImg = (src) => new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = src; });
+const sealTex = async (i) => { S.sealT = S.sealT || {}; if (S.sealT[i]) return S.sealT[i]; const p = S.pl[i], face = await loadImg(img(p.c)), RED = '#c8201a';
+  const t = canvasTex(512, 512, (g) => { g.translate(256, 256); g.rotate(-.05);
+    // tinta: aro doble con borde irregular
+    g.fillStyle = RED; g.beginPath(); for (let k = 0; k <= 180; k++) { const a = k / 180 * Math.PI * 2, r = 238 + Math.sin(a * 13) * 2 + (Math.random() - .5) * 4; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill();
+    g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(0, 0, 214, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over';
+    g.fillStyle = RED; g.beginPath(); g.arc(0, 0, 202, 0, 7); g.fill(); g.fillStyle = '#fff8ef'; g.beginPath(); g.arc(0, -16, 150, 0, 7); g.fill();
+    // cara del personaje dentro del círculo
+    if (face) { g.save(); g.beginPath(); g.arc(0, -16, 142, 0, 7); g.clip(); g.fillStyle = COLS[i] + '33'; g.fillRect(-150, -170, 300, 300); const sc = Math.max(300 / face.width, 300 / face.height) * 1.05; g.drawImage(face, -face.width * sc / 2, -16 - face.height * sc * .42, face.width * sc, face.height * sc); g.restore(); }
+    g.strokeStyle = RED; g.lineWidth = 10; g.beginPath(); g.arc(0, -16, 150, 0, 7); g.stroke();
+    // nombre en la cinta de abajo y «奉拝» arriba, como en los libros de goshuin
+    g.fillStyle = RED; g.beginPath(); g.moveTo(-170, 108); g.lineTo(170, 108); g.lineTo(150, 190); g.lineTo(-150, 190); g.closePath(); g.fill();
+    g.fillStyle = '#fff8ef'; g.textAlign = 'center'; g.textBaseline = 'middle'; let fs = 58; g.font = `900 ${fs}px "Baloo 2", system-ui, sans-serif`; const nm = p.name.slice(0, 12); while (g.measureText(nm).width > 280 && fs > 26) { fs -= 4; g.font = `900 ${fs}px "Baloo 2", system-ui, sans-serif`; } g.fillText(nm, 0, 150);
+    g.font = '900 40px serif'; [-1, 1].forEach((sd, k) => { g.fillStyle = RED; g.beginPath(); g.arc(sd * 176, -120, 30, 0, 7); g.fill(); g.fillStyle = '#fff8ef'; g.fillText(k ? '拝' : '奉', sd * 176, -118); });
+    // textura de tinta: motas sin tinta
+    g.globalCompositeOperation = 'destination-out'; for (let k = 0; k < 900; k++) { g.fillStyle = `rgba(0,0,0,${Math.random() * .5})`; g.beginPath(); g.arc((Math.random() - .5) * 500, (Math.random() - .5) * 500, Math.random() * 2.6, 0, 7); g.fill(); } g.globalCompositeOperation = 'source-over'; });
+  t.anisotropy = 4; return S.sealT[i] = t; };
+// pone (o vuelve a poner) la estampa en la casilla, con aro del color del jugador y una carita flotando para verla desde lejos
+const putSeal = async (i, at) => { const TH = T(), t = S.tiles[at], tex = await sealTex(i); S.marks = S.marks || {}; const big = t.k === 'shrine' ? 1.5 : 1;
+  const dec = new TH.Mesh(new TH.PlaneGeometry(1.72 * big, 1.72 * big), new TH.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 })); dec.rotation.set(-Math.PI / 2, 0, -.2 + Math.random() * .4); dec.position.y = .335; dec.renderOrder = 3; t.g.add(dec);
+  const ring = new TH.Mesh(new TH.TorusGeometry(1.08 * big, .07, 6, 40), new TH.MeshStandardMaterial({ color: COLS[i], emissive: COLS[i], emissiveIntensity: .5, roughness: .4 })); ring.rotation.x = Math.PI / 2; ring.position.y = .2; t.g.add(ring);
+  const tag = new TH.Sprite(new TH.SpriteMaterial({ map: tex, transparent: true, depthWrite: false })); tag.scale.set(.95, .95, 1); tag.position.y = 2; t.g.add(tag); const ph = Math.random() * 6;
+  const bob = (tt) => { tag.position.y = 1.9 + Math.sin(tt * 2 + ph) * .12; }; S.st.upd.push(bob);
+  S.marks[at] = { i, dec, ring, tag, bob }; return S.marks[at]; };
+// cinemática: el gran sello de madera baja despacio, golpea y deja la estampa
+const stampCine = async (i, at) => { const TH = T(), st = S.st, t = S.tiles[at], c = t.g.position.clone(), p = S.pl[i];
+  st.orbOn = false; st.look(c.clone(), 2.6, 8.2, .4); await sleep(900);
+  const hk = new TH.Group(), wood = new TH.MeshStandardMaterial({ color: 0x9a6638, roughness: .6 }), red = new TH.MeshStandardMaterial({ color: 0xc8201a, roughness: .5 });
+  const foot = new TH.Mesh(new TH.CylinderGeometry(.95, .95, .3, 32), red); foot.position.y = .15; hk.add(foot);
+  const body = new TH.Mesh(new TH.CylinderGeometry(.78, .9, 1.5, 32), wood); body.position.y = 1.05; hk.add(body);
+  const band = new TH.Mesh(new TH.CylinderGeometry(.8, .8, .14, 32), new TH.MeshStandardMaterial({ color: new TH.Color(COLS[i]), roughness: .4, emissive: new TH.Color(COLS[i]), emissiveIntensity: .2 })); band.position.y = 1.3; hk.add(band);
+  const knob = new TH.Mesh(new TH.SphereGeometry(.55, 20, 14), wood); knob.position.y = 2; knob.scale.y = .8; hk.add(knob);
+  hk.traverse(o => { if (o.isMesh) o.castShadow = true; }); const top = c.y + 6.5, rest = c.y + .36; hk.position.set(c.x, top, c.z); st.s.add(hk);
+  S.st.burst(new TH.Vector3(c.x, top + 1, c.z), ['#ffd45a', '#fff'], 20, { spd: 2, size: .35, g: 0 }); [392, 523, 659].forEach((f, k) => bell(f, k * .12, .5, .05));
+  await st.tween(1500, (k) => { hk.position.y = top + (rest + 1.3 - top) * k; hk.rotation.y = (1 - k) * Math.PI * 2; }, (x) => 1 - Math.pow(1 - x, 3));
+  await sleep(450);
+  await st.tween(200, (k) => { hk.position.y = rest + 1.3 - 1.3 * k * k; });
+  // ¡golpe!: sonido seco, tinta, polvo y la cámara tiembla
+  tone(110, 0, .25, 'sine', .25, 55); K.noise && ac() && K.noise(0, .08, .14, 500); bell(1568, .08, .5, .05);
+  hk.scale.set(1.12, .82, 1.12); const sealM = await putSeal(i, at); sealM.dec.material.opacity = 0; sealM.tag.visible = false; sealM.ring.scale.setScalar(.01);
+  S.st.burst(c.clone().setY(c.y + .4), ['#c8201a', '#e8453c', '#ff8a7a'], 34, { spd: 4.5, size: .3, life: 700, g: 6, up: .6 }); S.st.burst(c.clone().setY(c.y + .3), '#fff3d6', 14, { spd: 3, size: .45, life: 600, g: 1 });
+  const c0 = st.camP.clone(); await st.tween(380, (k) => { const a = (1 - k) * .18; st.camP.set(c0.x + (Math.random() - .5) * a, c0.y + (Math.random() - .5) * a, c0.z + (Math.random() - .5) * a); hk.scale.set(1.12 - .12 * k, .82 + .18 * k, 1.12 - .12 * k); });
+  await sleep(700);
+  // se levanta y se ve la estampa
+  await st.tween(1100, (k) => { hk.position.y = rest + k * 5; hk.scale.setScalar(1 - k * .6); sealM.dec.material.opacity = Math.min(1, k * 1.6); sealM.dec.scale.setScalar(1.25 - .25 * k); sealM.ring.scale.setScalar(Math.max(.01, k)); }, (x) => x * x * (3 - 2 * x));
+  st.s.remove(hk); hk.traverse(o => { if (o.isMesh) { o.geometry.dispose(); } }); sealM.tag.visible = true;
+  S.st.burst(c.clone().setY(c.y + .5), ['#ffd45a', COLS[i], '#ffffff'], 30, { spd: 4, size: .4, up: 1.4 }); sfx.fan(); act(p.obj, 'cheer', 2);
+  await banner(`<span style="color:#c8201a">㊞</span> <b>¡Casilla sellada por ${esc(p.name)}!</b><small>Quien caiga aquí le paga 10 🎉 a ${esc(p.name)}, hasta el final del juego</small>`, 2600, 'gold');
+  st.orbOn = true; focus(i); await sleep(500); };
+// elegir dónde sellar: la casilla de antes, esta o la que sigue
+const sealSpot = async (i) => { const p = S.pl[i], at = p.pos, prev = (S.prv[at] || [])[0], next = S.nodes[at].nx[0];
+  const ok = (k) => k != null && S.nodes[k] && S.nodes[k].k !== 'shrine' && !(S.marks && S.marks[k]);
+  const opts = [[prev, '⬅️', 'La casilla de atrás'], [at, '📍', 'Aquí donde estoy'], [next, '➡️', 'La casilla que sigue']].filter(o => ok(o[0]));
+  if (!opts.length) { await banner('No hay casilla libre para sellar aquí. ¡Guárdalo para después!', 1600); return null; }
+  if (!human(i)) { const o = opts.find(o => o[0] === next) || opts[opts.length - 1]; return o[0]; }
+  const TH = T(), marks = opts.map(([k, e]) => { const sp = emojiSprite(e, 1.1); const v = S.pts[k]; sp.position.set(v.x, tileY(k) + 2.4, v.z); S.st.s.add(sp); return sp; });
+  const pulse = (t) => marks.forEach((m, k) => { m.position.y = tileY(opts[k][0]) + 2.4 + Math.sin(t * 4 + k) * .2; }); S.st.upd.push(pulse);
+  const mid = opts.reduce((a, o) => a.add(S.pts[o[0]]), new TH.Vector3()).divideScalar(opts.length); S.st.look(mid, 8, 9);
+  const KN = { blue: 'azul', red: 'roja', evt: 'de evento', shop: 'tienda', item: 'de artículo', jct: 'cruce', rev: 'remolino', fox: 'zorro', start: 'salida', vs: 'VS', prz: 'premio', flip: 'reversa', bev: 'especial' };
+  const r = await ask(`<div style="font-size:44px;color:#c8201a">㊞</div><h3>¿Dónde pones tu sello?</h3><p class="small">Quien caiga ahí te paga 10 🎉 el resto del juego.</p>`, opts.map(([k, e, l]) => `${e} ${l}<small>casilla ${KN[S.nodes[k].k] || ''}</small>`));
+  S.st.upd.splice(S.st.upd.indexOf(pulse), 1); marks.forEach(m => S.st.s.remove(m)); return opts[r][0]; };
+// alguien cae en una casilla sellada: paga 10 al dueño (monedas que vuelan)
+const sealToll = async (i) => { const p = S.pl[i], mk = S.marks && S.marks[p.pos]; if (!mk || mk.i === i) return; const o = S.pl[mk.i], TH = T();
+  S.st.look(p.obj.position.clone(), 7, 6.5); await sleep(400); sfx.event();
+  await S.st.tween(700, (k) => { const s2 = 1 + .3 * Math.sin(k * Math.PI); mk.dec.scale.setScalar(s2); mk.tag.scale.setScalar(.95 * s2); });
+  const pay = Math.min(10, p.f);
+  await banner(`<span style="color:#c8201a">㊞</span> <b>Casilla sellada por ${esc(o.name)}</b><small>${pay ? `${esc(p.name)} le paga ${pay} 🎉` : `${esc(p.name)} no tiene fichas para pagar`}</small>`, 1800, 'bad');
+  if (!pay) return; act(p.obj, 'fall', 1.4); act(o.obj, 'cheer', 1.8);
+  const a = p.obj.position.clone().setY(p.obj.position.y + 1.6), b = o.obj.position.clone().setY(o.obj.position.y + 1.6), coins = [];
+  for (let k = 0; k < Math.min(10, pay); k++) { const c = emojiSprite('🪙', .55); c.position.copy(a); S.st.s.add(c); coins.push(c); }
+  S.st.look(a.clone().lerp(b, .5), Math.max(8, a.distanceTo(b) * .9), 8);
+  await Promise.all(coins.map((c, k) => sleep(k * 90).then(() => S.st.tween(900, (q) => { c.position.lerpVectors(a, b, q); c.position.y += Math.sin(q * Math.PI) * 3; }).then(() => { S.st.s.remove(c); bell(1319, 0, .2, .05); }))));
+  addF(i, -pay); addF(mk.i, pay); await sleep(700); };
+G._fzSeal2 = (i, at) => stampCine(i, at); G._fzStep = stepFx; G._fzToll = (i) => sealToll(i);
 const walk = async (i, n, num) => {
-  const p = S.pl[i];
-  for (let k = n; k > 0; k--) { const nx = await choose(i, p.pos); p.hist.push(p.pos); p.pos = nx; p.sx.steps++; await hopTo(i, p.pos, k === 1);
+  const p = S.pl[i]; S._w0 = 1; S._wPrev = null;
+  for (let k = n; k > 0; k--) { const nx = await choose(i, p.pos); p.hist.push(p.pos); p.pos = nx; p.sx.steps++; await hopTo(i, p.pos, k === 1); stepFx(i, p.pos, n - k, k === 1);
     if (num) { num.material.map = emojiSprite(String(k - 1), 1, COLS[i]).material.map; num.position.copy(p.obj.position).add(new (T().Vector3)(0, 3.4, 0)); }
     const kind = S.nodes[p.pos].k; if (kind === 'shrine') await shrineStop(i); else if (kind === 'shop' && k > 1 && human(i)) { if ((await ask('<div style="font-size:42px">🏪</div><h3>Pasas por la tienda</h3>', ['Seguir', 'Entrar'])) === 1) await shopStop(i); } }
 };
@@ -450,12 +546,13 @@ const useItem = async (i) => {
   const p = S.pl[i], IT = G.FZ_ITEMS; if (!p.items.length) return 1;
   let k;
   if (human(i)) { const r = await ask(`<h3>🎒 ¿Usas un artículo?</h3>`, ['No, solo el dado'].concat(p.items.map(k2 => `${IT[k2].e} ${IT[k2].n}<small>${IT[k2].d}</small>`))); if (!r) return 1; k = p.items.splice(r - 1, 1)[0]; }
-  else { const d = distTo(p.pos, S.shrineAt); k = p.items.includes('sello') && p.f >= sello() ? 'sello' : p.items.includes('lento') && d <= 6 ? 'lento' : p.items.includes('dado3') ? 'dado3' : p.items.includes('dado2') && d > 4 ? 'dado2' : p.items.includes('cambio') && Math.random() < .5 ? 'cambio' : null; if (!k) return 1; p.items.splice(p.items.indexOf(k), 1); await banner(`${esc(p.name)} usa <b>${IT[k].e} ${IT[k].n}</b>`, 1100); }
+  else { const d = distTo(p.pos, S.shrineAt); k = p.items.includes('sello') && p.f >= sello() ? 'sello' : p.items.includes('hanko') && Math.random() < .75 ? 'hanko' : p.items.includes('lento') && d <= 6 ? 'lento' : p.items.includes('dado3') ? 'dado3' : p.items.includes('dado2') && d > 4 ? 'dado2' : p.items.includes('cambio') && Math.random() < .5 ? 'cambio' : null; if (!k) return 1; p.items.splice(p.items.indexOf(k), 1); await banner(`${esc(p.name)} usa <b>${IT[k].e} ${IT[k].n}</b>`, 1100); }
   hud(); p.sx.items++;
   if (k === 'dado2') return 2; if (k === 'dado3') return 3; if (k === 'lento') return -1;
   if (k === 'azar') { await teleport(i, ri(S.nodes.length)); return 1; }
   if (k === 'cambio') { const os = S.pl.map((q, j) => j).filter(j => j !== i), v = os[ri(os.length)]; await banner(`🔁 ¡Cambias de lugar con ${esc(S.pl[v].name)}!`, 1000); const a = p.pos; p.pos = S.pl[v].pos; S.pl[v].pos = a; p.hist = []; S.pl[v].hist = []; placeAll(); S.st.burst(p.obj.position.clone().setY(1), ['#3dd6ff', '#fff'], 30, { spd: 4 }); focus(i); await sleep(600); return 1; }
   if (k === 'sello') { await teleport(i, S.shrineAt); await shrineStop(i); return 1; }
+  if (k === 'hanko') { const at = await sealSpot(i); if (at == null) { p.items.push('hanko'); hud(); return 1; } await stampCine(i, at); return 1; }
   return 1;
 };
 // minijuego aparte (duelo o premio) con su presentación
@@ -485,6 +582,7 @@ const turnOf = async (i) => {
   const nd = await useItem(i); if (!S) return;
   const { n, num } = await rollDice(i, nd);
   await walk(i, n, num); S.st.s.remove(num); placeAll();
+  await sealToll(i); if (!S) return;
   const t = S.forceTile || S.nodes[p.pos].k; await sleep(250);
   const F5 = S.fin5 || {}; if (t === 'blue' || t === 'jct' || t === 'start') { p.sx.blue++; addF(i, F5.blue ? 6 : 3); act(p.obj, Math.random() < .5 ? 'cheer' : 'jump', 1.6); } else if (t === 'red') { p.sx.bad++; addF(i, F5.red ? -1 : -3); p.obj.userData.amp = 1.8; act(p.obj, 'fall'); setTimeout(() => p.obj.userData.amp = 1, 1500); }
   else if (t === 'flip') { S.rev = !S.rev; sfx.event(); S.st.burst(p.obj.position.clone().setY(1.5), ['#7c4dff', '#fff', '#3dd6ff'], 40, { spd: 5 }); await banner(`🔄 <b>¡REVERSA!</b><small>${S.rev ? 'Ahora todos avanzan hacia el otro lado' : 'Todos vuelven a avanzar como al principio'}</small>`, 1800); S.pl.forEach(q => act(q.obj, 'jump', 1)); hud(); }
