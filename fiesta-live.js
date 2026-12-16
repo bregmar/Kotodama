@@ -33,13 +33,18 @@
     if (k < 0) k = sl.findIndex((x, j) => j > 0 && x.kind !== 'human'); if (k < 0) { p.send({ t: 'full', why: 'Ya hay 4 jugadores' }); return; }
     if (links[dev] && links[dev] !== p) { links[dev].onclose = null; try { links[dev].close(); } catch (e) { } }
     sl[k] = { kind: 'human', pid: m.pid, dev }; ctx.ready[m.pid] = false; links[dev] = p; p.send({ t: 'go', i: k }); K.sfx && K.sfx.coin && K.sfx.coin();
-    K.toast(`📱 ${m.name} se unió como ${k + 1}P`); ctx.refresh(); drawRoom();
+    K.toast(`📱 ${m.name} se unió como ${k + 1}P`); ctx.refresh(); drawRoom(); N.sync && N.sync();
   };
+  // elegir personaje desde el control
+  const pidOf = (dev) => { const k = seatOf(dev); return ctx && k >= 0 ? ctx.slots[k].pid : null; };
+  const pickMsg = (p, m) => { if (inGame || !ctx || !ctx.cards) return; const pid = pidOf(p.dev); if (!pid) return;
+    if (m.t === 'pick') { const why = ctx.pick(pid, m.u); if (why) p.send({ t: 'msg', html: '⚠️ ' + esc(why) }); } else ctx.setReady(pid, !!m.on); };
+  N.sync = () => { if (inGame || !ctx || !ctx.cards) return; Object.values(links).forEach(l => { const pid = pidOf(l.dev); const c = pid && ctx.cards(pid); if (c) l.send(Object.assign({ t: 'chars' }, c)); }); drawRoom(); };
   const openRoom = async (st) => {
     st('Abriendo sala…');
-    try { room = await K.live.room((p) => { p.on((m) => { if (m.t === 'hi') onHi(p, m); else if (m.t === 'ptr') ptr(p.dev, m); else if (m.t === 'tv') { p.tv = m.on; tv(p, m.on); } });
+    try { room = await K.live.room((p) => { p.on((m) => { if (m.t === 'hi') onHi(p, m); else if (m.t === 'ptr') ptr(p.dev, m); else if (m.t === 'pick' || m.t === 'rdy') pickMsg(p, m); else if (m.t === 'tv') { p.tv = m.on; tv(p, m.on); } });
         p.onclose = () => { if (links[p.dev] === p) { delete links[p.dev]; delete sent[p.dev]; drawRoom(); } }; });
-      code = room.code; K.live.remember('fz', code); st(''); } catch (e) { st('❌ ' + K.live.errText(e)); }
+      code = room.code; K.live.remember('fz', code); st('Diles este código. En su aparato: <b>Fiesta › Cada quien en su aparato › Unirme</b>.'); } catch (e) { st('❌ ' + K.live.errText(e)); }
   };
   let roomBox = null; const drawRoom = () => { if (!roomBox || !document.body.contains(roomBox)) return; const sl = ctx ? ctx.slots : [];
     $('#fzlc', roomBox).textContent = code || '····';
@@ -57,7 +62,16 @@
     const mk = $('#fzmk', o); if (mk) mk.onclick = async () => { mk.disabled = true; await openRoom(st); if (room) mk.remove(); else mk.disabled = false; drawRoom(); c.refresh(); };
     $('#fzjn', o).onclick = async () => { const cd = $('#fzcd', o).value.trim().toUpperCase(); if (cd.length !== 4) return st('El código tiene 4 letras'); if (room) return st('Este aparato ya es la pantalla central');
       st('Conectando…'); try { await join(c.P, cd); o.remove(); roomBox = null; ctx = null; c.close(); } catch (e) { st('❌ ' + (e && e.why || K.live.errText(e))); } };
-    drawRoom(); };
+    drawRoom(); if (c.autoOpen && mk) { c.autoOpen = false; mk.click(); } };
+  // unirse con código (desde la pantalla de inicio de la Fiesta)
+  N.joinBox = (P) => { const o = document.createElement('div'); o.className = 'ar-ov dark fz-livem';
+    o.innerHTML = `<div class="modal center"><h3>🎮 Unirme a la fiesta</h3><p class="muted small">Escribe el código de 4 letras que sale en la pantalla grande.</p>
+      <input id="fzcd" maxlength="4" placeholder="CÓDIGO" value="${K.live.recent('fz')}" autocomplete="off" style="text-transform:uppercase;letter-spacing:.35em;text-align:center;width:210px;font-size:30px;padding:12px;border-radius:16px;border:3px solid var(--line)">
+      <button class="btn wide blue" id="fzjn" style="margin-top:12px">Unirme 🎉</button><p class="small muted" id="fzls"></p><button class="btn wide ghost" id="fzbk">← Volver</button></div>`;
+    document.body.appendChild(o); const st = (t) => { $('#fzls', o).innerHTML = t; };
+    $('#fzbk', o).onclick = () => { o.remove(); G.fiestaMenu(P); };
+    $('#fzjn', o).onclick = async () => { const cd = $('#fzcd', o).value.trim().toUpperCase(); if (cd.length !== 4) return st('El código tiene 4 letras'); $('#fzjn', o).disabled = true;
+      st('Conectando…'); try { await join(P, cd); o.remove(); } catch (e) { $('#fzjn', o).disabled = false; st('❌ ' + (e && e.why || K.live.errText(e))); } }; };
 
   // ---------- el tablero en cada aparato: video en vivo de la pantalla central (WebRTC) ----------
   const calls = {};
@@ -106,7 +120,7 @@
     document.body.classList.add('pz-on');
     let ov = $('#fzctl'); if (!ov) { ov = document.createElement('div'); ov.id = 'fzctl'; ov.className = 'fzc'; document.body.appendChild(ov);
       ov.innerHTML = `<div class="fzc-top"><button class="pz-x" id="fzcx">✕</button><b>🎉 Fiesta · sala ${esc(cd)}</b><span class="fzc-me" id="fzcme">${m0.i + 1}P</span></div>
-        <div class="fzc-hud" id="fzchud"></div><div class="fzc-msg" id="fzcmsg">${m0.game ? '📡 ¡De vuelta en la fiesta!' : `Estás dentro como <b>${m0.i + 1}P</b>. Elijan personajes y tablero en la pantalla central.`}</div>
+        <div class="fzc-hud" id="fzchud"></div><div class="fzc-msg" id="fzcmsg">${m0.game ? '📡 ¡De vuelta en la fiesta!' : `Estás dentro como <b>${m0.i + 1}P</b>. Elige tu personaje aquí abajo y toca «¡Listo!».`}</div>
         <div class="fzc-tvw" id="fzctvw" hidden><video id="fzctv" muted playsinline autoplay></video></div><button class="fzc-tvb" id="fzctvb">📺 Ver el tablero aquí</button>
         <div class="fzc-view" id="fzcv"></div><div class="fzc-idle" id="fzcidle">👀 Mira la pantalla grande</div>`; }
     if (C && C.link && C.link !== link) { C.link.onclose = null; try { C.link.close(); } catch (e) { } }
@@ -119,7 +133,8 @@
     $('#fzctvb').onclick = () => { C.tv = !C.tv; try { localStorage.kFzTv = C.tv ? '1' : '0'; } catch (e) { } tvBtn(); C.link.send({ t: 'tv', on: C.tv }); };
     tvBtn(); link.send({ t: 'tv', on: C.tv });
     link.on((m) => {
-      if (m.t === 'view') { if (C.down) C.pend = m; else render(m); }
+      if (m.t === 'chars') chars(m);
+      else if (m.t === 'view') { C.chars = false; if (C.down) C.pend = m; else render(m); }
       else if (m.t === 'msg') { const e = $('#fzcmsg'); if (e) { e.innerHTML = m.html; e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); } }
       else if (m.t === 'hud') hudC(m);
       else if (m.t === 'tvno') { $('#fzctvw').hidden = true; $('#fzctvb').hidden = true; }
@@ -131,6 +146,11 @@
   const hudC = (m) => { const me = K.live.dev(), h = $('#fzchud'); if (!h) return; const mi = m.pl.findIndex(p => p.dev === me);
     if (mi >= 0) { const b = $('#fzcme'); b.innerHTML = `<img src="${esc(m.pl[mi].img)}" alt=""> ${esc(m.pl[mi].n)}`; b.style.setProperty('--c', m.pl[mi].c); }
     h.innerHTML = `<small>Ronda ${Math.min(m.round, m.rounds)}/${m.rounds}</small>` + m.pl.map((p, i) => `<div class="${i === m.cur ? 'on' : ''} ${i === mi ? 'me' : ''}" style="--c:${p.c}"><img src="${esc(p.img)}" alt=""><b>${esc(p.n)}</b><span>⛩️${p.lan} · 🎉${p.f}${p.it.length ? ' · ' + p.it.join('') : ''}</span></div>`).join(''); };
+  const chars = (m) => { const v = $('#fzcv'); if (!v || C.inView) return; C.chars = true; $('#fzcidle').hidden = true;
+    v.innerHTML = `<div class="fzc-pick"><h3>${m.ready ? '✔ ¡Listo! Esperando a los demás…' : '🎭 Elige tu personaje'}</h3><div class="fzc-cards">${m.list.map(x => `<button class="fzc-card ${x.u === m.mine ? 'on' : ''} ${x.no ? 'no' : ''}" data-u="${esc(x.u)}"><img src="${esc(x.img)}" alt=""><small>${esc(x.n)}</small></button>`).join('')}</div>
+      <button class="btn wide ${m.ready ? 'ghost' : ''}" id="fzcrd">${m.ready ? '↩ Cambiar personaje' : `¡Listo con ${esc(m.name)}! ✔`}</button></div>`;
+    $$('.fzc-card', v).forEach(b => b.onclick = () => { if (b.classList.contains('no')) { K.toast('Ese personaje ya está ocupado'); return; } $$('.fzc-card', v).forEach(x => x.classList.toggle('on', x === b)); C.link.send({ t: 'pick', u: b.dataset.u }); });
+    $('#fzcrd').onclick = () => C.link.send({ t: 'rdy', on: !m.ready }); };
   const render = (m) => { const v = $('#fzcv'); if (!v) return; v.innerHTML = m.parts.map(h => `<div class="fzc-part">${h}</div>`).join(''); v.classList.toggle('mine', !!m.mine);
     $$('[data-hid]', v).forEach(x => { x.id = 'c-' + x.dataset.hid; }); $('#fzcidle').hidden = !!m.parts.length; if (m.parts.length && navigator.vibrate) try { navigator.vibrate(30); } catch (e) { } };
   // los toques del control se mandan con su posición dentro del botón

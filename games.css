@@ -592,3 +592,13 @@ body.pz-on .ar-ov{z-index:220}
 .dm-lrow .dm-t.mini{--u:16px}
 #dmhand .dm-t.can.dm-sug{box-shadow:inset 0 1px 0 #fff,0 3px 0 #d9d4c9,0 6px 0 #b9b2a4,0 0 0 4px #ffd23f,0 0 22px 4px #ffd23f;transform:translateY(-16px) scale(1.06)}
 @keyframes dmtip{to{box-shadow:inset 0 1px 0 #fff,0 3px 0 #d9d4c9,0 6px 0 #b9b2a4,0 0 0 4px #ffb300,0 0 8px 1px #ffd23f}}
+
+/* Fiesta: pantalla de inicio y elegir personaje desde el control */
+.fz-start{max-width:560px}.fz-start h2{margin:0 0 4px;font-size:28px}
+.fz-start .k-mode{min-height:150px;justify-content:center}.fz-start .k-mode i{font-size:46px}
+.fz-steps{text-align:left;margin:4px 0 12px;padding-left:22px;font-size:14px;line-height:1.45}.fz-steps li{margin:4px 0}
+.fzc-pick{padding:6px 4px;text-align:center}.fzc-pick h3{margin:6px 0 10px}
+.fzc-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-bottom:12px;max-height:52vh;overflow:auto;padding:4px}
+.fzc-card{background:#fff2;border:3px solid transparent;border-radius:16px;padding:6px 4px;color:#fff;font:inherit;display:flex;flex-direction:column;align-items:center;gap:2px}
+.fzc-card img{width:72px;height:72px;object-fit:contain}.fzc-card small{font-size:12px;font-weight:700;line-height:1.1}
+.fzc-card.on{border-color:#ffd23f;background:#ffd23f33;box-shadow:0 0 14px #ffd23f}.fzc-card.no{opacity:.35}
