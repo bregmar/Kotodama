@@ -22,7 +22,7 @@ body.pz-on{overflow:hidden}
 .pz-dslot{display:flex;min-width:0}
 .pz-hint{position:relative;z-index:2;font-weight:800;text-shadow:0 2px 0 #0005;min-height:24px;text-align:center}
 /* fichas */
-.pz-pc{position:absolute;width:4.45%;aspect-ratio:1;transform:translate(-50%,-50%);transition:left .28s ease,top .28s ease;z-index:5;cursor:pointer}
+.pz-pc{position:absolute;width:var(--pw,4.45%);aspect-ratio:1;transform:translate(-50%,-50%);transition:left .28s ease,top .28s ease;z-index:5;cursor:pointer}
 .pz-pc i,.pz-pc0{display:block;width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 35% 28%,#fff9 0 12%,#0000 30%),radial-gradient(circle at 50% 45%,var(--a) 0 55%,var(--b) 72%);box-shadow:0 2px 0 var(--b),0 4px 6px #0006,inset 0 -3px 4px #0003;border:2px solid #fff;position:relative;overflow:hidden}
 .pz-pc img,.pz-pc0 img{position:absolute;inset:-4%;width:108%;height:108%;object-fit:contain;filter:drop-shadow(0 1px 1px #0008)}
 .pz-pc.moving{z-index:9}
@@ -518,3 +518,14 @@ body.pz-on .ar-ov{z-index:220}
 /* personaje propio apartado para su dueño */
 .fz-card.resv{filter:grayscale(.75) brightness(.92);}
 .fz-card .fz-own{position:absolute;left:50%;top:6px;transform:translateX(-50%);background:rgba(20,16,40,.82);color:#ffd21a;font:700 10px/1.2 inherit;padding:2px 6px;border-radius:8px;white-space:nowrap;max-width:94%;overflow:hidden;text-overflow:ellipsis;z-index:2}
+/* parchís de 5 a 8 colores: jugadores en dos filas arriba y abajo del tablero */
+.pz.many .pz-row{display:grid!important;grid-template-columns:repeat(var(--k),minmax(0,1fr));gap:5px}
+.pz.many .pz-row>.pz-pl{grid-area:auto!important;justify-self:stretch;flex-direction:row;text-align:left;min-width:0;max-width:none;min-height:44px;padding:3px 5px 3px 3px;gap:4px}
+.pz.many .pz-av{width:30px;height:30px;font-size:14px}
+.pz.many .pz-nm b{font-size:12px}.pz.many .pz-nm small{font-size:10px}
+.pz.many .pz-board{width:min(96vw,calc(100vh - 250px),860px)}
+@media (orientation:landscape) and (min-width:800px){
+.pz.many .pz-row{grid-template-columns:1fr;width:auto;align-content:center;gap:8px}
+.pz.many .pz-row.r1{grid-area:1/1/3/2}.pz.many .pz-row.r2{grid-area:1/3/3/4}
+.pz.many .pz-row>.pz-pl{min-width:170px;max-width:230px;min-height:54px}
+.pz.many .pz-board{width:min(calc(100vh - 150px),calc(100vw - 480px),900px)}}
