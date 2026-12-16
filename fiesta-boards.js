@@ -31,6 +31,7 @@ G.FZ_ITEMS = {
   azar: { n: 'Portal sorpresa', e: '🌀', d: 'Te lleva a un lugar al azar', cost: 6 },
   cambio: { n: 'Portal de cambio', e: '🔁', d: 'Cambias de lugar con otro jugador al azar', cost: 10 },
   lento: { n: 'Dado lento', e: '🐢', d: 'El dado cambia en orden y despacio: saltas en el número que quieras', cost: 18 },
+  hanko: { n: 'Sello de goshuin', e: '㊞', d: 'Pones tu sello con tu cara en esta casilla, la de atrás o la que sigue: quien caiga ahí te paga 10 fichas el resto del juego', cost: 12 },
   sello: { n: 'Portal del monje', e: '⛩️', d: 'Te lleva directo al templo del goshuin', cost: 25 }
 };
 // ---------- grafo del tablero ----------
