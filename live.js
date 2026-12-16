@@ -120,6 +120,41 @@
     }
     throw { code: 'unavailable-id' };
   };
+  // ---------- volver a la mesa a media partida ----------
+  // cada aparato tiene un número fijo (sobrevive a cerrar la app): así la mesa sabe que eres tú y te devuelve tu color
+  L.dev = () => { let d = null; try { d = sessionStorage.kDev || localStorage.kDev; } catch (e) { }
+    if (!d) d = Math.random().toString(36).slice(2, 10); try { sessionStorage.kDev = d; localStorage.kDev = d; } catch (e) { } return d; };
+  // última mesa de cada juego (3 horas): el menú ya trae el código escrito
+  L.remember = (game, code) => { try { localStorage['kMesa_' + game] = JSON.stringify({ code, t: Date.now() }); } catch (e) { } };
+  L.forget = (game) => { try { delete localStorage['kMesa_' + game]; } catch (e) { } };
+  L.recent = (game) => { try { const o = JSON.parse(localStorage['kMesa_' + game] || 'null'); return o && Date.now() - o.t < 3 * 3600e3 ? o.code : ''; } catch (e) { return ''; } };
+  // invitado: se cortó la mesa (iPhone en segundo plano, wifi…). Reintenta con calma (no satura el servidor de salas)
+  // y al volver el anfitrión le manda el estado actual de la partida. opts: { code, hello, onGo(link, m), onQuit() }
+  const bar = (html) => { let b = document.getElementById('kreb'); if (!html) { if (b) b.remove(); return null; }
+    if (!b) { b = document.createElement('div'); b.id = 'kreb'; b.className = 'k-rejoin'; document.body.appendChild(b); } b.innerHTML = html; return b; };
+  L.rejoin = (o) => {
+    const WAIT = [1500, 3000, 5000, 8000, 12000, 20000, 30000, 30000, 30000, 30000, 30000, 30000];
+    let n = 0, timer = null, stop = false, busy = false;
+    const quit = () => { end(); o.onQuit && o.onQuit(); };
+    const show = (t, btn) => { const b = bar(`<span>📡 ${t}</span>${btn ? '<button data-re>Reintentar</button>' : ''}<button data-q>Salir</button>`);
+      b.querySelector('[data-q]').onclick = quit; const r = b.querySelector('[data-re]'); if (r) r.onclick = () => { n = 0; go(); }; };
+    const end = () => { stop = true; clearTimeout(timer); document.removeEventListener('visibilitychange', vis); window.removeEventListener('online', vis); bar(null); };
+    const go = async () => { clearTimeout(timer); timer = null; if (stop || busy) return; if (document.hidden) return;
+      busy = true; show('Volviendo a la mesa ' + o.code + '…');
+      try { const link = await enter1(o.code);
+        const m = await new Promise((res) => { const to = setTimeout(() => res(null), 8000); link.on((x) => { if (x.t === 'go' || x.t === 'full') { clearTimeout(to); res(x); } }); link.onclose = () => { clearTimeout(to); res(null); }; link.send(o.hello); });
+        busy = false; if (stop) { link.close(); return; }
+        if (m && m.t === 'go') { end(); link.onclose = null; o.onGo(link, m); return; }
+        link.close(); if (m && m.t === 'full') { end(); K.toast('La partida ya terminó o tu lugar ya no está'); o.onQuit && o.onQuit(); return; }
+      } catch (e) { busy = false; if (stop) return; }
+      if (n >= WAIT.length) { show('No se pudo volver a la mesa.', true); return; }
+      show('Se cortó la conexión. Reintentando…'); timer = setTimeout(go, WAIT[n++]); };
+    // al volver a la app o al wifi, se intenta enseguida
+    const vis = () => { if (!document.hidden && !stop && !busy) { n = Math.min(n, 2); go(); } };
+    document.addEventListener('visibilitychange', vis); window.addEventListener('online', vis);
+    show('Se cortó la conexión. Reintentando…'); timer = setTimeout(go, 800);
+    return { stop: end };
+  };
   // un solo intento a la vez aunque toquen «Entrar» varias veces
   let entering = null;
   L.enter = (code) => entering || (entering = retry(() => enter1(code)).finally(() => { entering = null; }));
