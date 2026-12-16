@@ -105,7 +105,7 @@ const daruma = (s = 1, col = 0xd7261e) => { const TH = T(), g = new TH.Group(); 
   const face = new TH.Mesh(new TH.CircleGeometry(.3 * s, 20), M(0xfff3e0)); face.position.set(0, .68 * s, .47 * s); g.add(face);
   [-1, 1].forEach(x => { const e = new TH.Mesh(new TH.CircleGeometry(.07 * s, 12), M(0x111111)); e.position.set(x * .12 * s, .72 * s, .48 * s); g.add(e); });
   const gold = new TH.Mesh(new TH.TorusGeometry(.2 * s, .03 * s, 6, 16, Math.PI), M(0xd4af37, { metalness: .5 })); gold.position.set(0, .4 * s, .45 * s); gold.rotation.z = Math.PI; g.add(gold); return shadowAll(g); };
-G.FZ_DARUMA = daruma;
+G.FZ_DARUMA = daruma; G.FZ_PARTS = { torii, pine, tree, fox, lanternStone, hall, pagoda, roof, daruma };
 const pavilion = (gold) => { const TH = T(), g = new TH.Group(); const mat = gold ? M(0xf0c230, { metalness: .3, roughness: .3, emissive: 0x7a5200, emissiveIntensity: .45 }) : M(0x4a3a2c, { roughness: .8 });
   const f1 = new TH.Mesh(new TH.BoxGeometry(4, 1.6, 3), gold ? M(0xf3efe2) : M(0xe9e4d6)); f1.position.y = .8; g.add(f1);
   const r1 = roof(4.8, 3.8, .7, gold ? 0x3a2f22 : 0x3a3a3a); r1.position.y = 1.6; g.add(r1);
@@ -149,6 +149,33 @@ G.FZ_DECOR = (bi, st, S) => {
     const mt = new TH.Mesh(new TH.ConeGeometry(32, 20, 32), M(0x4f7d4a, { flatShading: true })); mt.position.set(-20, 7, -70); s.add(mt);
     for (let k = 0; k < 7; k++) { const bam = new TH.Mesh(new TH.CylinderGeometry(.08, .08, 5, 6), M(0x7fae4a)); bam.position.set(22 + rnd(-3, 3), 2.5, -14 + rnd(-3, 3)); s.add(bam); } }
 };
+
+// Tanuki, el anfitrión de la fiesta (diseño propio inspirado en la figura tradicional: sombrero de paja, botella y linterna)
+G.FZ_TANUKI = () => { const TH = T(), g = new TH.Group(), fur = M(0x8a5a32, { roughness: .8 }), dark = M(0x3a2618, { roughness: .8 }), cream = M(0xf3e2c0, { roughness: .7 });
+  const body = new TH.Mesh(new TH.SphereGeometry(.85, 28, 20), fur); body.scale.set(1, 1.05, .95); body.position.y = .95; g.add(body);
+  const belly = new TH.Mesh(new TH.SphereGeometry(.62, 24, 18), cream); belly.scale.set(1, 1.05, .7); belly.position.set(0, .85, .42); g.add(belly);
+  [-1, 1].forEach(x => { const f = new TH.Mesh(new TH.SphereGeometry(.24, 14, 10), dark); f.scale.set(1, .55, 1.4); f.position.set(x * .38, .12, .25); g.add(f); });
+  const head = new TH.Group(); head.position.y = 2.05; g.add(head); g.userData.head = head;
+  const hd = new TH.Mesh(new TH.SphereGeometry(.58, 26, 20), fur); hd.scale.set(1.08, .95, 1); head.add(hd);
+  const muzzle = new TH.Mesh(new TH.SphereGeometry(.3, 18, 12), cream); muzzle.scale.set(1.2, .8, 1); muzzle.position.set(0, -.12, .45); head.add(muzzle);
+  const nose = new TH.Mesh(new TH.SphereGeometry(.09, 12, 8), M(0x1a1010, { roughness: .3 })); nose.position.set(0, -.04, .74); head.add(nose);
+  [-1, 1].forEach(x => { const mask = new TH.Mesh(new TH.SphereGeometry(.2, 14, 10), dark); mask.scale.set(1.25, .8, .5); mask.position.set(x * .23, .06, .46); head.add(mask);
+    const eye = new TH.Mesh(new TH.SphereGeometry(.075, 12, 8), M(0x111111, { roughness: .2 })); eye.position.set(x * .21, .08, .55); head.add(eye);
+    const sh = new TH.Mesh(new TH.SphereGeometry(.025, 6, 4), M(0xffffff, { emissive: 0xffffff })); sh.position.set(x * .21 + .03, .11, .62); head.add(sh);
+    const ear = new TH.Mesh(new TH.SphereGeometry(.16, 12, 8), dark); ear.scale.set(1, 1.1, .6); ear.position.set(x * .4, .44, 0); head.add(ear); });
+  const smile = new TH.Mesh(new TH.TorusGeometry(.09, .018, 6, 16, Math.PI), M(0x1a1010)); smile.rotation.z = Math.PI; smile.position.set(0, -.2, .7); head.add(smile);
+  // sombrero de paja
+  const hat = new TH.Group(); hat.position.y = .45; hat.rotation.z = -.12; head.add(hat); const straw = M(0xd9b45a, { roughness: .9, flatShading: true });
+  const brim = new TH.Mesh(new TH.ConeGeometry(1.05, .38, 24, 1, true), M(0xd9b45a, { roughness: .9, side: 2, flatShading: true })); hat.add(brim); const top = new TH.Mesh(new TH.ConeGeometry(.45, .4, 16), straw); top.position.y = .2; hat.add(top);
+  const band = new TH.Mesh(new TH.TorusGeometry(.42, .04, 6, 20), M(0x2b6cd6)); band.rotation.x = Math.PI / 2; band.position.y = .08; hat.add(band);
+  // brazos: izquierdo con botella, derecho saluda
+  const armL = new TH.Group(); armL.position.set(-.75, 1.35, .1); g.add(armL); const aL = new TH.Mesh(new TH.CylinderGeometry(.13, .16, .65, 10), fur); aL.position.y = -.3; aL.rotation.z = .35; armL.add(aL);
+  const bottle = new TH.Group(); bottle.position.set(-.25, -.65, .15); armL.add(bottle); const bb = new TH.Mesh(new TH.SphereGeometry(.22, 14, 10), M(0xf3efe2, { roughness: .4 })); bb.scale.y = 1.2; bottle.add(bb); const bn = new TH.Mesh(new TH.CylinderGeometry(.06, .1, .25, 10), M(0xf3efe2)); bn.position.y = .3; bottle.add(bn);
+  const lab = new TH.Mesh(new TH.BoxGeometry(.2, .2, .02), M(0xc8102e)); lab.position.set(0, 0, .22); bottle.add(lab);
+  const armR = new TH.Group(); armR.position.set(.75, 1.35, .1); g.add(armR); g.userData.armR = armR; const aR = new TH.Mesh(new TH.CylinderGeometry(.13, .16, .65, 10), fur); aR.position.y = -.3; aR.rotation.z = -.35; armR.add(aR);
+  const lan = chochin(.32); lan.position.set(.25, -.85, .1); armR.add(lan);
+  const tail = new TH.Group(); tail.position.set(0, .5, -.75); g.add(tail); for (let k = 0; k < 4; k++) { const t = new TH.Mesh(new TH.SphereGeometry(.3 - k * .03, 12, 8), k % 2 ? dark : fur); t.position.set(0, k * .12, -k * .2); tail.add(t); } g.userData.tail = tail;
+  return shadowAll(g); };
 // casillas del mar con marea (tablero 5)
 G.FZ_TIDE = (S, low) => { S.nodes.forEach((n, i) => { if (!n.sea || !S.tiles[i]) return; S.tiles[i].g.position.y = low ? 0 : -.9; S.tiles[i].g.visible = true; }); };
 })();
