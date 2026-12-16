@@ -8,9 +8,10 @@ const mesh = (geo, mat, x = 0, y = 0, z = 0) => { const m = new (T().Mesh)(geo, 
 const col = (i) => parseInt(X().COLS[i].slice(1), 16);
 const act = (o, n, s) => o && o.userData && o.userData.act && o.userData.act(n, s);
 // letrero flotante (+2, ¡Perfecto!, ¡Pica!)
-const pop = (st, sc, at, txt, color = '#fff') => { const C = X(), TH = T(); const t = C.canvasTex(512, 160, (g) => { g.font = '900 92px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 14; g.strokeStyle = '#0008'; g.strokeText(txt, 256, 80); g.fillStyle = color; g.fillText(txt, 256, 80); });
-  const s = new TH.Sprite(new TH.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); s.scale.set(2.6, .8, 1); s.position.copy(at); sc.add(s); const y0 = at.y;
-  st.tween(900, (k) => { s.position.y = y0 + k * 1.2; s.material.opacity = 1 - Math.max(0, k - .5) * 2; }).then(() => sc.remove(s)); };
+const popCache = {};
+const pop = (st, sc, at, txt, color = '#fff') => { const C = X(), TH = T(), key = txt + color; let t = popCache[key]; if (!t) { t = popCache[key] = C.canvasTex(768, 160, (g) => { g.font = '900 92px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 14; g.strokeStyle = '#0008'; g.strokeText(txt, 384, 80); g.fillStyle = color; g.fillText(txt, 384, 80); }); }
+  const s = new TH.Sprite(new TH.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); s.scale.set(3.6, .75, 1); s.position.copy(at); sc.add(s); const y0 = at.y;
+  st.tween(900, (k) => { s.position.y = y0 + k * 1.2; s.material.opacity = 1 - Math.max(0, k - .5) * 2; }).then(() => { sc.remove(s); s.material.dispose(); }); };
 
 // ===================== Nagashi Sōmen: atrapa los fideos que bajan por el bambú =====================
 MINI.somen = { n: 'Nagashi Sōmen', e: '🥢', d: 'Por tu caña de bambú bajan fideos con agua fresca. Toca justo cuando pasen por el aro para atraparlos con los palillos: justo a tiempo vale 2. ¡Pero si baja un chile 🌶️ o wasabi 🟢, no lo toques! El fideo rosa dorado vale 3.', how: () => '👆 Toca cuando el fideo pase por el aro',
@@ -39,9 +40,12 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '🥢', d: 'Por tu caña de bambú bajan 
     // la misma secuencia para todos (justo)
     const D = 40, items = []; let t = 1.2; while (t < D - 3) { const r = Math.random(), type = r < .14 ? 'chile' : r < .24 ? 'wasabi' : r < .3 ? 'oro' : 'men'; const travel = 2.7 - (t / D) * 1.1; items.push({ t0: t, arr: t + travel, type }); t += rnd(.75, 1.35) - (t / D) * .3; }
     const LANES = P.map(() => items.map(it => ({ ...it, obj: null, done: false })));
-    const makeItem = (type) => { const g = new TH.Group(); if (type === 'men' || type === 'oro') { const m = M(type === 'oro' ? 0xffb8d8 : 0xfffaf0, { roughness: .4, emissive: type === 'oro' ? 0xff7ab0 : 0x000000, emissiveIntensity: type === 'oro' ? .4 : 0 }); for (let k = 0; k < 9; k++) { const s = mesh(new TH.CylinderGeometry(.025, .025, .9, 4), m, rnd(-.12, .12), rnd(-.04, .06), 0); s.rotation.x = Math.PI / 2 + rnd(-.25, .25); s.rotation.z = rnd(-.3, .3); g.add(s); } if (type === 'oro') g.add(mesh(new TH.SphereGeometry(.09, 8, 6), M(0xffd45a, { emissive: 0xffaa00, emissiveIntensity: .6 }), 0, .1, 0)); }
-      else if (type === 'chile') { const c = mesh(new TH.ConeGeometry(.13, .6, 10), M(0xe8261e, { roughness: .3 })); c.rotation.x = Math.PI / 2; g.add(c); g.add(mesh(new TH.CylinderGeometry(.03, .03, .14, 6), M(0x3a8a2a), 0, 0, -.35)); }
-      else { const w = mesh(new TH.SphereGeometry(.2, 12, 8), M(0x8fd14a, { roughness: .8 })); w.scale.y = .7; g.add(w); } return g; };
+    const GC = { str: new TH.CylinderGeometry(.025, .025, .9, 4), dot: new TH.SphereGeometry(.09, 8, 6), chi: new TH.ConeGeometry(.13, .6, 10), stem: new TH.CylinderGeometry(.03, .03, .14, 6), was: new TH.SphereGeometry(.2, 12, 8) };
+    const MC = { men: M(0xfffaf0, { roughness: .4 }), oro: M(0xffb8d8, { roughness: .4, emissive: 0xff7ab0, emissiveIntensity: .4 }), dot: M(0xffd45a, { emissive: 0xffaa00, emissiveIntensity: .6 }), chi: M(0xe8261e, { roughness: .3 }), stem: M(0x3a8a2a), was: M(0x8fd14a, { roughness: .8 }) };
+    const sm = (g, m, x = 0, y = 0, z = 0) => { const o = new TH.Mesh(g, m); o.position.set(x, y, z); return o; };
+    const makeItem = (type) => { const g = new TH.Group(); if (type === 'men' || type === 'oro') { for (let k = 0; k < 7; k++) { const s2 = sm(GC.str, MC[type], rnd(-.12, .12), rnd(-.04, .06), 0); s2.rotation.x = Math.PI / 2 + rnd(-.25, .25); s2.rotation.z = rnd(-.3, .3); g.add(s2); } if (type === 'oro') g.add(sm(GC.dot, MC.dot, 0, .1, 0)); }
+      else if (type === 'chile') { const c = sm(GC.chi, MC.chi); c.rotation.x = Math.PI / 2; g.add(c); g.add(sm(GC.stem, MC.stem, 0, 0, -.35)); }
+      else { const w = sm(GC.was, MC.was); w.scale.y = .7; g.add(w); } return g; };
     const tap = (i, tt) => { const p = P[i]; if (p.lock > tt) return; p.chop.rotation.z = .5; setTimeout(() => { p.chop.rotation.z = 0; }, 120);
       const L2 = LANES[i]; let best = null, bd = 9; L2.forEach(it => { if (it.done || !it.obj) return; const d = Math.abs(tt - it.arr); if (d < bd) { bd = d; best = it; } });
       if (!best || bd > .2) { p.lock = tt + .35; C.sfx.bump && C.sfx.bump(); pop(st, sc, p.ring.position.clone().add(new TH.Vector3(0, 1, 0)), '¡Uy!', '#ddd'); return; }
