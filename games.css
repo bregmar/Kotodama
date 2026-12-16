@@ -565,3 +565,30 @@ body.pz-on .ar-ov{z-index:220}
 .fz-spush{position:relative;width:92px;height:92px;border-radius:50%;border:5px solid #fff;background:conic-gradient(var(--c) var(--cd,360deg),#0006 0);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 6px 0 #0005;touch-action:none;font:900 13px system-ui;padding:0}
 .fz-spush b{font-size:34px;line-height:1}.fz-spush.wait{filter:saturate(.5) brightness(.85)}.fz-spush.hit{animation:fzTap .12s}
 .fz-skip{position:absolute;right:calc(env(safe-area-inset-right) + 14px);top:calc(env(safe-area-inset-top) + 70px);z-index:9;border:0;border-radius:20px;padding:8px 16px;background:#0008;color:#fff;font:800 16px system-ui}
+
+/* tarjetas grandes para elegir modo (parchís, dominó) */
+.k-modes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 6px}
+.k-mode{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 8px;border-radius:18px;border:3px solid var(--line,#ddd);background:#fff;color:inherit;font:inherit;cursor:pointer;transition:transform .15s,box-shadow .2s,border-color .2s;box-shadow:0 4px 0 #0002}
+.k-mode i{font-style:normal;font-size:34px;line-height:1.1;filter:grayscale(.5);transition:filter .2s,transform .2s}
+.k-mode b{font-size:17px}.k-mode small{font-size:12px;opacity:.75;line-height:1.2;text-align:center}
+.k-mode.on{border-color:#ffb300;background:linear-gradient(#fff8d6,#ffe9a0);box-shadow:0 4px 0 #d18f00,0 0 0 4px #ffd23f66;transform:translateY(-2px)}
+.k-mode.on i{filter:none;transform:scale(1.15)}
+.k-mode:active{transform:translateY(2px);box-shadow:0 1px 0 #0002}
+.k-mode:disabled{opacity:.45;cursor:default}
+.k-mode.wide{width:100%;flex-direction:row;flex-wrap:wrap;justify-content:center;gap:4px 8px;margin:0 0 10px}
+.k-mode.wide small{flex-basis:100%}
+.k-mode.wide.on{border-color:#35c46f;background:linear-gradient(#eafff0,#bff0cf);box-shadow:0 4px 0 #1f9a4f,0 0 0 4px #35c46f55}
+/* dominó principiante: cada ficha con el color de quien la jugó */
+.dm-t.by{background:linear-gradient(color-mix(in srgb,var(--pc) 22%,#fff),color-mix(in srgb,var(--pc) 34%,#fff));outline:3px solid var(--pc);outline-offset:-1px}
+.dm-t.by .dm-bar{background:var(--pc)}
+.dm-seat.lrn{border-color:var(--pc)}.dm-seat.lrn .dm-av{border-color:var(--pc);box-shadow:0 0 0 3px var(--pc)}
+.dm-seat.lrn.on{border-color:#fff;box-shadow:0 0 18px var(--pc)}
+.dm-dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--pc);vertical-align:middle;border:2px solid #fff}
+.dm-lrn{margin:4px 10px 6px;background:#0005;border-radius:14px;padding:4px 8px;color:#fff;font-size:13px;max-height:30vh;overflow:auto}
+.dm-lrnb{background:none;border:0;color:#fff;font:inherit;font-weight:800;padding:4px 0;cursor:pointer}
+.dm-lrow{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;padding:3px 0;border-top:1px solid #fff2}
+.dm-lrow>i{width:14px;height:14px;border-radius:50%;background:var(--pc);border:2px solid #fff}
+.dm-lrow small{opacity:.7}.dm-lrow em{opacity:.6}.dm-lrow u{text-decoration:none;background:#f2544b;border-radius:8px;padding:0 6px;font-weight:700;font-size:12px}
+.dm-lrow .dm-t.mini{--u:16px}
+#dmhand .dm-t.can.dm-sug{box-shadow:inset 0 1px 0 #fff,0 3px 0 #d9d4c9,0 6px 0 #b9b2a4,0 0 0 4px #ffd23f,0 0 22px 4px #ffd23f;transform:translateY(-16px) scale(1.06)}
+@keyframes dmtip{to{box-shadow:inset 0 1px 0 #fff,0 3px 0 #d9d4c9,0 6px 0 #b9b2a4,0 0 0 4px #ffb300,0 0 8px 1px #ffd23f}}

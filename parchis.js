@@ -461,7 +461,7 @@
   const canTeam = (n) => NARM % 2 === 0 && n === NARM;
   const modeUI = (ov, team, n, nameOf, set) => {
     if (!canTeam(n)) team = false;
-    ov.querySelectorAll('.pz-mode [data-m]').forEach(b => { const on = (b.dataset.m === '1') === team; b.className = 'btn ' + (on ? '' : 'ghost'); b.disabled = b.dataset.m === '1' && !canTeam(n); b.onclick = () => set(b.dataset.m === '1'); });
+    ov.querySelectorAll('.pz-mode [data-m]').forEach(b => { const on = (b.dataset.m === '1') === team; b.className = 'k-mode' + (on ? ' on' : ''); b.disabled = b.dataset.m === '1' && !canTeam(n); b.onclick = () => set(b.dataset.m === '1'); });
     ov.querySelector('.pz-tinfo').innerHTML = !canTeam(n) ? (NARM % 2 ? `Con ${NARM} colores se juega cada quien solo.` : `Para jugar en equipos hay que llenar los ${NARM} colores.`) : team
       ? `${teamHTML(nameOf)}<br><span class="muted">Los compañeros se ayudan con los puentes, pero también se pueden comer.</span>` : 'Cada quien juega solo.';
     return team; };
@@ -492,7 +492,7 @@
       ov.querySelectorAll('select').forEach(s => s.onchange = () => { seat[s.dataset.c] = s.value || null; check(); }); check(); };
     const check = () => { const n = COLS.filter(c => seat[c]).length; team = modeUI(ov, team, n, (c) => seat[c] === 'bot' ? BOTN[c] : seat[c] && K.state.profiles[seat[c]] ? K.state.profiles[seat[c]].name : '', (v) => { team = v; check(); }); $('#go', ov).disabled = n < 2; };
     const ov = ovl(`<div class="modal pz-menu"><h3>${fam ? '👨‍👩‍👦 Partida en este aparato' : '🤖 Contra la compu'}</h3><p class="muted small">Elige quién juega con cada color (mínimo 2).</p>${NSEL}<div class="pz-seats"></div>
-      <div class="grid2 pz-mode" style="margin-top:8px"><button class="btn ghost" data-m="0">👤 Individual</button><button class="btn ghost" data-m="1">🤝 En equipos</button></div><p class="small pz-tinfo" style="margin:6px 0 10px;font-weight:700"></p>
+      <div class="k-modes pz-mode"><button class="k-mode" data-m="0"><i>👤</i><b>Individual</b><small>Cada quien juega solo</small></button><button class="k-mode" data-m="1"><i>🤝</i><b>En equipos</b><small>Colores de enfrente juntos</small></button></div><p class="small pz-tinfo" style="margin:6px 0 10px;font-weight:700"></p>
       <div class="grid2"><button class="btn ghost" id="bk">← Volver</button><button class="btn" id="go">¡Jugar!</button></div></div>`);
     $('#bk', ov).onclick = () => { ov.remove(); G.parchisMenu(P); };
     $('#go', ov).onclick = () => { const seats = COLS.filter(c => seat[c]).map(c => seat[c] === 'bot' ? { c, name: BOTN[c], kind: 'bot' } : meSeat(K.state.profiles[seat[c]], c));
@@ -512,7 +512,7 @@
   const hostLobby = async (P) => {
     useN(4); const dev = devId(); const seats = { am: Object.assign(meSeat(P, 'am'), { dev }) }; ALLC.slice(1).forEach(c => { seats[c] = null; }); const peers = []; let team = false, room = null, started = false;
     const ov = ovl(`<div class="modal center pz-menu"><h3>📡 Mesa de parchís</h3><div class="ar-code" id="code">····</div><p class="muted small">Diles este código. Cada quien toca «Entrar» en su aparato.</p>${NSEL}<div class="pz-seats" id="ls"></div>
-      <div class="grid2 pz-mode" style="margin-top:8px"><button class="btn ghost" data-m="0">👤 Individual</button><button class="btn ghost" data-m="1">🤝 En equipos</button></div><p class="small pz-tinfo" style="margin:6px 0 10px;font-weight:700"></p><div class="grid2" style="margin-top:10px"><button class="btn ghost" id="bk">Cancelar</button><button class="btn" id="go">¡Empezar!</button></div><p class="small muted" id="st">Abriendo mesa…</p></div>`);
+      <div class="k-modes pz-mode"><button class="k-mode" data-m="0"><i>👤</i><b>Individual</b><small>Cada quien juega solo</small></button><button class="k-mode" data-m="1"><i>🤝</i><b>En equipos</b><small>Colores de enfrente juntos</small></button></div><p class="small pz-tinfo" style="margin:6px 0 10px;font-weight:700"></p><div class="grid2" style="margin-top:10px"><button class="btn ghost" id="bk">Cancelar</button><button class="btn" id="go">¡Empezar!</button></div><p class="small muted" id="st">Abriendo mesa…</p></div>`);
     const send = (o) => peers.forEach(p => p.send(o));
     const lobby = () => send({ t: 'lobby', seats, team, n: NARM });
     const humans = () => ALLC.filter(c => seats[c] && seats[c].dev).length;
