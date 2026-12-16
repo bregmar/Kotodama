@@ -460,7 +460,7 @@ const useItem = async (i) => {
 };
 // minijuego aparte (duelo o premio) con su presentación
 const playSub = async (M, pl) => { const S0 = Object.create(S); S0.pl = pl; S0.st = S.st;
-  await miniIntro(M, pl, pl.length === 1 ? 'MINIJUEGO DE PREMIO' : 'DUELO 1 CONTRA 1'); S.st.orbOn = false; $('#fzrc').hidden = true; let res; try { res = await wipe(() => M.run(S0), pl.length === 1 ? '🏆' : '⚔️'); } catch (e) { console.error(e); res = pl.length === 1 ? 0 : [0, 1]; } S.st.orbOn = true; await wipe(() => { S.st.render2 = null; S.st.setScene(S.board); }, '🎲'); return res; };
+  await miniIntro(M, pl, pl.length === 1 ? 'MINIJUEGO DE PREMIO' : 'DUELO 1 CONTRA 1'); S.st.orbOn = false; $('#fzrc').hidden = true; let res; try { res = await wipe(() => M.run(S0), pl.length === 1 ? '🏆' : '⚔️'); } catch (e) { console.error(e); res = pl.length === 1 ? 0 : [0, 1]; } S.st.orbOn = true; S.miInfo = null; await wipe(() => { S.st.render2 = null; S.st.setScene(S.board); }, '🎲'); return res; };
 const pickSub = (REG, key) => { if (S.forceSub && REG[S.forceSub]) return REG[S.forceSub]; const ks = Object.keys(REG); S[key] = (S[key] && S[key].length ? S[key] : ks.slice().sort(() => Math.random() - .5)); return REG[S[key].pop()]; };
 const vsSpace = async (i) => { const p = S.pl[i], os = S.pl.map((q, j) => j).filter(j => j !== i); if (!os.length || !G.FZ_DUEL) return;
   await banner('⚔️ <b>¡CASILLA VS!</b><small>Reta a alguien a un duelo</small>', 1300);
@@ -480,7 +480,7 @@ const prizeSpace = async (i) => { const p = S.pl[i], IT = G.FZ_ITEMS; if (!G.FZ_
   if (p.items.length >= 3) { addF(i, IT[k].cost); await banner(`Tu bolsa está llena: te dan ${IT[k].cost} 🎉`, 1500); return; }
   p.items.push(k); act(p.obj, 'cheer', 2); hud(); await itemFx(i, k); };
 const turnOf = async (i) => {
-  S.cur = i; S.who = i; hud(); const p = S.pl[i]; focus(i);
+  S.cur = i; S.who = i; S.miInfo = null; hud(); const p = S.pl[i]; focus(i);
   await banner(`<span class="dot" style="background:${COLS[i]}"></span> Turno de <b>${esc(p.name)}</b>`, 1000);
   const nd = await useItem(i); if (!S) return;
   const { n, num } = await rollDice(i, nd);
@@ -618,6 +618,7 @@ const play = async () => {
 // ---------- minijuegos ----------
 const MINI = G.FZ_MINI = G.FZ_MINI || {};
 const miniIntro = async (M, pl, tag) => { const S0 = Object.create(S); S0.pl = pl; S0.st = S.st; const ready = pl.map(p => p.kind !== 'human');
+  S.miInfo = { t: `${M.e} ${M.n}`, how: S.pl.map(p => { const k = pl.indexOf(p); return k >= 0 && p.kind === 'human' ? String(M.how(k, pl) || '') : ''; }) };
   while (true) {
     const o = ovl(`<div class="modal center fz-mi"><small>${tag}</small><h2>${M.e} ${M.n}</h2><p>${M.d}</p><div class="fz-ctl">${pl.map((p, k) => `<div style="--c:${COLS[S.pl.indexOf(p)]}"><img src="${img(p.c)}" alt=""><b>${esc(p.name)}</b><small>${p.kind === 'human' ? M.how(k, pl) : '🤖 Compu'}</small>${p.kind === 'human' ? `<button class="fz-ready ${ready[k] ? 'on' : ''}" data-rd="${k}">${ready[k] ? '✅ ¡Listo!' : '¿Listo?'}</button>` : ''}</div>`).join('')}</div>
       <div class="grid2"><button class="btn ghost" id="pr">🎯 Practicar</button><button class="btn" id="go" ${ready.every(x => x) ? '' : 'disabled'}>¡A jugar!</button></div><p class="small muted">Practiquen las veces que quieran. Cuando todos estén listos, empieza de verdad.</p></div>`);
@@ -635,7 +636,7 @@ const miniTime = async (pick, M) => { const ks = Object.keys(MINI).filter(k => k
 const miniRound = async () => {
   if (!S.bag || !S.bag.length) { S.bag = Object.keys(MINI).filter(k => k !== S.lastMini).sort(() => Math.random() - .5); } const k = S.forceMini || S.bag.pop(), M = MINI[k]; S.lastMini = k;
   await miniTime(k, M); await miniIntro(M, S.pl, 'MINIJUEGO');
-  S.st.orbOn = false; $('#fzrc').hidden = true; const order = (await wipe(() => M.run(S), '🎮')) || S.pl.map((p, i) => i); S.st.orbOn = true; const pts = [10, 6, 3, 1];
+  S.st.orbOn = false; $('#fzrc').hidden = true; const order = (await wipe(() => M.run(S), '🎮')) || S.pl.map((p, i) => i); S.st.orbOn = true; S.miInfo = null; const pts = [10, 6, 3, 1];
   const res = ovl(`<div class="modal center fz-mi"><h2>🏁 Resultados</h2>${order.map((i, k) => `<div class="fz-rk" style="--c:${COLS[i]}"><em>${k + 1}°</em><img src="${img(S.pl[i].c)}" alt=""><b>${esc(S.pl[i].name)}</b><span>+${(pts[k] || 0) * (S.fin5 && S.fin5.dbl ? 2 : 1)} 🎉</span></div>`).join('')}<button class="btn wide" id="ok">Seguir</button></div>`);
   sfx.fan(); const mul = S.fin5 && S.fin5.dbl ? 2 : 1; order.forEach((i, k) => { const g = (pts[k] || 0) * mul; S.pl[i].f += g; S.pl[i].sx.miniF += g; if (k === 0) { S.pl[i].sx.mini1++; act(S.pl[i].obj, 'jump', 2.4); } if (k === order.length - 1) S.pl[i].sx.miniL++; }); hud();
   await new Promise(r => $('#ok', res).onclick = r); res.remove();
