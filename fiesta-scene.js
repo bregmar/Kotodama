@@ -96,15 +96,23 @@ TK.ground = (st, S, B, def) => {
     cols[i * 3] = tmp.r; cols[i * 3 + 1] = tmp.g; cols[i * 3 + 2] = tmp.b; }
   geo.setAttribute('color', new TH.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
   const terr = new TH.Mesh(geo, new TH.MeshStandardMaterial({ vertexColors: true, roughness: .92, flatShading: false })); terr.receiveShadow = true; s.add(terr); S.scn.terr = terr;
+  // agua (lago, ríos y mar alrededor): con G.FZ_FX2 = sombreador con olas, fresnel, espuma en la orilla y niebla lejana
+  const FX2 = G.FZ_FX2;
+  if (G.FZ_FX && FX2) { const wm = FX2.waterMat(st, { deep: def.deep || 0x0e74c4, shallow: def.shallow || 0x3fdcec, sky: def.skyW || 0xbfe6ff, op: .86 });
+    const sea = new TH.Mesh(FX2.waterGrid(-W / 2, W / 2, -D / 2, D / 2, .5, (x, z) => wl - ground(x, z), 150), wm); sea.position.y = wl; sea.renderOrder = 1; s.add(sea); S.scn.water = sea;
+    const deep = new TH.Mesh(new TH.PlaneGeometry(320, 320), new TH.MeshStandardMaterial({ color: def.deep || 0x0a5aa0, roughness: .5 })); deep.rotation.x = -Math.PI / 2; deep.position.y = wl - 3.3; s.add(deep);
+    (def.pools || []).forEach(p => { if (p.y <= wl + .05) return; const w = new TH.Mesh(FX2.waterGrid(p.x - p.rx - .6, p.x + p.rx + .6, p.z - p.rz - .6, p.z + p.rz + .6, .25, (x, z) => p.y - ground(x, z)), wm); w.position.y = p.y; w.renderOrder = 1; s.add(w); });
+  } else {
   // agua (lago, ríos y mar alrededor) con ondas que se mueven
-  const wt = waterTex(); wt.repeat.set(10, 10); const wmat = new TH.MeshStandardMaterial({ color: def.water || 0x27b5e8, map: wt, roughness: .12, metalness: .15, transparent: true, opacity: .86, emissive: def.water || 0x27b5e8, emissiveIntensity: .12 });
-  const sea = new TH.Mesh(new TH.PlaneGeometry(320, 320), wmat); sea.rotation.x = -Math.PI / 2; sea.position.y = wl; s.add(sea);
-  const deep = new TH.Mesh(new TH.PlaneGeometry(320, 320), new TH.MeshStandardMaterial({ color: 0x1590c8, roughness: .3 })); deep.rotation.x = -Math.PI / 2; deep.position.y = wl - 3.3; s.add(deep);
-  st.upd.push((t) => { wt.offset.set(t * .012, t * .02); });
-  (def.pools || []).forEach(p => { if (p.y <= wl + .05) return; const pm = wmat.clone(); const pt = wt.clone(); pt.repeat.set(2, 2); pt.needsUpdate = true; pm.map = pt; const w = new TH.Mesh(new TH.CircleGeometry(1, 40), pm); w.rotation.x = -Math.PI / 2; w.scale.set(p.rx * .98, p.rz * .98, 1); w.position.set(p.x, p.y, p.z); s.add(w); st.upd.push((t) => { pt.offset.set(-t * .02, t * .015); }); });
-  // espuma blanca en la orilla del mar
-  const foam = []; for (let k = 0; k < 2; k++) { const f = new TH.Mesh(new TH.RingGeometry(1, 1.03, 96), new TH.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .45, depthWrite: false })); f.rotation.x = -Math.PI / 2; f.position.y = wl + .02; s.add(f); foam.push(f); }
-  st.upd.push((t) => foam.forEach((f, k) => { const q = (t * .18 + k / 2) % 1; f.scale.set(def.rx * (1.08 + q * .09), def.rz * (1.08 + q * .09), 1); f.material.opacity = .45 * (1 - q); }));
+    const wt = waterTex(); wt.repeat.set(10, 10); const wmat = new TH.MeshStandardMaterial({ color: def.water || 0x27b5e8, map: wt, roughness: .12, metalness: .15, transparent: true, opacity: .86, emissive: def.water || 0x27b5e8, emissiveIntensity: .12 });
+    const sea = new TH.Mesh(new TH.PlaneGeometry(320, 320), wmat); sea.rotation.x = -Math.PI / 2; sea.position.y = wl; s.add(sea);
+    const deep = new TH.Mesh(new TH.PlaneGeometry(320, 320), new TH.MeshStandardMaterial({ color: 0x1590c8, roughness: .3 })); deep.rotation.x = -Math.PI / 2; deep.position.y = wl - 3.3; s.add(deep);
+    st.upd.push((t) => { wt.offset.set(t * .012, t * .02); });
+    (def.pools || []).forEach(p => { if (p.y <= wl + .05) return; const pm = wmat.clone(); const pt = wt.clone(); pt.repeat.set(2, 2); pt.needsUpdate = true; pm.map = pt; const w = new TH.Mesh(new TH.CircleGeometry(1, 40), pm); w.rotation.x = -Math.PI / 2; w.scale.set(p.rx * .98, p.rz * .98, 1); w.position.set(p.x, p.y, p.z); s.add(w); st.upd.push((t) => { pt.offset.set(-t * .02, t * .015); }); });
+    // espuma blanca en la orilla del mar
+    const foam = []; for (let k = 0; k < 2; k++) { const f = new TH.Mesh(new TH.RingGeometry(1, 1.03, 96), new TH.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .45, depthWrite: false })); f.rotation.x = -Math.PI / 2; f.position.y = wl + .02; s.add(f); foam.push(f); }
+    st.upd.push((t) => foam.forEach((f, k) => { const q = (t * .18 + k / 2) % 1; f.scale.set(def.rx * (1.08 + q * .09), def.rz * (1.08 + q * .09), 1); f.material.opacity = .45 * (1 - q); }));
+  }
   buildPaths(st, S, def, E, ground); buildFalls(st, S, def, H);
   S.pts = N.map(n => new TH.Vector3(n.x, n.y, n.z));
   return ground; };
@@ -209,8 +217,8 @@ P.rock = (col) => grp(mesh(new (T().IcosahedronGeometry)(.6, 0), M(col, { flatSh
 P.tuft = (col) => { const TH = T(), g = new TH.Group(); for (let k = 0; k < 5; k++) g.add(mesh(new TH.ConeGeometry(.06, .5, 3), M(col, { roughness: .9 }), Math.cos(k * 1.3) * .12, .2, Math.sin(k * 1.3) * .12, { r: [Math.cos(k) * .3, 0, Math.sin(k) * .3] })); return g; };
 P.flowers = (cols) => { const TH = T(), g = new TH.Group(); for (let k = 0; k < 6; k++) { const a = k * 1.05, r = .18 + (k % 3) * .12; g.add(mesh(new TH.CylinderGeometry(.015, .015, .3, 3), M(0x3f8f3a), Math.cos(a) * r, .15, Math.sin(a) * r)); g.add(mesh(new TH.SphereGeometry(.08, 6, 5), M(cols[k % cols.length], { emissive: cols[k % cols.length], emissiveIntensity: .15 }), Math.cos(a) * r, .32, Math.sin(a) * r)); } return g; };
 P.lantern = () => { const TH = T(), st = M(0xa39d90, { roughness: .9 }); return grp(mesh(new TH.CylinderGeometry(.35, .4, .2, 6), st, 0, .1, 0), mesh(new TH.CylinderGeometry(.1, .14, .8, 6), st, 0, .6, 0), mesh(new TH.CylinderGeometry(.3, .22, .15, 6), st, 0, 1.05, 0), mesh(new TH.BoxGeometry(.38, .36, .38), M(0xfff0c0, { emissive: 0xffb347, emissiveIntensity: .9 }), 0, 1.3, 0), mesh(new TH.ConeGeometry(.45, .35, 6), st, 0, 1.65, 0), mesh(new TH.SphereGeometry(.07, 6, 5), st, 0, 1.86, 0)); };
-P.daruma = () => { const TH = T(); const g = grp(mesh(new TH.SphereGeometry(.5, 11, 9), M(0xd7261e, { roughness: .3 }), 0, .55, 0, { s: [1, 1.1, .95], tint: 1 }), mesh(new TH.CircleGeometry(.29, 16), M(0xfff3e0, { roughness: .5 }), 0, .66, .465),
-    mesh(new TH.SphereGeometry(.07, 6, 4), M(0x111111), -.11, .7, .48, { s: [1, 1, .4] }), mesh(new TH.SphereGeometry(.07, 6, 4), M(0x111111), .11, .7, .48, { s: [1, 1, .4] }), mesh(new TH.TorusGeometry(.2, .035, 5, 14, Math.PI), M(0xd4af37, { metalness: .5, roughness: .35 }), 0, .4, .43, { r: [0, 0, Math.PI] }), mesh(new TH.BoxGeometry(.18, .04, .02), M(0x111111), 0, .88, .44)); return g; };
+P.daruma = () => { const TH = T(); const g = grp(mesh(new TH.SphereGeometry(.5, 10, 7), M(0xd7261e, { roughness: .3 }), 0, .55, 0, { s: [1, 1.1, .95], tint: 1 }), mesh(new TH.CircleGeometry(.29, 16), M(0xfff3e0, { roughness: .5 }), 0, .66, .465),
+    mesh(new TH.SphereGeometry(.07, 5, 3), M(0x111111), -.11, .7, .48, { s: [1, 1, .4] }), mesh(new TH.SphereGeometry(.07, 5, 3), M(0x111111), .11, .7, .48, { s: [1, 1, .4] }), mesh(new TH.TorusGeometry(.2, .035, 3, 8, Math.PI), M(0xd4af37, { metalness: .5, roughness: .35 }), 0, .4, .43, { r: [0, 0, Math.PI] }), mesh(new TH.BoxGeometry(.18, .04, .02), M(0x111111), 0, .88, .44)); return g; };
 P.toro = (col = 0xd7261e) => { const TH = T(), red = M(col, { roughness: .5 }), blk = M(0x222222); return grp(mesh(new TH.CylinderGeometry(.1, .12, 2, 8), red, -.8, 1, 0), mesh(new TH.CylinderGeometry(.1, .12, 2, 8), red, .8, 1, 0), mesh(new TH.BoxGeometry(2.3, .16, .22), blk, 0, 2.08, 0), mesh(new TH.BoxGeometry(2, .12, .16), red, 0, 1.7, 0)); };
 P.chochin = (col = 0xd7261e) => { const TH = T(); return grp(mesh(new TH.SphereGeometry(.3, 12, 10), M(col, { emissive: col, emissiveIntensity: .5, roughness: .6 }), 0, 0, 0, { s: [1, 1.3, 1] }), mesh(new TH.CylinderGeometry(.17, .17, .07, 10), M(0x222222), 0, .38, 0), mesh(new TH.CylinderGeometry(.17, .17, .07, 10), M(0x222222), 0, -.38, 0)); };
 P.stall = (col) => { const TH = T(); const g = grp(mesh(new TH.BoxGeometry(2, 1.3, 1.4), M(0xf3e9d2), 0, .65, 0), mesh(new TH.BoxGeometry(1.8, .5, .1), M(0xffd9a0, { emissive: 0xffa040, emissiveIntensity: .3 }), 0, .7, .71)); const r = mesh(new TH.ConeGeometry(1.7, .7, 4), M(col, { roughness: .45 }), 0, 1.65, 0, { r: [0, Math.PI / 4, 0], s: [1, 1, .75] }); g.add(r); g.add(mesh(new TH.BoxGeometry(2.3, .1, 1.7), M(col), 0, 1.32, 0)); return g; };
@@ -227,6 +235,28 @@ TK.temple = (S, x, z, sc = 1) => { const sh = S.nodes[S.shrineAt], g = S.scn.gro
   if (S.monk) { const a = Math.atan2(x - sh.x, z - sh.z), mx = sh.x + Math.sin(a) * 1.9, mz = sh.z + Math.cos(a) * 1.9; S.monk.position.set(mx, Math.max(g(mx, mz), sh.y), mz); S.monk.rotation.y = a + Math.PI; } };
 // cielo más saturado y nubes; ajusta la exposición para colores vivos
 TK.mood = (st, B, o = {}) => { const s = st.s; if (o.fog) { s.fog.near = o.fog[0]; s.fog.far = o.fog[1]; } st.r.toneMappingExposure = o.exp || 1.12; const sun = s.userData.sun; if (sun && o.sun) sun.color.set(o.sun); };
+
+// ---------- pase «consola» (G.FZ_FX + G.FZ_FX2): templo nuevo, luz por tablero y vida ----------
+TK.swap = (S, model) => { const tg = S.templeObj; if (!tg || !model) return; const s = S.st.s; s.children.slice().forEach(o => { const pa = o.geometry && o.geometry.parameters; if (pa && pa.radiusTop === 7 && pa.radiusBottom === 9) s.remove(o); }); tg.children.slice().forEach(c => tg.remove(c)); tg.add(model); tg.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); };
+// ¿hay lugar libre para pasto o flores? (lejos de caminos, casillas, agua y zonas reservadas)
+TK.free = (S, o = {}) => { const { def, E } = S.scn, N = S.nodes, wl = def.wl, av = o.avoid || [], ce = o.ce || 1.05, cn = o.cn || 1.4;
+  return (x, z, h) => { if (h < wl + .18 || Math.hypot(x / (def.rx + 2), z / (def.rz + 2)) > 1) return false; for (const a of av) if (Math.hypot(x - a[0], z - a[1]) < a[2]) return false;
+    for (const n of N) if (Math.abs(x - n.x) < cn && Math.abs(z - n.z) < cn && Math.hypot(x - n.x, z - n.z) < cn) return false;
+    for (const e of E) if (segD(x, z, e.a.x, e.a.z, e.b.x, e.b.z)[0] < ce) return false; return true; }; };
+// árbol nuevo si está FX2; si no, el de siempre
+const NEW = () => !!(G.FZ_FX && G.FZ_FX2);
+const MOOD = {
+  sensoji: { sky: ['#3f9dff', '#a6d8ff', '#fff0d6'], sun: 0xfff0d6, sunI: 2.6, hemi: [0xdff2ff, 0x6f6a48], hemiI: 1.05, fill: 0xa8ccff, fillI: .5, fog: [0xcfe6ff, 62, 170], exp: 1.04, sunPos: [14, 26, 12], glow: [.72, .6] },
+  chureito: { sky: ['#2a86f5', '#9cd2ff', '#ffe3ee'], sun: 0xfff3e2, sunI: 2.6, hemi: [0xe2f2ff, 0x6a6448], hemiI: 1.05, fill: 0xb0ccff, fillI: .5, fog: [0xd8eaff, 70, 190], exp: 1.04, sunPos: [-12, 26, 14], glow: [.28, .58] },
+  katsuoji: { sky: ['#4f86d6', '#ffc58e', '#ffe5c0'], sun: 0xffd29a, sunI: 2.8, hemi: [0xffe6cc, 0x6a4a2a], hemiI: 1.0, fill: 0x9fb8ff, fillI: .45, fog: [0xffdcb8, 55, 160], exp: 1.03, sunPos: [-16, 21, 12], glow: [.8, .64], sunGlow: 'rgba(255,214,150,.95)', grade: 'linear-gradient(180deg, rgba(255,170,90,.07), rgba(255,120,40,.05))' } };
+const TEMPLES = {
+  sensoji: () => { const X2 = G.FZ_FX2, g = new (T().Group)(); g.add(X2.hall({ w: 5.6, d: 4, h: 1.8, mokoshi: 1, shachi: 1, roof: 0x46524f, open: 1 })); const lan = X2.chochin(.42); lan.position.set(0, 1.9, 2.25); g.add(lan);
+    const pg = X2.pagoda(5, { body: 0xc8202a, roof: 0x3a4444, s: 2.2 }); pg.position.set(6.9, 0, -1.2); g.add(pg); const gt = X2.gate({ w: 3.4, d: 1.5, h: 2.2, roof: 0x3a4444 }); gt.position.set(-6.9, 0, 1.4); gt.rotation.y = .5; const gl = X2.chochin(.45); gl.position.y = 1.2; gt.add(gl); g.add(gt); return g; },
+  chureito: () => { const X2 = G.FZ_FX2, g = new (T().Group)(); g.add(X2.pagoda(5, { body: 0xe8453c, roof: 0x34343c, s: 2.6, wall: 0xf6eee0 })); return g; },
+  katsuoji: () => { const X2 = G.FZ_FX2, g = new (T().Group)(); g.add(X2.hall({ w: 5, d: 3.6, h: 1.7, post: 0xd7261e, roof: 0x3b3b44, shachi: 1, open: 1 })); return g; } };
+// gente del templo en lugares libres cerca de (x, z)
+const npcs = (S, list) => list.map(([k, x, z, r, col]) => { const p = TK.spots(S, 1, { area: { x, z, rx: r || 2, rz: r || 2 }, clear: 1.25, minH: S.scn.def.wl + .3 })[0]; return p ? [k, p.x, p.z, R() * 6.28, col] : null; }).filter(Boolean);
+const mood = (st, S, B, id, old) => { if (NEW()) G.FZ_FX.mood(st, S, MOOD[id]); else TK.mood(st, B, old); };
 
 // ======================= TABLEROS 1 a 3 =======================
 const BD = (id) => G.FZ_BOARDS.find(b => b.id === id), BI = (id) => G.FZ_BOARDS.findIndex(b => b.id === id);
@@ -247,15 +277,16 @@ G.FZ_SCENE.sensoji = {
     rivers: [{ p: [[23, -30], [22.5, -10], [23, 0], [22.5, 8], [21, 30]], w: 3.2, d: 1 }, { p: [[-15, -2.5], [-20, 2], [-25, 6], [-30, 9]], w: 1.5, d: .6 }],
     pools: [{ x: -13.2, z: -3.2, rx: 3.2, rz: 2.4, y: -.1 }],
     falls: [{ a: [-16.2, -4.9], b: [-14.4, -3.6], w: 1.4, bot: -.1 }] },
-  ground(st, S, B) { TK.mood(st, B, { exp: 1.12 }); TK.ground(st, S, B, this.def); },
-  decor(st, S, B) { const TH = T(), s = st.s, g = S.scn.ground; R = rng(12); TK.temple(S, -1, -16.6, 1.05);
+  ground(st, S, B) { mood(st, S, B, 'sensoji', { exp: 1.12 }); TK.ground(st, S, B, this.def); },
+  decor(st, S, B) { const TH = T(), s = st.s, g = S.scn.ground; R = rng(12); const nw = NEW(), X2 = G.FZ_FX2; if (nw) TK.swap(S, TEMPLES.sensoji()); TK.temple(S, -1, -16.6, 1.05);
     // calle Nakamise: puestos a ambos lados del atajo
     const nk = TK.alongPath(S, 2.4, 1.85, { noStairs: true }).filter(p => p.x > -4.5 && p.x < 1.5 && p.z > -6 && p.z < 13);
-    const cols = [0xe0392b, 0xf39c12, 0xe0392b, 0x2e86de]; nk.forEach((p, i) => { const st0 = P.stall(cols[i % 4]); st0.scale.setScalar(.72); TK.put(S, st0, p.x - p.sd * .5, p.z, p.sd > 0 ? Math.PI / 2 : -Math.PI / 2); });
+    const cols = [0xe0392b, 0xf39c12, 0xe0392b, 0x2e86de]; nk.forEach((p, i) => { const st0 = nw ? G.FZ_FX2.stall(cols[i % 4]) : P.stall(cols[i % 4]); st0.scale.setScalar(.72); TK.put(S, st0, p.x - p.sd * .5, p.z, p.sd > 0 ? Math.PI / 2 : -Math.PI / 2); });
     // puerta del Trueno (Kaminarimon) con el gran farol rojo junto a la salida
     const gate = new TH.Group(); const red = M(0xd42a1e, { roughness: .5 }); [-1.6, 1.6].forEach(x => { const c = new TH.Mesh(new TH.BoxGeometry(.4, 2.6, .4), red); c.position.set(x, 1.3, 0); gate.add(c); });
     const rf = new TH.Mesh(new TH.ConeGeometry(3.1, 1.1, 4), M(0x2e3a3a, { roughness: .5 })); rf.rotation.y = Math.PI / 4; rf.scale.set(.75, .8, .4); rf.position.y = 3.3; gate.add(rf); const bm = new TH.Mesh(new TH.BoxGeometry(4, .5, 1.1), red); bm.position.y = 2.75; gate.add(bm);
     const lan = P.chochin(0xd42a1e); lan.scale.setScalar(2.3); lan.position.y = 1.45; gate.add(lan); const tx = new TH.Mesh(new TH.PlaneGeometry(.7, .9), new TH.MeshBasicMaterial({ map: tex(64, 96, (c) => { c.fillStyle = '#111'; c.font = 'bold 44px serif'; c.textAlign = 'center'; c.fillText('雷', 32, 45); c.fillText('門', 32, 90); }), transparent: true })); tx.position.set(0, 1.45, .71); gate.add(tx);
+    if (nw) { gate.children.slice().forEach(c => gate.remove(c)); gate.add(X2.gate({ w: 4, d: 1.6, h: 2.7 })); const cl = X2.chochin(.6); cl.position.y = 1.5; gate.add(cl); tx.position.set(0, 1.5, .63); gate.add(tx); }
     { const e = S.scn.E.find(e => e.b.bri === 0 && e.b.brj === 0); const a = e.a, b = e.b; gate.scale.setScalar(.8); TK.put(S, gate, (a.x + b.x) / 2, (a.z + b.z) / 2, Math.atan2(b.x - a.x, b.z - a.z)); }
     // puerta Hōzōmon antes de la escalinata y la pagoda de 5 pisos
     
@@ -265,17 +296,20 @@ G.FZ_SCENE.sensoji = {
     const tower = new TH.Group(); const tw = new TH.Mesh(new TH.CylinderGeometry(.25, 1.4, 34, 8), M(0xdfe9f2, { metalness: .4, roughness: .3 })); tw.position.y = 17; tower.add(tw); const dk = new TH.Mesh(new TH.CylinderGeometry(1.6, 1.6, 1.2, 16), M(0x9fb6cc, { metalness: .5 })); dk.position.y = 23; tower.add(dk); const dk2 = dk.clone(); dk2.scale.set(.7, 1, .7); dk2.position.y = 29; tower.add(dk2); tower.position.set(36, -1, -42); s.add(tower);
     
     // casitas de madera en la orilla este
-    TK.spots(S, 5, { area: { x: 26.5, z: 2, rx: 2, rz: 7 }, sep: 3, clear: 1.8 }).forEach(p => { const h = P.house(0xf3e9d2, 0x3b4450); h.scale.setScalar(.8); TK.put(S, h, p.x, p.z, -Math.PI / 2); });
+    TK.spots(S, 5, { area: { x: 26.5, z: 2, rx: 2, rz: 7 }, sep: 3, clear: 1.8 }).forEach(p => { const h = nw ? X2.house({ noren: pick([0x2a4a8a, 0x8a2a2a, 0x2a6a4a]) }) : P.house(0xf3e9d2, 0x3b4450); h.scale.setScalar(.8); TK.put(S, h, p.x, p.z, -Math.PI / 2); });
     // árboles: cerezos cerca del camino, pinos y árboles verdes al borde
-    const sak = TK.spots(S, 26, { clear: 2.3, sep: 2.6, s0: .8, s1: 1.15, avoid: [[-1, -16, 7], [-.2, 11, 3], [8.5, -17, 3]] }); TK.inst(s, P.tree([0xff9ec4, 0xffb8d4, 0xff86b5]), sak, { occ: 2.4 });
-    TK.inst(s, P.pine(0x2e9a52), TK.spots(S, 16, { clear: 3, sep: 3, avoid: [[-1, -16, 7]], minH: .1 }).filter(p => Math.hypot(p.x / 27, p.z / 21) > .78), { occ: 2.4 });
-    TK.inst(s, P.bush(0x3fae45), TK.spots(S, 30, { clear: 1.5, sep: 1.4 })); TK.inst(s, P.flowers([0xffe14a, 0xff5c8a, 0xffffff, 0x9b6bff]), TK.spots(S, 40, { clear: 1.3, sep: 1 }), { shadow: false });
-    TK.inst(s, P.rock(0x9a9184), TK.spots(S, 14, { clear: 1.6, minH: -1 }).concat([[-15, -6.2], [-17.2, -3.5], [-11, -1.6], [-15.6, -1.8]].map(([x, z]) => ({ x, y: g(x, z), z, ry: R() * 6, s: rr(.8, 1.4) }))));
+    const sak = TK.spots(S, 26, { clear: 2.3, sep: 2.6, s0: .8, s1: 1.15, avoid: [[-1, -16, 7], [-.2, 11, 3], [8.5, -17, 3]] }); TK.inst(s, nw ? X2.sakura() : P.tree([0xff9ec4, 0xffb8d4, 0xff86b5]), sak, { occ: 2.4 });
+    TK.inst(s, nw ? X2.pine(0x2f7a40) : P.pine(0x2e9a52), TK.spots(S, 16, { clear: 3, sep: 3, avoid: [[-1, -16, 7]], minH: .1 }).filter(p => Math.hypot(p.x / 27, p.z / 21) > .78), { occ: 2.4 });
+    TK.inst(s, nw ? X2.bush(0x3fae45, 0xff6aa2) : P.bush(0x3fae45), TK.spots(S, 30, { clear: 1.5, sep: 1.4 })); TK.inst(s, P.flowers([0xffe14a, 0xff5c8a, 0xffffff, 0x9b6bff]), TK.spots(S, 40, { clear: 1.3, sep: 1 }), { shadow: false });
+    TK.inst(s, nw ? X2.rocks(0x9a9184) : P.rock(0x9a9184), TK.spots(S, 14, { clear: 1.6, minH: -1 }).concat([[-15, -6.2], [-17.2, -3.5], [-11, -1.6], [-15.6, -1.8]].map(([x, z]) => ({ x, y: g(x, z), z, ry: R() * 6, s: rr(.8, 1.4) }))));
     // peces koi en el estanque del jardín
     const koi = TK.inst(s, P.koi(), [0, 1, 2, 3, 4].map(k => ({ x: 0, y: 0, z: 0, s: .9, col: [0xff6a00, 0xffffff, 0xff3a1a, 0xffc21a, 0xff6a00][k] })), { shadow: false }); const o = new TH.Object3D(), mm = new TH.Matrix4();
     st.upd.push((t) => koi.forEach(im => { for (let k = 0; k < 5; k++) { const a = t * (.35 + k * .05) + k * 1.3; o.position.set(-13.2 + Math.cos(a) * 1.9 * (.6 + k * .08), -.22, -3.2 + Math.sin(a) * 1.3 * (.6 + k * .08)); o.rotation.set(0, -a, 0); o.updateMatrix(); mm.multiplyMatrices(o.matrix, im.userData.base || (im.userData.base = (() => { const b = new TH.Matrix4(); im.getMatrixAt(k, b); return b; })())); im.setMatrixAt(k, o.matrix.clone().multiply(im.userData.loc || (im.userData.loc = new TH.Matrix4()))); } im.instanceMatrix.needsUpdate = true; }));
     // Fuji a lo lejos
     if (G.FZ_PARTS) { } const fj = new TH.Group(); const mt = new TH.Mesh(new TH.ConeGeometry(30, 19, 48, 1, true), M(0x4f6fb0, { roughness: .9 })); mt.position.y = 9.5; fj.add(mt); const sn = new TH.Mesh(new TH.ConeGeometry(10, 6.3, 48), M(0xffffff, { roughness: .7 })); sn.position.y = 16; fj.add(sn); fj.position.set(-45, -2, -110); s.add(fj);
+    if (nw) { s.remove(fj); const f2 = X2.fuji(34, 21); f2.position.set(-45, -2, -110); s.add(f2);
+      X2.life(st, S, { area: [-28, 28, -22, 22], ok: TK.free(S, { avoid: [[-1, -16.6, 6.8]] }), grass: 5200, ponds: [[-13.2, -3.2, 2, -.1], [22.6, 0, 2.5, -.35]], heron: [[-12, -.45, -2.4, 2.2]], mist: [[-14.4, -.1, -3.6, 1.4]],
+        npc: npcs(S, [['v', 19.5, -9, 2.5, 0xd7385e], ['v', -9, 13, 2.5, 0x3d6fd8], ['v', 6, 13, 2.5], ['monk', 3.5, -12.5, 2]]) }); }
   } };
 
 // ---------- 2. Chureito (Arakurayama): pagoda en la cima, escalinata de 398 escalones, lago con pasarelas de madera, cascada ----------
@@ -294,23 +328,24 @@ G.FZ_SCENE.chureito = {
     rivers: [{ p: [[-10.5, -5.5], [-11.5, 0], [-13, 6], [-14, 11], [-15, 24]], w: 1.6, d: .6 }],
     pools: [{ x: 24.5, z: 4, rx: 4.2, rz: 7, y: -.35 }],
     falls: [{ a: [-10, -7.2], b: [-10.6, -5.2], w: 1.5, bot: -.3, speed: 1.6 }] },
-  ground(st, S, B) { TK.mood(st, B, { exp: 1.12 }); TK.ground(st, S, B, this.def); },
-  decor(st, S, B) { const TH = T(), s = st.s, g = S.scn.ground; R = rng(22); TK.temple(S, -1.5, -18.2, 1.1);
+  ground(st, S, B) { mood(st, S, B, 'chureito', { exp: 1.12 }); TK.ground(st, S, B, this.def); },
+  decor(st, S, B) { const TH = T(), s = st.s, g = S.scn.ground; R = rng(22); const nw = NEW(), X2 = G.FZ_FX2; if (nw) TK.swap(S, TEMPLES.chureito()); TK.temple(S, -1.5, -18.2, 1.1);
     // pasarela: barandal ya incluido. Sakura en la ladera, pinos arriba, bosque junto a la cascada
-    TK.inst(s, P.tree([0xff9ec4, 0xffc2da, 0xff7fb0, 0xffe0ec]), TK.spots(S, 46, { clear: 2.1, sep: 2.3, s0: .85, s1: 1.25, avoid: [[-1.5, -18, 5.5], [2, 16, 2.5]] }), { occ: 2.4 });
-    TK.inst(s, P.pine(0x2a8f4e), TK.spots(S, 18, { clear: 2.4, sep: 2.6, area: { x: -14, z: -1, rx: 9, rz: 11 } }), { occ: 2.4 });
-    TK.inst(s, P.bush(0x46b84a), TK.spots(S, 26, { clear: 1.4, sep: 1.3 })); TK.inst(s, P.flowers([0xffe14a, 0xff6aa2, 0xffffff, 0xc58bff]), TK.spots(S, 50, { clear: 1.2, sep: .9 }), { shadow: false });
-    TK.inst(s, P.rock(0x8e8478), TK.spots(S, 18, { clear: 1.5, minH: -1 }));
+    { const L = TK.spots(S, 46, { clear: 2.1, sep: 2.3, s0: .85, s1: 1.25, avoid: [[-1.5, -18, 5.5], [2, 16, 2.5]] }); if (nw) { TK.inst(s, X2.sakura(), L.filter((p, i) => i % 2), { occ: 2.4 }); TK.inst(s, X2.sakura([0xffb0cf, 0xffc8dc, 0xff96bd, 0xffe0ec]), L.filter((p, i) => !(i % 2)), { occ: 2.4 }); } else TK.inst(s, P.tree([0xff9ec4, 0xffc2da, 0xff7fb0, 0xffe0ec]), L, { occ: 2.4 }); }
+    TK.inst(s, nw ? X2.cedar(0x2a6e43) : P.pine(0x2a8f4e), TK.spots(S, 18, { clear: 2.4, sep: 2.6, area: { x: -14, z: -1, rx: 9, rz: 11 } }), { occ: 2.4 });
+    TK.inst(s, nw ? X2.bush(0x46b84a, 0xff8ab0) : P.bush(0x46b84a), TK.spots(S, 26, { clear: 1.4, sep: 1.3 })); TK.inst(s, P.flowers([0xffe14a, 0xff6aa2, 0xffffff, 0xc58bff]), TK.spots(S, 50, { clear: 1.2, sep: .9 }), { shadow: false });
+    TK.inst(s, nw ? X2.rocks(0x8e8478) : P.rock(0x8e8478), TK.spots(S, 18, { clear: 1.5, minH: -1 }));
     // torii rojos en la subida y faroles de papel
     TK.inst(s, P.toro(0xe8453c), TK.alongPath(S, 99, 0).length ? S.scn.E.filter(e => e.stairs).map(e => ({ x: lerp(e.a.x, e.b.x, .5), y: Math.min(e.a.y, e.b.y) + .1 + Math.abs(e.b.y - e.a.y) * .45, z: lerp(e.a.z, e.b.z, .5), ry: Math.atan2(e.b.x - e.a.x, e.b.z - e.a.z), s: .72 })) : []);
     const lan = TK.alongPath(S, 4.4, 1.2, { noStairs: true }).filter((p, i) => i % 2 === 0); TK.inst(s, P.lantern(), lan.map(p => Object.assign(p, { s: .7 })));
     // Fuji grande detrás, reflejado en el lago
     const fj = new TH.Group(); const mt = new TH.Mesh(new TH.ConeGeometry(42, 26, 64, 1, true), M(0x4a68b8, { roughness: .9 })); mt.position.y = 13; fj.add(mt); const sn = new TH.Mesh(new TH.ConeGeometry(15, 9.4, 64), M(0xffffff, { roughness: .7, emissive: 0xffffff, emissiveIntensity: .1 })); sn.position.y = 21.3; fj.add(sn); fj.position.set(8, -2, -95); s.add(fj);
+    if (nw) { s.remove(fj); const f2 = X2.fuji(46, 28); f2.position.set(8, -2, -95); s.add(f2); }
     // barcas en el lago
     [[25.5, 1], [24.5, 7]].forEach(([x, z], k) => { const bt = new TH.Group(); const hl = new TH.Mesh(new TH.BoxGeometry(.9, .35, 2.4), M(0xffffff)); hl.position.y = .1; bt.add(hl); const sw = new TH.Mesh(new TH.ConeGeometry(.6, 1, 4), M(0xffb3c7)); sw.position.set(0, .7, -.6); sw.rotation.y = .78; bt.add(sw); bt.position.set(x, -.35, z); s.add(bt); st.upd.push((t) => { bt.position.y = -.33 + Math.sin(t * 1.3 + k) * .05; bt.rotation.z = Math.sin(t + k) * .05; }); });
     // teleférico Kachi Kachi: estación junto al lago y otra en la cima, con cable y torres
     { const nA = S.nodes[loopAt(S, 21)], nB = S.nodes[loopAt(S, 12)], ax = nA.x + 2.6, az = nA.z + 1, bx = nB.x - 1.2, bz = nB.z - 2.6, ay = g(ax, az), by = g(bx, bz), H0 = 4.2;
-      const station = (x, z, y, ry) => { const gq = new TH.Group(); const base = new TH.Mesh(new TH.BoxGeometry(2.2, 1.6, 2.2), M(0xf3e9d2)); base.position.y = .8; gq.add(base); const rf = new TH.Mesh(new TH.BoxGeometry(2.6, .25, 2.6), M(0xd7261e)); rf.position.y = 1.7; gq.add(rf); const tw = new TH.Mesh(new TH.BoxGeometry(.35, H0, .35), M(0x666a70, { metalness: .5, roughness: .4 })); tw.position.y = H0 / 2; gq.add(tw); const wh = new TH.Mesh(new TH.TorusGeometry(.5, .08, 6, 16), M(0x333333)); wh.position.y = H0; gq.add(wh); TK.put(S, gq, x, z, ry); };
+      const station = (x, z, y, ry) => { const gq = new TH.Group(); const base = new TH.Mesh(new TH.BoxGeometry(2.2, 1.6, 2.2), M(0xf3e9d2)); base.position.y = .8; gq.add(base); const rf = new TH.Mesh(new TH.BoxGeometry(2.6, .25, 2.6), M(0xd7261e)); rf.position.y = 1.7; gq.add(rf); const tw = new TH.Mesh(new TH.BoxGeometry(.35, H0, .35), M(0x666a70, { metalness: .5, roughness: .4 })); tw.position.y = H0 / 2; gq.add(tw); const wh = new TH.Mesh(new TH.TorusGeometry(.5, .08, 6, 16), M(0x333333)); wh.position.y = H0; gq.add(wh); if (NEW()) { base.visible = rf.visible = false; const hs = G.FZ_FX2.house({ w: 2.3, d: 2.1, h: 1.4, roof: 0xc8302a, wall: 0xf6efe0 }); hs.position.z = .3; gq.add(hs); } TK.put(S, gq, x, z, ry); };
       const ry = Math.atan2(bx - ax, bz - az); station(ax, az, ay, ry); station(bx, bz, by, ry); const pts = []; const NS = 14; for (let k = 0; k <= NS; k++) { const t = k / NS, y = lerp(ay, by, t) + H0 - Math.sin(t * Math.PI) * 1.2 + (t > 0 && t < 1 ? 0 : 0); pts.push(V3(lerp(ax, bx, t), y, lerp(az, bz, t))); }
       for (let k = 1; k < pts.length; k++) { const a = pts[k - 1], b = pts[k], c = new TH.Mesh(new TH.CylinderGeometry(.035, .035, a.distanceTo(b), 4), M(0x222222)); c.position.copy(a).add(b).multiplyScalar(.5); c.lookAt(b); c.rotateX(Math.PI / 2); s.add(c); }
       const mid = pts[NS >> 1]; const tw = new TH.Mesh(new TH.BoxGeometry(.3, 1, .3), M(0x666a70, { metalness: .5 })); const my = g(mid.x, mid.z); tw.scale.y = mid.y - my; tw.position.set(mid.x, my + (mid.y - my) / 2, mid.z); s.add(tw);
@@ -319,7 +354,9 @@ G.FZ_SCENE.chureito = {
       const at = (u) => { const f = u * NS, k = Math.min(NS - 1, Math.floor(f)); return pts[k].clone().lerp(pts[k + 1], f - k); }; st.upd.push((t) => { const u = (Math.sin(t * .25) + 1) / 2; cab.position.copy(at(u)); cab.rotation.y = ry; });
       S.scn.rope = { pts: pts.slice(), to: loopAt(S, 12) }; }
     // casitas del pueblo junto al lago
-    TK.spots(S, 4, { area: { x: 8, z: 15, rx: 6, rz: 3 }, sep: 3.2, clear: 1.8 }).forEach(p => { const h = P.house(0xf6efe0, 0x50415a); h.scale.setScalar(.75); TK.put(S, h, p.x, p.z, Math.PI); });
+    TK.spots(S, 4, { area: { x: 8, z: 15, rx: 6, rz: 3 }, sep: 3.2, clear: 1.8 }).forEach(p => { const h = nw ? X2.house({ roof: 0x50415a, noren: pick([0x2a4a8a, 0x8a2a2a]) }) : P.house(0xf6efe0, 0x50415a); h.scale.setScalar(.75); TK.put(S, h, p.x, p.z, Math.PI); });
+    if (nw) X2.life(st, S, { area: [-28, 28, -22, 22], ok: TK.free(S, { avoid: [[-1.5, -18.2, 4.5]] }), grass: 5200, gcols: [0x4fb02e, 0x5cc23a, 0x3f9a28, 0x6fcf44, 0x8ed650], ponds: [[24.5, 4, 3, -.35], [-12, 3, 1.5, -.35]], heron: [[22.8, -.65, 2.2, -1]], mist: [[-10.6, -.3, -5.2, 1.5]],
+      npc: npcs(S, [['v', 6, -7, 2.5, 0xd7385e], ['v', 8, 13, 2.5], ['v', 18, 8, 2.5, 0x7c4dff]]) });
   } };
 
 // ---------- 3. Katsuō-ji (Minoh): adoquín, terrazas con escaleras, estanque con puente rojo, cascada de Minoh y cientos de daruma ----------
@@ -339,13 +376,13 @@ G.FZ_SCENE.katsuoji = {
     rivers: [{ p: [[15.5, -7.5], [14, -2], [15.5, 4], [12, 9.5], [4, 8.5], [-2, 9.5], [-4, 12]], w: 1.7, d: .6 }],
     pools: [{ x: -2.5, z: 10.5, rx: 6.5, rz: 3.2, y: -.35 }],
     falls: [{ a: [16.4, -9.6], b: [15.6, -7.6], w: 1.8, top: 5.6, bot: -.3, speed: 1.8 }] },
-  ground(st, S, B) { TK.mood(st, B, { exp: 1.1, sun: 0xffe2b8 }); TK.ground(st, S, B, this.def); },
-  decor(st, S, B) { const TH = T(), s = st.s, g = S.scn.ground; R = rng(32); TK.temple(S, 0, -18.4, 1.1);
+  ground(st, S, B) { mood(st, S, B, 'katsuoji', { exp: 1.1, sun: 0xffe2b8 }); TK.ground(st, S, B, this.def); },
+  decor(st, S, B) { const TH = T(), s = st.s, g = S.scn.ground; R = rng(32); const nw = NEW(), X2 = G.FZ_FX2; if (nw) TK.swap(S, TEMPLES.katsuoji()); TK.temple(S, 0, -18.4, 1.1);
     // arces rojos y naranjas de Minoh, con darumas escondidos en las ramas
     const mcols = [[0xe8331c, 0xff5a1f, 0xd81e1e], [0xff8a1a, 0xffb020, 0xff6a1a], [0xf2c12e, 0xffd94a, 0xe8a21a]];
     const trees = TK.spots(S, 54, { clear: 2.2, sep: 2.2, s0: .85, s1: 1.25, avoid: [[0, -18.4, 5.5]] }); const groups = [[], [], []]; trees.forEach((p, i) => groups[i % 3].push(p));
     const dar = [], tdar = [], DC = [0xd7261e, 0xd7261e, 0xd7261e, 0xe8331c, 0xffffff, 0xd4a017, 0xff7aa8, 0x2a2a2a];
-    groups.forEach((list, k) => { const pr = P.maple(mcols[k]); TK.inst(s, pr, list, { occ: 2.5 }); const top = pr.userData.top;
+    groups.forEach((list, k) => { const pr = nw ? X2.maple(mcols[k]) : P.maple(mcols[k]); TK.inst(s, pr, list, { occ: 2.5 }); const top = pr.userData.top;
       list.forEach(p => { const n = 3 + Math.floor(R() * 4); for (let j = 0; j < n; j++) { const b = top[Math.floor(R() * top.length)], a = R() * 6.28, el = rr(.15, .9), rad = b[3] * .95 * p.s; const lx = b[0] * p.s + Math.cos(a) * Math.cos(el) * rad, lz = b[2] * p.s + Math.sin(a) * Math.cos(el) * rad, ly = b[1] * p.s + Math.sin(el) * rad;
         const c = Math.cos(p.ry), sn = Math.sin(p.ry); tdar.push({ x: p.x + lx * c + lz * sn, y: p.y + ly - .12, z: p.z - lx * sn + lz * c, ry: Math.atan2(lx * c + lz * sn, -lx * sn + lz * c), s: rr(.16, .26), col: pick(DC), oc: { x: p.x, y: p.y + 1.8 * p.s, z: p.z, s: p.s * 2.5 / 2.4 } }); } }); });
     TK.inst(s, P.daruma(), tdar, { occ: 2.4 });
@@ -360,17 +397,23 @@ G.FZ_SCENE.katsuoji = {
     dar.forEach(d => { if (d.ry == null) d.ry = R() * 6.28; }); TK.inst(s, P.daruma(), dar); S.darumaCount = dar.length + tdar.length;
     // faroles de piedra y estanque con koi
     TK.inst(s, P.lantern(), TK.alongPath(S, 5, 1.6, { noStairs: true }).filter((p, i) => i % 2 === 0).map(p => Object.assign(p, { s: .75 })));
-    TK.inst(s, P.bush(0x9cb83a), TK.spots(S, 20, { clear: 1.5, sep: 1.4 })); TK.inst(s, P.rock(0x8a8076), TK.spots(S, 16, { clear: 1.5, minH: -1 }));
-    TK.inst(s, P.pine(0x3a7d3e), TK.spots(S, 12, { clear: 2.6, sep: 3, area: { x: 19, z: -12, rx: 7, rz: 8 } }));
+    TK.inst(s, nw ? X2.bush(0xa0a83a, 0xe8331c) : P.bush(0x9cb83a), TK.spots(S, 20, { clear: 1.5, sep: 1.4 })); TK.inst(s, nw ? X2.rocks(0x8a8076) : P.rock(0x8a8076), TK.spots(S, 16, { clear: 1.5, minH: -1 }));
+    TK.inst(s, nw ? X2.pine(0x3a6a34) : P.pine(0x3a7d3e), TK.spots(S, 12, { clear: 2.6, sep: 3, area: { x: 19, z: -12, rx: 7, rz: 8 } }));
     const kp = [0, 1, 2, 3, 4, 5].map(k => ({ x: 0, y: 0, z: 0, s: .9, col: [0xff6a00, 0xffffff, 0xff3a1a, 0xffc21a, 0xff6a00, 0xffffff][k] })); const koi = TK.inst(s, P.koi(), kp, { shadow: false }); const o = new TH.Object3D(), locs = koi.map(im => { const m = new TH.Matrix4(); im.getMatrixAt(0, m); const p = new TH.Vector3(), q = new TH.Quaternion(), sc = new TH.Vector3(); m.decompose(p, q, sc); return null; });
     // la puerta del templo con muchos darumas y la gran pagoda roja
-    const pg = G.FZ_PARTS.pagoda(3, 0xd7261e, 0x3b3b44, 1); TK.put(S, pg, -10.5, -16.5, .2);
+    const pg = nw ? X2.pagoda(3, { body: 0xd7261e, roof: 0x3b3b44, s: 2.4 }) : G.FZ_PARTS.pagoda(3, 0xd7261e, 0x3b3b44, 1); TK.put(S, pg, -10.5, -16.5, .2);
     
     // montañas de Minoh al fondo, en otoño
-    [[-30, -60, 30, 0xc4542a], [10, -70, 38, 0xd9752e], [45, -55, 26, 0xb8462a], [-60, -40, 22, 0xe0902e]].forEach(([x, z, r, c]) => { const h = new TH.Mesh(new TH.SphereGeometry(r, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), M(c, { roughness: 1, flatShading: true })); h.scale.y = .32; h.position.set(x * 1.4, -2, z * 1.5); s.add(h); });
+    if (nw) [[-30, -60, 30], [10, -70, 38], [45, -55, 26], [-60, -40, 22]].forEach(([x, z, r], k) => { const mt = G.FZ_FX2.mount(r * 1.15, r * .45, k % 2 ? [0xb8462a, 0xd9752e, 0xe8a030, 0x7a7a3a, 0xc4542a] : [0xc4542a, 0xe0902e, 0x8a8a3a, 0xd9752e]); mt.position.set(x * 1.6, -2.5, z * 1.8); s.add(mt); });
+    else [[-30, -60, 30, 0xc4542a], [10, -70, 38, 0xd9752e], [45, -55, 26, 0xb8462a], [-60, -40, 22, 0xe0902e]].forEach(([x, z, r, c]) => { const h = new TH.Mesh(new TH.SphereGeometry(r, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), M(c, { roughness: 1, flatShading: true })); h.scale.y = .32; h.position.set(x * 1.4, -2, z * 1.5); s.add(h); });
     // nado de los koi
     const kt = koi; st.upd.push((t) => { kt.forEach((im, mi) => { if (!im.userData.loc) { im.userData.loc = []; for (let k = 0; k < 6; k++) { const m = new TH.Matrix4(); im.getMatrixAt(k, m); im.userData.loc.push(m); } } for (let k = 0; k < 6; k++) { const a = t * (.3 + k * .05) + k * 1.1; o.position.set(-2.5 + Math.cos(a) * 4 * (.5 + k * .07), -.55, 10.5 + Math.sin(a) * 1.8 * (.5 + k * .07)); o.rotation.set(0, -a, 0); o.scale.setScalar(1); o.updateMatrix(); im.setMatrixAt(k, o.matrix.clone().multiply(im.userData.loc[k])); } im.instanceMatrix.needsUpdate = true; }); });
+    if (nw) X2.life(st, S, { area: [-28, 28, -22, 22], ok: TK.free(S, { avoid: [[0, -18.4, 4.8]] }), grass: 4800, gcols: [0x9ab83a, 0xb8b440, 0x7fa636, 0xc9b64a, 0x8fae3a], fcols: [0xe8331c, 0xe8331c, 0xffffff, 0xffd23a], bf: 4, ponds: [[-2.5, 10.5, 3.5, -.35]], heron: [[-7.5, -.65, 11.2, 1]], mist: [[15.6, -.3, -7.6, 1.8]],
+      npc: npcs(S, [['monk', 3.5, -15, 2], ['v', -6, -13, 2.5, 0x3d6fd8], ['v', 8, 12, 2.5]]) });
   } };
+
+G.FZ_SCENE.sensoji.leaves = [0xffb7d0, 0xff9ec4, 0xffd6e6, 0xffffff]; G.FZ_SCENE.chureito.leaves = [0xffb7d0, 0xff9ec4, 0xffd6e6];
+G.FZ_SCENE.katsuoji.leaves = [0xe8331c, 0xff6a1a, 0xffb020, 0xd81e1e, 0xf2c12e];
 
 // ======================= CASILLAS ESPECIALES ⭐ (algo pasa en el tablero) =======================
 const V3 = (x, y, z) => new (T().Vector3)(x, y, z);
