@@ -537,3 +537,7 @@ body.pz-on .ar-ov{z-index:220}
 .fz-spush{position:relative;width:92px;height:92px;border-radius:50%;border:5px solid #fff;background:conic-gradient(var(--c) var(--cd,360deg),#0006 0);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 6px 0 #0005;touch-action:none;font:900 13px system-ui;padding:0}
 .fz-spush b{font-size:34px;line-height:1}.fz-spush.wait{filter:saturate(.5) brightness(.85)}.fz-spush.hit{animation:fzTap .12s}
 .fz-skip{position:absolute;right:calc(env(safe-area-inset-right) + 14px);top:calc(env(safe-area-inset-top) + 70px);z-index:9;border:0;border-radius:20px;padding:8px 16px;background:#0008;color:#fff;font:800 16px system-ui}
+/* «Un solo aparato»: cada jugador en su lado del iPad (fiesta-edges.js) */
+.fz-ew{position:absolute;z-index:7;pointer-events:none;transform-origin:50% 50%}
+.fz-ew>.fz-in-edge{position:relative!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;margin:0!important;pointer-events:auto}
+.fz.fz-has-top .fz-clock{left:calc(env(safe-area-inset-left) + 14px);top:calc(env(safe-area-inset-top) + 60px);transform:none}
