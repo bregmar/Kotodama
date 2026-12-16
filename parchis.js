@@ -6,14 +6,18 @@
   const { $, $$, esc, sfx } = K;
   const AR = () => window.ARENA;
   const G = K.games = K.games || {};
-  const COLS = ['am', 'az', 'ro', 've'];
-  const CN = { am: 'Amarillo', az: 'Azul', ro: 'Rojo', ve: 'Verde' };
-  const CC = { am: ['#ffd23f', '#e0a000', '#fff3b8'], az: ['#3d8bff', '#1f5fc7', '#cfe2ff'], ro: ['#f2544b', '#b8312a', '#ffd3cf'], ve: ['#35c46f', '#1f8f4c', '#c9f2d9'] };
-  const EXIT = { am: 5, az: 22, ro: 39, ve: 56 };
-  const ENTRY = { am: 68, az: 17, ro: 34, ve: 51 };
-  const SAFE = new Set([5, 12, 17, 22, 29, 34, 39, 46, 51, 56, 63, 68]);
-  const MATE = { am: 'ro', ro: 'am', az: 've', ve: 'az' };
-  const LAST_RING = 63, GOAL = 71;
+  // tablero de 4 a 8 brazos (un color por brazo). Con 4 es el tablero cuadrado clásico; con 5 a 8, uno en forma de estrella.
+  const ALLC = ['am', 'az', 'ro', 've', 'mo', 'na', 'rs', 'ci'];
+  const CN = { am: 'Amarillo', az: 'Azul', ro: 'Rojo', ve: 'Verde', mo: 'Morado', na: 'Naranja', rs: 'Rosa', ci: 'Turquesa' };
+  const DOT = { am: '🟡', az: '🔵', ro: '🔴', ve: '🟢', mo: '🟣', na: '🟠', rs: '🩷', ci: '🩵' };
+  const CC = { am: ['#ffd23f', '#e0a000', '#fff3b8'], az: ['#3d8bff', '#1f5fc7', '#cfe2ff'], ro: ['#f2544b', '#b8312a', '#ffd3cf'], ve: ['#35c46f', '#1f8f4c', '#c9f2d9'],
+    mo: ['#9b5de5', '#6a2fb5', '#e6d6fb'], na: ['#ff8c2b', '#c75f00', '#ffe0c2'], rs: ['#ff6fb5', '#c73d82', '#ffd6ea'], ci: ['#2ec4c4', '#168a8a', '#c8f2f2'] };
+  let NARM = 0, NR = 68, COLS, EXIT, ENTRY, SAFE, LAST_RING, GOAL, W;
+  const useN = (n) => { n = n || 4; if (n === NARM) return; NARM = n; NR = 17 * n; COLS = ALLC.slice(0, n); EXIT = {}; ENTRY = {}; SAFE = new Set();
+    COLS.forEach((c, k) => { EXIT[c] = 17 * k + 5; ENTRY[c] = k ? 17 * k : NR; [5, 12, 17].forEach(d => SAFE.add(17 * k + d)); });
+    LAST_RING = NR - 5; GOAL = LAST_RING + 8; W = n === 4 ? W4 : 2 * RAD().R; };
+  // equipos: brazos alternos (con 4: Amarillo+Rojo contra Azul+Verde; con 6: 3 contra 3; con 8: 4 contra 4)
+  const tm = (c) => ALLC.indexOf(c) % 2;
 
   // ---------- geometría: tablero de 19 × 19 ----------
   const cellOf = (n) => {
@@ -32,17 +36,30 @@
   };
   const lane = (c, k) => ({ am: [k, 9], az: [9, 18 - k], ro: [18 - k, 9], ve: [9, k] })[c];
   // las 3 columnas de cada brazo son más anchas (B) para que quepan dos fichas lado a lado
-  const B = 1.85, W = 16 + 3 * B, CTR = 8 + 1.5 * B, FAR = 8 + 3 * B;
+  const B = 1.85, W4 = 16 + 3 * B, CTR = 8 + 1.5 * B, FAR = 8 + 3 * B;
   const M = (i) => i <= 8 ? i : i <= 11 ? 8 + (i - 8) * B : FAR + (i - 11);
   const SZ = (i) => i >= 8 && i <= 10 ? B : 1;
   const ctr = (x, y) => [M(x) + SZ(x) / 2, M(y) + SZ(y) / 2];
   const hc = (v) => v < 8 ? 4 : FAR + 4;
   const HOME = { am: [hc(4), hc(15)], az: [hc(15), hc(15)], ro: [hc(15), hc(4)], ve: [hc(4), hc(4)] };
   const META = { am: [(16 + CTR) / 3, CTR], az: [CTR, (2 * FAR + CTR) / 3], ro: [(2 * FAR + CTR) / 3, CTR], ve: [CTR, (16 + CTR) / 3] };
-  const ringNo = (c, s) => ((EXIT[c] - 1 + s) % 68) + 1;
+  const ringNo = (c, s) => ((EXIT[c] - 1 + s) % NR) + 1;
+  // ---------- geometría del tablero en estrella (5 a 8 brazos) ----------
+  const RAD = () => { const r0 = Math.max(2.9, 3.5 / (2 * Math.sin(Math.PI / NARM))); return { r0, R: r0 + 9.4 }; };
+  const ang = (m) => Math.PI / 2 + 2 * Math.PI * m / NARM;
+  const RP = (m, r, off) => { const a = ang(m), { R } = RAD(); return [R + r * Math.cos(a) - off * Math.sin(a), R + r * Math.sin(a) + off * Math.cos(a)]; };
+  const rCell = (q) => { const { r0 } = RAD(), m = Math.floor((q - 1) / 17), j = (q - 1) % 17;
+    if (j < 8) return { m, r: r0 + 7 - j, off: 1 }; if (j < 16) return { m: (m + 1) % NARM, r: r0 + j - 8, off: -1 }; return { m: (m + 1) % NARM, r: r0 + 8, off: 0 }; };
+  const rSpot = (c, s, i) => { const m = COLS.indexOf(c), { r0, R } = RAD();
+    if (s < 0) { const a = ang(m) + Math.PI / NARM, rh = r0 + 5.4, hx = R + rh * Math.cos(a), hy = R + rh * Math.sin(a); return [hx + (i % 2 ? .78 : -.78), hy + (i < 2 ? -.78 : .78)]; }
+    if (s <= LAST_RING) { const k = rCell(ringNo(c, s)); return RP(k.m, k.r, k.off); }
+    if (s < GOAL) return RP(m, r0 + 8 - (s - LAST_RING), 0);
+    return RP(m, r0 * .62 - (i >> 1) * .62, (i % 2 ? .3 : -.3) * Math.min(1.4, r0 / 3)); };
+  useN(4);
   const gridOf = (c, s) => s >= 0 && s <= LAST_RING ? cellOf(ringNo(c, s)) : s > LAST_RING && s < GOAL ? lane(c, s - LAST_RING) : null;
   // centro (en unidades de casilla) donde se dibuja una ficha en el paso s
   const spot = (c, s, i) => {
+    if (NARM !== 4) return rSpot(c, s, i);
     if (s < 0) { const [x, y] = HOME[c]; return [x + (i % 2 ? 1.5 : -1.5) - .5 + .5, y + (i < 2 ? -1.5 : 1.5)]; }
     if (s <= LAST_RING) return ctr(...cellOf(ringNo(c, s)));
     if (s < GOAL) return ctr(...lane(c, s - LAST_RING));
@@ -52,9 +69,9 @@
 
   // ---------- reglas ----------
   const active = (st) => st.seats.map(s => s.c);
-  const isMate = (st, a, b) => st.team && MATE[a] === b;
+  const isMate = (st, a, b) => st.team && a !== b && tm(a) === tm(b);
   const done = (st, c) => st.p[c].every(s => s === GOAL);
-  const ctrl = (st, seat) => { const c = st.seats[seat].c; return st.team && done(st, c) ? MATE[c] : c; };
+  const ctrl = (st, seat) => { const c = st.seats[seat].c; if (!st.team || !done(st, c)) return c; return active(st).find(x => isMate(st, c, x) && !done(st, x)) || c; };
   const occ = (st, n) => { const r = []; for (const c of active(st)) st.p[c].forEach((s, i) => { if (s >= 0 && s <= LAST_RING && ringNo(c, s) === n) r.push({ c, i }); }); return r; };
   // puente = 2 fichas en la misma casilla. De un color (en cualquier casilla): solo pasa el dueño y, por parejas, su compañero.
   // De dos colores (solo posible en estrella): solo pasan esos dos colores.
@@ -81,7 +98,7 @@
   };
   // opciones de jugada del turno actual
   const options = (st) => {
-    if (st.ph !== 'move') return [];
+    useN(st.n); if (st.ph !== 'move') return [];
     const c = ctrl(st, st.turn), out = [];
     if (st.bon.length) { const n = st.bon[0]; st.p[c].forEach((s, i) => { const g = canGo(st, c, i, n); if (g) out.push({ c, i, n, use: 'b', to: g.to, cap: g.cap }); }); return out; }
     const [a, b] = st.d, fa = !st.u[0], fb = !st.u[1], ex = canExit(st, c);
@@ -99,7 +116,7 @@
     return out;
   };
   const winner = (st) => {
-    if (st.team) { for (const [x, y] of [['am', 'ro'], ['az', 've']]) if (st.p[x] && st.p[y] && done(st, x) && done(st, y)) return [x, y]; return null; }
+    if (st.team) { for (const t of [0, 1]) { const g = active(st).filter(c => tm(c) === t); if (g.length && g.every(c => done(st, c))) return g; } return null; }
     for (const c of active(st)) if (done(st, c)) return [c]; return null;
   };
   const nextTurn = (st, ev) => { st.turn = (st.turn + 1) % st.seats.length; st.ph = 'roll'; st.dbl = 0; st.must = null; st.ban = null; st.u = [true, true]; st.bon = []; ev.push({ e: 'turn', seat: st.turn }); };
@@ -115,7 +132,7 @@
   };
   // aplica una acción (igual en todos los aparatos); devuelve eventos para animar
   const step = (st, a) => {
-    const ev = [];
+    useN(st.n); const ev = [];
     if (a.t === 'bot') { const s = st.seats.find(x => x.c === a.c); if (s) { s.kind = 'bot'; s.dev = null; ev.push({ e: 'bot', c: a.c }); } return ev; }
     if (a.t === 'roll') {
       if (st.ph !== 'roll') return ev;
@@ -140,8 +157,8 @@
     }
     return ev;
   };
-  const newGame = (seats, team) => { const st = { v: 1, seats, team: !!team, p: {}, turn: 0, ph: 'roll', d: [5, 2], u: [true, true], bon: [], dbl: 0, win: null }; seats.forEach(s => { st.p[s.c] = [-1, -1, -1, -1]; }); return st; };
-  G.pz = { cellOf, canGo, options, step, newGame, ringNo, SAFE, EXIT, spot };
+  const newGame = (seats, team, n) => { useN(n || 4); const st = { v: 1, n: NARM, seats, team: !!team, p: {}, turn: 0, ph: 'roll', d: [5, 2], u: [true, true], bon: [], dbl: 0, win: null }; seats.forEach(s => { st.p[s.c] = [-1, -1, -1, -1]; }); return st; };
+  G.pz = { useN, cellOf, canGo, options, step, newGame, ringNo, SAFE, EXIT, spot };
 
   // ---------- la compu ----------
   const threat = (st, c, n) => { // ¿hay rivales detrás a 1–12 casillas que puedan comer en n?
@@ -191,7 +208,26 @@
 
   // ---------- dibujo del tablero ----------
   const star = (cx, cy, r, fill) => { let d = ''; for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? r * .45 : r; d += (k ? 'L' : 'M') + (cx + rr * Math.cos(a)).toFixed(2) + ' ' + (cy + rr * Math.sin(a)).toFixed(2); } return `<path d="${d}Z" fill="${fill}"/>`; };
+  const starSVG = (T, seats) => {
+    const U = 10, { r0, R } = RAD(), V = 2 * R * U, used = new Set(seats), deg = (m) => ang(m) * 180 / Math.PI;
+    const cell = (x, y, a, fill) => `<rect x="-4.6" y="-4.6" width="9.2" height="9.2" rx="1.4" fill="${fill}" transform="translate(${(x * U).toFixed(2)} ${(y * U).toFixed(2)}) rotate(${a.toFixed(1)})"/>`;
+    let o = `<svg viewBox="0 0 ${V} ${V}" class="pz-svg" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="fr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${T.frame}"/><stop offset="1" stop-color="${T.frame2}"/></linearGradient></defs>
+      <circle cx="${V / 2}" cy="${V / 2}" r="${V / 2}" fill="url(#fr)"/><circle cx="${V / 2}" cy="${V / 2}" r="${V / 2 - 5}" fill="${T.line}"/>`;
+    COLS.forEach((c, m) => { const on = used.has(c), a = ang(m) + Math.PI / NARM, rh = r0 + 5.4, hx = (R + rh * Math.cos(a)) * U, hy = (R + rh * Math.sin(a)) * U;
+      o += `<circle cx="${hx}" cy="${hy}" r="${Math.min(26, (2 * rh * Math.sin(Math.PI / NARM) - 2.6) * U / 2)}" fill="${on ? CC[c][0] : '#cfc8bd'}"/>`;
+      for (let i = 0; i < 4; i++) { const [px, py] = rSpot(c, -1, i); o += `<circle cx="${px * U}" cy="${py * U}" r="4.6" fill="${on ? CC[c][1] : '#a9a196'}" opacity=".5"/>`; } });
+    for (let q = 1; q <= NR; q++) { const k = rCell(q), [x, y] = RP(k.m, k.r, k.off), sf = SAFE.has(q), ex = COLS.find(c => EXIT[c] === q);
+      o += cell(x, y, deg(k.m), ex ? CC[ex][2] : sf ? T.safe : T.cell);
+      if (sf) o += star(x * U, y * U, 3.1, ex ? CC[ex][1] : T.num); else o += `<text x="${x * U}" y="${y * U + 1.5}" font-size="3.6" text-anchor="middle" fill="${T.num}" font-family="system-ui" font-weight="800" opacity=".85">${q}</text>`; }
+    COLS.forEach((c, m) => { for (let k = 1; k <= 7; k++) { const [x, y] = RP(m, r0 + 8 - k, 0); o += cell(x, y, deg(m), CC[c][0]); } });
+    const pts = (m, r) => { const [x, y] = RP(m, r, 0); return `${(x * U).toFixed(1)},${(y * U).toFixed(1)}`; };
+    COLS.forEach((c, m) => { const a1 = ang(m) - Math.PI / NARM, a2 = ang(m) + Math.PI / NARM, rr = (r0 - .5) / Math.cos(Math.PI / NARM);
+      o += `<polygon points="${((R + rr * Math.cos(a1)) * U).toFixed(1)},${((R + rr * Math.sin(a1)) * U).toFixed(1)} ${((R + rr * Math.cos(a2)) * U).toFixed(1)},${((R + rr * Math.sin(a2)) * U).toFixed(1)} ${R * U},${R * U}" fill="${CC[c][0]}" stroke="${T.line}" stroke-width=".8"/>`; });
+    o += `<circle cx="${R * U}" cy="${R * U}" r="5" fill="#fff" opacity=".9"/><text x="${R * U}" y="${R * U + 2.6}" font-size="7" text-anchor="middle">${T.deco || '🎲'}</text></svg>`;
+    return o;
+  };
   const boardSVG = (T, seats) => {
+    if (NARM !== 4) return starSVG(T, seats);
     const U = 10, V = W * U, R = (x, y, fill) => `<rect x="${M(x) * U + .4}" y="${M(y) * U + .4}" width="${SZ(x) * U - .8}" height="${SZ(y) * U - .8}" rx="1.4" fill="${fill}"/>`;
     let s = `<svg viewBox="-6 -6 ${V + 12} ${V + 12}" class="pz-svg" xmlns="http://www.w3.org/2000/svg"><defs>
       <linearGradient id="fr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${T.frame}"/><stop offset="1" stop-color="${T.frame2}"/></linearGradient></defs>
@@ -235,11 +271,11 @@
   const myTurn = () => { const s = S.st.seats[S.st.turn]; return s && s.kind === 'human' && (S.mode === 'local' || s.dev === S.dev); };
   const px = (u) => (u / W * 100).toFixed(3) + '%';
   const pcHTML = (c, i, skin) => `<div class="pz-pc c-${c}" id="pc-${c}${i}" data-c="${c}" data-i="${i}"><i style="--a:${CC[c][0]};--b:${CC[c][1]}">${skin ? `<img src="${esc(skin)}" alt="">` : ''}</i></div>`;
-  const plateHTML = (s, k) => `<div class="pz-pl c-${s.c}" data-seat="${k}" style="--a:${CC[s.c][0]};--b:${CC[s.c][1]}"><div class="pz-av">${s.skin ? `<img src="${esc(s.skin)}" alt="">` : (s.kind === 'bot' ? '<b>🤖</b>' : `<b>${esc((s.name || '?')[0])}</b>`)}</div><div class="pz-nm"><b>${esc(s.name)}</b><small>${CN[s.c]}${s.kind === 'bot' ? ' · 🤖' : ''}${S.st.team ? ' · Pareja ' + (s.c === 'am' || s.c === 'ro' ? 'A' : 'B') : ''}</small><span class="pz-home"></span></div><div class="pz-dslot"></div></div>`;
+  const plateHTML = (s, k) => `<div class="pz-pl c-${s.c}" data-seat="${k}" style="--a:${CC[s.c][0]};--b:${CC[s.c][1]}"><div class="pz-av">${s.skin ? `<img src="${esc(s.skin)}" alt="">` : (s.kind === 'bot' ? '<b>🤖</b>' : `<b>${esc((s.name || '?')[0])}</b>`)}</div><div class="pz-nm"><b>${esc(s.name)}</b><small>${CN[s.c]}${s.kind === 'bot' ? ' · 🤖' : ''}${S.st.team ? ' · Equipo ' + (tm(s.c) + 1) : ''}</small><span class="pz-home"></span></div><div class="pz-dslot"></div></div>`;
   // posición final de cada ficha (con el lado a lado cuando hay dos en la misma casilla)
   const finalPos = () => { const st = S.st, groups = {}, out = {};
     for (const s of st.seats) st.p[s.c].forEach((v, i) => { const [x, y] = spot(s.c, v, i); const key = v >= 0 && v < GOAL ? x + ',' + y : 'x' + s.c + i; (groups[key] = groups[key] || []).push([s.c, i, x, y]); });
-    Object.values(groups).forEach(g => g.forEach(([c, i, x, y], j) => { let dx = 0, dy = 0; if (g.length > 1) { const gg = gridOf(c, st.p[c][i]), o = j ? .47 : -.47; if (gg && SZ(gg[1]) > SZ(gg[0])) dy = o; else dx = o; } out[c + i] = [x + dx, y + dy]; }));
+    Object.values(groups).forEach(g => g.forEach(([c, i, x, y], j) => { let dx = 0, dy = 0; if (g.length > 1) { const o = j ? .47 : -.47; if (NARM !== 4) { const h = W / 2, d = Math.hypot(x - h, y - h) || 1; dx = (x - h) / d * o * .7; dy = (y - h) / d * o * .7; } else { const gg = gridOf(c, st.p[c][i]); if (gg && SZ(gg[1]) > SZ(gg[0])) dy = o; else dx = o; } } out[c + i] = [x + dx, y + dy]; }));
     return out; };
   const layout = (instant) => {
     const st = S.st, fp = finalPos();
@@ -357,15 +393,16 @@
   const leave = () => { if (!S) return; S.dead = true; clearTimeout(S.bt); try { (S.peers || []).forEach(p => p.close()); S.link && S.link.close(); S.room && S.room.close(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const ov = $('#pzov'); if (ov) ov.remove(); K._tab && K._tab('arena'); };
   const open = (sess) => {
     S = Object.assign({ q: [], busy: false, dead: false }, sess);
-    const st = S.st, T = theme(S.theme), skins = {}; st.seats.forEach(s => { skins[s.c] = s.skin || ''; });
+    const st = S.st; useN(st.n); const T = theme(S.theme), skins = {}; st.seats.forEach(s => { skins[s.c] = s.skin || ''; });
     S.humans = st.seats.filter(s => s.kind === 'human').length;
     document.querySelectorAll('.ar-ov').forEach(o => o.remove()); document.body.classList.add('pz-on');
+    const many = NARM !== 4, sc = st.seats.map(x => x.c), top = sc.slice(0, Math.ceil(sc.length / 2)), bot = sc.slice(Math.ceil(sc.length / 2));
     const order = ['ve', 'ro', 'am', 'az'], pl = (c) => { const k = seatOf(c); return k < 0 ? '<div></div>' : plateHTML(st.seats[k], k); };
-    const ov = document.createElement('div'); ov.id = 'pzov'; ov.className = 'pz'; ov.style.background = T.bg;
+    const ov = document.createElement('div'); ov.id = 'pzov'; ov.className = 'pz' + (NARM !== 4 ? ' many' : ''); ov.style.background = T.bg;
     ov.innerHTML = `<div class="pz-top"><button class="pz-x" id="pzx">✕</button><b>🎲 Parchís${st.team ? ' en equipos' : ''}</b>${S.code ? `<span class="pz-code">Sala ${esc(S.code)}</span>` : '<span></span>'}<button class="pz-x" id="pzs">${sfx.on ? '🔊' : '🔇'}</button></div>
-      <div class="pz-row">${pl(order[0])}${pl(order[1])}</div>
-      <div class="pz-bw"><div class="pz-board" id="pzb">${boardSVG(T, st.seats.map(s => s.c))}${st.seats.map(s => [0, 1, 2, 3].map(i => pcHTML(s.c, i, skins[s.c])).join('')).join('')}<div class="pz-msg" id="pzmsg"></div></div></div>
-      <div class="pz-row">${pl(order[2])}${pl(order[3])}</div>
+      ${many ? `<div class="pz-row r1" style="--k:${top.length}">${top.map(pl).join('')}</div>` : `<div class="pz-row">${pl(order[0])}${pl(order[1])}</div>`}
+      <div class="pz-bw"><div class="pz-board" id="pzb" style="--pw:${(NARM === 4 ? 4.45 : 88 / W).toFixed(2)}%">${boardSVG(T, st.seats.map(s => s.c))}${st.seats.map(s => [0, 1, 2, 3].map(i => pcHTML(s.c, i, skins[s.c])).join('')).join('')}<div class="pz-msg" id="pzmsg"></div></div></div>
+      ${many ? `<div class="pz-row r2" style="--k:${bot.length}">${bot.map(pl).join('')}</div>` : `<div class="pz-row">${pl(order[2])}${pl(order[3])}</div>`}
       <div class="pz-hint" id="pzhint"></div><div class="pz-dt" id="pzdt"></div>
       <div id="pzd" class="pz-dice">${dieHTML()}${dieHTML()}</div>`;
     document.body.appendChild(ov);
@@ -398,14 +435,18 @@
   const ovl = (html, cls = '') => { const o = document.createElement('div'); o.className = 'ar-ov ' + cls; o.innerHTML = html; document.body.appendChild(o); return o; };
   const meSeat = (P, c) => ({ c, name: P.name, pid: P.id, kind: 'human', skin: skinUrl(P) });
   // elegir modo: individual o en equipos (Amarillo + Rojo contra Azul + Verde), con los nombres de cada equipo
+  const teamHTML = (nameOf) => [0, 1].map(t => `Equipo ${t + 1}: ` + COLS.filter(c => tm(c) === t).map(c => `${DOT[c]} ${esc(nameOf(c) || '—')}`).join(' + ')).join('<br>');
+  const canTeam = (n) => NARM % 2 === 0 && n === NARM;
   const modeUI = (ov, team, n, nameOf, set) => {
-    if (n < 4) team = false;
-    ov.querySelectorAll('.pz-mode [data-m]').forEach(b => { const on = (b.dataset.m === '1') === team; b.className = 'btn ' + (on ? '' : 'ghost'); b.disabled = b.dataset.m === '1' && n < 4; b.onclick = () => set(b.dataset.m === '1'); });
-    const nm = (c) => esc(nameOf(c) || '—');
-    ov.querySelector('.pz-tinfo').innerHTML = n < 4 ? 'Para jugar en equipos hacen falta 4 jugadores.' : team
-      ? `Equipo 1: 🟡 ${nm('am')} + 🔴 ${nm('ro')}<br>Equipo 2: 🔵 ${nm('az')} + 🟢 ${nm('ve')}<br><span class="muted">Los compañeros se ayudan con los puentes, pero también se pueden comer.</span>` : 'Cada quien juega solo.';
+    if (!canTeam(n)) team = false;
+    ov.querySelectorAll('.pz-mode [data-m]').forEach(b => { const on = (b.dataset.m === '1') === team; b.className = 'btn ' + (on ? '' : 'ghost'); b.disabled = b.dataset.m === '1' && !canTeam(n); b.onclick = () => set(b.dataset.m === '1'); });
+    ov.querySelector('.pz-tinfo').innerHTML = !canTeam(n) ? (NARM % 2 ? `Con ${NARM} colores se juega cada quien solo.` : `Para jugar en equipos hay que llenar los ${NARM} colores.`) : team
+      ? `${teamHTML(nameOf)}<br><span class="muted">Los compañeros se ayudan con los puentes, pero también se pueden comer.</span>` : 'Cada quien juega solo.';
     return team; };
-  const BOTN = { am: 'Compu Sol', az: 'Compu Mar', ro: 'Compu Fuego', ve: 'Compu Hoja' };
+  // tamaño del tablero: de 4 a 8 colores
+  const NSEL = '<div class="pz-nsel" style="display:flex;gap:6px;justify-content:center;align-items:center;margin:4px 0 10px;flex-wrap:wrap"><b class="small">Colores en el tablero:</b>' + [4, 5, 6, 7, 8].map(n => `<button class="btn sm ghost" data-n="${n}" style="min-width:44px">${n}</button>`).join('') + '</div>';
+  const nselUI = (ov, set, minN = 4) => ov.querySelectorAll('.pz-nsel [data-n]').forEach(b => { const n = +b.dataset.n; b.className = 'btn sm ' + (n === NARM ? '' : 'ghost'); b.disabled = n < minN; b.onclick = () => set(n); });
+  const BOTN = { am: 'Compu Sol', az: 'Compu Mar', ro: 'Compu Fuego', ve: 'Compu Hoja', mo: 'Compu Uva', na: 'Compu Mandarina', rs: 'Compu Flor', ci: 'Compu Ola' };
   G.parchisMenu = (P) => {
     const ov = ovl(`<div class="modal pz-menu"><h3>🎲 Parchís</h3><p class="muted small">Reglas de la casa: un 5 o una suma de 5 saca ficha · puentes en cualquier casilla (solo pasa su dueño o su equipo; en estrella, solo esos colores) · un doble obliga a abrir puente · tres dobles: a casa la más adelantada que no esté en estrella ni en su carril final · por parejas también se pueden comer · comer cuenta 20 · meter cuenta 10.</p>
       <button class="btn wide" id="vsc">🤖 Contra la compu</button>
@@ -422,18 +463,18 @@
   // mesa en este aparato: cada color puede ser nadie, la compu o una persona de la familia
   const setupLocal = (P, fam) => {
     const ppl = K.order().map(id => K.state.profiles[id]).filter(Boolean);
-    const seat = { am: P.id, az: fam ? null : 'bot', ro: 'bot', ve: fam ? null : 'bot' }; let team = false;
+    useN(4); const seat = { am: P.id, az: fam ? null : 'bot', ro: 'bot', ve: fam ? null : 'bot' }; ALLC.slice(4).forEach(c => { seat[c] = fam ? null : 'bot'; }); let team = false;
     if (fam) { const o = ppl.filter(x => x.id !== P.id); if (o[0]) seat.ro = o[0].id; }
     const opts = (c) => [['', 'Nadie'], ['bot', '🤖 Compu'], ...ppl.map(x => [x.id, x.name])].map(([v, t]) => `<option value="${v}" ${String(seat[c] || '') === v ? 'selected' : ''}>${esc(t)}</option>`).join('');
-    const draw = () => { ov.querySelector('.pz-seats').innerHTML = COLS.map(c => `<label class="pz-seat" style="--a:${CC[c][0]}"><i></i><span>${CN[c]}</span><select data-c="${c}">${opts(c)}</select></label>`).join('');
+    const draw = () => { nselUI(ov, (n) => { useN(n); draw(); }); ov.querySelector('.pz-seats').innerHTML = COLS.map(c => `<label class="pz-seat" style="--a:${CC[c][0]}"><i></i><span>${CN[c]}</span><select data-c="${c}">${opts(c)}</select></label>`).join('');
       ov.querySelectorAll('select').forEach(s => s.onchange = () => { seat[s.dataset.c] = s.value || null; check(); }); check(); };
     const check = () => { const n = COLS.filter(c => seat[c]).length; team = modeUI(ov, team, n, (c) => seat[c] === 'bot' ? BOTN[c] : seat[c] && K.state.profiles[seat[c]] ? K.state.profiles[seat[c]].name : '', (v) => { team = v; check(); }); $('#go', ov).disabled = n < 2; };
-    const ov = ovl(`<div class="modal pz-menu"><h3>${fam ? '👨‍👩‍👦 Partida en este aparato' : '🤖 Contra la compu'}</h3><p class="muted small">Elige quién juega con cada color (de 2 a 4).</p><div class="pz-seats"></div>
+    const ov = ovl(`<div class="modal pz-menu"><h3>${fam ? '👨‍👩‍👦 Partida en este aparato' : '🤖 Contra la compu'}</h3><p class="muted small">Elige quién juega con cada color (mínimo 2).</p>${NSEL}<div class="pz-seats"></div>
       <div class="grid2 pz-mode" style="margin-top:8px"><button class="btn ghost" data-m="0">👤 Individual</button><button class="btn ghost" data-m="1">🤝 En equipos</button></div><p class="small pz-tinfo" style="margin:6px 0 10px;font-weight:700"></p>
       <div class="grid2"><button class="btn ghost" id="bk">← Volver</button><button class="btn" id="go">¡Jugar!</button></div></div>`);
     $('#bk', ov).onclick = () => { ov.remove(); G.parchisMenu(P); };
     $('#go', ov).onclick = () => { const seats = COLS.filter(c => seat[c]).map(c => seat[c] === 'bot' ? { c, name: BOTN[c], kind: 'bot' } : meSeat(K.state.profiles[seat[c]], c));
-      ov.remove(); open({ mode: 'local', st: newGame(seats, team), theme: gm(P).board }); };
+      ov.remove(); open({ mode: 'local', st: newGame(seats, team, NARM), theme: gm(P).board }); };
     draw();
   };
   const liveMenu = (P) => {
@@ -447,12 +488,14 @@
   };
   const devId = () => { let d = sessionStorage.kDev; if (!d) { d = Math.random().toString(36).slice(2, 10); sessionStorage.kDev = d; } return d; };
   const hostLobby = async (P) => {
-    const dev = devId(); const seats = { am: Object.assign(meSeat(P, 'am'), { dev }), az: null, ro: null, ve: null }; const peers = []; let team = false, room = null, started = false;
-    const ov = ovl(`<div class="modal center pz-menu"><h3>📡 Mesa de parchís</h3><div class="ar-code" id="code">····</div><p class="muted small">Diles este código. Cada quien toca «Entrar» en su aparato.</p><div class="pz-seats" id="ls"></div>
+    useN(4); const dev = devId(); const seats = { am: Object.assign(meSeat(P, 'am'), { dev }) }; ALLC.slice(1).forEach(c => { seats[c] = null; }); const peers = []; let team = false, room = null, started = false;
+    const ov = ovl(`<div class="modal center pz-menu"><h3>📡 Mesa de parchís</h3><div class="ar-code" id="code">····</div><p class="muted small">Diles este código. Cada quien toca «Entrar» en su aparato.</p>${NSEL}<div class="pz-seats" id="ls"></div>
       <div class="grid2 pz-mode" style="margin-top:8px"><button class="btn ghost" data-m="0">👤 Individual</button><button class="btn ghost" data-m="1">🤝 En equipos</button></div><p class="small pz-tinfo" style="margin:6px 0 10px;font-weight:700"></p><div class="grid2" style="margin-top:10px"><button class="btn ghost" id="bk">Cancelar</button><button class="btn" id="go">¡Empezar!</button></div><p class="small muted" id="st">Abriendo mesa…</p></div>`);
     const send = (o) => peers.forEach(p => p.send(o));
-    const lobby = () => send({ t: 'lobby', seats, team });
-    const draw = () => { $('#ls', ov).innerHTML = COLS.map(c => { const s = seats[c]; return `<label class="pz-seat" style="--a:${CC[c][0]}"><i></i><span>${CN[c]}</span>${s && s.dev ? `<b>${esc(s.name)}${s.dev === dev ? ' (tú)' : ''}</b>` : `<select data-c="${c}"><option value="" ${!s ? 'selected' : ''}>Libre / nadie</option><option value="bot" ${s && s.kind === 'bot' ? 'selected' : ''}>🤖 Compu</option></select>`}</label>`; }).join('');
+    const lobby = () => send({ t: 'lobby', seats, team, n: NARM });
+    const humans = () => ALLC.filter(c => seats[c] && seats[c].dev).length;
+    const resize = (n) => { useN(n); ALLC.filter(c => !COLS.includes(c) && seats[c]).forEach(c => { const s0 = seats[c]; seats[c] = null; if (s0.dev) { const f = COLS.find(x => !seats[x] || seats[x].kind === 'bot'); if (f) seats[f] = Object.assign(s0, { c: f }); } }); draw(); lobby(); };
+    const draw = () => { nselUI(ov, resize, Math.max(4, humans())); $('#ls', ov).innerHTML = COLS.map(c => { const s = seats[c]; return `<label class="pz-seat" style="--a:${CC[c][0]}"><i></i><span>${CN[c]}</span>${s && s.dev ? `<b>${esc(s.name)}${s.dev === dev ? ' (tú)' : ''}</b>` : `<select data-c="${c}"><option value="" ${!s ? 'selected' : ''}>Libre / nadie</option><option value="bot" ${s && s.kind === 'bot' ? 'selected' : ''}>🤖 Compu</option></select>`}</label>`; }).join('');
       ov.querySelectorAll('select').forEach(x => x.onchange = () => { seats[x.dataset.c] = x.value === 'bot' ? { c: x.dataset.c, name: BOTN[x.dataset.c], kind: 'bot' } : null; draw(); lobby(); });
       const n = COLS.filter(c => seats[c]).length; team = modeUI(ov, team, n, (c) => seats[c] && seats[c].name, (v) => { team = v; draw(); lobby(); }); $('#go', ov).disabled = n < 2; };
     $('#bk', ov).onclick = () => { send({ t: 'bye' }); peers.forEach(p => p.close()); room && room.close(); ov.remove(); G.parchisMenu(P); };
@@ -464,7 +507,7 @@
       });
       $('#code', ov).textContent = room.code; $('#st', ov).textContent = 'Esperando jugadores…';
     } catch (e) { $('#st', ov).textContent = K.live.errText(e); }
-    $('#go', ov).onclick = () => { if (!room) return; started = true; const list = COLS.filter(c => seats[c]).map(c => seats[c]); const st = newGame(list, team);
+    $('#go', ov).onclick = () => { if (!room) return; started = true; const list = COLS.filter(c => seats[c]).map(c => seats[c]); const st = newGame(list, team, NARM);
       send({ t: 'go', st, theme: gm(P).board }); ov.remove(); open({ mode: 'live', host: true, dev, peers, room, code: room.code, st, theme: gm(P).board }); peers.forEach(wireHostPeer); };
   };
   const guestLobby = (P, link) => {
@@ -472,7 +515,7 @@
     const ov = ovl(`<div class="modal center pz-menu"><h3>📡 Mesa ${esc(link.code)}</h3><p class="muted small">Ya estás dentro. Espera a que quien creó la mesa toque «Empezar».</p><div class="pz-seats" id="ls"></div><button class="btn ghost" id="bk">Salir</button></div>`);
     $('#bk', ov).onclick = () => { link.close(); ov.remove(); G.parchisMenu(P); };
     link.on((m) => {
-      if (m.t === 'lobby') $('#ls', ov).innerHTML = COLS.map(c => { const s = m.seats[c]; return `<div class="pz-seat" style="--a:${CC[c][0]}"><i></i><span>${CN[c]}</span><b>${s ? esc(s.name) + (s.dev === dev ? ' (tú)' : '') : '—'}</b></div>`; }).join('') + (m.team ? `<p class="small" style="font-weight:700">🤝 En equipos<br>Equipo 1: 🟡 ${esc((m.seats.am || {}).name || '—')} + 🔴 ${esc((m.seats.ro || {}).name || '—')}<br>Equipo 2: 🔵 ${esc((m.seats.az || {}).name || '—')} + 🟢 ${esc((m.seats.ve || {}).name || '—')}</p>` : '<p class="small">👤 Individual</p>');
+      if (m.t === 'lobby') { useN(m.n || 4); $('#ls', ov).innerHTML = COLS.map(c => { const s = m.seats[c]; return `<div class="pz-seat" style="--a:${CC[c][0]}"><i></i><span>${CN[c]}</span><b>${s ? esc(s.name) + (s.dev === dev ? ' (tú)' : '') : '—'}</b></div>`; }).join('') + (m.team ? `<p class="small" style="font-weight:700">🤝 En equipos<br>${teamHTML(c => (m.seats[c] || {}).name)}</p>` : '<p class="small">👤 Individual</p>'); }
       else if (m.t === 'full') { K.toast('La mesa ya está llena o empezó'); link.close(); ov.remove(); }
       else if (m.t === 'go') { ov.remove(); open({ mode: 'live', host: false, dev, link, code: link.code, st: m.st, theme: m.theme }); guestNet(); }
     });
