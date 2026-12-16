@@ -71,7 +71,7 @@ MINI.zabuton = { n: '¡Al Cojín!', e: '🎶', d: 'Sillas musicales al estilo ja
         // carrera al cojín
         alive.forEach(i => { const p = P[i]; if (p.seat >= 0) return;
           if (p.cpu) { if (t < p.react) { p.ix = p.iz = 0; } else { const free = cu.filter(c => c.by < 0).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (free) { const dx = free.x - p.x, dz = free.z - p.z, l = Math.hypot(dx, dz) || 1; p.ix = dx / l; p.iz = dz / l; } } }
-          const l = Math.hypot(p.ix, p.iz); if (l > .15) { const s = Math.min(1, l); p.x += p.ix / l * s * 3 * dt; p.z += p.iz / l * s * 3 * dt; p.mon.rotation.y = Math.atan2(p.ix, p.iz); p.mon.userData.lean = .15; } else p.mon.userData.lean = 0;
+          const l = Math.hypot(p.ix, p.iz); if (l > .15) { const s = Math.min(1, l); p.x += p.ix / l * s * 3 * dt; p.z += p.iz / l * s * 3 * dt; X().turnTo(p.mon, Math.atan2(p.ix, p.iz), dt); p.mon.userData.lean = .15; } else p.mon.userData.lean = 0;
           const rr = Math.hypot(p.x, p.z); if (rr > R + .4) { p.x *= (R + .4) / rr; p.z *= (R + .4) / rr; }
           const c = cu.find(c => c.by < 0 && Math.hypot(c.x - p.x, c.z - p.z) < .45); if (c) { c.by = i; p.seat = cu.indexOf(c); p.x = c.x; p.z = c.z; C.sfx.coin(1); act(p.mon, 'jump', .6); tags.set(i, '😌'); tags.place(); }
           p.mon.position.set(p.x, p.seat >= 0 ? .14 : 0, p.z); });

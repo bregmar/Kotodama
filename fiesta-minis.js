@@ -32,7 +32,8 @@ const floor = (sc, col = 0xe9d3a6, size = 60) => { const f = mesh(new (T().Plane
 const laneX = (i, n, w) => (i - (n - 1) / 2) * w;
 const grid2 = (st, n) => st.portrait && n > 2; // 2 filas en pantalla vertical
 const slot = (st, i, n, w, d = 3.6) => grid2(st, n) ? [((i % 2) - .5) * w, Math.floor(i / 2) * d - d / 2] : [laneX(i, n, w), 0];
-const camFor = (st, n, w, base) => { const cols = grid2(st, n) ? 2 : n; return Object.assign({ d: base + cols * w * .55, h: 2.6 + cols * .5 }); };
+const camFor = (st, n, w, base) => { const cols = grid2(st, n) ? 2 : n; const a = (st.cam && st.cam.aspect) || 1.4, tf = Math.tan(((st.cam && st.cam.fov) || 45) * Math.PI / 360) * a; // que quepan todos completos, también el de la orilla
+  return Object.assign({ d: Math.max(base + cols * w * .55, ((cols - 1) * w / 2 + 1.7) / tf + 1.2), h: 2.6 + cols * .5 }); };
 // convierte una criatura en piedra (los zorros del Buda)
 const toStone = (obj) => obj.traverse(o => { if (o.isMesh && o.material) { const m = o.material.clone(); if (m.color) m.color.set(0x9a9890); m.map = null; if (m.emissive) m.emissive.set(0); m.roughness = 1; m.metalness = 0; m.needsUpdate = true; o.material = m; } });
 

@@ -97,11 +97,16 @@
       const ovs = $$('.ar-ov').filter(o => !o.classList.contains('fz-livem') && $('button', o)); const top = ovs[ovs.length - 1]; if (top && !top.querySelector('.fz-ctl')) out.push(top.querySelector('.modal') || top);
     }
     return out; };
-  const clean = (el) => { const c = el.cloneNode(true); c.removeAttribute('id'); $$('[id]', c).forEach(x => { x.dataset.hid = x.id; x.removeAttribute('id'); }); $$('canvas', c).forEach(x => x.remove()); return c.outerHTML; };
+  const clean = (el) => { const c = el.cloneNode(true); c.removeAttribute('id'); $$('.knob', c).forEach(k => { k.style.transform = ''; k.classList.remove('on'); }); if (c.classList.contains('on') && c.classList.contains('stick')) c.classList.remove('on'); $$('.stick.on', c).forEach(x => x.classList.remove('on')); /* la perilla se mueve sola en el control: no hace falta reenviar la vista en cada movimiento */ $$('[id]', c).forEach(x => { x.dataset.hid = x.id; x.removeAttribute('id'); }); $$('canvas', c).forEach(x => x.remove()); return c.outerHTML; };
   const mirror = () => { const s = S(); if (!s) { if (inGame) N.end(null); return; }
     s.pl.forEach((p, i) => { if (!p.dev || !links[p.dev]) return; const els = view(i); roots[p.dev] = els; const html = els.map(clean), key = html.join('\u0001') + '|' + (s.who === i ? 1 : 0);
       const info = s.miInfo && s.miInfo.how[i] ? { t: s.miInfo.t, how: s.miInfo.how[i] } : null, k2 = key + (info ? info.t : '');
+      meSend(s, p);
       if (sent[p.dev] === k2) return; sent[p.dev] = k2; links[p.dev].send({ t: 'view', parts: html, mine: s.who === i, info }); }); };
+  // «solo mi personaje»: durante un minijuego, el control dibuja a su propio personaje de frente con la misma animación que en la pantalla grande
+  const meSent = {}; const meSend = (s, p) => { const st = s.st; let m = null; if (st && st.pace && st.pace !== 1 && st.s && p.c && p.c.pj) st.s.traverse(o => { if (!m && o.userData && o.userData.pc === p.c && o.userData.anim) m = o; });
+    const a = m ? m.userData.anim() : null, msg = m ? { t: 'me', on: true, pj: p.c.pj, a: a[0], ts: a[1] } : { t: 'me', on: false }, key = JSON.stringify(msg);
+    if (meSent[p.dev] === key) return; meSent[p.dev] = key; links[p.dev].send(msg); };
   // toques que llegan del control: se repiten sobre el mismo botón de la pantalla central
   const ptr = (dev, m) => { const rs = roots[dev]; if (window.KOTO_PEER) (N._log = N._log || []).push([m.ty, JSON.stringify(m.path), rs ? rs.length : -1, rs && rs[m.path[0]] ? rs[m.path[0]].className + (document.body.contains(rs[m.path[0]]) ? '' : ' (fuera)') : 'none'].join(' ')); if (!rs) return; let el = rs[m.path[0]]; if (!el || !document.body.contains(el)) return;
     for (const k of m.path.slice(1)) { const nx = el.children[k]; if (!nx) break; el = nx; }
@@ -123,7 +128,7 @@
     let ov = $('#fzctl'); if (!ov) { ov = document.createElement('div'); ov.id = 'fzctl'; ov.className = 'fzc'; document.body.appendChild(ov);
       ov.innerHTML = `<div class="fzc-top"><button class="pz-x" id="fzcx">✕</button><b>🎉 Fiesta · sala ${esc(cd)}</b><button class="fzc-tvb" id="fzctvb"></button><span class="fzc-me" id="fzcme">${m0.i + 1}P</span></div>
         <div class="fzc-hud" id="fzchud"></div><div class="fzc-msg" id="fzcmsg">${m0.game ? '📡 ¡De vuelta en la fiesta!' : `Estás dentro como <b>${m0.i + 1}P</b>. Elige tu personaje aquí abajo y toca «¡Listo!».`}</div>
-        <div class="fzc-tvw" id="fzctvw" hidden><video id="fzctv" muted playsinline autoplay></video><span class="fzc-tvh">⤢</span></div>
+        <div class="fzc-mine" id="fzcmine" hidden><b></b></div><div class="fzc-tvw" id="fzctvw" hidden><video id="fzctv" muted playsinline autoplay></video><span class="fzc-tvh">⤢</span></div>
         <div class="fzc-info" id="fzcinfo" hidden></div><div class="fzc-view" id="fzcv"></div><div class="fzc-idle" id="fzcidle">👀 Mira la pantalla grande</div>`; }
     if (C && C.link && C.link !== link) { C.link.onclose = null; try { C.link.close(); } catch (e) { } }
     C = Object.assign(C || { P, cd, down: null, pend: null }, { link });
@@ -140,12 +145,25 @@
       else if (m.t === 'view') { C.chars = false; if (C.down) C.pend = m; else render(m); }
       else if (m.t === 'msg') { const e = $('#fzcmsg'); if (e) { e.innerHTML = m.html; e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); } }
       else if (m.t === 'hud') hudC(m);
+      else if (m.t === 'me') mine(m);
       else if (m.t === 'tvno') { $('#fzctvw').hidden = true; $('#fzctvb').hidden = true; }
       else if (m.t === 'end') { C.ended = true; const e = $('#fzcmsg'); if (e) e.innerHTML = m.html || 'La fiesta terminó'; $('#fzcv').innerHTML = ''; $('#fzcidle').innerHTML = '<button class="btn" id="fzcok">Salir</button>'; $('#fzcok').onclick = quitCtl; K.live.forget('fz'); } });
     link.onclose = () => { if (!C || C.ended || C.link !== link) return; C.re = K.live.rejoin({ code: cd, hello: { t: 'hi', name: P.name, pid: P.id, dev: K.live.dev() }, onQuit: quitCtl,
       onGo: (l2, m) => ctl(P, cd, l2, m) }); };
     wire(); };
-  const quitCtl = () => { if (!C) return; try { C.re && C.re.stop(); C.link && C.link.close(); } catch (e) { } C = null; const o = $('#fzctl'); if (o) o.remove(); document.body.classList.remove('pz-on'); K._tab && K._tab('arena'); };
+  // mi personaje en grande, de frente (canvas 3D propio del control)
+  const mine = async (m) => { const box = $('#fzcmine'), ov = $('#fzctl'); if (!box || !C) return; const on = !!(m.on && window.THREE && G.FZK); box.hidden = !on; ov.classList.toggle('mine-on', on);
+    if (!on) { if (C.me) C.me.run = false; return; }
+    if (!C.me || !C.me.run || C.me.pj !== m.pj) { if (C.me) { C.me.run = false; try { C.me.r.dispose(); } catch (e) { } C.me.r.domElement.remove(); }
+      const TH = THREE, r = new TH.WebGLRenderer({ antialias: true, alpha: true }); r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); if ('outputColorSpace' in r) r.outputColorSpace = TH.SRGBColorSpace; box.prepend(r.domElement);
+      const sc = new TH.Scene(); sc.add(new TH.HemisphereLight(0xffffff, 0x8a6a3a, 1.6)); const sun = new TH.DirectionalLight(0xffffff, 2); sun.position.set(2, 4, 5); sc.add(sun);
+      const cam = new TH.PerspectiveCamera(30, 1, .1, 50); cam.position.set(0, 1.05, 4.6); cam.lookAt(0, .72, 0);
+      const me = C.me = { pj: m.pj, r, sc, cam, run: true, mon: null, last: 0 };
+      G.FZK.makeMon({ pj: m.pj }, 1.4).then(mon => { if (!me.run) return; me.mon = mon; mon.rotation.y = 0; sc.add(mon); if (me.want) mon.userData.force && mon.userData.force(...me.want); });
+      const loop = (t) => { if (!me.run) return; requestAnimationFrame(loop); const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return; if (me.w !== w || me.h !== h) { me.w = w; me.h = h; r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+        if (me.mon) me.mon.rotation.y += (Math.sin(t / 1600) * .12 - me.mon.rotation.y) * .05; r.render(sc, cam); }; requestAnimationFrame(loop); }
+    C.me.want = [m.a, m.ts]; if (C.me.mon && C.me.mon.userData.force) C.me.mon.userData.force(m.a, m.ts); };
+  const quitCtl = () => { if (!C) return; try { C.re && C.re.stop(); C.link && C.link.close(); } catch (e) { } if (C.me) C.me.run = false; C = null; const o = $('#fzctl'); if (o) o.remove(); document.body.classList.remove('pz-on'); K._tab && K._tab('arena'); };
   const hudC = (m) => { const me = K.live.dev(), h = $('#fzchud'); if (!h) return; const mi = m.pl.findIndex(p => p.dev === me);
     if (mi >= 0) { const b = $('#fzcme'); b.innerHTML = `<img src="${esc(m.pl[mi].img)}" alt=""> ${esc(m.pl[mi].n)}`; b.style.setProperty('--c', m.pl[mi].c); }
     h.innerHTML = `<small>Ronda ${Math.min(m.round, m.rounds)}/${m.rounds}</small>` + m.pl.map((p, i) => `<div class="${i === m.cur ? 'on' : ''} ${i === mi ? 'me' : ''}" style="--c:${p.c}"><img src="${esc(p.img)}" alt=""><b>${esc(p.n)}</b><span>⛩️${p.lan} · 🎉${p.f}${p.it.length ? ' · ' + p.it.join('') : ''}</span></div>`).join(''); };
@@ -164,10 +182,13 @@
   const wire = () => { const v = $('#fzcv'); if (!v || v.dataset.w) return; v.dataset.w = 1; let lastMove = 0;
     const send = (ty, e, d) => { if (!C || !d) return; const r = d.el.getBoundingClientRect(); C.link.send({ t: 'ptr', ty, path: d.path, fx: (e.clientX - r.left) / (r.width || 1), fy: (e.clientY - r.top) / (r.height || 1) }); };
     v.addEventListener('pointerdown', (e) => { const t = e.target.closest('button, .fz-pad, .fz-pad2, .fzv-pad, [data-s], [data-k], [data-rd]') || e.target; const path = pathOf(t); if (!path) return; e.preventDefault();
-      C.down = { el: t, path, x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId }; try { v.setPointerCapture(e.pointerId); } catch (x) { } t.classList.add('fzc-hit'); send('pointerdown', e, C.down); });
-    v.addEventListener('pointermove', (e) => { const d = C && C.down; if (!d || d.id !== e.pointerId) return; const now = Date.now(); if (now - lastMove < 45) return; lastMove = now; send('pointermove', e, d); });
-    const up = (e) => { const d = C && C.down; if (!d || d.id !== e.pointerId) return; send(e.type === 'pointercancel' ? 'pointercancel' : 'pointerup', e, d); d.el.classList.remove('fzc-hit');
+      C.down = { el: t, path, x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId }; try { v.setPointerCapture(e.pointerId); } catch (x) { } t.classList.add('fzc-hit'); knobAt(C.down, e); send('pointerdown', e, C.down); });
+    // palanca: la perilla responde en el mismo control al instante, y los movimientos se mandan más seguido
+    const knobAt = (d, e) => { const st = d.el.closest('.fz-pad.stick') || (d.el.classList.contains('stick') ? d.el : null); const kn = st && st.querySelector('.knob'); if (!kn) return false; const r = st.getBoundingClientRect(), R = r.width * .37;
+      let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2); const l = Math.hypot(dx, dy); if (l > R) { dx *= R / l; dy *= R / l; } const z = parseFloat(getComputedStyle(st).zoom) || 1; kn.classList.add('on'); st.classList.add('on'); kn.style.transform = `translate(${(dx / z).toFixed(1)}px,${(dy / z).toFixed(1)}px)`; return true; };
+    v.addEventListener('pointermove', (e) => { const d = C && C.down; if (!d || d.id !== e.pointerId) return; const stick = knobAt(d, e); const now = Date.now(); if (now - lastMove < (stick ? 30 : 45)) return; lastMove = now; send('pointermove', e, d); });
+    const up = (e) => { const d = C && C.down; if (!d || d.id !== e.pointerId) return; send(e.type === 'pointercancel' ? 'pointercancel' : 'pointerup', e, d); d.el.classList.remove('fzc-hit'); const st = d.el.closest('.fz-pad.stick'); if (st) { st.classList.remove('on'); const kn = st.querySelector('.knob'); if (kn) { kn.classList.remove('on'); kn.style.transform = ''; } }
       if (e.type === 'pointerup' && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 24 && Date.now() - d.t < 900) C.link.send({ t: 'ptr', ty: 'click', path: d.path }); C.down = null; if (C.pend) { const m = C.pend; C.pend = null; render(m); } };
     v.addEventListener('pointerup', up); v.addEventListener('pointercancel', up); };
-  N._ctl = () => C; N._roots = roots;
+  N._ctl = () => C; N._roots = roots; N._ctlOpen = (...a) => ctl(...a);
 })();

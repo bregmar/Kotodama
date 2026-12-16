@@ -103,17 +103,20 @@ DUEL.oni = { n: 'Onigokko: ¡Las Traes!', e: '🏃', d: 'El juego de "las traes"
     const tags = F.tags(st, P.map(p => p.mon), 'sm');
     const off = C.pads(S0.pl, 'stick', (i, x, y) => { P[i].ix = x; P[i].iz = y; });
     const nar = (st.cam.aspect || 1.5) < 1 ? 1.45 : 1; H.vlook(st, new TH.Vector3(0, 0, .5), 5.6 * nar, 7.6 * nar); st.camP.copy(st.camT);
-    const move = (p, dt, spd) => { let l = Math.hypot(p.ix, p.iz); const vx = l > .15 ? p.ix / Math.max(1, l) : 0, vz = l > .15 ? p.iz / Math.max(1, l) : 0; p.x += vx * spd * dt; p.z += vz * spd * dt;
-      OBS.forEach(o => { const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz); if (d < o.r + .35) { p.x = o.x + dx / d * (o.r + .35); p.z = o.z + dz / d * (o.r + .35); } });
-      const r = Math.hypot(p.x, p.z); if (r > R - .2) { p.x *= (R - .2) / r; p.z *= (R - .2) / r; } if (Math.hypot(vx, vz) > .1) { const a = Math.atan2(vx, vz); let da = a - p.mon.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); p.mon.rotation.y += da * Math.min(1, dt * 12); p.mon.userData.lean = .15; } else p.mon.userData.lean = 0; p.mon.position.set(p.x, .06, p.z); };
+    // acelera y frena con suavidad, gira hacia donde corre y se inclina; las piernas siguen la velocidad real (pjMon)
+    const move = (p, dt, spd) => { const l = Math.hypot(p.ix, p.iz), s = Math.min(1, l), tx = l > .05 ? p.ix / l * s * spd : 0, tz = l > .05 ? p.iz / l * s * spd : 0; const k = 1 - Math.exp(-dt * (l > .05 ? 9 : 12));
+      p.vx = (p.vx || 0) + (tx - (p.vx || 0)) * k; p.vz = (p.vz || 0) + (tz - (p.vz || 0)) * k; p.x += p.vx * dt; p.z += p.vz * dt;
+      OBS.forEach(o => { const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz) || 1e-3; if (d < o.r + .35) { const nx = dx / d, nz = dz / d; p.x = o.x + nx * (o.r + .35); p.z = o.z + nz * (o.r + .35); const vn = p.vx * nx + p.vz * nz; if (vn < 0) { p.vx -= vn * nx; p.vz -= vn * nz; } } }); // resbala alrededor de la linterna en vez de atorarse
+      const r = Math.hypot(p.x, p.z); if (r > R - .2) { p.x *= (R - .2) / r; p.z *= (R - .2) / r; }
+      const v = Math.hypot(p.vx, p.vz); if (v > .25) C.turnTo(p.mon, Math.atan2(p.vx, p.vz), dt, 12); p.mon.userData.lean += (Math.min(.18, v * .06) - (p.mon.userData.lean || 0)) * Math.min(1, dt * 8); p.mon.position.set(p.x, .06, p.z); };
     for (let r = 0; r < 2; r++) { const oi = r, ri2 = 1 - r, O = P[oi], Rn = P[ri2]; O.mask.visible = true; Rn.mask.visible = false;
-      O.x = -3.1; O.z = -.2; Rn.x = 3.1; Rn.z = -.2; [O, Rn].forEach(p => { p.ix = p.iz = 0; p.mon.position.set(p.x, .06, p.z); }); O.mon.rotation.y = Math.PI / 2; Rn.mon.rotation.y = -Math.PI / 2;
+      O.x = -3.1; O.z = -.2; Rn.x = 3.1; Rn.z = -.2; [O, Rn].forEach(p => { p.ix = p.iz = p.vx = p.vz = 0; p.mon.position.set(p.x, .06, p.z); }); O.mon.rotation.y = Math.PI / 2; Rn.mon.rotation.y = -Math.PI / 2;
       tags.set(oi, '👹 ¡Atrapa!'); tags.set(ri2, '🏃 ¡Escapa!'); tags.place(); await C.banner(`Ronda ${r + 1} de 2<small>👹 ${C.esc(S0.pl[oi].name)} persigue · 🏃 ${C.esc(S0.pl[ri2].name)} escapa</small>`, 2000); await C.countdown();
       const ck = F.clock(15); let caught = false; const tS = now();
       await F.runLoop(st, (t, dt) => { const e = (now() - tS) / 1000; ck.set(e);
         if (O.cpu) { const tx = Rn.x, tz = Rn.z; const dx = tx - O.x, dz = tz - O.z, l = Math.hypot(dx, dz) || 1; O.ix = dx / l * .95; O.iz = dz / l * .95; }
         if (Rn.cpu) { let fx = Rn.x - O.x, fz = Rn.z - O.z; const l = Math.hypot(fx, fz) || 1; fx /= l; fz /= l; const rr = Math.hypot(Rn.x, Rn.z); if (rr > R - 1.2) { fx -= Rn.x / rr * 1.1; fz -= Rn.z / rr * 1.1; } const side = Math.sin(e * 1.3) * .5; Rn.ix = fx - fz * side; Rn.iz = fz + fx * side; const m = Math.hypot(Rn.ix, Rn.iz) || 1; Rn.ix /= m; Rn.iz /= m; }
-        move(O, dt, 2.65); move(Rn, dt, 2.35);
+        move(O, dt, 2.65); move(Rn, dt, 2.35); tags.place();
         if (Math.hypot(O.x - Rn.x, O.z - Rn.z) < .75) { caught = true; Rn.surv[r] = e; return true; } if (e >= 15) { Rn.surv[r] = 15; return true; } return false; });
       ck.rm(); if (caught) { C.sfx.hit(); H.act(O.mon, 'cheer', 1.2); H.act(Rn.mon, 'fall', 1.2); st.burst(Rn.mon.position.clone().setY(1), ['#ff4d6d', '#fff'], 20, { spd: 4 }); await C.banner(`👹 ¡Atrapado a los ${Rn.surv[r].toFixed(1)} s!`, 1300, 'bad'); }
       else { C.sfx.fan(); H.act(Rn.mon, 'cheer', 1.4); await C.banner(`🏃 ¡${C.esc(S0.pl[ri2].name)} aguantó los 15 segundos!`, 1400); } tags.set(ri2, `🏃 ${Rn.surv[r].toFixed(1)} s`); tags.place(); await sleep(600); }

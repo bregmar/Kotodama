@@ -153,7 +153,7 @@ MINI.yukidaruma = { n: 'Muñeco Gigante', e: '⛄', d: 'Jardín nevado. Rueda tu
         p.hurt -= dt; fires.forEach(f => { if (Math.hypot(pos.x - f.position.x, pos.z - f.position.z) < .8 + p.r && p.hurt <= 0) { p.hurt = .5; p.r = Math.max(.35, p.r * .8); C.tone(200, 0, .3, 'sawtooth', .04, 90); st.burst(V3(pos.x, p.r, pos.z), ['#bfe8ff', '#fff'], 14, { spd: 2.5, size: .3 }); } });
         P.forEach((q, j) => { if (j <= i) return; const qp = q.g.position, ex = pos.x - qp.x, ez = pos.z - qp.z, d = Math.hypot(ex, ez), m = p.r + q.r; if (d < m && d > 0) { const k = (m - d) / 2; pos.x += ex / d * k; pos.z += ez / d * k; qp.x -= ex / d * k; qp.z -= ez / d * k; } });
         pos.y = p.r; p.ball.scale.setScalar(p.r); p.ring.scale.setScalar(p.r * 1.03); p.ring.position.y = -p.r * .55;
-        const bk = Math.hypot(p.vx, p.vz) > .3 ? V3(-p.vx, 0, -p.vz).normalize() : V3(0, 0, 1); p.mon.position.set(pos.x + bk.x * (p.r + .45), 0, pos.z + bk.z * (p.r + .45)); p.mon.rotation.y = Math.atan2(-bk.x, -bk.z);
+        if (Math.hypot(p.vx, p.vz) > .3) { let d = Math.atan2(-p.vx, -p.vz) - (p.ba == null ? Math.PI * 0 : p.ba); d = Math.atan2(Math.sin(d), Math.cos(d)); p.ba = (p.ba || 0) + d * (1 - Math.exp(-dt * 6)); } const ba = p.ba || 0, bk = V3(Math.sin(ba), 0, Math.cos(ba)); p.mon.position.set(pos.x + bk.x * (p.r + .45), 0, pos.z + bk.z * (p.r + .45)); p.mon.rotation.y = ba + Math.PI; // el personaje rodea la bola con suavidad para empujarla
         tg.set(i, '⛄ ' + Math.round(p.r * 100)); });
       tg.place(); return t >= D; });
     st._fzGo = false; off(); ck.rm(); await C.banner('¡A armar los muñecos! ⛄', 1100);

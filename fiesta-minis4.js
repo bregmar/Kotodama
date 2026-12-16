@@ -105,7 +105,7 @@ MINI.incienso = { n: 'Humo de la Suerte', e: '🪔', d: 'En el templo, el humo d
         p.v.x += (p.in[0] * 5.5 - p.v.x) * Math.min(1, dt * 7); p.v.z += (p.in[1] * 5.5 - p.v.z) * Math.min(1, dt * 7); p.mon.position.x += p.v.x * dt; p.mon.position.z += p.v.z * dt;
         P.forEach((q, j) => { if (j === i) return; const dx = p.mon.position.x - q.mon.position.x, dz = p.mon.position.z - q.mon.position.z, d = Math.hypot(dx, dz); if (d < .9 && d > 0) { p.mon.position.x += dx / d * (.9 - d) * .5; p.mon.position.z += dz / d * (.9 - d) * .5; } });
         const r = Math.hypot(p.mon.position.x, p.mon.position.z); if (r > R - .4) { p.mon.position.x *= (R - .4) / r; p.mon.position.z *= (R - .4) / r; } if (r < 1.3) { p.mon.position.x *= 1.3 / r; p.mon.position.z *= 1.3 / r; }
-        if (Math.hypot(p.v.x, p.v.z) > .5) p.mon.rotation.y = Math.atan2(p.v.x, p.v.z);
+        if (Math.hypot(p.v.x, p.v.z) > .5) C.turnTo(p.mon, Math.atan2(p.v.x, p.v.z), dt);
         const inside = Math.hypot(p.mon.position.x - cpos.x, p.mon.position.z - cpos.z) < rad; if (inside) { p.luck += dt; p.mon.userData.hitK = .08; } tg.set(i, `${inside ? '✨' : '🌫️'} ${Math.floor(p.luck * 10)}`); });
       chimeT -= dt; if (chimeT <= 0) { chimeT = .5; if (P.some(p => Math.hypot(p.mon.position.x - cpos.x, p.mon.position.z - cpos.z) < rad)) C.tone(1200 + ri(4) * 200, 0, .25, 'sine', .025); }
       tg.place(); return t >= D; });
