@@ -136,6 +136,7 @@ const pjMon = async (k, h) => {
       if (cur) cur.timeScale = cur === acts.walk ? Math.max(.7, Math.min(1.8, v / 1.2)) : 1; }
     mixer.update(dt); for (const [b, q, gr] of rest) b.quaternion.slerp(q, gr === 'head' || /^Spine/.test(b.name) ? 1 : gr === 'torso' ? .55 : .35); } };
   g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; mixer.stopAllAction(); cur = null; a.reset(); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); for (const [b, q, gr] of rest) b.quaternion.slerp(q, gr === 'head' || /^Spine/.test(b.name) ? 1 : gr === 'torso' ? .55 : .35); return 1; };
+  g.userData.has = (n) => !!acts[n];
   g.userData.act = (n, secs) => { if (n === 'bow' || n === 'skip') n = 'cheer'; if (!acts[n]) return; go(n, .25, n === 'jump' || n === 'cheer' ? .2 : 0); until = performance.now() + 1000 * (secs || ONCE[n] || 2); };
   m.traverse(o => { if (o.isSkinnedMesh || o.isMesh) o.onBeforeRender = () => { if (!A.seen) { MIX.add(A); if (MIX.size === 1 || !mixT) requestAnimationFrame(mixLoop); } A.seen = performance.now(); }; });
   go('idle', 0, Math.random() * 3); mixer.update(0); return g;
