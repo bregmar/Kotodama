@@ -1,4 +1,4 @@
-// Kotodama: Fiesta Kotodama — tablero de fiesta en 3D con tus criaturas, linternas, fichas y minijuegos (diseño original)
+// Kotodama: Fiesta Kotodama — tablero de fiesta en 3D con tus criaturas, templos, artículos, fichas y minijuegos (diseño original)
 (function () {
 const G = K.games = K.games || {}; const AR = () => window.ARENA; const T = () => window.THREE;
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -7,7 +7,6 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const rnd = (a, b) => a + Math.random() * (b - a), ri = (n) => Math.floor(Math.random() * n);
 const ease = (t) => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2, eOut = (t) => 1 - Math.pow(1 - t, 3), eBack = (t) => { const c = 1.7; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
 const COLS = ['#ff4d6d', '#3d8bff', '#ffc21a', '#3cc47c'], CNAME = ['Rojo', 'Azul', 'Amarillo', 'Verde'];
-const LANTERN = 20; // fichas que cuesta una linterna
 const ovl = (html, cls = '') => { const o = document.createElement('div'); o.className = 'ar-ov ' + cls; o.innerHTML = html; document.body.appendChild(o); return o; };
 
 // ---------- sonido ----------
@@ -93,126 +92,200 @@ class Stage {
   dispose() { this.dead = true; removeEventListener('resize', this.resize); try { this.r.dispose(); this.r.forceContextLoss && this.r.forceContextLoss(); } catch (e) { } this.r.domElement.remove(); }
 }
 
-// ---------- tablero ----------
-const N = 26;
+// ---------- tablero (grafo con cruces, atajos y templo) ----------
+const SELLO = 20; // fichas que cuesta el sello del templo
+const KC = { blue: 0x3d8bff, red: 0xff4d6d, evt: 0x3cc47c, start: 0xffffff, shop: 0xffb000, item: 0xb36bff, jct: 0x3d8bff, rev: 0x22c3c9, fox: 0xff7a1a, shrine: 0xffd45a };
+const KI = { blue: '＋', red: '－', evt: '❓', start: '🏁', shop: '🏪', item: '🎁', jct: '＋', rev: '🌀', fox: '🦊', shrine: '⛩️' };
 const buildBoard = (st, S) => {
-  const TH = T(), s = st.s, pts = [];
-  for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2; const r = 11 + 2.2 * Math.sin(a * 2 + .6) + 1.2 * Math.cos(a * 3); pts.push(new TH.Vector3(Math.cos(a) * r * 1.25, 0, Math.sin(a) * r)); }
-  // isla, arena y mar
-  const sea = new TH.Mesh(new TH.CircleGeometry(160, 64), new TH.MeshStandardMaterial({ color: 0x2fb6e6, roughness: .25, metalness: .1 })); sea.rotation.x = -Math.PI / 2; sea.position.y = -.9; sea.receiveShadow = true; s.add(sea);
-  const sand = new TH.Mesh(new TH.CylinderGeometry(22, 23.5, 1.2, 64), new TH.MeshStandardMaterial({ color: 0xf2d79a, roughness: .9 })); sand.scale.z = .82; sand.position.y = -.65; sand.receiveShadow = true; s.add(sand);
-  const grass = new TH.Mesh(new TH.CylinderGeometry(20.5, 21, .5, 64), new TH.MeshStandardMaterial({ color: 0x7cd45a, roughness: .85 })); grass.scale.z = .8; grass.position.y = -.25; grass.receiveShadow = true; s.add(grass);
-  const waves = []; for (let k = 0; k < 3; k++) { const w = new TH.Mesh(new TH.RingGeometry(23.6 + k * 1.5, 24.1 + k * 1.5, 64), new TH.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .5 })); w.rotation.x = -Math.PI / 2; w.scale.y = .82; w.position.y = -.85; s.add(w); waves.push(w); }
-  st.upd.push((t) => waves.forEach((w, k) => { const q = (t * .25 + k / 3) % 1; w.scale.set(1 + q * .12, (1 + q * .12) * .82, 1); w.material.opacity = .5 * (1 - q); }));
-  // camino de piedras entre casillas
+  const TH = T(), s = st.s, B = G.FZ_BOARDS[S.bi], L = G.FZ_LAYOUT[S.bi](); S.nodes = L.N; S.shrineAt = L.shrine; S.startAt = L.start;
+  s.background = skyTex(...B.sky); s.fog.color.set(B.sky[1]);
+  const sea = new TH.Mesh(new TH.CircleGeometry(160, 64), new TH.MeshStandardMaterial({ color: 0x2fb6e6, roughness: .2, metalness: .15 })); sea.rotation.x = -Math.PI / 2; sea.position.y = -.9; sea.receiveShadow = true; s.add(sea);
+  const sand = new TH.Mesh(new TH.CylinderGeometry(25, 26.5, 1.2, 72), new TH.MeshStandardMaterial({ color: 0xf2d79a, roughness: .9 })); sand.scale.z = .82; sand.position.y = -.65; sand.receiveShadow = true; s.add(sand);
+  const grass = new TH.Mesh(new TH.CylinderGeometry(23.5, 24, .5, 72), new TH.MeshStandardMaterial({ color: B.ground, roughness: .85 })); grass.scale.z = .8; grass.position.y = -.25; grass.receiveShadow = true; s.add(grass);
+  if (B.tide) { const bay = new TH.Mesh(new TH.CircleGeometry(9, 40), new TH.MeshStandardMaterial({ color: 0x2fa6d6, roughness: .15, metalness: .2 })); bay.rotation.x = -Math.PI / 2; bay.position.set(-6, .02, -4); bay.scale.y = .9; s.add(bay); S.bay = bay; }
+  const waves = []; for (let k = 0; k < 3; k++) { const w = new TH.Mesh(new TH.RingGeometry(26.6 + k * 1.5, 27.1 + k * 1.5, 72), new TH.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .5 })); w.rotation.x = -Math.PI / 2; w.scale.y = .82; w.position.y = -.85; s.add(w); waves.push(w); }
+  st.upd.push((t) => waves.forEach((w, k) => { const q = (t * .25 + k / 3) % 1; w.scale.set(1 + q * .1, (1 + q * .1) * .82, 1); w.material.opacity = .5 * (1 - q); }));
   const pathM = new TH.MeshStandardMaterial({ color: 0xfff3dc, roughness: .8 });
-  for (let i = 0; i < N; i++) { const a = pts[i], b = pts[(i + 1) % N]; for (let k = 1; k < 3; k++) { const p = a.clone().lerp(b, k / 3); const d = new TH.Mesh(new TH.CylinderGeometry(.22, .25, .12, 12), pathM); d.position.set(p.x, -.02, p.z); d.receiveShadow = true; s.add(d); } }
-  // casillas
-  const KIND = []; for (let i = 0; i < N; i++) KIND.push(i === 0 ? 'start' : i % 5 === 2 ? 'evt' : i % 7 === 4 ? 'red' : (i % 9 === 6 ? 'red' : 'blue'));
-  const KC = { blue: 0x3d8bff, red: 0xff4d6d, evt: 0x3cc47c, start: 0xffffff }, KI = { blue: '＋', red: '－', evt: '❓', start: '🏁' };
-  const tiles = pts.map((p, i) => { const k = KIND[i], g = new TH.Group(); g.position.copy(p);
-    const base = new TH.Mesh(new TH.CylinderGeometry(1.05, 1.15, .35, 32), new TH.MeshStandardMaterial({ color: 0xffffff, roughness: .5 })); base.position.y = .05; base.castShadow = base.receiveShadow = true; g.add(base);
-    const top = new TH.Mesh(new TH.CylinderGeometry(.9, .9, .08, 32), new TH.MeshStandardMaterial({ color: KC[k], roughness: .35, emissive: KC[k], emissiveIntensity: .15 })); top.position.y = .26; top.receiveShadow = true; g.add(top);
-    const ic = emojiSprite(KI[k], .9); ic.position.y = .32; ic.material.depthTest = true; const icm = new TH.Mesh(new TH.PlaneGeometry(.9, .9), new TH.MeshBasicMaterial({ map: ic.material.map, transparent: true, depthWrite: false })); icm.rotation.x = -Math.PI / 2; icm.position.y = .31; g.add(icm);
-    s.add(g); return { g, top, k, p }; });
-  // decoración: árboles, rocas, faroles y un gran torii en el centro
-  const trunk = new TH.MeshStandardMaterial({ color: 0x8a5a2b, roughness: .9 }), leaf = [0x3fae4a, 0x58c35a, 0x2e9a5a].map(c => new TH.MeshStandardMaterial({ color: c, roughness: .8, flatShading: true }));
-  const tree = (x, z, sc) => { const g = new TH.Group(); const tr = new TH.Mesh(new TH.CylinderGeometry(.15, .22, 1.2, 8), trunk); tr.position.y = .6; tr.castShadow = true; g.add(tr);
-    for (let k = 0; k < 3; k++) { const c = new TH.Mesh(new TH.IcosahedronGeometry(.75 - k * .15, 0), leaf[k % 3]); c.position.set(rnd(-.2, .2), 1.3 + k * .45, rnd(-.2, .2)); c.castShadow = true; g.add(c); }
-    g.position.set(x, -.05, z); g.scale.setScalar(sc); s.add(g); const ph = Math.random() * 6; st.upd.push((t) => { g.rotation.z = Math.sin(t * 1.3 + ph) * .03; }); };
-  for (let k = 0; k < 34; k++) { const a = rnd(0, 6.28), r = k < 18 ? rnd(15.5, 19) : rnd(2, 6.5); const x = Math.cos(a) * r * 1.15, z = Math.sin(a) * r * .8; if (pts.some(p => Math.hypot(p.x - x, p.z - z) < 2.2)) continue; tree(x, z, rnd(.8, 1.5)); }
-  const rockM = new TH.MeshStandardMaterial({ color: 0xa9a39a, roughness: 1, flatShading: true });
-  for (let k = 0; k < 14; k++) { const a = rnd(0, 6.28), r = rnd(17, 21); const m = new TH.Mesh(new TH.IcosahedronGeometry(rnd(.4, 1), 0), rockM); m.position.set(Math.cos(a) * r * 1.1, -.2, Math.sin(a) * r * .82); m.castShadow = true; s.add(m); }
-  const red = new TH.MeshStandardMaterial({ color: 0xe8453c, roughness: .5 }), dark = new TH.MeshStandardMaterial({ color: 0x2a1a1a, roughness: .6 });
-  const torii = new TH.Group(); [-1.8, 1.8].forEach(x => { const c = new TH.Mesh(new TH.CylinderGeometry(.25, .3, 4.2, 16), red); c.position.set(x, 2.1, 0); c.castShadow = true; torii.add(c); });
-  const b1 = new TH.Mesh(new TH.BoxGeometry(5.4, .4, .5), dark); b1.position.y = 4.35; torii.add(b1); const b2 = new TH.Mesh(new TH.BoxGeometry(4.6, .28, .4), red); b2.position.y = 3.5; torii.add(b2); torii.traverse(o => { if (o.isMesh) o.castShadow = true; }); s.add(torii);
-  const sign = emojiSprite('🎉', 1.6); sign.position.set(0, 5.4, 0); s.add(sign); st.upd.push((t) => { sign.position.y = 5.4 + Math.sin(t * 2) * .15; });
-  // nubes
+  S.nodes.forEach((a) => a.nx.forEach((bi) => { const b = S.nodes[bi]; const d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.round(d / 1.1) - 1); for (let k = 1; k <= n; k++) { const t = k / (n + 1); const m = new TH.Mesh(new TH.CylinderGeometry(.2, .23, .12, 10), pathM); m.position.set(a.x + (b.x - a.x) * t, -.02, a.z + (b.z - a.z) * t); m.receiveShadow = true; s.add(m); } }));
+  S.tiles = S.nodes.map((n, i) => { const g = new TH.Group(); g.position.set(n.x, 0, n.z); const big = n.k === 'shrine' ? 1.5 : 1;
+    const base = new TH.Mesh(new TH.CylinderGeometry(1.05 * big, 1.15 * big, .35, 32), new TH.MeshStandardMaterial({ color: n.sea ? 0x8f949a : 0xffffff, roughness: .5 })); base.position.y = .05; base.castShadow = base.receiveShadow = true; g.add(base);
+    const top = new TH.Mesh(new TH.CylinderGeometry(.9 * big, .9 * big, .08, 32), new TH.MeshStandardMaterial({ color: KC[n.k], roughness: .35, emissive: KC[n.k], emissiveIntensity: n.k === 'shrine' ? .6 : .15 })); top.position.y = .26; top.receiveShadow = true; g.add(top);
+    const ic = emojiSprite(KI[n.k], .9); const icm = new TH.Mesh(new TH.PlaneGeometry(.9 * big, .9 * big), new TH.MeshBasicMaterial({ map: ic.material.map, transparent: true, depthWrite: false })); icm.rotation.x = -Math.PI / 2; icm.position.y = .31; g.add(icm);
+    if (n.k === 'jct' || n.nx.length > 1) n.nx.forEach((b) => { const m = S.nodes[b]; const ar = new TH.Mesh(new TH.ConeGeometry(.22, .5, 3), new TH.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: .3 })); const a = Math.atan2(m.x - n.x, m.z - n.z); ar.rotation.set(Math.PI / 2, 0, 0); const hold = new TH.Group(); hold.add(ar); hold.rotation.y = a; hold.position.set(Math.sin(a) * 1.15, .35, Math.cos(a) * 1.15); g.add(hold); });
+    if (n.cost) { const tag = emojiSprite('🚧', .9); tag.position.set(0, 1.2, 0); g.add(tag); }
+    if (n.k === 'shrine') { const lg = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffd45a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); lg.scale.set(5, 5, 1); lg.position.y = .6; g.add(lg); st.upd.push((t) => { lg.material.opacity = .6 + Math.sin(t * 3) * .3; }); }
+    s.add(g); return { g, top, k: n.k }; });
+  G.FZ_DECOR(S.bi, st, S);
   const cloudM = new TH.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: .95 });
-  for (let k = 0; k < 7; k++) { const g = new TH.Group(); for (let j = 0; j < 4; j++) { const b = new TH.Mesh(new TH.SphereGeometry(rnd(1.2, 2), 12, 10), cloudM); b.position.set(j * 1.6 - 2.4, rnd(-.3, .3), rnd(-.5, .5)); g.add(b); } g.position.set(rnd(-50, 50), rnd(14, 22), rnd(-60, -25)); s.add(g); const v = rnd(.3, .8); st.upd.push((t, dt) => { g.position.x += v * dt; if (g.position.x > 60) g.position.x = -60; }); }
-  // linterna dorada flotante
-  const lan = new TH.Group(); const body = new TH.Mesh(new TH.CylinderGeometry(.45, .45, .8, 16), new TH.MeshStandardMaterial({ color: 0xff3b30, emissive: 0xff6a00, emissiveIntensity: .8, roughness: .4 })); lan.add(body);
-  [-.45, .45].forEach(y => { const c = new TH.Mesh(new TH.CylinderGeometry(.3, .3, .12, 16), new TH.MeshStandardMaterial({ color: 0xffd45a, metalness: .6, roughness: .3 })); c.position.y = y; lan.add(c); });
-  const lg = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffb347, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); lg.scale.set(3.2, 3.2, 1); lan.add(lg); s.add(lan);
-  const beam = new TH.Mesh(new TH.CylinderGeometry(.7, 1, 9, 24, 1, true), new TH.MeshBasicMaterial({ color: 0xffd45a, transparent: true, opacity: .18, side: 2, depthWrite: false, blending: TH.AdditiveBlending })); beam.position.y = 4.5; lan.add(beam);
-  st.upd.push((t) => { lan.position.y = 1.9 + Math.sin(t * 2) * .2; lan.rotation.y = t; });
-  S.pts = pts; S.tiles = tiles; S.lan = lan;
-  S.setLantern = (i) => { S.lanAt = i; lan.position.x = pts[i].x; lan.position.z = pts[i].z; tiles.forEach((t, k) => { t.top.material.color.set(k === i ? 0xffd45a : KC[t.k]); t.top.material.emissive.set(k === i ? 0xffaa00 : KC[t.k]); }); };
+  for (let k = 0; k < 7; k++) { const g = new TH.Group(); for (let j = 0; j < 4; j++) { const b = new TH.Mesh(new TH.SphereGeometry(rnd(1.2, 2), 12, 10), cloudM); b.position.set(j * 1.6 - 2.4, rnd(-.3, .3), rnd(-.5, .5)); g.add(b); } g.position.set(rnd(-50, 50), rnd(16, 24), rnd(-60, -25)); s.add(g); const v = rnd(.3, .8); st.upd.push((t, dt) => { g.position.x += v * dt; if (g.position.x > 60) g.position.x = -60; }); }
+  S.pts = S.nodes.map(n => new TH.Vector3(n.x, 0, n.z));
 };
+const distTo = (from, to) => { const q = [[from, 0]], seen = new Set([from]); while (q.length) { const [a, d] = q.shift(); if (a === to) return d; S.nodes[a].nx.forEach(b => { if (!seen.has(b)) { seen.add(b); q.push([b, d + 1]); } }); } return 99; };
 
 // ---------- estado y flujo ----------
 let S = null;
 const hud = () => {
   const box = $('#fzhud'); if (!box || !S) return;
   const order = S.pl.map((p, i) => i).sort((a, b) => S.pl[b].lan - S.pl[a].lan || S.pl[b].f - S.pl[a].f);
-  box.innerHTML = S.pl.map((p, i) => `<div class="fz-pc ${i === S.cur ? 'on' : ''}" style="--c:${COLS[i]}"><img src="${AR().img(p.c)}" alt=""><div><b>${esc(p.name)}</b><span>🏮 ${p.lan} · 🎉 ${p.f}</span></div><em>${order.indexOf(i) + 1}°</em></div>`).join('');
-  const r = $('#fzround'); if (r) r.textContent = `Ronda ${Math.min(S.round, S.rounds)} de ${S.rounds}`;
+  box.innerHTML = S.pl.map((p, i) => `<div class="fz-pc ${i === S.cur ? 'on' : ''}" style="--c:${COLS[i]}"><img src="${AR().img(p.c)}" alt=""><div><b>${esc(p.name)}</b><span>⛩️ ${p.lan} · 🎉 ${p.f}</span><i>${p.items.map(k => G.FZ_ITEMS[k].e.slice(0, 2)).join(' ')}</i></div><em>${order.indexOf(i) + 1}°</em></div>`).join('');
+  const r = $('#fzround'); if (r) r.textContent = `${G.FZ_BOARDS[S.bi].n} · Ronda ${Math.min(S.round, S.rounds)}/${S.rounds}`;
 };
 const banner = async (html, ms = 1500, cls = '') => { const b = document.createElement('div'); b.className = 'fz-ban ' + cls; b.innerHTML = html; $('#fzov').appendChild(b); await sleep(ms); b.classList.add('out'); setTimeout(() => b.remove(), 400); await sleep(250); };
 const float = (i, txt, cls = '') => { if (!S) return; const p = S.pl[i]; const v = p.obj.position.clone(); v.y += 2.6; const q = v.project(S.st.cam), r = S.st.r.domElement.getBoundingClientRect();
   const e = document.createElement('div'); e.className = 'fz-float ' + cls; e.innerHTML = txt; e.style.left = ((q.x + 1) / 2 * r.width + r.left) + 'px'; e.style.top = ((1 - q.y) / 2 * r.height + r.top) + 'px'; document.body.appendChild(e); setTimeout(() => e.remove(), 1500); };
 const addF = (i, n) => { const p = S.pl[i]; const before = p.f; p.f = Math.max(0, p.f + n); const d = p.f - before; if (d > 0) { sfx.coin(Math.ceil(d / 2)); float(i, '+' + d + ' 🎉', 'good'); } else if (d < 0) { sfx.lose(); float(i, d + ' 🎉', 'bad'); } hud(); return d; };
-const spot = (i, at) => { const n = S.pl.filter((p, k) => p.pos === at).length, idx = S.pl.filter((p, k) => p.pos === at && k < i).length; if (n <= 1) return [0, 0]; const a = idx / n * Math.PI * 2 + .6; return [Math.cos(a) * .55, Math.sin(a) * .55]; };
-const placeAll = () => S.pl.forEach((p, i) => { const q = S.pts[p.pos], [dx, dz] = spot(i, p.pos); p.obj.position.set(q.x + dx, .3, q.z + dz); });
+const spot = (i, at) => { const n = S.pl.filter((p) => p.pos === at).length, idx = S.pl.filter((p, k) => p.pos === at && k < i).length; if (n <= 1) return [0, 0]; const a = idx / n * Math.PI * 2 + .6; return [Math.cos(a) * .55, Math.sin(a) * .55]; };
+const tileY = (at) => S.tiles[at] ? S.tiles[at].g.position.y : 0;
+const placeAll = () => S.pl.forEach((p, i) => { const q = S.pts[p.pos], [dx, dz] = spot(i, p.pos); p.obj.position.set(q.x + dx, .3 + tileY(p.pos), q.z + dz); });
 const focus = (i, h = 9, d = 11) => { const p = S.pl[i]; S.st.look(p.obj.position.clone(), d, h); };
-const hopTo = async (i, to) => { const p = S.pl[i], o = p.obj, a = o.position.clone(), q = S.pts[to], b = new (T().Vector3)(q.x, .3, q.z);
+const hopTo = async (i, to) => { const p = S.pl[i], o = p.obj, a = o.position.clone(), q = S.pts[to], b = new (T().Vector3)(q.x, .3 + tileY(to), q.z);
   o.rotation.y = Math.atan2(b.x - a.x, b.z - a.z); sfx.hop();
   await S.st.tween(110, (k) => { o.scale.set(1 + .15 * k, 1 - .22 * k, 1 + .15 * k); });
-  await S.st.tween(330, (k) => { o.position.lerpVectors(a, b, k); o.position.y = .3 + Math.sin(k * Math.PI) * 1.2; o.scale.set(1 - .08 * Math.sin(k * Math.PI), 1 + .15 * Math.sin(k * Math.PI), 1 - .08 * Math.sin(k * Math.PI)); o.userData.lean = -.25 * Math.sin(k * Math.PI); }, (t) => t);
-  sfx.land(); o.userData.hitK = .6; S.st.burst(b.clone().setY(.4), '#fff3d6', 8, { spd: 2.5, size: .35, life: 400, g: 2 });
+  await S.st.tween(330, (k) => { o.position.lerpVectors(a, b, k); o.position.y = a.y + (b.y - a.y) * k + Math.sin(k * Math.PI) * 1.2; o.scale.set(1 - .08 * Math.sin(k * Math.PI), 1 + .15 * Math.sin(k * Math.PI), 1 - .08 * Math.sin(k * Math.PI)); o.userData.lean = -.25 * Math.sin(k * Math.PI); }, (t) => t);
+  sfx.land(); o.userData.hitK = .6; S.st.burst(b.clone().setY(b.y + .1), '#fff3d6', 8, { spd: 2.5, size: .35, life: 400, g: 2 });
   await S.st.tween(160, (k) => { const s2 = Math.sin(k * Math.PI); o.scale.set(1 + .12 * s2, 1 - .16 * s2, 1 + .12 * s2); o.userData.lean = 0; });
   o.scale.set(1, 1, 1); S.st.look(o.position.clone(), 11, 9); };
-const ask = (html, btns) => new Promise(res => { const o = ovl(`<div class="modal center fz-ask">${html}<div class="grid2">${btns.map((b, k) => `<button class="btn ${k ? '' : 'ghost'}" data-k="${k}">${b}</button>`).join('')}</div></div>`); $$('[data-k]', o).forEach(b => b.onclick = () => { o.remove(); res(+b.dataset.k); }); });
+const ask = (html, btns, dis = []) => new Promise(res => { const o = ovl(`<div class="modal center fz-ask">${html}<div class="fz-btns">${btns.map((b, k) => `<button class="btn ${k ? '' : 'ghost'}" data-k="${k}" ${dis[k] ? 'disabled' : ''}>${b}</button>`).join('')}</div></div>`); $$('[data-k]', o).forEach(b => b.onclick = () => { o.remove(); res(+b.dataset.k); }); });
 const human = (i) => S.pl[i].kind === 'human';
+const teleport = async (i, to) => { const p = S.pl[i]; S.st.burst(p.obj.position.clone().setY(1), ['#9b6bff', '#fff', '#3dd6ff'], 34, { spd: 5, size: .5 }); sfx.event(); await S.st.tween(250, (k) => p.obj.scale.setScalar(1 - k * .95)); p.pos = to; p.hist = []; placeAll(); focus(i); await sleep(300); await S.st.tween(300, (k) => p.obj.scale.setScalar(.05 + eBack(k) * .95)); p.obj.scale.setScalar(1); S.st.burst(p.obj.position.clone().setY(1), ['#9b6bff', '#fff', '#3dd6ff'], 34, { spd: 5, size: .5 }); };
 
-// dado 3D sobre la cabeza
+// dado 3D giratorio: la criatura salta y lo golpea con la cabeza
 const dieTex = (n) => canvasTex(128, 128, (g) => { g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 128); g.fillStyle = n === 1 ? '#e8453c' : '#222'; const P = { 1: [[64, 64]], 2: [[34, 34], [94, 94]], 3: [[30, 30], [64, 64], [98, 98]], 4: [[34, 34], [94, 34], [34, 94], [94, 94]], 5: [[30, 30], [98, 30], [64, 64], [30, 98], [98, 98]], 6: [[34, 28], [94, 28], [34, 64], [94, 64], [34, 100], [94, 100]] }[n];
   P.forEach(([x, y]) => { g.beginPath(); g.arc(x, y, n === 1 ? 18 : 12, 0, 7); g.fill(); }); g.strokeStyle = '#ddd'; g.lineWidth = 6; g.strokeRect(3, 3, 122, 122); });
-const rollDie = async (i) => {
-  const TH = T(), p = S.pl[i], die = new TH.Mesh(new TH.BoxGeometry(1.1, 1.1, 1.1), [1, 6, 2, 5, 3, 4].map(n => new TH.MeshStandardMaterial({ map: dieTex(n), roughness: .4 }))); die.castShadow = true;
-  die.position.copy(p.obj.position).add(new TH.Vector3(0, 3.2, 0)); S.st.s.add(die); let spin = true; S.st.upd.push(function f(t, dt) { if (!spin) { S.st.upd.splice(S.st.upd.indexOf(f), 1); return; } die.rotation.x += dt * 9; die.rotation.y += dt * 11; die.position.y = p.obj.position.y + 3.2 + Math.sin(t * 6) * .12; });
-  const n = 1 + ri(6);
-  if (human(i)) { const b = document.createElement('button'); b.className = 'fz-roll'; b.innerHTML = `🎲 ¡Golpea el dado!<small>${esc(p.name)}</small>`; $('#fzov').appendChild(b); await new Promise(r => b.onclick = r); b.remove(); }
-  else await sleep(900);
-  spin = false; sfx.hit(); p.obj.userData.hitK = .8; await S.st.tween(140, (k) => { p.obj.position.y = .3 + Math.sin(k * Math.PI) * 1.4; });
-  S.st.burst(die.position.clone(), ['#ffd45a', '#fff', COLS[i]], 26, { spd: 6, size: .5, life: 600 }); S.st.s.remove(die);
-  const num = emojiSprite(String(n), 1.6, COLS[i]); num.position.copy(die.position); S.st.s.add(num); await S.st.tween(300, (k) => num.scale.setScalar(1.6 * eBack(k)));
-  return { n, num };
+const rollDice = async (i, nd) => {
+  const TH = T(), p = S.pl[i], dice = [], vals = [];
+  for (let d = 0; d < nd; d++) { const die = new TH.Mesh(new TH.BoxGeometry(1.1, 1.1, 1.1), [1, 6, 2, 5, 3, 4].map(n => new TH.MeshStandardMaterial({ map: dieTex(n), roughness: .4 }))); die.castShadow = true; S.st.s.add(die); dice.push(die); }
+  let spin = true; const f = (t, dt) => { if (!spin) return; dice.forEach((die, d) => { if (!die.parent) return; die.rotation.x += dt * (9 + d); die.rotation.y += dt * (11 - d); die.position.set(p.obj.position.x + (d - (nd - 1) / 2) * 1.4, p.obj.position.y + 3.6 + Math.sin(t * 6 + d) * .12, p.obj.position.z); }); }; S.st.upd.push(f);
+  for (let d = 0; d < nd; d++) {
+    if (human(i)) { const b = document.createElement('button'); b.className = 'fz-roll'; b.innerHTML = `🎲 ¡Salta y golpea${nd > 1 ? ` el dado ${d + 1}` : ' el dado'}!<small>${esc(p.name)}</small>`; $('#fzov').appendChild(b); await new Promise(r => b.onclick = r); b.remove(); }
+    else await sleep(800);
+    const die = dice[d], o = p.obj, x0 = o.position.x, y0 = o.position.y; o.position.x = die.position.x;
+    await S.st.tween(200, (k) => { o.position.y = y0 + Math.sin(k * Math.PI / 2) * 2.1; o.scale.set(1 - .1 * k, 1 + .15 * k, 1 - .1 * k); });
+    sfx.hit(); o.userData.hitK = 1; const n = 1 + ri(6); vals.push(n); S.st.burst(die.position.clone(), ['#ffd45a', '#fff', COLS[i]], 26, { spd: 6, size: .5, life: 600 }); S.st.s.remove(die);
+    const num = emojiSprite(String(n), 1.3, COLS[i]); num.position.copy(die.position); S.st.s.add(num); S.st.tween(300, (k) => num.scale.setScalar(1.3 * eBack(k))).then(() => setTimeout(() => S && S.st.s.remove(num), 500 + (nd - d) * 300));
+    await S.st.tween(260, (k) => { o.position.y = y0 + 2.1 * (1 - k * k); o.scale.set(1, 1, 1); }); o.position.set(x0, y0, o.position.z); sfx.land();
+  }
+  S.st.upd.splice(S.st.upd.indexOf(f), 1); const tot = vals.reduce((a, b) => a + b, 0);
+  const num = emojiSprite(String(tot), 1.7, COLS[i]); num.position.copy(p.obj.position).add(new TH.Vector3(0, 3.4, 0)); S.st.s.add(num); await S.st.tween(300, (k) => num.scale.setScalar(1.7 * eBack(k)));
+  if (nd > 1) await banner(`${vals.join(' + ')} = <b>${tot}</b>`, 900);
+  return { n: tot, num };
+};
+// tienda
+const shopStop = async (i) => {
+  const p = S.pl[i], IT = G.FZ_ITEMS, ks = Object.keys(IT);
+  if (p.items.length >= 3) { if (human(i)) await banner('🏪 Tu bolsa está llena (3 artículos)', 1000); return; }
+  if (!human(i)) { const can = ks.filter(k => IT[k].cost <= p.f - (p.f > SELLO + 10 ? 0 : SELLO)).sort((a, b) => IT[b].cost - IT[a].cost); if (can.length && Math.random() < .7) { const k = can[0]; p.f -= IT[k].cost; p.items.push(k); sfx.coin(2); await banner(`🏪 ${esc(p.name)} compró <b>${IT[k].e} ${IT[k].n}</b>`, 1200); hud(); } return; }
+  focus(i, 6, 8);
+  const k = await ask(`<div style="font-size:48px">🏪</div><h3>Tienda del templo</h3><p class="small">Tienes <b>${p.f} 🎉</b> · bolsa ${p.items.length}/3</p>`, ['Nada, gracias'].concat(ks.map(k => `${IT[k].e} ${IT[k].n}<small>${IT[k].d} · ${IT[k].cost} 🎉</small>`)), [false].concat(ks.map(k => IT[k].cost > p.f)));
+  if (k > 0) { const it = ks[k - 1]; p.f -= IT[it].cost; p.items.push(it); sfx.coin(3); float(i, IT[it].e, 'good'); hud(); }
+};
+// santuario: el monje sella tu libro (cinemática)
+const photoInto = (img, path) => { if (!img || !path || !K.ghBlob) return; K.ghBlob(path).then(u => { if (u && img.isConnected) { img.classList.add('real'); img.src = u; } }); };
+const templeArt = (B) => { const cv = document.createElement('canvas'); cv.width = 640; cv.height = 400; const g = cv.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 400); gr.addColorStop(0, B.sky[0]); gr.addColorStop(1, B.sky[2]); g.fillStyle = gr; g.fillRect(0, 0, 640, 400);
+  g.fillStyle = '#00000022'; g.beginPath(); g.moveTo(0, 330); for (let x = 0; x <= 640; x += 40) g.lineTo(x, 300 + Math.sin(x / 70) * 20); g.lineTo(640, 400); g.lineTo(0, 400); g.fill();
+  const red = '#' + B.accent.toString(16).padStart(6, '0'); g.fillStyle = red; g.fillRect(150, 150, 22, 200); g.fillRect(468, 150, 22, 200); g.fillStyle = '#222'; g.fillRect(110, 120, 420, 26); g.fillStyle = red; g.fillRect(130, 170, 380, 18);
+  g.font = 'bold 64px serif'; g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(B.kanji, 320, 290); return cv.toDataURL(); };
+const sealCine = async (i) => {
+  const TH = T(), p = S.pl[i], B = G.FZ_BOARDS[S.bi], st = S.st, monk = S.monk, ov = $('#fzov'); ov.classList.add('cine');
+  const mp = monk.position.clone(), fwd = new TH.Vector3(Math.sin(monk.rotation.y), 0, Math.cos(monk.rotation.y));
+  const side = new TH.Vector3(fwd.z, 0, -fwd.x), o = p.obj, from = o.position.clone(), to = mp.clone().addScaledVector(fwd, 2).addScaledVector(side, 1.9); o.rotation.y = Math.atan2(mp.x - to.x, mp.z - to.z);
+  st.camAt.copy(mp.clone().setY(1.3)); st.camT.copy(mp.clone().addScaledVector(fwd, 5.2).addScaledVector(side, -2.6).setY(2.6));
+  await st.tween(700, (k) => { o.position.lerpVectors(from, to, k); o.position.y = .3 + Math.sin(k * Math.PI) * 1; });
+  gong(); await banner(`⛩️ <b>${esc(B.n)}</b><small>El monje sellará el libro de ${esc(p.name)}</small>`, 1600, 'gold');
+  // reverencia
+  await st.tween(600, (k) => { monk.rotation.x = Math.sin(k * Math.PI) * .35; o.userData.lean = Math.sin(k * Math.PI) * .4; });
+  // libro de sellos
+  const book = new TH.Group(); const pg = canvasTex(512, 360, (g) => { g.fillStyle = '#f8f1e0'; g.fillRect(0, 0, 512, 360); g.strokeStyle = '#d8c9a5'; g.lineWidth = 4; g.strokeRect(8, 8, 496, 344); g.beginPath(); g.moveTo(256, 8); g.lineTo(256, 352); g.stroke(); });
+  const pgM = new TH.Mesh(new TH.PlaneGeometry(1.6, 1.12), new TH.MeshStandardMaterial({ map: pg, roughness: .9 })); pgM.rotation.x = -Math.PI / 2 + .5; book.add(pgM); const cover = new TH.Mesh(new TH.BoxGeometry(1.7, .06, 1.2), new TH.MeshStandardMaterial({ color: 0x2a3b6b })); cover.position.y = -.05; cover.rotation.x = .5; book.add(cover);
+  book.position.copy(mp).addScaledVector(fwd, 1.05).setY(1.15); book.rotation.y = monk.rotation.y; st.s.add(book);
+  st.camT.copy(mp.clone().addScaledVector(fwd, 2.6).addScaledVector(side, -1).setY(3.1)); st.camAt.copy(book.position);
+  // pinceladas
+  const ink = canvasTex(512, 360, (g) => { g.clearRect(0, 0, 512, 360); }); const inkM = new TH.Mesh(new TH.PlaneGeometry(1.6, 1.12), new TH.MeshBasicMaterial({ map: ink, transparent: true })); inkM.rotation.x = -Math.PI / 2 + .5; inkM.position.y = .005; book.add(inkM);
+  const cv = ink.image, g2 = cv.getContext('2d'); const arms = monk.userData.arms;
+  for (let k = 0; k < B.kanji.length; k++) { brushSnd(); await st.tween(420, (q) => { arms.rotation.x = -.2 + Math.sin(q * Math.PI * 2) * .15; arms.rotation.z = Math.sin(q * Math.PI * 3) * .1; g2.save(); g2.font = `bold ${Math.min(80, 300 / B.kanji.length)}px serif`; g2.fillStyle = `rgba(20,20,20,${q})`; g2.textAlign = 'center'; const step = 300 / B.kanji.length; g2.fillText(B.kanji[k], 384, 40 + step * (k + .8)); g2.restore(); ink.needsUpdate = true; }); }
+  arms.rotation.set(0, 0, 0);
+  // sello rojo que cae
+  const seal = new TH.Mesh(new TH.CylinderGeometry(.32, .32, .3, 24), new TH.MeshStandardMaterial({ color: 0xc8102e, roughness: .4 })); seal.position.copy(book.position).add(new TH.Vector3(0, 2, 0)); st.s.add(seal);
+  await st.tween(450, (k) => { seal.position.y = book.position.y + 2 - k * k * 1.9; }, (t) => t);
+  stampSnd(); g2.save(); g2.translate(130, 180); g2.rotate(-.12); g2.fillStyle = '#c8102e'; g2.fillRect(-80, -80, 160, 160); g2.fillStyle = '#f8f1e0'; g2.fillRect(-68, -68, 136, 136); g2.fillStyle = '#c8102e'; g2.font = 'bold 54px serif'; g2.textAlign = 'center'; g2.fillText(B.kanji.slice(0, 2), 0, 18); g2.restore(); ink.needsUpdate = true;
+  st.burst(seal.position.clone(), ['#c8102e', '#ffd45a', '#fff'], 50, { spd: 6, size: .5 }); st.confetti(book.position.clone().setY(2.5), 60); p.obj.userData.hitK = 1;
+  await st.tween(400, (k) => { seal.position.y = book.position.y + .1 + k * 1.5; seal.material.opacity = 1 - k; seal.material.transparent = true; }); st.s.remove(seal);
+  await sleep(500); sfx.fan();
+  const card = ovl(`<div class="modal center fz-seal"><small>SELLO DEL TEMPLO</small><div class="fz-photo"><img id="fzph" src="${templeArt(B)}" alt=""></div><h2>${esc(B.n)}</h2><p class="muted">${esc(B.city)} · ${B.kanji}</p><p><b>${esc(p.name)}</b> tiene ahora <b>${p.lan} ⛩️</b></p><button class="btn wide" id="ok">¡Gracias, monje!</button></div>`); photoInto($('#fzph', card), B.photo);
+  if (human(i)) await new Promise(r => $('#ok', card).onclick = r); else { await sleep(2200); } card.remove(); st.s.remove(book); ov.classList.remove('cine');
+  await st.tween(500, (k) => o.position.lerpVectors(to, from, k)); placeAll(); focus(i);
+};
+const gong = () => { tone(110, 0, 3, 'sine', .25); tone(220.5, 0, 2.5, 'sine', .1); tone(331, 0, 2, 'sine', .05); };
+const brushSnd = () => { K.noise && ac() && K.noise(0, .35, .12, 2500); };
+const stampSnd = () => { tone(90, 0, .3, 'sine', .4, 40); K.noise && ac() && K.noise(0, .12, .4, 700); };
+const shrineStop = async (i) => {
+  const p = S.pl[i]; focus(i, 6, 9);
+  if (p.f < SELLO) { if (human(i)) await banner(`⛩️ El monje te espera: te faltan <b>${SELLO - p.f}</b> fichas para el sello`, 1500); return; }
+  const yes = human(i) ? (await ask(`<div style="font-size:54px">⛩️</div><h3>${esc(G.FZ_BOARDS[S.bi].n)}</h3><p>¿Pides el sello del templo por <b>${SELLO} fichas</b>, ${esc(p.name)}?</p>`, ['Ahora no', '¡Sí, por favor!'])) === 1 : true;
+  if (!yes) return; addF(i, -SELLO); p.lan++; hud(); await sealCine(i);
 };
 const eventSpace = async (i) => {
-  const ev = ri(6), p = S.pl[i], others = S.pl.map((q, k) => k).filter(k => k !== i);
+  const ev = ri(8), p = S.pl[i], others = S.pl.map((q, k) => k).filter(k => k !== i);
   sfx.event();
   if (ev === 0) { await banner('🌧️ <b>¡Lluvia de fichas!</b><small>+6 fichas</small>'); addF(i, 6); }
   else if (ev === 1) { const v = others[ri(others.length)]; await banner(`🦝 <b>¡Mapache travieso!</b><small>Le quitas 5 fichas a ${esc(S.pl[v].name)}</small>`); const d = -addF(v, -5); addF(i, d); }
-  else if (ev === 2) { const v = others[ri(others.length)]; await banner(`🌀 <b>¡Remolino!</b><small>Cambias de lugar con ${esc(S.pl[v].name)}</small>`);
-    const a = p.pos; p.pos = S.pl[v].pos; S.pl[v].pos = a; [i, v].forEach(k => S.st.burst(S.pl[k].obj.position.clone().setY(1), ['#9b6bff', '#fff'], 30, { spd: 4, size: .5 })); await sleep(200); placeAll(); [i, v].forEach(k => S.st.burst(S.pl[k].obj.position.clone().setY(1), ['#9b6bff', '#fff'], 30, { spd: 4, size: .5 })); focus(i); await sleep(700); }
-  else if (ev === 3) { await banner('🌪️ <b>¡Viento a favor!</b><small>Avanzas 3 casillas</small>'); for (let k = 0; k < 3; k++) { p.pos = (p.pos + 1) % N; await hopTo(i, p.pos); if (p.pos === S.lanAt) await lanternStop(i); } placeAll(); }
+  else if (ev === 2) { const v = others[ri(others.length)]; await banner(`🌀 <b>¡Remolino!</b><small>Cambias de lugar con ${esc(S.pl[v].name)}</small>`); const a = p.pos; p.pos = S.pl[v].pos; S.pl[v].pos = a; p.hist = []; S.pl[v].hist = []; [i, v].forEach(k => S.st.burst(S.pl[k].obj.position.clone().setY(1), ['#9b6bff', '#fff'], 30, { spd: 4, size: .5 })); await sleep(200); placeAll(); focus(i); await sleep(700); }
+  else if (ev === 3) { await banner('🌪️ <b>¡Viento a favor!</b><small>Avanzas 3 casillas</small>'); await walk(i, 3); }
   else if (ev === 4) { await banner('🎊 <b>¡Fiesta para todos!</b><small>Todos ganan 3 fichas</small>'); S.pl.forEach((q, k) => addF(k, 3)); }
+  else if (ev === 5) { const ks = Object.keys(G.FZ_ITEMS).filter(k => k !== 'sello'), k = ks[ri(ks.length)]; await banner(`🎁 <b>¡Regalo del templo!</b><small>${G.FZ_ITEMS[k].e} ${G.FZ_ITEMS[k].n}</small>`); if (p.items.length < 3) p.items.push(k); hud(); }
+  else if (ev === 6) { const PO = G.FZ_POSTALES[ri(G.FZ_POSTALES.length)]; const card = ovl(`<div class="modal center fz-seal"><small>POSTAL DE RECUERDO</small><div class="fz-photo"><img id="fzpo" src="${templeArt({ sky: G.FZ_BOARDS[S.bi].sky, accent: G.FZ_BOARDS[S.bi].accent, kanji: '思い出' })}" alt=""></div><h2>${esc(PO.n)}</h2><p class="muted">${esc(PO.city)}</p><p>¡Qué bonito recuerdo! +5 fichas</p><button class="btn wide" id="ok">¡Qué lindo!</button></div>`); photoInto($('#fzpo', card), PO.photo); sfx.event();
+    if (human(i)) await new Promise(r => $('#ok', card).onclick = r); else await sleep(2000); card.remove(); addF(i, 5); }
   else { await banner('🕳️ <b>¡Bache!</b><small>Pierdes 4 fichas</small>', 1500, 'bad'); addF(i, -4); }
 };
-const lanternStop = async (i) => {
-  const p = S.pl[i]; focus(i, 7, 9);
-  if (p.f < LANTERN) { if (human(i)) await banner(`🏮 Te faltan <b>${LANTERN - p.f}</b> fichas para la linterna`, 1300); return; }
-  const yes = human(i) ? (await ask(`<div style="font-size:54px">🏮</div><h3>¡La Linterna dorada!</h3><p>¿La compras por <b>${LANTERN} fichas</b>, ${esc(p.name)}?</p>`, ['Ahora no', '¡Sí, la quiero!'])) === 1 : true;
-  if (!yes) return; addF(i, -LANTERN); p.lan++; sfx.fan(); S.st.confetti(p.obj.position.clone().setY(2), 80); p.obj.userData.hitK = 1;
-  await banner(`🏮 <b>¡${esc(p.name)} consiguió una Linterna!</b>`, 1700, 'gold'); hud();
-  let nx; do { nx = 1 + ri(N - 1); } while (Math.abs(nx - S.lanAt) < 5 || S.pl.some(q => q.pos === nx)); S.setLantern(nx); await banner('✨ La linterna vuela a otro lugar…', 1100);
+// elegir camino en un cruce
+const choose = async (i, at) => {
+  const p = S.pl[i], n = S.nodes[at], opts = n.nx.map(b => { const m = S.nodes[b]; const blocked = (m.tide && !S.tideLow) || (m.cost && p.f < m.cost); return { b, m, blocked, d: distTo(b, S.shrineAt) }; });
+  if (opts.length === 1) return opts[0].b; const ok = opts.filter(o => !o.blocked); if (ok.length === 1) return ok[0].b;
+  if (!human(i)) { const want = p.f >= SELLO ? ok.sort((a, b) => a.d - b.d)[0] : ok[ri(ok.length)]; if (want.m.cost) addF(i, -want.m.cost); return want.b; }
+  focus(i, 8, 9);
+  const k = await ask(`<h3>🔀 ¿Por dónde sigues?</h3><p class="small">El templo ⛩️ está a ${Math.min(...opts.map(o => o.d)) + 1} casillas por el camino más corto.</p>`, opts.map((o, k) => `${k === 0 ? '⬆️ Camino principal' : (o.m.sea ? '🪨 Puente de piedras' : '⤴️ Atajo')}<small>${o.m.tide && !S.tideLow ? 'cerrado: el agua está alta' : o.m.cost ? `peaje ${o.m.cost} 🎉 · ` : ''}${o.d + 1} casillas al templo</small>`), opts.map(o => o.blocked));
+  const o = opts[k]; if (o.m.cost) { addF(i, -o.m.cost); await banner(`🦊 Pagas el peaje de ${o.m.cost} fichas`, 900); } return o.b;
+};
+const walk = async (i, n, num) => {
+  const p = S.pl[i];
+  for (let k = n; k > 0; k--) { const nx = await choose(i, p.pos); p.hist.push(p.pos); p.pos = nx; await hopTo(i, p.pos);
+    if (num) { num.material.map = emojiSprite(String(k - 1), 1, COLS[i]).material.map; num.position.copy(p.obj.position).add(new (T().Vector3)(0, 3.4, 0)); }
+    const kind = S.nodes[p.pos].k; if (kind === 'shrine') await shrineStop(i); else if (kind === 'shop' && k > 1 && human(i)) { if ((await ask('<div style="font-size:42px">🏪</div><h3>Pasas por la tienda</h3>', ['Seguir', 'Entrar'])) === 1) await shopStop(i); } }
+};
+const useItem = async (i) => {
+  const p = S.pl[i], IT = G.FZ_ITEMS; if (!p.items.length) return 1;
+  let k;
+  if (human(i)) { const r = await ask(`<h3>🎒 ¿Usas un artículo?</h3>`, ['No, solo el dado'].concat(p.items.map(k2 => `${IT[k2].e} ${IT[k2].n}<small>${IT[k2].d}</small>`))); if (!r) return 1; k = p.items.splice(r - 1, 1)[0]; }
+  else { const d = distTo(p.pos, S.shrineAt); k = p.items.includes('sello') && p.f >= SELLO ? 'sello' : p.items.includes('dado3') ? 'dado3' : p.items.includes('dado2') && d > 4 ? 'dado2' : p.items.includes('cambio') && Math.random() < .5 ? 'cambio' : null; if (!k) return 1; p.items.splice(p.items.indexOf(k), 1); await banner(`${esc(p.name)} usa <b>${IT[k].e} ${IT[k].n}</b>`, 1100); }
+  hud();
+  if (k === 'dado2') return 2; if (k === 'dado3') return 3;
+  if (k === 'azar') { await teleport(i, ri(S.nodes.length)); return 1; }
+  if (k === 'cambio') { const os = S.pl.map((q, j) => j).filter(j => j !== i), v = os[ri(os.length)]; await banner(`🔁 ¡Cambias de lugar con ${esc(S.pl[v].name)}!`, 1000); const a = p.pos; p.pos = S.pl[v].pos; S.pl[v].pos = a; p.hist = []; S.pl[v].hist = []; placeAll(); S.st.burst(p.obj.position.clone().setY(1), ['#3dd6ff', '#fff'], 30, { spd: 4 }); focus(i); await sleep(600); return 1; }
+  if (k === 'sello') { await teleport(i, S.shrineAt); await shrineStop(i); return 1; }
+  return 1;
 };
 const turnOf = async (i) => {
   S.cur = i; hud(); const p = S.pl[i]; focus(i);
   await banner(`<span class="dot" style="background:${COLS[i]}"></span> Turno de <b>${esc(p.name)}</b>`, 1000);
-  const { n, num } = await rollDie(i);
-  for (let k = n; k > 0; k--) { p.pos = (p.pos + 1) % N; num.position.copy(p.obj.position).add(new (T().Vector3)(0, 3.4, 0)); await hopTo(i, p.pos); num.material.map = emojiSprite(String(k - 1), 1, COLS[i]).material.map; num.position.copy(p.obj.position).add(new (T().Vector3)(0, 3.4, 0)); if (p.pos === S.lanAt && k > 0) await lanternStop(i); }
-  S.st.s.remove(num); placeAll();
-  const t = S.tiles[p.pos].k; await sleep(250);
-  if (t === 'blue') addF(i, 3); else if (t === 'red') { addF(i, -3); p.obj.userData.amp = 1.8; setTimeout(() => p.obj.userData.amp = 1, 1500); } else if (t === 'evt') await eventSpace(i);
+  const nd = await useItem(i); if (!S) return;
+  const { n, num } = await rollDice(i, nd);
+  await walk(i, n, num); S.st.s.remove(num); placeAll();
+  const t = S.nodes[p.pos].k; await sleep(250);
+  if (t === 'blue' || t === 'jct' || t === 'start') addF(i, 3); else if (t === 'red') { addF(i, -3); p.obj.userData.amp = 1.8; setTimeout(() => p.obj.userData.amp = 1, 1500); }
+  else if (t === 'evt') await eventSpace(i); else if (t === 'shop') await shopStop(i);
+  else if (t === 'item') { const ks = Object.keys(G.FZ_ITEMS).filter(k => k !== 'sello'), k = ks[ri(ks.length)]; await banner(`🎁 <b>${G.FZ_ITEMS[k].e} ${G.FZ_ITEMS[k].n}</b>`, 1100); if (p.items.length < 3) p.items.push(k); else addF(i, 3); hud(); }
+  else if (t === 'rev') { const back = Math.min(3, p.hist.length); await banner(`🌀 <b>¡Remolino!</b><small>Retrocedes ${back} casillas</small>`, 1200, 'bad'); for (let k = 0; k < back; k++) { p.pos = p.hist.pop(); await hopTo(i, p.pos); } placeAll(); }
+  else if (t === 'fox') { await banner('🦊 <b>¡El zorro travieso!</b><small>Se lleva 5 fichas… o un artículo</small>', 1400, 'bad'); if (p.items.length && Math.random() < .5) { p.items.splice(ri(p.items.length), 1); hud(); } else addF(i, -5); }
   await sleep(500);
 };
 const play = async () => {
-  hud(); placeAll(); S.setLantern(8 + ri(10)); focus(0, 18, 22); await sleep(400);
-  await banner(`<b>¡Bienvenidos a la Fiesta Kotodama!</b><small>Junta fichas 🎉 y compra Linternas 🏮. Gana quien tenga más linternas al final.</small>`, 2600);
+  hud(); placeAll(); focus(0, 22, 26); await sleep(400);
+  const B = G.FZ_BOARDS[S.bi];
+  await banner(`<b>${esc(B.n)}</b><small>${esc(B.city)} · Dificultad ${'★'.repeat(B.diff)}${'☆'.repeat(5 - B.diff)}<br>${esc(B.d)}</small>`, 3000);
+  await banner(`Junta fichas 🎉 y llega al templo ⛩️: el monje sella tu libro por ${SELLO} fichas. Gana quien tenga más sellos.`, 2600);
   for (S.round = 1; S.round <= S.rounds && S; S.round++) {
-    hud(); await banner(`Ronda <b>${S.round}</b> de ${S.rounds}${S.round === S.rounds ? '<small>¡Última ronda!</small>' : ''}`, 1300);
+    if (B.tide) { S.tideLow = S.round % 2 === 0; G.FZ_TIDE(S, S.tideLow); placeAll(); }
+    hud(); await banner(`Ronda <b>${S.round}</b> de ${S.rounds}${S.round === S.rounds ? '<small>¡Última ronda!</small>' : ''}${B.tide ? `<small>${B.tide[S.tideLow ? 0 : 1]}</small>` : ''}`, 1500);
     for (let i = 0; i < S.pl.length && S; i++) await turnOf(i);
     if (!S) return; await miniRound();
   }
@@ -337,24 +410,27 @@ const final = async () => {
   const lines = [];
   for (const [k, i] of order.entries()) { const p = S.pl[i]; if (p.kind !== 'human' || !p.pid) continue; const P = K.state.profiles[p.pid]; if (!P) continue;
     const fz = K.fichaGain ? K.fichaGain(P, Math.min(200, p.f + (k === 0 ? 30 : 10))) : 0; const ess = G.reward ? G.reward(P, k === 0 ? 'win' : 'lose') : 0; let st = null;
-    if (k === 0) { const F = K.fichas(P); F.wins = (F.wins || 0) + 1; st = { k: '祭', t: `Campeón de la Fiesta Kotodama #${F.wins}`, d: `Ganó la Fiesta Kotodama con ${p.lan} linternas`, kind: 'fiesta', date: K.today(), special: true }; P.stamps = P.stamps || []; P.stamps.push(st); }
+    const F = K.fichas(P); let unl = false; if (k === 0 || p.lan > 0) { const c0 = F.cleared || 0; if (S.bi + 1 > c0) { F.cleared = S.bi + 1; unl = S.bi + 1 < G.FZ_BOARDS.length; } }
+    if (k === 0) { F.wins = (F.wins || 0) + 1; const B = G.FZ_BOARDS[S.bi]; st = { k: B.kanji.slice(0, 2), t: `Campeón: ${B.n} #${F.wins}`, d: `Ganó la Fiesta Kotodama en ${B.n} (${B.city}) con ${p.lan} sellos`, kind: 'fiesta', temple: B.id, date: K.today(), special: true }; P.stamps = P.stamps || []; P.stamps.push(st); }
+    if (unl) lines.unl = (lines.unl || []).concat(p.name);
     K.save(P.id); lines.push({ p, fz, ess, st }); }
   const o = ovl(`<div class="modal center fz-end"><div style="font-size:60px">🏆</div><h2>¡${esc(S.pl[w].name)} gana la Fiesta!</h2>
-    ${order.map((i, k) => `<div class="fz-rk" style="--c:${COLS[i]}"><em>${k + 1}°</em><img src="${AR().img(S.pl[i].c)}" alt=""><b>${esc(S.pl[i].name)}</b><span>🏮 ${S.pl[i].lan} · 🎉 ${S.pl[i].f}</span></div>`).join('')}
+    ${order.map((i, k) => `<div class="fz-rk" style="--c:${COLS[i]}"><em>${k + 1}°</em><img src="${AR().img(S.pl[i].c)}" alt=""><b>${esc(S.pl[i].name)}</b><span>⛩️ ${S.pl[i].lan} · 🎉 ${S.pl[i].f}</span></div>`).join('')}
     ${lines.length ? `<div class="card" style="text-align:left;margin-top:8px">${lines.map(l => `<div>• <b>${esc(l.p.name)}</b>: +${l.fz} fichas de fiesta${l.ess ? ` · +${l.ess} ✨ Esencia` : ''}${l.st ? ' · 🎴 ¡goshuin de campeón!' : ''}</div>`).join('')}</div>` : ''}
+    ${lines.unl && S.bi + 1 < G.FZ_BOARDS.length ? `<div class="fz-unl">🔓 ¡Nuevo tablero para ${esc(lines.unl.join(', '))}: <b>${esc(G.FZ_BOARDS[S.bi + 1].n)}</b>!</div>` : ''}
     <button class="btn wide" id="ok">Terminar</button></div>`);
   await new Promise(r => $('#ok', o).onclick = r); o.remove();
   const gs = lines.filter(l => l.st); const next = () => { const l = gs.shift(); if (l && K.showGoshuin) K.showGoshuin(l.st, true, next); else leave(); }; next();
 };
 const leave = () => { if (!S) return; music.stop(); try { S.st.dispose(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const o = $('#fzov'); if (o) o.remove(); K._tab && K._tab('arena'); };
 
-const open = async (players, rounds) => {
+const open = async (players, rounds, bi = 0) => {
   document.querySelectorAll('.ar-ov').forEach(o => o.remove()); document.body.classList.add('pz-on');
   const ov = document.createElement('div'); ov.id = 'fzov'; ov.className = 'fz';
   ov.innerHTML = `<div class="fz-stage" id="fzst"></div><div class="fz-top"><button class="pz-x" id="fzx">✕</button><b id="fzround"></b><button class="pz-x" id="fzm">🎵</button></div><div class="fz-hud" id="fzhud"></div>`;
   document.body.appendChild(ov);
   let st; try { st = new Stage($('#fzst')); } catch (e) { ov.remove(); document.body.classList.remove('pz-on'); K.toast('Este aparato no puede mostrar 3D'); return; }
-  S = { st, pl: players.map((p, i) => Object.assign({ pos: 0, f: 10, lan: 0 }, p)), rounds, round: 1, cur: 0, seed: ri(10) }; S.board = st.s; buildBoard(st, S);
+  S = { st, bi, pl: players.map((p, i) => Object.assign({ pos: 0, f: 10, lan: 0, items: [], hist: [] }, p)), rounds, round: 1, cur: 0, seed: ri(10) }; S.board = st.s; buildBoard(st, S); S.pl.forEach(p => p.pos = S.startAt);
   for (const [i, p] of S.pl.entries()) { p.obj = await makeMon(p.c, 1.4); p.obj.rotation.y = 0; st.s.add(p.obj); const ring = new (T().Mesh)(new (T().RingGeometry)(.45, .6, 32), new (T().MeshBasicMaterial)({ color: COLS[i], transparent: true, opacity: .9 })); ring.rotation.x = -Math.PI / 2; ring.position.y = .02; p.obj.add(ring); }
   $('#fzx').onclick = () => { if (window.confirm('¿Salir de la fiesta? Se pierde esta partida.')) leave(); };
   $('#fzm').onclick = (e) => { if (music.on) { music.stop(); e.target.textContent = '🔇'; } else { music.start(); e.target.textContent = '🎵'; } };
@@ -365,12 +441,14 @@ const open = async (players, rounds) => {
 G.fiestaMenu = (P) => {
   const A = AR(), profs = K.order().map(id => K.state.profiles[id]).filter(Q => Q && Q.arena && Object.keys((Q.arena || {}).coll || {}).length);
   const pool = []; profs.forEach(Q => Object.values(Q.arena.coll).forEach(c => pool.push(c)));
-  const slots = [{ kind: 'human', pid: P.id }, { kind: 'cpu' }, { kind: 'cpu' }, { kind: 'cpu' }]; let rounds = 6; const chosen = {};
+  const slots = [{ kind: 'human', pid: P.id }, { kind: 'cpu' }, { kind: 'cpu' }, { kind: 'cpu' }]; let rounds = 6; const chosen = {}; const F0 = K.fichas ? K.fichas(P) : {}; let bi = Math.min(F0.cleared || 0, G.FZ_BOARDS.length - 1);
   const myC = (Q) => { const u = chosen[Q.id] || (Q.arena.team || [])[0] || Object.keys(Q.arena.coll)[0]; return Q.arena.coll[u]; };
   const F = K.fichas ? K.fichas(P) : { f: 0 };
   const draw = () => {
-    const ov = ovl(`<div class="modal fz-menu"><h3>🎉 Fiesta Kotodama</h3><p class="muted small">Tablero de fiesta con tus criaturas. Junta fichas 🎉, compra Linternas 🏮 y gana minijuegos. El ganador recibe un goshuin.</p>
+    const ov = ovl(`<div class="modal fz-menu"><h3>🎉 Fiesta Kotodama</h3><p class="muted small">Tablero de fiesta con tus criaturas. Junta fichas 🎉, llega al templo ⛩️ para que el monje selle tu libro y gana minijuegos. El ganador recibe un goshuin.</p>
       <div class="fz-fichas">🎉 Tienes <b>${F.f}</b> fichas de fiesta <button class="btn sm" id="xch" ${F.f < 10 ? 'disabled' : ''}>Cambiar 10 → ${10 * K.FICHA_ESS} ✨</button></div>
+      <h4>Tablero</h4><div class="fz-boards">${G.FZ_BOARDS.map((B, k) => { const lock = k > (F0.cleared || 0); return `<button class="fz-bd ${k === bi ? 'on' : ''} ${lock ? 'lock' : ''}" data-b="${k}" ${lock ? 'disabled' : ''} style="--a:#${B.accent.toString(16).padStart(6, '0')}"><b>${lock ? '🔒' : B.kanji}</b><span>${esc(B.n)}</span><small>${esc(B.city)} · ${'★'.repeat(B.diff)}</small></button>`; }).join('')}</div>
+      <p class="small fz-bdd">${esc(G.FZ_BOARDS[bi].d)}<br>${G.FZ_BOARDS[bi].rules.map(r => '• ' + esc(r)).join('<br>')}</p>
       <h4>Jugadores</h4><div class="fz-slots">${slots.map((s, i) => { const Q = s.kind === 'human' ? K.state.profiles[s.pid] : null; const c = Q ? myC(Q) : null;
         return `<div class="fz-slot" style="--c:${COLS[i]}"><select data-sl="${i}">${i > 0 ? `<option value="off" ${s.kind === 'off' ? 'selected' : ''}>— Nadie —</option>` : ''}<option value="cpu" ${s.kind === 'cpu' ? 'selected' : ''}>🤖 Compu</option>${profs.map(Q2 => `<option value="${Q2.id}" ${s.pid === Q2.id ? 'selected' : ''}>${esc(Q2.name)}</option>`).join('')}</select>
         ${c ? `<button class="fz-mon" data-mc="${s.pid}"><img src="${A.img(c)}" alt=""><small>${esc(c.nick || A.sp(c.sp).forms[c.f])} ▾</small></button>` : s.kind === 'cpu' ? '<span class="fz-mon cpu">🤖</span>' : ''}</div>`; }).join('')}</div>
@@ -379,15 +457,16 @@ G.fiestaMenu = (P) => {
       <div class="grid2"><button class="btn ghost" id="bk">Volver</button><button class="btn" id="go">¡Empezar fiesta!</button></div></div>`);
     $('#bk', ov).onclick = () => { ov.remove(); G.menu && G.menu(P); };
     $('#xch', ov).onclick = () => { if (F.f < 10) return; F.f -= 10; K.essGain(P, 10 * K.FICHA_ESS); K.save(P.id); sfx.coin(3); K.toast(`+${10 * K.FICHA_ESS} ✨ Esencia`); ov.remove(); draw(); };
+    $$('[data-b]', ov).forEach(b => b.onclick = () => { bi = +b.dataset.b; ov.remove(); draw(); });
     $$('[data-r]', ov).forEach(b => b.onclick = () => { rounds = +b.dataset.r; ov.remove(); draw(); });
     $$('[data-sl]', ov).forEach(sel => sel.onchange = () => { const i = +sel.dataset.sl, v = sel.value; if (v === 'off') slots[i] = { kind: 'off' }; else if (v === 'cpu') slots[i] = { kind: 'cpu' }; else { if (slots.some((s, k) => k !== i && s.pid === v)) { K.toast('Esa persona ya está en otro lugar'); } else slots[i] = { kind: 'human', pid: v }; } ov.remove(); draw(); });
     $$('[data-mc]', ov).forEach(b => b.onclick = () => { const Q = K.state.profiles[b.dataset.mc]; const o2 = ovl(`<div class="modal fz-pick"><h3>${esc(Q.name)}: elige criatura</h3><div class="fz-grid">${Object.entries(Q.arena.coll).map(([u, c]) => `<button data-u="${u}"><img src="${A.img(c)}" alt=""><small>${esc(c.nick || A.sp(c.sp).forms[c.f])}</small></button>`).join('')}</div></div>`);
       $$('[data-u]', o2).forEach(x => x.onclick = () => { chosen[Q.id] = x.dataset.u; o2.remove(); ov.remove(); draw(); }); });
     $('#go', ov).onclick = () => { const pl = []; slots.forEach((s, i) => { if (s.kind === 'off') return; if (s.kind === 'human') { const Q = K.state.profiles[s.pid]; pl.push({ kind: 'human', pid: Q.id, name: Q.name, c: myC(Q) }); } else { const c = pool.length ? JSON.parse(JSON.stringify(pool[ri(pool.length)])) : { sp: 'puri', f: 0, lv: 5 }; pl.push({ kind: 'cpu', name: 'Compu ' + CNAME[i], c }); } });
-      if (pl.length < 2) { K.toast('Se necesitan al menos 2 jugadores'); return; } ov.remove(); open(pl, rounds); };
+      if (pl.length < 2) { K.toast('Se necesitan al menos 2 jugadores'); return; } ov.remove(); open(pl, rounds, bi); };
   };
   if (!profs.length) { K.toast('Primero consigue una criatura en la Arena'); return; }
   draw();
 };
-G._fz = () => S; G._fzOpen = open; G._fzMini = MINI;
+G._fz = () => S; G._fzSeal = (i) => sealCine(i); G._fzOpen = open; G._fzMini = MINI;
 })();

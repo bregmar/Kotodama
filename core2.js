@@ -288,12 +288,21 @@ const mergeP0 = (x, y) => {
     if (!(ma.team || []).length) ma.team = ba.team || []; }
   if (b.games) { const g = m.games = m.games || {}, h = b.games; g.spent = Math.max(g.spent || 0, h.spent || 0); g.own = [...new Set([...(g.own || []), ...(h.own || [])])]; if (!g.board) g.board = h.board; if (g.skin === undefined) g.skin = h.skin;
     if (h.pz) { const x = g.pz || { n: 0, w: 0 }; g.pz = { n: Math.max(x.n || 0, h.pz.n || 0), w: Math.max(x.w || 0, h.pz.w || 0) }; } }
+  if (b.fiesta) { const x = m.fiesta = Object.assign({}, m.fiesta || {}), h = b.fiesta; ['tot', 'wins', 'cleared'].forEach(k => x[k] = Math.max(x[k] || 0, h[k] || 0)); }
   if (!m.pin && b.pin && (b.t || 0) >= (a.t || 0)) m.pin = b.pin;
   if (!m.photo && b.photo) m.photo = b.photo;
   m.t = Math.max(a.t || 0, b.t || 0); return m;
 };
 const same = (p, q) => { const f = (o) => JSON.stringify(Object.assign({}, o, { t: 0 })); return f(p) === f(q); };
 K.devName = () => { const u = navigator.userAgent; return /iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? 'iPad' : /iPhone/.test(u) ? 'iPhone' : /Android/.test(u) ? 'Android' : 'compu'; };
+// fotos privadas de la familia (repo de datos, nunca en el sitio público): devuelve un blob: URL o null
+const blobs = {};
+K.ghBlob = (path) => blobs[path] || (blobs[path] = (async () => {
+  const CN = 'kotodama-fotos', key = 'https://kotodama.local/' + path;
+  try { const ca = await caches.open(CN); const hit = await ca.match(key); if (hit) return URL.createObjectURL(await hit.blob()); } catch (e) { }
+  if (!K.ghReady()) return null; const c = K.ghCfg();
+  try { const r = await fetch(`https://api.github.com/repos/${c.repo}/contents/${path}`, { headers: { Authorization: 'Bearer ' + c.token, Accept: 'application/vnd.github.raw', 'X-GitHub-Api-Version': '2022-11-28' } }); if (!r.ok) return null;
+    const b = await r.blob(); try { const ca = await caches.open(CN); await ca.put(key, new Response(b)); } catch (e) { } return URL.createObjectURL(b); } catch (e) { return null; } })());
 K.ghPull = async () => {
   if (!K.ghReady()) return;
   let list = await gh('fam').catch(e => { K.syncErr = e.code || 'red'; K.onRemote && K.onRemote(); throw e; }); let changed = false;
