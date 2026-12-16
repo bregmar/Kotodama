@@ -137,7 +137,7 @@ const pjMon = async (k, h) => {
   const A = { seen: 0, tick: (dt) => {
     g.getWorldPosition(W); if (last) { const d = Math.hypot(W.x - last.x, W.z - last.z); spd += ((dt ? d / dt : 0) - spd) * Math.min(1, dt * 8); } last = (last || P0).copy(W);
     const now = performance.now();
-    if (now > until) { const sc = g.getWorldScale(P0.clone()).x || 1, v = spd / sc; const want = v > 3.2 ? 'run' : v > .5 ? 'walk' : 'idle'; if (want !== 'idle' && cur === acts.idle || want === 'idle' || !cur || cur === acts.jump || cur === acts.cheer || cur === acts.wave || cur === acts.bow || cur === acts.fall || cur === acts.dance || want === 'run' && cur === acts.walk || want === 'walk' && cur === acts.run) go(want, want === 'idle' ? .45 : .25);
+    if (now > until) { const sc = g.getWorldScale(P0.clone()).x || 1, v = spd / sc; const want = g.userData.ride ? 'idle' : v > 3.2 ? 'run' : v > .5 ? 'walk' : 'idle'; if (want !== 'idle' && cur === acts.idle || want === 'idle' || !cur || cur === acts.jump || cur === acts.cheer || cur === acts.wave || cur === acts.bow || cur === acts.fall || cur === acts.dance || want === 'run' && cur === acts.walk || want === 'walk' && cur === acts.run) go(want, want === 'idle' ? .45 : .25);
       if (cur) cur.timeScale = cur === acts.walk ? Math.max(.7, Math.min(1.8, v / 1.2)) : 1; }
     mixer.update(dt); for (const [b, q, gr, p0, s0] of rest) { const fix = gr === 'head' || /^Spine/.test(b.name); b.quaternion.slerp(q, fix ? 1 : gr === 'torso' ? .55 : .35); if (fix) { b.position.copy(p0); b.scale.copy(s0); } else if (gr !== 'torso') b.scale.copy(s0); } } };
   g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; mixer.stopAllAction(); cur = null; a.reset(); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); for (const [b, q, gr, p0, s0] of rest) { const fix = gr === 'head' || /^Spine/.test(b.name); b.quaternion.slerp(q, fix ? 1 : gr === 'torso' ? .55 : .35); if (fix) { b.position.copy(p0); b.scale.copy(s0); } else if (gr !== 'torso') b.scale.copy(s0); } return 1; };
@@ -280,7 +280,27 @@ const angTo = (a, b) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; w
 const faceTo = (o, x, z, ms = 280) => { const a0 = o.rotation.y, a1 = angTo(a0, Math.atan2(x - o.position.x, z - o.position.z)); return S.st.tween(ms, (k) => { o.rotation.y = a0 + (a1 - a0) * k; }); };
 // personaje con esqueleto: camina/corre de casilla en casilla, rodea a quien está en el camino
 const walkCam = () => S.st.portrait ? [6.6, 5.4, 2.2] : [8.4, 6.2, 3.4];
-const pjStep = async (i, to, last) => { const TH = T(), p = S.pl[i], o = p.obj, a = o.position.clone(), q = S.pts[to], [dx, dz] = last ? spot(i, to) : [0, 0], b = new TH.Vector3(q.x + dx, .3 + tileY(to), q.z + dz);
+// ---------- nubecita para viajar por el tablero (pedido de Mario: sin caminar) ----------
+// nube propia estilo kintoun: bolitas color crema con remolino dorado y carita; al llegar se esfuma y el personaje cae en su casilla
+const LIFT = 1.15;
+const makeCloud = (col) => { const TH = T(), g = new TH.Group(), mat = new TH.MeshStandardMaterial({ color: 0xfff8ea, roughness: .55, emissive: 0xfff1d0, emissiveIntensity: .35, transparent: true });
+  [[0, 0, 0, .62], [.55, -.05, .1, .48], [-.55, -.05, .05, .5], [.2, .12, -.38, .45], [-.25, .1, -.35, .44], [.15, .05, .42, .42], [-.3, 0, .38, .4], [.95, -.12, -.05, .3], [-.95, -.1, 0, .32]].forEach(([x, y, z, r]) => { const m = new TH.Mesh(new TH.SphereGeometry(r, 16, 12), mat); m.position.set(x, y, z); m.scale.y = .62; g.add(m); });
+  const sw = new TH.Mesh(new TH.TorusGeometry(.32, .09, 8, 24, Math.PI * 1.6), new TH.MeshStandardMaterial({ color: 0xffd45a, emissive: 0xffb300, emissiveIntensity: .4, transparent: true })); sw.position.set(0, -.08, -.85); sw.rotation.set(Math.PI / 2, 0, 0); g.add(sw);
+  const tail = new TH.Mesh(new TH.SphereGeometry(.18, 10, 8), mat); tail.position.set(.25, -.1, -1.15); g.add(tail);
+  const rim = new TH.Mesh(new TH.TorusGeometry(.95, .05, 6, 32), new TH.MeshBasicMaterial({ color: new TH.Color(col), transparent: true, opacity: .8 })); rim.rotation.x = Math.PI / 2; rim.position.y = -.2; g.add(rim);
+  g.userData.mats = [mat, sw.material, rim.material]; return g; };
+const cloudOn = async (i) => { const TH = T(), p = S.pl[i], o = p.obj; if (!o || o.userData.ride) return; const cl = makeCloud(COLS[i]); cl.position.copy(o.position).add(new TH.Vector3(0, .15, 0)); cl.scale.setScalar(.01); S.st.s.add(cl);
+  tone(700, 0, .12, 'sine', .07, 1100); S.st.burst(cl.position.clone(), ['#ffffff', '#fff1d0'], 14, { spd: 2.5, size: .5, life: 500 });
+  await S.st.tween(320, (k) => cl.scale.setScalar(.01 + eBack(k) * .99)); act(o, 'jump', 1); const y0 = o.position.y;
+  await S.st.tween(380, (k) => { o.position.y = y0 + LIFT * k + Math.sin(k * Math.PI) * .7; });
+  const t0 = performance.now(), fol = () => { if (!o.userData.ride) return; const t = (performance.now() - t0) / 1000; cl.position.set(o.position.x, o.position.y - LIFT + .15 + Math.sin(t * 3) * .05, o.position.z); cl.rotation.y = o.rotation.y; cl.children.forEach((m, k) => { if (k < 9) m.position.y = [0, -.05, -.05, .12, .1, .05, 0, -.12, -.1][k] + Math.sin(t * 4 + k) * .03; }); };
+  o.userData.ride = cl; o.userData.rideF = fol; S.st.upd.push(fol); sfx.land && sfx.land(); };
+const cloudOff = async (i) => { const TH = T(), p = S.pl[i], o = p.obj, cl = o && o.userData.ride; if (!cl) return; const fol = o.userData.rideF; S.st.upd.splice(S.st.upd.indexOf(fol), 1); o.userData.ride = null;
+  tone(900, 0, .1, 'sine', .06, 500); tone(500, .08, .18, 'triangle', .05, 300); S.st.burst(cl.position.clone(), ['#ffffff', '#fff1d0', '#ffd45a'], 26, { spd: 3.5, size: .6, life: 600 });
+  const y1 = o.position.y, y0 = y1 - LIFT; S.st.tween(420, (k) => { cl.scale.setScalar(1 + k * .8); cl.userData.mats.forEach(m => { m.opacity = 1 - k; }); cl.position.y -= .004; }).then(() => S.st.s.remove(cl));
+  await sleep(120); await S.st.tween(300, (k) => { o.position.y = y1 - LIFT * k * k; });
+  o.position.y = y0; sfx.land(); o.userData.hitK = .6; S.st.burst(o.position.clone().setY(y0 + .1), '#fff3d6', 8, { spd: 2.5, size: .35, life: 400, g: 2 }); act(o, 'jump', .6); await sleep(200); };
+const pjStep = async (i, to, last) => { const TH = T(), p = S.pl[i], o = p.obj, a = o.position.clone().setY(o.position.y - (o.userData.ride ? LIFT : 0)), q = S.pts[to], [dx, dz] = last ? spot(i, to) : [0, 0], b = new TH.Vector3(q.x + dx, .3 + tileY(to), q.z + dz);
   const others = S.pl.filter((r, j) => j !== i && r.pos === to && r.obj), dir = b.clone().sub(a).setY(0), len = dir.length() || 1; dir.divideScalar(len); const side = new TH.Vector3(dir.z, 0, -dir.x);
   if (!last && others.length) others.forEach(r => { const ro = r.obj; faceTo(ro, a.x, a.z, 250); act(ro, Math.random() < .5 ? 'wave' : 'cheer', 1.4); const r0 = ro.position.clone(); S.st.tween(700, (k) => { ro.position.copy(r0).addScaledVector(side, -.45 * Math.sin(k * Math.PI)); }); });
   // camino suave: curva por las casillas (antes, ahora, la que sigue), paso tranquilo y cámara lateral fija que lo sigue
@@ -290,10 +310,11 @@ const pjStep = async (i, to, last) => { const TH = T(), p = S.pl[i], o = p.obj, 
   const cr = (p0, p1, p2, p3, t, out) => { const t2 = t * t, t3 = t2 * t; ['x', 'y', 'z'].forEach(c => { out[c] = .5 * (2 * p1[c] + (-p0[c] + p2[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t2 + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * t3); }); return out; };
   const SPD = S.walkSpd || 3.6, ms = Math.max(420, len / SPD * 1000) * (first || last ? 1.25 : 1), ease = first && last ? (t) => t * t * (3 - 2 * t) : first ? (t) => t * t * (2 - t) * .5 + t * .5 * t : last ? (t) => 1 - (1 - t) * (1 - t) * .5 - (1 - t) * .5 * (1 - t) : (t) => t;
   const tmp = new TH.Vector3(), tan = new TH.Vector3(), cam = walkCam();
-  await S.st.tween(ms, (k) => { cr(pv, a, b, c3, k, tmp); o.position.copy(tmp); o.position.addScaledVector(side, swerve * Math.sin(k * Math.PI)); o.position.y = a.y + (b.y - a.y) * k;
+  await S.st.tween(ms, (k) => { cr(pv, a, b, c3, k, tmp); o.position.copy(tmp); o.position.addScaledVector(side, swerve * Math.sin(k * Math.PI)); o.position.y = a.y + (b.y - a.y) * k + (o.userData.ride ? LIFT : 0);
     cr(pv, a, b, c3, Math.min(1, k + .04), tan); tan.sub(tmp); if (tan.lengthSq() > 1e-6) { const want = angTo(o.rotation.y, Math.atan2(tan.x, tan.z)); o.rotation.y += (want - o.rotation.y) * .18; }
     S.st.look(o.position.clone(), ...cam); }, ease);
   if (last) S._wPrev = null;
+  if (last && o.userData.ride) await cloudOff(i);
   if (last) { sfx.land(); S.st.burst(b.clone().setY(b.y + .1), '#fff3d6', 6, { spd: 2, size: .3, life: 350, g: 2 });
     if (others.length) { others.forEach(r => { const ri2 = S.pl.indexOf(r), [ex, ez] = spot(ri2, to), r0 = r.obj.position.clone(), r1 = new TH.Vector3(q.x + ex, r0.y, q.z + ez); S.st.tween(450, (k) => r.obj.position.lerpVectors(r0, r1, eOut(k))); });
       await sleep(300); const r = others[0].obj; faceTo(o, r.position.x, r.position.z); others.forEach(r2 => faceTo(r2.obj, b.x, b.z)); await sleep(300);
@@ -439,19 +460,27 @@ const eventSpace = async (i) => {
   else { await banner('🕳️ <b>¡Bache!</b><small>Pierdes 4 fichas</small>', 1500, 'bad'); addF(i, -4); }
 };
 // elegir camino en un cruce
-const choose = async (i, at) => {
+const KLBL = { blue: 'azul (+3 🎉)', red: 'roja (−3 🎉)', evt: 'de evento ❓', shop: 'tienda 🏪', item: 'de artículo 🎁', jct: 'cruce', rev: 'remolino 🌀', fox: 'del zorro 🦊', start: 'salida', vs: 'VS ⚔️', prz: 'de premio 🏆', flip: 'reversa 🔄', bev: 'especial ⭐', shrine: 'del templo ⛩️' };
+const choose = async (i, at, rem = 1) => {
   const p = S.pl[i], opts = nexts(at).map(b => { const m = S.nodes[b]; const blocked = (m.tide && !S.tideLow) || (!S.rev && m.cost && p.f < m.cost); return { b, m, blocked, d: distTo(b, S.shrineAt) }; });
   if (opts.length === 1) return opts[0].b; const ok = opts.filter(o => !o.blocked); if (ok.length === 1) return ok[0].b;
   if (!human(i)) { const want = p.f >= sello() && !S.rev ? ok.sort((a, b) => a.d - b.d)[0] : ok[ri(ok.length)]; if (want !== opts[0]) p.sx.short++; if (want.m.cost && !S.rev) addF(i, -want.m.cost); return want.b; }
   const TH = T(), n = S.pts[at], marks = [], LC = ['#ffd21a', '#3dd6ff', '#ff6bd5'], LL = ['A', 'B', 'C'];
-  opts.forEach((o, k) => { let c = o.b; for (let s2 = 0; s2 < 5 && c != null; s2++) { const q = S.pts[c]; const m = new TH.Mesh(new TH.RingGeometry(.95, 1.25, 32), new TH.MeshBasicMaterial({ color: o.blocked ? 0x888888 : LC[k], transparent: true, opacity: .95 - s2 * .14, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(q.x, .45 + tileY(c), q.z); S.st.s.add(m); marks.push(m);
-      if (s2 === 0) { const sp = emojiSprite(o.blocked ? '🚫' : LL[k], 2, o.blocked ? '#888' : LC[k]); sp.position.set(q.x, 2.6, q.z); S.st.s.add(sp); marks.push(sp); const ar = new TH.Mesh(new TH.ConeGeometry(.45, 1, 4), new TH.MeshBasicMaterial({ color: LC[k] })); const a = Math.atan2(q.x - n.x, q.z - n.z); ar.rotation.order = 'YXZ'; ar.rotation.set(Math.PI / 2, a, 0); ar.position.set((q.x + n.x) / 2, 1, (q.z + n.z) / 2); S.st.s.add(ar); marks.push(ar); }
-      c = S.nodes[c].nx[0]; } });
-  const pulse = (t) => marks.forEach((m, k) => { if (m.isSprite) m.position.y = 2.6 + Math.sin(t * 4 + k) * .25; }); S.st.upd.push(pulse);
+  // cada camino: los pasos que te quedan numerados, dónde quedarías (📍) y cuánto falta al templo ⛩️
+  opts.forEach((o, k) => { const path = [o.b]; while (path.length < rem) { const nx = S.nodes[path[path.length - 1]].nx; if (!nx.length) break; path.push(nx.slice().sort((a, b) => distTo(a, S.shrineAt) - distTo(b, S.shrineAt))[0]); }
+    o.path = path; o.land = path[path.length - 1]; o.left = distTo(o.land, S.shrineAt); o.pass = path.includes(S.shrineAt);
+    const col = o.blocked ? '#888' : LC[k];
+    path.forEach((c, s2) => { const q = S.pts[c], last = s2 === path.length - 1; const m = new TH.Mesh(new TH.RingGeometry(last ? 1.05 : .95, last ? 1.6 : 1.25, 32), new TH.MeshBasicMaterial({ color: col, transparent: true, opacity: last ? 1 : .85, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(q.x, .45 + tileY(c), q.z); S.st.s.add(m); marks.push(m);
+      if (s2 > 0 && !last) { const nn = emojiSprite(String(s2 + 1), 1.1, col); nn.position.set(q.x, 1.3 + tileY(c), q.z); nn.userData.fix = 1; S.st.s.add(nn); marks.push(nn); }
+      if (last) { const pin = emojiSprite('📍', 2.4); pin.position.set(q.x, 2.4 + tileY(c), q.z); pin.userData.base = 2.4 + tileY(c); S.st.s.add(pin); marks.push(pin); const lt = emojiSprite(LL[k], 1.3, col); lt.position.set(q.x + 1.3, 1.6 + tileY(c), q.z); S.st.s.add(lt); marks.push(lt); } });
+    const q = S.pts[o.b]; const sp = emojiSprite(o.blocked ? '🚫' : LL[k], 2, col); sp.position.set(q.x, 2.6, q.z); sp.userData.base = 2.6; S.st.s.add(sp); marks.push(sp);
+    const ar = new TH.Mesh(new TH.ConeGeometry(.45, 1, 4), new TH.MeshBasicMaterial({ color: col })); const a = Math.atan2(q.x - n.x, q.z - n.z); ar.rotation.order = 'YXZ'; ar.rotation.set(Math.PI / 2, a, 0); ar.position.set((q.x + n.x) / 2, 1, (q.z + n.z) / 2); S.st.s.add(ar); marks.push(ar); });
+  const pulse = (t) => marks.forEach((m, k) => { if (m.isSprite && m.userData.base != null) m.position.y = m.userData.base + Math.sin(t * 4 + k) * .25; }); S.st.upd.push(pulse);
   const mid = new TH.Vector3(n.x, 0, n.z); opts.forEach(o => { const q = S.pts[o.b]; mid.x += (q.x - n.x) * 1.2; mid.z += (q.z - n.z) * 1.2; }); S.st.look(mid, 6, 15);
-  let k; while (true) { k = await ask(`<h3>🔀 ¿Por dónde sigues?</h3><p class="small">El templo ⛩️ está a ${Math.min(...opts.map(o => o.d)) + 1} casillas por el camino más corto.</p>`, opts.map((o, k) => `<span class="fz-ab" style="--c:${LC[k]}">${LL[k]}</span> ${k === 0 ? 'Camino principal' : (o.m.sea ? '🪨 Puente de piedras' : '⤴️ Atajo')}<small>${o.m.tide && !S.tideLow ? 'cerrado: el agua está alta' : o.m.cost ? `peaje ${o.m.cost} 🎉 · ` : ''}${o.d + 1} casillas al templo</small>`).concat(['🗺️ Ver mapa<small>todo el tablero con los caminos</small>']), opts.map(o => o.blocked).concat([false]), 'fz-low');
+  let k; while (true) { k = await ask(`<h3>🔀 ¿Por dónde sigues?</h3><p class="small">El templo ⛩️ está a ${Math.min(...opts.map(o => o.d)) + 1} casillas por el camino más corto.</p>`, opts.map((o, k) => `<span class="fz-ab" style="--c:${LC[k]}">${LL[k]}</span> ${k === 0 ? 'Camino principal' : (o.m.sea ? '🪨 Puente de piedras' : '⤴️ Atajo')}<small>${o.m.tide && !S.tideLow ? 'cerrado: el agua está alta' : o.m.cost ? `peaje ${o.m.cost} 🎉 · ` : ''}${o.d + 1} pasos al templo ⛩️ · con tus ${rem} pasos ${o.pass ? '¡llegas al templo! ⛩️' : `quedas en 📍 casilla ${KLBL[S.nodes[o.land].k] || ''}${o.left < 99 ? ` (faltarían ${o.left})` : ''}`}</small>`).concat(['🗺️ Ver mapa<small>cada camino con tus pasos y dónde quedas 📍</small>']), opts.map(o => o.blocked).concat([false]), 'fz-low');
     if (k < opts.length) break; // 🗺️ ver todo el tablero con los caminos marcados y volver a elegir
-    fitBoard(); const bk = document.createElement('button'); bk.className = 'fz-roll fz-peekbk'; bk.innerHTML = '↩️ Elegir camino<small>Mueve el mapa con el dedo</small>'; $('#fzov').appendChild(bk); await new Promise(r => bk.onclick = r); bk.remove(); S.st.look(mid, 6, 15); }
+    { const ps = [S.pts[at], S.pts[S.shrineAt]].concat(...opts.map(o => o.path.map(c => S.pts[c]))).filter(Boolean), c0 = ps.reduce((a, v) => a.add(v), new TH.Vector3()).divideScalar(ps.length), ex = Math.max(...ps.map(v => Math.hypot(v.x - c0.x, v.z - c0.z))); S.st.look(c0.setY(0), ex * 1.15 + 5, ex * 2.1 + 12); }
+    const bk = document.createElement('button'); bk.className = 'fz-roll fz-peekbk'; bk.innerHTML = `↩️ Elegir camino<small>${opts.map((o, k) => `${LL[k]}: ${o.pass ? '⛩️' : '📍 faltan ' + o.left}`).join(' · ')}</small>`; $('#fzov').appendChild(bk); await new Promise(r => bk.onclick = r); bk.remove(); S.st.look(mid, 6, 15); }
   S.st.upd.splice(S.st.upd.indexOf(pulse), 1); marks.forEach(m => S.st.s.remove(m)); focus(i);
   const o = opts[k]; if (k > 0) p.sx.short++; if (o.m.cost) { addF(i, -o.m.cost); await banner(`🦊 Pagas el peaje de ${o.m.cost} fichas`, 900); } return o.b;
 };
@@ -542,10 +571,11 @@ const sealToll = async (i) => { const p = S.pl[i], mk = S.marks && S.marks[p.pos
   addF(i, -pay); addF(mk.i, pay); await sleep(700); };
 G._fzSeal2 = (i, at) => stampCine(i, at); G._fzStep = stepFx; G._fzToll = (i) => sealToll(i);
 const walk = async (i, n, num) => {
-  const p = S.pl[i]; S._w0 = 1; S._wPrev = null;
-  for (let k = n; k > 0; k--) { const nx = await choose(i, p.pos); p.hist.push(p.pos); p.pos = nx; p.sx.steps++; await hopTo(i, p.pos, k === 1); stepFx(i, p.pos, n - k, k === 1);
+  const p = S.pl[i]; S._w0 = 1; S._wPrev = null; if (n > 0 && p.obj && p.obj.userData.act) await cloudOn(i);
+  for (let k = n; k > 0; k--) { const nx = await choose(i, p.pos, k); p.hist.push(p.pos); p.pos = nx; p.sx.steps++; await hopTo(i, p.pos, k === 1); stepFx(i, p.pos, n - k, k === 1);
     if (num) { num.material.map = emojiSprite(String(k - 1), 1, COLS[i]).material.map; num.position.copy(p.obj.position).add(new (T().Vector3)(0, 3.4, 0)); }
-    const kind = S.nodes[p.pos].k; if (kind === 'shrine') await shrineStop(i); else if (kind === 'shop' && k > 1 && human(i)) { if ((await ask('<div style="font-size:42px">🏪</div><h3>Pasas por la tienda</h3>', ['Seguir', 'Entrar'])) === 1) await shopStop(i); } }
+    const kind = S.nodes[p.pos].k; if (kind === 'shrine') { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await shrineStop(i); if (rd && k > 1 && S) await cloudOn(i); } else if (kind === 'shop' && k > 1 && human(i)) { if ((await ask('<div style="font-size:42px">🏪</div><h3>Pasas por la tienda</h3>', ['Seguir', 'Entrar'])) === 1) await shopStop(i); } }
+  if (S && p.obj && p.obj.userData.ride) await cloudOff(i);
 };
 const useItem = async (i) => {
   const p = S.pl[i], IT = G.FZ_ITEMS; if (!p.items.length) return 1;
@@ -1005,5 +1035,5 @@ const fiestaMain = async (P, how) => {
   if (how === 'host' && G.FZ_NET) G.FZ_NET.menu(Object.assign(net, { autoOpen: true }));
 };
 G.FZK = { img, PJ, act, T, AR, $, $$, esc, sleep, rnd, ri, ease, eOut, eBack, COLS, ovl, tone, sfx, ac, makeMon, canvasTex, emojiSprite, glowTex, pads, countdown, banner, human: (i) => S.pl[i].kind === 'human' };
-G._fz = () => S; G._fzAsk = ask; G._fzImg = img; G._fzCOLS = COLS; G._fzA = () => ({ S, banner, hopTo, teleport, addF, focus, placeAll, act, sleep, ask, human, hud, sfx, tileY }); G._fzSeal = (i) => sealCine(i); G._fzOpen = open; G._fzMini = MINI;
+G._fz = () => S; G._fzChoose = (i, at, r) => choose(i, at, r); G._fzAsk = ask; G._fzImg = img; G._fzCOLS = COLS; G._fzA = () => ({ S, banner, hopTo, teleport, addF, focus, placeAll, act, sleep, ask, human, hud, sfx, tileY }); G._fzSeal = (i) => sealCine(i); G._fzOpen = open; G._fzMini = MINI;
 })();
