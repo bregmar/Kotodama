@@ -275,7 +275,7 @@ const addF = (i, n) => { const p = S.pl[i]; const before = p.f; p.f = Math.max(0
 const spot = (i, at) => { const n = S.pl.filter((p) => p.pos === at).length, idx = S.pl.filter((p, k) => p.pos === at && k < i).length; if (n <= 1) return [0, 0]; const a = idx / n * Math.PI * 2 + .6; return [Math.cos(a) * .55, Math.sin(a) * .55]; };
 const tileY = (at) => S.tiles[at] ? S.tiles[at].g.position.y : 0;
 const placeAll = () => S.pl.forEach((p, i) => { const q = S.pts[p.pos], [dx, dz] = spot(i, p.pos); p.obj.position.set(q.x + dx, .3 + tileY(p.pos), q.z + dz); });
-const focus = (i, h = 9, d = 11) => { const p = S.pl[i]; S.st.look(p.obj.position.clone(), d, h); };
+const focus = (i, h = 7.6, d = 9.2) => { const p = S.pl[i], k = S.st.portrait ? .78 : 1; S.st.look(p.obj.position.clone(), d * k, h * k); };
 const angTo = (a, b) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d; };
 const faceTo = (o, x, z, ms = 280) => { const a0 = o.rotation.y, a1 = angTo(a0, Math.atan2(x - o.position.x, z - o.position.z)); return S.st.tween(ms, (k) => { o.rotation.y = a0 + (a1 - a0) * k; }); };
 // personaje con esqueleto: camina/corre de casilla en casilla, rodea a quien está en el camino
@@ -290,14 +290,14 @@ const pjStep = async (i, to, last) => { const TH = T(), p = S.pl[i], o = p.obj, 
       const bump = Math.random() < .5; act(o, bump ? 'jump' : 'wave', 1.6); others.forEach(r2 => act(r2.obj, bump ? 'fall' : 'wave', bump ? 1.4 : 1.6));
       if (bump) { sfx.hit && sfx.hit(); others.forEach(r2 => { const r0 = r2.obj.position.clone(), v = r0.clone().sub(b).setY(0).normalize(); S.st.tween(500, (k) => r2.obj.position.copy(r0).addScaledVector(v, .35 * Math.sin(k * Math.PI))); }); }
       await sleep(900); } }
-  S.st.look(o.position.clone(), 11, 9); };
+  S.st.look(o.position.clone(), ...(S.st.portrait ? [7.2, 5.9] : [9.2, 7.6])); };
 const hopTo = async (i, to, last) => { if (S.pl[i].obj && S.pl[i].obj.userData.act) return pjStep(i, to, last); const p = S.pl[i], o = p.obj, a = o.position.clone(), q = S.pts[to], b = new (T().Vector3)(q.x, .3 + tileY(to), q.z);
   o.rotation.y = Math.atan2(b.x - a.x, b.z - a.z); sfx.hop();
   await S.st.tween(110, (k) => { o.scale.set(1 + .15 * k, 1 - .22 * k, 1 + .15 * k); });
   await S.st.tween(330, (k) => { o.position.lerpVectors(a, b, k); o.position.y = a.y + (b.y - a.y) * k + Math.sin(k * Math.PI) * 1.2; o.scale.set(1 - .08 * Math.sin(k * Math.PI), 1 + .15 * Math.sin(k * Math.PI), 1 - .08 * Math.sin(k * Math.PI)); o.userData.lean = -.25 * Math.sin(k * Math.PI); }, (t) => t);
   sfx.land(); o.userData.hitK = .6; S.st.burst(b.clone().setY(b.y + .1), '#fff3d6', 8, { spd: 2.5, size: .35, life: 400, g: 2 });
   await S.st.tween(160, (k) => { const s2 = Math.sin(k * Math.PI); o.scale.set(1 + .12 * s2, 1 - .16 * s2, 1 + .12 * s2); o.userData.lean = 0; });
-  o.scale.set(1, 1, 1); S.st.look(o.position.clone(), 11, 9); };
+  o.scale.set(1, 1, 1); S.st.look(o.position.clone(), ...(S.st.portrait ? [7.2, 5.9] : [9.2, 7.6])); };
 const ask = (html, btns, dis = [], cls = '') => new Promise(res => { const o = ovl(`<div class="modal center fz-ask">${html}<div class="fz-btns">${btns.map((b, k) => `<button class="btn ${k ? '' : 'ghost'}" data-k="${k}" ${dis[k] ? 'disabled' : ''}>${b}</button>`).join('')}</div></div>`, cls); $$('[data-k]', o).forEach(b => b.onclick = () => { o.remove(); res(+b.dataset.k); }); });
 const human = (i) => S.pl[i].kind === 'human';
 const teleport = async (i, to) => { const p = S.pl[i]; S.st.burst(p.obj.position.clone().setY(1), ['#9b6bff', '#fff', '#3dd6ff'], 34, { spd: 5, size: .5 }); sfx.event(); await S.st.tween(250, (k) => p.obj.scale.setScalar(1 - k * .95)); p.pos = to; p.hist = []; placeAll(); focus(i); await sleep(300); await S.st.tween(300, (k) => p.obj.scale.setScalar(.05 + eBack(k) * .95)); p.obj.scale.setScalar(1); S.st.burst(p.obj.position.clone().setY(1), ['#9b6bff', '#fff', '#3dd6ff'], 34, { spd: 5, size: .5 }); };
@@ -311,9 +311,17 @@ const dieTex = (n, col = '#e8453c') => canvasTex(256, 256, (g) => { g.fillStyle 
   g.save(); g.translate(128, 136); g.rotate(-.08); g.font = '190px KotoDice, "Baloo 2", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
   g.lineWidth = 26; g.strokeStyle = '#1a1a1a'; g.strokeText(String(n), 0, 0); g.fillStyle = '#ffd21f'; g.fillText(String(n), 0, 0); g.fillStyle = 'rgba(255,255,255,.45)'; g.fillText(String(n), -4, -6); g.fillStyle = '#ffd21f'; g.fillText(String(n), 0, 0);
   g.restore(); });
+// encuadra todas las casillas en la pantalla (vista de mapa clara, de arriba en diagonal)
+const fitBoard = (pad = 1.5, tilt = .98) => { const st = S.st, P = S.pts, TH = T(); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, y = 0; P.forEach(v => { x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z); y += v.y; }); y /= P.length;
+  const rot = st.cam.aspect < .9, c = new TH.Vector3((x0 + x1) / 2, y, (z0 + z1) / 2); // en vertical se mira de lado: el lado largo del tablero queda a lo alto
+  const ex = (rot ? z1 - z0 : x1 - x0) / 2 + pad, ez = (rot ? x1 - x0 : z1 - z0) / 2 + pad, v = st.cam.fov * Math.PI / 360, h = Math.atan(Math.tan(v) * st.cam.aspect);
+  const top = (document.querySelector('#fzhud') || {}).offsetHeight || 0, H = st.host.clientHeight || innerHeight, use = Math.max(.55, 1 - (top + 60) / H); // deja libre lo que tapan las tarjetas
+  const dist = Math.max(ex / Math.tan(h) + ez * Math.cos(tilt) * .9, (ez * Math.sin(tilt) + 2) / (Math.tan(v) * use) * 1.12), dx = rot ? 1 : 0, dz = rot ? 0 : 1, sh = ez * (1 - use) * .9;
+  c.x -= dx * sh; c.z -= dz * sh; st.camAt.copy(c); st.camT.set(c.x + dx * dist * Math.cos(tilt), c.y + dist * Math.sin(tilt), c.z + dz * dist * Math.cos(tilt)); st._last = null; };
+G.FZ_FIT = () => S && fitBoard();
 const mapPeek = async (i) => { const TH = T(), p = S.pl[i], marks = []; const seen = new Map([[p.pos, 0]]), q = [p.pos]; while (q.length) { const a = q.shift(), d = seen.get(a); if (d >= 18) continue; nexts(a).forEach(b => { if (!seen.has(b)) { seen.set(b, d + 1); q.push(b); } }); }
   seen.forEach((d, k) => { if (!d) return; const sp = emojiSprite(String(d), d <= 6 ? .9 : .7, d <= 6 ? COLS[i] : '#888'); const v = S.pts[k]; sp.position.set(v.x, v.y + 1.4, v.z); S.st.s.add(sp); marks.push(sp); });
-  const c = S.pts.reduce((a, v) => a.add(v), new TH.Vector3()).divideScalar(S.pts.length); S.st.look(c, 34, 30); const b = document.createElement('button'); b.className = 'fz-roll fz-peekbk'; b.innerHTML = '↩️ Volver a mi turno<small>Mueve el mapa con el dedo</small>'; $('#fzov').appendChild(b);
+  const c = S.pts.reduce((a, v) => a.add(v), new TH.Vector3()).divideScalar(S.pts.length); fitBoard(); const b = document.createElement('button'); b.className = 'fz-roll fz-peekbk'; b.innerHTML = '↩️ Volver a mi turno<small>Mueve el mapa con el dedo</small>'; $('#fzov').appendChild(b);
   await new Promise(r => b.onclick = r); b.remove(); marks.forEach(m => S.st.s.remove(m)); focus(i); };
 const roundBox = (s) => { const TH = T(), g = new TH.BoxGeometry(s, s, s, 6, 6, 6), P = g.attributes.position, v = new TH.Vector3(); for (let k = 0; k < P.count; k++) { v.fromBufferAttribute(P, k); const n = v.clone().normalize().multiplyScalar(s * .72); v.lerp(n, .42); P.setXYZ(k, v.x, v.y, v.z); } g.computeVertexNormals(); return g; };
 let fsF = null; const C0 = { tone: (...a) => tone(...a) };
@@ -753,9 +761,12 @@ const final = async () => {
   await new Promise(r => $('#ok', o).onclick = r); o.remove();
   const gs = lines.filter(l => l.st); const next = () => { const l = gs.shift(); if (l && K.showGoshuin) K.showGoshuin(l.st, true, next); else leave(); }; next();
 };
-const leave = () => { if (!S) return; G.FZ_NET && G.FZ_NET.end(S); music.stop(); try { S.st.dispose(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const o = $('#fzov'); if (o) o.remove(); K._tab && K._tab('arena'); };
+const leave = () => { if (!S) return; fullOff(); G.FZ_NET && G.FZ_NET.end(S); music.stop(); try { S.st.dispose(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const o = $('#fzov'); if (o) o.remove(); K._tab && K._tab('arena'); };
 
-const open = async (players, rounds, bi = 0) => {
+const fullOn = () => { const d = document.documentElement, f = d.requestFullscreen || d.webkitRequestFullscreen; if (!f || document.fullscreenElement || document.webkitFullscreenElement) return; try { const r = f.call(d, { navigationUI: 'hide' }); r && r.catch && r.catch(() => {}); } catch (e) {} };
+const fullOff = () => { const f = document.exitFullscreen || document.webkitExitFullscreen; if (f && (document.fullscreenElement || document.webkitFullscreenElement)) { try { const r = f.call(document); r && r.catch && r.catch(() => {}); } catch (e) {} } };
+G.FZ_FULL = fullOn;
+const open = async (players, rounds, bi = 0) => { fullOn();
   document.querySelectorAll('.ar-ov').forEach(o => o.remove()); document.body.classList.add('pz-on');
   const ov = document.createElement('div'); ov.id = 'fzov'; ov.className = 'fz';
   ov.innerHTML = `<div class="fz-stage" id="fzst"></div><div class="fz-top"><button class="pz-x" id="fzx">✕</button><b id="fzround"></b><button class="pz-x" id="fzm">🎵</button></div><button class="fz-rc" id="fzrc" hidden>🎯 Centrar</button><div class="fz-hud" id="fzhud"></div>`;
