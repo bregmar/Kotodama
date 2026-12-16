@@ -180,6 +180,8 @@ const KI = { vs: 'VS', flip: '🔄', prz: '🏆', blue: '＋', red: '－', evt: 
 const buildBoard = (st, S) => {
   const TH = T(), s = st.s, B = G.FZ_BOARDS[S.bi], L = G.FZ_LAYOUT[S.bi](); S.nodes = L.N; S.shrineAt = L.shrine; S.startAt = L.start; specialTiles();
   s.background = skyTex(...B.sky); s.fog.color.set(B.sky[1]);
+  const XS = G.FZ_SCENE && G.FZ_SCENE[B.id]; // escena propia del tablero (fiesta-scene*.js): suelo, agua, alturas y camino con material
+  if (XS && XS.ground) XS.ground(st, S, B); else {
   const sea = new TH.Mesh(new TH.CircleGeometry(160, 64), new TH.MeshStandardMaterial({ color: 0x2fb6e6, roughness: .2, metalness: .15 })); sea.rotation.x = -Math.PI / 2; sea.position.y = -.9; sea.receiveShadow = true; s.add(sea);
   const sand = new TH.Mesh(new TH.CylinderGeometry(25, 26.5, 1.2, 72), new TH.MeshStandardMaterial({ color: 0xf2d79a, roughness: .9 })); sand.scale.z = .82; sand.position.y = -.65; sand.receiveShadow = true; s.add(sand);
   const grass = new TH.Mesh(new TH.CylinderGeometry(23.5, 24, .5, 72), new TH.MeshStandardMaterial({ color: B.ground, roughness: .85 })); grass.scale.z = .8; grass.position.y = -.25; grass.receiveShadow = true; s.add(grass);
@@ -188,8 +190,9 @@ const buildBoard = (st, S) => {
   st.upd.push((t) => waves.forEach((w, k) => { const q = (t * .25 + k / 3) % 1; w.scale.set(1 + q * .1, (1 + q * .1) * .82, 1); w.material.opacity = .5 * (1 - q); }));
   const pathM = new TH.MeshStandardMaterial({ color: 0xfff3dc, roughness: .8 });
   S.nodes.forEach((a) => a.nx.forEach((bi) => { const b = S.nodes[bi]; const d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.round(d / 1.1) - 1); for (let k = 1; k <= n; k++) { const t = k / (n + 1); const m = new TH.Mesh(new TH.CylinderGeometry(.2, .23, .12, 10), pathM); m.position.set(a.x + (b.x - a.x) * t, -.02 + ((a.y || 0) + ((b.y || 0) - (a.y || 0)) * t), a.z + (b.z - a.z) * t); m.receiveShadow = true; s.add(m); } }));
+  }
   const stoneM = new TH.MeshStandardMaterial({ color: 0x9c978c, roughness: .9 });
-  S.tiles = S.nodes.map((n, i) => { const g = new TH.Group(); g.position.set(n.x, n.y || 0, n.z); if ((n.y || 0) > .3) { const pil = new TH.Mesh(new TH.CylinderGeometry(.9, 1.1, n.y, 10), stoneM); pil.position.set(n.x, n.y / 2 - .1, n.z); pil.castShadow = pil.receiveShadow = true; s.add(pil); } const big = n.k === 'shrine' ? 1.5 : 1;
+  S.tiles = S.nodes.map((n, i) => { const g = new TH.Group(); g.position.set(n.x, n.y || 0, n.z); if ((n.y || 0) > .3 && !n.gnd) { const pil = new TH.Mesh(new TH.CylinderGeometry(.9, 1.1, n.y, 10), stoneM); pil.position.set(n.x, n.y / 2 - .1, n.z); pil.castShadow = pil.receiveShadow = true; s.add(pil); } const big = n.k === 'shrine' ? 1.5 : 1;
     const base = new TH.Mesh(new TH.CylinderGeometry(1.05 * big, 1.15 * big, .35, 32), new TH.MeshStandardMaterial({ color: n.sea ? 0x8f949a : 0xffffff, roughness: .5 })); base.position.y = .05; base.castShadow = base.receiveShadow = true; g.add(base);
     const top = new TH.Mesh(new TH.CylinderGeometry(.9 * big, .9 * big, .08, 32), new TH.MeshStandardMaterial({ color: KC[n.k], roughness: .35, emissive: KC[n.k], emissiveIntensity: n.k === 'shrine' ? .6 : .15 })); top.position.y = .26; top.receiveShadow = true; g.add(top);
     const ic = emojiSprite(KI[n.k], .9); const icm = new TH.Mesh(new TH.PlaneGeometry(.9 * big, .9 * big), new TH.MeshBasicMaterial({ map: ic.material.map, transparent: true, depthWrite: false })); icm.rotation.x = -Math.PI / 2; icm.position.y = .31; g.add(icm);
