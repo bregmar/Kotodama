@@ -30,6 +30,7 @@ G.FZ_ITEMS = {
   dado3: { n: 'Dado triple', e: '🎲🎲🎲', d: 'Golpeas tres dados', cost: 15 },
   azar: { n: 'Portal sorpresa', e: '🌀', d: 'Te lleva a un lugar al azar', cost: 6 },
   cambio: { n: 'Portal de cambio', e: '🔁', d: 'Cambias de lugar con otro jugador al azar', cost: 10 },
+  lento: { n: 'Dado lento', e: '🐢', d: 'El dado cambia en orden y despacio: saltas en el número que quieras', cost: 18 },
   sello: { n: 'Portal del monje', e: '⛩️', d: 'Te lleva directo al templo del goshuin', cost: 25 }
 };
 // ---------- grafo del tablero ----------

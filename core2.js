@@ -86,6 +86,7 @@ const silentWav = () => { const n = 800, b = new DataView(new ArrayBuffer(44 + n
   w(0, 'RIFF'); b.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, 8000, true); b.setUint32(28, 8000, true); b.setUint16(32, 1, true); b.setUint16(34, 8, true); w(36, 'data'); b.setUint32(40, n, true);
   for (let k = 0; k < n; k++) b.setUint8(44 + k, 128); return URL.createObjectURL(new Blob([b.buffer], { type: 'audio/wav' })); };
 const player = () => { if (!azPlayer) { azPlayer = new Audio(); azPlayer.setAttribute('playsinline', ''); } return azPlayer; };
+K.hush = () => { try { azPlayer && azPlayer.pause(); } catch (e) {} try { speechSynthesis.cancel(); } catch (e) {} };
 // iOS: el reproductor se "desbloquea" con el primer toque y luego puede sonar después de esperar a Azure
 document.addEventListener('pointerdown', function unlock() { const a = player(); a.src = silentWav(); a.play().catch(() => { }); document.removeEventListener('pointerdown', unlock, true); }, true);
 K.azSpeak = async (text, lang, slow, kid, male) => {

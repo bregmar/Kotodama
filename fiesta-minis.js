@@ -22,7 +22,7 @@ const pads2 = (players, onInput, labels = ['◀', '▶']) => {
   const C = X(), box = document.createElement('div'); box.className = 'fz-pads'; const hs = players.map((p, i) => i).filter(i => players[i].kind === 'human');
   const cs = [['l', 'b'], ['r', 'b'], ['l', 't'], ['r', 't']];
   hs.forEach((i, k) => { const [x, y] = cs[k]; const el = document.createElement('div'); el.className = `fz-pad2 ${x} ${y}`; el.style.setProperty('--c', C.COLS[i]);
-    el.innerHTML = `<button data-s="0">${labels[0]}</button><img src="${C.AR().img(players[i].c)}" alt=""><button data-s="1">${labels[1]}</button>`; box.appendChild(el);
+    el.innerHTML = `<button data-s="0">${labels[0]}</button><img src="${(C.img || C.AR().img)(players[i].c)}" alt=""><button data-s="1">${labels[1]}</button>`; box.appendChild(el);
     el.querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); onInput(i, +b.dataset.s); })); });
   const kd = (e) => { if (e.repeat) return; const m = { ArrowLeft: [0, 0], ArrowRight: [0, 1], a: [1, 0], d: [1, 1] }[e.key]; if (m && hs[m[0]] != null) onInput(hs[m[0]], m[1]); };
   addEventListener('keydown', kd); document.getElementById('fzov').appendChild(box); return () => { box.remove(); removeEventListener('keydown', kd); };
@@ -180,11 +180,12 @@ MINI.buda = { n: 'Los Ojos del Buda', e: '🦊', d: 'Camina hacia el torii tocan
     const camAt = () => { const lead = Math.min(...P.map(p => p.z)); return new TH.Vector3(0, 1.5, Math.max(-GOAL + 6, lead - 6)); }; st.look(new TH.Vector3(0, 3, -12), 14, 6);
     const tap = (i) => { const p = P[i]; if (p.out || p.done != null) return; p.v = Math.min(8.5, p.v + 1.05); };
     // ciclo del Buda: cerrado → aviso (campana) → abierto
-    let state = 'closed', stT = 0, dur = rnd(2.2, 3.5), warnD = 1; const setEyes = (o) => eyes.forEach(e => { e.material.map = o ? tOpen : tClosed; e.material.needsUpdate = true; });
+    let state = 'closed', stT = 0, dur = rnd(2.2, 3.5), warnD = 1; const eyeBox = document.createElement('div'); eyeBox.className = 'fz-eyes'; eyeBox.innerHTML = '<b>😌</b><span>Ojos cerrados: ¡avanza!</span>'; document.getElementById('fzov').appendChild(eyeBox);
+    const setEyes = (o) => { eyes.forEach(e => { e.material.map = o ? tOpen : tClosed; e.material.needsUpdate = true; e.scale.setScalar(o ? 1.5 : 1); }); eyeBox.className = 'fz-eyes' + (o ? ' open' : ''); eyeBox.innerHTML = o ? '<b>👁️👁️</b><span>¡OJOS ABIERTOS! ¡Quieto!</span>' : '<b>😌</b><span>Ojos cerrados: ¡avanza!</span>'; };
     const off = C.pads(S0.pl, 'tap', tap); await C.countdown(); const D = 50, ck = clock(D); const order = [];
     await runLoop(st, (t, dt) => { ck.set(t); stT += dt;
       if (state === 'closed' && stT > dur) { state = 'warn'; stT = 0; warnD = [1.2, .8, .45, .28][ri(4)]; chime(.12); foxes.forEach(f => f.eg.material.opacity = .4); }
-      else if (state === 'warn') { glow.material.opacity = .25 + .25 * Math.sin(t * 30); if (stT > warnD) { state = 'open'; stT = 0; setEyes(true); glow.material.opacity = .7; C.tone(110, 0, 1.2, 'sine', .25); C.tone(165, 0, 1, 'sine', .1); foxes.forEach(f => f.eg.material.opacity = 1); } }
+      else if (state === 'warn') { if (!eyeBox.classList.contains('warn')) { eyeBox.className = 'fz-eyes warn'; eyeBox.innerHTML = '<b>😳</b><span>¡Se va a despertar!</span>'; } glow.material.opacity = .25 + .25 * Math.sin(t * 30); if (stT > warnD) { state = 'open'; stT = 0; setEyes(true); glow.material.opacity = .7; C.tone(110, 0, 1.2, 'sine', .25); C.tone(165, 0, 1, 'sine', .1); foxes.forEach(f => f.eg.material.opacity = 1); } }
       else if (state === 'open') { if (stT > .18 && stT < .3) P.forEach((p, i) => { if (!p.out && p.done == null && p.v > .55) catchP(i); }); if (stT > 1.7) { state = 'closed'; stT = 0; dur = rnd(1.6, 3.6); setEyes(false); glow.material.opacity = 0; foxes.forEach(f => f.eg.material.opacity = 0); } }
       P.forEach((p, i) => { if (p.cpu && !p.out && p.done == null) { const danger = state === 'open' || (state === 'warn' && stT > p.react * (1 - p.greed)); if (!danger) { p.acc += dt * rnd(5, 7.5); while (p.acc > 1) { p.acc -= 1; tap(i); } } }
         if (p.out) return; p.v *= Math.pow(.3, dt); if (p.v < .05) p.v = 0; p.z -= p.v * dt; p.ph += p.v * dt * 3.2; p.mon.position.set(laneX(i, n, W), Math.abs(Math.sin(p.ph)) * .25 * Math.min(1, p.v / 3), p.z); p.mon.userData.lean = Math.min(.35, p.v * .05);
@@ -193,7 +194,7 @@ MINI.buda = { n: 'Los Ojos del Buda', e: '🦊', d: 'Camina hacia el torii tocan
     function catchP(i) { const p = P[i]; p.out = true; p.v = 0; C.sfx.bump(); const fx = foxes[i % 2].f.position.clone().setY(3), to = p.mon.position.clone().setY(1), b = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0x55c8ff, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); b.scale.setScalar(1.4); sc.add(b);
       st.tween(500, (k) => b.position.lerpVectors(fx, to, k).setY(3 + Math.sin(k * Math.PI) * 3)).then(() => { sc.remove(b); toStone(p.mon); p.mon.userData.amp = 0; st.burst(to, ['#55c8ff', '#ffffff'], 30, { spd: 4 }); C.tone(300, 0, .6, 'triangle', .1, 80); C.banner(`🦊 ¡${C.esc(S0.pl[i].name)} se volvió piedra!`, 900, 'bad'); }); }
     off(); ck.rm(); await sleep(800);
-    const rest = P.map((p, i) => i).filter(i => !order.includes(i)).sort((a, b) => (P[a].out - P[b].out) || (P[a].z - P[b].z)); return order.concat(rest);
+    eyeBox.remove(); const rest = P.map((p, i) => i).filter(i => !order.includes(i)).sort((a, b) => (P[a].out - P[b].out) || (P[a].z - P[b].z)); return order.concat(rest);
   } };
 G.FZM = { runLoop, clock, tags, pads2, rankBy, floor, laneX, slot, camFor, grid2, drum, chime, mesh, M, toStone, rnd, ri, sleep };
 })();
