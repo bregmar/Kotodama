@@ -38,7 +38,9 @@
     const t = setInterval(() => { if (peer.destroyed) clearInterval(t); else if (!document.hidden) again(); }, 5000);
   };
   // al entrar: si la sala no aparece puede estar reconectándose; reintenta unos segundos
-  const retry = async (fn) => { for (let i = 0; ; i++) { try { return await fn(); } catch (e) { if (!(e && e.code === 'nosala') || i >= 3) throw e; await new Promise(r => setTimeout(r, 2500)); } } };
+  // si el servidor de códigos falla un momento (red, servidor ocupado) o la sala no aparece aún, reintenta solo
+  const SOFT = ['nosala', 'network', 'server-error', 'socket-error', 'socket-closed', 'red'];
+  const retry = async (fn) => { for (let i = 0; ; i++) { try { return await fn(); } catch (e) { if (!(e && SOFT.includes(e.code)) || i >= 4) throw e; await new Promise(r => setTimeout(r, 1500 + i * 1500)); } } };
   // teclado del iPhone: sin autocorrector en la casilla del código
   document.addEventListener('focusin', (e) => { const t = e.target; if (t && t.tagName === 'INPUT' && t.id === 'cd') { t.setAttribute('autocorrect', 'off'); t.setAttribute('autocapitalize', 'characters'); t.setAttribute('autocomplete', 'off'); t.spellcheck = false; } });
   L.newCode = () => Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random() * 24)]).join('');
@@ -59,7 +61,8 @@
     return k;
   };
   // crea una sala; onCode(código) en cuanto esté lista; resuelve con el enlace cuando alguien se une
-  L.host = async (onCode) => {
+  L.host = (onCode) => retry(() => host1(onCode));
+  const host1 = async (onCode) => {
     await loadPeer(); const cfg = Object.assign({ config: { iceServers: await iceServers() }, debug: 0 }, window.KOTO_PEER || {});
     for (let tries = 0; tries < 4; tries++) {
       const code = L.newCode();
@@ -99,7 +102,8 @@
     window.addEventListener('pagehide', () => { try { conn.send({ t: 'bye' }); } catch (e) { } });
     k.close = () => { try { conn.send({ t: 'bye' }); } catch (e) { } end(); try { conn.close(); } catch (e) { } }; return k; };
   // abre una mesa; onConn(enlace) por cada persona que entra. Resuelve con {code, close}
-  L.room = async (onConn) => {
+  L.room = (onConn) => retry(() => room1(onConn));
+  const room1 = async (onConn) => {
     await loadPeer(); const cfg = Object.assign({ config: { iceServers: await iceServers() }, debug: 0 }, window.KOTO_PEER || {});
     for (let tries = 0; tries < 4; tries++) {
       const code = L.newCode();
