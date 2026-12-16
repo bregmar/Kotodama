@@ -117,24 +117,7 @@ MINI.linternas = { n: 'Lluvia de Linternas', e: '🏮', d: 'Caen linternas del c
     off(); ck.rm(); drops.forEach(d => { sc.remove(d.o); sc.remove(d.sh); }); await sleep(1200); tg.rm(); return F.rankBy(n, i => P[i].sc);
   } };
 
-// ===================== 9) Sumo en el dohyō (empujar) =====================
-MINI.sumo = { n: 'Sumo de Panzas', e: '🤼', d: 'Todos en el ring de sumo. Muévete con la palanca y empuja a los demás fuera del círculo. ¡El último adentro gana!', how: () => '🕹️ Empuja',
-  run: async (S0) => {
-    const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#ffcf8a', '#fff0d6', '#fff8ec'); st.setScene(sc); const n = S0.pl.length, R = 5;
-    F.floor(sc, 0x6b4a2a, 80); const base = mesh(new TH.BoxGeometry(14, 1, 14), Mt(0xd9c49a, { roughness: 1 }), 0, .5, 0); sc.add(base); const ropeRing = mesh(new TH.TorusGeometry(R, .18, 8, 64), Mt(0xe8d49a)); ropeRing.rotation.x = Math.PI / 2; ropeRing.position.y = 1.05; sc.add(ropeRing);
-    const roof = G.FZ_PARTS.roof(13, 13, 2.2, 0x3a3a3a); roof.position.y = 11; sc.add(roof); [[1, 1, 0x2b6cd6], [-1, 1, 0xd7261e], [1, -1, 0xffffff], [-1, -1, 0x222222]].forEach(([x, z, c]) => { const ts = mesh(new TH.SphereGeometry(.6, 12, 10), Mt(c), x * 6, 10, z * 6); sc.add(ts); });
-    const P = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + .4; const mon = await C.makeMon(S0.pl[i].c, 1.45); mon.position.set(Math.cos(a) * 2.6, 1, Math.sin(a) * 2.6); mon.rotation.y = Math.atan2(-mon.position.x, -mon.position.z); sc.add(mon);
-      const belt = mesh(new TH.TorusGeometry(.55, .09, 6, 20), Mt(col(i))); belt.rotation.x = Math.PI / 2; belt.position.y = .45; mon.add(belt); P.push({ mon, v: new TH.Vector3(), in: [0, 0], alive: true, vy: 0, cpu: S0.pl[i].kind !== 'human', t: rnd(0, 5) }); }
-    st.look(new TH.Vector3(0, 1, 0), 10, 9); st.camP.copy(st.camT); const out = [];
-    const off = C.pads(S0.pl, 'stick', (i, x, y) => { P[i].in = [x, y]; }); await C.countdown();
-    await F.runLoop(st, (t, dt) => { P.forEach((p, i) => { const pos = p.mon.position; if (!p.alive) { p.vy -= 18 * dt; pos.y += p.vy * dt; pos.addScaledVector(p.v, dt); return; }
-        if (p.cpu) { const tg2 = P.map((q, k) => k).filter(k => k !== i && P[k].alive).sort((a, b) => P[a].mon.position.distanceTo(pos) - P[b].mon.position.distanceTo(pos))[0]; let dx = -pos.x * .25, dz = -pos.z * .25; if (tg2 != null) { const q = P[tg2].mon.position; dx += q.x - pos.x; dz += q.z - pos.z; } dx += Math.sin(t * 2 + p.t) * .4; const l = Math.hypot(dx, dz) || 1; p.in = [dx / l * .8, dz / l * .8]; }
-        p.v.x += p.in[0] * 16 * dt; p.v.z += p.in[1] * 16 * dt; p.v.multiplyScalar(Math.pow(.25, dt)); pos.x += p.v.x * dt; pos.z += p.v.z * dt; if (Math.hypot(p.v.x, p.v.z) > .4) p.mon.rotation.y = Math.atan2(p.v.x, p.v.z); p.mon.userData.lean = -Math.min(.35, Math.hypot(p.v.x, p.v.z) * .06);
-        if (Math.hypot(pos.x, pos.z) > R) { p.alive = false; p.vy = 4; out.push(i); C.sfx.fall(); st.burst(pos.clone(), ['#d9c49a', '#fff'], 20, { spd: 4 }); C.banner(`💨 ¡${C.esc(S0.pl[i].name)} salió del ring!`, 800, 'bad'); } });
-      for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) { const A = P[a], B = P[b]; if (!A.alive || !B.alive) continue; const d = A.mon.position.clone().sub(B.mon.position); d.y = 0; const l = d.length(); if (l < 1.4 && l > 0) { d.divideScalar(l); const rv = A.v.clone().sub(B.v).dot(d); if (rv < 0) { const j = -rv * 1.9; A.v.addScaledVector(d, j * .5 + 1.4); B.v.addScaledVector(d, -j * .5 - 1.4); C.sfx.bump(); A.mon.userData.hitK = B.mon.userData.hitK = 1; } const push = (1.4 - l) / 2; A.mon.position.addScaledVector(d, push); B.mon.position.addScaledVector(d, -push); } }
-      const alive = P.map((p, i) => i).filter(i => P[i].alive); return alive.length <= 1 || t > 45; });
-    off(); const alive = P.map((p, i) => i).filter(i => P[i].alive).sort((a, b) => Math.hypot(P[a].mon.position.x, P[a].mon.position.z) - Math.hypot(P[b].mon.position.x, P[b].mon.position.z)); if (alive.length) { st.confetti(P[alive[0]].mon.position.clone().setY(3), 60); C.sfx.fan(); } await sleep(1500); return alive.concat(out.reverse());
-  } };
+// 9) El sumo ahora vive en fiesta-minis-sumo.js («¡Hakkeyoi! Gran Sumo», dohyō completo)
 
 // ===================== 10) Memoria de linternas (memoria) =====================
 MINI.memoria = { n: 'Memoria de Linternas', e: '🧠', d: 'Tanuki enciende las linternas de la izquierda y la derecha en un orden. ¡Repite el orden con tus dos botones! Cada ronda es más larga; si te equivocas, quedas fuera.', how: () => '◀ ▶ Repite el orden',
