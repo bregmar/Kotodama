@@ -94,20 +94,20 @@ K.jaSay = (text) => {
   if (!jaRd) { jaRd = new Map(); try { const c = K.catalog('ja'); for (const it of Object.values(c.items || {})) if (it.kana && it.ty !== 's' && it.tgt && it.tgt !== it.kana) jaRd.set(it.tgt, it.kana); } catch (e) { } }
   const t = String(text || '').trim(); return jaRd.get(t) || text;
 };
-K.speak = async (text, lang, slow) => {
+K.speak = async (text, lang, slow, male) => {
   if (lang && lang.startsWith('ja')) text = K.jaSay(text);
   const P = K.cur(); const rate0 = P && P.kid ? .88 : 1; const rate = slow ? .62 : rate0;
   const st = K.state.settings;
   if (K.cap.tts && st.voice !== 'device') {
     try { await K.cap.tts.speak(text, { language: lang.slice(0, 2), rate: Math.max(.7, rate), voice: lang.startsWith('ja') ? 'airy' : 'buttery' }); return; } catch (e) { if (e && e.code === 'not_granted') K.cap.tts = null; }
   }
-  if (K.azureReady && K.azureReady() && st.voice !== 'device' && !(K.azOff > Date.now())) { try { if (await K.azSpeak(text, lang, slow, P && P.kid)) return; } catch (e) { K.azOff = Date.now() + 120000; console.warn('azure tts', e); } }
+  if (K.azureReady && K.azureReady() && st.voice !== 'device' && !(K.azOff > Date.now())) { try { if (await K.azSpeak(text, lang, slow, P && P.kid, male)) return; } catch (e) { K.azOff = Date.now() + 120000; console.warn('azure tts', e); } }
   if (!('speechSynthesis' in window)) return;
   return new Promise(res => {
     try {
       speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text); u.lang = lang; const v = bestVoice(lang); if (v) u.voice = v;
-      u.rate = slow ? .6 : (P && P.kid ? .85 : .95); u.pitch = P && P.kid ? 1.1 : 1;
+      const u = new SpeechSynthesisUtterance(text); u.lang = lang; const v = (male && K.maleVoice && K.maleVoice(lang)) || bestVoice(lang); if (v) u.voice = v;
+      u.rate = slow ? .6 : (P && P.kid ? .85 : .95); u.pitch = male ? (v && K.maleVoice && v === K.maleVoice(lang) ? 1 : .72) : P && P.kid ? 1.1 : 1;
       u.onend = res; u.onerror = res; speechSynthesis.speak(u); setTimeout(res, 8000);
     } catch (e) { res(); }
   });
@@ -565,3 +565,15 @@ K.goshuinSVG = (st, animated) => {
   </svg>`;
 };
 })();
+
+// ---------- voz de hombre en diálogos ----------
+K.maleVoice = (lang) => { try { const vs = speechSynthesis.getVoices().filter(v => v.lang && v.lang.replace('_', '-').toLowerCase().startsWith(lang.slice(0, 2).toLowerCase()));
+  return vs.find(v => /\b(male|man)\b|daniel|alex|aaron|arthur|fred|thomas|jorge|diego|juan|reed|rocko|grandpa|eddy|otoya|hattori|luca|felipe|ricardo|li-mu|yunxi|henri|nicolas/i.test(v.name) && !/female/i.test(v.name)) || null; } catch (e) { return null; } };
+const FEM = /^(mar[ií]a|ana|lucy|emma|emily|sarah|sara|anna|lisa|kate|amy|mia|olivia|sophie|sofia|sofía|laura|julia|marie|claire|chloé|chloe|giulia|francesca|beatriz|camila|yuki|sakura|hana|aiko|yumi|mei|li na|xiao ?mei|wang fang|jenny|mary|alice|lily|grace|rosa|carmen|lucía|lucia|elena|isabel|isabella|chiara|léa|lea|manon|ines|inès|fernanda|juliana|mariana|gabriela|ayaka|haruka|misaki)$/i;
+const MAS = /^(john|tom|mike|david|james|paul|peter|mark|sam|ben|jack|max|leo|lucas|luca|marco|pierre|jean|louis|hugo|paulo|pedro|joão|joao|carlos|juan|diego|miguel|josé|jose|pablo|andrea|giovanni|matteo|ken|kenji|takashi|hiroshi|taro|tarō|yuto|haruto|daiki|sho|li ming|wang wei|zhang wei|xiao ming|li lei|tim|bob|alex|daniel|thomas|nick|ryan|kevin|luis|rafael|gabriel|antoine|lorenzo|tiago|rodrigo|bruno|ricardo|riku|sota|ren)$/i;
+K.dlgSex = (d) => { if (!d || !d.lines || d.lines.every(l => l.g)) return d; const by = {};
+  d.lines.forEach(l => { if (l.g) by[l.who] = l.g; });
+  ['A', 'B'].forEach(w => { if (by[w]) return; const l = d.lines.find(x => x.who === w); const n = l ? String(l.name || '').trim() : '';
+    by[w] = FEM.test(n) ? 'f' : MAS.test(n) ? 'm' : /(ko|mi|ka|na)$/i.test(n) && n.length > 2 && !/^(mike|steve|pierre|jorge)$/i.test(n) ? 'f' : /o$/i.test(n) ? 'm' : /a$/i.test(n) ? 'f' : ''; });
+  if (!by.A && !by.B) { by.A = 'f'; by.B = 'm'; } else if (!by.A) by.A = by.B === 'm' ? 'f' : 'm'; else if (!by.B) by.B = by.A === 'm' ? 'f' : 'm';
+  d.lines.forEach(l => { if (!l.g) l.g = by[l.who]; }); return d; };

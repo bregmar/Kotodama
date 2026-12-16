@@ -76,6 +76,11 @@ const AZV = { 'en-US': ['en-US-AvaNeural', 'en-US-AnaNeural'], 'en-GB': ['en-GB-
   'ko-KR': ['ko-KR-SunHiNeural'], 'zh-CN': ['zh-CN-XiaoxiaoNeural'], 'vi-VN': ['vi-VN-HoaiMyNeural'], 'th-TH': ['th-TH-PremwadeeNeural'], 'pt-BR': ['pt-BR-FranciscaNeural'],
   'fr-FR': ['fr-FR-DeniseNeural'], 'fr-CA': ['fr-CA-SylvieNeural'], 'it-IT': ['it-IT-ElsaNeural'], 'de-DE': ['de-DE-KatjaNeural'], 'el-GR': ['el-GR-AthinaNeural'], 'nl-NL': ['nl-NL-ColetteNeural'],
   'ar-EG': ['ar-EG-SalmaNeural'], 'ar-SA': ['ar-SA-ZariyahNeural'], 'tr-TR': ['tr-TR-EmelNeural'], 'id-ID': ['id-ID-GadisNeural'], 'hi-IN': ['hi-IN-SwaraNeural'], 'is-IS': ['is-IS-GudrunNeural'], 'nb-NO': ['nb-NO-PernilleNeural'] };
+const AZM = { 'en-US': 'en-US-AndrewNeural', 'en-GB': 'en-GB-RyanNeural', 'en-AU': 'en-AU-WilliamNeural', 'en-NZ': 'en-NZ-MitchellNeural', 'ja-JP': 'ja-JP-KeitaNeural',
+  'es-MX': 'es-MX-JorgeNeural', 'es-ES': 'es-ES-AlvaroNeural', 'es-AR': 'es-AR-TomasNeural', 'es': 'es-MX-JorgeNeural', 'ko-KR': 'ko-KR-InJoonNeural', 'zh-CN': 'zh-CN-YunxiNeural',
+  'vi-VN': 'vi-VN-NamMinhNeural', 'th-TH': 'th-TH-NiwatNeural', 'pt-BR': 'pt-BR-AntonioNeural', 'fr-FR': 'fr-FR-HenriNeural', 'fr-CA': 'fr-CA-JeanNeural', 'it-IT': 'it-IT-DiegoNeural',
+  'de-DE': 'de-DE-ConradNeural', 'el-GR': 'el-GR-NestorasNeural', 'nl-NL': 'nl-NL-MaartenNeural', 'ar-EG': 'ar-EG-ShakirNeural', 'ar-SA': 'ar-SA-HamedNeural', 'tr-TR': 'tr-TR-AhmetNeural',
+  'id-ID': 'id-ID-ArdiNeural', 'hi-IN': 'hi-IN-MadhurNeural', 'is-IS': 'is-IS-GunnarNeural', 'nb-NO': 'nb-NO-FinnNeural' };
 const azCache = new Map(); let azPlayer = null;
 const silentWav = () => { const n = 800, b = new DataView(new ArrayBuffer(44 + n)); const w = (o, s) => [...s].forEach((ch, k) => b.setUint8(o + k, ch.charCodeAt(0)));
   w(0, 'RIFF'); b.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, 8000, true); b.setUint32(28, 8000, true); b.setUint16(32, 1, true); b.setUint16(34, 8, true); w(36, 'data'); b.setUint32(40, n, true);
@@ -83,9 +88,9 @@ const silentWav = () => { const n = 800, b = new DataView(new ArrayBuffer(44 + n
 const player = () => { if (!azPlayer) { azPlayer = new Audio(); azPlayer.setAttribute('playsinline', ''); } return azPlayer; };
 // iOS: el reproductor se "desbloquea" con el primer toque y luego puede sonar después de esperar a Azure
 document.addEventListener('pointerdown', function unlock() { const a = player(); a.src = silentWav(); a.play().catch(() => { }); document.removeEventListener('pointerdown', unlock, true); }, true);
-K.azSpeak = async (text, lang, slow, kid) => {
+K.azSpeak = async (text, lang, slow, kid, male) => {
   const s = K.state.settings; const L = AZV[lang] ? lang : (AZV[lang.slice(0, 2)] ? lang.slice(0, 2) : null); if (!L || !text) return false;
-  const voice = (kid && AZV[L][1]) || AZV[L][0]; const rate = slow ? '-30%' : kid ? '-8%' : '0%';
+  const voice = (male && AZM[lang]) || (male && AZM[L]) || (kid && AZV[L][1]) || AZV[L][0]; const rate = slow ? '-30%' : kid ? '-8%' : '0%';
   const key = voice + rate + text; let url = azCache.get(key);
   if (!url) {
     const SDK = await K.loadAzure();

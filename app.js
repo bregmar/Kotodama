@@ -385,14 +385,14 @@ const EX = {
     $('#chk').onclick = () => { tick(); sfx.tap(); S.eff += Math.min(60, (Date.now() - S.qStart) / 1000); S.i++; renderQ(); };
   },
   dlg(ex, q, foot) {
-    const P = S.P, d = ex.d, cjk = isJa(P); let k = 0, good = 0, playing = false;
+    const P = S.P, d = ex.d, cjk = isJa(P); let k = 0, good = 0, playing = false; K.dlgSex(d);
     const lines = () => d.lines.map((l, j) => `<div data-l="${j}" style="max-width:86%;padding:8px 12px;border-radius:16px;cursor:pointer;font-size:17px;font-weight:700;${l.who === 'A' ? 'background:#fff4d6;align-self:flex-start' : 'background:#dff0ff;align-self:flex-end;text-align:right'}"><small class="muted">${esc(l.name)}</small><div>${esc(l.tgt)}</div>${cjk && l.ro && showRomaji(P) ? `<div class="ro">${esc(l.ro)}</div>` : ''}<div class="small muted es" hidden>${esc(l.es)}</div></div>`).join('');
-    const play = async () => { if (playing) return; playing = true; for (let j = 0; j < d.lines.length; j++) { if (!document.body.contains(q) || !$('#dplay', q)) break; const el = $(`[data-l="${j}"]`, q); if (el) el.style.outline = '3px solid #8ad'; try { await K.speak(d.lines[j].tgt, voiceOf(P)); } catch (e) { } await new Promise(r => setTimeout(r, 350)); if (el) el.style.outline = ''; } playing = false; };
+    const play = async () => { if (playing) return; playing = true; for (let j = 0; j < d.lines.length; j++) { if (!document.body.contains(q) || !$('#dplay', q)) break; const el = $(`[data-l="${j}"]`, q); if (el) el.style.outline = '3px solid #8ad'; try { await K.speak(d.lines[j].tgt, voiceOf(P), false, d.lines[j].g === 'm'); } catch (e) { } await new Promise(r => setTimeout(r, 350)); if (el) el.style.outline = ''; } playing = false; };
     const stage1 = () => {
       q.innerHTML = qhead('oka', 'Escucha el diálogo', d.title, 'wow') + `<div class="card"><div class="row" style="gap:8px;margin-bottom:8px"><button class="btn ghost" id="dplay">▶️ Escuchar</button><button class="btn ghost" id="dtx">Ver texto</button><button class="btn ghost" id="des" hidden>Ver en español</button></div><div id="dlines" hidden style="flex-direction:column;gap:6px">${lines()}</div></div>`;
       $('#dplay', q).onclick = play; $('#dtx', q).onclick = () => { const dl = $('#dlines', q); dl.hidden = false; dl.style.display = 'flex'; $('#des', q).hidden = false; };
       $('#des', q).onclick = () => $$('.es', q).forEach(e => e.hidden = false);
-      $$('[data-l]', q).forEach(e => e.onclick = () => K.speak(d.lines[+e.dataset.l].tgt, voiceOf(P)));
+      $$('[data-l]', q).forEach(e => e.onclick = () => K.speak(d.lines[+e.dataset.l].tgt, voiceOf(P), false, d.lines[+e.dataset.l].g === 'm'));
       setTimeout(play, 400);
       foot.innerHTML = `<button class="btn wide" id="chk">Responder preguntas</button>`;
       $('#chk').onclick = () => { try { speechSynthesis.cancel(); } catch (e) { } sfx.tap(); stage2(); };
@@ -1071,7 +1071,7 @@ const confirmBox = (title, text, yes, fn) => {
 K.load();
 try { sfx.on = localStorage.getItem('kotodama_snd') !== '0'; } catch (e) { }
 document.addEventListener('pointerdown', () => { try { const a = new (window.AudioContext || window.webkitAudioContext)(); a.close(); } catch (e) { } }, { once: true });
-K.VER = 61;
+K.VER = 62;
 for (const id of Object.keys(K.state.profiles || {})) if (K.applyResets(K.state.profiles[id])) { K.state.profiles[id].t = Date.now(); K.save(id); }
 K.state.current = '';
 renderWho();
