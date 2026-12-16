@@ -12,29 +12,39 @@ const ovl = (html, cls = '') => { const o = document.createElement('div'); o.cla
 // ---------- sonido ----------
 const ac = () => K.sfx && K.sfx.on && K.ac && K.ac();
 const tone = (f, t0, d, ty = 'sine', v = .12, f2) => { const a = ac(); if (!a) return; const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + t0; o.type = ty; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .01); g.gain.exponentialRampToValueAtTime(.0005, t + d); o.connect(g).connect(a.destination); o.start(t); o.stop(t + d + .05); };
+const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+const bell = (f, t0 = 0, d = .5, v = .08) => { tone(f, t0, d, 'sine', v); tone(f * 2, t0, d * .6, 'sine', v * .35); tone(f * 3.01, t0, d * .3, 'sine', v * .12); };
 const sfx = {
-  hop: () => { const p = rnd(.9, 1.15); tone(320 * p, 0, .14, 'sine', .14, 640 * p); },
-  land: () => { tone(120, 0, .12, 'sine', .2, 60); K.noise && ac() && K.noise(0, .08, .15, 500); },
-  coin: (n = 1) => { for (let k = 0; k < Math.min(6, n); k++) { tone(988, k * .07, .08, 'square', .05); tone(1319, k * .07 + .05, .12, 'square', .05); } },
-  lose: () => { tone(400, 0, .25, 'triangle', .1, 200); tone(300, .2, .35, 'triangle', .1, 140); },
-  roll: () => { for (let k = 0; k < 8; k++) tone(rnd(500, 900), k * .05, .04, 'square', .03); },
-  hit: () => { tone(660, 0, .1, 'square', .08); tone(990, .05, .25, 'square', .07); },
-  event: () => { [0, 3, 7, 10].forEach((s, k) => tone(440 * Math.pow(2, s / 12), k * .08, .2, 'triangle', .08)); },
-  fan: () => { [0, 4, 7, 12, 16, 19, 24].forEach((s, k) => tone(523 * Math.pow(2, s / 12), k * .09, .35, 'triangle', .09)); },
-  go: () => { tone(880, 0, .5, 'square', .08); tone(1320, 0, .5, 'square', .05); },
-  beep: () => tone(660, 0, .15, 'square', .07),
-  bump: () => { tone(180, 0, .12, 'sine', .25, 90); K.noise && ac() && K.noise(0, .1, .2, 900); },
-  fall: () => tone(700, 0, .9, 'sine', .1, 90),
-  boost: () => { tone(300, 0, .12, 'sawtooth', .04, 700); },
-  jump: () => tone(300, 0, .35, 'square', .06, 1100)
+  hop: () => { const p = rnd(.95, 1.1); tone(420 * p, 0, .12, 'sine', .12, 760 * p); },
+  land: () => { tone(150, 0, .12, 'sine', .16, 80); K.noise && ac() && K.noise(0, .06, .08, 600); },
+  coin: (n = 1) => { for (let k = 0; k < Math.min(6, n); k++) { bell(1047 * Math.pow(2, PENTA[k % 5] / 12), k * .07, .35, .06); } },
+  lose: () => { tone(523, 0, .22, 'triangle', .08, 392); tone(392, .16, .3, 'triangle', .08, 330); },
+  roll: () => { for (let k = 0; k < 6; k++) bell(660 * Math.pow(2, PENTA[ri(6)] / 12), k * .05, .12, .03); },
+  hit: () => { bell(784, 0, .25, .08); bell(1175, .06, .35, .07); },
+  event: () => { [0, 2, 4, 7].forEach((s2, k) => bell(523 * Math.pow(2, s2 / 12), k * .09, .4, .06)); },
+  fan: () => { [0, 4, 7, 12, 16, 19, 24].forEach((s2, k) => bell(523 * Math.pow(2, s2 / 12), k * .09, .5, .06)); },
+  go: () => { bell(1047, 0, .6, .09); bell(1568, .05, .6, .06); },
+  beep: () => bell(784, 0, .2, .06),
+  bump: () => { tone(200, 0, .14, 'sine', .2, 110); K.noise && ac() && K.noise(0, .06, .1, 900); },
+  fall: () => tone(800, 0, .8, 'sine', .08, 200),
+  boost: () => { tone(500, 0, .1, 'sine', .05, 900); },
+  jump: () => tone(400, 0, .3, 'sine', .07, 1000)
 };
 // música alegre sencilla (se puede apagar)
-const music = { on: false, t: null, step: 0,
-  start() { if (this.on) return; this.on = true; const bpm = 128, sp = 60 / bpm / 2; const scale = [0, 2, 4, 7, 9, 12, 14, 16]; const prog = [0, 5, 7, 3];
-    this.t = setInterval(() => { if (!ac()) return; const s = this.step++, bar = Math.floor(s / 8) % 4, root = 196 * Math.pow(2, prog[bar] / 12);
-      if (s % 2 === 0) tone(root / 2, 0, sp * 1.6, 'triangle', .07); if (s % 4 === 2) tone(root, 0, sp, 'square', .025);
-      if (Math.random() < .55) tone(root * 2 * Math.pow(2, scale[(s * 3 + bar) % scale.length] / 12), 0, sp * .9, 'sine', .045);
-      if (s % 8 === 4) K.noise && K.noise(0, .05, .05, 4000); }, sp * 1000); },
+const koto = (f, t0, v = .07) => { const a2 = ac(); if (!a2) return; tone(f, t0, 1.1, 'triangle', v); tone(f * 1.003, t0, .9, 'sine', v * .6); tone(f * 2, t0, .25, 'sine', v * .25); K.noise && K.noise(t0, .02, v * .4, 3000); };
+const flute = (f, t0, d, v = .035) => { const a2 = ac(); if (!a2) return; const o = a2.createOscillator(), g = a2.createGain(), lf = a2.createOscillator(), lg = a2.createGain(), t = a2.currentTime + t0; o.type = 'sine'; o.frequency.setValueAtTime(f * .985, t); o.frequency.linearRampToValueAtTime(f, t + .12);
+  lf.frequency.value = 5.2; lg.gain.value = f * .012; lf.connect(lg).connect(o.frequency); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .15); g.gain.setValueAtTime(v, t + d * .7); g.gain.exponentialRampToValueAtTime(.0005, t + d); o.connect(g).connect(a2.destination); o.start(t); lf.start(t); o.stop(t + d + .05); lf.stop(t + d + .05); };
+const YO = [0, 2, 5, 7, 9]; // escala yo (alegre, típica de canciones japonesas)
+const music = { on: false, t: null, step: 0, mel: [],
+  note: (deg, base = 293.66) => base * Math.pow(2, (YO[((deg % 5) + 5) % 5] + 12 * Math.floor(deg / 5)) / 12),
+  start() { if (this.on) return; this.on = true; const bpm = 96, sp = 60 / bpm / 2; let deg = 5;
+    this.t = setInterval(() => { if (!ac()) return; const s2 = this.step++, bar = Math.floor(s2 / 8) % 8, beat = s2 % 8;
+      if (beat === 0 || beat === 4) { tone(73.4, 0, .35, 'sine', .14, 55); } if (beat === 6 && bar % 2) tone(110, 0, .2, 'sine', .07, 80); // taiko suave
+      if (beat % 2 === 0) koto(this.note([0, 2, 3, 1, 0, 3, 2, 4][bar] - 5 + (beat === 4 ? 2 : 0)), 0, .05); // bajo del koto
+      if (bar < 4) { if (Math.random() < .62) { deg = Math.max(3, Math.min(11, deg + [-2, -1, -1, 1, 1, 2, 0][ri(7)])); koto(this.note(deg), 0, .06); } }
+      else if (beat === 0 || beat === 3 || beat === 6) { deg = Math.max(4, Math.min(10, deg + [-1, 1, 2, -2][ri(4)])); flute(this.note(deg) * 2, 0, sp * (beat === 6 ? 2 : 3) * .95); }
+      if (beat === 7 && bar === 7) bell(1175, 0, .8, .03);
+    }, sp * 1000); },
   stop() { this.on = false; clearInterval(this.t); } };
 
 // ---------- piezas 3D: la criatura (GLB con cuerpo flexible) o su dibujo ----------
@@ -63,6 +73,12 @@ class Stage {
     this.r = new TH.WebGLRenderer({ antialias: true }); this.r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); this.r.shadowMap.enabled = true; this.r.shadowMap.type = 2;
     if (TH.ACESFilmicToneMapping) { this.r.toneMapping = TH.ACESFilmicToneMapping; this.r.toneMappingExposure = 1.05; }
     host.appendChild(this.r.domElement); this.r.domElement.className = 'fz-cv';
+    { const el = this.r.domElement, pts = new Map(); let pd = 0; el.style.touchAction = 'none';
+      el.addEventListener('pointerdown', (e) => { if (!this.orbOn) return; pts.set(e.pointerId, [e.clientX, e.clientY]); el.setPointerCapture(e.pointerId); if (pts.size === 2) { const [a, b] = [...pts.values()]; pd = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
+      el.addEventListener('pointermove', (e) => { if (!this.orbOn || !pts.has(e.pointerId)) return; const p0 = pts.get(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+        if (pts.size === 1) this.orbit(-(e.clientX - p0[0]) * .008, 1, (e.clientY - p0[1]) * .004); else { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pd) this.orbit(0, pd / d); pd = d; } this.onOrbit && this.onOrbit(); });
+      const up = (e) => { pts.delete(e.pointerId); pd = 0; }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+      el.addEventListener('wheel', (e) => { if (!this.orbOn) return; e.preventDefault(); this.orbit(0, e.deltaY > 0 ? 1.08 : .93); this.onOrbit && this.onOrbit(); }, { passive: false }); }
     this.cam = new TH.PerspectiveCamera(45, 1, .1, 400); this.t0 = performance.now(); this.camT = new TH.Vector3(); this.camP = new TH.Vector3(0, 14, 16); this.camAt = new TH.Vector3();
     this.resize = this.resize.bind(this); addEventListener('resize', this.resize); this.loop = this.loop.bind(this); this.glow = glowTex();
     this.setScene(this.newScene()); this.resize(); requestAnimationFrame(this.loop);
@@ -88,7 +104,9 @@ class Stage {
     this.camP.lerp(this.camT, .06); this.cam.position.copy(this.camP); this.cam.lookAt(this.camAt);
     if (this.s.userData.sun) { this.s.userData.sun.position.set(this.camAt.x + 12, 24, this.camAt.z + 10); this.s.userData.sun.target.position.copy(this.camAt); }
     if (this.render2) this.render2(this.r); else this.r.render(this.s, this.cam); }
-  look(at, dist = 12, h = 10, side = 0) { this.camAt.lerp(at, 1); this.camT.set(at.x + side, at.y + h * (this.portrait ? 1.25 : 1), at.z + dist * (this.portrait ? 1.3 : 1)); }
+  look(at, dist = 12, h = 10, side = 0) { this.camAt.lerp(at, 1); const o = this.orb && this.orbOn ? this.orb : null, z = o ? o.zoom : 1, y = o ? o.yaw : 0, dd = dist * (this.portrait ? 1.3 : 1) * z, hh = h * (this.portrait ? 1.25 : 1) * z * (o ? o.tilt : 1);
+    this.camT.set(at.x + side * Math.cos(y) + Math.sin(y) * dd, at.y + hh, at.z + Math.cos(y) * dd - side * Math.sin(y)); this._last = [at.clone(), dist, h, side]; }
+  orbit(dx, dz, dt = 0) { const o = this.orb = this.orb || { yaw: 0, zoom: 1, tilt: 1 }; o.yaw += dx; o.zoom = Math.max(.5, Math.min(1.8, o.zoom * dz)); o.tilt = Math.max(.45, Math.min(1.6, o.tilt + dt)); if (this._last) this.look(...this._last); }
   dispose() { this.dead = true; removeEventListener('resize', this.resize); try { this.r.dispose(); this.r.forceContextLoss && this.r.forceContextLoss(); } catch (e) { } this.r.domElement.remove(); }
 }
 
@@ -116,7 +134,7 @@ const buildBoard = (st, S) => {
     if (n.cost) { const tag = emojiSprite('🚧', .9); tag.position.set(0, 1.2, 0); g.add(tag); }
     if (n.k === 'shrine') { const lg = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffd45a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); lg.scale.set(5, 5, 1); lg.position.y = .6; g.add(lg); st.upd.push((t) => { lg.material.opacity = .6 + Math.sin(t * 3) * .3; }); }
     s.add(g); return { g, top, k: n.k }; });
-  G.FZ_DECOR(S.bi, st, S);
+  G.FZ_DECOR(S.bi, st, S); G.FZ_PETALS && G.FZ_PETALS(st, B);
   const cloudM = new TH.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: .95 });
   for (let k = 0; k < 7; k++) { const g = new TH.Group(); for (let j = 0; j < 4; j++) { const b = new TH.Mesh(new TH.SphereGeometry(rnd(1.2, 2), 12, 10), cloudM); b.position.set(j * 1.6 - 2.4, rnd(-.3, .3), rnd(-.5, .5)); g.add(b); } g.position.set(rnd(-50, 50), rnd(16, 24), rnd(-60, -25)); s.add(g); const v = rnd(.3, .8); st.upd.push((t, dt) => { g.position.x += v * dt; if (g.position.x > 60) g.position.x = -60; }); }
   S.pts = S.nodes.map(n => new TH.Vector3(n.x, 0, n.z));
@@ -327,7 +345,7 @@ const host = async (lines, at) => {
   let talk = 0; const anim = (t) => { const H = tk.userData.head, A = tk.userData.armR, TL = tk.userData.tail; if (H) { H.rotation.z = Math.sin(t * 2) * .06; H.position.y = 2.05 + (talk > 0 ? Math.abs(Math.sin(t * 14)) * .05 : 0); } if (A) A.rotation.z = Math.sin(t * 5) * .45 + .3; if (TL) TL.rotation.y = Math.sin(t * 3) * .4; tk.position.y = Math.abs(Math.sin(t * 2.4)) * .06; };
   st.upd.push(anim);
   const box = document.createElement('div'); box.className = 'fz-host'; $('#fzov').appendChild(box);
-  for (const ln of lines) { talk = 1; box.innerHTML = `<div class="fz-hb"><b>🦝 Tanuki</b><p>${ln}</p><button>▶</button></div>`; for (let k = 0; k < 4; k++) tone(rnd(380, 620), k * .09, .07, 'square', .03);
+  for (const ln of lines) { talk = 1; box.innerHTML = `<div class="fz-hb"><b>🦝 Tanuki</b><p>${ln}</p><button>▶</button></div>`; for (let k = 0; k < 4; k++) tone(rnd(380, 620), k * .09, .07, 'sine', .05);
     await new Promise(r => { const tm = setTimeout(r, Math.max(2600, ln.replace(/<[^>]+>/g, '').length * 55)); box.querySelector('button').onclick = () => { clearTimeout(tm); r(); }; box.onclick = box.querySelector('button').onclick; }); talk = 0; }
   box.remove(); await st.tween(260, (k) => tk.scale.setScalar(1 - k * .99)); st.burst(pos.clone().setY(1.2), ['#ffffff', '#c8f09a'], 24, { spd: 3, size: .5 }); st.s.remove(tk); st.upd.splice(st.upd.indexOf(anim), 1);
 };
@@ -354,7 +372,7 @@ const miniRound = async () => {
   if (!S.bag || !S.bag.length) { S.bag = Object.keys(MINI).filter(k => k !== S.lastMini).sort(() => Math.random() - .5); } const k = S.forceMini || S.bag.pop(), M = MINI[k]; S.lastMini = k;
   const o = ovl(`<div class="modal center fz-mi"><small>MINIJUEGO</small><h2>${M.e} ${M.n}</h2><p>${M.d}</p><div class="fz-ctl">${S.pl.map((p, i) => `<div style="--c:${COLS[i]}"><img src="${AR().img(p.c)}" alt=""><b>${esc(p.name)}</b><small>${p.kind === 'human' ? M.how(i, S.pl) : '🤖 Compu'}</small></div>`).join('')}</div><button class="btn wide" id="go">¡A jugar!</button></div>`);
   sfx.event(); await new Promise(r => $('#go', o).onclick = r); o.remove();
-  const order = await M.run(S); const pts = [10, 6, 3, 1];
+  S.st.orbOn = false; $('#fzrc').hidden = true; const order = await M.run(S); S.st.orbOn = true; const pts = [10, 6, 3, 1];
   const res = ovl(`<div class="modal center fz-mi"><h2>🏁 Resultados</h2>${order.map((i, k) => `<div class="fz-rk" style="--c:${COLS[i]}"><em>${k + 1}°</em><img src="${AR().img(S.pl[i].c)}" alt=""><b>${esc(S.pl[i].name)}</b><span>+${(pts[k] || 0) * (S.fin5 && S.fin5.dbl ? 2 : 1)} 🎉</span></div>`).join('')}<button class="btn wide" id="ok">Seguir</button></div>`);
   sfx.fan(); const mul = S.fin5 && S.fin5.dbl ? 2 : 1; order.forEach((i, k) => { const g = (pts[k] || 0) * mul; S.pl[i].f += g; S.pl[i].sx.miniF += g; if (k === 0) S.pl[i].sx.mini1++; if (k === order.length - 1) S.pl[i].sx.miniL++; }); hud();
   await new Promise(r => $('#ok', res).onclick = r); res.remove();
@@ -484,12 +502,13 @@ const leave = () => { if (!S) return; music.stop(); try { S.st.dispose(); } catc
 const open = async (players, rounds, bi = 0) => {
   document.querySelectorAll('.ar-ov').forEach(o => o.remove()); document.body.classList.add('pz-on');
   const ov = document.createElement('div'); ov.id = 'fzov'; ov.className = 'fz';
-  ov.innerHTML = `<div class="fz-stage" id="fzst"></div><div class="fz-top"><button class="pz-x" id="fzx">✕</button><b id="fzround"></b><button class="pz-x" id="fzm">🎵</button></div><div class="fz-hud" id="fzhud"></div>`;
+  ov.innerHTML = `<div class="fz-stage" id="fzst"></div><div class="fz-top"><button class="pz-x" id="fzx">✕</button><b id="fzround"></b><button class="pz-x" id="fzm">🎵</button></div><button class="fz-rc" id="fzrc" hidden>🎯 Centrar</button><div class="fz-hud" id="fzhud"></div>`;
   document.body.appendChild(ov);
   let st; try { st = new Stage($('#fzst')); } catch (e) { ov.remove(); document.body.classList.remove('pz-on'); K.toast('Este aparato no puede mostrar 3D'); return; }
   S = { st, bi, pl: players.map((p, i) => Object.assign({ pos: 0, f: 10, lan: 0, items: [], hist: [], sx: { mini1: 0, miniL: 0, miniF: 0, steps: 0, bad: 0, blue: 0, evt: 0, spent: 0, items: 0, short: 0, lost: 0, shrine: 0 } }, p)), rounds, round: 1, cur: 0, seed: ri(10) }; S.board = st.s; buildBoard(st, S); S.pl.forEach(p => p.pos = S.startAt);
   for (const [i, p] of S.pl.entries()) { p.obj = await makeMon(p.c, 1.4); p.obj.rotation.y = 0; st.s.add(p.obj); const ring = new (T().Mesh)(new (T().RingGeometry)(.45, .6, 32), new (T().MeshBasicMaterial)({ color: COLS[i], transparent: true, opacity: .9 })); ring.rotation.x = -Math.PI / 2; ring.position.y = .02; p.obj.add(ring); }
   $('#fzx').onclick = () => { if (window.confirm('¿Salir de la fiesta? Se pierde esta partida.')) leave(); };
+  st.orbOn = true; st.onOrbit = () => { $('#fzrc').hidden = false; }; $('#fzrc').onclick = () => { st.orb = { yaw: 0, zoom: 1, tilt: 1 }; if (st._last) st.look(...st._last); $('#fzrc').hidden = true; };
   $('#fzm').onclick = (e) => { if (music.on) { music.stop(); e.target.textContent = '🔇'; } else { music.start(); e.target.textContent = '🎵'; } };
   music.start(); play().catch(e => { console.error(e); });
 };

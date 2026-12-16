@@ -136,6 +136,9 @@ G.FZ_DECOR = (bi, st, S) => {
   const shrine = N[S.shrineAt], tg = TEMPLE[B.id](); const ang = Math.atan2(shrine.x, shrine.z); tg.position.set(shrine.x * 1.38, 0, shrine.z * 1.38); tg.rotation.y = ang + Math.PI; s.add(tg); S.templeObj = tg;
   const monk = G.FZ_MONK(); monk.position.set(shrine.x * 1.17, 0, shrine.z * 1.17); monk.rotation.y = ang + Math.PI; s.add(monk); S.monk = monk; st.upd.push((t) => { monk.userData.head.rotation.x = Math.sin(t * 1.2) * .05; });
   const place = (obj, n, r0, r1, avoid = 2.3) => { for (let k = 0, tries = 0; k < n && tries < n * 20; tries++) { const a = rnd(0, 6.28), r = rnd(r0, r1), x = Math.cos(a) * r * 1.2, z = Math.sin(a) * r * .85; if (near(x, z, avoid) || Math.hypot(x - tg.position.x, z - tg.position.z) < 6) continue; const o = obj(); o.position.set(x, 0, z); o.rotation.y = rnd(0, 6.28); s.add(o); k++; } };
+  if (B.id === 'sensoji' || B.id === 'chureito' || B.id === 'ginkakuji') { const occ = []; N.forEach((n, i) => { if (i % 4 || n.k === 'shrine' || Math.hypot(n.x - shrine.x, n.z - shrine.z) < 7) return; const m = N[n.nx[0]]; if (!m) return; const dx = m.x - n.x, dz = m.z - n.z, L = Math.hypot(dx, dz) || 1; [-1, 1].forEach(sd => { const t2 = tree(true, rnd(.95, 1.15)); t2.position.set(n.x - dz / L * 2.5 * sd, 0, n.z + dx / L * 2.5 * sd); t2.rotation.z = sd * .12; s.add(t2); occ.push(t2); }); });
+    const v = new TH.Vector3(); st.upd.push(() => { const c = st.cam.position, a = st.camAt, ab = v.copy(a).sub(c), L2 = ab.lengthSq(); occ.forEach(o => { const q = o.position, k = Math.max(0, Math.min(1, ((q.x - c.x) * ab.x + (q.y + 2 - c.y) * ab.y + (q.z - c.z) * ab.z) / L2)); const px = c.x + ab.x * k - q.x, py = c.y + ab.y * k - q.y - 2, pz = c.z + ab.z * k - q.z; o.visible = !(k < .92 && px * px + py * py + pz * pz < 6.5) && c.distanceTo(q) > 3.5; }); }); }
+  if (B.id === 'sensoji' || B.id === 'ginkakuji') { const f = fuji(); f.scale.setScalar(.7); f.position.set(-35, -1, -95); s.add(f); }
   if (B.id === 'sensoji') { place(() => tree(false, rnd(.9, 1.3)), 16, 17, 22); place(() => tree(true, 1), 8, 2, 8); place(() => lanternStone(1), 10, 3, 9);
     for (let k = 0; k < 8; k++) { const stall = new TH.Group(); const b = new TH.Mesh(new TH.BoxGeometry(1.6, 1.4, 1.2), M(0xf3e9d2)); b.position.y = .7; stall.add(b); const r = roof(1.9, 1.5, .5, 0xc8202a); r.position.y = 1.45; stall.add(r); shadowAll(stall); stall.position.set(-6 + (k % 4) * 2.2, 0, k < 4 ? -2.6 : 2.6); s.add(stall); }
     const c = city(26, false); c.position.z = -45; s.add(c); const tower = new TH.Mesh(new TH.CylinderGeometry(.3, 1.6, 40, 8), M(0xd8e4ee, { metalness: .4 })); tower.position.set(30, 20, -55); s.add(tower); }
@@ -176,6 +179,12 @@ G.FZ_TANUKI = () => { const TH = T(), g = new TH.Group(), fur = M(0x8a5a32, { ro
   const lan = chochin(.32); lan.position.set(.25, -.85, .1); armR.add(lan);
   const tail = new TH.Group(); tail.position.set(0, .5, -.75); g.add(tail); for (let k = 0; k < 4; k++) { const t = new TH.Mesh(new TH.SphereGeometry(.3 - k * .03, 12, 8), k % 2 ? dark : fur); t.position.set(0, k * .12, -k * .2); tail.add(t); } g.userData.tail = tail;
   return shadowAll(g); };
+
+// pétalos de cerezo (u hojas de arce en otoño) que caen y giran con el viento
+G.FZ_PETALS = (st, B) => { const TH = T(), autumn = B.id === 'katsuoji' || B.id === 'kinkakuji', N = 160, cols = autumn ? [0xe8532a, 0xf09a2a, 0xd7261e, 0xffc21a] : [0xffc4d6, 0xffb0c8, 0xffe0ea, 0xff9ab8];
+  const geo = new TH.PlaneGeometry(.22, .16), ms = cols.map(c => new TH.MeshBasicMaterial({ color: c, side: 2, transparent: true, opacity: .92 })), arr = [];
+  for (let k = 0; k < N; k++) { const m = new TH.Mesh(geo, ms[k % ms.length]); m.position.set(rnd(-26, 26), rnd(0, 16), rnd(-22, 22)); st.s.add(m); arr.push({ m, v: rnd(.5, 1.1), w: rnd(0, 6), s: rnd(1.5, 3) }); }
+  st.upd.push((t, dt) => { if (!arr[0].m.parent) return; arr.forEach(p => { const m = p.m; m.position.y -= p.v * dt; m.position.x += (Math.sin(t * .7 + p.w) * .6 + .5) * dt; m.position.z += Math.cos(t * .5 + p.w) * .3 * dt; m.rotation.x += p.s * dt; m.rotation.z += p.s * .7 * dt; if (m.position.y < 0) { m.position.y = rnd(12, 16); m.position.x = rnd(-26, 26); m.position.z = rnd(-22, 22); } }); }); };
 // casillas del mar con marea (tablero 5)
 G.FZ_TIDE = (S, low) => { S.nodes.forEach((n, i) => { if (!n.sea || !S.tiles[i]) return; S.tiles[i].g.position.y = low ? 0 : -.9; S.tiles[i].g.visible = true; }); };
 })();

@@ -52,7 +52,7 @@ MINI.daruma = { n: 'Infla el Daruma', e: '🔴', d: 'Toca tu botón lo más ráp
       const mon = await C.makeMon(S0.pl[i].c, 1.25); mon.position.set(.95, 0, 1.75); mon.rotation.y = Math.PI; g.add(mon);
       P.push({ g, dar, cloth, rod, mon, taps: 0, acc: 0, cpu: S0.pl[i].kind !== 'human', rate: rnd(6.3, 8.6) }); }
     const cv = camFor(st, n, W, 3.2); const view0 = () => st.look(new TH.Vector3(0, 1, grid2(st, n) ? .4 : 0), cv.d, cv.h); view0(); st.camP.copy(st.camT);
-    const tap = (i) => { const p = P[i]; if (p.lock) return; p.taps++; p.rod.position.y = .75; p.mon.userData.hitK = .5; p.mon.userData.lean = .25; p.cloth.scale.y = .35 + Math.min(.4, p.taps * .006); if (Math.random() < .4) C.tone(220 + rnd(0, 60), 0, .08, 'sawtooth', .03, 140); };
+    const tap = (i) => { const p = P[i]; if (p.lock) return; p.taps++; p.rod.position.y = .75; p.mon.userData.hitK = .5; p.mon.userData.lean = .25; p.cloth.scale.y = .35 + Math.min(.4, p.taps * .006); if (Math.random() < .4) C.tone(220 + rnd(0, 60), 0, .08, 'triangle', .03, 140); };
     const off = C.pads(S0.pl, 'tap', tap); await C.countdown(); const D = 8, ck = clock(D);
     await runLoop(st, (t, dt) => { ck.set(t); P.forEach((p, i) => { if (p.cpu) { p.acc += dt * p.rate; while (p.acc > 1) { p.acc -= 1; tap(i); } } p.rod.position.y += (1.1 - p.rod.position.y) * Math.min(1, dt * 14); p.mon.userData.lean *= Math.pow(.02, dt); p.cloth.rotation.y += dt * p.taps * .01; }); return t >= D; });
     P.forEach(p => p.lock = true); off(); ck.rm(); await C.banner('¡Alto! Veamos los darumas…', 1300);
@@ -85,7 +85,7 @@ MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol sal
     st.render2 = (r) => { r.getSize(size); r.setScissorTest(true); P.forEach((p, i) => { const [vx, vy, vw, vh] = VP[i], x = vx * size.x, y = vy * size.y, w = vw * size.x, h = vh * size.y; r.setViewport(x, y, w, h); r.setScissor(x, y, w, h); p.cam.aspect = w / h; p.cam.fov = w / h < .8 ? 62 : 50; p.cam.updateProjectionMatrix(); r.render(sc, p.cam); }); r.setScissorTest(false); r.setViewport(0, 0, size.x, size.y); };
     const tg = tags(st, P.map(p => p.mon), 'sm'); const hop = (i, s) => { const p = P[i]; if (p.busy > 0 || p.stun > 0 || p.lv >= LV) return; const nl = p.lv + 1, b = p.br[nl - 1][s];
       if (safe[nl] === s) { p.lv = nl; p.side = s; p.busy = .13; C.sfx.hop(); p.mon.userData.hitK = .4; if (p.lv > p.best) { p.best = p.lv; p.bestT = p.t; } }
-      else { p.busy = .5; p.stun = 1; C.sfx.bump(); C.tone(500, .05, .5, 'sawtooth', .05, 120); const b0 = b; b0.userData.fall = 1; p.side = s; p.lv = Math.max(0, p.lv - 1); p.mon.userData.hitK = 1; st.burst(p.g.position.clone().add(new TH.Vector3(s ? 1 : -1, nl * H, 0)), ['#8a5a2b', '#3fae4a'], 14, { spd: 3 }); } };
+      else { p.busy = .5; p.stun = 1; C.sfx.bump(); C.tone(500, .05, .5, 'triangle', .05, 120); const b0 = b; b0.userData.fall = 1; p.side = s; p.lv = Math.max(0, p.lv - 1); p.mon.userData.hitK = 1; st.burst(p.g.position.clone().add(new TH.Vector3(s ? 1 : -1, nl * H, 0)), ['#8a5a2b', '#3fae4a'], 14, { spd: 3 }); } };
     const off = pads2(S0.pl, hop); await C.countdown(); const ck = clock(D);
     await runLoop(st, (t, dt) => { ck.set(t);
       P.forEach((p, i) => { p.t = t; p.busy -= dt; if (p.stun > 0) { p.stun -= dt; p.mon.rotation.y += dt * 14; } else p.mon.rotation.y += ((p.side ? -.5 : .5) - p.mon.rotation.y) * Math.min(1, dt * 10);
@@ -195,4 +195,5 @@ MINI.buda = { n: 'Los Ojos del Buda', e: '🦊', d: 'Camina hacia el torii tocan
     off(); ck.rm(); await sleep(800);
     const rest = P.map((p, i) => i).filter(i => !order.includes(i)).sort((a, b) => (P[a].out - P[b].out) || (P[a].z - P[b].z)); return order.concat(rest);
   } };
+G.FZM = { runLoop, clock, tags, pads2, rankBy, floor, laneX, slot, camFor, grid2, drum, chime, mesh, M, toStone, rnd, ri, sleep };
 })();
