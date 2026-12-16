@@ -50,14 +50,45 @@ const music = { on: false, t: null, step: 0, mel: [],
 // ---------- piezas 3D: la criatura (GLB con cuerpo flexible) o su dibujo ----------
 const texCache = new Map();
 const loadTex = (src) => { if (texCache.has(src)) return texCache.get(src); const p = new Promise(res => new (T().TextureLoader)().load(src, t => { t.colorSpace = 'srgb'; res(t); }, undefined, () => res(null))); texCache.set(src, p); return p; };
+// Personajes de la fiesta (mitología japonesa) con esqueleto real y animaciones
+const PJ = { kitsune: 'Kitsune', komaa: 'Komainu A', komaun: 'Komainu Un', kappa: 'Kappa', tengu: 'Karasu-tengu', raijin: 'Raijin', neko: 'Nekomata', ryu: 'Ryūjin' };
+const PJ_READY = G.FZ_PJ_READY || Object.keys(PJ);
+const pjImg = (k) => 'img/fiesta/pj/' + k + '.png';
+const img = (c) => c && c.pj ? pjImg(c.pj) : AR().img(c);
+const pjBuf = {}; const pjLoad = (k) => pjBuf[k] || (pjBuf[k] = fetch('img/fiesta/pj3d/' + k + '.glb').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null));
+const pjParse = async (k) => { const b = await pjLoad(k); const TH = T(); if (!b || !TH.GLTFLoader) return null; const L = new TH.GLTFLoader(); if (TH.MeshoptDecoder) L.setMeshoptDecoder(TH.MeshoptDecoder); return new Promise(res => { try { L.parse(b.slice(0), '', res, () => res(null)); } catch (e) { res(null); } }); };
+const MIX = new Set(); let mixT = 0;
+const mixLoop = (t) => { const dt = Math.min(.05, mixT ? (t - mixT) / 1000 : 0); mixT = t; const now = performance.now(); MIX.forEach(a => { if (now - a.seen < 300) a.tick(dt); else if (a.seen && now - a.seen > 60000) MIX.delete(a); }); if (MIX.size) requestAnimationFrame(mixLoop); else mixT = 0; };
+const pjMon = async (k, h) => {
+  const TH = T(), gl = await pjParse(k); if (!gl) return null; const g = new TH.Group(), m = gl.scene;
+  m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+  const bx = new TH.Box3().setFromObject(m), sz = new TH.Vector3(), ct = new TH.Vector3(); bx.getSize(sz); bx.getCenter(ct); const s0 = h / (sz.y || 1);
+  m.scale.setScalar(s0); m.position.set(-ct.x * s0, -bx.min.y * s0, -ct.z * s0); const pv = new TH.Group(); pv.rotation.y = -Math.PI / 2; pv.add(m); g.add(pv);
+  g.userData.h = h; g.userData.w = h * .8; g.userData.pj = k;
+  const mixer = new TH.AnimationMixer(m), acts = {}; gl.animations.forEach(c => { const a = mixer.clipAction(c); acts[c.name] = a; });
+  const ONCE = { jump: 2.2, cheer: 2.4, wave: 2.4, bow: 2.6, fall: 2.3, dance: 4 };
+  let cur = null, until = 0, last = null; const W = new TH.Vector3(), P0 = new TH.Vector3(); let spd = 0;
+  const go = (n, fade = .35, from = 0) => { const a = acts[n]; if (!a || cur === a) return; a.reset(); a.time = from; a.setEffectiveWeight(1); a.enabled = true; a.play(); if (cur) cur.crossFadeTo(a, fade, true); else a.fadeIn(fade); cur = a; };
+  const A = { seen: 0, tick: (dt) => {
+    g.getWorldPosition(W); if (last) { const d = Math.hypot(W.x - last.x, W.z - last.z); spd += ((dt ? d / dt : 0) - spd) * Math.min(1, dt * 8); } last = (last || P0).copy(W);
+    const now = performance.now();
+    if (now > until) { const sc = g.getWorldScale(P0.clone()).x || 1, v = spd / sc; const want = v > 3.2 ? 'run' : v > .5 ? 'walk' : 'idle'; if (want !== 'idle' && cur === acts.idle || want === 'idle' || !cur || cur === acts.jump || cur === acts.cheer || cur === acts.wave || cur === acts.bow || cur === acts.fall || cur === acts.dance || want === 'run' && cur === acts.walk || want === 'walk' && cur === acts.run) go(want, want === 'idle' ? .45 : .25);
+      if (cur) cur.timeScale = cur === acts.walk ? Math.max(.7, Math.min(1.8, v / 1.2)) : 1; }
+    mixer.update(dt); } };
+  g.userData.act = (n, secs) => { if (!acts[n]) return; go(n, .25, n === 'jump' || n === 'cheer' ? .2 : 0); until = performance.now() + 1000 * (secs || ONCE[n] || 2); };
+  m.traverse(o => { if (o.isSkinnedMesh || o.isMesh) o.onBeforeRender = () => { if (!A.seen) { MIX.add(A); if (MIX.size === 1 || !mixT) requestAnimationFrame(mixLoop); } A.seen = performance.now(); }; });
+  go('idle', 0, Math.random() * 3); mixer.update(0); return g;
+};
+const act = (o, n, secs) => o && o.userData && o.userData.act && o.userData.act(n, secs);
 const makeMon = async (c, h) => {
+  if (c && c.pj) { const pm = await pjMon(c.pj, h * 1.05); if (pm) return pm; }
   const TH = T(), g = new TH.Group(), A = AR();
-  const glb = K.glbFor ? await K.glbFor(A.img(c)).catch(() => null) : null;
+  const glb = c && c.pj ? null : K.glbFor ? await K.glbFor(A.img(c)).catch(() => null) : null;
   if (glb) { const m = glb.clone(true); m.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.castShadow = true; } });
     const bx = new TH.Box3().setFromObject(m), sz = new TH.Vector3(), ct = new TH.Vector3(); bx.getSize(sz); bx.getCenter(ct); const k = h / (sz.y || 1);
     m.scale.setScalar(k); m.position.set(-ct.x * k, -bx.min.y * k, -ct.z * k); const pv = new TH.Group(); pv.rotation.y = -Math.PI / 2 - (glb.userData.yaw || 0); pv.add(m); g.add(pv);
     g.userData.soft = K.softBody ? K.softBody(pv) : null; g.userData.h = h; g.userData.w = h * Math.max(.6, Math.min(1.3, Math.max(sz.x, sz.z) / (sz.y || 1)));
-  } else { const tx = await loadTex(A.img(c)); const sp = new TH.Sprite(new TH.SpriteMaterial({ map: tx, transparent: true, alphaTest: .05 })); const ar = tx ? tx.image.width / tx.image.height : 1; sp.center.set(.5, .02); sp.scale.set(h * ar, h, 1); g.add(sp); g.userData.h = h; g.userData.w = h * ar; }
+  } else { const tx = await loadTex(img(c)); const sp = new TH.Sprite(new TH.SpriteMaterial({ map: tx, transparent: true, alphaTest: .05 })); const ar = tx ? tx.image.width / tx.image.height : 1; sp.center.set(.5, .02); sp.scale.set(h * ar, h, 1); g.add(sp); g.userData.h = h; g.userData.w = h * ar; }
   return g;
 };
 const canvasTex = (w, h, draw) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h); const t = new (T().CanvasTexture)(cv); t.colorSpace = 'srgb'; return t; };
@@ -148,7 +179,7 @@ let S = null;
 const hud = () => {
   const box = $('#fzhud'); if (!box || !S) return;
   const order = S.pl.map((p, i) => i).sort((a, b) => S.pl[b].lan - S.pl[a].lan || S.pl[b].f - S.pl[a].f);
-  box.innerHTML = S.pl.map((p, i) => `<div class="fz-pc ${i === S.cur ? 'on' : ''}" style="--c:${COLS[i]}"><img src="${AR().img(p.c)}" alt=""><div><b>${esc(p.name)}</b><span>⛩️ ${p.lan} · 🎉 ${p.f}</span><i>${p.items.map(k => G.FZ_ITEMS[k].e.slice(0, 2)).join(' ')}</i></div><em>${order.indexOf(i) + 1}°</em></div>`).join('');
+  box.innerHTML = S.pl.map((p, i) => `<div class="fz-pc ${i === S.cur ? 'on' : ''}" style="--c:${COLS[i]}"><img src="${img(p.c)}" alt=""><div><b>${esc(p.name)}</b><span>⛩️ ${p.lan} · 🎉 ${p.f}</span><i>${p.items.map(k => G.FZ_ITEMS[k].e.slice(0, 2)).join(' ')}</i></div><em>${order.indexOf(i) + 1}°</em></div>`).join('');
   const r = $('#fzround'); if (r) r.textContent = `${G.FZ_BOARDS[S.bi].n} · Ronda ${Math.min(S.round, S.rounds)}/${S.rounds}`;
 };
 const banner = async (html, ms = 1500, cls = '') => { const b = document.createElement('div'); b.className = 'fz-ban ' + cls; b.innerHTML = html; $('#fzov').appendChild(b); await sleep(ms); b.classList.add('out'); setTimeout(() => b.remove(), 400); await sleep(250); };
@@ -229,7 +260,7 @@ const sealCine = async (i) => {
   const seal = new TH.Mesh(new TH.CylinderGeometry(.32, .32, .3, 24), new TH.MeshStandardMaterial({ color: 0xc8102e, roughness: .4 })); seal.position.copy(book.position).add(new TH.Vector3(0, 2, 0)); st.s.add(seal);
   await st.tween(450, (k) => { seal.position.y = book.position.y + 2 - k * k * 1.9; }, (t) => t);
   stampSnd(); g2.save(); g2.translate(130, 180); g2.rotate(-.12); g2.fillStyle = '#c8102e'; g2.fillRect(-80, -80, 160, 160); g2.fillStyle = '#f8f1e0'; g2.fillRect(-68, -68, 136, 136); g2.fillStyle = '#c8102e'; g2.font = 'bold 54px serif'; g2.textAlign = 'center'; g2.fillText(B.kanji.slice(0, 2), 0, 18); g2.restore(); ink.needsUpdate = true;
-  st.burst(seal.position.clone(), ['#c8102e', '#ffd45a', '#fff'], 50, { spd: 6, size: .5 }); st.confetti(book.position.clone().setY(mp.y + 2.5), 60); p.obj.userData.hitK = 1;
+  st.burst(seal.position.clone(), ['#c8102e', '#ffd45a', '#fff'], 50, { spd: 6, size: .5 }); st.confetti(book.position.clone().setY(mp.y + 2.5), 60); p.obj.userData.hitK = 1; act(p.obj, 'bow');
   await st.tween(400, (k) => { seal.position.y = book.position.y + .1 + k * 1.5; seal.material.opacity = 1 - k; seal.material.transparent = true; }); st.s.remove(seal);
   await sleep(500); sfx.fan();
   const card = ovl(`<div class="modal center fz-seal"><small>SELLO DEL TEMPLO</small><div class="fz-photo"><img id="fzph" src="${templeArt(B)}" alt=""></div><h2>${esc(B.n)}</h2><p class="muted">${esc(B.city)} · ${B.kanji}</p><p><b>${esc(p.name)}</b> tiene ahora <b>${p.lan} ⛩️</b></p><button class="btn wide" id="ok">¡Gracias, monje!</button></div>`); photoInto($('#fzph', card), B.photo);
@@ -298,7 +329,7 @@ const turnOf = async (i) => {
   const { n, num } = await rollDice(i, nd);
   await walk(i, n, num); S.st.s.remove(num); placeAll();
   const t = S.nodes[p.pos].k; await sleep(250);
-  const F5 = S.fin5 || {}; if (t === 'blue' || t === 'jct' || t === 'start') { p.sx.blue++; addF(i, F5.blue ? 6 : 3); } else if (t === 'red') { p.sx.bad++; addF(i, F5.red ? -1 : -3); p.obj.userData.amp = 1.8; setTimeout(() => p.obj.userData.amp = 1, 1500); }
+  const F5 = S.fin5 || {}; if (t === 'blue' || t === 'jct' || t === 'start') { p.sx.blue++; addF(i, F5.blue ? 6 : 3); act(p.obj, Math.random() < .5 ? 'cheer' : 'jump', 1.6); } else if (t === 'red') { p.sx.bad++; addF(i, F5.red ? -1 : -3); p.obj.userData.amp = 1.8; act(p.obj, 'fall'); setTimeout(() => p.obj.userData.amp = 1, 1500); }
   else if (t === 'evt') { p.sx.evt++; await eventSpace(i); } else if (t === 'shop') await shopStop(i);
   else if (t === 'item') { const ks = Object.keys(G.FZ_ITEMS).filter(k => k !== 'sello'), k = ks[ri(ks.length)]; await banner(`🎁 <b>${G.FZ_ITEMS[k].e} ${G.FZ_ITEMS[k].n}</b>`, 1100); if (p.items.length < 3) p.items.push(k); else addF(i, 3); hud(); }
   else if (t === 'rev') { p.sx.bad++; const back = Math.min(3, p.hist.length); await banner(`🌀 <b>¡Remolino!</b><small>Retrocedes ${back} casillas</small>`, 1200, 'bad'); for (let k = 0; k < back; k++) { p.pos = p.hist.pop(); await hopTo(i, p.pos); } placeAll(); }
@@ -354,7 +385,7 @@ const host = async (lines, at) => {
 const play = async () => {
   hud(); placeAll(); focus(0, 22, 26); await sleep(400);
   const B = G.FZ_BOARDS[S.bi];
-  await host([`¡Hola! Soy <b>Tanuki</b>, el perro mapache de Japón, ¡y hoy soy su anfitrión de la Fiesta Kotodama!`, `Estamos en <b>${esc(B.n)}</b>, ${esc(B.city)}. Dificultad ${'★'.repeat(B.diff)}${'☆'.repeat(Math.max(0, 5 - B.diff))}${B.diff > 5 ? ' ¡Nivel secreto!' : '.'} ${esc(B.d)}`,
+  S.pl.forEach(p => act(p.obj, 'wave', 3)); await host([`¡Hola! Soy <b>Tanuki</b>, el perro mapache de Japón, ¡y hoy soy su anfitrión de la Fiesta Kotodama!`, `Estamos en <b>${esc(B.n)}</b>, ${esc(B.city)}. Dificultad ${'★'.repeat(B.diff)}${'☆'.repeat(Math.max(0, 5 - B.diff))}${B.diff > 5 ? ' ¡Nivel secreto!' : '.'} ${esc(B.d)}`,
     `En tu turno, <b>salta y golpea el dado</b>. Las casillas azules dan fichas 🎉 y las rojas quitan. El camino da vueltas: ¡puedes pasar por el templo muchas veces!`,
     `Llega al templo ⛩️ y el monje sellará tu libro por ${sello()} fichas. <b>Gana quien tenga más sellos.</b>`, `Al final de cada ronda jugamos un minijuego. ¿Listos? ¡Que empiece la fiesta!`], S.pts[S.startAt].clone());
   for (S.round = 1; S.round <= S.rounds && S; S.round++) {
@@ -372,11 +403,11 @@ const play = async () => {
 const MINI = G.FZ_MINI = G.FZ_MINI || {};
 const miniRound = async () => {
   if (!S.bag || !S.bag.length) { S.bag = Object.keys(MINI).filter(k => k !== S.lastMini).sort(() => Math.random() - .5); } const k = S.forceMini || S.bag.pop(), M = MINI[k]; S.lastMini = k;
-  const o = ovl(`<div class="modal center fz-mi"><small>MINIJUEGO</small><h2>${M.e} ${M.n}</h2><p>${M.d}</p><div class="fz-ctl">${S.pl.map((p, i) => `<div style="--c:${COLS[i]}"><img src="${AR().img(p.c)}" alt=""><b>${esc(p.name)}</b><small>${p.kind === 'human' ? M.how(i, S.pl) : '🤖 Compu'}</small></div>`).join('')}</div><button class="btn wide" id="go">¡A jugar!</button></div>`);
+  const o = ovl(`<div class="modal center fz-mi"><small>MINIJUEGO</small><h2>${M.e} ${M.n}</h2><p>${M.d}</p><div class="fz-ctl">${S.pl.map((p, i) => `<div style="--c:${COLS[i]}"><img src="${img(p.c)}" alt=""><b>${esc(p.name)}</b><small>${p.kind === 'human' ? M.how(i, S.pl) : '🤖 Compu'}</small></div>`).join('')}</div><button class="btn wide" id="go">¡A jugar!</button></div>`);
   sfx.event(); await new Promise(r => $('#go', o).onclick = r); o.remove();
   S.st.orbOn = false; $('#fzrc').hidden = true; const order = await M.run(S); S.st.orbOn = true; const pts = [10, 6, 3, 1];
-  const res = ovl(`<div class="modal center fz-mi"><h2>🏁 Resultados</h2>${order.map((i, k) => `<div class="fz-rk" style="--c:${COLS[i]}"><em>${k + 1}°</em><img src="${AR().img(S.pl[i].c)}" alt=""><b>${esc(S.pl[i].name)}</b><span>+${(pts[k] || 0) * (S.fin5 && S.fin5.dbl ? 2 : 1)} 🎉</span></div>`).join('')}<button class="btn wide" id="ok">Seguir</button></div>`);
-  sfx.fan(); const mul = S.fin5 && S.fin5.dbl ? 2 : 1; order.forEach((i, k) => { const g = (pts[k] || 0) * mul; S.pl[i].f += g; S.pl[i].sx.miniF += g; if (k === 0) S.pl[i].sx.mini1++; if (k === order.length - 1) S.pl[i].sx.miniL++; }); hud();
+  const res = ovl(`<div class="modal center fz-mi"><h2>🏁 Resultados</h2>${order.map((i, k) => `<div class="fz-rk" style="--c:${COLS[i]}"><em>${k + 1}°</em><img src="${img(S.pl[i].c)}" alt=""><b>${esc(S.pl[i].name)}</b><span>+${(pts[k] || 0) * (S.fin5 && S.fin5.dbl ? 2 : 1)} 🎉</span></div>`).join('')}<button class="btn wide" id="ok">Seguir</button></div>`);
+  sfx.fan(); const mul = S.fin5 && S.fin5.dbl ? 2 : 1; order.forEach((i, k) => { const g = (pts[k] || 0) * mul; S.pl[i].f += g; S.pl[i].sx.miniF += g; if (k === 0) { S.pl[i].sx.mini1++; act(S.pl[i].obj, 'jump', 2.4); } if (k === order.length - 1) S.pl[i].sx.miniL++; }); hud();
   await new Promise(r => $('#ok', res).onclick = r); res.remove();
   S.st.render2 = null; S.st.setScene(S.board); focus(0, 18, 22);
 };
@@ -385,7 +416,7 @@ const CORNERS = (n) => [['l', 'b'], ['r', 'b'], ['l', 't'], ['r', 't']].slice(0,
 const pads = (players, kind, onInput) => {
   const box = document.createElement('div'); box.className = 'fz-pads'; const hs = players.map((p, i) => i).filter(i => players[i].kind === 'human'); const cs = CORNERS(hs.length);
   hs.forEach((i, k) => { const [x, y] = cs[k]; const el = document.createElement('div'); el.className = `fz-pad ${kind} ${x} ${y}`; el.style.setProperty('--c', COLS[i]);
-    el.innerHTML = kind === 'stick' ? `<div class="knob"><img src="${AR().img(players[i].c)}" alt=""></div>` : `<b>¡TOCA!</b><img src="${AR().img(players[i].c)}" alt="">`; box.appendChild(el);
+    el.innerHTML = kind === 'stick' ? `<div class="knob"><img src="${img(players[i].c)}" alt=""></div>` : `<b>¡TOCA!</b><img src="${img(players[i].c)}" alt="">`; box.appendChild(el);
     if (kind === 'stick') { let id = null, c0 = null; const R = 46; const knob = $('.knob', el);
       el.addEventListener('pointerdown', (e) => { id = e.pointerId; el.setPointerCapture(id); const r = el.getBoundingClientRect(); c0 = [r.left + r.width / 2, r.top + r.height / 2]; mv(e); });
       const mv = (e) => { if (e.pointerId !== id) return; let dx = e.clientX - c0[0], dy = e.clientY - c0[1]; const l = Math.hypot(dx, dy); if (l > R) { dx *= R / l; dy *= R / l; } knob.style.transform = `translate(${dx}px,${dy}px)`; onInput(i, dx / R, dy / R); };
@@ -483,7 +514,7 @@ MINI.carritos = { n: 'Carrera de Carritos', e: '🏎️', d: 'Cada quien en su c
 const final = async () => {
   const order = S.pl.map((p, i) => i).sort((a, b) => S.pl[b].lan - S.pl[a].lan || S.pl[b].f - S.pl[a].f), w = order[0];
   await host([`Y ahora… ¡el momento más esperado! El ganador de la Fiesta Kotodama es…`], S.pl[w].obj.position.clone()); drumRoll(); await sleep(1300);
-  focus(w, 6, 9); S.st.confetti(S.pl[w].obj.position.clone().setY(3), 140); sfx.fan(); music.stop();
+  focus(w, 6, 9); act(S.pl[w].obj, 'dance', 60); order.slice(1).forEach(j => act(S.pl[j].obj, 'wave', 4)); S.st.confetti(S.pl[w].obj.position.clone().setY(3), 140); sfx.fan(); music.stop();
   const lines = [];
   for (const [k, i] of order.entries()) { const p = S.pl[i]; if (p.kind !== 'human' || !p.pid) continue; const P = K.state.profiles[p.pid]; if (!P) continue;
     const fz = K.fichaGain ? K.fichaGain(P, Math.min(200, p.f + (k === 0 ? 30 : 10))) : 0; const ess = G.reward ? G.reward(P, k === 0 ? 'win' : 'lose') : 0; let st = null;
@@ -492,7 +523,7 @@ const final = async () => {
     if (unl) lines.unl = (lines.unl || []).concat(p.name);
     K.save(P.id); lines.push({ p, fz, ess, st }); }
   const o = ovl(`<div class="modal center fz-end"><div style="font-size:60px">🏆</div><h2>¡${esc(S.pl[w].name)} gana la Fiesta!</h2>
-    ${order.map((i, k) => `<div class="fz-rk" style="--c:${COLS[i]}"><em>${k + 1}°</em><img src="${AR().img(S.pl[i].c)}" alt=""><b>${esc(S.pl[i].name)}</b><span>⛩️ ${S.pl[i].lan} · 🎉 ${S.pl[i].f}${(S.pl[i].prize || []).map(t => ' · ' + t.split(' ')[0]).join('')}</span></div>`).join('')}
+    ${order.map((i, k) => `<div class="fz-rk" style="--c:${COLS[i]}"><em>${k + 1}°</em><img src="${img(S.pl[i].c)}" alt=""><b>${esc(S.pl[i].name)}</b><span>⛩️ ${S.pl[i].lan} · 🎉 ${S.pl[i].f}${(S.pl[i].prize || []).map(t => ' · ' + t.split(' ')[0]).join('')}</span></div>`).join('')}
     ${lines.length ? `<div class="card" style="text-align:left;margin-top:8px">${lines.map(l => `<div>• <b>${esc(l.p.name)}</b>: +${l.fz} fichas de fiesta${l.ess ? ` · +${l.ess} ✨ Esencia` : ''}${l.st ? ' · 🎴 ¡goshuin de campeón!' : ''}</div>`).join('')}</div>` : ''}
     ${lines.unl && S.bi + 1 < G.FZ_BOARDS.length ? `<div class="fz-unl">${G.FZ_BOARDS[S.bi + 1].diff === 6 ? `🦁✨ ¡NIVEL SECRETO desbloqueado para ${esc(lines.unl.join(', '))}: <b>${esc(G.FZ_BOARDS[S.bi + 1].n)}</b>, el gran león en la cima!` : `🔓 ¡Nuevo tablero para ${esc(lines.unl.join(', '))}: <b>${esc(G.FZ_BOARDS[S.bi + 1].n)}</b>!`}</div>` : ''}
     <button class="btn wide" id="ok">Terminar</button></div>`);
@@ -520,7 +551,7 @@ G.fiestaMenu = (P) => {
   const A = AR(), profs = K.order().map(id => K.state.profiles[id]).filter(Q => Q && Q.arena && Object.keys((Q.arena || {}).coll || {}).length);
   const pool = []; profs.forEach(Q => Object.values(Q.arena.coll).forEach(c => pool.push(c)));
   const slots = [{ kind: 'human', pid: P.id }, { kind: 'cpu' }, { kind: 'cpu' }, { kind: 'cpu' }]; let rounds = 6; const chosen = {}; const F0 = K.fichas ? K.fichas(P) : {}; let bi = Math.min(F0.cleared || 0, G.FZ_BOARDS.length - 1);
-  const myC = (Q) => { const u = chosen[Q.id] || (Q.arena.team || [])[0] || Object.keys(Q.arena.coll)[0]; return Q.arena.coll[u]; };
+  const myC = (Q) => { const u = chosen[Q.id] || (Q.arena.team || [])[0] || Object.keys(Q.arena.coll)[0]; if (String(u).startsWith('pj:')) { const k = u.slice(3); return { pj: k, nick: PJ[k] }; } return Q.arena.coll[u]; };
   const F = K.fichas ? K.fichas(P) : { f: 0 };
   const draw = () => {
     const ov = ovl(`<div class="modal fz-menu"><h3>🎉 Fiesta Kotodama</h3><p class="muted small">Tablero de fiesta con tus criaturas. Junta fichas 🎉, llega al templo ⛩️ para que el monje selle tu libro y gana minijuegos. El ganador recibe un goshuin.</p>
@@ -529,7 +560,7 @@ G.fiestaMenu = (P) => {
       <p class="small fz-bdd">${esc(G.FZ_BOARDS[bi].d)}<br>${G.FZ_BOARDS[bi].rules.map(r => '• ' + esc(r)).join('<br>')}</p>
       <h4>Jugadores</h4><div class="fz-slots">${slots.map((s, i) => { const Q = s.kind === 'human' ? K.state.profiles[s.pid] : null; const c = Q ? myC(Q) : null;
         return `<div class="fz-slot" style="--c:${COLS[i]}"><select data-sl="${i}">${i > 0 ? `<option value="off" ${s.kind === 'off' ? 'selected' : ''}>— Nadie —</option>` : ''}<option value="cpu" ${s.kind === 'cpu' ? 'selected' : ''}>🤖 Compu</option>${profs.map(Q2 => `<option value="${Q2.id}" ${s.pid === Q2.id ? 'selected' : ''}>${esc(Q2.name)}</option>`).join('')}</select>
-        ${c ? `<button class="fz-mon" data-mc="${s.pid}"><img src="${A.img(c)}" alt=""><small>${esc(c.nick || A.sp(c.sp).forms[c.f])} ▾</small></button>` : s.kind === 'cpu' ? '<span class="fz-mon cpu">🤖</span>' : ''}</div>`; }).join('')}</div>
+        ${c ? `<button class="fz-mon" data-mc="${s.pid}"><img src="${img(c)}" alt=""><small>${esc(c.nick || A.sp(c.sp).forms[c.f])} ▾</small></button>` : s.kind === 'cpu' ? '<span class="fz-mon cpu">🤖</span>' : ''}</div>`; }).join('')}</div>
       <h4>Rondas</h4><div class="row" style="gap:8px">${[4, 6, 10].map(r => `<button class="btn sm ${rounds === r ? '' : 'ghost'}" data-r="${r}">${r} rondas${r === 4 ? ' · rápida' : r === 10 ? ' · larga' : ''}</button>`).join('')}</div>
       <p class="small muted">En un solo aparato: cada quien toca su dado en su turno, y en los minijuegos cada jugador tiene su control en una esquina de la pantalla.</p>
       <div class="grid2"><button class="btn ghost" id="bk">Volver</button><button class="btn" id="go">¡Empezar fiesta!</button></div></div>`);
@@ -538,9 +569,9 @@ G.fiestaMenu = (P) => {
     $$('[data-b]', ov).forEach(b => b.onclick = () => { bi = +b.dataset.b; ov.remove(); draw(); });
     $$('[data-r]', ov).forEach(b => b.onclick = () => { rounds = +b.dataset.r; ov.remove(); draw(); });
     $$('[data-sl]', ov).forEach(sel => sel.onchange = () => { const i = +sel.dataset.sl, v = sel.value; if (v === 'off') slots[i] = { kind: 'off' }; else if (v === 'cpu') slots[i] = { kind: 'cpu' }; else { if (slots.some((s, k) => k !== i && s.pid === v)) { K.toast('Esa persona ya está en otro lugar'); } else slots[i] = { kind: 'human', pid: v }; } ov.remove(); draw(); });
-    $$('[data-mc]', ov).forEach(b => b.onclick = () => { const Q = K.state.profiles[b.dataset.mc]; const o2 = ovl(`<div class="modal fz-pick"><h3>${esc(Q.name)}: elige criatura</h3><div class="fz-grid">${Object.entries(Q.arena.coll).map(([u, c]) => `<button data-u="${u}"><img src="${A.img(c)}" alt=""><small>${esc(c.nick || A.sp(c.sp).forms[c.f])}</small></button>`).join('')}</div></div>`);
+    $$('[data-mc]', ov).forEach(b => b.onclick = () => { const Q = K.state.profiles[b.dataset.mc]; const o2 = ovl(`<div class="modal fz-pick"><h3>${esc(Q.name)}: elige personaje</h3><h4>⛩️ Personajes de la fiesta</h4><div class="fz-grid">${PJ_READY.map(k => `<button data-u="pj:${k}"><img src="${pjImg(k)}" alt=""><small>${esc(PJ[k])}</small></button>`).join('')}</div><h4>🐾 Tus criaturas</h4><div class="fz-grid">${Object.entries(Q.arena.coll).map(([u, c]) => `<button data-u="${u}"><img src="${A.img(c)}" alt=""><small>${esc(c.nick || A.sp(c.sp).forms[c.f])}</small></button>`).join('')}</div></div>`);
       $$('[data-u]', o2).forEach(x => x.onclick = () => { chosen[Q.id] = x.dataset.u; o2.remove(); ov.remove(); draw(); }); });
-    $('#go', ov).onclick = () => { const pl = []; slots.forEach((s, i) => { if (s.kind === 'off') return; if (s.kind === 'human') { const Q = K.state.profiles[s.pid]; pl.push({ kind: 'human', pid: Q.id, name: Q.name, c: myC(Q) }); } else { const c = pool.length ? JSON.parse(JSON.stringify(pool[ri(pool.length)])) : { sp: 'puri', f: 0, lv: 5 }; pl.push({ kind: 'cpu', name: 'Compu ' + CNAME[i], c }); } });
+    $('#go', ov).onclick = () => { const pl = []; slots.forEach((s, i) => { if (s.kind === 'off') return; if (s.kind === 'human') { const Q = K.state.profiles[s.pid]; pl.push({ kind: 'human', pid: Q.id, name: Q.name, c: myC(Q) }); } else { const taken = pl.map(x => x.c && x.c.pj), free = PJ_READY.filter(k => !taken.includes(k)); const c = free.length && Math.random() < .75 ? (k => ({ pj: k, nick: PJ[k] }))(free[ri(free.length)]) : pool.length ? JSON.parse(JSON.stringify(pool[ri(pool.length)])) : { sp: 'puri', f: 0, lv: 5 }; pl.push({ kind: 'cpu', name: 'Compu ' + CNAME[i], c }); } });
       if (pl.length < 2) { K.toast('Se necesitan al menos 2 jugadores'); return; } ov.remove(); open(pl, rounds, bi); };
   };
   if (!profs.length) { K.toast('Primero consigue una criatura en la Arena'); return; }
