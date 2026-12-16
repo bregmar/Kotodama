@@ -518,3 +518,23 @@ body.pz-on .ar-ov{z-index:220}
 /* aviso «volviendo a la mesa» de los juegos en vivo */
 .k-rejoin{position:fixed;left:50%;top:calc(var(--sa-t) + 54px);transform:translateX(-50%);z-index:400;display:flex;gap:8px;align-items:center;background:#2b2340ee;color:#fff;padding:8px 10px 8px 14px;border-radius:16px;font-weight:800;font-size:15px;box-shadow:0 6px 20px #0006;max-width:94vw}
 .k-rejoin button{background:#fff;color:#2b2340;border-radius:10px;padding:6px 10px;font-weight:800;font-size:14px}
+/* ---------- Fiesta en vivo: control en el aparato de cada quien ---------- */
+.fz-secret .fz-btns{filter:blur(7px)}
+.fz-livem .fzl-a,.fz-livem .fzl-b{background:#f6f1ff;border-radius:18px;padding:12px;margin:10px 0;text-align:center}
+.fzc{position:fixed;inset:0;z-index:150;display:flex;flex-direction:column;gap:8px;padding:calc(var(--sa-t) + 8px) 10px calc(var(--sa-b) + 10px);color:#fff;background:radial-gradient(circle at 50% 0%,#ff4d6d55,transparent 60%),linear-gradient(160deg,#3a1a5c,#151030);overflow:hidden}
+.fzc-top{display:flex;align-items:center;gap:8px;font-size:17px}.fzc-top b{flex:1}
+.fzc-me{display:flex;align-items:center;gap:6px;padding:4px 10px 4px 4px;border-radius:99px;background:var(--c,#ff4d6d);font-weight:900}.fzc-me img{width:30px;height:30px;object-fit:contain;background:#fff;border-radius:50%}
+.fzc-hud{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.fzc-hud small{width:100%;opacity:.8;font-weight:800}
+.fzc-hud>div{display:flex;align-items:center;gap:6px;background:#ffffff1a;border:2px solid transparent;border-radius:14px;padding:4px 8px;font-size:13px;flex:1 1 45%}
+.fzc-hud>div.on{border-color:var(--c)}.fzc-hud>div.me{background:color-mix(in srgb,var(--c) 45%,transparent)}
+.fzc-hud img{width:30px;height:30px;object-fit:contain}.fzc-hud b{font-weight:900}.fzc-hud span{margin-left:auto;white-space:nowrap}
+.fzc-msg{background:#fff;color:#2b2340;border-radius:16px;padding:10px 12px;font-weight:700;text-align:center;min-height:44px}.fzc-msg small{display:block;opacity:.75}.fzc-msg.pop{animation:fzcPop .35s}
+@keyframes fzcPop{0%{transform:scale(.94)}60%{transform:scale(1.03)}100%{transform:none}}
+.fzc-view{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;overflow:auto;touch-action:none}
+.fzc-part{display:flex;justify-content:center;width:100%}
+.fzc-part>*{position:relative!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;inset:auto!important;transform:none!important;margin:0 auto!important;animation:none!important;max-width:100%}
+.fzc-part>.fz-pad,.fzc-part>.fzv-pad,.fzc-part>.fz-pad2{zoom:1.9}
+.fzc-part>.modal{color:#2b2340}
+.fzc-part .fz-roll{zoom:1.3}
+.fzc-hit{filter:brightness(1.25)}
+.fzc-idle{text-align:center;font-weight:900;font-size:22px;opacity:.85;padding:20px}
