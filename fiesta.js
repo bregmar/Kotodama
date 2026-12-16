@@ -17,7 +17,7 @@ const wipe = (fn, emb = '⛩️') => new Promise(res => {
   const w = document.createElement('div'); w.className = 'fz-wipe'; w.innerHTML = `<i></i><i></i><i></i><b>${emb}</b>${Array.from({ length: 14 }, (_, k) => `<s style="--x:${Math.random() * 100}%;--d:${(Math.random() * .4).toFixed(2)}s;--r:${ri(360)}deg">🌸</s>`).join('')}`;
   document.body.appendChild(w); try { tone(300, 0, .35, 'sawtooth', .035, 1400); tone(1200, .25, .3, 'sine', .05, 500); } catch (e) {}
   setTimeout(() => { let out; try { out = fn && fn(); } catch (e) { console.error(e); } w.classList.add('out'); setTimeout(() => w.remove(), 700);
-    Promise.resolve(out).then(res, () => res()); }, 520); });
+    Promise.resolve(out).then(res, (e) => { console.error('mini', e && e.stack || e); res(undefined); }); }, 520); });
 const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
 const bell = (f, t0 = 0, d = .5, v = .08) => { tone(f, t0, d, 'sine', v); tone(f * 2, t0, d * .6, 'sine', v * .35); tone(f * 3.01, t0, d * .3, 'sine', v * .12); };
 const sfx = {
@@ -58,11 +58,12 @@ const texCache = new Map();
 const loadTex = (src) => { if (texCache.has(src)) return texCache.get(src); const p = new Promise(res => new (T().TextureLoader)().load(src, t => { t.colorSpace = 'srgb'; res(t); }, undefined, () => res(null))); texCache.set(src, p); return p; };
 // Personajes de la fiesta (mitología japonesa) con esqueleto real y animaciones
 const PJ = { kitsune: 'Kitsune', komaa: 'Komainu A', komaun: 'Komainu Un', kappa: 'Kappa', tengu: 'Karasu-tengu', raijin: 'Raijin', neko: 'Nekomata', ryu: 'Ryūjin' };
-const PJ_SECRET = [['grulla', 'Grulla de origami', 20], ['fenix', 'Fénix niño', 45], ['kodama', 'Kodama', 75], ['buda', 'Buda niño de oro', 110]];
+const PJ_SECRET = [['grulla', 'Grulla de origami', 'Termina una fiesta de 15 rondas'], ['fenix', 'Fénix niño', 'Termina una fiesta de 30 rondas'], ['kodama', 'Kodama', 'Compra un portal en la tienda en los 6 tableros'], ['buda', 'Buda niño de oro', 'Queda 1.º o 2.º en los 6 tableros']];
+const pjHas = (Q, k) => { const F = (Q && Q.fiesta) || {}, nb = (G.FZ_BOARDS || []).length || 6; return k === 'grulla' ? (F.r15 || 0) > 0 : k === 'fenix' ? (F.r30 || 0) > 0 : k === 'kodama' ? (F.portal || []).length >= nb : k === 'buda' ? (F.top2 || []).length >= nb : false; };
 PJ_SECRET.forEach(([k, n]) => PJ[k] = n);
 const PJ_READY = G.FZ_PJ_READY || ['kitsune', 'komaa', 'komaun', 'kappa', 'tengu', 'raijin', 'neko', 'ryu'];
 const pjPrac = (Q) => { try { return AR().prac(Q) || 0; } catch (e) { return (Q.stats && Q.stats.prac) || 0; } };
-const pjOpen = (Q) => PJ_READY.concat(PJ_SECRET.filter(([k, n, need]) => pjPrac(Q) >= need).map(x => x[0]));
+const pjOpen = (Q) => PJ_READY.concat(PJ_SECRET.filter(([k]) => pjHas(Q, k)).map(x => x[0]));
 const PJ_STORY = {
   kitsune: ['狐', 'Los zorros kitsune son los mensajeros de Inari, el dios del arroz y de la buena cosecha. En los santuarios de Inari, como Fushimi Inari en Kioto, hay miles de estatuas de zorros bajo túneles de torii rojos. Se dice que cuanto más sabio es un kitsune, más colas le salen: ¡hasta nueve! Les encanta el tofu frito, por eso el sushi envuelto en tofu se llama inari-zushi.'],
   komaa: ['狛犬・阿', 'Los komainu son perros-león que cuidan la entrada de templos y santuarios, siempre en pareja. Este tiene la boca abierta y dice «A», el primer sonido del alfabeto antiguo. Su trabajo es asustar a los malos espíritus para que no entren. Fíjate la próxima vez que visites un templo: ¡siempre están ahí!'],
@@ -89,12 +90,34 @@ const pjBuf = {}; const pjLoad = (k) => pjBuf[k] || (pjBuf[k] = fetch('img/fiest
 const pjParse = async (k) => { const b = await pjLoad(k); const TH = T(); if (!b || !TH.GLTFLoader) return null; const L = new TH.GLTFLoader(); if (TH.MeshoptDecoder) L.setMeshoptDecoder(TH.MeshoptDecoder); return new Promise(res => { try { L.parse(b.slice(0), '', res, () => res(null)); } catch (e) { res(null); } }); };
 const MIX = new Set(); let mixT = 0;
 const mixLoop = (t) => { const dt = Math.min(.05, mixT ? (t - mixT) / 1000 : 0); mixT = t; const now = performance.now(); MIX.forEach(a => { if (now - a.seen < 300) a.tick(dt); else if (a.seen && now - a.seen > 60000) MIX.delete(a); }); if (MIX.size) requestAnimationFrame(mixLoop); else mixT = 0; };
+// Re-pesado del esqueleto automático: cabeza, torso y cola rígidos; solo brazos y piernas se doblan
+const pjFix = (m) => { const TH = T(), rest = [];
+  m.traverse(o => { if (!o.isSkinnedMesh || o.userData.fixed) return; o.userData.fixed = 1; const sk = o.skeleton, B = sk.bones, idx = (n) => B.findIndex(b => b.name === n);
+    const bp = sk.boneInverses.map(M => new TH.Vector3().setFromMatrixPosition(M.clone().invert()));
+    const H = idx('Head'), N = idx('neck'), HP = idx('Hips'), SP = idx('Spine'); if (H < 0 || HP < 0 || SP < 0) return;
+    const grp = B.map(b => /Arm|Hand|Shoulder/.test(b.name) ? 'arm' : /Leg|Foot|Toe/.test(b.name) ? 'leg' : /head|neck/i.test(b.name) ? 'head' : 'torso');
+    const g = o.geometry, pos = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, v = new TH.Vector3();
+    const yN = bp[N >= 0 ? N : H].y, yH = bp[H].y, cut = (yN + yH) / 2, yHip = bp[HP].y, zHip = bp[HP].z, span = Math.max(.05, yN - yHip);
+    const segD = (p, a, b) => { const ab = b.clone().sub(a), t = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / (ab.lengthSq() || 1))); return p.distanceTo(a.clone().addScaledVector(ab, t)); };
+    const chain = (i) => { const out = []; let b = B[i]; while (b && b.parent && b.parent.isBone && /Arm|Hand|Shoulder|Leg|Foot|Toe/.test(b.parent.name)) b = b.parent; const walk = (x) => { const ix = B.indexOf(x); x.children.filter(c => c.isBone).forEach(c => { const jc = B.indexOf(c); if (ix >= 0 && jc >= 0) out.push([bp[ix], bp[jc]]); walk(c); }); }; walk(b); return out; };
+    const chains = {}; const near = (p, i) => { const c = chains[i] || (chains[i] = chain(i)); return c.length ? Math.min(...c.map(([a, b]) => segD(p, a, b))) : 9; };
+    const set = (i, a, wa, b = 0, wb = 0) => { si.setXYZW(i, a, b, 0, 0); sw.setXYZW(i, wa, wb, 0, 0); };
+    for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i); let d = si.getX(i), dw = sw.getX(i); [si.getY(i), si.getZ(i), si.getW(i)].forEach((j, q) => { const w = [sw.getY(i), sw.getZ(i), sw.getW(i)][q]; if (w > dw) { dw = w; d = j; } });
+      const gr = grp[d];
+      if ((gr === 'arm' || gr === 'leg') && v.y < cut + .02 && near(v, d) < (gr === 'arm' ? .13 : .15)) continue; // brazos y piernas: solo cerca de su hueso
+      if (v.y >= cut + .03) { set(i, H, 1); continue; } // cabeza rígida (orejas, cuernos, pelo)
+      if (v.y >= cut - .05) { const t = (v.y - (cut - .05)) / .08; set(i, H, t, SP, 1 - t); continue; } // cuello suave
+      const t = Math.max(0, Math.min(1, (v.y - yHip) / span)); set(i, SP, t, HP, 1 - t); } // torso y cola
+    si.needsUpdate = true; sw.needsUpdate = true;
+    B.forEach(b => rest.push([b, b.quaternion.clone(), grp[B.indexOf(b)]])); });
+  return rest; };
 const pjMon = async (k, h) => {
   const TH = T(), gl = await pjParse(k); if (!gl) return null; const g = new TH.Group(), m = gl.scene;
   m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; if (k === 'buda' && o.material) { o.material = o.material.clone(); o.material.metalness = .85; o.material.roughness = .28; o.material.color && o.material.color.multiply(new TH.Color(1, .82, .45)); o.material.emissive && o.material.emissive.setHex(0x3a2600); } } });
   const bx = new TH.Box3().setFromObject(m), sz = new TH.Vector3(), ct = new TH.Vector3(); bx.getSize(sz); bx.getCenter(ct); const s0 = h / (sz.y || 1);
   m.scale.setScalar(s0); m.position.set(-ct.x * s0, -bx.min.y * s0, -ct.z * s0); const pv = new TH.Group(); pv.rotation.y = -Math.PI / 2; pv.add(m); g.add(pv);
   g.userData.h = h; g.userData.w = h * .8; g.userData.pj = k;
+  const rest = pjFix(m);
   const mixer = new TH.AnimationMixer(m), acts = {}; gl.animations.forEach(c => { const a = mixer.clipAction(c); acts[c.name] = a; });
   const ONCE = { jump: 2.2, cheer: 2.4, wave: 2.4, bow: 2.6, fall: 2.3, dance: 4 };
   let cur = null, until = 0, last = null; const W = new TH.Vector3(), P0 = new TH.Vector3(); let spd = 0;
@@ -104,7 +127,8 @@ const pjMon = async (k, h) => {
     const now = performance.now();
     if (now > until) { const sc = g.getWorldScale(P0.clone()).x || 1, v = spd / sc; const want = v > 3.2 ? 'run' : v > .5 ? 'walk' : 'idle'; if (want !== 'idle' && cur === acts.idle || want === 'idle' || !cur || cur === acts.jump || cur === acts.cheer || cur === acts.wave || cur === acts.bow || cur === acts.fall || cur === acts.dance || want === 'run' && cur === acts.walk || want === 'walk' && cur === acts.run) go(want, want === 'idle' ? .45 : .25);
       if (cur) cur.timeScale = cur === acts.walk ? Math.max(.7, Math.min(1.8, v / 1.2)) : 1; }
-    mixer.update(dt); } };
+    mixer.update(dt); for (const [b, q, gr] of rest) b.quaternion.slerp(q, gr === 'torso' || gr === 'head' ? .55 : .35); } };
+  g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; mixer.stopAllAction(); cur = null; a.reset(); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); for (const [b, q, gr] of rest) b.quaternion.slerp(q, gr === 'torso' || gr === 'head' ? .55 : .35); return 1; };
   g.userData.act = (n, secs) => { if (n === 'bow' || n === 'skip') n = 'cheer'; if (!acts[n]) return; go(n, .25, n === 'jump' || n === 'cheer' ? .2 : 0); until = performance.now() + 1000 * (secs || ONCE[n] || 2); };
   m.traverse(o => { if (o.isSkinnedMesh || o.isMesh) o.onBeforeRender = () => { if (!A.seen) { MIX.add(A); if (MIX.size === 1 || !mixT) requestAnimationFrame(mixLoop); } A.seen = performance.now(); }; });
   go('idle', 0, Math.random() * 3); mixer.update(0); return g;
@@ -318,7 +342,7 @@ const shopStop = async (i) => {
     if (!r) { o.remove(); return; } const it = IT[r]; $('.fz-say', o).innerHTML = `<b>${it.e} ${esc(it.n)}</b> · <i class="fz-coin"></i>${it.cost}<br>${esc(it.d)}${it.cost > p.f ? `<br><b style="color:#d7261e">Te faltan ${it.cost - p.f} fichas.</b>` : ''}<div class="fz-buy"><button class="btn ghost" id="no">Volver</button><button class="btn" id="yes" ${it.cost > p.f ? 'disabled' : ''}>¡Comprar!</button></div>`;
     $$('.fz-it', o).forEach(b => b.classList.toggle('sel', b.dataset.it === r)); tone(990, 0, .06, 'sine', .05);
     const yes = await new Promise(res => { $('#yes', o).onclick = () => res(true); $('#no', o).onclick = () => res(false); $('#out', o).onclick = () => res(null); }); o.remove(); if (yes === null) return;
-    if (yes) { addF(i, -it.cost); p.sx.lost -= it.cost; p.sx.spent += it.cost; p.items.push(r); hud(); await itemFx(i, r); } }
+    if (yes) { if (/^(azar|cambio|sello)$/.test(r) && p.pid && K.state.profiles[p.pid]) { const F = K.fichas(K.state.profiles[p.pid]); F.portal = [...new Set((F.portal || []).concat(S.bi))]; K.save(p.pid); } addF(i, -it.cost); p.sx.lost -= it.cost; p.sx.spent += it.cost; p.items.push(r); hud(); await itemFx(i, r); } }
   await banner('🎒 Tu bolsa está llena', 900);
 };
 // santuario: el monje sella tu libro (cinemática)
@@ -589,7 +613,7 @@ const miniTime = async (pick, M) => { const ks = Object.keys(MINI).filter(k => k
 const miniRound = async () => {
   if (!S.bag || !S.bag.length) { S.bag = Object.keys(MINI).filter(k => k !== S.lastMini).sort(() => Math.random() - .5); } const k = S.forceMini || S.bag.pop(), M = MINI[k]; S.lastMini = k;
   await miniTime(k, M); await miniIntro(M, S.pl, 'MINIJUEGO');
-  S.st.orbOn = false; $('#fzrc').hidden = true; const order = await wipe(() => M.run(S), '🎮'); S.st.orbOn = true; const pts = [10, 6, 3, 1];
+  S.st.orbOn = false; $('#fzrc').hidden = true; const order = (await wipe(() => M.run(S), '🎮')) || S.pl.map((p, i) => i); S.st.orbOn = true; const pts = [10, 6, 3, 1];
   const res = ovl(`<div class="modal center fz-mi"><h2>🏁 Resultados</h2>${order.map((i, k) => `<div class="fz-rk" style="--c:${COLS[i]}"><em>${k + 1}°</em><img src="${img(S.pl[i].c)}" alt=""><b>${esc(S.pl[i].name)}</b><span>+${(pts[k] || 0) * (S.fin5 && S.fin5.dbl ? 2 : 1)} 🎉</span></div>`).join('')}<button class="btn wide" id="ok">Seguir</button></div>`);
   sfx.fan(); const mul = S.fin5 && S.fin5.dbl ? 2 : 1; order.forEach((i, k) => { const g = (pts[k] || 0) * mul; S.pl[i].f += g; S.pl[i].sx.miniF += g; if (k === 0) { S.pl[i].sx.mini1++; act(S.pl[i].obj, 'jump', 2.4); } if (k === order.length - 1) S.pl[i].sx.miniL++; }); hud();
   await new Promise(r => $('#ok', res).onclick = r); res.remove();
@@ -703,6 +727,7 @@ const final = async () => {
   for (const [k, i] of order.entries()) { const p = S.pl[i]; if (p.kind !== 'human' || !p.pid) continue; const P = K.state.profiles[p.pid]; if (!P) continue;
     const fz = K.fichaGain ? K.fichaGain(P, Math.min(200, p.f + (k === 0 ? 30 : 10))) : 0; const ess = G.reward ? G.reward(P, k === 0 ? 'win' : 'lose') : 0; let st = null;
     const F = K.fichas(P); let unl = false; if (k === 0 || p.lan > 0) { const c0 = F.cleared || 0; if (S.bi + 1 > c0) { F.cleared = S.bi + 1; unl = S.bi + 1 < G.FZ_BOARDS.length; } }
+    if (S.rounds >= 30) F.r30 = 1; if (S.rounds >= 15) F.r15 = 1; if (k <= 1) F.top2 = [...new Set((F.top2 || []).concat(S.bi))];
     if (k === 0) { F.wins = (F.wins || 0) + 1; const B = G.FZ_BOARDS[S.bi]; st = { k: B.kanji.slice(0, 2), t: `Campeón: ${B.n} #${F.wins}`, d: `Ganó la Fiesta Kotodama en ${B.n} (${B.city}) con ${p.lan} sellos`, kind: 'fiesta', temple: B.id, date: K.today(), special: true }; P.stamps = P.stamps || []; P.stamps.push(st); }
     if (unl) lines.unl = (lines.unl || []).concat(p.name);
     K.save(P.id); lines.push({ p, fz, ess, st }); }
@@ -766,7 +791,7 @@ G.fiestaMenu = async (P) => {
   const cName = (c) => c.pj ? PJ[c.pj] : (c.nick || A.sp(c.sp).forms[c.f]);
   // personaje secreto nuevo: revelación sorpresa
   const seen = (P.fiesta = P.fiesta || {}).pjSeen = P.fiesta.pjSeen || []; const nw = pjOpen(P).filter(k => PJ_SECRET.some(x => x[0] === k) && !seen.includes(k));
-  if (nw.length) { const k = nw[0]; seen.push(k); K.save && K.save(P.id); sfx.fan(); const o = ovl(`<div class="modal center fz-reveal"><small>¡PERSONAJE SECRETO!</small><div class="fz-rv"><img src="${pjImg(k)}" alt=""></div><h2>${esc(PJ[k])}</h2><p>Por practicar tanto, ${esc(P.name)} desbloqueó un personaje nuevo para la fiesta.</p><button class="btn wide" id="ok">¡Genial!</button></div>`); await new Promise(r => $('#ok', o).onclick = r); o.remove(); chosen[P.id] = 'pj:' + k; }
+  if (nw.length) { const k = nw[0]; seen.push(k); K.save && K.save(P.id); sfx.fan(); const o = ovl(`<div class="modal center fz-reveal"><small>¡PERSONAJE SECRETO!</small><div class="fz-rv"><img src="${pjImg(k)}" alt=""></div><h2>${esc(PJ[k])}</h2><p>${esc(P.name)} lo logró: «${esc((PJ_SECRET.find(x => x[0] === k) || [])[2] || '')}». ¡Ya puedes jugar con este personaje!</p><button class="btn wide" id="ok">¡Genial!</button></div>`); await new Promise(r => $('#ok', o).onclick = r); o.remove(); chosen[P.id] = 'pj:' + k; }
   let act0 = 0, tab = 'pj', st3 = null;
   const ov = document.createElement('div'); ov.className = 'fz-cs'; document.body.appendChild(ov); document.body.classList.add('pz-on');
   const close = () => { try { K.hush && K.hush(); } catch (e) {} st3 && st3.dispose(); ov.remove(); document.body.classList.remove('pz-on'); };
@@ -783,7 +808,7 @@ G.fiestaMenu = async (P) => {
     ov.innerHTML = `<div class="fz-cs-top"><button class="fz-cs-x" id="bk">✕</button><h2>Elige tu personaje</h2><button class="fz-cs-chip" id="xch" ${(F.f || 0) < 10 ? 'disabled' : ''}><i class="fz-coin"></i>${F.f || 0} fichas</button></div>
       <div class="fz-cs-pl">${slots.map((s, i) => { const Qi = s.kind === 'human' ? K.state.profiles[s.pid] : null, ci = Qi ? myC(Qi) : null; return `<div class="fz-cs-sl ${i === act0 ? 'on' : ''} ${s.kind} ${Qi && ready[Qi.id] ? 'ok' : ''}" style="--c:${COLS[i]}" data-sl="${i}"><span class="fz-cs-p">${i + 1}P</span>${ci ? `<img src="${img(ci)}" alt="">` : `<span class="fz-cs-em">${s.kind === 'cpu' ? '🤖' : '·'}</span>`}<button class="fz-cs-who" data-who="${i}">${slotLbl(s, i)} ▾</button>${Qi && ready[Qi.id] ? '<em>✔</em>' : ''}</div>`; }).join('')}</div>
       <div class="fz-cs-main"><div class="fz-cs-left"><div class="fz-cs-tabs"><button data-tab="pj" class="${tab === 'pj' ? 'on' : ''}">⛩️ Personajes</button><button data-tab="cr" class="${tab === 'cr' ? 'on' : ''}">🐾 Tus criaturas</button></div>
-        <div class="fz-cards">${tab === 'pj' ? open_.map(k => { const u = 'pj:' + k, tb = takenBy(u); return `<button class="fz-card ${mine === u ? 'on' : ''} ${PJ_SECRET.some(x => x[0] === k) ? 'sec' : ''}" data-u="${u}" style="--c:${col}${tb ? `;--t:${tb}` : ''}">${tb ? '<span class="fz-tk"></span>' : ''}<img src="${pjImg(k)}" alt="" loading="lazy"><small>${esc(PJ[k])}</small></button>`; }).join('') + PJ_SECRET.filter(x => !open_.includes(x[0])).map(x => `<button class="fz-card lock" disabled><span class="fz-q">?</span><small>Secreto · ${x[2]} lecciones</small></button>`).join('')
+        <div class="fz-cards">${tab === 'pj' ? open_.map(k => { const u = 'pj:' + k, tb = takenBy(u); return `<button class="fz-card ${mine === u ? 'on' : ''} ${PJ_SECRET.some(x => x[0] === k) ? 'sec' : ''}" data-u="${u}" style="--c:${col}${tb ? `;--t:${tb}` : ''}">${tb ? '<span class="fz-tk"></span>' : ''}<img src="${pjImg(k)}" alt="" loading="lazy"><small>${esc(PJ[k])}</small></button>`; }).join('') + PJ_SECRET.filter(x => !open_.includes(x[0])).map(x => `<button class="fz-card lock" disabled><span class="fz-q">?</span><small>${esc(x[2])}</small></button>`).join('')
           : Object.entries(Q.arena.coll).map(([u, cc]) => `<button class="fz-card ${mine === u ? 'on' : ''}" data-u="${u}" style="--c:${col}"><img src="${A.img(cc)}" alt="" loading="lazy"><small>${esc(cc.nick || A.sp(cc.sp).forms[cc.f])}</small></button>`).join('')}</div></div>
         <div class="fz-cs-right"><div class="fz-cs3d"></div><div class="fz-name" style="--c:${col}"><span>${act0 + 1}P · ${esc(Q.name)}</span><b>${esc(cName(c))}</b></div><div class="fz-cstory" hidden></div></div></div>
       <div class="fz-cs-bot"><button class="btn" id="ok">${humans().every(([s]) => ready[s.pid] || s.pid === Q.id) ? 'Elegir mapa ▶' : '¡Listo! Siguiente jugador ▶'}</button></div>`;
@@ -818,6 +843,6 @@ G.fiestaMenu = async (P) => {
   };
   act0 = 0; charScreen(); wipe(null, '🎉');
 };
-G.FZK = { img, PJ, T, AR, $, $$, esc, sleep, rnd, ri, ease, eOut, eBack, COLS, ovl, tone, sfx, ac, makeMon, canvasTex, emojiSprite, glowTex, pads, countdown, banner, human: (i) => S.pl[i].kind === 'human' };
+G.FZK = { img, PJ, act, T, AR, $, $$, esc, sleep, rnd, ri, ease, eOut, eBack, COLS, ovl, tone, sfx, ac, makeMon, canvasTex, emojiSprite, glowTex, pads, countdown, banner, human: (i) => S.pl[i].kind === 'human' };
 G._fz = () => S; G._fzSeal = (i) => sealCine(i); G._fzOpen = open; G._fzMini = MINI;
 })();
