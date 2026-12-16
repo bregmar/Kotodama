@@ -252,3 +252,4 @@ body.pz-on .ar-ov{z-index:220}
 .ld-bub .ld-f,.ld-msg .ld-f,.ld-tot .ld-f,#ldgo .ld-f{width:22px;height:22px}.ld-bub .ld-f b,.ld-msg .ld-f b,.ld-tot .ld-f b,#ldgo .ld-f b{width:4.5px;height:4.5px}
 .ld-rules li{margin:6px 0;line-height:1.35}
 @media (orientation:landscape) and (min-width:760px){.ld-pan{position:absolute;right:12px;bottom:calc(var(--sa-b) + 12px);width:360px;background:#000a;border-radius:18px;padding:10px;z-index:3}}
+.ld-seat.me .ld-bub{left:0;transform:translate(0,-6px)}

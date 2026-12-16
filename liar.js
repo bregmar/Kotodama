@@ -189,7 +189,7 @@
   const drawSeats = () => { const st = S.st; $('#ldtot').innerHTML = `🎲 Dados en juego: <b>${total(st)}</b>${st.ph === 'bid' && st.bid ? ` · Apuesta: <b>${bidTxt(st.bid)}</b>` : ''}${st.ph === 'bid' && !st.wild ? ' · <small>unos sin comodín</small>' : ''}`;
     st.seats.forEach((s, i) => { const el = $(`.ld-seat[data-s="${i}"]`); if (!el) return; el.classList.toggle('on', st.ph === 'bid' && st.turn === i); el.classList.toggle('out', s.n <= 0);
       el.querySelector('.ld-n').innerHTML = st.ph === 'start' ? (st.sd[i] ? (st.sdone[i] ? HANDS[pokerRank(st.sd[i])[0]] : 'eligiendo…') : '') : `🎲 ${s.n}${s.lost ? ` · perdió ${s.lost}` : ''}`; }); };
-  const place = () => { if (!S || S.dead) return; const st = S.st; st.seats.forEach((_, i) => { const el = $(`.ld-seat[data-s="${i}"]`); if (!el) return; const [x0, y] = S.g.seatScr(i), W = $('#ldst').clientWidth, hw = el.offsetWidth / 2 + 4, x = Math.max(hw, Math.min(W - hw, x0)); el.style.left = x + 'px'; el.style.top = y + 'px'; }); };
+  const place = () => { if (!S || S.dead) return; const st = S.st; st.seats.forEach((_, i) => { const el = $(`.ld-seat[data-s="${i}"]`); if (!el) return; const st0 = $('#ldst'), W = st0.clientWidth, Hh = st0.clientHeight, hw = el.offsetWidth / 2 + 4; let [x0, y] = S.g.seatScr(i); if (i === S.me) { x0 = hw + 4; y = Hh - el.offsetHeight / 2 - 6; } const x = Math.max(hw, Math.min(W - hw, x0)); el.style.left = x + 'px'; el.style.top = y + 'px'; }); };
   const myTurn = () => S.st.ph === 'bid' && S.st.turn === S.me && S.st.seats[S.me].kind === 'human';
   const prompt = () => {
     const st = S.st, pan = $('#ldpan'); if (!pan || st.ph === 'over') return; drawSeats();
