@@ -37,7 +37,7 @@ const shrineBack = (sc, z0 = -7, opt = {}) => { const TH = T(), PT = G.FZ_PARTS;
   for (let k = 0; k < 6; k++) { const t = k % 3 === 2 ? PT.pine(1.4) : PT.tree(k % 2 === 0, rnd(1.2, 1.6)); t.position.set((k < 3 ? -1 : 1) * (5.5 + (k % 3) * 2.4), 0, z0 + rnd(-1.5, 1.5)); sc.add(t); }
   [-3.6, 3.6].forEach(x => { const l = PT.lanternStone(1.1); l.position.set(x, 0, z0 + 2.5); sc.add(l); });
   const path = mesh(new TH.PlaneGeometry(2.6, 30), Mt(0xcfc6b4, { roughness: 1 })); path.rotation.x = -Math.PI / 2; path.position.set(0, .01, z0 + 10); sc.add(path); };
-const scene = async (S0, sky, ground, back) => { const C = X(), F = Z(), st = S0.st, sc = st.newScene(...sky); st.setScene(sc); F.floor(sc, ground, 90); if (back !== false) shrineBack(sc, -7, back || {}); const mon = await C.makeMon(S0.pl[0].c, 1.35); sc.add(mon); return { sc, mon, C, F, TH: T(), st }; };
+const scene = async (S0, sky, ground, back) => { const C = X(), F = Z(), st = S0.st, sc = st.newScene(...sky); st.setScene(sc); F.floor(sc, ground, 90); if (back !== false) shrineBack(sc, -7, back || {}); st.look(new (T().Vector3)(0, 1.5, 0), 7, 2.5); st.camP.copy(st.camT); const mon = await C.makeMon(S0.pl[0].c, 1.35); sc.add(mon); return { sc, mon, C, F, TH: T(), st }; };
 // botones grandes en pantalla; devuelve {box, btns, off}
 const buttons = (labels, onTap, cls = '') => { const box = document.createElement('div'); box.className = 'fzp-box ' + cls;
   const btns = labels.map((l, k) => { const b = document.createElement('button'); b.innerHTML = l; b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); onTap(k, b); }); box.appendChild(b); return b; });
@@ -201,6 +201,123 @@ SOLO.toro = { n: 'Farolito Río Abajo', e: '🏮', d: 'En el festival de verano,
       if (bot(S0) && Math.random() < dt * 4) { const nx = objs.filter(o => !o.done && o.z < z && o.z > z - 9).sort((a, b) => b.z - a.z); const r0 = nx.find(o => o.kind === 'rock' && o.tl === lane), tr = nx.find(o => o.kind === 'torii'); const want = r0 ? (lane < 4 ? lane + 1 : lane - 1) : tr && Math.random() < .5 ? tr.tl : lane; if (want !== lane) move(want > lane ? 1 : 0); }
       tg.place(); return z < END; });
     off(); tg.rm(); return finish(C, mon, pts / 12, `¡Tu farolito pasó ${pts} toriis!`); } };
+
+
+// ======================= TANDA 2 de premios: mecánicas nuevas (memoria de secuencia, tocar objetos, trazar, equilibrio) =======================
+const flatTri = (pts, col) => { const TH = T(), g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(pts, 3)); g.computeVertexNormals(); return mesh(g, Mt(col, { side: 2, flatShading: true })); };
+const crane = (col = 0xff6b8a, s = 1) => { const TH = T(), g = new TH.Group();
+  const body = mesh(new TH.ConeGeometry(.16 * s, .5 * s, 4), Mt(col, { flatShading: true })); body.rotation.z = Math.PI / 2; body.scale.y = 1; g.add(body);
+  const wl = flatTri([0, 0, 0, .25 * s, .05 * s, -.55 * s, -.2 * s, 0, 0], col), wr = flatTri([0, 0, 0, .25 * s, .05 * s, .55 * s, -.2 * s, 0, 0], col); wl.rotation.x = .35; wr.rotation.x = -.35; g.add(wl, wr);
+  const neck = mesh(new TH.ConeGeometry(.04 * s, .5 * s, 4), Mt(col, { flatShading: true })); neck.position.set(-.3 * s, .2 * s, 0); neck.rotation.z = .6; g.add(neck);
+  const head = mesh(new TH.ConeGeometry(.04 * s, .14 * s, 4), Mt(col, { flatShading: true })); head.position.set(-.47 * s, .42 * s, 0); head.rotation.z = 2.3; g.add(head);
+  const tail = mesh(new TH.ConeGeometry(.04 * s, .45 * s, 4), Mt(col, { flatShading: true })); tail.position.set(.32 * s, .17 * s, 0); tail.rotation.z = -.7; g.add(tail);
+  g.userData.wings = [wl, wr]; return g; };
+const dojo = (sc) => { const TH = T(); const tat = mesh(new TH.BoxGeometry(7, .06, 4.5), Mt(0xd9cb8e, { roughness: .95 })); tat.position.set(0, .03, 0); sc.add(tat); for (let k = -1; k <= 1; k++) { const ln = mesh(new TH.BoxGeometry(.05, .07, 4.5), Mt(0x3a5a2a)); ln.position.set(k * 2.33, .04, 0); sc.add(ln); }
+  const wall = mesh(new TH.BoxGeometry(12, 5, .2), Mt(0xf4ead2)); wall.position.set(0, 2.5, -3.2); sc.add(wall); for (let k = -3; k <= 3; k++) { const b = mesh(new TH.BoxGeometry(.12, 5, .25), Mt(0x6b4423)); b.position.set(k * 1.7, 2.5, -3.1); sc.add(b); } const bm = mesh(new TH.BoxGeometry(12, .15, .3), Mt(0x6b4423)); bm.position.set(0, 3.4, -3.05); sc.add(bm); };
+const table = (sc, w = 2.4, d = 1.3, x = 0, z = 0) => { const TH = T(), g = new TH.Group(); const top = mesh(new TH.BoxGeometry(w, .12, d), Mt(0x5a2e1a, { roughness: .4 })); top.position.y = .62; g.add(top); [-1, 1].forEach(sx => [-1, 1].forEach(sz => { const l = mesh(new TH.BoxGeometry(.1, .6, .1), Mt(0x3a1e10)); l.position.set(sx * (w / 2 - .12), .3, sz * (d / 2 - .1)); g.add(l); })); g.position.set(x, 0, z); sc.add(g); return g; };
+
+// ================= 6) Grulla Express — origami de memoria =================
+const DIRS = [['◀', 0], ['▲', 1], ['▶', 2], ['▼', 3]], DNOTE = [523, 659, 784, 1047];
+SOLO.grulla = { n: 'Grulla Express', e: '🕊️', d: 'En Japón dicen que quien dobla <b>mil grullas de papel</b> recibe un deseo. Mira las flechas que te enseña la hoja y luego <b>repítelas en el mismo orden</b> con los botones. Cada vez son más largas. ¡Cada serie completa es una grulla!', how: () => '👆 Repite las flechas',
+  run: async (S0) => { const { sc, mon, C, F, TH, st } = await scene(S0, ['#ffe6f0', '#fff2f6', '#fffaf6'], 0xd9cb8e, false); dojo(sc); table(sc, 2.4, 1.3, 0, .2);
+    const PCOL = [0xff6b8a, 0x5ed3ff, 0xffd45a, 0x7ee08a, 0xc39bff]; const paper = new TH.Group(); paper.position.set(0, .7, .2); sc.add(paper);
+    const sheet = mesh(new TH.PlaneGeometry(1, 1), Mt(PCOL[0], { side: 2, roughness: .8 })); sheet.rotation.x = -Math.PI / 2; paper.add(sheet);
+    mon.position.set(-1.9, 0, .6); mon.rotation.y = Math.PI * .75; const shelf = new TH.Vector3(0, 1.9, -2.9);
+    const rope = mesh(new TH.CylinderGeometry(.015, .015, 3.2, 4), Mt(0xc8202a)); rope.rotation.z = Math.PI / 2; rope.scale.y = 1.45; rope.position.set(0, 2.2, -2.9); sc.add(rope);
+    st.look(new TH.Vector3(0, 1.1, 0), 5.6, 2.6); st.camP.copy(st.camT);
+    const big = div('fzp-big', ''); big.style.display = 'none'; let inp = null, open = false;
+    const pad = buttons(DIRS.map(d => d[0]), (k) => { if (open) inp = k; }); pad.box.style.gap = '14px';
+    const LENS = [3, 4, 4, 5, 6], TOT = LENS.reduce((a, b) => a + b, 0); let good = 0, cranes = 0; const tg = F.tags(st, [mon], 'sm'); const upd = () => { tg.set(0, `🕊️ ${cranes}/5`); tg.place(); }; upd();
+    const fold = (k, n) => { const f = (k + 1) / n; sheet.scale.set(1 - f * .55, 1 - f * .3, 1); paper.rotation.y = f * Math.PI / 2; paper.position.y = .7 + f * .08; sheet.rotation.z = Math.sin(k * 1.7) * .25; };
+    await C.countdown();
+    for (let r = 0; r < LENS.length; r++) { const n = LENS[r], seq = Array.from({ length: n }, () => ri(4)); sheet.material.color.setHex(PCOL[r]); sheet.scale.set(1, 1, 1); paper.rotation.y = 0; sheet.rotation.z = 0;
+      await C.banner(`Grulla ${r + 1}: <b>${n} flechas</b><small>Mira bien…</small>`, 1000); const ms = r < 2 ? 700 : 600;
+      for (const d of seq) { big.style.display = ''; big.innerHTML = `<b>${DIRS[d][0]}</b>`; pad.btns[d].classList.add('ok'); C.tone(DNOTE[d], 0, .3, 'sine', .08); await sleep(ms); pad.btns[d].classList.remove('ok'); big.style.display = 'none'; await sleep(150); }
+      big.style.display = ''; big.innerHTML = `<b>✋</b>¡Tu turno!`; let ok = true;
+      for (let k = 0; k < n; k++) { inp = null; open = true; if (bot(S0)) setTimeout(() => { if (open) inp = Math.random() < .9 - r * .05 ? seq[k] : ri(4); }, rnd(450, 900));
+        await F.runLoop(st, (t) => inp != null || t > 8); open = false; if (inp === seq[k]) { good++; C.tone(DNOTE[inp], 0, .25, 'sine', .08); fold(k, n); } else { ok = false; break; } }
+      big.style.display = 'none';
+      if (ok) { cranes++; C.sfx.coin(3); act(mon, 'cheer', 1.4); const cr = crane(PCOL[r], 1.15); cr.position.copy(paper.position).setY(.85); sc.add(cr); paper.visible = false; st.burst(cr.position.clone(), ['#fff', '#ffd45a'], 22, { spd: 3 });
+        const p0 = cr.position.clone(), p1 = shelf.clone().add(new TH.Vector3((r - 2) * .9, 0, 0)); await st.tween(1100, e => { cr.position.lerpVectors(p0, p1, e); cr.position.y += Math.sin(e * Math.PI) * .9; cr.userData.wings.forEach((w, j) => w.rotation.x = (j ? -1 : 1) * (.35 + Math.sin(e * 30) * .5)); cr.rotation.y = e * Math.PI * 2; }); paper.visible = true; }
+      else { C.sfx.lose(); act(mon, 'fall', 1.2); await st.tween(400, e => { sheet.scale.set(1 - e * .5, 1 - e * .5, 1); sheet.rotation.z = e * 3; }); await C.banner('¡Ups! Esa grulla se arrugó…', 900); }
+      upd(); await sleep(300); }
+    pad.off(); big.remove(); tg.rm(); return finish(C, mon, good / (TOT - 2), `¡Doblaste ${cranes} grulla${cranes === 1 ? '' : 's'} de papel!`); } };
+
+// ================= 7) Tijeras de Bonsái — tocar los brotes =================
+SOLO.bonsai = { n: 'Tijeras de Bonsái', e: '🌳', d: 'El maestro de bonsái necesita ayuda. Le salen <b>brotes locos</b> verdes al arbolito: <b>tócalos</b> para cortarlos antes de que crezcan. ¡Pero no cortes las <b>flores</b> 🌸! 22 segundos.', how: () => '👆 Toca los brotes',
+  run: async (S0) => { const { sc, mon, C, F, TH, st } = await scene(S0, ['#dff3e0', '#eef9ee', '#fffaf0'], 0xcfc6b4, false); dojo(sc); table(sc, 3, 1.6, 0, -.3);
+    const pot = mesh(new TH.BoxGeometry(1.8, .35, .9), Mt(0x2b4a7a, { roughness: .3 })); pot.position.set(0, .86, -.3); sc.add(pot); const soil = mesh(new TH.BoxGeometry(1.7, .04, .8), Mt(0x5a3a20)); soil.position.set(0, 1.04, -.3); sc.add(soil);
+    const trunk = [[0, 1.05, -.3, .12, .9, .3], [.18, 1.75, -.3, .09, .7, -.9], [-.1, 1.85, -.3, .08, .6, 1.1]]; trunk.forEach(([x, y, z, r, h, rz]) => { const c = mesh(new TH.CylinderGeometry(r * .7, r, h, 8), Mt(0x6b4423)); c.position.set(x, y + h / 2 - .1, z); c.rotation.z = rz * .5; sc.add(c); });
+    const PADS = [[-.7, 2.05, -.3], [.75, 1.9, -.3], [0, 2.45, -.3], [-.35, 1.65, -.1], [.4, 2.25, -.15], [.95, 2.3, -.3], [-.9, 2.5, -.3]];
+    PADS.forEach(([x, y, z]) => { const f = mesh(new TH.SphereGeometry(.38, 14, 10), Mt(0x2e7d32, { roughness: .9 })); f.scale.set(1.25, .55, .9); f.position.set(x, y, z); sc.add(f); });
+    mon.position.set(-2.1, 0, .8); mon.rotation.y = Math.PI * .8; st.look(new TH.Vector3(0, 1.75, -.2), 4.9, 1.5); st.camP.copy(st.camT);
+    const items = [], v = new TH.Vector3(); let cut = 0, oops = 0, missed = 0, done = false; const tg = F.tags(st, [mon], 'sm'); const upd = () => { tg.set(0, `✂️ ${cut}${oops ? ' · 🌸−' + oops : ''}`); tg.place(); }; upd();
+    const spawn = (t) => { const flower = Math.random() < .22, pd = PADS[ri(PADS.length)], o = flower ? C.emojiSprite('🌸', .45) : new TH.Group();
+      if (!flower) { const st2 = mesh(new TH.ConeGeometry(.06, .55, 6), Mt(0x9be37a, { emissive: 0x2a5a00 })); st2.position.y = .27; o.add(st2); [-1, 1].forEach(sx => { const lf = mesh(new TH.SphereGeometry(.1, 8, 6), Mt(0xb6f08a)); lf.scale.set(1.4, .4, .8); lf.position.set(sx * .1, .35 + sx * .05, 0); o.add(lf); }); }
+      o.position.set(pd[0] + rnd(-.25, .25), pd[1] + .15, pd[2] + .25); o.scale.setScalar(.01); sc.add(o); items.push({ o, flower, t: 0, life: (flower ? 2.6 : 2.5) - Math.min(.7, t * .03) }); };
+    const snip = (it) => { it.dead = true; if (it.flower) { oops++; C.sfx.lose(); act(mon, 'fall', 1); st.burst(it.o.position.clone(), ['#ffb3c8', '#fff'], 14, { spd: 2 }); sc.remove(it.o); }
+      else { cut++; C.tone(1400, 0, .05, 'square', .04); C.tone(900, .05, .06, 'square', .04); st.burst(it.o.position.clone(), ['#9be37a', '#fff'], 10, { spd: 2.5, size: .3 }); if (cut % 4 === 0) act(mon, 'cheer', .8); const o = it.o, p0 = o.position.clone(), sx = rnd(-1, 1);
+        st.tween(600, e => { o.position.set(p0.x + sx * e, p0.y + Math.sin(e * Math.PI) * .4 - e * 1.2, p0.z + e * .5); o.rotation.z = e * 6; }).then(() => sc.remove(o)); const sc2 = C.emojiSprite('✂️', .5); sc2.position.copy(p0); sc.add(sc2); setTimeout(() => sc.remove(sc2), 250); } upd(); };
+    const onTap = (e) => { if (done || e.target.closest && e.target.closest('button')) return; const r = st.r.domElement.getBoundingClientRect(); let best = null, bd = 64;
+      items.forEach(it => { if (it.dead || it.t < .15) return; it.o.getWorldPosition(v); v.project(st.cam); const sx = r.left + (v.x + 1) / 2 * r.width, sy = r.top + (1 - v.y) / 2 * r.height, d = Math.hypot(sx - e.clientX, sy - e.clientY); if (d < bd) { bd = d; best = it; } });
+      if (best) snip(best); else C.tone(300, 0, .05, 'sine', .03); };
+    addEventListener('pointerdown', onTap, true); const ck = F.clock(22); await C.countdown(); let nx = 0;
+    await F.runLoop(st, (t, dt) => { ck.set(t); nx -= dt; if (nx <= 0) { spawn(t); nx = rnd(.6, .95) - Math.min(.25, t * .012); }
+      items.forEach(it => { if (it.dead) return; it.t += dt; const g = Math.min(1, it.t / .35); it.o.scale.setScalar((it.flower ? .45 : 1) * (g < 1 ? g : 1 + (it.t / it.life) * .6)); if (!it.flower) it.o.rotation.z = Math.sin(it.t * 8) * .15;
+        if (it.t > it.life) { it.dead = true; sc.remove(it.o); if (!it.flower) { missed++; C.tone(200, 0, .1, 'sine', .04); } } });
+      for (let k = items.length - 1; k >= 0; k--) if (items[k].dead) items.splice(k, 1);
+      if (bot(S0) && Math.random() < dt * 1.1) { const it = items.find(i => !i.dead && i.t > .3 && (!i.flower || Math.random() < .05)); if (it) snip(it); } return t > 22; });
+    done = true; removeEventListener('pointerdown', onTap, true); ck.rm(); items.forEach(it => sc.remove(it.o)); tg.rm(); return finish(C, mon, (cut - oops * 1.5) / 18, `¡Cortaste ${cut} brotes${oops ? ` (y ${oops} flor${oops === 1 ? '' : 'es'} 😅)` : ''}!`); } };
+
+// ================= 8) Pincel Maestro — caligrafía shodō =================
+const KJ = [['一', 'ichi', 'uno', [[[.14, .5], [.86, .5]]]], ['十', 'jū', 'diez', [[[.14, .45], [.86, .45]], [[.5, .12], [.5, .9]]]], ['人', 'hito', 'persona', [[[.52, .12], [.46, .48], [.14, .88]], [[.48, .46], [.86, .88]]]],
+  ['川', 'kawa', 'río', [[[.27, .18], [.25, .55], [.13, .86]], [[.5, .26], [.5, .74]], [[.78, .14], [.8, .9]]]], ['山', 'yama', 'montaña', [[[.5, .1], [.5, .82]], [[.18, .36], [.18, .82], [.82, .82]], [[.82, .36], [.82, .82]]]]];
+const samp = (pl, st = .02) => { const o = []; for (let i = 0; i < pl.length - 1; i++) { const [a, b] = [pl[i], pl[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / st)); for (let k = 0; k <= n; k++) o.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } return o; };
+SOLO.shodo = { n: 'Pincel Maestro', e: '🖌️', d: 'Esto es <b>shodō</b>, la caligrafía japonesa. Con el dedo, <b>pinta encima de la guía gris</b> cada trazo, empezando en el punto rojo. Mientras más parejo, más tinta dorada. ¡Son 5 kanji fáciles y aprendes qué significan!', how: () => '✍️ Pinta sobre la guía',
+  run: async (S0) => { const { sc, mon, C, F, TH, st } = await scene(S0, ['#f4ead2', '#faf3e4', '#fffaf2'], 0xd9cb8e, false); dojo(sc); table(sc, 2.4, 1.2, 0, .3);
+    mon.position.set(-1.9, 0, 1); mon.rotation.y = Math.PI * .8; st.look(new TH.Vector3(0, 1.2, 0), 5, 2); st.camP.copy(st.camT);
+    const wrap = div('fzp-paper', ''); wrap.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-40%);z-index:6;background:#fffdf5;border-radius:10px;box-shadow:0 10px 30px #0004;border:8px solid #6b4423;touch-action:none';
+    const S = Math.round(Math.min(innerWidth * .82, innerHeight * .58, 460)), cv = document.createElement('canvas'), dpr = Math.min(2, devicePixelRatio || 1); cv.width = cv.height = S * dpr; cv.style.cssText = `width:${S}px;height:${S}px;display:block;touch-action:none`; wrap.appendChild(cv); const g = cv.getContext('2d'); g.scale(dpr, dpr);
+    const cap = document.createElement('div'); cap.style.cssText = 'position:absolute;left:0;right:0;bottom:-46px;text-align:center;font:800 28px "Baloo 2",system-ui;color:#5a2a12;text-shadow:0 2px 0 #fff'; wrap.appendChild(cap);
+    let pts = null, drawing = false, res = null; const down = (e) => { if (res) return; drawing = true; pts = []; mv(e); }, mv = (e) => { if (!drawing) return; const r = cv.getBoundingClientRect(); pts.push([(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]); ink(); }, up = () => { if (!drawing) return; drawing = false; if (pts.length > 2) res = pts; };
+    cv.addEventListener('pointerdown', e => { cv.setPointerCapture && cv.setPointerCapture(e.pointerId); down(e); }); cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    let done = [], guide = null, startPt = null, num = 0;
+    const paint = () => { g.clearRect(0, 0, S, S); g.strokeStyle = '#e8d9b8'; g.lineWidth = 1; g.strokeRect(S * .05, S * .05, S * .9, S * .9); g.beginPath(); g.moveTo(S / 2, S * .05); g.lineTo(S / 2, S * .95); g.moveTo(S * .05, S / 2); g.lineTo(S * .95, S / 2); g.setLineDash([6, 6]); g.stroke(); g.setLineDash([]);
+      g.lineCap = g.lineJoin = 'round'; done.forEach(([pl, q]) => { g.strokeStyle = q > .7 ? '#b8860b' : '#1a1a1a'; g.lineWidth = S * .075; g.beginPath(); pl.forEach(([x, y], i) => i ? g.lineTo(x * S, y * S) : g.moveTo(x * S, y * S)); g.stroke(); });
+      if (guide) { g.strokeStyle = '#cfcfcf'; g.lineWidth = S * .09; g.beginPath(); guide.forEach(([x, y], i) => i ? g.lineTo(x * S, y * S) : g.moveTo(x * S, y * S)); g.stroke(); g.fillStyle = '#e0262e'; g.beginPath(); g.arc(guide[0][0] * S, guide[0][1] * S, S * .04, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = `800 ${Math.round(S * .045)}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(num), guide[0][0] * S, guide[0][1] * S + 1); } };
+    const ink = () => { paint(); if (!pts || !pts.length) return; g.strokeStyle = '#1a1a1a'; g.lineWidth = S * .07; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x * S, y * S) : g.moveTo(x * S, y * S)); g.stroke(); };
+    const grade = (pl, user) => { const gs = samp(pl), us = samp(user, .015); const cov = gs.filter(a => us.some(b => Math.hypot(a[0] - b[0], a[1] - b[1]) < .06)).length / gs.length; const off = us.filter(b => !gs.some(a => Math.hypot(a[0] - b[0], a[1] - b[1]) < .075)).length / us.length; return Math.max(0, cov * (1 - off)); };
+    const qs = []; const tg = F.tags(st, [mon], 'sm'); tg.set(0, '🖌️ 0/5'); tg.place(); const ck = F.clock(60); await C.countdown(); const T0 = performance.now(); let timeUp = false; const tick = setInterval(() => { const tt = (performance.now() - T0) / 1000; ck.set(tt); if (tt > 60) timeUp = true; }, 200);
+    for (let k = 0; k < KJ.length && !timeUp; k++) { const [ch, rd, mean, strokes] = KJ[k]; done = []; cap.innerHTML = `${ch} · <span style="color:#c8202a">${rd}</span>`; let sum = 0;
+      for (let j = 0; j < strokes.length && !timeUp; j++) { guide = strokes[j]; num = j + 1; pts = null; res = null; paint();
+        if (bot(S0)) { await sleep(rnd(400, 900)); const sp = samp(guide, .03), nz = rnd(.01, .03), ox = rnd(-.06, .06), oy = rnd(-.06, .06); pts = []; for (const [x, y] of sp) { pts.push([x + ox + rnd(-nz, nz), y + oy + rnd(-nz, nz)]); ink(); await sleep(25); } res = pts; }
+        await F.runLoop(st, () => res || timeUp); if (!res) break; const q = grade(guide, res); sum += q; done.push([res, q]); guide = null; paint(); C.tone(q > .7 ? 880 : 520, 0, .15, 'sine', .07); if (q > .7) st.burst(mon.position.clone().setY(1.8), ['#ffd45a', '#fff'], 8, { spd: 2 }); }
+      const q = sum / strokes.length; qs.push(q); tg.set(0, `🖌️ ${qs.length}/5`); tg.place(); cap.innerHTML = `${ch} = <b>${mean}</b> ${q > .75 ? '⭐⭐⭐' : q > .5 ? '⭐⭐' : '⭐'}`; if (K.speak) try { K.speak(rd, 'ja'); } catch (e) { } act(mon, q > .5 ? 'cheer' : 'wave', 1.2); if (q > .5) C.sfx.coin(2); await sleep(1300); }
+    clearInterval(tick); ck.rm(); wrap.remove(); tg.rm(); const avg = qs.reduce((a, b) => a + b, 0) / KJ.length; return finish(C, mon, (avg - .35) / .5, `¡Pintaste ${qs.length} kanji!`); } };
+
+// ================= 9) Té sin Derramar — equilibrio =================
+SOLO.bandeja = { n: 'Té sin Derramar', e: '🍵', d: 'Lleva el té al jardín con la bandeja <b>en la cabeza</b>, ¡como un maestro! La bandeja se ladea sola y el viento 🍃 la empuja. <b>Mantén apretado ◀ o ▶</b> para enderezarla y que la burbuja quede en lo verde. Si se ladea mucho, se derrama el té.', how: () => '✋ Mantén ◀ ▶ para equilibrar',
+  run: async (S0) => { const { sc, mon, C, F, TH, st } = await scene(S0, ['#cfeaff', '#e9f6ff', '#fffaf0'], 0x7fb069, false); const PT = G.FZ_PARTS;
+    const LEN = 34; for (let k = 0; k < 30; k++) { const s2 = mesh(new TH.CylinderGeometry(rnd(.35, .45), .45, .12, 9), Mt(0xb8b0a0, { flatShading: true })); s2.position.set(Math.sin(k * .5) * .3, .06, -k * 1.2); sc.add(s2); }
+    for (let z = 2; z > -LEN - 6; z -= 3.2) [-1, 1].forEach(sx => { const o = Math.random() < .35 ? PT.lanternStone(1) : Math.random() < .5 ? PT.pine(rnd(1, 1.4)) : PT.tree(true, rnd(1, 1.3)); o.position.set(sx * rnd(2.4, 3.6), 0, z + rnd(-1, 1)); sc.add(o); });
+    const pond = mesh(new TH.CircleGeometry(2.2, 24), Mt(0x6fc3ff, { roughness: .1 })); pond.rotation.x = -Math.PI / 2; pond.position.set(-4.5, .03, -12); sc.add(pond); const house = PT.hall(4, 3); house.position.set(0, 0, -LEN - 4); sc.add(house);
+    const tray = new TH.Group(); const plate = mesh(new TH.CylinderGeometry(.55, .5, .06, 24), Mt(0xc8202a, { roughness: .3 })); tray.add(plate); const cup = mesh(new TH.CylinderGeometry(.14, .1, .2, 14), Mt(0xffffff)); cup.position.set(-.15, .13, 0); tray.add(cup);
+    const tea = mesh(new TH.CircleGeometry(.12, 14), Mt(0x7cb342)); tea.rotation.x = -Math.PI / 2; tea.position.set(-.15, .22, 0); tray.add(tea); [0, 1].forEach(k => { const d = mesh(new TH.SphereGeometry(.07, 8, 6), Mt([0xffb3c8, 0xffffff][k])); d.position.set(.2 + k * .14, .1, .05); tray.add(d); }); sc.add(tray);
+    const lvl = div('fzp-meter', '<em></em><i></i><b></b>'), zone = lvl.querySelector('i'), bub = lvl.querySelector('b'); zone.style.cssText = 'left:30%;width:40%'; bub.style.cssText += ';width:22px;margin-left:-11px;border-radius:50%;background:#3d8bff';
+    const hold = [0, 0]; const pad = buttons(['◀', '▶'], () => {}); pad.box.style.justifyContent = 'space-between'; pad.btns.forEach((b, k) => { b.style.minWidth = '110px'; const on = (v) => (e) => { e.preventDefault(); hold[k] = v; }; b.addEventListener('pointerdown', on(1)); b.addEventListener('pointerup', on(0)); b.addEventListener('pointerleave', on(0)); b.addEventListener('pointercancel', on(0)); });
+    const kd = (e) => { if (e.key === 'ArrowLeft') hold[0] = e.type === 'keydown' ? 1 : 0; if (e.key === 'ArrowRight') hold[1] = e.type === 'keydown' ? 1 : 0; }; addEventListener('keydown', kd); addEventListener('keyup', kd);
+    let a = 0, z = 1, teaL = 100, gust = 0, gT = 3, gDir = 1, warn = null, bt = 0; mon.position.set(0, 0, z); mon.rotation.y = Math.PI; const tg = F.tags(st, [mon], 'sm');
+    const OK = .3, LIM = .55; await C.countdown(); const ck = F.clock(25);
+    await F.runLoop(st, (t, dt) => { ck.set(t); z -= dt * 1.35; mon.position.set(Math.sin(-z / 1.2 * .5) * .3, 0, z);
+      gT -= dt; if (gT < 1.1 && !warn) { gDir = Math.random() < .5 ? -1 : 1; warn = C.emojiSprite('🍃', .8); sc.add(warn); } if (warn) warn.position.set(mon.position.x + gDir * -2.2 + Math.sin(t * 8) * .1, 1.9, z); if (gT < 0) { gust = gDir * (1 + Math.min(.6, t * .02)); gT = rnd(3.2, 4.6); if (warn) { sc.remove(warn); warn = null; } } gust *= Math.pow(.25, dt);
+      const drift = .32 * Math.sin(t * .9) + .22 * Math.sin(t * 2.3 + 1) + gust, inp = hold[1] - hold[0];
+      if (bot(S0)) { bt -= dt; if (bt <= 0) { bt = rnd(.25, .5); const e2 = a + drift * .15; hold[0] = e2 > .2 ? 1 : 0; hold[1] = e2 < -.2 ? 1 : 0; if (Math.random() < .3) { hold[0] = hold[1] = 0; } } }
+      a += (drift + inp * .95) * dt; a = Math.max(-.75, Math.min(.75, a));
+      if (Math.abs(a) > LIM) { teaL = Math.max(0, teaL - dt * 22); if (Math.random() < dt * 20) st.burst(tray.position.clone().add(new TH.Vector3(Math.sign(a) * .5, 0, 0)), ['#7cb342', '#c5e1a5'], 3, { spd: 2, size: .2 }); if (Math.random() < dt * 4) C.tone(260, 0, .06, 'sine', .04); }
+      tray.position.set(mon.position.x, 1.55, z); tray.rotation.z = -a; tea.scale.setScalar(Math.max(.15, teaL / 100)); bub.style.left = (50 + a / .75 * 50) + '%'; zone.style.background = Math.abs(a) > LIM ? '#ffb3b3' : '#8ee39f';
+      mon.rotation.z = -a * .15; tg.set(0, `🍵 ${Math.round(teaL)}%`); tg.place(); st.look(new TH.Vector3(mon.position.x * .5, 1.1, z - 2.2), 6.2, 3.6); st.camP.lerp(st.camT, .2); return t > 25; });
+    ck.rm(); pad.off(); lvl.remove(); removeEventListener('keydown', kd); removeEventListener('keyup', kd); if (warn) sc.remove(warn); tg.rm(); act(mon, 'cheer', 1.5);
+    return finish(C, mon, (teaL - 25) / 65, `¡Llegaste con ${Math.round(teaL)}% del té!`); } };
 
 // nombres cortos con chiste (el registro de fiesta-minis3 pone los suyos con setTimeout; estos ya vienen con nombre final)
 })();

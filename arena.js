@@ -5,7 +5,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const app = () => $('#app');
 const TY = A.TYPES;
 const tyBadge = (t) => t === 'neutro' ? `<span class="ar-ty" style="--c:#d9a400">✦ Secreta</span>` : `<span class="ar-ty" style="--c:${TY[t].c}">${TY[t].e} ${TY[t].n}</span>`;
-const stars = (f) => f === 5 ? '<span class="ar-leg">LEGENDARIO</span>' : '★'.repeat(f + 1) + '<span style="opacity:.25">' + '★'.repeat(4 - f) + '</span>';
+const stars = (f) => (f = Math.max(0, Math.min(5, f | 0)), f === 5) ? '<span class="ar-leg">LEGENDARIO</span>' : '★'.repeat(f + 1) + '<span style="opacity:.25">' + '★'.repeat(4 - f) + '</span>';
 const nameOf = (c) => c.nick || A.sp(c.sp).forms[c.f];
 const imgTag = (c, cls = '') => { const src = A.img(c); return `<div class="ar-pic ${c.f === 5 ? 'leg' : ''} ${cls}" style="--c:${TY[A.sp(c.sp).t].c}"><img src="${src}" alt="" loading="lazy">${c.f === 5 ? `<i class="shine" style="-webkit-mask-image:url(${src});mask-image:url(${src})"></i>` : ''}</div>`; };
 const SPECIAL = { exam: 's_exam', talk: 's_talk', ach: 's_ach' };
@@ -94,7 +94,10 @@ A.st = (P) => {
   if (P.id === 'mario' && !((a.rs || 0) >= 1)) { for (const k of Object.keys(a)) delete a[k]; a.rs = 1; a.base = A.prac(P); P.ess = 0; if (K.save) setTimeout(() => K.save(P.id), 0); }
   if (a.base === undefined) a.base = 0;
   a.coll = a.coll || {}; a.team = a.team || []; a.wins = a.wins || 0; a.beaten = a.beaten || {}; a.n = a.n || 0; a.fought = a.fought || {}; a.badges = a.badges || {}; a.dojo = a.dojo || { days: {}, spent: 0 }; a.seen = a.seen || {};
-  for (const u in a.coll) if (a.coll[u] && !a.coll[u].gid) a.coll[u].gid = u;
+  for (const u in a.coll) { const c = a.coll[u]; if (!c || typeof c !== 'object') { delete a.coll[u]; continue; } if (!A.sp(c.sp)) continue; if (!c.gid) c.gid = u;
+    // reparar datos fuera de rango (p. ej. forma 6 por tocar varias veces «¡Puede evolucionar!»)
+    c.f = Math.max(0, Math.min(5, Math.floor(+c.f || 0))); c.lv = Math.max(1, Math.min(60, Math.floor(+c.lv || 1))); c.evo = Math.max(0, Math.floor(+c.evo || 0)); c.xp = Math.max(0, +c.xp || 0); c.ranks = c.ranks || {}; }
+  a.team = a.team.filter((u, i, t) => a.coll[u] && t.indexOf(u) === i).slice(0, 5); if (!a.team.length) { const f = Object.keys(a.coll)[0]; if (f) a.team.push(f); }
   return a;
 };
 const give = (P, sp, lv = 5) => { const a = A.st(P); const uid = 'c' + (++a.n) + Math.random().toString(36).slice(2, 5); a.coll[uid] = { sp, f: 0, lv, xp: 0, evo: 0, secret: null, ranks: {}, got: K.today(), gid: uid }; if (a.team.length < 5) a.team.push(uid); return uid; };
@@ -305,7 +308,7 @@ const card = (u, c) => `<button class="ar-card" data-uid="${u}" style="--c:${TY[
 // atajos: tocar el aviso lleva directo a evolucionar o a dar goshuin
 document.addEventListener('click', (e) => { const j = e.target.closest && e.target.closest('[data-jump]'); if (!j) return; const b = j.closest('[data-uid]'); if (!b) return; e.stopPropagation(); e.preventDefault();
   const P = K.cur(), uid = b.dataset.uid; if (!P || !A.st(P).coll[uid]) return; document.querySelectorAll('.ar-ov').forEach(o => o.remove());
-  if (j.dataset.jump === 'evo') evolve(P, uid); else if (freeStamps(P).length) offer(P, uid); else K.goGoshuin(); }, true);
+  if (j.dataset.jump === 'evo') { const c = A.st(P).coll[uid]; if (c.f < 5 && c.lv >= A.CAPS[c.f] && c.evo >= A.COST[c.f]) evolve(P, uid); else creature(P, uid); } else if (freeStamps(P).length) offer(P, uid); else K.goGoshuin(); }, true);
 const back = (P) => K.renderArena(P, ctx);
 const overlay = (html, cls = '') => { const ov = document.createElement('div'); ov.className = 'ar-ov ' + cls; ov.innerHTML = html; document.body.appendChild(ov); return ov; };
 
@@ -420,7 +423,7 @@ const creature = (P, uid) => {
   const gg = $('#gget', ov); if (gg) gg.onclick = () => K.goGoshuin();
   const evo = $('#evo', ov); if (evo) evo.onclick = () => { ov.remove(); evolve(P, uid); };
   const gb = $('#gold', ov); if (gb) gb.onclick = () => { const q = overlay(`<div class="modal center"><div class="ar-gst">金</div><h3>¿Usar tu goshuin dorado?</h3><p>${esc(nameOf(c))} evolucionará <b>ahora mismo</b> a su forma siguiente, sin importar su nivel. Los goshuin que ya le diste se guardan.</p><div class="grid2"><button class="btn ghost" id="n">Todavía no</button><button class="btn" id="y">🥇 ¡Sí, evoluciona!</button></div></div>`);
-    $('#n', q).onclick = () => q.remove(); $('#y', q).onclick = () => { const o = freeStamps(P).find(o => o.s.kind === 'gold'); if (!o) return; q.remove(); ov.remove(); o.s.used = uid; const keep = c.evo || 0; evolve(P, uid); c.evo = Math.min(keep, A.COST[c.f] || 0); K.save(P.id); }; };
+    $('#n', q).onclick = () => q.remove(); $('#y', q).onclick = () => { const o = freeStamps(P).find(o => o.s.kind === 'gold'); if (!o) return; q.remove(); ov.remove(); o.s.used = uid; if (c.f >= 5 || Date.now() - evolving < 8000) return; const keep = c.evo || 0; evolve(P, uid, true); c.evo = Math.min(keep, A.COST[c.f] || 0); K.save(P.id); }; };
   const djb = $('#dj', ov); if (djb) djb.onclick = () => { if (A.dojoPts(P).left < A.DOJO_COST) return; c.dojo = A.DOJO[s.t].id; a.dojo.spent = (a.dojo.spent || 0) + A.DOJO_COST; K.save(P.id); sfx.levelup(); K.toast(`¡${nameOf(c)} aprendió ${A.DOJO[s.t].n}!`); reopen(); };
   $$('[data-rank]', ov).forEach(b => b.onclick = () => { const id = b.dataset.rank, r = (c.ranks || {})[id] || 0, rc = A.RANK_COST[r]; if (A.dojoPts(P).left < rc) return; c.ranks = c.ranks || {}; c.ranks[id] = r + 1; a.dojo.spent = (a.dojo.spent || 0) + rc; K.save(P.id); sfx.levelup(); K.toast(`¡${A.MOVES[id].n} sube a rango ${A.RANKS[r + 1]}!`); reopen(); });
   $$('[data-secret]', ov).forEach(b => b.onclick = () => { const k = b.dataset.secret; const o = freeStamps(P).find(o => o.s.kind === k); if (!o) return; o.s.used = uid; c.secret = SPECIAL[k]; K.save(P.id); sfx.stamp(); K.toast(`¡${nameOf(c)} aprendió ${A.MOVES[c.secret].n}!`); reopen(); });
@@ -445,8 +448,12 @@ const offer = (P, uid) => {
 };
 
 // ---------- animación de evolución ----------
-const evolve = async (P, uid) => {
-  const a = A.st(P), c = a.coll[uid], s = A.sp(c.sp), from = { ...c };
+let evolving = 0; // evita evolucionar dos veces mientras corre la animación
+const evolve = async (P, uid, gold = false) => {
+  if (Date.now() - evolving < 8000) return;
+  const a = A.st(P), c = a.coll[uid]; if (!c || c.f >= 5 || (!gold && (c.lv < A.CAPS[c.f] || c.evo < A.COST[c.f]))) return c ? creature(P, uid) : back(P);
+  evolving = Date.now();
+  const s = A.sp(c.sp), from = { ...c };
   c.f++; c.evo = 0; c.xp = 0; a.dex = dexOf(P); K.save(P.id);
   const leg = c.f === 5;
   const ov = overlay(`<div class="ar-evoA ${leg ? 'leg' : ''}" style="--c:${TY[s.t].c}"><div class="raysW"><div class="rays"></div></div><div class="ar-evoS">${imgTag(from, 'big a')}${imgTag(c, 'big b')}</div><h2 id="et">¿Qué está pasando?</h2><p id="ep" class="muted"></p><button class="btn" id="ok" style="visibility:hidden">¡Increíble!</button></div>`, 'dark');
@@ -458,7 +465,7 @@ const evolve = async (P, uid) => {
   $('#et', ov).innerHTML = leg ? `¡${esc(c.nick || s.forms[from.f])} alcanzó su forma <span class="ar-leg">LEGENDARIA</span>!` : `¡${esc(c.nick || s.forms[from.f])} evolucionó en ${esc(s.forms[c.f])}!`;
   const nm = A.POOLS[s.t][[2, 3, 4, 5, 5][from.f]];
   $('#ep', ov).textContent = from.f < 3 ? `Aprendió ${nm.n}. Ahora puede subir hasta el nivel ${A.CAPS[c.f]}.` : `Ahora puede subir hasta el nivel ${A.CAPS[c.f]}.`;
-  $('#ok', ov).style.visibility = 'visible'; $('#ok', ov).onclick = () => { ov.remove(); creature(P, uid); };
+  $('#ok', ov).style.visibility = 'visible'; $('#ok', ov).onclick = () => { evolving = 0; ov.remove(); creature(P, uid); };
 };
 
 // ---------- rivales ----------
