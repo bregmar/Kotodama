@@ -735,6 +735,7 @@ const setStatus = (O, m, st) => {
 const doMove = async (si, id) => {
   const S = B.sides[si], O = B.sides[1 - si], me = act(S), op = act(O), mv = A.MOVES[id];
   if (mv.ki > S.ki) return; S.ki -= mv.ki; hud();
+  if (SC) SC._mv = id; // arena-poderes.js: efecto y animación propios también en curas, mejoras y bajadas
   if (me.st === 'aturdido') { msg(`💫 ${esc(me.name)} está aturdido y pierde el turno`); me.st = null; await sleep(1000); hud(); return; }
   if (me.st === 'paralizado' && RR(S) < .25) { msg(`⚡ ${esc(me.name)} está paralizado y no puede moverse`); await sleep(1000); return; }
   const tier = tierOf(mv), rk = A.rankPow(((me.c.ranks || {})[id]) || 0);
