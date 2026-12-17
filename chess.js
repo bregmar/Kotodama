@@ -336,6 +336,8 @@
     // anfitrión en vivo: guarda la partida cada 2 s por si cierra la app (al volver abre la misma sala)
     if (cfg.mode === 'live' && cfg.room) { const me0 = S; S.sv = setInterval(() => { if (S !== me0 || S.dead) return clearInterval(me0.sv); if (S.over || S.mode !== 'live') { K.live.dropHost('ch'); return; }
       K.live.saveHost('ch', { code: S.code, me: S.me, wire: S.cfg.wire, moves: S.hist.map(h => h.u), clk: S.clk && { t: S.clk.t.slice(), run: S.clk.run, pend: S.clk.pend, inc: S.clk.inc, paused: true } }); }, 2000); }
+    // partida en este aparato o contra la compu: autoguardado cada 2 s si cambió algo (guardado.js)
+    if (cfg.mode !== 'live' && K.partidas) { const me0 = S; let sig = ''; S.sv = setInterval(() => { if (S !== me0 || S.dead) return clearInterval(me0.sv); const k = S.hist.length + ':' + !!S.over + ':' + (S.clk ? Math.round(S.clk.t[0] / 5000) + ',' + Math.round(S.clk.t[1] / 5000) : ''); if (k === sig) return; sig = k; K.partidas.auto('ch', S); }, 2000); }
     S.view = cfg.mode === 'live' ? cfg.me : (S.white.kind === 'bot' && S.black.kind === 'human') ? 'b' : 'w';
     S.clk = cfg.clock ? { t: [cfg.clock[0] * 60000, cfg.clock[0] * 60000], inc: cfg.clock[1], run: null, pend: false, paused: false, last: performance.now() } : null;
     document.querySelectorAll('.ar-ov').forEach(o => o.remove()); document.body.classList.add('pz-on');
@@ -504,4 +506,10 @@
     return h + '</svg>';
   };
   G.chess = { E, LEVELS, start, think }; G._chS = () => S;
+  // autoguardado y 5 partidas guardadas (guardado.js)
+  K.partidas && K.partidas.reg('ch', { n: 'Ajedrez', ico: 'chess', ov: 'chov', menu: 'chessMenu', cur: () => S, skip: (s) => s.mode === 'live', over: (s) => !!s.over,
+    snap: (s) => ({ cfg: { mode: s.cfg.mode, white: s.cfg.white, black: s.cfg.black, clock: s.cfg.clock || null, fen: s.cfg.fen }, moves: s.hist.map(h => h.u), clk: s.clk && { t: s.clk.t.slice(), run: s.clk.run, pend: s.clk.pend, inc: s.clk.inc, paused: true } }),
+    meta: (s) => ({ t: s.mode === 'cpu' ? 'Ajedrez contra la compu' : 'Ajedrez en este aparato', sub: `Jugada ${Math.floor(s.hist.length / 2) + 1} · mueven ${s.st.w ? 'blancas' : 'negras'}`, fen: E.toFEN(s.st),
+      pl: [{ n: s.white.name, c: '#f3ead6' }, { n: s.black.name, c: '#222' }] }),
+    open: (d, P) => { start(Object.assign({ P }, d.cfg)); if (!S) return; syncTo(d.moves || [], d.clk); } });
 })();

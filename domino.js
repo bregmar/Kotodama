@@ -224,9 +224,9 @@
   });
   const run = async () => { if (S.busy) return; const me = S; S.busy = true;
     while (S === me && S.q.length && !S.dead) { const a = S.q.shift(); if (a.t === 'deal' && S.waitDeal) { S.waitDeal(); S.waitDeal = null; } clearTimeout(S.autoNext); const evs = step(S.st, a); await animate(evs); }
-    if (S !== me) return; S.busy = false; if (!S.dead) prompt(); };
+    if (S !== me) return; S.busy = false; hostSave(); if (!S.dead) prompt(); };
   // en vivo la nueva mano llega mientras el resumen sigue en pantalla (la cola espera ese resumen): se cierra aquí
-  const hostSave = () => { if (S && S.host && S.mode === 'live') K.live.saveHost('dm', { code: S.code, st: S.st, q: S.q, theme: S.theme }); };
+  const hostSave = () => { if (!S) return; if (S.host && S.mode === 'live') K.live.saveHost('dm', { code: S.code, st: S.st, q: S.q, theme: S.theme }); else if (S.mode !== 'live' && K.partidas) K.partidas.auto('dm', S); };
   const push = (a) => { S.q.push(a); hostSave(); if (a.t === 'deal' && S.waitDeal) { const w = S.waitDeal; S.waitDeal = null; w(); } run(); };
   const boss = () => S.mode === 'local' || S.host;
   const act = (a) => { if (S.mode === 'local') return push(a); if (S.host) { S.peers.forEach(p => p.send({ t: 'do', a })); push(a); } else S.link.send({ t: 'want', a }); };
@@ -351,7 +351,7 @@
       ov.querySelectorAll('[data-tg]').forEach(b => b.classList.toggle('on', +b.dataset.tg === target)); };
     ov.querySelectorAll('[data-tg]').forEach(b => b.onclick = () => { target = +b.dataset.tg; draw(); });
     $('#bk', ov).onclick = () => { ov.remove(); G.dominoMenu(P); };
-    $('#go', ov).onclick = () => { let bi = 0; const seats = seat.filter(Boolean).map(v => v === 'bot' ? { name: BOTN[bi++], kind: 'bot' } : me(K.state.profiles[v])); ov.remove(); open({ mode: 'local', st: newGame(seats, team, target, learn) }); };
+    $('#go', ov).onclick = () => { let bi = 0; const seats = seat.filter(Boolean).map(v => v === 'bot' ? { name: BOTN[bi++], kind: 'bot' } : me(K.state.profiles[v])); ov.remove(); open({ mode: 'local', P, st: newGame(seats, team, target, learn) }); };
     draw();
   };
   // el anfitrión cerró la app: abre la misma mesa con la partida guardada; los demás vuelven solos
@@ -402,4 +402,10 @@
   };
   G.dm = { moves, step, newGame, deal, bot: botPick, snake, ALL, pips };
   G._dmS = () => S; G._dmOpen = (s) => open(s);
+  // autoguardado y 5 partidas guardadas (guardado.js)
+  K.partidas && K.partidas.reg('dm', { n: 'Dominó', ico: 'domino', ov: 'dmov', menu: 'dominoMenu', cur: () => S, skip: (s) => s.mode === 'live', over: (s) => s.st.ph === 'over',
+    snap: (s) => ({ st: s.st, q: s.q, theme: s.theme }),
+    meta: (s) => { const st = s.st; return { t: st.team ? 'Dominó por parejas' : 'Dominó', sub: `Mano ${st.hand || 1} · a ${st.target} puntos`,
+      pl: st.team ? [0, 1].map(k => ({ n: st.seats.filter((x, i) => i % 2 === k).map(x => x.name).join(' y '), c: SC[k], s: st.score[k] })) : st.seats.map((x, i) => ({ n: x.name, c: SC[i], s: st.score[i] })) }; },
+    open: (d, P) => { open({ mode: 'local', P, st: d.st, theme: d.theme }); (d.q || []).forEach(a => push(a)); } });
 })();
