@@ -77,7 +77,8 @@ MINI.zabuton = { n: '¡Al Cojín!', e: '🎶', d: 'Sillas musicales al estilo ja
           const c = cu.find(c => c.by < 0 && Math.hypot(c.x - p.x, c.z - p.z) < .45); if (c) { c.by = i; p.seat = cu.indexOf(c); p.x = c.x; p.z = c.z; C.sfx.coin(1); act(p.mon, 'jump', .6); tags.set(i, '😌'); tags.place(); }
           p.mon.position.set(p.x, p.seat >= 0 ? .14 : 0, p.z); });
         // empujoncitos entre los que corren
-        for (const a of alive) for (const b of alive) { if (a >= b) continue; const A = P[a], B = P[b]; if (A.seat >= 0 && B.seat >= 0) continue; const dx = B.x - A.x, dz = B.z - A.z, d = Math.hypot(dx, dz); if (d > 0 && d < .6) { const push = (.6 - d) / 2; if (A.seat < 0) { A.x -= dx / d * push; A.z -= dz / d * push; } if (B.seat < 0) { B.x += dx / d * push; B.z += dz / d * push; } } }
+        // no se atraviesan: los sentados no se mueven y quien corre se desliza a su lado (radio chico junto a los cojines para que quepa en el de al lado)
+        C.sep(alive.map(k => ({ o: P[k].mon, fixed: P[k].seat >= 0, r: P[k].seat >= 0 ? .22 : .4 })), { R: R + .4 }); alive.forEach(k => { if (P[k].seat < 0) { P[k].x = P[k].mon.position.x; P[k].z = P[k].mon.position.z; } });
         return cu.every(c => c.by >= 0) || t > dur + 12; });
       const loser = alive.filter(i => P[i].seat < 0); const lo = loser.length ? loser[0] : alive[ri(alive.length)]; P[lo].alive = false; P[lo].out = ++outN; act(P[lo].mon, 'fall', 1.4); C.sfx.lose(); tags.set(lo, '💨 ¡Sin cojín!'); tags.place();
       await C.banner(`💨 ¡${C.esc(S0.pl[lo].name)} se quedó sin cojín!`, 1300, 'bad'); const pm = P[lo].mon, p0 = pm.position.clone(); await st.tween(500, k => { pm.position.set(p0.x * (1 + k * .9), 0, p0.z + k * 1.5); }); pm.visible = false; tags.set(lo, '');
