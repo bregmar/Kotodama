@@ -448,9 +448,10 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
   S.st.look(o0.position.clone().add(new TH.Vector3(0, 2, 0)), 7.2, 1.3); faceTo(o0, S.st.camT.x, S.st.camT.z, 350); o0.userData.gaze = 1; o0.userData.lean = .1; { const c0 = S.st.camP.clone(); S.st.tween(650, (k) => S.st.camP.lerpVectors(c0, S.st.camT, k)); } // la cámara llega rápido y suave, así el dado no se sale de la pantalla al golpearlo
   for (let d = 0; d < nd; d++) { const die = new TH.Mesh(roundBox(1.2), [1, 6, 2, 5, 3, 4].map(n => new TH.MeshStandardMaterial({ map: dieTex(n, dcol), roughness: .32, metalness: .02 }))); die.castShadow = true; S.st.s.add(die); dice.push(die);
     const halo = new TH.Sprite(new TH.SpriteMaterial({ map: S.st.glow, color: dcol, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); halo.scale.setScalar(3.4); halo.material.opacity = .55; S.st.s.add(halo); die.userData.halo = halo; }
-  let spin = true; const f = (t, dt) => { dice.forEach((die, d) => { if (!die.parent) return; const px = p.obj.position.x + (d - (nd - 1) / 2) * 1.4, py = p.obj.position.y + 3.6, pz = p.obj.position.z, hl = die.userData.halo;
+  const bx = o0.position.x, by = o0.position.y, bz = o0.position.z; // el dado se queda fijo en el aire: no sigue al personaje cuando brinca (Mario: parecía que el dado también saltaba)
+  let spin = true; const f = (t, dt) => { dice.forEach((die, d) => { if (!die.parent) return; const px = bx + (d - (nd - 1) / 2) * 1.4, py = by + 3.6, pz = bz, hl = die.userData.halo;
     if (hl) { hl.position.set(px, py, pz - .2); hl.scale.setScalar(3.2 + Math.sin(t * 7 + d) * .35 + (die.userData.n ? 1.2 : 0)); }
-    if (die.userData.n) { die.position.set(px, py + Math.sin(t * 2 + d) * .08, pz); die.quaternion.slerp(dieFace(die, die.userData.n), Math.min(1, dt * 9)); return; } if (!spin) return; die.rotation.x += dt * (9 + d); die.rotation.y += dt * (11 - d); die.position.set(px, py + Math.sin(t * 6 + d) * .12, pz); }); }; S.st.upd.push(f);
+    if (die.userData.n) { die.position.set(px, py + Math.sin(t * 2 + d) * .08, pz); die.quaternion.slerp(dieFace(die, die.userData.n), Math.min(1, dt * 9)); return; } if (die.userData.sq) { die.position.set(px, py, pz); return; } if (!spin) return; die.rotation.x += dt * (9 + d); die.rotation.y += dt * (11 - d); die.position.set(px, py + Math.sin(t * 6 + d) * .12, pz); }); }; S.st.upd.push(f);
   for (let d = 0; d < nd; d++) {
     let face = 1, fs = null, ft = null; if (slow) { fs = emojiSprite('1', 1.2, COLS[i]); S.st.s.add(fs); ft = setInterval(() => { face = face % 6 + 1; fs.material.map = emojiSprite(String(face), 1.2, COLS[i]).material.map; sfx.beep && C0.tone(500 + face * 60, 0, .05, 'sine', .05); }, 700); S.st.upd.push(fsF = () => { if (fs.parent) fs.position.copy(dice[0].position).add(new TH.Vector3(0, 1.1, 0)); }); }
     const stopDrum = slow ? () => {} : J.drum();
@@ -462,9 +463,9 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
     J.voice(i, 'hup'); act(o, 'jump', .9);
     await S.st.tween(190, (k) => { o.position.y = y0 + Math.sin(k * Math.PI / 2) * 2.1; o.scale.set(1.16 - .26 * k, .76 + .39 * k, 1.16 - .26 * k); });
     sfx.hit(); o.userData.hitK = 1; spin = false; J.flash(140); J.shake(.22, 240); J.shock(die.position.clone(), '#ffffff', 3.4, 380); J.stars(die.position.clone(), 9, ['#ffd45a', '#ffffff', COLS[i]]);
-    await S.st.tween(90, (k) => die.scale.set(1 + .45 * k, 1 - .5 * k, 1 + .45 * k)); await S.st.tween(220, (k) => { const e = Math.sin(k * Math.PI * 2.5) * (1 - k); die.scale.set(1 - .3 * e, 1 + .45 * e, 1 - .3 * e); die.position.y += .03 * (1 - k); }); spin = true;
+    // Mario: el dado NO salta: se queda en su lugar, se aplasta con el golpe y regresa a su forma como gelatina
+    die.userData.sq = 1; spin = false; await S.st.tween(80, (k) => die.scale.set(1 + .42 * k, 1 - .48 * k, 1 + .42 * k)); S.st.tween(560, (k) => { const e = Math.cos(k * Math.PI * 3.5) * Math.pow(1 - k, 1.6); die.scale.set(1 + .42 * e, 1 - .48 * e, 1 + .42 * e); }, (k) => k).then(() => { die.scale.setScalar(1); die.userData.sq = 0; }); await sleep(110); spin = true;
     const n = slow ? face : 1 + ri(6); if (slow) { S.st.s.remove(fs); S.st.upd.splice(S.st.upd.indexOf(fsF), 1); } vals.push(n); S.st.burst(die.position.clone(), ['#ffd45a', '#fff', COLS[i]], 26, { spd: 6, size: .5, life: 600 }); die.userData.n = n; J.reveal(n); // el dado se queda mostrando el número que salió
-    S.st.tween(300, (k) => die.scale.setScalar(1 + .35 * eBack(k)));
     await S.st.tween(260, (k) => { o.position.y = y0 + 2.1 * (1 - k * k); o.scale.set(1, 1, 1); }); o.position.set(x0, y0, o.position.z); sfx.land(); J.dust(o.position.clone(), 9); o.userData.hitK = .6;
     o.userData.gaze = 1;
   }
