@@ -256,6 +256,17 @@ const dress = (st, sc, preset, o = {}) => { const TH = T(), P = Object.assign({}
   V.lampLine = (x0, x1, y, z, n = 8, o2 = {}) => { const pts = [], sag = o2.sag ?? .6; for (let k = 0; k <= 24; k++) { const u = k / 24; pts.push(new TH.Vector3(x0 + (x1 - x0) * u, y - Math.sin(u * Math.PI) * sag, z)); }
     const rm = new TH.MeshStandardMaterial({ color: 0x3a2a20, roughness: .9 }); for (let k = 0; k < 24; k++) { const a = pts[k], b = pts[k + 1], L = a.distanceTo(b), c = new TH.Mesh(new TH.CylinderGeometry(.025, .025, L, 4), rm); c.position.copy(a).add(b).multiplyScalar(.5); c.lookAt(b); c.rotateX(Math.PI / 2); sc.add(c); }
     const L = []; for (let k = 0; k < n; k++) { const u = (k + .5) / n; L.push([x0 + (x1 - x0) * u, y - Math.sin(u * Math.PI) * sag - (o2.r || .26) * 1.4, z]); } return V.lamps(L, o2); };
+  // ciudad de noche: edificios con ventanas encendidas y letreros verticales de neón (kanji), para Pachinko
+  V.city = (o2 = {}) => { const KJ = ['夜', '祭', '福', '猫', '光', '星', '花', '夢', '金', '玉', '龍', '桜'], NEON = ['#ff4fa0', '#4fd8ff', '#ffe14a', '#8a5cff', '#3dff9a', '#ff7a3a'];
+    const winT = tex(cv(128, 256, (g, W, H) => { g.fillStyle = '#120a22'; g.fillRect(0, 0, W, H); for (let y = 6; y < H - 6; y += 14) for (let x = 6; x < W - 6; x += 12) { const on = Math.random() < .55; g.fillStyle = on ? pick(['#ffd88a', '#ffe9b8', '#9fd8ff', '#ffb070']) : '#1e1434'; g.globalAlpha = on ? rnd(.6, 1) : 1; g.fillRect(x, y, 7, 9); } g.globalAlpha = 1; }));
+    const out = new TH.Group(); const n = o2.n || 26, z0 = o2.z || -40, span = o2.span || 120;
+    for (let k = 0; k < n; k++) { const w = rnd(5, 10), h = rnd(10, 34), d = rnd(5, 9), x = -span / 2 + (k + rnd(0, .6)) * span / n, z = z0 - rnd(0, 18);
+      const t = winT.clone(); t.needsUpdate = true; t.repeat.set(w / 8, h / 16); t.wrapS = t.wrapT = TH.RepeatWrapping;
+      const b = new TH.Mesh(new TH.BoxGeometry(w, h, d), new TH.MeshStandardMaterial({ color: 0x241a3a, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .9, roughness: .8 })); b.position.set(x, h / 2, z); out.add(b);
+      if (Math.random() < .75) { const c = pick(NEON), txt = [pick(KJ), pick(KJ), pick(KJ)], sh = tex(cv(64, 220, (g, W, H) => { g.fillStyle = '#0a0612'; g.fillRect(0, 0, W, H); g.strokeStyle = c; g.lineWidth = 5; g.shadowColor = c; g.shadowBlur = 14; g.strokeRect(5, 5, W - 10, H - 10); g.fillStyle = '#fff'; g.font = '900 46px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; txt.forEach((q, i) => g.fillText(q, W / 2, 42 + i * 68)); }));
+        const sg = new TH.Mesh(new TH.PlaneGeometry(1.8, 6.2), new TH.MeshBasicMaterial({ map: sh, toneMapped: false })); sg.position.set(x + rnd(-w / 3, w / 3), Math.min(h - 4, rnd(7, 14)), z + d / 2 + .3); out.add(sg);
+        const gl = glowLamp(st, C3(c).getHex(), 7); gl.position.copy(sg.position); gl.material.opacity = .35; out.add(gl); const ph = rnd(0, 6); ups.push((tt) => { gl.material.opacity = .28 + .1 * Math.sin(tt * 3 + ph); }); } }
+    sc.add(out); return out; };
   V.add = (o3, x, y, z, s = 1, ry = 0) => { o3.position.set(x, y, z); o3.scale.setScalar(s); o3.rotation.y = ry; sc.add(o3); return o3; };
   // animación: todo corre mientras se dibuja el cielo
   let last = performance.now(); sky.onBeforeRender = (r, s, cam) => { const now = performance.now(), dt = Math.min(.05, (now - last) / 1000); last = now; U.uT.value += dt; sky.position.copy(cam.position);
