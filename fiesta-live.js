@@ -19,7 +19,7 @@
   N.start = () => { if (!room) return; inGame = true; ctx = null; clearInterval(loop); loop = setInterval(mirror, 180); setTimeout(() => Object.values(links).forEach(l => l.tv && tv(l, true)), 1500); const s = S(); if (s) N.hud(s); all({ t: 'msg', html: '🎉 ¡Empieza la fiesta!' }); };
   N.msg = (html) => { if (room) all({ t: 'msg', html }); };
   N.hud = (s) => { if (!room || !s || !s.pl) return; const img = G._fzImg, C = G._fzCOLS;
-    all({ t: 'hud', round: s.round, rounds: s.rounds, cur: s.cur, pl: s.pl.map((p, i) => ({ n: p.name, f: p.f, lan: p.lan, img: img(p.c), c: C[i], dev: p.dev || null, it: (p.items || []).map(k => (G.FZ_ITEMS[k] || {}).e || '') })) }); };
+    all({ t: 'hud', round: s.round, rounds: s.rounds, cur: s.cur, pl: s.pl.map((p, i) => ({ n: p.name, f: p.f, lan: p.lan, img: img(p.c), c: C[i], dev: p.dev || null, it: (p.items || []).map(k => G.FZ_ICO ? G.FZ_ICO(k, 'sm') : (G.FZ_ITEMS[k] || {}).e || '') })) }); };
   // quién está en la sala (antes de empezar)
   const seatOf = (dev) => ctx && ctx.slots.findIndex(x => x.kind === 'human' && x.dev === dev);
   const onHi = (p, m) => {

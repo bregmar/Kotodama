@@ -34,6 +34,8 @@ G.FZ_ITEMS = {
   hanko: { n: 'Sello de goshuin', e: '㊞', d: 'Pones tu sello con tu cara en esta casilla, la de atrás o la que sigue: quien caiga ahí te paga 10 fichas el resto del juego', cost: 12 },
   sello: { n: 'Portal del monje', e: '⛩️', d: 'Te lleva directo al templo del goshuin', cost: 25 }
 };
+// ícono 3D de videojuego de cada artículo (img/fiesta/items/{k}.webp); si no carga, queda el emoji
+G.FZ_ICO = (k, cls = '') => { const it = G.FZ_ITEMS[k]; if (!it) return ''; return `<img class="fz-ii ${cls}" src="img/fiesta/items/${k}.webp" alt="${it.e}" draggable="false" onerror="this.replaceWith(document.createTextNode(this.alt))">`; };
 // ---------- grafo del tablero ----------
 // nodos: { x, z, k, nx:[ids], cost? }  k: blue red evt shop item jct rev fox shrine start sea
 const graph = () => { const N = []; const add = (x, z, k = 'blue') => { N.push({ x, z, k, nx: [] }); return N.length - 1; };
