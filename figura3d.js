@@ -65,7 +65,7 @@
     const cvs = r.domElement; cvs.className = 'fig3d'; pic.appendChild(cvs); img.style.visibility = 'hidden';
     let rot = 0, dead = false; const draw = () => { if (dead) return; const tt = performance.now() / 1000; if (soft) soft.uT.value = tt; const _ = 0, br = Math.sin(tt * 2.3); grp.rotation.y = rot * Math.PI / 180; grp.position.y = Math.sin(tt * 1.4) * .03; grp.scale.set(1 - br * .015, 1 + br * .025, 1 - br * .015); grp.rotation.z = Math.sin(tt * .9) * .035; r.render(sc, cam); requestAnimationFrame(draw); };
     requestAnimationFrame(draw);
-    const obs = new MutationObserver(() => { if (!document.body.contains(pic)) { dead = true; obs.disconnect(); r.dispose(); disp.forEach(x => x.dispose()); } });
+    const obs = new MutationObserver(() => { if (!document.body.contains(pic)) { dead = true; obs.disconnect(); try { r.dispose(); r.forceContextLoss && r.forceContextLoss(); } catch (e) { } disp.forEach(x => x.dispose()); } });
     obs.observe(document.body, { childList: true, subtree: true });
     return { setRot: (d) => { rot = d; } };
   };
