@@ -70,10 +70,14 @@ G.FZ_BOOK = (o = {}) => { const TH = T(), W = o.W || 1.5, H = W * 360 / 512, hw 
   // etiqueta en la tapa (abajo de la mitad izquierda: queda arriba con el libro cerrado)
   const lab = new TH.Mesh(new TH.PlaneGeometry(hw * .32, H * .78), new TH.MeshStandardMaterial({ map: label(o.name), roughness: .85 })); lab.rotation.x = PI / 2; lab.position.set(-hw * .3, -ST - CB - .002, 0); LH.add(lab);
   // hoja que se pasa (frente = página izquierda vieja, reverso = papel nuevo)
-  const leafG = new TH.PlaneGeometry(hw, H, 16, 1); leafG.translate(-hw / 2, 0, 0); leafG.rotateX(-PI / 2); const base = leafG.attributes.position.array.slice();
+  const leafG = new TH.PlaneGeometry(hw, H, 30, 8); leafG.translate(-hw / 2, 0, 0); leafG.rotateX(-PI / 2); const base = leafG.attributes.position.array.slice();
   const leafC = mkCv(512, 720), leafT = tex(leafC), leaf = new TH.Group(); leaf.visible = false; leaf.position.y = .004; g.add(leaf);
   leaf.add(new TH.Mesh(leafG, new TH.MeshStandardMaterial({ map: leafT, roughness: .95, side: TH.FrontSide, emissiveMap: leafT, emissive: 0x3a3a3a }))); leaf.add(new TH.Mesh(leafG, new TH.MeshStandardMaterial({ map: PB.t, roughness: .95, side: TH.BackSide, emissiveMap: PB.t, emissive: 0x3a3a3a })));
-  const curl = (k) => { const p = leafG.attributes.position.array; for (let i = 0; i < p.length; i += 3) { const d = -base[i] / hw; p[i + 1] = base[i + 1] + Math.sin(k * PI) * .22 * d * d - Math.sin(k * PI) * .05 * d; } leafG.attributes.position.needsUpdate = true; leafG.computeVertexNormals(); };
+  // la hoja se dobla como papel: cada franja gira un poco más que la anterior (la esquina se adelanta al subir y se queda atrás al caer)
+  const curl = (e) => { const p = leafG.attributes.position.array, sn = Math.sin(PI * e), bend = sn * Math.cos(PI * e) * 2.4 / hw;
+    for (let i = 0; i < p.length; i += 3) { const sA = -base[i], z = base[i + 2], zn = z / (H / 2), ph = PI * (1 - e) - .28 * sn * zn, ka = bend * (1 + .45 * zn);
+      let x, y; if (Math.abs(ka) < 1e-4) { x = sA * Math.cos(ph); y = sA * Math.sin(ph); } else { x = (Math.sin(ph) - Math.sin(ph - ka * sA)) / ka; y = (Math.cos(ph - ka * sA) - Math.cos(ph)) / ka; }
+      p[i] = x; p[i + 1] = Math.max(0, y) + .002 * sn; p[i + 2] = z; } leafG.attributes.position.needsUpdate = true; leafG.computeVertexNormals(); leafG.computeBoundingSphere(); };
   draw(PB, 'R', []); let list = [];
   const ease = (k) => k * k * (3 - 2 * k);
   const B = { g, W, H,
@@ -83,8 +87,8 @@ G.FZ_BOOK = (o = {}) => { const TH = T(), W = o.W || 1.5, H = W * 360 / 512, hw 
     // se abre: la mitad de arriba gira sobre el lomo y cae a la izquierda
     async open(st, ms = 900) { LH.rotation.z = -PI; await st.tween(ms, (k) => { const e = ease(k); LH.rotation.z = -PI * (1 - e); LH.position.y = Math.sin(e * PI) * .12; }); LH.rotation.z = 0; LH.position.y = 0; },
     // pasar la página: la hoja izquierda sube, cruza el lomo y queda a la derecha; quedan dos páginas limpias
-    async turn(st, ms = 1100) { const lg = leafC.getContext('2d'); lg.clearRect(0, 0, 512, 720); lg.drawImage(PL.c, 0, 0); leafT.needsUpdate = true; leaf.visible = true; draw(PL, 'L', []);
-      await st.tween(ms, (k) => { const e = ease(k); leaf.rotation.z = -PI * e; curl(e); }); list = []; draw(PR, 'R', []); leaf.visible = false; leaf.rotation.z = 0; curl(0); },
+    async turn(st, ms = 1600) { const lg = leafC.getContext('2d'); lg.clearRect(0, 0, 512, 720); lg.drawImage(PL.c, 0, 0); leafT.needsUpdate = true; leaf.visible = true; draw(PL, 'L', []);
+      await st.tween(ms, (k) => curl(ease(k))); list = []; draw(PR, 'R', []); leaf.visible = false; curl(0); },
     dispose() { g.traverse(m => { if (m.isMesh) { m.geometry.dispose(); [].concat(m.material).forEach(x => { if (x.map) x.map.dispose(); x.dispose(); }); } }); } };
   B.show([]); return B; };
 })();

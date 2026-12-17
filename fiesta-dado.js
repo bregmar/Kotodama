@@ -68,7 +68,7 @@ J.shatter = (die, col = '#e8453c') => { if (!on() || !die || !die.parent) return
 
 // ---------- interfaz mínima ----------
 // qué botón mostrar: el del control si hay uno conectado, si no la mano (toque)
-J.key = () => { const gp = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; if (!gp.length) return '<i class="fz-key tap">👆</i>'; const id = gp[0].id || '';
+J.key = () => { const gp = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; if (!gp.length) return '<i class="fz-key tap"><b></b></i>'; const id = gp[0].id || '';
   return /054c|dualsense|dualshock|playstation|wireless controller/i.test(id) ? '<i class="fz-key ps">✕</i>' : '<i class="fz-key">A</i>'; };
 // espera a que el jugador golpee: botón abajo, toque en cualquier parte de la pantalla o el control
 J.waitHit = (txt, peek) => new Promise(res => { const s = S(), ov = document.getElementById('fzov'); const box = document.createElement('div'); box.className = 'fz-rollbox fz-hitbox';
@@ -162,4 +162,38 @@ C.burst = (st, o) => { if (!st || st.dead) return Promise.resolve(); const TH = 
       else { const q = Math.min(1, c.t / .8); wp(o.to, tmp); tmp.y += h * .9; c.p.lerpVectors(c.a, tmp, q * q * (3 - 2 * q)); c.p.y += Math.sin(q * Math.PI) * 2.6; if (q >= 1) { kill(); glintAt(st, tmp.clone()); C.ding(c.k); if (o.onEach) o.onEach(c.k); return; } }
       m.position.copy(c.p); if (Math.random() < dt * 2.5) glintAt(st, c.p.clone().add(new TH.Vector3(rnd(-.15, .15), rnd(.05, .25), 0)), '#ffffff', .55, 220); });
     if (alive <= 0) { const j = st.upd.indexOf(f); if (j >= 0) st.upd.splice(j, 1); done(); } }; st.upd.push(f); }); };
+})();
+// ---------- casilla de premio con calma y emoción (pedido de Mario 2026-12-17: «pasa muy rápido») ----------
+// Antes: luz dorada, redoble y dos tarjetas que muestran qué puedes ganar (con botón ¡A jugar!).
+// Después: medidor que se llena poco a poco con tic-tac, se detiene en tu resultado y la tarjeta ganada brilla y vuela a ti.
+(function () {
+const G = K.games, J = G.FZ_JUICE, Z = () => G.FZK, T = () => window.THREE, S = () => G._fz && G._fz();
+const ac = () => Z() && Z().ac(), tone = (...a) => { if (ac()) Z().tone(...a); };
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const card = (k, cls, lbl, need) => { const IT = G.FZ_ITEMS[k]; return `<div class="fz-pc2 ${cls}"><em>${lbl}</em><div class="fz-pci">${G.FZ_ICO(k)}</div><b>${esc(IT.n)}</b><small>${need}</small></div>`; };
+const P = J.prize = {};
+const human = (i) => { const s = S(); return s && s.pl[i] && s.pl[i].kind === 'human'; };
+const glowPlayer = (i) => { const s = S(), o = s.pl[i].obj, TH = T(), at = o.position.clone().add(new TH.Vector3(0, 1, 0)); J.shock(at, '#ffd45a', 3.6, 600); J.stars(at.clone().add(new TH.Vector3(0, 1, 0)), 14, ['#ffd45a', '#fff6c0', '#ffffff']);
+  const g = new TH.Sprite(new TH.SpriteMaterial({ map: s.st.glow, color: 0xffd45a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending, opacity: 0 })); g.position.copy(at).setY(at.y + 1.4); g.scale.set(2.6, 6, 1); s.st.s.add(g);
+  const t0 = performance.now(), f = () => { const k = (performance.now() - t0) / 2600; g.material.opacity = k < .2 ? k / .2 * .7 : k < .75 ? .7 : Math.max(0, .7 * (1 - (k - .75) / .25)); g.scale.x = 2.4 + Math.sin(k * 20) * .2; if (k >= 1) { s.st.s.remove(g); g.material.dispose(); const j = s.st.upd.indexOf(f); if (j >= 0) s.st.upd.splice(j, 1); } }; s.st.upd.push(f); };
+P.intro = async (i, top, low) => { const s = S(); if (!s) return; const p = s.pl[i]; s.st.look(p.obj.position.clone().add(new (T().Vector3)(0, 1, 0)), 6.5, 3.2); const stop = J.drum(); glowPlayer(i); J.voice(i, 'yay'); Z().act(p.obj, 'cheer', 1.6);
+  [523, 659, 784].forEach((f, k) => tone(f, k * .12, .3, 'triangle', .06)); await sleep(900);
+  const o = document.createElement('div'); o.className = 'fz-przov'; o.innerHTML = `<div class="fz-przb"><h3>🏆 ¡Casilla de premio!</h3><p>${esc(p.name)} juega un minijuego solo. ¡Haz tu mejor esfuerzo!</p><div class="fz-pcs"></div><div class="fz-pgo"></div></div>`; document.getElementById('fzov').appendChild(o);
+  const cs = o.querySelector('.fz-pcs'); await sleep(500);
+  cs.insertAdjacentHTML('beforeend', card(low, 'silver', 'Si lo haces bien', '🥈')); tone(659, 0, .25, 'triangle', .07); tone(988, .08, .3, 'sine', .05); await sleep(700);
+  cs.insertAdjacentHTML('beforeend', card(top, 'gold', '¡Si lo haces muy bien!', '🥇')); J.sparkle(); stop(); await sleep(600);
+  if (human(i)) { o.querySelector('.fz-pgo').innerHTML = '<button class="btn">¡A jugar!</button>'; await new Promise(r => { o.querySelector('.fz-pgo .btn').onclick = r; }); tone(880, 0, .12, 'sine', .06); }
+  else await sleep(2200);
+  o.classList.add('out'); setTimeout(() => o.remove(), 350); await sleep(300); };
+P.result = async (i, r, top, low) => { const s = S(); if (!s) return null; const p = s.pl[i], k = r >= .7 ? top : r >= .35 ? low : null; s.st.look(p.obj.position.clone().add(new (T().Vector3)(0, 1, 0)), 6.5, 3.2);
+  const o = document.createElement('div'); o.className = 'fz-przov'; o.innerHTML = `<div class="fz-przb"><h3>¿Cómo te fue, ${esc(p.name)}?</h3><div class="fz-pm"><i class="z0"></i><i class="z1"><span>🥈</span></i><i class="z2"><span>🥇</span></i><b class="fill"></b><u class="mk"></u></div><div class="fz-pcs"></div><p class="fz-pmsg">&nbsp;</p></div>`; document.getElementById('fzov').appendChild(o);
+  const fill = o.querySelector('.fill'), mk = o.querySelector('.mk'), stop = J.drum(); await sleep(500);
+  const goal = Math.max(.03, Math.min(1, r)), D = 1400 + goal * 1600, t0 = performance.now(); let last = -1;
+  await new Promise(res => { const f = () => { const q = Math.min(1, (performance.now() - t0) / D), e = 1 - Math.pow(1 - q, 2.2), v = goal * e; fill.style.width = (v * 100) + '%'; mk.style.left = (v * 100) + '%'; const n = Math.floor(v * 20); if (n !== last) { last = n; tone(400 + n * 40, 0, .05, 'square', .025); } if (q < 1) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });
+  stop(); await sleep(450); const msg = o.querySelector('.fz-pmsg');
+  if (k) { const gold = k === top; o.querySelector(gold ? '.z2' : '.z1').classList.add('on'); J.flash(160, gold ? '#fff3b0' : '#ffffff'); o.querySelector('.fz-pcs').innerHTML = card(k, (gold ? 'gold' : 'silver') + ' win', gold ? '¡Muy bien!' : '¡Bien!', gold ? '🥇' : '🥈');
+    msg.innerHTML = gold ? '¡Excelente! Te llevas el premio mayor' : '¡Bien hecho! Te llevas un premio'; [523, 659, 784, 1047, 1319].forEach((f, j) => tone(f, j * .08, .35, 'triangle', .07)); J.sparkle(); glowPlayer(i); J.voice(i, 'yay'); Z().act(p.obj, 'cheer', 2); s.st.confetti && s.st.confetti(p.obj.position.clone().add(new (T().Vector3)(0, 3, 0)), gold ? 80 : 40); await sleep(2300); }
+  else { msg.innerHTML = '¡Casi! Esta vez no hubo premio… pero ganas +3 🎉 por intentarlo'; J.sad(); J.voice(i, 'aw'); J.emote && J.emote(p.obj, '💦'); await sleep(2200); }
+  o.classList.add('out'); setTimeout(() => o.remove(), 350); await sleep(300); return k; };
 })();

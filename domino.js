@@ -226,7 +226,8 @@
     while (S === me && S.q.length && !S.dead) { const a = S.q.shift(); if (a.t === 'deal' && S.waitDeal) { S.waitDeal(); S.waitDeal = null; } clearTimeout(S.autoNext); const evs = step(S.st, a); await animate(evs); }
     if (S !== me) return; S.busy = false; if (!S.dead) prompt(); };
   // en vivo la nueva mano llega mientras el resumen sigue en pantalla (la cola espera ese resumen): se cierra aquí
-  const push = (a) => { S.q.push(a); if (a.t === 'deal' && S.waitDeal) { const w = S.waitDeal; S.waitDeal = null; w(); } run(); };
+  const hostSave = () => { if (S && S.host && S.mode === 'live') K.live.saveHost('dm', { code: S.code, st: S.st, q: S.q, theme: S.theme }); };
+  const push = (a) => { S.q.push(a); hostSave(); if (a.t === 'deal' && S.waitDeal) { const w = S.waitDeal; S.waitDeal = null; w(); } run(); };
   const boss = () => S.mode === 'local' || S.host;
   const act = (a) => { if (S.mode === 'local') return push(a); if (S.host) { S.peers.forEach(p => p.send({ t: 'do', a })); push(a); } else S.link.send({ t: 'want', a }); };
   const prompt = () => {
@@ -261,9 +262,10 @@
     const ov = document.createElement('div'); ov.className = 'ar-ov dark'; ov.innerHTML = `<div class="pz-win"><div class="pz-conf">${'🁫🎉⭐✨'.repeat(5).split(/(?=[\s\S])/u).filter(x => x.trim()).map((x, k) => `<i style="--d:${k * .07}s;--x:${(k * 37) % 100}%">${x}</i>`).join('')}</div><h2>🏆 ¡${esc(names)} ${st.team ? 'ganan' : 'gana'}!</h2><p style="color:#ddd">${st.score.map((v, k) => `${esc(tname(st, k))}: ${v}`).join(' · ')}</p>${ess.map(x => `<p style="color:#ffe9a8">${x}</p>`).join('')}<button class="btn" id="ok">Volver</button></div>`;
     document.body.appendChild(ov); ov.querySelector('#ok').onclick = () => { ov.remove(); leave(); };
   };
-  const leave = () => { if (!S) return; S.dead = true; clearTimeout(S.bt); S.re && S.re.stop(); if (S.mode === 'live') { K.live.forget('dm'); if (S.host) (S.peers || []).forEach(p => p.send({ t: 'end' })); else if (S.link) S.link.send({ t: 'quit' }); } clearTimeout(S.autoNext); try { (S.peers || []).forEach(p => p.close()); S.link && S.link.close(); S.room && S.room.close(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const o = $('#dmov'); if (o) o.remove(); K._tab && K._tab('arena'); };
+  const leave = () => { if (!S) return; S.dead = true; clearTimeout(S.bt); S.re && S.re.stop(); if (S.mode === 'live') { K.live.forget('dm'); if (S.host) K.live.dropHost('dm'); if (S.host) (S.peers || []).forEach(p => p.send({ t: 'end' })); else if (S.link) S.link.send({ t: 'quit' }); } clearTimeout(S.autoNext); try { (S.peers || []).forEach(p => p.close()); S.link && S.link.close(); S.room && S.room.close(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const o = $('#dmov'); if (o) o.remove(); K._tab && K._tab('arena'); };
   const open = (sess) => {
     S = Object.assign({ q: [], busy: false, dead: false, TW: 16, lrnOpen: true }, sess); const st = S.st;
+    hostSave();
     S.humans = st.seats.filter(x => x.kind === 'human').length; S.base = S.mode === 'local' ? Math.max(0, st.seats.findIndex(x => x.kind === 'human')) : S.me;
     document.querySelectorAll('.ar-ov').forEach(o => o.remove()); document.body.classList.add('pz-on');
     const ov = document.createElement('div'); ov.id = 'dmov'; ov.className = 'dm';
@@ -352,10 +354,16 @@
     $('#go', ov).onclick = () => { let bi = 0; const seats = seat.filter(Boolean).map(v => v === 'bot' ? { name: BOTN[bi++], kind: 'bot' } : me(K.state.profiles[v])); ov.remove(); open({ mode: 'local', st: newGame(seats, team, target, learn) }); };
     draw();
   };
+  // el anfitrión cerró la app: abre la misma mesa con la partida guardada; los demás vuelven solos
+  const restoreHost = async (P, sv) => { if (!sv || !sv.st || sv.st.ph === 'over') { K.live.dropHost('dm'); K.toast('Esa partida ya terminó'); G.dominoMenu(P); return; }
+    const dev = K.live.dev(); K.live.awayAll(sv.st, dev);
+    const room = await K.live.hostBack(sv.code, (p, m) => resumeGuest(p, m), () => G.dominoMenu(P)); if (!room) return;
+    K.live.remember('dm', room.code); open({ mode: 'live', host: true, me: 0, P, dev, peers: [], room, code: room.code, st: sv.st, theme: sv.theme }); (sv.q || []).forEach(a => push(a)); };
   const liveMenu = (P) => {
     const ov = ovl(`<div class="modal center pz-menu"><h3>📡 Dominó en vivo</h3><p class="muted">Una persona crea la mesa y los demás entran con el código.</p>
-      <button class="btn wide" id="mk">Crear mesa</button><div class="row" style="margin-top:12px;justify-content:center"><input id="cd" maxlength="4" placeholder="CÓDIGO" value="${K.live.recent('dm')}" style="text-transform:uppercase;letter-spacing:.3em;text-align:center;width:150px;font-size:22px;padding:10px;border-radius:14px;border:2px solid var(--line)"><button class="btn blue" id="jn">Entrar</button></div>
+      ${K.live.backHTML('dm')}<button class="btn wide" id="mk">Crear mesa</button><div class="row" style="margin-top:12px;justify-content:center"><input id="cd" maxlength="4" placeholder="CÓDIGO" value="${K.live.recent('dm')}" style="text-transform:uppercase;letter-spacing:.3em;text-align:center;width:150px;font-size:22px;padding:10px;border-radius:14px;border:2px solid var(--line)"><button class="btn blue" id="jn">Entrar</button></div>
       <p class="small muted" id="st"></p><button class="btn ghost" id="bk">← Volver</button></div>`);
+    K.live.wireBack(ov, 'dm', (sv) => { ov.remove(); restoreHost(P, sv); }, (c) => { $('#cd', ov).value = c; $('#jn', ov).click(); });
     $('#bk', ov).onclick = () => { ov.remove(); G.dominoMenu(P); };
     $('#mk', ov).onclick = () => { ov.remove(); hostLobby(P); };
     $('#jn', ov).onclick = async () => { const code = $('#cd', ov).value.trim(); if (code.length < 4) return; $('#st', ov).textContent = 'Conectando…';
