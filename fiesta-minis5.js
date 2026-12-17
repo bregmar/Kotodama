@@ -165,28 +165,31 @@ MINI.cucharon = { n: 'Agua, Mano, ¡Boca!', e: '🎐', d: 'En la fuente del temp
       const lad = new TH.Group(); lad.position.set(SP[0], R0, -.25); lad.scale.setScalar(1.4); g.add(lad); lad.add(mesh(new TH.CylinderGeometry(.17, .14, .22, 18), Mt(0xf2c23a, { metalness: .4, roughness: .25, emissive: 0x6a4400 }), 0, 0, 0)); lad.add(mesh(new TH.CircleGeometry(.15, 18), Mt(0x9a7420), 0, .111, 0)); const hd = mesh(new TH.CylinderGeometry(.025, .025, .9, 6), Mt(0xe2c58a), .42, .12, 0); hd.rotation.z = -1.2; lad.add(hd);
       lad.add(mesh(new TH.SphereGeometry(.08, 8, 6), new TH.MeshBasicMaterial({ color: col(i) }), 0, .16, 0)); const arrow = mesh(new TH.ConeGeometry(.09, .2, 8), new TH.MeshBasicMaterial({ color: col(i) }), 0, -.26, 0); arrow.rotation.x = Math.PI; lad.add(arrow);
       const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(-1.85, 0, .3); mon.rotation.y = .35; g.add(mon); // al lado de la pila, de frente: no tapa nada
-      P.push({ g, st4, lad, mon, fx, step: 0, slot: [0, 1, 2, 3], x: SP[0], dir: 1, spd: 1.5, wob: rnd(0, 6), flip: 1.2, stun: 0, dip: 0, pts: 0, cpu: cpu(S0, i), skill: rnd(.78, .92), cool: 0 }); }
+      P.push({ g, st4, lad, mon, fx, step: 0, slot: [0, 1, 2, 3], x: SP[0], dir: 1, spd: 1.5, wob: 0, ev: 0, stun: 0, dip: 0, pts: 0, cpu: cpu(S0, i), skill: rnd(.78, .92), cool: 0 }); }
     const cv = F.camFor(st, two ? 2 : n, W, 2.6); const CAM = G._cuchCam || (two ? [.15, 1.8, -1.0, 9.3, 7.6] : [.15, 2.3, -.6, 1.08, .55]); if (two) st.look(new TH.Vector3(CAM[0], CAM[1], CAM[2]), CAM[3], CAM[4]); else st.look(new TH.Vector3(CAM[0], CAM[1], CAM[2]), cv.d * CAM[3], cv.h * CAM[4]); st.camP.copy(st.camT);
     const tg = F.tags(st, P.map(p => p.mon), 'sm'); P.forEach((p, i) => tg.set(i, '✨ 0'));
     // revuelve los letreros (cuidando que el que sigue no quede justo bajo el cucharón)
-    const shuffle = (p, only) => { const s = p.slot; if (only) { const a = p.step, b = [0, 1, 2, 3].filter(k => k !== a)[ri(3)]; [s[a], s[b]] = [s[b], s[a]]; }
-      else for (let k = 3; k > 0; k--) { const j = ri(k + 1); [s[k], s[j]] = [s[j], s[k]]; }
-      if (Math.abs(SP[s[p.step]] - p.x) < .5) { const b = [0, 1, 2, 3].filter(k => k !== p.step)[ri(3)]; [s[p.step], s[b]] = [s[b], s[p.step]]; }
+    // el azar es EL MISMO para todos (una semilla por partida): el cucharón sigue el mismo camino en todas las fuentes
+    // y la n-ésima revuelta de letreros es igual para cada jugador, aunque a cada quien le toque a su ritmo
+    const seed = (Math.random() * 1e9) >>> 0, rngAt = (k) => { let x = (seed ^ Math.imul(k + 1, 2654435761)) >>> 0; return () => { x = (Math.imul(x, 1664525) + 1013904223) >>> 0; return x / 4294967296; }; };
+    const PATH = [], PDT = 1 / 60; { const r = rngAt(9999); let x = SP[0], dir = 1, flip = 1.2; for (let k = 0; k * PDT <= D + 6; k++) { const t = k * PDT, sp = 1.5 + 1.3 * Math.min(1, t / D), v = sp * (1 + .45 * Math.sin(t * 1.9) + .2 * Math.sin(t * 4.3));
+      x += dir * Math.max(.35, v) * PDT; if (x > XR) { x = XR; dir = -1; } else if (x < XL) { x = XL; dir = 1; } flip -= PDT; if (flip <= 0) { flip = (.7 + r() * 1.5) / (1 + t / D * 1.2); if (r() < .55) dir *= -1; } PATH.push(x); } }
+    const ladX = (t) => { const f = Math.max(0, t) / PDT, k = Math.min(PATH.length - 2, Math.floor(f)), u = Math.min(1, f - k); return PATH[k] + (PATH[k + 1] - PATH[k]) * u; };
+    const shuffle = (p, only) => { const s = p.slot, r = rngAt(p.ev++), ri2 = (n) => Math.floor(r() * n); if (only) { const a = p.step, b = [0, 1, 2, 3].filter(k => k !== a)[ri2(3)]; [s[a], s[b]] = [s[b], s[a]]; }
+      else for (let k = 3; k > 0; k--) { const j = ri2(k + 1); [s[k], s[j]] = [s[j], s[k]]; }
       C.tone(520, 0, .08, 'triangle', .04, 760); };
     P.forEach(p => shuffle(p));
     const tap = (i) => { const p = P[i]; if (p.stun > 0 || p.cool > 0 || !st._fzGo) return; p.cool = .12; p.dip = 1; const sx = p.st4[p.step].position.x;
       if (Math.abs(p.x - sx) < .3) { const s = p.step; p.step = (p.step + 1) % 4; C.tone(880 + s * 120, 0, .12, 'sine', .07); st.burst(p.st4[s].getWorldPosition(new TH.Vector3()), ['#7fd4ff', '#ffffff'], 10, { spd: 1.8, size: .32 });
-        if (s === 3) { p.pts++; p.spd = Math.min(3, 1.5 + p.pts * .2); C.sfx.coin(2); act(p.mon, 'cheer', 1.2); pop(st, p.g.position.clone().add(new TH.Vector3(0, 3, 0)), '¡Puro! ✨', '#bfe8ff'); tg.set(i, '✨ ' + p.pts); shuffle(p); }
+        if (s === 3) { p.pts++; C.sfx.coin(2); act(p.mon, 'cheer', 1.2); pop(st, p.g.position.clone().add(new TH.Vector3(0, 3, 0)), '¡Puro! ✨', '#bfe8ff'); tg.set(i, '✨ ' + p.pts); shuffle(p); }
         else if (p.pts >= 1) shuffle(p, true); } // desde la 2.ª purificación, el siguiente letrero se cambia de lugar en cada paso
       else { p.stun = .8; C.sfx.bump(); st.burst(p.lad.getWorldPosition(new TH.Vector3()), ['#2fb7ff', '#bfe8ff'], 18, { spd: 3, size: .32 }); act(p.mon, 'fall', 1); pop(st, p.g.position.clone().add(new TH.Vector3(0, 3, 0)), '¡Splash!', '#9cf'); } };
     const off = C.pads(S0.pl, 'tap', tap); await C.countdown(); st._fzGo = true; const ck = F.clock(D);
     await F.runLoop(st, (t, dt) => { ck.set(t);
       P.forEach((p, i) => { p.cool -= dt;
         if (p.stun > 0) { p.stun -= dt; p.lad.rotation.z = Math.sin(t * 40) * .3; }
-        else { p.lad.rotation.z = 0; // velocidad que sube y baja y cambios de dirección al azar (más seguido con cada purificación)
-          const v = p.spd * (1 + .45 * Math.sin(t * 1.9 + p.wob) + .2 * Math.sin(t * 4.3 + p.wob * 2)); p.x += p.dir * Math.max(.35, v) * dt;
-          if (p.x > XR) { p.x = XR; p.dir = -1; } else if (p.x < XL) { p.x = XL; p.dir = 1; }
-          p.flip -= dt; if (p.flip <= 0) { p.flip = rnd(.7, 2.2) / (1 + p.pts * .15); if (Math.random() < .55) { p.dir *= -1; } } }
+        else p.lad.rotation.z = 0;
+        p.x = ladX(t); // mismo camino para todos (aunque estés mareado, el cucharón sigue)
         p.dip = Math.max(0, p.dip - dt * 5); p.lad.position.x = p.x; p.lad.position.y = R0 + Math.sin(t * 6 + p.wob) * .04 - p.dip * .25;
         p.st4.forEach((s, k) => { const on = k === p.step, tx = SP[p.slot[k]]; s.position.x += (tx - s.position.x) * Math.min(1, dt * 9); s.position.y = PY + (Math.abs(tx - s.position.x) > .05 ? Math.sin(Math.min(1, Math.abs(tx - s.position.x) / 1.8) * Math.PI) * .45 : 0);
           const sz = on ? 1.3 + Math.sin(t * 9) * .06 : 1, u = s.userData; s.scale.setScalar(sz); u.glow.visible = on; u.glow.material.opacity = .55 + Math.sin(t * 9) * .2; u.ring.material.emissiveIntensity = on ? .9 : .1; u.o.rotation.y = on ? Math.sin(t * 3) * .5 : 0; u.tl.material.opacity = on ? 1 : .55; });
