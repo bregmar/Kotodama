@@ -24,7 +24,7 @@
     return out; };
   const ARW = { L: /[◀⬅←]/, R: /[▶➡→]/, U: /[▲⬆↑]/, D: /[▼⬇↓]/ };
   const targetsOf = (i) => { const els = padsOf(i).map(el => el.classList.contains('fz-ew') && el.firstElementChild ? el.firstElementChild : el); let stick = null; const btns = [], arw = {};
-    els.forEach(el => { const sk = el.matches('.stick') ? el : el.querySelector('.stick'); if (sk && !stick) stick = sk; const bs = $$('button', el).filter(b => !b.disabled && visible(b)); bs.forEach(b => { const t = b.textContent.trim(), d = t.length <= 3 && Object.keys(ARW).find(k => ARW[k].test(t)); if (d && !arw[d]) arw[d] = b; else btns.push(b); }); if (!bs.length && !sk) btns.push(el); });
+    els.forEach(el => { const sk = el.matches('.stick') ? el : el.querySelector('.stick'); if (sk && !stick) stick = sk; const bs = $$('button', el).filter(b => !b.disabled && visible(b)); bs.forEach(b => { const t = b.textContent.trim(), d = t.length <= 3 && Object.keys(ARW).find(k => ARW[k].test(t)); if (d && !arw[d]) arw[d] = b; else { btns.push(b); if (b.dataset.d && !arw[b.dataset.d]) arw[b.dataset.d] = b; } }); /* data-d: botón de cara que también va con la cruceta (Farolitos Gemelos) */ if (!bs.length && !sk) btns.push(el); });
     // «¿Listo?» antes de cada minijuego
     if (!els.length) { const src = G._fzImg(S().pl[i].c); $$('.fz-mi .fz-ctl > div').forEach(d => { if ($$('img', d).some(x => x.getAttribute('src') === src)) { const b = d.querySelector('[data-rd]'); if (b) btns.push(b); } }); }
     return { stick, btns, arw }; };
