@@ -127,28 +127,67 @@ DUEL.mame = { n: '¡Fuera, Oni!', e: '👹', d: 'Es Setsubun: los oni se asoman 
     run = false; ck.rm(); off(); if (P[0].pts === P[1].pts) P[ri(2)].pts += .5; const w = P[0].pts > P[1].pts ? 0 : 1; await winFx(st, P, w); tags.rm(); return end(P); } };
 
 // ===================== VS 3) El tronco del estanque (equilibrio) =====================
+// carpa koi estilo anime: cuerpo redondito, aletas de velo, ojos grandes y manchas (kohaku, sanke, showa, ogon…). Mira hacia +z
+const KOI = [[0xffffff, [0xff3b1f]], [0xffffff, [0xff3b1f, 0x1a1a1a]], [0x1a1a1a, [0xff3b1f, 0xffffff]], [0xffc21a, []], [0xff7a1a, [0xffffff]], [0xf2f2f2, [0x2a5fd0]]];
+const koiFish = (pat) => { const TH = T(), g = new TH.Group(), [base, spots] = pat, sm = (c) => new TH.MeshStandardMaterial({ color: c, roughness: .35, metalness: c === 0xffc21a ? .5 : .05, emissive: c, emissiveIntensity: .12 });
+  const body = new TH.Group(); g.add(body); const bm = sm(base);
+  const head = mesh(new TH.SphereGeometry(.2, 20, 14), bm, 0, 0, .2); head.scale.set(.95, .8, 1.05); body.add(head);
+  const mid = mesh(new TH.SphereGeometry(.22, 20, 14), bm, 0, 0, 0); mid.scale.set(1, .82, 1.35); body.add(mid);
+  const tailG = new TH.Group(); tailG.position.z = -.22; body.add(tailG); const rear = mesh(new TH.SphereGeometry(.15, 16, 12), bm, 0, 0, -.12); rear.scale.set(.85, .8, 1.6); tailG.add(rear);
+  const finM = new TH.MeshStandardMaterial({ color: base === 0x1a1a1a ? 0x333333 : 0xffffff, transparent: true, opacity: .55, side: 2, roughness: .3, emissive: spots[0] || base, emissiveIntensity: .35, depthWrite: false });
+  const finG = new TH.Group(); finG.position.z = -.36; tailG.add(finG); for (const sx of [-1, 1]) { const f = mesh(new TH.CircleGeometry(.2, 16, 0, Math.PI), finM, sx * .06, 0, -.12); f.rotation.set(Math.PI / 2, 0, sx * .9 + Math.PI / 2); f.scale.set(1, 1.6, 1); finG.add(f); }
+  for (const sx of [-1, 1]) { const pf = mesh(new TH.CircleGeometry(.11, 12, 0, Math.PI), finM, sx * .18, -.06, .12); pf.rotation.set(-Math.PI / 2, sx * .5, sx > 0 ? -.4 : Math.PI + .4); body.add(pf); }
+  const df = mesh(new TH.CircleGeometry(.14, 12, 0, Math.PI), finM, 0, .17, -.02); df.rotation.y = Math.PI / 2; df.scale.set(1.4, .8, 1); body.add(df);
+  spots.forEach((c, k) => { for (let j = 0; j < 2; j++) { const sp = mesh(new TH.SphereGeometry(.1, 12, 8), sm(c), rnd(-.06, .06), .1 + rnd(0, .03), .2 - (k * 2 + j) * .12); sp.scale.set(rnd(1, 1.5), .35, rnd(.9, 1.4)); body.add(sp); } });
+  for (const sx of [-1, 1]) { body.add(mesh(new TH.SphereGeometry(.055, 12, 10), Mt(0xffffff), sx * .13, .05, .3)); body.add(mesh(new TH.SphereGeometry(.035, 10, 8), Mt(0x111111), sx * .155, .055, .33)); body.add(mesh(new TH.SphereGeometry(.012, 6, 5), new TH.MeshBasicMaterial({ color: 0xffffff }), sx * .17, .075, .355)); }
+  for (const sx of [-1, 1]) { const w = mesh(new TH.CylinderGeometry(.008, .004, .12, 4), Mt(base === 0x1a1a1a ? 0x555555 : 0xffb58a), sx * .05, -.06, .4); w.rotation.set(1.2, 0, sx * .6); body.add(w); }
+  g.userData.wag = (t, sp) => { tailG.rotation.y = Math.sin(t * sp) * .35; finG.rotation.y = Math.sin(t * sp - 1) * .5; body.rotation.y = -Math.sin(t * sp) * .08; }; return g; };
+// pétalo de cerezo y hoja de arce (momiji, como la de las tapas de alcantarilla de Japón)
+const leafTex = (kind) => X().canvasTex(128, 128, (c) => { c.translate(64, 64);
+  if (kind === 0) { c.fillStyle = '#ffb3cf'; c.beginPath(); c.moveTo(0, 50); c.bezierCurveTo(-46, 18, -38, -40, -8, -52); c.lineTo(0, -40); c.lineTo(8, -52); c.bezierCurveTo(38, -40, 46, 18, 0, 50); c.fill(); c.fillStyle = '#ff7fae'; c.beginPath(); c.ellipse(0, 30, 8, 18, 0, 0, 7); c.fill(); }
+  else { const col = kind === 1 ? '#e8331c' : '#ff8a1f'; c.fillStyle = col; c.beginPath();
+    const pts = []; for (let k = 0; k < 7; k++) { const a = -Math.PI / 2 + (k - 3) * .62; pts.push([Math.cos(a) * 58, Math.sin(a) * 58 + 8], [Math.cos(a + .31) * 24, Math.sin(a + .31) * 24 + 8]); }
+    c.moveTo(0, 14); pts.forEach(([x, y]) => c.lineTo(x, y)); c.closePath(); c.fill(); c.strokeStyle = '#7a1a0a'; c.lineWidth = 2.5; for (let k = 0; k < 7; k++) { const a = -Math.PI / 2 + (k - 3) * .62; c.beginPath(); c.moveTo(0, 14); c.lineTo(Math.cos(a) * 50, Math.sin(a) * 50 + 8); c.stroke(); } c.beginPath(); c.moveTo(0, 14); c.lineTo(0, 56); c.lineWidth = 4; c.stroke(); } });
 DUEL.tronco = { n: 'El Tronco del Estanque', e: '🪵', d: 'Cada quien camina sobre un tronco encima del estanque de los koi. El viento te empuja: usa ◀ ▶ para no caerte al agua. Mira la flecha del viento, ¡avisa antes de soplar! Si los dos aguantan 25 segundos, gana quien se tambaleó menos.', how: () => '◀ ▶ No te caigas',
-  run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const sc = st.newScene('#8fd0ff', '#d8f1ff', '#f2fff0'); st.setScene(sc); F.floor(sc, 0x7cc24a, 120); backdrop(sc, -10);
-    const pond = mesh(new TH.CylinderGeometry(7.5, 7.5, .1, 48), Mt(0x3f9fd6, { roughness: .2, metalness: .1 })); pond.position.set(0, .03, -1); sc.add(pond);
-    for (let k = 0; k < 8; k++) { const koi = sprite(['🐟', '🐠'][k % 2], .7, rnd(-6, 6), .12, rnd(-5, 3)); koi.userData.v = rnd(.3, .8); sc.add(koi); }
+  run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const sc = st.newScene('#4ab4ff', '#c8ecff', '#f2fff0'); st.setScene(sc); F.floor(sc, 0x6cc23a, 120); backdrop(sc, -10);
+    const FX2 = G.FZ_FX2; if (FX2 && FX2.sakura) { for (const [x, z] of [[-9, -5], [9, -6], [-11, 2], [11, 1], [-6, -10], [7, -11]]) { const tr = Math.abs(x) > 10 ? FX2.maple() : FX2.sakura(); tr.position.set(x, 0, z); tr.scale.setScalar(rnd(1.3, 1.7)); sc.add(tr); } }
+    // estanque: fondo oscuro, agua transparente arriba y orilla de piedras; los koi nadan entre los dos
+    sc.add(mesh(new TH.CylinderGeometry(7.4, 7.4, .04, 56), Mt(0x1f5a5a, { roughness: 1 }), 0, .03, -1)); for (let k = 0; k < 30; k++) { const r = mesh(new TH.IcosahedronGeometry(rnd(.15, .35), 0), Mt([0x5a6b5a, 0x7a7a6a, 0x4a5a4a][k % 3], { flatShading: true }), 0, 0, 0); const a = rnd(0, 6.28), d = Math.sqrt(Math.random()) * 6.8; r.position.set(Math.cos(a) * d, .06, -1 + Math.sin(a) * d); r.scale.y = .4; sc.add(r); }
+    const water = mesh(new TH.CylinderGeometry(7.5, 7.5, .02, 56), new TH.MeshStandardMaterial({ color: 0x3fb8e0, transparent: true, opacity: .42, roughness: .05, metalness: .2, depthWrite: false }), 0, .32, -1); sc.add(water);
+    for (let k = 0; k < 7; k++) { const a = rnd(0, 6.28), d = rnd(3.2, 6.6), pad = mesh(new TH.CircleGeometry(rnd(.35, .6), 20, .3, 5.9), Mt(0x3a9a3a, { side: 2 }), Math.cos(a) * d, .34, -1 + Math.sin(a) * d); pad.rotation.set(-Math.PI / 2, 0, rnd(0, 6)); sc.add(pad);
+      if (k % 2 === 0) { const fl = new TH.Group(); fl.position.copy(pad.position).setY(.4); for (let j = 0; j < 8; j++) { const pe = mesh(new TH.SphereGeometry(.09, 8, 6), Mt(j < 5 ? 0xff9ac4 : 0xffe0ee), 0, 0, 0); const aa = j * .785; pe.position.set(Math.cos(aa) * .09, j < 5 ? .03 : .08, Math.sin(aa) * .09); pe.scale.set(.6, 1.4, .6); pe.rotation.set(Math.sin(aa) * .6, 0, -Math.cos(aa) * .6); fl.add(pe); } fl.add(mesh(new TH.SphereGeometry(.05, 8, 6), Mt(0xffd23a), 0, .08, 0)); sc.add(fl); } }
+    const kois = []; for (let k = 0; k < 9; k++) { const f = koiFish(KOI[k % KOI.length]); f.scale.setScalar(rnd(1.1, 1.6)); sc.add(f); kois.push({ f, R: rnd(2.2, 6.2), a: rnd(0, 6.28), w: rnd(.12, .25) * (k % 2 ? 1 : -1), y: rnd(.12, .22), sp: rnd(7, 10), cz: rnd(-1.6, -.4) }); }
     for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2, r = mesh(new TH.IcosahedronGeometry(rnd(.5, .9), 0), Mt(0x9a9a92, { flatShading: true })); r.position.set(Math.cos(a) * 7.6, .2, -1 + Math.sin(a) * 7.6); sc.add(r); }
-    const LX = [-1.8, 1.8], P = [], rand = seeded(ri(1e9));
-    for (let i = 0; i < 2; i++) { const log = mesh(new TH.CylinderGeometry(.32, .32, 12, 14), Mt(0x8a5a2b, { roughness: .9 })); log.rotation.x = Math.PI / 2; log.position.set(LX[i], .5, -1); sc.add(log);
-      const piv = new TH.Group(); piv.position.set(LX[i], .8, 1.5); sc.add(piv); const mon = await C.makeMon(S0.pl[i].c, 1.25); mon.rotation.y = Math.PI; piv.add(mon);
-      const pole = mesh(new TH.CylinderGeometry(.03, .03, 2.6, 6), Mt(0xd9b77a)); pole.rotation.z = Math.PI / 2; pole.position.y = .8; piv.add(pole);
-      P.push({ piv, mon, pole, a: 0, v: 0, pts: 0, wob: 0, out: false, cpu: cpu(S0, i), push: 0 }); }
+    // pétalos de cerezo y hojas de arce que vuelan con el viento
+    const lt = [leafTex(0), leafTex(1), leafTex(2)], leaves = []; for (let k = 0; k < 46; k++) { const kind = k % 3 === 0 ? 1 + (k % 2) : 0, m = mesh(new TH.PlaneGeometry(kind ? .34 : .2, kind ? .34 : .2), new TH.MeshStandardMaterial({ map: lt[kind], transparent: true, alphaTest: .3, side: 2, roughness: .8 }));
+      m.position.set(rnd(-12, 12), rnd(.6, 6), rnd(-8, 5)); m.userData = { s: rnd(0, 9), r: [rnd(1, 3), rnd(1, 3), rnd(1, 3)], fall: rnd(.25, .5) }; sc.add(m); leaves.push(m); }
+    const LX = [-1.8, 1.8], P = [], rand = seeded(ri(1e9)), V = () => new TH.Vector3();
+    for (let i = 0; i < 2; i++) { const log = mesh(new TH.CylinderGeometry(.32, .34, 12, 16), Mt(0x8a5a2b, { roughness: .9 })); log.rotation.x = Math.PI / 2; log.position.set(LX[i], .5, -1); sc.add(log);
+      for (let k = 0; k < 7; k++) { const ring = mesh(new TH.TorusGeometry(.33, .02, 4, 16), Mt(0x5a3a1a), LX[i], .5, -6.5 + k * 1.9); sc.add(ring); } for (const z of [-7, 5]) { const cap = mesh(new TH.CircleGeometry(.33, 16), Mt(0xd9a86a), LX[i], .5, z); if (z < 0) cap.rotation.y = Math.PI; sc.add(cap); }
+      const piv = new TH.Group(); piv.position.set(LX[i], .8, 1.5); sc.add(piv); const mon = await C.makeMon(S0.pl[i].c, 1.25); mon.rotation.y = 0; piv.add(mon);
+      // la vara de equilibrio va de una mano a la otra (se recalcula cada cuadro con los huesos de las manos)
+      let lh = null, rh = null; mon.traverse(o => { if (o.isBone) { if (!lh && /LeftHand$/i.test(o.name)) lh = o; if (!rh && /RightHand$/i.test(o.name)) rh = o; } });
+      const pole = new TH.Group(), pm = Mt(0xd9b77a, { roughness: .6 }); pole.add(mesh(new TH.CylinderGeometry(.035, .035, 2.8, 8), pm)); for (const sy of [-1.4, 1.4]) pole.add(mesh(new TH.SphereGeometry(.07, 10, 8), Mt(parseInt(colOf(S0, i).slice(1), 16)), 0, sy, 0));
+      if (lh && rh) sc.add(pole); else { pole.rotation.z = Math.PI / 2; pole.position.y = .8; piv.add(pole); }
+      P.push({ piv, mon, pole, lh, rh, dir: new TH.Vector3(1, 0, 0), a: 0, v: 0, pts: 0, wob: 0, out: false, cpu: cpu(S0, i), skill: rnd(.76, .9), cd: 0 }); }
     // ráfagas iguales para los dos: aviso 0.8 s antes
     const gusts = []; let tt = 1.6; while (tt < 25) { const dir = rand() < .5 ? -1 : 1, str = .9 + rand() * .9 + tt * .03, len = .6 + rand() * .8; gusts.push({ t: tt, dir, str, len }); tt += len + 1 + rand() * 1.4; }
     const wind = el('fzv-wind', ''); P.forEach(p => { if (!p.mon.userData.tagY) p.mon.userData.tagY = 1.75; }); const tags = F.tags(st, P.map(p => p.mon), 'sm');
     const off = vsPads(S0, [{ t: '◀' }, { t: '▶' }], (i, s) => { const p = P[i]; if (p.out || !run) return; p.v += (s ? 1 : -1) * .55; C.tone(s ? 520 : 440, 0, .05, 'sine', .03); });
-    let run = false; vlook(st, new TH.Vector3(0, 1.1, 0), 8.5, 3); st.camP.copy(st.camT); await C.countdown(); run = true; const ck = F.clock(25); const done = [];
+    const A = V(), B = V(), M = V(), LA = V(), UP = new TH.Vector3(0, 1, 0), XA = V();
+    const grip = (p, dt) => { if (!p.lh || !p.rh) return; p.lh.getWorldPosition(A); p.rh.getWorldPosition(B); M.addVectors(A, B).multiplyScalar(.5); XA.subVectors(B, A); XA.y *= .4; const L = XA.length(), rz = p.piv.rotation.z; LA.set(Math.cos(rz), Math.sin(rz), 0); if (L > .3) { XA.normalize(); if (XA.dot(LA) < 0) XA.negate(); LA.lerp(XA, .7).normalize(); } p.dir.lerp(LA, Math.min(1, (dt || .016) * 12)).normalize(); // siempre atravesada (de lado a lado) y pasando por las manos
+      p.pole.position.copy(M); p.pole.quaternion.setFromUnitVectors(UP, p.dir); };
+    let run = false; vlook(st, new TH.Vector3(0, 1.1, 0), 8.5, 3); st.camP.copy(st.camT); P.forEach(p => grip(p, 1)); await C.countdown(); run = true; const ck = F.clock(25); const done = [];
     await F.runLoop(st, (t, dt) => { ck.set(t); const g = gusts.find(g => t >= g.t - .8 && t < g.t + g.len), on = g && t >= g.t;
-      wind.textContent = g ? (on ? (g.dir > 0 ? '🍃🍃 ➡️ ¡VIENTO!' : '⬅️ 🍃🍃 ¡VIENTO!') : (g.dir > 0 ? '🍃 ➡️' : '⬅️ 🍃')) : ''; wind.style.opacity = g ? 1 : 0;
-      sc.children.forEach(o => { if (o.userData.v) { o.position.x += o.userData.v * dt; if (o.position.x > 6) o.position.x = -6; } });
-      P.forEach((p, i) => { if (p.out) return; const f = on ? g.dir * g.str : 0; p.v += (p.a * 1.6 + f + Math.sin(t * 2.3 + i) * .25) * dt; p.v *= Math.pow(.55, dt); p.a += p.v * dt; p.wob += Math.abs(p.a) * dt;
-        if (p.cpu) { p.cd = (p.cd || 0) - dt; const fut = p.a + p.v * .35 + (on ? g.dir * .08 : 0); if (p.cd <= 0 && Math.abs(fut) > rnd(.12, .3)) { p.v -= Math.sign(fut) * .55; p.cd = rnd(.16, .34); } }
-        p.piv.rotation.z = -p.a * .9; p.pole.rotation.y = Math.sin(t * 3) * .05; p.mon.userData.lean = p.a * .3;
-        if (Math.abs(p.a) > 1) { p.out = true; done.push(i); C.sfx.fall(); const s = Math.sign(p.a); st.tween(600, (k) => { p.piv.position.x = LX[i] + s * k * 1; p.piv.position.y = .8 - k * 1.4; p.piv.rotation.z = -s * (.9 + k * 1.2); }).then(() => { st.burst(p.piv.position.clone().setY(.2), ['#3dd6ff', '#fff'], 34, { spd: 5, g: 6 }); C.tone(180, 0, .4, 'triangle', .12, 60); });
+      wind.textContent = g ? (on ? (g.dir > 0 ? '🌸🍁 ➡️ ¡VIENTO!' : '⬅️ 🍁🌸 ¡VIENTO!') : (g.dir > 0 ? '🌸 ➡️' : '⬅️ 🌸')) : ''; wind.style.opacity = g ? 1 : 0;
+      kois.forEach(k => { k.a += k.w * dt; const x = Math.cos(k.a) * k.R, z = k.cz + Math.sin(k.a) * k.R * .8, vx = -Math.sin(k.a) * k.R * k.w, vz = Math.cos(k.a) * k.R * .8 * k.w; k.f.position.set(x, k.y + Math.sin(t * 2 + k.R) * .02, z); k.f.rotation.y = Math.atan2(vx, vz); k.f.userData.wag(t, k.sp); }); // siempre de frente hacia donde nadan
+      const wx = on ? g.dir * (2.5 + g.str * 2) : .5; leaves.forEach(l => { const u = l.userData; l.position.x += (wx + Math.sin(t + u.s) * .4) * dt; l.position.y -= u.fall * dt * (on ? .4 : 1); l.position.z += Math.cos(t * .7 + u.s) * .3 * dt; l.rotation.set(t * u.r[0] + u.s, t * u.r[1], t * u.r[2]);
+        if (l.position.y < .35 || l.position.x > 13 || l.position.x < -13) { l.position.set(wx > 0 ? rnd(-13, -6) : rnd(6, 13), rnd(3, 6.5), rnd(-8, 5)); } });
+      P.forEach((p, i) => { grip(p, dt); if (p.out) return; const f = on ? g.dir * g.str : 0; p.v += (p.a * 1.6 + f + Math.sin(t * 2.3 + i) * .25) * dt; p.v *= Math.pow(.55, dt); p.a += p.v * dt; p.wob += Math.abs(p.a) * dt;
+        // la compu juega de verdad: ve tarde, se equivoca a veces y puede caerse
+        if (p.cpu) { p.cd -= dt; if (p.cd <= 0) { const sk = p.skill, see = p.a + p.v * (.2 + sk * .25) + (on ? g.dir * .08 * sk : 0) + rnd(-.18, .18) * (1.2 - sk); if (Math.abs(see) > rnd(.1, .28) && Math.random() >= (1 - sk) * .25) { const k = Math.random() < (1 - sk) * .12 ? -1 : 1; p.v -= k * Math.sign(see) * .55; C.tone(k > 0 ? 480 : 300, 0, .04, 'sine', .02); } p.cd = rnd(.2, .4) * (1.55 - sk); } }
+        p.piv.rotation.z = -p.a * .9; p.mon.userData.lean = p.a * .3;
+        if (Math.abs(p.a) > 1) { p.out = true; done.push(i); C.sfx.fall(); const s = Math.sign(p.a); st.tween(600, (k) => { p.piv.position.x = LX[i] + s * k * 1; p.piv.position.y = .8 - k * 1.4; p.piv.rotation.z = -s * (.9 + k * 1.2); }).then(() => { st.burst(p.piv.position.clone().setY(.4), ['#3dd6ff', '#fff'], 34, { spd: 5, g: 6 }); C.tone(180, 0, .4, 'triangle', .12, 60); });
           C.banner(`💦 ¡${C.esc(S0.pl[i].name)} cayó al estanque!`, 900, 'bad'); } tags.set(i, p.out ? '💦' : Math.abs(p.a) > .6 ? '😱' : '🙂'); });
       tags.place(); return t >= 25 || done.length; });
     run = false; wind.remove(); ck.rm(); off(); await sleep(800);
