@@ -37,7 +37,48 @@ const shrineBack = (sc, z0 = -7, opt = {}) => { const TH = T(), PT = G.FZ_PARTS;
   for (let k = 0; k < 6; k++) { const t = k % 3 === 2 ? PT.pine(1.4) : PT.tree(k % 2 === 0, rnd(1.2, 1.6)); t.position.set((k < 3 ? -1 : 1) * (5.5 + (k % 3) * 2.4), 0, z0 + rnd(-1.5, 1.5)); sc.add(t); }
   [-3.6, 3.6].forEach(x => { const l = PT.lanternStone(1.1); l.position.set(x, 0, z0 + 2.5); sc.add(l); });
   const path = mesh(new TH.PlaneGeometry(2.6, 30), Mt(0xcfc6b4, { roughness: 1 })); path.rotation.x = -Math.PI / 2; path.position.set(0, .01, z0 + 10); sc.add(path); };
-const scene = async (S0, sky, ground, back) => { const C = X(), F = Z(), st = S0.st, sc = st.newScene(...sky); st.setScene(sc); F.floor(sc, ground, 90); if (back !== false) shrineBack(sc, -7, back || {}); st.look(new (T().Vector3)(0, 1.5, 0), 7, 2.5); st.camP.copy(st.camT); const mon = await C.makeMon(S0.pl[0].c, 1.35); sc.add(mon); return { sc, mon, C, F, TH: T(), st }; };
+// ---------- escenario de lujo (fiesta-lujo.js): cielo pintado, cordilleras, Fuji, luz del momento del día ----------
+const LU = () => G.FZ_LUJO && G.FZ_LUJO.on ? G.FZ_LUJO : null;
+const TREES = { haru: ['sakura', null], natsu: ['sakura', [0x5aa84a, 0x6ab84e, 0x4f9a3e, 0x7ac85a]], aki: ['maple', 'MOMIJI'], kiri: ['maple', 'MOMIJI'], yuki: ['sakura', [0xffffff, 0xf2f6ff, 0xe8eef8, 0xdfe8f4]], yuyake: ['sakura', null], matsuri: ['sakura', null] };
+const treesFor = (L, lx) => { const [k, c] = TREES[lx.pre] || TREES.haru; return [k, c === 'MOMIJI' ? L.MOMIJI : c]; };
+// santuario: salón detallado, gran torii, linternas de piedra, camino de losas, árboles de la estación y bosque de cedros
+const shrineLux = (sc, lx, z0, opt) => { const TH = T(), L = LU(), TP = G.FZ_TEMPLO, [tk, tc] = treesFor(L, lx);
+  if (opt.hall !== false) { const hl = TP && TP[opt.temple || 'yasaka'] ? TP[opt.temple || 'yasaka']() : null; if (hl) { hl.position.set(0, 0, z0 - 6.5); hl.scale.setScalar(1.15); sc.add(hl); } }
+  if (opt.torii !== false) L.torii(lx, 0, z0 - 1, 2.1, 0);
+  L.forest(lx, tk, [[-6, z0 + 1.5, 1.2], [6.2, z0 + .8, 1.25], [-8.5, z0 - 3, 1.35], [8.8, z0 - 3.6, 1.4], [-11, z0 + 3, 1.2], [11.2, z0 + 2.4, 1.25]], { cols: tc });
+  L.forest(lx, 'pine', [[-12.5, z0 - 7, 1.5], [12.6, z0 - 8, 1.6]]); L.forest(lx, 'cedar', L.scatter(lx, 30, -1.25, 1.25, 20, 48, 1.5, 2.3));
+  [-1, 1].forEach(sd => { L.toro(lx, sd * 3.3, z0 + 2.6, 1.15); L.toro(lx, sd * 3.3, z0 - 2.2, 1.15); });
+  const path = mesh(new TH.PlaneGeometry(2.8, 34), L.groundMat('#c4bcaa', { kind: 4 })); path.rotation.x = -Math.PI / 2; path.position.set(0, .012, z0 + 9); path.receiveShadow = true; sc.add(path); };
+// cuarto japonés con ventana grande al jardín: tokonoma con pergamino, ikebana, andon, shoji corridos y engawa
+const dojoLux = (sc, lx) => { const TH = T(), L = LU(), D = G.FZ_DRESS, wallM = Mt(0xf1e6cc, { roughness: .95 }), wood = Mt(0x5a3a1e, { roughness: .7 }), dark = Mt(0x3a2414, { roughness: .6 }), Z0 = -3.2;
+  const tat = mesh(new TH.BoxGeometry(12, .06, 6.4), (D && D.tatami && D.tatami(12, 6.4)) || Mt(0xd9cb8e, { roughness: .95 })); tat.position.set(0, .03, -.1); tat.receiveShadow = true; sc.add(tat);
+  // pared con ventana: izquierda, derecha, arriba, abajo
+  [[-4.85, 2.5, 2.7, 5], [4.85, 2.5, 2.7, 5], [0, 4.3, 7, 1.4], [0, .22, 7, .44]].forEach(([x, y, w, h]) => sc.add(mesh(new TH.BoxGeometry(w, h, .22), wallM, x, y, Z0)));
+  [-3.5, 3.5].forEach(x => sc.add(mesh(new TH.BoxGeometry(.2, 5, .3), wood, x, 2.5, Z0 + .02))); [[3.6, .18], [.44, .16]].forEach(([y, h]) => sc.add(mesh(new TH.BoxGeometry(7.2, h, .3), wood, 0, y, Z0 + .02)));
+  [-6.1, 6.1].forEach(x => sc.add(mesh(new TH.BoxGeometry(.22, 5, .3), wood, x, 2.5, Z0 + .03))); sc.add(mesh(new TH.BoxGeometry(12.4, .2, .34), wood, 0, 5, Z0 + .03));
+  // ranma (celosía tallada) sobre la ventana
+  for (let k = 0; k < 23; k++) sc.add(mesh(new TH.BoxGeometry(.05, .8, .06), dark, -3.3 + k * .3, 4.35, Z0 + .13)); sc.add(mesh(new TH.BoxGeometry(6.8, .05, .06), dark, 0, 4.35, Z0 + .13));
+  // shoji corridos a los lados
+  const shM = (D && D.shoji && D.shoji(1.6, 3.1)) || Mt(0xfbf6e8, { emissive: 0x302818, emissiveIntensity: .2 }); [-4.3, 4.3].forEach(x => { const p = mesh(new TH.BoxGeometry(1.65, 3.12, .06), shM, x, 2.02, Z0 + .2); sc.add(p); sc.add(mesh(new TH.BoxGeometry(1.75, 3.2, .04), wood, x, 2.02, Z0 + .16)); });
+  // tokonoma con pergamino (paisaje en tinta) e ikebana
+  const scroll = X().canvasTex(256, 640, (g, W, H) => { g.fillStyle = '#7a5a3a'; g.fillRect(0, 0, W, H); g.fillStyle = '#f6efdc'; g.fillRect(18, 60, W - 36, H - 120); const y0 = 60;
+    for (let k = 0; k < 4; k++) { g.fillStyle = `rgba(30,30,40,${.18 + k * .14})`; g.beginPath(); g.moveTo(18, y0 + 300 + k * 60); for (let x = 18; x <= W - 18; x += 8) g.lineTo(x, y0 + 300 + k * 60 - Math.abs(Math.sin(x * .03 + k * 2)) * (90 - k * 14) - Math.sin(x * .11 + k) * 8); g.lineTo(W - 18, H - 60); g.lineTo(18, H - 60); g.fill(); }
+    g.fillStyle = '#c8202a'; g.beginPath(); g.arc(W * .7, y0 + 110, 26, 0, 7); g.fill(); g.fillStyle = '#b01818'; g.fillRect(W - 54, H - 130, 22, 22); g.fillStyle = '#3a2a1e'; g.fillRect(0, 0, W, 14); g.fillRect(0, H - 14, W, 14); });
+  const sm = new TH.Mesh(new TH.PlaneGeometry(.9, 2.25), new TH.MeshStandardMaterial({ map: scroll, roughness: .9 })); sm.position.set(-4.85, 2.55, Z0 + .13); sc.add(sm);
+  sc.add(mesh(new TH.BoxGeometry(2.3, .16, .9), Mt(0x3a2414, { roughness: .35 }), -4.85, .52, Z0 + .55)); const vase = mesh(new TH.CylinderGeometry(.13, .18, .42, 14), Mt(0x2a4a6a, { roughness: .25, metalness: .2 }), -4.3, .81, Z0 + .55); sc.add(vase);
+  const X2 = G.FZ_FX2; if (X2) { const B = X2.B(); for (let k = 0; k < 5; k++) { const a = -1.2 + k * .6, e = [-4.3 + Math.sin(a) * .55, 1.1 + Math.cos(a) * .7, Z0 + .55 + rnd(-.15, .15)]; B.seg([-4.3, 1, Z0 + .55], e, .02, 0, 0x4a2f24); for (let j = 0; j < 4; j++) B.add('ico1', e[0] + rnd(-.12, .12), e[1] + rnd(-.1, .1), e[2] + rnd(-.1, .1), .13, .11, .13, pick2([0xffb3cc, 0xffffff, 0xff7aa8])); } sc.add(B.mesh({ cast: false })); }
+  // andon (lámpara de papel) encendida
+  const an = new TH.Group(); an.add(mesh(new TH.BoxGeometry(.42, .7, .42), Mt(0xfff1d0, { emissive: 0xffb050, emissiveIntensity: .8 }), 0, .55, 0)); [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(([a, b]) => an.add(mesh(new TH.BoxGeometry(.04, .95, .04), dark, a * .22, .48, b * .22))); an.position.set(4.9, 0, Z0 + .8); sc.add(an); L.glows(lx, [new TH.Vector3(4.9, .55, Z0 + .8)], '#ffb050', 1.4);
+  const lamp = new TH.PointLight(0xffb060, 6, 9, 2); lamp.position.set(4.6, 1, Z0 + 1.2); sc.add(lamp);
+  // engawa y jardín
+  sc.add(mesh(new TH.BoxGeometry(14, .3, 1.6), Mt(0x8a6038, { roughness: .6 }), 0, .15, Z0 - 1)); for (let k = 0; k < 8; k++) sc.add(mesh(new TH.BoxGeometry(14, .01, .02), dark, 0, .305, Z0 - .3 - k * .2));
+  const [tk, tc] = treesFor(L, lx); L.forest(lx, tk, [[-2.4, Z0 - 6, 1.25], [3, Z0 - 8.5, 1.3], [-5.5, Z0 - 10, 1.2], [6.2, Z0 - 5, 1.1]], { cols: tc }); L.forest(lx, 'pine', [[.8, Z0 - 4.6, .8], [-6.8, Z0 - 4.5, .9]]);
+  L.lake(lx, .5, Z0 - 7, 6, 3.2, { deep: '#1f4a4a', y: .02, refl: .35 }); L.toro(lx, -1.8, Z0 - 4.4, 1); L.forest(lx, 'bush', [[2.4, Z0 - 4.2, 1], [-3.6, Z0 - 6.3, 1.1], [4.4, Z0 - 6.5, .9]], { cols: undefined });
+  L.bamboo(lx, L.scatter(lx, 18, -.9, .9, 14, 20, .9, 1.2)); L.forest(lx, 'cedar', L.scatter(lx, 26, -1.2, 1.2, 24, 50, 1.4, 2.1)); };
+const pick2 = (a) => a[Math.floor(Math.random() * a.length)];
+const scene = async (S0, sky, ground, back, pre, lo = {}) => { const C = X(), F = Z(), st = S0.st, sc = st.newScene(...sky); st.setScene(sc); F.floor(sc, ground, 90); const lux = pre && LU(); if (back !== false && !lux) shrineBack(sc, -7, back || {}); st.look(new (T().Vector3)(0, 1.5, 0), 7, 2.5); st.camP.copy(st.camT); const mon = await C.makeMon(S0.pl[0].c, 1.35); sc.add(mon);
+  let lx = null; if (lux) { lx = lux.world(st, sc, pre, Object.assign({ c: new (T().Vector3)(0, 0, -4) }, lo)); if (lx) { lx.pre = pre; if (back !== false) shrineLux(sc, lx, -7, back || {}); } }
+  return { sc, mon, C, F, TH: T(), st, lx }; };
 // botones grandes en pantalla; devuelve {box, btns, off}
 const buttons = (labels, onTap, cls = '') => { const box = document.createElement('div'); box.className = 'fzp-box ' + cls;
   const btns = labels.map((l, k) => { const b = document.createElement('button'); b.innerHTML = l; b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); onTap(k, b); }); box.appendChild(b); return b; });
@@ -52,8 +93,8 @@ const finish = async (C, mon, score, msg) => { const s = Math.max(0, Math.min(1,
 
 // ================= 1) ¡Suzu-Suzu! — el cascabel del santuario sintoísta =================
 // La cuerda se balancea sola. Toca cuando la cuerda esté en lo más alto (zona verde) para darle impulso; con 3 impulsos buenos suena la campana.
-SOLO.suzu = { n: '¡Suzu-Suzu!', e: '🔔', d: 'En los santuarios sintoístas, antes de rezar se sacude la cuerda del <b>suzu</b>, un cascabel dorado gigante. La cuerda se balancea sola: toca cuando la aguja esté en lo <b>verde</b> para darle impulso. Con 3 impulsos buenos, ¡el suzu suena! Tienes 20 segundos para sonarlo muchas veces.', how: () => '👆 Toca en lo verde',
-  run: async (S0) => { const { sc, mon, C, F, TH, st } = await scene(S0, ['#ffd9a8', '#ffeed6', '#fff8ec'], 0xcfc6b4, { hall: false });
+SOLO.suzu = { n: '¡Suzu-Suzu!', e: '🔔', noDress: true, d: 'En los santuarios sintoístas, antes de rezar se sacude la cuerda del <b>suzu</b>, un cascabel dorado gigante. La cuerda se balancea sola: toca cuando la aguja esté en lo <b>verde</b> para darle impulso. Con 3 impulsos buenos, ¡el suzu suena! Tienes 20 segundos para sonarlo muchas veces.', how: () => '👆 Toca en lo verde',
+  run: async (S0) => { const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#ffd9a8', '#ffeed6', '#fff8ec'], 0xcfc6b4, { hall: false, torii: false }, 'haru', { fujiTh: .3 });
     const PT = G.FZ_PARTS, hl = PT.hall(6, 3); hl.position.set(0, 0, -5.2); sc.add(hl);
     const beam = mesh(new TH.BoxGeometry(3.4, .3, .3), Mt(0x8a2b1f)); beam.position.set(0, 4, -.6); sc.add(beam); [-1.6, 1.6].forEach(x => { const po = mesh(new TH.CylinderGeometry(.13, .15, 4.1, 10), Mt(0xc8202a)); po.position.set(x, 2.05, -.6); sc.add(po); });
     const piv = new TH.Group(); piv.position.set(0, 3.8, -.6); sc.add(piv);
@@ -81,8 +122,8 @@ SOLO.suzu = { n: '¡Suzu-Suzu!', e: '🔔', d: 'En los santuarios sintoístas, a
 // ================= 2) Cucharón Travieso (temizu) — purificarse en la fuente =================
 // El cucharón se mueve solo. Primero se llena (tocar cuando baja al agua), luego se vierte en orden: mano izquierda, mano derecha, boca.
 const TZ = [['🫲', 'Mano izquierda'], ['🫱', 'Mano derecha'], ['👄', 'Boca']];
-SOLO.temizu = { n: 'Cucharón Travieso', e: '🥄', d: 'Antes de rezar, en Japón se lavan en la fuente <b>temizu</b>, siempre en orden: <b>1) mano izquierda, 2) mano derecha, 3) boca</b>. El cucharón se mueve solo: toca cuando esté sobre el agua para llenarlo y luego cuando pase sobre lo que sigue. ¡Haz el ritual 3 veces!', how: () => '👆 Toca en el lugar correcto',
-  run: async (S0) => { const { sc, mon, C, F, TH, st } = await scene(S0, ['#bfe3ff', '#e2f3ff', '#fff8ec'], 0xcfc6b4);
+SOLO.temizu = { n: 'Cucharón Travieso', e: '🥄', noDress: true, d: 'Antes de rezar, en Japón se lavan en la fuente <b>temizu</b>, siempre en orden: <b>1) mano izquierda, 2) mano derecha, 3) boca</b>. El cucharón se mueve solo: toca cuando esté sobre el agua para llenarlo y luego cuando pase sobre lo que sigue. ¡Haz el ritual 3 veces!', how: () => '👆 Toca en el lugar correcto',
+  run: async (S0) => { const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#bfe3ff', '#e2f3ff', '#fff8ec'], 0xcfc6b4, { temple: 'katsuoji', torii: false }, 'kiri', { fujiTh: -.32 });
     const roofG = G.FZ_PARTS.roof ? G.FZ_PARTS.roof(4.2, 2.4, 1, 0x2e3a3a) : null; if (roofG) { roofG.position.set(0, 3.2, -.4); sc.add(roofG); } [-1.8, 1.8].forEach(x => [-1.4, .6].forEach(z => { const p = mesh(new TH.CylinderGeometry(.09, .1, 3.2, 8), Mt(0xc8202a)); p.position.set(x, 1.6, z - .4); sc.add(p); }));
     const basin = mesh(new TH.BoxGeometry(3, .8, 1.3), Mt(0x9c978c, { roughness: .95 })); basin.position.set(0, .4, -.4); sc.add(basin);
     const water = mesh(new TH.PlaneGeometry(2.7, 1.05), Mt(0x6fc3ff, { roughness: .05, transparent: true, opacity: .85 })); water.rotation.x = -Math.PI / 2; water.position.set(0, .82, -.4); sc.add(water);
@@ -111,8 +152,8 @@ SOLO.temizu = { n: 'Cucharón Travieso', e: '🥄', d: 'Antes de rezar, en Japó
 
 // ================= 3) ¡Lluvia de Mochis! — mochimaki =================
 // Costumbre real: en fiestas de templos e inauguraciones, desde una torre lanzan mochis a la gente. Caen donde marca el círculo: muévete para atraparlos.
-SOLO.mochimaki = { n: '¡Lluvia de Mochis!', e: '🍡', d: 'En las fiestas de los templos japoneses lanzan <b>mochis</b> desde una torre de madera (se llama <b>mochimaki</b>). Caen donde aparece el círculo: muévete con ◀ ▶ para atraparlos. Las monedas doradas valen doble. ¡Esquiva las castañas con espinas! 25 segundos.', how: () => '◀ ▶ para moverte',
-  run: async (S0) => { const { sc, mon, C, F, TH, st } = await scene(S0, ['#ffcf9a', '#ffe7c8', '#fff6ea'], 0xcfc6b4);
+SOLO.mochimaki = { n: '¡Lluvia de Mochis!', e: '🍡', noDress: true, d: 'En las fiestas de los templos japoneses lanzan <b>mochis</b> desde una torre de madera (se llama <b>mochimaki</b>). Caen donde aparece el círculo: muévete con ◀ ▶ para atraparlos. Las monedas doradas valen doble. ¡Esquiva las castañas con espinas! 25 segundos.', how: () => '◀ ▶ para moverte',
+  run: async (S0) => { const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#ffcf9a', '#ffe7c8', '#fff6ea'], 0xcfc6b4, { hall: false, torii: false }, 'natsu', { fujiTh: .34 });
     const pot = new TH.Group(); pot.position.set(0, 0, -2.4); sc.add(pot); /* torre (yagura) */
     [-1, 1].forEach(sx => [-1, 1].forEach(sz => { const c = mesh(new TH.CylinderGeometry(.1, .12, 2.4, 8), Mt(0x8a5a2b)); c.position.set(sx * .9, 1.2, sz * .7); pot.add(c); }));
     const plat = mesh(new TH.BoxGeometry(2.3, .16, 1.9), Mt(0x9c6b3a)); plat.position.y = 2.4; pot.add(plat);
@@ -148,8 +189,8 @@ SOLO.mochimaki = { n: '¡Lluvia de Mochis!', e: '🍡', d: 'En las fiestas de lo
 // Se agita la caja y sale un palito con un número en kanji. Busca el cajón con ese número antes de que se acabe el tiempo. ¡Y aprendes los números en japonés!
 const KN = ['一', '二', '三', '四', '五', '六', '七', '八', '九'], KR = ['ichi', 'ni', 'san', 'yon', 'go', 'roku', 'nana', 'hachi', 'kyū'];
 const FORT = [['大吉', 'Daikichi: ¡gran suerte!'], ['中吉', 'Chūkichi: buena suerte'], ['小吉', 'Shōkichi: un poquito de suerte'], ['末吉', 'Suekichi: la suerte llegará después']];
-SOLO.omikuji = { n: 'Omikuji Relámpago', e: '🎋', d: 'En los templos se agita una caja hasta que sale un palito con un número. Ese número dice qué <b>cajón</b> abrir para leer tu fortuna. Mira el número en <b>kanji</b> y toca el cajón correcto antes de que se acabe la mecha. Son 8 palitos; abajo aparece una pista.', how: () => '👆 Toca el cajón correcto',
-  run: async (S0) => { const { sc, mon, C, F, TH, st } = await scene(S0, ['#ffe0e6', '#fff0f2', '#fffaf4'], 0xcfc6b4);
+SOLO.omikuji = { n: 'Omikuji Relámpago', e: '🎋', noDress: true, d: 'En los templos se agita una caja hasta que sale un palito con un número. Ese número dice qué <b>cajón</b> abrir para leer tu fortuna. Mira el número en <b>kanji</b> y toca el cajón correcto antes de que se acabe la mecha. Son 8 palitos; abajo aparece una pista.', how: () => '👆 Toca el cajón correcto',
+  run: async (S0) => { const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#ffe0e6', '#fff0f2', '#fffaf4'], 0xcfc6b4, { temple: 'sensoji' }, 'yuki', { floorCol: '#eef1f6', groundCol: '#f2f4f8', fujiTh: -.3 });
     const cab = new TH.Group(); cab.position.set(0, 0, -1.6); sc.add(cab); const body = mesh(new TH.BoxGeometry(3.2, 3, .8), Mt(0x8a5a2b)); body.position.y = 1.5; cab.add(body);
     const drawers = []; for (let k = 0; k < 9; k++) { const r = Math.floor(k / 3), c = k % 3; const d = mesh(new TH.BoxGeometry(.9, .8, .2), Mt(0xc98a4a)); d.position.set((c - 1) * 1, 2.5 - r * .95, .45); cab.add(d); const lb = label(KN[k], .5, .5, '#fff8ec', '#c8202a'); lb.position.set((c - 1) * 1, 2.5 - r * .95, .58); cab.add(lb); drawers.push(d); }
     const boxG = new TH.Group(); boxG.position.set(2.5, 0, -.6); boxG.scale.setScalar(.75); sc.add(boxG); const hex = mesh(new TH.CylinderGeometry(.32, .32, 1.1, 6), Mt(0xc8202a)); hex.position.y = 1.3; boxG.add(hex); const stick = mesh(new TH.BoxGeometry(.06, .7, .06), Mt(0xf2e3b0)); stick.position.y = 1.3; boxG.add(stick);
@@ -177,12 +218,17 @@ SOLO.omikuji = { n: 'Omikuji Relámpago', e: '🎋', d: 'En los templos se agita
 
 // ================= 5) Farolito Río Abajo — tōrō nagashi =================
 // Guía tu farolito de papel por el río: pasa por los toriis flotantes y esquiva las rocas.
-SOLO.toro = { n: 'Farolito Río Abajo', e: '🏮', d: 'En el festival de verano, la gente suelta <b>farolitos de papel</b> en el río. Guía el tuyo con ◀ ▶: pasa por debajo de los <b>toriis</b> flotantes y esquiva las rocas. ¡Cada torii vale un punto!', how: () => '◀ ▶ para guiar',
-  run: async (S0) => { const { sc, mon, C, F, TH, st } = await scene(S0, ['#2a2a5a', '#5a4a8a', '#ffb38a'], 0x3f6b3a, false);
+SOLO.toro = { n: 'Farolito Río Abajo', e: '🏮', noDress: true, d: 'En el festival de verano, la gente suelta <b>farolitos de papel</b> en el río. Guía el tuyo con ◀ ▶: pasa por debajo de los <b>toriis</b> flotantes y esquiva las rocas. ¡Cada torii vale un punto!', how: () => '◀ ▶ para guiar',
+  run: async (S0) => { const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#2a2a5a', '#5a4a8a', '#ffb38a'], 0x3f6b3a, false, 'matsuri', { c: new (T().Vector3)(0, 0, -60), follow: true, fogN: 30, fogF: 160, area: [14, 7, 30] });
     sc.fog && (sc.fog.near = 25, sc.fog.far = 70); const river = mesh(new TH.PlaneGeometry(8, 300), Mt(0x3a7ad0, { roughness: .15, metalness: .1 })); river.rotation.x = -Math.PI / 2; river.position.set(0, .02, -140); sc.add(river);
-    for (let z = 4; z > -290; z -= 5) [-1, 1].forEach(s => { const b = Math.random() < .5 ? G.FZ_PARTS.pine(rnd(.9, 1.3)) : G.FZ_PARTS.tree(true, rnd(1, 1.3)); b.position.set(s * rnd(5, 7), 0, z + rnd(-2, 2)); sc.add(b); if (Math.random() < .35) { const l = X().emojiSprite('🏮', .6); l.position.set(s * 4.4, 1.6, z); sc.add(l); } });
+    if (lx) { const L = LU(), sak = [], pin = [], lan = []; river.material = L.waterMat(lx, { deep: '#0a1430' }); river.position.y = .03;
+      for (let z = 4; z > -290; z -= 4.2) [-1, 1].forEach(s2 => { (Math.random() < .45 ? pin : sak).push([s2 * rnd(5.2, 7.5), z + rnd(-1.5, 1.5), rnd(.9, 1.25)]); if (Math.random() < .4) lan.push(new TH.Vector3(s2 * 4.5, 0, z)); });
+      L.forest(lx, 'sakura', sak); L.forest(lx, 'pine', pin); lan.forEach(v => L.toro(lx, v.x, v.z, .9)); L.glows(lx, lan.map(v => v.clone().setY(.95)), '#ffc070', 1);
+      for (let z = -6; z > -290; z -= 34) L.string(lx, new TH.Vector3(-5.6, 3.4, z), new TH.Vector3(5.6, 3.4, z - 3), 9, { sag: .7 });
+      const fl = []; for (let k = 0; k < 40; k++) fl.push([rnd(-3.6, 3.6), -rnd(8, 285)]); L.floaters(lx, fl); L.hanabi(lx, { n: 3, R: 130, y0: 30, y1: 55 }); L.village(lx, 14, -1.3, 1.3, 30, 60); }
+    else for (let z = 4; z > -290; z -= 5) [-1, 1].forEach(s => { const b = Math.random() < .5 ? G.FZ_PARTS.pine(rnd(.9, 1.3)) : G.FZ_PARTS.tree(true, rnd(1, 1.3)); b.position.set(s * rnd(5, 7), 0, z + rnd(-2, 2)); sc.add(b); if (Math.random() < .35) { const l = X().emojiSprite('🏮', .6); l.position.set(s * 4.4, 1.6, z); sc.add(l); } });
     const land = mesh(new TH.PlaneGeometry(40, 320), Mt(0x3f6b3a, { roughness: 1 })); land.rotation.x = -Math.PI / 2; land.position.set(0, 0, -140); sc.add(land);
-    for (let k = 0; k < 18; k++) { const f = X().emojiSprite('🏮', .35); f.position.set(rnd(-3.5, 3.5), .3, -rnd(10, 280)); sc.add(f); }
+    if (!lx) for (let k = 0; k < 18; k++) { const f = X().emojiSprite('🏮', .35); f.position.set(rnd(-3.5, 3.5), .3, -rnd(10, 280)); sc.add(f); }
     const lamp = new TH.Group(); const base = mesh(new TH.BoxGeometry(.7, .12, .7), Mt(0x8a5a2b)); base.position.y = .06; lamp.add(base); const pap = mesh(new TH.BoxGeometry(.55, .6, .55), Mt(0xfff1c9, { emissive: 0xffb347, emissiveIntensity: .9, transparent: true, opacity: .95 })); pap.position.y = .45; lamp.add(pap);
     const lt = new TH.PointLight(0xffb347, 2.2, 6); lt.position.y = .6; lamp.add(lt); const top = mesh(new TH.BoxGeometry(.6, .06, .6), Mt(0x8a5a2b)); top.position.y = .78; lamp.add(top); sc.add(lamp);
     mon.scale.multiplyScalar(.45); mon.position.set(0, .82, 0); mon.rotation.y = Math.PI; lamp.add(mon); // pasajero pequeñito encima
@@ -212,14 +258,14 @@ const crane = (col = 0xff6b8a, s = 1) => { const TH = T(), g = new TH.Group();
   const head = mesh(new TH.ConeGeometry(.04 * s, .14 * s, 4), Mt(col, { flatShading: true })); head.position.set(-.47 * s, .42 * s, 0); head.rotation.z = 2.3; g.add(head);
   const tail = mesh(new TH.ConeGeometry(.04 * s, .45 * s, 4), Mt(col, { flatShading: true })); tail.position.set(.32 * s, .17 * s, 0); tail.rotation.z = -.7; g.add(tail);
   g.userData.wings = [wl, wr]; return g; };
-const dojo = (sc) => { const TH = T(); const tat = mesh(new TH.BoxGeometry(7, .06, 4.5), Mt(0xd9cb8e, { roughness: .95 })); tat.position.set(0, .03, 0); sc.add(tat); for (let k = -1; k <= 1; k++) { const ln = mesh(new TH.BoxGeometry(.05, .07, 4.5), Mt(0x3a5a2a)); ln.position.set(k * 2.33, .04, 0); sc.add(ln); }
+const dojo = (sc, lx) => { if (lx) return dojoLux(sc, lx); const TH = T(); const tat = mesh(new TH.BoxGeometry(7, .06, 4.5), Mt(0xd9cb8e, { roughness: .95 })); tat.position.set(0, .03, 0); sc.add(tat); for (let k = -1; k <= 1; k++) { const ln = mesh(new TH.BoxGeometry(.05, .07, 4.5), Mt(0x3a5a2a)); ln.position.set(k * 2.33, .04, 0); sc.add(ln); }
   const wall = mesh(new TH.BoxGeometry(12, 5, .2), Mt(0xf4ead2)); wall.position.set(0, 2.5, -3.2); sc.add(wall); for (let k = -3; k <= 3; k++) { const b = mesh(new TH.BoxGeometry(.12, 5, .25), Mt(0x6b4423)); b.position.set(k * 1.7, 2.5, -3.1); sc.add(b); } const bm = mesh(new TH.BoxGeometry(12, .15, .3), Mt(0x6b4423)); bm.position.set(0, 3.4, -3.05); sc.add(bm); };
 const table = (sc, w = 2.4, d = 1.3, x = 0, z = 0) => { const TH = T(), g = new TH.Group(); const top = mesh(new TH.BoxGeometry(w, .12, d), Mt(0x5a2e1a, { roughness: .4 })); top.position.y = .62; g.add(top); [-1, 1].forEach(sx => [-1, 1].forEach(sz => { const l = mesh(new TH.BoxGeometry(.1, .6, .1), Mt(0x3a1e10)); l.position.set(sx * (w / 2 - .12), .3, sz * (d / 2 - .1)); g.add(l); })); g.position.set(x, 0, z); sc.add(g); return g; };
 
 // ================= 6) Grulla Express — origami de memoria =================
 const DIRS = [['◀', 0], ['▲', 1], ['▶', 2], ['▼', 3]], DNOTE = [523, 659, 784, 1047];
-SOLO.grulla = { n: 'Grulla Express', e: '🕊️', d: 'En Japón dicen que quien dobla <b>mil grullas de papel</b> recibe un deseo. Mira las flechas que te enseña la hoja y luego <b>repítelas en el mismo orden</b> con los botones. Cada vez son más largas. ¡Cada serie completa es una grulla!', how: () => '👆 Repite las flechas',
-  run: async (S0) => { const { sc, mon, C, F, TH, st } = await scene(S0, ['#ffe6f0', '#fff2f6', '#fffaf6'], 0xd9cb8e, false); dojo(sc); table(sc, 2.4, 1.3, 0, .2);
+SOLO.grulla = { n: 'Grulla Express', e: '🕊️', noDress: true, d: 'En Japón dicen que quien dobla <b>mil grullas de papel</b> recibe un deseo. Mira las flechas que te enseña la hoja y luego <b>repítelas en el mismo orden</b> con los botones. Cada vez son más largas. ¡Cada serie completa es una grulla!', how: () => '👆 Repite las flechas',
+  run: async (S0) => { const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#ffe6f0', '#fff2f6', '#fffaf6'], 0xd9cb8e, false, 'aki', { fujiTh: .25, parts: false }); dojo(sc, lx); table(sc, 2.4, 1.3, 0, .2);
     const PCOL = [0xff6b8a, 0x5ed3ff, 0xffd45a, 0x7ee08a, 0xc39bff]; const paper = new TH.Group(); paper.position.set(0, .7, .2); sc.add(paper);
     const sheet = mesh(new TH.PlaneGeometry(1, 1), Mt(PCOL[0], { side: 2, roughness: .8 })); sheet.rotation.x = -Math.PI / 2; paper.add(sheet);
     mon.position.set(-1.9, 0, .6); mon.rotation.y = Math.PI * .75; const shelf = new TH.Vector3(0, 1.9, -2.9);
@@ -244,8 +290,8 @@ SOLO.grulla = { n: 'Grulla Express', e: '🕊️', d: 'En Japón dicen que quien
     pad.off(); big.remove(); tg.rm(); return finish(C, mon, good / (TOT - 2), `¡Doblaste ${cranes} grulla${cranes === 1 ? '' : 's'} de papel!`); } };
 
 // ================= 7) Tijeras de Bonsái — tocar los brotes =================
-SOLO.bonsai = { n: 'Tijeras de Bonsái', e: '🌳', d: 'El maestro de bonsái necesita ayuda. Le salen <b>brotes locos</b> verdes al arbolito: <b>tócalos</b> para cortarlos antes de que crezcan. ¡Pero no cortes las <b>flores</b> 🌸! 22 segundos.', how: () => '👆 Toca los brotes',
-  run: async (S0) => { const { sc, mon, C, F, TH, st } = await scene(S0, ['#dff3e0', '#eef9ee', '#fffaf0'], 0xcfc6b4, false); dojo(sc); table(sc, 3, 1.6, 0, -.3);
+SOLO.bonsai = { n: 'Tijeras de Bonsái', e: '🌳', noDress: true, d: 'El maestro de bonsái necesita ayuda. Le salen <b>brotes locos</b> verdes al arbolito: <b>tócalos</b> para cortarlos antes de que crezcan. ¡Pero no cortes las <b>flores</b> 🌸! 22 segundos.', how: () => '👆 Toca los brotes',
+  run: async (S0) => { const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#dff3e0', '#eef9ee', '#fffaf0'], 0xcfc6b4, false, 'haru', { fujiTh: -.25, parts: false }); dojo(sc, lx); table(sc, 3, 1.6, 0, -.3);
     const pot = mesh(new TH.BoxGeometry(1.8, .35, .9), Mt(0x2b4a7a, { roughness: .3 })); pot.position.set(0, .86, -.3); sc.add(pot); const soil = mesh(new TH.BoxGeometry(1.7, .04, .8), Mt(0x5a3a20)); soil.position.set(0, 1.04, -.3); sc.add(soil);
     const trunk = [[0, 1.05, -.3, .12, .9, .3], [.18, 1.75, -.3, .09, .7, -.9], [-.1, 1.85, -.3, .08, .6, 1.1]]; trunk.forEach(([x, y, z, r, h, rz]) => { const c = mesh(new TH.CylinderGeometry(r * .7, r, h, 8), Mt(0x6b4423)); c.position.set(x, y + h / 2 - .1, z); c.rotation.z = rz * .5; sc.add(c); });
     const PADS = [[-.7, 2.05, -.3], [.75, 1.9, -.3], [0, 2.45, -.3], [-.35, 1.65, -.1], [.4, 2.25, -.15], [.95, 2.3, -.3], [-.9, 2.5, -.3]];
@@ -273,8 +319,8 @@ SOLO.bonsai = { n: 'Tijeras de Bonsái', e: '🌳', d: 'El maestro de bonsái ne
 const KJ = [['一', 'ichi', 'uno', [[[.14, .5], [.86, .5]]]], ['十', 'jū', 'diez', [[[.14, .45], [.86, .45]], [[.5, .12], [.5, .9]]]], ['人', 'hito', 'persona', [[[.52, .12], [.46, .48], [.14, .88]], [[.48, .46], [.86, .88]]]],
   ['川', 'kawa', 'río', [[[.27, .18], [.25, .55], [.13, .86]], [[.5, .26], [.5, .74]], [[.78, .14], [.8, .9]]]], ['山', 'yama', 'montaña', [[[.5, .1], [.5, .82]], [[.18, .36], [.18, .82], [.82, .82]], [[.82, .36], [.82, .82]]]]];
 const samp = (pl, st = .02) => { const o = []; for (let i = 0; i < pl.length - 1; i++) { const [a, b] = [pl[i], pl[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / st)); for (let k = 0; k <= n; k++) o.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } return o; };
-SOLO.shodo = { n: 'Pincel Maestro', e: '🖌️', d: 'Esto es <b>shodō</b>, la caligrafía japonesa. Con el dedo, <b>pinta encima de la guía gris</b> cada trazo, empezando en el punto rojo. Mientras más parejo, más tinta dorada. ¡Son 5 kanji fáciles y aprendes qué significan!', how: () => '✍️ Pinta sobre la guía',
-  run: async (S0) => { const { sc, mon, C, F, TH, st } = await scene(S0, ['#f4ead2', '#faf3e4', '#fffaf2'], 0xd9cb8e, false); dojo(sc); table(sc, 2.4, 1.2, 0, .3);
+SOLO.shodo = { n: 'Pincel Maestro', e: '🖌️', noDress: true, d: 'Esto es <b>shodō</b>, la caligrafía japonesa. Con el dedo, <b>pinta encima de la guía gris</b> cada trazo, empezando en el punto rojo. Mientras más parejo, más tinta dorada. ¡Son 5 kanji fáciles y aprendes qué significan!', how: () => '✍️ Pinta sobre la guía',
+  run: async (S0) => { const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#f4ead2', '#faf3e4', '#fffaf2'], 0xd9cb8e, false, 'yuki', { fujiTh: .2, parts: 'snow', area: [10, 7, 10], c: new (T().Vector3)(0, 0, -12), floorCol: '#eef1f6', groundCol: '#f2f4f8' }); dojo(sc, lx); table(sc, 2.4, 1.2, 0, .3);
     mon.position.set(-1.9, 0, 1); mon.rotation.y = Math.PI * .8; st.look(new TH.Vector3(0, 1.2, 0), 5, 2); st.camP.copy(st.camT);
     const wrap = div('fzp-paper', ''); wrap.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-40%);z-index:6;background:#fffdf5;border-radius:10px;box-shadow:0 10px 30px #0004;border:8px solid #6b4423;touch-action:none';
     const S = Math.round(Math.min(innerWidth * .82, innerHeight * .58, 460)), cv = document.createElement('canvas'), dpr = Math.min(2, devicePixelRatio || 1); cv.width = cv.height = S * dpr; cv.style.cssText = `width:${S}px;height:${S}px;display:block;touch-action:none`; wrap.appendChild(cv); const g = cv.getContext('2d'); g.scale(dpr, dpr);
@@ -296,11 +342,14 @@ SOLO.shodo = { n: 'Pincel Maestro', e: '🖌️', d: 'Esto es <b>shodō</b>, la 
     clearInterval(tick); ck.rm(); wrap.remove(); tg.rm(); const avg = qs.reduce((a, b) => a + b, 0) / KJ.length; return finish(C, mon, (avg - .35) / .5, `¡Pintaste ${qs.length} kanji!`); } };
 
 // ================= 9) Té sin Derramar — equilibrio =================
-SOLO.bandeja = { n: 'Té sin Derramar', e: '🍵', d: 'Lleva el té al jardín con la bandeja <b>en la cabeza</b>, ¡como un maestro! La bandeja se ladea sola y el viento 🍃 la empuja. <b>Mantén apretado ◀ o ▶</b> para enderezarla y que la burbuja quede en lo verde. Si se ladea mucho, se derrama el té.', how: () => '✋ Mantén ◀ ▶ para equilibrar',
-  run: async (S0) => { const { sc, mon, C, F, TH, st } = await scene(S0, ['#cfeaff', '#e9f6ff', '#fffaf0'], 0x7fb069, false); const PT = G.FZ_PARTS;
+SOLO.bandeja = { n: 'Té sin Derramar', e: '🍵', noDress: true, d: 'Lleva el té al jardín con la bandeja <b>en la cabeza</b>, ¡como un maestro! La bandeja se ladea sola y el viento 🍃 la empuja. <b>Mantén apretado ◀ o ▶</b> para enderezarla y que la burbuja quede en lo verde. Si se ladea mucho, se derrama el té.', how: () => '✋ Mantén ◀ ▶ para equilibrar',
+  run: async (S0) => { const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#cfeaff', '#e9f6ff', '#fffaf0'], 0x7fb069, false, 'aki', { c: new (T().Vector3)(0, 0, -16), follow: true, area: [12, 7, 20] }); const PT = G.FZ_PARTS;
     const LEN = 34; for (let k = 0; k < 30; k++) { const s2 = mesh(new TH.CylinderGeometry(rnd(.35, .45), .45, .12, 9), Mt(0xb8b0a0, { flatShading: true })); s2.position.set(Math.sin(k * .5) * .3, .06, -k * 1.2); sc.add(s2); }
-    for (let z = 2; z > -LEN - 6; z -= 3.2) [-1, 1].forEach(sx => { const o = Math.random() < .35 ? PT.lanternStone(1) : Math.random() < .5 ? PT.pine(rnd(1, 1.4)) : PT.tree(true, rnd(1, 1.3)); o.position.set(sx * rnd(2.4, 3.6), 0, z + rnd(-1, 1)); sc.add(o); });
-    const pond = mesh(new TH.CircleGeometry(2.2, 24), Mt(0x6fc3ff, { roughness: .1 })); pond.rotation.x = -Math.PI / 2; pond.position.set(-4.5, .03, -12); sc.add(pond); const house = PT.hall(4, 3); house.position.set(0, 0, -LEN - 4); sc.add(house);
+    if (lx) { const L = LU(), mp = [], pn = [], bs = []; for (let z = 2; z > -LEN - 6; z -= 2.6) [-1, 1].forEach(sx => { const r0 = Math.random(); if (r0 < .25) L.toro(lx, sx * rnd(2.2, 2.8), z, 1); else (r0 < .45 ? pn : r0 < .65 ? bs : mp).push([sx * rnd(3.6, 5.2), z + rnd(-1, 1), rnd(.8, 1.05)]); });
+      L.forest(lx, 'maple', mp, { cols: L.MOMIJI }); L.forest(lx, 'pine', pn); L.forest(lx, 'bush', bs); L.forest(lx, 'maple', L.scatter(lx, 14, -1.4, 1.4, 9, 18, 1.2, 1.6), { cols: [0xe8a03a, 0xd9842a, 0xc86a2a, 0x9aa04a] });
+      L.lake(lx, -5.2, -12, 4.6, 6, { deep: '#1f4a4a', y: .03, refl: .3 }); const TP = G.FZ_TEMPLO, hs = TP && TP.ginkakuji ? TP.ginkakuji() : PT.hall(4, 3); hs.position.set(0, 0, -LEN - 6); sc.add(hs); L.bamboo(lx, L.scatter(lx, 26, -1.5, 1.5, 7, 12, .8, 1.1).filter(([x]) => Math.abs(x) > 4.5)); }
+    else { for (let z = 2; z > -LEN - 6; z -= 3.2) [-1, 1].forEach(sx => { const o = Math.random() < .35 ? PT.lanternStone(1) : Math.random() < .5 ? PT.pine(rnd(1, 1.4)) : PT.tree(true, rnd(1, 1.3)); o.position.set(sx * rnd(2.4, 3.6), 0, z + rnd(-1, 1)); sc.add(o); });
+    const pond = mesh(new TH.CircleGeometry(2.2, 24), Mt(0x6fc3ff, { roughness: .1 })); pond.rotation.x = -Math.PI / 2; pond.position.set(-4.5, .03, -12); sc.add(pond); const house = PT.hall(4, 3); house.position.set(0, 0, -LEN - 4); sc.add(house); }
     const tray = new TH.Group(); const plate = mesh(new TH.CylinderGeometry(.55, .5, .06, 24), Mt(0xc8202a, { roughness: .3 })); tray.add(plate); const cup = mesh(new TH.CylinderGeometry(.14, .1, .2, 14), Mt(0xffffff)); cup.position.set(-.15, .13, 0); tray.add(cup);
     const tea = mesh(new TH.CircleGeometry(.12, 14), Mt(0x7cb342)); tea.rotation.x = -Math.PI / 2; tea.position.set(-.15, .22, 0); tray.add(tea); [0, 1].forEach(k => { const d = mesh(new TH.SphereGeometry(.07, 8, 6), Mt([0xffb3c8, 0xffffff][k])); d.position.set(.2 + k * .14, .1, .05); tray.add(d); }); sc.add(tray);
     const lvl = div('fzp-meter', '<em></em><i></i><b></b>'), zone = lvl.querySelector('i'), bub = lvl.querySelector('b'); zone.style.cssText = 'left:30%;width:40%'; bub.style.cssText += ';width:22px;margin-left:-11px;border-radius:50%;background:#3d8bff';
