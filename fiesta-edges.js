@@ -8,11 +8,13 @@ const edgeOf = (k, n) => n <= 1 ? 'b' : EDGES[k] || 'b';
 G.FZ_EDGE = edgeOf; G.FZ_ROT = ROT;
 const SAFE = (side) => `env(safe-area-inset-${side})`;
 const place = (w) => { const e = w.dataset.edge, el = w.firstElementChild; if (!el) return; const W = el.offsetWidth, H = el.offsetHeight; if (!W || !H) return;
-  const s = w.style; s.width = W + 'px'; s.height = H + 'px'; s.transform = `rotate(${ROT[e]}deg)`; const off = (H - W) / 2; // al girar 90° el ancho y el alto se cambian
-  if (e === 'b') { s.left = `calc(50% - ${W / 2}px)`; s.bottom = `calc(${SAFE('bottom')} + 10px)`; }
-  else if (e === 't') { s.left = `calc(50% - ${W / 2}px)`; s.top = `calc(${SAFE('top')} + 60px)`; }
-  else if (e === 'l') { s.left = `calc(${SAFE('left')} + ${10 + off}px)`; s.top = `calc(50% - ${H / 2}px)`; }
-  else { s.right = `calc(${SAFE('right')} + ${10 + off}px)`; s.top = `calc(50% - ${H / 2}px)`; } };
+  // en el celular los botones van más chicos para que no tapen a los jugadores (se encogen desde su centro; se corrige la orilla)
+  const Z = (innerHeight <= 500 || innerWidth <= 500) && w.closest('#fzov') ? .74 : 1, gv = (1 - Z) * H / 2, gh = (1 - Z) * H / 2;
+  const s = w.style; s.width = W + 'px'; s.height = H + 'px'; s.transform = `rotate(${ROT[e]}deg)${Z < 1 ? ` scale(${Z})` : ''}`; const off = (H - W) / 2; // al girar 90° el ancho y el alto se cambian
+  if (e === 'b') { s.left = `calc(50% - ${W / 2}px)`; s.bottom = `calc(${SAFE('bottom')} + ${10 - gv}px)`; }
+  else if (e === 't') { s.left = `calc(50% - ${W / 2}px)`; s.top = `calc(${SAFE('top')} + ${(Z < 1 ? 46 : 60) - gv}px)`; }
+  else if (e === 'l') { s.left = `calc(${SAFE('left')} + ${10 + off - gh}px)`; s.top = `calc(50% - ${H / 2}px)`; }
+  else { s.right = `calc(${SAFE('right')} + ${10 + off - gh}px)`; s.top = `calc(50% - ${H / 2}px)`; } };
 // flechas ◀ ▶: para quien está arriba (girado 180°) el botón de su izquierda mueve hacia su izquierda en la pantalla
 const swapArrows = (el) => { const bs = [...el.querySelectorAll('button[data-s]')].filter(b => /[◀▶]/.test(b.textContent)); if (bs.length !== 2) return; const txt = bs.map(b => b.textContent.trim()).join(''); if (!/[◀▶]/.test(txt)) return; bs.forEach(b => { b.dataset.s = b.dataset.s === '0' ? '1' : '0'; }); };
 // la palanca dibuja la perilla en coordenadas de pantalla: la regresamos al marco girado del jugador
