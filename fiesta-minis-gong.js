@@ -96,7 +96,7 @@ MINI.campana = { n: 'Columpio del Gong', e: '🔔',
       const now = labelSprite('¡AHORA!', '#ffe14a', 512, 92); now.visible = false; g.add(now);
       const mon = await C.makeMon(S0.pl[i].c, 1.15); mon.position.set(-1.25, .24, 1.05); g.add(mon);
       g.userData.tagY = PY + 1.7;
-      P.push({ g, bell, bglow, log, ra, rb, pull, ring, tgt, now, lamps, mon, edge, pw: 0, A: .1, th: rnd(.6, 1.6), om: 3.5, win: .6, pushed: false, idle: 0, armed: false, ring2: 0, cool: 0, gongs: 0, flash: 0, cpu: S0.pl[i].kind !== 'human', skill: rnd(.62, .82), err: 0 }); }
+      P.push({ g, bell, bglow, log, ra, rb, pull, ring, tgt, now, lamps, mon, edge, pw: 0, A: .1, th: rnd(.6, 1.6), om: 3.5, win: .6, pushed: false, idle: 0, armed: false, ring2: 0, cool: 0, gongs: 0, flash: 0, cpu: G.FZ_CPU(S0.pl[i]), skill: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'g', rnd(.62, .82)), err: 0 }); }
     // cámara: todos completos y de frente
     if (two) st.look(new TH.Vector3(0, 3.6, ZB * .38), 11.4, 7.6); else { const cv = F.camFor(st, n, W, 6); st.look(new TH.Vector3(-.2, 2.1, 0), cv.d * .92, cv.h * .62); }
     st.camP.copy(st.camT);
