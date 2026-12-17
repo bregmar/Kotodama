@@ -188,16 +188,16 @@ SOLO.toro = { n: 'Farolito Río Abajo', e: '🏮', d: 'En el festival de verano,
     mon.scale.multiplyScalar(.45); mon.position.set(0, .82, 0); mon.rotation.y = Math.PI; lamp.add(mon); // pasajero pequeñito encima
     const LX = [-2.4, -1.2, 0, 1.2, 2.4]; let lane = 2, x = 0, z = 0, pts = 0, bump = 0; const objs = [];
     for (let k = 0; k < 14; k++) { const zz = -14 - k * 17; const tl = ri(5); const g = G.FZ_PARTS.torii(.55); g.position.set(LX[tl], 0, zz); sc.add(g); objs.push({ o: g, tl, z: zz, kind: 'torii' });
-      const rocks = [0, 1, 2, 3, 4].filter(l => l !== tl).sort(() => Math.random() - .5).slice(0, k < 3 ? 1 : 2); rocks.forEach(l => { const r = mesh(new TH.SphereGeometry(.5, 7, 5), Mt(0x6b6b70, { flatShading: true })); r.position.set(LX[l], .2, zz - 8.5); r.scale.y = .7; sc.add(r); objs.push({ o: r, tl: l, z: zz - 8.5, kind: 'rock' }); }); }
+      const rocks = [0, 1, 2, 3, 4].filter(l => l !== tl).sort(() => Math.random() - .5).slice(0, k < 2 ? 1 : k < 7 ? 2 : 3); rocks.forEach(l => { const r = mesh(new TH.SphereGeometry(.5, 7, 5), Mt(0x6b6b70, { flatShading: true })); r.position.set(LX[l], .2, zz - 8.5); r.scale.y = .7; sc.add(r); objs.push({ o: r, tl: l, z: zz - 8.5, kind: 'rock' }); }); }
     const tg = F.tags(st, [lamp], 'sm'); tg.set(0, '⛩️ 0'); tg.place();
     const move = (s) => { lane = Math.max(0, Math.min(4, lane + (s ? 1 : -1))); C.tone(500 + s * 120, 0, .05, 'sine', .04); };
     const off = Z().pads2(S0.pl, (i, s) => move(s)); await C.countdown(); const END = -14 - 13 * 17 - 6;
-    await F.runLoop(st, (t, dt) => { const v = 7 + Math.min(3, t * .1); z -= dt * v * (bump > 0 ? .5 : 1); bump -= dt; x += (LX[lane] - x) * Math.min(1, dt * 7);
+    await F.runLoop(st, (t, dt) => { const v = 9.5 + Math.min(5, t * .28); z -= dt * v * (bump > 0 ? .5 : 1); bump -= dt; x += (LX[lane] - x) * Math.min(1, dt * 7);
       lamp.position.set(x, Math.sin(t * 2.4) * .05, z); lamp.rotation.z = (LX[lane] - x) * -.12 + Math.sin(t * 1.7) * .04; lamp.rotation.x = bump > 0 ? Math.sin(t * 25) * .12 : 0; lt.intensity = 2 + Math.sin(t * 9) * .3; if ((lamp.userData.wv = (lamp.userData.wv || 0) - dt) <= 0) { lamp.userData.wv = 2.3; act(mon, Math.random() < .7 ? 'wave' : 'cheer', 2.6); }
       st.look(new TH.Vector3(x * .5, .4, z - 3.2), 8.5, 4.6); st.camP.lerp(st.camT, .2);
       for (const o of objs) { if (o.done || Math.abs(o.z - z) > .5) continue; o.done = true; const hit = Math.abs(LX[o.tl] - x) < .65;
         if (o.kind === 'torii' && hit) { pts++; C.sfx.coin(1); st.burst(new TH.Vector3(LX[o.tl], 1.4, o.z), ['#ffd45a', '#ff8a5a', '#fff'], 16, { spd: 3 }); tg.set(0, '⛩️ ' + pts); }
-        else if (o.kind === 'rock' && hit) { bump = .7; C.tone(150, 0, .2, 'sine', .1, 90); st.burst(new TH.Vector3(LX[o.tl], .5, o.z), ['#9fd8ff', '#fff'], 14, { spd: 3 }); tg.set(0, '💦 ⛩️ ' + pts); } }
+        else if (o.kind === 'rock' && hit) { bump = .9; C.tone(150, 0, .2, 'sine', .1, 90); st.burst(new TH.Vector3(LX[o.tl], .5, o.z), ['#9fd8ff', '#fff'], 14, { spd: 3 }); tg.set(0, '💦 ⛩️ ' + pts); } }
       if (bot(S0) && Math.random() < dt * 4) { const nx = objs.filter(o => !o.done && o.z < z && o.z > z - 9).sort((a, b) => b.z - a.z); const r0 = nx.find(o => o.kind === 'rock' && o.tl === lane), tr = nx.find(o => o.kind === 'torii'); const want = r0 ? (lane < 4 ? lane + 1 : lane - 1) : tr && Math.random() < .5 ? tr.tl : lane; if (want !== lane) move(want > lane ? 1 : 0); }
       tg.place(); return z < END; });
     off(); tg.rm(); return finish(C, mon, pts / 12, `¡Tu farolito pasó ${pts} toriis!`); } };
