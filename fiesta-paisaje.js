@@ -1,0 +1,237 @@
+// Kotodama: paisajes deslumbrantes para los minijuegos de la Fiesta (G.FZ_PAIS). Diseño original, ambientado en Japón.
+// Inspirado en el acabado de «Nube Veloz»: cielo pintado por sombreador (degradado, sol con halo, nubes que se mueven,
+// estrellas, Vía Láctea y luna), cordilleras facetadas con nieve que se pierden en la bruma, un gran volcán nevado,
+// nubes pintadas con volumen, bandas de niebla en el horizonte, pájaros, linternas que suben al cielo, hanabi a lo lejos
+// y siluetas de pagodas y castillos. Lo llaman los minijuegos de fiesta-minis.js, fiesta-minis2.js y fiesta-minis3.js
+// justo después de st.setScene(sc). Reemplaza el cielo pintado de G.FZ_DRESS (fzDressSky) pero deja su bosque, suelo y vida.
+// Pensado para iPad/iPhone: las cordilleras van unidas en pocas mallas y todo se anima con uniformes.
+// localStorage.kFzPais = '0' lo apaga.
+(function () {
+const G = K.games = K.games || {}; const T = () => window.THREE;
+const rnd = (a, b) => a + Math.random() * (b - a), ri = (n) => Math.floor(Math.random() * n);
+const LOW = () => /iPhone|iPod/.test(navigator.userAgent) || Math.min(screen.width, screen.height) < 500;
+const cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; };
+const tex = (c) => { const t = new (T().CanvasTexture)(c); t.colorSpace = 'srgb'; return t; };
+const NOISE = `float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + vec2(1., 1.)), f.x), f.y); }
+float fbm(vec2 p){ float s = 0., a = .5; for (int k = 0; k < 5; k++) { s += a * vn(p); p = p * 2.03 + vec2(1.7, 9.2); a *= .5; } return s; }`;
+const OUT = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
+
+// ---------- ambientes (colores en sRGB; el sombreador los recibe ya en lineal) ----------
+// zen/mid/hor = cielo; sun = color del sol (y su dirección: az desde −z hacia +x, el = altura en grados);
+// cl/cs = nube iluminada/sombra; cov = cuánto cielo tapan las nubes; mt = roca de montaña cercana; air = bruma
+const PRE = {
+  dia: { zen: '#2f6fd8', mid: '#72aef0', hor: '#d9ecfb', sun: '#fff4dc', az: 25, el: 38, cl: '#ffffff', cs: '#9fb3d6', cov: .5, mt: '#5d7fa6', air: '#cfe2f6', snow: '#ffffff', hemi: ['#e8f4ff', '#7d6a48', 1.3], dir: ['#fff3dc', 2.2], fog: '#d4e7f8', star: 0 },
+  dorada: { zen: '#3b4fa0', mid: '#c37ea0', hor: '#ffc68a', sun: '#ffd9a0', az: -18, el: 7, cl: '#ffe0c4', cs: '#8a6a9e', cov: .46, mt: '#5a4f86', air: '#f3b494', snow: '#ffe6d6', hemi: ['#ffd9c0', '#6a4a5a', 1.25], dir: ['#ffcf9a', 2.3], fog: '#f2b99a', star: 0 },
+  alba: { zen: '#5468b8', mid: '#c9a2cc', hor: '#ffd6c8', sun: '#fff0dc', az: 30, el: 5, cl: '#fff0f0', cs: '#a89ac6', cov: .5, mt: '#7a7aae', air: '#efd2da', snow: '#fff4f6', hemi: ['#ffe6ee', '#6e6080', 1.25], dir: ['#ffe0cc', 2], fog: '#ecd4dc', star: .25 },
+  noche: { zen: '#050a24', mid: '#132a5e', hor: '#3a4a86', sun: '#fff6e0', az: 28, el: 32, cl: '#4a5a8e', cs: '#141c3c', cov: .62, mt: '#1a2350', air: '#2a3870', snow: '#b9c6ee', hemi: ['#8ea6ff', '#2a2440', 1.05], dir: ['#c8d6ff', 1.35], fog: '#24326a', star: 1, moon: 1 },
+  ocaso: { zen: '#1c2260', mid: '#6a3e86', hor: '#ff8a5a', sun: '#ffb070', az: -8, el: 3, cl: '#ffb38a', cs: '#4a3070', cov: .5, mt: '#3a2f66', air: '#c4708a', snow: '#ffd0c8', hemi: ['#ffc0b0', '#3a2a50', 1.2], dir: ['#ffb27a', 2.1], fog: '#b8708a', star: .45 } };
+const lin = (h) => new (T().Color)(h); // THREE.Color convierte de sRGB a lineal
+
+// ---------- cielo ----------
+const skyMat = (p, U) => { const TH = T(), dir = (az, el) => { const a = az * Math.PI / 180, e = el * Math.PI / 180; return new TH.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); };
+  const u = Object.assign({ uZen: { value: lin(p.zen) }, uMid: { value: lin(p.mid) }, uHor: { value: lin(p.hor) }, uSunC: { value: lin(p.sun) }, uSun: { value: dir(p.az, p.el) }, uMoon: { value: dir(p.az, p.el) },
+    uCl: { value: lin(p.cl) }, uCs: { value: lin(p.cs) }, uCov: { value: p.cov }, uStar: { value: p.star || 0 }, uIsMoon: { value: p.moon ? 1 : 0 } }, U);
+  return new TH.ShaderMaterial({ side: TH.BackSide, depthWrite: false, depthTest: false, fog: false, uniforms: u,
+    // sin traslación: el cielo queda «en el infinito» para cualquier cámara (también en pantalla dividida)
+    vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.); gl_Position = p.xyww; }',
+    fragmentShader: NOISE + `uniform vec3 uZen, uMid, uHor, uSunC, uSun, uMoon, uCl, uCs; uniform float uT, uCov, uStar, uIsMoon, uF; varying vec3 vD;
+      void main(){ vec3 d = normalize(vD); float y = d.y, s = max(dot(d, uSun), 0.);
+        vec2 hz = normalize(vec2(d.x, d.z) + 1e-5), hs = normalize(vec2(uSun.x, uSun.z) + 1e-5); float az = max(dot(hz, hs), 0.);
+        vec3 c = mix(uHor, uMid, smoothstep(-.02, .28, y)); c = mix(c, uZen, smoothstep(.22, .9, y)); c = mix(c, uHor * .8, smoothstep(0., -.25, y));
+        // resplandor del horizonte hacia el sol
+        c += uSunC * pow(az, 6.) * (1. - smoothstep(-.05, .35, y)) * .45 * (1. - uIsMoon * .8);
+        // estrellas y Vía Láctea
+        if (uStar > 0.) { vec2 sp = vec2(atan(d.z, d.x) * 140., asin(clamp(y, -1., 1.)) * 140.); vec2 ci = floor(sp); float h = h21(ci), tw = .6 + .4 * sin(uT * (2. + h * 5.) + h * 40.);
+          vec2 f = fract(sp) - .5; float st = smoothstep(.12, .0, length(f)) * step(.985, h) * tw; float band = exp(-pow(dot(d, normalize(vec3(.35, .55, -.75))) * 3.2, 2.));
+          float mw = band * (fbm(sp * .05) * .9 + fbm(sp * .13) * .3); c += (vec3(1.) * st * (1.2 + band * 2.) + vec3(.55, .6, 1.) * mw * .22) * uStar * smoothstep(-.02, .2, y); }
+        // nubes que corren (proyección plana sobre el cielo)
+        vec2 uv = d.xz / (y + .16) * 1.25 + vec2(uT * .006, uT * .011); float f = fbm(uv) * .66 + fbm(uv * 2.6 + 3.1) * .34; float cv = smoothstep(uCov, uCov + .28, f) * smoothstep(.0, .22, y);
+        float lit = clamp(.5 + (fbm(uv + hs * .08) - f) * 4., 0., 1.); vec3 cc = mix(uCs, uCl, lit * .75 + .25 * smoothstep(.5, .9, f));
+        cc += uSunC * pow(s, 5.) * .9 * (1. - smoothstep(.55, .85, f)); cc += uSunC * pow(az, 5.) * (1. - smoothstep(0., .3, y)) * .35; c = mix(c, cc, cv * .92);
+        // sol (o luna) con halo
+        if (uIsMoon > .5) { float m = max(dot(d, uMoon), 0.); float disk = smoothstep(.99955, .9997, m); vec2 mu = (d.xy - uMoon.xy) * 900.; float cr = fbm(mu * .5) * .35;
+          c += vec3(.75, .8, 1.) * pow(m, 60.) * .35 + vec3(.5, .55, .8) * pow(m, 8.) * .12; c = mix(c, vec3(1.15, 1.12, 1.) * (1. - cr), disk); }
+        else { c += uSunC * (pow(s, 9.) * .55 + pow(s, 90.) * .9) + uSunC * 3. * smoothstep(.9993, .9997, s) * (1. - cv * .8); }
+        c += vec3(.6, .6, .9) * uF * .25;
+        gl_FragColor = vec4(c, 1.); ${OUT} }` }); };
+
+// ---------- montañas facetadas (unidas en una malla por cordillera) ----------
+const peakGeo = (r, h, snow, rock, snowC, fuji) => { const TH = T(), g = new TH.ConeGeometry(r, h, fuji ? 40 : 9, fuji ? 10 : 6, true).toNonIndexed(), p = g.attributes.position, c = [], v = new TH.Vector3(), seed = Math.random() * 100;
+  const q = (x, z, y, s0) => { const t = Math.sin(Math.round(x * 5) * 12.9898 + Math.round(z * 5) * 78.233 + Math.round(y * 5) * 37.7 + s0 + seed) * 43758.5453; return (t - Math.floor(t)) * 2 - 1; };
+  for (let k = 0; k < p.count; k++) { v.fromBufferAttribute(p, k); const u = (v.y + h / 2) / h;
+    if (fuji) { const a = Math.atan2(v.z, v.x), rr = Math.hypot(v.x, v.z) || 1, prof = r * (.1 + .9 * Math.pow(1 - u, 1.65)) * (1 + Math.sin(a * 21) * .015 * (1 - u)); v.x = v.x / rr * prof; v.z = v.z / rr * prof; }
+    else if (u < .99) { const j = (1 - u) * r * .2; v.x += q(v.x, v.z, v.y, 1) * j; v.z += q(v.x, v.z, v.y, 2) * j; v.y += q(v.x, v.z, v.y, 3) * h * .05 * (1 - u); }
+    p.setXYZ(k, v.x, v.y + h / 2, v.z); }
+  g.computeVertexNormals(); const nr = g.attributes.normal;
+  for (let k = 0; k < p.count; k += 3) { // color por cara (facetas): nieve arriba con borde dentado, roca abajo
+    let yy = 0, a = 0; for (let j = 0; j < 3; j++) { yy += p.getY(k + j) / 3; a += Math.atan2(p.getZ(k + j), p.getX(k + j)) / 3; }
+    const u = yy / h, line = snow + Math.sin(a * 7 + seed) * .05 + Math.sin(a * 17 + seed * 2) * .03, gul = fuji ? Math.pow(Math.abs(Math.sin(a * 21)), 6) : 0;
+    const col = (u > line && !(fuji && gul > .6 && u < line + .1)) ? new TH.Color(snowC) : new TH.Color(rock).multiplyScalar(.75 + .35 * u + (Math.random() - .5) * .08);
+    for (let j = 0; j < 3; j++) c.push(col.r, col.g, col.b); }
+  g.setAttribute('color', new TH.Float32BufferAttribute(c, 3)); return g; };
+const merge = (parts) => { const TH = T(); let n = 0; parts.forEach(([g]) => n += g.attributes.position.count); const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3); let j = 0; const v = new TH.Vector3(), m = new TH.Matrix4(), nm = new TH.Vector3();
+  parts.forEach(([g, x, y, z, s, ry]) => { const a = g.attributes.position, b = g.attributes.normal, c = g.attributes.color, cs = Math.cos(ry || 0), sn = Math.sin(ry || 0);
+    for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i); const vx = v.x * cs + v.z * sn, vz = -v.x * sn + v.z * cs; P[j * 3] = vx * s + x; P[j * 3 + 1] = v.y * s + y; P[j * 3 + 2] = vz * s + z;
+      nm.fromBufferAttribute(b, i); N[j * 3] = nm.x * cs + nm.z * sn; N[j * 3 + 1] = nm.y; N[j * 3 + 2] = -nm.x * sn + nm.z * cs; C[j * 3] = c.getX(i); C[j * 3 + 1] = c.getY(i); C[j * 3 + 2] = c.getZ(i); j++; } g.dispose(); });
+  const out = new TH.BufferGeometry(); out.setAttribute('position', new TH.Float32BufferAttribute(P, 3)); out.setAttribute('normal', new TH.Float32BufferAttribute(N, 3)); out.setAttribute('color', new TH.Float32BufferAttribute(C, 3)); out.computeBoundingSphere(); return out; };
+// material de montaña: luz normal + bruma propia (más fuerte abajo y a lo lejos) del color del horizonte
+const mtMat = (air, k, mistH) => { const TH = T(), m = new TH.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .95, fog: false });
+  const U = { uAir: { value: lin(air) }, uK: { value: k }, uMH: { value: mistH } };
+  m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vWY;').replace('#include <project_vertex>', '#include <project_vertex>\nvWY = (modelMatrix * vec4(transformed, 1.)).y;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uAir; uniform float uK, uMH; varying float vWY;')
+      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\nfloat mist = 1. - smoothstep(0., uMH, vWY); gl_FragColor.rgb = mix(gl_FragColor.rgb, uAir, clamp(uK + (1. - uK) * mist * .85, 0., 1.));'); };
+  m.customProgramCacheKey = () => 'fzpaisMt'; return m; };
+// banda de niebla (anillo abierto con degradado hacia arriba)
+const haze = (R, H, col, a) => { const TH = T(), m = new TH.Mesh(new TH.CylinderGeometry(R, R, H, 64, 1, true), new TH.ShaderMaterial({ transparent: true, depthWrite: false, side: TH.BackSide, fog: false,
+  uniforms: { uC: { value: lin(col) }, uA: { value: a } }, vertexShader: 'varying float vY; void main(){ vY = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+  fragmentShader: `uniform vec3 uC; uniform float uA; varying float vY; void main(){ gl_FragColor = vec4(uC, uA * pow(1. - vY, 2.2)); ${OUT} }` })); m.position.y = H / 2 - 2; m.renderOrder = -5; return m; };
+
+// ---------- nubes pintadas con volumen ----------
+const cloudCanvas = (pal, W = 256, H = 150) => cv(W, H, (g) => { const B = [];
+  for (let k = 0; k < 30; k++) { const x = W / 2 + (Math.random() - .5) * W * .66, r = rnd(.09, .19) * W * (1 - Math.abs(x - W / 2) / W * 1.2), y = H * .66 - Math.pow(Math.random(), .8) * H * .34; if (y + r * .5 > H * .8 || r < 6) continue; B.push([x, y, r]); }
+  B.forEach(([x, y, r]) => { const gr = g.createRadialGradient(x, y, r * .2, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.7, 'rgba(255,255,255,.95)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); });
+  g.globalCompositeOperation = 'source-atop'; const vg = g.createLinearGradient(0, H * .2, 0, H * .8); vg.addColorStop(0, pal[0]); vg.addColorStop(.6, pal[0]); vg.addColorStop(1, pal[1]); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+  B.sort((a, b) => a[1] - b[1]).forEach(([x, y, r]) => { const sh = g.createRadialGradient(x + r * .2, y + r * .35, r * .1, x, y, r * 1.05); sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, pal[3]); g.fillStyle = sh; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    const hl = g.createRadialGradient(x - r * .3, y - r * .4, 0, x - r * .3, y - r * .4, r * .8); hl.addColorStop(0, pal[2]); hl.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = hl; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); });
+  g.globalCompositeOperation = 'source-over'; });
+
+// ---------- piezas de lugar: pagoda, castillo, torii en el agua ----------
+const castle = () => { const FX2 = G.FZ_FX2, B = FX2.B(); B.add('box', 0, 1.4, 0, 8, 2.8, 6.4, 0x8d8a82); B.add('box', 0, 2.9, 0, 8.4, .25, 6.8, 0x6a6660);
+  let y = 3.05; [[6.6, 5, 1.6], [5.2, 4, 1.35], [3.9, 3, 1.2], [2.8, 2.2, 1.1]].forEach(([w, d, h], i) => { B.add('box', 0, y + h / 2, 0, w, h, d, 0xf6f2ea); for (let k = -2; k <= 2; k++) B.add('box', k * w / 5, y + h * .55, d / 2 + .02, .34, .34, .04, 0x2a2a30);
+    FX2.roof(B, 0, y + h, 0, w + 1.3, d + 1.3, i === 3 ? 1.3 : .8, { col: 0x2f3c4a, t1: i === 3 ? 1 : .6, lift: .35, tile: .2 }); y += h + (i === 3 ? 1.4 : .75); });
+  B.add('box', -.7, y - .2, 0, .25, .5, .18, 0xe0b040); B.add('box', .7, y - .2, 0, .25, .5, .18, 0xe0b040); // shachihoko dorados
+  const g = new (T().Group)(); g.add(B.mesh({ noise: .04 })); return g; };
+
+// ---------- entrada ----------
+// opt: c = [x, z] centro del juego; r = radio de las cordilleras; fuji (true | ángulo en grados); land = ['pagoda', 'castillo']
+//      birds, lanterns (linternas al cielo), hanabi, keepFog, fog = [near, far], mist = altura de bruma, clouds = cuántas nubes pintadas
+const P = G.FZ_PAIS = (st, sc, pre = 'dia', opt = {}) => { if (localStorage.kFzPais === '0') return null; const TH = T(); try {
+  const p = Object.assign({}, PRE[pre] || PRE.dia, opt.p || {}), low = LOW(), c = opt.c || [0, 0], R = opt.r || 190, U = { uT: { value: 0 }, uF: { value: 0 } };
+  const root = new TH.Group(); root.name = 'fzPais'; root.userData.dz = 1; root.position.set(c[0], 0, c[1]); sc.add(root);
+  // quita el cielo pintado de FZ_DRESS (el bosque y el suelo se quedan) y el fondo plano
+  const hideDress = () => sc.children.forEach(o => { if (o.name === 'fzDressSky') o.visible = false; }); hideDress();
+  sc.background = lin(p.hor); if (!opt.keepFog) { const f = opt.fog || [70, 300]; sc.fog = new TH.Fog(lin(p.fog).getHex(), f[0], f[1]); sc.fog.color.copy(lin(p.fog)); }
+  sc.children.forEach(o => { if (o.isHemisphereLight) { o.color.set(p.hemi[0]); o.groundColor.set(p.hemi[1]); o.intensity = p.hemi[2]; } if (o.isDirectionalLight && o === sc.userData.sun) { o.color.set(p.dir[0]); o.intensity = p.dir[1]; } });
+  const sky = new TH.Mesh(new TH.SphereGeometry(10, 32, 16), skyMat(p, U)); sky.frustumCulled = false; sky.renderOrder = -20; sky.userData.dz = 1; root.add(sky);
+  // cordilleras: lejana (azulada), media y cercana; el volcán nevado al fondo
+  const sunA = p.az * Math.PI / 180, back = opt.back != null ? opt.back * Math.PI / 180 : 0; // 0 = hacia −z (detrás del juego)
+  const ring = (r0, r1, N, hm, hM, k, snow, arc) => { const parts = []; for (let i = 0; i < N; i++) { const a = back + (arc ? (i / (N - 1) - .5) * arc : i / N * Math.PI * 2) + rnd(-.04, .04), rr = rnd(r0, r1), h = rnd(hm, hM), r = h * rnd(1.4, 2.1);
+      parts.push([peakGeo(r, h, snow, p.mt, p.snow, false), Math.sin(a) * rr, -2, -Math.cos(a) * rr, 1, rnd(0, 6)]); }
+    const m = new TH.Mesh(merge(parts), mtMat(p.air, k, opt.mist ?? 14)); m.renderOrder = -8; m.userData.dz = 1; m.castShadow = m.receiveShadow = false; root.add(m); return m; };
+  ring(R * 1.45, R * 1.65, low ? 18 : 26, 40, 78, .55, .56);
+  ring(R * 1.12, R * 1.3, low ? 16 : 24, 26, 52, .32, .7);
+  if (!opt.noNear) ring(R * .82, R * .98, low ? 12 : 18, 14, 30, .14, .9, opt.nearArc ?? 4.2);
+  if (opt.fuji !== false) { const fa = back + (typeof opt.fuji === 'number' ? opt.fuji : (p.az > 0 ? -22 : 24)) * Math.PI / 180, fr = R * 1.25;
+    const fm = new TH.Mesh(merge([[peakGeo(95, 70, .62, '#4b5c92', p.snow, true), Math.sin(fa) * fr, -3, -Math.cos(fa) * fr, 1, 0]]), mtMat(p.air, .28, 16)); fm.renderOrder = -8; fm.userData.dz = 1; root.add(fm); }
+  root.add(haze(R * 1.38, 40, p.air, .85)); root.add(haze(R * 1.02, 22, p.air, .6)); if (opt.mistNear) root.add(haze(R * .7, 14, p.air, .5));
+  // nubes pintadas que pasan despacio
+  const ct = [0, 1, 2].map(() => tex(cloudCanvas([p.cl, p.cs, 'rgba(255,252,245,.8)', 'rgba(40,30,70,.1)']))), CL = [];
+  const NC = opt.clouds ?? (pre === 'noche' ? 6 : low ? 8 : 12); for (let k = 0; k < NC; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: ct[k % 3], transparent: true, depthWrite: false, fog: false, opacity: pre === 'noche' ? .3 : .92, color: pre === 'noche' ? 0x8090c0 : 0xffffff }));
+    const a = back + rnd(-1.6, 1.6), rr = R * rnd(1.05, 1.5), sz = rnd(50, 110); s.position.set(Math.sin(a) * rr, rnd(16, 48), -Math.cos(a) * rr); s.scale.set(sz * 1.3, sz * .55, 1); s.renderOrder = -7; s.userData = { a, rr, w: rnd(.004, .01) * (Math.random() < .5 ? 1 : -1) }; root.add(s); CL.push(s); }
+  // siluetas de lugar
+  (opt.land || []).forEach((L, i) => { const FX2 = G.FZ_FX2; if (!FX2) return; const a = back + (L.a ?? (i % 2 ? 28 : -32)) * Math.PI / 180, rr = L.r || R * .45; let o = null;
+    if (L.k === 'pagoda') { o = FX2.pagoda(5, { s: 2.4 }); o.scale.setScalar(L.s || 3.2); }
+    else if (L.k === 'castillo') { o = castle(); o.scale.setScalar(L.s || 2.6); }
+    else if (L.k === 'torii') { o = G.FZ_PARTS && G.FZ_PARTS.torii(L.s || 6, 0xe03a2a); }
+    if (!o) return; o.position.set(Math.sin(a) * rr, L.y || 0, -Math.cos(a) * rr); o.rotation.y = -a; o.traverse(m => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; } }); o.userData.dz = 1; root.add(o);
+    if (L.hill !== false && FX2.mount) { const h = FX2.mount(rr * .16, (L.y || 0) + 2, [0x3f6a3a, 0x4d7a3e, 0x5a8644, 0x6a7a3a]); h.position.set(o.position.x, -1, o.position.z); h.userData.dz = 1; root.add(h); } });
+  // pájaros en V
+  const birds = []; if (opt.birds) { const bm = new TH.MeshBasicMaterial({ color: pre === 'dorada' || pre === 'ocaso' ? 0x2a1e30 : 0x30364a, side: TH.DoubleSide, fog: false });
+    for (let f = 0; f < 2; f++) { const fl = new TH.Group(), a0 = back + rnd(-.8, .8), n = 5 + ri(3); for (let k = 0; k < n; k++) { const b = new TH.Group(), w1 = new TH.Mesh(new TH.PlaneGeometry(1.4, .22), bm), w2 = w1.clone(); w1.position.x = -.65; w2.position.x = .65; b.add(w1, w2);
+        const row = Math.ceil(k / 2), sd = k % 2 ? 1 : -1; b.position.set(sd * row * 2.2, -row * .6 + rnd(-.2, .2), row * 2); b.userData = { w1, w2, ph: rnd(0, 6) }; fl.add(b); birds.push(b); }
+      fl.position.set(Math.sin(a0) * R * .55, rnd(28, 45), -Math.cos(a0) * R * .55); fl.userData = { v: rnd(3, 5) * (f ? 1 : -1), a0 }; fl.rotation.y = f ? -Math.PI / 2 : Math.PI / 2; fl.userData.fl = 1; root.add(fl); } }
+  // linternas que suben al cielo (noche de festival)
+  const lan = []; if (opt.lanterns) { const lt = tex(cv(64, 96, (g) => { const gr = g.createRadialGradient(32, 52, 2, 32, 52, 34); gr.addColorStop(0, 'rgba(255,220,140,.95)'); gr.addColorStop(1, 'rgba(255,140,40,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 96);
+      g.fillStyle = '#ffcf7a'; g.beginPath(); g.moveTo(20, 30); g.lineTo(44, 30); g.lineTo(41, 70); g.lineTo(23, 70); g.closePath(); g.fill(); const ig = g.createLinearGradient(0, 30, 0, 70); ig.addColorStop(0, 'rgba(255,255,230,.2)'); ig.addColorStop(1, 'rgba(255,250,200,.95)'); g.fillStyle = ig; g.fill(); }));
+    const NL = low ? 22 : 40; for (let k = 0; k < NL; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: lt, transparent: true, depthWrite: false, fog: false, blending: TH.AdditiveBlending })); const a = back + rnd(-1.3, 1.3), rr = rnd(45, R * .9), sz = rnd(1.6, 3.2) * rr / 60;
+      s.position.set(Math.sin(a) * rr, rnd(4, 70), -Math.cos(a) * rr); s.scale.set(sz, sz * 1.5, 1); s.userData = { v: rnd(1.2, 2.6), ph: rnd(0, 6), a, rr }; root.add(s); lan.push(s); } }
+  // hanabi a lo lejos: chispas en un solo Points, cada estallido con su color
+  let hb = null; if (opt.hanabi) { const NB = 4, NP = low ? 70 : 110, pos = new Float32Array(NB * NP * 3), col = new Float32Array(NB * NP * 3), base = new Float32Array(NB * NP * 3), vel = [], B = [];
+    const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new TH.Float32BufferAttribute(col, 3));
+    const dot = tex(cv(32, 32, (q) => { const gr = q.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, '#fff'); gr.addColorStop(.3, 'rgba(255,255,255,.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); q.fillStyle = gr; q.fillRect(0, 0, 32, 32); }));
+    const pts = new TH.Points(g, new TH.PointsMaterial({ size: 2.2, map: dot, vertexColors: true, transparent: true, depthWrite: false, blending: TH.AdditiveBlending, fog: false, sizeAttenuation: true })); pts.frustumCulled = false; root.add(pts);
+    const PAL = ['#ff4d6a', '#ffd23a', '#5ad1ff', '#b07cff', '#7dff8a', '#ff9a3a', '#ffffff'];
+    const fire = (b) => { const a = back + rnd(-.9, .9), rr = rnd(R * .55, R * .85), cx = Math.sin(a) * rr, cz = -Math.cos(a) * rr, cy = rnd(38, 62), cc = lin(PAL[ri(PAL.length)]), c2 = lin(PAL[ri(PAL.length)]), sp = rnd(9, 14);
+      B[b] = { t: 0, life: rnd(2.2, 2.8), cx, cy, cz }; for (let k = 0; k < NP; k++) { const i = b * NP + k, u = rnd(-1, 1), th = rnd(0, 6.283), r = Math.sqrt(1 - u * u); vel[i] = [Math.cos(th) * r * sp, u * sp, Math.sin(th) * r * sp]; pos[i * 3] = cx; pos[i * 3 + 1] = cy; pos[i * 3 + 2] = cz; const cl = k % 3 ? cc : c2; base[i * 3] = cl.r * 2; base[i * 3 + 1] = cl.g * 2; base[i * 3 + 2] = cl.b * 2; } };
+    for (let b = 0; b < NB; b++) { fire(b); B[b].t = -b * .9 - rnd(0, .5); } hb = { g, pos, col, base, vel, B, NB, NP, fire }; }
+  // animación
+  let t = 0; const upd = (tt, dt) => { if (st.s !== sc) { const i = st.upd.indexOf(upd); if (i >= 0) st.upd.splice(i, 1); return; } t += dt; U.uT.value = t; if (t < .5) hideDress();
+    U.uF.value = Math.max(0, U.uF.value - dt * 2);
+    CL.forEach(s => { const u = s.userData; u.a += u.w * dt; s.position.x = Math.sin(u.a) * u.rr; s.position.z = -Math.cos(u.a) * u.rr; });
+    root.children.forEach(fl => { if (!fl.userData.fl) return; fl.position.x += fl.userData.v * dt; if (Math.abs(fl.position.x) > R * .9) fl.position.x = -Math.sign(fl.userData.v) * R * .9; });
+    birds.forEach(b => { const u = b.userData, f = Math.sin(t * 7 + u.ph) * .55; u.w1.rotation.z = f; u.w2.rotation.z = -f; u.w1.position.y = u.w2.position.y = Math.sin(t * 7 + u.ph) * .1; });
+    lan.forEach(s => { const u = s.userData; s.position.y += u.v * dt * .5; s.position.x += Math.sin(t * .5 + u.ph) * dt * .3; s.material.opacity = .75 + Math.sin(t * 3 + u.ph) * .2; if (s.position.y > 80) s.position.y = rnd(2, 6); });
+    if (hb) { const { pos, col, base, vel, B, NB, NP } = hb; for (let b = 0; b < NB; b++) { const q = B[b]; q.t += dt; if (q.t < 0) { for (let k = 0; k < NP; k++) { const i = (b * NP + k) * 3; pos[i + 1] = -999; } continue; } if (q.t > q.life) { hb.fire(b); B[b].t = -rnd(.3, 1.6); continue; }
+        const e = q.t, drag = (1 - Math.exp(-e * 1.6)) / 1.6, fade = Math.max(0, 1 - e / q.life), tw = fade * fade; if (e < .06) U.uF.value = Math.max(U.uF.value, .5);
+        for (let k = 0; k < NP; k++) { const i = b * NP + k, v = vel[i]; pos[i * 3] = q.cx + v[0] * drag; pos[i * 3 + 1] = q.cy + v[1] * drag - 2.2 * e * e; pos[i * 3 + 2] = q.cz + v[2] * drag; const sp = tw * (Math.random() < .15 ? .3 : 1); col[i * 3] = base[i * 3] * sp; col[i * 3 + 1] = base[i * 3 + 1] * sp; col[i * 3 + 2] = base[i * 3 + 2] * sp; } }
+      hb.g.attributes.color.needsUpdate = true;
+      hb.g.attributes.position.needsUpdate = true; } };
+  st.upd.push(upd);
+  return { root, U, p, sky }; } catch (e) { console.error('FZ_PAIS', e); return null; } };
+P.PRE = PRE;
+
+// ---------- agua de estanque: transparente al centro (se ven los koi), brillo del sol, ondas y reflejo del cielo ----------
+P.water = (geo, o = {}) => { const TH = T(), U = { uT: { value: 0 }, uDeep: { value: lin(o.deep || '#0f4a5e') }, uShal: { value: lin(o.shallow || '#3fa6a8') }, uSky: { value: lin(o.sky || '#cfe8ff') }, uSunC: { value: lin(o.sun || '#fff3d0') }, uR: { value: o.r || 7 } };
+  const m = new TH.Mesh(geo, new TH.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: U,
+    vertexShader: 'varying vec3 vW; varying vec2 vL; void main(){ vL = position.xy; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: NOISE + `uniform vec3 uDeep, uShal, uSky, uSunC; uniform float uT, uR; varying vec3 vW; varying vec2 vL;
+      float H(vec2 p){ return vn(p * 1.3 + vec2(uT * .35, uT * .2)) * .6 + vn(p * 3.1 - vec2(uT * .5, -uT * .3)) * .4; }
+      void main(){ vec2 p = vW.xz; float e = .06, h = H(p), hx = H(p + vec2(e, 0.)) - h, hz = H(p + vec2(0., e)) - h; vec3 n = normalize(vec3(-hx * 3.5, 1., -hz * 3.5));
+        vec3 V = normalize(cameraPosition - vW); float fr = pow(1. - max(dot(n, V), 0.), 3.) * .85 + .1; float edge = smoothstep(uR * .55, uR, length(vL));
+        vec3 c = mix(uDeep, uShal, edge * .8 + h * .2); vec3 L = normalize(vec3(.4, .8, .3)), R = reflect(-V, n); float sp = pow(max(dot(R, L), 0.), 90.) * 2.5;
+        float caus = pow(vn(p * 2.4 + uT * .4) * vn(p * 2.9 - uT * .3), 2.) * 1.6; c += uShal * caus * .35 * (1. - edge * .3);
+        c = mix(c, uSky, fr); c += uSunC * sp; float a = mix(.62, .9, fr) + edge * .1;
+        gl_FragColor = vec4(c, a); ${OUT} }` }));
+  m.onBeforeRender = () => { U.uT.value = performance.now() / 1000; }; m.renderOrder = 2; return m; };
+// puente rojo arqueado (taikobashi)
+P.bridge = (len = 7, w = 1.6) => { const FX2 = G.FZ_FX2, B = FX2.B(), N = 14, H = len * .22, red = 0xd42a1e;
+  for (let k = 0; k < N; k++) { const u0 = k / N, u1 = (k + 1) / N, y0 = Math.sin(u0 * Math.PI) * H, y1 = Math.sin(u1 * Math.PI) * H, x0 = (u0 - .5) * len, x1 = (u1 - .5) * len;
+    B.seg([x0, y0 + .1, 0], [x1, y1 + .1, 0], w / 2, 0, 0x8a6440, 'box'); [-1, 1].forEach(sd => B.seg([x0, y0 + .75, sd * w / 2], [x1, y1 + .75, sd * w / 2], .05, 0, red)); }
+  for (let k = 0; k <= 6; k++) { const u = k / 6, y = Math.sin(u * Math.PI) * H, x = (u - .5) * len; [-1, 1].forEach(sd => { B.add('cyl', x, y + .4, sd * w / 2, .1, .8, .1, red); if (k === 0 || k === 6) B.add('cone', x, y + .9, sd * w / 2, .14, .2, .14, 0xe8b72e); }); }
+  [-1, 1].forEach(sd => [-.35, .35].forEach(xx => B.add('cyl', xx * len, -.6, sd * w / 2, .16, 1.6, .16, 0x5a2a1e))); const g = new (T().Group)(); g.add(B.mesh({ noise: .04 })); return g; };
+
+// ---------- escenarios cercanos (se ven detrás de los jugadores; no son «dz»: el bosque de FZ_DRESS los rodea) ----------
+// banderín nobori con kanji
+const noboriTex = (bg, fg, txt) => tex(cv(64, 256, (g) => { g.fillStyle = bg; g.fillRect(0, 0, 64, 256); g.fillStyle = fg; g.fillRect(0, 0, 64, 10); g.fillRect(0, 246, 64, 10);
+  g.fillStyle = 'rgba(255,255,255,.12)'; for (let y = 14; y < 246; y += 6) g.fillRect(0, y, 64, 1); g.fillStyle = fg; g.font = 'bold 44px "Hiragino Mincho ProN","Yu Mincho",serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  [...txt].forEach((ch, k, a) => g.fillText(ch, 32, 128 + (k - (a.length - 1) / 2) * 50)); }));
+const nobori = (bg, fg, txt, h = 4.2) => { const TH = T(), g = new TH.Group(), wood = new TH.MeshStandardMaterial({ color: 0x3a2a1e, roughness: .8 });
+  const pole = new TH.Mesh(new TH.CylinderGeometry(.05, .06, h, 6), wood); pole.position.y = h / 2; g.add(pole); const bar = new TH.Mesh(new TH.CylinderGeometry(.03, .03, .8, 5), wood); bar.rotation.z = Math.PI / 2; bar.position.set(.38, h - .12, 0); g.add(bar);
+  const cl = new TH.Mesh(new TH.PlaneGeometry(.72, h * .72, 1, 6), new TH.MeshStandardMaterial({ map: noboriTex(bg, fg, txt), side: TH.DoubleSide, roughness: .9 })); cl.position.set(.4, h - .14 - h * .36, .01); g.add(cl);
+  const ph = Math.random() * 6; cl.onBeforeRender = () => { cl.rotation.y = Math.sin(performance.now() / 900 + ph) * .18; }; g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g; };
+// cuerda de farolitos colgando entre dos postes (de noche brillan)
+const lanternRope = (x0, x1, y, z, n, glow, st, cols = [0xd42a1e, 0xf2efe6]) => { const TH = T(), FX2 = G.FZ_FX2, g = new TH.Group(), B = FX2.B(), sag = .45 + (x1 - x0) * .03;
+  [x0, x1].forEach(x => B.add('cyl', x, y / 2 + .1, z, .14, y + .2, .14, 0x4a3424)); const pt = (u) => [x0 + (x1 - x0) * u, y - Math.sin(u * Math.PI) * sag, z];
+  for (let k = 0; k < 16; k++) B.seg(pt(k / 16), pt((k + 1) / 16), .02, 0, 0x2a201a); g.add(B.mesh());
+  for (let k = 1; k <= n; k++) { const u = k / (n + 1), q = pt(u), l = FX2.chochin(.2, cols[k % cols.length]); l.position.set(q[0], q[1] - .32, q[2]); g.add(l);
+    if (glow && st) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffb04a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending, opacity: .8 })); s.scale.setScalar(1.6); s.position.copy(l.position); g.add(s); }
+    const ph = Math.random() * 6; l.children[0].onBeforeRender = () => { l.rotation.z = Math.sin(performance.now() / 800 + ph) * .07; }; } return g; };
+const kadomatsu = () => { const TH = T(), FX2 = G.FZ_FX2, B = FX2.B(); B.add('cyl', 0, .35, 0, .7, .7, .7, 0x8a6a3a); for (let k = 0; k < 3; k++) { const a = k * 2.1, h = [1.7, 1.4, 1.2][k]; B.add('cyl', Math.cos(a) * .14, .7 + h / 2, Math.sin(a) * .14, .13, h, .13, 0x5f9a3a); B.add('cone', Math.cos(a) * .14, .7 + h + .06, Math.sin(a) * .14, .13, .14, .13, 0xd8e6b0); }
+  for (let k = 0; k < 6; k++) { const a = k * 1.05; B.add('cone', Math.cos(a) * .3, .85, Math.sin(a) * .3, .24, .5, .24, 0x2f6a34, 0, Math.cos(a) * .8, Math.sin(a) * .8); } const g = new TH.Group(); g.add(B.mesh({ noise: .05 })); return g; };
+P.set = (st, sc, kind, o = {}) => { const TH = T(), FX2 = G.FZ_FX2, PT = G.FZ_PARTS; if (!FX2 || !PT) return null; const g = new TH.Group(); g.name = 'fzSet'; const z0 = o.z0 ?? -6, night = !!o.night, W = o.w ?? 7;
+  const add = (m, x, y, z, s = 1, ry = 0) => { if (!m) return m; m.position.set(x, y, z); m.scale.multiplyScalar(s); m.rotation.y = ry; g.add(m); return m; };
+  const flags = (bg, fg, txts, xs, z) => xs.forEach((x, k) => add(nobori(bg[k % bg.length], fg, txts[k % txts.length]), x, 0, z + (k % 2) * .4, 1, x > 0 ? Math.PI : 0));
+  const lamps = (xs, z) => xs.forEach(x => add(PT.lanternStone(1.15), x, 0, z));
+  if (kind === 'santuario') { add(PT.torii(1.9, 0xe03a2a), 0, 0, z0 - 1); add(FX2.hall({ w: 7, d: 4.4, h: 2, roof: 0x2e4a52 }), 0, 0, z0 - 11, 1.35); lamps([-3.6, 3.6, -6.4, 6.4], z0 - .4);
+    flags(['#f6f1e6', '#d42a1e'], '#b11e16', ['奉納', '稲荷'], [-W - 1.5, -W - 3.2, W + 1.5, W + 3.2], z0 - 1.5); g.add(lanternRope(-W, W, 4, z0 + 1.2, 9, night, st)); }
+  else if (kind === 'festival') { const cs = [0xe0392b, 0x2b8ad6, 0xf0a020, 0x3aa65a, 0xd94f9a, 0x8a4ad6]; [-11.5, -8.3, -5.1, 5.1, 8.3, 11.5].forEach((x, k) => add(FX2.stall(cs[k]), x, 0, z0 - 1 - Math.abs(x) * .12, 1.5, -x * .03));
+    add(FX2.hall({ w: 7, d: 4, h: 2 }), 0, 0, z0 - 12, 1.3); add(PT.torii(1.7, 0xe03a2a), 0, 0, z0 - 4);
+    g.add(lanternRope(-13, -1.6, 4.6, z0 + .6, 7, night, st)); g.add(lanternRope(1.6, 13, 4.6, z0 + .6, 7, night, st)); g.add(lanternRope(-9, 9, 6.4, z0 - 6, 11, night, st, [0xf2efe6, 0xffcf4a]));
+    flags(['#d42a1e', '#1f4fa8', '#f6f1e6'], '#ffffff', ['祭', '夏祭', '縁日'], [-14.5, -16.2, 14.5, 16.2], z0 + .5);
+    if (o.yagura) { const B = FX2.B(), h = 3.4; [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => B.add('cyl', a * 2, h / 2, b * 2, .22, h, .22, 0x5a3a24)); B.add('box', 0, h, 0, 4.8, .25, 4.8, 0x6b4a2e);
+      for (let k = 0; k < 16; k++) B.add('box', -2.4 + k * .32 + .16, h - .7, 2.42, .3, 1.1, .03, k % 2 ? 0xf4f0e6 : 0xd42a1e); // telón rojo y blanco (kōhaku)
+      [-1, 1].forEach(sd => { B.add('box', 0, h + .55, sd * 2.4, 4.8, .08, .08, 0xd42a1e); B.add('box', sd * 2.4, h + .55, 0, .08, .08, 4.8, 0xd42a1e); }); B.add('cyl', 0, h + .85, 0, 1.3, 1.1, 1.3, 0x7a2a16); B.add('cyl', 0, h + 1.42, 0, 1.25, .04, 1.25, 0xf3e9d2);
+      FX2.roof(B, 0, h + 2.1, 0, 5.6, 5.6, 1, { col: 0x2e3a3a, t1: 1, lift: .3, tile: .2 }); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => B.add('cyl', a * 2, h + 1.05, b * 2, .14, 2.1, .14, 0x5a3a24));
+      const y = new TH.Group(); y.add(B.mesh({ noise: .04 })); add(y, 0, 0, z0 - 6.5, 1.25);
+      [[-11, 7], [11, 7]].forEach(([x, yy]) => g.add(lanternRope(x > 0 ? 2.5 : -11, x > 0 ? 11 : -2.5, yy, z0 - 6.5, 6, night, st, [0xf2efe6, 0xd42a1e]))); } }
+  else if (kind === 'dojo') { const d = FX2.hall({ w: 11, d: 5, h: 2.3, roof: 0x2a3036 }); add(d, 0, 0, z0 - 9, 1.25); lamps([-4.5, 4.5], z0 - 1.2); add(PT.torii(1.6, 0x2a2a2e), 0, 0, z0 - 3.2);
+    flags(['#14203a', '#f6f1e6'], '#e8c46a', ['必勝', '剣道', '一本'], [-W - 1, -W - 2.6, W + 1, W + 2.6], z0); for (let k = 0; k < 4; k++) add(PT.pine(rnd(1.4, 1.9)), (k < 2 ? -1 : 1) * rnd(9, 13), 0, z0 - rnd(2, 7)); }
+  else if (kind === 'aldea') { [[-9, -8, .3], [-4.2, -11, .1], [4.6, -10.5, -.15], [9.5, -7.5, -.35]].forEach(([x, z, r], k) => add(FX2.house({ w: 3.4, d: 2.6, h: 1.5, roof: k % 2 ? 0x6a5038 : 0x7a5a3a }), x, 0, z0 + z + 4, 1.35, r));
+    [-2.2, 2.2].forEach(x => add(kadomatsu(), x, 0, z0 + .4, 1)); add(PT.torii(1.5, 0xe03a2a), 0, 0, z0 - 6); g.add(lanternRope(-6, 6, 3.8, z0 + 1, 7, night, st, [0xd42a1e, 0xf2efe6]));
+    flags(['#f6f1e6', '#d42a1e'], '#b11e16', ['餅', '正月'], [-W - 1.5, W + 1.5], z0); }
+  else if (kind === 'campo') { flags(['#d42a1e', '#1f4fa8', '#f0a020', '#2f8a4a'], '#ffffff', ['綱引', '大会', '紅', '白'], [-12, -9.5, -7, 7, 9.5, 12], z0 - 1); add(FX2.pagoda(3, { s: 2 }), -8, 0, z0 - 14, 1.6); add(PT.torii(1.6, 0xe03a2a), 6, 0, z0 - 9);
+    g.add(lanternRope(-5, 5, 3.6, z0 + .5, 6, night, st, [0xd42a1e, 0xf2efe6])); lamps([-3, 3], z0 - 2); }
+  g.traverse(m => { if (m.isMesh && m.castShadow == null) m.castShadow = true; }); sc.add(g); return g; };
+
+})();

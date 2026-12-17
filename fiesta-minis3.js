@@ -10,9 +10,15 @@ const act = (o, n, s) => o && o.userData && o.userData.act && o.userData.act(n, 
 const cpu = (S0, i) => G.FZ_CPU(S0.pl[i]);
 const end = (F, P) => F.rankBy(P.length, i => P[i].pts);
 // escena para dos: frente a frente
-const duelScene = async (S0, sky, ground, d = 2.3) => { const C = X(), F = Z(), st = S0.st, sc = st.newScene(...sky); st.setScene(sc); F.floor(sc, ground, 80); backdrop(sc);
+const duelScene = async (S0, sky, ground, d = 2.3) => { const C = X(), F = Z(), st = S0.st, sc = st.newScene(...sky); st.setScene(sc); F.floor(sc, ground, 80); const th = look3(st, sc); if (!th) backdrop(sc);
   const P = []; for (let i = 0; i < 2; i++) { const mon = await C.makeMon(S0.pl[i].c, 1.35); const x = i ? d : -d; mon.position.set(x, 0, 0); mon.rotation.y = i ? -Math.PI / 2 : Math.PI / 2; sc.add(mon); P.push({ mon, x, pts: 0, cpu: cpu(S0, i) }); }
-  st.look(new (T().Vector3)(0, .9, 0), 8, 3.2); st.camP.copy(st.camT); return { sc, P }; };
+  // cámara más baja que antes para que se vea el paisaje detrás (cielo, montañas, Fuji) sin perder a los dos jugadores
+  if (th) st.look(new (T().Vector3)(0, 1.45, 0), 8.6, st.portrait ? 2.6 : 1.7); else st.look(new (T().Vector3)(0, .9, 0), 8, 3.2); st.camP.copy(st.camT); return { sc, P }; };
+// paisaje deslumbrante por minijuego (fiesta-paisaje.js): ambiente + escenario cercano
+const LOOK3 = { 'd:kendo': ['alba', 'dojo', { birds: 1 }], 'd:cuerda': ['dia', 'campo', { birds: 1 }], 'd:mochi': ['dia', 'aldea', { birds: 1, fuji: 14 }], 'd:karuta': ['dorada', 'santuario', { birds: 1 }], 'd:otoshi': ['ocaso', 'festival', { hanabi: 1, lanterns: 1 }],
+  's:shateki': ['noche', 'festival', { hanabi: 1, lanterns: 1 }], 's:kingyo': ['noche', 'festival', { hanabi: 1, lanterns: 1 }], 's:takoyaki': ['ocaso', 'festival', { hanabi: 1 }], 's:kakigori': ['dia', 'santuario', { birds: 1 }] };
+const look3 = (st, sc, z0 = -6) => { const P3 = G.FZ_PAIS, k = G.FZ_DRESS && G.FZ_DRESS.key(), L = k && LOOK3[k]; if (!P3 || !L) return null; const r = P3(st, sc, L[0], L[2]); if (!r) return null;
+  P3.set(st, sc, L[1], { z0, night: L[0] === 'noche' || L[0] === 'ocaso' }); return r; };
 // fondo de festival: colinas, cerezos, torii y farolitos (para que no quede vacío)
 const backdrop = (sc, z0 = -6) => { const TH = T(), PT = G.FZ_PARTS; for (let k = 0; k < 7; k++) { const h = mesh(new TH.ConeGeometry(rnd(6, 10), rnd(5, 9), 8), Mt([0x4caf50, 0x66bb6a, 0x2e7d32][k % 3], { flatShading: true })); h.position.set(-24 + k * 8, 2, z0 - 16 - rnd(0, 6)); sc.add(h); }
   const tr = PT.torii(1.4); tr.position.set(0, 0, z0 - 2); sc.add(tr); for (let k = 0; k < 8; k++) { const t = PT.tree(k % 2 === 0, rnd(1.1, 1.5)); t.position.set((k < 4 ? -1 : 1) * (4 + (k % 4) * 2.2), 0, z0 + rnd(-2, 1)); sc.add(t); }
@@ -21,7 +27,7 @@ const lantern = (x, y, z) => { const l = X().emojiSprite('🏮', 1); l.position.
 
 // ===================== DUELO 1) Kendo: reflejos =====================
 DUEL.kendo = { noFace: true, n: 'Duelo de Kendo', e: '🎋', d: 'Frente a frente con espadas de bambú. Espera el golpe del tambor y el grito «¡MEN!». El primero que toque gana el punto. Si tocas antes, pierdes el punto. Gana quien llegue a 2.', how: () => '👆 Toca al oír ¡MEN!',
-  run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, P } = await duelScene(S0, ['#f7e1b5', '#f4d9a8', '#e8c28a'], 0xc9a26b);
+  run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, P } = await duelScene(S0, ['#f7e1b5', '#f4d9a8', '#e8c28a'], 0xa8a49a);
     const tat = mesh(new TH.BoxGeometry(9, .06, 4), Mt(0xd8c58a)); tat.position.y = .03; sc.add(tat); for (let k = -3; k <= 3; k++) sc.add(lantern(k * 1.8, 3.4, -3));
     // shinai de verdad (Mario 2026-12-17: el palo atravesaba a los personajes): va en las manos, frente al cuerpo, y el golpe se detiene en el men (la cabeza) del rival
     const L = 1.25, HY = .78, HZ = .46;
@@ -66,7 +72,7 @@ DUEL.cuerda = { n: 'Tsunahiki', e: '🪢', d: 'Jalen la cuerda del festival. Toc
 
 // ===================== DUELO 3) Mochitsuki =====================
 DUEL.mochi = { n: 'Mochitsuki', e: '🍡', d: 'El mazo sube y baja solo. Toca cuando el mazo esté abajo, sobre el mochi, para golpearlo. ¡Pero si la mano del ayudante está dentro, no golpees! 15 segundos.', how: () => '👆 Toca con el mazo abajo',
-  run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, P } = await duelScene(S0, ['#ffd9a8', '#ffe9cf', '#fff7ea'], 0xb08355, 2.8);
+  run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, P } = await duelScene(S0, ['#a9d4ff', '#e6f2ff', '#ffffff'], 0xf2f4f8, 2.8);
     P.forEach((p, i) => { const g = new TH.Group(); g.position.set(i ? .9 : -.9, 0, .8); sc.add(g); const usu = mesh(new TH.CylinderGeometry(.6, .5, .8, 16), Mt(0x8a5a2b)); usu.position.y = .4; g.add(usu); const mo = mesh(new TH.SphereGeometry(.45, 16, 10), Mt(0xfaf6ee)); mo.scale.y = .45; mo.position.y = .85; g.add(mo);
       const ham = new TH.Group(); ham.position.set(0, 1.9, 0); g.add(ham); const h1 = mesh(new TH.CylinderGeometry(.22, .22, .6, 12), Mt(0x9c6b3a)); h1.rotation.z = Math.PI / 2; h1.position.y = -.9; ham.add(h1); const h2 = mesh(new TH.CylinderGeometry(.04, .04, 1, 6), Mt(0x6b4423)); h2.position.y = -.45; ham.add(h2);
       const hand = C.emojiSprite('✋', .7); hand.position.set(0, 1.1, .4); hand.visible = false; g.add(hand); Object.assign(p, { g, mo, ham, hand, ph: rnd(0, 6), sq: 0 }); });
@@ -96,7 +102,7 @@ DUEL.hane = { n: 'Hanetsuki', e: '🏸', d: 'El volante va y viene. Toca cuando 
 // ===================== DUELO 5) Karuta =====================
 const KARUTA = [['🌸', 'sakura', 'flor de cerezo'], ['🗻', 'yama', 'montaña'], ['🐟', 'sakana', 'pez'], ['🍵', 'ocha', 'té'], ['🐱', 'neko', 'gato'], ['🐶', 'inu', 'perro'], ['🌙', 'tsuki', 'luna'], ['☀️', 'hi', 'sol'], ['🍙', 'onigiri', 'bola de arroz'], ['🎋', 'take', 'bambú'], ['⛩️', 'torii', 'puerta del templo'], ['🐉', 'ryū', 'dragón'], ['🌊', 'umi', 'mar'], ['🍎', 'ringo', 'manzana']];
 DUEL.karuta = { n: 'Karuta', e: '🎴', d: 'Tanuki lee una palabra en japonés. Busca la carta correcta en tu esquina y tócala antes que tu rival. Si te equivocas, esperas esa ronda. Gana quien junte 4 cartas.', how: () => '👆 Toca la carta correcta',
-  run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, P } = await duelScene(S0, ['#f4e7d0', '#f7eedd', '#fff8ec'], 0xcdb98a, 2.4);
+  run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, P } = await duelScene(S0, ['#f4e7d0', '#f7eedd', '#fff8ec'], 0x7fae5a, 2.4);
     const tat = mesh(new TH.BoxGeometry(6, .05, 3.5), Mt(0xd9cb8e)); tat.position.y = .03; sc.add(tat); const cards = []; { const pics = ['sakura', 'yama', 'fish', 'tea', 'cat', 'dog', 'moon', 'sun', 'onigiri', 'bamboo', 'torii', 'dragon', 'wave', 'apple']; for (let k = 0; k < 8; k++) { const n = pics[(k * 5) % pics.length], tx = C.canvasTex(128, 176, (g, w, h) => { g.fillStyle = '#fffaf0'; g.fillRect(0, 0, w, h); g.lineWidth = 8; g.strokeStyle = '#2e7d32'; g.strokeRect(4, 4, w - 8, h - 8); const gl = G.FZ_GLYPHTEX && G.FZ_GLYPHTEX(n); if (gl && gl.image) g.drawImage(gl.image, 14, 30, 100, 100); g.fillStyle = '#c0282a'; g.beginPath(); g.arc(30, 30, 14, 0, 7); g.fill(); });
       const c = new TH.Mesh(new TH.BoxGeometry(.62, .025, .86), [Mt(0x2e7d32), Mt(0x2e7d32), new TH.MeshStandardMaterial({ map: tx, roughness: .7 }), Mt(0x2e7d32), Mt(0x2e7d32), Mt(0x2e7d32)]); tx.rotation = 0; c.position.set(-1.8 + (k % 4) * 1.2, .07, -.6 + Math.floor(k / 4) * 1.2); c.rotation.y = rnd(-.15, .15); c.castShadow = c.receiveShadow = true; sc.add(c); cards.push(c); } }
     const box = document.createElement('div'); box.className = 'fz-pads'; document.getElementById('fzov').appendChild(box); const hs = [0, 1].filter(i => !P[i].cpu); const corners = [['l', 'b'], ['r', 'b']];
@@ -114,7 +120,7 @@ DUEL.karuta = { n: 'Karuta', e: '🎴', d: 'Tanuki lee una palabra en japonés. 
 
 // ===================== DUELO 6) Daruma otoshi =====================
 DUEL.otoshi = { n: 'Daruma Otoshi', e: '🔨', d: 'Saca las piezas de colores de debajo del daruma con tu martillo. Toca cuando la aguja esté en la zona verde. Si fallas dos veces, la torre se tambalea y pierdes una pieza. ¡Gana quien saque las 5 primero!', how: () => '👆 Toca en lo verde',
-  run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, P } = await duelScene(S0, ['#ffe0e0', '#fff0e6', '#fffaf2'], 0xd8b98a, 3);
+  run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, P } = await duelScene(S0, ['#ffb070', '#ffd0a8', '#fff0e0'], 0x9a968c, 3);
     const CL = [0xe0262e, 0x3d8bff, 0xffc21a, 0x3cc47c, 0x9b6bff];
     P.forEach((p, i) => { const g = new TH.Group(); g.position.set(i ? 1.2 : -1.2, 0, .6); sc.add(g); p.blocks = CL.map((c, k) => { const b = mesh(new TH.CylinderGeometry(.4, .4, .28, 18), Mt(c)); b.position.y = .14 + k * .29; g.add(b); return b; });
       const d = G.FZ_PARTS.daruma ? G.FZ_PARTS.daruma(.55) : mesh(new TH.SphereGeometry(.4, 16, 12), Mt(0xd7261e)); d.position.y = 5 * .29 + .05; g.add(d); Object.assign(p, { g, d, ph: rnd(0, 6), miss: 0, left: 5 }); });
@@ -128,12 +134,12 @@ DUEL.otoshi = { n: 'Daruma Otoshi', e: '🔨', d: 'Saca las piezas de colores de
     done = true; off(); box.remove(); if (!P.some(p => p.pts)) { P[0].pts = 5 - P[0].left; P[1].pts = 5 - P[1].left; } const w = P[0].pts >= P[1].pts ? 0 : 1; act(P[w].mon, 'cheer', 2); await sleep(1200); tg.rm(); return end(F, P); } };
 
 // ===================== SOLO: escena para uno =====================
-const soloScene = async (S0, sky, ground) => { const C = X(), F = Z(), st = S0.st, sc = st.newScene(...sky); st.setScene(sc); F.floor(sc, ground, 80); if (!/2a1a4a/.test(sky[0])) backdrop(sc, -7); const mon = await C.makeMon(S0.pl[0].c, 1.35); sc.add(mon); return { sc, mon }; };
+const soloScene = async (S0, sky, ground) => { const C = X(), F = Z(), st = S0.st, sc = st.newScene(...sky); st.setScene(sc); F.floor(sc, ground, 80); if (!look3(st, sc, -7) && !/2a1a4a/.test(sky[0])) backdrop(sc, -7); const mon = await C.makeMon(S0.pl[0].c, 1.35); sc.add(mon); return { sc, mon }; };
 const soloTap = (S0, fn) => X().pads(S0.pl, 'tap', fn);
 
 // SOLO 1) Shateki: tiro al blanco del festival
 SOLO.shateki = { n: 'Shateki del Festival', e: '🎯', d: 'Los premios pasan por el estante. Toca cuando uno esté dentro de la mira para tumbarlo con el corcho. 20 segundos.', how: () => '👆 Toca con el premio en la mira',
-  run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, mon } = await soloScene(S0, ['#2a1a4a', '#5a2a5a', '#ff9a6b'], 0x3a2a2a); mon.position.set(0, 0, 3); mon.rotation.y = Math.PI;
+  run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, mon } = await soloScene(S0, ['#2a1a4a', '#5a2a5a', '#ff9a6b'], 0x8a8478); mon.position.set(0, 0, 3); mon.rotation.y = Math.PI;
     const stall = mesh(new TH.BoxGeometry(7, .2, 1.2), Mt(0xc8202a)); stall.position.set(0, 1.6, 0); sc.add(stall); const stall2 = stall.clone(); stall2.position.y = 2.8; sc.add(stall2); for (let k = -3; k <= 3; k++) sc.add(lantern(k, 4.3, -.3));
     const aim = new TH.Mesh(new TH.RingGeometry(.35, .45, 32), new TH.MeshBasicMaterial({ color: 0xff3355 })); aim.position.set(0, 2.15, .7); sc.add(aim);
     const items = []; for (let k = 0; k < 9; k++) { const s = toy3d(k); s.userData.row = k % 2; s.userData.x = -4 + k * 1.1; s.position.set(0, k % 2 ? 3.2 : 2, .1); sc.add(s); items.push(s); }
@@ -164,20 +170,21 @@ const goldfish = (k) => { const TH = T(), g = new TH.Group(), c = [0xff5a1a, 0xf
   g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g; };
 // SOLO 2) Kingyo-sukui: pescar pececitos dorados
 SOLO.kingyo = { n: 'Kingyo-sukui', e: '🐠', d: 'Tu red de papel (poi) da vueltas sobre la tina. Toca cuando un pececito esté debajo. Cada intento moja el papel: tienes 6 intentos.', how: () => '👆 Toca con un pez debajo',
-  run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, mon } = await soloScene(S0, ['#ffb36b', '#ffd9a8', '#fff2dc'], 0x6b4a8a); mon.position.set(0, 0, 3.4); mon.rotation.y = Math.PI;
-    const tub = mesh(new TH.CylinderGeometry(2.6, 2.4, .6, 32), Mt(0x3d8bff, { roughness: .2 })); tub.position.y = .3; sc.add(tub); const water = mesh(new TH.CircleGeometry(2.45, 32), Mt(0x9fd8ff, { roughness: .05, transparent: true, opacity: .8 })); water.rotation.x = -Math.PI / 2; water.position.y = .62; sc.add(water);
-    const fish = []; for (let k = 0; k < 7; k++) { const f = goldfish(k); f.scale.setScalar(1.6); f.position.y = .66; sc.add(f); fish.push({ f, a: rnd(0, 6), r: rnd(.4, 2), s: rnd(.5, 1.1) * (Math.random() < .5 ? 1 : -1), on: true }); }
+  run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, mon } = await soloScene(S0, ['#141a4a', '#2a2a6a', '#6a4a8a'], 0x8a8478); mon.position.set(0, 0, 3.4); mon.rotation.y = Math.PI;
+    const tub = mesh(new TH.CylinderGeometry(2.6, 2.4, .6, 32), Mt(0x3d8bff, { roughness: .2 })); tub.position.y = .3; sc.add(tub); const WP = G.FZ_PAIS && G.FZ_PAIS.water, water = WP ? WP(new TH.CircleGeometry(2.45, 48), { r: 2.45, deep: '#0d3c8a', shallow: '#4aa8f0', sky: '#a8b8f0', sun: '#ffe2b0' }) : mesh(new TH.CircleGeometry(2.45, 32), Mt(0x9fd8ff, { roughness: .05, transparent: true, opacity: .8 })); water.rotation.x = -Math.PI / 2; water.position.y = .62; sc.add(water);
+    if (WP) { const bed = mesh(new TH.CircleGeometry(2.42, 32), Mt(0x5ab4ff, { roughness: .6 })); bed.rotation.x = -Math.PI / 2; bed.position.y = .2; sc.add(bed); const lip = mesh(new TH.TorusGeometry(2.55, .09, 8, 48), Mt(0xf4f8ff, { roughness: .3 })); lip.rotation.x = Math.PI / 2; lip.position.y = .62; sc.add(lip); }
+    const fish = []; for (let k = 0; k < 7; k++) { const f = goldfish(k); f.scale.setScalar(1.6); f.position.y = WP ? .48 : .66; sc.add(f); fish.push({ f, a: rnd(0, 6), r: rnd(.4, 2), s: rnd(.5, 1.1) * (Math.random() < .5 ? 1 : -1), on: true }); }
     const poi = new TH.Mesh(new TH.RingGeometry(.35, .45, 24), new TH.MeshBasicMaterial({ color: 0xff4d6d })); poi.rotation.x = -Math.PI / 2; poi.position.y = .7; sc.add(poi);
     st.look(new TH.Vector3(0, .5, .4), 6.5, 5.5); st.camP.copy(st.camT); let tries = 6, got = 0, busy = false; const tg = F.tags(st, [mon], 'sm'); tg.set(0, `🐠 0 · ${'📄'.repeat(tries)}`); tg.place();
-    const tap = async () => { if (busy || tries <= 0) return; busy = true; tries--; const c = fish.find(o => o.on && o.f.position.distanceTo(poi.position) < .5); if (c) { c.on = false; got++; C.sfx.coin(2); act(mon, 'cheer', .8); const p0 = c.f.position.clone(); await st.tween(500, k => { c.f.position.set(p0.x * (1 - k), .7 + Math.sin(k * Math.PI) * 1.5, p0.z + (3 - p0.z) * k); }); c.f.visible = false; } else { C.sfx.lose(); st.burst(poi.position.clone(), ['#9fd8ff', '#fff'], 10, { spd: 2 }); }
+    const tap = async () => { if (busy || tries <= 0) return; busy = true; tries--; const c = fish.find(o => o.on && Math.hypot(o.f.position.x - poi.position.x, o.f.position.z - poi.position.z) < .5); if (c) { c.on = false; got++; C.sfx.coin(2); act(mon, 'cheer', .8); const p0 = c.f.position.clone(); await st.tween(500, k => { c.f.position.set(p0.x * (1 - k), .7 + Math.sin(k * Math.PI) * 1.5, p0.z + (3 - p0.z) * k); }); c.f.visible = false; } else { C.sfx.lose(); st.burst(poi.position.clone(), ['#9fd8ff', '#fff'], 10, { spd: 2 }); }
       tg.set(0, `🐠 ${got} · ${'📄'.repeat(tries)}`); tg.place(); busy = false; };
     const off = soloTap(S0, tap); await C.countdown();
-    await F.runLoop(st, (t, dt) => { fish.forEach(o => { if (!o.on) return; o.a += o.s * dt; o.f.position.set(Math.cos(o.a) * o.r, .66, Math.sin(o.a) * o.r); const vx = -Math.sin(o.a) * o.s, vz = Math.cos(o.a) * o.s; o.f.rotation.y = -Math.atan2(vz, vx); if (o.f.userData.tail) o.f.userData.tail.rotation.y = Math.sin(t * 12 + o.a * 5) * .5; }); poi.position.set(Math.cos(t * .9) * 1.4, .72, Math.sin(t * 1.3) * 1.4); if (S0.pl[0].kind !== 'human' && Math.random() < dt * 1.2) tap(); return tries <= 0 && !busy || t > 40; });
+    await F.runLoop(st, (t, dt) => { fish.forEach(o => { if (!o.on) return; o.a += o.s * dt; o.f.position.set(Math.cos(o.a) * o.r, WP ? .48 : .66, Math.sin(o.a) * o.r); const vx = -Math.sin(o.a) * o.s, vz = Math.cos(o.a) * o.s; o.f.rotation.y = -Math.atan2(vz, vx); if (o.f.userData.tail) o.f.userData.tail.rotation.y = Math.sin(t * 12 + o.a * 5) * .5; }); poi.position.set(Math.cos(t * .9) * 1.4, .72, Math.sin(t * 1.3) * 1.4); if (S0.pl[0].kind !== 'human' && Math.random() < dt * 1.2) tap(); return tries <= 0 && !busy || t > 40; });
     off(); tg.rm(); return Math.min(1, got / 4); } };
 
 // SOLO 3) Takoyaki: voltear a tiempo
 SOLO.takoyaki = { n: 'Takoyaki al Punto', e: '🐙', d: 'La luz recorre las bolitas de takoyaki. Toca para voltear la que está iluminada: dorada da punto, cruda no sirve y quemada resta. 20 segundos.', how: () => '👆 Voltea las doradas',
-  run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, mon } = await soloScene(S0, ['#ffcf8a', '#ffe7c4', '#fff6e8'], 0x7a5a3a); mon.position.set(0, 0, 3.2); mon.rotation.y = Math.PI;
+  run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, mon } = await soloScene(S0, ['#ffb070', '#ffd0a8', '#fff0e0'], 0x8a8478); mon.position.set(0, 0, 3.2); mon.rotation.y = Math.PI;
     const plate = mesh(new TH.BoxGeometry(4, .3, 4), Mt(0x2b2b2b, { metalness: .5, roughness: .4 })); plate.position.y = .9; sc.add(plate);
     const balls = []; for (let k = 0; k < 9; k++) { const b = mesh(new TH.SphereGeometry(.42, 16, 12), Mt(0xf2e3b0)); b.position.set(-1.2 + (k % 3) * 1.2, 1.25, -1.2 + Math.floor(k / 3) * 1.2); sc.add(b); balls.push({ b, h: rnd(0, .4), r: rnd(.12, .2) }); }
     const hl = new TH.Mesh(new TH.RingGeometry(.48, .58, 24), new TH.MeshBasicMaterial({ color: 0x3dd6ff })); hl.rotation.x = -Math.PI / 2; sc.add(hl);
@@ -191,7 +198,7 @@ SOLO.takoyaki = { n: 'Takoyaki al Punto', e: '🐙', d: 'La luz recorre las boli
 
 // SOLO 4) Torre de kakigōri
 SOLO.kakigori = { n: 'Torre de Kakigōri', e: '🍧', d: 'Un bloque de hielo raspado va y viene. Toca para soltarlo encima de la torre: lo que sobresale se cae. ¡Haz la torre más alta!', how: () => '👆 Toca para soltar',
-  run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, mon } = await soloScene(S0, ['#a8e6ff', '#d8f4ff', '#fffaf0'], 0x8fd0e8); mon.position.set(2.4, 0, 1.5); mon.rotation.y = -Math.PI / 4;
+  run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, mon } = await soloScene(S0, ['#a8e6ff', '#d8f4ff', '#fffaf0'], 0x8fbf6a); mon.position.set(2.4, 0, 1.5); mon.rotation.y = -Math.PI / 4;
     const SY = ['#ff6b8a', '#7ad3ff', '#ffe066', '#9be37a', '#c39bff']; let w = 1.8, x = 0, lvl = 0, mov = null, dirn = 1, done = false; const H = .38;
     const base = mesh(new TH.CylinderGeometry(1.3, 1, .3, 24), Mt(0xffffff)); base.position.y = .15; sc.add(base); let top = { x: 0, w };
     const spawn = () => { const m = mesh(new TH.BoxGeometry(w, H, 1.2), Mt(new TH.Color(SY[lvl % 5]).getHex())); m.position.set(-3, .3 + H / 2 + lvl * H, 0); sc.add(m); mov = m; x = -3; dirn = 1; };

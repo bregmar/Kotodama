@@ -11,9 +11,15 @@ const koi = (c = 0xff7a1a) => { const TH = T(), g = new TH.Group(); const b = me
 // ===================== 5) Pesca de koi (reflejos) =====================
 MINI.pesca = { n: 'Pesca de Koi', e: '🎣', d: 'Espera con calma… cuando el flotador se hunda y aparezca «¡PICA!», toca lo más rápido que puedas. Si tocas antes de tiempo, se te enreda la línea en esa ronda. 5 rondas.', how: () => '👆 Toca cuando pique',
   run: async (S0) => {
-    const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#7cc8ff', '#d4f0ff', '#f6fff0'); st.setScene(sc); const n = S0.pl.length;
-    F.floor(sc, 0x7fb069, 120); const pond = mesh(new TH.CircleGeometry(7, 48), Mt(0x2f8fc4, { roughness: .1, metalness: .2 })); pond.rotation.x = -Math.PI / 2; pond.position.y = .03; sc.add(pond);
+    const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#7cc8ff', '#d4f0ff', '#f6fff0'); st.setScene(sc); const n = S0.pl.length; const PA = G.FZ_PAIS && G.FZ_PAIS(st, sc, 'dia', { birds: true, land: [{ k: 'pagoda', a: -30, r: 55 }] });
+    F.floor(sc, 0x7fb069, 120); const pond = PA ? G.FZ_PAIS.water(new TH.CircleGeometry(7, 64), { r: 7 }) : mesh(new TH.CircleGeometry(7, 48), Mt(0x2f8fc4, { roughness: .1, metalness: .2 })); pond.rotation.x = -Math.PI / 2; pond.position.y = .03; sc.add(pond);
     const rim = mesh(new TH.TorusGeometry(7, .35, 8, 48), Mt(0x9c978c)); rim.rotation.x = Math.PI / 2; rim.position.y = .1; sc.add(rim);
+    if (PA) { // fondo del estanque, orilla de piedras, flores de loto y puente rojo detrás
+      const bed = mesh(new TH.CircleGeometry(7, 48), Mt(0x1d3a3a, { roughness: 1 })); bed.rotation.x = -Math.PI / 2; bed.position.y = -.55; sc.add(bed);
+      for (let k = 0; k < 34; k++) { const a = k / 34 * Math.PI * 2, r = mesh(new TH.IcosahedronGeometry(rnd(.35, .6), 0), Mt(k % 3 ? 0x8f8a80 : 0x7a766c, { flatShading: true }), Math.cos(a) * 7.2, .15, Math.sin(a) * 7.2); r.scale.y = .55; r.rotation.y = rnd(0, 6); sc.add(r); }
+      for (let k = 0; k < 6; k++) { const f = new TH.Group(); for (let j = 0; j < 7; j++) { const pe = mesh(new TH.SphereGeometry(.12, 8, 6), Mt(j % 2 ? 0xffc2d8 : 0xff9ec2, { emissive: 0x3a0a1a })); const a = j / 7 * 6.28; pe.position.set(Math.cos(a) * .1, .08, Math.sin(a) * .1); pe.scale.set(.7, 1.6, .7); pe.rotation.set(Math.sin(a) * .6, 0, -Math.cos(a) * .6); f.add(pe); }
+        f.add(mesh(new TH.SphereGeometry(.06, 8, 6), Mt(0xffd45a), 0, .12, 0)); f.position.set(rnd(-5.5, 5.5), .06, rnd(-5.5, 1)); sc.add(f); }
+      const bri = G.FZ_PAIS.bridge(9, 1.8); bri.position.set(0, 0, -14); sc.add(bri); const pond2 = G.FZ_PAIS.water(new TH.PlaneGeometry(40, 7), { r: 30 }); pond2.rotation.x = -Math.PI / 2; pond2.position.set(0, .04, -14); sc.add(pond2); }
     for (let k = 0; k < 8; k++) { const pad = mesh(new TH.CircleGeometry(.6, 16), Mt(0x3e9a4a)); pad.rotation.x = -Math.PI / 2; pad.position.set(rnd(-5, 5), .05, rnd(-5, 2)); sc.add(pad); }
     const swim = []; for (let k = 0; k < 7; k++) { const f = koi([0xff7a1a, 0xffffff, 0xd7261e, 0xffc21a][k % 4]); f.position.y = -.1; sc.add(f); swim.push({ f, a: rnd(0, 6), r: rnd(2, 5.5), s: rnd(.3, .6) }); }
     const br = G.FZ_PARTS.torii(1.2, 0xe03a2a); br.position.set(0, 0, -10.5); sc.add(br);
@@ -47,6 +53,7 @@ MINI.pesca = { n: 'Pesca de Koi', e: '🎣', d: 'Espera con calma… cuando el f
 MINI.taiko = { n: 'Tambores Taiko', e: '🥁', d: 'Las notas bajan por tu carril. Toca justo cuando lleguen al tambor. ¡Perfecto vale más que bien!', how: () => '👆 Toca al ritmo',
   run: async (S0) => {
     const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#2a1a4a', '#6a3a7a', '#ff9a6b'); st.setScene(sc); const n = S0.pl.length, W = 2.6, L = 14, SPD = 7;
+    if (G.FZ_PAIS && G.FZ_PAIS(st, sc, 'noche', { hanabi: true, lanterns: true, r: 170 })) G.FZ_PAIS.set(st, sc, 'festival', { z0: -6.5, night: true, yagura: true });
     F.floor(sc, 0x3a2a2a, 80); for (let k = 0; k < 14; k++) { const ch = C.emojiSprite('🏮', 1.3); ch.position.set(-14 + k * 2.2, 6 + Math.sin(k) * .4, -10); sc.add(ch); }
     const P = []; const bpm = 116, beat = 60 / bpm; const chart = []; let tt = 1.5; while (tt < 19) { chart.push(tt); tt += beat * [1, 1, .5, 2, 1][ri(5)]; }
     for (let i = 0; i < n; i++) { const x = F.laneX(i, n, W);
@@ -76,6 +83,7 @@ MINI.taiko = { n: 'Tambores Taiko', e: '🥁', d: 'Las notas bajan por tu carril
 MINI.caballitos = { n: 'Carrera de Caballitos', e: '🐴', d: 'Cada quien monta un caballito de juguete. Alterna ◀ ▶ para galopar: arranca despacio y va tomando vuelo poco a poco. Cuando se acerque una valla, el botón ⤴️ brilla: tócalo a tiempo para saltarla. Si chocas, te tambaleas un momento y la brincas con ⤴️. ¡Gana quien cruce primero la meta!', how: () => '◀ ▶ alterna para galopar · ⤴️ salta las vallas',
   run: async (S0) => {
     const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#8fd3ff', '#e2f6ff', '#fff6dc'); st.setScene(sc); const n = S0.pl.length, LW = 2.8, L = 90;
+    const PA = G.FZ_PAIS && G.FZ_PAIS(st, sc, 'dia', { c: [0, -50], birds: true, r: 220, land: [{ k: 'castillo', a: 26, r: 120 }, { k: 'pagoda', a: -30, r: 100 }] });
     F.floor(sc, 0x8fd16a, 300); const track = mesh(new TH.PlaneGeometry(n * LW + 1, L + 20), Mt(0xd9b07a, { roughness: 1 })); track.rotation.x = -Math.PI / 2; track.position.set(0, .01, -L / 2 + 4); sc.add(track);
     const fences = [20, 42, 64, 80]; const lx = (i) => F.laneX(i, n, LW);
     fences.forEach(z => { for (let i = 0; i < n; i++) { const f = new TH.Group(); [-.9, .9].forEach(x => f.add(mesh(new TH.BoxGeometry(.12, .8, .12), Mt(0xffffff), x, .4, 0))); f.add(mesh(new TH.BoxGeometry(1.9, .14, .1), Mt(0xff4d6d), 0, .6, 0)); f.position.set(lx(i), 0, -z); sc.add(f); } });
@@ -85,7 +93,7 @@ MINI.caballitos = { n: 'Carrera de Caballitos', e: '🐴', d: 'Cada quien monta 
       const mane = mesh(new TH.BoxGeometry(.12, .5, .5), Mt(0x3a2618), 0, 1.5, -.55); g.add(mane); [-.3, .3].forEach(x => [-.5, .5].forEach(z => g.add(mesh(new TH.CylinderGeometry(.06, .06, .6, 6), Mt(0x6b4423), x, .45, z)))); const rk = mesh(new TH.TorusGeometry(1.2, .06, 6, 24, Math.PI * .5), Mt(0x6b4423)); rk.rotation.set(0, Math.PI / 2, Math.PI * 1.25); rk.position.y = 1.3; g.add(rk);
       const st2 = mesh(new TH.ConeGeometry(.1, .4, 6), Mt(0xffffff), 0, 1.9, -.8); g.add(st2); return g; };
     const P = []; for (let i = 0; i < n; i++) { const g = new TH.Group(); const h = horse(col(i)); g.add(h); const mon = await C.makeMon(S0.pl[i].c, 1); mon.position.set(0, 1.1, .1); mon.rotation.y = Math.PI; g.add(mon); g.position.set(lx(i), 0, 0); sc.add(g); P.push({ g, h, mon, z: 0, v: 0, y: 0, vy: 0, last: -1, done: null, cpu: G.FZ_CPU(S0.pl[i]), rate: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'f', rnd(7, 10)), acc: 0, ph: 0 }); }
-    st.look(new TH.Vector3(0, 0, -4), 8 + n * 1.2, 5.5); st.camP.copy(st.camT);
+    st.look(new TH.Vector3(0, PA ? 1 : 0, -4), 8 + n * 1.2, PA ? 3.6 : 5.5); st.camP.copy(st.camT);
     // controles: ◀ ⤴️ ▶ (alternar para galopar, botón del centro para saltar)
     const box = document.createElement('div'); box.className = 'fz-pads'; const hs = S0.pl.map((p, i) => i).filter(i => S0.pl[i].kind === 'human'), btnJ = {};
     const cs = [['l', 'b'], ['r', 'b'], ['l', 't'], ['r', 't']];
@@ -113,7 +121,7 @@ MINI.caballitos = { n: 'Carrera de Caballitos', e: '🐴', d: 'Cada quien monta 
         if (p.done == null && p.z >= L) { p.done = t; order.push(i); C.sfx.fan(); st.confetti(p.g.position.clone().setY(2), 40); } });
       // la cámara encuadra a todos los caballitos (no solo al de adelante)
       const zs = P.filter(p => p.done == null).map(p => p.z), Z2 = zs.length ? zs : P.map(p => p.z), lo = Math.min(...Z2), hi = Math.max(...Z2), sp = Math.min(30, hi - lo);
-      st.look(new TH.Vector3(0, 0, -Math.min(L, lo * .35 + hi * .65) - 2), 9 + n + sp * 1.05, 6 + sp * .6); if (order.length === n || t > 55) { P.map((p, i) => i).filter(i => !order.includes(i)).sort((a, b) => P[b].z - P[a].z).forEach(i => order.push(i)); return true; } });
+      st.look(new TH.Vector3(0, PA ? 1 : 0, -Math.min(L, lo * .35 + hi * .65) - 2), 9 + n + sp * 1.05, PA ? 4 + sp * .45 : 6 + sp * .6); if (order.length === n || t > 55) { P.map((p, i) => i).filter(i => !order.includes(i)).sort((a, b) => P[b].z - P[a].z).forEach(i => order.push(i)); return true; } });
     off(); await sleep(1200); return order;
   } };
 
@@ -121,7 +129,8 @@ MINI.caballitos = { n: 'Carrera de Caballitos', e: '🐴', d: 'Cada quien monta 
 MINI.linternas = { n: 'Lluvia de Linternas', e: '🏮', d: 'Caen linternas del cielo: atrápalas con tu palanca. Las doradas valen 3. ¡Cuidado con las nubes de lluvia, te dejan mojado y lento!', how: () => '🕹️ Muévete',
   run: async (S0) => {
     const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#1c2a5a', '#4a3a7a', '#ff9a6b'); st.setScene(sc); const n = S0.pl.length, R = 7;
-    F.floor(sc, 0x3a5a3a, 100); const plaza = mesh(new TH.CylinderGeometry(R + .4, R + .6, .3, 48), Mt(0xc9b78a), 0, .15, 0); sc.add(plaza);
+    if (G.FZ_PAIS && G.FZ_PAIS(st, sc, 'noche', { hanabi: true, lanterns: true, r: 170 })) G.FZ_PAIS.set(st, sc, 'santuario', { z0: -10, night: true, w: 8 });
+    F.floor(sc, 0x3a5a3a, 100); const plaza = mesh(new TH.CylinderGeometry(R + .4, R + .6, .3, 48), (G.FZ_PAIS && G.FZ_DRESS && G.FZ_DRESS.floorMat(0xb8b2a4, 16)) || Mt(0xc9b78a), 0, .15, 0); sc.add(plaza);
     for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, l = G.FZ_PARTS.lanternStone(1.2); l.position.set(Math.cos(a) * (R + 1.6), 0, Math.sin(a) * (R + 1.6)); sc.add(l); }
     for (let k = 0; k < 60; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffd45a, transparent: true, opacity: .6, depthWrite: false })); s.position.set(rnd(-40, 40), rnd(8, 25), rnd(-40, -10)); s.scale.setScalar(rnd(.2, .6)); sc.add(s); }
     const P = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + .7; const mon = await C.makeMon(S0.pl[i].c, 1.3); mon.position.set(Math.cos(a) * 3, .3, Math.sin(a) * 3); sc.add(mon); const ring = mesh(new TH.RingGeometry(.6, .8, 24), new TH.MeshBasicMaterial({ color: col(i) })); ring.rotation.x = -Math.PI / 2; ring.position.y = .02; mon.add(ring); P.push({ mon, in: [0, 0], v: new TH.Vector3(), sc: 0, wet: 0, cpu: G.FZ_CPU(S0.pl[i]), tgt: null }); }
@@ -194,7 +203,7 @@ const pads4 = (players, onInput) => { const C = X(), box = document.createElemen
   addEventListener('keydown', kd); document.getElementById('fzov').appendChild(box); return () => { box.remove(); removeEventListener('keydown', kd); }; };
 MINI.memoria = { n: 'Farolitos Gemelos', e: '🏮', d: 'Tanuki enciende los <b>4 faroles</b> en un orden: △ arriba, ○ derecha, ✕ abajo y □ izquierda, como los botones de un control. ¡Repite el orden con tus 4 botones (o con los botones del control en la misma posición)! Cada ronda es más larga y más rápida; si te equivocas, quedas fuera.', how: () => '△ ○ ✕ □ Repite el orden',
   run: async (S0) => {
-    const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#141a4a', '#4a3a8a', '#ff9a6a'); st.setScene(sc); sc.fog && (sc.fog.near = 30, sc.fog.far = 110); const n = S0.pl.length, W = 3;
+    const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#141a4a', '#4a3a8a', '#ff9a6a'); st.setScene(sc); if (!(G.FZ_PAIS && G.FZ_PAIS(st, sc, 'noche', { hanabi: true, lanterns: true, r: 170 }))) sc.fog && (sc.fog.near = 30, sc.fog.far = 110); const n = S0.pl.length, W = 3;
     sc.children.filter(o => o.isLight).forEach(l => l.intensity *= .8); festBack(st, sc);
     // armazón de madera con los 4 faroles colgando en rombo
     const CX = 0, CY = 5.1, CZ = -5.2, wood = Mt(0x6b3a1e, { roughness: .8 }), red = Mt(0xe0261e, { roughness: .5 });
