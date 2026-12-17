@@ -36,12 +36,34 @@ const post = (r) => { const TH = T(); if (!TH.WebGLRenderTarget || !TH.ShaderMat
   return P; };
 
 // ---------- personajes: luz de contorno (rim) cálida, como figuras de juguete ----------
-L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.userData.lookDressed) {
+// Aspecto de peluche (pedido de Mario 2026-12-17): mate, sin brillo, felpa suave con borde aterciopelado;
+// los pájaros con plumitas en escamas y los animales con pelito. Va siempre (no depende del botón ✨).
+L.PLUSH = { feather: ['tengu', 'grulla', 'fenix'], fur: ['kitsune', 'neko', 'inoshishi', 'komaa', 'komaun', 'tanuki'], none: ['buda'] };
+const PLUSH_V = 'varying vec3 vPO;\n', PLUSH_F = `varying vec3 vPO; uniform float uPS; uniform float uPK;
+float h3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
+  return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
+// plumitas: filas de escamas redondas que bajan como plumas
+float feath(vec3 p){ vec2 q = vec2(atan(p.x, p.z) * 3.4, p.y * 11.0); float row = floor(q.y); q.x += mod(row, 2.) * .5; vec2 c = fract(q) - vec2(.5, .15); return smoothstep(.62, .25, length(c * vec2(1., 1.25))); }
+`;
+L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.userData.lookDressed) { const k = obj.userData.pj || '', kind = localStorage.kFzPlush === '0' || L.PLUSH.none.includes(k) ? 0 : L.PLUSH.feather.includes(k) ? 2 : L.PLUSH.fur.includes(k) ? 3 : 1;
   obj.traverse(o => { if (!o.isMesh || !o.material || o.material.userData.rim) return; const m = o.material; m.userData.rim = 1;
-    m.onBeforeCompile = (sh) => { sh.uniforms.uRim = L.rim;
+    let sc = 1; try { o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox; sc = 1 / Math.max(1e-4, b.max.y - b.min.y); } catch (e) { }
+    if (kind) { m.roughness = 1; m.metalness = 0; if ('specularIntensity' in m) m.specularIntensity = 0; m.envMapIntensity = 0; }
+    m.onBeforeCompile = (sh) => { sh.uniforms.uRim = L.rim; sh.uniforms.uPS = { value: sc }; sh.uniforms.uPK = { value: kind };
+      if (kind) { sh.vertexShader = PLUSH_V + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vPO = position;');
+        sh.fragmentShader = PLUSH_F + sh.fragmentShader
+          .replace('#include <map_fragment>', `#include <map_fragment>
+ { vec3 P = vPO * uPS; float fib = n3(P * 260.) * .6 + n3(P * 90.) * .4; float tone = uPK < 1.5 ? .87 + .13 * fib : .8 + .2 * fib; // felpa: fibras finas
+   if (uPK > 1.5 && uPK < 2.5) { float f = feath(P); tone *= .68 + .32 * f; diffuseColor.rgb += .05 * f; } // plumitas
+   if (uPK > 2.5) tone *= .8 + .2 * n3(P * vec3(60., 420., 60.)); // pelito que cae hacia abajo
+   diffuseColor.rgb *= tone; }`)
+          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = 1.0;')
+          .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = 0.0;'); }
       sh.fragmentShader = 'uniform float uRim;\n' + sh.fragmentShader.replace('#include <opaque_fragment>',
-        'float rimF = pow(1.0 - saturate(dot(normal, geometryViewDir)), 2.6);\n outgoingLight += uRim * rimF * vec3(1.0, .93, .8) * (.35 + .65 * diffuseColor.rgb) * .9;\n outgoingLight += uRim * diffuseColor.rgb * .10;\n#include <opaque_fragment>'); };
-    m.customProgramCacheKey = () => 'fzrim'; m.needsUpdate = true; }); obj.userData.lookDressed = 1; }
+        'float rimF = pow(1.0 - saturate(dot(normal, geometryViewDir)), 2.6);\n outgoingLight += uRim * rimF * vec3(1.0, .93, .8) * (.35 + .65 * diffuseColor.rgb) * .9;\n outgoingLight += uRim * diffuseColor.rgb * .10;\n' +
+        (kind ? ' { float sh2 = pow(1.0 - saturate(dot(normal, geometryViewDir)), 1.6); outgoingLight = mix(outgoingLight, diffuseColor.rgb * .85 + .06, sh2 * .6); outgoingLight += diffuseColor.rgb * .1; } // borde aterciopelado de peluche\n' : '') + '#include <opaque_fragment>'); };
+    m.customProgramCacheKey = () => 'fzrim' + kind; m.needsUpdate = true; }); obj.userData.lookDressed = 1; }
   if (!blob || obj.userData.blob) return;
   // sombra de contacto suave (oscurece el piso justo debajo, como oclusión ambiental)
   const bl = new TH.Mesh(new TH.PlaneGeometry(1.7, 1.7), new TH.MeshBasicMaterial({ map: L.blob || (L.blob = blobTex()), transparent: true, depthWrite: false, toneMapped: false }));
