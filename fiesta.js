@@ -332,17 +332,19 @@ const walkCam = () => S.st.portrait ? [6.6, 5.4, 2.2] : [8.4, 6.2, 3.4];
 // ---------- nubecita para viajar por el tablero (pedido de Mario: sin caminar) ----------
 // nube propia estilo kintoun: bolitas color crema con remolino dorado y carita; al llegar se esfuma y el personaje cae en su casilla
 const LIFT = 1.15;
-const makeCloud = (col) => { const TH = T(), g = new TH.Group(), mat = new TH.MeshStandardMaterial({ color: 0xfff8ea, roughness: .55, emissive: 0xfff1d0, emissiveIntensity: .35, transparent: true });
-  [[0, 0, 0, .62], [.55, -.05, .1, .48], [-.55, -.05, .05, .5], [.2, .12, -.38, .45], [-.25, .1, -.35, .44], [.15, .05, .42, .42], [-.3, 0, .38, .4], [.95, -.12, -.05, .3], [-.95, -.1, 0, .32]].forEach(([x, y, z, r]) => { const m = new TH.Mesh(new TH.SphereGeometry(r, 16, 12), mat); m.position.set(x, y, z); m.scale.y = .62; g.add(m); });
-  const sw = new TH.Mesh(new TH.TorusGeometry(.32, .09, 8, 24, Math.PI * 1.6), new TH.MeshStandardMaterial({ color: 0xffd45a, emissive: 0xffb300, emissiveIntensity: .4, transparent: true })); sw.position.set(0, -.08, -.85); sw.rotation.set(Math.PI / 2, 0, 0); g.add(sw);
-  const tail = new TH.Mesh(new TH.SphereGeometry(.18, 10, 8), mat); tail.position.set(.25, -.1, -1.15); g.add(tail);
-  const rim = new TH.Mesh(new TH.TorusGeometry(.95, .05, 6, 32), new TH.MeshBasicMaterial({ color: new TH.Color(col), transparent: true, opacity: .8 })); rim.rotation.x = Math.PI / 2; rim.position.y = -.2; g.add(rim);
+const makeCloud = (col, h = 1.3) => { const TH = T(), g = new TH.Group(), mat = new TH.MeshStandardMaterial({ color: 0xffffff, roughness: .7, emissive: 0xf3f6ff, emissiveIntensity: .32, transparent: true });
+  // nube grande y esponjada: el personaje va metido hasta la cintura (bolitas alrededor del cuerpo, más altas al frente)
+  const P = [[0, -.08, 0, .5, .7]]; for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2, front = Math.max(0, Math.cos(a)); P.push([Math.sin(a) * .44, .02 + front * .06, Math.cos(a) * .44, .26 + front * .04, .8]); }
+  [[.58, -.1, .15, .22], [-.58, -.1, .1, .23], [.3, -.22, .38, .24], [-.3, -.22, .36, .24], [0, -.25, -.3, .28]].forEach(([x, y, z, r]) => P.push([x, y, z, r, .8]));
+  P.forEach(([x, y, z, r, sy]) => { const m = new TH.Mesh(new TH.SphereGeometry(r * h, 20, 14), mat); m.position.set(x * h, y * h, z * h); m.scale.y = sy; m.userData.y0 = y * h; g.add(m); });
+  const sw = new TH.Mesh(new TH.TorusGeometry(.17 * h, .05 * h, 8, 24, Math.PI * 1.6), new TH.MeshStandardMaterial({ color: 0xffd45a, emissive: 0xffb300, emissiveIntensity: .4, transparent: true })); sw.position.set(.1 * h, -.15 * h, -.62 * h); sw.rotation.set(Math.PI / 2, 0, 0); g.add(sw);
+  const rim = new TH.Mesh(new TH.TorusGeometry(.6 * h, .025 * h, 6, 40), new TH.MeshBasicMaterial({ color: new TH.Color(col), transparent: true, opacity: .85 })); rim.rotation.x = Math.PI / 2; rim.position.y = -.3 * h; g.add(rim);
   g.userData.mats = [mat, sw.material, rim.material]; return g; };
-const cloudOn = async (i) => { const TH = T(), p = S.pl[i], o = p.obj; if (!o || o.userData.ride) return; const cl = makeCloud(COLS[i]); cl.position.copy(o.position).add(new TH.Vector3(0, .15, 0)); cl.scale.setScalar(.01); S.st.s.add(cl);
+const cloudOn = async (i) => { const TH = T(), p = S.pl[i], o = p.obj; if (!o || o.userData.ride) return; const ch = o.userData.h || 1.3, cl = makeCloud(COLS[i], ch * .82); cl.position.copy(o.position).add(new TH.Vector3(0, .3 * ch, 0)); cl.scale.setScalar(.01); S.st.s.add(cl);
   tone(700, 0, .12, 'sine', .07, 1100); S.st.burst(cl.position.clone(), ['#ffffff', '#fff1d0'], 14, { spd: 2.5, size: .5, life: 500 });
   await S.st.tween(320, (k) => cl.scale.setScalar(.01 + eBack(k) * .99)); act(o, 'jump', 1); const y0 = o.position.y;
   await S.st.tween(380, (k) => { o.position.y = y0 + LIFT * k + Math.sin(k * Math.PI) * .7; });
-  const t0 = performance.now(), fol = () => { if (!o.userData.ride) return; const t = (performance.now() - t0) / 1000; cl.position.set(o.position.x, o.position.y - LIFT + .15 + Math.sin(t * 3) * .05, o.position.z); cl.rotation.y = o.rotation.y; cl.children.forEach((m, k) => { if (k < 9) m.position.y = [0, -.05, -.05, .12, .1, .05, 0, -.12, -.1][k] + Math.sin(t * 4 + k) * .03; }); };
+  const t0 = performance.now(), fol = () => { if (!o.userData.ride) return; const t = (performance.now() - t0) / 1000; cl.position.set(o.position.x, o.position.y + .02 * ch, o.position.z); cl.rotation.y = o.rotation.y; cl.children.forEach((m, k) => { if (m.userData.y0 != null) m.position.y = m.userData.y0 + Math.sin(t * 4 + k) * .02 * ch; }); };
   o.userData.ride = cl; o.userData.rideF = fol; S.st.upd.push(fol); sfx.land && sfx.land(); };
 const cloudOff = async (i) => { const TH = T(), p = S.pl[i], o = p.obj, cl = o && o.userData.ride; if (!cl) return; const fol = o.userData.rideF; S.st.upd.splice(S.st.upd.indexOf(fol), 1); o.userData.ride = null;
   tone(900, 0, .1, 'sine', .06, 500); tone(500, .08, .18, 'triangle', .05, 300); S.st.burst(cl.position.clone(), ['#ffffff', '#fff1d0', '#ffd45a'], 26, { spd: 3.5, size: .6, life: 600 });
@@ -819,13 +821,17 @@ const miniIntro = async (M, pl, tag) => { const S0 = Object.create(S); S0.pl = p
     o.remove(); if (r === 'go') return;
     const tagEl = document.createElement('div'); tagEl.className = 'fz-practice'; tagEl.textContent = '🎯 PRÁCTICA'; $('#fzov').appendChild(tagEl); S.st.orbOn = false; $('#fzrc').hidden = true;
     minOn(1, M); try { await M.run(S0); } catch (e) { console.error(e); } minOn(0); tagEl.remove(); S.st.render2 = null; S.st.setScene(S.board); S.st.orbOn = true; } };
-const miniTime = async (pick, M) => { const ks = Object.keys(MINI).filter(k => k !== pick).sort(() => Math.random() - .5).slice(0, 7).concat(pick).sort(() => Math.random() - .5), n = ks.length, at = ks.indexOf(pick), seg = 360 / n;
-  const cols = ['#ff6b8a', '#ffd45a', '#5ed3ff', '#7ee08a', '#c39bff', '#ffa45a', '#ff8ad8', '#8ab4ff'];
-  const o = ovl(`<div class="fz-mtime"><div class="fz-mt1">¡HORA DEL<br>MINIJUEGO!</div><div class="fz-wheel"><div class="fz-wh" style="background:conic-gradient(${ks.map((k, j) => `${cols[j % 8]} ${j * seg}deg ${(j + 1) * seg}deg`).join(',')})">${ks.map((k, j) => `<span style="transform:rotate(${j * seg + seg / 2}deg) translateY(-118px) rotate(${-(j * seg + seg / 2)}deg)"><b>${MINI[k].e}</b><i>${esc(MINI[k].n)}</i></span>`).join('')}</div><em>▼</em></div></div>`, 'fz-mtov');
-  sfx.fan(); S.st.confetti && S.st.confetti(S.st.camT ? S.st.camT.clone() : new (T().Vector3)(), 60); await sleep(1500); o.classList.add('spin');
-  const wh = $('.fz-wh', o), turns = 5, final = turns * 360 + (360 - (at * seg + seg / 2)); wh.style.transition = 'transform 4.2s cubic-bezier(.12,.6,.15,1)'; requestAnimationFrame(() => wh.style.transform = `rotate(${final}deg)`);
-  let last = 0; const t0 = performance.now(); await new Promise(res => { const f = () => { const m = new DOMMatrix(getComputedStyle(wh).transform), ang = (Math.atan2(m.b, m.a) * 180 / Math.PI + 360) % 360, sg = Math.floor(ang / seg); if (sg !== last) { last = sg; tone(900, 0, .03, 'sine', .05); } if (performance.now() - t0 < 4300) requestAnimationFrame(f); else res(); }; f(); });
-  sfx.go(); o.classList.add('done'); await sleep(1300); o.remove(); };
+const miniTime = async (pick, M) => { // ruleta tipo tragamonedas: tarjetas grandes que pasan por la ventana del centro y frenan poco a poco
+  const others = Object.keys(MINI).filter(k => k !== pick).sort(() => Math.random() - .5).slice(0, 11), seq = []; while (seq.length < 34) seq.push(others[seq.length % others.length]); seq.push(pick); for (let k = 0; k < 3; k++) seq.push(others[(k + 5) % others.length]);
+  const cols = ['#ff6b8a', '#ffd45a', '#5ed3ff', '#7ee08a', '#c39bff', '#ffa45a', '#ff8ad8', '#8ab4ff'], CW = 150, at = 34;
+  const o = ovl(`<div class="fz-mtime"><div class="fz-mt1">¡HORA DEL<br>MINIJUEGO!</div><div class="fz-reel"><div class="fz-strip">${seq.map((k, j) => `<div class="fz-rcd" style="--c:${cols[j % 8]}"><b>${MINI[k].e}</b><i>${esc(MINI[k].n)}</i></div>`).join('')}</div><div class="fz-rwin"></div></div><div class="fz-rname"></div></div>`, 'fz-mtov');
+  sfx.fan(); S.st.confetti && S.st.confetti(S.st.camT ? S.st.camT.clone() : new (T().Vector3)(), 60); await sleep(1300); o.classList.add('spin');
+  const reel = $('.fz-reel', o), strip = $('.fz-strip', o), cards = $$('.fz-rcd', o), W = reel.clientWidth, x1 = at * CW + CW / 2 - W / 2, DUR = 5200;
+  let last = -1; const t0 = performance.now(); await new Promise(res => { const f = () => { const k = Math.min(1, (performance.now() - t0) / DUR), e = 1 - Math.pow(1 - k, 4), x = e * x1; strip.style.transform = `translateX(${-x}px)`;
+    const c = Math.floor((x + W / 2) / CW); if (c !== last) { last = c; tone(700 + (c % 2) * 120, 0, .03, 'square', .035 + (1 - e) * .02); }
+    cards.forEach((el, j) => { const d = Math.abs(j * CW + CW / 2 - (x + W / 2)) / CW; el.style.transform = `scale(${Math.max(.72, 1.22 - d * .32)})`; el.style.opacity = Math.max(.35, 1 - d * .3); });
+    if (k < 1) requestAnimationFrame(f); else res(); }; f(); });
+  sfx.go(); o.classList.add('done'); cards[at].classList.add('win'); $('.fz-rname', o).innerHTML = `${M.e} ${esc(M.n)}`; await sleep(1800); o.remove(); };
 const miniRound = async () => {
   if (!S.bag || !S.bag.length) { S.bag = Object.keys(MINI).filter(k => k !== S.lastMini).sort(() => Math.random() - .5); } const k = S.forceMini || S.bag.pop(), M = MINI[k]; S.lastMini = k;
   await miniTime(k, M); await miniIntro(M, S.pl, 'MINIJUEGO');
@@ -1107,5 +1113,5 @@ const fiestaMain = async (P, how) => {
   if (how === 'host' && G.FZ_NET) G.FZ_NET.menu(Object.assign(net, { autoOpen: true }));
 };
 G.FZK = { img, PJ, act, turnTo, T, AR, $, $$, esc, sleep, rnd, ri, ease, eOut, eBack, COLS, ovl, tone, sfx, ac, makeMon, canvasTex, emojiSprite, glowTex, pads, countdown, banner, human: (i) => S.pl[i].kind === 'human' };
-G._fz = () => S; G._fzChoose = (i, at, r) => choose(i, at, r); G._fzMinOn = (on, M) => minOn(on, M); G._fzAsk = ask; G._fzImg = img; G._fzCOLS = COLS; G._fzA = () => ({ S, banner, hopTo, teleport, addF, focus, placeAll, act, sleep, ask, human, hud, sfx, tileY }); G._fzSeal = (i) => sealCine(i); G._fzOpen = open; G._fzMini = MINI;
+G._fz = () => S; G._fzMiniTime = (k) => miniTime(k, MINI[k]); G._fzCloud = (i) => cloudOn(i); G._fzChoose = (i, at, r) => choose(i, at, r); G._fzMinOn = (on, M) => minOn(on, M); G._fzAsk = ask; G._fzImg = img; G._fzCOLS = COLS; G._fzA = () => ({ S, banner, hopTo, teleport, addF, focus, placeAll, act, sleep, ask, human, hud, sfx, tileY }); G._fzSeal = (i) => sealCine(i); G._fzOpen = open; G._fzMini = MINI;
 })();

@@ -685,3 +685,17 @@ body.pz-on .ar-ov{z-index:220}
 .fz-hb{cursor:pointer}.fz-hb button{animation:fzTap 1s infinite alternate}
 @keyframes fzTap{to{transform:scale(1.15)}}
 .fz-hbt{display:block;font-size:11px;opacity:.6;margin-top:2px}
+
+/* ruleta del minijuego: tarjetas que pasan por la ventana del centro (nombres siempre dentro de su tarjeta) */
+.fz-reel{position:relative;width:min(94vw,620px);height:190px;overflow:hidden;opacity:0;transform:scale(.7);transition:.45s cubic-bezier(.2,1.4,.4,1);border-radius:26px;background:linear-gradient(#2a1846cc,#140b26cc);box-shadow:0 10px 40px #0009,inset 0 0 0 4px #ffffff33;-webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
+.fz-mtov.spin .fz-reel{opacity:1;transform:none}
+.fz-strip{position:absolute;left:0;top:20px;display:flex;will-change:transform}
+.fz-rcd{flex:none;width:136px;height:150px;margin:0 7px;border-radius:20px;background:#fff;border:5px solid var(--c);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:6px;box-sizing:border-box;box-shadow:0 6px 0 #0003}
+.fz-rcd b{font-size:50px;line-height:1}.fz-rcd i{font:900 14px/1.15 system-ui;color:#2b2340;font-style:normal;text-align:center;max-width:100%;overflow-wrap:anywhere}
+.fz-rwin{position:absolute;left:50%;top:8px;bottom:8px;width:168px;transform:translateX(-50%);border:5px solid #ffd23f;border-radius:26px;box-shadow:0 0 24px #ffd23f,inset 0 0 18px #ffd23f88;pointer-events:none}
+.fz-rwin::before,.fz-rwin::after{content:"▼";position:absolute;left:50%;transform:translateX(-50%);top:-30px;color:#ffd23f;font-size:24px;filter:drop-shadow(0 2px 2px #0008)}.fz-rwin::after{content:"▲";top:auto;bottom:-30px}
+.fz-rcd.win{border-color:#ffd23f;box-shadow:0 0 0 6px #ffd23f88,0 0 40px #ffd23f;animation:fzrw .45s ease-in-out 3 alternate}
+@keyframes fzrw{to{filter:brightness(1.15)}}
+.fz-rname{min-height:52px;font:900 clamp(26px,6vw,44px)/1.1 system-ui;color:#fff;text-align:center;-webkit-text-stroke:2px #c8102e;text-shadow:0 4px 0 #7a0010;opacity:0;transform:scale(.6);transition:.4s cubic-bezier(.2,1.6,.4,1);padding:0 10px}
+.fz-mtov.done .fz-rname{opacity:1;transform:none}
+.fz-mtov.done .fz-reel{transform:scale(1.08)}
