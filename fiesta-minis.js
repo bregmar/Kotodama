@@ -46,6 +46,7 @@ const toStone = (obj) => obj.traverse(o => { if (o.isMesh && o.material) { const
 MINI.daruma = { n: 'Infla el Daruma', e: '🔴', d: 'Toca tu botón lo más rápido que puedas para inflar tu daruma. Al final se revelan uno por uno… ¡con redoble!', how: () => '👆 Toca rápido',
   run: async (S0) => {
     const C = X(), TH = T(), st = S0.st, sc = st.newScene('#ffb36b', '#ffe2c2', '#fff6e8'); st.setScene(sc); const n = S0.pl.length, W = 3.4;
+    const PA = G.FZ_PAIS && G.FZ_PAIS(st, sc, 'dorada', { hanabi: true, lanterns: true, land: [{ k: 'pagoda', a: -40, r: 75 }, { k: 'castillo', a: 36, r: 100 }] });
     floor(sc, 0xcfa46a); const FX2 = G.FZ_FX2;
     if (FX2) { // calle de festival: puestos de colores, salón al fondo y cuerda de farolitos (antes una pared roja)
       const hall = FX2.hall({ w: 7, d: 4, h: 2 }); hall.position.set(0, 0, -13); hall.scale.setScalar(1.3); sc.add(hall);
@@ -62,7 +63,7 @@ MINI.daruma = { n: 'Infla el Daruma', e: '🔴', d: 'Toca tu botón lo más ráp
       const rod = new TH.Group(); rod.position.y = 1.1; pump.add(rod); rod.add(mesh(new TH.CylinderGeometry(.04, .04, .6, 8), M(0xbbbbbb, { metalness: .6 }), 0, .3, 0)); rod.add(mesh(new TH.BoxGeometry(.6, .1, .1), M(0x222222), 0, .6, 0));
       const mon = await C.makeMon(S0.pl[i].c, 1.25); mon.position.set(.95, 0, 1.75); mon.rotation.y = Math.PI; g.add(mon);
       P.push({ g, dar, cloth, rod, mon, taps: 0, acc: 0, cpu: G.FZ_CPU(S0.pl[i]), rate: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'f', rnd(6.3, 8.6)) }); }
-    if (grid2(st, n)) G.FZ_TERRACE(sc, G.FZ_TERRACE.back(P.map(p => p.g)), { yb: 2.2 }); const cv = camFor(st, n, W, 3.2); const view0 = () => grid2(st, n) ? st.look(new TH.Vector3(0, 2.3, .2), cv.d, cv.h + 2.6) : st.look(new TH.Vector3(0, 1, 0), cv.d, cv.h); view0(); st.camP.copy(st.camT);
+    if (grid2(st, n)) G.FZ_TERRACE(sc, G.FZ_TERRACE.back(P.map(p => p.g)), { yb: 2.2 }); const cv = camFor(st, n, W, 3.2); const view0 = () => grid2(st, n) ? st.look(new TH.Vector3(0, 2.3, .2), cv.d, cv.h + 2.6) : PA ? st.look(new TH.Vector3(0, 1.9, 0), cv.d + .6, cv.h * .5) : st.look(new TH.Vector3(0, 1, 0), cv.d, cv.h); view0(); st.camP.copy(st.camT);
     const tap = (i) => { const p = P[i]; if (p.lock) return; p.taps++; p.rod.position.y = .75; p.mon.userData.hitK = .5; p.mon.userData.lean = .25; p.cloth.scale.y = .35 + Math.min(.4, p.taps * .006); if (Math.random() < .4) C.tone(220 + rnd(0, 60), 0, .08, 'triangle', .03, 140); };
     const off = C.pads(S0.pl, 'tap', tap); await C.countdown(); const D = 8, ck = clock(D);
     await runLoop(st, (t, dt) => { ck.set(t); P.forEach((p, i) => { if (p.cpu) { p.acc += dt * p.rate; while (p.acc > 1) { p.acc -= 1; tap(i); } } p.rod.position.y += (1.1 - p.rod.position.y) * Math.min(1, dt * 14); p.mon.userData.lean *= Math.pow(.02, dt); p.cloth.rotation.y += dt * p.taps * .01; }); return t >= D; });
@@ -85,6 +86,7 @@ const deco3d = (kind, sz) => { const TH = T(), g = new TH.Group();
 MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol saltando a la rama de la izquierda o de la derecha. ¡Solo aguantan las ramas que tienen daruma! Si te equivocas, la rama se rompe y caes mareado. Gana quien llegue más alto.', how: () => '◀ ▶ Elige el lado',
   run: async (S0) => {
     const C = X(), TH = T(), st = S0.st, sc = st.newScene('#4fb3ff', '#bfe6ff', '#eaffe0'); st.setScene(sc); sc.userData.sun.castShadow = false; const n = S0.pl.length, GAP = 30, H = 1.5, LV = 120, D = 40;
+    G.FZ_PAIS && G.FZ_PAIS(st, sc, 'dia', { c: [(S0.pl.length - 1) * 15, -10], birds: true, r: 230, land: [{ k: 'pagoda', a: -30, r: 90 }, { k: 'castillo', a: 30, r: 120 }] });
     const safe = [0]; for (let k = 1; k <= LV; k++) safe.push(ri(2)); // 0 = izquierda, 1 = derecha (igual para todos)
     floor(sc, 0x6cc24a, 200); const P = [], vps = [];
     const leaf = M(0x3fae4a, { flatShading: true }), bark = M(0x7a4a26, { roughness: .9 }), brM = M(0x8a5a2b);
@@ -122,10 +124,30 @@ MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol sal
   } };
 
 // ===================== 3) Ceremonia del matcha =====================
+// salón de té abierto: tokonoma al centro, shoji corridos a los lados y jardín con estanque, arces, linterna de piedra y cerca de bambú
+const teaGarden = (sc, DR) => { const TH = T(), FX2 = G.FZ_FX2, wood = M(0x5a3c24, { roughness: .7 }), dark = M(0x3a281a, { roughness: .7 });
+  const wall = (w, x) => { const m = mesh(new TH.BoxGeometry(w, 7, .3), DR ? DR.shoji(w, 7) : M(0xf4ead2), x, 3.5, -4); sc.add(m); };
+  wall(4.8, 0); wall(3, -13.5); wall(3, 13.5); // tokonoma con el pergamino y las orillas
+  [-2.45, 2.45, -12, 12, -7.2, 7.2].forEach(x => sc.add(mesh(new TH.BoxGeometry(.24, 7, .36), wood, x, 3.5, -3.9)));
+  [-1, 1].forEach(sd => { const ram = mesh(new TH.BoxGeometry(9.6, 1.5, .22), DR ? DR.shoji(9.6, 1.5) : M(0xf4ead2), sd * 7.2, 6.25, -4); sc.add(ram); sc.add(mesh(new TH.BoxGeometry(9.8, .22, .4), dark, sd * 7.2, 5.45, -3.95));
+    // shoji corridos (apilados en la orilla) y engawa de madera afuera
+    for (let k = 0; k < 2; k++) sc.add(mesh(new TH.BoxGeometry(1.5, 5.3, .08), DR ? DR.shoji(1.5, 5.3) : M(0xf4ead2), sd * (11.1 - k * .12), 2.7, -4.12 - k * .1)); });
+  sc.add(mesh(new TH.BoxGeometry(30, .22, 2.2), M(0x8a6440, { roughness: .55 }), 0, .1, -5.2)); for (let k = -14; k <= 14; k += .5) sc.add(mesh(new TH.BoxGeometry(.03, .23, 2.2), dark, k, .1, -5.2));
+  // musgo, estanque con orilla de piedras, arces, pinos, linterna y cerca de bambú
+  const moss = mesh(new TH.PlaneGeometry(80, 60), (G.FZ_DRESS && G.FZ_DRESS.floorMat(0x5f9a48, 80)) || M(0x5f9a48), 0, -.02, -36.4); moss.rotation.x = -Math.PI / 2; sc.add(moss);
+  const pond = mesh(new TH.CircleGeometry(4.2, 40), M(0x2a5a6a, { roughness: .05, metalness: .6, emissive: 0x0a2a3a, emissiveIntensity: .5 }), 2.5, .03, -11); pond.rotation.x = -Math.PI / 2; pond.scale.set(1.6, 1, 1); sc.add(pond);
+  for (let k = 0; k < 22; k++) { const a = k / 22 * Math.PI * 2, r = mesh(new TH.IcosahedronGeometry(rnd(.28, .5), 0), M(0x8f8a80, { flatShading: true }), 2.5 + Math.cos(a) * 4.3 * 1.6, .12, -11 + Math.sin(a) * 4.3); r.scale.y = .6; sc.add(r); }
+  [[-1.5, -11.4], [0, -9.6]].forEach(([x, z]) => { const l = mesh(new TH.CircleGeometry(.45, 12), M(0x3f8a3a), 2.5 + x, .05, z); l.rotation.x = -Math.PI / 2; sc.add(l); const f = mesh(new TH.SphereGeometry(.14, 8, 6), M(0xffb6d0, { emissive: 0x401020 }), 2.5 + x + .15, .12, z); sc.add(f); });
+  const add = (o, x, z, s) => { o.position.set(x, 0, z); o.scale.setScalar(s); sc.add(o); return o; };
+  add(FX2.maple(), -6.5, -9, 1.9); add(FX2.maple(), 9.5, -14, 2.2); add(FX2.maple([0xffa21f, 0xe8611c, 0xd8331e]), -12, -15, 2.4); add(FX2.pine(), -2.5, -16, 2); add(FX2.pine(), 13, -8.5, 1.6);
+  add(FX2.bush(0x3f8a3a), -4, -7, 1.2); add(FX2.bush(0x4a9a3e), 7.5, -7.5, 1.1); add(FX2.rocks(), -8.5, -6.8, 1.4); add(G.FZ_PARTS.lanternStone(1.5), -2.2, -8, 1);
+  const fence = FX2.B(); for (let x = -26; x <= 26; x += .32) fence.add('cyl', x, .9, -20, .14, 1.8, .14, 0x8a9a4a); [.5, 1.4].forEach(y => fence.add('box', 0, y, -19.9, 52, .07, .07, 0x5a4a2a)); sc.add(fence.mesh({ noise: .08 })); };
 MINI.matcha = { n: 'Ceremonia del Matcha', e: '🍵', d: 'Cuatro pasos: calienta el agua, viértela hasta la línea, echa dos cucharadas de matcha y bátelo muy rápido. El maestro del té prueba cada taza y elige al ganador.', how: (i, pl) => '👆 Toca · ◀ ▶ para batir',
   run: async (S0) => {
     const C = X(), TH = T(), st = S0.st, sc = st.newScene('#d9ecc8', '#f3f7e6', '#fffaf0'); st.setScene(sc); const n = S0.pl.length, W = 3.6;
-    const DR = G.FZ_DRESS, fl = floor(sc, 0xc9b78a); if (DR) { fl.material = DR.tatami(60, 60); } const wall = mesh(new TH.BoxGeometry(30, 7, .3), DR ? DR.shoji(30, 7) : M(0xf4ead2), 0, 3.5, -4); sc.add(wall); for (let k = -4; k <= 4; k++) sc.add(mesh(new TH.BoxGeometry(.15, 7, .35), M(0x6b4a2a), k * 3.2, 3.5, -3.9));
+    const DR = G.FZ_DRESS, fl = floor(sc, 0xc9b78a); if (DR) { fl.material = DR.tatami(60, 60); } const PA = G.FZ_PAIS && G.FZ_PAIS(st, sc, 'dorada', { birds: true, r: 170, land: [{ k: 'pagoda', a: 30, r: 60 }] });
+    if (PA && G.FZ_FX2) teaGarden(sc, DR); // el salón se abre a un jardín japonés con estanque, arces y el Fuji al fondo
+    else { const wall = mesh(new TH.BoxGeometry(30, 7, .3), DR ? DR.shoji(30, 7) : M(0xf4ead2), 0, 3.5, -4); sc.add(wall); for (let k = -4; k <= 4; k++) sc.add(mesh(new TH.BoxGeometry(.15, 7, .35), M(0x6b4a2a), k * 3.2, 3.5, -3.9)); }
     const scroll = mesh(new TH.PlaneGeometry(1.2, 3), new TH.MeshStandardMaterial({ map: C.canvasTex(120, 300, (g) => { g.fillStyle = '#f8f1e0'; g.fillRect(0, 0, 120, 300); g.fillStyle = '#222'; g.font = 'bold 70px serif'; g.textAlign = 'center'; ['一', '期', '一', '会'].forEach((c, k) => g.fillText(c, 60, 70 + k * 68)); }) }), 0, 4, -3.8); sc.add(scroll);
     const P = [];
     for (let i = 0; i < n; i++) { const [x, z] = slot(st, i, n, W, 3.8), g = new TH.Group(); g.position.set(x, 0, z); sc.add(g);
@@ -193,7 +215,8 @@ const daibutsu = async (TH, H = 12.5) => { try { if (!TH.GLTFLoader) return null
 MINI.buda = { n: 'Los Ojos del Gran Buda', e: '🦊', d: 'Este es el Gran Buda (Daibutsu) del templo Tōdai-ji, en Nara, Japón, ¡donde fuimos en familia! Es de bronce, mide casi 15 metros sentado y está ahí desde el año 752, dentro del Daibutsuden, uno de los edificios de madera más grandes del mundo, junto al parque de los venados. Su mano derecha levantada dice «no tengas miedo» y la izquierda, con la palma hacia arriba, ofrece ayuda. Camina hacia el torii tocando tu botón, pero solo mientras el Buda tiene los ojos cerrados. Antes de abrirlos suena la campana… a veces con calma y a veces muy rápido. Si te mueves cuando abre los ojos, ¡los zorros guardianes te vuelven piedra un momento y te regresan unos pasos! Gana quien llegue primero al torii.', how: () => '👆 Toca para caminar',
   run: async (S0) => {
     const C = X(), TH = T(), st = S0.st, sc = st.newScene('#ffb27a', '#ffd9b8', '#fff2e2'); st.setScene(sc); const n = S0.pl.length, W = 2.4, GOAL = 46;
-    floor(sc, 0xd9c49a, 160); const path = mesh(new TH.PlaneGeometry(n * W + 1, GOAL + 14), M(0xbfb4a0, { roughness: 1 }), 0, .01, -GOAL / 2 + 2); path.rotation.x = -Math.PI / 2; sc.add(path);
+    G.FZ_PAIS && G.FZ_PAIS(st, sc, 'dorada', { c: [0, -40], birds: true, r: 210, land: [{ k: 'pagoda', a: -24, r: 70 }] });
+    floor(sc, 0x6f9a4a, 160); const path = mesh(new TH.PlaneGeometry(n * W + 1, GOAL + 14), (G.FZ_DRESS && G.FZ_DRESS.floorMat(0xa8a49a, 40)) || M(0xbfb4a0, { roughness: 1 }), 0, .01, -GOAL / 2 + 2); path.rotation.x = -Math.PI / 2; sc.add(path);
     for (let k = 0; k < 18; k++) { const L2 = G.FZ_PARTS.lanternStone(1); L2.position.set((k % 2 ? 1 : -1) * (n * W / 2 + 1.4), 0, -k * 3); sc.add(L2); }
     for (let k = 0; k < 22; k++) { const t2 = G.FZ_PARTS.pine(rnd(1.1, 1.7)); t2.position.set((k % 2 ? 1 : -1) * rnd(n * W / 2 + 4, 20), 0, -rnd(-5, 70)); sc.add(t2); }
     const gate = G.FZ_PARTS.torii(2.1, 0xe03a2a); gate.position.set(0, 0, -GOAL); sc.add(gate); const fin = mesh(new TH.PlaneGeometry(n * W, .5), new TH.MeshBasicMaterial({ color: 0xffd45a }), 0, .02, -GOAL); fin.rotation.x = -Math.PI / 2; sc.add(fin);
