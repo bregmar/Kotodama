@@ -173,7 +173,7 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress()
     const arrows = P.map((p, i) => { const g = new TH.Mesh(new TH.ConeGeometry(.22, .5, 4), new TH.MeshBasicMaterial({ color: col(i) })); g.rotation.x = Math.PI; sc.add(g); return g; });
     const others = (i) => P.map((q, j) => j).filter(j => j !== i);
     P.forEach((p, i) => { p.aim = others(i)[ri(n - 1)]; });
-    st.look(new TH.Vector3(0, .5, -.8), st.portrait ? 14 : 15.5, 10);
+    { const kk = Math.max(1, .62 / (st.cam.aspect || 1)); st.look(new TH.Vector3(0, .5, -.8), (st.portrait ? 14 : 15.5) * kk, 10 * kk); }
     const tg = F.tags(st, P.map(p => p.mon)); const balls = [];
     const input = (i, b) => { const p = P[i]; if (b === 0) { if (p.dcd <= 0 && p.stun <= 0) { p.duck = .95; p.dcd = 1.45; C.tone(330, 0, .08, 'triangle', .05); } return; }
       if (p.rel > 0 || p.stun > 0 || p.duck > 0) return; p.rel = .7; const tgt = p.aim, q = P[tgt]; const from = p.mon.position.clone().setY(1.5), ball = mesh(new TH.SphereGeometry(.2, 12, 8), snow); ball.position.copy(from); sc.add(ball); act(p.mon, 'wave', .6); C.tone(520, 0, .1, 'sine', .06);
