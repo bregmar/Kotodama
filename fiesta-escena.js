@@ -1,0 +1,185 @@
+// Kotodama: escenario bonito para los minijuegos de la Fiesta (G.FZ_DRESS). Diseño original.
+// Se aplica solo a cada minijuego (sin tocar su mecánica):
+//  · cielo pintado: domo con degradado + franja panorámica con nubes, montañas en capas (Fuji a lo lejos), sol o luna;
+//  · suelo con textura según su color (pasto con flores, tierra, arena, nieve, losas con musgo, tablones);
+//  · alrededor del área de juego: bosque y jardín (cerezos, cedros, pinos, arces, arbustos, rocas, faroles de piedra)
+//    juntados en 2 mallas, sin tapar a la cámara, y suelo hasta el horizonte;
+//  · vida: pétalos, hojas de arce, nieve o luciérnagas según la hora.
+// Pocas llamadas de dibujo (pensado para iPad). Los minijuegos ya rehechos a mano quedan fuera (SKIP).
+(function () {
+const G = K.games = K.games || {}; const T = () => window.THREE;
+const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Math.random() * a.length)];
+const D = G.FZ_DRESS = { on: localStorage.kFzDress !== '0' };
+// minijuegos con escenario propio hecho a mano (otros hilos): no se tocan
+const SKIP = { g: ['pachinko', 'cucharon', 'tako', 'campana', 'bola', 'memoria', 'incienso', 'hanabi', 'pesca', 'sumo', 'kane'], d: ['zen', 'tronco', 'sushi'], s: ['yabusame'] };
+// ajustes por minijuego: sky = solo cielo (juegos en las nubes), noLife = sin partículas, far = solo bosque lejano
+const CFG = { 'g:nubes': { sky: 1 }, 'g:toriicielo': { sky: 1, noFuji: 1 }, 'g:arbol': { far: 1 }, 'g:ojos': { sky: 1 }, 'g:shinkansen': { far: 1, noFuji: 1, fog: [90, 300] }, 'g:taiko': { sky: 1 } };
+const keyOf = (M) => { if (!M) return null; for (const [t, O] of [['g', G.FZ_MINI], ['d', G.FZ_DUEL], ['s', G.FZ_SOLO]]) for (const k in (O || {})) if (O[k] === M) return t + ':' + k; return null; };
+D.key = () => keyOf(G.FZ_CURM);
+D.skip = () => { const k = D.key(); if (!k) return false; const [t, n] = k.split(':'); return (SKIP[t] || []).includes(n) || (G.FZ_CURM && G.FZ_CURM.noDress); };
+
+const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const ctex = (cv, rep) => { const TH = T(), t = new TH.CanvasTexture(cv); t.colorSpace = TH.SRGBColorSpace || 'srgb'; if (rep) { t.wrapS = t.wrapT = 1000; t.anisotropy = 4; } return t; };
+const col = (h) => new (T().Color)(h);
+const hex = (c) => '#' + c.getHexString();
+const mix = (a, b, k) => col(a).lerp(col(b), k);
+const css = (c, a = 1) => { const h = parseInt(c.getHexString(), 16); return `rgba(${h >> 16},${(h >> 8) & 255},${h & 255},${a})`; }; // en sRGB (Color guarda lineal)
+const lum = (h) => { const c = col(h); return .3 * c.r + .59 * c.g + .11 * c.b; };
+// ruido suave y periódico (para crestas de montaña que cierran la vuelta)
+const ridge = (seed, oct) => { const ph = []; for (let k = 0; k < oct.length; k++) ph.push(seed * 7.13 + k * 1.91 + Math.random() * 6.28); return (u) => { let s = 0; oct.forEach(([f, a], k) => { s += Math.sin(u * 6.2832 * f + ph[k]) * a; }); return s; }; };
+
+// ---------- tema según el cielo y el suelo ----------
+const theme = (cols, floorCol) => { const top = col(cols[0]); const L = lum(cols[0]);
+  if (L < .22) return 'night'; if (floorCol != null && kindOf(floorCol) === 'snow') return 'snow';
+  if (top.r > top.b * 1.15 && top.r > .75) return 'sunset'; return 'day'; };
+
+// ---------- cielo: domo con degradado + franja panorámica ----------
+const BAND = { R: 300, top: 150, bot: -60 }; // la franja cubre de −11° a +26° de elevación
+const domeTex = (cols, th) => { const cv = canvas(4, 512), g = cv.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 512);
+  if (th === 'night') { gr.addColorStop(0, '#0b0f2e'); gr.addColorStop(.35, cols[0]); gr.addColorStop(.5, cols[1]); gr.addColorStop(1, cols[1]); }
+  else { gr.addColorStop(0, hex(mix(cols[0], '#1f5fd0', .25))); gr.addColorStop(.3, cols[0]); gr.addColorStop(.46, cols[1]); gr.addColorStop(.5, cols[1]); gr.addColorStop(1, cols[1]); }
+  g.fillStyle = gr; g.fillRect(0, 0, 4, 512); return ctex(cv); };
+const cloud = (g, x, y, w, h, lit, shade, rim) => { // cúmulo: bolas suaves, base plana, sombra abajo y borde iluminado
+  const n = Math.round(rnd(7, 13)), bs = []; for (let k = 0; k < n; k++) { const t = k / (n - 1), r = h * rnd(.45, .8) * (1 - Math.abs(t - .5) * .9); bs.push([x + (t - .5) * w * .85 + rnd(-.05, .05) * w, y - r * rnd(.35, .75), r]); }
+  g.save(); g.beginPath(); g.rect(x - w, y - h * 3, w * 2, h * 3 + h * .08); g.clip();
+  bs.forEach(([bx, by, r]) => { const gr = g.createRadialGradient(bx, by + r * .35, r * .1, bx, by + r * .2, r * 1.05); gr.addColorStop(0, css(shade, .95)); gr.addColorStop(.75, css(shade, .9)); gr.addColorStop(1, css(shade, 0)); g.fillStyle = gr; g.beginPath(); g.arc(bx, by + r * .2, r * 1.05, 0, 7); g.fill(); });
+  bs.forEach(([bx, by, r]) => { const gr = g.createRadialGradient(bx - r * .25, by - r * .35, r * .05, bx, by - r * .1, r * .95); gr.addColorStop(0, css(rim, 1)); gr.addColorStop(.45, css(lit, .95)); gr.addColorStop(1, css(lit, 0)); g.fillStyle = gr; g.beginPath(); g.arc(bx, by - r * .1, r * .95, 0, 7); g.fill(); });
+  g.restore(); };
+const bandTex = (cols, th) => { const W = 4096, H = 768, cv = canvas(W, H), g = cv.getContext('2d'), span = BAND.top - BAND.bot, hy = H * BAND.top / span;
+  const rowOf = (deg) => H * (BAND.top - Math.tan(deg * Math.PI / 180) * BAND.R) / span; // fila de la franja para una elevación
+  const mid = col(cols[1]), bot = col(cols[2]), night = th === 'night', sunset = th === 'sunset', snow = th === 'snow';
+  const wrap = (fn) => { fn(0); g.save(); g.translate(W, 0); fn(W); g.restore(); g.save(); g.translate(-W, 0); fn(-W); g.restore(); };
+  // brillo del horizonte y sol / luna
+  { const gr = g.createLinearGradient(0, rowOf(14), 0, hy); gr.addColorStop(0, css(bot, 0)); gr.addColorStop(1, css(bot, night ? .25 : .55)); g.fillStyle = gr; g.fillRect(0, rowOf(14), W, hy - rowOf(14)); }
+  const sx = W * .53, sy = rowOf(sunset ? 4 : night ? 17 : 11);
+  if (night) { const gr = g.createRadialGradient(sx, sy, 0, sx, sy, 160); gr.addColorStop(0, 'rgba(255,250,225,.55)'); gr.addColorStop(1, 'rgba(255,250,225,0)'); g.fillStyle = gr; g.fillRect(sx - 160, sy - 160, 320, 320);
+    g.fillStyle = '#fffbe8'; g.beginPath(); g.arc(sx, sy, 34, 0, 7); g.fill(); g.fillStyle = 'rgba(200,195,170,.35)'; [[-10, -8, 9], [12, 6, 7], [-4, 14, 5]].forEach(([a, b, r]) => { g.beginPath(); g.arc(sx + a, sy + b, r, 0, 7); g.fill(); });
+    for (let k = 0; k < 900; k++) { const y = rnd(0, rowOf(4)), a = rnd(.25, 1) * (1 - y / hy * .7); g.fillStyle = `rgba(255,255,${Math.round(rnd(200, 255))},${a})`; const r = Math.random() < .06 ? 1.8 : .9; g.fillRect(rnd(0, W), y, r, r); } }
+  else { const R0 = sunset ? 520 : 420, gr = g.createRadialGradient(sx, sy, 0, sx, sy, R0); const sc = sunset ? col('#fff1c0') : col('#fffbea'); gr.addColorStop(0, css(sc, .95)); gr.addColorStop(.06, css(sc, .8)); gr.addColorStop(.25, css(sunset ? col('#ffb070') : bot, .35)); gr.addColorStop(1, css(bot, 0)); g.fillStyle = gr; g.fillRect(sx - R0, sy - R0, R0 * 2, R0 * 2);
+    g.fillStyle = css(sc, 1); g.beginPath(); g.arc(sx, sy, sunset ? 44 : 26, 0, 7); g.fill(); }
+  // nubes (de día con base gris azulada; al atardecer rosadas; de noche casi invisibles)
+  const lit = night ? mix('#3a3f6a', cols[1], .3) : sunset ? col('#ffe3c8') : col('#ffffff'), shade = night ? mix('#1c1f40', cols[0], .4) : sunset ? mix('#c06a7a', cols[1], .35) : mix('#9fb3cf', cols[1], .35), rim = night ? col('#8890c0') : sunset ? col('#fff0a0') : col('#ffffff');
+  const NC = night ? 10 : 34; for (let k = 0; k < NC; k++) { const e = Math.pow(Math.random(), 1.6) * 18 + 2.5, y = rowOf(e), s = .35 + e / 18; const x = rnd(0, W);
+    if (Math.abs(x - sx) < 120 && Math.abs(y - sy) < 80 && !night) continue; wrap((dx) => cloud(g, x, y, rnd(160, 420) * s, rnd(50, 95) * s, lit, shade, rim)); }
+  for (let k = 0; k < (night ? 4 : 10); k++) { const y = rowOf(rnd(1.5, 9)), x = rnd(0, W), w = rnd(300, 800); const gr = g.createLinearGradient(0, y - 6, 0, y + 6); gr.addColorStop(0, css(lit, 0)); gr.addColorStop(.5, css(lit, night ? .12 : .45)); gr.addColorStop(1, css(lit, 0)); g.fillStyle = gr; wrap(() => { g.beginPath(); g.ellipse(x, y, w / 2, 7, 0, 0, 7); g.fill(); }); }
+  // montañas en capas con perspectiva aérea (la más lejana casi del color del cielo)
+  const tone = night ? ['#2a2d55', '#1e2146', '#141632'] : sunset ? ['#b98aa0', '#8a6a86', '#5a4a5e'] : snow ? ['#a9bcd6', '#8ea6c4', '#6f8aa8'] : ['#8eaad0', '#6e8fb5', '#4f7a6a'];
+  const layers = [{ h: 6.5, base: .4, c: mix(tone[0], cols[1], .45), f: ridge(1, [[2, .5], [5, .3], [11, .15], [23, .06]]), snowy: !sunset },
+    { h: 4.2, base: .2, c: mix(tone[1], cols[1], .3), f: ridge(2, [[3, .45], [7, .3], [17, .15], [37, .06]]) },
+    { h: 2.4, base: 0, c: mix(tone[2], cols[1], .18), f: ridge(3, [[4, .4], [9, .3], [21, .2], [53, .08]]), trees: !night }];
+  layers.forEach((L, li) => { const pts = []; for (let x = 0; x <= W; x += 4) { const u = x / W; let e = L.base + (L.f(u) * .5 + .55) * L.h;
+      if (li === 0) { const d = Math.abs(u - .44); e = Math.max(e, (1 - Math.min(1, d / .055)) * 9.5 * (d < .006 ? .985 : 1)); } // Fuji
+      pts.push([x, rowOf(Math.max(-1, e))]); }
+    const top = Math.min(...pts.map(p => p[1])), gr = g.createLinearGradient(0, top, 0, hy + 30); gr.addColorStop(0, css(mix(L.c, '#ffffff', night ? 0 : .06))); gr.addColorStop(.7, css(L.c)); gr.addColorStop(1, css(mix(L.c, cols[1], .7)));
+    g.fillStyle = gr; g.beginPath(); g.moveTo(0, H); pts.forEach(([x, y]) => g.lineTo(x, y)); g.lineTo(W, H); g.closePath(); g.fill();
+    if (L.snowy) { g.save(); g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.lineTo(W, 0); g.lineTo(0, 0); g.closePath(); g.restore();
+      g.fillStyle = night ? 'rgba(200,210,255,.35)' : 'rgba(255,255,255,.92)'; const sl = rowOf(L.base + L.h * .92); const fy = rowOf(8.1);
+      for (let i = 1; i < pts.length; i++) { const [x, y] = pts[i]; const lim = (Math.abs(x / W - .44) < .05) ? fy + 6 * Math.sin(x * .3) + 6 : sl + 4 * Math.sin(x * .2); if (y < lim) g.fillRect(x - 2, y, 4.5, lim - y); } }
+    if (L.trees) { g.fillStyle = css(mix(L.c, '#1d3a2a', .35)); for (let i = 0; i < pts.length; i += 2) { const [x, y] = pts[i]; if (Math.random() < .55) { const h = rnd(5, 13); g.beginPath(); g.moveTo(x - h * .35, y + 3); g.lineTo(x, y - h); g.lineTo(x + h * .35, y + 3); g.fill(); } } }
+    if (night && li === 2) for (let k = 0; k < 60; k++) { const i = Math.floor(rnd(0, pts.length)), [x, y] = pts[i]; g.fillStyle = `rgba(255,${Math.round(rnd(170, 220))},120,${rnd(.5, 1)})`; g.fillRect(x, y + rnd(4, 30), 2, 2); } });
+  // niebla en la base (se funde con la niebla de la escena)
+  { const gr = g.createLinearGradient(0, rowOf(2.2), 0, hy + 4); gr.addColorStop(0, css(mid, 0)); gr.addColorStop(1, css(mid, .85)); g.fillStyle = gr; g.fillRect(0, rowOf(2.2), W, hy + 4 - rowOf(2.2)); g.fillStyle = css(mid); g.fillRect(0, hy + 4, W, H); }
+  const t = ctex(cv); t.wrapS = 1000; t.repeat.x = -1; return t; };
+const sky = (sc, cols, th) => { const TH = T(), g = new TH.Group(); g.name = 'fzDressSky';
+  const dm = new TH.Mesh(new TH.SphereGeometry(340, 24, 16), new TH.MeshBasicMaterial({ map: domeTex(cols, th), side: TH.BackSide, fog: false, depthWrite: false, toneMapped: false }));
+  const bd = new TH.Mesh(new TH.CylinderGeometry(BAND.R, BAND.R, BAND.top - BAND.bot, 64, 1, true), new TH.MeshBasicMaterial({ map: bandTex(cols, th), side: TH.BackSide, transparent: true, fog: false, depthWrite: false, toneMapped: false }));
+  bd.position.y = (BAND.top + BAND.bot) / 2; [dm, bd].forEach((m, i) => { m.renderOrder = -100 + i; m.frustumCulled = false; m.userData.dz = 1; g.add(m); });
+  dm.onBeforeRender = (r, s, cam) => { g.position.copy(cam.position); g.updateMatrixWorld(true); };
+  g.userData.dz = 1; sc.add(g); return g; };
+
+// ---------- suelo con textura (color real pintado, no teñido) ----------
+const kindOf = (c) => { const h = {}; col(c).getHSL(h, 'srgb'); if (h.l > .8 && h.s < .35) return 'snow'; if (h.s < .16 && h.l > .25) return 'stone'; if (h.h > .16 && h.h < .45 && h.s > .2) return 'grass'; if (h.l < .3) return 'wood'; return 'sand'; };
+const TEX = {};
+const groundTex = (c) => { const id = c + ''; if (TEX[id]) return TEX[id]; const k = kindOf(c), S = 512, cv = canvas(S, S), g = cv.getContext('2d'), base = col(c), hsl = {}; base.getHSL(hsl, 'srgb');
+  const v = (dl, ds = 0, dh = 0) => { const q = new (T().Color)(); q.setHSL((hsl.h + dh + 1) % 1, Math.max(0, Math.min(1, hsl.s + ds)), Math.max(0, Math.min(1, hsl.l + dl)), 'srgb'); return q; };
+  const blob = (x, y, r, cc, a) => { const f = (dx, dy) => { const gr = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r); gr.addColorStop(0, css(cc, a)); gr.addColorStop(1, css(cc, 0)); g.fillStyle = gr; g.fillRect(x + dx - r, y + dy - r, r * 2, r * 2); }; [-S, 0, S].forEach(dx => [-S, 0, S].forEach(dy => { if (x + dx + r > 0 && x + dx - r < S && y + dy + r > 0 && y + dy - r < S) f(dx, dy); })); };
+  g.fillStyle = css(base); g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 26; i++) blob(rnd(0, S), rnd(0, S), rnd(50, 140), v(rnd(-.07, .06), rnd(-.05, .05), k === 'grass' ? rnd(-.03, .03) : 0), .35);
+  if (k === 'grass') { for (let i = 0; i < 5200; i++) { const x = rnd(0, S), y = rnd(0, S), L = rnd(4, 10), a = rnd(-.5, .5); g.strokeStyle = css(v(rnd(-.14, .12), rnd(-.05, .1), rnd(-.03, .02)), rnd(.45, .9)); g.lineWidth = rnd(1, 2); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.sin(a) * L, y - Math.cos(a) * L); g.stroke(); }
+    for (let i = 0; i < 26; i++) { const x = rnd(0, S), y = rnd(0, S), cc = pick(['#ffffff', '#fff27a', '#ffb3d1', '#ffffff', '#c9a8ff']); for (let j = 0; j < 5; j++) { g.fillStyle = cc; g.beginPath(); g.arc(x + Math.cos(j * 1.26) * 2.4, y + Math.sin(j * 1.26) * 2.4, 1.9, 0, 7); g.fill(); } g.fillStyle = '#ffcf3a'; g.beginPath(); g.arc(x, y, 1.4, 0, 7); g.fill(); }
+    for (let i = 0; i < 18; i++) { const x = rnd(0, S), y = rnd(0, S); g.fillStyle = css(v(-.1, 0, .01), .7); for (let j = 0; j < 3; j++) { g.beginPath(); g.arc(x + Math.cos(j * 2.1) * 3, y + Math.sin(j * 2.1) * 3, 3, 0, 7); g.fill(); } } }
+  else if (k === 'sand') { for (let i = 0; i < 9000; i++) { g.fillStyle = css(v(rnd(-.12, .1), rnd(-.05, .05)), rnd(.3, .8)); const r = rnd(.6, 1.6); g.fillRect(rnd(0, S), rnd(0, S), r, r); }
+    for (let i = 0; i < 70; i++) { const x = rnd(0, S), y = rnd(0, S), r = rnd(2, 5.5); g.fillStyle = css(v(-.18, -.1), .45); g.beginPath(); g.ellipse(x + 1, y + 1.5, r, r * .75, 0, 0, 7); g.fill(); g.fillStyle = css(v(rnd(-.05, .12), -.12), 1); g.beginPath(); g.ellipse(x, y, r, r * .72, rnd(0, 3), 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.ellipse(x - r * .3, y - r * .3, r * .35, r * .22, 0, 0, 7); g.fill(); }
+    for (let i = 0; i < 10; i++) { const x = rnd(0, S), y = rnd(0, S); g.strokeStyle = css(v(-.08), .25); g.lineWidth = 2; g.beginPath(); g.arc(x, y, rnd(30, 70), rnd(0, 3), rnd(3, 6)); g.stroke(); } }
+  else if (k === 'snow') { for (let i = 0; i < 30; i++) blob(rnd(0, S), rnd(0, S), rnd(40, 110), col('#b9cbe8'), .28); for (let i = 0; i < 1400; i++) { g.fillStyle = `rgba(255,255,255,${rnd(.5, 1)})`; g.fillRect(rnd(0, S), rnd(0, S), 1.4, 1.4); } for (let i = 0; i < 60; i++) { g.fillStyle = 'rgba(215,240,255,.95)'; g.fillRect(rnd(0, S), rnd(0, S), 2.2, 2.2); } }
+  else if (k === 'stone') { const n = 4, w = S / n; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const ox = (y % 2) * w / 2, px = x * w + ox, py = y * w, cc = v(rnd(-.08, .07), rnd(0, .03), rnd(-.02, .02));
+      [-S, 0].forEach(dx => { g.fillStyle = css(cc); g.fillRect(px + dx + 3, py + 3, w - 6, w - 6); for (let j = 0; j < 140; j++) { g.fillStyle = css(v(rnd(-.12, .1)), .35); g.fillRect(px + dx + rnd(4, w - 4), py + rnd(4, w - 4), 2, 2); } g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(px + dx + 3, py + 3, w - 6, 4); g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(px + dx + 3, py + w - 7, w - 6, 4); }); }
+    g.strokeStyle = 'rgba(70,110,50,.55)'; g.lineWidth = 3; for (let i = 0; i < 26; i++) { const y = Math.floor(rnd(0, n)) * w, x = rnd(0, S); g.beginPath(); g.moveTo(x, y); g.lineTo(x + rnd(10, 40), y + rnd(-2, 2)); g.stroke(); }
+    for (let i = 0; i < 12; i++) blob(rnd(0, S), rnd(0, S), rnd(20, 50), col('#6f8f4a'), .22); }
+  else { const n = 6, h = S / n; for (let y = 0; y < n; y++) { const cc = v(rnd(-.06, .06)); g.fillStyle = css(cc); g.fillRect(0, y * h + 1, S, h - 2); for (let j = 0; j < 40; j++) { g.strokeStyle = css(v(rnd(-.1, .08)), .4); g.lineWidth = rnd(.6, 1.6); const yy = y * h + rnd(3, h - 3); g.beginPath(); g.moveTo(0, yy); for (let x = 0; x <= S; x += 32) g.lineTo(x, yy + Math.sin(x * .02 + j) * 1.5); g.stroke(); }
+      g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, y * h, S, 2); const jx = rnd(0, S); g.fillRect(jx, y * h, 2, h); g.fillStyle = 'rgba(255,255,255,.1)'; g.fillRect(0, y * h + 2, S, 2); } }
+  return TEX[id] = ctex(cv, 1); };
+D.kind = kindOf;
+D.floorMat = (c, size = 60) => { const TH = T(); if (!D.on || D.skip()) return null; const t = groundTex(c).clone(); t.needsUpdate = true; const rep = size / (kindOf(c) === 'stone' ? 5 : kindOf(c) === 'wood' ? 4 : 7); t.repeat.set(rep, rep);
+  const m = new TH.MeshStandardMaterial({ color: 0xffffff, map: t, roughness: kindOf(c) === 'snow' ? .55 : .95 }); m.userData.fzCol = c; return m; };
+
+// ---------- bosque y jardín alrededor (se mide la escena en el 2.º cuadro) ----------
+const treeGeo = (kind, th) => { const FX2 = G.FZ_FX2; if (!FX2) return null; let o;
+  if (kind === 'sakura') o = FX2.sakura(); else if (kind === 'maple') o = FX2.maple(th === 'sunset' ? undefined : [0xe8331c, 0xff7a1f, 0xffb52a]);
+  else if (kind === 'pine') o = FX2.pine(th === 'snow' ? 0x5f8a72 : 0x2f6b3a); else if (kind === 'cedar') o = FX2.cedar(th === 'snow' ? 0x7fa597 : th === 'night' ? 0x1f4a38 : pick([0x2a6e43, 0x2f7a48, 0x3a8150]));
+  else if (kind === 'bush') o = FX2.bush(pick([0x3f9a3a, 0x4aa040, 0x2f8a3a]), Math.random() < .5 ? pick([0xff6fa8, 0xffffff, 0xd9a1ff]) : null); else if (kind === 'rocks') o = FX2.rocks();
+  else if (kind === 'lantern') { const B = FX2.B(), s = 0xb7b0a2; B.add('box', 0, .08, 0, .8, .16, .8, s).add('cyl6', 0, .55, 0, .22, .8, .22, s).add('box', 0, .98, 0, .62, .08, .62, s).add('box', 0, 1.2, 0, .46, .36, .46, 0xfff0c0).add('cone4', 0, 1.6, 0, .95, .42, .95, s, Math.PI / 4).add('sph', 0, 1.86, 0, .16, .16, .16, s); return B.geometry({ ao: true }); }
+  if (!o) return null; const m = o.children[0]; return m && m.geometry; };
+const SETS = { day: [['sakura', 3], ['cedar', 3], ['pine', 2], ['bush', 3], ['rocks', 1], ['maple', 1]], sunset: [['maple', 4], ['pine', 2], ['cedar', 2], ['bush', 2], ['rocks', 1]], snow: [['cedar', 5], ['pine', 3], ['rocks', 1]], night: [['cedar', 4], ['pine', 2], ['bush', 2], ['sakura', 1]] };
+const wpick = (L) => { const s = L.reduce((a, b) => a + b[1], 0); let r = Math.random() * s; for (const [k, w] of L) { if ((r -= w) <= 0) return k; } return L[0][0]; };
+const around = (st, sc, th, cfg) => { const TH = T(), FX = G.FZ_FX, FX2 = G.FZ_FX2; if (!FX2) return; sc.updateMatrixWorld(true);
+  const box = new TH.Box3(), b = new TH.Box3(); let floor = null, floorBox = null, any = 0; const roads = [];
+  sc.traverse(o => { if (o.userData && o.userData.dz) return; if (!o.isMesh || !o.visible) return; let p = o, skip = false; while (p) { if (p.userData && p.userData.dz) { skip = true; break; } p = p.parent; } if (skip) return;
+    b.setFromObject(o); if (!isFinite(b.min.x) || !isFinite(b.max.x)) return; const sx = b.max.x - b.min.x, sz = b.max.z - b.min.z, sy = b.max.y - b.min.y;
+    if ((sx > 34 || sz > 34) && sy < 2 && b.max.y < 1.2 && b.max.y > -1.5) { if (!floor || sx * sz > (floorBox.max.x - floorBox.min.x) * (floorBox.max.z - floorBox.min.z)) { floor = o; floorBox = b.clone(); } return; }
+    if (sx > 160 || sz > 160) return; box.union(b); any++;
+    // caminos y pistas lisas (tierra, arena, pasto, nieve): les damos textura sin cambiar su forma
+    const mt = o.material, gt = o.geometry && o.geometry.type; if ((gt === 'BoxGeometry' || gt === 'PlaneGeometry') && mt && mt.isMeshStandardMaterial && !mt.map && !mt.vertexColors && (sx > 6 || sz > 6) && sy < .7 && b.max.y < .8 && b.min.y > -1) {
+      const hc = mt.color.getHex(), kd = kindOf(hc); if (kd === 'sand' || kd === 'grass' || kd === 'snow') roads.push([o, hc, sx, sz]); } });
+  roads.forEach(([o, hc, sx, sz]) => { const m2 = D.floorMat(hc, 7); if (!m2) return; m2.map.repeat.set(Math.max(1, sx / 7), Math.max(1, sz / 7)); o.material = m2; });
+  if (!any) return; const c = box.getCenter(new TH.Vector3()), hx = Math.max(5, (box.max.x - box.min.x) / 2), hz = Math.max(5, (box.max.z - box.min.z) / 2);
+  const fc = floor && floor.material && (floor.material.userData.fzCol != null ? floor.material.userData.fzCol : floor.material.color && floor.material.color.getHex());
+  const grounded = !!floor && !cfg.sky; if (!grounded) return { c, hx, hz };
+  const y0 = floorBox.max.y;
+  // suelo hasta el horizonte (pasto si el patio es de piedra o madera)
+  const ok = fc != null ? kindOf(fc) : 'grass', oc = ok === 'stone' || ok === 'wood' ? (th === 'snow' ? 0xeef3f8 : th === 'sunset' ? 0x8fae4a : 0x79b04a) : fc;
+  { const m = D.floorMat(oc, 600) || new TH.MeshStandardMaterial({ color: oc }); const g = new TH.Mesh(new TH.CircleGeometry(300, 48), m); g.rotation.x = -Math.PI / 2; g.position.set(c.x, y0 - .06, c.z); g.receiveShadow = true; g.userData.dz = 1; sc.add(g); }
+  // cámara: no poner nada entre la cámara y el juego
+  const cam = st.camT.clone(), n = new TH.Vector3(cam.x - c.x, 0, cam.z - c.z), cd = n.length(); n.normalize(); const ext = Math.abs(n.x) * hx + Math.abs(n.z) * hz;
+  const free = (x, z, m) => { if (x > box.min.x - m && x < box.max.x + m && z > box.min.z - m && z < box.max.z + m) return false; if (Math.hypot(x - cam.x, z - cam.z) < 14) return false; if (cd > 3 && (x - c.x) * n.x + (z - c.z) * n.z > ext + 1) return false; return true; };
+  const near = FX2.B(), far = FX2.B(), set = SETS[th] || SETS.day, cache = {}; const gget = (k) => { const L = cache[k] || (cache[k] = []); if (L.length < 3) { const gg = treeGeo(k, th); if (gg) L.push(gg); return gg || L[0]; } return pick(L); };
+  const per = 2 * (hx + hz), NN = cfg.far ? 0 : Math.min(70, Math.round(per * 1.1)), NF = Math.min(110, Math.round(per * 1.3) + 30); let placed = 0, lamps = [];
+  const spot = (m0, m1) => { for (let tr = 0; tr < 12; tr++) { const a = rnd(0, 6.283), dx = Math.cos(a), dz = Math.sin(a); const t = Math.min(hx / Math.abs(dx || 1e-6), hz / Math.abs(dz || 1e-6)), m = rnd(m0, m1); const x = c.x + dx * (t + m), z = c.z + dz * (t + m); if (free(x, z, m0 - 1)) return [x, z]; } return null; };
+  for (let i = 0; i < NN; i++) { const p = spot(4, 18); if (!p) continue; let k = wpick(set); if (i % 9 === 0 && th !== 'snow') k = 'lantern'; const gg = gget(k); if (!gg) continue; const s = k === 'lantern' ? rnd(1, 1.25) : k === 'bush' || k === 'rocks' ? rnd(.9, 1.5) : rnd(1.1, 1.7); near.addG(gg, p[0], y0, p[1], rnd(0, 6.28), null, s); placed++; if (k === 'lantern') lamps.push([p[0], y0 + 1.2 * s, p[1]]); }
+  const fset = th === 'snow' ? [['cedar', 3], ['pine', 1]] : th === 'sunset' ? [['cedar', 2], ['maple', 2], ['pine', 1]] : [['cedar', 4], ['pine', 1], ['sakura', 1]];
+  for (let i = 0; i < NF; i++) { const p = spot(20, 46); if (!p) continue; const gg = gget(wpick(fset)); if (gg) far.addG(gg, p[0], y0, p[1], rnd(0, 6.28), null, rnd(1.8, 3)); }
+  const mat = FX ? FX.vmat('dress', { flatShading: true, roughness: .85 }, .03) : null;
+  if (near.n) { const m = near.mesh({ mat, ao: false }); m.userData.dz = 1; m.castShadow = true; sc.add(m); }
+  if (far.n) { const m = far.mesh({ mat, ao: false, cast: false }); m.userData.dz = 1; m.castShadow = false; sc.add(m); }
+  if (lamps.length && (th === 'night' || th === 'sunset')) lamps.forEach(([x, y, z]) => { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffc060, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); s.scale.set(2.2, 2.2, 1); s.position.set(x, y, z); s.userData.dz = 1; sc.add(s); });
+  return { c, hx, hz, y0 }; };
+
+// ---------- vida: pétalos, hojas, nieve o luciérnagas ----------
+const life = (st, sc, th, A) => { const TH = T(), N = th === 'snow' ? 260 : th === 'night' ? 70 : 110, cv = canvas(64, 64), g = cv.getContext('2d');
+  if (th === 'snow') { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 30); gr.addColorStop(0, '#fff'); gr.addColorStop(.5, 'rgba(255,255,255,.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }
+  else if (th === 'night') { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 30); gr.addColorStop(0, '#fffbd0'); gr.addColorStop(.25, 'rgba(220,255,120,.8)'); gr.addColorStop(1, 'rgba(160,255,80,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }
+  else if (th === 'sunset') { g.fillStyle = '#ff6a1f'; g.translate(32, 32); for (let k = 0; k < 5; k++) { g.rotate(1.256); g.beginPath(); g.ellipse(0, -13, 6, 14, 0, 0, 7); g.fill(); } }
+  else { g.fillStyle = '#ffc2d8'; g.beginPath(); g.ellipse(32, 32, 14, 24, .5, 0, 7); g.fill(); g.fillStyle = '#ff9ec2'; g.beginPath(); g.ellipse(36, 26, 5, 9, .5, 0, 7); g.fill(); }
+  const pos = new Float32Array(N * 3), ph = [], R = Math.max(A.hx, A.hz) + 6, y0 = A.y0 || 0;
+  for (let i = 0; i < N; i++) { pos[i * 3] = A.c.x + rnd(-R, R); pos[i * 3 + 1] = y0 + rnd(.5, 12); pos[i * 3 + 2] = A.c.z + rnd(-R, R); ph.push(rnd(0, 6.28)); }
+  const geo = new TH.BufferGeometry(); geo.setAttribute('position', new TH.Float32BufferAttribute(pos, 3));
+  const p = new TH.Points(geo, new TH.PointsMaterial({ map: ctex(cv), size: th === 'night' ? .35 : th === 'snow' ? .22 : .3, transparent: true, depthWrite: false, alphaTest: .02, blending: th === 'night' ? TH.AdditiveBlending : TH.NormalBlending }));
+  p.frustumCulled = false; p.userData.dz = 1; sc.add(p); const a = geo.attributes.position;
+  st.upd.push((t, dt) => { if (st.s !== sc) return; for (let i = 0; i < N; i++) { const q = ph[i]; let x = a.getX(i), y = a.getY(i), z = a.getZ(i);
+      if (th === 'night') { x += Math.sin(t * .6 + q) * dt * .5; y += Math.sin(t * .9 + q * 2) * dt * .3; z += Math.cos(t * .5 + q) * dt * .5; }
+      else { const fall = th === 'snow' ? .9 : .55; y -= dt * fall; x += (Math.sin(t * .8 + q) * .6 + .35) * dt; z += Math.cos(t * .6 + q) * .3 * dt; if (y < y0) { y = y0 + rnd(9, 13); x = A.c.x + rnd(-R, R); z = A.c.z + rnd(-R, R); } }
+      a.setXYZ(i, x, y, z); }
+    a.needsUpdate = true; if (th === 'night') p.material.opacity = .75 + Math.sin(t * 3) * .25; }); };
+
+// ---------- entrada: Stage.newScene la llama en cada minijuego ----------
+D.scene = (st, sc, cols) => { if (!D.on || D.skip()) return; try { const k = D.key(), cfg = CFG[k] || {}; const th0 = theme(cols); sky(sc, cols, th0); sc.userData.dress = 1;
+    // se viste cuando la escena ya está armada: al empezar la cuenta regresiva (o a los 5 s si el juego no la usa)
+    let done = 0; const dress = () => { if (done || st.s !== sc) return; done = 1;
+      try { if (cfg.noFuji) sc.traverse(o => { const P = o.isMesh && o.geometry && o.geometry.type === 'ConeGeometry' && o.geometry.parameters; if (P && P.radius >= 9) o.visible = false; }); // su Fuji de cono: ya está el pintado
+        if (cfg.fog && sc.fog) { sc.fog.near = cfg.fog[0]; sc.fog.far = cfg.fog[1]; }
+        let fc = null; sc.traverse(o => { if (fc == null && o.isMesh && o.material && o.material.userData && o.material.userData.fzCol != null) fc = o.material.userData.fzCol; }); const th = theme(cols, fc);
+        const A = around(st, sc, th, cfg); if (A && !cfg.noLife) life(st, sc, th, A); } catch (e) { console.error('FZ_DRESS', e); } };
+    sc.userData.dressNow = dress; const C = G.FZK; if (C && !C._dz) { const cd = C.countdown; C.countdown = function () { const s2 = st.s; if (s2 && s2.userData.dressNow) s2.userData.dressNow(); return cd.apply(this, arguments); }; C._dz = 1; }
+    let tt = 0; const go = (t, dt) => { if (st.s !== sc) { const i = st.upd.indexOf(go); if (i >= 0) st.upd.splice(i, 1); return; } if (G.FZ_FX) G.FZ_FX.T.value = t; tt += dt; if (!done && tt > 5) dress(); };
+    st.upd.push(go); } catch (e) { console.error('FZ_DRESS', e); } };
+})();
