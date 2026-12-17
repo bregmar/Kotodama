@@ -817,3 +817,12 @@ body.pz-on .ar-ov{z-index:220}
 /* Tanuki: saltar la explicación */
 .fz-host{flex-direction:column;align-items:center;gap:8px}
 .fz-hskip{order:-1;align-self:flex-end;margin-right:max(0px,calc(50% - 280px));border:0;border-radius:999px;padding:7px 14px;font:800 14px system-ui;color:#fff;background:#000a;border:2px solid #fff6;box-shadow:0 4px 12px #0004}
+
+/* Elige tu personaje: 🎲 Azar y tarjetas que no se enciman en el iPhone (Safari: aspect-ratio dentro del grid) */
+.fz-cards{grid-auto-rows:max-content}
+.fz-card{aspect-ratio:auto;min-height:118px}
+.fz-card.azar{background:linear-gradient(160deg,#3a2a6a,#7a4ab0);color:#fff}
+.fz-card.azar .fz-q{font-size:50px;text-shadow:0 0 14px #ffd45a}
+.fz-cs-dice{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:84px;pointer-events:none;animation:fzDice 1.6s ease-in-out infinite}
+.fz-cs-dice small{font:800 13px/1.3 system-ui;color:#fff;text-align:center;background:#0005;border-radius:10px;padding:4px 10px;margin-top:6px}
+@keyframes fzDice{0%,100%{transform:rotate(-8deg) translateY(0)}50%{transform:rotate(8deg) translateY(-8px)}}
