@@ -107,10 +107,15 @@ MINI.toriicielo = { n: 'Nube Saltarina', e: '⛩️', noFace: true, noDress: tru
     const obst = () => { const W = innerWidth || 1024, H = innerHeight || 768, R = [{ l: 0, t: 0, r: 120, b: 112 }, { l: W / 2 - 120, t: 0, r: W / 2 + 120, b: 52 }, { l: W - 124, t: 0, r: W, b: 58 }];
       document.querySelectorAll('#fzov .fz-pads .fz-pad').forEach(el => { const q = el.getBoundingClientRect(); if (q.width) R.push({ l: q.left - 8, t: q.top - 8, r: q.right + 8, b: q.bottom + 8, side: q.right > W - 30 }); }); return R; };
     const LA = 6.2, NOSE = .85, TAIL = 1.45;
+    // cada persona vuela en la franja más cercana a su botón (abajo, arriba, izquierda, derecha); la compu llena lo que queda
+    const slots = (cols) => { const hs = S0.pl.map((p, i) => i).filter(i => S0.pl[i].kind === 'human'), out = new Array(n), used = new Set(), top = n - 1;
+      const pref = cols === 2 ? [[0, 1, 2, 3], [3, 2, 1, 0], [2, 0, 3, 1], [1, 3, 0, 2]] : [[0, 1, 2, 3], [top, top - 1, 1, 0], [1, 2, 0, 3], [2, 1, 3, 0]];
+      hs.forEach((i, k) => { const j = (pref[k] || pref[0]).find(j => j >= 0 && j < n && !used.has(j)); out[i] = j; used.add(j); });
+      for (let i = 0, j = 0; i < n; i++) if (out[i] == null) { while (used.has(j)) j++; out[i] = j; used.add(j); } return out; };
     const tryL = (Vh, cols, W, H, asp, R) => { const rows = Math.ceil(n / cols), Vw = Vh * asp, hc = (rows - 1) * BH + (YMAX - YMIN), mt = 52, mb = 18;
       const avail = Vh * (1 - (mt + mb) / H); if (avail < hc) return null; const cy = (YMIN + (rows - 1) * BH + YMAX) / 2 + (mb - mt) / 2 / H * Vh, Wc = Vw / cols;
       const sx = (x) => (x + Vw / 2) / Vw * W, sy = (y) => (cy + Vh / 2 - y) / Vh * H, wx = (px) => px / W * Vw - Vw / 2;
-      const lanes = []; for (let i = 0; i < n; i++) { const c = cols === 2 ? i % 2 : 0, r = cols === 2 ? Math.floor(i / 2) : i, x0 = -Vw / 2 + c * Wc, x1 = x0 + Wc, y = r * BH;
+      const slot = slots(cols); const lanes = []; for (let i = 0; i < n; i++) { const j = slot[i], c = cols === 2 ? j % 2 : 0, r = cols === 2 ? Math.floor(j / 2) : j, x0 = -Vw / 2 + c * Wc, x1 = x0 + Wc, y = r * BH;
         const bT = sy(y + PY1 + 2.1), bB = sy(y - .45), gT = sy(y + YMAX), gB = sy(y + YMIN); let px = x0 + TAIL + .3;
         for (let it = 0; it < 6; it++) { let moved = false; R.forEach(o => { if (o.b < bT || o.t > bB) return; if (sx(px + NOSE) < o.l || sx(px - TAIL) > o.r) return; px = wx(o.r) + TAIL + .05; moved = true; }); if (!moved) break; }
         let ahead = x1 - px - NOSE; R.forEach(o => { if (!o.side || o.b < gT || o.t > gB) return; const ox = wx(o.l); if (ox > px) ahead = Math.min(ahead, ox - px - NOSE); });
