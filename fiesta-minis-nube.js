@@ -190,7 +190,7 @@ MINI.toriicielo = { n: 'Nube Saltarina', e: '⛩️', noFace: true, noDress: tru
     Lo = layout(); camSet(); st.camP.copy(st.camT); parUpd(0, 0); place(0);
     await C.countdown(); st._fzGo = true; const ck = F.clock(D); setTimeout(() => { hint.style.opacity = '0'; }, 3000);
     await F.runLoop(st, (t, dt) => { ck.set(t); spd = 3.9 + t * .055; dist += spd * dt;
-      P.forEach((p, i) => { if (!p.cpu) p.hold = !!HOLD[i]; else { const nx = seq.find(q => q.s - dist > -.1); if (nx && p.aim !== nx) { p.aim = nx; const ok = Math.random() < p.skill; p.err = ok ? rnd(-.18, .18) : (Math.random() < .5 ? -1 : 1) * rnd(.7, 1.1); } const want = nx ? nx.y + (p.err || 0) : 1; p.hold = p.y + p.vy * .3 < want; }
+      P.forEach((p, i) => { if (!p.cpu) p.hold = !!HOLD[i]; else { const nx = seq.find(q => q.s - dist > -.1); if (nx && p.aim !== nx) { p.aim = nx; const ok = Math.random() < p.skill; p.err = ok ? rnd(-.18, .18) : (nx.y > .95 ? -1 : 1) * rnd(.8, 1.1); /* falla hacia donde sí hay espacio */ } const want = nx ? nx.y + (p.err || 0) : 1; p.hold = p.y + p.vy * .3 < want; }
         p.vy += (p.hold ? 10 : -7.5) * dt; p.vy *= Math.pow(.35, dt); p.vy = clamp(p.vy, -3.4, 3.4); p.y += p.vy * dt; if (p.y < PY0) { p.y = PY0; p.vy = Math.max(0, p.vy) * .3; } if (p.y > PY1) { p.y = PY1; p.vy = Math.min(0, p.vy); } });
       gates.forEach(gt => { gt.wob = Math.max(0, gt.wob - dt * 2.2); if (gt.done) return; const lx = gt.q.s - dist; if (lx > 0) return; gt.done = true; const p = P[gt.i], L = Lo.lanes[gt.i], dy = p.y - gt.q.y, tol = gt.q.gold ? .45 : .58;
         const at = new TH.Vector3(L.px, L.y + gt.q.y + .7, L.z);
