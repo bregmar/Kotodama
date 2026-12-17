@@ -111,6 +111,11 @@
     const a = m && m.userData.anim ? m.userData.anim() : ['idle', 0], msg = m ? { t: 'me', on: true, pj: p.c.pj || '', a: a[0], ts: a[1] } : { t: 'me', on: false };
     if (m && window.THREE) { try { const v = m.getWorldPosition(new THREE.Vector3()); v.y += .8; const vp = st.render2 && st.vpFor ? st.vpFor(p.c) : null, cam = vp ? vp.cam : st.cam; v.project(cam);
       let x = (v.x + 1) / 2, y = (1 - v.y) / 2; if (vp) { x = vp.x + vp.w * x; y = vp.y + vp.h * y; } if (v.z < 1 && x > -.2 && x < 1.2 && y > -.2 && y < 1.2) { msg.x = Math.round(Math.max(0, Math.min(1, x)) * 50) / 50; msg.y = Math.round(Math.max(0, Math.min(1, y)) * 50) / 50; msg.z = vp ? Math.round(10 / Math.max(vp.w, vp.h)) / 10 : 2; } } catch (e) { } }
+    // caja de todos los jugadores en la imagen: el control acerca solo hasta donde quepan todos completos (pedido de Mario: «en todos los minijuegos deben verse completos»)
+    if (msg.x != null && !st.render2 && window.THREE) { try { const pcs = new Set(s.pl.map(q => q.c)), v = new THREE.Vector3(); let x0 = 1, x1 = 0, y0 = 1, y1 = 0;
+      st.s.traverse(o => { if (!o.userData || !pcs.has(o.userData.pc) || !o.visible) return; o.getWorldPosition(v); if (v.y < -3) return; const h = o.userData.h || 1.2;
+        for (const dy of [0, h]) { const u = v.clone(); u.y += dy; u.project(st.cam); if (u.z > 1) continue; const x = (u.x + 1) / 2, y = (1 - u.y) / 2; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } });
+      if (x1 > x0) msg.bx = [x0, x1, y0, y1].map(q => Math.round(Math.max(0, Math.min(1, q)) * 50) / 50); } catch (e) { } }
     const key = JSON.stringify(msg);
     if (meSent[p.dev] === key) return; meSent[p.dev] = key; links[p.dev].send(msg); };
   // toques que llegan del control: se repiten sobre el mismo botón de la pantalla central
@@ -160,7 +165,10 @@
   // mi personaje en grande, de frente (canvas 3D propio del control)
   const camOn = (m) => { const ov = $('#fzctl'), w = $('#fzctvw'), v = $('#fzctv'); if (!ov || !w || !v) return false; const ok = !!(m.on && m.x != null && C && C.tv && v.srcObject && v.videoWidth); ov.classList.toggle('mine-cam', ok);
     if (!ok) { v.style.transform = ''; return false; } const W = w.clientWidth, H = w.clientHeight, ar = v.videoWidth / v.videoHeight; if (!W || !H) return true;
-    const z = Math.max(m.z || 2, H * ar / W, 1), mx = (1 - 1 / z) / 2, my = Math.max(0, (1 - H * ar / (z * W)) / 2), tx = Math.max(-mx, Math.min(mx, .5 - m.x)), ty = Math.max(-my, Math.min(my, .5 - m.y));
+    let z = Math.max(m.z || 2, H * ar / W, 1), cx = m.x, cy = m.y; const b = m.bx;
+    if (b) { const bw = b[1] - b[0] + .08, bh = b[3] - b[2] + .1; z = Math.max(1, Math.min(z, 1 / bw, H * ar / (W * bh))); // que quepan todos
+      const hw = .5 / z, hh = Math.min(.5, H * ar / (2 * z * W)); cx = Math.max(b[1] + .04 - hw, Math.min(b[0] - .04 + hw, cx)); cy = Math.max(b[3] + .05 - hh, Math.min(b[2] - .05 + hh, cy)); }
+    const mx = (1 - 1 / z) / 2, my = Math.max(0, (1 - H * ar / (z * W)) / 2), tx = Math.max(-mx, Math.min(mx, .5 - cx)), ty = Math.max(-my, Math.min(my, .5 - cy));
     v.style.transform = `translateY(-50%) scale(${z.toFixed(3)}) translate(${(tx * 100).toFixed(2)}%, ${(ty * 100).toFixed(2)}%)`; return true; };
   const mine = async (m) => { const box = $('#fzcmine'), ov = $('#fzctl'); if (!box || !C) return; camOn(m); const on = !!(m.on && window.THREE && G.FZK && m.pj); box.hidden = !on; ov.classList.toggle('mine-on', on);
     if (!on) { if (C.me) C.me.run = false; return; }
