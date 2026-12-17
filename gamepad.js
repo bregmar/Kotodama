@@ -1,0 +1,86 @@
+// Controles de consola (PS5 DualSense, Xbox, Switch Pro/Joy-Con) por Bluetooth en un solo aparato.
+// Cada control maneja a un jugador de la Fiesta: la palanca mueve su palanca en pantalla y los botones tocan sus botones.
+// Fuera de los minijuegos (menús, tablero, selección de personaje) la cruceta/palanca mueve un cuadro amarillo y el botón de abajo lo toca.
+(() => {
+  const G = K.games = K.games || {};
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const S = () => G._fz && G._fz();
+  const st = []; // estado de cada control: {held:{}, stick:{el, on, id}, act:{btn:el}, nav:t}
+  let raf = 0, focus = null, lastNav = 0;
+  // botones estándar: 0 abajo (✕ en PS5, B en Switch), 1 derecha, 2 izquierda, 3 arriba, 4/5 L1/R1, 6/7 L2/R2, 9 Options/+, 12-15 cruceta
+  const pressed = (b) => !!b && (b.pressed || b.value > .5);
+  const toast = (t) => { if (window.K && K.toast) K.toast(t, 2600); };
+  const visible = (el) => { if (!el || !document.body.contains(el)) return false; const r = el.getBoundingClientRect(); return r.width > 4 && r.height > 4 && getComputedStyle(el).visibility !== 'hidden' && !el.closest('[hidden]'); };
+  const ptr = (el, ty, x, y, id) => el.dispatchEvent(new PointerEvent(ty, { bubbles: true, cancelable: true, composed: true, pointerId: id, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, button: 0, buttons: ty === 'pointerup' || ty === 'pointercancel' ? 0 : 1 }));
+  const mid = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r]; };
+
+  // jugadores de este aparato (los que juegan con su propio iPhone no cuentan)
+  const locals = (s) => s ? s.pl.map((p, i) => i).filter(i => s.pl[i].kind === 'human' && !s.pl[i].dev) : [];
+  const playerOf = (k) => { const s = S(); const l = locals(s); return l[k] != null ? l[k] : null; };
+
+  // palancas y botones en pantalla de ese jugador (misma regla que el modo «cada quien en su aparato»)
+  const padsOf = (i) => { const src = G._fzImg && G._fzImg(S().pl[i].c), col = G._fzCOLS && G._fzCOLS[i]; const out = [];
+    $$('#fzov .fz-pads > *').forEach(el => { if (!visible(el)) return; const im = $$('img', el); if (im.some(x => x.getAttribute('src') === src) || (!im.length && (el.style.getPropertyValue('--c') || '').trim() === col)) out.push(el); });
+    return out; };
+  const ARW = { L: /[◀⬅←]/, R: /[▶➡→]/, U: /[▲⬆↑]/, D: /[▼⬇↓]/ };
+  const targetsOf = (i) => { const els = padsOf(i).map(el => el.classList.contains('fz-ew') && el.firstElementChild ? el.firstElementChild : el); let stick = null; const btns = [], arw = {};
+    els.forEach(el => { const sk = el.matches('.stick') ? el : el.querySelector('.stick'); if (sk && !stick) stick = sk; const bs = $$('button', el).filter(b => !b.disabled && visible(b)); bs.forEach(b => { const t = b.textContent.trim(), d = t.length <= 3 && Object.keys(ARW).find(k => ARW[k].test(t)); if (d && !arw[d]) arw[d] = b; else btns.push(b); }); if (!bs.length && !sk) btns.push(el); });
+    // «¿Listo?» antes de cada minijuego
+    if (!els.length) { const src = G._fzImg(S().pl[i].c); $$('.fz-mi .fz-ctl > div').forEach(d => { if ($$('img', d).some(x => x.getAttribute('src') === src)) { const b = d.querySelector('[data-rd]'); if (b) btns.push(b); } }); }
+    return { stick, btns, arw }; };
+
+  // ---------- cuadro de enfoque para menús y tablero ----------
+  const SEL = 'button:not([disabled]), a[href], .fz-card, [data-sl], [data-tab], [data-u], .fz-hb';
+  const reachable = () => $$(SEL).filter(el => { if (!visible(el) || el.closest('.fz-pads')) return false; const [x, y] = mid(el); const h = document.elementFromPoint(x, y); return !!h && (h === el || el.contains(h) || h.contains(el)); });
+  const setFocus = (el) => { if (focus) focus.classList.remove('gp-focus'); focus = el; if (el) { el.classList.add('gp-focus'); try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { } } };
+  const move = (dx, dy) => { const all = reachable(); if (!all.length) return setFocus(null); if (!focus || !all.includes(focus)) return setFocus((all.find(b => /^(go|ok)$/.test(b.id)) || all.find(b => /\bbtn\b/.test(b.className))) || all[0]);
+    const [fx, fy] = mid(focus); let best = null, bd = 1e9;
+    all.forEach(el => { if (el === focus) return; const [x, y] = mid(el), vx = x - fx, vy = y - fy, along = vx * dx + vy * dy; if (along <= 4) return; const side = Math.abs(vx * dy - vy * dx), d = along + side * 2.2; if (d < bd) { bd = d; best = el; } });
+    if (best) setFocus(best); };
+  const press = () => { if (!focus || !reachable().includes(focus)) return move(0, 0); const el = focus, [x, y] = mid(el); ptr(el, 'pointerdown', x, y, 90); ptr(el, 'pointerup', x, y, 90); if (typeof el.click === 'function') el.click(); else el.dispatchEvent(new MouseEvent('click', { bubbles: true })); };
+  // en el tablero solo el control de quien tiene el turno mueve el cuadro (si ese jugador tiene control)
+  const navAllowed = (k, n) => { const s = S(); if (!s || s.who == null) return true; const l = locals(s), w = l.indexOf(s.who); return w < 0 || w >= n || w === k; };
+
+  // ---------- un control ----------
+  const run = (gp, k, n, now) => { const c = st[k] || (st[k] = { held: {}, stick: null, act: {} }); const B = gp.buttons, A = gp.axes;
+    const edge = (j) => { const p = pressed(B[j]), was = c.held[j]; c.held[j] = p; return p && !was ? 1 : !p && was ? -1 : 0; };
+    let ax = A[0] || 0, ay = A[1] || 0; if (pressed(B[14])) ax = -1; if (pressed(B[15])) ax = 1; if (pressed(B[12])) ay = -1; if (pressed(B[13])) ay = 1;
+    const m = Math.hypot(ax, ay); if (m < .18) { ax = 0; ay = 0; } else if (m > 1) { ax /= m; ay /= m; }
+    const s = S(), i = s ? playerOf(k) : null, T = i != null ? targetsOf(i) : { stick: null, btns: [], arw: {} };
+    const mine = T.stick || T.btns.length || Object.keys(T.arw).length;
+    // palanca del jugador
+    const sk = T.stick, id = 70 + k;
+    if (c.stick && (c.stick.el !== sk || (!ax && !ay))) { const [x, y] = mid(c.stick.el); if (document.body.contains(c.stick.el)) ptr(c.stick.el, 'pointerup', x, y, id); c.stick = null; }
+    if (sk && (ax || ay)) { const [x, y, r] = mid(sk), R = Math.max(60, r.width * .6); if (!c.stick) { c.stick = { el: sk }; ptr(sk, 'pointerdown', x, y, id); } ptr(sk, 'pointermove', x + ax * R, y + ay * R, id); }
+    // botones del jugador: abajo/R2/R1 = 1º, derecha = 2º, izquierda = 3º, arriba = 4º
+    const map = [[0, 0], [7, 0], [5, 0], [1, 1], [2, 2], [3, 3], [6, 1], [4, 1]];
+    const hold = (key, on, b, pid) => { if (on && !c.act[key] && b) { const [x, y] = mid(b); c.act[key] = b; ptr(b, 'pointerdown', x, y, pid); b.classList.add('gp-hit'); }
+      else if (!on && c.act[key]) { const el = c.act[key]; delete c.act[key]; el.classList.remove('gp-hit'); if (document.body.contains(el)) { const [x, y] = mid(el); ptr(el, 'pointerup', x, y, pid); if (typeof el.onclick === 'function' && !el.disabled) el.click(); } } };
+    // flechas en pantalla (◀ ▶ ▲ ▼): con la palanca o la cruceta
+    const dz = .5; [['L', ax < -dz], ['R', ax > dz], ['U', ay < -dz], ['D', ay > dz]].forEach(([d, on], q) => hold('a' + d, on && !!T.arw[d], T.arw[d], 120 + k * 4 + q));
+    if (mine) { map.forEach(([j, t]) => { const e = edge(j), b = T.btns[t] || T.btns[0]; if (e) hold('b' + j, e === 1, b, 80 + k * 8 + j % 8); });
+      // Options / + = tocar el botón principal de la pantalla (p. ej. «¡A jugar!» cuando todos están listos)
+      if (edge(9) === 1 && navAllowed(k, n)) { if (!focus || !reachable().includes(focus)) move(0, 0); press(); }
+      return; }
+    Object.keys(c.act).forEach(key => { c.act[key].classList.remove('gp-hit'); delete c.act[key]; });
+    // menús y tablero: cuadro amarillo
+    const a = edge(0), plus = edge(9); [1, 2, 3, 4, 5, 6, 7].forEach(edge);
+    if (!navAllowed(k, n)) return;
+    const dir = Math.abs(ax) > .55 || Math.abs(ay) > .55 ? (Math.abs(ax) > Math.abs(ay) ? [Math.sign(ax), 0] : [0, Math.sign(ay)]) : null;
+    if (dir) { const key = dir.join(); if (c.nav !== key || now - (c.navT || 0) > 260) { if (c.nav !== key) c.navT = now + 140; else c.navT = now; c.nav = key; move(dir[0], dir[1]); lastNav = now; } } else c.nav = null;
+    if (a === 1 || plus === 1) { if (!focus || !reachable().includes(focus)) { move(0, 0); if (plus !== 1) return; } press(); } };
+
+  const loop = (now) => { raf = 0; const gps = (navigator.getGamepads ? [...navigator.getGamepads()] : []).filter(Boolean); if (!gps.length) { setFocus(null); return; }
+    gps.forEach((gp, k) => { try { run(gp, k, gps.length, now); } catch (e) { console.error(e); } });
+    if (focus && !reachable().includes(focus)) setFocus(null);
+    badges(gps.length); raf = requestAnimationFrame(loop); };
+  const start = () => { if (!raf) raf = requestAnimationFrame(loop); };
+  // en la selección de personaje se ve qué control es de cada jugador (1º control = 1er jugador de este aparato, etc.)
+  let bT = 0; const badges = (n) => { const t = performance.now(); if (t - bT < 400) return; bT = t; let k = 0;
+    $$('.fz-cs-sl').forEach(el => { const loc = el.classList.contains('human') && !/📱/.test(el.textContent); const v = loc && k < n ? String(++k) : ''; if (el.dataset.gp !== v) { if (v) el.dataset.gp = v; else delete el.dataset.gp; } }); };
+  addEventListener('gamepadconnected', (e) => { const k = [...navigator.getGamepads()].filter(Boolean).indexOf(e.gamepad), s = S(), i = s && k >= 0 ? playerOf(k) : null; toast(`🎮 Control ${k + 1} conectado${i != null ? ' · ' + s.pl[i].name : ''}`); start(); });
+  addEventListener('gamepaddisconnected', (e) => { toast('🎮 Se desconectó un control'); st.forEach(c => { if (c && c.stick && document.body.contains(c.stick.el)) { const [x, y] = mid(c.stick.el); ptr(c.stick.el, 'pointerup', x, y, 70 + st.indexOf(c)); } }); st.length = 0; });
+  // Safari solo muestra los controles después de tocar un botón: revisar de vez en cuando
+  setInterval(() => { if (!raf && navigator.getGamepads && [...navigator.getGamepads()].some(Boolean)) start(); }, 1500);
+  G.GP = { playerOf, targetsOf, move, press, reachable, focus: () => focus };
+})();
