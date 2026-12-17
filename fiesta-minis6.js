@@ -114,22 +114,42 @@ const train = (c) => { const TH = T(), g = new TH.Group(); const wht = Mt(0xf6f6
   const body = mesh(new TH.BoxGeometry(5, .9, .9), wht, -2.5, .75, 0); g.add(body); const nose = mesh(new TH.SphereGeometry(.45, 16, 12), wht, 0, .7, 0); nose.scale.set(2.4, 1, 1); g.add(nose);
   g.add(mesh(new TH.BoxGeometry(5.6, .14, .92), Mt(c), -2.2, .6, 0)); g.add(mesh(new TH.BoxGeometry(4.4, .22, .93), Mt(0x1d2b44), -2.6, 1, 0)); const wnd = mesh(new TH.SphereGeometry(.25, 10, 8), Mt(0x1d2b44), .45, .95, 0); wnd.scale.set(1.6, .6, 1.6); g.add(wnd); return g; };
 MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '🚄', d: 'Eres el conductor del tren bala. Viene rapidísimo hacia la estación: toca UNA vez para frenar. El tren tarda en detenerse, así que frena con tiempo para que la punta quede justo en la línea amarilla. 3 trenes.', how: () => '👆 Toca una vez para frenar',
-  run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#8ecbff', '#d4ecff', '#fff6e6'); st.setScene(sc); const n = S0.pl.length, LZ = 2.2;
+  run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#8ecbff', '#d4ecff', '#fff6e6'); st.setScene(sc); const n = S0.pl.length, LZ = 2.2, X0 = -78, W2 = (n * LZ) / 2;
     F.floor(sc, 0x9bbf7a, 200); const fuji = mesh(new TH.ConeGeometry(30, 20, 24), Mt(0x6d7fa8, { flatShading: true }), 10, 8, -60); sc.add(fuji); sc.add(mesh(new TH.ConeGeometry(9.2, 6.2, 24), Mt(0xffffff), 10, 15.1, -59.7));
-    const plat = mesh(new TH.BoxGeometry(22, .6, 2.2), Mt(0xb8b4ac), 2, .3, -(n * LZ) / 2 - 1.1); sc.add(plat); const roofS = mesh(new TH.BoxGeometry(22, .15, 2.6), Mt(0x2e3a3a), 2, 3.2, -(n * LZ) / 2 - 1.1); sc.add(roofS); for (let k = -4; k <= 4; k++) sc.add(mesh(new TH.CylinderGeometry(.07, .07, 2.6, 6), Mt(0x888888), 2 + k * 2.5, 1.9, -(n * LZ) / 2 - 1.8));
-    const P = []; for (let i = 0; i < n; i++) { const z = (i - (n - 1) / 2) * LZ; const rail = mesh(new TH.BoxGeometry(220, .08, .7), Mt(0x6b6b6b), -80, .05, z); sc.add(rail);
-      const ln = mesh(new TH.BoxGeometry(.2, .04, 1.6), new TH.MeshBasicMaterial({ color: 0xffd23a }), 0, .12, z); sc.add(ln); const post = mesh(new TH.CylinderGeometry(.05, .05, 2, 6), Mt(0x333333), 0, 1, z + .85); sc.add(post); const sg = X().emojiSprite('🟡', 1.1); sg.position.set(0, 2.1, z + .85); sc.add(sg); const tr = train(col(i)); tr.position.set(-90, 0, z); sc.add(tr);
+    const plat = mesh(new TH.BoxGeometry(22, .6, 2.2), Mt(0xb8b4ac), 2, .3, -W2 - 1.1); sc.add(plat); const roofS = mesh(new TH.BoxGeometry(22, .15, 2.6), Mt(0x2e3a3a), 2, 3.2, -W2 - 1.1); sc.add(roofS); for (let k = -4; k <= 4; k++) sc.add(mesh(new TH.CylinderGeometry(.07, .07, 2.6, 6), Mt(0x888888), 2 + k * 2.5, 1.9, -W2 - 1.8));
+    // vía con durmientes pintados (se ven pasar: referencia de velocidad)
+    const vtex = C.canvasTex(128, 64, (g, w, h) => { g.fillStyle = '#a7a196'; g.fillRect(0, 0, w, h); for (let k = 0; k < 260; k++) { g.fillStyle = Math.random() < .5 ? '#8f897e' : '#bdb7ab'; g.fillRect(Math.random() * w, Math.random() * h, 3, 3); } g.fillStyle = '#7a5a3c'; g.fillRect(20, 6, 26, h - 12); g.fillRect(84, 6, 26, h - 12); g.fillStyle = '#3d3d42'; g.fillRect(0, 14, w, 6); g.fillRect(0, h - 20, w, 6); });
+    vtex.wrapS = 1000; vtex.repeat.set(110, 1);
+    // tablas de distancia y postes a lo largo de la vía: para saber cuánto falta
+    const sign = (txt, bg) => { const t = C.canvasTex(256, 128, (g, w, h) => { g.fillStyle = bg; g.fillRect(0, 0, w, h); g.lineWidth = 12; g.strokeStyle = '#fff'; g.strokeRect(6, 6, w - 12, h - 12); g.font = '900 78px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(txt, w / 2, h / 2 + 4); }); return new TH.Mesh(new TH.PlaneGeometry(1.7, .85), new TH.MeshBasicMaterial({ map: t })); };
+    for (let d = 10; d <= 70; d += 10) { const x = -d, s = sign(d + ' m', d <= 20 ? '#e0402a' : d <= 40 ? '#e8a21a' : '#2f8f4e'); s.position.set(x, 1.15, W2 + .9); sc.add(s); sc.add(mesh(new TH.CylinderGeometry(.06, .06, 1.1, 6), Mt(0x555555), x, .55, W2 + .88)); }
+    for (let x = -120; x <= 30; x += 7.5) { const pz = -W2 - (x > -9 && x < 13 ? 2.6 : .7); sc.add(mesh(new TH.CylinderGeometry(.09, .12, 4.6, 6), Mt(0x6f7378), x, 2.3, pz)); sc.add(mesh(new TH.BoxGeometry(.12, .12, n * LZ * .9 + .6), Mt(0x6f7378), x, 4.4, pz + n * LZ * .45 + .3)); }
+    sc.add(mesh(new TH.BoxGeometry(160, .02, .03), Mt(0x333333), -45, 4.25, 0));
+    // paisaje: cerezos, pinos y arrozales a los lados (detrás de la vía y bajitos delante)
+    const PT = G.FZ_PARTS || {};
+    for (let x = -118; x <= 34; x += rnd(4.5, 7)) { const back = PT.tree && Math.random() < .5 ? PT.tree(rnd(1, 1.5)) : PT.pine && PT.pine(rnd(1.1, 1.7)); if (back) { back.position.set(x, 0, -W2 - rnd(5, 9) - (x > -11 && x < 15 ? 2 : 0)); back.rotation.y = rnd(0, 6.3); sc.add(back); } }
+    for (let x = -114; x <= 30; x += rnd(9, 14)) { if (x > -4 && x < 4) continue; const b = mesh(new TH.SphereGeometry(rnd(.5, .8), 10, 8), Mt([0x5f9a48, 0x6fae52, 0xf3a9c4][Math.floor(rnd(0, 3))], { roughness: .9 }), x, .25, W2 + rnd(2.2, 3.2)); b.scale.y = .6; sc.add(b); }
+    for (let k = 0; k < 6; k++) sc.add(mesh(new TH.BoxGeometry(14, .05, 9), Mt(k % 2 ? 0x7fb2c4 : 0x8cc06a, { roughness: .4 }), -100 + k * 20, .03, -W2 - 14));
+    const P = []; for (let i = 0; i < n; i++) { const z = (i - (n - 1) / 2) * LZ; const bal = new TH.Mesh(new TH.PlaneGeometry(220, 1.4), new TH.MeshStandardMaterial({ map: vtex, roughness: 1 })); bal.rotation.x = -Math.PI / 2; bal.position.set(-80, .04, z); sc.add(bal);
+      const ln = mesh(new TH.BoxGeometry(.25, .05, 1.7), new TH.MeshBasicMaterial({ color: 0xffd23a }), 0, .1, z); sc.add(ln); const post = mesh(new TH.CylinderGeometry(.05, .05, 2, 6), Mt(0x333333), 0, 1, z + .85); sc.add(post); const sg = X().emojiSprite('🟡', 1.1); sg.position.set(0, 2.1, z + .85); sc.add(sg); const tr = train(col(i)); tr.position.set(X0 - 5, 0, z); sc.add(tr);
       const mon = await C.makeMon(S0.pl[i].c, .9); mon.position.set(-4.4, 1.2, 0); mon.rotation.y = Math.PI / 2; tr.add(mon); P.push({ tr, mon, z, tot: 0, cpu: cpu(S0, i) }); }
+    const goal = sign('🏁', '#ffd23a'); goal.scale.set(.8, 1.4, 1); goal.position.set(0, 3.1, -W2 - .2); sc.add(goal);
     const tg = F.tags(st, P.map(p => p.tr), 'sm'); P.forEach((p, i) => { p.tr.userData.tagY = 2.2; tg.set(i, '📏 0'); });
-    // cámara alejada que encuadra al tren de adelante Y la línea amarilla (x = 0), para ver cuánto falta
-    const cam = (x, sp = 8) => { st.camAt.set(x, .6, 0); st.camT.set(x - 1.5, 3.2 + n * .7 + sp * .3, 5 + n * 1.6 + sp * .68 + (st.portrait ? 5 + sp * .35 : 0)); }; cam(0); st.camP.copy(st.camT);
+    // cámara que SIEMPRE encuadra a todos los trenes y la meta (x = 0): busca la distancia justa cada cuadro
+    const up = V3(0, 1, 0), dirL = V3(-.12, .6, 1).normalize(), dirP = V3(-.7, 1.7, .6).normalize();
+    const fit = (xs) => { const lo = Math.min(...xs), hi = Math.max(...xs), c = V3((lo + hi) / 2, .8, 0), dir = st.portrait ? dirP : dirL, f = dir.clone().negate(), r = f.clone().cross(up).normalize(), u = r.clone().cross(f), tv = Math.tan(st.cam.fov * Math.PI / 360), ta = tv * st.cam.aspect;
+      const pts = []; xs.forEach(x => [-W2 - .4, W2 + .9].forEach(z => [0, 2.6].forEach(y => pts.push(V3(x, y, z)))));
+      const ok = (d) => { const pos = c.clone().addScaledVector(dir, d); return pts.every(p => { const v = p.clone().sub(pos), zv = v.dot(f); return zv > 1 && Math.abs(v.dot(r) / (zv * ta)) < .86 && Math.abs(v.dot(u) / (zv * tv)) < .78; }); };
+      let a = 6, b = 220; for (let k = 0; k < 18; k++) { const m = (a + b) / 2; if (ok(m)) b = m; else a = m; } st.camAt.copy(c); st.camT.copy(c).addScaledVector(dir, b); };
+    const frame = () => { const xs = [-3, 4]; P.forEach(p => { if (p.x > X0 - 12) xs.push(p.x + 1.4, p.x - 5.2); }); fit(xs); };
+    P.forEach(p => { p.x = X0; }); frame(); st.camP.copy(st.camT);
     const off = C.pads(S0.pl, 'tap', (i) => { const p = P[i]; if (!st._fzGo || p.brake) return; p.brake = true; C.tone(900, 0, .6, 'sawtooth', .02, 300); });
     for (let r = 0; r < 3; r++) { const v0 = [26, 30, 34][r] + rnd(-2, 2), A = rnd(13, 17); // frenado (u/s²)
-      P.forEach((p, i) => { Object.assign(p, { x: -95, v: v0, brake: false, stop: false }); p.tr.position.x = -95; tg.set(i, `📏 ${p.tot.toFixed(1)}`); p.cpuAt = -(v0 * v0) / (2 * A) + rnd(-2.6, 2.6); });
-      tg.place(); cam(-40, 58); await C.banner(`Tren ${r + 1} de 3`, 900); await C.countdown(); st._fzGo = true; C.tone(1200, 0, .4, 'sine', .04);
+      P.forEach((p, i) => { Object.assign(p, { x: X0, v: v0, brake: false, stop: false }); p.tr.position.x = X0; tg.set(i, `📏 ${p.tot.toFixed(1)}`); p.cpuAt = -(v0 * v0) / (2 * A) + rnd(-2.6, 2.6); });
+      frame(); tg.place(); await C.banner(`Tren ${r + 1} de 3`, 900); await C.countdown(); st._fzGo = true; C.tone(1200, 0, .4, 'sine', .04);
       await F.runLoop(st, (t, dt) => { P.forEach((p, i) => { if (p.stop) return; if (p.cpu && !p.brake && p.x >= p.cpuAt) p.brake = true; if (p.brake) p.v = Math.max(0, p.v - A * dt); p.x += p.v * dt; if (p.v <= 0 || p.x > 25) { p.stop = true; p.v = 0; } p.tr.position.x = p.x; });
-        const lead = Math.max(...P.map(p => p.x)); cam(Math.max(-40, Math.min(1, lead / 2)), Math.min(58, Math.max(8, 6 - lead))); tg.place(); return P.every(p => p.stop); });
-      st._fzGo = false; cam(0); await sleep(500);
+        frame(); st.camP.lerp(st.camT, 1 - Math.exp(-dt * 9)); tg.place(); return P.every(p => p.stop); });
+      st._fzGo = false; frame(); await sleep(500);
       P.forEach((p, i) => { const d = p.x, e = d > 0 ? d * 1.5 : -d; p.tot += e; const txt = Math.abs(d) < .3 ? '¡PERFECTO!' : d > 0 ? `+${d.toFixed(1)} m` : `${d.toFixed(1)} m`; H5().pop(st, V3(p.x, 2.6, p.z), txt, Math.abs(d) < .3 ? '#ffd23a' : d > 0 ? '#ff8a8a' : '#fff'); tg.set(i, `📏 ${p.tot.toFixed(1)}`); if (Math.abs(d) < .3) { C.sfx.coin(3); act(p.mon, 'cheer', 1.4); } }); tg.place(); await sleep(1800); }
     off(); const order = F.rankBy(n, i => -P[i].tot); await win(st, P, order, p => p.tr); tg.rm(); return order; } };
 
