@@ -73,14 +73,14 @@ DUEL.avion = { n: 'Avioncitos de Papel', e: '✈️', d: 'Mantén presionado tu 
       const pm = new TH.Mesh(wing, new TH.MeshStandardMaterial({ color: [0xff8aa8, 0x8ab4ff][i], side: 2, roughness: .7 })); pm.castShadow = true; pl.add(pm); pl.scale.setScalar(.9); sc.add(pl);
       P.push({ mon, tg, pl, pts: 0, pow: 0, hold: false, done: false, land: null, cpu: cpu(S0, i), lane }); }
     const FAR = 16, z0 = -1.2; // poder 1 = 16 m
-    P.forEach(p => { if (!p.mon.userData.tagY) p.mon.userData.tagY = 1.75; }); const tags = F.tags(st, P.map(p => p.mon), 'sm'); const bars = P.map((p, i) => { const b = el('fzv-bar ' + (i ? 'r' : 'l'), '<i></i><em></em>', colOf(S0, i)); return b; });
+    P.forEach(p => { if (!p.mon.userData.tagY) p.mon.userData.tagY = 1.75; }); const tags = F.tags(st, P.map(p => p.mon), 'sm'); const bars = P.map((p, i) => { const b = el('fzv-bar ' + (i ? 'r' : 'l'), '<i></i><em style="width:6px;margin-left:-3px"></em>', colOf(S0, i)); return b; }); // Mario: marca verde más delgada
     const off = vsPads(S0, [{ t: '✈️' }], (i) => { const p = P[i]; if (p.done || p.hold || !p.open) return; p.hold = true; p.pow = 0; C.tone(330, 0, .08, 'sine', .04); }, (i) => { const p = P[i]; if (!p.hold) return; p.hold = false; p.done = true; });
     vlook(st, new TH.Vector3(0, .8, -7), 13, 4.5); st.camP.copy(st.camT); await C.countdown();
     for (let r = 0; r < 3; r++) { const tgt = [.45, .65, .82, .55, .75][ri(5)] - (r === 0 ? .05 : 0) + rnd(-.04, .04); const tz = z0 - tgt * FAR;
       P.forEach((p, i) => { p.tg.position.set(LX[i], 0, tz); p.pow = 0; p.done = false; p.hold = false; p.open = true; p.pl.position.set(LX[i] + (i ? -.3 : .3), 1.1, -.9); p.pl.rotation.set(0, 0, 0); p.pl.visible = true; bars[i].querySelector('em').style.left = (tgt * 100) + '%'; tags.set(i, '⭐ ' + p.pts); p.cpuT = rnd(.9, 1.6); });
       C.banner(`Tiro ${r + 1} de 3 · 🍃 el blanco está a ${Math.round(tgt * 20)} m`, 1300); tags.place();
       // fase de carga: la barra sube mientras mantienes; si te pasas de 1 vuelve a bajar
-      await F.runLoop(st, (t, dt) => { P.forEach((p, i) => { if (p.hold) { p.ph = (p.ph || 0) + dt * .55; const k = p.ph % 2; p.pow = k < 1 ? k : 2 - k;}
+      await F.runLoop(st, (t, dt) => { P.forEach((p, i) => { if (p.hold) { p.ph = (p.ph || 0) + dt * .75; /* Mario: se llena un poco más rápido */ const k = p.ph % 2; p.pow = k < 1 ? k : 2 - k;}
           else if (!p.done) p.ph = 0; bars[i].querySelector('i').style.width = (p.pow * 100) + '%';
           if (p.cpu && !p.done) { if (!p.hold && t > p.cpuT * .5) { p.hold = true; p.pow = 0; p.cpuAim = tgt + rnd(-.09, .09); } if (p.hold && p.pow >= p.cpuAim) { p.hold = false; p.done = true; } } });
         if (t > 9) P.forEach(p => { p.hold = false; p.done = true; }); return P.every(p => p.done); });

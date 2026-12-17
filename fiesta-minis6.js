@@ -16,33 +16,35 @@ const txtSprite = (txt, size = 1, fg = '#fff', bg = null) => { const C = X(), TH
 // ===================== 1) Sensu: dobla abanicos siguiendo las flechas =====================
 const crane = (c = 0xffffff, s = 1) => { const TH = T(), g = new TH.Group(); const tex = X().canvasTex(256, 128, (q) => { const hex = '#' + c.toString(16).padStart(6, '0'); q.fillStyle = hex; q.fillRect(0, 0, 256, 128); q.fillStyle = '#ffffff88'; for (let k = 0; k < 5; k++) { q.beginPath(); q.arc(40 + k * 45, 70 + (k % 2) * 20, 12, 0, 7); q.fill(); } q.strokeStyle = '#0003'; q.lineWidth = 3; for (let k = 0; k <= 12; k++) { q.beginPath(); q.moveTo(128, 128); q.lineTo(128 - Math.cos(k / 12 * Math.PI) * 140, 128 - Math.sin(k / 12 * Math.PI) * 140); q.stroke(); } });
   const leaf = mesh(new TH.RingGeometry(.15 * s, .6 * s, 24, 1, 0, Math.PI), new TH.MeshStandardMaterial({ map: tex, side: 2, roughness: .8 })); g.add(leaf); for (let k = 0; k <= 6; k++) { const a = k / 6 * Math.PI, rib = mesh(new TH.BoxGeometry(.025 * s, .6 * s, .02 * s), Mt(0x6b4423), Math.cos(a) * .3 * s, Math.sin(a) * .3 * s, -.01); rib.rotation.z = a - Math.PI / 2; g.add(rib); } return g; };
-MINI.sensu = { n: 'Abanico Veloz', e: '🪭', d: 'Haz abanicos japoneses (sensu) doblando el papel en zigzag. Aparece una flecha ◀ o ▶: toca el botón de ese lado. Con seis dobleces correctos tu abanico se abre y se cuelga en la pared. Si te equivocas, el papel se arruga un momento. Gana quien haga más abanicos en 25 segundos.', how: () => '◀ ▶ Sigue la flecha',
+MINI.sensu = { n: 'Abanico Veloz', e: '🪭', d: 'Haz abanicos japoneses (sensu) doblando el papel en zigzag. Arriba de TU mesa (de tu color) sale una flecha ◀ o ▶: toca tu botón de ese mismo lado. Cada acierto dobla el papel (🟢). Con seis dobleces correctos tu abanico se abre y se cuelga en la pared. Si te equivocas, el papel se arruga un momento. Gana quien haga más abanicos en 25 segundos.', how: () => '◀ ▶ Sigue la flecha',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#ffd1dc', '#fff0f3', '#fffaf2'); st.setScene(sc); const n = S0.pl.length, W = 3.4, D = 25;
     F.floor(sc, 0xc9b78a); H5().templeBack(sc, -7); const seq = []; for (let k = 0; k < 400; k++) seq.push(ri(2));
     const PAP = [0xff6b8a, 0x5ed3ff, 0xffd45a, 0x7ee08a];
-    const P = []; for (let i = 0; i < n; i++) { const [x, z] = F.slot(st, i, n, W, 3.6), g = new TH.Group(); g.position.set(x, 0, z); sc.add(g);
+    // Mario (2026-12-17): los de atrás no se veían y no se entendía. Filas más separadas, cámara más alta, personaje DETRÁS de su mesa y la flecha grande con su progreso
+    const G2 = F.grid2(st, n), RD = G2 ? 5.4 : 3.6;
+    const P = []; for (let i = 0; i < n; i++) { const [x, z] = F.slot(st, i, n, W, RD), g = new TH.Group(); g.position.set(x, 0, z); sc.add(g);
       const desk = mesh(new TH.BoxGeometry(2.2, .5, 1.3), Mt(0x6b4a2a), 0, .25, 0); g.add(desk); g.add(mesh(new TH.BoxGeometry(2.25, .05, 1.35), Mt(col(i)), 0, .51, 0));
       const paper = mesh(new TH.BoxGeometry(1.3, .02, 1.3), Mt(PAP[i], { side: 2 }), 0, .54, 0); g.add(paper);
-      const arrow = txtSprite('◀', .9, '#fff', X().COLS[i]); arrow.position.set(0, 1.9, 0); g.add(arrow);
+      const arrow = txtSprite('◀', 1.1, '#fff', X().COLS[i]); arrow.position.set(0, 2.55, -.2); g.add(arrow);
       const line = new TH.Group(); line.position.set(0, 3.1, -.3); g.add(line); // cuerda para colgar los abanicos
       line.add(mesh(new TH.CylinderGeometry(.01, .01, 2.6, 4), Mt(0xffffff), 0, 0, 0)).children; line.children[0].rotation.z = Math.PI / 2;
-      const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(0, 0, .95); mon.rotation.y = Math.PI; g.add(mon);
+      const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(0, 0, -1.05); mon.rotation.y = Math.PI; g.add(mon);
       P.push({ g, paper, arrow, line, mon, k: 0, fold: 0, pts: 0, stun: 0, cpu: cpu(S0, i), rate: rnd(2.3, 3.4), err: rnd(.06, .16), acc: 0 }); }
     P.forEach(p => p.mon.rotation.y = 0);
-    const cv = F.camFor(st, n, W, 3); st.look(V3(0, 1.2, F.grid2(st, n) ? 1 : .2), cv.d, cv.h); st.camP.copy(st.camT);
-    const tg = F.tags(st, P.map(p => p.arrow), 'sm'); P.forEach((p, i) => { p.arrow.userData.tagY = .9; tg.set(i, '🪭 0'); });
+    const cv = F.camFor(st, n, W, 3); st.look(V3(0, 1.2, G2 ? .4 : .2), G2 ? cv.d * .7 : cv.d, G2 ? cv.d * .8 : cv.h + 1.2); st.camP.copy(st.camT);
+    const tg = F.tags(st, P.map(p => p.arrow), 'sm'); const prog = (p) => `🪭 ${p.pts} · ${'🟢'.repeat(p.fold)}${'⚪'.repeat(6 - p.fold)}`; P.forEach((p, i) => { p.arrow.userData.tagY = .95; tg.set(i, prog(p)); });
     const setArrow = (p, i) => { const t = txtSprite(seq[p.k] ? '▶' : '◀', .9, '#fff', X().COLS[i]); p.arrow.material.map = t.material.map; p.arrow.material.needsUpdate = true; };
     P.forEach(setArrow);
     const press = (i, s) => { const p = P[i]; if (p.stun > 0 || !st._fzGo || p.busy) return;
-      if (s === seq[p.k]) { p.k++; p.fold++; C.tone(700 + p.fold * 90, 0, .08, 'sine', .06); const f = p.fold, ax = f % 2;
+      if (s === seq[p.k]) { p.k++; p.fold++; if (p.fold < 6) tg.set(i, prog(p)); C.tone(700 + p.fold * 90, 0, .08, 'sine', .06); const f = p.fold, ax = f % 2;
         st.tween(140, k => { p.paper.rotation[ax ? 'x' : 'z'] = Math.sin(k * Math.PI) * .9; }).then(() => { p.paper.rotation.set(0, 0, 0); p.paper.scale.set(Math.pow(.86, Math.ceil(f / 2)), 1 + f * .8, Math.pow(.86, Math.floor(f / 2))); });
-        if (f >= 6) { p.busy = true; p.fold = 0; p.pts++; tg.set(i, '🪭 ' + p.pts); C.sfx.coin(2); act(p.mon, 'cheer', 1.2); const cr = crane(PAP[i], 1); cr.position.set(0, .7, 0); p.g.add(cr); p.paper.visible = false;
+        if (f >= 6) { p.busy = true; p.fold = 0; p.pts++; tg.set(i, prog(p)); C.sfx.coin(2); act(p.mon, 'cheer', 1.2); const cr = crane(PAP[i], 1); cr.position.set(0, .7, 0); p.g.add(cr); p.paper.visible = false;
           H5().pop(st, p.g.position.clone().add(V3(0, 2.7, 0)), '¡Abanico!', '#fff');
           const to = V3(-1.1 + ((p.pts - 1) % 8) * .3, -.25, 0); st.tween(650, k => { cr.position.set(to.x * k, .7 + (3.1 - .3 - .7) * k + Math.sin(k * Math.PI) * 1, -.3 * k); cr.rotation.y = k * Math.PI * 4; cr.scale.setScalar(1 - .55 * k); })
             .then(() => { p.g.remove(cr); const c2 = crane(PAP[i], .45); c2.position.copy(to).add(V3(0, -.05, 0)); c2.rotation.z = Math.PI; p.line.add(c2); p.paper.visible = true; p.paper.scale.set(1, 1, 1); p.busy = false; }); }
         setArrow(p, i); }
-      else { p.stun = .6; C.sfx.bump(); act(p.mon, 'fall', .8); st.burst(p.paper.getWorldPosition(V3()), ['#fff', X().COLS[i]], 8, { spd: 2, size: .25 }); } };
-    const off = F.pads2(S0.pl, press); await C.countdown(); st._fzGo = true; const ck = F.clock(D);
+      else { p.stun = .6; C.sfx.bump(); act(p.mon, 'fall', .8); tg.set(i, '❌ ¡Al revés!'); setTimeout(() => tg.set(i, prog(p)), 650); st.burst(p.paper.getWorldPosition(V3()), ['#fff', X().COLS[i]], 8, { spd: 2, size: .25 }); } };
+    const off = F.pads2(S0.pl, press); await C.banner('Mira la flecha de TU mesa y toca ◀ o ▶ del mismo lado<small>6 aciertos (🟢🟢🟢🟢🟢🟢) = 1 abanico 🪭 · si fallas, se arruga un momento</small>', 2600); await C.countdown(); st._fzGo = true; const ck = F.clock(D);
     await F.runLoop(st, (t, dt) => { ck.set(t);
       P.forEach((p, i) => { if (p.stun > 0) { p.stun -= dt; p.paper.rotation.y = Math.sin(t * 40) * .3; p.arrow.material.opacity = .4; } else { p.arrow.material.opacity = 1; } const s = .9 + Math.sin(t * 8) * .05; p.arrow.scale.set(s, s, 1);
         if (p.cpu && p.stun <= 0 && !p.busy) { p.acc += dt * p.rate; if (p.acc > 1) { p.acc = 0; press(i, Math.random() < p.err ? 1 - seq[p.k] : seq[p.k]); } } });

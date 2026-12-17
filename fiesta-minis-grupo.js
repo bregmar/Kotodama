@@ -54,7 +54,7 @@ const pads3 = (players, onPick) => { const C = X(), box = document.createElement
     el.querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); onPick(i, +b.dataset.s); })); });
   const kd = (e) => { if (e.repeat || hs[0] == null) return; const j = ['1', '2', '3'].indexOf(e.key); if (j >= 0) onPick(hs[0], j); }; addEventListener('keydown', kd); ov().appendChild(box);
   return { mark: (i, j) => { const el = els[i]; if (!el) return; el.querySelectorAll('button').forEach((b, k) => { b.style.opacity = j == null || k === j ? 1 : .35; b.style.outline = k === j ? '4px solid #fff' : ''; }); }, off: () => { box.remove(); removeEventListener('keydown', kd); } }; };
-MINI.kasa = { n: '¿Dónde está Tanuki?', e: '👒', d: 'Tanuki se esconde debajo de uno de los 3 sombreros de paja… ¡y los sombreros se revuelven! No le quites el ojo. Cuando paren, elige 1, 2 o 3 con tus botones. Cada ronda se revuelven más rápido. 4 rondas: gana quien más veces encuentre a Tanuki.', how: () => '👆 Elige 1, 2 o 3',
+MINI.kasa = { n: '¿Dónde está Tanuki?', e: '👒', d: 'Tanuki se esconde debajo de uno de los 3 sombreros de paja… ¡y los sombreros se revuelven! No le quites el ojo. Cuando paren, elige 1, 2 o 3 con tus botones. Se revuelven cada vez más rápido, ¡hasta volverse locos! 4 rondas: gana quien más veces encuentre a Tanuki.', how: () => '👆 Elige 1, 2 o 3',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#ffd9a8', '#ffeed6', '#fff8ec'); st.setScene(sc); const n = S0.pl.length, PT = G.FZ_PARTS;
     F.floor(sc, 0xcfc6b4, 90); const hl = PT.hall(7, 3.4); hl.position.set(0, 0, -6); sc.add(hl); [-4.5, 4.5].forEach(x => { const l = PT.lanternStone(1.1); l.position.set(x, 0, -2.5); sc.add(l); }); for (let k = 0; k < 4; k++) { const t = PT.tree(k % 2 === 0, 1.5); t.position.set((k < 2 ? -1 : 1) * (7 + (k % 2) * 2.2), 0, -3 - k % 2); sc.add(t); }
     const tab = mesh(new TH.BoxGeometry(6, .2, 2.2), Mt(0xc8202a, { roughness: .4 })); tab.position.set(0, .9, 0); sc.add(tab); const cloth = mesh(new TH.BoxGeometry(6.02, .7, 2.22), Mt(0x8a1a1a)); cloth.position.set(0, .55, 0); sc.add(cloth);
@@ -70,14 +70,14 @@ MINI.kasa = { n: '¿Dónde está Tanuki?', e: '👒', d: 'Tanuki se esconde deba
     const lift = (k, up, ms = 350) => { const h = H3[slot[k]]; return st.tween(ms, e => { h.position.y = 1 + (up ? e : 1 - e) * 1.25; h.rotation.z = (up ? e : 1 - e) * .25; }); };
     const swap = (a, b, ms) => { const ha = H3[slot[a]], hb = H3[slot[b]], xa = SX[a], xb = SX[b]; const r = Math.abs(xb - xa) / 2 * .6; C.tone(300 + ri(150), 0, .05, 'triangle', .03);
       return st.tween(ms, e => { ha.position.x = xa + (xb - xa) * e; ha.position.z = Math.sin(e * Math.PI) * r; hb.position.x = xb + (xa - xb) * e; hb.position.z = -Math.sin(e * Math.PI) * r; }).then(() => { [slot[a], slot[b]] = [slot[b], slot[a]]; ha.position.z = hb.position.z = 0; }); };
-    const ROUNDS = [[4, 430], [6, 360], [7, 300], [9, 250]]; await C.countdown();
+    const ROUNDS = [[5, 400], [7, 300], [9, 220], [12, 165]]; // Mario: cada vez más rápido (y dentro de cada ronda también acelera) await C.countdown();
     for (let r = 0; r < ROUNDS.length; r++) { const [sw, ms] = ROUNDS[r]; let pos = ri(3); // posición de Tanuki
       tanu.visible = true; tanu.position.set(SX[pos], 1.35, 0); await C.banner(`Ronda ${r + 1}: Tanuki está en el <b>${pos + 1}</b>`, 900); await lift(pos, true, 250); await sleep(500); await lift(pos, false, 250); tanu.visible = false;
       const tH = slot[pos]; // sombrero que tapa a Tanuki
-      for (let k = 0; k < sw; k++) { const a = ri(3), b = (a + 1 + ri(2)) % 3; await swap(a, b, ms); }
+      for (let k = 0; k < sw; k++) { const a = ri(3), b = (a + 1 + ri(2)) % 3; await swap(a, b, Math.max(110, ms * (1 - .4 * k / sw))); }
       pos = slot.indexOf(tH); P.forEach((p, i) => { p.pick = null; pad.mark(i, null); });
       await C.banner('<b>¿Dónde está Tanuki?</b><small>Elige 1, 2 o 3</small>', 700); open = true; t0 = performance.now();
-      P.forEach((p, i) => { if (p.cpu) setTimeout(() => { if (open && p.pick == null) { p.pick = Math.random() < .72 - r * .08 ? pos : (pos + 1 + ri(2)) % 3; p.at = performance.now() - t0; } }, rnd(700, 2600)); });
+      P.forEach((p, i) => { if (p.cpu) setTimeout(() => { if (open && p.pick == null) { p.pick = Math.random() < .7 - r * .11 ? pos : (pos + 1 + ri(2)) % 3; p.at = performance.now() - t0; } }, rnd(700, 2600)); });
       const ck = F.clock(5); await F.runLoop(st, t => { ck.set(t); return t > 5 || P.every(p => p.pick != null); }); ck.rm(); open = false;
       P.forEach((p, i) => { if (p.pick != null) { const d = C.emojiSprite('●', .45); d.material.color = new TH.Color(hexOf(C.COLS[i])); d.position.set(SX[p.pick] + (i - (n - 1) / 2) * .28, 2.5, .3); sc.add(d); p.dot = d; } });
       await sleep(400); tanu.position.set(SX[pos], 1.35, 0); tanu.visible = true; Z().drum && Z().drum(500); await sleep(500); await Promise.all([0, 1, 2].map(k => lift(k, true, 300)));
