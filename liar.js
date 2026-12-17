@@ -165,9 +165,9 @@
   const dieIcon = (f) => `<i class="ld-f f${f}">${PIPS[f].map(([x, y]) => `<b style="left:${x * 100}%;top:${y * 100}%"></b>`).join('')}</i>`;
   const bidTxt = (b) => `${b.q} × ${dieIcon(b.f)}`;
   const act = (a) => { if (S.mode !== 'live') return push(a); if (S.host) { S.peers.forEach(p => p.send({ t: 'do', a })); push(a); } else S.link.send({ t: 'want', a }); };
-  const hostSave = () => { if (S && S.host && S.mode === 'live') K.live.saveHost('ld', { code: S.code, st: S.st, q: S.q, theme: S.theme }); };
+  const hostSave = () => { if (!S) return; if (S.host && S.mode === 'live') K.live.saveHost('ld', { code: S.code, st: S.st, q: S.q, theme: S.theme }); else if (S.mode !== 'live' && K.partidas) K.partidas.auto('ld', S); };
   const push = (a) => { S.q.push(a); hostSave(); run(); };
-  const run = async () => { if (S.busy) return; const me = S; S.busy = true; while (S === me && S.q.length && !S.dead) { const a = S.q.shift(); const evs = step(S.st, a); for (const e of evs) { if (S !== me) return; await animate(e, a); } } if (S !== me) return; S.busy = false; if (S && !S.dead) prompt(); };
+  const run = async () => { if (S.busy) return; const me = S; S.busy = true; while (S === me && S.q.length && !S.dead) { const a = S.q.shift(); const evs = step(S.st, a); for (const e of evs) { if (S !== me) return; await animate(e, a); } } if (S !== me) return; S.busy = false; hostSave(); if (S && !S.dead) prompt(); };
   const animate = async (e, a) => {
     const st = S.st, g = S.g;
     if (e.e === 'sroll') { await g.cupsHide(false); snd.roll(5 * st.seats.length); await Promise.all(st.seats.map((s, i) => g.throwOpen(i, st.sd[i]))); S.mark = new Set(); drawSeats(); return; }
@@ -288,7 +288,7 @@
     $('#cl', ov).onclick = () => ov.remove(); $('#rl', ov).onclick = rules;
     $('#vsc', ov).onclick = () => { ov.remove(); let n = 3; const o2 = ovl(`<div class="modal center pz-menu"><h3>🤖 ¿Contra cuántas compus?</h3><div class="ch-chips">${[1, 2, 3, 4, 5].map(k => `<button data-n="${k}" class="${k === n ? 'on' : ''}">${k}</button>`).join('')}</div><div class="grid2" style="margin-top:12px"><button class="btn ghost" id="bk">← Volver</button><button class="btn" id="go">¡Jugar!</button></div></div>`);
       o2.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { n = +b.dataset.n; o2.querySelectorAll('[data-n]').forEach(x => x.classList.toggle('on', x === b)); });
-      $('#bk', o2).onclick = () => { o2.remove(); G.liarMenu(P); }; $('#go', o2).onclick = () => { o2.remove(); const seats = [me(P), ...BOTN.slice(0, n).map(name => ({ name, kind: 'bot' }))]; open({ mode: 'cpu', me: 0, st: newGame(seats) }); }; };
+      $('#bk', o2).onclick = () => { o2.remove(); G.liarMenu(P); }; $('#go', o2).onclick = () => { o2.remove(); const seats = [me(P), ...BOTN.slice(0, n).map(name => ({ name, kind: 'bot' }))]; open({ mode: 'cpu', me: 0, P, st: newGame(seats) }); }; };
     $('#liv', ov).onclick = () => { ov.remove(); liveMenu(P); }; };
   // el anfitrión cerró la app: abre la misma mesa con la partida guardada; los demás vuelven solos
   const restoreHost = async (P, sv) => { if (!sv || !sv.st || sv.st.ph === 'over') { K.live.dropHost('ld'); K.toast('Esa partida ya terminó'); G.liarMenu(P); return; }
@@ -324,4 +324,10 @@
     link.onclose = () => { if (document.body.contains(ov)) { K.toast('La mesa se cerró'); ov.remove(); } };
     link.send({ t: 'hi', name: P.name, dev, skin: skinOf(P) }); };
   G.ld = { newGame, step, valid, minQ, counts, pokerRank, botAct, botKeep, HANDS, rollVals }; G._ldS = () => S; G._ldOpen = open;
+  // autoguardado y 5 partidas guardadas (guardado.js)
+  K.partidas && K.partidas.reg('ld', { n: 'Dados mentirosos', ico: 'dice', ov: 'ldov', menu: 'liarMenu', cur: () => S, skip: (s) => s.mode === 'live', over: (s) => s.st.ph === 'over',
+    snap: (s) => ({ st: s.st, q: s.q, theme: s.theme, me: s.me }),
+    meta: (s) => { const st = s.st, C = ['#ffd23f', '#3d8bff', '#f2544b', '#35c46f', '#b06bff', '#ff8a3d']; return { t: 'Dados mentirosos', sub: `Ronda ${(st.rnd || 0) + 1} · ${st.seats.reduce((a, x) => a + (x.n || 0), 0)} dados en la mesa`,
+      pl: st.seats.map((x, i) => ({ n: x.name, c: C[i % C.length], s: (x.n || 0) + ' dados' })) }; },
+    open: (d, P) => { open({ mode: 'cpu', me: d.me || 0, P, st: d.st, theme: d.theme }); (d.q || []).forEach(a => push(a)); } });
 })();
