@@ -223,33 +223,72 @@ DUEL.koma = { n: 'Trompos de Festival', e: '🌀', d: 'Primero lanza tu trompo: 
 
 // ===================== VS 6) Hata-age: sube la bandera correcta =====================
 DUEL.hata = { n: '¡Arriba la Roja!', e: '🚩', d: 'Juego clásico japonés de banderas. Tanuki sube la bandera ROJA o la BLANCA: toca rápido tu botón del mismo color. ¡Ojo! A veces Tanuki solo amaga y la baja: si tocas, pierdes el punto. Gana quien llegue a 5.', how: () => '🟥 ⬜ El mismo color',
+  // Mario (2026-12-17): Tanuki 3D bueno (el anfitrión) y banderas grandes que se ven clarito subir y bajar
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const sc = st.newScene('#9fd3ff', '#e2f4ff', '#fffaf0'); st.setScene(sc); F.floor(sc, 0xd9c08a, 80); backdrop(sc, -8);
-    const mkFlag = (col) => { const g = new TH.Group(); const st2 = mesh(new TH.CylinderGeometry(.03, .03, 1.1, 6), Mt(0x6b4423)); st2.position.y = .55; g.add(st2); const fl = mesh(new TH.BoxGeometry(.6, .4, .02), Mt(col, { side: 2 })); fl.position.set(.32, .88, 0); g.add(fl); return g; };
-    const tan = G.FZ_TANUKI ? G.FZ_TANUKI() : sprite('🦝', 2, 0, 1, 0); tan.position.set(0, 0, -2.2); sc.add(tan); const plat = mesh(new TH.CylinderGeometry(1.1, 1.2, .3, 24), Mt(0xe0262e)); plat.position.set(0, .15, -2.2); sc.add(plat); tan.position.y = .3;
-    const TF = [mkFlag(0xe0262e), mkFlag(0xffffff)]; TF[0].position.set(-.75, 1.1, -1.9); TF[1].position.set(.75, 1.1, -1.9); TF[1].scale.x = -1; TF.forEach(f => { f.rotation.z = 0; sc.add(f); });
+    // bandera de tela que ondea; u = 0 abajo (colgando a un lado), 1 arriba (bien alta y derecha)
+    const mkFlag = (col, side, big) => { const g = new TH.Group(), L = big ? 1.5 : 1.0, W = big ? 1.05 : .7, H = big ? .7 : .48;
+      const pole = mesh(new TH.CylinderGeometry(.035 * (big ? 1.3 : 1), .035 * (big ? 1.3 : 1), L, 8), Mt(0x6b4423)); pole.position.y = L / 2; g.add(pole);
+      const knob = mesh(new TH.SphereGeometry(.06 * (big ? 1.3 : 1), 10, 8), Mt(0xffc21a, { metalness: .4, roughness: .3 })); knob.position.y = L + .03; g.add(knob);
+      const geo = new TH.PlaneGeometry(W, H, 14, 2); geo.translate(W / 2, 0, 0); const base = geo.attributes.position.array.slice();
+      const cloth = new TH.Mesh(geo, new TH.MeshStandardMaterial({ color: col, side: TH.DoubleSide, roughness: .6, emissive: col, emissiveIntensity: col === 0xffffff ? .12 : .18 })); cloth.castShadow = true;
+      cloth.position.set(side * .03, L - H / 2 - .02, 0); cloth.scale.x = side; g.add(cloth);
+      const edge = mesh(new TH.BoxGeometry(W, .025, .03), Mt(col === 0xffffff ? 0xcccccc : 0x9a1018)); edge.position.set(side * (W / 2 + .03), L - H - .02, 0); g.add(edge);
+      const fu = { u: 0, wave: 1, g, L };
+      cloth.onBeforeRender = () => { const t = performance.now() / 1000, p = geo.attributes.position.array, amp = .05 + .1 * fu.wave;
+        for (let k = 0; k < p.length; k += 3) { const x = base[k]; p[k + 2] = Math.sin(x * 6 - t * 9) * amp * (x / W) + Math.sin(x * 11 - t * 13) * .02 * (x / W); p[k + 1] = base[k + 1] - (x / W) * (x / W) * .08 * (1 - fu.wave); }
+        geo.attributes.position.needsUpdate = true; geo.computeVertexNormals(); };
+      return fu; };
+    // pose de la bandera: de colgar abajo-afuera a alzarse sobre la cabeza
+    const pose = (f, side, down, upP) => { const u = f.u, e = u * u * (3 - 2 * u); f.g.position.set(down[0] + (upP[0] - down[0]) * e, down[1] + (upP[1] - down[1]) * e + Math.sin(e * Math.PI) * .25, down[2] + (upP[2] - down[2]) * e); f.g.rotation.z = -side * (1.95 * (1 - e) + .1 * e); f.g.rotation.x = .25 * (1 - e); };
+    const to = (f, u1, ms) => { const u0 = f.u; return st.tween(ms, (k) => { f.u = u0 + (u1 - u0) * k; }); };
+    // Tanuki 3D (el mismo anfitrión del tablero) sobre su tarima
+    const plat = mesh(new TH.CylinderGeometry(1.3, 1.45, .35, 32), Mt(0xe0262e)); plat.position.set(0, .17, -2.4); sc.add(plat);
+    const rim = mesh(new TH.TorusGeometry(1.32, .05, 8, 40), Mt(0xffd45a, { metalness: .4 })); rim.rotation.x = Math.PI / 2; rim.position.set(0, .35, -2.4); sc.add(rim);
+    const TH_ = 1.9; let tan = G.FZ_TANUKI3D ? await G.FZ_TANUKI3D(TH_).catch(() => null) : null; const tan3d = !!tan;
+    if (!tan) tan = G.FZ_TANUKI ? G.FZ_TANUKI() : sprite('🦝', 2, 0, 1, 0); if (tan3d && tan.userData.props) tan.userData.props.forEach(o => o.visible = false);
+    const root = new TH.Group(); root.position.set(0, .35, -2.4); root.add(tan); sc.add(root);
+    // banderas de Tanuki en sus manos: roja a la izquierda de la pantalla, blanca a la derecha
+    const TD = [[-.8, 1.0, .2], [.8, 1.0, .2]], TU = [[-.62, 1.75, .25], [.62, 1.75, .25]], TS = [-1, 1];
+    const TF = [mkFlag(0xe0262e, -1, true), mkFlag(0xffffff, 1, true)]; TF.forEach((f, k) => { root.add(f.g); pose(f, TS[k], TD[k], TU[k]); });
+    // luz de color detrás de la bandera alzada
+    const glows = [0xff3b4a, 0xffffff].map((c, k) => { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: c, transparent: true, depthWrite: false, blending: TH.AdditiveBlending, opacity: 0 })); s.scale.set(2.6, 2.6, 1); s.position.set(TU[k][0] * 1.25, TU[k][1] + 1.2, 0); root.add(s); return s; });
+    // cartel con la orden encima de Tanuki
+    const sayEl = document.createElement('div'); sayEl.className = 'fzh-say'; ov() && ov().appendChild(sayEl);
+    const say = (html, cls) => { sayEl.className = 'fzh-say on ' + (cls || ''); sayEl.innerHTML = html; }, hush = () => { sayEl.className = 'fzh-say'; };
     const P = [];
-    for (let i = 0; i < 2; i++) { const mon = await C.makeMon(S0.pl[i].c, 1.25); mon.position.set(i ? 2.3 : -2.3, 0, .9); mon.rotation.y = Math.PI * (i ? 1.15 : .85); sc.add(mon);
-      const fl = [mkFlag(0xe0262e), mkFlag(0xffffff)]; fl.forEach((f, k) => { f.scale.setScalar(.7); f.position.set((i ? 2.3 : -2.3) + (k ? .55 : -.55), .5, 1.2); sc.add(f); });
-      P.push({ mon, fl, pts: 0, cpu: cpu(S0, i), lock: false }); }
-    P.forEach(p => { if (!p.mon.userData.tagY) p.mon.userData.tagY = 1.75; }); const tags = F.tags(st, P.map(p => p.mon), 'sm'); const up = (f, on, ms = 160) => { const a0 = f.rotation.z, a1 = on ? (f.scale.x < 0 ? -1 : 1) * 1.2 : 0; return st.tween(ms, (k) => f.rotation.z = a0 + (a1 - a0) * k); };
+    for (let i = 0; i < 2; i++) { const x0 = i ? 2.5 : -2.5, mon = await C.makeMon(S0.pl[i].c, 1.25); mon.position.set(x0, 0, .9); mon.rotation.y = Math.PI * (i ? 1.12 : .88); sc.add(mon);
+      const fl = [mkFlag(0xe0262e, -1, false), mkFlag(0xffffff, 1, false)], dn = [[x0 - .5, .72, 1.15], [x0 + .5, .72, 1.15]], upp = [[x0 - .45, 1.25, 1.15], [x0 + .45, 1.25, 1.15]];
+      fl.forEach((f, k) => { f.wave = .4; sc.add(f.g); pose(f, TS[k], dn[k], upp[k]); });
+      P.push({ mon, fl, dn, upp, pts: 0, cpu: cpu(S0, i), lock: false }); }
+    // todas las banderas se acomodan cada cuadro según su u
+    const poser = () => { TF.forEach((f, k) => { pose(f, TS[k], TD[k], TU[k]); glows[k].material.opacity = Math.max(0, f.u - .6) * 1.6; }); P.forEach(p => p.fl.forEach((f, k) => pose(f, TS[k], p.dn[k], p.upp[k]))); }; st.upd.push(poser);
+    P.forEach(p => { if (!p.mon.userData.tagY) p.mon.userData.tagY = 1.75; }); const tags = F.tags(st, P.map(p => p.mon), 'sm');
     let want = null, open = false, fake = false, first = -1;
-    const press = (i, s) => { const p = P[i]; if (p.lock) return; up(p.fl[s], true, 120).then(() => setTimeout(() => up(p.fl[s], false, 200), 350));
+    const press = (i, s) => { const p = P[i]; if (p.lock) return; const f = p.fl[s]; to(f, 1, 110).then(() => setTimeout(() => to(f, 0, 220), 380));
       if (!open) { if (fake || want === null) { p.lock = true; p.pts = Math.max(0, p.pts - 1); C.sfx.lose(); tags.set(i, fake ? '🙈 ¡Te engañó! −1' : '❌ ¡Muy pronto! −1'); tags.place(); act(p.mon, 'fall', .9); } return; }
       if (s === want) { if (first < 0) { first = i; open = false; } } else { p.lock = true; C.sfx.lose(); tags.set(i, '❌ ¡Color equivocado!'); tags.place(); } };
     const off = vsPads(S0, [{ t: '🟥', cls: 'red' }, { t: '⬜', cls: 'white' }], press);
-    vlook(st, new TH.Vector3(0, 1.1, -.4), 8, 3.4); st.camP.copy(st.camT); P.forEach((p, i) => tags.set(i, '⭐ 0')); tags.place(); await C.countdown();
+    vlook(st, new TH.Vector3(0, 1.55, -.6), 8.6, 3.2); st.camP.copy(st.camT); P.forEach((p, i) => tags.set(i, '⭐ 0')); await sleep(60); tags.place();
+    // demostración antes de empezar: así se ve cuando Tanuki SUBE cada bandera
+    say('Así subo la <b class="r">ROJA</b> 🟥'); await to(TF[0], 1, 380); await sleep(700); await to(TF[0], 0, 300);
+    say('Y así la <b class="w">BLANCA</b> ⬜'); await to(TF[1], 1, 380); await sleep(700); await to(TF[1], 0, 300);
+    say('Si solo amago… ¡no toques! 😜'); await to(TF[0], .32, 220); await sleep(350); await to(TF[0], 0, 260); await sleep(500); hush();
+    await C.countdown();
     const SAY = ['Aka age!', 'Shiro age!']; let rounds = 0;
-    while (P[0].pts < 5 && P[1].pts < 5 && rounds < 16) { rounds++; first = -1; open = false; fake = false; want = null; P.forEach(p => p.lock = false); await sleep(rnd(700, 1600));
+    try { while (P[0].pts < 5 && P[1].pts < 5 && rounds < 16) { rounds++; first = -1; open = false; fake = false; want = null; P.forEach(p => p.lock = false); hush(); await sleep(rnd(700, 1600));
       const s = ri(2); fake = rounds > 2 && Math.random() < .25;
-      if (fake) { // amago: la bandera sube un poquito y baja
-        await st.tween(220, (k) => TF[s].rotation.z = (s ? -1 : 1) * .45 * k); C.tone(500, 0, .08, 'sine', .05); await st.tween(260, (k) => TF[s].rotation.z = (s ? -1 : 1) * .45 * (1 - k));
-        P.forEach((p, i) => { if (p.cpu && Math.random() < .12) press(i, s); }); await sleep(900); act(tan, 'cheer', 1); C.banner('😜 ¡Era broma!', 700); fake = false; await sleep(500); continue; }
-      want = s; open = true; up(TF[s], true, 140); C.banner(`<b class="big" style="color:${s ? '#fff' : '#ff4d6d'};text-shadow:0 3px 8px #000a">${s ? '⬜ ¡BLANCA!' : '🟥 ¡ROJA!'}</b>`, 700, 'cd'); if (K.speak) try { K.speak(SAY[s], 'ja'); } catch (e) { } C.tone(s ? 880 : 660, 0, .1, 'square', .05);
+      if (fake) { // amago: la bandera sube apenas, tiembla y baja
+        act(tan, 'wave', .8); await to(TF[s], .34, 200); C.tone(500, 0, .08, 'sine', .05); await sleep(260); await to(TF[s], 0, 260);
+        P.forEach((p, i) => { if (p.cpu && Math.random() < .12) press(i, s); }); await sleep(800); act(tan, 'cheer', 1); say('😜 ¡Era broma!', 'fk'); fake = false; await sleep(700); continue; }
+      want = s; open = true; to(TF[s], 1, 170); act(tan, 'jump', .6); say(s ? '⬜ ¡<b class="w">BLANCA</b> arriba!' : '🟥 ¡<b class="r">ROJA</b> arriba!', s ? 'wt' : 'rd');
+      st.burst(new TH.Vector3(TU[s][0] * 1.3, 2.35 + 1.4, -2.2), s ? ['#fff', '#cfe8ff'] : ['#ff4d6d', '#ffd45a'], 14, { spd: 3 });
+      if (K.speak) try { K.speak(SAY[s], 'ja'); } catch (e) { } C.tone(s ? 880 : 660, 0, .1, 'square', .05);
       P.forEach((p, i) => { if (p.cpu) setTimeout(() => press(i, Math.random() < .88 ? s : 1 - s), rnd(420, 760)); });
-      await F.runLoop(st, (t) => !open || t > 2.2 || P.every(p => p.lock)); open = false; up(TF[s], false, 220);
+      await F.runLoop(st, (t) => !open || t > 2.2 || P.every(p => p.lock)); open = false; await sleep(750); to(TF[s], 0, 300);
       if (first >= 0) { P[first].pts++; C.sfx.coin(P[first].pts); act(P[first].mon, 'jump', .9); st.burst(P[first].mon.position.clone().setY(2), ['#ffd45a', '#fff', colOf(S0, first)], 16, { spd: 3 }); tags.set(first, '⭐ ' + P[first].pts); tags.set(1 - first, '⭐ ' + P[1 - first].pts); tags.place(); }
-      await sleep(600); P.forEach((p, i) => tags.set(i, '⭐ ' + p.pts)); tags.place(); }
-    off(); if (P[0].pts === P[1].pts) P[ri(2)].pts += .5; const w = P[0].pts > P[1].pts ? 0 : 1; await winFx(st, P, w); tags.rm(); return end(P); } };
+      await sleep(600); P.forEach((p, i) => tags.set(i, '⭐ ' + p.pts)); tags.place(); } }
+    finally { off(); sayEl.remove(); const k = st.upd.indexOf(poser); if (k >= 0) st.upd.splice(k, 1); }
+    if (P[0].pts === P[1].pts) P[ri(2)].pts += .5; const w = P[0].pts > P[1].pts ? 0 : 1; await winFx(st, P, w); tags.rm(); return end(P); } };
 // ayudas compartidas con fiesta-minis-vs2.js
 G.FZV = { vsPads, el, backdrop, lantern, sprite, fade, winFx, vlook, colOf, end, cpu, seeded, act, KEYS };
 })();
