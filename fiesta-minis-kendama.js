@@ -89,7 +89,7 @@ MINI.kendama = { n: 'Kendama Hop', e: '🪀', d: 'La bola cuelga de la cuerda de
           if (!p.noCatch && p.vel.y < 0 && y0 >= yl && p.pos.y <= yl) { const dx = p.px - c[2]; p.pos.x = p.px; // la misma cuenta que la línea punteada: lo que ves es lo que pasa
             if (Math.abs(dx) <= c[4]) catchIt(i);
             else { p.noCatch = true; const near = [-.45, .45, 0].some(x => Math.abs(p.pos.x - x) < .28); miss(i, near); if (near) { p.vel.y = 2.4; p.vel.x = Math.sign(dx || 1) * 1.6; } } }
-          if (p.s === 'fly') { const d = p.pos.distanceTo(piv); if (d >= L && p.pos.clone().sub(piv).dot(p.vel) > 0) { p.pos.sub(piv).setLength(L).add(piv); toSwing(p); } if (p.pos.y < R) { p.pos.y = R; p.vel.y = Math.abs(p.vel.y) * .3; } } }
+          if (p.s === 'fly') { const d = p.pos.distanceTo(piv); if (p.noCatch && d >= L && p.pos.clone().sub(piv).dot(p.vel) > 0) { p.pos.sub(piv).setLength(L).add(piv); toSwing(p); } if (p.pos.y < R) { p.pos.y = R; p.vel.y = Math.abs(p.vel.y) * .3; } } }
         else if (p.s === 'sit') { p.tm -= dt; if (p.tm <= 0) { p.s = 'fly'; p.noCatch = true; p.vel.set(rnd(-.5, .5), 2.2, 0); C.sfx.hop(); } }
         b.position.copy(p.pos); const sq = p.sq > 0 ? (p.sq -= dt, Math.sin(p.sq / .18 * Math.PI) * .22) : 0; b.scale.set(1 + sq, 1 - sq, 1 + sq); b.rotation.z = -p.pos.x * 1.5;
         // cuerda: del nudo a la bola (floja = un poco más gruesa y caída si la bola está más cerca que L)
