@@ -13,9 +13,9 @@ const win = async (st, P, order, obj = (p) => p.mon) => { const C = X(), w = P[o
 const txtSprite = (txt, size = 1, fg = '#fff', bg = null) => { const C = X(), TH = T(); const t = C.canvasTex(256, 256, (g) => { if (bg) { g.fillStyle = bg; g.beginPath(); g.arc(128, 128, 118, 0, 7); g.fill(); g.lineWidth = 10; g.strokeStyle = '#fff'; g.stroke(); } g.font = '900 150px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 14; g.strokeStyle = '#3b2a00'; g.strokeText(txt, 128, 138); g.fillStyle = fg; g.fillText(txt, 128, 138); });
   const s = new TH.Sprite(new TH.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); s.scale.set(size, size, 1); return s; };
 
-// ---------- paisajes deslumbrantes (G.FZ_PAIS, fiesta-paisaje.js) ----------
+// ---------- paisajes deslumbrantes (G.FZ_PAIS2, fiesta-paisaje.js) ----------
 // Abanico Veloz: tarde de primavera en Kioto, túnel de sakura, río y pagoda, pétalos por todos lados
-const paisSensu = (st, sc, w) => { const PA = G.FZ_PAIS; if (!PA || !PA.on()) return null; const FX2 = G.FZ_FX2;
+const paisSensu = (st, sc, w) => { const PA = G.FZ_PAIS2; if (!PA || !PA.on()) return null; const FX2 = G.FZ_FX2;
   const V = PA.dress(st, sc, 'dia', { fuji: [18, 30, 20], rh: .6, tune: { hor: 0xffe6e0, haze: 0xeedde0, sun: [-40, 30] }, parts: [['petalos', { n: 220, box: [40, 12, 30], at: [0, 0, -4] }]], clouds: 8 });
   PA.hideFloors(sc); V.ground('musgo', 0x7a9a50, 300, 80); V.patch('grava', 0xdcd2bc, w + 10, 14, 0, 0, 4);
   V.belt({ kinds: ['sakura', 'sakura', 'sakura', 'pino'], n: 14, z0: -16, z1: -9, s0: 5, s1: 7.5, skip: (x) => Math.abs(x) < 7 });
@@ -23,7 +23,7 @@ const paisSensu = (st, sc, w) => { const PA = G.FZ_PAIS; if (!PA || !PA.on()) re
   V.lake(70, 7, 0, .03, -21, { edge: .15 }); if (FX2) { V.add(FX2.pagoda(5), -14, 0, -30, 1.3, .4); V.add(FX2.house({ w: 3, d: 2.4 }), 13, 0, -28, 1.4, -.3); }
   V.flock({ n: 7, r: 150, h: 34 }); return V; };
 // Cuenta Hanabi: noche de verano junto al río, luna, estrellas, montañas oscuras, puestos y faroles que se reflejan en el agua
-const paisHanabi = (st, sc) => { const PA = G.FZ_PAIS; if (!PA || !PA.on()) return null; const FX2 = G.FZ_FX2;
+const paisHanabi = (st, sc) => { const PA = G.FZ_PAIS2; if (!PA || !PA.on()) return null; const FX2 = G.FZ_FX2;
   const V = PA.dress(st, sc, 'noche', { fuji: [-22, 40, 20], rh: .9, tune: { sun: [24, 26] }, parts: [['luciernagas', { n: 60, box: [36, 4, 10], at: [0, .6, -2] }]], clouds: 0, fogN: 80, fogF: 260 });
   PA.hideFloors(sc); V.ground('musgo', 0x24321f, 320, 90); V.lake(220, 14, 0, .03, -9, { lights: .3, glit: .15, deep: 0x040816 });
   V.belt({ kinds: ['pino', 'cedro', 'sakura'], n: 18, x0: -60, x1: 60, z0: -30, z1: -20, s0: 6, s1: 10 });
@@ -34,7 +34,7 @@ const paisHanabi = (st, sc) => { const PA = G.FZ_PAIS; if (!PA || !PA.on()) retu
   const TH = T(), br = new TH.Group(), red = new TH.MeshStandardMaterial({ color: 0xb8301e, roughness: .7 }); for (let k = 0; k <= 12; k++) { const u = k / 12, x = -9 + u * 18, y = .5 + Math.sin(u * Math.PI) * 1.6; const p = new TH.Mesh(new TH.BoxGeometry(1.6, .14, 3), red); p.position.set(x, y, 0); p.rotation.z = Math.cos(u * Math.PI) * .3; br.add(p); if (k % 2 === 0) [-1.5, 1.5].forEach(z => { const r = new TH.Mesh(new TH.BoxGeometry(.14, .9, .14), red); r.position.set(x, y + .45, z); br.add(r); }); }
   V.add(br, 26, 0, -9, 1, 0); V.lamps([[19, 2.6, -7.5], [33, 2.6, -7.5]], { r: .25 }); return V; };
 // Muñeco Gigante: aldea de montaña nevada, cedros con nieve, casas de techo de paja, nieve que cae
-const paisYuki = (st, sc, R) => { const PA = G.FZ_PAIS; if (!PA || !PA.on()) return null; const FX2 = G.FZ_FX2;
+const paisYuki = (st, sc, R) => { const PA = G.FZ_PAIS2; if (!PA || !PA.on()) return null; const FX2 = G.FZ_FX2;
   const V = PA.dress(st, sc, 'nieve', { fuji: [10, 36, 20], parts: [['nieve', { n: 320, box: [40, 16, 34], at: [0, 0, 0] }]], clouds: 9 });
   PA.hideFloors(sc); V.ground('nieve', 0xf2f6fc, 320, 80);
   for (let k = 0; k < 34; k++) { const a = k / 34 * Math.PI * 2 + rnd(-.05, .05), r = R + rnd(3, 8), x = Math.cos(a) * r, z = Math.sin(a) * r; if (z > R) continue; V.tree(k % 3 ? 'nevado' : 'pino', x, z, rnd(6, 9)); }
@@ -184,7 +184,7 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '🚄', d: 'Eres el conducto
 // ===================== 5) Yukidaruma: rueda tu bola de nieve =====================
 MINI.yukidaruma = { noDress: true, n: 'Muñeco Gigante', e: '⛄', d: 'Jardín nevado. Rueda tu bola de nieve con la palanca por los montones de nieve ❄️ para que crezca. ¡Cuidado con las fogatas, derriten tu bola! Al final se arman los muñecos: gana el más grande. 25 segundos.', how: () => '🕹️ Rueda con la palanca',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#b9d8ff', '#e8f3ff', '#ffffff'); st.setScene(sc); const n = S0.pl.length, D = 25, R = 9;
-    F.floor(sc, 0xf4f8ff, 120); if (!(G.FZ_PAIS && G.FZ_PAIS.on())) for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, t = G.FZ_PARTS.pine(rnd(1.2, 1.8)); t.position.set(Math.cos(a) * (R + 3), 0, Math.sin(a) * (R + 3)); sc.add(t); t.traverse(o => { if (o.isMesh && o.position.y > .8) { o.material = o.material.clone(); o.material.color.lerp(new TH.Color(0xffffff), .35); } }); }
+    F.floor(sc, 0xf4f8ff, 120); if (!(G.FZ_PAIS2 && G.FZ_PAIS2.on())) for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, t = G.FZ_PARTS.pine(rnd(1.2, 1.8)); t.position.set(Math.cos(a) * (R + 3), 0, Math.sin(a) * (R + 3)); sc.add(t); t.traverse(o => { if (o.isMesh && o.position.y > .8) { o.material = o.material.clone(); o.material.color.lerp(new TH.Color(0xffffff), .35); } }); }
     const lan = G.FZ_PARTS.lanternStone(1.4); lan.position.set(0, 0, -R - 1); sc.add(lan); paisYuki(st, sc, R);
     const piles = [], fires = []; const addPile = () => { const m = mesh(new TH.SphereGeometry(.5, 12, 8), Mt(0xffffff, { roughness: 1 })); m.scale.y = .45; m.position.set(rnd(-R + 1, R - 1), .12, rnd(-R + 1, R - 1)); sc.add(m); piles.push(m); };
     for (let k = 0; k < 22; k++) addPile();

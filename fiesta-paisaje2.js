@@ -5,9 +5,9 @@
 //  - nubes pintadas con volumen, bandadas de grullas, niebla de valle
 //  - árboles pintados (sakura, momiji, pino, cedro, bambú, ginkgo), suelo con textura (musgo, grava rastrillada, losas, nieve)
 //  - lago o río con reflejo del cielo y brillos del sol, faroles que brillan, partículas (pétalos, hojas, nieve, luciérnagas)
-// Uso: const V = G.FZ_PAIS.dress(st, sc, 'atardecer', { ... }); V.trees(...), V.lake(...), etc. Todo se anima solo
+// Uso: const V = G.FZ_PAIS2.dress(st, sc, 'atardecer', { ... }); V.trees(...), V.lake(...), etc. Todo se anima solo
 // mientras la escena se dibuja (onBeforeRender), así no queda nada corriendo al terminar el minijuego.
-// localStorage.kFzPais = '0' lo apaga (los minijuegos vuelven a su fondo de antes).
+// localStorage.kFzPais2 = '0' lo apaga (los minijuegos vuelven a su fondo de antes).
 (function () {
 const G = K.games = K.games || {}; const T = () => window.THREE;
 const rnd = (a, b) => a + Math.random() * (b - a), ri = (n) => Math.floor(Math.random() * n), pick = (a) => a[ri(a.length)];
@@ -217,7 +217,7 @@ const waterMesh = (P, U, w, d, o = {}) => { const TH = T(), sunA = P.sun[0] * Ma
 const glowLamp = (st, col = 0xffb050, s = 1) => { const TH = T(), sp = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: col, transparent: true, depthWrite: false, blending: TH.AdditiveBlending, opacity: .85 })); sp.scale.setScalar(s); return sp; };
 
 // =============== armar el paisaje ===============
-const on = () => localStorage.kFzPais !== '0';
+const on = () => localStorage.kFzPais2 !== '0';
 const dress = (st, sc, preset, o = {}) => { const TH = T(), P = Object.assign({}, PRE[preset] || PRE.dia, o.tune || {}), U = { uT: { value: rnd(0, 50) } }, ups = [];
   const V = { P, U, sc, st, ups, on: on() }; if (!V.on) { V.trees = V.lake = V.add = V.lamps = V.parts = V.ground = V.flock = V.clouds = V.belt = () => null; return V; }
   sc.background = C3(P.haze); sc.fog = new TH.Fog(P.haze, o.fogN ?? 60, o.fogF ?? 230);
@@ -274,10 +274,10 @@ const dress = (st, sc, preset, o = {}) => { const TH = T(), P = Object.assign({}
     if (pend.length) pend.splice(0).forEach(doBelt); for (const f of ups) f(U.uT.value, dt); };
   if (o.parts) [].concat(o.parts).forEach(p => V.parts(...[].concat(p)));
   if (o.clouds !== 0) V.clouds(o.clouds || 7, o.cloudO || {});
-  G.FZ_PAIS.last = V; return V; };
+  G.FZ_PAIS2.last = V; return V; };
 
 // esconde el piso plano viejo (F.floor) para poner el nuevo con textura
 const hideFloors = (sc, minSize = 50) => { sc.children.forEach(c => { if (c.isMesh && c.geometry && c.geometry.type === 'PlaneGeometry' && Math.abs(c.rotation.x + Math.PI / 2) < .01 && Math.abs(c.position.y) < .05 && (c.geometry.parameters.width || 0) >= minSize) c.visible = false; }); };
 
-G.FZ_PAIS = { dress, PRE, hideFloors, treeCanvas, on };
+G.FZ_PAIS2 = { dress, PRE, hideFloors, treeCanvas, on };
 })();

@@ -12,21 +12,21 @@ const win = async (st, P, order, obj = (p) => p.mon) => { const C = X(), w = P[o
 
 // ===================== 1) Tako: mantén tu cometa en el viento =====================
 // Año Nuevo: campo verde, sol del primer amanecer, Fuji, santuario en la colina, ciruelos en flor, pinos y kadomatsu
-// ---------- paisajes deslumbrantes (G.FZ_PAIS, fiesta-paisaje.js) ----------
+// ---------- paisajes deslumbrantes (G.FZ_PAIS2, fiesta-paisaje.js) ----------
 // Cometa: primer amanecer del año (hatsuhinode), rayos dorados, Fuji, mar de nubes rosado y grullas
-const paisTako = (st, sc) => { const PA = G.FZ_PAIS; if (!PA || !PA.on()) return null;
+const paisTako = (st, sc) => { const PA = G.FZ_PAIS2; if (!PA || !PA.on()) return null;
   const V = PA.dress(st, sc, 'alba', { fuji: [14, 60, 24], tune: { sun: [-14, 9] }, parts: [['polvo', { n: 80, box: [50, 24, 30], at: [0, 2, -10] }]], clouds: 12, cloudO: { y: 34, s: 1.2 } });
   V.belt({ kinds: ['cedro', 'pino', 'sakura'], n: 24, x0: -80, x1: 80, z0: -70, z1: -46, s0: 8, s1: 13 });
   V.flock({ n: 9, r: 120, h: 40, a: -.2 }); V.flock({ n: 7, r: 150, h: 55, a: .5, v: .014 }); return V; };
 // Onsen: noche de invierno en un onsen de montaña, luna, nieve que cae, cedros nevados y faroles cálidos
-const paisOnsen = (st, sc) => { const PA = G.FZ_PAIS; if (!PA || !PA.on()) return null; const FX2 = G.FZ_FX2;
+const paisOnsen = (st, sc) => { const PA = G.FZ_PAIS2; if (!PA || !PA.on()) return null; const FX2 = G.FZ_FX2;
   const V = PA.dress(st, sc, 'noche', { fuji: [-12, 32, 20], rh: .7, tune: { sun: [18, 22], snow: .4 }, parts: [['nieve', { n: 260, box: [30, 12, 22], at: [0, 0, -2] }]], clouds: 0, fogN: 40, fogF: 200 });
   PA.hideFloors(sc); V.ground('nieve', 0xc8d4e8, 300, 80); V.patch('losas', 0x9a958c, 14, 11, 0, 0, 3);
   V.belt({ kinds: ['nevado', 'nevado', 'pino'], n: 14, z0: -12, z1: -6, s0: 5, s1: 7.5 }); V.belt({ kinds: ['nevado', 'nevado'], n: 20, z0: -40, z1: -22, s0: 7, s1: 11, wide: 1.2 });
   if (FX2) { V.add(FX2.house({ w: 4, d: 3, h: 1.6, roof: 0xe8eef8, wood: 0x4a2e1e }), -9, 0, -10, 1.2, .3); V.add(FX2.house({ w: 3, d: 2.6, h: 1.4, roof: 0xe8eef8, wood: 0x4a2e1e }), 9.5, 0, -11, 1.2, -.4); }
   V.lamps([[-6, 2.2, -5], [6.5, 2.2, -5], [-10.5, 2, -7.5], [10, 2, -8]], { r: .3 }); return V; };
 // Kusudama: tarde de festival (matsuri) con puestos, cuerdas de faroles y montañas al atardecer
-const paisKusu = (st, sc) => { const PA = G.FZ_PAIS; if (!PA || !PA.on()) return null; const FX2 = G.FZ_FX2;
+const paisKusu = (st, sc) => { const PA = G.FZ_PAIS2; if (!PA || !PA.on()) return null; const FX2 = G.FZ_FX2;
   const V = PA.dress(st, sc, 'atardecer', { fuji: [8, 30, 20], rh: .6, parts: [['momiji', { n: 90, box: [30, 10, 24], at: [0, 0, -4] }]], clouds: 9 });
   PA.hideFloors(sc); V.ground('musgo', 0x6a7a40, 300, 80); V.patch('tierra', 0x9e8a6a, 20, 16, 0, 0, 4);
   if (FX2) { [-9.5, -6.5, 6.5, 9.5].forEach((x, k) => V.add(FX2.stall([0xd42a1e, 0x2a6cd4, 0xe0a020, 0x1f9a6a][k]), x, 0, -4.5, 1.2, 0)); V.add(FX2.pagoda(5), -16, 0, -26, 1.3, .4); }
@@ -34,7 +34,7 @@ const paisKusu = (st, sc) => { const PA = G.FZ_PAIS; if (!PA || !PA.on()) return
   V.belt({ kinds: ['momiji', 'ginkgo', 'momiji', 'pino'], n: 12, z0: -18, z1: -12, s0: 5, s1: 7, skip: (x) => Math.abs(x) < 6 });
   V.belt({ kinds: ['cedro', 'momiji', 'cedro'], n: 18, z0: -44, z1: -26, s0: 7, s1: 11, wide: 1.2 }); V.flock({ n: 7, r: 150, h: 30 }); return V; };
 // Pachinko: salón abierto a una calle de neón de noche (edificios con ventanas, letreros verticales con kanji)
-const paisPachi = (st, sc) => { const PA = G.FZ_PAIS; if (!PA || !PA.on()) return null;
+const paisPachi = (st, sc) => { const PA = G.FZ_PAIS2; if (!PA || !PA.on()) return null;
   const V = PA.dress(st, sc, 'neon', { ridges: [{ r: 260, h: 40, amp: .8, f: 3, mix: .55, mist: .5 }], clouds: 0, noRays: 1, fogN: 70, fogF: 230 }); V.city({ n: 28, z: -34, span: 130 }); V.city({ n: 22, z: -70, span: 200 }); return V; };
 const takoBack = (st, sc) => { const C = X(), TH = T(), FX2 = G.FZ_FX2, PT = G.FZ_PARTS, pick = (a) => a[ri(a.length)]; const PV = paisTako(st, sc);
   const gt = C.canvasTex(256, 256, (g) => { g.fillStyle = PV ? '#6a9a44' : '#5cc93a'; g.fillRect(0, 0, 256, 256); for (let k = 0; k < 1400; k++) { g.fillStyle = pick(PV ? ['#5a8a3a', '#7aa850', '#8ab85a', '#4a7a30'] : ['#4fb82f', '#6dd94a', '#7ee05a', '#44a82a']); g.fillRect(Math.random() * 256, Math.random() * 256, 2, 5); } });

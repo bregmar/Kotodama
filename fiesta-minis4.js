@@ -37,7 +37,7 @@ const bellTower = () => { const TH = T(), g = new TH.Group(), FX2 = G.FZ_FX2, br
 
 // ===================== Campana del templo (ritmo y puntería) =====================
 // paisaje del Gong: templo de montaña al atardecer, arces rojos, cordilleras doradas entre nubes y grullas
-const paisKane = (st, sc, mx) => { const PA = G.FZ_PAIS; if (!PA || !PA.on()) return null;
+const paisKane = (st, sc, mx) => { const PA = G.FZ_PAIS2; if (!PA || !PA.on()) return null;
   const V = PA.dress(st, sc, 'atardecer', { at: [mx, -20], fuji: [12, 60, 20], parts: [['momiji', { n: 220, box: [mx * 2 + 40, 12, 30], at: [mx, 0, -2] }]], clouds: 10, cloudO: { y: 24 } }); PA.hideFloors(sc); V.ground('musgo', 0x6f8a46, 400, 90);
   V.flock({ n: 9, r: 150, h: 32, a: -.3 }); V.flock({ n: 5, r: 180, h: 44, a: .4, v: .012 }); return V; };
 const paisKaneYard = (V, cx) => { const FX2 = G.FZ_FX2;
@@ -97,7 +97,7 @@ const basin = () => { const TH = T(), g = new TH.Group(), stone = Mt(0x8e8a80, {
   g.userData = { lad, water, zone, fill }; return g; };
 const STEPS = [['🤚', 'Mano izquierda', .55, .78], ['✋', 'Mano derecha', .5, .72], ['👄', 'Boca', .4, .56]];
 // paisaje: mañana de primavera en un santuario de montaña (sakura, cedros, linternas de piedra, estanque y Fuji entre la bruma)
-const paisTemizu = (st, sc, w) => { const PA = G.FZ_PAIS; if (!PA || !PA.on()) return; const TH = T(), FX2 = G.FZ_FX2;
+const paisTemizu = (st, sc, w) => { const PA = G.FZ_PAIS2; if (!PA || !PA.on()) return; const TH = T(), FX2 = G.FZ_FX2;
   const V = PA.dress(st, sc, 'manana', { fuji: [6, 32, 22], rh: .55, parts: [['petalos', { n: 140, box: [36, 12, 26], at: [0, 0, -4] }]], clouds: 8 }); PA.hideFloors(sc);
   V.ground('musgo', 0x7aa45a, 300, 70); V.patch('grava', 0xd6ccb6, w + 8, 12, 0, .5, 4); V.path(0, -5.6, -17);
   V.belt({ kinds: ['sakura', 'sakura', 'momiji', 'pino'], n: 12, z0: -16, z1: -11, s0: 4.5, s1: 6.5, skip: (x) => Math.abs(x) < 7 });
@@ -160,7 +160,7 @@ const smokePads = (players, onStick, onJump, onHit) => {
 };
 const starTex = () => X().canvasTex(64, 64, (c) => { c.translate(32, 32); c.fillStyle = '#ffe14a'; c.strokeStyle = '#b8860b'; c.lineWidth = 3; c.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? 12 : 28, a = -Math.PI / 2 + k * Math.PI / 5; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); c.fill(); c.stroke(); });
 // paisaje del Humo de la Suerte: gran templo de tarde dorada, ginkgos y arces, grava rastrillada, estanque y montañas
-const paisIncienso = (st, sc, R) => { const PA = G.FZ_PAIS; if (!PA || !PA.on()) return; const FX2 = G.FZ_FX2;
+const paisIncienso = (st, sc, R) => { const PA = G.FZ_PAIS2; if (!PA || !PA.on()) return; const FX2 = G.FZ_FX2;
   const V = PA.dress(st, sc, 'dia', { fuji: [-14, 30, 20], rh: .7, tune: { sun: [35, 32], hor: 0xfbe9cf, haze: 0xe6e2d6 }, parts: [['ginkgo', { n: 160, box: [36, 12, 30], at: [0, 0, 0] }]], clouds: 8 }); PA.hideFloors(sc);
   V.ground('musgo', 0x6f9448, 300, 80); V.patch('grava', 0xd9d0bd, R * 2 + 9, R * 2 + 9, 0, 0, 5);
   for (let k = 0; k < 26; k++) { const a = k / 26 * Math.PI * 2 + rnd(-.06, .06), r = R + rnd(3, 6.5), x = Math.cos(a) * r, z = Math.sin(a) * r; if (z > R - 1 || (Math.abs(x) < 6 && z < 0)) continue; V.tree(['ginkgo', 'momiji', 'pino', 'ginkgo', 'sakura'][k % 5], x, z, rnd(5, 7)); }

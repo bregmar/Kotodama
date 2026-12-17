@@ -33,9 +33,9 @@ const templeBack = (sc, z0 = -7, o = {}) => { const TH = T(), PT = G.FZ_PARTS; c
 const stoneFloor = (sc) => { const C = X(), TH = T(); const tx = C.canvasTex(256, 256, (g) => { g.fillStyle = '#cfc8b8'; g.fillRect(0, 0, 256, 256); g.strokeStyle = '#a79f8f'; g.lineWidth = 4; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) g.strokeRect(x * 64 + (y % 2) * 32, y * 64, 64, 64); });
   tx.wrapS = tx.wrapT = TH.RepeatWrapping; tx.repeat.set(12, 12); const f = mesh(new TH.PlaneGeometry(80, 80), new TH.MeshStandardMaterial({ map: tx, roughness: .95 })); f.rotation.x = -Math.PI / 2; sc.add(f); return f; };
 
-// ---------- paisajes deslumbrantes (G.FZ_PAIS, fiesta-paisaje.js) ----------
+// ---------- paisajes deslumbrantes (G.FZ_PAIS2, fiesta-paisaje.js) ----------
 // Farol de Humo: anochecer de festival, cielo violeta y naranja, faroles encendidos, luciérnagas y brasas del incienso
-const paisFarol = (st, sc, w) => { const PA = G.FZ_PAIS; if (!PA || !PA.on()) return null; const FX2 = G.FZ_FX2;
+const paisFarol = (st, sc, w) => { const PA = G.FZ_PAIS2; if (!PA || !PA.on()) return null; const FX2 = G.FZ_FX2;
   const V = PA.dress(st, sc, 'ocaso', { fuji: [-10, 34, 22], rh: .6, parts: [['luciernagas', { n: 70, box: [40, 6, 26], at: [0, .5, -8] }], ['brasas', { n: 40, box: [6, 6, 4], at: [0, 2, -4] }]], clouds: 8, fogN: 50, fogF: 200 });
   PA.hideFloors(sc); V.ground('musgo', 0x4a5a3a, 300, 80); V.patch('losas', 0xcfc8b8, w + 12, 18, 0, -1, 5); V.belt({ kinds: ['sakura', 'momiji', 'pino'], n: 12, z0: -14, z1: -9, s0: 5, s1: 7, skip: (x) => Math.abs(x) < 7 });
   V.belt({ kinds: ['cedro', 'cedro', 'sakura', 'pino'], n: 22, z0: -40, z1: -22, s0: 7, s1: 11, wide: 1.2, skip: (x) => Math.abs(x) < 8 });
@@ -43,13 +43,13 @@ const paisFarol = (st, sc, w) => { const PA = G.FZ_PAIS; if (!PA || !PA.on()) re
   V.lampLine(-w / 2 - 3, -1.5, 4.4, -8, 4); V.lampLine(1.5, w / 2 + 3, 4.4, -8, 4); V.lamps([[-7, 1.55, -6], [7, 1.55, -6]], { glowOnly: 1, r: .3, glow: 0xffc070 });
   V.flock({ n: 5, r: 160, h: 30 }); return V; };
 // Agua, Mano, ¡Boca!: mañana luminosa, montañas nevadas y Fuji, bambú y sakura, pétalos
-const paisCuch = (st, sc) => { const PA = G.FZ_PAIS; if (!PA || !PA.on()) return null;
+const paisCuch = (st, sc) => { const PA = G.FZ_PAIS2; if (!PA || !PA.on()) return null;
   const V = PA.dress(st, sc, 'manana', { fuji: [14, 34, 22], rh: .65, parts: [['petalos', { n: 150, box: [40, 12, 30], at: [0, 0, -6] }]], clouds: 9 });
   V.belt({ kinds: ['bambu', 'bambu', 'cedro'], n: 16, z0: -44, z1: -30, s0: 8, s1: 11, wide: 1.2, skip: (x) => Math.abs(x) < 9 });
   V.belt({ kinds: ['sakura', 'sakura', 'pino'], n: 10, z0: -26, z1: -16, s0: 5, s1: 7, skip: (x) => Math.abs(x) < 6 });
   V.lake(30, 10, 0, .03, -36, { edge: .3 }); V.flock({ n: 7, r: 160, h: 38 }); return V; };
 // ¡Gran Suerte!: mañana de Año Nuevo, cielo limpio, montañas con nieve, ciruelos (ume) y pinos, grullas
-const paisOmikuji = (st, sc) => { const PA = G.FZ_PAIS; if (!PA || !PA.on()) return null; const FX2 = G.FZ_FX2;
+const paisOmikuji = (st, sc) => { const PA = G.FZ_PAIS2; if (!PA || !PA.on()) return null; const FX2 = G.FZ_FX2;
   const V = PA.dress(st, sc, 'dia', { fuji: [-8, 34, 22], rh: .65, tune: { snow: .45, sun: [-30, 28] }, parts: [['petalos', { n: 90, box: [34, 10, 24], at: [0, 0, -4] }]], clouds: 7 });
   PA.hideFloors(sc); V.ground('musgo', 0x6a8a4a, 300, 80); V.patch('losas', 0xd2cbbb, 26, 20, 0, -1, 5); V.belt({ kinds: ['sakura', 'pino', 'sakura'], n: 12, z0: -16, z1: -11, s0: 5, s1: 7, skip: (x) => Math.abs(x) < 8 });
   V.belt({ kinds: ['cedro', 'pino', 'cedro'], n: 20, z0: -44, z1: -26, s0: 7, s1: 11, wide: 1.2, skip: (x) => Math.abs(x) < 9 });
