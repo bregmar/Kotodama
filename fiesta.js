@@ -199,7 +199,7 @@ const act = (o, n, secs) => o && o.userData && o.userData.act && o.userData.act(
 // girar suave hacia un ángulo (en vez de voltear de golpe): k = qué tan rápido
 const turnTo = (o, a, dt, k = 11) => { let d = a - o.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); o.rotation.y += d * (1 - Math.exp(-dt * k)); };
 const makeMon = async (c, h) => {
-  if (c && c.pj) { const pm = await pjMon(c.pj, h * 1.05); if (pm) { pm.userData.pc = c; return pm; } }
+  if (c && c.pj) { const pm = await pjMon(c.pj, h * 1.05); if (pm) { pm.userData.pc = c; G.FZ_LOOK && G.FZ_LOOK.dress(pm, false); return pm; } }
   const TH = T(), g = new TH.Group(), A = AR();
   const glb = c && c.pj ? null : K.glbFor ? await K.glbFor(A.img(c)).catch(() => null) : null;
   if (glb) { const m = glb.clone(true); m.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.castShadow = true; } });
