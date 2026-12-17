@@ -16,16 +16,19 @@ MINI.pesca = { n: 'Pesca de Koi', e: '🎣', d: 'Espera con calma… cuando el f
     const rim = mesh(new TH.TorusGeometry(7, .35, 8, 48), Mt(0x9c978c)); rim.rotation.x = Math.PI / 2; rim.position.y = .1; sc.add(rim);
     for (let k = 0; k < 8; k++) { const pad = mesh(new TH.CircleGeometry(.6, 16), Mt(0x3e9a4a)); pad.rotation.x = -Math.PI / 2; pad.position.set(rnd(-5, 5), .05, rnd(-5, 2)); sc.add(pad); }
     const swim = []; for (let k = 0; k < 7; k++) { const f = koi([0xff7a1a, 0xffffff, 0xd7261e, 0xffc21a][k % 4]); f.position.y = -.1; sc.add(f); swim.push({ f, a: rnd(0, 6), r: rnd(2, 5.5), s: rnd(.3, .6) }); }
-    const br = G.FZ_PARTS.torii(1.2, 0xe03a2a); br.position.set(0, 0, -8); sc.add(br);
-    const P = []; for (let i = 0; i < n; i++) { const a = Math.PI * (.25 + .5 * (n > 1 ? i / (n - 1) : .5)), x = -Math.cos(a) * 8.2, z = Math.sin(a) * 3.2 + 1.5;
-      const mon = await C.makeMon(S0.pl[i].c, 1.3); mon.position.set(x, 0, z); mon.rotation.y = Math.atan2(-x, -z + 1); sc.add(mon);
-      const rod = mesh(new TH.CylinderGeometry(.03, .05, 3, 6), Mt(0x6b4423)); rod.position.set(x * .9, 1.6, z * .9); rod.lookAt(x * .45, 2.6, z * .45 - 1); rod.rotateX(Math.PI / 2); sc.add(rod);
-      const fl = new TH.Group(); const fb = mesh(new TH.SphereGeometry(.16, 12, 8), Mt(0xffffff)); fl.add(fb); const ft = mesh(new TH.SphereGeometry(.12, 12, 8), Mt(col(i))); ft.position.y = .1; fl.add(ft); fl.position.set(x * .45, .08, z * .45 - 1); sc.add(fl);
-      P.push({ mon, fl, rod, pts: 0, tangled: false, hit: null, cpu: S0.pl[i].kind !== 'human' }); }
-    st.look(new TH.Vector3(0, 0, 1.2), 7.5, 6.5); st.camP.copy(st.camT);
+    const br = G.FZ_PARTS.torii(1.2, 0xe03a2a); br.position.set(0, 0, -10.5); sc.add(br);
+    // Mario (2026-12-17): no se veían todos (en vertical van más juntos para que quepan). Ahora pescan desde la orilla de atrás, de frente a la cámara, todos dentro de la vista
+    const P = []; for (let i = 0; i < n; i++) { const a = -Math.PI * (.5 + (n > 1 ? (i / (n - 1) - .5) * (st.portrait ? .29 : .5) : 0)), x = Math.cos(a) * 7.7, z = Math.sin(a) * 7.7, fx = x * .55, fz = z * .55 + .6;
+      const mon = await C.makeMon(S0.pl[i].c, 1.3); mon.position.set(x, 0, z); mon.rotation.y = Math.atan2(fx - x, fz - z); sc.add(mon);
+      const base = new TH.Vector3(x, 1.15, z).add(new TH.Vector3(fx - x, 0, fz - z).normalize().multiplyScalar(.45)), dir = new TH.Vector3(fx, 2.5, fz).sub(base).normalize(), tip = base.clone().addScaledVector(dir, 2.6);
+      const rod = mesh(new TH.CylinderGeometry(.025, .05, 2.6, 6), Mt(0x6b4423)); rod.position.copy(base).addScaledVector(dir, 1.3); rod.lookAt(tip); rod.rotateX(Math.PI / 2); sc.add(rod);
+      const fl = new TH.Group(); const fb = mesh(new TH.SphereGeometry(.16, 12, 8), Mt(0xffffff)); fl.add(fb); const ft = mesh(new TH.SphereGeometry(.12, 12, 8), Mt(col(i))); ft.position.y = .1; fl.add(ft); fl.position.set(fx, .08, fz); sc.add(fl);
+      const lg = new TH.BufferGeometry().setFromPoints([tip, fl.position.clone()]), line = new TH.Line(lg, new TH.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8 })); sc.add(line);
+      P.push({ mon, fl, rod, tip, line, pts: 0, tangled: false, hit: null, cpu: S0.pl[i].kind !== 'human' }); }
+    st.look(new TH.Vector3(0, 0, -2.4), 10.5, 7.5); st.camP.copy(st.camT);
     const tg = F.tags(st, P.map(p => p.mon), 'sm'); let state = 'wait', bite = 0, t0 = 0; const tick = performance.now();
     const tap = (i) => { const p = P[i]; if (p.tangled || p.hit != null) return; if (state === 'wait') { p.tangled = true; C.sfx.lose(); tg.set(i, '🧶 ¡Enredado!'); p.mon.userData.hitK = .6; } else if (state === 'bite') { p.hit = performance.now() - bite; } };
-    const off = C.pads(S0.pl, 'tap', tap); const swimF = (t, dt) => { swim.forEach(s => { s.a += s.s * dt; s.f.position.set(Math.cos(s.a) * s.r, -.05, Math.sin(s.a) * s.r * .8); s.f.rotation.y = -s.a; s.f.userData.tail.rotation.y = Math.sin(t * 8) * .4; }); P.forEach((p, i) => { p.fl.position.y = .08 + Math.sin(t * 2 + i) * .03 - (state === 'bite' && p.hit == null ? .2 : 0); }); return false; };
+    const off = C.pads(S0.pl, 'tap', tap); const swimF = (t, dt) => { swim.forEach(s => { s.a += s.s * dt; s.f.position.set(Math.cos(s.a) * s.r, -.05, Math.sin(s.a) * s.r * .8); s.f.rotation.y = -s.a; s.f.userData.tail.rotation.y = Math.sin(t * 8) * .4; }); P.forEach((p, i) => { p.fl.position.y = .08 + Math.sin(t * 2 + i) * .03 - (state === 'bite' && p.hit == null ? .2 : 0); const a = p.line.geometry.attributes.position; a.setXYZ(1, p.fl.position.x, p.fl.position.y + .1, p.fl.position.z); a.needsUpdate = true; }); return false; };
     F.runLoop(st, (t, dt) => { swimF(t, dt); return !S0.st || state === 'end'; });
     await C.countdown();
     for (let r = 0; r < 5; r++) { P.forEach((p, i) => { p.tangled = false; p.hit = null; tg.set(i, '⭐'.repeat(p.pts) || '·'); }); tg.place(); state = 'wait'; await C.banner(`Ronda ${r + 1} de 5`, 700);
