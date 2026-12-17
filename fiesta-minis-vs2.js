@@ -63,7 +63,7 @@ DUEL.kaze = { n: 'Molinetes al Viento', e: '🎐', d: 'En las fiestas de verano 
     P.forEach((p, i) => show(i)); H.vlook(st, new TH.Vector3(0, .9, 0), 6.8, 2.4); st.camP.copy(st.camT); tags.place(); await C.countdown(); run = true;
     await F.runLoop(st, (t, dt) => { P.forEach((p, i) => { p.stun -= dt; p.mon.userData.lean = (p.mon.userData.lean || 0) * Math.pow(.02, dt); p.spin *= Math.pow(.5, dt);
         p.wh.forEach((w, k) => { w.userData.hub.rotation.z -= dt * (w.userData.done ? 14 : k === p.k ? p.spin : 0); if (!w.userData.done) w.scale.setScalar(k === p.k ? .36 + .06 * (1 + Math.sin(t * 5)) / 2 + .04 : .36); });
-        if (p.cpu && p.k < 5 && p.stun <= 0) { p.cd = (p.cd == null ? rnd(.5, .9) : p.cd) - dt; if (p.cd <= 0) { p.cd = rnd(.42, .85); const w = seqs[p.k][p.s]; stroke(i, Math.random() < .08 ? (w + 1) % 4 : w); } } });
+        if (p.cpu && p.k < 5 && p.stun <= 0) { p.cd = (p.cd == null ? rnd(.5, .9) : p.cd) - dt; if (p.cd <= 0) { p.cd = rnd(.42, .85); const w = seqs[p.k][p.s]; stroke(i, Math.random() < G.FZ_P(p.cpu, .08) ? (w + 1) % 4 : w); } } });
       return win >= 0 || t > 75; });
     run = false; removeEventListener('keydown', kd); zbox.remove(); boxes.forEach(b => b.remove()); if (win < 0) win = P[0].k === P[1].k ? (P[0].s >= P[1].s ? 0 : 1) : P[0].k > P[1].k ? 0 : 1; P[win].pts = 1;
     C.banner(`🎐 ¡Los 5 molinetes de ${C.esc(S0.pl[win].name)} giran!`, 1200); await H.winFx(st, P, win); tags.rm(); return H.end(P); } };
@@ -199,7 +199,7 @@ DUEL.maneki = { n: '¡El Gato Distinto!', e: '🐱', d: 'En la tienda de la suer
       const cv = lvl ? [...Array(9)].map(() => ({ w: rnd(1.4, 2.6), ph: rnd(0, 6.3), side: ri(4), amp: lvl === 1 ? rnd(.35, .6) : rnd(.55, .85) })) : null; covers = cv;
       hs.forEach((i, k) => { const g = grids[k]; g.innerHTML = [...Array(9)].map((_, j) => `<button data-j="${j}"><img src="${j === odd[i] ? di : bi}" alt=""><i class="sh s${cv ? cv[(j - odd[i] + 9) % 9].side : 0}"></i></button>`).join(''); g.querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', ev => { ev.preventDefault(); pick(i, +b.dataset.j, b); })); }); dispatchEvent(new Event('resize'));
       C.tone(880, 0, .1, 'sine', .05); open = true; const tR = now(); if (round === 3) C.banner('🎋 ¡Ahora con cortinas!', 900);
-      P.forEach((p, i) => { if (p.cpu) { const tm = rnd(1.8, 3.6) * (1 + lvl * .35) * 1000; setTimeout(() => { if (!open) return; const j = Math.random() < .85 - lvl * .07 ? odd[i] : (odd[i] + 1 + ri(8)) % 9; pick(i, j, grids[i].querySelectorAll('button')[j]); }, tm); } });
+      P.forEach((p, i) => { if (p.cpu) { const tm = G.FZ_T(p.cpu, rnd(1.8, 3.6) * (1 + lvl * .35) * 1000); setTimeout(() => { if (!open) return; const j = Math.random() < G.FZ_P(p.cpu, .85 - lvl * .07) ? odd[i] : (odd[i] + 1 + ri(8)) % 9; pick(i, j, grids[i].querySelectorAll('button')[j]); }, tm); } });
       await F.runLoop(st, (t, dt) => { P.forEach(p => p.stun -= dt);
         if (cv) hs.forEach((i, k) => grids[k].querySelectorAll('.sh').forEach((el, j) => { const c = cv[(j - odd[i] + 9) % 9], v = Math.max(0, Math.min(.92, (Math.sin(t * c.w + c.ph) * .5 + .5) * c.amp * 1.25)); el.style.setProperty('--v', (v * 100).toFixed(1) + '%'); }));
         cats.forEach((c, k) => { if (c.userData && c.userData.paw) c.userData.paw.rotation.z = Math.sin(t * 5 + k) * .35; });

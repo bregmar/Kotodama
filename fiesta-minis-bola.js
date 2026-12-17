@@ -103,7 +103,7 @@ MINI.bola = { n: 'Bola Loca', e: '🔵', d: 'Todos van montados en una pelota so
       const stripe = new TH.Mesh(new TH.TorusGeometry(BR + .01, .06, 8, 32), new TH.MeshStandardMaterial({ color: 0xffffff })); ball.add(stripe);
       const aura = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, blending: TH.AdditiveBlending })); aura.scale.setScalar(3); g.add(aura);
       const mon = await C.makeMon(S0.pl[i].c, 1.3); mon.position.y = .7; g.add(mon); const r0 = 3.2; g.position.set(Math.cos(a) * r0, hAt(r0) + BR, Math.sin(a) * r0); sc.add(g);
-      P.push({ g, ball, mon, aura, v: new TH.Vector3(), in: [0, 0], alive: true, vy: 0, cpu: S0.pl[i].kind !== 'human', t: rnd(0, 5), sc: 1, pw: null, pwT: 0, cd: 0, face: Math.atan2(-g.position.x, -g.position.z), ice: 0 }); }
+      P.push({ g, ball, mon, aura, v: new TH.Vector3(), in: [0, 0], alive: true, vy: 0, cpu: G.FZ_CPU(S0.pl[i]), t: rnd(0, 5), sc: 1, pw: null, pwT: 0, cd: 0, face: Math.atan2(-g.position.x, -g.position.z), ice: 0 }); }
     // entrada: la cámara empieza frente a la cara del Gran Buda y sube hasta la coronilla
     await Promise.race([budaP, new Promise(r => setTimeout(r, 4000))]); st.look(new TH.Vector3(0, faceY, 0), 24, 1); st.camP.copy(st.camT); await C.sleep(250); C.banner && C.banner('🗿 ¡Arriba de la cabeza del Gran Buda!', 1700); await C.sleep(600);
     st.look(new TH.Vector3(0, .2, .6), 13, 10); await C.sleep(1500);

@@ -73,7 +73,7 @@ const buildHall = (sc, st) => {
   for (let row = 0; row < 3; row++) { const rr = 10.4 + row * 1.6, nn = 20 + row * 6; for (let k = 0; k < nn; k++) { const a = k / nn * Math.PI * 2 + row * .2; if (Math.abs(Math.sin(a)) < .12 && Math.cos(a) > 0 && row === 0) continue;
       const g = new TH.Group(); g.position.set(Math.cos(a) * rr, row * .45, Math.sin(a) * rr); g.rotation.y = Math.atan2(-Math.cos(a), -Math.sin(a)); sc.add(g);
       const cu = mesh(cushG, Mt(row % 2 ? 0x7a2a3a : 0x2a3a7a), 0, .07, 0); g.add(cu); const per = new TH.Group(); per.position.y = .14; g.add(per);
-      const c = cols[(k * 3 + row) % cols.length], sz = rnd(1.05, 1.35), d = FX2 && FX2.B ? darM(c) : G.FZ_DARUMA(.9, c); d.scale.setScalar(sz); per.add(d);
+      const c = cols[(k * 3 + row) % cols.length], sz = rnd(1.05, 1.35), d = G.FZ_DARUMA3D ? G.FZ_DARUMA3D({ col: c, s: .53, eyes: (k + row) % 3, lite: true }) : FX2 && FX2.B ? darM(c) : G.FZ_DARUMA(.9, c); d.scale.setScalar(sz); per.add(d);
       fans.push({ per, d, sz, ph: rnd(0, 6), sp: rnd(1.5, 3), jy: 0, vy: 0, spin: 0 }); } }
   // estandartes de colores (nobori) detrás del público
   for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2 + .1, rr = 16.5; const pole = mesh(new TH.CylinderGeometry(.06, .06, 6, 6), Mt(0x6b4a2a), Math.cos(a) * rr, 3, Math.sin(a) * rr); sc.add(pole);
@@ -146,7 +146,7 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '🤼', d: 'Combates 
     const ref = gyoji(); ref.scale.setScalar(.55); ref.position.set(0, TOP, -(R + .55)); sc.add(ref);
     const P = []; for (let i = 0; i < n; i++) { const mon = await C.makeMon(S0.pl[i].c, 1.45); sc.add(mon); mon.userData.tagY = 2.1;
       const ring = new TH.Mesh(new TH.RingGeometry(.55, .7, 32), new TH.MeshBasicMaterial({ color: C.COLS[i], transparent: true, opacity: .85, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .03; mon.add(ring);
-      P.push({ mon, ring, v: new TH.Vector2(), in: [0, 0], alive: true, cpu: S0.pl[i].kind !== 'human', pts: 0, wins: 0, cd: 0, dash: 0, grip: 1.2, hit: null, touch: {}, iq: rnd(.55, .95), think: 0, aim: null, fly: null, chg: null, dcd: 0, dodge: 0, stum: 0, pow: 1 }); }
+      P.push({ mon, ring, v: new TH.Vector2(), in: [0, 0], alive: true, cpu: G.FZ_CPU(S0.pl[i]), pts: 0, wins: 0, cd: 0, dash: 0, grip: 1.2, hit: null, touch: {}, iq: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'g', rnd(.55, .95)), think: 0, aim: null, fly: null, chg: null, dcd: 0, dodge: 0, stum: 0, pow: 1 }); }
     const has = (p, a) => p.mon.userData.has && p.mon.userData.has(a);
     const startPos = (i) => { if (n === 2) return [0, i ? -1.05 : 1.05]; const a = i / n * Math.PI * 2 + Math.PI / 2; return [Math.cos(a) * 1.7, Math.sin(a) * 1.7]; };
     const reset = () => P.forEach((p, i) => { const [x, z] = startPos(i); p.mon.position.set(x, TOP, z); p.mon.rotation.set(0, Math.atan2(-x, -z), 0); p.v.set(0, 0); p.in = [0, 0]; p.alive = true; p.cd = 0; p.dash = 0; p.grip = 1.2; p.hit = null; p.touch = {}; p.fly = null; p.chg = null; p.dcd = 0; p.dodge = 0; p.stum = 0; p.pow = 1; p.aim = null; p.mon.visible = true; p.mon.userData.lean = 0; p.mon.rotation.x = 0; p.mon.rotation.z = 0; p.mon.position.y = TOP; if (p.glow) p.glow.visible = false; });

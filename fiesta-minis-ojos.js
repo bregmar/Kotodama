@@ -83,7 +83,7 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', noDress: true, d: 'Pide un des
     const P = []; const INK = G.FZ_DARUMA3D_INK.size, IR = G.FZ_DARUMA3D_INK.r, C0 = INK / 2;
     for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * SP, s = station(sc, x, i, TH, Mt, mesh); const mon = await C.makeMon(S0.pl[i].c, 1.25); mon.position.set(x + 1.75, 0, 1.75); mon.rotation.y = -.35; sc.add(mon);
       const br = fude(TH, Mt); sc.add(br); const ink = document.createElement('canvas'); ink.width = ink.height = INK; const ig = ink.getContext('2d');
-      P.push({ x, d: s.d, mon, br, ink, ig, cam: new TH.PerspectiveCamera(38, 1, .05, 200), cpu: S0.pl[i].kind !== 'human', pts: 0, pen: [C0 + IR * 1.5, C0 + IR * 1.2], down: false, bp: null }); }
+      P.push({ x, d: s.d, mon, br, ink, ig, cam: new TH.PerspectiveCamera(38, 1, .05, 200), cpu: G.FZ_CPU(S0.pl[i]), pts: 0, pen: [C0 + IR * 1.5, C0 + IR * 1.2], down: false, bp: null }); }
     // pantalla dividida: cada humano ve su daruma en su lado del iPad; arriba girado hacia él (como ¡Gooong!)
     const cols = n <= 2 ? 1 : 2, rows = n <= 1 ? 1 : 2, CELLS = n <= 2 ? [[1, 0], [0, 0]] : [[1, 0], [0, 1], [1, 1], [0, 0]], cell = [], used = [];
     S0.pl.forEach((q, i) => { if (q.kind === 'human') { const k = used.length; cell[i] = CELLS[k]; used.push(k); } });
@@ -121,7 +121,7 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', noDress: true, d: 'Pide un des
       const ax = nn.clone().multiplyScalar(.45).add(up.clone().multiplyScalar(.6)).add(ex.clone().normalize().multiplyScalar(.6)).normalize(); p.br.quaternion.setFromUnitVectors(up, ax); };
     const score = (p) => { const dd = p.ig.getImageData(0, 0, INK, INK).data; let inI = 0, inT = 0, out = 0; for (let y = 0; y < INK; y += 2) for (let x = 0; x < INK; x += 2) { const a = dd[(y * INK + x) * 4 + 3] > 60, r = Math.hypot(x + .5 - C0, y + .5 - C0); if (r <= IR) { inT++; if (a) inI++; } else if (r > IR + 6 && a) out++; } const fill = inI / inT, spill = out / inT; return { fill, spill, s: Math.max(0, Math.round(100 * fill - 160 * spill)) }; };
     // la compu pinta en espiral con algo de temblor
-    P.forEach(p => { if (!p.cpu) return; p.skill = rnd(.55, .9); p.ang = rnd(0, 6); p.rad = IR * rnd(.75, .9); p.prev = null; });
+    P.forEach(p => { if (!p.cpu) return; p.skill = G.FZ_K(p.cpu, 'g', rnd(.55, .9)); p.ang = rnd(0, 6); p.rad = IR * rnd(.75, .9); p.prev = null; });
     P.forEach(p => brushTo(p, 1)); const lines = grid; G._fzOjos = P; // para pruebas
     await C.countdown(); live = P.live = true; const ck = F.clock(D);
     await F.runLoop(st, (t, dt) => { ck.set(t);

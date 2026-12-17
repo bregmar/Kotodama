@@ -6,7 +6,7 @@ const rnd = (a, b) => a + Math.random() * (b - a), ri = (n) => Math.floor(Math.r
 const Mt = (c, o) => Z().M(c, o), mesh = (...a) => Z().mesh(...a);
 const col = (i) => parseInt(X().COLS[i].slice(1), 16);
 const act = (o, n, s) => o && o.userData && o.userData.act && o.userData.act(n, s);
-const cpu = (S0, i) => S0.pl[i].kind !== 'human';
+const cpu = (S0, i) => G.FZ_CPU(S0.pl[i]);
 const V3 = (x = 0, y = 0, z = 0) => new (T().Vector3)(x, y, z);
 const win = async (st, P, order, obj = (p) => p.mon) => { const C = X(), w = P[order[0]], o = obj(w); act(w.mon, 'dance', 3); st.confetti(o.getWorldPosition(V3()).add(V3(0, 2.5, 0)), 60); C.sfx.fan(); await sleep(1600); };
 // sprite con texto grande (flechas, números)
@@ -29,7 +29,7 @@ MINI.sensu = { n: 'Abanico Veloz', e: '🪭', d: 'Haz abanicos japoneses (sensu)
       const line = new TH.Group(); line.position.set(0, 3.1, -.3); g.add(line); // cuerda para colgar los abanicos
       line.add(mesh(new TH.CylinderGeometry(.01, .01, 2.6, 4), Mt(0xffffff), 0, 0, 0)).children; line.children[0].rotation.z = Math.PI / 2;
       const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(0, 0, -1.05); mon.rotation.y = Math.PI; g.add(mon);
-      P.push({ g, paper, arrow, line, mon, k: 0, fold: 0, pts: 0, stun: 0, cpu: cpu(S0, i), rate: rnd(2.3, 3.4), err: rnd(.06, .16), acc: 0 }); }
+      P.push({ g, paper, arrow, line, mon, k: 0, fold: 0, pts: 0, stun: 0, cpu: cpu(S0, i), rate: G.FZ_K(cpu(S0, i), 'f', rnd(2.3, 3.4)), err: G.FZ_K(cpu(S0, i), 'b', rnd(.06, .16)), acc: 0 }); }
     P.forEach(p => p.mon.rotation.y = 0);
     const cv = F.camFor(st, n, W, 3); st.look(V3(0, 1.2, G2 ? .4 : .2), G2 ? cv.d * .7 : cv.d, G2 ? cv.d * .8 : cv.h + 1.2); st.camP.copy(st.camT);
     const tg = F.tags(st, P.map(p => p.arrow), 'sm'); const prog = (p) => `🪭 ${p.pts} · ${'🟢'.repeat(p.fold)}${'⚪'.repeat(6 - p.fold)}`; P.forEach((p, i) => { p.arrow.userData.tagY = .95; tg.set(i, prog(p)); });
@@ -63,7 +63,7 @@ MINI.kendama = { n: 'Kendama Hop', e: '🪀', d: 'La bola de tu kendama se mece 
       const ball = mesh(new TH.SphereGeometry(.24, 18, 14), Mt(col(i), { roughness: .3 })); g.add(ball); const str = mesh(new TH.CylinderGeometry(.008, .008, 1, 4), Mt(0xffffff)); g.add(str);
       const mark = mesh(new TH.TorusGeometry(.3, .04, 6, 20), new TH.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: .6 }), 0, 0, 0); g.add(mark);
       const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(-.9, 0, .4); g.add(mon);
-      P.push({ g, ken, big, small, spike, ball, str, mark, mon, ph: rnd(0, 6), sp: rnd(2.6, 3.0), lv: 0, pts: 0, busy: 0, cpu: cpu(S0, i), skill: rnd(.6, .9) }); }
+      P.push({ g, ken, big, small, spike, ball, str, mark, mon, ph: rnd(0, 6), sp: rnd(2.6, 3.0), lv: 0, pts: 0, busy: 0, cpu: cpu(S0, i), skill: G.FZ_K(cpu(S0, i), 'g', rnd(.6, .9)) }); }
     const two = F.grid2(st, n); if (two) G.FZ_TERRACE(sc, G.FZ_TERRACE.back(P.map(p => p.g)), { yb: 2.2 }); const cv = F.camFor(st, n, W, 2.2); if (two) st.look(V3(0, 3, .6), cv.d, cv.h + 1.6); else st.look(V3(0, 1.9, 0), cv.d, cv.h - 1.2); st.camP.copy(st.camT);
     const tg = F.tags(st, P.map(p => p.ken), 'sm'); P.forEach((p, i) => { p.ken.userData.tagY = 1.6; tg.set(i, `${CUPS[0][0]} · ⭐0`); });
     const tgtX = (p) => p.lv === 0 ? -.45 : p.lv === 1 ? .45 : 0, pos = (p) => { const L = 1.25, a = Math.sin(p.ph) * .9; return [Math.sin(a) * L, 1.75 + 1.25 - Math.cos(a) * L]; }; // pivote sobre el ken
