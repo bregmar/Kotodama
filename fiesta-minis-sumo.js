@@ -8,6 +8,7 @@ const Mt = (c, o) => Z().M(c, o), mesh = (...a) => Z().mesh(...a);
 const S2 = () => { try { return X().AR().sfx2 || {}; } catch (e) { return {}; } };
 const R = 4.2; // radio del círculo (dentro de los tawara)
 const TOP = 1; // altura de la tarima
+const SLOW = .72; // ritmo de los combates (1 = como antes)
 // técnicas ganadoras (kimarite) que se anuncian, con explicación para niños
 const KIM = {
   oshidashi: ['押し出し', 'Oshidashi', 'empujó hasta sacarlo'],
@@ -174,8 +175,8 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '🤼', d: 'Combates 
       st.look(new TH.Vector3(0, TOP + .6, 0), 6.4, 4.4); camAt.set(0, TOP + .6, 0);
       ref.userData.fan && (ref.userData.fan.rotation.z = .9); await C.banner('<b class="big">Hakkeyoi…</b>', 900, 'cd'); C.sfx.go(); ref.userData.fan && (ref.userData.fan.rotation.z = -.6); A2.crowd && A2.crowd(1); hall.cheer(.5);
       C.banner('<b class="big">¡NOKOTTA!</b>', 700, 'cd'); live = true; boost = 1; const outs = []; let late = false;
-      await F.runLoop(st, (t, dt) => {
-        if (t > 8 && !late) { late = true; boost = 1.6; C.banner('🔥 ¡Últimos segundos: embestidas más fuertes!', 1100); }
+      await F.runLoop(st, (t, dt) => { dt *= SLOW; // Mario: un poco más lento para que los combates duren más
+        if (t > 13 && !late) { late = true; boost = 1.6; C.banner('🔥 ¡Últimos segundos: embestidas más fuertes!', 1100); }
         P.forEach((p, i) => { const pos = p.mon.position; const cd0 = p.cd; p.cd = Math.max(0, p.cd - dt); if (cd0 > 0 && p.cd <= 0) p.ready = t; p.dash = Math.max(0, p.dash - dt); if (!p.dash) p.pow = 1; p.dcd = Math.max(0, p.dcd - dt); p.dodge = Math.max(0, p.dodge - dt); p.stum = Math.max(0, p.stum - dt);
           if (p.chg) { p.chg.t += dt; if (p.chg.t > 1.6) { const c = p.chg; p.chg = null; push(i, 1, c.perf); } } const chk = p.chg ? Math.min(1, p.chg.t / .9) : 0;
           if (p.glow) { p.glow.visible = chk > .05; if (p.glow.visible) { p.glow.scale.setScalar(.8 + chk * .7 + (chk >= 1 ? Math.sin(t * 30) * .06 : 0)); p.glow.material.color.set(chk >= 1 ? 0xff5a3a : 0xffd45a); } }
@@ -219,7 +220,7 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '🤼', d: 'Combates 
               if (hard) { C.sfx.bump(); X().tone(140, 0, .1, 'square', .05, 90); shake = Math.max(shake, .12); A.mon.userData.hitK = B.mon.userData.hitK = 1; const mid = A.mon.position.clone().add(B.mon.position).multiplyScalar(.5).setY(TOP + 1); st.burst(mid, ['#ffffff', '#ffd45a', '#ff8a5a'], 12, { spd: 3.5, size: .35, g: 2 }); hall.cheer(.25); } }
             const push2 = (MIN - l) / 2; A.mon.position.x += nx * push2; A.mon.position.z += nz * push2; B.mon.position.x -= nx * push2; B.mon.position.z -= nz * push2; } }
         clock = t; camF(); tg.place();
-        const al = P.filter(p => p.alive); return (al.length <= 1 && P.every(p => !p.fly || p.fly.t > 1.1)) || t > 17; });
+        const al = P.filter(p => p.alive); return (al.length <= 1 && P.every(p => !p.fly || p.fly.t > 1.1)) || t > 26; });
       live = false; P.forEach(p => { p.in = [0, 0]; });
       const al = P.map((p, i) => i).filter(i => P[i].alive).sort((x, y) => P[x].mon.position.length() - P[y].mon.position.length()), order = al.concat(outs.slice().reverse());
       order.forEach((i, k) => { P[i].pts += n - 1 - k + (k === 0 ? 1 : 0); }); const w = order[0]; P[w].wins++;
