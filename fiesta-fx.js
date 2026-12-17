@@ -32,7 +32,7 @@ FX.vignette = (st, grade) => { const h = st.host; if (!h || h.querySelector('.fz
 
 // ---------- viento: pasto, hojas y banderas se mecen ----------
 const MATS = {};
-FX.wind = (mat, k = .06, key = 'w') => { tick({ upd: { push: () => {} }, _fxT: 1 }); mat.onBeforeCompile = (sh) => { sh.uniforms.uT = FX.T; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+FX.wind = (mat, k = .06, key = 'w') => { tick({ upd: { push: () => {} }, _fxT: 1 }); const PL = FX.PL = FX.PL || { value: new Float32Array([0, -99, 0, 0, 0, -99, 0, 0, 0, -99, 0, 0, 0, -99, 0, 0]) }; mat.onBeforeCompile = (sh) => { sh.uniforms.uT = FX.T; sh.uniforms.uPl = PL; sh.vertexShader = 'uniform float uT;\nuniform vec4 uPl[4];\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
     vec4 wpW = modelMatrix * vec4(position, 1.0);
     #ifdef USE_INSTANCING
       wpW = modelMatrix * instanceMatrix * vec4(position, 1.0);
@@ -40,7 +40,17 @@ FX.wind = (mat, k = .06, key = 'w') => { tick({ upd: { push: () => {} }, _fxT: 1
     float hW = max(0.0, position.y) * ${k.toFixed(3)};
     float gust = .6 + .4 * sin(uT * .7 + wpW.x * .05);
     transformed.x += sin(uT * 1.9 + wpW.x * .35 + wpW.z * .25) * hW * gust;
-    transformed.z += cos(uT * 1.5 + wpW.x * .22 - wpW.z * .31) * hW * .7 * gust;`); }; mat.customProgramCacheKey = () => 'wind' + key + k; return mat; };
+    transformed.z += cos(uT * 1.5 + wpW.x * .22 - wpW.z * .31) * hW * .7 * gust;
+    // los personajes que pasan doblan el pasto y los arbustos (solo la parte baja, cerca del suelo del personaje)
+    #ifdef USE_INSTANCING
+      mat3 mP = mat3(modelMatrix * instanceMatrix);
+    #else
+      mat3 mP = mat3(modelMatrix);
+    #endif
+    vec3 pW = vec3(0.0);
+    for (int i = 0; i < 4; i++) { vec4 P = uPl[i]; vec2 dv = wpW.xz - P.xz; float d = length(dv); float f = (1.0 - smoothstep(.2, 1.35, d)) * P.w * (1.0 - smoothstep(.5, 1.5, wpW.y - P.y)) * step(-0.5, wpW.y - P.y);
+      float hh = clamp((mP * vec3(0.0, max(0.0, position.y), 0.0)).y, 0.0, .9); pW.xz += dv / max(d, .05) * f * hh * .55; pW.y -= f * hh * .45; }
+    transformed += inverse(mP) * pW;`); }; mat.customProgramCacheKey = () => 'wind' + key + k; return mat; };
 // material compartido con colores por vértice (para árboles y piezas juntadas), opcionalmente con viento
 FX.vmat = (key, opt = {}, wind) => { const id = key + (wind || 0); if (MATS[id]) return MATS[id]; const m = new (T().MeshStandardMaterial)(Object.assign({ color: 0xffffff, vertexColors: true, roughness: .8 }, opt)); if (wind) FX.wind(m, wind, id); return MATS[id] = m; };
 FX.reset = () => { for (const k in MATS) delete MATS[k]; };
@@ -105,7 +115,7 @@ FX.birds = (st, n, cx, cz, R, y, col = 0x2a2a33) => { const TH = T(); const wm =
 FX.butterflies = (st, n, spot, cols = [0xffd23a, 0xff8ab0, 0xffffff, 0x7fd6ff, 0xff9a2a]) => { const TH = T();
   for (let k = 0; k < n; k++) { const p = spot(k); if (!p) continue; const c = pick(cols), m = M(c, { side: 2, emissive: c, emissiveIntensity: .15 }), b = new TH.Group();
     const wings = [-1, 1].map(sd => { const w = new TH.Group(); const q = new TH.Mesh(new TH.CircleGeometry(.13, 8), m); q.rotation.x = -Math.PI / 2; q.position.x = sd * .12; q.scale.set(1, 1.3, 1); w.add(q); b.add(w); return [w, sd]; });
-    st.s.add(b); const ph = rnd(0, 6.28); st.upd.push((t) => { const a = t * .4 + ph; b.position.set(p[0] + Math.sin(a * 1.3) * 1.8, p[1] + .7 + Math.abs(Math.sin(t * 2.2 + ph)) * .5, p[2] + Math.cos(a) * 1.4); b.rotation.y = a * 1.3; wings.forEach(([w, sd]) => { w.rotation.z = sd * (.2 + Math.abs(Math.sin(t * 14 + ph)) * 1.1); }); }); } };
+    st.s.add(b); const ph = rnd(0, 6.28); st.upd.push((t) => { const a = t * .4 + ph; b.position.set(p[0] + Math.sin(a * 1.3) * 1.8, p[1] + .7 + Math.abs(Math.sin(t * 2.2 + ph)) * .5, p[2] + Math.cos(a) * 1.4); b.rotation.y = a * 1.3; wings.forEach(([w, sd]) => { w.rotation.z = sd * (.2 + Math.abs(Math.sin(t * 14 + ph)) * (b.userData.scare ? 1.6 : 1.1)); }); if (b.userData.off) b.position.add(b.userData.off); }); (FX._bf = FX._bf || []).push(b); } };
 // libélulas sobre el agua
 FX.dragonflies = (st, n, cx, cz, r, y) => { const TH = T(); const wm = new TH.MeshBasicMaterial({ color: 0xcfefff, transparent: true, opacity: .55, side: 2 });
   for (let k = 0; k < n; k++) { const b = new TH.Group(); const body = new TH.Mesh(new TH.CylinderGeometry(.025, .02, .42, 5), M(pick([0x2f8fd8, 0xd84a2a, 0x3fae4a]), { metalness: .3 })); body.rotation.x = Math.PI / 2; b.add(body);
