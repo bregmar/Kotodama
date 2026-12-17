@@ -327,12 +327,15 @@
     const h = S.hist[S.hist.length - n]; S.hist.length -= n; S.keys.length -= n; S.st = E.fromFEN(h.fen); S.capList.length = h.caps; S.thinking = false;
     S.last = S.hist.length ? E.fromUci(E.fromFEN(S.hist[S.hist.length - 1].fen), S.hist[S.hist.length - 1].u) : null; S.g.sync(S.st); S.g.setCaps(S.capList); S.g.mark(S.last); S.status = E.status(S.st, S.keys); S.g.check(S.status.check ? E.kingSq(S.st.b, S.st.w) : -1);
     if (S.clk) { S.clk.pend = false; if (S.clk.run) S.clk.run = sideOf(S.st.w); } S.selected = -1; drawMoves(); drawClock(); prompt(); say('↩️ Jugada deshecha'); };
-  const leave = (quiet) => { if (!S) return; S.dead = true; clearInterval(S.tk); S.re && S.re.stop(); K.live.bar && K.live.bar(null); if (S.mode === 'live') { K.live.forget('ch'); if (!S.over && S.link) S.link.send({ t: 'end' }); } try { S.g.dispose(); } catch (e) { } try { S.link && S.link.close(); S.room && S.room.close(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const o = $('#chov'); if (o) o.remove(); if (!quiet) K._tab && K._tab('arena'); };
+  const leave = (quiet) => { if (!S) return; S.dead = true; clearInterval(S.tk); S.re && S.re.stop(); K.live.bar && K.live.bar(null); if (S.mode === 'live') { K.live.forget('ch'); clearInterval(S.sv); if (S.room) K.live.dropHost('ch'); if (!S.over && S.link) S.link.send({ t: 'end' }); } try { S.g.dispose(); } catch (e) { } try { S.link && S.link.close(); S.room && S.room.close(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const o = $('#chov'); if (o) o.remove(); if (!quiet) K._tab && K._tab('arena'); };
 
   const start = (cfg) => {
     const THREE = T3(); if (!THREE) return K.toast('No se pudo cargar el 3D');
     S = { cfg, P: cfg.P, mode: cfg.mode, white: Object.assign({}, cfg.white), black: Object.assign({}, cfg.black), me: cfg.me || null, link: cfg.link, room: cfg.room, code: cfg.code,
       st: E.fromFEN(cfg.fen), keys: [], hist: [], capList: [], selected: -1, over: null, busy: false, autoTurn: cfg.mode === 'local', top: false };
+    // anfitrión en vivo: guarda la partida cada 2 s por si cierra la app (al volver abre la misma sala)
+    if (cfg.mode === 'live' && cfg.room) { const me0 = S; S.sv = setInterval(() => { if (S !== me0 || S.dead) return clearInterval(me0.sv); if (S.over || S.mode !== 'live') { K.live.dropHost('ch'); return; }
+      K.live.saveHost('ch', { code: S.code, me: S.me, wire: S.cfg.wire, moves: S.hist.map(h => h.u), clk: S.clk && { t: S.clk.t.slice(), run: S.clk.run, pend: S.clk.pend, inc: S.clk.inc, paused: true } }); }, 2000); }
     S.view = cfg.mode === 'live' ? cfg.me : (S.white.kind === 'bot' && S.black.kind === 'human') ? 'b' : 'w';
     S.clk = cfg.clock ? { t: [cfg.clock[0] * 60000, cfg.clock[0] * 60000], inc: cfg.clock[1], run: null, pend: false, paused: false, last: performance.now() } : null;
     document.querySelectorAll('.ar-ov').forEach(o => o.remove()); document.body.classList.add('pz-on');
@@ -445,10 +448,16 @@
     $('#bk', ov).onclick = () => { ov.remove(); G.chessMenu(P); };
     $('#go', ov).onclick = () => { pref(P).clock = clock; ov.remove(); const W = me(K.state.profiles[wId]), B = me(K.state.profiles[bId]); if (wId === bId) B.name += ' (2)'; start({ mode: 'local', white: W, black: B, clock }); };
   };
+  // quien creó la sala cerró la app: abre la misma sala con la partida guardada y espera a su rival
+  const restoreHost = async (P, sv) => { if (!sv || !sv.wire) { K.live.dropHost('ch'); G.chessMenu(P); return; }
+    const room = await K.live.hostBack(sv.code, (p, m) => resumeRival(p, m), () => G.chessMenu(P)); if (!room) return;
+    K.live.remember('ch', room.code); start(Object.assign({ mode: 'live', me: sv.me, room, code: room.code, P, wire: sv.wire }, sv.wire)); if (!S) return;
+    syncTo(sv.moves, sv.clk); if (!S.link) { S.off = true; prompt(); waitBack(); } };
   const liveMenu = (P) => {
     const ov = ovl(`<div class="modal center pz-menu"><h3>📡 Ajedrez en vivo</h3><p class="muted">Una persona crea la sala y la otra entra con el código en su aparato.</p>
-      <button class="btn wide" id="mk">Crear sala</button><div class="row" style="margin-top:12px;justify-content:center"><input id="cd" maxlength="4" placeholder="CÓDIGO" value="${K.live.recent('ch')}" style="text-transform:uppercase;letter-spacing:.3em;text-align:center;width:150px;font-size:22px;padding:10px;border-radius:14px;border:2px solid var(--line)"><button class="btn blue" id="jn">Entrar</button></div>
+      ${K.live.backHTML('ch')}<button class="btn wide" id="mk">Crear sala</button><div class="row" style="margin-top:12px;justify-content:center"><input id="cd" maxlength="4" placeholder="CÓDIGO" value="${K.live.recent('ch')}" style="text-transform:uppercase;letter-spacing:.3em;text-align:center;width:150px;font-size:22px;padding:10px;border-radius:14px;border:2px solid var(--line)"><button class="btn blue" id="jn">Entrar</button></div>
       <p class="small muted" id="st"></p><button class="btn ghost" id="bk">← Volver</button></div>`);
+    K.live.wireBack(ov, 'ch', (sv) => { ov.remove(); restoreHost(P, sv); }, (c) => { $('#cd', ov).value = c; $('#jn', ov).click(); });
     $('#bk', ov).onclick = () => { ov.remove(); G.chessMenu(P); };
     $('#mk', ov).onclick = () => { ov.remove(); hostLobby(P); };
     $('#jn', ov).onclick = async () => { const code = $('#cd', ov).value.trim(); if (code.length < 4) return; $('#st', ov).textContent = 'Conectando…';
