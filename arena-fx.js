@@ -17,16 +17,22 @@ const DEFORM = `
   koff.y += sin(uT * 2.3 + uPh - 0.6) * 0.02 * uAmp * smoothstep(0.55, 1.0, khh) * uH;
   koff += uBend * kh2 * uH;
   koff.xz += vec2(sin(khh * 13.0 - uT * 32.0), cos(khh * 11.0 - uT * 29.0)) * uHit * 0.06 * uH * khh;
+  // poderes (arena-poderes.js): torsión, ondulación, inflarse y estirar la cabeza hacia delante
+  vec2 krt = kwp.xz + koff.xz - uC.xz; float kta = uTw * khh, kcs = cos(kta), ksn = sin(kta);
+  koff.xz += vec2(krt.x * kcs - krt.y * ksn, krt.x * ksn + krt.y * kcs) - krt;
+  koff += uSide * (sin(khh * 7.0 - uT * 18.0) * uWv * 0.09 * uH * khh);
+  koff.xz += krc * (uPf * kbm); koff.y += uPf * kbm * 0.12 * uH;
+  koff += uFwd * (uRe * smoothstep(0.45, 1.0, khh) * uH * 0.3);
   kwp.xyz += koff;
   transformed = (inverse(modelMatrix) * kwp).xyz;`;
 K.softBody = (root) => {
   const TH = T(); if (!TH || !root) return null;
-  const U = { uT: { value: 0 }, uBase: { value: 0 }, uH: { value: 1 }, uPh: { value: Math.random() * 6.28 }, uAmp: { value: 1 }, uHit: { value: 0 },
+  const U = { uT: { value: 0 }, uBase: { value: 0 }, uH: { value: 1 }, uPh: { value: Math.random() * 6.28 }, uAmp: { value: 1 }, uHit: { value: 0 }, uTw: { value: 0 }, uWv: { value: 0 }, uPf: { value: 0 }, uRe: { value: 0 },
     uSide: { value: new TH.Vector3(1, 0, 0) }, uFwd: { value: new TH.Vector3(0, 0, 1) }, uC: { value: new TH.Vector3() }, uBend: { value: new TH.Vector3() } };
   root.traverse(o => { if (!o.isMesh || !o.material) return; const mats = Array.isArray(o.material) ? o.material : [o.material];
     mats.forEach(mt => { mt.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, U);
-      sh.vertexShader = 'uniform float uT, uBase, uH, uPh, uAmp, uHit; uniform vec3 uSide, uFwd, uC, uBend;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + DEFORM); };
-      mt.customProgramCacheKey = () => 'kotoSoft1'; mt.needsUpdate = true; }); });
+      sh.vertexShader = 'uniform float uT, uBase, uH, uPh, uAmp, uHit, uTw, uWv, uPf, uRe; uniform vec3 uSide, uFwd, uC, uBend;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + DEFORM); };
+      mt.customProgramCacheKey = () => 'kotoSoft2'; mt.needsUpdate = true; }); });
   return U;
 };
 
@@ -43,6 +49,7 @@ if (SP) {
         U.uFwd.value.set(fx / l, 0, fz / l); U.uSide.value.set(-fz / l, 0, fx / l);
         m.hitK = (m.hitK || 0) * .92; U.uHit.value = m.hitK;
         U.uAmp.value = m.mood != null && m.mood < .3 ? 1.6 : 1;
+        U.uTw.value = m.tw || 0; U.uWv.value = m.wv || 0; U.uPf.value = m.pf || 0; U.uRe.value = m.re || 0;
         const L = m.lean || 0; U.uBend.value.set(-fx / l * L * .55, 0, -fz / l * L * .55); });
     }
     return _loop.call(this, now);
