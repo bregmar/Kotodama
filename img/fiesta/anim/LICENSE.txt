@@ -1,0 +1,2 @@
+img/fiesta/anim/ual.glb: Universal Animation Library (Standard) by Quaternius, CC0 1.0 Universal (dominio público). https://opengameart.org/content/universal-animation-library
+Solo esqueleto y animaciones; generado con tools/pack.py.
