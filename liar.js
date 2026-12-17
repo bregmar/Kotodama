@@ -165,7 +165,8 @@
   const dieIcon = (f) => `<i class="ld-f f${f}">${PIPS[f].map(([x, y]) => `<b style="left:${x * 100}%;top:${y * 100}%"></b>`).join('')}</i>`;
   const bidTxt = (b) => `${b.q} × ${dieIcon(b.f)}`;
   const act = (a) => { if (S.mode !== 'live') return push(a); if (S.host) { S.peers.forEach(p => p.send({ t: 'do', a })); push(a); } else S.link.send({ t: 'want', a }); };
-  const push = (a) => { S.q.push(a); run(); };
+  const hostSave = () => { if (S && S.host && S.mode === 'live') K.live.saveHost('ld', { code: S.code, st: S.st, q: S.q, theme: S.theme }); };
+  const push = (a) => { S.q.push(a); hostSave(); run(); };
   const run = async () => { if (S.busy) return; const me = S; S.busy = true; while (S === me && S.q.length && !S.dead) { const a = S.q.shift(); const evs = step(S.st, a); for (const e of evs) { if (S !== me) return; await animate(e, a); } } if (S !== me) return; S.busy = false; if (S && !S.dead) prompt(); };
   const animate = async (e, a) => {
     const st = S.st, g = S.g;
@@ -224,7 +225,7 @@
       const e = G.reward ? G.reward(P, i === w ? 'win' : 'lose') : 0; if (e) ess.push(`✨ ${esc(s.name)}: +${e} Esencia`); K.save(P.id); });
     const ov = document.createElement('div'); ov.className = 'ar-ov dark'; ov.innerHTML = `<div class="pz-win"><div class="pz-conf">${'🎲🎉⭐✨'.repeat(6).split(/(?=[\s\S])/u).filter(x => x.trim()).map((x, k) => `<i style="--d:${k * .07}s;--x:${(k * 37) % 100}%">${x}</i>`).join('')}</div><h2>🏆 ¡${esc(st.seats[w].name)} gana!</h2><p style="color:#ddd">Fue quien conservó sus dados hasta el final.</p>${ess.map(x => `<p style="color:#ffe9a8">${x}</p>`).join('')}<button class="btn" id="ok">Volver</button></div>`;
     document.body.appendChild(ov); $('#ok', ov).onclick = () => { ov.remove(); leave(); }; };
-  const leave = () => { if (!S) return; S.dead = true; clearTimeout(S.bt); S.re && S.re.stop(); if (S.mode === 'live') { K.live.forget('ld'); if (S.host) (S.peers || []).forEach(p => p.send({ t: 'end' })); else if (S.link) S.link.send({ t: 'quit' }); } try { S.g.dispose(); } catch (e) { } try { (S.peers || []).forEach(p => p.close()); S.link && S.link.close(); S.room && S.room.close(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const o = $('#ldov'); if (o) o.remove(); K._tab && K._tab('arena'); };
+  const leave = () => { if (!S) return; S.dead = true; clearTimeout(S.bt); S.re && S.re.stop(); if (S.mode === 'live') { K.live.forget('ld'); if (S.host) K.live.dropHost('ld'); if (S.host) (S.peers || []).forEach(p => p.send({ t: 'end' })); else if (S.link) S.link.send({ t: 'quit' }); } try { S.g.dispose(); } catch (e) { } try { (S.peers || []).forEach(p => p.close()); S.link && S.link.close(); S.room && S.room.close(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const o = $('#ldov'); if (o) o.remove(); K._tab && K._tab('arena'); };
   const rules = () => { const o = document.createElement('div'); o.className = 'ar-ov dark'; o.innerHTML = `<div class="modal"><h3>📜 Reglas de los dados mentirosos</h3><ol class="ld-rules">
       <li>Cada quien tiene 5 dados bajo su vaso. Solo tú ves los tuyos (toca «Ver mis dados»).</li>
       <li>Para empezar, todos tiran 5 dados como en póker, pueden cambiar los que quieran una vez y la mejor mano empieza.</li>
@@ -236,7 +237,7 @@
       <li>Quien pierde el dado empieza la siguiente ronda. Gana quien conserve dados al final.</li></ol><button class="btn wide" id="ok">Entendido</button></div>`; document.body.appendChild(o); $('#ok', o).onclick = () => o.remove(); };
   const open = (sess) => {
     if (!T3()) return K.toast('No se pudo cargar el 3D');
-    S = Object.assign({ q: [], busy: false, dead: false, mark: new Set(), peek: false }, sess); const st = S.st;
+    S = Object.assign({ q: [], busy: false, dead: false, mark: new Set(), peek: false }, sess); hostSave(); const st = S.st;
     document.querySelectorAll('.ar-ov').forEach(o => o.remove()); document.body.classList.add('pz-on');
     const ov = document.createElement('div'); ov.id = 'ldov'; ov.className = 'ld';
     ov.innerHTML = `<div class="pz-top"><button class="pz-x" id="ldx">✕</button><b>🎲 Dados mentirosos</b>${S.code ? `<span class="pz-code">Mesa ${esc(S.code)}</span>` : '<span></span>'}<button class="pz-x" id="ldr">📜</button><button class="pz-x" id="lds">${sfx.on ? '🔊' : '🔇'}</button></div>
@@ -289,9 +290,15 @@
       o2.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { n = +b.dataset.n; o2.querySelectorAll('[data-n]').forEach(x => x.classList.toggle('on', x === b)); });
       $('#bk', o2).onclick = () => { o2.remove(); G.liarMenu(P); }; $('#go', o2).onclick = () => { o2.remove(); const seats = [me(P), ...BOTN.slice(0, n).map(name => ({ name, kind: 'bot' }))]; open({ mode: 'cpu', me: 0, st: newGame(seats) }); }; };
     $('#liv', ov).onclick = () => { ov.remove(); liveMenu(P); }; };
+  // el anfitrión cerró la app: abre la misma mesa con la partida guardada; los demás vuelven solos
+  const restoreHost = async (P, sv) => { if (!sv || !sv.st || sv.st.ph === 'over') { K.live.dropHost('ld'); K.toast('Esa partida ya terminó'); G.liarMenu(P); return; }
+    const dev = K.live.dev(); K.live.awayAll(sv.st, dev);
+    const room = await K.live.hostBack(sv.code, (p, m) => resumeGuest(p, m), () => G.liarMenu(P)); if (!room) return;
+    K.live.remember('ld', room.code); open({ mode: 'live', host: true, me: 0, P, dev, peers: [], room, code: room.code, st: sv.st, theme: sv.theme }); (sv.q || []).forEach(a => push(a)); };
   const liveMenu = (P) => { const ov = ovl(`<div class="modal center pz-menu"><h3>📡 Dados mentirosos en vivo</h3><p class="muted">Una persona crea la mesa y los demás entran con el código.</p>
-      <button class="btn wide" id="mk">Crear mesa</button><div class="row" style="margin-top:12px;justify-content:center"><input id="cd" maxlength="4" placeholder="CÓDIGO" value="${K.live.recent('ld')}" style="text-transform:uppercase;letter-spacing:.3em;text-align:center;width:150px;font-size:22px;padding:10px;border-radius:14px;border:2px solid var(--line)"><button class="btn blue" id="jn">Entrar</button></div>
+      ${K.live.backHTML('ld')}<button class="btn wide" id="mk">Crear mesa</button><div class="row" style="margin-top:12px;justify-content:center"><input id="cd" maxlength="4" placeholder="CÓDIGO" value="${K.live.recent('ld')}" style="text-transform:uppercase;letter-spacing:.3em;text-align:center;width:150px;font-size:22px;padding:10px;border-radius:14px;border:2px solid var(--line)"><button class="btn blue" id="jn">Entrar</button></div>
       <p class="small muted" id="st"></p><button class="btn ghost" id="bk">← Volver</button></div>`);
+    K.live.wireBack(ov, 'ld', (sv) => { ov.remove(); restoreHost(P, sv); }, (c) => { $('#cd', ov).value = c; $('#jn', ov).click(); });
     $('#bk', ov).onclick = () => { ov.remove(); G.liarMenu(P); }; $('#mk', ov).onclick = () => { ov.remove(); hostLobby(P); };
     $('#jn', ov).onclick = async () => { const code = $('#cd', ov).value.trim(); if (code.length < 4) return; $('#st', ov).textContent = 'Conectando…'; try { const link = await K.live.enter(code); ov.remove(); guestLobby(P, link); } catch (e) { $('#st', ov).textContent = K.live.errText(e); } }; };
   const hostLobby = async (P) => { const dev = devId(), seats = [Object.assign(me(P), { dev })], peers = []; let room = null, started = false, bots = 0;
