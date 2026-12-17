@@ -26,17 +26,40 @@ const holdPads = (players, onInput, label = '¡MANTÉN!') => {
 const pop = (st, at, txt, color = '#fff') => { const C = X(), s = C.emojiSprite(' ', 1); const t = C.canvasTex(512, 160, (g) => { g.font = '900 96px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 16; g.strokeStyle = '#3b2a00'; g.strokeText(txt, 256, 84); g.fillStyle = color; g.fillText(txt, 256, 84); });
   s.material.map = t; s.scale.set(2.4, .75, 1); s.position.copy(at); st.s.add(s); const t0 = performance.now(); st.fx.push({ obj: s, upd: (now, dt) => { const k = (now - t0) / 1100; s.position.y += dt * 1.2; s.material.opacity = k < .7 ? 1 : 1 - (k - .7) / .3; return k < 1; } }); };
 // suelo de piedra de templo, fondo con salón y faroles de piedra
-const templeBack = (sc, z0 = -7) => { const TH = T(), PT = G.FZ_PARTS; const h = PT.hall(10, 4); h.position.set(0, 0, z0 - 4); sc.add(h);
+const templeBack = (sc, z0 = -7, o = {}) => { const TH = T(), PT = G.FZ_PARTS; const h = PT.hall(10, 4); h.position.set(0, 0, z0 - 4); sc.add(h); if (o.pais) { for (const x of [-7, 7]) { const l = PT.lanternStone(1.2); l.position.set(x, 0, z0 + 1); sc.add(l); } return; }
   for (const x of [-7, 7]) { const l = PT.lanternStone(1.2); l.position.set(x, 0, z0 + 1); sc.add(l); }
   for (let k = 0; k < 6; k++) { const t = PT.tree(k % 2 === 0, rnd(1.2, 1.6)); t.position.set((k < 3 ? -1 : 1) * (10 + (k % 3) * 2.5), 0, z0 - rnd(0, 3)); sc.add(t); }
   for (let k = 0; k < 6; k++) { const m = mesh(new TH.ConeGeometry(rnd(7, 11), rnd(6, 10), 8), Mt([0x4caf50, 0x66bb6a, 0x2e7d32][k % 3], { flatShading: true })); m.position.set(-26 + k * 10, 2, z0 - 22 - rnd(0, 6)); sc.add(m); } };
 const stoneFloor = (sc) => { const C = X(), TH = T(); const tx = C.canvasTex(256, 256, (g) => { g.fillStyle = '#cfc8b8'; g.fillRect(0, 0, 256, 256); g.strokeStyle = '#a79f8f'; g.lineWidth = 4; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) g.strokeRect(x * 64 + (y % 2) * 32, y * 64, 64, 64); });
   tx.wrapS = tx.wrapT = TH.RepeatWrapping; tx.repeat.set(12, 12); const f = mesh(new TH.PlaneGeometry(80, 80), new TH.MeshStandardMaterial({ map: tx, roughness: .95 })); f.rotation.x = -Math.PI / 2; sc.add(f); return f; };
 
+// ---------- paisajes deslumbrantes (G.FZ_PAIS, fiesta-paisaje.js) ----------
+// Farol de Humo: anochecer de festival, cielo violeta y naranja, faroles encendidos, luciérnagas y brasas del incienso
+const paisFarol = (st, sc, w) => { const PA = G.FZ_PAIS; if (!PA || !PA.on()) return null; const FX2 = G.FZ_FX2;
+  const V = PA.dress(st, sc, 'ocaso', { fuji: [-10, 34, 22], rh: .6, parts: [['luciernagas', { n: 70, box: [40, 6, 26], at: [0, .5, -8] }], ['brasas', { n: 40, box: [6, 6, 4], at: [0, 2, -4] }]], clouds: 8, fogN: 50, fogF: 200 });
+  PA.hideFloors(sc); V.ground('musgo', 0x4a5a3a, 300, 80); V.patch('losas', 0xcfc8b8, w + 12, 18, 0, -1, 5); V.belt({ kinds: ['sakura', 'momiji', 'pino'], n: 12, z0: -14, z1: -9, s0: 5, s1: 7, skip: (x) => Math.abs(x) < 7 });
+  V.belt({ kinds: ['cedro', 'cedro', 'sakura', 'pino'], n: 22, z0: -40, z1: -22, s0: 7, s1: 11, wide: 1.2, skip: (x) => Math.abs(x) < 8 });
+  if (FX2) { V.add(FX2.pagoda(5), -15, 0, -26, 1.3, .4); V.add(FX2.gate({ w: 5 }), 14, 0, -22, 1.1, -.3); }
+  V.lampLine(-w / 2 - 3, -1.5, 4.4, -8, 4); V.lampLine(1.5, w / 2 + 3, 4.4, -8, 4); V.lamps([[-7, 1.55, -6], [7, 1.55, -6]], { glowOnly: 1, r: .3, glow: 0xffc070 });
+  V.flock({ n: 5, r: 160, h: 30 }); return V; };
+// Agua, Mano, ¡Boca!: mañana luminosa, montañas nevadas y Fuji, bambú y sakura, pétalos
+const paisCuch = (st, sc) => { const PA = G.FZ_PAIS; if (!PA || !PA.on()) return null;
+  const V = PA.dress(st, sc, 'manana', { fuji: [14, 34, 22], rh: .65, parts: [['petalos', { n: 150, box: [40, 12, 30], at: [0, 0, -6] }]], clouds: 9 });
+  V.belt({ kinds: ['bambu', 'bambu', 'cedro'], n: 16, z0: -44, z1: -30, s0: 8, s1: 11, wide: 1.2, skip: (x) => Math.abs(x) < 9 });
+  V.belt({ kinds: ['sakura', 'sakura', 'pino'], n: 10, z0: -26, z1: -16, s0: 5, s1: 7, skip: (x) => Math.abs(x) < 6 });
+  V.lake(30, 10, 0, .03, -36, { edge: .3 }); V.flock({ n: 7, r: 160, h: 38 }); return V; };
+// ¡Gran Suerte!: mañana de Año Nuevo, cielo limpio, montañas con nieve, ciruelos (ume) y pinos, grullas
+const paisOmikuji = (st, sc) => { const PA = G.FZ_PAIS; if (!PA || !PA.on()) return null; const FX2 = G.FZ_FX2;
+  const V = PA.dress(st, sc, 'dia', { fuji: [-8, 34, 22], rh: .65, tune: { snow: .45, sun: [-30, 28] }, parts: [['petalos', { n: 90, box: [34, 10, 24], at: [0, 0, -4] }]], clouds: 7 });
+  PA.hideFloors(sc); V.ground('musgo', 0x6a8a4a, 300, 80); V.patch('losas', 0xd2cbbb, 26, 20, 0, -1, 5); V.belt({ kinds: ['sakura', 'pino', 'sakura'], n: 12, z0: -16, z1: -11, s0: 5, s1: 7, skip: (x) => Math.abs(x) < 8 });
+  V.belt({ kinds: ['cedro', 'pino', 'cedro'], n: 20, z0: -44, z1: -26, s0: 7, s1: 11, wide: 1.2, skip: (x) => Math.abs(x) < 9 });
+  if (FX2) { V.add(FX2.pagoda(5), 16, 0, -28, 1.3, -.4); }
+  V.flock({ n: 9, r: 150, h: 36 }); V.flock({ n: 5, r: 170, h: 48, a: .5 }); return V; };
+
 // ===================== 1) Incienso: llena tu humo justo hasta la línea =====================
-MINI.farolhumo = { n: 'Farol de Humo', e: '🪔', d: 'Frente al templo, el humo del incienso trae buena suerte. Mantén apretado para llenar tu farol de humo y suelta para que quede justo en la línea dorada. ¡El humo sigue subiendo un poquito después de soltar! Si te pasas… ¡cof, cof! Son 3 turnos.', how: () => '✋ Mantén y suelta',
+MINI.farolhumo = { noDress: true, n: 'Farol de Humo', e: '🪔', d: 'Frente al templo, el humo del incienso trae buena suerte. Mantén apretado para llenar tu farol de humo y suelta para que quede justo en la línea dorada. ¡El humo sigue subiendo un poquito después de soltar! Si te pasas… ¡cof, cof! Son 3 turnos.', how: () => '✋ Mantén y suelta',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#ffcf9a', '#ffe8cc', '#fff7ea'); st.setScene(sc); const n = S0.pl.length, W = 3.6;
-    stoneFloor(sc); templeBack(sc);
+    stoneFloor(sc); const PV = paisFarol(st, sc, n * W); templeBack(sc, -7, { pais: !!PV });
     // gran incensario (jōkōro) al centro, atrás
     const jo = new TH.Group(); jo.position.set(0, 0, -4); sc.add(jo); const bronze = Mt(0x5a4a32, { metalness: .6, roughness: .45 });
     jo.add(mesh(new TH.CylinderGeometry(1.4, 1.1, 1.1, 24), bronze, 0, 1.25, 0)); for (let k = 0; k < 3; k++) { const a = k * 2.09; jo.add(mesh(new TH.CylinderGeometry(.12, .15, .8, 8), bronze, Math.cos(a) * .9, .4, Math.sin(a) * .9)); }
@@ -82,22 +105,22 @@ MINI.farolhumo = { n: 'Farol de Humo', e: '🪔', d: 'Frente al templo, el humo 
     const order = F.rankBy(n, i => P[i].pts + P[i].lvl * .001); const w = P[order[0]]; act(w.mon, 'dance', 3); st.confetti(w.g.position.clone().setY(3), 60); C.sfx.fan(); await sleep(1600); tg.rm(); return order; } };
 
 // fondo vivo y saturado para la fuente: salón rojo, pagoda, cerezos, arces, hortensias, torii y el Fuji
-const temizuBack = (sc) => { const TH = T(), FX2 = G.FZ_FX2, PT = G.FZ_PARTS, pick = (a) => a[ri(a.length)];
+const temizuBack = (sc, pais) => { const TH = T(), FX2 = G.FZ_FX2, PT = G.FZ_PARTS, pick = (a) => a[ri(a.length)];
   const C = X(), tx = C.canvasTex(256, 256, (g) => { g.fillStyle = '#e8dcc2'; g.fillRect(0, 0, 256, 256); for (let k = 0; k < 900; k++) { g.fillStyle = pick(['#d9c9a6', '#f4ead3', '#cdbb95', '#efe2c4']); g.fillRect(Math.random() * 256, Math.random() * 256, 3, 3); }
     g.strokeStyle = '#c9b58c'; g.lineWidth = 3; for (let y = 0; y < 256; y += 32) { g.beginPath(); for (let x = 0; x <= 256; x += 16) g.lineTo(x, y + 16 + Math.sin(x / 20) * 5); g.stroke(); } }); // grava rastrillada
   tx.wrapS = tx.wrapT = TH.RepeatWrapping; tx.repeat.set(14, 14); const f = mesh(new TH.PlaneGeometry(90, 90), new TH.MeshStandardMaterial({ map: tx, roughness: .95 })); f.rotation.x = -Math.PI / 2; sc.add(f);
-  const moss = mesh(new TH.PlaneGeometry(90, 30), Mt(0x5cc23c, { roughness: 1 })); moss.rotation.x = -Math.PI / 2; moss.position.set(0, .01, -26); sc.add(moss);
+  const moss = mesh(new TH.PlaneGeometry(90, 30), Mt(pais ? 0x5f8a3e : 0x5cc23c, { roughness: 1 })); moss.rotation.x = -Math.PI / 2; moss.position.set(0, .01, -26); sc.add(moss);
   const path = mesh(new TH.PlaneGeometry(4, 20), Mt(0xbfb2a0, { roughness: 1 })); path.rotation.x = -Math.PI / 2; path.position.set(0, .02, -18); sc.add(path);
   if (FX2 && FX2.hall) { const h = FX2.hall({ w: 7, d: 4.4, h: 2, ph: .9, post: 0xe0261e, roof: 0x2c3e66, bracket: 0x1fa37a, shachi: true }); h.position.set(0, 0, -21); h.scale.setScalar(1.25); sc.add(h);
     const pg = FX2.pagoda(5, { body: 0xe0261e, roof: 0x2c3e66 }); pg.position.set(-15, 0, -24); sc.add(pg);
-    const fj = FX2.fuji(48, 26); fj.position.set(14, -1, -105); sc.add(fj);
+    if (!pais) { const fj = FX2.fuji(48, 26); fj.position.set(14, -1, -105); sc.add(fj); }
     for (const [x, z] of [[-9, -12], [10, -13], [-20, -16], [21, -17], [-5, -27], [6, -28]]) { const t = Math.abs(x) > 15 || z < -20 ? FX2.maple() : FX2.sakura(); t.position.set(x, 0, z); t.scale.setScalar(rnd(1.3, 1.7)); sc.add(t); }
     for (let k = 0; k < 14; k++) { const s = k % 2 ? -1 : 1, b = FX2.bush(pick([0x2f9a3a, 0x3aa84a]), pick([0x6a5cff, 0x4f8bff, 0xc45cff, 0xff6fb5])); b.position.set(s * rnd(7, 17), 0, rnd(-15, -9)); b.scale.setScalar(rnd(1, 1.5)); sc.add(b); }
     for (const x of [-4.5, 4.5]) { const c = FX2.chochin(.55); c.position.set(x, 3.4, -15); sc.add(c); }
   } else { const h = PT.hall(10, 4); h.position.set(0, 0, -20); sc.add(h); }
   const tor = PT.torii(2.2, 0xff3b2e); tor.position.set(0, 0, -15.5); sc.add(tor);
   for (const x of [-7.5, 7.5]) { const l = PT.lanternStone(1.4); l.position.set(x, 0, -10); sc.add(l); }
-  for (let k = 0; k < 7; k++) { const m = mesh(new TH.ConeGeometry(rnd(9, 13), rnd(7, 11), 9), Mt([0x2fb35a, 0x46c46a, 0x1f9a4a][k % 3], { flatShading: true })); m.position.set(-36 + k * 12, 2.5, -45 - rnd(0, 8)); sc.add(m); }
+  if (!pais) for (let k = 0; k < 7; k++) { const m = mesh(new TH.ConeGeometry(rnd(9, 13), rnd(7, 11), 9), Mt([0x2fb35a, 0x46c46a, 0x1f9a4a][k % 3], { flatShading: true })); m.position.set(-36 + k * 12, 2.5, -45 - rnd(0, 8)); sc.add(m); }
   sc.add(new TH.HemisphereLight(0xbfe8ff, 0x9ad07a, .35)); };
 // ===================== 2) Temizu: cucharón, mano izquierda, mano derecha, boca =====================
 const STEPS5 = [['💧', 'Agua'], ['✋', 'Izq.'], ['✋', 'Der.'], ['👄', 'Boca']];
@@ -150,9 +173,9 @@ const temizuFont = (g, OX, i) => { const TH = T(), nz = (x, y, z) => Math.sin(x 
   // cucharones dorados descansando en el borde
   [[-1.05, .15, .5], [1.2, .2, -.5]].forEach(([x, z, ry]) => { const l = new TH.Group(); l.position.set(OX + x, .82, -.3 + z); l.rotation.y = ry; g.add(l); l.add(mesh(new TH.CylinderGeometry(.09, .08, .11, 16), Mt(0xf2c23a, { metalness: .7, roughness: .2, emissive: 0x5a3a00 }), 0, 0, 0)); l.add(mesh(new TH.CircleGeometry(.075, 16), Mt(0x6a4a10), 0, .056, 0)); const hh = mesh(new TH.CylinderGeometry(.02, .02, .8, 6), Mt(0xe8cf98), 0, .02, .42); hh.rotation.x = 1.45; l.add(hh); });
   return (t) => { rip.forEach(r => { const u = (t * .9 + r.userData.o) % 1; r.scale.setScalar(1 + u * 3.5); r.material.opacity = .6 * (1 - u); }); jet.scale.x = jet.scale.z = 1 + Math.sin(t * 20) * .12; }; };
-MINI.cucharon = { n: 'Agua, Mano, ¡Boca!', e: '🎐', d: 'En la fuente del templo te purificas en orden: 💧 agua, ✋ mano izquierda, ✋ mano derecha y 👄 boca. El cucharón pasea sobre los letreros: toca cuando esté sobre el que brilla. ¡Ojo! Los letreros cambian de lugar y el cucharón cambia de velocidad y de dirección. Si te equivocas, ¡splash! Gana quien complete más purificaciones en 30 segundos.', how: () => '👆 Toca cuando el cucharón esté sobre lo que brilla',
+MINI.cucharon = { noDress: true, n: 'Agua, Mano, ¡Boca!', e: '🎐', d: 'En la fuente del templo te purificas en orden: 💧 agua, ✋ mano izquierda, ✋ mano derecha y 👄 boca. El cucharón pasea sobre los letreros: toca cuando esté sobre el que brilla. ¡Ojo! Los letreros cambian de lugar y el cucharón cambia de velocidad y de dirección. Si te equivocas, ¡splash! Gana quien complete más purificaciones en 30 segundos.', how: () => '👆 Toca cuando el cucharón esté sobre lo que brilla',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#2aa8ff', '#9be4ff', '#fff3c4'); st.setScene(sc); const n = S0.pl.length, D = 30;
-    temizuBack(sc);
+    const PV = paisCuch(st, sc); temizuBack(sc, !!PV);
     const two = F.grid2(st, n), W = 4.8, SP = [-.95, -.05, .85, 1.75], R0 = 2.1, PY = 1.5, XL = -1.2, XR = 2.1, OX = .4; // 4 lugares de letrero
     // en vertical: dos filas y la de atrás va sobre una terraza de piedra para que nadie tape a nadie
     const at = (i) => two ? [((i % 2) - .5) * W, i < 2 ? 2.4 : 0, i < 2 ? -2.6 : 1.6] : [(i - (n - 1) / 2) * W, 0, 0];
@@ -166,7 +189,7 @@ MINI.cucharon = { n: 'Agua, Mano, ¡Boca!', e: '🎐', d: 'En la fuente del temp
       lad.add(mesh(new TH.SphereGeometry(.08, 8, 6), new TH.MeshBasicMaterial({ color: col(i) }), 0, .16, 0)); const arrow = mesh(new TH.ConeGeometry(.09, .2, 8), new TH.MeshBasicMaterial({ color: col(i) }), 0, -.26, 0); arrow.rotation.x = Math.PI; lad.add(arrow);
       const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(-1.85, 0, .3); mon.rotation.y = .35; g.add(mon); // al lado de la pila, de frente: no tapa nada
       P.push({ g, st4, lad, mon, fx, step: 0, slot: [0, 1, 2, 3], x: SP[0], dir: 1, spd: 1.5, wob: 0, ev: 0, stun: 0, dip: 0, pts: 0, cpu: cpu(S0, i), skill: G.FZ_K(cpu(S0, i), 'g', rnd(.78, .92)), cool: 0 }); }
-    const cv = F.camFor(st, two ? 2 : n, W, 2.6); const CAM = G._cuchCam || (two ? [.15, 1.8, -1.0, 9.3, 7.6] : [.15, 2.3, -.6, 1.08, .55]); if (two) { const k = Math.max(1, Math.min(1.8, .68 / ((st.cam && st.cam.aspect) || .75))); st.look(new TH.Vector3(CAM[0], CAM[1], CAM[2]), CAM[3] * k, CAM[4] * k); } // en celular vertical (más angosto) se aleja lo necesario para ver completos a los de las orillas else st.look(new TH.Vector3(CAM[0], CAM[1], CAM[2]), cv.d * CAM[3], cv.h * CAM[4]); st.camP.copy(st.camT);
+    const cv = F.camFor(st, two ? 2 : n, W, 2.6); const CAM = G._cuchCam || (two ? [.15, 1.8, -1.0, 9.3, 7.6] : [.15, 2.3, -.6, 1.08, .55]); if (two) { const k = Math.max(1, Math.min(1.8, .68 / ((st.cam && st.cam.aspect) || .75))); st.look(new TH.Vector3(CAM[0], CAM[1], CAM[2]), CAM[3] * k, CAM[4] * k); } /* en celular vertical (más angosto) se aleja lo necesario para ver completos a los de las orillas */ else st.look(new TH.Vector3(CAM[0], CAM[1], CAM[2]), cv.d * CAM[3], cv.h * CAM[4]); st.camP.copy(st.camT);
     const tg = F.tags(st, P.map(p => p.mon), 'sm'); P.forEach((p, i) => tg.set(i, '✨ 0'));
     // revuelve los letreros (cuidando que el que sigue no quede justo bajo el cucharón)
     // el azar es EL MISMO para todos (una semilla por partida): el cucharón sigue el mismo camino en todas las fuentes
@@ -293,9 +316,9 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', d: 'Pide un deseo y pinta con 
     box.remove(); return order; } };
 
 // ===================== 5) Omikuji: atrapa la gran suerte =====================
-MINI.omikuji = { n: '¡Gran Suerte!', e: '🎋', d: 'Por las puertas del templo salen papelitos de la fortuna (omikuji). Si sale 大吉, ¡la gran suerte!, tócalo rápido para atraparlo: el más rápido gana 2 puntos y los demás que atinen, 1. Pero si sale 凶, mala suerte, ¡no lo toques! Eso resta.', how: () => '👆 Toca solo el 大吉',
+MINI.omikuji = { noDress: true, n: '¡Gran Suerte!', e: '🎋', d: 'Por las puertas del templo salen papelitos de la fortuna (omikuji). Si sale 大吉, ¡la gran suerte!, tócalo rápido para atraparlo: el más rápido gana 2 puntos y los demás que atinen, 1. Pero si sale 凶, mala suerte, ¡no lo toques! Eso resta.', how: () => '👆 Toca solo el 大吉',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#9ad0ff', '#d6eeff', '#fff4e0'); st.setScene(sc); const n = S0.pl.length;
-    stoneFloor(sc); templeBack(sc, -10);
+    stoneFloor(sc); const PV = paisOmikuji(st, sc); templeBack(sc, -10, { pais: !!PV });
     // fachada con 3 puertas corredizas
     const front = new TH.Group(); front.position.set(0, 0, -4.5); sc.add(front); front.add(mesh(new TH.BoxGeometry(11, 4.2, .4), Mt(0x8a2b1f), 0, 2.1, -.3)); front.add(mesh(new TH.BoxGeometry(12, .5, 1.6), Mt(0x2e3a3a), 0, 4.4, 0));
     const doors = [-3.4, 0, 3.4].map(x => { const fr = mesh(new TH.BoxGeometry(2.6, 3, .1), Mt(0x3b2a20), x, 1.6, -.05); front.add(fr); const L = mesh(new TH.BoxGeometry(1.25, 2.8, .12), Mt(0xf4ead2), x - .63, 1.6, .05), R = mesh(new TH.BoxGeometry(1.25, 2.8, .12), Mt(0xf4ead2), x + .63, 1.6, .05); front.add(L); front.add(R);
