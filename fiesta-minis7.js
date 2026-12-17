@@ -176,7 +176,13 @@ MINI.taru = { n: 'Salta los Barriles', e: '🛢️', d: 'En la colina del festiv
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#8fd0ff', '#d8f0ff', '#fff6e2'); st.setScene(sc); const n = S0.pl.length, D = 25, LW = 2.2, SLOPE = .22;
     F.floor(sc, 0x7cc25a, 160); const hill = mesh(new TH.BoxGeometry(n * LW + 3, .3, 60), Mt(0x9a7a4a), 0, 0, -28); hill.rotation.x = SLOPE; hill.position.y = Math.sin(SLOPE) * 28 - .1; sc.add(hill);
     const tower = G.FZ_PARTS.pagoda ? G.FZ_PARTS.pagoda(3) : null; if (tower) { tower.position.set(0, Math.sin(SLOPE) * 56, -58); sc.add(tower); }
-    for (let k = 0; k < 10; k++) { const l = X().emojiSprite('🏮', .8); l.position.set((k % 2 ? 1 : -1) * (n * LW / 2 + 1.2), Math.sin(SLOPE) * (k * 5) + 1.6, -k * 5); sc.add(l); }
+    // colina: camino de tierra con bordes de piedra y farolitos de papel en postes (3D, sin emojis)
+    const DR = G.FZ_DRESS, HW = n * LW + 3, slope = (o, x, w, y0) => { o.rotation.x = SLOPE; o.position.set(x, Math.sin(SLOPE) * 28 + y0, -28); sc.add(o); return o; };
+    if (DR) { const m1 = DR.floorMat(0x9a7a4a, 7); if (m1) { m1.map.repeat.set(HW / 5, 60 / 5); hill.material = m1; }
+      [-1, 1].forEach(sd => { const rim = slope(mesh(new TH.BoxGeometry(.45, .42, 60), Mt(0x9c978c, { roughness: .9 })), sd * (HW / 2 + .1), .45, .02); rim.castShadow = true; }); }
+    const FX2 = G.FZ_FX2; for (let k = 0; k < 10; k++) { const x = (k % 2 ? 1 : -1) * (n * LW / 2 + 1.2), y = Math.sin(SLOPE) * (k * 5), z = -k * 5;
+      if (FX2) { const pole = mesh(new TH.CylinderGeometry(.06, .07, 2.2, 6), Mt(0x5a3d2a), x, y + 1.1, z); sc.add(pole); const arm = mesh(new TH.BoxGeometry(.6, .06, .06), Mt(0x5a3d2a), x - Math.sign(x) * .25, y + 2.1, z); sc.add(arm); const l = FX2.chochin(.28); l.position.set(x - Math.sign(x) * .5, y + 1.75, z); sc.add(l); const sw = rnd(0, 6); st.upd.push((t) => { l.rotation.z = Math.sin(t * 2 + sw) * .12; }); }
+      else { const l = X().emojiSprite('🏮', .8); l.position.set(x, y + 1.6, z); sc.add(l); } }
     const yOn = (z) => z < 0 ? Math.sin(SLOPE) * -z : 0; // altura de la colina
     const P = []; for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * LW; const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(x, 0, 1.2); sc.add(mon); 
       P.push({ mon, x, y: 0, vy: 0, hp: 3, hit: 0, lastHit: 0, cpu: cpu(S0, i), skill: rnd(.7, .93) }); }
