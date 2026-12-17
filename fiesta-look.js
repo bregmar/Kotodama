@@ -1,11 +1,11 @@
-// Kotodama: «Gráficas consola» (piloto, pedido de Mario 2026-12-17). Solo en el tablero de la Fiesta.
+// Kotodama: «Gráficas consola» (piloto, pedido de Mario 2026-12-17). En el tablero y en los minijuegos de la Fiesta (personajes con luz de contorno en todos; sombra de contacto y «vida» solo en las fichas del tablero).
 // G.FZ_LOOK: posproceso (brillo/bloom suave, color más vivo y cálido, viñeta), luz de contorno en los personajes,
 // sombra de contacto bajo cada uno, sombras del sol más nítidas cerca de la cámara y un poco de «vida» procedural
 // (se inclinan al moverse, respiran quietos y se aplastan al caer). Botón ✨ en la barra de arriba para comparar.
 // Si el aparato no aguanta (menos de ~35 cuadros por segundo), el posproceso se apaga solo y queda lo demás.
 (function () {
 const G = K.games = K.games || {}; const T = () => window.THREE;
-const L = G.FZ_LOOK = { on: localStorage.kFzLook !== '0', rim: { value: 0 } };
+const L = G.FZ_LOOK = { on: localStorage.kFzLook !== '0', rim: { value: 0 } }; // ✨ en tablero y minijuegos
 L.set = (on) => { L.on = !!on; localStorage.kFzLook = on ? '1' : '0'; };
 const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 // filtro de brillo: solo lo que pasa de cierto nivel alimenta el bloom
@@ -36,12 +36,13 @@ const post = (r) => { const TH = T(); if (!TH.WebGLRenderTarget || !TH.ShaderMat
   return P; };
 
 // ---------- personajes: luz de contorno (rim) cálida, como figuras de juguete ----------
-L.dress = (obj) => { if (!obj || obj.userData.lookDressed) return; obj.userData.lookDressed = 1; const TH = T();
+L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.userData.lookDressed) {
   obj.traverse(o => { if (!o.isMesh || !o.material || o.material.userData.rim) return; const m = o.material; m.userData.rim = 1;
     m.onBeforeCompile = (sh) => { sh.uniforms.uRim = L.rim;
       sh.fragmentShader = 'uniform float uRim;\n' + sh.fragmentShader.replace('#include <opaque_fragment>',
         'float rimF = pow(1.0 - saturate(dot(normal, geometryViewDir)), 2.6);\n outgoingLight += uRim * rimF * vec3(1.0, .93, .8) * (.35 + .65 * diffuseColor.rgb) * .9;\n outgoingLight += uRim * diffuseColor.rgb * .10;\n#include <opaque_fragment>'); };
-    m.customProgramCacheKey = () => 'fzrim'; m.needsUpdate = true; });
+    m.customProgramCacheKey = () => 'fzrim'; m.needsUpdate = true; }); obj.userData.lookDressed = 1; }
+  if (!blob || obj.userData.blob) return;
   // sombra de contacto suave (oscurece el piso justo debajo, como oclusión ambiental)
   const bl = new TH.Mesh(new TH.PlaneGeometry(1.7, 1.7), new TH.MeshBasicMaterial({ map: L.blob || (L.blob = blobTex()), transparent: true, depthWrite: false, toneMapped: false }));
   bl.rotation.x = -Math.PI / 2; bl.position.y = .035; bl.renderOrder = -1; bl.userData.lookBlob = 1; obj.add(bl); obj.userData.blob = bl; };
@@ -70,9 +71,9 @@ const juice = (o, dt, t, on) => { const U = o.userData, pv = o.children.find(c =
 // activo = interruptor encendido y la escena actual es el tablero (marcada con userData.look)
 L.attach = (st) => { if (st.lk) return st.lk; const TH = T(); let P = null, bad = 0, fps = [], warm = 0; const t0 = performance.now();
   const A = st.lk = { failed: false,
-    active: () => L.on && st.s && st.s.userData.look && !st.render2,
-    frame: (dt, t) => { const on = A.active(); L.rim.value += ((on ? 1 : 0) - L.rim.value) * Math.min(1, dt * 6);
-      (A.objs || []).forEach(o => { if (o.userData.blob) o.userData.blob.visible = on; if (o.parent) juice(o, dt, t, on); });
+    active: () => L.on && st.s && !st.render2, // tablero y minijuegos (pedido de Mario); la pantalla dividida queda sin posproceso
+    frame: (dt, t) => { const on = A.active(); L.rim.value += ((L.on ? 1 : 0) - L.rim.value) * Math.min(1, dt * 6);
+      (A.objs || []).forEach(o => { if (o.userData.blob) o.userData.blob.visible = on && st.s === o.parent; if (o.parent) juice(o, dt, t, on && st.s === o.parent); });
       const sun = st.s.userData.sun; if (sun && sun.shadow) { const sc = sun.shadow.camera, d = st.cam.position.distanceTo(st.camAt), hw = on ? Math.max(9, Math.min(26, d * .85)) : 26;
         if (Math.abs(sc.right - hw) > .5) { sc.left = sc.bottom = -hw; sc.right = sc.top = hw; sc.updateProjectionMatrix(); } sun.shadow.normalBias = on ? .02 : 0; sun.shadow.radius = on ? 3 : 1; }
       // si el aparato va lento con el posproceso, se apaga solo (lo demás sigue)
