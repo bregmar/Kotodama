@@ -53,8 +53,11 @@ const vsPads = (S0, btns, onDown, onUp) => { const C = X(), box = document.creat
   addEventListener('keydown', kd); addEventListener('keyup', ku); ov().appendChild(box); return () => { box.remove(); removeEventListener('keydown', kd); removeEventListener('keyup', ku); }; };
 // pads = true: va dentro de un .fz-pads para que el modo «cada quien en su aparato» (fiesta-live.js) lo mande al control de ese jugador
 const el = (cls, html, c, pads) => { const e = document.createElement('div'); e.className = cls; if (c) e.style.setProperty('--c', c); e.innerHTML = html || ''; let par = ov(); if (pads) { par = document.createElement('div'); par.className = 'fz-pads'; ov().appendChild(par); e._box = par; } par.appendChild(e); const rm = e.remove.bind(e); e.remove = () => { rm(); if (e._box) e._box.remove(); }; return e; };
-// fondo de festival
-const backdrop = (sc, z0 = -7) => { const TH = T(), PT = G.FZ_PARTS; for (let k = 0; k < 7; k++) { const h = mesh(new TH.ConeGeometry(rnd(6, 10), rnd(5, 9), 8), Mt([0x4caf50, 0x66bb6a, 0x2e7d32][k % 3], { flatShading: true })); h.position.set(-24 + k * 8, 2, z0 - 16 - rnd(0, 6)); sc.add(h); }
+// escenario de lujo (fiesta-lujo.js): cielo pintado, cordilleras, Fuji, luz del momento del día y partículas
+const LU = () => G.FZ_LUJO && G.FZ_LUJO.on ? G.FZ_LUJO : null;
+const LJ = (st, sc, pr, o) => { const L = LU(); return L ? L.world(st, sc, pr, o) : null; };
+// fondo de festival (con el escenario de lujo, los cerros de cono se cambian por cordilleras y bosques)
+const backdrop = (sc, z0 = -7) => { const TH = T(), PT = G.FZ_PARTS; if (LU()) return; for (let k = 0; k < 7; k++) { const h = mesh(new TH.ConeGeometry(rnd(6, 10), rnd(5, 9), 8), Mt([0x4caf50, 0x66bb6a, 0x2e7d32][k % 3], { flatShading: true })); h.position.set(-24 + k * 8, 2, z0 - 16 - rnd(0, 6)); sc.add(h); }
   for (let k = 0; k < 6; k++) { const t = PT.tree(k % 2 === 0, rnd(1.1, 1.5)); t.position.set((k < 3 ? -1 : 1) * (6 + (k % 3) * 2.4), 0, z0 + rnd(-1, 1)); sc.add(t); } };
 const lantern = (x, y, z, s = 1) => { const l = X().emojiSprite('🏮', s); l.position.set(x, y, z); return l; };
 const sprite = (e, s, x, y, z) => { const o = X().emojiSprite(e, s); o.position.set(x, y, z); return o; };
@@ -63,10 +66,12 @@ const vlook = (st, at, d, h) => { const a = st.cam.aspect || 1.5, k = a < 1.25 ?
 const winFx = async (st, P, w) => { const C = X(); act(P[w].mon, 'cheer', 2.2); act(P[1 - w].mon, 'fall', 1.6); C.sfx.fan(); st.confetti(P[w].mon.getWorldPosition(new (T().Vector3)()).setY(3), 50); await sleep(1700); };
 
 // ===================== VS 1) Avioncitos de papel (mantener y soltar) =====================
-DUEL.avion = { n: 'Avioncitos de Papel', e: '✈️', d: 'Mantén presionado tu botón para cargar la fuerza y suéltalo cuando la barra llegue a la marca verde. Tu avión de papel volará hasta el blanco. Cuanto más cerca caiga, más puntos. Son 3 tiros y el viento mueve la marca cada vez.', how: () => '✋ Mantén y suelta',
+DUEL.avion = { n: 'Avioncitos de Papel', e: '✈️', noDress: true, d: 'Mantén presionado tu botón para cargar la fuerza y suéltalo cuando la barra llegue a la marca verde. Tu avión de papel volará hasta el blanco. Cuanto más cerca caiga, más puntos. Son 3 tiros y el viento mueve la marca cada vez.', how: () => '✋ Mantén y suelta',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const sc = st.newScene('#7cc8ff', '#d4efff', '#fff6e0'); st.setScene(sc); F.floor(sc, 0x9fd36a, 120); backdrop(sc, -9);
     const LX = [-2.2, 2.2], P = [];
-    for (let i = 0; i < 2; i++) { const lane = mesh(new TH.BoxGeometry(3, .03, 26), Mt(i ? 0xe8f3d8 : 0xf3ead8)); lane.position.set(LX[i], .02, -11); sc.add(lane);
+    const washi = LU() ? C.canvasTex(256, 1024, (g, W, H) => { g.fillStyle = '#f6efdf'; g.fillRect(0, 0, W, H); for (let k = 0; k < 900; k++) { g.strokeStyle = `rgba(${150 + Math.random() * 60},${130 + Math.random() * 50},${100 + Math.random() * 40},.18)`; g.lineWidth = 1; const x = Math.random() * W, y = Math.random() * H, a = Math.random() * 6.3, l = 6 + Math.random() * 18; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+      g.fillStyle = '#c8202a'; g.fillRect(0, 0, 14, H); g.fillRect(W - 14, 0, 14, H); g.fillStyle = '#d9a63a'; g.fillRect(16, 0, 4, H); g.fillRect(W - 20, 0, 4, H); g.fillStyle = 'rgba(200,32,42,.35)'; for (let y = 20; y < H; y += 40) g.fillRect(W / 2 - 3, y, 6, 20); }) : null;
+    for (let i = 0; i < 2; i++) { const lane = mesh(new TH.BoxGeometry(3, .03, 26), washi ? new TH.MeshStandardMaterial({ map: washi, roughness: .9 }) : Mt(i ? 0xe8f3d8 : 0xf3ead8)); lane.position.set(LX[i], .02, -11); sc.add(lane);
       const tg = new TH.Group(); sc.add(tg); [[1.5, 0xffffff], [1.05, 0x3d8bff], [.6, 0xffd45a], [.25, 0xe0262e]].forEach(([r, c], k) => { const d = mesh(new TH.CylinderGeometry(r, r, .04, 32), Mt(c)); d.position.y = .05 + k * .012; tg.add(d); });
       const mon = await C.makeMon(S0.pl[i].c, 1.3); mon.position.set(LX[i] + (i ? .55 : -.55), 0, -.6); mon.rotation.y = Math.PI; mon.userData.noFace = true; sc.add(mon); // mira a la diana, no a la pantalla
       const pl = new TH.Group(); const wing = new TH.BufferGeometry(); wing.setAttribute('position', new TH.Float32BufferAttribute([0, 0, -.5, -.35, 0, .3, 0, .06, .3, 0, 0, -.5, .35, 0, .3, 0, .06, .3], 3)); wing.computeVertexNormals();
@@ -75,7 +80,15 @@ DUEL.avion = { n: 'Avioncitos de Papel', e: '✈️', d: 'Mantén presionado tu 
     const FAR = 16, z0 = -1.2; // poder 1 = 16 m
     P.forEach(p => { if (!p.mon.userData.tagY) p.mon.userData.tagY = 1.75; }); const tags = F.tags(st, P.map(p => p.mon), 'sm'); const bars = P.map((p, i) => { const b = el('fzv-bar ' + (i ? 'r' : 'l'), '<i></i><em style="width:6px;margin-left:-3px"></em>', colOf(S0, i)); return b; }); // Mario: marca verde más delgada
     const off = vsPads(S0, [{ t: '✈️' }], (i) => { const p = P[i]; if (p.done || p.hold || !p.open) return; p.hold = true; p.pow = 0; C.tone(330, 0, .08, 'sine', .04); }, (i) => { const p = P[i]; if (!p.hold) return; p.hold = false; p.done = true; });
-    vlook(st, new TH.Vector3(0, .8, -7), 13, 4.5); st.camP.copy(st.camT); await C.countdown();
+    vlook(st, new TH.Vector3(0, .8, -7), 13, 4.5); st.camP.copy(st.camT);
+    // escenario: mañana de verano del Día del Niño, koinobori al viento, arrozales que reflejan el cielo y el Fuji
+    const lx = LJ(st, sc, 'natsu', { c: new TH.Vector3(0, 0, -9), fujiTh: .3 }); if (lx) { const L = LU();
+      [[-6.4, -15], [6.6, -19]].forEach(([x, z]) => L.koinobori(lx, x, z, 7.5));
+      L.forest(lx, 'sakura', [[-6.2, -3.5, 1.15], [6.4, -6, 1.25], [-7.8, -10.5, 1.3], [-5.6, -25, 1.2], [8.2, -12, 1.1]].map(([x, z, s2]) => [x, z, s2]));
+      L.forest(lx, 'cedar', L.scatter(lx, 30, -1, 1, 42, 75, 1.2, 1.9)); L.forest(lx, 'pine', [[-9.5, -1, 1.3], [10, -2, 1.4], [-12, -18, 1.6], [12.5, -24, 1.5]]);
+      [[-15.5, -14], [15.5, -14]].forEach(([x, z]) => { L.lake(lx, x, z, 11, 30, { deep: '#3b6a58', y: .015 }); [-1, 1].forEach(sd => { const bund = mesh(new TH.BoxGeometry(11.6, .14, .35), Mt(0x7a8a4a, { roughness: 1 })); bund.position.set(x, .06, z + sd * 15.1); sc.add(bund); }); });
+      L.village(lx, 9, -1, 1, 46, 72); }
+    await C.countdown();
     for (let r = 0; r < 3; r++) { const tgt = [.45, .65, .82, .55, .75][ri(5)] - (r === 0 ? .05 : 0) + rnd(-.04, .04); const tz = z0 - tgt * FAR;
       P.forEach((p, i) => { p.tg.position.set(LX[i], 0, tz); p.pow = 0; p.done = false; p.hold = false; p.open = true; p.pl.position.set(LX[i] + (i ? -.3 : .3), 1.1, -.9); p.pl.rotation.set(0, 0, 0); p.pl.visible = true; bars[i].querySelector('em').style.left = (tgt * 100) + '%'; tags.set(i, '⭐ ' + p.pts); p.cpuT = rnd(.9, 1.6); });
       C.banner(`Tiro ${r + 1} de 3 · 🍃 el blanco está a ${Math.round(tgt * 20)} m`, 1300); tags.place();
@@ -97,7 +110,7 @@ DUEL.avion = { n: 'Avioncitos de Papel', e: '✈️', d: 'Mantén presionado tu 
     off(); bars.forEach(b => b.remove()); if (P[0].pts === P[1].pts) P[ri(2)].pts += .5; const w = P[0].pts > P[1].pts ? 0 : 1; await winFx(st, P, w); tags.rm(); return end(P); } };
 
 // ===================== VS 2) Mamemaki: ¡fuera oni! (tres ventanas) =====================
-DUEL.mame = { n: '¡Fuera, Oni!', e: '👹', d: 'Es Setsubun: los oni se asoman por las 3 ventanas de tu casa. Toca el botón de esa ventana (◀ ● ▶) para lanzarles frijoles. ¡Pero a la cara feliz de la buena suerte no le tires! Gana quien saque más oni en 20 segundos.', how: () => '◀ ● ▶ La ventana del oni',
+DUEL.mame = { n: '¡Fuera, Oni!', e: '👹', noDress: true, d: 'Es Setsubun: los oni se asoman por las 3 ventanas de tu casa. Toca el botón de esa ventana (◀ ● ▶) para lanzarles frijoles. ¡Pero a la cara feliz de la buena suerte no le tires! Gana quien saque más oni en 20 segundos.', how: () => '◀ ● ▶ La ventana del oni',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const sc = st.newScene('#ffb36b', '#ffe0c0', '#fff4e4'); st.setScene(sc); F.floor(sc, 0xc9a06a, 80); backdrop(sc, -9);
     const HX = [-2.6, 2.6], P = [], rand = seeded(ri(1e9));
     for (let i = 0; i < 2; i++) { const h = new TH.Group(); h.position.set(HX[i], 0, -2.4); sc.add(h);
@@ -116,7 +129,12 @@ DUEL.mame = { n: '¡Fuera, Oni!', e: '👹', d: 'Es Setsubun: los oni se asoman 
       setTimeout(() => { if (W.kind === 'oni' && W.open > .5) { W.kind = 'hit'; p.pts++; C.sfx.hit(); st.burst(W.g.getWorldPosition(new TH.Vector3()), ['#ffd45a', '#ff4d6d', '#fff'], 14, { spd: 3 }); W.face.material.map = X().emojiSprite('💫', 1).material.map; tags.set(i, '👹 ' + p.pts); }
         else if (W.kind === 'good' && W.open > .5) { W.kind = 'sad'; p.pts = Math.max(0, p.pts - 2); p.stun = .8; C.sfx.lose(); act(p.mon, 'fall', .9); tags.set(i, '😢 −2 · 👹 ' + p.pts); } else C.tone(200, 0, .05, 'sine', .03); tags.place(); }, 220); };
     let run = false; const off = vsPads(S0, [{ t: '◀' }, { t: '●' }, { t: '▶' }], hit);
-    if (st.portrait || (st.cam.aspect || 1.5) < 1.25) G.FZ_FIT(st, new TH.Vector3(0, 1.1, -.8), 8.6, 3.2, 5.1, -2.1); else vlook(st, new TH.Vector3(0, 1.2, -.8), 8.6, 3.2); st.camP.copy(st.camT); const placer = () => tags.place(); st.upd.push(placer); await C.countdown(); run = true; const ck = F.clock(20); let si = 0; const faces = { oni: '👹', good: '😊' };
+    if (st.portrait || (st.cam.aspect || 1.5) < 1.25) G.FZ_FIT(st, new TH.Vector3(0, 1.1, -.8), 8.6, 3.2, 5.1, -2.1); else vlook(st, new TH.Vector3(0, 1.2, -.8), 8.6, 3.2); st.camP.copy(st.camT);
+     { const lx = LJ(st, sc, 'yuyake', { c: new TH.Vector3(0, 0, -3), fujiTh: -.35, floorCol: '#bdb6a4', floorKind: 2, groundCol: '#9a9a78' }); if (lx) { const L = LU(), ume = [0xff5c8a, 0xffffff, 0xff8fb0, 0xffd0e0];
+       L.forest(lx, 'sakura', [[-6.6, -5, 1.1], [6.8, -6.5, 1.15], [-9, 1, 1], [9.2, 0, 1.05], [-11, -9, 1.2], [11.5, -10, 1.25]], { cols: ume });
+       L.forest(lx, 'cedar', L.scatter(lx, 30, -1.1, 1.1, 34, 70, 1.2, 1.9)); L.village(lx, 8, -1, 1, 26, 44); L.castle(lx, -.42, 95, 2.4);
+       L.string(lx, new TH.Vector3(-6.2, 3.6, -1.2), new TH.Vector3(6.2, 3.6, -1.2), 13, { sag: .7, glow: 1, gs: 1.2 }); } }
+    st.camP.copy(st.camT); const placer = () => tags.place(); st.upd.push(placer); await C.countdown(); run = true; const ck = F.clock(20); let si = 0; const faces = { oni: '👹', good: '😊' };
     await F.runLoop(st, (t, dt) => { ck.set(t);
       while (si < seq.length && seq[si][0] <= t) { const [, w, kind, life] = seq[si++]; P.forEach(p => { const W = p.wins[w]; if (W.kind) return; W.kind = kind; W.life = life; W.face.material.map = X().emojiSprite(faces[kind], 1).material.map; W.face.visible = true; }); }
       P.forEach((p, i) => { p.stun -= dt; p.cool -= dt; p.mon.userData.lean = (p.mon.userData.lean || 0) * Math.pow(.02, dt);
@@ -148,7 +166,7 @@ const leafTex = (kind) => X().canvasTex(128, 128, (c) => { c.translate(64, 64);
   else { const col = kind === 1 ? '#e8331c' : '#ff8a1f'; c.fillStyle = col; c.beginPath();
     const pts = []; for (let k = 0; k < 7; k++) { const a = -Math.PI / 2 + (k - 3) * .62; pts.push([Math.cos(a) * 58, Math.sin(a) * 58 + 8], [Math.cos(a + .31) * 24, Math.sin(a + .31) * 24 + 8]); }
     c.moveTo(0, 14); pts.forEach(([x, y]) => c.lineTo(x, y)); c.closePath(); c.fill(); c.strokeStyle = '#7a1a0a'; c.lineWidth = 2.5; for (let k = 0; k < 7; k++) { const a = -Math.PI / 2 + (k - 3) * .62; c.beginPath(); c.moveTo(0, 14); c.lineTo(Math.cos(a) * 50, Math.sin(a) * 50 + 8); c.stroke(); } c.beginPath(); c.moveTo(0, 14); c.lineTo(0, 56); c.lineWidth = 4; c.stroke(); } });
-DUEL.tronco = { n: 'El Tronco del Estanque', e: '🪵', d: 'Cada quien camina sobre un tronco encima del estanque de los koi. El viento te empuja: usa ◀ ▶ para no caerte al agua. Mira la flecha del viento, ¡avisa antes de soplar! Si los dos aguantan 25 segundos, gana quien se tambaleó menos.', how: () => '◀ ▶ No te caigas',
+DUEL.tronco = { n: 'El Tronco del Estanque', e: '🪵', noDress: true, d: 'Cada quien camina sobre un tronco encima del estanque de los koi. El viento te empuja: usa ◀ ▶ para no caerte al agua. Mira la flecha del viento, ¡avisa antes de soplar! Si los dos aguantan 25 segundos, gana quien se tambaleó menos.', how: () => '◀ ▶ No te caigas',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const sc = st.newScene('#4ab4ff', '#c8ecff', '#f2fff0'); st.setScene(sc); F.floor(sc, 0x6cc23a, 120); backdrop(sc, -10);
     const FX2 = G.FZ_FX2; if (FX2 && FX2.sakura) { for (const [x, z] of [[-9, -5], [9, -6], [-11, 2], [11, 1], [-6, -10], [7, -11]]) { const tr = Math.abs(x) > 10 ? FX2.maple() : FX2.sakura(); tr.position.set(x, 0, z); tr.scale.setScalar(rnd(1.3, 1.7)); sc.add(tr); } }
     // estanque: fondo oscuro, agua transparente arriba y orilla de piedras; los koi nadan entre los dos
@@ -177,7 +195,11 @@ DUEL.tronco = { n: 'El Tronco del Estanque', e: '🪵', d: 'Cada quien camina so
     const A = V(), B = V(), M = V(), LA = V(), UP = new TH.Vector3(0, 1, 0), XA = V();
     const grip = (p, dt) => { if (!p.lh || !p.rh) return; p.lh.getWorldPosition(A); p.rh.getWorldPosition(B); M.addVectors(A, B).multiplyScalar(.5); XA.subVectors(B, A); XA.y *= .4; const L = XA.length(), rz = p.piv.rotation.z; LA.set(Math.cos(rz), Math.sin(rz), 0); if (L > .3) { XA.normalize(); if (XA.dot(LA) < 0) XA.negate(); LA.lerp(XA, .7).normalize(); } p.dir.lerp(LA, Math.min(1, (dt || .016) * 12)).normalize(); // siempre atravesada (de lado a lado) y pasando por las manos
       p.pole.position.copy(M); p.pole.quaternion.setFromUnitVectors(UP, p.dir); };
-    let run = false; vlook(st, new TH.Vector3(0, 1.1, 0), 8.5, 3); st.camP.copy(st.camT); P.forEach(p => grip(p, 1)); await C.countdown(); run = true; const ck = F.clock(25); const done = [];
+    let run = false; vlook(st, new TH.Vector3(0, 1.1, 0), 8.5, 3); st.camP.copy(st.camT); { const lx = LJ(st, sc, 'haru', { c: new TH.Vector3(0, 0, -1), retex: true, fujiTh: .28 }); if (lx) { const L = LU(), X2 = G.FZ_FX2;
+       L.forest(lx, 'sakura', L.scatter(lx, 10, -1.2, 1.2, 14, 22, 1.2, 1.6)); L.forest(lx, 'cedar', L.scatter(lx, 28, -1.1, 1.1, 30, 60, 1.3, 2)); L.forest(lx, 'maple', L.scatter(lx, 5, -1.3, 1.3, 12, 18, 1.1, 1.4), { cols: L.MOMIJI });
+       if (X2 && X2.pagoda) { const pg = X2.pagoda(5, { body: 0xc8202a, roof: 0x34343c, s: 2.2 }); pg.position.copy(lx.at(-.38, 24)); pg.scale.setScalar(1.25); sc.add(pg); }
+       L.torii(lx, ...[lx.at(.42, 19)].map(v => [v.x, v.z])[0], 2.2, Math.atan2(-lx.b.x, -lx.b.z)); } }
+     P.forEach(p => grip(p, 1)); await C.countdown(); run = true; const ck = F.clock(25); const done = [];
     await F.runLoop(st, (t, dt) => { ck.set(t); const g = gusts.find(g => t >= g.t - .8 && t < g.t + g.len), on = g && t >= g.t;
       wind.textContent = g ? (on ? (g.dir > 0 ? '🌸🍁 ➡️ ¡VIENTO!' : '⬅️ 🍁🌸 ¡VIENTO!') : (g.dir > 0 ? '🌸 ➡️' : '⬅️ 🌸')) : ''; wind.style.opacity = g ? 1 : 0;
       kois.forEach(k => { k.a += k.w * dt; const x = Math.cos(k.a) * k.R, z = k.cz + Math.sin(k.a) * k.R * .8, vx = -Math.sin(k.a) * k.R * k.w, vz = Math.cos(k.a) * k.R * .8 * k.w; k.f.position.set(x, k.y + Math.sin(t * 2 + k.R) * .02, z); k.f.rotation.y = Math.atan2(vx, vz); k.f.userData.wag(t, k.sp); }); // siempre de frente hacia donde nadan
@@ -216,7 +238,7 @@ if (!document.getElementById('fzsushi-css')) { const s = document.createElement(
 .fzv-order.su span.ok{opacity:.35;text-decoration:line-through}.fzv-order.su span.nx{transform:scale(1.15);background:#fff;border-color:var(--k);box-shadow:0 0 10px var(--k)}
 .fzsu-pen{position:absolute;font:900 30px system-ui;color:#fff;background:#e0262e;border:3px solid #fff;border-radius:16px;padding:4px 12px;transform:translate(-50%,-50%);pointer-events:none;animation:fzsuPen 1.2s ease-out forwards;z-index:8}
 @keyframes fzsuPen{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-140%) scale(1)}}`; document.head.appendChild(s); }
-DUEL.sushi = { n: 'Kaiten Sushi', e: '🍣', d: 'Arma tu <b>tabla de sushi en orden</b>. Arriba ves tu pedido (1, 2, 3…) y en tu tabla los lugares vacíos. Cuando el sushi que <b>sigue</b> pase por tu círculo, toca 🥢. Tabla completa: Tanuki se la lleva y empiezas otra. Si agarras uno equivocado pierdes <b>2 segundos</b>. ¡Gana quien entregue más tablas en 50 s!', how: () => '🥢 Atrapa el que sigue',
+DUEL.sushi = { n: 'Kaiten Sushi', e: '🍣', noDress: true, d: 'Arma tu <b>tabla de sushi en orden</b>. Arriba ves tu pedido (1, 2, 3…) y en tu tabla los lugares vacíos. Cuando el sushi que <b>sigue</b> pase por tu círculo, toca 🥢. Tabla completa: Tanuki se la lleva y empiezas otra. Si agarras uno equivocado pierdes <b>2 segundos</b>. ¡Gana quien entregue más tablas en 50 s!', how: () => '🥢 Atrapa el que sigue',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, FX2 = G.FZ_FX2; const sc = st.newScene('#ffcf8a', '#ffe6c4', '#fff7ea'); st.setScene(sc);
     // restaurante de sushi: piso de madera, pared con noren, faroles chōchin, cortina y barra
     const fl = mesh(new TH.PlaneGeometry(80, 80), Mt(0xa8763e, { roughness: .8 })); fl.rotation.x = -Math.PI / 2; sc.add(fl); for (let x = -20; x <= 20; x += 1.2) { const ln = mesh(new TH.BoxGeometry(.03, .01, 80), Mt(0x7a5228)); ln.position.set(x, .005, 0); sc.add(ln); }
@@ -273,6 +295,9 @@ DUEL.sushi = { n: 'Kaiten Sushi', e: '🍣', d: 'Arma tu <b>tabla de sushi en or
     if ((st.cam.aspect || 1.5) >= 1.25) vlook(st, new TH.Vector3(0, 1.6, -3.9), 11.2, 5.2); else vlook(st, new TH.Vector3(0, .9, -3.2), 9.5, 4.6); st.camP.copy(st.camT); tags.place();
     // explicación paso a paso antes de empezar
     await C.banner('1️⃣ Arriba está tu pedido: ármalo en orden 1, 2, 3…', 1700); await C.banner('2️⃣ Toca 🥢 cuando el que sigue pase por tu círculo', 1700); await C.banner('3️⃣ Tabla llena = Tanuki se la lleva. ❌ Equivocarte = −2 s', 1800);
+    { const lx = LJ(st, sc, 'matsuri', { c: new TH.Vector3(0, 0, -6), retex: false, ground: false, parts: false, mts: false, banks: false }); if (lx) { const L = LU(); sc.fog.near = 40; sc.fog.far = 140;
+       const gl = []; sc.updateMatrixWorld(true); sc.traverse(o => { if (!o.isMesh || !o.material || !o.material.emissive || o.material.emissiveIntensity < .3) return; const w = o.getWorldPosition(new TH.Vector3()); if (w.z < -12 && w.y > 3) gl.push(w); }); if (gl.length) L.glows(lx, gl, '#ffb35a', 1.2);
+       sc.traverse(o => { if (o.isHemisphereLight) { o.color.set(0xffe6c8); o.groundColor.set(0x6a4a2a); o.intensity = 1.15; } if (o.isDirectionalLight && o.castShadow) { o.color.set(0xffe2b8); o.intensity = 2.2; } }); } }
     await C.countdown(); run = true; const TL = 50, ck = F.clock(TL);
     await F.runLoop(st, (t, dt) => { ck.set(t); tb = Math.max(0, tb - dt * 2.5); troot.position.y = .9 + Math.sin(tb * Math.PI) * .3; for (let v = 0; v < 6; v++) { const it = menu.userData[v]; it.userData.spin.rotation.y = Math.sin(t * 1.2 + v) * .5; const hot = P.some(p => p.board && p.board.o[p.got] === v); it.scale.setScalar(hot ? 1.12 + Math.sin(t * 6) * .05 : 1); } spawnT -= dt;
       if (spawnT <= 0) { P.forEach((p, i) => { const need = p.board ? p.board.o[p.got] : 0, v = p.rnd() < .38 ? need : Math.floor(p.rnd() * NETA.length); const g = mkPlate(v); g.position.set(p.x, .95, ZR - LEN + 3); sc.add(g); p.plates.push(g); }); spawnT = .6 + (Math.floor(t * 3) % 3) * .1; }
@@ -285,7 +310,7 @@ DUEL.sushi = { n: 'Kaiten Sushi', e: '🍣', d: 'Arma tu <b>tabla de sushi en or
     C.banner(`🍱 ¡${C.esc(S0.pl[win].name)} entregó ${P[win].done} tablas!`, 1400); await winFx(st, P, win); tags.rm(); return end(P); } };
 
 // ===================== VS 5) Trompos de festival (palanca, empujar fuera) =====================
-DUEL.koma = { n: 'Trompos de Festival', e: '🌀', d: 'Primero lanza tu trompo: toca cuando la barra esté en lo verde para que gire con más fuerza. Luego muévelo con ◀ ▶ y choca al otro para sacarlo del plato. Pierde quien salga del plato o se quede sin vueltas.', how: () => '◀ ▶ Empuja al otro',
+DUEL.koma = { n: 'Trompos de Festival', e: '🌀', noDress: true, d: 'Primero lanza tu trompo: toca cuando la barra esté en lo verde para que gire con más fuerza. Luego muévelo con ◀ ▶ y choca al otro para sacarlo del plato. Pierde quien salga del plato o se quede sin vueltas.', how: () => '◀ ▶ Empuja al otro',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const sc = st.newScene('#2a1a4a', '#6b4aa8', '#ffcf8a'); st.setScene(sc); F.floor(sc, 0x5a3a2a, 80);
     for (let k = -5; k <= 5; k++) sc.add(lantern(k * 1.6, 3.8 + Math.cos(k * .5) * .4, -4, .9)); for (let k = 0; k < 14; k++) sc.add(sprite('✨', .4, rnd(-10, 10), rnd(5, 9), rnd(-12, -6)));
     const R = 2.6, dish = mesh(new TH.CylinderGeometry(R + .25, R - .2, .5, 48), Mt(0xd9c49a, { roughness: .8 })); dish.position.y = .25; sc.add(dish); const top0 = mesh(new TH.CylinderGeometry(R, R, .02, 48), Mt(0xf2e4c4)); top0.position.y = .51; sc.add(top0);
@@ -297,6 +322,10 @@ DUEL.koma = { n: 'Trompos de Festival', e: '🌀', d: 'Primero lanza tu trompo: 
       const mon = await C.makeMon(S0.pl[i].c, 1.25); mon.position.set(i ? 3.3 : -3.3, 0, 1.6); mon.rotation.y = i ? -Math.PI / 2 - .5 : Math.PI / 2 + .5; sc.add(mon);
       P.push({ g, mon, x: i ? 1.3 : -1.3, z: 0, vx: 0, vz: 0, spin: 0, inp: 0, pts: 0, out: false, cpu: cpu(S0, i), ph: rnd(0, 6) }); }
     P.forEach(p => { if (!p.mon.userData.tagY) p.mon.userData.tagY = 1.75; }); const tags = F.tags(st, P.map(p => p.mon), 'sm'); vlook(st, new TH.Vector3(0, .5, .3), 6.4, 4.2); st.camP.copy(st.camT);
+    { const lx = LJ(st, sc, 'matsuri', { c: new TH.Vector3(0, 0, 0) }); if (lx) { const L = LU(), X2 = G.FZ_FX2; sc.children.filter(o => o.isSprite && o.position.z < -5 && o.position.y > 4.5).forEach(o => sc.remove(o));
+       if (X2 && X2.stall) [[-7.5, -7, .55], [-2.6, -9.2, .15], [2.6, -9.2, -.15], [7.5, -7, -.55], [-10.5, -2.5, 1.1], [10.5, -2.5, -1.1]].forEach(([x, z, ry], k) => { const s2 = X2.stall([0xe0392b, 0x2a6ad4, 0xf39c12, 0x2aa86a, 0xc8202a, 0x8a3ab8][k]); s2.position.set(x, 0, z); s2.rotation.y = ry; s2.scale.setScalar(1.5); sc.add(s2); });
+       L.string(lx, new TH.Vector3(-8, 4.6, -6.5), new TH.Vector3(8, 4.6, -6.5), 15, { sag: 1.1, gs: 1.3 }); L.string(lx, new TH.Vector3(-10.5, 4.2, -1), new TH.Vector3(-3, 4.8, -9.6), 8, { sag: .8 }); L.string(lx, new TH.Vector3(10.5, 4.2, -1), new TH.Vector3(3, 4.8, -9.6), 8, { sag: .8 });
+       L.forest(lx, 'cedar', L.scatter(lx, 22, -1.2, 1.2, 18, 40, 1.4, 2)); L.village(lx, 10, -1.2, 1.2, 42, 70); L.hanabi(lx, { n: 3, R: 85, y0: 15, y1: 30, r: 12 }); } }
     // 1) lanzamiento: barra que va y viene
     const bars = P.map((p, i) => el('fzv-bar ' + (i ? 'r' : 'l'), '<i></i><em style="left:85%;width:22%;margin-left:-11%;opacity:.8"></em>', colOf(S0, i)));
     let phase = 'launch'; const off = vsPads(S0, [{ t: '◀' }, { t: '▶' }], (i, s) => { const p = P[i]; if (phase === 'launch') { if (p.locked) return; p.locked = true; const v = (Math.sin(p.ph) + 1) / 2; p.spin = .55 + .45 * Math.max(0, 1 - Math.abs(v - .85) / .5); tags.set(i, `🌀 ${Math.round(p.spin * 100)}%`); tags.place(); C.sfx.hit(); } else if (phase === 'go') p.inp = s ? 1 : -1; }, (i, s) => { const p = P[i]; if (phase === 'go' && p.inp === (s ? 1 : -1)) p.inp = 0; });
@@ -321,7 +350,7 @@ DUEL.koma = { n: 'Trompos de Festival', e: '🌀', d: 'Primero lanza tu trompo: 
     ck.rm(); off(); phase = 'end'; if (loser < 0) loser = P[0].spin < P[1].spin ? 0 : 1; P[1 - loser].pts = 1; await sleep(600); await winFx(st, P, 1 - loser); tags.rm(); return end(P); } };
 
 // ===================== VS 6) Hata-age: sube la bandera correcta =====================
-DUEL.hata = { n: '¡Arriba la Roja!', e: '🚩', d: 'Juego clásico japonés de banderas. Tanuki sube la bandera ROJA o la BLANCA: toca rápido tu botón del mismo color. ¡Ojo! A veces Tanuki solo amaga y la baja: si tocas, pierdes el punto. Gana quien llegue a 5.', how: () => '🟥 ⬜ El mismo color',
+DUEL.hata = { n: '¡Arriba la Roja!', e: '🚩', noDress: true, d: 'Juego clásico japonés de banderas. Tanuki sube la bandera ROJA o la BLANCA: toca rápido tu botón del mismo color. ¡Ojo! A veces Tanuki solo amaga y la baja: si tocas, pierdes el punto. Gana quien llegue a 5.', how: () => '🟥 ⬜ El mismo color',
   // Mario (2026-12-17): Tanuki 3D bueno (el anfitrión) y banderas grandes que se ven clarito subir y bajar
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const sc = st.newScene('#9fd3ff', '#e2f4ff', '#fffaf0'); st.setScene(sc); F.floor(sc, 0xd9c08a, 80); backdrop(sc, -8);
     // bandera de tela que ondea; u = 0 abajo (colgando a un lado), 1 arriba (bien alta y derecha)
@@ -367,7 +396,13 @@ DUEL.hata = { n: '¡Arriba la Roja!', e: '🚩', d: 'Juego clásico japonés de 
       if (!open) { if (fake || want === null) { p.lock = true; p.pts = Math.max(0, p.pts - 1); C.sfx.lose(); tags.set(i, fake ? '🙈 ¡Te engañó! −1' : '❌ ¡Muy pronto! −1'); tags.place(); act(p.mon, 'fall', .9); } return; }
       if (s === want) { if (first < 0) { first = i; open = false; } } else { p.lock = true; C.sfx.lose(); tags.set(i, '❌ ¡Color equivocado!'); tags.place(); } };
     const off = vsPads(S0, [{ t: '🟥', cls: 'red' }, { t: '⬜', cls: 'white' }], press);
-    vlook(st, new TH.Vector3(0, 1.55, -.6), 8.6, 3.2); st.camP.copy(st.camT); P.forEach((p, i) => tags.set(i, '⭐ 0')); await sleep(60); tags.place();
+    vlook(st, new TH.Vector3(0, 1.55, -.6), 8.6, 3.2); st.camP.copy(st.camT);
+    { const lx = LJ(st, sc, 'haru', { c: new TH.Vector3(0, 0, -2), fujiTh: -.3 }); if (lx) { const L = LU(), TP = G.FZ_TEMPLO;
+       const hall = TP && TP.sensoji ? TP.sensoji() : null; if (hall) { hall.position.copy(lx.at(.05, 19)); hall.rotation.y = Math.atan2(lx.c.x - hall.position.x, lx.c.z - hall.position.z); hall.scale.setScalar(1.3); sc.add(hall); }
+       L.forest(lx, 'sakura', [[-7.5, -6, 1.3], [7.6, -7, 1.35], [-10.5, -1, 1.2], [10.5, -1.5, 1.25], [-12, -11, 1.4], [12.5, -12, 1.4]]); L.forest(lx, 'cedar', L.scatter(lx, 26, -1.2, 1.2, 28, 60, 1.3, 2));
+       [-1, 1].forEach(sd => { L.toro(lx, sd * 4.6, -6, 1.3); L.toro(lx, sd * 4.6, -9.5, 1.3); });
+       L.string(lx, new TH.Vector3(-7, 4.2, -4.5), new TH.Vector3(7, 4.2, -4.5), 12, { sag: .8, cols: [0xd42a1e, 0xffffff] }); } }
+    P.forEach((p, i) => tags.set(i, '⭐ 0')); await sleep(60); tags.place();
     // demostración antes de empezar: así se ve cuando Tanuki SUBE cada bandera
     say('Así subo la <b class="r">ROJA</b> 🟥'); await to(TF[0], 1, 380); await sleep(700); await to(TF[0], 0, 300);
     say('Y así la <b class="w">BLANCA</b> ⬜'); await to(TF[1], 1, 380); await sleep(700); await to(TF[1], 0, 300);
