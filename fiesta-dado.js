@@ -23,6 +23,10 @@ J.voice = (i, mood) => { const s = S(); if (!s || !ac()) return; const p = s.pl[
   else if (mood === 'aw') { syl(0, b * 1.2, b * 1.08, .13); syl(.15, b * 1.05, b * .66, .42, .075); }
   else if (mood === 'oh') syl(0, b * .9, b * 1.65, .32);
   else { syl(0, b, b * 1.3, .1); syl(.12, b * 1.25, b * 1.1, .14); } };
+// Tanuki habla con balbuceo de animalito (sílabas cortas con tono que sube y baja, no lee el texto). Devuelve una sílaba por llamada
+J.tanuki = { i: 0, syl(ch) { if (!ac()) return; const SC = [0, 2, 4, 7, 9, 12], q = /[?¿]/.test(ch) ? 1.35 : /[!¡]/.test(ch) ? 1.25 : 1, f = 260 * Math.pow(2, SC[(this.i++ * 3 + Math.floor(Math.random() * 3)) % SC.length] / 12) * q * rnd(.97, 1.04), d = rnd(.055, .085);
+  tone(f, 0, d, 'triangle', .085, f * rnd(1.05, 1.25)); tone(f * 2.01, 0, d * .8, 'sine', .03, f * 2.3); tone(f * .5, 0, d * .6, 'sine', .035); },
+  hi() { if (!ac()) return; tone(420, 0, .09, 'triangle', .09, 700); tone(700, .09, .14, 'triangle', .08, 980); tone(1400, .1, .1, 'sine', .025); } };
 // redoble mientras el dado gira (sube poco a poco); devuelve la función para pararlo
 J.drum = () => { let go = true, k = 0; const tick = () => { if (!go || !on()) return; const v = Math.min(.06, .02 + k * .0009); noise(0, .04, v, 700 + (k % 2) * 600); if (k % 4 === 0) tone(92, 0, .09, 'sine', v * 1.6, 64); k++; setTimeout(tick, 64); }; tick(); return () => { go = false; }; };
 J.pop = () => { tone(190, 0, .16, 'sine', .22, 55); noise(0, .09, .14, 2600); bell(1568, .02, .25, .05); };
@@ -100,4 +104,59 @@ J.forkAhead = (i, steps) => { const s = S(); if (!s || steps <= 0) { J.forkOff()
     const gl = spr(S().st.glow, col); gl.position.set(0, .2, 2.1); gl.scale.set(2.6, 2.6, 1); gl.material.opacity = .55; g.add(gl); s.st.s.add(g); objs.push(g); });
   const f = (t) => chev.forEach(ch => { const ph = (t * 1.6 - ch.userData.j * .28) % 1, k = Math.max(0, Math.sin(ph * Math.PI)); ch.children.forEach(m => { m.material.opacity = .35 + .65 * k; }); ch.scale.setScalar(.85 + .3 * k); ch.position.y = .12 * k; });
   s.st.upd.push(f); J._fk = { at: J0, objs, f }; bell(988, 0, .25, .045); bell(1319, .1, .3, .04); };
+})();
+// ---------- monedas 3D (pedido de Mario 2026-12-17: «cambia totalmente la animación de las monedas») ----------
+// Moneda de oro hecha aquí (perfil girado: cara hundida con borde alto, 福 en relieve, canto con estrías) y una sola animación para todo:
+// gain = brotan en fuente y un imán las lleva al personaje; lose = saltan, rebotan en el suelo y se apagan; rain = llueven del cielo a la cabeza; pay = vuelan de uno a otro.
+(function () {
+const G = K.games, J = G.FZ_JUICE, Z = () => G.FZK, T = () => window.THREE, rnd = (a, b) => a + Math.random() * (b - a);
+const C = J.coin = {};
+const ac = () => Z() && Z().ac(), tone = (...a) => { if (ac()) Z().tone(...a); };
+// sonido «ka-ching» propio: dos notas brillantes, sube con cada moneda
+C.ding = (k = 0) => { const f = 1319 * Math.pow(2, [0, 2, 4, 7, 9, 12, 14, 16][k % 8] / 12); tone(f * .75, 0, .07, 'square', .018); tone(f * .75, 0, .08, 'triangle', .06); tone(f, .055, .32, 'triangle', .07); tone(f * 2, .055, .2, 'sine', .025); tone(f * 3.01, .06, .12, 'sine', .01); };
+C.clink = () => { tone(rnd(2400, 3200), 0, .05, 'triangle', .035); if (K.noise && ac()) K.noise(0, .03, .03, 5000); };
+C.drop = () => { tone(880, 0, .1, 'triangle', .05, 660); tone(660, .08, .16, 'triangle', .045, 440); };
+let res = null;
+const build = () => { const TH = T(); if (res) return res;
+  // perfil (radio, alto) que se gira 360°: cara hundida, borde alto redondeado, canto
+  const prof = [[0, .045], [.22, .045], [.245, .05], [.262, .074], [.3, .078], [.33, .07], [.345, .045], [.345, -.045], [.33, -.07], [.3, -.078], [.262, -.074], [.245, -.05], [.22, -.045], [0, -.045]], SEG = 48, pos = [], uv = [], idx = [];
+  for (let s = 0; s <= SEG; s++) { const a = s / SEG * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a); prof.forEach(([r, y]) => { pos.push(r * c, y, r * sn); uv.push(.5 + r * c / .7 * (y > 0 ? -1 : 1), .5 - r * sn / .7); }); }
+  const P = prof.length; for (let s = 0; s < SEG; s++) for (let j = 0; j < P - 1; j++) { const a = s * P + j, b = (s + 1) * P + j; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+  const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new TH.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  g.rotateX(Math.PI / 2); // de canto, como rueda: gira sobre el eje vertical
+  const cv = (fn) => Z().canvasTex(256, 256, fn);
+  const map = cv((c) => { const gr = c.createRadialGradient(100, 90, 10, 128, 128, 140); gr.addColorStop(0, '#fff4b8'); gr.addColorStop(.45, '#ffd23a'); gr.addColorStop(.85, '#e7a200'); gr.addColorStop(1, '#b97400'); c.fillStyle = gr; c.fillRect(0, 0, 256, 256);
+    c.strokeStyle = '#c98a00'; c.lineWidth = 3; c.beginPath(); c.arc(128, 128, 86, 0, 7); c.stroke(); for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; c.fillStyle = '#f7c52a'; c.beginPath(); c.arc(128 + Math.cos(a) * 76, 128 + Math.sin(a) * 76, 2.4, 0, 7); c.fill(); }
+    c.font = '900 92px "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#a86400'; c.fillText('福', 131, 135); c.fillStyle = '#ffe37a'; c.fillText('福', 127, 129); c.fillStyle = '#ffb800'; c.fillText('福', 128, 131); });
+  const bump = cv((c) => { c.fillStyle = '#000'; c.fillRect(0, 0, 256, 256); c.strokeStyle = '#888'; c.lineWidth = 4; c.beginPath(); c.arc(128, 128, 86, 0, 7); c.stroke(); c.font = '900 92px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.fillText('福', 128, 131); for (let k = 0; k < 90; k++) { c.fillStyle = '#555'; c.fillRect(128 + Math.cos(k / 90 * 6.283) * 120 - 1, 128 + Math.sin(k / 90 * 6.283) * 120 - 1, 2, 3); } });
+  const mat = new TH.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 2.2, color: 0xffffff, metalness: .55, roughness: .26, emissive: 0x7a4b00, emissiveIntensity: .55 });
+  const glint = J._star || (J._star = Z().canvasTex(128, 128, (g2) => { g2.translate(64, 64); const gr = g2.createRadialGradient(0, 0, 0, 0, 0, 60); gr.addColorStop(0, '#fff'); gr.addColorStop(.3, 'rgba(255,255,255,.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g2.fillStyle = gr; g2.beginPath(); for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2, r = k % 2 ? 9 : 62; g2.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g2.closePath(); g2.fill(); }));
+  return res = { g, mat, glint }; };
+C.mesh = (s = 1) => { const TH = T(), R = build(), m = new TH.Mesh(R.g, R.mat); m.castShadow = true; m.scale.setScalar(s); m.userData.noDispose = 1; return m; };
+const glintAt = (st, at, col = '#fff6c8', size = 1.1, ms = 320) => { const TH = T(), sp = new TH.Sprite(new TH.SpriteMaterial({ map: build().glint, color: col, transparent: true, depthWrite: false, depthTest: false, blending: TH.AdditiveBlending })); sp.renderOrder = 40; sp.position.copy(at); st.s.add(sp); const t0 = performance.now(), sp0 = rnd(-3, 3);
+  const f = () => { const k = (performance.now() - t0) / ms; if (k >= 1 || !sp.parent) { st.s.remove(sp); sp.material.dispose(); const j = st.upd.indexOf(f); if (j >= 0) st.upd.splice(j, 1); return; } sp.scale.setScalar(size * Math.sin(k * Math.PI)); sp.material.rotation = sp0 * k; }; st.upd.push(f); };
+const wp = (t, v) => t && t.isObject3D ? t.getWorldPosition(v) : v.copy(t);
+// opts: { mode, from (Vector3), to (Object3D o Vector3), n, ground (y), size, delay, onEach(k), done() }
+C.burst = (st, o) => { if (!st || st.dead) return Promise.resolve(); const TH = T(), n = Math.max(1, Math.min(o.n || 6, 24)), mode = o.mode || 'gain', list = [], sz = o.size || 1, tmp = new TH.Vector3(), up = new TH.Vector3(0, 1, 0);
+  const h = o.to && o.to.isObject3D ? (o.to.userData.h || 1.4) : 1.4, gY = o.ground != null ? o.ground : (o.from ? o.from.y - (mode === 'lose' ? 1.4 : 2.4) : 0);
+  for (let k = 0; k < n; k++) { const m = C.mesh(1.15 * sz), a = rnd(0, Math.PI * 2), c = { m, t: -(o.delay || 0) - k * (mode === 'rain' ? .11 : mode === 'pay' ? .08 : .045), ph: 0, spin: rnd(14, 20), k, b: 0 };
+    if (mode === 'gain') { c.p = o.from.clone(); c.v = new TH.Vector3(Math.cos(a) * rnd(1, 2.2), rnd(4.5, 6.2), Math.sin(a) * rnd(1, 2.2)); c.fly = rnd(.36, .48); }
+    else if (mode === 'lose') { c.p = o.from.clone(); c.v = new TH.Vector3(Math.cos(a) * rnd(2.2, 4), rnd(5, 7.5), Math.sin(a) * rnd(2.2, 4)); }
+    else if (mode === 'rain') { wp(o.to, tmp); c.p = tmp.clone().add(new TH.Vector3(rnd(-1.4, 1.4), rnd(5, 7), rnd(-1.4, 1.4))); c.v = new TH.Vector3(0, rnd(-2, 0), 0); c.fly = 0; }
+    else { c.p = o.from.clone(); c.a = o.from.clone(); c.v = new TH.Vector3(); }
+    m.position.copy(c.p); m.visible = false; m.rotation.y = rnd(0, 6); st.s.add(m); list.push(c); }
+  return new Promise(done => { let alive = n; const f = (t, dt) => { if (st.dead) { const j = st.upd.indexOf(f); if (j >= 0) st.upd.splice(j, 1); done(); return; }
+    list.forEach(c => { if (c.gone) return; c.t += dt; if (c.t < 0) return; const m = c.m; m.visible = true; m.rotation.y += c.spin * dt;
+      const kill = () => { c.gone = 1; st.s.remove(m); alive--; };
+      if (mode === 'gain' || mode === 'rain') {
+        if (c.t < c.fly) { c.v.y -= 20 * dt; c.p.addScaledVector(c.v, dt); m.scale.setScalar(1.15 * sz * Math.min(1, .3 + c.t * 6)); }
+        else { // imán: acelera hacia el pecho del personaje y se encoge al llegar
+          wp(o.to, tmp); tmp.y += mode === 'rain' ? h * 1.05 : h * .7; const d = tmp.clone().sub(c.p), L = d.length(); c.ph += dt; const sp = Math.min(40, 6 + c.ph * 55);
+          if (L < .25 || c.ph > 1.2) { kill(); glintAt(st, tmp.clone().add(new TH.Vector3(0, .2, 0))); C.ding(c.k); if (st.burst) st.burst(tmp.clone(), ['#ffe27a', '#ffffff'], 5, { spd: 2.2, size: .22, life: 300, g: 1 }); if (o.onEach) o.onEach(c.k); return; }
+          c.v.lerp(d.normalize().multiplyScalar(sp), Math.min(1, dt * 10)); c.p.addScaledVector(c.v, dt); m.scale.setScalar(1.15 * sz * Math.max(.45, Math.min(1, L / 1.2))); c.spin = 26; }
+      } else if (mode === 'lose') { c.v.y -= 20 * dt; c.p.addScaledVector(c.v, dt); if (c.p.y < gY + .3 && c.v.y < 0) { c.p.y = gY + .3; c.b++; c.v.y *= -.42; c.v.x *= .6; c.v.z *= .6; c.spin *= .6; C.clink(); if (c.b > 2) c.rest = c.rest || c.t; }
+        if (c.rest) { const q = (c.t - c.rest) / .5; m.visible = Math.floor(q * 10) % 2 === 0; m.scale.setScalar(1.15 * sz * (1 - q * .5)); if (q >= 1) { kill(); return; } } if (c.t > 2.6) { kill(); return; } }
+      else { const q = Math.min(1, c.t / .8); wp(o.to, tmp); tmp.y += h * .9; c.p.lerpVectors(c.a, tmp, q * q * (3 - 2 * q)); c.p.y += Math.sin(q * Math.PI) * 2.6; if (q >= 1) { kill(); glintAt(st, tmp.clone()); C.ding(c.k); if (o.onEach) o.onEach(c.k); return; } }
+      m.position.copy(c.p); if (Math.random() < dt * 2.5) glintAt(st, c.p.clone().add(new TH.Vector3(rnd(-.15, .15), rnd(.05, .25), 0)), '#ffffff', .55, 220); });
+    if (alive <= 0) { const j = st.upd.indexOf(f); if (j >= 0) st.upd.splice(j, 1); done(); } }; st.upd.push(f); }); };
 })();
