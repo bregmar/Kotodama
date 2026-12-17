@@ -105,9 +105,9 @@ DUEL.mame = { n: '¡Fuera, Oni!', e: '👹', d: 'Es Setsubun: los oni se asoman 
       const wins = [-1.3, 0, 1.3].map(x => { const g = new TH.Group(); g.position.set(x, 1.25, .31); h.add(g); g.add(mesh(new TH.BoxGeometry(1.05, 1.05, .05), Mt(0x2b1a10))); const sh = mesh(new TH.BoxGeometry(.48, 1, .06), Mt(0xfdf6e3), -.27, 0, .03); const sh2 = mesh(new TH.BoxGeometry(.48, 1, .06), Mt(0xfdf6e3), .27, 0, .03); g.add(sh, sh2);
         const face = sprite('👹', .9, 0, 0, .05); face.visible = false; g.add(face); return { g, sh, sh2, face, open: 0, kind: null }; });
       h.add(lantern(-2.3, 2.2, .4, .7), lantern(2.3, 2.2, .4, .7));
-      const mon = await C.makeMon(S0.pl[i].c, 1.3); mon.position.set(HX[i], 0, 1.4); mon.rotation.y = Math.PI; mon.userData.tagY = 1.8; sc.add(mon);
+      const mon = await C.makeMon(S0.pl[i].c, 1.3); mon.position.set(HX[i], 0, 1.4); mon.rotation.y = Math.PI; mon.userData.tagY = -.02; sc.add(mon); // marcador a los pies: arriba tapaba las ventanas (Mario)
       P.push({ h, wins, mon, pts: 0, stun: 0, cpu: cpu(S0, i), cool: 0 }); }
-    P.forEach(p => { if (!p.mon.userData.tagY) p.mon.userData.tagY = 1.75; }); const tags = F.tags(st, P.map(p => p.mon), 'sm'); P.forEach((p, i) => tags.set(i, '👹 0'));
+    const tags = F.tags(st, P.map(p => p.mon), 'fz-tfoot'); P.forEach((p, i) => tags.set(i, '👹 0'));
     // misma secuencia para los dos: [tiempo, ventana, tipo]
     const seq = []; let tt = 1; while (tt < 20) { const w = Math.floor(rand() * 3), good = rand() < .2; seq.push([tt, w, good ? 'good' : 'oni', .9 + rand() * .5 - tt * .012]); tt += .55 + rand() * .45 - tt * .008; }
     const throwBean = (i, w) => { const p = P[i], from = p.mon.position.clone().setY(1.2), to = p.h.position.clone().add(new TH.Vector3([-1.3, 0, 1.3][w], 1.25, .4)); for (let k = 0; k < 3; k++) { const b = mesh(new TH.SphereGeometry(.07, 8, 6), Mt(0xd9b45a)); sc.add(b); const o = new TH.Vector3(rnd(-.15, .15), rnd(-.1, .1), 0);
@@ -116,7 +116,7 @@ DUEL.mame = { n: '¡Fuera, Oni!', e: '👹', d: 'Es Setsubun: los oni se asoman 
       setTimeout(() => { if (W.kind === 'oni' && W.open > .5) { W.kind = 'hit'; p.pts++; C.sfx.hit(); st.burst(W.g.getWorldPosition(new TH.Vector3()), ['#ffd45a', '#ff4d6d', '#fff'], 14, { spd: 3 }); W.face.material.map = X().emojiSprite('💫', 1).material.map; tags.set(i, '👹 ' + p.pts); }
         else if (W.kind === 'good' && W.open > .5) { W.kind = 'sad'; p.pts = Math.max(0, p.pts - 2); p.stun = .8; C.sfx.lose(); act(p.mon, 'fall', .9); tags.set(i, '😢 −2 · 👹 ' + p.pts); } else C.tone(200, 0, .05, 'sine', .03); tags.place(); }, 220); };
     let run = false; const off = vsPads(S0, [{ t: '◀' }, { t: '●' }, { t: '▶' }], hit);
-    vlook(st, new TH.Vector3(0, 1.2, -.8), 8.6, 3.2); st.camP.copy(st.camT); tags.place(); await C.countdown(); run = true; const ck = F.clock(20); let si = 0; const faces = { oni: '👹', good: '😊' };
+    if (st.portrait || (st.cam.aspect || 1.5) < 1.25) G.FZ_FIT(st, new TH.Vector3(0, 1.1, -.8), 8.6, 3.2, 5.1, -2.1); else vlook(st, new TH.Vector3(0, 1.2, -.8), 8.6, 3.2); st.camP.copy(st.camT); const placer = () => tags.place(); st.upd.push(placer); await C.countdown(); run = true; const ck = F.clock(20); let si = 0; const faces = { oni: '👹', good: '😊' };
     await F.runLoop(st, (t, dt) => { ck.set(t);
       while (si < seq.length && seq[si][0] <= t) { const [, w, kind, life] = seq[si++]; P.forEach(p => { const W = p.wins[w]; if (W.kind) return; W.kind = kind; W.life = life; W.face.material.map = X().emojiSprite(faces[kind], 1).material.map; W.face.visible = true; }); }
       P.forEach((p, i) => { p.stun -= dt; p.cool -= dt; p.mon.userData.lean = (p.mon.userData.lean || 0) * Math.pow(.02, dt);
@@ -124,7 +124,7 @@ DUEL.mame = { n: '¡Fuera, Oni!', e: '👹', d: 'Es Setsubun: los oni se asoman 
           W.sh.position.x = -.27 - W.open * .42; W.sh2.position.x = .27 + W.open * .42; W.face.scale.setScalar(.9 * Math.max(.01, W.open));
           if (p.cpu && W.kind && W.open > .6 && !W.seen) { W.seen = 1; const ok = W.kind === 'oni' ? Math.random() < G.FZ_P(p.cpu, .78) : Math.random() < .1; if (ok) setTimeout(() => hit(i, w), G.FZ_T(p.cpu, rnd(260, 520))); } if (!W.kind) W.seen = 0; }); });
       return t >= 20; });
-    run = false; ck.rm(); off(); if (P[0].pts === P[1].pts) P[ri(2)].pts += .5; const w = P[0].pts > P[1].pts ? 0 : 1; await winFx(st, P, w); tags.rm(); return end(P); } };
+    run = false; ck.rm(); off(); if (P[0].pts === P[1].pts) P[ri(2)].pts += .5; const w = P[0].pts > P[1].pts ? 0 : 1; await winFx(st, P, w); st.upd.splice(st.upd.indexOf(placer), 1); tags.rm(); return end(P); } };
 
 // ===================== VS 3) El tronco del estanque (equilibrio) =====================
 // carpa koi estilo anime: cuerpo redondito, aletas de velo, ojos grandes y manchas (kohaku, sanke, showa, ogon…). Mira hacia +z

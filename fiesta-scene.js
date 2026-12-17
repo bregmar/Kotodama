@@ -289,8 +289,10 @@ G.FZ_SCENE.sensoji = {
     const gate = new TH.Group(); const red = M(0xd42a1e, { roughness: .5 }); [-1.6, 1.6].forEach(x => { const c = new TH.Mesh(new TH.BoxGeometry(.4, 2.6, .4), red); c.position.set(x, 1.3, 0); gate.add(c); });
     const rf = new TH.Mesh(new TH.ConeGeometry(3.1, 1.1, 4), M(0x2e3a3a, { roughness: .5 })); rf.rotation.y = Math.PI / 4; rf.scale.set(.75, .8, .4); rf.position.y = 3.3; gate.add(rf); const bm = new TH.Mesh(new TH.BoxGeometry(4, .5, 1.1), red); bm.position.y = 2.75; gate.add(bm);
     const lan = P.chochin(0xd42a1e); lan.scale.setScalar(2.3); lan.position.y = 1.45; gate.add(lan); const tx = new TH.Mesh(new TH.PlaneGeometry(.7, .9), new TH.MeshBasicMaterial({ map: tex(64, 96, (c) => { c.fillStyle = '#111'; c.font = 'bold 44px serif'; c.textAlign = 'center'; c.fillText('雷', 32, 45); c.fillText('門', 32, 90); }), transparent: true })); tx.position.set(0, 1.45, .71); gate.add(tx);
-    if (nw) { gate.children.slice().forEach(c => gate.remove(c)); gate.add(X2.gate({ w: 4, d: 1.6, h: 2.7 })); const cl = X2.chochin(.6); cl.position.y = 1.5; gate.add(cl); tx.position.set(0, 1.5, .63); gate.add(tx); }
-    { const e = S.scn.E.find(e => e.b.bri === 0 && e.b.brj === 0); const a = e.a, b = e.b; gate.scale.setScalar(.8); TK.put(S, gate, (a.x + b.x) / 2, (a.z + b.z) / 2, Math.atan2(b.x - a.x, b.z - a.z)); }
+    // la puerta queda en el atajo: alta y con el paso del centro ancho para que el personaje en su nube pase por dentro (farol colgado arriba)
+    if (nw) { gate.children.slice().forEach(c => gate.remove(c)); gate.add(X2.gate({ w: 5.6, d: 1.8, h: 5, mid: .5, beam: .9, sideH: 2.6 })); const cl = X2.chochin(.4); cl.position.y = 3.95; gate.add(cl); tx.scale.setScalar(.62); tx.position.set(0, 3.95, .43); gate.add(tx); }
+    else { gate.children.forEach(c => { if (c.geometry && c.geometry.type === 'BoxGeometry' && c.position.y < 2) { c.scale.y = 1.6; c.position.y = 2.08; } }); bm.position.y = 4.4; rf.position.y = 4.95; lan.scale.setScalar(1.3); lan.position.y = 3.75; tx.scale.setScalar(.6); tx.position.set(0, 3.75, .45); }
+    { const e = S.scn.E.find(e => e.b.bri === 0 && e.b.brj === 0); const a = e.a, b = e.b; TK.put(S, gate, (a.x + b.x) / 2, (a.z + b.z) / 2, Math.atan2(b.x - a.x, b.z - a.z)); }
     // puerta Hōzōmon antes de la escalinata y la pagoda de 5 pisos
     
     // escalinata con faroles y faroles de piedra a los lados del camino
@@ -339,7 +341,7 @@ G.FZ_SCENE.chureito = {
     TK.inst(s, nw ? X2.bush(0x46b84a, 0xff8ab0) : P.bush(0x46b84a), TK.spots(S, 26, { clear: 1.4, sep: 1.3 })); TK.inst(s, P.flowers([0xffe14a, 0xff6aa2, 0xffffff, 0xc58bff]), TK.spots(S, 50, { clear: 1.2, sep: .9 }), { shadow: false });
     TK.inst(s, nw ? X2.rocks(0x8e8478) : P.rock(0x8e8478), TK.spots(S, 18, { clear: 1.5, minH: -1 }));
     // torii rojos en la subida y faroles de papel
-    TK.inst(s, P.toro(0xe8453c), TK.alongPath(S, 99, 0).length ? S.scn.E.filter(e => e.stairs).map(e => ({ x: lerp(e.a.x, e.b.x, .5), y: Math.min(e.a.y, e.b.y) + .1 + Math.abs(e.b.y - e.a.y) * .45, z: lerp(e.a.z, e.b.z, .5), ry: Math.atan2(e.b.x - e.a.x, e.b.z - e.a.z), s: .72 })) : []);
+    TK.inst(s, P.toro(0xe8453c), TK.alongPath(S, 99, 0).length ? S.scn.E.filter(e => e.stairs).map(e => ({ x: lerp(e.a.x, e.b.x, .5), y: Math.min(e.a.y, e.b.y) + .1 + Math.abs(e.b.y - e.a.y) * .45, z: lerp(e.a.z, e.b.z, .5), ry: Math.atan2(e.b.x - e.a.x, e.b.z - e.a.z), s: 2.1 })) : []); // altos: el personaje en su nube pasa por dentro
     const lan = TK.alongPath(S, 4.4, 1.2, { noStairs: true }).filter((p, i) => i % 2 === 0); TK.inst(s, P.lantern(), lan.map(p => Object.assign(p, { s: .7 })));
     // Fuji grande detrás, reflejado en el lago
     const fj = new TH.Group(); const mt = new TH.Mesh(new TH.ConeGeometry(42, 26, 64, 1, true), M(0x4a68b8, { roughness: .9 })); mt.position.y = 13; fj.add(mt); const sn = new TH.Mesh(new TH.ConeGeometry(15, 9.4, 64), M(0xffffff, { roughness: .7, emissive: 0xffffff, emissiveIntensity: .1 })); sn.position.y = 21.3; fj.add(sn); fj.position.set(8, -2, -95); s.add(fj);
