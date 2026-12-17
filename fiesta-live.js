@@ -99,6 +99,8 @@
     return out; };
   const clean = (el) => { const c = el.cloneNode(true); c.removeAttribute('id'); $$('.knob', c).forEach(k => { k.style.transform = ''; k.classList.remove('on'); }); if (c.classList.contains('on') && c.classList.contains('stick')) c.classList.remove('on'); $$('.stick.on', c).forEach(x => x.classList.remove('on')); /* la perilla se mueve sola en el control: no hace falta reenviar la vista en cada movimiento */ $$('[id]', c).forEach(x => { x.dataset.hid = x.id; x.removeAttribute('id'); }); $$('canvas', c).forEach(x => x.remove()); return c.outerHTML; };
   const mirror = () => { const s = S(); if (!s) { if (inGame) N.end(null); return; }
+    // durante un minijuego el video del tablero se pausa: el iPad central ya va al límite dibujando el minijuego y codificando video para cada control
+    if (N.stream) { const on = !(s.st && s.st.pace && s.st.pace !== 1); N.stream.getVideoTracks().forEach(t => { if (t.enabled !== on) t.enabled = on; }); }
     s.pl.forEach((p, i) => { if (!p.dev || !links[p.dev]) return; const els = view(i); roots[p.dev] = els; const html = els.map(clean), key = html.join('\u0001') + '|' + (s.who === i ? 1 : 0);
       const info = s.miInfo && s.miInfo.how[i] ? { t: s.miInfo.t, how: s.miInfo.how[i] } : null, k2 = key + (info ? info.t : '');
       meSend(s, p);
