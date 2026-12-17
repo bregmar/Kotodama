@@ -12,7 +12,7 @@ const R = {
   carritos: () => mk(B => { B.add('box', 0, .45, 0, 1.4, .45, 2.2, red).add('box', 0, .85, -.25, 1, .5, .8, 0xff6b6b).add('box', 0, 1.05, .35, .1, .5, .1, dark, 0, -.5).add('tor', 0, 1.3, .45, .45, .45, .45, dark, 0, -.6).add('box', 0, .5, 1.12, 1.2, .2, .05, gold);
     [[-.8, -.7], [.8, -.7], [-.8, .75], [.8, .75]].forEach(([x, z]) => B.add('cyl12', x, .35, z, .7, .3, .7, dark, 0, 0, PI / 2).add('cyl12', x * 1.02, .35, z, .35, .32, .35, 0xdddddd, 0, 0, PI / 2)); }),
   daruma: () => { const d = G.FZ_DARUMA(2, red); return d; },
-  ojos: () => G.FZ_DARUMA(2, 0xe0a800),
+  ojos: () => G.FZ_DARUMA3D ? G.FZ_DARUMA3D({ col: 0xc8161d, s: 1.05, eyes: 1 }) : G.FZ_DARUMA(2, 0xe0a800),
   arbol: () => both(mk(B => { B.add('cyl12', 0, 1.2, 0, .55, 2.6, .55, 0x6b3f22); [[.8, .6, 0], [-.8, 1.3, 0], [.8, 2, .1]].forEach(([x, y]) => B.add('box', x / 2, y, 0, .9, .12, .12, 0x6b3f22).add('ico1', x * 1.05, y + .05, 0, .55, .45, .55, 0x3aa65a)); }), (() => { const d = G.FZ_DARUMA(.8, red); d.position.y = 2.5; return d; })()),
   matcha: () => mk(B => { B.add('hemi', 0, .7, 0, 1.8, 1.4, 1.8, 0x3a2a24, 0, PI).add('cyl12', 0, .66, 0, 1.6, .06, 1.6, 0x6fae3a).add('sph', .2, .7, .1, .6, .08, .5, 0xb8e07a).add('cyl12', 0, 0, 0, .8, .14, .8, 0x2a1d18);
     B.add('cyl12', 1.25, .9, .2, .16, 1, .16, 0xe8d6a0, 0, 0, -.35); for (let k = 0; k < 10; k++) B.add('cyl6', 1.05 + Math.cos(k * .63) * .12, .3, .2 + Math.sin(k * .63) * .12, .04, .45, .04, 0xf1e2b8, 0, 0, -.35); }),
