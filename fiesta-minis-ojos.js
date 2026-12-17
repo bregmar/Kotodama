@@ -76,7 +76,7 @@ const fude = (TH, Mt) => { const b = new TH.Group(), h = new TH.Group(); b.add(h
 
 MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', noDress: true, d: 'Pide un deseo y pinta con el dedo el ojo de tu daruma. Rellena todo el círculo blanco con tinta… ¡sin salirte de la línea! Gana quien lo pinte más completo y más limpio. Al ganador se le cumple el deseo: ¡su daruma recibe el otro ojo! 10 segundos.', how: () => '☝️ Pinta el ojo con el dedo',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, n = S0.pl.length, D = G._fzOjosD || 10, Mt = (c, o) => F.M(c, o), mesh = (...a) => F.mesh(...a);
-    const sc = st.newScene(); st.setScene(sc); const SP = 4, W = Math.max(14, n * SP + 6); const H = hall(sc, W, C, TH, Mt, mesh);
+    const sc = st.newScene(); st.setScene(sc); const SP = n <= 2 ? 7 : 4, W = Math.max(14, n * SP + 6); const H = hall(sc, W, C, TH, Mt, mesh);
     // mesa larga y baja, laqueada, con camino de tela
     const tw = (n - 1) * SP + 3.4; sc.add(mesh(new TH.BoxGeometry(tw, .1, 2.6), Mt(0x2a120c, { roughness: .25 }), 0, .5, 0)); sc.add(mesh(new TH.BoxGeometry(tw - .2, .02, 1.2), Mt(0xc9a24a, { roughness: .6 }), 0, .56, .1));
     for (const x of [-tw / 2 + .3, tw / 2 - .3]) for (const z of [-1, 1]) sc.add(mesh(new TH.BoxGeometry(.2, .45, .2), Mt(0x2a120c), x, .23, z));
