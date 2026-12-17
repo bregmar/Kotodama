@@ -169,6 +169,7 @@ const pjMon = async (k, h) => {
     if (f) for (const cl of ['walk', 'run']) { const a = acts[cl]; if (!a) continue; let mn = [1e9, 1e9], mx = [-1e9, -1e9]; for (let s = 0; s < 16; s++) { a.reset(); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * s / 16); relax(rest); g.updateMatrixWorld(true); f.getWorldPosition(v); g.worldToLocal(q.copy(v)); mn = [Math.min(mn[0], q.x), Math.min(mn[1], q.z)]; mx = [Math.max(mx[0], q.x), Math.max(mx[1], q.z)]; mixer.stopAllAction(); }
       const rg = Math.max(mx[0] - mn[0], mx[1] - mn[1]); if (rg > .02 * h) NAT[cl] = 2 * rg / a.getClip().duration; } } catch (e) { }
   g.userData.nat = NAT;
+  let HB = null; m.traverse(o => { if (!HB && o.isBone && /^(mixamorig:?)?head$/i.test(o.name)) HB = o; }); const GZ = .5, GQ = new TH.Quaternion(), GQ2 = new TH.Quaternion(), GA = new TH.Vector3();
   const go = (n, fade = .35, from = 0) => { const a = acts[n]; if (!a || cur === a) return; a.reset(); a.time = from; a.setEffectiveWeight(1); a.enabled = true; a.play(); if (cur) cur.crossFadeTo(a, fade, true); else a.fadeIn(fade); cur = a; };
   const A = { seen: 0, tick: (dt) => {
     g.getWorldPosition(W); if (last) { const d = Math.hypot(W.x - last.x, W.z - last.z); spd += ((dt ? d / dt : 0) - spd) * Math.min(1, dt * 8); } last = (last || P0).copy(W);
@@ -186,7 +187,9 @@ const pjMon = async (k, h) => {
       if (idleT > .5 && now > hold) { if (base == null) base = g.rotation.y; FACE.cam.getWorldPosition(CP); g.parent.getWorldQuaternion(CQ); CF.set(0, 0, 1).applyQuaternion(CQ); let d = Math.atan2(CP.x - W.x, CP.z - W.z) - Math.atan2(CF.x, CF.z) - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); g.rotation.y += d * (1 - Math.exp(-dt * 3.5)); }
       else if (base != null && mode !== 'idle') { let d = base - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); g.rotation.y += d * (1 - Math.exp(-dt * 14)); if (Math.abs(d) < .02) { g.rotation.y = base; base = null; } }
       ry = g.rotation.y; } else { ry = null; base = null; }
-    mixer.update(dt); relax(rest); } };
+    mixer.update(dt); relax(rest);
+    // mirar arriba/abajo (el dado que gira, o cabizbajo): solo se inclina la cabeza, suave (g.userData.gaze: 1 arriba, -1 abajo)
+    A.gz = (A.gz || 0) + ((g.userData.gaze || 0) - (A.gz || 0)) * Math.min(1, dt * 7); if (HB && HB.parent && Math.abs(A.gz) > .005) { HB.parent.getWorldQuaternion(GQ).invert(); g.getWorldQuaternion(GQ2); GA.set(1, 0, 0).applyQuaternion(GQ2).applyQuaternion(GQ); HB.quaternion.premultiply(GQ2.setFromAxisAngle(GA.normalize(), -A.gz * GZ)); } } };
   g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; mixer.stopAllAction(); cur = null; a.reset(); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); relax(rest); return 1; };
   g.userData.has = (n) => !!acts[n];
   // para el control de cada quien: qué animación lleva y a qué ritmo; y forzar una animación (en el control se repite la de la pantalla grande)
@@ -324,6 +327,7 @@ const coinFx = (i, d) => { if (!S || !S.pl[i].obj) return; const TH = T(), o = S
   for (let k = 0; k < n; k++) setTimeout(() => { if (!S) return; const c = coinMesh(); S.st.s.add(c); const from = d > 0 ? base.clone().add(new TH.Vector3(rnd(-1, 1), 5 + k * .2, rnd(-1, 1))) : base.clone().add(new TH.Vector3(0, 1.4, 0)), to = d > 0 ? base.clone().add(new TH.Vector3(0, 1.2, 0)) : base.clone().add(new TH.Vector3(rnd(-3, 3), -.5, rnd(-3, 3)));
     S.st.tween(d > 0 ? 420 : 600, (q) => { c.position.lerpVectors(from, to, d > 0 ? q * q : q); if (d < 0) c.position.y += Math.sin(q * Math.PI) * 2; c.rotation.z += .35; }).then(() => { if (!S) return; S.st.s.remove(c); if (d > 0) { tone(1318 + k * 40, 0, .09, 'sine', .07); tone(1976 + k * 40, .05, .12, 'sine', .05); S.st.burst(to, ['#ffd45a', '#fff'], 4, { spd: 2, size: .25, life: 300 }); } }); }, k * 90);
   if (d < 0) { tone(330, 0, .18, 'triangle', .08); tone(247, .12, .25, 'triangle', .07); }
+  if (d > 0 && G.FZ_JUICE) G.FZ_JUICE.coinsTo(i, n); // y vuelan a su fichita de la esquina
   const el = document.getElementById('fzc' + i); if (el) { el.parentElement.classList.remove('bump', 'drop'); void el.offsetWidth; el.parentElement.classList.add(d > 0 ? 'bump' : 'drop'); } };
 const itemFx = async (i, k) => { const IT = G.FZ_ITEMS[k]; if (!IT) return; [523, 659, 784, 1047].forEach((f, j) => tone(f, j * .09, .25, 'triangle', .08)); const o = ovl(`<div class="fz-got"><div class="fz-gi">${G.FZ_ICO(k)}</div><b>¡${esc(S.pl[i].name)} consiguió ${esc(IT.n)}!</b><small>${esc(IT.d)}</small></div>`, 'fz-gotov'); S.st.confetti && S.pl[i].obj && S.st.confetti(S.pl[i].obj.position.clone().setY(3), 40); await sleep(1700); o.classList.add('out'); await sleep(300); o.remove(); };
 const addF = (i, n) => { const p = S.pl[i]; const before = p.f; p.f = Math.max(0, p.f + n); const d = p.f - before; if (d) coinFx(i, d); if (d < 0) p.sx.lost -= d; if (d > 0) { sfx.coin(Math.ceil(d / 2)); float(i, '+' + d + ' 🎉', 'good'); } else if (d < 0) { sfx.lose(); float(i, d + ' 🎉', 'bad'); } hud(); return d; };
@@ -420,8 +424,9 @@ const stepTex = (n, col) => canvasTex(256, 256, (g) => { // Mario: números de p
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.font = `${n > 9 ? 116 : 140}px KotoDice, "Baloo 2", system-ui, sans-serif`;
   g.lineWidth = 18; g.strokeStyle = '#1a1a1a'; g.strokeText(String(n), 128, 112); g.fillStyle = '#fff'; g.fillText(String(n), 128, 112);
   g.font = '900 40px "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif'; g.lineWidth = 8; g.strokeText(KNUM(n) + '歩', 128, 196); g.fillStyle = '#ffe27a'; g.fillText(KNUM(n) + '歩', 128, 196); });
-const stepBadge = (i, n) => { const TH = T(), p = S.pl[i], sp = new TH.Sprite(new TH.SpriteMaterial({ map: stepTex(n, COLS[i]), transparent: true, depthWrite: false, depthTest: false })); sp.renderOrder = 20; sp.userData.s = 1.5; sp.scale.setScalar(.01); S.st.s.add(sp);
-  const side = new TH.Vector3(), fol = () => { const o = p.obj; if (!o || !sp.parent) return; const h = o.userData.h || 1.3; side.set(1, 0, 0).applyQuaternion(S.st.cam.quaternion).setY(0).normalize().multiplyScalar(1.05 * h + .5); sp.position.copy(o.position).add(side); sp.position.y += .75 * h + (o.userData.ride ? 0 : .3); };
+const stepBadge = (i, n, from) => { const TH = T(), p = S.pl[i], sp = new TH.Sprite(new TH.SpriteMaterial({ map: stepTex(n, COLS[i]), transparent: true, depthWrite: false, depthTest: false })); sp.renderOrder = 20; sp.userData.s = 1.5; sp.scale.setScalar(.01); S.st.s.add(sp);
+  // Mario (2026-12-17): los pasos que faltan van sobre la cabeza (si viene del dado, baja volando desde donde reventó)
+  const t0 = performance.now(), tgt = new TH.Vector3(), fol = () => { const o = p.obj; if (!o || !sp.parent) return; const h = o.userData.h || 1.3; tgt.copy(o.position); tgt.y += 1.05 * h + 1.05; const k = from ? Math.min(1, (performance.now() - t0) / 420) : 1; if (k < 1) sp.position.lerpVectors(from, tgt, 1 - Math.pow(1 - k, 3)); else sp.position.copy(tgt); };
   fol(); S.st.upd.push(fol); sp.userData.n = n;
   sp.userData.set = (m) => { if (!sp.parent || m === sp.userData.n) return; sp.userData.n = m; const old = new TH.Sprite(new TH.SpriteMaterial({ map: sp.material.map, transparent: true, depthWrite: false, depthTest: false })); old.renderOrder = 19; old.position.copy(sp.position); old.scale.copy(sp.scale); S.st.s.add(old);
     S.st.tween(450, (k) => { old.position.y = sp.position.y - k * 1.1; old.material.opacity = 1 - k; old.scale.setScalar(sp.userData.s * (1 - .35 * k)); }).then(() => { S && S.st.s.remove(old); old.material.map !== sp.material.map && old.material.dispose(); });
@@ -433,27 +438,42 @@ const dieFace = (die, n) => { const TH = T(), d = new TH.Object3D(); d.position.
 const rollDice = async (i, nd0) => { // Mario: al golpear el dado solo se ve ese personaje
   const hid = S.pl.filter((q, j) => j !== i && q.obj && q.obj.visible).map(q => q.obj); hid.forEach(o => { o.visible = false; });
   try { return await rollDice0(i, nd0); } finally { hid.forEach(o => { o.visible = true; }); } };
-const rollDice0 = async (i, nd0) => {
-  const slow = nd0 < 0, nd = slow ? 1 : nd0, TH = T(), p = S.pl[i], dice = [], vals = [];
+const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia): acabado de consola. Mira el dado girar, se agacha, salta, lo golpea (destello, aro de luz, estrellas), el número brilla, el dado revienta y el personaje reacciona
+  const slow = nd0 < 0, nd = slow ? 1 : nd0, TH = T(), p = S.pl[i], dice = [], vals = [], J = G.FZ_JUICE, o0 = p.obj;
   await dieFontLoad(); const dcol = DIE_COL[String(nd0)] || DIE_COL[1];
-  for (let d = 0; d < nd; d++) { const die = new TH.Mesh(roundBox(1.2), [1, 6, 2, 5, 3, 4].map(n => new TH.MeshStandardMaterial({ map: dieTex(n, dcol), roughness: .32, metalness: .02 }))); die.castShadow = true; S.st.s.add(die); dice.push(die); }
-  let spin = true; const f = (t, dt) => { dice.forEach((die, d) => { if (!die.parent) return; const px = p.obj.position.x + (d - (nd - 1) / 2) * 1.4, py = p.obj.position.y + 3.6, pz = p.obj.position.z; if (die.userData.n) { die.position.set(px, py + Math.sin(t * 2 + d) * .08, pz); die.quaternion.slerp(dieFace(die, die.userData.n), Math.min(1, dt * 7)); return; } if (!spin) return; die.rotation.x += dt * (9 + d); die.rotation.y += dt * (11 - d); die.position.set(p.obj.position.x + (d - (nd - 1) / 2) * 1.4, p.obj.position.y + 3.6 + Math.sin(t * 6 + d) * .12, p.obj.position.z); }); }; S.st.upd.push(f);
+  // cámara baja y de frente: el dado gira arriba de su cabeza y el personaje lo mira
+  S.st.look(o0.position.clone().add(new TH.Vector3(0, 2, 0)), 7.2, 1.3); faceTo(o0, S.st.camT.x, S.st.camT.z, 350); o0.userData.gaze = 1; o0.userData.lean = .1; { const c0 = S.st.camP.clone(); S.st.tween(650, (k) => S.st.camP.lerpVectors(c0, S.st.camT, k)); } // la cámara llega rápido y suave, así el dado no se sale de la pantalla al golpearlo
+  for (let d = 0; d < nd; d++) { const die = new TH.Mesh(roundBox(1.2), [1, 6, 2, 5, 3, 4].map(n => new TH.MeshStandardMaterial({ map: dieTex(n, dcol), roughness: .32, metalness: .02 }))); die.castShadow = true; S.st.s.add(die); dice.push(die);
+    const halo = new TH.Sprite(new TH.SpriteMaterial({ map: S.st.glow, color: dcol, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); halo.scale.setScalar(3.4); halo.material.opacity = .55; S.st.s.add(halo); die.userData.halo = halo; }
+  let spin = true; const f = (t, dt) => { dice.forEach((die, d) => { if (!die.parent) return; const px = p.obj.position.x + (d - (nd - 1) / 2) * 1.4, py = p.obj.position.y + 3.6, pz = p.obj.position.z, hl = die.userData.halo;
+    if (hl) { hl.position.set(px, py, pz - .2); hl.scale.setScalar(3.2 + Math.sin(t * 7 + d) * .35 + (die.userData.n ? 1.2 : 0)); }
+    if (die.userData.n) { die.position.set(px, py + Math.sin(t * 2 + d) * .08, pz); die.quaternion.slerp(dieFace(die, die.userData.n), Math.min(1, dt * 9)); return; } if (!spin) return; die.rotation.x += dt * (9 + d); die.rotation.y += dt * (11 - d); die.position.set(px, py + Math.sin(t * 6 + d) * .12, pz); }); }; S.st.upd.push(f);
   for (let d = 0; d < nd; d++) {
     let face = 1, fs = null, ft = null; if (slow) { fs = emojiSprite('1', 1.2, COLS[i]); S.st.s.add(fs); ft = setInterval(() => { face = face % 6 + 1; fs.material.map = emojiSprite(String(face), 1.2, COLS[i]).material.map; sfx.beep && C0.tone(500 + face * 60, 0, .05, 'sine', .05); }, 700); S.st.upd.push(fsF = () => { if (fs.parent) fs.position.copy(dice[0].position).add(new TH.Vector3(0, 1.1, 0)); }); }
-    if (human(i)) { const box = document.createElement('div'); box.className = 'fz-rollbox'; box.innerHTML = `<button class="fz-roll">🎲 ¡Salta y golpea${nd > 1 ? ` el dado ${d + 1}` : ' el dado'}!<small>${esc(p.name)}${slow ? ' · el dado va en orden: salta en tu número' : ''}</small></button>${d === 0 ? '<button class="fz-peek">🗺️ Ver mapa</button>' : ''}`; $('#fzov').appendChild(box);
-      await new Promise(r => { $('.fz-roll', box).onclick = r; const pk = $('.fz-peek', box); if (pk) pk.onclick = async () => { box.hidden = true; await mapPeek(i); box.hidden = false; }; }); box.remove(); }
-    else await sleep(slow ? 700 + ri(2800) : 800);
-    if (slow) { clearInterval(ft); }
-    const die = dice[d], o = p.obj, x0 = o.position.x, y0 = o.position.y; o.position.x = die.position.x;
-    await S.st.tween(200, (k) => { o.position.y = y0 + Math.sin(k * Math.PI / 2) * 2.1; o.scale.set(1 - .1 * k, 1 + .15 * k, 1 - .1 * k); });
-    sfx.hit(); o.userData.hitK = 1; act(o, 'jump', .9); spin = false; const pow = emojiSprite('💥', 1.6); pow.position.copy(die.position); S.st.s.add(pow); S.st.tween(260, (k) => { pow.scale.setScalar(1.6 + k * 1.2); pow.material.opacity = 1 - k; pow.material.transparent = true; }).then(() => S && S.st.s.remove(pow));
-    await S.st.tween(110, (k) => die.scale.set(1 + .45 * k, 1 - .5 * k, 1 + .45 * k)); await S.st.tween(220, (k) => { const e = Math.sin(k * Math.PI * 2.5) * (1 - k); die.scale.set(1 - .3 * e, 1 + .45 * e, 1 - .3 * e); die.position.y += .03 * (1 - k); }); spin = true;
-    const n = slow ? face : 1 + ri(6); if (slow) { S.st.s.remove(fs); S.st.upd.splice(S.st.upd.indexOf(fsF), 1); } vals.push(n); S.st.burst(die.position.clone(), ['#ffd45a', '#fff', COLS[i]], 26, { spd: 6, size: .5, life: 600 }); die.userData.n = n; // Mario: el dado se queda mostrando el número que salió
-    S.st.tween(260, (k) => die.scale.setScalar(1 + .25 * eBack(k)));
-    await S.st.tween(260, (k) => { o.position.y = y0 + 2.1 * (1 - k * k); o.scale.set(1, 1, 1); }); o.position.set(x0, y0, o.position.z); sfx.land();
+    const stopDrum = slow ? () => {} : J.drum();
+    if (human(i)) await J.waitHit(slow ? 'Salta en tu número' : nd > 1 ? `¡Golpea! ${d + 1}/${nd}` : '¡Golpea!', d === 0 ? () => mapPeek(i) : null);
+    else await sleep(slow ? 700 + ri(2800) : 900 + ri(500));
+    stopDrum(); if (slow) { clearInterval(ft); }
+    const die = dice[d], o = p.obj, x0 = o.position.x, y0 = o.position.y; o.position.x = die.position.x; o.userData.gaze = .4;
+    await S.st.tween(130, (k) => { o.scale.set(1 + .16 * k, 1 - .24 * k, 1 + .16 * k); }); // se agacha para tomar impulso
+    J.voice(i, 'hup'); act(o, 'jump', .9);
+    await S.st.tween(190, (k) => { o.position.y = y0 + Math.sin(k * Math.PI / 2) * 2.1; o.scale.set(1.16 - .26 * k, .76 + .39 * k, 1.16 - .26 * k); });
+    sfx.hit(); o.userData.hitK = 1; spin = false; J.flash(140); J.shake(.22, 240); J.shock(die.position.clone(), '#ffffff', 3.4, 380); J.stars(die.position.clone(), 9, ['#ffd45a', '#ffffff', COLS[i]]);
+    await S.st.tween(90, (k) => die.scale.set(1 + .45 * k, 1 - .5 * k, 1 + .45 * k)); await S.st.tween(220, (k) => { const e = Math.sin(k * Math.PI * 2.5) * (1 - k); die.scale.set(1 - .3 * e, 1 + .45 * e, 1 - .3 * e); die.position.y += .03 * (1 - k); }); spin = true;
+    const n = slow ? face : 1 + ri(6); if (slow) { S.st.s.remove(fs); S.st.upd.splice(S.st.upd.indexOf(fsF), 1); } vals.push(n); S.st.burst(die.position.clone(), ['#ffd45a', '#fff', COLS[i]], 26, { spd: 6, size: .5, life: 600 }); die.userData.n = n; J.reveal(n); // el dado se queda mostrando el número que salió
+    S.st.tween(300, (k) => die.scale.setScalar(1 + .35 * eBack(k)));
+    await S.st.tween(260, (k) => { o.position.y = y0 + 2.1 * (1 - k * k); o.scale.set(1, 1, 1); }); o.position.set(x0, y0, o.position.z); sfx.land(); J.dust(o.position.clone(), 9); o.userData.hitK = .6;
+    o.userData.gaze = 1;
   }
-  const tot = vals.reduce((a, b) => a + b, 0); await sleep(350);
-  const num = stepBadge(i, tot); num.userData.dice = { dice, f }; await sleep(380);
+  const tot = vals.reduce((a, b) => a + b, 0), avg = tot / nd; await sleep(nd > 1 ? 500 : 650);
+  // el dado revienta en pedacitos y el número baja a la cabeza del personaje
+  const at0 = dice[0].position.clone(); dice.forEach(die => { const hl = die.userData.halo; if (hl) S.st.s.remove(hl), hl.material.dispose(); J.shatter(die, dcol); }); { const j = S.st.upd.indexOf(f); if (j >= 0) S.st.upd.splice(j, 1); }
+  const num = stepBadge(i, tot, at0); o0.userData.gaze = 0; o0.userData.lean = 0;
+  // reacción según lo que salió
+  if (avg >= 4.5) { act(o0, 'cheer', 1.6); J.emote(o0, '✨'); J.voice(i, 'yay'); }
+  else if (avg <= 2) { o0.userData.gaze = -.8; J.emote(o0, '💦'); J.voice(i, 'aw'); J.sad(); setTimeout(() => { if (o0.userData) o0.userData.gaze = 0; }, 1100); }
+  else { act(o0, 'jump', 1); J.emote(o0, '🎵', 1000); J.voice(i, 'ok'); }
+  await sleep(700);
   if (nd > 1) await banner(`${vals.join(' + ')} = <b>${tot}</b>`, 900);
   return { n: tot, num };
 };
@@ -557,13 +577,13 @@ const choose = async (i, at, rem = 1) => {
       if (s2 > 0 && !last) { const nn = emojiSprite(String(s2 + 1), 1.1, col); nn.position.set(q.x, 1.3 + tileY(c), q.z); nn.userData.fix = 1; S.st.s.add(nn); marks.push(nn); }
       if (last) { const pin = emojiSprite('📍', 2.4); pin.position.set(q.x, 2.4 + tileY(c), q.z); pin.userData.base = 2.4 + tileY(c); S.st.s.add(pin); marks.push(pin); const lt = emojiSprite(LL[k], 1.3, col); lt.position.set(q.x + 1.3, 1.6 + tileY(c), q.z); S.st.s.add(lt); marks.push(lt); } });
     const q = S.pts[o.b]; const sp = emojiSprite(o.blocked ? '🚫' : LL[k], 2, col); sp.position.set(q.x, 2.6, q.z); sp.userData.base = 2.6; S.st.s.add(sp); marks.push(sp);
-    const ar = new TH.Mesh(new TH.ConeGeometry(.45, 1, 4), new TH.MeshBasicMaterial({ color: col })); const a = Math.atan2(q.x - n.x, q.z - n.z); ar.rotation.order = 'YXZ'; ar.rotation.set(Math.PI / 2, a, 0); ar.position.set((q.x + n.x) / 2, 1, (q.z + n.z) / 2); S.st.s.add(ar); marks.push(ar); });
+    const ar = new TH.Mesh(new TH.ConeGeometry(.45, 1, 4), new TH.MeshBasicMaterial({ color: col })); const a = Math.atan2(q.x - n.x, q.z - n.z); ar.rotation.order = 'YXZ'; ar.rotation.set(Math.PI / 2, a, 0); ar.position.set((q.x + n.x) / 2, 1, (q.z + n.z) / 2); if (!G.FZ_JUICE) { S.st.s.add(ar); marks.push(ar); } });
   const pulse = (t) => marks.forEach((m, k) => { if (m.isSprite && m.userData.base != null) m.position.y = m.userData.base + Math.sin(t * 4 + k) * .25; }); S.st.upd.push(pulse);
-  const mid = new TH.Vector3(n.x, 0, n.z); opts.forEach(o => { const q = S.pts[o.b]; mid.x += (q.x - n.x) * 1.2; mid.z += (q.z - n.z) * 1.2; }); S.st.look(mid, 6, 15);
-  let k; while (true) { k = await ask(`<h3>🔀 ¿Por dónde sigues?</h3><p class="small">El templo ⛩️ está a ${Math.min(...opts.map(o => o.d)) + 1} casillas por el camino más corto.</p>`, opts.map((o, k) => `<span class="fz-ab" style="--c:${LC[k]}">${LL[k]}</span> ${k === 0 ? 'Camino principal' : (o.m.sea ? '🪨 Puente de piedras' : '⤴️ Atajo')}<small>${o.m.tide && !S.tideLow ? 'cerrado: el agua está alta' : o.m.cost ? `peaje ${o.m.cost} 🎉 · ` : ''}${o.d + 1} pasos al templo ⛩️ · con tus ${rem} pasos ${o.pass ? '¡llegas al templo! ⛩️' : `quedas en 📍 casilla ${KLBL[S.nodes[o.land].k] || ''}${o.left < 99 ? ` (faltarían ${o.left})` : ''}`}</small>`).concat(['🗺️ Ver mapa<small>cada camino con tus pasos y dónde quedas 📍</small>']), opts.map(o => o.blocked).concat([false]), 'fz-low');
+  const mid = new TH.Vector3(n.x, 0, n.z); opts.forEach(o => { const q = S.pts[o.b]; mid.x += (q.x - n.x) * 1.2; mid.z += (q.z - n.z) * 1.2; }); S.st.look(G.FZ_JUICE ? new TH.Vector3(n.x, n.y || 0, n.z) : mid, ...(G.FZ_JUICE ? [7.5, 9] : [6, 15])); // de cerca: las flechas del cruce y los caminos
+  let k; while (true) { k = await ask(`<b class="fz-fq">🔀 ¿Por dónde?</b>`, opts.map((o, k) => `<span class="fz-ab" style="--c:${LC[k]}">${LL[k]}</span><span class="fz-fo">${k === 0 ? 'Camino principal' : (o.m.sea ? '🪨 Puente de piedras' : '⤴️ Atajo')}<small>${o.m.tide && !S.tideLow ? '🌊 cerrado: el agua está alta' : `${o.m.cost ? `🦊 peaje ${o.m.cost} · ` : ''}${o.pass ? '⛩️ ¡llegas al templo!' : `⛩️ a ${o.d + 1} · 📍 ${KLBL[S.nodes[o.land].k] || ''}`}`}</small></span>`).concat(['🗺️']), opts.map(o => o.blocked).concat([false]), 'fz-low fz-fork');
     if (k < opts.length) break; // 🗺️ ver todo el tablero con los caminos marcados y volver a elegir
     { const ps = [S.pts[at], S.pts[S.shrineAt]].concat(...opts.map(o => o.path.map(c => S.pts[c]))).filter(Boolean), c0 = ps.reduce((a, v) => a.add(v), new TH.Vector3()).divideScalar(ps.length), ex = Math.max(...ps.map(v => Math.hypot(v.x - c0.x, v.z - c0.z))); S.st.look(c0.setY(0), ex * 1.15 + 5, ex * 2.1 + 12); }
-    const bk = document.createElement('button'); bk.className = 'fz-roll fz-peekbk'; bk.innerHTML = `↩️ Elegir camino<small>${opts.map((o, k) => `${LL[k]}: ${o.pass ? '⛩️' : '📍 faltan ' + o.left}`).join(' · ')}</small>`; $('#fzov').appendChild(bk); await new Promise(r => bk.onclick = r); bk.remove(); S.st.look(mid, 6, 15); }
+    const bk = document.createElement('button'); bk.className = 'fz-roll fz-peekbk'; bk.innerHTML = `↩️ Elegir camino<small>${opts.map((o, k) => `${LL[k]}: ${o.pass ? '⛩️' : '📍 faltan ' + o.left}`).join(' · ')}</small>`; $('#fzov').appendChild(bk); await new Promise(r => bk.onclick = r); bk.remove(); S.st.look(G.FZ_JUICE ? new TH.Vector3(n.x, n.y || 0, n.z) : mid, ...(G.FZ_JUICE ? [7.5, 9] : [6, 15])); }
   S.st.upd.splice(S.st.upd.indexOf(pulse), 1); marks.forEach(m => S.st.s.remove(m)); focus(i);
   const o = opts[k]; if (k > 0) p.sx.short++; if (o.m.cost) { addF(i, -o.m.cost); await banner(`🦊 Pagas el peaje de ${o.m.cost} fichas`, 900); } return o.b;
 };
@@ -659,10 +679,11 @@ const diceAway = async ({ dice, f }) => { // se desvanece con calma al empezar a
   if (!S) return; dice.forEach(d => { S.st.burst(d.position.clone(), ['#fff', '#ffe27a'], 10, { spd: 2, size: .35, life: 500 }); S.st.s.remove(d); d.material.forEach(m => { m.map && m.map.dispose(); m.dispose(); }); }); const j = S.st.upd.indexOf(f); if (j >= 0) S.st.upd.splice(j, 1); };
 const walk = async (i, n, num) => {
   const p = S.pl[i]; S._w0 = 1; S._wPrev = null; if (num && num.userData.dice) { const dd = num.userData.dice; num.userData.dice = null; await diceAway(dd); } if (n > 0 && p.obj && p.obj.userData.act) await cloudOn(i);
-  for (let k = n; k > 0; k--) { const nx = await choose(i, p.pos, k); p.hist.push(p.pos); p.pos = nx; p.sx.steps++; await hopTo(i, p.pos, k === 1); stepFx(i, p.pos, n - k, k === 1);
+  const J = G.FZ_JUICE; J && J.forkAhead(i, n); // flechas en el próximo cruce, visibles desde antes de llegar
+  for (let k = n; k > 0; k--) { const nx = await choose(i, p.pos, k); p.hist.push(p.pos); p.pos = nx; p.sx.steps++; await hopTo(i, p.pos, k === 1); stepFx(i, p.pos, n - k, k === 1); J && J.forkAhead(i, k - 1);
     if (num && num.userData.set) { if (k > 1) num.userData.set(k - 1); else num.userData.off(); }
     const kind = S.nodes[p.pos].k; if (kind === 'shrine') { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await shrineStop(i); if (rd && k > 1 && S) await cloudOn(i); } else if (kind === 'shop' && k > 1 && human(i)) { if ((await ask('<div style="font-size:42px">🏪</div><h3>Pasas por la tienda</h3>', ['Seguir', 'Entrar'])) === 1) await shopStop(i); } }
-  if (S && p.obj && p.obj.userData.ride) await cloudOff(i);
+  J && J.forkOff(); if (S && p.obj && p.obj.userData.ride) { await cloudOff(i); J && J.dust(p.obj.position.clone(), 12); }
 };
 const useItem = async (i) => {
   const p = S.pl[i], IT = G.FZ_ITEMS; if (!p.items.length) return 1;
@@ -724,7 +745,7 @@ const turnOf = async (i) => {
   const { n, num } = await rollDice(i, nd);
   await walk(i, n, num); if (num.userData.dice) { const dd = num.userData.dice; num.userData.dice = null; await diceAway(dd); } num.userData.off(); placeAll();
   await sealToll(i); if (!S) return;
-  const t = S.forceTile || S.nodes[p.pos].k; await sleep(250);
+  const t = S.forceTile || S.nodes[p.pos].k; await sleep(250); if (G.FZ_JUICE) { G.FZ_JUICE.label(t); await sleep(380); } // nombre de la casilla con brillo
   const F5 = S.fin5 || {}; if (t === 'blue' || t === 'jct' || t === 'start') { p.sx.blue++; addF(i, F5.blue ? 6 : 3); act(p.obj, Math.random() < .5 ? 'cheer' : 'jump', 1.6); } else if (t === 'red') { p.sx.bad++; addF(i, F5.red ? -1 : -3); p.obj.userData.amp = 1.8; act(p.obj, 'fall'); setTimeout(() => p.obj.userData.amp = 1, 1500); }
   else if (t === 'flip') { S.rev = !S.rev; sfx.event(); S.st.burst(p.obj.position.clone().setY(1.5), ['#7c4dff', '#fff', '#3dd6ff'], 40, { spd: 5 }); await banner(`🔄 <b>¡REVERSA!</b><small>${S.rev ? 'Ahora todos avanzan hacia el otro lado' : 'Todos vuelven a avanzar como al principio'}</small>`, 1800); S.pl.forEach(q => act(q.obj, 'jump', 1)); hud(); }
   else if (t === 'vs') await vsSpace(i);
