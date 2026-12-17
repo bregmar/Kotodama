@@ -14,6 +14,70 @@ const vlook = (st, at, d, h) => { const a = st.cam.aspect || 1.5, k = a < 1.25 ?
 // orden.sc = puntos (sin el azar) para que la Fiesta reparta el premio a todos los empatados
 const rank = (P) => { const o = P.map((p, i) => [i, p.pts + Math.random() * .01]).sort((a, b) => b[1] - a[1]).map(x => x[0]); o.sc = o.map(i => P[i].pts); return o; };
 
+// ===================== Escenarios premium (2026-12-17, «escenarios deslumbrantes») =====================
+// Gomi: calle de barrio japonés en la mañana (casas con tejas, postes de luz con cables, máquina expendedora, cerezos y Fuji).
+const S3on = () => !!(G.FZ_SCN3 && G.FZ_SCN3.on());
+const vending = (c1) => { const TH = T(), g = new TH.Group(), S3 = G.FZ_SCN3, t = S3.tex(S3.cv(128, 256, (c, w, h) => { c.fillStyle = '#eef6ff'; c.fillRect(0, 0, w, h); c.fillStyle = c1; c.fillRect(0, 0, w, 30); c.fillStyle = '#fff'; c.font = '900 20px system-ui'; c.textAlign = 'center'; c.fillText('つめた〜い', w / 2, 22);
+    const cs = ['#e8262e', '#2a7be0', '#f2b21b', '#1e9a52', '#8a3ab0', '#ff7a1a', '#4ad0e0', '#ffffff']; for (let r = 0; r < 4; r++) for (let k = 0; k < 6; k++) { const x = 10 + k * 18.5, y = 40 + r * 38; c.fillStyle = cs[(r * 3 + k) % cs.length]; c.fillRect(x, y, 13, 24); c.fillStyle = 'rgba(255,255,255,.6)'; c.fillRect(x + 2, y + 2, 3, 20); c.fillStyle = '#d02a2a'; c.fillRect(x + 1, y + 28, 11, 4); }
+    c.fillStyle = '#222'; c.fillRect(8, 200, w - 16, 40); c.fillStyle = '#444'; c.fillRect(90, 160, 24, 30); }));
+  const body = new TH.Mesh(new TH.BoxGeometry(1, 1.9, .75), new TH.MeshStandardMaterial({ color: col2(c1), roughness: .4 })); body.position.y = .95; body.castShadow = true; g.add(body);
+  const fr = new TH.Mesh(new TH.PlaneGeometry(.86, 1.72), new TH.MeshBasicMaterial({ map: t, color: new TH.Color(1.25, 1.25, 1.25) })); fr.position.set(0, .98, .38); g.add(fr); return g; };
+const col2 = (c) => new (T().Color)(c);
+const gomiDeco = (st, sc) => { const TH = T(), S3 = G.FZ_SCN3, FX2 = G.FZ_FX2, low = S3.low();
+  S3.light(sc, { sky: '#e2f1ff', ground: '#7a6a58', hemi: 1.15, sunC: '#fff0d8', sun: 2.5, fog: ['#d4e6f6', 50, 240] });
+  S3.sky(st, sc, { top: '#2f78d6', mid: '#8cc6f2', hor: '#eef7ff', low: '#d4e6f6', sun: [.7, .42, -1], sunC: '#fff3d8', clouds: .75, cloudK: 1.2 });
+  S3.ranges(sc, { haze: '#d8e8f6', sunA: -.9, layers: [{ r: 260, h: 40, col: '#8fa6c8', rim: '#b9cbe6', fuji: [-1.95, 92, .38], snow: .62, mist: .6 }, { r: 190, h: 24, col: '#7f9a8a', rim: '#a8c0a8', seed: 3.1, mist: .55 }] });
+  S3.mist(sc, { r: 150, h: 14, col: '#f2f8ff', a: .6 }); S3.puffs(st, sc, { pal: S3.PAL.day, n: 9, r: [190, 260], y: [45, 85], a0: -Math.PI * .95, a1: -Math.PI * .05 });
+  S3.hideFloors(sc); S3.ground(sc, { kind: 'gravel', col: '#7d7f86', haze: '#c8d8e6', fade0: 20, fade1: 120 });
+  const B = FX2.B(); for (let x = -16; x <= 16; x += 2) B.add('box', x, .012, 2.6, 1.1, .01, .12, 0xf2f2ea); // raya blanca de la calle
+  // muro de bloques y casas con tejas
+  for (let x = -18; x < 18; x += .8) B.add('box', x + .4, .55, -3.25, .78, 1.1, .25, FX2.shade(0xb9b2a4, ((x * 5) % 3) * .015)); B.add('box', 0, 1.13, -3.25, 36, .08, .3, 0x9a9488);
+  sc.add(B.mesh({ noise: .04 }));
+  const HC = [[0x3c4652, 0xf1e6d2], [0x7a3a2a, 0xe8dcc6], [0x2f5a4a, 0xf4ecdc], [0x3a3f58, 0xe6e0d4], [0x5a4a3a, 0xefe2c8]]; let k = 0;
+  for (let x = -16; x <= 16; x += 4.6) { const [rf, wl] = HC[k++ % HC.length], h = FX2.house({ w: 3.6, d: 2.6, h: 1.5 + (k % 2) * .6, roof: rf, wall: wl }); h.position.set(x + (k % 2) * .4, 0, -5.6 - (k % 3) * .4); h.scale.setScalar(1.2); sc.add(h); }
+  for (let x = -22; x <= 22; x += 5.4) { const [rf, wl] = HC[(k += 2) % HC.length], h = FX2.house({ w: 3.4, d: 2.6, h: 1.6 + (k % 3) * .5, roof: rf, wall: wl }); h.position.set(x, 0, -11.5 - (k % 2)); h.scale.setScalar(1.35); sc.add(h); }
+  // postes de luz de concreto con cables que cuelgan (muy de Japón)
+  const W = FX2.B(), poles = [[-9.5, -2.7], [-4.3, -2.9], [7.4, -2.7], [16, -2.9], [-18, -2.9]]; poles.forEach(([x, z]) => { W.add('cyl', x, 4, z, .26, 8, .26, 0x9a9690).add('box', x, 7.4, z, 1.6, .1, .12, 0x6a6660).add('box', x, 6.7, z, 1.2, .1, .12, 0x6a6660).add('cyl', x + .45, 6.2, z + .15, .34, .5, .34, 0x7a7a78); });
+  const sag = (a, b, s) => { for (let j = 0; j < 12; j++) { const u0 = j / 12, u1 = (j + 1) / 12, P = (u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - Math.sin(u * Math.PI) * s, a[2] + (b[2] - a[2]) * u]; W.seg(P(u0), P(u1), .018, 0, 0x2a2a2e, 'cyl6'); } };
+  const ps = poles.slice().sort((a, b) => a[0] - b[0]); for (let i = 0; i < ps.length - 1; i++) [[-.7, 7.4, .5], [.7, 7.4, .55], [-.5, 6.7, .7], [.5, 6.7, .6], [0, 7.42, .4]].forEach(([dx, y, s]) => sag([ps[i][0] + dx, y, ps[i][1]], [ps[i + 1][0] + dx, y, ps[i + 1][1]], s));
+  sc.add(W.mesh({ noise: .03 }));
+  const vm = vending('#d8262e'); vm.position.set(-7.6, 0, -2.75); sc.add(vm); const vm2 = vending('#2a6ad0'); vm2.position.set(-6.5, 0, -2.75); sc.add(vm2);
+  // cerezos en flor entre las casas, pétalos y luz de la mañana
+  S3.grove(sc, () => FX2.sakura(), [[-12.2, -4.2, 1.3], [4.6, -4.4, 1.2], [12.6, -4.1, 1.35], [-3.6, -8.6, 1.5], [9.4, -9.2, 1.5], [-15.6, -9, 1.6], [18, -8.4, 1.6]], { variants: 3, cast: true });
+  S3.motes(st, sc, { kind: 'petal', n: low ? 90 : 150, box: [0, 4, -1, 30, 8, 14], cols: ['#ffc2d8', '#ffaccb', '#fff0f5'], size: .26, fall: .55, wind: .7, sway: .5 }); };
+// Zabuton: el cuarto del templo con pintura de pan de oro (pino, Fuji y olas), calado tallado con luz, rayos y polvo dorado
+const goldPainting = () => { const S3 = G.FZ_SCN3; return S3.tex(S3.cv(1024, 400, (c, w, h) => {
+  const gd = c.createLinearGradient(0, 0, w, h); gd.addColorStop(0, '#e8c46a'); gd.addColorStop(.5, '#f4d88a'); gd.addColorStop(1, '#d9ae52'); c.fillStyle = gd; c.fillRect(0, 0, w, h);
+  for (let y = 0; y < h; y += 40) for (let x = 0; x < w; x += 40) { c.fillStyle = `rgba(${Math.random() < .5 ? '255,240,190' : '170,120,40'},${Math.random() * .16})`; c.fillRect(x, y, 40, 40); c.strokeStyle = 'rgba(150,105,35,.18)'; c.strokeRect(x + .5, y + .5, 40, 40); }
+  // olas azules (seigaiha) abajo
+  for (let r = 0; r < 4; r++) for (let x = -40; x < w + 40; x += 56) { const cx = x + (r % 2) * 28, cy = h - 6 - r * 14; for (let k = 3; k > 0; k--) { c.beginPath(); c.arc(cx, cy, k * 9, Math.PI, 0); c.fillStyle = k % 2 ? '#1f4f8a' : '#3e78b8'; c.fill(); c.strokeStyle = '#e8d48a'; c.lineWidth = 1.5; c.stroke(); } }
+  // Fuji con nieve
+  c.fillStyle = '#5a6f9a'; c.beginPath(); c.moveTo(470, h - 54); c.lineTo(640, 120); c.lineTo(700, 120); c.lineTo(900, h - 54); c.closePath(); c.fill(); c.fillStyle = '#fbf7ee'; c.beginPath(); c.moveTo(600, 175); c.lineTo(640, 120); c.lineTo(700, 120); c.lineTo(745, 178); c.lineTo(712, 166); c.lineTo(690, 182); c.lineTo(668, 164); c.lineTo(640, 184); c.lineTo(624, 168); c.closePath(); c.fill();
+  // nubes doradas genji-gumo
+  const cloud = (x, y, L) => { c.fillStyle = '#f7e2a0'; c.strokeStyle = 'rgba(160,110,30,.5)'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y); c.lineTo(x + L, y); c.arc(x + L, y + 14, 14, -Math.PI / 2, Math.PI / 2); c.lineTo(x, y + 28); c.arc(x, y + 14, 14, Math.PI / 2, Math.PI * 1.5); c.fill(); c.stroke(); };
+  cloud(420, 210, 260); cloud(760, 60, 200); cloud(120, 40, 180); cloud(560, 270, 300);
+  // pino viejo a la izquierda
+  c.strokeStyle = '#4a2e1a'; c.lineCap = 'round'; c.lineWidth = 26; c.beginPath(); c.moveTo(150, h); c.bezierCurveTo(130, 280, 240, 230, 210, 150); c.stroke(); c.lineWidth = 12; c.beginPath(); c.moveTo(200, 200); c.bezierCurveTo(260, 180, 320, 200, 380, 170); c.stroke(); c.beginPath(); c.moveTo(185, 260); c.bezierCurveTo(120, 240, 80, 250, 40, 230); c.stroke();
+  [[210, 140, 70], [300, 165, 60], [380, 160, 52], [60, 220, 56], [140, 240, 46], [250, 110, 50]].forEach(([x, y, r]) => { c.fillStyle = '#1f4a2e'; c.beginPath(); c.ellipse(x, y, r, r * .42, 0, 0, 7); c.fill(); c.fillStyle = '#2f6a3e'; c.beginPath(); c.ellipse(x, y - 6, r * .82, r * .28, 0, 0, 7); c.fill(); });
+  // grullas
+  [[860, 160], [905, 130]].forEach(([x, y]) => { c.fillStyle = '#fbf7ee'; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x - 30, y - 30, x - 50, y - 6); c.quadraticCurveTo(x - 20, y - 6, x, y); c.quadraticCurveTo(x + 26, y - 34, x + 48, y - 10); c.quadraticCurveTo(x + 20, y - 2, x, y); c.fill(); c.fillStyle = '#d02a2a'; c.fillRect(x + 2, y - 4, 4, 4); });
+  })); };
+const roomDeco = (st, sc) => { const TH = T(), S3 = G.FZ_SCN3;
+  const pm = new TH.MeshStandardMaterial({ map: goldPainting(), roughness: .55 }), wall = (x0, x1) => { const m = new TH.Mesh(new TH.PlaneGeometry(x1 - x0, 4.3), pm.clone()); m.material.map = pm.map.clone(); m.material.map.needsUpdate = true; m.material.map.repeat.set((x1 - x0) / 11, 1); m.material.map.offset.set((x0 + 5.5) / 11, 0); m.position.set((x0 + x1) / 2, 2.15, -4.24); m.receiveShadow = true; sc.add(m); };
+  wall(-5.5, -1.9); wall(1.9, 5.5);
+  // calado (ranma) con nubes talladas y luz cálida detrás
+  const rt = S3.tex(S3.cv(512, 128, (c, w, h) => { c.fillStyle = '#2a1a10'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffcf7a'; for (let k = 0; k < 9; k++) { const x = k * 60 + 10, y = 30 + (k % 3) * 18; c.beginPath(); c.ellipse(x + 20, y + 20, 26, 10, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(x + 40, y + 10, 18, 8, 0, 0, 7); c.fill(); }
+    c.fillStyle = '#2a1a10'; for (let k = 0; k < 9; k++) { const x = k * 60 + 10, y = 30 + (k % 3) * 18; c.beginPath(); c.ellipse(x + 22, y + 21, 18, 5, 0, 0, 7); c.fill(); } }));
+  const rn = new TH.Mesh(new TH.PlaneGeometry(11, 1.9), new TH.MeshBasicMaterial({ map: rt, color: new TH.Color(1.3, 1.2, 1.1) })); rn.position.set(0, 5.4, -4.23); sc.add(rn);
+  // haces de sol que entran por los shōji de la izquierda y polvo dorado flotando
+  S3.rays(st, sc, { n: 5, dir: [.85, -.5, -.12], pts: [[-6.5, 4.2, -2.6], [-6.5, 4.1, -.4], [-6.5, 4.2, 1.8], [-6.5, 4, 3.9], [-6.5, 4.3, -3.8]], len: [9, 12], w: [.9, 1.5], col: '#ffe3a8', a: .14 });
+  S3.motes(st, sc, { kind: 'glow', n: 90, box: [0, 2.6, 0, 10, 4.4, 8], cols: ['#ffe0a0', '#fff4d8'], size: .07, fall: .02, sway: .35, a: .9 });
+  // luz del sol que entra por el shōji y se dibuja en el tatami (cuadrícula)
+  const lt = S3.tex(S3.cv(256, 256, (c, w, h) => { const gr = c.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, 'rgba(255,230,170,.0)'); gr.addColorStop(.15, 'rgba(255,230,170,1)'); gr.addColorStop(.85, 'rgba(255,230,170,1)'); gr.addColorStop(1, 'rgba(255,230,170,0)'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
+    c.globalCompositeOperation = 'destination-out'; c.fillStyle = 'rgba(0,0,0,1)'; for (let k = 0; k <= 4; k++) c.fillRect(0, k * 63, w, 5); for (let k = 0; k <= 2; k++) c.fillRect(k * 126, 0, 6, h); }));
+  [[-3.3, -1.6], [-3.3, 2.6]].forEach(([x, z]) => { const m = new TH.Mesh(new TH.PlaneGeometry(3.6, 3.6), new TH.MeshBasicMaterial({ map: lt, transparent: true, opacity: .32, blending: TH.AdditiveBlending, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.rotation.z = .25; m.position.set(x, .03, z); sc.add(m); });
+  S3.pools(sc, [[-4.4, 4, -3.5, '#ffa850', .38], [4.4, 4, -3.5, '#ffa850', .38], [-4.9, 4, 4.4, '#ffa850', .35], [4.9, 4, 4.4, '#ffa850', .35], [0, 7, -.2, '#ffd8a0', .14]]); };
+
 // ===================== 1) Gomi: separa la basura como en Japón =====================
 // En Japón la basura se separa con mucho cuidado. ◀ = bote rojo 🔥 (se quema) · ▶ = bote azul ♻️ (se recicla)
 const BURN = ['banana', 'hoja', 'papel', 'onigiri', 'palillos', 'manzana', 'pescado', 'bola'], RECY = ['pet', 'lata', 'vaso', 'botella', 'caja', 'leche', 'periodico', 'jugo'];
@@ -51,10 +115,10 @@ const gomiSign = () => { const TH = T(), C = X(), g = new TH.Group(); const tx =
     draw('fire', 140, '#d0262e', 'もえる'); draw('recycle', 372, '#1f62d0', 'しげん'); });
   const b = new TH.Mesh(new TH.BoxGeometry(2.2, 1.1, .08), [Mt(0x8a6a4a), Mt(0x8a6a4a), Mt(0x8a6a4a), Mt(0x8a6a4a), new TH.MeshStandardMaterial({ map: tx, roughness: .8 }), Mt(0x8a6a4a)]); b.position.y = 2.2; g.add(b);
   [-.9, .9].forEach(x => g.add(mesh(new TH.CylinderGeometry(.05, .05, 2.2, 8), Mt(0x6a6f78, { metalness: .6, roughness: .4 }), x, 1.1, -.05))); return g; };
-MINI.gomi = { n: '¡A Separar la Basura!', e: '♻️', d: 'En Japón la basura se separa con mucho cuidado. Te cae una cosa: si se quema (cáscaras, hojas, papel de baño, comida) va al bote ROJO con ◀. Si se recicla (botellas, latas, cajas, periódico) va al bote AZUL con ▶. Bien = +1, mal = −1. ¡Separa todo lo que puedas en 30 segundos!', how: () => '◀ 🔥 · ♻️ ▶',
+MINI.gomi = { n: '¡A Separar la Basura!', e: '♻️', get noDress() { return S3on(); }, d: 'En Japón la basura se separa con mucho cuidado. Te cae una cosa: si se quema (cáscaras, hojas, papel de baño, comida) va al bote ROJO con ◀. Si se recicla (botellas, latas, cajas, periódico) va al bote AZUL con ▶. Bien = +1, mal = −1. ¡Separa todo lo que puedas en 30 segundos!', how: () => '◀ 🔥 · ♻️ ▶',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#9fd8ff', '#e1f3ff', '#fff8ea'); st.setScene(sc); const n = S0.pl.length, W = 2.7;
-    F.floor(sc, 0x9a9a9a, 80); const walk = mesh(new TH.BoxGeometry(30, .04, 3), Mt(0xd8d2c4)); walk.position.set(0, .02, .6); sc.add(walk);
-    for (let k = -3; k <= 3; k++) { const h = mesh(new TH.BoxGeometry(3.4, 3.6 + (k % 2) * .8, 2), Mt([0xf4e3c3, 0xe8d0b0, 0xdfe7ef][(k + 3) % 3]), k * 3.6, 1.8, -4.5); sc.add(h); const rf = mesh(new TH.BoxGeometry(3.7, .25, 2.4), Mt(0x37474f), k * 3.6, 3.7 + (k % 2) * .8, -4.5); sc.add(rf); }
+    F.floor(sc, 0x9a9a9a, 80); const walk = mesh(new TH.BoxGeometry(30, .04, 3), Mt(0xd8d2c4)); walk.position.set(0, .02, .6); sc.add(walk); if (S3on()) gomiDeco(st, sc);
+    if (!S3on()) for (let k = -3; k <= 3; k++) { const h = mesh(new TH.BoxGeometry(3.4, 3.6 + (k % 2) * .8, 2), Mt([0xf4e3c3, 0xe8d0b0, 0xdfe7ef][(k + 3) % 3]), k * 3.6, 1.8, -4.5); sc.add(h); const rf = mesh(new TH.BoxGeometry(3.7, .25, 2.4), Mt(0x37474f), k * 3.6, 3.7 + (k % 2) * .8, -4.5); sc.add(rf); }
     const net = mesh(new TH.BoxGeometry(n * W + 1, .05, 2.4), Mt(0x2e7d32, { roughness: 1 })); net.position.set(0, .05, -1.2); sc.add(net); const sign = gomiSign(); sign.position.set(0, 0, -3.2); sc.add(sign);
     const P = []; const bin = (c, x, z, e) => { const g = new TH.Group(); g.position.set(x, 0, z); const b = mesh(new TH.CylinderGeometry(.42, .36, .95, 16), Mt(c)); b.position.y = .48; g.add(b); const l = mesh(new TH.CylinderGeometry(.45, .45, .08, 16), Mt(c)); l.position.y = .98; g.add(l); const ic = new TH.Mesh(new TH.CircleGeometry(.27, 24), new TH.MeshBasicMaterial({ map: G.FZ_GLYPHTEX(e), transparent: true })); ic.position.set(0, .52, .41); g.add(ic); const rim = mesh(new TH.TorusGeometry(.43, .035, 8, 24), Mt(0xffffff), 0, .96, 0); rim.rotation.x = Math.PI / 2; g.add(rim); sc.add(g); g.userData.lid = l; return g; };
     for (let i = 0; i < n; i++) { const x = F.laneX(i, n, W); const bl = bin(0xe0262e, x - .62, -.9, 'fire'), br = bin(0x2b6cd6, x + .62, -.9, 'recycle');
@@ -131,7 +195,7 @@ const templeRoom = (sc, st) => { const TH = T(), D = G.FZ_DRESS, wood = Mt(0x4a2
   if (st && st.glow) for (const [x, z] of [[-4.4, -3.5], [4.4, -3.5], [-4.9, 4.4], [4.9, 4.4]]) { const gl = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffb84a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending, opacity: .55 })); gl.position.set(x, .8, z); gl.scale.setScalar(2.2); sc.add(gl); } };
 MINI.zabuton = { n: '¡Al Cojín!', e: '🎶', noDress: true, d: 'Sillas musicales al estilo japonés, con cojines zabuton. Mientras suena el shamisen todos caminan en círculo. Cuando la música PARA, corre con tu palanca y siéntate en un cojín. ¡Hay uno menos que jugadores! Quien se queda sin cojín sale. Gana el último sentado.', how: () => '🕹️ Corre al cojín',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#f6e0b8', '#fbeed6', '#fffaf0'); st.setScene(sc); const n = S0.pl.length, R = 2.9;
-    templeRoom(sc, st);
+    templeRoom(sc, st); if (S3on()) roomDeco(st, sc);
     const scroll = new TH.Group(); { const tx = C.canvasTex(256, 512, (g, w, h) => { g.fillStyle = '#f4ecd8'; g.fillRect(0, 0, w, h); g.fillStyle = '#c8a86a'; g.fillRect(0, 0, w, 40); g.fillRect(0, h - 60, w, 60); g.fillStyle = '#e8dcc0'; g.fillRect(18, 50, w - 36, h - 120); g.fillStyle = 'rgba(40,40,40,.85)'; g.beginPath(); g.moveTo(30, 330); g.lineTo(100, 200); g.lineTo(140, 260); g.lineTo(180, 170); g.lineTo(230, 330); g.closePath(); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(160, 205); g.lineTo(180, 170); g.lineTo(198, 205); g.closePath(); g.fill(); g.fillStyle = '#d23a2a'; g.beginPath(); g.arc(190, 110, 26, 0, 7); g.fill(); g.font = '900 64px serif'; g.fillStyle = '#222'; g.textAlign = 'center'; g.fillText('和', 70, 130); g.fillStyle = '#c0282a'; g.fillRect(186, 380, 30, 30); });
       const pap = mesh(new TH.PlaneGeometry(1.2, 2.4), new TH.MeshStandardMaterial({ map: tx, roughness: .9 }), 0, 0, 0); scroll.add(pap); [1.22, -1.22].forEach(y => { const rod = mesh(new TH.CylinderGeometry(.05, .05, 1.42, 10), Mt(0x3a2414), 0, y, .03); rod.rotation.z = Math.PI / 2; scroll.add(rod); }); scroll.add(mesh(new TH.CylinderGeometry(.008, .008, .5, 4), Mt(0x222222), 0, 1.45, .03)); }
     scroll.position.set(0, 2.6, -4.16); sc.add(scroll);
