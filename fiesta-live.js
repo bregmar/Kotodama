@@ -100,14 +100,18 @@
   const clean = (el) => { const c = el.cloneNode(true); c.removeAttribute('id'); $$('.knob', c).forEach(k => { k.style.transform = ''; k.classList.remove('on'); }); if (c.classList.contains('on') && c.classList.contains('stick')) c.classList.remove('on'); $$('.stick.on', c).forEach(x => x.classList.remove('on')); /* la perilla se mueve sola en el control: no hace falta reenviar la vista en cada movimiento */ $$('[id]', c).forEach(x => { x.dataset.hid = x.id; x.removeAttribute('id'); }); $$('canvas', c).forEach(x => x.remove()); return c.outerHTML; };
   const mirror = () => { const s = S(); if (!s) { if (inGame) N.end(null); return; }
     // durante un minijuego el video del tablero se pausa: el iPad central ya va al límite dibujando el minijuego y codificando video para cada control
-    if (N.stream) { const on = !(s.st && s.st.pace && s.st.pace !== 1); N.stream.getVideoTracks().forEach(t => { if (t.enabled !== on) t.enabled = on; }); }
+    if (N.stream) N.stream.getVideoTracks().forEach(t => { if (!t.enabled) t.enabled = true; }); // en los minijuegos el video sigue: cada control lo ve centrado en su personaje
     s.pl.forEach((p, i) => { if (!p.dev || !links[p.dev]) return; const els = view(i); roots[p.dev] = els; const html = els.map(clean), key = html.join('\u0001') + '|' + (s.who === i ? 1 : 0);
       const info = s.miInfo && s.miInfo.how[i] ? { t: s.miInfo.t, how: s.miInfo.how[i] } : null, k2 = key + (info ? info.t : '');
       meSend(s, p);
       if (sent[p.dev] === k2) return; sent[p.dev] = k2; links[p.dev].send({ t: 'view', parts: html, mine: s.who === i, info }); }); };
   // «solo mi personaje»: durante un minijuego, el control dibuja a su propio personaje de frente con la misma animación que en la pantalla grande
-  const meSent = {}; const meSend = (s, p) => { const st = s.st; let m = null; if (st && st.pace && st.pace !== 1 && st.s && p.c && p.c.pj) st.s.traverse(o => { if (!m && o.userData && o.userData.pc === p.c && o.userData.anim) m = o; });
-    const a = m ? m.userData.anim() : null, msg = m ? { t: 'me', on: true, pj: p.c.pj, a: a[0], ts: a[1] } : { t: 'me', on: false }, key = JSON.stringify(msg);
+  // además manda dónde está su personaje en la pantalla (x, y de 0 a 1) para que el control centre el video en él
+  const meSent = {}; const meSend = (s, p) => { const st = s.st; let m = null; if (st && st.pace && st.pace !== 1 && st.s && p.c) st.s.traverse(o => { if (o.userData && o.userData.pc === p.c && o.visible && (!m || (o.userData.anim && !m.userData.anim))) m = o; });
+    const a = m && m.userData.anim ? m.userData.anim() : ['idle', 0], msg = m ? { t: 'me', on: true, pj: p.c.pj || '', a: a[0], ts: a[1] } : { t: 'me', on: false };
+    if (m && window.THREE) { try { const v = m.getWorldPosition(new THREE.Vector3()); v.y += .8; const vp = st.render2 && st.vpFor ? st.vpFor(p.c) : null, cam = vp ? vp.cam : st.cam; v.project(cam);
+      let x = (v.x + 1) / 2, y = (1 - v.y) / 2; if (vp) { x = vp.x + vp.w * x; y = vp.y + vp.h * y; } if (v.z < 1 && x > -.2 && x < 1.2 && y > -.2 && y < 1.2) { msg.x = Math.round(Math.max(0, Math.min(1, x)) * 50) / 50; msg.y = Math.round(Math.max(0, Math.min(1, y)) * 50) / 50; msg.z = vp ? Math.round(10 / Math.max(vp.w, vp.h)) / 10 : 2; } } catch (e) { } }
+    const key = JSON.stringify(msg);
     if (meSent[p.dev] === key) return; meSent[p.dev] = key; links[p.dev].send(msg); };
   // toques que llegan del control: se repiten sobre el mismo botón de la pantalla central
   const ptr = (dev, m) => { const rs = roots[dev]; if (window.KOTO_PEER) (N._log = N._log || []).push([m.ty, JSON.stringify(m.path), rs ? rs.length : -1, rs && rs[m.path[0]] ? rs[m.path[0]].className + (document.body.contains(rs[m.path[0]]) ? '' : ' (fuera)') : 'none'].join(' ')); if (!rs) return; let el = rs[m.path[0]]; if (!el || !document.body.contains(el)) return;
@@ -154,7 +158,11 @@
       onGo: (l2, m) => ctl(P, cd, l2, m) }); };
     wire(); };
   // mi personaje en grande, de frente (canvas 3D propio del control)
-  const mine = async (m) => { const box = $('#fzcmine'), ov = $('#fzctl'); if (!box || !C) return; const on = !!(m.on && window.THREE && G.FZK); box.hidden = !on; ov.classList.toggle('mine-on', on);
+  const camOn = (m) => { const ov = $('#fzctl'), w = $('#fzctvw'), v = $('#fzctv'); if (!ov || !w || !v) return false; const ok = !!(m.on && m.x != null && C && C.tv && v.srcObject && v.videoWidth); ov.classList.toggle('mine-cam', ok);
+    if (!ok) { v.style.transform = ''; return false; } const W = w.clientWidth, H = w.clientHeight, ar = v.videoWidth / v.videoHeight; if (!W || !H) return true;
+    const z = Math.max(m.z || 2, H * ar / W, 1), mx = (1 - 1 / z) / 2, my = Math.max(0, (1 - H * ar / (z * W)) / 2), tx = Math.max(-mx, Math.min(mx, .5 - m.x)), ty = Math.max(-my, Math.min(my, .5 - m.y));
+    v.style.transform = `translateY(-50%) scale(${z.toFixed(3)}) translate(${(tx * 100).toFixed(2)}%, ${(ty * 100).toFixed(2)}%)`; return true; };
+  const mine = async (m) => { const box = $('#fzcmine'), ov = $('#fzctl'); if (!box || !C) return; camOn(m); const on = !!(m.on && window.THREE && G.FZK && m.pj); box.hidden = !on; ov.classList.toggle('mine-on', on);
     if (!on) { if (C.me) C.me.run = false; return; }
     if (!C.me || !C.me.run || C.me.pj !== m.pj) { if (C.me) { C.me.run = false; try { C.me.r.dispose(); } catch (e) { } C.me.r.domElement.remove(); }
       const TH = THREE, r = new TH.WebGLRenderer({ antialias: true, alpha: true }); r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); if ('outputColorSpace' in r) r.outputColorSpace = TH.SRGBColorSpace; box.prepend(r.domElement);
@@ -164,7 +172,7 @@
       G.FZK.makeMon({ pj: m.pj }, 1.4).then(mon => { if (!me.run) return; me.mon = mon; mon.rotation.y = 0; sc.add(mon); if (me.want) mon.userData.force && mon.userData.force(...me.want); });
       const loop = (t) => { if (!me.run) return; requestAnimationFrame(loop); const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return; if (me.w !== w || me.h !== h) { me.w = w; me.h = h; r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
         if (me.mon) me.mon.rotation.y += (Math.sin(t / 1600) * .12 - me.mon.rotation.y) * .05; r.render(sc, cam); }; requestAnimationFrame(loop); }
-    C.me.want = [m.a, m.ts]; if (C.me.mon && C.me.mon.userData.force) C.me.mon.userData.force(m.a, m.ts); };
+    const wk = m.a + '|' + m.ts; if (C.me.wk === wk) return; C.me.wk = wk; C.me.want = [m.a, m.ts]; if (C.me.mon && C.me.mon.userData.force) C.me.mon.userData.force(m.a, m.ts); };
   const quitCtl = () => { if (!C) return; try { C.re && C.re.stop(); C.link && C.link.close(); } catch (e) { } if (C.me) C.me.run = false; C = null; const o = $('#fzctl'); if (o) o.remove(); document.body.classList.remove('pz-on'); K._tab && K._tab('arena'); };
   const hudC = (m) => { const me = K.live.dev(), h = $('#fzchud'); if (!h) return; const mi = m.pl.findIndex(p => p.dev === me);
     if (mi >= 0) { const b = $('#fzcme'); b.innerHTML = `<img src="${esc(m.pl[mi].img)}" alt=""> ${esc(m.pl[mi].n)}`; b.style.setProperty('--c', m.pl[mi].c); }

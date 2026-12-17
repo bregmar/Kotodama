@@ -736,3 +736,9 @@ body.pz-on .ar-ov{z-index:220}
 .fzh-say b.r{color:#e0262e}.fzh-say b.w{color:#2b2340;background:#fff;border:3px solid #2b2340;border-radius:10px;padding:0 8px}
 .fzh-say.rd{background:#e0262e;color:#fff;border-color:#fff;font-size:34px}.fzh-say.rd b.r{color:#fff}
 .fzh-say.wt{background:#fff;font-size:34px;border-color:#e0262e}.fzh-say.fk{background:#ffe58a}
+
+/* minijuegos en el control: el video de la pantalla grande va en grande y centrado en MI personaje; mi personaje 3D queda chiquito en la esquina */
+.fzc.mine-cam .fzc-tvw{position:relative;right:auto;left:auto;top:auto;width:100%;flex:1 1 0;min-height:200px;max-height:none;border:0;box-shadow:none;cursor:default}
+.fzc.mine-cam .fzc-tvw video{position:absolute;left:0;top:50%;width:100%;height:auto;max-height:none;object-fit:fill;transform-origin:50% 50%;transition:transform .3s linear}
+.fzc.mine-cam .fzc-tvh{display:none}
+.fzc.mine-cam .fzc-mine{position:absolute;z-index:3;right:10px;top:calc(var(--sa-t) + 56px);width:28%;height:26%;min-height:0;flex:none;border:3px solid #fff;box-shadow:0 6px 16px #0007}
