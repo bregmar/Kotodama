@@ -61,7 +61,7 @@ MINI.kasa = { n: '¿Dónde está Tanuki?', e: '👒', d: 'Tanuki se esconde deba
     const SX = [-2, 0, 2]; const nums = SX.map((x, k) => { const s = C.emojiSprite(String(k + 1), .55, '#5a2a12'); s.position.set(x, 1.15, 1.25); sc.add(s); return s; });
     const hat = () => { const g = new TH.Group(); const c = mesh(new TH.ConeGeometry(.62, .85, 24, 1, true), Mt(0xe2c27a, { side: 2, roughness: 1 })); c.position.y = .43; g.add(c); const band = mesh(new TH.TorusGeometry(.5, .04, 6, 24), Mt(0xc8202a)); band.rotation.x = Math.PI / 2; band.position.y = .2; g.add(band); const tip = mesh(new TH.SphereGeometry(.07, 8, 6), Mt(0xc9a26b)); tip.position.y = .86; g.add(tip); return g; };
     const H3 = SX.map(x => { const h = hat(); h.position.set(x, 1, 0); sc.add(h); return h; }); let slot = [0, 1, 2]; // slot[k] = sombrero que está en la posición k
-    const tanu = C.emojiSprite('🦝', .9); tanu.position.set(0, 1.35, 0); sc.add(tanu);
+    const tanu = new TH.Group(); tanu.position.set(0, 1.35, 0); sc.add(tanu); try { const tm = await C.makeMon({ pj: 'tanuki' }, .5); tm.position.y = -.33; tm.userData.noTag = 1; tanu.add(tm); } catch (e) { tanu.add(C.emojiSprite('🦝', .9)); }
     // jugadores a los lados de la mesa
     st.look(new TH.Vector3(0, 1.3, .6), 8.8, 3.2); st.camP.copy(st.camT); const POS = [[-3.7, 1.9], [3.7, 1.9], [-3.9, .5], [3.9, .5]]; const P = []; for (let i = 0; i < n; i++) { const mon = await C.makeMon(S0.pl[i].c, 1.25); mon.position.set(POS[i][0], 0, POS[i][1]); mon.rotation.y = POS[i][0] < 0 ? Math.PI * .65 : -Math.PI * .65; sc.add(mon); P.push({ mon, pts: 0, spd: 0, pick: null, at: 0, cpu: S0.pl[i].kind !== 'human' }); }
     st.look(new TH.Vector3(0, 1.3, .6), 8.8, 3.2); st.camP.copy(st.camT);
@@ -79,7 +79,7 @@ MINI.kasa = { n: '¿Dónde está Tanuki?', e: '👒', d: 'Tanuki se esconde deba
       await C.banner('<b>¿Dónde está Tanuki?</b><small>Elige 1, 2 o 3</small>', 700); open = true; t0 = performance.now();
       P.forEach((p, i) => { if (p.cpu) setTimeout(() => { if (open && p.pick == null) { p.pick = Math.random() < .7 - r * .11 ? pos : (pos + 1 + ri(2)) % 3; p.at = performance.now() - t0; } }, rnd(700, 2600)); });
       const ck = F.clock(5); await F.runLoop(st, t => { ck.set(t); return t > 5 || P.every(p => p.pick != null); }); ck.rm(); open = false;
-      P.forEach((p, i) => { if (p.pick != null) { const d = C.emojiSprite('●', .45); d.material.color = new TH.Color(hexOf(C.COLS[i])); d.position.set(SX[p.pick] + (i - (n - 1) / 2) * .28, 2.5, .3); sc.add(d); p.dot = d; } });
+      P.forEach((p, i) => { if (p.pick != null) { const d = C.emojiSprite('⚪', .45); d.material.color = new TH.Color(hexOf(C.COLS[i])); d.position.set(SX[p.pick] + (i - (n - 1) / 2) * .28, 2.5, .3); sc.add(d); p.dot = d; } });
       await sleep(400); tanu.position.set(SX[pos], 1.35, 0); tanu.visible = true; Z().drum && Z().drum(500); await sleep(500); await Promise.all([0, 1, 2].map(k => lift(k, true, 300)));
       st.burst(new TH.Vector3(SX[pos], 1.6, 0), ['#ffd45a', '#fff'], 20, { spd: 3 }); let any = false;
       P.forEach((p, i) => { if (p.pick === pos) { p.pts++; p.spd += p.at; any = true; act(p.mon, 'cheer', 1.4); } else { p.spd += 6000; act(p.mon, 'fall', 1.2); } }); any ? C.sfx.coin(3) : C.sfx.lose(); upd();
