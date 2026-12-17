@@ -158,12 +158,12 @@ MINI.incienso = { noFace: true, n: 'Humo de la Suerte', e: '🪔', d: 'En el tem
     st.look(new TH.Vector3(0, 0, .6), need * .7 / (st.portrait ? 1.3 : 1), need * .82 / (st.portrait ? 1.25 : 1)); st.camP.copy(st.camT);
     const tg = F.tags(st, P.map(p => p.mon), 'sm'); let go = false; const V3 = () => new TH.Vector3();
     const flat = (p, q) => Math.hypot(p.mon.position.x - q.mon.position.x, p.mon.position.z - q.mon.position.z);
-    const knock = (q, fx, fz, pow, stun) => { const d = Math.hypot(fx, fz) || 1; q.kb.set(fx / d * pow, 0, fz / d * pow); q.stun = Math.max(q.stun, stun); q.vy = Math.max(q.vy, 3); act(q.mon, 'fall', stun + .4); };
+    const knock = (q, fx, fz, pow, stun) => { const d = Math.hypot(fx, fz) || 1; q.kb.set(fx / d * pow, 0, fz / d * pow); q.stun = Math.max(q.stun, stun); q.vy = Math.max(q.vy, 3); const AN = G.FZ_ANIM; if (AN && AN.dizzy && q.mon.userData.has && q.mon.userData.has('hurt')) { act(q.mon, stun > 1 ? 'fall' : 'hurt', .5); clearTimeout(q.dzT); q.dzT = setTimeout(() => go && AN.dizzy(q.mon, Math.max(.6, q.stun)), stun > 1 ? 900 : 380); } else act(q.mon, 'fall', stun + .4); };
     const jump = (i) => { const p = P[i]; if (!go || p.stun > 0) return; if (p.y <= .001) { p.vy = 7.5; act(p.mon, 'jump', .9); C.tone(420, 0, .12, 'sine', .05, 700); pads.air(i, true); }
       else if (!p.slam && p.y > .25) { p.slam = true; p.vy = -16; C.tone(700, 0, .15, 'sawtooth', .04, 200); } };
     const hit = (i) => { const p = P[i]; if (!go || p.stun > 0 || p.cd > 0) return; p.cd = .9; let best = null, bd = 1.5; P.forEach((q, j) => { if (j === i || q.y > 1) return; const d = flat(p, q); if (d < bd) { bd = d; best = q; } });
       const fx = best ? best.mon.position.x - p.mon.position.x : Math.sin(p.mon.rotation.y), fz = best ? best.mon.position.z - p.mon.position.z : Math.cos(p.mon.rotation.y); p.mon.rotation.y = Math.atan2(fx, fz); p.v.x += fx * 3; p.v.z += fz * 3;
-      act(p.mon, 'cheer', .5); C.tone(260, 0, .1, 'square', .05, 120);
+      act(p.mon, p.mon.userData.has && p.mon.userData.has('punch') ? 'punch' : 'cheer', .6); C.tone(260, 0, .1, 'square', .05, 120);
       if (best) { knock(best, fx, fz, 9, .6); const at = best.mon.position.clone().setY(best.mon.position.y + 1); st.burst(at, ['#ffd23a', '#ffffff', '#ff7a3a'], 16, { spd: 4, size: .35 }); FM5 && FM5.pop ? FM5.pop(st, at.clone().setY(at.y + .6), '¡PAF!', '#ffd23a') : 0; C.sfx.bump && C.sfx.bump(); } };
     const FM5 = G.FZM5; const pads = smokePads(S0.pl, (i, x, y) => { P[i].in = [x, y]; }, jump, hit);
     let ca = rnd(0, 6.28), cr = 3.5, cv = 1, turn = 0; const cpos = new TH.Vector3(Math.cos(ca) * cr, 0, Math.sin(ca) * cr); cloud.position.copy(cpos);
@@ -183,16 +183,16 @@ MINI.incienso = { noFace: true, n: 'Humo de la Suerte', e: '🪔', d: 'En el tem
         // salto y caída
         if (p.y > 0 || p.vy > 0) { p.vy -= GR * dt; p.y += p.vy * dt; if (p.y <= 0) { p.y = 0; pads.air(i, false); const was = p.slam; p.slam = false; p.vy = 0;
             if (was) { C.tone(90, 0, .35, 'triangle', .14, 50); st.burst(p.mon.position.clone().setY(Y0 + .2), ['#e6cd98', '#fff3d6', '#c9a46a'], 26, { spd: 5, size: .5, g: 4 }); const sw = mesh(new TH.RingGeometry(.3, .5, 32), new TH.MeshBasicMaterial({ color: 0xffffff, transparent: true, side: 2 })); sw.rotation.x = -Math.PI / 2; sw.position.copy(p.mon.position).setY(Y0 + .05); sc.add(sw); const t0 = performance.now(); st.fx.push({ obj: sw, upd: (now) => { const k = (now - t0) / 450; sw.scale.setScalar(1 + k * 4); sw.material.opacity = 1 - k; return k < 1; } });
-              P.forEach((q, j) => { if (j === i || q.y > .6) return; const d = flat(p, q); if (d < 1.8) { knock(q, q.mon.position.x - p.mon.position.x, q.mon.position.z - p.mon.position.z, 7, 1.3); q.sq = 1; if (FM5 && FM5.pop) FM5.pop(st, q.mon.position.clone().setY(2.2), '¡PLAF!', '#ff9a3a'); } }); }
+              P.forEach((q, j) => { if (j === i || q.y > .6) return; const d = flat(p, q); if (d < 1.8) { knock(q, q.mon.position.x - p.mon.position.x, q.mon.position.z - p.mon.position.z, 7, 1.3); q.sq = 1; G.FZ_ANIM && G.FZ_ANIM.squash && G.FZ_ANIM.squash(q.mon, .55); if (FM5 && FM5.pop) FM5.pop(st, q.mon.position.clone().setY(2.2), '¡PLAF!', '#ff9a3a'); } }); }
             else C.tone(200, 0, .06, 'sine', .03); } }
         p.mon.position.y = Y0 + p.y;
         P.forEach((q, j) => { if (j === i || Math.abs(p.y - q.y) > .8) return; const dx = p.mon.position.x - q.mon.position.x, dz = p.mon.position.z - q.mon.position.z, d = Math.hypot(dx, dz); if (d < .9 && d > 0) { p.mon.position.x += dx / d * (.9 - d) * .5; p.mon.position.z += dz / d * (.9 - d) * .5; } });
         const r = Math.hypot(p.mon.position.x, p.mon.position.z); if (r > R - .4) { p.mon.position.x *= (R - .4) / r; p.mon.position.z *= (R - .4) / r; } if (r < 1.3) { p.mon.position.x *= 1.3 / r; p.mon.position.z *= 1.3 / r; }
         if (p.stun <= 0 && Math.hypot(p.v.x, p.v.z) > .5) C.turnTo(p.mon, Math.atan2(p.v.x, p.v.z), dt);
         // aplastado: se queda chato un momento; mareado: estrellitas que giran
-        p.sq = Math.max(0, p.sq - dt * 1.2); const sy = 1 - p.sq * .55; p.mon.scale.set(p.s0 * (1 + p.sq * .35), p.s0 * sy, p.s0 * (1 + p.sq * .35));
+        p.sq = Math.max(0, p.sq - dt * 1.2); const NEW = !!(G.FZ_ANIM && G.FZ_ANIM.squash), sy = NEW ? 1 : 1 - p.sq * .55; if (!NEW) p.mon.scale.set(p.s0 * (1 + p.sq * .35), p.s0 * sy, p.s0 * (1 + p.sq * .35)); // con FZ_ANIM: aplastado con rebote y mareo propios
         p.rg.position.set(p.mon.position.x, Y0 + .02, p.mon.position.z); p.rg.scale.setScalar(1 - Math.min(.5, p.y * .15)); p.rg.material.opacity = 1 - Math.min(.6, p.y * .2);
-        p.stars.visible = p.stun > 0; if (p.stars.visible) { p.stars.position.copy(p.mon.position).setY(p.mon.position.y + 1.6 * sy); p.stars.children.forEach((s, k) => { const a = t * 6 + k * 2.09; s.position.set(Math.cos(a) * .4, Math.sin(t * 9 + k) * .05, Math.sin(a) * .4); }); }
+        p.stars.visible = p.stun > 0 && !NEW; if (p.stars.visible) { p.stars.position.copy(p.mon.position).setY(p.mon.position.y + 1.6 * sy); p.stars.children.forEach((s, k) => { const a = t * 6 + k * 2.09; s.position.set(Math.cos(a) * .4, Math.sin(t * 9 + k) * .05, Math.sin(a) * .4); }); }
         const inside = inC(p); if (inside) { p.luck += dt; p.mon.userData.hitK = .08; } tg.set(i, `${p.stun > 0 ? '💫' : inside ? '✨' : '🌫️'} ${Math.floor(p.luck * 10)}`); });
       chimeT -= dt; if (chimeT <= 0) { chimeT = .5; if (P.some(p => inC(p))) C.tone(1200 + ri(4) * 200, 0, .25, 'sine', .025); }
       tg.place(); return t >= D; });

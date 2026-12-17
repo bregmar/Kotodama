@@ -119,6 +119,7 @@ const seam = (g, si, sw, H, B) => { const side = (b) => { const nm = B && B[b] ?
   // triángulos que unen el pie izquierdo con el derecho (piezas pegadas en el modelo): se quitan para que no se estire una «membrana» al caminar
   if (ix) { const sv = (t) => side(top(cur[wid[ix.getX(t)]])); let cut = 0; for (let t = 0; t + 2 < ix.count; t += 3) { const a = sv(t), b = sv(t + 1), c = sv(t + 2); const S2 = new Set([a, b, c]); if (S2.has('L') && S2.has('R')) { const v0 = ix.getX(t); ix.setX(t + 1, v0); ix.setX(t + 2, v0); cut++; } } if (cut) ix.needsUpdate = true; } };
 // Re-pesado del esqueleto automático: cabeza, torso y cola rígidos; solo brazos y piernas se doblan
+let PJW = false; // con animaciones CC0 los brazos se mueven mucho más: se le da al brazo más malla (manga gruesa de los chibis)
 const pjFix = (m) => { const TH = T(), rest = [];
   m.traverse(o => { if (!o.isSkinnedMesh || o.userData.fixed) return; o.userData.fixed = 1; const sk = o.skeleton, B = sk.bones, idx = (n) => B.findIndex(b => b.name === n);
     if (o.userData.pjw) { B.forEach(b => rest.push([b, b.quaternion.clone(), /Arm|Hand|Shoulder/.test(b.name) ? 'arm' : /Leg|Foot|Toe/.test(b.name) ? 'leg' : /head|neck/i.test(b.name) ? 'head' : 'torso', b.position.clone(), b.scale.clone()])); return; } // pesos hechos a mano (Zumian): brazos y piernas rígidos que giran desde el hombro, la cadera y la rodilla
@@ -131,7 +132,7 @@ const pjFix = (m) => { const TH = T(), rest = [];
     const segD = (p, a, b) => { const ab = b.clone().sub(a), t = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / (ab.lengthSq() || 1))); return p.distanceTo(a.clone().addScaledVector(ab, t)); };
     const chain = (i) => { const out = []; let b = B[i]; while (b && b.parent && b.parent.isBone && /Arm|Hand|Shoulder|Leg|Foot|Toe/.test(b.parent.name)) b = b.parent; const walk = (x) => { const ix = B.indexOf(x); x.children.filter(c => c.isBone).forEach(c => { const jc = B.indexOf(c); if (ix >= 0 && jc >= 0 && bp[jc].z > zHip - .2) out.push([bp[ix], bp[jc]]); walk(c); }); }; walk(b); return out; };
     const chains = {}; const near = (p, i) => { const c = chains[i] || (chains[i] = chain(i)); return c.length ? Math.min(...c.map(([a, b]) => segD(p, a, b))) : 9; };
-    const xHip = bp[HP].x, aX = { Left: idx('LeftArm'), Right: idx('RightArm') }; const armOut = (p, i) => { if (/Shoulder/.test(B[i].name)) return false; const s = /^Right/.test(B[i].name) ? 'Right' : 'Left', a = aX[s]; return a < 0 || (Math.abs(p.x - xHip) > Math.abs(bp[a].x - xHip) - .04 && p.z > bp[a].z - .15); }; // brazo: solo lo que sale del hombro hacia fuera, el pecho no se jala
+    const xHip = bp[HP].x, aX = { Left: idx('LeftArm'), Right: idx('RightArm') }; const armOut = (p, i) => { if (/Shoulder/.test(B[i].name)) return false; const s = /^Right/.test(B[i].name) ? 'Right' : 'Left', a = aX[s]; return a < 0 || (Math.abs(p.x - xHip) > Math.abs(bp[a].x - xHip) - (PJW ? .08 : .04) && p.z > bp[a].z - .15); }; // brazo: solo lo que sale del hombro hacia fuera, el pecho no se jala
     const bz = {}; const backZ = (i) => bz[i] != null ? bz[i] : (bz[i] = Math.min(...(chains[i] || (chains[i] = chain(i))).flat().map(p => p.z), bp[i].z)); // la cola queda detrás de las piernas: no la mueve la pierna
     const KN = { Left: idx('LeftLeg'), Right: idx('RightLeg') }; const kneeY = (i) => { const j = KN[/^Right/.test(B[i].name) ? 'Right' : 'Left']; return j >= 0 ? bp[j].y : yHip - span * .5; };
     const LOW = ['LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightLeg', 'RightFoot', 'RightToeBase'].map(idx).filter(j => j >= 0), lowY = Math.min(...['LeftLeg', 'RightLeg'].map(idx).filter(j => j >= 0).map(j => bp[j].y), yHip - span * .3);
@@ -140,7 +141,7 @@ const pjFix = (m) => { const TH = T(), rest = [];
       const gr = grp[d];
       if (LOW.length && v.y < lowY) { let bj = -1, bd = 9; for (const j of LOW) { if (v.z < backZ(j) - .2) continue; const dd = v.distanceTo(bp[j]); if (dd < bd) { bd = dd; bj = j; } } if (bj >= 0 && bd < .32 && grp[d] !== 'arm') { set(i, bj, 1); continue; } } // pie que el esqueleto automático pegó a la cadera: va con el hueso de pierna más cercano
       if (gr === 'leg' && v.y < kneeY(d) + .03 && v.z > backZ(d) - .2 && near(v, d) < .2) continue; // de la rodilla para abajo (espinilla, pie, dedos) siempre con su pierna: antes el pie se quedaba pegado a la cadera y se aplastaba
-      if ((gr === 'arm' || gr === 'leg') && (gr === 'leg' || armOut(v, d)) && v.y < cut + .02 && near(v, d) < (gr === 'arm' ? (/Hand/.test(B[d].name) ? .06 : .13) : .15) && v.z > zHip - .2 && (gr === 'arm' || v.z > backZ(d) - .07)) continue; // brazos y piernas: solo cerca de su hueso
+      if ((gr === 'arm' || gr === 'leg') && (gr === 'leg' || armOut(v, d)) && v.y < cut + .02 && near(v, d) < (gr === 'arm' ? (/Hand/.test(B[d].name) ? .06 : PJW ? .2 : .13) : .15) && v.z > zHip - .2 && (gr === 'arm' || v.z > backZ(d) - .07)) continue; // brazos y piernas: solo cerca de su hueso
       if (v.y >= cut + .03) { set(i, H, 1); continue; } // cabeza rígida (orejas, cuernos, pelo); cuello, columna y cabeza quedan en reposo: el cuerpo entero es un bloque que sigue la cadera, y la cola no se rompe
       if (v.y >= cut - .05) { const t = (v.y - (cut - .05)) / .08; set(i, H, t, SP, 1 - t); continue; } // cuello suave
       const t = Math.max(0, Math.min(1, (v.y - yHip) / span)); set(i, SP, t, HP, 1 - t); } // torso y cola
@@ -160,9 +161,9 @@ const pjMon = async (k, h) => {
   const bx = new TH.Box3().setFromObject(m), sz = new TH.Vector3(), ct = new TH.Vector3(); bx.getSize(sz); bx.getCenter(ct); const s0 = h / (sz.y || 1);
   m.scale.setScalar(s0); m.position.set(-ct.x * s0, -bx.min.y * s0, -ct.z * s0); const pv = new TH.Group(); pv.rotation.y = k === 'zumian' || k === 'monje' ? 0 : -Math.PI / 2; pv.add(m); g.add(pv);
   g.userData.h = h; g.userData.w = h * .8; g.userData.pj = k;
-  const rest = k === 'monje' ? [] : pjFix(m); if (cc0) rest.cc0 = true; // animaciones CC0 retargeteadas: se respetan casi completas // el monje usa los pesos de Meshy tal cual (humano sin cola: la reverencia necesita la espalda)
+  PJW = cc0; const rest = k === 'monje' ? [] : pjFix(m); PJW = false; if (cc0) rest.cc0 = true; // animaciones CC0 retargeteadas: se respetan casi completas // el monje usa los pesos de Meshy tal cual (humano sin cola: la reverencia necesita la espalda)
   const mixer = new TH.AnimationMixer(m), acts = {}; gl.animations.forEach(c => { const a = mixer.clipAction(c); acts[c.name] = a; });
-  const ONCE = { jump: 2.2, cheer: 2.4, wave: 2.4, bow: 2.6, fall: 2.3, dance: 4 };
+  const ONCE = { jump: 2.2, cheer: 2.4, wave: 2.4, bow: 2.6, fall: 2.3, dance: 4, banzai: 2.4, fist: 2.4, spin: 1.9, dizzy: 2, throw: 1.3, punch: .9, hurt: .9, push: 1.5 };
   let cur = null, until = 0, last = null; const W = new TH.Vector3(), P0 = new TH.Vector3(), CQ = new TH.Quaternion(), CF = new TH.Vector3(), CP = new TH.Vector3(); let spd = 0, mode = 'idle', idleT = 0, hold = 0, ry = null, base = null;
   // paso natural de cada animación (cuánto avanza el pie por ciclo): así la velocidad de las piernas iguala a la del cuerpo y no «patina»
   const NAT = { walk: .42 * h / 1.3, run: .85 * h / 1.3 }; try { const ft = []; m.traverse(o => { if (o.isBone && /foot$/i.test(o.name)) ft.push(o); }); const f = ft[0], v = new TH.Vector3(), q = new TH.Vector3();
@@ -177,7 +178,7 @@ const pjMon = async (k, h) => {
     if (now > until) { const sc = g.getWorldScale(P0.clone()).x || 1, v = spd / sc;
       // con margen (histéresis) para no parpadear entre quieto, caminar y correr
       const runAt = NAT.walk * 1.8; mode = g.userData.ride || v < h * (mode === 'idle' ? .16 : .09) ? 'idle' : v > runAt * (mode === 'run' ? .8 : 1) ? 'run' : 'walk'; const want = mode;
-      if (want !== 'idle' && cur === acts.idle || want === 'idle' || !cur || cur === acts.jump || cur === acts.cheer || cur === acts.wave || cur === acts.bow || cur === acts.fall || cur === acts.dance || want === 'run' && cur === acts.walk || want === 'walk' && cur === acts.run) go(want, want === 'idle' ? .35 : .2);
+      if (cur !== acts[want]) go(want, want === 'idle' ? .35 : .2); // vuelve a quieto/caminar/correr después de cualquier movimiento (festejos, mareo, golpes…)
       if (cur) cur.timeScale = cur === acts.walk ? Math.max(.75, Math.min(2.2, v / NAT.walk)) : cur === acts.run ? Math.max(.85, Math.min(3, v / NAT.run)) : 1; }
     if (FACE && cur && (cur === acts.walk || cur === acts.run)) { A.ph = (A.ph || 0) + dt * cur.timeScale * 2 / cur.getClip().duration; if (A.ph >= 1) { A.ph -= Math.floor(A.ph); if (now - STEPT > 70) { STEPT = now; sfx.step(cur === acts.run); } } } else A.ph = .5;
     // en los minijuegos, quien está quieto se voltea poco a poco hacia la cámara (de frente), salvo que el juego lo esté girando
@@ -195,7 +196,7 @@ const pjMon = async (k, h) => {
   // para el control de cada quien: qué animación lleva y a qué ritmo; y forzar una animación (en el control se repite la de la pantalla grande)
   g.userData.anim = () => { const n = Object.keys(acts).find(x => acts[x] === cur) || 'idle'; return [n, cur ? +cur.timeScale.toFixed(2) : 1]; };
   g.userData.force = (n, ts = 1) => { if (!acts[n]) return; go(n, .2, n === 'jump' || n === 'cheer' ? .2 : 0); if (cur) cur.timeScale = ts; until = performance.now() + 864e5; };
-  g.userData.act = (n, secs) => { if (FACE && n === 'jump') sfx.whoosh(); if (n === 'bow' && k !== 'samurai' && k !== 'monje' || n === 'skip') n = 'cheer'; if (n === 'cheer' && k === 'inoshishi') n = 'jump'; /* su brazo derecho estira la ropa al festejar */ if (!acts[n]) return; go(n, .25, n === 'jump' || n === 'cheer' ? .2 : 0); until = performance.now() + 1000 * (secs || ONCE[n] || 2); };
+  g.userData.act = (n, secs) => { if (FACE && n === 'jump') sfx.whoosh(); if (n === 'bow' && k !== 'samurai' && k !== 'monje' || n === 'skip') n = 'cheer'; if (n === 'cheer' && acts.banzai) { const C = G.FZ_ANIM.CHEERS.filter(x => acts[x] && !(x === 'cheer' && k === 'inoshishi')); n = C[Math.floor(Math.random() * C.length)]; } /* festejos variados (CC0 + hechos aquí) */ else if (n === 'cheer' && k === 'inoshishi') n = 'jump'; /* su brazo derecho estira la ropa al festejar */ if (!acts[n]) return; go(n, .25, n === 'jump' || n === 'cheer' ? .2 : 0); until = performance.now() + 1000 * (secs || ONCE[n] || 2); };
   m.traverse(o => { if (o.isSkinnedMesh || o.isMesh) o.onBeforeRender = () => { if (!A.seen) { MIX.add(A); if (MIX.size === 1 || !mixT) requestAnimationFrame(mixLoop); } A.seen = performance.now(); }; });
   go('idle', 0, Math.random() * 3); mixer.update(0); return g;
 };
