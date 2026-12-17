@@ -11,27 +11,84 @@ const V3 = (x = 0, y = 0, z = 0) => new (T().Vector3)(x, y, z);
 const win = async (st, P, order, obj = (p) => p.mon) => { const C = X(), w = P[order[0]], o = obj(w); act(w.mon, 'dance', 3); st.confetti(o.getWorldPosition(V3()).add(V3(0, 2.5, 0)), 60); C.sfx.fan(); await sleep(1600); };
 
 // ===================== 1) Tako: mantén tu cometa en el viento =====================
+// Año Nuevo: campo verde, sol del primer amanecer, Fuji, santuario en la colina, ciruelos en flor, pinos y kadomatsu
+const takoBack = (st, sc) => { const C = X(), TH = T(), FX2 = G.FZ_FX2, PT = G.FZ_PARTS, pick = (a) => a[ri(a.length)];
+  const gt = C.canvasTex(256, 256, (g) => { g.fillStyle = '#5cc93a'; g.fillRect(0, 0, 256, 256); for (let k = 0; k < 1400; k++) { g.fillStyle = pick(['#4fb82f', '#6dd94a', '#7ee05a', '#44a82a']); g.fillRect(Math.random() * 256, Math.random() * 256, 2, 5); } });
+  gt.wrapS = gt.wrapT = TH.RepeatWrapping; gt.repeat.set(30, 30); const f = mesh(new TH.PlaneGeometry(160, 160), new TH.MeshStandardMaterial({ map: gt, roughness: 1 })); f.rotation.x = -Math.PI / 2; sc.add(f);
+  const path = mesh(new TH.PlaneGeometry(60, 2.6), Mt(0xe3c48e, { roughness: 1 })); path.rotation.x = -Math.PI / 2; path.position.set(0, .02, 3.6); sc.add(path);
+  // sol del primer amanecer (hatsuhinode) con halo
+  const sun = mesh(new TH.CircleGeometry(7, 40), new TH.MeshBasicMaterial({ color: 0xff5a1f, fog: false })); sun.position.set(-30, 30, -120); sc.add(sun);
+  const halo = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffb03a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending, fog: false })); halo.scale.setScalar(46); halo.position.set(-30, 30, -119); sc.add(halo);
+  // nubes esponjosas que pasean
+  const clouds = []; for (let k = 0; k < 9; k++) { const c = new TH.Group(); const m = new TH.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffe9d6, emissiveIntensity: .35, roughness: 1 });
+    for (let j = 0; j < 5; j++) { const r = rnd(1.1, 2.1); c.add(mesh(new TH.SphereGeometry(r, 14, 10), m, (j - 2) * 1.4 + rnd(-.3, .3), (j === 2 ? .7 : 0) + rnd(-.2, .3), rnd(-.4, .4))); }
+    c.scale.set(1, .7, .8); c.position.set(rnd(-45, 45), rnd(15, 24), rnd(-45, -28)); sc.add(c); clouds.push(c); }
+  if (FX2 && FX2.fuji) { const fj = FX2.fuji(55, 30); fj.position.set(18, -1, -125); sc.add(fj);
+    for (let k = 0; k < 8; k++) { const m = FX2.mount ? FX2.mount(rnd(14, 20), rnd(6, 10), [0x2e9a4a, 0x3fb55a, 0x58c46a, 0x2a8a40]) : null; if (m) { m.position.set(-60 + k * 17, 0, -70 - rnd(0, 10)); sc.add(m); } }
+    // colina con santuario: pagoda, salón y torii
+    const hill = mesh(new TH.SphereGeometry(14, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2), Mt(0x4fbf3a, { roughness: 1 })); hill.scale.y = .35; hill.position.set(-24, 0, -40); sc.add(hill);
+    const pg = FX2.pagoda(5, { body: 0xe0261e, roof: 0x2c3e66 }); pg.position.set(-27, 4.3, -42); sc.add(pg); const hl = FX2.hall({ w: 5, d: 3.4, post: 0xe0261e, roof: 0x2c3e66 }); hl.position.set(-19, 3.6, -40); sc.add(hl);
+    const tr = PT.torii(2, 0xff3b2e); tr.position.set(-14, 0, -28); sc.add(tr);
+    const UME = [0xff4f8b, 0xff7aa8, 0xff3d7a, 0xffa3c4];
+    for (const [x, z] of [[-16, -14], [15, -15], [-25, -20], [26, -21], [-8, -24], [9, -26], [-34, -12], [34, -12]]) { const t = Math.abs(x) > 20 ? FX2.pine() : FX2.sakura(UME); t.position.set(x, 0, z); t.scale.setScalar(rnd(1.4, 1.9)); sc.add(t); }
+    for (let k = 0; k < 16; k++) { const b = FX2.bush(pick([0x2f9a3a, 0x3aa84a]), pick([0xff4f8b, 0xffd23a, 0xffffff, 0xff7a3a])); b.position.set(rnd(-30, 30), 0, rnd(-13, -8)); b.scale.setScalar(rnd(1, 1.5)); sc.add(b); }
+    for (const x of [-9, 9]) { const c = FX2.chochin(.5); c.position.set(x, 2.6, -9.5); sc.add(c); sc.add(mesh(new TH.CylinderGeometry(.08, .1, 2.2, 8), Mt(0x5a3a22), x, 1.1, -9.5)); }
+  }
+  // cometas lejanas de otros niños
+  const far = []; for (let k = 0; k < 5; k++) { const t2 = C.canvasTex(64, 80, (g) => { g.fillStyle = pick(['#ff3b2e', '#1e88e5', '#ffd23a', '#8e24aa', '#00a676']); g.fillRect(0, 0, 64, 80); g.fillStyle = '#fff'; g.beginPath(); g.arc(32, 40, 18, 0, 7); g.fill(); g.strokeStyle = '#222'; g.lineWidth = 4; g.strokeRect(2, 2, 60, 76); });
+    const kk = mesh(new TH.PlaneGeometry(1.2, 1.5), new TH.MeshBasicMaterial({ map: t2, side: 2 })); kk.position.set(rnd(-40, 40), rnd(14, 22), rnd(-50, -35)); sc.add(kk); far.push(kk); }
+  return (t, dt) => { clouds.forEach((c, k) => { c.position.x += dt * (.4 + k * .05); if (c.position.x > 55) c.position.x = -55; }); far.forEach((k2, j) => { k2.rotation.z = Math.sin(t * 1.3 + j) * .25; k2.position.y += Math.sin(t * 1.1 + j * 2) * dt * .3; }); }; };
+// kadomatsu: tres bambúes cortados en diagonal, pino, ciruelo y base de paja
+const kadomatsu = () => { const TH = T(), g = new TH.Group(); [[0, 1.3], [-.16, 1.0], [.16, .85]].forEach(([x, h], k) => { const b = mesh(new TH.CylinderGeometry(.09, .09, h, 10), Mt(0x5cae3a), x, h / 2 + .2, k === 0 ? -.05 : .06); g.add(b);
+    const cap = mesh(new TH.CircleGeometry(.09, 10), Mt(0xd9e8b0), x, h + .2, k === 0 ? -.05 : .06); cap.rotation.x = -1.1; g.add(cap); });
+  g.add(mesh(new TH.CylinderGeometry(.34, .38, .5, 14), Mt(0xd8b56a, { roughness: 1 }), 0, .25, 0)); for (let k = 0; k < 3; k++) { const r = mesh(new TH.TorusGeometry(.37, .03, 4, 18), Mt(0x6b4a2a), 0, .1 + k * .16, 0); r.rotation.x = Math.PI / 2; g.add(r); }
+  for (let k = 0; k < 6; k++) { const a = k * 1.05; g.add(mesh(new TH.ConeGeometry(.13, .45, 6), Mt(0x2f7a3a), Math.cos(a) * .25, .65, Math.sin(a) * .25)); }
+  for (let k = 0; k < 4; k++) g.add(mesh(new TH.SphereGeometry(.06, 8, 6), Mt(0xff3d7a), rnd(-.25, .25), rnd(.6, .9), .28)); return g; };
+// cara pintada de la cometa (edo-dako): franjas del color del jugador, sol, olas y kanji grande
+const kiteTex = (i) => X().canvasTex(256, 320, (c) => { const cc = X().COLS[i]; c.fillStyle = '#fff6e0'; c.fillRect(0, 0, 256, 320);
+  c.fillStyle = cc; c.fillRect(0, 0, 256, 46); c.fillRect(0, 274, 256, 46); c.fillStyle = '#ffd23a'; c.beginPath(); c.arc(128, 150, 92, 0, 7); c.fill(); c.fillStyle = '#ff5a1f'; c.beginPath(); c.arc(128, 150, 74, 0, 7); c.fill();
+  c.strokeStyle = '#1e5fb0'; c.lineWidth = 6; for (let r = 0; r < 2; r++) for (let x = -20; x < 280; x += 40) { c.beginPath(); c.arc(x + r * 20, 274 - r * 14, 20, Math.PI, 0); c.stroke(); }
+  c.font = '900 120px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 12; c.strokeStyle = '#fff'; const kj = ['龍', '福', '夢', '風'][i]; c.strokeText(kj, 128, 150); c.fillStyle = '#1a1a1a'; c.fillText(kj, 128, 150);
+  c.strokeStyle = '#4a2e14'; c.lineWidth = 10; c.strokeRect(5, 5, 246, 310); c.lineWidth = 4; c.beginPath(); c.moveTo(5, 5); c.lineTo(251, 315); c.moveTo(251, 5); c.lineTo(5, 315); c.globalAlpha = .18; c.stroke(); });
+// franja de viento: corrientes que suben, en una textura que se desplaza
+const windTex = () => { const t = X().canvasTex(128, 512, (c) => { const gr = c.createLinearGradient(0, 0, 128, 0); gr.addColorStop(0, 'rgba(255,210,58,0)'); gr.addColorStop(.25, 'rgba(255,210,58,.35)'); gr.addColorStop(.5, 'rgba(255,240,170,.5)'); gr.addColorStop(.75, 'rgba(255,210,58,.35)'); gr.addColorStop(1, 'rgba(255,210,58,0)'); c.fillStyle = gr; c.fillRect(0, 0, 128, 512);
+  c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineCap = 'round'; for (let k = 0; k < 14; k++) { const x = 18 + Math.random() * 92, y = Math.random() * 512, L = 40 + Math.random() * 70; c.lineWidth = 2 + Math.random() * 4; c.beginPath(); c.moveTo(x, y); c.bezierCurveTo(x + 14, y - L * .33, x - 14, y - L * .66, x, y - L); c.stroke(); } });
+  t.wrapS = t.wrapT = T().RepeatWrapping; return t; };
 MINI.tako = { n: 'Cometa en el Viento', e: '🪁', d: 'Año Nuevo: todos vuelan su cometa japonesa. La franja de viento dorado se mueve de un lado a otro: usa ◀ ▶ para que tu cometa se quede dentro. ¡Mientras más tiempo dentro, más alto sube! 25 segundos.', how: () => '◀ ▶ Sigue el viento',
-  run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#5fb0ff', '#c4e5ff', '#fff4dc'); st.setScene(sc); const n = S0.pl.length, D = 25, LW = 4.2;
-    F.floor(sc, 0x9bd06a, 120); for (let k = 0; k < 8; k++) { const c = new TH.Group(); for (let j = 0; j < 3; j++) c.add(mesh(new TH.SphereGeometry(rnd(1, 1.8), 12, 10), Mt(0xffffff, { roughness: 1 }), j * 1.3, rnd(-.2, .2), 0)); c.position.set(rnd(-22, 22), rnd(12, 18), -25); sc.add(c); }
+  run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#2f8cff', '#9fd8ff', '#ffe2b0'); st.setScene(sc); const n = S0.pl.length, D = 25;
+    const bg = takoBack(st, sc);
+    // en vertical los carriles se acercan y el movimiento se dibuja más angosto (la mecánica no cambia)
+    const a0 = (st.cam && st.cam.aspect) || 1.4, VX = a0 < 1 ? .72 : 1, LW = a0 < 1 ? 3.1 : 4.2;
     const P = []; for (let i = 0; i < n; i++) { const cx = (i - (n - 1) / 2) * LW, g = new TH.Group(); g.position.set(cx, 0, 0); sc.add(g);
-      const zone = mesh(new TH.PlaneGeometry(1.5, 9), new TH.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: .22, depthWrite: false, side: 2 }), 0, 6.5, -2); g.add(zone);
-      const kite = new TH.Group(); g.add(kite); const tex = X().canvasTex(128, 160, (c) => { c.fillStyle = '#fff8e6'; c.fillRect(0, 0, 128, 160); c.fillStyle = X().COLS[i]; c.fillRect(0, 0, 128, 18); c.fillRect(0, 142, 128, 18); c.font = '900 90px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#c8202a'; c.fillText(['龍', '福', '夢', '風'][i], 64, 84); c.strokeStyle = '#6b4a2a'; c.lineWidth = 6; c.strokeRect(3, 3, 122, 154); });
-      const sail = mesh(new TH.PlaneGeometry(1.2, 1.5), new TH.MeshStandardMaterial({ map: tex, side: 2, roughness: .8 })); kite.add(sail); const tail = []; for (let k = 0; k < 6; k++) { const b = mesh(new TH.BoxGeometry(.12, .25, .02), Mt(col(i))); kite.add(b); tail.push(b); }
-      const str = mesh(new TH.CylinderGeometry(.01, .01, 1, 4), Mt(0xffffff)); g.add(str);
-      const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(0, 0, 1.5); g.add(mon);
-      P.push({ g, zone, kite, tail, str, mon, x: 0, v: 0, in: 0, h: 3.5, cpu: cpu(S0, i), skill: rnd(.55, .9), ix: 0, cool: 0 }); }
-    st.look(V3(0, 4.4, 0), 7.5 + n * 2.3, 1.6); st.camP.copy(st.camT); const tg = F.tags(st, P.map(p => p.kite), 'sm'); P.forEach((p, i) => { p.kite.userData.tagY = 1.2; tg.set(i, '🪁 0'); });
+      const wt = windTex(); const zone = mesh(new TH.PlaneGeometry(1.5 * VX, 9), new TH.MeshBasicMaterial({ map: wt, transparent: true, opacity: .8, depthWrite: false, side: 2 }), 0, 6.5, -2.2); g.add(zone);
+      const sparks = []; for (let k = 0; k < 6; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffe27a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); s.scale.setScalar(.35); s.userData.o = rnd(0, 9); zone.add(s); sparks.push(s); }
+      const kite = new TH.Group(); g.add(kite); const kg = new TH.PlaneGeometry(1.3, 1.65, 8, 8), kp = kg.attributes.position; for (let k = 0; k < kp.count; k++) { const x = kp.getX(k) / .65; kp.setZ(k, -.2 * x * x); } kg.computeVertexNormals(); // arqueada por el viento
+      kite.add(mesh(kg, new TH.MeshStandardMaterial({ map: kiteTex(i), side: 2, roughness: .75 })));
+      const bam = Mt(0xc9a46a); [[0, 0, 1.85, 0], [0, 0, 1.6, Math.PI / 2]].forEach(([x, y, L, r]) => { const b = mesh(new TH.CylinderGeometry(.022, .022, L, 5), bam, x, y, .03); b.rotation.z = r; kite.add(b); });
+      const tails = [-.55, .55].map(sx => { const segs = []; for (let k = 0; k < 9; k++) { const b = mesh(new TH.BoxGeometry(.14, .26, .02), Mt(k % 2 ? 0xffffff : col(i))); kite.add(b); segs.push(b); } return { sx, segs }; });
+      const sline = new TH.Line(new TH.BufferGeometry().setFromPoints(Array.from({ length: 18 }, () => V3())), new TH.LineBasicMaterial({ color: 0xfafafa })); sline.frustumCulled = false; g.add(sline);
+      const spool = mesh(new TH.CylinderGeometry(.12, .12, .22, 12), Mt(0x9b5a2a), .35, 1.05, 1.75); spool.rotation.z = Math.PI / 2; g.add(spool);
+      const km = kadomatsu(); km.position.set(-1.45 * VX - .2, 0, 1.6); g.add(km);
+      const mat = mesh(new TH.CircleGeometry(.85, 24), Mt(col(i), { roughness: 1 }), 0, .03, 1.6); mat.rotation.x = -Math.PI / 2; g.add(mat);
+      const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(0, 0, 1.6); g.add(mon);
+      P.push({ g, zone, wt, sparks, kite, tails, sline, mon, x: 0, v: 0, in: 0, h: 3.5, cpu: cpu(S0, i), skill: rnd(.55, .9), ix: 0, cool: 0, was: false }); }
+    // cámara que mete a todos (personajes de las orillas y cometas hasta arriba) según la forma de la pantalla
+    const tv = Math.tan(((st.cam && st.cam.fov) || 45) * Math.PI / 360), hw = (n - 1) * LW / 2 + 1.9 * VX + 1.3, dd = Math.max(hw / (tv * a0), 4.9 / tv) + 1.6;
+    st.look(V3(0, 4.1 + (st.portrait ? Math.max(0, dd * tv - 5.7) * .45 : 0), 0), dd / (st.portrait ? 1.3 : 1), 1.4 / (st.portrait ? 1.25 : 1)); st.camP.copy(st.camT); const tg = F.tags(st, P.map(p => p.kite), 'sm'); P.forEach((p, i) => { p.kite.userData.tagY = 1.2; tg.set(i, '🪁 0'); });
     const press = (i, s) => { const p = P[i]; p.v += (s ? 1 : -1) * 1.5; C.tone(500 + s * 80, 0, .04, 'sine', .03); };
     const off = F.pads2(S0.pl, press); await C.countdown(); st._fzGo = true; const ck = F.clock(D); const seed = rnd(0, 9);
-    await F.runLoop(st, (t, dt) => { ck.set(t); const zx = Math.sin(t * .9 + seed) * 1.15 + Math.sin(t * 2.1 + seed * 2) * .35 * Math.min(1, t / 10);
-      P.forEach((p, i) => { p.zone.position.x = zx; const gust = Math.sin(t * 1.7 + i * 1.3) * .6; // ráfaga que empuja
+    await F.runLoop(st, (t, dt) => { ck.set(t); bg(t, dt); const zx = Math.sin(t * .9 + seed) * 1.15 + Math.sin(t * 2.1 + seed * 2) * .35 * Math.min(1, t / 10);
+      P.forEach((p, i) => { p.zone.position.x = zx * VX; p.wt.offset.y -= dt * .9; const gust = Math.sin(t * 1.7 + i * 1.3) * .6; // ráfaga que empuja
         if (p.cpu) { p.cool -= dt; if (p.cool <= 0) { const err = (1 - p.skill) * Math.sin(t * 1.3 + i) * .9; const d = (zx + err) - (p.x + p.v * .45); if (Math.abs(d) > .2) press(i, d > 0 ? 1 : 0); p.cool = rnd(.18, .35); } }
         p.v += gust * dt; p.v *= Math.pow(.25, dt); p.x += p.v * dt; p.x = Math.max(-1.9, Math.min(1.9, p.x));
         const inside = Math.abs(p.x - zx) < .75; if (inside) { p.in += dt; p.h = Math.min(6.8, p.h + dt * .4); } else p.h = Math.max(3, p.h - dt * .35);
-        p.zone.material.opacity = inside ? .35 + Math.sin(t * 10) * .05 : .18; p.kite.position.set(p.x, p.h + Math.sin(t * 3 + i) * .15, -2); p.kite.rotation.z = -p.v * .15 + Math.sin(t * 4 + i) * .08;
-        p.tail.forEach((b, k) => b.position.set(Math.sin(t * 6 - k * .7) * .15 * (k + 1) * .5, -.9 - k * .28, 0));
-        const a = V3(0, 1.4, 1.5), b = p.kite.position.clone(); p.str.position.copy(a).add(b).multiplyScalar(.5); p.str.scale.y = a.distanceTo(b); p.str.lookAt(p.g.localToWorld(b.clone())); p.str.rotateX(Math.PI / 2);
+        if (inside && !p.was) { st.burst(p.kite.getWorldPosition(V3()), ['#ffe27a', '#ffffff'], 6, { spd: 1.2, size: .3 }); } p.was = inside;
+        p.zone.material.opacity = inside ? .95 : .55; p.sparks.forEach((s, k) => { const u = ((t * .35 + s.userData.o) % 1); s.position.set(Math.sin(t * 2 + k) * .45 * VX, -4.5 + u * 9, .05); s.material.opacity = Math.sin(u * Math.PI) * (inside ? 1 : .5); });
+        const kx = p.x * VX, ky = p.h + Math.sin(t * 3 + i) * .15; p.kite.position.set(kx, ky, -2); p.kite.rotation.z = -p.v * .15 + Math.sin(t * 4 + i) * .08; p.kite.rotation.x = -.15 + Math.sin(t * 2.3 + i) * .06;
+        p.tails.forEach(({ sx, segs }, j) => segs.forEach((b, k) => { b.position.set(sx * (1 - k * .05) + Math.sin(t * 6 - k * .7 + j) * .045 * (k + 1) + p.v * .03 * k, -.85 - k * .27, -.02 * k); b.rotation.z = Math.sin(t * 6 - k * .7 + j) * .3; }));
+        p.mon.rotation.y = Math.max(-.5, Math.min(.5, kx * .25)); // mira hacia su cometa
+        // hilo con curva (cuelga un poco) desde las manos hasta la cometa
+        const a = V3(.3, 1.15, 1.75), b = V3(kx, ky - .55, -2), arr = p.sline.geometry.attributes.position; for (let k = 0; k < 18; k++) { const u = k / 17; arr.setXYZ(k, a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u - Math.sin(u * Math.PI) * .45, a.z + (b.z - a.z) * u); } arr.needsUpdate = true;
         tg.set(i, `🪁 ${Math.round(p.in * 10) / 10}s`); });
       tg.place(); return t >= D; });
     st._fzGo = false; off(); ck.rm(); await C.banner('⏱ ¡A recoger las cometas!', 1000); const order = F.rankBy(n, i => P[i].in); await win(st, P, order, p => p.kite); tg.rm(); return order; } };
