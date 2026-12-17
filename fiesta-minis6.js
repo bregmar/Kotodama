@@ -13,12 +13,40 @@ const win = async (st, P, order, obj = (p) => p.mon) => { const C = X(), w = P[o
 const txtSprite = (txt, size = 1, fg = '#fff', bg = null) => { const C = X(), TH = T(); const t = C.canvasTex(256, 256, (g) => { if (bg) { g.fillStyle = bg; g.beginPath(); g.arc(128, 128, 118, 0, 7); g.fill(); g.lineWidth = 10; g.strokeStyle = '#fff'; g.stroke(); } g.font = '900 150px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 14; g.strokeStyle = '#3b2a00'; g.strokeText(txt, 128, 138); g.fillStyle = fg; g.fillText(txt, 128, 138); });
   const s = new TH.Sprite(new TH.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); s.scale.set(size, size, 1); return s; };
 
+// ---------- paisajes deslumbrantes (G.FZ_PAIS2, fiesta-paisaje.js) ----------
+// Abanico Veloz: tarde de primavera en Kioto, túnel de sakura, río y pagoda, pétalos por todos lados
+const paisSensu = (st, sc, w) => { const PA = G.FZ_PAIS2; if (!PA || !PA.on()) return null; const FX2 = G.FZ_FX2;
+  const V = PA.dress(st, sc, 'dia', { fuji: [18, 30, 20], rh: .6, tune: { hor: 0xffe6e0, haze: 0xeedde0, sun: [-40, 30] }, parts: [['petalos', { n: 220, box: [40, 12, 30], at: [0, 0, -4] }]], clouds: 8 });
+  PA.hideFloors(sc); V.ground('musgo', 0x7a9a50, 300, 80); V.patch('grava', 0xdcd2bc, w + 10, 14, 0, 0, 4);
+  V.belt({ kinds: ['sakura', 'sakura', 'sakura', 'pino'], n: 14, z0: -16, z1: -9, s0: 5, s1: 7.5, skip: (x) => Math.abs(x) < 7 });
+  V.belt({ kinds: ['sakura', 'cedro', 'sakura'], n: 22, z0: -44, z1: -26, s0: 6, s1: 9, wide: 1.2, skip: (x) => Math.abs(x) < 6 });
+  V.lake(70, 7, 0, .03, -21, { edge: .15 }); if (FX2) { V.add(FX2.pagoda(5), -14, 0, -30, 1.3, .4); V.add(FX2.house({ w: 3, d: 2.4 }), 13, 0, -28, 1.4, -.3); }
+  V.flock({ n: 7, r: 150, h: 34 }); return V; };
+// Cuenta Hanabi: noche de verano junto al río, luna, estrellas, montañas oscuras, puestos y faroles que se reflejan en el agua
+const paisHanabi = (st, sc) => { const PA = G.FZ_PAIS2; if (!PA || !PA.on()) return null; const FX2 = G.FZ_FX2;
+  const V = PA.dress(st, sc, 'noche', { fuji: [-22, 40, 20], rh: .9, tune: { sun: [24, 26] }, parts: [['luciernagas', { n: 60, box: [36, 4, 10], at: [0, .6, -2] }]], clouds: 0, fogN: 80, fogF: 260 });
+  PA.hideFloors(sc); V.ground('musgo', 0x24321f, 320, 90); V.lake(220, 14, 0, .03, -9, { lights: .3, glit: .15, deep: 0x040816 });
+  V.belt({ kinds: ['pino', 'cedro', 'sakura'], n: 18, x0: -60, x1: 60, z0: -30, z1: -20, s0: 6, s1: 10 });
+  if (FX2) { for (let k = 0; k < 8; k++) { const sx = -26 + k * 7.4; V.add(FX2.stall([0xd42a1e, 0x2a6cd4, 0xe0a020][k % 3]), sx, 0, -18, 1.3, 0); }
+    V.add(FX2.pagoda(5), 22, 0, -34, 1.6, -.3); V.add(FX2.gate({ w: 5 }), -24, 0, -30, 1.2, .3); }
+  V.lampLine(-40, -4, 4.2, -17, 8, { col: 0xd42a1e }); V.lampLine(4, 40, 4.2, -17, 8, { col: 0xd42a1e });
+  // puente de madera rojo sobre el río
+  const TH = T(), br = new TH.Group(), red = new TH.MeshStandardMaterial({ color: 0xb8301e, roughness: .7 }); for (let k = 0; k <= 12; k++) { const u = k / 12, x = -9 + u * 18, y = .5 + Math.sin(u * Math.PI) * 1.6; const p = new TH.Mesh(new TH.BoxGeometry(1.6, .14, 3), red); p.position.set(x, y, 0); p.rotation.z = Math.cos(u * Math.PI) * .3; br.add(p); if (k % 2 === 0) [-1.5, 1.5].forEach(z => { const r = new TH.Mesh(new TH.BoxGeometry(.14, .9, .14), red); r.position.set(x, y + .45, z); br.add(r); }); }
+  V.add(br, 26, 0, -9, 1, 0); V.lamps([[19, 2.6, -7.5], [33, 2.6, -7.5]], { r: .25 }); return V; };
+// Muñeco Gigante: aldea de montaña nevada, cedros con nieve, casas de techo de paja, nieve que cae
+const paisYuki = (st, sc, R) => { const PA = G.FZ_PAIS2; if (!PA || !PA.on()) return null; const FX2 = G.FZ_FX2;
+  const V = PA.dress(st, sc, 'nieve', { fuji: [10, 36, 20], parts: [['nieve', { n: 320, box: [40, 16, 34], at: [0, 0, 0] }]], clouds: 9 });
+  PA.hideFloors(sc); V.ground('nieve', 0xf2f6fc, 320, 80);
+  for (let k = 0; k < 34; k++) { const a = k / 34 * Math.PI * 2 + rnd(-.05, .05), r = R + rnd(3, 8), x = Math.cos(a) * r, z = Math.sin(a) * r; if (z > R) continue; V.tree(k % 3 ? 'nevado' : 'pino', x, z, rnd(6, 9)); }
+  if (FX2) [[-15, -16, .5], [15, -15, -.5], [-24, -4, 1.2], [24, -5, -1.2]].forEach(([x, z, ry]) => { const h = FX2.house({ w: 3.2, d: 2.6, h: 1.4, roof: 0xf2f6fc, wood: 0x5a3a24 }); V.add(h, x, 0, z, 1.5, ry); });
+  V.lamps([[-R - 1.2, 1.3, -R + 1], [R + 1.2, 1.3, -R + 1]], { glowOnly: 1, r: .3, glow: 0xffc070 }); V.flock({ n: 6, r: 150, h: 40 }); return V; };
+
 // ===================== 1) Sensu: dobla abanicos siguiendo las flechas =====================
 const crane = (c = 0xffffff, s = 1) => { const TH = T(), g = new TH.Group(); const tex = X().canvasTex(256, 128, (q) => { const hex = '#' + c.toString(16).padStart(6, '0'); q.fillStyle = hex; q.fillRect(0, 0, 256, 128); q.fillStyle = '#ffffff88'; for (let k = 0; k < 5; k++) { q.beginPath(); q.arc(40 + k * 45, 70 + (k % 2) * 20, 12, 0, 7); q.fill(); } q.strokeStyle = '#0003'; q.lineWidth = 3; for (let k = 0; k <= 12; k++) { q.beginPath(); q.moveTo(128, 128); q.lineTo(128 - Math.cos(k / 12 * Math.PI) * 140, 128 - Math.sin(k / 12 * Math.PI) * 140); q.stroke(); } });
   const leaf = mesh(new TH.RingGeometry(.15 * s, .6 * s, 24, 1, 0, Math.PI), new TH.MeshStandardMaterial({ map: tex, side: 2, roughness: .8 })); g.add(leaf); for (let k = 0; k <= 6; k++) { const a = k / 6 * Math.PI, rib = mesh(new TH.BoxGeometry(.025 * s, .6 * s, .02 * s), Mt(0x6b4423), Math.cos(a) * .3 * s, Math.sin(a) * .3 * s, -.01); rib.rotation.z = a - Math.PI / 2; g.add(rib); } return g; };
-MINI.sensu = { n: 'Abanico Veloz', e: '🪭', d: 'Haz abanicos japoneses (sensu) doblando el papel en zigzag. Arriba de TU mesa (de tu color) sale una flecha ◀ o ▶: toca tu botón de ese mismo lado. Cada acierto dobla el papel (🟢). Con seis dobleces correctos tu abanico se abre y se cuelga en la pared. Si te equivocas, el papel se arruga un momento. Gana quien haga más abanicos en 25 segundos.', how: () => '◀ ▶ Sigue la flecha',
+MINI.sensu = { noDress: true, n: 'Abanico Veloz', e: '🪭', d: 'Haz abanicos japoneses (sensu) doblando el papel en zigzag. Arriba de TU mesa (de tu color) sale una flecha ◀ o ▶: toca tu botón de ese mismo lado. Cada acierto dobla el papel (🟢). Con seis dobleces correctos tu abanico se abre y se cuelga en la pared. Si te equivocas, el papel se arruga un momento. Gana quien haga más abanicos en 25 segundos.', how: () => '◀ ▶ Sigue la flecha',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#ffd1dc', '#fff0f3', '#fffaf2'); st.setScene(sc); const n = S0.pl.length, W = 3.4, D = 25;
-    F.floor(sc, 0xc9b78a); H5().templeBack(sc, -7); const seq = []; for (let k = 0; k < 400; k++) seq.push(ri(2));
+    F.floor(sc, 0xc9b78a); const PV = paisSensu(st, sc, n * W); H5().templeBack(sc, -7, { pais: !!PV }); const seq = []; for (let k = 0; k < 400; k++) seq.push(ri(2));
     const PAP = [0xff6b8a, 0x5ed3ff, 0xffd45a, 0x7ee08a];
     // Mario (2026-12-17): los de atrás no se veían y no se entendía. Filas más separadas, cámara más alta, personaje DETRÁS de su mesa y la flecha grande con su progreso
     const G2 = F.grid2(st, n), RD = G2 ? 5.4 : 3.6;
@@ -82,11 +110,11 @@ MINI.kendama = { n: 'Kendama Hop', e: '🪀', d: 'La bola de tu kendama se mece 
     st._fzGo = false; off(); ck.rm(); await C.banner('⏱ ¡Tiempo!', 900); const order = F.rankBy(n, i => P[i].pts); await win(st, P, order); tg.rm(); return order; } };
 
 // ===================== 3) Hanabi: cuenta los fuegos artificiales de tu color =====================
-MINI.hanabi = { n: 'Cuenta Hanabi', e: '🎆', d: 'Noche de festival de verano. Explotan fuegos artificiales de muchos colores. ¡Cuenta solo los de TU color! Al final elige el número con ◀ ▶. Gana quien se acerque más.', how: () => '👀 Cuenta · ◀ ▶ elige',
+MINI.hanabi = { noDress: true, n: 'Cuenta Hanabi', e: '🎆', d: 'Noche de festival de verano. Explotan fuegos artificiales de muchos colores. ¡Cuenta solo los de TU color! Al final elige el número con ◀ ▶. Gana quien se acerque más.', how: () => '👀 Cuenta · ◀ ▶ elige',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#060a24', '#1b1f4a', '#3a2a55'); st.setScene(sc); sc.fog = null; const n = S0.pl.length;
-    sc.children.filter(o => o.isLight).forEach(l => l.intensity *= .45); F.floor(sc, 0x1d2a3a);
-    for (let k = 0; k < 80; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffffff, transparent: true, opacity: rnd(.3, .9), depthWrite: false })); s.scale.setScalar(rnd(.1, .25)); s.position.set(rnd(-40, 40), rnd(12, 30), -30); sc.add(s); }
-    const river = mesh(new TH.PlaneGeometry(80, 6), new TH.MeshStandardMaterial({ color: 0x1a3b6b, roughness: .1, metalness: .5 }), 0, .02, -6); river.rotation.x = -Math.PI / 2; sc.add(river);
+    sc.children.filter(o => o.isLight).forEach(l => l.intensity *= .45); F.floor(sc, 0x1d2a3a); const PV = paisHanabi(st, sc);
+    if (!PV) for (let k = 0; k < 80; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffffff, transparent: true, opacity: rnd(.3, .9), depthWrite: false })); s.scale.setScalar(rnd(.1, .25)); s.position.set(rnd(-40, 40), rnd(12, 30), -30); sc.add(s); }
+    if (!PV) { const river = mesh(new TH.PlaneGeometry(80, 6), new TH.MeshStandardMaterial({ color: 0x1a3b6b, roughness: .1, metalness: .5 }), 0, .02, -6); river.rotation.x = -Math.PI / 2; sc.add(river); }
     for (let k = -6; k <= 6; k++) { const l = X().emojiSprite('🏮', .9); l.position.set(k * 1.6, 2.4, -2.5); sc.add(l); }
     const P = []; for (let i = 0; i < n; i++) { const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(F.laneX(i, n, st.portrait ? 1.9 : 2.7), 0, 2.2); mon.rotation.y = Math.PI + (i - (n - 1) / 2) * .25; sc.add(mon); const ring = mesh(new TH.CylinderGeometry(.75, .75, .05, 28), new TH.MeshBasicMaterial({ color: X().COLS[i], transparent: true, opacity: .8 }), mon.position.x, .03, 2.2); sc.add(ring); const gl = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: X().COLS[i], transparent: true, opacity: .55, depthWrite: false, blending: TH.AdditiveBlending })); gl.scale.setScalar(2.6); gl.position.set(mon.position.x, .9, 2.4); sc.add(gl); P.push({ mon, cnt: 0, guess: 0, cpu: cpu(S0, i) }); }
     st.camAt.set(0, 4, -14); st.camT.set(0, 4.5, 12.5 + n * .4 + (st.portrait ? 5 : 0)); st.camP.copy(st.camT);
@@ -154,10 +182,10 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '🚄', d: 'Eres el conducto
     off(); const order = F.rankBy(n, i => -P[i].tot); await win(st, P, order, p => p.tr); tg.rm(); return order; } };
 
 // ===================== 5) Yukidaruma: rueda tu bola de nieve =====================
-MINI.yukidaruma = { n: 'Muñeco Gigante', e: '⛄', d: 'Jardín nevado. Rueda tu bola de nieve con la palanca por los montones de nieve ❄️ para que crezca. ¡Cuidado con las fogatas, derriten tu bola! Al final se arman los muñecos: gana el más grande. 25 segundos.', how: () => '🕹️ Rueda con la palanca',
+MINI.yukidaruma = { noDress: true, n: 'Muñeco Gigante', e: '⛄', d: 'Jardín nevado. Rueda tu bola de nieve con la palanca por los montones de nieve ❄️ para que crezca. ¡Cuidado con las fogatas, derriten tu bola! Al final se arman los muñecos: gana el más grande. 25 segundos.', how: () => '🕹️ Rueda con la palanca',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#b9d8ff', '#e8f3ff', '#ffffff'); st.setScene(sc); const n = S0.pl.length, D = 25, R = 9;
-    F.floor(sc, 0xf4f8ff, 120); for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, t = G.FZ_PARTS.pine(rnd(1.2, 1.8)); t.position.set(Math.cos(a) * (R + 3), 0, Math.sin(a) * (R + 3)); sc.add(t); t.traverse(o => { if (o.isMesh && o.position.y > .8) { o.material = o.material.clone(); o.material.color.lerp(new TH.Color(0xffffff), .35); } }); }
-    const lan = G.FZ_PARTS.lanternStone(1.4); lan.position.set(0, 0, -R - 1); sc.add(lan);
+    F.floor(sc, 0xf4f8ff, 120); if (!(G.FZ_PAIS2 && G.FZ_PAIS2.on())) for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, t = G.FZ_PARTS.pine(rnd(1.2, 1.8)); t.position.set(Math.cos(a) * (R + 3), 0, Math.sin(a) * (R + 3)); sc.add(t); t.traverse(o => { if (o.isMesh && o.position.y > .8) { o.material = o.material.clone(); o.material.color.lerp(new TH.Color(0xffffff), .35); } }); }
+    const lan = G.FZ_PARTS.lanternStone(1.4); lan.position.set(0, 0, -R - 1); sc.add(lan); paisYuki(st, sc, R);
     const piles = [], fires = []; const addPile = () => { const m = mesh(new TH.SphereGeometry(.5, 12, 8), Mt(0xffffff, { roughness: 1 })); m.scale.y = .45; m.position.set(rnd(-R + 1, R - 1), .12, rnd(-R + 1, R - 1)); sc.add(m); piles.push(m); };
     for (let k = 0; k < 22; k++) addPile();
     for (let k = 0; k < 3; k++) { const f = new TH.Group(); f.position.set([-4, 4, 0][k], 0, [-2, -2, 4][k]); f.add(mesh(new TH.CylinderGeometry(.6, .7, .3, 10), Mt(0x6b4a2a), 0, .15, 0)); const fl = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xff6a1a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); fl.position.y = .8; fl.scale.setScalar(1.6); f.add(fl); f.userData.fl = fl; sc.add(f); fires.push(f); }

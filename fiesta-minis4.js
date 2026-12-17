@@ -36,17 +36,27 @@ const bellTower = () => { const TH = T(), g = new TH.Group(), FX2 = G.FZ_FX2, br
   g.userData = { bell, piv, log }; return g; };
 
 // ===================== Campana del templo (ritmo y puntería) =====================
-MINI.kane = { n: '¡Gooong!', e: '🔔', d: 'El tronco se mece hacia la campana. Toca justo cuando la va a tocar (brilla dorado) para un ¡GONG! perfecto. Tienes 5 golpes y cada vez se mece más rápido.', how: () => '👆 Toca en el momento justo',
+// paisaje del Gong: templo de montaña al atardecer, arces rojos, cordilleras doradas entre nubes y grullas
+const paisKane = (st, sc, mx) => { const PA = G.FZ_PAIS2; if (!PA || !PA.on()) return null;
+  const V = PA.dress(st, sc, 'atardecer', { at: [mx, -20], fuji: [12, 60, 20], parts: [['momiji', { n: 220, box: [mx * 2 + 40, 12, 30], at: [mx, 0, -2] }]], clouds: 10, cloudO: { y: 24 } }); PA.hideFloors(sc); V.ground('musgo', 0x6f8a46, 400, 90);
+  V.flock({ n: 9, r: 150, h: 32, a: -.3 }); V.flock({ n: 5, r: 180, h: 44, a: .4, v: .012 }); return V; };
+const paisKaneYard = (V, cx) => { const FX2 = G.FZ_FX2;
+  V.belt({ kinds: ['momiji', 'momiji', 'pino', 'ginkgo'], n: 10, x0: cx - 18, x1: cx + 16, z0: -16, z1: -8, s0: 4.5, s1: 6.5, skip: (x) => x > cx - 9 && x < cx + 7 });
+  V.belt({ kinds: ['cedro', 'momiji', 'cedro'], n: 12, x0: cx - 30, x1: cx + 28, z0: -44, z1: -28, s0: 6, s1: 9, skip: (x) => x > cx - 8 && x < cx + 6 });
+  V.belt({ kinds: ['momiji', 'pino'], n: 3, x0: cx - 13, x1: cx - 9, z0: -2, z1: 3, s0: 4, s1: 5.5 }); V.belt({ kinds: ['momiji', 'ginkgo'], n: 3, x0: cx + 8, x1: cx + 12, z0: -3, z1: 2, s0: 4, s1: 5.5 });
+  if (FX2) { V.add(FX2.pagoda(5), cx + 12, 0, -30, 1.3, .5); V.add(FX2.hall({ w: 7, d: 4 }), cx - 12, 0, -20, 1, .3); } };
+
+MINI.kane = { noDress: true, n: '¡Gooong!', e: '🔔', d: 'El tronco se mece hacia la campana. Toca justo cuando la va a tocar (brilla dorado) para un ¡GONG! perfecto. Tienes 5 golpes y cada vez se mece más rápido.', how: () => '👆 Toca en el momento justo',
   run: async (S0) => {
     const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#ff9a6b', '#ffd2a0', '#fff1dc'); st.setScene(sc); const n = S0.pl.length, GAP = 40;
-    F.floor(sc, 0x8fae5a, 400); const P = [], size = new TH.Vector2(), FX = G.FZ_FX;
+    F.floor(sc, 0x8fae5a, 400); const P = [], size = new TH.Vector2(), FX = G.FZ_FX; const PAIS = paisKane(st, sc, (n - 1) * GAP / 2);
     for (let i = 0; i < n; i++) { const cx = i * GAP, z = 0;
       // patio propio: grava, losas, linternas de piedra, pinos y arces, montaña al fondo (cada quien ve solo el suyo)
       const yard = mesh(new TH.CircleGeometry(9, 40), Mt(0xd8cdb4, { roughness: 1 })); yard.rotation.x = -Math.PI / 2; yard.position.set(cx, .02, 0); sc.add(yard);
       for (let k = 0; k < 6; k++) sc.add(mesh(new TH.BoxGeometry(1.1, .06, .8), Mt(0xa9a294), cx - 3.2 - k * 1.05, .05, 1.2 + k * .55));
       if (G.FZ_PARTS.lanternStone) [-1, 1].forEach(sd => { const L = G.FZ_PARTS.lanternStone(1.1); L.position.set(cx + sd * 4.2, 0, 2.2); sc.add(L); });
-      for (let k = 0; k < 9; k++) { const a = rnd(Math.PI * .95, Math.PI * 2.05), r = rnd(7, 13), t2 = k % 3 === 2 && G.FZ_PARTS.tree ? G.FZ_PARTS.tree(true, rnd(1.2, 1.7)) : G.FZ_PARTS.pine(rnd(1.4, 2.4)); t2.position.set(cx + Math.cos(a) * r, 0, Math.sin(a) * r - 2); sc.add(t2); }
-      const mtn = mesh(new TH.ConeGeometry(16, 11, 7), Mt(0x7c6f9a, { flatShading: true }), cx + rnd(-6, 6), 5.2, -32); sc.add(mtn);
+      if (!PAIS) { for (let k = 0; k < 9; k++) { const a = rnd(Math.PI * .95, Math.PI * 2.05), r = rnd(7, 13), t2 = k % 3 === 2 && G.FZ_PARTS.tree ? G.FZ_PARTS.tree(true, rnd(1.2, 1.7)) : G.FZ_PARTS.pine(rnd(1.4, 2.4)); t2.position.set(cx + Math.cos(a) * r, 0, Math.sin(a) * r - 2); sc.add(t2); }
+      const mtn = mesh(new TH.ConeGeometry(16, 11, 7), Mt(0x7c6f9a, { flatShading: true }), cx + rnd(-6, 6), 5.2, -32); sc.add(mtn); } else paisKaneYard(PAIS, cx);
       const tw = bellTower(); tw.position.set(cx + .5, 0, z - 1); sc.add(tw);
       const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(cx - 2.6, 0, z + .4); mon.rotation.y = 1.1; sc.add(mon);
       const cam = new TH.PerspectiveCamera(50, 1, .1, 400);
@@ -86,10 +96,21 @@ const basin = () => { const TH = T(), g = new TH.Group(), stone = Mt(0x8e8a80, {
   const fill = mesh(new TH.CylinderGeometry(.13, .13, 1, 12), new TH.MeshBasicMaterial({ color: 0x3d8bff })); fill.scale.y = .001; meter.add(fill); meter.position.set(1.35, .2, .5); g.add(meter);
   g.userData = { lad, water, zone, fill }; return g; };
 const STEPS = [['🤚', 'Mano izquierda', .55, .78], ['✋', 'Mano derecha', .5, .72], ['👄', 'Boca', .4, .56]];
-MINI.temizu = { n: 'Agua Pura', e: '🫗', d: 'Purifícate como en el templo: mano izquierda, mano derecha y boca. Toca una vez para echar agua con el cucharón y otra vez para parar cuando el agua llegue a la zona verde. ¡Si te pasas, se derrama!', how: () => '👆 Toca para echar · 👆 toca para parar',
+// paisaje: mañana de primavera en un santuario de montaña (sakura, cedros, linternas de piedra, estanque y Fuji entre la bruma)
+const paisTemizu = (st, sc, w) => { const PA = G.FZ_PAIS2; if (!PA || !PA.on()) return; const TH = T(), FX2 = G.FZ_FX2;
+  const V = PA.dress(st, sc, 'manana', { fuji: [6, 32, 22], rh: .55, parts: [['petalos', { n: 140, box: [36, 12, 26], at: [0, 0, -4] }]], clouds: 8 }); PA.hideFloors(sc);
+  V.ground('musgo', 0x7aa45a, 300, 70); V.patch('grava', 0xd6ccb6, w + 8, 12, 0, .5, 4); V.path(0, -5.6, -17);
+  V.belt({ kinds: ['sakura', 'sakura', 'momiji', 'pino'], n: 12, z0: -16, z1: -11, s0: 4.5, s1: 6.5, skip: (x) => Math.abs(x) < 7 });
+  V.belt({ kinds: ['cedro', 'sakura', 'cedro', 'pino'], n: 16, z0: -34, z1: -24, s0: 6, s1: 9, skip: (x) => Math.abs(x) < 9 });
+  V.belt({ kinds: ['cedro', 'cedro', 'sakura'], n: 26, z0: -70, z1: -45, s0: 7, s1: 11, wide: 1.2 });
+  if (FX2) { const pg = FX2.pagoda(5); V.add(pg, -17, 0, -32, 1.4, .4); const hall = FX2.hall({ w: 9, d: 5 }); V.add(hall, 0, 0, -21, 1.1); [-2.4, 2.4].forEach(x => V.add(G.FZ_PARTS.lanternStone(1.3), x, 0, -12)); }
+  V.flock({ n: 7, r: 170, h: 40 }); };
+
+MINI.temizu = { noDress: true, n: 'Agua Pura', e: '🫗', d: 'Purifícate como en el templo: mano izquierda, mano derecha y boca. Toca una vez para echar agua con el cucharón y otra vez para parar cuando el agua llegue a la zona verde. ¡Si te pasas, se derrama!', how: () => '👆 Toca para echar · 👆 toca para parar',
   run: async (S0) => {
     const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#9fd8ff', '#e6f6ff', '#fff8ea'); st.setScene(sc); const n = S0.pl.length, W = 4;
     F.floor(sc, 0xd9cdb0, 120); const tor = G.FZ_PARTS.torii(1.6, 0xe03a2a); tor.position.set(0, 0, -9); sc.add(tor);
+    paisTemizu(st, sc, n * W);
     const roofG = false && G.FZ_PARTS.roof ? G.FZ_PARTS.roof(Math.max(6, n * W + 1), 3, 1.2, 0x3a3a3a) : null; if (roofG) { roofG.position.set(0, 3.6, -.3); sc.add(roofG); [-1, 1].forEach(s => sc.add(mesh(new TH.BoxGeometry(.25, 3.6, .25), Mt(0x8a5a2a), s * (Math.max(6, n * W + 1) / 2 - .3), 1.8, -.3))); }
     const g2 = F.grid2(st, n); const P = []; for (let i = 0; i < n; i++) { const [x, z0] = F.slot(st, i, n, W, 4.6); const z = g2 ? z0 : 0; const b = basin(); b.position.set(x, 0, z - .6); sc.add(b);
       const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(x - .6, 0, z + 1.2); sc.add(mon);
@@ -138,7 +159,16 @@ const smokePads = (players, onStick, onJump, onHit) => {
     off: () => { box.remove(); removeEventListener('keydown', kd); removeEventListener('keyup', kd); const w = box._wl || []; for (let k = 0; k < w.length; k += 2) { removeEventListener('pointermove', w[k]); removeEventListener('pointerup', w[k + 1]); } } };
 };
 const starTex = () => X().canvasTex(64, 64, (c) => { c.translate(32, 32); c.fillStyle = '#ffe14a'; c.strokeStyle = '#b8860b'; c.lineWidth = 3; c.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? 12 : 28, a = -Math.PI / 2 + k * Math.PI / 5; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); c.fill(); c.stroke(); });
-MINI.incienso = { noFace: true, n: 'Humo de la Suerte', e: '🪔', d: 'En el templo, el humo del incienso trae buena suerte. La nube de humo se pasea por la plaza: muévete con tu palanca y quédate dentro del humo el mayor tiempo posible. 👊 Pega para sacar a los demás del humo, ⤴️ salta para esquivar, y si vuelves a tocar en el aire ⬇️ ¡caes aplastando a los que estén cerca! La nube se hace más pequeña.', how: () => '🕹️ Sigue el humo · 👊 Pega · ⤴️ Salta (en el aire ⬇️ aplasta)',
+// paisaje del Humo de la Suerte: gran templo de tarde dorada, ginkgos y arces, grava rastrillada, estanque y montañas
+const paisIncienso = (st, sc, R) => { const PA = G.FZ_PAIS2; if (!PA || !PA.on()) return; const FX2 = G.FZ_FX2;
+  const V = PA.dress(st, sc, 'dia', { fuji: [-14, 30, 20], rh: .7, tune: { sun: [35, 32], hor: 0xfbe9cf, haze: 0xe6e2d6 }, parts: [['ginkgo', { n: 160, box: [36, 12, 30], at: [0, 0, 0] }]], clouds: 8 }); PA.hideFloors(sc);
+  V.ground('musgo', 0x6f9448, 300, 80); V.patch('grava', 0xd9d0bd, R * 2 + 9, R * 2 + 9, 0, 0, 5);
+  for (let k = 0; k < 26; k++) { const a = k / 26 * Math.PI * 2 + rnd(-.06, .06), r = R + rnd(3, 6.5), x = Math.cos(a) * r, z = Math.sin(a) * r; if (z > R - 1 || (Math.abs(x) < 6 && z < 0)) continue; V.tree(['ginkgo', 'momiji', 'pino', 'ginkgo', 'sakura'][k % 5], x, z, rnd(5, 7)); }
+  V.belt({ kinds: ['cedro', 'ginkgo', 'cedro', 'momiji'], n: 22, z0: -40, z1: -24, s0: 7, s1: 11, wide: 1.2, skip: (x) => Math.abs(x) < 7 });
+  if (FX2) { V.add(FX2.pagoda(5), 15, 0, -20, 1.3, -.4); V.add(FX2.gate({ w: 5 }), 0, 0, R + 6, 1, Math.PI); }
+  V.flock({ n: 7, r: 140, h: 34 }); };
+
+MINI.incienso = { noDress: true, noFace: true, n: 'Humo de la Suerte', e: '🪔', d: 'En el templo, el humo del incienso trae buena suerte. La nube de humo se pasea por la plaza: muévete con tu palanca y quédate dentro del humo el mayor tiempo posible. 👊 Pega para sacar a los demás del humo, ⤴️ salta para esquivar, y si vuelves a tocar en el aire ⬇️ ¡caes aplastando a los que estén cerca! La nube se hace más pequeña.', how: () => '🕹️ Sigue el humo · 👊 Pega · ⤴️ Salta (en el aire ⬇️ aplasta)',
   run: async (S0) => {
     const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#3aa8ff', '#bfe6ff', '#fff1d0'); st.setScene(sc); const n = S0.pl.length, R = 7, Y0 = .3, GR = 22;
     F.floor(sc, 0x5cc23a, 120); const ptx = C.canvasTex(256, 256, (g) => { g.fillStyle = '#ead9b0'; g.fillRect(0, 0, 256, 256); g.strokeStyle = '#cdb98a'; g.lineWidth = 4; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) g.strokeRect(x * 64 + (y % 2) * 32, y * 64, 64, 64); }); ptx.wrapS = ptx.wrapT = TH.RepeatWrapping; ptx.repeat.set(4, 4);
@@ -146,7 +176,7 @@ MINI.incienso = { noFace: true, n: 'Humo de la Suerte', e: '🪔', d: 'En el tem
     const FX2 = G.FZ_FX2; const hall = FX2 && FX2.hall ? FX2.hall({ w: 7, d: 4, post: 0xe0261e, roof: 0x2c3e66, shachi: true }) : G.FZ_PARTS.hall ? G.FZ_PARTS.hall(8, 4) : null; if (hall) { hall.position.set(0, 0, -R - 5); sc.add(hall); }
     if (FX2 && FX2.sakura) for (const [x, z] of [[-11, -6], [11, -7], [-13, 3], [13, 2]]) { const tr = FX2.sakura(); tr.position.set(x, 0, z); tr.scale.setScalar(1.5); sc.add(tr); }
     for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2, l = G.FZ_PARTS.lanternStone(1.1); l.position.set(Math.cos(a) * (R + 1.4), 0, Math.sin(a) * (R + 1.4)); sc.add(l); }
-    const bu = burner(); bu.scale.setScalar(.8); sc.add(bu);
+    const bu = burner(); bu.scale.setScalar(.8); sc.add(bu); paisIncienso(st, sc, R);
     const cloud = new TH.Group(); sc.add(cloud); const puffs = []; for (let k = 0; k < 16; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffffff, transparent: true, opacity: .55, depthWrite: false })); s.userData = { a: rnd(0, 6.28), r: rnd(0, 1), y: rnd(.4, 2.6), sp: rnd(.4, 1) }; cloud.add(s); puffs.push(s); }
     const ring = mesh(new TH.RingGeometry(.95, 1, 40), new TH.MeshBasicMaterial({ color: 0xffd45a, transparent: true, opacity: .8 })); ring.rotation.x = -Math.PI / 2; ring.position.y = .33; cloud.add(ring);
     const stx = starTex(), P = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + .4; const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(Math.cos(a) * 5, Y0, Math.sin(a) * 5); sc.add(mon);
