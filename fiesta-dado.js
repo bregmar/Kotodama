@@ -68,7 +68,7 @@ J.shatter = (die, col = '#e8453c') => { if (!on() || !die || !die.parent) return
 
 // ---------- interfaz mínima ----------
 // qué botón mostrar: el del control si hay uno conectado, si no la mano (toque)
-J.key = () => { const gp = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; if (!gp.length) return '<i class="fz-key tap">👆</i>'; const id = gp[0].id || '';
+J.key = () => { const gp = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; if (!gp.length) return '<i class="fz-key tap"><b></b></i>'; const id = gp[0].id || '';
   return /054c|dualsense|dualshock|playstation|wireless controller/i.test(id) ? '<i class="fz-key ps">✕</i>' : '<i class="fz-key">A</i>'; };
 // espera a que el jugador golpee: botón abajo, toque en cualquier parte de la pantalla o el control
 J.waitHit = (txt, peek) => new Promise(res => { const s = S(), ov = document.getElementById('fzov'); const box = document.createElement('div'); box.className = 'fz-rollbox fz-hitbox';
