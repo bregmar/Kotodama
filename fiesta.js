@@ -236,8 +236,10 @@ const pxRatio = (w, h) => { const d = Math.min(2, devicePixelRatio || 1), B = 3.
 const texOf = (m, out) => { for (const k in m) { const v = m[k]; if (v && v.isTexture) out.add(v); } if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k] && m.uniforms[k].value; if (v && v.isTexture) out.add(v); else if (Array.isArray(v)) v.forEach(x => x && x.isTexture && out.add(x)); } };
 const resOf = (sc, out) => { if (sc.background && sc.background.isTexture) out.add(sc.background); if (sc.environment && sc.environment.isTexture) out.add(sc.environment);
   sc.traverse(o => { if (o.geometry) out.add(o.geometry); const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; ms.forEach(m => { out.add(m); texOf(m, out); }); }); return out; };
+// lo que se sube a la tarjeta gráfica mientras corre un minijuego se anota, aunque luego salga de la escena (p. ej. un letrero quitado)
+let upTrack = null; { const TH = T(); if (TH && !TH.__kTrack) { TH.__kTrack = 1; for (const C of [TH.Texture, TH.BufferGeometry]) { if (!C) continue; const base = C.prototype.addEventListener; C.prototype.addEventListener = function (ty, fn) { if (ty === 'dispose' && upTrack) upTrack.add(this); return base.call(this, ty, fn); }; } } }
 const freeScene = (st, old) => { if (st.dead || st.keep.has(old) || st.s === old) return; try {
-  const keep = new Set(); if (st.glow) keep.add(st.glow); st.keep.forEach(k => resOf(k, keep)); resOf(st.s, keep); const mine = resOf(old, new Set());
+  const keep = new Set(); if (st.glow) keep.add(st.glow); st.keep.forEach(k => resOf(k, keep)); resOf(st.s, keep); const mine = resOf(old, new Set(old.userData.kUp || [])); old.userData.kUp = null;
   let n = 0; mine.forEach(x => { if (keep.has(x) || x.isRenderTargetTexture || !x.dispose) return; try { x.dispose(); n++; } catch (_) { } });
   old.traverse(o => { try { if (o.isSkinnedMesh && o.skeleton && o.skeleton.boneTexture) o.skeleton.dispose(); if (o.isLight && o.shadow && o.shadow.map) { o.shadow.dispose(); n++; } } catch (_) { } }); // el mapa de sombras (2048²) pesa mucho
   G._fzFreed = (G._fzFreed || 0) + n; } catch (e) { console.warn('freeScene', e); } };
@@ -258,12 +260,12 @@ class Stage {
       el.addEventListener('wheel', (e) => { if (!this.orbOn) return; e.preventDefault(); this.orbit(0, e.deltaY > 0 ? 1.08 : .93); this.onOrbit && this.onOrbit(); }, { passive: false }); }
     this.cam = new TH.PerspectiveCamera(45, 1, .1, 400); this.t0 = performance.now(); this.camT = new TH.Vector3(); this.camP = new TH.Vector3(0, 14, 16); this.camAt = new TH.Vector3();
     this.resize = this.resize.bind(this); addEventListener('resize', this.resize); this.loop = this.loop.bind(this); this.glow = glowTex();
-    this.keep = new Set(); this.setScene(this.newScene()); this.keep.add(this.s); this.resize(); requestAnimationFrame(this.loop);
+    this.keep = new Set(); this.setScene(this.newScene()); this.keep.add(this.s); this.s.userData.kUp = null; upTrack = null; this.resize(); requestAnimationFrame(this.loop);
   }
   newScene(top = '#5ec8ff', mid = '#bfe9ff', bot = '#fff3d6') { const TH = T(), s = new TH.Scene(); s.background = skyTex(top, mid, bot); s.fog = new TH.Fog(mid, 40, 140);
     s.add(new TH.HemisphereLight(0xe8f6ff, 0x8a6a3a, 1.25)); const sun = new TH.DirectionalLight(0xfff1d6, 2.2); sun.position.set(12, 24, 10); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 80 }); sun.shadow.bias = -.0006; s.add(sun); s.add(sun.target); s.userData.sun = sun; if (arguments.length && G.FZ_DRESS) G.FZ_DRESS.scene(this, s, [top, mid, bot]); return s; }
-  setScene(s) { const old = this.s; this.s = s; this.mons = []; if (old && old !== s && !this.keep.has(old)) setTimeout(() => freeScene(this, old), 400); }
+  setScene(s) { const old = this.s; this.s = s; this.mons = []; upTrack = this.keep && this.keep.has(s) ? null : (s.userData.kUp = s.userData.kUp || new Set()); if (old && old !== s && !this.keep.has(old)) setTimeout(() => freeScene(this, old), 400); }
   resize() { const w = this.host.clientWidth || innerWidth, h = this.host.clientHeight || innerHeight; this.r.setPixelRatio(pxRatio(w, h)); this.r.setSize(w, h, false); this.r.domElement.style.width = '100%'; this.r.domElement.style.height = '100%'; this.cam.aspect = w / h; this.cam.fov = w / h < .8 ? 60 : 45; this.cam.updateProjectionMatrix(); this.portrait = w / h < .8; }
   tween(ms, fn, e = ease) { return new Promise(res => this.tw.push({ t0: performance.now(), ms, fn, e, res })); }
   burst(at, color, n = 24, o = {}) { const TH = T(); for (let k = 0; k < n; k++) { const sp = new TH.Sprite(new TH.SpriteMaterial({ map: this.glow, color: Array.isArray(color) ? color[k % color.length] : color, transparent: true, depthWrite: false, blending: TH.AdditiveBlending }));
@@ -286,7 +288,7 @@ class Stage {
   look(at, dist = 12, h = 10, side = 0) { this.camAt.lerp(at, 1); const o = this.orb && this.orbOn ? this.orb : null, z = o ? o.zoom : 1, y = o ? o.yaw : 0, dd = dist * (this.portrait ? 1.3 : 1) * z, hh = h * (this.portrait ? 1.25 : 1) * z * (o ? o.tilt : 1);
     this.camT.set(at.x + side * Math.cos(y) + Math.sin(y) * dd, at.y + hh, at.z + Math.cos(y) * dd - side * Math.sin(y)); this._last = [at.clone(), dist, h, side]; }
   orbit(dx, dz, dt = 0) { const o = this.orb = this.orb || { yaw: 0, zoom: 1, tilt: 1 }; o.yaw += dx; o.zoom = Math.max(.5, Math.min(1.8, o.zoom * dz)); o.tilt = Math.max(.45, Math.min(1.6, o.tilt + dt)); if (this._last) this.look(...this._last); }
-  dispose() { this.dead = true; this.lk && this.lk.dispose(); removeEventListener('resize', this.resize); try { this.r.dispose(); this.r.forceContextLoss && this.r.forceContextLoss(); } catch (e) { } this.r.domElement.remove(); }
+  dispose() { this.dead = true; upTrack = null; this.lk && this.lk.dispose(); removeEventListener('resize', this.resize); try { this.r.dispose(); this.r.forceContextLoss && this.r.forceContextLoss(); } catch (e) { } this.r.domElement.remove(); }
 }
 
 // ---------- tablero (grafo con cruces, atajos y templo) ----------
