@@ -29,7 +29,7 @@ const pads2 = (players, onInput, labels = ['◀', '▶']) => {
 };
 // rankBy guarda los puntajes (order.sc) para que la Fiesta sepa si hubo empate
 const rankBy = (n, score) => { const sc = [...Array(n).keys()].map(i => score(i)), o = [...Array(n).keys()].sort((a, b) => sc[b] - sc[a]); o.sc = o.map(i => sc[i]); return o; };
-const floor = (sc, col = 0xe9d3a6, size = 60) => { const f = mesh(new (T().PlaneGeometry)(size, size), M(col, { roughness: .9 }), 0, 0, 0); f.rotation.x = -Math.PI / 2; sc.add(f); return f; };
+const floor = (sc, col = 0xe9d3a6, size = 60) => { const f = mesh(new (T().PlaneGeometry)(size, size), (G.FZ_DRESS && G.FZ_DRESS.floorMat(col, size)) || M(col, { roughness: .9 }), 0, 0, 0); f.rotation.x = -Math.PI / 2; sc.add(f); return f; };
 const laneX = (i, n, w) => (i - (n - 1) / 2) * w;
 const grid2 = (st, n) => st.portrait && n > 2; // 2 filas en pantalla vertical
 const slot = (st, i, n, w, d = 3.6) => grid2(st, n) ? [((i % 2) - .5) * w, Math.floor(i / 2) * d - d / 2] : [laneX(i, n, w), 0];

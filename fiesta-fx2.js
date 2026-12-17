@@ -12,7 +12,7 @@ const FX2 = G.FZ_FX2 = {};
 const GEO = {};
 const geo = (k) => GEO[k] || (GEO[k] = (({
   box: () => new (T().BoxGeometry)(1, 1, 1), cyl: () => new (T().CylinderGeometry)(.5, .5, 1, 8), cyl12: () => new (T().CylinderGeometry)(.5, .5, 1, 12), cyl6: () => new (T().CylinderGeometry)(.5, .5, 1, 6),
-  tcyl: () => new (T().CylinderGeometry)(.36, .5, 1, 7), ico: () => new (T().IcosahedronGeometry)(.5, 0), ico1: () => new (T().IcosahedronGeometry)(.5, 1), cone: () => new (T().ConeGeometry)(.5, 1, 7), cone4: () => new (T().ConeGeometry)(.5, 1, 4),
+  tcyl: () => new (T().CylinderGeometry)(.36, .5, 1, 7), ico: () => new (T().IcosahedronGeometry)(.5, 0), ico1: () => new (T().IcosahedronGeometry)(.5, 2), cone: () => new (T().ConeGeometry)(.5, 1, 10), cone4: () => new (T().ConeGeometry)(.5, 1, 4),
   sph: () => new (T().SphereGeometry)(.5, 10, 8), hemi: () => new (T().SphereGeometry)(.5, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), tor: () => new (T().TorusGeometry)(.5, .12, 6, 14) })[k]()).toNonIndexed());
 FX2.B = () => { const parts = [], TH = T(), o = new TH.Object3D();
   const B = { add(k, x, y, z, sx, sy, sz, col, ry = 0, rx = 0, rz = 0) { o.position.set(x, y, z); o.rotation.set(rx, ry, rz, 'YXZ'); o.scale.set(sx, sy, sz); o.updateMatrix(); parts.push([typeof k === 'string' ? geo(k) : k, o.matrix.clone(), col]); return B; },

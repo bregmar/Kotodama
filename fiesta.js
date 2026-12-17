@@ -23,7 +23,7 @@ const bell = (f, t0 = 0, d = .5, v = .08) => { tone(f, t0, d, 'sine', v); tone(f
 const sfx = {
   hop: () => { const p = rnd(.95, 1.1); tone(420 * p, 0, .12, 'sine', .12, 760 * p); },
   land: () => { tone(150, 0, .12, 'sine', .16, 80); K.noise && ac() && K.noise(0, .06, .08, 600); },
-  coin: (n = 1) => { for (let k = 0; k < Math.min(6, n); k++) { bell(1047 * Math.pow(2, PENTA[k % 5] / 12), k * .07, .35, .06); } },
+  coin: (n = 1) => { const CN = G.FZ_JUICE && G.FZ_JUICE.coin; for (let k = 0; k < Math.min(6, n); k++) { if (CN) setTimeout(() => CN.ding(k), k * 75); else bell(1047 * Math.pow(2, PENTA[k % 5] / 12), k * .07, .35, .06); } }, // «ka-ching» propio (fiesta-dado.js)
   lose: () => { tone(523, 0, .22, 'triangle', .08, 392); tone(392, .16, .3, 'triangle', .08, 330); },
   roll: () => { for (let k = 0; k < 6; k++) bell(660 * Math.pow(2, PENTA[ri(6)] / 12), k * .05, .12, .03); },
   hit: () => { bell(784, 0, .25, .08); bell(1175, .06, .35, .07); },
@@ -119,6 +119,7 @@ const seam = (g, si, sw, H, B) => { const side = (b) => { const nm = B && B[b] ?
   // triángulos que unen el pie izquierdo con el derecho (piezas pegadas en el modelo): se quitan para que no se estire una «membrana» al caminar
   if (ix) { const sv = (t) => side(top(cur[wid[ix.getX(t)]])); let cut = 0; for (let t = 0; t + 2 < ix.count; t += 3) { const a = sv(t), b = sv(t + 1), c = sv(t + 2); const S2 = new Set([a, b, c]); if (S2.has('L') && S2.has('R')) { const v0 = ix.getX(t); ix.setX(t + 1, v0); ix.setX(t + 2, v0); cut++; } } if (cut) ix.needsUpdate = true; } };
 // Re-pesado del esqueleto automático: cabeza, torso y cola rígidos; solo brazos y piernas se doblan
+let PJW = false; // con animaciones CC0 los brazos se mueven mucho más: se le da al brazo más malla (manga gruesa de los chibis)
 const pjFix = (m) => { const TH = T(), rest = [];
   m.traverse(o => { if (!o.isSkinnedMesh || o.userData.fixed) return; o.userData.fixed = 1; const sk = o.skeleton, B = sk.bones, idx = (n) => B.findIndex(b => b.name === n);
     if (o.userData.pjw) { B.forEach(b => rest.push([b, b.quaternion.clone(), /Arm|Hand|Shoulder/.test(b.name) ? 'arm' : /Leg|Foot|Toe/.test(b.name) ? 'leg' : /head|neck/i.test(b.name) ? 'head' : 'torso', b.position.clone(), b.scale.clone()])); return; } // pesos hechos a mano (Zumian): brazos y piernas rígidos que giran desde el hombro, la cadera y la rodilla
@@ -131,7 +132,7 @@ const pjFix = (m) => { const TH = T(), rest = [];
     const segD = (p, a, b) => { const ab = b.clone().sub(a), t = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / (ab.lengthSq() || 1))); return p.distanceTo(a.clone().addScaledVector(ab, t)); };
     const chain = (i) => { const out = []; let b = B[i]; while (b && b.parent && b.parent.isBone && /Arm|Hand|Shoulder|Leg|Foot|Toe/.test(b.parent.name)) b = b.parent; const walk = (x) => { const ix = B.indexOf(x); x.children.filter(c => c.isBone).forEach(c => { const jc = B.indexOf(c); if (ix >= 0 && jc >= 0 && bp[jc].z > zHip - .2) out.push([bp[ix], bp[jc]]); walk(c); }); }; walk(b); return out; };
     const chains = {}; const near = (p, i) => { const c = chains[i] || (chains[i] = chain(i)); return c.length ? Math.min(...c.map(([a, b]) => segD(p, a, b))) : 9; };
-    const xHip = bp[HP].x, aX = { Left: idx('LeftArm'), Right: idx('RightArm') }; const armOut = (p, i) => { if (/Shoulder/.test(B[i].name)) return false; const s = /^Right/.test(B[i].name) ? 'Right' : 'Left', a = aX[s]; return a < 0 || (Math.abs(p.x - xHip) > Math.abs(bp[a].x - xHip) - .04 && p.z > bp[a].z - .15); }; // brazo: solo lo que sale del hombro hacia fuera, el pecho no se jala
+    const xHip = bp[HP].x, aX = { Left: idx('LeftArm'), Right: idx('RightArm') }; const armOut = (p, i) => { if (/Shoulder/.test(B[i].name)) return false; const s = /^Right/.test(B[i].name) ? 'Right' : 'Left', a = aX[s]; return a < 0 || (Math.abs(p.x - xHip) > Math.abs(bp[a].x - xHip) - (PJW ? .08 : .04) && p.z > bp[a].z - .15); }; // brazo: solo lo que sale del hombro hacia fuera, el pecho no se jala
     const bz = {}; const backZ = (i) => bz[i] != null ? bz[i] : (bz[i] = Math.min(...(chains[i] || (chains[i] = chain(i))).flat().map(p => p.z), bp[i].z)); // la cola queda detrás de las piernas: no la mueve la pierna
     const KN = { Left: idx('LeftLeg'), Right: idx('RightLeg') }; const kneeY = (i) => { const j = KN[/^Right/.test(B[i].name) ? 'Right' : 'Left']; return j >= 0 ? bp[j].y : yHip - span * .5; };
     const LOW = ['LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightLeg', 'RightFoot', 'RightToeBase'].map(idx).filter(j => j >= 0), lowY = Math.min(...['LeftLeg', 'RightLeg'].map(idx).filter(j => j >= 0).map(j => bp[j].y), yHip - span * .3);
@@ -140,7 +141,7 @@ const pjFix = (m) => { const TH = T(), rest = [];
       const gr = grp[d];
       if (LOW.length && v.y < lowY) { let bj = -1, bd = 9; for (const j of LOW) { if (v.z < backZ(j) - .2) continue; const dd = v.distanceTo(bp[j]); if (dd < bd) { bd = dd; bj = j; } } if (bj >= 0 && bd < .32 && grp[d] !== 'arm') { set(i, bj, 1); continue; } } // pie que el esqueleto automático pegó a la cadera: va con el hueso de pierna más cercano
       if (gr === 'leg' && v.y < kneeY(d) + .03 && v.z > backZ(d) - .2 && near(v, d) < .2) continue; // de la rodilla para abajo (espinilla, pie, dedos) siempre con su pierna: antes el pie se quedaba pegado a la cadera y se aplastaba
-      if ((gr === 'arm' || gr === 'leg') && (gr === 'leg' || armOut(v, d)) && v.y < cut + .02 && near(v, d) < (gr === 'arm' ? (/Hand/.test(B[d].name) ? .06 : .13) : .15) && v.z > zHip - .2 && (gr === 'arm' || v.z > backZ(d) - .07)) continue; // brazos y piernas: solo cerca de su hueso
+      if ((gr === 'arm' || gr === 'leg') && (gr === 'leg' || armOut(v, d)) && v.y < cut + .02 && near(v, d) < (gr === 'arm' ? (/Hand/.test(B[d].name) ? .06 : PJW ? .2 : .13) : .15) && v.z > zHip - .2 && (gr === 'arm' || v.z > backZ(d) - .07)) continue; // brazos y piernas: solo cerca de su hueso
       if (v.y >= cut + .03) { set(i, H, 1); continue; } // cabeza rígida (orejas, cuernos, pelo); cuello, columna y cabeza quedan en reposo: el cuerpo entero es un bloque que sigue la cadera, y la cola no se rompe
       if (v.y >= cut - .05) { const t = (v.y - (cut - .05)) / .08; set(i, H, t, SP, 1 - t); continue; } // cuello suave
       const t = Math.max(0, Math.min(1, (v.y - yHip) / span)); set(i, SP, t, HP, 1 - t); } // torso y cola
@@ -160,9 +161,9 @@ const pjMon = async (k, h) => {
   const bx = new TH.Box3().setFromObject(m), sz = new TH.Vector3(), ct = new TH.Vector3(); bx.getSize(sz); bx.getCenter(ct); const s0 = h / (sz.y || 1);
   m.scale.setScalar(s0); m.position.set(-ct.x * s0, -bx.min.y * s0, -ct.z * s0); const pv = new TH.Group(); pv.rotation.y = k === 'zumian' || k === 'monje' ? 0 : -Math.PI / 2; pv.add(m); g.add(pv);
   g.userData.h = h; g.userData.w = h * .8; g.userData.pj = k;
-  const rest = k === 'monje' ? [] : pjFix(m); if (cc0) rest.cc0 = true; // animaciones CC0 retargeteadas: se respetan casi completas // el monje usa los pesos de Meshy tal cual (humano sin cola: la reverencia necesita la espalda)
+  PJW = cc0; const rest = k === 'monje' ? [] : pjFix(m); PJW = false; if (cc0) rest.cc0 = true; // animaciones CC0 retargeteadas: se respetan casi completas // el monje usa los pesos de Meshy tal cual (humano sin cola: la reverencia necesita la espalda)
   const mixer = new TH.AnimationMixer(m), acts = {}; gl.animations.forEach(c => { const a = mixer.clipAction(c); acts[c.name] = a; });
-  const ONCE = { jump: 2.2, cheer: 2.4, wave: 2.4, bow: 2.6, fall: 2.3, dance: 4 };
+  const ONCE = { jump: 2.2, cheer: 2.4, wave: 2.4, bow: 2.6, fall: 2.3, dance: 4, banzai: 2.4, fist: 2.4, spin: 1.9, dizzy: 2, throw: 1.3, punch: .9, hurt: .9, push: 1.5 };
   let cur = null, until = 0, last = null; const W = new TH.Vector3(), P0 = new TH.Vector3(), CQ = new TH.Quaternion(), CF = new TH.Vector3(), CP = new TH.Vector3(); let spd = 0, mode = 'idle', idleT = 0, hold = 0, ry = null, base = null;
   // paso natural de cada animación (cuánto avanza el pie por ciclo): así la velocidad de las piernas iguala a la del cuerpo y no «patina»
   const NAT = { walk: .42 * h / 1.3, run: .85 * h / 1.3 }; try { const ft = []; m.traverse(o => { if (o.isBone && /foot$/i.test(o.name)) ft.push(o); }); const f = ft[0], v = new TH.Vector3(), q = new TH.Vector3();
@@ -177,7 +178,7 @@ const pjMon = async (k, h) => {
     if (now > until) { const sc = g.getWorldScale(P0.clone()).x || 1, v = spd / sc;
       // con margen (histéresis) para no parpadear entre quieto, caminar y correr
       const runAt = NAT.walk * 1.8; mode = g.userData.ride || v < h * (mode === 'idle' ? .16 : .09) ? 'idle' : v > runAt * (mode === 'run' ? .8 : 1) ? 'run' : 'walk'; const want = mode;
-      if (want !== 'idle' && cur === acts.idle || want === 'idle' || !cur || cur === acts.jump || cur === acts.cheer || cur === acts.wave || cur === acts.bow || cur === acts.fall || cur === acts.dance || want === 'run' && cur === acts.walk || want === 'walk' && cur === acts.run) go(want, want === 'idle' ? .35 : .2);
+      if (cur !== acts[want]) go(want, want === 'idle' ? .35 : .2); // vuelve a quieto/caminar/correr después de cualquier movimiento (festejos, mareo, golpes…)
       if (cur) cur.timeScale = cur === acts.walk ? Math.max(.75, Math.min(2.2, v / NAT.walk)) : cur === acts.run ? Math.max(.85, Math.min(3, v / NAT.run)) : 1; }
     if (FACE && cur && (cur === acts.walk || cur === acts.run)) { A.ph = (A.ph || 0) + dt * cur.timeScale * 2 / cur.getClip().duration; if (A.ph >= 1) { A.ph -= Math.floor(A.ph); if (now - STEPT > 70) { STEPT = now; sfx.step(cur === acts.run); } } } else A.ph = .5;
     // en los minijuegos, quien está quieto se voltea poco a poco hacia la cámara (de frente), salvo que el juego lo esté girando
@@ -195,7 +196,7 @@ const pjMon = async (k, h) => {
   // para el control de cada quien: qué animación lleva y a qué ritmo; y forzar una animación (en el control se repite la de la pantalla grande)
   g.userData.anim = () => { const n = Object.keys(acts).find(x => acts[x] === cur) || 'idle'; return [n, cur ? +cur.timeScale.toFixed(2) : 1]; };
   g.userData.force = (n, ts = 1) => { if (!acts[n]) return; go(n, .2, n === 'jump' || n === 'cheer' ? .2 : 0); if (cur) cur.timeScale = ts; until = performance.now() + 864e5; };
-  g.userData.act = (n, secs) => { if (FACE && n === 'jump') sfx.whoosh(); if (n === 'bow' && k !== 'samurai' && k !== 'monje' || n === 'skip') n = 'cheer'; if (n === 'cheer' && k === 'inoshishi') n = 'jump'; /* su brazo derecho estira la ropa al festejar */ if (!acts[n]) return; go(n, .25, n === 'jump' || n === 'cheer' ? .2 : 0); until = performance.now() + 1000 * (secs || ONCE[n] || 2); };
+  g.userData.act = (n, secs) => { if (FACE && n === 'jump') sfx.whoosh(); if (n === 'bow' && k !== 'samurai' && k !== 'monje' || n === 'skip') n = 'cheer'; if (n === 'cheer' && acts.banzai) { const C = G.FZ_ANIM.CHEERS.filter(x => acts[x] && !(x === 'cheer' && k === 'inoshishi')); n = C[Math.floor(Math.random() * C.length)]; } /* festejos variados (CC0 + hechos aquí) */ else if (n === 'cheer' && k === 'inoshishi') n = 'jump'; /* su brazo derecho estira la ropa al festejar */ if (!acts[n]) return; go(n, .25, n === 'jump' || n === 'cheer' ? .2 : 0); until = performance.now() + 1000 * (secs || ONCE[n] || 2); };
   m.traverse(o => { if (o.isSkinnedMesh || o.isMesh) o.onBeforeRender = () => { if (!A.seen) { MIX.add(A); if (MIX.size === 1 || !mixT) requestAnimationFrame(mixLoop); } A.seen = performance.now(); }; });
   go('idle', 0, Math.random() * 3); mixer.update(0); return g;
 };
@@ -238,7 +239,7 @@ class Stage {
   }
   newScene(top = '#5ec8ff', mid = '#bfe9ff', bot = '#fff3d6') { const TH = T(), s = new TH.Scene(); s.background = skyTex(top, mid, bot); s.fog = new TH.Fog(mid, 40, 140);
     s.add(new TH.HemisphereLight(0xe8f6ff, 0x8a6a3a, 1.25)); const sun = new TH.DirectionalLight(0xfff1d6, 2.2); sun.position.set(12, 24, 10); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 80 }); sun.shadow.bias = -.0006; s.add(sun); s.add(sun.target); s.userData.sun = sun; return s; }
+    Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 80 }); sun.shadow.bias = -.0006; s.add(sun); s.add(sun.target); s.userData.sun = sun; if (arguments.length && G.FZ_DRESS) G.FZ_DRESS.scene(this, s, [top, mid, bot]); return s; }
   setScene(s) { this.s = s; this.mons = []; }
   resize() { const w = this.host.clientWidth || innerWidth, h = this.host.clientHeight || innerHeight; this.r.setSize(w, h, false); this.r.domElement.style.width = '100%'; this.r.domElement.style.height = '100%'; this.cam.aspect = w / h; this.cam.fov = w / h < .8 ? 60 : 45; this.cam.updateProjectionMatrix(); this.portrait = w / h < .8; }
   tween(ms, fn, e = ease) { return new Promise(res => this.tw.push({ t0: performance.now(), ms, fn, e, res })); }
@@ -323,14 +324,16 @@ const float = (i, txt, cls = '') => { if (!S) return; const p = S.pl[i]; const v
   const e = document.createElement('div'); e.className = 'fz-float ' + cls; e.innerHTML = txt; e.style.left = ((q.x + 1) / 2 * r.width + r.left) + 'px'; e.style.top = ((1 - q.y) / 2 * r.height + r.top) + 'px'; document.body.appendChild(e); setTimeout(() => e.remove(), 1500); };
 const coinMesh = () => { const TH = T(); if (!S.coinGeo) { S.coinGeo = new TH.CylinderGeometry(.32, .32, .08, 24); S.coinMat = [new TH.MeshStandardMaterial({ color: 0xffc21a, metalness: .8, roughness: .25, emissive: 0x6a4500 }), new TH.MeshStandardMaterial({ map: canvasTex(128, 128, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, 64); g.addColorStop(0, '#fff3a6'); g.addColorStop(.7, '#ffc21a'); g.addColorStop(1, '#d48a00'); c.fillStyle = g; c.fillRect(0, 0, w, h); c.fillStyle = '#b36b00'; c.font = 'bold 70px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('福', w / 2, h / 2 + 4); }), metalness: .6, roughness: .3, emissive: 0x4a3000 })]; }
   const m = new TH.Mesh(S.coinGeo, [S.coinMat[0], S.coinMat[1], S.coinMat[1]]); m.rotation.x = Math.PI / 2; return m; };
-const coinFx = (i, d) => { if (!S || !S.pl[i].obj) return; const TH = T(), o = S.pl[i].obj, n = Math.min(10, Math.abs(d)), base = o.position.clone();
-  for (let k = 0; k < n; k++) setTimeout(() => { if (!S) return; const c = coinMesh(); S.st.s.add(c); const from = d > 0 ? base.clone().add(new TH.Vector3(rnd(-1, 1), 5 + k * .2, rnd(-1, 1))) : base.clone().add(new TH.Vector3(0, 1.4, 0)), to = d > 0 ? base.clone().add(new TH.Vector3(0, 1.2, 0)) : base.clone().add(new TH.Vector3(rnd(-3, 3), -.5, rnd(-3, 3)));
+const coinFx = (i, d) => { if (!S || !S.pl[i].obj) return; const TH = T(), o = S.pl[i].obj, n = Math.min(10, Math.abs(d)), base = o.position.clone(), CN = G.FZ_JUICE && G.FZ_JUICE.coin;
+  // Mario (2026-12-17): monedas 3D nuevas: brotan sobre la cabeza en fuente y un imán las lleva al personaje; al perder saltan, rebotan y se apagan
+  if (CN) { if (d > 0) CN.burst(S.st, { mode: 'gain', from: base.clone().add(new TH.Vector3(0, (o.userData.h || 1.4) * 1.3 + .2, 0)), to: o, n }); else { CN.burst(S.st, { mode: 'lose', from: base.clone().add(new TH.Vector3(0, (o.userData.h || 1.4) * .8, 0)), n, ground: base.y }); CN.drop(); } }
+  else for (let k = 0; k < n; k++) setTimeout(() => { if (!S) return; const c = coinMesh(); S.st.s.add(c); const from = d > 0 ? base.clone().add(new TH.Vector3(rnd(-1, 1), 5 + k * .2, rnd(-1, 1))) : base.clone().add(new TH.Vector3(0, 1.4, 0)), to = d > 0 ? base.clone().add(new TH.Vector3(0, 1.2, 0)) : base.clone().add(new TH.Vector3(rnd(-3, 3), -.5, rnd(-3, 3)));
     S.st.tween(d > 0 ? 420 : 600, (q) => { c.position.lerpVectors(from, to, d > 0 ? q * q : q); if (d < 0) c.position.y += Math.sin(q * Math.PI) * 2; c.rotation.z += .35; }).then(() => { if (!S) return; S.st.s.remove(c); if (d > 0) { tone(1318 + k * 40, 0, .09, 'sine', .07); tone(1976 + k * 40, .05, .12, 'sine', .05); S.st.burst(to, ['#ffd45a', '#fff'], 4, { spd: 2, size: .25, life: 300 }); } }); }, k * 90);
-  if (d < 0) { tone(330, 0, .18, 'triangle', .08); tone(247, .12, .25, 'triangle', .07); }
+  if (d < 0 && !(G.FZ_JUICE && G.FZ_JUICE.coin)) { tone(330, 0, .18, 'triangle', .08); tone(247, .12, .25, 'triangle', .07); }
   if (d > 0 && G.FZ_JUICE) G.FZ_JUICE.coinsTo(i, n); // y vuelan a su fichita de la esquina
   const el = document.getElementById('fzc' + i); if (el) { el.parentElement.classList.remove('bump', 'drop'); void el.offsetWidth; el.parentElement.classList.add(d > 0 ? 'bump' : 'drop'); } };
 const itemFx = async (i, k) => { const IT = G.FZ_ITEMS[k]; if (!IT) return; [523, 659, 784, 1047].forEach((f, j) => tone(f, j * .09, .25, 'triangle', .08)); const o = ovl(`<div class="fz-got"><div class="fz-gi">${G.FZ_ICO(k)}</div><b>¡${esc(S.pl[i].name)} consiguió ${esc(IT.n)}!</b><small>${esc(IT.d)}</small></div>`, 'fz-gotov'); S.st.confetti && S.pl[i].obj && S.st.confetti(S.pl[i].obj.position.clone().setY(3), 40); await sleep(1700); o.classList.add('out'); await sleep(300); o.remove(); };
-const addF = (i, n) => { const p = S.pl[i]; const before = p.f; p.f = Math.max(0, p.f + n); const d = p.f - before; if (d) coinFx(i, d); if (d < 0) p.sx.lost -= d; if (d > 0) { sfx.coin(Math.ceil(d / 2)); float(i, '+' + d + ' 🎉', 'good'); } else if (d < 0) { sfx.lose(); float(i, d + ' 🎉', 'bad'); } hud(); return d; };
+const addF = (i, n) => { const p = S.pl[i]; const before = p.f; p.f = Math.max(0, p.f + n); const d = p.f - before; if (d) coinFx(i, d); if (d < 0) p.sx.lost -= d; const CN = G.FZ_JUICE && G.FZ_JUICE.coin; if (d > 0) { if (!CN) sfx.coin(Math.ceil(d / 2)); float(i, '+' + d + ' 🎉', 'good'); } else if (d < 0) { if (!CN) sfx.lose(); float(i, d + ' 🎉', 'bad'); } hud(); return d; };
 const spot = (i, at) => { const n = S.pl.filter((p) => p.pos === at).length, idx = S.pl.filter((p, k) => p.pos === at && k < i).length; if (n <= 1) return [0, 0]; const a = idx / n * Math.PI * 2 + .6; return [Math.cos(a) * .55, Math.sin(a) * .55]; };
 const tileY = (at) => S.tiles[at] ? S.tiles[at].g.position.y : 0;
 const placeAll = () => S.pl.forEach((p, i) => { const q = S.pts[p.pos], [dx, dz] = spot(i, p.pos); p.obj.position.set(q.x + dx, .3 + tileY(p.pos), q.z + dz); });
@@ -510,34 +513,85 @@ const monkUp = async () => { const mk = S && S.monk; if (!mk) return; const g = 
   brush.visible = false; mk.userData.brush3 = brush; mk.userData.hand = hand; (hand || g).add(brush);
   if (hand) { const ws = new TH.Vector3(); hand.getWorldScale(ws); brush.scale.setScalar(1 / (ws.x || 1)); } };
 const sealCine = async (i) => {
+  // Mario 2026-12-17: el libro atravesaba al monje. Ahora: mesita con el libro abierto delante de él, tintero y sello;
+  // primer plano sobre su hombro: su mano (manga, dedos y pincel) moja el pincel, pone el sello rojo y escribe 奉拝, el nombre del templo y la fecha.
   const TH = T(), p = S.pl[i], B = G.FZ_BOARDS[S.bi], st = S.st, monk = S.monk, ov = $('#fzov'); ov.classList.add('cine');
   const mp = monk.position.clone(), fwd = new TH.Vector3(Math.sin(monk.rotation.y), 0, Math.cos(monk.rotation.y));
-  const side = new TH.Vector3(fwd.z, 0, -fwd.x), o = p.obj, from = o.position.clone(), to = mp.clone().addScaledVector(fwd, 2).addScaledVector(side, 1.9); o.rotation.y = Math.atan2(mp.x - to.x, mp.z - to.z);
-  st.camAt.copy(mp.clone().setY(mp.y + 1.3)); st.camT.copy(mp.clone().addScaledVector(fwd, 5.2).addScaledVector(side, -2.6).setY(mp.y + 2.6));
+  const side = new TH.Vector3(fwd.z, 0, -fwd.x), o = p.obj, from = o.position.clone(), to = mp.clone().addScaledVector(fwd, 2.3).addScaledVector(side, 1.9); o.rotation.y = Math.atan2(mp.x - to.x, mp.z - to.z);
+  const glide = (pos, at, ms = 900) => { const a0 = st.camAt.clone(), p0 = st.camP.clone(); return st.tween(ms, (k) => { const e = k * k * (3 - 2 * k); st.camAt.lerpVectors(a0, at, e); st.camP.lerpVectors(p0, pos, e); st.camT.copy(st.camP); }); }; // cámara guiada a mano (no depende de los cuadros por segundo)
+  st.camAt.copy(mp.clone().setY(mp.y + 1.3)); st.camT.copy(mp.clone().addScaledVector(fwd, 5.6).addScaledVector(side, -2.6).setY(mp.y + 2.8));
   await st.tween(700, (k) => { o.position.lerpVectors(from, to, k); o.position.y = from.y + (mp.y + .3 - from.y) * k + Math.sin(k * Math.PI) * 1; });
   gong(); await banner(`⛩️ <b>${esc(B.n)}</b><small>El monje sellará el libro de ${esc(p.name)}</small>`, 1600, 'gold');
-  // reverencia
   const pj = monk.userData.pj; if (pj) { act(pj, 'bow', 2.6); await sleep(500); }
   await st.tween(pj ? 1300 : 600, (k) => { if (!pj) monk.rotation.x = Math.sin(k * Math.PI) * .35; o.userData.lean = Math.sin(k * Math.PI) * .4; });
-  // libro de sellos
-  const book = new TH.Group(); const pg = canvasTex(512, 360, (g) => { g.fillStyle = '#f8f1e0'; g.fillRect(0, 0, 512, 360); g.strokeStyle = '#d8c9a5'; g.lineWidth = 4; g.strokeRect(8, 8, 496, 344); g.beginPath(); g.moveTo(256, 8); g.lineTo(256, 352); g.stroke(); });
-  const pgM = new TH.Mesh(new TH.PlaneGeometry(1.6, 1.12), new TH.MeshStandardMaterial({ map: pg, roughness: .9 })); pgM.rotation.x = -Math.PI / 2 + .5; book.add(pgM); const cover = new TH.Mesh(new TH.BoxGeometry(1.7, .06, 1.2), new TH.MeshStandardMaterial({ color: 0x2a3b6b })); cover.position.y = -.05; cover.rotation.x = .5; book.add(cover);
-  book.position.copy(mp).addScaledVector(fwd, 1.05).setY(mp.y + 1.15); book.rotation.y = monk.rotation.y; st.s.add(book);
-  st.camT.copy(mp.clone().addScaledVector(fwd, 2.6).addScaledVector(side, -1).setY(mp.y + 3.1)); st.camAt.copy(book.position);
-  // pinceladas
-  const ink = canvasTex(512, 360, (g) => { g.clearRect(0, 0, 512, 360); }); const inkM = new TH.Mesh(new TH.PlaneGeometry(1.6, 1.12), new TH.MeshBasicMaterial({ map: ink, transparent: true })); inkM.rotation.x = -Math.PI / 2 + .5; inkM.position.y = .005; book.add(inkM);
-  const cv = ink.image, g2 = cv.getContext('2d'); const arms = pj ? new (T().Object3D)() : monk.userData.arms; if (pj) { const b3 = monk.userData.brush3; if (b3) b3.visible = true; }
-  for (let k = 0; k < B.kanji.length; k++) { brushSnd(); await st.tween(420, (q) => { if (pj) { monk.rotation.x = .1 + Math.sin(q * Math.PI * 2) * .05; monk.rotation.z = Math.sin(q * Math.PI * 3) * .04; } arms.rotation.x = -.2 + Math.sin(q * Math.PI * 2) * .15; arms.rotation.z = Math.sin(q * Math.PI * 3) * .1; g2.save(); g2.font = `bold ${Math.min(80, 300 / B.kanji.length)}px serif`; g2.fillStyle = `rgba(20,20,20,${q})`; g2.textAlign = 'center'; const step = 300 / B.kanji.length; g2.fillText(B.kanji[k], 384, 40 + step * (k + .8)); g2.restore(); ink.needsUpdate = true; }); }
-  arms.rotation.set(0, 0, 0); if (pj) { monk.rotation.x = 0; monk.rotation.z = 0; if (monk.userData.brush3) monk.userData.brush3.visible = false; }
-  // sello rojo que cae
-  const seal = new TH.Mesh(new TH.CylinderGeometry(.32, .32, .3, 24), new TH.MeshStandardMaterial({ color: 0xc8102e, roughness: .4 })); seal.position.copy(book.position).add(new TH.Vector3(0, 2, 0)); st.s.add(seal);
-  await st.tween(450, (k) => { seal.position.y = book.position.y + 2 - k * k * 1.9; }, (t) => t);
-  stampSnd(); g2.save(); g2.translate(130, 180); g2.rotate(-.12); g2.fillStyle = '#c8102e'; g2.fillRect(-80, -80, 160, 160); g2.fillStyle = '#f8f1e0'; g2.fillRect(-68, -68, 136, 136); g2.fillStyle = '#c8102e'; g2.font = 'bold 54px serif'; g2.textAlign = 'center'; g2.fillText(B.kanji.slice(0, 2), 0, 18); g2.restore(); ink.needsUpdate = true;
-  st.burst(seal.position.clone(), ['#c8102e', '#ffd45a', '#fff'], 50, { spd: 6, size: .5 }); st.confetti(book.position.clone().setY(mp.y + 2.5), 60); p.obj.userData.hitK = 1; act(p.obj, 'bow'); if (pj) act(pj, 'cheer');
-  await st.tween(400, (k) => { seal.position.y = book.position.y + .1 + k * 1.5; seal.material.opacity = 1 - k; seal.material.transparent = true; }); st.s.remove(seal);
-  await sleep(500); sfx.fan();
+  // ---- mesita, libro abierto, tintero (suzuri) y sello (hanko) ----
+  const wood = new TH.MeshStandardMaterial({ color: 0x5a3418, roughness: .55 }), M2 = (c, r = .6) => new TH.MeshStandardMaterial({ color: c, roughness: r });
+  const TOP = mp.y + 1.0, gp = new TH.Group(); gp.position.copy(mp).addScaledVector(fwd, 1.0).setY(TOP); gp.rotation.y = monk.rotation.y + Math.PI; st.s.add(gp);
+  const tb = new TH.Mesh(new TH.BoxGeometry(2.3, .07, 1.45), wood); tb.position.y = -.035; tb.castShadow = tb.receiveShadow = true; gp.add(tb);
+  for (const [x, z] of [[-1.05, -.6], [1.05, -.6], [-1.05, .6], [1.05, .6]]) { const l = new TH.Mesh(new TH.BoxGeometry(.08, 1, .08), wood); l.position.set(x, -.5, z); gp.add(l); }
+  const pgG = new TH.Group(); pgG.position.y = .05; gp.add(pgG); const W = 1.5, s = W / 512, P2 = (u, v, y = 0) => new TH.Vector3((u - 256) * s, y, (v - 180) * s);
+  const cover = new TH.Mesh(new TH.BoxGeometry(W + .08, .04, W * 360 / 512 + .08), M2(0x22325e, .5)); cover.position.y = -.03; pgG.add(cover);
+  const pg = canvasTex(512, 360, (g) => { g.fillStyle = '#f8f1e0'; g.fillRect(0, 0, 512, 360); for (let k = 0; k < 900; k++) { g.fillStyle = `rgba(160,130,90,${Math.random() * .08})`; g.fillRect(Math.random() * 512, Math.random() * 360, 2, 2); }
+    g.strokeStyle = '#d8c9a5'; g.lineWidth = 3; g.strokeRect(6, 6, 500, 348); const sh = g.createLinearGradient(236, 0, 276, 0); sh.addColorStop(0, '#0000'); sh.addColorStop(.5, '#0002'); sh.addColorStop(1, '#0000'); g.fillStyle = sh; g.fillRect(236, 0, 40, 360);
+    if (p.lan > 1) { g.globalAlpha = .55; g.strokeStyle = '#c8102e'; g.lineWidth = 7; g.strokeRect(70, 120, 110, 110); g.fillStyle = '#c8102e'; g.font = 'bold 40px serif'; g.textAlign = 'center'; g.fillText('寺', 125, 190); g.globalAlpha = 1; g.fillStyle = '#222'; g.font = 'bold 46px serif'; g.fillText('御朱印', 125, 300); } });
+  const page = new TH.Mesh(new TH.PlaneGeometry(W, W * 360 / 512), new TH.MeshStandardMaterial({ map: pg, roughness: .95 })); page.rotation.x = -Math.PI / 2; page.receiveShadow = true; pgG.add(page);
+  const ink = canvasTex(512, 360, () => {}); const inkM = new TH.Mesh(new TH.PlaneGeometry(W, W * 360 / 512), new TH.MeshBasicMaterial({ map: ink, transparent: true, depthWrite: false })); inkM.rotation.x = -Math.PI / 2; inkM.position.y = .002; pgG.add(inkM);
+  const ig = ink.image.getContext('2d');
+  const suz = new TH.Group(); suz.position.copy(P2(560, 300, 0)); gp.add(suz); const stone = new TH.Mesh(new TH.BoxGeometry(.3, .05, .42), M2(0x2a2a2e, .3)); stone.position.y = .025; suz.add(stone); const pool = new TH.Mesh(new TH.BoxGeometry(.22, .01, .12), M2(0x050505, .05)); pool.position.set(0, .052, -.12); suz.add(pool);
+  const han = new TH.Group(); han.position.copy(P2(-60, 60, 0)); gp.add(han); const hb = new TH.Mesh(new TH.BoxGeometry(.24, .08, .24), M2(0xc8102e, .4)); hb.position.y = .04; han.add(hb); const hh = new TH.Mesh(new TH.BoxGeometry(.2, .2, .2), M2(0x9b6a3a, .5)); hh.position.y = .18; han.add(hh); const hk = new TH.Mesh(new TH.SphereGeometry(.09, 12, 8), M2(0x9b6a3a, .5)); hk.position.y = .32; han.add(hk);
+  const pad = new TH.Mesh(new TH.CylinderGeometry(.16, .16, .05, 20), M2(0xa00c22, .9)); pad.position.copy(P2(-60, 260, .025)); gp.add(pad);
+  // ---- mano del monje: manga negra con puño blanco, dedos y pincel (el origen del grupo es la punta del pincel) ----
+  const hand = new TH.Group(); pgG.add(hand); const skin = M2(0xf2c9a0, .7);
+  const brush = new TH.Group(); hand.add(brush); brush.rotation.x = .18; brush.rotation.z = -.12;
+  const bam = new TH.Mesh(new TH.CylinderGeometry(.017, .019, .46, 10), M2(0xc9a46a, .5)); bam.position.y = .29; brush.add(bam); const band = new TH.Mesh(new TH.CylinderGeometry(.021, .021, .05, 10), M2(0x3a1a0a, .4)); band.position.y = .08; brush.add(band);
+  const tip = new TH.Mesh(new TH.ConeGeometry(.026, .09, 12), M2(0x111111, .25)); tip.rotation.x = Math.PI; tip.position.y = .03; brush.add(tip);
+  const palm = new TH.Mesh(new TH.SphereGeometry(.07, 14, 10), skin); palm.scale.set(1, .8, 1.25); palm.position.set(.07, .27, .05); brush.add(palm);
+  for (let k = 0; k < 3; k++) { const f = new TH.Mesh(new TH.CylinderGeometry(.016, .015, .09, 8), skin); f.rotation.z = Math.PI / 2; f.position.set(.02, .2 + k * .04, -.025 + k * .006); brush.add(f); }
+  const th = new TH.Mesh(new TH.CylinderGeometry(.017, .016, .08, 8), skin); th.rotation.x = Math.PI / 2; th.position.set(-.01, .26, .04); brush.add(th);
+  const sleeve = new TH.Group(); sleeve.position.set(.12, .3, .12); brush.add(sleeve); sleeve.rotation.set(-1.2, 0, -.9);
+  const slv = new TH.Mesh(new TH.CylinderGeometry(.075, .12, .55, 16), M2(0x24242e, .8)); slv.position.y = .3; sleeve.add(slv); const cuff = new TH.Mesh(new TH.TorusGeometry(.072, .018, 8, 20), M2(0xf4f1ea, .7)); cuff.rotation.x = Math.PI / 2; cuff.position.y = .03; sleeve.add(cuff);
+  const HOME = P2(560, 470, .55); hand.position.copy(HOME); hand.visible = false;
+  // ---- texto del goshuin: 奉拝 (arriba a la derecha), nombre del templo (al centro, grande) y fecha (a la izquierda) ----
+  const now = new Date(), kn = (n) => { const d = '〇一二三四五六七八九'; if (n <= 10) return n === 10 ? '十' : d[n]; return (n >= 20 ? d[Math.floor(n / 10)] : '') + '十' + (n % 10 ? d[n % 10] : ''); };
+  const items = [], col = (txt, u, v0, v1, fs, w) => { const step = Math.min(fs * 1.05, (v1 - v0) / txt.length); [...txt].forEach((ch, k) => items.push({ ch, u, v: v0 + step * (k + .5), fs: Math.min(fs, step), w })); };
+  col('奉拝', 470, 30, 110, 30, .2); col(B.kanji, 384, 50, 320, Math.min(88, 250 / B.kanji.length), .62); col(`令和${kn(now.getFullYear() - 2018)}年${kn(now.getMonth() + 1)}月${kn(now.getDate())}日`, 298, 40, 330, 24, .14);
+  const glyph = (it) => { const c = document.createElement('canvas'), n = Math.ceil(it.fs * 1.3); c.width = c.height = n; const g = c.getContext('2d'); g.fillStyle = '#141414'; g.shadowColor = '#0006'; g.shadowBlur = it.fs > 50 ? 3 : 1; g.font = `900 ${it.fs}px "Hiragino Mincho ProN","Yu Mincho",serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(it.ch, n / 2, n / 2);
+    const d = g.getImageData(0, 0, n, n).data; it.rowInk = (y0, y1) => { for (let y = Math.max(0, y0 | 0); y < Math.min(n, y1); y += 2) for (let x = 0; x < n; x += 2) if (d[(y * n + x) * 4 + 3] > 40) return true; return false; }; it.c = c; it.n = n; return it; };
+  items.forEach(glyph);
+  const reveal = (it, x, y, r) => { ig.save(); ig.beginPath(); ig.arc(x, y, r, 0, 7); ig.clip(); ig.drawImage(it.c, it.u - it.n / 2, it.v - it.n / 2); ig.restore(); };
+  const tipAt = (u, v, y) => hand.position.copy(P2(u, v, y));
+  // ---- primer plano sobre el hombro del monje ----
+  gp.updateMatrixWorld(true); const W2 = (u, v, y) => pgG.localToWorld(P2(u, v, y));
+  if (pj) pj.visible = false;
+  const camClose = () => glide(W2(150, 470, 1.05), W2(370, 175, 0), 1100);
+  await glide(W2(200, 760, 2.3), W2(330, 180, 0), 900); hand.visible = true; await camClose();
+  // mojar el pincel
+  const go = (u, v, y, ms) => { const a = hand.position.clone(), b = P2(u, v, y); return st.tween(ms, (k) => hand.position.lerpVectors(a, b, k)); };
+  await go(560, 300 - 30, .12, 380); await go(560, 270, .045, 220); brushSnd(); await sleep(160); await go(560, 270, .14, 200);
+  // sello rojo al centro: la mano deja el pincel, toma el hanko, lo entinta y lo presiona
+  const brushHome = hand.position.clone(); await go(-60, 60, .45, 420); hand.visible = false; const h0 = han.position.clone();
+  await st.tween(380, (k) => { han.position.lerpVectors(h0, P2(-60, 260, .22), k); }); await st.tween(160, (k) => { han.position.y = .22 - k * .17; }); await st.tween(160, (k) => { han.position.y = .05 + k * .3; });
+  const sAt = P2(384, 190, .55); const h1 = han.position.clone(); await st.tween(420, (k) => { han.position.lerpVectors(h1, sAt, k); han.rotation.y = -.08 * k; });
+  await st.tween(170, (k) => { han.position.y = .55 - k * k * .55; }, (t) => t); stampSnd(); han.scale.set(1.06, .85, 1.06);
+  ig.save(); ig.translate(384, 190); ig.rotate(-.08); ig.globalAlpha = .9; ig.strokeStyle = '#c8102e'; ig.lineWidth = 9; ig.strokeRect(-58, -58, 116, 116); ig.fillStyle = '#c8102e'; ig.font = `900 ${B.kanji.length > 2 ? 34 : 44}px serif`; ig.textAlign = 'center'; ig.textBaseline = 'middle';
+  const sk = B.kanji.slice(0, 4); if (sk.length <= 2) ig.fillText(sk, 0, 2); else { ig.fillText(sk.slice(0, 2), 0, -20); ig.fillText(sk.slice(2), 0, 24); }
+  ig.globalCompositeOperation = 'destination-out'; for (let k = 0; k < 160; k++) { ig.fillStyle = `rgba(0,0,0,${Math.random() * .6})`; ig.fillRect(rnd(-62, 62), rnd(-62, 62), rnd(1, 3), rnd(1, 3)); } ig.restore(); ink.needsUpdate = true;
+  st.burst(W2(384, 190, .05), ['#c8102e', '#ff6a6a'], 18, { spd: 1.6, size: .16, g: 2 }); await sleep(260); han.scale.set(1, 1, 1);
+  await st.tween(380, (k) => { han.position.lerpVectors(P2(384, 190, 0), h0.clone().setY(.5 * Math.sin(k * Math.PI)), k); han.rotation.y = -.08 * (1 - k); }); han.position.copy(h0);
+  // escribir: la punta del pincel recorre cada letra en renglones y la tinta aparece justo debajo
+  hand.position.copy(brushHome); hand.visible = true;
+  for (const it of items) { const n = it.n, R = it.fs > 50 ? 5 : 3, rr = n / R * .62, x0 = it.u - n / 2, y0 = it.v - n / 2; await go(x0 + n * .1, y0 + n / R * .5, .06, it.fs > 50 ? 170 : 90); brushSnd();
+    let last = null; await st.tween(it.fs > 50 ? 260 * R : 75 * R, (q) => { const t = Math.min(R - 1e-4, q * R), j = Math.floor(t), f = t - j, dir = j % 2 ? -1 : 1, fx = dir > 0 ? f : 1 - f, x = x0 + n * (.08 + fx * .84), y = y0 + n / R * (j + .5) + Math.sin(f * Math.PI) * n * .03;
+      const down = it.rowInk(y - rr, y + rr); tipAt(x, y, down ? .004 : .05); hand.rotation.z = Math.sin(q * 20) * .05; hand.rotation.x = (dir > 0 ? -.06 : .06);
+      if (down) { const a = last || [x, y], steps = Math.ceil(Math.hypot(x - a[0], y - a[1]) / 3) || 1; for (let k = 1; k <= steps; k++) reveal(it, a[0] + (x - a[0]) * k / steps, a[1] + (y - a[1]) * k / steps, rr); last = [x, y]; ink.needsUpdate = true; } else last = null; });
+    ig.drawImage(it.c, it.u - n / 2, it.v - n / 2); ink.needsUpdate = true; hand.rotation.set(0, 0, 0); }
+  await go(560, 560, .6, 500); hand.visible = false;
+  // plano general: el monje vuelve a verse y levanta la mirada; brillo dorado sobre el libro
+  if (pj) pj.visible = true; await glide(mp.clone().addScaledVector(fwd, 4.4).addScaledVector(side, -2.2).setY(mp.y + 2.7), W2(256, 180, .2), 900);
+  st.burst(W2(384, 190, .3), ['#ffd45a', '#fff', '#c8102e'], 40, { spd: 3.5, size: .4 }); st.confetti(gp.position.clone().setY(mp.y + 2.6), 60); p.obj.userData.hitK = 1; act(p.obj, 'bow'); if (pj) act(pj, 'cheer'); sfx.fan();
+  await sleep(900);
   const card = ovl(`<div class="modal center fz-seal"><small>SELLO DEL TEMPLO</small><div class="fz-photo"><img id="fzph" src="${templeArt(B)}" alt=""></div><h2>${esc(B.n)}</h2><p class="muted">${esc(B.city)} · ${B.kanji}</p><p><b>${esc(p.name)}</b> tiene ahora <b>${p.lan} ⛩️</b></p><button class="btn wide" id="ok">¡Gracias, monje!</button></div>`); photoInto($('#fzph', card), B.photo);
-  if (human(i)) await new Promise(r => $('#ok', card).onclick = r); else { await sleep(2200); } card.remove(); st.s.remove(book); ov.classList.remove('cine');
+  if (human(i)) await new Promise(r => $('#ok', card).onclick = r); else { await sleep(2200); } card.remove(); st.s.remove(gp); ov.classList.remove('cine');
   await st.tween(500, (k) => o.position.lerpVectors(to, from, k)); placeAll(); focus(i);
 };
 const gong = () => { tone(110, 0, 3, 'sine', .25); tone(220.5, 0, 2.5, 'sine', .1); tone(331, 0, 2, 'sine', .05); };
@@ -668,9 +722,9 @@ const sealToll = async (i) => { const p = S.pl[i], mk = S.marks && S.marks[p.pos
   await banner(`<span style="color:#c8201a">㊞</span> <b>Casilla sellada por ${esc(o.name)}</b><small>${pay ? `${esc(p.name)} le paga ${pay} 🎉` : `${esc(p.name)} no tiene fichas para pagar`}</small>`, 1800, 'bad');
   if (!pay) return; act(p.obj, 'fall', 1.4); act(o.obj, 'cheer', 1.8);
   const a = p.obj.position.clone().setY(p.obj.position.y + 1.6), b = o.obj.position.clone().setY(o.obj.position.y + 1.6), coins = [];
-  for (let k = 0; k < Math.min(10, pay); k++) { const c = emojiSprite('🪙', .55); c.position.copy(a); S.st.s.add(c); coins.push(c); }
-  S.st.look(a.clone().lerp(b, .5), Math.max(8, a.distanceTo(b) * .9), 8);
-  await Promise.all(coins.map((c, k) => sleep(k * 90).then(() => S.st.tween(900, (q) => { c.position.lerpVectors(a, b, q); c.position.y += Math.sin(q * Math.PI) * 3; }).then(() => { S.st.s.remove(c); bell(1319, 0, .2, .05); }))));
+  S.st.look(a.clone().lerp(b, .5), Math.max(8, a.distanceTo(b) * .9), 8); const CN = G.FZ_JUICE && G.FZ_JUICE.coin;
+  if (CN) await CN.burst(S.st, { mode: 'pay', from: a, to: o.obj, n: Math.min(10, pay) }); else { for (let k = 0; k < Math.min(10, pay); k++) { const c = emojiSprite('🪙', .55); c.position.copy(a); S.st.s.add(c); coins.push(c); }
+  await Promise.all(coins.map((c, k) => sleep(k * 90).then(() => S.st.tween(900, (q) => { c.position.lerpVectors(a, b, q); c.position.y += Math.sin(q * Math.PI) * 3; }).then(() => { S.st.s.remove(c); bell(1319, 0, .2, .05); })))); }
   addF(i, -pay); addF(mk.i, pay); await sleep(700); };
 G._fzMonk = (i) => sealCine(i); G._fzSeal2 = (i, at) => stampCine(i, at); G._fzStep = stepFx; G._fzToll = (i) => sealToll(i);
 const diceAway = async ({ dice, f }) => { // se desvanece con calma al empezar a andar
@@ -700,7 +754,7 @@ const useItem = async (i) => {
 };
 // minijuego aparte (duelo o premio) con su presentación
 // Mario (2026-12-16): los minijuegos iban muy acelerados; todo lo que se mueve en ellos va a este ritmo
-const PACE = .8; let FACE = null; const minOn = (on, M) => { if (on) loadEnd(); S.st.pace = on ? PACE : 1; FACE = on && !(M && M.noFace) ? { cam: S.st.cam } : null; const o = $('#fzov'); if (o) o.classList.toggle('fz-mini-on', !!on); };
+const PACE = .8; let FACE = null; const minOn = (on, M) => { G.FZ_CURM = on ? M : null; if (on) loadEnd(); S.st.pace = on ? PACE : 1; FACE = on && !(M && M.noFace) ? { cam: S.st.cam } : null; const o = $('#fzov'); if (o) o.classList.toggle('fz-mini-on', !!on); };
 // Final de minijuego (pedido de Mario): cámara lenta con «¡Terminó!», luego la cámara va al ganador, festeja y le llueven sus monedas
 // voz original (generada con IA para Kotodama, no copiada de ningún juego) que grita «¡Terminó!» junto con el letrero
 let endBuf = null, endLoad = null; const loadEnd = () => { const a = ac(); if (!a || endBuf || endLoad) return endLoad; endLoad = fetch('snd/termino.mp3').then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => a.decodeAudioData(b, ok, no))).then(b => { endBuf = b; }).catch(() => { endLoad = null; }); return endLoad; };
@@ -713,7 +767,8 @@ const endCine = async (pl, wi, gain) => { const ws = (Array.isArray(wi) ? wi : [
   mons.forEach(m => { const q = new TH.Quaternion(); m.parent.getWorldQuaternion(q); const f = new TH.Vector3(0, 0, 1).applyQuaternion(q); m.userData.noFace = true; m.rotation.y = Math.atan2(sideV.x, sideV.z) - Math.atan2(f.x, f.z); });
   await st.tween(900, (k) => { st.camAt.lerpVectors(a0, tgt, k); st.camT.lerpVectors(p0, p1, k); st.camP.lerpVectors(p0, p1, k); }); mons.forEach(m => act(m, 'cheer', 3));
   const n = Math.min(14 * mons.length, (4 + (gain || 6)) * mons.length);
-  for (let k = 0; k < n; k++) setTimeout(() => { if (!S || S.st !== st) return; const c = emojiSprite('🪙', .45), w0 = mons[k % mons.length].getWorldPosition(new TH.Vector3()), from = w0.clone().add(new TH.Vector3(rnd(-1.6, 1.6), 4.5 + rnd(0, 1.5), rnd(-1.6, 1.6))), to = w0.clone().setY(w0.y + 1.1); c.position.copy(from); st.s.add(c);
+  const CN = G.FZ_JUICE && G.FZ_JUICE.coin; if (CN) mons.forEach((m, j) => CN.burst(st, { mode: 'rain', to: m, n: Math.ceil(n / mons.length), delay: .25 + j * .06 })); // lluvia de monedas 3D que el imán lleva a cada ganador
+  else for (let k = 0; k < n; k++) setTimeout(() => { if (!S || S.st !== st) return; const c = emojiSprite('🪙', .45), w0 = mons[k % mons.length].getWorldPosition(new TH.Vector3()), from = w0.clone().add(new TH.Vector3(rnd(-1.6, 1.6), 4.5 + rnd(0, 1.5), rnd(-1.6, 1.6))), to = w0.clone().setY(w0.y + 1.1); c.position.copy(from); st.s.add(c);
       st.tween(420, (e) => { c.position.lerpVectors(from, to, e); c.material.rotation = e * 6; }, (e) => e * e).then(() => { c.visible = false; st.burst(to, ['#ffd45a', '#fff'], 6, { spd: 2, size: .25 }); bell(1047 * Math.pow(2, PENTA[k % 8] / 12), 0, .25, .05); }); }, 250 + k * 120);
   const nm = ws.map(i => esc(pl[i].name)), who = nm.length > 1 ? nm.slice(0, -1).join(', ') + ' y ' + nm[nm.length - 1] : nm[0]; banner(ws.length > 1 ? `🤝 ¡Empate! ¡${who} ganan!${gain ? `<small>+${gain} 🎉 fichas de fiesta para cada quien</small>` : ''}` : `🏆 ¡${who} gana!${gain ? `<small>+${gain} 🎉 fichas de fiesta</small>` : ''}`, 2400); await sleep(250 + n * 120 + 900); };
 // regreso al tablero: la cámara baja desde arriba hasta la ficha del ganador, que brinca con sus monedas
@@ -1093,7 +1148,7 @@ const open = async (players, rounds, bi = 0, test = null) => { fullOn();
   ov.innerHTML = `<div class="fz-stage" id="fzst"></div><div class="fz-top"><button class="pz-x" id="fzx">✕</button><b id="fzround"></b><span class="fz-tr"><button class="pz-x" id="fzlk" title="Gráficas consola">✨</button> <button class="pz-x" id="fzm">🎵</button></span></div><button class="fz-rc" id="fzrc" hidden>🎯 Centrar</button><div class="fz-hud" id="fzhud"></div>`;
   document.body.appendChild(ov); wipe(null, '🎉');
   let st; try { st = new Stage($('#fzst')); } catch (e) { ov.remove(); document.body.classList.remove('pz-on'); K.toast('Este aparato no puede mostrar 3D'); return; }
-  S = { st, bi, pl: players.map((p, i) => Object.assign({ pos: 0, f: 10, lan: 0, items: [], hist: [], sx: { mini1: 0, miniL: 0, miniF: 0, steps: 0, bad: 0, blue: 0, evt: 0, spent: 0, items: 0, short: 0, lost: 0, shrine: 0 } }, p)), rounds, round: 1, cur: 0, seed: ri(10), test }; S.board = st.s; buildBoard(st, S); monkUp(); if (G.FZ_LOOK) { G.FZ_LOOK.attach(st); st.s.userData.look = 1; } S.pl.forEach(p => p.pos = S.startAt);
+  S = { st, bi, pl: players.map((p, i) => Object.assign({ pos: 0, f: 10, lan: 0, items: [], hist: [], sx: { mini1: 0, miniL: 0, miniF: 0, steps: 0, bad: 0, blue: 0, evt: 0, spent: 0, items: 0, short: 0, lost: 0, shrine: 0 } }, p)), rounds, round: 1, cur: 0, seed: ri(10), test }; S.board = st.s; buildBoard(st, S); monkUp(); G.FZ_PULIDO && G.FZ_PULIDO(st, S); if (G.FZ_LOOK) { G.FZ_LOOK.attach(st); st.s.userData.look = 1; } S.pl.forEach(p => p.pos = S.startAt);
   for (const [i, p] of S.pl.entries()) { p.obj = await makeMon(p.c, 1.4); p.obj.rotation.y = 0; st.s.add(p.obj); st.lk && st.lk.track(p.obj); const ring = new (T().Mesh)(new (T().RingGeometry)(.45, .6, 32), new (T().MeshBasicMaterial)({ color: COLS[i], transparent: true, opacity: .9 })); ring.rotation.x = -Math.PI / 2; ring.position.y = .02; p.obj.add(ring); }
   $('#fzx').onclick = () => { if (window.confirm('¿Salir de la fiesta? Se pierde esta partida.')) leave(); };
   st.orbOn = true; st.onOrbit = () => { $('#fzrc').hidden = false; }; $('#fzrc').onclick = () => { st.orb = { yaw: 0, zoom: 1, tilt: 1 }; if (st._last) st.look(...st._last); $('#fzrc').hidden = true; };
