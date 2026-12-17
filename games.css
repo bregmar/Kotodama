@@ -814,3 +814,6 @@ body.pz-on .ar-ov{z-index:220}
 .fz-pad4 button.hit,.fz-pad4 button.gp-hit{animation:fzTap .12s;background:var(--lc);color:#fff}
 .fz-pad4 img{grid-area:2/2;width:46px;height:46px;object-fit:contain;place-self:center;pointer-events:none}
 .fzc-part>.fz-pad4{zoom:1.6}
+/* Tanuki: saltar la explicación */
+.fz-host{flex-direction:column;align-items:center;gap:8px}
+.fz-hskip{order:-1;align-self:flex-end;margin-right:max(0px,calc(50% - 280px));border:0;border-radius:999px;padding:7px 14px;font:800 14px system-ui;color:#fff;background:#000a;border:2px solid #fff6;box-shadow:0 4px 12px #0004}
