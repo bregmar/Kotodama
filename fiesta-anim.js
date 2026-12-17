@@ -6,7 +6,7 @@
 const G = K.games = K.games || {}; const T = () => window.THREE;
 const A = G.FZ_ANIM = { ARM: 38, DAMP: { Hips: .7, Spine02: .45, Spine01: .45, Spine: .45, neck: .4, Head: .4 }, on: localStorage.kFzAnim !== '0', skip: ['monje', 'buda', 'tanuki'] };
 // nuestro nombre → [paquete, animación(es)]. Las propias de cada personaje (shiko, push, wave, bow) se quedan.
-A.MAP = { idle: [1, 'Idle_Loop'], walk: [1, 'Walk_Loop'], run: [1, 'Jog_Fwd_Loop'], dance: [1, 'Dance_Loop'], fall: [2, 'Hit_Knockback'],
+A.MAP = { idle: [1, 'Idle_Loop'], walk: [1, 'Walk_Loop'], run: [1, 'Jog_Fwd_Loop'], dance: [1, 'Dance_Loop'], fall: [2, 'Hit_Knockback'], throw: [2, 'OverhandThrow'], punch: [1, 'Punch_Cross'], hurt: [1, 'Hit_Chest'], push: [1, 'Push_Loop', { keep: 1 }],
   jump: [1, ['Jump_Start', 'Jump_Loop', 'Jump_Land'], { arc: .55 }] }; // el salto del paquete no despega: se le suma un arco a la cadera
 const BONES = { 1: { 'DEF-hips': 'Hips', 'DEF-spine.001': 'Spine02', 'DEF-spine.002': 'Spine01', 'DEF-spine.003': 'Spine', 'DEF-neck': 'neck', 'DEF-head': 'Head' },
   2: { pelvis: 'Hips', spine_01: 'Spine02', spine_02: 'Spine01', spine_03: 'Spine', neck_01: 'neck', Head: 'Head' } };
@@ -59,9 +59,61 @@ const convert = (src, BONE, want, tgt, tracksOf, fps = 30) => { const TH = T(); 
   mx.stopAllAction(); return res; };
 
 // gl = resultado de GLTFLoader del personaje (antes de pjFix): cambia sus animaciones básicas por las CC0
+// ---------- movimientos hechos aquí (no vienen en los paquetes): festejos y mareo ----------
+// Cada uno es una función del tiempo que da, en ejes del personaje (x = su izquierda, y = arriba, z = al frente),
+// cuánto gira cada hueso respecto a su pose en T, y cuánto sube la cadera (en alturas de cadera).
+const DEG = Math.PI / 180;
+const PROC = {
+  banzai: [2.4, (t, q) => { const p = Math.abs(Math.sin(Math.PI * t / .8)), a = (68 + 18 * p) * DEG; return { LeftArm: q('z', a), RightArm: q('z', -a), Head: q('x', -12 * DEG * p), hip: .22 * p }; }],
+  fist: [2.4, (t, q) => { const p = (Math.sin(Math.PI * 2 * t * 1.6 - 1.5) + 1) / 2; return { RightArm: q('z', -(25 + 65 * p) * DEG), RightForeArm: q('z', -(115 + 45 * p) * DEG), LeftArm: q('z', -62 * DEG), Spine: q('x', -8 * DEG * p), hip: -.04 * p }; }],
+  spin: [1.9, (t, q) => { const k = Math.min(1, t / 1.5), e = k * k * (3 - 2 * k), b = q('y', Math.PI * 2 * e), up = q('z', 25 * DEG); return { Hips: b, LeftArm: b.clone().multiply(q('z', 30 * DEG)), RightArm: b.clone().multiply(q('z', -30 * DEG)), hip: .45 * Math.sin(Math.PI * k) }; }],
+  dizzy: [2.4, (t, q) => { const w = Math.PI * 2 * t / 1.2, b = q('z', .1 * Math.sin(w)).multiply(q('x', .08 * Math.cos(w))); return { Hips: b, Head: b.clone().multiply(q('z', .28 * Math.sin(w + 1))).multiply(q('x', .15)), LeftArm: b.clone().multiply(q('z', (-66 + 10 * Math.sin(w * 2)) * DEG)), RightArm: b.clone().multiply(q('z', (66 + 10 * Math.sin(w * 2 + 1)) * DEG)), hip: -.03 }; }] };
+A.CHEERS = ['cheer', 'banzai', 'fist', 'spin'];
+const procs = (tgt, K3, fps = 30) => { const TH = T(), tB = {}; tgt.traverse(o => { if (o.isBone) tB[o.name] = o; }); if (!tB.Hips || !tB.LeftUpLeg || !tB.LeftArm) return {};
+  tgt.updateMatrixWorld(true); const Rt = {}, order = []; tgt.traverse(o => { if (o.isBone) { order.push(o); Rt[o.name] = o.getWorldQuaternion(new TH.Quaternion()); } });
+  const wp = (o) => o.getWorldPosition(new TH.Vector3()), Pt = wp(tB.Hips), hipH = Math.max(.01, Pt.y - tgt.getWorldPosition(new TH.Vector3()).y);
+  const left = wp(tB.LeftUpLeg).sub(wp(tB.RightUpLeg)); left.y = 0; left.normalize(); const up = new TH.Vector3(0, 1, 0), fwd = left.clone().cross(up).normalize();
+  const F = new TH.Quaternion().setFromRotationMatrix(new TH.Matrix4().makeBasis(left, up, fwd)), Fi = F.clone().invert();
+  const AX = { x: new TH.Vector3(1, 0, 0), y: new TH.Vector3(0, 1, 0), z: new TH.Vector3(0, 0, 1) }, q = (a, r) => new TH.Quaternion().setFromAxisAngle(AX[a], r);
+  const hp = tB.Hips.parent, hpInv = new TH.Matrix4().copy(hp.matrixWorld).invert(), rootW = hp.getWorldQuaternion(new TH.Quaternion()); const out = {};
+  // ¿qué tan caídos están los brazos en su pose de reposo? (los ángulos de PROC son desde la horizontal)
+  const elev = (a, b) => { const d = wp(tB[b]).sub(wp(tB[a])).normalize(); return Math.asin(Math.max(-1, Math.min(1, d.y))); }, eL = elev('LeftArm', 'LeftForeArm'), eR = elev('RightArm', 'RightForeArm');
+  const fix = { LeftArm: q('z', -eL), LeftForeArm: q('z', -eL), RightArm: q('z', eR), RightForeArm: q('z', eR) };
+  for (const [name, [dur, fn]] of Object.entries(PROC)) { const n = Math.round(dur * fps), times = [], Q = {}, H = []; order.forEach(b => Q[b.name] = []);
+    for (let i = 0; i <= n; i++) { const t = dur * i / n; times.push(t); const P = fn(t, q), W = new Map(); for (const k in fix) if (P[k]) P[k] = P[k].clone().multiply(fix[k]);
+      for (const b of order) { const pw = b.parent && W.get(b.parent) || rootW; let g; const d = P[b.name];
+        if (d) g = F.clone().multiply(d).multiply(Fi).multiply(Rt[b.name]); else g = pw.clone().multiply(b.quaternion);
+        W.set(b, g); const l = pw.clone().invert().multiply(g); Q[b.name].push(l.x, l.y, l.z, l.w); }
+      const h = Pt.clone(); h.y += (P.hip || 0) * hipH; h.applyMatrix4(hpInv); H.push(h.x, h.y, h.z); }
+    const tr = order.map(b => new K3.QT(b.name + '.quaternion', times, Q[b.name])); tr.push(new K3.VT(tB.Hips.name + '.position', times, H)); out[name] = new K3.Clip(name, dur, tr); }
+  return out; };
+
+// ---------- aplastado (se queda chato y rebota al recuperar la forma) y mareado (estrellitas + tambaleo) ----------
+const LIVE = new Set(); let raf = 0;
+const loop = () => { raf = 0; const now = performance.now();
+  for (const o of LIVE) { const U = o.userData, pv = U.sqPv; if (!pv || !o.parent) { LIVE.delete(o); continue; }
+    if (U.sq) { const z = U.sq, age = (now - z.t0) / 1000; let sy;
+      if (age < z.hold) sy = .42 + .04 * Math.sin(age * 30); else { const r = age - z.hold; sy = 1 - .58 * Math.exp(-r * 7) * Math.cos(r * 22); if (r > 1.2) { sy = 1; U.sq = null; } }
+      const sx = 1 / Math.sqrt(Math.max(.35, sy)); pv.scale.set(z.s0.x * sx, z.s0.y * sy, z.s0.z * sx); }
+    if (U.dz) { const d = U.dz, k = (now - d.t0) / 1000; d.g.visible = k < d.secs; d.g.children.forEach((s, i) => { const a = k * 6 + i * 2.09; s.position.set(Math.cos(a) * .38, Math.sin(k * 9 + i) * .05, Math.sin(a) * .38); });
+      if (k >= d.secs) { d.g.parent && d.g.parent.remove(d.g); U.dz = null; } }
+    if (!U.sq && !U.dz) LIVE.delete(o); }
+  if (LIVE.size) raf = requestAnimationFrame(loop); };
+const wake = (o) => { LIVE.add(o); if (!raf) raf = requestAnimationFrame(loop); };
+const pvOf = (o) => o.children.find(c => c.isGroup) || o;
+let starT = null; const starTex = () => starT || (starT = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d'); g.translate(32, 32); g.fillStyle = '#ffd93a'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath();
+  for (let i = 0; i < 10; i++) { const r = i % 2 ? 12 : 28, a = i * Math.PI / 5 - Math.PI / 2; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill(); g.stroke(); const t = new (T().CanvasTexture)(cv); t.colorSpace = 'srgb'; return t; })());
+// A.squash(personaje, segundos chato): ¡plaf! se aplana, tiembla y al final rebota como resorte hasta su forma
+A.squash = (o, hold = .7) => { if (!o) return; const U = o.userData, pv = pvOf(o); if (!U.sqPv) { U.sqPv = pv; U.sqS0 = pv.scale.clone(); } U.sq = { t0: performance.now(), hold, s0: U.sqS0 }; wake(o); };
+// A.dizzy(personaje, segundos): estrellitas girando sobre la cabeza y tambaleo (el castigo de tiempo)
+A.dizzy = (o, secs = 2) => { if (!o) return; const TH = T(), U = o.userData; if (!U.sqPv) { U.sqPv = pvOf(o); U.sqS0 = U.sqPv.scale.clone(); }
+  if (!U.dz) { const g = new TH.Group(); for (let k = 0; k < 3; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: starTex(), transparent: true, depthWrite: false })); s.scale.setScalar(.3); g.add(s); } g.position.y = (U.h || 1.3) * 1.12; o.add(g); U.dz = { g, t0: 0, secs }; }
+  U.dz.t0 = performance.now(); U.dz.secs = secs; U.act && U.act(U.has && U.has('dizzy') ? 'dizzy' : 'fall', secs); wake(o); };
+
 A.apply = async (gl, k) => { if (!A.on || A.skip.includes(k) || !gl || !gl.animations.length) return false;
   const any = gl.animations[0], qt = any.tracks.find(t => /quaternion$/.test(t.name)), vt = any.tracks.find(t => /position$/.test(t.name)); if (!qt || !vt) return false;
-  const R = {}; for (const n of [1, 2]) { const src = await A.load(n); if (!src) continue; const want = Object.entries(A.MAP).filter(([, v]) => v[0] === n);
+  const R = {}; for (const n of [1, 2]) { const src = await A.load(n); if (!src) continue; const want = Object.entries(A.MAP).filter(([nm, v]) => v[0] === n && !(v[2] && v[2].keep && gl.animations.some(c => c.name === nm)));
     try { Object.assign(R, convert(src, BONES[n], want, gl.scene, { QT: qt.constructor, VT: vt.constructor, Clip: any.constructor }) || {}); } catch (e) { console.warn('FZ_ANIM', e); } }
+  if (R.idle) try { Object.assign(R, procs(gl.scene, { QT: qt.constructor, VT: vt.constructor, Clip: any.constructor })); } catch (e) { console.warn('FZ_ANIM proc', e); }
   if (!R.idle) return false; gl.animations = gl.animations.filter(c => !R[c.name]).concat(Object.values(R)); gl.cc0 = true; console.log('FZ_ANIM ok', k, Object.keys(R).join()); return true; };
 })();
