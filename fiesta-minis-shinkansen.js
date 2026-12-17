@@ -28,6 +28,7 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '🚄', d: 'Eres el conducto
   noDress: true,
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#8ecbff', '#d4ecff', '#fff6e6'); st.setScene(sc);
     const n = S0.pl.length, LZ = 3.4, X0 = -150, W2 = (n * LZ) / 2, ZP = -W2 - 1.6; // ZP: andén detrás de la última vía
+    st.look(V3(0, 1, -1), 16, 12); st.camP.copy(st.camT); // mientras cargan los personajes, ya se ve la meta
     F.floor(sc, 0x9bbf7a, 420); if (sc.fog) { sc.fog.near = 90; sc.fog.far = 330; } const fuji = mesh(new TH.ConeGeometry(34, 22, 28), Mt(0x6d7fa8, { flatShading: true }), -20, 9, -80); sc.add(fuji); sc.add(mesh(new TH.ConeGeometry(10.3, 6.8, 28), Mt(0xffffff), -20, 16.6, -79.7));
     // estación: andén largo con techo, columnas y bancas
     sc.add(mesh(new TH.BoxGeometry(30, .7, 2.6), Mt(0xc9c4ba), 4, .35, ZP)); sc.add(mesh(new TH.BoxGeometry(30, .04, .3), Mt(0xffd23a), 4, .72, ZP + 1.1));
