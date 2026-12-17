@@ -23,6 +23,10 @@ J.voice = (i, mood) => { const s = S(); if (!s || !ac()) return; const p = s.pl[
   else if (mood === 'aw') { syl(0, b * 1.2, b * 1.08, .13); syl(.15, b * 1.05, b * .66, .42, .075); }
   else if (mood === 'oh') syl(0, b * .9, b * 1.65, .32);
   else { syl(0, b, b * 1.3, .1); syl(.12, b * 1.25, b * 1.1, .14); } };
+// Tanuki habla con balbuceo de animalito (sílabas cortas con tono que sube y baja, no lee el texto). Devuelve una sílaba por llamada
+J.tanuki = { i: 0, syl(ch) { if (!ac()) return; const SC = [0, 2, 4, 7, 9, 12], q = /[?¿]/.test(ch) ? 1.35 : /[!¡]/.test(ch) ? 1.25 : 1, f = 260 * Math.pow(2, SC[(this.i++ * 3 + Math.floor(Math.random() * 3)) % SC.length] / 12) * q * rnd(.97, 1.04), d = rnd(.055, .085);
+  tone(f, 0, d, 'triangle', .085, f * rnd(1.05, 1.25)); tone(f * 2.01, 0, d * .8, 'sine', .03, f * 2.3); tone(f * .5, 0, d * .6, 'sine', .035); },
+  hi() { if (!ac()) return; tone(420, 0, .09, 'triangle', .09, 700); tone(700, .09, .14, 'triangle', .08, 980); tone(1400, .1, .1, 'sine', .025); } };
 // redoble mientras el dado gira (sube poco a poco); devuelve la función para pararlo
 J.drum = () => { let go = true, k = 0; const tick = () => { if (!go || !on()) return; const v = Math.min(.06, .02 + k * .0009); noise(0, .04, v, 700 + (k % 2) * 600); if (k % 4 === 0) tone(92, 0, .09, 'sine', v * 1.6, 64); k++; setTimeout(tick, 64); }; tick(); return () => { go = false; }; };
 J.pop = () => { tone(190, 0, .16, 'sine', .22, 55); noise(0, .09, .14, 2600); bell(1568, .02, .25, .05); };
