@@ -86,9 +86,9 @@ SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
     const breakBoard = (o, dir) => { o.parts.forEach((m, q) => { const w = m.getWorldPosition(new TH.Vector3()); o.g.remove(m); m.position.copy(w); m.rotation.set(0, 0, 0); sc.add(m);
         const vel = new TH.Vector3(rnd(1.5, 3.5), rnd(2, 4.5), (q % 2 ? -1 : 1) * rnd(.8, 2) + dir * 2), spin = new TH.Vector3(rnd(-8, 8), rnd(-8, 8), rnd(-8, 8)); fly.push({ m, vel, spin, life: 2.5 }); });
       const c = o.g.position.clone().setY(1.75); st.burst(c, ['#f2e2bf', '#c9a676', '#fff'], 26, { spd: 4, size: .25 }); };
-    const shoot = () => { if (st._yDone) return; const t0z = zr, from = rider.localToWorld(new TH.Vector3(.45, 2.0, -.1)); C.tone(520, 0, .05, 'triangle', .07, 180); K.noise && K.noise(0, .18, .08, 2400); // «fiu»
+    const shoot = () => { if (st._yDone) return; if (tgs.some(q => q.shot && Math.abs(q.z - zr) < 2.2)) return; /* Mario: una sola flecha por diana (compu y personas) */ const t0z = zr, from = rider.localToWorld(new TH.Vector3(.45, 2.0, -.1)); C.tone(520, 0, .05, 'triangle', .07, 180); K.noise && K.noise(0, .18, .08, 2400); // «fiu»
       str.position.z = .12; setTimeout(() => str.position.z = 0, 120); mon.userData.hitK = .4;
-      const o = tgs.find(o => !o.done && Math.abs(o.z - t0z) < 2.2); const dz = o ? t0z - o.z : 9, hw = .45 * (o ? o.s : 1); const hit = o && Math.abs(dz) < hw + .25, pf = hit && Math.abs(dz) < .2 * (o ? o.s : 1) + .06;
+      const o = tgs.find(o => !o.done && !o.shot && Math.abs(o.z - t0z) < 2.2); if (o) o.shot = true; const dz = o ? t0z - o.z : 9, hw = .45 * (o ? o.s : 1); const hit = o && Math.abs(dz) < hw + .25, pf = hit && Math.abs(dz) < .2 * (o ? o.s : 1) + .06;
       const ar = arrowMesh(); ar.position.copy(from); sc.add(ar); const end = new TH.Vector3(hit ? TX - .05 : TX + 5, hit ? 1.75 + rnd(-.08, .08) : 1.4, t0z); const len = end.x - from.x; slow = .55; camK = 1;
       let a = 0; const step = (dt) => { a += dt * 16 / len; const k = Math.min(1, a); ar.position.lerpVectors(from, end, k); ar.position.y += Math.sin(k * Math.PI) * .18; if (Math.random() < .7) st.burst(ar.position.clone(), ['#ffffff', '#ffe9a0'], 1, { spd: .1, g: 0, size: .18, life: 300 });
         if (k < 1) return true;
@@ -106,7 +106,7 @@ SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
       // puntería: dorada cuando pasa por una tabla
       const o = tgs.find(o => !o.done && Math.abs(o.z - zr) < 2.2), inW = o && Math.abs(zr - o.z) < .45 * o.s + .25; aimM.color.set(inW ? 0xffd23a : 0xffffff); aimM.opacity = inW ? .95 : .45; aimTip.material.color.set(inW ? 0xffd23a : 0xffffff); aimTip.scale.setScalar(inW ? 1.5 + Math.sin(t * 30) * .15 : 1);
       tgs.forEach(q => { if (!q.done && zr < q.z - 1.6) { q.done = true; mark(tgs.indexOf(q), '#bbb'); } q.line.material.opacity = q.done ? .25 : .8; });
-      if (isCpu && o && Math.abs(zr - o.z) < .3 && Math.random() < .5) shoot();
+      if (isCpu && o && !o.shot && Math.abs(zr - o.z) < .3 && Math.random() < .5) shoot();
       fly = fly.filter(f => { if (f.step) return f.step(dt); f.life -= dt; f.vel.y -= 9.8 * dt; f.m.position.addScaledVector(f.vel, dt); f.m.rotation.x += f.spin.x * dt; f.m.rotation.y += f.spin.y * dt; if (f.m.position.y < .05) { f.m.position.y = .05; f.vel.set(0, 0, 0); f.spin.set(0, 0, 0); } return f.life > 0; });
       sc.children.forEach(c => { if (c.userData.flag) c.rotation.x = Math.sin(t * 3 + c.position.z) * .08; });
       cam(dtR); return zr < ZEND; });
