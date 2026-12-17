@@ -1,8 +1,10 @@
+# uso: pack.py in.glb out.glb Clip1,Clip2 1|2 (paquete UAL 1 o 2)
 # Saca del paquete CC0 (Quaternius UAL) solo el esqueleto y las animaciones elegidas, sin malla. uso: pack.py in.glb out.glb
 import json,struct,sys
 d=open(sys.argv[1],'rb').read(); n=struct.unpack('<I',d[12:16])[0]; j=json.loads(d[20:20+n]); bo=20+n; bl=struct.unpack('<I',d[bo:bo+4])[0]; B=d[bo+8:bo+8+bl]
-KEEP=['A_TPose','Idle_Loop','Walk_Loop','Jog_Fwd_Loop','Jump_Start','Jump_Loop','Jump_Land','Dance_Loop','Hit_Chest','Interact','Punch_Jab']
-BONES={'DEF-hips','DEF-spine.001','DEF-spine.002','DEF-spine.003','DEF-neck','DEF-head'}|{f'DEF-{b}.{s}' for b in ['shoulder','upper_arm','forearm','hand','thigh','shin','foot','toe'] for s in 'LR'}
+KEEP=sys.argv[3].split(',')
+BONES=({'DEF-hips','DEF-spine.001','DEF-spine.002','DEF-spine.003','DEF-neck','DEF-head'}|{f'DEF-{b}.{s}' for b in ['shoulder','upper_arm','forearm','hand','thigh','shin','foot','toe'] for s in 'LR'}) if sys.argv[4]=='1' else ({'pelvis','spine_01','spine_02','spine_03','neck_01','Head'}|{f'{b}_{s}' for b in ['clavicle','upperarm','lowerarm','hand','thigh','calf','foot','ball'] for s in 'lr'})
+HIP='DEF-hips' if sys.argv[4]=='1' else 'pelvis'
 nodes=j['nodes']; out=bytearray(); bvs=[]; accs=[]
 def acc(i):
   a=j['accessors'][i]; bv=j['bufferViews'][a['bufferView']]; comp={'SCALAR':1,'VEC3':3,'VEC4':4}[a['type']]; assert a['componentType']==5126
@@ -16,7 +18,7 @@ for a in j['animations']:
   for c in a['channels']:
     if nodes[c['target']['node']].get('name') not in BONES: continue
     if c['target']['path']=='scale': continue
-    if c['target']['path']=='translation' and nodes[c['target']['node']]['name']!='DEF-hips': continue
+    if c['target']['path']=='translation' and nodes[c['target']['node']]['name']!=HIP: continue
     s=a['samplers'][c['sampler']]; sm.append({'input':acc(s['input']),'output':acc(s['output']),'interpolation':s.get('interpolation','LINEAR')}); ch.append({'sampler':len(sm)-1,'target':c['target']})
   anims.append({'name':a['name'],'channels':ch,'samplers':sm})
 nn=[{k:v for k,v in x.items() if k not in ('mesh','skin')} for x in nodes]
