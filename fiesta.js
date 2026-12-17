@@ -773,7 +773,7 @@ const useItem = async (i) => {
 };
 // minijuego aparte (duelo o premio) con su presentación
 // Mario (2026-12-16): los minijuegos iban muy acelerados; todo lo que se mueve en ellos va a este ritmo
-const PACE = .8; let FACE = null; const minOn = (on, M) => { G.FZ_CURM = on ? M : null; if (on) loadEnd(); S.st.pace = on ? PACE : 1; S.st.post = on && G.FZ_GUARD && !(M && M.noFit) ? G.FZ_GUARD(S.st, S.pl) : null; FACE = on && !(M && M.noFace) ? { cam: S.st.cam } : null; const o = $('#fzov'); if (o) o.classList.toggle('fz-mini-on', !!on); };
+const PACE = .8; let FACE = null; const minOn = (on, M) => { G.FZ_CURM = on ? M : null; if (on) loadEnd(); S.st.pace = on ? PACE : 1; S.st.post = on && G.FZ_GUARD && !(M && M.noFit) && !Object.values(G.FZ_SOLO || {}).includes(M) ? G.FZ_GUARD(S.st, S.pl) : null; /* premios de un jugador: su cámara de puntería se respeta */ FACE = on && !(M && M.noFace) ? { cam: S.st.cam } : null; const o = $('#fzov'); if (o) o.classList.toggle('fz-mini-on', !!on); };
 // Final de minijuego (pedido de Mario): cámara lenta con «¡Terminó!», luego la cámara va al ganador, festeja y le llueven sus monedas
 // voz original (generada con IA para Kotodama, no copiada de ningún juego) que grita «¡Terminó!» junto con el letrero
 let endBuf = null, endLoad = null; const loadEnd = () => { const a = ac(); if (!a || endBuf || endLoad) return endLoad; endLoad = fetch('snd/termino.mp3').then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => a.decodeAudioData(b, ok, no))).then(b => { endBuf = b; }).catch(() => { endLoad = null; }); return endLoad; };
