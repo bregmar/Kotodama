@@ -11,6 +11,32 @@ const act = (o, n, s) => o && o.userData && o.userData.act && o.userData.act(n, 
 const cv = (w, h, f) => X().canvasTex(w, h, f);
 const bone = (o, re) => { let b = null; o.traverse(n => { if (!b && n.isBone && re.test(n.name)) b = n; }); return b; };
 
+// ---------- escenario premium (2026-12-17, «escenarios deslumbrantes»): amanecer del Año Nuevo (hatsuhinode) ----------
+// cielo de amanecer con el Fuji, pagoda, ciruelos en flor, cometas edo-dako en el cielo y pétalos con escarcha brillando
+const S3on = () => !!(G.FZ_SCN3 && G.FZ_SCN3.on());
+const kite = (st, sc, txt, bg, at) => { const TH = T(), S3 = G.FZ_SCN3, t = S3.tex(S3.cv(160, 200, (c, w, h) => { c.fillStyle = '#f6efe0'; c.fillRect(0, 0, w, h); c.strokeStyle = '#2a1a12'; c.lineWidth = 6; c.strokeRect(3, 3, w - 6, h - 6);
+    const g = c.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, 90); g.addColorStop(0, bg); g.addColorStop(1, '#5a0e0e'); c.fillStyle = g; c.beginPath(); c.arc(w / 2, h * .52, 62, 0, 7); c.fill();
+    c.fillStyle = '#ffffff'; c.font = '900 84px "Hiragino Mincho ProN","Yu Mincho",serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, w / 2, h * .53); c.fillStyle = '#e8b830'; c.fillRect(10, 10, w - 20, 10); c.fillRect(10, h - 20, w - 20, 10); }));
+  const g = new TH.Group(), k = new TH.Mesh(new TH.PlaneGeometry(3.2, 4), new TH.MeshStandardMaterial({ map: t, side: TH.DoubleSide, roughness: .8 })); g.add(k);
+  const tails = []; [-1, 1].forEach(s => { const tl = new TH.Mesh(new TH.PlaneGeometry(.22, 5, 1, 10), new TH.MeshStandardMaterial({ color: s < 0 ? 0xd8261c : 0xf2c23a, side: TH.DoubleSide })); tl.position.set(s * 1.1, -4.4, 0); g.add(tl); tails.push(tl); });
+  const P = new Float32Array([0, 0, 0, at[0] * .6 + 6, -at[1], -at[2] * .5]); const ln = new TH.Line(new TH.BufferGeometry(), new TH.LineBasicMaterial({ color: 0x3a2a2a, transparent: true, opacity: .45 })); ln.geometry.setAttribute('position', new TH.Float32BufferAttribute(P, 3)); g.add(ln);
+  g.position.set(...at); sc.add(g); const ph = Math.random() * 6; S3.tick(st, sc, (tt) => { g.rotation.z = Math.sin(tt * .9 + ph) * .12; g.rotation.y = Math.sin(tt * .6 + ph) * .2; g.position.y = at[1] + Math.sin(tt * .7 + ph) * .8; tails.forEach((tl, i) => tl.rotation.z = Math.sin(tt * 2.4 + i) * .15); }); return g; };
+const haneDeco = (st, sc) => { const TH = T(), S3 = G.FZ_SCN3, FX2 = G.FZ_FX2, low = S3.low();
+  S3.light(sc, { sky: '#ffe6dc', ground: '#8a7060', hemi: 1.1, sunC: '#ffd6aa', sun: 2.3, fog: ['#f2cdb8', 60, 240] });
+  S3.sky(st, sc, { top: '#3768bc', mid: '#a9c2e6', hor: '#ffc29a', low: '#f2cdb8', sun: [-.42, .05, -1], sunC: '#ffaa60', sunS: 2, halo: 1.5, clouds: .55, cloud: '#fff2e4', cloudS: '#d898a8' });
+  S3.ranges(sc, { haze: '#f2c8b4', sunA: -1.98, layers: [{ r: 260, h: 34, col: '#7f84b8', rim: '#e8a8a8', fuji: [-1.28, 96, .4], snow: .55, snowC: '#fff4f0', seed: 3.3, mist: .55 }, { r: 190, h: 26, col: '#6a6c9a', rim: '#d89090', seed: 6.1, mist: .5 }, { r: 130, h: 14, col: '#4f5a72', rim: '#a07878', seed: 9.2, mist: .45 }] });
+  S3.mist(sc, { r: 120, h: 16, col: '#ffe2d0', a: .55 }); S3.puffs(st, sc, { pal: S3.PAL.gold, n: 8, r: [190, 260], y: [35, 75], a0: -Math.PI * .95, a1: -Math.PI * .05 });
+  S3.hideFloors(sc); S3.ground(sc, { kind: 'gravel', col: '#e2e2e6', haze: '#d8b8a8', fade0: 24, fade1: 120 });
+  const pg = FX2.pagoda(5, { s: 2.3 }); pg.position.set(-15, 0, -26); pg.scale.setScalar(1.6); sc.add(pg);
+  const sk = (x, z) => Math.abs(x) < 9 && z > -16 || Math.hypot(x + 15, z + 26) < 5;
+  S3.grove(sc, () => FX2.sakura([0xffffff, 0xffe8ee, 0xffb8cc, 0xfff4f6]), S3.ring(low ? 10 : 16, 12, 34, { a0: -Math.PI, a1: 0, skip: sk, gap: 3.4, s: [1, 1.4] }), { variants: 3, cast: true });
+  S3.grove(sc, () => FX2.sakura([0xe8457a, 0xff6a9a, 0xd8306a, 0xff8ab0]), S3.ring(low ? 4 : 7, 12, 30, { a0: -Math.PI, a1: 0, skip: sk, gap: 3.4, s: [1, 1.3] }), { variants: 2, cast: true });
+  S3.grove(sc, () => FX2.pine(0x2c5e34), S3.ring(low ? 5 : 8, 16, 36, { a0: -Math.PI, a1: 0, skip: sk, gap: 4, s: [1.1, 1.5] }), { variants: 2 });
+  kite(st, sc, '寿', '#d8261c', [-16, 20, -44]); kite(st, sc, '福', '#1d4fa0', [14, 25, -56]); kite(st, sc, '龍', '#2a7a3a', [34, 17, -70]);
+  S3.rays(st, sc, { n: 5, dir: [.42, -.45, .78], pts: [[-14, 12, -20], [-7, 13, -22], [0, 12, -24], [-18, 11, -14], [6, 12, -22]], len: [22, 30], w: [1.6, 3], col: '#ffd0a0', a: .12 });
+  S3.motes(st, sc, { kind: 'petal', n: low ? 70 : 120, box: [0, 4, -3, 26, 8, 16], cols: ['#ffffff', '#ffe0ea', '#ffc2d4'], size: .24, fall: .45, wind: .4, sway: .5 });
+  S3.motes(st, sc, { kind: 'glow', n: 50, box: [0, 2.5, -2, 18, 4, 10], cols: ['#fff2d8', '#ffffff'], size: .07, fall: .1, sway: .4, a: .9 }); };
+
 // ---------- escenario: patio del santuario en Año Nuevo ----------
 const kadomatsu = () => { const TH = T(), g = new TH.Group(); [[0, 0, 1.9], [-.2, .15, 1.5], [.2, .15, 1.3]].forEach(([x, z, h]) => { const b = mesh(new TH.CylinderGeometry(.13, .13, h, 10), Mt(0x5aa64a, { roughness: .4 }), x, h / 2 + .3, z); g.add(b); const cut = mesh(new TH.CircleGeometry(.13, 10), Mt(0xd9e8b0), x, h + .3, z); cut.rotation.x = -PI / 2 + .6; g.add(cut); });
   g.add(mesh(new TH.CylinderGeometry(.55, .5, .6, 14), Mt(0xc9a86a, { roughness: .9 }), 0, .3, .05)); [.1, .45].forEach(y => { const r = mesh(new TH.TorusGeometry(.53, .04, 6, 20), Mt(0x6b4a2a), 0, y, .05); r.rotation.x = PI / 2; g.add(r); });
@@ -29,6 +55,7 @@ const scene = (st, sc) => { const TH = T(), FX2 = G.FZ_FX2, PT = G.FZ_PARTS;
   for (let k = -2; k <= 2; k++) { const sd = mesh(new TH.BoxGeometry(.18, .45, .01), Mt(0xffffff), k * .7, 3.05, -7.25); sd.rotation.z = .2 * (k % 2 ? 1 : -1); sc.add(sd); }
   [-1, 1].forEach(sd => { const k = kadomatsu(); k.position.set(sd * 2.2, 0, -7.2); sc.add(k); });
   // ciruelos (ume) en flor, típicos de Año Nuevo
+  if (S3on()) haneDeco(st, sc);
   if (FX2) [[-8, -9], [8, -9.5], [-11, -4], [11, -3.5]].forEach(([x, z]) => { const t = FX2.sakura([0xffffff, 0xffe0ea, 0xff9ab8, 0xfff2f6]); t.scale.setScalar(1.25); t.position.set(x, 0, z); sc.add(t); });
   // tapete rojo (mōsen) donde se juega
   const rug = mesh(new TH.BoxGeometry(9.5, .03, 2.6), Mt(0xc8202a, { roughness: .95 }), 0, .015, 0); sc.add(rug); [-1, 1].forEach(s => sc.add(mesh(new TH.BoxGeometry(9.5, .035, .08), Mt(0xf2b632, { metalness: .4, roughness: .4 }), 0, .02, s * 1.26)));
@@ -76,7 +103,7 @@ const paint = async (st, mon, n, faceRot) => { const TH = T(), C = X(), r0 = mon
   (hb || mon).attach(dec); await sleep(350); await st.tween(260, (e) => { mon.rotation.y = faceRot * e; }); };
 
 // ---------- el duelo (misma mecánica) ----------
-DUEL.hane = { n: 'Hanetsuki', e: '🏸', d: 'El volante va y viene. Toca cuando llegue cerca de ti para devolverlo; cada vez va más rápido. Si fallas, ¡te pintan la cara con tinta! Gana quien haga 3 puntos.', how: () => '👆 Toca cuando llegue',
+DUEL.hane = { n: 'Hanetsuki', e: '🏸', get noDress() { return S3on(); }, d: 'El volante va y viene. Toca cuando llegue cerca de ti para devolverlo; cada vez va más rápido. Si fallas, ¡te pintan la cara con tinta! Gana quien haga 3 puntos.', how: () => '👆 Toca cuando llegue',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#8fc8ff', '#e2f1ff', '#fff3dc'); st.setScene(sc); F.floor(sc, 0xcfc6b4, 80); scene(st, sc);
     const D = 3, P = []; for (let i = 0; i < 2; i++) { const mon = await C.makeMon(S0.pl[i].c, 1.35); const x = i ? D : -D, ry = i ? -PI / 2 + .55 : PI / 2 - .55; mon.position.set(x, 0, 0); mon.rotation.y = ry; sc.add(mon);
       const pad = hagoita(col(i)); sc.add(pad); const hand = bone(mon, i ? /^lefthand$/i : /^righthand$/i); P.push({ mon, x, ry, pts: 0, ink: 0, cpu: G.FZ_CPU(S0.pl[i]), pad, hand, sw: 0 }); }

@@ -13,15 +13,71 @@ const pop = (st, sc, at, txt, color = '#fff') => { const C = X(), TH = T(), key 
   const s = new TH.Sprite(new TH.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); s.scale.set(3.6, .75, 1); s.position.copy(at); sc.add(s); const y0 = at.y;
   st.tween(900, (k) => { s.position.y = y0 + k * 1.2; s.material.opacity = 1 - Math.max(0, k - .5) * 2; }).then(() => { sc.remove(s); s.material.dispose(); }); };
 
+// ===================== Escenarios premium (2026-12-17, «escenarios deslumbrantes») =====================
+const S3on = () => !!(G.FZ_SCN3 && G.FZ_SCN3.on());
+// bambú alto con nudos y ramilletes de hojas (una malla por variante, con viento)
+const bamboo = () => { const TH = T(), FX2 = G.FZ_FX2, FX = G.FZ_FX, B = FX2.B(), h = rnd(9, 13), n = 8, lean = [rnd(-.35, .35), rnd(-.35, .35)], c0 = [0x6fae3a, 0x5f9e34, 0x82bb48][ri(3)]; let p = [0, 0, 0];
+  for (let k = 1; k <= n; k++) { const u = k / n, q = [lean[0] * u * u * h * .12, u * h, lean[1] * u * u * h * .12]; B.seg(p, q, .15 - u * .05, 0, FX2.shade(c0, (k % 2) * .02), 'cyl6'); B.add('cyl6', q[0], q[1], q[2], .3 - u * .1, .07, .3 - u * .1, FX2.shade(c0, -.12)); p = q;
+    if (u > .45) for (let j = 0; j < 2; j++) { const a = rnd(0, 6.28), L = rnd(.8, 1.6), e = [q[0] + Math.cos(a) * L, q[1] + rnd(-.2, .5), q[2] + Math.sin(a) * L]; B.seg(q, e, .025, 0, 0x5a8a30, 'cyl6');
+      for (let f = 0; f < 4; f++) B.add('ico', e[0] + rnd(-.45, .45), e[1] + rnd(-.3, .2), e[2] + rnd(-.45, .45), rnd(1.1, 1.6), .16, rnd(.35, .5), [0x3f8a2a, 0x4f9a32, 0x6ab03a, 0x35782a][f], rnd(0, 6), rnd(-.4, .4)); } }
+  const g = new TH.Group(); g.add(B.mesh({ ao: true, ao0: .6, noise: .06, mat: FX ? FX.vmat('bamboo3', { flatShading: true, roughness: .7 }, .05) : null })); return g; };
+const ajisai = () => { const TH = T(), FX2 = G.FZ_FX2, FX = G.FZ_FX, B = FX2.B(), fc = [[0x5a78e0, 0x7a92f0], [0x9a64d8, 0xb88ae8], [0x4aa0e8, 0x8ac8f8], [0xd878c0, 0xf0a8d8]][ri(4)];
+  for (let k = 0; k < 6; k++) { const a = k * 1.1, r = k ? .5 : 0; B.add('ico1', Math.cos(a) * r, .4, Math.sin(a) * r, rnd(.9, 1.1), rnd(.6, .8), rnd(.9, 1.1), FX2.shade(0x2f6a2a, rnd(-.04, .04)), rnd(0, 6)); }
+  for (let k = 0; k < 7; k++) { const a = k * .9 + .3, r = k ? rnd(.35, .6) : 0; B.add('ico1', Math.cos(a) * r, .8 + rnd(0, .2), Math.sin(a) * r, .48, .42, .48, fc[k % 2], rnd(0, 6)); for (let j = 0; j < 3; j++) B.add('ico', Math.cos(a) * r + rnd(-.2, .2), .98 + rnd(0, .12), Math.sin(a) * r + rnd(-.2, .2), .12, .08, .12, 0xffffff); }
+  const g = new TH.Group(); g.add(B.mesh({ ao: true, ao0: .7, mat: FX ? FX.vmat('ajisai3', { flatShading: true, roughness: .8 }, .02) : null })); return g; };
+// valle de verano con cascada que alimenta las cañas, bosque de bambú, sombrillas rojas y montañas verdes
+const somenDeco = (st, sc, n, W, top) => { const TH = T(), S3 = G.FZ_SCN3, FX2 = G.FZ_FX2, low = S3.low(), half = n * W / 2 + 1.2;
+  S3.light(sc, { sky: '#e6f6ff', ground: '#5a7a3a', hemi: 1.15, sunC: '#fff2d6', sun: 2.5, fog: ['#cfeaf2', 70, 260] });
+  S3.sky(st, sc, { top: '#1f6fd0', mid: '#7cc4f2', hor: '#e8f8ff', low: '#cfeaf2', sun: [.5, .55, -1], sunC: '#fff6dc', clouds: .55, cloudK: .9 });
+  S3.ranges(sc, { haze: '#cfe6ee', sunA: -1, layers: [{ r: 250, h: 70, col: '#6f9ab8', rim: '#9fc0d8', seed: 2.4, mist: .6 }, { r: 180, h: 46, col: '#3f7a5a', rim: '#6aa070', seed: 5.5, mist: .55 }, { r: 120, h: 30, col: '#2f6a3a', rim: '#5a9a48', seed: 7.7, mist: .45 }] });
+  S3.mist(sc, { r: 110, h: 16, col: '#f2fbff', a: .55 }); S3.puffs(st, sc, { pal: S3.PAL.day, n: 8, r: [170, 240], y: [55, 110], s: [80, 140], a0: -Math.PI * .9, a1: -Math.PI * .1 });
+  S3.hideFloors(sc, 100); S3.ground(sc, { kind: 'grass', col: '#3a6a2c', haze: '#9cc0a8', fade0: 30, fade1: 150 });
+  // arroyo que baja de la cascada por la izquierda, con piedras en la orilla
+  const path = []; for (let k = 0; k <= 30; k++) { const u = k / 30; path.push([-half * .5 - 1 - u * (half * .5 + 1.5) - Math.sin(u * 3.2) * 2.2, top.z - 1.6 + u * (8 - top.z + 1.6)]); }
+  const SP = [], SU = []; let acc = 0; path.forEach(([x, z], k) => { const nx = path[Math.min(k + 1, path.length - 1)], pv = path[Math.max(k - 1, 0)], dx = nx[0] - pv[0], dz = nx[1] - pv[1], L = Math.hypot(dx, dz) || 1, w = 1.1 + Math.sin(k * .7) * .25; if (k) acc += Math.hypot(x - path[k - 1][0], z - path[k - 1][1]);
+    SP.push(x - dz / L * w, .035, z + dx / L * w, x + dz / L * w, .035, z - dx / L * w); SU.push(0, acc / 3, 1, acc / 3); });
+  const SI = []; for (let k = 0; k < path.length - 1; k++) { const a = k * 2; SI.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+  const sg = new TH.BufferGeometry(); sg.setAttribute('position', new TH.Float32BufferAttribute(SP, 3)); sg.setAttribute('uv', new TH.Float32BufferAttribute(SU, 2)); sg.setIndex(SI);
+  const SU2 = { uT: { value: 0 } }, stream = new TH.Mesh(sg, new TH.ShaderMaterial({ uniforms: SU2, transparent: true, depthWrite: false, side: TH.DoubleSide, vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `uniform float uT; varying vec2 vU; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+      void main(){ float e = abs(vU.x - .5) * 2.; float s = n(vec2(vU.x * 7., vU.y * 4. - uT * 1.4)) * .55 + n(vec2(vU.x * 16., vU.y * 9. - uT * 2.2)) * .45; vec3 deep = vec3(.12, .42, .5), sh = vec3(.45, .8, .85); vec3 c = mix(deep, sh, e * .8 + s * .3); c += vec3(1.) * smoothstep(.72, .9, s) * .7 + vec3(1.) * smoothstep(.75, 1., e) * .35; gl_FragColor = vec4(c, .9 * smoothstep(1., .85, e) + .1);` + '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }));
+  sc.add(stream); S3.tick(st, sc, (t) => { SU2.uT.value = t; });
+  const PB = FX2.B(); path.forEach(([x, z], k) => { if (k % 1) return; [-1, 1].forEach(sd => { const nx = path[Math.min(k + 1, path.length - 1)], dz = nx[1] - z, dx = nx[0] - x, L = Math.hypot(dx, dz) || 1; for (let j = 0; j < 2; j++) PB.add('ico1', x - sd * dz / L * (1.3 + j * .35) + rnd(-.2, .2), .05, z + sd * dx / L * (1.3 + j * .35) + rnd(-.3, .3), rnd(.3, .6), rnd(.2, .35), rnd(.3, .55), [0x8a8a80, 0x7a7c74, 0x9a9688][ri(3)], rnd(0, 6)); }); });
+  sc.add(PB.mesh({ noise: .08 }));
+  // acantilado con musgo y cascada al final de las cañas
+  const B = FX2.B(), zt = top.z - 2.5, CH = top.y + 5, CW = half * 2 + 26;
+  B.add('box', 0, CH / 2 - .5, zt - 3.2, CW, CH + 1, 6, 0x5e6258); B.add('sph', 0, CH, zt - 3.4, CW + 4, 3.2, 8.5, 0x3f7a2a);
+  for (let k = 0; k < 46; k++) { const x = rnd(-CW / 2, CW / 2), y = rnd(-.5, CH - .5), s = rnd(1.6, 3.4); if (Math.abs(x) < half * .55 + 1 && y > 1) continue; B.add('ico1', x, y, zt - .7 + rnd(-.4, .3), s * 1.3, s, s * .8, [0x6f7066, 0x5e6258, 0x7a7a6e, 0x666a5e][k % 4], rnd(0, 6), rnd(0, 1)); if (k % 3 === 0) B.add('sph', x, y + s * .45, zt - .7, s * 1.1, s * .3, s * .7, [0x4f8a30, 0x3f7a2a][k % 2]); }
+  for (let k = 0; k < 10; k++) B.add('ico1', rnd(-half * .7, half * .7), .1, zt + rnd(0, 1.6), rnd(1, 2), rnd(.5, .9), rnd(.8, 1.4), 0x6a6c62, rnd(0, 6));
+  sc.add(B.mesh({ noise: .08 }));
+  const U = { uT: { value: 0 } }, fall = new TH.Mesh(new TH.PlaneGeometry(Math.max(4, half * 1.1), CH, 1, 1), new TH.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false,
+    vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `uniform float uT; varying vec2 vU; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+      void main(){ float s = n(vec2(vU.x * 26., vU.y * 3. + uT * 2.6)) * .6 + n(vec2(vU.x * 60., vU.y * 7. + uT * 4.)) * .4; vec3 c = mix(vec3(.45, .75, .9), vec3(1.), smoothstep(.35, .8, s)); float a = smoothstep(0., .12, vU.x) * smoothstep(1., .88, vU.x) * (.75 + .25 * s); c *= 1.15; gl_FragColor = vec4(c, a);` + '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }));
+  fall.position.set(0, CH / 2, zt - .15); sc.add(fall); S3.tick(st, sc, (t) => { U.uT.value = t; });
+  S3.motes(st, sc, { kind: 'glow', n: 60, box: [0, 1.4, zt + 1, half * 2.2, 3, 3], cols: ['#ffffff', '#d8f4ff'], size: .3, fall: -.4, sway: .5, a: .55 });
+  // bambú a los lados (muchos, una llamada por variante) e hortensias
+  const skip = (x, z) => (Math.abs(x) < half + 1.5 && z > zt - 3) || path.some(([px, pz]) => Math.hypot(px - x, pz - z) < 2.2) || (z > 5 && Math.abs(x) < half + 4);
+  S3.grove(sc, bamboo, S3.ring(low ? 50 : 90, 4, 40, { skip, gap: 1.2, s: [.9, 1.2], cz: -8 }), { variants: 4, cast: true });
+  const hy = []; for (let k = 0; k < (low ? 8 : 14); k++) { const sd = k % 2 ? 1 : -1; hy.push([sd * rnd(half + .4, half + 3), rnd(top.z * .8, 4), rnd(.8, 1.2)]); } S3.grove(sc, ajisai, hy, { variants: 2 });
+  // sombrillas rojas (nodate-gasa) y bancas con tela roja para comer los fideos
+  const NB = FX2.B(); [-1, 1].forEach(sd => { const x = sd * (half + 2.6), z = 1.5; NB.add('box', x, .45, z, 1.1, .1, 2.6, 0xc8202a).add('box', x, .22, z - 1.1, .9, .45, .1, 0x4a2e1a).add('box', x, .22, z + 1.1, .9, .45, .1, 0x4a2e1a).add('box', x, .5, z, 1.15, .03, 2.65, 0xe03a3a);
+    NB.seg([x - sd * .4, 0, z], [x - sd * .4, 3.2, z], .05, 0, 0x6a4a2a, 'cyl6'); NB.add('cone', x - sd * .4, 3.2, z, 3.4, .7, 3.4, 0xd8261c); for (let k = 0; k < 12; k++) { const a = k / 12 * 6.28; NB.seg([x - sd * .4, 3.5, z], [x - sd * .4 + Math.cos(a) * 1.65, 2.88, z + Math.sin(a) * 1.65], .012, 0, 0xf0d8c0, 'cyl6'); } });
+  sc.add(NB.mesh({ noise: .04 }));
+  // rayos de sol entre el bambú, chispas de agua y libélulas de luz
+  S3.rays(st, sc, { n: 6, dir: [-.25, -1, .35], pts: [[-half - 3, 15, -8], [half + 3, 15, -12], [-half - 5, 15, -18], [half + 5, 16, -4], [-half - 2, 14, 0], [half + 2, 15, -20]], len: [18, 26], w: [1.2, 2.6], col: '#fff4c8', a: .14 });
+  S3.motes(st, sc, { kind: 'glow', n: 50, box: [0, 2.5, -6, half * 2 + 8, 4, 20], cols: ['#fff6c8', '#d8ffd0'], size: .09, fall: 0, sway: .6, a: .8 }); };
+
 // ===================== Nagashi Sōmen: atrapa los fideos que bajan por el bambú =====================
-MINI.somen = { n: 'Nagashi Sōmen', e: '🥢', d: 'Por tu caña de bambú bajan fideos con agua fresca. Toca justo cuando pasen por el aro para atraparlos con los palillos: justo a tiempo vale 2. ¡Pero si baja un chile 🌶️ o wasabi 🟢, no lo toques! El fideo rosa dorado vale 3.', how: () => '👆 Toca cuando el fideo pase por el aro',
+MINI.somen = { n: 'Nagashi Sōmen', e: '🥢', get noDress() { return S3on(); }, d: 'Por tu caña de bambú bajan fideos con agua fresca. Toca justo cuando pasen por el aro para atraparlos con los palillos: justo a tiempo vale 2. ¡Pero si baja un chile 🌶️ o wasabi 🟢, no lo toques! El fideo rosa dorado vale 3.', how: () => '👆 Toca cuando el fideo pase por el aro',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#7fd3ff', '#d4f1ff', '#f2ffe8'); st.setScene(sc); const n = S0.pl.length, W = 2.4;
     F.floor(sc, 0x8fd16a, 200);
     // bosque de bambú y una casa de té atrás
-    for (let k = 0; k < 70; k++) { const side = k % 2 ? 1 : -1, x = side * rnd(n * W / 2 + 2.5, 26), z = rnd(-60, 8), h = rnd(6, 11); const b = mesh(new TH.CylinderGeometry(.12, .14, h, 7), M(k % 3 ? 0x6fbf3a : 0x86cf4a), x, h / 2, z); sc.add(b); for (let j = 0; j < 3; j++) { const lf = mesh(new TH.IcosahedronGeometry(rnd(.6, 1), 0), M(0x4fa63a, { flatShading: true }), x + rnd(-.6, .6), h - j * 1.3, z + rnd(-.6, .6)); lf.scale.y = .45; sc.add(lf); } }
-    const house = G.FZ_PARTS.hall(9, 4, 0x8a5a32, 0x3a3a44); house.position.set(0, 0, -44); sc.add(house);
+    if (!S3on()) for (let k = 0; k < 70; k++) { const side = k % 2 ? 1 : -1, x = side * rnd(n * W / 2 + 2.5, 26), z = rnd(-60, 8), h = rnd(6, 11); const b = mesh(new TH.CylinderGeometry(.12, .14, h, 7), M(k % 3 ? 0x6fbf3a : 0x86cf4a), x, h / 2, z); sc.add(b); for (let j = 0; j < 3; j++) { const lf = mesh(new TH.IcosahedronGeometry(rnd(.6, 1), 0), M(0x4fa63a, { flatShading: true }), x + rnd(-.6, .6), h - j * 1.3, z + rnd(-.6, .6)); lf.scale.y = .45; sc.add(lf); } }
+    if (!S3on()) { const house = G.FZ_PARTS.hall(9, 4, 0x8a5a32, 0x3a3a44); house.position.set(0, 0, -44); sc.add(house); }
     // carriles: caña de bambú partida a la mitad, en pendiente, con agua que corre
     const L = 30, Y0 = 7.5, Y1 = 1.25, ZC = -1.2, ang = Math.atan2(Y0 - Y1, L); const waterT = C.canvasTex(64, 256, (g, w, h) => { g.fillStyle = '#9fe4ff'; g.fillRect(0, 0, w, h); for (let k = 0; k < 40; k++) { g.fillStyle = `rgba(255,255,255,${rnd(.3, .8)})`; g.fillRect(rnd(0, w), rnd(0, h), rnd(2, 6), rnd(10, 40)); } }); waterT.wrapS = waterT.wrapT = TH.RepeatWrapping; waterT.repeat.set(1, 6);
+    if (S3on()) somenDeco(st, sc, n, W, { y: Y0, z: ZC - L });
     const lane = (i) => F.laneX(i, n, W), Ls = Math.hypot(L, Y0 - Y1); const posAt = (i, u) => { const y = Y1 + (1 - u) * (Y0 - Y1); return new TH.Vector3(lane(i), y + .18, ZC - (1 - u) * L); };
     const P = [];
     for (let i = 0; i < n; i++) { const g = new TH.Group(); g.position.set(lane(i), (Y0 + Y1) / 2, ZC - L / 2); g.rotation.x = ang; sc.add(g);
@@ -36,7 +92,7 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '🥢', d: 'Por tu caña de bambú bajan 
       const chop = new TH.Group(); [-.05, .05].forEach(x => { const c = mesh(new TH.CylinderGeometry(.02, .03, 1.1, 6), M(0xc8a060), x, 0, 0); c.rotation.x = Math.PI / 2; chop.add(c); }); chop.position.copy(rp).add(new TH.Vector3(.55, .5, .6)); sc.add(chop);
       const mon = await C.makeMon(S0.pl[i].c, 1.25); mon.position.set(lane(i), 0, ZC + 2.1); mon.rotation.y = Math.PI; sc.add(mon);
       P.push({ mon, ring, chop, bowl, sc: 0, lock: 0, cpu: G.FZ_CPU(S0.pl[i]), plan: [] }); }
-    const tg = F.tags(st, P.map(p => p.mon)); const view = () => { const cf = F.camFor(st, n, W, 5); st.look(new TH.Vector3(0, 1.2, -3.2), cf.d + 1.5, cf.h + 6); }; view();
+    const tg = F.tags(st, P.map(p => p.mon)); const view = () => { const cf = F.camFor(st, n, W, 5); if (S3on()) st.look(new TH.Vector3(0, 2.4, -4.6), cf.d + 3, cf.h + 3.2); else st.look(new TH.Vector3(0, 1.2, -3.2), cf.d + 1.5, cf.h + 6); }; view();
     // la misma secuencia para todos (justo)
     const D = 40, items = []; let t = 1.2; while (t < D - 3) { const r = Math.random(), type = r < .14 ? 'chile' : r < .24 ? 'wasabi' : r < .3 ? 'oro' : 'men'; const travel = 2.7 - (t / D) * 1.1; items.push({ t0: t, arr: t + travel, type }); t += rnd(.75, 1.35) - (t / D) * .3; }
     const LANES = P.map(() => items.map(it => ({ ...it, obj: null, done: false })));
@@ -65,16 +121,47 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '🥢', d: 'Por tu caña de bambú bajan 
     off(); ck.rm(); tg.rm(); await sleep(500); S0.lastScores = P.map(p => p.sc); const order = F.rankBy(n, i => P[i].sc); const w = P[order[0]]; act(w.mon, 'jump', 2); st.confetti(w.mon.position.clone().setY(2.5), 60); C.sfx.fan(); await sleep(1400); return order; } };
 
 // ===================== Yukigassen: guerra de bolas de nieve =====================
-MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', d: 'Guerra de bolas de nieve en la aldea nevada. Tu mira cambia sola de un rival a otro: lanza ❄️ cuando apunte a quien quieras. Si te lanzan a ti verás ⚠️: ¡agáchate 🛡️ detrás de tu muro! Cada golpe vale un punto.', how: () => '🛡️ agáchate · ❄️ lanza',
+// Yukigassen: aldea de Shirakawa-gō en la hora azul, con ventanas encendidas, cedros nevados y montañas blancas
+const gassho2 = () => { const TH = T(), FX2 = G.FZ_FX2, B = FX2.B(), Wn = FX2.B(), wins = [], th = 0x8a6a40, wood = 0x4a3020, pl = 0xf2ece0, A = 1.05, E = 2.3, Y0 = 2.3, RH = E * Math.tan(A);
+  B.add('box', 0, .15, 0, 4.6, .3, 3.6, 0x8a8a90).add('box', 0, 1.25, 0, 4.2, 2, 3.2, wood);
+  for (let k = 0; k < 3; k++) { B.add('box', -1.3 + k * 1.3, 1.25, 1.62, 1.05, 1.6, .05, pl); Wn.add('box', -1.3 + k * 1.3, 1.35, 1.66, .7, .55, .04, 0xffc870); wins.push([-1.3 + k * 1.3, 1.35, 1.8]); }
+  [-1, 1].forEach(sd => { const L = E / Math.cos(A); B.add('box', 0, Y0 + RH / 2, sd * E / 2, 5.4, .6, L + .5, th, 0, sd * A); const nx = Math.cos(A), ny = Math.sin(A); B.add('box', 0, Y0 + RH / 2 + ny * .0 + .36 * Math.cos(A), sd * (E / 2 + .36 * Math.sin(A)), 5.55, .26, L + .55, 0xf8faff, 0, sd * A); });
+  B.add('box', 0, Y0 + RH + .15, 0, 5.6, .3, .5, 0xf8faff);
+  [-1, 1].forEach(sx => { for (let r = 0; r < 4; r++) { const y = Y0 + .4 + r * RH / 4.2, w = (E * 2 - .2) * (1 - (r + .5) / 4.4); B.add('box', sx * 2.12, y, 0, .08, RH / 4.4, w, r % 2 ? pl : wood); if (r < 3) { Wn.add('box', sx * 2.17, y, 0, .04, .32, Math.min(.9, w * .4), 0xffc870); wins.push([sx * 2.3, y, 0]); } } });
+  const g = new TH.Group(); g.add(B.mesh({ noise: .06 })); g.add(Wn.mesh({ cast: false, mat: new TH.MeshBasicMaterial({ vertexColors: true, color: new TH.Color(1.5, 1.35, 1.1) }) })); g.userData.wins = wins; return g; };
+const snowyCedar = () => { const TH = T(), FX2 = G.FZ_FX2, FX = G.FZ_FX, B = FX2.B(); B.seg([0, 0, 0], [0, 1.1, 0], .16, 0, 0x4a3020);
+  for (let k = 0; k < 5; k++) { const r = 1.45 - k * .25, y = .9 + k * .62; B.add('cone', rnd(-.04, .04), y, rnd(-.04, .04), r * 2, 1.05, r * 2, FX2.shade(0x24503e, k * .02), rnd(0, 6)).add('cone', rnd(-.06, .06), y + .2, rnd(-.06, .06), r * 1.75, .62, r * 1.75, 0xf4f7ff, rnd(0, 6)); }
+  const g = new TH.Group(); g.add(B.mesh({ ao: true, ao0: .7, mat: FX ? FX.vmat('snowcedar3', { flatShading: true, roughness: .85 }, .015) : null })); return g; };
+const yukiDeco = (st, sc) => { const TH = T(), S3 = G.FZ_SCN3, FX2 = G.FZ_FX2, low = S3.low();
+  S3.light(sc, { sky: '#a8b8ff', ground: '#6a70a8', hemi: .95, sunC: '#ffc49a', sun: 1.55, fog: ['#8a9ad0', 34, 150] });
+  S3.sky(st, sc, { top: '#16245e', mid: '#4d63ae', hor: '#f2b0b0', low: '#9fb0dc', sun: [.2, .04, -1], sunC: '#ffb890', halo: 1.3, disc: 0, stars: .6, clouds: .4, cloud: '#c8b8d8', cloudS: '#4a4a7a' });
+  S3.ranges(sc, { haze: '#a8b4e0', sunA: -1.4, layers: [{ r: 230, h: 64, col: '#7a86c0', rim: '#f4dcea', snow: .35, snowC: '#f4f0ff', seed: 1.9, mist: .55 }, { r: 160, h: 36, col: '#5a68a8', rim: '#d8c8e8', snow: .5, seed: 4.6, mist: .5 }] });
+  S3.mist(sc, { r: 120, h: 14, col: '#c8d0f0', a: .5 });
+  const L = []; for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2 + .2, r = rnd(20, 25), h = gassho2(); h.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); h.rotation.y = -a - Math.PI / 2; h.scale.setScalar(1.05); sc.add(h); h.updateMatrixWorld(true);
+    h.userData.wins.forEach(w => { const v = new TH.Vector3(...w).applyMatrix4(h.matrixWorld); L.push([v.x, v.y, v.z, '#ffb860']); }); }
+  S3.glows(st, sc, L, { size: 2.2, a: .5 });
+  const sk = (x, z) => Math.hypot(x, z) < 11.5 || Math.hypot(x + 13.2, z + 3.5) < 3 || Math.hypot(x - 13, z + 5.5) < 3 || Math.hypot(x + 9, z + 15) < 3 || L.some(p => Math.hypot(p[0] - x, p[2] - z) < 3.2);
+  S3.grove(sc, snowyCedar, S3.ring(low ? 26 : 44, 12, 36, { skip: sk, gap: 2.2, s: [1, 1.7] }), { variants: 3, cast: true });
+  const lp = []; for (let k = 0; k < 6; k++) { const a = k / 6 * 6.28; lp.push([Math.cos(a) * 10.5, 1.25, Math.sin(a) * 10.5, '#ffc070']); }
+  const LB = FX2.B(); lp.forEach(p => LB.add('box', p[0], p[1], p[2], .5, .36, .5, 0xffc070)); sc.add(LB.mesh({ cast: false, mat: new TH.MeshBasicMaterial({ vertexColors: true, color: new TH.Color(1.6, 1.3, .9) }) }));
+  // kamakura: iglús de nieve con una vela adentro
+  const KB = FX2.B(), KL = FX2.B(); [[-13.2, -3.5], [13, -5.5], [-9, -15]].forEach(([x, z]) => { const ry = Math.atan2(-x, -z); KB.add('hemi', x, 0, z, 3.4, 3, 3.4, 0xf2f5ff, ry); KB.add('cyl12', x + Math.sin(ry) * 1.55, .55, z + Math.cos(ry) * 1.55, 1.3, 1.1, .5, 0xe8ecfa, ry, Math.PI / 2);
+    KL.add('cyl12', x + Math.sin(ry) * 1.62, .52, z + Math.cos(ry) * 1.62, 1.0, .9, .05, 0xffa850, ry, Math.PI / 2); lp.push([x + Math.sin(ry) * 1.9, .7, z + Math.cos(ry) * 1.9, '#ff9a40']); });
+  sc.add(KB.mesh({ noise: .02 })); sc.add(KL.mesh({ cast: false, mat: new TH.MeshBasicMaterial({ vertexColors: true, color: new TH.Color(1.4, 1.1, .8) }) }));
+  S3.glows(st, sc, lp, { size: 4.5, a: .75 }); S3.pools(sc, lp.map(p => [p[0], 4.6, p[2], '#ff8a30', .4]));
+  S3.motes(st, sc, { kind: 'snow', n: low ? 220 : 380, box: [0, 7, 0, 44, 14, 44], cols: ['#ffffff', '#eef4ff'], size: .13, fall: 1.1, wind: .25, sway: .5 }); };
+
+MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress() { return S3on(); }, d: 'Guerra de bolas de nieve en la aldea nevada. Tu mira cambia sola de un rival a otro: lanza ❄️ cuando apunte a quien quieras. Si te lanzan a ti verás ⚠️: ¡agáchate 🛡️ detrás de tu muro! Cada golpe vale un punto.', how: () => '🛡️ agáchate · ❄️ lanza',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#8fb8ff', '#dfeaff', '#ffffff'); st.setScene(sc); sc.fog.near = 30; sc.fog.far = 90; const n = S0.pl.length;
     const snow = M(0xf4f8ff, { roughness: .9 }); const snowT = C.canvasTex(256, 256, (g) => { g.fillStyle = '#f4f8ff'; g.fillRect(0, 0, 256, 256); for (let k = 0; k < 90; k++) { const r = rnd(8, 40); const gr = g.createRadialGradient(0, 0, 0, 0, 0, r); gr.addColorStop(0, 'rgba(170,195,240,.35)'); gr.addColorStop(1, 'rgba(170,195,240,0)'); g.save(); g.translate(rnd(0, 256), rnd(0, 256)); g.fillStyle = gr; g.fillRect(-r, -r, 2 * r, 2 * r); g.restore(); } }); snowT.wrapS = snowT.wrapT = TH.RepeatWrapping; snowT.repeat.set(14, 14); const fl = new TH.Mesh(new TH.CircleGeometry(80, 48), M(0xffffff, { map: snowT, roughness: .95 })); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; sc.add(fl);
     // aldea con casas de techo de paja muy inclinado cubiertas de nieve, pinos y faroles nevados
     const gassho = () => { const g = new TH.Group(); g.add(mesh(new TH.BoxGeometry(4, 2, 3), M(0x6b4a2a), 0, 1, 0)); const rf = mesh(new TH.ConeGeometry(3.4, 5, 4), M(0x9a7a4a, { flatShading: true }), 0, 4.4, 0); rf.rotation.y = Math.PI / 4; rf.scale.set(1, 1, .65); g.add(rf); const sn = mesh(new TH.ConeGeometry(3.5, 4.2, 4), snow, 0, 4.9, 0); sn.rotation.y = Math.PI / 4; sn.scale.set(1.02, 1, .68); g.add(sn); for (let k = 0; k < 3; k++) g.add(mesh(new TH.BoxGeometry(.6, .5, .05), M(0xffd98a, { emissive: 0xffa040, emissiveIntensity: .7 }), -1.2 + k * 1.2, 1.1, 1.53)); return g; };
-    for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2 + .2, r = rnd(20, 26), h = gassho(); h.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); h.rotation.y = -a - Math.PI / 2; sc.add(h); }
-    for (let k = 0; k < 30; k++) { const a = rnd(0, 6.28), r = rnd(12, 30), g = G.FZ_PARTS.pine(rnd(1, 1.6)); g.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); sc.add(g); const cap = mesh(new TH.ConeGeometry(.9 * g.scale.x, .6, 8), snow, g.position.x, 3.3 * g.scale.x, g.position.z); sc.add(cap); }
+    const fancy = S3on(); if (fancy) yukiDeco(st, sc);
+    if (!fancy) for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2 + .2, r = rnd(20, 26), h = gassho(); h.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); h.rotation.y = -a - Math.PI / 2; sc.add(h); }
+    if (!fancy) for (let k = 0; k < 30; k++) { const a = rnd(0, 6.28), r = rnd(12, 30), g = G.FZ_PARTS.pine(rnd(1, 1.6)); g.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); sc.add(g); const cap = mesh(new TH.ConeGeometry(.9 * g.scale.x, .6, 8), snow, g.position.x, 3.3 * g.scale.x, g.position.z); sc.add(cap); }
     for (let k = 0; k < 6; k++) { const a = k / 6 * 6.28, L2 = G.FZ_PARTS.lanternStone(1.1); L2.position.set(Math.cos(a) * 10.5, 0, Math.sin(a) * 10.5); sc.add(L2); sc.add(mesh(new TH.SphereGeometry(.45, 10, 6, 0, 6.3, 0, 1.4), snow, L2.position.x, 1.75, L2.position.z)); }
     // copos de nieve
-    const flakes = []; for (let k = 0; k < 140; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffffff, transparent: true, opacity: .85, depthWrite: false })); s.scale.setScalar(rnd(.12, .25)); s.position.set(rnd(-18, 18), rnd(0, 14), rnd(-18, 18)); sc.add(s); flakes.push(s); }
+    const flakes = []; if (!fancy) for (let k = 0; k < 140; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffffff, transparent: true, opacity: .85, depthWrite: false })); s.scale.setScalar(rnd(.12, .25)); s.position.set(rnd(-18, 18), rnd(0, 14), rnd(-18, 18)); sc.add(s); flakes.push(s); }
     // jugadores en círculo, cada uno detrás de su muro de nieve
     const R = n === 2 ? 5.5 : 6.2, P = [];
     for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + Math.PI / 2, x = Math.cos(a) * R, z = Math.sin(a) * R; const mon = await C.makeMon(S0.pl[i].c, 1.3); mon.position.set(x, 0, z); mon.rotation.y = Math.atan2(-x, -z); sc.add(mon);
@@ -86,7 +173,7 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', d: 'Guerra de
     const arrows = P.map((p, i) => { const g = new TH.Mesh(new TH.ConeGeometry(.22, .5, 4), new TH.MeshBasicMaterial({ color: col(i) })); g.rotation.x = Math.PI; sc.add(g); return g; });
     const others = (i) => P.map((q, j) => j).filter(j => j !== i);
     P.forEach((p, i) => { p.aim = others(i)[ri(n - 1)]; });
-    st.look(new TH.Vector3(0, .5, -.8), st.portrait ? 14 : 15.5, 10);
+    { const kk = Math.max(1, .62 / (st.cam.aspect || 1)); st.look(new TH.Vector3(0, .5, -.8), (st.portrait ? 14 : 15.5) * kk, 10 * kk); }
     const tg = F.tags(st, P.map(p => p.mon)); const balls = [];
     const input = (i, b) => { const p = P[i]; if (b === 0) { if (p.dcd <= 0 && p.stun <= 0) { p.duck = .95; p.dcd = 1.45; C.tone(330, 0, .08, 'triangle', .05); } return; }
       if (p.rel > 0 || p.stun > 0 || p.duck > 0) return; p.rel = .7; const tgt = p.aim, q = P[tgt]; const from = p.mon.position.clone().setY(1.5), ball = mesh(new TH.SphereGeometry(.2, 12, 8), snow); ball.position.copy(from); sc.add(ball); act(p.mon, 'wave', .6); C.tone(520, 0, .1, 'sine', .06);

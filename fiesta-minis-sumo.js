@@ -76,7 +76,7 @@ const buildHall = (sc, st) => {
       const c = cols[(k * 3 + row) % cols.length], sz = rnd(1.05, 1.35), d = G.FZ_DARUMA3D ? G.FZ_DARUMA3D({ col: c, s: .53, eyes: (k + row) % 3, lite: true }) : FX2 && FX2.B ? darM(c) : G.FZ_DARUMA(.9, c); d.scale.setScalar(sz); per.add(d);
       fans.push({ per, d, sz, ph: rnd(0, 6), sp: rnd(1.5, 3), jy: 0, vy: 0, spin: 0 }); } }
   // estandartes de colores (nobori) detrás del público
-  for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2 + .1, rr = 16.5; const pole = mesh(new TH.CylinderGeometry(.06, .06, 6, 6), Mt(0x6b4a2a), Math.cos(a) * rr, 3, Math.sin(a) * rr); sc.add(pole);
+  if (!S3on()) for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2 + .1, rr = 16.5; const pole = mesh(new TH.CylinderGeometry(.06, .06, 6, 6), Mt(0x6b4a2a), Math.cos(a) * rr, 3, Math.sin(a) * rr); sc.add(pole);
     const fl = mesh(new TH.PlaneGeometry(1.1, 4), Mt(cols[k % cols.length], { side: 2, roughness: .9 }), Math.cos(a) * rr, 3.6, Math.sin(a) * rr); fl.rotation.y = Math.atan2(-Math.cos(a), -Math.sin(a)) + Math.PI / 2; fl.position.x += Math.cos(a + Math.PI / 2) * .6; fl.position.z += Math.sin(a + Math.PI / 2) * .6; sc.add(fl); }
   let hype = 0; // el público salta cuando pasa algo
   st.upd.push((t, dt) => { hype = Math.max(0, hype - dt * .5); dt = Math.min(dt, .05);
@@ -89,6 +89,42 @@ const buildHall = (sc, st) => {
     tassels.forEach((g, k) => { g.rotation.z = Math.sin(t * .8 + k) * .04; g.rotation.x = Math.cos(t * .7 + k) * .04; }); });
   return { salt, cheer: (v = 1) => { hype = Math.min(1.4, hype + v); } };
 };
+
+// ---------- escenario premium (2026-12-17, «escenarios deslumbrantes»): gran estadio de sumo de noche ----------
+// gradas en pendiente llenas de público (pintado), balcón rojo y dorado con faroles, estandartes con kanji colgados,
+// cuatro reflectores que bañan el dohyō, polvo dorado en la luz y destellos de cámaras en las gradas
+const S3on = () => !!(G.FZ_SCN3 && G.FZ_SCN3.on());
+const sumoDeco = (st, sc) => { const TH = T(), S3 = G.FZ_SCN3, FX2 = G.FZ_FX2, low = S3.low();
+  sc.background = new TH.Color(0x120a14); sc.fog = new TH.Fog(0x1e1220, 30, 90);
+  const seats = (dark) => { const t = S3.tex(S3.cv(512, 256, (c, w, h) => { c.fillStyle = dark ? '#2a1a1e' : '#4a2e24'; c.fillRect(0, 0, w, h); const cs = ['#e8d8c0', '#c83a3a', '#2a4a8a', '#f2c23a', '#ffffff', '#3a8a5a', '#d87a9a', '#1a1a1a', '#8a5aa8'];
+    for (let r = 0; r < 8; r++) { const y = r * 32; c.fillStyle = dark ? '#3a2228' : '#6a4230'; c.fillRect(0, y + 28, w, 4); for (let x = 0; x < w; x += 32) { c.fillStyle = '#7a1a1a'; c.fillRect(x, y + 4, 2, 26); for (let k = 0; k < 4; k++) { const px = x + 6 + (k % 2) * 12 + rnd(-2, 2), py = y + 9 + Math.floor(k / 2) * 10; c.fillStyle = cs[ri(cs.length)]; c.fillRect(px - 4, py + 3, 9, 7); c.fillStyle = ['#2a1a12', '#1a1a1a', '#5a3a2a', '#d8b890'][ri(4)]; c.beginPath(); c.arc(px, py, 3.6, 0, 7); c.fill(); } } } }));
+    t.wrapS = TH.RepeatWrapping; t.repeat.set(10, 1); return t; };
+  const ter = (r0, r1, y0, y1, dark) => { const m = new TH.Mesh(new TH.CylinderGeometry(r1, r0, y1 - y0, 72, 1, true), new TH.MeshStandardMaterial({ map: seats(dark), side: TH.DoubleSide, roughness: .9, emissive: 0xffffff, emissiveIntensity: .12, emissiveMap: null })); m.position.y = (y0 + y1) / 2; sc.add(m); return m; };
+  ter(15, 24, -.2, 5.6); ter(25.5, 31, 8.2, 13, true);
+  // balcón: frente rojo laqueado con franja dorada y faroles
+  const bt = S3.tex(S3.cv(256, 64, (c, w, h) => { c.fillStyle = '#9a1a1a'; c.fillRect(0, 0, w, h); c.fillStyle = '#e8b830'; c.fillRect(0, 8, w, 6); c.fillRect(0, h - 14, w, 6); c.fillStyle = '#5a0e0e'; for (let x = 0; x < w; x += 64) c.fillRect(x, 0, 6, h); }));
+  bt.wrapS = TH.RepeatWrapping; bt.repeat.set(20, 1); const bal = new TH.Mesh(new TH.CylinderGeometry(24.6, 24.6, 2.6, 72, 1, true), new TH.MeshStandardMaterial({ map: bt, side: TH.BackSide, roughness: .5 })); bal.position.y = 6.9; sc.add(bal);
+  const L = []; for (let k = 0; k < 40; k++) { const a = k / 40 * 6.283; L.push([Math.cos(a) * 24.2, 7.4, Math.sin(a) * 24.2, k % 2 ? '#ffd080' : '#ff7a4a']); }
+  const LB = FX2.B(); L.forEach(p => LB.add('sph', p[0], p[1], p[2], .5, .62, .5, p[3] === '#ffd080' ? 0xf0e2c0 : 0xd8261c)); sc.add(LB.mesh({ cast: false, mat: new TH.MeshBasicMaterial({ vertexColors: true, color: new TH.Color(1.4, 1.4, 1.4) }) }));
+  S3.glows(st, sc, L, { size: 2.6, a: .6 });
+  // estandartes colgados con kanji
+  [['大相撲', '#1d2a6a'], ['満員御礼', '#c8202a'], ['横綱', '#f2ead8'], ['千秋楽', '#2a6a3a'], ['優勝', '#6a2a8a'], ['國技館', '#c8202a'], ['大関', '#1d2a6a'], ['力', '#e8a820']].forEach(([t, bg], k) => {
+    const nb = S3.nobori(t, { bg, fg: bg === '#f2ead8' ? '#b01818' : '#ffffff', h: 4.4 }), a = k / 8 * 6.283 + .2; nb.children[0].visible = false; nb.position.set(Math.cos(a) * 20, 9.6, Math.sin(a) * 20); nb.rotation.y = -a - Math.PI / 2; sc.add(nb); });
+  // reflectores: conos de luz que bajan al dohyō
+  const gt = S3.tex(S3.cv(8, 128, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(.6, 'rgba(255,255,255,.25)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); }));
+  const beams = []; [[1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(([x, z]) => { const from = new TH.Vector3(x * 9, 19, z * 9), to = new TH.Vector3(x * .8, 0, z * .8), d = to.clone().sub(from), Ln = d.length();
+    const m = new TH.MeshBasicMaterial({ map: gt, color: 0xffe6b8, transparent: true, opacity: .14, blending: TH.AdditiveBlending, depthWrite: false, side: TH.DoubleSide, fog: false });
+    const cone = new TH.Mesh(new TH.CylinderGeometry(.5, 3.6, Ln, 28, 1, true), m); cone.position.copy(from).addScaledVector(d, .5); cone.quaternion.setFromUnitVectors(new TH.Vector3(0, -1, 0), d.normalize()); cone.renderOrder = 7; sc.add(cone); beams.push(m);
+    const lamp = new TH.Mesh(new TH.CylinderGeometry(.5, .7, .8, 12), new TH.MeshBasicMaterial({ color: new TH.Color(2.2, 2, 1.7) })); lamp.position.copy(from); lamp.quaternion.copy(cone.quaternion); sc.add(lamp); });
+  S3.glows(st, sc, [[9, 19, 9], [-9, 19, 9], [9, 19, -9], [-9, 19, -9]].map(p => [...p, '#fff0d0']), { size: 6, a: .7, flick: false });
+  S3.pools(sc, [[0, 13, 0, '#ffe8c0', .2]], { y: 1.3 });
+  S3.motes(st, sc, { kind: 'glow', n: 120, box: [0, 6, 0, 12, 12, 12], cols: ['#ffe8b0', '#ffffff'], size: .08, fall: .05, sway: .4, a: .9 });
+  // destellos de cámaras en las gradas
+  const fl = []; for (let k = 0; k < (low ? 8 : 14); k++) fl.push([0, 0, 0, '#ffffff']); const flash = S3.glows(st, sc, fl, { size: 1.6, a: 1, flick: false }), fp = flash.geometry.attributes.position, fT = fl.map(() => rnd(0, 3));
+  const fc = flash.geometry.attributes.color, fOn = fl.map(() => 0);
+  S3.tick(st, sc, (t, dt) => { beams.forEach((m, k) => m.opacity = .12 + Math.sin(t * .9 + k * 1.7) * .03);
+    for (let k = 0; k < fT.length; k++) { fT[k] -= dt; fOn[k] -= dt; if (fT[k] < 0) { fT[k] = rnd(.5, 3.2); fOn[k] = .09; const a = rnd(0, 6.28), up = Math.random() < .7, r = up ? rnd(16, 23) : rnd(26, 30); fp.setXYZ(k, Math.cos(a) * r, up ? (r - 15) / 9 * 5.6 + .5 : 10.5, Math.sin(a) * r); }
+      const v = fOn[k] > 0 ? 1 : 0; fc.setXYZ(k, v, v, v); } fp.needsUpdate = true; fc.needsUpdate = true; }); };
 
 // Tanuki árbitro (gyōji) con gorro eboshi y abanico gunbai
 const gyoji = () => {
@@ -142,7 +178,7 @@ const dust = (st, at, n = 14, s = 1) => st.burst(at.clone().setY(TOP + .1), ['#e
 MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '🤼', d: 'Combates de sumo en un dohyō de verdad. Muévete con la palanca. 💥 embiste; mantenlo apretado para cargar una embestida más fuerte, y si lo tocas justo cuando se recarga sale ✨ perfecta. 🌀 esquiva de lado: si el otro te embiste, ¡se va de largo! En la orilla empuja hacia el centro para aguantar, y si tocas 💥 con el rival pegado haces ¡Utchari! y lo volteas. 3 combates: ¡el que gane más será Yokozuna!', how: () => '🕹️ Muévete · 💥 Embiste (mantén = carga) · 🌀 Esquiva',
   run: async (S0) => {
     const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#2a1a3a', '#6a4a5a', '#d9a86a'); st.setScene(sc); const n = S0.pl.length, A2 = S2();
-    sc.fog = new TH.Fog(0x4a3040, 26, 70); const hall = buildHall(sc, st);
+    sc.fog = new TH.Fog(0x4a3040, 26, 70); const hall = buildHall(sc, st); if (S3on()) sumoDeco(st, sc);
     const ref = gyoji(); ref.scale.setScalar(.55); ref.position.set(0, TOP, -(R + .55)); sc.add(ref);
     const P = []; for (let i = 0; i < n; i++) { const mon = await C.makeMon(S0.pl[i].c, 1.45); sc.add(mon); mon.userData.tagY = 2.1;
       const ring = new TH.Mesh(new TH.RingGeometry(.55, .7, 32), new TH.MeshBasicMaterial({ color: C.COLS[i], transparent: true, opacity: .85, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .03; mon.add(ring);
