@@ -51,12 +51,14 @@ MINI.taiko = { n: 'Tambores Taiko', e: '🥁', d: 'Las notas bajan por tu carril
     const P = []; const bpm = 116, beat = 60 / bpm; const chart = []; let tt = 1.5; while (tt < 19) { chart.push(tt); tt += beat * [1, 1, .5, 2, 1][ri(5)]; }
     for (let i = 0; i < n; i++) { const x = F.laneX(i, n, W);
       const lane = mesh(new TH.PlaneGeometry(W * .8, L), Mt(0x1a1424, { roughness: .4, emissive: col(i), emissiveIntensity: .08 })); lane.rotation.x = -Math.PI / 2; lane.position.set(x, .02, -L / 2 + 1); sc.add(lane);
-      const drumG = new TH.Group(); drumG.position.set(x, 0, 1.4); sc.add(drumG); const body = mesh(new TH.CylinderGeometry(.85, .85, 1, 24), Mt(0x8a3a1a)); body.rotation.x = Math.PI / 2; body.position.y = 1; drumG.add(body); const skin = mesh(new TH.CircleGeometry(.8, 24), Mt(0xf3e9d2)); skin.position.set(0, 1, -.51); skin.rotation.y = Math.PI; drumG.add(skin);
+      const drumG = new TH.Group(); drumG.position.set(x, 0, 2.3); sc.add(drumG); const body = mesh(new TH.CylinderGeometry(.85, .85, 1, 24), Mt(0x8a3a1a)); body.rotation.x = Math.PI / 2; body.position.y = 1; drumG.add(body); const skin = mesh(new TH.CircleGeometry(.8, 24), Mt(0xf3e9d2)); skin.position.set(0, 1, -.51); skin.rotation.y = Math.PI; drumG.add(skin);
       const ring = mesh(new TH.RingGeometry(.55, .75, 32), new TH.MeshBasicMaterial({ color: col(i), transparent: true, opacity: .9 })); ring.rotation.x = -Math.PI / 2; ring.position.set(x, .05, 0); sc.add(ring);
-      const mon = await C.makeMon(S0.pl[i].c, 1.15); mon.position.set(x, 0, 2.6); mon.rotation.y = Math.PI; sc.add(mon);
+      const mon = await C.makeMon(S0.pl[i].c, 1.15); mon.position.set(x, 0, 3.5); mon.rotation.y = Math.PI; sc.add(mon);
       const notes = chart.map(tn => { const s = C.emojiSprite('', .9, X().COLS[i]); s.position.set(x, .4, -L); s.visible = false; sc.add(s); return { s, tn, done: false }; });
       P.push({ x, mon, ring, notes, sc: 0, combo: 0, cpu: S0.pl[i].kind !== 'human', skill: rnd(.08, .17) }); }
-    st.look(new TH.Vector3(0, 0, -3), 9 + n * .8, 7); st.camP.copy(st.camT);
+    // Mario (2026-12-17): los de las orillas no se veían; cámara más lejos y más desde arriba para ver cuándo la nota pasa por el círculo
+    { const a = (st.cam && st.cam.aspect) || 1.4, tf = Math.tan(((st.cam && st.cam.fov) || 45) * Math.PI / 360), half = (n - 1) * W / 2 + 2, D = Math.max(half / (tf * a), 6.6 / tf) * 1.1, el = 52 * Math.PI / 180, pz = st.portrait ? 1.3 : 1, ph = st.portrait ? 1.25 : 1;
+      st.look(new TH.Vector3(0, 0, -.6), D * Math.cos(el) / pz, D * Math.sin(el) / ph); st.camP.copy(st.camT); }
     const tg = F.tags(st, P.map(p => p.mon), 'sm'); let now = 0;
     const tap = (i) => { const p = P[i]; C.tone(90, 0, .18, 'sine', .25, 55); p.mon.userData.hitK = .6; p.ring.scale.setScalar(1.3); const nt = p.notes.find(q => !q.done && Math.abs(q.tn - now) < .25);
       if (!nt) { p.combo = 0; return; } nt.done = true; nt.s.visible = false; const e = Math.abs(nt.tn - now); const pts = e < .09 ? 3 : 1; p.sc += pts + Math.min(2, Math.floor(p.combo / 5)); p.combo++; tg.set(i, `${pts === 3 ? '¡Perfecto!' : 'Bien'} · ${p.sc}`);
