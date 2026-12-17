@@ -8,6 +8,9 @@ const rnd = (a, b) => a + Math.random() * (b - a), ri = (n) => Math.floor(Math.r
 const Mt = (c, o) => Z().M(c, o), mesh = (...a) => Z().mesh(...a);
 const ov = () => document.getElementById('fzov');
 const now = () => performance.now();
+// escenario de lujo (fiesta-lujo.js)
+const LU = () => G.FZ_LUJO && G.FZ_LUJO.on ? G.FZ_LUJO : null;
+const LJ = (st, sc, pr, o) => { const L = LU(); return L ? L.world(st, sc, pr, o) : null; };
 
 if (!document.getElementById('fzvs2-css')) { const s = document.createElement('style'); s.id = 'fzvs2-css'; s.textContent = `
 .fzs-zone{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 12px);width:min(44vw,340px);height:200px;pointer-events:auto;touch-action:none;z-index:6;border:4px dashed var(--c);border-radius:26px;background:#ffffff26;box-sizing:border-box}
@@ -34,7 +37,7 @@ const ARW = ['↑', '→', '↓', '←'], PINC = [[0xff4d6d, 0xffd45a], [0x3d8bf
 const pinwheel = (TH, c1, c2) => { const g = new TH.Group(), hub = new TH.Group(); g.add(hub); for (let k = 0; k < 4; k++) { const geo = new TH.BufferGeometry(); geo.setAttribute('position', new TH.Float32BufferAttribute([0, 0, 0, .55, 0, 0, .55, .55, .02], 3)); geo.computeVertexNormals();
     const m = new TH.Mesh(geo, new TH.MeshStandardMaterial({ color: k % 2 ? c2 : c1, side: 2, roughness: .6 })); m.rotation.z = k * Math.PI / 2; hub.add(m); }
   const pin = new TH.Mesh(new TH.SphereGeometry(.06, 8, 6), new TH.MeshStandardMaterial({ color: 0xffffff })); hub.add(pin); const stick = new TH.Mesh(new TH.CylinderGeometry(.025, .025, 1.3, 6), new TH.MeshStandardMaterial({ color: 0xd9b77a })); stick.position.set(0, -.65, -.03); g.add(stick); g.userData.hub = hub; return g; };
-DUEL.kaze = { n: 'Molinetes al Viento', e: '🎐', d: 'En las fiestas de verano venden molinetes de papel (kazaguruma). Arriba ves de dónde debe soplar el viento: desliza el dedo en tu mitad de la pantalla en esa dirección, una flecha tras otra. Si te equivocas, el viento se corta un momento. ¡Gana quien haga girar sus 5 molinetes primero!', how: () => '👆 Desliza en tu lado',
+DUEL.kaze = { n: 'Molinetes al Viento', e: '🎐', noDress: true, d: 'En las fiestas de verano venden molinetes de papel (kazaguruma). Arriba ves de dónde debe soplar el viento: desliza el dedo en tu mitad de la pantalla en esa dirección, una flecha tras otra. Si te equivocas, el viento se corta un momento. ¡Gana quien haga girar sus 5 molinetes primero!', how: () => '👆 Desliza en tu lado',
   run: async (S0) => { const C = X(), F = Z(), H = V(), TH = T(), st = S0.st, sc = st.newScene('#8fd0ff', '#d9f2ff', '#fff6e0'); st.setScene(sc); F.floor(sc, 0x9fd36a, 80); H.backdrop(sc, -7);
     const rand = H.seeded(ri(1e9)), LEN = [3, 4, 4, 5, 5], seqs = LEN.map(n => [...Array(n)].map(() => Math.floor(rand() * 4)));
     const P = [];
@@ -70,6 +73,10 @@ DUEL.kaze = { n: 'Molinetes al Viento', e: '🎐', d: 'En las fiestas de verano 
       boxes.forEach((b, i) => { b.classList.toggle('fzs-mine', !edge); if (edge) { b.style.left = b.style.top = ''; return; }
         v3.set(P[i].x, 0, .7).project(st.cam); const px = (v3.x + 1) / 2 * W, py = (1 - v3.y) / 2 * Hh, bw = b.offsetWidth, x0 = i ? W / 2 + 4 : 4, x1 = i ? W - 4 - bw : W / 2 - 4 - bw;
         const L = Math.max(x0, Math.min(x1, px - bw / 2)); b.style.left = L + 'px'; const up = Hh < 540 || py + 16 + b.offsetHeight > Hh - 230; b.classList.toggle('up', up); b.style.top = (up ? 58 : py + 16) + 'px'; b.style.setProperty('--ax', Math.max(14, Math.min(bw - 14, px - L)) + 'px'); }); };
+    { const lx = LJ(st, sc, 'natsu', { c: new TH.Vector3(0, 0, -2), fujiTh: -.25, P: { sun: [20, 14] } }); if (lx) { const L = LU(), X2 = G.FZ_FX2;
+       if (X2 && X2.stall) [[-6.2, -6.5, .45], [-2.1, -8, .12], [2.1, -8, -.12], [6.2, -6.5, -.45]].forEach(([x, z, ry], k) => { const s2 = X2.stall([0x2a6ad4, 0xe0392b, 0x2aa86a, 0xf39c12][k]); s2.position.set(x, 0, z); s2.rotation.y = ry; s2.scale.setScalar(1.45); sc.add(s2); });
+       L.string(lx, new TH.Vector3(-7.5, 4.4, -4.6), new TH.Vector3(7.5, 4.4, -4.6), 14, { sag: .9 }); L.forest(lx, 'sakura', [[-9.5, -2, 1.2], [9.6, -2.5, 1.25], [-11.5, -10, 1.4], [12, -11, 1.4]], { cols: [0x5aa84a, 0x6ab84e, 0x4f9a3e, 0x7ac85a] });
+       L.forest(lx, 'cedar', L.scatter(lx, 26, -1.2, 1.2, 30, 64, 1.3, 2)); L.bamboo(lx, L.scatter(lx, 14, -1.3, -.6, 13, 20, .8, 1.1).concat(L.scatter(lx, 14, .6, 1.3, 13, 20, .8, 1.1))); L.village(lx, 8, -1, 1, 40, 62); } }
     mine(); await C.countdown(); run = true;
     await F.runLoop(st, (t, dt) => { mine(); P.forEach((p, i) => { p.stun -= dt; p.mon.userData.lean = (p.mon.userData.lean || 0) * Math.pow(.02, dt); p.spin *= Math.pow(.5, dt);
         p.wh.forEach((w, k) => { w.userData.hub.rotation.z -= dt * (w.userData.done ? 14 : k === p.k ? p.spin : 0); if (!w.userData.done) w.scale.setScalar(k === p.k ? .36 + .06 * (1 + Math.sin(t * 5)) / 2 + .04 : .36); });
@@ -79,7 +86,7 @@ DUEL.kaze = { n: 'Molinetes al Viento', e: '🎐', d: 'En las fiestas de verano 
     C.banner(`🎐 ¡Los 5 molinetes de ${C.esc(S0.pl[win].name)} giran!`, 1200); await H.winFx(st, P, win); tags.rm(); return H.end(P); } };
 
 // ===================== VS 8) Diez Segundos Zen: reloj interno =====================
-DUEL.zen = { n: 'Diez Segundos Zen', e: '🧘', d: 'En el templo zen se medita en silencio. El reloj cuenta en voz alta los primeros segundos y luego se esconde. Toca tu botón cuando creas que llegó exactamente al número de la ronda. ¡Gana quien se acerque más! Son 3 rondas.', how: () => '🧘 Toca al llegar al número',
+DUEL.zen = { n: 'Diez Segundos Zen', e: '🧘', noDress: true, d: 'En el templo zen se medita en silencio. El reloj cuenta en voz alta los primeros segundos y luego se esconde. Toca tu botón cuando creas que llegó exactamente al número de la ronda. ¡Gana quien se acerque más! Son 3 rondas.', how: () => '🧘 Toca al llegar al número',
   run: async (S0) => { const C = X(), F = Z(), H = V(), TH = T(), st = S0.st, sc = st.newScene('#cfe3f0', '#eef4f2', '#fbfaf2'); st.setScene(sc); H.backdrop(sc, -10);
     // jardín de arena rastrillada (karesansui): surcos paralelos, círculos alrededor de las rocas, musgo, borde de madera y cerca de bambú
     const GW = 14, GD = 8, GZ = -5.1, PPU = 80, ROCKS = [[-2.7, -3.4, .62, 3], [2.5, -4.4, .5, 2], [.3, -7, .7, 3], [-5.3, -7.2, .35, 1], [5.4, -2.4, .32, 1]];
@@ -107,6 +114,10 @@ DUEL.zen = { n: 'Diez Segundos Zen', e: '🧘', d: 'En el templo zen se medita e
     let t0 = 0, open = false;
     const tap = (i) => { const p = P[i]; if (!open || p.tap != null) return; p.tap = (now() - t0) / 1000; C.tone(1318, 0, .5, 'sine', .05); tags.set(i, '🔔'); tags.place(); p.mon.userData.hitK = .3; };
     const off = H.vsPads(S0, [{ t: '🧘' }], tap); H.vlook(st, new TH.Vector3(0, .9, -.6), 7.4, 3.2); st.camP.copy(st.camT); tags.place();
+    { const lx = LJ(st, sc, 'kiri', { c: new TH.Vector3(0, 0, -5), fujiTh: .3, floorCol: '#6f8f4a' }); if (lx) { const L = LU(), TP = G.FZ_TEMPLO;
+       const hall = TP && TP.ginkakuji ? TP.ginkakuji() : null; if (hall) { hall.position.set(-1.5, 0, -16.5); hall.scale.setScalar(1.35); sc.add(hall); }
+       L.forest(lx, 'maple', [[-9.5, -4, 1.3], [9.8, -5, 1.35], [-8, -11, 1.2], [8.6, -12, 1.25], [12, 0, 1.1], [-12, 1, 1.1]], { cols: L.MOMIJI }); L.forest(lx, 'pine', [[5.5, -15, 1.6], [-7, -16, 1.5]]);
+       L.bamboo(lx, L.scatter(lx, 22, -1.35, -.75, 12, 22, .9, 1.25).concat(L.scatter(lx, 22, .75, 1.35, 12, 22, .9, 1.25))); L.forest(lx, 'cedar', L.scatter(lx, 30, -1.1, 1.1, 26, 55, 1.4, 2.1)); } }
     const goals = [10, 7, 12];
     for (let r = 0; r < 3; r++) { const goal = goals[r]; P.forEach((p, i) => { p.tap = null; tags.set(i, '⭐ ' + p.pts); }); tags.place();
       await C.banner(`Ronda ${r + 1} de 3<small>Toca cuando el reloj llegue a <b>${goal}</b> segundos</small>`, 1800); await C.countdown(); t0 = now(); open = true; clk.style.opacity = 1;
@@ -120,7 +131,7 @@ DUEL.zen = { n: 'Diez Segundos Zen', e: '🧘', d: 'En el templo zen se medita e
     off(); clk.remove(); if (P[0].pts === P[1].pts) P[ri(2)].pts += .5; const w = P[0].pts > P[1].pts ? 0 : 1; await H.winFx(st, P, w); tags.rm(); return H.end(P); } };
 
 // ===================== VS 9) Onigokko: las traes (perseguir y escapar) =====================
-DUEL.oni = { n: 'Onigokko: ¡Las Traes!', e: '🏃', d: 'El juego de "las traes" de Japón. Uno lleva la máscara de oni y persigue; el otro escapa por el jardín usando las linternas de piedra para esconderse. Luego cambian. ¡Gana quien aguante más tiempo sin que lo atrapen! (máximo 15 segundos)', how: () => '🕹️ Palanca para correr',
+DUEL.oni = { n: 'Onigokko: ¡Las Traes!', e: '🏃', noDress: true, d: 'El juego de "las traes" de Japón. Uno lleva la máscara de oni y persigue; el otro escapa por el jardín usando las linternas de piedra para esconderse. Luego cambian. ¡Gana quien aguante más tiempo sin que lo atrapen! (máximo 15 segundos)', how: () => '🕹️ Palanca para correr',
   run: async (S0) => { const C = X(), F = Z(), H = V(), TH = T(), st = S0.st, sc = st.newScene('#9fd3ff', '#dff3ff', '#f4ffe8'); st.setScene(sc); F.floor(sc, 0x8fcf5a, 80); H.backdrop(sc, -9);
     const R = 4.4; const ground = mesh(new TH.CylinderGeometry(R + .3, R + .3, .06, 48), Mt(0xe8d9b0)); ground.position.y = .03; sc.add(ground); const fence = mesh(new TH.TorusGeometry(R + .3, .08, 6, 64), Mt(0xc0392b)); fence.rotation.x = Math.PI / 2; fence.position.y = .25; sc.add(fence);
     const OBS = [[-1.8, -1.2], [1.8, -1.2], [0, 1.6], [-2.6, 1.8], [2.6, 1.8], [0, -2.9]].map(([x, z]) => { const o = G.FZ_PARTS && G.FZ_PARTS.lanternStone ? G.FZ_PARTS.lanternStone(.8) : mesh(new TH.CylinderGeometry(.35, .45, 1.2, 8), Mt(0x9a9a92), 0, .6, 0); o.position.set(x, 0, z); sc.add(o); return { x, z, r: .55 }; });
@@ -128,6 +139,8 @@ DUEL.oni = { n: 'Onigokko: ¡Las Traes!', e: '🏃', d: 'El juego de "las traes"
     const tags = F.tags(st, P.map(p => p.mon), 'sm');
     const off = C.pads(S0.pl, 'stick', (i, x, y) => { P[i].ix = x; P[i].iz = y; });
     const nar = (st.cam.aspect || 1.5) < 1 ? 1.45 : 1; H.vlook(st, new TH.Vector3(0, 0, .5), 5.6 * nar, 7.6 * nar); st.camP.copy(st.camT);
+    { const lx = LJ(st, sc, 'aki', { c: new TH.Vector3(0, 0, 0), fujiTh: -.3 }); if (lx) { const L = LU(); L.forest(lx, 'maple', L.scatter(lx, 9, -1.9, 1.9, 7.4, 11, 1, 1.3), { cols: L.MOMIJI }); L.forest(lx, 'maple', L.scatter(lx, 8, -1.6, 1.6, 11, 16, 1.2, 1.5), { cols: [0xe8a03a, 0xd9842a, 0xc86a2a, 0x9aa04a] });
+       L.forest(lx, 'pine', L.scatter(lx, 6, -1.4, 1.4, 9, 14, 1.2, 1.5)); L.forest(lx, 'cedar', L.scatter(lx, 26, -1.3, 1.3, 22, 50, 1.3, 2)); L.castle(lx, .15, 70, 2.6); } }
     // acelera y frena con suavidad, gira hacia donde corre y se inclina; las piernas siguen la velocidad real (pjMon)
     const move = (p, dt, spd) => { const l = Math.hypot(p.ix, p.iz), s = Math.min(1, l), tx = l > .05 ? p.ix / l * s * spd : 0, tz = l > .05 ? p.iz / l * s * spd : 0; const k = 1 - Math.exp(-dt * (l > .05 ? 9 : 12));
       p.vx = (p.vx || 0) + (tx - (p.vx || 0)) * k; p.vz = (p.vz || 0) + (tz - (p.vz || 0)) * k; p.x += p.vx * dt; p.z += p.vz * dt;
@@ -185,7 +198,7 @@ const ODD_TH = (() => { const RND = (c, x, y, w, h, r) => { c.beginPath(); c.mov
         c.beginPath(); c.ellipse(0, 0, 36, 20, 0, 0, 7); c.fill(); c.stroke(); c.fillStyle = p.col; for (let k = 0; k < p.spots; k++) { c.beginPath(); c.ellipse(-10 + k * 15, -4 + (k % 2) * 7, 7, 6, 0, 0, 7); c.fill(); }
         if (p.fin) { c.fillStyle = p.col; c.beginPath(); c.moveTo(-4, 16); c.lineTo(8, 30); c.lineTo(12, 14); c.fill(); } if (p.eye) { c.fillStyle = '#222'; c.beginPath(); c.arc(-24, -5, 3.5, 0, 7); c.fill(); } } } }; })();
 const oddImg = (th, p) => { const cv = document.createElement('canvas'); cv.width = cv.height = 120; const c = cv.getContext('2d'); c.save(); ODD_TH[th].draw(c, p); c.restore(); return cv.toDataURL(); };
-DUEL.maneki = { n: '¡El Gato Distinto!', e: '🐱', d: 'En la tienda de la suerte todo viene repetido… menos uno. En tu cuadro de 9 busca el dibujo que tiene <b>un detalle distinto</b> (un color, una raya, un ojo…) y tócalo antes que tu rival. Cada ronda la diferencia es más pequeña y unas cortinas tapan y destapan las casillas (igual para los dos). Si tocas uno igual, tu cuadro se apaga un momento. ¡Gana quien junte 5!', how: () => '👆 Toca el distinto',
+DUEL.maneki = { n: '¡El Gato Distinto!', e: '🐱', noDress: true, d: 'En la tienda de la suerte todo viene repetido… menos uno. En tu cuadro de 9 busca el dibujo que tiene <b>un detalle distinto</b> (un color, una raya, un ojo…) y tócalo antes que tu rival. Cada ronda la diferencia es más pequeña y unas cortinas tapan y destapan las casillas (igual para los dos). Si tocas uno igual, tu cuadro se apaga un momento. ¡Gana quien junte 5!', how: () => '👆 Toca el distinto',
   run: async (S0) => { const C = X(), F = Z(), H = V(), TH = T(), st = S0.st, sc = st.newScene('#ffd1dc', '#ffe8ee', '#fff8f0'); st.setScene(sc); F.floor(sc, 0xb98a5a, 80); const FX2 = G.FZ_FX2;
     // tienda de la suerte: estante con maneki-neko 3D, noren y faroles
     const shelf = new TH.Group(); shelf.position.set(0, 0, -2.6); sc.add(shelf); shelf.add(mesh(new TH.BoxGeometry(8, 3.6, .5), Mt(0x8a5a2b), 0, 1.8, -.3)); for (let k = 0; k < 3; k++) shelf.add(mesh(new TH.BoxGeometry(8, .12, .9), Mt(0x6b4423), 0, .7 + k * 1.1, 0));
@@ -200,6 +213,11 @@ DUEL.maneki = { n: '¡El Gato Distinto!', e: '🐱', d: 'En la tienda de la suer
     const pick = (i, j, btn) => { const p = P[i]; if (!open || p.stun > 0) return; if (j === odd[i]) { if (won < 0) { won = i; open = false; } if (btn) btn.classList.add('good'); }
       else { p.stun = 1; C.sfx.lose(); if (btn) btn.classList.add('bad'); const g = grids[hs.indexOf(i)]; if (g) { g.classList.add('off'); setTimeout(() => g.classList.remove('off'), 1000); } tags.set(i, '😵'); tags.place(); } };
     H.vlook(st, new TH.Vector3(0, 1.4, -.6), 7, 2.6); st.camP.copy(st.camT); P.forEach((p, i) => tags.set(i, '🐱 0')); tags.place();
+    { const lx = LJ(st, sc, 'yuyake', { c: new TH.Vector3(0, 0, -3), floorCol: '#b8ae9c', floorKind: 4, fujiTh: .32 }); if (lx) { const L = LU(), X2 = G.FZ_FX2;
+       if (X2 && X2.house) [[-7.2, -4.5, .5], [7.2, -4.5, -.5], [-9.5, .5, 1.2], [9.5, .5, -1.2]].forEach(([x, z, ry], k) => { const h = X2.house({ w: 3, d: 2.4, h: 1.6, noren: [0x2a4a8a, 0xc8202a][k % 2] }); h.position.set(x, 0, z); h.rotation.y = ry; h.scale.setScalar(1.3); sc.add(h); });
+       L.glows(lx, [-3, -2, -1, 0, 1, 2, 3].map(k => new TH.Vector3(k * 1.3, 3.6, -2.2)), '#ffb35a', .9);
+       L.string(lx, new TH.Vector3(-8, 4.6, -1), new TH.Vector3(8, 4.6, -1), 15, { sag: .6, glow: 1, gs: 1 }); L.forest(lx, 'sakura', [[-11, -7, 1.3], [11, -8, 1.35]]); L.forest(lx, 'cedar', L.scatter(lx, 24, -1.1, 1.1, 28, 60, 1.3, 2));
+       const TP = G.FZ_TEMPLO, pg = TP && TP.chureito ? TP.chureito() : null; if (pg) { pg.position.copy(lx.at(-.5, 24)); pg.scale.setScalar(1.5); sc.add(pg); } L.village(lx, 8, -1, 1, 18, 34); } }
     await C.banner('👀 Uno de los 9 tiene un detalle distinto', 1500); await C.countdown();
     const THS = Object.keys(ODD_TH); let round = 0, last = '';
     while (P[0].pts < 5 && P[1].pts < 5 && round < 14) { round++; const lvl = round <= 2 ? 0 : round <= 5 ? 1 : 2; let th; do th = THS[ri(THS.length)]; while (th === last); last = th;
