@@ -568,12 +568,12 @@
   };
   // menú de juegos de mesa
   G.menu = (P) => {
-    const ov = ovl(`<div class="modal pz-menu"><h3>🎲 Juegos de mesa</h3><p class="muted small">Para jugar en familia, en un aparato o cada quien en el suyo.</p>
-      <button class="ar-big pz-gm" id="g1"><b>🎲 Parchís</b><small>Individual o por parejas, contra la compu o en vivo</small></button>
-      <button class="ar-big pz-gm" id="g2" style="background:linear-gradient(135deg,#8a5a2b,#3b2414)"><b>🁫 Dominó</b><small>Doble seis, por parejas o individual · con escuelita</small></button>
-      <button class="ar-big pz-gm" id="g3" style="background:linear-gradient(135deg,#3a3f5c,#111526)"><b>♟️ Ajedrez</b><small>3D, con reloj de torneo y escuela de aperturas</small></button>
-      <button class="ar-big pz-gm" id="g4" style="background:linear-gradient(135deg,#7a3b1c,#2a120a)"><b>🎲 Dados mentirosos</b><small>Vasos y dados en 3D: apuesta o grita «¡Mentiroso!»</small></button>
-      <button class="ar-big pz-gm" id="g5" style="background:linear-gradient(135deg,#ff4d6d,#9b3bff 55%,#3d8bff)"><b>🎉 Fiesta Kotodama</b><small>Tablero de fiesta con tus criaturas y minijuegos · el ganador se lleva un goshuin</small></button>
+    const ov = ovl(`<div class="modal pz-menu"><h3>Juegos de mesa</h3><p class="muted small">Para jugar en familia, en un aparato o cada quien en el suyo.</p>
+      <button class="ar-big pz-gm" id="g1"><span class="pz-gi">${K.ini ? K.ini.ICON.parchis() : ''}</span><b>Parchís</b><small>Individual o por parejas, contra la compu o en vivo</small></button>
+      <button class="ar-big pz-gm" id="g2" style="background:linear-gradient(135deg,#8a5a2b,#3b2414)"><span class="pz-gi">${K.ini ? K.ini.ICON.domino() : ''}</span><b>Dominó</b><small>Doble seis, por parejas o individual · con escuelita</small></button>
+      <button class="ar-big pz-gm" id="g3" style="background:linear-gradient(135deg,#3a3f5c,#111526)"><span class="pz-gi">${K.ini ? K.ini.ICON.chess() : ''}</span><b>Ajedrez</b><small>3D, con reloj de torneo y escuela de aperturas</small></button>
+      <button class="ar-big pz-gm" id="g4" style="background:linear-gradient(135deg,#7a3b1c,#2a120a)"><span class="pz-gi">${K.ini ? K.ini.ICON.dice() : ''}</span><b>Dados mentirosos</b><small>Vasos y dados en 3D: apuesta o grita «¡Mentiroso!»</small></button>
+      <button class="ar-big pz-gm" id="g5" style="background:linear-gradient(135deg,#ff4d6d,#9b3bff 55%,#3d8bff)"><span class="pz-gi">${K.ini ? K.ini.ICON.fiesta() : ''}</span><b>Fiesta Kotodama</b><small>Tablero de fiesta con tus criaturas y minijuegos · el ganador se lleva un goshuin</small></button>
       <button class="btn wide ghost" id="cl" style="margin-top:10px">Cerrar</button></div>`);
     $('#cl', ov).onclick = () => ov.remove(); $('#g1', ov).onclick = () => { ov.remove(); G.parchisMenu(P); }; $('#g2', ov).onclick = () => { ov.remove(); G.dominoMenu(P); }; $('#g4', ov).onclick = () => { ov.remove(); G.liarMenu && G.liarMenu(P); }; $('#g5', ov).onclick = () => { ov.remove(); G.fiestaMenu && G.fiestaMenu(P); }; $('#g3', ov).onclick = () => { ov.remove(); if (G.chessMenu) G.chessMenu(P); else K.toast('El ajedrez llega muy pronto'); };
   };
