@@ -23,7 +23,7 @@ const bell = (f, t0 = 0, d = .5, v = .08) => { tone(f, t0, d, 'sine', v); tone(f
 const sfx = {
   hop: () => { const p = rnd(.95, 1.1); tone(420 * p, 0, .12, 'sine', .12, 760 * p); },
   land: () => { tone(150, 0, .12, 'sine', .16, 80); K.noise && ac() && K.noise(0, .06, .08, 600); },
-  coin: (n = 1) => { for (let k = 0; k < Math.min(6, n); k++) { bell(1047 * Math.pow(2, PENTA[k % 5] / 12), k * .07, .35, .06); } },
+  coin: (n = 1) => { const CN = G.FZ_JUICE && G.FZ_JUICE.coin; for (let k = 0; k < Math.min(6, n); k++) { if (CN) setTimeout(() => CN.ding(k), k * 75); else bell(1047 * Math.pow(2, PENTA[k % 5] / 12), k * .07, .35, .06); } }, // «ka-ching» propio (fiesta-dado.js)
   lose: () => { tone(523, 0, .22, 'triangle', .08, 392); tone(392, .16, .3, 'triangle', .08, 330); },
   roll: () => { for (let k = 0; k < 6; k++) bell(660 * Math.pow(2, PENTA[ri(6)] / 12), k * .05, .12, .03); },
   hit: () => { bell(784, 0, .25, .08); bell(1175, .06, .35, .07); },
@@ -323,14 +323,16 @@ const float = (i, txt, cls = '') => { if (!S) return; const p = S.pl[i]; const v
   const e = document.createElement('div'); e.className = 'fz-float ' + cls; e.innerHTML = txt; e.style.left = ((q.x + 1) / 2 * r.width + r.left) + 'px'; e.style.top = ((1 - q.y) / 2 * r.height + r.top) + 'px'; document.body.appendChild(e); setTimeout(() => e.remove(), 1500); };
 const coinMesh = () => { const TH = T(); if (!S.coinGeo) { S.coinGeo = new TH.CylinderGeometry(.32, .32, .08, 24); S.coinMat = [new TH.MeshStandardMaterial({ color: 0xffc21a, metalness: .8, roughness: .25, emissive: 0x6a4500 }), new TH.MeshStandardMaterial({ map: canvasTex(128, 128, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, 64); g.addColorStop(0, '#fff3a6'); g.addColorStop(.7, '#ffc21a'); g.addColorStop(1, '#d48a00'); c.fillStyle = g; c.fillRect(0, 0, w, h); c.fillStyle = '#b36b00'; c.font = 'bold 70px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('福', w / 2, h / 2 + 4); }), metalness: .6, roughness: .3, emissive: 0x4a3000 })]; }
   const m = new TH.Mesh(S.coinGeo, [S.coinMat[0], S.coinMat[1], S.coinMat[1]]); m.rotation.x = Math.PI / 2; return m; };
-const coinFx = (i, d) => { if (!S || !S.pl[i].obj) return; const TH = T(), o = S.pl[i].obj, n = Math.min(10, Math.abs(d)), base = o.position.clone();
-  for (let k = 0; k < n; k++) setTimeout(() => { if (!S) return; const c = coinMesh(); S.st.s.add(c); const from = d > 0 ? base.clone().add(new TH.Vector3(rnd(-1, 1), 5 + k * .2, rnd(-1, 1))) : base.clone().add(new TH.Vector3(0, 1.4, 0)), to = d > 0 ? base.clone().add(new TH.Vector3(0, 1.2, 0)) : base.clone().add(new TH.Vector3(rnd(-3, 3), -.5, rnd(-3, 3)));
+const coinFx = (i, d) => { if (!S || !S.pl[i].obj) return; const TH = T(), o = S.pl[i].obj, n = Math.min(10, Math.abs(d)), base = o.position.clone(), CN = G.FZ_JUICE && G.FZ_JUICE.coin;
+  // Mario (2026-12-17): monedas 3D nuevas: brotan sobre la cabeza en fuente y un imán las lleva al personaje; al perder saltan, rebotan y se apagan
+  if (CN) { if (d > 0) CN.burst(S.st, { mode: 'gain', from: base.clone().add(new TH.Vector3(0, (o.userData.h || 1.4) * 1.3 + .2, 0)), to: o, n }); else { CN.burst(S.st, { mode: 'lose', from: base.clone().add(new TH.Vector3(0, (o.userData.h || 1.4) * .8, 0)), n, ground: base.y }); CN.drop(); } }
+  else for (let k = 0; k < n; k++) setTimeout(() => { if (!S) return; const c = coinMesh(); S.st.s.add(c); const from = d > 0 ? base.clone().add(new TH.Vector3(rnd(-1, 1), 5 + k * .2, rnd(-1, 1))) : base.clone().add(new TH.Vector3(0, 1.4, 0)), to = d > 0 ? base.clone().add(new TH.Vector3(0, 1.2, 0)) : base.clone().add(new TH.Vector3(rnd(-3, 3), -.5, rnd(-3, 3)));
     S.st.tween(d > 0 ? 420 : 600, (q) => { c.position.lerpVectors(from, to, d > 0 ? q * q : q); if (d < 0) c.position.y += Math.sin(q * Math.PI) * 2; c.rotation.z += .35; }).then(() => { if (!S) return; S.st.s.remove(c); if (d > 0) { tone(1318 + k * 40, 0, .09, 'sine', .07); tone(1976 + k * 40, .05, .12, 'sine', .05); S.st.burst(to, ['#ffd45a', '#fff'], 4, { spd: 2, size: .25, life: 300 }); } }); }, k * 90);
-  if (d < 0) { tone(330, 0, .18, 'triangle', .08); tone(247, .12, .25, 'triangle', .07); }
+  if (d < 0 && !(G.FZ_JUICE && G.FZ_JUICE.coin)) { tone(330, 0, .18, 'triangle', .08); tone(247, .12, .25, 'triangle', .07); }
   if (d > 0 && G.FZ_JUICE) G.FZ_JUICE.coinsTo(i, n); // y vuelan a su fichita de la esquina
   const el = document.getElementById('fzc' + i); if (el) { el.parentElement.classList.remove('bump', 'drop'); void el.offsetWidth; el.parentElement.classList.add(d > 0 ? 'bump' : 'drop'); } };
 const itemFx = async (i, k) => { const IT = G.FZ_ITEMS[k]; if (!IT) return; [523, 659, 784, 1047].forEach((f, j) => tone(f, j * .09, .25, 'triangle', .08)); const o = ovl(`<div class="fz-got"><div class="fz-gi">${G.FZ_ICO(k)}</div><b>¡${esc(S.pl[i].name)} consiguió ${esc(IT.n)}!</b><small>${esc(IT.d)}</small></div>`, 'fz-gotov'); S.st.confetti && S.pl[i].obj && S.st.confetti(S.pl[i].obj.position.clone().setY(3), 40); await sleep(1700); o.classList.add('out'); await sleep(300); o.remove(); };
-const addF = (i, n) => { const p = S.pl[i]; const before = p.f; p.f = Math.max(0, p.f + n); const d = p.f - before; if (d) coinFx(i, d); if (d < 0) p.sx.lost -= d; if (d > 0) { sfx.coin(Math.ceil(d / 2)); float(i, '+' + d + ' 🎉', 'good'); } else if (d < 0) { sfx.lose(); float(i, d + ' 🎉', 'bad'); } hud(); return d; };
+const addF = (i, n) => { const p = S.pl[i]; const before = p.f; p.f = Math.max(0, p.f + n); const d = p.f - before; if (d) coinFx(i, d); if (d < 0) p.sx.lost -= d; const CN = G.FZ_JUICE && G.FZ_JUICE.coin; if (d > 0) { if (!CN) sfx.coin(Math.ceil(d / 2)); float(i, '+' + d + ' 🎉', 'good'); } else if (d < 0) { if (!CN) sfx.lose(); float(i, d + ' 🎉', 'bad'); } hud(); return d; };
 const spot = (i, at) => { const n = S.pl.filter((p) => p.pos === at).length, idx = S.pl.filter((p, k) => p.pos === at && k < i).length; if (n <= 1) return [0, 0]; const a = idx / n * Math.PI * 2 + .6; return [Math.cos(a) * .55, Math.sin(a) * .55]; };
 const tileY = (at) => S.tiles[at] ? S.tiles[at].g.position.y : 0;
 const placeAll = () => S.pl.forEach((p, i) => { const q = S.pts[p.pos], [dx, dz] = spot(i, p.pos); p.obj.position.set(q.x + dx, .3 + tileY(p.pos), q.z + dz); });
@@ -668,9 +670,9 @@ const sealToll = async (i) => { const p = S.pl[i], mk = S.marks && S.marks[p.pos
   await banner(`<span style="color:#c8201a">㊞</span> <b>Casilla sellada por ${esc(o.name)}</b><small>${pay ? `${esc(p.name)} le paga ${pay} 🎉` : `${esc(p.name)} no tiene fichas para pagar`}</small>`, 1800, 'bad');
   if (!pay) return; act(p.obj, 'fall', 1.4); act(o.obj, 'cheer', 1.8);
   const a = p.obj.position.clone().setY(p.obj.position.y + 1.6), b = o.obj.position.clone().setY(o.obj.position.y + 1.6), coins = [];
-  for (let k = 0; k < Math.min(10, pay); k++) { const c = emojiSprite('🪙', .55); c.position.copy(a); S.st.s.add(c); coins.push(c); }
-  S.st.look(a.clone().lerp(b, .5), Math.max(8, a.distanceTo(b) * .9), 8);
-  await Promise.all(coins.map((c, k) => sleep(k * 90).then(() => S.st.tween(900, (q) => { c.position.lerpVectors(a, b, q); c.position.y += Math.sin(q * Math.PI) * 3; }).then(() => { S.st.s.remove(c); bell(1319, 0, .2, .05); }))));
+  S.st.look(a.clone().lerp(b, .5), Math.max(8, a.distanceTo(b) * .9), 8); const CN = G.FZ_JUICE && G.FZ_JUICE.coin;
+  if (CN) await CN.burst(S.st, { mode: 'pay', from: a, to: o.obj, n: Math.min(10, pay) }); else { for (let k = 0; k < Math.min(10, pay); k++) { const c = emojiSprite('🪙', .55); c.position.copy(a); S.st.s.add(c); coins.push(c); }
+  await Promise.all(coins.map((c, k) => sleep(k * 90).then(() => S.st.tween(900, (q) => { c.position.lerpVectors(a, b, q); c.position.y += Math.sin(q * Math.PI) * 3; }).then(() => { S.st.s.remove(c); bell(1319, 0, .2, .05); })))); }
   addF(i, -pay); addF(mk.i, pay); await sleep(700); };
 G._fzMonk = (i) => sealCine(i); G._fzSeal2 = (i, at) => stampCine(i, at); G._fzStep = stepFx; G._fzToll = (i) => sealToll(i);
 const diceAway = async ({ dice, f }) => { // se desvanece con calma al empezar a andar
@@ -713,7 +715,8 @@ const endCine = async (pl, wi, gain) => { const ws = (Array.isArray(wi) ? wi : [
   mons.forEach(m => { const q = new TH.Quaternion(); m.parent.getWorldQuaternion(q); const f = new TH.Vector3(0, 0, 1).applyQuaternion(q); m.userData.noFace = true; m.rotation.y = Math.atan2(sideV.x, sideV.z) - Math.atan2(f.x, f.z); });
   await st.tween(900, (k) => { st.camAt.lerpVectors(a0, tgt, k); st.camT.lerpVectors(p0, p1, k); st.camP.lerpVectors(p0, p1, k); }); mons.forEach(m => act(m, 'cheer', 3));
   const n = Math.min(14 * mons.length, (4 + (gain || 6)) * mons.length);
-  for (let k = 0; k < n; k++) setTimeout(() => { if (!S || S.st !== st) return; const c = emojiSprite('🪙', .45), w0 = mons[k % mons.length].getWorldPosition(new TH.Vector3()), from = w0.clone().add(new TH.Vector3(rnd(-1.6, 1.6), 4.5 + rnd(0, 1.5), rnd(-1.6, 1.6))), to = w0.clone().setY(w0.y + 1.1); c.position.copy(from); st.s.add(c);
+  const CN = G.FZ_JUICE && G.FZ_JUICE.coin; if (CN) mons.forEach((m, j) => CN.burst(st, { mode: 'rain', to: m, n: Math.ceil(n / mons.length), delay: .25 + j * .06 })); // lluvia de monedas 3D que el imán lleva a cada ganador
+  else for (let k = 0; k < n; k++) setTimeout(() => { if (!S || S.st !== st) return; const c = emojiSprite('🪙', .45), w0 = mons[k % mons.length].getWorldPosition(new TH.Vector3()), from = w0.clone().add(new TH.Vector3(rnd(-1.6, 1.6), 4.5 + rnd(0, 1.5), rnd(-1.6, 1.6))), to = w0.clone().setY(w0.y + 1.1); c.position.copy(from); st.s.add(c);
       st.tween(420, (e) => { c.position.lerpVectors(from, to, e); c.material.rotation = e * 6; }, (e) => e * e).then(() => { c.visible = false; st.burst(to, ['#ffd45a', '#fff'], 6, { spd: 2, size: .25 }); bell(1047 * Math.pow(2, PENTA[k % 8] / 12), 0, .25, .05); }); }, 250 + k * 120);
   const nm = ws.map(i => esc(pl[i].name)), who = nm.length > 1 ? nm.slice(0, -1).join(', ') + ' y ' + nm[nm.length - 1] : nm[0]; banner(ws.length > 1 ? `🤝 ¡Empate! ¡${who} ganan!${gain ? `<small>+${gain} 🎉 fichas de fiesta para cada quien</small>` : ''}` : `🏆 ¡${who} gana!${gain ? `<small>+${gain} 🎉 fichas de fiesta</small>` : ''}`, 2400); await sleep(250 + n * 120 + 900); };
 // regreso al tablero: la cámara baja desde arriba hasta la ficha del ganador, que brinca con sus monedas
