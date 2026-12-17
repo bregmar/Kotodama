@@ -225,7 +225,7 @@ SOLO.toro = { n: 'Farolito Río Abajo', e: '🏮', noDress: true, d: 'En el fest
       for (let z = 4; z > -290; z -= 4.2) [-1, 1].forEach(s2 => { (Math.random() < .45 ? pin : sak).push([s2 * rnd(5.2, 7.5), z + rnd(-1.5, 1.5), rnd(.9, 1.25)]); if (Math.random() < .4) lan.push(new TH.Vector3(s2 * 4.5, 0, z)); });
       L.forest(lx, 'sakura', sak); L.forest(lx, 'pine', pin); lan.forEach(v => L.toro(lx, v.x, v.z, .9)); L.glows(lx, lan.map(v => v.clone().setY(.95)), '#ffc070', 1);
       for (let z = -6; z > -290; z -= 34) L.string(lx, new TH.Vector3(-5.6, 3.4, z), new TH.Vector3(5.6, 3.4, z - 3), 9, { sag: .7 });
-      const fl = []; for (let k = 0; k < 40; k++) fl.push([rnd(-3.6, 3.6), -rnd(8, 285)]); L.floaters(lx, fl); L.hanabi(lx, { n: 3, R: 130, y0: 30, y1: 55 }); L.village(lx, 14, -1.3, 1.3, 30, 60); }
+      const fl = []; for (let k = 0; k < 40; k++) fl.push([rnd(-3.6, 3.6), -rnd(8, 285)]); L.floaters(lx, fl); L.hanabi(lx, { n: 3, R: 95, y0: 16, y1: 32, r: 13 }); L.village(lx, 14, -1.3, 1.3, 30, 60); }
     else for (let z = 4; z > -290; z -= 5) [-1, 1].forEach(s => { const b = Math.random() < .5 ? G.FZ_PARTS.pine(rnd(.9, 1.3)) : G.FZ_PARTS.tree(true, rnd(1, 1.3)); b.position.set(s * rnd(5, 7), 0, z + rnd(-2, 2)); sc.add(b); if (Math.random() < .35) { const l = X().emojiSprite('🏮', .6); l.position.set(s * 4.4, 1.6, z); sc.add(l); } });
     const land = mesh(new TH.PlaneGeometry(40, 320), Mt(0x3f6b3a, { roughness: 1 })); land.rotation.x = -Math.PI / 2; land.position.set(0, 0, -140); sc.add(land);
     if (!lx) for (let k = 0; k < 18; k++) { const f = X().emojiSprite('🏮', .35); f.position.set(rnd(-3.5, 3.5), .3, -rnd(10, 280)); sc.add(f); }
