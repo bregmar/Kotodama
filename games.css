@@ -777,8 +777,8 @@ body.pz-on .ar-ov{z-index:220}
 .fz-hitbox .fz-hit:active{transform:translateY(3px) scale(.97)}
 @keyframes fzHit{50%{transform:scale(1.06)}}
 .fz-key{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:50%;background:linear-gradient(180deg,#fff,#d9dde6);color:#222;font:900 20px/1 system-ui;font-style:normal;box-shadow:inset 0 -3px 0 #0003,0 2px 6px #0006}
-.fz-key.ps{color:#3d6bff}.fz-key.tap{background:none;box-shadow:none;font-size:28px;animation:fzTap 1.1s ease-in-out infinite}
-@keyframes fzTap{50%{transform:translateY(5px) scale(.9)}}
+.fz-key.ps{color:#3d6bff}.fz-key.tap{background:none;box-shadow:none;font-size:28px;animation:fzTapHand 1.1s ease-in-out infinite}
+@keyframes fzTapHand{50%{transform:translateY(5px) scale(.9)}}
 .fz-peek-s{width:44px;height:44px;padding:0!important;font-size:22px!important;border-radius:50%!important;background:#000a!important;border:2px solid #fff6!important}
 @media (max-width:540px){.fz-hitbox{bottom:calc(env(safe-area-inset-bottom) + 64px)}}
 /* destello al golpear el dado */
@@ -805,3 +805,12 @@ body.pz-on .ar-ov{z-index:220}
 .ar-ov.fz-fork .fz-ab{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:var(--c);color:#222;font-weight:900;font-size:18px;box-shadow:inset 0 -3px 0 #0003}
 .ar-ov.fz-fork .fz-fo{display:flex;flex-direction:column;line-height:1.15}.ar-ov.fz-fork .fz-fo small{font-size:12px;opacity:.85;font-weight:700}
 @media (max-width:540px){.ar-ov.fz-fork{padding-bottom:calc(env(safe-area-inset-bottom) + 64px)!important}}
+
+/* Farolitos Gemelos: 4 botones en rombo como los de un control */
+.fz-pad4{position:absolute;pointer-events:auto;touch-action:none;display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(3,64px);gap:4px;background:#0004;border-radius:50%;padding:10px;border:3px solid var(--c)}
+.fz-pad4.l{left:calc(env(safe-area-inset-left) + 10px)}.fz-pad4.r{right:calc(env(safe-area-inset-right) + 10px)}.fz-pad4.b{bottom:calc(env(safe-area-inset-bottom) + 12px)}.fz-pad4.t{top:calc(env(safe-area-inset-top) + 120px)}
+.fz-pad4 button{width:64px;height:64px;border-radius:50%;border:4px solid #fff;background:#1d1a2a;color:var(--lc);font:900 30px system-ui;box-shadow:0 5px 0 #0006,inset 0 0 0 3px var(--lc);touch-action:none;padding:0}
+.fz-pad4 button.u{grid-area:1/2}.fz-pad4 button.r{grid-area:2/3}.fz-pad4 button.d{grid-area:3/2}.fz-pad4 button.l{grid-area:2/1}
+.fz-pad4 button.hit,.fz-pad4 button.gp-hit{animation:fzTap .12s;background:var(--lc);color:#fff}
+.fz-pad4 img{grid-area:2/2;width:46px;height:46px;object-fit:contain;place-self:center;pointer-events:none}
+.fzc-part>.fz-pad4{zoom:1.6}

@@ -143,27 +143,89 @@ MINI.linternas = { n: 'Lluvia de Linternas', e: '🏮', d: 'Caen linternas del c
 
 // 9) El sumo ahora vive en fiesta-minis-sumo.js («¡Hakkeyoi! Gran Sumo», dohyō completo)
 
-// ===================== 10) Memoria de linternas (memoria) =====================
-MINI.memoria = { n: 'Memoria de Linternas', e: '🧠', d: 'Tanuki enciende las linternas de la izquierda y la derecha en un orden. ¡Repite el orden con tus dos botones! Cada ronda es más larga; si te equivocas, quedas fuera.', how: () => '◀ ▶ Repite el orden',
+// ===================== 10) Farolitos Gemelos (memoria) =====================
+// 4 faroles chōchin en rombo, como los botones de un control (△ arriba, ○ derecha, ✕ abajo, □ izquierda).
+// Tanuki los enciende en un orden y cada quien lo repite con sus 4 botones (o con el control: misma posición).
+const LAN = [ // 0 arriba, 1 derecha, 2 abajo, 3 izquierda
+  { sym: '△', col: 0x22c070, css: '#22c070', x: 0, y: 1.75, f: 523 },
+  { sym: '○', col: 0xe8302a, css: '#e8302a', x: 1.95, y: 0, f: 659 },
+  { sym: '✕', col: 0x2f7dff, css: '#2f7dff', x: 0, y: -1.75, f: 392 },
+  { sym: '□', col: 0xff5fb0, css: '#ff5fb0', x: -1.95, y: 0, f: 784 }];
+// farol de papel japonés: costillas de bambú, tapas negras, cordón, borla y su símbolo pintado
+const chochin = (L, r, gtex) => { const TH = T(), C = X(), g = new TH.Group();
+  const tx = C.canvasTex(512, 256, (c, w, h) => { c.fillStyle = '#fff6e6'; c.fillRect(0, 0, w, h); const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#0000'); gr.addColorStop(.5, L.css + '55'); gr.addColorStop(1, '#0000'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
+    c.strokeStyle = '#0002'; c.lineWidth = 2; for (let x = 0; x < w; x += 10) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); }
+    c.fillStyle = L.css; c.fillRect(0, 0, w, 26); c.fillRect(0, h - 26, w, 26);
+    [w * .25, w * .75].forEach(cx => { c.fillStyle = '#fff'; c.beginPath(); c.arc(cx, h / 2, 62, 0, 7); c.fill(); c.lineWidth = 10; c.strokeStyle = L.css; c.stroke(); c.font = '900 92px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = L.css; c.fillText(L.sym, cx, h / 2 + 4); }); });
+  const mat = new TH.MeshStandardMaterial({ map: tx, color: 0xffffff, emissive: L.col, emissiveMap: tx, emissiveIntensity: .08, roughness: .75 });
+  const body = new TH.Mesh(new TH.SphereGeometry(r, 32, 24), mat); body.scale.y = 1.3; g.add(body);
+  const rib = new TH.MeshStandardMaterial({ color: 0x000000, transparent: true, opacity: .18 });
+  for (let k = -4; k <= 4; k++) { const a = k / 5 * Math.PI / 2, rr = r * Math.cos(a) * 1.005; const ring = new TH.Mesh(new TH.TorusGeometry(rr, .012, 6, 40), rib); ring.rotation.x = Math.PI / 2; ring.position.y = r * 1.3 * Math.sin(a); g.add(ring); }
+  const blk = new TH.MeshStandardMaterial({ color: 0x1b1714, roughness: .5, metalness: .2 });
+  [1, -1].forEach(s => { const cap = new TH.Mesh(new TH.CylinderGeometry(r * .55, r * .6, .16, 24), blk); cap.position.y = s * r * 1.2; g.add(cap); const lip = new TH.Mesh(new TH.TorusGeometry(r * .58, .025, 6, 24), Mt(0xd9a630, { metalness: .6, roughness: .3 })); lip.rotation.x = Math.PI / 2; lip.position.y = s * r * 1.12; g.add(lip); });
+  const hook = new TH.Mesh(new TH.TorusGeometry(.09, .018, 6, 16), blk); hook.position.y = r * 1.38; g.add(hook);
+  const tas = new TH.Mesh(new TH.ConeGeometry(.08, .3, 8), Mt(L.col)); tas.position.y = -r * 1.45; g.add(tas); const knot = new TH.Mesh(new TH.SphereGeometry(.05, 8, 6), Mt(0xd9a630)); knot.position.y = -r * 1.3; g.add(knot);
+  const lt = new TH.PointLight(L.col, 0, 7); g.add(lt);
+  const glow = new TH.Sprite(new TH.SpriteMaterial({ map: gtex, color: L.col, transparent: true, opacity: 0, depthWrite: false, blending: TH.AdditiveBlending }));
+  glow.scale.setScalar(r * 6); g.add(glow);
+  g.userData = { mat, lt, glow, body }; return g; };
+// fondo: noche de festival con puestos, cuerdas de faroles, salón, pagoda, arces y montañas
+const festBack = (st, sc) => { const TH = T(), FX2 = G.FZ_FX2, PT = G.FZ_PARTS, pick = (a) => a[ri(a.length)];
+  const fl = mesh(new TH.PlaneGeometry(90, 90), Mt(0x6a5a4c, { roughness: .95 })); fl.rotation.x = -Math.PI / 2; sc.add(fl);
+  for (let x = -12; x <= 12; x += 1.5) for (let z = -16; z <= 6; z += 1.5) { const s = mesh(new TH.BoxGeometry(1.4, .04, 1.4), Mt(pick([0x8a7a66, 0x7d6e5c, 0x948472]), { roughness: 1 })); s.position.set(x + (z % 3 ? .75 : 0), .02, z); sc.add(s); }
+  for (let k = 0; k < 90; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffffff, transparent: true, opacity: rnd(.3, .9), depthWrite: false })); s.scale.setScalar(rnd(.12, .3)); s.position.set(rnd(-60, 60), rnd(16, 40), -60); sc.add(s); }
+  if (FX2 && FX2.hall) { const h = FX2.hall({ w: 7, d: 4.4, h: 2, ph: .9, post: 0xe0261e, roof: 0x2c3e66, bracket: 0x1fa37a, shachi: true }); h.position.set(0, 0, -20); h.scale.setScalar(1.3); sc.add(h);
+    const pg = FX2.pagoda(5, { body: 0xe0261e, roof: 0x2c3e66 }); pg.position.set(-15, 0, -24); sc.add(pg);
+    for (const [x, z] of [[-11, -12], [12, -13], [-19, -17], [20, -18]]) { const t = Math.abs(x) > 15 ? FX2.maple() : FX2.sakura(); t.position.set(x, 0, z); t.scale.setScalar(rnd(1.3, 1.7)); sc.add(t); }
+    if (FX2.stall) [[-8.5, -6, .5], [8.5, -6, -.5], [-9.5, -1, .9], [9.5, -1, -.9]].forEach(([x, z, ry], k) => { const s = FX2.stall([0xe0392b, 0x2f7dff, 0xff5fb0, 0x22c070][k]); s.position.set(x, 0, z); s.rotation.y = ry; s.scale.setScalar(1.5); sc.add(s); });
+    if (FX2.chochin) for (let k = -7; k <= 7; k++) for (const z of [-9, -13]) { const c = FX2.chochin(.22, k % 2 ? 0xd42a1e : 0xffd23a); c.position.set(k * 1.5, 4.6 - Math.cos(k / 7 * 1.4) * .9 + (z + 9) * -.1, z); sc.add(c); }
+  } else { const h = PT.hall(10, 4); h.position.set(0, 0, -20); sc.add(h); }
+  for (const x of [-6.5, 6.5]) { const l = PT.lanternStone(1.4); l.position.set(x, 0, -3); sc.add(l); }
+  for (let k = 0; k < 7; k++) { const m = mesh(new TH.ConeGeometry(rnd(9, 13), rnd(7, 11), 9), Mt([0x1f5a6a, 0x2a4a7a, 0x233f66][k % 3], { flatShading: true })); m.position.set(-36 + k * 12, 2.5, -45 - rnd(0, 8)); sc.add(m); }
+  const moon = new TH.Mesh(new TH.SphereGeometry(3, 24, 16), new TH.MeshBasicMaterial({ color: 0xfff2c0 })); moon.position.set(22, 26, -70); sc.add(moon); };
+// 4 botones táctiles en rombo; orden en el DOM = abajo, derecha, izquierda, arriba (así el control físico usa la misma posición)
+const pads4 = (players, onInput) => { const C = X(), box = document.createElement('div'); box.className = 'fz-pads'; const hs = players.map((p, i) => i).filter(i => players[i].kind === 'human');
+  const cs = [['l', 'b'], ['r', 'b'], ['l', 't'], ['r', 't']], ORD = [2, 1, 3, 0], DIR = ['U', 'R', 'D', 'L'], CL = ['u', 'r', 'd', 'l'];
+  hs.forEach((i, k) => { const [x, y] = cs[k]; const el = document.createElement('div'); el.className = `fz-pad4 ${x} ${y}`; el.style.setProperty('--c', C.COLS[i]);
+    el.innerHTML = ORD.map(s => `<button data-s="${s}" data-d="${DIR[s]}" class="${CL[s]}" style="--lc:${LAN[s].css}">${LAN[s].sym}</button>`).join('') + `<img src="${(C.img || C.AR().img)(players[i].c)}" alt="">`; box.appendChild(el);
+    el.querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); onInput(i, +b.dataset.s); })); });
+  const kd = (e) => { if (e.repeat) return; const m = { ArrowUp: [0, 0], ArrowRight: [0, 1], ArrowDown: [0, 2], ArrowLeft: [0, 3], w: [1, 0], d: [1, 1], s: [1, 2], a: [1, 3] }[e.key]; if (m && hs[m[0]] != null) { e.preventDefault(); onInput(hs[m[0]], m[1]); } };
+  addEventListener('keydown', kd); document.getElementById('fzov').appendChild(box); return () => { box.remove(); removeEventListener('keydown', kd); }; };
+MINI.memoria = { n: 'Farolitos Gemelos', e: '🏮', d: 'Tanuki enciende los <b>4 faroles</b> en un orden: △ arriba, ○ derecha, ✕ abajo y □ izquierda, como los botones de un control. ¡Repite el orden con tus 4 botones (o con los botones del control en la misma posición)! Cada ronda es más larga y más rápida; si te equivocas, quedas fuera.', how: () => '△ ○ ✕ □ Repite el orden',
   run: async (S0) => {
-    const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#1a1a3a', '#3a2a5a', '#7a4a6a'); st.setScene(sc); const n = S0.pl.length, W = 3;
-    F.floor(sc, 0x2a2a3a, 80); const big = [0, 1].map(s => { const l = mesh(new TH.SphereGeometry(1.2, 24, 16), Mt(s ? 0x2b6cd6 : 0xd7261e, { emissive: s ? 0x2b6cd6 : 0xd7261e, emissiveIntensity: .15 })); l.scale.y = 1.25; l.position.set(s ? 3 : -3, 4.5, -5); sc.add(l); const g = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: s ? 0x6ab8ff : 0xff6a4a, transparent: true, opacity: 0, depthWrite: false, blending: TH.AdditiveBlending })); g.scale.setScalar(6); g.position.copy(l.position); sc.add(g); return { l, g }; });
-    const tan = G.FZ_TANUKI(); tan.position.set(0, 0, -5); sc.add(tan);
+    const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#141a4a', '#4a3a8a', '#ff9a6a'); st.setScene(sc); sc.fog && (sc.fog.near = 30, sc.fog.far = 110); const n = S0.pl.length, W = 3;
+    sc.children.filter(o => o.isLight).forEach(l => l.intensity *= .8); festBack(st, sc);
+    // armazón de madera con los 4 faroles colgando en rombo
+    const CX = 0, CY = 5.1, CZ = -5.2, wood = Mt(0x6b3a1e, { roughness: .8 }), red = Mt(0xe0261e, { roughness: .5 });
+    [-3.4, 3.4].forEach(x => { const p = mesh(new TH.BoxGeometry(.32, 7.8, .32), red); p.position.set(x, 3.9, CZ); sc.add(p); const b = mesh(new TH.CylinderGeometry(.3, .36, .3, 12), Mt(0x222222)); b.position.set(x, .15, CZ); sc.add(b); });
+    const beam = mesh(new TH.BoxGeometry(8.2, .34, .4), Mt(0x1d1a16)); beam.position.set(0, 7.75, CZ); sc.add(beam); const beam2 = mesh(new TH.BoxGeometry(7.2, .24, .3), red); beam2.position.set(0, 7.2, CZ); sc.add(beam2);
+    const big = LAN.map((L, s) => { const g = chochin(L, .62, st.glow); g.position.set(CX + L.x, CY + L.y, CZ + .1); sc.add(g);
+      const top = CY + L.y + .85, cord = mesh(new TH.CylinderGeometry(.015, .015, 7.2 - top, 4), Mt(0x1d1a16)); cord.position.set(CX + L.x, (7.2 + top) / 2, CZ + .1); sc.add(cord); return g; });
+    // Tanuki 3D (el bueno, el del tablero) sobre su tarima, debajo de los faroles
+    const plat = mesh(new TH.CylinderGeometry(1.1, 1.25, .3, 32), Mt(0xe0262e)); plat.position.set(0, .15, -3.4); sc.add(plat);
+    const rim = mesh(new TH.TorusGeometry(1.12, .05, 8, 40), Mt(0xffd45a, { metalness: .4 })); rim.rotation.x = Math.PI / 2; rim.position.set(0, .3, -3.4); sc.add(rim);
+    let tan = G.FZ_TANUKI3D ? await G.FZ_TANUKI3D(1.7).catch(() => null) : null; if (!tan) tan = G.FZ_TANUKI(); if (tan.userData.props) tan.userData.props.forEach(o => o.visible = false);
+    const troot = new TH.Group(); troot.position.set(0, .3, -3.4); troot.add(tan); sc.add(troot);
     const P = []; for (let i = 0; i < n; i++) { const x = F.laneX(i, n, W); const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(x, 0, 2); mon.rotation.y = Math.PI; sc.add(mon);
-      const mini = [0, 1].map(s => { const l = mesh(new TH.SphereGeometry(.28, 14, 10), Mt(s ? 0x2b6cd6 : 0xd7261e, { emissive: s ? 0x2b6cd6 : 0xd7261e, emissiveIntensity: .1 })); l.position.set(x + (s ? .6 : -.6), 2.3, 2); sc.add(l); return l; });
-      P.push({ mon, mini, alive: true, pos: 0, best: 0, cpu: S0.pl[i].kind !== 'human' }); }
-    G.FZ_FIT(st, new TH.Vector3(0, 2, 0), 6.5 + n * .6, 2.8, (n - 1) / 2 * W + 1.1, 2); st.camP.copy(st.camT); const tg = F.tags(st, P.map(p => p.mon), 'sm');
-    const flash = async (L, ms, s) => { L.l.material.emissiveIntensity = 1.2; L.g.material.opacity = .9; C.tone(s ? 660 : 440, 0, ms / 1000, 'triangle', .1); await sleep(ms); L.l.material.emissiveIntensity = .15; L.g.material.opacity = 0; await sleep(120); };
-    const seq = []; let phase = 'show', want = null;
-    const press = (i, s) => { const p = P[i]; if (phase !== 'input' || !p.alive || p.pos >= seq.length) return; const m = p.mini[s]; m.material.emissiveIntensity = 1.2; setTimeout(() => m.material.emissiveIntensity = .1, 180); C.tone(s ? 660 : 440, 0, .12, 'triangle', .06);
-      if (seq[p.pos] === s) { p.pos++; if (p.pos === seq.length) { p.best = seq.length; tg.set(i, '✅'); C.sfx.coin(1); } } else { p.alive = false; p.outAt = seq.length; tg.set(i, '❌'); C.sfx.lose(); p.mon.userData.hitK = 1; F.toStone && null; } };
-    const off = F.pads2(S0.pl, press); await C.countdown();
-    for (let round = 1; round <= 12; round++) { seq.push(ri(2)); if (round === 1) seq.push(ri(2)); phase = 'show'; P.forEach((p, i) => { p.pos = 0; if (p.alive) tg.set(i, `Ronda ${round}`); }); tg.place(); await C.banner(`👀 Mira bien: ${seq.length} linternas`, 900);
-      const sp = Math.max(260, 520 - round * 25); for (const s of seq) { tan.userData.armR && (tan.userData.armR.rotation.z = s ? -.6 : .9); await flash(big[s], sp, s); }
-      phase = 'input'; await C.banner('¡Tu turno!', 500); P.forEach((p, i) => { if (p.cpu && p.alive) { const ok = Math.random() < Math.max(.35, .98 - seq.length * .055); const errAt = ok ? -1 : ri(seq.length); seq.forEach((s, k) => setTimeout(() => press(i, k === errAt ? 1 - s : s), 400 + k * rnd(250, 420))); } });
-      const lim = 2 + seq.length * .7; const ck = F.clock(lim); await F.runLoop(st, (t) => { ck.set(t); tg.place(); return t > lim || P.every(p => !p.alive || p.pos >= seq.length); }); ck.rm();
+      const ring = mesh(new TH.CylinderGeometry(.75, .75, .05, 28), new TH.MeshBasicMaterial({ color: C.COLS[i], transparent: true, opacity: .75 })); ring.position.set(x, .05, 2); sc.add(ring);
+      const mini = LAN.map((L, s) => { const l = mesh(new TH.SphereGeometry(.17, 14, 10), Mt(L.col, { emissive: L.col, emissiveIntensity: .1 })); l.scale.y = 1.25; l.position.set(x + L.x * .24, 2.55 + L.y * .24, 2); sc.add(l); return l; });
+      mon.userData.tagY = 3.3; P.push({ mon, mini, alive: true, pos: 0, best: 0, cpu: S0.pl[i].kind !== 'human' }); }
+    G.FZ_FIT(st, new TH.Vector3(0, 3.3, -1), 9 + n * .5, 2.6, (n - 1) / 2 * W + 1.2, 2); st.camP.copy(st.camT); const tg = F.tags(st, P.map(p => p.mon), 'sm');
+    let bob = 0; const tanUpd = (t, dt) => { bob = Math.max(0, bob - dt * 3); troot.position.y = .3 + Math.sin(bob * Math.PI) * .35; };
+    st.upd && st.upd.push && st.upd.push(tanUpd);
+    const light = (s, on) => { const u = big[s].userData; u.mat.emissiveIntensity = on ? 1.1 : .08; u.lt.intensity = on ? 3.5 : 0; u.glow.material.opacity = on ? .95 : 0; big[s].scale.setScalar(on ? 1.12 : 1); };
+    const flash = async (s, ms) => { light(s, true); bob = 1; troot.rotation.y = [0, -.5, 0, .5][s]; C.tone(LAN[s].f, 0, ms / 1000, 'triangle', .1); await sleep(ms); light(s, false); await sleep(Math.max(70, ms * .25)); };
+    const seq = []; let phase = 'show';
+    const press = (i, s) => { const p = P[i]; if (phase !== 'input' || !p.alive || p.pos >= seq.length) return; const m = p.mini[s]; m.material.emissiveIntensity = 1.3; m.scale.setScalar(1.4); setTimeout(() => { m.material.emissiveIntensity = .1; m.scale.set(1, 1.25, 1); }, 200); C.tone(LAN[s].f, 0, .12, 'triangle', .06);
+      if (seq[p.pos] === s) { p.pos++; if (p.pos === seq.length) { p.best = seq.length; tg.set(i, '✅'); C.sfx.coin(1); } } else { p.alive = false; p.outAt = seq.length; tg.set(i, '❌ ' + LAN[seq[p.pos]].sym); C.sfx.lose(); p.mon.userData.hitK = 1; } };
+    const off = pads4(S0.pl, press); await C.countdown();
+    for (let round = 1; round <= 14; round++) { seq.push(ri(4)); if (round === 1) seq.push(ri(4)); phase = 'show'; P.forEach((p, i) => { p.pos = 0; if (p.alive) tg.set(i, `Ronda ${round}`); }); tg.place(); await C.banner(`👀 Mira bien: ${seq.length} faroles`, 900);
+      const sp = Math.max(230, 500 - round * 25); for (const s of seq) await flash(s, sp); troot.rotation.y = 0;
+      phase = 'input'; await C.banner('¡Tu turno!', 500); P.forEach((p, i) => { if (p.cpu && p.alive) { const ok = Math.random() < Math.max(.3, .97 - seq.length * .06); const errAt = ok ? -1 : ri(seq.length); seq.forEach((s, k) => setTimeout(() => press(i, k === errAt ? (s + 1 + ri(3)) % 4 : s), 400 + k * rnd(250, 420))); } });
+      const lim = 2 + seq.length * .75; const ck = F.clock(lim); await F.runLoop(st, (t) => { ck.set(t); tg.place(); return t > lim || P.every(p => !p.alive || p.pos >= seq.length); }); ck.rm();
       P.forEach((p, i) => { if (p.alive && p.pos < seq.length) { p.alive = false; p.outAt = seq.length; tg.set(i, '⌛'); } }); phase = 'show'; tg.place(); await sleep(700);
       const alive = P.filter(p => p.alive).length; if (alive <= 1 && n > 1) break; if (!alive) break; }
-    off(); P.forEach((p, i) => tg.set(i, `🏮 ${p.best}`)); tg.place(); await sleep(1300); tg.rm(); return F.rankBy(n, i => (P[i].alive ? 100 : 0) + P[i].best);
+    off(); if (st.upd && st.upd.indexOf) { const k = st.upd.indexOf(tanUpd); if (k >= 0) st.upd.splice(k, 1); }
+    P.forEach((p, i) => tg.set(i, `🏮 ${p.best}`)); tg.place(); await sleep(1300); tg.rm(); return F.rankBy(n, i => (P[i].alive ? 100 : 0) + P[i].best);
   } };
 })();
