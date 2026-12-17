@@ -407,6 +407,23 @@ const mapPeek = async (i) => { const TH = T(), p = S.pl[i], marks = []; const vi
   await new Promise(r => b.onclick = r); b.remove(); marks.forEach(m => S.st.s.remove(m)); S.pl.forEach((q, j) => { if (q.obj) q.obj.visible = vis[j]; }); focus(i); };
 const roundBox = (s) => { const TH = T(), g = new TH.BoxGeometry(s, s, s, 6, 6, 6), P = g.attributes.position, v = new TH.Vector3(); for (let k = 0; k < P.count; k++) { v.fromBufferAttribute(P, k); const n = v.clone().normalize().multiplyScalar(s * .72); v.lerp(n, .42); P.setXYZ(k, v.x, v.y, v.z); } g.computeVertexNormals(); return g; };
 let fsF = null; const C0 = { tone: (...a) => tone(...a) };
+const KNUM = (n) => { const d = '〇一二三四五六七八九'; if (n <= 10) return n === 10 ? '十' : d[n]; return (n >= 20 ? d[Math.floor(n / 10)] : '') + '十' + (n % 10 ? d[n % 10] : ''); };
+const stepTex = (n, col) => canvasTex(256, 256, (g) => { // Mario: números de pasos bonitos, estilo japonés (sello redondo, cifra con pincel y su kanji)
+  g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.arc(128, 136, 112, 0, 7); g.fill(); g.fillStyle = col; g.beginPath(); g.arc(128, 128, 112, 0, 7); g.fill();
+  g.lineWidth = 10; g.strokeStyle = '#fff8e6'; g.stroke(); g.lineWidth = 4; g.strokeStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.arc(128, 128, 94, 0, 7); g.stroke();
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.font = `${n > 9 ? 116 : 140}px KotoDice, "Baloo 2", system-ui, sans-serif`;
+  g.lineWidth = 18; g.strokeStyle = '#1a1a1a'; g.strokeText(String(n), 128, 112); g.fillStyle = '#fff'; g.fillText(String(n), 128, 112);
+  g.font = '900 40px "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif'; g.lineWidth = 8; g.strokeText(KNUM(n) + '歩', 128, 196); g.fillStyle = '#ffe27a'; g.fillText(KNUM(n) + '歩', 128, 196); });
+const stepBadge = (i, n) => { const TH = T(), p = S.pl[i], sp = new TH.Sprite(new TH.SpriteMaterial({ map: stepTex(n, COLS[i]), transparent: true, depthWrite: false, depthTest: false })); sp.renderOrder = 20; sp.userData.s = 1.5; sp.scale.setScalar(.01); S.st.s.add(sp);
+  const side = new TH.Vector3(), fol = () => { const o = p.obj; if (!o || !sp.parent) return; const h = o.userData.h || 1.3; side.set(1, 0, 0).applyQuaternion(S.st.cam.quaternion).setY(0).normalize().multiplyScalar(1.05 * h + .5); sp.position.copy(o.position).add(side); sp.position.y += .75 * h + (o.userData.ride ? 0 : .3); };
+  fol(); S.st.upd.push(fol); sp.userData.n = n;
+  sp.userData.set = (m) => { if (!sp.parent || m === sp.userData.n) return; sp.userData.n = m; const old = new TH.Sprite(new TH.SpriteMaterial({ map: sp.material.map, transparent: true, depthWrite: false, depthTest: false })); old.renderOrder = 19; old.position.copy(sp.position); old.scale.copy(sp.scale); S.st.s.add(old);
+    S.st.tween(450, (k) => { old.position.y = sp.position.y - k * 1.1; old.material.opacity = 1 - k; old.scale.setScalar(sp.userData.s * (1 - .35 * k)); }).then(() => { S && S.st.s.remove(old); old.material.map !== sp.material.map && old.material.dispose(); });
+    sp.material.map = stepTex(m, COLS[i]); S.st.tween(320, (k) => sp.scale.setScalar(sp.userData.s * (.55 + .45 * eBack(k)))); };
+  sp.userData.off = async () => { if (!sp.parent) return; await S.st.tween(500, (k) => { sp.scale.setScalar(sp.userData.s * (1 - k)); sp.material.opacity = 1 - k; }); if (!S) return; S.st.s.remove(sp); const j = S.st.upd.indexOf(fol); if (j >= 0) S.st.upd.splice(j, 1); };
+  S.st.tween(380, (k) => sp.scale.setScalar(sp.userData.s * eBack(k))); return sp; };
+const DIE_Q = { 3: [0, 1, 0, 0], 4: [0, 1, 0, Math.PI], 1: [0, 1, 0, -Math.PI / 2], 6: [0, 1, 0, Math.PI / 2], 2: [1, 0, 0, Math.PI / 2], 5: [1, 0, 0, -Math.PI / 2] };
+const dieFace = (die, n) => { const TH = T(), d = new TH.Object3D(); d.position.copy(die.position); d.lookAt(S.st.cam.position); const [x, y, z, a] = DIE_Q[n]; return d.quaternion.clone().multiply(new TH.Quaternion().setFromAxisAngle(new TH.Vector3(x, y, z), a)); };
 const rollDice = async (i, nd0) => { // Mario: al golpear el dado solo se ve ese personaje
   const hid = S.pl.filter((q, j) => j !== i && q.obj && q.obj.visible).map(q => q.obj); hid.forEach(o => { o.visible = false; });
   try { return await rollDice0(i, nd0); } finally { hid.forEach(o => { o.visible = true; }); } };
@@ -414,7 +431,7 @@ const rollDice0 = async (i, nd0) => {
   const slow = nd0 < 0, nd = slow ? 1 : nd0, TH = T(), p = S.pl[i], dice = [], vals = [];
   await dieFontLoad(); const dcol = DIE_COL[String(nd0)] || DIE_COL[1];
   for (let d = 0; d < nd; d++) { const die = new TH.Mesh(roundBox(1.2), [1, 6, 2, 5, 3, 4].map(n => new TH.MeshStandardMaterial({ map: dieTex(n, dcol), roughness: .32, metalness: .02 }))); die.castShadow = true; S.st.s.add(die); dice.push(die); }
-  let spin = true; const f = (t, dt) => { if (!spin) return; dice.forEach((die, d) => { if (!die.parent) return; die.rotation.x += dt * (9 + d); die.rotation.y += dt * (11 - d); die.position.set(p.obj.position.x + (d - (nd - 1) / 2) * 1.4, p.obj.position.y + 3.6 + Math.sin(t * 6 + d) * .12, p.obj.position.z); }); }; S.st.upd.push(f);
+  let spin = true; const f = (t, dt) => { dice.forEach((die, d) => { if (!die.parent) return; const px = p.obj.position.x + (d - (nd - 1) / 2) * 1.4, py = p.obj.position.y + 3.6, pz = p.obj.position.z; if (die.userData.n) { die.position.set(px, py + Math.sin(t * 2 + d) * .08, pz); die.quaternion.slerp(dieFace(die, die.userData.n), Math.min(1, dt * 7)); return; } if (!spin) return; die.rotation.x += dt * (9 + d); die.rotation.y += dt * (11 - d); die.position.set(p.obj.position.x + (d - (nd - 1) / 2) * 1.4, p.obj.position.y + 3.6 + Math.sin(t * 6 + d) * .12, p.obj.position.z); }); }; S.st.upd.push(f);
   for (let d = 0; d < nd; d++) {
     let face = 1, fs = null, ft = null; if (slow) { fs = emojiSprite('1', 1.2, COLS[i]); S.st.s.add(fs); ft = setInterval(() => { face = face % 6 + 1; fs.material.map = emojiSprite(String(face), 1.2, COLS[i]).material.map; sfx.beep && C0.tone(500 + face * 60, 0, .05, 'sine', .05); }, 700); S.st.upd.push(fsF = () => { if (fs.parent) fs.position.copy(dice[0].position).add(new TH.Vector3(0, 1.1, 0)); }); }
     if (human(i)) { const box = document.createElement('div'); box.className = 'fz-rollbox'; box.innerHTML = `<button class="fz-roll">🎲 ¡Salta y golpea${nd > 1 ? ` el dado ${d + 1}` : ' el dado'}!<small>${esc(p.name)}${slow ? ' · el dado va en orden: salta en tu número' : ''}</small></button>${d === 0 ? '<button class="fz-peek">🗺️ Ver mapa</button>' : ''}`; $('#fzov').appendChild(box);
@@ -425,12 +442,12 @@ const rollDice0 = async (i, nd0) => {
     await S.st.tween(200, (k) => { o.position.y = y0 + Math.sin(k * Math.PI / 2) * 2.1; o.scale.set(1 - .1 * k, 1 + .15 * k, 1 - .1 * k); });
     sfx.hit(); o.userData.hitK = 1; act(o, 'jump', .9); spin = false; const pow = emojiSprite('💥', 1.6); pow.position.copy(die.position); S.st.s.add(pow); S.st.tween(260, (k) => { pow.scale.setScalar(1.6 + k * 1.2); pow.material.opacity = 1 - k; pow.material.transparent = true; }).then(() => S && S.st.s.remove(pow));
     await S.st.tween(110, (k) => die.scale.set(1 + .45 * k, 1 - .5 * k, 1 + .45 * k)); await S.st.tween(220, (k) => { const e = Math.sin(k * Math.PI * 2.5) * (1 - k); die.scale.set(1 - .3 * e, 1 + .45 * e, 1 - .3 * e); die.position.y += .03 * (1 - k); }); spin = true;
-    const n = slow ? face : 1 + ri(6); if (slow) { S.st.s.remove(fs); S.st.upd.splice(S.st.upd.indexOf(fsF), 1); } vals.push(n); S.st.burst(die.position.clone(), ['#ffd45a', '#fff', COLS[i]], 26, { spd: 6, size: .5, life: 600 }); S.st.s.remove(die);
-    const num = emojiSprite(String(n), 1.3, COLS[i]); num.position.copy(die.position); S.st.s.add(num); S.st.tween(300, (k) => num.scale.setScalar(1.3 * eBack(k))).then(() => setTimeout(() => S && S.st.s.remove(num), 500 + (nd - d) * 300));
+    const n = slow ? face : 1 + ri(6); if (slow) { S.st.s.remove(fs); S.st.upd.splice(S.st.upd.indexOf(fsF), 1); } vals.push(n); S.st.burst(die.position.clone(), ['#ffd45a', '#fff', COLS[i]], 26, { spd: 6, size: .5, life: 600 }); die.userData.n = n; // Mario: el dado se queda mostrando el número que salió
+    S.st.tween(260, (k) => die.scale.setScalar(1 + .25 * eBack(k)));
     await S.st.tween(260, (k) => { o.position.y = y0 + 2.1 * (1 - k * k); o.scale.set(1, 1, 1); }); o.position.set(x0, y0, o.position.z); sfx.land();
   }
-  S.st.upd.splice(S.st.upd.indexOf(f), 1); const tot = vals.reduce((a, b) => a + b, 0);
-  const num = emojiSprite(String(tot), 1.7, COLS[i]); num.position.copy(p.obj.position).add(new TH.Vector3(0, 3.4, 0)); S.st.s.add(num); await S.st.tween(300, (k) => num.scale.setScalar(1.7 * eBack(k)));
+  const tot = vals.reduce((a, b) => a + b, 0); await sleep(350);
+  const num = stepBadge(i, tot); num.userData.dice = { dice, f }; await sleep(380);
   if (nd > 1) await banner(`${vals.join(' + ')} = <b>${tot}</b>`, 900);
   return { n: tot, num };
 };
@@ -630,10 +647,14 @@ const sealToll = async (i) => { const p = S.pl[i], mk = S.marks && S.marks[p.pos
   await Promise.all(coins.map((c, k) => sleep(k * 90).then(() => S.st.tween(900, (q) => { c.position.lerpVectors(a, b, q); c.position.y += Math.sin(q * Math.PI) * 3; }).then(() => { S.st.s.remove(c); bell(1319, 0, .2, .05); }))));
   addF(i, -pay); addF(mk.i, pay); await sleep(700); };
 G._fzMonk = (i) => sealCine(i); G._fzSeal2 = (i, at) => stampCine(i, at); G._fzStep = stepFx; G._fzToll = (i) => sealToll(i);
+const diceAway = async ({ dice, f }) => { // se desvanece con calma al empezar a andar
+  const s0 = dice.map(d => d.scale.x); dice.forEach(d => d.material.forEach(m => { m.transparent = true; }));
+  await S.st.tween(650, (k) => dice.forEach((d, j) => { d.scale.setScalar(s0[j] * (1 - .6 * k)); d.position.y += .012; d.material.forEach(m => { m.opacity = 1 - k; }); }));
+  if (!S) return; dice.forEach(d => { S.st.burst(d.position.clone(), ['#fff', '#ffe27a'], 10, { spd: 2, size: .35, life: 500 }); S.st.s.remove(d); d.material.forEach(m => { m.map && m.map.dispose(); m.dispose(); }); }); const j = S.st.upd.indexOf(f); if (j >= 0) S.st.upd.splice(j, 1); };
 const walk = async (i, n, num) => {
-  const p = S.pl[i]; S._w0 = 1; S._wPrev = null; if (n > 0 && p.obj && p.obj.userData.act) await cloudOn(i);
+  const p = S.pl[i]; S._w0 = 1; S._wPrev = null; if (num && num.userData.dice) { const dd = num.userData.dice; num.userData.dice = null; await diceAway(dd); } if (n > 0 && p.obj && p.obj.userData.act) await cloudOn(i);
   for (let k = n; k > 0; k--) { const nx = await choose(i, p.pos, k); p.hist.push(p.pos); p.pos = nx; p.sx.steps++; await hopTo(i, p.pos, k === 1); stepFx(i, p.pos, n - k, k === 1);
-    if (num) { num.material.map = emojiSprite(String(k - 1), 1, COLS[i]).material.map; num.position.copy(p.obj.position).add(new (T().Vector3)(0, 3.4, 0)); }
+    if (num && num.userData.set) { if (k > 1) num.userData.set(k - 1); else num.userData.off(); }
     const kind = S.nodes[p.pos].k; if (kind === 'shrine') { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await shrineStop(i); if (rd && k > 1 && S) await cloudOn(i); } else if (kind === 'shop' && k > 1 && human(i)) { if ((await ask('<div style="font-size:42px">🏪</div><h3>Pasas por la tienda</h3>', ['Seguir', 'Entrar'])) === 1) await shopStop(i); } }
   if (S && p.obj && p.obj.userData.ride) await cloudOff(i);
 };
@@ -678,7 +699,7 @@ const turnOf = async (i) => {
   await banner(`<span class="dot" style="background:${COLS[i]}"></span> Turno de <b>${esc(p.name)}</b>`, 1000);
   const nd = await useItem(i); if (!S) return;
   const { n, num } = await rollDice(i, nd);
-  await walk(i, n, num); S.st.s.remove(num); placeAll();
+  await walk(i, n, num); if (num.userData.dice) { const dd = num.userData.dice; num.userData.dice = null; await diceAway(dd); } num.userData.off(); placeAll();
   await sealToll(i); if (!S) return;
   const t = S.forceTile || S.nodes[p.pos].k; await sleep(250);
   const F5 = S.fin5 || {}; if (t === 'blue' || t === 'jct' || t === 'start') { p.sx.blue++; addF(i, F5.blue ? 6 : 3); act(p.obj, Math.random() < .5 ? 'cheer' : 'jump', 1.6); } else if (t === 'red') { p.sx.bad++; addF(i, F5.red ? -1 : -3); p.obj.userData.amp = 1.8; act(p.obj, 'fall'); setTimeout(() => p.obj.userData.amp = 1, 1500); }
@@ -1113,5 +1134,5 @@ const fiestaMain = async (P, how) => {
   if (how === 'host' && G.FZ_NET) G.FZ_NET.menu(Object.assign(net, { autoOpen: true }));
 };
 G.FZK = { img, PJ, act, turnTo, T, AR, $, $$, esc, sleep, rnd, ri, ease, eOut, eBack, COLS, ovl, tone, sfx, ac, makeMon, canvasTex, emojiSprite, glowTex, pads, countdown, banner, human: (i) => S.pl[i].kind === 'human' };
-G._fz = () => S; G._fzMiniTime = (k) => miniTime(k, MINI[k]); G._fzCloud = (i) => cloudOn(i); G._fzChoose = (i, at, r) => choose(i, at, r); G._fzMinOn = (on, M) => minOn(on, M); G._fzAsk = ask; G._fzImg = img; G._fzCOLS = COLS; G._fzA = () => ({ S, banner, hopTo, teleport, addF, focus, placeAll, act, sleep, ask, human, hud, sfx, tileY }); G._fzSeal = (i) => sealCine(i); G._fzOpen = open; G._fzMini = MINI;
+G._fz = () => S; G._fzMiniTime = (k) => miniTime(k, MINI[k]); G._fzCloud = (i) => cloudOn(i); G._fzRoll = async (i, nd) => { const { n, num } = await rollDice(i, nd); return { n, num }; }; G._fzWalk = (i, n, num) => walk(i, n, num); G._fzChoose = (i, at, r) => choose(i, at, r); G._fzMinOn = (on, M) => minOn(on, M); G._fzAsk = ask; G._fzImg = img; G._fzCOLS = COLS; G._fzA = () => ({ S, banner, hopTo, teleport, addF, focus, placeAll, act, sleep, ask, human, hud, sfx, tileY }); G._fzSeal = (i) => sealCine(i); G._fzOpen = open; G._fzMini = MINI;
 })();
