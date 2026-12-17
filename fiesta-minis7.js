@@ -135,6 +135,7 @@ const manekiNeko = () => { const TH = T(), g = new TH.Group(), wh = Mt(0xfdfaf3,
   const paw = new TH.Group(); paw.position.set(.3, .62, .1); g.add(paw); const arm = mesh(new TH.SphereGeometry(.09, 10, 8), wh); arm.scale.set(1, 2.1, 1); arm.position.y = .16; paw.add(arm); const pd = mesh(new TH.SphereGeometry(.05, 8, 6), pk); pd.position.set(0, .3, .07); paw.add(pd);
   const tail = mesh(new TH.SphereGeometry(.07, 8, 6), wh); tail.scale.set(1, 2.2, 1); tail.position.set(.24, .2, -.25); tail.rotation.z = -.8; g.add(tail);
   g.userData = { paw, head }; return g; };
+G.FZ_NEKO3D = () => manekiNeko(); // también lo usa «¡El Gato Distinto!»
 // letrero de la casilla con su valor (sin emojis)
 const slotTex = (C, v) => C.canvasTex(128, 96, (c, w, h) => { c.fillStyle = v === 10 ? '#e0262e' : v === 3 ? '#2f7dff' : '#6b4aa8'; c.beginPath(); c.roundRect ? c.roundRect(4, 4, w - 8, h - 8, 18) : c.rect(4, 4, w - 8, h - 8); c.fill(); c.lineWidth = 6; c.strokeStyle = '#ffd45a'; c.stroke();
   c.fillStyle = '#fff'; c.font = '900 58px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(v), w / 2, h / 2 + 3); });
