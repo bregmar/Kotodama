@@ -811,9 +811,10 @@ const vsSpace = async (i) => { const p = S.pl[i], os = S.pl.map((q, j) => j).fil
   focus(w); if (stake) { addF(l, -stake); addF(w, stake); } act(S.pl[w].obj, 'cheer', 2); act(S.pl[l].obj, 'fall', 1.6); await banner(`🏆 <b>${esc(S.pl[w].name)}</b> gana el duelo${stake ? ` y se lleva ${stake} 🎉` : ''}`, 1800); hud(); };
 const PRZ = [['sello', 'lento'], ['dado3', 'azar'], ['dado2', 'cambio']];
 const prizeSpace = async (i) => { const p = S.pl[i], IT = G.FZ_ITEMS; if (!G.FZ_SOLO) return; const tier = PRZ[ri(PRZ.length)], top = tier[ri(2)], low = top === 'sello' || top === 'lento' ? 'dado2' : top === 'dado3' || top === 'azar' ? 'dado2' : 'azar';
-  await banner(`🏆 <b>¡CASILLA DE PREMIO!</b><small>Si lo haces muy bien: ${G.FZ_ICO(top, 'sm')} ${IT[top].n} · si lo haces bien: ${G.FZ_ICO(low, 'sm')} ${IT[low].n}</small>`, 2200);
+  const PJ = G.FZ_JUICE && G.FZ_JUICE.prize; // Mario: más calma y emoción (tarjetas de premio antes, medidor con suspenso después)
+  if (PJ) await PJ.intro(i, top, low); else await banner(`🏆 <b>¡CASILLA DE PREMIO!</b><small>Si lo haces muy bien: ${G.FZ_ICO(top, 'sm')} ${IT[top].n} · si lo haces bien: ${G.FZ_ICO(low, 'sm')} ${IT[low].n}</small>`, 2200);
   const M = pickSub(G.FZ_SOLO, 'sbag'), r = await playSub(M, [p]); focus(i);
-  const k = r >= .7 ? top : r >= .35 ? low : null; if (!k) { await banner('Esta vez no hubo premio… ¡+3 🎉 por intentarlo!', 1500); addF(i, 3); return; }
+  const k = r >= .7 ? top : r >= .35 ? low : null; if (PJ) await PJ.result(i, r, top, low); if (!k) { if (!PJ) await banner('Esta vez no hubo premio… ¡+3 🎉 por intentarlo!', 1500); addF(i, 3); return; }
   if (p.items.length >= 3) { addF(i, IT[k].cost); await banner(`Tu bolsa está llena: te dan ${IT[k].cost} 🎉`, 1500); return; }
   p.items.push(k); act(p.obj, 'cheer', 2); hud(); await itemFx(i, k); };
 const turnOf = async (i) => {
