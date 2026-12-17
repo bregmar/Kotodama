@@ -6,7 +6,7 @@ const rnd = (a, b) => a + Math.random() * (b - a), ri = (n) => Math.floor(Math.r
 const Mt = (c, o) => Z().M(c, o), mesh = (...a) => Z().mesh(...a);
 const col = (i) => parseInt(X().COLS[i].slice(1), 16);
 const act = (o, n, s) => o && o.userData && o.userData.act && o.userData.act(n, s);
-const cpu = (S0, i) => S0.pl[i].kind !== 'human';
+const cpu = (S0, i) => G.FZ_CPU(S0.pl[i]);
 const V3 = (x = 0, y = 0, z = 0) => new (T().Vector3)(x, y, z);
 const win = async (st, P, order, obj = (p) => p.mon) => { const C = X(), w = P[order[0]], o = obj(w); act(w.mon, 'dance', 3); st.confetti(o.getWorldPosition(V3()).add(V3(0, 2.5, 0)), 60); C.sfx.fan(); await sleep(1600); };
 
@@ -71,7 +71,7 @@ MINI.tako = { n: 'Cometa en el Viento', e: '🪁', d: 'Año Nuevo: todos vuelan 
       const km = kadomatsu(); km.position.set(-1.45 * VX - .2, 0, 1.6); g.add(km);
       const mat = mesh(new TH.CircleGeometry(.85, 24), Mt(col(i), { roughness: 1 }), 0, .03, 1.6); mat.rotation.x = -Math.PI / 2; g.add(mat);
       const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(0, 0, 1.6); g.add(mon);
-      P.push({ g, zone, wt, sparks, kite, tails, sline, mon, x: 0, v: 0, in: 0, h: 3.5, cpu: cpu(S0, i), skill: rnd(.55, .9), ix: 0, cool: 0, was: false }); }
+      P.push({ g, zone, wt, sparks, kite, tails, sline, mon, x: 0, v: 0, in: 0, h: 3.5, cpu: cpu(S0, i), skill: G.FZ_K(cpu(S0, i), 'g', rnd(.55, .9)), ix: 0, cool: 0, was: false }); }
     // cámara que mete a todos (personajes de las orillas y cometas hasta arriba) según la forma de la pantalla
     const tv = Math.tan(((st.cam && st.cam.fov) || 45) * Math.PI / 360), hw = (n - 1) * LW / 2 + 1.9 * VX + 1.3, dd = Math.max(hw / (tv * a0), 4.9 / tv) + 1.6;
     st.look(V3(0, 4.1 + (st.portrait ? Math.max(0, dd * tv - 5.7) * .45 : 0), 0), dd / (st.portrait ? 1.3 : 1), 1.4 / (st.portrait ? 1.25 : 1)); st.camP.copy(st.camT); const tg = F.tags(st, P.map(p => p.kite), 'sm'); P.forEach((p, i) => { p.kite.userData.tagY = 1.2; tg.set(i, '🪁 0'); });
@@ -102,7 +102,7 @@ MINI.onsen = { n: 'Aguanta en el Onsen', e: '♨️', d: 'Todos en el baño term
     const sign = X().emojiSprite('♨️', 1.5); sign.position.set(0, 3.4, -R * .75 - .6); sc.add(sign);
     const P = []; for (let i = 0; i < n; i++) { const a = Math.PI * (1.15 + i / Math.max(1, n - 1) * .7) * (n > 1 ? 1 : 0) + (n > 1 ? 0 : Math.PI * 1.5); const hx = Math.cos(a) * R * .55, hz = -Math.sin(a) * R * .4;
       const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(hx, -.25, hz); sc.add(mon); const towel = mesh(new TH.BoxGeometry(.4, .06, .3), Mt(0xffffff), 0, 1.15, 0); mon.add(towel);
-      const out = V3(hx * 1.9, 0, hz + 1.8 + (Math.abs(hx) < .5 ? 1 : 0)); P.push({ mon, home: V3(hx, -.25, hz), out, pts: 0, inW: true, cpu: cpu(S0, i), gut: rnd(.6, 1) }); }
+      const out = V3(hx * 1.9, 0, hz + 1.8 + (Math.abs(hx) < .5 ? 1 : 0)); P.push({ mon, home: V3(hx, -.25, hz), out, pts: 0, inW: true, cpu: cpu(S0, i), gut: G.FZ_K(cpu(S0, i), 'g', rnd(.6, 1)) }); }
     st.look(V3(0, .5, .3), 6 + n * .7, 3.8); st.camP.copy(st.camT); const tg = F.tags(st, P.map(p => p.mon), 'sm'); P.forEach((p, i) => tg.set(i, '♨️ 0'));
     let state = 'wait', t0 = 0, boil = 0, rt = 0;
     const leave = (i) => { const p = P[i]; if (state !== 'go' || !p.inW) return; p.inW = false; const g = Math.round(rt * 10) / 10; p.got = g; C.sfx.hop(); act(p.mon, 'jump', 1);
@@ -176,7 +176,7 @@ MINI.pachinko = { n: 'Pachinko Neko', e: '🐱', d: 'El gato de la suerte mueve 
       const neko = manekiNeko(); neko.scale.setScalar(.85); neko.position.set(0, BH + .52, .2); g.add(neko); const ball = mesh(new TH.SphereGeometry(.13, 14, 10), Mt(0x3a4256, { metalness: .5, roughness: .18 })); g.add(ball);
       const trail = [0, 1, 2, 3].map(k => { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xbfe0ff, transparent: true, opacity: 0, depthWrite: false, blending: TH.AdditiveBlending })); s.scale.setScalar(.32 - k * .05); g.add(s); return s; }); const hist = [];
       const mon = await C.makeMon(S0.pl[i].c, 1); mon.position.set(BW / 2 + .2, -.3, 1.1); mon.rotation.y = -.5; g.add(mon);
-      P.push({ g, pegs, pegM, lights, jack, tul, neko, ball, trail, hist, mon, left: NB, pts: 0, fall: false, bx: 0, by: 0, vx: 0, vy: 0, ph: rnd(0, 6), cpu: cpu(S0, i), skill: rnd(.4, .85), cool: 0, party: 0, hits: [] }); }
+      P.push({ g, pegs, pegM, lights, jack, tul, neko, ball, trail, hist, mon, left: NB, pts: 0, fall: false, bx: 0, by: 0, vx: 0, vy: 0, ph: rnd(0, 6), cpu: cpu(S0, i), skill: G.FZ_K(cpu(S0, i), 'g', rnd(.4, .85)), cool: 0, party: 0, hits: [] }); }
     if (G2) st.look(V3(.3, ROWY * .5 + 3.2, 0), 14.2, 1); else st.look(V3(0, 2.6, 0), 4.8 + n * 2.8, 2.6); st.camP.copy(st.camT);
     const tg = F.tags(st, P.map(p => p.neko), 'sm'); P.forEach((p, i) => { p.neko.userData.tagY = 1.35; tg.set(i, `⚪×${p.left} · ⭐0`); });
     const drop = (i) => { const p = P[i]; if (p.fall || p.left <= 0 || !st._fzGo) return; p.fall = true; p.left--; p.vx = 0; p.vy = 0; p.swat = 1; C.tone(800, 0, .05, 'sine', .05); tg.set(i, `⚪×${p.left} · ⭐${p.pts}`); };
@@ -206,7 +206,7 @@ MINI.kusudama = { n: 'Kusudama Pasa-Pasa', e: '🎊', d: 'La kusudama (bola de f
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#ffcf9a', '#ffe8cc', '#fff7ea'); st.setScene(sc); const n = S0.pl.length;
     F.floor(sc, 0xcfa46a); H5().templeBack(sc, -8); const R = 2.6;
     const P = []; for (let i = 0; i < n; i++) { const a = Math.PI / 2 + (i / n) * Math.PI * 2, x = Math.cos(a) * R, z = Math.sin(a) * R * .8; const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(x, 0, z); mon.lookAt(0, 0, 0); sc.add(mon);
-      const mat = mesh(new TH.CylinderGeometry(.7, .7, .05, 20), Mt(col(i)), x, .03, z); sc.add(mat); P.push({ mon, mat, x, z, out: false, cpu: cpu(S0, i), rt: rnd(.35, .8) }); }
+      const mat = mesh(new TH.CylinderGeometry(.7, .7, .05, 20), Mt(col(i)), x, .03, z); sc.add(mat); P.push({ mon, mat, x, z, out: false, cpu: cpu(S0, i), rt: G.FZ_K(cpu(S0, i), 'b', rnd(.35, .8)) }); }
     const ball = new TH.Group(); sc.add(ball); const bm = mesh(new TH.SphereGeometry(.42, 20, 16), Mt(0xffd23a, { roughness: .4 })); ball.add(bm); for (let k = 0; k < 6; k++) { const s = mesh(new TH.TorusGeometry(.43, .03, 6, 24), Mt([0xd7261e, 0xffffff, 0x2f9e57][k % 3]), 0, 0, 0); s.rotation.y = k * Math.PI / 6; ball.add(s); }
     for (let k = 0; k < 5; k++) { const tl = mesh(new TH.BoxGeometry(.06, .7, .02), Mt([0xd7261e, 0x2b6cd6, 0xe0a800, 0x2f9e57, 0xff8ad8][k]), (k - 2) * .1, -.75, 0); ball.add(tl); }
     const spark = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffa21a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); spark.position.y = .7; spark.scale.setScalar(.5); ball.add(spark); const fuse = mesh(new TH.CylinderGeometry(.02, .02, .3, 5), Mt(0x333333), 0, .55, 0); ball.add(fuse);
@@ -240,7 +240,7 @@ MINI.taru = { n: 'Salta los Barriles', e: '🛢️', d: 'En la colina del festiv
       else { const l = X().emojiSprite('🏮', .8); l.position.set(x, y + 1.6, z); sc.add(l); } }
     const yOn = (z) => z < 0 ? Math.sin(SLOPE) * -z : 0; // altura de la colina
     const P = []; for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * LW; const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(x, 0, 1.2); sc.add(mon); 
-      P.push({ mon, x, y: 0, vy: 0, hp: 3, hit: 0, lastHit: 0, cpu: cpu(S0, i), skill: rnd(.7, .93) }); }
+      P.push({ mon, x, y: 0, vy: 0, hp: 3, hit: 0, lastHit: 0, cpu: cpu(S0, i), skill: G.FZ_K(cpu(S0, i), 'g', rnd(.7, .93)) }); }
     const bars = []; const spawnRow = (t, spd) => { const big = Math.random() < .25; P.forEach((p, i) => { const b = new TH.Group(); const body = mesh(new TH.CylinderGeometry(.42, .42, .8, 14), Mt(0x9c6b3a)); body.rotation.z = Math.PI / 2; b.add(body); for (const s of [-.28, .28]) { const r = mesh(new TH.TorusGeometry(.43, .03, 6, 16), Mt(0x333333)); r.rotation.y = Math.PI / 2; r.position.x = s; b.add(r); }
         if (big) b.scale.setScalar(1.35); b.position.set(p.x, 0, -40); sc.add(b); bars.push({ b, i, z: -40, spd, big, done: false }); }); };
     st.look(V3(0, 1.6, -3), 9 + n * 1.3, 4); st.camP.copy(st.camT); const tg = F.tags(st, P.map(p => p.mon), 'sm'); P.forEach((p, i) => tg.set(i, '❤️❤️❤️'));

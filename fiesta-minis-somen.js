@@ -35,7 +35,7 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '🥢', d: 'Por tu caña de bambú bajan 
       const bowl = mesh(new TH.SphereGeometry(.45, 16, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), M(0xd7261e, { side: 2 }), lane(i) + .8, .75, ZC + 2.3); bowl.scale.setScalar(.7); sc.add(bowl); const ped = mesh(new TH.CylinderGeometry(.18, .22, .75, 10), M(0x8a6a3a), lane(i) + .8, .37, ZC + 2.3); sc.add(ped);
       const chop = new TH.Group(); [-.05, .05].forEach(x => { const c = mesh(new TH.CylinderGeometry(.02, .03, 1.1, 6), M(0xc8a060), x, 0, 0); c.rotation.x = Math.PI / 2; chop.add(c); }); chop.position.copy(rp).add(new TH.Vector3(.55, .5, .6)); sc.add(chop);
       const mon = await C.makeMon(S0.pl[i].c, 1.25); mon.position.set(lane(i), 0, ZC + 2.1); mon.rotation.y = Math.PI; sc.add(mon);
-      P.push({ mon, ring, chop, bowl, sc: 0, lock: 0, cpu: S0.pl[i].kind !== 'human', plan: [] }); }
+      P.push({ mon, ring, chop, bowl, sc: 0, lock: 0, cpu: G.FZ_CPU(S0.pl[i]), plan: [] }); }
     const tg = F.tags(st, P.map(p => p.mon)); const view = () => { const cf = F.camFor(st, n, W, 5); st.look(new TH.Vector3(0, 1.2, -3.2), cf.d + 1.5, cf.h + 6); }; view();
     // la misma secuencia para todos (justo)
     const D = 40, items = []; let t = 1.2; while (t < D - 3) { const r = Math.random(), type = r < .14 ? 'chile' : r < .24 ? 'wasabi' : r < .3 ? 'oro' : 'men'; const travel = 2.7 - (t / D) * 1.1; items.push({ t0: t, arr: t + travel, type }); t += rnd(.75, 1.35) - (t / D) * .3; }
@@ -55,7 +55,7 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '🥢', d: 'Por tu caña de bambú bajan 
       C.tone(best.type === 'oro' ? 1320 : 880 + pts * 200, 0, .12, 'sine', .08); if (best.type === 'oro') C.sfx.coin && C.sfx.coin(2);
       const to = p.bowl.position.clone().setY(1.2); st.tween(380, (k) => { o.position.lerpVectors(at, to, k); o.position.y += Math.sin(k * Math.PI) * 1; o.scale.setScalar(1 - k * .4); }).then(() => sc.remove(o)); act(p.mon, 'cheer', .8); };
     const off = C.pads(S0.pl, 'tap', (i) => tap(i, tNow)); let tNow = 0;
-    P.forEach((p, i) => { if (p.cpu) p.plan = items.map(it => ({ at: it.arr + (it.type === 'men' || it.type === 'oro' ? (Math.random() < .84 ? rnd(-.09, .09) : 99) : (Math.random() < .1 ? rnd(-.05, .05) : 99)) })).filter(q => q.at < 90).sort((a, b) => a.at - b.at); });
+    P.forEach((p, i) => { if (p.cpu) p.plan = items.map(it => ({ at: it.arr + (it.type === 'men' || it.type === 'oro' ? (Math.random() < G.FZ_P(p.cpu, .84) ? rnd(-.09, .09) : 99) : (Math.random() < G.FZ_P(p.cpu, .1) ? rnd(-.05, .05) : 99)) })).filter(q => q.at < 90).sort((a, b) => a.at - b.at); });
     await C.countdown(); const ck = F.clock(D);
     await F.runLoop(st, (tt, dt) => { tNow = tt; ck.set(tt); waterT.offset.y = tt * 2.2;
       LANES.forEach((L2, i) => { L2.forEach(it => { if (it.done) return; const u = (tt - it.t0) / (it.arr - it.t0); if (u < 0) return; if (!it.obj) { it.obj = makeItem(it.type); sc.add(it.obj); }
@@ -81,7 +81,7 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', d: 'Guerra de
       const wall = new TH.Group(); const wb = mesh(new TH.BoxGeometry(2.3, .8, .75), snow, 0, .4, 0); wall.add(wb); for (let k = 0; k < 5; k++) wall.add(mesh(new TH.SphereGeometry(.28, 10, 8), snow, -.9 + k * .45, .8, rnd(-.1, .1))); const fl2 = mesh(new TH.BoxGeometry(2.32, .12, .77), M(col(i)), 0, .2, 0); wall.add(fl2);
       wall.position.set(Math.cos(a) * (R - 1.25), 0, Math.sin(a) * (R - 1.25)); wall.rotation.y = mon.rotation.y; sc.add(wall);
       const ring = new TH.Mesh(new TH.RingGeometry(.55, .75, 28), new TH.MeshBasicMaterial({ color: col(i), transparent: true, opacity: .85 })); ring.rotation.x = -Math.PI / 2; ring.position.set(x, .03, z); sc.add(ring);
-      P.push({ mon, wall, a, sc: 0, got: 0, duck: 0, dcd: 0, stun: 0, rel: 0, aim: 0, aimT: rnd(0, .9), warn: 0, cpu: S0.pl[i].kind !== 'human', next: rnd(.8, 1.6), react: 0 }); }
+      P.push({ mon, wall, a, sc: 0, got: 0, duck: 0, dcd: 0, stun: 0, rel: 0, aim: 0, aimT: rnd(0, .9), warn: 0, cpu: G.FZ_CPU(S0.pl[i]), next: rnd(.8, 1.6), react: 0 }); }
     // mira: flecha del color del que apunta, encima del rival
     const arrows = P.map((p, i) => { const g = new TH.Mesh(new TH.ConeGeometry(.22, .5, 4), new TH.MeshBasicMaterial({ color: col(i) })); g.rotation.x = Math.PI; sc.add(g); return g; });
     const others = (i) => P.map((q, j) => j).filter(j => j !== i);
@@ -90,7 +90,7 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', d: 'Guerra de
     const tg = F.tags(st, P.map(p => p.mon)); const balls = [];
     const input = (i, b) => { const p = P[i]; if (b === 0) { if (p.dcd <= 0 && p.stun <= 0) { p.duck = .95; p.dcd = 1.45; C.tone(330, 0, .08, 'triangle', .05); } return; }
       if (p.rel > 0 || p.stun > 0 || p.duck > 0) return; p.rel = .7; const tgt = p.aim, q = P[tgt]; const from = p.mon.position.clone().setY(1.5), ball = mesh(new TH.SphereGeometry(.2, 12, 8), snow); ball.position.copy(from); sc.add(ball); act(p.mon, 'wave', .6); C.tone(520, 0, .1, 'sine', .06);
-      q.warn = Math.max(q.warn, .75); balls.push({ ball, from, by: i, to: tgt, t: 0, dur: .78 }); if (q.cpu && Math.random() < .55) q.react = rnd(.18, .42); };
+      q.warn = Math.max(q.warn, .75); balls.push({ ball, from, by: i, to: tgt, t: 0, dur: .78 }); if (q.cpu && Math.random() < G.FZ_P(q.cpu, .55)) q.react = rnd(.18, .42); };
     const off = F.pads2(S0.pl, input, ['🛡️', '❄️']); await C.countdown(); const D = 35, ck = F.clock(D);
     await F.runLoop(st, (tt, dt) => { ck.set(tt);
       flakes.forEach(f => { f.position.y -= dt * 1.4; f.position.x += Math.sin(tt + f.position.z) * dt * .3; if (f.position.y < 0) f.position.y = 14; });

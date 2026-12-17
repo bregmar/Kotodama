@@ -6,7 +6,7 @@ const rnd = (a, b) => a + Math.random() * (b - a), ri = (n) => Math.floor(Math.r
 const Mt = (c, o) => Z().M(c, o), mesh = (...a) => Z().mesh(...a);
 const col = (i) => parseInt(X().COLS[i].slice(1), 16);
 const act = (o, n, s) => o && o.userData && o.userData.act && o.userData.act(n, s);
-const cpu = (S0, i) => S0.pl[i].kind !== 'human';
+const cpu = (S0, i) => G.FZ_CPU(S0.pl[i]);
 const $ov = () => document.getElementById('fzov');
 
 // botón de «mantener apretado» por jugador (onInput(i, true) al apretar, (i, false) al soltar)
@@ -165,7 +165,7 @@ MINI.cucharon = { n: 'Agua, Mano, ¡Boca!', e: '🎐', d: 'En la fuente del temp
       const lad = new TH.Group(); lad.position.set(SP[0], R0, -.25); lad.scale.setScalar(1.4); g.add(lad); lad.add(mesh(new TH.CylinderGeometry(.17, .14, .22, 18), Mt(0xf2c23a, { metalness: .4, roughness: .25, emissive: 0x6a4400 }), 0, 0, 0)); lad.add(mesh(new TH.CircleGeometry(.15, 18), Mt(0x9a7420), 0, .111, 0)); const hd = mesh(new TH.CylinderGeometry(.025, .025, .9, 6), Mt(0xe2c58a), .42, .12, 0); hd.rotation.z = -1.2; lad.add(hd);
       lad.add(mesh(new TH.SphereGeometry(.08, 8, 6), new TH.MeshBasicMaterial({ color: col(i) }), 0, .16, 0)); const arrow = mesh(new TH.ConeGeometry(.09, .2, 8), new TH.MeshBasicMaterial({ color: col(i) }), 0, -.26, 0); arrow.rotation.x = Math.PI; lad.add(arrow);
       const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(-1.85, 0, .3); mon.rotation.y = .35; g.add(mon); // al lado de la pila, de frente: no tapa nada
-      P.push({ g, st4, lad, mon, fx, step: 0, slot: [0, 1, 2, 3], x: SP[0], dir: 1, spd: 1.5, wob: 0, ev: 0, stun: 0, dip: 0, pts: 0, cpu: cpu(S0, i), skill: rnd(.78, .92), cool: 0 }); }
+      P.push({ g, st4, lad, mon, fx, step: 0, slot: [0, 1, 2, 3], x: SP[0], dir: 1, spd: 1.5, wob: 0, ev: 0, stun: 0, dip: 0, pts: 0, cpu: cpu(S0, i), skill: G.FZ_K(cpu(S0, i), 'g', rnd(.78, .92)), cool: 0 }); }
     const cv = F.camFor(st, two ? 2 : n, W, 2.6); const CAM = G._cuchCam || (two ? [.15, 1.8, -1.0, 9.3, 7.6] : [.15, 2.3, -.6, 1.08, .55]); if (two) st.look(new TH.Vector3(CAM[0], CAM[1], CAM[2]), CAM[3], CAM[4]); else st.look(new TH.Vector3(CAM[0], CAM[1], CAM[2]), cv.d * CAM[3], cv.h * CAM[4]); st.camP.copy(st.camT);
     const tg = F.tags(st, P.map(p => p.mon), 'sm'); P.forEach((p, i) => tg.set(i, '✨ 0'));
     // revuelve los letreros (cuidando que el que sigue no quede justo bajo el cucharón)
@@ -219,7 +219,7 @@ MINI.campana = { n: 'Columpio del Gong', e: '🔔', d: 'El tronco que cuelga de 
       const spark = C.emojiSprite('✨', 1); spark.position.set(-2.1, 2.1, .4); spark.visible = false; g.add(spark);
       const mon = await C.makeMon(S0.pl[i].c, 1.15); mon.position.set(-1.9, 0, .9); mon.rotation.y = Math.PI / 2; g.add(mon);
       const meter = mesh(new TH.BoxGeometry(.18, 1, .05), new TH.MeshBasicMaterial({ color: 0xffd23a }), 1.75, 0, 1.05); meter.geometry.translate(0, .5, 0); meter.scale.y = .01; g.add(meter); g.add(mesh(new TH.BoxGeometry(.26, 1.6, .03), Mt(0x3b2a00), 1.75, .8, 1.03));
-      P.push({ g, bell, piv, log, spark, mon, meter, A: .25, th: Math.PI, gong: 0, pushed: false, ring: 0, cool: 0, pts: 0, cpu: cpu(S0, i), skill: rnd(.75, .92) }); }
+      P.push({ g, bell, piv, log, spark, mon, meter, A: .25, th: Math.PI, gong: 0, pushed: false, ring: 0, cool: 0, pts: 0, cpu: cpu(S0, i), skill: G.FZ_K(cpu(S0, i), 'g', rnd(.75, .92)) }); }
     const cv = F.camFor(st, n, W, 5.6); st.look(new TH.Vector3(0, 2.1, F.grid2(st, n) ? 1 : 0), cv.d, cv.h - .4); st.camP.copy(st.camT);
     const tg = F.tags(st, P.map(p => p.bell), 'sm'); P.forEach((p, i) => { p.bell.userData.tagY = .9; tg.set(i, '🔔 0'); });
     const MAXA = .62, OM = 4.2; // amplitud de golpe (rad) y velocidad angular
@@ -258,7 +258,7 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', d: 'Pide un deseo y pinta con 
     const P = S0.pl.map((pl, i) => { const el = document.createElement('div'); el.style.cssText = `position:relative;border-radius:22px;border:4px solid ${C.COLS[i]};background:#fff8ef;box-shadow:0 6px 16px #0004;overflow:hidden;pointer-events:auto;touch-action:none`;
       el.innerHTML = `<canvas style="position:absolute;inset:0;width:100%;height:100%"></canvas><div style="position:absolute;left:8px;top:6px;display:flex;gap:6px;align-items:center;font:900 16px system-ui;color:#333"><img src="${C.img(pl.c)}" style="width:30px;height:30px;object-fit:contain">${C.esc(pl.name)}${pl.kind !== 'human' ? ' 🤖' : ''}</div><b class="sc" style="position:absolute;right:10px;top:6px;font:900 22px system-ui;color:#333"></b>`;
       const [gr, gc] = cellOf[i]; el.style.gridRow = gr; el.style.gridColumn = gc; const flip = rows > 1 && gr === 1; if (flip) el.style.transform = 'rotate(180deg)';
-      box.appendChild(el); return { el, flip, cv: el.querySelector('canvas'), sc: el.querySelector('.sc'), cpu: pl.kind !== 'human', pts: 0 }; });
+      box.appendChild(el); return { el, flip, cv: el.querySelector('canvas'), sc: el.querySelector('.sc'), cpu: G.FZ_CPU(pl), pts: 0 }; });
     const loc = (p, e) => { const r = p.el.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; return p.flip ? [r.width - x, r.height - y] : [x, y]; };
     await sleep(50);
     P.forEach((p) => { const r = p.el.getBoundingClientRect(); p.w = Math.max(10, r.width); p.h = Math.max(10, r.height); p.cv.width = p.w * DPR; p.cv.height = p.h * DPR; p.g = p.cv.getContext('2d'); p.g.scale(DPR, DPR);
@@ -281,7 +281,7 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', d: 'Pide un deseo y pinta con 
       p.el.addEventListener('pointermove', (e) => { if (!last || !live) return; const q = loc(p, e); stroke(p, ...last, ...q); last = q; if (Math.random() < .15) C.tone(rnd(1800, 2400), 0, .03, 'sine', .01); });
       const up = () => { last = null; }; p.el.addEventListener('pointerup', up); p.el.addEventListener('pointercancel', up); });
     // la compu pinta en espiral con algo de temblor
-    P.forEach(p => { if (!p.cpu) return; p.skill = rnd(.55, .9); p.ang = 0; p.rad = p.R * rnd(.75, .9); p.prev = null; });
+    P.forEach(p => { if (!p.cpu) return; p.skill = G.FZ_K(p.cpu, 'g', rnd(.55, .9)); p.ang = 0; p.rad = p.R * rnd(.75, .9); p.prev = null; });
     await C.countdown(); live = true; const ck = F.clock(D);
     await F.runLoop(st, (t, dt) => { ck.set(t);
       P.forEach(p => { if (p.cpu && t > .4) { p.ang += dt * 9; p.rad = Math.max(p.R * .1, p.rad - dt * p.R * .13 * (1.4 - p.skill)); const wob = (1 - p.skill) * p.R * .45 * Math.sin(t * 7 + p.R); const r = p.rad + wob, q = [p.cx + Math.cos(p.ang) * r, p.cy + Math.sin(p.ang) * r]; if (p.prev) stroke(p, ...p.prev, ...q); p.prev = q; }
@@ -306,7 +306,7 @@ MINI.omikuji = { n: '¡Gran Suerte!', e: '🎋', d: 'Por las puertas del templo 
         c.font = '900 34px system-ui'; c.fillText(good ? '¡Gran suerte!' : 'Mala suerte', 128, 365); });
       const pa = mesh(new TH.PlaneGeometry(1.2, 1.9), new TH.MeshStandardMaterial({ map: t, roughness: .8, side: 2 })); g.add(pa); if (good) { const gl = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffd23a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); gl.scale.setScalar(2.6); gl.position.z = -.1; g.add(gl); }
       g.scale.setScalar(.01); return g; };
-    const P = []; for (let i = 0; i < n; i++) { const x = F.laneX(i, n, 2.4); const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(x, 0, 2.6); mon.rotation.y = Math.PI; sc.add(mon);  P.push({ mon, pts: 0, cpu: cpu(S0, i), rt: rnd(.42, .7), cool: 0 }); }
+    const P = []; for (let i = 0; i < n; i++) { const x = F.laneX(i, n, 2.4); const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(x, 0, 2.6); mon.rotation.y = Math.PI; sc.add(mon);  P.push({ mon, pts: 0, cpu: cpu(S0, i), rt: G.FZ_K(cpu(S0, i), 'b', rnd(.42, .7)), cool: 0 }); }
     G.FZ_FIT(st, new TH.Vector3(0, 1.6, -.5), 9.5, 2.6, (n - 1) / 2 * 2.4 + 1, 2.6); st.camP.copy(st.camT); const tg = F.tags(st, P.map(p => p.mon), 'sm'); P.forEach((p, i) => tg.set(i, '🍀 0')); tg.place();
     let cur = null; const throwBean = (i, d) => { const p = P[i], TH2 = T(), b = new TH2.Sprite(new TH2.SpriteMaterial({ map: st.glow, color: X().COLS[i], transparent: true, depthWrite: false, blending: TH2.AdditiveBlending })); b.scale.setScalar(.6); const a = p.mon.position.clone().setY(1.3), to = new TH2.Vector3(d.x, 1.7, -4.2); st.s.add(b); const t0 = performance.now();
       st.fx.push({ obj: b, upd: (now) => { const k = Math.min(1, (now - t0) / 280); b.position.lerpVectors(a, to, k); b.position.y += Math.sin(k * Math.PI) * 1.2; return k < 1; } }); act(p.mon, 'jump', .8); };
@@ -319,7 +319,7 @@ MINI.omikuji = { n: '¡Gran Suerte!', e: '🎋', d: 'Por las puertas del templo 
     const off = C.pads(S0.pl, 'tap', tap); await C.countdown(); st._fzGo = true; const N = 12;
     for (let r = 0; r < N; r++) { await sleep(rnd(600, 1500)); const d = doors[ri(3)], oni = r < 2 ? true : Math.random() < .68, face = mkFace(oni); d.face.add(face); cur = { d, oni, hit: [], open: 0, face }; const show = rnd(1.1, 1.6) - r * .03;
       C.tone(oni ? 880 : 200, 0, .15, oni ? 'sine' : 'triangle', .05);
-      P.forEach((p, i) => { if (!p.cpu) return; const ok = oni ? Math.random() < .9 : Math.random() < .12; if (ok) setTimeout(() => tap(i), (p.rt + rnd(0, .35)) * 1000 + 200); });
+      P.forEach((p, i) => { if (!p.cpu) return; const ok = oni ? Math.random() < G.FZ_P(p.cpu, .9) : Math.random() < .12; if (ok) setTimeout(() => tap(i), (p.rt + rnd(0, .35)) * 1000 + 200); });
       await st.tween(200, k => { cur.open = k; d.L.position.x = d.x - .63 - k * .95; d.R.position.x = d.x + .63 + k * .95; face.scale.setScalar(Math.max(.01, k)); });
       await F.runLoop(st, (t) => { face.rotation.y = Math.sin(t * 6) * .15; face.position.y = Math.sin(t * 8) * .05; P.forEach(p => p.cool -= 1 / 60); return t > show; });
       if (oni && cur.hit.length) await st.tween(220, k => { face.position.y = k * -.8; face.rotation.z = k * .8; });
@@ -338,7 +338,7 @@ MINI.toriicielo = { n: 'Nube Saltarina', e: '⛩️', d: 'Cada quien va en su nu
       const cl = new TH.Group(); for (let k = 0; k < 6; k++) cl.add(mesh(new TH.SphereGeometry(.4 + (k % 2) * .15, 12, 10), Mt(0xffffff, { roughness: .9 }), (k - 2.5) * .3, (k % 2) * .1, ((k * 7) % 3 - 1) * .2)); const tail = mesh(new TH.ConeGeometry(.3, 1.2, 10), Mt(0xffffff), 0, 0, .9); tail.rotation.x = Math.PI / 2; cl.add(tail); g.add(cl);
       const ring = mesh(new TH.TorusGeometry(.55, .05, 6, 20), Mt(col(i)), 0, -.15, 0); ring.rotation.x = Math.PI / 2; g.add(ring);
       const mon = await C.makeMon(S0.pl[i].c, .95); mon.position.y = .25; mon.rotation.y = Math.PI; g.add(mon);
-      P.push({ g, cl, mon, x, y: 2, vy: 0, hold: false, pts: 0, cpu: cpu(S0, i), skill: rnd(.35, .85) }); }
+      P.push({ g, cl, mon, x, y: 2, vy: 0, hold: false, pts: 0, cpu: cpu(S0, i), skill: G.FZ_K(cpu(S0, i), 'g', rnd(.35, .85)) }); }
     // misma secuencia de puertas para todos (justo)
     const seq = []; for (let k = 0; k < 40; k++) seq.push({ z: -14 - k * 6.5, y: 1.4 + rnd(0, 3.2) * Math.min(1, .5 + k * .05), gold: k > 2 && Math.random() < .18 });
     P.forEach((p, i) => seq.forEach((s) => { const t = G.FZ_PARTS.torii(.55, s.gold ? 0xffc62a : 0xe8453c); t.position.set(p.x, s.y - .9, s.z); sc.add(t); if (s.gold) t.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.emissive = new TH.Color(0x7a5a00); o.material.metalness = .6; } }); gates.push({ t, i, s, done: false }); }));
