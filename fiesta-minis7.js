@@ -12,21 +12,45 @@ const win = async (st, P, order, obj = (p) => p.mon) => { const C = X(), w = P[o
 
 // ===================== 1) Tako: mantén tu cometa en el viento =====================
 // Año Nuevo: campo verde, sol del primer amanecer, Fuji, santuario en la colina, ciruelos en flor, pinos y kadomatsu
-const takoBack = (st, sc) => { const C = X(), TH = T(), FX2 = G.FZ_FX2, PT = G.FZ_PARTS, pick = (a) => a[ri(a.length)];
-  const gt = C.canvasTex(256, 256, (g) => { g.fillStyle = '#5cc93a'; g.fillRect(0, 0, 256, 256); for (let k = 0; k < 1400; k++) { g.fillStyle = pick(['#4fb82f', '#6dd94a', '#7ee05a', '#44a82a']); g.fillRect(Math.random() * 256, Math.random() * 256, 2, 5); } });
+// ---------- paisajes deslumbrantes (G.FZ_PAIS2, fiesta-paisaje.js) ----------
+// Cometa: primer amanecer del año (hatsuhinode), rayos dorados, Fuji, mar de nubes rosado y grullas
+const paisTako = (st, sc) => { const PA = G.FZ_PAIS2; if (!PA || !PA.on()) return null;
+  const V = PA.dress(st, sc, 'alba', { fuji: [14, 60, 24], tune: { sun: [-14, 9] }, parts: [['polvo', { n: 80, box: [50, 24, 30], at: [0, 2, -10] }]], clouds: 12, cloudO: { y: 34, s: 1.2 } });
+  V.belt({ kinds: ['cedro', 'pino', 'sakura'], n: 24, x0: -80, x1: 80, z0: -70, z1: -46, s0: 8, s1: 13 });
+  V.flock({ n: 9, r: 120, h: 40, a: -.2 }); V.flock({ n: 7, r: 150, h: 55, a: .5, v: .014 }); return V; };
+// Onsen: noche de invierno en un onsen de montaña, luna, nieve que cae, cedros nevados y faroles cálidos
+const paisOnsen = (st, sc) => { const PA = G.FZ_PAIS2; if (!PA || !PA.on()) return null; const FX2 = G.FZ_FX2;
+  const V = PA.dress(st, sc, 'noche', { fuji: [-12, 32, 20], rh: .7, tune: { sun: [18, 22], snow: .4 }, parts: [['nieve', { n: 260, box: [30, 12, 22], at: [0, 0, -2] }]], clouds: 0, fogN: 40, fogF: 200 });
+  PA.hideFloors(sc); V.ground('nieve', 0xc8d4e8, 300, 80); V.patch('losas', 0x9a958c, 14, 11, 0, 0, 3);
+  V.belt({ kinds: ['nevado', 'nevado', 'pino'], n: 14, z0: -12, z1: -6, s0: 5, s1: 7.5 }); V.belt({ kinds: ['nevado', 'nevado'], n: 20, z0: -40, z1: -22, s0: 7, s1: 11, wide: 1.2 });
+  if (FX2) { V.add(FX2.house({ w: 4, d: 3, h: 1.6, roof: 0xe8eef8, wood: 0x4a2e1e }), -9, 0, -10, 1.2, .3); V.add(FX2.house({ w: 3, d: 2.6, h: 1.4, roof: 0xe8eef8, wood: 0x4a2e1e }), 9.5, 0, -11, 1.2, -.4); }
+  V.lamps([[-6, 2.2, -5], [6.5, 2.2, -5], [-10.5, 2, -7.5], [10, 2, -8]], { r: .3 }); return V; };
+// Kusudama: tarde de festival (matsuri) con puestos, cuerdas de faroles y montañas al atardecer
+const paisKusu = (st, sc) => { const PA = G.FZ_PAIS2; if (!PA || !PA.on()) return null; const FX2 = G.FZ_FX2;
+  const V = PA.dress(st, sc, 'atardecer', { fuji: [8, 30, 20], rh: .6, parts: [['momiji', { n: 90, box: [30, 10, 24], at: [0, 0, -4] }]], clouds: 9 });
+  PA.hideFloors(sc); V.ground('musgo', 0x6a7a40, 300, 80); V.patch('tierra', 0x9e8a6a, 20, 16, 0, 0, 4);
+  if (FX2) { [-9.5, -6.5, 6.5, 9.5].forEach((x, k) => V.add(FX2.stall([0xd42a1e, 0x2a6cd4, 0xe0a020, 0x1f9a6a][k]), x, 0, -4.5, 1.2, 0)); V.add(FX2.pagoda(5), -16, 0, -26, 1.3, .4); }
+  V.lampLine(-12, -3, 4, -6.5, 5); V.lampLine(3, 12, 4, -6.5, 5);
+  V.belt({ kinds: ['momiji', 'ginkgo', 'momiji', 'pino'], n: 12, z0: -18, z1: -12, s0: 5, s1: 7, skip: (x) => Math.abs(x) < 6 });
+  V.belt({ kinds: ['cedro', 'momiji', 'cedro'], n: 18, z0: -44, z1: -26, s0: 7, s1: 11, wide: 1.2 }); V.flock({ n: 7, r: 150, h: 30 }); return V; };
+// Pachinko: salón abierto a una calle de neón de noche (edificios con ventanas, letreros verticales con kanji)
+const paisPachi = (st, sc) => { const PA = G.FZ_PAIS2; if (!PA || !PA.on()) return null;
+  const V = PA.dress(st, sc, 'neon', { ridges: [{ r: 260, h: 40, amp: .8, f: 3, mix: .55, mist: .5 }], clouds: 0, noRays: 1, fogN: 70, fogF: 230 }); V.city({ n: 28, z: -34, span: 130 }); V.city({ n: 22, z: -70, span: 200 }); return V; };
+const takoBack = (st, sc) => { const C = X(), TH = T(), FX2 = G.FZ_FX2, PT = G.FZ_PARTS, pick = (a) => a[ri(a.length)]; const PV = paisTako(st, sc);
+  const gt = C.canvasTex(256, 256, (g) => { g.fillStyle = PV ? '#6a9a44' : '#5cc93a'; g.fillRect(0, 0, 256, 256); for (let k = 0; k < 1400; k++) { g.fillStyle = pick(PV ? ['#5a8a3a', '#7aa850', '#8ab85a', '#4a7a30'] : ['#4fb82f', '#6dd94a', '#7ee05a', '#44a82a']); g.fillRect(Math.random() * 256, Math.random() * 256, 2, 5); } });
   gt.wrapS = gt.wrapT = TH.RepeatWrapping; gt.repeat.set(30, 30); const f = mesh(new TH.PlaneGeometry(160, 160), new TH.MeshStandardMaterial({ map: gt, roughness: 1 })); f.rotation.x = -Math.PI / 2; sc.add(f);
   const path = mesh(new TH.PlaneGeometry(60, 2.6), Mt(0xe3c48e, { roughness: 1 })); path.rotation.x = -Math.PI / 2; path.position.set(0, .02, 3.6); sc.add(path);
   // sol del primer amanecer (hatsuhinode) con halo
-  const sun = mesh(new TH.CircleGeometry(7, 40), new TH.MeshBasicMaterial({ color: 0xff5a1f, fog: false })); sun.position.set(-30, 30, -120); sc.add(sun);
-  const halo = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffb03a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending, fog: false })); halo.scale.setScalar(46); halo.position.set(-30, 30, -119); sc.add(halo);
+  const sun = mesh(new TH.CircleGeometry(7, 40), new TH.MeshBasicMaterial({ color: 0xff5a1f, fog: false })); sun.position.set(-30, 30, -120); if (!PV) sc.add(sun);
+  const halo = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffb03a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending, fog: false })); halo.scale.setScalar(46); halo.position.set(-30, 30, -119); if (!PV) sc.add(halo);
   // nubes esponjosas que pasean
   const clouds = []; for (let k = 0; k < 9; k++) { const c = new TH.Group(); const m = new TH.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffe9d6, emissiveIntensity: .35, roughness: 1 });
     for (let j = 0; j < 5; j++) { const r = rnd(1.1, 2.1); c.add(mesh(new TH.SphereGeometry(r, 14, 10), m, (j - 2) * 1.4 + rnd(-.3, .3), (j === 2 ? .7 : 0) + rnd(-.2, .3), rnd(-.4, .4))); }
-    c.scale.set(1, .7, .8); c.position.set(rnd(-45, 45), rnd(15, 24), rnd(-45, -28)); sc.add(c); clouds.push(c); }
-  if (FX2 && FX2.fuji) { const fj = FX2.fuji(55, 30); fj.position.set(18, -1, -125); sc.add(fj);
-    for (let k = 0; k < 8; k++) { const m = FX2.mount ? FX2.mount(rnd(14, 20), rnd(6, 10), [0x2e9a4a, 0x3fb55a, 0x58c46a, 0x2a8a40]) : null; if (m) { m.position.set(-60 + k * 17, 0, -70 - rnd(0, 10)); sc.add(m); } }
+    c.scale.set(1, .7, .8); c.position.set(rnd(-45, 45), rnd(15, 24), rnd(-45, -28)); if (!PV) sc.add(c); clouds.push(c); }
+  if (FX2 && FX2.fuji) { const fj = FX2.fuji(55, 30); fj.position.set(18, -1, -125); if (!PV) sc.add(fj);
+    if (!PV) for (let k = 0; k < 8; k++) { const m = FX2.mount ? FX2.mount(rnd(14, 20), rnd(6, 10), [0x2e9a4a, 0x3fb55a, 0x58c46a, 0x2a8a40]) : null; if (m) { m.position.set(-60 + k * 17, 0, -70 - rnd(0, 10)); sc.add(m); } }
     // colina con santuario: pagoda, salón y torii
-    const hill = mesh(new TH.SphereGeometry(14, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2), Mt(0x4fbf3a, { roughness: 1 })); hill.scale.y = .35; hill.position.set(-24, 0, -40); sc.add(hill);
+    const hill = mesh(new TH.SphereGeometry(14, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2), Mt(PV ? 0x5f8a3e : 0x4fbf3a, { roughness: 1 })); hill.scale.y = .35; hill.position.set(-24, 0, -40); sc.add(hill);
     const pg = FX2.pagoda(5, { body: 0xe0261e, roof: 0x2c3e66 }); pg.position.set(-27, 4.3, -42); sc.add(pg); const hl = FX2.hall({ w: 5, d: 3.4, post: 0xe0261e, roof: 0x2c3e66 }); hl.position.set(-19, 3.6, -40); sc.add(hl);
     const tr = PT.torii(2, 0xff3b2e); tr.position.set(-14, 0, -28); sc.add(tr);
     const UME = [0xff4f8b, 0xff7aa8, 0xff3d7a, 0xffa3c4];
@@ -54,7 +78,7 @@ const kiteTex = (i) => X().canvasTex(256, 320, (c) => { const cc = X().COLS[i]; 
 const windTex = () => { const t = X().canvasTex(128, 512, (c) => { const gr = c.createLinearGradient(0, 0, 128, 0); gr.addColorStop(0, 'rgba(255,210,58,0)'); gr.addColorStop(.25, 'rgba(255,210,58,.35)'); gr.addColorStop(.5, 'rgba(255,240,170,.5)'); gr.addColorStop(.75, 'rgba(255,210,58,.35)'); gr.addColorStop(1, 'rgba(255,210,58,0)'); c.fillStyle = gr; c.fillRect(0, 0, 128, 512);
   c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineCap = 'round'; for (let k = 0; k < 14; k++) { const x = 18 + Math.random() * 92, y = Math.random() * 512, L = 40 + Math.random() * 70; c.lineWidth = 2 + Math.random() * 4; c.beginPath(); c.moveTo(x, y); c.bezierCurveTo(x + 14, y - L * .33, x - 14, y - L * .66, x, y - L); c.stroke(); } });
   t.wrapS = t.wrapT = T().RepeatWrapping; return t; };
-MINI.tako = { n: 'Cometa en el Viento', e: '🪁', d: 'Año Nuevo: todos vuelan su cometa japonesa. La franja de viento dorado se mueve de un lado a otro: usa ◀ ▶ para que tu cometa se quede dentro. ¡Mientras más tiempo dentro, más alto sube! 25 segundos.', how: () => '◀ ▶ Sigue el viento',
+MINI.tako = { noDress: true, n: 'Cometa en el Viento', e: '🪁', d: 'Año Nuevo: todos vuelan su cometa japonesa. La franja de viento dorado se mueve de un lado a otro: usa ◀ ▶ para que tu cometa se quede dentro. ¡Mientras más tiempo dentro, más alto sube! 25 segundos.', how: () => '◀ ▶ Sigue el viento',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#2f8cff', '#9fd8ff', '#ffe2b0'); st.setScene(sc); const n = S0.pl.length, D = 25;
     const bg = takoBack(st, sc);
     // en vertical los carriles se acercan y el movimiento se dibuja más angosto (la mecánica no cambia)
@@ -94,9 +118,9 @@ MINI.tako = { n: 'Cometa en el Viento', e: '🪁', d: 'Año Nuevo: todos vuelan 
     st._fzGo = false; off(); ck.rm(); await C.banner('⏱ ¡A recoger las cometas!', 1000); const order = F.rankBy(n, i => P[i].in); await win(st, P, order, p => p.kite); tg.rm(); return order; } };
 
 // ===================== 2) Onsen: aguanta en el agua caliente =====================
-MINI.onsen = { n: 'Aguanta en el Onsen', e: '♨️', d: 'Todos en el baño termal. El agua se calienta cada vez más. Cada segundo dentro da puntos, pero en algún momento… ¡hierve! Toca para salir a tiempo. Si sigues dentro cuando hierve, no ganas nada esa ronda. Mira las burbujas y el vapor. 3 rondas.', how: () => '👆 Toca para salir',
+MINI.onsen = { noDress: true, n: 'Aguanta en el Onsen', e: '♨️', d: 'Todos en el baño termal. El agua se calienta cada vez más. Cada segundo dentro da puntos, pero en algún momento… ¡hierve! Toca para salir a tiempo. Si sigues dentro cuando hierve, no ganas nada esa ronda. Mira las burbujas y el vapor. 3 rondas.', how: () => '👆 Toca para salir',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#a8c7e8', '#e3eef8', '#f7f4ee'); st.setScene(sc); const n = S0.pl.length;
-    F.floor(sc, 0xb9b0a0); for (let k = 0; k < 7; k++) { const t = G.FZ_PARTS.pine(rnd(1.4, 2)); t.position.set(-9 + k * 3, 0, -6 - rnd(0, 2)); sc.add(t); } const lan = G.FZ_PARTS.lanternStone(1.2); lan.position.set(5.5, 0, -2.5); sc.add(lan);
+    F.floor(sc, 0xb9b0a0); const PV = paisOnsen(st, sc); if (!PV) for (let k = 0; k < 7; k++) { const t = G.FZ_PARTS.pine(rnd(1.4, 2)); t.position.set(-9 + k * 3, 0, -6 - rnd(0, 2)); sc.add(t); } const lan = G.FZ_PARTS.lanternStone(1.2); lan.position.set(5.5, 0, -2.5); sc.add(lan);
     const R = 2.2 + n * .35; const rim = new TH.Group(); sc.add(rim); for (let k = 0; k < 18; k++) { const a = k / 18 * Math.PI * 2, r = mesh(new TH.IcosahedronGeometry(rnd(.5, .7), 0), Mt(0x8a8478, { flatShading: true })); r.position.set(Math.cos(a) * R, .2, Math.sin(a) * R * .75); rim.add(r); }
     const water = mesh(new TH.CircleGeometry(R, 32), new TH.MeshStandardMaterial({ color: 0x7fc6d6, transparent: true, opacity: .88, roughness: .1 }), 0, .32, 0); water.rotation.x = -Math.PI / 2; water.scale.y = .75; sc.add(water);
     const sign = X().emojiSprite('♨️', 1.5); sign.position.set(0, 3.4, -R * .75 - .6); sc.add(sign);
@@ -144,13 +168,15 @@ const boardTex = (C, hue) => C.canvasTex(256, 384, (c, w, h) => { const gr = c.c
   for (let k = 0; k < 7; k++) { c.strokeStyle = '#3a6ad022'; c.lineWidth = 3; c.beginPath(); for (let x = 0; x <= w; x += 8) c.lineTo(x, h - 40 - k * 16 + Math.sin(x / 18 + k) * 6); c.stroke(); }
   for (let k = 0; k < 26; k++) { const x = Math.random() * w, y = Math.random() * h * .8, r = 5 + Math.random() * 7; c.fillStyle = `rgba(255,${140 + Math.random() * 50 | 0},${170 + Math.random() * 40 | 0},.55)`; for (let q = 0; q < 5; q++) { const a = q / 5 * Math.PI * 2; c.beginPath(); c.arc(x + Math.cos(a) * r * .6, y + Math.sin(a) * r * .6, r * .5, 0, 7); c.fill(); } c.fillStyle = '#ffd45a'; c.beginPath(); c.arc(x, y, r * .25, 0, 7); c.fill(); }
   const rg = c.createRadialGradient(w / 2, h * .42, 10, w / 2, h * .42, w * .6); rg.addColorStop(0, '#ffffff80'); rg.addColorStop(1, '#0000'); c.fillStyle = rg; c.fillRect(0, 0, w, h); });
-MINI.pachinko = { n: 'Pachinko Neko', e: '🐱', d: 'El gato de la suerte mueve su patita de un lado a otro con una canica. Toca para soltarla: rebota entre los clavos y cae en una casilla. ¡La del centro vale 10! Tienes 5 canicas.', how: () => '👆 Toca para soltar',
+MINI.pachinko = { noDress: true, n: 'Pachinko Neko', e: '🐱', d: 'El gato de la suerte mueve su patita de un lado a otro con una canica. Toca para soltarla: rebota entre los clavos y cae en una casilla. ¡La del centro vale 10! Tienes 5 canicas.', how: () => '👆 Toca para soltar',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#2a1450', '#7a2a7a', '#ff7aa8'); st.setScene(sc); const n = S0.pl.length, BW = 3, BH = 4.6, NB = 5, G2 = F.grid2(st, n), GAP = 3.95, ROWY = 7.2;
     sc.fog && (sc.fog.near = 30, sc.fog.far = 120);
     // salón de pachinko: alfombra con dibujo, pared con luces y letrero
     const ct = C.canvasTex(128, 128, (c, w, h) => { c.fillStyle = '#5a1a4a'; c.fillRect(0, 0, w, h); c.strokeStyle = '#ffd45a55'; c.lineWidth = 4; for (let k = 0; k < 4; k++) { c.beginPath(); c.arc(w / 2, h / 2, 12 + k * 16, 0, 7); c.stroke(); } c.fillStyle = '#ff7aa855'; [[0, 0], [w, 0], [0, h], [w, h]].forEach(([x, y]) => { c.beginPath(); c.arc(x, y, 18, 0, 7); c.fill(); }); });
     ct.wrapS = ct.wrapT = TH.RepeatWrapping; ct.repeat.set(20, 20); const fl = mesh(new TH.PlaneGeometry(80, 80), new TH.MeshStandardMaterial({ map: ct, roughness: .9 })); fl.rotation.x = -Math.PI / 2; sc.add(fl);
     const wall = mesh(new TH.BoxGeometry(60, 30, .4), Mt(0x24123c)); wall.position.set(0, 15, -6); sc.add(wall);
+    const PV = paisPachi(st, sc); if (PV) { const top = G2 ? 2 * ROWY + 1.6 : BH + 1.9; wall.scale.y = top / 30; wall.position.y = top / 2; const eave = mesh(new TH.BoxGeometry(60, .5, 2.2), Mt(0x3a2050, { emissive: 0x2a0a3a })); eave.position.set(0, top + .2, -5.2); sc.add(eave);
+      for (let k = -14; k <= 14; k++) { const b = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: [0xff4fa0, 0xffe14a, 0x4fd8ff][(k + 15) % 3], transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); b.scale.setScalar(.5); b.position.set(k * 2, top - .05, -4.05); sc.add(b); } }
     const sign = mesh(new TH.PlaneGeometry(9, 2.2), new TH.MeshBasicMaterial({ map: C.canvasTex(512, 128, (c, w, h) => { c.fillStyle = '#1a0a2a'; c.fillRect(0, 0, w, h); c.font = '900 70px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.shadowColor = '#ff4fa0'; c.shadowBlur = 24; c.fillStyle = '#ffe14a'; c.fillText('パチンコ  NEKO', w / 2, h / 2 + 4); }) }));
     sign.position.set(0, G2 ? 2 * ROWY + 1.4 : BH + 3.4, -5.7); sc.add(sign);
     const bulbs = []; for (let k = -14; k <= 14; k++) for (const y of [G2 ? 2 * ROWY + 3 : BH + 5.2, .9]) { const b = mesh(new TH.SphereGeometry(.12, 8, 6), new TH.MeshBasicMaterial({ color: 0xffd45a })); b.position.set(k * 1.1, y, -5.7); sc.add(b); bulbs.push(b); }
@@ -202,9 +228,9 @@ MINI.pachinko = { n: 'Pachinko Neko', e: '🐱', d: 'El gato de la suerte mueve 
     st._fzGo = false; off(); await sleep(500); const order = F.rankBy(n, i => P[i].pts); await win(st, P, order); tg.rm(); return order; } };
 
 // ===================== 4) Kusudama: pásala antes de que se abra =====================
-MINI.kusudama = { n: 'Kusudama Pasa-Pasa', e: '🎊', d: 'La kusudama (bola de festival) tiene una mecha. Cuando te llegue, ¡toca rápido para pasarla al siguiente! Cuando se abre, a quien la tenga le cae el confeti y sale del juego. El último que queda gana.', how: () => '👆 Toca para pasarla',
+MINI.kusudama = { noDress: true, n: 'Kusudama Pasa-Pasa', e: '🎊', d: 'La kusudama (bola de festival) tiene una mecha. Cuando te llegue, ¡toca rápido para pasarla al siguiente! Cuando se abre, a quien la tenga le cae el confeti y sale del juego. El último que queda gana.', how: () => '👆 Toca para pasarla',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#ffcf9a', '#ffe8cc', '#fff7ea'); st.setScene(sc); const n = S0.pl.length;
-    F.floor(sc, 0xcfa46a); H5().templeBack(sc, -8); const R = 2.6;
+    F.floor(sc, 0xcfa46a); const PV = paisKusu(st, sc); H5().templeBack(sc, -8, { pais: !!PV }); const R = 2.6;
     const P = []; for (let i = 0; i < n; i++) { const a = Math.PI / 2 + (i / n) * Math.PI * 2, x = Math.cos(a) * R, z = Math.sin(a) * R * .8; const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(x, 0, z); mon.lookAt(0, 0, 0); sc.add(mon);
       const mat = mesh(new TH.CylinderGeometry(.7, .7, .05, 20), Mt(col(i)), x, .03, z); sc.add(mat); P.push({ mon, mat, x, z, out: false, cpu: cpu(S0, i), rt: G.FZ_K(cpu(S0, i), 'b', rnd(.35, .8)) }); }
     const ball = new TH.Group(); sc.add(ball); const bm = mesh(new TH.SphereGeometry(.42, 20, 16), Mt(0xffd23a, { roughness: .4 })); ball.add(bm); for (let k = 0; k < 6; k++) { const s = mesh(new TH.TorusGeometry(.43, .03, 6, 24), Mt([0xd7261e, 0xffffff, 0x2f9e57][k % 3]), 0, 0, 0); s.rotation.y = k * Math.PI / 6; ball.add(s); }
