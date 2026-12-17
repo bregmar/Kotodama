@@ -308,7 +308,7 @@ const hud = () => {
   const box = $('#fzhud'); if (!box || !S) return;
   const order = S.pl.map((p, i) => i).sort((a, b) => S.pl[b].lan - S.pl[a].lan || S.pl[b].f - S.pl[a].f);
   box.innerHTML = S.pl.map((p, i) => `<div class="fz-pc ${i === S.cur ? 'on' : ''}" style="--c:${COLS[i]}"><img src="${img(p.c)}" alt=""><div><b>${esc(p.name)}</b><span class="fz-st"><em class="fz-sl">⛩️</em><u>${p.lan}</u><em class="fz-coin"></em><u id="fzc${i}">${p.f}</u></span><i class="fz-bag">${[0, 1, 2].map(k => `<s>${p.items[k] ? G.FZ_ICO(p.items[k]) : ''}</s>`).join('')}</i></div><em>${order.indexOf(i) + 1}°</em></div>`).join('');
-  const r = $('#fzround'); if (r) r.textContent = `${S.rev ? '🔄 ' : ''}${G.FZ_BOARDS[S.bi].n} · Ronda ${Math.min(S.round, S.rounds)}/${S.rounds}`;
+  const r = $('#fzround'); if (r) r.textContent = S.test ? `🧪 Prueba · ${(testM(S.test) || {}).n || ''}` : `${S.rev ? '🔄 ' : ''}${G.FZ_BOARDS[S.bi].n} · Ronda ${Math.min(S.round, S.rounds)}/${S.rounds}`;
   G.FZ_NET && G.FZ_NET.hud(S);
 };
 const banner = async (html, ms = 1500, cls = '') => { G.FZ_NET && G.FZ_NET.msg(html); const b = document.createElement('div'); b.className = 'fz-ban ' + cls; b.innerHTML = html; $('#fzov').appendChild(b); await sleep(ms); b.classList.add('out'); setTimeout(() => b.remove(), 400); await sleep(250); };
@@ -691,7 +691,7 @@ const endCine = async (pl, wi, gain) => { const st = S.st, TH = T(), p = pl[wi];
 // regreso al tablero: la cámara baja desde arriba hasta la ficha del ganador, que brinca con sus monedas
 const boardBack = async (wi) => { const st = S.st, p = S.pl[wi]; if (!p || !p.obj) { focus(0, 18, 22); return; } const at = p.obj.position.clone(); st.look(at, 26, 30); st.camP.copy(st.camT); await sleep(80); focus(wi); await sleep(700); act(p.obj, 'jump', 1.6); st.burst(at.clone().setY(2), ['#ffd45a', '#fff'], 18, { spd: 3 }); sfx.coin(3); };
 const playSub = async (M, pl) => { const S0 = Object.create(S); S0.pl = pl; S0.st = S.st;
-  await miniIntro(M, pl, pl.length === 1 ? 'MINIJUEGO DE PREMIO' : 'DUELO 1 CONTRA 1'); S.st.orbOn = false; $('#fzrc').hidden = true; let res; minOn(1, M); try { res = await wipe(() => M.run(S0), pl.length === 1 ? '🏆' : '⚔️'); } catch (e) { console.error(e); res = pl.length === 1 ? 0 : [0, 1]; } try { if (pl.length > 1 && Array.isArray(res)) await endCine(pl, res[0], 0); else if (pl.length === 1 && res) await endCine(pl, 0, 0); } catch (e) { console.error(e); } minOn(0); S.st.orbOn = true; S.miInfo = null; await wipe(() => { S.st.render2 = null; S.st.setScene(S.board); }, '🎲'); return res; };
+  await miniIntro(M, pl, (S.test ? '🧪 PRUEBA · ' : '') + (pl.length === 1 ? 'MINIJUEGO DE PREMIO' : 'DUELO 1 CONTRA 1')); S.st.orbOn = false; $('#fzrc').hidden = true; let res; minOn(1, M); try { res = await wipe(() => M.run(S0), pl.length === 1 ? '🏆' : '⚔️'); } catch (e) { console.error(e); if (S.test) S.testErr = e; res = pl.length === 1 ? 0 : [0, 1]; } try { if (pl.length > 1 && Array.isArray(res)) await endCine(pl, res[0], 0); else if (pl.length === 1 && res) await endCine(pl, 0, 0); } catch (e) { console.error(e); } minOn(0); S.st.orbOn = true; S.miInfo = null; await wipe(() => { S.st.render2 = null; S.st.setScene(S.board); }, '🎲'); return res; };
 const pickSub = (REG, key) => { if (S.forceSub && REG[S.forceSub]) return REG[S.forceSub]; const ks = Object.keys(REG); S[key] = (S[key] && S[key].length ? S[key] : ks.slice().sort(() => Math.random() - .5)); return REG[S[key].pop()]; };
 const vsSpace = async (i) => { const p = S.pl[i], os = S.pl.map((q, j) => j).filter(j => j !== i); if (!os.length || !G.FZ_DUEL) return;
   await banner('⚔️ <b>¡CASILLA VS!</b><small>Reta a alguien a un duelo</small>', 1300);
@@ -871,7 +871,7 @@ const miniTime = async (pick, M) => { // ruleta tipo tragamonedas: tarjetas gran
   sfx.go(); o.classList.add('done'); cards[at].classList.add('win'); $('.fz-rname', o).innerHTML = `${M.e} ${esc(M.n)}`; await sleep(1800); o.remove(); };
 const miniRound = async () => {
   if (!S.bag || !S.bag.length) { S.bag = Object.keys(MINI).filter(k => k !== S.lastMini).sort(() => Math.random() - .5); } const k = S.forceMini || S.bag.pop(), M = MINI[k]; S.lastMini = k;
-  await miniTime(k, M); await miniIntro(M, S.pl, 'MINIJUEGO');
+  if (!S.test) await miniTime(k, M); await miniIntro(M, S.pl, S.test ? '🧪 PRUEBA · GRUPO' : 'MINIJUEGO');
   S.st.orbOn = false; $('#fzrc').hidden = true; minOn(1, M); let order; const pts = [10, 6, 3, 1]; try { order = (await wipe(() => M.run(S), '🎮')) || S.pl.map((p, i) => i); try { await endCine(S.pl, order[0], pts[0] * (S.fin5 && S.fin5.dbl ? 2 : 1)); } catch (e) { console.error(e); } } finally { minOn(0); } S.st.orbOn = true; S.miInfo = null;
   const res = ovl(`<div class="modal center fz-mi"><h2>🏁 Resultados</h2>${order.map((i, k) => `<div class="fz-rk" style="--c:${COLS[i]}"><em>${k + 1}°</em><img src="${img(S.pl[i].c)}" alt=""><b>${esc(S.pl[i].name)}</b><span>+${(pts[k] || 0) * (S.fin5 && S.fin5.dbl ? 2 : 1)} 🎉</span></div>`).join('')}<button class="btn wide" id="ok">Seguir</button></div>`);
   sfx.fan(); const mul = S.fin5 && S.fin5.dbl ? 2 : 1; order.forEach((i, k) => { const g = (pts[k] || 0) * mul; S.pl[i].f += g; S.pl[i].sx.miniF += g; if (k === 0) { S.pl[i].sx.mini1++; act(S.pl[i].obj, 'jump', 2.4); } if (k === order.length - 1) S.pl[i].sx.miniL++; }); hud();
@@ -989,6 +989,44 @@ MINI.carritos = { n: 'Carrera de Carritos', e: '🏎️', d: 'Cada quien en su c
     off(); st.upd.splice(st.upd.indexOf(S0.miniF), 1); return order;
   } };
 
+// ---------- 🧪 probar minijuegos (pedido de Mario 2026-12-17): elegir uno de la lista y jugarlo directo, sin tablero ----------
+const TTYPE = { g: ['👥', 'Grupo', 'todos juntos, 2 a 4'], d: ['⚔️', 'Duelo', '1 contra 1'], s: ['🏆', 'Premio', 'uno solo, por turnos'] };
+const testReg = (t) => t === 'g' ? MINI : t === 'd' ? G.FZ_DUEL || {} : G.FZ_SOLO || {};
+const testM = (x) => x && testReg(x.t)[x.k];
+const noAcc = (x) => String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const miniList = () => ['g', 'd', 's'].flatMap(t => Object.entries(testReg(t)).filter(([, M]) => M && M.run).map(([k, M]) => ({ t, k, M }))).sort((a, b) => String(a.M.n).localeCompare(String(b.M.n), 'es'));
+// lista para elegir: pestañas por tipo y buscador. cb(null) = volver
+const miniPick = (cb, inGame) => { let ft = localStorage.kFzTestT || 'all', q = ''; const L = miniList();
+  const o = ovl(`<div class="modal fz-test"><div class="fz-test-h"><h2>🧪 Probar minijuegos</h2><small>${L.length} minijuegos · elige uno y se juega directo, sin tablero</small></div>
+    <div class="fz-test-f"><div class="fz-test-tabs">${[['all', '✨', 'Todos']].concat(Object.entries(TTYPE).map(([t, v]) => [t, v[0], v[1]])).map(([t, e, n]) => `<button data-ft="${t}">${e} ${n} <i>${t === 'all' ? L.length : L.filter(x => x.t === t).length}</i></button>`).join('')}</div>
+    <input type="search" id="fztq" placeholder="🔍 Buscar por nombre" autocomplete="off"></div><div class="fz-test-l"></div><button class="btn wide ghost" id="fztx">${inGame ? '🚪 Salir de las pruebas' : '← Volver'}</button></div>`, 'dark fz-testov');
+  const draw = () => { $$('[data-ft]', o).forEach(b => b.classList.toggle('on', b.dataset.ft === ft)); const qq = noAcc(q.trim());
+    const xs = L.filter(x => (ft === 'all' || x.t === ft) && (!qq || noAcc(x.M.n + ' ' + x.k).includes(qq)));
+    $('.fz-test-l', o).innerHTML = xs.length ? xs.map(x => `<button class="fz-test-c t${x.t}" data-tk="${x.t}:${x.k}"><b>${x.M.e || '🎮'}</b><span><strong>${esc(x.M.n)}</strong><em>${TTYPE[x.t][0]} ${TTYPE[x.t][1]}</em><small>${esc(x.M.d || '')}</small></span></button>`).join('') : '<p class="muted center">No hay minijuegos con ese nombre.</p>';
+    $$('[data-tk]', o).forEach(b => b.onclick = () => { const [t, k] = b.dataset.tk.split(':'); o.remove(); cb({ t, k }); }); };
+  $$('[data-ft]', o).forEach(b => b.onclick = () => { ft = b.dataset.ft; localStorage.kFzTestT = ft; draw(); });
+  $('#fztq', o).oninput = (e) => { q = e.target.value; draw(); }; $('#fztx', o).onclick = () => { o.remove(); cb(null); }; draw(); };
+G.fiestaTest = (P) => miniPick((x) => { if (!x) return G.fiestaMenu(P); const M = testM(x);
+  const o = ovl(`<div class="modal center fz-start"><small class="muted">🧪 PRUEBA · ${TTYPE[x.t][0]} ${TTYPE[x.t][1]} (${TTYPE[x.t][2]})</small><h2>${M.e || '🎮'} ${esc(M.n)}</h2><p class="small">${esc(M.d || '')}</p>
+    <div class="k-modes"><button class="k-mode" id="ft1"><i>📱</i><b>En este aparato</b><small>Todos en este iPad (o tú contra la compu)</small></button><button class="k-mode" id="ft2"><i>📡</i><b>Sala en vivo</b><small>Este aparato es la pantalla grande y cada quien se une desde el suyo</small></button></div>
+    <p class="small muted">En la pantalla de personajes elige cuántos juegan (1P a 4P: persona, 🤖 compu o nadie). ${x.t === 'd' ? 'El duelo es entre 1P y 2P.' : x.t === 's' ? 'Cada persona lo juega por turno (la compu no juega este).' : 'Si juegas solo, la compu completa el grupo.'}</p>
+    <button class="btn wide ghost" id="ftb">← Otro minijuego</button></div>`, 'dark');
+  $('#ft1', o).onclick = () => { o.remove(); fiestaMain(P, null, x); }; $('#ft2', o).onclick = () => { o.remove(); fiestaMain(P, 'host', x); }; $('#ftb', o).onclick = () => { o.remove(); G.fiestaTest(P); }; });
+const testPlay = async () => { hud(); placeAll(); focus(0, 22, 26); await sleep(300); const onErr = (e) => { if (S && S.test) S.testErr = e.error || e.reason || e.message || e; };
+  addEventListener('error', onErr); addEventListener('unhandledrejection', onErr);
+  try { while (S) { const x = S.test, M = testM(x); S.testErr = null; hud();
+    if (!M) await banner('Ese minijuego ya no existe', 1500); else try {
+      if (x.t === 'g') { S.forceMini = x.k; await miniRound(); if (S) S.forceMini = null; }
+      else if (x.t === 'd') { const ord = await playSub(M, [S.pl[0], S.pl[1]]); if (!S) return; const w = Array.isArray(ord) && ord[0] === 1 ? 1 : 0; focus(w); act(S.pl[w].obj, 'cheer', 2); await banner(`🏆 <b>${esc(S.pl[w].name)}</b> gana el duelo`, 1800); }
+      else { const rs = [], hs = S.pl.map((p, i) => i).filter(i => S.pl[i].kind === 'human'); for (const i of (hs.length ? hs : [0])) { if (!S) return; if (hs.length > 1) await banner(`Turno de <b>${esc(S.pl[i].name)}</b>`, 1300); S.who = i; const r = await playSub(M, [S.pl[i]]); if (!S) return; S.who = null; rs.push([i, Math.max(0, Math.min(1, +r || 0))]); }
+        if (S) await banner(rs.map(([i, r]) => `${esc(S.pl[i].name)}: <b>${Math.round(r * 100)}%</b>${r >= .7 ? ' 🏆' : r >= .35 ? ' 🎁' : ''}`).join('<br>'), 2800); }
+    } catch (e) { console.error(e); if (S) S.testErr = e; }
+    if (!S) return; const er = S.testErr, msg = er ? esc(String((er && er.message) || er)).slice(0, 220) : '';
+    const c = await ask(`<div style="font-size:44px">${er ? '⚠️' : '🧪'}</div><h3>${M ? `${M.e || ''} ${esc(M.n)}` : ''}</h3>${er ? `<p class="small" style="color:#c0392b"><b>Hubo un error:</b> ${msg}</p><p class="small muted">Mándale una captura de esta pantalla a Claude.</p>` : '<p class="small">¿Funcionó bien? ¿Qué quieres hacer ahora?</p>'}`, ['🚪 Salir', '🔁 Otra vez', '🎮 Otro minijuego']);
+    if (!S) return; if (c === 0) { leave(); return; }
+    if (c === 2) { const nx = await new Promise(res => miniPick(res, true)); if (!S) return; if (!nx) { leave(); return; } S.test = nx; } } }
+  finally { removeEventListener('error', onErr); removeEventListener('unhandledrejection', onErr); } };
+
 // ---------- final y premios ----------
 const final = async () => {
   const order = S.pl.map((p, i) => i).sort((a, b) => S.pl[b].lan - S.pl[a].lan || S.pl[b].f - S.pl[a].f), w = order[0];
@@ -1015,19 +1053,19 @@ const leave = () => { if (!S) return; fullOff(); G.FZ_NET && G.FZ_NET.end(S); mu
 const fullOn = () => { const d = document.documentElement, f = d.requestFullscreen || d.webkitRequestFullscreen; if (!f || document.fullscreenElement || document.webkitFullscreenElement) return; try { const r = f.call(d, { navigationUI: 'hide' }); r && r.catch && r.catch(() => {}); } catch (e) {} };
 const fullOff = () => { const f = document.exitFullscreen || document.webkitExitFullscreen; if (f && (document.fullscreenElement || document.webkitFullscreenElement)) { try { const r = f.call(document); r && r.catch && r.catch(() => {}); } catch (e) {} } };
 G.FZ_FULL = fullOn;
-const open = async (players, rounds, bi = 0) => { fullOn();
+const open = async (players, rounds, bi = 0, test = null) => { fullOn();
   document.querySelectorAll('.ar-ov').forEach(o => o.remove()); document.body.classList.add('pz-on');
   const ov = document.createElement('div'); ov.id = 'fzov'; ov.className = 'fz';
   ov.innerHTML = `<div class="fz-stage" id="fzst"></div><div class="fz-top"><button class="pz-x" id="fzx">✕</button><b id="fzround"></b><button class="pz-x" id="fzm">🎵</button></div><button class="fz-rc" id="fzrc" hidden>🎯 Centrar</button><div class="fz-hud" id="fzhud"></div>`;
   document.body.appendChild(ov); wipe(null, '🎉');
   let st; try { st = new Stage($('#fzst')); } catch (e) { ov.remove(); document.body.classList.remove('pz-on'); K.toast('Este aparato no puede mostrar 3D'); return; }
-  S = { st, bi, pl: players.map((p, i) => Object.assign({ pos: 0, f: 10, lan: 0, items: [], hist: [], sx: { mini1: 0, miniL: 0, miniF: 0, steps: 0, bad: 0, blue: 0, evt: 0, spent: 0, items: 0, short: 0, lost: 0, shrine: 0 } }, p)), rounds, round: 1, cur: 0, seed: ri(10) }; S.board = st.s; buildBoard(st, S); monkUp(); S.pl.forEach(p => p.pos = S.startAt);
+  S = { st, bi, pl: players.map((p, i) => Object.assign({ pos: 0, f: 10, lan: 0, items: [], hist: [], sx: { mini1: 0, miniL: 0, miniF: 0, steps: 0, bad: 0, blue: 0, evt: 0, spent: 0, items: 0, short: 0, lost: 0, shrine: 0 } }, p)), rounds, round: 1, cur: 0, seed: ri(10), test }; S.board = st.s; buildBoard(st, S); monkUp(); S.pl.forEach(p => p.pos = S.startAt);
   for (const [i, p] of S.pl.entries()) { p.obj = await makeMon(p.c, 1.4); p.obj.rotation.y = 0; st.s.add(p.obj); const ring = new (T().Mesh)(new (T().RingGeometry)(.45, .6, 32), new (T().MeshBasicMaterial)({ color: COLS[i], transparent: true, opacity: .9 })); ring.rotation.x = -Math.PI / 2; ring.position.y = .02; p.obj.add(ring); }
   $('#fzx').onclick = () => { if (window.confirm('¿Salir de la fiesta? Se pierde esta partida.')) leave(); };
   st.orbOn = true; st.onOrbit = () => { $('#fzrc').hidden = false; }; $('#fzrc').onclick = () => { st.orb = { yaw: 0, zoom: 1, tilt: 1 }; if (st._last) st.look(...st._last); $('#fzrc').hidden = true; };
   $('#fzm').onclick = (e) => { if (music.on) { music.stop(); e.target.textContent = '🔇'; } else { music.start(); e.target.textContent = '🎵'; } };
   if (G._fzShot) { st.orbOn = false; ov.querySelectorAll('.fz-top,.fz-hud,.fz-rc').forEach(e => e.style.display = 'none'); const c = S.pts.reduce((a, v) => a.add(v), new (T().Vector3)()).divideScalar(S.pts.length); st.look(c, G._fzShot.d || 30, G._fzShot.h || 24); return; }
-  music.start(); play().catch(e => { console.error(e); });
+  music.start(); (test ? testPlay() : play()).catch(e => { console.error(e); });
 };
 
 // ---------- menú: elegir jugadores y criaturas ----------
@@ -1064,14 +1102,16 @@ G.fiestaMenu = (P) => {
       <button class="k-mode" id="fzsj"><i>🎮</i><b>Unirme con código</b><small>Este aparato será mi control</small></button></div>
       <ol class="fz-steps"><li>En el iPad que se ve mejor toca <b>Crear sala</b>: sale un código de 4 letras.</li><li>Cada quien abre en su aparato <b>Juegos de mesa › Fiesta › Cada quien en su aparato › Unirme</b> y escribe el código.</li><li>Cada quien elige su personaje <b>en su propio aparato</b> y toca «¡Listo!».</li><li>La pantalla grande elige el tablero y ¡a jugar! 🎲</li></ol></div>
     ${has ? '' : '<p class="small muted">En este aparato todavía no hay criaturas, pero sí puedes unirte a la fiesta de otro aparato.</p>'}
+    <button class="btn wide ghost fz-testb" id="fzst" ${has ? '' : 'disabled'}>🧪 Probar minijuegos <small>(uno por uno, sin tablero)</small></button>
     <button class="btn wide ghost" id="fzsx">← Volver</button></div>`, 'dark');
+  $('#fzst', o).onclick = () => { o.remove(); G.fiestaTest(P); };
   $('#fzs1', o).onclick = () => { o.remove(); fiestaMain(P); };
   $('#fzs2', o).onclick = () => { $('#fzs2', o).classList.add('on'); $('#fzs1', o).classList.remove('on'); $('#fzs2b', o).hidden = false; };
   $('#fzsh', o).onclick = () => { o.remove(); fiestaMain(P, 'host'); };
   $('#fzsj', o).onclick = () => { o.remove(); G.FZ_NET && G.FZ_NET.joinBox(P); };
   $('#fzsx', o).onclick = () => { o.remove(); G.menu && G.menu(P); };
 };
-const fiestaMain = async (P, how) => {
+const fiestaMain = async (P, how, test = null) => {
   const A = AR(), profs = K.order().map(id => K.state.profiles[id]).filter(Q => Q && Q.arena && Object.keys((Q.arena || {}).coll || {}).length);
   if (!profs.length) { if (G.FZ_NET) return G.FZ_NET.joinBox(P); K.toast('Primero consigue una criatura en la Arena'); return; }
   const pool = []; profs.forEach(Q => Object.values(Q.arena.coll).forEach(c => pool.push(c)));
@@ -1114,7 +1154,7 @@ const fiestaMain = async (P, how) => {
         <div class="fz-cards">${tab === 'pj' ? open_.map(k => { const u = 'pj:' + k, tb = takenBy(u), rv = resv(k, Q.id) && !tb; return `<button class="fz-card ${rv ? 'resv' : ''} ${mine === u ? 'on' : ''} ${PJ_SECRET.some(x => x[0] === k) ? 'sec' : ''}" data-u="${u}" style="--c:${col}${tb ? `;--t:${tb}` : ''}">${tb ? '<span class="fz-tk"></span>' : ''}${rv ? `<span class="fz-own">🔒 ${esc((K.state.profiles[PJ_OWNER[k]] || {}).name || '')}</span>` : ''}<img src="${pjImg(k)}" alt="" loading="lazy"><small>${esc(PJ[k])}</small></button>`; }).join('') + PJ_SECRET.filter(x => !open_.includes(x[0])).map(x => `<button class="fz-card lock" disabled><span class="fz-q">?</span><small>${esc(x[2])}</small></button>`).join('')
           : Object.entries((Q.arena || {}).coll || {}).map(([u, cc]) => `<button class="fz-card ${mine === u ? 'on' : ''}" data-u="${u}" style="--c:${col}"><img src="${A.img(cc)}" alt="" loading="lazy"><small>${esc(cc.nick || A.sp(cc.sp).forms[cc.f])}</small></button>`).join('')}</div></div>
         <div class="fz-cs-right"><div class="fz-cs3d"></div><div class="fz-name" style="--c:${col}"><span>${act0 + 1}P · ${esc(Q.name)}</span><b>${esc(cName(c))}</b></div><div class="fz-cstory" hidden></div></div></div>
-      <div class="fz-cs-bot"><button class="btn" id="ok">${humans().every(([s]) => ready[s.pid] || s.pid === Q.id) ? 'Elegir mapa ▶' : '¡Listo! Siguiente jugador ▶'}</button></div>`;
+      <div class="fz-cs-bot"><button class="btn" id="ok">${humans().every(([s]) => ready[s.pid] || s.pid === Q.id) ? (test ? '🧪 ¡A probar! ▶' : 'Elegir mapa ▶') : '¡Listo! Siguiente jugador ▶'}</button></div>`;
     st3 && st3.dispose(); st3 = csStage($('.fz-cs3d', ov));
     st3 && st3.color(col); st3 && st3.show(c); if (c.pj) say(c.pj);
     $('#bk', ov).onclick = () => { G.FZ_NET && G.FZ_NET.stop(); close(); G.menu && G.menu(P); };
@@ -1132,6 +1172,7 @@ const fiestaMain = async (P, how) => {
       if (nx) { wipe(() => { act0 = nx[1]; charScreen(); }, '🎭'); } else if (rm.length) { net.wait = true; K.toast(`Esperando a que ${rm.map(([s]) => (K.state.profiles[s.pid] || {}).name).join(' y ')} elija en su aparato 📱`); charScreen(); } else wipe(() => mapScreen(), '🗺️'); };
   };
   const mapScreen = () => {
+    if (test) return startGame(); // en pruebas no se elige tablero
     try { K.hush && K.hush(); } catch (e) {} st3 && st3.dispose(); st3 = null; const B = G.FZ_BOARDS[bi];
     ov.innerHTML = `<div class="fz-cs-top"><button class="fz-cs-x" id="bk">◀</button><h2>Elige el tablero</h2><span></span></div>
       <div class="fz-maps">${G.FZ_BOARDS.map((Bk, k) => { const lock = k > (F0.cleared || 0), sec = Bk.diff === 6, a = '#' + Bk.accent.toString(16).padStart(6, '0');
@@ -1143,9 +1184,10 @@ const fiestaMain = async (P, how) => {
     $$('[data-b]', ov).forEach(b => b.onclick = () => { bi = +b.dataset.b; tone(600, 0, .08, 'sine', .06, 900); const sc = $('.fz-maps', ov).scrollLeft; mapScreen(); $('.fz-maps', ov).scrollLeft = sc; });
     $$('[data-r]', ov).forEach(b => b.onclick = () => { rounds = +b.dataset.r; tone(800, 0, .06, 'square', .03); $$('[data-r]', ov).forEach(x => x.classList.toggle('on', x === b)); });
     const on = $('.fz-map.on', ov); on && on.scrollIntoView && on.scrollIntoView({ inline: 'center', block: 'nearest' });
-    $('#go', ov).onclick = () => { const pl = []; slots.forEach((s, i) => { if (s.kind === 'off') return; if (s.kind === 'human') { const Q = K.state.profiles[s.pid]; pl.push({ kind: 'human', pid: Q.id, name: Q.name, c: myC(Q), dev: s.dev || null }); } else { const taken = pl.map(x => x.c && x.c.pj).concat(humans().map(([s2]) => String(chosen[s2.pid] || '').replace('pj:', ''))), free = PJ_READY.filter(k => !taken.includes(k) && !resv(k, '')); const c = free.length ? (k => ({ pj: k, nick: PJ[k] }))(free[ri(free.length)]) : pool.length ? JSON.parse(JSON.stringify(pool[ri(pool.length)])) : { pj: 'kitsune', nick: PJ.kitsune }; pl.push({ kind: 'cpu', name: 'Compu ' + CNAME[i], c }); } });
-      if (pl.length < 2) { K.toast('Se necesitan al menos 2 jugadores'); return; } close(); open(pl, rounds, bi); G.FZ_NET && G.FZ_NET.start(); };
-  };
+    $('#go', ov).onclick = () => startGame(); };
+  const startGame = () => { const pl = []; slots.forEach((s, i) => { if (s.kind === 'off') return; if (s.kind === 'human') { const Q = K.state.profiles[s.pid]; pl.push({ kind: 'human', pid: Q.id, name: Q.name, c: myC(Q), dev: s.dev || null }); } else { const taken = pl.map(x => x.c && x.c.pj).concat(humans().map(([s2]) => String(chosen[s2.pid] || '').replace('pj:', ''))), free = PJ_READY.filter(k => !taken.includes(k) && !resv(k, '')); const c = free.length ? (k => ({ pj: k, nick: PJ[k] }))(free[ri(free.length)]) : pool.length ? JSON.parse(JSON.stringify(pool[ri(pool.length)])) : { pj: 'kitsune', nick: PJ.kitsune }; pl.push({ kind: 'cpu', name: 'Compu ' + CNAME[i], c }); } });
+      if (test && test.t !== 's' && pl.length < 2) { const taken = pl.map(x => x.c && x.c.pj), free = PJ_READY.filter(k => !taken.includes(k) && !resv(k, '')), k = free[0] || 'kitsune'; pl.push({ kind: 'cpu', name: 'Compu ' + CNAME[1], c: { pj: k, nick: PJ[k] } }); }
+      if (!test && pl.length < 2) { K.toast('Se necesitan al menos 2 jugadores'); return; } close(); open(pl, test ? 1 : rounds, bi, test); G.FZ_NET && G.FZ_NET.start(); };
   act0 = 0; charScreen(); wipe(null, '🎉');
   if (how === 'host' && G.FZ_NET) G.FZ_NET.menu(Object.assign(net, { autoOpen: true }));
 };
