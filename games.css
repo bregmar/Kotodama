@@ -742,3 +742,10 @@ body.pz-on .ar-ov{z-index:220}
 .fzc.mine-cam .fzc-tvw video{position:absolute;left:0;top:50%;width:100%;height:auto;max-height:none;object-fit:fill;transform-origin:50% 50%;transition:transform .3s linear}
 .fzc.mine-cam .fzc-tvh{display:none}
 .fzc.mine-cam .fzc-mine{position:absolute;z-index:3;right:10px;top:calc(var(--sa-t) + 56px);width:28%;height:26%;min-height:0;flex:none;border:3px solid #fff;box-shadow:0 6px 16px #0007}
+/* sumo: 💥 se carga manteniendo y 🌀 esquiva */
+.fz-sbtns{display:flex;flex-direction:column;align-items:center;gap:8px}
+.fz-spush small{font-size:9.5px;line-height:1.05;max-width:76px;text-align:center}
+.fz-spush.hold{transform:scale(1.06)}.fz-spush.chg{box-shadow:0 6px 0 #0005,0 0 0 calc(var(--ch,0) * 12px) #ffd45a88}.fz-spush.full{box-shadow:0 6px 0 #0005,0 0 0 12px #ff5a3aaa;animation:fzChg .18s infinite alternate}
+@keyframes fzChg{to{filter:brightness(1.25)}}
+.fz-sdodge{width:64px;height:64px;border-radius:50%;border:4px solid #fff;background:conic-gradient(#7c4dff var(--cd,360deg),#0006 0);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 5px 0 #0005;touch-action:none;font:900 10px system-ui;padding:0}
+.fz-sdodge b{font-size:24px;line-height:1}.fz-sdodge.wait{filter:saturate(.5) brightness(.85)}.fz-sdodge.hit{animation:fzTap .12s}
