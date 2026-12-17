@@ -38,8 +38,8 @@ const scenery = (st, sc, zb) => { const TH = T(), PT = G.FZ_PARTS;
   // cuerda con farolitos colgando sobre el patio
   const garland = []; for (let k = 0; k < 13; k++) { const x = -15 + k * 2.5, y = 7.2 - Math.sin(k / 12 * Math.PI) * 1.2; const c = chochin([0xd8342a, 0xf2a02a, 0xffffff][k % 3]); c.position.set(x, y, zb + 1); c.userData.b.material.emissive.set(0x6a1a00); sc.add(c); garland.push(c); }
   // hojas de arce que caen
-  const leaves = []; for (let k = 0; k < 26; k++) { const s = X().emojiSprite('🍁', rnd(.35, .6)); s.position.set(rnd(-16, 16), rnd(0, 10), rnd(zb, 6)); s.userData.v = [rnd(-.4, .4), rnd(.5, 1.1), rnd(0, TAU)]; sc.add(s); leaves.push(s); }
-  return (t, dt) => { leaves.forEach(s => { const v = s.userData.v; s.position.x += (v[0] + Math.sin(t * 1.3 + v[2]) * .6) * dt; s.position.y -= v[1] * dt; s.material.rotation = Math.sin(t * 2 + v[2]) * .8; if (s.position.y < 0) { s.position.y = rnd(8, 11); s.position.x = rnd(-16, 16); } });
+  const leaves = []; for (let k = 0; k < 26; k++) { const s = new TH.Mesh(new TH.CircleGeometry(rnd(.14, .22), 5), new TH.MeshStandardMaterial({ color: [0xe5391f, 0xf26b1d, 0xf7b32b, 0xc81e3a][k % 4], side: 2, roughness: .8 })); s.rotation.set(rnd(0, 6), rnd(0, 6), 0); s.position.set(rnd(-16, 16), rnd(0, 10), rnd(zb, 6)); s.userData.v = [rnd(-.4, .4), rnd(.5, 1.1), rnd(0, TAU)]; sc.add(s); leaves.push(s); }
+  return (t, dt) => { leaves.forEach(s => { const v = s.userData.v; s.position.x += (v[0] + Math.sin(t * 1.3 + v[2]) * .6) * dt; s.position.y -= v[1] * dt; s.rotation.x += dt * 2.2; s.rotation.y += dt * 1.4; if (s.position.y < 0) { s.position.y = rnd(8, 11); s.position.x = rnd(-16, 16); } });
     garland.forEach((c, k) => { c.rotation.z = Math.sin(t * 1.7 + k) * .08; }); };
 };
 
