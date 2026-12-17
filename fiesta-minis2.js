@@ -152,7 +152,7 @@ MINI.memoria = { n: 'Memoria de Linternas', e: '🧠', d: 'Tanuki enciende las l
     const P = []; for (let i = 0; i < n; i++) { const x = F.laneX(i, n, W); const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(x, 0, 2); mon.rotation.y = Math.PI; sc.add(mon);
       const mini = [0, 1].map(s => { const l = mesh(new TH.SphereGeometry(.28, 14, 10), Mt(s ? 0x2b6cd6 : 0xd7261e, { emissive: s ? 0x2b6cd6 : 0xd7261e, emissiveIntensity: .1 })); l.position.set(x + (s ? .6 : -.6), 2.3, 2); sc.add(l); return l; });
       P.push({ mon, mini, alive: true, pos: 0, best: 0, cpu: S0.pl[i].kind !== 'human' }); }
-    st.look(new TH.Vector3(0, 2, 0), 6.5 + n * .6, 2.8); st.camP.copy(st.camT); const tg = F.tags(st, P.map(p => p.mon), 'sm');
+    G.FZ_FIT(st, new TH.Vector3(0, 2, 0), 6.5 + n * .6, 2.8, (n - 1) / 2 * W + 1.1, 2); st.camP.copy(st.camT); const tg = F.tags(st, P.map(p => p.mon), 'sm');
     const flash = async (L, ms, s) => { L.l.material.emissiveIntensity = 1.2; L.g.material.opacity = .9; C.tone(s ? 660 : 440, 0, ms / 1000, 'triangle', .1); await sleep(ms); L.l.material.emissiveIntensity = .15; L.g.material.opacity = 0; await sleep(120); };
     const seq = []; let phase = 'show', want = null;
     const press = (i, s) => { const p = P[i]; if (phase !== 'input' || !p.alive || p.pos >= seq.length) return; const m = p.mini[s]; m.material.emissiveIntensity = 1.2; setTimeout(() => m.material.emissiveIntensity = .1, 180); C.tone(s ? 660 : 440, 0, .12, 'triangle', .06);
