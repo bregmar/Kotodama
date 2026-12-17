@@ -120,29 +120,83 @@ MINI.onsen = { n: 'Aguanta en el Onsen', e: '♨️', d: 'Todos en el baño term
     off(); const order = F.rankBy(n, i => P[i].pts); await win(st, P, order); tg.rm(); return order; } };
 
 // ===================== 3) Pachinko Neko =====================
+// maneki-neko 3D: cuerpo blanco, collar rojo con cascabel, koban dorado y patita que saluda (userData.paw)
+const manekiNeko = () => { const TH = T(), g = new TH.Group(), wh = Mt(0xfdfaf3, { roughness: .45 }), pk = Mt(0xff9ab5), bk = Mt(0x222222), gd = Mt(0xffc928, { metalness: .7, roughness: .25 }), rd = Mt(0xe0262e);
+  const body = mesh(new TH.SphereGeometry(.34, 20, 16), wh); body.scale.set(1, 1.1, .85); body.position.y = .34; g.add(body);
+  const head = new TH.Group(); head.position.y = .86; g.add(head); const hd = mesh(new TH.SphereGeometry(.3, 20, 16), wh); hd.scale.set(1.12, .95, .9); head.add(hd);
+  [-1, 1].forEach(s => { const e = mesh(new TH.ConeGeometry(.11, .2, 4), wh); e.position.set(s * .2, .27, 0); e.rotation.z = -s * .35; head.add(e); const ei = mesh(new TH.ConeGeometry(.06, .12, 4), pk); ei.position.set(s * .2, .26, .045); ei.rotation.z = -s * .35; head.add(ei);
+    const eye = mesh(new TH.SphereGeometry(.045, 10, 8), bk); eye.scale.set(1, .45, .5); eye.position.set(s * .12, .04, .26); head.add(eye);
+    for (let k = -1; k <= 1; k++) { const w = mesh(new TH.BoxGeometry(.18, .008, .008), bk); w.position.set(s * .25, -.06 + k * .03, .22); w.rotation.z = s * k * .15; head.add(w); }
+    const ck = mesh(new TH.SphereGeometry(.05, 8, 6), pk); ck.scale.set(1, .6, .4); ck.position.set(s * .19, -.06, .23); head.add(ck); });
+  const nose = mesh(new TH.SphereGeometry(.03, 8, 6), pk); nose.position.set(0, -.03, .28); head.add(nose);
+  const coll = mesh(new TH.TorusGeometry(.24, .04, 8, 24), rd); coll.rotation.x = Math.PI / 2; coll.position.y = .66; g.add(coll); const bell = mesh(new TH.SphereGeometry(.07, 12, 10), gd); bell.position.set(0, .6, .25); g.add(bell);
+  const coin = mesh(new TH.CylinderGeometry(.2, .2, .04, 20), gd); coin.scale.set(1, 1, 1.45); coin.rotation.x = Math.PI / 2; coin.position.set(-.18, .34, .3); g.add(coin);
+  const armL = mesh(new TH.SphereGeometry(.09, 10, 8), wh); armL.scale.set(1, 1.6, 1); armL.position.set(-.28, .38, .22); g.add(armL);
+  const paw = new TH.Group(); paw.position.set(.3, .62, .1); g.add(paw); const arm = mesh(new TH.SphereGeometry(.09, 10, 8), wh); arm.scale.set(1, 2.1, 1); arm.position.y = .16; paw.add(arm); const pd = mesh(new TH.SphereGeometry(.05, 8, 6), pk); pd.position.set(0, .3, .07); paw.add(pd);
+  const tail = mesh(new TH.SphereGeometry(.07, 8, 6), wh); tail.scale.set(1, 2.2, 1); tail.position.set(.24, .2, -.25); tail.rotation.z = -.8; g.add(tail);
+  g.userData = { paw, head }; return g; };
+// letrero de la casilla con su valor (sin emojis)
+const slotTex = (C, v) => C.canvasTex(128, 96, (c, w, h) => { c.fillStyle = v === 10 ? '#e0262e' : v === 3 ? '#2f7dff' : '#6b4aa8'; c.beginPath(); c.roundRect ? c.roundRect(4, 4, w - 8, h - 8, 18) : c.rect(4, 4, w - 8, h - 8); c.fill(); c.lineWidth = 6; c.strokeStyle = '#ffd45a'; c.stroke();
+  c.fillStyle = '#fff'; c.font = '900 58px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(v), w / 2, h / 2 + 3); });
+// panel de fondo de la máquina: degradado con sakura y olas
+const boardTex = (C, hue) => C.canvasTex(256, 384, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, `hsl(${hue},70%,32%)`); gr.addColorStop(.6, `hsl(${hue + 30},75%,45%)`); gr.addColorStop(1, `hsl(${hue + 50},80%,30%)`); c.fillStyle = gr; c.fillRect(0, 0, w, h);
+  for (let k = 0; k < 7; k++) { c.strokeStyle = '#ffffff22'; c.lineWidth = 3; c.beginPath(); for (let x = 0; x <= w; x += 8) c.lineTo(x, h - 40 - k * 16 + Math.sin(x / 18 + k) * 6); c.stroke(); }
+  for (let k = 0; k < 26; k++) { const x = Math.random() * w, y = Math.random() * h * .8, r = 5 + Math.random() * 7; c.fillStyle = `rgba(255,${180 + Math.random() * 60 | 0},${200 + Math.random() * 40 | 0},.75)`; for (let q = 0; q < 5; q++) { const a = q / 5 * Math.PI * 2; c.beginPath(); c.arc(x + Math.cos(a) * r * .6, y + Math.sin(a) * r * .6, r * .5, 0, 7); c.fill(); } c.fillStyle = '#ffd45a'; c.beginPath(); c.arc(x, y, r * .25, 0, 7); c.fill(); }
+  const rg = c.createRadialGradient(w / 2, h * .42, 10, w / 2, h * .42, w * .6); rg.addColorStop(0, '#ffffff40'); rg.addColorStop(1, '#0000'); c.fillStyle = rg; c.fillRect(0, 0, w, h); });
 MINI.pachinko = { n: 'Pachinko Neko', e: '🐱', d: 'El gato de la suerte mueve su patita de un lado a otro con una canica. Toca para soltarla: rebota entre los clavos y cae en una casilla. ¡La del centro vale 10! Tienes 5 canicas.', how: () => '👆 Toca para soltar',
-  run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#ffb3c7', '#ffe0ea', '#fff6f0'); st.setScene(sc); const n = S0.pl.length, BW = 3, BH = 4.6, GAP = 3.6, NB = 5;
-    F.floor(sc, 0xd9b77a); const SL = [1, 3, 10, 3, 1], sw = BW / SL.length;
-    const P = []; for (let i = 0; i < n; i++) { const g = new TH.Group(); g.position.set((i - (n - 1) / 2) * GAP, .3, 0); sc.add(g);
-      g.add(mesh(new TH.BoxGeometry(BW + .4, BH + .6, .2), Mt(0x4a3d7a, { roughness: .5 }), 0, BH / 2, -.15)); g.add(mesh(new TH.BoxGeometry(BW + .5, .15, .5), Mt(col(i)), 0, BH + .3, 0));
-      for (const s of [-1, 1]) g.add(mesh(new TH.BoxGeometry(.1, BH + .5, .4), Mt(0xd4af37, { metalness: .5 }), s * (BW / 2 + .05), BH / 2, 0));
-      const pegs = []; for (let r = 0; r < 6; r++) { const cnt = r % 2 ? 5 : 6; for (let k = 0; k < cnt; k++) { const x = (-BW / 2 + (k + (r % 2 ? 1 : .5)) * BW / 6) * .8, y = BH - 1.1 - r * .5; const pg = mesh(new TH.CylinderGeometry(.04, .04, .3, 6), Mt(0xd4af37, { metalness: .6 }), x, y, 0); pg.rotation.x = Math.PI / 2; g.add(pg); pegs.push([x, y]); } }
-      SL.forEach((v, k) => { const x = -BW / 2 + (k + .5) * sw; if (k) g.add(mesh(new TH.BoxGeometry(.05, .6, .3), Mt(0xd4af37), -BW / 2 + k * sw, .3, 0)); const lb = X().emojiSprite(String(v), .5, v === 10 ? '#d7261e' : '#6b4a2a'); lb.position.set(x, .25, .2); g.add(lb); });
-      const neko = X().emojiSprite('🐱', .8); neko.position.set(0, BH + .75, .2); g.add(neko); const ball = mesh(new TH.SphereGeometry(.12, 12, 10), Mt(0xe8e8f0, { metalness: .9, roughness: .15 })); g.add(ball);
-      const mon = await C.makeMon(S0.pl[i].c, 1); mon.position.set(0, -.3, 1.4); mon.rotation.y = Math.PI; g.add(mon);
-      P.push({ g, pegs, neko, ball, mon, left: NB, pts: 0, fall: false, bx: 0, by: 0, vx: 0, vy: 0, ph: rnd(0, 6), cpu: cpu(S0, i), skill: rnd(.4, .85), cool: 0 }); }
-    P.forEach(p => p.mon.rotation.y = 0);
-    st.look(V3(0, 2.4, 0), 4.5 + n * 2.6, 2.6); st.camP.copy(st.camT); const tg = F.tags(st, P.map(p => p.neko), 'sm'); P.forEach((p, i) => { p.neko.userData.tagY = .6; tg.set(i, `⚪×${p.left} · ⭐0`); });
-    const drop = (i) => { const p = P[i]; if (p.fall || p.left <= 0 || !st._fzGo) return; p.fall = true; p.left--; p.vx = 0; p.vy = 0; C.tone(800, 0, .05, 'sine', .05); };
+  run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#2a1450', '#7a2a7a', '#ff7aa8'); st.setScene(sc); const n = S0.pl.length, BW = 3, BH = 4.6, NB = 5, G2 = F.grid2(st, n), GAP = 3.95, ROWY = 7.2;
+    sc.fog && (sc.fog.near = 30, sc.fog.far = 120);
+    // salón de pachinko: alfombra con dibujo, pared con luces y letrero
+    const ct = C.canvasTex(128, 128, (c, w, h) => { c.fillStyle = '#5a1a4a'; c.fillRect(0, 0, w, h); c.strokeStyle = '#ffd45a55'; c.lineWidth = 4; for (let k = 0; k < 4; k++) { c.beginPath(); c.arc(w / 2, h / 2, 12 + k * 16, 0, 7); c.stroke(); } c.fillStyle = '#ff7aa855'; [[0, 0], [w, 0], [0, h], [w, h]].forEach(([x, y]) => { c.beginPath(); c.arc(x, y, 18, 0, 7); c.fill(); }); });
+    ct.wrapS = ct.wrapT = TH.RepeatWrapping; ct.repeat.set(20, 20); const fl = mesh(new TH.PlaneGeometry(80, 80), new TH.MeshStandardMaterial({ map: ct, roughness: .9 })); fl.rotation.x = -Math.PI / 2; sc.add(fl);
+    const wall = mesh(new TH.BoxGeometry(60, 30, .4), Mt(0x24123c)); wall.position.set(0, 15, -6); sc.add(wall);
+    const sign = mesh(new TH.PlaneGeometry(9, 2.2), new TH.MeshBasicMaterial({ map: C.canvasTex(512, 128, (c, w, h) => { c.fillStyle = '#1a0a2a'; c.fillRect(0, 0, w, h); c.font = '900 70px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.shadowColor = '#ff4fa0'; c.shadowBlur = 24; c.fillStyle = '#ffe14a'; c.fillText('パチンコ  NEKO', w / 2, h / 2 + 4); }) }));
+    sign.position.set(0, G2 ? 2 * ROWY + 1.4 : BH + 3.4, -5.7); sc.add(sign);
+    const bulbs = []; for (let k = -14; k <= 14; k++) for (const y of [G2 ? 2 * ROWY + 3 : BH + 5.2, .9]) { const b = mesh(new TH.SphereGeometry(.12, 8, 6), new TH.MeshBasicMaterial({ color: 0xffd45a })); b.position.set(k * 1.1, y, -5.7); sc.add(b); bulbs.push(b); }
+    if (G2) { const shelf = mesh(new TH.BoxGeometry(2 * GAP + 2, .4, 2.4), Mt(0x6b3a1e, { roughness: .6 })); shelf.position.set(0, ROWY - .55, .3); sc.add(shelf); const lip = mesh(new TH.BoxGeometry(2 * GAP + 2.1, .12, .1), Mt(0xffc928, { metalness: .6 })); lip.position.set(0, ROWY - .35, 1.5); sc.add(lip);
+      for (const s of [-1, 1]) { const leg = mesh(new TH.BoxGeometry(.3, ROWY - .6, .3), Mt(0x6b3a1e)); leg.position.set(s * (GAP + .9), (ROWY - .6) / 2, -.6); sc.add(leg); } }
+    const SL = [1, 3, 10, 3, 1], sw = BW / SL.length;
+    const P = []; for (let i = 0; i < n; i++) { const g = new TH.Group(); if (G2) g.position.set(((i % 2) - .5) * GAP, .3 + (i < 2 ? 0 : ROWY), 0); else g.position.set((i - (n - 1) / 2) * GAP, .3, 0); sc.add(g);
+      const frame = mesh(new TH.BoxGeometry(BW + .5, BH + .7, .3), Mt(col(i), { roughness: .35, metalness: .2 }), 0, BH / 2, -.2); g.add(frame);
+      const back = mesh(new TH.PlaneGeometry(BW + .1, BH + .3), new TH.MeshStandardMaterial({ map: boardTex(C, [330, 210, 40, 140][i % 4]), roughness: .6 })); back.position.set(0, BH / 2, -.04); g.add(back);
+      const glass = mesh(new TH.PlaneGeometry(BW + .1, BH + .3), new TH.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: .08, roughness: .05, metalness: .6, depthWrite: false })); glass.position.set(0, BH / 2, .2); g.add(glass);
+      g.add(mesh(new TH.BoxGeometry(BW + .7, .22, .5), Mt(0xffc928, { metalness: .6, roughness: .3 }), 0, BH + .42, 0));
+      for (const s of [-1, 1]) g.add(mesh(new TH.BoxGeometry(.12, BH + .6, .42), Mt(0xffc928, { metalness: .6, roughness: .3 }), s * (BW / 2 + .06), BH / 2, 0));
+      // bandeja de canicas abajo
+      const tray = mesh(new TH.BoxGeometry(BW + .5, .3, .7), Mt(0xc0c4cc, { metalness: .7, roughness: .3 }), 0, -.05, .35); g.add(tray);
+      // foquitos alrededor que corren
+      const lights = []; const per = 2 * (BW + .4) + 2 * (BH + .6); for (let k = 0; k < 26; k++) { let u = k / 26 * per, x, y; const w = BW + .4, hh = BH + .6; if (u < w) { x = -w / 2 + u; y = BH + .55; } else if ((u -= w) < hh) { x = w / 2; y = BH + .55 - u; } else if ((u -= hh) < w) { x = w / 2 - u; y = -.05; } else { u -= w; x = -w / 2; y = -.05 + u; }
+        const b = mesh(new TH.SphereGeometry(.065, 8, 6), new TH.MeshBasicMaterial({ color: 0xfff2a0 })); b.position.set(x, y, .12); g.add(b); lights.push(b); }
+      const pegs = [], pegM = []; for (let r = 0; r < 6; r++) { const cnt = r % 2 ? 5 : 6; for (let k = 0; k < cnt; k++) { const x = (-BW / 2 + (k + (r % 2 ? 1 : .5)) * BW / 6) * .8, y = BH - 1.1 - r * .5; const m = Mt(0xffd23a, { metalness: .7, roughness: .2, emissive: 0x000000 }); const pg = mesh(new TH.CylinderGeometry(.045, .045, .3, 8), m, x, y, 0); pg.rotation.x = Math.PI / 2; g.add(pg); const hd = mesh(new TH.SphereGeometry(.06, 8, 6), m, x, y, .15); g.add(hd); pegs.push([x, y]); pegM.push(m); } }
+      // casillas: separadores, letreros y la del centro con flor tulipán que brilla
+      SL.forEach((v, k) => { const x = -BW / 2 + (k + .5) * sw; if (k) g.add(mesh(new TH.BoxGeometry(.06, .6, .3), Mt(0xffc928, { metalness: .6 }), -BW / 2 + k * sw, .3, 0)); const lb = mesh(new TH.PlaneGeometry(sw * .92, sw * .7), new TH.MeshBasicMaterial({ map: slotTex(C, v), transparent: true })); lb.position.set(x, .28, .16); g.add(lb); });
+      const jack = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffd23a, transparent: true, opacity: .5, depthWrite: false, blending: TH.AdditiveBlending })); jack.scale.setScalar(1.3); jack.position.set(0, .4, .2); g.add(jack);
+      const tul = new TH.Group(); tul.position.set(0, .78, .05); g.add(tul); [-1, 1].forEach(s => { const pt = mesh(new TH.SphereGeometry(.14, 10, 8), Mt(0xff4f8a, { emissive: 0x551030 })); pt.scale.set(.6, 1.2, .5); pt.position.set(s * .2, 0, 0); pt.rotation.z = s * .5; tul.add(pt); tul.userData[s] = pt; });
+      const neko = manekiNeko(); neko.scale.setScalar(.85); neko.position.set(0, BH + .52, .2); g.add(neko); const ball = mesh(new TH.SphereGeometry(.12, 14, 10), Mt(0xf2f4ff, { metalness: .95, roughness: .1 })); g.add(ball);
+      const trail = [0, 1, 2, 3].map(k => { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xbfe0ff, transparent: true, opacity: 0, depthWrite: false, blending: TH.AdditiveBlending })); s.scale.setScalar(.32 - k * .05); g.add(s); return s; }); const hist = [];
+      const mon = await C.makeMon(S0.pl[i].c, 1); mon.position.set(BW / 2 + .2, -.3, 1.1); mon.rotation.y = -.5; g.add(mon);
+      P.push({ g, pegs, pegM, lights, jack, tul, neko, ball, trail, hist, mon, left: NB, pts: 0, fall: false, bx: 0, by: 0, vx: 0, vy: 0, ph: rnd(0, 6), cpu: cpu(S0, i), skill: rnd(.4, .85), cool: 0, party: 0, hits: [] }); }
+    if (G2) st.look(V3(.3, ROWY * .5 + 3.2, 0), 14.2, 1); else st.look(V3(0, 2.6, 0), 4.8 + n * 2.8, 2.6); st.camP.copy(st.camT);
+    const tg = F.tags(st, P.map(p => p.neko), 'sm'); P.forEach((p, i) => { p.neko.userData.tagY = 1.35; tg.set(i, `⚪×${p.left} · ⭐0`); });
+    const drop = (i) => { const p = P[i]; if (p.fall || p.left <= 0 || !st._fzGo) return; p.fall = true; p.left--; p.vx = 0; p.vy = 0; p.swat = 1; C.tone(800, 0, .05, 'sine', .05); tg.set(i, `⚪×${p.left} · ⭐${p.pts}`); };
     const off = C.pads(S0.pl, 'tap', drop); await C.countdown(); st._fzGo = true;
     await F.runLoop(st, (t, dt) => { const sub = 4, h = Math.min(dt, .05) / sub;
-      P.forEach((p, i) => { p.ph += dt * 1.6; const nx = Math.sin(p.ph) * (BW / 2 - .25); p.neko.position.x = nx;
+      bulbs.forEach((b, k) => b.material.color.setHSL(((k * .07 + t * .4) % 1), .9, Math.sin(t * 6 + k) > .3 ? .65 : .35));
+      P.forEach((p, i) => { p.ph += dt * 1.6; const nx = Math.sin(p.ph) * (BW / 2 - .25); p.neko.position.x = nx; p.party = Math.max(0, p.party - dt);
+        // la patita saluda siempre; al soltar da un manotazo
+        p.swat = Math.max(0, (p.swat || 0) - dt * 3); const pw = p.neko.userData.paw; pw.rotation.z = Math.sin(t * (p.party > 0 ? 22 : 6)) * .35 - p.swat * 1.2; p.neko.userData.head.rotation.z = Math.sin(t * 2 + i) * .08; p.neko.position.y = BH + .52 + Math.abs(Math.sin(t * 3)) * .04 + (p.party > 0 ? Math.abs(Math.sin(t * 14)) * .2 : 0);
+        p.lights.forEach((b, k) => b.material.color.setHSL(p.party > 0 ? ((k / 26 + t * 2) % 1) : .13, p.party > 0 ? 1 : .9, ((k + Math.floor(t * 10)) % 6 < 2) || p.party > 0 && Math.sin(t * 25 + k) > 0 ? .75 : .3));
+        p.jack.material.opacity = .35 + Math.sin(t * 5 + i) * .2 + (p.party > 0 ? .5 : 0); const op = p.party > 0 ? .55 : .25 + Math.sin(t * 4) * .1; p.tul.userData[-1].rotation.z = -op; p.tul.userData[1].rotation.z = op;
+        p.hits = p.hits.filter(hh => { hh.t -= dt; p.pegM[hh.k].emissive.setRGB(hh.t * 2, hh.t * 1.6, hh.t * .5); return hh.t > 0; });
         if (!p.fall) { p.bx = nx; p.by = BH + .45; if (p.cpu && p.left > 0) { p.cool -= dt; if (p.cool <= 0 && Math.abs(nx) < (1.2 - p.skill) * .8 + .05) { drop(i); p.cool = 1; } else if (p.cool <= -5) drop(i); } }
         else for (let s = 0; s < sub; s++) { p.vy -= 9 * h; p.bx += p.vx * h; p.by += p.vy * h; if (Math.abs(p.bx) > BW / 2 - .12) { p.bx = Math.sign(p.bx) * (BW / 2 - .12); p.vx *= -.5; }
-          for (const [x, y] of p.pegs) { const dx = p.bx - x, dy = p.by - y, d = Math.hypot(dx, dy); if (d < .16 && d > 0) { const nxv = dx / d, nyv = dy / d, dot = p.vx * nxv + p.vy * nyv; if (dot < 0) { p.vx -= 1.5 * dot * nxv; p.vy -= 1.5 * dot * nyv; p.vx += rnd(-.25, .25); if (Math.random() < .3) C.tone(1400 + ri(400), 0, .03, 'sine', .015); } p.bx = x + nxv * .16; p.by = y + nyv * .16; } }
-          if (p.by < .35) { const k = Math.max(0, Math.min(SL.length - 1, Math.floor((p.bx + BW / 2) / sw))), v = SL[k]; p.pts += v; p.fall = false; C.sfx.coin(v === 10 ? 4 : v > 1 ? 2 : 1); H5().pop(st, p.g.position.clone().add(V3(-BW / 2 + (k + .5) * sw, 1.2, .3)), '+' + v, v === 10 ? '#ffd23a' : '#fff'); if (v === 10) { st.burst(p.g.position.clone().add(V3(0, 1, .3)), ['#ffd23a', '#fff'], 24, { spd: 3 }); act(p.mon, 'cheer', 1.2); } tg.set(i, `⚪×${p.left} · ⭐${p.pts}`); break; } }
+          for (let q = 0; q < p.pegs.length; q++) { const [x, y] = p.pegs[q]; const dx = p.bx - x, dy = p.by - y, d = Math.hypot(dx, dy); if (d < .16 && d > 0) { const nxv = dx / d, nyv = dy / d, dot = p.vx * nxv + p.vy * nyv; if (dot < 0) { p.vx -= 1.5 * dot * nxv; p.vy -= 1.5 * dot * nyv; p.vx += rnd(-.25, .25); p.hits.push({ k: q, t: .45 }); if (Math.random() < .3) C.tone(1400 + ri(400), 0, .03, 'sine', .015); } p.bx = x + nxv * .16; p.by = y + nyv * .16; } }
+          if (p.by < .35) { const k = Math.max(0, Math.min(SL.length - 1, Math.floor((p.bx + BW / 2) / sw))), v = SL[k]; p.pts += v; p.fall = false; C.sfx.coin(v === 10 ? 4 : v > 1 ? 2 : 1); const at = p.g.position.clone().add(V3(-BW / 2 + (k + .5) * sw, 1.2, .3)); H5().pop(st, at, '+' + v, v === 10 ? '#ffd23a' : '#fff');
+            if (v === 10) { p.party = 2.2; st.burst(p.g.position.clone().add(V3(0, 1, .4)), ['#ffd23a', '#ff4f8a', '#fff'], 34, { spd: 3.5 }); st.confetti && st.confetti(p.g.position.clone().add(V3(0, BH + 1, .5)), 30); act(p.mon, 'cheer', 1.4); C.tone(880, 0, .12, 'square', .04); C.tone(1320, .1, .2, 'square', .04); C.banner && null; }
+            else if (v === 3) { st.burst(at, ['#6ab8ff', '#fff'], 14, { spd: 2.5 }); act(p.mon, 'jump', .6); }
+            tg.set(i, `⚪×${p.left} · ⭐${p.pts}`); break; } }
         if (p.fall) { if (Math.hypot(p.vx, p.vy) < .3) { p.slow = (p.slow || 0) + dt; if (p.slow > .6) { p.vx = rnd(-1.5, 1.5); p.vy = 1; p.slow = 0; } } else p.slow = 0; }
-        p.ball.position.set(p.bx, p.by, .1); p.ball.visible = p.fall || p.left > 0; });
+        p.ball.position.set(p.bx, p.by, .1); p.ball.visible = p.fall || p.left > 0; p.hist.unshift([p.bx, p.by]); p.hist.length = 8; p.trail.forEach((s, k) => { const q = p.hist[k * 2 + 1]; if (q && p.fall) { s.position.set(q[0], q[1], .08); s.material.opacity = .5 - k * .1; } else s.material.opacity = 0; }); });
       tg.place(); return P.every(p => p.left <= 0 && !p.fall) || t > 60; });
     st._fzGo = false; off(); await sleep(500); const order = F.rankBy(n, i => P[i].pts); await win(st, P, order); tg.rm(); return order; } };
 
