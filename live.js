@@ -48,19 +48,48 @@
   document.addEventListener('focusin', (e) => { const t = e.target; if (t && t.tagName === 'INPUT' && t.id === 'cd') { t.setAttribute('autocorrect', 'off'); t.setAttribute('autocapitalize', 'characters'); t.setAttribute('autocomplete', 'off'); t.spellcheck = false; } });
   L.newCode = () => Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random() * 24)]).join('');
   // enlace: send(obj), recv(tipo) → promesa del siguiente mensaje de ese tipo ({gone:true} si se corta), close()
+  // Si se corta (iPhone en segundo plano, wifi…) el enlace NO se pierde: se vuelve a conectar solo hasta 3 minutos
+  // y reenvía lo que el otro no alcanzó a recibir (cada mensaje lleva número). Así la pelea sigue donde iba.
   const link = (peer, conn, host) => {
-    const box = {}, wait = {}; let gone = false;
+    const box = {}, wait = {}, outbox = []; let gone = false, cur = null, live = false, out = 0, rin = 0, downAt = 0, timer = null, hid = 0;
     const take = (t) => { if (box[t] && box[t].length) return box[t].shift(); return null; };
-    const k = { host, code: null, peer, conn,
-      send: (o) => { try { if (!gone) conn.send(o); } catch (e) { } },
+    const raw = (o) => { try { if (cur && live) cur.send(o); } catch (e) { } };
+    const k = { host, code: null, peer, get conn() { return cur; },
+      send: (o) => { if (gone) return; const s = ++out; outbox.push({ s, o }); if (outbox.length > 400) outbox.shift(); raw({ t: '_m', s, o }); },
       recv: (t) => { const m = take(t); if (m) return Promise.resolve(m); if (gone) return Promise.resolve({ gone: true }); return new Promise(r => { (wait[t] = wait[t] || []).push(r); }); },
-      onGone: null,
-      close: () => { gone = true; try { conn.close(); } catch (e) { } try { peer.destroy(); } catch (e) { } },
+      onGone: null, onDown: null, onUp: null,
+      close: () => { if (gone) return; raw({ t: 'bye' }); gone = true; clearTimeout(timer); L.bar(null); setTimeout(() => { try { cur && cur.close(); } catch (e) { } try { peer.destroy(); } catch (e) { } }, 300); },
       get gone() { return gone; } };
-    const end = (why) => { if (gone) return; gone = true; Object.values(wait).forEach(ws => ws.splice(0).forEach(r => r({ gone: true, why }))); k.onGone && k.onGone(why); try { peer.destroy(); } catch (e) { } };
-    conn.on('data', (m) => { if (!m || !m.t) return; if (m.t === 'bye') return end('bye'); const ws = wait[m.t]; if (ws && ws.length) ws.shift()(m); else (box[m.t] = box[m.t] || []).push(m); });
-    conn.on('close', () => end('close')); conn.on('error', () => end('error'));
-    window.addEventListener('pagehide', () => { try { conn.send({ t: 'bye' }); } catch (e) { } });
+    const deliver = (m) => { const ws = wait[m.t]; if (ws && ws.length) ws.shift()(m); else (box[m.t] = box[m.t] || []).push(m); };
+    const end = (why) => { if (gone) return; gone = true; clearTimeout(timer); L.bar(null); Object.values(wait).forEach(ws => ws.splice(0).forEach(r => r({ gone: true, why }))); k.onGone && k.onGone(why); try { peer.destroy(); } catch (e) { } };
+    const bar = () => { const b = L.bar('<span>📡 Se cortó la conexión. Volviendo a conectar…</span><button data-q>Salir</button>'); b.querySelector('[data-q]').onclick = () => { k.close(); end('bye'); }; };
+    const down = () => { if (gone || !live) return; live = false; downAt = Date.now(); bar(); k.onDown && k.onDown(); if (!host) redial(); tick(); };
+    const tick = () => { clearTimeout(timer); if (gone || live) return; if (Date.now() - downAt > 180000) { end('close'); return; } timer = setTimeout(tick, 5000); };
+    // invitado: vuelve a marcar a la sala (el anfitrión sigue esperando con el mismo código)
+    let dialing = false;
+    const redial = () => { if (gone || live || dialing) return; if (peer.destroyed) { end('close'); return; }
+      if (peer.disconnected) { try { peer.reconnect(); } catch (e) { } setTimeout(redial, 2500); return; }
+      dialing = true; let c; try { c = peer.connect(PFX + k.code, { reliable: true }); } catch (e) { }
+      const to = setTimeout(() => { dialing = false; if (!live) redial(); }, 7000);
+      if (c) { c.on('open', () => { clearTimeout(to); dialing = false; attach(c); }); c.on('error', () => { }); } };
+    const attach = (c) => { if (gone) { try { c.close(); } catch (e) { } return; } const old = cur; cur = c; live = true; clearTimeout(timer);
+      if (old && old !== c) { try { old.close(); } catch (e) { } }
+      c.on('data', (m) => { if (c !== cur || !m || !m.t) return;
+        if (m.t === 'bye') return end('bye');
+        if (m.t === '_m') { if (m.s > rin) { rin = m.s; deliver(m.o); } raw({ t: '_a', s: rin }); return; }
+        if (m.t === '_a') { while (outbox.length && outbox[0].s <= m.s) outbox.shift(); return; }
+        if (m.t === '_r') { outbox.forEach(x => { if (x.s > m.s) raw({ t: '_m', s: x.s, o: x.o }); }); return; }
+        deliver(m); });
+      const lost = () => { if (c === cur) down(); };
+      c.on('close', lost); c.on('error', lost);
+      raw({ t: '_r', s: rin }); if (old) { L.bar(null); k.onUp && k.onUp(); } };
+    k.attach = attach; attach(conn);
+    // al volver de otra app la conexión puede estar muerta sin avisar: se renueva
+    const vis = () => { if (gone) { document.removeEventListener('visibilitychange', vis); return; }
+      if (document.hidden) { hid = Date.now(); return; } const away = hid && Date.now() - hid > 3000; hid = 0;
+      if (away && live) { try { cur.close(); } catch (e) { } down(); } else if (!live && !host) redial(); };
+    document.addEventListener('visibilitychange', vis);
+    window.addEventListener('pagehide', (e) => { if (!e.persisted) raw({ t: 'bye' }); });
     return k;
   };
   // crea una sala; onCode(código) en cuanto esté lista; resuelve con el enlace cuando alguien se une
@@ -73,7 +102,7 @@
         const peer = new Peer(PFX + code, cfg); let ok = false;
         const to = setTimeout(() => { if (!ok) { ok = true; try { peer.destroy(); } catch (x) { } res({ err: 'red' }); } }, 10000); peer.on('open', () => clearTimeout(to));
         peer.on('open', () => { if (ok) return; ok = true; keepAlive(peer); onCode && onCode(code, () => { try { peer.destroy(); } catch (e) { } }); });
-        peer.on('connection', (conn) => conn.on('open', () => { const k = link(peer, conn, true); k.code = code; res(k); }));
+        let k0 = null; peer.on('connection', (conn) => conn.on('open', () => { if (k0) { k0.attach(conn); return; } const k = link(peer, conn, true); k0 = k; k.code = code; res(k); }));
         peer.on('error', (e) => { if (!ok) { try { peer.destroy(); } catch (x) { } res(e && e.type === 'unavailable-id' ? 'again' : { err: e && e.type || 'red' }); } });
       });
       if (r !== 'again') { if (r && r.err) throw { code: r.err }; return r; }
@@ -106,11 +135,11 @@
     window.addEventListener('pagehide', () => { try { conn.send({ t: 'bye' }); } catch (e) { } });
     k.close = () => { try { conn.send({ t: 'bye' }); } catch (e) { } end(); try { conn.close(); } catch (e) { } }; return k; };
   // abre una mesa; onConn(enlace) por cada persona que entra. Resuelve con {code, close}
-  L.room = (onConn) => retry(() => room1(onConn));
-  const room1 = async (onConn) => {
+  L.room = (onConn, fixed) => retry(() => room1(onConn, fixed));
+  const room1 = async (onConn, fixed) => {
     await loadPeer(); const cfg = Object.assign({ config: { iceServers: await iceServers() }, debug: 0 }, window.KOTO_PEER || {});
-    for (let tries = 0; tries < 4; tries++) {
-      const code = L.newCode();
+    for (let tries = 0; tries < (fixed ? 14 : 4); tries++) {
+      const code = fixed || L.newCode(); if (fixed && tries) await new Promise(r => setTimeout(r, 5000));
       const r = await new Promise((res) => { const peer = new Peer(MESA + code, cfg); let ok = false;
         const to = setTimeout(() => { if (!ok) { ok = true; try { peer.destroy(); } catch (x) { } res({ err: 'red' }); } }, 10000); peer.on('open', () => clearTimeout(to));
         peer.on('open', () => { if (ok) return; ok = true; keepAlive(peer); res({ code, peer, close: () => { try { peer.destroy(); } catch (e) { } } }); });
@@ -125,6 +154,23 @@
   L.dev = () => { let d = null; try { d = sessionStorage.kDev || localStorage.kDev; } catch (e) { }
     if (!d) d = Math.random().toString(36).slice(2, 10); try { sessionStorage.kDev = d; localStorage.kDev = d; } catch (e) { } return d; };
   // última mesa de cada juego (3 horas): el menú ya trae el código escrito
+  // el anfitrión guarda la partida en el aparato: si cierra la app puede abrir la misma mesa otra vez y seguir
+  L.saveHost = (game, data) => { try { localStorage['kHost_' + game] = JSON.stringify({ data, t: Date.now() }); } catch (e) { } };
+  L.hostSaved = (game) => { try { const o = JSON.parse(localStorage['kHost_' + game] || 'null'); return o && Date.now() - o.t < 3 * 3600e3 ? o.data : null; } catch (e) { return null; } };
+  L.dropHost = (game) => { try { delete localStorage['kHost_' + game]; } catch (e) { } };
+  // botón «Volver a la partida» en el menú en vivo de cada juego (anfitrión: abre la misma mesa; invitado: entra con el código)
+  L.backHTML = (game) => { const h = L.hostSaved(game); if (h) return `<button class="btn wide gold" data-back="h" style="margin-bottom:10px">↩️ Volver a la partida · mesa ${h.code}</button>`;
+    const c = L.recent(game); return c ? `<button class="btn wide gold" data-back="g" style="margin-bottom:10px">↩️ Volver a la mesa ${c}</button>` : ''; };
+  L.wireBack = (ov, game, onHost, onGuest) => { const b = ov.querySelector('[data-back]'); if (!b) return;
+    b.onclick = () => { if (b.dataset.back === 'h') onHost(L.hostSaved(game)); else onGuest(L.recent(game)); }; };
+  // el anfitrión vuelve a abrir su mesa con el mismo código; quienes estaban jugando entran solos (siguen reintentando)
+  L.hostBack = (code, onHi, onCancel) => new Promise((res) => { let stop = false;
+    const ov = document.createElement('div'); ov.className = 'ar-ov'; ov.innerHTML = `<div class="modal center pz-menu"><h3>📡 Volviendo a la mesa ${code}</h3><p class="muted small" id="kst">Abriendo la mesa otra vez…</p><button class="btn ghost" id="kbk">Cancelar</button></div>`; document.body.appendChild(ov);
+    ov.querySelector('#kbk').onclick = () => { stop = true; ov.remove(); res(null); onCancel && onCancel(); };
+    L.room((p) => p.on((m) => { if (m && m.t === 'hi') onHi(p, m); }), code).then((room) => { if (stop) { room.close(); return; } ov.remove(); res(room); },
+      (e) => { if (!stop) ov.querySelector('#kst').textContent = L.errText(e); }); });
+  // en la partida guardada, los demás quedan «fuera» (la compu juega por ellos) hasta que vuelvan
+  L.awayAll = (st, dev) => { (st.seats || []).forEach(s => { if (s.kind === 'human' && s.dev && s.dev !== dev) { s.kind = 'bot'; s.away = s.dev; s.dev = null; } }); return st; };
   L.remember = (game, code) => { try { localStorage['kMesa_' + game] = JSON.stringify({ code, t: Date.now() }); } catch (e) { } };
   L.forget = (game) => { try { delete localStorage['kMesa_' + game]; } catch (e) { } };
   L.recent = (game) => { try { const o = JSON.parse(localStorage['kMesa_' + game] || 'null'); return o && Date.now() - o.t < 3 * 3600e3 ? o.code : ''; } catch (e) { return ''; } };

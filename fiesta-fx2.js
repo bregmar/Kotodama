@@ -98,9 +98,9 @@ FX2.pagoda = (n = 5, o = {}) => { const B = FX2.B(), s0 = o.s || 2.4, body = o.b
   const g = new (T().Group)(); g.add(B.mesh({ noise: .04 })); g.userData.h = y + 2.9; return g; };
 // puerta de templo (sanmon) con dos pisos de techo
 FX2.gate = (o = {}) => { const B = FX2.B(), w = o.w || 4.4, d = o.d || 1.8, h = o.h || 2.4, red = o.post || 0xd42a1e, rc = o.roof || 0x2e3a3a;
-  [-1, -.33, .33, 1].forEach(x => [-1, 1].forEach(sd => { B.add('cyl', x * w / 2, h / 2, sd * d / 2, .26, h, .26, red); B.add('box', x * w / 2, .08, sd * d / 2, .42, .16, .42, 0x9a968a); }));
-  [h - .15, h * .62].forEach(yy => [-1, 1].forEach(sd => B.add('box', 0, yy, sd * d / 2, w + .4, .16, .16, red)));
-  [-1, 1].forEach(sd => { B.add('box', sd * w * .67, h * .45, 0, w * .3, h * .85, d * .8, o.side || 0xe9dfca); B.add('box', sd * w * .67, h * .45, d * .4 + .01, w * .26, h * .7, .02, 0x7a2018); });
+  const mid = o.mid || .33; [-1, -mid, mid, 1].forEach(x => [-1, 1].forEach(sd => { B.add('cyl', x * w / 2, h / 2, sd * d / 2, .26, h, .26, red); B.add('box', x * w / 2, .08, sd * d / 2, .42, .16, .42, 0x9a968a); }));
+  [h - .15, h * (o.beam || .62)].forEach(yy => [-1, 1].forEach(sd => B.add('box', 0, yy, sd * d / 2, w + .4, .16, .16, red)));
+  const sh = o.sideH || h * .85; [-1, 1].forEach(sd => { B.add('box', sd * w * .67, sh * .53, 0, w * .3, sh, d * .8, o.side || 0xe9dfca); B.add('box', sd * w * .67, sh * .53, d * .4 + .01, w * .26, sh * .82, .02, 0x7a2018); if (o.sideH) B.add('box', sd * w * .67, sh + .1, 0, w * .34, .14, d * .9, o.roof || 0x2e3a3a); });
   for (let k = 0; k <= 10; k++) [-1, 1].forEach(sd => B.add('box', -w / 2 + k * w / 10, h + .08, sd * (d / 2 + .1), .14, .14, .3, 0x2f8a6a));
   FX2.roof(B, 0, h + .14, 0, w + 1.6, d + 1.6, 1.25, { col: rc, lift: .3, ridge: .9, shachi: o.shachi });
   const g = new (T().Group)(); g.add(B.mesh({ noise: .04 })); return g; };

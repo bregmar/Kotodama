@@ -22,6 +22,10 @@ if (!document.getElementById('fzvs2-css')) { const s = document.createElement('s
 .fzs-grid.l{left:10px}.fzs-grid.r{right:10px}.fzs-grid button{height:62px;font-size:38px;border-radius:14px;border:2px solid #0002;background:#fff8ea;padding:0;touch-action:none}
 .fzs-grid.off{filter:grayscale(1) brightness(.8)}.fzs-grid button.good{background:#c8f5d2}.fzs-grid button.bad{background:#ffc9c9}
 @media (max-width:560px){.fzs-grid{grid-template-columns:repeat(3,50px);gap:4px;padding:5px}.fzs-grid button{height:50px;font-size:30px}.fzs-seq{font-size:26px}.fzs-seq span{width:30px}.fzs-seq.r{top:146px}}
+/* Mario: las flechas de cada quien salen de SU lado, debajo de sus molinetes (fzs-mine la pone el juego cada cuadro) */
+.fzs-seq.fzs-mine{top:0;left:0;right:auto;transform:none;box-shadow:0 4px 0 #0003}.fzs-seq.fzs-mine::before{content:'';position:absolute;left:var(--ax,50%);top:-12px;margin-left:-10px;border:10px solid transparent;border-top:0;border-bottom:12px solid var(--c)}
+.fzs-seq.fzs-mine.up::before{top:auto;bottom:-12px;border-bottom:0;border-top:12px solid var(--c)}
+@media (max-width:560px),(max-height:540px){.fzs-seq.fzs-mine{font-size:22px;gap:2px;padding:4px 6px}.fzs-seq.fzs-mine span{width:24px}}
 .fzs-time{position:absolute;left:50%;top:92px;transform:translateX(-50%);font:900 46px 'Potta One',system-ui;color:#fff;text-shadow:0 3px 10px #000a;background:#0004;padding:4px 22px;border-radius:20px;transition:opacity .6s}
 `; document.head.appendChild(s); }
 
@@ -60,8 +64,14 @@ DUEL.kaze = { n: 'Molinetes al Viento', e: '🎐', d: 'En las fiestas de verano 
       z.addEventListener('pointerup', () => p0 = null); return z; });
     const KM = [{ ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3 }, { w: 0, d: 1, s: 2, a: 3 }];
     const kd = (e) => { if (e.repeat) return; hs.forEach((i, k) => { const d = KM[k][e.key]; if (d != null) stroke(i, d); }); }; addEventListener('keydown', kd);
-    P.forEach((p, i) => show(i)); H.vlook(st, new TH.Vector3(0, .9, 0), 6.8, 2.4); st.camP.copy(st.camT); tags.place(); await C.countdown(); run = true;
-    await F.runLoop(st, (t, dt) => { P.forEach((p, i) => { p.stun -= dt; p.mon.userData.lean = (p.mon.userData.lean || 0) * Math.pow(.02, dt); p.spin *= Math.pow(.5, dt);
+    P.forEach((p, i) => show(i)); H.vlook(st, new TH.Vector3(0, .9, 0), 6.8, 2.4); st.camP.copy(st.camT); tags.place();
+    // cada recuadro de flechas va justo debajo de los molinetes de su jugador, dentro de su mitad (salvo en el iPad compartido de 4 lados, que ya los pone en cada orilla)
+    const v3 = new TH.Vector3(), mine = () => { const o = ov(); if (!o) return; const edge = o.classList.contains('fz-has-top'), W = o.clientWidth, Hh = o.clientHeight;
+      boxes.forEach((b, i) => { b.classList.toggle('fzs-mine', !edge); if (edge) { b.style.left = b.style.top = ''; return; }
+        v3.set(P[i].x, 0, .7).project(st.cam); const px = (v3.x + 1) / 2 * W, py = (1 - v3.y) / 2 * Hh, bw = b.offsetWidth, x0 = i ? W / 2 + 4 : 4, x1 = i ? W - 4 - bw : W / 2 - 4 - bw;
+        const L = Math.max(x0, Math.min(x1, px - bw / 2)); b.style.left = L + 'px'; const up = Hh < 540 || py + 16 + b.offsetHeight > Hh - 230; b.classList.toggle('up', up); b.style.top = (up ? 58 : py + 16) + 'px'; b.style.setProperty('--ax', Math.max(14, Math.min(bw - 14, px - L)) + 'px'); }); };
+    mine(); await C.countdown(); run = true;
+    await F.runLoop(st, (t, dt) => { mine(); P.forEach((p, i) => { p.stun -= dt; p.mon.userData.lean = (p.mon.userData.lean || 0) * Math.pow(.02, dt); p.spin *= Math.pow(.5, dt);
         p.wh.forEach((w, k) => { w.userData.hub.rotation.z -= dt * (w.userData.done ? 14 : k === p.k ? p.spin : 0); if (!w.userData.done) w.scale.setScalar(k === p.k ? .36 + .06 * (1 + Math.sin(t * 5)) / 2 + .04 : .36); });
         if (p.cpu && p.k < 5 && p.stun <= 0) { p.cd = (p.cd == null ? rnd(.5, .9) : p.cd) - dt; if (p.cd <= 0) { p.cd = rnd(.42, .85); const w = seqs[p.k][p.s]; stroke(i, Math.random() < G.FZ_P(p.cpu, .08) ? (w + 1) % 4 : w); } } });
       return win >= 0 || t > 75; });
