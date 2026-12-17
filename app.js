@@ -2,7 +2,7 @@
 {
 const { $, $$, esc, shuffle, pick, ic, sfx } = K;
 const app = $('#app');
-let tab = 'path';
+let tab = 'hub';
 const M = window.MASCOTS;
 const L = (P) => K.catalog(P.lang);
 const isJa = (P) => K.isCJK(P.lang); // japonés o mandarín: escritura propia + romaji/pinyin
@@ -57,21 +57,25 @@ const coinFly = (fromEl, n) => {
 
 // ---------- 1. ¿Quién juega? ----------
 const renderWho = () => {
-  K.inLesson = false;
-  const S = K.state;
-  app.innerHTML = `<div class="who">
-    <div class="logo"><span class="jp">言霊</span><h1>Kotodama</h1></div>
-    <p class="muted center" style="margin:-10px 0 0">¿Quién va a jugar hoy?</p>
-    <div class="players">${K.order().map(id => { const P = S.profiles[id]; return `<button class="pl" data-who="${id}">${avatar(P)}<span class="nm">${esc(P.name)}</span>
-      <span class="tag ${P.kid ? 'kid' : ''}">${LG(P).flag} ${LG(P).name} · ${P.placed ? esc(K.levelLabel(P)) : 'nuevo'}${K.langsOf(P).length > 1 ? ` <small>+${K.langsOf(P).length - 1}</small>` : ''}</span>
-      <span class="small muted">${P.pin ? '🔒 ' : ''}${P.streak.n ? `🔥 ${P.streak.n} días` : '&nbsp;'}</span></button>`; }).join('')}</div>
-    <div class="row" style="justify-content:center"><button class="btn ghost" data-act="parents">Panel de padres</button></div>
-    ${K.cap.db ? '<p class="small muted center">Progreso sincronizado entre tus dispositivos.</p>' : K.ghReady() && !K.syncErr ? `<p class="small muted center">🔄 Progreso sincronizado entre los aparatos de la familia.</p>` : `<div class="card tip center" style="max-width:520px;margin:0 auto"><b>${K.syncErr ? 'Este aparato no logra sincronizar.' : 'Este aparato todavía no comparte el progreso.'}</b><br><span class="small">Enlázalo para que el avance y el examen de nivel sean los mismos en todos los iPad y iPhone.</span><div class="row" style="justify-content:center;margin-top:8px"><button class="btn" id="lnk">🔗 Enlazar este aparato</button></div></div>`}
+  K.inLesson = false; document.body.classList.remove('kid');
+  const S = K.state, T = K.ini, first = T.needsStart();
+  const syncHTML = K.cap.db ? '<span class="ti-sync"><i></i>Progreso sincronizado entre tus aparatos</span>' : K.ghReady() && !K.syncErr ? '<span class="ti-sync"><i></i>Progreso sincronizado con la familia</span>' : `<div class="ti-bubble"><b>${K.syncErr ? 'Este aparato no logra sincronizar.' : 'Este aparato todavía no comparte el progreso.'}</b><br><span class="small">Enlázalo para que el avance y el examen de nivel sean los mismos en todos los iPad y iPhone.</span><div class="row" style="justify-content:center;margin-top:8px"><button class="btn" id="lnk">Enlazar este aparato</button></div></div>`;
+  app.innerHTML = T.scene() + T.speakerBtn() + `<div class="who ti${first ? ' ti-wait' : ''}">
+    ${T.logo()}
+    <div class="ti-ribbon">¿Quién va a jugar hoy?</div>
+    <div class="players">${K.order().map((id, k) => { const P = S.profiles[id]; return `<button class="pl" data-who="${id}" style="--k:${k};--c:${T.COLS[k % T.COLS.length]}">${avatar(P)}<span class="nm">${esc(P.name)}</span>
+      <span class="tag">${LG(P).flag} ${LG(P).name} · ${P.placed ? esc(K.levelLabel(P)) : 'nuevo'}${K.langsOf(P).length > 1 ? ` <small>+${K.langsOf(P).length - 1}</small>` : ''}</span>
+      <span class="ti-meta">${P.pin ? `<span>${T.ICON.lock()}</span>` : ''}${P.streak.n ? `<span>${T.ICON.flame()} ${P.streak.n} días</span>` : ''}</span></button>`; }).join('')}</div>
+    <div class="ti-btm"><button class="btn ghost" data-act="parents">Panel de padres</button></div>
+    ${syncHTML}
   </div>`;
-  const lk = $('#lnk'); if (lk) lk.onclick = () => linkDevice('');
-  const enter = (id) => { S.current = id; K.save(); const P = K.cur(); K.rollDay(P); if (!P.placed) renderPlacementIntro(); else { tab = 'path'; renderHome(); } };
-  $$('[data-who]').forEach(b => b.onclick = () => { sfx.tap(); K.micAsk && K.micAsk(); const P = S.profiles[b.dataset.who]; if (P.pin) askPin(() => enter(P.id), { title: `Hola, ${P.name}`, sub: 'Escribe tu clave secreta de 4 números', ok: (v) => v === P.pin || v === K.state.settings.pin }); else enter(P.id); });
-  $('[data-act=parents]').onclick = () => askPin(renderParents);
+  T.bindMute();
+  const lk = $('#lnk'); if (lk) lk.onclick = () => { K.sfx.select(); linkDevice(''); };
+  const enter = (id, el) => { S.current = id; K.save(); const P = K.cur(); K.rollDay(P); const r = el.getBoundingClientRect();
+    T.iris(r.left + r.width / 2, r.top + r.height / 2, getComputedStyle(el).getPropertyValue('--c').trim(), () => { window.scrollTo(0, 0); if (!P.placed) renderPlacementIntro(); else { tab = 'hub'; renderHome(); } }); };
+  T.bindCards($('.who'), '[data-who]', (b) => { K.micAsk && K.micAsk(); const P = S.profiles[b.dataset.who]; if (P.pin) askPin(() => enter(P.id, b), { title: `Hola, ${P.name}`, sub: 'Escribe tu clave secreta de 4 números', ok: (v) => v === P.pin || v === K.state.settings.pin }); else enter(P.id, b); });
+  $('[data-act=parents]').onclick = () => { K.sfx.select(); askPin(renderParents); };
+  if (first) T.press($('.who'), () => { const w = $('.who'); if (w) w.classList.remove('ti-wait'); });
 };
 
 // ---------- cabecera y pestañas ----------
@@ -83,10 +87,10 @@ const header = (P) => `<div class="top">
   <span class="stat" title="Experiencia">${ic.gem}${P.xp}</span>
   ${P.kid ? `<span class="stat" id="coinStat" title="Monedas">${ic.coin}${P.coins}<small class="usd">${K.usd(P.coins)}</small></span>` : ''}
 </div>`;
-const tabsBar = () => `<nav class="tabs">${[['path', 'Camino', ic.path], ['cards', 'Flashcards', ic.cards], ['arena', 'Arena', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/><path d="M14.5 6.5 18 3h3v3l-3.5 3.5"/><path d="m5 14 4 4"/><path d="m7 17-3 3"/><path d="m3 19 2 2"/></svg>'], ['rank', 'Ranking', ic.trophy], ['book', 'Sellos', ic.stamp], ['me', 'Perfil', ic.user]].map(([k, t, i]) => `<button class="${tab === k ? 'on' : ''}" data-tab="${k}">${i}${t}</button>`).join('')}</nav>`;
+const tabsBar = () => `<nav class="tabs">${[['hub', 'Inicio', K.ini.ICON.home()], ['path', 'Camino', ic.path], ['arena', 'Arena', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/><path d="M14.5 6.5 18 3h3v3l-3.5 3.5"/><path d="m5 14 4 4"/><path d="m7 17-3 3"/><path d="m3 19 2 2"/></svg>'], ['rank', 'Ranking', ic.trophy], ['book', 'Sellos', ic.stamp], ['me', 'Perfil', ic.user]].map(([k, t, i]) => `<button class="${tab === k ? 'on' : ''}" data-tab="${k}">${i}${t}</button>`).join('')}</nav>`;
 const bindChrome = () => {
   $$('[data-tab]').forEach(b => b.onclick = () => { sfx.tap(); tab = b.dataset.tab; renderHome(); });
-  const w = $('[data-act=who]'); if (w) w.onclick = renderWho;
+  const w = $('[data-act=who]'); if (w) w.onclick = () => { K.sfx.back(); renderWho(); };
   const lg = $('[data-act=lang]'); if (lg) lg.onclick = () => { sfx.tap(); pickLang(K.cur()); };
 };
 // ---------- idiomas: cada perfil puede estudiar varios ----------
@@ -100,8 +104,8 @@ const pickLang = (P) => {
   document.body.appendChild(ov);
   $('#lx', ov).onclick = () => ov.remove();
   $$('[data-l]', ov).forEach(b => b.onclick = () => { sfx.tap(); const l = b.dataset.l; ov.remove(); if (l === P.lang) return;
-    K.switchLang(P, l); K.save(P.id); K.toast(`${K.lang(l).flag} Ahora practicas ${K.lang(l).low}`);
-    if (!P.placed) renderPlacementIntro(); else { tab = 'path'; renderHome(); } });
+    K.switchLang(P, l); K.save(P.id); K.toast(`Ahora practicas ${K.lang(l).low}`);
+    if (!P.placed) renderPlacementIntro(); else { tab = 'hub'; renderHome(); } });
 };
 
 // ---------- 2. Camino ----------
@@ -149,7 +153,7 @@ const renderPath = (P) => {
 const planCard = (P) => {
   const ps = K.planStatus(P); const pl = ps.pl;
   const parts = [Math.min(1, ps.min / pl.min), Math.min(1, ps.les / pl.les), ps.revNeed ? Math.min(1, ps.rev / ps.revNeed) : 1];
-  const pct = parts.reduce((a, b) => a + b, 0) / 3; const row = (ok, t) => `<div class="pr ${ok ? 'ok' : ''}">${ok ? '✓' : '○'} ${t}</div>`;
+  const pct = parts.reduce((a, b) => a + b, 0) / 3; const row = (ok, t) => `<div class="pr ${ok ? 'ok' : ''}">${ok ? '✓' : '<i class="pr-o"></i>'} ${t}</div>`;
   const we = P.kid ? K.weekEarn(P) : null;
   return `<div class="card goal"><svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" stroke="#f0eaf7" stroke-width="12" fill="none"/><circle cx="50" cy="50" r="42" stroke="${ps.met ? '#3cc47c' : '#ff8a3d'}" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="${pct * 264} 264" transform="rotate(-90 50 50)"/><text x="50" y="57" text-anchor="middle" font-size="22" font-weight="800" fill="#2b2340">${Math.round(pct * 100)}%</text></svg>
     <div style="flex:1"><h3>Plan de hoy</h3>
@@ -176,6 +180,7 @@ const renderHome = () => {
   const P = K.cur(); if (!P) return renderWho(); K.rollDay(P);
   document.body.classList.toggle('kid', !!P.kid);
   let body = '';
+  if (tab === 'hub') { app.innerHTML = K.ini.scene() + header(P) + `<div class="ti-hubwrap">${K.ini.hubHTML(P)}</div>` + tabsBar(); bindChrome(); K.ini.bindHub(P, (k) => { if (k === 'who') return renderWho(); tab = k; renderHome(); window.scrollTo(0, 0); }); return; }
   if (tab === 'path') body = `<div class="home"><div><div class="mobplan">${planCard(P)}</div>${renderPath(P)}</div>${sidePanel(P)}</div>`;
   else if (tab === 'cards') return renderCardsIntro(P);
   else if (tab === 'arena') { if (K.renderArena) return K.renderArena(P, { header, tabsBar, bindChrome }); }
