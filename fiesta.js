@@ -517,6 +517,64 @@ const templeArt = (B) => { const cv = document.createElement('canvas'); cv.width
   g.fillStyle = '#00000022'; g.beginPath(); g.moveTo(0, 330); for (let x = 0; x <= 640; x += 40) g.lineTo(x, 300 + Math.sin(x / 70) * 20); g.lineTo(640, 400); g.lineTo(0, 400); g.fill();
   const red = '#' + B.accent.toString(16).padStart(6, '0'); g.fillStyle = red; g.fillRect(150, 150, 22, 200); g.fillRect(468, 150, 22, 200); g.fillStyle = '#222'; g.fillRect(110, 120, 420, 26); g.fillStyle = red; g.fillRect(130, 170, 380, 18);
   g.font = 'bold 64px serif'; g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(B.kanji, 320, 290); return cv.toDataURL(); };
+// Mario 2026-12-17: el monje atravesaba las escaleras (y en varios tableros quedaba metido en el templo, porque mide más
+// que el hueco bajo los aleros). Ahora se busca su lugar con la forma real del escenario:
+// 1) al pie de la escalinata, frente a la casilla; si el templo no deja hueco, el templo se recorre hacia atrás lo justo;
+// 2) si el suelo ahí no es parejo (agua, cuesta), pisa una tarima de piedra; 3) si nada de eso cabe, el mejor lugar libre al lado.
+const monkSpot = (S) => { if (localStorage.kFzMonkSpot === '0') return; const TH = T(), m = S && S.monk, sh = m && S.nodes[S.shrineAt], tg = S && S.templeObj; if (!m || !sh) return; S.st.s.updateMatrixWorld(true);
+  const gfn = (S.scn && S.scn.ground) || S.groundAt || null, base = (x, z) => gfn ? gfn(x, z) : sh.y;
+  const tp = tg ? tg.position : m.position; let ux = tp.x - sh.x, uz = tp.z - sh.z; const uL = Math.hypot(ux, uz) || 1; ux /= uL; uz /= uL; const vx = -uz, vz = ux;
+  const R0 = 6.5, minX = sh.x - R0, minZ = sh.z - R0, CELL = .25, NC = Math.ceil(2 * R0 / CELL), cT = new Map(), cO = new Map();
+  const inTemple = (o) => { for (let q = o; q; q = q.parent) if (q === tg) return true; return false; };
+  const shown = (o) => { for (let q = o; q; q = q.parent) if (q.visible === false) return false; return true; };
+  const skip = new Set([m]); (S.pl || []).forEach(p => p.obj && skip.add(p.obj)); const skipped = (o) => { for (let q = o; q; q = q.parent) if (skip.has(q)) return true; return false; };
+  const bb = new TH.Box3(), A = new TH.Vector3(), B = new TH.Vector3(), C = new TH.Vector3(), MW = new TH.Matrix4();
+  const addTri = (cells, a, b, c) => { const x0 = Math.min(a.x, b.x, c.x), x1 = Math.max(a.x, b.x, c.x), z0 = Math.min(a.z, b.z, c.z), z1 = Math.max(a.z, b.z, c.z);
+    if (x1 < minX || z1 < minZ || x0 > minX + 2 * R0 || z0 > minZ + 2 * R0) return; const ar = (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z); if (Math.abs(ar) < 1e-6) return;
+    const t = [a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, ar]; for (let i = Math.max(0, Math.floor((x0 - minX) / CELL)); i <= Math.min(NC, Math.floor((x1 - minX) / CELL)); i++) for (let j = Math.max(0, Math.floor((z0 - minZ) / CELL)); j <= Math.min(NC, Math.floor((z1 - minZ) / CELL)); j++) { const k = i * 1000 + j; let L = cells.get(k); if (!L) cells.set(k, L = []); L.push(t); } };
+  const addMesh = (o, mw, tpl) => { const g = o.geometry, P = g && g.attributes && g.attributes.position; if (!P) return; if (!g.boundingBox) g.computeBoundingBox(); bb.copy(g.boundingBox).applyMatrix4(mw);
+    if (bb.max.x < minX - 2 || bb.max.z < minZ - 2 || bb.min.x > minX + 2 * R0 + 2 || bb.min.z > minZ + 2 * R0 + 2) return; // (+2: el templo puede recorrerse)
+    if (!tpl && (bb.max.y - bb.min.y < .45 || bb.max.x - bb.min.x > 24 || bb.max.z - bb.min.z > 24)) return; // pasto, flores y piedritas no estorban; el terreno lo da ground()
+    const cells = tpl ? cT : cO, I = g.index, n = I ? I.count : P.count; for (let k = 0; k + 2 < n; k += 3) { const ia = I ? I.getX(k) : k, ib = I ? I.getX(k + 1) : k + 1, ic = I ? I.getX(k + 2) : k + 2;
+      A.fromBufferAttribute(P, ia).applyMatrix4(mw); B.fromBufferAttribute(P, ib).applyMatrix4(mw); C.fromBufferAttribute(P, ic).applyMatrix4(mw); addTri(cells, A, B, C); } };
+  S.st.s.traverse(o => { if (!o.isMesh || skipped(o) || !shown(o)) return; const mt = Array.isArray(o.material) ? o.material[0] : o.material; if (mt && (mt.transparent && mt.opacity < .5 || mt.depthWrite === false)) return; const tpl = inTemple(o);
+    if (o.isInstancedMesh) { for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, MW); MW.premultiply(o.matrixWorld); addMesh(o, MW, tpl); } } else addMesh(o, o.matrixWorld, tpl); });
+  const col = (cells, x, z, out) => { const L = cells.get(Math.floor((x - minX) / CELL) * 1000 + Math.floor((z - minZ) / CELL)); if (!L) return out;
+    for (const t of L) { const w1 = ((t[3] - x) * (t[8] - z) - (t[6] - x) * (t[5] - z)) / t[9], w2 = ((t[6] - x) * (t[2] - z) - (t[0] - x) * (t[8] - z)) / t[9], w3 = 1 - w1 - w2;
+      if (w1 >= -1e-4 && w2 >= -1e-4 && w3 >= -1e-4) out.push(w1 * t[1] + w2 * t[4] + w3 * t[7]); } return out; };
+  const hits = (x, z, d = 0) => col(cT, x - ux * d, z - uz * d, col(cO, x, z, [])); // d = cuánto se recorre el templo hacia atrás
+  const ring = (r) => { const o = []; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + r; o.push([Math.cos(a) * r, Math.sin(a) * r]); } return o; };
+  const FP = [[0, 0], ...ring(.22), ...ring(.45)], FP2 = [[0, 0], ...ring(.3), ...ring(.62)];
+  const segD = (px, pz, a, b) => { const dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((px - a.x) * dx + (pz - a.z) * dz) / L2)); return Math.hypot(px - a.x - dx * t, pz - a.z - dz * t); };
+  const clearOfBoard = (x, z) => S.nodes.every(n => Math.hypot(n.x - x, n.z - z) > 1.6) && S.nodes.every(n => (n.nx || []).every(j => { const b = S.nodes[j]; return !b || segD(x, z, n, b) > .95; }));
+  // 1) al pie de la escalinata (centrado), recorriendo el templo si hace falta; pisa el suelo o una tarima al nivel de la casilla
+  const front = (x, z, d) => { let gMax = -1e9, gMin = 1e9; for (const [dx, dz] of FP2) { const g = base(x + dx, z + dz); gMax = Math.max(gMax, g); gMin = Math.min(gMin, g); }
+    const Y = Math.max(sh.y, gMax); if (Y - sh.y > .7) return null;
+    for (const [dx, dz] of FP2) { if (hits(x + dx, z + dz, d).some(y => y > Y + .04 && y < Y + 2.35)) return null; }
+    return { Y, dais: Y - gMin > .07 ? gMin : null }; };
+  // el templo recorrido debe seguir sobre su terreno (sin quedar volando sobre un acantilado)
+  const tBox = tg ? new TH.Box3().setFromObject(tg) : null, tY = tg ? tg.position.y : 0;
+  const onLand = (d) => { if (!tg || !d || !gfn) return true; const W = tBox.max.x - tBox.min.x, D = tBox.max.z - tBox.min.z; let n = 0, bad = 0;
+    for (let i = 0; i <= 12; i++) for (let j = 0; j <= 12; j++) { const x = tBox.min.x + W * i / 12, z = tBox.min.z + D * j / 12; if (!col(cT, x, z, []).length) continue; // solo donde hay templo
+      const g0 = base(x, z); if (g0 < tY - 2.5) continue; n++; if (base(x + ux * d, z + uz * d) < Math.min(g0, tY) - 2) bad++; }
+    return bad <= n * .03; };
+  let best = null;
+  for (let d = 0; d <= 3.21 && !best; d += .15) for (const s of [1.9, 1.8, 2.0, 1.7]) { const x = sh.x + ux * s, z = sh.z + uz * s; if (!S.nodes.every((n, i) => i === S.shrineAt || Math.hypot(n.x - x, n.z - z) > 1.7)) continue;
+    if (!onLand(d)) break; const r = front(x, z, d); if (r) { best = { x, z, y: r.Y, d, dais: r.dais, kind: 'front' }; break; } }
+  // 2) si no cabe al frente: el mejor lugar libre al lado de la casilla (sin recorrer el templo)
+  if (!best) { const test = (x, z) => { const g0 = base(x, z), P = FP.map(([dx, dz]) => { const px = x + dx, pz = z + dz; return { g: gfn ? base(px, pz) : g0, h: hits(px, pz) }; });
+      const lv = [g0]; P[0].h.forEach(y => { if (y > g0 + .03 && y <= g0 + 1.7) lv.push(y); }); lv.sort((a, b) => a - b);
+      for (const Y of lv) { let sup = 0, bad = false; for (const c of P) { if (c.g > Y + .12 || c.h.some(y => y > Y + .12 && y < Y + 2.3)) { bad = true; break; } let s0 = c.g; c.h.forEach(y => { if (y <= Y + .05 && y > s0) s0 = y; }); if (s0 >= Y - .22) sup++; }
+        if (!bad && sup >= 14) return Y; } return null; };
+    let bc = 1e9; for (let s = -.4; s <= 4.6; s += .2) for (let l = 0; l <= 6; l += .2) for (const sd of l ? [1, -1] : [1]) { const x = sh.x + ux * s + vx * l * sd, z = sh.z + uz * s + vz * l * sd;
+      const cost = Math.abs(s - 1.9) * 1.4 + l * 1.1 + Math.max(0, .6 - s) * 3; if (cost >= bc || !clearOfBoard(x, z)) continue; const Y = test(x, z); if (Y == null) continue; const c2 = cost + Math.max(0, Y - base(x, z)) * 1.5 + Math.max(0, Y - sh.y - .3) * 2; if (c2 < bc) { bc = c2; best = { x, z, y: Y, d: 0, kind: 'side' }; } } }
+  if (!best) return; // sin lugar mejor: se queda donde estaba
+  if (best.d && tg) { tg.position.x += ux * best.d; tg.position.z += uz * best.d; }
+  if (best.dais != null) { const top = best.y, h = top - best.dais + .25, st = new TH.MeshStandardMaterial({ color: 0x9c958a, roughness: .9 }), st2 = new TH.MeshStandardMaterial({ color: 0x8a8378, roughness: .95 }), dg = new TH.Group();
+    const a = new TH.Mesh(new TH.BoxGeometry(1.5, h, 1.5), st2); a.position.y = top - h / 2 - .06; dg.add(a); const b = new TH.Mesh(new TH.BoxGeometry(1.36, .1, 1.36), st); b.position.y = top - .05; dg.add(b);
+    dg.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); dg.position.set(best.x, 0, best.z); dg.rotation.y = Math.atan2(ux, uz); S.st.s.add(dg); S.monkDais = dg; }
+  m.position.set(best.x, best.y, best.z); m.rotation.y = Math.atan2(sh.x - best.x, sh.z - best.z); S.monkSpot = best; };
+G._fzMonkSpot = monkSpot;
 // monje 3D (cute, con esqueleto y animaciones): reemplaza al monje de piezas cuando termina de cargar
 const monkUp = async () => { const mk = S && S.monk; if (!mk) return; const g = await pjMon('monje', 2.25).catch(() => null); if (!g || !S || S.monk !== mk) return;
   mk.children.slice().forEach(c => { c.visible = false; }); mk.add(g); mk.userData.pj = g;
@@ -1184,7 +1242,7 @@ const open = async (players, rounds, bi = 0, test = null) => { fullOn();
   ov.innerHTML = `<div class="fz-stage" id="fzst"></div><div class="fz-top"><button class="pz-x" id="fzx">✕</button><b id="fzround"></b><span class="fz-tr"><button class="pz-x" id="fzlk" title="Gráficas consola">✨</button> <button class="pz-x" id="fzm">🎵</button></span></div><button class="fz-rc" id="fzrc" hidden>🎯 Centrar</button><div class="fz-hud" id="fzhud"></div>`;
   document.body.appendChild(ov); wipe(null, '🎉');
   let st; try { st = new Stage($('#fzst')); } catch (e) { ov.remove(); document.body.classList.remove('pz-on'); K.toast('Este aparato no puede mostrar 3D'); return; }
-  S = { st, bi, pl: players.map((p, i) => Object.assign({ pos: 0, f: 10, lan: 0, items: [], hist: [], sx: { mini1: 0, miniL: 0, miniF: 0, steps: 0, bad: 0, blue: 0, evt: 0, spent: 0, items: 0, short: 0, lost: 0, shrine: 0 } }, p)), rounds, round: 1, cur: 0, seed: ri(10), test }; S.board = st.s; buildBoard(st, S); monkUp(); G.FZ_PULIDO && G.FZ_PULIDO(st, S); G.FZ_REACT && G.FZ_REACT(st, S, G.FZ_BOARDS[S.bi]); if (G.FZ_LOOK) { G.FZ_LOOK.attach(st); st.s.userData.look = 1; } S.pl.forEach(p => p.pos = S.startAt);
+  S = { st, bi, pl: players.map((p, i) => Object.assign({ pos: 0, f: 10, lan: 0, items: [], hist: [], sx: { mini1: 0, miniL: 0, miniF: 0, steps: 0, bad: 0, blue: 0, evt: 0, spent: 0, items: 0, short: 0, lost: 0, shrine: 0 } }, p)), rounds, round: 1, cur: 0, seed: ri(10), test }; S.board = st.s; buildBoard(st, S); try { monkSpot(S); } catch (e) { console.warn('monkSpot', e); } monkUp(); G.FZ_PULIDO && G.FZ_PULIDO(st, S); G.FZ_REACT && G.FZ_REACT(st, S, G.FZ_BOARDS[S.bi]); if (G.FZ_LOOK) { G.FZ_LOOK.attach(st); st.s.userData.look = 1; } S.pl.forEach(p => p.pos = S.startAt);
   for (const [i, p] of S.pl.entries()) { p.obj = await makeMon(p.c, 1.4); p.obj.rotation.y = 0; st.s.add(p.obj); st.lk && st.lk.track(p.obj); const ring = new (T().Mesh)(new (T().RingGeometry)(.45, .6, 32), new (T().MeshBasicMaterial)({ color: COLS[i], transparent: true, opacity: .9 })); ring.rotation.x = -Math.PI / 2; ring.position.y = .02; p.obj.add(ring); }
   $('#fzx').onclick = () => { if (window.confirm('¿Salir de la fiesta? Se pierde esta partida.')) leave(); };
   st.orbOn = true; st.onOrbit = () => { $('#fzrc').hidden = false; }; $('#fzrc').onclick = () => { st.orb = { yaw: 0, zoom: 1, tilt: 1 }; if (st._last) st.look(...st._last); $('#fzrc').hidden = true; };
