@@ -42,7 +42,12 @@ const toStone = (obj) => obj.traverse(o => { if (o.isMesh && o.material) { const
 MINI.daruma = { n: 'Infla el Daruma', e: '🔴', d: 'Toca tu botón lo más rápido que puedas para inflar tu daruma. Al final se revelan uno por uno… ¡con redoble!', how: () => '👆 Toca rápido',
   run: async (S0) => {
     const C = X(), TH = T(), st = S0.st, sc = st.newScene('#ffb36b', '#ffe2c2', '#fff6e8'); st.setScene(sc); const n = S0.pl.length, W = 3.4;
-    floor(sc, 0xcfa46a); const back = mesh(new TH.BoxGeometry(30, 10, .5), M(0x8a2b1f), 0, 5, -5); sc.add(back);
+    floor(sc, 0xcfa46a); const FX2 = G.FZ_FX2;
+    if (FX2) { // calle de festival: puestos de colores, salón al fondo y cuerda de farolitos (antes una pared roja)
+      const hall = FX2.hall({ w: 7, d: 4, h: 2 }); hall.position.set(0, 0, -13); hall.scale.setScalar(1.3); sc.add(hall);
+      [-12.6, -9, -5.4, 5.4, 9, 12.6].forEach((x, k) => { const sl = FX2.stall([0xe0392b, 0x2b8ad6, 0xf0a020, 0x3aa65a, 0xd94f9a, 0xe0392b][k]); sl.scale.setScalar(1.6); sl.position.set(x, 0, -6.5 - Math.abs(x) * .08); sl.rotation.y = -x * .02; sc.add(sl); });
+      const rope = mesh(new TH.CylinderGeometry(.03, .03, 28, 5), M(0x3a2a1e), 0, 8.15, -4.4); rope.rotation.z = Math.PI / 2; sc.add(rope); [-14, 14].forEach(x => sc.add(mesh(new TH.CylinderGeometry(.12, .14, 8.4, 8), M(0x6b4a2e), x, 4.2, -4.4))); }
+    else { const back = mesh(new TH.BoxGeometry(30, 10, .5), M(0x8a2b1f), 0, 5, -5); sc.add(back); }
     for (let k = 0; k < 9; k++) { const ch = C.emojiSprite('🏮', 1.4); ch.position.set(-12 + k * 3, 7.5, -4.4); sc.add(ch); }
     const P = [];
     for (let i = 0; i < n; i++) { const [x, z] = slot(st, i, n, W), g = new TH.Group(); g.position.set(x, 0, z); sc.add(g);
@@ -110,7 +115,7 @@ MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol sal
 MINI.matcha = { n: 'Ceremonia del Matcha', e: '🍵', d: 'Cuatro pasos: calienta el agua, viértela hasta la línea, echa dos cucharadas de matcha y bátelo muy rápido. El maestro del té prueba cada taza y elige al ganador.', how: (i, pl) => '👆 Toca · ◀ ▶ para batir',
   run: async (S0) => {
     const C = X(), TH = T(), st = S0.st, sc = st.newScene('#d9ecc8', '#f3f7e6', '#fffaf0'); st.setScene(sc); const n = S0.pl.length, W = 3.6;
-    floor(sc, 0xc9b78a); const wall = mesh(new TH.BoxGeometry(30, 7, .3), M(0xf4ead2), 0, 3.5, -4); sc.add(wall); for (let k = -4; k <= 4; k++) sc.add(mesh(new TH.BoxGeometry(.15, 7, .35), M(0x6b4a2a), k * 3.2, 3.5, -3.9));
+    const DR = G.FZ_DRESS, fl = floor(sc, 0xc9b78a); if (DR) { fl.material = DR.tatami(60, 60); } const wall = mesh(new TH.BoxGeometry(30, 7, .3), DR ? DR.shoji(30, 7) : M(0xf4ead2), 0, 3.5, -4); sc.add(wall); for (let k = -4; k <= 4; k++) sc.add(mesh(new TH.BoxGeometry(.15, 7, .35), M(0x6b4a2a), k * 3.2, 3.5, -3.9));
     const scroll = mesh(new TH.PlaneGeometry(1.2, 3), new TH.MeshStandardMaterial({ map: C.canvasTex(120, 300, (g) => { g.fillStyle = '#f8f1e0'; g.fillRect(0, 0, 120, 300); g.fillStyle = '#222'; g.font = 'bold 70px serif'; g.textAlign = 'center'; ['一', '期', '一', '会'].forEach((c, k) => g.fillText(c, 60, 70 + k * 68)); }) }), 0, 4, -3.8); sc.add(scroll);
     const P = [];
     for (let i = 0; i < n; i++) { const [x, z] = slot(st, i, n, W, 3.8), g = new TH.Group(); g.position.set(x, 0, z); sc.add(g);

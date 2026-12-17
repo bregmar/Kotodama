@@ -57,18 +57,35 @@ const buildHall = (sc, st) => {
   roof.traverse(o => { if (o.isMesh) o.castShadow = false; });
   const lamp = new TH.PointLight(0xffe2b0, 1.6, 20, 1.5); lamp.position.set(0, 7.5, 0); sc.add(lamp);
   // público en sus cojines (masu-seki), animado
-  const fans = []; const cols = [0x2b6cd6, 0xd7261e, 0x3cc47c, 0xffc21a, 0x8a4dd6, 0xff7aa8, 0x2aa8a8, 0xff8a3a], skin = Mt(0xf3cfa8, { roughness: .7 }), hair = Mt(0x221a14, { roughness: .6 });
-  const bodyG = new TH.CylinderGeometry(.28, .42, .8, 10), headG = new TH.SphereGeometry(.26, 12, 10), hairG = new TH.SphereGeometry(.27, 12, 8, 0, 6.283, 0, 1.6), cushG = new TH.BoxGeometry(.9, .14, .9);
+  const fans = []; const cols = [0x2b6cd6, 0xd7261e, 0x3cc47c, 0xffc21a, 0x8a4dd6, 0xff7aa8, 0x2aa8a8, 0xff8a3a], cushG = new TH.BoxGeometry(.9, .14, .9);
+  // público de darumas de colores (una sola malla por daruma: cuerpo, cara, cejas, bigote, ojos con brillo y adorno dorado)
+  const FX2 = G.FZ_FX2, DG = {}, dmat = new TH.MeshStandardMaterial({ vertexColors: true, roughness: .32, metalness: .05 });
+  const sph = (w, h) => new TH.SphereGeometry(.5, w, h).toNonIndexed();
+  const bodyG = new TH.SphereGeometry(.5, 26, 20), BM = {}; const bodyM = (c) => BM[c] || (BM[c] = new TH.MeshStandardMaterial({ color: c, roughness: .28, metalness: .05 }));
+  const darG = (c) => DG[c] || (DG[c] = (() => { const B = FX2.B(), ink = 0x1a1a1a, gold = c === 0xffc21a ? 0xd7261e : 0xf2c23a;
+    B.add(sph(18, 12), 0, .66, .36, .64, .54, .3, 0xfff3e2); // cara
+    [-1, 1].forEach(x => { B.add(sph(12, 8), x * .13, .68, .5, .17, .17, .06, 0xffffff).add(sph(10, 8), x * .13, .68, .53, .09, .1, .04, 0x111111).add(sph(6, 4), x * .13 + .025, .71, .55, .035, .035, .02, 0xffffff); // ojos grandes pintados
+      B.add('box', x * .15, .83, .47, .2, .06, .04, ink, 0, 0, x * .3); // cejas gruesas, decididas
+      B.add('box', x * .1, .55, .5, .17, .05, .03, ink, 0, 0, -x * .35).add(sph(6, 4), x * .19, .59, .49, .05, .05, .03, ink); }); // bigote con rizo
+    B.add('box', 0, .3, .47, .34, .12, .03, gold, 0, -.1, 0).add('box', 0, .3, .485, .2, .06, .02, c === 0xd7261e ? 0xffffff : 0xd7261e, 0, -.1, 0); // placa dorada de la buena suerte
+    const m = B.mesh({ mat: dmat }); return m.geometry; })());
+  const darM = (c) => { const g = new TH.Group(), b = new TH.Mesh(bodyG, bodyM(c)); b.scale.set(1.04, 1.12, .98); b.position.y = .52; g.add(b); g.add(new TH.Mesh(darG(c), dmat)); return g; };
   for (let row = 0; row < 3; row++) { const rr = 10.4 + row * 1.6, nn = 20 + row * 6; for (let k = 0; k < nn; k++) { const a = k / nn * Math.PI * 2 + row * .2; if (Math.abs(Math.sin(a)) < .12 && Math.cos(a) > 0 && row === 0) continue;
       const g = new TH.Group(); g.position.set(Math.cos(a) * rr, row * .45, Math.sin(a) * rr); g.rotation.y = Math.atan2(-Math.cos(a), -Math.sin(a)); sc.add(g);
-      const cu = mesh(cushG, Mt(row % 2 ? 0x7a2a3a : 0x2a3a7a), 0, .07, 0); g.add(cu); const per = new TH.Group(); g.add(per);
-      per.add(mesh(bodyG, Mt(cols[(k + row) % cols.length], { roughness: .8 }), 0, .55, 0)); per.add(mesh(headG, skin, 0, 1.15, 0)); const hr = mesh(hairG, hair, 0, 1.2, -.02); per.add(hr);
-      fans.push({ per, ph: rnd(0, 6), sp: rnd(1.5, 3) }); } }
+      const cu = mesh(cushG, Mt(row % 2 ? 0x7a2a3a : 0x2a3a7a), 0, .07, 0); g.add(cu); const per = new TH.Group(); per.position.y = .14; g.add(per);
+      const c = cols[(k * 3 + row) % cols.length], sz = rnd(1.05, 1.35), d = FX2 && FX2.B ? darM(c) : G.FZ_DARUMA(.9, c); d.scale.setScalar(sz); per.add(d);
+      fans.push({ per, d, sz, ph: rnd(0, 6), sp: rnd(1.5, 3), jy: 0, vy: 0, spin: 0 }); } }
   // estandartes de colores (nobori) detrás del público
   for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2 + .1, rr = 16.5; const pole = mesh(new TH.CylinderGeometry(.06, .06, 6, 6), Mt(0x6b4a2a), Math.cos(a) * rr, 3, Math.sin(a) * rr); sc.add(pole);
     const fl = mesh(new TH.PlaneGeometry(1.1, 4), Mt(cols[k % cols.length], { side: 2, roughness: .9 }), Math.cos(a) * rr, 3.6, Math.sin(a) * rr); fl.rotation.y = Math.atan2(-Math.cos(a), -Math.sin(a)) + Math.PI / 2; fl.position.x += Math.cos(a + Math.PI / 2) * .6; fl.position.z += Math.sin(a + Math.PI / 2) * .6; sc.add(fl); }
   let hype = 0; // el público salta cuando pasa algo
-  st.upd.push((t, dt) => { hype = Math.max(0, hype - dt * .5); fans.forEach(f => { const j = Math.max(0, Math.sin(t * f.sp * (1 + hype * 2) + f.ph)); f.per.position.y = j * (.04 + hype * .35); f.per.rotation.z = Math.sin(t * 1.3 + f.ph) * .05; });
+  st.upd.push((t, dt) => { hype = Math.max(0, hype - dt * .5); dt = Math.min(dt, .05);
+    // darumas que brincan: botan con estirón y aplastón, se mecen como tentetieso y con mucha emoción dan vueltas en el aire
+    fans.forEach(f => { if (f.jy <= 0 && f.vy <= 0) { f.jy = 0; const want = hype > .15 ? hype * .9 : .12; if (Math.random() < dt * (hype > .15 ? 3.5 : .5)) { f.vy = 2.2 + want * 3 * rnd(.7, 1.2); if (hype > .6 && Math.random() < .35) f.spin = 1; f.land = 0; } }
+      else { f.vy -= 14 * dt; f.jy += f.vy * dt; if (f.jy <= 0) { f.jy = 0; f.vy = 0; f.land = 1; f.spin = 0; } }
+      f.land = Math.max(0, (f.land || 0) - dt * 5); const air = f.jy > 0, st2 = air ? Math.min(.18, Math.abs(f.vy) * .04) : -f.land * .22; // estirado en el aire, aplastado al caer
+      f.per.position.y = .14 + f.jy; f.d.scale.set(f.sz * (1 - st2 * .5), f.sz * (1 + st2), f.sz * (1 - st2 * .5));
+      f.per.rotation.z = Math.sin(t * (1.6 + hype * 3) + f.ph) * (.06 + hype * .12); if (f.spin) f.per.rotation.y += dt * 14; else f.per.rotation.y *= .85; });
     tassels.forEach((g, k) => { g.rotation.z = Math.sin(t * .8 + k) * .04; g.rotation.x = Math.cos(t * .7 + k) * .04; }); });
   return { salt, cheer: (v = 1) => { hype = Math.min(1.4, hype + v); } };
 };

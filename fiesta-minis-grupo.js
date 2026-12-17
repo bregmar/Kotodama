@@ -37,7 +37,7 @@ MINI.zen = { n: 'Rastrillo Zen', e: '🪨', d: 'En el jardín zen del templo, ca
         ROCKS.forEach(([x, z, r]) => { const dx = nx - x, dz = nz - z, d = Math.hypot(dx, dz), m = r + .35; if (d < m) { nx = x + dx / (d || 1) * m; nz = z + dz / (d || 1) * m; } });
         p.mon.position.x = nx; p.mon.position.z = nz; if (Math.hypot(p.vx, p.vz) > .3) { const a = Math.atan2(p.vx, p.vz); let d = a - p.mon.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); p.mon.rotation.y += d * Math.min(1, dt * 10); } });
       // empujoncitos entre jugadores
-      for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) { const A = P[a].mon.position, B = P[b].mon.position, dx = B.x - A.x, dz = B.z - A.z, d = Math.hypot(dx, dz); if (d < .7 && d > 0) { const k = (.7 - d) / 2 / d; A.x -= dx * k; A.z -= dz * k; B.x += dx * k; B.z += dz * k; } }
+      C.sep(P.map(p => p.mon), { box: [-H + .3, H - .3, -H + .3, H - .3] }); // no se atraviesan (ayuda compartida)
       // pintar: la casilla bajo el rastrillo
       P.forEach((p, i) => { const fx = p.mon.position.x + Math.sin(p.mon.rotation.y) * .45, fz = p.mon.position.z + Math.cos(p.mon.rotation.y) * .45;
         [[p.mon.position.x, p.mon.position.z], [fx, fz]].forEach(([x, z]) => { const c = Math.floor(x + H), r = Math.floor(z + H); if (c < 0 || r < 0 || c >= N || r >= N) return; const cell = cells[r * N + c]; if (cell.rock || cell.own === i) return; if (cell.own >= 0) P[cell.own].cnt--; cell.own = i; p.cnt++; cell.m.material.color.copy(p.col); cell.pop = 1; if (sndT <= 0) { sndT = .06; C.tone(500 + ri(300), 0, .03, 'sine', .02); } }); });

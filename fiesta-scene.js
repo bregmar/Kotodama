@@ -211,9 +211,9 @@ const P = TK.parts = {};
 const grp = (...m) => { const g = new (T().Group)(); m.forEach(x => g.add(x)); return g; };
 const mesh = (geo, mat, x = 0, y = 0, z = 0, o = {}) => { const m = new (T().Mesh)(geo, mat); m.position.set(x, y, z); if (o.s) m.scale.set(...o.s); if (o.r) m.rotation.set(...o.r); if (o.tint) m.userData.tint = 1; return m; };
 P.tree = (cols, trunk = 0x6b4226, h = 1.4) => { const TH = T(), g = grp(mesh(new TH.CylinderGeometry(.13, .22, h, 7), M(trunk, { roughness: .9 }), 0, h / 2, 0));
-  const blobs = [[0, h + .5, 0, 1], [.55, h + .25, .2, .72], [-.5, h + .3, -.15, .75], [.1, h + .95, -.25, .7], [-.2, h + .15, .5, .62]]; blobs.forEach((b, i) => g.add(mesh(new TH.IcosahedronGeometry(b[3], 1), M(cols[i % cols.length], { flatShading: true, roughness: .8 }), b[0], b[1], b[2]))); g.userData.top = blobs; return g; };
+  const blobs = [[0, h + .5, 0, 1], [.55, h + .25, .2, .72], [-.5, h + .3, -.15, .75], [.1, h + .95, -.25, .7], [-.2, h + .15, .5, .62]]; blobs.forEach((b, i) => g.add(mesh(new TH.IcosahedronGeometry(b[3], 2), M(cols[i % cols.length], { flatShading: true, roughness: .8 }), b[0], b[1], b[2]))); g.userData.top = blobs; return g; };
 P.pine = (col = 0x2f8a4a) => { const TH = T(), g = grp(mesh(new TH.CylinderGeometry(.12, .2, 1.2, 7), M(0x5b3a1e)), ); g.children[0].position.y = .6; [[1.3, 1.5, 1.2], [1.0, 1.3, 1.9], [.7, 1.1, 2.55]].forEach(([r, h, y], i) => g.add(mesh(new TH.ConeGeometry(r, h, 8), M(i ? shade(col, .04 * i) : col, { flatShading: true, roughness: .8 }), 0, y, 0))); return g; };
-P.bush = (col) => { const TH = T(); return grp(mesh(new TH.IcosahedronGeometry(.55, 1), M(col, { flatShading: true }), 0, .3, 0, { s: [1.3, .8, 1.1] }), mesh(new TH.IcosahedronGeometry(.4, 1), M(shade(col, .06), { flatShading: true }), .45, .25, .15)); };
+P.bush = (col) => { const TH = T(); return grp(mesh(new TH.IcosahedronGeometry(.55, 2), M(col, { flatShading: true }), 0, .3, 0, { s: [1.3, .8, 1.1] }), mesh(new TH.IcosahedronGeometry(.4, 2), M(shade(col, .06), { flatShading: true }), .45, .25, .15)); };
 P.rock = (col) => grp(mesh(new (T().IcosahedronGeometry)(.6, 0), M(col, { flatShading: true, roughness: .95 }), 0, .2, 0, { s: [1.3, .7, 1] }));
 P.tuft = (col) => { const TH = T(), g = new TH.Group(); for (let k = 0; k < 5; k++) g.add(mesh(new TH.ConeGeometry(.06, .5, 3), M(col, { roughness: .9 }), Math.cos(k * 1.3) * .12, .2, Math.sin(k * 1.3) * .12, { r: [Math.cos(k) * .3, 0, Math.sin(k) * .3] })); return g; };
 P.flowers = (cols) => { const TH = T(), g = new TH.Group(); for (let k = 0; k < 6; k++) { const a = k * 1.05, r = .18 + (k % 3) * .12; g.add(mesh(new TH.CylinderGeometry(.015, .015, .3, 3), M(0x3f8f3a), Math.cos(a) * r, .15, Math.sin(a) * r)); g.add(mesh(new TH.SphereGeometry(.08, 6, 5), M(cols[k % cols.length], { emissive: cols[k % cols.length], emissiveIntensity: .15 }), Math.cos(a) * r, .32, Math.sin(a) * r)); } return g; };
@@ -255,6 +255,8 @@ const TEMPLES = {
     const pg = X2.pagoda(5, { body: 0xc8202a, roof: 0x3a4444, s: 2.2 }); pg.position.set(6.9, 0, -1.2); g.add(pg); const gt = X2.gate({ w: 3.4, d: 1.5, h: 2.2, roof: 0x3a4444 }); gt.position.set(-6.9, 0, 1.4); gt.rotation.y = .5; const gl = X2.chochin(.45); gl.position.y = 1.2; gt.add(gl); g.add(gt); return g; },
   chureito: () => { const X2 = G.FZ_FX2, g = new (T().Group)(); g.add(X2.pagoda(5, { body: 0xe8453c, roof: 0x34343c, s: 2.6, wall: 0xf6eee0 })); return g; },
   katsuoji: () => { const X2 = G.FZ_FX2, g = new (T().Group)(); g.add(X2.hall({ w: 5, d: 3.6, h: 1.7, post: 0xd7261e, roof: 0x3b3b44, shachi: 1, open: 1 })); return g; } };
+// templos con más detalle (fiesta-templos.js) si están cargados
+const tpl = (k) => (G.FZ_TEMPLO && G.FZ_TEMPLO[k] && G.FZ_TEMPLO[k]()) || TEMPLES[k]();
 // gente del templo en lugares libres cerca de (x, z)
 const npcs = (S, list) => list.map(([k, x, z, r, col]) => { const p = TK.spots(S, 1, { area: { x, z, rx: r || 2, rz: r || 2 }, clear: 1.25, minH: S.scn.def.wl + .3 })[0]; return p ? [k, p.x, p.z, R() * 6.28, col] : null; }).filter(Boolean);
 const mood = (st, S, B, id, old) => { if (NEW()) G.FZ_FX.mood(st, S, MOOD[id]); else TK.mood(st, B, old); };
@@ -279,7 +281,7 @@ G.FZ_SCENE.sensoji = {
     pools: [{ x: -13.2, z: -3.2, rx: 3.2, rz: 2.4, y: -.1 }],
     falls: [{ a: [-16.2, -4.9], b: [-14.4, -3.6], w: 1.4, bot: -.1 }] },
   ground(st, S, B) { mood(st, S, B, 'sensoji', { exp: 1.12 }); TK.ground(st, S, B, this.def); },
-  decor(st, S, B) { const TH = T(), s = st.s, g = S.scn.ground; R = rng(12); const nw = NEW(), X2 = G.FZ_FX2; if (nw) TK.swap(S, TEMPLES.sensoji()); TK.temple(S, -1, -16.6, 1.05);
+  decor(st, S, B) { const TH = T(), s = st.s, g = S.scn.ground; R = rng(12); const nw = NEW(), X2 = G.FZ_FX2; if (nw) TK.swap(S, tpl('sensoji')); TK.temple(S, -1, -16.6, 1.05);
     // calle Nakamise: puestos a ambos lados del atajo
     const nk = TK.alongPath(S, 2.4, 1.85, { noStairs: true }).filter(p => p.x > -4.5 && p.x < 1.5 && p.z > -6 && p.z < 13);
     const cols = [0xe0392b, 0xf39c12, 0xe0392b, 0x2e86de]; nk.forEach((p, i) => { const st0 = nw ? G.FZ_FX2.stall(cols[i % 4]) : P.stall(cols[i % 4]); st0.scale.setScalar(.72); TK.put(S, st0, p.x - p.sd * .5, p.z, p.sd > 0 ? Math.PI / 2 : -Math.PI / 2); });
@@ -330,7 +332,7 @@ G.FZ_SCENE.chureito = {
     pools: [{ x: 24.5, z: 4, rx: 4.2, rz: 7, y: -.35 }],
     falls: [{ a: [-10, -7.2], b: [-10.6, -5.2], w: 1.5, bot: -.3, speed: 1.6 }] },
   ground(st, S, B) { mood(st, S, B, 'chureito', { exp: 1.12 }); TK.ground(st, S, B, this.def); },
-  decor(st, S, B) { const TH = T(), s = st.s, g = S.scn.ground; R = rng(22); const nw = NEW(), X2 = G.FZ_FX2; if (nw) TK.swap(S, TEMPLES.chureito()); TK.temple(S, -1.5, -18.2, 1.1);
+  decor(st, S, B) { const TH = T(), s = st.s, g = S.scn.ground; R = rng(22); const nw = NEW(), X2 = G.FZ_FX2; if (nw) TK.swap(S, tpl('chureito')); TK.temple(S, -1.5, -18.2, 1.1);
     // pasarela: barandal ya incluido. Sakura en la ladera, pinos arriba, bosque junto a la cascada
     { const L = TK.spots(S, 46, { clear: 2.1, sep: 2.3, s0: .85, s1: 1.25, avoid: [[-1.5, -18, 5.5], [2, 16, 2.5]] }); if (nw) { TK.inst(s, X2.sakura(), L.filter((p, i) => i % 2), { occ: 2.4 }); TK.inst(s, X2.sakura([0xffb0cf, 0xffc8dc, 0xff96bd, 0xffe0ec]), L.filter((p, i) => !(i % 2)), { occ: 2.4 }); } else TK.inst(s, P.tree([0xff9ec4, 0xffc2da, 0xff7fb0, 0xffe0ec]), L, { occ: 2.4 }); }
     TK.inst(s, nw ? X2.cedar(0x2a6e43) : P.pine(0x2a8f4e), TK.spots(S, 18, { clear: 2.4, sep: 2.6, area: { x: -14, z: -1, rx: 9, rz: 11 } }), { occ: 2.4 });
@@ -378,7 +380,7 @@ G.FZ_SCENE.katsuoji = {
     pools: [{ x: -2.5, z: 10.5, rx: 6.5, rz: 3.2, y: -.35 }],
     falls: [{ a: [16.4, -9.6], b: [15.6, -7.6], w: 1.8, top: 5.6, bot: -.3, speed: 1.8 }] },
   ground(st, S, B) { mood(st, S, B, 'katsuoji', { exp: 1.1, sun: 0xffe2b8 }); TK.ground(st, S, B, this.def); },
-  decor(st, S, B) { const TH = T(), s = st.s, g = S.scn.ground; R = rng(32); const nw = NEW(), X2 = G.FZ_FX2; if (nw) TK.swap(S, TEMPLES.katsuoji()); TK.temple(S, 0, -18.4, 1.1);
+  decor(st, S, B) { const TH = T(), s = st.s, g = S.scn.ground; R = rng(32); const nw = NEW(), X2 = G.FZ_FX2; if (nw) TK.swap(S, tpl('katsuoji')); TK.temple(S, 0, -18.4, 1.1);
     // arces rojos y naranjas de Minoh, con darumas escondidos en las ramas
     const mcols = [[0xe8331c, 0xff5a1f, 0xd81e1e], [0xff8a1a, 0xffb020, 0xff6a1a], [0xf2c12e, 0xffd94a, 0xe8a21a]];
     const trees = TK.spots(S, 54, { clear: 2.2, sep: 2.2, s0: .85, s1: 1.25, avoid: [[0, -18.4, 5.5]] }); const groups = [[], [], []]; trees.forEach((p, i) => groups[i % 3].push(p));
