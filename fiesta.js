@@ -950,14 +950,14 @@ const miniIntro = async (M, pl, tag) => { const S0 = Object.create(S); S0.pl = p
 const miniTime = async (pick, M) => { // ruleta tipo tragamonedas: tarjetas grandes que pasan por la ventana del centro y frenan poco a poco
   const others = Object.keys(MINI).filter(k => k !== pick).sort(() => Math.random() - .5).slice(0, 11), seq = []; while (seq.length < 34) seq.push(others[seq.length % others.length]); seq.push(pick); for (let k = 0; k < 3; k++) seq.push(others[(k + 5) % others.length]);
   const cols = ['#ff6b8a', '#ffd45a', '#5ed3ff', '#7ee08a', '#c39bff', '#ffa45a', '#ff8ad8', '#8ab4ff'], CW = 150, at = 34;
-  const o = ovl(`<div class="fz-mtime"><div class="fz-mt1">¡HORA DEL<br>MINIJUEGO!</div><div class="fz-reel"><div class="fz-strip">${seq.map((k, j) => `<div class="fz-rcd" style="--c:${cols[j % 8]}"><b>${MINI[k].e}</b><i>${esc(MINI[k].n)}</i></div>`).join('')}</div><div class="fz-rwin"></div></div><div class="fz-rname"></div></div>`, 'fz-mtov');
+  const o = ovl(`<div class="fz-mtime"><div class="fz-mt1">¡HORA DEL<br>MINIJUEGO!</div><div class="fz-reel"><div class="fz-strip">${seq.map((k, j) => `<div class="fz-rcd" style="--c:${cols[j % 8]}"><b>${G.FZ_ICONH ? G.FZ_ICONH(k, MINI[k]) : MINI[k].e}</b><i>${esc(MINI[k].n)}</i></div>`).join('')}</div><div class="fz-rwin"></div></div><div class="fz-rname"></div></div>`, 'fz-mtov');
   sfx.fan(); S.st.confetti && S.st.confetti(S.st.camT ? S.st.camT.clone() : new (T().Vector3)(), 60); await sleep(1300); o.classList.add('spin');
   const reel = $('.fz-reel', o), strip = $('.fz-strip', o), cards = $$('.fz-rcd', o), W = reel.clientWidth, x1 = at * CW + CW / 2 - W / 2, DUR = 5200;
   let last = -1; const t0 = performance.now(); await new Promise(res => { const f = () => { const k = Math.min(1, (performance.now() - t0) / DUR), e = 1 - Math.pow(1 - k, 4), x = e * x1; strip.style.transform = `translateX(${-x}px)`;
     const c = Math.floor((x + W / 2) / CW); if (c !== last) { last = c; tone(700 + (c % 2) * 120, 0, .03, 'square', .035 + (1 - e) * .02); }
     cards.forEach((el, j) => { const d = Math.abs(j * CW + CW / 2 - (x + W / 2)) / CW; el.style.transform = `scale(${Math.max(.72, 1.22 - d * .32)})`; el.style.opacity = Math.max(.35, 1 - d * .3); });
     if (k < 1) requestAnimationFrame(f); else res(); }; f(); });
-  sfx.go(); o.classList.add('done'); cards[at].classList.add('win'); $('.fz-rname', o).innerHTML = `${M.e} ${esc(M.n)}`; await sleep(1800); o.remove(); };
+  sfx.go(); o.classList.add('done'); cards[at].classList.add('win'); $('.fz-rname', o).innerHTML = `${G.FZ_ICONH ? G.FZ_ICONH(pick, M, 'fz-i3d big') : M.e} ${esc(M.n)}`; await sleep(1800); o.remove(); };
 const miniRound = async () => {
   if (!S.bag || !S.bag.length) { S.bag = Object.keys(MINI).filter(k => k !== S.lastMini).sort(() => Math.random() - .5); } const k = S.forceMini || S.bag.pop(), M = MINI[k]; S.lastMini = k;
   if (!S.test) await miniTime(k, M); await miniIntro(M, S.pl, S.test ? '🧪 PRUEBA · GRUPO' : 'MINIJUEGO');

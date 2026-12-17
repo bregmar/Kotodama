@@ -11,9 +11,9 @@ const G = K.games = K.games || {}; const T = () => window.THREE;
 const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Math.random() * a.length)];
 const D = G.FZ_DRESS = { on: localStorage.kFzDress !== '0' };
 // minijuegos con escenario propio hecho a mano (otros hilos): no se tocan
-const SKIP = { g: ['pachinko', 'cucharon', 'tako', 'campana', 'bola', 'memoria', 'incienso', 'hanabi', 'pesca', 'sumo', 'kane'], d: ['zen', 'tronco', 'sushi'], s: ['yabusame'] };
+const SKIP = { g: ['shinkansen', 'pachinko', 'cucharon', 'tako', 'campana', 'bola', 'memoria', 'incienso', 'hanabi', 'pesca', 'sumo', 'kane'], d: ['zen', 'tronco', 'sushi'], s: ['yabusame'] };
 // ajustes por minijuego: sky = solo cielo (juegos en las nubes), noLife = sin partículas, far = solo bosque lejano
-const CFG = { 'g:nubes': { sky: 1 }, 'g:toriicielo': { sky: 1, noFuji: 1 }, 'g:arbol': { far: 1 }, 'g:ojos': { sky: 1 }, 'g:shinkansen': { far: 1, noFuji: 1, fog: [90, 300] }, 'g:taiko': { sky: 1 } };
+const CFG = { 'g:matcha': { noLife: 1 }, 'g:zabuton': { noLife: 1 }, 'g:nubes': { sky: 1 }, 'g:toriicielo': { sky: 1, noFuji: 1 }, 'g:arbol': { far: 1 }, 'g:ojos': { sky: 1 }, 'g:shinkansen': { far: 1, noFuji: 1, fog: [90, 300] }, 'g:taiko': { sky: 1 } };
 const keyOf = (M) => { if (!M) return null; for (const [t, O] of [['g', G.FZ_MINI], ['d', G.FZ_DUEL], ['s', G.FZ_SOLO]]) for (const k in (O || {})) if (O[k] === M) return t + ':' + k; return null; };
 D.key = () => keyOf(G.FZ_CURM);
 D.skip = () => { const k = D.key(); if (!k) return false; const [t, n] = k.split(':'); return (SKIP[t] || []).includes(n) || (G.FZ_CURM && G.FZ_CURM.noDress); };
@@ -100,7 +100,7 @@ const groundTex = (c) => { const id = c + ''; if (TEX[id]) return TEX[id]; const
     for (let i = 0; i < 18; i++) { const x = rnd(0, S), y = rnd(0, S); g.fillStyle = css(v(-.1, 0, .01), .7); for (let j = 0; j < 3; j++) { g.beginPath(); g.arc(x + Math.cos(j * 2.1) * 3, y + Math.sin(j * 2.1) * 3, 3, 0, 7); g.fill(); } } }
   else if (k === 'sand') { for (let i = 0; i < 9000; i++) { g.fillStyle = css(v(rnd(-.12, .1), rnd(-.05, .05)), rnd(.3, .8)); const r = rnd(.6, 1.6); g.fillRect(rnd(0, S), rnd(0, S), r, r); }
     for (let i = 0; i < 70; i++) { const x = rnd(0, S), y = rnd(0, S), r = rnd(2, 5.5); g.fillStyle = css(v(-.18, -.1), .45); g.beginPath(); g.ellipse(x + 1, y + 1.5, r, r * .75, 0, 0, 7); g.fill(); g.fillStyle = css(v(rnd(-.05, .12), -.12), 1); g.beginPath(); g.ellipse(x, y, r, r * .72, rnd(0, 3), 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.ellipse(x - r * .3, y - r * .3, r * .35, r * .22, 0, 0, 7); g.fill(); }
-    for (let i = 0; i < 10; i++) { const x = rnd(0, S), y = rnd(0, S); g.strokeStyle = css(v(-.08), .25); g.lineWidth = 2; g.beginPath(); g.arc(x, y, rnd(30, 70), rnd(0, 3), rnd(3, 6)); g.stroke(); } }
+    for (let i = 0; i < 10; i++) { const x = rnd(0, S), y = rnd(0, S); g.strokeStyle = css(v(-.08), .1); g.lineWidth = 2; g.beginPath(); g.arc(x, y, rnd(30, 70), rnd(0, 3), rnd(3, 6)); g.stroke(); } }
   else if (k === 'snow') { for (let i = 0; i < 30; i++) blob(rnd(0, S), rnd(0, S), rnd(40, 110), col('#b9cbe8'), .28); for (let i = 0; i < 1400; i++) { g.fillStyle = `rgba(255,255,255,${rnd(.5, 1)})`; g.fillRect(rnd(0, S), rnd(0, S), 1.4, 1.4); } for (let i = 0; i < 60; i++) { g.fillStyle = 'rgba(215,240,255,.95)'; g.fillRect(rnd(0, S), rnd(0, S), 2.2, 2.2); } }
   else if (k === 'stone') { const n = 4, w = S / n; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const ox = (y % 2) * w / 2, px = x * w + ox, py = y * w, cc = v(rnd(-.08, .07), rnd(0, .03), rnd(-.02, .02));
       [-S, 0].forEach(dx => { g.fillStyle = css(cc); g.fillRect(px + dx + 3, py + 3, w - 6, w - 6); for (let j = 0; j < 140; j++) { g.fillStyle = css(v(rnd(-.12, .1)), .35); g.fillRect(px + dx + rnd(4, w - 4), py + rnd(4, w - 4), 2, 2); } g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(px + dx + 3, py + 3, w - 6, 4); g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(px + dx + 3, py + w - 7, w - 6, 4); }); }
@@ -109,6 +109,14 @@ const groundTex = (c) => { const id = c + ''; if (TEX[id]) return TEX[id]; const
   else { const n = 6, h = S / n; for (let y = 0; y < n; y++) { const cc = v(rnd(-.06, .06)); g.fillStyle = css(cc); g.fillRect(0, y * h + 1, S, h - 2); for (let j = 0; j < 40; j++) { g.strokeStyle = css(v(rnd(-.1, .08)), .4); g.lineWidth = rnd(.6, 1.6); const yy = y * h + rnd(3, h - 3); g.beginPath(); g.moveTo(0, yy); for (let x = 0; x <= S; x += 32) g.lineTo(x, yy + Math.sin(x * .02 + j) * 1.5); g.stroke(); }
       g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, y * h, S, 2); const jx = rnd(0, S); g.fillRect(jx, y * h, 2, h); g.fillStyle = 'rgba(255,255,255,.1)'; g.fillRect(0, y * h + 2, S, 2); } }
   return TEX[id] = ctex(cv, 1); };
+// tatami (esteras con borde de tela) y shōji (papel con celosía de madera) para cuartos japoneses
+D.tatami = (w, d) => { const TH = T(), S = 512, cv = canvas(S, S), g = cv.getContext('2d'); g.fillStyle = '#cfc58a'; g.fillRect(0, 0, S, S);
+  const mat = (x, y, mw, mh, vert) => { g.fillStyle = '#d2c98e'; g.fillRect(x, y, mw, mh); g.strokeStyle = 'rgba(120,120,50,.28)'; g.lineWidth = 1.5; if (vert) for (let xx = x + 2; xx < x + mw; xx += 4) { g.beginPath(); g.moveTo(xx, y); g.lineTo(xx, y + mh); g.stroke(); } else for (let yy = y + 2; yy < y + mh; yy += 4) { g.beginPath(); g.moveTo(x, yy); g.lineTo(x + mw, yy); g.stroke(); }
+    const gr = g.createLinearGradient(x, y, x + mw, y + mh); gr.addColorStop(0, 'rgba(255,255,220,.12)'); gr.addColorStop(1, 'rgba(90,110,40,.12)'); g.fillStyle = gr; g.fillRect(x, y, mw, mh); g.fillStyle = '#2b2a28'; if (vert) { g.fillRect(x, y, 7, mh); g.fillRect(x + mw - 7, y, 7, mh); } else { g.fillRect(x, y, mw, 7); g.fillRect(x, y + mh - 7, mw, 7); } };
+  mat(0, 0, 256, 512, 1); mat(256, 0, 256, 256, 0); mat(256, 256, 256, 256, 0); const t = ctex(cv, 1); t.repeat.set(w / 3.6, d / 3.6); return new TH.MeshStandardMaterial({ color: 0xffffff, map: t, roughness: .9 }); };
+D.shoji = (w, h) => { const TH = T(), cv = canvas(256, 512), g = cv.getContext('2d'); g.fillStyle = '#fbf6e8'; g.fillRect(0, 0, 256, 512); const gr = g.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, 'rgba(255,240,200,.25)'); gr.addColorStop(1, 'rgba(200,180,140,.18)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 512);
+  g.fillStyle = '#6b4a2a'; for (let x = 0; x <= 256; x += 64) g.fillRect(x - 3, 0, 6, 512); for (let y = 0; y <= 512; y += 85) g.fillRect(0, y - 3, 256, 6); g.fillRect(0, 0, 12, 512); g.fillRect(244, 0, 12, 512); g.fillRect(0, 430, 256, 82); g.fillStyle = '#5a3d22'; g.fillRect(0, 430, 256, 6);
+  const t = ctex(cv, 1); t.repeat.set(w / 2.4, 1); return new TH.MeshStandardMaterial({ color: 0xffffff, map: t, roughness: .85, emissive: 0x302818, emissiveIntensity: .15 }); };
 D.kind = kindOf;
 D.floorMat = (c, size = 60) => { const TH = T(); if (!D.on || D.skip()) return null; const t = groundTex(c).clone(); t.needsUpdate = true; const rep = size / (kindOf(c) === 'stone' ? 5 : kindOf(c) === 'wood' ? 4 : 7); t.repeat.set(rep, rep);
   const m = new TH.MeshStandardMaterial({ color: 0xffffff, map: t, roughness: kindOf(c) === 'snow' ? .55 : .95 }); m.userData.fzCol = c; return m; };
@@ -172,7 +180,7 @@ const life = (st, sc, th, A) => { const TH = T(), N = th === 'snow' ? 260 : th =
     a.needsUpdate = true; if (th === 'night') p.material.opacity = .75 + Math.sin(t * 3) * .25; }); };
 
 // ---------- entrada: Stage.newScene la llama en cada minijuego ----------
-D.scene = (st, sc, cols) => { if (!D.on || D.skip()) return; try { const k = D.key(), cfg = CFG[k] || {}; const th0 = theme(cols); sky(sc, cols, th0); sc.userData.dress = 1;
+D.scene = (st, sc, cols) => { wrapEmoji(); if (!D.on || D.skip()) return; try { const k = D.key(), cfg = CFG[k] || {}; const th0 = theme(cols); sky(sc, cols, th0); sc.userData.dress = 1;
     // se viste cuando la escena ya está armada: al empezar la cuenta regresiva (o a los 5 s si el juego no la usa)
     let done = 0; const dress = () => { if (done || st.s !== sc) return; done = 1;
       try { if (cfg.noFuji) sc.traverse(o => { const P = o.isMesh && o.geometry && o.geometry.type === 'ConeGeometry' && o.geometry.parameters; if (P && P.radius >= 9) o.visible = false; }); // su Fuji de cono: ya está el pintado
@@ -182,4 +190,12 @@ D.scene = (st, sc, cols) => { if (!D.on || D.skip()) return; try { const k = D.k
     sc.userData.dressNow = dress; const C = G.FZK; if (C && !C._dz) { const cd = C.countdown; C.countdown = function () { const s2 = st.s; if (s2 && s2.userData.dressNow) s2.userData.dressNow(); return cd.apply(this, arguments); }; C._dz = 1; }
     let tt = 0; const go = (t, dt) => { if (st.s !== sc) { const i = st.upd.indexOf(go); if (i >= 0) st.upd.splice(i, 1); return; } if (G.FZ_FX) G.FZ_FX.T.value = t; tt += dt; if (!done && tt > 5) dress(); };
     st.upd.push(go); } catch (e) { console.error('FZ_DRESS', e); } };
+
+// ---------- farolitos de papel 3D en vez del emoji 🏮 (todos los minijuegos que lo usan) ----------
+D.lantern = (size = 1, col = 0xd42a1e) => { const TH = T(), FX2 = G.FZ_FX2, g = new TH.Group(), r = size * .24, l = FX2.chochin(r, col); g.add(l);
+  const cord = new TH.Mesh(new TH.CylinderGeometry(.012, .012, size * .45, 4), new TH.MeshBasicMaterial({ color: 0x2a201a })); cord.position.y = r * 1.3 + size * .22; g.add(cord);
+  const ph = Math.random() * 6.28, m = l.children[0]; m.onBeforeRender = () => { l.rotation.z = Math.sin(performance.now() / 700 + ph) * .08; };
+  g.material = new TH.SpriteMaterial(); g.userData.lantern = 1; return g; };
+const wrapEmoji = () => { const C = G.FZK; if (!C || C._dzE) return; const es = C.emojiSprite; C.emojiSprite = function (txt, size, bg) { if (txt === '🏮' && !bg && D.on && G.FZ_FX2 && G.FZ_CURM && !D.skip()) { try { return D.lantern(size || 1); } catch (e) { } } return es.apply(this, arguments); }; C._dzE = 1; };
+D.wrap = wrapEmoji; wrapEmoji();
 })();
