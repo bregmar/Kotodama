@@ -203,6 +203,16 @@ const pjMon = async (k, h) => {
 const act = (o, n, secs) => o && o.userData && o.userData.act && o.userData.act(n, secs);
 // girar suave hacia un ángulo (en vez de voltear de golpe): k = qué tan rápido
 const turnTo = (o, a, dt, k = 11) => { let d = a - o.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); o.rotation.y += d * (1 - Math.exp(-dt * k)); };
+// los personajes no se atraviesan ni se enciman: separación suave en el piso (x, z), sin rebotes ni trabarse.
+// list: Object3D o {o|mon|g, r?, v?, fixed?}; opt: {r (radio fijo), R (círculo del área), box [x0,x1,z0,z1], it (vueltas)}
+const sepR = (o) => { const u = (o && o.userData) || {}; return Math.max(.3, Math.min(.62, (u.w || (u.h || 1.2) * .8) * .48)); };
+const sep = (list, opt = {}) => { const it = []; for (const x of list) { if (!x) continue; const ob = x.isObject3D ? x : (x.o || x.mon || x.g); if (!ob || x.off) continue; it.push({ p: ob.position, r: x.r || opt.r || sepR(ob), v: x.v, fx: !!x.fixed }); }
+  for (let n = 0; n < (opt.it || 2); n++) { for (let a = 0; a < it.length; a++) for (let b = a + 1; b < it.length; b++) { const A = it[a], B = it[b]; if (A.fx && B.fx) continue; let dx = B.p.x - A.p.x, dz = B.p.z - A.p.z, d = Math.hypot(dx, dz); const m = A.r + B.r; if (d >= m) continue;
+      if (d < 1e-4) { const t = Math.random() * 6.28; dx = Math.cos(t); dz = Math.sin(t); d = 1; } else { dx /= d; dz /= d; } const ov = m - Math.min(d, m), wa = A.fx ? 0 : B.fx ? 1 : .5, wb = 1 - wa;
+      A.p.x -= dx * ov * wa; A.p.z -= dz * ov * wa; B.p.x += dx * ov * wb; B.p.z += dz * ov * wb;
+      // quitar solo la parte de la velocidad que va hacia el otro (se deslizan de lado, no se pegan)
+      if (A.v) { const vn = A.v.x * dx + A.v.z * dz; if (vn > 0) { A.v.x -= dx * vn; A.v.z -= dz * vn; } } if (B.v) { const vn = B.v.x * dx + B.v.z * dz; if (vn < 0) { B.v.x -= dx * vn; B.v.z -= dz * vn; } } }
+    for (const A of it) { if (A.fx) continue; if (opt.R) { const l = Math.hypot(A.p.x, A.p.z), M = opt.R - A.r * (opt.inR ? 1 : 0); if (l > M) { A.p.x *= M / l; A.p.z *= M / l; } } if (opt.box) { const [x0, x1, z0, z1] = opt.box; A.p.x = Math.max(x0, Math.min(x1, A.p.x)); A.p.z = Math.max(z0, Math.min(z1, A.p.z)); } } } };
 const makeMon = async (c, h) => {
   if (c && c.pj) { const pm = await pjMon(c.pj, h * 1.05); if (pm) { pm.userData.pc = c; G.FZ_LOOK && G.FZ_LOOK.dress(pm, false); return pm; } }
   const TH = T(), g = new TH.Group(), A = AR();
@@ -1285,6 +1295,6 @@ const fiestaMain = async (P, how, test = null) => {
   act0 = 0; charScreen(); wipe(null, '🎉');
   if (how === 'host' && G.FZ_NET) G.FZ_NET.menu(Object.assign(net, { autoOpen: true }));
 };
-G.FZK = { img, PJ, act, turnTo, T, AR, $, $$, esc, sleep, rnd, ri, ease, eOut, eBack, COLS, ovl, tone, sfx, ac, makeMon, canvasTex, emojiSprite, glowTex, pads, countdown, banner, human: (i) => S.pl[i].kind === 'human' };
+G.FZK = { img, PJ, act, turnTo, sep, sepR, T, AR, $, $$, esc, sleep, rnd, ri, ease, eOut, eBack, COLS, ovl, tone, sfx, ac, makeMon, canvasTex, emojiSprite, glowTex, pads, countdown, banner, human: (i) => S.pl[i].kind === 'human' };
 G._fz = () => S; G._fzShop = (i) => shopStop(i); G._fzIt = (i, k) => itemFx(i, k); G._fzMiniTime = (k) => miniTime(k, MINI[k]); G._fzCloud = (i) => cloudOn(i); G._fzVs = (k, a, b) => playSub(G.FZ_DUEL[k], [S.pl[a], S.pl[b]]); G._fzRoll = async (i, nd) => { const { n, num } = await rollDice(i, nd); return { n, num }; }; G._fzWalk = (i, n, num) => walk(i, n, num); G._fzChoose = (i, at, r) => choose(i, at, r); G._fzMinOn = (on, M) => minOn(on, M); G._fzAsk = ask; G._fzImg = img; G._fzCOLS = COLS; G._fzA = () => ({ S, banner, hopTo, teleport, addF, focus, placeAll, act, sleep, ask, human, hud, sfx, tileY }); G._fzSeal = (i) => sealCine(i); G._fzOpen = open; G._fzMini = MINI; G._fzMiniRound = (k) => { S.forceMini = k; S.test = 1; return miniRound().finally(() => { S.forceMini = null; S.test = 0; }); }; G._fzEnd = (pl, w, g) => endCine(pl, w, g); G._fzBack = (w) => boardBack(w);
 })();
