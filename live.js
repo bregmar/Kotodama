@@ -93,7 +93,7 @@
       peer.on('error', (e) => fail(e && e.type === 'peer-unavailable' ? 'nosala' : (e && e.type) || 'red'));
     });
   };
-  L.errText = (e) => ({ nosala: 'No aparece una sala con ese código. Revisa las letras. Si quien la creó salió de la app, que vuelva a abrirla o cree otra.', timeout: 'No se pudo conectar. Si están en redes distintas, configura el relevo en Panel de padres.', conn: L.relayReady() ? 'Los aparatos no lograron conectarse entre sí. Toquen Entrar otra vez; si sigue, revisen que todos tengan internet.' : 'Los aparatos no lograron conectarse entre sí. Pongan el relevo en Panel de padres › Peleas en vivo (relevo) en este aparato y en la pantalla grande, y vuelvan a intentar.', nolib: 'No se pudo cargar la conexión en vivo. Revisa el internet.', network: 'Sin internet o red bloqueada.', 'server-error': 'El servidor de salas no responde. Intenta en un momento.' })[e && e.code] || 'No se pudo conectar. Intenta otra vez.';
+  L.errText = (e) => ({ nosala: 'No aparece una sala con ese código. Revisa las letras. Si quien la creó salió de la app, que vuelva a abrirla o cree otra.', timeout: 'No se pudo llegar al servidor de salas. Revisa el internet de este aparato e intenta otra vez.', conn: L.relayReady() ? 'Los aparatos no lograron conectarse entre sí. Toquen Entrar otra vez; si sigue, revisen que todos tengan internet.' : 'La sala sí está, pero este wifi no deja que los aparatos se hablen directo y el relevo gratis no respondió. Pongan su relevo propio en Panel de padres › Peleas en vivo (relevo); con la sincronización llega a los demás aparatos.', nolib: 'No se pudo cargar la conexión en vivo. Revisa el internet.', network: 'Sin internet o red bloqueada.', 'server-error': 'El servidor de salas no responde. Intenta en un momento.' })[e && e.code] || 'No se pudo conectar. Intenta otra vez.';
   // números al azar iguales en los dos aparatos (misma semilla)
   L.rng = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
@@ -158,15 +158,23 @@
   };
   // un solo intento a la vez aunque toquen «Entrar» varias veces
   let entering = null;
-  L.enter = (code) => entering || (entering = retry(() => enter1(code).catch(e => { if (!(e && e.code === 'conn')) throw e; return enter1(code, true); })).finally(() => { entering = null; }));
+  // directo y por el relevo a la vez (el relevo arranca 3 s después): gana el primero que abre. En el mismo wifi
+  // muchos routers no dejan que dos iPads se vean directo y antes había que esperar 20 s + 20 s sin aviso.
+  L.step = null; const step = (t) => { try { L.step && L.step(t); } catch (e) { } };
+  const both = (code) => new Promise((res, rej) => { let done = false, errs = [], n = 2, t2 = null;
+    const win = (k) => { if (done) { k.close(); return; } done = true; clearTimeout(t2); res(k); };
+    const lose = (e) => { errs.push(e); if (--n > 0 || done) return; done = true; const pick = errs.find(x => x && x.code === 'nosala') || errs.find(x => x && x.code === 'conn') || errs[0]; rej(pick); };
+    enter1(code, false).then(win, (e) => { if (e && e.code === 'nosala') { clearTimeout(t2); if (!done) { done = true; rej(e); } return; } lose(e); });
+    t2 = setTimeout(() => { if (done) return; step('relay'); enter1(code, true).then(win, lose); }, 3000); });
+  L.enter = (code) => entering || (entering = retry(() => both(code)).finally(() => { entering = null; }));
   // relay = segundo intento solo por el relevo TURN (iPhone y iPad en el mismo wifi a veces no se ven directo)
   const enter1 = async (code, relay) => {
     await loadPeer(); const cfg = Object.assign({ config: { iceServers: await iceServers(), iceTransportPolicy: relay ? 'relay' : 'all' }, debug: 0 }, window.KOTO_PEER || {});
     code = String(code || '').toUpperCase().replace(/[^A-Z]/g, '');
     return await new Promise((res, rej) => { const peer = new Peer(cfg); let done = false;
       const fail = (c) => { if (done) return; done = true; try { peer.destroy(); } catch (e) { } rej({ code: c }); };
-      const to = setTimeout(() => fail('timeout'), 20000);
-      peer.on('open', () => { const conn = peer.connect(MESA + code, { reliable: true }); conn.on('open', () => { if (done) return; done = true; clearTimeout(to); const k = wrap(conn); const c0 = k.close; k.close = () => { c0(); setTimeout(() => { try { peer.destroy(); } catch (e) { } }, 300); }; k.code = code; res(k); }); conn.on('error', () => fail('conn')); });
+      let opened = false; const to = setTimeout(() => fail(opened ? 'conn' : 'timeout'), 25000);
+      peer.on('open', () => { opened = true; if (!relay) step('found'); const conn = peer.connect(MESA + code, { reliable: true }); conn.on('open', () => { if (done) return; done = true; clearTimeout(to); const k = wrap(conn); const c0 = k.close; k.close = () => { c0(); setTimeout(() => { try { peer.destroy(); } catch (e) { } }, 300); }; k.code = code; res(k); }); conn.on('error', () => fail('conn')); });
       peer.on('error', (e) => fail(e && e.type === 'peer-unavailable' ? 'nosala' : (e && e.type) || 'red')); });
   };
 })();

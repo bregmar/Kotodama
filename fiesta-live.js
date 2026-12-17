@@ -61,7 +61,7 @@
     $('#fzok', o).onclick = () => { o.remove(); roomBox = null; if (c.joinOnly) ctx = null; c.refresh(); };
     const mk = $('#fzmk', o); if (mk) mk.onclick = async () => { mk.disabled = true; await openRoom(st); if (room) mk.remove(); else mk.disabled = false; drawRoom(); c.refresh(); };
     $('#fzjn', o).onclick = async () => { const cd = $('#fzcd', o).value.trim().toUpperCase(); if (cd.length !== 4) return st('El código tiene 4 letras'); if (room) return st('Este aparato ya es la pantalla central');
-      st('Conectando…'); try { await join(c.P, cd); o.remove(); roomBox = null; ctx = null; c.close(); } catch (e) { st('❌ ' + (e && e.why || K.live.errText(e))); } };
+      let lab = '🔎 Buscando la sala…'; st(lab); const t0 = Date.now(), tk = setInterval(() => st(`${lab} ${Math.round((Date.now() - t0) / 1000)} s`), 1000); K.live.step = (w) => { lab = w === 'found' ? '✅ Sala encontrada · conectando…' : '📡 Probando también por el relevo…'; st(lab); }; try { await join(c.P, cd); o.remove(); roomBox = null; ctx = null; c.close(); } catch (e) { st('❌ ' + (e && e.why || K.live.errText(e))); } finally { clearInterval(tk); K.live.step = null; } };
     drawRoom(); if (c.autoOpen && mk) { c.autoOpen = false; mk.click(); } };
   // unirse con código (desde la pantalla de inicio de la Fiesta)
   N.joinBox = (P) => { const o = document.createElement('div'); o.className = 'ar-ov dark fz-livem';
@@ -71,7 +71,7 @@
     document.body.appendChild(o); const st = (t) => { $('#fzls', o).innerHTML = t; };
     $('#fzbk', o).onclick = () => { o.remove(); G.fiestaMenu(P); };
     $('#fzjn', o).onclick = async () => { const cd = $('#fzcd', o).value.trim().toUpperCase(); if (cd.length !== 4) return st('El código tiene 4 letras'); $('#fzjn', o).disabled = true;
-      st('Conectando…'); try { await join(P, cd); o.remove(); } catch (e) { $('#fzjn', o).disabled = false; st('❌ ' + (e && e.why || K.live.errText(e))); } }; };
+      let lab = '🔎 Buscando la sala…'; st(lab); const t0 = Date.now(), tk = setInterval(() => st(`${lab} ${Math.round((Date.now() - t0) / 1000)} s`), 1000); K.live.step = (w) => { lab = w === 'found' ? '✅ Sala encontrada · conectando…' : '📡 Probando también por el relevo…'; st(lab); }; try { await join(P, cd); o.remove(); } catch (e) { $('#fzjn', o).disabled = false; st('❌ ' + (e && e.why || K.live.errText(e))); } finally { clearInterval(tk); K.live.step = null; } }; };
 
   // ---------- el tablero en cada aparato: video en vivo de la pantalla central (WebRTC) ----------
   const calls = {};
