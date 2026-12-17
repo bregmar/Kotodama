@@ -11,7 +11,8 @@ const col = (i) => X().COLS[i];
 // cámara que se aleja un poco en pantallas verticales para que quepan los 4
 const vlook = (st, at, d, h) => { const a = st.cam.aspect || 1.5, k = a < 1.25 ? Math.max(1, Math.min(1.8, 1.1 / a) / (st.portrait ? 1.3 : 1)) : 1; st.look(at, d * k, h * (1 + (k - 1) * .6)); };
 // orden final: más puntos primero; empate al azar
-const rank = (P) => P.map((p, i) => [i, p.pts + Math.random() * .01]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+// orden.sc = puntos (sin el azar) para que la Fiesta reparta el premio a todos los empatados
+const rank = (P) => { const o = P.map((p, i) => [i, p.pts + Math.random() * .01]).sort((a, b) => b[1] - a[1]).map(x => x[0]); o.sc = o.map(i => P[i].pts); return o; };
 
 // ===================== 1) Gomi: separa la basura como en Japón =====================
 // En Japón la basura se separa con mucho cuidado. ◀ = bote rojo 🔥 (se quema) · ▶ = bote azul ♻️ (se recicla)

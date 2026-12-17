@@ -27,7 +27,8 @@ const pads2 = (players, onInput, labels = ['◀', '▶']) => {
   const kd = (e) => { if (e.repeat) return; const m = { ArrowLeft: [0, 0], ArrowRight: [0, 1], a: [1, 0], d: [1, 1] }[e.key]; if (m && hs[m[0]] != null) onInput(hs[m[0]], m[1]); };
   addEventListener('keydown', kd); document.getElementById('fzov').appendChild(box); return () => { box.remove(); removeEventListener('keydown', kd); };
 };
-const rankBy = (n, score) => [...Array(n).keys()].sort((a, b) => score(b) - score(a));
+// rankBy guarda los puntajes (order.sc) para que la Fiesta sepa si hubo empate
+const rankBy = (n, score) => { const sc = [...Array(n).keys()].map(i => score(i)), o = [...Array(n).keys()].sort((a, b) => sc[b] - sc[a]); o.sc = o.map(i => sc[i]); return o; };
 const floor = (sc, col = 0xe9d3a6, size = 60) => { const f = mesh(new (T().PlaneGeometry)(size, size), M(col, { roughness: .9 }), 0, 0, 0); f.rotation.x = -Math.PI / 2; sc.add(f); return f; };
 const laneX = (i, n, w) => (i - (n - 1) / 2) * w;
 const grid2 = (st, n) => st.portrait && n > 2; // 2 filas en pantalla vertical
@@ -224,6 +225,7 @@ MINI.buda = { n: 'Los Ojos del Gran Buda', e: '🦊', d: 'Este es el Gran Buda (
       st.tween(500, (k) => b.position.lerpVectors(fx, to, k).setY(3 + Math.sin(k * Math.PI) * 3)).then(() => { sc.remove(b); toStone(p.mon); p.mon.userData.amp = 0; st.burst(to, ['#55c8ff', '#ffffff'], 30, { spd: 4 }); C.tone(300, 0, .6, 'triangle', .1, 80); C.banner(`🦊 ¡${C.esc(S0.pl[i].name)} se volvió piedra! Regresa 5 pasos`, 900, 'bad'); }); }
     function unStone(i) { const p = P[i]; p.mon.traverse(o => { if (o.isMesh && o.userData.mat0) { o.material = o.userData.mat0; o.userData.mat0 = null; } }); p.mon.userData.amp = 1; p.mon.userData.noFace = false; const z0 = p.z, z1 = Math.min(2, p.z + 5); p.stone = .45; st.burst(p.mon.position.clone().setY(1), ['#d8d4c8', '#ffffff'], 22, { spd: 3 }); C.tone(520, 0, .2, 'triangle', .06, 260); st.tween(420, (k) => { p.z = z0 + (z1 - z0) * k; p.mon.position.z = p.z; p.mon.position.y = Math.sin(k * Math.PI) * .9; }); }
     off(); ck.rm(); await sleep(800);
+    P.forEach(p => { if (p.stoned) { p.stoned = false; p.mon.traverse(o => { if (o.isMesh && o.userData.mat0) { o.material = o.userData.mat0; o.userData.mat0 = null; } }); p.mon.userData.amp = 1; p.mon.userData.noFace = false; } }); // nadie se queda de piedra en el festejo final
     eyeBox.remove(); const rest = P.map((p, i) => i).filter(i => !order.includes(i)).sort((a, b) => P[a].z - P[b].z); return order.concat(rest);
   } };
 G.FZM = { runLoop, clock, tags, pads2, rankBy, floor, laneX, slot, camFor, grid2, drum, chime, mesh, M, toStone, rnd, ri, sleep };
