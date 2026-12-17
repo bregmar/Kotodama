@@ -346,9 +346,9 @@
   const run = async () => {
     if (S.busy) return; const me = S; S.busy = true;
     while (S === me && S.q.length && !S.dead) { const a = S.q.shift(); const evs = step(S.st, a); await animate(evs); }
-    if (S !== me) return; S.busy = false; if (!S.dead) prompt();
+    if (S !== me) return; S.busy = false; hostSave(); if (!S.dead) prompt();
   };
-  const hostSave = () => { if (S && S.host && S.mode === 'live') K.live.saveHost('pz', { code: S.code, st: S.st, q: S.q, theme: S.theme }); };
+  const hostSave = () => { if (!S) return; if (S.host && S.mode === 'live') K.live.saveHost('pz', { code: S.code, st: S.st, q: S.q, theme: S.theme }); else if (S.mode !== 'live' && K.partidas) K.partidas.auto('pz', S); };
   const push = (a) => { S.q.push(a); hostSave(); run(); };
   // quien manda (este aparato en local, el anfitrión en vivo) decide dados y jugadas de la compu
   const boss = () => S.mode === 'local' || S.host;
@@ -498,7 +498,7 @@
       <div class="grid2"><button class="btn ghost" id="bk">← Volver</button><button class="btn" id="go">¡Jugar!</button></div></div>`);
     $('#bk', ov).onclick = () => { ov.remove(); G.parchisMenu(P); };
     $('#go', ov).onclick = () => { const seats = COLS.filter(c => seat[c]).map(c => seat[c] === 'bot' ? { c, name: BOTN[c], kind: 'bot' } : meSeat(K.state.profiles[seat[c]], c));
-      ov.remove(); open({ mode: 'local', st: newGame(seats, team, NARM), theme: gm(P).board }); };
+      ov.remove(); open({ mode: 'local', P, st: newGame(seats, team, NARM), theme: gm(P).board }); };
     draw();
   };
   // el anfitrión cerró la app: abre la misma mesa con la partida guardada; los demás vuelven solos
@@ -579,4 +579,10 @@
   };
   // para pruebas: abre una partida directa
   G._open = (sess) => open(sess); G._S = () => S; G.pz.bot = botPick;
+  // autoguardado y 5 partidas guardadas (guardado.js)
+  K.partidas && K.partidas.reg('pz', { n: 'Parchís', ico: 'parchis', ov: 'pzov', menu: 'parchisMenu', cur: () => S, skip: (s) => s.mode === 'live', over: (s) => s.st.ph === 'over',
+    snap: (s) => ({ st: s.st, q: s.q, theme: s.theme }),
+    meta: (s) => { const st = s.st; useN(st.n || 4); return { t: st.team ? 'Parchís en equipos' : 'Parchís', sub: `${st.seats.length} jugadores · turno de ${st.seats[st.turn] ? st.seats[st.turn].name : ''}`,
+      pl: st.seats.map(x => ({ n: x.name, c: CC[x.c][0], s: `${(st.p[x.c] || []).filter(v => v === GOAL).length}/4` })) }; },
+    open: (d, P) => { useN(d.st.n || 4); open({ mode: 'local', P, st: d.st, theme: d.theme }); (d.q || []).forEach(a => push(a)); } });
 })();

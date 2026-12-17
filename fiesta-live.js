@@ -172,7 +172,7 @@
     v.style.transform = `translateY(-50%) scale(${z.toFixed(3)}) translate(${(tx * 100).toFixed(2)}%, ${(ty * 100).toFixed(2)}%)`; return true; };
   const mine = async (m) => { const box = $('#fzcmine'), ov = $('#fzctl'); if (!box || !C) return; camOn(m); const on = !!(m.on && window.THREE && G.FZK && m.pj); box.hidden = !on; ov.classList.toggle('mine-on', on);
     if (!on) { if (C.me) C.me.run = false; return; }
-    if (!C.me || !C.me.run || C.me.pj !== m.pj) { if (C.me) { C.me.run = false; try { C.me.r.dispose(); } catch (e) { } C.me.r.domElement.remove(); }
+    if (!C.me || !C.me.run || C.me.pj !== m.pj) { if (C.me) { C.me.run = false; try { C.me.r.dispose(); C.me.r.forceContextLoss && C.me.r.forceContextLoss(); } catch (e) { } C.me.r.domElement.remove(); }
       const TH = THREE, r = new TH.WebGLRenderer({ antialias: true, alpha: true }); r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); if ('outputColorSpace' in r) r.outputColorSpace = TH.SRGBColorSpace; box.prepend(r.domElement);
       const sc = new TH.Scene(); sc.add(new TH.HemisphereLight(0xffffff, 0x8a6a3a, 1.6)); const sun = new TH.DirectionalLight(0xffffff, 2); sun.position.set(2, 4, 5); sc.add(sun);
       const cam = new TH.PerspectiveCamera(30, 1, .1, 50); cam.position.set(0, 1.05, 4.6); cam.lookAt(0, .72, 0);
@@ -181,7 +181,7 @@
       const loop = (t) => { if (!me.run) return; requestAnimationFrame(loop); const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return; if (me.w !== w || me.h !== h) { me.w = w; me.h = h; r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
         if (me.mon) me.mon.rotation.y += (Math.sin(t / 1600) * .12 - me.mon.rotation.y) * .05; r.render(sc, cam); }; requestAnimationFrame(loop); }
     const wk = m.a + '|' + m.ts; if (C.me.wk === wk) return; C.me.wk = wk; C.me.want = [m.a, m.ts]; if (C.me.mon && C.me.mon.userData.force) C.me.mon.userData.force(m.a, m.ts); };
-  const quitCtl = () => { if (!C) return; try { C.re && C.re.stop(); C.link && C.link.close(); } catch (e) { } if (C.me) C.me.run = false; C = null; const o = $('#fzctl'); if (o) o.remove(); document.body.classList.remove('pz-on'); K._tab && K._tab('arena'); };
+  const quitCtl = () => { if (!C) return; try { C.re && C.re.stop(); C.link && C.link.close(); } catch (e) { } if (C.me) { C.me.run = false; try { C.me.r.dispose(); C.me.r.forceContextLoss && C.me.r.forceContextLoss(); } catch (e) { } } C = null; const o = $('#fzctl'); if (o) o.remove(); document.body.classList.remove('pz-on'); K._tab && K._tab('arena'); };
   const hudC = (m) => { const me = K.live.dev(), h = $('#fzchud'); if (!h) return; const mi = m.pl.findIndex(p => p.dev === me);
     if (mi >= 0) { const b = $('#fzcme'); b.innerHTML = `<img src="${esc(m.pl[mi].img)}" alt=""> ${esc(m.pl[mi].n)}`; b.style.setProperty('--c', m.pl[mi].c); }
     h.innerHTML = `<small>Ronda ${Math.min(m.round, m.rounds)}/${m.rounds}</small>` + m.pl.map((p, i) => `<div class="${i === m.cur ? 'on' : ''} ${i === mi ? 'me' : ''}" style="--c:${p.c}"><img src="${esc(p.img)}" alt=""><b>${esc(p.n)}</b><span>⛩️${p.lan} · 🎉${p.f}${p.it.length ? ' · ' + p.it.join('') : ''}</span></div>`).join(''); };

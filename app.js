@@ -1086,6 +1086,10 @@ K.loadCaps().then(() => { if ($('.who')) renderWho(); });
 if (K.ghReady && K.ghReady()) K.ghStart();
 // enlace por dirección (#enlace=KTD1...)
 if (/#enlace=/.test(location.hash)) { const code = decodeURIComponent(location.hash.split('#enlace=')[1]); history.replaceState(null, '', location.pathname); setTimeout(() => linkDevice(code), 400); }
-if (location.protocol === 'https:' && !K.inArtifact()) fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => { if (j.v > K.VER && sessionStorage.kVer != j.v) { sessionStorage.kVer = j.v; (window.caches ? caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))) : Promise.resolve()).then(() => navigator.serviceWorker && navigator.serviceWorker.getRegistration()).then(g => g && g.update()).catch(() => { }).then(() => location.reload()); } }).catch(() => { });
+// actualizaciones: solo se recarga en un menú (selección de jugador o Inicio), nunca a mitad de un juego o lección
+K.safeToReload = () => !K.inLesson && !document.body.classList.contains('pz-on') && !document.querySelector('#fzov,#fzctl,.ar-ov,.modal,.ov') && !!document.querySelector('.who,.ti-hubwrap');
+K.checkUpdate = () => { if (location.protocol !== 'https:' || K.inArtifact() || K._upd) return; fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => { if (!(j.v > K.VER && localStorage.kVer != j.v) || K._upd) return; K._upd = j.v;
+  const go = () => { if (!K.safeToReload()) return setTimeout(go, 4000); try { localStorage.kVer = j.v; } catch (_) { } (window.caches ? caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))) : Promise.resolve()).then(() => navigator.serviceWorker && navigator.serviceWorker.getRegistration()).then(g => g && g.update()).catch(() => { }).then(() => { if (K.safeToReload()) location.reload(); else { K._upd = 0; } }); }; go(); }).catch(() => { }); };
+K.checkUpdate(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') K.checkUpdate(); });
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|claudeusercontent/.test(location.host)) { navigator.serviceWorker.register('sw.js').catch(() => { }); }
 }
