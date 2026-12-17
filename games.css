@@ -879,3 +879,5 @@ img.fz-gl{width:1.25em!important;height:1.25em!important;object-fit:contain!impo
 @keyframes fzPrzIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes fzPrzCard { from { transform: scale(.3) rotate(-8deg); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes fzPrzWin { from { transform: scale(1); } to { transform: scale(1.06); filter: brightness(1.12); } }
+/* saltar la cinemática del goshuin */
+.fz-cskip{position:absolute;z-index:9;right:calc(env(safe-area-inset-right) + 12px);top:calc(9vh + 10px);margin:0;pointer-events:auto;cursor:pointer}
