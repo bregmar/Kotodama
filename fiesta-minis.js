@@ -72,6 +72,12 @@ MINI.daruma = { n: 'Infla el Daruma', e: '🔴', d: 'Toca tu botón lo más ráp
   } };
 
 // ===================== 2) El árbol de los darumas =====================
+// nubes, pajaritos y hojas 3D (antes emojis) para el fondo de El Árbol
+const deco3d = (kind, sz) => { const TH = T(), g = new TH.Group();
+  if (kind === 0) { const m = M(0xffffff, { roughness: 1, emissive: 0xdde8ff, emissiveIntensity: .35 }); [[0, 0, .32], [.3, .06, .26], [-.3, .04, .24], [.12, .2, .22], [-.14, .16, .2]].forEach(([x, y, r]) => g.add(mesh(new TH.SphereGeometry(r, 12, 8), m, x * sz, y * sz, 0))); g.children.forEach(o => o.scale.set(sz, sz * .8, sz * .6)); }
+  else if (kind === 1) { const m = M(0x3a3f55, { roughness: .8 }); const w1 = mesh(new TH.BoxGeometry(.34, .03, .1), m, -.15, .05, 0); w1.rotation.z = .45; const w2 = mesh(new TH.BoxGeometry(.34, .03, .1), m, .15, .05, 0); w2.rotation.z = -.45; g.add(w1, w2, mesh(new TH.SphereGeometry(.06, 8, 6), m, 0, 0, 0)); g.scale.setScalar(sz * .9); g.userData.bird = 1; }
+  else { const m = M(0x6ccf5a, { roughness: .7, side: 2 }); const l = mesh(new TH.SphereGeometry(.12, 10, 6), m); l.scale.set(1, .15, .55); l.rotation.set(.6, .3, .8); g.add(l); g.scale.setScalar(sz * .9); }
+  return g; };
 MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol saltando a la rama de la izquierda o de la derecha. ¡Solo aguantan las ramas que tienen daruma! Si te equivocas, la rama se rompe y caes mareado. Gana quien llegue más alto.', how: () => '◀ ▶ Elige el lado',
   run: async (S0) => {
     const C = X(), TH = T(), st = S0.st, sc = st.newScene('#4fb3ff', '#bfe6ff', '#eaffe0'); st.setScene(sc); sc.userData.sun.castShadow = false; const n = S0.pl.length, GAP = 30, H = 1.5, LV = 120, D = 40;
@@ -82,7 +88,7 @@ MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol sal
       g.add(mesh(new TH.CylinderGeometry(.45, .6, LV * H + 4, 12), bark, 0, (LV * H + 4) / 2, 0));
       const br = []; for (let k = 1; k <= LV; k++) { const row = []; for (const s of [0, 1]) { const b = new TH.Group(); b.position.set(s ? .4 : -.4, k * H, 0); const arm = mesh(new TH.BoxGeometry(1.7, .2, .45), brM, s ? .85 : -.85, 0, 0); b.add(arm); const lf = mesh(new TH.IcosahedronGeometry(.45, 0), leaf, s ? 1.7 : -1.7, .1, 0); b.add(lf);
           if (safe[k] === s) { const d = G.FZ_DARUMA(.55); d.position.set(s ? 1.15 : -1.15, .1, 0); b.add(d); } g.add(b); row.push(b); } br.push(row); }
-      for (let k = 0; k < 14; k++) { const c = C.emojiSprite(['☁️', '🐦', '🍃'][k % 3], rnd(1.5, 3)); c.position.set(rnd(-8, 8), rnd(4, LV * H), rnd(-10, -4)); g.add(c); }
+      for (let k = 0; k < 14; k++) { const c = deco3d(k % 3, rnd(1.5, 3)); c.position.set(rnd(-8, 8), rnd(4, LV * H), rnd(-10, -4)); g.add(c); }
       const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(0, 0, .7); g.add(mon);
       const cam = new TH.PerspectiveCamera(50, 1, .1, 300); vps.push(cam);
       P.push({ g, br, mon, cam, lv: 0, side: 0, busy: 0, stun: 0, y: 0, t: 0, cpu: S0.pl[i].kind !== 'human', rate: rnd(2.8, 4), acc: 0, best: 0, bestT: 0 }); }
