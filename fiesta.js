@@ -239,7 +239,7 @@ const resOf = (sc, out) => { if (sc.background && sc.background.isTexture) out.a
 const freeScene = (st, old) => { if (st.dead || st.keep.has(old) || st.s === old) return; try {
   const keep = new Set(); if (st.glow) keep.add(st.glow); st.keep.forEach(k => resOf(k, keep)); resOf(st.s, keep); const mine = resOf(old, new Set());
   let n = 0; mine.forEach(x => { if (keep.has(x) || x.isRenderTargetTexture || !x.dispose) return; try { x.dispose(); n++; } catch (_) { } });
-  old.traverse(o => { if (o.isSkinnedMesh && o.skeleton && o.skeleton.boneTexture) try { o.skeleton.dispose(); } catch (_) { } });
+  old.traverse(o => { try { if (o.isSkinnedMesh && o.skeleton && o.skeleton.boneTexture) o.skeleton.dispose(); if (o.isLight && o.shadow && o.shadow.map) { o.shadow.dispose(); n++; } } catch (_) { } }); // el mapa de sombras (2048²) pesa mucho
   G._fzFreed = (G._fzFreed || 0) + n; } catch (e) { console.warn('freeScene', e); } };
 let loopErrN = 0; const loopErr = (e) => { if (loopErrN++ < 5) { console.error('fiesta loop', e); window.kLogErr && window.kLogErr(e, 'fiesta-loop'); } };
 
