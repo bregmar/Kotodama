@@ -708,3 +708,7 @@ body.pz-on .ar-ov{z-index:220}
 .fz-it .fz-ico{font-size:70px;line-height:1;display:block;transition:transform .2s}.fz-it:hover .fz-ico,.fz-it:active .fz-ico{transform:scale(1.08) rotate(-4deg)}
 .fz-got .fz-gi{font-size:120px;line-height:1}
 .fz-pc .fz-bag s .fz-ii{width:100%;height:100%;filter:none}
+
+/* caballitos: botón de salto en medio de ◀ ▶; brilla cuando viene una valla */
+.fz-pad3{width:max-content;flex-wrap:nowrap}.fz-pad3 button{flex:none}.fz-pad3 .fz-jmp{font-size:30px;background:#ffd23f}.fz-pad3 .fz-jmp.fz-on{animation:fzjmp .35s infinite alternate;box-shadow:0 0 0 4px #fff,0 0 22px #ffd23f}
+@keyframes fzjmp{to{transform:scale(1.12);filter:brightness(1.2)}}

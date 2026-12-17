@@ -68,7 +68,7 @@ MINI.taiko = { n: 'Tambores Taiko', e: '🥁', d: 'Las notas bajan por tu carril
   } };
 
 // ===================== 7) Carrera de caballitos (alternar) =====================
-MINI.caballitos = { n: 'Carrera de Caballitos', e: '🐴', d: 'Cada quien monta un caballito de juguete. Alterna los dos botones para galopar. Si llegas rápido a una valla la saltas; si vas lento, tropiezas.', how: () => '◀ ▶ Alterna rápido',
+MINI.caballitos = { n: 'Carrera de Caballitos', e: '🐴', d: 'Cada quien monta un caballito de juguete. Alterna ◀ ▶ para galopar: arranca despacio y va tomando vuelo poco a poco. Cuando se acerque una valla, el botón ⤴️ brilla: tócalo a tiempo para saltarla. Si chocas, te tambaleas un momento y la brincas con ⤴️. ¡Gana quien cruce primero la meta!', how: () => '◀ ▶ alterna para galopar · ⤴️ salta las vallas',
   run: async (S0) => {
     const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#8fd3ff', '#e2f6ff', '#fff6dc'); st.setScene(sc); const n = S0.pl.length, LW = 2.8, L = 90;
     F.floor(sc, 0x8fd16a, 300); const track = mesh(new TH.PlaneGeometry(n * LW + 1, L + 20), Mt(0xd9b07a, { roughness: 1 })); track.rotation.x = -Math.PI / 2; track.position.set(0, .01, -L / 2 + 4); sc.add(track);
@@ -81,15 +81,34 @@ MINI.caballitos = { n: 'Carrera de Caballitos', e: '🐴', d: 'Cada quien monta 
       const st2 = mesh(new TH.ConeGeometry(.1, .4, 6), Mt(0xffffff), 0, 1.9, -.8); g.add(st2); return g; };
     const P = []; for (let i = 0; i < n; i++) { const g = new TH.Group(); const h = horse(col(i)); g.add(h); const mon = await C.makeMon(S0.pl[i].c, 1); mon.position.set(0, 1.1, .1); mon.rotation.y = Math.PI; g.add(mon); g.position.set(lx(i), 0, 0); sc.add(g); P.push({ g, h, mon, z: 0, v: 0, y: 0, vy: 0, last: -1, done: null, cpu: S0.pl[i].kind !== 'human', rate: rnd(7, 10), acc: 0, ph: 0 }); }
     st.look(new TH.Vector3(0, 0, -4), 8 + n * 1.2, 5.5); st.camP.copy(st.camT);
-    const press = (i, s) => { const p = P[i]; if (p.done != null || s === p.last) return; p.last = s; p.v = Math.min(17, p.v + 1.1); if (Math.random() < .3) C.tone(rnd(300, 380), 0, .06, 'sine', .03); };
-    const off = F.pads2(S0.pl, press); await C.countdown(); let order = [];
-    await F.runLoop(st, (t, dt) => { P.forEach((p, i) => { if (p.cpu && p.done == null) { p.acc += dt * p.rate; while (p.acc > 1) { p.acc -= 1; press(i, 1 - Math.max(0, p.last)); } }
-        p.v *= Math.pow(.45, dt); const z0 = p.z; p.z += p.v * dt; p.ph += p.v * dt * 1.8;
-        fences.forEach(fz => { if (z0 < fz - .9 && p.z >= fz - .9 && p.y <= 0) { if (p.v > 9) { p.vy = 5.5; C.sfx.jump(); } else { p.v = 1; p.z = fz - 1; C.sfx.bump(); p.mon.userData.hitK = 1; st.burst(new TH.Vector3(lx(i), .6, -fz), ['#ff4d6d', '#fff'], 10, { spd: 3 }); } } });
+    // controles: ◀ ⤴️ ▶ (alternar para galopar, botón del centro para saltar)
+    const box = document.createElement('div'); box.className = 'fz-pads'; const hs = S0.pl.map((p, i) => i).filter(i => S0.pl[i].kind === 'human'), btnJ = {};
+    const cs = [['l', 'b'], ['r', 'b'], ['l', 't'], ['r', 't']];
+    hs.forEach((i, k) => { const [x, y] = cs[k]; const el = document.createElement('div'); el.className = `fz-pad2 fz-pad3 ${x} ${y}`; el.style.setProperty('--c', C.COLS[i]);
+      el.innerHTML = `<button data-s="0">◀</button><button data-s="2" class="fz-jmp">⤴️</button><button data-s="1">▶</button>`; box.appendChild(el); btnJ[i] = el.querySelector('.fz-jmp');
+      el.querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); input(i, +b.dataset.s); })); });
+    const kd = (e) => { if (e.repeat) return; const m = { ArrowLeft: [0, 0], ArrowRight: [0, 1], ArrowUp: [0, 2], ' ': [0, 2], a: [1, 0], d: [1, 1], w: [1, 2] }[e.key]; if (m && hs[m[0]] != null) input(hs[m[0]], m[1]); };
+    addEventListener('keydown', kd); document.getElementById('fzov').appendChild(box); const off = () => { box.remove(); removeEventListener('keydown', kd); };
+    let go = false, T0 = 0; const vmax = () => 5 + Math.min(6, T0 * .55); // arranca lento y va tomando vuelo
+    const press = (i, s) => { const p = P[i]; if (p.done != null || s === p.last || p.stun > 0) return; p.last = s; p.v = Math.min(vmax(), p.v + 1.15 * Math.max(.15, 1 - p.v / vmax())); if (Math.random() < .3) C.tone(rnd(300, 380), 0, .06, 'sine', .03); };
+    const jump = (i) => { const p = P[i]; if (p.done != null || p.y > 0 || p.vy > 0) return; p.vy = 6.2; p.stun = 0; p.v = Math.max(p.v, 4.2); C.sfx.jump(); };
+    const input = (i, s) => { if (!go) return; if (s === 2) jump(i); else press(i, s); };
+    const nextF = (p) => { for (const fz of fences) if (fz - .6 > p.z) return fz; return null; };
+    await C.countdown(); go = true; let order = [];
+    P.forEach(p => { p.stun = 0; p.skill = rnd(.75, .95); p.jAt = null; p.rate = rnd(5.5, 7.5); });
+    await F.runLoop(st, (t, dt) => { T0 = t; P.forEach((p, i) => { const nf = nextF(p), dist = nf == null ? 99 : nf - .6 - p.z;
+        if (p.cpu && p.done == null) { p.acc += dt * p.rate; while (p.acc > 1) { p.acc -= 1; press(i, 1 - Math.max(0, p.last)); }
+          if (nf != null && p.jAt !== nf && p.y <= 0) { const want = Math.max(.6, p.v * rnd(.18, .4)); if (dist < want) { p.jAt = nf; if (Math.random() < p.skill || p.stun > 0) jump(i); } } }
+        if (btnJ[i]) btnJ[i].classList.toggle('fz-on', dist < 7 && p.y <= 0 && p.done == null);
+        if (p.stun > 0) { p.stun -= dt; if (p.cpu && p.stun <= .2) jump(i); }
+        p.v *= Math.pow(.6, dt); const z0 = p.z; p.z += p.v * dt; p.ph += p.v * dt * 1.8;
+        fences.forEach(fz => { if (z0 < fz - .6 && p.z >= fz - .6 && p.y < .35) { p.v = 0; p.z = fz - 1.8; p.stun = .7; p.jAt = null; C.sfx.bump(); p.mon.userData.hitK = 1; st.burst(new TH.Vector3(lx(i), .6, -fz), ['#ff4d6d', '#fff'], 10, { spd: 3 }); } });
         if (p.y > 0 || p.vy > 0) { p.vy -= 16 * dt; p.y = Math.max(0, p.y + p.vy * dt); if (!p.y) { p.vy = 0; C.sfx.land(); } }
-        p.g.position.set(lx(i), p.y, -p.z); p.h.rotation.x = Math.sin(p.ph) * .25 * Math.min(1, p.v / 6); p.mon.userData.lean = Math.sin(p.ph) * .2;
+        p.g.position.set(lx(i) + (p.stun > 0 ? Math.sin(t * 40) * .06 : 0), p.y, -p.z); p.h.rotation.x = p.y > 0 ? -.25 : Math.sin(p.ph) * .25 * Math.min(1, p.v / 6); p.mon.userData.lean = Math.sin(p.ph) * .2;
         if (p.done == null && p.z >= L) { p.done = t; order.push(i); C.sfx.fan(); st.confetti(p.g.position.clone().setY(2), 40); } });
-      const lead = Math.max(...P.map(p => p.z)); st.look(new TH.Vector3(0, 0, -Math.min(L, lead) - 3), 8 + n * 1.2, 5.5); if (order.length === n || t > 40) { P.map((p, i) => i).filter(i => !order.includes(i)).sort((a, b) => P[b].z - P[a].z).forEach(i => order.push(i)); return true; } });
+      // la cámara encuadra a todos los caballitos (no solo al de adelante)
+      const zs = P.filter(p => p.done == null).map(p => p.z), Z2 = zs.length ? zs : P.map(p => p.z), lo = Math.min(...Z2), hi = Math.max(...Z2), sp = Math.min(30, hi - lo);
+      st.look(new TH.Vector3(0, 0, -Math.min(L, lo * .35 + hi * .65) - 2), 9 + n + sp * 1.05, 6 + sp * .6); if (order.length === n || t > 55) { P.map((p, i) => i).filter(i => !order.includes(i)).sort((a, b) => P[b].z - P[a].z).forEach(i => order.push(i)); return true; } });
     off(); await sleep(1200); return order;
   } };
 
