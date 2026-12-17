@@ -70,14 +70,29 @@ DUEL.kaze = { n: 'Molinetes al Viento', e: '🎐', d: 'En las fiestas de verano 
 
 // ===================== VS 8) Diez Segundos Zen: reloj interno =====================
 DUEL.zen = { n: 'Diez Segundos Zen', e: '🧘', d: 'En el templo zen se medita en silencio. El reloj cuenta en voz alta los primeros segundos y luego se esconde. Toca tu botón cuando creas que llegó exactamente al número de la ronda. ¡Gana quien se acerque más! Son 3 rondas.', how: () => '🧘 Toca al llegar al número',
-  run: async (S0) => { const C = X(), F = Z(), H = V(), TH = T(), st = S0.st, sc = st.newScene('#cfe3f0', '#eef4f2', '#fbfaf2'); st.setScene(sc); F.floor(sc, 0xe8e2d0, 80); H.backdrop(sc, -8);
-    // jardín de arena rastrillada con piedras
-    for (let r = 1; r <= 5; r++) { const ring = mesh(new TH.TorusGeometry(r * .5, .025, 6, 48), Mt(0xd5cdb5)); ring.rotation.x = Math.PI / 2; ring.position.set(0, .03, -2.4); sc.add(ring); }
-    const rock = mesh(new TH.IcosahedronGeometry(.45, 0), Mt(0x7d7a72, { flatShading: true })); rock.position.set(0, .3, -2.4); sc.add(rock);
-    const bell = G.FZ_PARTS && G.FZ_PARTS.lanternStone ? G.FZ_PARTS.lanternStone(1) : null; if (bell) { bell.position.set(-3.6, 0, -2.6); sc.add(bell); const b2 = G.FZ_PARTS.lanternStone(1); b2.position.set(3.6, 0, -2.6); sc.add(b2); }
+  run: async (S0) => { const C = X(), F = Z(), H = V(), TH = T(), st = S0.st, sc = st.newScene('#cfe3f0', '#eef4f2', '#fbfaf2'); st.setScene(sc); H.backdrop(sc, -10);
+    // jardín de arena rastrillada (karesansui): surcos paralelos, círculos alrededor de las rocas, musgo, borde de madera y cerca de bambú
+    const GW = 14, GD = 8, GZ = -5.1, PPU = 80, ROCKS = [[-2.7, -3.4, .62, 3], [2.5, -4.4, .5, 2], [.3, -7, .7, 3], [-5.3, -7.2, .35, 1], [5.4, -2.4, .32, 1]];
+    const sand = (() => { const cv = document.createElement('canvas'); cv.width = GW * PPU; cv.height = GD * PPU; const g = cv.getContext('2d'); const W2 = cv.width, H2 = cv.height;
+      const grooves = (clip) => { g.save(); if (clip) clip(); g.fillStyle = '#efe6cf'; g.fillRect(0, 0, W2, H2); g.restore(); };
+      grooves(); for (let y = 6; y < H2; y += 12) { g.strokeStyle = '#d6c9a6'; g.lineWidth = 4; g.beginPath(); for (let x = 0; x <= W2; x += 20) g.lineTo(x, y + Math.sin(x * .004 + y * .02) * 1.5); g.stroke(); g.strokeStyle = '#fbf6e8'; g.lineWidth = 2.5; g.beginPath(); for (let x = 0; x <= W2; x += 20) g.lineTo(x, y + 4 + Math.sin(x * .004 + y * .02) * 1.5); g.stroke(); }
+      ROCKS.forEach(([x, z, r]) => { const cx = (x + GW / 2) * PPU, cy = (z - (GZ - GD / 2)) * PPU, R0 = (r + .25) * PPU, Rn = R0 + 6 * 12; g.fillStyle = '#efe6cf'; g.beginPath(); g.arc(cx, cy, Rn + 4, 0, 7); g.fill();
+        for (let rr = R0; rr <= Rn; rr += 12) { g.strokeStyle = '#d6c9a6'; g.lineWidth = 4; g.beginPath(); g.arc(cx, cy, rr, 0, 7); g.stroke(); g.strokeStyle = '#fbf6e8'; g.lineWidth = 2.5; g.beginPath(); g.arc(cx, cy, rr + 4, 0, 7); g.stroke(); } });
+      const t = new TH.CanvasTexture(cv); t.colorSpace = 'srgb'; t.anisotropy = 4; return t; })();
+    F.floor(sc, 0x7da05a, 80);
+    const gar = mesh(new TH.PlaneGeometry(GW, GD), new TH.MeshStandardMaterial({ map: sand, bumpMap: sand, bumpScale: 2.5, roughness: 1 })); gar.rotation.x = -Math.PI / 2; gar.position.set(0, .04, GZ); sc.add(gar);
+    const wood = Mt(0x6b4a2b, { roughness: .9 }); for (const [w, d, x, z] of [[GW + .4, .2, 0, GZ + GD / 2 + .1], [GW + .4, .2, 0, GZ - GD / 2 - .1], [.2, GD, -GW / 2 - .1, GZ], [.2, GD, GW / 2 + .1, GZ]]) sc.add(mesh(new TH.BoxGeometry(w, .14, d), wood, x, .07, z));
+    ROCKS.forEach(([x, z, r, k]) => { const moss = mesh(new TH.SphereGeometry(r * 1.25, 14, 8), Mt(0x4f8a2e, { roughness: 1, flatShading: true })); moss.scale.y = .18; moss.position.set(x, .05, z); sc.add(moss);
+      for (let j = 0; j < k; j++) { const rs = r * (j ? rnd(.45, .6) : 1); const rk = mesh(new TH.IcosahedronGeometry(rs, 0), Mt([0x77746c, 0x8a867c, 0x5f5d57][j % 3], { flatShading: true, roughness: .95 })); rk.scale.set(1.15, rnd(.75, 1.15), .9); rk.rotation.set(rnd(0, 1), rnd(0, 6), rnd(0, .4)); rk.position.set(x + (j ? (j % 2 ? 1 : -1) * r * .95 : 0), rs * .55, z + (j ? r * .35 : 0)); sc.add(rk); } });
+    // cerca de bambú al fondo del jardín
+    for (let x = -GW / 2; x <= GW / 2; x += .16) sc.add(mesh(new TH.CylinderGeometry(.06, .06, 1.6, 6), Mt([0xb9a14a, 0xa8913c][Math.round(x * 6.25) & 1]), x, .8, GZ - GD / 2 - .45));
+    for (const y of [.4, 1.2]) { const tie = mesh(new TH.BoxGeometry(GW + .2, .08, .1), Mt(0x3b2a18), 0, y, GZ - GD / 2 - .36); sc.add(tie); }
+    // tarima de madera (engawa) donde meditan
+    sc.add(mesh(new TH.BoxGeometry(6.4, .16, 2.2), Mt(0x9a6a3c, { roughness: .8 }), 0, .08, .2)); for (let k = 0; k < 9; k++) sc.add(mesh(new TH.BoxGeometry(.03, .02, 2.2), Mt(0x6b4a2b), -3.2 + k * .8, .17, .2));
+    const bell = G.FZ_PARTS && G.FZ_PARTS.lanternStone ? G.FZ_PARTS.lanternStone(1) : null; if (bell) { bell.position.set(-4.1, 0, -.4); sc.add(bell); const b2 = G.FZ_PARTS.lanternStone(1); b2.position.set(4.1, 0, -.4); sc.add(b2); }
     const P = [];
-    for (let i = 0; i < 2; i++) { const x = i ? 1.6 : -1.6; const cush = mesh(new TH.CylinderGeometry(.6, .65, .18, 20), Mt(i ? 0x3d5bd6 : 0xc0392b)); cush.position.set(x, .09, 0); sc.add(cush);
-      const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(x, .18, 0); mon.rotation.y = 0; mon.userData.tagY = 1.75; sc.add(mon); P.push({ mon, pts: 0, cpu: H.cpu(S0, i), tap: null, tot: 0 }); }
+    for (let i = 0; i < 2; i++) { const x = i ? 1.6 : -1.6; const cush = mesh(new TH.CylinderGeometry(.6, .65, .18, 20), Mt(i ? 0x3d5bd6 : 0xc0392b)); cush.position.set(x, .25, 0); sc.add(cush);
+      const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(x, .34, 0); mon.rotation.y = 0; mon.userData.tagY = 1.75; sc.add(mon); P.push({ mon, pts: 0, cpu: H.cpu(S0, i), tap: null, tot: 0 }); }
     const tags = F.tags(st, P.map(p => p.mon), 'sm'); const clk = H.el('fzs-time', '0'); clk.style.opacity = 0;
     let t0 = 0, open = false;
     const tap = (i) => { const p = P[i]; if (!open || p.tap != null) return; p.tap = (now() - t0) / 1000; C.tone(1318, 0, .5, 'sine', .05); tags.set(i, '🔔'); tags.place(); p.mon.userData.hitK = .3; };

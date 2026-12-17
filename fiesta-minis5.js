@@ -100,31 +100,71 @@ const temizuBack = (sc) => { const TH = T(), FX2 = G.FZ_FX2, PT = G.FZ_PARTS, pi
   sc.add(new TH.HemisphereLight(0xbfe8ff, 0x9ad07a, .35)); };
 // ===================== 2) Temizu: cucharón, mano izquierda, mano derecha, boca =====================
 const STEPS5 = [['💧', 'Agua'], ['✋', 'Izq.'], ['✋', 'Der.'], ['👄', 'Boca']];
-// ícono con letrero abajo (la mano izquierda se dibuja en espejo)
-const stepSprite = (k) => { const C = X(), TH = T(), [e, lab] = STEPS5[k], rc = ['#1e88e5', '#ef6c00', '#8e24aa', '#e53935'][k]; const t = C.canvasTex(256, 300, (g) => { g.fillStyle = '#ffffff'; g.beginPath(); g.arc(128, 120, 112, 0, 7); g.fill(); g.lineWidth = 14; g.strokeStyle = rc; g.stroke();
-    g.save(); if (k === 1) { g.translate(256, 0); g.scale(-1, 1); } g.font = '130px system-ui, "Apple Color Emoji"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(e, 128, 128); g.restore();
-    g.font = '900 56px system-ui'; g.textAlign = 'center'; g.lineWidth = 12; g.strokeStyle = '#fff'; g.strokeText(lab, 128, 284); g.fillStyle = rc; g.fillText(lab, 128, 284); });
-  const s = new TH.Sprite(new TH.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); s.center.set(.5, .4); return s; };
+// letreros 3D: gota de agua, mano izquierda, mano derecha y labios (sin emojis)
+const STEPC = [0x1e88e5, 0xef6c00, 0x8e24aa, 0xe53935];
+const stepIcon = (st, k) => { const C = X(), TH = T(), g = new TH.Group(), lab = STEPS5[k][1], rc = STEPC[k];
+  const glow = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: rc, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); glow.scale.setScalar(1.3); glow.position.z = -.08; g.add(glow);
+  const disc = mesh(new TH.CylinderGeometry(.34, .34, .06, 32), Mt(0xf6ead2, { roughness: .7 })); disc.rotation.x = Math.PI / 2; g.add(disc);
+  const ring = mesh(new TH.TorusGeometry(.34, .045, 8, 36), new TH.MeshStandardMaterial({ color: rc, emissive: rc, emissiveIntensity: .2, metalness: .3, roughness: .4 })); g.add(ring);
+  const o = new TH.Group(); o.position.z = .07; g.add(o);
+  if (k === 0) { const m = new TH.MeshStandardMaterial({ color: 0x2fa8ff, emissive: 0x0a3a7a, emissiveIntensity: .5, metalness: .1, roughness: .05, transparent: true, opacity: .92 });
+    o.add(mesh(new TH.SphereGeometry(.15, 24, 18), m, 0, -.06, 0)); o.add(mesh(new TH.ConeGeometry(.142, .24, 24, 1, true), m, 0, .12, 0)); o.add(mesh(new TH.SphereGeometry(.04, 10, 8), new TH.MeshBasicMaterial({ color: 0xffffff }), -.06, -.02, .12)); }
+  else if (k === 3) { const lip = new TH.MeshStandardMaterial({ color: 0xe8364f, roughness: .35, emissive: 0x5a0010, emissiveIntensity: .3 });
+    for (const sx of [-1, 1]) { const u = mesh(new TH.SphereGeometry(.1, 18, 12), lip, sx * .075, .045, 0); u.scale.set(1.1, .5, .55); u.rotation.z = sx * -.35; o.add(u); }
+    const lo = mesh(new TH.SphereGeometry(.12, 20, 12), lip, 0, -.055, 0); lo.scale.set(1.45, .55, .6); o.add(lo); o.add(mesh(new TH.BoxGeometry(.3, .018, .02), Mt(0x5a0a14), 0, -.003, .045));
+    o.add(mesh(new TH.SphereGeometry(.025, 8, 6), new TH.MeshBasicMaterial({ color: 0xffffff }), .08, -.04, .07)); }
+  else { const skin = new TH.MeshStandardMaterial({ color: 0xffc49a, roughness: .6, emissive: 0x3a1a0a, emissiveIntensity: .15 }), h = new TH.Group(); o.add(h); h.scale.setScalar(.9);
+    h.add(mesh(new TH.BoxGeometry(.2, .2, .07), skin, 0, -.05, 0)); h.add(mesh(new TH.SphereGeometry(.1, 14, 10), skin, 0, -.12, 0)); // palma
+    [[-.075, .13], [-.025, .16], [.025, .155], [.073, .12]].forEach(([x, L]) => { h.add(mesh(new TH.CylinderGeometry(.03, .032, L, 10), skin, x, .05 + L / 2, 0)); h.add(mesh(new TH.SphereGeometry(.03, 10, 8), skin, x, .05 + L, 0)); h.add(mesh(new TH.CircleGeometry(.018, 10), new TH.MeshBasicMaterial({ color: 0xffe3d0 }), x, .05 + L - .005, .029)); });
+    h.add(mesh(new TH.SphereGeometry(.05, 10, 8), skin, -.09, -.1, .01)); const th = mesh(new TH.CylinderGeometry(.034, .04, .14, 10), skin, -.13, -.04, .01); th.rotation.z = .65; h.add(th); h.add(mesh(new TH.SphereGeometry(.035, 10, 8), skin, -.17, .015, .01));
+    h.add(mesh(new TH.CylinderGeometry(.075, .08, .12, 12), skin, 0, -.2, 0)); const cuff = mesh(new TH.CylinderGeometry(.085, .085, .05, 14), Mt(rc), 0, -.27, 0); h.add(cuff);
+    if (k === 1) h.scale.x = -.9; } // la izquierda es la derecha en espejo
+  const tx = C.canvasTex(256, 80, (c) => { c.font = '900 60px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 12; c.strokeStyle = '#fff'; c.strokeText(lab, 128, 42); c.fillStyle = '#' + rc.toString(16).padStart(6, '0'); c.fillText(lab, 128, 42); });
+  const tl = new TH.Sprite(new TH.SpriteMaterial({ map: tx, transparent: true, depthWrite: false })); tl.scale.set(.62, .2, 1); tl.position.set(0, -.5, .05); g.add(tl);
+  g.userData = { glow, ring, o, tl }; return g; };
+// chōzubachi de roca volcánica con dragón de bronce que echa agua y cucharones dorados (como la foto de Mario)
+const temizuFont = (g, OX, i) => { const TH = T(), nz = (x, y, z) => Math.sin(x * 9.1 + z * 3.7) * Math.cos(z * 7.3 - x * 2.1) + Math.sin(y * 11 + x * 5) * .5;
+  const fb = new TH.Group(); fb.position.set(OX, 0, -.3); fb.scale.set(1.85, 1, .72); g.add(fb);
+  const geo = new TH.CylinderGeometry(1, 1.08, .74, 36, 3), pp = geo.attributes.position; for (let k = 0; k < pp.count; k++) { const x = pp.getX(k), y = pp.getY(k), z = pp.getZ(k), r = Math.hypot(x, z); if (r > .5) { const f = 1 + nz(x, y, z) * .045; pp.setX(k, x * f); pp.setZ(k, z * f); } pp.setY(k, y + nz(z, x, y) * .02); } geo.computeVertexNormals();
+  const stone = new TH.MeshStandardMaterial({ color: 0x4d5052, roughness: .95, flatShading: true }); fb.add(mesh(geo, stone, 0, .37, 0));
+  const rim = mesh(new TH.TorusGeometry(.93, .11, 8, 40), stone, 0, .72, 0); rim.rotation.x = Math.PI / 2; fb.add(rim);
+  const wat = mesh(new TH.CircleGeometry(.9, 40), new TH.MeshStandardMaterial({ color: 0x2b9fe0, emissive: 0x0a3a66, emissiveIntensity: .45, roughness: .03, metalness: .35, transparent: true, opacity: .93 }), 0, .745, 0); wat.rotation.x = -Math.PI / 2; fb.add(wat);
+  const band = mesh(new TH.TorusGeometry(1.06, .035, 6, 40), Mt(col(i)), 0, .1, 0); band.rotation.x = Math.PI / 2; fb.add(band); // franja del color del jugador
+  // rocas atrás
+  const rock = new TH.MeshStandardMaterial({ color: 0x3c3f42, roughness: 1, flatShading: true }); [[0, .85, -.78, .32], [-.3, .78, -.72, .24], [.3, .8, -.75, .26], [.05, 1.12, -.82, .2], [-.5, .72, -.6, .16], [.55, .72, -.62, .17]].forEach(([x, y, z, r]) => { const m = mesh(new TH.IcosahedronGeometry(r, 1), rock, OX + x, y, z); m.scale.set(1.2, .8, 1); m.rotation.set(rnd(0, 3), rnd(0, 3), 0); g.add(m); });
+  // dragón (ryū) de bronce enroscado en la roca
+  const br = new TH.MeshStandardMaterial({ color: 0x7a9a5a, metalness: .55, roughness: .35, emissive: 0x1a2a10, emissiveIntensity: .8 }), gold = Mt(0xffd54a, { metalness: .6, roughness: .3, emissive: 0x6a4a00 });
+  const dg = new TH.Group(); dg.position.set(OX, 0, -.82); g.add(dg); const N = 26; let last; dg.scale.setScalar(1.35);
+  for (let k = 0; k < N; k++) { const u = k / (N - 1), x = Math.sin(u * Math.PI * 2.2) * .2, y = .62 + u * 1.12, z = Math.cos(u * Math.PI * 2.2) * .1 + u * .08, r = .09 * (1 - u * .3);
+    dg.add(mesh(new TH.SphereGeometry(r, 12, 10), br, x, y, z)); if (k % 2 === 0 && k > 1 && k < N - 2) { const sp = mesh(new TH.ConeGeometry(.03, .1, 6), gold, x, y + r * .8, z - r * .5); sp.rotation.x = -.5; dg.add(sp); } last = [x, y, z]; }
+  const hd = new TH.Group(); hd.position.set(last[0], last[1] + .05, last[2] + .05); hd.rotation.x = .55; dg.add(hd); // cabeza mirando a la pila
+  const sk = mesh(new TH.SphereGeometry(.12, 16, 12), br, 0, 0, 0); sk.scale.set(1, .85, 1.2); hd.add(sk); hd.add(mesh(new TH.BoxGeometry(.13, .07, .17), br, 0, -.01, .15));
+  const jaw = mesh(new TH.BoxGeometry(.12, .04, .15), br, 0, -.08, .13); jaw.rotation.x = .35; hd.add(jaw); hd.add(mesh(new TH.SphereGeometry(.03, 8, 6), Mt(0xc0392b), 0, -.05, .2));
+  for (const sx of [-1, 1]) { const hn = mesh(new TH.ConeGeometry(.025, .2, 6), gold, sx * .06, .1, -.08); hn.rotation.set(-.9, 0, sx * -.3); hd.add(hn); hd.add(mesh(new TH.SphereGeometry(.025, 8, 6), new TH.MeshBasicMaterial({ color: 0xffd23a }), sx * .07, .04, .07));
+    const wh = mesh(new TH.CylinderGeometry(.007, .004, .28, 4), gold, sx * .1, -.03, .22); wh.rotation.set(1.2, 0, sx * .9); hd.add(wh); const mn = mesh(new TH.ConeGeometry(.04, .14, 6), br, sx * .1, .02, -.1); mn.rotation.set(-1.2, 0, sx * .8); hd.add(mn); }
+  // chorro de agua de la boca a la pila y ondas donde cae
+  const water = new TH.MeshStandardMaterial({ color: 0xbfe9ff, transparent: true, opacity: .75, roughness: .05, emissive: 0x2a6a9a, emissiveIntensity: .3 });
+  const y0 = (last[1] - .05) * 1.35, z0 = -.82 + (last[2] + .22) * 1.35, y1 = .76, z1 = -.45, L = Math.hypot(y0 - y1, z0 - z1); const jet = mesh(new TH.CylinderGeometry(.022, .03, L, 8), water, OX + last[0] * 1.35, (y0 + y1) / 2, (z0 + z1) / 2); jet.rotation.x = Math.atan2(z0 - z1, y0 - y1) * -1; g.add(jet);
+  const rip = [0, 1, 2].map(k => { const r = mesh(new TH.RingGeometry(.06, .09, 24), new TH.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .6, depthWrite: false }), OX + last[0] * 1.35, .755, z1); r.rotation.x = -Math.PI / 2; r.userData.o = k / 3; g.add(r); return r; });
+  // cucharones dorados descansando en el borde
+  [[-1.05, .15, .5], [1.2, .2, -.5]].forEach(([x, z, ry]) => { const l = new TH.Group(); l.position.set(OX + x, .82, -.3 + z); l.rotation.y = ry; g.add(l); l.add(mesh(new TH.CylinderGeometry(.09, .08, .11, 16), Mt(0xf2c23a, { metalness: .7, roughness: .2, emissive: 0x5a3a00 }), 0, 0, 0)); l.add(mesh(new TH.CircleGeometry(.075, 16), Mt(0x6a4a10), 0, .056, 0)); const hh = mesh(new TH.CylinderGeometry(.02, .02, .8, 6), Mt(0xe8cf98), 0, .02, .42); hh.rotation.x = 1.45; l.add(hh); });
+  return (t) => { rip.forEach(r => { const u = (t * .9 + r.userData.o) % 1; r.scale.setScalar(1 + u * 3.5); r.material.opacity = .6 * (1 - u); }); jet.scale.x = jet.scale.z = 1 + Math.sin(t * 20) * .12; }; };
 MINI.cucharon = { n: 'Agua, Mano, ¡Boca!', e: '🎐', d: 'En la fuente del templo te purificas en orden: 💧 agua, ✋ mano izquierda, ✋ mano derecha y 👄 boca. El cucharón pasea sobre los letreros: toca cuando esté sobre el que brilla. ¡Ojo! Los letreros cambian de lugar y el cucharón cambia de velocidad y de dirección. Si te equivocas, ¡splash! Gana quien complete más purificaciones en 30 segundos.', how: () => '👆 Toca cuando el cucharón esté sobre lo que brilla',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#2aa8ff', '#9be4ff', '#fff3c4'); st.setScene(sc); const n = S0.pl.length, D = 30;
     temizuBack(sc);
-    const two = F.grid2(st, n), W = 4.8, SP = [-.95, -.05, .85, 1.75], R0 = 1.75, XL = -1.2, XR = 2.1, OX = .4; // 4 lugares de letrero
+    const two = F.grid2(st, n), W = 4.8, SP = [-.95, -.05, .85, 1.75], R0 = 2.1, PY = 1.5, XL = -1.2, XR = 2.1, OX = .4; // 4 lugares de letrero
     // en vertical: dos filas y la de atrás va sobre una terraza de piedra para que nadie tape a nadie
     const at = (i) => two ? [((i % 2) - .5) * W, i < 2 ? 2.4 : 0, i < 2 ? -2.6 : 1.6] : [(i - (n - 1) / 2) * W, 0, 0];
     if (two) { const ter = mesh(new TH.BoxGeometry(W * 2 + 3, 2.4, 3.6), Mt(0x9a9488, { roughness: 1 }), 0, 1.2, -2.9); sc.add(ter); const top = mesh(new TH.BoxGeometry(W * 2 + 3.1, .1, 3.7), Mt(0x6fbf4a), 0, 2.42, -2.9); sc.add(top);
       for (let k = 0; k < 6; k++) sc.add(mesh(new TH.BoxGeometry(W * 2 + 3.05, .05, .03), Mt(0x837d72), 0, .2 + k * .4, -1.09)); }
     const P = [];
     for (let i = 0; i < n; i++) { const [x, y, z] = at(i), g = new TH.Group(); g.position.set(x, y, z); sc.add(g);
-      // chōzubachi: pila de granito con agua brillante y caño de bambú
-      const basin = mesh(new TH.BoxGeometry(3.3, .7, 1.1), Mt(0x7f8c94, { roughness: .9 }), OX, .35, -.25); g.add(basin);
-      const wat = mesh(new TH.BoxGeometry(3.1, .04, .9), new TH.MeshStandardMaterial({ color: 0x2fb7ff, emissive: 0x0a4a7a, transparent: true, opacity: .9, roughness: .05, metalness: .2 }), OX, .7, -.25); g.add(wat);
-      const rim = mesh(new TH.BoxGeometry(3.4, .08, .12), Mt(col(i)), OX, .72, .3); g.add(rim);
-      const pipe = mesh(new TH.CylinderGeometry(.07, .07, 1.3, 8), Mt(0x7cc84a), OX + 1.55, 1.05, -.7); pipe.rotation.z = 1.2; g.add(pipe); g.add(mesh(new TH.CylinderGeometry(.02, .02, .3, 6), new TH.MeshStandardMaterial({ color: 0xbfe8ff, transparent: true, opacity: .7 }), OX + .95, .88, -.7));
-      const st4 = STEPS5.map((s, k) => { const sp = stepSprite(k); sp.position.set(SP[k], 1.25, -.25); g.add(sp); return sp; });
-      const lad = new TH.Group(); lad.position.set(SP[0], R0, -.25); lad.scale.setScalar(1.4); g.add(lad); lad.add(mesh(new TH.CylinderGeometry(.17, .14, .22, 14), Mt(0xd9b77a), 0, 0, 0)); const hd = mesh(new TH.CylinderGeometry(.025, .025, .9, 6), Mt(0xc9a46a), .42, .12, 0); hd.rotation.z = -1.2; lad.add(hd);
+      const fx = temizuFont(g, OX, i);
+      const st4 = STEPS5.map((s, k) => { const sp = stepIcon(st, k); sp.position.set(SP[k], PY, -.1); g.add(sp); return sp; });
+      const lad = new TH.Group(); lad.position.set(SP[0], R0, -.25); lad.scale.setScalar(1.4); g.add(lad); lad.add(mesh(new TH.CylinderGeometry(.17, .14, .22, 18), Mt(0xf2c23a, { metalness: .4, roughness: .25, emissive: 0x6a4400 }), 0, 0, 0)); lad.add(mesh(new TH.CircleGeometry(.15, 18), Mt(0x9a7420), 0, .111, 0)); const hd = mesh(new TH.CylinderGeometry(.025, .025, .9, 6), Mt(0xe2c58a), .42, .12, 0); hd.rotation.z = -1.2; lad.add(hd);
       lad.add(mesh(new TH.SphereGeometry(.08, 8, 6), new TH.MeshBasicMaterial({ color: col(i) }), 0, .16, 0)); const arrow = mesh(new TH.ConeGeometry(.09, .2, 8), new TH.MeshBasicMaterial({ color: col(i) }), 0, -.26, 0); arrow.rotation.x = Math.PI; lad.add(arrow);
       const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(-1.85, 0, .3); mon.rotation.y = .35; g.add(mon); // al lado de la pila, de frente: no tapa nada
-      P.push({ g, st4, lad, mon, step: 0, slot: [0, 1, 2, 3], x: SP[0], dir: 1, spd: 1.5, wob: rnd(0, 6), flip: 1.2, stun: 0, dip: 0, pts: 0, cpu: cpu(S0, i), skill: rnd(.78, .92), cool: 0 }); }
+      P.push({ g, st4, lad, mon, fx, step: 0, slot: [0, 1, 2, 3], x: SP[0], dir: 1, spd: 1.5, wob: rnd(0, 6), flip: 1.2, stun: 0, dip: 0, pts: 0, cpu: cpu(S0, i), skill: rnd(.78, .92), cool: 0 }); }
     const cv = F.camFor(st, two ? 2 : n, W, 2.6); const CAM = G._cuchCam || (two ? [.15, 1.8, -1.0, 9.3, 7.6] : [.15, 2.3, -.6, 1.08, .55]); if (two) st.look(new TH.Vector3(CAM[0], CAM[1], CAM[2]), CAM[3], CAM[4]); else st.look(new TH.Vector3(CAM[0], CAM[1], CAM[2]), cv.d * CAM[3], cv.h * CAM[4]); st.camP.copy(st.camT);
     const tg = F.tags(st, P.map(p => p.mon), 'sm'); P.forEach((p, i) => tg.set(i, '✨ 0'));
     // revuelve los letreros (cuidando que el que sigue no quede justo bajo el cucharón)
@@ -147,8 +187,9 @@ MINI.cucharon = { n: 'Agua, Mano, ¡Boca!', e: '🎐', d: 'En la fuente del temp
           if (p.x > XR) { p.x = XR; p.dir = -1; } else if (p.x < XL) { p.x = XL; p.dir = 1; }
           p.flip -= dt; if (p.flip <= 0) { p.flip = rnd(.7, 2.2) / (1 + p.pts * .15); if (Math.random() < .55) { p.dir *= -1; } } }
         p.dip = Math.max(0, p.dip - dt * 5); p.lad.position.x = p.x; p.lad.position.y = R0 + Math.sin(t * 6 + p.wob) * .04 - p.dip * .25;
-        p.st4.forEach((s, k) => { const on = k === p.step, tx = SP[p.slot[k]]; s.position.x += (tx - s.position.x) * Math.min(1, dt * 9); s.position.y = 1.25 + (Math.abs(tx - s.position.x) > .05 ? Math.sin(Math.min(1, Math.abs(tx - s.position.x) / 1.8) * Math.PI) * .45 : 0);
-          const sz = on ? .92 + Math.sin(t * 9) * .07 : .62; s.scale.set(sz, sz * 1.17, 1); s.material.opacity = on ? 1 : .6; });
+        p.st4.forEach((s, k) => { const on = k === p.step, tx = SP[p.slot[k]]; s.position.x += (tx - s.position.x) * Math.min(1, dt * 9); s.position.y = PY + (Math.abs(tx - s.position.x) > .05 ? Math.sin(Math.min(1, Math.abs(tx - s.position.x) / 1.8) * Math.PI) * .45 : 0);
+          const sz = on ? 1.3 + Math.sin(t * 9) * .06 : 1, u = s.userData; s.scale.setScalar(sz); u.glow.visible = on; u.glow.material.opacity = .55 + Math.sin(t * 9) * .2; u.ring.material.emissiveIntensity = on ? .9 : .1; u.o.rotation.y = on ? Math.sin(t * 3) * .5 : 0; u.tl.material.opacity = on ? 1 : .55; });
+        p.fx(t);
         if (p.cpu && p.stun <= 0) { const sx = p.st4[p.step].position.x; if (Math.abs(p.x - sx) < .14 && Math.random() < dt * 12 * p.skill) tap(i); else if (Math.random() < dt * .25 * (1 - p.skill) * 6) tap(i); } });
       tg.place(); return t >= D; });
     st._fzGo = false; off(); ck.rm(); await C.banner('⏱ ¡Tiempo!', 1000);
