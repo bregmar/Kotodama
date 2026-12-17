@@ -620,7 +620,9 @@ const brushSnd = () => { K.noise && ac() && K.noise(0, .35, .12, 2500); };
 const stampSnd = () => { tone(90, 0, .3, 'sine', .4, 40); K.noise && ac() && K.noise(0, .12, .4, 700); };
 const shrineStop = async (i) => {
   const p = S.pl[i]; focus(i, 6, 9);
-  const SELLO = sello(); if (p.f < sello()) { if (human(i)) await banner(`⛩️ El monje te espera: te faltan <b>${sello() - p.f}</b> fichas para el sello`, 1500); return; }
+  const SELLO = sello(); if (p.f < sello()) { // Mario 2026-12-17: sin fichas suficientes, el monje responde con amabilidad y una reverencia
+    const mk = S.monk, pj = mk && mk.userData.pj; if (pj) act(pj, 'bow', 2.2); tone(523, 0, .25, 'sine', .05); tone(659, .18, .35, 'sine', .05);
+    if (human(i)) await banner(`🙏 <b>Uy, todavía no tienes suficientes fichas para el sello.</b><small>Te faltan ${sello() - p.f}. El monje te espera con gusto: ¡vuelve pronto!</small>`, 2300, 'gold'); else await sleep(600); return; }
   const yes = human(i) ? (await ask(`<div style="font-size:54px">⛩️</div><h3>${esc(G.FZ_BOARDS[S.bi].n)}</h3><p>¿Pides el sello del templo por <b>${sello()} fichas</b>, ${esc(p.name)}?</p>`, ['Ahora no', '¡Sí, por favor!'])) === 1 : true;
   if (!yes) return; addF(i, -SELLO); p.sx.lost -= SELLO; p.sx.shrine++; p.lan++; hud(); await sealCine(i);
 };
