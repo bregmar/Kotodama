@@ -834,3 +834,8 @@ body.pz-on .ar-ov{z-index:220}
 .fz-ot .fz-otn span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fz-ot .fz-otn em{font-style:normal;color:var(--c);margin-left:auto}.fz-ot .fz-otw.r .fz-otn em{margin-left:0;margin-right:auto}
 .fz-ot .fz-meter{height:26px;border-width:3px;background:linear-gradient(90deg,#ff6b6b,#ffd45a 34%,#3cc47c 41.5%,#3cc47c 58.5%,#ffd45a 66%,#ff6b6b)}
 .fz-ot .fz-meter b{top:-7px;height:34px;width:7px;background:var(--c);border:2px solid #222;box-sizing:border-box}
+/* dificultad de cada compu (Mario 2026-12-17) */
+.fz-cs-lv{border:0;border-radius:8px;font-weight:900;font-size:11px;padding:2px 6px;margin-top:1px;color:#fff;box-shadow:0 2px 0 #0004;cursor:pointer}
+.fz-cs-lv.l0{background:#3fbf6a}.fz-cs-lv.l1{background:#f0a020}.fz-cs-lv.l2{background:#e0345a}
+.fz-ctl .fz-lvt{display:block;font-size:11px;opacity:.85}
+.fz-skipcpu{margin-top:8px}

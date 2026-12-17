@@ -57,7 +57,7 @@ MINI.daruma = { n: 'Infla el Daruma', e: '🔴', d: 'Toca tu botón lo más ráp
       const pump = new TH.Group(); pump.position.set(.95, .5, 1.1); g.add(pump); pump.add(mesh(new TH.CylinderGeometry(.16, .2, 1.1, 12), M(0x3d4a5c, { metalness: .3 }), 0, .55, 0));
       const rod = new TH.Group(); rod.position.y = 1.1; pump.add(rod); rod.add(mesh(new TH.CylinderGeometry(.04, .04, .6, 8), M(0xbbbbbb, { metalness: .6 }), 0, .3, 0)); rod.add(mesh(new TH.BoxGeometry(.6, .1, .1), M(0x222222), 0, .6, 0));
       const mon = await C.makeMon(S0.pl[i].c, 1.25); mon.position.set(.95, 0, 1.75); mon.rotation.y = Math.PI; g.add(mon);
-      P.push({ g, dar, cloth, rod, mon, taps: 0, acc: 0, cpu: S0.pl[i].kind !== 'human', rate: rnd(6.3, 8.6) }); }
+      P.push({ g, dar, cloth, rod, mon, taps: 0, acc: 0, cpu: G.FZ_CPU(S0.pl[i]), rate: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'f', rnd(6.3, 8.6)) }); }
     if (grid2(st, n)) G.FZ_TERRACE(sc, G.FZ_TERRACE.back(P.map(p => p.g)), { yb: 2.2 }); const cv = camFor(st, n, W, 3.2); const view0 = () => grid2(st, n) ? st.look(new TH.Vector3(0, 2.3, .2), cv.d, cv.h + 2.6) : st.look(new TH.Vector3(0, 1, 0), cv.d, cv.h); view0(); st.camP.copy(st.camT);
     const tap = (i) => { const p = P[i]; if (p.lock) return; p.taps++; p.rod.position.y = .75; p.mon.userData.hitK = .5; p.mon.userData.lean = .25; p.cloth.scale.y = .35 + Math.min(.4, p.taps * .006); if (Math.random() < .4) C.tone(220 + rnd(0, 60), 0, .08, 'triangle', .03, 140); };
     const off = C.pads(S0.pl, 'tap', tap); await C.countdown(); const D = 8, ck = clock(D);
@@ -85,7 +85,7 @@ MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol sal
       for (let k = 0; k < 14; k++) { const c = C.emojiSprite(['☁️', '🐦', '🍃'][k % 3], rnd(1.5, 3)); c.position.set(rnd(-8, 8), rnd(4, LV * H), rnd(-10, -4)); g.add(c); }
       const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(0, 0, .7); g.add(mon);
       const cam = new TH.PerspectiveCamera(50, 1, .1, 300); vps.push(cam);
-      P.push({ g, br, mon, cam, lv: 0, side: 0, busy: 0, stun: 0, y: 0, t: 0, cpu: S0.pl[i].kind !== 'human', rate: rnd(2.8, 4), acc: 0, best: 0, bestT: 0 }); }
+      P.push({ g, br, mon, cam, lv: 0, side: 0, busy: 0, stun: 0, y: 0, t: 0, cpu: G.FZ_CPU(S0.pl[i]), rate: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'f', rnd(2.8, 4)), acc: 0, best: 0, bestT: 0 }); }
     const size = new TH.Vector2(); const cols = n <= 2 ? 1 : 2, rows = n <= 1 ? 1 : 2;
     // cada humano ve su parte de la pantalla en su lado del iPad (como sus botones, fiesta-edges.js); la de arriba se ve girada hacia él
     const CELLS = n <= 2 ? [[1, 0], [0, 0]] : [[1, 0], [0, 1], [1, 1], [0, 0]], cell = [], used = []; S0.pl.forEach((q, i) => { if (q.kind === 'human') { const k = used.length; cell[i] = CELLS[k]; used.push(k); } });
@@ -100,7 +100,7 @@ MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol sal
     const off = pads2(S0.pl, (i, s) => hop(i, P[i].flip ? 1 - s : s)); /* arriba la vista va girada */ await C.countdown(); const ck = clock(D);
     await runLoop(st, (t, dt) => { ck.set(t);
       P.forEach((p, i) => { p.t = t; p.busy -= dt; if (p.stun > 0) { p.stun -= dt; p.mon.rotation.y += dt * 14; } else p.mon.rotation.y += ((p.side ? -.5 : .5) - p.mon.rotation.y) * Math.min(1, dt * 10);
-        if (p.cpu && p.stun <= 0) { p.acc += dt * p.rate; if (p.acc > 1) { p.acc = 0; const s = Math.random() < .86 ? safe[p.lv + 1] : 1 - safe[p.lv + 1]; hop(i, s); } }
+        if (p.cpu && p.stun <= 0) { p.acc += dt * p.rate; if (p.acc > 1) { p.acc = 0; const s = Math.random() < G.FZ_P(p.cpu, .86) ? safe[p.lv + 1] : 1 - safe[p.lv + 1]; hop(i, s); } }
         const ty = p.lv * H + .1, tx = p.lv ? (p.side ? 1.15 : -1.15) : 0; p.y += (ty - p.y) * Math.min(1, dt * 16); p.mon.position.set(p.mon.position.x + (tx - p.mon.position.x) * Math.min(1, dt * 16), p.y + Math.max(0, Math.sin(Math.min(1, (.13 - p.busy) / .13) * Math.PI)) * .3 * (p.busy > 0 ? 1 : 0), .35);
         p.br.forEach(row => row.forEach(b => { if (b.userData.fall) { b.userData.fall += dt; b.position.y -= dt * 9 * b.userData.fall; b.rotation.z += dt * 3; if (b.position.y < -5) { b.visible = false; b.userData.fall = 0; } } }));
         p.cam.position.set(p.g.position.x + (p.side ? .6 : -.6), p.y + 2.4, 8.5); p.cam.lookAt(p.g.position.x, p.y + 2.3, 0); if (p.flip) p.cam.rotateZ(Math.PI); tg.set(i, `${p.stun > 0 ? '💫 ' : ''}<b>${p.lv}</b>`); });
@@ -132,7 +132,7 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '🍵', d: 'Cuatro pasos: calienta
       const gauge = new TH.Group(); gauge.position.set(-1.45, 0, -.4); g.add(gauge); gauge.add(mesh(new TH.BoxGeometry(.22, 1.6, .1), M(0xffffff), 0, .9, 0)); const gz = mesh(new TH.BoxGeometry(.26, .26, .12), M(0x3cc47c, { emissive: 0x1a6a3a }), 0, .1 + 1.5 * .8, 0); gauge.add(gz);
       const fill = mesh(new TH.BoxGeometry(.16, 1, .12), M(0xff4d4d, { emissive: 0x7a1010 }), 0, .1, .01); fill.scale.y = .01; fill.position.y = .1; gauge.add(fill); gauge.visible = false;
       const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(0, 0, 1.6); mon.rotation.y = Math.PI; g.add(mon);
-      P.push({ g, flame, kettle, steam, bowl, tea, foam, whisk, spoon, heap, gauge, fill, mon, sc: [0, 0, 0, 0], cpu: S0.pl[i].kind !== 'human', heat: 0, water: 0, stop: false, scoops: 0, tries: 0, strokes: 0, last: -1, acc: 0 }); }
+      P.push({ g, flame, kettle, steam, bowl, tea, foam, whisk, spoon, heap, gauge, fill, mon, sc: [0, 0, 0, 0], cpu: G.FZ_CPU(S0.pl[i]), heat: 0, water: 0, stop: false, scoops: 0, tries: 0, strokes: 0, last: -1, acc: 0 }); }
     const judge = G.FZ_MONK(); judge.position.set(0, 0, grid2(st, n) ? -4.6 : -2.6); sc.add(judge);
     if (grid2(st, n)) G.FZ_TERRACE(sc, G.FZ_TERRACE.back(P.map(p => p.g)), { yb: 2 }); const cvm = camFor(st, n, W, 2.6); const view = () => grid2(st, n) ? st.look(new TH.Vector3(0, 1.8, .4), cvm.d, cvm.h + 2.8) : st.look(new TH.Vector3(0, .6, .3), cvm.d, cvm.h + .6); view(); st.camP.copy(st.camT);
     let phase = 0; const tg = tags(st, P.map(p => p.bowl), 'sm'); P.forEach(p => p.bowl.userData.tagY = 1.6);
@@ -154,7 +154,7 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '🍵', d: 'Cuatro pasos: calienta
     // 3. dos cucharadas
     P.forEach(p => { p.spoon.visible = true; p.heap.visible = true; }); await C.banner('🥄 <b>3. Dos cucharadas de matcha</b><small>Toca cuando la cuchara esté sobre la taza. ¡Solo tienes 2 intentos!</small>', 2200); await C.countdown(); phase = 3; const sp = P.map(() => rnd(2.2, 3.2)), ph = P.map(() => rnd(0, 6));
     await runLoop(st, (t, dt) => { P.forEach((p, i) => { p.cool = Math.max(0, (p.cool || 0) - dt); p.spoon.position.x = .55 + Math.sin(t * sp[i] + ph[i]) * 1.1; p.heap.visible = p.cool <= 0 && p.tries < 2;
-        if (p.cpu && p.tries < 2 && !p.cool && Math.abs(p.spoon.position.x - .55) < (Math.random() < .03 ? 1 : .18)) input(i); p.tea.material.color.lerp(new TH.Color(p.scoops ? 0x7fc24a : 0xbfe3f5), dt * 3); tg.set(i, '🥄'.repeat(p.scoops) + '·'.repeat(2 - p.tries)); }); tg.place(); return P.every(p => p.tries >= 2) || t > 9; });
+        if (p.cpu && p.tries < 2 && !p.cool && Math.abs(p.spoon.position.x - .55) < (Math.random() < G.FZ_P(p.cpu, .03) ? 1 : .18)) input(i); p.tea.material.color.lerp(new TH.Color(p.scoops ? 0x7fc24a : 0xbfe3f5), dt * 3); tg.set(i, '🥄'.repeat(p.scoops) + '·'.repeat(2 - p.tries)); }); tg.place(); return P.every(p => p.tries >= 2) || t > 9; });
     phase = 0; P.forEach(p => { p.spoon.visible = false; }); await sleep(600);
     // 4. batir
     offT(); offL = pads2(S0.pl, (i, s) => input(i, s), ['◀', '▶']); P.forEach(p => p.whisk.visible = true);
@@ -211,7 +211,7 @@ MINI.buda = { n: 'Los Ojos del Gran Buda', e: '🦊', d: 'Este es el Gran Buda (
         const hd = new TH.Mesh(new TH.SphereGeometry(.17, 10, 8), gold); hd.position.set(0, .62, .14); kb.add(hd); const ar = new TH.Mesh(new TH.TorusGeometry(.38, .04, 6, 20), gold); ar.position.set(0, .5, .05); kb.add(ar); }
       const pil = M(0x8a2a1a, { roughness: .8 }); [-1, 1].forEach(x => { const c = new TH.Mesh(new TH.CylinderGeometry(.8, .85, 20, 20), pil); c.scale.set(1.3, 1.3, 1.3); c.position.set(x * 13, 13, hz + 1); c.castShadow = true; bud.add(c); }); }
     const foxes = [-1, 1].map(x => { const f = G.FZ_PARTS.fox(2.2); f.position.set(x * 7.5, 0, -GOAL + 2); f.rotation.y = x * .4; sc.add(f); const eg = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0x55c8ff, transparent: true, opacity: 0, depthWrite: false, blending: TH.AdditiveBlending })); eg.scale.setScalar(2.2); eg.position.set(0, 3, .4); f.add(eg); return { f, eg }; });
-    const P = []; for (let i = 0; i < n; i++) { const mon = await C.makeMon(S0.pl[i].c, 1.3); mon.position.set(laneX(i, n, W), 0, 2); mon.rotation.y = Math.PI; sc.add(mon); P.push({ mon, z: 2, v: 0, out: false, done: null, cpu: S0.pl[i].kind !== 'human', acc: 0, react: rnd(.15, .45), greed: rnd(0, .25), ph: 0 }); }
+    const P = []; for (let i = 0; i < n; i++) { const mon = await C.makeMon(S0.pl[i].c, 1.3); mon.position.set(laneX(i, n, W), 0, 2); mon.rotation.y = Math.PI; sc.add(mon); P.push({ mon, z: 2, v: 0, out: false, done: null, cpu: G.FZ_CPU(S0.pl[i]), acc: 0, react: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'b', rnd(.15, .45)), greed: rnd(0, .25), ph: 0 }); }
     const camAt = () => { const zs = P.filter(p => p.done == null).map(p => p.z); const L = zs.length ? zs : P.map(p => p.z), lo = Math.min(...L), hi = Math.max(...L); camSpread = hi - lo; const mid = (lo + hi) / 2, pr = Math.min(1, Math.max(0, (2 - mid) / GOAL)); return new TH.Vector3(0, 3.2 + 3.4 * pr, Math.max(-GOAL + 2, mid - 2)); }; let camSpread = 0; st.look(new TH.Vector3(0, 3, -12), 14, 6);
     const tap = (i) => { const p = P[i]; if (p.out || p.stone > 0 || p.done != null) return; p.v = Math.min(8.5, p.v + 1.05); };
     // ciclo del Buda: cerrado → aviso (campana) → abierto

@@ -7,7 +7,7 @@ const X = () => G.FZK, Z = () => G.FZM, T = () => window.THREE;
 const rnd = (a, b) => a + Math.random() * (b - a), ri = (n) => Math.floor(Math.random() * n), sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const Mt = (c, o) => Z().M(c, o), mesh = (...a) => Z().mesh(...a);
 const act = (o, n, s) => o && o.userData && o.userData.act && o.userData.act(n, s);
-const cpu = (S0, i) => S0.pl[i].kind !== 'human';
+const cpu = (S0, i) => G.FZ_CPU(S0.pl[i]);
 const ov = () => document.getElementById('fzov');
 // color del jugador en el tablero (el mismo de su ficha)
 const colOf = (S0, i) => { const all = (Object.getPrototypeOf(S0) || {}).pl || S0.pl, k = all.indexOf(S0.pl[i]); return X().COLS[k >= 0 ? k : i]; };
@@ -122,7 +122,7 @@ DUEL.mame = { n: '¡Fuera, Oni!', e: '👹', d: 'Es Setsubun: los oni se asoman 
       P.forEach((p, i) => { p.stun -= dt; p.cool -= dt; p.mon.userData.lean = (p.mon.userData.lean || 0) * Math.pow(.02, dt);
         p.wins.forEach((W, w) => { if (W.kind) { W.life -= dt; const tgt = W.life > 0 && W.kind !== 'hit' && W.kind !== 'sad' ? 1 : 0; W.open += (tgt - W.open) * Math.min(1, dt * 12); if (W.life < -.4 || ((W.kind === 'hit' || W.kind === 'sad') && W.open < .05)) { W.kind = null; W.face.visible = false; W.open = 0; } }
           W.sh.position.x = -.27 - W.open * .42; W.sh2.position.x = .27 + W.open * .42; W.face.scale.setScalar(.9 * Math.max(.01, W.open));
-          if (p.cpu && W.kind && W.open > .6 && !W.seen) { W.seen = 1; const ok = W.kind === 'oni' ? Math.random() < .78 : Math.random() < .1; if (ok) setTimeout(() => hit(i, w), rnd(260, 520)); } if (!W.kind) W.seen = 0; }); });
+          if (p.cpu && W.kind && W.open > .6 && !W.seen) { W.seen = 1; const ok = W.kind === 'oni' ? Math.random() < G.FZ_P(p.cpu, .78) : Math.random() < .1; if (ok) setTimeout(() => hit(i, w), G.FZ_T(p.cpu, rnd(260, 520))); } if (!W.kind) W.seen = 0; }); });
       return t >= 20; });
     run = false; ck.rm(); off(); if (P[0].pts === P[1].pts) P[ri(2)].pts += .5; const w = P[0].pts > P[1].pts ? 0 : 1; await winFx(st, P, w); tags.rm(); return end(P); } };
 
@@ -169,7 +169,7 @@ DUEL.tronco = { n: 'El Tronco del Estanque', e: '🪵', d: 'Cada quien camina so
       let lh = null, rh = null; mon.traverse(o => { if (o.isBone) { if (!lh && /LeftHand$/i.test(o.name)) lh = o; if (!rh && /RightHand$/i.test(o.name)) rh = o; } });
       const pole = new TH.Group(), pm = Mt(0xd9b77a, { roughness: .6 }); pole.add(mesh(new TH.CylinderGeometry(.035, .035, 2.8, 8), pm)); for (const sy of [-1.4, 1.4]) pole.add(mesh(new TH.SphereGeometry(.07, 10, 8), Mt(parseInt(colOf(S0, i).slice(1), 16)), 0, sy, 0));
       if (lh && rh) sc.add(pole); else { pole.rotation.z = Math.PI / 2; pole.position.y = .8; piv.add(pole); }
-      P.push({ piv, mon, pole, lh, rh, dir: new TH.Vector3(1, 0, 0), a: 0, v: 0, pts: 0, wob: 0, out: false, cpu: cpu(S0, i), skill: rnd(.76, .9), cd: 0 }); }
+      P.push({ piv, mon, pole, lh, rh, dir: new TH.Vector3(1, 0, 0), a: 0, v: 0, pts: 0, wob: 0, out: false, cpu: cpu(S0, i), skill: G.FZ_K(cpu(S0, i), 'g', rnd(.76, .9)), cd: 0 }); }
     // ráfagas iguales para los dos: aviso 0.8 s antes
     const gusts = []; let tt = 1.6; while (tt < 25) { const dir = rand() < .5 ? -1 : 1, str = .9 + rand() * .9 + tt * .03, len = .6 + rand() * .8; gusts.push({ t: tt, dir, str, len }); tt += len + 1 + rand() * 1.4; }
     const wind = el('fzv-wind', ''); P.forEach(p => { if (!p.mon.userData.tagY) p.mon.userData.tagY = 1.75; }); const tags = F.tags(st, P.map(p => p.mon), 'sm');
@@ -268,7 +268,7 @@ DUEL.sushi = { n: 'Kaiten Sushi', e: '🍣', d: 'Arma tu <b>tabla de sushi en or
     await F.runLoop(st, (t, dt) => { ck.set(t); tb = Math.max(0, tb - dt * 2.5); troot.position.y = 1.2 + Math.sin(tb * Math.PI) * .4; spawnT -= dt;
       if (spawnT <= 0) { P.forEach((p, i) => { const need = p.board ? p.board.o[p.got] : 0, v = p.rnd() < .38 ? need : Math.floor(p.rnd() * NETA.length); const g = mkPlate(v); g.position.set(p.x, .95, ZR - LEN + 3); sc.add(g); p.plates.push(g); }); spawnT = .6 + (Math.floor(t * 3) % 3) * .1; }
       P.forEach((p, i) => { p.stun -= dt; p.cool -= dt; p.ring.material.color.set(p.stun > 0 ? (Math.sin(t * 20) > 0 ? 0xe0262e : 0x888888) : colOf(S0, i)); for (let k = p.plates.length - 1; k >= 0; k--) { const o = p.plates[k]; if (o.userData.taken) continue; o.position.z += SPD * dt; if (o.position.z > 3.2) { sc.remove(o); p.plates.splice(k, 1); } }
-        if (p.cpu && p.stun <= 0 && p.board) { const pl = p.plates.find(o => !o.userData.taken && Math.abs(o.position.z - ZR) < .25); if (pl && pl !== p.seen) { p.seen = pl; const ok = pl.userData.v === p.board.o[p.got]; if (ok ? Math.random() < .72 : Math.random() < .07) setTimeout(() => grab(i), rnd(60, 160)); } }
+        if (p.cpu && p.stun <= 0 && p.board) { const pl = p.plates.find(o => !o.userData.taken && Math.abs(o.position.z - ZR) < .25); if (pl && pl !== p.seen) { p.seen = pl; const ok = pl.userData.v === p.board.o[p.got]; if (ok ? Math.random() < G.FZ_P(p.cpu, .72) : Math.random() < G.FZ_P(p.cpu, .07)) setTimeout(() => grab(i), G.FZ_T(p.cpu, rnd(60, 160))); } }
         if (p.stun <= 0 && p.stun > -dt * 1.5 && p.board) { tags.set(i, `🍱 ${p.done}`); } });
       tags.place(); return t > TL; });
     run = false; ck.rm(); off(); await sleep(800); ords.forEach(o => o.remove());
@@ -297,7 +297,7 @@ DUEL.koma = { n: 'Trompos de Festival', e: '🌀', d: 'Primero lanza tu trompo: 
     P.forEach((p, i) => { p.vx = (i ? -1 : 1) * .8; p.vz = rnd(-.4, .4); });
     let loser = -1; await F.runLoop(st, (t, dt) => { ck.set(t);
       P.forEach((p, i) => { if (p.out) return; const q = P[1 - i];
-        if (p.cpu) { p.cd = (p.cd || 0) - dt; if (p.cd <= 0) { p.cd = rnd(.25, .5); const dx = q.x - p.x, r = Math.hypot(p.x, p.z); p.inp = r > R * .72 ? -Math.sign(p.x) : (Math.random() < .8 ? Math.sign(dx) : 0); } }
+        if (p.cpu) { p.cd = (p.cd || 0) - dt; if (p.cd <= 0) { p.cd = rnd(.25, .5); const dx = q.x - p.x, r = Math.hypot(p.x, p.z); p.inp = r > R * .72 ? -Math.sign(p.x) : (Math.random() < G.FZ_P(p.cpu, .8) ? Math.sign(dx) : 0); } }
         // control: ◀ ▶ mueve en el eje de la pantalla; un poco de atracción al centro (plato cóncavo)
         p.vx += p.inp * 3 * dt - p.x * .8 * dt; p.vz += -p.z * 1.1 * dt + Math.sin(t * 2.2 + i * 2) * .5 * dt; p.vx *= Math.pow(.6, dt); p.vz *= Math.pow(.6, dt);
         p.x += p.vx * dt; p.z += p.vz * dt; p.spin -= dt * (.022 + Math.hypot(p.vx, p.vz) * .004); });
@@ -369,11 +369,11 @@ DUEL.hata = { n: '¡Arriba la Roja!', e: '🚩', d: 'Juego clásico japonés de 
       const s = ri(2); fake = rounds > 2 && Math.random() < .25;
       if (fake) { // amago: la bandera sube apenas, tiembla y baja
         act(tan, 'wave', .8); await to(TF[s], .34, 200); C.tone(500, 0, .08, 'sine', .05); await sleep(260); await to(TF[s], 0, 260);
-        P.forEach((p, i) => { if (p.cpu && Math.random() < .12) press(i, s); }); await sleep(800); act(tan, 'cheer', 1); say('😜 ¡Era broma!', 'fk'); fake = false; await sleep(700); continue; }
+        P.forEach((p, i) => { if (p.cpu && Math.random() < G.FZ_P(p.cpu, .12)) press(i, s); }); await sleep(800); act(tan, 'cheer', 1); say('😜 ¡Era broma!', 'fk'); fake = false; await sleep(700); continue; }
       want = s; open = true; to(TF[s], 1, 170); act(tan, 'jump', .6); say(s ? '⬜ ¡<b class="w">BLANCA</b> arriba!' : '🟥 ¡<b class="r">ROJA</b> arriba!', s ? 'wt' : 'rd');
       st.burst(new TH.Vector3(TU[s][0] * 1.3, 2.35 + 1.4, -2.2), s ? ['#fff', '#cfe8ff'] : ['#ff4d6d', '#ffd45a'], 14, { spd: 3 });
       if (K.speak) try { K.speak(SAY[s], 'ja'); } catch (e) { } C.tone(s ? 880 : 660, 0, .1, 'square', .05);
-      P.forEach((p, i) => { if (p.cpu) setTimeout(() => press(i, Math.random() < .88 ? s : 1 - s), rnd(420, 760)); });
+      P.forEach((p, i) => { if (p.cpu) setTimeout(() => press(i, Math.random() < G.FZ_P(p.cpu, .88) ? s : 1 - s), G.FZ_T(p.cpu, rnd(420, 760))); });
       await F.runLoop(st, (t) => !open || t > 2.2 || P.every(p => p.lock)); open = false; await sleep(750); to(TF[s], 0, 300);
       if (first >= 0) { P[first].pts++; C.sfx.coin(P[first].pts); act(P[first].mon, 'jump', .9); st.burst(P[first].mon.position.clone().setY(2), ['#ffd45a', '#fff', colOf(S0, first)], 16, { spd: 3 }); tags.set(first, '⭐ ' + P[first].pts); tags.set(1 - first, '⭐ ' + P[1 - first].pts); tags.place(); }
       await sleep(600); P.forEach((p, i) => tags.set(i, '⭐ ' + p.pts)); tags.place(); } }

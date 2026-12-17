@@ -7,7 +7,7 @@ const rnd = (a, b) => a + Math.random() * (b - a), ri = (n) => Math.floor(Math.r
 const Mt = (c, o) => Z().M(c, o), mesh = (...a) => Z().mesh(...a);
 const col = (i) => parseInt(X().COLS[i].slice(1), 16);
 const act = (o, n, s) => o && o.userData && o.userData.act && o.userData.act(n, s);
-const cpu = (S0, i) => S0.pl[i].kind !== 'human';
+const cpu = (S0, i) => G.FZ_CPU(S0.pl[i]);
 const end = (F, P) => F.rankBy(P.length, i => P[i].pts);
 // escena para dos: frente a frente
 const duelScene = async (S0, sky, ground, d = 2.3) => { const C = X(), F = Z(), st = S0.st, sc = st.newScene(...sky); st.setScene(sc); F.floor(sc, ground, 80); backdrop(sc);
@@ -40,8 +40,8 @@ DUEL.kendo = { noFace: true, n: 'Duelo de Kendo', e: '🎋', d: 'Frente a frente
     const tap = (i) => { const p = P[i]; if (p.done) return; p.done = true; if (state === 'wait') { p.foul = true; C.sfx.lose(); tg.set(i, '❌ ¡Antes de tiempo!'); tg.place(); } else if (state === 'go') { p.t = performance.now() - t0; } };
     const off = C.pads(S0.pl, 'tap', tap); await C.countdown();
     while (P[0].pts < 2 && P[1].pts < 2) { P.forEach((p, i) => { p.done = false; p.foul = false; p.t = null; tg.set(i, '⭐'.repeat(p.pts) || '·'); }); tg.place(); state = 'wait'; await sleep(rnd(1300, 3600));
-      if (Math.random() < .4) { C.tone(330, 0, .12, 'sine', .1); C.banner('🐦 …', 500); P.forEach((p, i) => { if (p.cpu && Math.random() < .08) tap(i); }); await sleep(rnd(700, 1500)); }
-      if (!P.some(p => p.foul)) { state = 'go'; t0 = performance.now(); Z().drum(300); C.banner('<b class="big">¡MEN!</b>', 600, 'cd'); P.forEach((p, i) => { if (p.cpu && !p.done) setTimeout(() => tap(i), rnd(300, 560)); }); await sleep(1100); }
+      if (Math.random() < .4) { C.tone(330, 0, .12, 'sine', .1); C.banner('🐦 …', 500); P.forEach((p, i) => { if (p.cpu && Math.random() < G.FZ_P(p.cpu, .08)) tap(i); }); await sleep(rnd(700, 1500)); }
+      if (!P.some(p => p.foul)) { state = 'go'; t0 = performance.now(); Z().drum(300); C.banner('<b class="big">¡MEN!</b>', 600, 'cd'); P.forEach((p, i) => { if (p.cpu && !p.done) setTimeout(() => tap(i), G.FZ_T(p.cpu, rnd(300, 560))); }); await sleep(1100); }
       state = 'show'; let w = -1; const f = P.findIndex(p => p.foul); if (f >= 0) w = 1 - f; else { const ok = [0, 1].filter(i => P[i].t != null).sort((a, b) => P[a].t - P[b].t); if (ok.length) w = ok[0]; }
       if (w >= 0) { const p = P[w], q = P[1 - w], x0 = p.mon.position.x, dir = w ? -1 : 1; P[w].pts++;
         // el que pega: alza la espada (furikaburi) y da un paso largo (fumikomi) hasta quedar a distancia de golpe, sin chocar con el rival
@@ -106,7 +106,7 @@ DUEL.karuta = { n: 'Karuta', e: '🎴', d: 'Tanuki lee una palabra en japonés. 
     while (P[0].pts < 4 && P[1].pts < 4) { const W = KARUTA[ri(KARUTA.length)]; ans = W[0]; const opts = [W, ...KARUTA.filter(x => x !== W).sort(() => Math.random() - .5).slice(0, 3)];
       els.forEach(([i, el]) => { el.innerHTML = opts.slice().sort(() => Math.random() - .5).map(o => `<button data-e="${o[0]}">${o[0]}</button>`).join(''); el.querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', ev => { ev.preventDefault(); pick(i, b.dataset.e); })); }); dispatchEvent(new Event('resize'));
       lock = [false, false]; won = -1; tg.set(0, '🎴 ' + P[0].pts); tg.set(1, '🎴 ' + P[1].pts); tg.place(); await C.banner(`<b class="big">${W[1]}</b><small>(${W[2]})</small>`, 1400, 'cd'); if (K.speak) try { K.speak(W[1], 'ja'); } catch (e) { }
-      open = true; P.forEach((p, i) => { if (p.cpu) setTimeout(() => pick(i, Math.random() < .82 ? ans : opts[1 + ri(3)][0]), rnd(1300, 2600)); });
+      open = true; P.forEach((p, i) => { if (p.cpu) setTimeout(() => pick(i, Math.random() < G.FZ_P(p.cpu, .82) ? ans : opts[1 + ri(3)][0]), G.FZ_T(p.cpu, rnd(1300, 2600))); });
       await F.runLoop(st, (t) => !open || t > 6 || (lock[0] && lock[1]));
       open = false; if (won >= 0) { P[won].pts++; C.sfx.coin(2); act(P[won].mon, 'jump', 1); const c = cards[ri(cards.length)]; st.burst(c.position.clone(), ['#ffd45a', '#fff'], 12, { spd: 3 }); } else await C.banner('Nadie la encontró', 600); await sleep(700); }
     box.remove(); tg.rm(); return end(F, P); } };
@@ -123,7 +123,7 @@ DUEL.otoshi = { n: 'Daruma Otoshi', e: '🔨', d: 'Saca las piezas de colores de
       else { p.miss++; C.tone(160, 0, .15, 'sine', .1); await st.tween(400, k => { p.g.rotation.z = Math.sin(k * Math.PI * 4) * .08 * (1 - k); }); if (p.miss >= 2) { p.miss = 0; if (p.left < 5) { p.left++; const b = mesh(new TH.CylinderGeometry(.4, .4, .28, 18), Mt(CL[5 - p.left])); p.g.add(b); p.blocks[5 - p.left] = b; p.blocks.slice(5 - p.left).forEach((o, k) => o.position.y = .14 + k * .29); p.d.position.y = p.left * .29 + .05; } tg.set(i, '😵'); act(p.mon, 'fall', 1); } }
       tg.place(); p.busy = false; };
     const off = C.pads(S0.pl, 'tap', tap); await C.countdown();
-    await F.runLoop(st, (t, dt) => { P.forEach((p, i) => { p.ph += dt * (3 + (5 - p.left) * .5); needles[i].style.left = (val(p) * 100) + '%'; if (p.cpu && !p.busy && Math.random() < dt * 4 && (ok(p) || Math.random() < .12)) tap(i); }); const w = P.findIndex(p => p.left <= 0); if (w >= 0) { P[w].pts = 1; return true; } return t > 40; });
+    await F.runLoop(st, (t, dt) => { P.forEach((p, i) => { p.ph += dt * (3 + (5 - p.left) * .5); needles[i].style.left = (val(p) * 100) + '%'; if (p.cpu && !p.busy && Math.random() < dt * 4 && (ok(p) || Math.random() < G.FZ_P(p.cpu, .12))) tap(i); }); const w = P.findIndex(p => p.left <= 0); if (w >= 0) { P[w].pts = 1; return true; } return t > 40; });
     done = true; off(); box.remove(); if (!P.some(p => p.pts)) { P[0].pts = 5 - P[0].left; P[1].pts = 5 - P[1].left; } const w = P[0].pts >= P[1].pts ? 0 : 1; act(P[w].mon, 'cheer', 2); await sleep(1200); tg.rm(); return end(F, P); } };
 
 // ===================== SOLO: escena para uno =====================
@@ -199,7 +199,7 @@ MINI.nubes = { n: 'Nubes de Raijin', e: '☁️', d: 'Cada quien vuela en su nub
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#6fb6ff', '#bfe3ff', '#fff4e0'); st.setScene(sc); const n = S0.pl.length, LW = 3.4;
     for (let k = 0; k < 30; k++) { const c = mesh(new TH.SphereGeometry(rnd(1, 2.4), 12, 10), Mt(0xffffff, { roughness: 1 })); c.scale.y = .45; c.position.set(rnd(-20, 20), rnd(-6, -3), rnd(-60, 5)); sc.add(c); }
     const P = []; for (let i = 0; i < n; i++) { const g = new TH.Group(); const cx = F.laneX(i, n, LW); g.position.set(cx, 0, 2); sc.add(g); const cl = new TH.Group(); for (let k = 0; k < 5; k++) { const b = mesh(new TH.SphereGeometry(.45 + Math.random() * .2, 12, 10), Mt(0xffffff)); b.position.set((k - 2) * .35, 0, (k % 2) * .25); cl.add(b); } g.add(cl);
-      const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.y = .35; mon.rotation.y = Math.PI; g.add(mon); P.push({ g, cl, mon, cx, lane: 1, x: 0, pts: 0, stun: 0, cpu: S0.pl[i].kind !== 'human' }); }
+      const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.y = .35; mon.rotation.y = Math.PI; g.add(mon); P.push({ g, cl, mon, cx, lane: 1, x: 0, pts: 0, stun: 0, cpu: G.FZ_CPU(S0.pl[i]) }); }
     const objs = []; const spawn = (z) => P.forEach((p, i) => { const bad = Math.random() < .3, lane = ri(3); const o = bad ? mesh(new TH.SphereGeometry(.5, 10, 8), Mt(0x45405a, { roughness: 1 })) : C.emojiSprite('⚡', .7); o.position.set(p.cx + (lane - 1) * 1, .8, z); sc.add(o); objs.push({ o, i, lane, bad, on: true }); });
     for (let z = -6; z > -60; z -= 4) spawn(z);
     G.FZ_FIT(st, new TH.Vector3(0, .5, -2), 6 + n * 1.6, 4.5, (n - 1) / 2 * LW + 1.2, 2); st.camP.copy(st.camT); const tg = F.tags(st, P.map(p => p.mon), 'sm');

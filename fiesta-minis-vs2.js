@@ -63,7 +63,7 @@ DUEL.kaze = { n: 'Molinetes al Viento', e: '🎐', d: 'En las fiestas de verano 
     P.forEach((p, i) => show(i)); H.vlook(st, new TH.Vector3(0, .9, 0), 6.8, 2.4); st.camP.copy(st.camT); tags.place(); await C.countdown(); run = true;
     await F.runLoop(st, (t, dt) => { P.forEach((p, i) => { p.stun -= dt; p.mon.userData.lean = (p.mon.userData.lean || 0) * Math.pow(.02, dt); p.spin *= Math.pow(.5, dt);
         p.wh.forEach((w, k) => { w.userData.hub.rotation.z -= dt * (w.userData.done ? 14 : k === p.k ? p.spin : 0); if (!w.userData.done) w.scale.setScalar(k === p.k ? .36 + .06 * (1 + Math.sin(t * 5)) / 2 + .04 : .36); });
-        if (p.cpu && p.k < 5 && p.stun <= 0) { p.cd = (p.cd == null ? rnd(.5, .9) : p.cd) - dt; if (p.cd <= 0) { p.cd = rnd(.42, .85); const w = seqs[p.k][p.s]; stroke(i, Math.random() < .08 ? (w + 1) % 4 : w); } } });
+        if (p.cpu && p.k < 5 && p.stun <= 0) { p.cd = (p.cd == null ? rnd(.5, .9) : p.cd) - dt; if (p.cd <= 0) { p.cd = rnd(.42, .85); const w = seqs[p.k][p.s]; stroke(i, Math.random() < G.FZ_P(p.cpu, .08) ? (w + 1) % 4 : w); } } });
       return win >= 0 || t > 75; });
     run = false; removeEventListener('keydown', kd); zbox.remove(); boxes.forEach(b => b.remove()); if (win < 0) win = P[0].k === P[1].k ? (P[0].s >= P[1].s ? 0 : 1) : P[0].k > P[1].k ? 0 : 1; P[win].pts = 1;
     C.banner(`🎐 ¡Los 5 molinetes de ${C.esc(S0.pl[win].name)} giran!`, 1200); await H.winFx(st, P, win); tags.rm(); return H.end(P); } };
@@ -157,7 +157,7 @@ DUEL.maneki = { n: '¡El Gato Distinto!', e: '🐱', d: 'En la tienda de la suer
       odd = [ri(9), ri(9)]; won = -1; P.forEach(p => p.stun = 0);
       hs.forEach((i, k) => { const g = grids[k]; g.innerHTML = [...Array(9)].map((_, j) => `<button data-j="${j}">${j === odd[i] ? dif : base}</button>`).join(''); g.querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', ev => { ev.preventDefault(); pick(i, +b.dataset.j, b); })); }); dispatchEvent(new Event('resize'));
       cats.forEach((c, k) => c.visible = true); C.tone(880, 0, .1, 'sine', .05); open = true; const tR = now();
-      P.forEach((p, i) => { if (p.cpu) { const tm = rnd(1.5, 3.2) * 1000; setTimeout(() => { if (!open) return; const j = Math.random() < .88 ? odd[i] : (odd[i] + 1 + ri(8)) % 9; pick(i, j, grids[i].querySelectorAll('button')[j]); }, tm); } });
+      P.forEach((p, i) => { if (p.cpu) { const tm = rnd(1.5, 3.2) * 1000; setTimeout(() => { if (!open) return; const j = Math.random() < G.FZ_P(p.cpu, .88) ? odd[i] : (odd[i] + 1 + ri(8)) % 9; pick(i, j, grids[i].querySelectorAll('button')[j]); }, tm); } });
       await F.runLoop(st, (t, dt) => { P.forEach(p => p.stun -= dt); return !open || (now() - tR) > 9000; }); open = false;
       if (won >= 0) { P[won].pts++; C.sfx.coin(P[won].pts); H.act(P[won].mon, 'jump', .8); const c = cats[ri(cats.length)]; st.tween(500, k => c.rotation.z = Math.sin(k * Math.PI * 4) * .4); st.burst(P[won].mon.position.clone().setY(2), ['#ffd45a', '#fff'], 14, { spd: 3 }); tags.set(won, `🐱 ${P[won].pts} · ¡${dif}!`); tags.set(1 - won, `🐱 ${P[1 - won].pts}`); }
       else { await C.banner('Nadie lo encontró', 700); } tags.place(); await sleep(900); }

@@ -79,7 +79,7 @@ const paint = async (st, mon, n, faceRot) => { const TH = T(), C = X(), r0 = mon
 DUEL.hane = { n: 'Hanetsuki', e: '🏸', d: 'El volante va y viene. Toca cuando llegue cerca de ti para devolverlo; cada vez va más rápido. Si fallas, ¡te pintan la cara con tinta! Gana quien haga 3 puntos.', how: () => '👆 Toca cuando llegue',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#8fc8ff', '#e2f1ff', '#fff3dc'); st.setScene(sc); F.floor(sc, 0xcfc6b4, 80); scene(st, sc);
     const D = 3, P = []; for (let i = 0; i < 2; i++) { const mon = await C.makeMon(S0.pl[i].c, 1.35); const x = i ? D : -D, ry = i ? -PI / 2 + .55 : PI / 2 - .55; mon.position.set(x, 0, 0); mon.rotation.y = ry; sc.add(mon);
-      const pad = hagoita(col(i)); sc.add(pad); const hand = bone(mon, i ? /^lefthand$/i : /^righthand$/i); P.push({ mon, x, ry, pts: 0, ink: 0, cpu: S0.pl[i].kind !== 'human', pad, hand, sw: 0 }); }
+      const pad = hagoita(col(i)); sc.add(pad); const hand = bone(mon, i ? /^lefthand$/i : /^righthand$/i); P.push({ mon, x, ry, pts: 0, ink: 0, cpu: G.FZ_CPU(S0.pl[i]), pad, hand, sw: 0 }); }
     st.look(new TH.Vector3(0, 1.1, 0), 6.8, 2.4); st.camP.copy(st.camT);
     const hv = new TH.Vector3(); st.upd.push((t, dt) => { if (st.s !== sc) return; P.forEach((p, i) => { p.sw = Math.max(0, p.sw - dt * 4); const dir = i ? -1 : 1; if (p.hand) p.hand.getWorldPosition(hv); else hv.set(p.x + dir * .35, .9, .25);
         p.pad.position.copy(hv); p.pad.position.x += dir * .08; p.pad.position.y -= .06; const sw = Math.sin(p.sw * PI); p.pad.rotation.set(0, dir * -.4, dir * (-.35 - sw * 1.6)); }); });

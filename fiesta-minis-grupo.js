@@ -24,7 +24,7 @@ MINI.zen = { n: 'Rastrillo Zen', e: '🪨', d: 'En el jardín zen del templo, ca
     const START = [[-H + .7, H - .7], [H - .7, -H + .7], [H - .7, H - .7], [-H + .7, -H + .7]];
     const P = []; for (let i = 0; i < n; i++) { const mon = await C.makeMon(S0.pl[i].c, 1.15); mon.position.set(START[i][0], .3, START[i][1]); sc.add(mon);
       const rake = new TH.Group(); const hd = mesh(new TH.BoxGeometry(.7, .08, .1), Mt(hexOf(COLS[i]))); hd.position.set(0, .05, .45); rake.add(hd); const st2 = mesh(new TH.CylinderGeometry(.03, .03, 1, 6), Mt(0xc9a26b)); st2.rotation.x = 1.1; st2.position.set(0, .4, .2); rake.add(st2); mon.add(rake);
-      const col = new TH.Color(hexOf(COLS[i])).lerp(SAND, .35); P.push({ mon, col, vx: 0, vz: 0, ix: 0, iz: 0, cnt: 0, cpu: S0.pl[i].kind !== 'human', tgt: null, tt: 0 }); }
+      const col = new TH.Color(hexOf(COLS[i])).lerp(SAND, .35); P.push({ mon, col, vx: 0, vz: 0, ix: 0, iz: 0, cnt: 0, cpu: G.FZ_CPU(S0.pl[i]), tgt: null, tt: 0 }); }
     st.look(new TH.Vector3(0, 0, .6), 10.5, 12); st.camP.copy(st.camT);
     const tg = F.tags(st, P.map(p => p.mon), 'sm'); const pct = (i) => Math.round(P[i].cnt / total * 100);
     const off = C.pads(S0.pl, 'stick', (i, x, y) => { P[i].ix = x; P[i].iz = y; });
@@ -63,7 +63,7 @@ MINI.kasa = { n: '¿Dónde está Tanuki?', e: '👒', d: 'Tanuki se esconde deba
     const H3 = SX.map(x => { const h = hat(); h.position.set(x, 1, 0); sc.add(h); return h; }); let slot = [0, 1, 2]; // slot[k] = sombrero que está en la posición k
     const tanu = C.emojiSprite('🦝', .9); tanu.position.set(0, 1.35, 0); sc.add(tanu);
     // jugadores a los lados de la mesa
-    st.look(new TH.Vector3(0, 1.3, .6), 8.8, 3.2); st.camP.copy(st.camT); const POS = [[-3.7, 1.9], [3.7, 1.9], [-3.9, .5], [3.9, .5]]; const P = []; for (let i = 0; i < n; i++) { const mon = await C.makeMon(S0.pl[i].c, 1.25); mon.position.set(POS[i][0], 0, POS[i][1]); mon.rotation.y = POS[i][0] < 0 ? Math.PI * .65 : -Math.PI * .65; sc.add(mon); P.push({ mon, pts: 0, spd: 0, pick: null, at: 0, cpu: S0.pl[i].kind !== 'human' }); }
+    st.look(new TH.Vector3(0, 1.3, .6), 8.8, 3.2); st.camP.copy(st.camT); const POS = [[-3.7, 1.9], [3.7, 1.9], [-3.9, .5], [3.9, .5]]; const P = []; for (let i = 0; i < n; i++) { const mon = await C.makeMon(S0.pl[i].c, 1.25); mon.position.set(POS[i][0], 0, POS[i][1]); mon.rotation.y = POS[i][0] < 0 ? Math.PI * .65 : -Math.PI * .65; sc.add(mon); P.push({ mon, pts: 0, spd: 0, pick: null, at: 0, cpu: G.FZ_CPU(S0.pl[i]) }); }
     st.look(new TH.Vector3(0, 1.3, .6), 8.8, 3.2); st.camP.copy(st.camT);
     const tg = F.tags(st, P.map(p => p.mon), 'sm'); const upd = () => { P.forEach((p, i) => tg.set(i, '🦝 ' + p.pts)); tg.place(); }; upd(); const placer = () => tg.place(); st.upd.push(placer);
     let open = false, t0 = 0; const pad = pads3(S0.pl, (i, j) => { if (!open || P[i].pick != null) return; P[i].pick = j; P[i].at = performance.now() - t0; pad.mark(i, j); C.tone(600 + j * 120, 0, .06, 'sine', .05); });

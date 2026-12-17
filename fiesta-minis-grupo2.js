@@ -6,7 +6,7 @@ const X = () => G.FZK, Z = () => G.FZM, V = () => G.FZV, T = () => window.THREE;
 const rnd = (a, b) => a + Math.random() * (b - a), ri = (n) => Math.floor(Math.random() * n), sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const Mt = (c, o) => Z().M(c, o), mesh = (...a) => Z().mesh(...a);
 const act = (o, n, s) => o && o.userData && o.userData.act && o.userData.act(n, s);
-const cpu = (S0, i) => S0.pl[i].kind !== 'human';
+const cpu = (S0, i) => G.FZ_CPU(S0.pl[i]);
 const col = (i) => X().COLS[i];
 // cámara que se aleja un poco en pantallas verticales para que quepan los 4
 const vlook = (st, at, d, h) => { const a = st.cam.aspect || 1.5, k = a < 1.25 ? Math.max(1, Math.min(1.8, 1.1 / a) / (st.portrait ? 1.3 : 1)) : 1; st.look(at, d * k, h * (1 + (k - 1) * .6)); };
@@ -42,7 +42,7 @@ MINI.gomi = { n: '¡A Separar la Basura!', e: '♻️', d: 'En Japón la basura 
     await F.runLoop(st, (t, dt) => { ck.set(t); P.forEach((p, i) => { p.mon.userData.lean = (p.mon.userData.lean || 0) * Math.pow(.02, dt); if (!p.item) { p.wait = (p.wait || 0) - dt; if (p.wait <= 0) spawn(i, t); return; }
         const q = p.item; if (q.go) return; const k = Math.min(1, (t - q.t0) / q.fall); q.s.position.y = TOP - (TOP - BOT) * k; q.s.rotation && (q.s.material.rotation = Math.sin(t * 3 + i) * .2);
         if (k >= 1) { q.go = true; sc.remove(q.s); p.item = null; p.combo = 0; p.k++; p.wait = .2; tags.set(i, `⌛ ${p.pts}`); tags.place(); C.tone(220, 0, .1, 'sine', .04); return; }
-        if (p.cpu && t >= p.cpuAt) sort(i, Math.random() < .86 ? (q.it.r ? 1 : 0) : (q.it.r ? 0 : 1)); });
+        if (p.cpu && t >= p.cpuAt) sort(i, Math.random() < G.FZ_P(p.cpu, .86) ? (q.it.r ? 1 : 0) : (q.it.r ? 0 : 1)); });
       return t >= D; });
     run = false; ck.rm(); off(); P.forEach(p => { if (p.item) sc.remove(p.item.s); }); const ord = rank(P); P.forEach((p, i) => tags.set(i, `♻️ ${p.pts}`)); tags.place();
     await C.banner(`♻️ ¡${C.esc(S0.pl[ord[0]].name)} separó mejor!`, 1300); st.confetti(P[ord[0]].mon.position.clone().setY(3), 60); C.sfx.fan(); act(P[ord[0]].mon, 'cheer', 2); await sleep(1400); tags.rm(); return ord; } };
