@@ -116,16 +116,17 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '🚄', d: 'Eres el conducto
     F.floor(sc, 0x9bbf7a, 200); const fuji = mesh(new TH.ConeGeometry(30, 20, 24), Mt(0x6d7fa8, { flatShading: true }), 10, 8, -60); sc.add(fuji); sc.add(mesh(new TH.ConeGeometry(9.2, 6.2, 24), Mt(0xffffff), 10, 15.1, -59.7));
     const plat = mesh(new TH.BoxGeometry(22, .6, 2.2), Mt(0xb8b4ac), 2, .3, -(n * LZ) / 2 - 1.1); sc.add(plat); const roofS = mesh(new TH.BoxGeometry(22, .15, 2.6), Mt(0x2e3a3a), 2, 3.2, -(n * LZ) / 2 - 1.1); sc.add(roofS); for (let k = -4; k <= 4; k++) sc.add(mesh(new TH.CylinderGeometry(.07, .07, 2.6, 6), Mt(0x888888), 2 + k * 2.5, 1.9, -(n * LZ) / 2 - 1.8));
     const P = []; for (let i = 0; i < n; i++) { const z = (i - (n - 1) / 2) * LZ; const rail = mesh(new TH.BoxGeometry(220, .08, .7), Mt(0x6b6b6b), -80, .05, z); sc.add(rail);
-      const ln = mesh(new TH.BoxGeometry(.2, .04, 1.6), new TH.MeshBasicMaterial({ color: 0xffd23a }), 0, .12, z); sc.add(ln); const post = mesh(new TH.CylinderGeometry(.04, .04, 1.6, 6), Mt(0x333333), 0, .8, z + .85); sc.add(post); const sg = X().emojiSprite('🟡', .6); sg.position.set(0, 1.8, z + .85); sc.add(sg); const tr = train(col(i)); tr.position.set(-90, 0, z); sc.add(tr);
+      const ln = mesh(new TH.BoxGeometry(.2, .04, 1.6), new TH.MeshBasicMaterial({ color: 0xffd23a }), 0, .12, z); sc.add(ln); const post = mesh(new TH.CylinderGeometry(.05, .05, 2, 6), Mt(0x333333), 0, 1, z + .85); sc.add(post); const sg = X().emojiSprite('🟡', 1.1); sg.position.set(0, 2.1, z + .85); sc.add(sg); const tr = train(col(i)); tr.position.set(-90, 0, z); sc.add(tr);
       const mon = await C.makeMon(S0.pl[i].c, .9); mon.position.set(-4.4, 1.2, 0); mon.rotation.y = Math.PI / 2; tr.add(mon); P.push({ tr, mon, z, tot: 0, cpu: cpu(S0, i) }); }
     const tg = F.tags(st, P.map(p => p.tr), 'sm'); P.forEach((p, i) => { p.tr.userData.tagY = 2.2; tg.set(i, '📏 0'); });
-    const cam = (x) => { st.camAt.set(x, .6, 0); st.camT.set(x - 1.5, 3.2 + n * .7, 5 + n * 1.6 + (st.portrait ? 5 : 0)); }; cam(0); st.camP.copy(st.camT);
+    // cámara alejada que encuadra al tren de adelante Y la línea amarilla (x = 0), para ver cuánto falta
+    const cam = (x, sp = 8) => { st.camAt.set(x, .6, 0); st.camT.set(x - 1.5, 3.2 + n * .7 + sp * .3, 5 + n * 1.6 + sp * .68 + (st.portrait ? 5 + sp * .35 : 0)); }; cam(0); st.camP.copy(st.camT);
     const off = C.pads(S0.pl, 'tap', (i) => { const p = P[i]; if (!st._fzGo || p.brake) return; p.brake = true; C.tone(900, 0, .6, 'sawtooth', .02, 300); });
     for (let r = 0; r < 3; r++) { const v0 = [26, 30, 34][r] + rnd(-2, 2), A = rnd(13, 17); // frenado (u/s²)
       P.forEach((p, i) => { Object.assign(p, { x: -95, v: v0, brake: false, stop: false }); p.tr.position.x = -95; tg.set(i, `📏 ${p.tot.toFixed(1)}`); p.cpuAt = -(v0 * v0) / (2 * A) + rnd(-2.6, 2.6); });
-      await C.banner(`Tren ${r + 1} de 3`, 900); cam(0); await C.countdown(); st._fzGo = true; C.tone(1200, 0, .4, 'sine', .04);
+      tg.place(); cam(-40, 58); await C.banner(`Tren ${r + 1} de 3`, 900); await C.countdown(); st._fzGo = true; C.tone(1200, 0, .4, 'sine', .04);
       await F.runLoop(st, (t, dt) => { P.forEach((p, i) => { if (p.stop) return; if (p.cpu && !p.brake && p.x >= p.cpuAt) p.brake = true; if (p.brake) p.v = Math.max(0, p.v - A * dt); p.x += p.v * dt; if (p.v <= 0 || p.x > 25) { p.stop = true; p.v = 0; } p.tr.position.x = p.x; });
-        const lead = Math.max(...P.map(p => p.x)); cam(Math.max(-30, Math.min(2, lead - 4))); tg.place(); return P.every(p => p.stop); });
+        const lead = Math.max(...P.map(p => p.x)); cam(Math.max(-40, Math.min(1, lead / 2)), Math.min(58, Math.max(8, 6 - lead))); tg.place(); return P.every(p => p.stop); });
       st._fzGo = false; cam(0); await sleep(500);
       P.forEach((p, i) => { const d = p.x, e = d > 0 ? d * 1.5 : -d; p.tot += e; const txt = Math.abs(d) < .3 ? '¡PERFECTO!' : d > 0 ? `+${d.toFixed(1)} m` : `${d.toFixed(1)} m`; H5().pop(st, V3(p.x, 2.6, p.z), txt, Math.abs(d) < .3 ? '#ffd23a' : d > 0 ? '#ff8a8a' : '#fff'); tg.set(i, `📏 ${p.tot.toFixed(1)}`); if (Math.abs(d) < .3) { C.sfx.coin(3); act(p.mon, 'cheer', 1.4); } }); tg.place(); await sleep(1800); }
     off(); const order = F.rankBy(n, i => -P[i].tot); await win(st, P, order, p => p.tr); tg.rm(); return order; } };
