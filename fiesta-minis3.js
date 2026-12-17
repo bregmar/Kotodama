@@ -20,10 +20,22 @@ const backdrop = (sc, z0 = -6) => { const TH = T(), PT = G.FZ_PARTS; for (let k 
 const lantern = (x, y, z) => { const l = X().emojiSprite('🏮', 1); l.position.set(x, y, z); return l; };
 
 // ===================== DUELO 1) Kendo: reflejos =====================
-DUEL.kendo = { n: 'Duelo de Kendo', e: '🎋', d: 'Frente a frente con espadas de bambú. Espera el golpe del tambor y el grito «¡MEN!». El primero que toque gana el punto. Si tocas antes, pierdes el punto. Gana quien llegue a 2.', how: () => '👆 Toca al oír ¡MEN!',
+DUEL.kendo = { noFace: true, n: 'Duelo de Kendo', e: '🎋', d: 'Frente a frente con espadas de bambú. Espera el golpe del tambor y el grito «¡MEN!». El primero que toque gana el punto. Si tocas antes, pierdes el punto. Gana quien llegue a 2.', how: () => '👆 Toca al oír ¡MEN!',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, P } = await duelScene(S0, ['#f7e1b5', '#f4d9a8', '#e8c28a'], 0xc9a26b);
     const tat = mesh(new TH.BoxGeometry(9, .06, 4), Mt(0xd8c58a)); tat.position.y = .03; sc.add(tat); for (let k = -3; k <= 3; k++) sc.add(lantern(k * 1.8, 3.4, -3));
-    P.forEach((p, i) => { const sw = mesh(new TH.CylinderGeometry(.04, .05, 1.4, 6), Mt(0xe8d08a)); sw.position.set(0, 1, .35); sw.rotation.x = -.6; p.mon.add(sw); p.sw = sw; });
+    // shinai de verdad (Mario 2026-12-17: el palo atravesaba a los personajes): va en las manos, frente al cuerpo, y el golpe se detiene en el men (la cabeza) del rival
+    const L = 1.25, HY = .78, HZ = .46;
+    const shinai = () => { const g = new TH.Group(), bam = Mt(0xe8d08a, { roughness: .6 });
+      const blade = mesh(new TH.CylinderGeometry(.03, .045, L - .3, 8), bam); blade.rotation.x = Math.PI / 2; blade.position.z = .3 + (L - .3) / 2; g.add(blade);
+      for (let k = 1; k < 4; k++) { const n = mesh(new TH.TorusGeometry(.045, .012, 5, 10), Mt(0xc9a860)); n.position.z = .3 + (L - .3) * k / 4; g.add(n); }
+      const tip = mesh(new TH.SphereGeometry(.05, 8, 6), Mt(0xf5f0e0)); tip.position.z = L; g.add(tip);
+      const grip = mesh(new TH.CylinderGeometry(.045, .045, .42, 8), Mt(0xf2ede0, { roughness: .8 })); grip.rotation.x = Math.PI / 2; grip.position.z = .05; g.add(grip);
+      const tsuba = mesh(new TH.CylinderGeometry(.13, .13, .03, 16), Mt(0x2a1a10)); tsuba.rotation.x = Math.PI / 2; tsuba.position.z = .28; g.add(tsuba);
+      const str = mesh(new TH.CylinderGeometry(.006, .006, L - .3, 4), Mt(0x222222)); str.rotation.x = Math.PI / 2; str.position.set(0, .045, .3 + (L - .3) / 2); g.add(str); return g; };
+    P.forEach((p, i) => { const g = shinai(); sc.add(g); p.sw = g; p.ang = .35; p.side = 0; });
+    // cada cuadro: la espada sigue al luchador y apunta al rival (ang = qué tan alzada, side = desviada a un lado)
+    const swUpd = () => P.forEach((p, i) => { const dir = i ? -1 : 1, m = p.mon.position; p.sw.position.set(m.x + dir * HZ, m.y + HY, m.z + .12 * dir); p.sw.rotation.set(0, 0, 0, 'YXZ'); p.sw.rotation.y = dir * Math.PI / 2 + p.side * dir; p.sw.rotation.x = -p.ang; });
+    P.forEach(p => p.sw.rotation.order = 'YXZ'); st.upd.push(swUpd); swUpd();
     const tg = F.tags(st, P.map(p => p.mon), 'sm'); let state = 'wait', t0 = 0;
     const tap = (i) => { const p = P[i]; if (p.done) return; p.done = true; if (state === 'wait') { p.foul = true; C.sfx.lose(); tg.set(i, '❌ ¡Antes de tiempo!'); tg.place(); } else if (state === 'go') { p.t = performance.now() - t0; } };
     const off = C.pads(S0.pl, 'tap', tap); await C.countdown();
@@ -31,10 +43,15 @@ DUEL.kendo = { n: 'Duelo de Kendo', e: '🎋', d: 'Frente a frente con espadas d
       if (Math.random() < .4) { C.tone(330, 0, .12, 'sine', .1); C.banner('🐦 …', 500); P.forEach((p, i) => { if (p.cpu && Math.random() < .08) tap(i); }); await sleep(rnd(700, 1500)); }
       if (!P.some(p => p.foul)) { state = 'go'; t0 = performance.now(); Z().drum(300); C.banner('<b class="big">¡MEN!</b>', 600, 'cd'); P.forEach((p, i) => { if (p.cpu && !p.done) setTimeout(() => tap(i), rnd(300, 560)); }); await sleep(1100); }
       state = 'show'; let w = -1; const f = P.findIndex(p => p.foul); if (f >= 0) w = 1 - f; else { const ok = [0, 1].filter(i => P[i].t != null).sort((a, b) => P[a].t - P[b].t); if (ok.length) w = ok[0]; }
-      if (w >= 0) { const p = P[w], q = P[1 - w], x0 = p.mon.position.x; P[w].pts++; await st.tween(180, k => { p.mon.position.x = x0 + (q.mon.position.x - x0) * .55 * k; p.sw.rotation.x = -.6 + 1.6 * k; }); C.sfx.hit(); st.burst(q.mon.position.clone().setY(1.6), ['#fff', '#ffd45a'], 18, { spd: 4 }); act(q.mon, 'fall', 1.4); q.mon.userData.hitK = 1;
-        await st.tween(300, k => { p.mon.position.x = x0 + (q.mon.position.x - x0) * .55 * (1 - k); p.sw.rotation.x = 1 - 1.6 * k; }); act(p.mon, 'cheer', 1.4); tg.set(w, '🎋 ¡Punto!'); tg.place(); }
+      if (w >= 0) { const p = P[w], q = P[1 - w], x0 = p.mon.position.x, dir = w ? -1 : 1; P[w].pts++;
+        // el que pega: alza la espada (furikaburi) y da un paso largo (fumikomi) hasta quedar a distancia de golpe, sin chocar con el rival
+        const hitAng = Math.asin(Math.min(.9, (1.38 - HY) / L)), reach = HZ + L * Math.cos(hitAng) - .18, x1 = q.mon.position.x - dir * reach;
+        await st.tween(150, k => { p.ang = .35 + (1.9 - .35) * k; q.side = .55 * k; q.ang = .35 - .45 * k; });
+        await st.tween(170, k => { p.mon.position.x = x0 + (x1 - x0) * k; p.ang = 1.9 + (hitAng - 1.9) * k; });
+        C.sfx.hit(); Z().drum && Z().drum(160); st.burst(q.mon.position.clone().setY(1.45), ['#fff', '#ffd45a'], 18, { spd: 4 }); act(q.mon, 'fall', 1.4); q.mon.userData.hitK = 1; C.banner('<b class="big">¡MEN!</b>', 450, 'cd');
+        await sleep(350); await st.tween(380, k => { p.mon.position.x = x1 + (x0 - x1) * k; p.ang = hitAng + (.35 - hitAng) * k; q.side = .55 * (1 - k); q.ang = -.1 + .45 * k; }); act(p.mon, 'cheer', 1.4); tg.set(w, '🎋 ¡Punto!'); tg.place(); }
       else await C.banner('Nadie tocó…', 700); await sleep(1000); }
-    off(); tg.rm(); return end(F, P); } };
+    off(); tg.rm(); const ku = st.upd.indexOf(swUpd); if (ku >= 0) st.upd.splice(ku, 1); return end(F, P); } };
 
 // ===================== DUELO 2) Tsunahiki: jalar la cuerda =====================
 DUEL.cuerda = { n: 'Tsunahiki', e: '🪢', d: 'Jalen la cuerda del festival. Toca lo más rápido que puedas para traer la cinta roja a tu lado. 12 segundos.', how: () => '👆 Toca rápido',
