@@ -80,43 +80,79 @@ MINI.farolhumo = { n: 'Farol de Humo', e: '🪔', d: 'Frente al templo, el humo 
     off(); clearInterval(bigSmoke); st._fzGo = false;
     const order = F.rankBy(n, i => P[i].pts + P[i].lvl * .001); const w = P[order[0]]; act(w.mon, 'dance', 3); st.confetti(w.g.position.clone().setY(3), 60); C.sfx.fan(); await sleep(1600); tg.rm(); return order; } };
 
+// fondo vivo y saturado para la fuente: salón rojo, pagoda, cerezos, arces, hortensias, torii y el Fuji
+const temizuBack = (sc) => { const TH = T(), FX2 = G.FZ_FX2, PT = G.FZ_PARTS, pick = (a) => a[ri(a.length)];
+  const C = X(), tx = C.canvasTex(256, 256, (g) => { g.fillStyle = '#e8dcc2'; g.fillRect(0, 0, 256, 256); for (let k = 0; k < 900; k++) { g.fillStyle = pick(['#d9c9a6', '#f4ead3', '#cdbb95', '#efe2c4']); g.fillRect(Math.random() * 256, Math.random() * 256, 3, 3); }
+    g.strokeStyle = '#c9b58c'; g.lineWidth = 3; for (let y = 0; y < 256; y += 32) { g.beginPath(); for (let x = 0; x <= 256; x += 16) g.lineTo(x, y + 16 + Math.sin(x / 20) * 5); g.stroke(); } }); // grava rastrillada
+  tx.wrapS = tx.wrapT = TH.RepeatWrapping; tx.repeat.set(14, 14); const f = mesh(new TH.PlaneGeometry(90, 90), new TH.MeshStandardMaterial({ map: tx, roughness: .95 })); f.rotation.x = -Math.PI / 2; sc.add(f);
+  const moss = mesh(new TH.PlaneGeometry(90, 30), Mt(0x5cc23c, { roughness: 1 })); moss.rotation.x = -Math.PI / 2; moss.position.set(0, .01, -26); sc.add(moss);
+  const path = mesh(new TH.PlaneGeometry(4, 20), Mt(0xbfb2a0, { roughness: 1 })); path.rotation.x = -Math.PI / 2; path.position.set(0, .02, -18); sc.add(path);
+  if (FX2 && FX2.hall) { const h = FX2.hall({ w: 7, d: 4.4, h: 2, ph: .9, post: 0xe0261e, roof: 0x2c3e66, bracket: 0x1fa37a, shachi: true }); h.position.set(0, 0, -21); h.scale.setScalar(1.25); sc.add(h);
+    const pg = FX2.pagoda(5, { body: 0xe0261e, roof: 0x2c3e66 }); pg.position.set(-15, 0, -24); sc.add(pg);
+    const fj = FX2.fuji(48, 26); fj.position.set(14, -1, -105); sc.add(fj);
+    for (const [x, z] of [[-9, -12], [10, -13], [-20, -16], [21, -17], [-5, -27], [6, -28]]) { const t = Math.abs(x) > 15 || z < -20 ? FX2.maple() : FX2.sakura(); t.position.set(x, 0, z); t.scale.setScalar(rnd(1.3, 1.7)); sc.add(t); }
+    for (let k = 0; k < 14; k++) { const s = k % 2 ? -1 : 1, b = FX2.bush(pick([0x2f9a3a, 0x3aa84a]), pick([0x6a5cff, 0x4f8bff, 0xc45cff, 0xff6fb5])); b.position.set(s * rnd(7, 17), 0, rnd(-15, -9)); b.scale.setScalar(rnd(1, 1.5)); sc.add(b); }
+    for (const x of [-4.5, 4.5]) { const c = FX2.chochin(.55); c.position.set(x, 3.4, -15); sc.add(c); }
+  } else { const h = PT.hall(10, 4); h.position.set(0, 0, -20); sc.add(h); }
+  const tor = PT.torii(2.2, 0xff3b2e); tor.position.set(0, 0, -15.5); sc.add(tor);
+  for (const x of [-7.5, 7.5]) { const l = PT.lanternStone(1.4); l.position.set(x, 0, -10); sc.add(l); }
+  for (let k = 0; k < 7; k++) { const m = mesh(new TH.ConeGeometry(rnd(9, 13), rnd(7, 11), 9), Mt([0x2fb35a, 0x46c46a, 0x1f9a4a][k % 3], { flatShading: true })); m.position.set(-36 + k * 12, 2.5, -45 - rnd(0, 8)); sc.add(m); }
+  sc.add(new TH.HemisphereLight(0xbfe8ff, 0x9ad07a, .35)); };
 // ===================== 2) Temizu: cucharón, mano izquierda, mano derecha, boca =====================
 const STEPS5 = [['💧', 'Agua'], ['✋', 'Izq.'], ['✋', 'Der.'], ['👄', 'Boca']];
 // ícono con letrero abajo (la mano izquierda se dibuja en espejo)
-const stepSprite = (k) => { const C = X(), TH = T(), [e, lab] = STEPS5[k]; const t = C.canvasTex(256, 300, (g) => { g.fillStyle = '#ffffffdd'; g.beginPath(); g.arc(128, 120, 116, 0, 7); g.fill(); g.lineWidth = 10; g.strokeStyle = '#3b6b8a'; g.stroke();
+const stepSprite = (k) => { const C = X(), TH = T(), [e, lab] = STEPS5[k], rc = ['#1e88e5', '#ef6c00', '#8e24aa', '#e53935'][k]; const t = C.canvasTex(256, 300, (g) => { g.fillStyle = '#ffffff'; g.beginPath(); g.arc(128, 120, 112, 0, 7); g.fill(); g.lineWidth = 14; g.strokeStyle = rc; g.stroke();
     g.save(); if (k === 1) { g.translate(256, 0); g.scale(-1, 1); } g.font = '130px system-ui, "Apple Color Emoji"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(e, 128, 128); g.restore();
-    g.font = '900 54px system-ui'; g.textAlign = 'center'; g.lineWidth = 10; g.strokeStyle = '#fff'; g.strokeText(lab, 128, 282); g.fillStyle = '#1f3b52'; g.fillText(lab, 128, 282); });
+    g.font = '900 56px system-ui'; g.textAlign = 'center'; g.lineWidth = 12; g.strokeStyle = '#fff'; g.strokeText(lab, 128, 284); g.fillStyle = rc; g.fillText(lab, 128, 284); });
   const s = new TH.Sprite(new TH.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); s.center.set(.5, .4); return s; };
-MINI.cucharon = { n: 'Agua, Mano, ¡Boca!', e: '🎐', d: 'En la fuente del templo te purificas en orden: 💧 sacar agua, 🫲 mano izquierda, 🫱 mano derecha y 👄 boca. El cucharón va y viene solo: toca cuando esté sobre el paso que brilla. Si te equivocas, ¡splash! Gana quien complete más purificaciones en 25 segundos.', how: () => '👆 Toca sobre lo que brilla',
-  run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#a9dcff', '#dff2ff', '#f7fbf2'); st.setScene(sc); const n = S0.pl.length, W = 3.8, D = 25;
-    stoneFloor(sc); templeBack(sc);
+MINI.cucharon = { n: 'Agua, Mano, ¡Boca!', e: '🎐', d: 'En la fuente del templo te purificas en orden: 💧 agua, ✋ mano izquierda, ✋ mano derecha y 👄 boca. El cucharón pasea sobre los letreros: toca cuando esté sobre el que brilla. ¡Ojo! Los letreros cambian de lugar y el cucharón cambia de velocidad y de dirección. Si te equivocas, ¡splash! Gana quien complete más purificaciones en 30 segundos.', how: () => '👆 Toca cuando el cucharón esté sobre lo que brilla',
+  run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#2aa8ff', '#9be4ff', '#fff3c4'); st.setScene(sc); const n = S0.pl.length, D = 30;
+    temizuBack(sc);
+    const two = F.grid2(st, n), W = 4.8, SP = [-.95, -.05, .85, 1.75], R0 = 1.75, XL = -1.2, XR = 2.1, OX = .4; // 4 lugares de letrero
+    // en vertical: dos filas y la de atrás va sobre una terraza de piedra para que nadie tape a nadie
+    const at = (i) => two ? [((i % 2) - .5) * W, i < 2 ? 2.4 : 0, i < 2 ? -2.6 : 1.6] : [(i - (n - 1) / 2) * W, 0, 0];
+    if (two) { const ter = mesh(new TH.BoxGeometry(W * 2 + 3, 2.4, 3.6), Mt(0x9a9488, { roughness: 1 }), 0, 1.2, -2.9); sc.add(ter); const top = mesh(new TH.BoxGeometry(W * 2 + 3.1, .1, 3.7), Mt(0x6fbf4a), 0, 2.42, -2.9); sc.add(top);
+      for (let k = 0; k < 6; k++) sc.add(mesh(new TH.BoxGeometry(W * 2 + 3.05, .05, .03), Mt(0x837d72), 0, .2 + k * .4, -1.09)); }
     const P = [];
-    for (let i = 0; i < n; i++) { const [x, z] = F.slot(st, i, n, W, 5.4), g = new TH.Group(); g.position.set(x, 0, z); sc.add(g);
-      const basin = mesh(new TH.BoxGeometry(2.6, .8, 1.1), Mt(0x8f8a80, { roughness: 1 }), 0, .4, -.6); g.add(basin); const wat = mesh(new TH.BoxGeometry(2.4, .05, .9), new TH.MeshStandardMaterial({ color: 0x5fb8e6, transparent: true, opacity: .85, roughness: .05, metalness: .2 }), 0, .79, -.6); g.add(wat);
-      const pipe = mesh(new TH.CylinderGeometry(.07, .07, 1.2, 8), Mt(0x9ccf6a), .9, 1.1, -.9); pipe.rotation.z = 1.2; g.add(pipe); const trickle = mesh(new TH.CylinderGeometry(.02, .02, .35, 6), new TH.MeshStandardMaterial({ color: 0xbfe8ff, transparent: true, opacity: .7 }), .35, .95, -.9); g.add(trickle);
-      const st4 = STEPS5.map((s, k) => { const sp = stepSprite(k); sp.position.set(-1.2 + k * .8, 1.9, -.1); g.add(sp); return sp; });
-      const lad = new TH.Group(); lad.position.set(-1.2, 1.2, -.1); lad.scale.setScalar(1.5); g.add(lad); const cup = mesh(new TH.CylinderGeometry(.16, .14, .2, 14), Mt(0xd9b77a), 0, 0, 0); lad.add(cup); const hd = mesh(new TH.CylinderGeometry(.025, .025, .9, 6), Mt(0xc9a46a), .4, -.1, .15); hd.rotation.z = 1.25; lad.add(hd);
-      const dot = mesh(new TH.SphereGeometry(.07, 8, 6), new TH.MeshBasicMaterial({ color: col(i) }), 0, .16, 0); lad.add(dot);
-      const rim = mesh(new TH.BoxGeometry(2.7, .06, .1), Mt(col(i)), 0, .82, -.04); g.add(rim);
-      const mon = await C.makeMon(S0.pl[i].c, 1.15); mon.position.set(0, 0, .75); mon.rotation.y = Math.PI; g.add(mon); // de espaldas a la cámara, mirando la fuente
-      P.push({ g, st4, lad, mon, step: 0, ph: rnd(0, 6), spd: 1.6, stun: 0, pts: 0, cpu: cpu(S0, i), skill: rnd(.8, .93), cool: 0 }); }
-    P.forEach(p => { p.mon.rotation.y = 0; });
-    const cv = F.camFor(st, n, W, 2.6); st.look(new TH.Vector3(0, 1.4, F.grid2(st, n) ? 1.6 : .2), cv.d, cv.h + (F.grid2(st, n) ? 2.5 : -.6)); st.camP.copy(st.camT);
+    for (let i = 0; i < n; i++) { const [x, y, z] = at(i), g = new TH.Group(); g.position.set(x, y, z); sc.add(g);
+      // chōzubachi: pila de granito con agua brillante y caño de bambú
+      const basin = mesh(new TH.BoxGeometry(3.3, .7, 1.1), Mt(0x7f8c94, { roughness: .9 }), OX, .35, -.25); g.add(basin);
+      const wat = mesh(new TH.BoxGeometry(3.1, .04, .9), new TH.MeshStandardMaterial({ color: 0x2fb7ff, emissive: 0x0a4a7a, transparent: true, opacity: .9, roughness: .05, metalness: .2 }), OX, .7, -.25); g.add(wat);
+      const rim = mesh(new TH.BoxGeometry(3.4, .08, .12), Mt(col(i)), OX, .72, .3); g.add(rim);
+      const pipe = mesh(new TH.CylinderGeometry(.07, .07, 1.3, 8), Mt(0x7cc84a), OX + 1.55, 1.05, -.7); pipe.rotation.z = 1.2; g.add(pipe); g.add(mesh(new TH.CylinderGeometry(.02, .02, .3, 6), new TH.MeshStandardMaterial({ color: 0xbfe8ff, transparent: true, opacity: .7 }), OX + .95, .88, -.7));
+      const st4 = STEPS5.map((s, k) => { const sp = stepSprite(k); sp.position.set(SP[k], 1.25, -.25); g.add(sp); return sp; });
+      const lad = new TH.Group(); lad.position.set(SP[0], R0, -.25); lad.scale.setScalar(1.4); g.add(lad); lad.add(mesh(new TH.CylinderGeometry(.17, .14, .22, 14), Mt(0xd9b77a), 0, 0, 0)); const hd = mesh(new TH.CylinderGeometry(.025, .025, .9, 6), Mt(0xc9a46a), .42, .12, 0); hd.rotation.z = -1.2; lad.add(hd);
+      lad.add(mesh(new TH.SphereGeometry(.08, 8, 6), new TH.MeshBasicMaterial({ color: col(i) }), 0, .16, 0)); const arrow = mesh(new TH.ConeGeometry(.09, .2, 8), new TH.MeshBasicMaterial({ color: col(i) }), 0, -.26, 0); arrow.rotation.x = Math.PI; lad.add(arrow);
+      const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(-1.85, 0, .3); mon.rotation.y = .35; g.add(mon); // al lado de la pila, de frente: no tapa nada
+      P.push({ g, st4, lad, mon, step: 0, slot: [0, 1, 2, 3], x: SP[0], dir: 1, spd: 1.5, wob: rnd(0, 6), flip: 1.2, stun: 0, dip: 0, pts: 0, cpu: cpu(S0, i), skill: rnd(.78, .92), cool: 0 }); }
+    const cv = F.camFor(st, two ? 2 : n, W, 2.6); const CAM = G._cuchCam || (two ? [.15, 1.8, -1.0, 9.3, 7.6] : [.15, 2.3, -.6, 1.08, .55]); if (two) st.look(new TH.Vector3(CAM[0], CAM[1], CAM[2]), CAM[3], CAM[4]); else st.look(new TH.Vector3(CAM[0], CAM[1], CAM[2]), cv.d * CAM[3], cv.h * CAM[4]); st.camP.copy(st.camT);
     const tg = F.tags(st, P.map(p => p.mon), 'sm'); P.forEach((p, i) => tg.set(i, '✨ 0'));
-    const lx = (p) => -1.2 + (1 - Math.cos(p.ph)) / 2 * 2.4; // de -1.2 a 1.2 y de vuelta
-    const tap = (i) => { const p = P[i]; if (p.stun > 0 || p.cool > 0 || !st._fzGo) return; p.cool = .12; const want = -1.2 + p.step * .8, x = lx(p);
-      if (Math.abs(x - want) < .3) { const s = p.step; p.step = (p.step + 1) % 4; C.tone(880 + s * 120, 0, .12, 'sine', .07); st.burst(p.st4[s].getWorldPosition(new TH.Vector3()), ['#bfe8ff', '#ffffff'], 8, { spd: 1.6, size: .3 });
-        if (s === 3) { p.pts++; p.spd = Math.min(3.2, p.spd + .18); C.sfx.coin(2); act(p.mon, 'cheer', 1.2); pop(st, p.g.position.clone().add(new TH.Vector3(0, 2.9, 0)), '¡Puro! ✨', '#bfe8ff'); tg.set(i, '✨ ' + p.pts); } }
-      else { p.stun = .7; C.sfx.bump(); st.burst(p.lad.getWorldPosition(new TH.Vector3()), ['#5fb8e6', '#bfe8ff'], 16, { spd: 3, size: .3 }); act(p.mon, 'fall', 1); pop(st, p.g.position.clone().add(new TH.Vector3(0, 2.9, 0)), '¡Splash!', '#9cf'); } };
+    // revuelve los letreros (cuidando que el que sigue no quede justo bajo el cucharón)
+    const shuffle = (p, only) => { const s = p.slot; if (only) { const a = p.step, b = [0, 1, 2, 3].filter(k => k !== a)[ri(3)]; [s[a], s[b]] = [s[b], s[a]]; }
+      else for (let k = 3; k > 0; k--) { const j = ri(k + 1); [s[k], s[j]] = [s[j], s[k]]; }
+      if (Math.abs(SP[s[p.step]] - p.x) < .5) { const b = [0, 1, 2, 3].filter(k => k !== p.step)[ri(3)]; [s[p.step], s[b]] = [s[b], s[p.step]]; }
+      C.tone(520, 0, .08, 'triangle', .04, 760); };
+    P.forEach(p => shuffle(p));
+    const tap = (i) => { const p = P[i]; if (p.stun > 0 || p.cool > 0 || !st._fzGo) return; p.cool = .12; p.dip = 1; const sx = p.st4[p.step].position.x;
+      if (Math.abs(p.x - sx) < .3) { const s = p.step; p.step = (p.step + 1) % 4; C.tone(880 + s * 120, 0, .12, 'sine', .07); st.burst(p.st4[s].getWorldPosition(new TH.Vector3()), ['#7fd4ff', '#ffffff'], 10, { spd: 1.8, size: .32 });
+        if (s === 3) { p.pts++; p.spd = Math.min(3, 1.5 + p.pts * .2); C.sfx.coin(2); act(p.mon, 'cheer', 1.2); pop(st, p.g.position.clone().add(new TH.Vector3(0, 3, 0)), '¡Puro! ✨', '#bfe8ff'); tg.set(i, '✨ ' + p.pts); shuffle(p); }
+        else if (p.pts >= 1) shuffle(p, true); } // desde la 2.ª purificación, el siguiente letrero se cambia de lugar en cada paso
+      else { p.stun = .8; C.sfx.bump(); st.burst(p.lad.getWorldPosition(new TH.Vector3()), ['#2fb7ff', '#bfe8ff'], 18, { spd: 3, size: .32 }); act(p.mon, 'fall', 1); pop(st, p.g.position.clone().add(new TH.Vector3(0, 3, 0)), '¡Splash!', '#9cf'); } };
     const off = C.pads(S0.pl, 'tap', tap); await C.countdown(); st._fzGo = true; const ck = F.clock(D);
     await F.runLoop(st, (t, dt) => { ck.set(t);
-      P.forEach((p, i) => { p.cool -= dt; if (p.stun > 0) { p.stun -= dt; p.lad.rotation.z = Math.sin(t * 40) * .3; } else { p.lad.rotation.z = 0; p.ph += dt * p.spd; }
-        const x = lx(p); p.lad.position.x = x; p.lad.position.y = 1.2 + Math.sin(p.ph * 2) * .05;
-        p.st4.forEach((s, k) => { const on = k === p.step; const sz = on ? .82 + Math.sin(t * 9) * .06 : .55; s.scale.set(sz, sz * 1.17, 1); s.material.opacity = on ? 1 : .55; });
-        if (p.cpu && p.stun <= 0) { const want = -1.2 + p.step * .8; if (Math.abs(x - want) < .12 && Math.random() < dt * 14 * p.skill) tap(i); else if (Math.random() < dt * .25 * (1 - p.skill) * 6) tap(i); } });
+      P.forEach((p, i) => { p.cool -= dt;
+        if (p.stun > 0) { p.stun -= dt; p.lad.rotation.z = Math.sin(t * 40) * .3; }
+        else { p.lad.rotation.z = 0; // velocidad que sube y baja y cambios de dirección al azar (más seguido con cada purificación)
+          const v = p.spd * (1 + .45 * Math.sin(t * 1.9 + p.wob) + .2 * Math.sin(t * 4.3 + p.wob * 2)); p.x += p.dir * Math.max(.35, v) * dt;
+          if (p.x > XR) { p.x = XR; p.dir = -1; } else if (p.x < XL) { p.x = XL; p.dir = 1; }
+          p.flip -= dt; if (p.flip <= 0) { p.flip = rnd(.7, 2.2) / (1 + p.pts * .15); if (Math.random() < .55) { p.dir *= -1; } } }
+        p.dip = Math.max(0, p.dip - dt * 5); p.lad.position.x = p.x; p.lad.position.y = R0 + Math.sin(t * 6 + p.wob) * .04 - p.dip * .25;
+        p.st4.forEach((s, k) => { const on = k === p.step, tx = SP[p.slot[k]]; s.position.x += (tx - s.position.x) * Math.min(1, dt * 9); s.position.y = 1.25 + (Math.abs(tx - s.position.x) > .05 ? Math.sin(Math.min(1, Math.abs(tx - s.position.x) / 1.8) * Math.PI) * .45 : 0);
+          const sz = on ? .92 + Math.sin(t * 9) * .07 : .62; s.scale.set(sz, sz * 1.17, 1); s.material.opacity = on ? 1 : .6; });
+        if (p.cpu && p.stun <= 0) { const sx = p.st4[p.step].position.x; if (Math.abs(p.x - sx) < .14 && Math.random() < dt * 12 * p.skill) tap(i); else if (Math.random() < dt * .25 * (1 - p.skill) * 6) tap(i); } });
       tg.place(); return t >= D; });
     st._fzGo = false; off(); ck.rm(); await C.banner('⏱ ¡Tiempo!', 1000);
-    const order = F.rankBy(n, i => P[i].pts * 10 + P[i].step); const w = P[order[0]]; act(w.mon, 'dance', 3); st.confetti(w.g.position.clone().setY(3), 60); C.sfx.fan(); await sleep(1600); tg.rm(); return order; } };
+    const order = F.rankBy(n, i => P[i].pts * 10 + P[i].step); const w = P[order[0]]; act(w.mon, 'dance', 3); st.confetti(w.g.position.clone().setY(w.g.position.y + 3), 60); C.sfx.fan(); await sleep(1600); tg.rm(); return order; } };
 
 // ===================== 3) La campana del templo: impulsa el tronco en el momento justo =====================
 MINI.campana = { n: 'Columpio del Gong', e: '🔔', d: 'El tronco que cuelga de cuerdas se mece solo. Toca cuando llegue atrás del todo (cuando brille ✨) para darle impulso. Cada buen empujón lo mece más fuerte… ¡hasta que golpea la gran campana! Gana quien haga sonar más gongs en 25 segundos.', how: () => '👆 Toca cuando brille atrás',
