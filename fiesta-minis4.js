@@ -5,6 +5,7 @@ const X = () => G.FZK, Z = () => G.FZM, T = () => window.THREE;
 const rnd = (a, b) => a + Math.random() * (b - a), ri = (n) => Math.floor(Math.random() * n), sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const Mt = (c, o) => Z().M(c, o), mesh = (...a) => Z().mesh(...a);
 const col = (i) => parseInt(X().COLS[i].slice(1), 16);
+const act = (o, n, s) => o && o.userData && o.userData.act && o.userData.act(n, s);
 const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
 
 // campana de bronce (bonshō) con su marco y el tronco que la golpea
@@ -110,39 +111,92 @@ MINI.temizu = { n: 'Agua Pura', e: '🫗', d: 'Purifícate como en el templo: ma
 
 // ===================== Humo de la suerte (incienso del jōkōro) =====================
 const burner = () => { const TH = T(), g = new TH.Group(), br = Mt(0xa8843e, { metalness: .55, roughness: .35, emissive: 0x2a1a00 });
-  const bowl = mesh(new TH.SphereGeometry(1.3, 24, 12, 0, 6.3, Math.PI / 2, Math.PI / 2), br); bowl.position.y = 1.7; g.add(bowl); g.add(mesh(new TH.TorusGeometry(1.3, .08, 8, 32), br, 0, 1.7, 0)).rotation.x = Math.PI / 2;
+  const bowl = mesh(new TH.SphereGeometry(1.3, 24, 12, 0, 6.3, Math.PI / 2, Math.PI / 2), br); bowl.position.y = 1.7; g.add(bowl); { const tr = mesh(new TH.TorusGeometry(1.3, .08, 8, 32), br, 0, 1.7, 0); tr.rotation.x = Math.PI / 2; g.add(tr); }
   [0, 2.1, 4.2].forEach(a => g.add(mesh(new TH.CylinderGeometry(.1, .14, 1.2, 8), br, Math.cos(a) * .8, .6, Math.sin(a) * .8)));
   const ash = mesh(new TH.CircleGeometry(1.2, 24), Mt(0xd9d0c0)); ash.rotation.x = -Math.PI / 2; ash.position.y = 1.62; g.add(ash);
   for (let k = 0; k < 14; k++) { const a = rnd(0, 6.28), r = rnd(.1, 1); const s = mesh(new TH.CylinderGeometry(.015, .015, .7, 4), Mt(0x8a5a2a), Math.cos(a) * r, 1.95, Math.sin(a) * r); s.rotation.z = rnd(-.2, .2); g.add(s); s.add(mesh(new TH.SphereGeometry(.03, 6, 4), Mt(0xff5a1a, { emissive: 0xff3a00, emissiveIntensity: 1 }), 0, .36, 0)); }
   [-1, 1].forEach(s => g.add(mesh(new TH.BoxGeometry(.12, 2.4, .12), br, s * 1.25, 2.6, 0))); const rf = G.FZ_PARTS.roof ? G.FZ_PARTS.roof(2.6, 2.6, .9, 0x3a3228) : null; if (rf) { rf.position.y = 3.8; g.add(rf); }
   return g; };
-MINI.incienso = { n: 'Humo de la Suerte', e: '🪔', d: 'En el templo, el humo del incienso trae buena suerte. La nube de humo se pasea por la plaza: muévete con tu palanca y quédate dentro del humo el mayor tiempo posible. ¡La nube se hace más pequeña!', how: () => '🕹️ Sigue el humo',
+// controles del humo: palanca + ⤴️ saltar (en el aire = ⬇️ aplastar) + 👊 pegar. En el control físico: ✕/A salta, ○/B pega
+const smokePads = (players, onStick, onJump, onHit) => {
+  const C = X(), box = document.createElement('div'); box.className = 'fz-pads'; const hs = players.map((p, i) => i).filter(i => players[i].kind === 'human');
+  const cs = [['l', 'b'], ['r', 'b'], ['l', 't'], ['r', 't']], jb = {}, hb = {};
+  hs.forEach((i, k) => { const [x, y] = cs[k]; const el = document.createElement('div'); el.className = `fz-spad ${x} ${y}`; el.style.setProperty('--c', C.COLS[i]);
+    el.innerHTML = `<div class="fz-pad stick"><div class="knob"><img src="${C.img(players[i].c)}" alt=""></div></div><div class="fz-sbtns"><button class="fz-spush fz-jump"><b>⤴️</b><small>Salta · en el aire ⬇️</small></button><button class="fz-sdodge fz-hit"><b>👊</b><small>Pega</small></button></div>`; box.appendChild(el);
+    const sk = el.querySelector('.stick'), knob = el.querySelector('.knob'); let id = null, c0 = null; const RR = 46;
+    const mv = (e) => { if (e.pointerId !== id || !c0) return; let dx = e.clientX - c0[0], dy = e.clientY - c0[1]; const l = Math.hypot(dx, dy); if (l > RR) { dx *= RR / l; dy *= RR / l; } knob.style.transform = `translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px)`; const m = Math.min(1, l / RR), kk = m < .1 ? 0 : (m - .1) / .9 / (m || 1); onStick(i, dx / RR * kk, dy / RR * kk); };
+    const up = (e) => { if (e.pointerId !== id) return; id = null; c0 = null; knob.classList.remove('on'); sk.classList.remove('on'); knob.style.transform = ''; onStick(i, 0, 0); };
+    sk.addEventListener('pointerdown', (e) => { if (id != null && id !== e.pointerId) return; e.preventDefault(); id = e.pointerId; try { sk.setPointerCapture(id); } catch (_) { } const r = sk.getBoundingClientRect(); c0 = [r.left + r.width / 2, r.top + r.height / 2]; knob.classList.add('on'); sk.classList.add('on'); mv(e); });
+    sk.addEventListener('pointermove', mv); sk.addEventListener('pointerup', up); sk.addEventListener('pointercancel', up); sk.addEventListener('lostpointercapture', up); addEventListener('pointermove', mv); addEventListener('pointerup', up); box._wl = (box._wl || []).concat([mv, up]);
+    const tapB = (b, f) => b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); f(i); });
+    jb[i] = el.querySelector('.fz-jump'); hb[i] = el.querySelector('.fz-hit'); tapB(jb[i], onJump); tapB(hb[i], onHit); });
+  // teclado: flechas + espacio (salta) + Shift (pega) para el 1.º; WASD + Enter + Q para el 2.º
+  const keys = {}; const kd = (e) => { keys[e.key] = e.type === 'keydown'; if (e.type === 'keydown' && !e.repeat) { if (e.key === ' ' && hs[0] != null) onJump(hs[0]); if (e.key === 'Shift' && hs[0] != null) onHit(hs[0]); if (e.key === 'Enter' && hs[1] != null) onJump(hs[1]); if (e.key === 'q' && hs[1] != null) onHit(hs[1]); }
+    const ax = (a, b) => (keys[b] ? 1 : 0) - (keys[a] ? 1 : 0); if (/Arrow/.test(e.key) && hs[0] != null) onStick(hs[0], ax('ArrowLeft', 'ArrowRight'), ax('ArrowUp', 'ArrowDown')); if (/^[wasd]$/.test(e.key) && hs[1] != null) onStick(hs[1], ax('a', 'd'), ax('w', 's')); };
+  addEventListener('keydown', kd); addEventListener('keyup', kd); document.getElementById('fzov').appendChild(box);
+  return { air: (i, on) => { const b = jb[i]; if (b) { b.classList.toggle('air', on); b.querySelector('b').textContent = on ? '⬇️' : '⤴️'; } }, cd: (i, k) => { const b = hb[i]; if (b) { b.style.setProperty('--cd', Math.round(k * 360) + 'deg'); b.classList.toggle('wait', k < 1); } },
+    off: () => { box.remove(); removeEventListener('keydown', kd); removeEventListener('keyup', kd); const w = box._wl || []; for (let k = 0; k < w.length; k += 2) { removeEventListener('pointermove', w[k]); removeEventListener('pointerup', w[k + 1]); } } };
+};
+const starTex = () => X().canvasTex(64, 64, (c) => { c.translate(32, 32); c.fillStyle = '#ffe14a'; c.strokeStyle = '#b8860b'; c.lineWidth = 3; c.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? 12 : 28, a = -Math.PI / 2 + k * Math.PI / 5; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); c.fill(); c.stroke(); });
+MINI.incienso = { noFace: true, n: 'Humo de la Suerte', e: '🪔', d: 'En el templo, el humo del incienso trae buena suerte. La nube de humo se pasea por la plaza: muévete con tu palanca y quédate dentro del humo el mayor tiempo posible. 👊 Pega para sacar a los demás del humo, ⤴️ salta para esquivar, y si vuelves a tocar en el aire ⬇️ ¡caes aplastando a los que estén cerca! La nube se hace más pequeña.', how: () => '🕹️ Sigue el humo · 👊 Pega · ⤴️ Salta (en el aire ⬇️ aplasta)',
   run: async (S0) => {
-    const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#7ec4f0', '#d8efff', '#fff6e0'); st.setScene(sc); const n = S0.pl.length, R = 7;
-    F.floor(sc, 0x7fb069, 120); const plaza = mesh(new TH.CylinderGeometry(R + .4, R + .6, .3, 48), Mt(0xe0d2b0, { roughness: .95 }), 0, .15, 0); sc.add(plaza);
-    const hall = G.FZ_PARTS.hall ? G.FZ_PARTS.hall(8, 4) : null; if (hall) { hall.position.set(0, 0, -R - 4); sc.add(hall); }
+    const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#3aa8ff', '#bfe6ff', '#fff1d0'); st.setScene(sc); const n = S0.pl.length, R = 7, Y0 = .3, GR = 22;
+    F.floor(sc, 0x5cc23a, 120); const ptx = C.canvasTex(256, 256, (g) => { g.fillStyle = '#ead9b0'; g.fillRect(0, 0, 256, 256); g.strokeStyle = '#cdb98a'; g.lineWidth = 4; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) g.strokeRect(x * 64 + (y % 2) * 32, y * 64, 64, 64); }); ptx.wrapS = ptx.wrapT = TH.RepeatWrapping; ptx.repeat.set(4, 4);
+    const plaza = mesh(new TH.CylinderGeometry(R + .4, R + .6, .3, 48), new TH.MeshStandardMaterial({ map: ptx, roughness: .95 }), 0, .15, 0); sc.add(plaza); const edge = mesh(new TH.TorusGeometry(R + .45, .12, 6, 64), Mt(0xd42a1e), 0, .3, 0); edge.rotation.x = Math.PI / 2; sc.add(edge);
+    const FX2 = G.FZ_FX2; const hall = FX2 && FX2.hall ? FX2.hall({ w: 7, d: 4, post: 0xe0261e, roof: 0x2c3e66, shachi: true }) : G.FZ_PARTS.hall ? G.FZ_PARTS.hall(8, 4) : null; if (hall) { hall.position.set(0, 0, -R - 5); sc.add(hall); }
+    if (FX2 && FX2.sakura) for (const [x, z] of [[-11, -6], [11, -7], [-13, 3], [13, 2]]) { const tr = FX2.sakura(); tr.position.set(x, 0, z); tr.scale.setScalar(1.5); sc.add(tr); }
     for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2, l = G.FZ_PARTS.lanternStone(1.1); l.position.set(Math.cos(a) * (R + 1.4), 0, Math.sin(a) * (R + 1.4)); sc.add(l); }
     const bu = burner(); bu.scale.setScalar(.8); sc.add(bu);
     const cloud = new TH.Group(); sc.add(cloud); const puffs = []; for (let k = 0; k < 16; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffffff, transparent: true, opacity: .55, depthWrite: false })); s.userData = { a: rnd(0, 6.28), r: rnd(0, 1), y: rnd(.4, 2.6), sp: rnd(.4, 1) }; cloud.add(s); puffs.push(s); }
     const ring = mesh(new TH.RingGeometry(.95, 1, 40), new TH.MeshBasicMaterial({ color: 0xffd45a, transparent: true, opacity: .8 })); ring.rotation.x = -Math.PI / 2; ring.position.y = .33; cloud.add(ring);
-    const P = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + .4; const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(Math.cos(a) * 5, .3, Math.sin(a) * 5); sc.add(mon);
-      const rg = mesh(new TH.RingGeometry(.5, .66, 24), new TH.MeshBasicMaterial({ color: col(i) })); rg.rotation.x = -Math.PI / 2; rg.position.y = .02; mon.add(rg); P.push({ mon, in: [0, 0], v: new TH.Vector3(), luck: 0, cpu: S0.pl[i].kind !== 'human', lag: rnd(.25, .5), seen: new TH.Vector3() }); }
-    st.look(new TH.Vector3(0, 0, .8), 9.5, 10); st.camP.copy(st.camT);
-    const tg = F.tags(st, P.map(p => p.mon), 'sm'); const off = C.pads(S0.pl, 'stick', (i, x, y) => { P[i].in = [x, y]; });
+    const stx = starTex(), P = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + .4; const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(Math.cos(a) * 5, Y0, Math.sin(a) * 5); sc.add(mon);
+      const rg = mesh(new TH.RingGeometry(.5, .66, 24), new TH.MeshBasicMaterial({ color: col(i), transparent: true })); rg.rotation.x = -Math.PI / 2; rg.position.set(mon.position.x, Y0 + .02, mon.position.z); sc.add(rg); // sombra de color en el piso (se queda abajo al saltar)
+      const stars = new TH.Group(); for (let k = 0; k < 3; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: stx, transparent: true, depthWrite: false })); s.scale.setScalar(.32); stars.add(s); } stars.visible = false; sc.add(stars);
+      P.push({ mon, rg, stars, s0: mon.scale.x, in: [0, 0], v: new TH.Vector3(), kb: new TH.Vector3(), y: 0, vy: 0, slam: false, stun: 0, cd: 0, sq: 0, luck: 0, cpu: S0.pl[i].kind !== 'human', lag: rnd(.25, .5), seen: new TH.Vector3(), aggr: rnd(.35, .8), think: 0 }); }
+    // cámara que mete toda la plaza según la forma de la pantalla
+    const a0 = (st.cam && st.cam.aspect) || 1.4, tv = Math.tan(((st.cam && st.cam.fov) || 45) * Math.PI / 360), need = Math.max((R + 1) / (tv * a0), (R + 1.5) / tv * .8);
+    st.look(new TH.Vector3(0, 0, .6), need * .7 / (st.portrait ? 1.3 : 1), need * .82 / (st.portrait ? 1.25 : 1)); st.camP.copy(st.camT);
+    const tg = F.tags(st, P.map(p => p.mon), 'sm'); let go = false; const V3 = () => new TH.Vector3();
+    const flat = (p, q) => Math.hypot(p.mon.position.x - q.mon.position.x, p.mon.position.z - q.mon.position.z);
+    const knock = (q, fx, fz, pow, stun) => { const d = Math.hypot(fx, fz) || 1; q.kb.set(fx / d * pow, 0, fz / d * pow); q.stun = Math.max(q.stun, stun); q.vy = Math.max(q.vy, 3); act(q.mon, 'fall', stun + .4); };
+    const jump = (i) => { const p = P[i]; if (!go || p.stun > 0) return; if (p.y <= .001) { p.vy = 7.5; act(p.mon, 'jump', .9); C.tone(420, 0, .12, 'sine', .05, 700); pads.air(i, true); }
+      else if (!p.slam && p.y > .25) { p.slam = true; p.vy = -16; C.tone(700, 0, .15, 'sawtooth', .04, 200); } };
+    const hit = (i) => { const p = P[i]; if (!go || p.stun > 0 || p.cd > 0) return; p.cd = .9; let best = null, bd = 1.5; P.forEach((q, j) => { if (j === i || q.y > 1) return; const d = flat(p, q); if (d < bd) { bd = d; best = q; } });
+      const fx = best ? best.mon.position.x - p.mon.position.x : Math.sin(p.mon.rotation.y), fz = best ? best.mon.position.z - p.mon.position.z : Math.cos(p.mon.rotation.y); p.mon.rotation.y = Math.atan2(fx, fz); p.v.x += fx * 3; p.v.z += fz * 3;
+      act(p.mon, 'cheer', .5); C.tone(260, 0, .1, 'square', .05, 120);
+      if (best) { knock(best, fx, fz, 9, .6); const at = best.mon.position.clone().setY(best.mon.position.y + 1); st.burst(at, ['#ffd23a', '#ffffff', '#ff7a3a'], 16, { spd: 4, size: .35 }); FM5 && FM5.pop ? FM5.pop(st, at.clone().setY(at.y + .6), '¡PAF!', '#ffd23a') : 0; C.sfx.bump && C.sfx.bump(); } };
+    const FM5 = G.FZM5; const pads = smokePads(S0.pl, (i, x, y) => { P[i].in = [x, y]; }, jump, hit);
     let ca = rnd(0, 6.28), cr = 3.5, cv = 1, turn = 0; const cpos = new TH.Vector3(Math.cos(ca) * cr, 0, Math.sin(ca) * cr); cloud.position.copy(cpos);
-    await C.countdown(); const D = 30, ck = F.clock(D); let chimeT = 0;
+    await C.countdown(); go = true; const D = 30, ck = F.clock(D); let chimeT = 0;
     await F.runLoop(st, (t, dt) => { ck.set(t); const rad = 2.1 - t / D * .9; turn -= dt; if (turn <= 0) { turn = rnd(1.5, 3.2); cv = (Math.random() < .5 ? -1 : 1) * rnd(.35, .6) * (1 + t / D * .5); }
       ca += cv * dt / Math.max(1.5, cr) * 2.2; cr += (Math.sin(t * .7) * 1.6 + 3.8 - cr) * dt * .5; cpos.set(Math.cos(ca) * cr, 0, Math.sin(ca) * cr); cloud.position.copy(cpos); ring.scale.setScalar(rad);
       puffs.forEach(s => { const u = s.userData; u.a += dt * u.sp; u.y += dt * .5; if (u.y > 2.8) u.y = .4; s.position.set(Math.cos(u.a) * u.r * rad * .8, u.y, Math.sin(u.a) * u.r * rad * .8); s.scale.setScalar(rad * (1 + u.y * .25)); s.material.opacity = .55 * (1 - (u.y - .4) / 2.6) + .1; });
-      P.forEach((p, i) => { if (p.cpu) { p.seen.lerp(cpos, Math.min(1, dt / p.lag)); const d = p.seen.clone().sub(p.mon.position); d.y = 0; const l = d.length(); p.in = l > .4 ? [d.x / l * .85, d.z / l * .85] : [0, 0]; }
-        p.v.x += (p.in[0] * 5.5 - p.v.x) * Math.min(1, dt * 7); p.v.z += (p.in[1] * 5.5 - p.v.z) * Math.min(1, dt * 7); p.mon.position.x += p.v.x * dt; p.mon.position.z += p.v.z * dt;
-        P.forEach((q, j) => { if (j === i) return; const dx = p.mon.position.x - q.mon.position.x, dz = p.mon.position.z - q.mon.position.z, d = Math.hypot(dx, dz); if (d < .9 && d > 0) { p.mon.position.x += dx / d * (.9 - d) * .5; p.mon.position.z += dz / d * (.9 - d) * .5; } });
+      const inC = (p) => Math.hypot(p.mon.position.x - cpos.x, p.mon.position.z - cpos.z) < rad;
+      P.forEach((p, i) => { p.cd = Math.max(0, p.cd - dt); pads.cd(i, 1 - p.cd / .9); if (p.stun > 0) p.stun -= dt;
+        if (p.cpu && p.stun <= 0) { p.seen.lerp(cpos, Math.min(1, dt / p.lag)); const d = p.seen.clone().sub(p.mon.position); d.y = 0; const l = d.length(); p.in = l > .4 ? [d.x / l * .85, d.z / l * .85] : [0, 0];
+          p.think -= dt; if (p.think <= 0) { p.think = rnd(.35, .8); const near = P.filter((q, j) => j !== i && q.stun <= 0 && flat(p, q) < 1.3); const inside = inC(p);
+            if (near.length && p.cd <= 0 && Math.random() < p.aggr * (inside ? .9 : .5)) hit(i);
+            else if (p.y <= 0 && P.some((q, j) => j !== i && flat(p, q) < 2.2) && Math.random() < p.aggr * .3) { jump(i); p.slamAt = t + rnd(.35, .55); } } // salta para aplastar
+          if (p.slamAt && t >= p.slamAt) { p.slamAt = 0; jump(i); } }
+        const ctl = p.stun > 0 ? 0 : 1; p.v.x += (p.in[0] * 5.5 * ctl - p.v.x) * Math.min(1, dt * 7); p.v.z += (p.in[1] * 5.5 * ctl - p.v.z) * Math.min(1, dt * 7);
+        p.mon.position.x += (p.v.x + p.kb.x) * dt; p.mon.position.z += (p.v.z + p.kb.z) * dt; p.kb.multiplyScalar(Math.pow(.02, dt));
+        // salto y caída
+        if (p.y > 0 || p.vy > 0) { p.vy -= GR * dt; p.y += p.vy * dt; if (p.y <= 0) { p.y = 0; pads.air(i, false); const was = p.slam; p.slam = false; p.vy = 0;
+            if (was) { C.tone(90, 0, .35, 'triangle', .14, 50); st.burst(p.mon.position.clone().setY(Y0 + .2), ['#e6cd98', '#fff3d6', '#c9a46a'], 26, { spd: 5, size: .5, g: 4 }); const sw = mesh(new TH.RingGeometry(.3, .5, 32), new TH.MeshBasicMaterial({ color: 0xffffff, transparent: true, side: 2 })); sw.rotation.x = -Math.PI / 2; sw.position.copy(p.mon.position).setY(Y0 + .05); sc.add(sw); const t0 = performance.now(); st.fx.push({ obj: sw, upd: (now) => { const k = (now - t0) / 450; sw.scale.setScalar(1 + k * 4); sw.material.opacity = 1 - k; return k < 1; } });
+              P.forEach((q, j) => { if (j === i || q.y > .6) return; const d = flat(p, q); if (d < 1.8) { knock(q, q.mon.position.x - p.mon.position.x, q.mon.position.z - p.mon.position.z, 7, 1.3); q.sq = 1; if (FM5 && FM5.pop) FM5.pop(st, q.mon.position.clone().setY(2.2), '¡PLAF!', '#ff9a3a'); } }); }
+            else C.tone(200, 0, .06, 'sine', .03); } }
+        p.mon.position.y = Y0 + p.y;
+        P.forEach((q, j) => { if (j === i || Math.abs(p.y - q.y) > .8) return; const dx = p.mon.position.x - q.mon.position.x, dz = p.mon.position.z - q.mon.position.z, d = Math.hypot(dx, dz); if (d < .9 && d > 0) { p.mon.position.x += dx / d * (.9 - d) * .5; p.mon.position.z += dz / d * (.9 - d) * .5; } });
         const r = Math.hypot(p.mon.position.x, p.mon.position.z); if (r > R - .4) { p.mon.position.x *= (R - .4) / r; p.mon.position.z *= (R - .4) / r; } if (r < 1.3) { p.mon.position.x *= 1.3 / r; p.mon.position.z *= 1.3 / r; }
-        if (Math.hypot(p.v.x, p.v.z) > .5) C.turnTo(p.mon, Math.atan2(p.v.x, p.v.z), dt);
-        const inside = Math.hypot(p.mon.position.x - cpos.x, p.mon.position.z - cpos.z) < rad; if (inside) { p.luck += dt; p.mon.userData.hitK = .08; } tg.set(i, `${inside ? '✨' : '🌫️'} ${Math.floor(p.luck * 10)}`); });
-      chimeT -= dt; if (chimeT <= 0) { chimeT = .5; if (P.some(p => Math.hypot(p.mon.position.x - cpos.x, p.mon.position.z - cpos.z) < rad)) C.tone(1200 + ri(4) * 200, 0, .25, 'sine', .025); }
+        if (p.stun <= 0 && Math.hypot(p.v.x, p.v.z) > .5) C.turnTo(p.mon, Math.atan2(p.v.x, p.v.z), dt);
+        // aplastado: se queda chato un momento; mareado: estrellitas que giran
+        p.sq = Math.max(0, p.sq - dt * 1.2); const sy = 1 - p.sq * .55; p.mon.scale.set(p.s0 * (1 + p.sq * .35), p.s0 * sy, p.s0 * (1 + p.sq * .35));
+        p.rg.position.set(p.mon.position.x, Y0 + .02, p.mon.position.z); p.rg.scale.setScalar(1 - Math.min(.5, p.y * .15)); p.rg.material.opacity = 1 - Math.min(.6, p.y * .2);
+        p.stars.visible = p.stun > 0; if (p.stars.visible) { p.stars.position.copy(p.mon.position).setY(p.mon.position.y + 1.6 * sy); p.stars.children.forEach((s, k) => { const a = t * 6 + k * 2.09; s.position.set(Math.cos(a) * .4, Math.sin(t * 9 + k) * .05, Math.sin(a) * .4); }); }
+        const inside = inC(p); if (inside) { p.luck += dt; p.mon.userData.hitK = .08; } tg.set(i, `${p.stun > 0 ? '💫' : inside ? '✨' : '🌫️'} ${Math.floor(p.luck * 10)}`); });
+      chimeT -= dt; if (chimeT <= 0) { chimeT = .5; if (P.some(p => inC(p))) C.tone(1200 + ri(4) * 200, 0, .25, 'sine', .025); }
       tg.place(); return t >= D; });
-    off(); ck.rm(); P.forEach((p, i) => tg.set(i, `✨ ${Math.floor(p.luck * 10)}`)); tg.place(); await sleep(1300); tg.rm(); return F.rankBy(n, i => P[i].luck);
+    go = false; pads.off(); ck.rm(); P.forEach((p, i) => { p.stars.visible = false; p.mon.scale.setScalar(p.s0); p.mon.position.y = Y0; tg.set(i, `✨ ${Math.floor(p.luck * 10)}`); }); tg.place(); await sleep(1300); tg.rm(); return F.rankBy(n, i => P[i].luck);
   } };
 
 const NM = { kane: '¡Gooong!', temizu: 'Agua Pura', incienso: 'Humo de la Suerte' }; Object.keys(NM).forEach(k => { if (MINI[k]) MINI[k].n = NM[k]; });
