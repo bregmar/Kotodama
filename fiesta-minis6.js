@@ -64,7 +64,7 @@ MINI.kendama = { n: 'Kendama Hop', e: '🪀', d: 'La bola de tu kendama se mece 
       const mark = mesh(new TH.TorusGeometry(.3, .04, 6, 20), new TH.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: .6 }), 0, 0, 0); g.add(mark);
       const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(-.9, 0, .4); g.add(mon);
       P.push({ g, ken, big, small, spike, ball, str, mark, mon, ph: rnd(0, 6), sp: rnd(2.6, 3.0), lv: 0, pts: 0, busy: 0, cpu: cpu(S0, i), skill: rnd(.6, .9) }); }
-    const cv = F.camFor(st, n, W, 2.2); st.look(V3(0, 1.9, F.grid2(st, n) ? 1 : 0), cv.d, cv.h - 1.2); st.camP.copy(st.camT);
+    const two = F.grid2(st, n); if (two) G.FZ_TERRACE(sc, G.FZ_TERRACE.back(P.map(p => p.g)), { yb: 2.2 }); const cv = F.camFor(st, n, W, 2.2); if (two) st.look(V3(0, 3, .6), cv.d, cv.h + 1.6); else st.look(V3(0, 1.9, 0), cv.d, cv.h - 1.2); st.camP.copy(st.camT);
     const tg = F.tags(st, P.map(p => p.ken), 'sm'); P.forEach((p, i) => { p.ken.userData.tagY = 1.6; tg.set(i, `${CUPS[0][0]} · ⭐0`); });
     const tgtX = (p) => p.lv === 0 ? -.45 : p.lv === 1 ? .45 : 0, pos = (p) => { const L = 1.25, a = Math.sin(p.ph) * .9; return [Math.sin(a) * L, 1.75 + 1.25 - Math.cos(a) * L]; }; // pivote sobre el ken
     const tap = (i) => { const p = P[i]; if (p.busy > 0 || !st._fzGo) return; const [bx] = pos(p), ok = Math.abs(bx - tgtX(p)) < CUPS[p.lv][2] * .55; p.busy = .7; p.ok = ok; p.fx = bx; C.sfx.jump();

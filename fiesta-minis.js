@@ -53,16 +53,16 @@ MINI.daruma = { n: 'Infla el Daruma', e: '🔴', d: 'Toca tu botón lo más ráp
       const rod = new TH.Group(); rod.position.y = 1.1; pump.add(rod); rod.add(mesh(new TH.CylinderGeometry(.04, .04, .6, 8), M(0xbbbbbb, { metalness: .6 }), 0, .3, 0)); rod.add(mesh(new TH.BoxGeometry(.6, .1, .1), M(0x222222), 0, .6, 0));
       const mon = await C.makeMon(S0.pl[i].c, 1.25); mon.position.set(.95, 0, 1.75); mon.rotation.y = Math.PI; g.add(mon);
       P.push({ g, dar, cloth, rod, mon, taps: 0, acc: 0, cpu: S0.pl[i].kind !== 'human', rate: rnd(6.3, 8.6) }); }
-    const cv = camFor(st, n, W, 3.2); const view0 = () => st.look(new TH.Vector3(0, 1, grid2(st, n) ? .4 : 0), cv.d, cv.h); view0(); st.camP.copy(st.camT);
+    if (grid2(st, n)) G.FZ_TERRACE(sc, G.FZ_TERRACE.back(P.map(p => p.g)), { yb: 2.2 }); const cv = camFor(st, n, W, 3.2); const view0 = () => grid2(st, n) ? st.look(new TH.Vector3(0, 2.3, .2), cv.d, cv.h + 2.6) : st.look(new TH.Vector3(0, 1, 0), cv.d, cv.h); view0(); st.camP.copy(st.camT);
     const tap = (i) => { const p = P[i]; if (p.lock) return; p.taps++; p.rod.position.y = .75; p.mon.userData.hitK = .5; p.mon.userData.lean = .25; p.cloth.scale.y = .35 + Math.min(.4, p.taps * .006); if (Math.random() < .4) C.tone(220 + rnd(0, 60), 0, .08, 'triangle', .03, 140); };
     const off = C.pads(S0.pl, 'tap', tap); await C.countdown(); const D = 8, ck = clock(D);
     await runLoop(st, (t, dt) => { ck.set(t); P.forEach((p, i) => { if (p.cpu) { p.acc += dt * p.rate; while (p.acc > 1) { p.acc -= 1; tap(i); } } p.rod.position.y += (1.1 - p.rod.position.y) * Math.min(1, dt * 14); p.mon.userData.lean *= Math.pow(.02, dt); p.cloth.rotation.y += dt * p.taps * .01; }); return t >= D; });
     P.forEach(p => p.lock = true); off(); ck.rm(); await C.banner('¡Alto! Veamos los darumas…', 1300);
     const order = rankBy(n, i => P[i].taps), tg = tags(st, P.map(p => p.dar), 'big');
-    for (const i of order.slice().reverse()) { const p = P[i], pct = Math.round(Math.min(130, p.taps / 72 * 100)); st.look(p.g.position.clone().setY(1.4), 5.5, 2.2); await sleep(500);
+    for (const i of order.slice().reverse()) { const p = P[i], pct = Math.round(Math.min(130, p.taps / 72 * 100)); st.look(p.g.position.clone().setY(p.g.position.y + 1.4), 5.5, 2.2); await sleep(500);
       await st.tween(400, (k) => { p.cloth.position.y = .5 + k * 4; p.cloth.material.opacity = 1 - k; p.cloth.material.transparent = true; });
       drum(1500); await st.tween(1500, (k) => { const s = .35 + (pct / 100) * k * .9; p.dar.scale.set(s, Math.max(.12, s * k + .12 * (1 - k)), s); p.dar.rotation.z = Math.sin(k * 40) * .05 * k; tg.set(i, Math.round(pct * k) + '%'); tg.place(); });
-      p.dar.userData.tagY = 1.6 + pct / 100 * 2; tg.place(); C.sfx.hit(); st.burst(p.dar.position.clone().add(p.g.position).setY(2), [C.COLS[i], '#fff', '#ffd45a'], 30, { spd: 5 }); p.mon.userData.hitK = 1; if (pct >= 100) { C.sfx.fan(); st.confetti(p.g.position.clone().setY(3), 50); } await sleep(700); }
+      p.dar.userData.tagY = 1.6 + pct / 100 * 2; tg.place(); C.sfx.hit(); st.burst(p.dar.position.clone().add(p.g.position).setY(p.g.position.y + 2), [C.COLS[i], '#fff', '#ffd45a'], 30, { spd: 5 }); p.mon.userData.hitK = 1; if (pct >= 100) { C.sfx.fan(); st.confetti(p.g.position.clone().setY(p.g.position.y + 3), 50); } await sleep(700); }
     view0(); tg.place(); await sleep(1200); tg.rm(); return order;
   } };
 
@@ -129,7 +129,7 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '🍵', d: 'Cuatro pasos: calienta
       const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(0, 0, 1.6); mon.rotation.y = Math.PI; g.add(mon);
       P.push({ g, flame, kettle, steam, bowl, tea, foam, whisk, spoon, heap, gauge, fill, mon, sc: [0, 0, 0, 0], cpu: S0.pl[i].kind !== 'human', heat: 0, water: 0, stop: false, scoops: 0, tries: 0, strokes: 0, last: -1, acc: 0 }); }
     const judge = G.FZ_MONK(); judge.position.set(0, 0, grid2(st, n) ? -4.6 : -2.6); sc.add(judge);
-    const cvm = camFor(st, n, W, 2.6); const view = () => st.look(new TH.Vector3(0, .6, grid2(st, n) ? .6 : .3), cvm.d, cvm.h + .6); view(); st.camP.copy(st.camT);
+    if (grid2(st, n)) G.FZ_TERRACE(sc, G.FZ_TERRACE.back(P.map(p => p.g)), { yb: 2 }); const cvm = camFor(st, n, W, 2.6); const view = () => grid2(st, n) ? st.look(new TH.Vector3(0, 1.8, .4), cvm.d, cvm.h + 2.8) : st.look(new TH.Vector3(0, .6, .3), cvm.d, cvm.h + .6); view(); st.camP.copy(st.camT);
     let phase = 0; const tg = tags(st, P.map(p => p.bowl), 'sm'); P.forEach(p => p.bowl.userData.tagY = 1.6);
     const input = (i, s) => { const p = P[i];
       if (phase === 1) { p.heat = Math.min(1.15, p.heat + .045); p.flame.scale.setScalar(.5 + p.heat * .6); p.mon.userData.hitK = .3; }
@@ -158,8 +158,8 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '🍵', d: 'Cuatro pasos: calienta
     ck.rm(); offL(); phase = 0; P.forEach(p => { p.sc[3] = Math.min(100, Math.round(p.strokes / 80 * 100)); p.whisk.visible = false; });
     // el maestro prueba
     tg.rm(); await C.banner('🧓 El maestro del té prueba cada taza…', 1500); const tot = P.map(p => p.sc[0] * .2 + p.sc[1] * .2 + p.sc[2] * .25 + p.sc[3] * .35);
-    for (let i = 0; i < n; i++) { const p = P[i], to = p.g.position.clone().add(new TH.Vector3(.55, 0, -.8)); const from = judge.position.clone(); await st.tween(600, (k) => judge.position.lerpVectors(from, to, k)); st.look(to.clone().setY(1.2), 4.2, 2);
-      judge.lookAt(p.g.position.x + .55, 0, .25); await st.tween(700, (k) => { judge.rotation.x = Math.sin(k * Math.PI) * .3; }); const stars = Math.max(1, Math.round(tot[i] / 20)); const s = C.emojiSprite('⭐'.repeat(stars).slice(0, 10), 1.6); s.scale.set(3, .9, 1); s.position.copy(to).setY(2.6); sc.add(s); drum(500); await sleep(500); C.sfx.hit(); if (stars >= 4) C.sfx.fan(); p.mon.userData.hitK = 1; await sleep(700); }
+    for (let i = 0; i < n; i++) { const p = P[i], to = p.g.position.clone().add(new TH.Vector3(.55, 0, -.8)); const from = judge.position.clone(); await st.tween(600, (k) => judge.position.lerpVectors(from, to, k)); st.look(to.clone().setY(to.y + 1.2), 4.2, 2);
+      judge.lookAt(p.g.position.x + .55, 0, .25); await st.tween(700, (k) => { judge.rotation.x = Math.sin(k * Math.PI) * .3; }); const stars = Math.max(1, Math.round(tot[i] / 20)); const s = C.emojiSprite('⭐'.repeat(stars).slice(0, 10), 1.6); s.scale.set(3, .9, 1); s.position.copy(to).setY(to.y + 2.6); sc.add(s); drum(500); await sleep(500); C.sfx.hit(); if (stars >= 4) C.sfx.fan(); p.mon.userData.hitK = 1; await sleep(700); }
     view(); await sleep(900); return rankBy(n, i => tot[i]);
   } };
 

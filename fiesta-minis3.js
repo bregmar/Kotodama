@@ -202,7 +202,7 @@ MINI.nubes = { n: 'Nubes de Raijin', e: '☁️', d: 'Cada quien vuela en su nub
       const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.y = .35; mon.rotation.y = Math.PI; g.add(mon); P.push({ g, cl, mon, cx, lane: 1, x: 0, pts: 0, stun: 0, cpu: S0.pl[i].kind !== 'human' }); }
     const objs = []; const spawn = (z) => P.forEach((p, i) => { const bad = Math.random() < .3, lane = ri(3); const o = bad ? mesh(new TH.SphereGeometry(.5, 10, 8), Mt(0x45405a, { roughness: 1 })) : C.emojiSprite('⚡', .7); o.position.set(p.cx + (lane - 1) * 1, .8, z); sc.add(o); objs.push({ o, i, lane, bad, on: true }); });
     for (let z = -6; z > -60; z -= 4) spawn(z);
-    st.look(new TH.Vector3(0, .5, -2), 6 + n * 1.6, 4.5); st.camP.copy(st.camT); const tg = F.tags(st, P.map(p => p.mon), 'sm');
+    G.FZ_FIT(st, new TH.Vector3(0, .5, -2), 6 + n * 1.6, 4.5, (n - 1) / 2 * LW + 1.2, 2); st.camP.copy(st.camT); const tg = F.tags(st, P.map(p => p.mon), 'sm');
     const off = F.pads2(S0.pl, (i, s) => { const p = P[i]; if (p.stun > 0) return; p.lane = Math.max(0, Math.min(2, p.lane + (s ? 1 : -1))); C.tone(600 + s * 100, 0, .04, 'sine', .04); });
     const ck = F.clock(25); await C.countdown(); let next = -60;
     await F.runLoop(st, (t, dt) => { ck.set(t); const v = 8 + t * .25; objs.forEach(ob => { ob.o.position.z += v * dt; if (ob.o.position.z > 6) { sc.remove(ob.o); ob.on = false; } }); next += v * dt; if (next > -56) { spawn(-60); next = -60; }
