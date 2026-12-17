@@ -337,6 +337,8 @@ body.pz-on .ar-ov{z-index:220}
 .fz-tags{position:absolute;inset:0;pointer-events:none;z-index:6}
 .fz-tag{position:fixed;transform:translate(-50%,-100%);background:#fff;border:3px solid var(--c);border-radius:14px;padding:2px 10px;font:900 18px system-ui;color:#333;white-space:nowrap;box-shadow:0 4px 10px #0004}
 .fz-tag:empty{display:none}.fz-tag.big{font-size:34px;padding:4px 16px}.fz-tag.sm{font-size:15px}
+/* celular: letreros chicos y translúcidos para que no tapen a los jugadores */
+@media (max-width:540px),(max-height:540px){.fz-tag{font-size:13px;padding:1px 7px;border-width:2px;border-radius:10px;background:#ffffffd9;box-shadow:0 2px 6px #0003}.fz-tag.big{font-size:20px;padding:2px 10px}.fz-tag.sm{font-size:12px}}
 .fz-split{position:absolute;inset:0;display:grid;grid-template-columns:repeat(var(--cols),1fr);grid-template-rows:repeat(var(--rows),1fr);pointer-events:none;z-index:5}
 .fz-split div{box-shadow:inset 0 0 0 3px var(--c),inset 0 0 0 5px #fff}
 .fz-ab{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--c);color:#222;font-weight:900;border:2px solid #fff;box-shadow:0 2px 4px #0004;margin-right:4px}
@@ -842,3 +844,6 @@ img.fz-gl{width:1.25em!important;height:1.25em!important;object-fit:contain!impo
 .fz-cs-lv.l0{background:#3fbf6a}.fz-cs-lv.l1{background:#f0a020}.fz-cs-lv.l2{background:#e0345a}
 .fz-ctl .fz-lvt{display:block;font-size:11px;opacity:.85}
 .fz-skipcpu{margin-top:8px}
+/* celular (pantalla principal): botones de los minijuegos más chicos para que no tapen a los jugadores */
+@media (max-height:500px),(max-width:500px){#fzov .fz-pads>.fz-pad,#fzov .fz-pads>.fz-pad2,#fzov .fz-pads>.fz-pad4,#fzov .fz-pads>.fz-spad{zoom:.74}}
+@media (max-height:500px),(max-width:500px){#fzov.fz-has-top .fzh-say{top:calc(env(safe-area-inset-top) + 136px);font-size:18px;padding:5px 14px}#fzov.fz-has-top .fzh-say.rd,#fzov.fz-has-top .fzh-say.wt{font-size:22px}}

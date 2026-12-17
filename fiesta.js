@@ -222,7 +222,7 @@ const makeMon = async (c, h) => {
     m.scale.setScalar(k); m.position.set(-ct.x * k, -bx.min.y * k, -ct.z * k); const pv = new TH.Group(); pv.rotation.y = -Math.PI / 2 - (glb.userData.yaw || 0); pv.add(m); g.add(pv);
     g.userData.soft = K.softBody ? K.softBody(pv) : null; g.userData.h = h; g.userData.w = h * Math.max(.6, Math.min(1.3, Math.max(sz.x, sz.z) / (sz.y || 1)));
   } else { const tx = await loadTex(img(c)); const sp = new TH.Sprite(new TH.SpriteMaterial({ map: tx, transparent: true, alphaTest: .05 })); const ar = tx ? tx.image.width / tx.image.height : 1; sp.center.set(.5, .02); sp.scale.set(h * ar, h, 1); g.add(sp); g.userData.h = h; g.userData.w = h * ar; }
-  return g;
+  g.userData.pc = c; return g;
 };
 const canvasTex = (w, h, draw) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h); const t = new (T().CanvasTexture)(cv); t.colorSpace = 'srgb'; return t; };
 const emojiSprite = (txt, size = 1, bg) => { const t = canvasTex(256, 256, (g, w, h) => { if (bg) { g.fillStyle = bg; g.beginPath(); g.arc(128, 128, 120, 0, 7); g.fill(); g.lineWidth = 12; g.strokeStyle = '#fff'; g.stroke(); } g.font = `${bg ? 150 : 200}px system-ui, "Apple Color Emoji"`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(txt, 128, 140); });
@@ -265,7 +265,7 @@ class Stage {
     this.upd.forEach(f => f(t, dt));
     this.s.traverse(o => { const U = o.userData && o.userData.soft; if (U) { const wp = o.getWorldPosition(this._v || (this._v = new (T().Vector3)())); U.uT.value = t; U.uBase.value = wp.y; U.uH.value = o.userData.h || 1; U.uC.value.copy(wp); o.userData.hitK = (o.userData.hitK || 0) * .92; U.uHit.value = o.userData.hitK; U.uAmp.value = o.userData.amp || 1;
       const L = o.userData.lean || 0, a = o.rotation.y; U.uFwd.value.set(Math.sin(a), 0, Math.cos(a)); U.uSide.value.set(Math.cos(a), 0, -Math.sin(a)); U.uBend.value.set(-Math.sin(a) * L, 0, -Math.cos(a) * L); } });
-    this.camP.lerp(this.camT, .06); this.cam.position.copy(this.camP); this.cam.lookAt(this.camAt);
+    this.camP.lerp(this.camT, .06); this.cam.position.copy(this.camP); this.cam.lookAt(this.camAt); if (this.post && !this.render2) this.post(dt); // p. ej. que quepan todos los jugadores (fiesta-vista.js)
     if (this.s.userData.sun) { this.s.userData.sun.position.set(this.camAt.x + 12, 24, this.camAt.z + 10); this.s.userData.sun.target.position.copy(this.camAt); }
     if (this.lk) this.lk.frame(dt, t);
     if (this.render2) this.render2(this.r); else if (!(this.lk && this.lk.render(this.r, this.s, this.cam))) this.r.render(this.s, this.cam); }
@@ -773,12 +773,12 @@ const useItem = async (i) => {
 };
 // minijuego aparte (duelo o premio) con su presentación
 // Mario (2026-12-16): los minijuegos iban muy acelerados; todo lo que se mueve en ellos va a este ritmo
-const PACE = .8; let FACE = null; const minOn = (on, M) => { G.FZ_CURM = on ? M : null; if (on) loadEnd(); S.st.pace = on ? PACE : 1; FACE = on && !(M && M.noFace) ? { cam: S.st.cam } : null; const o = $('#fzov'); if (o) o.classList.toggle('fz-mini-on', !!on); };
+const PACE = .8; let FACE = null; const minOn = (on, M) => { G.FZ_CURM = on ? M : null; if (on) loadEnd(); S.st.pace = on ? PACE : 1; S.st.post = on && G.FZ_GUARD && !(M && M.noFit) ? G.FZ_GUARD(S.st, S.pl) : null; FACE = on && !(M && M.noFace) ? { cam: S.st.cam } : null; const o = $('#fzov'); if (o) o.classList.toggle('fz-mini-on', !!on); };
 // Final de minijuego (pedido de Mario): cámara lenta con «¡Terminó!», luego la cámara va al ganador, festeja y le llueven sus monedas
 // voz original (generada con IA para Kotodama, no copiada de ningún juego) que grita «¡Terminó!» junto con el letrero
 let endBuf = null, endLoad = null; const loadEnd = () => { const a = ac(); if (!a || endBuf || endLoad) return endLoad; endLoad = fetch('snd/termino.mp3').then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => a.decodeAudioData(b, ok, no))).then(b => { endBuf = b; }).catch(() => { endLoad = null; }); return endLoad; };
 const sayEnd = () => { try { const a = ac(); if (!a) return; if (!endBuf) { loadEnd(); return; } const s = a.createBufferSource(), g = a.createGain(); g.gain.value = .9; s.buffer = endBuf; s.connect(g).connect(a.destination); s.start(); } catch (e) {} };
-const endCine = async (pl, wi, gain) => { const ws = (Array.isArray(wi) ? wi : [wi]).filter(i => pl[i]), st = S.st, TH = T(), p = pl[ws[0]]; if (!p || !st || !st.s) return; st.render2 = null; $$('#fzov .fz-pads, #fzov .fz-tags, #fzov .fz-eyes').forEach(e => { e.style.transition = 'opacity .4s'; e.style.opacity = 0; });
+const endCine = async (pl, wi, gain) => { const ws = (Array.isArray(wi) ? wi : [wi]).filter(i => pl[i]), st = S.st, TH = T(), p = pl[ws[0]]; st.post = null; if (!p || !st || !st.s) return; st.render2 = null; $$('#fzov .fz-pads, #fzov .fz-tags, #fzov .fz-eyes').forEach(e => { e.style.transition = 'opacity .4s'; e.style.opacity = 0; });
   st.pace = .28; banner('<b class="big">¡TERMINÓ!</b>', 950, 'cd'); sayEnd(); bell(784, 0, .5, .08); bell(1175, .12, .7, .07); await sleep(1000); st.pace = 1;
   const mons = ws.map(i => { let m = null; st.s.traverse(o => { if (!m && o.userData && o.userData.pc === pl[i].c && o !== pl[i].obj && o.visible) m = o; }); return m; }).filter(Boolean); if (!mons.length) return; const mon = mons[0];
   const at = mons.reduce((v, m) => v.add(m.getWorldPosition(new TH.Vector3())), new TH.Vector3()).multiplyScalar(1 / mons.length), spread = mons.reduce((d, m) => Math.max(d, m.getWorldPosition(new TH.Vector3()).distanceTo(at)), 0), a0 = st.camAt.clone(), tgt = at.clone().setY(at.y + .75), sideV = st.camP.clone().sub(at).setY(0); if (sideV.lengthSq() < .01) sideV.set(0, 0, 1); sideV.normalize();

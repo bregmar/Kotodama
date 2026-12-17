@@ -102,7 +102,7 @@ MINI.onsen = { n: 'Aguanta en el Onsen', e: '♨️', d: 'Todos en el baño term
     const sign = X().emojiSprite('♨️', 1.5); sign.position.set(0, 3.4, -R * .75 - .6); sc.add(sign);
     const P = []; for (let i = 0; i < n; i++) { const a = Math.PI * (1.15 + i / Math.max(1, n - 1) * .7) * (n > 1 ? 1 : 0) + (n > 1 ? 0 : Math.PI * 1.5); const hx = Math.cos(a) * R * .55, hz = -Math.sin(a) * R * .4;
       const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(hx, -.25, hz); sc.add(mon); const towel = mesh(new TH.BoxGeometry(.4, .06, .3), Mt(0xffffff), 0, 1.15, 0); mon.add(towel);
-      const out = V3(hx * 1.9, 0, hz + 1.8 + (Math.abs(hx) < .5 ? 1 : 0)); P.push({ mon, home: V3(hx, -.25, hz), out, pts: 0, inW: true, cpu: cpu(S0, i), gut: G.FZ_K(cpu(S0, i), 'g', rnd(.6, 1)) }); }
+      const out = V3(hx * 1.45, 0, hz + 1.5 + (Math.abs(hx) < .5 ? .9 : 0)); /* salen cerca para que se vean completos */ P.push({ mon, home: V3(hx, -.25, hz), out, pts: 0, inW: true, cpu: cpu(S0, i), gut: G.FZ_K(cpu(S0, i), 'g', rnd(.6, 1)) }); }
     st.look(V3(0, .5, .3), 6 + n * .7, 3.8); st.camP.copy(st.camT); const tg = F.tags(st, P.map(p => p.mon), 'sm'); P.forEach((p, i) => tg.set(i, '♨️ 0'));
     let state = 'wait', t0 = 0, boil = 0, rt = 0;
     const leave = (i) => { const p = P[i]; if (state !== 'go' || !p.inW) return; p.inW = false; const g = Math.round(rt * 10) / 10; p.got = g; C.sfx.hop(); act(p.mon, 'jump', 1);

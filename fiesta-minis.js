@@ -15,8 +15,12 @@ const clock = (secs) => { const el = document.createElement('div'); el.className
 const tags = (st, objs, cls = '') => { const box = document.createElement('div'); box.className = 'fz-tags'; document.getElementById('fzov').appendChild(box);
   const els = objs.map((o, i) => { const e = document.createElement('div'); e.className = 'fz-tag ' + cls; e.style.setProperty('--c', X().COLS[i]); box.appendChild(e); return e; });
   const v = new (T().Vector3)();
-  return { set: (i, html) => { els[i].innerHTML = html; }, place: (cam, vp) => objs.forEach((o, i) => { if (!o) return; o.getWorldPosition(v); v.y += o.userData.tagY || 2.4; v.project(Array.isArray(cam) ? cam[i] : (cam || st.cam)); const r = st.r.domElement.getBoundingClientRect(); const W = vp ? vp[i] : [0, 0, 1, 1];
-      els[i].style.left = (r.left + (W[0] + (v.x + 1) / 2 * W[2]) * r.width) + 'px'; els[i].style.top = (r.top + (1 - (W[1] + (v.y + 1) / 2 * W[3])) * r.height) + 'px'; }), rm: () => box.remove() }; };
+  return { set: (i, html) => { els[i].innerHTML = html; }, place: (cam, vp) => { objs.forEach((o, i) => { if (!o) return; o.getWorldPosition(v); v.y += o.userData.tagY || 2.4; v.project(Array.isArray(cam) ? cam[i] : (cam || st.cam)); const r = st.r.domElement.getBoundingClientRect(); const W = vp ? vp[i] : [0, 0, 1, 1];
+      const hw = (els[i].offsetWidth || 0) / 2 + 3, L = r.left + (W[0] + (v.x + 1) / 2 * W[2]) * r.width; els[i].style.left = Math.max(hw, Math.min(innerWidth - hw, L)) + 'px'; /* que el letrero no se salga de la pantalla */ els[i].style.top = (r.top + (1 - (W[1] + (v.y + 1) / 2 * W[3])) * r.height) + 'px'; els[i]._x = Math.max(hw, Math.min(innerWidth - hw, L)); els[i]._y = parseFloat(els[i].style.top); els[i]._w = hw * 2; });
+      // si dos letreros se enciman, el de atrás sube un poco (se ven todos y no tapan a otros jugadores)
+      if (!vp) { const L2 = els.filter((e, i) => objs[i] && e.innerHTML).sort((a, b) => b._y - a._y), done = []; for (const e of L2) { const h = (e.offsetHeight || 24) + 2; let y = e._y;
+        for (let g = 0; g < 6; g++) { const hit = done.find(d => Math.abs(d._x - e._x) < (d._w + e._w) / 2 && Math.abs(d._yy - y) < h); if (!hit) break; y = hit._yy - h; }
+        e._yy = y; e.style.top = y + 'px'; done.push(e); } } }, rm: () => box.remove() }; };
 // controles de dos botones (izquierda / derecha) por jugador en su esquina
 const pads2 = (players, onInput, labels = ['◀', '▶']) => {
   const C = X(), box = document.createElement('div'); box.className = 'fz-pads'; const hs = players.map((p, i) => i).filter(i => players[i].kind === 'human');
