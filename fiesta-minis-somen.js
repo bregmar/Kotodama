@@ -121,16 +121,47 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '🥢', get noDress() { return S3on(); },
     off(); ck.rm(); tg.rm(); await sleep(500); S0.lastScores = P.map(p => p.sc); const order = F.rankBy(n, i => P[i].sc); const w = P[order[0]]; act(w.mon, 'jump', 2); st.confetti(w.mon.position.clone().setY(2.5), 60); C.sfx.fan(); await sleep(1400); return order; } };
 
 // ===================== Yukigassen: guerra de bolas de nieve =====================
-MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', d: 'Guerra de bolas de nieve en la aldea nevada. Tu mira cambia sola de un rival a otro: lanza ❄️ cuando apunte a quien quieras. Si te lanzan a ti verás ⚠️: ¡agáchate 🛡️ detrás de tu muro! Cada golpe vale un punto.', how: () => '🛡️ agáchate · ❄️ lanza',
+// Yukigassen: aldea de Shirakawa-gō en la hora azul, con ventanas encendidas, cedros nevados y montañas blancas
+const gassho2 = () => { const TH = T(), FX2 = G.FZ_FX2, B = FX2.B(), Wn = FX2.B(), wins = [], th = 0x8a6a40, wood = 0x4a3020, pl = 0xf2ece0, A = 1.05, E = 2.3, Y0 = 2.3, RH = E * Math.tan(A);
+  B.add('box', 0, .15, 0, 4.6, .3, 3.6, 0x8a8a90).add('box', 0, 1.25, 0, 4.2, 2, 3.2, wood);
+  for (let k = 0; k < 3; k++) { B.add('box', -1.3 + k * 1.3, 1.25, 1.62, 1.05, 1.6, .05, pl); Wn.add('box', -1.3 + k * 1.3, 1.35, 1.66, .7, .55, .04, 0xffc870); wins.push([-1.3 + k * 1.3, 1.35, 1.8]); }
+  [-1, 1].forEach(sd => { const L = E / Math.cos(A); B.add('box', 0, Y0 + RH / 2, sd * E / 2, 5.4, .6, L + .5, th, 0, sd * A); const nx = Math.cos(A), ny = Math.sin(A); B.add('box', 0, Y0 + RH / 2 + ny * .0 + .36 * Math.cos(A), sd * (E / 2 + .36 * Math.sin(A)), 5.55, .26, L + .55, 0xf8faff, 0, sd * A); });
+  B.add('box', 0, Y0 + RH + .15, 0, 5.6, .3, .5, 0xf8faff);
+  [-1, 1].forEach(sx => { for (let r = 0; r < 4; r++) { const y = Y0 + .4 + r * RH / 4.2, w = (E * 2 - .2) * (1 - (r + .5) / 4.4); B.add('box', sx * 2.12, y, 0, .08, RH / 4.4, w, r % 2 ? pl : wood); if (r < 3) { Wn.add('box', sx * 2.17, y, 0, .04, .32, Math.min(.9, w * .4), 0xffc870); wins.push([sx * 2.3, y, 0]); } } });
+  const g = new TH.Group(); g.add(B.mesh({ noise: .06 })); g.add(Wn.mesh({ cast: false, mat: new TH.MeshBasicMaterial({ vertexColors: true, color: new TH.Color(1.5, 1.35, 1.1) }) })); g.userData.wins = wins; return g; };
+const snowyCedar = () => { const TH = T(), FX2 = G.FZ_FX2, FX = G.FZ_FX, B = FX2.B(); B.seg([0, 0, 0], [0, 1.1, 0], .16, 0, 0x4a3020);
+  for (let k = 0; k < 5; k++) { const r = 1.45 - k * .25, y = .9 + k * .62; B.add('cone', rnd(-.04, .04), y, rnd(-.04, .04), r * 2, 1.05, r * 2, FX2.shade(0x24503e, k * .02), rnd(0, 6)).add('cone', rnd(-.06, .06), y + .2, rnd(-.06, .06), r * 1.75, .62, r * 1.75, 0xf4f7ff, rnd(0, 6)); }
+  const g = new TH.Group(); g.add(B.mesh({ ao: true, ao0: .7, mat: FX ? FX.vmat('snowcedar3', { flatShading: true, roughness: .85 }, .015) : null })); return g; };
+const yukiDeco = (st, sc) => { const TH = T(), S3 = G.FZ_SCN3, FX2 = G.FZ_FX2, low = S3.low();
+  S3.light(sc, { sky: '#a8b8ff', ground: '#6a70a8', hemi: .95, sunC: '#ffc49a', sun: 1.55, fog: ['#8a9ad0', 34, 150] });
+  S3.sky(st, sc, { top: '#16245e', mid: '#4d63ae', hor: '#f2b0b0', low: '#9fb0dc', sun: [.2, .04, -1], sunC: '#ffb890', halo: 1.3, disc: 0, stars: .6, clouds: .4, cloud: '#c8b8d8', cloudS: '#4a4a7a' });
+  S3.ranges(sc, { haze: '#a8b4e0', sunA: -1.4, layers: [{ r: 230, h: 64, col: '#7a86c0', rim: '#f4dcea', snow: .35, snowC: '#f4f0ff', seed: 1.9, mist: .55 }, { r: 160, h: 36, col: '#5a68a8', rim: '#d8c8e8', snow: .5, seed: 4.6, mist: .5 }] });
+  S3.mist(sc, { r: 120, h: 14, col: '#c8d0f0', a: .5 });
+  const L = []; for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2 + .2, r = rnd(20, 25), h = gassho2(); h.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); h.rotation.y = -a - Math.PI / 2; h.scale.setScalar(1.05); sc.add(h); h.updateMatrixWorld(true);
+    h.userData.wins.forEach(w => { const v = new TH.Vector3(...w).applyMatrix4(h.matrixWorld); L.push([v.x, v.y, v.z, '#ffb860']); }); }
+  S3.glows(st, sc, L, { size: 2.2, a: .5 });
+  const sk = (x, z) => Math.hypot(x, z) < 11.5 || Math.hypot(x + 13.2, z + 3.5) < 3 || Math.hypot(x - 13, z + 5.5) < 3 || Math.hypot(x + 9, z + 15) < 3 || L.some(p => Math.hypot(p[0] - x, p[2] - z) < 3.2);
+  S3.grove(sc, snowyCedar, S3.ring(low ? 26 : 44, 12, 36, { skip: sk, gap: 2.2, s: [1, 1.7] }), { variants: 3, cast: true });
+  const lp = []; for (let k = 0; k < 6; k++) { const a = k / 6 * 6.28; lp.push([Math.cos(a) * 10.5, 1.25, Math.sin(a) * 10.5, '#ffc070']); }
+  const LB = FX2.B(); lp.forEach(p => LB.add('box', p[0], p[1], p[2], .5, .36, .5, 0xffc070)); sc.add(LB.mesh({ cast: false, mat: new TH.MeshBasicMaterial({ vertexColors: true, color: new TH.Color(1.6, 1.3, .9) }) }));
+  // kamakura: iglús de nieve con una vela adentro
+  const KB = FX2.B(), KL = FX2.B(); [[-13.2, -3.5], [13, -5.5], [-9, -15]].forEach(([x, z]) => { const ry = Math.atan2(-x, -z); KB.add('hemi', x, 0, z, 3.4, 3, 3.4, 0xf2f5ff, ry); KB.add('cyl12', x + Math.sin(ry) * 1.55, .55, z + Math.cos(ry) * 1.55, 1.3, 1.1, .5, 0xe8ecfa, ry, Math.PI / 2);
+    KL.add('cyl12', x + Math.sin(ry) * 1.62, .52, z + Math.cos(ry) * 1.62, 1.0, .9, .05, 0xffa850, ry, Math.PI / 2); lp.push([x + Math.sin(ry) * 1.9, .7, z + Math.cos(ry) * 1.9, '#ff9a40']); });
+  sc.add(KB.mesh({ noise: .02 })); sc.add(KL.mesh({ cast: false, mat: new TH.MeshBasicMaterial({ vertexColors: true, color: new TH.Color(1.4, 1.1, .8) }) }));
+  S3.glows(st, sc, lp, { size: 4.5, a: .75 }); S3.pools(sc, lp.map(p => [p[0], 4.6, p[2], '#ff8a30', .4]));
+  S3.motes(st, sc, { kind: 'snow', n: low ? 220 : 380, box: [0, 7, 0, 44, 14, 44], cols: ['#ffffff', '#eef4ff'], size: .13, fall: 1.1, wind: .25, sway: .5 }); };
+
+MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress() { return S3on(); }, d: 'Guerra de bolas de nieve en la aldea nevada. Tu mira cambia sola de un rival a otro: lanza ❄️ cuando apunte a quien quieras. Si te lanzan a ti verás ⚠️: ¡agáchate 🛡️ detrás de tu muro! Cada golpe vale un punto.', how: () => '🛡️ agáchate · ❄️ lanza',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#8fb8ff', '#dfeaff', '#ffffff'); st.setScene(sc); sc.fog.near = 30; sc.fog.far = 90; const n = S0.pl.length;
     const snow = M(0xf4f8ff, { roughness: .9 }); const snowT = C.canvasTex(256, 256, (g) => { g.fillStyle = '#f4f8ff'; g.fillRect(0, 0, 256, 256); for (let k = 0; k < 90; k++) { const r = rnd(8, 40); const gr = g.createRadialGradient(0, 0, 0, 0, 0, r); gr.addColorStop(0, 'rgba(170,195,240,.35)'); gr.addColorStop(1, 'rgba(170,195,240,0)'); g.save(); g.translate(rnd(0, 256), rnd(0, 256)); g.fillStyle = gr; g.fillRect(-r, -r, 2 * r, 2 * r); g.restore(); } }); snowT.wrapS = snowT.wrapT = TH.RepeatWrapping; snowT.repeat.set(14, 14); const fl = new TH.Mesh(new TH.CircleGeometry(80, 48), M(0xffffff, { map: snowT, roughness: .95 })); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; sc.add(fl);
     // aldea con casas de techo de paja muy inclinado cubiertas de nieve, pinos y faroles nevados
     const gassho = () => { const g = new TH.Group(); g.add(mesh(new TH.BoxGeometry(4, 2, 3), M(0x6b4a2a), 0, 1, 0)); const rf = mesh(new TH.ConeGeometry(3.4, 5, 4), M(0x9a7a4a, { flatShading: true }), 0, 4.4, 0); rf.rotation.y = Math.PI / 4; rf.scale.set(1, 1, .65); g.add(rf); const sn = mesh(new TH.ConeGeometry(3.5, 4.2, 4), snow, 0, 4.9, 0); sn.rotation.y = Math.PI / 4; sn.scale.set(1.02, 1, .68); g.add(sn); for (let k = 0; k < 3; k++) g.add(mesh(new TH.BoxGeometry(.6, .5, .05), M(0xffd98a, { emissive: 0xffa040, emissiveIntensity: .7 }), -1.2 + k * 1.2, 1.1, 1.53)); return g; };
-    for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2 + .2, r = rnd(20, 26), h = gassho(); h.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); h.rotation.y = -a - Math.PI / 2; sc.add(h); }
-    for (let k = 0; k < 30; k++) { const a = rnd(0, 6.28), r = rnd(12, 30), g = G.FZ_PARTS.pine(rnd(1, 1.6)); g.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); sc.add(g); const cap = mesh(new TH.ConeGeometry(.9 * g.scale.x, .6, 8), snow, g.position.x, 3.3 * g.scale.x, g.position.z); sc.add(cap); }
+    const fancy = S3on(); if (fancy) yukiDeco(st, sc);
+    if (!fancy) for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2 + .2, r = rnd(20, 26), h = gassho(); h.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); h.rotation.y = -a - Math.PI / 2; sc.add(h); }
+    if (!fancy) for (let k = 0; k < 30; k++) { const a = rnd(0, 6.28), r = rnd(12, 30), g = G.FZ_PARTS.pine(rnd(1, 1.6)); g.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); sc.add(g); const cap = mesh(new TH.ConeGeometry(.9 * g.scale.x, .6, 8), snow, g.position.x, 3.3 * g.scale.x, g.position.z); sc.add(cap); }
     for (let k = 0; k < 6; k++) { const a = k / 6 * 6.28, L2 = G.FZ_PARTS.lanternStone(1.1); L2.position.set(Math.cos(a) * 10.5, 0, Math.sin(a) * 10.5); sc.add(L2); sc.add(mesh(new TH.SphereGeometry(.45, 10, 6, 0, 6.3, 0, 1.4), snow, L2.position.x, 1.75, L2.position.z)); }
     // copos de nieve
-    const flakes = []; for (let k = 0; k < 140; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffffff, transparent: true, opacity: .85, depthWrite: false })); s.scale.setScalar(rnd(.12, .25)); s.position.set(rnd(-18, 18), rnd(0, 14), rnd(-18, 18)); sc.add(s); flakes.push(s); }
+    const flakes = []; if (!fancy) for (let k = 0; k < 140; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffffff, transparent: true, opacity: .85, depthWrite: false })); s.scale.setScalar(rnd(.12, .25)); s.position.set(rnd(-18, 18), rnd(0, 14), rnd(-18, 18)); sc.add(s); flakes.push(s); }
     // jugadores en círculo, cada uno detrás de su muro de nieve
     const R = n === 2 ? 5.5 : 6.2, P = [];
     for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + Math.PI / 2, x = Math.cos(a) * R, z = Math.sin(a) * R; const mon = await C.makeMon(S0.pl[i].c, 1.3); mon.position.set(x, 0, z); mon.rotation.y = Math.atan2(-x, -z); sc.add(mon);
