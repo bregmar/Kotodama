@@ -780,7 +780,7 @@ const tanukiStatic = async (h) => {
   const bt = new TH.Group(); const bb = new TH.Mesh(new TH.SphereGeometry(.13, 16, 12), new TH.MeshStandardMaterial({ color: 0xf2efe6, roughness: .3 })); bb.scale.y = 1.15; bt.add(bb);
   const nk = new TH.Mesh(new TH.CylinderGeometry(.035, .05, .13, 10), new TH.MeshStandardMaterial({ color: 0xf2efe6, roughness: .3 })); nk.position.y = .18; bt.add(nk);
   const lab = new TH.Mesh(new TH.CylinderGeometry(.133, .133, .1, 16, 1, true), new TH.MeshStandardMaterial({ color: 0x3a6a8a })); bt.add(lab);
-  bt.position.set(-.45 * h, .4 * h, .06 * h); body.add(bt);
+  bt.position.set(-.45 * h, .4 * h, .06 * h); body.add(bt); g.userData.props = [lan, bt];
   let an = null, t0 = 0, dur = 0;
   g.userData.act = (n, secs) => { an = n; t0 = performance.now(); dur = 1000 * (secs || 2); };
   m.traverse(o => { if (o.isMesh) o.onBeforeRender = () => { const now = performance.now(), t = now / 1000; let y = Math.abs(Math.sin(t * 2.2)) * .03 * h, rz = Math.sin(t * 1.3) * .03, rx = 0, ry = 0;
@@ -792,6 +792,7 @@ const tanukiStatic = async (h) => {
     lan.rotation.x = Math.sin(t * 2.6) * .15; body.position.y = y; body.rotation.set(rx, ry, rz); }; });
   return g;
 };
+G.FZ_TANUKI3D = (h) => tanukiStatic(h); // el Tanuki 3D bueno para los minijuegos (sin el farol ni la botella: userData.props)
 const getTanuki = async () => { if (S.tanuki) return S.tanuki; const g = await tanukiStatic(2.1).catch(() => null); if (g) { g.userData.pjHost = true; S.tanuki = g; } else S.tanuki = G.FZ_TANUKI(); return S.tanuki; };
 const host = async (lines, at) => {
   if (!S) return; const TH = T(), st = S.st; const tk = await getTanuki(); if (!S) return;
