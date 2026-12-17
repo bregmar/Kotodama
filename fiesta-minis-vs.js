@@ -68,7 +68,7 @@ DUEL.avion = { n: 'Avioncitos de Papel', e: '✈️', d: 'Mantén presionado tu 
     const LX = [-2.2, 2.2], P = [];
     for (let i = 0; i < 2; i++) { const lane = mesh(new TH.BoxGeometry(3, .03, 26), Mt(i ? 0xe8f3d8 : 0xf3ead8)); lane.position.set(LX[i], .02, -11); sc.add(lane);
       const tg = new TH.Group(); sc.add(tg); [[1.5, 0xffffff], [1.05, 0x3d8bff], [.6, 0xffd45a], [.25, 0xe0262e]].forEach(([r, c], k) => { const d = mesh(new TH.CylinderGeometry(r, r, .04, 32), Mt(c)); d.position.y = .05 + k * .012; tg.add(d); });
-      const mon = await C.makeMon(S0.pl[i].c, 1.3); mon.position.set(LX[i] + (i ? .55 : -.55), 0, -.6); mon.rotation.y = Math.PI; sc.add(mon);
+      const mon = await C.makeMon(S0.pl[i].c, 1.3); mon.position.set(LX[i] + (i ? .55 : -.55), 0, -.6); mon.rotation.y = Math.PI; mon.userData.noFace = true; sc.add(mon); // mira a la diana, no a la pantalla
       const pl = new TH.Group(); const wing = new TH.BufferGeometry(); wing.setAttribute('position', new TH.Float32BufferAttribute([0, 0, -.5, -.35, 0, .3, 0, .06, .3, 0, 0, -.5, .35, 0, .3, 0, .06, .3], 3)); wing.computeVertexNormals();
       const pm = new TH.Mesh(wing, new TH.MeshStandardMaterial({ color: [0xff8aa8, 0x8ab4ff][i], side: 2, roughness: .7 })); pm.castShadow = true; pl.add(pm); pl.scale.setScalar(.9); sc.add(pl);
       P.push({ mon, tg, pl, pts: 0, pow: 0, hold: false, done: false, land: null, cpu: cpu(S0, i), lane }); }
