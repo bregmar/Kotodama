@@ -222,7 +222,7 @@ const makeMon = async (c, h) => {
     m.scale.setScalar(k); m.position.set(-ct.x * k, -bx.min.y * k, -ct.z * k); const pv = new TH.Group(); pv.rotation.y = -Math.PI / 2 - (glb.userData.yaw || 0); pv.add(m); g.add(pv);
     g.userData.soft = K.softBody ? K.softBody(pv) : null; g.userData.h = h; g.userData.w = h * Math.max(.6, Math.min(1.3, Math.max(sz.x, sz.z) / (sz.y || 1)));
   } else { const tx = await loadTex(img(c)); const sp = new TH.Sprite(new TH.SpriteMaterial({ map: tx, transparent: true, alphaTest: .05 })); const ar = tx ? tx.image.width / tx.image.height : 1; sp.center.set(.5, .02); sp.scale.set(h * ar, h, 1); g.add(sp); g.userData.h = h; g.userData.w = h * ar; }
-  return g;
+  g.userData.pc = c; return g;
 };
 const canvasTex = (w, h, draw) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h); const t = new (T().CanvasTexture)(cv); t.colorSpace = 'srgb'; return t; };
 const emojiSprite = (txt, size = 1, bg) => { const t = canvasTex(256, 256, (g, w, h) => { if (bg) { g.fillStyle = bg; g.beginPath(); g.arc(128, 128, 120, 0, 7); g.fill(); g.lineWidth = 12; g.strokeStyle = '#fff'; g.stroke(); } g.font = `${bg ? 150 : 200}px system-ui, "Apple Color Emoji"`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(txt, 128, 140); });
@@ -265,7 +265,7 @@ class Stage {
     this.upd.forEach(f => f(t, dt));
     this.s.traverse(o => { const U = o.userData && o.userData.soft; if (U) { const wp = o.getWorldPosition(this._v || (this._v = new (T().Vector3)())); U.uT.value = t; U.uBase.value = wp.y; U.uH.value = o.userData.h || 1; U.uC.value.copy(wp); o.userData.hitK = (o.userData.hitK || 0) * .92; U.uHit.value = o.userData.hitK; U.uAmp.value = o.userData.amp || 1;
       const L = o.userData.lean || 0, a = o.rotation.y; U.uFwd.value.set(Math.sin(a), 0, Math.cos(a)); U.uSide.value.set(Math.cos(a), 0, -Math.sin(a)); U.uBend.value.set(-Math.sin(a) * L, 0, -Math.cos(a) * L); } });
-    this.camP.lerp(this.camT, .06); this.cam.position.copy(this.camP); this.cam.lookAt(this.camAt);
+    this.camP.lerp(this.camT, .06); this.cam.position.copy(this.camP); this.cam.lookAt(this.camAt); if (this.post && !this.render2) this.post(dt); // p. ej. que quepan todos los jugadores (fiesta-vista.js)
     if (this.s.userData.sun) { this.s.userData.sun.position.set(this.camAt.x + 12, 24, this.camAt.z + 10); this.s.userData.sun.target.position.copy(this.camAt); }
     if (this.lk) this.lk.frame(dt, t);
     if (this.render2) this.render2(this.r); else if (!(this.lk && this.lk.render(this.r, this.s, this.cam))) this.r.render(this.s, this.cam); }
@@ -405,7 +405,7 @@ const hopTo = async (i, to, last) => { if (S.pl[i].obj && S.pl[i].obj.userData.a
   o.scale.set(1, 1, 1); S.st.look(o.position.clone(), ...(S.st.portrait ? [7.2, 5.9] : [9.2, 7.6])); };
 const ask = (html, btns, dis = [], cls = '') => new Promise(res => { const o = ovl(`<div class="modal center fz-ask">${html}<div class="fz-btns">${btns.map((b, k) => `<button class="btn ${k ? '' : 'ghost'}" data-k="${k}" ${dis[k] ? 'disabled' : ''}>${b}</button>`).join('')}</div></div>`, cls); $$('[data-k]', o).forEach(b => b.onclick = () => { o.remove(); res(+b.dataset.k); }); });
 const human = (i) => S.pl[i].kind === 'human', cpuLv = (i) => S.pl[i].lvl ?? 1; // 0 fácil · 1 normal · 2 difícil
-const teleport = async (i, to) => { const p = S.pl[i]; S.st.burst(p.obj.position.clone().setY(1), ['#9b6bff', '#fff', '#3dd6ff'], 34, { spd: 5, size: .5 }); sfx.event(); await S.st.tween(250, (k) => p.obj.scale.setScalar(1 - k * .95)); p.pos = to; p.hist = []; placeAll(); focus(i); await sleep(300); await S.st.tween(300, (k) => p.obj.scale.setScalar(.05 + eBack(k) * .95)); p.obj.scale.setScalar(1); S.st.burst(p.obj.position.clone().setY(1), ['#9b6bff', '#fff', '#3dd6ff'], 34, { spd: 5, size: .5 }); };
+const teleport = async (i, to) => { const p = S.pl[i]; if (G.FZ_PORTAL) { try { return await G.FZ_PORTAL.warp({ S, placeAll, focus, sfx, act }, [{ i, to }]); } catch (e) { console.warn('portal', e); p.obj.visible = true; p.obj.scale.setScalar(1); p.pos = to; p.hist = []; placeAll(); focus(i); return; } } S.st.burst(p.obj.position.clone().setY(1), ['#9b6bff', '#fff', '#3dd6ff'], 34, { spd: 5, size: .5 }); sfx.event(); await S.st.tween(250, (k) => p.obj.scale.setScalar(1 - k * .95)); p.pos = to; p.hist = []; placeAll(); focus(i); await sleep(300); await S.st.tween(300, (k) => p.obj.scale.setScalar(.05 + eBack(k) * .95)); p.obj.scale.setScalar(1); S.st.burst(p.obj.position.clone().setY(1), ['#9b6bff', '#fff', '#3dd6ff'], 34, { spd: 5, size: .5 }); };
 
 // dado 3D giratorio: la criatura salta y lo golpea con la cabeza
 const DIE_COL = { 1: '#e8453c', 2: '#2f7bff', 3: '#9b4dff', '-1': '#25b46a' };
@@ -779,19 +779,19 @@ const useItem = async (i) => {
   hud(); p.sx.items++;
   if (k === 'dado2') return 2; if (k === 'dado3') return 3; if (k === 'lento') return -1;
   if (k === 'azar') { await teleport(i, ri(S.nodes.length)); return 1; }
-  if (k === 'cambio') { const os = S.pl.map((q, j) => j).filter(j => j !== i), v = os[ri(os.length)]; await banner(`🔁 ¡Cambias de lugar con ${esc(S.pl[v].name)}!`, 1000); const a = p.pos; p.pos = S.pl[v].pos; S.pl[v].pos = a; p.hist = []; S.pl[v].hist = []; placeAll(); S.st.burst(p.obj.position.clone().setY(1), ['#3dd6ff', '#fff'], 30, { spd: 4 }); focus(i); await sleep(600); return 1; }
+  if (k === 'cambio') { const os = S.pl.map((q, j) => j).filter(j => j !== i), v = os[ri(os.length)]; await banner(`🔁 ¡Cambias de lugar con ${esc(S.pl[v].name)}!`, 1000); if (G.FZ_PORTAL) { const a0 = p.pos, b0 = S.pl[v].pos; try { await G.FZ_PORTAL.warp({ S, placeAll, focus, sfx, act }, [{ i, to: b0 }, { i: v, to: a0 }]); } catch (e) { console.warn('portal', e); [p, S.pl[v]].forEach(q => { q.obj.visible = true; q.obj.scale.setScalar(1); }); p.pos = b0; S.pl[v].pos = a0; p.hist = []; S.pl[v].hist = []; placeAll(); } focus(i); await sleep(300); return 1; } const a = p.pos; p.pos = S.pl[v].pos; S.pl[v].pos = a; p.hist = []; S.pl[v].hist = []; placeAll(); S.st.burst(p.obj.position.clone().setY(1), ['#3dd6ff', '#fff'], 30, { spd: 4 }); focus(i); await sleep(600); return 1; }
   if (k === 'sello') { await teleport(i, S.shrineAt); await shrineStop(i); return 1; }
   if (k === 'hanko') { const at = await sealSpot(i); if (at == null) { p.items.push('hanko'); hud(); return 1; } await stampCine(i, at); return 1; }
   return 1;
 };
 // minijuego aparte (duelo o premio) con su presentación
 // Mario (2026-12-16): los minijuegos iban muy acelerados; todo lo que se mueve en ellos va a este ritmo
-const PACE = .8; let FACE = null; const minOn = (on, M) => { G.FZ_CURM = on ? M : null; if (on) loadEnd(); S.st.pace = on ? PACE : 1; FACE = on && !(M && M.noFace) ? { cam: S.st.cam } : null; const o = $('#fzov'); if (o) o.classList.toggle('fz-mini-on', !!on); };
+const PACE = .8; let FACE = null; const minOn = (on, M) => { G.FZ_CURM = on ? M : null; if (on) loadEnd(); S.st.pace = on ? PACE : 1; S.st.post = on && G.FZ_GUARD && !(M && M.noFit) && !Object.values(G.FZ_SOLO || {}).includes(M) ? G.FZ_GUARD(S.st, S.pl) : null; /* premios de un jugador: su cámara de puntería se respeta */ FACE = on && !(M && M.noFace) ? { cam: S.st.cam } : null; const o = $('#fzov'); if (o) o.classList.toggle('fz-mini-on', !!on); };
 // Final de minijuego (pedido de Mario): cámara lenta con «¡Terminó!», luego la cámara va al ganador, festeja y le llueven sus monedas
 // voz original (generada con IA para Kotodama, no copiada de ningún juego) que grita «¡Terminó!» junto con el letrero
 let endBuf = null, endLoad = null; const loadEnd = () => { const a = ac(); if (!a || endBuf || endLoad) return endLoad; endLoad = fetch('snd/termino.mp3').then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => a.decodeAudioData(b, ok, no))).then(b => { endBuf = b; }).catch(() => { endLoad = null; }); return endLoad; };
 const sayEnd = () => { try { const a = ac(); if (!a) return; if (!endBuf) { loadEnd(); return; } const s = a.createBufferSource(), g = a.createGain(); g.gain.value = .9; s.buffer = endBuf; s.connect(g).connect(a.destination); s.start(); } catch (e) {} };
-const endCine = async (pl, wi, gain) => { const ws = (Array.isArray(wi) ? wi : [wi]).filter(i => pl[i]), st = S.st, TH = T(), p = pl[ws[0]]; if (!p || !st || !st.s) return; st.render2 = null; $$('#fzov .fz-pads, #fzov .fz-tags, #fzov .fz-eyes').forEach(e => { e.style.transition = 'opacity .4s'; e.style.opacity = 0; });
+const endCine = async (pl, wi, gain) => { const ws = (Array.isArray(wi) ? wi : [wi]).filter(i => pl[i]), st = S.st, TH = T(), p = pl[ws[0]]; st.post = null; if (!p || !st || !st.s) return; st.render2 = null; $$('#fzov .fz-pads, #fzov .fz-tags, #fzov .fz-eyes').forEach(e => { e.style.transition = 'opacity .4s'; e.style.opacity = 0; });
   st.pace = .28; banner('<b class="big">¡TERMINÓ!</b>', 950, 'cd'); sayEnd(); bell(784, 0, .5, .08); bell(1175, .12, .7, .07); await sleep(1000); st.pace = 1;
   const mons = ws.map(i => { let m = null; st.s.traverse(o => { if (!m && o.userData && o.userData.pc === pl[i].c && o !== pl[i].obj && o.visible) m = o; }); return m; }).filter(Boolean); if (!mons.length) return; const mon = mons[0];
   const at = mons.reduce((v, m) => v.add(m.getWorldPosition(new TH.Vector3())), new TH.Vector3()).multiplyScalar(1 / mons.length), spread = mons.reduce((d, m) => Math.max(d, m.getWorldPosition(new TH.Vector3()).distanceTo(at)), 0), a0 = st.camAt.clone(), tgt = at.clone().setY(at.y + .75), sideV = st.camP.clone().sub(at).setY(0); if (sideV.lengthSq() < .01) sideV.set(0, 0, 1); sideV.normalize();
