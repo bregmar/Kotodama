@@ -225,6 +225,7 @@ const ginkakuModel = () => { const TH = T(), g = new TH.Group(), wood = MS(0x4a3
   floor(g, 5, 4, 1.45, .15, shoji, wood, { rail: wood }); const r1 = roofF(6.2, 5.2, 1.2, roofC); r1.position.y = 1.6; g.add(r1);
   floor(g, 3.4, 3, 1.25, 2.2, lac, wood, { win }); const r2 = roofF(4.6, 4, 1.6, roofC); r2.position.y = 3.45; g.add(r2);
   const fx = phoenix(MS(0x8a7a4a, { metalness: .5, roughness: .4 })); fx.position.y = 5.05; g.add(fx); g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return g; };
+const TPL = (k) => G.FZ_TEMPLO && G.FZ_TEMPLO[k] ? G.FZ_TEMPLO[k]() : null; // templos con más detalle (fiesta-templos.js)
 const swapTemple = (S, model, refl) => { const tg = S.templeObj; tg.children.slice().forEach(c => tg.remove(c)); tg.scale.setScalar(1); tg.add(model); if (refl != null) { const r = model.clone(); r.scale.y = -1; r.position.y = refl; r.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = .32; o.castShadow = false; o.renderOrder = 3; } }); tg.add(r); } };
 
 // cordilleras lejanas en capas (la niebla las aclara)
@@ -265,7 +266,7 @@ G.FZ_SCENE.kinkakuji = {
   ground: buildGround, leaves: [0xe8532a, 0xf09a2a, 0xd7261e, 0xffc21a],
   decor: (st, S, B) => { const TH = T(), s = st.s, w = W[B.id]; SEED = 401;
     // pabellón dorado a la orilla del estanque, con su reflejo
-    swapTemple(S, kinkakuModel(), -.72); placeTemple(S, w, -5, -18.4, 0, .05); S.templeObj.scale.setScalar(1.05);
+    swapTemple(S, TPL('kinkakuji') || kinkakuModel(), -.72); placeTemple(S, w, -5, -18.4, 0, .05); S.templeObj.scale.setScalar(1.05);
     life(st, S, w, { gcols: [0x5cb83a, 0x6fc844, 0x4ea52c, 0x8acb4a, 0xb9c24a], fcols: [0xffffff, 0xffd23a, 0xff8ab0, 0xff6a3a] }); extras(st, S, w, { deer: [[-23, -1, 1.2], [23.5, -5, -2], [12, 10.5, 2.6]], npc: [['monk', -9, -17, .4], ['v', 4, -11, 2.4], ['v', 14, 8, -1], ['v', -14, 13.5, 2]], heron: [[5, -4.5, 1]] });
     const R = Merge();
     // islas de pinos en el estanque (como en el jardín real)
@@ -344,7 +345,7 @@ G.FZ_SCENE.ginkakuji = {
     S.nodes.forEach((n, i) => { if (n.sea && S.tiles[i]) S.tiles[i].g.visible = true; }); if (S.gates) S.gates.forEach(gt => S.st.tween(1200, (k) => { gt.rotation.y = lerp(gt.rotation.y, low ? gt.userData.open : 0, k); })); },
   decor: (st, S, B) => { const TH = T(), s = st.s, w = W[B.id]; SEED = 501;
     // pabellón plateado (Kannon-den) al fondo, con su reflejo
-    swapTemple(S, ginkakuModel()); placeTemple(S, w, -5.5, -18.6, 0, .02); S.templeObj.scale.setScalar(1.1);
+    swapTemple(S, TPL('ginkakuji') || ginkakuModel()); placeTemple(S, w, -5.5, -18.6, 0, .02); S.templeObj.scale.setScalar(1.1);
     life(st, S, w, { gtest: (x, z) => bD(w.sand, x, z) < -.6, gcols: [0x4f9e34, 0x5cae3a, 0x3f8a2a, 0x6fb844], fcols: [0xffffff, 0xf2f2ff, 0xffd6e8, 0xb98aff], birds: 5 }); extras(st, S, w, { deer: [[-19, 6, 1.4], [20, -3, -2.2]], npc: [['monk', 6.5, 1.5, 1.2], ['v', -9, -16.5, .3], ['v', 17, 12.8, -2.4], ['monk', -19, -2, 1.6]], heron: [[-7.5, 1.5, 2], [1.5, -5.5, -1]] });
     const R = Merge();
     // mar de arena plateada: bordes de piedra y el cono de la luna (Kōgetsudai)
@@ -434,7 +435,7 @@ G.FZ_SCENE.yasaka = {
     G.FZ_FX && G.FZ_FX.fireflies(st, 90, [-24, 24, -20, 18], .6, 4.5, 0xffd88a);
     // la gran cabeza de león en la cima (sin la base vieja)
     const ix = s.children.indexOf(S.monk), old = s.children[ix - 1]; if (old && old !== S.templeObj && old.geometry && old.geometry.type === 'CylinderGeometry') s.remove(old);
-    const tg = S.templeObj; tg.scale.setScalar(.62); placeTemple(S, w, w.lion[0], w.lion[1], 0, w.lv[3] - .05); tg.children.forEach(c => { if (c.scale && c !== tg.children[0]) c.visible = false; });
+    const tg = S.templeObj; tg.scale.setScalar(.62); placeTemple(S, w, w.lion[0], w.lion[1], 0, w.lv[3] - .05); tg.children.forEach(c => { if (c.scale && c !== tg.children[0]) c.visible = false; }); { const ny = TPL('yasaka'); if (ny) { tg.children[0].visible = false; ny.scale.setScalar(.85); tg.add(ny); } }
     const R = Merge();
     // túnel de torii sobre la gran escalinata
     const N = S.nodes, TM = Merge(), LM = Merge(), PM2 = Merge(); const bt = w.torii; for (let k = 0; k < bt.length; k++) { const a = N[bt[k]], b2 = N[a.nx[0]]; const Le = Math.hypot(b2.x - a.x, b2.z - a.z), ry = Math.atan2(b2.x - a.x, b2.z - a.z), cx = Math.cos(ry), sx = -Math.sin(ry);

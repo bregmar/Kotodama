@@ -139,27 +139,80 @@ DUEL.oni = { n: 'Onigokko: ¡Las Traes!', e: '🏃', d: 'El juego de "las traes"
     const w = P[0].pts > P[1].pts ? 0 : 1; P.forEach((p, i) => tags.set(i, `🏃 ${p.pts.toFixed(1)} s`)); tags.place(); await H.winFx(st, P, w); tags.rm(); return H.end(P); } };
 
 // ===================== VS 10) ¡El Gato Distinto! (buscar el diferente) =====================
-const ODD = [['🐱', '🐶'], ['🍙', '🍘'], ['🎎', '🎏'], ['🌸', '🌼'], ['🐟', '🐡'], ['🍡', '🍢'], ['🏮', '🎐'], ['🗻', '🌋'], ['🍵', '☕'], ['🦊', '🐺'], ['🐸', '🐢'], ['🌙', '⭐']];
-DUEL.maneki = { n: '¡El Gato Distinto!', e: '🐱', d: 'En la tienda de la suerte todo viene repetido… menos uno. En tu cuadro de 9 busca el dibujo que es diferente y tócalo antes que tu rival. Si tocas uno igual, tu cuadro se apaga un momento. ¡Gana quien junte 5!', how: () => '👆 Toca el distinto',
-  run: async (S0) => { const C = X(), F = Z(), H = V(), TH = T(), st = S0.st, sc = st.newScene('#ffd1dc', '#ffe8ee', '#fff8f0'); st.setScene(sc); F.floor(sc, 0xb98a5a, 80);
+// Dibujos propios (canvas, sin emojis). El distinto cambia en un detalle pequeño, y cada ronda es más sutil.
+// Desde la ronda 3 unas cortinas de shōji tapan y destapan las casillas; el patrón es el mismo para los dos.
+const ODD_TH = (() => { const RND = (c, x, y, w, h, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
+  return {
+    neko: { p: { ear: 0, eye: 'dot', whisk: 3, collar: '#e0262e', bell: 1, paw: 1, cheek: 1 }, mut: [[(p) => p.collar = '#2f7dff', (p) => p.cheek = 0], [(p) => p.bell = 0, (p) => p.eye = 'line', (p) => p.paw = -1], [(p) => p.whisk = 2, (p) => p.ear = .25]],
+      draw: (c, p) => { c.translate(60, 64); c.fillStyle = '#fffaf2'; c.strokeStyle = '#3a2a2a'; c.lineWidth = 3;
+        [-1, 1].forEach(s => { c.save(); c.translate(s * 26, -26); c.rotate(s * (.35 + p.ear)); c.beginPath(); c.moveTo(-12, 8); c.lineTo(0, -18); c.lineTo(12, 8); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#ff9ab5'; c.beginPath(); c.moveTo(-6, 5); c.lineTo(0, -9); c.lineTo(6, 5); c.fill(); c.restore(); c.fillStyle = '#fffaf2'; });
+        if (p.paw) { c.save(); c.translate(p.paw * 40, -6); c.beginPath(); c.ellipse(0, 0, 9, 16, 0, 0, 7); c.fill(); c.stroke(); c.restore(); }
+        c.beginPath(); c.ellipse(0, 0, 36, 31, 0, 0, 7); c.fill(); c.stroke();
+        c.fillStyle = '#222'; [-1, 1].forEach(s => { if (p.eye === 'dot') { c.beginPath(); c.arc(s * 13, -4, 4.5, 0, 7); c.fill(); } else { c.lineWidth = 3; c.beginPath(); c.arc(s * 13, -2, 6, Math.PI * 1.15, Math.PI * 1.85); c.stroke(); } });
+        c.fillStyle = '#ff7a9a'; c.beginPath(); c.arc(0, 6, 3.5, 0, 7); c.fill(); if (p.cheek) { c.fillStyle = '#ffb3c6'; [-1, 1].forEach(s => { c.beginPath(); c.ellipse(s * 22, 9, 6, 4, 0, 0, 7); c.fill(); }); }
+        c.strokeStyle = '#3a2a2a'; c.lineWidth = 1.6; [-1, 1].forEach(s => { for (let k = 0; k < p.whisk; k++) { c.beginPath(); c.moveTo(s * 18, 8 + (k - (p.whisk - 1) / 2) * 5); c.lineTo(s * 40, 4 + (k - (p.whisk - 1) / 2) * 9); c.stroke(); } });
+        c.fillStyle = p.collar; c.fillRect(-26, 26, 52, 8); if (p.bell) { c.fillStyle = '#ffc928'; c.beginPath(); c.arc(0, 36, 6, 0, 7); c.fill(); c.strokeStyle = '#a07800'; c.lineWidth = 1.5; c.stroke(); } } },
+    daruma: { p: { body: '#e0262e', brow: 1, beard: 1, eyeL: 1, eyeR: 1, band: '#ffc928' }, mut: [[(p) => p.body = '#ff6a2a', (p) => p.band = '#ffffff'], [(p) => p.eyeR = 0, (p) => p.beard = 0], [(p) => p.brow = 0, (p) => p.eyeL = 0]],
+      draw: (c, p) => { c.translate(60, 62); c.fillStyle = p.body; c.strokeStyle = '#5a1010'; c.lineWidth = 3; c.beginPath(); c.ellipse(0, 4, 38, 44, 0, 0, 7); c.fill(); c.stroke();
+        c.fillStyle = '#fff3e0'; c.beginPath(); c.ellipse(0, -6, 24, 21, 0, 0, 7); c.fill(); c.fillStyle = p.band; c.fillRect(-30, 30, 60, 6);
+        c.fillStyle = '#222'; [[-1, p.eyeL], [1, p.eyeR]].forEach(([s, f]) => { c.beginPath(); c.arc(s * 10, -8, 6, 0, 7); c.strokeStyle = '#222'; c.lineWidth = 2; c.stroke(); if (f) { c.beginPath(); c.arc(s * 10, -8, 3.5, 0, 7); c.fill(); } });
+        if (p.brow) { c.lineWidth = 4; [-1, 1].forEach(s => { c.beginPath(); c.moveTo(s * 4, -18); c.quadraticCurveTo(s * 12, -24, s * 20, -16); c.stroke(); }); }
+        if (p.beard) { c.lineWidth = 3; [-1, 1].forEach(s => { c.beginPath(); c.moveTo(0, 4); c.quadraticCurveTo(s * 10, 2, s * 16, 8); c.stroke(); }); } } },
+    farol: { p: { col: '#e0262e', ribs: 5, mark: 1, tassel: 1 }, mut: [[(p) => p.col = '#ff7a1a', (p) => p.mark = 0], [(p) => p.tassel = 0], [(p) => p.ribs = 4, (p) => p.ribs = 6]],
+      draw: (c, p) => { c.translate(60, 60); c.fillStyle = '#222'; c.fillRect(-16, -44, 32, 8); c.fillRect(-16, 34, 32, 8); c.fillStyle = p.col; c.beginPath(); c.ellipse(0, -1, 30, 37, 0, 0, 7); c.fill();
+        c.strokeStyle = '#0004'; c.lineWidth = 2; for (let k = 1; k <= p.ribs; k++) { const y = -37 + k * 74 / (p.ribs + 1); const w = 30 * Math.sqrt(1 - (y / 37) ** 2); c.beginPath(); c.moveTo(-w, y); c.lineTo(w, y); c.stroke(); }
+        if (p.mark) { c.fillStyle = '#fff'; c.beginPath(); c.arc(0, -1, 11, 0, 7); c.fill(); } if (p.tassel) { c.fillStyle = '#ffc928'; c.fillRect(-3, 42, 6, 14); } } },
+    onigiri: { p: { nori: 26, ume: 1, ses: 3, face: 0 }, mut: [[(p) => p.nori = 12, (p) => p.ume = 0], [(p) => p.ses = 0], [(p) => p.ses = 2, (p) => p.nori = 20]],
+      draw: (c, p) => { c.translate(60, 64); c.fillStyle = '#fffdf6'; c.strokeStyle = '#bbb'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(0, -40); c.quadraticCurveTo(44, 26, 36, 34); c.lineTo(-36, 34); c.quadraticCurveTo(-44, 26, 0, -40); c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = '#1b2a1b'; c.fillRect(-p.nori / 2 - 8, 8, p.nori + 16, 28); if (p.ume) { c.fillStyle = '#d61f4a'; c.beginPath(); c.arc(0, -8, 7, 0, 7); c.fill(); }
+        c.fillStyle = '#3a2a1a'; for (let k = 0; k < p.ses; k++) { c.beginPath(); c.ellipse(-14 + k * 12, -22 + (k % 2) * 6, 2, 3.5, .6, 0, 7); c.fill(); } } },
+    sensu: { p: { col: '#2f7dff', ribs: 7, dot: 1, ang: 1.6 }, mut: [[(p) => p.col = '#9b6bff', (p) => p.dot = 0], [(p) => p.ang = 1.25], [(p) => p.ribs = 6, (p) => p.ribs = 8]],
+      draw: (c, p) => { c.translate(60, 86); const a0 = -Math.PI / 2 - p.ang / 2, a1 = -Math.PI / 2 + p.ang / 2; c.fillStyle = p.col; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 66, a0, a1); c.closePath(); c.fill();
+        c.fillStyle = '#fff8ea'; c.beginPath(); c.arc(0, 0, 30, a0, a1); c.lineTo(0, 0); c.fill(); c.strokeStyle = '#6b3a1e'; c.lineWidth = 2; for (let k = 0; k <= p.ribs; k++) { const a = a0 + (a1 - a0) * k / p.ribs; c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(a) * 66, Math.sin(a) * 66); c.stroke(); }
+        if (p.dot) { c.fillStyle = '#e0262e'; c.beginPath(); c.arc(0, -48, 8, 0, 7); c.fill(); } c.fillStyle = '#6b3a1e'; c.beginPath(); c.arc(0, 0, 5, 0, 7); c.fill(); } },
+    koi: { p: { col: '#ff6a2a', spots: 2, eye: 1, tail: 1, fin: 1 }, mut: [[(p) => p.col = '#ffc928', (p) => p.tail = 0], [(p) => p.eye = 0, (p) => p.fin = 0], [(p) => p.spots = 1, (p) => p.spots = 3]],
+      draw: (c, p) => { c.translate(56, 60); c.fillStyle = '#fff'; c.strokeStyle = '#3a2a2a'; c.lineWidth = 2.5; if (p.tail) { c.beginPath(); c.moveTo(32, 0); c.lineTo(52, -16); c.lineTo(52, 16); c.closePath(); c.fill(); c.stroke(); }
+        c.beginPath(); c.ellipse(0, 0, 36, 20, 0, 0, 7); c.fill(); c.stroke(); c.fillStyle = p.col; for (let k = 0; k < p.spots; k++) { c.beginPath(); c.ellipse(-10 + k * 15, -4 + (k % 2) * 7, 7, 6, 0, 0, 7); c.fill(); }
+        if (p.fin) { c.fillStyle = p.col; c.beginPath(); c.moveTo(-4, 16); c.lineTo(8, 30); c.lineTo(12, 14); c.fill(); } if (p.eye) { c.fillStyle = '#222'; c.beginPath(); c.arc(-24, -5, 3.5, 0, 7); c.fill(); } } } }; })();
+const oddImg = (th, p) => { const cv = document.createElement('canvas'); cv.width = cv.height = 120; const c = cv.getContext('2d'); c.save(); ODD_TH[th].draw(c, p); c.restore(); return cv.toDataURL(); };
+DUEL.maneki = { n: '¡El Gato Distinto!', e: '🐱', d: 'En la tienda de la suerte todo viene repetido… menos uno. En tu cuadro de 9 busca el dibujo que tiene <b>un detalle distinto</b> (un color, una raya, un ojo…) y tócalo antes que tu rival. Cada ronda la diferencia es más pequeña y unas cortinas tapan y destapan las casillas (igual para los dos). Si tocas uno igual, tu cuadro se apaga un momento. ¡Gana quien junte 5!', how: () => '👆 Toca el distinto',
+  run: async (S0) => { const C = X(), F = Z(), H = V(), TH = T(), st = S0.st, sc = st.newScene('#ffd1dc', '#ffe8ee', '#fff8f0'); st.setScene(sc); F.floor(sc, 0xb98a5a, 80); const FX2 = G.FZ_FX2;
+    // tienda de la suerte: estante con maneki-neko 3D, noren y faroles
     const shelf = new TH.Group(); shelf.position.set(0, 0, -2.6); sc.add(shelf); shelf.add(mesh(new TH.BoxGeometry(8, 3.6, .5), Mt(0x8a5a2b), 0, 1.8, -.3)); for (let k = 0; k < 3; k++) shelf.add(mesh(new TH.BoxGeometry(8, .12, .9), Mt(0x6b4423), 0, .7 + k * 1.1, 0));
-    const cats = []; for (let r = 0; r < 3; r++) for (let k = 0; k < 7; k++) { const c = H.sprite('🐱', .7, -3 + k, 1.05 + r * 1.1, .1); shelf.add(c); cats.push(c); }
-    const nor = mesh(new TH.BoxGeometry(9, .9, .1), Mt(0xc0392b), 0, 4.2, -2.4); sc.add(nor); for (let k = -3; k <= 3; k++) sc.add(H.lantern(k * 1.3, 3.6, -2.2, .6));
+    const cats = []; for (let r = 0; r < 3; r++) for (let k = 0; k < 7; k++) { const c = G.FZ_NEKO3D ? G.FZ_NEKO3D() : H.sprite('🐱', .7, 0, 0, 0); if (G.FZ_NEKO3D) c.scale.setScalar(.62); c.position.set(-3 + k, .76 + r * 1.1, .1); c.rotation.y = (k - 3) * -.08; shelf.add(c); cats.push(c); }
+    const nor = mesh(new TH.BoxGeometry(9, .9, .1), Mt(0xc0392b), 0, 4.2, -2.4); sc.add(nor);
+    for (let k = -3; k <= 3; k++) { const l = FX2 && FX2.chochin ? FX2.chochin(.26, k % 2 ? 0xffd23a : 0xd42a1e) : H.lantern(0, 0, 0, .6); l.position.set(k * 1.3, 3.6, -2.2); sc.add(l); }
     const P = []; for (let i = 0; i < 2; i++) { const mon = await C.makeMon(S0.pl[i].c, 1.25); mon.position.set(i ? 2.1 : -2.1, 0, .6); mon.rotation.y = i ? -.4 : .4; mon.userData.tagY = 1.8; sc.add(mon); P.push({ mon, pts: 0, stun: 0, cpu: H.cpu(S0, i) }); }
     const tags = F.tags(st, P.map(p => p.mon), 'sm'); const hs = [0, 1];
     const gbox = document.createElement('div'); gbox.className = 'fz-pads'; ov().appendChild(gbox);
-    const grids = hs.map(i => { const g = document.createElement('div'); g.className = 'fzs-grid ' + (i ? 'r' : 'l'); g.style.setProperty('--c', H.colOf(S0, i)); g.innerHTML = '<button></button>'.repeat(9); gbox.appendChild(g); if (P[i].cpu) g.style.pointerEvents = 'none'; return g; });
-    let pair = null, odd = [0, 0], open = false, won = -1;
+    const grids = hs.map(i => { const g = document.createElement('div'); g.className = 'fzs-grid fzs-img ' + (i ? 'r' : 'l'); g.style.setProperty('--c', H.colOf(S0, i)); g.innerHTML = '<button></button>'.repeat(9); gbox.appendChild(g); if (P[i].cpu) g.style.pointerEvents = 'none'; return g; });
+    let odd = [0, 0], open = false, won = -1, covers = null;
     const pick = (i, j, btn) => { const p = P[i]; if (!open || p.stun > 0) return; if (j === odd[i]) { if (won < 0) { won = i; open = false; } if (btn) btn.classList.add('good'); }
       else { p.stun = 1; C.sfx.lose(); if (btn) btn.classList.add('bad'); const g = grids[hs.indexOf(i)]; if (g) { g.classList.add('off'); setTimeout(() => g.classList.remove('off'), 1000); } tags.set(i, '😵'); tags.place(); } };
-    H.vlook(st, new TH.Vector3(0, 1.4, -.6), 7, 2.6); st.camP.copy(st.camT); P.forEach((p, i) => tags.set(i, '🐱 0')); tags.place(); await C.countdown();
-    let round = 0; while (P[0].pts < 5 && P[1].pts < 5 && round < 14) { round++; const easy = round <= 3; pair = ODD[ri(easy ? 6 : ODD.length)]; const swap = Math.random() < .5, base = swap ? pair[1] : pair[0], dif = swap ? pair[0] : pair[1];
+    H.vlook(st, new TH.Vector3(0, 1.4, -.6), 7, 2.6); st.camP.copy(st.camT); P.forEach((p, i) => tags.set(i, '🐱 0')); tags.place();
+    await C.banner('👀 Uno de los 9 tiene un detalle distinto', 1500); await C.countdown();
+    const THS = Object.keys(ODD_TH); let round = 0, last = '';
+    while (P[0].pts < 5 && P[1].pts < 5 && round < 14) { round++; const lvl = round <= 2 ? 0 : round <= 5 ? 1 : 2; let th; do th = THS[ri(THS.length)]; while (th === last); last = th;
+      const T0 = ODD_TH[th], base = { ...T0.p }, dif = { ...T0.p }; const ms = T0.mut[Math.min(lvl, T0.mut.length - 1)]; ms[ri(ms.length)](dif); const bi = oddImg(th, base), di = oddImg(th, dif);
       odd = [ri(9), ri(9)]; won = -1; P.forEach(p => p.stun = 0);
-      hs.forEach((i, k) => { const g = grids[k]; g.innerHTML = [...Array(9)].map((_, j) => `<button data-j="${j}">${j === odd[i] ? dif : base}</button>`).join(''); g.querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', ev => { ev.preventDefault(); pick(i, +b.dataset.j, b); })); }); dispatchEvent(new Event('resize'));
-      cats.forEach((c, k) => c.visible = true); C.tone(880, 0, .1, 'sine', .05); open = true; const tR = now();
-      P.forEach((p, i) => { if (p.cpu) { const tm = rnd(1.5, 3.2) * 1000; setTimeout(() => { if (!open) return; const j = Math.random() < G.FZ_P(p.cpu, .88) ? odd[i] : (odd[i] + 1 + ri(8)) % 9; pick(i, j, grids[i].querySelectorAll('button')[j]); }, tm); } });
-      await F.runLoop(st, (t, dt) => { P.forEach(p => p.stun -= dt); return !open || (now() - tR) > 9000; }); open = false;
-      if (won >= 0) { P[won].pts++; C.sfx.coin(P[won].pts); H.act(P[won].mon, 'jump', .8); const c = cats[ri(cats.length)]; st.tween(500, k => c.rotation.z = Math.sin(k * Math.PI * 4) * .4); st.burst(P[won].mon.position.clone().setY(2), ['#ffd45a', '#fff'], 14, { spd: 3 }); tags.set(won, `🐱 ${P[won].pts} · ¡${dif}!`); tags.set(1 - won, `🐱 ${P[1 - won].pts}`); }
-      else { await C.banner('Nadie lo encontró', 700); } tags.place(); await sleep(900); }
+      // cortinas: cada casilla tiene su ritmo; se ordena relativo al distinto para que los dos tengan el mismo reto
+      const cv = lvl ? [...Array(9)].map(() => ({ w: rnd(1.4, 2.6), ph: rnd(0, 6.3), side: ri(4), amp: lvl === 1 ? rnd(.35, .6) : rnd(.55, .85) })) : null; covers = cv;
+      hs.forEach((i, k) => { const g = grids[k]; g.innerHTML = [...Array(9)].map((_, j) => `<button data-j="${j}"><img src="${j === odd[i] ? di : bi}" alt=""><i class="sh s${cv ? cv[(j - odd[i] + 9) % 9].side : 0}"></i></button>`).join(''); g.querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', ev => { ev.preventDefault(); pick(i, +b.dataset.j, b); })); }); dispatchEvent(new Event('resize'));
+      C.tone(880, 0, .1, 'sine', .05); open = true; const tR = now(); if (round === 3) C.banner('🎋 ¡Ahora con cortinas!', 900);
+      P.forEach((p, i) => { if (p.cpu) { const tm = G.FZ_T(p.cpu, rnd(1.8, 3.6) * (1 + lvl * .35) * 1000); setTimeout(() => { if (!open) return; const j = Math.random() < G.FZ_P(p.cpu, .85 - lvl * .07) ? odd[i] : (odd[i] + 1 + ri(8)) % 9; pick(i, j, grids[i].querySelectorAll('button')[j]); }, tm); } });
+      await F.runLoop(st, (t, dt) => { P.forEach(p => p.stun -= dt);
+        if (cv) hs.forEach((i, k) => grids[k].querySelectorAll('.sh').forEach((el, j) => { const c = cv[(j - odd[i] + 9) % 9], v = Math.max(0, Math.min(.92, (Math.sin(t * c.w + c.ph) * .5 + .5) * c.amp * 1.25)); el.style.setProperty('--v', (v * 100).toFixed(1) + '%'); }));
+        cats.forEach((c, k) => { if (c.userData && c.userData.paw) c.userData.paw.rotation.z = Math.sin(t * 5 + k) * .35; });
+        return !open || (now() - tR) > 11000; }); open = false;
+      hs.forEach((i, k) => grids[k].querySelectorAll('.sh').forEach(el => el.style.setProperty('--v', '0%'))); hs.forEach((i, k) => { const b = grids[k].querySelectorAll('button')[odd[i]]; if (b) b.classList.add('show'); });
+      if (won >= 0) { P[won].pts++; C.sfx.coin(P[won].pts); H.act(P[won].mon, 'jump', .8); const c = cats[ri(cats.length)]; st.tween(500, k => c.rotation.z = Math.sin(k * Math.PI * 4) * .4); st.burst(P[won].mon.position.clone().setY(2), ['#ffd45a', '#fff'], 14, { spd: 3 }); tags.set(won, `🐱 ${P[won].pts} · ¡Ese!`); tags.set(1 - won, `🐱 ${P[1 - won].pts}`); }
+      else { await C.banner('Nadie lo encontró', 700); } tags.place(); await sleep(1100); }
     gbox.remove(); if (P[0].pts === P[1].pts) P[ri(2)].pts += .5; const w = P[0].pts > P[1].pts ? 0 : 1; await H.winFx(st, P, w); tags.rm(); return H.end(P); } };
+if (!document.getElementById('fzodd-css')) { const s = document.createElement('style'); s.id = 'fzodd-css'; s.textContent = `
+.fzs-img button{position:relative;overflow:hidden;background:#fff8ea}
+.fzs-img button img{width:100%;height:100%;object-fit:contain;pointer-events:none}
+.fzs-img .sh{position:absolute;pointer-events:none;background:repeating-linear-gradient(0deg,#f6efe0 0 9px,#8a5a2b 9px 11px),#f6efe0;background-blend-mode:multiply;box-shadow:0 0 0 2px #6b3a1e inset;--v:0%}
+.fzs-img .sh.s0{left:0;right:0;top:0;height:var(--v)}.fzs-img .sh.s1{left:0;right:0;bottom:0;height:var(--v)}.fzs-img .sh.s2{top:0;bottom:0;left:0;width:var(--v)}.fzs-img .sh.s3{top:0;bottom:0;right:0;width:var(--v)}
+.fzs-grid.fzs-img{grid-template-columns:repeat(3,68px)}.fzs-grid.fzs-img button{height:68px;padding:2px}
+.fzs-img button.show{box-shadow:0 0 0 4px #3cc47c inset}`; document.head.appendChild(s); }
 })();
