@@ -378,7 +378,7 @@ body.pz-on .ar-ov{z-index:220}
 .fz-wheel em{position:absolute;top:-30px;left:50%;transform:translateX(-50%);font-size:38px;color:#c8102e;font-style:normal;filter:drop-shadow(0 3px 2px #0006)}
 .fz-mtov.done .fz-wheel{animation:fzwin .5s ease-in-out 2}
 @keyframes fzwin{50%{transform:scale(1.08)}}
-.fz-eyes{position:absolute;top:96px;left:50%;transform:translateX(-50%);z-index:8;display:flex;align-items:center;gap:10px;padding:8px 18px;border-radius:999px;background:#2e7d32;color:#fff;font-weight:900;box-shadow:0 4px 14px #0004;pointer-events:none;transition:.15s}
+.fz-eyes{position:absolute;top:46%;left:50%;transform:translateX(-50%);z-index:8;display:flex;align-items:center;gap:10px;padding:8px 18px;border-radius:999px;background:#2e7d32;color:#fff;font-weight:900;box-shadow:0 4px 14px #0004;pointer-events:none;transition:.15s}
 .fz-eyes b{font-size:34px}.fz-eyes.warn{background:#f59e0b;animation:fzpulse .3s infinite}.fz-eyes.open{background:#d7261e;transform:translateX(-50%) scale(1.15)}
 .fz-st{display:flex;align-items:center;gap:3px;font-weight:900}.fz-st u{text-decoration:none;font-size:15px;margin-right:6px}.fz-st em{font-style:normal}
 .fz-coin{display:inline-block;width:17px;height:17px;border-radius:50%;vertical-align:-3px;background:radial-gradient(circle at 35% 30%,#fff7c2 0 18%,#ffd23a 30%,#e0a000 70%,#a86b00);box-shadow:inset 0 0 0 2px #c98600,0 1px 2px #0005;position:relative}
@@ -685,3 +685,7 @@ body.pz-on .ar-ov{z-index:220}
 .fz-hb{cursor:pointer}.fz-hb button{animation:fzTap 1s infinite alternate}
 @keyframes fzTap{to{transform:scale(1.15)}}
 .fz-hbt{display:block;font-size:11px;opacity:.6;margin-top:2px}
+
+/* durante los minijuegos no se ven las tarjetas de monedas de arriba (no tapan el juego) */
+#fzov.fz-mini-on .fz-clock{left:calc(env(safe-area-inset-left) + 12px);top:calc(env(safe-area-inset-top) + 66px);transform:none;font-size:22px;padding:2px 12px}
+#fzov.fz-mini-on .fz-hud{opacity:0;pointer-events:none;transition:opacity .3s}
