@@ -439,8 +439,8 @@ G.FZ_SCENE.yasaka = {
     const R = Merge();
     // túnel de torii sobre la gran escalinata
     const N = S.nodes, TM = Merge(), LM = Merge(), PM2 = Merge(); const bt = w.torii; for (let k = 0; k < bt.length; k++) { const a = N[bt[k]], b2 = N[a.nx[0]]; const Le = Math.hypot(b2.x - a.x, b2.z - a.z), ry = Math.atan2(b2.x - a.x, b2.z - a.z), cx = Math.cos(ry), sx = -Math.sin(ry);
-      for (let d = 1.3; d < Le - 1.25; d += .85) { const q = d / Le, x = lerp(a.x, b2.x, q), z = lerp(a.z, b2.z, q), y = lerp(a.y, b2.y, q), sc = .82;
-        [-1, 1].forEach(sd => TM.add('cyl', x + cx * sd * 1.05 * sc, y + 1.3 * sc, z + sx * sd * 1.05 * sc, .3 * sc, 2.6 * sc, .3 * sc, 0xe8402a, ry)); TM.add('box', x, y + 2.7 * sc, z, 3 * sc, .22 * sc, .3 * sc, 0x1d1712, ry); TM.add('box', x, y + 2.2 * sc, z, 2.6 * sc, .16 * sc, .22 * sc, 0xe8402a, ry); } }
+      for (let d = 1.3; d < Le - 1.25; d += .85) { const q = d / Le, x = lerp(a.x, b2.x, q), z = lerp(a.z, b2.z, q), y = lerp(a.y, b2.y, q), sc = 1.45, hs = 1.6; // anchos y altos: la nube pasa por dentro
+        [-1, 1].forEach(sd => TM.add('cyl', x + cx * sd * 1.05 * sc, y + 1.3 * hs, z + sx * sd * 1.05 * sc, .36, 2.6 * hs, .36, 0xe8402a, ry)); TM.add('box', x, y + 2.7 * hs, z, 3 * sc, .3, .4, 0x1d1712, ry); TM.add('box', x, y + 2.2 * hs, z, 2.6 * sc, .22, .3, 0xe8402a, ry); } }
     // linternas rojas a lo largo del camino (brillan al atardecer)
     N.forEach((n, i) => { if (i % 3 || n.k === 'shrine') return; const m = N[n.nx[0]]; const dx = m.x - n.x, dz = m.z - n.z, Lh = Math.hypot(dx, dz) || 1, x = n.x - dz / Lh * 1.5, z = n.z + dx / Lh * 1.5;
       PM2.add('cyl6', x, n.y + 1.1, z, .1, 2.2, .1, 0x3a2a1a); LM.add('sph', x, n.y + 1.9, z, .6, .78, .6, 0xff6a3a); [-.23, .23].forEach(dy => PM2.add('cyl', x, n.y + 1.9 + dy, z, .36, .06, .36, 0x222222));
