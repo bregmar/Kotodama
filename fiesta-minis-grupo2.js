@@ -83,16 +83,62 @@ MINI.gomi = { n: '¡A Separar la Basura!', e: '♻️', d: 'En Japón la basura 
 
 // ===================== 2) Zabuton: sillas musicales con cojines =====================
 const PENTA = [0, 2, 4, 7, 9, 12, 14];
-MINI.zabuton = { n: '¡Al Cojín!', e: '🎶', d: 'Sillas musicales al estilo japonés, con cojines zabuton. Mientras suena el shamisen todos caminan en círculo. Cuando la música PARA, corre con tu palanca y siéntate en un cojín. ¡Hay uno menos que jugadores! Quien se queda sin cojín sale. Gana el último sentado.', how: () => '🕹️ Corre al cojín',
+// salón de templo por dentro (Mario: «como los templos dentro, con armaduras samurái y decoraciones japonesas»)
+const ctex = (w, h, draw) => { const t = X().canvasTex(w, h, draw); return t; };
+const yoroi = (lace) => { const TH = T(), g = new TH.Group(), blk = Mt(0x1b1714, { roughness: .35, metalness: .3 }), gold = Mt(0xd9a630, { roughness: .3, metalness: .8, emissive: 0x5a3a00, emissiveIntensity: .35 });
+  // tela de lamas con cordones (odoshi)
+  const lam = ctex(128, 128, (g2, w, h) => { g2.fillStyle = '#16120f'; g2.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 16) { g2.fillStyle = lace; for (let x = 4; x < w; x += 10) g2.fillRect(x, y + 3, 5, 11); g2.fillStyle = '#3a2e26'; g2.fillRect(0, y + 14, w, 2); } });
+  const L = new TH.MeshStandardMaterial({ map: lam, roughness: .6, metalness: .15 });
+  const box = mesh(new TH.BoxGeometry(1.1, .7, .8), blk, 0, .35, 0); g.add(box); g.add(mesh(new TH.BoxGeometry(1.14, .06, .84), gold, 0, .72, 0)); // caja yoroi-bitsu
+  const dou = mesh(new TH.CylinderGeometry(.42, .36, .9, 18), L, 0, 1.55, 0); g.add(dou); g.add(mesh(new TH.CylinderGeometry(.43, .43, .08, 18), gold, 0, 1.98, 0));
+  for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2, kz = mesh(new TH.BoxGeometry(.34, .5, .05), L, Math.sin(a) * .4, .97, Math.cos(a) * .4); kz.rotation.y = a; kz.rotation.x = Math.cos(a) * .18; kz.rotation.z = -Math.sin(a) * .18; g.add(kz); } // faldón kusazuri
+  for (const s of [-1, 1]) { const so = mesh(new TH.BoxGeometry(.38, .55, .07), L, s * .56, 1.72, 0); so.rotation.z = s * .35; g.add(so); g.add(mesh(new TH.SphereGeometry(.08, 8, 6), gold, s * .48, 2.0, .05)); } // hombreras sode
+  const kb = mesh(new TH.SphereGeometry(.3, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), blk, 0, 2.28, 0); g.add(kb); // casco kabuto
+  const shk = mesh(new TH.CylinderGeometry(.33, .48, .28, 18, 1, true), L, 0, 2.18, -.02); g.add(shk); // cubrenuca
+  const mp = mesh(new TH.SphereGeometry(.2, 14, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), Mt(0x8a1c14, { roughness: .4, metalness: .2 }), 0, 2.2, .12); mp.scale.set(1, .9, .7); g.add(mp); // máscara menpō
+  for (const s of [-1, 1]) { const h = mesh(new TH.BoxGeometry(.07, .6, .02), gold, s * .13, 2.72, .24); h.rotation.z = -s * .38; g.add(h); } // cuernos dorados kuwagata
+  g.add(mesh(new TH.CircleGeometry(.07, 12), gold, 0, 2.46, .3)); return g; };
+const katanas = () => { const TH = T(), g = new TH.Group(), lac = Mt(0x1b1714, { roughness: .3, metalness: .2 }), red = Mt(0x8a1c14, { roughness: .4 });
+  for (const s of [-1, 1]) { g.add(mesh(new TH.BoxGeometry(.08, .55, .3), lac, s * .55, .27, 0)); }
+  [[.38, 1.45], [.2, 1.1]].forEach(([y, L]) => { const sw = new TH.Group(); sw.add(mesh(new TH.CylinderGeometry(.035, .03, L, 8), lac, 0, 0, 0)); sw.add(mesh(new TH.CylinderGeometry(.04, .04, .32, 8), red, 0, L / 2 + .16, 0)); sw.add(mesh(new TH.CylinderGeometry(.08, .08, .02, 12), Mt(0xd9a630, { metalness: .8, roughness: .3 }), 0, L / 2, 0)); sw.rotation.z = Math.PI / 2 - .05; sw.position.set(0, y, 0); g.add(sw); }); return g; };
+const byobu = (seed) => { const TH = T(), g = new TH.Group(); const tx = ctex(768, 256, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#f1cf6a'); gr.addColorStop(1, '#d9a83a'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
+    c.globalAlpha = .25; c.fillStyle = '#fff3c0'; for (let k = 0; k < 40; k++) c.fillRect(Math.random() * w, Math.random() * h, 30, 30); c.globalAlpha = 1;
+    c.fillStyle = '#2f6db0'; c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x += 8) c.lineTo(x, h - 50 - Math.sin(x / 40 + seed) * 18); c.lineTo(w, h); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 3; for (let x = 20; x < w; x += 60) { c.beginPath(); c.arc(x, h - 40 - Math.sin(x / 40 + seed) * 18, 14, Math.PI, 0); c.stroke(); }
+    c.strokeStyle = '#3a2414'; c.lineWidth = 10; c.beginPath(); c.moveTo(w * .25, h - 40); c.bezierCurveTo(w * .2, h * .5, w * .35, h * .35, w * .5, h * .3); c.stroke(); c.fillStyle = '#2f6a3a'; for (const [x, y] of [[.33, .32], [.45, .26], [.52, .34], [.27, .45]]) { c.beginPath(); c.ellipse(w * x, h * y, 38, 14, 0, 0, 7); c.fill(); }
+    c.fillStyle = '#fff'; for (const [x, y] of [[.72, .25], [.8, .35]]) { c.beginPath(); c.ellipse(w * x, h * y, 22, 7, -.3, 0, 7); c.fill(); c.fillStyle = '#d23a2a'; c.beginPath(); c.arc(w * x + 18, h * y - 6, 3, 0, 7); c.fill(); c.fillStyle = '#fff'; }
+    c.fillStyle = '#d23a2a'; c.beginPath(); c.arc(w * .85, h * .15, 22, 0, 7); c.fill(); c.strokeStyle = 'rgba(80,50,10,.5)'; c.lineWidth = 3; for (let k = 1; k < 6; k++) { c.beginPath(); c.moveTo(w * k / 6, 0); c.lineTo(w * k / 6, h); c.stroke(); } });
+  for (let k = 0; k < 6; k++) { const t = tx.clone(); t.needsUpdate = true; t.repeat.set(1 / 6, 1); t.offset.set(k / 6, 0); const p = mesh(new TH.PlaneGeometry(.62, 1.7), new TH.MeshStandardMaterial({ map: t, roughness: .55, metalness: .25, side: 2 }), 0, 0, 0); const holder = new TH.Group(); holder.add(p); holder.position.set(k * .6 - 1.5, 1.0, k % 2 ? .12 : 0); holder.rotation.y = k % 2 ? .4 : -.4; g.add(holder); g.add(mesh(new TH.BoxGeometry(.62, .06, .05), Mt(0x1b1714), k * .6 - 1.5, 1.86, k % 2 ? .12 : 0)); } return g; };
+const andon = () => { const TH = T(), g = new TH.Group(); g.add(mesh(new TH.BoxGeometry(.42, .9, .42), Mt(0xfff1c8, { emissive: 0xffb84a, emissiveIntensity: .9, roughness: .9 }), 0, .7, 0)); for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(mesh(new TH.BoxGeometry(.05, 1.25, .05), Mt(0x2a1a10), x * .22, .62, z * .22)); g.add(mesh(new TH.BoxGeometry(.5, .05, .5), Mt(0x2a1a10), 0, 1.22, 0)); return g; };
+const templeRoom = (sc, st) => { const TH = T(), D = G.FZ_DRESS, wood = Mt(0x4a2c18, { roughness: .6 }), dark = Mt(0x2a1a10, { roughness: .5 }), plaster = Mt(0xf2e6cc, { roughness: .95 });
+  const fl = mesh(new TH.PlaneGeometry(11, 15), D && D.tatami ? D.tatami(11, 15) : Mt(0xd2c283), 0, 0, 3.1); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; sc.add(fl);
+  sc.add(mesh(new TH.BoxGeometry(40, .1, 40), Mt(0x3a2414, { roughness: .4 }), 0, -.06, 10)); // piso de madera alrededor
+  // pared del fondo con tokonoma (nicho) al centro
+  sc.add(mesh(new TH.BoxGeometry(17, 7.5, .3), plaster, 0, 3.75, -4.4)); for (const x of [-5.5, -4.25, -1.9, 1.9, 4.25, 5.5]) sc.add(mesh(new TH.BoxGeometry(.28, 7.5, .36), wood, x, 3.75, -4.2));
+  sc.add(mesh(new TH.BoxGeometry(17, .3, .4), wood, 0, 4.3, -4.18)); sc.add(mesh(new TH.BoxGeometry(17, .4, .5), dark, 0, 7.2, -4.15));
+  sc.add(mesh(new TH.BoxGeometry(3.6, .22, 1.1), Mt(0x2a1a10, { roughness: .25, metalness: .1 }), 0, .11, -3.7)); // tarima del tokonoma
+  const kt = katanas(); kt.position.set(0, .22, -3.6); sc.add(kt); const vase = mesh(new TH.CylinderGeometry(.14, .2, .5, 12), Mt(0x2f4d6a, { roughness: .2 }), 1.25, .47, -3.7); sc.add(vase);
+  for (let k = 0; k < 5; k++) { const b = mesh(new TH.SphereGeometry(.12, 8, 6), Mt(k % 2 ? 0xf3a9c4 : 0xffffff), 1.25 + Math.sin(k * 1.7) * .3, 1.0 + k * .12, -3.7 + Math.cos(k) * .1); sc.add(b); sc.add(mesh(new TH.CylinderGeometry(.012, .012, .6, 4), Mt(0x3a5a2a), 1.25 + Math.sin(k * 1.7) * .15, .8 + k * .06, -3.7)); }
+  // armaduras samurái a los lados del nicho
+  [[-3.05, '#c8202a'], [3.05, '#2f5fb0']].forEach(([x, lc]) => { const y = yoroi(lc); y.position.set(x, 0, -3.55); sc.add(y); });
+  // paredes laterales: shōji, biombos dorados, faroles
+  for (const s of [-1, 1]) { const sh = mesh(new TH.PlaneGeometry(14, 4.3), D && D.shoji ? D.shoji(14, 4.3) : plaster, s * 5.6, 2.15, 2.8); sh.rotation.y = -s * Math.PI / 2; sc.add(sh); sc.add(mesh(new TH.BoxGeometry(.4, 3.2, 14), plaster, s * 5.65, 5.9, 2.8)); sc.add(mesh(new TH.BoxGeometry(.4, .3, 14), wood, s * 5.55, 4.3, 2.8));
+    for (const z of [-4.2, -1.2, 2.2, 5.6]) sc.add(mesh(new TH.BoxGeometry(.32, 7.5, .32), wood, s * 5.5, 3.75, z));
+    const bb = byobu(s); bb.position.set(s * 4.75, 0, .6); bb.rotation.y = -s * Math.PI / 2; sc.add(bb);
+    const an = andon(); an.position.set(s * 4.4, 0, -3.5); sc.add(an); const an2 = andon(); an2.position.set(s * 4.9, 0, 4.4); sc.add(an2);
+    if (D && D.lantern) { const l = D.lantern(1.5); l.position.set(s * 3.05, 3.9, -3.2); sc.add(l); } }
+  // vigas del techo (sin techo, para que la cámara vea todo)
+  for (const z of [-4.2, -1.2, 2.2]) sc.add(mesh(new TH.BoxGeometry(11.5, .35, .35), dark, 0, 6.6, z));
+  if (st && st.glow) for (const [x, z] of [[-4.4, -3.5], [4.4, -3.5], [-4.9, 4.4], [4.9, 4.4]]) { const gl = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffb84a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending, opacity: .55 })); gl.position.set(x, .8, z); gl.scale.setScalar(2.2); sc.add(gl); } };
+MINI.zabuton = { n: '¡Al Cojín!', e: '🎶', noDress: true, d: 'Sillas musicales al estilo japonés, con cojines zabuton. Mientras suena el shamisen todos caminan en círculo. Cuando la música PARA, corre con tu palanca y siéntate en un cojín. ¡Hay uno menos que jugadores! Quien se queda sin cojín sale. Gana el último sentado.', how: () => '🕹️ Corre al cojín',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#f6e0b8', '#fbeed6', '#fffaf0'); st.setScene(sc); const n = S0.pl.length, R = 2.9;
-    F.floor(sc, 0xcbb47a, 80); for (let a = -3; a <= 3; a++) for (let b = -2; b <= 2; b++) { const t = mesh(new TH.BoxGeometry(1.9, .04, .95), Mt((a + b) % 2 ? 0xd9cb8e : 0xd2c283, { roughness: 1 })); t.position.set(a * 1.95, .02, b * 1.95 * .5 + (a % 2) * .25); sc.add(t); }
-    const wall = mesh(new TH.BoxGeometry(16, 5, .3), Mt(0xf5ecd8), 0, 2.5, -5); sc.add(wall); for (let k = -3; k <= 3; k++) sc.add(mesh(new TH.BoxGeometry(.12, 5, .35), Mt(0x6b4423), k * 2.2, 2.5, -4.95)); const scroll = new TH.Group(); { const tx = C.canvasTex(256, 512, (g, w, h) => { g.fillStyle = '#f4ecd8'; g.fillRect(0, 0, w, h); g.fillStyle = '#c8a86a'; g.fillRect(0, 0, w, 40); g.fillRect(0, h - 60, w, 60); g.fillStyle = '#e8dcc0'; g.fillRect(18, 50, w - 36, h - 120); g.fillStyle = 'rgba(40,40,40,.85)'; g.beginPath(); g.moveTo(30, 330); g.lineTo(100, 200); g.lineTo(140, 260); g.lineTo(180, 170); g.lineTo(230, 330); g.closePath(); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(160, 205); g.lineTo(180, 170); g.lineTo(198, 205); g.closePath(); g.fill(); g.fillStyle = '#d23a2a'; g.beginPath(); g.arc(190, 110, 26, 0, 7); g.fill(); g.font = '900 64px serif'; g.fillStyle = '#222'; g.textAlign = 'center'; g.fillText('和', 70, 130); g.fillStyle = '#c0282a'; g.fillRect(186, 380, 30, 30); });
+    templeRoom(sc, st);
+    const scroll = new TH.Group(); { const tx = C.canvasTex(256, 512, (g, w, h) => { g.fillStyle = '#f4ecd8'; g.fillRect(0, 0, w, h); g.fillStyle = '#c8a86a'; g.fillRect(0, 0, w, 40); g.fillRect(0, h - 60, w, 60); g.fillStyle = '#e8dcc0'; g.fillRect(18, 50, w - 36, h - 120); g.fillStyle = 'rgba(40,40,40,.85)'; g.beginPath(); g.moveTo(30, 330); g.lineTo(100, 200); g.lineTo(140, 260); g.lineTo(180, 170); g.lineTo(230, 330); g.closePath(); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(160, 205); g.lineTo(180, 170); g.lineTo(198, 205); g.closePath(); g.fill(); g.fillStyle = '#d23a2a'; g.beginPath(); g.arc(190, 110, 26, 0, 7); g.fill(); g.font = '900 64px serif'; g.fillStyle = '#222'; g.textAlign = 'center'; g.fillText('和', 70, 130); g.fillStyle = '#c0282a'; g.fillRect(186, 380, 30, 30); });
       const pap = mesh(new TH.PlaneGeometry(1.2, 2.4), new TH.MeshStandardMaterial({ map: tx, roughness: .9 }), 0, 0, 0); scroll.add(pap); [1.22, -1.22].forEach(y => { const rod = mesh(new TH.CylinderGeometry(.05, .05, 1.42, 10), Mt(0x3a2414), 0, y, .03); rod.rotation.z = Math.PI / 2; scroll.add(rod); }); scroll.add(mesh(new TH.CylinderGeometry(.008, .008, .5, 4), Mt(0x222222), 0, 1.45, .03)); }
-    scroll.position.set(0, 2.5, -4.82); sc.add(scroll);
+    scroll.position.set(0, 2.6, -4.16); sc.add(scroll);
     const P = []; for (let i = 0; i < n; i++) { const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.userData.tagY = 1.6; sc.add(mon); P.push({ mon, alive: true, x: 0, z: 0, ix: 0, iz: 0, seat: -1, pts: 0, out: 0, cpu: cpu(S0, i) }); }
     const tags = F.tags(st, P.map(p => p.mon), 'sm');
     const off = C.pads(S0.pl, 'stick', (i, x, y) => { P[i].ix = x; P[i].iz = y; });
-    vlook(st, new TH.Vector3(0, 0, .5), 6.4, 7.2); st.camP.copy(st.camT); await C.countdown();
+    vlook(st, new TH.Vector3(0, .5, -.2), 7.6, 6.2); st.camP.copy(st.camT); await C.countdown(); // más lejos y bajo: se ven las armaduras y el nicho
     let outN = 0, round = 0;
     while (P.filter(p => p.alive).length > 1) { round++; const alive = P.map((p, i) => i).filter(i => P[i].alive), m = alive.length - 1;
       // cojines nuevos, en lugares al azar dentro del círculo
