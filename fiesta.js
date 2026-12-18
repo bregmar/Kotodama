@@ -119,6 +119,25 @@ const seam = (g, si, sw, H, B) => { const side = (b) => { const nm = B && B[b] ?
     si.setXYZW(i, arr[0][0], arr[1][0], arr[2][0], arr[3][0]); sw.setXYZW(i, arr[0][1] / tot, arr[1][1] / tot, arr[2][1] / tot, arr[3][1] / tot); }
   // triángulos que unen el pie izquierdo con el derecho (piezas pegadas en el modelo): se quitan para que no se estire una «membrana» al caminar
   if (ix) { const sv = (t) => side(top(cur[wid[ix.getX(t)]])); let cut = 0; for (let t = 0; t + 2 < ix.count; t += 3) { const a = sv(t), b = sv(t + 1), c = sv(t + 2); const S2 = new Set([a, b, c]); if (S2.has('L') && S2.has('R')) { const v0 = ix.getX(t); ix.setX(t + 1, v0); ix.setX(t + 2, v0); cut++; } } if (cut) ix.needsUpdate = true; } };
+// Mano y antebrazo amarrados a medias a la cadera o a las piernas (samurái): al subir el brazo esos puntos se quedaban atrás
+// y salía una punta roja. Cada punto se queda entero con el brazo o entero con el cuerpo, según qué pese más.
+const armW = G.FZ_ARMW = (o) => { const g = o.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, pos = g.attributes.position, ix = g.index, B = o.skeleton.bones; if (!si || !sw || !ix) return 0;
+  const arm = B.map(b => /^(Left|Right)(Arm|ForeArm|Hand)/.test(b.name)), deep = B.map(b => /ForeArm|Hand/.test(b.name)), low = B.map(b => /Hips|UpLeg|Leg$|Foot|Toe/.test(b.name)), N = si.count;
+  // fracción «brazo» de cada punto que mezcla antebrazo/mano con cadera/piernas (-1 = no se toca)
+  const f = new Float32Array(N).fill(-1); for (let i = 0; i < N; i++) { let wa = 0, wl = 0, dp = 0; for (let k = 0; k < 4; k++) { const b = si.getComponent(i, k), w = sw.getComponent(i, k); if (w <= 0) continue; if (arm[b]) { wa += w; if (deep[b]) dp += w; } else if (low[b]) wl += w; } if (dp > 0 && wl > 0) f[i] = wa / (wa + wl); }
+  // vecinos (también los puntos repetidos en la misma posición): se decide por la zona, no punto por punto, para que no quede un punto suelto
+  const key = (i) => Math.round(pos.getX(i) * 2e3) + ',' + Math.round(pos.getY(i) * 2e3) + ',' + Math.round(pos.getZ(i) * 2e3), id = new Int32Array(N), K = new Map(); for (let i = 0; i < N; i++) { const kk = key(i); if (!K.has(kk)) K.set(kk, K.size); id[i] = K.get(kk); }
+  const M = K.size, nb = Array.from({ length: M }, () => []); for (let t = 0; t + 2 < ix.count; t += 3) { const a = id[ix.getX(t)], b = id[ix.getX(t + 1)], c = id[ix.getX(t + 2)]; nb[a].push(b, c); nb[b].push(a, c); nb[c].push(a, b); }
+  // fracción brazo por posición (todos los puntos: los que no mezclan valen 1 si son de brazo y 0 si no)
+  let F = new Float32Array(M), C = new Float32Array(M); for (let i = 0; i < N; i++) { let wa = 0, wl = 0; for (let k = 0; k < 4; k++) { const b = si.getComponent(i, k), w = sw.getComponent(i, k); if (arm[b]) wa += w; else wl += w; } F[id[i]] += wa / (wa + wl || 1); C[id[i]]++; } for (let q = 0; q < M; q++) F[q] /= C[q] || 1;
+  for (let it = 0; it < 3; it++) { const F2 = new Float32Array(M); for (let q = 0; q < M; q++) { let s = F[q], c = 1; for (const r of nb[q]) { s += F[r]; c++; } F2[q] = s / c; } F = F2; }
+  let n = 0; const W = [0, 0, 0, 0];
+  for (let i = 0; i < N; i++) { if (f[i] < 0) continue; const keepArm = (f[i] + F[id[i]]) / 2 >= .5; let t = 0; for (let k = 0; k < 4; k++) { const b = si.getComponent(i, k); W[k] = sw.getComponent(i, k); if (keepArm ? low[b] : arm[b]) W[k] = 0; t += W[k]; }
+    if (t <= 0) continue; for (let k = 0; k < 4; k++) sw.setComponent(i, k, W[k] / t); n++; }
+  // triángulos que pegan el antebrazo o la mano al cuerpo (malla fundida): se quitan, si no se estiran como una punta al mover el brazo
+  const aw = (i) => { let wa = 0, dp = 0; for (let k = 0; k < 4; k++) { const b = si.getComponent(i, k), w = sw.getComponent(i, k); if (arm[b]) { wa += w; if (deep[b]) dp += w; } } return dp > .02 ? 2 : wa > .02 ? 1 : 0; };
+  let cut = 0; for (let t = 0; t + 2 < ix.count; t += 3) { const a = aw(ix.getX(t)), b = aw(ix.getX(t + 1)), c = aw(ix.getX(t + 2)); if (Math.max(a, b, c) === 2 && Math.min(a, b, c) === 0) { const v0 = ix.getX(t); ix.setX(t + 1, v0); ix.setX(t + 2, v0); cut++; } }
+  if (cut) ix.needsUpdate = true; if (n) sw.needsUpdate = true; return n + cut; };
 // Re-pesado del esqueleto automático: cabeza, torso y cola rígidos; solo brazos y piernas se doblan
 let PJW = false; // con animaciones CC0 los brazos se mueven mucho más: se le da al brazo más malla (manga gruesa de los chibis)
 const pjFix = (m) => { const TH = T(), rest = [];
@@ -127,7 +146,7 @@ const pjFix = (m) => { const TH = T(), rest = [];
     const bp = sk.boneInverses.map(M => new TH.Vector3().setFromMatrixPosition(M.clone().invert()));
     const H = idx('Head'), N = idx('neck'), HP = idx('Hips'), SP = idx('Spine'); if (H < 0 || HP < 0 || SP < 0) return;
     const grp = B.map(b => /Arm|Hand|Shoulder/.test(b.name) ? 'arm' : /Leg|Foot|Toe/.test(b.name) ? 'leg' : /head|neck/i.test(b.name) ? 'head' : 'torso');
-    if (o.userData.keepW) { B.forEach((b, i) => rest.push([b, b.quaternion.clone(), grp[i], b.position.clone(), b.scale.clone()])); return; } // el GLB ya viene re-pesado a mano (samurái): solo se guarda la pose de reposo
+    if (o.userData.keepW) { armW(o); B.forEach((b, i) => rest.push([b, b.quaternion.clone(), grp[i], b.position.clone(), b.scale.clone()])); return; } // el GLB ya viene re-pesado a mano (samurái): solo se guarda la pose de reposo
     const g = o.geometry, pos = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, v = new TH.Vector3();
     const yN = bp[N >= 0 ? N : H].y, yH = bp[H].y, cut = (yN + yH) / 2, yHip = bp[HP].y, zHip = bp[HP].z, span = Math.max(.05, yN - yHip);
     const segD = (p, a, b) => { const ab = b.clone().sub(a), t = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / (ab.lengthSq() || 1))); return p.distanceTo(a.clone().addScaledVector(ab, t)); };
