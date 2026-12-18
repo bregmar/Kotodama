@@ -69,6 +69,8 @@
       const s = a.createBufferSource(), g = a.createGain(); s.buffer = b; g.gain.value = vol; s.connect(g).connect(a.destination); s.start();
       duck = .18; apply(); clearTimeout(M._dt); M._dt = setTimeout(() => { duck = 1; apply(); }, Math.max(800, b.duration * 1000 - 300));
     },
+    // baja la música un rato (cinemáticas con su propia orquesta, p. ej. la estrella dorada)
+    duck(ms = 3000, lvl = .2) { duck = lvl; apply(); clearTimeout(M._dt); M._dt = setTimeout(() => { duck = 1; apply(); }, ms); },
     precarga() { ['gana', 'pierde', 'final'].forEach(j => load('j-' + j)); }
   };
   document.addEventListener('visibilitychange', () => { hidden = document.hidden; apply(); });
