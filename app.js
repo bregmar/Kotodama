@@ -341,9 +341,9 @@ const renderQ = () => {
   const { P, les } = S; const ex = S.queue[S.i];
   if (!ex) return endSession();
   const pct = Math.round(S.i / S.queue.length * 100);
-  const m = les.kind === 'exam' ? 'koma' : (ex.t === 'intro' ? (ex.it.ty === 'k' ? 'kappa' : ex.it.ty === 'v' || ex.it.ty === 'jv' ? 'tanu' : ex.it.ty === 's' ? 'baku' : 'capi') : (EXM[ex.t] || les.masc)); S.qStart = Date.now();
+  const m = les.kind === 'exam' ? 'koma' : (ex.t === 'intro' ? (ex.it.ty === 'k' ? 'kappa' : ex.it.ty === 'v' || ex.it.ty === 'jv' ? 'tanu' : ex.it.ty === 's' ? 'baku' : 'capi') : (EXM[ex.t] || les.masc)); S.qStart = Date.now(); S.m = m;
   app.innerHTML = `<div class="les ${P.kid ? 'kid' : ''}">
-    <div class="lbar"><button class="x" data-act="quit" aria-label="Salir">✕</button><div class="prog"><i style="width:${pct}%"></i></div><span class="combo">${S.combo >= 3 ? `x${S.combo}` : ''}</span>${P.kid ? `<span class="stat" id="coinStat">${ic.coin}${P.coins}</span>` : ''}</div>
+    <div class="lbar"><button class="x" data-act="quit" aria-label="Salir">✕</button><div class="prog"><i style="width:${pct}%"></i></div><span class="combo">${K.lesCombo ? K.lesCombo(S.combo) : S.combo >= 3 ? `x${S.combo}` : ''}</span>${P.kid ? `<span class="stat" id="coinStat">${ic.coin}${P.coins}</span>` : ''}</div>
     <div class="q" id="q"></div>
     <div class="foot" id="foot"></div></div>`;
   $('[data-act=quit]').onclick = () => confirmBox('¿Salir de la lección?', 'Perderás el progreso de esta lección.', 'Salir', () => { K.inLesson = false; renderHome(); });
@@ -363,15 +363,19 @@ const answer = (ok, opts = {}) => {
   S.tot++; if (ok) S.ok++;
   if (it && firstTry && ex.t !== 'intro') { S.first[it.id] = S.first[it.id] === undefined ? (ok ? (opts.q ?? 2) : 0) : Math.min(S.first[it.id], ok ? 2 : 0); }
   if (ex.its && firstTry) ex.its.forEach(x => { if (S.first[x.id] === undefined) S.first[x.id] = ok ? 2 : 1; });
+  // combo: solo crece con aciertos pensados (primer intento y sin contestar a la carrera); así adivinar no da combo
+  const prevCombo = S.combo, grew = ok && firstTry && !fastAns && !opts.self && ex.t !== 'intro';
+  let xp = 0;
   if (ok) {
-    S.combo++; S.best = Math.max(S.best, S.combo); sfx.correct(); if (S.combo >= 3) setTimeout(() => sfx.combo(S.combo), 180);
-    const xp = 10 + Math.min(10, S.combo >= 3 ? S.combo : 0); S.xp += xp;
+    if (grew) { S.combo++; S.best = Math.max(S.best, S.combo); } sfx.correct(); if (!K.lesHit && S.combo >= 3) setTimeout(() => sfx.combo(S.combo), 180);
+    xp = 10 + Math.min(10, S.combo >= 3 ? S.combo : 0); S.xp += xp;
     if (P.kid && !fastAns) { const g = firstTry ? 5 : 2; S.coins += g; coinFly($('#chk') || foot, firstTry ? 2 : 1); const cs = $('#coinStat'); if (cs) cs.innerHTML = `${ic.coin}+${S.coins}`; }
-    const r = ($('#chk') || foot).getBoundingClientRect(); K.burst(r.left + r.width / 2, r.top, 10);
+    if (!K.lesHit) { const r = ($('#chk') || foot).getBoundingClientRect(); K.burst(r.left + r.width / 2, r.top, 10); }
   } else { S.combo = 0; sfx.wrong(); if (!S.retried.has(ex)) { S.retried.add(ex); S.queue.push(ex); } }
+  if (K.lesHit) K.lesHit({ ok, grew, combo: S.combo, prev: prevCombo, xp, fast: fastAns, firstTry });
   const correct = opts.correct || '';
   foot.className = 'foot ' + (ok ? 'ok' : 'bad');
-  foot.innerHTML = `<div class="fb">${mascot(ok ? pick(['capi', 'kitsu', 'oka', 'wombi', 'tanu', 'ryu']) : 'kitsu', ok ? 'happy' : 'sad', 70)}<div><div class="t">${ok ? pick(['¡Excelente!', '¡Muy bien!', '¡Perfecto!', '¡Sugoi!', '¡Así se hace!', '¡Bravo!']) : 'Casi… la respuesta es:'}</div>
+  foot.innerHTML = `<div class="fb">${mascot(S.m && M[S.m] ? S.m : ok ? pick(['capi', 'kitsu', 'oka', 'wombi', 'tanu', 'ryu']) : 'kitsu', ok ? 'happy' : 'sad', 70)}<div><div class="t">${ok ? (grew && S.combo >= 3 && K.lesCheer ? K.lesCheer(S.combo) : pick(['¡Excelente!', '¡Muy bien!', '¡Perfecto!', '¡Sugoi!', '¡Así se hace!', '¡Bravo!'])) : prevCombo >= 3 ? `Se acabó el combo x${prevCombo}. La respuesta es:` : 'Casi… la respuesta es:'}</div>
     ${correct ? `<div style="font-size:19px">${correct}</div>` : ''}${opts.note ? `<div class="small muted">${opts.note}</div>` : ''}</div>
     ${it && it.ty !== 'k' ? `<button class="spk sm" data-act="re" aria-label="Escuchar">${ic.speaker}</button>` : ''}</div>
     <button class="btn wide ${ok ? '' : 'red'}" id="next">Continuar</button>`;
@@ -587,7 +591,7 @@ const EX = {
     if (mode === 'self') {
       mic.style.display = 'none';
       foot.innerHTML = `<div class="grades" style="grid-template-columns:repeat(3,minmax(0,1fr))"><button class="btn red" data-g="0">Otra vez</button><button class="btn gold" data-g="1">Más o menos</button><button class="btn" data-g="2">¡Me salió bien!</button></div>`;
-      $$('[data-g]', foot).forEach(b => b.onclick = () => { const g = +b.dataset.g; if (g === 0) { talk(true); return; } answer(true, { q: g === 2 ? 2 : 1 }); });
+      $$('[data-g]', foot).forEach(b => b.onclick = () => { const g = +b.dataset.g; if (g === 0) { talk(true); return; } answer(true, { q: g === 2 ? 2 : 1, self: 1 }); });
       return;
     }
     foot.innerHTML = `<button class="btn ghost wide" id="skip">No puedo hablar ahora</button>`;
@@ -742,7 +746,7 @@ const renderResults = (P, les, r, o) => {
     ${o.exam && !o.passed ? `<p class="muted">Necesitas 80% para aprobar. Obtuviste ${Math.round(o.acc * 100)}%. Repasa con flashcards y vuelve a intentarlo.</p>` : ''}
     <div class="bigstars">${[0, 1, 2].map(i => i < o.stars ? ic.star : ic.stargrey).join('')}</div>
     ${o.note ? `<div class="card tip" style="width:100%;text-align:left">${o.note}</div>` : ''}
-    <div class="kpis"><div class="kpi" style="background:#3d8bff"><small>XP</small><b id="kx">0</b></div><div class="kpi" style="background:#3cc47c"><small>Precisión</small><b>${Math.round(o.acc * 100)}%</b></div><div class="kpi" style="background:#ff8a3d"><small>Tiempo</small><b>${Math.max(1, Math.round(r.secs / 60))}m</b></div></div>
+    <div class="kpis"><div class="kpi" style="background:#3d8bff"><small>XP</small><b id="kx">0</b></div><div class="kpi" style="background:#3cc47c"><small>Precisión</small><b>${Math.round(o.acc * 100)}%</b></div><div class="kpi" style="background:#ff8a3d"><small>Tiempo</small><b>${Math.max(1, Math.round(r.secs / 60))}m</b></div>${r.best >= 3 ? `<div class="kpi kpi-combo"><small>Mejor combo</small><b>x${r.best}</b></div>` : ''}</div>
     ${!o.effective ? `<div class="card tip" style="width:100%">Esta lección no cuenta para tu plan ni tu mesada: parece que respondiste muy rápido o al azar. Tómate tu tiempo y piensa cada respuesta.</div>` : ''}
     ${P.kid && o.effective ? `<div class="card" style="width:100%" id="coinStat"><div class="row" style="justify-content:center;font-size:20px;font-weight:800">${ic.coin.replace('<svg', '<svg width="34" height="34"')} +${o.bonus} monedas</div><div class="small muted center">Tu alcancía: ${P.coins} monedas = <b>${K.usd(P.coins)}</b>${o.earned < o.bonus ? ' · llegaste al máximo de hoy' : ''}</div></div>` : ''}
     ${o.planJust ? `<div class="card" style="width:100%;font-weight:800;background:#e6f9ee">¡Plan de hoy cumplido! ${P.kid ? '+50 monedas de bono' : ''}</div>` : ''}
