@@ -31,9 +31,14 @@
 
   // ---------- cuadro de enfoque para menús y tablero ----------
   const SEL = 'button:not([disabled]), a[href], .fz-card, [data-sl], [data-tab], [data-u], .fz-hb';
-  const reachable = () => $$(SEL).filter(el => { if (!visible(el) || el.closest('.fz-pads')) return false; const [x, y] = mid(el); const h = document.elementFromPoint(x, y); return !!h && (h === el || el.contains(h) || h.contains(el)); });
+  // el control solo llega a lo importante: nunca a ✕, salir, volver, música, gráficas, centrar ni ajustes (eso se toca con el dedo)
+  const SKIP = '.pz-x, .fz-cs-x, .ti-mute, .fz-say2, #fzrc, #fztx, #fzsx, #fzbk, #fzcx, #fzcok, #bk, #out, #ftb, .fz-cs-who, .fz-cs-lv, .fz-cs-chip, .fz-test-c, [data-ft], [data-r], .fz-skipcpu, .fz-hskip';
+  const reachable = () => $$(SEL).filter(el => { if (!visible(el) || el.closest('.fz-pads') || el.matches(SKIP)) return false; const [x, y] = mid(el); const h = document.elementFromPoint(x, y); return !!h && (h === el || el.contains(h) || h.contains(el)); });
+  // lo principal de la pantalla: dado / golpe, diálogo del Tanuki, «¡A jugar!», «Seguir», etc.
+  const MAIN = ['.fz-roll.fz-hit', '.fz-hb', '#go', '#ok', '#yes', '#si', '.fz-peekbk', '.btn:not(.ghost)'];
+  const primary = () => { const all = reachable(); for (const q of MAIN) { const el = all.find(b => b.matches(q)); if (el) return el; } return null; };
   const setFocus = (el) => { if (focus) focus.classList.remove('gp-focus'); focus = el; if (el) { el.classList.add('gp-focus'); try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { } } };
-  const move = (dx, dy) => { const all = reachable(); if (!all.length) return setFocus(null); if (!focus || !all.includes(focus)) return setFocus((all.find(b => /^(go|ok)$/.test(b.id)) || all.find(b => /\bbtn\b/.test(b.className))) || all[0]);
+  const move = (dx, dy) => { const all = reachable(); if (!all.length) return setFocus(null); if (!focus || !all.includes(focus)) return setFocus(primary() || all[0]);
     const [fx, fy] = mid(focus); let best = null, bd = 1e9;
     all.forEach(el => { if (el === focus) return; const [x, y] = mid(el), vx = x - fx, vy = y - fy, along = vx * dx + vy * dy; if (along <= 4) return; const side = Math.abs(vx * dy - vy * dx), d = along + side * 2.2; if (d < bd) { bd = d; best = el; } });
     if (best) setFocus(best); };
@@ -63,12 +68,14 @@
       if (edge(9) === 1 && navAllowed(k, n)) { if (!focus || !reachable().includes(focus)) move(0, 0); press(); }
       return; }
     Object.keys(c.act).forEach(key => { c.act[key].classList.remove('gp-hit'); delete c.act[key]; });
-    // menús y tablero: cuadro amarillo
-    const a = edge(0), plus = edge(9); [1, 2, 3, 4, 5, 6, 7].forEach(edge);
+    // menús y tablero (simple): palanca/cruceta = mover el cuadro amarillo; A, B, ✕, ○, □ o X = aceptar/golpear; Y o △ = ver el mapa. Gatillos no hacen nada.
+    const e0 = edge(0), e1 = edge(1), e2 = edge(2), e3 = edge(3), e9 = edge(9); [4, 5, 6, 7].forEach(edge);
+    const a = e0 === 1 || e1 === 1 || e2 === 1 ? 1 : 0, plus = e9;
     if (!navAllowed(k, n)) return;
+    if (e3 === 1) { const pk = reachable().find(b => b.matches('.fz-peek, .fz-peekbk')); if (pk) { setFocus(pk); press(); } return; }
     const dir = Math.abs(ax) > .55 || Math.abs(ay) > .55 ? (Math.abs(ax) > Math.abs(ay) ? [Math.sign(ax), 0] : [0, Math.sign(ay)]) : null;
     if (dir) { const key = dir.join(); if (c.nav !== key || now - (c.navT || 0) > 260) { if (c.nav !== key) c.navT = now + 140; else c.navT = now; c.nav = key; move(dir[0], dir[1]); lastNav = now; } } else c.nav = null;
-    if (a === 1 || plus === 1) { if (!focus || !reachable().includes(focus)) { move(0, 0); if (plus !== 1) return; } press(); } };
+    if (a === 1 || plus === 1) { if (!focus || !reachable().includes(focus)) { const pm = primary(); if (pm) setFocus(pm); else { move(0, 0); if (plus !== 1) return; } } press(); } };
 
   const loop = (now) => { raf = 0; const gps = (navigator.getGamepads ? [...navigator.getGamepads()] : []).filter(Boolean); if (!gps.length) { setFocus(null); return; }
     gps.forEach((gp, k) => { try { run(gp, k, gps.length, now); } catch (e) { console.error(e); } });
