@@ -133,3 +133,58 @@
 .kt-still .kt-black{display:none}
 @media (prefers-reduced-motion:reduce){.kt *{animation-iteration-count:1!important}}
 body:has(.kt) .ti-mute{z-index:61;position:fixed}
+
+/* ===== selección de jugador con el mismo mundo que la portada ===== */
+.kt-bg{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;contain:strict}
+.kt-bg .kt-land{animation:none;height:52%}
+.kt-bg .kt-cloud.l{top:22%}.kt-bg .kt-cloud.r{top:12%}.kt-bg .kt-cloud.l2{top:52%;left:70%}
+.kt-bg .kt-rays,.kt-bg .kt-glow{top:22%}
+.kt-bg .kt-rays{animation:ktSpin 90s linear infinite}
+.kt-bg .kt-cloud{animation-delay:0s,0s}
+.who.ti.kt-who{position:relative;z-index:1;gap:18px;padding-top:calc(env(safe-area-inset-top,0px) + 34px);padding-bottom:24px}
+.kt-who .kt-logo.kt-mini{--fs:clamp(42px,7.5vw,80px)}
+.kt-who .kt-mini .kt-word{--fs:clamp(42px,7.5vw,80px)}
+.kt-who .kt-mini .kt-word span{animation:ktDrop .55s calc(.05s + var(--i) * .05s) cubic-bezier(.3,1.45,.5,1) both,ktBob 4s calc(1.4s + var(--i) * .14s) ease-in-out infinite}
+.kt-who .kt-mini .kt-word span:after{animation:ktShine 4.5s calc(1.2s + var(--i) * .06s) ease-in-out infinite}
+.kt-who .kt-mini .kt-seal{font-size:clamp(14px,2.2vw,24px);top:-30%;animation-delay:.5s}
+.kt-who .ti-ribbon{position:relative;margin-top:2px;padding:.36em 1.6em .4em;font:800 clamp(17px,2.6vw,26px)/1.1 'Baloo 2',sans-serif;letter-spacing:.03em;color:#fff;border-radius:6px;
+  background:linear-gradient(180deg,#e8463a,#b2201b 55%,#8a1410);box-shadow:inset 0 0 0 2px #ffd970,inset 0 3px 0 rgba(255,255,255,.35),0 5px 0 #5a0d0a,0 10px 18px rgba(30,5,30,.45);text-shadow:0 2px 0 #5a0d0a;animation:ktSub .5s .45s cubic-bezier(.3,1.5,.5,1) both}
+.kt-who .ti-ribbon:before,.kt-who .ti-ribbon:after{background:#7d1410;top:22%}
+
+/* tarjetas de jugador: marco de laca con borde dorado, medallón del color del jugador */
+.who.ti.kt-who .players{gap:16px;width:min(980px,100%);padding:14px 8px 4px}
+.who.ti.kt-who .pl{--c:#e8453c;color:#fff;border:0;border-radius:26px;padding:12px 10px 14px;overflow:visible;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--c) 30%,#2a1650) 0%,#22123f 46%,#150a2c 100%);
+  box-shadow:0 0 0 3px #ffe9a6,0 0 0 6px #c88a1a,0 0 0 8px #4a2206,0 9px 0 8px #2a0d22,0 18px 30px 8px rgba(20,4,30,.5),inset 0 2px 0 rgba(255,255,255,.25);
+  animation:ktCard .6s calc(.35s + var(--k) * .08s) cubic-bezier(.3,1.5,.5,1) backwards;transition:transform .2s cubic-bezier(.3,1.6,.5,1),box-shadow .2s}
+@keyframes ktCard{from{transform:translateY(80px) scale(.6) rotate(-6deg);opacity:0}to{transform:none;opacity:1}}
+.who.ti.kt-who .pl:before{left:6px;right:6px;top:6px;height:108px;border-radius:20px;
+  background:radial-gradient(circle at 50% 58%,color-mix(in srgb,var(--c) 70%,#fff) 0 28%,color-mix(in srgb,var(--c) 85%,#000) 29% 46%,transparent 47%),
+    repeating-conic-gradient(from 0deg at 50% 58%,color-mix(in srgb,var(--c) 55%,transparent) 0 8deg,transparent 8deg 20deg),
+    linear-gradient(180deg,color-mix(in srgb,var(--c) 60%,#2a1650),color-mix(in srgb,var(--c) 25%,#1a0d36))}
+.who.ti.kt-who .pl:after{content:"";position:absolute;left:14%;right:14%;top:9px;height:22px;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.45),rgba(255,255,255,0));pointer-events:none}
+.who.ti.kt-who .pl .av{width:96px;height:96px;margin-top:6px;background:radial-gradient(circle at 40% 30%,#fffdf3,#ffe9c0);box-shadow:0 0 0 4px #ffe08a,0 0 0 7px #8a5a10,0 7px 0 6px rgba(20,4,30,.45)}
+.who.ti.kt-who .pl .nm{margin-top:8px;font:800 24px/1.05 'Baloo 2',sans-serif;letter-spacing:.02em;color:#fff;text-shadow:0 2px 0 #2a0d22,0 0 12px color-mix(in srgb,var(--c) 70%,transparent)}
+.who.ti.kt-who .pl .tag{background:rgba(10,4,30,.55);color:#ffe7a6;border:1px solid rgba(255,214,120,.45);font-weight:800}
+.who.ti.kt-who .pl .tag small{color:#fff}
+.who.ti.kt-who .pl .ti-meta{color:#ffd970}
+.who.ti.kt-who .pl.hot{transform:translateY(-10px) scale(1.07);box-shadow:0 0 0 3px #fffbe0,0 0 0 6px #ffcf3a,0 0 0 8px #6a3206,0 0 40px 18px rgba(255,214,90,.75),0 12px 0 8px #2a0d22,inset 0 2px 0 rgba(255,255,255,.35)}
+.who.ti.kt-who .pl.hot:before{animation:ktHalo 6s linear infinite}
+@keyframes ktHalo{to{filter:hue-rotate(0deg) brightness(1.15)}}
+.who.ti.kt-who .pl.hot:after{inset:auto 14% auto 14%;top:9px;border:0;animation:none}
+.who.ti.kt-who .pl.hot .nm{color:#fff6c8}
+.who.ti.kt-who .ti-cursor{top:-40px}
+
+/* botones y avisos de abajo */
+.kt-who .ti-btm .btn.ghost{color:#ffe7a6;background:rgba(20,8,44,.62);border:2px solid #d9a33a;box-shadow:0 4px 0 #4a2206,0 8px 16px rgba(10,4,30,.4);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);font-weight:800}
+.kt-who .ti-btm div{color:#fff4cf;opacity:.75!important}
+.kt-who .ti-sync{background:rgba(20,8,44,.62);color:#b9f5cf;border:1px solid rgba(255,214,120,.35)}
+.kt-who .ti-bubble{background:rgba(20,8,44,.72);color:#fff;border:2px solid #d9a33a;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.kt-who .ti-bubble .small{color:#f3e6ff}
+.who.ti.kt-who.ti-wait .kt-logo{transform:none;margin:0}
+@media (max-width:560px){.who.ti.kt-who .pl .av{width:80px;height:80px}.who.ti.kt-who .pl:before{height:96px}.who.ti.kt-who .players{gap:20px 14px}.kt-who .kt-mini .kt-seal{left:-6px}}
+@media (prefers-reduced-motion:reduce){.kt-bg *,.kt-who *{animation:none!important}}
+.who.ti.kt-who .pl:is(:focus,:focus-visible){outline:none}
+.kt-who .kt-mini .kt-seal{left:calc(var(--fs) * -.62);top:-18%}
+.who.ti.kt-who .ti-bubble{background:rgba(20,8,44,.74)!important;color:#fff!important;border:2px solid #d9a33a;box-shadow:0 5px 0 #4a2206,0 10px 20px rgba(10,4,30,.4)}
+.who.ti.kt-who .ti-bubble b{color:#ffe7a6}

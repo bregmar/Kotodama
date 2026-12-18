@@ -38,6 +38,14 @@ const land = () => `<svg class="kt-land" viewBox="0 0 1600 700" preserveAspectRa
   <path d="M-20 660 Q260 590 560 630 T1100 620 T1640 630 V700 H-20Z" fill="url(#ktH2)"/>
 </svg>`;
 
+const bgBase = () => `<div class="kt-sky"></div><div class="kt-rays"></div><div class="kt-glow"></div>
+    <div class="kt-cloud l">${kumo(0)}</div><div class="kt-cloud r">${kumo(1)}</div><div class="kt-cloud l2">${kumo(1)}</div>
+    ${land()}`;
+const fxHTML = (n = 26) => `<div class="kt-fx">${Array.from({ length: n }, (_, i) => `<i class="kt-mote" style="left:${(i * 37.3 + 5) % 100}%;--t:${7 + (i % 6) * 1.4}s;--d:${-i * .9}s;--s:${.5 + (i % 4) * .28};--x:${(i % 2 ? 1 : -1) * (20 + i % 5 * 12)}px"></i>`).join('')}${Array.from({ length: Math.round(n / 2) }, (_, i) => `<i class="kt-petal" style="left:${(i * 7.9 + 2) % 100}%;--t:${8 + (i % 5) * 2}s;--d:${-i * 1.3}s;--x:${(i % 2 ? 1 : -1) * (50 + i * 7)}px"></i>`).join('')}</div><div class="kt-vig"></div>`;
+// fondo y logo de la selección de jugador («¿Quién va a jugar hoy?»): el mismo mundo que la portada, quieto y sin elenco
+T.whoScene = () => `<div class="kt-bg" aria-hidden="true">${bgBase()}${fxHTML(16)}</div>`;
+T.whoLogo = () => `<div class="kt-logo kt-mini"><div class="kt-seal"><b>言</b><b>霊</b></div><h1 class="kt-word" aria-label="Kotodama">${[...'KOTODAMA'].map((c, i) => `<span style="--i:${i}" data-c="${c}">${c}</span>`).join('')}</h1></div>`;
+
 let alive = null;
 T.needsStart = () => !T._started;
 T.press = (host, go) => {
@@ -45,15 +53,10 @@ T.press = (host, go) => {
   if (alive && document.body.contains(alive.el)) { alive.go = go; return; }
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const el = document.createElement('div'); el.className = 'kt' + (reduce ? ' kt-still' : ''); el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Kotodama');
-  const motes = Array.from({ length: 26 }, (_, i) => `<i class="kt-mote" style="left:${(i * 37.3 + 5) % 100}%;--t:${7 + (i % 6) * 1.4}s;--d:${-i * .9}s;--s:${.5 + (i % 4) * .28};--x:${(i % 2 ? 1 : -1) * (20 + i % 5 * 12)}px"></i>`).join('');
-  const petals = Array.from({ length: 14 }, (_, i) => `<i class="kt-petal" style="left:${(i * 7.9 + 2) % 100}%;--t:${8 + (i % 5) * 2}s;--d:${-i * 1.3}s;--x:${(i % 2 ? 1 : -1) * (50 + i * 7)}px"></i>`).join('');
   const word = [...'KOTODAMA'].map((c, i) => `<span style="--i:${i}" data-c="${c}">${c}</span>`).join('');
-  el.innerHTML = `<div class="kt-sky"></div><div class="kt-rays"></div><div class="kt-glow"></div>
-    <div class="kt-cloud l">${kumo(0)}</div><div class="kt-cloud r">${kumo(1)}</div><div class="kt-cloud l2">${kumo(1)}</div>
-    ${land()}
+  el.innerHTML = `${bgBase()}
     <div class="kt-stage"><div class="kt-floor"></div>${CAST.map(([n, p, s], k) => `<div class="kt-pj" style="--p:${p};--s:${s};--k:${k}"><img src="${PJ}${n}.webp" alt="" draggable="false"></div>`).join('')}</div>
-    <div class="kt-fx">${motes}${petals}</div>
-    <div class="kt-vig"></div>
+    ${fxHTML()}
     <div class="kt-head">
       <div class="kt-logo">
         <div class="kt-seal"><b>言</b><b>霊</b></div>
