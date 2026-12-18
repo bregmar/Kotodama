@@ -133,7 +133,7 @@ const screenOf = (st, obj, up) => { const v = V(); obj.getWorldPosition(v); v.y 
 
 // ---------- marca sobre la cabeza que sigue al personaje ----------
 const live = new Set();
-const FACE = { alegria: 'happy', alivio: 'smile', shock: 'wow', lagrima: 'cry', ira: 'angry', corona: 'win' };
+const FACE = { alegria: 'happy', alivio: 'smile', shock: 'shock', lagrima: 'cry', ira: 'angry', corona: 'win' };
 const mark = (st, obj, k, ms = 1500) => { if (!obj) return null; addCss(); if (obj.userData.mood && FACE[k]) obj.userData.mood(FACE[k], ms / 1000 + .3); const e = document.createElement('div'); e.className = 'kemo-mark ' + k; e.innerHTML = svg(k); document.body.appendChild(e);
   const it = { e, end: performance.now() + ms, st, obj }; live.add(it);
   const tick = () => { if (!live.has(it)) return; if (!e.isConnected || !st.r || !st.r.domElement.isConnected) { live.delete(it); e.remove(); return; }
