@@ -392,7 +392,7 @@ const SP = A.Scene.prototype;
 SP.awayOf = function (i) { const me = this.P[i], op = this.P[1 - i]; const x = me.x - op.x, z = me.z - op.z, l = Math.hypot(x, z) || 1; return { x: x / l, z: z / l }; };
 // burbujas de emoción: íconos dibujados (KICO, arena-data.js), sin emojis
 const EMO = { angry: 'enojo', sweat: 'agua', dizzy: 'aturdido', joy: 'nota', heart: 'corazon', spark: 'brillo', fire: 'fuego', shock: 'aviso', tear: 'agua' };
-const CARA_EMO = { tear: 'cry', dizzy: 'dizzy', sweat: 'hurt', angry: 'angry', heart: 'smile', spark: 'focus', joy: 'win' };
+const CARA_EMO = { tear: 'cry', dizzy: 'dizzy', sweat: 'hurt', angry: 'angry', heart: 'smile', spark: 'focus', joy: 'win', shock: 'shock', fire: 'effort' };
 SP.emote = function (i, k, ms = 1200) {
   const m = this.mons[i]; if (!m || m.gone || this.dead) return; if (m.cara && CARA_EMO[k]) m.cara.set(CARA_EMO[k], ms / 1000 + .4);
   const p = this.monTop(i), e = document.createElement('div'); e.className = 'ar-emo ' + k; e.innerHTML = window.KICO ? KICO.svg(EMO[k] || 'brillo') : '';

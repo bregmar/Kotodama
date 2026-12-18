@@ -14,6 +14,49 @@
   const MOOD = { idle: [0, 0], happy: [3, 1], win: [10, 1], hurt: [4, 5], dizzy: [5, 4], sad: [6, 3], cry: [11, 7], wow: [8, 2], angry: [7, 5], focus: [9, 0], effort: [9, 5], sleep: [2, 0], smile: [0, 6] };
   // personajes que ya tienen los ojos cerrados en la textura (el monje): sus gestos
   const MOOD_CLOSED = { idle: [0, 0], happy: [0, 1], win: [3, 1], hurt: [4, 5], dizzy: [5, 4], sad: [11, 3], cry: [11, 7], wow: [12, 2], angry: [7, 5], focus: [0, 0], effort: [0, 5], sleep: [0, 0], smile: [0, 1] };
+  // morphs que se le agregan a la malla (la cara se mueve de verdad) y cuánto pesa cada uno en cada gesto; o = dibujo encima (0 nada, 5 espiral, 10 estrellitas, 12 ojos dibujados, 13 lágrimas)
+  const MT = ['blink', 'happyE', 'sadE', 'angryE', 'wowE', 'smile', 'frown', 'open'];
+  // fx: efectos de caricatura alrededor de la cabeza (estilo anime cómico): vein = vena de enojo, sweat = gota de sudor, gloom = rayitas de susto, blush = rubor rayado, tears = chorros de lágrimas, stars = estrellitas de mareo, spark = brillos
+  const FACE = { idle: { w: {}, o: 0 }, happy: { w: { happyE: 1, smile: 1, open: .8 }, o: 0, o0: 3, fx: ['blush'] }, win: { w: { happyE: 1, smile: 1, open: 1 }, o: 0, o0: 3, fx: ['blush', 'spark'] }, smile: { w: { happyE: .45, smile: .9, open: .2 }, o: 0, fx: ['blush'] },
+    sad: { w: { sadE: 1, frown: 1 }, o: 0, o0: 6, fx: ['gloom'] }, cry: { w: { blink: 1, sadE: .4, frown: .6, open: 1 }, o: 13, o0: 11, fx: ['tears', 'gloom'] }, angry: { w: { angryE: 1, frown: .4, open: .6 }, o: 0, o0: 7, fx: ['vein'] },
+    hurt: { w: { blink: 1, angryE: .6, frown: .4, open: .7 }, o: 4, fx: ['sweat'] }, dizzy: { w: { blink: 1, open: .5, frown: .35 }, o: 5, fx: ['stars'] }, wow: { w: { wowE: 1, open: 1 }, o: 0, o0: 8, fx: ['sweat'] },
+    shock: { w: { open: 1, frown: .5 }, o: 14, fx: ['gloom', 'sweat'] },
+    focus: { w: { angryE: .45, blink: .25 }, o: 0, o0: 9 }, effort: { w: { angryE: .8, blink: .4, frown: .3, open: .45 }, o: 0, o0: 9, fx: ['sweat'] }, sleep: { w: { blink: 1 }, o: 0, o0: 2 } };
+  const FACE_CLOSED = Object.assign({}, FACE, { happy: { w: { smile: 1, open: .8 }, o: 0, fx: ['blush'] }, win: { w: { smile: 1, open: 1 }, o: 0, fx: ['blush', 'spark'] }, wow: { w: { wowE: .6, open: 1 }, o: 0, fx: ['sweat'] }, cry: { w: { sadE: .8, frown: .6, open: 1 }, o: 13, fx: ['tears', 'gloom'] }, focus: { w: {}, o: 0 }, sleep: { w: {}, o: 0 }, shock: { w: { wowE: .45, open: 1, frown: .4 }, o: 0, fx: ['gloom', 'sweat'] } });
+  const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const cl = (x, a, b) => Math.max(a, Math.min(b, x));
+  // matriz de un vértice en reposo (piel incluida): local de la geometría → mundo. Sin piel = matrixWorld.
+  const vMat = (o, i, out, TM) => { if (!o.isSkinnedMesh || !o.skeleton) return out.copy(o.matrixWorld); const SI = o.geometry.attributes.skinIndex, SW = o.geometry.attributes.skinWeight, e = out.elements; e.fill(0);
+    for (let j = 0; j < 4; j++) { const w = SW.getComponent(i, j); if (!w) continue; const b = SI.getComponent(i, j), bn = o.skeleton.bones[b]; if (!bn) continue; TM.multiplyMatrices(bn.matrixWorld, o.skeleton.boneInverses[b]); const t = TM.elements; for (let k = 0; k < 16; k++) e[k] += t[k] * w; }
+    out.multiply(o.bindMatrix); return out.premultiply(o.bindMatrixInverse).premultiply(o.matrixWorld); };
+  C._vMat = vMat;
+  // calcula los morphs de cada malla del modelo. Los puntos medidos están en el espacio del modelo (root).
+  C.morph = (root, d) => { const TH = T(), out = []; root.updateMatrixWorld(true); const RI = new TH.Matrix4().copy(root.matrixWorld).invert(), up = new TH.Vector3(0, 1, 0);
+    const frame = (c, n, other) => { const N = n.clone().normalize(), U = up.clone().addScaledVector(N, -up.dot(N)).normalize(), R = new TH.Vector3().crossVectors(U, N).normalize(); const sg = other ? Math.sign(R.dot(other.clone().sub(c))) || 1 : 1; return { c, N, U, R, sg }; };
+    const E = d.eyes.map((e, i) => Object.assign(frame(new TH.Vector3(...e.c), new TH.Vector3(...e.n), new TH.Vector3(...d.eyes[1 - i].c)), { rx: e.r[0], ry: e.r[1] }));
+    const Mo = d.mouth ? Object.assign(frame(new TH.Vector3(...d.mouth.c), new TH.Vector3(...d.mouth.n), null), { r: d.mouth.r, w0: Math.max(.45, d.mouth.w[0]), w1: Math.max(.3, d.mouth.w[1]) }) : null;
+    root.traverse(o => { if (!o.isMesh || !o.geometry || !o.geometry.attributes.position || o.userData.cara) return; let g = o.geometry; if (g.userData.caraM != null) return; // ya tiene sus morphs
+      if (!o.isSkinnedMesh) { g = o.geometry = g.clone(); } // Arena: la geometría se comparte entre copias del modelo; los morphs van en una copia propia
+      const P = g.attributes.position, n = P.count, M = new TH.Matrix4(), MI = new TH.Matrix4(), TM = new TH.Matrix4(), M0 = new TH.Matrix4().multiplyMatrices(RI, o.matrixWorld); o.isSkinnedMesh && o.skeleton && o.skeleton.bones.forEach(b => b.updateMatrixWorld(true));
+      const D = MT.map(() => new Float32Array(n * 3)), V = new TH.Vector3(), Q = new TH.Vector3(), L0 = new TH.Vector3(), L1 = new TH.Vector3(); let any = false;
+      const put = (ti, i, du, dw, f) => { if (!du && !dw) return; Q.copy(V).addScaledVector(f.R, du * f.sg).addScaledVector(f.U, dw); L0.copy(V).applyMatrix4(MI); L1.copy(Q).applyMatrix4(MI); const A = D[ti]; A[i * 3] += L1.x - L0.x; A[i * 3 + 1] += L1.y - L0.y; A[i * 3 + 2] += L1.z - L0.z; any = true; };
+      let mi = -1; const need = (i) => { if (mi === i) return; mi = i; vMat(o, i, M, TM).premultiply(RI); MI.copy(M).invert(); };
+      for (let i = 0; i < n; i++) { if (o.isSkinnedMesh) need(i); else if (mi < 0) { mi = 0; M.copy(M0); MI.copy(M).invert(); } V.fromBufferAttribute(P, i).applyMatrix4(M);
+        for (const f of E) { const q = V.clone().sub(f.c), u = q.dot(f.R) * f.sg, w = q.dot(f.U), z = q.dot(f.N), rx = f.rx, ry = f.ry; if (z < -Math.max(rx, ry) * .9 || Math.abs(u) > 2.5 * rx || w > 3.4 * ry || w < -2.4 * ry) continue;
+          const a = u / rx, b = w / ry, e = Math.hypot(a, b), F = 1 - sm(1.05, 1.95, e), Fb = (1 - sm(.9, 1.7, Math.abs(a))) * sm(.9, 1.4, b) * (1 - sm(2.6, 3.3, b)), kin = cl((a + 1) / 2, 0, 1), kout = 1 - kin;
+          if (F > 0) { const y0 = -.38 * ry, low = b < -.38 ? .85 : 1; // párpado: arriba baja mucho, abajo sube poco
+            put(0, i, 0, (y0 + (w - y0) * .03 - w) * F * low, f);
+            const y1 = -.05 * ry + .42 * ry * (1 - cl(a * a, 0, 1)); put(1, i, 0, (y1 + (w - y1) * .05 - w) * F * low + (b < -.6 ? .12 * ry * F : 0), f);
+            if (b > -.25) { put(2, i, 0, -(w + .25 * ry) * .62 * (.25 + .75 * kout) * F, f); put(3, i, 0, -(w + .25 * ry) * .66 * (.25 + .75 * kin) * F, f); }
+            const Fw = 1 - sm(1.1, 2.1, e); put(4, i, u * .24 * Fw, w * .3 * Fw, f); }
+          if (Fb > 0) { put(2, i, 0, (.55 * kin - .1) * ry * Fb, f); put(3, i, .14 * rx * Fb, -.6 * ry * (.25 + .75 * kin) * Fb, f); put(4, i, 0, .55 * ry * Fb, f); } }
+        if (Mo) { const f = Mo, q = V.clone().sub(f.c), u = q.dot(f.R), w = q.dot(f.U), z = q.dot(f.N), r = f.r; if (z > -r * 1.2 && Math.abs(u) < 3 * r && Math.abs(w) < 3 * r) {
+          const a = u / (r * f.w0), b = w / (r * f.w1 * 1.2), F = 1 - sm(1.15, 2.3, Math.hypot(a * .85, b)), aa = cl(a * a, 0, 1.3);
+          if (F > 0) { put(5, i, u * .07 * F, (.34 * r * f.w0 * aa - .04 * r) * F, f); put(6, i, -u * .03 * F, (-.26 * r * f.w0 * aa + .06 * r) * F, f); }
+          const Fo = (1 - sm(1, 2.4, Math.hypot(a * .8, Math.min(0, b + .15) * .55))) * (b < .15 ? 1 : 1 - sm(.15, .9, b)); if (Fo > 0) put(7, i, 0, -.75 * r * Math.max(.5, f.w1) * 1.2 * (1 - cl(Math.abs(a) * .6, 0, .6)) * Fo, f); } } }
+      if (!any) return; const base = (g.morphAttributes.position || []).length; g.morphAttributes.position = (g.morphAttributes.position || []).concat(D.map((A, k) => { const at = new TH.Float32BufferAttribute(A, 3); at.name = 'cara_' + MT[k]; return at; }));
+      g.morphTargetsRelative = true; g.userData.caraM = base; o.updateMorphTargets(); out.push({ mesh: o, idx: base }); });
+    return out.length ? out : null; };
   // animación → gesto (y cuánto dura si no se dice)
   C.ACT = { cheer: 'happy', banzai: 'happy', fist: 'win', dance: 'happy', wave: 'smile', bow: 'smile', spin: 'happy', dizzy: 'dizzy', fall: 'hurt', hurt: 'hurt', punch: 'effort', throw: 'effort', push: 'effort', push2: 'effort', shiko: 'effort', squat: 'focus', jump: 'focus' };
   const EC = 4, ER = 4, MC = 4, MR = 2; // celdas del atlas
@@ -22,7 +65,7 @@
   const shade = (c, k) => { const [r, g, b] = hex(c); return `rgb(${Math.round(r * k)},${Math.round(g * k)},${Math.round(b * k)})`; };
   const lumi = (c) => { const [r, g, b] = hex(c); return (.299 * r + .587 * g + .114 * b) / 255; };
   // dibuja un ojo en su celda. Unidades: radio horizontal del ojo = 1, vertical = q; x+ = hacia la nariz
-  const drawEye = (g, st, skin, line, q) => {
+  const drawEye = (g, st, skin, line, q, cl) => { // cl: ojos pintados cerrados (sin morph de parpadeo): hay que taparlos
     const L = (f, tl = 0, tr = 0) => { // párpado: cubre desde arriba hasta la fracción f (0..1) del ojo, con inclinación (tl lado de afuera, tr lado de la nariz)
       g.save(); g.beginPath(); const R = 1.3, top = -q * R - .3, y = (x) => -q * R + 2 * q * R * Math.min(1.08, f + (x < 0 ? -x * tl : x * tr));
       g.moveTo(-R - .2, top); g.lineTo(R + .2, top); for (let i = 20; i >= 0; i--) { const x = -R - .2 + (2 * R + .4) * i / 20; g.lineTo(x, y(x)); } g.closePath(); g.clip();
@@ -36,23 +79,30 @@
     const brow = (x0, y0, x1, y1, bend = 0, w = .2) => { const mx = (x0 + x1) / 2, my = (y0 + y1) / 2 - bend; lw(w); g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(mx, my, x1, y1); g.stroke(); };
     const lashLine = (y, w = .15) => { lw(w); g.beginPath(); for (let i = 0; i <= 16; i++) { const x = -.98 + 1.96 * i / 16; const yy = y(x); i ? g.lineTo(x, yy) : g.moveTo(x, yy); } g.stroke(); };
     const closedArc = (down = 1, w = .17) => { curve(-.95, .05 * q, 0, (down ? .55 : -.5) * q, .95, .05 * q, w); };
+    // trazo con borde claro (o oscuro si la línea es clara): se lee igual sobre pelaje oscuro
+    const halo = (path, w) => { lw(w + .12); g.strokeStyle = lumi(line) > .5 ? 'rgba(20,12,10,.75)' : 'rgba(255,255,255,.85)'; path(); g.stroke(); lw(w); path(); g.stroke(); };
     const star = (x, y, s) => { g.save(); g.translate(x, y); g.fillStyle = '#ffffff'; g.shadowColor = 'rgba(255,255,255,.9)'; g.shadowBlur = 6; g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 - Math.PI / 2, r = i % 2 ? s * .28 : s; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill(); g.restore(); };
+    const fall = () => { [[-.25, .9], [.25, .95]].forEach(([x, w]) => { const gr = g.createLinearGradient(0, .2 * q, 0, 1.6 * q); gr.addColorStop(0, 'rgba(110,190,255,.98)'); gr.addColorStop(1, 'rgba(150,210,255,.55)'); g.fillStyle = gr; g.beginPath(); g.moveTo(x - .22 * w, .25 * q); g.bezierCurveTo(x - .3, .8 * q, x - .2, 1.2 * q, x - .28, 1.6 * q); g.lineTo(x + .28, 1.6 * q); g.bezierCurveTo(x + .2, 1.2 * q, x + .3, .8 * q, x + .22 * w, .25 * q); g.closePath(); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = .07; g.beginPath(); g.moveTo(x - .06, .45 * q); g.lineTo(x - .1, 1.5 * q); g.stroke(); }); };
+    const blank = () => { g.save(); g.scale(1, q); const R = 1.22; const gr = g.createRadialGradient(-.2, -.25, .1, 0, 0, R); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#e4ecf5'); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill(); g.lineWidth = .1; g.strokeStyle = line; g.stroke(); g.restore(); };
     const tear = () => { const gr = g.createLinearGradient(0, .3 * q, 0, 1.6 * q); gr.addColorStop(0, 'rgba(120,190,255,.95)'); gr.addColorStop(1, 'rgba(120,190,255,.35)'); g.fillStyle = gr;
       g.beginPath(); g.moveTo(.05, .35 * q); g.quadraticCurveTo(.45, .3 * q, .62, .4 * q); g.lineTo(.55, 1.6 * q); g.lineTo(.12, 1.6 * q); g.closePath(); g.fill(); g.fillStyle = 'rgba(255,255,255,.8)'; g.fillRect(.2, .55 * q, .08, .7 * q); };
     switch (st) {
       case 1: { const y = L(.5); lashLine(y); break; }
       case 2: L(1); closedArc(1); curve(-.95, .05 * q, -1.15, -.05 * q, -1.25, -.2 * q, .1); break;
       case 3: L(1); curve(-.92, .38 * q, 0, -.62 * q, .92, .38 * q, .22); brow(-.9, -1.75 * q, .85, -1.85 * q, .25 * q, .16); break;
-      case 4: L(1); lw(.21); g.beginPath(); g.moveTo(-.62, -.6 * q); g.lineTo(.55, 0); g.lineTo(-.62, .6 * q); g.stroke(); brow(-1, -1.35 * q, .9, -1.8 * q, -.05, .18); break;
-      case 5: { L(1); lw(.13); g.beginPath(); const n = 70; for (let i = 0; i <= n; i++) { const t = i / n, a = t * Math.PI * 5, r = .1 + .85 * t; const x = Math.cos(a) * r, yy = Math.sin(a) * r * q; i ? g.lineTo(x, yy) : g.moveTo(x, yy); } g.stroke(); break; }
+      case 4: if (cl) L(1); halo(() => { g.beginPath(); g.moveTo(-.62, -.6 * q); g.lineTo(.55, 0); g.lineTo(-.62, .6 * q); }, .21); break;
+      case 5: { if (cl) L(1); halo(() => { g.beginPath(); const n = 70; for (let i = 0; i <= n; i++) { const t = i / n, a = t * Math.PI * 5, r = .1 + .85 * t; const x = Math.cos(a) * r, yy = Math.sin(a) * r * q; i ? g.lineTo(x, yy) : g.moveTo(x, yy); } }, .13); break; }
       case 6: { const y = L(.3, .55, -.15); lashLine(y, .13); brow(-1.05, -1.25 * q, .9, -1.95 * q, -.12 * q, .19); break; }
       case 7: { const y = L(.28, -.15, .6); lashLine(y, .15); brow(-1.05, -1.95 * q, .95, -1.2 * q, .08 * q, .24); break; }
       case 8: brow(-.9, -1.9 * q, .9, -1.9 * q, .55 * q, .15); break;
       case 9: { const y = L(.34); lashLine(y); brow(-1.05, -1.7 * q, .92, -1.4 * q, 0, .2); break; }
-      case 10: brow(-.9, -1.85 * q, .9, -1.85 * q, .4 * q, .15); star(.28, -.3 * q, .55); star(-.38, .32 * q, .3); break;
+      case 10: star(.28, -.3 * q, .55); star(-.38, .32 * q, .3); break;
       case 11: L(1); closedArc(1, .19); tear(); brow(-1.05, -1.25 * q, .9, -1.9 * q, -.1 * q, .18); break;
       case 12: { L(1); g.save(); g.scale(1, q); const gr = g.createRadialGradient(-.15, -.2, .05, 0, 0, .75); gr.addColorStop(0, '#4a3328'); gr.addColorStop(1, '#140c0a'); g.fillStyle = gr; g.beginPath(); g.ellipse(0, .05, .56, .7, 0, 0, 7); g.fill();
-        g.fillStyle = '#fff'; g.beginPath(); g.arc(.18, -.22, .19, 0, 7); g.fill(); g.beginPath(); g.arc(-.2, .3, .09, 0, 7); g.fill(); g.restore(); brow(-.9, -1.9 * q, .9, -1.9 * q, .5 * q, .15); break; }
+        g.fillStyle = '#fff'; g.beginPath(); g.arc(.18, -.22, .19, 0, 7); g.fill(); g.beginPath(); g.arc(-.2, .3, .09, 0, 7); g.fill(); g.restore(); break; }
+      case 13: if (cl) { L(1); closedArc(1, .2); } fall(); break;
+      case 14: blank(); break;
     } };
   // dibuja la boca. Unidades: radio de la boca r = 1; (w0, w1) = tamaño de la boca original que hay que tapar
   const drawMouth = (g, st, skin, line, w0, w1) => {
@@ -80,7 +130,7 @@
     const cw = 128, chh = Math.round(cw * (box.et + box.eb) * ry / (2 * box.ex * rx)), ch = Math.max(48, Math.min(256, chh));
     const cv = document.createElement('canvas'); cv.width = cw * EC; cv.height = ch * ER; const g = cv.getContext('2d');
     const s = cw / (2 * box.ex), q = (ch / (box.et + box.eb)) / s; // px por radio horizontal; q = radio vertical en esas unidades
-    for (let st = 1; st < EC * ER; st++) { const cx = (st % EC) * cw, cy = Math.floor(st / EC) * ch; g.save(); g.beginPath(); g.rect(cx, cy, cw, ch); g.clip(); g.translate(cx + cw / 2, cy + ch * box.et / (box.et + box.eb)); g.scale(s, s); drawEye(g, st, skin, line, q); g.restore(); }
+    for (let st = 1; st < EC * ER; st++) { const cx = (st % EC) * cw, cy = Math.floor(st / EC) * ch; g.save(); g.beginPath(); g.rect(cx, cy, cw, ch); g.clip(); g.translate(cx + cw / 2, cy + ch * box.et / (box.et + box.eb)); g.scale(s, s); drawEye(g, st, skin, line, q, !!d.closed); g.restore(); }
     const tex = new TH.CanvasTexture(cv); tex.colorSpace = TH.SRGBColorSpace; tex.repeat.set(1 / EC, 1 / ER);
     let mt = null; if (d.mouth) { const mw = 128, mh = Math.round(mw * (box.mt + box.mb) / (2 * box.mx)), mc = document.createElement('canvas'); mc.width = mw * MC; mc.height = mh * MR; const h = mc.getContext('2d'), ms = mw / (2 * box.mx);
       for (let st = 1; st < MC * MR; st++) { const cx = (st % MC) * mw, cy = Math.floor(st / MC) * mh; h.save(); h.beginPath(); h.rect(cx, cy, mw, mh); h.clip(); h.translate(cx + mw / 2, cy + mh * box.mt / (box.mt + box.mb)); h.scale(ms, ms); drawMouth(h, st, d.mouth.skin || skin, line, d.mouth.w[0], d.mouth.w[1]); h.restore(); }
@@ -93,43 +143,86 @@
     const geo = new TH.BufferGeometry(); geo.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new TH.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals(); return geo; };
   // pega la cara a un modelo. root: escena del modelo recién cargada (sin padre, sin escalar); bone: hueso de la cabeza (o null = el propio root)
   // opt: {set:'fiesta'|'arena', key, size (alto del modelo), closed}
+  // texturas de los efectos de caricatura (se hacen una vez)
+  let FXT = null; const fxTex = () => { if (FXT) return FXT; const TH = T(); const mk = (fn) => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.translate(64, 64); fn(g); const t = new TH.CanvasTexture(c); t.colorSpace = TH.SRGBColorSpace; return t; };
+    FXT = {
+      vein: mk(g => { g.lineCap = 'round'; for (let k = 0; k < 4; k++) { g.save(); g.rotate(k * Math.PI / 2 + Math.PI / 4); g.translate(0, -24); const p = () => { g.beginPath(); g.moveTo(-20, -26); g.quadraticCurveTo(-4, -4, 0, 8); g.quadraticCurveTo(4, -4, 20, -26); }; g.strokeStyle = '#5a0a12'; g.lineWidth = 19; p(); g.stroke(); g.strokeStyle = '#ff2d3c'; g.lineWidth = 11; p(); g.stroke(); g.restore(); } }),
+      sweat: mk(g => { g.scale(.8, .8); g.beginPath(); g.moveTo(0, -60); g.bezierCurveTo(10, -30, 42, 0, 42, 24); g.arc(0, 24, 42, 0, Math.PI); g.bezierCurveTo(-42, 0, -10, -30, 0, -60); const gr = g.createLinearGradient(0, -60, 0, 66); gr.addColorStop(0, '#d8f1ff'); gr.addColorStop(1, '#4fb2ff'); g.fillStyle = gr; g.fill(); g.lineWidth = 6; g.strokeStyle = '#1f6fc4'; g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.ellipse(-16, 18, 7, 13, -.3, 0, 7); g.fill(); }),
+      gloom: mk(g => { for (let i = 0; i < 6; i++) { const x = -50 + i * 20, gr = g.createLinearGradient(0, -60, 0, 50); gr.addColorStop(0, 'rgba(70,60,170,.95)'); gr.addColorStop(1, 'rgba(70,60,170,0)'); g.fillStyle = gr; g.fillRect(x - 4, -60, 8, 70 + (i % 2) * 30); } }),
+      blush: mk(g => { const gr = g.createRadialGradient(0, 0, 4, 0, 0, 56); gr.addColorStop(0, 'rgba(255,90,120,.75)'); gr.addColorStop(1, 'rgba(255,90,120,0)'); g.fillStyle = gr; g.beginPath(); g.ellipse(0, 0, 58, 34, 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(200,30,70,.85)'; g.lineWidth = 6; g.lineCap = 'round'; for (let i = -2; i <= 2; i++) { g.beginPath(); g.moveTo(i * 17 - 8, 14); g.lineTo(i * 17 + 8, -14); g.stroke(); } }),
+      drop: mk(g => { const gr = g.createRadialGradient(-14, -14, 4, 0, 0, 58); gr.addColorStop(0, '#ffffff'); gr.addColorStop(.35, '#a9dcff'); gr.addColorStop(1, '#3a9cf0'); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 54, 0, 7); g.fill(); }),
+      star: mk(g => { g.fillStyle = '#ffd23a'; g.strokeStyle = '#a86a00'; g.lineWidth = 6; g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, r = i % 2 ? 22 : 54; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill(); g.stroke(); }),
+      spark: mk(g => { g.fillStyle = '#fff'; g.shadowColor = '#fff6b0'; g.shadowBlur = 18; g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 - Math.PI / 2, r = i % 2 ? 10 : 56; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill(); }) };
+    return FXT; };
+  // efectos alrededor de la cabeza; todo se calcula en el espacio del modelo y se pasa al hueso
+  const makeFx = (root, par, d) => { const TH = T(), X = fxTex(), V3 = (a) => new TH.Vector3(...a);
+    const RI = new TH.Matrix4().copy(root.matrixWorld).invert(), Mrel = par === root ? new TH.Matrix4() : new TH.Matrix4().multiplyMatrices(RI, par.matrixWorld), Minv = new TH.Matrix4().copy(Mrel).invert(), sc = new TH.Vector3().setFromMatrixColumn(Mrel, 0).length() || 1;
+    const c0 = V3(d.eyes[0].c), c1 = V3(d.eyes[1].c), mid = c0.clone().add(c1).multiplyScalar(.5), ED = c0.distanceTo(c1) || .2, ry = (d.eyes[0].r[1] + d.eyes[1].r[1]) / 2;
+    const N = V3(d.eyes[0].n).add(V3(d.eyes[1].n)).normalize(), Rr = c1.clone().sub(c0).normalize(), U = new TH.Vector3().crossVectors(N, Rr).normalize(); if (U.y < 0) U.negate();
+    const G = new TH.Group(); G.userData.cara = 1; par.add(G); const L = (p) => p.clone().applyMatrix4(Minv);
+    const spr = (t, size, op = 1) => { const m = new TH.Sprite(new TH.SpriteMaterial({ map: t, transparent: true, depthWrite: false, opacity: op })); m.renderOrder = 5; m.userData.s = size / sc; m.scale.setScalar(m.userData.s); m.visible = false; m.userData.cara = 1; G.add(m); return m; };
+    const at = (base, r, u, n) => base.clone().addScaledVector(Rr, r * ED).addScaledVector(U, u * ED).addScaledVector(N, n * ED);
+    const F = { vein: spr(X.vein, .6 * ED), sweat: spr(X.sweat, .42 * ED), gloom: spr(X.gloom, 1.05 * ED, .85), blush: [spr(X.blush, .62 * ED, .9), spr(X.blush, .62 * ED, .9)], stars: [0, 1, 2].map(() => spr(X.star, .26 * ED)), spark: [0, 1, 2].map(() => spr(X.spark, .34 * ED)), tears: Array.from({ length: 18 }, () => spr(X.drop, .13 * ED)) };
+    F.vein.position.copy(L(at(c1, .5, .3 + ry / ED * 1.3, .06))); F.gloom.position.copy(L(at(mid, 0, .12 + ry / ED * 1.5, .3)));
+    F.blush[0].position.copy(L(at(c0, -.1, -.12 - ry / ED * 1.05, .06))); F.blush[1].position.copy(L(at(c1, .1, -.12 - ry / ED * 1.05, .06)));
+    const sw0 = at(c1, .6, .35 + ry / ED, .1), P = F.tears.map((m, i) => ({ m, p: new TH.Vector3(), v: new TH.Vector3(), life: 0, side: i % 2 }));
+    let t = 0, em = 0; const on = (o, v) => { if (Array.isArray(o)) o.forEach(x => { x.visible = v; }); else o.visible = v; };
+    return { tick: (dt, list) => { t += dt; const has = (k) => !!(list && list.includes(k));
+      on(F.vein, has('vein')); if (has('vein')) { const k = 1 + .22 * Math.abs(Math.sin(t * 9)); F.vein.scale.setScalar(F.vein.userData.s * k); }
+      on(F.sweat, has('sweat')); if (has('sweat')) { const k = (t * .7) % 1; F.sweat.position.copy(L(sw0.clone().addScaledVector(U, -k * .35 * ED))); F.sweat.material.opacity = k < .8 ? 1 : (1 - k) * 5; }
+      on(F.gloom, has('gloom')); if (has('gloom')) F.gloom.material.opacity = .6 + .25 * Math.sin(t * 5);
+      on(F.blush, has('blush'));
+      on(F.stars, has('stars')); if (has('stars')) F.stars.forEach((m, i) => { const a = t * 4 + i * 2.094; m.position.copy(L(at(mid, Math.cos(a) * .55, .95 + ry / ED * 1.6, Math.sin(a) * .45))); });
+      on(F.spark, has('spark')); if (has('spark')) F.spark.forEach((m, i) => { const ph = t * 3 + i * 2.1, k = Math.max(0, Math.sin(ph)); m.scale.setScalar(m.userData.s * (.3 + k)); m.position.copy(L(at(mid, [-.85, .9, .1][i], [.55, .7, 1.1][i], .3))); });
+      // chorros de lágrimas a los lados (estilo anime cómico)
+      const cry = has('tears'); em += dt; if (cry) while (em > .035) { em -= .035; const q = P.find(x => x.life <= 0); if (!q) break; const e = q.side ? c1 : c0, out = q.side ? 1 : -1; q.p.copy(at(e, out * .22, -.12, .12)); q.v.copy(Rr).multiplyScalar(out * ED * (2.2 + Math.random() * .8)).addScaledVector(U, ED * (1.6 + Math.random() * .7)).addScaledVector(N, ED * .4); q.life = .75; } else em = 0;
+      P.forEach(q => { if (q.life <= 0) { q.m.visible = false; return; } q.life -= dt; q.v.addScaledVector(U, -ED * 9 * dt); q.p.addScaledVector(q.v, dt); q.m.position.copy(L(q.p)); q.m.visible = true; q.m.scale.setScalar(q.m.userData.s * (.7 + q.life)); }); },
+      dispose: () => { G.parent && G.parent.remove(G); G.traverse(o => o.material && o.material.dispose()); } }; };
   C.attach = (root, bone, d, box, G, opt = {}) => { const TH = T(); if (!C.on || !d || !d.eyes || !TH) return null;
     try { if (bone) root.updateMatrixWorld(true);
       // hueso que de verdad mueve esa parte de la cara: el de más peso en el vértice más cercano (la cara a veces va en «headfront», no en «Head»)
       const boneAt = (c) => { if (!bone) return root; let best = null, bd = 1e9; const V = new TH.Vector3();
         root.traverse(o => { if (!o.isSkinnedMesh) return; const P = o.geometry.attributes.position, SI = o.geometry.attributes.skinIndex, SW = o.geometry.attributes.skinWeight; if (!P || !SI) return;
-          for (let i = 0; i < P.count; i++) { V.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); const d = V.distanceToSquared(c); if (d < bd) { let w = -1, b = 0; for (let j = 0; j < 4; j++) { const ww = SW.getComponent(i, j); if (ww > w) { w = ww; b = SI.getComponent(i, j); } } bd = d; best = o.skeleton.bones[b]; } } });
+          const TM = new TH.Matrix4(), MM = new TH.Matrix4(); for (let i = 0; i < P.count; i++) { V.fromBufferAttribute(P, i).applyMatrix4(vMat(o, i, MM, TM)); const d = V.distanceToSquared(c); if (d < bd) { let w = -1, b = 0; for (let j = 0; j < 4; j++) { const ww = SW.getComponent(i, j); if (ww > w) { w = ww; b = SI.getComponent(i, j); } } bd = d; best = o.skeleton.bones[b]; } } });
         return best || bone; };
       // sin huesos (Arena): los puntos ya están en el espacio del modelo, el parche va directo en él (sirve aunque ya esté escalado)
       const parOf = (pp) => { if (!bone) return { par: root, inv: new TH.Matrix4() }; const b = boneAt(new TH.Vector3(...pp.c)); return { par: b, inv: new TH.Matrix4().copy(b.matrixWorld).invert() }; };
-      const A = atlas(opt.key, d, box), eps = (opt.size || 1) * .0035, meshes = [];
+      const A = atlas(opt.key, Object.assign({}, d, { mouth: null }), box), eps = (opt.size || 1) * .0035, meshes = [];
       const mk = (pp, tex, mirror) => { const { par, inv } = parOf(pp); const t = tex.clone(); t.needsUpdate = true; const mat = new TH.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: .85, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 });
-        if (pp.tint) mat.color.set(pp.tint); const me = new TH.Mesh(patch(pp.g, G, inv, new TH.Vector3(...pp.n), eps, mirror), mat); me.renderOrder = 3; me.frustumCulled = false; me.visible = false; me.userData.cara = 1; me._c0 = mat.color.clone(); par.add(me); meshes.push(me); return me; };
+        if (pp.tint) mat.color.set(pp.tint); const me = new TH.Mesh(patch(pp.g, G, inv, new TH.Vector3(...pp.n), eps, mirror), mat); me.renderOrder = 3; me.frustumCulled = false; me.visible = false; me.userData.cara = 1; me._c0 = mat.color.clone(); par.add(me);
+        // de frente el parche se dibuja encima de todo (si no, el ojo abultado lo atraviesa); de lado vuelve a respetar la profundidad
+        const nL = new TH.Vector3(...pp.n).transformDirection(inv), cL = new TH.Vector3(...pp.c).applyMatrix4(inv), nW = new TH.Vector3(), cW = new TH.Vector3(), pW = new TH.Vector3();
+        me.onBeforeRender = (r, sc, cam) => { nW.copy(nL).transformDirection(me.parent.matrixWorld); cW.copy(cL).applyMatrix4(me.parent.matrixWorld); const f = nW.dot(pW.setFromMatrixPosition(cam.matrixWorld).sub(cW).normalize()) > .55; if (mat.depthTest === f) { mat.depthTest = !f; } }; meshes.push(me); return me; };
       const sk0 = hex(d.eyes[0].skin), tint = (c) => { const v = hex(c); return new TH.Color(...v.map((x, i) => Math.min(1.25, (x + 4) / (sk0[i] + 4)))); };
-      const eyes = d.eyes.map((e, i) => mk(Object.assign({}, e, { tint: i ? tint(e.skin) : null }), A.tex, i === 1)), mouth = d.mouth && A.mt ? mk(d.mouth, A.mt, false) : null;
-      let MO = d.closed || opt.closed ? MOOD_CLOSED : MOOD; if (d.smiley) { MO = Object.assign({}, MO); for (const n of ['happy', 'win', 'smile']) MO[n] = [MO[n][0], 0]; } // ya sonríe con la boca abierta: se queda su boca
-      let es = -1, ms = -1, mood = 'idle', until = 0, hold = 'idle', blinkAt = performance.now() + 1500 + Math.random() * 3000, blinkT = -1, dbl = 0;
-      const show = (e, m) => { if (e !== es) { es = e; eyes.forEach(me => { me.visible = e > 0; me.material.map.offset.set((e % EC) / EC, 1 - (Math.floor(e / EC) + 1) / ER); }); }
-        if (mouth && m !== ms) { ms = m; mouth.visible = m > 0; mouth.material.map.offset.set((m % MC) / MC, 1 - (Math.floor(m / MC) + 1) / MR); } };
+      // solo quedan como dibujo los efectos de caricatura (espiral, lágrimas, estrellitas, ojos dibujados del monje); lo demás mueve la cara de verdad (morphs)
+      const eyes = d.eyes.map((e, i) => mk(Object.assign({}, e, { tint: i ? tint(e.skin) : null }), A.tex, i === 1));
+      const FX = makeFx(root, parOf(d.eyes[0]).par, d);
+      const CL = d.closed || opt.closed, MO = CL ? FACE_CLOSED : FACE; let MW = null; // MW: [{mesh, idx}] por cada malla con morphs
+      const W = new Float32Array(MT.length), WT = new Float32Array(MT.length);
+      let mood = 'idle', until = 0, hold = 'idle', blinkAt = performance.now() + 1500 + Math.random() * 3000, blinkT = -1, dbl = 0, es = -1, last = performance.now();
+      const show = (e) => { if (e === es) return; es = e; eyes.forEach(me => { me.visible = e > 0; me.material.map.offset.set((e % EC) / EC, 1 - (Math.floor(e / EC) + 1) / ER); }); };
       const ctl = { meshes,
+        // mover la cara: se llama cuando la malla ya está lista (después de pjFix en la Fiesta)
+        morph: () => { try { MW = C.morph(root, d, opt); } catch (e) { console.warn('caras morph', e); MW = null; } return !!MW; },
         // gesto por un rato (secs) o fijo (secs = 0 → se queda hasta otro gesto fijo)
         set: (n, secs) => { if (!MO[n]) n = 'idle'; if (secs === 0) { hold = n; if (performance.now() > until) mood = n; } else { mood = n; until = performance.now() + 1000 * (secs || 1.6); } },
         act: (n, secs) => { const m = C.ACT[n]; if (m) ctl.set(m, secs || (n === 'jump' ? .7 : n === 'fall' ? 2.2 : n === 'dizzy' ? 2.2 : 1.8)); },
-        tick: (dt, auto) => { const now = performance.now(); if (now > until && mood !== hold) mood = hold; let cur = mood; if (auto && now > until) cur = auto;
-          let [e, m] = MO[cur] || MO.idle;
-          // parpadeo natural (solo con los ojos abiertos)
-          if (e === 0 && !(d.closed || opt.closed)) { if (blinkT < 0 && now > blinkAt) { blinkT = now; } if (blinkT >= 0) { const t = now - blinkT; e = t < 45 ? 1 : t < 105 ? 2 : t < 160 ? 1 : 0; if (t >= 160) { blinkT = -1; if (!dbl && Math.random() < .18) { dbl = 1; blinkAt = now + 120; } else { dbl = 0; blinkAt = now + 2200 + Math.random() * 3800; } } } }
-          else if (e === 9 || e === 1) blinkT = -1;
-          show(e, m); },
+        tick: (dt, auto) => { const now = performance.now(); dt = Math.min(.1, (now - last) / 1000); last = now; if (now > until && mood !== hold) mood = hold; let cur = mood; if (auto && now > until) cur = auto;
+          const f = MO[cur] || MO.idle; WT.fill(0); for (const k in f.w) WT[MT.indexOf(k)] = f.w[k];
+          // parpadeo natural: baja rápido, sube un poco más lento (solo con los ojos abiertos y sin gesto que ya los cierre)
+          let bl = 0; if (!CL && WT[0] < .5 && WT[1] < .5) { if (blinkT < 0 && now > blinkAt) blinkT = now; if (blinkT >= 0) { const t = now - blinkT; bl = t < 70 ? t / 70 : t < 110 ? 1 : t < 210 ? 1 - (t - 110) / 100 : 0; if (t >= 210) { blinkT = -1; if (!dbl && Math.random() < .18) { dbl = 1; blinkAt = now + 140; } else { dbl = 0; blinkAt = now + 2200 + Math.random() * 3800; } } } }
+          const k = C.SNAP ? 1 : 1 - Math.exp(-dt * 11); for (let i = 0; i < MT.length; i++) W[i] += (WT[i] - W[i]) * k;
+          if (MW) for (const it of MW) { const inf = it.mesh.morphTargetInfluences; if (!inf) continue; for (let i = 0; i < MT.length; i++) inf[it.idx + i] = i === 0 ? Math.min(1, Math.max(W[0], bl)) : W[i]; }
+          show(MW ? f.o : f.o0 != null ? f.o0 : f.o); FX.tick(dt, f.fx); },
         mood: () => mood,
-        dispose: () => meshes.forEach(me => { me.parent && me.parent.remove(me); me.geometry.dispose(); me.material.map.dispose(); me.material.dispose(); }) };
-      show(0, 0); return ctl; } catch (e) { console.warn('caras', e); return null; } };
+        dispose: () => { FX.dispose(); meshes.forEach(me => { me.parent && me.parent.remove(me); me.geometry.dispose(); me.material.map.dispose(); me.material.dispose(); }); } };
+      show(0); return ctl; } catch (e) { console.warn('caras', e); return null; } };
   // Fiesta: personaje k con su hueso de la cabeza
   C.fiesta = async (k, root) => { if (!C.on) return null; const D = await C.load('fiesta'); const d = D && D.pj && D.pj[k]; if (!d) return null;
     let hb = null; root.traverse(o => { if (!hb && o.isBone && /^head$/i.test(o.name)) hb = o; }); if (!hb) return null;
     return C.attach(root, hb, d, D.box, D.G, { key: 'fz:' + k, size: 1, closed: d.closed }); };
   // Arena: criatura (especie+forma) sin huesos: la cara va pegada al modelo
   C.arena = async (k, root) => { if (!C.on) return null; const D = await C.load('arena'); const d = D && D.m && D.m[k]; if (!d) return null;
-    return C.attach(root, null, d, D.box, D.G, { key: 'ar:' + k, size: d.h || 1 }); };
+    const c = C.attach(root, null, d, D.box, D.G, { key: 'ar:' + k, size: d.h || 1 }); if (c) c.morph(); return c; };
   C.E = E; C.M = M; C.MOOD = MOOD; C._draw = { drawEye, drawMouth, atlas };
 })();
