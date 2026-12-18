@@ -112,7 +112,7 @@ const decor = (st, S, B) => { const TH = T(), X = G.FZ_S2, FX2 = G.FZ_FX2, s = s
   X.swapTemple(S, daiden()); X.placeTemple(S, w, 0, -21.4, 0);
   X.life(st, S, w, { area: [-30, 30, -23, 23], grass: 2600, flowers: 0, gcols: [0xb8ccb8, 0xc8d8c8, 0xa8bca8, 0xdde8dc], fcols: [0xffffff], bf: 0, birds: 6 });
   // Sangedatsumon junto a la salida
-  { const n0 = N[S.startAt], gt = FX2.gate({ w: 6, d: 2.6, h: 3.2, post: 0x8a2a1e, roof: 0x3a3a40, side: 0xf3ece0, sideH: 2.8, mid: .34 }); gt.position.set(n0.x, H(n0.x, n0.z + 3.8), n0.z + 3.8); gt.scale.setScalar(1.05); s.add(gt); X.occl(st, S, gt); }
+  { const n0 = N[S.startAt], gt = FX2.gate({ w: 6, d: 2.6, h: 3.2, post: 0x8a2a1e, roof: 0x3a3a40, side: 0xf3ece0, sideH: 2.8, mid: .34 }); gt.position.set(n0.x, H(n0.x, n0.z + 6.2), n0.z + 6.2); gt.scale.setScalar(.95); s.add(gt); X.occl(st, S, gt); }
   // Torre de Tokio detrás del templo
   { const tw = tokyoTower(); tw.position.set(20, -2, -62); s.add(tw); }
   // ciudad a lo lejos
