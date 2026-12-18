@@ -1029,6 +1029,10 @@ const renderParents = () => {
     <label class="field">Meta diaria de XP<input id="gx" type="number" min="10" step="10" value="${st.goalXP}"></label>
     <label class="field">Nuevo PIN (4 dígitos)<input id="pin" inputmode="numeric" maxlength="4" placeholder="••••"></label></div>
     <button class="btn" id="sv" style="margin-top:12px">Guardar</button></div>
+  <div class="card"><h3 style="margin-bottom:10px">Jugar sin internet</h3>
+    <p class="small muted" id="offst">${K.offline && K.offline.label ? K.offline.label() : ''}</p>
+    <p class="small muted" style="margin-top:6px">Agrega Kotodama a la pantalla de inicio (Compartir, «Agregar a inicio») y ábrela una vez con wifi. Sin internet funcionan las lecciones, la Arena, la Fiesta en un solo aparato y los juegos de mesa. Necesitan internet: salas en vivo entre aparatos, sincronizar avance y conversaciones con Claude (sin internet siguen un guion).</p>
+    <button class="btn ghost" id="offgo" style="margin-top:10px">Revisar ahora</button></div>
   <div class="card"><h3 style="margin-bottom:10px">Sincronizar dispositivos <span class="small muted">· versión ${K.VER}</span></h3>
     ${K.cap.db ? '<p class="small muted">Aquí en claude.ai se sincroniza solo con tu sesión.</p>' : `<p class="small muted">Pega el token de GitHub y el repositorio de datos en cada iPad y iPhone (se guarda solo en este dispositivo).</p>
     <div class="grid2"><label class="field">Repositorio<input id="ghr" placeholder="bregmar/Kotodam-datos" value="${esc(g.repo || '')}"></label><label class="field">Token<input id="ght" type="password" autocomplete="off" value="${esc(g.token || '')}"></label></div>
@@ -1037,6 +1041,7 @@ const renderParents = () => {
     <div class="row" style="margin-top:10px"><button class="btn ghost" id="cp">Copiar respaldo</button><button class="btn ghost" id="ld">Pegar respaldo</button></div><textarea id="ta" style="width:100%;height:90px;margin-top:10px;display:none;border-radius:12px;border:2px solid #eadfce;padding:8px"></textarea></div>
   <div class="card"><h3 style="margin-bottom:10px">Reiniciar a un jugador</h3><div class="row">${all.map(P => `<button class="btn ghost" data-reset="${P.id}">${esc(P.name)}</button>`).join('')}</div></div></div>`;
   $('#bk').onclick = () => (K.cur() ? (tab = 'me', renderHome()) : renderWho());
+  { const o = $('#offst'), upd = () => { if (!document.body.contains(o)) return window.removeEventListener('k-offline', upd); o.textContent = K.offline.label(); }; if (o && K.offline) { window.addEventListener('k-offline', upd); $('#offgo').onclick = () => { localStorage.kOffVer = ''; K.offline.sync(); upd(); }; } }
   $$('[data-born]').forEach(i => i.onchange = () => { st.born = st.born || {}; st.born[i.dataset.born] = /^\d{4}-\d{2}-\d{2}$/.test(i.value) ? i.value : ''; K.save('_settings'); renderParents(); });
   $$('[data-ok]').forEach(b => b.onclick = () => { const r = st.requests[+b.dataset.ok]; const P = K.state.profiles[r.id]; K.refreshEarn(P); const pay = Math.min(r.coins, P.coins); P.paid = (P.paid || 0) + pay; K.refreshEarn(P); r.st = 'a'; st.ledger.push({ id: P.id, coins: pay, date: K.today() }); K.save(P.id); K.save('_settings'); sfx.coin(); renderParents(); });
   $$('[data-no]').forEach(b => b.onclick = () => { st.requests[+b.dataset.no].st = 'r'; K.save('_settings'); renderParents(); });
@@ -1089,7 +1094,7 @@ if (/#enlace=/.test(location.hash)) { const code = decodeURIComponent(location.h
 // actualizaciones: solo se recarga en un menú (selección de jugador o Inicio), nunca a mitad de un juego o lección
 K.safeToReload = () => !K.inLesson && !document.body.classList.contains('pz-on') && !document.querySelector('#fzov,#fzctl,.ar-ov,.modal,.ov') && !!document.querySelector('.who,.ti-hubwrap');
 K.checkUpdate = () => { if (location.protocol !== 'https:' || K.inArtifact() || K._upd) return; fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => { if (!(j.v > K.VER && localStorage.kVer != j.v) || K._upd) return; K._upd = j.v;
-  const go = () => { if (!K.safeToReload()) return setTimeout(go, 4000); try { localStorage.kVer = j.v; } catch (_) { } (window.caches ? caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))) : Promise.resolve()).then(() => navigator.serviceWorker && navigator.serviceWorker.getRegistration()).then(g => g && g.update()).catch(() => { }).then(() => { if (K.safeToReload()) location.reload(); else { K._upd = 0; } }); }; go(); }).catch(() => { }); };
+  const go = () => { if (!K.safeToReload()) return setTimeout(go, 4000); try { localStorage.kVer = j.v; } catch (_) { } (window.caches ? caches.keys().then(ks => Promise.all(ks.filter(k => !/^kotodama-(media|fonts)$/.test(k)).map(k => caches.delete(k)))) : Promise.resolve()).then(() => navigator.serviceWorker && navigator.serviceWorker.getRegistration()).then(g => g && g.update()).catch(() => { }).then(() => { if (K.safeToReload()) location.reload(); else { K._upd = 0; } }); }; go(); }).catch(() => { }); };
 K.checkUpdate(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') K.checkUpdate(); });
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|claudeusercontent/.test(location.host)) { navigator.serviceWorker.register('sw.js').catch(() => { }); }
 }
