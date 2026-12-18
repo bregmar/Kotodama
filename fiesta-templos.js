@@ -175,12 +175,95 @@ const shoro = (W, x, y, z) => { const V = W.sub(x, y, z, 0); V.add('box', 0, .3,
 // daruma rojo pequeño (para estantes de Katsuō-ji)
 const daruma = (W, x, y, z, s = .3, col = 0xd8301e) => { W.add('sph', x, y + s * .5, z, s, s * 1.05, s * .95, col).add('sph', x, y + s * .62, z + s * .32, s * .55, s * .45, s * .3, 0xf6e8d6).add('box', x, y + s * .3, z + s * .45, s * .5, s * .12, .01, 0xe8b72e); };
 
+// ---------- komainu 3D (perros-león guardianes) en malla suave, estilo juguete de consola ----------
+// Pareja a-un como las estatuas reales: Agyō (boca abierta, bola bajo la pata) y Ungyō (boca cerrada, cuerno y cachorro).
+// Melena de rizos de caracol, cejas rizadas, cola de llamas, espirales en las ancas, babero rojo y base de piedra con musgo.
+const KSG = {};
+const ksg = (k) => KSG[k] || (KSG[k] = (() => { const TH = T(); return ({
+  sph: () => new TH.SphereGeometry(.5, 16, 11), sphS: () => new TH.SphereGeometry(.5, 8, 6), cyl: () => new TH.CylinderGeometry(.5, .5, 1, 16), tcyl: () => new TH.CylinderGeometry(.38, .5, 1, 16),
+  cone: () => new TH.ConeGeometry(.5, 1, 12), box: () => new TH.BoxGeometry(1, 1, 1), tor: () => new TH.TorusGeometry(.5, .17, 6, 12), torS: () => new TH.TorusGeometry(.5, .13, 5, 12),
+  bib: () => new TH.CylinderGeometry(.5, .5, 1, 22, 1, false, PI / 2, PI) })[k](); })());
+const KB = () => { const TH = T(), parts = [], o = new TH.Object3D(), Z = new TH.Vector3(0, 0, 1), Y = new TH.Vector3(0, 1, 0), v = new TH.Vector3();
+  const B = { add(k, x, y, z, sx, sy, sz, col, ry = 0, rx = 0, rz = 0) { o.quaternion.identity(); o.position.set(x, y, z); o.rotation.set(rx, ry, rz, 'YXZ'); o.scale.set(sx, sy, sz); o.updateMatrix(); parts.push([k, o.matrix.clone(), col]); return B; },
+    // pieza orientada: su eje z mira hacia n (rizos que miran hacia afuera)
+    dir(k, x, y, z, n, sx, sy, sz, col, spin = 0) { v.set(n[0], n[1], n[2]).normalize(); o.position.set(x, y, z); o.quaternion.setFromUnitVectors(Z, v); o.rotateZ(spin); o.scale.set(sx, sy, sz); o.updateMatrix(); parts.push([k, o.matrix.clone(), col]); o.quaternion.identity(); return B; },
+    seg(a, b, r0, r1, col) { const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], L0 = Math.hypot(dx, dy, dz); o.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+      o.quaternion.setFromUnitVectors(Y, v.set(dx / L0, dy / L0, dz / L0)); o.scale.set(r1 * 2, L0, r1 * 2); o.updateMatrix(); parts.push([r0 !== r1 ? 'tcyl' : 'cyl', o.matrix.clone(), col]); o.quaternion.identity();
+      return B.add('sph', b[0], b[1], b[2], r0 * 2, r0 * 2, r0 * 2, col); },
+    // rizo de caracol: anillo + botón al centro + punta que se enrolla
+    curl(x, y, z, n0, s, col) { const ln = Math.hypot(n0[0], n0[1], n0[2]), n = [n0[0] / ln, n0[1] / ln, n0[2] / ln], c2 = sh(col, -.09); B.dir('tor', x, y, z, n, s, s, s * 1.15, col).dir('sphS', x + n[0] * s * .05, y + n[1] * s * .05, z + n[2] * s * .05, n, s * .62, s * .62, s * .45, sh(col, .04));
+      return B.dir('sphS', x - n[0] * s * .12, y - n[1] * s * .12, z - n[2] * s * .12, n, s * 1.05, s * 1.05, s * .5, c2); },
+    geometry() { let nv = 0, ni = 0; const gs = parts.map(([k, m, col]) => { const g = ksg(k).clone(); g.applyMatrix4(m); nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; return [g, col]; });
+      const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), cl = new Float32Array(nv * 3), idx = new Uint32Array(ni), c = new TH.Color(); let j = 0, q = 0;
+      let y0 = 1e9, y1 = -1e9; gs.forEach(([g]) => { const a = g.attributes.position; for (let i = 0; i < a.count; i++) { y0 = Math.min(y0, a.getY(i)); y1 = Math.max(y1, a.getY(i)); } });
+      gs.forEach(([g, col]) => { const a = g.attributes.position, nn = g.attributes.normal; c.set(col);
+        for (let i = 0; i < a.count; i++) { const y = a.getY(i), k = .72 + .34 * Math.pow((y - y0) / ((y1 - y0) || 1), .7);
+          pos[(j + i) * 3] = a.getX(i); pos[(j + i) * 3 + 1] = y; pos[(j + i) * 3 + 2] = a.getZ(i); nor[(j + i) * 3] = nn.getX(i); nor[(j + i) * 3 + 1] = nn.getY(i); nor[(j + i) * 3 + 2] = nn.getZ(i);
+          cl[(j + i) * 3] = c.r * k; cl[(j + i) * 3 + 1] = c.g * k; cl[(j + i) * 3 + 2] = c.b * k; }
+        if (g.index) for (let i = 0; i < g.index.count; i++) idx[q++] = g.index.getX(i) + j; else for (let i = 0; i < a.count; i++) idx[q++] = i + j; j += a.count; g.dispose(); });
+      const bg = new TH.BufferGeometry(); bg.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); bg.setAttribute('normal', new TH.Float32BufferAttribute(nor, 3)); bg.setAttribute('color', new TH.Float32BufferAttribute(cl, 3));
+      bg.setIndex(Array.from(idx)); bg.computeBoundingSphere(); return bg; },
+    get n() { return parts.length; } }; return B; };
+// un guardián completo; a = true → Agyō (boca abierta). Mira hacia +z. Alto total ≈ 2.45
+const komainu = (a, o = {}) => { const TH = T(), B = KB(), st = o.col || 0xb3ad9f, st2 = sh(st, -.07), st3 = sh(st, .06), dk = 0x3a332d, moss = 0x6f9142, moss2 = 0x8fae55, rock = 0x9d9a8e, sd = a ? 1 : -1;
+  // --- base: zócalo, bloque con paneles hundidos, cornisa y roca donde se sienta ---
+  B.add('box', 0, .09, 0, 1.3, .18, 1.4, sh(rock, -.06)).add('box', 0, .21, 0, 1.18, .08, 1.28, rock).add('box', 0, .5, 0, 1.04, .52, 1.14, st2);
+  [[0, .58, 0], [0, -.58, PI], [.53, 0, PI / 2], [-.53, 0, -PI / 2]].forEach(([px, pz, r]) => B.add('box', px, .5, pz, .72, .34, .025, sh(st2, -.08), r));
+  // kanji tallado «奉納» (ofrenda) en el panel del frente: trazos hundidos
+  [[-.12, .58, .04, .26], [.12, .58, .04, .26], [0, .62, .3, .035], [0, .44, .3, .035], [-.12, .36, .14, .03], [.12, .36, .14, .03]].forEach(([px, py, w, h]) => B.add('box', px, py, .597, w, h, .02, sh(st2, -.2)));
+  B.add('box', 0, .8, 0, 1.16, .1, 1.26, st3).add('box', 0, .87, 0, 1.08, .05, 1.18, st2).add('sph', 0, .92, .02, 1.02, .22, 1.1, rock);
+  [[-.38, .99, .3, .34], [.3, .98, -.32, .4], [.36, 1, .34, .22], [-.34, .99, -.3, .3]].forEach(([px, py, pz, s]) => B.add('sph', px, py, pz, s, s * .45, s * .9, sh(rock, (px * 7 % 1) * .06), px * 3));
+  // musgo en las esquinas y la roca
+  [[-.6, .2, .66, .3], [.62, .19, .6, .24], [.58, .2, -.66, .3], [-.64, .16, -.5, .22], [-.36, 1.02, .4, .26], [.42, 1.01, -.2, .2], [.1, 1.03, .48, .18]].forEach(([px, py, pz, s], k) => B.add('sph', px, py, pz, s, s * .35, s * .8, k % 2 ? moss : moss2, k));
+  const y0 = 1.0;
+  // --- cuerpo sentado ---
+  B.add('sph', 0, y0 + .52, -.06, .66, .92, .62, st, 0, -.22).add('sph', 0, y0 + .72, .14, .56, .58, .42, st3);
+  [-1, 1].forEach(s => { B.add('sph', s * .27, y0 + .25, -.12, .46, .5, .64, st).curl(s * .5, y0 + .27, -.1, [s, .1, 0], .24, st).curl(s * .5, y0 + .27, -.1, [s, .1, 0], .12, st3);
+    // patas traseras con dedos
+    B.add('sph', s * .31, y0 + .07, .18, .21, .14, .3, st); for (let t = -1; t <= 1; t++) B.add('sph', s * .31 + t * .06, y0 + .06, .32, .08, .08, .09, st3);
+    // codos con mechones rizados
+    B.curl(s * .24, y0 + .5, .1, [s * .6, 0, -1], .12, st).curl(s * .25, y0 + .36, .12, [s * .6, -.2, -1], .1, st); });
+  // patas delanteras rectas; una descansa sobre la bola (Agyō) o sobre el cachorro (Ungyō)
+  const up = sd; [-1, 1].forEach(s => { const on = s === up, pyw = on ? y0 + .3 : y0 + .08, px = s * .19, pz = on ? .4 : .34;
+    B.seg([s * .17, y0 + .74, .2], [px, pyw + .05, pz - .04], .09, .1, st).add('sph', px, pyw, pz, .23, .15, .28, st3);
+    for (let t = -1; t <= 1; t++) B.add('sph', px + t * .065, pyw - .01, pz + .13, .085, .085, .1, st3).add('cone', px + t * .065, pyw - .02, pz + .19, .025, .05, .025, sh(st, -.2), 0, PI / 2); });
+  if (a) { // tama: bola con cinta tallada
+    B.add('sph', up * .2, y0 + .14, .42, .3, .3, .3, st3).dir('torS', up * .2, y0 + .14, .42, [.3, .6, .4], .31, .31, .2, st2).dir('torS', up * .2, y0 + .14, .42, [-.6, .3, .5], .31, .31, .2, st2);
+  } else { // kojishi: cachorro boca arriba bajo la pata
+    const cx = up * .22, cy = y0 + .11, cz = .44; B.add('sph', cx, cy, cz - .02, .34, .2, .26, st3).add('sph', cx - up * .14, cy + .07, cz + .06, .2, .19, .18, st3).add('sph', cx - up * .2, cy + .07, cz + .14, .07, .05, .05, dk)
+      .add('sph', cx - up * .12, cy + .1, cz + .14, .04, .04, .03, dk).add('sph', cx - up * .2, cy + .12, cz + .03, .08, .1, .06, st, 0, 0, up * .6); B.curl(cx - up * .13, cy + .17, cz + .01, [-up * .2, 1, .2], .07, st).curl(cx + up * .16, cy + .06, cz - .1, [up, .5, 0], .08, st); }
+  // --- babero rojo (yodarekake) con borde y nudo ---
+  B.add('bib', 0, y0 + .93, .3, .54, .025, .54, 0xc8261c, 0, -PI / 2 - .36).add('bib', 0, y0 + .935, .29, .6, .02, .6, 0xf1e6d2, 0, -PI / 2 - .36).add('sph', 0, y0 + .93, .33, .1, .07, .06, 0xa61d15);
+  // --- cola de llamas: tres mechones con rizos en la punta ---
+  [[-1, .9, .14], [0, 1.08, .16], [1, .9, .14]].forEach(([t, h, w]) => { const tx = t * .17, top = [tx * 1.5, y0 + h, -.5 - Math.abs(t) * .02]; B.seg([tx * .4, y0 + .32, -.36], top, w * .55, w, st).curl(top[0], top[1] + .03, top[2] - .02, [t * .4, .3, -1], w * 1.2, st).curl(top[0] + t * .05, top[1] - .22, top[2] - .05, [t * .6, 0, -1], w, st); });
+  // --- cabeza grande (proporción de juguete) ---
+  const hy = y0 + 1.22, hz = .2; B.add('sph', 0, hy, hz - .16, .8, .74, .58, st2); // masa de melena detrás
+  B.add('sph', 0, hy, hz, .64, .58, .56, st).add('sph', -.2, hy - .1, hz + .2, .3, .27, .25, st3).add('sph', .2, hy - .1, hz + .2, .3, .27, .25, st3).add('sph', 0, hy - .05, hz + .25, .36, .24, .24, st3);
+  B.add('sph', 0, hy + .02, hz + .37, .23, .14, .13, sh(st, -.12)).add('sph', -.05, hy + .0, hz + .43, .05, .04, .03, dk).add('sph', .05, hy + .0, hz + .43, .05, .04, .03, dk); // nariz ancha
+  [-1, 1].forEach(s => { B.add('sph', s * .14, hy + .11, hz + .22, .18, .18, .13, sh(st, .12)).add('sph', s * .14, hy + .11, hz + .28, .09, .09, .04, dk).add('sph', s * .12, hy + .14, hz + .3, .03, .03, .015, 0xf4efe6) // ojos saltones
+      .curl(s * .1, hy + .25, hz + .22, [s * .15, .55, 1], .1, st).curl(s * .23, hy + .23, hz + .17, [s * .5, .5, 1], .095, st) // cejas rizadas
+      .add('sph', s * .33, hy + .07, hz - .04, .12, .26, .1, st2, 0, 0, s * .6); }); // orejas caídas
+  if (a) { B.add('sph', 0, hy - .26, hz + .21, .34, .13, .24, st).add('sph', 0, hy - .17, hz + .27, .3, .15, .17, 0x5c3f36).add('sph', 0, hy - .21, hz + .29, .17, .06, .12, 0x8c5a4c);
+    [-1, 1].forEach(s => B.add('cone', s * .11, hy - .13, hz + .33, .045, .09, .045, 0xeee8dc, 0, PI).add('cone', s * .1, hy - .23, hz + .32, .04, .07, .04, 0xeee8dc)); }
+  else { B.add('sph', 0, hy - .19, hz + .22, .32, .12, .22, st).add('box', 0, hy - .145, hz + .345, .22, .016, .02, dk); [-1, 1].forEach(s => B.add('cone', s * .1, hy - .17, hz + .35, .035, .07, .035, 0xeee8dc, 0, PI));
+    B.add('cyl', 0, hy + .3, hz - .02, .12, .05, .12, st2).add('cone', 0, hy + .42, hz - .02, .1, .22, .1, st3, 0, .25); }
+  // melena: anillo de rizos que enmarca la cara (sin tapar la barbilla)
+  for (let k = 0; k < 15; k++) { const t = -PI * .3 + k / 14 * PI * 1.6, cx = Math.cos(t), cy = Math.sin(t); B.curl(cx * .38, hy + .02 + cy * .36, hz - .02, [cx, cy, .55], .15, st); }
+  // segunda fila y nuca: rizos por detrás de la melena hasta los hombros
+  for (let r = 0; r < 3; r++) for (let k = 0; k < 9 - r; k++) { const t = -PI * .15 + k / (8 - r) * PI * 1.3, cx = Math.cos(t), cy = Math.sin(t); B.curl(cx * (.42 - r * .05), hy + cy * (.36 - r * .04) - r * .02, hz - .2 - r * .12, [cx, cy, -.6 - r * .4], .15, r % 2 ? st2 : st); }
+  for (let k = 0; k < 5; k++) { const t = (k - 2) * .32; B.curl(Math.sin(t) * .3, y0 + .9, -.3 - Math.cos(t) * .06, [Math.sin(t), .1, -1], .13, st); }
+  // barba rizada bajo la barbilla
+  [[-.12, -.33, .34], [0, -.36, .36], [.12, -.33, .34], [-.06, -.45, .3], [.06, -.45, .3]].forEach(([px, py, pz]) => B.curl(px, hy + py - (a ? .05 : 0), hz + pz - .12, [px, -.4, 1], .1, st));
+  const me = new TH.Mesh(B.geometry(), new TH.MeshStandardMaterial({ vertexColors: true, roughness: .88, metalness: 0 })); me.castShadow = true; me.receiveShadow = true; return me; };
+// pareja delante de un templo: devuelve un grupo (Agyō a la derecha mirando al templo, Ungyō a la izquierda)
+const komaPair = (x, z, y = 0, s = 1, turn = .25) => { const g = new (T().Group)(); [-1, 1].forEach(sd => { const m = komainu(sd > 0); m.position.set(sd * x, y, z); m.rotation.y = -sd * turn; m.scale.setScalar(s); g.add(m); }); return g; };
+
 // ---------- malla final ----------
 const done = (B, E, glow = 0xffb54a) => { const TH = T(), g = new TH.Group(); g.add(B.mesh({ noise: .035 }));
   if (E && E.n) { const m = E.mesh({ cast: false, m: { roughness: .55, flatShading: false } }); // brilla con su propio color
     m.material.onBeforeCompile = (sh0) => { sh0.fragmentShader = sh0.fragmentShader.replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = emissive + vColor.rgb * 0.75;'); }; g.add(m); }
   g.traverse(o => { if (o.isMesh) { o.receiveShadow = true; } }); return g; };
-const mk = (fn) => () => { if (off() || !X()) return null; const B = X().B(), E = X().B(), W = L(B), V = L(E); const r = fn(W, V, B, E) || {}; const g = done(B, E, r.glow); if (r.h) g.userData.h = r.h; return g; };
+const mk = (fn) => () => { if (off() || !X()) return null; const B = X().B(), E = X().B(), W = L(B), V = L(E); const r = fn(W, V, B, E) || {}; const g = done(B, E, r.glow); if (r.h) g.userData.h = r.h; if (r.add) g.add(r.add); return g; };
 
 const TP = G.FZ_TEMPLO = {
   // 1. Sensō-ji: gran salón con mokoshi y gran farol, pagoda de 5 pisos, puerta Hōzōmon con su farol, incensario, linternas
@@ -199,7 +282,7 @@ const TP = G.FZ_TEMPLO = {
     shimenawa(W, [-1.2, 2.5, 2.2], [1.2, 2.5, 2.2], .2, .1);
     // estantes con daruma a los lados de la escalinata
     [-1, 1].forEach(sd => { const x0 = sd * 2.35; for (let r = 0; r < 3; r++) { W.add('box', x0, .25 + r * .32, 3.05 - r * .12, 1.6, .06, .32, 0x7a5434); for (let k = 0; k < 5; k++) daruma(W, x0 - .64 + k * .32, .28 + r * .32, 3.05 - r * .12, .26, [0xd8301e, 0xd8301e, 0xffffff, 0xf2c94a][(k + r) % 4]); } });
-    [-1, 1].forEach(sd => toro(W, E, sd * 3.6, 0, 4.1, .9)); koma(W, -2.3, 0, 4.4, .25); koma(W, 2.3, 0, 4.4, -.25); shoro(W, -4.6, 0, -.4); return { h: y + 3 }; }),
+    [-1, 1].forEach(sd => toro(W, E, sd * 3.6, 0, 4.1, .9)); shoro(W, -4.6, 0, -.4); return { h: y + 3, add: komaPair(2.3, 4.45, 0, .86) }; }),
   // 4. Kinkaku-ji: tres pisos (madera y yeso / oro con barandal / oro con ventanas de campana), techos de corteza y fénix
   kinkakuji: mk((W, E) => { const wood = 0x3b2a1e, white = 0xf3ecdc, gold = 0xf2c13a, gold2 = 0xd9a62a, rc = 0x47331f;
     W.add('box', 0, -.15, 0, 6.6, .5, 5.2, 0x8f8b80).add('box', 0, .16, 0, 6.2, .1, 4.8, 0x6b4a2e);
