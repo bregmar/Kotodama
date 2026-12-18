@@ -14,9 +14,17 @@ const clock = (secs) => { const el = document.createElement('div'); el.className
 // marcador por jugador (etiqueta HTML flotante sobre un objeto 3D)
 const tags = (st, objs, cls = '') => { const box = document.createElement('div'); box.className = 'fz-tags'; document.getElementById('fzov').appendChild(box);
   const els = objs.map((o, i) => { const e = document.createElement('div'); e.className = 'fz-tag ' + cls; e.style.setProperty('--c', X().COLS[i]); box.appendChild(e); return e; });
-  const v = new (T().Vector3)();
+  const v = new (T().Vector3)(), v2 = new (T().Vector3)();
   return { set: (i, html) => { els[i].innerHTML = html; }, place: (cam, vp) => { objs.forEach((o, i) => { if (!o) return; o.getWorldPosition(v); v.y += o.userData.tagY || 2.4; v.project(Array.isArray(cam) ? cam[i] : (cam || st.cam)); const r = st.r.domElement.getBoundingClientRect(); const W = vp ? vp[i] : [0, 0, 1, 1];
-      const hw = (els[i].offsetWidth || 0) / 2 + 3, L = r.left + (W[0] + (v.x + 1) / 2 * W[2]) * r.width; els[i].style.left = Math.max(hw, Math.min(innerWidth - hw, L)) + 'px'; /* que el letrero no se salga de la pantalla */ els[i].style.top = (r.top + (1 - (W[1] + (v.y + 1) / 2 * W[3])) * r.height) + 'px'; els[i]._x = Math.max(hw, Math.min(innerWidth - hw, L)); els[i]._y = parseFloat(els[i].style.top); els[i]._w = hw * 2; });
+      const hw = (els[i].offsetWidth || 0) / 2 + 3, L = r.left + (W[0] + (v.x + 1) / 2 * W[2]) * r.width; els[i].style.left = Math.max(hw, Math.min(innerWidth - hw, L)) + 'px'; /* que el letrero no se salga de la pantalla */ els[i].style.top = (r.top + (1 - (W[1] + (v.y + 1) / 2 * W[3])) * r.height) + 'px'; els[i]._x = Math.max(hw, Math.min(innerWidth - hw, L)); els[i]._y = parseFloat(els[i].style.top); els[i]._w = hw * 2;
+        // silueta del jugador en pantalla (de la cabeza a los pies) para que ningún letrero tape a otro
+        els[i]._b = null; if (!vp && (o.userData.tagY == null || o.userData.tagY > .5) && !/fz-tfoot|fz-tmid/.test(cls)) { o.getWorldPosition(v2); v2.project(Array.isArray(cam) ? cam[i] : (cam || st.cam)); const fy = r.top + (1 - (v2.y + 1) / 2) * r.height, ty = els[i]._y; if (fy > ty) els[i]._b = { x: L, top: ty, bot: fy, w: Math.max(26, (fy - ty) * .6) }; } });
+      // si el letrero cae encima de otro jugador, prueba abajo de sus pies o a un lado (pedido de Mario: que nada tape la vista)
+      if (!vp) { const B = els.map(e => e._b); els.forEach((e, i) => { const b = B[i]; if (!b || !e.innerHTML) return; const h = e.offsetHeight || 22, hw = e._w / 2, my = (b.top + b.bot) / 2 + h / 2;
+        const cands = [[b.x, b.top], [b.x, b.bot + 6 + h], [b.x + b.w / 2 + hw + 4, my], [b.x - b.w / 2 - hw - 4, my]];
+        const ov = (k) => { const [x, y] = cands[k]; if (x - hw < 0 || x + hw > innerWidth || y - h < 0 || y > innerHeight) return 1e9; let sum = 0; B.forEach((q, j) => { if (j === i || !q) return; const ox = Math.max(0, Math.min(x + hw, q.x + q.w / 2 + 4) - Math.max(x - hw, q.x - q.w / 2 - 4)), oy = Math.max(0, Math.min(y, q.bot + 8) - Math.max(y - h, q.top)); sum += ox * oy; }); return sum; };
+        let k = 0; if (ov(0) > 0) { k = e._k && ov(e._k) === 0 ? e._k : 0; if (k === 0) { let bs = ov(0); for (let c = 1; c < cands.length; c++) { const sc = ov(c); if (sc < bs - 1) { bs = sc; k = c; } } } } e._k = k;
+        if (k) { const x = Math.max(hw, Math.min(innerWidth - hw, cands[k][0])); e.style.left = x + 'px'; e.style.top = cands[k][1] + 'px'; e._x = x; e._y = cands[k][1]; } }); }
       // si dos letreros se enciman, el de atrás sube un poco (se ven todos y no tapan a otros jugadores)
       if (!vp) { const L2 = els.filter((e, i) => objs[i] && e.innerHTML).sort((a, b) => b._y - a._y), done = []; for (const e of L2) { const h = (e.offsetHeight || 24) + 2; let y = e._y;
         for (let g = 0; g < 6; g++) { const hit = done.find(d => Math.abs(d._x - e._x) < (d._w + e._w) / 2 && Math.abs(d._yy - y) < h); if (!hit) break; y = hit._yy - h; }

@@ -4,17 +4,36 @@
 // - Imágenes, modelos 3D, sonidos y fuentes: primero lo guardado (caché kotodama-media, que NO se borra al cambiar de versión).
 //   offline.js descarga todo lo que falta en segundo plano y vuelve a bajar solo los archivos que cambiaron.
 // Al publicar: sube C aquí y "v" en version.json (no hace falta tocar ninguna lista).
-const C = 'kotodama-v235', M = 'kotodama-media', FNT = 'kotodama-fonts';
+// Para que GitHub Pages (su caché de 10 min) nunca entregue código viejo, cada archivo se pide con ?kv=<versión más nueva>
+// (lee version.json) y en index.html se escribe <meta name="kv"> con la versión que de verdad se cargó (app.js la usa como K.VER).
+const C = 'kotodama-v242', M = 'kotodama-media', FNT = 'kotodama-fonts';
+const VN = +C.replace(/\D/g, '') || 0;
+let LV = VN, lvAt = 0, lvP = null;
+// la versión publicada más nueva (al abrir la página se pregunta siempre; luego como mucho cada 30 s; sin red, la propia)
+const latest = (fresh) => {
+  if (!fresh && Date.now() - lvAt < 30e3) return Promise.resolve(LV);
+  if (!lvP) lvP = Promise.race([
+    fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => { if (+j.v) LV = Math.max(VN, +j.v); lvAt = Date.now(); }),
+    new Promise((_, no) => setTimeout(() => no(0), 2500))
+  ]).catch(() => { lvAt = Date.now() - 20e3; }).then(() => { lvP = null; return LV; });
+  return lvP;
+};
+const bust = (href, v) => href + (href.includes('?') ? '&' : '?') + 'kv=' + v;
+const inject = (html, v) => html.replace(/<head>/i, `<head><meta name="kv" content="${v}">`);
+const isPage = p => /\/(index\.html)?$/.test(p);
 const EXTRA = ['./', 'index.html', 'manifest.json', 'icon-512.png', 'vendor/speech.sdk.js', 'vendor/peerjs.min.js', 'vendor/anthropic.js', 'vendor/speech-processor.js', 'speech-processor.js', 'fonts/baloo2.woff2', 'fonts/potta-digits.woff2', 'snd/termino.mp3'];
 const CODE = /\.(js|css|html|json|webmanifest)$/i;
 
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
-    const c = await caches.open(C);
-    const html = await (await fetch('index.html', { cache: 'reload' })).text();
+    const c = await caches.open(C), v = await latest();
+    const html = await (await fetch(bust('index.html', v), { cache: 'reload' })).text();
     const refs = [...html.matchAll(/(?:src|href)="([^"#:?]+)"/g)].map(m => m[1]).filter(u => !/^\/\//.test(u));
-    await c.addAll([...new Set(refs)].map(u => new Request(u, { cache: 'reload' })));
-    await Promise.allSettled(EXTRA.map(u => c.add(new Request(u, { cache: 'reload' }))));
+    const page = () => new Response(inject(html, v), { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+    const get = async u => { const r = await fetch(bust(u, v), { cache: 'reload' }); if (!r.ok) throw new Error(u + ' ' + r.status); await c.put(u, r); };
+    await Promise.all([...new Set(refs)].filter(u => u !== 'index.html').map(get));
+    await Promise.all([c.put('./', page()), c.put('index.html', page())]);
+    await Promise.allSettled(EXTRA.filter(u => u !== './' && u !== 'index.html').map(get));
   })());
   self.skipWaiting();
 });
@@ -45,13 +64,15 @@ const ranged = async (req, res) => {
 const codeFirstNet = (e, req, url) => new Promise(resolve => {
   let done = false;
   const fin = r => { if (!done && r) { done = true; resolve(r); } };
-  const net = fetch(url.href, { cache: 'no-cache' }).then(r => {
+  const page = req.mode === 'navigate' || isPage(url.pathname);
+  const net = latest(page).then(v => fetch(bust(url.href, v), { cache: 'no-cache' }).then(async r => {
+    if (r && r.ok && page) r = new Response(inject(await r.text(), v), { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
     if (r && r.ok) { const cp = r.clone(); e.waitUntil(caches.open(C).then(c => c.put(req.mode === 'navigate' ? './' : req, cp))); }
     return r;
-  });
+  }));
   const back = () => fromCache(req.mode === 'navigate' ? new Request('./') : req).then(r => r || (req.mode === 'navigate' ? caches.match('index.html', { ignoreSearch: true }) : null));
-  // con internet lento: a los 4 s se usa lo guardado, si existe
-  const t = setTimeout(() => back().then(fin), 4000);
+  // con internet lento se usa lo guardado, pero se espera bastante: mezclar código viejo y nuevo rompe más que esperar
+  const t = setTimeout(() => back().then(fin), self.navigator && navigator.onLine === false ? 1500 : 8000);
   net.then(r => { clearTimeout(t); if (r.ok || r.status === 304) fin(r); else back().then(c => fin(c || r)); })
     .catch(() => { clearTimeout(t); back().then(c => fin(c || Response.error())); });
 });
@@ -59,7 +80,7 @@ const codeFirstNet = (e, req, url) => new Promise(resolve => {
 const mediaFirstCache = async (e, req) => {
   const hit = await caches.match(req.url, { ignoreSearch: true });
   if (hit) return ranged(req, hit);
-  const r = await fetch(req.url);
+  const r = await fetch(bust(req.url, await latest()), { cache: 'no-cache' });
   if (r && r.ok && r.status === 200) { const cp = r.clone(); e.waitUntil(caches.open(M).then(c => c.put(req.url.split('?')[0], cp))); return ranged(req, r.clone()); }
   return r;
 };
