@@ -1,0 +1,433 @@
+// Kotodama · Fiesta: una mecánica única en cada tablero (pedido de Mario 2026-12-18).
+// «Que lo que Tanuki explica en cada mapa no sea describir lo que hay, sino una mecánica única; que los niños vean el mapa y
+//  sepan que algo increíble pasa ahí.» Cada tablero registra aquí G.FZ_MECA.defs[id] con:
+//   setup(st, S)        piezas 3D y casillas propias (casilla k 'mec' con n.mec = tipo)
+//   refresh(S)          vuelve a dibujar el estado guardado (al continuar una partida)
+//   round(A)            algo que pasa al empezar cada ronda (después del letrero de la ronda)
+//   land(i, A)          el jugador termina su movimiento en una casilla 'mec' (o en cualquiera, si el tablero lo pide)
+//   pass(i, A, at)      el jugador pasa por una casilla 'mec' sin quedarse
+//   tour(S, P)          líneas de Tanuki que explican la mecánica (en vez de describir el templo)
+// El estado que se guarda va en S.mec (datos simples); las piezas 3D en S.mecX.
+(function () {
+const G = K.games = K.games || {}; const T = () => window.THREE;
+const rnd = (a, b) => a + Math.random() * (b - a), ri = (n) => Math.floor(Math.random() * n), lerp = (a, b, t) => a + (b - a) * t, ease = (k) => k * k * (3 - 2 * k);
+const MEC = G.FZ_MECA = G.FZ_MECA || {}; MEC.defs = MEC.defs || {};
+const D = (S) => { const B = S && G.FZ_BOARDS[S.bi]; return B ? MEC.defs[B.id] : null; };
+const off = () => window.localStorage && localStorage.kFzMec === '0';
+const V3 = (x, y, z) => new (T().Vector3)(x, y, z);
+const MS = (c, o = {}) => new (T().MeshStandardMaterial)(Object.assign({ color: c, roughness: .6 }, o));
+const shadow = (g) => { g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return g; };
+const tone = (...a) => G.FZK && G.FZK.tone && G.FZK.tone(...a);
+const bell = (f, t0 = 0, d = .5, v = .08) => { tone(f, t0, d, 'sine', v); tone(f * 2, t0, d * .6, 'sine', v * .35); tone(f * 3.01, t0, d * .3, 'sine', v * .12); };
+const noise = (t0, d, v, f) => { try { K.noise && K.noise(t0, d, v, f); } catch (e) { } };
+// torno (el three.js recortado no trae LatheGeometry): gira un perfil [Vector2(r, y)] alrededor del eje Y
+const lathe = (pts, seg = 32) => { const TH = T(), pos = [], uv = [], idx = [], np = pts.length;
+  for (let i = 0; i <= seg; i++) { const a = Math.PI * 2 * i / seg, s = Math.sin(a), c = Math.cos(a); for (let j = 0; j < np; j++) { pos.push(pts[j].x * s, pts[j].y, pts[j].x * c); uv.push(i / seg, j / (np - 1)); } }
+  for (let i = 0; i < seg; i++) for (let j = 0; j < np - 1; j++) { const a = i * np + j, b = a + np, c = b + 1, d = a + 1; idx.push(a, b, d, b, c, d); }
+  const g = new TH.BufferGeometry(); g.setIndex(idx); g.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new TH.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g; };
+MEC.util = { V3, MS, shadow, tone, bell, noise, rnd, ri, lerp, ease, lathe };
+
+// ---------- ayudas del tablero ----------
+const tileY = (S, at) => S.tiles && S.tiles[at] ? S.tiles[at].g.position.y : (S.nodes[at].y || 0);
+const tilePos = (S, at) => { const n = S.nodes[at]; return V3(n.x, tileY(S, at), n.z); };
+const gH = (S, x, z) => { try { if (S.scn && S.scn.H) return S.scn.H(x, z); if (S.groundAt) return S.groundAt(x, z); } catch (e) { } return 0; };
+// circuito principal desde la salida (siempre por el primer camino)
+const loopIds = (S) => { const out = []; let a = S.startAt, g = 0; do { out.push(a); a = S.nodes[a].nx[0]; } while (a !== S.startAt && a != null && g++ < 500); return out; };
+const segD = (px, pz, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1; let t = ((px - ax) * dx + (pz - az) * dz) / L; t = Math.max(0, Math.min(1, t)); return Math.hypot(px - ax - dx * t, pz - az - dz * t); };
+const free = (S, x, z, rn = 2, re = 1.5) => { const N = S.nodes; if (N.some(n => Math.hypot(n.x - x, n.z - z) < rn)) return false; for (const n of N) for (const b of n.nx) { const m = N[b]; if (segD(x, z, n.x, n.z, m.x, m.z) < re) return false; } return true; };
+// lugar libre junto a una casilla (de preferencia detrás, lejos de la cámara que mira desde el sur)
+const besideTile = (S, at, d0 = 2.4, rn = 1.9, re = 1.5) => { const n = S.nodes[at], m = S.nodes[n.nx[0]] || S.nodes[at]; let dx = m.x - n.x, dz = m.z - n.z; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
+  const cand = []; for (const d of [d0, d0 + .6, d0 + 1.2, d0 + 2]) for (const sd of [1, -1]) for (const sl of [0, .5, -.5]) { const x = n.x - dz * d * sd + dx * sl, z = n.z + dx * d * sd + dz * sl; if (free(S, x, z, rn, re)) cand.push([x, z, d]); }
+  if (!cand.length) return null; cand.sort((a, b) => (a[1] - b[1]) * .3 + (a[2] - b[2])); const [x, z] = cand[0]; return V3(x, gH(S, x, z), z); };
+// casillas azules del circuito repartidas (lejos de la salida, el templo y de otras especiales)
+const spread = (S, n, o = {}) => { const N = S.nodes, sh = N[S.shrineAt], s0 = N[S.startAt];
+  const ok = (k, kinds) => kinds.includes(N[k].k) && k !== S.startAt && k !== S.shrineAt && Math.hypot(N[k].x - sh.x, N[k].z - sh.z) > 4.5 && Math.hypot(N[k].x - s0.x, N[k].z - s0.z) > 4.5 && !(N[k].nx.length > 1) && !N[k].cost && !N[k].tide && (!o.test || o.test(k));
+  let pool = N.map((x, k) => k).filter(k => ok(k, ['blue'])); if (pool.length < n * 2) pool = pool.concat(N.map((x, k) => k).filter(k => ok(k, ['red'])));
+  const d = (a, b) => Math.hypot(N[a].x - N[b].x, N[a].z - N[b].z), avoid = N.map((x, k) => k).filter(k => ['mec', 'fox'].includes(N[k].k));
+  const out = []; while (out.length < n && pool.length) { let best = null, bd = -1; pool.forEach(k => { const m = Math.min(...out.concat(avoid).map(j => d(j, k)), 99) + (out.length ? 0 : -Math.abs(Math.atan2(N[k].z, N[k].x) - (o.ang || 2)) * .01); if (m > bd) { bd = m; best = k; } }); out.push(best); pool = pool.filter(k => k !== best); }
+  return out; };
+// todas las casillas «normales» (azules y rojas) de cualquier camino
+const plain = (S) => S.nodes.map((n, k) => k).filter(k => ['blue', 'red'].includes(S.nodes[k].k) && k !== S.startAt);
+// siguiente casilla hacia el templo (para paseos automáticos)
+const distTo = (S, from, to) => { const q = [[from, 0]], seen = new Set([from]); while (q.length) { const [a, d] = q.shift(); if (a === to) return d; S.nodes[a].nx.forEach(b => { if (!seen.has(b)) { seen.add(b); q.push([b, d + 1]); } }); } return 99; };
+const nextTo = (S, at) => { const nx = S.nodes[at].nx; if (nx.length < 2) return nx[0]; return nx.slice().sort((a, b) => distTo(S, a, S.shrineAt) - distTo(S, b, S.shrineAt))[0]; };
+MEC.util = Object.assign(MEC.util, { tileY, tilePos, gH, loopIds, free, besideTile, spread, plain, distTo, nextTo });
+
+// ---------- emblemas dibujados para las casillas propias (mismo estilo que fiesta-pulido.js) ----------
+const FONT = "'Baloo 2', 'Hiragino Maru Gothic ProN', 'Yu Gothic', system-ui, sans-serif", JFONT = "'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', serif";
+const ICO = {};
+const emblem = (key, dk, draw) => { if (ICO[key]) return ICO[key]; const TH = T(), cv = document.createElement('canvas'); cv.width = cv.height = 256; const g = cv.getContext('2d');
+  const emb = (fn, top, bot, lw = 18) => { g.save(); g.translate(0, 9); fn(); g.lineJoin = 'round'; g.lineWidth = lw; g.strokeStyle = 'rgba(0,0,0,.28)'; g.stroke(); g.fillStyle = 'rgba(0,0,0,.28)'; g.fill(); g.restore();
+    fn(); g.lineJoin = 'round'; g.lineWidth = lw; g.strokeStyle = dk; g.stroke(); const gr = g.createLinearGradient(0, 40, 0, 220); gr.addColorStop(0, top); gr.addColorStop(1, bot); g.fillStyle = gr; g.fill(); g.lineWidth = 5; g.strokeStyle = 'rgba(255,255,255,.75)'; g.stroke(); };
+  const kanji = (t, size, top, bot, y = 134) => { g.font = `900 ${size}px ${JFONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    g.lineWidth = 30; g.strokeStyle = 'rgba(0,0,0,.3)'; g.strokeText(t, 128, y + 9); g.lineWidth = 26; g.strokeStyle = dk; g.strokeText(t, 128, y); const gr = g.createLinearGradient(0, y - size / 2, 0, y + size / 2); gr.addColorStop(0, top); gr.addColorStop(1, bot); g.fillStyle = gr; g.fillText(t, 128, y); g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.7)'; g.strokeText(t, 128, y); };
+  draw(g, emb, kanji); const t = new TH.CanvasTexture(cv); t.colorSpace = TH.SRGBColorSpace || 'srgb'; t.anisotropy = 4; return ICO[key] = t; };
+MEC.emblem = emblem;
+// convierte una casilla en casilla propia del tablero: color, emblema y tipo
+const markTile = (S, at, kind, hex, ico) => { const n = S.nodes[at], t = S.tiles && S.tiles[at]; n.k = 'mec'; n.mec = kind; if (!t) return; t.k = 'mec';
+  const PUL = G.FZ_PUL, top = t.top; try { if (PUL && PUL.topGeo && top.material.vertexColors) { top.geometry = PUL.topGeo(hex, 1); } else top.material.color.set(hex); top.material.emissive && top.material.emissive.set(hex); top.material.emissiveIntensity = .12; } catch (e) { }
+  const icm = t.g.children.find(c => c !== top && c.isMesh && c.geometry && c.geometry.type === 'PlaneGeometry'); if (icm && ico) { icm.material.map = ico; icm.material.needsUpdate = true; icm.scale.setScalar(1);
+    const ph = at * .7; S.st.upd.push((tt) => { const k = 1 + Math.sin(tt * 2.4 + ph) * .07; icm.scale.set(k, k, 1); }); } };
+MEC.markTile = markTile;
+// anillo de luz que late sobre una casilla (para marcar casillas que cambian cada ronda)
+const halo = (S, at, col, o = {}) => { const TH = T(), st = S.st, g = new TH.Group(), p = tilePos(S, at); g.position.copy(p);
+  const ring = new TH.Mesh(new TH.RingGeometry(.95, 1.22, 48), new TH.MeshBasicMaterial({ color: col, transparent: true, opacity: .9, depthWrite: false, side: 2, blending: TH.AdditiveBlending })); ring.rotation.x = -Math.PI / 2; ring.position.y = .42; g.add(ring);
+  const gl = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: col, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); gl.scale.set(3.6, 3.6, 1); gl.position.y = .7; g.add(gl);
+  const beam = new TH.Mesh(new TH.CylinderGeometry(.9, 1.05, o.beam || 3.4, 24, 1, true), new TH.MeshBasicMaterial({ color: col, transparent: true, opacity: .22, depthWrite: false, side: 2, blending: TH.AdditiveBlending })); beam.position.y = (o.beam || 3.4) / 2 + .3; g.add(beam);
+  const ph = Math.random() * 6; const f = (t) => { const k = .5 + Math.sin(t * 3 + ph) * .5; ring.scale.setScalar(1 + k * .12); ring.material.opacity = .55 + k * .4; gl.material.opacity = .45 + k * .4; beam.material.opacity = .12 + k * .12; };
+  st.upd.push(f); g.userData.f = f; st.s.add(g); return g; };
+const unhalo = (S, g) => { if (!g) return; const st = S.st, j = st.upd.indexOf(g.userData.f); if (j >= 0) st.upd.splice(j, 1); st.s.remove(g); g.traverse(o => { if (o.isMesh || o.isSprite) { o.geometry && o.geometry.dispose && o.geometry.dispose(); o.material && o.material.dispose(); } }); };
+MEC.halo = halo; MEC.unhalo = unhalo;
+// cartel cinematográfico corto (usa la tarjeta anime si existe)
+const card = async (A, kanji, title, sub, color = '#ffb21a', ms = 1700, e = 'estrella') => { const KC = window.KCINE && !window.KCINE.off() ? window.KCINE : null; if (KC && KC.card) { try { G.FZ_NET && G.FZ_NET.msg(`<b>${title}</b><small>${sub}</small>`); await KC.card({ e, kanji, title, sub, color, ms }); return; } catch (e) { } } await A.banner(`<b>${title}</b><small>${sub}</small>`, ms); };
+MEC.card = card;
+
+
+// =====================================================================
+// TODOS LOS TABLEROS · EL ZORRO Y SU BOTE (pedido de Mario 2026-12-18)
+// Casillas de zorro (pocas, 2 por mapa): el zorro travieso aparece entre fuegos fatuos, te quita 3 fichas y corre a
+// guardarlas en su santuario. Las fichas se acumulan en el bote. Quien caiga en la casilla de la JOYA DEL ZORRO (hōju)
+// se lleva todo lo acumulado.
+// =====================================================================
+const FOX_TAKE = 3, FOX_N = 2, POT0 = 3;
+const kitsune = (s = 1) => { const TH = T(), g = new TH.Group(), body = new TH.Group(); g.add(body);
+  const org = MS(0xf27a22, { roughness: .55 }), wh = MS(0xfff6ea, { roughness: .6 }), dk = MS(0x2a1a14, { roughness: .5 }), red = MS(0xd7261e, { roughness: .4 }), inner = MS(0x5a2a1a, { roughness: .7 });
+  const torso = new TH.Mesh(new TH.SphereGeometry(.42, 24, 18), org); torso.scale.set(.85, .8, 1.25); torso.position.y = .62; body.add(torso);
+  const belly = new TH.Mesh(new TH.SphereGeometry(.36, 20, 14), wh); belly.scale.set(.7, .72, 1.05); belly.position.set(0, .54, .12); body.add(belly);
+  // cabeza: cara ancha, hocico blanco con nariz negra, orejas grandes
+  const head = new TH.Group(); head.position.set(0, 1.02, .42); body.add(head);
+  const sk = new TH.Mesh(new TH.SphereGeometry(.33, 24, 18), org); sk.scale.set(1.08, .92, .95); head.add(sk);
+  [-1, 1].forEach(x => { const ch = new TH.Mesh(new TH.SphereGeometry(.2, 16, 12), wh); ch.scale.set(1, .8, .8); ch.position.set(x * .16, -.1, .14); head.add(ch); });
+  const snout = new TH.Mesh(new TH.ConeGeometry(.15, .36, 16), wh); snout.rotation.x = Math.PI / 2; snout.position.set(0, -.08, .38); head.add(snout);
+  const nose = new TH.Mesh(new TH.SphereGeometry(.055, 12, 10), dk); nose.position.set(0, -.07, .56); head.add(nose);
+  const ears = [-1, 1].map(x => { const e = new TH.Group(); e.position.set(x * .18, .26, -.02); e.rotation.z = -x * .28; head.add(e); const o = new TH.Mesh(new TH.ConeGeometry(.14, .36, 4), org); o.position.y = .16; o.rotation.y = Math.PI / 4; o.scale.z = .5; e.add(o); const i = new TH.Mesh(new TH.ConeGeometry(.09, .26, 4), inner); i.position.set(0, .14, .03); i.rotation.y = Math.PI / 4; i.scale.z = .35; e.add(i); const tip = new TH.Mesh(new TH.ConeGeometry(.06, .12, 4), dk); tip.position.y = .3; tip.rotation.y = Math.PI / 4; tip.scale.z = .5; e.add(tip); return e; });
+  // ojos anime: almendra negra con brillo, y marcas rojas de zorro de Inari
+  [-1, 1].forEach(x => { const ey = new TH.Mesh(new TH.SphereGeometry(.07, 14, 10), dk); ey.scale.set(1, .75, .45); ey.position.set(x * .13, .05, .27); ey.rotation.z = x * .35; head.add(ey); const hl = new TH.Mesh(new TH.SphereGeometry(.022, 8, 6), MS(0xffffff, { emissive: 0xffffff, emissiveIntensity: .8 })); hl.position.set(x * .13 + .02, .08, .3); head.add(hl);
+    const mk = new TH.Mesh(new TH.SphereGeometry(.05, 10, 8), red); mk.scale.set(.5, 1.4, .3); mk.position.set(x * .2, .14, .25); mk.rotation.z = -x * .7; head.add(mk); });
+  // babero rojo (yodarekake) con cascabel dorado
+  const bib = new TH.Mesh(new TH.ConeGeometry(.3, .32, 20, 1, true), MS(0xd7261e, { roughness: .5, side: 2 })); bib.rotation.x = Math.PI; bib.position.set(0, .82, .34); bib.scale.z = .7; body.add(bib);
+  const bellM = new TH.Mesh(new TH.SphereGeometry(.07, 12, 10), MS(0xf2c230, { metalness: .7, roughness: .25 })); bellM.position.set(0, .68, .55); body.add(bellM);
+  // patas con calcetines negros
+  const legs = [[-.18, .3], [.18, .3], [-.18, -.32], [.18, -.32]].map(([x, z]) => { const l = new TH.Group(); l.position.set(x, .5, z); body.add(l); const u = new TH.Mesh(new TH.CylinderGeometry(.08, .065, .34, 10), org); u.position.y = -.16; l.add(u); const sock = new TH.Mesh(new TH.CylinderGeometry(.066, .07, .2, 10), dk); sock.position.y = -.4; l.add(sock); return l; });
+  // cola enorme y esponjada con punta blanca (cadena de esferas)
+  const tail = new TH.Group(); tail.position.set(0, .7, -.48); body.add(tail); const segs = [];
+  let parent = tail; for (let k = 0; k < 6; k++) { const j = new TH.Group(); j.position.set(0, k ? .17 : 0, k ? -.06 : 0); parent.add(j); const r = .16 + Math.sin((k + 1) / 7 * Math.PI) * .14; const b = new TH.Mesh(new TH.SphereGeometry(r, 16, 12), k >= 4 ? wh : org); b.scale.set(1, 1.15, 1); j.add(b); segs.push(j); parent = j; }
+  tail.rotation.x = -.6;
+  shadow(g); g.scale.setScalar(s);
+  let ph = 0; g.userData.tick = (t, dt, run) => { ph += dt * (run ? 16 : 2); const r = run ? 1 : 0;
+    legs.forEach((l, k) => { l.rotation.x = Math.sin(ph + (k === 0 || k === 3 ? 0 : Math.PI)) * .9 * r; });
+    body.position.y = r ? Math.abs(Math.sin(ph)) * .14 : Math.sin(t * 2) * .02; body.rotation.x = r ? Math.sin(ph * 2) * .06 : 0;
+    segs.forEach((j, k) => { j.rotation.z = Math.sin(t * (r ? 8 : 2.4) - k * .6) * (.12 + k * .03); j.rotation.x = -.12 + Math.sin(t * 1.7 - k * .5) * .05; });
+    ears.forEach((e, k) => { e.rotation.x = Math.max(0, Math.sin(t * 3 + k * 4) - .9) * 3; }); head.rotation.z = r ? 0 : Math.sin(t * 1.1) * .08; };
+  g.userData.head = head; return g; };
+// fuego fatuo azul del zorro (kitsunebi)
+const foxfire = (st, o, n = 5) => { const TH = T(), fs = []; for (let k = 0; k < n; k++) { const f = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: k % 2 ? 0x7ad8ff : 0x3a8cff, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); f.scale.set(.7, .9, 1); o.add(f); fs.push(f); }
+  const fn = (t) => fs.forEach((f, k) => { const a = t * 2 + k / n * 6.28; f.position.set(Math.cos(a) * .9, 1.2 + Math.sin(t * 3 + k) * .25, Math.sin(a) * .9); f.material.opacity = .6 + Math.sin(t * 7 + k) * .3; }); st.upd.push(fn); return () => { const j = st.upd.indexOf(fn); if (j >= 0) st.upd.splice(j, 1); fs.forEach(f => { o.remove(f); f.material.dispose(); }); }; };
+const kon = () => { tone(900, 0, .12, 'triangle', .07, 1300); tone(1300, .12, .1, 'triangle', .06, 900); tone(900, .32, .12, 'triangle', .07, 1300); tone(1300, .44, .1, 'triangle', .06, 900); };
+const jewelTile = () => emblem('mec-hoju', '#7a4a00', (g, emb) => { emb(() => { g.beginPath(); g.moveTo(128, 30); g.bezierCurveTo(150, 70, 214, 96, 210, 154); g.bezierCurveTo(206, 206, 166, 226, 128, 226); g.bezierCurveTo(90, 226, 50, 206, 46, 154); g.bezierCurveTo(42, 96, 106, 70, 128, 30); g.closePath(); }, '#fff7c0', '#ffb21a', 16);
+  g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(100, 120, 16, 30, -.5, 0, 7); g.fill(); g.strokeStyle = '#c87a10'; g.lineWidth = 6; [0, 1, 2].forEach(k => { g.beginPath(); g.arc(128, 150 + k * 8, 40 - k * 12, Math.PI * .15, Math.PI * .85); g.stroke(); }); });
+const potSign = (n) => emblem('fpot' + n, '#000', (c) => { c.clearRect(0, 0, 256, 256); c.fillStyle = 'rgba(70,14,6,.86)'; c.beginPath(); c.roundRect ? c.roundRect(8, 64, 240, 128, 40) : c.rect(8, 64, 240, 128); c.fill(); c.lineWidth = 8; c.strokeStyle = '#ffb21a'; c.stroke(); c.fillStyle = '#ffd23a'; c.beginPath(); c.arc(66, 128, 34, 0, 7); c.fill(); c.fillStyle = '#9a5a00'; c.font = `900 42px ${JFONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('狐', 66, 130); c.fillStyle = '#fff'; c.font = `900 84px ${FONT}`; c.fillText(String(n), 172, 134); });
+// santuario del zorro junto a la casilla de la joya: torii rojo pequeño, hokora, dos zorros de piedra y la joya flotando
+const den = () => { const TH = T(), g = new TH.Group(), red = MS(0xe0301e, { roughness: .4 }), blk = MS(0x22201e, { roughness: .6 }), wood = MS(0x7a5232, { roughness: .7 }), stone = MS(0xd8d2c4, { roughness: .9 });
+  [-1, 1].forEach(x => { const c = new TH.Mesh(new TH.CylinderGeometry(.08, .1, 1.7, 10), red); c.position.set(x * .7, .85, .9); g.add(c); }); const b1 = new TH.Mesh(new TH.BoxGeometry(1.9, .13, .2), blk); b1.position.set(0, 1.78, .9); g.add(b1); const b2 = new TH.Mesh(new TH.BoxGeometry(1.6, .1, .14), red); b2.position.set(0, 1.45, .9); g.add(b2);
+  const base = new TH.Mesh(new TH.BoxGeometry(1, .3, .8), stone); base.position.set(0, .15, -.2); g.add(base); const box = new TH.Mesh(new TH.BoxGeometry(.8, .7, .6), wood); box.position.set(0, .65, -.2); g.add(box);
+  const rf = new TH.Mesh(new TH.ConeGeometry(.75, .45, 4), MS(0x3a3a40, { roughness: .6 })); rf.rotation.y = Math.PI / 4; rf.position.set(0, 1.22, -.2); rf.scale.z = .85; g.add(rf);
+  const doorM = new TH.Mesh(new TH.PlaneGeometry(.5, .5), MS(0xd7261e, { emissive: 0x6a0a00, emissiveIntensity: .4 })); doorM.position.set(0, .65, .11); g.add(doorM);
+  [-1, 1].forEach(x => { const f = kitsune(.5); f.traverse(o => { if (o.isMesh) o.material = stone; }); f.position.set(x * .85, .25, -.1); f.rotation.y = -x * .3; const ped = new TH.Mesh(new TH.BoxGeometry(.45, .25, .5), MS(0x9a958a)); ped.position.set(x * .85, .12, -.1); g.add(ped); g.add(f); const bib = new TH.Mesh(new TH.ConeGeometry(.15, .16, 14, 1, true), MS(0xd7261e, { side: 2 })); bib.rotation.x = Math.PI; bib.position.set(x * .85, .7, .07); g.add(bib); });
+  const jw = new TH.Mesh(new TH.SphereGeometry(.3, 24, 18), MS(0xffe27a, { metalness: .4, roughness: .15, emissive: 0xffa21a, emissiveIntensity: .7 })); jw.scale.y = 1.15; const tip = new TH.Mesh(new TH.ConeGeometry(.2, .3, 20), jw.material); tip.position.y = .38; jw.add(tip); jw.position.set(0, 2.5, .4); g.add(jw); g.userData.jw = jw;
+  return shadow(g); };
+const FOX = MEC.fox0 = {
+  setup(st, S) { const X = S.mecX, N = S.nodes, PUL = G.FZ_PUL; S.mec.zorro = S.mec.zorro == null ? POT0 : S.mec.zorro;
+    const retile = (at, k, hex) => { N[at].k = k; const t = S.tiles && S.tiles[at]; if (!t) return; t.k = k; try { if (PUL && PUL.topGeo && t.top.material.vertexColors) t.top.geometry = PUL.topGeo(hex, 1); const icm = t.g.children.find(c => c !== t.top && c.isMesh && c.geometry && c.geometry.type === 'PlaneGeometry'); if (icm && PUL && PUL.icoTex) { icm.material.map = PUL.icoTex(k, hex); icm.material.needsUpdate = true; } } catch (e) { } };
+    // pocas casillas de zorro: 2 por mapa (las demás se vuelven azules; si faltan, se ponen)
+    const fx = N.map((n, k) => n.k === 'fox' ? k : -1).filter(k => k >= 0); fx.slice(FOX_N).forEach(at => retile(at, 'blue', 0x3d8bff));
+    if (fx.length < FOX_N) spread(S, FOX_N - fx.length).forEach(at => retile(at, 'fox', 0xff7a1a));
+    // una casilla de la joya del zorro, lejos de los zorros
+    const cand = spread(S, 4); const jt = cand.find(k => besideTile(S, k, 2.4)) ?? cand[0]; if (jt == null) return; X.jt = jt; markTile(S, jt, 'tesoro', 0xffb21a, jewelTile());
+    const p = besideTile(S, jt, 2.4, 2, 1.6); if (!p) return; const d = den(); d.position.copy(p); const n = N[jt]; d.rotation.y = Math.atan2(n.x - p.x, n.z - p.z); d.scale.setScalar(1.05); st.s.add(d); X.den = d;
+    const sign = new (T().Sprite)(new (T().SpriteMaterial)({ map: potSign(S.mec.zorro), transparent: true, depthWrite: false })); sign.scale.set(2.2, 2.2, 1); sign.position.set(p.x, p.y + 3.6, p.z); st.s.add(sign); X.fsign = sign;
+    const keeper = kitsune(.75); keeper.position.set(0, .3, .5); d.add(keeper); X.keeper = keeper;
+    st.upd.push((t, dt) => { const jw = d.userData.jw; jw.rotation.y = t * 1.2; jw.position.y = 2.5 + Math.sin(t * 2) * .12; jw.material.emissiveIntensity = .5 + Math.min(1.2, S.mec.zorro * .04) + Math.sin(t * 4) * .15; if (X.keeper && !X.keeperBusy) X.keeper.userData.tick(t, dt, false); sign.position.y = p.y + 3.6 + Math.sin(t * 1.5) * .08; }); },
+  refresh(S) { if (S.mecX.fsign) S.mecX.fsign.material.map = potSign(S.mec.zorro); },
+  tour(S, P) { const X = S.mecX, f = S.nodes.findIndex(n => n.k === 'fox'); const L = [];
+    if (f >= 0) L.push({ t: `¡Cuidado con las casillas del <b>zorro travieso</b>! Si caes ahí, aparece y te quita <b>${FOX_TAKE} fichas</b>… pero no se las queda: las guarda en su <b>bote</b>.`, at: P(f), d: 8, h: 5 });
+    if (X.jt != null) L.push({ t: `Y aquí está la <b>joya del zorro</b>. Lo que el zorro junta se va acumulando: ¡quien caiga en esta casilla <b>se lleva todo el bote</b>! Ahora tiene <b>${S.mec.zorro}</b>.`, at: P(X.jt), d: 8, h: 5, act: 'cheer' });
+    return L.length ? L : null; },
+  // el zorro aparece entre fuegos azules, rodea al jugador, se lleva sus fichas y corre a su santuario
+  async steal(i, A) { const S = A.S, st = S.st, X = S.mecX, p = S.pl[i], o = p.obj, TH = T(); const at = o.position.clone();
+    const fox = kitsune(1); const a0 = rnd(0, 6.28); fox.position.set(at.x + Math.cos(a0) * 2.4, at.y, at.z + Math.sin(a0) * 2.4); fox.scale.setScalar(.01); st.s.add(fox); const killF = foxfire(st, fox, 6); let run = false; const tk = (t, dt) => fox.userData.tick(t, dt, run); st.upd.push(tk);
+    st.look(at.clone().setY(at.y + .6), 9.5, 5.5, 2); await A.sleep(250);
+    // ¡puf! fuegos fatuos y aparece
+    st.burst(fox.position.clone().setY(at.y + 1), ['#3a8cff', '#7ad8ff', '#ffffff'], 40, { spd: 3, size: .6, life: 900, g: -1 }); tone(300, 0, .5, 'sine', .06, 1200);
+    await st.tween(420, (k) => fox.scale.setScalar(.01 + (1 - Math.pow(1 - k, 3)) * .99)); fox.rotation.y = Math.atan2(at.x - fox.position.x, at.z - fox.position.z); kon(); A.act(o, 'fall', 1.2);
+    await card(A, '狐', '¡El zorro travieso!', p.f > 0 ? `Se lleva ${Math.min(FOX_TAKE, p.f)} fichas de ${p.name} a su bote` : `${p.name} no tiene fichas… ¡el zorro se ríe y se va!`, '#ff7a1a', 1500, 'zorro');
+    // corre en círculo alrededor del jugador
+    run = true; const r = 1.5; await st.tween(1100, (k) => { const a = a0 + k * Math.PI * 2.2; const nx = at.x + Math.cos(a) * r, nz = at.z + Math.sin(a) * r; fox.rotation.y = Math.atan2(nx - fox.position.x, nz - fox.position.z); fox.position.set(nx, at.y, nz); }, (t) => t);
+    const got = p.f > 0 ? await A.flowF(i, null, FOX_TAKE, { dst: fox, cam: false }) : 0; S.mec.zorro += got; run = false;
+    fox.userData.head.rotation.x = -.3; kon(); A.act(fox, 'jump', 1); await A.sleep(350);
+    // salta y sale corriendo hacia su santuario (vuela en arco si está lejos)
+    run = true; const dst = X.den ? X.den.position.clone() : at.clone().add(V3(12, 0, -8)); const f0 = fox.position.clone(); fox.rotation.y = Math.atan2(dst.x - f0.x, dst.z - f0.z);
+    const far = f0.distanceTo(dst); await st.tween(Math.min(2200, 700 + far * 60), (k) => { fox.position.lerpVectors(f0, dst, k); fox.position.y = lerp(f0.y, dst.y, k) + Math.sin(k * Math.PI) * Math.min(9, 1.5 + far * .25); st.look(fox.position.clone(), 9, 5); }, (t) => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+    if (X.fsign) { X.fsign.material.map = potSign(S.mec.zorro); st.burst(X.fsign.position.clone(), ['#ffd23a', '#fff'], 20, { spd: 3 }); bell(1175, 0, .4, .06); }
+    await st.tween(350, (k) => fox.scale.setScalar(1 - k * .99)); st.burst(dst.clone().setY(dst.y + 1), ['#3a8cff', '#7ad8ff'], 24, { spd: 2, g: -1 }); killF(); const j = st.upd.indexOf(tk); if (j >= 0) st.upd.splice(j, 1); st.s.remove(fox);
+    if (X.den) { st.look(X.den.position.clone().setY(X.den.position.y + 1.5), 7.5, 4); await A.banner(`<b>Bote del zorro: ${S.mec.zorro} fichas</b><small>Quien caiga en la joya del zorro se lo lleva todo</small>`, 1600); }
+    A.focus(i); },
+  // la joya: el zorro guardián le entrega el bote al jugador
+  async jewel(i, A) { const S = A.S, st = S.st, X = S.mecX, p = S.pl[i]; if (!X.den) { A.addF(i, 3); return; } const pot = S.mec.zorro; X.keeperBusy = 1;
+    st.look(X.den.position.clone().setY(X.den.position.y + 1.4), 9, 5, 1.5); await A.sleep(300); kon(); A.act(X.keeper, 'jump', 1);
+    st.burst(X.den.userData.jw.getWorldPosition(V3(0, 0, 0)), ['#ffe27a', '#ffffff', '#ffb21a'], 50, { spd: 5, size: .6 }); bell(1047, 0, .5, .07); bell(1319, .1, .5, .06); bell(1568, .2, .7, .06);
+    await card(A, '宝珠', '¡La joya del zorro!', pot > 0 ? `${p.name} se lleva todo el bote: ${pot} fichas` : 'El bote está vacío… ¡pero el zorro te regala 2!', '#ffb21a', 1700, 'premio');
+    const keep = X.keeper; let t0 = 0; const dance = (t, dt) => { t0 += dt; keep.rotation.y = Math.sin(t0 * 6) * .6; keep.userData.tick(t, dt, true); }; st.upd.push(dance);
+    await A.flowF(null, i, Math.max(2, pot), { src: X.den.userData.jw }); const j = st.upd.indexOf(dance); if (j >= 0) st.upd.splice(j, 1); keep.rotation.y = 0; X.keeperBusy = 0;
+    S.mec.zorro = 0; if (X.fsign) X.fsign.material.map = potSign(0); A.act(p.obj, 'cheer', 2); A.focus(i); }
+};
+MEC.fox = (i, A) => FOX.steal(i, A);
+MEC.foxTour = (S, P) => off() ? null : FOX.tour(S, P);
+MEC.kitsune = kitsune;
+
+// ---------- ganchos que llama fiesta.js ----------
+MEC.setup = (st, S) => { S.mec = S.mec || {}; S.mecX = {}; if (off()) return; try { FOX.setup(st, S); } catch (e) { console.warn('zorro', e); } const d = D(S); if (!d) return; try { d.setup && d.setup(st, S); } catch (e) { console.warn('mecánica', e); } };
+MEC.refresh = (S) => { if (off() || !S.mecX) return; FOX.refresh(S); const d = D(S); if (!d) return; try { d.refresh && d.refresh(S); } catch (e) { console.warn('mecánica', e); } };
+MEC.round = async (A) => { const S = A.S, d = D(S); if (!d || off() || !d.round || S.test) return; try { await d.round(A); } catch (e) { console.warn('mecánica', e); } };
+MEC.land = async (i, A) => { const S = A.S, d = D(S); if (off()) return; const n = S.nodes[S.pl[i].pos]; if (n.mec === 'tesoro') { try { await FOX.jewel(i, A); } catch (e) { console.warn('joya', e); } return; } if (!d || !d.land) return; if (!d.landAny && n.k !== 'mec') return; try { await d.land(i, A, n); } catch (e) { console.warn('mecánica', e); } };
+MEC.passes = (S, at) => { const d = D(S); return !!(d && !off() && d.pass && S.nodes[at] && S.nodes[at].k === 'mec' && S.nodes[at].mec !== 'tesoro'); };
+MEC.pass = async (i, A, at) => { const d = D(A.S); try { await d.pass(i, A, at); } catch (e) { console.warn('mecánica', e); } };
+MEC.tour = (S, P) => { const d = D(S); if (!d || off() || !d.tour) return null; try { return d.tour(S, P); } catch (e) { console.warn('mecánica', e); return null; } };
+MEC.snap = (S) => S.mec ? JSON.parse(JSON.stringify(S.mec)) : null;
+// nombre corto de la casilla propia (letrero del mapa y de los cruces)
+MEC.name = (S, at) => { const d = D(S), n = S.nodes[at]; if (n && n.mec === 'tesoro') return 'Joya del zorro'; return d && d.names && n && n.mec ? d.names[n.mec] || 'Especial' : 'Especial'; };
+
+// =====================================================================
+// 1 · SENSŌ-JI: JINRIKISHA DE ASAKUSA
+// Dos paradas de rickshaw. Si caes en una, el jinrikisha te sube y el conductor corre a toda velocidad 6 casillas
+// por la calle (si pasa por el templo, se detiene para que pidas tu sello).
+// =====================================================================
+const RIDE = 6;
+const wheel = (r = .78) => { const TH = T(), g = new TH.Group(), blk = MS(0x1a1414, { roughness: .4, metalness: .2 }), red = MS(0xc8201a, { roughness: .35 });
+  const rim = new TH.Mesh(new TH.TorusGeometry(r, .06, 8, 40), blk); g.add(rim); const tire = new TH.Mesh(new TH.TorusGeometry(r + .03, .035, 6, 40), MS(0x2a2a2a, { roughness: .9 })); g.add(tire);
+  const hub = new TH.Mesh(new TH.CylinderGeometry(.11, .11, .14, 14), red); hub.rotation.x = Math.PI / 2; g.add(hub);
+  for (let k = 0; k < 16; k++) { const s = new TH.Mesh(new TH.CylinderGeometry(.016, .016, r * 2, 5), red); s.rotation.z = k / 16 * Math.PI; g.add(s); }
+  g.rotation.y = Math.PI / 2; return g; };
+const puller = () => { const TH = T(), g = new TH.Group(), skin = MS(0xf0c49a, { roughness: .7 }), navy = MS(0x1d2a55, { roughness: .8 }), black = MS(0x18181c, { roughness: .8 }), white = MS(0xf6f2ea, { roughness: .8 });
+  const hip = new TH.Group(); hip.position.y = .95; g.add(hip);
+  const torso = new TH.Mesh(new TH.CylinderGeometry(.27, .24, .62, 14), navy); torso.position.y = .32; hip.add(torso);
+  const obi = new TH.Mesh(new TH.CylinderGeometry(.255, .255, .1, 14), MS(0xd7a12a, { roughness: .5 })); obi.position.y = .06; hip.add(obi);
+  // kanji 力 (fuerza) en la espalda del happi
+  const back = new TH.Mesh(new TH.PlaneGeometry(.32, .32), new TH.MeshBasicMaterial({ map: emblem('happi', '#0b1230', (c) => { c.fillStyle = '#fff'; c.font = `900 190px ${JFONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('力', 128, 138); }), transparent: true })); back.position.set(0, .36, -.25); back.rotation.y = Math.PI; hip.add(back);
+  const head = new TH.Group(); head.position.y = .82; hip.add(head);
+  head.add(new TH.Mesh(new TH.SphereGeometry(.21, 18, 14), skin)); const hair = new TH.Mesh(new TH.SphereGeometry(.215, 18, 14, 0, Math.PI * 2, 0, Math.PI * .5), black); hair.position.y = .02; head.add(hair);
+  const band = new TH.Mesh(new TH.TorusGeometry(.212, .035, 8, 24), white); band.rotation.x = Math.PI / 2; band.position.y = .06; head.add(band);
+  // sombrero de paja de conductor (kasa)
+  const kasa = new TH.Mesh(new TH.ConeGeometry(.42, .2, 24), MS(0xd9b46a, { roughness: .9 })); kasa.position.y = .25; head.add(kasa);
+  [-1, 1].forEach(x => { const e = new TH.Mesh(new TH.SphereGeometry(.028, 8, 6), black); e.position.set(x * .075, .0, .19); head.add(e); });
+  const smile = new TH.Mesh(new TH.TorusGeometry(.05, .012, 5, 12, Math.PI), MS(0x7a2a1a)); smile.rotation.z = Math.PI; smile.position.set(0, -.07, .195); head.add(smile);
+  const arm = (x) => { const a = new TH.Group(); a.position.set(x * .3, .55, 0); hip.add(a); const u = new TH.Mesh(new TH.CylinderGeometry(.075, .065, .5, 8), navy); u.position.y = -.22; a.add(u); const h = new TH.Mesh(new TH.SphereGeometry(.075, 8, 6), skin); h.position.y = -.5; a.add(h); a.rotation.x = -1.05; return a; };
+  const leg = (x) => { const l = new TH.Group(); l.position.set(x * .13, .95, 0); g.add(l); const th = new TH.Mesh(new TH.CylinderGeometry(.1, .085, .5, 8), black); th.position.y = -.25; l.add(th); const sh = new TH.Mesh(new TH.CylinderGeometry(.075, .065, .42, 8), skin); sh.position.y = -.66; l.add(sh); const ft = new TH.Mesh(new TH.BoxGeometry(.13, .08, .26), MS(0x222226)); ft.position.set(0, -.9, .05); l.add(ft); return l; };
+  const A = [arm(-1), arm(1)], L = [leg(-1), leg(1)]; g.userData = { hip, A, L, head };
+  g.userData.run = (t, k) => { L[0].rotation.x = Math.sin(t) * .9 * k; L[1].rotation.x = -Math.sin(t) * .9 * k; hip.position.y = .95 + Math.abs(Math.sin(t)) * .06 * k; hip.rotation.x = .25 * k; };
+  return shadow(g); };
+const rickshaw = () => { const TH = T(), g = new TH.Group(), lac = MS(0x16121a, { roughness: .25, metalness: .15 }), red = MS(0xc8201a, { roughness: .4 }), gold = MS(0xd8a838, { metalness: .5, roughness: .3 });
+  const W = [wheel(), wheel()]; W[0].position.set(-.72, .8, 0); W[1].position.set(.72, .8, 0); W.forEach(w => g.add(w));
+  const axle = new TH.Mesh(new TH.CylinderGeometry(.04, .04, 1.5, 8), lac); axle.rotation.z = Math.PI / 2; axle.position.y = .8; g.add(axle);
+  // caja del asiento lacada en negro con cojín rojo
+  const box = new TH.Mesh(new TH.BoxGeometry(1.1, .5, .8), lac); box.position.set(0, 1.05, .05); g.add(box);
+  const cush = new TH.Mesh(new TH.BoxGeometry(1, .14, .7), red); cush.position.set(0, 1.36, .05); g.add(cush);
+  const backR = new TH.Mesh(new TH.BoxGeometry(1.1, .8, .12), lac); backR.position.set(0, 1.62, -.36); backR.rotation.x = -.18; g.add(backR);
+  const backC = new TH.Mesh(new TH.BoxGeometry(.96, .66, .06), red); backC.position.set(0, 1.62, -.29); backC.rotation.x = -.18; g.add(backC);
+  // capota plegada (como en Asakusa)
+  const hood = new TH.Mesh(new TH.CylinderGeometry(.62, .62, 1.12, 20, 1, true, 0, Math.PI), MS(0x24202a, { roughness: .7, side: 2 })); hood.rotation.z = Math.PI / 2; hood.rotation.y = Math.PI / 2; hood.position.set(0, 1.95, -.55); hood.scale.set(1, 1, .6); g.add(hood);
+  [-1, 1].forEach(x => { const arm = new TH.Mesh(new TH.TorusGeometry(.6, .025, 6, 16, Math.PI), gold); arm.rotation.y = Math.PI / 2; arm.position.set(x * .57, 1.95, -.55); arm.scale.set(.6, 1, 1); g.add(arm); });
+  // reposapiés y varas largas hacia adelante con travesaño
+  const step = new TH.Mesh(new TH.BoxGeometry(.9, .06, .45), lac); step.position.set(0, .62, .62); g.add(step);
+  [-1, 1].forEach(x => { const sh = new TH.Mesh(new TH.CylinderGeometry(.04, .045, 2.6, 8), lac); sh.rotation.x = Math.PI / 2 - .2; sh.position.set(x * .45, .82, 1.6); g.add(sh); const cap = new TH.Mesh(new TH.SphereGeometry(.05, 8, 6), gold); cap.position.set(x * .45, .56, 2.86); g.add(cap); });
+  const bar = new TH.Mesh(new TH.CylinderGeometry(.035, .035, .95, 8), lac); bar.rotation.z = Math.PI / 2; bar.position.set(0, .58, 2.78); g.add(bar);
+  // farol de papel rojo con 人力 (jinriki)
+  const lt = new TH.Mesh(new TH.SphereGeometry(.17, 14, 10), MS(0xff4a2a, { emissive: 0xff5a1a, emissiveIntensity: .9 })); lt.scale.y = 1.3; lt.position.set(.62, 1.7, .5); g.add(lt);
+  const fl = new TH.Mesh(new TH.PlaneGeometry(.18, .5), new TH.MeshBasicMaterial({ map: emblem('jinriki', '#5a0a06', (c) => { c.fillStyle = '#fff4e0'; c.fillRect(70, 0, 116, 256); c.fillStyle = '#c8201a'; c.font = `900 96px ${JFONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('人', 128, 70); c.fillText('力', 128, 186); }), transparent: true, side: 2 })); fl.position.set(-.62, 1.6, .5); g.add(fl);
+  const pl = puller(); pl.position.set(0, 0, 2.5); g.add(pl); g.userData = { W, pl, seat: V3(0, 1.32, .02) };
+  return shadow(g); };
+const rickTile = () => emblem('mec-rick', '#6a0e08', (g, emb, kanji) => { emb(() => { g.beginPath(); g.arc(98, 160, 62, 0, 7); g.moveTo(206, 160); g.arc(98, 160, 22, 0, 7, true); }, '#fff4d6', '#ffcf8a', 14); g.lineWidth = 12; g.strokeStyle = '#6a0e08'; g.lineCap = 'round'; for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; g.beginPath(); g.moveTo(98 + Math.cos(a) * 22, 160 + Math.sin(a) * 22); g.lineTo(98 + Math.cos(a) * 58, 160 + Math.sin(a) * 58); g.stroke(); } g.beginPath(); g.moveTo(130, 120); g.lineTo(236, 70); g.lineWidth = 16; g.stroke(); kanji('車', 96, '#ffffff', '#ffd9a0', 86); });
+MEC.defs.sensoji = {
+  names: { rick: 'Jinrikisha' },
+  setup(st, S) { const X = S.mecX; X.rk = []; spread(S, 2, { gap: 8 }).forEach(at => { markTile(S, at, 'rick', 0xd7261e, rickTile()); const r = rickshaw(), p = besideTile(S, at, 2.3, 1.8, 1.4); if (!p) return; r.position.copy(p); const n = S.nodes[at], m = S.nodes[n.nx[0]]; r.rotation.y = Math.atan2(m.x - n.x, m.z - n.z); r.scale.setScalar(.95); st.s.add(r); X.rk.push({ at, g: r, home: p.clone(), ry: r.rotation.y }); });
+    st.upd.push((t) => X.rk.forEach((R, k) => { if (R.busy) return; const pl = R.g.userData.pl; pl.userData.hip.rotation.x = .05 + Math.sin(t * 1.5 + k) * .03; pl.userData.A[0].rotation.x = -1.05 + Math.sin(t * 2 + k) * .05; })); },
+  tour(S, P) { const X = S.mecX, R = X.rk && X.rk[0]; return [
+    { t: `En Asakusa la gente pasea en <b>jinrikisha</b>, el carrito de dos ruedas que jala un corredor. ¡Aquí hay dos paradas!`, at: R ? R.g.position.clone() : P(S.startAt), d: 7, h: 4.5, act: 'wave' },
+    { t: `Si caes en una casilla <b>roja con rueda</b>, te subes y el conductor corre <b>${RIDE} casillas</b> más a toda velocidad. Si pasa por el templo, se detiene para tu sello.`, at: R ? P(R.at) : P(S.startAt), d: 8, h: 5 }]; },
+  async land(i, A, n) { const S = A.S, X = S.mecX, R = X.rk.find(r => r.at === S.pl[i].pos); if (!R) { A.addF(i, 3); return; } const st = S.st, p = S.pl[i], o = p.obj, g = R.g, U = g.userData, TH = T();
+    await card(A, '人力車', '¡Jinrikisha!', `El conductor lleva a ${p.name} corriendo ${RIDE} casillas`, '#d7261e', 1600, 'viento'); R.busy = 1;
+    // el rickshaw se acerca a la casilla y el personaje se sube
+    const start = tilePos(S, p.pos); const nx0 = S.nodes[nextTo(S, p.pos)]; const ry0 = Math.atan2(nx0.x - start.x, nx0.z - start.z);
+    const a0 = g.position.clone(), seatAt = start.clone(); await st.tween(650, (k) => { g.position.lerpVectors(a0, seatAt, ease(k)); g.rotation.y = lerp(R.ry, ry0, k); U.pl.userData.run(k * 20, 1); });
+    A.act(o, 'jump', 1); const seat = () => g.localToWorld(U.seat.clone()); const o0 = o.position.clone(); await st.tween(420, (k) => { const s = seat(); o.position.lerpVectors(o0, s, k); o.position.y += Math.sin(k * Math.PI) * 1.2; });
+    // ¡a correr! casilla por casilla, cámara detrás, polvo y campanita
+    let at = p.pos, stopShrine = false; const path = []; for (let k = 0; k < RIDE; k++) { at = nextTo(S, at); path.push(at); if (at === S.shrineAt) { stopShrine = true; break; } }
+    let ph = 0; for (let k = 0; k < path.length; k++) { const a = g.position.clone(), b = tilePos(S, path[k]), ry = Math.atan2(b.x - a.x, b.z - a.z), r0 = g.rotation.y; let dr = ry - r0; while (dr > Math.PI) dr -= 2 * Math.PI; while (dr < -Math.PI) dr += 2 * Math.PI;
+      tone(880 + k * 60, 0, .08, 'triangle', .05); noise(0, .12, .05, 900);
+      await st.tween(380, (q) => { g.position.lerpVectors(a, b, q); g.rotation.y = r0 + dr * Math.min(1, q * 3); ph += .55; U.pl.userData.run(ph, 1); U.W.forEach(w => w.rotation.x -= .32); o.position.copy(seat()); o.rotation.y = g.rotation.y; st.look(g.position.clone(), 10, 6.5); }, (t) => t);
+      st.burst(b.clone().setY(b.y + .2), ['#e8dcc0', '#fff'], 6, { spd: 1.6, size: .5, life: 500, g: -.5 }); p.hist.push(p.pos); p.pos = path[k]; p.sx.steps++; }
+    U.pl.userData.run(0, 0); A.act(o, 'cheer', 1.4); bell(1047, 0, .4, .07); bell(1568, .1, .5, .06);
+    // se baja de un salto y el rickshaw vuelve a su parada
+    const fin = tilePos(S, p.pos); const s0 = o.position.clone(); await st.tween(380, (k) => { o.position.lerpVectors(s0, fin.clone().setY(fin.y + .3), k); o.position.y += Math.sin(k * Math.PI) * 1; }); A.placeAll(); A.focus(i);
+    (async () => { await st.tween(300, (k) => g.scale.setScalar(.95 * (1 - k * .9))); g.position.copy(R.home); g.rotation.y = R.ry; await st.tween(400, (k) => g.scale.setScalar(.95 * (.1 + k * .9))); R.busy = 0; })();
+    if (stopShrine && A.shrineStop) await A.shrineStop(i); }
+};
+
+// =====================================================================
+// 2 · CHUREITO (ARAKURAYAMA SENGEN): EL SOMBRERO DE NUBE DEL FUJI
+// Cada ronda el Fuji amanece despejado o con su «kasagumo» (sombrero de nube). Despejado: las casillas azules dan
+// el doble (ver el Fuji trae suerte). Con sombrero: llueve y las rojas quitan el doble. Se ve en grande en el fondo.
+// =====================================================================
+const FUJI = V3(8, 0, -95);
+const kasagumo = () => { const TH = T(), g = new TH.Group(), m = MS(0xffffff, { roughness: 1, emissive: 0xe8eeff, emissiveIntensity: .35, transparent: true, opacity: .97 });
+  // nube lenticular: discos apilados, más anchos en medio, como un sombrero
+  [[0, 1, 1], [1.1, .82, .9], [2, .6, .8], [-.9, .92, .85]].forEach(([y, r, h]) => { const d = new TH.Mesh(new TH.SphereGeometry(17 * r, 40, 14), m); d.scale.set(1, .13 * h, .78); d.position.y = y * 2.2; g.add(d); });
+  for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2, b = new TH.Mesh(new TH.SphereGeometry(rnd(3.5, 5.5), 14, 10), m); b.scale.y = .45; b.position.set(Math.cos(a) * 14, rnd(-.6, 1.2), Math.sin(a) * 10); g.add(b); }
+  return g; };
+const fujiTile = () => emblem('mec-fuji', '#123a7a', (g, emb) => { emb(() => { g.beginPath(); g.moveTo(20, 200); g.lineTo(98, 78); g.lineTo(158, 78); g.lineTo(236, 200); g.closePath(); }, '#e6f2ff', '#6f9adf', 14); g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(98, 78); g.lineTo(158, 78); g.lineTo(180, 114); g.lineTo(160, 104); g.lineTo(142, 120); g.lineTo(126, 104); g.lineTo(110, 120); g.lineTo(94, 106); g.lineTo(76, 114); g.closePath(); g.fill(); });
+MEC.defs.chureito = {
+  names: {},
+  setup(st, S) { const TH = T(), X = S.mecX; S.mec.fuji = S.mec.fuji == null ? 1 : S.mec.fuji;
+    const kg = kasagumo(); kg.position.set(FUJI.x, 27.5, FUJI.z); st.s.add(kg); X.kg = kg; kg.userData.k = S.mec.fuji ? 0 : 1; kg.scale.setScalar(.01 + kg.userData.k);
+    // lluvia: gotas en un Points que sigue a la cámara (solo con sombrero)
+    const n = 900, pos = new Float32Array(n * 3); for (let k = 0; k < n; k++) { pos[k * 3] = rnd(-30, 30); pos[k * 3 + 1] = rnd(0, 22); pos[k * 3 + 2] = rnd(-24, 24); }
+    const gg = new TH.BufferGeometry(); gg.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); const rm = new TH.PointsMaterial({ color: 0xbfd8ff, size: .14, transparent: true, opacity: 0, depthWrite: false }); const rain = new TH.Points(gg, rm); rain.frustumCulled = false; st.s.add(rain); X.rain = rm;
+    // arcoíris cuando se despeja
+    const rb = new TH.Mesh(new TH.TorusGeometry(46, 2.4, 8, 64, Math.PI), new TH.MeshBasicMaterial({ map: emblem('rainbow', '#000', (c) => { const gr = c.createLinearGradient(0, 0, 0, 256); ['#ff3b3b', '#ff9a2a', '#ffe23a', '#4cd964', '#3aa6ff', '#7a5cff'].forEach((col, k) => gr.addColorStop(k / 5, col)); c.fillStyle = gr; c.fillRect(0, 0, 256, 256); }), transparent: true, opacity: 0, depthWrite: false, fog: false, side: 2 })); rb.position.set(FUJI.x - 10, -6, FUJI.z + 18); st.s.add(rb); X.rb = rb;
+    st.upd.push((t, dt) => { const want = S.mec.fuji ? 0 : 1, u = kg.userData; u.k += (want - u.k) * Math.min(1, dt * 1.6); kg.scale.set(.01 + u.k, .01 + u.k, .01 + u.k); kg.rotation.y = t * .03; kg.position.y = 27.5 + Math.sin(t * .4) * .5;
+      rm.opacity = u.k * .55; const p = gg.attributes.position; for (let k = 0; k < n; k++) { let y = p.getY(k) - dt * 18; if (y < 0) y += 22; p.setY(k, y); } p.needsUpdate = true; rain.position.set(st.camAt.x, 0, st.camAt.z);
+      rb.material.opacity = Math.max(0, (u.rb || 0)); if (u.rb > 0) u.rb -= dt * .08; }); },
+  refresh(S) { const kg = S.mecX.kg; if (kg) kg.userData.k = S.mec.fuji ? 0 : 1; },
+  tour(S) { return [
+    { t: `¡Miren el <b>monte Fuji</b>! Aquí el Fuji manda. Cada ronda amanece <b>despejado</b> o con su <b>sombrero de nube</b>.`, at: V3(FUJI.x, 14, FUJI.z), d: 70, h: 10, act: 'wave' },
+    { t: `Fuji despejado: ¡día de suerte! Las casillas <b style="color:#3d8bff">azules dan el doble</b>. Fuji con sombrero: llueve y las <b style="color:#ff4d6d">rojas quitan el doble</b>. ¡Miren al Fuji antes de tirar!`, at: V3(FUJI.x, 26, FUJI.z), d: 48, h: 6 }]; },
+  async round(A) { const S = A.S, st = S.st, X = S.mecX, was = S.mec.fuji; S.mec.fuji = Math.random() < .55 ? 1 : 0; const ch = was !== S.mec.fuji || S.round === 1;
+    const at = V3(FUJI.x, 18, FUJI.z); st.look(at, 70, 14); await A.sleep(ch ? 1300 : 700);
+    if (S.mec.fuji) { X.kg.userData.rb = .55; bell(784, 0, .6, .07); bell(1175, .15, .7, .06); bell(1568, .3, .8, .05); await A.banner(`<b>¡El Fuji está despejado!</b><small>Día de suerte: las casillas azules dan el doble</small>`, 1900, 'gold'); }
+    else { noise(0, 1.4, .05, 500); await A.banner(`<b>El Fuji se puso su sombrero de nube</b><small>Llueve: las casillas rojas quitan el doble</small>`, 1900, 'bad'); }
+    await A.sleep(200); },
+  landAny: 1,
+  async land(i, A, n) { const S = A.S; if (n.k === 'blue' && S.mec.fuji) { A.addF(i, (S.fin5 && S.fin5.blue) ? 6 : 3); await A.banner(`<b>¡Bonus del Fuji!</b><small>Fuji despejado: la casilla azul da el doble</small>`, 1100, 'gold'); }
+    else if (n.k === 'red' && !S.mec.fuji) { A.addF(i, (S.fin5 && S.fin5.red) ? -1 : -3); await A.banner(`<b>Lluvia del Fuji</b><small>La casilla roja quita el doble</small>`, 1100, 'bad'); } }
+};
+
+// =====================================================================
+// 3 · KATSUŌ-JI: LA TORRE DE DARUMAS DE LA VICTORIA (bote de fichas)
+// En la plaza hay una torre de darumas. Quien cae en una casilla de daruma puede pagar 2 fichas al bote y poner
+// un daruma arriba. La torre se tambalea más con cada daruma… ¡quien la derrumba se lleva todo el bote!
+// =====================================================================
+const DAR_PAY = 2;
+const towerTile = () => emblem('mec-dar', '#7a0d08', (g, emb) => { emb(() => { g.beginPath(); g.ellipse(128, 140, 78, 92, 0, 0, 7); }, '#ff8a6a', '#d7261e', 14); g.fillStyle = '#fff3e0'; g.beginPath(); g.ellipse(128, 122, 46, 40, 0, 0, 7); g.fill(); g.fillStyle = '#1a1a1a'; [[-17, 1], [17, 0]].forEach(([x, f]) => { g.beginPath(); g.arc(128 + x, 120, f ? 11 : 9, 0, 7); f ? g.fill() : (g.lineWidth = 4, g.strokeStyle = '#1a1a1a', g.stroke()); }); g.strokeStyle = '#d8a838'; g.lineWidth = 7; g.beginPath(); g.arc(128, 196, 28, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); });
+const potTex = (n) => emblem('pot' + n, '#000', (c) => { c.clearRect(0, 0, 256, 256); c.fillStyle = 'rgba(20,12,40,.82)'; c.beginPath(); c.roundRect ? c.roundRect(8, 60, 240, 136, 40) : c.rect(8, 60, 240, 136); c.fill(); c.lineWidth = 8; c.strokeStyle = '#ffd23a'; c.stroke(); c.fillStyle = '#ffd23a'; c.beginPath(); c.arc(64, 128, 34, 0, 7); c.fill(); c.fillStyle = '#b07a10'; c.font = `900 40px ${JFONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('金', 64, 130); c.fillStyle = '#fff'; c.font = `900 84px ${FONT}`; c.fillText(String(n), 170, 134); });
+MEC.defs.katsuoji = {
+  names: { dar: 'Torre de darumas' },
+  setup(st, S) { const TH = T(), X = S.mecX; S.mec.tw = S.mec.tw || { h: 0, pot: 4, who: [] };
+    const tiles = spread(S, 3, { gap: 6 }); tiles.forEach(at => markTile(S, at, 'dar', 0xd7261e, towerTile()));
+    // la torre: en un claro junto al centro, sobre un pedestal de madera con el bote de fichas
+    const N = S.nodes, cx = N.reduce((a, n) => a + n.x, 0) / N.length, cz = N.reduce((a, n) => a + n.z, 0) / N.length; let p = null;
+    for (let r = 0; r < 14 && !p; r += .7) for (let a = 0; a < 6.28 && !p; a += .5) { const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; if (free(S, x, z, 3.2, 2.4)) p = V3(x, gH(S, x, z), z); }
+    if (!p) p = V3(cx, 0, cz); const g = new TH.Group(); g.position.copy(p); st.s.add(g); X.tw = g; X.twP = p;
+    const wood = MS(0x7a4a26, { roughness: .7 }); const base = new TH.Mesh(new TH.CylinderGeometry(1.5, 1.7, .5, 24), wood); base.position.y = .25; g.add(base); const top = new TH.Mesh(new TH.CylinderGeometry(1.35, 1.35, .12, 24), MS(0xc8201a, { roughness: .4 })); top.position.y = .56; g.add(top);
+    // bote: caja de ofrendas (saisen-bako) dorada delante
+    const pot = new TH.Group(); const bx = new TH.Mesh(new TH.BoxGeometry(1.2, .7, .8), MS(0x5a3418, { roughness: .6 })); bx.position.y = .35; pot.add(bx); const rim = new TH.Mesh(new TH.BoxGeometry(1.3, .1, .9), MS(0xd8a838, { metalness: .5, roughness: .3 })); rim.position.y = .72; pot.add(rim); pot.position.set(0, 0, 2.1); g.add(pot);
+    const sign = new TH.Sprite(new TH.SpriteMaterial({ map: potTex(S.mec.tw.pot), transparent: true, depthWrite: false })); sign.scale.set(2.4, 2.4, 1); sign.position.set(0, 2.1, 2.1); g.add(sign); X.sign = sign;
+    const stack = new TH.Group(); stack.position.y = .62; g.add(stack); X.stack = stack; X.dars = [];
+    shadow(g); this.refresh(S);
+    st.upd.push((t) => { const h = X.dars.length, w = Math.min(.16, h * .018); stack.rotation.z = Math.sin(t * 1.7) * w * .35; stack.rotation.x = Math.sin(t * 1.3 + 1) * w * .3; }); },
+  // dibuja la torre con h darumas de colores (rojo, blanco, dorado…)
+  refresh(S) { const X = S.mecX, tw = S.mec.tw; if (!X.stack) return; X.dars.forEach(d => X.stack.remove(d)); X.dars = []; for (let k = 0; k < tw.h; k++) this.addDar(S, k, false); X.sign.material.map = potTex(tw.pot); },
+  addDar(S, k, anim = true) { const X = S.mecX, cols = [0xd7261e, 0xffffff, 0xf0c230, 0xd7261e, 0x2a2a2a, 0xff8ab0, 0xd7261e, 0x3a7ad8]; const d = G.FZ_DARUMA ? G.FZ_DARUMA(1.25 - k * .06, cols[k % cols.length]) : new (T().Group)(); d.position.set(Math.sin(k * 2.1) * .06, k * 1.18 * (1.25 - k * .03), 0); d.rotation.y = rnd(-.5, .5); X.stack.add(d); X.dars.push(d); shadow(d); return d; },
+  tour(S, P) { const X = S.mecX; return [
+    { t: `En Katsuō-ji, el templo de la victoria, la gente apila darumas. ¡Esta es la <b>torre de darumas</b>, y abajo está el <b>bote de fichas</b>!`, at: X.twP ? X.twP.clone().setY(X.twP.y + 2) : P(S.startAt), d: 10, h: 6, act: 'wave' },
+    { t: `Si caes en una casilla de <b>daruma</b>, puedes pagar ${DAR_PAY} fichas al bote y poner un daruma arriba. La torre se tambalea cada vez más… ¡y <b>quien la derrumbe se lleva todo el bote</b>!`, at: X.twP ? X.twP.clone().setY(X.twP.y + 1) : P(S.startAt), d: 8, h: 4 }]; },
+  async land(i, A, n) { const S = A.S, st = S.st, X = S.mecX, tw = S.mec.tw, p = S.pl[i]; if (!X.stack) { A.addF(i, 3); return; }
+    const risk = Math.min(.9, Math.max(0, (tw.h - 2) / 6.5));
+    let go; if (A.human(i)) go = (await A.ask(`<h3>Torre de darumas</h3><p>Hay <b>${tw.h}</b> ${tw.h === 1 ? 'daruma' : 'darumas'} y <b>${tw.pot} fichas</b> en el bote. ¿Pagas ${DAR_PAY} y pones uno arriba? Si se cae con el tuyo, ¡te llevas todo!</p>`, ['No, gracias', `Poner un daruma (${DAR_PAY})`], [false, p.f < DAR_PAY])) === 1;
+    else go = p.f >= DAR_PAY && (A.cpuLv(i) === 0 ? Math.random() < .6 : risk > .2 || tw.pot >= 8 || Math.random() < .5);
+    if (!go) { A.addF(i, 2); return; }
+    st.look(X.twP.clone().setY(X.twP.y + 1.5 + tw.h * .5), 9 + tw.h * .5, 4 + tw.h * .4); A.act(p.obj, 'jump', 1); await A.flowF(i, null, DAR_PAY, { dst: X.tw, cam: false }); tw.pot += DAR_PAY; X.sign.material.map = potTex(tw.pot);
+    // el daruma vuela desde el jugador hasta arriba de la torre
+    const d = this.addDar(S, tw.h), to = d.position.clone(), from = X.stack.worldToLocal(p.obj.position.clone().setY(p.obj.position.y + 2)); tw.h++;
+    await st.tween(700, (k) => { d.position.lerpVectors(from, to, k); d.position.y += Math.sin(k * Math.PI) * 3; d.rotation.x = (1 - k) * 6; }); bell(523, 0, .3, .08); noise(0, .08, .06, 400);
+    await st.tween(260, (k) => { d.scale.set(1 + Math.sin(k * Math.PI) * .2, 1 - Math.sin(k * Math.PI) * .2, 1 + Math.sin(k * Math.PI) * .2); });
+    // ¿se cae? suspenso: se tambalea
+    const fall = tw.h >= 3 && Math.random() < risk; await st.tween(1100, (k) => { X.stack.rotation.z = Math.sin(k * 18) * (fall ? .05 + k * .12 : .07 * (1 - k)); }); X.stack.rotation.z = 0;
+    if (!fall) { await A.banner(`<b>¡Aguantó!</b><small>La torre tiene ${tw.h} darumas · el bote tiene ${tw.pot} fichas</small>`, 1500); return; }
+    // ¡se derrumba! los darumas salen rodando y el bote va al jugador
+    noise(0, .6, .12, 300); tone(140, 0, .5, 'sawtooth', .07, 60); const base = X.twP.clone();
+    await Promise.all(X.dars.map((dd, k) => { const a = rnd(0, 6.28), r = rnd(2, 5), p0 = dd.position.clone(), p1 = V3(Math.cos(a) * r, 0, Math.sin(a) * r); return st.tween(900 + k * 60, (q) => { dd.position.lerpVectors(p0, p1, q); dd.position.y = lerp(p0.y, 0, q) + Math.sin(q * Math.PI) * 1.5; dd.rotation.z = q * 4; }); }));
+    st.burst(base.clone().setY(base.y + 2), ['#d7261e', '#ffd45a', '#fff'], 50, { spd: 6 }); await card(A, '大勝利', '¡Se derrumbó la torre!', `${p.name} se lleva el bote: ${tw.pot} fichas`, '#d7261e', 1700, 'premio');
+    const win = tw.pot; tw.pot = 4; tw.h = 0; await A.flowF(null, i, win, { src: X.tw }); A.act(p.obj, 'cheer', 2);
+    await A.sleep(400); X.dars.forEach(dd => st.tween(400, (q) => dd.scale.setScalar(1 - q * .99)).then(() => X.stack.remove(dd))); await A.sleep(450); X.dars = []; X.sign.material.map = potTex(tw.pot); }
+};
+
+// =====================================================================
+// 4 · KINKAKU-JI: CASILLAS DE PAN DE ORO
+// Al empezar cada ronda, el pabellón dorado suelta pan de oro y 3 casillas se vuelven doradas. Quien termina en una
+// gana 8 fichas y la casilla se apaga. Las doradas cambian de lugar cada ronda.
+// =====================================================================
+const GOLD = 8, NG = 3;
+MEC.defs.kinkakuji = {
+  setup(st, S) { const X = S.mecX; S.mec.gold = S.mec.gold || []; X.h = {}; this.refresh(S);
+    // pan de oro que cae siempre, poquito, sobre todo el tablero
+    const TH = T(), n = 260, pos = new Float32Array(n * 3); for (let k = 0; k < n; k++) { pos[k * 3] = rnd(-28, 28); pos[k * 3 + 1] = rnd(0, 18); pos[k * 3 + 2] = rnd(-22, 22); }
+    const gg = new TH.BufferGeometry(); gg.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); const pm = new TH.PointsMaterial({ map: st.glow, color: 0xffd23a, size: .35, transparent: true, opacity: .6, depthWrite: false, blending: TH.AdditiveBlending }); const pts = new TH.Points(gg, pm); pts.frustumCulled = false; st.s.add(pts);
+    st.upd.push((t, dt) => { const p = gg.attributes.position; for (let k = 0; k < n; k++) { let y = p.getY(k) - dt * (.6 + (k % 5) * .15); if (y < 0) y += 18; p.setY(k, y); p.setX(k, p.getX(k) + Math.sin(t + k) * dt * .3); } p.needsUpdate = true; pm.opacity = .45 + Math.sin(t * 2) * .15; }); },
+  refresh(S) { const X = S.mecX; Object.values(X.h).forEach(g => unhalo(S, g)); X.h = {}; S.mec.gold.forEach(at => { X.h[at] = this.goldTile(S, at); }); },
+  goldTile(S, at) { const g = halo(S, at, 0xffc21a, { beam: 4.5 }); const TH = T(), leaf = new TH.Mesh(new TH.CylinderGeometry(.92, .92, .04, 32), MS(0xffd23a, { metalness: .85, roughness: .18, emissive: 0x7a5200, emissiveIntensity: .6 })); leaf.position.y = .37; g.add(leaf); return g; },
+  tour(S, P) { const g = S.mec.gold[0]; return [
+    { t: `El <b>Pabellón de Oro</b> está cubierto de pan de oro de verdad… ¡y aquí se le cae! Cada ronda, <b>${NG} casillas se vuelven doradas</b>.`, at: S.templeObj ? S.templeObj.position.clone().setY(3) : P(S.shrineAt), d: 14, h: 8, act: 'wave' },
+    { t: `Si terminas tu turno en una <b>casilla dorada</b> ganas <b>${GOLD} fichas</b>. Al empezar cada ronda cambian de lugar: ¡búsquenlas con la luz dorada!`, at: g != null ? P(g) : P(S.startAt), d: 9, h: 6 }]; },
+  async round(A) { const S = A.S, st = S.st, X = S.mecX; Object.keys(X.h).forEach(k => unhalo(S, X.h[k])); X.h = {};
+    const pool = plain(S).filter(k => !S.pl.some(p => p.pos === k)).sort(() => Math.random() - .5); S.mec.gold = pool.slice(0, NG);
+    const tp = S.templeObj ? S.templeObj.position.clone() : tilePos(S, S.shrineAt); st.look(tp.clone().setY(tp.y + 3), 16, 9); await A.sleep(500);
+    st.burst(tp.clone().setY(tp.y + 6), ['#ffd23a', '#fff4b0', '#ffffff'], 60, { spd: 6, size: .5, life: 1200, g: 2 }); bell(1175, 0, .5, .06); bell(1568, .12, .6, .05);
+    for (const at of S.mec.gold) { const p = tilePos(S, at); st.look(p, 14, 12); await A.sleep(180); X.h[at] = this.goldTile(S, at); st.burst(p.clone().setY(p.y + 1), ['#ffd23a', '#fff'], 24, { spd: 3 }); bell(1568, 0, .4, .05); await A.sleep(350); }
+    await A.banner(`<b>¡Pan de oro!</b><small>${NG} casillas doradas: quien termine ahí gana ${GOLD} fichas</small>`, 1700, 'gold'); },
+  landAny: 1,
+  async land(i, A, n) { const S = A.S, at = S.pl[i].pos, X = S.mecX; if (!S.mec.gold.includes(at)) return; S.mec.gold = S.mec.gold.filter(k => k !== at); unhalo(S, X.h[at]); delete X.h[at];
+    const p = tilePos(S, at); S.st.burst(p.clone().setY(p.y + 1.2), ['#ffd23a', '#fff4b0', '#fff'], 50, { spd: 5 }); bell(1047, 0, .4, .07); bell(1568, .1, .6, .06);
+    await A.banner(`<b>¡Casilla dorada!</b><small>${S.pl[i].name} gana ${GOLD} fichas de pan de oro</small>`, 1500, 'gold'); A.addF(i, GOLD); A.act(S.pl[i].obj, 'cheer', 1.6); }
+};
+
+// =====================================================================
+// 5 · GINKAKU-JI: la marea (ya existía); aquí solo la explica Tanuki como LA mecánica del mapa
+// =====================================================================
+MEC.defs.ginkakuji = {
+  tour(S, P) { const k = S.nodes.findIndex(n => n.tide); return [
+    { t: `En este jardín <b>el agua sube y baja</b> cada ronda. Cuando baja, aparece el <b>puente de piedras</b> por el estanque.`, at: k >= 0 ? P(k) : P(S.startAt), d: 12, h: 8, act: 'wave' },
+    { t: `Con el agua baja, el puente es un <b>atajo enorme</b> hacia el templo. Con el agua alta… ¡está cerrado! Fíjense en la marea antes de elegir camino.`, at: k >= 0 ? P(k) : P(S.startAt), d: 9, h: 6 }]; }
+};
+// 6 · NARA: galletas para los venados (ya existía en fiesta-nara.js; su explicación ya es la mecánica)
+// =====================================================================
+// 7 · NAMBA YASAKA: EL RUGIDO DEL GRAN LEÓN
+// Cada 2 rondas el león de la cima ruge. Su viento empuja 2 casillas cuesta abajo a todos los que estén en la mitad
+// alta de la montaña… menos a quien esté dentro del túnel de torii (los torii te protegen).
+// =====================================================================
+MEC.defs.yasaka = {
+  setup(st, S) { const X = S.mecX; const ys = S.nodes.map(n => n.y || 0).sort((a, b) => a - b); X.half = ys[Math.floor(ys.length * .5)] || 1; },
+  tour(S, P) { const lp = S.templeObj ? S.templeObj.position.clone() : P(S.shrineAt); return [
+    { t: `¿Ven al <b>gran león</b> allá arriba? Cada <b>2 rondas</b> abre la boca y… ¡<b>RUGE</b>!`, at: lp.clone().setY(lp.y + 4), d: 16, h: 6, act: 'wave' },
+    { t: `Su rugido sopla tan fuerte que empuja <b>2 casillas cuesta abajo</b> a todos los que estén en la mitad alta de la montaña. Solo el <b>túnel de torii</b> te protege.`, at: lp.clone().setY(lp.y + 1), d: 22, h: 12 }]; },
+  async round(A) { const S = A.S, st = S.st, X = S.mecX; if (S.round < 2 || S.round % 2) { if (S.round % 2 && S.round + 1 <= S.rounds) await A.banner(`<b>El león respira hondo…</b><small>La próxima ronda ruge: ¡bajen o escóndanse en los torii!</small>`, 1500); return; }
+    const lion = S.templeObj, lp = lion ? lion.position.clone() : tilePos(S, S.shrineAt); st.look(lp.clone().setY(lp.y + 4), 15, 5); await A.sleep(600);
+    // la cabeza se infla, abre la boca (escala) y ruge con temblor de cámara
+    noise(0, 1.6, .16, 220); tone(90, 0, 1.4, 'sawtooth', .09, 45); tone(140, .05, 1.2, 'square', .04, 70);
+    const s0 = lion ? lion.scale.clone() : null; await st.tween(1500, (k) => { const q = Math.sin(Math.min(1, k * 1.4) * Math.PI); if (lion) lion.scale.set(s0.x * (1 + q * .08), s0.y * (1 + q * .12), s0.z * (1 + q * .08)); st.camP.x += Math.sin(k * 90) * .25 * q; st.camP.y += Math.cos(k * 77) * .2 * q; });
+    if (lion) lion.scale.copy(s0); st.burst(lp.clone().setY(lp.y + 3), ['#ffffff', '#e8f4ff', '#c8e6ff'], 70, { spd: 9, size: .9, life: 1200, g: 0 });
+    await card(A, '咆哮', '¡RUGIDO DEL LEÓN!', 'El viento empuja cuesta abajo a los de arriba', '#7f9488', 1500, 'viento');
+    const hit = S.pl.map((p, i) => i).filter(i => { const n = S.nodes[S.pl[i].pos]; return (n.y || 0) >= X.half && S.pl[i].pos !== S.shrineAt && !/torii/.test(n.zone || '') && !n.cost; });
+    if (!hit.length) { await A.banner(`<b>Nadie estaba arriba</b><small>¡Se salvaron todos!</small>`, 1300); return; }
+    for (const i of hit) { const p = S.pl[i]; A.focus(i, 6, 8); A.act(p.obj, 'fall', 1.6); for (let k = 0; k < 2 && p.hist.length; k++) { p.pos = p.hist.pop(); await A.hopTo(i, p.pos, k === 1); } A.placeAll(); }
+    await A.sleep(300); }
+};
+// el túnel de torii de Yasaka: las casillas con peaje (cost) son las de la entrada del túnel; las siguientes quedan protegidas
+// (se marca al abrir: zone 'torii' en la rama que empieza con peaje)
+const _ys = MEC.defs.yasaka.setup; MEC.defs.yasaka.setup = function (st, S) { _ys.call(this, st, S); S.nodes.forEach((n, k) => { if (!n.cost) return; let a = k, g = 0; while (a != null && g++ < 6 && S.nodes[a].k !== 'jct' && S.nodes[a].k !== 'shrine') { S.nodes[a].zone = 'torii'; a = S.nodes[a].nx[0]; } }); };
+
+// ---------- textos de la tarjeta del tablero: la regla de la mecánica va primero ----------
+const RULE = { sensoji: 'Mecánica: jinrikisha que te lleva corriendo 6 casillas', chureito: 'Mecánica: el Fuji despejado duplica las azules; con sombrero de nube, las rojas', katsuoji: 'Mecánica: torre de darumas con bote; quien la derrumba se lleva todo', kinkakuji: 'Mecánica: casillas de pan de oro que cambian cada ronda (+8)', ginkakuji: 'Mecánica: la marea abre y cierra el puente de piedras', yasaka: 'Mecánica: cada 2 rondas el león ruge y empuja cuesta abajo' };
+const putRules = () => (G.FZ_BOARDS || []).forEach(B => { const r = RULE[B.id]; if (r && B.rules && !B.rules.includes(r)) B.rules.unshift(r); });
+putRules(); document.addEventListener('DOMContentLoaded', putRules);
+G._fzMec = () => D(G._fz && G._fz());
+})();
