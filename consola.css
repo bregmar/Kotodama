@@ -1,0 +1,136 @@
+/* Menú principal estilo consola (consola.js): carrusel de juegos, botones redondos y portada de cada juego */
+body.kx-on.kx-hubon .top, body.kx-on .tabs{display:none!important}
+body.kx-on.kx-hubon #app{padding-bottom:0}
+body.kx-game{overflow:hidden}
+
+.kx-hub{position:relative;z-index:1;min-height:100svh;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 10px) 0 calc(env(safe-area-inset-bottom) + 14px);box-sizing:border-box;color:#2b2340;user-select:none;-webkit-user-select:none}
+.kx-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 18px}
+.kx-me{display:flex;align-items:center;gap:10px;border:0;background:rgba(255,255,255,.92);border-radius:999px;padding:5px 18px 5px 5px;font:inherit;color:#2b2340;cursor:pointer;box-shadow:0 4px 0 rgba(43,35,64,.18),0 8px 20px rgba(43,35,64,.15)}
+.kx-me b{font-size:18px;font-weight:800}
+.kx-av{width:46px;height:46px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:linear-gradient(#fff6d8,#ffd98a);border:3px solid #ffcf3a}
+.kx-av img,.kx-av svg{width:100%;height:100%;object-fit:cover}
+.kx-chips{display:flex;gap:8px}
+.kx-chip{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.92);border-radius:999px;padding:6px 14px 6px 8px;font-weight:800;font-size:18px;box-shadow:0 4px 0 rgba(43,35,64,.18)}
+.kx-chip svg{width:26px;height:26px}
+
+.kx-hello{display:flex;align-items:center;justify-content:center;gap:10px;margin:10px 0 0}
+.kx-masc{width:70px;height:70px;animation:kxBob 2.6s ease-in-out infinite}
+.kx-masc>*{width:100%;height:100%}
+.kx-bub{background:#fff;border-radius:22px;padding:10px 20px;font-size:clamp(18px,2.6vw,24px);font-weight:700;position:relative;box-shadow:0 4px 0 rgba(43,35,64,.16)}
+.kx-bub:before{content:"";position:absolute;left:-10px;top:50%;margin-top:-9px;border:9px solid transparent;border-right:12px solid #fff;border-left:0}
+.kx-bub b{color:#e8453c}
+
+/* fila de juegos (como cartuchos) */
+.kx-rowwrap{position:relative;flex:1;display:flex;align-items:center;min-height:0}
+.kx-row{display:flex;gap:clamp(14px,2.4vw,26px);overflow-x:auto;overflow-y:visible;scroll-snap-type:x mandatory;padding:26px calc(50vw - min(17vw,130px) - 10px) 18px;width:100%;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.kx-row::-webkit-scrollbar{display:none}
+.kx-cart{--w:min(34vw,260px);flex:0 0 var(--w);height:calc(var(--w) * 1.12);scroll-snap-align:center;position:relative;border:0;border-radius:30px;cursor:pointer;font:inherit;color:#fff;padding:0;overflow:hidden;
+  background:radial-gradient(120% 90% at 30% 15%,rgba(255,255,255,.35),transparent 55%),linear-gradient(160deg,var(--c0),var(--c1));
+  box-shadow:inset 0 -8px 0 rgba(0,0,0,.18),inset 0 3px 0 rgba(255,255,255,.35),0 10px 0 rgba(43,35,64,.22),0 18px 30px rgba(43,35,64,.25);
+  transform:scale(.88);opacity:.82;transition:transform .32s cubic-bezier(.3,1.5,.5,1),opacity .25s,box-shadow .25s;animation:kxIn .5s calc(var(--k,0) * .05s) cubic-bezier(.3,1.5,.5,1) both}
+.kx-cart:nth-child(1){--k:0}.kx-cart:nth-child(2){--k:1}.kx-cart:nth-child(3){--k:2}.kx-cart:nth-child(4){--k:3}.kx-cart:nth-child(5){--k:4}.kx-cart:nth-child(6){--k:5}.kx-cart:nth-child(7){--k:6}
+.kx-cart:before{content:"";position:absolute;inset:0;background-image:radial-gradient(circle,rgba(255,255,255,.16) 2.5px,transparent 3px);background-size:20px 20px;pointer-events:none}
+.kx-cart.on{transform:scale(1);opacity:1;box-shadow:inset 0 -8px 0 rgba(0,0,0,.18),inset 0 3px 0 rgba(255,255,255,.35),0 0 0 6px #fff,0 0 0 11px #ffcf3a,0 14px 0 rgba(43,35,64,.2),0 26px 40px rgba(43,35,64,.3);animation:kxIn .5s cubic-bezier(.3,1.5,.5,1) both,kxGlow 1.6s ease-in-out .5s infinite}
+.kx-cart.kx-go{animation:kxPress .28s cubic-bezier(.3,1.6,.5,1)}
+.kx-ic{position:absolute;left:50%;top:40%;width:62%;aspect-ratio:1;transform:translate(-50%,-50%);display:grid;place-items:center;filter:drop-shadow(0 8px 0 rgba(0,0,0,.18))}
+.kx-ic>svg,.kx-ic>img{width:100%;height:100%;object-fit:contain}
+.kx-cart.on .kx-ic{animation:kxHop 1.6s ease-in-out infinite}
+.kx-nm{position:absolute;left:0;right:0;bottom:0;padding:10px 12px 16px;display:flex;flex-direction:column;align-items:center;gap:2px;background:linear-gradient(transparent,rgba(0,0,0,.28))}
+.kx-nm b{font-size:clamp(18px,2.6vw,24px);font-weight:800;line-height:1.05;text-shadow:0 2px 0 rgba(0,0,0,.25);text-align:center}
+.kx-nm small{font-size:clamp(12px,1.6vw,15px);font-weight:700;opacity:.92}
+.kx-shine{position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.45) 48%,transparent 60%);transform:translateX(-120%)}
+.kx-cart.on .kx-shine{animation:kxShine 2.8s ease-in-out 1s infinite}
+.kx-pct{position:absolute;right:12px;top:12px;width:56px;height:56px;display:grid;place-items:center}
+.kx-pct svg{position:absolute;inset:0}
+.kx-pct b{font-size:15px;font-weight:800}
+.kx-arr{position:absolute;top:50%;z-index:3;width:56px;height:56px;margin-top:-28px;border-radius:50%;border:0;background:#fff;color:#2b2340;display:grid;place-items:center;cursor:pointer;box-shadow:0 5px 0 rgba(43,35,64,.25),0 8px 18px rgba(43,35,64,.2)}
+.kx-arr svg{width:30px;height:30px}
+.kx-arr.l{left:12px}.kx-arr.r{right:12px}
+.kx-arr:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(43,35,64,.25)}
+.kx-title-sel{text-align:center;min-height:44px;margin:4px 0 6px}
+.kx-title-sel b{display:inline-block;background:#2b2340;color:#fff;font-size:clamp(20px,3vw,28px);font-weight:800;padding:6px 26px;border-radius:999px;box-shadow:0 4px 0 #ffcf3a}
+.kx-title-sel.pop b{animation:kxPop .34s cubic-bezier(.3,1.6,.5,1)}
+
+/* que los estilos generales de botones (premium-ui) no cambien letras aquí */
+.kx-hub button :is(b,small,span),.kx-title button :is(b,small,span){font-style:normal;letter-spacing:normal;text-transform:none;font-family:inherit}
+.kx-rbs{margin-top:6px}
+/* botones redondos de abajo */
+.kx-rbs{display:flex;justify-content:center;gap:clamp(12px,3vw,30px);padding:4px 10px 0;flex-wrap:wrap}
+.kx-rb{border:0;background:none;padding:0;font:inherit;color:#2b2340;display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer}
+.kx-rbi{position:relative;width:clamp(58px,8vw,74px);height:clamp(58px,8vw,74px);border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:inset 0 -5px 0 rgba(43,35,64,.1),0 5px 0 rgba(43,35,64,.22),0 10px 18px rgba(43,35,64,.18);transition:transform .2s cubic-bezier(.3,1.6,.5,1)}
+.kx-rbi svg{width:66%;height:66%}
+.kx-rb small{font-size:clamp(13px,1.7vw,16px);font-weight:800;background:rgba(255,255,255,.85);padding:2px 10px;border-radius:999px}
+.kx-rb:active .kx-rbi,.kx-rb.kx-go .kx-rbi{transform:scale(.9) translateY(3px)}
+.kx-badge{position:absolute;top:-4px;right:-6px;min-width:24px;height:24px;padding:0 6px;border-radius:12px;background:#e8453c;color:#fff;font-style:normal;font-size:13px;font-weight:800;display:grid;place-items:center;border:2px solid #fff}
+
+/* iPhone vertical */
+@media (max-width:600px){
+  .kx-cart{--w:62vw}
+  .kx-row{padding-left:calc(19vw - 7px);padding-right:calc(19vw - 7px)}
+  .kx-arr{width:44px;height:44px;margin-top:-22px}.kx-arr.l{left:4px}.kx-arr.r{right:4px}
+  .kx-me b{font-size:16px}.kx-chip{font-size:16px}
+  .kx-masc{width:56px;height:56px}
+}
+/* iPad o iPhone horizontal y bajito */
+@media (max-height:560px) and (orientation:landscape){
+  .kx-hello{display:none}.kx-cart{--w:min(26vw,210px)}.kx-row{padding-top:16px;padding-bottom:12px}
+}
+
+/* botón Inicio flotante (fuera del Inicio) */
+.kx-fhome{position:fixed;z-index:40;left:calc(env(safe-area-inset-left) + 14px);bottom:calc(env(safe-area-inset-bottom) + 14px);width:68px;height:68px;border-radius:50%;border:4px solid #fff;background:linear-gradient(#ff7a6b,#e8453c);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;cursor:pointer;font:inherit;box-shadow:0 5px 0 #a8221a,0 10px 22px rgba(43,35,64,.3)}
+.kx-fhome svg{width:30px;height:30px}
+.kx-fhome small{font-size:11px;font-weight:800;line-height:1}
+.kx-fhome:active{transform:translateY(4px);box-shadow:0 1px 0 #a8221a}
+
+/* ---------- portada del juego ---------- */
+.kx-title{position:fixed;inset:0;z-index:110;overflow:hidden;color:#fff;display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none;
+  background:radial-gradient(circle at 50% 38%,color-mix(in srgb,var(--c0) 85%,#fff) 0%,var(--c0) 30%,var(--c1) 78%,color-mix(in srgb,var(--c1) 70%,#000) 100%);animation:kxFade .35s ease-out}
+.kx-rays{position:absolute;left:50%;top:38%;width:220vmax;height:220vmax;margin:-110vmax 0 0 -110vmax;background:repeating-conic-gradient(rgba(255,255,255,.1) 0 9deg,transparent 9deg 22.5deg);animation:kxSpin 60s linear infinite;pointer-events:none}
+.kx-pat{position:absolute;width:64px;height:64px;opacity:.12;transform:rotate(calc(var(--i) * 27deg));animation:kxFloat 7s calc(var(--i) * -.6s) ease-in-out infinite;pointer-events:none;filter:grayscale(1) brightness(3)}
+.kx-pat svg{width:100%;height:100%}
+.kx-tmain{position:relative;display:flex;flex-direction:column;align-items:center;width:min(560px,92vw);padding:calc(env(safe-area-inset-top) + 20px) 0 calc(env(safe-area-inset-bottom) + 20px);max-height:100%;overflow-y:auto;box-sizing:border-box}
+.kx-tico{width:clamp(120px,22vmin,190px);aspect-ratio:1;filter:drop-shadow(0 10px 0 rgba(0,0,0,.2)) drop-shadow(0 0 30px rgba(255,255,255,.45));animation:kxDrop .7s cubic-bezier(.3,1.5,.5,1) both,kxHop 2.4s ease-in-out .8s infinite}
+.kx-tico svg{width:100%;height:100%}
+.kx-tname{margin:8px 0 22px;font-size:clamp(38px,8vw,66px);font-weight:800;line-height:1;text-align:center;letter-spacing:.5px;
+  color:#fff;-webkit-text-stroke:2px rgba(43,35,64,.85);paint-order:stroke fill;text-shadow:0 5px 0 rgba(43,35,64,.85),0 10px 24px rgba(0,0,0,.35);animation:kxPop .6s .15s cubic-bezier(.3,1.6,.5,1) both}
+.kx-tbtns{display:flex;flex-direction:column;gap:16px;width:100%}
+.kx-big{display:flex;align-items:center;gap:16px;width:100%;min-height:86px;border:0;border-radius:26px;padding:10px 24px 10px 12px;font:inherit;color:#fff;text-align:left;cursor:pointer;position:relative;
+  background:linear-gradient(#ff8a5c,#e8453c);box-shadow:inset 0 3px 0 rgba(255,255,255,.4),inset 0 -6px 0 rgba(0,0,0,.15),0 0 0 4px #fff,0 8px 0 4px rgba(43,35,64,.45),0 16px 30px rgba(0,0,0,.3);
+  animation:kxUp .5s calc(.3s + var(--k) * .08s) cubic-bezier(.3,1.5,.5,1) both;transition:transform .15s}
+.kx-big.blue{background:linear-gradient(#5aa8ff,#2f6fe0)}
+.kx-big.green{background:linear-gradient(#4fdc8c,#1f9a57)}
+.kx-big:active,.kx-big.kx-go{transform:translateY(6px);box-shadow:inset 0 3px 0 rgba(255,255,255,.4),0 0 0 4px #fff,0 2px 0 4px rgba(43,35,64,.45)}
+.kx-big.hot{box-shadow:inset 0 3px 0 rgba(255,255,255,.4),inset 0 -6px 0 rgba(0,0,0,.15),0 0 0 4px #fff,0 0 0 9px #ffcf3a,0 8px 0 9px rgba(43,35,64,.45),0 16px 30px rgba(0,0,0,.3)}
+.kx-bi{flex:0 0 62px;height:62px;border-radius:50%;background:rgba(255,255,255,.22);display:grid;place-items:center;box-shadow:inset 0 0 0 3px rgba(255,255,255,.5)}
+.kx-bi svg{width:36px;height:36px}
+.kx-bt{display:flex;flex-direction:column;gap:2px}
+.kx-bt b{font-size:clamp(22px,3.4vw,28px);font-weight:800;line-height:1.05;text-shadow:0 2px 0 rgba(0,0,0,.22)}
+.kx-bt small{font-size:15px;font-weight:700;opacity:.9}
+.kx-more{margin-top:22px;display:flex;align-items:center;gap:8px;border:0;background:rgba(0,0,0,.25);color:#fff;font:inherit;font-weight:800;font-size:16px;padding:10px 22px;border-radius:999px;cursor:pointer;box-shadow:inset 0 0 0 2px rgba(255,255,255,.35)}
+.kx-more svg{width:22px;height:22px}
+.kx-more.hot{box-shadow:inset 0 0 0 2px rgba(255,255,255,.35),0 0 0 4px #ffcf3a}
+.kx-home{position:absolute;z-index:2;left:calc(env(safe-area-inset-left) + 16px);top:calc(env(safe-area-inset-top) + 16px);width:70px;height:70px;border-radius:50%;border:4px solid #fff;background:rgba(43,35,64,.55);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;font:inherit;box-shadow:0 5px 0 rgba(0,0,0,.3)}
+.kx-home svg{width:30px;height:30px}.kx-home small{font-size:11px;font-weight:800}
+.kx-home:active{transform:translateY(4px);box-shadow:0 1px 0 rgba(0,0,0,.3)}
+/* menús del juego encima de su portada: ya no se ve el menú principal detrás */
+body.kx-game .ar-ov:not(.dark):not(.bt){background:rgba(20,12,40,.45);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+body.kx-game .ar-ov.dark{background:radial-gradient(circle at 50% 40%,rgba(59,42,107,.7),rgba(18,11,37,.85) 70%);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+@media (max-height:620px){.kx-tico{width:96px}.kx-tname{margin:4px 0 12px;font-size:36px}.kx-big{min-height:66px}.kx-tbtns{gap:12px}.kx-home{width:56px;height:56px}}
+@media (max-height:520px) and (orientation:landscape){.kx-tmain{width:min(760px,92vw)}.kx-tbtns{flex-direction:row;flex-wrap:wrap}.kx-big{flex:1 1 200px}}
+
+@keyframes kxIn{from{transform:translateY(40px) scale(.7);opacity:0}}
+@keyframes kxGlow{50%{box-shadow:inset 0 -8px 0 rgba(0,0,0,.18),inset 0 3px 0 rgba(255,255,255,.35),0 0 0 6px #fff,0 0 0 13px #ffe07a,0 14px 0 rgba(43,35,64,.2),0 26px 50px rgba(255,207,58,.45)}}
+@keyframes kxPress{40%{transform:scale(.9)}100%{transform:scale(1.04)}}
+@keyframes kxHop{0%,100%{transform:translate(-50%,-50%)}50%{transform:translate(-50%,-56%)}}
+.kx-tico{--h:0}.kx-tico{animation-name:kxDrop,kxHop2}
+@keyframes kxHop2{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+@keyframes kxShine{0%{transform:translateX(-120%)}40%,100%{transform:translateX(120%)}}
+@keyframes kxPop{from{transform:scale(.4);opacity:0}}
+@keyframes kxBob{50%{transform:translateY(-6px) rotate(-3deg)}}
+@keyframes kxFade{from{opacity:0}}
+@keyframes kxSpin{to{transform:rotate(360deg)}}
+@keyframes kxFloat{50%{translate:0 -18px}}
+@keyframes kxDrop{from{transform:translateY(-60vh) scale(.6)}}
+@keyframes kxUp{from{transform:translateY(60px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.kx-hub *,.kx-title *{animation:none!important}}
+@media (max-width:600px){.kx-rbs{gap:6px;flex-wrap:nowrap}.kx-rb{width:68px}.kx-rbi{width:54px;height:54px}.kx-rb small{font-size:11.5px;padding:2px 6px}}
