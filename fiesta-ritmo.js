@@ -20,8 +20,12 @@ const R = G.FZ_RITMO = {
   tourSeen(S) { if (off()) return false; const ids = humIds(S), db = tourDB(), seen = db[S.bi] || []; return ids.length > 0 && ids.every(id => seen.includes(id)); },
   tourMark(S) { const db = tourDB(); db[S.bi] = [...new Set((db[S.bi] || []).concat(humIds(S)))]; try { localStorage.kFzTour = JSON.stringify(db); } catch (e) { } },
   // nivel de ayuda de un jugador: 0 nada, 1 (8-9 años), 2 (7 o menos)
-  ayuda(p) { if (!p || p.kind !== 'human' || !p.pid || localStorage.kFzAyuda === '0') return 0; const P = K.state && K.state.profiles && K.state.profiles[p.pid]; if (!P) return 0;
+  // Mario 2026-12-19: la ayuda es opcional (apagada hasta que se prende por niño en la presentación del minijuego; se recuerda en kFzAyudaOn)
+  can(p) { if (!p || p.kind !== 'human' || !p.pid || localStorage.kFzAyuda === '0') return 0; const P = K.state && K.state.profiles && K.state.profiles[p.pid]; if (!P) return 0;
     let a = 0; try { a = K.age ? +K.age(P) || 0 : 0; } catch (e) { } if (!a) return 0; return a <= 7 ? 2 : a <= 9 ? 1 : 0; },
+  on: (pid) => { try { return !!JSON.parse(localStorage.kFzAyudaOn || '{}')[pid]; } catch (e) { return false; } },
+  toggle(pid) { let d = {}; try { d = JSON.parse(localStorage.kFzAyudaOn || '{}'); } catch (e) { } d[pid] = d[pid] ? 0 : 1; localStorage.kFzAyudaOn = JSON.stringify(d); return !!d[pid]; },
+  ayuda(p) { const l = R.can(p); return l && R.on(p.pid) ? l : 0; },
   pl: null, // jugadores del minijuego que corre ahora
   // cuenta corta para la 2.ª y 3.ª ronda de un mismo minijuego (el 3-2-1 completo va solo la primera vez)
   go: async () => { const C = G.FZK; C.sfx.beep && C.sfx.beep(); await C.banner('<b class="big">¡Listos!</b>', 550, 'cd'); C.sfx.go && C.sfx.go(); C.banner('<b class="big">¡YA!</b>', 600, 'cd'); },
