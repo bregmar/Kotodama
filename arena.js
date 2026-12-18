@@ -230,7 +230,6 @@ K.renderArena = (P, ui) => {
     <h3 class="ar-h">Viaje de batallas</h3>
     <div class="ar-regs">${regs}</div>
     <div class="ar-essbar">${ic('brillo', 'ar-mi')}<b>${P.ess || 0}</b> Esencia <small>Se gana con cada lección y repaso bien hecho (sin límite). Úsala en la ficha de la criatura que quieras hacer más fuerte.</small></div>
-    <button class="ar-big pz-entry" data-games style="background:linear-gradient(110deg,#6b3fd1,#e8453c 55%,#ffc83d)">${ic('dado', 'ar-bigi')}<b>Juegos de mesa y Fiesta</b><small>Fiesta Kotodama, parchís, dominó, ajedrez y dados mentirosos: contra la compu, en un aparato o cada quien en el suyo</small></button>
     <h3 class="ar-h">Más batallas</h3>
     ${Object.keys(a.coll).length >= 5 ? `<button class="ar-big ar-tower" data-tower style="background-image:linear-gradient(90deg,#1b0f3add,#1b0f3a55),url(${A.bgUrl(7)})">${ic('torre', 'ar-bigi')}<b>Torre del Desafío · Piso ${(a.tower || {}).floor || 1}</b><small>Contra la computadora: cada piso es más difícil. Récord: piso ${(a.tower || {}).best || 0}. Premio en Esencia ✨</small></button>` : `<div class="ar-big lock">${ic('candado', 'ar-bigi')}<b>Torre del Desafío</b><small>Se abre cuando tengas 5 criaturas (tienes ${Object.keys(a.coll).length})</small></div>`}
     <button class="ar-big" data-horde style="background-image:linear-gradient(90deg,#0d2f4add,#0d2f4a55),url(${A.bgUrl(5)})">${ic('ola', 'ar-bigi')}<b>Hordas</b><small>Cada oleada trae más enemigos y más fuertes. ¿Cuántas aguantas? Récord: ${(a.horde || {}).best || 0} oleadas</small></button>
@@ -251,7 +250,6 @@ K.renderArena = (P, ui) => {
   const tw = $('[data-tower]'); if (tw) tw.onclick = () => startBattle(P, towerSetup(P));
   $('[data-solo]').onclick = () => { sfx.tap(); soloPick(P, others); };
   $('[data-live]').onclick = () => { sfx.tap(); livePick(P); };
-  $('[data-games]').onclick = () => { sfx.tap(); K.games.menu(P); };
   $('[data-duels]').onclick = () => { if (!others.length) { K.toast('Todavía nadie más tiene equipo'); return; } duelPick(P, others); };
 };
 // ---------- villano de la semana ----------
