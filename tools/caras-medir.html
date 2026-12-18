@@ -1,0 +1,120 @@
+<!doctype html><html><head><meta charset="utf-8"><title>medir caras</title></head><body style="margin:0;background:#666">
+<!-- Herramienta (no es parte de la app): mide ojos y boca de cada modelo 3D para las expresiones (caras.js).
+     Uso: servir la raíz del repo y abrir tools/caras-medir.html?set=fiesta|arena[&k=a,b]. Deja window.OUT (JSON) y dibuja una hoja de revisión. -->
+<canvas id="sheet" width="1600" height="1600"></canvas>
+<script src="../vendor/three.js"></script>
+<script>
+const TH = THREE, Q = new URLSearchParams(location.search), SET = Q.get('set') || 'fiesta';
+const FZ = 'zumian,samurai,inoshishi,geisha,monje,tanuki,kitsune,neko,tengu,kappa,kodama,komaa,komaun,raijin,ryu,fenix,grulla'.split(',');
+const N = 384;
+// caja del parche en radios: ojo de -ex a ex a lo ancho, de -et (cejas) a eb hacia abajo; boca en radios de boca
+window.BOX = { ex: 1.75, et: 3.1, eb: 1.6, mx: 1.9, mt: 1.5, mb: 1.7 };
+// correcciones a mano (px del render N=384)
+window.OV = {
+  zumian: { mouth: [188, 268, 26, 22], smiley: 1 },
+  samurai: { eyes: [[148, 268, 20, 22], [238, 268, 20, 22]], mouth: [194, 306, 13, 6] },
+  inoshishi: { mouth: 0 },
+  geisha: { mouth: [192, 322, 13, 7] },
+  monje: { eyes: [[160, 188, 26, 14], [234, 188, 26, 14]], closed: 1, mouth: [200, 252, 22, 9] },
+  kitsune: { mouth: [190, 292, 16, 7] },
+  neko: { eyes: [[144, 228, 22, 22], [252, 228, 22, 22]], mouth: [198, 270, 30, 12] },
+  komaun: { mouth: [192, 304, 30, 10] },
+  ryu: { mouth: [188, 305, 40, 12] },
+  tengu: { eyes: [[118, 237, 30, 36], [236, 232, 30, 36]], skin: '#3a3f4a', line: '#e8e8f0', mouth: 0 },
+  fenix: { eyes: [[123, 254, 26, 27], [218, 254, 23, 27]], mouth: 0 },
+  komaa: { smiley: 1 }, raijin: { smiley: 1 },
+  tanuki: { skip: 1 }, grulla: { mouth: 0 }, kappa: { mouth: 0 } }; // resolución del render de la cara
+const R = new TH.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, alpha: true }); R.setSize(N, N); R.outputColorSpace = TH.SRGBColorSpace;
+const parse = (b) => new Promise(r => { const L = new TH.GLTFLoader(); if (TH.MeshoptDecoder) L.setMeshoptDecoder(TH.MeshoptDecoder); L.parse(b, '', r, () => r(null)); });
+const lum = (r, g, b) => (.299 * r + .587 * g + .114 * b) / 255;
+// componentes conexos de una máscara
+const comps = (mask, W, H) => { const lab = new Int32Array(W * H).fill(-1), out = []; const st = [];
+  for (let i = 0; i < W * H; i++) { if (!mask[i] || lab[i] >= 0) continue; const c = { n: 0, x0: 1e9, x1: -1, y0: 1e9, y1: -1, sx: 0, sy: 0 }; st.push(i); lab[i] = out.length;
+    while (st.length) { const j = st.pop(), x = j % W, y = (j / W) | 0; c.n++; c.sx += x; c.sy += y; c.x0 = Math.min(c.x0, x); c.x1 = Math.max(c.x1, x); c.y0 = Math.min(c.y0, y); c.y1 = Math.max(c.y1, y);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; const q = yy * W + xx; if (mask[q] && lab[q] < 0) { lab[q] = out.length; st.push(q); } } }
+    c.cx = c.sx / c.n; c.cy = c.sy / c.n; c.w = c.x1 - c.x0 + 1; c.h = c.y1 - c.y0 + 1; out.push(c); } return { out, lab }; };
+async function measure(k) {
+  const url = SET === 'fiesta' ? `../img/fiesta/pj3d/${k}.glb` : `../img/arena3d/${k}.glb`; const rr = await fetch(url); if (!rr.ok) return null;
+  const gl = await parse(await rr.arrayBuffer()); if (!gl) return null; const m = gl.scene, sc = new TH.Scene(); sc.add(m); m.updateMatrixWorld(true);
+  m.traverse(o => { if (o.isMesh) { const om = o.material; o.material = new TH.MeshBasicMaterial({ map: om.map || null, color: om.color ? om.color.clone() : new TH.Color(1, 1, 1), side: TH.DoubleSide }); } });
+  const bx = new TH.Box3().setFromObject(m), sz = bx.getSize(new TH.Vector3()), ct = bx.getCenter(new TH.Vector3());
+  let yaw = 0; if (SET === 'arena') yaw = ((window.YAW || {})[k] || 0) * Math.PI / 180;
+  const front = SET === 'fiesta' ? (['zumian', 'monje', 'geisha'].includes(k) ? new TH.Vector3(0, 0, 1) : new TH.Vector3(1, 0, 0)) : new TH.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+  let hb = null; m.traverse(o => { if (!hb && o.isBone && /^head$/i.test(o.name)) hb = o; });
+  // zona de la cabeza
+  let y0 = bx.min.y + sz.y * (SET === 'arena' ? .45 : .3), y1 = bx.max.y; if (hb) { const hp = hb.getWorldPosition(new TH.Vector3()); y0 = hp.y - sz.y * .04; }
+  const half = SET === 'arena' ? Math.max((y1 - y0) / 2, Math.min(Math.max(sz.x, sz.z) * .5, (y1 - y0) * .7)) * 1.02 : Math.max((y1 - y0) / 2, Math.max(sz.x, sz.z) * .5) * 1.02, cy = (y0 + y1) / 2;
+  const up = new TH.Vector3(0, 1, 0), right = new TH.Vector3().crossVectors(up, front).negate(); // derecha de la pantalla
+  const FOV = 2, D = half / Math.tan(FOV / 2 * Math.PI / 180), cam = new TH.PerspectiveCamera(FOV, 1, D * .5, D * 2); const C0 = new TH.Vector3(ct.x, cy, ct.z);
+  cam.position.copy(C0).addScaledVector(front, D); cam.lookAt(C0); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+  R.setClearColor(0, 0); R.render(sc, cam); var gc = R.getContext(), px = new Uint8Array(N * N * 4); gc.readPixels(0, 0, N, N, gc.RGBA, gc.UNSIGNED_BYTE, px); const IMG = R.domElement.toDataURL();
+  const P = (x, y) => { const i = ((N - 1 - y) * N + x) * 4; return [px[i], px[i + 1], px[i + 2], px[i + 3]]; };
+  // silueta y su centro por fila
+  let sx0 = N, sx1 = 0, sy0 = N, sy1 = 0, area = 0; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (P(x, y)[3] > 128) { area++; sx0 = Math.min(sx0, x); sx1 = Math.max(sx1, x); sy0 = Math.min(sy0, y); sy1 = Math.max(sy1, y); }
+  const dark = new Uint8Array(N * N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const p = P(x, y); dark[y * N + x] = p[3] > 128 && lum(p[0], p[1], p[2]) < .24 ? 1 : 0; }
+  if (SET === 'arena') { // ojos cafés o de color: más oscuros que lo que los rodea (umbral local)
+    const Lm = new Float32Array(N * N), A = new Uint8Array(N * N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const p = P(x, y); A[y * N + x] = p[3] > 128 ? 1 : 0; Lm[y * N + x] = lum(p[0], p[1], p[2]); }
+    const I = new Float64Array((N + 1) * (N + 1)), IC = new Float64Array((N + 1) * (N + 1)); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const q = (y + 1) * (N + 1) + x + 1; I[q] = I[q - 1] + I[q - N - 1] - I[q - N - 2] + (A[y * N + x] ? Lm[y * N + x] : 0); IC[q] = IC[q - 1] + IC[q - N - 1] - IC[q - N - 2] + A[y * N + x]; }
+    const R = Math.round(N / 14), box = (T, x0, y0, x1, y1) => T[y1 * (N + 1) + x1] - T[y0 * (N + 1) + x1] - T[y1 * (N + 1) + x0] + T[y0 * (N + 1) + x0];
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { if (!A[y * N + x]) continue; const x0 = Math.max(0, x - R), x1 = Math.min(N, x + R + 1), y0 = Math.max(0, y - R), y1 = Math.min(N, y + R + 1); const c = box(IC, x0, y0, x1, y1); if (!c) continue; const m = box(I, x0, y0, x1, y1) / c; dark[y * N + x] = Lm[y * N + x] < Math.min(.42, m * .52) ? 1 : 0; } }
+  const { out } = comps(dark, N, N); const midX = (sx0 + sx1) / 2;
+  const shine = (c) => { let n = 0; const ex = Math.max(2, c.w * .15); for (let y = Math.max(0, c.y0 - ex | 0); y <= Math.min(N - 1, c.y1 + ex); y++) for (let x = Math.max(0, c.x0 - ex | 0); x <= Math.min(N - 1, c.x1 + ex); x++) { const q = P(x, y); if (q[3] > 128 && lum(q[0], q[1], q[2]) > .62) { const dx = (x - c.cx) / (c.w / 2 + ex), dy = (y - c.cy) / (c.h / 2 + ex); if (dx * dx + dy * dy < 1) n++; } } return n; };
+  const AR = SET === 'arena';
+  const cand = out.filter(c => c.n > area * (AR ? .0015 : .0012) && c.n < area * (AR ? .035 : .06) && c.n / (c.w * c.h) > (AR ? .26 : .42) && Math.max(c.w / c.h, c.h / c.w) < (AR ? 2.1 : 2.4) && c.y0 > sy0 + 2 && (!AR || shine(c) >= 2));
+  let best = null; for (let a = 0; a < cand.length; a++) for (let b = a + 1; b < cand.length; b++) { const A = cand[a], B = cand[b]; const L = A.cx < B.cx ? A : B, Rr = A.cx < B.cx ? B : A;
+    if (!AR && !(L.cx < midX && Rr.cx > midX)) continue; if (AR && (L.cx < sx0 + (sx1 - sx0) * .08 || Rr.cx > sx1 - (sx1 - sx0) * .08)) continue; if (AR && (A.cy + B.cy) / 2 > sy0 + (sy1 - sy0) * .75) continue; const hh = (A.h + B.h) / 2; if (Math.abs(A.cy - B.cy) > hh * .6) continue; if (Math.max(A.n, B.n) / Math.min(A.n, B.n) > 2.2) continue;
+    const sym = Math.abs((midX - L.cx) - (Rr.cx - midX)) / (Rr.cx - L.cx); if (sym > (AR ? .6 : .35)) continue; const gap = (Rr.x0 - L.x1) / hh; if (gap < .2 || gap > 6) continue;
+    const s = (A.n + B.n) * (1 - sym) - (A.cy + B.cy) * .02; if (!best || s > best.s) best = { s, L, R: Rr }; }
+  const res = { k, sz: sz.toArray(), half, front: front.toArray() };
+  // sin Raycaster en nuestra build de three: un pase que pinta la profundidad (2 bytes) y otro la normal
+  const CR = new TH.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), CU = new TH.Vector3().setFromMatrixColumn(cam.matrixWorld, 1), DV = C0.clone().addScaledVector(front, Math.max(sz.x, sz.y, sz.z));
+  const U = { uM: { value: 0 }, uF: { value: front.clone() }, uO: { value: DV.clone() }, uS: { value: Math.max(sz.x, sz.y, sz.z) * 2 } };
+  const pm = new TH.MeshBasicMaterial({ side: TH.DoubleSide }); pm.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, U);
+    sh.vertexShader = 'varying vec3 vWP;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = 'varying vec3 vWP; uniform float uM; uniform vec3 uF; uniform vec3 uO; uniform float uS;\n' + sh.fragmentShader.replace(/#include <opaque_fragment>|gl_FragColor = vec4\( outgoingLight, diffuseColor.a \);/, `if (uM < .5) { float t = clamp(dot(uO - vWP, uF) / uS, 0., 1.) * 255.; gl_FragColor = vec4(floor(t) / 255., fract(t), 0., 1.); } else { vec3 n = normalize(cross(dFdx(vWP), dFdy(vWP))); if (dot(n, uF) < 0.) n = -n; gl_FragColor = vec4(n * .5 + .5, 1.); }`); };
+  const keepM = new Map(); m.traverse(o => { if (o.isMesh) { keepM.set(o, o.material); o.material = pm; } });
+  const pass = (mode) => { U.uM.value = mode; R.outputColorSpace = 'srgb-linear'; R.setClearColor(0, 0); R.render(sc, cam); const a = new Uint8Array(N * N * 4); gc.readPixels(0, 0, N, N, gc.RGBA, gc.UNSIGNED_BYTE, a); return a; };
+  const DP = pass(0), NP = pass(1); R.outputColorSpace = TH.SRGBColorSpace; keepM.forEach((v, o) => { o.material = v; });
+  const hit = (x, y) => { x = Math.max(0, Math.min(N - 1, Math.round(x))); y = Math.max(0, Math.min(N - 1, Math.round(y))); const i = ((N - 1 - y) * N + x) * 4; if (!DP[i + 3]) return null;
+    const d = (DP[i] + DP[i + 1] / 255) / 255 * U.uS.value, sx = ((x + .5) / N * 2 - 1) * half, sy = -((y + .5) / N * 2 - 1) * half;
+    const p = DV.clone().addScaledVector(CR, sx).addScaledVector(CU, sy).addScaledVector(front, -d); const n = new TH.Vector3(NP[i] / 127.5 - 1, NP[i + 1] / 127.5 - 1, NP[i + 2] / 127.5 - 1).normalize(); return { p, n }; };
+  res.basis = { o: DV.toArray().map(v => +v.toFixed(4)), r: CR.toArray().map(v => +v.toFixed(4)), u: CU.toArray().map(v => +v.toFixed(4)), f: front.toArray(), half: +half.toFixed(4), N };
+  window.HIT = hit;
+  const ring = (cx, cy, rx, ry) => { const cs = []; for (let a = 0; a < 24; a++) { const t = a / 24 * 6.283; const x = Math.round(cx + Math.cos(t) * rx * 1.5), y = Math.round(cy + Math.sin(t) * ry * 1.5); if (x < 0 || y < 0 || x >= N || y >= N) continue; const p = P(x, y); if (p[3] > 128 && lum(p[0], p[1], p[2]) > .3) cs.push(p); }
+    if (!cs.length) return null; cs.sort((a, b) => lum(...a) - lum(...b)); const p = cs[Math.min(cs.length - 1, (cs.length * .62) | 0)]; return '#' + [p[0], p[1], p[2]].map(v => v.toString(16).padStart(2, '0')).join(''); };
+  // ojos: detectados o corregidos a mano (px del render N×N: cx, cy, rx, ry)
+  const ov = (window.OV || {})[k] || {}; let E = null;
+  if (ov.eyes) E = ov.eyes; else if (best) E = [best.L, best.R].map(c => [(c.x0 + c.x1 + 1) / 2, (c.y0 + c.y1 + 1) / 2, c.w / 2, c.h / 2]);
+  if (!E || ov.skip) { res.none = 1; return { res, img: IMG }; }
+  const ED = Math.abs(E[1][0] - E[0][0]), EY = (E[0][1] + E[1][1]) / 2, MX = (E[0][0] + E[1][0]) / 2;
+  // boca: lo oscuro o rojo debajo de los ojos, cerca del centro
+  let M = ov.mouth === 0 ? null : ov.mouth || null; if (!M && ov.mouth !== 0) { const mk = new Uint8Array(N * N), ya = Math.round(EY + Math.max(E[0][3], E[1][3]) * 1.25), yb = Math.min(N - 1, Math.round(EY + ED * 1.05)), xa = Math.round(MX - ED * .42), xb = Math.round(MX + ED * .42);
+    for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) { if (x < 0 || x >= N) continue; const q = P(x, y); if (q[3] < 128) continue; const L = lum(q[0], q[1], q[2]); if (L < .3 || (q[0] > 120 && q[0] > q[1] * 1.6 && q[0] > q[2] * 1.3 && L < .55)) mk[y * N + x] = 1; }
+    const cs = comps(mk, N, N).out.filter(c => c.n > ED * ED * .004).sort((p, q) => q.n - p.n); if (cs.length) { let u = cs.filter(c => c.n > cs[0].n * .15 && Math.abs(c.cx - MX) < ED * .45); const x0 = Math.min(...u.map(c => c.x0)), x1 = Math.max(...u.map(c => c.x1)), y0 = Math.min(...u.map(c => c.y0)), y1 = Math.max(...u.map(c => c.y1)); M = [(x0 + x1 + 1) / 2, (y0 + y1 + 1) / 2, (x1 - x0 + 1) / 2, (y1 - y0 + 1) / 2]; } }
+  // parche que se pega a la superficie: rejilla G×G de puntos (x a lo ancho, y hacia abajo en pantalla) en espacio del modelo
+  const G = SET === 'fiesta' ? 8 : 5;
+  const grid = (cx, cy, x0, x1, y0, y1, dil = 1) => { const pts = [], bad = []; for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) { const x = cx + x0 + (x1 - x0) * i / G, y = cy + y0 + (y1 - y0) * j / G; const h = hit(x, y); pts.push(h ? h.p : null); }
+    const c = hit(cx, cy); const cp = c ? c.p : DV.clone();
+    // los puntos que caen fuera de la silueta: misma profundidad que el centro
+    for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) { const q = j * (G + 1) + i; if (pts[q]) continue; const x = cx + x0 + (x1 - x0) * i / G, y = cy + y0 + (y1 - y0) * j / G; const sx = ((x + .5) / N * 2 - 1) * half, sy = -((y + .5) / N * 2 - 1) * half; const d0 = cp.clone().sub(DV).dot(front); pts[q] = DV.clone().addScaledVector(CR, sx).addScaledVector(CU, sy).addScaledVector(front, d0); }
+    // que no se hunda en huecos (boca abierta, pliegues): cada punto sube al más adelantado de sus vecinos
+    { const fr = pts.map(p => p.dot(front)), W = G + 1, rad = dil; for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) { let mx = -1e9; for (let b = -rad; b <= rad; b++) for (let a = -rad; a <= rad; a++) { const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii > G || jj > G) continue; mx = Math.max(mx, fr[jj * W + ii]); } const q = j * W + i; pts[q] = pts[q].clone().addScaledVector(front, mx - fr[q]); } }
+    return { c: cp.toArray().map(v => +v.toFixed(4)), n: c ? c.n.toArray().map(v => +v.toFixed(3)) : front.toArray(), g: pts.map(p => p.toArray().map(v => +v.toFixed(4))) }; };
+  const ppu = N / (2 * half); const B = window.BOX;
+  res.eyes = E.map(([cx, cy, rx, ry], i) => { const o = grid(cx, cy, -rx * B.ex, rx * B.ex, -ry * B.et, ry * B.eb); o.r = [+(rx / ppu).toFixed(4), +(ry / ppu).toFixed(4)]; o.px = [cx, cy, rx, ry].map(v => Math.round(v)); o.skin = ov.skin || ring(cx, cy, rx * 1.1, ry * 1.1); return o; });
+  if (M) { const r = Math.max(M[2], M[3] * 1.2, ED * .14); const o = grid(M[0], M[1], -r * B.mx, r * B.mx, -r * B.mt, r * B.mb, 2); o.r = +(r / ppu).toFixed(4); o.w = [+(M[2] / r).toFixed(3), +(M[3] / r).toFixed(3)]; o.px = M.map(v => Math.round(v)); o.skin = ov.mskin || ring(M[0], M[1], M[2] * 1.15, M[3] * 1.3); res.mouth = o; }
+  res.line = ov.line || null; res.h = +sz.y.toFixed(4); if (ov.closed) res.closed = 1; if (ov.smiley) res.smiley = 1;
+  window.LAST = { px, cam };
+  return { res, img: IMG };
+}
+(async () => { window.OUT = {}; const sh = document.getElementById('sheet').getContext('2d'); let keys;
+  if (SET === 'fiesta') keys = FZ; else { keys = await (await fetch('../img/arena3d/lista.json')).json(); const fj = await (await fetch('../figura3d.js')).text(); const mm = /K\.YAW = (\{[^}]*\})/.exec(fj); window.YAW = mm ? JSON.parse(mm[1]) : {}; }
+  if (Q.get('k')) keys = Q.get('k').split(','); const off = +(Q.get('off') || 0), lim = +(Q.get('n') || keys.length); keys = keys.slice(off, off + lim);
+  const T = +(Q.get('t') || 200), per = Math.floor(1600 / T); let i = 0;
+  for (const k of keys) { try { const r = await measure(k); if (!r) { i++; continue; } window.OUT[k] = r.res;
+      const im = new Image(); await new Promise(z => { im.onload = z; im.src = r.img; }); const x = (i % per) * T, y = Math.floor(i / per) * T; sh.drawImage(im, x, y, T, T); const f = T / N;
+      sh.strokeStyle = '#0f0'; sh.lineWidth = 2; (r.res.eyes || []).concat(r.res.mouth ? [r.res.mouth] : []).forEach(e => { sh.beginPath(); sh.ellipse(x + e.px[0] * f, y + e.px[1] * f, e.px[2] * f * 1.2, e.px[3] * f * 1.2, 0, 0, 7); sh.stroke(); sh.fillStyle = e.skin || '#f0f'; sh.fillRect(x + e.px[0] * f - 5, y + (e.px[1] - e.px[3] * 2) * f - 5, 10, 10); });
+      sh.fillStyle = r.res.eyes ? '#fff' : '#f44'; sh.font = '12px sans-serif'; sh.fillText(k, x + 4, y + 14);
+    } catch (e) { console.log('X ' + k + ' ' + e.message); } i++; }
+  document.title = 'ok'; })();
+</script></body></html>

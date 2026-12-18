@@ -109,7 +109,7 @@ A.Scene = class {
     const t = (now - this.t0) / 1000;
     this.tweens = this.tweens.filter(tw => { const k = Math.min(1, (now - tw.t0) / tw.ms); tw.fn(tw.e(k), k); if (k >= 1) { tw.res(); return false; } return true; });
     this.fx = this.fx.filter(f => { const alive = f.update(now); if (!alive) { this.s.remove(f.obj); f.obj.traverse && f.obj.traverse(o => { o.geometry && o.geometry.dispose(); o.material && o.material.dispose && o.material.dispose(); }); } return alive; });
-    this.mons.forEach((m, i) => { if (!m || m.gone) return; const b = Math.sin(t * 2.2 + i * 1.7); m.spr.position.y = m.baseY + b * .06; if (m.glb) { // reposo natural: respiración, balanceo de peso, mirada que va y viene y un pequeño rebote de vez en cuando
+    this.mons.forEach((m, i) => { if (!m || m.gone) return; const b = Math.sin(t * 2.2 + i * 1.7); m.spr.position.y = m.baseY + b * .06; if (m.cara) m.cara.tick(0, m.mood != null && m.mood < .3 ? 'sad' : null); if (m.glb) { // reposo natural: respiración, balanceo de peso, mirada que va y viene y un pequeño rebote de vez en cuando
         const ph = m.ph || (m.ph = Math.random() * 10), br = Math.sin(t * 2.3 + ph), sw = Math.sin(t * .9 + ph), lk = Math.sin(t * .37 + ph) * .7 + Math.sin(t * 1.3 + ph * 2) * .3, hop = Math.max(0, Math.sin(t * .8 + ph * 3)) ** 24;
         m.spr.scale.set(m.sx * (1 - br * .018), m.h * (1 + br * .03), m.sz * (1 - br * .018));
         m.spr.position.y = m.baseY + hop * .35 + Math.abs(sw) * .03; m.spr.rotation.z = sw * .045 * (i ? -1 : 1); m.spr.rotation.x = br * .02;
@@ -146,12 +146,13 @@ A.Scene = class {
     let spr, w, gl = null;
     if (glb) { // modelo 3D real: normalizado a altura 1, pies en el suelo, mirando hacia el rival
       const mdl = glb.clone(true); mdl.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o._c0 = o.material.color.clone(); o.castShadow = true; } });
+      const ak = (/arena\/([a-z]+\d)\.webp/.exec(A.img(c)) || [])[1], cara = ak && K.CARA ? await K.CARA.arena(ak, mdl).catch(() => null) : null; if (this.dead) return; // caras: parpadeo y gestos (caras.js)
       const bx = new TH.Box3().setFromObject(mdl), sz = new TH.Vector3(), ct = new TH.Vector3(); bx.getSize(sz); bx.getCenter(ct);
       const k = 1 / (sz.y || 1); mdl.scale.setScalar(k); mdl.position.set(-ct.x * k, -bx.min.y * k, -ct.z * k);
       const pv = new TH.Group(); pv.rotation.y = -Math.PI / 2 - (glb.userData.yaw || 0); pv.add(mdl); spr = new TH.Group(); spr.add(pv); g.add(spr);
       const mats = []; mdl.traverse(o => { if (o.isMesh) mats.push(o); });
       let op = 1; spr.material = { get opacity() { return op; }, set opacity(v) { op = v; mats.forEach(o => { o.material.opacity = v; }); }, color: { setRGB: (r, gg, b) => mats.forEach(o => o.material.color.setRGB(o._c0.r * r, o._c0.g * gg, o._c0.b * b)) } };
-      w = h * Math.max(.6, Math.min(1.4, Math.max(sz.x, sz.z) / (sz.y || 1))); gl = { sx: h, sz: h, face: this.faceTo(i) };
+      w = h * Math.max(.6, Math.min(1.4, Math.max(sz.x, sz.z) / (sz.y || 1))); gl = { sx: h, sz: h, face: this.faceTo(i), cara };
       spr.scale.set(h, h, h);
     } else {
       const ar = tex ? tex.image.width / tex.image.height : 1; w = h * ar;
@@ -391,8 +392,9 @@ const SP = A.Scene.prototype;
 SP.awayOf = function (i) { const me = this.P[i], op = this.P[1 - i]; const x = me.x - op.x, z = me.z - op.z, l = Math.hypot(x, z) || 1; return { x: x / l, z: z / l }; };
 // burbujas de emoción: íconos dibujados (KICO, arena-data.js), sin emojis
 const EMO = { angry: 'enojo', sweat: 'agua', dizzy: 'aturdido', joy: 'nota', heart: 'corazon', spark: 'brillo', fire: 'fuego', shock: 'aviso', tear: 'agua' };
+const CARA_EMO = { tear: 'cry', dizzy: 'dizzy', sweat: 'hurt', angry: 'angry', heart: 'smile', spark: 'focus', joy: 'win' };
 SP.emote = function (i, k, ms = 1200) {
-  const m = this.mons[i]; if (!m || m.gone || this.dead) return;
+  const m = this.mons[i]; if (!m || m.gone || this.dead) return; if (m.cara && CARA_EMO[k]) m.cara.set(CARA_EMO[k], ms / 1000 + .4);
   const p = this.monTop(i), e = document.createElement('div'); e.className = 'ar-emo ' + k; e.innerHTML = window.KICO ? KICO.svg(EMO[k] || 'brillo') : '';
   e.style.left = (p.x + (i ? -1 : 1) * 38) + 'px'; e.style.top = (p.y - 4) + 'px'; e.style.animationDuration = ms + 'ms';
   document.body.appendChild(e); setTimeout(() => e.remove(), ms + 60);
