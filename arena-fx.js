@@ -16,7 +16,7 @@ const DEFORM = `
   koff.xz += krc * (sin(uT * 2.3 + uPh) * 0.04 * uAmp * kbm);
   koff.y += sin(uT * 2.3 + uPh - 0.6) * 0.02 * uAmp * smoothstep(0.55, 1.0, khh) * uH;
   koff += uBend * kh2 * uH;
-  koff.xz += vec2(sin(khh * 13.0 - uT * 32.0), cos(khh * 11.0 - uT * 29.0)) * uHit * 0.06 * uH * khh;
+  koff.xz += vec2(sin(khh * 13.0 - uT * 32.0), cos(khh * 11.0 - uT * 29.0)) * uHit * 0.025 * uH * khh;
   // poderes (arena-poderes.js): torsión, ondulación, inflarse y estirar la cabeza hacia delante
   vec2 krt = kwp.xz + koff.xz - uC.xz; float kta = uTw * khh, kcs = cos(kta), ksn = sin(kta);
   koff.xz += vec2(krt.x * kcs - krt.y * ksn, krt.x * ksn + krt.y * kcs) - krt;
@@ -47,10 +47,10 @@ if (SP) {
         const fx = op.x - me.x, fz = op.z - me.z, l = Math.hypot(fx, fz) || 1;
         U.uT.value = t; U.uBase.value = m.g.position.y; U.uH.value = m.h; U.uC.value.copy(m.g.position);
         U.uFwd.value.set(fx / l, 0, fz / l); U.uSide.value.set(-fz / l, 0, fx / l);
-        m.hitK = (m.hitK || 0) * .92; U.uHit.value = m.hitK;
-        U.uAmp.value = m.mood != null && m.mood < .3 ? 1.6 : 1;
-        U.uTw.value = m.tw || 0; U.uWv.value = m.wv || 0; U.uPf.value = m.pf || 0; U.uRe.value = m.re || 0;
-        const L = m.lean || 0; U.uBend.value.set(-fx / l * L * .55, 0, -fz / l * L * .55); });
+        m.hitK = (m.hitK || 0) * .86; U.uHit.value = m.hitK;
+        U.uAmp.value = m.mood != null && m.mood < .3 ? .4 : .22; // reposo firme (Mario 2026-12-18: «se deforma constantemente»): el cuerpo se mueve entero, casi no se dobla
+        U.uTw.value = (m.tw || 0) * .55; U.uWv.value = (m.wv || 0) * .4; U.uPf.value = (m.pf || 0) * .5; U.uRe.value = (m.re || 0) * .6;
+        const L = m.lean || 0; U.uBend.value.set(-fx / l * L * .25, 0, -fz / l * L * .25); });
     }
     return _loop.call(this, now);
   };

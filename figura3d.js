@@ -29,11 +29,55 @@
   const listaP = () => lista || (lista = fetch('img/arena3d/lista.json').then(r => r.ok ? r.json() : []).then(a => new Set(a)).catch(() => new Set()));
   // hacia dónde mira cada figura 3D (grados, + = hacia su derecha) cuando la vemos de frente; se corrige para que quede de cara
   K.YAW = {"ajolo0":45,"alci0":45,"alci5":45,"alpi4":45,"anka0":-45,"anka1":-45,"aurora2":90,"baghi0":45,"baghi1":45,"baghi4":45,"fenni0":-45,"fenni1":-45,"fenni2":-60,"haetae5":45,"hoo0":60,"hoo1":45,"jagu4":30,"jagu5":45,"kangu1":30,"kangu2":45,"kirin5":75,"kiwi0":60,"komo0":60,"koral0":-45,"linci0":-45,"lundi0":75,"lundi1":75,"lundi2":75,"lundi3":75,"lundi4":75,"manti0":-45,"manti1":-45,"mayu0":-30,"mayu1":45,"mayu3":45,"mayu4":60,"nessi0":45,"nessi3":45,"pandi0":60,"pandi1":-60,"pegi3":-30,"pegi5":45,"quirqui0":-45,"quirqui1":-30,"quirqui2":-30,"quirqui3":-30,"quirqui4":-30,"rai3":30,"rino0":-30,"rino1":-30,"rino2":-30,"rino3":-30,"rino4":90,"takhi5":60,"vesu0":-30,"vesu1":-30,"vesu2":-30,"vesu3":-30,"vesu4":-45};
+  // Los modelos de Tripo traen casi siempre una «lámina» delgada bajo los pies (la sombra del dibujo convertida en malla):
+  // en la Arena se veía como una mancha blanca. Se busca la lámina (caras hacia arriba con su cara hacia abajo justo debajo,
+  // en el 12 % de abajo) y desde ahí se recorre toda la malla conectada que quede dentro de su grosor. Lo que sube más (pies,
+  // patas, cola) se queda.
+  K.stripBase = (root) => {
+    const T = window.THREE; root.updateMatrixWorld(true); const bx = new T.Box3().setFromObject(root), H = bx.max.y - bx.min.y; if (!(H > 0)) return 0;
+    const N = 64, sx = (bx.max.x - bx.min.x) || 1, sz = (bx.max.z - bx.min.z) || 1, cell = (x, z) => Math.min(N - 1, Math.max(0, Math.floor((x - bx.min.x) / sx * N))) * N + Math.min(N - 1, Math.max(0, Math.floor((z - bx.min.z) / sz * N)));
+    const band = bx.min.y + H * .12, gap = H * .02; let total = 0;
+    root.traverse(o => { if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+      const geo = o.geometry, pa = geo.attributes.position, ix = geo.index, nv = pa.count, nt = (ix ? ix.count : nv) / 3, V = (j) => ix ? ix.getX(j) : j;
+      // vértices soldados (las costuras de UV duplican vértices)
+      const q = new Map(), wid = new Int32Array(nv), wy = new Float32Array(nv), v = new T.Vector3();
+      for (let i = 0; i < nv; i++) { const k = Math.round(pa.getX(i) * 1e4) + ',' + Math.round(pa.getY(i) * 1e4) + ',' + Math.round(pa.getZ(i) * 1e4); if (!q.has(k)) q.set(k, q.size); wid[i] = q.get(k); v.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld); wy[i] = v.y; }
+      const tri = [], a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3();
+      for (let t = 0; t < nt; t++) { const i0 = V(t * 3), i1 = V(t * 3 + 1), i2 = V(t * 3 + 2), y1 = Math.max(wy[i0], wy[i1], wy[i2]); if (y1 > band) continue;
+        a.fromBufferAttribute(pa, i0).applyMatrix4(o.matrixWorld); b.fromBufferAttribute(pa, i1).applyMatrix4(o.matrixWorld); c.fromBufferAttribute(pa, i2).applyMatrix4(o.matrixWorld);
+        b.sub(a); c.sub(a); b.cross(c); const L = b.length() || 1e-12; a.fromBufferAttribute(pa, i0).applyMatrix4(o.matrixWorld);
+        const cy = (wy[i0] + wy[i1] + wy[i2]) / 3; v.fromBufferAttribute(pa, i1).applyMatrix4(o.matrixWorld); const cx = (a.x + v.x) / 2, cz = (a.z + v.z) / 2;
+        tri.push({ t, w: [wid[i0], wid[i1], wid[i2]], y: cy, y1, ny: b.y / L, k: cell(cx, cz) }); }
+      const dn = new Map(); tri.forEach(r => { if (r.ny < -.8) (dn.get(r.k) || dn.set(r.k, []).get(r.k)).push(r); });
+      const seeds = []; tri.forEach(r => { if (r.ny <= .8) return; const ds = dn.get(r.k); if (ds && ds.some(d => d.y <= r.y + 1e-6 && r.y - d.y < gap)) seeds.push(r); });
+      if (seeds.length < 20) return; // sin lámina: son detalles del modelo
+      const ys = seeds.map(r => r.y1).sort((x, y) => x - y), top = ys[Math.floor(ys.length * .95)] + H * .006;
+      // recorrido por vértices compartidos, solo dentro del grosor de la lámina
+      const byV = new Map(); tri.forEach(r => { if (r.y1 <= top) r.w.forEach(w => (byV.get(w) || byV.set(w, []).get(w)).push(r)); });
+      const st = seeds.filter(r => r.y1 <= top); st.forEach(r => { r.kill = 1; });
+      while (st.length) { const r = st.pop(); r.w.forEach(w => (byV.get(w) || []).forEach(n => { if (!n.kill) { n.kill = 1; st.push(n); } })); }
+      tri.forEach(r => { if (!r.kill && r.y1 <= top && Math.abs(r.ny) > .6) r.kill = 1; }); // migajas sueltas de la misma lámina
+      // pedacitos sueltos dentro del grosor de la lámina que no tocan el cuerpo
+      const hiV = new Set(); for (let t = 0; t < nt; t++) { const i0 = V(t * 3), i1 = V(t * 3 + 1), i2 = V(t * 3 + 2); if (Math.max(wy[i0], wy[i1], wy[i2]) > top) { hiV.add(wid[i0]); hiV.add(wid[i1]); hiV.add(wid[i2]); } }
+      tri.forEach(r => { if (r.kill || r.y1 > top || r.seen) return; const comp = [r], stk = [r]; r.seen = 1; let touch = false;
+        while (stk.length) { const x = stk.pop(); x.w.forEach(w => { if (hiV.has(w)) touch = true; (byV.get(w) || []).forEach(n => { if (!n.seen && !n.kill) { n.seen = 1; comp.push(n); stk.push(n); } }); }); }
+        if (!touch) comp.forEach(n => { n.kill = 1; }); });
+      // y piezas sueltas enteras que no suben del 6 % de abajo (restos de la base separados del cuerpo)
+      { const par = new Int32Array(q.size).map((_, i) => i), f = (x) => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
+        for (let t = 0; t < nt; t++) { const r0 = f(wid[V(t * 3)]); par[f(wid[V(t * 3 + 1)])] = r0; par[f(wid[V(t * 3 + 2)])] = r0; }
+        const hy = new Map(); for (let t = 0; t < nt; t++) for (let j = 0; j < 3; j++) { const i = V(t * 3 + j), r0 = f(wid[i]); hy.set(r0, Math.max(hy.get(r0) ?? -1e9, wy[i])); }
+        const lowC = bx.min.y + H * .06; tri.forEach(r => { if (!r.kill && hy.get(f(r.w[0])) <= lowC) r.kill = 1; }); }
+      const del = new Set(tri.filter(r => r.kill).map(r => r.t)); if (!del.size) return; const keep = [];
+      for (let t = 0; t < nt; t++) { if (del.has(t)) continue; keep.push(V(t * 3), V(t * 3 + 1), V(t * 3 + 2)); }
+      geo.setIndex(keep); const bb = new T.Box3(); keep.forEach(i => bb.expandByPoint(v.fromBufferAttribute(pa, i)));
+      geo.boundingBox = bb; geo.boundingSphere = bb.getBoundingSphere(new T.Sphere()); total += del.size; });
+    return total;
+  };
   K.glbFor = async (src) => {
     const m = /arena\/([a-z]+\d)\.webp/.exec(src || ''); const T = window.THREE; if (!m || !T || !T.GLTFLoader) return null;
     const set = await listaP(); if (!set.has(m[1])) return null;
     if (!glbs.has(m[1])) glbs.set(m[1], new Promise((res) => { const L = new T.GLTFLoader(); if (T.MeshoptDecoder) L.setMeshoptDecoder(T.MeshoptDecoder);
-      L.load('img/arena3d/' + m[1] + '.glb', g => { g.scene.userData.yaw = (K.YAW[m[1]] || 0) * Math.PI / 180; res(g.scene); }, undefined, () => res(null)); }));
+      L.load('img/arena3d/' + m[1] + '.glb', g => { try { K.stripBase(g.scene); } catch (e) { } g.scene.userData.yaw = (K.YAW[m[1]] || 0) * Math.PI / 180; res(g.scene); }, undefined, () => res(null)); }));
     return glbs.get(m[1]);
   };
   const load = (src) => { if (cache.has(src)) return cache.get(src);
