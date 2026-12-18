@@ -1,0 +1,323 @@
+// Kotodama: cinemáticas del final de la Fiesta (pedido de Mario, 2026-12-18: «hay que hacer mejor cinemática para premios
+// finales y para ganador final. Hay cero cinemáticas»). Estilo consola, nada de emojis.
+// Todo pasa en un escenario de festival de noche: tarima con cortina kōhaku, biombo de pan de oro, tambores taiko,
+// farolas de papel, torii al fondo, fuegos artificiales y reflectores que buscan a los jugadores.
+// G.FZ_FINAL.awards(S, got, apply)  → premios sorpresa: reflectores que barren, medalla que baja, tarjeta del premio.
+// G.FZ_FINAL.winner(S, order)       → podio que sube, se revela del último al segundo y el campeón con columna de luz,
+//                                      sello 優勝, fuegos artificiales y vuelta de cámara. Deja la escena viva para la tabla.
+(function () {
+const G = K.games = K.games || {}; const T = () => window.THREE;
+const F = G.FZ_FINAL = {};
+const rnd = (a, b) => a + Math.random() * (b - a);
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const LOW = () => /iPhone|iPod/.test(navigator.userAgent) || Math.min(screen.width, screen.height) < 500;
+const ease = (k) => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2, eOut = (k) => 1 - Math.pow(1 - k, 3);
+const eBounce = (k) => { const n = 7.5625, d = 2.75; if (k < 1 / d) return n * k * k; if (k < 2 / d) return n * (k -= 1.5 / d) * k + .75; if (k < 2.5 / d) return n * (k -= 2.25 / d) * k + .9375; return n * (k -= 2.625 / d) * k + .984375; };
+const MIN = '"Hiragino Mincho ProN","Yu Mincho","YuMincho","Noto Serif JP","Noto Serif CJK JP",serif';
+const cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; };
+const tex = (c, rep) => { const t = new (T().CanvasTexture)(c); t.colorSpace = T().SRGBColorSpace || 'srgb'; if (rep) { t.wrapS = t.wrapT = T().RepeatWrapping; t.repeat.set(rep[0], rep[1]); } return t; };
+const stripEmoji = (s) => String(s || '').replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}\u{2190}-\u{21FF}\u{2934}\u{2935}]/gu, '').replace(/\s+/g, ' ').trim();
+F.strip = stripEmoji;
+
+// ---------- sonido propio (taiko, gong, redoble, fanfarria de shō y trompetas) ----------
+const AC = () => K.sfx && K.sfx.on && K.ac && K.ac();
+const osc = (f, t0, d, ty, v, f2, lp) => { const a = AC(); if (!a) return; const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + t0; o.type = ty; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + Math.min(.03, d * .2)); g.gain.exponentialRampToValueAtTime(.0005, t + d); let n = o.connect(g); if (lp) { const fl = a.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = lp; n = n.connect(fl); } n.connect(a.destination); o.start(t); o.stop(t + d + .05); };
+const nz = (t0, d, v, f) => { if (AC() && K.noise) K.noise(t0, d, v, f); };
+const SND = F.snd = {
+  taiko: (t0 = 0, v = 1) => { osc(120, t0, .7, 'sine', .5 * v, 48); osc(240, t0, .12, 'triangle', .12 * v, 90); nz(t0, .18, .35 * v, 500); },
+  ka: (t0 = 0) => { osc(1400, t0, .05, 'square', .04, 900, 3000); nz(t0, .04, .12, 4000); },
+  gong: (t0 = 0, v = 1) => { [[110, 1], [167, .6], [232, .45], [331, .3], [447, .2]].forEach(([f, g]) => osc(f, t0, 3.2, 'sine', .14 * g * v, f * .985)); nz(t0, .5, .2 * v, 1800); },
+  roll: (dur = 2.4) => { const n = Math.floor(dur / .05); for (let k = 0; k < n; k++) nz(k * .05, .06, .05 + .12 * k / n, 260 + 200 * k / n); osc(70, 0, dur, 'sine', .18, 95); },
+  rise: (d = 1.6) => { osc(180, 0, d, 'sawtooth', .03, 900, 1400); nz(0, d, .12, 900); },
+  chime: (t0 = 0) => [0, 4, 7, 12].forEach((s, k) => { const f = 784 * Math.pow(2, s / 12); osc(f, t0 + k * .07, .9, 'sine', .07); osc(f * 2, t0 + k * .07, .5, 'sine', .025); }),
+  sho: (t0 = 0, d = 3) => [440, 554, 659, 740, 880].forEach((f, k) => osc(f, t0 + k * .02, d, 'sine', .025)),
+  fanfare: (t0 = 0) => { const seq = [[0, .16], [0, .16], [0, .16], [5, .5], [9, .3], [7, .18], [12, .9]]; let t = t0; seq.forEach(([s, d]) => { const f = 392 * Math.pow(2, s / 12); osc(f, t, d + .1, 'sawtooth', .07, 0, 2200); osc(f * 1.5, t, d + .1, 'sawtooth', .03, 0, 1800); osc(f / 2, t, d + .1, 'triangle', .06); t += d; });
+    SND.taiko(t0 + .48, .8); SND.taiko(t0 + 1.4, 1); SND.sho(t + .05, 2.6); },
+  whoosh: (t0 = 0) => { nz(t0, .45, .18, 1500); osc(500, t0, .4, 'sine', .03, 1500); },
+  stamp: (t0 = 0) => { osc(90, t0, .35, 'sine', .45, 40); nz(t0, .12, .4, 900); },
+};
+
+// ---------- texturas pintadas ----------
+const woodTex = () => tex(cv(512, 512, (g, W, H) => { g.fillStyle = '#9a6a3c'; g.fillRect(0, 0, W, H); for (let k = 0; k < 8; k++) { const y = k * H / 8; const gr = g.createLinearGradient(0, y, 0, y + H / 8); gr.addColorStop(0, `hsl(28,${38 + k % 3 * 6}%,${36 + (k * 7) % 9}%)`); gr.addColorStop(1, `hsl(26,40%,${30 + (k * 5) % 8}%)`); g.fillStyle = gr; g.fillRect(0, y, W, H / 8);
+  g.strokeStyle = 'rgba(40,20,5,.25)'; g.lineWidth = 1.4; for (let j = 0; j < 9; j++) { g.beginPath(); const yy = y + 4 + j * (H / 8 - 8) / 9; g.moveTo(0, yy); for (let x = 0; x <= W; x += 32) g.lineTo(x, yy + Math.sin(x * .02 + j + k) * 2.2); g.stroke(); } g.fillStyle = 'rgba(20,10,0,.55)'; g.fillRect(0, y, W, 2.5); } }), [3, 2]);
+const kohakuTex = () => tex(cv(256, 64, (g, W, H) => { for (let k = 0; k < 4; k++) { const x = k * W / 4; const gr = g.createLinearGradient(x, 0, x + W / 4, 0); const c = k % 2 ? ['#f6f1e6', '#ffffff', '#d8d0c0'] : ['#b8141e', '#e02a2a', '#8c0e16']; gr.addColorStop(0, c[2]); gr.addColorStop(.45, c[1]); gr.addColorStop(1, c[0]); g.fillStyle = gr; g.fillRect(x, 0, W / 4, H); }
+  const sh = g.createLinearGradient(0, 0, 0, H); sh.addColorStop(0, 'rgba(0,0,0,.25)'); sh.addColorStop(.15, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.18)'); g.fillStyle = sh; g.fillRect(0, 0, W, H); }), [7, 1]);
+const goldLeaf = (g, W, H) => { const gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, '#c99a3a'); gr.addColorStop(.5, '#f0cf72'); gr.addColorStop(1, '#b8862c'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  const s = 64; for (let y = 0; y < H; y += s) for (let x = 0; x < W; x += s) { g.fillStyle = `rgba(${Math.random() < .5 ? '255,240,190' : '150,100,20'},${rnd(.04, .14)})`; g.fillRect(x, y, s, s); g.strokeStyle = 'rgba(120,80,20,.18)'; g.strokeRect(x + .5, y + .5, s, s); } };
+// biombo de pan de oro: nubes suyari-gasumi, sol rojo, pino y olas
+const byobuTex = () => cv(2048, 640, (g, W, H) => { goldLeaf(g, W, H);
+  g.fillStyle = '#c8281e'; g.beginPath(); g.arc(W * .78, H * .3, 92, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.12)'; g.beginPath(); g.arc(W * .78 - 20, H * .3 - 24, 40, 0, 7); g.fill();
+  const cloud = (x, y, w, h) => { const gr = g.createLinearGradient(0, y - h, 0, y + h); gr.addColorStop(0, '#fff4cc'); gr.addColorStop(1, '#e8c060'); g.fillStyle = gr; g.beginPath(); g.moveTo(x, y + h); g.lineTo(x, y); for (let k = 0; k <= 6; k++) { const xx = x + w * k / 6; g.arc(xx, y, h * (.7 + (k % 2) * .25), Math.PI, 0); } g.lineTo(x + w, y + h); g.closePath(); g.fill(); g.strokeStyle = 'rgba(150,100,20,.35)'; g.lineWidth = 3; g.stroke(); };
+  cloud(60, 120, 520, 36); cloud(900, 80, 620, 30); cloud(1500, 470, 480, 34); cloud(200, 520, 700, 30);
+  g.fillStyle = '#2a4a8a'; for (let x = 0; x < W; x += 70) { g.beginPath(); g.arc(x + 35, H, 38, Math.PI, 0); g.fill(); } g.strokeStyle = '#f6efe0'; g.lineWidth = 4; for (let x = 0; x < W; x += 70) for (let r = 12; r < 36; r += 10) { g.beginPath(); g.arc(x + 35, H, r, Math.PI, 0); g.stroke(); }
+  const trunk = (x0, y0, pts) => { g.strokeStyle = '#3a2a1a'; g.lineCap = 'round'; g.lineWidth = 34; g.beginPath(); g.moveTo(x0, y0); pts.forEach(p => g.quadraticCurveTo(p[0], p[1], p[2], p[3])); g.stroke(); g.lineWidth = 10; g.strokeStyle = '#5a4028'; g.stroke(); };
+  trunk(420, 640, [[380, 470, 470, 360], [560, 250, 760, 220], [880, 200, 980, 240]]);
+  const tuft = (x, y, r) => { g.fillStyle = '#1f4a2c'; g.beginPath(); g.ellipse(x, y, r * 1.5, r * .55, 0, 0, 7); g.fill(); g.strokeStyle = '#3a7a4a'; g.lineWidth = 3; for (let k = -6; k <= 6; k++) { g.beginPath(); g.moveTo(x + k * r * .2, y - r * .1); g.lineTo(x + k * r * .23, y - r * .55); g.stroke(); } };
+  [[470, 350, 70], [600, 250, 80], [780, 210, 72], [960, 230, 66], [380, 470, 58], [700, 300, 54]].forEach(p => tuft(...p));
+  g.fillStyle = 'rgba(80,40,0,.25)'; for (let k = 1; k < 6; k++) g.fillRect(k * W / 6 - 2, 0, 4, H); });
+// tapa del tambor con mitsudomoe
+const taikoHead = () => tex(cv(256, 256, (g, W) => { g.fillStyle = '#efe2c4'; g.beginPath(); g.arc(128, 128, 128, 0, 7); g.fill(); g.strokeStyle = '#2a1a10'; g.lineWidth = 10; g.beginPath(); g.arc(128, 128, 120, 0, 7); g.stroke();
+  for (let k = 0; k < 3; k++) { const a = k * Math.PI * 2 / 3; g.save(); g.translate(128, 128); g.rotate(a); g.fillStyle = k === 0 ? '#c8281e' : k === 1 ? '#1a1a1a' : '#e0a020'; g.beginPath(); g.arc(0, -32, 30, 0, 7); g.fill(); g.beginPath(); g.moveTo(30, -32); g.quadraticCurveTo(40, 30, -40, 52); g.quadraticCurveTo(10, 10, -30, -32); g.fill(); g.restore(); } }));
+const lanternTex = (kj) => tex(cv(512, 256, (g, W, H) => { const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#9a1010'); gr.addColorStop(.5, '#f04030'); gr.addColorStop(1, '#9a1010'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  g.strokeStyle = 'rgba(60,0,0,.35)'; g.lineWidth = 2; for (let y = 10; y < H; y += 16) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); } g.fillStyle = '#150a05'; g.font = `900 150px ${MIN}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(kj, W * .25, H * .52); g.fillText(kj, W * .75, H * .52); }));
+const podTex = (kj, c) => tex(cv(256, 256, (g, W, H) => { const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#2a0e10'); gr.addColorStop(1, '#0c0405'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  g.strokeStyle = c; g.lineWidth = 10; g.strokeRect(12, 12, W - 24, H - 24); g.lineWidth = 3; g.strokeRect(26, 26, W - 52, H - 52);
+  const tg = g.createLinearGradient(0, 40, 0, 220); tg.addColorStop(0, '#fff6d0'); tg.addColorStop(.5, c); tg.addColorStop(1, '#6a4a10'); g.fillStyle = tg; g.font = `900 150px ${MIN}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(kj, W / 2, H / 2 + 6); }));
+const medalTex = (kj) => tex(cv(256, 256, (g, W) => { const gr = g.createRadialGradient(100, 90, 10, 128, 128, 128); gr.addColorStop(0, '#fff6c8'); gr.addColorStop(.55, '#f0c040'); gr.addColorStop(1, '#a87010'); g.fillStyle = gr; g.beginPath(); g.arc(128, 128, 128, 0, 7); g.fill();
+  g.strokeStyle = '#8a5a08'; g.lineWidth = 8; g.beginPath(); g.arc(128, 128, 112, 0, 7); g.stroke(); g.setLineDash([4, 8]); g.lineWidth = 4; g.beginPath(); g.arc(128, 128, 100, 0, 7); g.stroke(); g.setLineDash([]);
+  g.fillStyle = '#b8141e'; g.font = `900 120px ${MIN}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(kj, 128, 134); }));
+
+// ---------- reflectores (cono de luz volumétrico + luz real + charco en el piso) ----------
+const beamMat = (c) => new (T().ShaderMaterial)({ transparent: true, depthWrite: false, blending: T().AdditiveBlending, side: T().DoubleSide, fog: false,
+  uniforms: { uC: { value: new (T().Color)(c) }, uI: { value: 0 } },
+  vertexShader: 'varying float vH; varying vec3 vN, vV; void main(){ vH = -position.y; vec4 mv = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+  fragmentShader: 'uniform vec3 uC; uniform float uI; varying float vH; varying vec3 vN, vV; void main(){ float e = abs(dot(vN, vV)); float a = pow(e, 2.) * mix(.5, .12, clamp(vH, 0., 1.)) * uI; gl_FragColor = vec4(uC * a, a); }' });
+const makeSpot = (ctx, from, c = '#fff4d8') => { const TH = T(), sc = ctx.sc;
+  const geo = new TH.ConeGeometry(1, 1, 32, 1, true); geo.translate(0, -.5, 0); const m = beamMat(c), cone = new TH.Mesh(geo, m); cone.renderOrder = 5; cone.frustumCulled = false; sc.add(cone);
+  const pool = new TH.Mesh(new TH.CircleGeometry(1, 32), new TH.MeshBasicMaterial({ map: ctx.glow, color: new TH.Color(c), transparent: true, depthWrite: false, blending: TH.AdditiveBlending, opacity: 0 })); pool.rotation.x = -Math.PI / 2; pool.renderOrder = 4; sc.add(pool);
+  const L = new TH.PointLight(new TH.Color(c), 0, 9, 1.6); L.userData.spot = 1; sc.add(L); // el three recortado no trae SpotLight: luz puntual sobre el blanco
+  const S = { from: from.clone(), at: new TH.Vector3(0, 1, 0), on: 0, r: 1.3, cone, pool, L, set(at, y0) { this.at.copy(at); this._y = y0 == null ? this._y || 1 : y0; } };
+  const up = new TH.Vector3(0, -1, 0), d = new TH.Vector3();
+  ctx.upd(() => { const floorY = S._y || 1; d.copy(S.at).sub(S.from); const len = d.length() || 1; cone.position.copy(S.from); cone.quaternion.setFromUnitVectors(up, d.clone().normalize()); cone.scale.set(S.r, len, S.r); m.uniforms.uI.value = S.on;
+    pool.position.set(S.at.x, floorY + .03, S.at.z); pool.scale.setScalar(S.r * 1.15); pool.material.opacity = S.on * .55; L.position.set(S.at.x, floorY + 3.2, S.at.z + 1.6); L.intensity = S.on * 34; });
+  return S; };
+
+// ---------- escenario ----------
+const STAGE_Y = 1.0;
+const buildStage = (st) => { const TH = T(); const sc = st.newScene(); st.setScene(sc); st.orbOn = false; st.post = null;
+  st.camAt.set(0, 2, 0); st.camT.set(0, 4.5, 16); st.camP.copy(st.camT);
+  const plaza = new TH.Mesh(new TH.PlaneGeometry(60, 60), new TH.MeshStandardMaterial({ color: 0x6a6458 })); plaza.rotation.x = -Math.PI / 2; plaza.receiveShadow = true; sc.add(plaza);
+  const LJ = G.FZ_LUJO; let ctx = LJ && LJ.world(st, sc, 'matsuri', { c: new TH.Vector3(0, 0, 0), back: new TH.Vector3(0, 0, -1), floorCol: '#5c564c', floorKind: 4, parts: 'motes', fuji: 1, fujiTh: .3, pool: 30 });
+  if (!ctx) { sc.background = new TH.Color('#0b1030'); sc.fog = new TH.Fog('#0b1030', 30, 120); ctx = { sc, st, U: { uT: { value: 0 } }, night: true, upd: (f) => { const g = (t, dt) => { if (st.s !== sc) { const i = st.upd.indexOf(g); if (i >= 0) st.upd.splice(i, 1); return; } f(t, dt); }; st.upd.push(g); } }; }
+  ctx.glow = st.glow;
+  // dibujo propio: siempre a la pantalla completa (algunos efectos del tablero o minijuegos dejan otro destino, recorte o ventana puestos)
+  const v2 = new TH.Vector2(); st.render2 = null; ctx.upd(() => { const r = st.r; r.setRenderTarget(null); r.setScissorTest(false); r.getSize(v2); r.setViewport(0, 0, v2.x, v2.y); });
+  // tarima: madera arriba, cortina kōhaku en los lados
+  const kh = kohakuTex(), kh2 = kohakuTex(); kh2.repeat.set(4, 1); const skirt = new TH.MeshStandardMaterial({ map: kh, roughness: .85 }), skirt2 = new TH.MeshStandardMaterial({ map: kh2, roughness: .85 });
+  const top = new TH.MeshStandardMaterial({ map: woodTex(), roughness: .55 }), dark = new TH.MeshStandardMaterial({ color: 0x1a1008, roughness: .6 });
+  const base = new TH.Mesh(new TH.BoxGeometry(15, STAGE_Y, 7.5), [skirt2, skirt2, top, dark, skirt, skirt]); base.position.set(0, STAGE_Y / 2, -.5); base.receiveShadow = true; base.castShadow = true; sc.add(base);
+  const lip = new TH.Mesh(new TH.BoxGeometry(15.3, .12, 7.8), new TH.MeshStandardMaterial({ color: 0x2a1408, roughness: .4 })); lip.position.set(0, STAGE_Y + .02, -.5); lip.receiveShadow = true; sc.add(lip);
+  for (let k = 0; k < 3; k++) { const s = new TH.Mesh(new TH.BoxGeometry(4.2, STAGE_Y * (k + 1) / 4, .45), top); s.position.set(0, STAGE_Y * (k + 1) / 8, 3.6 - k * .45 + .45); s.receiveShadow = true; sc.add(s); }
+  // biombo dorado de 6 hojas en zigzag
+  const by = byobuTex(), bw = 2.25, bh = 4.4; for (let k = 0; k < 6; k++) { const t = tex(by); t.repeat.set(1 / 6, 1); t.offset.set(k / 6, 0);
+    const fr = new TH.Group(), pan = new TH.Mesh(new TH.BoxGeometry(bw, bh, .06), [dark, dark, dark, dark, new TH.MeshStandardMaterial({ map: t, roughness: .35, metalness: .25, emissive: 0x3a2808, emissiveIntensity: .5 }), dark]); fr.add(pan);
+    [[0, bh / 2, bw + .1, .1], [0, -bh / 2, bw + .1, .1]].forEach(([x, y, w, h]) => { const b = new TH.Mesh(new TH.BoxGeometry(w, h, .1), dark); b.position.set(x, y, 0); fr.add(b); });
+    const x = (k - 2.5) * bw * .96; fr.position.set(x, STAGE_Y + bh / 2 + .05, -3.6 + (k % 2 ? -.28 : 0)); fr.rotation.y = (k % 2 ? -1 : 1) * .24; fr.traverse(o => { if (o.isMesh) o.castShadow = true; }); sc.add(fr); }
+  // tambores taiko a los lados
+  const hd = taikoHead(); [-5.7, 5.7].forEach((x) => { const g = new TH.Group(); const body = new TH.Mesh(new TH.CylinderGeometry(.72, .72, 1.0, 32, 1, true), new TH.MeshStandardMaterial({ color: 0x6a2a12, roughness: .45 })); g.add(body);
+    [-1, 1].forEach(s => { const h = new TH.Mesh(new TH.CircleGeometry(.74, 32), new TH.MeshStandardMaterial({ map: hd, roughness: .7 })); h.position.y = s * .5; h.rotation.x = s * -Math.PI / 2; g.add(h); const rg = new TH.Mesh(new TH.TorusGeometry(.74, .04, 8, 40), new TH.MeshStandardMaterial({ color: 0xd8b060, metalness: .6, roughness: .3 })); rg.position.y = s * .48; rg.rotation.x = Math.PI / 2; g.add(rg); });
+    g.rotation.x = Math.PI / 2; g.position.set(x, STAGE_Y + 1.05, -2.2); sc.add(g);
+    const stand = new TH.Mesh(new TH.BoxGeometry(1.2, .3, .9), dark); stand.position.set(x, STAGE_Y + .15, -2.2); sc.add(stand); g.traverse(o => { if (o.isMesh) o.castShadow = true; }); });
+  // postes con grandes chōchin 祭
+  const lan = []; [-8.2, 8.2].forEach((x, j) => { const post = new TH.Mesh(new TH.CylinderGeometry(.16, .2, 6.4, 12), new TH.MeshStandardMaterial({ color: 0x3a1a0a, roughness: .6 })); post.position.set(x, 3.2, 2.4); post.castShadow = true; sc.add(post);
+    const arm = new TH.Mesh(new TH.BoxGeometry(1.4, .12, .12), dark); arm.position.set(x - Math.sign(x) * .6, 6.1, 2.4); sc.add(arm);
+    const lt = new TH.Mesh(new TH.SphereGeometry(.62, 24, 18), new TH.MeshStandardMaterial({ map: lanternTex('祭'), emissive: 0xffffff, emissiveMap: lanternTex('祭'), emissiveIntensity: .85, roughness: .8 })); lt.scale.y = 1.35; lt.position.set(x - Math.sign(x) * 1.2, 5.1, 2.4); lt.rotation.y = Math.PI / 2 * -Math.sign(x) * .5; sc.add(lt);
+    [-1, 1].forEach(s => { const cap = new TH.Mesh(new TH.CylinderGeometry(.36, .36, .12, 16), dark); cap.position.set(lt.position.x, lt.position.y + s * .82, 2.4); sc.add(cap); });
+    const pl = new TH.PointLight(0xff8a40, 18, 14, 2); pl.position.copy(lt.position); sc.add(pl); lan.push(pl); });
+  if (LJ && ctx.c) { try { LJ.string(ctx, new TH.Vector3(-7, 6.4, 2.4), new TH.Vector3(7, 6.4, 2.4), 13, { sag: 1.1, r: .2 }); LJ.string(ctx, new TH.Vector3(-14, 5.6, -8), new TH.Vector3(14, 5.6, -8), 17, { sag: 1.4, r: .24 }); LJ.torii(ctx, 0, -17, 3.6); LJ.toro(ctx, -11, 1, 1.4); LJ.toro(ctx, 11, 1, 1.4);
+    const pts = LJ.scatter(ctx, LOW() ? 18 : 34, -1.3, 1.3, 22, 40); if (G.FZ_FX2) LJ.forest(ctx, 'pine', pts); } catch (e) { console.warn('final deco', e); } }
+  // luz de escena (se puede bajar para el suspenso)
+  const key = new TH.DirectionalLight(0xfff0dc, 1.4); key.position.set(4, 12, 12); key.target.position.set(0, 1.5, 0); sc.add(key); sc.add(key.target);
+  const rim = new TH.DirectionalLight(0x8ab0ff, 1.1); rim.position.set(-6, 8, -10); sc.add(rim);
+  const lights = []; sc.traverse(o => { if (o.isLight && !o.userData.spot) lights.push([o, o.intensity]); });
+  ctx.dimK = 1; ctx.dim = (k, ms = 600) => { const k0 = ctx.dimK; return st.tween(ms, (e) => { ctx.dimK = k0 + (k - k0) * e; lights.forEach(([o, i0]) => { o.intensity = i0 * ctx.dimK; }); }); };
+  // podio (escondido dentro de la tarima, sube al final)
+  const POD = [[0, 1.25, '一', '#ffd45a'], [-2.7, .85, '二', '#e6ecf4'], [2.7, .55, '三', '#e0965a'], [5.0, .28, '四', '#b88a6a']];
+  ctx.pods = POD.map(([x, h, kj, c]) => { const g = new TH.Group(); const front = new TH.MeshStandardMaterial({ map: podTex(kj, c), roughness: .35 }), side = new TH.MeshStandardMaterial({ color: 0x1a0809, roughness: .3, metalness: .1 }), gold = new TH.MeshStandardMaterial({ color: new TH.Color(c), metalness: .5, roughness: .3, emissive: new TH.Color(c), emissiveIntensity: .15 });
+    const b = new TH.Mesh(new TH.BoxGeometry(2.1, h, 1.9), [side, side, gold, side, front, side]); b.position.y = h / 2; b.castShadow = b.receiveShadow = true; g.add(b);
+    const trim = new TH.Mesh(new TH.BoxGeometry(2.2, .07, 2.0), gold); trim.position.y = h; g.add(trim);
+    g.position.set(x, STAGE_Y - h - .02, .4); g.userData.h = h; g.userData.top = () => new TH.Vector3(x, g.position.y + h + .04, .4); g.visible = false; sc.add(g); return g; });
+  // tres reflectores colgados de la estructura
+  ctx.spots = [new TH.Vector3(-6, 13, 7), new TH.Vector3(6, 13, 7), new TH.Vector3(0, 14, 9)].map((p, k) => makeSpot(ctx, p, ['#fff2d0', '#ffe4b0', '#ffffff'][k]));
+  ctx.lan = lan; ctx.hanabi = LJ && ctx.c ? LJ.hanabi(ctx, { n: 3, R: 95, y0: 30, y1: 52, r: 15 }) : null;
+  return ctx; };
+
+// ---------- capa de pantalla (barras de cine, tarjetas, flash) ----------
+const css = `
+#fzov.fzq-on .fz-hud,#fzov.fzq-on .fz-rc,#fzov.fzq-on .fz-top .fz-tr,#fzov.fzq-on #fzround{opacity:0;pointer-events:none;transition:opacity .4s}
+.fzq{position:absolute;inset:0;z-index:30;pointer-events:none;font-family:'Baloo 2',system-ui,sans-serif;color:#fff;overflow:hidden}
+.fzq-bar{position:absolute;left:0;right:0;height:11vh;background:#000;transition:transform .7s cubic-bezier(.6,0,.2,1)}.fzq-bar.t{top:0;transform:translateY(-100%)}.fzq-bar.b{bottom:0;transform:translateY(100%)}.fzq.bars .fzq-bar{transform:none}
+.fzq-skip{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:calc(11vh + 12px);pointer-events:auto;background:rgba(10,8,20,.55);color:#f6e6c0;border:1px solid rgba(255,212,90,.55);border-radius:999px;padding:6px 16px;font:600 14px 'Baloo 2',system-ui,sans-serif;letter-spacing:.08em;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.fzq-flash{position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,#fff,#fff8 40%,#fff0 75%);opacity:0}.fzq-flash.go{animation:fzqFl .9s ease-out}
+@keyframes fzqFl{0%{opacity:0}8%{opacity:1}100%{opacity:0}}
+.fzq-title{position:absolute;left:0;right:0;top:calc(11vh + 4%);text-align:center;opacity:0;transition:opacity .5s}.fzq-title.on{opacity:1}
+.fzq-title small{display:block;font:700 clamp(12px,2.2vw,17px)/1 'Baloo 2',sans-serif;letter-spacing:.45em;color:#ffd98a;text-transform:uppercase;margin-bottom:10px}
+.fzq-title b{display:block;font:800 clamp(34px,7.5vw,76px)/1.02 ${MIN};letter-spacing:.04em;background:linear-gradient(180deg,#fff8de 0%,#ffd45a 48%,#b87a1a 52%,#ffe7a0 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 0 #3a1a00) drop-shadow(0 10px 24px #000a)}
+.fzq-title i{display:block;width:min(420px,60vw);height:3px;margin:14px auto 0;background:linear-gradient(90deg,#ffd45a00,#ffd45a,#fff,#ffd45a,#ffd45a00);transform:scaleX(0);transition:transform .8s .2s cubic-bezier(.2,.8,.2,1)}.fzq-title.on i{transform:scaleX(1)}
+.fzq-title em{display:block;margin-top:10px;font:600 clamp(14px,2.6vw,20px)/1.2 'Baloo 2',sans-serif;font-style:normal;color:#f6ecd8;text-shadow:0 2px 8px #000}
+.fzq-lt{position:absolute;left:max(4vw,env(safe-area-inset-left));bottom:calc(11vh + 18px);display:flex;align-items:stretch;gap:0;transform:translateX(-120%);transition:transform .6s cubic-bezier(.2,.9,.2,1);max-width:92vw;filter:drop-shadow(0 10px 20px #000a)}.fzq-lt.on{transform:none}
+.fzq-lt .k{display:grid;place-items:center;min-width:clamp(62px,11vw,92px);background:linear-gradient(160deg,#e4303a,#9a0e18);font:900 clamp(26px,5vw,44px)/1 ${MIN};color:#fff6e0;border-radius:12px 0 0 12px;box-shadow:inset 0 0 0 3px #fff3,inset 0 0 0 5px #9a0e18;padding:0 10px;writing-mode:horizontal-tb}
+.fzq-lt .c{background:linear-gradient(90deg,#1a1020f2,#2a1830e6);border:1px solid #ffd45a66;border-left:0;border-radius:0 12px 12px 0;padding:10px 20px 10px 16px;min-width:0}
+.fzq-lt .c small{display:block;font:700 clamp(11px,1.8vw,13px)/1 'Baloo 2',sans-serif;letter-spacing:.3em;color:#ffd98a;text-transform:uppercase}
+.fzq-lt .c b{display:block;font:800 clamp(22px,4.6vw,38px)/1.1 'Baloo 2',sans-serif;color:#fff;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fzq-lt .c>span{display:block;font:600 clamp(13px,2.2vw,17px)/1.25 'Baloo 2',sans-serif;color:#efe2c8;margin-top:2px}
+.fzq-seal{display:inline-grid;place-items:center;width:1.25em;height:1.25em;margin:0 .15em 0 .3em;vertical-align:-.2em;background:#c8201a;color:#fff5e0;font:900 .8em/1 ${MIN};border-radius:3px;box-shadow:inset 0 0 0 2px #fff5e0aa}
+.fzq-coin{display:inline-block;width:1em;height:1em;margin:0 .15em 0 .3em;vertical-align:-.12em;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff6c0,#f0c040 45%,#a87010);box-shadow:inset 0 0 0 2px #8a5a0855}
+.fzq-champ{position:absolute;left:50%;top:13vh;transform:translateX(-50%);text-align:center;width:96vw;opacity:0;transition:opacity .4s}.fzq-champ.on{opacity:1}
+.fzq-champ .s{display:inline-grid;place-items:center;width:clamp(96px,18vw,150px);height:clamp(96px,18vw,150px);border-radius:14px;background:radial-gradient(circle at 40% 35%,#f0403a,#a80e14);color:#fff6e4;font:900 clamp(40px,8vw,64px)/1.02 ${MIN};grid-auto-flow:row;align-content:center;gap:2px;box-shadow:inset 0 0 0 5px #fff4,inset 0 0 0 9px #a80e14,0 12px 30px #000a;transform:rotate(-6deg) scale(3);opacity:0}
+.fzq-champ.on .s{animation:fzqStamp .5s cubic-bezier(.5,0,.6,1.6) forwards}
+@keyframes fzqStamp{0%{transform:rotate(-14deg) scale(3.2);opacity:0}60%{opacity:1}75%{transform:rotate(-6deg) scale(.9)}100%{transform:rotate(-6deg) scale(1);opacity:1}}
+.fzq-champ small{display:block;margin-top:14px;font:700 clamp(12px,2.2vw,17px)/1 'Baloo 2',sans-serif;letter-spacing:.42em;color:#ffd98a;opacity:0;animation:fzqUp .6s .45s forwards}
+.fzq-champ b{display:block;font:800 clamp(38px,9vw,92px)/1.05 'Baloo 2',sans-serif;background:linear-gradient(180deg,#fffbe8,#ffd45a 50%,#c08018 54%,#ffe9a8);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 0 #3a1a00) drop-shadow(0 12px 30px #000c);opacity:0;animation:fzqUp .7s .6s forwards}
+.fzq-champ em{display:block;font:600 clamp(14px,2.4vw,19px)/1.2 'Baloo 2',sans-serif;font-style:normal;color:#f6ecd8;text-shadow:0 2px 8px #000;opacity:0;animation:fzqUp .6s .85s forwards}
+@keyframes fzqUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.fzq-tag{position:absolute;transform:translate(-50%,-100%);font:800 clamp(12px,2vw,16px)/1 'Baloo 2',sans-serif;color:#fff;background:#0009;border:2px solid var(--c);border-radius:999px;padding:3px 10px;white-space:nowrap;opacity:0;transition:opacity .4s}.fzq-tag.on{opacity:1}
+.fzq-shake{animation:fzqSh .4s}@keyframes fzqSh{20%{transform:translate(6px,-4px)}40%{transform:translate(-5px,3px)}60%{transform:translate(3px,2px)}80%{transform:translate(-2px,-1px)}}
+/* tabla final */
+.fz-fin{position:fixed;inset:0;z-index:240;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 40%,#0000 0%,#0008 70%);animation:fzqUp .5s;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));font-family:'Baloo 2',system-ui,sans-serif}
+.fz-fin .pn{width:min(560px,94vw);max-height:92vh;overflow:auto;background:linear-gradient(180deg,#1c1226f2,#120a18f5);border:1px solid #ffd45a88;border-radius:20px;box-shadow:0 0 0 4px #0006,0 20px 60px #000c,inset 0 1px 0 #fff2;padding:18px 18px 16px;color:#f6ecd8}
+.fz-fin h2{margin:0;text-align:center;font:800 clamp(24px,5vw,34px)/1.1 ${MIN};background:linear-gradient(180deg,#fff8de,#ffd45a 50%,#c08018 54%,#ffe7a0);-webkit-background-clip:text;background-clip:text;color:transparent}
+.fz-fin .sub{text-align:center;font-size:13px;letter-spacing:.3em;color:#ffd98a;text-transform:uppercase;margin:4px 0 12px}
+.fz-fin .rw{display:flex;align-items:center;gap:10px;padding:8px 10px;margin:6px 0;border-radius:14px;background:linear-gradient(90deg,#ffffff12,#ffffff06);border:1px solid #ffffff18;animation:fzqUp .45s both}
+.fz-fin .rw.w{background:linear-gradient(90deg,#ffd45a33,#ffd45a0c);border-color:#ffd45a88}
+.fz-fin .rk{display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:10px;font:900 24px/1 ${MIN};color:#2a1400;background:linear-gradient(160deg,#fff4c8,#d8a440)}
+.fz-fin .rw:nth-child(2) .rk{background:linear-gradient(160deg,#ffffff,#aab4c4)}.fz-fin .rw:nth-child(3) .rk{background:linear-gradient(160deg,#ffe0c0,#b87040)}.fz-fin .rw:nth-child(n+4) .rk{background:linear-gradient(160deg,#e0d0c8,#7a6a62)}
+.fz-fin .rw img{width:44px;height:44px;object-fit:contain;flex:none;filter:drop-shadow(0 3px 4px #0008)}
+.fz-fin .rw .nm{flex:1;min-width:0}.fz-fin .rw .nm b{display:block;font-size:19px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fz-fin .rw .nm span{display:block;font-size:12.5px;color:#e6d6b8;line-height:1.25}
+.fz-fin .sc{text-align:right;font-size:17px;font-weight:800;white-space:nowrap;color:#fff}.fz-fin .sc div{font-size:13px;color:#e6d6b8;font-weight:600}
+.fz-fin .gn{margin-top:10px;padding:10px 12px;border-radius:12px;background:#ffffff0c;border:1px solid #ffffff14;font-size:14px;line-height:1.45}
+.fz-fin .gn b{color:#fff}.fz-fin .gn .g{color:#ffd98a}
+.fz-fin .un{margin-top:10px;padding:10px 12px;border-radius:12px;background:linear-gradient(90deg,#7a3cff44,#ff4d8a33);border:1px solid #c8a0ff88;font-size:15px;text-align:center}
+.fz-fin .ok{display:block;width:100%;margin-top:14px;padding:13px;border:0;border-radius:14px;font:800 19px 'Baloo 2',system-ui,sans-serif;letter-spacing:.06em;color:#2a1400;background:linear-gradient(180deg,#fff1b8,#ffc93a 55%,#e09a10);box-shadow:0 5px 0 #8a5a08,0 10px 20px #0008;cursor:pointer}
+.fz-fin .ok:active{transform:translateY(3px);box-shadow:0 2px 0 #8a5a08}
+`;
+const addCss = () => { if (!document.head) return; if (document.getElementById('fzq-css')) return; const s = document.createElement('style'); s.id = 'fzq-css'; s.textContent = css; document.head.appendChild(s); };
+
+const layer = (S, ctx) => { addCss(); const ov = document.getElementById('fzov'); ov.classList.add('fzq-on'); const el = document.createElement('div'); el.className = 'fzq';
+  el.innerHTML = '<div class="fzq-flash"></div><div class="fzq-title"></div><div class="fzq-lt"></div><div class="fzq-champ"></div><div class="fzq-bar t"></div><div class="fzq-bar b"></div><button class="fzq-skip">Saltar</button>'; ov.appendChild(el);
+  const U = { el, skip: false, tags: [] }; const $ = (q) => el.querySelector(q);
+  $('.fzq-skip').onclick = () => { U.skip = true; $('.fzq-skip').remove(); };
+  U.wait = (ms) => U.skip ? sleep(Math.min(ms, 60)) : sleep(ms);
+  U.bars = (on) => el.classList.toggle('bars', on);
+  U.flash = () => { const f = $('.fzq-flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); };
+  U.shake = () => { const s = document.getElementById('fzst'); if (!s) return; s.classList.remove('fzq-shake'); void s.offsetWidth; s.classList.add('fzq-shake'); };
+  U.title = (kick, big, sub) => { const t = $('.fzq-title'); if (big == null) { t.classList.remove('on'); return; } t.innerHTML = `${kick ? `<small>${kick}</small>` : ''}<b>${big}</b><i></i>${sub ? `<em>${sub}</em>` : ''}`; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); };
+  U.lt = (k, kick, big, sub) => { const t = $('.fzq-lt'); if (k == null) { t.classList.remove('on'); return; } t.classList.remove('on'); void t.offsetWidth; t.innerHTML = `<div class="k">${k}</div><div class="c"><small>${kick}</small><b>${big}</b>${sub ? `<span>${sub}</span>` : ''}</div>`; requestAnimationFrame(() => t.classList.add('on')); };
+  U.champ = (name, sub) => { const t = $('.fzq-champ'); if (name == null) { t.classList.remove('on'); return; } t.innerHTML = `<div class="s"><span>優</span><span>勝</span></div><small>CAMPEÓN DE LA FIESTA KOTODAMA</small><b>${name}</b>${sub ? `<em>${sub}</em>` : ''}`; t.classList.add('on'); };
+  // etiquetas con el nombre encima de cada personaje
+  const TH = T(), v = new TH.Vector3(); U.tag = (obj, name, col) => { const d = document.createElement('div'); d.className = 'fzq-tag'; d.style.setProperty('--c', col); d.textContent = name; el.appendChild(d); U.tags.push({ d, obj }); return d; };
+  ctx.upd(() => { const st = S.st, w = st.host.clientWidth || innerWidth, h = st.host.clientHeight || innerHeight; U.tags.forEach(({ d, obj }) => { if (!obj.visible) { d.style.display = 'none'; return; } d.style.display = ''; obj.getWorldPosition(v); v.y += (obj.userData.h || 1.4) + .35; v.project(st.cam); d.style.left = ((v.x + 1) / 2 * w) + 'px'; d.style.top = ((1 - v.y) / 2 * h) + 'px'; }); });
+  U.tagsOn = (on) => U.tags.forEach(t => t.d.classList.toggle('on', on));
+  U.done = () => { ov.classList.remove('fzq-on'); el.remove(); };
+  return U; };
+
+// ---------- cámara a mano ----------
+const camTo = (st, pos, at, ms, e = ease) => { const a0 = st.camAt.clone(), p0 = st.camP.clone(); if (!ms) { st.camAt.copy(at); st.camP.copy(pos); st.camT.copy(pos); return Promise.resolve(); }
+  return st.tween(ms, (k) => { st.camAt.lerpVectors(a0, at, k); st.camP.lerpVectors(p0, pos, k); st.camT.copy(st.camP); }, e); };
+// distancia para que quepa un ancho w (y un alto h) con la cámara actual (iPhone vertical incluido)
+const fit = (st, w, h) => { const c = st.cam, vf = c.fov * Math.PI / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * c.aspect); return Math.max(w / 2 / Math.tan(hf / 2), h / 2 / Math.tan(vf / 2)); };
+const orbit = (st, c, R, y, a0, a1, ms) => st.tween(ms, (k) => { const a = a0 + (a1 - a0) * k; st.camP.set(c.x + Math.sin(a) * R, c.y + y, c.z + Math.cos(a) * R); st.camT.copy(st.camP); st.camAt.copy(c); }, (k) => k);
+
+const FK = () => G.FZK || {};
+const act = (o, n, s) => { const f = FK().act; if (f && o) f(o, n, s); };
+const face = (o, x, z) => { if (o) o.rotation.y = Math.atan2(x - o.position.x, z - o.position.z); };
+
+// personajes del escenario (copias nuevas; las del tablero se quedan como estaban)
+const cast = async (S, ctx) => { if (ctx.mons) return ctx.mons; const mk = FK().makeMon; ctx.mons = [];
+  for (const p of S.pl) { let m = null; try { m = mk ? await mk(p.c, 1.4) : null; } catch (e) { console.warn('final mon', e); } if (!m) { m = new (T().Group)(); m.userData.h = 1.4; } m.userData.noFace = true; m.traverse(o => { if (o.isMesh) o.castShadow = true; }); S.st.s.add(m); S.st.lk && S.st.lk.track && S.st.lk.track(m); ctx.mons.push(m); }
+  return ctx.mons; };
+const lineX = (n, i) => (i - (n - 1) / 2) * Math.min(2.6, 9 / Math.max(1, n - 1 || 1));
+
+// barrido de reflectores sobre varios puntos y luego se fijan en uno
+const sweep = async (U, ctx, pts, win, ms) => { const sp = ctx.spots.slice(0, 2), st = ctx.st; sp.forEach(s => { s.r = 1.05; }); const t0 = performance.now(); let cur = sp.map((s, k) => (k + 1) % pts.length);
+  sp.forEach((s, k) => s.set(pts[cur[k]], STAGE_Y)); await st.tween(300, (e) => sp.forEach(s => { s.on = e; }));
+  let iv = U.skip ? 0 : 220; while (performance.now() - t0 < ms && !U.skip) { sp.forEach((s, k) => { cur[k] = (cur[k] + 1 + Math.floor(Math.random() * (pts.length - 1))) % pts.length; }); const fr = sp.map(s => s.at.clone());
+    await st.tween(iv, (e) => sp.forEach((s, k) => s.at.lerpVectors(fr[k], pts[cur[k]], e))); SND.ka(); iv = Math.min(520, iv * 1.12); }
+  const fr = sp.map(s => s.at.clone()); await st.tween(U.skip ? 60 : 420, (e) => sp.forEach((s, k) => s.at.lerpVectors(fr[k], win, e)), eOut); };
+
+// medalla de oro con listón que baja hasta el ganador del premio
+const medal = (ctx, kj, at) => { const TH = T(), g = new TH.Group(); const face = new TH.MeshStandardMaterial({ map: medalTex(kj), metalness: .35, roughness: .3, emissive: 0x6a4808, emissiveIntensity: .45 }), rimM = new TH.MeshStandardMaterial({ color: 0xd8a030, metalness: .6, roughness: .25, emissive: 0x4a3008, emissiveIntensity: .4 });
+  const d = new TH.Mesh(new TH.CylinderGeometry(.48, .48, .09, 40), [rimM, face, face]); d.rotation.x = Math.PI / 2; g.add(d);
+  const rib = new TH.MeshStandardMaterial({ color: 0xc8201a, roughness: .6, side: 2 }); [-1, 1].forEach(s => { const r = new TH.Mesh(new TH.PlaneGeometry(.26, 1.0), rib); r.position.set(s * .2, .78, -.02); r.rotation.z = s * .38; g.add(r); });
+  const halo = new TH.Sprite(new TH.SpriteMaterial({ map: ctx.glow, color: 0xffd27a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending, opacity: .8 })); halo.scale.setScalar(2.6); halo.position.z = -.1; g.add(halo);
+  g.position.copy(at); ctx.sc.add(g); return g; };
+// columna de luz dorada
+const pillar = (ctx, at) => { const TH = T(), geo = new TH.CylinderGeometry(1.1, 1.1, 1, 32, 1, true); geo.translate(0, -.5, 0); const m = beamMat('#ffd27a'); const c = new TH.Mesh(geo, m); c.position.set(at.x, 30, at.z); c.scale.set(1, 30 - at.y, 1); c.renderOrder = 6; ctx.sc.add(c); return { c, m }; };
+
+// ================== PREMIOS SORPRESA ==================
+F.awards = async (S, got, apply) => { const st = S.st, TH = T(), FZ = FK(); let ctx, U;
+  try {
+    await (FZ.wipe ? FZ.wipe(() => { ctx = buildStage(st); }, '') : (ctx = buildStage(st), null)); if (!ctx) ctx = buildStage(st); ctx.st = st; S.finCtx = ctx;
+    U = layer(S, ctx); const mons = await cast(S, ctx), n = mons.length;
+    const spots = mons.map((m, i) => { m.position.set(lineX(n, i), STAGE_Y, 1.5); m.rotation.y = 0; return m.position.clone(); });
+    S.pl.forEach((p, i) => U.tag(mons[i], p.name, (FZ.COLS || [])[i] || '#fff'));
+    U.bars(true); SND.taiko(0, .8); SND.taiko(.35, .6); SND.sho(.5, 3.4);
+    // toma de apertura: grúa desde lo alto del festival hasta la tarima
+    const wide = fit(st, st.portrait ? 9 : 14, 7) + 3; camTo(st, new TH.Vector3(0, 16, wide + 18), new TH.Vector3(0, 6, -10), 0);
+    const crane = camTo(st, new TH.Vector3(0, 3.6, wide), new TH.Vector3(0, 2.1, 0), U.skip ? 50 : 3400);
+    await U.wait(700); U.title('Fiesta Kotodama', 'Premios sorpresa', 'Cada premio vale un sello extra'); await crane; U.tagsOn(true); mons.forEach((m, i) => act(m, i % 2 ? 'wave' : 'cheer', 2)); await U.wait(1400); U.title(null);
+    for (const [i, title, why, kj] of got) { const name = stripEmoji(title), who = S.pl[i];
+      U.lt(null); camTo(st, new TH.Vector3(0, 3.4, wide - 1), new TH.Vector3(0, 2, 0), U.skip ? 50 : 900);
+      U.title('Premio', esc(name), 'El premio es para quien ' + esc(why) + '…'); await U.wait(1300);
+      await ctx.dim(.22, U.skip ? 50 : 700); SND.roll(2.6); await sweep(U, ctx, spots.map(v => v.clone()), spots[i].clone(), 2400);
+      SND.gong(0, .8); U.flash(); U.title(null); ctx.spots.slice(0, 2).forEach(s => { s.r = .85; }); ctx.spots[2].set(spots[i], STAGE_Y); ctx.spots[2].r = .9; ctx.spots[2].on = 1; await ctx.dim(.45, 300);
+      // acercamiento heroico, de abajo
+      const at = mons[i].position.clone(); face(mons[i], at.x * .3, 9); camTo(st, at.clone().add(new TH.Vector3(at.x > 0 ? -1.4 : 1.4, .7, 4.4)), at.clone().setY(at.y + 1.0), U.skip ? 50 : 900, eOut);
+      act(mons[i], 'cheer', 3.2); mons.forEach((m, j) => { if (j !== i) act(m, 'wave', 2.5); });
+      const md = medal(ctx, kj || '賞', at.clone().add(new TH.Vector3(0, 6, .6))); SND.whoosh(.1);
+      await st.tween(U.skip ? 60 : 1100, (e) => { md.position.y = at.y + 6 - (6 - 2.1) * e; md.rotation.y = (1 - e) * Math.PI * 6; }, eOut); SND.chime(); st.burst(md.position.clone(), ['#ffd45a', '#ffffff', '#ff9a3a'], 34, { spd: 4, size: .45, g: 3 });
+      U.lt(kj || '賞', 'Premio sorpresa · ' + esc(name), esc(who.name), `${esc(why)} <span class="fzq-seal">印</span>+1 sello`); apply && apply(i, title);
+      await U.wait(1500); await st.tween(U.skip ? 50 : 500, (e) => { md.scale.setScalar(1 - e * .95); md.position.y = at.y + 2.1 - e * .9; }); ctx.sc.remove(md); st.burst(at.clone().setY(at.y + 1.2), ['#ffd45a', '#fff'], 24, { spd: 3, size: .35 }); FZ.sfx && FZ.sfx.coin && FZ.sfx.coin(3);
+      st.confetti && st.confetti(at.clone().setY(at.y + 3), LOW() ? 40 : 70); await U.wait(1300);
+      ctx.spots.forEach(s => { s.on = 0; }); await ctx.dim(1, 400); }
+    U.lt(null); await U.wait(300);
+  } catch (e) { console.error('final awards', e); }
+  finally { if (U) U.done(); }
+};
+
+// ================== GANADOR FINAL ==================
+F.winner = async (S, order) => { const st = S.st, TH = T(), FZ = FK(); let ctx = S.finCtx, U;
+  try {
+    if (!ctx || st.s !== ctx.sc) { await (FZ.wipe ? FZ.wipe(() => { ctx = buildStage(st); }, '') : null); if (!ctx || st.s !== ctx.sc) ctx = buildStage(st); ctx.st = st; S.finCtx = ctx; }
+    U = layer(S, ctx); const mons = await cast(S, ctx), n = mons.length; mons.forEach(m => { m.visible = false; m.scale.setScalar(1); });
+    S.pl.forEach((p, i) => U.tag(mons[i], p.name, (FZ.COLS || [])[i] || '#fff'));
+    const wide = fit(st, st.portrait ? 9.5 : 13.5, 6.5) + 2.5, home = new TH.Vector3(0, 3.6, wide), look = new TH.Vector3(0, 2.2, 0);
+    U.bars(true); camTo(st, new TH.Vector3(-9, 2.2, wide * .7), new TH.Vector3(0, 1.6, 0), 0); ctx.spots.forEach(s => { s.on = 0; }); await ctx.dim(.15, U.skip ? 50 : 500);
+    U.title('Fiesta Kotodama', 'Resultados finales'); camTo(st, home, look, U.skip ? 60 : 3200);
+    // el podio sube de la tarima con humo y tres golpes de taiko
+    const pods = ctx.pods.slice(0, Math.max(1, n)); pods.forEach(p => { p.visible = true; }); SND.rise(1.8);
+    for (let k = 0; k < 3; k++) { await U.wait(450); SND.taiko(0, 1); U.shake(); }
+    await st.tween(U.skip ? 60 : 1500, (e) => pods.forEach(p => { p.position.y = STAGE_Y - p.userData.h - .02 + (p.userData.h + .02) * e; }), eOut);
+    pods.forEach(p => { const t = p.userData.top(); for (let s = -1; s <= 1; s += 2) st.burst(t.clone().add(new TH.Vector3(s * 1.1, -.2, .9)), ['#d8d4e0', '#a8a4b8', '#fff'], 12, { spd: 1.6, size: 1.1, g: -.6, life: 1400 }); });
+    await U.wait(900); U.title(null); await ctx.dim(.3, 500);
+    // del último al segundo
+    const RK = ['一位', '二位', '三位', '四位'], RKS = ['Campeón', 'Segundo lugar', 'Tercer lugar', 'Cuarto lugar'];
+    for (let r = n - 1; r >= 1; r--) { const i = order[r], m = mons[i], P = pods[r] || pods[pods.length - 1], top = P.userData.top(), p = S.pl[i];
+      const sp = ctx.spots[r % 2]; sp.r = 1.2; sp.set(top, top.y); camTo(st, top.clone().add(new TH.Vector3(top.x * .15, 1.6, 6.2)), top.clone().setY(top.y + 1.1), U.skip ? 50 : 900);
+      await U.wait(500); SND.taiko(0, .9); m.position.copy(top).setY(top.y + 6); m.rotation.y = 0; m.visible = true; st.tween(300, (e) => { sp.on = e; });
+      await st.tween(U.skip ? 50 : 700, (e) => { m.position.y = top.y + 6 * (1 - eBounce(e)); }, (k) => k); st.burst(top.clone().setY(top.y + .2), ['#ffffff', '#ffd45a'], 20, { spd: 3, size: .4 }); FZ.sfx && FZ.sfx.land && FZ.sfx.land();
+      act(m, r === 1 ? 'cheer' : 'wave', 2.6); U.tags[i] && U.tags[i].d.classList.add('on');
+      U.lt(RK[r], RKS[r], esc(p.name), `<span class="fzq-seal">印</span>${p.lan} sellos <span class="fzq-coin"></span>${p.f} fichas`); await U.wait(2100); U.lt(null); }
+    // el campeón
+    const wi = order[0], wm = mons[wi], wp = pods[0].userData.top(), w = S.pl[wi];
+    ctx.spots.forEach(s => { s.on = 0; s.r = 1.2; }); camTo(st, new TH.Vector3(0, 2.6, wide - 2.5), new TH.Vector3(0, 2.4, 0), U.skip ? 50 : 1600); await ctx.dim(.06, U.skip ? 50 : 800);
+    U.title('Y el campeón es…', ''); const tb = U.el.querySelector('.fzq-title b'); if (tb) tb.remove();
+    SND.roll(3.2); const fly = []; ctx.spots.forEach((s, k) => { s.set(wp.clone().add(new TH.Vector3(rnd(-4, 4), 0, rnd(-1, 2))), STAGE_Y); fly.push(st.tween(250, (e) => { s.on = e; })); });
+    const t0 = performance.now(); while (performance.now() - t0 < 2900 && !U.skip) { const fr = ctx.spots.map(s => s.at.clone()), to = ctx.spots.map(() => new TH.Vector3(rnd(-6, 6), STAGE_Y, rnd(-2, 3))); await st.tween(380, (e) => ctx.spots.forEach((s, k) => s.at.lerpVectors(fr[k], to[k], e))); }
+    { const fr = ctx.spots.map(s => s.at.clone()); await st.tween(U.skip ? 50 : 350, (e) => ctx.spots.forEach((s, k) => { s.at.lerpVectors(fr[k], wp, e); s._y = wp.y; s.r = 1.2 - .25 * e; }), eOut); }
+    U.title(null); SND.gong(0, 1.2); SND.stamp(.05); U.flash(); U.shake();
+    const pil = pillar(ctx, wp); st.tween(1400, (e) => { pil.m.uniforms.uI.value = 2.2 * (1 - e) + .4; }); wm.position.copy(wp); wm.rotation.y = 0; wm.visible = true; wm.scale.setScalar(.05);
+    st.burst(wp.clone().setY(wp.y + .8), ['#ffd45a', '#ffffff', '#ff9a3a', '#ff4d8a'], LOW() ? 50 : 90, { spd: 7, size: .55, g: 4, life: 1200 });
+    await st.tween(U.skip ? 50 : 520, (e) => wm.scale.setScalar(.05 + .95 * (1 + Math.sin(e * Math.PI) * .25 * (1 - e)) * e), eOut); wm.scale.setScalar(1);
+    ctx.dim(1, 600); U.tagsOn(false); act(wm, 'cheer', 4); order.slice(1).forEach(j => act(mons[j], 'wave', 3));
+    // fuegos artificiales en grande
+    try { const LJ = G.FZ_LUJO; if (LJ && ctx.c) { const B = LJ.hanabi(ctx, { n: LOW() ? 4 : 7, R: 80, y0: 24, y1: 50, r: 19, size: 11 }); B.forEach((b, k) => { b.nt = .1 + k * .35; }); } } catch (e) { }
+    SND.fanfare(.15); U.champ(esc(w.name), `<span class="fzq-seal">印</span>${w.lan} sellos <span class="fzq-coin"></span>${w.f} fichas · ${esc((G.FZ_BOARDS[S.bi] || {}).n || '')}`);
+    // toma heroica de abajo y luego vuelta alrededor del campeón con lluvia de confeti y pétalos
+    await camTo(st, wp.clone().add(new TH.Vector3(1.2, -.2, 3.8)), wp.clone().setY(wp.y + 1.3), U.skip ? 50 : 1100, eOut);
+    const cf = () => { st.confetti && st.confetti(wp.clone().setY(wp.y + 4.5), LOW() ? 50 : 90); }; cf(); const cfI = setInterval(() => { if (S.finCtx === ctx && st.s === ctx.sc) cf(); }, 1500);
+    act(wm, 'dance', 8); await U.wait(1600);
+    const c = wp.clone().setY(wp.y + 1.0), R = 5.4; await orbit(st, c, R, 1.4, Math.atan2(1.2, 3.8), -1.05, U.skip ? 60 : 3200); await orbit(st, c, R, 1.4, -1.05, 1.05, U.skip ? 60 : 4200); // vuelta por delante (atrás está el biombo)
+    clearInterval(cfI); U.champ(null); pil.c.visible = false;
+    // para la tabla: plano general con todo el podio y vuelta lenta
+    await camTo(st, new TH.Vector3(0, 4, wide + 1), new TH.Vector3(0, 2.4, 0), U.skip ? 60 : 1200); U.tagsOn(true); mons.forEach(m => act(m, 'cheer', 2));
+    let a = 0; ctx.upd((t, dt) => { if (ctx.idle) { a += dt * .25; const yw = Math.sin(a) * .5; st.camP.set(Math.sin(yw) * (wide + 1), 4 + Math.sin(a * 1.7) * .4, Math.cos(yw) * (wide + 1)); st.camT.copy(st.camP); st.camAt.set(0, 2.4, 0); } }); ctx.idle = true;
+    U.bars(false);
+  } catch (e) { console.error('final winner', e); }
+  finally { if (U) { const el = U.el; el.querySelector('.fzq-skip') && el.querySelector('.fzq-skip').remove(); F._U = U; } }
+};
+addCss();
+F.end = () => { if (F._U) { F._U.done(); F._U = null; } };
+})();
