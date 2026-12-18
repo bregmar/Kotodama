@@ -204,12 +204,16 @@ MINI.zabuton = { n: '¡Al Cojín!', e: '🎶', noDress: true, d: 'Sillas musical
     const off = C.pads(S0.pl, 'stick', (i, x, y) => { P[i].ix = x; P[i].iz = y; });
     vlook(st, new TH.Vector3(0, .5, -.2), 7.6, 6.2); st.camP.copy(st.camT); await C.countdown(); // más lejos y bajo: se ven las armaduras y el nicho
     let outN = 0, round = 0;
+    // emociones de videojuego (fiesta-emociones.js): marca manga sobre la cabeza + retrato que salta en la orilla; sin emojis
+    const E = G.FZ_EMO && !G.FZ_EMO.off() ? G.FZ_EMO : null, pinfo = (i) => ({ c: S0.pl[i].c, name: S0.pl[i].name, color: col(i), side: i % 2 ? 'r' : 'l' });
+    const emoSit = (i, k, m) => { if (!E) { tags.set(i, '😌'); return; } const first = k === 1 && m > 1, last = k === m && m > 1; tags.set(i, E.icon('alivio'));
+      E.mark(st, P[i].mon, first ? 'alegria' : 'alivio', 1400); E.pop({ ...pinfo(i), label: first ? '¡PRIMERO!' : last ? '¡JUSTO A TIEMPO!' : m === 1 ? '¡EL ÚLTIMO COJÍN!' : '¡A SALVO!', tipo: first || m === 1 ? 'alegria' : last ? 'shock' : 'alivio', snd: first || m === 1 ? 'joy' : 'pop', ms: 1500 }); };
     while (P.filter(p => p.alive).length > 1) { round++; const alive = P.map((p, i) => i).filter(i => P[i].alive), m = alive.length - 1;
       // cojines nuevos, en lugares al azar dentro del círculo
       const cu = []; for (let k = 0; k < m; k++) { let x, z, ok = false, tries = 0; while (!ok && tries++ < 40) { const a = rnd(0, Math.PI * 2), r = rnd(0, 1.7); x = Math.cos(a) * r; z = Math.sin(a) * r; ok = cu.every(c => Math.hypot(c.x - x, c.z - z) > 1.1); }
         const g = mesh(new TH.BoxGeometry(.8, .14, .8), Mt([0x8e44ad, 0xc0392b, 0x2e86c1][k % 3], { roughness: .9 })); g.position.set(x, .08, z); g.scale.setScalar(.01); sc.add(g); st.tween(300, q => g.scale.setScalar(Math.max(.01, q))); cu.push({ g, x, z, by: -1 }); }
-      alive.forEach((i, k) => { const p = P[i]; p.seat = -1; p.ang = k / alive.length * Math.PI * 2; tags.set(i, ''); }); tags.place();
-      await C.banner(`🎶 Ronda ${round}<small>${m} ${m === 1 ? 'cojín' : 'cojines'} para ${alive.length}</small>`, 1300);
+      alive.forEach((i, k) => { const p = P[i]; p.seat = -1; p.ang = k / alive.length * Math.PI * 2; tags.set(i, ''); }); tags.place(); let seated = 0;
+      await C.banner(`Ronda ${round}<small>${m} ${m === 1 ? 'cojín' : 'cojines'} para ${alive.length}</small>`, 1300);
       // música: shamisen sintetizado; para en un momento al azar
       const dur = rnd(3, 6.5); let stopped = false, ct = 0, note = 0;
       await F.runLoop(st, (t, dt) => { if (t < dur) { ct -= dt; if (ct <= 0) { ct = .22; const f = 330 * Math.pow(2, PENTA[(note += 1 + ri(3)) % PENTA.length] / 12); C.tone(f, 0, .2, 'triangle', .06, f * .98); }
@@ -220,16 +224,19 @@ MINI.zabuton = { n: '¡Al Cojín!', e: '🎶', noDress: true, d: 'Sillas musical
           if (p.cpu) { if (t < p.react) { p.ix = p.iz = 0; } else { const free = cu.filter(c => c.by < 0).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (free) { const dx = free.x - p.x, dz = free.z - p.z, l = Math.hypot(dx, dz) || 1; p.ix = dx / l; p.iz = dz / l; } } }
           const l = Math.hypot(p.ix, p.iz); if (l > .15) { const s = Math.min(1, l); p.x += p.ix / l * s * 3 * dt; p.z += p.iz / l * s * 3 * dt; X().turnTo(p.mon, Math.atan2(p.ix, p.iz), dt); p.mon.userData.lean = .15; } else p.mon.userData.lean = 0;
           const rr = Math.hypot(p.x, p.z); if (rr > R + .4) { p.x *= (R + .4) / rr; p.z *= (R + .4) / rr; }
-          const c = cu.find(c => c.by < 0 && Math.hypot(c.x - p.x, c.z - p.z) < .45); if (c) { c.by = i; p.seat = cu.indexOf(c); p.x = c.x; p.z = c.z; C.sfx.coin(1); act(p.mon, 'jump', .6); tags.set(i, '😌'); tags.place(); }
+          const c = cu.find(c => c.by < 0 && Math.hypot(c.x - p.x, c.z - p.z) < .45); if (c) { c.by = i; p.seat = cu.indexOf(c); p.x = c.x; p.z = c.z; C.sfx.coin(1); act(p.mon, 'jump', .6); seated++; emoSit(i, seated, m); tags.place(); }
           p.mon.position.set(p.x, p.seat >= 0 ? .14 : 0, p.z); });
         // empujoncitos entre los que corren
         // no se atraviesan: los sentados no se mueven y quien corre se desliza a su lado (radio chico junto a los cojines para que quepa en el de al lado)
         C.sep(alive.map(k => ({ o: P[k].mon, fixed: P[k].seat >= 0, r: P[k].seat >= 0 ? .22 : .4 })), { R: R + .4 }); alive.forEach(k => { if (P[k].seat < 0) { P[k].x = P[k].mon.position.x; P[k].z = P[k].mon.position.z; } });
         return cu.every(c => c.by >= 0) || t > dur + 12; });
-      const loser = alive.filter(i => P[i].seat < 0); const lo = loser.length ? loser[0] : alive[ri(alive.length)]; P[lo].alive = false; P[lo].out = ++outN; act(P[lo].mon, 'fall', 1.4); C.sfx.lose(); tags.set(lo, '💨 ¡Sin cojín!'); tags.place();
-      await C.banner(`💨 ¡${C.esc(S0.pl[lo].name)} se quedó sin cojín!`, 1300, 'bad'); const pm = P[lo].mon, p0 = pm.position.clone(); await st.tween(500, k => { pm.position.set(p0.x * (1 + k * .9), 0, p0.z + k * 1.5); }); pm.visible = false; tags.set(lo, '');
+      const loser = alive.filter(i => P[i].seat < 0); const lo = loser.length ? loser[0] : alive[ri(alive.length)]; P[lo].alive = false; P[lo].out = ++outN;
+      if (E) { tags.set(lo, ''); E.mark(st, P[lo].mon, 'shock', 900); C.sfx.lose(); if (G.FZ_ANIM && G.FZ_ANIM.dizzy) G.FZ_ANIM.dizzy(P[lo].mon, 3.6); else act(P[lo].mon, 'fall', 3); await sleep(550);
+        await E.cine(st, P[lo].mon, { ...pinfo(lo), mood: 'lose', kanji: '落', title: '¡SIN COJÍN!', sub: `${S0.pl[lo].name} queda fuera`, ms: 2100 }); vlook(st, new TH.Vector3(0, .5, -.2), 7.6, 6.2); }
+      else { act(P[lo].mon, 'fall', 1.4); C.sfx.lose(); tags.set(lo, '💨 ¡Sin cojín!'); tags.place(); await C.banner(`💨 ¡${C.esc(S0.pl[lo].name)} se quedó sin cojín!`, 1300, 'bad'); } const pm = P[lo].mon, p0 = pm.position.clone(); await st.tween(500, k => { pm.position.set(p0.x * (1 + k * .9), 0, p0.z + k * 1.5); }); pm.visible = false; tags.set(lo, '');
       cu.forEach(c => sc.remove(c.g)); }
-    off(); const w = P.findIndex(p => p.alive); P.forEach(p => p.pts = p.alive ? 99 : p.out); P[w].mon.position.set(0, 0, 0); tags.set(w, '👑'); tags.place();
+    off(); const w = P.findIndex(p => p.alive); P.forEach(p => p.pts = p.alive ? 99 : p.out); P[w].mon.position.set(0, 0, 0); if (E) { tags.set(w, ''); act(P[w].mon, 'cheer', 3.4); st.confetti(new TH.Vector3(0, 3, 0), 60); C.sfx.fan(); await E.cine(st, P[w].mon, { ...pinfo(w), mood: 'win', kanji: '王', title: '¡REY DEL COJÍN!', sub: `${S0.pl[w].name} ganó el último cojín`, ms: 2600 }); tags.set(w, E.icon('corona')); tags.place(); await sleep(500); tags.rm(); return rank(P); }
+    tags.set(w, '👑'); tags.place();
     await C.banner(`🎶 ¡${C.esc(S0.pl[w].name)} ganó el último cojín!`, 1300); st.confetti(new TH.Vector3(0, 3, 0), 60); C.sfx.fan(); act(P[w].mon, 'cheer', 2); await sleep(1400); tags.rm(); return rank(P); } };
 
 })();
