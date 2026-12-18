@@ -19,3 +19,16 @@
 .gph-on.gph-b.gph-in{width:66px;height:25px;bottom:auto;top:-6px}
 @keyframes gphIn{from{opacity:0;scale:.6}to{opacity:1;scale:1}}
 @media (max-width:500px){.gph-tr{width:80px;height:38px}.gph-it em{font-size:12.5px;max-width:150px}.gph-row{gap:6px 10px}.gph-on.gph-b{width:74px;height:28px}}
+/* Arena con control (arena-gamepad.js): sello dentro de cada poder, en los cambios de criatura y en el Golpe Final */
+.agp{position:absolute;pointer-events:none;background:center/contain no-repeat;z-index:3;filter:drop-shadow(0 2px 2px #0008);animation:gphIn .35s cubic-bezier(.3,1.6,.5,1) both}
+.agp.agp-mv{width:74px;height:28px;right:6px;top:50%;margin-top:-14px}
+.ar-mb.agp-has{padding-right:84px}
+.agp.agp-sw{width:26px;height:27px;right:-2px;top:-2px}
+.ar-sw button.agp-has{overflow:visible}
+.agp.agp-fin{width:92px;height:35px;right:10px;top:50%;margin-top:-17px}
+.agp.agp-q{width:84px;height:32px;right:8px;top:50%;margin-top:-16px}
+.ar-qo .btn.agp-has{padding-right:100px}
+.ar-mb.gp-hit{transform:translateY(4px);filter:brightness(1.25)}
+.ar-mb.agp-no{animation:agpNo .38s}
+@keyframes agpNo{20%,60%{translate:-5px 0}40%,80%{translate:5px 0}}
+@media (max-width:560px){.agp.agp-mv{width:58px;height:22px;right:4px;margin-top:-11px}.ar-mb.agp-has{padding-right:64px}.agp.agp-fin{width:74px;height:28px;margin-top:-14px}}

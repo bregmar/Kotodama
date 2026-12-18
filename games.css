@@ -514,6 +514,7 @@ body.pz-on .ar-ov{z-index:220}
 .fz-cstory b{font-size:1.15em;font-weight:800;color:#d2335c}
 .fz-cs3d{cursor:grab;touch-action:none}
 .fz-cs3d::after{content:"↻ Gira con el dedo";position:absolute;left:50%;bottom:22px;transform:translateX(-50%);font-size:11px;font-weight:700;background:#0005;border-radius:99px;padding:2px 10px;pointer-events:none;opacity:.85}
+body:has(.fz-cs-sl[data-gp]) .fz-cs3d::after{content:"↻ Gira con el dedo o con R1 / R2"}
 
 .fz-emb b{writing-mode:vertical-rl;font-size:clamp(20px,5vw,34px);line-height:1;white-space:nowrap}
 .fz-map{flex:0 0 min(86vw,600px)}

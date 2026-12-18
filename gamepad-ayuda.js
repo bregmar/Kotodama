@@ -72,6 +72,7 @@ ${[['U', 30, 12, 0], ['D', 30, 48, 180], ['L', 12, 30, 270], ['R', 48, 30, 90]].
     'g:incienso': { s: 'Sigue el humo', b: ['Salta (en el aire: aplasta)', 'Pega'] },
     'g:matcha': { b: ['Toca'], a: 'Bate' },
     'g:omikuji': { b: ['Atrapa solo el 大吉'] },
+    'g:ojos': { s: 'Mueve el pincel (también la cruceta)', b: ['Mantén para pintar'] },
     'd:hata': { b: ['Bandera roja', 'Bandera blanca'], a: 'Izquierda = bandera roja · derecha = bandera blanca' },
     'd:mame': { b: ['Ventana del centro', 'Ventana de la derecha', 'Ventana de la izquierda'], o: [2, 0, 1] },
     'd:karuta': { b: ['1.ª carta', '2.ª carta', '3.ª carta', '4.ª carta'] },

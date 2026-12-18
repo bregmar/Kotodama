@@ -67,14 +67,18 @@
     ['#pr', '#go'].forEach(q => { const b = document.querySelector('.fz-mi ' + q); if (b && visible(b)) out.push(b); }); return out; };
   const press = () => { if (!focus || !reachable().includes(focus)) return move(0, 0); const el = focus, [x, y] = mid(el); ptr(el, 'pointerdown', x, y, 90); ptr(el, 'pointerup', x, y, 90); if (typeof el.click === 'function') el.click(); else el.dispatchEvent(new MouseEvent('click', { bubbles: true })); if (el.matches('.fz-el-rc, .fz-el-th')) { const go = document.querySelector('.fz-el #go'); if (go && visible(go)) setFocus(go); } };
   // en el tablero solo el control de quien tiene el turno mueve el cuadro (si ese jugador tiene control)
-  const navAllowed = (k, n) => { const s = S(); if (!s || s.who == null) return true; const l = locals(s), w = l.indexOf(s.who); return w < 0 || w >= n || w === k; };
+  const navAllowed = (k, n) => { const s = S(); if (!document.querySelector('#fzov')) return true; /* fuera de la Fiesta (Arena, ajedrez…) cualquier control navega */ if (!s || s.who == null) return true; const l = locals(s), w = l.indexOf(s.who); return w < 0 || w >= n || w === k; };
 
   // ---------- un control ----------
   const run = (gp, k, n, now) => { const c = st[k] || (st[k] = { held: {}, stick: null, act: {} }); const B = gp.buttons, A = gp.axes;
+    // batallas de la Arena (arena-gamepad.js): cada poder va en su propio botón; ahí no hay cuadro amarillo
+    if (G.GP_HOOK && !document.querySelector('#fzov') && G.GP_HOOK(gp, k)) { B.forEach((b, j) => { c.held[j] = pressed(b); }); if (c.stick) c.stick = null; if (focus) setFocus(null); return; }
     const edge = (j) => { const p = pressed(B[j]), was = c.held[j]; c.held[j] = p; return p && !was ? 1 : !p && was ? -1 : 0; };
     let ax = A[0] || 0, ay = A[1] || 0; if (pressed(B[14])) ax = -1; if (pressed(B[15])) ax = 1; if (pressed(B[12])) ay = -1; if (pressed(B[13])) ay = 1;
     const m = Math.hypot(ax, ay); if (m < .18) { ax = 0; ay = 0; } else if (m > 1) { ax /= m; ay /= m; }
     const s = S(), i = s ? playerOf(k) : null, T = i != null ? targetsOf(i) : { stick: null, btns: [], arw: {} };
+    // minijuegos que leen el control ellos mismos (Ojito de Daruma: la palanca mueve el pincel): aquí no se toca nada
+    if (i != null && G._gpOwn && G._gpOwn(i)) { for (let j = 0; j < 16; j++) edge(j); return; }
     const pool = k === 0 && i != null && !T.stick && !Object.keys(T.arw).length ? introPool(i) : null;
     if (pool && pool.length) { const e0 = edge(0), e1 = edge(1), e2 = edge(2), e9 = edge(9); [3, 4, 5, 6, 7].forEach(edge);
       if (!pool.includes(focus)) setFocus(pool[0]);

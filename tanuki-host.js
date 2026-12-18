@@ -1,0 +1,174 @@
+// tanuki-host.js — Tanuki con esqueleto propio (pedido de Mario, 2026-12-18: «al comienzo, cuando está explicando,
+// la cabeza y el sombrero se tambalean deformándose; necesitamos que sea más premium… sorpréndeme»).
+// El modelo de Tanuki es una sola malla sin huesos. Antes se movía con el efecto de «gelatina» (K.softBody), que dobla la
+// figura y deformaba la cabeza y el sombrero. Aquí se le pone un esqueleto virtual en el sombreador: cadera, torso, cabeza
+// (con sombrero y orejas), dos brazos y cola. Cada parte se mueve RÍGIDA (solo gira), y las uniones (cuello bajo la cuerda,
+// hombros, cintura, base de la cola) se mezclan suave. El sombrero nunca se deforma.
+// Encima: resortes (todo llega con inercia y se asienta), parpadeo, gestos al hablar (asiente con las sílabas, abre los
+// brazos en «¡!», ladea la cabeza en «¿?»), señala con el farol lo que explica, y entrada/salida «¡dorón!» con hoja y humo.
+// localStorage.kTkRig = '0' lo apaga (vuelve el Tanuki de antes).
+(function () {
+const G = (window.K = window.K || {}).games = K.games || {}; const T = () => window.THREE;
+const R = G.FZ_TKRIG = { on: localStorage.kTkRig !== '0' };
+// puntos del esqueleto en el espacio del cuerpo, en altos de Tanuki (0 = pies, 1 = punta del sombrero); +x = su izquierda (farol), +z = al frente
+const J = { hip: [0, .17, 0], neck: [0, .48, .02], shL: [.19, .47, 0], shR: [-.19, .47, 0], tail: [0, .24, -.19] };
+// ojos (centro y radio) para el parpadeo: medidos en la vista de frente (tools: /home/user/t/view.js)
+R.EYE = { y: .614, x: .094, ox: .039, rx: .057, ry: .053, z: .12 };
+const RIG = `uniform mat4 uKA; uniform mat4 uKB[6];
+varying vec3 vKR;
+mat4 kRig(vec3 p) { vec3 q = (uKA * vec4(p, 1.0)).xyz;
+  float up = smoothstep(.09, .21, q.y), ax = abs(q.x);
+  float arm = smoothstep(.17, .215, ax) * smoothstep(.35, .41, q.y) * (1.0 - smoothstep(.535, .57, q.y));
+  float tr = smoothstep(.19, .25, -q.z) * (1.0 - smoothstep(.6, .66, q.y));
+  float hd = smoothstep(.455, .50, q.y) * (1.0 - arm) * (1.0 - tr);
+  float tl = tr * (1.0 - arm);
+  float aL = arm * step(0.0, q.x), aR = arm - aL, to = max(0.0, 1.0 - hd - arm - tl);
+  return uKB[0] * (1.0 - up) + (uKB[1] * to + uKB[2] * hd + uKB[3] * aL + uKB[4] * aR + uKB[5] * tl) * up; }
+`;
+const BLINK = `float kLidV = 0.0; uniform float uKBl; uniform vec4 uKE; uniform vec3 uKE2;
+vec2 kEd(vec2 c) { return (vKR.xy - c) / uKE2.xy; }
+float kCov(vec2 c) { vec2 d = kEd(c); float r = length(d); if (r > 1.25 || vKR.z < uKE2.z) return 0.0;
+  float edge = 1.0 - 2.16 * uKBl; // borde del párpado: baja de arriba (1) hasta abajo (-1)
+  return smoothstep(edge - .08, edge + .08, d.y) * (1.0 - smoothstep(1.0, 1.2, r)); }
+float kArc(vec2 c) { vec2 d = kEd(c); if (vKR.z < uKE2.z) return 0.0; // ojo cerrado: rayita curva ︶
+  return (1.0 - smoothstep(.04, .11, abs(d.y + .2 - .42 * d.x * d.x))) * (1.0 - smoothstep(.7, .9, abs(d.x))) * smoothstep(.85, 1.0, uKBl); }
+`;
+const mats = new WeakMap();
+const patch = (mt, U, kind) => { const prev = mt.onBeforeCompile; mt.onBeforeCompile = (sh, r) => { if (prev) prev.call(mt, sh, r); Object.assign(sh.uniforms, U);
+    sh.vertexShader = RIG + sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n { mat4 kM0 = kRig(position); objectNormal = normalize(mat3(kM0) * objectNormal); }')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vKR = (uKA * vec4(position, 1.0)).xyz; transformed = (kRig(position) * vec4(transformed, 1.0)).xyz;');
+    if (kind === 'c') sh.fragmentShader = 'varying vec3 vKR;\n' + BLINK + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+ if (uKBl > .01) { float kl = max(kCov(uKE.xy), kCov(uKE.zw)), ka = max(kArc(uKE.xy), kArc(uKE.zw));
+   kLidV = kl; diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.018, .014, .013), vec3(.55, .38, .26), ka), kl); }`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 1.0, kLidV);');
+    else sh.fragmentShader = 'varying vec3 vKR;\n' + sh.fragmentShader; };
+  const k0 = mt.customProgramCacheKey ? mt.customProgramCacheKey.bind(mt) : () => ''; mt.customProgramCacheKey = () => k0() + '|tkRig' + kind; mt.needsUpdate = true; };
+
+// ---------- resortes ----------
+const spring = (k = 120, d = 2 * Math.sqrt(120) * .8) => ({ x: 0, v: 0, t: 0, k, d });
+const stepS = (s, dt) => { const a = s.k * (s.t - s.x) - s.d * s.v; s.v += a * dt; s.x += s.v * dt; };
+const rnd = (a, b) => a + Math.random() * (b - a);
+const ease = (k) => k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k);
+const bump = (k, a, b) => ease((k - a) / Math.max(1e-3, b - a)); // 0→1 entre a y b
+
+// R.rig(g, mesh, body, h, props): pone el esqueleto. Devuelve el controlador (g.userData.rig).
+R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) return null;
+  let main = null; m.traverse(o => { if (o.isMesh && !main) main = o; }); if (!main) return null;
+  g.updateMatrixWorld(true);
+  const A = new TH.Matrix4().copy(body.matrixWorld).invert().multiply(main.matrixWorld); // malla → cuerpo
+  const An = new TH.Matrix4().makeScale(1 / h, 1 / h, 1 / h).multiply(A), Ai = new TH.Matrix4().copy(An).invert();
+  const U = { uKA: { value: An }, uKB: { value: Array.from({ length: 6 }, () => new TH.Matrix4()) }, uKBl: { value: 0 },
+    uKE: { value: { x: R.EYE.ox + R.EYE.x, y: R.EYE.y, z: R.EYE.ox - R.EYE.x, w: R.EYE.y } }, uKE2: { value: new TH.Vector3(R.EYE.rx, R.EYE.ry, R.EYE.z) } };
+  m.traverse(o => { if (!o.isMesh || !o.material) return; (Array.isArray(o.material) ? o.material : [o.material]).forEach(mt => { if (!mats.has(mt)) { mats.set(mt, 1); patch(mt, U, 'c'); } });
+    if (TH.MeshDepthMaterial) { try { const dm = new TH.MeshDepthMaterial({ depthPacking: TH.RGBADepthPacking }); patch(dm, U, 'd'); o.customDepthMaterial = dm; } catch (e) { } } });
+  // canales (radianes): torso, cabeza, brazos (z = subir, y = hacia delante), cola; y la raíz (salto, giro)
+  const ch = {}; const mk = (n, k, z) => { ch[n] = spring(k, 2 * Math.sqrt(k) * (z || .75)); };
+  ['tx', 'ty', 'tz'].forEach(n => mk(n, 70, .7)); ['hx', 'hy', 'hz'].forEach(n => mk(n, 150, .62)); ['lx', 'ly', 'lz', 'rx', 'ry', 'rz'].forEach(n => mk(n, 95, .6)); ['cy', 'cz'].forEach(n => mk(n, 40, .35));
+  mk('py', 160, .55); mk('pr', 60, .8); mk('ps', 220, .42); ch.ps.x = ch.ps.t = 1;
+  const lanP = props && props[0], btP = props && props[1]; const swing = { lx: spring(30, 2), lz: spring(30, 2) };
+  const rest = (props || []).map(o => o.matrix.clone()); (props || []).forEach(o => { o.matrixAutoUpdate = false; });
+  const C = { ch, U, look: null, lookW: null, gest: null, g0: 0, talk: 0, talkT: 0, blinkAt: performance.now() / 1000 + rnd(1.5, 3), blink: 0, yaw0: 0, hop: 0, last: 0, imp: [] };
+  const v3 = new TH.Vector3(), q = new TH.Quaternion(), M = new TH.Matrix4(), Mt = new TH.Matrix4(), P = new TH.Matrix4(), Pi = new TH.Matrix4(), S1 = new TH.Matrix4(), S2 = new TH.Matrix4();
+  // rotación XYZ alrededor del punto j (en altos)
+  const rotAt = (out, j, rx, ry, rz) => { const cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry), cz = Math.cos(rz), sz = Math.sin(rz);
+    // R = Ry * Rx * Rz (gira primero en su propio eje z: subir brazo / ladear cabeza; luego asentir; luego voltear)
+    S1.set(cz, -sz, 0, 0, sz, cz, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1); S2.set(1, 0, 0, 0, 0, cx, -sx, 0, 0, sx, cx, 0, 0, 0, 0, 1); S2.multiply(S1); S1.set(cy, 0, sy, 0, 0, 1, 0, 0, -sy, 0, cy, 0, 0, 0, 0, 1); S1.multiply(S2);
+    P.makeTranslation(j[0], j[1], j[2]); Pi.makeTranslation(-j[0], -j[1], -j[2]); out.copy(P).multiply(S1).multiply(Pi); return out; };
+  const B = { tor: new TH.Matrix4(), head: new TH.Matrix4(), aL: new TH.Matrix4(), aR: new TH.Matrix4(), tail: new TH.Matrix4() };
+  const toMesh = (out, Mb) => out.copy(Ai).multiply(Mb).multiply(An);
+  const H = new TH.Matrix4().makeScale(h, h, h), Hi = new TH.Matrix4().makeScale(1 / h, 1 / h, 1 / h);
+  const propM = (o, k, Mb, sw) => { if (!o) return; // botella: va en la mano y gira con el brazo; farol: la mano lo lleva pero cuelga derecho y se mece
+    if (!sw) { M.copy(H).multiply(Mb).multiply(Hi); o.matrix.copy(M).multiply(rest[k]); o.matrixWorldNeedsUpdate = true; return; }
+    const rp = v3.setFromMatrixPosition(rest[k]), hp = rp.clone().multiplyScalar(1 / h).applyMatrix4(Mb).multiplyScalar(h);
+    const top = rp.clone().add(new TH.Vector3(0, .2, 0)); const c1 = Math.cos(sw[0]), s1 = Math.sin(sw[0]), c2 = Math.cos(sw[1]), s2 = Math.sin(sw[1]);
+    M.makeTranslation(hp.x - rp.x, hp.y - rp.y, hp.z - rp.z).multiply(Mt.makeTranslation(top.x, top.y, top.z)); S1.set(c2, -s2, 0, 0, s2, c2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1); S2.set(1, 0, 0, 0, 0, c1, -s1, 0, 0, s1, c1, 0, 0, 0, 0, 1);
+    M.multiply(S2).multiply(S1).multiply(Mt.makeTranslation(-top.x, -top.y, -top.z)); o.matrix.copy(M).multiply(rest[k]); o.matrixWorldNeedsUpdate = true; };
+  // ---------- gestos ----------
+  // cada gesto: (k segundos, tgt) → pone metas encima de la pose base; devuelve false al terminar
+  const GEST = {
+    wave: (k, t, o) => { const side = o.side || 1, a = side > 0 ? 'l' : 'r'; t[a + 'z'] = 1.25 + Math.sin(k * 11) * .32 * bump(k, .15, .35); t[a + 'y'] = -.25; t.hz += side * .12; t.tz += -side * .05; t.hx += -.05; return k < (o.secs || 2); },
+    cheer: (k, t, o) => { const n = Math.floor(k / .62), u = k - n * .62; if (n > 1) return false;
+      if (u < .16) { t.tx += .16; t.lz = -.25; t.rz = -.25; t.py = -.05; } else if (u < .45) { t.py = .3; t.lz = 1.45; t.rz = 1.45; t.tx += -.12; t.hx += -.15; } else { t.py = 0; t.lz = 1.1; t.rz = 1.1; t.tx += .05; }
+      return true; },
+    bow: (k, t, o) => { const w = bump(k, 0, .35) * (1 - bump(k, (o.secs || 1.6) - .45, (o.secs || 1.6))); t.tx += .48 * w; t.hx += .22 * w; t.lz -= .35 * w; t.rz -= .35 * w; t.ly += -.35 * w; t.ry += .35 * w; return k < (o.secs || 1.6); },
+    point: (k, t, o) => { const side = o.side || 1, a = side > 0 ? 'l' : 'r', w = bump(k, 0, .25) * (1 - bump(k, (o.secs || 2.2) - .4, o.secs || 2.2));
+      t[a + 'z'] += .55 * w; t[a + 'y'] += (side > 0 ? -1 : 1) * .95 * w; t.tz += -side * .04 * w; t.hz += side * .08 * w; return k < (o.secs || 2.2); },
+    present: (k, t, o) => { const w = bump(k, 0, .3) * (1 - bump(k, (o.secs || 1.6) - .4, o.secs || 1.6)); t.lz += .75 * w; t.rz += .75 * w; t.ly += .3 * w; t.ry -= .3 * w; t.tx -= .1 * w; t.hx -= .12 * w; return k < (o.secs || 1.6); },
+    dance: (k, t, o) => { const s = Math.sin(k * 7); t.tz += s * .16; t.hz += -s * .14; t.lz = .9 + s * .5; t.rz = .9 - s * .5; t.py = Math.abs(Math.sin(k * 7)) * .12; return k < (o.secs || 2); },
+    fall: (k, t, o) => { const w = Math.sin(Math.min(1, k / (o.secs || 1.2)) * Math.PI); t.tz += .45 * w; t.hz += .25 * w; t.lz += .9 * w; t.rz -= .2 * w; return k < (o.secs || 1.2); },
+    nod: (k, t) => { t.hx += Math.sin(Math.min(1, k / .5) * Math.PI * 2) * .18; return k < .5; },
+    spin: (k, t, o) => { return k < .01; },
+  };
+  GEST.jump = GEST.cheer;
+  const ctl = {
+    act(n, secs) { if (n === 'jump' || n === 'cheer' || n === 'dance' || n === 'wave' || n === 'bow' || n === 'fall' || n === 'present' || n === 'nod') { C.gest = { n, f: GEST[n], o: { secs, side: n === 'wave' ? (Math.random() < .5 ? 1 : -1) : 1 } }; C.g0 = performance.now() / 1000; } },
+    point(side, secs) { C.gest = { n: 'point', f: GEST.point, o: { side, secs } }; C.g0 = performance.now() / 1000; },
+    wave(side, secs) { C.gest = { n: 'wave', f: GEST.wave, o: { side, secs } }; C.g0 = performance.now() / 1000; },
+    // mirar hacia un punto del mundo (o null): voltea cabeza y un poco el torso
+    look(p) { C.look = p ? p.clone() : null; },
+    talk(on) { C.talk = on ? 1 : 0; },
+    // una sílaba: asiente un poquito; «!» abre los brazos; «?» ladea la cabeza
+    syl(chr) { if (!C.talk) return; const s = ch; s.hx.v += rnd(.9, 1.6); s.hy.v += rnd(-.5, .5); if (Math.random() < .25) { s.lz.v += rnd(1, 2.5); s.rz.v += rnd(1, 2.5); } s.tx.v += rnd(.1, .3); },
+    accent(kind) { const s = ch; if (kind === '!') { s.lz.v += 4; s.rz.v += 4; s.hx.v -= 1.5; s.py.v += .9; } else if (kind === '?') { s.hz.v += (Math.random() < .5 ? -1 : 1) * 2.2; } else if (kind === '.') { s.hx.v += 1.2; } },
+    blink() { C.blinkAt = 0; },
+    pop() { ch.ps.x = .02; ch.ps.v = 0; ch.ps.t = 1; ch.pr.x = -Math.PI * 2; ch.pr.v = 0; ch.pr.t = 0; },
+    tick, ch, C,
+  };
+  // ---------- cada cuadro ----------
+  function tick() { const now = performance.now() / 1000; let dt = C.last ? Math.min(.05, now - C.last) : 1 / 60; C.last = now; if (dt <= 0) return;
+    const t = {}; for (const n in ch) t[n] = 0; t.ps = 1;
+    // pose base viva: respira, mira alrededor, mueve la cola, brazos sueltos
+    t.tx = Math.sin(now * 1.6) * .02; t.tz = Math.sin(now * .9) * .025; t.hx = Math.sin(now * 1.6 - .5) * .03; t.hy = Math.sin(now * .37) * .14; t.hz = Math.sin(now * .53) * .05;
+    t.lz = .05 + Math.sin(now * 1.6 + .3) * .04; t.rz = .05 + Math.sin(now * 1.6 + .9) * .04; t.cy = Math.sin(now * 2.1) * .11; t.cz = Math.sin(now * 1.3) * .04;
+    if (C.talk) { t.hx += Math.sin(now * 5.3) * .035; t.lz += .12 + Math.sin(now * 2.7) * .08; t.rz += .12 + Math.sin(now * 2.3 + 1) * .08; t.ly -= .15; t.ry += .15; }
+    // mirar: cabeza hasta ±0.75 rad, el torso acompaña un tercio
+    if (C.look) { g.updateMatrixWorld(); const inv = M.copy(g.matrixWorld).invert(); v3.copy(C.look).applyMatrix4(inv); const yaw = Math.max(-1.1, Math.min(1.1, Math.atan2(v3.x, v3.z))), pit = Math.max(-.35, Math.min(.3, -Math.atan2(v3.y - h * .65, Math.hypot(v3.x, v3.z)) * .5));
+      t.hy = yaw * .62; t.ty = yaw * .3; t.hx += pit; }
+    if (C.gest) { const k = now - C.g0; if (!C.gest.f(k, t, C.gest.o)) C.gest = null; }
+    if (!C.freeze) for (const n in ch) { ch[n].t = t[n]; stepS(ch[n], dt); }
+    const c = ch; rotAt(B.tor, J.hip, c.tx.x, c.ty.x, c.tz.x);
+    B.head.copy(B.tor).multiply(rotAt(M, J.neck, c.hx.x, c.hy.x, c.hz.x));
+    B.aL.copy(B.tor).multiply(rotAt(M, J.shL, c.lx.x, c.ly.x, c.lz.x)); B.aR.copy(B.tor).multiply(rotAt(M, J.shR, c.rx.x, c.ry.x, -c.rz.x));
+    B.tail.copy(B.tor).multiply(rotAt(M, J.tail, 0, c.cy.x, c.cz.x));
+    const UB = U.uKB.value; UB[0].identity(); toMesh(UB[1], B.tor); toMesh(UB[2], B.head); toMesh(UB[3], B.aL); toMesh(UB[4], B.aR); toMesh(UB[5], B.tail);
+    // farol: se mece como péndulo según cómo se mueve el brazo
+    swing.lx.t = c.ly.v * .12 - c.tx.v * .12 - c.tx.x; swing.lz.t = c.lz.v * .14 + c.tz.x * 0 - c.lz.x * 0; stepS(swing.lx, dt); stepS(swing.lz, dt);
+    propM(lanP, 0, B.aL, [swing.lx.x + Math.sin(now * 2.6) * .06, swing.lz.x]); propM(btP, 1, B.aR);
+    // raíz rígida: salto, giro de aparición, escala con rebote (sin deformar)
+    body.position.y = c.py.x * h; body.rotation.set(0, c.pr.x, 0); body.scale.setScalar(Math.max(.01, c.ps.x));
+    // parpadeo (a veces doble)
+    if (now > C.blinkAt) { C.blink = now; C.blinkAt = now + (Math.random() < .2 ? .28 : rnd(2.2, 4.8)); }
+    const bk = now - C.blink; U.uKBl.value = C.blinkV != null ? C.blinkV : bk < .07 ? bk / .07 : bk < .16 ? 1 : bk < .26 ? 1 - (bk - .16) / .1 : 0; }
+  g.userData.rig = ctl; g.userData.soft = null;
+  g.userData.act = (n, secs) => ctl.act(n, secs);
+  main.onBeforeRender = () => tick(); m.traverse(o => { if (o.isMesh && o !== main) o.onBeforeRender = () => { }; });
+  return ctl; };
+
+// ---------- «¡dorón!»: hoja que cae girando, humo de caricatura y anillo ----------
+const leafTex = () => R._lt || (R._lt = (() => { const cv = document.createElement('canvas'); cv.width = 128; cv.height = 256; const c = cv.getContext('2d');
+  const gr = c.createLinearGradient(0, 0, 128, 256); gr.addColorStop(0, '#9ad34a'); gr.addColorStop(.6, '#4f9a2e'); gr.addColorStop(1, '#2f6e1f'); c.fillStyle = gr;
+  c.beginPath(); c.moveTo(64, 6); c.bezierCurveTo(128, 60, 122, 190, 64, 236); c.bezierCurveTo(6, 190, 0, 60, 64, 6); c.fill();
+  c.strokeStyle = 'rgba(230,255,190,.75)'; c.lineWidth = 4; c.beginPath(); c.moveTo(64, 20); c.lineTo(64, 250); c.stroke(); c.lineWidth = 2;
+  for (let k = 0; k < 6; k++) { const y = 50 + k * 30; c.beginPath(); c.moveTo(64, y); c.quadraticCurveTo(84, y - 8, 104 - k * 3, y - 22); c.moveTo(64, y); c.quadraticCurveTo(44, y - 8, 24 + k * 3, y - 22); c.stroke(); }
+  c.fillStyle = '#6b4a24'; c.fillRect(61, 230, 6, 24); const t = new (T().CanvasTexture)(cv); t.colorSpace = 'srgb'; return t; })());
+const puffTex = () => R._pt || (R._pt = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 256; const c = cv.getContext('2d');
+  const blob = (x, y, r, a) => { const g = c.createRadialGradient(x - r * .3, y - r * .35, r * .1, x, y, r); g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(.7, `rgba(236,232,245,${a})`); g.addColorStop(1, 'rgba(210,205,225,0)'); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
+  [[128, 140, 84], [86, 120, 60], [170, 118, 62], [120, 92, 58], [150, 170, 56], [96, 168, 50]].forEach(([x, y, r]) => blob(x, y, r, .95));
+  const t = new (T().CanvasTexture)(cv); t.colorSpace = 'srgb'; return t; })());
+R.leaf = (st, from, to, ms = 520) => { const TH = T(); const lf = new TH.Mesh(new TH.PlaneGeometry(.7, 1.4), new TH.MeshStandardMaterial({ map: leafTex(), transparent: true, alphaTest: .4, side: TH.DoubleSide, roughness: .6 }));
+  lf.position.copy(from); st.s.add(lf);
+  return st.tween(ms, (k) => { lf.position.lerpVectors(from, to, k); lf.position.x += Math.sin(k * 9) * .5 * (1 - k); lf.rotation.set(Math.sin(k * 7) * .8, k * 9, Math.cos(k * 6) * .7); }).then(() => { st.s.remove(lf); lf.geometry.dispose(); lf.material.dispose(); }); };
+R.puff = (st, at, size = 1) => { const TH = T(); const n = 11, parts = [];
+  for (let k = 0; k < n; k++) { const sp = new TH.Sprite(new TH.SpriteMaterial({ map: puffTex(), transparent: true, depthWrite: false, opacity: 1 })); const a = k / n * Math.PI * 2 + rnd(-.2, .2), r = rnd(.5, 1.1) * size;
+    sp.position.copy(at).add(new TH.Vector3(Math.cos(a) * .2, rnd(.1, .9) * size, Math.sin(a) * .2)); sp.scale.setScalar(.2); sp.material.rotation = rnd(0, 6); st.s.add(sp); parts.push([sp, new TH.Vector3(Math.cos(a) * r, rnd(.1, .6) * size, Math.sin(a) * r), rnd(1.1, 1.7) * size]); }
+  const ring = new TH.Mesh(new TH.RingGeometry(.5, .62, 48), new TH.MeshBasicMaterial({ color: 0xfff3c4, transparent: true, opacity: .9, depthWrite: false, side: TH.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.copy(at).add(new TH.Vector3(0, .05, 0)); st.s.add(ring);
+  const fl = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xfff1b0, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); fl.position.copy(at).add(new TH.Vector3(0, .9 * size, 0)); st.s.add(fl);
+  return st.tween(720, (k) => { const o = 1 - k; parts.forEach(([sp, v, s]) => { sp.position.addScaledVector(v, .022 * o); sp.scale.setScalar(.25 + s * Math.sqrt(k)); sp.material.opacity = k < .55 ? 1 : 1 - (k - .55) / .45; sp.material.rotation += .01; });
+    ring.scale.setScalar(.4 + k * 3.2 * size); ring.material.opacity = .9 * (1 - k); fl.scale.setScalar(3.2 * size * Math.sin(Math.min(1, k * 2.2) * Math.PI)); fl.material.opacity = 1 - k; })
+    .then(() => { parts.forEach(([sp]) => { st.s.remove(sp); sp.material.dispose(); }); st.s.remove(ring); ring.geometry.dispose(); ring.material.dispose(); st.s.remove(fl); fl.material.dispose(); }); };
+// sonido «¡dorón!»: soplido + campanita
+R.sfx = (kind) => { try { const ac = K.ac || (K.ac = new (window.AudioContext || window.webkitAudioContext)()); const t0 = ac.currentTime, o = ac.destination;
+  const nb = ac.createBuffer(1, ac.sampleRate * .45, ac.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
+  const ns = ac.createBufferSource(); ns.buffer = nb; const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(kind === 'out' ? 600 : 1800, t0); bp.frequency.exponentialRampToValueAtTime(kind === 'out' ? 1800 : 500, t0 + .4); bp.Q.value = .9;
+  const gn = ac.createGain(); gn.gain.value = .22; ns.connect(bp); bp.connect(gn); gn.connect(o); ns.start(t0);
+  (kind === 'out' ? [1568, 1175] : [1175, 1568, 2093]).forEach((f, k) => { const os = ac.createOscillator(), g = ac.createGain(); os.type = 'sine'; os.frequency.value = f; g.gain.setValueAtTime(0, t0 + .12 + k * .07); g.gain.linearRampToValueAtTime(.07, t0 + .13 + k * .07); g.gain.exponentialRampToValueAtTime(.001, t0 + .6 + k * .07); os.connect(g); g.connect(o); os.start(t0 + .12 + k * .07); os.stop(t0 + .7 + k * .07); }); } catch (e) { } };
+})();
