@@ -48,7 +48,10 @@ const flute = (f, t0, d, v = .035) => { const a2 = ac(); if (!a2) return; const 
 const YO = [0, 2, 5, 7, 9]; // escala yo (alegre, típica de canciones japonesas)
 const music = { on: false, t: null, step: 0, mel: [],
   note: (deg, base = 293.66) => base * Math.pow(2, (YO[((deg % 5) + 5) % 5] + 12 * Math.floor(deg / 5)) / 12),
-  start() { if (this.on) return; this.on = true; const bpm = 96, sp = 60 / bpm / 2; let deg = 5;
+  // música propia de cada tablero (musica.js, K.MUS); si no hay archivo, queda la melodía sintetizada de siempre
+  ext: false, bk: () => { const B = S && G.FZ_BOARDS[S.bi]; return B && B.id; },
+  zona(k) { if (this.on && this.ext && K.MUS) K.MUS.zona(k || this.bk()); },
+  start() { if (this.on) return; if (K.MUS && K.MUS.on && K.MUS.zona(this.bk())) { this.on = true; this.ext = true; return; } this.ext = false; this.on = true; const bpm = 96, sp = 60 / bpm / 2; let deg = 5;
     this.t = setInterval(() => { if (!ac()) return; const s2 = this.step++, bar = Math.floor(s2 / 8) % 8, beat = s2 % 8;
       if (beat === 0 || beat === 4) { tone(73.4, 0, .35, 'sine', .14, 55); } if (beat === 6 && bar % 2) tone(110, 0, .2, 'sine', .07, 80); // taiko suave
       if (beat % 2 === 0) koto(this.note([0, 2, 3, 1, 0, 3, 2, 4][bar] - 5 + (beat === 4 ? 2 : 0)), 0, .05); // bajo del koto
@@ -56,15 +59,16 @@ const music = { on: false, t: null, step: 0, mel: [],
       else if (beat === 0 || beat === 3 || beat === 6) { deg = Math.max(4, Math.min(10, deg + [-1, 1, 2, -2][ri(4)])); flute(this.note(deg) * 2, 0, sp * (beat === 6 ? 2 : 3) * .95); }
       if (beat === 7 && bar === 7) bell(1175, 0, .8, .03);
     }, sp * 1000); },
-  stop() { this.on = false; clearInterval(this.t); } };
+  stop() { if (this.ext && K.MUS) K.MUS.zona(null); this.ext = false; this.on = false; clearInterval(this.t); } };
+const jingle = (k) => { try { K.MUS && K.MUS.jingle(k); } catch (e) { } };
 
 // ---------- piezas 3D: la criatura (GLB con cuerpo flexible) o su dibujo ----------
 const texCache = new Map();
 const loadTex = (src) => { if (texCache.has(src)) return texCache.get(src); const p = new Promise(res => new (T().TextureLoader)().load(src, t => { t.colorSpace = 'srgb'; res(t); }, undefined, () => res(null))); texCache.set(src, p); return p; };
 // Personajes de la fiesta (mitología japonesa) con esqueleto real y animaciones
 const PJ = { kitsune: 'Kitsune', komaa: 'Komainu A', komaun: 'Komainu Un', kappa: 'Kappa', tengu: 'Karasu-tengu', raijin: 'Raijin', neko: 'Nekomata', ryu: 'Ryūjin', inoshishi: 'Inoshishi', zumian: 'Zumian', geisha: 'Geisha' };
-const PJ_SECRET = [['grulla', 'Grulla de origami', 'Termina una fiesta de 15 rondas'], ['fenix', 'Fénix niño', 'Termina una fiesta de 30 rondas'], ['kodama', 'Kodama', 'Compra un portal en la tienda en los 6 tableros'], ['buda', 'Buda niño de oro', 'Queda 1.º o 2.º en los 6 tableros']];
-const pjHas = (Q, k) => { const F = (Q && Q.fiesta) || {}, nb = (G.FZ_BOARDS || []).length || 6; return k === 'grulla' ? (F.r15 || 0) > 0 : k === 'fenix' ? (F.r30 || 0) > 0 : k === 'kodama' ? (F.portal || []).length >= nb : k === 'buda' ? (F.top2 || []).length >= nb : false; };
+const PJ_SECRET = [['grulla', 'Grulla de origami', 'Termina una fiesta de 15 rondas'], ['fenix', 'Fénix niño', 'Termina una fiesta de 30 rondas'], ['kodama', 'Kodama', 'Compra un portal en la tienda en los 6 tableros'], ['buda', 'Buda niño de oro', 'Queda 1.º o 2.º en los 6 tableros'], ['monje', 'Monje del templo', 'Practica 7 días seguidos']]; // el monje se gana practicando (vitrina.js: G.FZ_PJ_HAS)
+const pjHas = (Q, k) => { const F = (Q && Q.fiesta) || {}, nb = (G.FZ_BOARDS || []).length || 6; return k === 'grulla' ? (F.r15 || 0) > 0 : k === 'fenix' ? (F.r30 || 0) > 0 : k === 'kodama' ? (F.portal || []).length >= nb : k === 'buda' ? (F.top2 || []).length >= nb : G.FZ_PJ_HAS ? !!G.FZ_PJ_HAS(Q, k) : false; };
 PJ_SECRET.forEach(([k, n]) => PJ[k] = n);
 // personajes propios (pedido de Mario): G.PJ_OWNER[clave] = id de perfil. Solo su dueño lo elige si está jugando, salvo que confirme otro personaje.
 const PJ_OWNER = G.PJ_OWNER = G.PJ_OWNER || {};
@@ -90,7 +94,8 @@ const PJ_STORY = {
   zumian: ['相撲', '¡Zumian es el luchador de sumo más pequeño y más valiente de Ryōgoku, el barrio del sumo en Tokio! Cada mañana hace 100 shiko: levanta una pierna bien alto y ¡PUM!, pisa fuerte para espantar a los malos espíritus. Antes de pelear lanza un puñado de sal al ring para dejarlo limpio, y su comida favorita es el chanko-nabe, una olla gigante que comen los luchadores para ponerse fuertes. El sumo tiene más de 1,500 años y el campeón más grande se llama yokozuna. Zumian todavía es un niño, pero su panza ya rebota como un tambor taiko… ¡y su sueño es ser yokozuna!'],
   samurai: ['侍', 'Samurái viene de «saburau», que significa «servir». Eran guerreros que protegían a su señor y a su pueblo, y seguían un código llamado bushido: valentía, honestidad, respeto y cuidar a los más débiles. Su armadura no era de una sola pieza: eran cientos de plaquitas laqueadas atadas con cordones de seda de colores, y en el casco (kabuto) llevaban un adorno para que los reconocieran en batalla. Solo un samurái podía llevar dos espadas juntas, la katana larga y la wakizashi corta. Cada familia tenía su escudo, el kamon, y también aprendían caligrafía, poesía y la ceremonia del té. Hoy, cada 5 de mayo, en el Día de los Niños (Kodomo no Hi), las familias japonesas ponen en casa un casco o una armadura de samurái en miniatura y cuelgan carpas koinobori, para que los niños crezcan fuertes, sanos y valientes.'],
   geisha: ['芸者', 'En japonés «gei» significa arte y «sha» persona: una geisha es una artista. En Kioto se les llama geiko, y las aprendices, maiko, como ella. Estudian durante años la danza tradicional, la música del shamisen y del tambor, la ceremonia del té y el arte de conversar. Las maiko llevan kimono de mangas largas, un obi enorme atado por detrás y adornos en el pelo llamados kanzashi, que cambian cada mes: flores de cerezo en primavera y hojas de arce en otoño. En el barrio de Gion, en Kioto, puedes verlas caminar con sus sandalias altas de madera, okobo, que suenan «koro koro». ¡Ella baila con su abanico, el sensu, y guarda la cultura de Japón!'],
-  buda: ['誕生仏', 'Este es el Buda niño. La historia cuenta que al nacer dio siete pasos, apuntó con una mano al cielo y con la otra a la tierra, y de cada paso brotó una flor de loto. Cada 8 de abril, en el Hana-matsuri (festival de las flores), la gente le echa té dulce a su estatua con un cucharón para celebrar su cumpleaños.']
+  buda: ['誕生仏', 'Este es el Buda niño. La historia cuenta que al nacer dio siete pasos, apuntó con una mano al cielo y con la otra a la tierra, y de cada paso brotó una flor de loto. Cada 8 de abril, en el Hana-matsuri (festival de las flores), la gente le echa té dulce a su estatua con un cucharón para celebrar su cumpleaños.'],
+  monje: ['お坊さん', 'El monje vive en el templo y cuida el libro de goshuin. Cada día se levanta antes que el sol, barre el patio, toca la campana y escribe con pincel y tinta los sellos de los viajeros. Su secreto no es la magia: es practicar un poquito todos los días. Por eso solo acompaña en la Fiesta a quien practica 7 días seguidos. En Japón, los monjes budistas llevan la cabeza rapada y una túnica sencilla, y dicen «gasshō» juntando las manos para saludar.'],
 };
 const pjStory = (k, name) => new Promise(res => { const st = PJ_STORY[k]; if (!st) return res(true);
   const o = ovl(`<div class="modal fz-story"><img src="${pjImg(k)}" alt=""><h3>${esc(name || PJ[k])} <span class="jp">${st[0]}</span></h3><p>${esc(st[1])}</p><div class="row"><button class="btn ghost" id="no">↩️ Ver otro</button><button class="btn" id="si">¡Lo elijo! ✨</button></div></div>`);
@@ -99,6 +104,7 @@ const pjStory = (k, name) => new Promise(res => { const st = PJ_STORY[k]; if (!s
   const end = (v) => { try { K.hush ? K.hush() : speechSynthesis.cancel(); } catch (e) {} o.remove(); res(v); };
   $('#si', o).onclick = () => end(true); $('#no', o).onclick = () => end(false); });
 const pjImg = (k) => 'img/fiesta/pj/' + k + '.png';
+G.FZ_PJINFO = () => ({ PJ, PJ_SECRET, PJ_READY, PJ_OWNER, pjOpen, pjImg }); // vitrina.js muestra los personajes
 const img = (c) => c && c.pj ? pjImg(c.pj) : AR().img(c);
 const cutImg = (c) => c && c.pj ? 'img/fiesta/pj-cut/' + c.pj + '.webp' : img(c); // retrato sin fondo para las cinemáticas
 const pjBuf = {}; const pjLoad = (k) => pjBuf[k] || (pjBuf[k] = fetch('img/fiesta/pj3d/' + k + '.glb').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null));
@@ -938,7 +944,8 @@ const useItem = async (i) => {
 };
 // minijuego aparte (duelo o premio) con su presentación
 // Mario (2026-12-16): los minijuegos iban muy acelerados; todo lo que se mueve en ellos va a este ritmo
-const PACE = .8; let FACE = null; const minOn = (on, M) => { { const st = S.st; if (on) st._upd0 = new Set(st.upd); else if (st._upd0) { const k0 = st._upd0; st.upd = st.upd.filter(f => k0.has(f)); st._upd0 = null; } } /* lo que el minijuego dejó corriendo cada cuadro se quita al salir */ G.FZ_CURM = on ? M : null; if (on) loadEnd(); S.st.pace = on ? PACE : 1; S.st.post = on && G.FZ_GUARD && !(M && M.noFit) && !Object.values(G.FZ_SOLO || {}).includes(M) ? G.FZ_GUARD(S.st, S.pl) : null; /* premios de un jugador: su cámara de puntería se respeta */ FACE = on && !(M && M.noFace) ? { cam: S.st.cam } : null; const o = $('#fzov'); if (o) o.classList.toggle('fz-mini-on', !!on); };
+const PACE = .8; let FACE = null, MUSK = null; // MUSK: tema de música del minijuego que empieza (minijuego o duelo)
+const minOn = (on, M) => { { const st = S.st; if (on) st._upd0 = new Set(st.upd); else if (st._upd0) { const k0 = st._upd0; st.upd = st.upd.filter(f => k0.has(f)); st._upd0 = null; } } /* lo que el minijuego dejó corriendo cada cuadro se quita al salir */ G.FZ_CURM = on ? M : null; if (on) loadEnd(); music.zona(on ? (MUSK || 'minijuego') : null); if (on && K.MUS) K.MUS.precarga(); S.st.pace = on ? PACE : 1; S.st.post = on && G.FZ_GUARD && !(M && M.noFit) && !Object.values(G.FZ_SOLO || {}).includes(M) ? G.FZ_GUARD(S.st, S.pl) : null; /* premios de un jugador: su cámara de puntería se respeta */ FACE = on && !(M && M.noFace) ? { cam: S.st.cam } : null; const o = $('#fzov'); if (o) o.classList.toggle('fz-mini-on', !!on); };
 // Final de minijuego (pedido de Mario): cámara lenta con «¡Terminó!», luego la cámara va al ganador, festeja y le llueven sus monedas
 // voz original (generada con IA para Kotodama, no copiada de ningún juego) que grita «¡Terminó!» junto con el letrero
 let endBuf = null, endLoad = null; const loadEnd = () => { const a = ac(); if (!a || endBuf || endLoad) return endLoad; endLoad = fetch('snd/termino.mp3').then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => a.decodeAudioData(b, ok, no))).then(b => { endBuf = b; }).catch(() => { endLoad = null; }); return endLoad; };
@@ -951,7 +958,7 @@ const endCine = async (pl, wi, gain) => { const ws = (Array.isArray(wi) ? wi : [
   const at = mons.reduce((v, m) => v.add(m.getWorldPosition(new TH.Vector3())), new TH.Vector3()).multiplyScalar(1 / mons.length), spread = mons.reduce((d, m) => Math.max(d, m.getWorldPosition(new TH.Vector3()).distanceTo(at)), 0), a0 = st.camAt.clone(), tgt = at.clone().setY(at.y + .75), sideV = st.camP.clone().sub(at).setY(0); if (sideV.lengthSq() < .01) sideV.set(0, 0, 1); sideV.normalize();
   const p0 = st.camP.clone(), p1 = at.clone().addScaledVector(sideV, 3.6 + spread * 1.6).setY(at.y + 1.6 + spread * .4);
   mons.forEach(m => { const q = new TH.Quaternion(); m.parent.getWorldQuaternion(q); const f = new TH.Vector3(0, 0, 1).applyQuaternion(q); m.userData.noFace = true; m.rotation.y = Math.atan2(sideV.x, sideV.z) - Math.atan2(f.x, f.z); });
-  await st.tween(900, (k) => { st.camAt.lerpVectors(a0, tgt, k); st.camT.lerpVectors(p0, p1, k); st.camP.lerpVectors(p0, p1, k); }); mons.forEach(m => act(m, 'cheer', 3));
+  await st.tween(900, (k) => { st.camAt.lerpVectors(a0, tgt, k); st.camT.lerpVectors(p0, p1, k); st.camP.lerpVectors(p0, p1, k); }); mons.forEach(m => act(m, 'cheer', 3)); jingle('gana');
   const n = Math.min(14 * mons.length, (4 + (gain || 6)) * mons.length);
   const CN = G.FZ_JUICE && G.FZ_JUICE.coin; if (CN) mons.forEach((m, j) => CN.burst(st, { mode: 'rain', to: m, n: Math.ceil(n / mons.length), delay: .25 + j * .06 })); // lluvia de monedas 3D que el imán lleva a cada ganador
   else for (let k = 0; k < n; k++) setTimeout(() => { if (!S || S.st !== st) return; const c = emojiSprite('🪙', .45), w0 = mons[k % mons.length].getWorldPosition(new TH.Vector3()), from = w0.clone().add(new TH.Vector3(rnd(-1.6, 1.6), 4.5 + rnd(0, 1.5), rnd(-1.6, 1.6))), to = w0.clone().setY(w0.y + 1.1); c.position.copy(from); st.s.add(c);
@@ -962,7 +969,7 @@ const boardBack = async (wi) => { const st = S.st, p = S.pl[wi]; if (!p || !p.ob
 // minijuego solo de la compu saltado: resultado al azar pesado por la dificultad de cada una
 const simOrder = (pl) => pl.map((p, k) => [k, Math.random() * [.6, 1, 1.6][p.lvl ?? 1]]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
 const playSub = async (M, pl) => { const S0 = Object.create(S); S0.pl = pl; S0.st = S.st;
-  if (await miniIntro(M, pl, (S.test ? '🧪 PRUEBA · ' : '') + (pl.length === 1 ? 'MINIJUEGO DE PREMIO' : 'DUELO 1 CONTRA 1')) === 'skip') { S.miInfo = null; const o = simOrder(pl); if (pl.length > 1) { await banner(`⏭ Duelo saltado<small>${esc(pl[o[0]].name)} ganó a ${esc(pl[o[1]].name)}</small>`, 1600); return o; } return Math.random() * [.6, 1, 1.4][pl[0].lvl ?? 1] * .7; } S.st.orbOn = false; $('#fzrc').hidden = true; let res; minOn(1, M); try { res = await (pl.length === 2 && window.KCINE && !window.KCINE.off() ? window.KCINE.versus({ l: { img: cutImg(pl[0].c), img2: img(pl[0].c), name: pl[0].name, sub: pl[0].kind === 'human' ? 'Jugador' : 'Compu', color: COLS[S.pl.indexOf(pl[0])] }, r: { img: cutImg(pl[1].c), img2: img(pl[1].c), name: pl[1].name, sub: pl[1].kind === 'human' ? 'Jugador' : 'Compu', color: COLS[S.pl.indexOf(pl[1])] }, kanji: '決闘', title: 'Duelo 1 contra 1', sub: M.n }, () => M.run(S0)) : wipe(() => M.run(S0), pl.length === 1 ? '🏆' : '⚔️')); } catch (e) { console.error(e); if (S.test) S.testErr = e; res = pl.length === 1 ? 0 : [0, 1]; } try { if (M.ownEnd) { /* el minijuego hace su propia cinemática de ganador */ } else if (pl.length > 1 && Array.isArray(res)) await endCine(pl, res[0], 0); else if (pl.length === 1 && res) await endCine(pl, 0, 0); } catch (e) { console.error(e); } minOn(0); S.st.orbOn = true; S.miInfo = null; await wipe(() => { S.st.render2 = null; S.st.setScene(S.board); }, '🎲'); return res; };
+  if (await miniIntro(M, pl, (S.test ? '🧪 PRUEBA · ' : '') + (pl.length === 1 ? 'MINIJUEGO DE PREMIO' : 'DUELO 1 CONTRA 1')) === 'skip') { S.miInfo = null; const o = simOrder(pl); if (pl.length > 1) { await banner(`⏭ Duelo saltado<small>${esc(pl[o[0]].name)} ganó a ${esc(pl[o[1]].name)}</small>`, 1600); return o; } return Math.random() * [.6, 1, 1.4][pl[0].lvl ?? 1] * .7; } S.st.orbOn = false; $('#fzrc').hidden = true; let res; MUSK = pl.length > 1 ? 'duelo' : 'minijuego'; minOn(1, M); MUSK = null; try { res = await (pl.length === 2 && window.KCINE && !window.KCINE.off() ? window.KCINE.versus({ l: { img: cutImg(pl[0].c), img2: img(pl[0].c), name: pl[0].name, sub: pl[0].kind === 'human' ? 'Jugador' : 'Compu', color: COLS[S.pl.indexOf(pl[0])] }, r: { img: cutImg(pl[1].c), img2: img(pl[1].c), name: pl[1].name, sub: pl[1].kind === 'human' ? 'Jugador' : 'Compu', color: COLS[S.pl.indexOf(pl[1])] }, kanji: '決闘', title: 'Duelo 1 contra 1', sub: M.n }, () => M.run(S0)) : wipe(() => M.run(S0), pl.length === 1 ? '🏆' : '⚔️')); } catch (e) { console.error(e); if (S.test) S.testErr = e; res = pl.length === 1 ? 0 : [0, 1]; } try { if (M.ownEnd) { /* el minijuego hace su propia cinemática de ganador */ } else if (pl.length > 1 && Array.isArray(res)) await endCine(pl, res[0], 0); else if (pl.length === 1 && res) await endCine(pl, 0, 0); else if (pl.length === 1) jingle('pierde'); } catch (e) { console.error(e); } minOn(0); S.st.orbOn = true; S.miInfo = null; await wipe(() => { S.st.render2 = null; S.st.setScene(S.board); }, '🎲'); return res; };
 const pickSub = (REG, key) => { if (S.forceSub && REG[S.forceSub]) return REG[S.forceSub]; const ks = Object.keys(REG); S[key] = (S[key] && S[key].length ? S[key] : ks.slice().sort(() => Math.random() - .5)); return REG[S[key].pop()]; };
 const vsSpace = async (i) => { const p = S.pl[i], os = S.pl.map((q, j) => j).filter(j => j !== i); if (!os.length || !G.FZ_DUEL) return;
   if (window.KCINE && !window.KCINE.off()) { G.FZ_NET && G.FZ_NET.msg('<b>¡CASILLA VS!</b><small>Reta a alguien a un duelo</small>'); await window.KCINE.card({ e: 'duelo', kanji: '決闘', title: '¡Casilla VS!', sub: 'Reta a alguien a un duelo', color: '#ff5a3d', ms: 1500 }); } else await banner('⚔️ <b>¡CASILLA VS!</b><small>Reta a alguien a un duelo</small>', 1300);
@@ -1337,7 +1344,7 @@ const testPlay = async () => { hud(); placeAll(); focus(0, 22, 26); await sleep(
 const final = async () => {
   const order = S.pl.map((p, i) => i).sort((a, b) => S.pl[b].lan - S.pl[a].lan || S.pl[b].f - S.pl[a].f), w = order[0];
   if (G.FZ_FINAL) await G.FZ_FINAL.winner(S, order); else { await host([`Y ahora… ¡el momento más esperado! El ganador de la Fiesta Kotodama es…`], S.pl[w].obj.position.clone()); drumRoll(); await sleep(1300); }
-  if (!G.FZ_FINAL) focus(w, 6, 9); if (!G.FZ_FINAL) { act(S.pl[w].obj, 'dance', 60); order.slice(1).forEach(j => act(S.pl[j].obj, 'wave', 4)); S.st.confetti(S.pl[w].obj.position.clone().setY(3), 140); sfx.fan(); } music.stop();
+  if (!G.FZ_FINAL) focus(w, 6, 9); if (!G.FZ_FINAL) { act(S.pl[w].obj, 'dance', 60); order.slice(1).forEach(j => act(S.pl[j].obj, 'wave', 4)); S.st.confetti(S.pl[w].obj.position.clone().setY(3), 140); if (K.MUS && K.MUS.on) jingle('final'); else sfx.fan(); } music.stop();
   const lines = [];
   for (const [k, i] of order.entries()) { const p = S.pl[i]; if (p.kind !== 'human' || !p.pid) continue; const P = K.state.profiles[p.pid]; if (!P) continue;
     const fz = K.fichaGain ? K.fichaGain(P, Math.min(200, p.f + (k === 0 ? 30 : 10))) : 0; const ess = G.reward ? G.reward(P, k === 0 ? 'win' : 'lose') : 0; let st = null;
@@ -1393,7 +1400,7 @@ const open = async (players, rounds, bi = 0, test = null, res = null) => { fullO
 
 // ---------- menú: elegir jugadores y criaturas ----------
 // Menú de inicio tipo videojuego: 1) selección de personaje en 3D, 2) selección de mapa
-const SIG = { kitsune: ['cheer', '🔥'], komaa: ['wave', '🛡️'], komaun: ['cheer', '🛡️'], kappa: ['wave', '💧'], tengu: ['jump', '🪶'], raijin: ['cheer', '⚡'], neko: ['wave', '🐾'], ryu: ['jump', '🌊'], grulla: ['wave', '🌸'], fenix: ['jump', '🔥'], kodama: ['wave', '🍃'], buda: ['cheer', '✨'], inoshishi: ['jump', '🐗'], samurai: ['bow', '⚔️'], geisha: ['bow', '🌸'] };
+const SIG = { kitsune: ['cheer', '🔥'], komaa: ['wave', '🛡️'], komaun: ['cheer', '🛡️'], kappa: ['wave', '💧'], tengu: ['jump', '🪶'], raijin: ['cheer', '⚡'], neko: ['wave', '🐾'], ryu: ['jump', '🌊'], grulla: ['wave', '🌸'], fenix: ['jump', '🔥'], kodama: ['wave', '🍃'], buda: ['cheer', '✨'], monje: ['bow', '✨'], inoshishi: ['jump', '🐗'], samurai: ['bow', '⚔️'], geisha: ['bow', '🌸'] };
 const csStage = (host) => {
   const TH = T(); if (!TH) return null; const r = new TH.WebGLRenderer({ antialias: true, alpha: true }); r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
   if (TH.ACESFilmicToneMapping) { r.toneMapping = TH.ACESFilmicToneMapping; r.toneMappingExposure = 1.1; } r.domElement.className = 'fz-cs-cv'; host.appendChild(r.domElement);
@@ -1414,6 +1421,7 @@ const csStage = (host) => {
       const sg = c && c.pj && SIG[c.pj]; setTimeout(() => act(m, sg ? sg[0] : 'cheer', 3), 300); return m; },
     act: (n) => cur && act(cur, n, 3), dispose: () => { dead = true; try { r.dispose(); r.forceContextLoss && r.forceContextLoss(); } catch (e) {} r.domElement.remove(); } };
 };
+G.FZ_CS = csStage; // vitrina.js: ver un personaje en 3D
 const burstFx = (host, em) => { for (let k = 0; k < 16; k++) { const e = document.createElement('i'); e.className = 'fz-bfx'; e.textContent = em; const a = Math.random() * Math.PI * 2, d = 90 + Math.random() * 90; e.style.setProperty('--dx', Math.cos(a) * d + 'px'); e.style.setProperty('--dy', Math.sin(a) * d - 40 + 'px'); e.style.animationDelay = (Math.random() * .15) + 's'; host.appendChild(e); setTimeout(() => e.remove(), 1400); } };
 G.fiestaMenu = (P) => {
   const has = K.order().some(id => { const Q = K.state.profiles[id]; return Q && Object.keys((Q.arena || {}).coll || {}).length; });
