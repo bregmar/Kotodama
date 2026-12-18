@@ -182,26 +182,86 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '🚄', d: 'Eres el conducto
     off(); const order = F.rankBy(n, i => -P[i].tot); await win(st, P, order, p => p.tr); tg.rm(); return order; } };
 
 // ===================== 5) Yukidaruma: rueda tu bola de nieve =====================
+// ---------- Fogata detallada (Muñeco Gigante): piedras, leños en tipi, brasas, llamas con shader, chispas, humo y nieve derretida ----------
+const FLAME_VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
+const FLAME_FS = 'uniform float uT, uSeed, uK; uniform vec3 uC1, uC2, uC3; varying vec2 vUv;\n' +
+  'float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n' +
+  'float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + 1.0), f.x), f.y); }\n' +
+  'float fbm(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { v += a * n(p); p *= 2.03; a *= 0.5; } return v; }\n' +
+  'void main(){ float y = vUv.y; float nz = fbm(vec2(vUv.x * 3.0 + uSeed, y * 2.6 - uT * 2.4)); float nz2 = fbm(vec2(vUv.x * 6.0 - uSeed, y * 5.0 - uT * 4.0));\n' +
+  '  float x = (vUv.x - 0.5) * 2.0 + (nz - 0.5) * 1.1 * y + sin(uT * 3.0 + uSeed + y * 4.0) * 0.08 * y;\n' +
+  '  float w = mix(0.95, 0.0, pow(y, 1.15)); float d = abs(x) / max(w, 0.001); float top = y + (nz2 - 0.5) * 0.55;\n' +
+  '  float body = smoothstep(1.0, 0.45, d) * smoothstep(1.0, 0.5, top) * smoothstep(0.0, 0.1, y);\n' +
+  '  float core = smoothstep(0.65, 0.0, d) * smoothstep(0.75, 0.15, top);\n' +
+  '  vec3 c = mix(uC3, uC2, smoothstep(0.0, 0.6, body)); c = mix(c, uC1, core);\n' +
+  '  float a = clamp(body * 1.25, 0.0, 1.0) * uK; if (a < 0.01) discard; gl_FragColor = vec4(c, a); }';
+const fogata = (st, sc) => { const TH = T(), C = X(), g = new TH.Group(), U = [];
+  // nieve derretida: charco oscuro y bordo de nieve alrededor
+  const wet = new TH.Mesh(new TH.CircleGeometry(1.45, 32), new TH.MeshStandardMaterial({ color: 0x8d97a6, roughness: .35, metalness: .1, transparent: true, opacity: .55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); wet.rotation.x = -Math.PI / 2; wet.position.y = .015; g.add(wet);
+  const dirt = new TH.Mesh(new TH.CircleGeometry(.95, 28), new TH.MeshStandardMaterial({ color: 0x241a14, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3 })); dirt.rotation.x = -Math.PI / 2; dirt.position.y = .02; g.add(dirt);
+  const berm = mesh(new TH.TorusGeometry(1.6, .16, 8, 36), Mt(0xffffff, { roughness: .95 })); berm.rotation.x = Math.PI / 2; berm.scale.z = .55; berm.position.y = .02; g.add(berm);
+  // anillo de piedras redondeadas
+  for (let k = 0; k < 11; k++) { const a = k / 11 * Math.PI * 2 + rnd(-.08, .08), s = rnd(.17, .24), c = new TH.Color().setHSL(rnd(.05, .6), rnd(.04, .1), rnd(.13, .21));
+    const r = mesh(new TH.IcosahedronGeometry(s, 1), Mt(c.getHex(), { roughness: .7, flatShading: true })); r.position.set(Math.cos(a) * .82, s * .55, Math.sin(a) * .82); r.scale.set(rnd(1, 1.35), rnd(.65, .85), rnd(.9, 1.2)); r.rotation.set(rnd(0, 3), a, rnd(0, 3)); g.add(r); }
+  // leños con corteza y corte claro con anillos
+  const ringT = C.canvasTex(64, 64, (q) => { q.fillStyle = '#c99a62'; q.fillRect(0, 0, 64, 64); q.strokeStyle = '#8a5f34'; q.lineWidth = 2; for (let r = 6; r < 32; r += 6) { q.beginPath(); q.arc(32, 32, r, 0, 7); q.stroke(); } q.fillStyle = '#2a1a10'; q.beginPath(); q.arc(32, 32, 31, 0, 7); q.lineWidth = 5; q.strokeStyle = '#2a1a10'; q.stroke(); });
+  const barkT = C.canvasTex(64, 128, (q) => { q.fillStyle = '#5a3a22'; q.fillRect(0, 0, 64, 128); for (let k = 0; k < 26; k++) { q.strokeStyle = k % 2 ? '#3a2414' : '#7a5232'; q.lineWidth = rnd(1, 3); q.beginPath(); const x = rnd(0, 64); q.moveTo(x, 0); q.bezierCurveTo(x + rnd(-6, 6), 40, x + rnd(-6, 6), 90, x + rnd(-4, 4), 128); q.stroke(); }
+    const gr = q.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, 'rgba(20,10,5,.85)'); gr.addColorStop(.35, 'rgba(20,10,5,0)'); q.fillStyle = gr; q.fillRect(0, 0, 64, 128); });
+  const barkM = Mt(0xffffff, { map: barkT, roughness: 1, emissive: 0xff4a10, emissiveIntensity: 0 }), endM = Mt(0xffffff, { map: ringT, roughness: .9 });
+  const charM = new TH.MeshStandardMaterial({ color: 0x1a0e08, emissive: 0xff4a10, emissiveIntensity: .6, roughness: 1 }); const log = (len, rad, top = endM) => { const m = new TH.Mesh(new TH.CylinderGeometry(rad * .8, rad * 1.08, len, 10, 1), [barkM, top, endM]); m.castShadow = true; return m; };
+  for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2 + .3, l = log(1.05, rnd(.07, .09), charM), p = new TH.Group(); p.rotation.y = -a; l.position.set(.24, .44, 0); l.rotation.z = .55; p.add(l); g.add(p); }
+  for (let k = 0; k < 2; k++) { const l = log(1.3, .1); l.rotation.z = Math.PI / 2; l.rotation.y = k ? .9 : -.6; l.position.y = .1; g.add(l); }
+  // brasas que laten
+  const emb = []; for (let k = 0; k < 14; k++) { const s = rnd(.05, .1), m = mesh(new TH.IcosahedronGeometry(s, 0), new TH.MeshStandardMaterial({ color: 0x2a1408, emissive: k % 3 ? 0xff5a10 : 0xffa030, emissiveIntensity: 1.5, roughness: 1, flatShading: true })); const a = rnd(0, 7), r = rnd(0, .55); m.position.set(Math.cos(a) * r, .05, Math.sin(a) * r); m.rotation.set(rnd(0, 3), rnd(0, 3), 0); m.castShadow = false; g.add(m); emb.push([m, rnd(0, 7), rnd(2, 5)]); }
+  // llamas: tres capas que siempre miran a la cámara
+  const fl = [[.9, 1.4, 0xc8240a, 0xff6a14, 0xffb030, .9, -.32], [.9, 1.5, 0xc8240a, 0xff6a14, 0xffb030, .9, .3], [1.7, 2.2, 0xc8240a, 0xff6a14, 0xffb030, .95, 0], [1.2, 1.7, 0xff5a10, 0xff9a20, 0xffdc6a, 1, 0], [.65, 1.0, 0xffa020, 0xffd860, 0xfffbe8, 1, 0]].map(([w, h, c3, c2, c1, k, ox], i) => {
+    const u = { uT: { value: 0 }, uSeed: { value: rnd(0, 50) }, uK: { value: k }, uC1: { value: new TH.Color(c1) }, uC2: { value: new TH.Color(c2) }, uC3: { value: new TH.Color(c3) } };
+    const m = new TH.Mesh(new TH.PlaneGeometry(w, h), new TH.ShaderMaterial({ uniforms: u, vertexShader: FLAME_VS, fragmentShader: FLAME_FS, transparent: true, depthWrite: false, side: TH.DoubleSide, fog: false }));
+    m.renderOrder = 5 + i; g.add(m); U.push(u); return { m, h, k, ox }; });
+  const glow = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xff9030, transparent: true, depthWrite: false, opacity: .4, fog: false })); glow.scale.set(2.2, 2.2, 1); glow.position.y = .9; glow.renderOrder = 4; g.add(glow);
+  const pool = new TH.Mesh(new TH.CircleGeometry(1.9, 32), new TH.MeshBasicMaterial({ map: st.glow, color: 0xff7a20, transparent: true, opacity: .3, depthWrite: false, fog: false })); pool.rotation.x = -Math.PI / 2; pool.position.y = .03; pool.renderOrder = 3; g.add(pool);
+  const light = new TH.PointLight(0xff8a30, 9, 7, 2); light.position.y = 1; g.add(light);
+  // chispas que suben y se apagan
+  const NS = 26, sp = new Float32Array(NS * 3), sv = []; for (let k = 0; k < NS; k++) sv.push({ l: rnd(0, 1.6), vx: 0, vz: 0, vy: 0 });
+  const sg = new TH.BufferGeometry(); sg.setAttribute('position', new TH.Float32BufferAttribute(sp, 3)); const spk = new TH.Points(sg, new TH.PointsMaterial({ map: st.glow, color: 0xffb040, size: .16, transparent: true, depthWrite: false, fog: false })); spk.frustumCulled = false; spk.renderOrder = 8; g.add(spk);
+  // humo suave
+  const smT = C.canvasTex(64, 64, (q) => { const gr = q.createRadialGradient(32, 32, 0, 32, 32, 30); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(.6, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); q.fillStyle = gr; q.fillRect(0, 0, 64, 64); });
+  const smoke = []; for (let k = 0; k < 6; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: smT, color: 0x6a6a72, transparent: true, depthWrite: false, opacity: 0 })); s.renderOrder = 2; g.add(s); smoke.push({ s, t: k / 6 }); }
+  // vapor al tocar la fogata
+  const steam = []; let boost = 0, hiss = 0;
+  g.userData.hit = () => { hiss = .5; for (let k = 0; k < 8; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: smT, color: 0xffffff, transparent: true, depthWrite: false, opacity: .9 })); s.position.set(rnd(-.4, .4), .6, rnd(-.4, .4)); s.renderOrder = 9; g.add(s); steam.push({ s, t: 0, vx: rnd(-.6, .6), vz: rnd(-.6, .6) }); } };
+  const cam = st.cam, tmp = new TH.Vector3(), up = new TH.Vector3(), rt = new TH.Vector3(); let last = null;
+  const upd = (t) => { const dt = last == null ? .016 : Math.min(.05, t - last); last = t; up.set(0, 1, 0).applyQuaternion(cam.quaternion); rt.set(1, 0, 0).applyQuaternion(cam.quaternion);
+    hiss = Math.max(0, hiss - dt); const dip = hiss > .25 ? .45 : 1 + hiss * 1.2; boost += (dip - boost) * Math.min(1, dt * 8);
+    const fk = (.92 + Math.sin(t * 9.1) * .05 + Math.sin(t * 23.7) * .03) * boost;
+    fl.forEach((f, i) => { f.m.quaternion.copy(cam.quaternion); U[i].uT.value = t; const sy = fk * (1 + Math.sin(t * 5 + i) * .04); f.m.scale.set(1, sy, 1); f.m.position.copy(up).multiplyScalar(f.h * sy / 2 - .05).add(tmp.set(0, .18, 0)).addScaledVector(rt, f.ox); });
+    light.intensity = 9 * fk + Math.sin(t * 17) * .8; glow.material.opacity = .35 + .12 * fk; pool.material.opacity = .22 + .1 * fk;
+    barkM.emissiveIntensity = .15 + .1 * Math.sin(t * 6); emb.forEach(([m, ph, sp2]) => { m.material.emissiveIntensity = 1.1 + Math.sin(t * sp2 + ph) * .7; });
+    const pa = sg.attributes.position; sv.forEach((v, k) => { v.l -= dt; if (v.l <= 0) { v.l = rnd(.8, 1.7); pa.setXYZ(k, rnd(-.25, .25), rnd(.3, .7), rnd(-.25, .25)); v.vx = rnd(-.35, .35); v.vz = rnd(-.35, .35); v.vy = rnd(1.4, 2.6) * (hiss > 0 ? 1.6 : 1); }
+      pa.setXYZ(k, pa.getX(k) + (v.vx + Math.sin(t * 3 + k) * .3) * dt, pa.getY(k) + v.vy * dt, pa.getZ(k) + v.vz * dt); }); pa.needsUpdate = true;
+    smoke.forEach((m) => { m.t = (m.t + dt * .22) % 1; const q = m.t; m.s.position.set(Math.sin(q * 5 + m.t * 9) * .25 + q * .5, 1.7 + q * 2.6, Math.cos(q * 4) * .2); m.s.scale.setScalar(.6 + q * 1.8); m.s.material.opacity = .32 * Math.sin(q * Math.PI); });
+    for (let k = steam.length - 1; k >= 0; k--) { const m = steam[k]; m.t += dt; const q = m.t / .9; m.s.position.x += m.vx * dt; m.s.position.z += m.vz * dt; m.s.position.y += 2.2 * dt; m.s.scale.setScalar(.5 + q * 1.4); m.s.material.opacity = .85 * (1 - q); if (q >= 1) { g.remove(m.s); m.s.material.dispose(); steam.splice(k, 1); } } };
+  st.upd.push(upd); upd(0); sc.add(g); return g; };
 MINI.yukidaruma = { noDress: true, n: 'Muñeco Gigante', e: '⛄', d: 'Jardín nevado. Rueda tu bola de nieve con la palanca por los montones de nieve ❄️ para que crezca. ¡Cuidado con las fogatas, derriten tu bola! Al final se arman los muñecos: gana el más grande. 25 segundos.', how: () => '🕹️ Rueda con la palanca',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#b9d8ff', '#e8f3ff', '#ffffff'); st.setScene(sc); const n = S0.pl.length, D = 25, R = 9;
     F.floor(sc, 0xf4f8ff, 120); if (!(G.FZ_PAIS2 && G.FZ_PAIS2.on())) for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, t = G.FZ_PARTS.pine(rnd(1.2, 1.8)); t.position.set(Math.cos(a) * (R + 3), 0, Math.sin(a) * (R + 3)); sc.add(t); t.traverse(o => { if (o.isMesh && o.position.y > .8) { o.material = o.material.clone(); o.material.color.lerp(new TH.Color(0xffffff), .35); } }); }
     const lan = G.FZ_PARTS.lanternStone(1.4); lan.position.set(0, 0, -R - 1); sc.add(lan); paisYuki(st, sc, R);
-    const piles = [], fires = []; const addPile = () => { const m = mesh(new TH.SphereGeometry(.5, 12, 8), Mt(0xffffff, { roughness: 1 })); m.scale.y = .45; m.position.set(rnd(-R + 1, R - 1), .12, rnd(-R + 1, R - 1)); sc.add(m); piles.push(m); };
+    const piles = [], fires = []; const FP = [[-4, -2], [4, -2], [0, 4]], spot = (m) => { for (let k = 0; k < 20; k++) { m.position.set(rnd(-R + 1, R - 1), .12, rnd(-R + 1, R - 1)); if (FP.every(([x, z]) => Math.hypot(m.position.x - x, m.position.z - z) > 2.2)) break; } }; const addPile = () => { const m = mesh(new TH.SphereGeometry(.5, 12, 8), Mt(0xffffff, { roughness: 1 })); m.scale.y = .45; spot(m); sc.add(m); piles.push(m); };
     for (let k = 0; k < 22; k++) addPile();
-    for (let k = 0; k < 3; k++) { const f = new TH.Group(); f.position.set([-4, 4, 0][k], 0, [-2, -2, 4][k]); f.add(mesh(new TH.CylinderGeometry(.6, .7, .3, 10), Mt(0x6b4a2a), 0, .15, 0)); const fl = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xff6a1a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); fl.position.y = .8; fl.scale.setScalar(1.6); f.add(fl); f.userData.fl = fl; sc.add(f); fires.push(f); }
+    for (let k = 0; k < 3; k++) { const f = fogata(st, sc); f.position.set(FP[k][0], 0, FP[k][1]); fires.push(f); }
     const P = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + Math.PI / 4, g = new TH.Group(); g.position.set(Math.cos(a) * 6, 0, Math.sin(a) * 6); sc.add(g);
       const ball = mesh(new TH.SphereGeometry(1, 20, 14), Mt(0xffffff, { roughness: .9 })); g.add(ball); const ring = mesh(new TH.TorusGeometry(1, .06, 6, 24), Mt(col(i))); ring.rotation.x = Math.PI / 2; g.add(ring);
       const mon = await C.makeMon(S0.pl[i].c, 1); sc.add(mon); P.push({ g, ball, ring, mon, r: .35, vx: 0, vz: 0, ix: 0, iz: 0, cpu: cpu(S0, i), hurt: 0 }); }
     st.look(V3(0, 0, 1), 15, 14); st.camP.copy(st.camT); const tg = F.tags(st, P.map(p => p.g), 'sm');
     const off = C.pads(S0.pl, 'stick', (i, dx, dy) => { P[i].ix = dx; P[i].iz = dy; }); await C.countdown(); st._fzGo = true; const ck = F.clock(D);
-    await F.runLoop(st, (t, dt) => { ck.set(t); fires.forEach((f, k) => { const s = 1.5 + Math.sin(t * 12 + k) * .2; f.userData.fl.scale.set(s, s * 1.3, 1); });
+    await F.runLoop(st, (t, dt) => { ck.set(t); 
       P.forEach((p, i) => { if (p.cpu) { const pos = p.g.position; let best = null, bd = 1e9; piles.forEach(m => { const d = m.position.distanceTo(pos); if (d < bd) { bd = d; best = m; } }); let dx = 0, dz = 0; if (best) { dx = best.position.x - pos.x; dz = best.position.z - pos.z; }
           fires.forEach(f => { const ex = pos.x - f.position.x, ez = pos.z - f.position.z, d = Math.hypot(ex, ez); if (d < 2.6 + p.r) { dx += ex / d * 3; dz += ez / d * 3; } }); const l = Math.hypot(dx, dz) || 1; p.ix = dx / l * .8; p.iz = dz / l * .8; }
         const sp = 7 / (1 + p.r * .5); p.vx += (p.ix * sp - p.vx) * Math.min(1, dt * 3); p.vz += (p.iz * sp - p.vz) * Math.min(1, dt * 3);
         const pos = p.g.position; pos.x += p.vx * dt; pos.z += p.vz * dt; const dd = Math.hypot(pos.x, pos.z); if (dd > R - p.r) { pos.x *= (R - p.r) / dd; pos.z *= (R - p.r) / dd; }
         const mv = Math.hypot(p.vx, p.vz) * dt; p.ball.rotation.x += p.vz * dt / p.r; p.ball.rotation.z -= p.vx * dt / p.r; p.r += mv * .012; // crece un poquito al rodar
-        piles.forEach((m, k) => { if (m.visible && m.position.distanceTo(V3(pos.x, .12, pos.z)) < p.r + .4) { m.visible = false; p.r += .07; C.tone(900 + p.r * 200, 0, .06, 'sine', .04); setTimeout(() => { m.position.set(rnd(-R + 1, R - 1), .12, rnd(-R + 1, R - 1)); m.visible = true; }, 2500); } });
-        p.hurt -= dt; fires.forEach(f => { if (Math.hypot(pos.x - f.position.x, pos.z - f.position.z) < .8 + p.r && p.hurt <= 0) { p.hurt = .5; p.r = Math.max(.35, p.r * .8); C.tone(200, 0, .3, 'sawtooth', .04, 90); st.burst(V3(pos.x, p.r, pos.z), ['#bfe8ff', '#fff'], 14, { spd: 2.5, size: .3 }); } });
+        piles.forEach((m, k) => { if (m.visible && m.position.distanceTo(V3(pos.x, .12, pos.z)) < p.r + .4) { m.visible = false; p.r += .07; C.tone(900 + p.r * 200, 0, .06, 'sine', .04); setTimeout(() => { spot(m); m.visible = true; }, 2500); } });
+        p.hurt -= dt; fires.forEach(f => { if (Math.hypot(pos.x - f.position.x, pos.z - f.position.z) < .8 + p.r && p.hurt <= 0) { p.hurt = .5; p.r = Math.max(.35, p.r * .8); f.userData.hit(); C.tone(200, 0, .3, 'sawtooth', .04, 90); st.burst(V3(pos.x, p.r, pos.z), ['#bfe8ff', '#fff'], 14, { spd: 2.5, size: .3 }); } });
         P.forEach((q, j) => { if (j <= i) return; const qp = q.g.position, ex = pos.x - qp.x, ez = pos.z - qp.z, d = Math.hypot(ex, ez), m = p.r + q.r; if (d < m && d > 0) { const k = (m - d) / 2; pos.x += ex / d * k; pos.z += ez / d * k; qp.x -= ex / d * k; qp.z -= ez / d * k; } });
         pos.y = p.r; p.ball.scale.setScalar(p.r); p.ring.scale.setScalar(p.r * 1.03); p.ring.position.y = -p.r * .55;
         if (Math.hypot(p.vx, p.vz) > .3) { let d = Math.atan2(-p.vx, -p.vz) - (p.ba == null ? Math.PI * 0 : p.ba); d = Math.atan2(Math.sin(d), Math.cos(d)); p.ba = (p.ba || 0) + d * (1 - Math.exp(-dt * 6)); } const ba = p.ba || 0, bk = V3(Math.sin(ba), 0, Math.cos(ba)); p.mon.position.set(pos.x + bk.x * (p.r + .45), 0, pos.z + bk.z * (p.r + .45)); p.mon.rotation.y = ba + Math.PI; // el personaje rodea la bola con suavidad para empujarla
