@@ -118,7 +118,7 @@ const seam = (g, si, sw, H, B) => { const side = (b) => { const nm = B && B[b] ?
   const nb = Array.from({ length: m }, () => new Set()), ix = g.index; const tri = ix ? ix.count : n;
   for (let t = 0; t + 2 < tri; t += 3) { const a = wid[ix ? ix.getX(t) : t], b = wid[ix ? ix.getX(t + 1) : t + 1], c = wid[ix ? ix.getX(t + 2) : t + 2]; nb[a].add(b).add(c); nb[b].add(a).add(c); nb[c].add(a).add(b); }
   const top = (M) => { let d = -1, dw = -1; M.forEach((w, b) => { if (w > dw) { dw = w; d = b; } }); return d; }; const rigidHead = (M) => top(M) === H && (M.get(H) || 0) >= .999 * [...M.values()].reduce((a, b) => a + b, 0);
-  let cur = W; for (let it = 0; it < 3; it++) { const nx = cur.map((M, v) => { if (rigidHead(M) || !nb[v].size) return M; const d = top(M); const sd = side(d), ok = [...nb[v]].filter(u => { const s2 = side(top(cur[u])); return !sd || !s2 || s2 === sd; }); let edge = false; ok.forEach(u => { if (top(cur[u]) !== d) edge = true; }); if (!edge) return M; // nunca mezcla pie izquierdo con derecho
+  let cur = W; for (let it = 0; it < 8; it++) { const nx = cur.map((M, v) => { if (rigidHead(M) || !nb[v].size) return M; const d = top(M); const sd = side(d), ok = [...nb[v]].filter(u => { const s2 = side(top(cur[u])); return !sd || !s2 || s2 === sd; }); let edge = false; ok.forEach(u => { if (top(cur[u]) !== d) edge = true; }); if (!edge) return M; // nunca mezcla pie izquierdo con derecho
       const sum = new Map(), tot = [...M.values()].reduce((a, b) => a + b, 0) || 1; M.forEach((w, b) => sum.set(b, w / tot * .5)); const k = .5 / ok.length;
       ok.forEach(u => { const U = cur[u], tu = [...U.values()].reduce((a, b) => a + b, 0) || 1; U.forEach((w, b) => sum.set(b, (sum.get(b) || 0) + w / tu * k)); }); return sum; }); cur = nx; }
   for (let i = 0; i < n; i++) { const M = cur[wid[i]], arr = [...M.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4), tot = arr.reduce((a, e) => a + e[1], 0) || 1; while (arr.length < 4) arr.push([0, 0]);
@@ -165,7 +165,7 @@ const pjFix = (m) => { const TH = T(), rest = [];
     const set = (i, a, wa, b = 0, wb = 0) => { si.setXYZW(i, a, b, 0, 0); sw.setXYZW(i, wa, wb, 0, 0); };
     for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i); let d = si.getX(i), dw = sw.getX(i); [si.getY(i), si.getZ(i), si.getW(i)].forEach((j, q) => { const w = [sw.getY(i), sw.getZ(i), sw.getW(i)][q]; if (w > dw) { dw = w; d = j; } });
       const gr = grp[d];
-      if (LOW.length && v.y < lowY) { let bj = -1, bd = 9; for (const j of LOW) { if (v.z < backZ(j) - .2) continue; const dd = v.distanceTo(bp[j]); if (dd < bd) { bd = dd; bj = j; } } if (bj >= 0 && bd < .32 && grp[d] !== 'arm') { set(i, bj, 1); continue; } } // pie que el esqueleto automático pegó a la cadera: va con el hueso de pierna más cercano
+      if (LOW.length && v.y < lowY) { let bj = -1, bd = 9; const vs = v.x - xHip; for (const j of LOW) { if (v.z < backZ(j) - .2) continue; if (Math.abs(vs) > .03 && Math.sign(bp[j].x - xHip) !== Math.sign(vs) && Math.abs(bp[j].x - xHip) > .02) continue; /* pie del otro lado nunca: el auto-esqueleto a veces deja un hueso de pie fuera de lugar y la pezuña se partía */ const dd = v.distanceTo(bp[j]); if (dd < bd) { bd = dd; bj = j; } } if (bj >= 0 && bd < .32 && (grp[d] !== 'arm' || v.distanceTo(bp[d]) > bd + .05)) { set(i, bj, 1); continue; } } // pie que el esqueleto automático pegó a la cadera: va con el hueso de pierna más cercano
       if (gr === 'leg' && v.y < kneeY(d) + .03 && v.z > backZ(d) - .2 && near(v, d) < .2) continue; // de la rodilla para abajo (espinilla, pie, dedos) siempre con su pierna: antes el pie se quedaba pegado a la cadera y se aplastaba
       if ((gr === 'arm' || gr === 'leg') && (gr === 'leg' || armOut(v, d)) && v.y < cut + .02 && near(v, d) < (gr === 'arm' ? (/Hand/.test(B[d].name) ? .06 : PJW ? .2 : .13) : .15) && v.z > zHip - .2 && (gr === 'arm' || v.z > backZ(d) - .07)) continue; // brazos y piernas: solo cerca de su hueso
       if (v.y >= cut + .03) { set(i, H, 1); continue; } // cabeza rígida (orejas, cuernos, pelo); cuello, columna y cabeza quedan en reposo: el cuerpo entero es un bloque que sigue la cadera, y la cola no se rompe
@@ -178,8 +178,8 @@ const pjFix = (m) => { const TH = T(), rest = [];
 // Los huesos se acercan a su pose de reposo después de cada cuadro de animación: cabeza y columna fijas, torso suave,
 // y manos, pies y dedos SIEMPRE en reposo (el auto-esqueleto los doblaba de más y aplastaba pies y manos). Antebrazo y
 // espinilla a medias: los brazos y las piernas se mueven como piezas de un muñeco, sin estirarse ni aplanarse.
-const RELAX = (b, gr, auto) => gr === 'head' || /^Spine/.test(b.name) || /Foot|Toe|Hand/.test(b.name) ? 1 : gr === 'torso' ? .55 : gr === 'arm' ? (auto ? .75 : .8) : /Leg$/.test(b.name) && !/UpLeg/.test(b.name) ? (auto ? .5 : .3) : .35;
-const RELAX0 = (b, gr) => /Hand|Toe/.test(b.name) ? .6 : /Foot/.test(b.name) ? .3 : gr === 'arm' ? .1 : gr === 'leg' ? .05 : 0;
+const RELAX = (b, gr, auto) => gr === 'head' || /^Spine/.test(b.name) || /Foot|Toe|Hand/.test(b.name) ? 1 : gr === 'torso' ? .55 : gr === 'arm' ? (auto ? .75 : .8) : /Leg$/.test(b.name) && !/UpLeg/.test(b.name) ? (auto ? .5 : .3) : .55;
+const RELAX0 = (b, gr) => /Hand/.test(b.name) ? .6 : /Toe/.test(b.name) ? .6 : /Foot/.test(b.name) ? .3 : gr === 'arm' ? .1 : gr === 'leg' ? .05 : 0;
 const relax = (rest) => { for (const r of rest) { const [b, q, gr, p0, s0] = r; const k = r[5] != null ? r[5] : (r[5] = rest.cc0 ? RELAX0(b, gr) : RELAX(b, gr, rest.auto)); b.quaternion.slerp(q, k); if (k === 1 || !rest.cc0 && (gr === 'head' || /^Spine/.test(b.name))) { b.position.copy(p0); b.scale.copy(s0); } else if (gr !== 'torso') b.scale.copy(s0); } };
 const FAN = G.FZ_FAN = { s: .16, p: [.06, .02, .05], r: [0, 0, -1.8] }; // tamaño, posición y giro en la mano (medidos con fotos de prueba)
 // abanico sensu de la geisha (el modelo 3D salió sin él): papel rojo con varillas doradas y flores de cerezo, en su mano derecha
@@ -200,7 +200,7 @@ const pjMon = async (k, h) => {
   const bx = new TH.Box3().setFromObject(m), sz = new TH.Vector3(), ct = new TH.Vector3(); bx.getSize(sz); bx.getCenter(ct); const s0 = h / (sz.y || 1);
   m.scale.setScalar(s0); m.position.set(-ct.x * s0, -bx.min.y * s0, -ct.z * s0); const pv = new TH.Group(); pv.rotation.y = k === 'zumian' || k === 'monje' || k === 'geisha' ? 0 : -Math.PI / 2; pv.add(m); g.add(pv); if (k === 'geisha') try { pjFan(m, h); } catch (e) { }
   g.userData.h = h; g.userData.w = h * .8; g.userData.pj = k;
-  PJW = cc0; const rest = k === 'monje' ? [] : pjFix(m); PJW = false; if (CA) CA.morph(); // la cara se mueve con morphs calculados sobre la malla ya arreglada if (cc0) rest.cc0 = true; // animaciones CC0 retargeteadas: se respetan casi completas // el monje usa los pesos de Meshy tal cual (humano sin cola: la reverencia necesita la espalda)
+  PJW = cc0; const rest = k === 'monje' ? [] : pjFix(m); PJW = false; if (CA) CA.morph(); /* la cara se mueve con morphs calculados sobre la malla ya arreglada */ /* rest.cc0 ya no se activa: con las animaciones CC0 casi completas las piernas tiraban de la malla (medido: el doble de triángulos estirados); RELAX las suaviza */ // animaciones CC0 retargeteadas: se respetan casi completas // el monje usa los pesos de Meshy tal cual (humano sin cola: la reverencia necesita la espalda)
   const mixer = new TH.AnimationMixer(m), acts = {}; gl.animations.forEach(c => { const a = mixer.clipAction(c); acts[c.name] = a; });
   const ONCE = { jump: 2.2, cheer: 2.4, wave: 2.4, bow: 2.6, fall: 2.3, dance: 4, banzai: 2.4, fist: 2.4, spin: 1.9, dizzy: 2, throw: 1.3, punch: .9, hurt: .9, push: 1.5 };
   let cur = null, until = 0, last = null; const W = new TH.Vector3(), P0 = new TH.Vector3(), CQ = new TH.Quaternion(), CF = new TH.Vector3(), CP = new TH.Vector3(); let spd = 0, mode = 'idle', idleT = 0, hold = 0, ry = null, base = null;
@@ -1411,8 +1411,11 @@ const csStage = (host) => {
   let uy = 0, drag = null, vel = 0; const el = host; el.addEventListener('pointerdown', e => { drag = e.clientX; vel = 0; try { el.setPointerCapture(e.pointerId); } catch (_) { } });
   el.addEventListener('pointermove', e => { if (drag == null) return; const d = (e.clientX - drag) * .012; drag = e.clientX; uy += d; vel = d; });
   const up = () => { drag = null; }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-  root.onBeforeRender = () => {}; const tickU = () => { if (drag == null) { uy += vel; vel *= .94; } root.rotation.y = uy; };
-  loop();
+  root.onBeforeRender = () => {};
+  // Mario: con R1 y R2 del control se gira el personaje (R1 a la derecha, R2 a la izquierda; L1/L2 igual al revés y palanca derecha también)
+  const padTurn = () => { if (!navigator.getGamepads) return 0; let d = 0; for (const gp of navigator.getGamepads()) { if (!gp) continue; const B = gp.buttons, on = (i) => B[i] && (B[i].pressed || B[i].value > .3); if (on(5) || on(6)) d += 1; if (on(7) || on(4)) d -= 1; const ax = gp.axes[2] || 0; if (Math.abs(ax) > .3) d += ax; } return Math.max(-1, Math.min(1, d)); };
+  let pt0 = 0; const tickU = () => { const pt = drag == null ? padTurn() : 0; if (pt) vel += (pt * .055 - vel) * .25; else if (pt0) vel *= .3; pt0 = pt; if (drag == null) { uy += vel; vel *= pt ? 1 : .94; } root.rotation.y = uy; };
+  loop(); G._fzCsCur = () => cur; // pruebas: el personaje que se ve en la selección
   return { color: (c) => { ring.material.color.set(c); ring.material.emissive.set(c); },
     show: async (c) => { const my = {}; root.userData.want = my; const m = await makeMon(c, 1.6); if (root.userData.want !== my || dead) return; if (cur) root.remove(cur); cur = m; root.add(m); pop = 0; spin = 0;
       const sg = c && c.pj && SIG[c.pj]; setTimeout(() => act(m, sg ? sg[0] : 'cheer', 3), 300); return m; },
