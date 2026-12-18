@@ -780,7 +780,24 @@ const shrineStop = async (i) => {
   const yes = human(i) ? (await ask(`<div style="font-size:54px">⛩️</div><h3>${esc(G.FZ_BOARDS[S.bi].n)}</h3><p>¿Pides el sello del templo por <b>${sello()} fichas</b>, ${esc(p.name)}?</p>`, ['Ahora no', '¡Sí, por favor!'])) === 1 : true;
   if (!yes) return; addF(i, -SELLO); p.sx.lost -= SELLO; p.sx.shrine++; p.lan++; hud(); await sealCine(i);
 };
+// Mario (2026-12-18): la casilla «?» abre la Ruleta del Destino (fiesta-ruleta.js); el jugador la para y aquí se aplica lo que tocó.
+const evApply = async (i, k, x = 1) => { const p = S.pl[i], others = S.pl.map((q, j) => j).filter(j => j !== i), cheer = () => act(p.obj, 'cheer', 1.6), pick = () => others[ri(others.length)];
+  if (k === 'lluvia') { cheer(); addF(i, 6 * x); await sleep(600); }
+  else if (k === 'gran') { cheer(); S.st.burst(p.obj.position.clone().setY(1.5), ['#ffd45a', '#fff6c8', '#ff9d2e'], 60, { spd: 6, size: .6 }); addF(i, 15 * x); await sleep(900); }
+  else if (k === 'mapache' && others.length) { const v = pick(); cheer(); await flowF(v, i, 5 * x); }
+  else if (k === 'remolino' && others.length) { const v = pick(); const a = p.pos; p.pos = S.pl[v].pos; S.pl[v].pos = a; p.hist = []; S.pl[v].hist = []; [i, v].forEach(j => S.st.burst(S.pl[j].obj.position.clone().setY(1), ['#9b6bff', '#fff'], 30, { spd: 4, size: .5 })); sfx.event(); await sleep(200); placeAll(); focus(i); await banner(`<b>¡Remolino!</b><small>${esc(p.name)} y ${esc(S.pl[v].name)} cambian de lugar</small>`, 1500, 'nb'); }
+  else if (k === 'viento') { cheer(); await walk(i, 3 * x); }
+  else if (k === 'fiesta') { S.pl.forEach((q, j) => { addF(j, 3 * x); act(q.obj, 'cheer', 1.4); }); await sleep(700); }
+  else if (k === 'regalo') { const ks = Object.keys(G.FZ_ITEMS).filter(q => q !== 'sello'); let got = 0; for (let n = 0; n < x && p.items.length < 3; n++, got++) { const it = ks[ri(ks.length)]; p.items.push(it); hud(); await itemFx(i, it); } if (got < x) { addF(i, 4 * (x - got)); await sleep(600); } hud(); } // bolsa llena (3 artículos): fichas en su lugar
+  else if (k === 'postal') { const PO = G.FZ_POSTALES[ri(G.FZ_POSTALES.length)]; const card = ovl(`<div class="modal center fz-seal"><small>POSTAL DE RECUERDO</small><div class="fz-photo"><img id="fzpo" src="${templeArt({ sky: G.FZ_BOARDS[S.bi].sky, accent: G.FZ_BOARDS[S.bi].accent, kanji: '思い出' })}" alt=""></div><h2>${esc(PO.n)}</h2><p class="muted">${esc(PO.city)}</p><p>¡Qué bonito recuerdo! +${5 * x} fichas</p><button class="btn wide" id="ok">¡Qué lindo!</button></div>`); photoInto($('#fzpo', card), PO.photo); sfx.event();
+    if (human(i)) await new Promise(r => $('#ok', card).onclick = r); else await sleep(2000); card.remove(); addF(i, 5 * x); }
+  else if (k === 'bache') { addF(i, -4 * x); await sleep(700); }
+  else if (k === 'oni') { for (const v of others) { if (!p.f) break; await flowF(i, v, 2 * x); } }
+  else addF(i, 3);
+  hud(); };
 const eventSpace = async (i) => {
+  const RU = G.FZ_RULETA && G.FZ_RULETA.on() ? G.FZ_RULETA : null;
+  if (RU) { let r = null; try { r = await RU.spin(i, { S, human }); } catch (e) { console.warn('ruleta', e); } if (r && r.k) return evApply(i, r.k, r.x || 1); }
   const ev = ri(8), p = S.pl[i], others = S.pl.map((q, k) => k).filter(k => k !== i);
   sfx.event();
   if (ev === 0) { await banner('🌧️ <b>¡Lluvia de fichas!</b><small>+6 fichas</small>'); addF(i, 6); }
@@ -1587,5 +1604,5 @@ K.partidas && K.partidas.reg('fz', { n: 'Fiesta Kotodama', ico: 'fiesta', keep: 
   snap: (s, x) => fzSnap(s, x || (s.res ? s.res : { ph: 't', i: s.cur || 0 })),
   meta: (s) => { const B = G.FZ_BOARDS[s.bi] || {}; return { t: B.n || 'Fiesta Kotodama', sub: `Ronda ${s.round} de ${s.rounds}`, map: `img/fiesta/maps/${s.bi}.webp`, pl: s.pl.map((p, i) => ({ n: p.name, c: COLS[i], s: `${p.lan} ${p.lan === 1 ? 'sello' : 'sellos'}` })) }; },
   open: (d) => G.FZ_RESUME(d) });
-G._fz = () => S; G._fzClash = (i) => clashSpace(i); G._fzRev = (i) => revBack(i); G._fzShop = (i) => shopStop(i); G._fzIt = (i, k) => itemFx(i, k); G._fzMiniTime = (k) => miniTime(k, MINI[k]); G._fzCloud = (i) => cloudOn(i); G._fzVs = (k, a, b) => playSub(G.FZ_DUEL[k], [S.pl[a], S.pl[b]]); G._fzRoll = async (i, nd) => { const { n, num } = await rollDice(i, nd); return { n, num }; }; G._fzWalk = (i, n, num) => walk(i, n, num); G._fzChoose = (i, at, r) => choose(i, at, r); G._fzMinOn = (on, M) => minOn(on, M); G._fzAsk = ask; G._fzImg = img; G._fzCOLS = COLS; G._fzA = () => ({ S, banner, hopTo, teleport, addF, flowF, focus, placeAll, act, sleep, ask, human, hud, sfx, tileY }); G._fzSeal = (i) => sealCine(i); G._fzShrine = (i) => shrineStop(i); G._fzNaA = () => naA(); G._fzTurn = (i) => turnOf(i); G._fzOpen = open; G._fzToMenu = () => toMenu(); G._fzMini = MINI; G._fzMiniRound = (k) => { S.forceMini = k; S.test = 1; return miniRound().finally(() => { S.forceMini = null; S.test = 0; }); }; G._fzEnd = (pl, w, g) => endCine(pl, w, g); G._fzBack = (w) => boardBack(w);
+G._fz = () => S; G._fzClash = (i) => clashSpace(i); G._fzRev = (i) => revBack(i); G._fzShop = (i) => shopStop(i); G._fzIt = (i, k) => itemFx(i, k); G._fzMiniTime = (k) => miniTime(k, MINI[k]); G._fzCloud = (i) => cloudOn(i); G._fzVs = (k, a, b) => playSub(G.FZ_DUEL[k], [S.pl[a], S.pl[b]]); G._fzRoll = async (i, nd) => { const { n, num } = await rollDice(i, nd); return { n, num }; }; G._fzWalk = (i, n, num) => walk(i, n, num); G._fzChoose = (i, at, r) => choose(i, at, r); G._fzMinOn = (on, M) => minOn(on, M); G._fzAsk = ask; G._fzImg = img; G._fzCOLS = COLS; G._fzA = () => ({ S, banner, hopTo, teleport, addF, flowF, focus, placeAll, act, sleep, ask, human, hud, sfx, tileY }); G._fzSeal = (i) => sealCine(i); G._fzEvt = (i) => eventSpace(i); G._fzShrine = (i) => shrineStop(i); G._fzNaA = () => naA(); G._fzTurn = (i) => turnOf(i); G._fzOpen = open; G._fzToMenu = () => toMenu(); G._fzMini = MINI; G._fzMiniRound = (k) => { S.forceMini = k; S.test = 1; return miniRound().finally(() => { S.forceMini = null; S.test = 0; }); }; G._fzEnd = (pl, w, g) => endCine(pl, w, g); G._fzBack = (w) => boardBack(w);
 })();
