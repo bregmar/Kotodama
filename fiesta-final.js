@@ -304,7 +304,7 @@ F.winner = async (S, order) => { const st = S.st, TH = T(), FZ = FK(); let ctx =
     ctx.dim(1, 600); U.tagsOn(false); act(wm, 'cheer', 4); order.slice(1).forEach(j => act(mons[j], 'wave', 3)); wm.userData.mood && wm.userData.mood('win', 6); { const lj = order[order.length - 1]; if (order.length > 2 && mons[lj] && mons[lj].userData.mood) setTimeout(() => mons[lj].userData.mood('sad', 2.5), 3200); }
     // fuegos artificiales en grande
     try { const LJ = G.FZ_LUJO; if (LJ && ctx.c) { const B = LJ.hanabi(ctx, { n: LOW() ? 4 : 7, R: 80, y0: 24, y1: 50, r: 19, size: 11 }); B.forEach((b, k) => { b.nt = .1 + k * .35; }); } } catch (e) { }
-    SND.fanfare(.15); U.champ(esc(w.name), `<span class="fzq-seal">印</span>${w.lan} sellos <span class="fzq-coin"></span>${w.f} fichas · ${esc((G.FZ_BOARDS[S.bi] || {}).n || '')}`);
+    if (K.MUS && K.MUS.on && K.sfx.on) K.MUS.jingle('final', .95); else SND.fanfare(.15); U.champ(esc(w.name), `<span class="fzq-seal">印</span>${w.lan} sellos <span class="fzq-coin"></span>${w.f} fichas · ${esc((G.FZ_BOARDS[S.bi] || {}).n || '')}`);
     // toma heroica de abajo y luego vuelta alrededor del campeón con lluvia de confeti y pétalos
     await camTo(st, wp.clone().add(new TH.Vector3(1.2, -.2, 3.8)), wp.clone().setY(wp.y + 1.3), U.skip ? 50 : 1100, eOut);
     const cf = () => { st.confetti && st.confetti(wp.clone().setY(wp.y + 4.5), LOW() ? 50 : 90); }; cf(); const cfI = setInterval(() => { if (S.finCtx === ctx && st.s === ctx.sc) cf(); }, 1500);
