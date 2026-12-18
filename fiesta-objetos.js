@@ -43,7 +43,8 @@ const kit = (st) => { const TH = T(), bag = [], ups = [], C = Z();
   const off = (f) => { const j = st.upd.indexOf(f); if (j >= 0) st.upd.splice(j, 1); const q = ups.indexOf(f); if (q >= 0) ups.splice(q, 1); };
   const free = () => { ups.slice().forEach(off); bag.forEach(x => { try { x.dispose && x.dispose(); } catch (e) { } }); bag.length = 0; };
   // dado de la Fiesta (mismo modelo y números que el dado del tablero)
-  const die = (col, s = 1) => { const m = M(C.roundBox(1.2), [1, 6, 2, 5, 3, 4].map(n => std('#ffffff', { map: keep(C.dieTex(n, col)), roughness: .3, metalness: .02 }))); m.scale.setScalar(s); m.castShadow = true; return m; };
+  const die = (col, s = 1) => { const DZ = G.FZ_DADOS; if (DZ && !MUTE) { const m = DZ.make(DZ.theme()); keep(m.geometry); m.material.forEach(mt => { keep(mt); keep(mt.map); }); m.scale.setScalar(s); return m; } // el dado del tablero donde se juega (fiesta-dados.js)
+    const m = M(C.roundBox(1.2), [1, 6, 2, 5, 3, 4].map(n => std('#ffffff', { map: keep(C.dieTex(n, col)), roughness: .3, metalness: .02 }))); m.scale.setScalar(s); m.castShadow = true; return m; };
   // texto dorado de videojuego (×2, ×3, ?) dibujado en canvas, sin emojis
   const goldTxt = (txt, s = 1.4, font = '900 170px KotoDice, "Baloo 2", system-ui, sans-serif', asp = 1) => { const W = 256 * asp, t = tex(W, 256, (g) => { g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = font; g.lineJoin = 'round';
       g.lineWidth = 26; g.strokeStyle = '#3a1d00'; g.strokeText(txt, W / 2, 136); const gr = g.createLinearGradient(0, 50, 0, 210); gr.addColorStop(0, '#fff7c2'); gr.addColorStop(.45, '#ffd23a'); gr.addColorStop(1, '#e08a00'); g.fillStyle = gr; g.fillText(txt, W / 2, 136);
