@@ -122,13 +122,28 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', noDress: true, d: 'Pide un des
     const score = (p) => { const dd = p.ig.getImageData(0, 0, INK, INK).data; let inI = 0, inT = 0, out = 0; for (let y = 0; y < INK; y += 2) for (let x = 0; x < INK; x += 2) { const a = dd[(y * INK + x) * 4 + 3] > 60, r = Math.hypot(x + .5 - C0, y + .5 - C0); if (r <= IR) { inT++; if (a) inI++; } else if (r > IR + 6 && a) out++; } const fill = inI / inT, spill = out / inT; return { fill, spill, s: Math.max(0, Math.round(100 * fill - 160 * spill)) }; };
     // la compu pinta en espiral con algo de temblor
     P.forEach(p => { if (!p.cpu) return; p.skill = G.FZ_K(p.cpu, 'g', rnd(.55, .9)); p.ang = rnd(0, 6); p.rad = IR * rnd(.75, .9); p.prev = null; });
+    // control de consola (gamepad.js): la palanca o la cruceta mueven el pincel y A/B/X/Y o los gatillos (mantener) pintan.
+    // Mientras dure el minijuego gamepad.js deja en paz a estos jugadores (G._gpOwn); al salir, el control vuelve solo.
+    const prs = (b) => !!b && (b.pressed || b.value > .5);
+    G._gpOwn = (i) => grid.isConnected && !!P[i] && !P[i].cpu;
+    const padStep = (dt) => { if (!navigator.getGamepads || !G.GP) return; [...navigator.getGamepads()].filter(Boolean).forEach((gp, k) => { const i = G.GP.playerOf(k), p = i != null ? P[i] : null; if (!p || p.cpu) return;
+      const A = gp.axes, B = gp.buttons; let ax = A[0] || 0, ay = A[1] || 0; if (prs(B[14])) ax = -1; if (prs(B[15])) ax = 1; if (prs(B[12])) ay = -1; if (prs(B[13])) ay = 1;
+      const m = Math.hypot(ax, ay); if (m < .15) { ax = 0; ay = 0; } else if (m > 1) { ax /= m; ay /= m; }
+      if (p.flip) { ax = -ax; ay = -ay; } // vista girada (jugador de arriba): derecha en la pantalla sigue siendo derecha
+      if (!p.gp) { p.gp = true; p.pen = [C0, C0]; } // con control el pincel empieza en el centro del ojo
+      const paint = live && [0, 1, 2, 3, 4, 5, 6, 7].some(j => prs(B[j])), sp = IR * (paint ? 1.8 : 2.6) * Math.min(1, Math.hypot(ax, ay) * 1.15), q0 = p.pen;
+      const q = [Math.max(C0 - IR * 1.6, Math.min(C0 + IR * 1.6, q0[0] + ax * sp * dt)), Math.max(C0 - IR * 1.6, Math.min(C0 + IR * 1.6, q0[1] + ay * sp * dt))];
+      if (paint) { if (!p.gpDown) C.tone(rnd(500, 700), 0, .05, 'sine', .03); stroke(p, ...(p.gpDown ? q0 : q), ...q); if ((ax || ay) && Math.random() < .1) C.tone(rnd(1800, 2400), 0, .03, 'sine', .01); }
+      else p.pen = q;
+      if (paint !== !!p.gpDown) p.down = paint; p.gpDown = paint; }); };
     P.forEach(p => brushTo(p, 1)); const lines = grid; G._fzOjos = P; // para pruebas
-    await C.countdown(); live = P.live = true; const ck = F.clock(D);
-    await F.runLoop(st, (t, dt) => { ck.set(t);
+    let pre = true; (async () => { let t0 = performance.now(); while (pre) { await sleep(33); const t1 = performance.now(), dt = Math.min(.1, (t1 - t0) / 1000); t0 = t1; padStep(dt); P.forEach(p => { if (p.gp) brushTo(p, dt); }); } })(); // el pincel ya se mueve durante la cuenta
+    try { await C.countdown(); } finally { pre = false; } live = P.live = true; const ck = F.clock(D);
+    await F.runLoop(st, (t, dt) => { ck.set(t); padStep(dt);
       P.forEach(p => { if (p.cpu && t > .4) { p.down = true; p.ang += dt * 9; p.rad = Math.max(IR * .1, p.rad - dt * IR * .13 * (1.4 - p.skill)); const wob = (1 - p.skill) * IR * .45 * Math.sin(t * 7 + p.skill * 9); const r = p.rad + wob, q = [C0 + Math.cos(p.ang) * r, C0 + Math.sin(p.ang) * r]; if (p.prev) stroke(p, ...p.prev, ...q); p.prev = q; }
         if (p.dirty) { p.dirty = false; p.d.userData.eye[1].paint(p.ink); } brushTo(p, dt); });
       H.lamps.forEach((l, k) => l.rotation.z = Math.sin(t * 1.3 + k) * .03); return t >= D; });
-    live = false; P.forEach(p => { p.down = false; p.pen = [C0 + IR * 1.6, C0 + IR * 1.3]; }); ck.rm(); await C.banner('¡Pinceles abajo! 🖌️', 1000);
+    live = false; G._gpOwn = null; P.forEach(p => { p.down = false; p.pen = [C0 + IR * 1.6, C0 + IR * 1.3]; }); ck.rm(); await C.banner('¡Pinceles abajo! 🖌️', 1000);
     // puntos en la vista de cada quien: la cámara se aleja un poco para ver toda la cara
     P.forEach(p => { p.br.visible = false; st.tween(900, (k) => { p.pull = k; }); }); await sleep(700);
     const note = (p, txt) => { let e = p.el.querySelector('.nt'); if (!e) { e = document.createElement('span'); e.className = 'nt'; e.style.cssText = `position:absolute;left:0;right:0;${p.flip ? 'top:10px;transform:rotate(180deg)' : 'bottom:12px'};text-align:center;font:900 19px system-ui;color:#fff;text-shadow:0 2px 5px #000c`; p.el.appendChild(e); } e.textContent = txt; };

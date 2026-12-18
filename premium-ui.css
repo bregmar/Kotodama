@@ -185,3 +185,10 @@ border:1.5px solid #ffffff22;box-shadow:0 12px 34px #1a103a55,inset 0 1px 0 #fff
 .ch-end .btn.gold{background:linear-gradient(180deg,#f6e2a4,#c99d43);color:#3a2306;border:0;box-shadow:0 4px 0 #7a5a1e,0 8px 18px #0008,inset 0 1px 0 #fff9}
 .ar-ov.kp .ar-res h1{background:linear-gradient(#fffbe8,#f2d58a 55%,#c79a3e);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 0 #0008)}
 .ar-ov.kp .ar-res.lose h1{background:linear-gradient(#ffffff,#cfd5e6 60%,#8f97b3);-webkit-background-clip:text;background-clip:text}
+/* ajedrez: Fijar tablero y Guardar partida en la fila de botones */
+#chov .pz-top .gs-save{display:none}
+.ch-btns .btn .gs-disk{width:24px;height:24px;margin:1px 0}
+.ch-btns .btn#chlk.on{background:linear-gradient(#f6d77a,#c9922e);color:#2a1606;border-color:#ffe9a8;box-shadow:0 3px 0 #6b4310,0 0 14px #f3c75a88}
+.ch-btns .btn.off{opacity:.38}
+.ch-btns .btn.nudge{animation:chnudge .42s ease}
+@keyframes chnudge{20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
