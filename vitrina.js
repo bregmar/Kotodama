@@ -88,11 +88,14 @@
   const FIG = {
     copa(M) { const T = TH(), g = new T.Group(); g.add(mesh(lathe([[0, 0], [.24, 0], [.24, .05], [.08, .1], [.05, .3], [.11, .38], [.28, .52], [.34, .82], [.31, .83], [.25, .6], [0, .52]]), M.m));
       [-1, 1].forEach(s => { const h = mesh(new T.TorusGeometry(.13, .028, 10, 24, Math.PI * 1.2), M.m); h.position.set(s * .31, .64, 0); h.rotation.z = s > 0 ? -Math.PI * .6 : Math.PI * 1.6; g.add(h); }); return g; },
-    libro(M) { const T = TH(), g = new T.Group(); g.add(mesh(lathe([[0, 0], [.08, 0], [.06, .2], [0, .2]], 20), M.m));
-      [-1, 1].forEach(s => { const c = mesh(new T.BoxGeometry(.32, .025, .42), M.m); c.position.set(s * .16, .3, 0); c.rotation.z = s * .32; g.add(c); const p = mesh(new T.BoxGeometry(.29, .05, .38), M.white); p.position.set(s * .15, .33, 0); p.rotation.z = s * .32; g.add(p); });
-      g.rotation.x = -.5; g.position.y = .08; const w = new T.Group(); w.add(g); return w; },
-    llama(M) { const T = TH(), g = new T.Group(); g.add(mesh(lathe([[.001, 0], [.17, .04], [.27, .2], [.27, .36], [.2, .54], [.1, .72], [.001, .9]]), M.m));
-      if (M.red !== M.m) { const i = mesh(lathe([[.001, 0], [.1, .03], [.15, .14], [.13, .3], [.001, .46]], 24), new T.MeshStandardMaterial({ color: 0xff7a1a, emissive: 0xff4a00, emissiveIntensity: .9, roughness: .4 })); i.position.set(0, .05, .17); i.scale.z = .5; g.add(i); } return g; },
+    libro(M) { const T = TH(), g = new T.Group(); g.add(mesh(lathe([[0, 0], [.16, 0], [.16, .04], [.05, .08], [.04, .3], [.09, .34], [0, .34]], 24), M.m));
+      const bk = new T.Group(); bk.position.set(0, .4, 0); bk.rotation.x = .75; g.add(bk);
+      [-1, 1].forEach(s => { const c = mesh(new T.BoxGeometry(.3, .025, .4), M.m); c.position.set(s * .15, 0, 0); c.rotation.z = -s * .2; bk.add(c);
+        const p = mesh(new T.BoxGeometry(.27, .05, .36), M.white); p.position.set(s * .14, .035, 0); p.rotation.z = -s * .2; bk.add(p); });
+      const sp = mesh(new T.CylinderGeometry(.025, .025, .4, 10), M.m); sp.rotation.x = Math.PI / 2; sp.position.y = -.02; bk.add(sp); return g; },
+    llama(M) { const T = TH(), g = new T.Group(), fl = (h, w) => lathe([[.001, 0], [w * .62, h * .05], [w, h * .24], [w * .98, h * .42], [w * .7, h * .62], [w * .32, h * .82], [.001, h]], 32);
+      const c = mesh(fl(.9, .26), M.m); g.add(c); [[-1, .62, .16], [1, .55, .15]].forEach(([k, h, w]) => { const sd = mesh(fl(h, w), M.m); sd.position.set(k * .2, .02, -.02); sd.rotation.z = -k * .38; g.add(sd); });
+      c.rotation.z = .06; return g; },
     sello(M) { const T = TH(), g = new T.Group(); g.add(mesh(lathe([[0, 0], [.2, 0], [.2, .07], [.12, .13], [.085, .42], [.13, .5], [.14, .6], [.09, .7], [0, .72]]), M.m));
       const d = mesh(new T.CylinderGeometry(.2, .2, .02, 40), M.red); d.position.y = .02; g.add(d); return g; },
     campana(M) { const T = TH(), g = new T.Group(); g.add(mesh(lathe([[0, .3], [.24, .3], [.25, .34], [.21, .4], [.19, .74], [.13, .82], [.04, .84], [.04, .92], [0, .92]]), M.m));
@@ -155,7 +158,7 @@
     chest: '<svg viewBox="0 0 48 48"><path d="M6 20c0-8 8-12 18-12s18 4 18 12z" fill="#ffc93d" stroke="#6a3a00" stroke-width="2.2"/><rect x="6" y="20" width="36" height="20" rx="3" fill="#2a1418" stroke="#6a3a00" stroke-width="2.2"/><path d="M6 26h36" stroke="#ffc93d" stroke-width="3"/><rect x="20" y="22" width="8" height="10" rx="2" fill="#ffc93d" stroke="#6a3a00" stroke-width="1.8"/><circle cx="24" cy="27" r="1.6" fill="#6a3a00"/></svg>',
     x2: '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#ffcf3a" stroke="#8a5a00" stroke-width="3"/><text x="24" y="31" text-anchor="middle" font-size="20" font-weight="900" fill="#5a3300" font-family="system-ui,sans-serif">x2</text></svg>'
   };
-  const pressFx = (b) => { b.classList.remove('vt-press'); void b.offsetWidth; b.classList.add('vt-press'); try { navigator.vibrate && navigator.vibrate(8); } catch (e) { } };
+  const pressFx = (b) => { b.classList.remove('vt-press'); void b.offsetWidth; b.classList.add('vt-press'); };
 
   // ---------- la vitrina ----------
   let cur = null;

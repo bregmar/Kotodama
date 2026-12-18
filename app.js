@@ -876,6 +876,7 @@ const renderMe = (P) => {
     <div class="row"><button class="btn ${P.pin ? 'ghost' : ''}" id="setpin">${P.pin ? 'Cambiar clave' : 'Poner clave'}</button>${P.pin ? '<button class="btn ghost" id="delpin">Quitar clave</button>' : ''}</div><p class="small muted">Si la olvidas, papá o mamá pueden entrar con el PIN de padres.</p></div>
   <div class="card"><h3 style="margin-bottom:10px">Ajustes</h3><div class="grid2">
     <label class="field">Sonidos<select id="snd"><option value="1">Activados</option><option value="0" ${sfx.on ? '' : 'selected'}>Silencio</option></select></label>
+    <label class="field">Música<select id="mus"><option value="1">Activada</option><option value="0" ${K.MUS && !K.MUS.on ? 'selected' : ''}>Apagada</option></select></label>
     <label class="field">Voz<select id="vc"><option value="auto">Natural (recomendada)</option><option value="device" ${st.voice === 'device' ? 'selected' : ''}>Del dispositivo</option></select></label>
     ${isJa(P) ? `<label class="field">${LG(P).rom}<select id="rj"><option value="1">Mostrar</option><option value="0" ${st.romaji === false ? 'selected' : ''}>Ocultar</option></select></label>` : ''}
   </div><div class="row" style="margin-top:14px"><button class="btn ghost" id="retest">Repetir examen de nivel</button><button class="btn ghost" id="who">Cambiar de jugador</button><button class="btn ghost" id="par">Panel de padres</button></div></div>
@@ -892,6 +893,7 @@ const bindMe = (P) => {
     const f = e.target.files[0]; if (!f) return;
     try { const url = await resizeImg(f, 256); P.photo = url; K.save(P.id); sfx.correct(); renderHome(); } catch (err) { K.toast('No se pudo leer la foto'); }
   };
+  { const m = $('#mus'); if (m) m.onchange = (e) => { K.MUS && K.MUS.set(e.target.value === '1'); }; }
   $('#snd').onchange = (e) => { sfx.on = e.target.value === '1'; try { localStorage.setItem('kotodama_snd', sfx.on ? '1' : '0'); } catch (x) { } };
   $('#vc').onchange = (e) => { K.state.settings.voice = e.target.value; K.save('_settings'); K.speak(LG(P).hi, voiceOf(P)); };
   const rj = $('#rj'); if (rj) rj.onchange = (e) => { K.state.settings.romaji = e.target.value === '1'; K.save('_settings'); };
