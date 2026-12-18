@@ -21,7 +21,7 @@ G.FZ_BOARDS.push(BOARD);
 // ---------- trazado ----------
 const layout = () => { const X = G.FZ_S2, g = X.graph(); X.seed(97); const blob = X.blob, pat = X.pat;
   const w = { path: 'kasuga', gw: 86, gd: 68,
-    mood: { sky: ['#050822', '#121a46', '#2c2a5c'], sun: 0xa8bcff, sunI: 1.1, hemi: ['#8c98d8', '#3a2a2a'], hemiI: .95, fill: 0xffb070, fillI: .55, fog: ['#141a3c', 55, 165], exp: 1.18, glow: [.72, .34], sunPos: [-14, 22, -8], sunGlow: 'rgba(210,225,255,.9)', cloud: 'rgba(120,130,190,.18)', grade: 'radial-gradient(ellipse at 50% 60%, rgba(255,150,60,.10), rgba(0,0,0,0) 60%)' },
+    mood: { sky: ['#050822', '#121a46', '#2c2a5c'], sun: 0xa8bcff, sunI: 1.1, hemi: ['#8c98d8', '#3a2a2a'], hemiI: .95, fill: 0xffb070, fillI: .55, fog: ['#101634', 34, 140], exp: 1.18, glow: [.72, .34], sunPos: [-14, 22, -8], sunGlow: 'rgba(210,225,255,.9)', cloud: 'rgba(120,130,190,.18)', grade: 'radial-gradient(ellipse at 50% 60%, rgba(255,150,60,.10), rgba(0,0,0,0) 60%)' },
     wcol: { deep: 0x040a1e, shallow: 0x1a2e4a, sky: 0x2a3060 }, sea: 0x0a1a3a, seaTex: '#0c1f44', seaFx: { deep: 0x020818, shallow: 0x123a5a, sky: 0x1a2a5a, op: .95 },
     grass: 0x3a6a44, rock: 0x6a6a72, bed: 0x1a2a3a, water: '#1a3a6a', wall: 0x5a564e, deck: .4,
     island: blob(0, -1, 33, 26, .06, 2.3),
@@ -43,14 +43,16 @@ const layout = () => { const X = G.FZ_S2, g = X.graph(); X.seed(97); const blob 
 const PATH = { step: .5, piece: (M, x, y, z, ry) => { const X = G.FZ_S2; M.add('box', x, y - .03, z, 1.7, .08, .52, X.pick([0x8f8778, 0x9a9282, 0x857e70]), ry); M.add('box', x, y + .012, z, .6, .06, .42, X.pick([0xb8ad98, 0xc2b8a2, 0xaea490]), ry + X.sR(-.06, .06)); },
   side: (M, x, y, z) => { const X = G.FZ_S2; M.add('ico', x, y - .02, z, X.sR(.2, .3), X.sR(.1, .18), X.sR(.2, .3), X.pick([0x5a7a3a, 0x4a6a32, 0x6a6a62]), X.sR(0, 6)); }, sideP: .6, stair: 0x6a6458, stairTop: 0x8a8272 };
 const canvasTex = (w, h, draw) => { const TH = T(), cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h); const t = new TH.CanvasTexture(cv); t.colorSpace = TH.SRGBColorSpace; t.anisotropy = 4; return t; };
+// textura de resplandor suave (sprites sin textura se ven como cuadros)
+let GLT = null; const GL = () => GLT || (GLT = canvasTex(128, 128, (g) => { const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.3, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); }));
 // linterna de piedra de Kasuga (kasuga-dōrō): base hexagonal, poste, caja de fuego con ventanitas, techo con musgo
 const stoneLantern = (B, x, y, z, s = 1, ry = 0) => { const X = G.FZ_S2, st = X.pick([0x8a857a, 0x958f82, 0x7e796e]), moss = X.pick([0x3f5d2a, 0x4a6a30, 0x38502a]);
   B.add('cyl6', x, y + .12 * s, z, .7 * s, .24 * s, .7 * s, st, ry); B.add('cyl', x, y + .75 * s, z, .2 * s, 1.1 * s, .2 * s, st, ry); B.add('cyl6', x, y + 1.38 * s, z, .56 * s, .14 * s, .56 * s, st, ry);
-  B.add('cyl6', x, y + 1.66 * s, z, .44 * s, .42 * s, .44 * s, 0xffc070, ry); B.add('cone', x, y + 2.05 * s, z, .9 * s, .42 * s, .9 * s, st, ry + .26); B.add('cone', x, y + 2.03 * s, z, .92 * s, .12 * s, .92 * s, moss, ry + .26); B.add('sph', x, y + 2.35 * s, z, .2 * s, .26 * s, .2 * s, st); };
+  (B.fire || B).add('cyl6', x, y + 1.66 * s, z, .46 * s, .4 * s, .46 * s, 0xffb860, ry); B.add('cone', x, y + 2.05 * s, z, .9 * s, .42 * s, .9 * s, st, ry + .26); B.add('cone', x, y + 2.03 * s, z, .92 * s, .12 * s, .92 * s, moss, ry + .26); B.add('sph', x, y + 2.35 * s, z, .2 * s, .26 * s, .2 * s, st); };
 // linterna de bronce colgante (tsuri-dōrō) de los corredores
-const bronze = (B, x, y, z, s = 1) => { B.add('cyl', x, y + .55 * s, z, .03 * s, .5 * s, .03 * s, 0x3a3020); B.add('cone', x, y + .26 * s, z, .55 * s, .22 * s, .55 * s, 0x6a5a2a); B.add('cyl6', x, y, z, .36 * s, .36 * s, .36 * s, 0xffc070); B.add('cyl6', x, y - .2 * s, z, .42 * s, .06 * s, .42 * s, 0x6a5a2a); B.add('sph', x, y + .42 * s, z, .08 * s, .1 * s, .08 * s, 0xc9a032); };
+const bronze = (B, x, y, z, s = 1) => { B.add('cyl', x, y + .55 * s, z, .03 * s, .5 * s, .03 * s, 0x3a3020); B.add('cone', x, y + .26 * s, z, .55 * s, .22 * s, .55 * s, 0x6a5a2a); (B.fire || B).add('cyl6', x, y, z, .38 * s, .34 * s, .38 * s, 0xffb860); B.add('cyl6', x, y - .2 * s, z, .42 * s, .06 * s, .42 * s, 0x6a5a2a); B.add('sph', x, y + .42 * s, z, .08 * s, .1 * s, .08 * s, 0xc9a032); };
 // santuario principal: honden bermellón con paredes blancas, ventanas verdes y techo de corteza de ciprés
-const honden = () => { const TH = T(), FX2 = G.FZ_FX2, B = FX2.B(), red = 0xe0381e, white = 0xf6efe0, green = 0x2f8a5a, roof = 0x5a3a26;
+const honden = () => { const TH = T(), FX2 = G.FZ_FX2, B = FX2.B(); B.fire = FX2.B(); const red = 0xe0381e, white = 0xf6efe0, green = 0x2f8a5a, roof = 0x5a3a26;
   FX2.podium(B, 13, 6.4, .5, { col: 0x8a8478 });
   // corredor (kairō) a lo ancho con columnas rojas y linternas de bronce colgando entre ellas
   for (let k = 0; k <= 12; k++) { const x = -6 + k; [-1.3, 1.3].forEach(z => B.add('cyl', x, 1.55, z, .22, 2.1, .22, red)); if (k < 12) bronze(B, x + .5, 1.9, 1.3, .9); }
@@ -60,7 +62,7 @@ const honden = () => { const TH = T(), FX2 = G.FZ_FX2, B = FX2.B(), red = 0xe038
   // chūmon (puerta central) más alta en medio del corredor
   [-1.3, 1.3].forEach(x => [-1.5, 1.5].forEach(z => B.add('cyl', x, 2.1, z, .3, 3.2, .3, red))); B.add('box', 0, 3.6, 1.5, 3.2, .2, .26, red).add('box', 0, 2.9, 1.5, 3, .14, .2, red);
   FX2.roof(B, 0, 3.7, 0, 4.8, 4.4, 1.7, { col: roof, lift: .3, ridge: 1 });
-  const g = new TH.Group(); g.add(B.mesh({ noise: .04 })); g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return g; };
+  const g = new TH.Group(); g.add(B.mesh({ noise: .04 })); g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); g.add(new TH.Mesh(B.fire.geometry(), new TH.MeshBasicMaterial({ vertexColors: true }))); return g; };
 // torii de piedra / bermellón
 const torii = (B, x, y, z, ry, s = 1, col = 0xe0381e) => { [-1, 1].forEach(sd => B.add('cyl', x + Math.cos(ry) * sd * 1.2 * s, y + 1.5 * s, z - Math.sin(ry) * sd * 1.2 * s, .22 * s, 3 * s, .22 * s, col));
   B.add('box', x, y + 3.05 * s, z, 3.4 * s, .22 * s, .3 * s, 0x1e1a18, ry); B.add('box', x, y + 2.55 * s, z, 2.9 * s, .16 * s, .2 * s, col, ry); };
@@ -74,7 +76,7 @@ const obakeTex = () => canvasTex(512, 256, (g, w, h) => { const gr = g.createLin
 const obake = () => { const TH = T(), g = new TH.Group(), body = new TH.Group(); g.add(body); const tex = obakeTex();
   // cuerpo: linterna de papel (perfil torneado), con luz que late por dentro
   const prof = []; for (let k = 0; k <= 16; k++) { const t = k / 16, y = -.75 + t * 1.5; prof.push(new TH.Vector2(.25 + Math.sin(t * Math.PI) * .52, y)); }
-  const lan = new TH.Mesh(new TH.LatheGeometry(prof, 32), new TH.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffa040, emissiveIntensity: 1.1, roughness: .8, side: 2 })); lan.rotation.y = Math.PI; body.add(lan); g.userData.mat = lan.material;
+  const lan = new TH.Mesh(G.FZ_MECA.util.lathe(prof, 32), new TH.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffa040, emissiveIntensity: 1.1, roughness: .8, side: 2 })); lan.rotation.y = Math.PI; body.add(lan); g.userData.mat = lan.material;
   [-.78, .78].forEach(y => { const c = new TH.Mesh(new TH.CylinderGeometry(.3, .3, .1, 20), new TH.MeshStandardMaterial({ color: 0x1a1412, roughness: .5 })); c.position.y = y; body.add(c); });
   const hook = new TH.Mesh(new TH.TorusGeometry(.1, .025, 6, 14), new TH.MeshStandardMaterial({ color: 0x1a1412 })); hook.position.y = .95; body.add(hook);
   // un ojo enorme, cejas, boca rasgada y lengua larga roja
@@ -86,8 +88,8 @@ const obake = () => { const TH = T(), g = new TH.Group(), body = new TH.Group();
   const tongue = new TH.Group(); tongue.position.set(0, -.35, .72); body.add(tongue); const tm = new TH.MeshStandardMaterial({ color: 0xe0303a, roughness: .45 }); const segs = []; let par = tongue;
   for (let k = 0; k < 5; k++) { const j = new TH.Group(); j.position.y = k ? -.12 : 0; par.add(j); const s = new TH.Mesh(new TH.SphereGeometry(.09 - k * .006, 12, 8), tm); s.scale.set(1.3, 1, .6); j.add(s); segs.push(j); par = j; }
   // brazos de humo y fuego fatuo alrededor
-  const fs = []; for (let k = 0; k < 4; k++) { const f = new TH.Sprite(new TH.SpriteMaterial({ color: k % 2 ? 0x7ad8ff : 0x4a8cff, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); f.scale.set(.5, .7, 1); g.add(f); fs.push(f); }
-  const glow = new TH.Sprite(new TH.SpriteMaterial({ color: 0xffa040, transparent: true, depthWrite: false, blending: TH.AdditiveBlending, opacity: .55 })); glow.scale.set(4.5, 4.5, 1); g.add(glow); g.userData.glow = glow; g.userData.fs = fs;
+  const fs = []; for (let k = 0; k < 4; k++) { const f = new TH.Sprite(new TH.SpriteMaterial({ map: GL(), color: k % 2 ? 0x7ad8ff : 0x4a8cff, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); f.scale.set(.5, .7, 1); g.add(f); fs.push(f); }
+  const glow = new TH.Sprite(new TH.SpriteMaterial({ map: GL(), color: 0xffa040, transparent: true, depthWrite: false, blending: TH.AdditiveBlending, opacity: .55 })); glow.scale.set(4.5, 4.5, 1); g.add(glow); g.userData.glow = glow; g.userData.fs = fs;
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   g.userData.tick = (t, mood) => { body.position.y = 1.6 + Math.sin(t * 2.1) * .18; body.rotation.z = Math.sin(t * 1.3) * .08; body.rotation.y = Math.sin(t * .7) * .25;
     segs.forEach((j, k) => { j.rotation.x = Math.sin(t * 6 - k * .7) * .35 + .15; j.rotation.z = Math.sin(t * 4 - k) * .2; });
@@ -101,34 +103,33 @@ const bigLantern = () => { const TH = T(), FX2 = G.FZ_FX2, B = FX2.B(), st = 0x8
   B.add('cone', 0, 3.55, 0, 1.9, .8, 1.9, st, .26).add('cone', 0, 3.52, 0, 1.95, .22, 1.95, 0x3f5d2a, .26).add('sph', 0, 4.05, 0, .38, .5, .38, st);
   const g = new TH.Group(); g.add(B.mesh({ noise: .05 }));
   const fire = new TH.Mesh(new TH.CylinderGeometry(.62, .62, .78, 6), new TH.MeshStandardMaterial({ color: 0x3a3430, emissive: 0x000000, roughness: .7 })); fire.position.y = 2.9; g.add(fire);
-  const fl = new TH.Sprite(new TH.SpriteMaterial({ color: 0xffffff, transparent: true, depthWrite: false, blending: TH.AdditiveBlending, opacity: 0 })); fl.scale.set(5, 5, 1); fl.position.y = 2.9; g.add(fl);
+  const fl = new TH.Sprite(new TH.SpriteMaterial({ map: GL(), color: 0xffffff, transparent: true, depthWrite: false, blending: TH.AdditiveBlending, opacity: 0 })); fl.scale.set(5, 5, 1); fl.position.y = 2.9; g.add(fl);
   g.userData = { fire, fl }; g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return g; };
 const COLS = ['#ff5a5a', '#3d8bff', '#3cc47c', '#ffb21a'];
 
 // ---------- decoración ----------
 const decor = (st, S, B) => { const TH = T(), X = G.FZ_S2, FX2 = G.FZ_FX2, s = st.s, w = X.W.kasuga, H = (x, z) => X.H(w, x, z), N = S.nodes; X.seed(977);
-  if (st.glow) ['fs', 'glow'].forEach(() => {});
   X.swapTemple(S, honden()); X.placeTemple(S, w, 0, -21.2, 0);
   X.life(st, S, w, { area: [-30, 30, -23, 23], grass: 4200, flowers: 60, gcols: [0x2f5a3a, 0x3a6a44, 0x2a5034, 0x46704a], fcols: [0xbfc8ff, 0xffffff], bf: 0, birds: 0 });
-  const R = X.Merge(), LB = FX2.B(), lit = [];
+  const R = X.Merge(), LB = FX2.B(), lit = []; LB.fire = FX2.B();
   // cientos de linternas de piedra a ambos lados de todos los caminos
   N.forEach((n, ni) => n.nx.forEach(bi => { const m = N[bi], dx = m.x - n.x, dz = m.z - n.z, L = Math.hypot(dx, dz) || 1; if (n.br || m.br) return;
     for (let d = .7; d < L - .5; d += 1.35) [-1, 1].forEach(sd => { const x = n.x + dx * d / L - dz / L * 1.9 * sd, z = n.z + dz * d / L + dx / L * 1.9 * sd; if (N.some(q => Math.hypot(q.x - x, q.z - z) < 1.7)) return; if (!X.clear(w, N, x, z, 1.6, 1.3)) return; const y = H(x, z), sc = X.sR(.8, 1); stoneLantern(LB, x, y, z, sc, X.sR(0, 1)); lit.push([x, y + 1.66 * sc, z]); }); }));
   // bosque de linternas fuera del camino (filas como en el sandō de verdad)
   X.scatter(st, S, w, (x, z) => { const y = H(x, z), sc = X.sR(.75, 1.05); stoneLantern(LB, x, y, z, sc, X.sR(0, 1)); lit.push([x, y + 1.66 * sc, z]); return 1; }, 70, [-31, 31, -23, 23], { rn: 1.8, re: 1.5, tr: 3 });
-  s.add(LB.mesh({ noise: .05, m: { emissive: 0x000000 } }));
+  s.add(LB.mesh({ noise: .05 })); s.add(new TH.Mesh(LB.fire.geometry(), new TH.MeshBasicMaterial({ vertexColors: true })));
   // corredor colgante al norte del santuario: las linternas de bronce brillan
   const tp = S.templeObj.position; for (let k = 0; k < 12; k++) lit.push([tp.x - 5.5 + k, tp.y + 2.4, tp.z + 1.3]);
   // fuegos: un Points con brillo cálido + charcos de luz en el suelo (InstancedMesh de discos aditivos)
   { const pos = new Float32Array(lit.length * 3); lit.forEach((p, k) => pos.set(p, k * 3)); const gg = new TH.BufferGeometry(); gg.setAttribute('position', new TH.Float32BufferAttribute(pos, 3));
     const pm = new TH.PointsMaterial({ map: st.glow, color: 0xffa648, size: 1.9, transparent: true, depthWrite: false, blending: TH.AdditiveBlending, opacity: .9, sizeAttenuation: true }); const pts = new TH.Points(gg, pm); pts.frustumCulled = false; s.add(pts);
-    const pool = new TH.InstancedMesh(new TH.PlaneGeometry(1, 1), new TH.MeshBasicMaterial({ map: st.glow, color: 0xff8a2a, transparent: true, opacity: .42, depthWrite: false, blending: TH.AdditiveBlending, fog: false }), lit.length); const o = new TH.Object3D();
-    lit.forEach(([x, y, z], k) => { o.position.set(x, H(x, z) + .06, z); o.rotation.set(-Math.PI / 2, 0, 0); o.scale.setScalar(4.2); o.updateMatrix(); pool.setMatrixAt(k, o.matrix); }); pool.instanceMatrix.needsUpdate = true; pool.renderOrder = 3; s.add(pool);
-    st.upd.push((t) => { pm.opacity = .85 + Math.sin(t * 7) * .05 + Math.sin(t * 13.3) * .04; pool.material.opacity = .38 + Math.sin(t * 5) * .03; }); }
+    const pool = new TH.InstancedMesh(new TH.PlaneGeometry(1, 1), new TH.MeshBasicMaterial({ map: st.glow, color: 0xff8a2a, transparent: true, opacity: .2, depthWrite: false, blending: TH.AdditiveBlending, fog: false }), lit.length); const o = new TH.Object3D();
+    lit.forEach(([x, y, z], k) => { o.position.set(x, H(x, z) + .06, z); o.rotation.set(-Math.PI / 2, 0, 0); o.scale.setScalar(3); o.updateMatrix(); pool.setMatrixAt(k, o.matrix); }); pool.instanceMatrix.needsUpdate = true; pool.renderOrder = 3; s.add(pool);
+    st.upd.push((t) => { pm.opacity = .85 + Math.sin(t * 7) * .05 + Math.sin(t * 13.3) * .04; pool.material.opacity = .18 + Math.sin(t * 5) * .02; }); }
   // torii de entrada y torii del sandō
   { const n0 = N[S.startAt]; torii(R, n0.x, H(n0.x, n0.z + 3.4), n0.z + 3.4, 0, 1.25); torii(R, 3.8, H(3.8, 8.4), 8.4, .5, 1.1); }
   // cedros gigantes (bosque primigenio del monte Kasuga) y arces
-  X.scatter(st, S, w, () => { const c = FX2.cedar ? FX2.cedar(0x1e4a32) : X.pine2(1.6); c.scale.setScalar(X.sR(1.6, 2.4)); return c; }, 46, [-33, 33, -25, 25], { tr: 6 });
+  X.scatter(st, S, w, () => { const c = FX2.cedar ? FX2.cedar(0x1e4a32) : X.pine2(1.6); c.scale.setScalar(X.sR(1.1, 1.5)); return c; }, 18, [-33, 33, -25, 25], { tr: 6, test: (x, z) => X.bD(w.island, x, z) < 6 || z < -14 });
   X.scatter(st, S, w, () => X.maple(X.sR(1, 1.4), [0xb8301c, 0xd0461c, 0x9a2416]), 12, [-30, 30, -22, 22], { tr: 7 });
   X.scatter(st, S, w, (x, z) => { X.rocks(R, x, H(x, z), z, X.sR(.5, 1), 0x5a5a5e); return 1; }, 20, [-31, 31, -24, 24], { tr: 5 });
   X.scatter(st, S, w, (x, z) => { X.bush(R, x, H(x, z), z, X.sR(.8, 1.2), 0x2a5a34); return 1; }, 26, [-31, 31, -24, 24], { tr: 5 });

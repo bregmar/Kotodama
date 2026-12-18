@@ -20,7 +20,12 @@ const shadow = (g) => { g.traverse(o => { if (o.isMesh) { o.castShadow = true; o
 const tone = (...a) => G.FZK && G.FZK.tone && G.FZK.tone(...a);
 const bell = (f, t0 = 0, d = .5, v = .08) => { tone(f, t0, d, 'sine', v); tone(f * 2, t0, d * .6, 'sine', v * .35); tone(f * 3.01, t0, d * .3, 'sine', v * .12); };
 const noise = (t0, d, v, f) => { try { K.noise && K.noise(t0, d, v, f); } catch (e) { } };
-MEC.util = { V3, MS, shadow, tone, bell, noise, rnd, ri, lerp, ease };
+// torno (el three.js recortado no trae LatheGeometry): gira un perfil [Vector2(r, y)] alrededor del eje Y
+const lathe = (pts, seg = 32) => { const TH = T(), pos = [], uv = [], idx = [], np = pts.length;
+  for (let i = 0; i <= seg; i++) { const a = Math.PI * 2 * i / seg, s = Math.sin(a), c = Math.cos(a); for (let j = 0; j < np; j++) { pos.push(pts[j].x * s, pts[j].y, pts[j].x * c); uv.push(i / seg, j / (np - 1)); } }
+  for (let i = 0; i < seg; i++) for (let j = 0; j < np - 1; j++) { const a = i * np + j, b = a + np, c = b + 1, d = a + 1; idx.push(a, b, d, b, c, d); }
+  const g = new TH.BufferGeometry(); g.setIndex(idx); g.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new TH.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g; };
+MEC.util = { V3, MS, shadow, tone, bell, noise, rnd, ri, lerp, ease, lathe };
 
 // ---------- ayudas del tablero ----------
 const tileY = (S, at) => S.tiles && S.tiles[at] ? S.tiles[at].g.position.y : (S.nodes[at].y || 0);
