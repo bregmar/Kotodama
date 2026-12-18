@@ -120,20 +120,21 @@ const RULES = [
   { id: 'ch-mover', pt: () => G.CH_TUTO && G.CH_TUTO(), on: '#chst', g: 'tap2', tanu: 1 },
 ];
 let cur = null; // { R, h, el, t }
+const tanuDone = new Set(); // Tanuki se asoma una sola vez por paso en cada sesión
 const visEl = (sel) => { for (const el of $$(sel)) { const r = rectOf(el); if (r && inView(r) && onTop(el, r)) return el; } return null; };
 const ruleTarget = (R) => { if (R.pt) { const p = R.pt(); if (!p) return null; const host = document.querySelector(R.on); const r = host && rectOf(host); if (!r || !p[0] || !onTop(host, { left: p[0][0] - 1, top: p[0][1] - 1, width: 2, height: 2 })) return null; return host; } return visEl(R.sel); };
 let cand = null;
 const ruleTick = () => {
   if (off() || G.FZ_CURM) { if (cur) { cur.h.stop(); cur = null; } cand = null; return; }
   const pid = curPid(), now = performance.now();
-  if (cur) { const el = ruleTarget(cur.R); if (!el) { if (!cur.lost) cur.lost = now; if (now - cur.lost > 400) { cur.h.stop(); cur = null; } } else cur.lost = 0; return; }
+  if (cur) { const el = ruleTarget(cur.R); if (!el) { if (!cur.lost) cur.lost = now; if (now - cur.lost > 3000) { cur.h.stop(); cur = null; } } else { cur.lost = 0; if (cur.st && cur.st.el !== el) cur.st.el = el; } return; } // si el botón se tapa un momento (animaciones de la batalla), la manita solo se esconde; no entra y sale
   const pidOf = (R) => (R.pid && R.pid()) || pid; const R = RULES.find(R => !seen(pidOf(R), R.id) && (!R.after || seen(pidOf(R), R.after)) && ruleTarget(R)); if (!R) { cand = null; return; }
   // espera un momento con el botón quieto en pantalla: si el niño ya sabe y lo toca, nunca sale la manita
   if (!cand || cand.R !== R) { cand = { R, t: now }; return; } if (now - cand.t < 1100) return; cand = null;
   const el = ruleTarget(R); if (!el) return;
-  const h = R.pt ? Hand([{ pt: () => { const p = R.pt(); return p && [p[0][0], p[0][1], p[1]]; }, g: R.g }], { big: 1 }) : Hand([{ el, g: R.g }], { big: 1 });
-  cur = { R, h, el, pid: pidOf(R), t: now, n: 0 };
-  if (R.tanu) { const r = rectOf(el); tanuki(R.g === 'tap2' ? 'tap' : R.g, r && r.left + r.width / 2 < innerWidth / 2 ? 'r' : 'l'); } };
+  const st = R.pt ? null : { el, g: R.g }; const h = R.pt ? Hand([{ pt: () => { const p = R.pt(); return p && [p[0][0], p[0][1], p[1]]; }, g: R.g }], { big: 1 }) : Hand([st], { big: 1 });
+  cur = { R, h, el, st, pid: pidOf(R), t: now, n: 0 };
+  if (R.tanu && !tanuDone.has(R.id)) { tanuDone.add(R.id); const r = rectOf(el); tanuki(R.g === 'tap2' ? 'tap' : R.g, r && r.left + r.width / 2 < innerWidth / 2 ? 'r' : 'l'); } };
 // toque del jugador: si tocó lo que señalaba la manita, ya aprendió ese paso
 document.addEventListener('pointerdown', (e) => { cand = null; if (!cur) return; const R = cur.R, hit = R.pt ? e.target.closest(R.on) : e.target.closest(R.sel); if (!hit) return;
   if (R.g === 'tap2' && ++cur.n < 2) return; mark([cur.pid], R.id); cur.h.stop(); cur = null; }, true);

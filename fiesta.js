@@ -1422,7 +1422,7 @@ const final = async () => {
 };
 // al terminar la partida: cerrar el tablero y volver a la pantalla inicial de la Fiesta (no quedarse en el mapa)
 const toMenu = () => { if (!S) return; const h = S.pl.find(p => p.kind === 'human' && p.pid && K.state.profiles[p.pid]), P = h ? K.state.profiles[h.pid] : (K.cur && K.cur()); leave(); if (P) setTimeout(() => { try { G.fiestaMenu(P); } catch (e) { console.error(e); } }, 60); };
-const leave = () => { if (!S) return; fullOff(); G.FZ_NET && G.FZ_NET.end(S); music.stop(); try { S.st.dispose(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const o = $('#fzov'); if (o) o.remove(); K._tab && K._tab('arena'); };
+const leave = () => { if (!S) return; fullOff(); G.FZ_NET && G.FZ_NET.end(S); music.stop(); try { S.st.dispose(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const o = $('#fzov'); if (o) o.remove(); (K.toHome ? K.toHome() : K._tab && K._tab('arena')); };
 
 const fullOn = () => { const d = document.documentElement, f = d.requestFullscreen || d.webkitRequestFullscreen; if (!f || document.fullscreenElement || document.webkitFullscreenElement) return; try { const r = f.call(d, { navigationUI: 'hide' }); r && r.catch && r.catch(() => {}); } catch (e) {} };
 const fullOff = () => { const f = document.exitFullscreen || document.webkitExitFullscreen; if (f && (document.fullscreenElement || document.webkitFullscreenElement)) { try { const r = f.call(document); r && r.catch && r.catch(() => {}); } catch (e) {} } };

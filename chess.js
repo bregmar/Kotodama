@@ -349,7 +349,7 @@
     if (on) { const tilt = v.tilt != null ? v.tilt : (v.top ? 1.5 : .86); try { localStorage.setItem(LOCK, JSON.stringify({ on: 1, off: v.yaw - baseYaw(), tilt, zoom: v.zoom, top: !!v.top })); } catch (e) { } }
     else { try { localStorage.removeItem(LOCK); } catch (e) { } }
     if (user) { snd.tock(); say(on ? ic('candado') + ' Tablero fijo en esta posición' : 'Tablero libre: arrastra para girarlo'); } };
-  const leave = (quiet) => { if (!S) return; S.dead = true; clearInterval(S.tk); S.re && S.re.stop(); K.live.bar && K.live.bar(null); if (S.mode === 'live') { K.live.forget('ch'); clearInterval(S.sv); if (S.room) K.live.dropHost('ch'); if (!S.over && S.link) S.link.send({ t: 'end' }); } try { S.g.dispose(); } catch (e) { } try { S.link && S.link.close(); S.room && S.room.close(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const o = $('#chov'); if (o) o.remove(); if (!quiet) K._tab && K._tab('arena'); };
+  const leave = (quiet) => { if (!S) return; S.dead = true; clearInterval(S.tk); S.re && S.re.stop(); K.live.bar && K.live.bar(null); if (S.mode === 'live') { K.live.forget('ch'); clearInterval(S.sv); if (S.room) K.live.dropHost('ch'); if (!S.over && S.link) S.link.send({ t: 'end' }); } try { S.g.dispose(); } catch (e) { } try { S.link && S.link.close(); S.room && S.room.close(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const o = $('#chov'); if (o) o.remove(); if (!quiet) (K.toHome ? K.toHome() : K._tab && K._tab('arena')); };
 
   const start = (cfg) => {
     const THREE = T3(); if (!THREE) return K.toast('No se pudo cargar el 3D');
