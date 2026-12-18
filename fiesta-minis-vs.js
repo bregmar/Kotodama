@@ -110,36 +110,54 @@ DUEL.avion = { n: 'Avioncitos de Papel', e: '✈️', noDress: true, d: 'Mantén
     off(); bars.forEach(b => b.remove()); if (P[0].pts === P[1].pts) P[ri(2)].pts += .5; const w = P[0].pts > P[1].pts ? 0 : 1; await winFx(st, P, w); tags.rm(); return end(P); } };
 
 // ===================== VS 2) Mamemaki: ¡fuera oni! (tres ventanas) =====================
-DUEL.mame = { n: '¡Fuera, Oni!', e: '👹', noDress: true, d: 'Es Setsubun: los oni se asoman por las 3 ventanas de tu casa. Toca el botón de esa ventana (◀ ● ▶) para lanzarles frijoles. ¡Pero a la cara feliz de la buena suerte no le tires! Gana quien saque más oni en 20 segundos.', how: () => '◀ ● ▶ La ventana del oni',
+DUEL.mame = { n: '¡Fuera, Oni!', e: '👹', noDress: true, d: 'Es Setsubun: los oni rojos y azules se asoman por las 3 ventanas de tu casa. Toca el botón de esa ventana (◀ ● ▶) para lanzarles frijoles. ¡Pero a la Otafuku, la máscara blanca de la buena suerte, no le tires! Cada vez salen más rápido: unos solo se asoman y se esconden, otros se mueven o se dan la vuelta. Los dos ven exactamente lo mismo. Gana quien saque más oni en 20 segundos.', how: () => '◀ ● ▶ La ventana del oni',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const sc = st.newScene('#ffb36b', '#ffe0c0', '#fff4e4'); st.setScene(sc); F.floor(sc, 0xc9a06a, 80); backdrop(sc, -9);
     const HX = [-2.6, 2.6], P = [], rand = seeded(ri(1e9));
     for (let i = 0; i < 2; i++) { const h = new TH.Group(); h.position.set(HX[i], 0, -2.4); sc.add(h);
       h.add(mesh(new TH.BoxGeometry(4.2, 2.3, .6), Mt(0x8a5a2b), 0, 1.15, 0)); const roof = mesh(new TH.ConeGeometry(3.3, 1.3, 4), Mt(0x37474f, { flatShading: true }), 0, 2.9, 0); roof.rotation.y = Math.PI / 4; roof.scale.z = .45; h.add(roof);
       const wins = [-1.3, 0, 1.3].map(x => { const g = new TH.Group(); g.position.set(x, 1.25, .31); h.add(g); g.add(mesh(new TH.BoxGeometry(1.05, 1.05, .05), Mt(0x2b1a10))); const sh = mesh(new TH.BoxGeometry(.48, 1, .06), Mt(0xfdf6e3), -.27, 0, .03); const sh2 = mesh(new TH.BoxGeometry(.48, 1, .06), Mt(0xfdf6e3), .27, 0, .03); g.add(sh, sh2);
-        const face = sprite('👹', .9, 0, 0, .05); face.visible = false; g.add(face); return { g, sh, sh2, face, open: 0, kind: null }; });
+        // máscaras 3D propias (fiesta-mascaras.js): oni rojo, oni azul y Otafuku; se muestra una a la vez
+        const face = new TH.Group(); face.visible = false; g.add(face); const mk = {}; ['aka', 'ao', 'okame'].forEach(k => { mk[k] = G.FZ_MASK(k); mk[k].visible = false; face.add(mk[k]); }); face.userData.mk = mk;
+        return { g, sh, sh2, face, open: 0, kind: null }; });
       h.add(lantern(-2.3, 2.2, .4, .7), lantern(2.3, 2.2, .4, .7));
       const mon = await C.makeMon(S0.pl[i].c, 1.3); mon.position.set(HX[i], 0, 1.4); mon.rotation.y = Math.PI; mon.userData.tagY = -.02; sc.add(mon); // marcador a los pies: arriba tapaba las ventanas (Mario)
       P.push({ h, wins, mon, pts: 0, stun: 0, cpu: cpu(S0, i), cool: 0 }); }
     const tags = F.tags(st, P.map(p => p.mon), 'fz-tfoot'); P.forEach((p, i) => tags.set(i, '👹 0'));
-    // misma secuencia para los dos: [tiempo, ventana, tipo]
-    const seq = []; let tt = 1; while (tt < 20) { const w = Math.floor(rand() * 3), good = rand() < .2; seq.push([tt, w, good ? 'good' : 'oni', .9 + rand() * .5 - tt * .012]); tt += .55 + rand() * .45 - tt * .008; }
+    // misma secuencia para los dos: [tiempo, ventana, tipo, vida, modo, color, vuelta]. Cada vez más rápido y errático (pedido de Mario).
+    // modo 0 normal, 1 amago (se asoma a medias, se esconde y luego sale), 2 se mueve de lado a lado, 3 se da la vuelta (oni ⇄ Otafuku).
+    // Cada ventana queda apartada hasta que su máscara termina: nunca se encima nada, así los dos reciben exactamente lo mismo.
+    const seq = [], busy = [0, 0, 0]; let tt = .9; while (tt < 19.3) { const q = tt / 20, free = [0, 1, 2].filter(w => busy[w] <= tt);
+      const n = free.length > 1 && tt > 5 && rand() < .15 + q * .3 ? 2 : 1;
+      for (let j = 0; j < n && free.length; j++) { const w = free.splice(Math.floor(rand() * free.length), 1)[0], good = rand() < .24, r = rand();
+        const mode = tt < 3 ? 0 : r < .2 ? 1 : r < .5 ? 2 : r < .64 && tt > 7 ? 3 : 0; let life = Math.max(.42, .85 - q * .4 + rand() * .25); if (mode === 1) life += .5; if (mode === 3) life = Math.max(life, .85);
+        seq.push([tt, w, good ? 'good' : 'oni', life, mode, rand() < .5 ? 'aka' : 'ao', life * (.4 + rand() * .2)]); busy[w] = tt + life + .5; }
+      tt += Math.max(.2, .5 - q * .28 + rand() * .28); }
     const throwBean = (i, w) => { const p = P[i], from = p.mon.position.clone().setY(1.2), to = p.h.position.clone().add(new TH.Vector3([-1.3, 0, 1.3][w], 1.25, .4)); for (let k = 0; k < 3; k++) { const b = mesh(new TH.SphereGeometry(.07, 8, 6), Mt(0xd9b45a)); sc.add(b); const o = new TH.Vector3(rnd(-.15, .15), rnd(-.1, .1), 0);
         st.tween(220 + k * 30, (q) => { b.position.lerpVectors(from, to, q).add(o.clone().multiplyScalar(q)); b.position.y += Math.sin(q * Math.PI) * .6; }).then(() => sc.remove(b)); } };
     const hit = (i, w) => { const p = P[i]; if (p.stun > 0 || p.cool > 0 || !run) return; p.cool = .18; throwBean(i, w); p.mon.userData.lean = .3; const W = p.wins[w];
-      setTimeout(() => { if (W.kind === 'oni' && W.open > .5) { W.kind = 'hit'; p.pts++; C.sfx.hit(); st.burst(W.g.getWorldPosition(new TH.Vector3()), ['#ffd45a', '#ff4d6d', '#fff'], 14, { spd: 3 }); W.face.material.map = X().emojiSprite('💫', 1).material.map; tags.set(i, '👹 ' + p.pts); }
-        else if (W.kind === 'good' && W.open > .5) { W.kind = 'sad'; p.pts = Math.max(0, p.pts - 2); p.stun = .8; C.sfx.lose(); act(p.mon, 'fall', .9); tags.set(i, '😢 −2 · 👹 ' + p.pts); } else C.tone(200, 0, .05, 'sine', .03); tags.place(); }, 220); };
+      setTimeout(() => { if (W.kind === 'oni' && W.open > .5) { W.kind = 'hit'; W.hitT = 0; p.pts++; C.sfx.hit(); st.burst(W.g.getWorldPosition(new TH.Vector3()), ['#ffd45a', '#ff4d6d', '#fff'], 14, { spd: 3 }); tags.set(i, '👹 ' + p.pts); }
+        else if (W.kind === 'good' && W.open > .5) { W.kind = 'sad'; W.hitT = 0; p.pts = Math.max(0, p.pts - 2); p.stun = .8; C.sfx.lose(); act(p.mon, 'fall', .9); tags.set(i, '😢 −2 · 👹 ' + p.pts); } else C.tone(200, 0, .05, 'sine', .03); tags.place(); }, 220); };
     let run = false; const off = vsPads(S0, [{ t: '◀' }, { t: '●' }, { t: '▶' }], hit);
     if (st.portrait || (st.cam.aspect || 1.5) < 1.25) G.FZ_FIT(st, new TH.Vector3(0, 1.1, -.8), 8.6, 3.2, 5.1, -2.1); else vlook(st, new TH.Vector3(0, 1.2, -.8), 8.6, 3.2); st.camP.copy(st.camT);
      { const lx = LJ(st, sc, 'yuyake', { c: new TH.Vector3(0, 0, -3), fujiTh: -.35, floorCol: '#bdb6a4', floorKind: 2, groundCol: '#9a9a78' }); if (lx) { const L = LU(), ume = [0xff5c8a, 0xffffff, 0xff8fb0, 0xffd0e0];
        L.forest(lx, 'sakura', [[-6.6, -5, 1.1], [6.8, -6.5, 1.15], [-9, 1, 1], [9.2, 0, 1.05], [-11, -9, 1.2], [11.5, -10, 1.25]], { cols: ume });
        L.forest(lx, 'cedar', L.scatter(lx, 30, -1.1, 1.1, 34, 70, 1.2, 1.9)); L.village(lx, 8, -1, 1, 26, 44); L.castle(lx, -.42, 95, 2.4);
        L.string(lx, new TH.Vector3(-6.2, 3.6, -1.2), new TH.Vector3(6.2, 3.6, -1.2), 13, { sag: .7, glow: 1, gs: 1.2 }); } }
-    st.camP.copy(st.camT); const placer = () => tags.place(); st.upd.push(placer); await C.countdown(); run = true; const ck = F.clock(20); let si = 0; const faces = { oni: '👹', good: '😊' };
+    st.camP.copy(st.camT); const placer = () => tags.place(); st.upd.push(placer); await C.countdown(); run = true; const ck = F.clock(20); let si = 0; const show = (W, k) => { const mk = W.face.userData.mk; for (const n in mk) mk[n].visible = n === k; };
     await F.runLoop(st, (t, dt) => { ck.set(t);
-      while (si < seq.length && seq[si][0] <= t) { const [, w, kind, life] = seq[si++]; P.forEach(p => { const W = p.wins[w]; if (W.kind) return; W.kind = kind; W.life = life; W.face.material.map = X().emojiSprite(faces[kind], 1).material.map; W.face.visible = true; }); }
+      while (si < seq.length && seq[si][0] <= t) { const [, w, kind, life, mode, col, swapAt] = seq[si++]; P.forEach(p => { const W = p.wins[w]; Object.assign(W, { kind, life, mode, col, swapAt, age: 0, sw: 0, spin: 0, hitT: 0, seen: 0, ph: w * 1.7 }); show(W, kind === 'good' ? 'okame' : col); W.face.visible = true; }); }
       P.forEach((p, i) => { p.stun -= dt; p.cool -= dt; p.mon.userData.lean = (p.mon.userData.lean || 0) * Math.pow(.02, dt);
-        p.wins.forEach((W, w) => { if (W.kind) { W.life -= dt; const tgt = W.life > 0 && W.kind !== 'hit' && W.kind !== 'sad' ? 1 : 0; W.open += (tgt - W.open) * Math.min(1, dt * 12); if (W.life < -.4 || ((W.kind === 'hit' || W.kind === 'sad') && W.open < .05)) { W.kind = null; W.face.visible = false; W.open = 0; } }
-          W.sh.position.x = -.27 - W.open * .42; W.sh2.position.x = .27 + W.open * .42; W.face.scale.setScalar(.9 * Math.max(.01, W.open));
+        p.wins.forEach((W, w) => { const fc = W.face; if (W.kind) { W.age += dt; const done = W.kind === 'hit' || W.kind === 'sad';
+            // amago: se asoma a medias (no cuenta), se esconde y luego sale de verdad
+            const tgt = done ? 0 : W.mode === 1 && W.age < .5 ? (W.age < .26 ? .42 : 0) : W.age < W.life ? 1 : 0;
+            W.open += (tgt - W.open) * Math.min(1, dt * (done ? 5 : 16));
+            if (W.mode === 3 && !W.sw && !done && W.age > W.swapAt) { W.sw = 1; W.spin = 1e-3; C.tone(520, 0, .06, 'triangle', .03); } // se da la vuelta
+            if (W.spin > 0) { W.spin += dt * 4; if (W.spin >= .5 && W.sw === 1) { W.sw = 2; W.kind = W.kind === 'oni' ? 'good' : W.kind === 'good' ? 'oni' : W.kind; W.seen = 0; show(W, W.kind === 'good' ? 'okame' : W.kind === 'oni' ? W.col : null); } if (W.spin >= 1) W.spin = 0; }
+            fc.rotation.y = W.spin * Math.PI * 2; fc.position.set(0, 0, 0); fc.rotation.x = 0; fc.rotation.z = Math.sin(W.age * 9 + W.ph) * .06;
+            if (W.mode === 2 && !done) fc.position.set(Math.sin(W.age * 11 + W.ph) * .13, Math.sin(W.age * 7.3 + W.ph) * .07, 0); // se mueve de lado a lado
+            if (done) { W.hitT += dt; if (W.kind === 'hit') { fc.rotation.x = -Math.min(1, W.hitT * 6) * 1.1; fc.position.z = -W.hitT * .6; fc.rotation.z = Math.sin(W.hitT * 40) * .25 * Math.max(0, 1 - W.hitT * 2); } else fc.rotation.z = Math.sin(W.hitT * 30) * .3; } // golpe: se va de espaldas / la Otafuku tiembla
+            if (W.age > W.life + .45 || (done && W.open < .05)) { W.kind = null; fc.visible = false; W.open = 0; } }
+          W.sh.position.x = -.27 - W.open * .42; W.sh2.position.x = .27 + W.open * .42; fc.scale.setScalar(.9 * Math.max(.01, W.open)); fc.position.z += .06 * W.open;
           if (p.cpu && W.kind && W.open > .6 && !W.seen) { W.seen = 1; const ok = W.kind === 'oni' ? Math.random() < G.FZ_P(p.cpu, .78) : Math.random() < .1; if (ok) setTimeout(() => hit(i, w), G.FZ_T(p.cpu, rnd(260, 520))); } if (!W.kind) W.seen = 0; }); });
       return t >= 20; });
     run = false; ck.rm(); off(); if (P[0].pts === P[1].pts) P[ri(2)].pts += .5; const w = P[0].pts > P[1].pts ? 0 : 1; await winFx(st, P, w); ((_i) => _i >= 0 && st.upd.splice(_i, 1))(st.upd.indexOf(placer)); tags.rm(); return end(P); } };

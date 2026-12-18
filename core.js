@@ -551,6 +551,18 @@ K.goshuinSVG = (st, animated) => {
   const big = K.esc(st.k || '合'); const date = K.reiwa(st.date); const top = st.kind === 'exam' ? '合格' : st.kind === 'unit' ? '修了' : '達成';
   const sub = st.sub || '言霊';
   const vt = (txt, x, y, size, cls, delay) => [...txt].map((c, i) => `<text class="cal ${animated ? 'w' : ''}" x="${x}" y="${y + i * size * 1.05}" font-size="${size}" text-anchor="middle" style="${animated ? `animation-delay:${delay + i * .12}s` : 'opacity:1'}">${K.esc(c)}</text>`).join('');
+  // texto de abajo (p. ej. «Campeón: Santuario Arakurayama Sengen #1»): se parte en dos renglones y se ajusta al ancho del papel para que nunca se salga
+  const foot = (txt) => {
+    const W = 296, est = (t, fs) => [...t].length * fs * .6;
+    let lines = [txt], fs = 17;
+    if (est(txt, fs) > W) {
+      fs = 15; const ci = txt.indexOf(': ');
+      if (ci > 0) lines = [txt.slice(0, ci + 1), txt.slice(ci + 2)];
+      else { const ws = txt.split(' '); let best = 1, bd = 1e9; for (let i = 1; i < ws.length; i++) { const d = Math.abs(ws.slice(0, i).join(' ').length - ws.slice(i).join(' ').length); if (d < bd) { bd = d; best = i; } } lines = ws.length > 1 ? [ws.slice(0, best).join(' '), ws.slice(best).join(' ')] : [txt]; }
+    }
+    const y0 = lines.length > 1 ? 432 : 450;
+    return lines.map((l, i) => `<text class="cal ${animated ? 'w' : ''}" x="170" y="${y0 + i * fs * 1.3}" font-size="${fs}" text-anchor="middle"${est(l, fs) > W ? ` textLength="${W}" lengthAdjust="spacingAndGlyphs"` : ''} style="${animated ? `animation-delay:${2 + i * .25}s` : 'opacity:1'};font-family:'M PLUS Rounded 1c',sans-serif;font-weight:800">${K.esc(l)}</text>`).join('');
+  };
   return `<svg viewBox="0 0 340 476" xmlns="http://www.w3.org/2000/svg">
   <defs><filter id="rough"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="${(st.k || 'a').charCodeAt(0) % 50}"/><feDisplacementMap in="SourceGraphic" scale="3.5"/></filter>
   <filter id="inkb"><feTurbulence type="fractalNoise" baseFrequency=".05" numOctaves="2"/><feDisplacementMap in="SourceGraphic" scale="2"/></filter></defs>
@@ -568,7 +580,7 @@ K.goshuinSVG = (st, animated) => {
     <text x="170" y="198" text-anchor="middle" font-size="16" font-family="Yuji Syuku,serif" fill="#d93a2f">言 霊</text>
     ${[0, 1, 2, 3, 4, 5, 6, 7].map(i => `<circle cx="${170 + Math.cos(i * .785) * 85}" cy="${250 + Math.sin(i * .785) * 85}" r="3.4" fill="#d93a2f"/>`).join('')}
   </g>
-  <text class="cal ${animated ? 'w' : ''}" x="170" y="450" font-size="17" text-anchor="middle" style="${animated ? 'animation-delay:2s' : 'opacity:1'};font-family:'M PLUS Rounded 1c',sans-serif;font-weight:800">${K.esc(st.t || '')}</text>
+  ${foot(st.t || '')}
   </svg>`;
 };
 })();
