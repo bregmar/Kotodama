@@ -68,7 +68,7 @@ ${[['U', 30, 12, 0], ['D', 30, 48, 180], ['L', 12, 30, 270], ['R', 48, 30, 90]].
     'g:kasa': { b: ['Sombrero 2 (centro)', 'Sombrero 3 (derecha)', 'Sombrero 1 (izquierda)'], o: [2, 0, 1] },
     'g:gomi': { b: ['Bote rojo (se quema)', 'Bote azul (se recicla)'] },
     'g:hanabi': { a: 'Elige cuántos contaste (menos / más)' },
-    'g:caballitos': { a: 'Alterna izquierda y derecha para galopar', b: ['Salta las vallas'] },
+    'g:caballitos': { a: 'Alterna izquierda y derecha (o L y R) para galopar', b: ['Salta las vallas'] },
     'g:incienso': { s: 'Sigue el humo', b: ['Salta (en el aire: aplasta)', 'Pega'] },
     'g:matcha': { b: ['Toca'], a: 'Bate' },
     'g:omikuji': { b: ['Atrapa solo el 大吉'] },
