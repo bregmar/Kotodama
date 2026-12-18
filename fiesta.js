@@ -662,7 +662,7 @@ const sealCine = async (i) => {
   // primer plano sobre su hombro: su mano (manga, dedos y pincel) moja el pincel, pone el sello rojo y escribe 奉拝, el nombre del templo y la fecha.
   const TH = T(), p = S.pl[i], B = G.FZ_BOARDS[S.bi], st = S.st, monk = S.monk, ov = $('#fzov'); ov.classList.add('cine');
   // Mario 2026-12-17: la cinemática se puede saltar (⏭). El sello ya se cobró antes; aquí solo se guarda en el libro y se limpia la escena.
-  let skp = false, skR, gp = null, bk = null, booked = false; const SKIP = {}, skP = new Promise(r => { skR = r; }), gate = (pr) => Promise.race([pr, skP]).then(v => { if (skp) throw SKIP; return v; });
+  let skp = false, skR, gp = null, bk = null, booked = false, HD = null; const PN = G.FZ_PINCEL; const SKIP = {}, skP = new Promise(r => { skR = r; }), gate = (pr) => Promise.race([pr, skP]).then(v => { if (skp) throw SKIP; return v; });
   const skb = document.createElement('button'); skb.className = 'fz-hskip fz-cskip'; skb.textContent = G.FZ_CUADRO && G.FZ_CUADRO.on ? 'Saltar' : 'Saltar ⏭'; skb.onclick = (e) => { e.stopPropagation(); skp = true; skR(); skb.remove(); document.querySelectorAll('#fzov .fz-ban.fzb-wait').forEach(x => x.remove()); }; ov.appendChild(skb);
   const tw = (...a) => gate(st.tween(...a)), zz = (ms) => gate(sleep(ms)), ban = (...a) => gate(banner(...a));
   const pj = monk.userData.pj, tObj = S.templeObj, tVis = tObj && tObj.visible; p.book = p.book || []; const kk = p.book.length, slot = kk % 2, U = slot ? -256 : 0;
@@ -674,7 +674,7 @@ const sealCine = async (i) => {
   st.camAt.copy(mp.clone().setY(mp.y + 1.3)); st.camT.copy(mp.clone().addScaledVector(fwd, 5.6).addScaledVector(side, -2.6).setY(mp.y + 2.8));
   try {
   await tw(700, (k) => { o.position.lerpVectors(from, to, k); o.position.y = from.y + (mp.y + .3 - from.y) * k + Math.sin(k * Math.PI) * 1; });
-  gong(); await ban(`⛩️ <b>${esc(B.n)}</b><small>El monje sellará el libro de ${esc(p.name)}</small>`, 1600, 'gold');
+  PN.snd.bell(); await ban(`⛩️ <b>${esc(B.n)}</b><small>El monje sellará el libro de ${esc(p.name)}</small>`, 1600, 'gold');
   if (pj) { act(pj, 'bow', 2.6); await zz(500); }
   await tw(pj ? 1300 : 600, (k) => { if (!pj) monk.rotation.x = Math.sin(k * Math.PI) * .35; o.userData.lean = Math.sin(k * Math.PI) * .4; });
   // ---- mesita, libro abierto, tintero (suzuri) y sello (hanko) ----
@@ -697,53 +697,47 @@ const sealCine = async (i) => {
   const suz = new TH.Group(); suz.position.copy(P2(560, 300, 0)); gp.add(suz); const stone = new TH.Mesh(new TH.BoxGeometry(.3, .05, .42), M2(0x2a2a2e, .3)); stone.position.y = .025; suz.add(stone); const pool = new TH.Mesh(new TH.BoxGeometry(.22, .01, .12), M2(0x050505, .05)); pool.position.set(0, .052, -.12); suz.add(pool);
   const han = new TH.Group(); han.position.copy(P2(-60, 60, 0)); gp.add(han); const hb = new TH.Mesh(new TH.BoxGeometry(.24, .08, .24), M2(0xc8102e, .4)); hb.position.y = .04; han.add(hb); const hh = new TH.Mesh(new TH.BoxGeometry(.2, .2, .2), M2(0x9b6a3a, .5)); hh.position.y = .18; han.add(hh); const hk = new TH.Mesh(new TH.SphereGeometry(.09, 12, 8), M2(0x9b6a3a, .5)); hk.position.y = .32; han.add(hk);
   const pad = new TH.Mesh(new TH.CylinderGeometry(.16, .16, .05, 20), M2(0xa00c22, .9)); pad.position.copy(P2(-60, 260, .025)); gp.add(pad);
-  // ---- mano del monje: manga negra con puño blanco, dedos y pincel (el origen del grupo es la punta del pincel) ----
-  const hand = new TH.Group(); pgG.add(hand); const skin = M2(0xf2c9a0, .7);
-  const brush = new TH.Group(); hand.add(brush); brush.rotation.x = .18; brush.rotation.z = -.12;
-  const bam = new TH.Mesh(new TH.CylinderGeometry(.017, .019, .46, 10), M2(0xc9a46a, .5)); bam.position.y = .29; brush.add(bam); const band = new TH.Mesh(new TH.CylinderGeometry(.021, .021, .05, 10), M2(0x3a1a0a, .4)); band.position.y = .08; brush.add(band);
-  const tip = new TH.Mesh(new TH.ConeGeometry(.026, .09, 12), M2(0x111111, .25)); tip.rotation.x = Math.PI; tip.position.y = .03; brush.add(tip);
-  const palm = new TH.Mesh(new TH.SphereGeometry(.07, 14, 10), skin); palm.scale.set(1, .8, 1.25); palm.position.set(.07, .27, .05); brush.add(palm);
-  for (let k = 0; k < 3; k++) { const f = new TH.Mesh(new TH.CylinderGeometry(.016, .015, .09, 8), skin); f.rotation.z = Math.PI / 2; f.position.set(.02, .2 + k * .04, -.025 + k * .006); brush.add(f); }
-  const th = new TH.Mesh(new TH.CylinderGeometry(.017, .016, .08, 8), skin); th.rotation.x = Math.PI / 2; th.position.set(-.01, .26, .04); brush.add(th);
-  const sleeve = new TH.Group(); sleeve.position.set(.12, .3, .12); brush.add(sleeve); sleeve.rotation.set(-1.2, 0, -.9);
-  const slv = new TH.Mesh(new TH.CylinderGeometry(.075, .12, .55, 16), M2(0x24242e, .8)); slv.position.y = .3; sleeve.add(slv); const cuff = new TH.Mesh(new TH.TorusGeometry(.072, .018, 8, 20), M2(0xf4f1ea, .7)); cuff.rotation.x = Math.PI / 2; cuff.position.y = .03; sleeve.add(cuff);
+  // ---- mano del monje (fiesta-pincel.js): manga koromo con juban, dedos con nudillos y uñas, pincel fude que se dobla al escribir (el origen es la punta) ----
+  HD = PN.hand(); const hand = HD.g; pgG.add(hand); hand.scale.setScalar(1.15);
   const HOME = P2(560, 470, .55); hand.position.copy(HOME); hand.visible = false;
   // ---- texto del goshuin: 奉拝 (arriba a la derecha), nombre del templo (al centro, grande) y fecha (a la izquierda) ----
   const items = [], col = (txt, u, v0, v1, fs, w) => { const step = Math.min(fs * 1.05, (v1 - v0) / txt.length); [...txt].forEach((ch, k) => items.push({ ch, u, v: v0 + step * (k + .5), fs: Math.min(fs, step), w })); };
   col('奉拝', 470 + U, 30, 110, 30, .2); col(B.kanji, 384 + U, 50, 320, Math.min(88, 250 / B.kanji.length), .62); col(dStr, 298 + U, 40, 330, 24, .14);
-  const glyph = (it) => { const c = document.createElement('canvas'), n = Math.ceil(it.fs * 1.3); c.width = c.height = n; const g = c.getContext('2d'); g.fillStyle = '#141414'; g.shadowColor = '#0006'; g.shadowBlur = it.fs > 50 ? 3 : 1; g.font = `900 ${it.fs}px "Hiragino Mincho ProN","Yu Mincho",serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(it.ch, n / 2, n / 2);
+  const glyph = (it) => { const c = document.createElement('canvas'), n = Math.ceil(it.fs * 1.3); c.width = c.height = n; const g = c.getContext('2d'); g.fillStyle = '#141414'; g.shadowColor = '#0006'; g.shadowBlur = it.fs > 50 ? 3 : 1; g.font = `900 ${it.fs}px ${PN.FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(it.ch, n / 2, n / 2);
     const d = g.getImageData(0, 0, n, n).data; it.rowInk = (y0, y1) => { for (let y = Math.max(0, y0 | 0); y < Math.min(n, y1); y += 2) for (let x = 0; x < n; x += 2) if (d[(y * n + x) * 4 + 3] > 40) return true; return false; }; it.c = c; it.n = n; return it; };
-  items.forEach(glyph);
-  const reveal = (it, x, y, r) => { ig.save(); ig.beginPath(); ig.arc(x, y, r, 0, 7); ig.clip(); ig.drawImage(it.c, it.u - it.n / 2, it.v - it.n / 2); ig.restore(); };
-  const tipAt = (u, v, y) => hand.position.copy(P2(u, v, y));
+  try { await Promise.race([document.fonts.load(`900 60px ${PN.FONT}`, items.map(x => x.ch).join('')), sleep(1500)]); } catch (e) {} // letra de pincel (Yuji Syuku)
+  items.forEach(glyph); items.forEach(it => { try { it.strokes = PN.strokes(it); } catch (e) { it.strokes = []; } });
   // ---- primer plano sobre el hombro del monje ----
   gp.updateMatrixWorld(true); const W2 = (u, v, y) => pgG.localToWorld(P2(u, v, y));
   if (pj) pj.visible = false;
   const camClose = () => glide(W2(150 + U * .7, 470, 1.05), W2(370 + U, 175, 0), 1100);
   if (tObj && bk) tObj.visible = false; // el templo detallado no tapa la cámara sobre el hombro
   await glide(W2(200, 760, 2.3), W2(330, 180, 0), 900);
-  if (bk) { brushSnd(); await gate(bk.open(st)); await zz(350); if (kk && !slot) { await ban('📖 Las dos páginas ya tienen sello: ¡a la siguiente!', 1100); brushSnd(); await gate(bk.turn(st)); await zz(200); } }
+  if (bk) { PN.snd.page(); await gate(bk.open(st)); await zz(350); if (kk && !slot) { await ban('📖 Las dos páginas ya tienen sello: ¡a la siguiente!', 1100); PN.snd.page(); await gate(bk.turn(st)); await zz(200); } }
   hand.visible = true; await camClose();
   // mojar el pincel
   const go = (u, v, y, ms) => { const a = hand.position.clone(), b = P2(u, v, y); return tw(ms, (k) => hand.position.lerpVectors(a, b, k)); };
-  await go(560, 300 - 30, .12, 380); await go(560, 270, .045, 220); brushSnd(); await zz(160); await go(560, 270, .14, 200);
+  const dip = async () => { await go(560, 270, .12, 380); await go(560, 270, .02, 240); PN.snd.dip(); HD.wet(1); await zz(140); await go(548, 262, .06, 160); PN.snd.tap(); await go(560, 300, .16, 200); };
+  await dip();
   // sello rojo al centro: la mano deja el pincel, toma el hanko, lo entinta y lo presiona
   const brushHome = hand.position.clone(); await go(-60, 60, .45, 420); hand.visible = false; const h0 = han.position.clone();
   await tw(380, (k) => { han.position.lerpVectors(h0, P2(-60, 260, .22), k); }); await tw(160, (k) => { han.position.y = .22 - k * .17; }); await tw(160, (k) => { han.position.y = .05 + k * .3; });
   const sAt = P2(384 + U, 190, .55); const h1 = han.position.clone(); await tw(420, (k) => { han.position.lerpVectors(h1, sAt, k); han.rotation.y = -.08 * k; });
-  await tw(170, (k) => { han.position.y = .55 - k * k * (.55 - PY); }, (t) => t); stampSnd(); han.scale.set(1.06, .85, 1.06);
+  await tw(170, (k) => { han.position.y = .55 - k * k * (.55 - PY); }, (t) => t); PN.snd.stamp(); han.scale.set(1.06, .85, 1.06);
   ig.save(); ig.translate(384 + U, 190); ig.rotate(-.08); ig.globalAlpha = .9; ig.strokeStyle = '#c8102e'; ig.lineWidth = 9; ig.strokeRect(-58, -58, 116, 116); ig.fillStyle = '#c8102e'; ig.font = `900 ${B.kanji.length > 2 ? 34 : 44}px serif`; ig.textAlign = 'center'; ig.textBaseline = 'middle';
   const sk = B.kanji.slice(0, 4); if (sk.length <= 2) ig.fillText(sk, 0, 2); else { ig.fillText(sk.slice(0, 2), 0, -20); ig.fillText(sk.slice(2), 0, 24); }
   ig.globalCompositeOperation = 'destination-out'; for (let k = 0; k < 160; k++) { ig.fillStyle = `rgba(0,0,0,${Math.random() * .6})`; ig.fillRect(rnd(-62, 62), rnd(-62, 62), rnd(1, 3), rnd(1, 3)); } ig.restore(); ink.needsUpdate = true;
   st.burst(W2(384 + U, 190, .05), ['#c8102e', '#ff6a6a'], 18, { spd: 1.6, size: .16, g: 2 }); await zz(260); han.scale.set(1, 1, 1);
   await tw(380, (k) => { han.position.lerpVectors(P2(384 + U, 190, PY), h0.clone().setY(.5 * Math.sin(k * Math.PI)), k); han.rotation.y = -.08 * (1 - k); }); han.position.copy(h0);
-  // escribir: la punta del pincel recorre cada letra en renglones y la tinta aparece justo debajo
   hand.position.copy(brushHome); hand.visible = true;
-  for (const it of items) { const n = it.n, R = it.fs > 50 ? 5 : 3, rr = n / R * .62, x0 = it.u - n / 2, y0 = it.v - n / 2; await go(x0 + n * .1, y0 + n / R * .5, .06, it.fs > 50 ? 170 : 90); brushSnd();
-    let last = null; await tw(it.fs > 50 ? 260 * R : 75 * R, (q) => { const t = Math.min(R - 1e-4, q * R), j = Math.floor(t), f = t - j, dir = j % 2 ? -1 : 1, fx = dir > 0 ? f : 1 - f, x = x0 + n * (.08 + fx * .84), y = y0 + n / R * (j + .5) + Math.sin(f * Math.PI) * n * .03;
-      const down = it.rowInk(y - rr, y + rr); tipAt(x, y, down ? .004 : .05); hand.rotation.z = Math.sin(q * 20) * .05; hand.rotation.x = (dir > 0 ? -.06 : .06);
-      if (down) { const a = last || [x, y], steps = Math.ceil(Math.hypot(x - a[0], y - a[1]) / 3) || 1; for (let k = 1; k <= steps; k++) reveal(it, a[0] + (x - a[0]) * k / steps, a[1] + (y - a[1]) * k / steps, rr); last = [x, y]; ink.needsUpdate = true; } else last = null; });
-    ig.drawImage(it.c, it.u - n / 2, it.v - n / 2); ink.needsUpdate = true; hand.rotation.set(0, 0, 0); }
+  // la punta recorre cada trazo de la letra (esqueleto) y la tinta aparece justo debajo; la cámara acompaña a la mano con suavidad
+  const cam0 = st.camAt.clone(), camP0 = st.camP.clone(), hw = new (TH.Vector3)();
+  const fk = innerWidth < innerHeight ? .3 : .55, follow = (u, v) => { hw.copy(W2(u, v, 0)).sub(cam0).multiplyScalar(fk).add(cam0); st.camAt.lerp(hw, .045); st.camP.lerp(camP0.clone().add(hw.clone().sub(cam0).multiplyScalar(.35)), .03); st.camT.copy(st.camP); };
+  PN.snd.brushOn(); let used = 0;
+  try { for (let k = 0; k < items.length; k++) { const it = items[k], big = it.fs > 50;
+    if (k && big !== (items[k - 1].fs > 50) && used > 2) { PN.snd.brushOff(); await dip(); used = 0; PN.snd.brushOn(); } // vuelve a mojar el pincel
+    await PN.write({ it, hand: HD, P2, tw: (ms, fn, e) => tw(ms, fn, e), ig, tex: ink, big, onMove: follow }); used++; HD.wet(Math.max(.72, 1 - used * .04)); } }
+  finally { PN.snd.brushOff(); }
   p.book.push({ kanji: B.kanji, date: dStr, slot, bi: S.bi }); booked = true;
   await go(560, 560, .6, 500); hand.visible = false;
   // plano general: el monje vuelve a verse y levanta la mirada; brillo dorado sobre el libro
@@ -753,7 +747,7 @@ const sealCine = async (i) => {
   } catch (e) { if (e !== SKIP) throw e; if (!S) return; if (pj) pj.visible = true; else monk.rotation.x = 0; if (tObj) tObj.visible = tVis; if (gp) gp.visible = false; o.userData.lean = 0; o.position.copy(to); sfx.fan(); }
   skb.remove(); if (!booked) p.book.push({ kanji: B.kanji, date: dStr, slot, bi: S.bi });
   const card = ovl(`<div class="modal center fz-seal"><small>SELLO DEL TEMPLO</small><div class="fz-photo"><img id="fzph" src="${templeArt(B)}" alt=""></div><h2>${esc(B.n)}</h2><p class="muted">${esc(B.city)} · ${B.kanji}</p><p><b>${esc(p.name)}</b> tiene ahora <b>${p.lan} ⛩️</b></p><button class="btn wide" id="ok">¡Gracias, monje!</button></div>`); photoInto($('#fzph', card), B.photo);
-  if (human(i)) await new Promise(r => $('#ok', card).onclick = r); else { await sleep(2200); } card.remove(); if (gp) st.s.remove(gp); if (bk) bk.dispose(); ov.classList.remove('cine');
+  if (human(i)) await new Promise(r => $('#ok', card).onclick = r); else { await sleep(2200); } card.remove(); if (gp) st.s.remove(gp); if (bk) bk.dispose(); if (HD) HD.dispose(); ov.classList.remove('cine');
   await st.tween(500, (k) => o.position.lerpVectors(to, from, k)); placeAll(); focus(i);
 };
 const gong = () => { tone(110, 0, 3, 'sine', .25); tone(220.5, 0, 2.5, 'sine', .1); tone(331, 0, 2, 'sine', .05); };
