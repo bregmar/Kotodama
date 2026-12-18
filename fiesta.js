@@ -1153,7 +1153,9 @@ const host = async (lines, at) => {
   st.upd.push(anim);
   const box = document.createElement('div'); box.className = 'fz-host'; $('#fzov').appendChild(box);
   const home = { a: st.camAt.clone(), t: st.camT.clone() };
-  let li = 0; for (let ln of lines) { const first = li++ === 0;
+  // «Saltar» nunca se salta la misión del mapa (key 'goal'): si aún no salió, Tanuki la dice y luego se despide (Mario, 2026-12-18)
+  const gi = lines.findIndex(x => x && x.key === 'goal'); let lastOne = false;
+  for (let li = 0; li < lines.length; li++) { let ln = lines[li]; const first = li === 0;
     if (ln && typeof ln === 'object') { if (ln.at) st.look(ln.at.clone(), ln.d || 9, ln.h || 7, ln.side); else if (ln.home) { st.camAt.copy(home.a); st.camT.copy(home.t); }
       if (RG) { RG.look(ln.at ? ln.at.clone().setY((ln.at.y || 0) + .5) : null); if (ln.act && !(first && ln.act === 'wave')) RG.act(ln.act, 2); else if (ln.at) { tk.updateMatrixWorld(); const lp = tk.worldToLocal(ln.at.clone()); RG.point(lp.x >= 0 ? 1 : -1, 2.4); } }
       else if (ln.act) act(tk, ln.act, 2); ln = ln.t; }
@@ -1163,7 +1165,7 @@ const host = async (lines, at) => {
     const V = G.FZ_JUICE && G.FZ_JUICE.tanuki; let typing = true, ci = 0, si = 0; V && V.hi(); RG && RG.talk(true);
     (async () => { for (const [nd, tx] of tn) { for (let k = 0; k < tx.length && typing; k++) { nd.textContent = tx.slice(0, k + 1); const ch = tx[k]; if (V && /[\p{L}]/u.test(ch) && ci++ % 3 === 0 && ci < 60) V.syl(tx.slice(k, k + 12)); if (RG) { if (/[\p{L}]/u.test(ch) && si++ % 4 === 0) RG.syl(ch); else if (/[!?.]/.test(ch)) RG.accent(ch); } await sleep(/[.,!?…]/.test(ch) ? 110 : 24); } nd.textContent = tx; } typing = false; RG && RG.talk(false); })();
     const res = await new Promise(r => { const go = () => { if (Date.now() - t0 < 250) return; if (typing) { typing = false; tn.forEach(([nd, tx]) => { nd.textContent = tx; }); return; } r(0); }, t0 = Date.now(); box.querySelector('.fz-hb button').onclick = (e) => { e.stopPropagation(); go(); }; box.querySelector('.fz-hb').onclick = go; const sk = box.querySelector('.fz-hskip'); if (sk) sk.onclick = (e) => { e.stopPropagation(); typing = false; r(1); }; });
-    typing = false; if (res === 1) { tone(700, 0, .1, 'sine', .06, 400); break; } talk = 0; }
+    typing = false; if (res === 1) { tone(700, 0, .1, 'sine', .06, 400); if (gi > li && !lastOne) { lastOne = true; li = gi - 1; talk = 0; continue; } break; } if (lastOne) break; talk = 0; }
   box.remove(); if (RG && TR) { RG.talk(false); RG.look(null); RG.act('bow', 1.1); await sleep(650); TR.sfx('out'); TR.puff(st, pos.clone(), 1.1); await sleep(120); tk.scale.setScalar(.01); TR.leaf(st, pos.clone().add(new TH.Vector3(0, 1.3, 0)), pos.clone().add(new TH.Vector3(-.8, 5, 0)), 600); await sleep(200); }
   else { await st.tween(260, (k) => tk.scale.setScalar(1 - k * .99)); st.burst(pos.clone().setY(1.2), ['#ffffff', '#c8f09a'], 24, { spd: 3, size: .5 }); } st.s.remove(tk); ((_i) => _i >= 0 && st.upd.splice(_i, 1))(st.upd.indexOf(anim));
 };
@@ -1189,6 +1191,7 @@ const boardTour = (B) => { const TH = T(), N = S.nodes, P = (k) => S.pts[k] ? S.
     L.push({ key: 'goal', t: `<b>Tu misión en este mapa:</b> compra galletas por <b>${G.FZ_NARA.price} fichas</b> y llévalas a los <b>venados de Nara</b>, aquí junto a la salida. Haz tu reverencia, el venadito te la devuelve y se come la galleta, y el monje sella tu goshuin <b>sin cobrar fichas</b>. <b>Gana quien tenga más sellos.</b>`, at: P(S.shrineAt), d: 9, h: 5, act: 'bow' }); }
   else L.push({ key: 'goal', t: `<b>Tu misión en este mapa:</b> junta fichas y llega al <b>templo</b>. Ahí el monje te vende el <b>goshuin</b>: cuesta <b>${sello()} fichas</b> y lo sella en tu libro. <b>Gana quien tenga más sellos.</b>`, at: P(S.shrineAt), d: 11, h: 7, act: 'bow' });
   L.push({ t: `Al final de cada ronda gira la ruleta del <b>minijuego</b>, y en las últimas 5 rondas… ¡hay sorpresas! ¿Listos? ¡Que empiece la fiesta! 🎉`, home: true, act: 'cheer' });
+  { const gl = L.findIndex(x => x.key === 'goal'); if (gl > 2) L.splice(2, 0, L.splice(gl, 1)[0]); } // la misión del mapa va justo después de presentarlo (Mario, 2026-12-18)
   return L; };
 // versión corta (el tablero ya se explicó antes): saludo, el mapa, su mecánica única y SIEMPRE qué hay que hacer y cuánto cuesta el goshuin (Mario, 2026-12-18)
 const tourShort = (L) => { const mec = L.find(x => x && x.key === 'mec'), goal = L.find(x => x && x.key === 'goal'); return [L[0], L[1], mec, goal, L[L.length - 1]].filter((x, k, a) => x && a.indexOf(x) === k); };
