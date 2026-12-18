@@ -644,11 +644,15 @@ const startBattle = async (P, setup) => {
   if (setup.kind === 'villain') { $('.ar-bt', ov).classList.add('vil'); vMusic.start(); }
   hud(); msg(setup.kind === 'villain' ? `👹 ¡${esc(setup.foeName)} aparece! Tienes ${setup.turns} turnos para hacerle todo el daño que puedas` : `${setup.foeEmoji} ${esc(setup.foeName)} te reta a una batalla`);
   busy = true; K.announcePreload && K.announcePreload(Object.values(CALLS).map(c => c[0]).concat(['Ultimate power!', 'Final strike!']));
-  const vs = document.createElement('div'); vs.className = 'ar-vs';
-  vs.innerHTML = `<div class="l" style="--c:${TY[me.mons[0].t].c}"><img src="${A.img(me.mons[0].c)}" alt=""><b>${esc(P.name)}</b></div><div class="v">VS</div><div class="r" style="--c:${TY[op.mons[0].t].c}"><img src="${A.img(op.mons[0].c)}" alt=""><b>${setup.foeEmoji || ''} ${esc(setup.foeName)}</b></div>`;
-  $('.ar-bt', ov).appendChild(vs); if (K.noise && K.sfx.on) { K.noise(0, .5, .4, 160); K.tone(80, 0, .6, 'sine', .4, 40); K.tone(1200, .35, .25, 'square', .04, 300); }
-  await sleep(1700); vs.classList.add('out'); setTimeout(() => vs.remove(), 500);
-  await sleep(500); await SC.setMon(1, op.mons[0].c); op.mons[0].seen = true; hud();
+  if (window.KCINE && !window.KCINE.off()) { const KJ = { duel: ['決闘', 'Duelo familiar'], villain: ['討伐', 'Jefe de la semana'], tower: ['塔', 'Torre del Desafío'], horde: ['群', 'Horda'], wild: ['野生', 'Criaturas salvajes'], trainer: ['対戦', '¡Batalla!'] }[setup.kind] || ['対戦', '¡Batalla!'];
+    await window.KCINE.versus({ l: { img: A.img(me.mons[0].c), name: P.name, sub: me.mons[0].name, color: TY[me.mons[0].t].c }, r: { img: A.img(op.mons[0].c), name: setup.foeName, sub: op.mons[0].name, color: TY[op.mons[0].t].c, flip: true }, kanji: KJ[0], title: KJ[1], ms: 2200 }, null); await sleep(120);
+  } else {
+    const vs = document.createElement('div'); vs.className = 'ar-vs';
+    vs.innerHTML = `<div class="l" style="--c:${TY[me.mons[0].t].c}"><img src="${A.img(me.mons[0].c)}" alt=""><b>${esc(P.name)}</b></div><div class="v">VS</div><div class="r" style="--c:${TY[op.mons[0].t].c}"><img src="${A.img(op.mons[0].c)}" alt=""><b>${setup.foeEmoji || ''} ${esc(setup.foeName)}</b></div>`;
+    $('.ar-bt', ov).appendChild(vs); if (K.noise && K.sfx.on) { K.noise(0, .5, .4, 160); K.tone(80, 0, .6, 'sine', .4, 40); K.tone(1200, .35, .25, 'square', .04, 300); }
+    await sleep(1700); vs.classList.add('out'); setTimeout(() => vs.remove(), 500);
+    await sleep(500);
+  } await SC.setMon(1, op.mons[0].c); op.mons[0].seen = true; hud();
   await sleep(250); await SC.setMon(0, me.mons[0].c); me.mons[0].seen = true; enterHeal(me); hud();
   msg(`¡Adelante, ${esc(me.mons[0].name)}!`); call('start');
   await A.battleIntro(ov, B); busy = false; loop();
