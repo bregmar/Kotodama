@@ -72,7 +72,7 @@
     const e0 = edge(0), e1 = edge(1), e2 = edge(2), e3 = edge(3), e9 = edge(9); [4, 5, 6, 7].forEach(edge);
     const a = e0 === 1 || e1 === 1 || e2 === 1 ? 1 : 0, plus = e9;
     if (!navAllowed(k, n)) return;
-    if (e3 === 1) { const pk = reachable().find(b => b.matches('.fz-peek, .fz-peekbk')); if (pk) { setFocus(pk); press(); } return; }
+    if (e3 === 1) { const pk = reachable().find(b => b.matches('.fz-peek, .fz-peekbk, .btn:has(.fz-mapb)')); if (pk) { setFocus(pk); press(); } return; }
     const dir = Math.abs(ax) > .55 || Math.abs(ay) > .55 ? (Math.abs(ax) > Math.abs(ay) ? [Math.sign(ax), 0] : [0, Math.sign(ay)]) : null;
     if (dir) { const key = dir.join(); if (c.nav !== key || now - (c.navT || 0) > 260) { if (c.nav !== key) c.navT = now + 140; else c.navT = now; c.nav = key; move(dir[0], dir[1]); lastNav = now; } } else c.nav = null;
     if (a === 1 || plus === 1) { if (!focus || !reachable().includes(focus)) { const pm = primary(); if (pm) setFocus(pm); else { move(0, 0); if (plus !== 1) return; } } press(); } };
