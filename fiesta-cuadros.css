@@ -194,4 +194,5 @@
 #fzov .fz-ban.fzb.fzb-auto .fzb-go::after,.kc-card.fzb-auto .kc-go::after{content:"";position:absolute;left:0;bottom:0;height:5px;width:100%;background:linear-gradient(90deg,#fff6c8,#ffd45a);transform-origin:left;transform:scaleX(0);animation:fzAuto var(--au,2600ms) linear forwards}
 @keyframes fzAuto{to{transform:scaleX(1)}}
 /* niño con ayuda automática: placa pequeña bajo su nombre al presentar el minijuego */
-.fz-mi .fz-ayu{display:inline-block;margin:2px 0 0;padding:1px 8px;border-radius:999px;background:linear-gradient(#7ee08a,#3aa65a);color:#fff;font:800 11px/1.5 system-ui;letter-spacing:.06em;text-transform:uppercase;font-style:normal;box-shadow:0 1px 0 #1f6b33}
+.fz-mi .fz-ayu{display:inline-block;margin:2px 0 0;padding:2px 10px;border:0;cursor:pointer;border-radius:999px;background:linear-gradient(#9aa3b5,#6b7487);color:#fff;font:800 11px/1.5 system-ui;letter-spacing:.06em;text-transform:uppercase;font-style:normal;box-shadow:0 1px 0 #1f6b33}
+.fz-mi .fz-ayu.on{background:linear-gradient(#7ee08a,#3aa65a)}
