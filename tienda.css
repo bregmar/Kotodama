@@ -1,0 +1,125 @@
+/* tienda.css — cinemática de entrada (fiesta-tienda.js) y Tienda de Tanuki con estilo de puesto de festival, sin emojis */
+.tn-cine{position:fixed;inset:0;z-index:420;overflow:hidden;pointer-events:all;font-family:'Baloo 2',system-ui,sans-serif;--ind:#1b2a5c;--ind2:#11193a}
+.tn-cine .tn-dim{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 46%,#2a1a3a00 0 18%,#140c22cc 70%,#07040ef0);opacity:0;transition:opacity .35s}
+.tn-cine.s0 .tn-dim{opacity:1}
+.tn-speed{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .3s;mix-blend-mode:screen}
+.tn-cine.s0 .tn-speed{opacity:.9}
+.tn-cine.s3 .tn-speed{opacity:1}
+.tn-glow{position:absolute;left:50%;top:46%;width:120vmin;height:120vmin;transform:translate(-50%,-50%) scale(.3);border-radius:50%;background:radial-gradient(circle,#ffd77a66,#ff9a3d22 40%,transparent 70%);opacity:0;transition:transform 1s cubic-bezier(.2,.8,.2,1),opacity .6s}
+.tn-cine.s1 .tn-glow{opacity:1;transform:translate(-50%,-50%) scale(1)}
+/* barras de cine */
+.tn-bars i{position:absolute;left:0;right:0;height:9vh;background:#050308;transition:transform .45s cubic-bezier(.7,0,.3,1);z-index:9}
+.tn-bars i:first-child{top:0;transform:translateY(-100%)}.tn-bars i:last-child{bottom:0;transform:translateY(100%)}
+.tn-cine.s0 .tn-bars i{transform:none}
+.tn-cine.open .tn-bars i:first-child{transform:translateY(-100%)}.tn-cine.open .tn-bars i:last-child{transform:translateY(100%)}
+
+/* farolitos chōchin */
+.tn-lans{position:absolute;top:0;display:flex;gap:clamp(6px,2vw,22px);z-index:3;transition:transform .7s cubic-bezier(.3,1.4,.5,1)}
+.tn-lans.tn-l{left:2vw;transform:translateY(-110%)}.tn-lans.tn-r{right:2vw;transform:translateY(-110%)}
+.tn-cine.s1 .tn-lans{transform:none}
+.tn-lan{display:flex;flex-direction:column;align-items:center;transform-origin:50% 0;animation:tnSway 2.2s ease-in-out infinite alternate;animation-delay:calc(var(--k)*-.37s)}
+.tn-cord{width:2px;height:calc(6vh + var(--k) * 0px);background:#2b1a10}
+.tn-lan:nth-child(2) .tn-cord{height:11vh}.tn-lan:nth-child(3) .tn-cord{height:4vh}
+.tn-cho{position:relative;width:clamp(44px,8.5vmin,86px);height:clamp(58px,11.5vmin,116px);border-radius:46%/40%;display:grid;place-items:center;
+  background:radial-gradient(ellipse at 50% 45%,#ff6a55 0 20%,#c8231f 60%,#6e0d0d),repeating-linear-gradient(0deg,#0000 0 9%,#0003 9% 11%);background-blend-mode:multiply;
+  box-shadow:inset 0 0 0 2px #0004,0 6px 12px #0006;filter:brightness(.45) saturate(.7);transition:filter .25s,box-shadow .25s}
+.tn-cho::before,.tn-cho::after{content:'';position:absolute;left:18%;right:18%;height:12%;background:linear-gradient(#3a2414,#140a05);border-radius:3px}
+.tn-cho::before{top:-4%}.tn-cho::after{bottom:-4%}
+.tn-cho b{font:900 clamp(20px,4.4vmin,46px)/1 'Hiragino Mincho ProN','Yu Mincho','Noto Serif JP',serif;color:#1a0a06;opacity:.85}
+.tn-tas{width:6px;height:3.2vh;background:linear-gradient(#ffcf4a,#c88a12);border-radius:0 0 3px 3px}
+.tn-lan.lit .tn-cho{filter:none;box-shadow:inset 0 0 0 2px #0003,0 0 22px #ff9a3d,0 0 60px #ff6a2a88,0 6px 12px #0006;animation:tnLit .35s}
+@keyframes tnLit{0%{transform:scale(1.25)}100%{transform:none}}
+@keyframes tnSway{from{transform:rotate(-4deg)}to{transform:rotate(4deg)}}
+
+/* noren (cortina de entrada) */
+.tn-noren{position:absolute;left:50%;top:0;width:min(92vw,760px);height:min(54vh,480px);transform:translate(-50%,-105%);z-index:4;display:flex;justify-content:center;gap:1.2%;padding-top:5.5%;transition:transform .55s cubic-bezier(.3,1.5,.5,1)}
+.tn-cine.s2 .tn-noren{transform:translate(-50%,0)}
+.tn-rod{position:absolute;top:0;left:-3%;right:-3%;height:clamp(14px,2.6vmin,24px);border-radius:12px;background:linear-gradient(#a8743e,#6b4220 60%,#3e230e);box-shadow:0 6px 10px #0008;z-index:2}
+.tn-pan{position:relative;flex:1;border-radius:0 0 8px 8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4%;
+  background:linear-gradient(180deg,#0004,#0000 12%),repeating-linear-gradient(90deg,#ffffff06 0 2px,#0000 2px 5px),linear-gradient(var(--ind),var(--ind2));
+  box-shadow:inset 0 -10px 18px #0006,0 14px 28px #000a;transform-origin:50% 0;animation:tnWave 1.6s ease-in-out infinite alternate;transition:transform .7s cubic-bezier(.6,0,.3,1),opacity .6s}
+.tn-pan::after{content:'';position:absolute;left:0;right:0;bottom:7%;height:3%;background:#e8d9b8;opacity:.75}
+.tn-p1{animation-delay:-.5s}.tn-p2{animation-delay:-1s}
+.tn-pan span{font:900 clamp(34px,8.2vmin,84px)/1 'Hiragino Mincho ProN','Yu Mincho','Noto Serif JP',serif;color:#f6efdf;text-shadow:0 2px 0 #0006}
+.tn-crest{width:72%;aspect-ratio:1;border-radius:50%;background:#f6efdf;display:grid;place-items:center;box-shadow:0 0 0 clamp(3px,.8vmin,7px) var(--ind),0 0 0 clamp(5px,1.2vmin,10px) #f6efdf}
+.tn-crest b{font:900 clamp(40px,10vmin,104px)/1 'Hiragino Mincho ProN','Yu Mincho','Noto Serif JP',serif;color:var(--ind)}
+@keyframes tnWave{from{transform:skewX(-1.5deg)}to{transform:skewX(1.5deg)}}
+.tn-cine.open .tn-p0{transform:translateX(-120%) rotate(-8deg);opacity:0}
+.tn-cine.open .tn-p2{transform:translateX(120%) rotate(8deg);opacity:0}
+.tn-cine.open .tn-p1{transform:translateY(-110%);opacity:0}
+.tn-cine.open .tn-rod,.tn-cine.open .tn-lans{transform:translateY(-130%);transition:transform .6s cubic-bezier(.6,0,.3,1)}
+.tn-cine.open .tn-dim,.tn-cine.open .tn-glow,.tn-cine.open .tn-speed{opacity:0;transition:opacity .7s}
+.tn-cine.open{pointer-events:none}
+
+/* corte de anime: banda diagonal con trama, Tanuki y título */
+.tn-cut{position:absolute;inset:0;z-index:6;pointer-events:none}
+.tn-band{position:absolute;left:-20%;right:-20%;top:50%;height:clamp(150px,34vmin,300px);transform:translateY(-50%) skewY(-8deg) scaleY(0);transition:transform .28s cubic-bezier(.2,1.4,.4,1);
+  background:radial-gradient(circle,#fff3 1.2px,#0000 1.6px) 0 0/9px 9px,linear-gradient(90deg,#b3121e,#e8331f 40%,#ff8a1d);box-shadow:0 0 0 6px #ffd23a,0 0 0 10px #1a0a06,0 20px 50px #000c}
+.tn-band i{position:absolute;inset:14% 0;background:linear-gradient(90deg,#0000,#fff6 50%,#0000);transform:translateX(-100%);opacity:.7}
+.tn-cine.s3 .tn-band{transform:translateY(-50%) skewY(-8deg) scaleY(1)}
+.tn-cine.s3 .tn-band i{animation:tnShine 1.2s .2s ease-in-out}
+@keyframes tnShine{to{transform:translateX(100%)}}
+.tn-tanu{position:absolute;right:4%;top:50%;height:clamp(200px,48vmin,440px);transform:translate(130%,-46%) rotate(12deg);filter:drop-shadow(0 0 0 #fff) drop-shadow(5px 0 0 #fff) drop-shadow(-5px 0 0 #fff) drop-shadow(0 5px 0 #fff) drop-shadow(0 -5px 0 #fff) drop-shadow(0 18px 18px #000a);transition:transform .45s cubic-bezier(.2,1.5,.4,1)}
+.tn-cine.s3 .tn-tanu{transform:translate(0,-50%) rotate(-4deg)}
+.tn-cine.s4 .tn-tanu{animation:tnHop .5s cubic-bezier(.3,1.6,.5,1)}
+@keyframes tnHop{0%{transform:translate(0,-50%) rotate(-4deg)}40%{transform:translate(0,-58%) rotate(3deg) scale(1.04)}100%{transform:translate(0,-50%) rotate(-4deg)}}
+.tn-title{position:absolute;left:7%;top:50%;transform:translate(-140%,-50%) skewY(-8deg);display:flex;flex-direction:column;align-items:flex-start;transition:transform .4s .08s cubic-bezier(.2,1.3,.4,1)}
+.tn-cine.s3 .tn-title{transform:translate(0,-50%) skewY(-8deg)}
+.tn-title small{font:800 clamp(12px,2.4vmin,20px)/1 'Hiragino Maru Gothic ProN','Baloo 2',system-ui;color:#fff2c2;letter-spacing:.08em;text-shadow:0 2px 0 #6a0b10}
+.tn-title b{display:flex;font:900 clamp(46px,12vmin,120px)/.95 'Baloo 2',system-ui;letter-spacing:.02em}
+.tn-title b span{display:inline-block;color:#fff;-webkit-text-stroke:clamp(4px,1vmin,9px) #1a0a06;paint-order:stroke fill;color:#fff3c4;text-shadow:0 .08em 0 #1a0a06,0 0 .3em #ffd23a88;transform:scale(0);opacity:0}
+.tn-cine.s4 .tn-title b span{animation:tnStamp .32s cubic-bezier(.2,1.8,.4,1) forwards;animation-delay:calc(var(--k)*.06s)}
+@keyframes tnStamp{0%{transform:scale(2.4) rotate(-10deg);opacity:0}100%{transform:none;opacity:1}}
+.tn-title em{font:800 italic clamp(20px,4.6vmin,44px)/1 'Baloo 2',system-ui;color:#fff;-webkit-text-stroke:clamp(3px,.6vmin,6px) #1a0a06;paint-order:stroke fill;margin-left:.3em;opacity:0;transform:translateX(-20px);transition:all .3s .35s}
+.tn-cine.s4 .tn-title em{opacity:1;transform:none}
+/* monedas 福 */
+.tn-burst{position:absolute;left:50%;top:50%}
+.tn-cn{position:absolute;left:0;top:0;width:clamp(26px,5vmin,46px);height:clamp(26px,5vmin,46px);margin:-2.5vmin;border-radius:50%;display:grid;place-items:center;opacity:0;
+  background:radial-gradient(circle at 35% 30%,#fff7c2 0 16%,#ffd23a 32%,#e0a000 70%,#a86b00);box-shadow:inset 0 0 0 3px #c98600,0 4px 8px #0006}
+.tn-cn s{text-decoration:none;font:900 clamp(13px,2.6vmin,24px)/1 'Hiragino Mincho ProN','Yu Mincho',serif;color:#8a5200}
+.tn-cine.s4 .tn-cn{animation:tnCoin 1.3s cubic-bezier(.15,.8,.3,1) forwards;animation-delay:var(--d)}
+@keyframes tnCoin{0%{opacity:1;transform:translate(0,0) scale(.3) rotateY(0)}60%{opacity:1}100%{opacity:0;transform:translate(var(--x),calc(var(--y) + 12vmin)) scale(1) rotate(var(--r)) rotateY(720deg)}}
+.tn-cine.s5 .tn-cut{transition:transform .3s cubic-bezier(.7,0,.3,1),opacity .3s;transform:translateX(-60%) skewX(-10deg);opacity:0}
+.tn-flash{position:absolute;inset:0;z-index:8;background:radial-gradient(circle at 50% 50%,#fffbe6,#ffd77a88 40%,#0000 75%);opacity:0;pointer-events:none}
+.tn-cine.open .tn-flash{animation:tnFlash .7s ease-out}
+.tn-cine.fast .tn-flash{animation-duration:.35s}
+@keyframes tnFlash{0%{opacity:0}25%{opacity:1}100%{opacity:0}}
+.tn-cine.fast *{transition-duration:.3s!important}
+
+/* ---------- la tienda (puesto de festival con noren) ---------- */
+.fz-shopov.tn-shop{background:radial-gradient(ellipse at 50% 30%,#3a1d2acc,#0b0612ee);animation:tnShopIn .55s cubic-bezier(.2,1.2,.4,1)}
+@keyframes tnShopIn{from{opacity:0;transform:scale(1.06)}to{opacity:1;transform:none}}
+.tn-shop .fz-shop{padding-top:0;width:min(94vw,600px);font-family:'Baloo 2',system-ui,sans-serif}
+.tn-shop .tn-top{position:relative;height:clamp(84px,15vh,118px);display:flex;justify-content:center;gap:1%;padding:0 4%;margin-bottom:-14px;z-index:2}
+.tn-shop .tn-top .tn-rod{left:0;right:0}
+.tn-shop .tn-mini{flex:1;margin-top:10px;border-radius:0 0 6px 6px;display:grid;place-items:center;background:repeating-linear-gradient(90deg,#ffffff06 0 2px,#0000 2px 5px),linear-gradient(#1b2a5c,#11193a);box-shadow:inset 0 -6px 12px #0006,0 8px 16px #0008;transform-origin:50% 0;animation:tnWave 1.8s ease-in-out infinite alternate}
+.tn-shop .tn-mini:nth-child(3){animation-delay:-.6s}.tn-shop .tn-mini:nth-child(4){animation-delay:-1.2s}
+.tn-shop .tn-mini b{font:900 clamp(28px,6vh,46px)/1 'Hiragino Mincho ProN','Yu Mincho','Noto Serif JP',serif;color:#f6efdf}
+.tn-shop .tn-mini .tn-crest{width:auto;height:72%;box-shadow:0 0 0 3px #1b2a5c,0 0 0 5px #f6efdf}
+.tn-shop .tn-mini .tn-crest b{font-size:clamp(26px,5vh,40px);color:#1b2a5c}
+.tn-shop .tn-hang{position:absolute;top:8px;display:flex;gap:6px;z-index:3}.tn-shop .tn-hang.l{left:-10px}.tn-shop .tn-hang.r{right:-10px}
+.tn-shop .tn-hang .tn-cho{width:clamp(30px,5.4vh,44px);height:clamp(40px,7.2vh,58px);filter:none;box-shadow:0 0 16px #ff9a3d,0 0 40px #ff6a2a66}
+.tn-shop .tn-hang .tn-cho b{font-size:clamp(14px,2.8vh,22px)}
+.tn-shop .tn-hang .tn-cord{height:6px}.tn-shop .tn-hang .tn-tas{height:12px;width:4px}
+.tn-shop .fz-cabin{padding:26px 14px 14px;border:0;border-radius:16px;background:linear-gradient(180deg,#00000014,#0000 30%),repeating-linear-gradient(0deg,#c48a52 0 26px,#b57a44 26px 28px);box-shadow:inset 0 0 0 5px #6b3a17,inset 0 0 0 8px #e0b068,0 24px 60px #000c}
+.tn-shop .tn-head{display:flex;align-items:center;gap:10px}
+.tn-shop .fz-keeper{width:clamp(76px,13vh,108px);height:auto;border:0;border-radius:0;background:none;object-fit:contain;filter:drop-shadow(0 6px 6px #0006);transform-origin:50% 100%;animation:tnKeeper 2.4s ease-in-out infinite}
+@keyframes tnKeeper{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg) translateY(-3px)}}
+.tn-shop .fz-say{flex:1;position:relative;text-align:left;font-size:15px;border-radius:16px;background:linear-gradient(#fffdf6,#fff1d6);border:3px solid #6b3a17;box-shadow:0 4px 0 #3a1f0a}
+.tn-shop .fz-say::before{content:'';position:absolute;left:-12px;top:50%;margin-top:-8px;border:8px solid transparent;border-right:10px solid #6b3a17;border-left:0}
+.tn-shop .tn-name{display:block;font:900 12px/1 'Baloo 2',system-ui;letter-spacing:.12em;color:#b3121e;margin-bottom:3px}
+.tn-shop .fz-shelf{background:linear-gradient(#7a4520,#5f3417);box-shadow:inset 0 -6px 0 #44230c,inset 0 4px 10px #0006}
+.tn-shop .fz-it{border-radius:14px;transition:transform .15s,box-shadow .15s;background:radial-gradient(ellipse at 50% 30%,#fff 0 40%,#ffeccc)}
+.tn-shop .fz-it:active{transform:translateY(2px);box-shadow:0 2px 0 #3a1f0a}
+.tn-shop .fz-it .fz-ico .fz-ii{width:56px;height:56px}
+.tn-shop .fz-wallet{gap:10px;padding:6px 16px;background:linear-gradient(#fffdf6,#ffeccc);border:3px solid #6b3a17;box-shadow:0 3px 0 #3a1f0a;font-family:'Baloo 2',system-ui}
+.tn-bag{display:inline-block;width:20px;height:20px;vertical-align:-4px}
+.tn-shop #out{font-family:'Baloo 2',system-ui;font-weight:800;letter-spacing:.02em;background:linear-gradient(#2a3b78,#1b2a5c);color:#f6efdf;border:3px solid #0d1636;box-shadow:0 4px 0 #0d1636}
+/* pantallas bajas (iPhone horizontal) */
+@media (max-height:520px){.tn-shop .tn-top{height:64px}.tn-shop .fz-keeper{width:64px}.tn-shop .fz-shelf{grid-template-columns:repeat(4,1fr);gap:6px;padding:6px}.tn-shop .fz-it .fz-ico .fz-ii{width:40px;height:40px}.tn-shop .fz-cabin{gap:6px;padding-top:20px}}
+/* compra: el artículo vuela con brillo */
+.tn-thx{position:fixed;left:50%;top:40%;z-index:430;transform:translate(-50%,-50%);pointer-events:none;font:900 clamp(28px,7vmin,60px)/1 'Baloo 2',system-ui;color:#fff;-webkit-text-stroke:6px #b3121e;paint-order:stroke fill;text-shadow:0 5px 0 #6a0b10;animation:tnThx 1.2s cubic-bezier(.2,1.5,.4,1) forwards}
+@keyframes tnThx{0%{transform:translate(-50%,-50%) scale(0) rotate(-8deg)}25%{transform:translate(-50%,-50%) scale(1.1) rotate(-3deg)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-80%) scale(1) rotate(-3deg)}}
+.tn-ask{display:grid;place-items:center;margin:0 auto 6px}
+.tn-ask .tn-cho{filter:none;box-shadow:0 0 20px #ff9a3d}
+@media (orientation:portrait){.tn-cine .tn-tanu{right:-6%;height:44vmin}.tn-cine .tn-title{left:3%}.tn-cine .tn-lans{display:none}}
