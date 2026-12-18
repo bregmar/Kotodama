@@ -167,18 +167,21 @@
     const cupsHide = async (show) => { await Promise.all(cups.map((c, i) => { const h = c.userData.home; return tw(c, show ? h : [h[0] * 1.6, 16, h[2] * 1.6], 450); })); };
     const shake = async (list) => { await Promise.all(list.map(i => { const c = cups[i]; c.rotation.set(0, 0, 0); return tw(c, c.userData.home, 1150, { shake: true }); })); cups.forEach(c => c.rotation.set(0, 0, 0)); dirty = 2; };
     const lostPos = (i, k) => { const a = ang(i), r = 5.35, along = (k - 2) * .45; return [Math.cos(a) * r - Math.sin(a) * along, .18, Math.sin(a) * r + Math.cos(a) * along]; };
-    const loseDie = async (i, v) => { const [cx, , cz] = cups[i].userData.home, d = mkDie(v || 1); d.position.set(cx, .3, cz); const k = lostD[i].length; lostD[i].push(d); snd.jump();
+    const loseDie = async (i, v) => { const [cx, , cz] = cups[i].userData.home, d = mkDie(v || 1); d.position.set(cx, .3, cz); const k = lostD[i].length; lostD[i].push(d); snd.jump(); K.shake && K.shake('#ldov .ld-cv', .6);
       const [x, y, z] = lostPos(i, k); setFace(d, d.userData.v); const end = d.rotation.toArray().slice(0, 3); await tw(d, [x, y, z], 900, { hop: 2.4, rot: [end[0] + 12.56, end[1], end[2] + 6.28] }); };
     const setLost = (i, n) => { lostD[i].forEach(d => sc.remove(d)); lostD[i] = []; for (let k = 0; k < n; k++) { const d = mkDie(1 + (k % 6)); d.position.set(...lostPos(i, k)); lostD[i].push(d); } dirty = 2; };
     const scr = (x, y, z) => { const r = R.domElement.getBoundingClientRect(), p = new THREE.Vector3(x, y, z).project(cam); return [(p.x + 1) / 2 * r.width, (1 - p.y) / 2 * r.height]; };
     const seatScr = (i) => { const [x, z] = seatXZ(i, 4.9); return scr(x, 1.6, z); };
     const pickDie = (cx, cy, i) => { const r = R.domElement.getBoundingClientRect(); let best = -1, bd = 1e9; dice[i].forEach((d, k) => { const [x, y] = scr(d.position.x, d.position.y, d.position.z), dd = Math.hypot(x + r.left - cx, y + r.top - cy); if (dd < bd) { bd = dd; best = k; } }); return bd < 60 ? best : -1; };
     const dispose = () => { dead = true; ro.disconnect(); try { R.dispose(); R.forceContextLoss && R.forceContextLoss(); } catch (e) { } R.domElement.remove(); };
-    return { putUnder, throwOpen, glow, glowFace, unglow, cupUp, cupsHide, shake, loseDie, setLost, seatScr, pickDie, clearDice, dispose, cups, onFrame: (f) => { onFrame = f; }, redraw: () => { dirty = 2; } };
+    const dieScr = (i, k) => { const d = dice[i] && dice[i][k]; if (!d) return null; const r = R.domElement.getBoundingClientRect(), [x, y] = scr(d.position.x, d.position.y, d.position.z); return [x + r.left, y + r.top]; }; // tutorial.js
+    return { putUnder, throwOpen, glow, glowFace, unglow, cupUp, cupsHide, shake, loseDie, setLost, seatScr, pickDie, dieScr, clearDice, dispose, cups, onFrame: (f) => { onFrame = f; }, redraw: () => { dirty = 2; } };
   };
 
   // ---------- partida ----------
   let S = null;
+  // tutorial.js: la primera vez, señalar uno de mis dados para marcarlo y volver a tirar
+  G.LD_TUTO = () => { try { if (!S || !S.g || !S.g.dieScr || S.st.ph !== 'start' || S.st.sdone[S.me] || !S.st.sd[S.me] || S.mark.size) return null; const p = S.g.dieScr(S.me, 0); return p ? [p] : null; } catch (e) { return null; } };
   const wait = (ms) => new Promise(r => setTimeout(r, ms));
   const boss = () => S.mode !== 'live' || S.host;
   const say = (t, cls = '', ms = 2600) => { const m = $('#ldmsg'); if (!m) return; m.className = 'ld-msg show ' + cls; m.innerHTML = t; clearTimeout(say.t); say.t = setTimeout(() => { if (m) m.className = 'ld-msg'; }, ms); };

@@ -181,7 +181,7 @@
       const dist = Math.hypot(o.position.x - x, o.position.z - z), dur = Math.min(620, 260 + dist * 60);
       if (m.fl === 'k' || m.fl === 'q') { const rf = m.fl === 'k' ? m.t + 1 : m.t - 2, rt = m.fl === 'k' ? m.t - 1 : m.t + 1, ro = P[rf]; delete P[rf]; if (ro) { P[rt] = ro; const [a, b] = sxz(rt); setTimeout(() => tween(ro, [a, 0, b], 380, .5), 200); } }
       tween(o, [x, 0, z], dur, hop, () => {
-        if (victim) { delete P[capSq]; const from = victim.position.clone(); sc.remove(victim); addCap(victim.userData.p, false, from); snd.take(); } else if (m.fl === 'k' || m.fl === 'q') snd.castle(); else snd.tock();
+        if (victim) { delete P[capSq]; const from = victim.position.clone(); sc.remove(victim); addCap(victim.userData.p, false, from); snd.take(); K.shake && K.shake('#chov .ch-cv', .7); } else if (m.fl === 'k' || m.fl === 'q') snd.castle(); else snd.tock();
         if (m.pr) { sc.remove(o); const np = makePiece(st.w ? m.pr.toUpperCase() : m.pr, M); place(np, m.t); np.scale.setScalar(.01); sc.add(np); P[m.t] = np; const t0 = performance.now(); const grow = () => { const k = Math.min(1, (performance.now() - t0) / 350); np.scale.setScalar(.01 + k * .99 + Math.sin(k * Math.PI) * .25); dirty = 2; if (k < 1) requestAnimationFrame(grow); }; grow(); }
         else P[m.t] = o;
         dirty = 2; res(); });
@@ -273,6 +273,9 @@
     if (a.t === 'bot') { const p = player(a.c); p.kind = 'bot'; p.lv = 1; p.name = p.name + ' (compu)'; drawPlayers(); prompt(); }
   };
   const afterTurn = () => { if (S.mode === 'local' && S.autoTurn && S.white.kind === 'human' && S.black.kind === 'human') { setTimeout(() => { if (S && !S.over) { S.view = sideOf(S.st.w); S.g.setView(S.view === 'b' ? Math.PI : 0, S.top); drawPlayers(); } }, 350); } };
+  // tutorial.js: dónde tocar la primera vez (una pieza propia que se puede mover y su casilla), en píxeles de pantalla
+  G.CH_TUTO = () => { try { if (!S || S.over || !S.g || !canMove()) return null; const ls = E.legal(S.st); if (!ls.length) return null; const pw = (m) => /p/i.test(String(S.st.b[m.f] || ''));
+    const m = (S.selected >= 0 && ls.find(x => x.f === S.selected)) || ls.find(x => pw(x) && Math.abs(x.t - x.f) > 9 && [3, 4].includes(x.f % 8)) || ls.find(pw) || ls[0]; return [S.g.scr(m.f, .35), S.g.scr(m.t, 0)]; } catch (e) { return null; } };
   const tap = (ev) => {
     if (!S || S.over) return; if (!canMove()) { if (S.clk && S.clk.pend) { say(ic('reloj') + ' Primero toca tu botón del reloj'); snd.bad(); } return; }
     const w = S.st.w, mine = (s) => S.st.b[s] && E.isW(S.st.b[s]) === w;
