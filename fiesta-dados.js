@@ -259,13 +259,21 @@ D.dragon = async (o) => { if (!on()) return null; const s = S(), st = s.st, TH =
   // púas del lomo (aletas de fuego)
   const NSP = 34, spG = keep(new TH.ConeGeometry(.13, .62, 5)); spG.translate(0, .31, 0); const spikes = new TH.InstancedMesh(spG, mk(dc.fin, { emissive: dc.fin, emissiveIntensity: .35 }), NSP); spikes.frustumCulled = false; spikes.renderOrder = RO; root.add(spikes);
   const mx = new TH.Matrix4(), vX = new TH.Vector3(), vY = new TH.Vector3(), vZ = new TH.Vector3();
-  // patas: muslo, pierna, mano con tres garras y un mechón de fuego en el codo
+  // piezas esculpidas de una sola malla (Mario: «que no se vean como bolitas sino premium»)
+  const limb = (pts, r0, r1, mat, bulge = 0) => { const n = pts.length, Pp = pts.map(v => v.clone()), Tt = pts.map(() => new TH.Vector3()), Nn = pts.map(() => new TH.Vector3()), Bb = pts.map(() => new TH.Vector3()), rr = pts.map((_, k) => { const q = k / (n - 1); return r0 + (r1 - r0) * q + bulge * Math.sin(q * Math.PI); });
+    frames(Pp, Tt, Nn, Bb, new TH.Vector3(0, 0, 1)); const m = tube(TH, n, 10, mat); keep(m.geometry); m.userData.set(Pp, Nn, Bb, rr, rr); return m; };
+  const arc = (a, b, c, n = 8) => { const o = []; for (let k = 0; k < n; k++) { const q = k / (n - 1); o.push(new TH.Vector3().copy(a).multiplyScalar((1 - q) * (1 - q)).addScaledVector(b, 2 * q * (1 - q)).addScaledVector(c, q * q)); } return o; };
+  const sculpt = (seg, f, cols) => { const g = keep(new TH.SphereGeometry(1, seg, Math.round(seg * .7))), P2 = g.attributes.position, v = new TH.Vector3(), col = []; const cA = new TH.Color(cols[0]), cB = new TH.Color(cols[1]), cC = new TH.Color(cols[2]), c = new TH.Color();
+    for (let k = 0; k < P2.count; k++) { v.fromBufferAttribute(P2, k); const y0 = v.y; f(v); P2.setXYZ(k, v.x, v.y, v.z); c.copy(cA).lerp(cB, sm(-.35, .25, y0)).lerp(cC, sm(.45, .95, y0)); col.push(c.r, c.g, c.b); }
+    g.setAttribute('color', new TH.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g; };
+  // patas: brazo de una pieza con músculo, mano en cuña y tres garras curvas
   const sMat = mk(dc.side), clawM = mk(dc.horn, { roughness: .3 }), finM = mk(dc.fin, { emissive: dc.fin, emissiveIntensity: .4 }), fin2M = mk(dc.fin2, { emissive: dc.fin2, emissiveIntensity: .45 });
   const cyl = (r0, r1, a, b, mat) => { const L = a.distanceTo(b), m = M(new TH.CylinderGeometry(r1, r0, L, 8), mat); m.position.copy(a).lerp(b, .5); m.quaternion.setFromUnitVectors(up, b.clone().sub(a).normalize()); return m; };
   const legs = [[.14, 1], [.14, -1], [.56, 1], [.56, -1]].map(([v, sg], j) => { const g = new TH.Group(), piv = new TH.Group(); g.add(piv); const V3 = (x, y, z) => new TH.Vector3(x, y, z);
-    piv.add(cyl(.17, .12, V3(0, 0, 0), V3(.55, -.25, 0), sMat), cyl(.12, .09, V3(.55, -.25, 0), V3(.62, -.75, .1), sMat));
-    const hand = M(new TH.SphereGeometry(.13, 10, 8), sMat); hand.position.set(.62, -.78, .12); piv.add(hand);
-    for (let c = 0; c < 3; c++) { const cl = M(new TH.ConeGeometry(.045, .26, 6), clawM); cl.position.set(.62 + (c - 1) * .08, -.88, .2); cl.rotation.x = 1.9; cl.rotation.z = (c - 1) * .3; piv.add(cl); }
+    piv.add(limb(arc(V3(-.1, .05, 0), V3(.75, -.05, -.05), V3(.62, -.72, .12), 12), .2, .085, sMat, .05));
+    const palm = M(sculpt(16, (v) => { v.set(v.x * .13, v.y * .07, v.z * .16 + .06); }, [dc.belly, dc.side, dc.back]), mk('#ffffff', { vertexColors: true, roughness: .4 })); palm.position.set(.62, -.76, .14); piv.add(palm);
+    for (let c = 0; c < 3; c++) { const x = .62 + (c - 1) * .085; piv.add(limb(arc(V3(x, -.76, .22), V3(x + (c - 1) * .05, -.8, .42), V3(x + (c - 1) * .07, -.98, .46), 7), .04, .004, clawM)); }
+    piv.add(limb(arc(V3(.62, -.76, .04), V3(.6, -.84, -.1), V3(.6, -.98, -.12), 6), .035, .004, clawM));
     const tuft = M(new TH.ConeGeometry(.1, .5, 5), finM); tuft.position.set(.5, -.2, -.18); tuft.rotation.x = -1.9; piv.add(tuft);
     g.traverse(x => { x.renderOrder = RO; }); root.add(g); return { g, piv, k: Math.round(v * (NS - 1)), sg, ph: j * 1.7 }; });
   // punta de la cola: penacho de fuego
@@ -276,22 +284,34 @@ D.dragon = async (o) => { if (!on()) return null; const s = S(), st = s.st, TH =
   const skM = mk(dc.side, { roughness: .38 }), dkM = mk(dc.back, { roughness: .4 }), bellM = mk(dc.belly, { roughness: .5 }), mouthM = mk('#5a0b12', { roughness: .7 }), toothM = mk('#fffaf0', { roughness: .25 });
   const ad = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1, par = head) => { const m = M(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); par.add(m); return m; };
   const sph = (r) => new TH.SphereGeometry(r, 18, 12);
-  ad(sph(.5), skM, 0, .06, 0, .95, .74, 1.1); ad(sph(.42), dkM, 0, .2, -.05, .9, .55, 1.05); ad(sph(.36), skM, 0, .02, .78, .95, .52, 2.0); ad(sph(.3), dkM, 0, .14, .78, .5, .32, 1.9); ad(sph(.3), bellM, 0, -.1, .7, .85, .36, 1.75);
-  [-1, 1].forEach(sg => { ad(sph(.1), dkM, sg * .11, .12, 1.5, 1, .8, 1.1); ad(sph(.04), mouthM, sg * .12, .14, 1.59); });
-  const jaw = new TH.Group(); jaw.position.set(0, -.12, .12); head.add(jaw); ad(sph(.32), skM, 0, -.08, .62, .9, .34, 2.1, jaw); ad(sph(.28), bellM, 0, -.13, .6, .8, .24, 1.95, jaw);
-  ad(sph(.3), mouthM, 0, -.04, .7, .8, .24, 1.9); // boca por dentro
-  [-1, 1].forEach(sg => { const f = ad(new TH.ConeGeometry(.05, .26, 6), toothM, sg * .2, -.14, 1.22); f.rotation.x = Math.PI; ad(new TH.ConeGeometry(.04, .2, 6), toothM, sg * .17, .04, 1.18, 1, 1, 1, jaw); });
-  for (let k = 0; k < 4; k++) [-1, 1].forEach(sg => { const t2 = ad(new TH.ConeGeometry(.025, .09, 5), toothM, sg * (.24 - k * .015), -.12, .62 + k * .13); t2.rotation.x = Math.PI; });
-  // cejas de fuego, ojos que brillan
-  const eyes = []; [-1, 1].forEach(sg => { ad(sph(.17), dkM, sg * .26, .3, .4, 1.3, .5, 1.5); ad(sph(.12), finM, sg * .3, .36, .2, 1.2, .5, 1.6); for (let k = 0; k < 3; k++) { const c = ad(new TH.ConeGeometry(.06, .45, 5), k % 2 ? fin2M : finM, sg * (.3 + k * .04), .36 + k * .04, .1 - k * .1); c.rotation.x = -1.9; c.rotation.z = -sg * .5; }
-    ad(sph(.12), keep(new TH.MeshBasicMaterial({ color: '#fff4c0', transparent: true })), sg * .3, .19, .4, .9, .75, 1); const pu = ad(sph(.06), keep(new TH.MeshBasicMaterial({ color: dc.eye, transparent: true })), sg * .38, .19, .44, .5, 1.25, .6);
-    const pk = ad(sph(.03), keep(new TH.MeshBasicMaterial({ color: '#160404', transparent: true })), sg * .41, .19, .46, .45, 1.4, .5); const eg = spr(st.glow, dc.eye, .9); eg.position.set(sg * .36, .19, .48); head.add(eg); eyes.push(eg, pu, pk); });
+  // cráneo y hocico de una sola pieza: hocico largo, cejas marcadas, pómulos y nariz con fosas
+  const headG = sculpt(56, (v) => { const t = (v.z + 1) / 2, ax = Math.abs(v.x), top = Math.max(v.y, 0);
+    const Wd = t < .45 ? .5 + .1 * Math.sin(t / .45 * Math.PI / 2) : .6 - .38 * Math.pow((t - .45) / .55, .85), Ht = t < .38 ? .44 : .44 - .22 * Math.pow((t - .38) / .62, .8), Hb = .24 - .1 * t;
+    let x = v.x * Wd * (1 + .16 * Math.exp(-Math.pow((t - .3) / .1, 2)) * (v.y < .2 ? 1 : 0)), y = v.y > 0 ? v.y * Ht : v.y * Hb;
+    y += .16 * Math.exp(-Math.pow((t - .44) / .07, 2)) * sm(.25, .6, ax) * top + .07 * Math.exp(-Math.pow((t - .92) / .05, 2)) * top - .05 * Math.exp(-Math.pow((t - .66) / .1, 2)) * top * (1 - sm(0, .3, ax));
+    v.set(x, y, -.55 + t * 2.15); }, [dc.belly, dc.side, dc.back]);
+  const headM = mk('#ffffff', { vertexColors: true, roughness: .36 }); ad(headG, headM, 0, .04, 0);
+  [-1, 1].forEach(sg => { const ns = ad(sph(.045), mouthM, sg * .1, .17, 1.5, 1, .45, 1.4); ns.rotation.y = sg * .4; });
+  // cresta del hocico y escamas de las mejillas (aletas, no esferas)
+  for (let k = 0; k < 5; k++) { const c = ad(new TH.ConeGeometry(.05, .2 - k * .02, 4), dkM, 0, .3 - k * .025, .55 + k * .18); c.rotation.x = -1.2; }
+  [-1, 1].forEach(sg => { for (let k = 0; k < 3; k++) { const c = ad(new TH.ConeGeometry(.07, .55 - k * .1, 5), k % 2 ? fin2M : finM, sg * (.55 - k * .02), -.06 - k * .07, -.05 - k * .1); c.rotation.x = -1.6; c.rotation.z = -sg * (1.1 + k * .15); } });
+  const jaw = new TH.Group(); jaw.position.set(0, -.12, .05); head.add(jaw);
+  const jawG = sculpt(40, (v) => { const t = (v.z + 1) / 2, Wd = .44 - .27 * Math.pow(t, 1.1); v.set(v.x * Wd, v.y > 0 ? v.y * .05 : v.y * (.2 - .1 * t), -.1 + t * 1.55); }, [dc.belly, dc.belly, dc.side]);
+  ad(jawG, headM, 0, -.04, 0, 1, 1, 1, jaw);
+  ad(sph(.3), mouthM, 0, -.06, .7, .78, .16, 1.95); // boca por dentro
+  [-1, 1].forEach(sg => { const f = ad(new TH.ConeGeometry(.045, .26, 6), toothM, sg * .17, -.15, 1.3); f.rotation.x = Math.PI; ad(new TH.ConeGeometry(.038, .2, 6), toothM, sg * .14, .04, 1.25, 1, 1, 1, jaw); });
+  for (let k = 0; k < 5; k++) [-1, 1].forEach(sg => { const t2 = ad(new TH.ConeGeometry(.024, .09, 5), toothM, sg * (.27 - k * .025), -.14, .55 + k * .14); t2.rotation.x = Math.PI; });
+  // ojos almendrados metidos bajo la ceja, cejas de fuego
+  const eyes = []; [-1, 1].forEach(sg => { for (let k = 0; k < 3; k++) { const c = ad(new TH.ConeGeometry(.06, .5 - k * .08, 5), k % 2 ? fin2M : finM, sg * (.36 + k * .04), .36 + k * .05, .3 - k * .13); c.rotation.x = -1.95; c.rotation.z = -sg * .45; }
+    const ey = ad(sph(.1), keep(new TH.MeshBasicMaterial({ color: '#fff4c0', transparent: true })), sg * .55, .24, .34, .55, .6, 1.3); ey.rotation.y = sg * .5; ey.rotation.z = -sg * .25;
+    const pu = ad(sph(.06), keep(new TH.MeshBasicMaterial({ color: dc.eye, transparent: true })), sg * .6, .24, .37, .35, .95, .75); pu.rotation.y = sg * .5;
+    const pk = ad(sph(.03), keep(new TH.MeshBasicMaterial({ color: '#160404', transparent: true })), sg * .63, .24, .39, .3, 1.3, .4); pk.rotation.y = sg * .5; const eg = spr(st.glow, dc.eye, .9); eg.position.set(sg * .62, .24, .4); head.add(eg); eyes.push(eg, pu, pk); });
   // cuernos de ciervo
   [-1, 1].forEach(sg => { const a = new TH.Vector3(sg * .2, .36, -.05), b = new TH.Vector3(sg * .55, 1.0, -.85), c = new TH.Vector3(sg * .7, 1.2, -1.55), br = new TH.Vector3(sg * .85, 1.35, -.6), br2 = new TH.Vector3(sg * .9, 1.0, -1.25);
     head.add(cyl(.095, .06, a, b, clawM), cyl(.06, .02, b, c, clawM), cyl(.05, .018, a.clone().lerp(b, .5), br, clawM), cyl(.04, .015, b.clone().lerp(c, .3), br2, clawM)); });
   // melena de fuego alrededor del cuello
   const mane = []; for (let k = 0; k < 14; k++) { const a = (k / 13 - .5) * 3.6, m = ad(new TH.ConeGeometry(.12, .8 + (k % 3) * .2, 5), k % 2 ? fin2M : finM, Math.sin(a) * .42, .05 + Math.cos(a) * .38, -.42); m.rotation.x = -1.75; m.rotation.z = -a * .6; m.userData.a = a; mane.push(m); }
-  for (let k = 0; k < 3; k++) { const bd = ad(new TH.ConeGeometry(.07, .5, 5), finM, (k - 1) * .1, -.32, .55 - k * .05); bd.rotation.x = Math.PI + .5; }
+  for (let k = 0; k < 3; k++) { const bd = ad(new TH.ConeGeometry(.06, .55, 5), finM, (k - 1) * .1, -.34, .45 - k * .05, 1, 1, 1, jaw); bd.rotation.x = Math.PI + .6; }
   // bigotes largos que ondean
   const WN = 22, whisk = [-1, 1].map(sg => { const m = tube(TH, WN, 5, mk(dc.fin2, { emissive: dc.fin2, emissiveIntensity: .35 })); keep(m.geometry); m.renderOrder = RO; head.add(m);
     const WP = [], WT = [], WNn = [], WB = [], wr = []; for (let k = 0; k < WN; k++) { WP.push(new TH.Vector3()); WT.push(new TH.Vector3()); WNn.push(new TH.Vector3()); WB.push(new TH.Vector3()); wr.push(.035 * (1 - k / WN) + .006); } return { m, sg, WP, WT, WNn, WB, wr }; });
@@ -344,9 +364,9 @@ D.dragon = async (o) => { if (!on()) return null; const s = S(), st = s.st, TH =
       hp.copy(P[0]).addScaledVector(vZ, .3 * hs); const w = .38 * sm(4.7, 5.2, t) * (1 - sm(6.25, 6.55, t));
       if (w > 0) { dir.copy(st.cam.position).sub(hp).normalize(); vZ.copy(dir); vX.crossVectors(up, vZ).normalize(); vY.crossVectors(vZ, vX); mB.makeBasis(vX, vY, vZ); qf.setFromRotationMatrix(mB); q0.slerp(qf, w); }
       head.quaternion.copy(q0); head.position.copy(hp); head.position.y += Math.sin(t * 2.2) * .06 * w;
-      const roar = t > 5 && t < 6.1 ? Math.sin((t - 5) / 1.1 * Math.PI) : 0; jaw.rotation.x = .08 + roar * .42 + Math.sin(t * 30) * .03 * roar + (t > 6.35 && t < 6.9 ? .45 * Math.sin((t - 6.35) / .55 * Math.PI) : 0);
+      const roar = t > 5 && t < 6.1 ? Math.sin((t - 5) / 1.1 * Math.PI) : 0; jaw.rotation.x = .06 + roar * .3 + Math.sin(t * 30) * .03 * roar + (t > 6.35 && t < 6.9 ? .45 * Math.sin((t - 6.35) / .55 * Math.PI) : 0);
       mane.forEach((m, k) => { m.rotation.x = -1.75 + Math.sin(t * 7 + k) * .16 + roar * .25; });
-      whisk.forEach(wk => { for (let k = 0; k < WN; k++) { const q = k / (WN - 1); wk.WP[k].set(wk.sg * (.2 + q * 1.7), .02 + Math.sin(q * 5 - t * 5 + wk.sg) * .28 * q - q * .35, 1.4 - q * 2.3 + Math.sin(q * 4 - t * 3.4) * .2 * q); } frames(wk.WP, wk.WT, wk.WNn, wk.WB, up); wk.m.userData.set(wk.WP, wk.WNn, wk.WB, wk.wr, wk.wr); });
+      whisk.forEach(wk => { for (let k = 0; k < WN; k++) { const q = k / (WN - 1); wk.WP[k].set(wk.sg * (.16 + q * 1.7), .06 + Math.sin(q * 5 - t * 5 + wk.sg) * .28 * q - q * .35, 1.4 - q * 2.3 + Math.sin(q * 4 - t * 3.4) * .2 * q); } frames(wk.WP, wk.WT, wk.WNn, wk.WB, up); wk.m.userData.set(wk.WP, wk.WNn, wk.WB, wk.wr, wk.wr); });
       eyes.forEach((e, k) => { if (e.isSprite) e.scale.setScalar(.8 + .25 * Math.sin(t * 8 + k) + roar * .5); });
       // chispas doradas que se desprenden del cuerpo
       if (Math.random() < .5) { const k = Math.floor(rnd(4, NS * .8)); st.burst(P[k].clone().addScaledVector(N[k], RY[k]), [dc.aura, dc.glow, '#ffffff'], 1, { spd: .8, size: .3, life: 700, g: -1 }); }
@@ -355,7 +375,7 @@ D.dragon = async (o) => { if (!on()) return null; const s = S(), st = s.st, TH =
     // cámara
     let cp, ct; if (t < 1.8) { cp = W(7 * por, 3.4, 0); ct = W(0, 3, 0); }
     else if (t < 4.75) { const k = (t - 1.8) / 3, a = .45 * k; cp = C.clone().addScaledVector(cd, Math.cos(a) * 14 * por).addScaledVector(side, Math.sin(a) * 14 * por).addScaledVector(up, 1.2 + 2.2 * k); ct = W(0, 3.6 + 1.8 * k, 0); }
-    else if (t < 6.4) { cp = W(9.6 * por, 3.4, 4.6); ct = head.position.clone().lerp(pearlAt, .25); }
+    else if (t < 6.4) { cp = W(9.6 * por, 3.4, 4.6); ct = head.position.clone().lerp(pearlAt, .2).addScaledVector(up, 1.1); }
     else if (t < 7.7) { cp = W(10.6 * por, 3.4, 0); ct = head.position.y < C.y + 16 ? head.position.clone() : W(3, 16, 0); ct.lerp(W(0, 2, 0), sm(7.2, 7.7, t)); }
     else { cp = W(7 * por, 2.6, 0); ct = W(0, 1.6, 0); }
     st.camT.copy(cp); camAt.lerp(ct, Math.min(1, dt * 5)); st.camAt.copy(camAt);
