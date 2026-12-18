@@ -1085,7 +1085,8 @@ const tanukiStatic = async (h) => {
   const bx = new TH.Box3().setFromObject(m), sz = new TH.Vector3(), ct = new TH.Vector3(); bx.getSize(sz); bx.getCenter(ct); const s0 = h / (sz.y || 1);
   m.scale.setScalar(s0); m.position.set(-ct.x * s0, -bx.min.y * s0, -ct.z * s0);
   const body = new TH.Group(), pv = new TH.Group(); pv.rotation.y = -Math.PI / 2; pv.add(m); body.add(pv); g.add(body);
-  g.userData.soft = K.softBody ? K.softBody(pv) : null; g.userData.h = h; g.userData.w = h * .8; g.userData.amp = 1.3;
+  const RG = G.FZ_TKRIG && G.FZ_TKRIG.on ? G.FZ_TKRIG : null; // esqueleto propio (tanuki-host.js): cabeza y sombrero rígidos, sin «gelatina»
+  g.userData.soft = !RG && K.softBody ? K.softBody(pv) : null; g.userData.h = h; g.userData.w = h * .8; g.userData.amp = 1.3;
   // farol amarillo (mano izquierda del tanuki = derecha en pantalla) y botella
   const lan = new TH.Group(); const lb = new TH.Mesh(new TH.CylinderGeometry(.13, .13, .3, 16), new TH.MeshStandardMaterial({ map: canvasTex(256, 128, (c, w, hh) => { c.fillStyle = '#ffd23a'; c.fillRect(0, 0, w, hh); c.strokeStyle = '#d9a400'; c.lineWidth = 3; for (let y = 8; y < hh; y += 14) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); } c.fillStyle = '#1a1a1a'; c.font = 'bold 74px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('狸', w / 4, hh / 2); c.fillText('狸', w * 3 / 4, hh / 2); }), emissive: 0x664400, emissiveIntensity: .7, roughness: .5 }));
   lan.add(lb); [-1, 1].forEach(y => { const cap = new TH.Mesh(new TH.CylinderGeometry(.1, .1, .04, 12), new TH.MeshStandardMaterial({ color: 0x1a1a1a })); cap.position.y = y * .17; lan.add(cap); });
@@ -1095,6 +1096,7 @@ const tanukiStatic = async (h) => {
   const nk = new TH.Mesh(new TH.CylinderGeometry(.035, .05, .13, 10), new TH.MeshStandardMaterial({ color: 0xf2efe6, roughness: .3 })); nk.position.y = .18; bt.add(nk);
   const lab = new TH.Mesh(new TH.CylinderGeometry(.133, .133, .1, 16, 1, true), new TH.MeshStandardMaterial({ color: 0x3a6a8a })); bt.add(lab);
   bt.position.set(-.45 * h, .4 * h, .06 * h); body.add(bt); g.userData.props = [lan, bt];
+  if (RG) { let ok = null; try { ok = RG.rig(g, m, body, h, [lan, bt]); } catch (e) { console.warn('tkRig', e); } if (ok) return g; }
   let an = null, t0 = 0, dur = 0;
   g.userData.act = (n, secs) => { an = n; t0 = performance.now(); dur = 1000 * (secs || 2); };
   m.traverse(o => { if (o.isMesh) o.onBeforeRender = () => { const now = performance.now(), t = now / 1000; let y = Math.abs(Math.sin(t * 2.2)) * .03 * h, rz = Math.sin(t * 1.3) * .03, rx = 0, ry = 0;
@@ -1113,22 +1115,29 @@ const host = async (lines, at) => {
   const c = (at || st.camAt).clone(); const dir = new TH.Vector3(st.camT.x - st.camAt.x, 0, st.camT.z - st.camAt.z); if (dir.lengthSq() < .01) dir.set(0, 0, 1); dir.normalize();
   const pos = c.clone().addScaledVector(dir, 2.2); pos.y = at ? at.y : 0; tk.position.copy(pos); tk.rotation.y = Math.atan2(dir.x, dir.z); tk.scale.setScalar(.01); st.s.add(tk);
   st.camAt.copy(pos).add(new TH.Vector3(0, 1.5, 0)); st.camT.copy(pos).addScaledVector(dir, 6.5).add(new TH.Vector3(0, 2.6, 0));
-  const leaf = emojiSprite('🍃', 1.2); leaf.position.copy(pos).add(new TH.Vector3(0, 3.2, 0)); st.s.add(leaf);
+  const RG = tk.userData.rig, TR = G.FZ_TKRIG; // Tanuki con esqueleto (tanuki-host.js): «¡dorón!» con hoja y humo, mira y señala lo que explica
+  if (RG && TR) { tk.scale.setScalar(.01); RG.look(null); for (let w = 0; w < 30 && st.camP && st.camP.distanceTo(st.camT) > .8; w++) await sleep(40); await TR.leaf(st, pos.clone().add(new TH.Vector3(.6, 4.2, 0)), pos.clone().add(new TH.Vector3(0, 1.3, 0)), 560); TR.sfx('in'); TR.puff(st, pos.clone(), 1.25); tk.scale.setScalar(1); RG.pop(); await sleep(420); RG.act('present', 1.5); }
+  else { const leaf = emojiSprite('🍃', 1.2); leaf.position.copy(pos).add(new TH.Vector3(0, 3.2, 0)); st.s.add(leaf);
   await st.tween(350, (k) => { leaf.position.y = pos.y + 3.2 - k * 1.2; leaf.material.rotation = k * 6; }); st.s.remove(leaf);
   st.burst(pos.clone().setY(1.2), ['#ffffff', '#c8f09a', '#ffd45a'], 40, { spd: 4, size: .7 }); tone(500, 0, .12, 'sine', .15, 900); tone(900, .08, .2, 'triangle', .08);
   await st.tween(380, (k) => tk.scale.setScalar(.01 + eBack(k) * .99));
-  act(tk, 'wave', 2.4); let talk = 0; const anim = (t) => { if (tk.userData.pjHost) return; const H = tk.userData.head, A = tk.userData.armR, TL = tk.userData.tail; if (H) { H.rotation.z = Math.sin(t * 2) * .06; H.position.y = 2.05 + (talk > 0 ? Math.abs(Math.sin(t * 14)) * .05 : 0); } if (A) A.rotation.z = Math.sin(t * 5) * .45 + .3; if (TL) TL.rotation.y = Math.sin(t * 3) * .4; tk.position.y = Math.abs(Math.sin(t * 2.4)) * .06; };
+  act(tk, 'wave', 2.4); } let talk = 0; const anim = (t) => { if (tk.userData.pjHost) return; const H = tk.userData.head, A = tk.userData.armR, TL = tk.userData.tail; if (H) { H.rotation.z = Math.sin(t * 2) * .06; H.position.y = 2.05 + (talk > 0 ? Math.abs(Math.sin(t * 14)) * .05 : 0); } if (A) A.rotation.z = Math.sin(t * 5) * .45 + .3; if (TL) TL.rotation.y = Math.sin(t * 3) * .4; tk.position.y = Math.abs(Math.sin(t * 2.4)) * .06; };
   st.upd.push(anim);
   const box = document.createElement('div'); box.className = 'fz-host'; $('#fzov').appendChild(box);
   const home = { a: st.camAt.clone(), t: st.camT.clone() };
-  for (let ln of lines) { if (ln && typeof ln === 'object') { if (ln.at) st.look(ln.at.clone(), ln.d || 9, ln.h || 7, ln.side); else if (ln.home) { st.camAt.copy(home.a); st.camT.copy(home.t); } if (ln.act) act(tk, ln.act, 2); ln = ln.t; } else if (Math.random() < .4) act(tk, ['wave', 'cheer', 'bow'][ri(3)], 2); talk = 1; { const CQ = G.FZ_CUADRO && G.FZ_CUADRO.on ? G.FZ_CUADRO : null; box.innerHTML = `<div class="fz-hb${CQ ? ' fzq-hb' : ''}">${CQ ? CQ.tanuki() : '<b>🦝 Tanuki</b>'}<p>${CQ ? CQ.clean(ln) : ln}</p><button title="Siguiente">${CQ ? '<i class="fzq-tri" aria-hidden="true"></i>' : '▶'}</button><small class="fz-hbt">Toca para seguir</small></div>${lines.length > 1 ? `<button class="fz-hskip">${CQ ? 'Saltar' : 'Saltar ⏭'}</button>` : ''}`; }
+  let li = 0; for (let ln of lines) { const first = li++ === 0;
+    if (ln && typeof ln === 'object') { if (ln.at) st.look(ln.at.clone(), ln.d || 9, ln.h || 7, ln.side); else if (ln.home) { st.camAt.copy(home.a); st.camT.copy(home.t); }
+      if (RG) { RG.look(ln.at ? ln.at.clone().setY((ln.at.y || 0) + .5) : null); if (ln.act && !(first && ln.act === 'wave')) RG.act(ln.act, 2); else if (ln.at) { tk.updateMatrixWorld(); const lp = tk.worldToLocal(ln.at.clone()); RG.point(lp.x >= 0 ? 1 : -1, 2.4); } }
+      else if (ln.act) act(tk, ln.act, 2); ln = ln.t; }
+    else if (RG) { RG.look(null); if (!first && Math.random() < .5) RG.act(['nod', 'present', 'wave'][ri(3)], 1.6); } else if (Math.random() < .4) act(tk, ['wave', 'cheer', 'bow'][ri(3)], 2); talk = 1; { const CQ = G.FZ_CUADRO && G.FZ_CUADRO.on ? G.FZ_CUADRO : null; box.innerHTML = `<div class="fz-hb${CQ ? ' fzq-hb' : ''}">${CQ ? CQ.tanuki() : '<b>🦝 Tanuki</b>'}<p>${CQ ? CQ.clean(ln) : ln}</p><button title="Siguiente">${CQ ? '<i class="fzq-tri" aria-hidden="true"></i>' : '▶'}</button><small class="fz-hbt">Toca para seguir</small></div>${lines.length > 1 ? `<button class="fz-hskip">${CQ ? 'Saltar' : 'Saltar ⏭'}</button>` : ''}`; }
     // Mario (2026-12-17): Tanuki «habla» con sonidos de animalito mientras el texto aparece letra por letra; tocar completa el texto y la explicación se puede saltar
     const pe = box.querySelector('.fz-hb p'), tn = [], wk = document.createTreeWalker(pe, NodeFilter.SHOW_TEXT); while (wk.nextNode()) { tn.push([wk.currentNode, wk.currentNode.textContent]); wk.currentNode.textContent = ''; }
-    const V = G.FZ_JUICE && G.FZ_JUICE.tanuki; let typing = true, ci = 0; V && V.hi();
-    (async () => { for (const [nd, tx] of tn) { for (let k = 0; k < tx.length && typing; k++) { nd.textContent = tx.slice(0, k + 1); const ch = tx[k]; if (V && /[\p{L}]/u.test(ch) && ci++ % 3 === 0 && ci < 60) V.syl(tx.slice(k, k + 12)); await sleep(/[.,!?…]/.test(ch) ? 110 : 24); } nd.textContent = tx; } typing = false; })();
+    const V = G.FZ_JUICE && G.FZ_JUICE.tanuki; let typing = true, ci = 0, si = 0; V && V.hi(); RG && RG.talk(true);
+    (async () => { for (const [nd, tx] of tn) { for (let k = 0; k < tx.length && typing; k++) { nd.textContent = tx.slice(0, k + 1); const ch = tx[k]; if (V && /[\p{L}]/u.test(ch) && ci++ % 3 === 0 && ci < 60) V.syl(tx.slice(k, k + 12)); if (RG) { if (/[\p{L}]/u.test(ch) && si++ % 4 === 0) RG.syl(ch); else if (/[!?.]/.test(ch)) RG.accent(ch); } await sleep(/[.,!?…]/.test(ch) ? 110 : 24); } nd.textContent = tx; } typing = false; RG && RG.talk(false); })();
     const res = await new Promise(r => { const go = () => { if (Date.now() - t0 < 250) return; if (typing) { typing = false; tn.forEach(([nd, tx]) => { nd.textContent = tx; }); return; } r(0); }, t0 = Date.now(); box.querySelector('.fz-hb button').onclick = (e) => { e.stopPropagation(); go(); }; box.querySelector('.fz-hb').onclick = go; const sk = box.querySelector('.fz-hskip'); if (sk) sk.onclick = (e) => { e.stopPropagation(); typing = false; r(1); }; });
     typing = false; if (res === 1) { tone(700, 0, .1, 'sine', .06, 400); break; } talk = 0; }
-  box.remove(); await st.tween(260, (k) => tk.scale.setScalar(1 - k * .99)); st.burst(pos.clone().setY(1.2), ['#ffffff', '#c8f09a'], 24, { spd: 3, size: .5 }); st.s.remove(tk); ((_i) => _i >= 0 && st.upd.splice(_i, 1))(st.upd.indexOf(anim));
+  box.remove(); if (RG && TR) { RG.talk(false); RG.look(null); RG.act('bow', 1.1); await sleep(650); TR.sfx('out'); TR.puff(st, pos.clone(), 1.1); await sleep(120); tk.scale.setScalar(.01); TR.leaf(st, pos.clone().add(new TH.Vector3(0, 1.3, 0)), pos.clone().add(new TH.Vector3(-.8, 5, 0)), 600); await sleep(200); }
+  else { await st.tween(260, (k) => tk.scale.setScalar(1 - k * .99)); st.burst(pos.clone().setY(1.2), ['#ffffff', '#c8f09a'], 24, { spd: 3, size: .5 }); } st.s.remove(tk); ((_i) => _i >= 0 && st.upd.splice(_i, 1))(st.upd.indexOf(anim));
 };
 const boardTour = (B) => { const TH = T(), N = S.nodes, P = (k) => S.pts[k] ? S.pts[k].clone() : null, find = (kind) => { const k = N.findIndex(n => n.k === kind); return k >= 0 ? k : null; };
   const ctr = S.pts.reduce((a, v) => a.add(v), new TH.Vector3()).divideScalar(S.pts.length), L = [];
@@ -1147,10 +1156,12 @@ const boardTour = (B) => { const TH = T(), N = S.nodes, P = (k) => S.pts[k] ? S.
   const bv = find('bev'); if (bv != null && B.bevTxt) L.push({ t: `⭐ ${B.bevTxt}`, at: P(bv), d: 10, h: 7 });
   const rv = find('rev'); if (rv != null) L.push({ t: `El <b>remolino 🌀</b> te regresa unas casillas.`, at: P(rv), d: 8, h: 5 });
   if (feedB()) { const sb = find('senbei'); if (sb != null) L.push({ t: `Estos son los <b>puestos de shika senbei</b>, las galletas de los venados. Solo se venden aquí, en los lugares más lejanos del parque, y cuestan <b>${G.FZ_NARA.price} fichas</b>.`, at: P(sb), d: 9, h: 6 });
-    L.push({ t: `Y aquí, junto a la salida, viven los <b>venados de Nara</b>. Vuelve con galletas: haz tu reverencia, el venadito te la devuelve y se come la galleta. Entonces el monje sella tu goshuin <b>sin cobrar fichas</b>. <b>Gana quien tenga más sellos.</b>`, at: P(S.shrineAt), d: 9, h: 5, act: 'bow' }); }
-  else L.push({ t: `Y allá arriba está el <b>templo ⛩️</b>. El monje sella tu libro por <b>${sello()} fichas</b>. <b>Gana quien tenga más sellos.</b>`, at: P(S.shrineAt), d: 11, h: 7, act: 'bow' });
+    L.push({ key: 'goal', t: `<b>Tu misión en este mapa:</b> compra galletas por <b>${G.FZ_NARA.price} fichas</b> y llévalas a los <b>venados de Nara</b>, aquí junto a la salida. Haz tu reverencia, el venadito te la devuelve y se come la galleta, y el monje sella tu goshuin <b>sin cobrar fichas</b>. <b>Gana quien tenga más sellos.</b>`, at: P(S.shrineAt), d: 9, h: 5, act: 'bow' }); }
+  else L.push({ key: 'goal', t: `<b>Tu misión en este mapa:</b> junta fichas y llega al <b>templo</b>. Ahí el monje te vende el <b>goshuin</b>: cuesta <b>${sello()} fichas</b> y lo sella en tu libro. <b>Gana quien tenga más sellos.</b>`, at: P(S.shrineAt), d: 11, h: 7, act: 'bow' });
   L.push({ t: `Al final de cada ronda gira la ruleta del <b>minijuego</b>, y en las últimas 5 rondas… ¡hay sorpresas! ¿Listos? ¡Que empiece la fiesta! 🎉`, home: true, act: 'cheer' });
   return L; };
+// versión corta (el tablero ya se explicó antes): saludo, el mapa, su mecánica única y SIEMPRE qué hay que hacer y cuánto cuesta el goshuin (Mario, 2026-12-18)
+const tourShort = (L) => { const mec = L.find(x => x && x.key === 'mec'), goal = L.find(x => x && x.key === 'goal'); return [L[0], L[1], mec, goal, L[L.length - 1]].filter((x, k, a) => x && a.indexOf(x) === k); };
 // autoguardado (guardado.js): al empezar cada ronda ('r'), cada turno ('t') y antes del minijuego ('m')
 const fzSave = (ph, i = 0) => { if (S && !S.test && K.partidas) K.partidas.auto('fz', S, { ph, i }); };
 // ventaja al empezar (elegida en la pantalla de rondas): se anuncia y el jugador festeja
@@ -1160,7 +1171,7 @@ const play = async () => {
   hud(); placeAll(); focus(0, 22, 26); await sleep(400);
   const B = G.FZ_BOARDS[S.bi], R = S.res; S.res = null;
   if (R) { S.pl.forEach(p => act(p.obj, 'wave', 3)); await banner(`<b>¡Seguimos la fiesta!</b><small>Ronda ${R.round} de ${S.rounds} · continúa donde se quedó</small>`, 2200); }
-  else { S.pl.forEach(p => act(p.obj, 'wave', 3)); const RT = G.FZ_RITMO, L = boardTour(B), seen = RT && RT.tourSeen(S); await host(seen ? [L[0], L[1], L[L.length - 1]] : L, S.pts[S.startAt].clone()); RT && RT.tourMark(S); await hcIntro(); }
+  else { S.pl.forEach(p => act(p.obj, 'wave', 3)); const RT = G.FZ_RITMO, L = boardTour(B), seen = RT && RT.tourSeen(S); await host(seen ? tourShort(L) : L, S.pts[S.startAt].clone()); RT && RT.tourMark(S); await hcIntro(); }
   if (false) await host([`¡Hola! Soy <b>Tanuki</b>, el perro mapache de Japón, ¡y hoy soy su anfitrión de la Fiesta Kotodama!`, `Estamos en <b>${esc(B.n)}</b>, ${esc(B.city)}. Dificultad ${'★'.repeat(B.diff)}${'☆'.repeat(Math.max(0, 5 - B.diff))}${B.diff > 5 ? ' ¡Nivel secreto!' : '.'} ${esc(B.d)}`,
     `En tu turno, <b>salta y golpea el dado</b>. Las casillas azules dan fichas 🎉 y las rojas quitan. El camino da vueltas: ¡puedes pasar por el templo muchas veces!`,
     `Llega al templo ⛩️ y el monje sellará tu libro por ${sello()} fichas. <b>Gana quien tenga más sellos.</b>`, `Al final de cada ronda jugamos un minijuego. ¿Listos? ¡Que empiece la fiesta!`], S.pts[S.startAt].clone());
