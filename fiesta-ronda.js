@@ -1,5 +1,5 @@
 // Kotodama: anuncio cinematográfico de cada ronda en el tablero de la Fiesta (pedido de Mario, 2026-12-17)
-// Pincelada de tinta, sol rojo, sello con «第N回» en kanji y voz infantil original (generada con IA para Kotodama) que dice «¡Ronda N!».
+// Pincelada de tinta, sol rojo, sello con «第N回» en kanji y voz de anunciador original (joven, potente y grave, generada con IA para Kotodama) que grita «¡Ronda N!».
 // Dura ~2.5 s y se salta tocando la pantalla. Sin emojis.
 (function () {
 const G = K.games = K.games || {};
@@ -14,7 +14,7 @@ const kan = (n) => n <= 0 ? '〇' : n < 10 ? KN[n] : (n >= 20 ? KN[Math.floor(n 
 // ---------- voz: un mp3 corto por ronda, decodificado con WebAudio (en iOS suena sin clave de Azure) ----------
 const buf = {}, load = {};
 const get = (k) => { const a = ac(); if (!a) return null; if (buf[k] || load[k]) return load[k];
-  load[k] = fetch(`snd/ronda/${k}.mp3`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => new Promise((ok, no) => a.decodeAudioData(b, ok, no))).then(b => { buf[k] = b; }).catch(() => { load[k] = null; }); return load[k]; };
+  load[k] = fetch(`snd/ronda-anunciador/${k}.mp3`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => new Promise((ok, no) => a.decodeAudioData(b, ok, no))).then(b => { buf[k] = b; }).catch(() => { load[k] = null; }); return load[k]; };
 const play = (k, vol = 1) => { try { const a = ac(); if (!a || !buf[k]) return 0; const s = a.createBufferSource(), g = a.createGain(); g.gain.value = vol; s.buffer = buf[k]; s.connect(g).connect(a.destination); s.start(); return buf[k].duration; } catch (e) { return 0; } };
 const key = (n) => n >= 1 && n <= 30 ? 'r' + n : null;
 
