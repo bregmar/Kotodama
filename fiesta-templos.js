@@ -284,22 +284,22 @@ const TP = G.FZ_TEMPLO = {
     [-1, 1].forEach(sd => { const x0 = sd * 2.35; for (let r = 0; r < 3; r++) { W.add('box', x0, .25 + r * .32, 3.05 - r * .12, 1.6, .06, .32, 0x7a5434); for (let k = 0; k < 5; k++) daruma(W, x0 - .64 + k * .32, .28 + r * .32, 3.05 - r * .12, .26, [0xd8301e, 0xd8301e, 0xffffff, 0xf2c94a][(k + r) % 4]); } });
     [-1, 1].forEach(sd => toro(W, E, sd * 3.6, 0, 4.1, .9)); shoro(W, -4.6, 0, -.4); return { h: y + 3, add: komaPair(2.3, 4.45, 0, .86) }; }),
   // 4. Kinkaku-ji: tres pisos (madera y yeso / oro con barandal / oro con ventanas de campana), techos de corteza y fénix
-  kinkakuji: mk((W, E) => { const wood = 0x3b2a1e, white = 0xf3ecdc, gold = 0xf2c13a, gold2 = 0xd9a62a, rc = 0x47331f;
+  kinkakuji: mk((W, E) => { const wood = 0x3b2a1e, white = 0xf3ecdc, gold = 0xb98218, gold2 = 0x9a6a10, rc = 0x3a2a1a; // el oro va en E: brilla como hoja de oro de verdad
     W.add('box', 0, -.15, 0, 6.6, .5, 5.2, 0x8f8b80).add('box', 0, .16, 0, 6.2, .1, 4.8, 0x6b4a2e);
     // 1.º piso (Hōsui-in): madera natural, yeso blanco y persianas abiertas; terraza abierta al estanque
     body(W, 5, 3.8, 1.4, .2, { post: wood, wall: white, door: 0xe9dcc0, lattice: wood, bracket: wood, kaeru: false, steps: 1, bay: 1, open: 2 });
     rail(W, [-3, 2.35], [3, 2.35], .2, wood, { gib: false, h: .3 }); roof(W, 0, 1.68, 0, 6.6, 5.4, .55, { col: rc, t1: .42, lift: .22, roll: sh(rc, .08), gap: .26, in: .8 });
     // 2.º piso (Chōon-dō): oro, barandal y terraza
-    const y2 = 2.0; W.add('box', 0, y2, 0, 5.2, .1, 4.1, gold2); railRect(W, 5, 3.9, y2 + .05, gold, { h: .34, step: .5, gib: false });
-    body(W, 4.2, 3.2, 1.15, y2 + .05, { post: gold, wall: gold, door: gold2, lattice: 0xb08a1a, bracket: gold2, kaeru: false, steps: 2, bay: 1, sides: false, front: false });
+    const y2 = 2.0; E.add('box', 0, y2, 0, 5.2, .1, 4.1, gold2); railRect(E, 5, 3.9, y2 + .05, gold, { h: .34, step: .5, gib: false });
+    body(E, 4.2, 3.2, 1.15, y2 + .05, { post: gold, wall: gold, door: gold2, lattice: 0xb08a1a, bracket: gold2, kaeru: false, steps: 2, bay: 1, sides: false, front: false });
     [-1, 1].forEach(sd => { katomado(W, sd * 1.05, y2 + .65, 1.61, 0, .9, 0x3b2a1e); katomado(W, sd * 1.05, y2 + .65, -1.61, PI, .9, 0x3b2a1e); }); W.add('box', 0, y2 + .52, 1.62, .7, .9, .03, 0x2a1d16);
     roof(W, 0, y2 + 1.35, 0, 5.8, 4.8, .7, { col: rc, t1: .42, lift: .26, roll: sh(rc, .08), gap: .26, in: .8 });
     // 3.º piso (Kukyō-chō): todo oro, ventanas de campana
-    const y3 = y2 + 1.7; W.add('box', 0, y3, 0, 3.5, .1, 2.9, gold2); railRect(W, 3.4, 2.8, y3 + .05, gold, { h: .3, step: .45, gib: false });
-    body(W, 2.9, 2.3, 1.05, y3 + .05, { post: gold, wall: gold, door: gold2, lattice: 0xb08a1a, bracket: gold2, kaeru: false, steps: 2, bay: 1, sides: false, front: false });
+    const y3 = y2 + 1.7; E.add('box', 0, y3, 0, 3.5, .1, 2.9, gold2); railRect(E, 3.4, 2.8, y3 + .05, gold, { h: .3, step: .45, gib: false });
+    body(E, 2.9, 2.3, 1.05, y3 + .05, { post: gold, wall: gold, door: gold2, lattice: 0xb08a1a, bracket: gold2, kaeru: false, steps: 2, bay: 1, sides: false, front: false });
     [[0, 1.16, 0], [0, -1.16, PI], [1.46, 0, PI / 2], [-1.46, 0, -PI / 2]].forEach(([x, z, ry]) => [-1, 1].forEach(sd => katomado(W, x + (ry % PI ? 0 : sd * .6), y3 + .55, z + (ry % PI ? sd * .5 : 0), ry, .85, 0x2a1d16)));
     roof(W, 0, y3 + 1.12, 0, 4.4, 4.4, 1.6, { col: rc, lift: .3, roll: sh(rc, .08), gap: .26, hoju: false, pw: 1.8 });
-    phoenix(W, 0, y3 + 2.72, 0, 0xf2c13a, .95);
+    phoenix(E, 0, y3 + 2.72, 0, 0xc99020, .95);
     // pequeño muelle de pesca (Sosei) al lado del estanque
     const S2 = W.sub(3.8, 0, .8, 0); S2.add('box', 0, .12, 0, 1.6, .12, 1.4, 0x6b4a2e); [-1, 1].forEach(sx => [-1, 1].forEach(sz => S2.add('box', sx * .65, .65, sz * .55, .1, 1.1, .1, wood))); roof(S2, 0, 1.2, 0, 2.1, 1.9, .55, { col: rc, lift: .15, gap: .26, rafters: false, ridge: 1 });
     return { h: y3 + 4, glow: 0xffc04a }; }),

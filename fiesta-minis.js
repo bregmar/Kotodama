@@ -73,7 +73,7 @@ MINI.daruma = { n: 'Infla el Daruma', e: '🔴', d: 'Toca tu botón lo más ráp
       P.push({ g, dar, cloth, rod, mon, taps: 0, acc: 0, cpu: G.FZ_CPU(S0.pl[i]), rate: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'f', rnd(6.3, 8.6)) }); }
     if (grid2(st, n)) G.FZ_TERRACE(sc, G.FZ_TERRACE.back(P.map(p => p.g)), { yb: 2.2 }); const cv = camFor(st, n, W, 3.2); const view0 = () => grid2(st, n) ? st.look(new TH.Vector3(0, 2.3, .2), cv.d, cv.h + 2.6) : PA ? st.look(new TH.Vector3(0, 1.9, 0), cv.d + .6, cv.h * .5) : st.look(new TH.Vector3(0, 1, 0), cv.d, cv.h); view0(); st.camP.copy(st.camT);
     const tap = (i) => { const p = P[i]; if (p.lock) return; p.taps++; p.rod.position.y = .75; p.mon.userData.hitK = .5; p.mon.userData.lean = .25; p.cloth.scale.y = .35 + Math.min(.4, p.taps * .006); if (Math.random() < .4) C.tone(220 + rnd(0, 60), 0, .08, 'triangle', .03, 140); };
-    const off = C.pads(S0.pl, 'tap', tap); await C.countdown(); const D = 8, ck = clock(D);
+    const off = C.pads(S0.pl, 'tap', tap); await C.countdown(); const D = 10, ck = clock(D); // ritmo: antes 8
     await runLoop(st, (t, dt) => { ck.set(t); P.forEach((p, i) => { if (p.cpu) { p.acc += dt * p.rate; while (p.acc > 1) { p.acc -= 1; tap(i); } } p.rod.position.y += (1.1 - p.rod.position.y) * Math.min(1, dt * 14); p.mon.userData.lean *= Math.pow(.02, dt); p.cloth.rotation.y += dt * p.taps * .01; }); return t >= D; });
     P.forEach(p => p.lock = true); off(); ck.rm(); await C.banner('¡Alto! Veamos los darumas…', 1300);
     const order = rankBy(n, i => P[i].taps), tg = tags(st, P.map(p => p.dar), 'big');
@@ -93,7 +93,7 @@ const deco3d = (kind, sz) => { const TH = T(), g = new TH.Group();
   return g; };
 MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol saltando a la rama de la izquierda o de la derecha. ¡Solo aguantan las ramas que tienen daruma! Si te equivocas, la rama se rompe y caes mareado. Gana quien llegue más alto.', how: () => '◀ ▶ Elige el lado',
   run: async (S0) => {
-    const C = X(), TH = T(), st = S0.st, sc = st.newScene('#4fb3ff', '#bfe6ff', '#eaffe0'); st.setScene(sc); sc.userData.sun.castShadow = false; const n = S0.pl.length, GAP = 30, H = 1.5, LV = 120, D = 40;
+    const C = X(), TH = T(), st = S0.st, sc = st.newScene('#4fb3ff', '#bfe6ff', '#eaffe0'); st.setScene(sc); sc.userData.sun.castShadow = false; const n = S0.pl.length, GAP = 30, H = 1.5, LV = 120, D = 30 /* ritmo: antes 40 */;
     G.FZ_PAIS && G.FZ_PAIS(st, sc, 'dia', { c: [(S0.pl.length - 1) * 15, -10], birds: true, r: 230, land: [{ k: 'pagoda', a: -30, r: 90 }, { k: 'castillo', a: 30, r: 120 }] });
     const safe = [0]; for (let k = 1; k <= LV; k++) safe.push(ri(2)); // 0 = izquierda, 1 = derecha (igual para todos)
     floor(sc, 0x6cc24a, 200); const P = [], vps = [];

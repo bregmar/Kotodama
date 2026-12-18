@@ -117,6 +117,26 @@ TK.ground = (st, S, B, def) => {
   S.pts = N.map(n => new TH.Vector3(n.x, n.y, n.z));
   return ground; };
 
+// ---------- camino de consola: piezas 3D sobre la cinta (losas biseladas, tablones, adoquines) y bordillo continuo ----------
+// No se pone pieza sobre una casilla ni bordillo dentro de otro camino, para que los cruces se lean claros.
+const premPath = (st, S, def, E, ground, pw) => { const X2 = G.FZ_S2; if (!X2 || !X2.Merge) return false; try { if (localStorage.kFzCam === '0') return false; } catch (e) {}
+  const N = S.nodes, PM = X2.Merge(), KB = X2.Merge(), rnd = rng(77), r2 = (a, b) => a + rnd() * (b - a), C = new (T().Color)();
+  const hsl = (h, s0, l) => C.setHSL(h / 360, s0, l).getHex(), nearN = (x, z, r) => N.some(n => Math.hypot(n.x - x, n.z - z) < r);
+  const nearE = (x, z, r, e0) => E.some(e => e !== e0 && !e.wet && segD(x, z, e.a.x, e.a.z, e.b.x, e.b.z)[0] < r);
+  const kind = def.path || 'slab', step = kind === 'planks' ? .25 : kind === 'cobble' ? .27 : .46;
+  E.forEach(e => { if (e.wet || e.stairs) return; const { a, b, len } = e, ux = (b.x - a.x) / len, uz = (b.z - a.z) / len, ry = Math.atan2(ux, uz), cs = Math.cos(ry), sn = Math.sin(ry); let k = 0;
+    for (let d = step / 2; d < len; d += step, k++) { const x = a.x + ux * d, z = a.z + uz * d; if (nearN(x, z, 1.0)) continue; const y = ground(x, z) + .05, pt = Math.atan2(ground(x + ux * .2, z + uz * .2) - ground(x - ux * .2, z - uz * .2), .4);
+      const at = (o) => [x + cs * o, z - sn * o];
+      if (kind === 'slab') { const cut = r2(-.18, .18), parts = k % 2 ? [[-pw / 2, cut], [cut, pw / 2]] : [[-pw / 2, -cut * .6], [-cut * .6, pw / 2]];
+        parts.forEach(([u0, u1]) => { const [px, pz] = at((u0 + u1) / 2), w = u1 - u0 - .05, L0 = r2(.5, .66), c0 = hsl(r2(28, 42), r2(.06, .14), r2(.6, .74)); PM.add('box', px, y + .03, pz, w, .07, step - .05, c0, ry, -pt); PM.add('box', px, y + .075, pz, w - .07, .025, step - .12, hsl(36, .1, L0 + .14), ry, -pt); }); }
+      else if (kind === 'planks') { PM.add('box', x, y + .07, z, pw + .12, .07, .2, hsl(r2(20, 30), r2(.42, .58), r2(.3, .42)), ry, -pt); [-1, 1].forEach(sd => { const [px, pz] = at(sd * (pw / 2 + .02)); PM.add('box', px, y + .02, pz, .12, .1, step + .01, hsl(22, .45, .2), ry, -pt); });
+        if (k % 3 === 0) [-.3, .3].forEach(o => { const [px, pz] = at(o); PM.add('box', px, y + .108, pz, .045, .01, .045, 0x2a1a0c, ry); }); }
+      else { for (let j = 0; j < 4; j++) { const o = -pw / 2 + (j + .5) * pw / 4 + (k % 2 ? .06 : -.06) + r2(-.03, .03), [px, pz] = at(o); PM.add('rk', px, y + .03, pz, r2(.22, .27), r2(.08, .11), r2(.2, .25), hsl(r2(22, 40), r2(.08, .16), r2(.36, .55)), r2(0, 6)); } }
+      // bordillo continuo a los dos lados (losas y adoquín); los tablones ya llevan viga de canto
+      if (kind !== 'planks') [-1, 1].forEach(sd => { const o = sd * (pw / 2 + .1), [px, pz] = at(o); if (nearN(px, pz, 1.2) || nearE(px, pz, pw / 2 + .12, e)) return; const gy = ground(px, pz) + .05;
+        if (kind === 'slab') KB.add('box', px, gy + .04, pz, .16, .13, step - .02, hsl(r2(30, 40), .06, r2(.48, .56)), ry, -pt);
+        else KB.add('rk', px, gy + .04, pz, .26, .16, .3, rnd() < .25 ? hsl(95, .3, .38) : hsl(r2(25, 38), .1, r2(.4, .5)), r2(0, 6)); }); } });
+  if (!PM.n) return false; const m = PM.mesh({ flatShading: kind === 'cobble', roughness: kind === 'planks' ? .75 : .9 }); m.castShadow = false; st.s.add(m); if (KB.n) { const kb = KB.mesh({ flatShading: kind === 'cobble', roughness: .95 }); kb.castShadow = false; st.s.add(kb); } return true; };
 // ---------- camino: cinta con textura, bordillos, escaleras y puentes ----------
 const buildPaths = (st, S, def, E, ground) => {
   const TH = T(), s = st.s, pw = def.pathW || 1.05; const pos = [], uv = [], idx = []; let vi = 0;
@@ -141,7 +161,8 @@ const buildPaths = (st, S, def, E, ground) => {
   if (pos.length) { const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new TH.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
     const m = new TH.Mesh(g, new TH.MeshStandardMaterial({ map: pathTex(def.path || 'slab'), roughness: .85, polygonOffset: true, polygonOffsetFactor: -2 })); m.receiveShadow = true; s.add(m); }
   const im = (geo, mat, list, set) => { if (!list.length) return null; const m = new TH.InstancedMesh(geo, mat, list.length), o = new TH.Object3D(); list.forEach((p, i) => { set(o, p, i); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.castShadow = true; m.receiveShadow = true; s.add(m); return m; };
-  if (def.curb) im(new TH.IcosahedronGeometry(.16, 0), M(def.curbCol || 0x9a948a, { roughness: .9, flatShading: true }), curbs, (o, p) => { o.position.set(p[0], p[1], p[2]); o.rotation.set(p[3], p[3] * 2, 0); o.scale.set(1.2, .7, 1); });
+  const prem = premPath(st, S, def, E, ground, pw);
+  if (def.curb && !prem) im(new TH.IcosahedronGeometry(.16, 0), M(def.curbCol || 0x9a948a, { roughness: .9, flatShading: true }), curbs, (o, p) => { o.position.set(p[0], p[1], p[2]); o.rotation.set(p[3], p[3] * 2, 0); o.scale.set(1.2, .7, 1); });
   // escalones de piedra
   const stairTex = pathTex(def.stairTex || 'slab'); const stM = M(def.stair || 0xb8b2a6, { roughness: .85, map: stairTex });
   im(new TH.BoxGeometry(1, 1, 1), stM, steps, (o, p) => { o.position.set(p.x, (p.top + p.bot) / 2, p.z); o.rotation.set(0, p.ang, 0); o.scale.set(pw + .25, p.top - p.bot, p.d); });

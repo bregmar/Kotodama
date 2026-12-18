@@ -173,6 +173,14 @@
   .fz-el-rc p{font-size:15px}.fz-el-rc h3{font-size:28px}.fz-el-pz{font-size:13px}.fz-el-note{font-size:14px}
   .fz-el-card p{font-size:15px}.fz-el-card li{font-size:14px}
 }
+/* dato cultural del templo real: corto, grande y con marco de pergamino */
+.fz-el-card .fz-el-dato{position:relative;display:flex;flex-direction:column;gap:6px;margin-top:4px;padding:14px 16px 16px;border-radius:16px;background:linear-gradient(180deg,#fff8ea,#fbecd2);border:1.5px solid color-mix(in srgb,var(--a) 35%,#e8d6b4);box-shadow:inset 0 1px 0 #fff,0 6px 14px #6a400f1f}
+.fz-el-card .fz-el-dato small{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;color:var(--a);filter:brightness(.78)}
+.fz-el-card .fz-el-dato small::before{content:'';width:10px;height:10px;transform:rotate(45deg);border-radius:2px;background:var(--a);box-shadow:0 0 0 3px color-mix(in srgb,var(--a) 22%,transparent)}
+.fz-el-card .fz-el-dato p{font-family:'Baloo 2',system-ui,sans-serif;font-size:clamp(17px,2.05vw,23px);line-height:1.38;font-weight:600;color:#3a2618;text-wrap:pretty}
+@media (max-aspect-ratio:1/1){.fz-el-card .fz-el-dato{padding:10px 12px 12px}.fz-el-card .fz-el-dato p{font-size:clamp(16px,2.6vw,22px)}.fz-el-card{max-height:40vh}}
+@media (max-height:500px){.fz-el-card .fz-el-dato{padding:8px 10px}.fz-el-card .fz-el-dato p{font-size:15px;line-height:1.32}}
+@media (min-aspect-ratio:1/1) and (min-height:501px){.fz-el-card{justify-content:center}}
 /* Mario (2026-12-18): ventaja al empezar para los más pequeños (debajo de cada jugador en la pantalla de rondas) */
 .fz-el-r .fz-el-pp{width:78px}
 .fz-el-hc{margin-top:4px;display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 6px 3px;min-width:72px;border-radius:12px;border:1.5px solid #ffffff38;background:#0008;color:#fff;font-family:inherit;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:transform .2s,border-color .2s,background .2s}
