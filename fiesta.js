@@ -1529,7 +1529,7 @@ const fiestaMain = async (P, how, test = null) => {
       h.innerHTML = `<div class="fz-el-pic ${lk ? 'lock' : ''}" style="background-image:url(img/fiesta/maps/${bi}.webp)"><div class="fz-el-shine"></div>${lk ? `<div class="fz-el-pl">${LOCK}<b>${esc(lockMsg(Bk, sec))}</b></div>` : ''}</div>
         <div class="fz-el-plq"><b class="${Bk.kanji.length > 4 ? 'xl' : ''}">${(lk && sec ? '？' : Bk.kanji).split('').map(ch => `<span>${ch}</span>`).join('')}</b></div>
         <div class="fz-el-card"><div class="fz-el-nm"><small>${lk && sec ? '???' : esc(Bk.city)}</small><h3>${lk && sec ? 'Nivel secreto' : esc(Bk.n)}</h3><div class="fz-el-dif">${Array.from({ length: 6 }, (_, k) => `<i class="${k < Bk.diff ? 'on' : ''}">${STAR}</i>`).join('')}<span>Dificultad</span></div></div>
-          ${lk && sec ? `<p>Un tablero escondido que solo descubren los campeones. ${esc(lockMsg(Bk, 1))}.</p>` : `<p>${esc(noEm(Bk.d))}</p><ul>${Bk.rules.map(r => `<li>${esc(noEm(r))}</li>`).join('')}</ul>`}</div>`;
+          ${lk && sec ? `<p>Un tablero escondido que solo descubren los campeones. ${esc(lockMsg(Bk, 1))}.</p>` : `<div class="fz-el-dato"><small>${Bk.dato ? 'Dato del lugar real' : 'El tablero'}</small><p>${esc(noEm(Bk.dato || Bk.d))}</p></div>`}</div>`;
       h.classList.remove('in'); void h.offsetWidth; h.classList.add('in');
       $('#go', ov).disabled = lk; };
     hero();
