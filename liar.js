@@ -167,7 +167,7 @@
     const cupsHide = async (show) => { await Promise.all(cups.map((c, i) => { const h = c.userData.home; return tw(c, show ? h : [h[0] * 1.6, 16, h[2] * 1.6], 450); })); };
     const shake = async (list) => { await Promise.all(list.map(i => { const c = cups[i]; c.rotation.set(0, 0, 0); return tw(c, c.userData.home, 1150, { shake: true }); })); cups.forEach(c => c.rotation.set(0, 0, 0)); dirty = 2; };
     const lostPos = (i, k) => { const a = ang(i), r = 5.35, along = (k - 2) * .45; return [Math.cos(a) * r - Math.sin(a) * along, .18, Math.sin(a) * r + Math.cos(a) * along]; };
-    const loseDie = async (i, v) => { const [cx, , cz] = cups[i].userData.home, d = mkDie(v || 1); d.position.set(cx, .3, cz); const k = lostD[i].length; lostD[i].push(d); snd.jump();
+    const loseDie = async (i, v) => { const [cx, , cz] = cups[i].userData.home, d = mkDie(v || 1); d.position.set(cx, .3, cz); const k = lostD[i].length; lostD[i].push(d); snd.jump(); K.shake && K.shake('#ldov .ld-cv', .6);
       const [x, y, z] = lostPos(i, k); setFace(d, d.userData.v); const end = d.rotation.toArray().slice(0, 3); await tw(d, [x, y, z], 900, { hop: 2.4, rot: [end[0] + 12.56, end[1], end[2] + 6.28] }); };
     const setLost = (i, n) => { lostD[i].forEach(d => sc.remove(d)); lostD[i] = []; for (let k = 0; k < n; k++) { const d = mkDie(1 + (k % 6)); d.position.set(...lostPos(i, k)); lostD[i].push(d); } dirty = 2; };
     const scr = (x, y, z) => { const r = R.domElement.getBoundingClientRect(), p = new THREE.Vector3(x, y, z).project(cam); return [(p.x + 1) / 2 * r.width, (1 - p.y) / 2 * r.height]; };

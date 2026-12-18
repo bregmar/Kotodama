@@ -181,7 +181,7 @@
       const dist = Math.hypot(o.position.x - x, o.position.z - z), dur = Math.min(620, 260 + dist * 60);
       if (m.fl === 'k' || m.fl === 'q') { const rf = m.fl === 'k' ? m.t + 1 : m.t - 2, rt = m.fl === 'k' ? m.t - 1 : m.t + 1, ro = P[rf]; delete P[rf]; if (ro) { P[rt] = ro; const [a, b] = sxz(rt); setTimeout(() => tween(ro, [a, 0, b], 380, .5), 200); } }
       tween(o, [x, 0, z], dur, hop, () => {
-        if (victim) { delete P[capSq]; const from = victim.position.clone(); sc.remove(victim); addCap(victim.userData.p, false, from); snd.take(); } else if (m.fl === 'k' || m.fl === 'q') snd.castle(); else snd.tock();
+        if (victim) { delete P[capSq]; const from = victim.position.clone(); sc.remove(victim); addCap(victim.userData.p, false, from); snd.take(); K.shake && K.shake('#chov .ch-cv', .7); } else if (m.fl === 'k' || m.fl === 'q') snd.castle(); else snd.tock();
         if (m.pr) { sc.remove(o); const np = makePiece(st.w ? m.pr.toUpperCase() : m.pr, M); place(np, m.t); np.scale.setScalar(.01); sc.add(np); P[m.t] = np; const t0 = performance.now(); const grow = () => { const k = Math.min(1, (performance.now() - t0) / 350); np.scale.setScalar(.01 + k * .99 + Math.sin(k * Math.PI) * .25); dirty = 2; if (k < 1) requestAnimationFrame(grow); }; grow(); }
         else P[m.t] = o;
         dirty = 2; res(); });

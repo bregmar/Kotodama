@@ -236,12 +236,12 @@
       else if (e.e === 'play') { drawTable(e.t); drawHand(); drawSeats(); const el = $(`#dmtab .dm-t[data-t="${e.t}"]`);
         if (el) { const [sx, sy] = seatXY(e.s), x = parseFloat(el.style.left), y = parseFloat(el.style.top);
           await el.animate([{ left: sx + 'px', top: sy + 'px', transform: 'translate(-50%,-50%) translateZ(120px) rotate(-35deg) scale(1.3)', opacity: .7 }, { left: x + 'px', top: y + 'px', transform: 'translate(-50%,-50%) translateZ(30px) scale(1.08)', opacity: 1, offset: .8 }, { left: x + 'px', top: y + 'px', transform: 'translate(-50%,-50%)' }], { duration: 480, easing: 'ease-out' }).finished.catch(() => { }); }
-        snd.clack(); if (dbl(e.t)) bubble(e.s, '¡Mula!'); if (st.learn && e.s !== viewSeat()) say(`<i class="dm-dot" style="--pc:${SC[e.s]}"></i> ${esc(st.seats[e.s].name)} jugó la ${va(e.t)}|${vb(e.t)}`); await wait(st.learn ? 450 : 150); }
+        snd.clack(); if (dbl(e.t)) { bubble(e.s, '¡Mula!'); K.shake && K.shake('#dmtab', .5); } if (st.learn && e.s !== viewSeat()) say(`<i class="dm-dot" style="--pc:${SC[e.s]}"></i> ${esc(st.seats[e.s].name)} jugó la ${va(e.t)}|${vb(e.t)}`); await wait(st.learn ? 450 : 150); }
       else if (e.e === 'draw') { snd.draw(); bubble(e.s, 'Roba'); if (st.learn && st.c != null && e.s !== viewSeat()) say(`${esc(st.seats[e.s].name)} roba: no tiene ${ends(st).join(' ni ')}`); drawSeats(); drawHand(); await wait(350); }
       else if (e.e === 'pass') { snd.knock(); bubble(e.s, 'Paso'); if (st.learn && st.c != null) say(`${esc(st.seats[e.s].name)} pasó: no tiene ${ends(st).join(' ni ')}`); drawLearn(); await wait(st.learn ? 1200 : 650); }
       else if (e.e === 'turn') { drawSeats(); drawHand(); if (myTurn()) snd.mine(); }
-      else if (e.e === 'domino') { snd.dom(); bubble(e.s, '¡Dominó!'); say(`¡${esc(st.seats[e.s].name)} dominó!`, 'gold'); await wait(900); }
-      else if (e.e === 'tranque') { snd.lock(); say('¡Tranque! Nadie puede jugar', 'red'); await wait(1100); }
+      else if (e.e === 'domino') { snd.dom(); K.shake && K.shake('#dmtab', 1); bubble(e.s, '¡Dominó!'); say(`¡${esc(st.seats[e.s].name)} dominó!`, 'gold'); await wait(900); }
+      else if (e.e === 'tranque') { snd.lock(); K.shake && K.shake('#dmtab', .8); say('¡Tranque! Nadie puede jugar', 'red'); await wait(1100); }
       else if (e.e === 'hand') { await handSummary(e); }
       else if (e.e === 'win') { return finish(e.team); }
       else if (e.e === 'bot') { drawSeats(); say(`${esc(st.seats[e.s].name)} se desconectó: sigue la compu hasta que vuelva`); }
