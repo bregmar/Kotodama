@@ -142,5 +142,5 @@ document.addEventListener('pointerdown', (e) => { cand = null; if (!cur) return;
 let tq = 0; const tick = () => { tq = 0; try { mgTick(); } catch (e) { console.warn('tuto mg', e); } try { ruleTick(); } catch (e) { console.warn('tuto', e); } try { $$('.fz-mi .fz-ctl').forEach(c => introDemo(c.closest('.fz-mi'))); } catch (e) { console.warn('tuto intro', e); } };
 setInterval(() => { if (!tq) tq = requestAnimationFrame(tick); }, 250);
 
-G.KTUTO = { ctrls, gest, reset: (pid) => { const d = db(); if (pid) delete d[pid]; else Object.keys(d).forEach(k => delete d[k]); localStorage[LS] = JSON.stringify(d); }, seen, mark, Hand, tanuki, mock, db };
+G.KTUTO = { ctrls, gest, RULES, ruleTarget, reset: (pid) => { const d = db(); if (pid) delete d[pid]; else Object.keys(d).forEach(k => delete d[k]); localStorage[LS] = JSON.stringify(d); }, seen, mark, Hand, tanuki, mock, db };
 })();
