@@ -4,7 +4,7 @@
 // - Imágenes, modelos 3D, sonidos y fuentes: primero lo guardado (caché kotodama-media, que NO se borra al cambiar de versión).
 //   offline.js descarga todo lo que falta en segundo plano y vuelve a bajar solo los archivos que cambiaron.
 // Al publicar: sube C aquí y "v" en version.json (no hace falta tocar ninguna lista).
-const C = 'kotodama-v225', M = 'kotodama-media', FNT = 'kotodama-fonts';
+const C = 'kotodama-v227', M = 'kotodama-media', FNT = 'kotodama-fonts';
 const EXTRA = ['./', 'index.html', 'manifest.json', 'icon-512.png', 'vendor/speech.sdk.js', 'vendor/peerjs.min.js', 'vendor/anthropic.js', 'vendor/speech-processor.js', 'speech-processor.js', 'fonts/baloo2.woff2', 'fonts/potta-digits.woff2', 'snd/termino.mp3'];
 const CODE = /\.(js|css|html|json|webmanifest)$/i;
 
