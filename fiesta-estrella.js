@@ -75,6 +75,9 @@ const SCORE = {
   kinkakuji: { r: 63, lead: 'brass', col: 'choir', mel: [[75, 0, .5], [82, .55, .5], [80, 1.1, .25], [87, 1.4, .7]], pad: [[0, MAJ], [8, MAJ]] },
   ginkakuji: { r: 57, lead: 'bell', col: 'koto', mel: [[81, 0, .4], [84, .35, .4], [88, .7, .4], [86, 1.05, .4], [93, 1.4, .8]], pad: [[0, MIN], [5, MAJ]], minor: 1 },
   yasaka: { r: 48, lead: 'brass', col: 'taiko', mel: [[60, 0, .3], [63, .35, .3], [67, .7, .55], [70, 1.3, .25], [72, 1.6, .6]], pad: [[0, MIN], [8, MAJ]], minor: 1 },
+  shibuya: { r: 64, lead: 'brass', col: 'wood', mel: [[76, 0, .14], [79, .18, .14], [83, .36, .3], [81, .75, .14], [83, .93, .14], [88, 1.11, .5]], pad: [[0, MAJ], [9, MIN]] },
+  kasuga: { r: 58, lead: 'bell', col: 'koto', mel: [[82, 0, .4], [85, .35, .4], [89, .7, .4], [87, 1.05, .4], [94, 1.4, .8]], pad: [[0, MIN], [8, MAJ]], minor: 1 },
+  zojoji: { r: 62, lead: 'flute', col: 'koto', mel: [[74, 0, .3], [76, .32, .3], [79, .64, .3], [81, .96, .3], [86, 1.3, .6]], pad: [[0, MAJ], [5, MAJ]] },
   nara: { r: 55, lead: 'flute', col: 'bell', mel: [[79, 0, .3], [81, .35, .3], [86, .7, .5], [84, 1.25, .25], [86, 1.5, .25], [91, 1.8, .45]], pad: [[0, MAJ], [5, MAJ]] }
 };
 // todo lo que va antes del golpe final (t en segundos desde que empieza)
@@ -138,6 +141,8 @@ const darumaT = () => tx.dar || (tx.dar = cTex(256, 256, (g) => { g.fillStyle = 
   g.lineWidth = 5; g.beginPath(); g.moveTo(98, 150); g.quadraticCurveTo(128, 170, 158, 150); g.stroke(); g.fillStyle = '#ffd34a'; g.font = 'bold 52px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('福', 128, 222); }));
 const featherT = () => tx.fea || (tx.fea = cTex(256, 128, (g) => { const gr = g.createLinearGradient(0, 0, 256, 0); gr.addColorStop(0, 'rgba(255,250,210,1)'); gr.addColorStop(.4, 'rgba(255,200,60,.95)'); gr.addColorStop(1, 'rgba(255,90,20,0)'); g.fillStyle = gr;
   for (let k = 0; k < 9; k++) { const y = 10 + k * 13; g.beginPath(); g.moveTo(0, 64); g.quadraticCurveTo(120, y - 6, 250 - Math.abs(k - 4) * 22, y); g.quadraticCurveTo(120, y + 10, 0, 64); g.fill(); } }));
+const pinT = () => tx.pin || (tx.pin = cTex(128, 128, (g) => { g.translate(64, 64); ['#ff3b6b', '#ffd23a', '#3bc8ff', '#6be06b'].forEach((c, k) => { g.save(); g.rotate(k * Math.PI / 2); g.fillStyle = c; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -60); g.quadraticCurveTo(40, -40, 46, 0); g.closePath(); g.fill(); g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -60); g.lineTo(18, -30); g.closePath(); g.fill(); g.restore(); }); g.fillStyle = '#fff'; g.beginPath(); g.arc(0, 0, 7, 0, 7); g.fill(); }));
+const beamT = () => tx.beam || (tx.beam = cTex(64, 256, (g, w, h) => { const gr = g.createLinearGradient(0, h, 0, 0); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); const sx = g.createLinearGradient(0, 0, w, 0); sx.addColorStop(0, '#000'); sx.addColorStop(.5, '#0000'); sx.addColorStop(1, '#000'); g.globalCompositeOperation = 'destination-out'; g.fillStyle = sx; g.fillRect(0, 0, w, h); }));
 const skyT = (top, mid, bot, stars) => cTex(64, 512, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, top); gr.addColorStop(.55, mid); gr.addColorStop(1, bot); g.fillStyle = gr; g.fillRect(0, 0, w, h); if (stars) { g.fillStyle = '#fff'; for (let k = 0; k < 90; k++) { g.globalAlpha = rnd(.3, 1); g.fillRect(rnd(0, w), rnd(0, h * .55), 1, rnd(.6, 1.4)); } g.globalAlpha = 1; } });
 
 // =====================================================================================================
@@ -223,7 +228,7 @@ const FX = {
     const Rr = C.R * 1.5 + 3, yy = C.L.y + C.H * .7 + 1, path = (k) => { const a = Math.PI * (.95 - k * .9), r = Rr; return V(C.L.x + Math.cos(a) * r * C.Sd.x + Math.sin(a) * r * C.F.x, yy + k * 4 + Math.sin(k * Math.PI * 2) * .8, C.L.z + Math.cos(a) * r * C.Sd.z + Math.sin(a) * r * C.F.z); };
     let leaf = 0;
     return { mood: { dim: .85, sky: ['#ff9b3d', '#ffd27a', '#fff2c8'], skyA: .55, tint: '#ff8a1a', tintA: .14 },
-      upd(tc, dt) { const k = seg(tc, .05, 2.6), p = path(eIO(k)), q = path(eIO(Math.min(1, k + .02))); ph.position.copy(p); ph.lookAt(q); ph.scale.setScalar(Math.max(.01, eOut(seg(tc, 0, .4)) * 2.1));
+      upd(tc, dt) { const k = seg(tc, .05, 2.6), p = path(eIO(k)), q = path(eIO(Math.min(1, k + .02))); ph.position.copy(p); ph.lookAt(q); ph.scale.setScalar(Math.max(.01, eOut(seg(tc, 0, .4)) * 3));
         const fl = Math.sin(tc * 11); wl.rotation.z = -fl * .55; wr.rotation.z = fl * .55; tails.forEach((t, j) => t.rotation.z = Math.sin(tc * 5 + j) * .12);
         if ((leaf += dt) > .025) { leaf = 0; const L = new TH.Mesh(new TH.PlaneGeometry(.22, .22), new TH.MeshBasicMaterial({ color: Math.random() < .5 ? 0xffd34a : 0xfff0a0, side: TH.DoubleSide, transparent: true })); L.position.copy(p).add(V(rnd(-1, 1), rnd(-.4, .4), rnd(-1, 1))); st.s.add(L); const t0 = performance.now(), sp = V(rnd(-3, 3), rnd(-3, 3), rnd(-3, 3));
           st.fx.push({ obj: L, upd: (now, d2) => { const kk = (now - t0) / 1800; L.position.y -= d2 * 1.2; L.position.x += Math.sin(now / 300 + sp.x) * d2 * .6; L.rotation.x += sp.x * d2; L.rotation.y += sp.y * d2; L.material.opacity = 1 - kk; return kk < 1; } });
@@ -255,11 +260,39 @@ const FX = {
   // ---- Nara: linternas de papel que suben al cielo del atardecer ----
   nara(C) { const TH = T(), st = C.st, grp = new TH.Group(); st.s.add(grp); const L = [];
     for (let k = 0; k < 64; k++) { const s = sprite(lanternT(), 0xffffff); s.material.blending = TH.NormalBlending; const base = C.L.clone().addScaledVector(C.F, rnd(-.2, 1.9) * C.R).addScaledVector(C.Sd, rnd(-1.6, 1.6) * C.R); base.y = C.gy(base.x, base.z);
-      s.userData = { b: base, t0: rnd(0, 1.4), v: rnd(1.4, 2.6), ph: rnd(0, 6), s: rnd(.5, .9) }; s.scale.set(.01, .01, 1); grp.add(s); L.push(s); }
+      s.userData = { b: base, t0: rnd(0, 1.4), v: rnd(1.4, 2.6), ph: rnd(0, 6), s: rnd(.8, 1.4) }; s.scale.set(.01, .01, 1); grp.add(s); L.push(s); }
     return { mood: { dim: .5, sky: ['#1a1446', '#7a3a78', '#ffa25a'], skyA: .85, tint: '#2a1250', tintA: .42 },
       upd(tc) { L.forEach(l => { const u = l.userData, t = tc - u.t0; if (t < 0) return; const k = eOut(cl(t * 2)); l.position.copy(u.b).add(V(Math.sin(t * 1.2 + u.ph) * .5, .4 + t * u.v, Math.cos(t + u.ph) * .4)); l.scale.set(u.s * .66 * k, u.s * k, 1); l.material.opacity = k * (.85 + Math.sin(tc * 9 + u.ph) * .15); }); },
       dispose() { free(st, grp); } }; }
 };
+// ---- Shibuya: la ciudad se enciende: reflectores que barren el cielo y fuegos artificiales sobre los edificios ----
+FX.shibuya = (C) => { const TH = T(), st = C.st, grp = new TH.Group(); st.s.add(grp); const cols = [0xff3bd0, 0x3bd6ff, 0xffe23b, 0x7a5bff, 0x3bff9a], beams = [];
+  for (let k = 0; k < 6; k++) { const m = new TH.Mesh(new TH.PlaneGeometry(2.2, 34), new TH.MeshBasicMaterial(add(TH, { map: beamT(), color: cols[k % cols.length], opacity: 0, side: TH.DoubleSide }))); m.geometry.translate(0, 17, 0);
+    const b = C.L.clone().addScaledVector(C.Sd, (k - 2.5) * C.R * .55).addScaledVector(C.F, -C.R * .4); b.y = C.gy(b.x, b.z); m.position.copy(b); m.userData = { ph: k * 1.3, sp: rnd(.8, 1.4) }; grp.add(m); beams.push(m); }
+  let nx = .3, n = 0; const boom = () => { const at = C.L.clone().addScaledVector(C.Sd, rnd(-1.4, 1.4) * C.R).addScaledVector(C.F, rnd(-.6, .3) * C.R); at.y = C.L.y + C.H + rnd(3, 8); const c = cols[n % cols.length], hex = '#' + c.toString(16).padStart(6, '0');
+    st.burst(at, [hex, '#ffffff', hex], 64, { spd: 11, size: 1.1, life: 1300, g: 2.2, up: 1 }); const J = G.FZ_JUICE; J && J.shock && J.shock(at, hex, 12, 650); sfx.pop(n % 7); const B = bus(.8); B && I.taiko(B, 0, .1, 70); n++; };
+  return { mood: { dim: .5, sky: ['#0a0628', '#2a1460', '#ff5ab0'], skyA: .9, stars: 1, tint: '#140a3a', tintA: .42, camUp: 9 },
+    upd(tc, dt) { beams.forEach(m => { const u = m.userData; m.material.opacity = cl(tc * 2) * .55; m.rotation.z = Math.sin(tc * u.sp + u.ph) * .5; m.rotation.y = Math.atan2(st.cam.position.x - m.position.x, st.cam.position.z - m.position.z); });
+      if (tc > nx && tc < 2.5) { boom(); nx = tc + rnd(.22, .4); } },
+    dispose() { free(st, grp); } }; };
+// ---- Kasuga de noche: mil lucecitas que se encienden en ola desde el santuario y suben en espiral ----
+FX.kasuga = (C) => { const TH = T(), st = C.st, grp = new TH.Group(); st.s.add(grp); const L = [];
+  for (let k = 0; k < 130; k++) { const a = k * 2.399, r = 1.2 + Math.sqrt(k / 130) * C.R * 2.2, b = C.L.clone().addScaledVector(C.Sd, Math.cos(a) * r).addScaledVector(C.F, Math.abs(Math.sin(a)) * r * .9 + .5); b.y = C.gy(b.x, b.z) + rnd(.3, 1.2);
+    const s = sprite(glowT(), k % 4 ? 0xffc35a : 0xfff0b0, { opacity: 0 }); s.userData = { b, t0: k / 130 * 1.2, a, r, ph: rnd(0, 6) }; grp.add(s); L.push(s); }
+  return { mood: { dim: .45, sky: ['#02040f', '#0c1638', '#2a2550'], skyA: .9, stars: 1, tint: '#050a24', tintA: .4 },
+    upd(tc) { L.forEach(l => { const u = l.userData, t = tc - u.t0; if (t < 0) return; const on = eBack(cl(t * 3)), up = Math.max(0, tc - 1.5) * 2.2, a = u.a + up * .5;
+      l.position.copy(u.b); if (up > 0) { l.position.x = C.L.x + (u.b.x - C.L.x) * (1 - up * .12) + Math.cos(a) * up * .4; l.position.z = C.L.z + (u.b.z - C.L.z) * (1 - up * .12) + Math.sin(a) * up * .4; l.position.y += up * (1.2 + u.r * .15); }
+      l.scale.setScalar(Math.max(.01, on * (.55 + Math.sin(tc * 8 + u.ph) * .1))); l.material.opacity = cl(on); }); },
+    dispose() { free(st, grp); } }; };
+// ---- Zōjō-ji: brotan cientos de rehiletes de colores (kazaguruma de los jizō) que giran con el viento ----
+FX.zojoji = (C) => { const TH = T(), st = C.st, grp = new TH.Group(); st.s.add(grp); const P = [], pm = new TH.MeshBasicMaterial({ map: pinT(), transparent: true, side: TH.DoubleSide }), sm = new TH.MeshBasicMaterial({ color: 0x6a4a2a }), pg = new TH.PlaneGeometry(1, 1), sg = new TH.CylinderGeometry(.03, .03, 1.3, 5);
+  for (let k = 0; k < 46; k++) { const a = rnd(0, 6.28), r = Math.sqrt(Math.random()) * C.R * 2 + 1.5, b = C.L.clone().addScaledVector(C.F, C.R * 1.1).addScaledVector(C.Sd, Math.cos(a) * r).addScaledVector(C.F, Math.sin(a) * r * .7); b.y = C.gy(b.x, b.z);
+    const g = new TH.Group(), stick = new TH.Mesh(sg, sm); stick.position.y = .65; g.add(stick); const w = new TH.Mesh(pg, pm); w.position.y = 1.3; g.add(w); g.position.copy(b); g.userData = { w, t0: rnd(0, 1.1), sp: rnd(6, 12) * (Math.random() < .5 ? -1 : 1), s: rnd(.9, 1.5) }; g.scale.setScalar(.01); grp.add(g); P.push(g); }
+  let wind = 0;
+  return { mood: { dim: 1, sky: ['#5fb8ff', '#cfeaff', '#fff4e0'], skyA: .2 },
+    upd(tc, dt) { P.forEach(g => { const u = g.userData, t = tc - u.t0; if (t < 0) return; g.scale.setScalar(Math.max(.01, eBack(cl(t * 2.5)) * u.s)); g.lookAt(st.cam.position.x, g.position.y, st.cam.position.z); u.w.rotation.z += u.sp * dt * (1 + Math.min(1, tc * .5)); });
+      if ((wind += dt) > .05 && tc < 2.4) { wind = 0; const p = C.L.clone().addScaledVector(C.Sd, rnd(-2, 2) * C.R).addScaledVector(C.F, rnd(0, 2) * C.R); p.y = C.gy(p.x, p.z) + rnd(.5, 3); spark(st, p, ['#ff3b6b', '#ffd23a', '#3bc8ff', '#6be06b'][Math.floor(rnd(0, 4))], { v: C.Sd.clone().multiplyScalar(rnd(4, 7)), life: 700, s: .3 }); } },
+    dispose() { free(st, grp); pm.dispose(); sm.dispose(); pg.dispose(); sg.dispose(); } }; };
 const INFO = {
   sensoji: { k: '雷', t: '¡Estrella del Trueno!', c: '#7fb4ff' },
   chureito: { k: '桜', t: '¡Estrella de los Cerezos!', c: '#ff8fbf' },
@@ -267,7 +300,10 @@ const INFO = {
   kinkakuji: { k: '鳳', t: '¡Estrella del Fénix Dorado!', c: '#ffb43a' },
   ginkakuji: { k: '月', t: '¡Estrella de la Luna!', c: '#c9d8ff' },
   yasaka: { k: '獅', t: '¡Estrella del Gran León!', c: '#ff7a3a' },
-  nara: { k: '灯', t: '¡Estrella de las Linternas!', c: '#ffb15a' }
+  nara: { k: '灯', t: '¡Estrella de las Linternas!', c: '#ffb15a' },
+  shibuya: { k: '渋', t: '¡Estrella de la Gran Ciudad!', c: '#ff5ad0' },
+  kasuga: { k: '春', t: '¡Estrella de las Mil Luces!', c: '#ffc35a' },
+  zojoji: { k: '地', t: '¡Estrella de los Rehiletes!', c: '#3bc8ff' }
 };
 
 // =====================================================================================================
@@ -337,8 +373,8 @@ const play = async (i, A, n, id) => {
     const portrait = st.portrait, far = portrait ? 1.3 : 1;
     // toma abierta: delante del templo, un poco de lado, que se acerque despacio
     const wideAt = L.clone().setY(L.y + Hh * .62 + 1.2), wideD = (R * 2.5 + Hh * 1.15 + 8) * far;
-    const wideP = (k) => { const a = -.32 + k * .28; return wideAt.clone().addScaledVector(F, Math.cos(a) * wideD * (1 - k * .14)).addScaledVector(Sd, Math.sin(a) * wideD * (1 - k * .14)).setY(wideAt.y + Hh * .25 + 3 * far - k * 1.2); };
-    const skyAt = L.clone().setY(L.y + Hh + 2.6);
+    const wideP = (k) => { const a = -.32 + k * .28; return wideAt.clone().addScaledVector(F, Math.cos(a) * wideD * (1 - k * .14)).addScaledVector(Sd, Math.sin(a) * wideD * (1 - k * .14)).setY(wideAt.y + Hh * .25 + 3 * far - k * 1.2 + (md.camUp || 0) * far); };
+    let md = {}; const skyAt = L.clone().setY(L.y + Hh + 2.6);
 
     // ---- capa de cine ----
     el = document.createElement('div'); el.className = 'fze'; el.innerHTML = `<div class="fze-vig"></div><div class="fze-whip"></div><div class="fze-ttl"></div><div class="fze-bar t"></div><div class="fze-bar b"></div><div class="fze-skip">Toca para saltar</div>`;
@@ -353,7 +389,7 @@ const play = async (i, A, n, id) => {
     // ---- estrella ----
     star = makeStar(); star.g.position.copy(P0).setY(P0.y + .4); star.g.scale.setScalar(.01); st.s.add(star.g); made.push(star.g);
     // ---- cúpula de cielo (noche / atardecer) sin tocar el cielo del tablero ----
-    mapFx = (FX[id] || FX.sensoji)(C); const md = mapFx.mood || {};
+    mapFx = (FX[id] || FX.sensoji)(C); md = mapFx.mood || {};
     if (md.sky) { sky = skyT(md.sky[0], md.sky[1], md.sky[2], md.stars); dome = new TH.Mesh(new TH.SphereGeometry(190, 24, 16), new TH.MeshBasicMaterial({ map: sky, side: TH.BackSide, transparent: true, opacity: 0, depthWrite: false, fog: false })); dome.renderOrder = -10; st.s.add(dome); made.push(dome); }
     let shade = null; if (md.tint) { shade = new TH.Mesh(new TH.PlaneGeometry(4, 4), new TH.MeshBasicMaterial({ color: md.tint, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false })); shade.renderOrder = 15; shade.frustumCulled = false; st.s.add(shade); made.push(shade); }
     const top = (g) => g && g.traverse && g.traverse(x => { x.renderOrder = Math.max(x.renderOrder || 0, 20); });

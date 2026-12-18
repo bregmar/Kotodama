@@ -130,7 +130,7 @@
   const offer = () => { const r = read(RUN); if (!r) return; const rec = P.get(r.own, r.g, 'auto'), D = GAMES[r.g];
     if (!rec || !D || Date.now() - rec.t > 7 * 864e5) { del(RUN); return; }
     let tries = 0; const t = setInterval(() => { tries++; if (tries > 240) return clearInterval(t);
-      if (!K.state || !K.cur || !K.cur()) return; if (document.querySelector('.ar-ov,.gs-ov,.ti-press,#pzov,#dmov,#ldov,#chov,#fzov') || K.inLesson) return;
+      if (!K.state || !K.cur || !K.cur()) return; if (document.querySelector('.ar-ov,.gs-ov,.ti-press,.kt,#pzov,#dmov,#ldov,#chov,#fzov') || K.inLesson) return;
       clearInterval(t); del(RUN); const Q = K.state.profiles[rec.own] || K.cur(), m = rec.meta || {};
       const o = document.createElement('div'); o.className = 'gs-ov gs-resume'; document.body.appendChild(o);
       o.innerHTML = `<div class="gs-box"><div class="gs-head"><div class="gs-hi">${icon(D)}</div><div><small>PARTIDA INTERRUMPIDA</small><h2>${esc(D.n)}</h2><span>${esc(nameOf(rec.own))} · ${when(rec.t)}</span></div></div>

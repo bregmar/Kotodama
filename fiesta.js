@@ -542,16 +542,17 @@ const rollDice = async (i, nd0) => { // Mario: al golpear el dado solo se ve ese
   try { return await rollDice0(i, nd0); } finally { hid.forEach(o => { o.visible = true; }); } };
 const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia): acabado de consola. Mira el dado girar, se agacha, salta, lo golpea (destello, aro de luz, estrellas), el número brilla, el dado revienta y el personaje reacciona
   const slow = nd0 < 0, nd = slow ? 1 : nd0, TH = T(), p = S.pl[i], dice = [], vals = [], J = G.FZ_JUICE, o0 = p.obj;
-  await dieFontLoad(); const dcol = DIE_COL[String(nd0)] || DIE_COL[1];
+  await dieFontLoad(); const dcol = DIE_COL[String(nd0)] || DIE_COL[1], DZ = G.FZ_DADOS, dth = DZ ? DZ.theme() : null; // Mario 2026-12-18: cada tablero tiene su dado (fiesta-dados.js)
   // cámara baja y de frente: el dado gira arriba de su cabeza y el personaje lo mira
   S.st.look(o0.position.clone().add(new TH.Vector3(0, 2, 0)), 7.2, 1.3); faceTo(o0, S.st.camT.x, S.st.camT.z, 350); o0.userData.gaze = 1; o0.userData.lean = .1; { const c0 = S.st.camP.clone(); S.st.tween(650, (k) => S.st.camP.lerpVectors(c0, S.st.camT, k)); } // la cámara llega rápido y suave, así el dado no se sale de la pantalla al golpearlo
-  for (let d = 0; d < nd; d++) { const die = new TH.Mesh(roundBox(1.2), [1, 6, 2, 5, 3, 4].map(n => new TH.MeshStandardMaterial({ map: dieTex(n, dcol), roughness: .32, metalness: .02 }))); die.castShadow = true; S.st.s.add(die); dice.push(die);
-    const halo = new TH.Sprite(new TH.SpriteMaterial({ map: S.st.glow, color: dcol, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); halo.scale.setScalar(3.4); halo.material.opacity = .55; S.st.s.add(halo); die.userData.halo = halo; }
+  for (let d = 0; d < nd; d++) { const die = DZ ? DZ.make(dth) : new TH.Mesh(roundBox(1.2), [1, 6, 2, 5, 3, 4].map(n => new TH.MeshStandardMaterial({ map: dieTex(n, dcol), roughness: .32, metalness: .02 }))); die.castShadow = true; S.st.s.add(die); dice.push(die);
+    const halo = new TH.Sprite(new TH.SpriteMaterial({ map: S.st.glow, color: dth ? dth.glow : dcol, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); halo.scale.setScalar(3.4); halo.material.opacity = .55; S.st.s.add(halo); die.userData.halo = halo; }
   const bx = o0.position.x, by = o0.position.y, bz = o0.position.z; // el dado se queda fijo en el aire: no sigue al personaje cuando brinca (Mario: parecía que el dado también saltaba)
-  // Brenda 2026-12-18: «dado lento»: gira despacio para poder atinarle al número (solo con el artículo dado lento)
-  let spin = true; const f = (t, dt) => { dice.forEach((die, d) => { if (!die.parent) return; const px = bx + (d - (nd - 1) / 2) * 1.4, py = by + 3.6, pz = bz, hl = die.userData.halo;
-    if (hl) { hl.position.set(px, py, pz - .2); hl.scale.setScalar(3.2 + Math.sin(t * 7 + d) * .35 + (die.userData.n ? 1.2 : 0)); }
-    if (die.userData.n) { die.position.set(px, py + Math.sin(t * 2 + d) * .08, pz); die.quaternion.slerp(dieFace(die, die.userData.n), Math.min(1, dt * 9)); return; } if (die.userData.sq) { die.position.set(px, py, pz); return; } if (!spin) return; /* Mario 2026-12-19: solo el dado lento gira despacio; los demás, rápido como antes (9-11 rad/s) */ die.rotation.x += dt * (slow ? 1.7 + d * .3 : 9 + d * .6); die.rotation.y += dt * (slow ? 2.3 - d * .3 : 11 - d * .6); die.position.set(px, py + Math.sin(t * 3 + d) * .12, pz); }); }; S.st.upd.push(f);
+  // Brenda 2026-12-18: «dado lento»: gira despacio (antes 9-11 rad/s) para poder atinarle al número
+  // Mario 2026-12-18: al golpearlo rebota con física (sube, cae y se asienta como resorte) y se inclina un poco; los otros dados también se mueven (DZ.kickOff)
+  let spin = true; const f = (t, dt) => { dice.forEach((die, d) => { if (!die.parent) return; const px = bx + (d - (nd - 1) / 2) * 1.4 + (die.userData.gx || 0), py = by + 3.6, pz = bz, hl = die.userData.halo, ko = DZ ? DZ.kickOff(die) : null, ky = ko ? ko.y : 0;
+    if (hl) { hl.position.set(px, py + ky, pz - .2); hl.scale.setScalar(3.2 + Math.sin(t * 7 + d) * .35 + (die.userData.n ? 1.2 : 0)); }
+    if (die.userData.n) { die.position.set(px, py + ky + Math.sin(t * 2 + d) * .08, pz); const qb = die.userData.qb || (die.userData.qb = die.quaternion.clone()); qb.slerp(dieFace(die, die.userData.n), Math.min(1, dt * 9)); die.quaternion.copy(qb); if (ko) die.quaternion.premultiply(ko.q); return; } if (die.userData.sq) { die.position.set(px, py + ky, pz); return; } if (!spin) return; /* Mario 2026-12-19: solo el dado lento gira despacio; los demás, rápido como antes (9-11 rad/s) */ die.rotation.x += dt * (slow ? 1.7 + d * .3 : 9 + d * .6); die.rotation.y += dt * (slow ? 2.3 - d * .3 : 11 - d * .6); die.position.set(px, py + ky + Math.sin(t * 3 + d) * .12, pz); }); }; S.st.upd.push(f);
   for (let d = 0; d < nd; d++) {
     let face = 1, fs = null, ft = null; if (slow) { fs = emojiSprite('1', 1.2, COLS[i]); S.st.s.add(fs); ft = setInterval(() => { face = face % 6 + 1; { const ns = emojiSprite(String(face), 1.2, COLS[i]), old = fs.material.map; fs.material.map = ns.material.map; ns.material.dispose(); old && old.dispose(); } sfx.beep && C0.tone(500 + face * 60, 0, .05, 'sine', .05); }, 700); S.st.upd.push(fsF = () => { if (fs.parent) fs.position.copy(dice[0].position).add(new TH.Vector3(0, 1.1, 0)); }); }
     const stopDrum = slow ? () => {} : J.drum();
@@ -562,7 +563,7 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
     await S.st.tween(130, (k) => { o.scale.set(1 + .16 * k, 1 - .24 * k, 1 + .16 * k); }); // se agacha para tomar impulso
     J.voice(i, 'hup'); act(o, 'jump', .9);
     await S.st.tween(190, (k) => { o.position.y = y0 + Math.sin(k * Math.PI / 2) * 2.1; o.scale.set(1.16 - .26 * k, .76 + .39 * k, 1.16 - .26 * k); });
-    sfx.hit(); o.userData.hitK = 1; spin = false; J.flash(140); J.shake(.22, 240); J.shock(die.position.clone(), '#ffffff', 3.4, 380); J.stars(die.position.clone(), 9, ['#ffd45a', '#ffffff', COLS[i]]);
+    o.userData.hitK = 1; spin = false; if (DZ) DZ.impact(die, o, d, nd, dice); else { sfx.hit(); J.flash(140); J.shake(.22, 240); J.shock(die.position.clone(), '#ffffff', 3.4, 380); J.stars(die.position.clone(), 9, ['#ffd45a', '#ffffff', COLS[i]]); }
     // Mario: el dado NO salta: se queda en su lugar, se aplasta con el golpe y regresa a su forma como gelatina
     const front = frontFace(die); // Mario: al pegarle se detiene y vale el número que quedó al frente
     die.userData.sq = 1; spin = false; await S.st.tween(80, (k) => die.scale.set(1 + .42 * k, 1 - .48 * k, 1 + .42 * k)); S.st.tween(560, (k) => { const e = Math.cos(k * Math.PI * 3.5) * Math.pow(1 - k, 1.6); die.scale.set(1 + .42 * e, 1 - .48 * e, 1 + .42 * e); }, (k) => k).then(() => { die.scale.setScalar(1); die.userData.sq = 0; }); await sleep(110); spin = true;
@@ -570,14 +571,19 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
     await S.st.tween(260, (k) => { o.position.y = y0 + 2.1 * (1 - k * k); o.scale.set(1, 1, 1); }); o.position.set(x0, y0, o.position.z); sfx.land(); J.dust(o.position.clone(), 9); o.userData.hitK = .6;
     o.userData.gaze = 1;
   }
-  const tot = vals.reduce((a, b) => a + b, 0), avg = tot / nd; await sleep(nd > 1 ? 500 : 650);
-  // el dado revienta en pedacitos y el número baja a la cabeza del personaje
-  const at0 = dice[0].position.clone(); dice.forEach(die => { const hl = die.userData.halo; if (hl) S.st.s.remove(hl), hl.material.dispose(); J.shatter(die, dcol); }); { const j = S.st.upd.indexOf(f); if (j >= 0) S.st.upd.splice(j, 1); }
+  const tot = vals.reduce((a, b) => a + b, 0), avg = tot / nd, tri = nd === 3 && new Set(vals).size === 1, dbl = !!(nd > 1 && !slow && new Set(vals).size < nd && DZ && DZ.dragon), bonus = tri ? 10 : 5;
+  if (nd > 1 && DZ && !dbl) { await sleep(260); await DZ.clack(dice); } // varios dados: chocan entre sí antes de sumar
+  await sleep(nd > 1 ? 500 : 650);
+  // el dado revienta en pedacitos y el número baja a la cabeza del personaje; con dobles (o triples) sale el Dragón (Mario 2026-12-18)
+  let at0 = dice[0].position.clone(); dice.forEach(die => { const hl = die.userData.halo; if (hl) S.st.s.remove(hl), hl.material.dispose(); }); { const j = S.st.upd.indexOf(f); if (j >= 0) S.st.upd.splice(j, 1); }
+  if (dbl) { let r = null; try { r = await DZ.dragon({ i, dice, vals, th: dth, bonus }); } catch (e) { console.warn('dragón', e); dice.forEach(die => J.shatter(die, dth.chip)); } if (!S) return { n: tot, num: null }; if (r) at0 = r; }
+  else dice.forEach(die => { if (DZ) DZ.burst(dth, die.position.clone(), 12, .9); J.shatter(die, dth ? dth.chip : dcol); });
   const num = stepBadge(i, tot, at0); o0.userData.gaze = 0; o0.userData.lean = 0;
   // reacción según lo que salió
-  if (avg >= 4.5) { act(o0, 'cheer', 1.6); J.emote(o0, '✨'); J.voice(i, 'yay'); }
+  if (dbl || avg >= 4.5) { act(o0, 'cheer', 1.6); J.emote(o0, '✨'); J.voice(i, 'yay'); }
   else if (avg <= 2) { o0.userData.gaze = -.8; J.emote(o0, '💦'); J.voice(i, 'aw'); J.sad(); setTimeout(() => { if (o0.userData) o0.userData.gaze = 0; }, 1100); }
   else { act(o0, 'jump', 1); J.emote(o0, '🎵', 1000); J.voice(i, 'ok'); }
+  if (dbl) addF(i, bonus); // bendición del dragón
   await sleep(700);
   if (nd > 1) await banner(`${vals.join(' + ')} = <b>${tot}</b>`, 900, 'nb');
   return { n: tot, num };

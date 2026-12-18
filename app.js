@@ -60,8 +60,8 @@ const renderWho = () => {
   K.inLesson = false; document.body.classList.remove('kid');
   const S = K.state, T = K.ini, first = T.needsStart();
   const syncHTML = K.cap.db ? '<span class="ti-sync"><i></i>Progreso sincronizado entre tus aparatos</span>' : K.ghReady() && !K.syncErr ? '<span class="ti-sync"><i></i>Progreso sincronizado con la familia</span>' : `<div class="ti-bubble"><b>${K.syncErr ? 'Este aparato no logra sincronizar.' : 'Este aparato todavía no comparte el progreso.'}</b><br><span class="small">Enlázalo para que el avance y el examen de nivel sean los mismos en todos los iPad y iPhone.</span><div class="row" style="justify-content:center;margin-top:8px"><button class="btn" id="lnk">Enlazar este aparato</button></div></div>`;
-  app.innerHTML = T.scene() + T.speakerBtn() + `<div class="who ti${first ? ' ti-wait' : ''}">
-    ${T.logo()}
+  app.innerHTML = (T.whoScene || T.scene)() + T.speakerBtn() + `<div class="who ti${T.whoScene ? ' kt-who' : ''}${first ? ' ti-wait' : ''}">
+    ${(T.whoLogo || T.logo)()}
     <div class="ti-ribbon">¿Quién va a jugar hoy?</div>
     <div class="players">${K.order().map((id, k) => { const P = S.profiles[id]; return `<button class="pl" data-who="${id}" style="--k:${k};--c:${T.COLS[k % T.COLS.length]}">${avatar(P)}<span class="nm">${esc(P.name)}</span>
       <span class="tag">${LG(P).flag} ${LG(P).name} · ${P.placed ? esc(K.levelLabel(P)) : 'nuevo'}${K.langsOf(P).length > 1 ? ` <small>+${K.langsOf(P).length - 1}</small>` : ''}</span>
