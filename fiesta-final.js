@@ -301,7 +301,7 @@ F.winner = async (S, order) => { const st = S.st, TH = T(), FZ = FK(); let ctx =
     const pil = pillar(ctx, wp); st.tween(1400, (e) => { pil.m.uniforms.uI.value = 2.2 * (1 - e) + .4; }); wm.position.copy(wp); wm.rotation.y = 0; wm.visible = true; wm.scale.setScalar(.05);
     st.burst(wp.clone().setY(wp.y + .8), ['#ffd45a', '#ffffff', '#ff9a3a', '#ff4d8a'], LOW() ? 50 : 90, { spd: 7, size: .55, g: 4, life: 1200 });
     await st.tween(U.skip ? 50 : 520, (e) => wm.scale.setScalar(.05 + .95 * (1 + Math.sin(e * Math.PI) * .25 * (1 - e)) * e), eOut); wm.scale.setScalar(1);
-    ctx.dim(1, 600); U.tagsOn(false); act(wm, 'cheer', 4); order.slice(1).forEach(j => act(mons[j], 'wave', 3));
+    ctx.dim(1, 600); U.tagsOn(false); act(wm, 'cheer', 4); order.slice(1).forEach(j => act(mons[j], 'wave', 3)); wm.userData.mood && wm.userData.mood('win', 6); { const lj = order[order.length - 1]; if (order.length > 2 && mons[lj] && mons[lj].userData.mood) setTimeout(() => mons[lj].userData.mood('sad', 2.5), 3200); }
     // fuegos artificiales en grande
     try { const LJ = G.FZ_LUJO; if (LJ && ctx.c) { const B = LJ.hanabi(ctx, { n: LOW() ? 4 : 7, R: 80, y0: 24, y1: 50, r: 19, size: 11 }); B.forEach((b, k) => { b.nt = .1 + k * .35; }); } } catch (e) { }
     SND.fanfare(.15); U.champ(esc(w.name), `<span class="fzq-seal">印</span>${w.lan} sellos <span class="fzq-coin"></span>${w.f} fichas · ${esc((G.FZ_BOARDS[S.bi] || {}).n || '')}`);

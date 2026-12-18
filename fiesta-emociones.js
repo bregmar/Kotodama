@@ -133,7 +133,8 @@ const screenOf = (st, obj, up) => { const v = V(); obj.getWorldPosition(v); v.y 
 
 // ---------- marca sobre la cabeza que sigue al personaje ----------
 const live = new Set();
-const mark = (st, obj, k, ms = 1500) => { if (!obj) return null; addCss(); const e = document.createElement('div'); e.className = 'kemo-mark ' + k; e.innerHTML = svg(k); document.body.appendChild(e);
+const FACE = { alegria: 'happy', alivio: 'smile', shock: 'wow', lagrima: 'cry', ira: 'angry', corona: 'win' };
+const mark = (st, obj, k, ms = 1500) => { if (!obj) return null; addCss(); if (obj.userData.mood && FACE[k]) obj.userData.mood(FACE[k], ms / 1000 + .3); const e = document.createElement('div'); e.className = 'kemo-mark ' + k; e.innerHTML = svg(k); document.body.appendChild(e);
   const it = { e, end: performance.now() + ms, st, obj }; live.add(it);
   const tick = () => { if (!live.has(it)) return; if (!e.isConnected || !st.r || !st.r.domElement.isConnected) { live.delete(it); e.remove(); return; }
     const p = screenOf(st, obj); e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; e.style.visibility = p.vis && obj.visible !== false ? '' : 'hidden';
@@ -153,7 +154,7 @@ const pop = (o) => { addCss(); const side = o.side === 'r' ? 'r' : 'l', e = docu
 // La cámara se acerca al personaje (franjas de cine, líneas de velocidad) y entra una banda inclinada
 // con su retrato grande, el kanji y el título que golpea. mood 'lose' = tonos azules, temblor, lluvia y líneas
 // de tristeza; 'win' = dorado, rayos que giran, corona y destellos.
-const cine = async (st, obj, o = {}) => { addCss(); const TH = T(), win = o.mood === 'win';
+const cine = async (st, obj, o = {}) => { addCss(); const TH = T(), win = o.mood === 'win'; if (obj && obj.userData.mood) obj.userData.mood(win ? 'win' : 'cry', (o.ms || 2000) / 1000 + 1.2);
   const pal = win ? { c: '#ffb21a', c2: '#a3220d', sl: '#fff6', tint: 'radial-gradient(circle at 50% 45%,#fff0 30%,#ffb84a55 100%)' } : { c: '#4b6bff', c2: '#160c3a', sl: '#c8d6ff66', tint: 'radial-gradient(circle at 50% 45%,#fff0 25%,#2a2f6acc 100%)' };
   const w = document.createElement('div'); w.className = 'kemo-cine ' + (win ? 'win' : 'lose'); ['c', 'c2', 'sl', 'tint'].forEach(k => w.style.setProperty('--' + k, pal[k])); w.style.setProperty('--pc', o.color || '#fff');
   const sps = win ? Array.from({ length: 9 }, (_, k) => `<i class="kc-sp" style="left:${8 + Math.random() * 84}%;top:${12 + Math.random() * 76}%;animation-delay:${(k * .13).toFixed(2)}s"><svg class="kemo-svg" viewBox="0 0 100 100">${spark(50, 50, 48, k % 2 ? '#fff' : '#ffe27a')}</svg></i>`).join('') : '';
