@@ -61,7 +61,7 @@ const music = { on: false, t: null, step: 0, mel: [],
 const texCache = new Map();
 const loadTex = (src) => { if (texCache.has(src)) return texCache.get(src); const p = new Promise(res => new (T().TextureLoader)().load(src, t => { t.colorSpace = 'srgb'; res(t); }, undefined, () => res(null))); texCache.set(src, p); return p; };
 // Personajes de la fiesta (mitología japonesa) con esqueleto real y animaciones
-const PJ = { kitsune: 'Kitsune', komaa: 'Komainu A', komaun: 'Komainu Un', kappa: 'Kappa', tengu: 'Karasu-tengu', raijin: 'Raijin', neko: 'Nekomata', ryu: 'Ryūjin', inoshishi: 'Inoshishi', zumian: 'Zumian' };
+const PJ = { kitsune: 'Kitsune', komaa: 'Komainu A', komaun: 'Komainu Un', kappa: 'Kappa', tengu: 'Karasu-tengu', raijin: 'Raijin', neko: 'Nekomata', ryu: 'Ryūjin', inoshishi: 'Inoshishi', zumian: 'Zumian', geisha: 'Geisha' };
 const PJ_SECRET = [['grulla', 'Grulla de origami', 'Termina una fiesta de 15 rondas'], ['fenix', 'Fénix niño', 'Termina una fiesta de 30 rondas'], ['kodama', 'Kodama', 'Compra un portal en la tienda en los 6 tableros'], ['buda', 'Buda niño de oro', 'Queda 1.º o 2.º en los 6 tableros']];
 const pjHas = (Q, k) => { const F = (Q && Q.fiesta) || {}, nb = (G.FZ_BOARDS || []).length || 6; return k === 'grulla' ? (F.r15 || 0) > 0 : k === 'fenix' ? (F.r30 || 0) > 0 : k === 'kodama' ? (F.portal || []).length >= nb : k === 'buda' ? (F.top2 || []).length >= nb : false; };
 PJ_SECRET.forEach(([k, n]) => PJ[k] = n);
@@ -70,7 +70,7 @@ const PJ_OWNER = G.PJ_OWNER = G.PJ_OWNER || {};
 PJ_OWNER.inoshishi = 'mario2'; // el jabalí guardián es de Mario hijo
 PJ_OWNER.zumian = 'ian'; // Zumian, el luchador de sumo de Ian
 PJ.samurai = 'Samurái'; PJ_OWNER.samurai = 'daniel'; // el samurái de Daniel (pidió el más detallado de todos)
-const PJ_READY = G.FZ_PJ_READY || ['kitsune', 'komaa', 'komaun', 'kappa', 'tengu', 'raijin', 'neko', 'ryu'];
+const PJ_READY = G.FZ_PJ_READY || ['kitsune', 'komaa', 'komaun', 'kappa', 'tengu', 'raijin', 'neko', 'ryu', 'geisha'];
 const pjPrac = (Q) => { try { return AR().prac(Q) || 0; } catch (e) { return (Q.stats && Q.stats.prac) || 0; } };
 const pjOpen = (Q) => PJ_READY.concat(PJ_SECRET.filter(([k]) => pjHas(Q, k)).map(x => x[0]));
 const PJ_STORY = {
@@ -88,6 +88,7 @@ const PJ_STORY = {
   kodama: ['木霊', 'Los kodama son espíritus que viven dentro de árboles muy, muy viejos. Por eso en Japón algunos árboles sagrados llevan una cuerda gruesa llamada shimenawa: ahí vive alguien especial y no se deben cortar. Cuando gritas en la montaña y oyes el eco, antes se decía que era un kodama contestándote. ¡Kodama también significa eco!'],
   zumian: ['相撲', '¡Zumian es el luchador de sumo más pequeño y más valiente de Ryōgoku, el barrio del sumo en Tokio! Cada mañana hace 100 shiko: levanta una pierna bien alto y ¡PUM!, pisa fuerte para espantar a los malos espíritus. Antes de pelear lanza un puñado de sal al ring para dejarlo limpio, y su comida favorita es el chanko-nabe, una olla gigante que comen los luchadores para ponerse fuertes. El sumo tiene más de 1,500 años y el campeón más grande se llama yokozuna. Zumian todavía es un niño, pero su panza ya rebota como un tambor taiko… ¡y su sueño es ser yokozuna!'],
   samurai: ['侍', 'Samurái viene de «saburau», que significa «servir». Eran guerreros que protegían a su señor y a su pueblo, y seguían un código llamado bushido: valentía, honestidad, respeto y cuidar a los más débiles. Su armadura no era de una sola pieza: eran cientos de plaquitas laqueadas atadas con cordones de seda de colores, y en el casco (kabuto) llevaban un adorno para que los reconocieran en batalla. Solo un samurái podía llevar dos espadas juntas, la katana larga y la wakizashi corta. Cada familia tenía su escudo, el kamon, y también aprendían caligrafía, poesía y la ceremonia del té. Hoy, cada 5 de mayo, en el Día de los Niños (Kodomo no Hi), las familias japonesas ponen en casa un casco o una armadura de samurái en miniatura y cuelgan carpas koinobori, para que los niños crezcan fuertes, sanos y valientes.'],
+  geisha: ['芸者', 'En japonés «gei» significa arte y «sha» persona: una geisha es una artista. En Kioto se les llama geiko, y las aprendices, maiko, como ella. Estudian durante años la danza tradicional, la música del shamisen y del tambor, la ceremonia del té y el arte de conversar. Las maiko llevan kimono de mangas largas, un obi enorme atado por detrás y adornos en el pelo llamados kanzashi, que cambian cada mes: flores de cerezo en primavera y hojas de arce en otoño. En el barrio de Gion, en Kioto, puedes verlas caminar con sus sandalias altas de madera, okobo, que suenan «koro koro». ¡Ella baila con su abanico, el sensu, y guarda la cultura de Japón!'],
   buda: ['誕生仏', 'Este es el Buda niño. La historia cuenta que al nacer dio siete pasos, apuntó con una mano al cielo y con la otra a la tierra, y de cada paso brotó una flor de loto. Cada 8 de abril, en el Hana-matsuri (festival de las flores), la gente le echa té dulce a su estatua con un cucharón para celebrar su cumpleaños.']
 };
 const pjStory = (k, name) => new Promise(res => { const st = PJ_STORY[k]; if (!st) return res(true);
@@ -155,11 +156,24 @@ const pjFix = (m) => { const TH = T(), rest = [];
 const RELAX = (b, gr, auto) => gr === 'head' || /^Spine/.test(b.name) || /Foot|Toe|Hand/.test(b.name) ? 1 : gr === 'torso' ? .55 : gr === 'arm' ? (auto ? .75 : .8) : /Leg$/.test(b.name) && !/UpLeg/.test(b.name) ? (auto ? .5 : .3) : .35;
 const RELAX0 = (b, gr) => /Hand|Toe/.test(b.name) ? .6 : /Foot/.test(b.name) ? .3 : gr === 'arm' ? .1 : gr === 'leg' ? .05 : 0;
 const relax = (rest) => { for (const r of rest) { const [b, q, gr, p0, s0] = r; const k = r[5] != null ? r[5] : (r[5] = rest.cc0 ? RELAX0(b, gr) : RELAX(b, gr, rest.auto)); b.quaternion.slerp(q, k); if (k === 1 || !rest.cc0 && (gr === 'head' || /^Spine/.test(b.name))) { b.position.copy(p0); b.scale.copy(s0); } else if (gr !== 'torso') b.scale.copy(s0); } };
+const FAN = G.FZ_FAN = { s: .16, p: [.06, .02, .05], r: [0, 0, -1.8] }; // tamaño, posición y giro en la mano (medidos con fotos de prueba)
+// abanico sensu de la geisha (el modelo 3D salió sin él): papel rojo con varillas doradas y flores de cerezo, en su mano derecha
+const pjFan = (m, h) => { const TH = T(); let hb = null; m.traverse(o => { if (!hb && o.isBone && /RightHand$/.test(o.name)) hb = o; }); if (!hb) return;
+  const tx = canvasTex(256, 256, (c, w) => { const cx = w / 2; c.save(); c.translate(cx, cx); const gr = c.createRadialGradient(0, 0, 20, 0, 0, 128); gr.addColorStop(0, '#7a1020'); gr.addColorStop(.35, '#c8142c'); gr.addColorStop(1, '#e8344a'); c.fillStyle = gr; c.beginPath(); c.arc(0, 0, 128, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#f3c24e'; c.lineWidth = 6; c.beginPath(); c.arc(0, 0, 121, 0, Math.PI * 2); c.stroke(); c.lineWidth = 2.2; c.strokeStyle = 'rgba(255,214,120,.75)'; for (let a = 0; a < 24; a++) { const t = a / 24 * Math.PI * 2; c.beginPath(); c.moveTo(Math.cos(t) * 20, Math.sin(t) * 20); c.lineTo(Math.cos(t) * 120, Math.sin(t) * 120); c.stroke(); }
+    c.fillStyle = 'rgba(0,0,0,.12)'; for (let a = 0; a < 24; a += 2) { const t = a / 24 * Math.PI * 2; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 118, t, t + Math.PI / 24); c.fill(); }
+    const fl = (x, y, r) => { c.fillStyle = '#ffd3dc'; for (let i = 0; i < 5; i++) { const t = i / 5 * Math.PI * 2; c.beginPath(); c.ellipse(x + Math.cos(t) * r * .55, y + Math.sin(t) * r * .55, r * .5, r * .34, t, 0, Math.PI * 2); c.fill(); } c.fillStyle = '#f3c24e'; c.beginPath(); c.arc(x, y, r * .22, 0, Math.PI * 2); c.fill(); };
+    [[-70, -60, 22], [-10, -88, 17], [55, -70, 24], [80, -20, 15], [-90, -14, 15], [20, -40, 13]].forEach(([x, y, r]) => fl(x, y, r)); c.restore(); });
+  const mat = new TH.MeshStandardMaterial({ map: tx, side: TH.DoubleSide, roughness: .7, metalness: 0 }); mat.userData.rim = 1;
+  const fan = new TH.Mesh(new TH.RingGeometry(.16, 1, 40, 1, Math.PI * .18, Math.PI * .64), mat); fan.castShadow = true;
+  const rib = new TH.Mesh(new TH.CylinderGeometry(.035, .035, .3, 8), new TH.MeshStandardMaterial({ color: 0x6b3a1a, roughness: .5 })); rib.position.y = .05; fan.add(rib);
+  const F = new TH.Group(); F.add(fan); fan.position.y = -.12; hb.add(F); m.updateMatrixWorld(true); const ws = hb.getWorldScale(new TH.Vector3()).x || 1;
+  F.scale.setScalar(FAN.s * h / ws); F.position.set(...FAN.p.map(v => v * h / ws)); F.rotation.set(...FAN.r); F.userData.fan = 1; m.userData.fan = F; };
 const pjMon = async (k, h) => {
   const TH = T(), gl = await pjParse(k); if (!gl) return null; const cc0 = G.FZ_ANIM ? await G.FZ_ANIM.apply(gl, k) : false; const g = new TH.Group(), m = gl.scene;
   m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; if (k === 'buda' && o.material) { o.material = o.material.clone(); o.material.metalness = .85; o.material.roughness = .28; o.material.color && o.material.color.multiply(new TH.Color(1, .82, .45)); o.material.emissive && o.material.emissive.setHex(0x3a2600); } } });
   const bx = new TH.Box3().setFromObject(m), sz = new TH.Vector3(), ct = new TH.Vector3(); bx.getSize(sz); bx.getCenter(ct); const s0 = h / (sz.y || 1);
-  m.scale.setScalar(s0); m.position.set(-ct.x * s0, -bx.min.y * s0, -ct.z * s0); const pv = new TH.Group(); pv.rotation.y = k === 'zumian' || k === 'monje' ? 0 : -Math.PI / 2; pv.add(m); g.add(pv);
+  m.scale.setScalar(s0); m.position.set(-ct.x * s0, -bx.min.y * s0, -ct.z * s0); const pv = new TH.Group(); pv.rotation.y = k === 'zumian' || k === 'monje' || k === 'geisha' ? 0 : -Math.PI / 2; pv.add(m); g.add(pv); if (k === 'geisha') try { pjFan(m, h); } catch (e) { }
   g.userData.h = h; g.userData.w = h * .8; g.userData.pj = k;
   PJW = cc0; const rest = k === 'monje' ? [] : pjFix(m); PJW = false; if (cc0) rest.cc0 = true; // animaciones CC0 retargeteadas: se respetan casi completas // el monje usa los pesos de Meshy tal cual (humano sin cola: la reverencia necesita la espalda)
   const mixer = new TH.AnimationMixer(m), acts = {}; gl.animations.forEach(c => { const a = mixer.clipAction(c); acts[c.name] = a; });
@@ -196,7 +210,7 @@ const pjMon = async (k, h) => {
   // para el control de cada quien: qué animación lleva y a qué ritmo; y forzar una animación (en el control se repite la de la pantalla grande)
   g.userData.anim = () => { const n = Object.keys(acts).find(x => acts[x] === cur) || 'idle'; return [n, cur ? +cur.timeScale.toFixed(2) : 1]; };
   g.userData.force = (n, ts = 1) => { if (!acts[n]) return; go(n, .2, n === 'jump' || n === 'cheer' ? .2 : 0); if (cur) cur.timeScale = ts; until = performance.now() + 864e5; };
-  g.userData.act = (n, secs) => { if (FACE && n === 'jump') sfx.whoosh(); if (n === 'bow' && k !== 'samurai' && k !== 'monje' || n === 'skip') n = 'cheer'; if (n === 'cheer' && acts.banzai) { const C = G.FZ_ANIM.CHEERS.filter(x => acts[x] && !(x === 'cheer' && k === 'inoshishi')); n = C[Math.floor(Math.random() * C.length)]; } /* festejos variados (CC0 + hechos aquí) */ else if (n === 'cheer' && k === 'inoshishi') n = 'jump'; /* su brazo derecho estira la ropa al festejar */ if (!acts[n]) return; go(n, .25, n === 'jump' || n === 'cheer' ? .2 : 0); until = performance.now() + 1000 * (secs || ONCE[n] || 2); };
+  g.userData.act = (n, secs) => { if (FACE && n === 'jump') sfx.whoosh(); if (n === 'bow' && k !== 'samurai' && k !== 'monje' && k !== 'geisha' || n === 'skip') n = 'cheer'; if (n === 'cheer' && acts.banzai) { const C = G.FZ_ANIM.CHEERS.filter(x => acts[x] && !(x === 'cheer' && k === 'inoshishi')); n = C[Math.floor(Math.random() * C.length)]; } /* festejos variados (CC0 + hechos aquí) */ else if (n === 'cheer' && k === 'inoshishi') n = 'jump'; /* su brazo derecho estira la ropa al festejar */ if (!acts[n]) return; go(n, .25, n === 'jump' || n === 'cheer' ? .2 : 0); until = performance.now() + 1000 * (secs || ONCE[n] || 2); };
   m.traverse(o => { if (o.isSkinnedMesh || o.isMesh) o.onBeforeRender = () => { if (!A.seen) { MIX.add(A); if (MIX.size === 1 || !mixT) requestAnimationFrame(mixLoop); } A.seen = performance.now(); }; });
   go('idle', 0, Math.random() * 3); mixer.update(0); return g;
 };
@@ -1285,7 +1299,7 @@ const open = async (players, rounds, bi = 0, test = null, res = null) => { fullO
 
 // ---------- menú: elegir jugadores y criaturas ----------
 // Menú de inicio tipo videojuego: 1) selección de personaje en 3D, 2) selección de mapa
-const SIG = { kitsune: ['cheer', '🔥'], komaa: ['wave', '🛡️'], komaun: ['cheer', '🛡️'], kappa: ['wave', '💧'], tengu: ['jump', '🪶'], raijin: ['cheer', '⚡'], neko: ['wave', '🐾'], ryu: ['jump', '🌊'], grulla: ['wave', '🌸'], fenix: ['jump', '🔥'], kodama: ['wave', '🍃'], buda: ['cheer', '✨'], inoshishi: ['jump', '🐗'], samurai: ['bow', '⚔️'] };
+const SIG = { kitsune: ['cheer', '🔥'], komaa: ['wave', '🛡️'], komaun: ['cheer', '🛡️'], kappa: ['wave', '💧'], tengu: ['jump', '🪶'], raijin: ['cheer', '⚡'], neko: ['wave', '🐾'], ryu: ['jump', '🌊'], grulla: ['wave', '🌸'], fenix: ['jump', '🔥'], kodama: ['wave', '🍃'], buda: ['cheer', '✨'], inoshishi: ['jump', '🐗'], samurai: ['bow', '⚔️'], geisha: ['bow', '🌸'] };
 const csStage = (host) => {
   const TH = T(); if (!TH) return null; const r = new TH.WebGLRenderer({ antialias: true, alpha: true }); r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
   if (TH.ACESFilmicToneMapping) { r.toneMapping = TH.ACESFilmicToneMapping; r.toneMappingExposure = 1.1; } r.domElement.className = 'fz-cs-cv'; host.appendChild(r.domElement);

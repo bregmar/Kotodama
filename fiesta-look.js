@@ -38,7 +38,7 @@ const post = (r) => { const TH = T(); if (!TH.WebGLRenderTarget || !TH.ShaderMat
 // ---------- personajes: luz de contorno (rim) cálida, como figuras de juguete ----------
 // Aspecto de peluche (pedido de Mario 2026-12-17): mate, sin brillo, felpa suave con borde aterciopelado;
 // los pájaros con plumitas en escamas y los animales con pelito. Va siempre (no depende del botón ✨).
-L.PLUSH = { feather: ['tengu', 'grulla', 'fenix'], fur: ['kitsune', 'neko', 'inoshishi', 'komaa', 'komaun', 'tanuki'], none: ['buda'] };
+L.PLUSH = { feather: ['tengu', 'grulla', 'fenix'], fur: ['kitsune', 'neko', 'inoshishi', 'komaa', 'komaun', 'tanuki'], none: ['buda'], silk: ['geisha'] }; // silk: kimono de seda = felpa fina normal (tipo 1), sin pelo ni plumas
 const PLUSH_V = 'varying vec3 vPO;\n', PLUSH_F = `varying vec3 vPO; uniform float uPS; uniform float uPK;
 float h3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
