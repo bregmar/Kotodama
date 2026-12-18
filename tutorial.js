@@ -134,10 +134,15 @@ const ruleTick = () => {
   const el = ruleTarget(R); if (!el) return;
   const st = R.pt ? null : { el, g: R.g }; const h = R.pt ? Hand([{ pt: () => { const p = R.pt(); return p && [p[0][0], p[0][1], p[1]]; }, g: R.g }], { big: 1 }) : Hand([st], { big: 1 });
   cur = { R, h, el, st, pid: pidOf(R), t: now, n: 0 };
+  // la manita sale como mucho 2 veces por paso y jugador (Mario 2026-12-19: «la manito no tiene que salir todo el tiempo»)
+  { const d = db(), q = (d[cur.pid] = d[cur.pid] || {}), k = R.id + '#n'; q[k] = (q[k] || 0) + 1; if (q[k] >= 2) q[R.id] = 1; try { localStorage[LS] = JSON.stringify(d); } catch (e) { } }
   if (R.tanu && !tanuDone.has(R.id)) { tanuDone.add(R.id); const r = rectOf(el); tanuki(R.g === 'tap2' ? 'tap' : R.g, r && r.left + r.width / 2 < innerWidth / 2 ? 'r' : 'l'); } };
 // toque del jugador: si tocó lo que señalaba la manita, ya aprendió ese paso
-document.addEventListener('pointerdown', (e) => { cand = null; if (!cur) return; const R = cur.R, hit = R.pt ? e.target.closest(R.on) : e.target.closest(R.sel); if (!hit) return;
-  if (R.g === 'tap2' && ++cur.n < 2) return; mark([cur.pid], R.id); cur.h.stop(); cur = null; }, true);
+const learned = (e) => { cand = null; if (!cur) return; const R = cur.R, hit = R.pt ? e.target.closest(R.on) : e.target.closest(R.sel); if (!hit) return;
+  if (R.g === 'tap2' && ++cur.n < 2) return; mark([cur.pid], R.id); cur.h.stop(); cur = null; };
+document.addEventListener('pointerdown', learned, true);
+// con control de consola el botón se aprieta con click() (sin pointerdown): también cuenta como aprendido
+document.addEventListener('click', (e) => { if (!e.isTrusted || e.detail === 0) learned(e); }, true);
 
 // ---------- reloj: un solo ciclo ligero ----------
 let tq = 0; const tick = () => { tq = 0; try { mgTick(); } catch (e) { console.warn('tuto mg', e); } try { ruleTick(); } catch (e) { console.warn('tuto', e); } try { $$('.fz-mi .fz-ctl').forEach(c => introDemo(c.closest('.fz-mi'))); } catch (e) { console.warn('tuto intro', e); } };

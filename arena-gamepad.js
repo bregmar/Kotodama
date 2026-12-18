@@ -34,7 +34,13 @@
   const shoulder = (j) => { const [n, p, x] = SH[j]; return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 132 50">${DEF}${pill(2, 46, n, 1)}${pill(52, 38, p)}${pill(93, 37, x)}</svg>`; };
   const url = (svg) => `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg).replace(/'/g, '%27')}")`;
   const C = {}; const img = (k, f) => C[k] || (C[k] = url(f()));
-  const glyph = (j) => { const S = G.FZ_GPSVG; if (!S) return ''; return j <= 3 ? img('t' + j, () => S.trio(j, false)) : img('s' + j, () => shoulder(j)); };
+  // solo el botón del control conectado (antes salían Switch + PS5 + Xbox juntos y confundía: B de Switch = A de Xbox)
+  const fam = () => { const S = G.FZ_GPSVG, p = pads()[0]; return S && S.famOf && p ? S.famOf(p) : ''; };
+  const shoulder1 = (j, f) => { const [n, p, x] = SH[j], t = f === 'ns' ? n : f === 'ps' ? p : x; return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 50">${DEF}${pill(3, 50, t, f === 'ns')}</svg>`; };
+  const glyph = (j) => { const S = G.FZ_GPSVG; if (!S) return ''; const f = fam();
+    if (f && S.one) return j <= 3 ? img('o' + f + j, () => S.one(j, f)) : img('h' + f + j, () => shoulder1(j, f));
+    return j <= 3 ? img('t' + j, () => S.trio(j, false)) : img('s' + j, () => shoulder(j)); };
+  const one = () => !!(fam() && G.FZ_GPSVG && G.FZ_GPSVG.one);
   const dglyph = (d) => { const S = G.FZ_GPSVG; return S ? img('d' + d, () => S.dpadSvg(d)) : ''; };
 
   // sello dentro del botón (los botones de poder tienen overflow oculto)
@@ -61,10 +67,10 @@
   let lastT = 0, lastOn = false;
   const paint = (sc) => { const keep = new Set();
     if (sc && sc.kind === 'battle') {
-      sc.moves.forEach((b, q) => { const j = MOVE_BTN[q]; if (j == null) return; keep.add(tag(b, 'm' + j, glyph(j), j <= 3 ? 'agp-mv' : 'agp-mv agp-sh')); });
+      sc.moves.forEach((b, q) => { const j = MOVE_BTN[q]; if (j == null) return; const o = one(); keep.add(tag(b, 'm' + j + (o ? fam() : ''), glyph(j), (j <= 3 ? 'agp-mv' : 'agp-mv agp-sh') + (o ? ' agp-one' : ''))); });
       sc.sws.forEach((b, q) => { const d = DIRS[q]; if (d) keep.add(tag(b, 'w' + d, dglyph(d), 'agp-sw')); });
-      if (sc.fin) keep.add(tag(sc.fin, 'f', glyph(6), 'agp-fin'));
-    } else if (sc && sc.kind === 'quiz') sc.opts.slice(0, 3).forEach((b, q) => keep.add(tag(b, 'q' + q, glyph(q), 'agp-q')));
+      if (sc.fin) keep.add(tag(sc.fin, 'f' + fam(), glyph(6), 'agp-fin' + (one() ? ' agp-one' : '')));
+    } else if (sc && sc.kind === 'quiz') sc.opts.slice(0, 3).forEach((b, q) => keep.add(tag(b, 'q' + q + fam(), glyph(q), 'agp-q' + (one() ? ' agp-one' : ''))));
     untag(keep); };
 
   // ---------- un control ----------

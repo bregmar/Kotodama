@@ -50,7 +50,11 @@ ${arm('U', 23.5, 8.5, 13, 12)}${arm('D', 23.5, 39.5, 13, 12)}${arm('L', 8.5, 23.
 ${[['U', 30, 12, 0], ['D', 30, 48, 180], ['L', 12, 30, 270], ['R', 48, 30, 90]].map(([d, x, y, r]) => `<path d="M${x} ${y - 3}l3.5 5h-7z" transform="rotate(${r} ${x} ${y})" fill="${on && on.includes(d) ? '#3a2410' : '#c9ced8'}"/>`).join('')}</svg>`; };
   const C = {}; const img = (k, f) => C[k] || (C[k] = url(f()));
   const span = (cls, bg) => `<span class="${cls}" style='background-image:${bg}'></span>`;
-  G.FZ_GPSVG = { trio, stickSvg, dpadSvg };
+  // un solo botón del control que está conectado (Mario 2026-12-19: «que sea claro cuál es, para Nintendo, etc.»)
+  const one = (j, fam) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 50">${DEF}${fam === 'ns' ? bigB(j, 25, 23, 21) : darkB(25, 23, 21, fam === 'ps' ? psShape(j, 25, 23, 21) : xbLetter(j, 25, 23, 21))}</svg>`;
+  // familia del control por su nombre: ns (Switch), ps (PlayStation), xb (Xbox y los demás)
+  const famOf = (gp) => { const id = String((gp && gp.id) || ''); return /057e|nintendo|pro controller|joy-?con|switch/i.test(id) ? 'ns' : /054c|dualsense|dualshock|playstation|ps[345]/i.test(id) ? 'ps' : 'xb'; };
+  G.FZ_GPSVG = { trio, stickSvg, dpadSvg, one, famOf };
   G.FZ_GPON = () => pads().length > 0;
   // el trío como sprite 3D (p. ej. debajo de los números de los sombreros de Tanuki)
   G.FZ_GPSPRITE = (j, w = 1) => { const TH = window.THREE, c = document.createElement('canvas'); c.width = 528; c.height = 200; const tex = new TH.CanvasTexture(c);

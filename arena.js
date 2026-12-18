@@ -214,7 +214,7 @@ K.renderArena = (P, ui) => {
     const open = ri <= z; const done = TRAINERS[ri].map((_, ti) => !!a.beaten[ri + '-' + ti]);
     return `<div class="ar-reg ${open ? '' : 'lock'}" style="background-image:linear-gradient(90deg,#000a,#0003 60%,#0000),url(${A.bgUrl(ri)})">
       <div class="ar-regh"><b>${a.badges[ri] ? '🏅 ' : ''}${esc(r)}</b><small>${open ? `Nivel ${4 + ri * 8}–${12 + ri * 8}` : '🔒 Completa la zona ' + (ri + 1) + ' del Camino'}</small></div>
-      ${open ? `<div class="ar-trs">${TRAINERS[ri].map(([n, e], ti) => { const can = ti === 0 || done[ti - 1]; return `<button class="ar-tr ${done[ti] ? 'won' : ''} ${ti === 4 ? 'boss' : ''}" ${can ? `data-fight="${ri}-${ti}"` : 'disabled'}><span>${ic(can ? (KICO.nameOf(e) || 'brillo') : 'candado')}</span><small>${esc(n.split(' ')[0])}${ti === 4 ? ic('corona', 'ar-boss') : ''}</small>${done[ti] ? '<i>✓</i>' : ''}</button>`; }).join('')}</div>` : ''}
+      ${open ? `<div class="ar-trs">${TRAINERS[ri].map(([n, e], ti) => { const can = ti === 0 || done[ti - 1]; const sn = (a.stars || {})[ri + '-' + ti] || 0; return `<button class="ar-tr ${done[ti] ? 'won' : ''} ${done[ti] && sn && A.tiempo ? 'st' : ''} ${ti === 4 ? 'boss' : ''}" ${can ? `data-fight="${ri}-${ti}"` : 'disabled'}>${done[ti] && sn && A.tiempo ? A.tiempo.trStars(sn) : ''}<span>${ic(can ? (KICO.nameOf(e) || 'brillo') : 'candado')}</span><small>${esc(n.split(' ')[0])}${ti === 4 ? ic('corona', 'ar-boss') : ''}</small>${done[ti] ? '<i>✓</i>' : ''}</button>`; }).join('')}</div>` : ''}
     </div>`;
   }).join('');
   const others = K.order().filter(id => id !== P.id && K.state.profiles[id] && K.state.profiles[id].arena && (K.state.profiles[id].arena.team || []).length);
@@ -630,7 +630,7 @@ const startBattle = async (P, setup) => {
   const op = { name: setup.foeName, mons: setup.team.map((c, k) => mk(c, setup.uids ? setup.uids[k] : 'f' + k)), act: 0, ki: 3, ai: setup.ai };
   [me, op].forEach(S => { S.syn = A.synOf(S.mons.map(m => m.c)); if (S.mons.some(m => A.bk(m.c) === 'ki')) S.ki = 4; if (S.mons.some(m => m.tr === 'sabio')) S.ki += 1; });
   if (setup.kind === 'villain') { const v = op.mons[0]; v.max = setup.max; v.hp = setup.hp0; v.vunit = setup.unit; }
-  B = { P, setup, sides: [me, op], turn: 1, over: false };
+  B = { P, setup, sides: [me, op], turn: 1, over: false }; if (A.tiempo) A.tiempo.reset();
   if (setup.live) { const h = K.live.rng(setup.seed + 1), g = K.live.rng(setup.seed + 2); me.rng = setup.live.host ? h : g; op.rng = setup.live.host ? g : h; B.shared = K.live.rng(setup.seed + 3); me.ai = op.ai = 0;
     B.wxr = B.shared();
     setup.live.onGone = () => { if (B && !B.over && setup.live === (B.setup || {}).live) { msg(`📡 ${esc(setup.foeName)} se desconectó`); } }; }
@@ -688,6 +688,7 @@ const controls = (si = 0) => new Promise(res => {
   const S = B.sides[si], O = B.sides[1 - si], me = act(S), op = act(O), fin = canFinish(si);
   if (fin && !S.finCalled) { S.finCalled = true; call('ready'); }
   c.innerHTML = `${fin ? (B.setup.kind === 'villain' ? '<button class="ar-fin" data-fin>⚡ GOLPE KOTODAMA<small>Una vez por ataque: responde bien y le quitas mucha vida</small></button>' : '<button class="ar-fin" data-fin>⚡ GOLPE FINAL KOTODAMA<small>Responde bien en inglés para rematar</small></button>') : ''}<div class="ar-moves">${me.moves.map(id => { const m = A.MOVES[id], ok = m.ki <= S.ki; const e = m.pow ? (m.t === 'neutro' ? 1 : m.sure ? Math.max(1, A.mult(m.t, op.t)) : A.mult(m.t, op.t)) : 0; const r = (me.c.ranks || {})[id] || 0;
+    if (A.moveBtn) return A.moveBtn(m, id, { ok, e, r });
     return `<button class="ar-mb ${ok ? '' : 'no'} ${m.ki >= 7 ? 'ult' : ''}" data-mv="${id}" style="--c:${m.t === 'neutro' ? '#d9a400' : TY[m.t].c}" ${ok ? '' : 'disabled'}><b>${esc(m.n)}${r ? ' ' + A.RANKS[r] : ''}</b><small>💎${m.ki} · ${m.pow ? 'Poder ' + Math.round(m.pow * A.rankPow(r)) : m.heal ? 'Cura' : 'Mejora'}</small>${e === 2 ? '<em class="good">¡Súper eficaz!</em>' : e === .5 ? '<em class="bad">Poco eficaz</em>' : ''}</button>`; }).join('')}</div>
     <div class="ar-sw">${B.setup.hot ? `<small class="ar-who">${esc(S.name)} · ${esc(me.name)}</small>` : ''}${S.mons.map((m, k) => k === S.act ? '' : `<button data-sw="${k}" ${m.hp > 0 ? '' : 'disabled'} title="Cambiar"><img src="${A.img(m.c)}" alt=""><i style="width:${m.hp / m.max * 100}%"></i></button>`).join('')}${S.mons.length > 1 ? '<small>Cambiar</small>' : ''}</div>`;
   $$('[data-mv]', c).forEach(b => b.onclick = () => { if (busy) return; sfx.tap(); c.classList.add('wait'); res({ kind: 'move', id: b.dataset.mv }); });
@@ -748,12 +749,24 @@ const doMove = async (si, id) => {
   msg(`${esc(me.name)} usa <b>${esc(mv.n)}</b>`);
   if (mv.pow > 0) {
     const dodge = !mv.sure && RR(S) < .08 * trK(O, op, 'esquivo');
-    const hit = !dodge && (mv.sure || RR(S) * 100 < mv.acc + (WX().acc || 0) - 10 * (me.buf.acc || 0));
+    let hit = !dodge && (mv.sure || RR(S) * 100 < mv.acc + (WX().acc || 0) - 10 * (me.buf.acc || 0));
     if (tier >= 3) await cutIn(me, mv, si); else faceIn(si, me, 'atk', 1300);
+    // arena-tiempo.js: golpe a tiempo (tu ataque) y «¡Cúbrete!» (ataque de la compu); nunca en peleas en vivo
+    let tq = null, gq = null, foeP = false; const TM = A.tiempo;
+    if (TM && TM.on() && !B.setup.live && SC && SC.monTop) {
+      if (si === 0 || B.setup.hot) { tq = await TM.ring({ kind: 'atk', at: () => SC.monTop(si) }); if (!B || B.over) return; }
+      else { gq = await TM.ring({ kind: 'grd', at: () => SC.monTop(0) }); if (!B || B.over) return; foeP = RR(S) < [.15, .25, .35][S.ai | 0]; }
+      const tm = B.tm = B.tm || { p: 0, g: 0, n: 0 }; if (si === 0) { tm.n++; if (tq === 'p') tm.p++; else if (tq === 'g') tm.g++; } else { tm.n++; if (gq === 'p') tm.p++; else if (gq === 'g') tm.g++; }
+      if (tq === 'p' && !dodge) hit = true;
+    }
     await SC.attack(si, mv.t, tier, () => banner(mv, si, tier), mv.id);
     if (!hit) { S.combo = 0; call('miss'); if (dodge) setTimeout(() => msg(`🌀 ¡${esc(op.name)} se escurrió!`), 300); floatTxt(1 - si, '¡Falló!', 'miss'); await SC.miss(1 - si); msg(`¡${esc(op.name)} lo esquivó!`); await sleep(500); await SC.camHome(); return; }
     const r = calc(S, O, mv); me.first = false;
     if (mv.hits) { const nh = mv.hits[0] + Math.floor(RR(S) * (mv.hits[1] - mv.hits[0] + 1)); r.n = Math.round(r.n * nh); r.hits = nh; }
+    { const k = (tq === 'p' ? 1.25 : tq === 'g' ? 1.1 : 1) * (gq === 'p' ? .55 : gq === 'g' ? .8 : 1) * (foeP ? 1.2 : 1); if (k !== 1) r.n = Math.max(1, Math.round(r.n * k)); }
+    if (tq === 'p') { S.ki = Math.min(10, S.ki + 1); setTimeout(() => floatTxt(si, '+1 Ki', 'heal'), 500); }
+    if (foeP) setTimeout(() => floatTxt(si, '¡Golpe perfecto!', 'crit'), 150);
+    if (gq === 'p' || gq === 'g') setTimeout(() => floatTxt(1 - si, gq === 'p' ? '¡Bloqueo perfecto!' : '¡Cubierto!', 'heal'), 700);
     if (op.hp - r.n <= 0 && op.tr === 'tenaz' && !op.tenazUsed && op.hp > 1) { op.tenazUsed = true; r.n = op.hp - 1; setTimeout(() => { floatTxt(1 - si, '🛡️ ¡Aguantó!', 'crit'); msg(`🛡️ ¡${esc(op.name)} aguantó con su rasgo Tenaz!`); }, 500); }
     op.hp = Math.max(0, op.hp - r.n);
     floatTxt(1 - si, '-' + r.n + (r.hits ? ' <small>×' + r.hits + '</small>' : ''), r.type === 2 ? 'super' : r.type < 1 ? 'weak' : ''); hud();
@@ -765,7 +778,8 @@ const doMove = async (si, id) => {
     S.combo = (S.combo || 0) + 1; O.combo = 0;
     if (r.n >= (op.vunit || op.max) * .4) call('max'); else if (r.crit) call('crit'); else if (r.type === 2) call('super'); else if (S.combo === 3) call('combo');
     faceIn(1 - si, op, op.hp > 0 && op.hp / op.max < .3 ? 'tired' : 'hurt', 1500);
-    await SC.hitMon(1 - si, r.crit);
+    if (tq === 'p' && SC) SC.shake = Math.max(SC.shake || 0, .8);
+    await SC.hitMon(1 - si, r.crit || tq === 'p');
     if (r.type === 2) msg(`¡Es <b>súper eficaz</b>! ${TY[mv.t].e} gana a ${TY[op.t].e}`); else if (r.type < 1) msg(`No es muy eficaz…`);
     if (mv.drain) { const h = Math.round(r.n * mv.drain); me.hp = Math.min(me.max, me.hp + h); floatTxt(si, '+' + h, 'heal'); }
     if (op.hp > 0) {
@@ -864,6 +878,8 @@ const endBattle = async (win, fled, why) => {
     vInfo = { pts, tot, HP, dead: tot >= HP, kill: v.hp <= 0, ess: pts ? K.essGain(P, Math.round(pts / 12)) : 0 }; win = vInfo.dead; }
   const key = setup.kind === 'trainer' ? setup.r + '-' + setup.t : null;
   const first = win && key && !a.beaten[key]; if (first) xp = Math.round(xp * 1.25);
+  // arena-tiempo.js: 1 a 3 estrellas por batalla y +10 % de XP por cada estrella extra
+  let stInfo = null; if (A.tiempo && !fled && !setup.live && !setup.hot && !vInfo && setup.kind !== 'horde' && B.tm) { const got = A.tiempo.starsOf(win, B), n = got.filter(Boolean).length; a.stars = a.stars || {}; const old = key ? a.stars[key] || 0 : 0; if (key && n > old) a.stars[key] = n; stInfo = { got, n, isNew: !!key && n > old && old > 0 }; if (n > 1) xp = Math.round(xp * (1 + .1 * (n - 1))); }
   const res = B.sides[0].mons.filter(m => m.seen).map(m => { const c = a.coll[m.uid]; if (!c) return null; const lv0 = c.lv; const g = gainXP(c, xp); return { c, lv0, ...g }; }).filter(Boolean);
   if (setup.hot) { const OP = K.state.profiles[setup.oid], oa = OP && A.st(OP); if (oa) { const oxp = Math.round(B.sides[0].mons.reduce((s, m) => s + 10 + m.c.lv * 4, 0) * .6 * (win ? .25 : 1)); B.sides[1].mons.filter(m => m.seen).forEach(m => { const c = oa.coll[m.uid]; if (c) gainXP(c, oxp); }); if (!win) oa.wins++; K.save(OP.id); } }
   let towerPrize = 0; if (setup.kind === 'tower' && win) { const tw = a.tower = a.tower || { floor: 1, best: 0 }; tw.best = Math.max(tw.best, tw.floor); tw.floor++; towerPrize = K.essGain(P, 20 + setup.floor * 10 + (setup.boss ? 50 : 0)); }
@@ -871,6 +887,7 @@ const endBattle = async (win, fled, why) => {
   K.save(P.id); K.inLesson = false;
   if (!fled) { const winner = B.sides[win ? 0 : 1]; if (SC && SC.cheer) SC.cheer(win ? 0 : 1); { const ws = B.sides[win ? 0 : 1], wm = ws && ws.mons[ws.act]; if (wm && wm.hp > 0) faceIn(win ? 0 : 1, wm, 'joy', 2600); } call(setup.hot ? 'win' : win ? (B.sides[0].mons.every(m => m.hp > 0) ? 'perfect' : 'win') : 'lose'); await sleep(1500); if (win || setup.hot || (vInfo && vInfo.pts)) sfx.fanfare(); else sfx.wrong(); B.finWin = winner.finished; }
   const o = overlay(`<div class="ar-res ${win || setup.kind === 'horde' || vInfo ? 'win' : 'lose'} ${vInfo ? 'vil' : ''}"><h1>${vInfo ? (vInfo.dead ? '¡VILLANO DERROTADO!' : vInfo.pts ? '¡Buen golpe!' : 'El villano resistió') : setup.kind === 'horde' ? '¡Fin de la horda!' : setup.hot && !fled ? (win ? '¡Gana ' + esc(P.name) + '!' : '¡Gana ' + esc(setup.foeName) + '!') : win ? '¡Victoria!' : fled ? 'Te retiraste' : 'Derrota'}</h1>
+    ${stInfo ? A.tiempo.starsHTML(stInfo.got, 0, stInfo.isNew) : ''}
     ${hordeInfo ? `<p class="ar-finok">🌊 Superaste <b>${hordeInfo.waves}</b> ${hordeInfo.waves === 1 ? 'oleada' : 'oleadas'} · ${hordeInfo.ko} enemigos vencidos${hordeInfo.rec && hordeInfo.waves ? ' · <b>¡Nuevo récord!</b>' : ''}${hordeInfo.ess ? ` · +${hordeInfo.ess} ✨` : ''}</p><p class="small">Sube de nivel a tus criaturas para llegar más lejos. Compara tu récord en Ranking.</p>` : ''}
     ${vInfo ? `<p class="ar-finok">👹 Le quitaste <b>${vInfo.pts}</b> de vida${vInfo.ess ? ` · +${vInfo.ess} ✨` : ''}</p><div class="ar-vhp big"><i style="width:${Math.max(0, vInfo.HP - vInfo.tot) / vInfo.HP * 100}%"></i><span>${vInfo.dead ? '¡DERROTADO!' : `❤️ ${Math.max(0, vInfo.HP - vInfo.tot).toLocaleString('es')} / ${vInfo.HP.toLocaleString('es')}`}</span></div><p class="small">${vInfo.dead ? (vInfo.kill ? '¡Tú le diste el golpe final! ' : '') + '🥇 Cada quien que le pegó esta semana gana un goshuin dorado.' : 'Entre toda la familia lo vencerán. ¡Avísales que le peguen!'}</p>` : ''}
     ${towerPrize ? `<p class="ar-finok">🗼 ¡Piso ${setup.floor} superado! +${towerPrize} ✨ Esencia</p>` : ''}
@@ -880,6 +897,7 @@ const endBattle = async (win, fled, why) => {
     ${!win && !fled && setup.kind !== 'horde' && !vInfo ? '<p>¡No te rindas! Entrena, evoluciona y prueba con tipos que ganen a los de tu rival.</p>' : ''}
     <div class="ar-xp">${res.map(r => `<div>${imgTag(r.c)}<b>${esc(nameOf(r.c))}</b><small>${xp ? '+' + xp + ' XP' : 'Sin XP'}${r.up ? ` · <span class="up">¡Nivel ${r.c.lv}!</span>` : ''}${r.capped && r.c.f < 5 ? '<br><span class="cap">Nivel máximo: ¡evoluciona con goshuin!</span>' : ''}</small></div>`).join('')}</div>
     <button class="btn" id="ok">Continuar</button></div>`, 'dark');
+  if (stInfo && stInfo.n) A.tiempo.sfxStars(stInfo.n);
   if (res.some(r => r.up)) setTimeout(() => sfx.levelup(), 700);
   $('#ok', o).onclick = () => { o.remove(); closeBattle(); back(P); };
 };
