@@ -113,7 +113,19 @@ const nodeColor = (P, n) => {
   if (n.kind === 'exam') return '#e8453c'; if (n.kind === 'review') return M.ryu.color; if (n.kind === 'inf') return '#8e7cff';
   return M[L(P).units[n.unit].m].color;
 };
-const DECO = ['🌸🏮🎐🐼', '🌵🦙🌽🦅', '⛵🥐🏰🌻', '🐪🦒🌴🐘', '🐨🦘🐠🌺', '🐘🪷🍵🦚', '❄️🐋🦌✨'];
+// adornos del Camino dibujados (antes eran emojis): flor, farolito, hoja, nube, ola, copo y destello
+const DS = (b) => `<svg viewBox="0 0 40 40" width="1em" height="1em">${b}</svg>`;
+const DART = {
+  sakura: DS('<g transform="translate(20 20)">' + [0, 72, 144, 216, 288].map(a => `<ellipse rx="6.5" ry="9" cy="-9" fill="#ffc2d6" stroke="#e97fa4" stroke-width="1.4" transform="rotate(${a})"/>`).join('') + '<circle r="4" fill="#ffe08a" stroke="#e9a515"/></g>'),
+  lantern: DS('<path d="M20 3v4" stroke="#5a3a2a" stroke-width="2"/><rect x="14" y="6" width="12" height="3" rx="1" fill="#3b2a22"/><ellipse cx="20" cy="21" rx="11" ry="12" fill="#e8453c" stroke="#8f1f1a" stroke-width="1.6"/><path d="M10 17h20M9.5 21h21M10 25h20" stroke="#b8302a" stroke-width="1.2"/><ellipse cx="16" cy="16" rx="3" ry="5" fill="#fff" opacity=".35"/><rect x="14" y="32" width="12" height="3" rx="1" fill="#3b2a22"/><path d="M20 35v4" stroke="#ffc83d" stroke-width="2"/>'),
+  leaf: DS('<path d="M20 4l3 7 6-3-1 7 7 1-5 5 4 5-7-1 0 7-7-5-7 5 0-7-7 1 4-5-5-5 7-1-1-7 6 3z" fill="#ff9b3d" stroke="#c4561a" stroke-width="1.4" stroke-linejoin="round"/><path d="M20 12v24" stroke="#c4561a" stroke-width="1.4"/>'),
+  cloud: DS('<path d="M8 28h24a6 6 0 0 0 0-12 8 8 0 0 0-15-3 6 6 0 0 0-9 4 5.5 5.5 0 0 0 0 11z" fill="#fff" stroke="#c9d8ee" stroke-width="1.4"/><path d="M9 26h22" stroke="#e3ecf8" stroke-width="2"/>'),
+  wave: DS('<path d="M3 26c5-12 15-14 20-6-6-1-8 5-3 7 6 2 12-2 17-1v8H3z" fill="#3d8bff" stroke="#1f5bb8" stroke-width="1.4"/><path d="M7 24c3-6 9-8 13-5" stroke="#fff" stroke-width="1.6" fill="none"/>'),
+  snow: DS('<g stroke="#9fd3ff" stroke-width="2.4" stroke-linecap="round">' + [0, 60, 120].map(a => `<path d="M20 5v30M15 9l5 4 5-4M15 31l5-4 5 4" transform="rotate(${a} 20 20)"/>`).join('') + '</g>'),
+  spark: DS('<path d="M20 3l4 13 13 4-13 4-4 13-4-13-13-4 13-4z" fill="#ffe36b" stroke="#e9a515" stroke-width="1.2" stroke-linejoin="round"/>'),
+  fan: DS('<path d="M20 34L5 16a21 21 0 0 1 30 0z" fill="#ff6f91" stroke="#a8304f" stroke-width="1.4" stroke-linejoin="round"/><path d="M20 34L12 11M20 34V9M20 34l8-23" stroke="#a8304f" stroke-width="1"/><circle cx="20" cy="34" r="2" fill="#3b2a22"/>')
+};
+const DECO = [['sakura', 'lantern', 'fan', 'cloud'], ['leaf', 'cloud', 'spark', 'sakura'], ['cloud', 'leaf', 'spark', 'lantern'], ['spark', 'cloud', 'leaf', 'fan'], ['wave', 'sakura', 'cloud', 'spark'], ['lantern', 'sakura', 'spark', 'fan'], ['snow', 'spark', 'cloud', 'wave']].map(a => a.map(k => DART[k]));
 const renderPath = (P) => {
   const c = L(P), path = K.path(P.lang); const total = path.length + Math.max(6, P.node - path.length + 6);
   const zones = []; let z = null, lastU = -1, prevOff = null, stopN = 0;
@@ -122,19 +134,19 @@ const renderPath = (P) => {
     const n = K.node(P.lang, i);
     if (n.kind !== 'inf' && (!z || z.b !== n.b)) {
       const band = c.bands[n.b], w = worldOf(n.b);
-      open(n.b, `<div class="band" style="background:linear-gradient(120deg,${w.hills[2]},${w.hills[1]})"><b>${esc(band.label)}</b><div style="flex:1"><h3>${esc(band.title)}</h3><small>🌍 ${esc(w.region)} · rango ${esc(window.RANKS[n.b % window.RANKS.length].t)}</small></div><button class="pill" data-story="${n.b}">Historia</button></div>`);
+      open(n.b, `<div class="band" style="background:linear-gradient(120deg,${w.hills[2]},${w.hills[1]})"><b>${esc(band.label)}</b><div style="flex:1"><h3>${esc(band.title)}</h3><small>${esc(w.region)} · rango ${esc(window.RANKS[n.b % window.RANKS.length].t)}</small></div><button class="pill" data-story="${n.b}">Historia</button></div>`);
     }
     if (n.kind === 'inf' && (!z || z.b !== 'inf')) open('inf', `<div class="band" style="background:linear-gradient(90deg,#8e7cff,#ff5fa2)"><b>∞</b><div><h3>Maestría infinita</h3><small>Lecciones nuevas sin fin y repaso de lo que más te cuesta</small></div></div>`);
     if (n.kind === 'lesson' && n.unit !== lastU) {
       lastU = n.unit; const u = c.units[n.unit];
       const us = unitStars(P, n.unit), cd = catDone(P, u.t), nx = P.stamps.filter(x => x.cat === u.t).length;
-      z.html += countryStop(u.b, u.ui, i > P.node, stopN++) + `<div class="unit-t" id="unit${n.unit}">${esc(u.t)} ${i > P.node ? '' : cd ? `<span class="small" style="background:#d93a2f;color:#fff;border-radius:99px;padding:1px 8px">⛩️ goshuin ✓${nx > 1 ? ' ×' + nx : ''}</span>` : `<span class="small" style="background:#fff;border-radius:99px;padding:1px 8px;color:#8a5a00">⛩️ ★${us}/9</span>`}</div>`; prevOff = null;
+      z.html += countryStop(u.b, u.ui, i > P.node, stopN++) + `<div class="unit-t" id="unit${n.unit}">${esc(u.t)} ${i > P.node ? '' : cd ? `<span class="small" style="background:#d93a2f;color:#fff;border-radius:99px;padding:1px 8px">${ic.torii} goshuin ✓${nx > 1 ? ' ×' + nx : ''}</span>` : `<span class="small" style="background:#fff;border-radius:99px;padding:1px 8px;color:#8a5a00">${ic.torii} ★${us}/9</span>`}</div>`; prevOff = null;
     }
     const done = i < P.node, cur = i === P.node, lock = i > P.node;
     const off = Math.round(Math.sin(i * .85) * 80);
     if (prevOff !== null) z.html += `<svg class="trail ${lock ? 'lk' : ''}" viewBox="-130 0 260 34" aria-hidden="true"><path d="M${prevOff} 0C${prevOff} 18 ${off} 16 ${off} 34"/></svg>`;
     prevOff = off; z.n++;
-    const icon = lock ? ic.lock : done ? ic.check : n.kind === 'exam' ? ic.torii : n.kind === 'inf' ? ic.inf : n.kind === 'review' ? `<span style="font-size:13px;line-height:1.05">${(P.talkPend || {})[P.lang + ':' + i] ? 'Solo<br>💬' : 'Repaso<br>💬'}</span>` : `<span>${(n.step || 0) + 1}</span>`;
+    const icon = lock ? ic.lock : done ? ic.check : n.kind === 'exam' ? ic.torii : n.kind === 'inf' ? ic.inf : n.kind === 'review' ? `<span style="font-size:13px;line-height:1.05">${(P.talkPend || {})[P.lang + ':' + i] ? 'Solo' : 'Repaso'}</span>` : `<span>${(n.step || 0) + 1}</span>`;
     const m = n.kind === 'lesson' ? (isJa(P) && c.units[n.unit].ids.some(id => id.includes(':k')) ? 'kappa' : c.units[n.unit].m) : n.kind === 'review' ? 'ryu' : n.kind === 'exam' ? 'koma' : 'kitsu';
     z.html += `<div style="transform:translateX(${off}px);position:relative">
       <button class="node ${lock ? 'lock' : ''} ${cur ? 'cur' : ''} ${n.kind === 'exam' ? 'exam' : ''}" style="background:${nodeColor(P, n)}" data-node="${i}" aria-label="Nivel ${i + 1}">
@@ -144,7 +156,7 @@ const renderPath = (P) => {
   }
   return `<div style="max-width:620px;margin:0 auto 6px;padding:0 12px">${catCard(P)}${K.unlockCard ? K.unlockCard(P, null, 0) : ''}</div><div class="path">${zones.map(q => {
     const w = q.b === 'inf' ? { sky: ['#2a2250', '#5b3f8f'], hills: ['#8e7cff', '#6b57d6', '#4b3aa8'] } : worldOf(q.b);
-    const deco = [...(q.b === 'inf' ? '✨🌙⭐🪐' : DECO[Math.min(q.b, DECO.length - 1)])];
+    const deco = q.b === 'inf' ? [DART.spark, DART.cloud, DART.spark, DART.snow] : DECO[Math.min(q.b, DECO.length - 1)];
     return `<section class="zone ${q.b === 'inf' || w.night ? 'night' : ''}" style="--s0:${w.sky[0]};--s1:${w.sky[1]};--h1:${w.hills[0]};--h2:${w.hills[1]}">
       <div class="zdeco" aria-hidden="true">${Array.from({ length: Math.max(6, Math.round(q.n * 1.3)) }, (_, k, nn = Math.max(6, Math.round(q.n * 1.3))) => `<span style="left:${k % 2 ? 72 + (k * 13) % 20 : 2 + (k * 11) % 18}%;top:${((k + .5) / nn * 96).toFixed(1)}%;font-size:${26 + (k * 7) % 18}px;animation-delay:${(k % 5) * .9}s">${deco[k % deco.length]}</span>`).join('')}</div>
       <div class="nodes">${q.html}</div></section>`;
@@ -404,7 +416,7 @@ const EX = {
     };
     const stage2 = () => {
       const qq = d.questions[k];
-      q.innerHTML = qhead('oka', `Pregunta ${k + 1} de ${d.questions.length}`, qq.q) + `<div class="opts">${qq.options.map((o, j) => `<button class="opt" data-v="${j}"><span>${esc(o)}</span></button>`).join('')}</div><div class="center" style="margin-top:8px"><button class="btn ghost" id="dback">🔁 Escuchar otra vez</button></div>`;
+      q.innerHTML = qhead('oka', `Pregunta ${k + 1} de ${d.questions.length}`, qq.q) + `<div class="opts">${qq.options.map((o, j) => `<button class="opt" data-v="${j}"><span>${esc(o)}</span></button>`).join('')}</div><div class="center" style="margin-top:8px"><button class="btn ghost" id="dback">${ic.speaker} Escuchar otra vez</button></div>`;
       $('#dback', q).onclick = () => stage1();
       foot.innerHTML = '';
       $$('.opt', q).forEach(b => b.onclick = () => {
@@ -613,15 +625,15 @@ const EX = {
       if (c === 'network') return 'Para escuchar necesitas internet. Revisa la conexión.';
       if (c === 'azure') return 'No pude conectar con el calificador. Revisa internet o la clave en el Panel de padres.';
       return 'No se pudo usar el micrófono. Toca otra vez.'; };
-    const fail = (e) => { if (e && e.code === 'deadmic' && K.canListen()) { mode = 'sr'; mic.classList.remove('on'); mic.style.removeProperty('--lv'); rec = null; busy = false; $('#heard').innerHTML = '🎤 El micrófono se trabó y lo reinicié. <b>Mantén presionado y habla otra vez.</b>'; return; } mic.classList.remove('on'); mic.style.removeProperty('--lv'); rec = null; busy = false; $('#heard').textContent = why(e); };
-    const deaf = () => { mic.classList.remove('on'); mic.style.removeProperty('--lv'); rec = null; busy = false; $('#heard').innerHTML = '🙉 <b>No te escuché.</b> Mantén presionado el micrófono, acerca el aparato y habla fuerte y claro. (No cuenta como intento.)'; };
+    const fail = (e) => { if (e && e.code === 'deadmic' && K.canListen()) { mode = 'sr'; mic.classList.remove('on'); mic.style.removeProperty('--lv'); rec = null; busy = false; $('#heard').innerHTML = 'El micrófono se trabó y lo reinicié. <b>Mantén presionado y habla otra vez.</b>'; return; } mic.classList.remove('on'); mic.style.removeProperty('--lv'); rec = null; busy = false; $('#heard').textContent = why(e); };
+    const deaf = () => { mic.classList.remove('on'); mic.style.removeProperty('--lv'); rec = null; busy = false; $('#heard').innerHTML = '<b>No te escuché.</b> Mantén presionado el micrófono, acerca el aparato y habla fuerte y claro. (No cuenta como intento.)'; };
     const lvl = (v) => mic.style.setProperty('--lv', v.toFixed(2));
     // mantener presionado mientras hablas (como walkie-talkie): al soltar, se califica
     let downAt = 0, held = false;
     const press = (ev) => {
       ev.preventDefault(); if (held || busy || rec) return; held = true; downAt = Date.now(); tick(); try { speechSynthesis.cancel(); } catch (e) { }
       try { mic.setPointerCapture && mic.setPointerCapture(ev.pointerId); } catch (e) { }
-      mic.classList.add('on'); $('#heard').textContent = '🎙️ Te escucho… habla y suelta el botón al terminar';
+      mic.classList.add('on'); $('#heard').textContent = 'Te escucho… habla y suelta el botón al terminar';
       if (mode === 'azure') {
         busy = true;
         K.assess(lang, ref, lvl, true).then(r => { mic.classList.remove('on'); mic.style.removeProperty('--lv'); busy = false; if (!r.spoke && !r.heard) return deaf(); if (!r.heard && !(r.words || []).length) return deaf(); show(r); }).catch(fail);
@@ -634,7 +646,7 @@ const EX = {
       if (!held) return; held = false; ev && ev.preventDefault && ev.preventDefault();
       const quick = Date.now() - downAt < 450;
       if (mode === 'azure') K.capStop(); else if (rec) rec.stop();
-      if (quick) setTimeout(() => { $('#heard').innerHTML = '👆 <b>Mantén presionado</b> el micrófono mientras hablas y suéltalo al terminar.'; }, 900);
+      if (quick) setTimeout(() => { $('#heard').innerHTML = '<b>Mantén presionado</b> el micrófono mientras hablas y suéltalo al terminar.'; }, 900);
       else $('#heard').textContent = 'Calificando…';
     };
     mic.addEventListener('pointerdown', press); mic.addEventListener('pointerup', release); mic.addEventListener('pointercancel', release); mic.addEventListener('lostpointercapture', release);
@@ -654,7 +666,7 @@ K.goGoshuin = () => { document.querySelectorAll('.ar-ov').forEach(o => o.remove(
 const catCard = (P) => {
   const c = L(P); const us = c.units.map((u, ui) => ({ u, ui, s: unitStars(P, ui), done: catDone(P, u.t), open: unitNodes(P, ui)[0] <= P.node }));
   const got = us.filter(x => x.done).length, miss = us.filter(x => x.open && !x.done).slice(0, 5);
-  return `<div class="card" style="margin:0 0 10px"><b>⛩️ Goshuin de categorías: ${got} de ${us.length}</b> <small class="muted">· 3 estrellas en las 3 lecciones de una categoría = 1 goshuin</small>
+  return `<div class="card" style="margin:0 0 10px"><b>${ic.torii} Goshuin de categorías: ${got} de ${us.length}</b> <small class="muted">· 3 estrellas en las 3 lecciones de una categoría = 1 goshuin</small>
     ${miss.length ? `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${miss.map(x => `<button class="pill" data-goto="${unitFirstOpen(P, x.ui)}" style="border:0;cursor:pointer;font:inherit">${esc(x.u.t)} · ★${x.s}/9</button>`).join('')}</div>` : `<p class="small muted" style="margin:6px 0 0">${got ? '¡Tienes todos los de las categorías abiertas! Avanza para abrir más.' : 'Termina lecciones con 3 estrellas para ganar el primero.'}</p>`}</div>`;
 };
 
@@ -694,10 +706,10 @@ const finishLesson = (P, les, r) => {
     if (passed && us >= 9 && !catDone(P, u.t)) {
       const nth = P.stamps.filter(x => x.cat === u.t).length + 1;
       stamps.push({ k: unitKanji(u), t: `Categoría: ${u.t}${nth > 1 ? ' ×' + nth : ''}`, d: `3 estrellas en «${u.t}» (${LG(P).name})`, kind: 'unit', cat: u.t, lang: P.lang, n: nth });
-      if (nth > 1) note = `⛩️ Ya tenías el goshuin de «${esc(u.t)}» en otro idioma: ahora tienes <b>${nth}</b> (×${nth}). Sirven para evolucionar, pero no desbloquean una criatura nueva.`;
-    } else if (replay) note = `🔁 Ya tenías 3 estrellas en esta lección: repetirla da solo un poco de experiencia y no cuenta para la próxima criatura.`;
-    else if (!catDone(P, u.t)) note = `⛩️ Goshuin de «${esc(u.t)}»: ★ ${us}/9. Consigue 3 estrellas en sus 3 lecciones para ganarlo.${oth.length ? ' Como ya lo tienes en otro idioma, aquí ganas experiencia y un goshuin repetido, sin criatura nueva.' : ''}`;
-  } else if (replay) note = `🔁 Ya tenías 3 estrellas aquí: repetir da solo un poco de experiencia.`;
+      if (nth > 1) note = `${ic.torii} Ya tenías el goshuin de «${esc(u.t)}» en otro idioma: ahora tienes <b>${nth}</b> (×${nth}). Sirven para evolucionar, pero no desbloquean una criatura nueva.`;
+    } else if (replay) note = `Ya tenías 3 estrellas en esta lección: repetirla da solo un poco de experiencia y no cuenta para la próxima criatura.`;
+    else if (!catDone(P, u.t)) note = `${ic.torii} Goshuin de «${esc(u.t)}»: ★ ${us}/9. Consigue 3 estrellas en sus 3 lecciones para ganarlo.${oth.length ? ' Como ya lo tienes en otro idioma, aquí ganas experiencia y un goshuin repetido, sin criatura nueva.' : ''}`;
+  } else if (replay) note = `Ya tenías 3 estrellas aquí: repetir da solo un poco de experiencia.`;
   P.stats.ok += r.ok; P.stats.tot += r.tot; P.stats.lessons++; if (stars === 3) P.stats.perfect++;
   // práctica efectiva: sin adivinar ni contestar a toda prisa
   const effective = firstAcc >= .6 && r.fast / Math.max(1, r.tot) < .3;
@@ -769,7 +781,7 @@ const renderCardsIntro = (P) => {
   const due = K.due(P), seen = Object.keys(P.srs).length;
   app.innerHTML = header(P) + `<div class="page"><div class="card row" style="flex-wrap:nowrap;gap:14px">${mascot('ryu', 'happy', 110)}<div><h2>Flashcards de Ryu</h2><p class="muted" style="margin:6px 0 0">Ryu arma tu mazo con lo que te toca repasar hoy y lo que más te cuesta. Cuanto mejor lo recuerdes, más tarde volverá.</p></div></div>
     ${seen ? `<div class="grid2"><button class="btn blue" data-m="f">Idioma → español</button><button class="btn gold" data-m="r">Español → idioma</button></div>
-    <div class="card row" style="flex-wrap:nowrap;gap:12px">${mascot('baku', 'happy', 64)}<div style="flex:1"><b>Conversación libre con Baku</b><div class="small muted">${K.talkMode() === 'claude' ? 'Claude conversa contigo con lo que estás aprendiendo y repasa tus palabras difíciles.' : 'Práctica guiada con lo que estás aprendiendo.'}</div></div><button class="btn" id="ftalk">💬 Conversar</button></div>
+    <div class="card row" style="flex-wrap:nowrap;gap:12px">${mascot('baku', 'happy', 64)}<div style="flex:1"><b>Conversación libre con Baku</b><div class="small muted">${K.talkMode() === 'claude' ? 'Claude conversa contigo con lo que estás aprendiendo y repasa tus palabras difíciles.' : 'Práctica guiada con lo que estás aprendiendo.'}</div></div><button class="btn" id="ftalk">${ic.mic} Conversar</button></div>
     <div class="card"><b>${due.length}</b> para hoy · <b>${seen}</b> en tu colección · <b>${K.mastery(P).strong}</b> dominadas</div>` : `<div class="card center">Primero completa una lección del camino para crear tus tarjetas.</div>`}
     </div>` + tabsBar();
   bindChrome();
@@ -826,8 +838,8 @@ const renderRank = () => {
     <div class="small muted">${ic.flame.replace('<svg', '<svg width="16" height="16" style="vertical-align:-3px"')} ${P.streak.n} · ${Math.round((rankMode === 'week' ? P.week.secs : P.stats.secs) / 60)} min · ${P.stamps.length} sellos${P.kid ? ` · ${P.coins} monedas` : ''}</div>
     <div class="bar"><i style="width:${Math.round(val(P) / max * 100)}%"></i></div></div><b style="font-size:20px">${val(P)}<span class="small muted"> XP</span></b></div>`).join('')}</div>
   ${(() => { const hs = ps.map(P => ({ P, h: (P.arena || {}).horde || {} })).sort((x, y) => (y.h.best || 0) - (x.h.best || 0) || (y.h.ko || 0) - (x.h.ko || 0)); const mx = Math.max(1, ...hs.map(x => x.h.best || 0));
-    return `<div class="card"><h3 style="margin-bottom:8px">🌊 Récord de Hordas</h3><p class="small muted" style="margin:0 0 8px">Oleadas superadas en la Arena. Mientras más nivel tengan tus criaturas, más lejos llegas.</p><div class="lb">${hs.map((x, i) => `<div class="lbr ${i === 0 && x.h.best ? 'top1' : ''}"><span class="pos">${i + 1}</span>${avatar(x.P)}<div class="info"><span class="nm">${esc(x.P.name)}</span><div class="small muted">${x.h.runs ? `${x.h.ko || 0} enemigos en su mejor horda · ${x.h.runs} ${x.h.runs === 1 ? 'intento' : 'intentos'}` : 'Todavía no juega Hordas'}</div><div class="bar"><i style="width:${Math.round((x.h.best || 0) / mx * 100)}%"></i></div></div><b style="font-size:20px">${x.h.best || 0}<span class="small muted"> oleadas</span></b></div>`).join('')}</div></div>`; })()}
-  <div class="card"><h3 style="margin-bottom:8px">👨‍👩‍👦 Colecciones de la familia</h3><div class="fam">${ps.map(P => { const a = P.arena || {}; const n = Object.keys(a.coll || {}).length; return `<button class="famb" data-fam="${P.id}">${avatar(P)}<b>${esc(P.name)}</b><small>🎴 ${P.stamps.length} goshuin · 🐉 ${n} criaturas${a.dex ? ' · 📕 ' + Object.values(a.dex).reduce((x, y) => x + y + 1, 0) + ' formas' : ''}</small></button>`; }).join('')}</div></div>
+    return `<div class="card"><h3 style="margin-bottom:8px">${ic.trophy} Récord de Hordas</h3><p class="small muted" style="margin:0 0 8px">Oleadas superadas en la Arena. Mientras más nivel tengan tus criaturas, más lejos llegas.</p><div class="lb">${hs.map((x, i) => `<div class="lbr ${i === 0 && x.h.best ? 'top1' : ''}"><span class="pos">${i + 1}</span>${avatar(x.P)}<div class="info"><span class="nm">${esc(x.P.name)}</span><div class="small muted">${x.h.runs ? `${x.h.ko || 0} enemigos en su mejor horda · ${x.h.runs} ${x.h.runs === 1 ? 'intento' : 'intentos'}` : 'Todavía no juega Hordas'}</div><div class="bar"><i style="width:${Math.round((x.h.best || 0) / mx * 100)}%"></i></div></div><b style="font-size:20px">${x.h.best || 0}<span class="small muted"> oleadas</span></b></div>`).join('')}</div></div>`; })()}
+  <div class="card"><h3 style="margin-bottom:8px">${ic.user} Colecciones de la familia</h3><div class="fam">${ps.map(P => { const a = P.arena || {}; const n = Object.keys(a.coll || {}).length; return `<button class="famb" data-fam="${P.id}">${avatar(P)}<b>${esc(P.name)}</b><small>${P.stamps.length} goshuin · ${n} criaturas${a.dex ? ' · Kotodex ' + Object.values(a.dex).reduce((x, y) => x + y + 1, 0) + ' formas' : ''}</small></button>`; }).join('')}</div></div>
   <div class="card"><h3 style="margin-bottom:8px">Avance hacia el siguiente nivel oficial</h3>${ps.map(P => `<div style="margin:10px 0"><div class="row" style="justify-content:space-between"><b>${esc(P.name)}</b><span class="small muted">${isJa(P) ? 'Japonés' : 'Inglés'} · ${esc(K.levelLabel(P))} · ${Math.round(K.bandProgress(P) * 100)}%</span></div><div class="bar"><i style="width:${Math.round(K.bandProgress(P) * 100)}%"></i></div></div>`).join('')}</div></div>`;
 };
 
@@ -838,13 +850,13 @@ const achCur = (P, k) => k === 'srs' ? Object.keys(P.srs || {}).length : k === '
 const achMissing = (P) => K.ACH.filter(x => !P.ach[x.id]).map(x => { const g = ACHP[x.id]; return `<div><div class="gpage empty">${esc(x.k)}</div><div class="gcap muted">${esc(x.d)}</div>${g ? gbar(achCur(P, g[0]), g[1]) : ''}</div>`; }).join('');
 const infMissing = (P) => { const n = K.node(P.lang, P.node); if (n.kind !== 'inf') return ''; const done = (n.n - 1) % 3, ui = K.infUnit(n.n), au = (P.aiUnits || []).find(u => u.n === ui); const toRank = 10 - ((ui - 1) % 10);
   return `<button data-gonode="${P.node}"><div class="gpage empty">極</div><div class="gcap">Maestría: ${esc(au ? au.t : 'unidad ' + ui)}</div>${gbar(done, 3)}</button><div><div class="gpage empty">極</div><div class="gcap muted">Maestría ${K.roman(K.infRank(n.n) + 1)}</div>${gbar(10 - toRank, 10)}</div>`; };
-const missingGos = (P) => { const c = L(P); return c.units.map((u, ui) => ({ u, ui })).filter(x => !catDone(P, x.u.t)).map(x => { const open = unitNodes(P, x.ui)[0] <= P.node; return `<button ${open ? `data-gonode="${unitFirstOpen(P, x.ui)}"` : 'disabled'} style="${open ? '' : 'opacity:.45'}"><div class="gpage empty">${esc(unitKanji(x.u))}</div><div class="gcap ${open ? '' : 'muted'}">${esc(x.u.t)} · ★${unitStars(P, x.ui)}/9${open ? '<br><b>Ir a conseguirlo →</b>' : '<br>🔒 Aún cerrado'}</div>${gbar(unitStars(P, x.ui), 9)}</button>`; }).join(''); };
+const missingGos = (P) => { const c = L(P); return c.units.map((u, ui) => ({ u, ui })).filter(x => !catDone(P, x.u.t)).map(x => { const open = unitNodes(P, x.ui)[0] <= P.node; return `<button ${open ? `data-gonode="${unitFirstOpen(P, x.ui)}"` : 'disabled'} style="${open ? '' : 'opacity:.45'}"><div class="gpage empty">${esc(unitKanji(x.u))}</div><div class="gcap ${open ? '' : 'muted'}">${esc(x.u.t)} · ★${unitStars(P, x.ui)}/9${open ? '<br><b>Ir a conseguirlo →</b>' : '<br>Aún cerrado'}</div>${gbar(unitStars(P, x.ui), 9)}</button>`; }).join(''); };
 const renderBook = (P) => `<div class="page"><h2>Libro de sellos</h2><p class="muted" style="margin:-6px 0 0">Ganas un goshuin con 3 estrellas en las 3 lecciones de una categoría, al aprobar un examen o con un logro especial.</p>
-  <div class="book">${P.stamps.map((s, i) => `<button data-stamp="${i}"><div class="gpage">${K.goshuinSVG(s, false)}</div><div class="gcap">${esc(s.t)}</div>${s.used ? '<div class="gused">🎴 Ofrecido</div>' : ''}</button>`).reverse().join('')}
+  <div class="book">${P.stamps.map((s, i) => `<button data-stamp="${i}"><div class="gpage">${K.goshuinSVG(s, false)}</div><div class="gcap">${esc(s.t)}</div>${s.used ? '<div class="gused">Ofrecido</div>' : ''}</button>`).reverse().join('')}
 </div>
-  <h3 id="missing" style="margin-top:18px">⛩️ Goshuin por conseguir · ${LG(P).flag} ${esc(LG(P).name)}</h3><p class="muted small" style="margin-top:-4px">Toca uno para ir a la lección donde te faltan estrellas.</p>
+  <h3 id="missing" style="margin-top:18px">${ic.torii} Goshuin por conseguir · ${LG(P).flag} ${esc(LG(P).name)}</h3><p class="muted small" style="margin-top:-4px">Toca uno para ir a la lección donde te faltan estrellas.</p>
   <div class="book">${infMissing(P)}${missingGos(P)}</div>
-  <h3 style="margin-top:18px">🏅 Logros por conseguir</h3><div class="book">${achMissing(P)}</div></div>`;
+  <h3 style="margin-top:18px">${ic.trophy} Logros por conseguir</h3><div class="book">${achMissing(P)}</div></div>`;
 
 // ---------- 10. Perfil ----------
 const renderMe = (P) => {
@@ -860,7 +872,7 @@ const renderMe = (P) => {
       <li>Responder al azar o muy rápido no cuenta.</li></ul></details>
     ${pend.length ? `<p class="tip">Tienes una solicitud de ${K.usd(pend[0].coins)} esperando aprobación.</p>` : `<button class="btn gold wide" id="ask" ${P.coins < 100 ? 'disabled' : ''} style="margin-top:12px">Pedir mi mesada (${K.usd(P.coins)})</button>`}</div>` : `<div class="card">${planCard(P)}</div>`}
   ${weak.length ? `<div class="card"><h3 style="margin-bottom:8px">Sonidos para mejorar</h3>${weak.map(w => `<div class="tip" style="margin:6px 0"><b>/${esc(w.p)}/ · ${w.avg} puntos</b> ${esc(K.PH[w.p] || '')}</div>`).join('')}</div>` : ''}
-  <div class="card"><h3>🔒 Mi clave secreta</h3><p class="small muted" style="margin:4px 0 10px">${P.pin ? 'Tu perfil tiene clave: nadie más puede entrar a tu entrenamiento. Funciona en cualquier aparato de la familia que esté sincronizado.' : 'Pon una clave de 4 números para que nadie más entre a tu entrenamiento. Podrás entrar desde cualquier aparato de la familia.'}</p>
+  <div class="card"><h3>${ic.lock} Mi clave secreta</h3><p class="small muted" style="margin:4px 0 10px">${P.pin ? 'Tu perfil tiene clave: nadie más puede entrar a tu entrenamiento. Funciona en cualquier aparato de la familia que esté sincronizado.' : 'Pon una clave de 4 números para que nadie más entre a tu entrenamiento. Podrás entrar desde cualquier aparato de la familia.'}</p>
     <div class="row"><button class="btn ${P.pin ? 'ghost' : ''}" id="setpin">${P.pin ? 'Cambiar clave' : 'Poner clave'}</button>${P.pin ? '<button class="btn ghost" id="delpin">Quitar clave</button>' : ''}</div><p class="small muted">Si la olvidas, papá o mamá pueden entrar con el PIN de padres.</p></div>
   <div class="card"><h3 style="margin-bottom:10px">Ajustes</h3><div class="grid2">
     <label class="field">Sonidos<select id="snd"><option value="1">Activados</option><option value="0" ${sfx.on ? '' : 'selected'}>Silencio</option></select></label>
