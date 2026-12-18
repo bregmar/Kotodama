@@ -971,14 +971,16 @@ const surprise = async () => {
 };
 // premios sorpresa del final: 2 categorías al azar de 12, cada una da +1 sello
 const AWARDS = [
-  ['mini1', '🏆 Rey de los minijuegos', 'ganó más minijuegos', 1], ['steps', '👟 Gran viajero', 'recorrió más casillas', 1], ['steps', '🐢 Paseo tranquilo', 'recorrió menos casillas', -1],
-  ['bad', '🍀 Mala suerte… ¡pero premio!', 'cayó más en casillas malas', 1], ['blue', '💙 Amigo del azul', 'cayó más en casillas azules', 1], ['evt', '❓ Curioso', 'cayó más en casillas sorpresa', 1],
-  ['spent', '🛍️ Comprador estrella', 'gastó más en la tienda', 1], ['items', '🎒 Maestro de artículos', 'usó más artículos', 1], ['miniF', '🎮 Cazafichas', 'ganó más fichas en minijuegos', 1],
-  ['short', '⤴️ Explorador de atajos', 'tomó más atajos', 1], ['lost', '💸 Generoso', 'perdió más fichas', 1], ['miniL', '🤗 Corazón valiente', 'quedó más veces último en minijuegos', 1]];
+  ['mini1', 'Rey de los minijuegos', 'ganó más minijuegos', 1, '遊'], ['steps', 'Gran viajero', 'recorrió más casillas', 1, '旅'], ['steps', 'Paseo tranquilo', 'recorrió menos casillas', -1, '歩'],
+  ['bad', 'Mala suerte… ¡pero premio!', 'cayó más en casillas malas', 1, '運'], ['blue', 'Amigo del azul', 'cayó más en casillas azules', 1, '青'], ['evt', 'Curioso', 'cayó más en casillas sorpresa', 1, '謎'],
+  ['spent', 'Comprador estrella', 'gastó más en la tienda', 1, '買'], ['items', 'Maestro de artículos', 'usó más artículos', 1, '道'], ['miniF', 'Cazafichas', 'ganó más fichas en minijuegos', 1, '札'],
+  ['short', 'Explorador de atajos', 'tomó más atajos', 1, '近'], ['lost', 'Generoso', 'perdió más fichas', 1, '恵'], ['miniL', 'Corazón valiente', 'quedó más veces último en minijuegos', 1, '勇']];
 const awards = async () => {
   const pool = AWARDS.slice().sort(() => Math.random() - .5), got = [];
-  for (const [key, title, why, dir] of pool) { if (got.length >= 2) break; const vals = S.pl.map(p => p.sx[key] * dir), best = Math.max(...vals); if (dir > 0 && best <= 0) continue; const ws = S.pl.map((p, i) => i).filter(i => vals[i] === best); if (ws.length > 1) continue; got.push([ws[0], title, why]); }
+  for (const [key, title, why, dir, kj] of pool) { if (got.length >= 2) break; const vals = S.pl.map(p => p.sx[key] * dir), best = Math.max(...vals); if (dir > 0 && best <= 0) continue; const ws = S.pl.map((p, i) => i).filter(i => vals[i] === best); if (ws.length > 1) continue; got.push([ws[0], title, why, kj]); }
   music.stop(); await host([`¡Se acabaron las rondas! Antes de anunciar al ganador, Tanuki tiene <b>premios sorpresa</b> 🎁`, got.length ? `Cada premio vale <b>1 sello extra</b> ⛩️. Veamos quién se los lleva…` : `Esta vez nadie ganó un premio sorpresa… ¡quedaron muy parejos!`], S.pts[S.shrineAt].clone()); if (!got.length) return;
+  const give = (i, title) => { S.pl[i].lan++; S.pl[i].prize = (S.pl[i].prize || []).concat(title); hud(); };
+  if (G.FZ_FINAL) return G.FZ_FINAL.awards(S, got, give); // cinemática en el escenario del festival (fiesta-final.js)
   for (const [i, title, why] of got) { focus(i, 6, 8); drumRoll(); await banner(`<b>${title}</b><small>${esc(S.pl[i].name)} ${why}: +1 ⛩️</small>`, 2600, 'gold'); S.pl[i].lan++; S.pl[i].prize = (S.pl[i].prize || []).concat(title); S.st.confetti(S.pl[i].obj.position.clone().setY(3), 50); sfx.fan(); hud(); await sleep(400); }
 };
 function drumRoll() { return drumRoll0(); }
@@ -1252,6 +1254,7 @@ G.fiestaTest = (P) => miniPick((x) => { if (!x) return G.fiestaMenu(P); const M 
   $('#ft1', o).onclick = () => { o.remove(); fiestaMain(P, null, x); }; $('#ft2', o).onclick = () => { o.remove(); fiestaMain(P, 'host', x); }; $('#ftb', o).onclick = () => { o.remove(); G.fiestaTest(P); }; });
 const testPlay = async () => { hud(); placeAll(); focus(0, 22, 26); await sleep(300); const onErr = (e) => { if (S && S.test) S.testErr = e.error || e.reason || e.message || e; };
   addEventListener('error', onErr); addEventListener('unhandledrejection', onErr);
+  if (S.test && S.test.t === 'fin') { try { if (S.test.sx) S.pl.forEach((p, i) => Object.assign(p, S.test.sx[i] || {})); await awards(); if (S) await final(); } finally { removeEventListener('error', onErr); removeEventListener('unhandledrejection', onErr); } return; } // prueba del final (cinemáticas)
   try { while (S) { const x = S.test, M = testM(x); S.testErr = null; hud();
     if (!M) await banner('Ese minijuego ya no existe', 1500); else try {
       if (x.t === 'g') { S.forceMini = x.k; await miniRound(); if (S) S.forceMini = null; }
@@ -1268,8 +1271,8 @@ const testPlay = async () => { hud(); placeAll(); focus(0, 22, 26); await sleep(
 // ---------- final y premios ----------
 const final = async () => {
   const order = S.pl.map((p, i) => i).sort((a, b) => S.pl[b].lan - S.pl[a].lan || S.pl[b].f - S.pl[a].f), w = order[0];
-  await host([`Y ahora… ¡el momento más esperado! El ganador de la Fiesta Kotodama es…`], S.pl[w].obj.position.clone()); drumRoll(); await sleep(1300);
-  focus(w, 6, 9); act(S.pl[w].obj, 'dance', 60); order.slice(1).forEach(j => act(S.pl[j].obj, 'wave', 4)); S.st.confetti(S.pl[w].obj.position.clone().setY(3), 140); sfx.fan(); music.stop();
+  if (G.FZ_FINAL) await G.FZ_FINAL.winner(S, order); else { await host([`Y ahora… ¡el momento más esperado! El ganador de la Fiesta Kotodama es…`], S.pl[w].obj.position.clone()); drumRoll(); await sleep(1300); }
+  if (!G.FZ_FINAL) focus(w, 6, 9); if (!G.FZ_FINAL) { act(S.pl[w].obj, 'dance', 60); order.slice(1).forEach(j => act(S.pl[j].obj, 'wave', 4)); S.st.confetti(S.pl[w].obj.position.clone().setY(3), 140); sfx.fan(); } music.stop();
   const lines = [];
   for (const [k, i] of order.entries()) { const p = S.pl[i]; if (p.kind !== 'human' || !p.pid) continue; const P = K.state.profiles[p.pid]; if (!P) continue;
     const fz = K.fichaGain ? K.fichaGain(P, Math.min(200, p.f + (k === 0 ? 30 : 10))) : 0; const ess = G.reward ? G.reward(P, k === 0 ? 'win' : 'lose') : 0; let st = null;
@@ -1278,12 +1281,17 @@ const final = async () => {
     if (k === 0) { F.wins = (F.wins || 0) + 1; const B = G.FZ_BOARDS[S.bi]; st = { k: B.kanji.slice(0, 2), t: `Campeón: ${B.n} #${F.wins}`, d: `Ganó la Fiesta Kotodama en ${B.n} (${B.city}) con ${p.lan} sellos`, kind: 'fiesta', temple: B.id, date: K.today(), special: true }; P.stamps = P.stamps || []; P.stamps.push(st); }
     if (unl) lines.unl = (lines.unl || []).concat(p.name);
     K.save(P.id); lines.push({ p, fz, ess, st }); }
-  const o = ovl(`<div class="modal center fz-end"><div style="font-size:60px">🏆</div><h2>¡${esc(S.pl[w].name)} gana la Fiesta!</h2>
-    ${order.map((i, k) => `<div class="fz-rk" style="--c:${COLS[i]}"><em>${k + 1}°</em><img src="${img(S.pl[i].c)}" alt=""><b>${esc(S.pl[i].name)}</b><span>⛩️ ${S.pl[i].lan} · 🎉 ${S.pl[i].f}${(S.pl[i].prize || []).map(t => ' · ' + t.split(' ')[0]).join('')}</span></div>`).join('')}
+  const FN = G.FZ_FINAL, B0 = G.FZ_BOARDS[S.bi], nx = G.FZ_BOARDS[S.bi + 1], RKJ = ['一', '二', '三', '四'], seal = '<span class="fzq-seal">印</span>', coin = '<span class="fzq-coin"></span>';
+  const o = FN ? ovl(`<div class="pn"><h2>${esc(S.pl[w].name)} gana la Fiesta</h2><div class="sub">${esc(B0.n)} · ${S.rounds} rondas</div>
+    <div>${order.map((i, k) => `<div class="rw${k === 0 ? ' w' : ''}" style="animation-delay:${k * .08}s"><div class="rk">${RKJ[k] || k + 1}</div><img src="${img(S.pl[i].c)}" alt=""><div class="nm"><b>${esc(S.pl[i].name)}</b>${(S.pl[i].prize || []).length ? `<span>${S.pl[i].prize.map(t => esc(FN.strip(t))).join(' · ')}</span>` : ''}</div><div class="sc">${seal}${S.pl[i].lan}<div>${coin}${S.pl[i].f}</div></div></div>`).join('')}</div>
+    ${lines.length ? `<div class="gn">${lines.map(l => `<div><b>${esc(l.p.name)}</b>: +${l.fz} fichas de fiesta${l.ess ? ` · +${l.ess} de Esencia` : ''}${l.st ? ' · <span class="g">goshuin de campeón</span>' : ''}</div>`).join('')}</div>` : ''}
+    ${lines.unl && nx ? `<div class="un">${nx.diff === 6 ? `Nivel secreto desbloqueado para ${esc(lines.unl.join(', '))}: <b>${esc(nx.n)}</b>, el gran león en la cima` : `Nuevo tablero para ${esc(lines.unl.join(', '))}: <b>${esc(nx.n)}</b>`}</div>` : ''}
+    <button class="ok" id="ok">Terminar</button></div>`, 'fz-fin') : ovl(`<div class="modal center fz-end"><div style="font-size:60px">🏆</div><h2>¡${esc(S.pl[w].name)} gana la Fiesta!</h2>
+    ${order.map((i, k) => `<div class="fz-rk" style="--c:${COLS[i]}"><em>${k + 1}°</em><img src="${img(S.pl[i].c)}" alt=""><b>${esc(S.pl[i].name)}</b><span>⛩️ ${S.pl[i].lan} · 🎉 ${S.pl[i].f}</span></div>`).join('')}
     ${lines.length ? `<div class="card" style="text-align:left;margin-top:8px">${lines.map(l => `<div>• <b>${esc(l.p.name)}</b>: +${l.fz} fichas de fiesta${l.ess ? ` · +${l.ess} ✨ Esencia` : ''}${l.st ? ' · 🎴 ¡goshuin de campeón!' : ''}</div>`).join('')}</div>` : ''}
-    ${lines.unl && S.bi + 1 < G.FZ_BOARDS.length ? `<div class="fz-unl">${G.FZ_BOARDS[S.bi + 1].diff === 6 ? `🦁✨ ¡NIVEL SECRETO desbloqueado para ${esc(lines.unl.join(', '))}: <b>${esc(G.FZ_BOARDS[S.bi + 1].n)}</b>, el gran león en la cima!` : `🔓 ¡Nuevo tablero para ${esc(lines.unl.join(', '))}: <b>${esc(G.FZ_BOARDS[S.bi + 1].n)}</b>!`}</div>` : ''}
     <button class="btn wide" id="ok">Terminar</button></div>`);
-  await new Promise(r => $('#ok', o).onclick = r); o.remove();
+  if (FN) o.classList.remove('ar-ov', 'fz-anim');
+  await new Promise(r => $('#ok', o).onclick = r); o.remove(); G.FZ_FINAL && G.FZ_FINAL.end();
   const gs = lines.filter(l => l.st); const next = () => { const l = gs.shift(); if (l && K.showGoshuin) K.showGoshuin(l.st, true, next); else toMenu(); }; next();
 };
 // al terminar la partida: cerrar el tablero y volver a la pantalla inicial de la Fiesta (no quedarse en el mapa)
@@ -1453,7 +1461,7 @@ G.FZ_LVL = LVL; G.FZ_CPU = (p) => !p || p.kind === 'human' ? 0 : 1 + (p.lvl ?? 1
 G.FZ_P = (c, x) => { if (!c) return x; const l = lvOf(c); if (l === 1) return x; return x >= .5 ? (l ? 1 - (1 - x) * .4 : x * .74) : (l ? x * .4 : Math.min(.9, x * 1.9)); }; // probabilidad de acertar (≥.5) o de equivocarse (<.5)
 G.FZ_T = (c, ms) => { const l = c ? lvOf(c) : 1; return ms * [1.45, 1, .72][l]; }; // tiempo de reacción
 G.FZ_K = (c, t, v) => { const l = c ? lvOf(c) : 1; if (l === 1) return v; return t === 'g' ? (l ? Math.min(.99, v + (1 - v) * .55) : v * .72) : t === 'f' ? v * (l ? 1.15 : .78) : v * (l ? .6 : 1.5); }; // habilidad, rapidez o error
-G.FZK = { img, PJ, act, turnTo, sep, sepR, T, AR, $, $$, esc, sleep, rnd, ri, ease, eOut, eBack, COLS, ovl, tone, sfx, ac, makeMon, canvasTex, emojiSprite, glowTex, pads, countdown, banner, human: (i) => S.pl[i].kind === 'human' };
+G.FZK = { wipe, host, img, PJ, act, turnTo, sep, sepR, T, AR, $, $$, esc, sleep, rnd, ri, ease, eOut, eBack, COLS, ovl, tone, sfx, ac, makeMon, canvasTex, emojiSprite, glowTex, pads, countdown, banner, human: (i) => S.pl[i].kind === 'human' };
 K.partidas && K.partidas.reg('fz', { n: 'Fiesta Kotodama', ico: 'fiesta', keep: true, ov: 'fzov', bar: '.fz-top', barIn: '.fz-tr', menu: 'fiestaMenu', cur: () => S, skip: (s) => !!s.test, over: () => false,
   snap: (s, x) => fzSnap(s, x || (s.res ? s.res : { ph: 't', i: s.cur || 0 })),
   meta: (s) => { const B = G.FZ_BOARDS[s.bi] || {}; return { t: B.n || 'Fiesta Kotodama', sub: `Ronda ${s.round} de ${s.rounds}`, map: `img/fiesta/maps/${s.bi}.webp`, pl: s.pl.map((p, i) => ({ n: p.name, c: COLS[i], s: `${p.lan} ${p.lan === 1 ? 'sello' : 'sellos'}` })) }; },
