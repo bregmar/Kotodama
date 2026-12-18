@@ -336,7 +336,7 @@ body.pz-on .ar-ov{z-index:220}
 .fz-clock.hurry{background:#ff4d6d;color:#fff;border-color:#fff;animation:fzTap .5s infinite}
 .fz-tags{position:absolute;inset:0;pointer-events:none;z-index:6}
 .fz-tag{position:fixed;transform:translate(-50%,-100%);background:#fff;border:3px solid var(--c);border-radius:14px;padding:2px 10px;font:900 18px system-ui;color:#333;white-space:nowrap;box-shadow:0 4px 10px #0004}
-.fz-tag.fz-tfoot{transform:translate(-50%,8px);font-size:20px;padding:3px 12px}.fz-tag:empty{display:none}.fz-tag.big{font-size:34px;padding:4px 16px}.fz-tag.sm{font-size:15px}
+.fz-tag.fz-tmid{transform:translate(-50%,-50%)}.fz-tag.fz-tfoot{transform:translate(-50%,8px);font-size:20px;padding:3px 12px}.fz-tag:empty{display:none}.fz-tag.big{font-size:34px;padding:4px 16px}.fz-tag.sm{font-size:15px}
 /* celular: letreros chicos y translúcidos para que no tapen a los jugadores */
 @media (max-width:540px),(max-height:540px){.fz-tag{font-size:13px;padding:1px 7px;border-width:2px;border-radius:10px;background:#ffffffd9;box-shadow:0 2px 6px #0003}.fz-tag.big{font-size:20px;padding:2px 10px}.fz-tag.sm{font-size:12px}}
 .fz-split{position:absolute;inset:0;display:grid;grid-template-columns:repeat(var(--cols),1fr);grid-template-rows:repeat(var(--rows),1fr);pointer-events:none;z-index:5}

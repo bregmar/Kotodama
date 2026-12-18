@@ -66,7 +66,7 @@ const renderWho = () => {
     <div class="players">${K.order().map((id, k) => { const P = S.profiles[id]; return `<button class="pl" data-who="${id}" style="--k:${k};--c:${T.COLS[k % T.COLS.length]}">${avatar(P)}<span class="nm">${esc(P.name)}</span>
       <span class="tag">${LG(P).flag} ${LG(P).name} · ${P.placed ? esc(K.levelLabel(P)) : 'nuevo'}${K.langsOf(P).length > 1 ? ` <small>+${K.langsOf(P).length - 1}</small>` : ''}</span>
       <span class="ti-meta">${P.pin ? `<span>${T.ICON.lock()}</span>` : ''}${P.streak.n ? `<span>${T.ICON.flame()} ${P.streak.n} días</span>` : ''}</span></button>`; }).join('')}</div>
-    <div class="ti-btm"><button class="btn ghost" data-act="parents">Panel de padres</button></div>
+    <div class="ti-btm"><button class="btn ghost" data-act="parents">Panel de padres</button>${K.VER ? `<div style="font-size:11px;opacity:.55;margin-top:6px;text-align:center">versión ${K.VER}</div>` : ''}</div>
     ${syncHTML}
   </div>`;
   T.bindMute();
@@ -1032,7 +1032,7 @@ const renderParents = () => {
   <div class="card"><h3 style="margin-bottom:10px">Jugar sin internet</h3>
     <p class="small muted" id="offst">${K.offline && K.offline.label ? K.offline.label() : ''}</p>
     <p class="small muted" style="margin-top:6px">Agrega Kotodama a la pantalla de inicio (Compartir, «Agregar a inicio») y ábrela una vez con wifi. Sin internet funcionan las lecciones, la Arena, la Fiesta en un solo aparato y los juegos de mesa. Necesitan internet: salas en vivo entre aparatos, sincronizar avance y conversaciones con Claude (sin internet siguen un guion).</p>
-    <button class="btn ghost" id="offgo" style="margin-top:10px">Revisar ahora</button></div>
+    <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="offgo">Revisar ahora</button><button class="btn ghost" id="updgo">Actualizar Kotodama ahora</button><span class="small muted" id="updst">Versión ${K.VER || '?'}</span></div></div>
   <div class="card"><h3 style="margin-bottom:10px">Sincronizar dispositivos <span class="small muted">· versión ${K.VER}</span></h3>
     ${K.cap.db ? '<p class="small muted">Aquí en claude.ai se sincroniza solo con tu sesión.</p>' : `<p class="small muted">Pega el token de GitHub y el repositorio de datos en cada iPad y iPhone (se guarda solo en este dispositivo).</p>
     <div class="grid2"><label class="field">Repositorio<input id="ghr" placeholder="bregmar/Kotodam-datos" value="${esc(g.repo || '')}"></label><label class="field">Token<input id="ght" type="password" autocomplete="off" value="${esc(g.token || '')}"></label></div>
@@ -1041,6 +1041,7 @@ const renderParents = () => {
     <div class="row" style="margin-top:10px"><button class="btn ghost" id="cp">Copiar respaldo</button><button class="btn ghost" id="ld">Pegar respaldo</button></div><textarea id="ta" style="width:100%;height:90px;margin-top:10px;display:none;border-radius:12px;border:2px solid #eadfce;padding:8px"></textarea></div>
   <div class="card"><h3 style="margin-bottom:10px">Reiniciar a un jugador</h3><div class="row">${all.map(P => `<button class="btn ghost" data-reset="${P.id}">${esc(P.name)}</button>`).join('')}</div></div></div>`;
   $('#bk').onclick = () => (K.cur() ? (tab = 'me', renderHome()) : renderWho());
+  $('#updgo').onclick = () => { const u = $('#updst'); u.textContent = 'Buscando…'; fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => { u.textContent = `Esta: ${K.VER || '?'} · publicada: ${j.v}. Actualizando…`; setTimeout(() => K.forceUpdate(j.v), 600); }).catch(() => { u.textContent = 'Sin internet: no se puede actualizar ahora.'; }); };
   { const o = $('#offst'), upd = () => { if (!document.body.contains(o)) return window.removeEventListener('k-offline', upd); o.textContent = K.offline.label(); }; if (o && K.offline) { window.addEventListener('k-offline', upd); $('#offgo').onclick = () => { localStorage.kOffVer = ''; K.offline.sync(); upd(); }; } }
   $$('[data-born]').forEach(i => i.onchange = () => { st.born = st.born || {}; st.born[i.dataset.born] = /^\d{4}-\d{2}-\d{2}$/.test(i.value) ? i.value : ''; K.save('_settings'); renderParents(); });
   $$('[data-ok]').forEach(b => b.onclick = () => { const r = st.requests[+b.dataset.ok]; const P = K.state.profiles[r.id]; K.refreshEarn(P); const pay = Math.min(r.coins, P.coins); P.paid = (P.paid || 0) + pay; K.refreshEarn(P); r.st = 'a'; st.ledger.push({ id: P.id, coins: pay, date: K.today() }); K.save(P.id); K.save('_settings'); sfx.coin(); renderParents(); });
@@ -1083,7 +1084,8 @@ const confirmBox = (title, text, yes, fn) => {
 K.load();
 try { sfx.on = localStorage.getItem('kotodama_snd') !== '0'; } catch (e) { }
 document.addEventListener('pointerdown', () => { try { const a = new (window.AudioContext || window.webkitAudioContext)(); a.close(); } catch (e) { } }, { once: true });
-K.VER = 108;
+// versión que de verdad se cargó: sw.js la escribe en index.html (<meta name="kv">). 0 = no se sabe (primera vez o sin sw.js nuevo).
+K.VER = +((document.querySelector('meta[name=kv]') || {}).content) || 0;
 for (const id of Object.keys(K.state.profiles || {})) if (K.applyResets(K.state.profiles[id])) { K.state.profiles[id].t = Date.now(); K.save(id); }
 K.state.current = '';
 renderWho();
@@ -1093,8 +1095,40 @@ if (K.ghReady && K.ghReady()) K.ghStart();
 if (/#enlace=/.test(location.hash)) { const code = decodeURIComponent(location.hash.split('#enlace=')[1]); history.replaceState(null, '', location.pathname); setTimeout(() => linkDevice(code), 400); }
 // actualizaciones: solo se recarga en un menú (selección de jugador o Inicio), nunca a mitad de un juego o lección
 K.safeToReload = () => !K.inLesson && !document.body.classList.contains('pz-on') && !document.querySelector('#fzov,#fzctl,.ar-ov,.modal,.ov') && !!document.querySelector('.who,.ti-hubwrap');
-K.checkUpdate = () => { if (location.protocol !== 'https:' || K.inArtifact() || K._upd) return; fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => { if (!(j.v > K.VER && localStorage.kVer != j.v) || K._upd) return; K._upd = j.v;
-  const go = () => { if (!K.safeToReload()) return setTimeout(go, 4000); try { localStorage.kVer = j.v; } catch (_) { } (window.caches ? caches.keys().then(ks => Promise.all(ks.filter(k => !/^kotodama-(media|fonts)$/.test(k)).map(k => caches.delete(k)))) : Promise.resolve()).then(() => navigator.serviceWorker && navigator.serviceWorker.getRegistration()).then(g => g && g.update()).catch(() => { }).then(() => { if (K.safeToReload()) location.reload(); else { K._upd = 0; } }); }; go(); }).catch(() => { }); };
+// Revisa al abrir, al volver a la app y cada 3 min. Si hay versión nueva: se recarga sola en un menú; en un juego sale un aviso
+// pequeño con «Actualizar» (la Fiesta sigue desde el inicio del turno con «Continuar»). Máximo 3 intentos por versión (separados 1 min) para no quedar en un ciclo.
+K.updTry = (v) => { try { const t = JSON.parse(localStorage.kUpdTry || '{}'); return t.v === v ? t : { v, n: 0, t: 0 }; } catch (_) { return { v, n: 0, t: 0 }; } };
+K.forceUpdate = async (v) => {
+  try { const t = K.updTry(v || 0); t.n++; t.t = Date.now(); localStorage.kUpdTry = JSON.stringify(t); if (v) localStorage.kVer = v; } catch (_) { }
+  try { if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.filter(k => !/^kotodama-(media|fonts)$/.test(k)).map(k => caches.delete(k))); } } catch (_) { }
+  try { // espera (máx. 8 s) a que el sw.js nuevo quede activo
+    const g = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+    if (g) { await g.update().catch(() => { }); const w = g.installing || g.waiting; if (w) await new Promise(res => { const tm = setTimeout(res, 8000); w.addEventListener('statechange', () => { if (w.state === 'activated' || w.state === 'redundant') { clearTimeout(tm); res(); } }); }); }
+  } catch (_) { }
+  location.reload();
+};
+K.updPill = (v) => {
+  let e = document.getElementById('kupd'); if (!v) { if (e) e.remove(); return; }
+  if (!e) { e = document.createElement('div'); e.id = 'kupd'; document.body.appendChild(e); }
+  e.style.cssText = 'position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:9000;display:flex;align-items:center;gap:10px;padding:7px 8px 7px 16px;border-radius:999px;background:rgba(22,18,34,.88);border:2px solid #e8c25a;box-shadow:0 6px 20px rgba(0,0,0,.35);color:#fff6dc;font:700 14px/1.2 inherit;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)';
+  e.innerHTML = `<span>Versión nueva lista</span><button style="border:0;border-radius:999px;padding:7px 14px;background:linear-gradient(#ffe08a,#e0a92e);color:#3a2408;font:800 14px inherit;cursor:pointer">Actualizar</button><button aria-label="Cerrar" style="border:0;background:none;color:#fff6dc;font:700 18px inherit;padding:2px 6px;cursor:pointer">×</button>`;
+  const [ok, no] = e.querySelectorAll('button');
+  ok.onclick = () => { K.sfx && K.sfx.select && K.sfx.select(); e.querySelector('span').textContent = 'Actualizando…'; K.forceUpdate(v); };
+  no.onclick = () => { e.remove(); K._pillOff = v; };
+  clearTimeout(K._pillT); K._pillT = setTimeout(() => { const x = document.getElementById('kupd'); if (x) x.remove(); }, 15000);
+};
+K.checkUpdate = () => { if (location.protocol !== 'https:' || K.inArtifact() || K._chk) return; K._chk = 1;
+  fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => { const v = +j.v || 0; if (!v) return;
+    if (!K.VER) { // sin <meta kv>: primera vez (sin sw.js todavía) o sw.js viejo. Primera vez = archivos recién bajados.
+      if (!(navigator.serviceWorker && navigator.serviceWorker.controller)) { K.VER = v; return; }
+      if (localStorage.kVer == v) return; }
+    else if (v <= K.VER) { K._upd = 0; K.updPill(0); return; }
+    const t = K.updTry(v); if (t.n >= 3 || Date.now() - t.t < 60e3) return;
+    if (K._upd === v) return; K._upd = v;
+    const go = () => { if (K._upd !== v) return; if (K.safeToReload()) return K.forceUpdate(v);
+      if (K._pillOff !== v && Date.now() - (K._pillAt || 0) > 3 * 60e3) { K._pillAt = Date.now(); K.updPill(v); } setTimeout(go, 4000); };
+    go(); }).catch(() => { }).then(() => { K._chk = 0; }); };
 K.checkUpdate(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') K.checkUpdate(); });
+setInterval(() => { if (document.visibilityState === 'visible') K.checkUpdate(); }, 3 * 60e3);
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|claudeusercontent/.test(location.host)) { navigator.serviceWorker.register('sw.js').catch(() => { }); }
 }

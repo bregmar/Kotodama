@@ -39,6 +39,8 @@
       const want = tree.filter(f => f.type === 'blob' && !SKIP.test(f.path) && !CODE.test(f.path));
       const have = new Set((await cache.keys()).map(r => r.url));
       const need = want.filter(f => map[f.path] !== f.sha || !have.has(abs(f.path)));
+      // lo que cambió se borra YA (aunque estén jugando): si no, sw.js seguiría dando la copia vieja primero y nunca se vería el cambio
+      for (const f of need) { const u = abs(f.path); if (have.has(u) && map[f.path] && map[f.path] !== f.sha) { await cache.delete(u); have.delete(u); } }
       // lo que ya no existe en el repositorio se borra del aparato
       const keep = new Set(want.map(f => abs(f.path))); keep.add(abs(MAPA));
       for (const u of have) if (!keep.has(u)) { await cache.delete(u); }
@@ -52,9 +54,14 @@
         while (i < need.length) {
           while (busy()) await sleep(5000);
           if (!navigator.onLine) throw new Error('offline');
-          const f = need[i++];
+          const f = need[i++], u = abs(f.path);
           try {
-            const r = await fetch(abs(f.path), { cache: 'reload' });
+            if (have.has(u)) { // guardado por sw.js al usarlo, sin sha conocido: se revisa la copia y, si es vieja, se borra
+              const h = await cache.match(u), s = h ? await gitSha(await h.arrayBuffer()) : '';
+              if (s === f.sha) { map[f.path] = s; O.st.done++; continue; }
+              await cache.delete(u);
+            }
+            const r = await fetch(u + '?kv=' + v, { cache: 'reload' });
             if (!r.ok) throw new Error(r.status);
             const buf = await r.arrayBuffer();
             await cache.put(abs(f.path), new Response(buf, { headers: { 'Content-Type': r.headers.get('Content-Type') || 'application/octet-stream' } }));
