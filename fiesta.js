@@ -200,6 +200,7 @@ const pjFan = (m, h) => { const TH = T(); let hb = null; m.traverse(o => { if (!
   F.scale.setScalar(FAN.s * h / ws); F.position.set(...FAN.p.map(v => v * h / ws)); F.rotation.set(...FAN.r); F.userData.fan = 1; m.userData.fan = F; };
 const pjMon = async (k, h) => {
   const TH = T(), gl = await pjParse(k); if (!gl) return null; const CA = K.CARA ? await K.CARA.fiesta(k, gl.scene).catch(() => null) : null; /* caras: parpadeo y gestos (caras.js), se pegan antes de mover huesos */ const cc0 = G.FZ_ANIM ? await G.FZ_ANIM.apply(gl, k) : false; const g = new TH.Group(), m = gl.scene;
+  if (k === 'monje' && G.FZ_ANIM && G.FZ_ANIM.clearHead) try { G.FZ_ANIM.clearHead(m, gl.animations); } catch (e) { console.warn('clearHead', e); } // brazos que no atraviesan su cabezota al festejar
   m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; if (k === 'buda' && o.material) { o.material = o.material.clone(); o.material.metalness = .85; o.material.roughness = .28; o.material.color && o.material.color.multiply(new TH.Color(1, .82, .45)); o.material.emissive && o.material.emissive.setHex(0x3a2600); } } });
   const bx = new TH.Box3().setFromObject(m), sz = new TH.Vector3(), ct = new TH.Vector3(); bx.getSize(sz); bx.getCenter(ct); const s0 = h / (sz.y || 1);
   m.scale.setScalar(s0); m.position.set(-ct.x * s0, -bx.min.y * s0, -ct.z * s0); const pv = new TH.Group(); pv.rotation.y = k === 'zumian' || k === 'monje' || k === 'geisha' ? 0 : -Math.PI / 2; pv.add(m); g.add(pv); if (k === 'geisha') try { pjFan(m, h); } catch (e) { }

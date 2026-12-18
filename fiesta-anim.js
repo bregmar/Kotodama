@@ -110,6 +110,36 @@ A.dizzy = (o, secs = 2) => { if (!o) return; const TH = T(), U = o.userData; if 
   if (!U.dz) { const g = new TH.Group(); for (let k = 0; k < 3; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: starTex(), transparent: true, depthWrite: false })); s.scale.setScalar(.3); g.add(s); } g.position.y = (U.h || 1.3) * 1.12; o.add(g); U.dz = { g, t0: 0, secs }; }
   U.dz.t0 = performance.now(); U.dz.secs = secs; U.act && U.act(U.has && U.has('dizzy') ? 'dizzy' : 'fall', secs); wake(o); };
 
+// Mario 2026-12-18: «cuando el monje escribe el goshuin y celebra con las manos, los brazos le atraviesan la cabeza».
+// Sus animaciones vienen de Meshy, hechas para un cuerpo normal; la cabeza del monje es enorme. A.clearHead(escena, clips)
+// revisa cada cuadro de los brazos y, si el codo, la muñeca o la mano entran en la cabeza, abre el brazo hacia afuera (lejos
+// de la cabeza) lo justo para que pase por fuera. Se hace una vez al cargar: la animación ya queda corregida.
+A.clearHead = (root, clips) => { const TH = T(), B = {}; root.traverse(o => { if (o.isBone) B[o.name] = o; }); const HB = B.Head; if (!HB || !B.LeftArm || !B.RightArm) return 0;
+  root.updateMatrixWorld(true); let sk = null; root.traverse(o => { if (!sk && o.isSkinnedMesh) sk = o; }); if (!sk) return 0;
+  // cabeza = vértices pegados (casi) solo al hueso Head; su centro se guarda en el espacio del hueso (gira con él)
+  const hi = sk.skeleton.bones.indexOf(HB), si = sk.geometry.attributes.skinIndex, sw = sk.geometry.attributes.skinWeight, v = new TH.Vector3(), bx = new TH.Box3();
+  for (let i = 0; i < si.count; i++) { let w = 0; for (let c = 0; c < 4; c++) if (si.getComponent(i, c) === hi) w += sw.getComponent(i, c); if (w > .9) { sk.getVertexPosition(i, v); bx.expandByPoint(v.applyMatrix4(sk.matrixWorld)); } }
+  if (bx.isEmpty()) return 0; const sz = bx.getSize(new TH.Vector3()), C0 = HB.worldToLocal(bx.getCenter(new TH.Vector3())), R = (sz.y + sz.z) / 4; // las orejas no cuentan (x)
+  const wp = (o) => o.getWorldPosition(new TH.Vector3()), arm = (sd) => ['Arm', 'ForeArm', 'Hand'].map(n => B[sd + n]);
+  const thick = .5 * wp(B.LeftForeArm).distanceTo(wp(B.LeftHand)) * .75; // grosor de manga y mano (con un poco de aire)
+  const keep = Object.values(B).map(b => [b, b.position.clone(), b.quaternion.clone(), b.scale.clone()]), mx = new TH.AnimationMixer(root); let fixed = 0; const Q = new TH.Quaternion(), PQ = new TH.Quaternion(), ax = new TH.Vector3();
+  for (const clip of clips) for (const sd of ['Left', 'Right']) { const [ua, fa, hd] = arm(sd); const tr = clip.tracks.find(t => t.name === ua.name + '.quaternion'); if (!tr) continue;
+    const a = mx.clipAction(clip); const out = tr.values.slice(), ang = [];
+    for (let k = 0; k < tr.times.length; k++) { mx.stopAllAction(); a.reset(); a.play(); mx.setTime(Math.min(tr.times[k], clip.duration - 1e-4)); root.updateMatrixWorld(true);
+      const c = HB.localToWorld(C0.clone()), s = wp(ua), hl = wp(hd).sub(wp(fa)); // punta de los dedos ≈ muñeca + 60 % del antebrazo
+      const pts = () => { const e = wp(fa), w = wp(hd); return [e, e.clone().lerp(w, .5), w, w.clone().add(hl.clone().multiplyScalar(.6))]; };
+      const pen = () => Math.max(...pts().map(p => R + thick - p.distanceTo(c))); let d = pen(), t = 0;
+      if (d > 0) { const hnd = wp(hd); ax.copy(c).sub(s).cross(hnd.sub(s)).normalize(); if (ax.lengthSq() < .5) ax.set(0, 0, 1);
+        ua.parent.getWorldQuaternion(PQ); const W0 = PQ.clone().multiply(ua.quaternion);
+        while (d > 0 && t < 75) { t += 2.5; Q.setFromAxisAngle(ax, t * Math.PI / 180).multiply(W0); ua.quaternion.copy(PQ.clone().invert().multiply(Q)); ua.updateMatrixWorld(true); d = pen(); }
+        ua.quaternion.toArray(out, k * 4); fixed++; } ang.push(t); }
+    // suaviza: sin saltos entre cuadros (el brazo se abre y se cierra con calma)
+    if (ang.some(x => x)) { const base = tr.values; const sm = ang.map((x, k) => Math.max(...ang.slice(Math.max(0, k - 3), k + 4).map((y, j) => y * (1 - Math.abs(j + Math.max(0, k - 3) - k) * .2))));
+      for (let k = 0; k < ang.length; k++) { if (sm[k] <= ang[k] || sm[k] === 0) continue; mx.stopAllAction(); a.reset(); a.play(); mx.setTime(Math.min(tr.times[k], clip.duration - 1e-4)); root.updateMatrixWorld(true);
+        const c = HB.localToWorld(C0.clone()), s = wp(ua); ax.copy(c).sub(s).cross(wp(hd).sub(s)).normalize(); if (ax.lengthSq() < .5) ax.set(0, 0, 1);
+        ua.parent.getWorldQuaternion(PQ); Q.setFromAxisAngle(ax, sm[k] * Math.PI / 180).multiply(PQ.clone().multiply(ua.quaternion)); PQ.invert().multiply(Q).toArray(out, k * 4); } }
+    tr.values = out; }
+  mx.stopAllAction(); mx.uncacheRoot(root); keep.forEach(([b, p, q, s]) => { b.position.copy(p); b.quaternion.copy(q); b.scale.copy(s); }); root.updateMatrixWorld(true); return fixed; };
 A.apply = async (gl, k) => { if (!A.on || A.skip.includes(k) || !gl || !gl.animations.length) return false;
   const any = gl.animations[0], qt = any.tracks.find(t => /quaternion$/.test(t.name)), vt = any.tracks.find(t => /position$/.test(t.name)); if (!qt || !vt) return false;
   const R = {}; for (const n of [1, 2]) { const src = await A.load(n); if (!src) continue; const want = Object.entries(A.MAP).filter(([nm, v]) => v[0] === n && !(v[2] && v[2].keep && gl.animations.some(c => c.name === nm)));
