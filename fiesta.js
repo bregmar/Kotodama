@@ -378,7 +378,7 @@ const hud = () => {
 };
 // Mario (2026-12-17): «¡TERMINÓ!» se cortaba en el iPad («TERMI»). Las letras grandes se achican hasta caber en cualquier pantalla
 const fitBig = (b) => { const ov = b.parentNode; if (!ov) return; const W = ov.clientWidth * .92, H = ov.clientHeight * .4; b.querySelectorAll('.big').forEach(e => { e.style.fontSize = ''; const f = parseFloat(getComputedStyle(e).fontSize) || 110, w = e.scrollWidth, h = e.scrollHeight; const k = Math.min(1, w ? W / w : 1, h ? H / h : 1); if (k < 1) e.style.fontSize = Math.floor(f * k) + 'px'; }); };
-const banner = async (html, ms = 1500, cls = '') => { G.FZ_NET && G.FZ_NET.msg(html); const b = document.createElement('div'); b.className = 'fz-ban ' + cls; b.innerHTML = html; $('#fzov').appendChild(b); fitBig(b); await sleep(ms); b.classList.add('out'); setTimeout(() => b.remove(), 400); await sleep(250); };
+const banner = async (html, ms = 1500, cls = '') => { G.FZ_NET && G.FZ_NET.msg(html); const b = document.createElement('div'); b.className = 'fz-ban ' + cls; b.innerHTML = html; $('#fzov').appendChild(b); const wq = G.FZ_CUADRO && G.FZ_CUADRO.ban(b, html, cls); fitBig(b); if (wq) await wq; else await sleep(/\bnb\b/.test(cls) && G.FZ_CUADRO && G.FZ_CUADRO.on ? Math.max(ms, 1500) : ms); b.classList.add('out'); setTimeout(() => b.remove(), 400); await sleep(250); };
 const float = (i, txt, cls = '') => { if (!S) return; const p = S.pl[i]; const v = p.obj.position.clone(); v.y += 2.6; const q = v.project(S.st.cam), r = S.st.r.domElement.getBoundingClientRect();
   const e = document.createElement('div'); e.className = 'fz-float ' + cls; e.innerHTML = txt; e.style.left = ((q.x + 1) / 2 * r.width + r.left) + 'px'; e.style.top = ((1 - q.y) / 2 * r.height + r.top) + 'px'; document.body.appendChild(e); setTimeout(() => e.remove(), 1500); };
 const coinMesh = () => { const TH = T(); if (!S.coinGeo) { S.coinGeo = new TH.CylinderGeometry(.32, .32, .08, 24); S.coinMat = [new TH.MeshStandardMaterial({ color: 0xffc21a, metalness: .8, roughness: .25, emissive: 0x6a4500 }), new TH.MeshStandardMaterial({ map: canvasTex(128, 128, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, 64); g.addColorStop(0, '#fff3a6'); g.addColorStop(.7, '#ffc21a'); g.addColorStop(1, '#d48a00'); c.fillStyle = g; c.fillRect(0, 0, w, h); c.fillStyle = '#b36b00'; c.font = 'bold 70px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('福', w / 2, h / 2 + 4); }), metalness: .6, roughness: .3, emissive: 0x4a3000 })]; }
@@ -452,7 +452,7 @@ const hopTo = async (i, to, last) => { if (S.pl[i].obj && S.pl[i].obj.userData.a
   sfx.land(); o.userData.hitK = .6; S.st.burst(b.clone().setY(b.y + .1), '#fff3d6', 8, { spd: 2.5, size: .35, life: 400, g: 2 });
   await S.st.tween(160, (k) => { const s2 = Math.sin(k * Math.PI); o.scale.set(1 + .12 * s2, 1 - .16 * s2, 1 + .12 * s2); o.userData.lean = 0; });
   o.scale.set(1, 1, 1); S.st.look(o.position.clone(), ...(S.st.portrait ? [7.2, 5.9] : [9.2, 7.6])); };
-const ask = (html, btns, dis = [], cls = '') => new Promise(res => { const o = ovl(`<div class="modal center fz-ask">${html}<div class="fz-btns">${btns.map((b, k) => `<button class="btn ${k ? '' : 'ghost'}" data-k="${k}" ${dis[k] ? 'disabled' : ''}>${b}</button>`).join('')}</div></div>`, cls); $$('[data-k]', o).forEach(b => b.onclick = () => { o.remove(); res(+b.dataset.k); }); });
+const ask = (html, btns, dis = [], cls = '') => new Promise(res => { const o = ovl(`<div class="modal center fz-ask">${html}<div class="fz-btns">${btns.map((b, k) => `<button class="btn ${k ? '' : 'ghost'}" data-k="${k}" ${dis[k] ? 'disabled' : ''}>${b}</button>`).join('')}</div></div>`, cls); G.FZ_CUADRO && G.FZ_CUADRO.ask(o); $$('[data-k]', o).forEach(b => b.onclick = () => { o.remove(); res(+b.dataset.k); }); });
 const human = (i) => S.pl[i].kind === 'human', cpuLv = (i) => S.pl[i].lvl ?? 1; // 0 fácil · 1 normal · 2 difícil
 const teleport = async (i, to) => { const p = S.pl[i]; if (G.FZ_PORTAL) { try { return await G.FZ_PORTAL.warp({ S, placeAll, focus, sfx, act }, [{ i, to }]); } catch (e) { console.warn('portal', e); p.obj.visible = true; p.obj.scale.setScalar(1); p.pos = to; p.hist = []; placeAll(); focus(i); return; } } S.st.burst(p.obj.position.clone().setY(1), ['#9b6bff', '#fff', '#3dd6ff'], 34, { spd: 5, size: .5 }); sfx.event(); await S.st.tween(250, (k) => p.obj.scale.setScalar(1 - k * .95)); p.pos = to; p.hist = []; placeAll(); focus(i); await sleep(300); await S.st.tween(300, (k) => p.obj.scale.setScalar(.05 + eBack(k) * .95)); p.obj.scale.setScalar(1); S.st.burst(p.obj.position.clone().setY(1), ['#9b6bff', '#fff', '#3dd6ff'], 34, { spd: 5, size: .5 }); };
 
@@ -539,7 +539,7 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
   else if (avg <= 2) { o0.userData.gaze = -.8; J.emote(o0, '💦'); J.voice(i, 'aw'); J.sad(); setTimeout(() => { if (o0.userData) o0.userData.gaze = 0; }, 1100); }
   else { act(o0, 'jump', 1); J.emote(o0, '🎵', 1000); J.voice(i, 'ok'); }
   await sleep(700);
-  if (nd > 1) await banner(`${vals.join(' + ')} = <b>${tot}</b>`, 900);
+  if (nd > 1) await banner(`${vals.join(' + ')} = <b>${tot}</b>`, 900, 'nb');
   return { n: tot, num };
 };
 // tienda
@@ -638,7 +638,7 @@ const sealCine = async (i) => {
   const TH = T(), p = S.pl[i], B = G.FZ_BOARDS[S.bi], st = S.st, monk = S.monk, ov = $('#fzov'); ov.classList.add('cine');
   // Mario 2026-12-17: la cinemática se puede saltar (⏭). El sello ya se cobró antes; aquí solo se guarda en el libro y se limpia la escena.
   let skp = false, skR, gp = null, bk = null, booked = false; const SKIP = {}, skP = new Promise(r => { skR = r; }), gate = (pr) => Promise.race([pr, skP]).then(v => { if (skp) throw SKIP; return v; });
-  const skb = document.createElement('button'); skb.className = 'fz-hskip fz-cskip'; skb.textContent = 'Saltar ⏭'; skb.onclick = (e) => { e.stopPropagation(); skp = true; skR(); skb.remove(); }; ov.appendChild(skb);
+  const skb = document.createElement('button'); skb.className = 'fz-hskip fz-cskip'; skb.textContent = G.FZ_CUADRO && G.FZ_CUADRO.on ? 'Saltar' : 'Saltar ⏭'; skb.onclick = (e) => { e.stopPropagation(); skp = true; skR(); skb.remove(); document.querySelectorAll('#fzov .fz-ban.fzb-wait').forEach(x => x.remove()); }; ov.appendChild(skb);
   const tw = (...a) => gate(st.tween(...a)), zz = (ms) => gate(sleep(ms)), ban = (...a) => gate(banner(...a));
   const pj = monk.userData.pj, tObj = S.templeObj, tVis = tObj && tObj.visible; p.book = p.book || []; const kk = p.book.length, slot = kk % 2, U = slot ? -256 : 0;
   const now = new Date(), kn = (n) => { const d = '〇一二三四五六七八九'; if (n <= 10) return n === 10 ? '十' : d[n]; return (n >= 20 ? d[Math.floor(n / 10)] : '') + '十' + (n % 10 ? d[n % 10] : ''); };
@@ -924,7 +924,7 @@ const endCine = async (pl, wi, gain) => { const ws = (Array.isArray(wi) ? wi : [
   const CN = G.FZ_JUICE && G.FZ_JUICE.coin; if (CN) mons.forEach((m, j) => CN.burst(st, { mode: 'rain', to: m, n: Math.ceil(n / mons.length), delay: .25 + j * .06 })); // lluvia de monedas 3D que el imán lleva a cada ganador
   else for (let k = 0; k < n; k++) setTimeout(() => { if (!S || S.st !== st) return; const c = emojiSprite('🪙', .45), w0 = mons[k % mons.length].getWorldPosition(new TH.Vector3()), from = w0.clone().add(new TH.Vector3(rnd(-1.6, 1.6), 4.5 + rnd(0, 1.5), rnd(-1.6, 1.6))), to = w0.clone().setY(w0.y + 1.1); c.position.copy(from); st.s.add(c);
       st.tween(420, (e) => { c.position.lerpVectors(from, to, e); c.material.rotation = e * 6; }, (e) => e * e).then(() => { c.visible = false; st.burst(to, ['#ffd45a', '#fff'], 6, { spd: 2, size: .25 }); bell(1047 * Math.pow(2, PENTA[k % 8] / 12), 0, .25, .05); }); }, 250 + k * 120);
-  const nm = ws.map(i => esc(pl[i].name)), who = nm.length > 1 ? nm.slice(0, -1).join(', ') + ' y ' + nm[nm.length - 1] : nm[0]; banner(ws.length > 1 ? `🤝 ¡Empate! ¡${who} ganan!${gain ? `<small>+${gain} 🎉 fichas de fiesta para cada quien</small>` : ''}` : `🏆 ¡${who} gana!${gain ? `<small>+${gain} 🎉 fichas de fiesta</small>` : ''}`, 2400); await sleep(250 + n * 120 + 900); };
+  const nm = ws.map(i => esc(pl[i].name)), who = nm.length > 1 ? nm.slice(0, -1).join(', ') + ' y ' + nm[nm.length - 1] : nm[0]; const bq = banner(ws.length > 1 ? `🤝 ¡Empate! ¡${who} ganan!${gain ? `<small>+${gain} 🎉 fichas de fiesta para cada quien</small>` : ''}` : `🏆 ¡${who} gana!${gain ? `<small>+${gain} 🎉 fichas de fiesta</small>` : ''}`, 2400); await sleep(250 + n * 120 + 900); await bq; };
 // regreso al tablero: la cámara baja desde arriba hasta la ficha del ganador, que brinca con sus monedas
 const boardBack = async (wi) => { const st = S.st, p = S.pl[wi]; if (!p || !p.obj) { focus(0, 18, 22); return; } const at = p.obj.position.clone(); st.look(at, 26, 30); st.camP.copy(st.camT); await sleep(80); focus(wi); await sleep(700); act(p.obj, 'jump', 1.6); st.burst(at.clone().setY(2), ['#ffd45a', '#fff'], 18, { spd: 3 }); sfx.coin(3); };
 // minijuego solo de la compu saltado: resultado al azar pesado por la dificultad de cada una
@@ -952,7 +952,7 @@ const prizeSpace = async (i) => { const p = S.pl[i], IT = G.FZ_ITEMS; if (!G.FZ_
   p.items.push(k); act(p.obj, 'cheer', 2); hud(); await itemFx(i, k); };
 const turnOf = async (i) => {
   S.cur = i; S.who = i; S.miInfo = null; hud(); const p = S.pl[i]; focus(i);
-  await banner(`<span class="dot" style="background:${COLS[i]}"></span> Turno de <b>${esc(p.name)}</b>`, 1000);
+  await banner(`<span class="dot" style="background:${COLS[i]}"></span> Turno de <b>${esc(p.name)}</b>`, 1000, 'nb');
   const nd = await useItem(i); if (!S) return;
   const { n, num } = await rollDice(i, nd);
   await walk(i, n, num); if (num.userData.dice) { const dd = num.userData.dice; num.userData.dice = null; await diceAway(dd); } num.userData.off(); placeAll();
@@ -1049,7 +1049,7 @@ const host = async (lines, at) => {
   st.upd.push(anim);
   const box = document.createElement('div'); box.className = 'fz-host'; $('#fzov').appendChild(box);
   const home = { a: st.camAt.clone(), t: st.camT.clone() };
-  for (let ln of lines) { if (ln && typeof ln === 'object') { if (ln.at) st.look(ln.at.clone(), ln.d || 9, ln.h || 7, ln.side); else if (ln.home) { st.camAt.copy(home.a); st.camT.copy(home.t); } if (ln.act) act(tk, ln.act, 2); ln = ln.t; } else if (Math.random() < .4) act(tk, ['wave', 'cheer', 'bow'][ri(3)], 2); talk = 1; box.innerHTML = `<div class="fz-hb"><b>🦝 Tanuki</b><p>${ln}</p><button title="Siguiente">▶</button><small class="fz-hbt">Toca para seguir</small></div>${lines.length > 1 ? '<button class="fz-hskip">Saltar ⏭</button>' : ''}`;
+  for (let ln of lines) { if (ln && typeof ln === 'object') { if (ln.at) st.look(ln.at.clone(), ln.d || 9, ln.h || 7, ln.side); else if (ln.home) { st.camAt.copy(home.a); st.camT.copy(home.t); } if (ln.act) act(tk, ln.act, 2); ln = ln.t; } else if (Math.random() < .4) act(tk, ['wave', 'cheer', 'bow'][ri(3)], 2); talk = 1; { const CQ = G.FZ_CUADRO && G.FZ_CUADRO.on ? G.FZ_CUADRO : null; box.innerHTML = `<div class="fz-hb${CQ ? ' fzq-hb' : ''}">${CQ ? CQ.tanuki() : '<b>🦝 Tanuki</b>'}<p>${CQ ? CQ.clean(ln) : ln}</p><button title="Siguiente">${CQ ? '<i class="fzq-tri" aria-hidden="true"></i>' : '▶'}</button><small class="fz-hbt">Toca para seguir</small></div>${lines.length > 1 ? `<button class="fz-hskip">${CQ ? 'Saltar' : 'Saltar ⏭'}</button>` : ''}`; }
     // Mario (2026-12-17): Tanuki «habla» con sonidos de animalito mientras el texto aparece letra por letra; tocar completa el texto y la explicación se puede saltar
     const pe = box.querySelector('.fz-hb p'), tn = [], wk = document.createTreeWalker(pe, NodeFilter.SHOW_TEXT); while (wk.nextNode()) { tn.push([wk.currentNode, wk.currentNode.textContent]); wk.currentNode.textContent = ''; }
     const V = G.FZ_JUICE && G.FZ_JUICE.tanuki; let typing = true, ci = 0; V && V.hi();
@@ -1274,7 +1274,7 @@ const testPlay = async () => { hud(); placeAll(); focus(0, 22, 26); await sleep(
     if (!M) await banner('Ese minijuego ya no existe', 1500); else try {
       if (x.t === 'g') { S.forceMini = x.k; await miniRound(); if (S) S.forceMini = null; }
       else if (x.t === 'd') { const ord = await playSub(M, [S.pl[0], S.pl[1]]); if (!S) return; const w = Array.isArray(ord) && ord[0] === 1 ? 1 : 0; focus(w); act(S.pl[w].obj, 'cheer', 2); await banner(`🏆 <b>${esc(S.pl[w].name)}</b> gana el duelo`, 1800); }
-      else { const rs = [], hs = S.pl.map((p, i) => i).filter(i => S.pl[i].kind === 'human'); for (const i of (hs.length ? hs : [0])) { if (!S) return; if (hs.length > 1) await banner(`Turno de <b>${esc(S.pl[i].name)}</b>`, 1300); S.who = i; const r = await playSub(M, [S.pl[i]]); if (!S) return; S.who = null; rs.push([i, Math.max(0, Math.min(1, +r || 0))]); }
+      else { const rs = [], hs = S.pl.map((p, i) => i).filter(i => S.pl[i].kind === 'human'); for (const i of (hs.length ? hs : [0])) { if (!S) return; if (hs.length > 1) await banner(`Turno de <b>${esc(S.pl[i].name)}</b>`, 1300, 'nb'); S.who = i; const r = await playSub(M, [S.pl[i]]); if (!S) return; S.who = null; rs.push([i, Math.max(0, Math.min(1, +r || 0))]); }
         if (S) await banner(rs.map(([i, r]) => `${esc(S.pl[i].name)}: <b>${Math.round(r * 100)}%</b>${r >= .7 ? ' 🏆' : r >= .35 ? ' 🎁' : ''}`).join('<br>'), 2800); }
     } catch (e) { console.error(e); if (S) S.testErr = e; }
     if (!S) return; const er = S.testErr, msg = er ? esc(String((er && er.message) || er)).slice(0, 220) : '';
