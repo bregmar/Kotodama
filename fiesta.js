@@ -342,6 +342,7 @@ const sello = () => S ? (feedB() ? G.FZ_NARA.price : (SELLOS[S.bi] || 20) - (S.f
 // tablero donde el sello se gana llevando comida a los venados (Nara): el «precio» es lo que cuestan las galletas
 const feedB = () => !!(S && G.FZ_BOARDS[S.bi] && G.FZ_BOARDS[S.bi].feed && G.FZ_NARA);
 const canSeal = (i) => feedB() ? !!S.pl[i].senbei : S.pl[i].f >= sello();
+const mecA = () => ({ S, banner, hopTo, teleport, addF, flowF, focus, placeAll, act, sleep, ask, human, hud, sfx, tileY, host, shrineStop, cloudOn, cloudOff, cpuLv, esc, itemFx, float, stepFx, jingle });
 const naA = () => ({ S, banner, ask, human, addF, hud, act, sleep, ovl, esc, tone, hopTo, placeAll, tileY, focus, sfx, crunch: () => { K.noise && ac() && K.noise(0, .09, .35, 1800); tone(1400, 0, .05, 'square', .03); } });
 const KC = { senbei: 0xc98a4a, vs: 0xe0325a, flip: 0x7c4dff, prz: 0xffb31a, blue: 0x3d8bff, red: 0xff4d6d, evt: 0x3cc47c, start: 0xffffff, shop: 0xffb000, item: 0xb36bff, jct: 0x3d8bff, rev: 0x22c3c9, fox: 0xff7a1a, shrine: 0xffd45a, bev: 0xffb21a };
 const KI = { senbei: '鹿', vs: 'VS', flip: '🔄', prz: '🏆', blue: '＋', red: '－', evt: '❓', start: '🏁', shop: '🏪', item: '🎁', jct: '＋', rev: '🌀', fox: '🦊', shrine: '⛩️', bev: '⭐' };
@@ -926,7 +927,7 @@ const walk = async (i, n, num) => {
   const J = G.FZ_JUICE; J && J.forkAhead(i, n); // flechas en el próximo cruce, visibles desde antes de llegar
   for (let k = n; k > 0; k--) { const nx = await choose(i, p.pos, k); p.hist.push(p.pos); p.pos = nx; p.sx.steps++; await hopTo(i, p.pos, k === 1); stepFx(i, p.pos, n - k, k === 1); J && J.forkAhead(i, k - 1);
     if (num && num.userData.set) { if (k > 1) num.userData.set(k - 1); else num.userData.off(); }
-    const kind = S.nodes[p.pos].k; if (kind === 'shrine') { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await shrineStop(i); if (rd && k > 1 && S) await cloudOn(i); } else if (kind === 'senbei' && k > 1 && feedB()) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await G.FZ_NARA.stall(naA(), i, false); if (rd && S) await cloudOn(i); } else if (kind === 'shop' && k > 1 && human(i)) { if ((await ask(`<div class="tn-ask">${G.FZ_TIENDA ? G.FZ_TIENDA.lantern(0, '店') : ''}</div><h3>Pasas por la Tienda de Tanuki</h3>`, ['Seguir', 'Entrar'])) === 1) await shopStop(i); } }
+    const kind = S.nodes[p.pos].k; if (kind === 'shrine') { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await shrineStop(i); if (rd && k > 1 && S) await cloudOn(i); } else if (kind === 'senbei' && k > 1 && feedB()) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await G.FZ_NARA.stall(naA(), i, false); if (rd && S) await cloudOn(i); } else if (k > 1 && G.FZ_MECA && G.FZ_MECA.passes(S, p.pos)) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await G.FZ_MECA.pass(i, mecA(), p.pos); if (rd && S) await cloudOn(i); } else if (kind === 'shop' && k > 1 && human(i)) { if ((await ask(`<div class="tn-ask">${G.FZ_TIENDA ? G.FZ_TIENDA.lantern(0, '店') : ''}</div><h3>Pasas por la Tienda de Tanuki</h3>`, ['Seguir', 'Entrar'])) === 1) await shopStop(i); } }
   J && J.forkOff(); if (S && p.obj && p.obj.userData.ride) { await cloudOff(i); J && J.dust(p.obj.position.clone(), 12); }
 };
 const useItem = async (i) => {
@@ -999,6 +1000,7 @@ const turnOf = async (i) => {
   const { n, num } = await rollDice(i, nd);
   await walk(i, n, num); if (num.userData.dice) { const dd = num.userData.dice; num.userData.dice = null; await diceAway(dd); } num.userData.off(); placeAll();
   await sealToll(i); if (!S) return;
+  if (G.FZ_MECA && !S.forceTile) { await G.FZ_MECA.land(i, mecA()); if (!S) return; } // mecánica única del tablero (fiesta-mecanica.js)
   const t = S.forceTile || S.nodes[p.pos].k; await sleep(250); if (G.FZ_JUICE) { G.FZ_JUICE.label(t); await sleep(380); } // nombre de la casilla con brillo
   const F5 = S.fin5 || {}; if (t === 'blue' || t === 'jct' || t === 'start') { p.sx.blue++; addF(i, F5.blue ? 6 : 3); act(p.obj, Math.random() < .5 ? 'cheer' : 'jump', 1.6); } else if (t === 'red') { p.sx.bad++; addF(i, F5.red ? -1 : -3); p.obj.userData.amp = 1.8; act(p.obj, 'fall'); setTimeout(() => p.obj.userData.amp = 1, 1500); }
   else if (t === 'flip') { S.rev = !S.rev; sfx.event(); S.st.burst(p.obj.position.clone().setY(1.5), ['#7c4dff', '#fff', '#3dd6ff'], 40, { spd: 5 }); await banner(`🔄 <b>¡REVERSA!</b><small>${S.rev ? 'Ahora todos avanzan hacia el otro lado' : 'Todos vuelven a avanzar como al principio'}</small>`, 1800); S.pl.forEach(q => act(q.obj, 'jump', 1)); hud(); }
@@ -1009,6 +1011,7 @@ const turnOf = async (i) => {
   else if (t === 'senbei') { if (feedB()) await G.FZ_NARA.stall(naA(), i, true); else addF(i, 3); }
   else if (t === 'item') { const ks = Object.keys(G.FZ_ITEMS).filter(k => k !== 'sello'), k = ks[ri(ks.length)]; if (p.items.length < 3) { p.items.push(k); hud(); await itemFx(i, k); } else addF(i, 3); hud(); }
   else if (t === 'rev') { p.sx.bad++; await revBack(i); }
+  else if (t === 'fox' && G.FZ_MECA && G.FZ_MECA.fox) { p.sx.bad++; await G.FZ_MECA.fox(i, mecA()); }
   else if (t === 'fox') { p.sx.bad++; await banner('🦊 <b>¡El zorro travieso!</b><small>Se lleva 5 fichas… o un artículo</small>', 1400, 'bad'); if (p.items.length && Math.random() < .5) { p.items.splice(ri(p.items.length), 1); hud(); } else addF(i, -5); }
   if (S && t !== 'vs' && S.round > S.rounds - 3) await clashSpace(i); // últimos 3 turnos: si caes donde está otro, ¡batalla!
   await sleep(500);
@@ -1114,8 +1117,9 @@ const host = async (lines, at) => {
 const boardTour = (B) => { const TH = T(), N = S.nodes, P = (k) => S.pts[k] ? S.pts[k].clone() : null, find = (kind) => { const k = N.findIndex(n => n.k === kind); return k >= 0 ? k : null; };
   const ctr = S.pts.reduce((a, v) => a.add(v), new TH.Vector3()).divideScalar(S.pts.length), L = [];
   L.push({ t: `¡Hola! Soy <b>Tanuki</b>, el perro mapache de Japón, ¡y hoy soy su anfitrión de la Fiesta Kotodama! 🏮`, act: 'wave' });
-  L.push({ t: `Estamos en <b>${esc(B.n)}</b>, ${esc(B.city)}. Dificultad ${'★'.repeat(B.diff)}${'☆'.repeat(Math.max(0, 5 - B.diff))}${B.diff > 5 ? ' ¡Nivel secreto!' : '.'} ${esc(B.d)}`, at: ctr, d: 34, h: 30 });
-  B.rules.forEach((r, k) => L.push({ t: `📜 ${esc(r)}`, at: ctr.clone().add(new TH.Vector3(Math.cos(k * 2) * 8, 0, Math.sin(k * 2) * 8)), d: 22, h: 18, side: k % 2 ? 1 : -1 }));
+  const MQ = G.FZ_MECA && G.FZ_MECA.tour ? G.FZ_MECA.tour(S, P) : null; // Mario: Tanuki explica la mecánica única del mapa, no lo que hay
+  L.push({ t: `Estamos en <b>${esc(B.n)}</b>, ${esc(B.city)}. Dificultad ${'★'.repeat(B.diff)}${'☆'.repeat(Math.max(0, 5 - B.diff))}${B.diff > 5 ? ' ¡Nivel secreto!' : '.'} ${MQ ? '¡Y aquí pasa algo que no pasa en ningún otro mapa!' : esc(B.d)}`, at: ctr, d: 34, h: 30 });
+  if (MQ) MQ.forEach(x => L.push(Object.assign({ key: 'mec' }, x))); else B.rules.forEach((r, k) => L.push({ t: `📜 ${esc(r)}`, at: ctr.clone().add(new TH.Vector3(Math.cos(k * 2) * 8, 0, Math.sin(k * 2) * 8)), d: 22, h: 18, side: k % 2 ? 1 : -1 }));
   L.push({ t: `Todos empiezan aquí 🏁. En tu turno <b>salta y golpea el dado</b>. Antes de tirar puedes tocar <b>🗺️ Ver mapa</b> para ver cuántos pasos hay a cada casilla.`, at: P(S.startAt), d: 9, h: 6 });
   L.push({ t: `Las casillas <b style="color:#3d8bff">azules</b> dan 3 fichas 🎉 y las <b style="color:#ff4d6d">rojas</b> quitan 3. ¡Junta muchas!`, at: P(S.startAt + 2), d: 8, h: 5 });
   const sh = find('shop'); if (sh != null) L.push({ t: `Esta es la <b>Tienda de Tanuki</b>. Cada vez que pasas compras <b>un artículo</b>: dados dobles y triples, el <b>dado lento</b> que va en orden para elegir tu número, o portales.`, at: P(sh), d: 8, h: 5 });
@@ -1124,7 +1128,8 @@ const boardTour = (B) => { const TH = T(), N = S.nodes, P = (k) => S.pts[k] ? S.
   const v = find('vs'); if (v != null) L.push({ t: `¡Casilla <b>VS</b>! Quien cae reta a alguien. Los dos apuestan fichas en secreto y juegan un <b>duelo 1 contra 1</b> por la apuesta más pequeña.`, at: P(v), d: 8, h: 5 });
   const z = find('prz'); if (z != null) L.push({ t: `Casilla de <b>premio 🏆</b>: juegas tú solo un minijuego. Si lo haces muy bien, ganas un artículo de la tienda.`, at: P(z), d: 8, h: 5 });
   const f = find('flip'); if (f != null) L.push({ t: `¡Cuidado con la <b>reversa 🔄</b>! Si alguien cae aquí, <b>todos</b> empiezan a avanzar hacia el otro lado.`, at: P(f), d: 8, h: 5 });
-  const fx = find('fox'); if (fx != null) L.push({ t: `Ese es el <b>zorro travieso 🦊</b>: si caes ahí se lleva fichas o un artículo.`, at: P(fx), d: 8, h: 5 });
+  const fxq = G.FZ_MECA && G.FZ_MECA.foxTour ? G.FZ_MECA.foxTour(S, P) : null; if (fxq) fxq.forEach(x => L.push(Object.assign({ key: 'mec' }, x)));
+  const fx = fxq ? null : find('fox'); if (fx != null) L.push({ t: `Ese es el <b>zorro travieso 🦊</b>: si caes ahí se lleva fichas o un artículo.`, at: P(fx), d: 8, h: 5 });
   const bv = find('bev'); if (bv != null && B.bevTxt) L.push({ t: `⭐ ${B.bevTxt}`, at: P(bv), d: 10, h: 7 });
   const rv = find('rev'); if (rv != null) L.push({ t: `El <b>remolino 🌀</b> te regresa unas casillas.`, at: P(rv), d: 8, h: 5 });
   if (feedB()) { const sb = find('senbei'); if (sb != null) L.push({ t: `Estos son los <b>puestos de shika senbei</b>, las galletas de los venados. Solo se venden aquí, en los lugares más lejanos del parque, y cuestan <b>${G.FZ_NARA.price} fichas</b>.`, at: P(sb), d: 9, h: 6 });
@@ -1149,6 +1154,7 @@ const play = async () => {
     if (G.FZ_RONDA && !S.test) await G.FZ_RONDA(S, S.round, S.rounds, [B.tide && B.tide[S.tideLow ? 0 : 1]]); else await banner(`Ronda <b>${S.round}</b> de ${S.rounds}${S.round === S.rounds ? '<small>¡Última ronda!</small>' : ''}${B.tide ? `<small>${B.tide[S.tideLow ? 0 : 1]}</small>` : ''}`, 1500);
     if (S.round === Math.max(2, S.rounds - 4)) await finalStretch(); else if (S.fin5 && (S.rounds - S.round) % 2 === 0) await surprise();
     if (S.round === S.rounds - 2 && S.rounds >= 4) await host([`¡Quedan solo <b>3 turnos</b>! Desde ahora, si caes en la <b>misma casilla</b> que otro jugador… ¡hay <b>BATALLA</b>! El que gane se lleva 10 fichas.`], S.pts[S.shrineAt].clone()); }
+    if (!mid && G.FZ_MECA) { await G.FZ_MECA.round(mecA()); if (!S) return; hud(); } // lo que pasa en el mapa al empezar la ronda
     for (let i = mid ? (R.ph === 'm' ? S.pl.length : R.i) : 0; i < S.pl.length && S; i++) { fzSave('t', i); await turnOf(i); }
     if (!S) return; S.who = null; fzSave('m'); await miniRound();
   }
@@ -1376,8 +1382,8 @@ G.FZ_FULL = fullOn;
 // partida guardada (guardado.js): solo datos simples de cada jugador; los sellos de casilla se vuelven a poner después
 const fzPlain = (k, v) => (typeof v === 'function' || (v && typeof v === 'object' && (v.isObject3D || v.isTexture || v.isMaterial || v.nodeType))) ? undefined : v;
 const fzSnap = (s, x) => ({ bi: s.bi, rounds: s.rounds, round: s.round, ph: (x && x.ph) || 'r', i: (x && x.i) || 0, pl: s.pl.map(p => { const o = JSON.parse(JSON.stringify(Object.assign({}, p, { obj: null, book: null, dev: null }), fzPlain)); delete o.obj; delete o.book; delete o.dev; return o; }),
-  bag: s.bag || null, lastMini: s.lastMini || null, fin5: s.fin5 || null, rev: !!s.rev, marks: Object.fromEntries(Object.entries(s.marks || {}).map(([at, m]) => [at, m.i])) });
-const fzRestore = (r) => { S.round = r.round; S.bag = r.bag; S.lastMini = r.lastMini; S.fin5 = r.fin5; S.rev = r.rev; S.marks0 = r.marks || null; S.res = r;
+  bag: s.bag || null, lastMini: s.lastMini || null, fin5: s.fin5 || null, rev: !!s.rev, marks: Object.fromEntries(Object.entries(s.marks || {}).map(([at, m]) => [at, m.i])), mec: G.FZ_MECA && G.FZ_MECA.snap ? G.FZ_MECA.snap(s) : null });
+const fzRestore = (r) => { S.round = r.round; S.bag = r.bag; S.lastMini = r.lastMini; S.fin5 = r.fin5; S.rev = r.rev; S.marks0 = r.marks || null; S.res = r; if (r.mec) { S.mec = r.mec; G.FZ_MECA && G.FZ_MECA.refresh(S); }
   S.pl.forEach((p, i) => { const q = r.pl[i]; if (q && S.nodes[q.pos]) p.pos = q.pos; }); };
 G.FZ_RESUME = (r) => { const pl = r.pl.map(p => Object.assign({}, p)); return open(pl, r.rounds, r.bi, null, r); };
 G.FZ_SNAP = (x) => S && fzSnap(S, x);
@@ -1387,7 +1393,7 @@ const open = async (players, rounds, bi = 0, test = null, res = null) => { fullO
   ov.innerHTML = `<div class="fz-stage" id="fzst"></div><div class="fz-top"><button class="pz-x" id="fzx">✕</button><b id="fzround"></b><span class="fz-tr"><button class="pz-x" id="fzlk" title="Gráficas consola">✨</button> <button class="pz-x" id="fzm">🎵</button></span></div><button class="fz-rc" id="fzrc" hidden>🎯 Centrar</button><div class="fz-hud" id="fzhud"></div>`;
   document.body.appendChild(ov); wipe(null, '🎉');
   let st; try { st = new Stage($('#fzst')); } catch (e) { ov.remove(); document.body.classList.remove('pz-on'); K.toast('Este aparato no puede mostrar 3D'); return; }
-  S = { st, bi, pl: players.map((p, i) => Object.assign({ pos: 0, f: 10, lan: 0, items: [], hist: [], sx: { mini1: 0, miniL: 0, miniF: 0, steps: 0, bad: 0, blue: 0, evt: 0, spent: 0, items: 0, short: 0, lost: 0, shrine: 0 } }, p)), rounds, round: 1, cur: 0, seed: ri(10), test }; S.board = st.s; buildBoard(st, S); try { monkSpot(S); } catch (e) { console.warn('monkSpot', e); } monkUp(); G.FZ_PULIDO && G.FZ_PULIDO(st, S); G.FZ_REACT && G.FZ_REACT(st, S, G.FZ_BOARDS[S.bi]); if (G.FZ_LOOK) { G.FZ_LOOK.attach(st); st.s.userData.look = 1; } S.pl.forEach(p => p.pos = S.startAt); if (res) fzRestore(res);
+  S = { st, bi, pl: players.map((p, i) => Object.assign({ pos: 0, f: 10, lan: 0, items: [], hist: [], sx: { mini1: 0, miniL: 0, miniF: 0, steps: 0, bad: 0, blue: 0, evt: 0, spent: 0, items: 0, short: 0, lost: 0, shrine: 0 } }, p)), rounds, round: 1, cur: 0, seed: ri(10), test }; S.board = st.s; buildBoard(st, S); try { monkSpot(S); } catch (e) { console.warn('monkSpot', e); } monkUp(); G.FZ_PULIDO && G.FZ_PULIDO(st, S); G.FZ_REACT && G.FZ_REACT(st, S, G.FZ_BOARDS[S.bi]); G.FZ_MECA && G.FZ_MECA.setup(st, S); if (G.FZ_LOOK) { G.FZ_LOOK.attach(st); st.s.userData.look = 1; } S.pl.forEach(p => p.pos = S.startAt); if (res) fzRestore(res);
   for (const [i, p] of S.pl.entries()) { p.obj = await makeMon(p.c, 1.4); p.obj.rotation.y = 0; st.s.add(p.obj); st.lk && st.lk.track(p.obj); const ring = new (T().Mesh)(new (T().RingGeometry)(.45, .6, 32), new (T().MeshBasicMaterial)({ color: COLS[i], transparent: true, opacity: .9 })); ring.rotation.x = -Math.PI / 2; ring.position.y = .02; p.obj.add(ring); }
   if (res && S.marks0) { for (const [at, i] of Object.entries(S.marks0)) { try { if (S.tiles[at] && S.pl[i]) await putSeal(+i, +at); } catch (e) { console.warn('sello', e); } } S.marks0 = null; }
   $('#fzx').onclick = () => { if (window.confirm(K.partidas && !test ? '¿Salir de la fiesta? La partida queda guardada en «Continuar».' : '¿Salir de la fiesta? Se pierde esta partida.')) leave(); };
@@ -1572,5 +1578,5 @@ K.partidas && K.partidas.reg('fz', { n: 'Fiesta Kotodama', ico: 'fiesta', keep: 
   snap: (s, x) => fzSnap(s, x || (s.res ? s.res : { ph: 't', i: s.cur || 0 })),
   meta: (s) => { const B = G.FZ_BOARDS[s.bi] || {}; return { t: B.n || 'Fiesta Kotodama', sub: `Ronda ${s.round} de ${s.rounds}`, map: `img/fiesta/maps/${s.bi}.webp`, pl: s.pl.map((p, i) => ({ n: p.name, c: COLS[i], s: `${p.lan} ${p.lan === 1 ? 'sello' : 'sellos'}` })) }; },
   open: (d) => G.FZ_RESUME(d) });
-G._fz = () => S; G._fzClash = (i) => clashSpace(i); G._fzRev = (i) => revBack(i); G._fzShop = (i) => shopStop(i); G._fzIt = (i, k) => itemFx(i, k); G._fzMiniTime = (k) => miniTime(k, MINI[k]); G._fzCloud = (i) => cloudOn(i); G._fzVs = (k, a, b) => playSub(G.FZ_DUEL[k], [S.pl[a], S.pl[b]]); G._fzRoll = async (i, nd) => { const { n, num } = await rollDice(i, nd); return { n, num }; }; G._fzWalk = (i, n, num) => walk(i, n, num); G._fzChoose = (i, at, r) => choose(i, at, r); G._fzMinOn = (on, M) => minOn(on, M); G._fzAsk = ask; G._fzImg = img; G._fzCOLS = COLS; G._fzA = () => ({ S, banner, hopTo, teleport, addF, flowF, focus, placeAll, act, sleep, ask, human, hud, sfx, tileY }); G._fzSeal = (i) => sealCine(i); G._fzShrine = (i) => shrineStop(i); G._fzNaA = () => naA(); G._fzTurn = (i) => turnOf(i); G._fzOpen = open; G._fzToMenu = () => toMenu(); G._fzMini = MINI; G._fzMiniRound = (k) => { S.forceMini = k; S.test = 1; return miniRound().finally(() => { S.forceMini = null; S.test = 0; }); }; G._fzEnd = (pl, w, g) => endCine(pl, w, g); G._fzBack = (w) => boardBack(w);
+G._fz = () => S; G._fzMecA = () => mecA(); G._fzClash = (i) => clashSpace(i); G._fzRev = (i) => revBack(i); G._fzShop = (i) => shopStop(i); G._fzIt = (i, k) => itemFx(i, k); G._fzMiniTime = (k) => miniTime(k, MINI[k]); G._fzCloud = (i) => cloudOn(i); G._fzVs = (k, a, b) => playSub(G.FZ_DUEL[k], [S.pl[a], S.pl[b]]); G._fzRoll = async (i, nd) => { const { n, num } = await rollDice(i, nd); return { n, num }; }; G._fzWalk = (i, n, num) => walk(i, n, num); G._fzChoose = (i, at, r) => choose(i, at, r); G._fzMinOn = (on, M) => minOn(on, M); G._fzAsk = ask; G._fzImg = img; G._fzCOLS = COLS; G._fzA = () => ({ S, banner, hopTo, teleport, addF, flowF, focus, placeAll, act, sleep, ask, human, hud, sfx, tileY }); G._fzSeal = (i) => sealCine(i); G._fzShrine = (i) => shrineStop(i); G._fzNaA = () => naA(); G._fzTurn = (i) => turnOf(i); G._fzOpen = open; G._fzToMenu = () => toMenu(); G._fzMini = MINI; G._fzMiniRound = (k) => { S.forceMini = k; S.test = 1; return miniRound().finally(() => { S.forceMini = null; S.test = 0; }); }; G._fzEnd = (pl, w, g) => endCine(pl, w, g); G._fzBack = (w) => boardBack(w);
 })();
