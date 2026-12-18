@@ -25,7 +25,7 @@ const layer = () => { let l = document.getElementById('ktu'); if (!l) { l = docu
 const rectOf = (el) => { if (!el || !el.isConnected) return null; const r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4) return null; const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || cs.display === 'none' || +cs.opacity === 0) return null; return r; };
 const inView = (r) => r && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight;
 // ¿se ve de verdad? (no tapado por un aviso o ventana encima)
-const onTop = (el, r) => { const x = Math.min(innerWidth - 2, Math.max(1, r.left + r.width / 2)), y = Math.min(innerHeight - 2, Math.max(1, r.top + r.height / 2)); const lay = document.getElementById('ktu'); if (lay) lay.style.display = 'none'; const t = document.elementFromPoint(x, y); if (lay) lay.style.display = ''; return !!t && (t === el || el.contains(t) || t.contains(el)); };
+const onTop = (el, r) => { const x = Math.min(innerWidth - 2, Math.max(1, r.left + r.width / 2)), y = Math.min(innerHeight - 2, Math.max(1, r.top + r.height / 2)); const t = document.elementFromPoint(x, y); /* #ktu no recibe toques (pointer-events: none), así que no tapa la prueba; esconderlo reiniciaba la animación de Tanuki */ return !!t && (t === el || el.contains(t) || t.contains(el)); };
 
 // gestos: tap (toca), hold (mantén), stick (palanca), tap2 (toca aquí y luego allá)
 const DUR = { tap: 2000, hold: 2400, stick: 2600, tap2: 2600, swipe: 2000 };
@@ -47,8 +47,8 @@ const Hand = (steps, o = {}) => {
 };
 
 // Tanuki se asoma por la orilla con un globito que muestra el gesto (sin texto)
-let tanuT = 0;
-const tanuki = (g = 'tap', side = 'l') => { if (performance.now() - tanuT < 6000) return; tanuT = performance.now(); const L = layer(), t = document.createElement('div'); t.className = 'ktu-tanu ' + side;
+let tanuT = -1e9;
+const tanuki = (g = 'tap', side = 'l') => { if (performance.now() - tanuT < 30000 || document.querySelector('#ktu .ktu-tanu')) return; tanuT = performance.now(); const L = layer(), t = document.createElement('div'); t.className = 'ktu-tanu ' + side;
   t.innerHTML = `<img src="${TANU}" alt="" draggable="false"><div class="ktu-bub">${mock(g)}</div>`; L.appendChild(t);
   blip();
   setTimeout(() => t.classList.add('bye'), 3400); setTimeout(() => t.remove(), 4000); };
