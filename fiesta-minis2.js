@@ -92,13 +92,14 @@ MINI.caballitos = { n: 'Carrera de Caballitos', e: '🐴', d: 'Cada quien monta 
     const horse = (c) => { const g = new TH.Group(), wood = Mt(c, { roughness: .5 }); const b = mesh(new TH.BoxGeometry(.6, .5, 1.4), wood, 0, .9, 0); g.add(b); const nk = mesh(new TH.BoxGeometry(.35, .7, .35), wood, 0, 1.3, -.6); nk.rotation.x = -.4; g.add(nk); const hd = mesh(new TH.BoxGeometry(.4, .35, .65), wood, 0, 1.6, -.9); g.add(hd);
       const mane = mesh(new TH.BoxGeometry(.12, .5, .5), Mt(0x3a2618), 0, 1.5, -.55); g.add(mane); [-.3, .3].forEach(x => [-.5, .5].forEach(z => g.add(mesh(new TH.CylinderGeometry(.06, .06, .6, 6), Mt(0x6b4423), x, .45, z)))); const rk = mesh(new TH.TorusGeometry(1.2, .06, 6, 24, Math.PI * .5), Mt(0x6b4423)); rk.rotation.set(0, Math.PI / 2, Math.PI * 1.25); rk.position.y = 1.3; g.add(rk);
       const st2 = mesh(new TH.ConeGeometry(.1, .4, 6), Mt(0xffffff), 0, 1.9, -.8); g.add(st2); return g; };
-    const P = []; for (let i = 0; i < n; i++) { const g = new TH.Group(); const h = horse(col(i)); g.add(h); const mon = await C.makeMon(S0.pl[i].c, 1); mon.position.set(0, 1.1, .1); mon.rotation.y = Math.PI; g.add(mon); g.position.set(lx(i), 0, 0); sc.add(g); P.push({ g, h, mon, z: 0, v: 0, y: 0, vy: 0, last: -1, done: null, cpu: G.FZ_CPU(S0.pl[i]), rate: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'f', rnd(7, 10)), acc: 0, ph: 0 }); }
+    // caballo 3D nuevo (fiesta-caballo.js): pelaje por carril y arreos del color del jugador; el viejo de cajas queda de respaldo
+    const P = []; for (let i = 0; i < n; i++) { const g = new TH.Group(); const h = G.FZ_HORSE ? G.FZ_HORSE(col(i), i) : horse(col(i)); g.add(h); const mon = await C.makeMon(S0.pl[i].c, 1); const seat = h.userData.seatY ? h.userData.seatY - .2 : 1.1; mon.position.set(0, seat, .05); mon.userData.seat = seat; mon.rotation.y = Math.PI; g.add(mon); g.position.set(lx(i), 0, 0); sc.add(g); P.push({ g, h, mon, z: 0, v: 0, y: 0, vy: 0, last: -1, done: null, cpu: G.FZ_CPU(S0.pl[i]), rate: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'f', rnd(7, 10)), acc: 0, ph: 0 }); }
     st.look(new TH.Vector3(0, PA ? 1 : 0, -4), 8 + n * 1.2, PA ? 3.6 : 5.5); st.camP.copy(st.camT);
     // controles: ◀ ⤴️ ▶ (alternar para galopar, botón del centro para saltar)
     const box = document.createElement('div'); box.className = 'fz-pads'; const hs = S0.pl.map((p, i) => i).filter(i => S0.pl[i].kind === 'human'), btnJ = {};
     const cs = [['l', 'b'], ['r', 'b'], ['l', 't'], ['r', 't']];
     hs.forEach((i, k) => { const [x, y] = cs[k]; const el = document.createElement('div'); el.className = `fz-pad2 fz-pad3 ${x} ${y}`; el.style.setProperty('--c', C.COLS[i]);
-      el.innerHTML = `<button data-s="0">◀</button><button data-s="2" class="fz-jmp">⤴️</button><button data-s="1">▶</button>`; box.appendChild(el); btnJ[i] = el.querySelector('.fz-jmp');
+      el.innerHTML = `<button data-s="0">◀</button><button data-s="2" class="fz-jmp">⤴️</button><button data-s="1">▶</button><img class="fz-p3me" src="${(C.img || C.AR().img)(S0.pl[i].c)}" alt="">`; /* la cara del jugador: así su teléfono (sala en vivo) y su control físico encuentran sus botones */ box.appendChild(el); btnJ[i] = el.querySelector('.fz-jmp');
       el.querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); input(i, +b.dataset.s); })); });
     const kd = (e) => { if (e.repeat) return; const m = { ArrowLeft: [0, 0], ArrowRight: [0, 1], ArrowUp: [0, 2], ' ': [0, 2], a: [1, 0], d: [1, 1], w: [1, 2] }[e.key]; if (m && hs[m[0]] != null) input(hs[m[0]], m[1]); };
     addEventListener('keydown', kd); document.getElementById('fzov').appendChild(box); const off = () => { box.remove(); removeEventListener('keydown', kd); };
@@ -115,9 +116,11 @@ MINI.caballitos = { n: 'Carrera de Caballitos', e: '🐴', d: 'Cada quien monta 
         if (btnJ[i]) btnJ[i].classList.toggle('fz-on', dist < 7 && p.y <= 0 && p.done == null);
         if (p.stun > 0) { p.stun -= dt; if (p.cpu && p.stun <= .2) jump(i); }
         p.v *= Math.pow(.6, dt); const z0 = p.z; p.z += p.v * dt; p.ph += p.v * dt * 1.8;
-        fences.forEach(fz => { if (z0 < fz - .6 && p.z >= fz - .6 && p.y < .35) { p.v = 0; p.z = fz - 1.8; p.stun = .7; p.jAt = null; C.sfx.bump(); p.mon.userData.hitK = 1; st.burst(new TH.Vector3(lx(i), .6, -fz), ['#ff4d6d', '#fff'], 10, { spd: 3 }); } });
+        fences.forEach(fz => { if (z0 < fz - .6 && p.z >= fz - .6 && p.y < .35) { p.v = 0; p.z = fz - 1.8; p.stun = .7; p.jAt = null; C.sfx.bump(); p.h.userData.stun && p.h.userData.stun(1); p.mon.userData.hitK = 1; st.burst(new TH.Vector3(lx(i), .6, -fz), ['#ff4d6d', '#fff'], 10, { spd: 3 }); } });
         if (p.y > 0 || p.vy > 0) { p.vy -= 16 * dt; p.y = Math.max(0, p.y + p.vy * dt); if (!p.y) { p.vy = 0; C.sfx.land(); } }
-        p.g.position.set(lx(i) + (p.stun > 0 ? Math.sin(t * 40) * .06 : 0), p.y, -p.z); p.h.rotation.x = p.y > 0 ? -.25 : Math.sin(p.ph) * .25 * Math.min(1, p.v / 6); p.mon.userData.lean = Math.sin(p.ph) * .2;
+        p.g.position.set(lx(i) + (p.stun > 0 ? Math.sin(t * 40) * .06 : 0), p.y, -p.z); if (p.h.userData.run) { p.h.userData.air(p.y > 0 ? Math.min(1, p.y * 1.6 + .3) : 0); p.h.userData.run(t, p.stun > 0 ? 0 : p.v, dt); p.mon.position.y = p.mon.userData.seat + (p.h.userData.bob || 0) * 1.1; p.mon.rotation.x = -(p.h.userData.body.rotation.x) * .8;
+          if (p.v > 3.5 && p.y <= 0 && Math.random() < dt * p.v * .9) st.burst(new TH.Vector3(lx(i) + rnd(-.25, .25), .1, -p.z + .6), ['#e6c793', '#fff6e0'], 3, { spd: 1.2, size: .3, life: 450, g: -1 }); } // polvito de los cascos
+        else p.h.rotation.x = p.y > 0 ? -.25 : Math.sin(p.ph) * .25 * Math.min(1, p.v / 6); p.mon.userData.lean = Math.sin(p.ph) * .2;
         if (p.done == null && p.z >= L) { p.done = t; order.push(i); C.sfx.fan(); st.confetti(p.g.position.clone().setY(2), 40); } });
       // la cámara encuadra a todos los caballitos (no solo al de adelante)
       const zs = P.filter(p => p.done == null).map(p => p.z), Z2 = zs.length ? zs : P.map(p => p.z), lo = Math.min(...Z2), hi = Math.max(...Z2), sp = Math.min(30, hi - lo);
