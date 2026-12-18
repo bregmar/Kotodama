@@ -1,0 +1,108 @@
+/* botones.css — «Botón Koban»: identidad propia de los botones de los minijuegos (Mario 2026-12-18).
+   Medallón redondo con canto dorado acuñado (como una moneda koban), centro de laca del color del jugador,
+   brillo de vidrio, grosor 3D que se hunde al tocar y una placa pequeña superpuesta (etiqueta o sello).
+   Los botones de un mismo control van más separados para no tocar el de al lado por error.
+   Solo CSS: los minijuegos no cambian. :is(#fzov,.fzc) da prioridad sobre los estilos propios de cada archivo. */
+:root{
+  --kb-gold:conic-gradient(from 210deg,#fff4bf,#e7b13a 12%,#8f5d14 24%,#f4cb55 36%,#fff7d0 48%,#d4972a 60%,#7c4c0f 72%,#eab940 86%,#fff4bf);
+  --kb-ink:#2a1506;
+}
+/* ---------- medallón base ---------- */
+:is(#fzov,.fzc) :is(.fz-pad2 button,.fzv-pad button,.fz-pad4 button,.fz-spush,.fz-sdodge),
+:is(#fzov,.fzc) .fz-pad.tap{
+  --bc:var(--c,#3d8bff);
+  position:relative;box-sizing:border-box;padding:0;margin:0;border-radius:50%!important;
+  border:6px solid transparent!important;color:#fff!important;
+  background:
+    radial-gradient(ellipse 62% 40% at 50% 26%,#ffffffa6,#ffffff00 70%) padding-box,
+    radial-gradient(circle at 50% 120%,#00000000 40%,#00000059 70%) padding-box,
+    radial-gradient(circle at 50% 38%,color-mix(in srgb,var(--bc) 70%,#fff) 0,var(--bc) 48%,color-mix(in srgb,var(--bc) 60%,#000) 100%) padding-box,
+    var(--kb-gold) border-box!important;
+  box-shadow:0 0 0 3px var(--kb-ink),inset 0 0 0 2px #0006,inset 0 -7px 10px #0004,0 7px 0 var(--kb-ink),0 12px 18px #0007!important;
+  text-shadow:0 2px 0 #0006,0 0 6px #0005;
+  transition:transform .08s,box-shadow .08s,filter .08s;
+  -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;
+}
+/* canto acuñado: muescas finas sobre el aro dorado */
+:is(#fzov,.fzc) :is(.fz-pad2 button,.fzv-pad button,.fz-pad4 button,.fz-spush,.fz-sdodge)::before,
+:is(#fzov,.fzc) .fz-pad.tap::before{
+  content:'';position:absolute;inset:-6px;border-radius:50%;pointer-events:none;
+  background:repeating-conic-gradient(#0000 0 7deg,#5a3510b0 7deg 9deg);
+  -webkit-mask:radial-gradient(closest-side,#0000 calc(100% - 6px),#000 calc(100% - 5px));mask:radial-gradient(closest-side,#0000 calc(100% - 6px),#000 calc(100% - 5px));
+}
+/* sello pequeño superpuesto (abajo a la derecha) en botones de dirección y de acción sin etiqueta */
+:is(#fzov,.fzc) :is(.fz-pad2 button,.fzv-pad button)::after{
+  content:'';position:absolute;right:-9px;bottom:-7px;width:26px;height:26px;border-radius:50%;box-sizing:border-box;pointer-events:none;
+  border:3px solid transparent;
+  background:radial-gradient(circle,#fff 0 3px,#0000 4px) padding-box,radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--bc) 65%,#fff),color-mix(in srgb,var(--bc) 70%,#000)) padding-box,var(--kb-gold) border-box;
+  box-shadow:0 0 0 2px var(--kb-ink),0 3px 0 var(--kb-ink);
+}
+/* al tocar: el botón se hunde en su base */
+:is(#fzov,.fzc) :is(.fz-pad2 button,.fzv-pad button,.fz-pad4 button,.fz-spush,.fz-sdodge):is(:active,.hold,.gp-hit,.fzc-hit),
+:is(#fzov,.fzc) .fz-pad.tap:is(:active,.on,.fzc-hit){
+  transform:translateY(5px)!important;filter:brightness(1.18);
+  box-shadow:0 0 0 3px var(--kb-ink),inset 0 0 0 2px #0006,inset 0 -4px 8px #0004,0 2px 0 var(--kb-ink),0 4px 8px #0006,0 0 22px color-mix(in srgb,var(--bc) 70%,#fff)!important;
+}
+:is(#fzov,.fzc) :is(.fz-pad2 button,.fzv-pad button,.fz-pad4 button,.fz-spush,.fz-sdodge).hit,
+:is(#fzov,.fzc) .fz-pad.tap.hit{animation:kbPress .16s ease-out}
+@keyframes kbPress{40%{transform:translateY(5px) scale(.96);filter:brightness(1.25)}}
+
+/* ---------- flechas y botones de los controles de grupo (◀ personaje ▶, ◀ ⤴ ▶, 1 2 3) ---------- */
+:is(#fzov,.fzc) .fz-pad2{gap:26px;padding:10px 16px 14px;border-radius:999px;border:3px solid color-mix(in srgb,var(--c) 80%,#000);
+  background:linear-gradient(#0000004d,#00000080);box-shadow:inset 0 2px 0 #ffffff26,0 6px 16px #0005}
+:is(#fzov,.fzc) .fz-pad2 button{width:88px;height:88px;font:900 34px/1 system-ui}
+:is(#fzov,.fzc) .fz-pad2 img:not(.fz-gl){width:46px;height:46px;filter:drop-shadow(0 3px 2px #0007)}
+:is(#fzov,.fzc) .fz-pad2.fz-pad3 .fz-jmp{width:96px;height:96px;--bc:#ef9d14}
+
+/* ---------- duelos VS ---------- */
+:is(#fzov,.fzc) .fzv-pad{gap:24px;padding:10px 16px 14px;border-radius:999px;border:3px solid color-mix(in srgb,var(--c) 80%,#000);background:linear-gradient(#0000004d,#00000080);box-shadow:inset 0 2px 0 #ffffff26,0 6px 16px #0005}
+:is(#fzov,.fzc) .fzv-pad button{min-width:0;width:86px;height:86px;font:900 32px/1 system-ui}
+:is(#fzov,.fzc) .fzv-pad button.red{--bc:#d81f2a}
+:is(#fzov,.fzc) .fzv-pad button.white{--bc:#e9e4da;color:#4a2a14!important;text-shadow:none}
+:is(#fzov,.fzc) .fzv-pad img:not(.fz-gl){width:42px;height:42px;filter:drop-shadow(0 3px 2px #0007)}
+:is(#fzov,.fzc) .fzv-pad button img.fz-gl{width:1.5em!important;height:1.5em!important;vertical-align:middle}
+@media (max-width:560px){:is(#fzov,.fzc) .fzv-pad{gap:18px;padding:8px 12px 12px}:is(#fzov,.fzc) .fzv-pad button{width:68px;height:68px;font-size:26px}:is(#fzov,.fzc) .fzv-pad img:not(.fz-gl){width:32px;height:32px}}
+
+/* ---------- cruceta de 4 direcciones (ritmo) ---------- */
+:is(#fzov,.fzc) .fz-pad4{grid-template-columns:repeat(3,70px);grid-template-rows:repeat(3,70px);gap:10px;padding:12px;border:3px solid color-mix(in srgb,var(--c) 80%,#000);background:radial-gradient(circle,#00000033,#00000080)}
+:is(#fzov,.fzc) .fz-pad4 button{--bc:var(--lc,var(--c));width:70px;height:70px;font:900 28px/1 system-ui}
+:is(#fzov,.fzc) .fz-pad4 button.hit{background-blend-mode:normal}
+
+/* ---------- botón grande de tocar / mantener ---------- */
+:is(#fzov,.fzc) .fz-pad.tap{width:138px;height:138px;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:visible}
+:is(#fzov,.fzc) .fz-pad.tap img:not(.fz-gl){width:64px;height:64px;filter:drop-shadow(0 4px 3px #0007)}
+/* la etiqueta es la placa pequeña superpuesta */
+:is(#fzov,.fzc) .fz-pad.tap>b{position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);white-space:nowrap;padding:3px 12px;border-radius:999px;font:900 15px/1.1 system-ui;letter-spacing:.04em;color:#fff;
+  background:linear-gradient(#3a2410,#1c0f05);border:2px solid #e7b13a;box-shadow:0 3px 0 var(--kb-ink),0 4px 8px #0006;z-index:1}
+
+/* ---------- palanca ---------- */
+:is(#fzov,.fzc) .fz-pad.stick{border:6px solid transparent;background:radial-gradient(circle,#00000080 0,#0000004d 62%,#ffffff1f 63%,#0000 66%) padding-box,radial-gradient(circle,#1d1208,#3a2611) padding-box,var(--kb-gold) border-box;
+  box-shadow:0 0 0 3px var(--kb-ink),inset 0 6px 14px #000a,0 8px 16px #0006}
+:is(#fzov,.fzc) .fz-pad.stick.on{box-shadow:0 0 0 3px var(--kb-ink),inset 0 6px 14px #000a,0 0 26px var(--c)}
+:is(#fzov,.fzc) .fz-pad.stick .knob{width:66px;height:66px;margin:-33px;box-sizing:border-box;border:5px solid transparent;
+  background:radial-gradient(ellipse 60% 40% at 50% 26%,#ffffff99,#fff0 70%) padding-box,radial-gradient(circle at 50% 38%,color-mix(in srgb,var(--c) 70%,#fff),var(--c) 50%,color-mix(in srgb,var(--c) 60%,#000)) padding-box,var(--kb-gold) border-box;
+  box-shadow:0 0 0 3px var(--kb-ink),0 6px 0 var(--kb-ink),0 10px 14px #0007}
+
+/* ---------- palanca + botones de acción (sumo, bola, pelea) ---------- */
+:is(#fzov,.fzc) .fz-spad{gap:26px}
+:is(#fzov,.fzc) .fz-sbtns{gap:30px}
+:is(#fzov,.fzc) .fz-spush{width:96px;height:96px;display:flex;flex-direction:column;align-items:center;justify-content:center;font:900 13px system-ui;
+  background:conic-gradient(#0000 var(--cd,360deg),#000b 0) padding-box,
+    radial-gradient(ellipse 62% 40% at 50% 26%,#ffffffa6,#ffffff00 70%) padding-box,
+    radial-gradient(circle at 50% 38%,color-mix(in srgb,var(--bc) 70%,#fff) 0,var(--bc) 48%,color-mix(in srgb,var(--bc) 60%,#000) 100%) padding-box,
+    var(--kb-gold) border-box!important}
+:is(#fzov,.fzc) .fz-sdodge{--bc:#7c4dff;width:80px;height:80px;display:flex;flex-direction:column;align-items:center;justify-content:center;font:900 11px system-ui;
+  background:conic-gradient(#0000 var(--cd,360deg),#000b 0) padding-box,
+    radial-gradient(ellipse 62% 40% at 50% 26%,#ffffffa6,#ffffff00 70%) padding-box,
+    radial-gradient(circle at 50% 38%,color-mix(in srgb,var(--bc) 70%,#fff) 0,var(--bc) 48%,color-mix(in srgb,var(--bc) 60%,#000) 100%) padding-box,
+    var(--kb-gold) border-box!important}
+:is(#fzov,.fzc) .fz-sdodge.fz-hit{--bc:#e0342c}
+:is(#fzov,.fzc) .fz-spush.fz-jump{--bc:#ef9d14}
+:is(#fzov,.fzc) :is(.fz-spush,.fz-sdodge) b{font-size:32px;line-height:1}
+:is(#fzov,.fzc) :is(.fz-spush,.fz-sdodge) b img.fz-gl{width:1.15em!important;height:1.15em!important}
+/* la explicación corta va en la placa superpuesta de abajo */
+:is(#fzov,.fzc) :is(.fz-spush,.fz-sdodge) small{position:absolute;left:50%;bottom:-15px;transform:translateX(-50%);white-space:nowrap;max-width:none;padding:2px 9px;border-radius:999px;font:900 11px/1.15 system-ui;color:#fff;text-shadow:none;opacity:1;
+  background:linear-gradient(#3a2410,#1c0f05);border:2px solid #e7b13a;box-shadow:0 3px 0 var(--kb-ink);z-index:1}
+:is(#fzov,.fzc) .fz-spush.chg{box-shadow:0 0 0 3px var(--kb-ink),0 7px 0 var(--kb-ink),0 0 0 calc(var(--ch,0) * 12px + 3px) #ffd45a99!important}
+:is(#fzov,.fzc) .fz-spush.full{box-shadow:0 0 0 3px var(--kb-ink),0 7px 0 var(--kb-ink),0 0 0 14px #ff5a3aaa!important}
+:is(#fzov,.fzc) :is(.fz-spush,.fz-sdodge).wait{filter:saturate(.45) brightness(.8)}
