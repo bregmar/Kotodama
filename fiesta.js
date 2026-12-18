@@ -969,20 +969,21 @@ const turnOf = async (i) => {
   else if (t === 'fox') { p.sx.bad++; await banner('🦊 <b>¡El zorro travieso!</b><small>Se lleva 5 fichas… o un artículo</small>', 1400, 'bad'); if (p.items.length && Math.random() < .5) { p.items.splice(ri(p.items.length), 1); hud(); } else addF(i, -5); }
   await sleep(500);
 };
-// recta final (últimas 5 rondas): reglas especiales y una sorpresa por ronda para remontar
+// recta final (últimas 5 rondas): reglas especiales y una ayuda pequeña al último, solo de vez en cuando y solo si va de verdad atrás
 const lastIdx = () => S.pl.map((p, i) => i).sort((a, b) => S.pl[a].lan - S.pl[b].lan || S.pl[a].f - S.pl[b].f)[0];
+const behind = (l) => { const a = S.pl[l], top = Math.max(...S.pl.map(p => p.lan)); return a.lan < top || Math.max(...S.pl.map(p => p.f)) - a.f >= 10; };
 const finalStretch = async () => {
   S.fin5 = { blue: true, red: true, dbl: true, cheap: true }; sfx.fan(); S.st.confetti(S.pts[S.shrineAt].clone().setY(4), 80);
-  await host([`¡Atención! Soy Tanuki otra vez… ¡empieza la <b>RECTA FINAL</b>! 🔥`, `Desde ahora las casillas azules dan el doble, las rojas casi no quitan, los minijuegos dan el doble de fichas… ¡y el sello cuesta solo 15!`, `Y en cada ronda habrá una <b>sorpresa</b>. ¡Todavía cualquiera puede ganar!`], S.pts[S.shrineAt].clone());
-  const l = lastIdx(), p = S.pl[l]; focus(l, 6, 9); await banner(`🎁 Para ayudar a <b>${esc(p.name)}</b> (último lugar): <b>+15 fichas</b> y un <b>⛩️ Portal del monje</b>`, 2400); addF(l, 15); if (p.items.length >= 3) p.items.shift(); p.items.push('sello'); hud();
+  await host([`¡Atención! Soy Tanuki otra vez… ¡empieza la <b>RECTA FINAL</b>! 🔥`, `Desde ahora las casillas azules dan el doble, las rojas casi no quitan, los minijuegos dan el doble de fichas… ¡y el sello cuesta solo 15!`, `Y de vez en cuando habrá una <b>sorpresa</b>. ¡Todavía cualquiera puede ganar!`], S.pts[S.shrineAt].clone());
+  const l = lastIdx(), p = S.pl[l]; if (!behind(l)) return; focus(l, 6, 9); await banner(`🎁 Un empujoncito para <b>${esc(p.name)}</b> (último lugar): <b>+5 fichas</b>`, 2000); addF(l, 5); hud();
 };
 const surprise = async () => {
-  const kinds = ['rain', 'shuffle', 'thief', 'dice', 'move'], k = kinds[ri(kinds.length)], l = lastIdx(); sfx.event();
-  if (k === 'rain') { await banner(`🌧️ <b>¡Lluvia de fichas!</b><small>Los dos últimos lugares ganan 10 fichas</small>`, 2000); S.pl.map((p, i) => i).sort((a, b) => S.pl[a].lan - S.pl[b].lan || S.pl[a].f - S.pl[b].f).slice(0, 2).forEach(i => addF(i, 10)); }
+  const l = lastIdx(), kinds = behind(l) ? ['rain', 'shuffle', 'thief', 'dice', 'move'] : ['shuffle'], k = kinds[ri(kinds.length)]; sfx.event();
+  if (k === 'rain') { await banner(`🌧️ <b>¡Lluvia de fichas!</b><small>${esc(S.pl[l].name)} (último lugar) gana 4 fichas</small>`, 2000); addF(l, 4); }
   else if (k === 'shuffle') { await banner('🌀 <b>¡Todos cambian de lugar!</b>', 1500); const ps = S.pl.map(p => p.pos).sort(() => Math.random() - .5); S.pl.forEach((p, i) => { p.pos = ps[i]; p.hist = []; S.st.burst(p.obj.position.clone().setY(1), ['#9b6bff', '#fff'], 20, { spd: 4 }); }); placeAll(); await sleep(700); }
-  else if (k === 'thief') { const r = S.pl.map((p, i) => i).sort((a, b) => S.pl[b].f - S.pl[a].f)[0]; if (r === l) return surprise(); await banner(`🦝 <b>¡El mapache Robin!</b><small>Le quita 8 fichas a ${esc(S.pl[r].name)} y se las da a ${esc(S.pl[l].name)}</small>`, 2400); const d = -addF(r, -8); addF(l, d); }
+  else if (k === 'thief') { const r = S.pl.map((p, i) => i).sort((a, b) => S.pl[b].f - S.pl[a].f)[0]; if (r === l) return surprise(); await banner(`🦝 <b>¡El mapache Robin!</b><small>Le quita 4 fichas a ${esc(S.pl[r].name)} y se las da a ${esc(S.pl[l].name)}</small>`, 2400); const d = -addF(r, -4); addF(l, d); }
   else if (k === 'dice') { await banner(`🎲 <b>¡Dado triple de regalo!</b><small>Para ${esc(S.pl[l].name)}</small>`, 1800); const p = S.pl[l]; if (p.items.length >= 3) p.items.shift(); p.items.push('dado3'); hud(); }
-  else { await banner(`⛩️ <b>¡El templo se acerca!</b><small>${esc(S.pl[l].name)} salta 5 casillas hacia el templo</small>`, 2000); const p = S.pl[l]; for (let s2 = 0; s2 < 5 && p.pos !== S.shrineAt; s2++) { const nx = S.nodes[p.pos].nx.slice().sort((a, b) => distTo(a, S.shrineAt) - distTo(b, S.shrineAt))[0]; p.pos = nx; await hopTo(l, nx); } placeAll(); if (p.pos === S.shrineAt) await shrineStop(l); }
+  else { await banner(`⛩️ <b>¡El templo se acerca!</b><small>${esc(S.pl[l].name)} salta 3 casillas hacia el templo</small>`, 2000); const p = S.pl[l]; for (let s2 = 0; s2 < 3 && p.pos !== S.shrineAt; s2++) { const nx = S.nodes[p.pos].nx.slice().sort((a, b) => distTo(a, S.shrineAt) - distTo(b, S.shrineAt))[0]; p.pos = nx; await hopTo(l, nx); } placeAll(); if (p.pos === S.shrineAt) await shrineStop(l); }
 };
 // premios sorpresa del final: 2 categorías al azar de 12, cada una da +1 sello
 const AWARDS = [
@@ -1092,7 +1093,7 @@ const play = async () => {
     if (B.tide) { S.tideLow = S.round % 2 === 0; G.FZ_TIDE(S, S.tideLow); placeAll(); }
     hud(); if (!mid) { fzSave('r');
     if (G.FZ_RONDA && !S.test) await G.FZ_RONDA(S, S.round, S.rounds, [B.tide && B.tide[S.tideLow ? 0 : 1]]); else await banner(`Ronda <b>${S.round}</b> de ${S.rounds}${S.round === S.rounds ? '<small>¡Última ronda!</small>' : ''}${B.tide ? `<small>${B.tide[S.tideLow ? 0 : 1]}</small>` : ''}`, 1500);
-    if (S.round === Math.max(2, S.rounds - 4)) await finalStretch(); else if (S.fin5) await surprise(); }
+    if (S.round === Math.max(2, S.rounds - 4)) await finalStretch(); else if (S.fin5 && (S.rounds - S.round) % 2 === 0) await surprise(); }
     for (let i = mid ? (R.ph === 'm' ? S.pl.length : R.i) : 0; i < S.pl.length && S; i++) { fzSave('t', i); await turnOf(i); }
     if (!S) return; S.who = null; fzSave('m'); await miniRound();
   }
@@ -1492,7 +1493,7 @@ const fiestaMain = async (P, how, test = null) => {
       <div class="fz-el-top"><button class="fz-el-bk" id="bk" title="Volver">${CHEV(0)}</button><div class="fz-el-h"><small>Paso 3 de 3</small><h2>¿Cuántas rondas?</h2></div>${steps3(3)}</div>
       <div class="fz-el-rs">${ROUNDS.map(([r, t, d, c], k) => `<button class="fz-el-rc ${c} ${rounds === r ? 'on' : ''}" data-r="${r}" style="--i:${k}"><div class="fz-el-rn">${ring(r)}<b>${r}</b><small>rondas</small></div><h3>${t}</h3><p>${d}</p>${prize(r) ? `<span class="fz-el-pz"><i>${STAR}</i>${prize(r)}</span>` : ''}</button>`).join('')}</div>
       <div class="fz-el-sum"><div class="fz-el-sb"><span class="fz-el-sm" style="background-image:url(img/fiesta/maps/${bi}.webp)"></span><span><small>Tablero</small><b>${esc(Bk.n)}</b></span></div><div class="fz-el-pls">${pls}</div></div>
-      <div class="fz-el-bot"><p class="fz-el-note">En las últimas 5 rondas llega la <b>recta final</b>: reglas especiales y una sorpresa por ronda.</p><button class="fz-el-go fz-el-start" id="go"><b>¡Empezar la fiesta!</b>${CHEV(1)}</button></div></div>`;
+      <div class="fz-el-bot"><p class="fz-el-note">En las últimas 5 rondas llega la <b>recta final</b>: reglas especiales y alguna sorpresa.</p><button class="fz-el-go fz-el-start" id="go"><b>¡Empezar la fiesta!</b>${CHEV(1)}</button></div></div>`;
     $('#bk', ov).onclick = () => { ks('back'); wipe(() => mapScreen(), '図'); };
     $$('[data-r]', ov).forEach(b => b.onclick = () => { rounds = +b.dataset.r; ks('move'); const k = ROUNDS.findIndex(x => x[0] === rounds); [523, 659, 784, 1047].slice(0, k + 1).forEach((f, j) => tone(f, j * .06, .18, 'triangle', .05)); $$('[data-r]', ov).forEach(x => x.classList.toggle('on', x === b)); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); });
     $('#go', ov).onclick = () => { ks('start'); startGame(); }; };
