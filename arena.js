@@ -4,7 +4,9 @@ const A = window.ARENA, { $, $$, esc, sfx } = K;
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const app = () => $('#app');
 const TY = A.TYPES;
-const tyBadge = (t) => t === 'neutro' ? `<span class="ar-ty" style="--c:#d9a400">✦ Secreta</span>` : `<span class="ar-ty" style="--c:${TY[t].c}">${TY[t].e} ${TY[t].n}</span>`;
+// íconos dibujados (arena-data.js): nunca emojis en pantalla; los datos guardan lo mismo de siempre
+const ic = (n, c) => window.KICO ? KICO.svg(n, c) : '';
+const tyBadge = (t) => t === 'neutro' ? `<span class="ar-ty" style="--c:#d9a400">${ic('brillo')} Secreta</span>` : `<span class="ar-ty" style="--c:${TY[t].c}">${ic(t)} ${TY[t].n}</span>`;
 const stars = (f) => (f = Math.max(0, Math.min(5, f | 0)), f === 5) ? '<span class="ar-leg">LEGENDARIO</span>' : '★'.repeat(f + 1) + '<span style="opacity:.25">' + '★'.repeat(4 - f) + '</span>';
 const nameOf = (c) => c.nick || A.sp(c.sp).forms[c.f];
 const imgTag = (c, cls = '') => { const src = A.img(c); return `<div class="ar-pic ${c.f === 5 ? 'leg' : ''} ${cls}" style="--c:${TY[A.sp(c.sp).t].c}"><img src="${src}" alt="" loading="lazy">${c.f === 5 ? `<i class="shine" style="-webkit-mask-image:url(${src});mask-image:url(${src})"></i>` : ''}</div>`; };
@@ -202,7 +204,7 @@ K.renderArena = (P, ui) => {
   ctx = ui; const a = A.st(P);
   if (!Object.keys(a.coll).length) return pickStarter(P, true);
   const news = syncNew(P); if (news.length) { K.save(P.id); return reveal(P, news, () => K.renderArena(P, ui)); }
-  if (fixDupStarters(P)) { K.save(P.id); K.toast('Tu huevo repetido ahora es otra criatura inicial 🥚'); }
+  if (fixDupStarters(P)) { K.save(P.id); K.toast('Tu huevo repetido ahora es otra criatura inicial'); }
   if (startersOwned(P) < startersAllowed(P)) return pickStarter(P, false);
   { const g = claimGold(P); if (g.length) { K.save(P.id); return goldReveal(g, () => K.renderArena(P, ui)); } }
   { const d = dexOf(P); if (JSON.stringify(d) !== JSON.stringify(a.dex || {})) { a.dex = d; K.save(P.id); } }
@@ -212,30 +214,30 @@ K.renderArena = (P, ui) => {
     const open = ri <= z; const done = TRAINERS[ri].map((_, ti) => !!a.beaten[ri + '-' + ti]);
     return `<div class="ar-reg ${open ? '' : 'lock'}" style="background-image:linear-gradient(90deg,#000a,#0003 60%,#0000),url(${A.bgUrl(ri)})">
       <div class="ar-regh"><b>${a.badges[ri] ? '🏅 ' : ''}${esc(r)}</b><small>${open ? `Nivel ${4 + ri * 8}–${12 + ri * 8}` : '🔒 Completa la zona ' + (ri + 1) + ' del Camino'}</small></div>
-      ${open ? `<div class="ar-trs">${TRAINERS[ri].map(([n, e], ti) => { const can = ti === 0 || done[ti - 1]; return `<button class="ar-tr ${done[ti] ? 'won' : ''} ${ti === 4 ? 'boss' : ''}" ${can ? `data-fight="${ri}-${ti}"` : 'disabled'}><span>${can ? e : '🔒'}</span><small>${esc(n.split(' ')[0])}${ti === 4 ? ' 👑' : ''}</small>${done[ti] ? '<i>✓</i>' : ''}</button>`; }).join('')}</div>` : ''}
+      ${open ? `<div class="ar-trs">${TRAINERS[ri].map(([n, e], ti) => { const can = ti === 0 || done[ti - 1]; return `<button class="ar-tr ${done[ti] ? 'won' : ''} ${ti === 4 ? 'boss' : ''}" ${can ? `data-fight="${ri}-${ti}"` : 'disabled'}><span>${ic(can ? (KICO.nameOf(e) || 'brillo') : 'candado')}</span><small>${esc(n.split(' ')[0])}${ti === 4 ? ic('corona', 'ar-boss') : ''}</small>${done[ti] ? '<i>✓</i>' : ''}</button>`; }).join('')}</div>` : ''}
     </div>`;
   }).join('');
   const others = K.order().filter(id => id !== P.id && K.state.profiles[id] && K.state.profiles[id].arena && (K.state.profiles[id].arena.team || []).length);
-  const body = `<div class="page ar-home">
+  const body = `<div class="page ar-home kp">
     <div class="ar-hero"><div><h2 style="margin:0">Arena Kotodama</h2><p class="muted" style="margin:4px 0 0">Tus criaturas suben de nivel peleando y evolucionan con tus goshuin.</p></div>
-      <div class="ar-meters"><div class="ar-meter" title="Batallas de hoy">⚡ <b>${en.left}</b>/${en.max}<small>batallas hoy</small></div><div class="ar-meter">🎴 <b>${fs}</b><small>goshuin libres</small></div><div class="ar-meter">🥋 <b>${dj.left}</b><small>puntos dojo</small></div></div></div>
+      <div class="ar-meters"><div class="ar-meter" title="Batallas de hoy">${ic('rayo', 'ar-mi')}<b>${en.left}</b>/${en.max}<small>batallas hoy</small></div><div class="ar-meter">${ic('sello', 'ar-mi')}<b>${fs}</b><small>goshuin libres</small></div><div class="ar-meter">${ic('dojo', 'ar-mi')}<b>${dj.left}</b><small>puntos dojo</small></div></div></div>
     ${en.left === 0 ? `<div class="card tip">Se acabaron las batallas de hoy. Cada lección bien hecha te da <b>3 batallas más</b>. ¡Aprende y vuelve más fuerte!</div>` : ''}
     ${vilCard(P)}
     <h3 class="ar-h">Mi equipo <small class="muted">(hasta 5)</small></h3>
     <div class="ar-team">${team.map(([u, c]) => card(u, c)).join('')}${team.length < 5 ? `<button class="ar-card add" data-coll>＋<small>Agregar</small></button>` : ''}</div>
     <div class="ar-syns"><small>Sinergias:</small> ${A.synHTML(team.map(x => x[1]))}</div>
-    <div class="row" style="gap:10px;flex-wrap:wrap;margin:8px 0 2px"><button class="btn ghost" data-coll>📖 Colección (${Object.keys(a.coll).length})</button><button class="btn ghost" data-kdx>📕 Kotodex (${Object.keys(dexOf(P)).length}/${SEASON})</button><button class="btn ghost" data-help>❓ Cómo se juega</button></div>
+    <div class="row" style="gap:10px;flex-wrap:wrap;margin:8px 0 2px"><button class="btn ghost" data-coll>${ic('libro')} Colección (${Object.keys(a.coll).length})</button><button class="btn ghost" data-kdx>${ic('rollo')} Kotodex (${Object.keys(dexOf(P)).length}/${SEASON})</button><button class="btn ghost" data-help>${ic('pregunta')} Cómo se juega</button></div>
     <h3 class="ar-h">Viaje de batallas</h3>
     <div class="ar-regs">${regs}</div>
-    <div class="ar-essbar">✨ <b>${P.ess || 0}</b> Esencia <small>Se gana con cada lección y repaso bien hecho (sin límite). Úsala en la ficha de la criatura que quieras hacer más fuerte.</small></div>
-    <button class="ar-big pz-entry" data-games style="background:linear-gradient(110deg,#6b3fd1,#e8453c 55%,#ffc83d)"><b>Juegos de mesa y Fiesta</b><small>Fiesta Kotodama, parchís, dominó, ajedrez y dados mentirosos: contra la compu, en un aparato o cada quien en el suyo</small></button>
+    <div class="ar-essbar">${ic('brillo', 'ar-mi')}<b>${P.ess || 0}</b> Esencia <small>Se gana con cada lección y repaso bien hecho (sin límite). Úsala en la ficha de la criatura que quieras hacer más fuerte.</small></div>
+    <button class="ar-big pz-entry" data-games style="background:linear-gradient(110deg,#6b3fd1,#e8453c 55%,#ffc83d)">${ic('dado', 'ar-bigi')}<b>Juegos de mesa y Fiesta</b><small>Fiesta Kotodama, parchís, dominó, ajedrez y dados mentirosos: contra la compu, en un aparato o cada quien en el suyo</small></button>
     <h3 class="ar-h">Más batallas</h3>
-    ${Object.keys(a.coll).length >= 5 ? `<button class="ar-big ar-tower" data-tower style="background-image:linear-gradient(90deg,#1b0f3add,#1b0f3a55),url(${A.bgUrl(7)})"><b>🗼 Torre del Desafío · Piso ${(a.tower || {}).floor || 1}</b><small>Contra la computadora: cada piso es más difícil. Récord: piso ${(a.tower || {}).best || 0}. Premio en Esencia ✨</small></button>` : `<div class="ar-big lock"><b>🔒 Torre del Desafío</b><small>Se abre cuando tengas 5 criaturas (tienes ${Object.keys(a.coll).length})</small></div>`}
-    <button class="ar-big" data-horde style="background-image:linear-gradient(90deg,#0d2f4add,#0d2f4a55),url(${A.bgUrl(5)})"><b>🌊 Hordas</b><small>Cada oleada trae más enemigos y más fuertes. ¿Cuántas aguantas? Récord: ${(a.horde || {}).best || 0} oleadas</small></button>
-    <div class="grid2"><button class="ar-big" data-train style="background-image:linear-gradient(90deg,#2b1d58dd,#2b1d5866),url(${A.bgUrl(Math.min(6, z))})"><b>🌿 Criaturas salvajes</b><small>Batalla de entrenamiento a tu nivel</small></button>
-    <button class="ar-big" data-solo style="background-image:linear-gradient(90deg,#1d3a2edd,#1d3a2e66),url(${A.bgUrl(3)})"><b>🥊 Uno contra uno</b><small>Elige una criatura y pelea contra la compu o alguien de tu familia</small></button>
-    <button class="ar-big" data-live style="background-image:linear-gradient(90deg,#0d3a4add,#0d3a4a66),url(${A.bgUrl(6)})"><b>📡 Pelea en vivo</b><small>Cada quien en su aparato: crea una sala o únete con un código</small></button>
-    <button class="ar-big" data-duels style="background-image:linear-gradient(90deg,#3a1d1ddd,#3a1d1d66),url(${A.bgUrl(7)})"><b>⚔️ Duelo familiar</b><small>${others.length ? 'Reta al equipo de alguien de tu familia' : 'Cuando otra persona tenga equipo, podrás retarla'}</small></button></div>
+    ${Object.keys(a.coll).length >= 5 ? `<button class="ar-big ar-tower" data-tower style="background-image:linear-gradient(90deg,#1b0f3add,#1b0f3a55),url(${A.bgUrl(7)})">${ic('torre', 'ar-bigi')}<b>Torre del Desafío · Piso ${(a.tower || {}).floor || 1}</b><small>Contra la computadora: cada piso es más difícil. Récord: piso ${(a.tower || {}).best || 0}. Premio en Esencia ✨</small></button>` : `<div class="ar-big lock">${ic('candado', 'ar-bigi')}<b>Torre del Desafío</b><small>Se abre cuando tengas 5 criaturas (tienes ${Object.keys(a.coll).length})</small></div>`}
+    <button class="ar-big" data-horde style="background-image:linear-gradient(90deg,#0d2f4add,#0d2f4a55),url(${A.bgUrl(5)})">${ic('ola', 'ar-bigi')}<b>Hordas</b><small>Cada oleada trae más enemigos y más fuertes. ¿Cuántas aguantas? Récord: ${(a.horde || {}).best || 0} oleadas</small></button>
+    <div class="grid2"><button class="ar-big" data-train style="background-image:linear-gradient(90deg,#2b1d58dd,#2b1d5866),url(${A.bgUrl(Math.min(6, z))})">${ic('hoja', 'ar-bigi')}<b>Criaturas salvajes</b><small>Batalla de entrenamiento a tu nivel</small></button>
+    <button class="ar-big" data-solo style="background-image:linear-gradient(90deg,#1d3a2edd,#1d3a2e66),url(${A.bgUrl(3)})">${ic('guante', 'ar-bigi')}<b>Uno contra uno</b><small>Elige una criatura y pelea contra la compu o alguien de tu familia</small></button>
+    <button class="ar-big" data-live style="background-image:linear-gradient(90deg,#0d3a4add,#0d3a4a66),url(${A.bgUrl(6)})">${ic('envivo', 'ar-bigi')}<b>Pelea en vivo</b><small>Cada quien en su aparato: crea una sala o únete con un código</small></button>
+    <button class="ar-big" data-duels style="background-image:linear-gradient(90deg,#3a1d1ddd,#3a1d1d66),url(${A.bgUrl(7)})">${ic('espadas', 'ar-bigi')}<b>Duelo familiar</b><small>${others.length ? 'Reta al equipo de alguien de tu familia' : 'Cuando otra persona tenga equipo, podrás retarla'}</small></button></div>
   </div>`;
   app().innerHTML = ui.header(P) + body + ui.tabsBar(); ui.bindChrome();
   $$('[data-uid]').forEach(b => b.onclick = () => { sfx.tap(); creature(P, b.dataset.uid); });
@@ -304,13 +306,13 @@ const vMusic = {
     this.t = setTimeout(() => this.bar(n + 1), 4 * b * 1000); },
   stop() { this.on = false; clearTimeout(this.t); if (this.au) { this.au.pause(); this.au = null; } }
 };
-const card = (u, c) => `<button class="ar-card" data-uid="${u}" style="--c:${TY[A.sp(c.sp).t].c}">${imgTag(c)}<b>${esc(nameOf(c))}</b><small>Nv ${c.lv} · ${TY[A.sp(c.sp).t].e}</small><span class="ar-st">${stars(c.f)}</span>${c.lv >= A.CAPS[c.f] && c.f < 5 ? (c.evo >= A.COST[c.f] ? '<em data-jump="evo">✨ ¡Puede evolucionar!</em>' : '<em data-jump="gos">🎴 Dale goshuin</em>') : ''}</button>`;
+const card = (u, c) => `<button class="ar-card" data-uid="${u}" style="--c:${TY[A.sp(c.sp).t].c}">${imgTag(c)}<b>${esc(nameOf(c))}</b><small>Nv ${c.lv} ${ic(A.sp(c.sp).t, 'ar-cty')}</small><span class="ar-st">${stars(c.f)}</span>${c.lv >= A.CAPS[c.f] && c.f < 5 ? (c.evo >= A.COST[c.f] ? `<em data-jump="evo">${ic('brillo')} ¡Puede evolucionar!</em>` : `<em data-jump="gos">${ic('sello')} Dale goshuin</em>`) : ''}</button>`;
 // atajos: tocar el aviso lleva directo a evolucionar o a dar goshuin
 document.addEventListener('click', (e) => { const j = e.target.closest && e.target.closest('[data-jump]'); if (!j) return; const b = j.closest('[data-uid]'); if (!b) return; e.stopPropagation(); e.preventDefault();
   const P = K.cur(), uid = b.dataset.uid; if (!P || !A.st(P).coll[uid]) return; document.querySelectorAll('.ar-ov').forEach(o => o.remove());
   if (j.dataset.jump === 'evo') { const c = A.st(P).coll[uid]; if (c.f < 5 && c.lv >= A.CAPS[c.f] && c.evo >= A.COST[c.f]) evolve(P, uid); else creature(P, uid); } else if (freeStamps(P).length) offer(P, uid); else K.goGoshuin(); }, true);
 const back = (P) => K.renderArena(P, ctx);
-const overlay = (html, cls = '') => { const ov = document.createElement('div'); ov.className = 'ar-ov ' + cls; ov.innerHTML = html; document.body.appendChild(ov); return ov; };
+const overlay = (html, cls = '') => { const ov = document.createElement('div'); ov.className = 'ar-ov kp ' + cls; ov.innerHTML = html; document.body.appendChild(ov); return ov; };
 
 const help = () => {
   const ov = overlay(`<div class="modal ar-help"><h3>Cómo se juega</h3>
@@ -415,7 +417,7 @@ const creature = (P, uid) => {
   </div>`, 'sheet');
   const reopen = () => { ov.remove(); creature(P, uid); };
   $('#bk', ov).onclick = () => { ov.remove(); back(P); };
-  const tr = $('#trn', ov); if (tr) tr.onclick = () => { const cost = A.trainCost(c.lv); if ((P.ess || 0) < cost) { K.toast(`Te faltan ${cost - (P.ess || 0)} ✨. ¡Haz una lección!`); return; } P.ess -= cost; c.lv++; c.xp = 0; K.save(P.id); sfx.levelup(); K.announce && K.announce('Level up!'); const st = $('.ar-stage', ov); if (st) { st.classList.add('trainfx'); } setTimeout(() => { ov.remove(); creature(P, uid); }, 900); };
+  const tr = $('#trn', ov); if (tr) tr.onclick = () => { const cost = A.trainCost(c.lv); if ((P.ess || 0) < cost) { K.toast(`Te faltan ${cost - (P.ess || 0)} de Esencia. ¡Haz una lección!`); return; } P.ess -= cost; c.lv++; c.xp = 0; K.save(P.id); sfx.levelup(); K.announce && K.announce('Level up!'); const st = $('.ar-stage', ov); if (st) { st.classList.add('trainfx'); } setTimeout(() => { ov.remove(); creature(P, uid); }, 900); };
   K.spinIntro(ov);
   $('#rn', ov).onclick = () => { sfx.tap(); nameIt(P, uid, () => { ov.remove(); creature(P, uid); }); };
   $('#tm', ov).onclick = () => { sfx.tap(); if (a.team.includes(uid)) { if (a.team.length <= 1) { K.toast('Tu equipo necesita al menos una criatura'); return; } a.team = a.team.filter(x => x !== uid); } else if (a.team.length < 5) a.team.push(uid); K.save(P.id); reopen(); };
@@ -724,7 +726,7 @@ const doFinisher = async (si, ok) => {
   op.hp = vd ? op.hp - vd : 0; hud(); kj.remove(); bt.classList.remove('cine', 'fin', 'wflash');
   call('fin'); floatTxt(1 - si, vd ? '-' + Math.round(vd / B.setup.unit * 100) + ' ❤️' : 'K.O.', 'super'); if (vd) faceIn(1 - si, op, 'hurt', 1600); await sleep(1500);
 };
-const floatTxt = (i, t, cls) => { if (!SC || !SC.monTop) return; const p = SC.monTop(i); const e = document.createElement('div'); e.className = 'ar-float ' + (cls || ''); e.innerHTML = t; e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; document.body.appendChild(e); setTimeout(() => e.remove(), 1500); };
+const floatTxt = (i, t, cls) => { if (!SC || !SC.monTop) return; const p = SC.monTop(i); const e = document.createElement('div'); e.className = 'ar-float kp ' + (cls || ''); e.innerHTML = t; e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; document.body.appendChild(e); setTimeout(() => e.remove(), 1500); };
 const banner = (mv, si, tier) => {
   const b = $('#ban'); if (!b) return; const col = mv.t === 'neutro' ? '#ffd45a' : TY[mv.t].c;
   b.className = 'ar-ban ' + (tier >= 4 ? 'ult' : 'on') + (si ? ' foe' : ''); b.style.setProperty('--c', col); b.innerHTML = `<span>${tier >= 4 ? '¡ATAQUE DEFINITIVO!' : si ? esc(B.sides[1].name) : ''}</span><b>${esc(mv.n)}</b>`;

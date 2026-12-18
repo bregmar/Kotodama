@@ -389,10 +389,11 @@ A.Scene = class {
 const SP = A.Scene.prototype;
 // ---------- lujo: emociones, reacciones del cuerpo y celebración ----------
 SP.awayOf = function (i) { const me = this.P[i], op = this.P[1 - i]; const x = me.x - op.x, z = me.z - op.z, l = Math.hypot(x, z) || 1; return { x: x / l, z: z / l }; };
-const EMO = { angry: '💢', sweat: '💦', dizzy: '💫', joy: '🎵', heart: '💖', spark: '✨', fire: '🔥', shock: '❗', tear: '😣' };
+// burbujas de emoción: íconos dibujados (KICO, arena-data.js), sin emojis
+const EMO = { angry: 'enojo', sweat: 'agua', dizzy: 'aturdido', joy: 'nota', heart: 'corazon', spark: 'brillo', fire: 'fuego', shock: 'aviso', tear: 'agua' };
 SP.emote = function (i, k, ms = 1200) {
   const m = this.mons[i]; if (!m || m.gone || this.dead) return;
-  const p = this.monTop(i), e = document.createElement('div'); e.className = 'ar-emo ' + k; e.textContent = EMO[k] || k;
+  const p = this.monTop(i), e = document.createElement('div'); e.className = 'ar-emo ' + k; e.innerHTML = window.KICO ? KICO.svg(EMO[k] || 'brillo') : '';
   e.style.left = (p.x + (i ? -1 : 1) * 38) + 'px'; e.style.top = (p.y - 4) + 'px'; e.style.animationDuration = ms + 'ms';
   document.body.appendChild(e); setTimeout(() => e.remove(), ms + 60);
 };

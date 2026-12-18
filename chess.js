@@ -15,7 +15,9 @@
       WK.onmessage = (e) => res(e.data); WK.onerror = () => { WK = null; local(); }; WK.postMessage({ fen, opt });
     } catch (e) { local(); }
   });
-  const LEVELS = [{ n: 'Principiante', i: '🐣', depth: 1, ms: 300, noise: 160 }, { n: 'Aprendiz', i: '🐥', depth: 2, ms: 600, noise: 60 }, { n: 'Club', i: '🦊', depth: 3, ms: 1000, noise: 15 }, { n: 'Maestro', i: '🐉', depth: 6, ms: 2200, noise: 0 }];
+  const ic = (n, c) => window.KICO ? KICO.svg(n, c) : '';
+  const dot = (c) => `<i class="ch-dot ${c}"></i>`;
+  const LEVELS = [{ n: 'Principiante', i: 'r_ini', k: '初', depth: 1, ms: 300, noise: 160 }, { n: 'Aprendiz', i: 'r_apr', k: '習', depth: 2, ms: 600, noise: 60 }, { n: 'Club', i: 'r_clu', k: '段', depth: 3, ms: 1000, noise: 15 }, { n: 'Maestro', i: 'r_mae', k: '名', depth: 6, ms: 2200, noise: 0 }];
 
   // ---------- sonidos de madera ----------
   const snd = {
@@ -223,7 +225,7 @@
   };
   G.chGlyph = glyph; G.chGL = GL;
 
-  const plHTML = (c) => { const p = player(c); return `<div class="ch-av ${c}">${p.skin ? `<img src="${esc(p.skin)}" alt="">` : p.kind === 'bot' ? (LEVELS[p.lv || 0].i) : esc((p.name || '?')[0])}</div><div class="ch-nm"><b>${esc(p.name)}</b><small>${c === 'w' ? 'Blancas' : 'Negras'}${p.kind === 'bot' ? ' · ' + LEVELS[p.lv || 0].n : ''}</small></div><div class="ch-caps" data-c="${c}"></div>`; };
+  const plHTML = (c) => { const p = player(c); return `<div class="ch-av ${c}">${p.skin ? `<img src="${esc(p.skin)}" alt="">` : p.kind === 'bot' ? ic(LEVELS[p.lv || 0].i) : esc((p.name || '?')[0])}</div><div class="ch-nm"><b>${esc(p.name)}</b><small>${c === 'w' ? 'Blancas' : 'Negras'}${p.kind === 'bot' ? ' · ' + LEVELS[p.lv || 0].n : ''}</small></div><div class="ch-caps" data-c="${c}"></div>`; };
   const bottomSide = () => S.view === 'b' ? 'b' : 'w';
   const drawPlayers = () => { const b = bottomSide(), t = b === 'w' ? 'b' : 'w'; $('#chpt').innerHTML = plHTML(t); $('#chpb').innerHTML = plHTML(b); drawCaps(); };
   const drawCaps = () => { const val = { p: 1, n: 3, b: 3, r: 5, q: 9 }; let dw = 0; S.capList.forEach(p => { dw += (E.isW(p) ? -1 : 1) * val[p.toLowerCase()]; });
@@ -233,9 +235,9 @@
   const hint = (t) => { const h = $('#chhint'); if (h) h.innerHTML = t; };
   const prompt = () => {
     if (!S || S.over) return; const c = sideOf(S.st.w), p = player(c); drawCaps();
-    if (S.clk && S.clk.paused) return hint('⏸ Reloj en pausa');
-    if (S.clk && S.clk.pend) { const mv = player(c === 'w' ? 'b' : 'w'); const mine = mv.kind === 'human' && (S.mode !== 'live' || (c === 'w' ? 'b' : 'w') === S.me); return hint(mine ? `⏱️ ${esc(mv.name)}: toca <b>tu botón del reloj</b>` : `Esperando que ${esc(mv.name)} toque el reloj…`); }
-    if (p.kind === 'bot') { hint(`${LEVELS[p.lv || 0].i} ${esc(p.name)} está pensando…`); botMove(); return; }
+    if (S.clk && S.clk.paused) return hint(ic('pausa') + ' Reloj en pausa');
+    if (S.clk && S.clk.pend) { const mv = player(c === 'w' ? 'b' : 'w'); const mine = mv.kind === 'human' && (S.mode !== 'live' || (c === 'w' ? 'b' : 'w') === S.me); return hint(mine ? `${ic('reloj')} ${esc(mv.name)}: toca <b>tu botón del reloj</b>` : `Esperando que ${esc(mv.name)} toque el reloj…`); }
+    if (p.kind === 'bot') { hint(`${ic(LEVELS[p.lv || 0].i)} ${esc(p.name)} está pensando<span class="ch-think"><i></i><i></i><i></i></span>`); botMove(); return; }
     if (!humanTurn()) return hint(`Turno de ${esc(p.name)}…`);
     hint(`Turno de <b>${esc(p.name)}</b> (${c === 'w' ? 'blancas' : 'negras'})${S.status && S.status.check ? ' · ¡Jaque!' : ''}`);
   };
@@ -272,7 +274,7 @@
   };
   const afterTurn = () => { if (S.mode === 'local' && S.autoTurn && S.white.kind === 'human' && S.black.kind === 'human') { setTimeout(() => { if (S && !S.over) { S.view = sideOf(S.st.w); S.g.setView(S.view === 'b' ? Math.PI : 0, S.top); drawPlayers(); } }, 350); } };
   const tap = (ev) => {
-    if (!S || S.over) return; if (!canMove()) { if (S.clk && S.clk.pend) { say('Primero toca tu botón del reloj ⏱️'); snd.bad(); } return; }
+    if (!S || S.over) return; if (!canMove()) { if (S.clk && S.clk.pend) { say(ic('reloj') + ' Primero toca tu botón del reloj'); snd.bad(); } return; }
     const w = S.st.w, mine = (s) => S.st.b[s] && E.isW(S.st.b[s]) === w;
     const s = S.g.pick(ev.clientX, ev.clientY, S.selected >= 0 ? null : mine); if (s < 0) { S.selected = -1; S.g.select(-1); return; }
     if (S.selected < 0 || mine(s)) { if (!mine(s)) return; const ms = E.legal(S.st).filter(m => m.f === s); if (S.selected === s) { S.selected = -1; S.g.select(-1); return; } S.selected = s; S.g.select(s, ms); snd.lift(); return; }
@@ -282,9 +284,9 @@
     if (opts.length > 1) return promo(w).then(pr => { if (pr && S && !S.over) act({ t: 'mv', u: E.uci(opts.find(m => m.pr === pr)) }); });
     act({ t: 'mv', u: E.uci(opts[0]) });
   };
-  const promo = (w) => new Promise((res) => { const ov = document.createElement('div'); ov.className = 'ar-ov dark'; ov.innerHTML = `<div class="modal center"><h3>¿En qué se convierte tu peón?</h3><div class="ch-promo">${'qrbn'.split('').map(p => `<button data-p="${p}">${glyph(w ? p.toUpperCase() : p)}</button>`).join('')}</div><button class="btn ghost" id="no">Cancelar</button></div>`;
+  const promo = (w) => new Promise((res) => { const ov = document.createElement('div'); ov.className = 'ar-ov dark kp ch-pm'; ov.innerHTML = `<div class="modal center"><h3>¿En qué se convierte tu peón?</h3><div class="ch-promo">${'qrbn'.split('').map(p => `<button data-p="${p}">${glyph(w ? p.toUpperCase() : p)}</button>`).join('')}</div><button class="btn ghost" id="no">Cancelar</button></div>`;
     document.body.appendChild(ov); ov.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { ov.remove(); res(b.dataset.p); }); $('#no', ov).onclick = () => { ov.remove(); S.selected = -1; S.g.select(-1); res(null); }; });
-  const drawOffer = (c) => { const ov = document.createElement('div'); ov.className = 'ar-ov dark'; ov.innerHTML = `<div class="modal center"><h3>🤝 ${esc(player(c).name)} ofrece tablas</h3><p>¿Aceptas terminar empatados?</p><div class="grid2"><button class="btn ghost" id="no">Seguir jugando</button><button class="btn" id="si">Aceptar</button></div></div>`;
+  const drawOffer = (c) => { const ov = document.createElement('div'); ov.className = 'ar-ov dark kp ch-pm'; ov.innerHTML = `<div class="modal center"><h3>${ic('tablas')} ${esc(player(c).name)} ofrece tablas</h3><p>¿Aceptas terminar empatados?</p><div class="grid2"><button class="btn ghost" id="no">Seguir jugando</button><button class="btn" id="si">Aceptar</button></div></div>`;
     document.body.appendChild(ov); $('#si', ov).onclick = () => { ov.remove(); act({ t: 'draw' }); }; $('#no', ov).onclick = () => { ov.remove(); act({ t: 'nodraw' }); }; };
   const WHY = { mate: 'Jaque mate', ahogado: 'Rey ahogado: tablas', material: 'No queda material para dar mate: tablas', 50: 'Regla de las 50 jugadas: tablas', rep: 'Triple repetición: tablas', tiempo: 'Se acabó el tiempo', 'tiempo-tablas': 'Se acabó el tiempo, pero el rival no puede dar mate: tablas', abandono: 'Abandono', acuerdo: 'Tablas de común acuerdo' };
   const finish = (r) => {
@@ -294,18 +296,19 @@
     const ess = {}; ['w', 'b'].forEach(c => { const p = player(c); if (p.kind !== 'human' || !p.pid || (S.mode === 'live' && c !== S.me)) return; const P = K.state.profiles[p.pid]; if (!P) return;
       P.games = P.games || {}; const g = P.games.ch = P.games.ch || { n: 0, w: 0, d: 0 }; g.n++; if (win === c) g.w++; if (!win) g.d++;
       ess[c] = G.reward ? G.reward(P, win === c ? 'win' : win ? 'lose' : 'draw', S.hist.length) : 0; K.save(P.id); });
-    setTimeout(() => { if (!S || S.dead) return; const ov = document.createElement('div'); ov.className = 'ar-ov dark';
-      const title = win ? `🏆 ¡Ganan las ${win === 'w' ? 'blancas' : 'negras'}!` : '🤝 Tablas';
-      ov.innerHTML = `<div class="pz-win"><div class="pz-conf">${(win ? '♛🎉⭐✨' : '🤝⭐').repeat(6).split(/(?=[\s\S])/u).filter(x => x.trim()).map((x, k) => `<i style="--d:${k * .07}s;--x:${(k * 37) % 100}%">${x}</i>`).join('')}</div><h2>${title}</h2><p style="color:#ddd">${esc(WHY[r.why] || '')}${win ? ' · ' + esc(player(win).name) : ''}</p>
-        ${Object.entries(ess).filter(([, v]) => v).map(([c, v]) => `<p style="color:#ffe9a8">✨ ${esc(player(c).name)}: +${v} Esencia para sus criaturas</p>`).join('')}
-        <div class="grid2" style="margin-top:12px"><button class="btn ghost" id="see">Ver tablero</button><button class="btn" id="ok">Salir</button></div>${S.mode !== 'live' ? '<button class="btn wide gold" id="again" style="margin-top:10px">🔁 Revancha (se cambian los colores)</button>' : ''}</div>`;
+    setTimeout(() => { if (!S || S.dead) return; const ov = document.createElement('div'); ov.className = 'ar-ov dark kp ch-pm ch-endov';
+      const title = win ? `¡Ganan las ${win === 'w' ? 'blancas' : 'negras'}!` : 'Tablas', kanji = win ? (r.why === 'mate' ? '詰' : '勝') : '和';
+      ov.innerHTML = `<div class="pz-win ch-end ${win ? 'won' : 'draw'}"><div class="pz-conf ch-conf">${Array.from({ length: 26 }, (_, k) => `<i class="c${k % 3}" style="--d:${k * .09}s;--x:${(k * 37) % 100}%;--r:${(k * 47) % 360}deg"></i>`).join('')}</div>
+        <div class="ch-crest">${ic(win ? 'trofeo' : 'tablas')}<span>${kanji}</span></div><small class="ch-kick">${win ? 'Victoria' : 'Partida empatada'}</small><h2>${title}</h2><p class="ch-why">${esc(WHY[r.why] || '')}${win ? ' · ' + esc(player(win).name) : ''}</p>
+        ${Object.entries(ess).filter(([, v]) => v).map(([c, v]) => `<p class="ch-ess">${ic('brillo')} ${esc(player(c).name)}: <b>+${v}</b> Esencia para sus criaturas</p>`).join('')}
+        <div class="grid2" style="margin-top:14px"><button class="btn ghost" id="see">Ver tablero</button><button class="btn" id="ok">Salir</button></div>${S.mode !== 'live' ? `<button class="btn wide gold" id="again" style="margin-top:10px">${ic('girar')} Revancha (se cambian los colores)</button>` : ''}</div>`;
       document.body.appendChild(ov); $('#ok', ov).onclick = () => { ov.remove(); leave(); }; $('#see', ov).onclick = () => ov.remove();
       const ag = $('#again', ov); if (ag) ag.onclick = () => { ov.remove(); const cfg = Object.assign({}, S.cfg, { white: S.cfg.black, black: S.cfg.white }); leave(true); start(cfg); }; }, r.why === 'mate' ? 1300 : 700);
   };
   // reloj
   const clockHTML = () => `<div class="ck3"><div class="ck-case"><div class="ck-top"><button class="ck-b" data-c="w"><i></i></button><span class="ck-mid"></span><button class="ck-b" data-c="b"><i></i></button></div>
-      <div class="ck-front"><div class="ck-face" data-f="w"><small>⚪ ${esc(S.white.name)}</small><b>0:00</b></div><div class="ck-face" data-f="b"><small>⚫ ${esc(S.black.name)}</small><b>0:00</b></div></div><div class="ck-foot"></div></div>
-      <div class="ck-tools"><button class="btn sm ghost" id="ckp">⏸ Pausa / corregir</button></div></div>`;
+      <div class="ck-front"><div class="ck-face" data-f="w"><small>${dot('w')}${esc(S.white.name)}</small><b>0:00</b></div><div class="ck-face" data-f="b"><small>${dot('b')}${esc(S.black.name)}</small><b>0:00</b></div></div><div class="ck-foot"></div></div>
+      <div class="ck-tools"><button class="btn sm ghost" id="ckp">${ic('pausa')} Pausa / corregir</button></div></div>`;
   const drawClock = () => { const k = S.clk; if (!k) return; ['w', 'b'].forEach((c, i) => { const f = $(`.ck-face[data-f="${c}"]`); if (!f) return; f.querySelector('b').textContent = fmt(k.t[i]); f.classList.toggle('run', k.run === c && !k.paused && !S.over); f.classList.toggle('low', k.t[i] < 10000);
       const b = $(`.ck-b[data-c="${c}"]`); const up = !S.over && (k.run == null ? c === 'w' : k.run === c); b.classList.toggle('up', up); b.classList.toggle('ready', up && k.pend && sideOf(!S.st.w) === c && player(c).kind === 'human' && (S.mode !== 'live' || c === S.me)); }); };
   const tick = () => { if (!S || S.dead || !S.clk) return; const k = S.clk, now = performance.now(), dt = now - (k.last || now); k.last = now; if (S.off) return drawClock();
@@ -315,9 +318,9 @@
     const mover = sideOf(!S.st.w); if (!k.pend || c !== mover) { if (c === sideOf(S.st.w) && !k.pend) say('Primero haz tu jugada y luego toca tu botón'); return; }
     const p = player(c); if (p.kind !== 'human' || (S.mode === 'live' && c !== S.me)) return; act({ t: 'press', c, tm: k.t.slice() }); };
   const editClock = () => { const k = S.clk; if (!k) return; const was = k.paused; act({ t: 'clk', tm: k.t.slice(), inc: k.inc, paused: true }); const t = k.t.slice(); let inc = k.inc;
-    const ov = document.createElement('div'); ov.className = 'ar-ov dark';
-    const row = (i, c) => `<div class="ck-ed"><b>${c === 'w' ? '⚪' : '⚫'} ${esc(player(c).name)}</b><div class="row"><button class="btn sm ghost" data-a="${i},-60">−1m</button><button class="btn sm ghost" data-a="${i},-10">−10s</button><span class="ck-v" id="v${i}"></span><button class="btn sm ghost" data-a="${i},10">+10s</button><button class="btn sm ghost" data-a="${i},60">+1m</button></div></div>`;
-    ov.innerHTML = `<div class="modal center"><h3>⏸ Reloj en pausa</h3><p class="small muted">Corrige el tiempo si alguien se equivocó.</p>${row(0, 'w')}${row(1, 'b')}<div class="ck-ed"><b>Incremento por jugada</b><div class="row"><button class="btn sm ghost" data-i="-1">−1s</button><span class="ck-v" id="vi"></span><button class="btn sm ghost" data-i="1">+1s</button></div></div><button class="btn wide" id="go">▶ Reanudar</button></div>`;
+    const ov = document.createElement('div'); ov.className = 'ar-ov dark kp ch-pm';
+    const row = (i, c) => `<div class="ck-ed"><b>${dot(c)}${esc(player(c).name)}</b><div class="row"><button class="btn sm ghost" data-a="${i},-60">−1m</button><button class="btn sm ghost" data-a="${i},-10">−10s</button><span class="ck-v" id="v${i}"></span><button class="btn sm ghost" data-a="${i},10">+10s</button><button class="btn sm ghost" data-a="${i},60">+1m</button></div></div>`;
+    ov.innerHTML = `<div class="modal center"><h3>${ic('pausa')} Reloj en pausa</h3><p class="small muted">Corrige el tiempo si alguien se equivocó.</p>${row(0, 'w')}${row(1, 'b')}<div class="ck-ed"><b>Incremento por jugada</b><div class="row"><button class="btn sm ghost" data-i="-1">−1s</button><span class="ck-v" id="vi"></span><button class="btn sm ghost" data-i="1">+1s</button></div></div><button class="btn wide" id="go">Reanudar</button></div>`;
     document.body.appendChild(ov); const show = () => { $('#v0', ov).textContent = fmt(t[0]); $('#v1', ov).textContent = fmt(t[1]); $('#vi', ov).textContent = inc + ' s'; };
     ov.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { const [i, d] = b.dataset.a.split(',').map(Number); t[i] = Math.max(1000, Math.round(t[i] / 1000) * 1000 + d * 1000); show(); });
     ov.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { inc = Math.max(0, Math.min(60, inc + +b.dataset.i)); show(); });
@@ -326,7 +329,7 @@
     let n = 1; const lastMover = sideOf(!S.st.w); if (player(lastMover).kind === 'bot' && S.hist.length >= 2) n = 2;
     const h = S.hist[S.hist.length - n]; S.hist.length -= n; S.keys.length -= n; S.st = E.fromFEN(h.fen); S.capList.length = h.caps; S.thinking = false;
     S.last = S.hist.length ? E.fromUci(E.fromFEN(S.hist[S.hist.length - 1].fen), S.hist[S.hist.length - 1].u) : null; S.g.sync(S.st); S.g.setCaps(S.capList); S.g.mark(S.last); S.status = E.status(S.st, S.keys); S.g.check(S.status.check ? E.kingSq(S.st.b, S.st.w) : -1);
-    if (S.clk) { S.clk.pend = false; if (S.clk.run) S.clk.run = sideOf(S.st.w); } S.selected = -1; drawMoves(); drawClock(); prompt(); say('↩️ Jugada deshecha'); };
+    if (S.clk) { S.clk.pend = false; if (S.clk.run) S.clk.run = sideOf(S.st.w); } S.selected = -1; drawMoves(); drawClock(); prompt(); say(ic('deshacer') + ' Jugada deshecha'); };
   const leave = (quiet) => { if (!S) return; S.dead = true; clearInterval(S.tk); S.re && S.re.stop(); K.live.bar && K.live.bar(null); if (S.mode === 'live') { K.live.forget('ch'); clearInterval(S.sv); if (S.room) K.live.dropHost('ch'); if (!S.over && S.link) S.link.send({ t: 'end' }); } try { S.g.dispose(); } catch (e) { } try { S.link && S.link.close(); S.room && S.room.close(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const o = $('#chov'); if (o) o.remove(); if (!quiet) K._tab && K._tab('arena'); };
 
   const start = (cfg) => {
@@ -341,11 +344,11 @@
     S.view = cfg.mode === 'live' ? cfg.me : (S.white.kind === 'bot' && S.black.kind === 'human') ? 'b' : 'w';
     S.clk = cfg.clock ? { t: [cfg.clock[0] * 60000, cfg.clock[0] * 60000], inc: cfg.clock[1], run: null, pend: false, paused: false, last: performance.now() } : null;
     document.querySelectorAll('.ar-ov').forEach(o => o.remove()); document.body.classList.add('pz-on');
-    const ov = document.createElement('div'); ov.id = 'chov'; ov.className = 'ch' + (S.clk ? ' clk' : '');
-    ov.innerHTML = `<div class="pz-top"><button class="pz-x" id="chx">✕</button><b>♟️ Ajedrez</b>${S.code ? `<span class="pz-code">Sala ${esc(S.code)}</span>` : '<span></span>'}<button class="pz-x" id="chs">${sfx.on ? '🔊' : '🔇'}</button></div>
+    const ov = document.createElement('div'); ov.id = 'chov'; ov.className = 'ch kp' + (S.clk ? ' clk' : '');
+    ov.innerHTML = `<div class="pz-top"><button class="pz-x" id="chx" aria-label="Salir">✕</button><b>${ic('caballo')}Ajedrez</b>${S.code ? `<span class="pz-code">Sala ${esc(S.code)}</span>` : '<span></span>'}<button class="pz-x" id="chs" aria-label="Sonido">${ic(sfx.on ? 'sonido' : 'mudo')}</button></div>
       <div class="ch-main"><div class="ch-col"><div class="ch-pl" id="chpt"></div><div class="ch-stage" id="chst"><div class="ch-msg" id="chmsg"></div></div><div class="ch-pl" id="chpb"></div></div>
       <div class="ch-panel">${S.clk ? clockHTML() : ''}<div class="pz-hint" id="chhint"></div>
-        <div class="ch-btns"><button class="btn sm ghost" id="chv">🔄 Girar</button><button class="btn sm ghost" id="cht">🧭 Vista</button>${S.mode !== 'live' ? '<button class="btn sm ghost" id="chu">↩️ Deshacer</button>' : ''}<button class="btn sm ghost" id="chd">🤝 Tablas</button><button class="btn sm ghost" id="chr">🏳️ Rendirse</button></div>
+        <div class="ch-btns"><button class="btn sm ghost" id="chv">${ic('girar')}<span>Girar</span></button><button class="btn sm ghost" id="cht">${ic('brujula')}<span>Vista</span></button>${S.mode !== 'live' ? `<button class="btn sm ghost" id="chu">${ic('deshacer')}<span>Deshacer</span></button>` : ''}<button class="btn sm ghost" id="chd">${ic('tablas')}<span>Tablas</span></button><button class="btn sm ghost" id="chr">${ic('bandera')}<span>Rendirse</span></button></div>
         <div class="ch-moves" id="chmv"></div></div></div>`;
     document.body.appendChild(ov);
     S.g = Scene3D($('#chst')); S.g.sync(S.st); S.g.setView(S.view === 'b' ? Math.PI : 0, false);
@@ -364,18 +367,18 @@
       if (!ptrs.size) { drag = null; S.pd = null; } };
     st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
     st.addEventListener('wheel', (e) => { e.preventDefault(); S && S.g.orbit(0, 0, e.deltaY > 0 ? 1.06 : 1 / 1.06); custom(); }, { passive: false });
-    const rc = document.createElement('button'); rc.id = 'chrc'; rc.className = 'ch-rc'; rc.textContent = '🎯 Centrar'; st.appendChild(rc);
+    const rc = document.createElement('button'); rc.id = 'chrc'; rc.className = 'ch-rc'; rc.innerHTML = ic('diana') + ' Centrar'; st.appendChild(rc);
     rc.onclick = (e) => { e.stopPropagation(); rc.classList.remove('on'); S.g.setView(S.view === 'b' ? Math.PI : 0, S.top); };
     rc.addEventListener('pointerdown', (e) => e.stopPropagation()); rc.addEventListener('pointerup', (e) => e.stopPropagation());
-    if (!localStorage.getItem('kotodama_chorb')) { localStorage.setItem('kotodama_chorb', '1'); const t = document.createElement('div'); t.className = 'ch-orbtip'; t.textContent = '☝️ Arrastra el tablero para girarlo · 🤏 pellizca para acercar'; st.appendChild(t); setTimeout(() => t.remove(), 4200); }
+    if (!localStorage.getItem('kotodama_chorb')) { localStorage.setItem('kotodama_chorb', '1'); const t = document.createElement('div'); t.className = 'ch-orbtip'; t.textContent = 'Arrastra el tablero para girarlo · pellizca para acercar'; st.appendChild(t); setTimeout(() => t.remove(), 4200); }
     $('#chx').onclick = () => { if (S.over || !S.hist.length || window.confirm('¿Salir de la partida?')) leave(); };
-    $('#chs').onclick = (e) => { sfx.on = !sfx.on; e.target.textContent = sfx.on ? '🔊' : '🔇'; };
+    $('#chs').onclick = (e) => { sfx.on = !sfx.on; e.currentTarget.innerHTML = ic(sfx.on ? 'sonido' : 'mudo'); };
     $('#chv').onclick = () => { $('#chrc').classList.remove('on'); S.view = S.view === 'w' ? 'b' : 'w'; if (S.mode === 'local') S.autoTurn = false; S.g.setView(S.view === 'b' ? Math.PI : 0, S.top); drawPlayers(); };
     $('#cht').onclick = () => { $('#chrc').classList.remove('on'); S.top = !S.top; S.g.setView(S.view === 'b' ? Math.PI : 0, S.top); };
     const u = $('#chu'); if (u) u.onclick = undo;
     $('#chr').onclick = () => { if (S.over) return; const c = S.mode === 'live' ? S.me : (player(sideOf(S.st.w)).kind === 'human' ? sideOf(S.st.w) : sideOf(!S.st.w)); if (window.confirm(`¿${player(c).name} se rinde?`)) act({ t: 'resign', c }); };
     $('#chd').onclick = () => { if (S.over) return; const c = S.mode === 'live' ? S.me : sideOf(S.st.w), o = c === 'w' ? 'b' : 'w';
-      if (player(o).kind === 'bot') { const ev = E.evaluate(S.st) * (sideOf(S.st.w) === o ? 1 : -1); if (ev < -120 || S.st.h > 30) act({ t: 'draw' }); else say('La compu no acepta tablas todavía 😏'); return; }
+      if (player(o).kind === 'bot') { const ev = E.evaluate(S.st) * (sideOf(S.st.w) === o ? 1 : -1); if (ev < -120 || S.st.h > 30) act({ t: 'draw' }); else say('La compu no acepta tablas todavía'); return; }
       if (S.mode === 'live') { act({ t: 'offer', c }); say('Ofreciste tablas…'); return; } drawOffer(c); };
     if (S.clk) { $$('.ck-b').forEach(b => b.onclick = () => pressBtn(b.dataset.c)); $('#ckp').onclick = editClock; S.tk = setInterval(tick, 100); drawClock(); }
     drawPlayers(); drawMoves(); S.status = E.status(S.st, S.keys); prompt();
@@ -391,16 +394,16 @@
     link.onclose = () => { if (!S || S.dead || S.over || S.ended || S.link !== link) return; S.off = true; say('Se cortó la conexión', 'red'); prompt();
       if (S.room) waitBack(); else { const me = S, P = S.P || {};
         S.re = K.live.rejoin({ code: S.code, hello: { t: 'hi', name: P.name, dev: K.live.dev(), skin: P.id ? skinOf(P) : '' }, onQuit: () => { if (S === me) leave(); },
-          onGo: (l2, m) => { if (S !== me || S.dead) { l2.close(); return; } wireLive(l2); syncTo(m.moves, m.clk); l2.send({ t: 'sync', moves: S.hist.map(h => h.u) }); say('📡 ¡De vuelta en la partida!'); } }); } }; };
+          onGo: (l2, m) => { if (S !== me || S.dead) { l2.close(); return; } wireLive(l2); syncTo(m.moves, m.clk); l2.send({ t: 'sync', moves: S.hist.map(h => h.u) }); say(ic('envivo') + ' ¡De vuelta en la partida!'); } }); } }; };
   // anfitrión: espera a que su rival vuelva; si tarda, puede seguir contra la compu
-  const waitBack = () => { const me = S; const show = (t) => { const b = K.live.bar(`<span>📡 ${t}</span><button data-c>🤖 Seguir con la compu</button><button data-q>Salir</button>`);
+  const waitBack = () => { const me = S; const show = (t) => { const b = K.live.bar(`<span>${ic('envivo')} ${t}</span><button data-c>${ic('compu')} Seguir con la compu</button><button data-q>Salir</button>`);
       b.querySelector('[data-q]').onclick = () => { K.live.bar(null); leave(); }; b.querySelector('[data-c]').onclick = () => { K.live.bar(null); if (S !== me) return; S.off = false; S.mode = 'cpu'; S.room && S.room.close(); S.room = null; apply({ t: 'bot', c: S.me === 'w' ? 'b' : 'w' }); }; };
     show(`Esperando a que ${esc(player(S.me === 'w' ? 'b' : 'w').name)} vuelva a la sala ${esc(S.code)}…`); };
   // alguien vuelve a entrar a la sala a media partida
   const resumeRival = (p, m) => { if (!S || S.dead || S.over || S.mode !== 'live' || !S.room) { p.send({ t: 'full' }); return; }
     const o = player(S.me === 'w' ? 'b' : 'w'); if (o.dev ? o.dev !== m.dev && o.name !== m.name : o.name !== m.name) { p.send({ t: 'full' }); return; }
     const old = S.link; S.link = null; if (old) { old.onclose = null; try { old.close(); } catch (e) { } }
-    wireLive(p); p.send({ t: 'go', cfg: S.cfg.wire, me: S.me === 'w' ? 'b' : 'w', moves: S.hist.map(h => h.u), clk: S.clk && { t: S.clk.t.slice(), run: S.clk.run, pend: S.clk.pend, inc: S.clk.inc, paused: S.clk.paused } }); say('📡 ¡Tu rival volvió!'); };
+    wireLive(p); p.send({ t: 'go', cfg: S.cfg.wire, me: S.me === 'w' ? 'b' : 'w', moves: S.hist.map(h => h.u), clk: S.clk && { t: S.clk.t.slice(), run: S.clk.run, pend: S.clk.pend, inc: S.clk.inc, paused: S.clk.paused } }); say(ic('envivo') + ' ¡Tu rival volvió!'); };
   // deja el tablero igual a la lista de jugadas (si la otra lista es más larga o distinta)
   const syncTo = (moves, clk) => { if (!S || !moves) return; const mine = S.hist.map(h => h.u);
     if (clk && S.clk) { Object.assign(S.clk, { t: clk.t.slice(), run: clk.run, pend: clk.pend, inc: clk.inc, paused: clk.paused }); S.clk.last = performance.now(); }
@@ -411,19 +414,19 @@
     drawMoves(); if (S.clk) drawClock(); if (S.status.over) return finish(S.status); prompt(); };
 
   // ---------- menús ----------
-  const ovl = (html, cls = '') => { const o = document.createElement('div'); o.className = 'ar-ov ' + cls; o.innerHTML = html; document.body.appendChild(o); return o; };
+  const ovl = (html, cls = '') => { const o = document.createElement('div'); o.className = 'ar-ov kp ch-pm ' + cls; o.innerHTML = html; document.body.appendChild(o); return o; };
   const skinOf = (P) => { const g = P.games || {}, a = P.arena && P.arena.coll, c = g.skin && a && a[g.skin]; return c && window.ARENA ? ARENA.img(c) : ''; };
   const me = (P) => ({ name: P.name, pid: P.id, kind: 'human', skin: skinOf(P) });
   const pref = (P) => { P.games = P.games || {}; return P.games.chp = P.games.chp || { lv: 1, clock: null, color: 'w' }; };
-  const clockPick = (cur) => `<div class="ch-cl"><span class="small">⏱️ Reloj de torneo:</span><div class="ch-chips"><button data-ck="" class="${!cur ? 'on' : ''}">Sin reloj</button>${PRESETS.map(([m, i]) => `<button data-ck="${m},${i}" class="${cur && cur[0] === m && cur[1] === i ? 'on' : ''}">${m}${i ? '+' + i : ''} min</button>`).join('')}</div></div>`;
+  const clockPick = (cur) => `<div class="ch-cl"><span class="small">${ic('reloj')} Reloj de torneo</span><div class="ch-chips"><button data-ck="" class="${!cur ? 'on' : ''}">Sin reloj</button>${PRESETS.map(([m, i]) => `<button data-ck="${m},${i}" class="${cur && cur[0] === m && cur[1] === i ? 'on' : ''}">${m}${i ? '+' + i : ''} min</button>`).join('')}</div></div>`;
   const wireClock = (ov, set) => ov.querySelectorAll('[data-ck]').forEach(b => b.onclick = () => { ov.querySelectorAll('[data-ck]').forEach(x => x.classList.remove('on')); b.classList.add('on'); set(b.dataset.ck ? b.dataset.ck.split(',').map(Number) : null); });
   G.chessMenu = (P) => {
     const st = P.games && P.games.ch;
-    const ov = ovl(`<div class="modal pz-menu"><h3>♟️ Ajedrez</h3><p class="muted small">Tablero 3D de madera. Toca una pieza y luego su casilla. ${st ? `Llevas ${st.n} partidas, ${st.w} ganadas.` : ''}</p>
-      <button class="btn wide" id="vsc">🤖 Contra la compu</button>
-      <button class="btn wide blue" id="loc" style="margin-top:10px">👨‍👩‍👦 Dos personas en este aparato</button>
-      <button class="btn wide gold" id="liv" style="margin-top:10px">📡 En vivo: cada quien en su aparato</button>
-      <button class="btn wide ghost" id="aca" style="margin-top:10px">🎓 Escuela de ajedrez</button>
+    const ov = ovl(`<div class="modal pz-menu"><h3 class="ch-hd">${ic('caballo', 'ch-hdi')}<span>Ajedrez<small>Tablero 3D de madera · piezas Staunton</small></span>${st ? `<span class="ch-rec"><b>${st.w}</b> ganadas<small>${st.n} partidas</small></span>` : ''}</h3><p class="ch-hdp"></p>
+      <button class="btn wide ch-opt" id="vsc">${ic('compu')}<span><b>Contra la compu</b><small>Cuatro rangos: 初 · 習 · 段 · 名</small></span></button>
+      <button class="btn wide blue ch-opt" id="loc">${ic('familia')}<span><b>Dos personas en este aparato</b><small>El tablero gira para quien le toca</small></span></button>
+      <button class="btn wide gold ch-opt" id="liv">${ic('envivo')}<span><b>En vivo</b><small>Cada quien en su aparato, con código de sala</small></span></button>
+      <button class="btn wide ghost ch-opt" id="aca">${ic('birrete')}<span><b>Escuela de ajedrez</b><small>Piezas, aperturas, táctica y finales</small></span></button>
       <button class="btn wide ghost" id="cl" style="margin-top:10px">Cerrar</button></div>`);
     $('#cl', ov).onclick = () => ov.remove();
     $('#vsc', ov).onclick = () => { ov.remove(); setupCpu(P); };
@@ -432,8 +435,8 @@
     $('#aca', ov).onclick = () => { ov.remove(); K.academy && K.academy.open(P, 'ajz'); };
   };
   const setupCpu = (P) => { const pr = pref(P); let lv = pr.lv, clock = pr.clock, color = pr.color || 'w';
-    const ov = ovl(`<div class="modal pz-menu"><h3>🤖 Contra la compu</h3><div class="ch-lv">${LEVELS.map((l, i) => `<button data-lv="${i}"><span>${l.i}</span><b>${l.n}</b></button>`).join('')}</div>
-      <div class="ch-chips" style="margin:10px 0"><button data-co="w">⚪ Blancas</button><button data-co="b">⚫ Negras</button><button data-co="r">🎲 Al azar</button></div>${clockPick(clock)}
+    const ov = ovl(`<div class="modal pz-menu"><h3>${ic('compu')} Contra la compu</h3><div class="ch-lv">${LEVELS.map((l, i) => `<button data-lv="${i}"><span>${ic(l.i)}</span><b>${l.n}</b></button>`).join('')}</div>
+      <div class="ch-chips" style="margin:10px 0"><button data-co="w">${dot('w')}Blancas</button><button data-co="b">${dot('b')}Negras</button><button data-co="r">${ic('dado')} Al azar</button></div>${clockPick(clock)}
       <div class="grid2" style="margin-top:12px"><button class="btn ghost" id="bk">← Volver</button><button class="btn" id="go">¡Jugar!</button></div></div>`);
     const draw = () => { ov.querySelectorAll('[data-lv]').forEach(b => b.classList.toggle('on', +b.dataset.lv === lv)); ov.querySelectorAll('[data-co]').forEach(b => b.classList.toggle('on', b.dataset.co === color)); };
     ov.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { lv = +b.dataset.lv; draw(); }); ov.querySelectorAll('[data-co]').forEach(b => b.onclick = () => { color = b.dataset.co; draw(); }); wireClock(ov, (v) => clock = v); draw();
@@ -443,8 +446,8 @@
   };
   const setupLocal = (P) => { const ppl = K.order().map(id => K.state.profiles[id]).filter(Boolean); let wId = P.id, bId = (ppl.find(x => x.id !== P.id) || P).id, clock = pref(P).clock;
     const sel = (v, k) => `<select data-k="${k}">${ppl.map(x => `<option value="${x.id}" ${x.id === v ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`;
-    const ov = ovl(`<div class="modal pz-menu"><h3>👨‍👩‍👦 Dos personas, un aparato</h3><p class="muted small">El tablero gira solo para quien le toca. Con reloj, cada quien toca su botón después de jugar.</p>
-      <div class="pz-seats"><label class="pz-seat" style="--a:#f3ead6"><i></i><span>⚪ Blancas</span>${sel(wId, 'w')}</label><label class="pz-seat" style="--a:#222"><i></i><span>⚫ Negras</span>${sel(bId, 'b')}</label></div>${clockPick(clock)}
+    const ov = ovl(`<div class="modal pz-menu"><h3>${ic('familia')} Dos personas, un aparato</h3><p class="muted small">El tablero gira solo para quien le toca. Con reloj, cada quien toca su botón después de jugar.</p>
+      <div class="pz-seats"><label class="pz-seat" style="--a:#f3ead6"><i></i><span>${dot('w')}Blancas</span>${sel(wId, 'w')}</label><label class="pz-seat" style="--a:#222"><i></i><span>${dot('b')}Negras</span>${sel(bId, 'b')}</label></div>${clockPick(clock)}
       <div class="grid2" style="margin-top:12px"><button class="btn ghost" id="bk">← Volver</button><button class="btn" id="go">¡Jugar!</button></div></div>`);
     ov.querySelectorAll('select').forEach(s => s.onchange = () => { if (s.dataset.k === 'w') wId = s.value; else bId = s.value; }); wireClock(ov, (v) => clock = v);
     $('#bk', ov).onclick = () => { ov.remove(); G.chessMenu(P); };
@@ -456,7 +459,7 @@
     K.live.remember('ch', room.code); start(Object.assign({ mode: 'live', me: sv.me, room, code: room.code, P, wire: sv.wire }, sv.wire)); if (!S) return;
     syncTo(sv.moves, sv.clk); if (!S.link) { S.off = true; prompt(); waitBack(); } };
   const liveMenu = (P) => {
-    const ov = ovl(`<div class="modal center pz-menu"><h3>📡 Ajedrez en vivo</h3><p class="muted">Una persona crea la sala y la otra entra con el código en su aparato.</p>
+    const ov = ovl(`<div class="modal center pz-menu"><h3>${ic('envivo')} Ajedrez en vivo</h3><p class="muted">Una persona crea la sala y la otra entra con el código en su aparato.</p>
       ${K.live.backHTML('ch')}<button class="btn wide" id="mk">Crear sala</button><div class="row" style="margin-top:12px;justify-content:center"><input id="cd" maxlength="4" placeholder="CÓDIGO" value="${K.live.recent('ch')}" style="text-transform:uppercase;letter-spacing:.3em;text-align:center;width:150px;font-size:22px;padding:10px;border-radius:14px;border:2px solid var(--line)"><button class="btn blue" id="jn">Entrar</button></div>
       <p class="small muted" id="st"></p><button class="btn ghost" id="bk">← Volver</button></div>`);
     K.live.wireBack(ov, 'ch', (sv) => { ov.remove(); restoreHost(P, sv); }, (c) => { $('#cd', ov).value = c; $('#jn', ov).click(); });
@@ -466,15 +469,15 @@
       try { const link = await K.live.enter(code); ov.remove(); guestLobby(P, link); } catch (e) { $('#st', ov).textContent = K.live.errText(e); } };
   };
   const hostLobby = async (P) => { let room = null, guest = null, link = null, color = 'w', clock = pref(P).clock;
-    const ov = ovl(`<div class="modal center pz-menu"><h3>📡 Sala de ajedrez</h3><div class="ar-code" id="code">····</div><p class="muted small">Dile este código a tu rival. Toca «Entrar» en su aparato.</p>
-      <div class="ch-chips" style="margin:8px 0"><button data-co="w">Juego con ⚪</button><button data-co="b">Juego con ⚫</button><button data-co="r">🎲 Al azar</button></div>${clockPick(clock)}
+    const ov = ovl(`<div class="modal center pz-menu"><h3>${ic('envivo')} Sala de ajedrez</h3><div class="ar-code" id="code">····</div><p class="muted small">Dile este código a tu rival. Toca «Entrar» en su aparato.</p>
+      <div class="ch-chips" style="margin:8px 0"><button data-co="w">Juego con ${dot('w')}</button><button data-co="b">Juego con ${dot('b')}</button><button data-co="r">${ic('dado')} Al azar</button></div>${clockPick(clock)}
       <p id="who" style="font-weight:800;margin:10px 0">Esperando rival…</p><div class="grid2"><button class="btn ghost" id="bk">Cancelar</button><button class="btn" id="go" disabled>¡Empezar!</button></div><p class="small muted" id="st">Abriendo sala…</p></div>`);
     const draw = () => ov.querySelectorAll('[data-co]').forEach(b => b.classList.toggle('on', b.dataset.co === color)); draw();
     ov.querySelectorAll('[data-co]').forEach(b => b.onclick = () => { color = b.dataset.co; draw(); }); wireClock(ov, (v) => clock = v);
     $('#bk', ov).onclick = () => { link && link.close(); room && room.close(); ov.remove(); G.chessMenu(P); };
     let started = false;
     try { room = await K.live.room((p) => { if (started) { p.on((m) => { if (m.t === 'hi') resumeRival(p, m); }); return; }
-        p.on((m) => { if (m.t !== 'hi') return; if (link && link !== p) { if (m.dev && guest && guest.dev === m.dev) { link.onclose = null; try { link.close(); } catch (e) { } } else { p.send({ t: 'full' }); return; } } link = p; guest = { name: m.name, kind: 'human', skin: m.skin || '', dev: m.dev }; $('#who', ov).textContent = `✅ ${m.name} está en la sala`; $('#go', ov).disabled = false; sfx.coin(); });
+        p.on((m) => { if (m.t !== 'hi') return; if (link && link !== p) { if (m.dev && guest && guest.dev === m.dev) { link.onclose = null; try { link.close(); } catch (e) { } } else { p.send({ t: 'full' }); return; } } link = p; guest = { name: m.name, kind: 'human', skin: m.skin || '', dev: m.dev }; $('#who', ov).innerHTML = `${ic('listo')} ${esc(m.name)} está en la sala`; $('#go', ov).disabled = false; sfx.coin(); });
         p.onclose = () => { if (p === link && document.body.contains(ov)) { link = null; guest = null; $('#who', ov).textContent = 'Esperando rival…'; $('#go', ov).disabled = true; } }; });
       $('#code', ov).textContent = room.code; $('#st', ov).textContent = 'Sala abierta';
     } catch (e) { $('#st', ov).textContent = K.live.errText(e); }
@@ -482,7 +485,7 @@
       const cfg = { white: c === 'w' ? mine : guest, black: c === 'w' ? guest : mine, clock }; link.send({ t: 'go', cfg, me: c === 'w' ? 'b' : 'w' }); ov.remove(); started = true; K.live.remember('ch', room.code);
       start(Object.assign({ mode: 'live', me: c, link, room, code: room.code, P, wire: cfg }, cfg)); wireLive(link); };
   };
-  const guestLobby = (P, link) => { const ov = ovl(`<div class="modal center pz-menu"><h3>📡 Sala ${esc(link.code)}</h3><p class="muted small">Ya estás dentro. Espera a que tu rival toque «Empezar».</p><button class="btn ghost" id="bk">Salir</button></div>`);
+  const guestLobby = (P, link) => { const ov = ovl(`<div class="modal center pz-menu"><h3>${ic('envivo')} Sala ${esc(link.code)}</h3><p class="muted small">Ya estás dentro. Espera a que tu rival toque «Empezar».</p><button class="btn ghost" id="bk">Salir</button></div>`);
     $('#bk', ov).onclick = () => { link.close(); ov.remove(); G.chessMenu(P); };
     link.on((m) => { if (m.t === 'full') { K.toast('La sala ya está ocupada'); link.close(); ov.remove(); }
       else if (m.t === 'go') { ov.remove(); K.live.remember('ch', link.code); start(Object.assign({ mode: 'live', me: m.me, link, code: link.code, P }, m.cfg)); wireLive(link); if (m.moves) { syncTo(m.moves, m.clk); link.send({ t: 'sync', moves: S.hist.map(h => h.u) }); } } });
