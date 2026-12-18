@@ -87,7 +87,7 @@ const stage = (host, items) => {
     if (conf.visible) { let any = false; CP.forEach((c, j) => { c.v.y -= 7 * dt; c.v.multiplyScalar(Math.pow(.6, dt)); c.p.addScaledVector(c.v, dt); c.r.x += c.w * dt; c.r.y += c.w * .7 * dt; if (c.p.y > -1) any = true; Mx.position.copy(c.p); Mx.rotation.set(c.r.x, c.r.y, c.r.z); Mx.updateMatrix(); conf.setMatrixAt(j, Mx.matrix); }); conf.instanceMatrix.needsUpdate = true; if (!any) conf.visible = false; }
     const kk = 1 - Math.pow(.02, dt); camX += (tgX - camX) * kk; camZ += (tgZ - camZ) * kk; camY += (tgY - camY) * kk; cam.position.set(camX, camY, camZ); cam.lookAt(camX * .9, 1.2, 0);
     r.render(sc, cam); };
-  api.focus = (k) => { const p = peds[k]; tgX = p.x * .32; tgZ = CD * .88; tgY = 1.9; peds.forEach((q, j) => { q.focusT = j === k ? 1 : 0; }); const t0 = performance.now(); const f = () => { if (dead) return; const e = ease.io(Math.min(1, (performance.now() - t0) / 900)); peds.forEach(q => q.focus = q.focusT ? e : 0); if (e < 1) requestAnimationFrame(f); }; f(); p.spin = 9; };
+  api.focus = (k) => { const p = peds[k]; if (lw > 500) { tgX = p.x * .2; tgZ = CD * .88; tgY = 1.9; } /* en el celular no se mueve: no se corta ningún pedestal */ peds.forEach((q, j) => { q.focusT = j === k ? 1 : 0; }); const t0 = performance.now(); const f = () => { if (dead) return; const e = ease.io(Math.min(1, (performance.now() - t0) / 900)); peds.forEach(q => q.focus = q.focusT ? e : 0); if (e < 1) requestAnimationFrame(f); }; f(); p.spin = 9; };
   api.unfocus = () => { tgX = 0; tgZ = CD; tgY = 2.0; peds.forEach(q => q.focus = 0); };
   api.light = (k, v = 1) => { const p = peds[k]; const t0 = performance.now(), a = p.lit; const f = () => { if (dead) return; const e = Math.min(1, (performance.now() - t0) / 260); p.lit = a + (v - a) * e; if (e < 1) requestAnimationFrame(f); }; f(); if (v > a) p.spin = 6; };
   api.fly = (k) => new Promise(res => { const p = peds[k], t0 = performance.now(); const y0 = p.piv.position.y; const f = () => { if (dead) return res(); const e = Math.min(1, (performance.now() - t0) / 650); p.focus = 1 + e * 1.4; p.piv.position.y = y0 + ease.io(e) * 4; p.spin = 14; if (e < 1) requestAnimationFrame(f); else res(); }; f(); });
@@ -109,7 +109,7 @@ const coins3 = () => { const TH = T(), g = new TH.Group(), tex = kobanTex(), sid
 // objeto de premio: modelo 3D del hilo de objetos si existe; si no, su imagen en un cartel que flota (sin girar)
 const itemObj = (k) => { const TH = T();
   // G.FZ_OBJ.model(k) → { obj, tick(t, dt), dispose() } (hilo «Objetos de premio en 3D», fiesta-objetos.js)
-  try { if (G.FZ_OBJ && G.FZ_OBJ.model) { const m = G.FZ_OBJ.model(k); if (m && m.obj && m.obj.isObject3D) { const w = fitObj(m.obj, 1.6); w.userData.tick = m.tick; w.userData.fzpOwn = () => { try { m.dispose && m.dispose(); } catch (e) { } }; return w; } } } catch (e) { console.warn('FZ_OBJ.model', e); }
+  try { if (G.FZ_OBJ && G.FZ_OBJ.model) { const m = G.FZ_OBJ.model(k); if (m && m.obj && m.obj.isObject3D) { const w = fitObj(m.obj, 2.0); w.userData.tick = m.tick; w.userData.fzpOwn = () => { try { m.dispose && m.dispose(); } catch (e) { } }; return w; } } } catch (e) { console.warn('FZ_OBJ.model', e); }
   const tex = new TH.TextureLoader().load(`img/fiesta/items/${k}.webp`); tex.colorSpace = 'srgb'; const mat = new TH.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }); const sp = new TH.Sprite(mat); sp.scale.set(1.9, 1.9, 1);
   const g = new TH.Group(); g.add(sp); g.userData.flat = true; g.userData.fzpOwn = () => { tex.dispose(); mat.dispose(); }; return g; };
 
