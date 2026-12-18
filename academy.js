@@ -8,16 +8,17 @@
   const unitDone = (P, c, u) => [0, 1, 2].every(l => (prog(P, c.id)[key(u, l)] || 0) >= 3);
   const opened = (P, c, u, l) => { if (u === 0 && l === 0) return true; const p = prog(P, c.id); return l > 0 ? (p[key(u, l - 1)] || 0) > 0 : (p[key(u - 1, 2)] || 0) > 0; };
   const masc = (c, mood = 'idle', sz = 86) => window.mascot ? window.mascot(c.masc || 'tanu', mood, sz) : '';
-  const ovl = (html, cls = '') => { const o = document.createElement('div'); o.className = 'ar-ov ' + cls; o.innerHTML = html; document.body.appendChild(o); return o; };
+  const ic = (n) => window.KICO ? KICO.svg(n) : '', cIcon = (c) => window.KICO ? KICO.emo(c.icon) : esc(c.icon);
+  const ovl = (html, cls = '') => { const o = document.createElement('div'); o.className = 'ar-ov kp ' + cls; o.innerHTML = html; document.body.appendChild(o); return o; };
 
   // mapa de la academia
   AC.open = (P, id) => {
     const c = AC.courses[id]; if (!c) return K.toast('Pronto'); document.querySelectorAll('.ac-map').forEach(o => o.remove());
     const p = prog(P, id), stars = Object.values(p).reduce((a, b) => a + b, 0), total = c.units.length * 9;
-    const ov = ovl(`<div class="ar-sheet ac-map" style="--ac:${c.color}"><div class="row"><button class="btn ghost sm" id="bk">← Volver</button><h2 style="margin:0 0 0 8px">${c.icon} ${esc(c.name)}</h2><span class="pill" style="margin-left:auto">⭐ ${stars}/${total}</span></div>
+    const ov = ovl(`<div class="ar-sheet ac-map" style="--ac:${c.color}"><div class="row"><button class="btn ghost sm" id="bk">← Volver</button><h2 style="margin:0 0 0 8px">${cIcon(c)} ${esc(c.name)}</h2><span class="pill ac-pill" style="margin-left:auto">${ic('estrella')} ${stars}/${total}</span></div>
       <div class="ac-hero">${masc(c, 'happy', 90)}<p>${c.intro}</p></div>
-      ${c.units.map((u, ui) => `<section class="ac-unit ${unitDone(P, c, ui) ? 'done' : ''}"><div class="ac-uh"><span class="ac-k">${esc(u.k)}</span><div><b>Unidad ${ui + 1}: ${esc(u.t)}</b><small>${unitDone(P, c, ui) ? '⛩️ Goshuin conseguido' : '⛩️ 3 estrellas en las 3 lecciones = goshuin'}</small></div></div>
-        <div class="ac-nodes">${u.lessons.map((l, li) => { const s = p[key(ui, li)] || 0, op = opened(P, c, ui, li); return `<div class="ac-n"><button class="node ac-node ${op ? '' : 'lock'}" ${op ? `data-l="${ui}-${li}"` : 'disabled'} style="background:${op ? c.color : '#c9c2d6'}"><span>${op ? li + 1 : '🔒'}</span></button><i class="ac-st">${'★'.repeat(s)}<em>${'★'.repeat(3 - s)}</em></i><div class="ac-lt">${esc(l.t)}</div></div>`; }).join('')}</div></section>`).join('')}
+      ${c.units.map((u, ui) => `<section class="ac-unit ${unitDone(P, c, ui) ? 'done' : ''}"><div class="ac-uh"><span class="ac-k">${esc(u.k)}</span><div><b>Unidad ${ui + 1}: ${esc(u.t)}</b><small>${unitDone(P, c, ui) ? ic('torii') + ' Goshuin conseguido' : ic('torii') + ' 3 estrellas en las 3 lecciones = goshuin'}</small></div></div>
+        <div class="ac-nodes">${u.lessons.map((l, li) => { const s = p[key(ui, li)] || 0, op = opened(P, c, ui, li); return `<div class="ac-n"><button class="node ac-node ${op ? '' : 'lock'}" ${op ? `data-l="${ui}-${li}"` : 'disabled'} style="background:${op ? c.color : '#c9c2d6'}"><span>${op ? li + 1 : ic('candado')}</span></button><i class="ac-st">${'★'.repeat(s)}<em>${'★'.repeat(3 - s)}</em></i><div class="ac-lt">${esc(l.t)}</div></div>`; }).join('')}</div></section>`).join('')}
     </div>`, 'sheet');
     $('#bk', ov).onclick = () => { ov.remove(); c.back && c.back(P); };
     $$('[data-l]', ov).forEach(b => b.onclick = () => { sfx.tap(); const [u, l] = b.dataset.l.split('-').map(Number); ov.remove(); lesson(P, c, u, l); });
@@ -26,7 +27,7 @@
   // una lección: pasos de explicación y preguntas; las equivocadas se repiten al final
   const lesson = (P, c, ui, li) => {
     const L = c.units[ui].lessons[li], queue = L.steps.map((s, i) => ({ s, i })), total = L.steps.length; let done = 0, miss = 0, firstMiss = new Set(), locked = false;
-    const ov = ovl(`<div class="les ac-les" style="--ac:${c.color}"><div class="lbar"><button class="x" id="qx">✕</button><div class="prog"><i id="pb"></i></div><div class="combo">${c.icon}</div></div><div id="qa" class="ac-body"></div></div>`, 'sheet ac-lesson');
+    const ov = ovl(`<div class="les ac-les" style="--ac:${c.color}"><div class="lbar"><button class="x" id="qx">✕</button><div class="prog"><i id="pb"></i></div><div class="combo">${cIcon(c)}</div></div><div id="qa" class="ac-body"></div></div>`, 'sheet ac-lesson');
     $('#qx', ov).onclick = () => { if (window.confirm('¿Salir de la lección? Perderás el avance de esta lección.')) { ov.remove(); AC.open(P, c.id); } };
     const bar = () => { $('#pb', ov).style.width = (done / (total + firstMiss.size) * 100) + '%'; };
     const next = () => {
@@ -59,7 +60,7 @@
       K.save(P.id); sfx.levelup && sfx.levelup();
       $('#pb', ov).style.width = '100%';
       $('#qa', ov).innerHTML = `<div class="q center ac-end">${masc(c, 'happy', 120)}<h2>¡Lección terminada!</h2><div class="ac-big">${'★'.repeat(stars)}<em>${'★'.repeat(3 - stars)}</em></div>
-        <p>✨ <b>+${ess}</b> Esencia para entrenar a tus criaturas${stars > before ? '' : ' (repaso)'}</p>${stamp ? '<p>⛩️ ¡Ganaste un goshuin! Sirve para evolucionar criaturas.</p>' : !unitDone(P, c, ui) ? `<p class="small muted">Saca 3 estrellas en las 3 lecciones de «${esc(c.units[ui].t)}» para ganar su goshuin.</p>` : ''}
+        <p>${ic('brillo')} <b>+${ess}</b> Esencia para entrenar a tus criaturas${stars > before ? '' : ' (repaso)'}</p>${stamp ? '<p>' + ic('torii') + ' ¡Ganaste un goshuin! Sirve para evolucionar criaturas.</p>' : !unitDone(P, c, ui) ? `<p class="small muted">Saca 3 estrellas en las 3 lecciones de «${esc(c.units[ui].t)}» para ganar su goshuin.</p>` : ''}
         <button class="btn wide" id="go">Continuar</button></div>`;
       $('#go', ov).onclick = () => { ov.remove(); if (stamp && K.showGoshuin) K.showGoshuin(stamp, true, () => AC.open(P, c.id)); else AC.open(P, c.id); };
     };
@@ -72,7 +73,7 @@
   const row = (...ts) => `<div class="ac-row">${ts.join('')}</div>`;
   const chain = (list, note) => `<div class="ac-chain">${list.map(([a, b]) => T(a, b)).join('')}</div>${note ? `<div class="small muted center">${note}</div>` : ''}`;
   AC.courses.dom = { id: 'dom', name: 'Escuelita de dominó', icon: '🁫', color: '#a0662f', masc: 'tanu', back: (P) => K.games.dominoMenu(P),
-    intro: '¡Hola! Soy Tanu. Te enseño a jugar dominó, solo o en pareja. Cada lección te da Esencia ✨ y cada unidad con 3 estrellas, un goshuin.',
+    intro: '¡Hola! Soy Tanu. Te enseño a jugar dominó, solo o en pareja. Cada lección te da Esencia y cada unidad con 3 estrellas, un goshuin.',
     units: [
       { t: 'Las fichas', k: '牌', lessons: [
         { t: 'Conoce las fichas', steps: [

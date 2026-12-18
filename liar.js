@@ -7,7 +7,25 @@
   const { $, $$, esc, sfx } = K;
   const G = K.games = K.games || {};
   const T3 = () => window.THREE;
-  const FACE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+  // ---------- íconos dibujados (degradado, contorno oscuro y brillo; sin emojis) ----------
+  let gid = 0;
+  const OL = 'stroke="#2b2340" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"';
+  const ico = (inner, c0, c1) => { const id = 'ldg' + (++gid); return `<svg class="mp-ic" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c0}"/><stop offset="1" stop-color="${c1}"/></linearGradient></defs><g transform="translate(0 5)" opacity=".28">${inner.replace(/FILL/g, '#000').replace(/HL/g, 'none')}</g>${inner.replace(/FILL/g, `url(#${id})`).replace(/HL/g, 'rgba(255,255,255,.6)')}</svg>`; };
+  const I = {
+    get dice() { return ico(`<path d="M18 30 L50 16 L82 30 L82 70 L50 86 L18 70Z" fill="FILL" ${OL}/><path d="M18 30 L50 44 L82 30 M50 44 V86" fill="none" ${OL.replace('6', '4')}/><ellipse cx="50" cy="30" rx="6" ry="4" fill="#c8202a"/><circle cx="30" cy="50" r="4.5" fill="#2b2340"/><circle cx="38" cy="66" r="4.5" fill="#2b2340"/><circle cx="62" cy="54" r="4.5" fill="#2b2340"/><circle cx="72" cy="66" r="4.5" fill="#2b2340"/><circle cx="62" cy="72" r="4.5" fill="#2b2340"/><path d="M30 28 L48 21" stroke="HL" stroke-width="5" stroke-linecap="round"/>`, '#fffdf6', '#e6dac2'); },
+    get cup() { return ico(`<path d="M24 16 H76 L84 84 H16Z" fill="FILL" ${OL}/><path d="M14 84 H86" ${OL} stroke-width="9"/><path d="M14 84 H86" stroke="#e8c66e" stroke-width="3.5" stroke-linecap="round"/><path d="M22 30 H78 M20 70 H80" stroke="#f2d59a" stroke-width="2.5" stroke-dasharray="5 4"/><path d="M32 22 L28 64" stroke="HL" stroke-width="5" stroke-linecap="round"/>`, '#b35a2a', '#5a2410'); },
+    get trophy() { return ico(`<path d="M28 14 H72 V40 C72 56 62 64 50 64 C38 64 28 56 28 40Z" fill="FILL" ${OL}/><path d="M28 22 H14 C14 40 22 46 30 46 M72 22 H86 C86 40 78 46 70 46" fill="none" ${OL}/><rect x="44" y="62" width="12" height="14" fill="FILL" ${OL}/><rect x="30" y="76" width="40" height="12" rx="4" fill="#7a1d12" ${OL}/><path d="M50 26 l4 8 9 1-7 6 2 9-8-5-8 5 2-9-7-6 9-1z" fill="#fff8dc"/><path d="M34 20 V40" stroke="HL" stroke-width="5" stroke-linecap="round"/>`, '#fff1a6', '#e0a019'); },
+    get x() { return ico(`<path d="M22 34 L34 22 L50 38 L66 22 L78 34 L62 50 L78 66 L66 78 L50 62 L34 78 L22 66 L38 50Z" fill="FILL" ${OL}/>`, '#fff6e2', '#e8cf9a'); },
+    get sndOn() { return ico(`<path d="M12 38 H30 L54 18 V82 L30 62 H12Z" fill="FILL" ${OL}/><path d="M66 36 Q75 50 66 64 M77 26 Q92 50 77 74" fill="none" stroke="#2b2340" stroke-width="11" stroke-linecap="round"/><path d="M66 36 Q75 50 66 64 M77 26 Q92 50 77 74" fill="none" stroke="#f6dc92" stroke-width="5" stroke-linecap="round"/><path d="M20 44 H30" stroke="HL" stroke-width="5" stroke-linecap="round"/>`, '#fff6e2', '#e3c27a'); },
+    get sndOff() { return ico(`<path d="M12 38 H30 L54 18 V82 L30 62 H12Z" fill="FILL" ${OL}/><path d="M66 38 L88 62 M88 38 L66 62" stroke="#2b2340" stroke-width="12" stroke-linecap="round"/><path d="M66 38 L88 62 M88 38 L66 62" stroke="#ff7a6a" stroke-width="5" stroke-linecap="round"/>`, '#fff6e2', '#c9b48a'); },
+    get scroll() { return ico(`<rect x="20" y="20" width="60" height="62" fill="FILL" ${OL}/><rect x="12" y="10" width="76" height="14" rx="7" fill="#8a4b2b" ${OL}/><rect x="12" y="78" width="76" height="14" rx="7" fill="#8a4b2b" ${OL}/><path d="M32 38 H68 M32 50 H68 M32 62 H56" stroke="#2b2340" stroke-width="4.5" stroke-linecap="round"/><path d="M26 30 V72" stroke="HL" stroke-width="4" stroke-linecap="round"/>`, '#fffaf0', '#ead9b4'); },
+    get live() { return ico(`<path d="M50 52 L36 90 H64Z" fill="FILL" ${OL}/><circle cx="50" cy="42" r="11" fill="FILL" ${OL}/><path d="M28 22 Q16 42 28 62 M72 22 Q84 42 72 62 M17 12 Q-2 42 17 72 M83 12 Q102 42 83 72" fill="none" stroke="#2b2340" stroke-width="11" stroke-linecap="round"/><path d="M28 22 Q16 42 28 62 M72 22 Q84 42 72 62 M17 12 Q-2 42 17 72 M83 12 Q102 42 83 72" fill="none" stroke="#9fe0ff" stroke-width="4.5" stroke-linecap="round"/><circle cx="46" cy="38" r="3.5" fill="#fff"/>`, '#ffd76a', '#e08a12'); },
+    get bot() { return ico(`<path d="M50 22 V10" ${OL}/><circle cx="50" cy="9" r="6" fill="#ff6a5c" ${OL.replace('6', '4')}/><rect x="16" y="22" width="68" height="58" rx="18" fill="FILL" ${OL}/><rect x="26" y="36" width="48" height="26" rx="11" fill="#2b2340"/><circle cx="39" cy="49" r="6" fill="#7ff0ff"/><circle cx="61" cy="49" r="6" fill="#7ff0ff"/><path d="M8 46 V60 M92 46 V60" ${OL} stroke-width="9"/><path d="M42 70 H58" stroke="#2b2340" stroke-width="5" stroke-linecap="round"/><path d="M26 30 H52" stroke="HL" stroke-width="5" stroke-linecap="round"/>`, '#e9f3ff', '#97acd0'); },
+    get eye() { return ico(`<path d="M6 50 Q50 6 94 50 Q50 94 6 50Z" fill="FILL" ${OL}/><circle cx="50" cy="50" r="17" fill="#6a3a1a" stroke="#2b2340" stroke-width="5"/><circle cx="50" cy="50" r="7" fill="#1a0d08"/><circle cx="56" cy="44" r="4.5" fill="#fff"/>`, '#ffffff', '#e6e0d6'); },
+    get liar() { return ico(`<path d="M50 6 L60 30 L86 18 L74 44 L96 56 L70 62 L76 90 L52 74 L28 92 L32 64 L4 58 L28 44 L14 18 L40 30Z" fill="FILL" ${OL}/><path d="M50 30 V58" stroke="#fff8dc" stroke-width="10" stroke-linecap="round"/><circle cx="50" cy="72" r="5.5" fill="#fff8dc"/>`, '#ff7a5a', '#c8202a'); },
+    get cards() { return ico(`<rect x="12" y="20" width="46" height="64" rx="8" fill="#ffe1e8" ${OL} transform="rotate(-12 35 52)"/><rect x="40" y="14" width="46" height="64" rx="8" fill="FILL" ${OL} transform="rotate(10 63 46)"/><path d="M63 34 C70 26 80 34 63 52 C46 34 56 26 63 34Z" fill="#c8202a" transform="rotate(10 63 46)"/>`, '#ffffff', '#efe6d4'); },
+    get star() { return ico(`<path d="M50 6 C54 34 66 46 94 50 C66 54 54 66 50 94 C46 66 34 54 6 50 C34 46 46 34 50 6Z" fill="FILL" ${OL}/><path d="M50 22 C52 36 56 42 64 46" stroke="HL" stroke-width="4" fill="none" stroke-linecap="round"/>`, '#fff6b0', '#f2a900'); }
+  };
   const alive = (st) => st.seats.map((s, i) => s.n > 0 ? i : -1).filter(i => i >= 0);
   const nextAlive = (st, i) => { for (let k = 1; k <= st.seats.length; k++) { const j = (i + k) % st.seats.length; if (st.seats[j].n > 0) return j; } return i; };
   const total = (st) => st.seats.reduce((a, s) => a + s.n, 0);
@@ -89,22 +107,24 @@
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshStandardMaterial({ map: t, roughness: .28, emissive: 0x000000 }); };
     const m = {}; for (let v = 1; v <= 6; v++) m[v] = mk(v); DM = [m[2], m[5], m[1], m[6], m[3], m[4]]; DM.glow = DM.map(x => { const c = x.clone(); c.emissive.setHex(0x7a5e00); return c; }); return DM; };
   const BASE = { 1: [0, 0], 6: [Math.PI, 0], 2: [0, Math.PI / 2], 5: [0, -Math.PI / 2], 3: [-Math.PI / 2, 0], 4: [Math.PI / 2, 0] };
-  const felt = () => { const c = cv(512, 512), g = c.getContext('2d'); const gr = g.createRadialGradient(256, 256, 20, 256, 256, 256); gr.addColorStop(0, '#2f7a4c'); gr.addColorStop(1, '#174a2c'); g.fillStyle = gr; g.fillRect(0, 0, 512, 512);
+  const felt = () => { const c = cv(512, 512), g = c.getContext('2d'); const gr = g.createRadialGradient(256, 256, 20, 256, 256, 256); gr.addColorStop(0, '#22785c'); gr.addColorStop(.6, '#11493a'); gr.addColorStop(1, '#0a2e24'); g.fillStyle = gr; g.fillRect(0, 0, 512, 512);
     for (let k = 0; k < 6000; k++) { g.fillStyle = Math.random() < .5 ? '#ffffff08' : '#00000010'; g.fillRect(Math.random() * 512, Math.random() * 512, 2, 2); } g.strokeStyle = '#e8c66a44'; g.lineWidth = 6; g.beginPath(); g.arc(256, 256, 120, 0, 7); g.stroke();
     const t = new (T3().CanvasTexture)(c); t.colorSpace = T3().SRGBColorSpace; return t; };
   const leather = (hue) => { const c = cv(256, 256), g = c.getContext('2d'); g.fillStyle = hue; g.fillRect(0, 0, 256, 256); for (let k = 0; k < 2500; k++) { g.fillStyle = Math.random() < .5 ? '#ffffff0c' : '#0000001a'; g.beginPath(); g.arc(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 2, 0, 7); g.fill(); }
     g.strokeStyle = '#f2d59a99'; g.setLineDash([6, 5]); g.lineWidth = 3; [22, 234].forEach(y => { g.beginPath(); g.moveTo(0, y); g.lineTo(256, y); g.stroke(); }); const t = new (T3().CanvasTexture)(c); t.colorSpace = T3().SRGBColorSpace; t.wrapS = 1000; t.repeat.set(3, 1); return t; };
   const CUPC = ['#7a3b1c', '#2c4a7a', '#7a1c3b', '#2c6a4a', '#6a4a8a', '#8a6a1c'];
   const Scene = (host, nSeats, mine) => {
-    const THREE = T3(), R = new THREE.WebGLRenderer({ antialias: true }); R.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.toneMapping = THREE.ACESFilmicToneMapping; R.outputColorSpace = THREE.SRGBColorSpace;
+    const THREE = T3(), R = new THREE.WebGLRenderer({ antialias: true, alpha: true }); R.setClearColor(0x000000, 0); R.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.toneMapping = THREE.ACESFilmicToneMapping; R.outputColorSpace = THREE.SRGBColorSpace;
     host.appendChild(R.domElement); R.domElement.className = 'ld-cv';
-    const sc = new THREE.Scene(); sc.background = new THREE.Color(0x120c08); sc.fog = new THREE.Fog(0x120c08, 14, 30);
+    const sc = new THREE.Scene(); sc.fog = new THREE.Fog(0x120c08, 14, 30);
     const cam = new THREE.PerspectiveCamera(40, 1, .1, 80);
     sc.add(new THREE.HemisphereLight(0xfff2dd, 0x201510, .7)); const sun = new THREE.DirectionalLight(0xfff0d8, 2.2); sun.position.set(2, 12, 5); sun.castShadow = true; sun.shadow.mapSize.set(1536, 1536); Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 }); sc.add(sun);
     const lamp = new THREE.PointLight(0xffcf8a, 25, 20); lamp.position.set(0, 6, 0); sc.add(lamp);
-    const table = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.2, .3, 64), [new THREE.MeshStandardMaterial({ color: 0x4a2a14, roughness: .4 }), new THREE.MeshStandardMaterial({ map: felt(), roughness: .95 }), new THREE.MeshStandardMaterial({ color: 0x3a2010 })]);
+    const table = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.2, .3, 64), [new THREE.MeshStandardMaterial({ color: 0x4a1008, roughness: .22, metalness: .1 }), new THREE.MeshStandardMaterial({ map: felt(), roughness: .95 }), new THREE.MeshStandardMaterial({ color: 0x2a0704 })]);
     table.position.y = -.15; table.receiveShadow = true; sc.add(table);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(6.25, .22, 16, 80), new THREE.MeshStandardMaterial({ color: 0x5a3418, roughness: .3, metalness: .1 })); rim.rotation.x = Math.PI / 2; rim.position.y = .02; sc.add(rim);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(6.25, .22, 16, 80), new THREE.MeshStandardMaterial({ color: 0x6e1a0e, roughness: .18, metalness: .15 })); rim.rotation.x = Math.PI / 2; rim.position.y = .02; sc.add(rim);
+    // filete de oro entre la laca y el fieltro
+    const fil = new THREE.Mesh(new THREE.TorusGeometry(6.0, .035, 8, 96), new THREE.MeshStandardMaterial({ color: 0xd8b35c, roughness: .25, metalness: .8 })); fil.rotation.x = Math.PI / 2; fil.position.y = .01; sc.add(fil);
     const dieG = new THREE.BoxGeometry(.36, .36, .36);
     const ang = (i) => Math.PI / 2 + ((i - mine + nSeats) % nSeats) / nSeats * Math.PI * 2; // yo al frente
     const seatXZ = (i, r) => [Math.cos(ang(i)) * r, Math.sin(ang(i)) * r];
@@ -172,26 +192,26 @@
     const st = S.st, g = S.g;
     if (e.e === 'sroll') { await g.cupsHide(false); snd.roll(5 * st.seats.length); await Promise.all(st.seats.map((s, i) => g.throwOpen(i, st.sd[i]))); S.mark = new Set(); drawSeats(); return; }
     if (e.e === 'skeep') { if (e.re.length) { snd.roll(e.re.length); await g.throwOpen(e.s, st.sd[e.s], e.re.map(x => x[0])); } drawSeats(); return; }
-    if (e.e === 'starter') { drawSeats(); say(`🃏 ${esc(st.seats[e.s].name)} empieza con ${HANDS[pokerRank(st.sd[e.s])[0]].toLowerCase()}`, 'gold', 3200); snd.bid(); await wait(2600); st.seats.forEach((_, i) => g.clearDice(i)); return; }
+    if (e.e === 'starter') { drawSeats(); say(`${I.cards} ${esc(st.seats[e.s].name)} empieza con ${HANDS[pokerRank(st.sd[e.s])[0]].toLowerCase()}`, 'gold', 3200); snd.bid(); await wait(2600); st.seats.forEach((_, i) => g.clearDice(i)); return; }
     if (e.e === 'roll') { $$('.ld-bub').forEach(b => b.className = 'ld-bub'); const al = alive(st); al.forEach(i => g.putUnder(i, st.seats[i].dice)); st.seats.forEach((s, i) => { if (s.n <= 0) g.putUnder(i, []); });
       await Promise.all(st.seats.map((_, i) => g.cupUp(i, false))); const mine = st.seats[S.me] && st.seats[S.me].n; snd.rattle(al.length > 1 ? Math.max(2, mine) : mine); await g.shake(al); snd.slam(); S.peek = false; drawSeats(); return; }
     if (e.e === 'bid') { snd.bid(); drawSeats(); bubble(e.s, `${e.q} × ${dieIcon(e.f)}`); if (!e.wild && st.log.length === 1) say('Se abrió con unos: esta ronda los unos NO son comodín', 'gold'); return; }
     if (e.e === 'reveal') {
-      clearTimeout(S.bt); snd.liar(); bubble(e.caller, '¡Mentiroso!', 'red'); say(`🚨 ${esc(st.seats[e.caller].name)} dice que ${esc(st.seats[e.bidder].name)} miente`, 'red'); await wait(1300);
+      clearTimeout(S.bt); snd.liar(); bubble(e.caller, '¡Mentiroso!', 'red'); say(`${I.liar} ${esc(st.seats[e.caller].name)} dice que ${esc(st.seats[e.bidder].name)} miente`, 'red'); await wait(1300);
       st.seats.forEach((s, i) => { if (e.dice[i].length) g.putUnder(i, e.dice[i]); }); snd.lift(); await Promise.all(st.seats.map((s, i) => e.dice[i].length ? g.cupUp(i, true, .9) : null)); S.peek = false;
       g.glowFace(e.f, e.wild); await wait(600);
       say(`Había <b>${e.count}</b> × ${dieIcon(e.f)} ${e.wild && e.f !== 1 ? '(con unos)' : ''} · se apostó ${e.q}`, e.count >= e.q ? 'gold' : 'red', 3800); await wait(2400);
-      const v = e.dice[e.loser][e.dice[e.loser].length - 1]; await g.loseDie(e.loser, v); drawSeats(); bubble(e.loser, `−1 🎲`, 'red'); await wait(900);
+      const v = e.dice[e.loser][e.dice[e.loser].length - 1]; await g.loseDie(e.loser, v); drawSeats(); bubble(e.loser, `−1 ${I.dice}`, 'red'); await wait(900);
       if (S.st.seats[e.loser].n === 0) say(`${esc(st.seats[e.loser].name)} se quedó sin dados`, 'red');
       g.unglow(); await Promise.all(st.seats.map((s, i) => g.cupUp(i, false))); return; }
     if (e.e === 'win') { return finish(e.s); }
     if (e.e === 'bot') { drawSeats(); say(`${esc(S.st.seats[e.s].name)} se desconectó: sigue la compu hasta que vuelva`); return; }
-    if (e.e === 'back') { drawSeats(); say(`📡 ¡${esc(S.st.seats[e.s].name)} volvió a la mesa!`); return; }
+    if (e.e === 'back') { drawSeats(); say(`${I.live} ¡${esc(S.st.seats[e.s].name)} volvió a la mesa!`); return; }
   };
   const bubble = (s, html, cls = '') => { const b = $(`.ld-seat[data-s="${s}"] .ld-bub`); if (!b) return; b.className = 'ld-bub show ' + cls; b.innerHTML = html; };
-  const drawSeats = () => { const st = S.st; $('#ldtot').innerHTML = `🎲 Dados en juego: <b>${total(st)}</b>${st.ph === 'bid' && st.bid ? ` · Apuesta: <b>${bidTxt(st.bid)}</b>` : ''}${st.ph === 'bid' && !st.wild ? ' · <small>unos sin comodín</small>' : ''}`;
+  const drawSeats = () => { const st = S.st; $('#ldtot').innerHTML = `${I.dice}Dados en juego: <b>${total(st)}</b>${st.ph === 'bid' && st.bid ? ` · Apuesta: <b>${bidTxt(st.bid)}</b>` : ''}${st.ph === 'bid' && !st.wild ? ' · <small>unos sin comodín</small>' : ''}`;
     st.seats.forEach((s, i) => { const el = $(`.ld-seat[data-s="${i}"]`); if (!el) return; el.classList.toggle('on', st.ph === 'bid' && st.turn === i); el.classList.toggle('out', s.n <= 0);
-      el.querySelector('.ld-n').innerHTML = st.ph === 'start' ? (st.sd[i] ? (st.sdone[i] ? HANDS[pokerRank(st.sd[i])[0]] : 'eligiendo…') : '') : `🎲 ${s.n}${s.lost ? ` · perdió ${s.lost}` : ''}`; }); };
+      el.querySelector('.ld-n').innerHTML = st.ph === 'start' ? (st.sd[i] ? (st.sdone[i] ? HANDS[pokerRank(st.sd[i])[0]] : 'eligiendo…') : '') : `${I.dice}${s.n}${s.lost ? ` · perdió ${s.lost}` : ''}`; }); };
   const place = () => { if (!S || S.dead) return; const st = S.st; st.seats.forEach((_, i) => { const el = $(`.ld-seat[data-s="${i}"]`); if (!el) return; const st0 = $('#ldst'), W = st0.clientWidth, Hh = st0.clientHeight, hw = el.offsetWidth / 2 + 4; let [x0, y] = S.g.seatScr(i); if (i === S.me) { x0 = hw + 4; y = Hh - el.offsetHeight / 2 - 6; } const x = Math.max(hw, Math.min(W - hw, x0)); el.style.left = x + 'px'; el.style.top = y + 'px'; }); };
   const myTurn = () => S.st.ph === 'bid' && S.st.turn === S.me && S.st.seats[S.me].kind === 'human';
   const prompt = () => {
@@ -200,17 +220,17 @@
       if (boss()) st.seats.forEach((s, i) => { if (s.kind === 'bot' && !st.sdone[i]) act({ t: 'skeep', s: i, re: botKeep(st.sd[i]) }); });
       if (st.sdone[S.me]) { pan.innerHTML = '<div class="pz-hint">Esperando a los demás…</div>'; return; }
       const hand = HANDS[pokerRank(st.sd[S.me])[0]];
-      pan.innerHTML = `<div class="pz-hint">🃏 Para ver quién empieza: tienes <b>${hand}</b>. Toca los dados que quieras cambiar y vuelve a tirar.</div><div class="ld-row"><button class="btn gold" id="ldre">🎲 Volver a tirar marcados</button><button class="btn ghost" id="ldok">Me quedo así</button></div>`;
+      pan.innerHTML = `<div class="pz-hint">${I.cards}Para ver quién empieza: tienes <b>${hand}</b>. Toca los dados que quieras cambiar y vuelve a tirar.</div><div class="ld-row"><button class="btn gold" id="ldre">${I.dice}Volver a tirar marcados</button><button class="btn ghost" id="ldok">Me quedo así</button></div>`;
       $('#ldre').onclick = () => { const re = [...S.mark].map(i => [i, 1 + Math.floor(Math.random() * 6)]); S.mark = new Set(); act({ t: 'skeep', s: S.me, re }); };
       $('#ldok').onclick = () => { S.mark = new Set(); act({ t: 'skeep', s: S.me, re: [] }); }; return; }
     if (st.ph === 'between') { pan.innerHTML = `<div class="pz-hint">Agitando los vasos…</div>`; if (boss()) setTimeout(() => { if (S && !S.dead && S.st.ph === 'between' && !S.busy) act({ t: 'roll', vals: rollVals(S.st) }); }, 700); return; }
     // ronda de apuestas
     const seat = st.seats[st.turn], meAlive = st.seats[S.me] && st.seats[S.me].n > 0, canLiar = meAlive && st.bid && st.bid.s !== S.me;
-    let h = `<div class="ld-row"><button class="btn ghost" id="ldpeek">👀 ${S.peek ? 'Tapar mis dados' : 'Ver mis dados'}</button>${canLiar ? `<button class="btn red ld-liar" id="ldliar">🚨 ¡Mentiroso!</button>` : ''}</div>`;
+    let h = `<div class="ld-row"><button class="btn ghost" id="ldpeek">${S.peek ? I.cup + 'Tapar mis dados' : I.eye + 'Ver mis dados'}</button>${canLiar ? `<button class="btn red ld-liar" id="ldliar">${I.liar}¡Mentiroso!</button>` : ''}</div>`;
     if (myTurn()) { if (S.bf == null || minQ(st, S.bf) == null) { S.bf = st.bid ? st.bid.f : 2; if (minQ(st, S.bf) == null) S.bf = [2, 3, 4, 5, 6, 1].find(f => minQ(st, f) != null); } if (S.bq == null || !valid(st, S.bq, S.bf)) S.bq = minQ(st, S.bf);
       h += `<div class="ld-bid"><div class="ld-q"><button class="btn sm ghost" id="ldm">−</button><b id="ldqv">${S.bq}</b><button class="btn sm ghost" id="ldp">+</button></div><div class="ld-faces">${[1, 2, 3, 4, 5, 6].map(f => `<button data-f="${f}" class="${f === S.bf ? 'on' : ''} ${minQ(st, f) == null ? 'no' : ''}">${dieIcon(f)}</button>`).join('')}</div>
         <button class="btn wide" id="ldgo" ${valid(st, S.bq, S.bf) ? '' : 'disabled'}>Apostar: hay ${S.bq} × ${dieIcon(S.bf)}</button></div><div class="small center" style="opacity:.8">${st.bid ? `Debes subir a ${esc(st.seats[st.bid.s].name)}: más dados, o los mismos con cara más alta.` : 'Abres la ronda. Si apuestas unos, esta ronda los unos no serán comodín.'}</div>`; }
-    else h += `<div class="pz-hint">${seat.kind === 'bot' ? '🤖 ' : ''}Turno de <b>${esc(seat.name)}</b>${st.bid ? ` · ${esc(st.seats[st.bid.s].name)} dijo ${bidTxt(st.bid)}` : ''}</div>`;
+    else h += `<div class="pz-hint">${seat.kind === 'bot' ? I.bot : ''}Turno de <b>${esc(seat.name)}</b>${st.bid ? ` · ${esc(st.seats[st.bid.s].name)} dijo ${bidTxt(st.bid)}` : ''}</div>`;
     pan.innerHTML = h;
     $('#ldpeek').onclick = () => { if (!meAlive) return; S.peek = !S.peek; snd.lift(); S.g.cupUp(S.me, S.peek, .5); prompt(); };
     const lb = $('#ldliar'); if (lb) lb.onclick = () => { lb.disabled = true; act({ t: 'liar', s: S.me }); };
@@ -222,14 +242,14 @@
   };
   const finish = (w) => { const st = S.st; snd.win(); setTimeout(() => sfx.fanfare && sfx.fanfare(), 500);
     const ess = []; st.seats.forEach((s, i) => { if (s.kind !== 'human' || !s.pid || (S.mode === 'live' && i !== S.me)) return; const P = K.state.profiles[s.pid]; if (!P) return; P.games = P.games || {}; const g = P.games.ld = P.games.ld || { n: 0, w: 0 }; g.n++; if (i === w) g.w++;
-      const e = G.reward ? G.reward(P, i === w ? 'win' : 'lose') : 0; if (e) ess.push(`✨ ${esc(s.name)}: +${e} Esencia`); K.save(P.id); });
-    const ov = document.createElement('div'); ov.className = 'ar-ov dark'; ov.innerHTML = `<div class="pz-win"><div class="pz-conf">${'🎲🎉⭐✨'.repeat(6).split(/(?=[\s\S])/u).filter(x => x.trim()).map((x, k) => `<i style="--d:${k * .07}s;--x:${(k * 37) % 100}%">${x}</i>`).join('')}</div><h2>🏆 ¡${esc(st.seats[w].name)} gana!</h2><p style="color:#ddd">Fue quien conservó sus dados hasta el final.</p>${ess.map(x => `<p style="color:#ffe9a8">${x}</p>`).join('')}<button class="btn" id="ok">Volver</button></div>`;
+      const e = G.reward ? G.reward(P, i === w ? 'win' : 'lose') : 0; if (e) ess.push(`${I.star} ${esc(s.name)}: +${e} Esencia`); K.save(P.id); });
+    const ov = document.createElement('div'); ov.className = 'ar-ov dark mp-winov'; ov.innerHTML = `<div class="pz-win mp-win"><div class="pz-conf mp-conf">${Array.from({ length: 26 }, (_, k) => `<i style="--d:${k * .11}s;--x:${(k * 37) % 100}%"></i>`).join('')}</div><div class="mp-rays"></div><div class="mp-crest">${I.trophy}</div><h2>¡${esc(st.seats[w].name)} gana!</h2><p style="color:#e9dcc0">Fue quien conservó sus dados hasta el final.</p>${ess.map(x => `<p style="color:#ffe9a8">${x}</p>`).join('')}<button class="btn" id="ok">Volver</button></div>`;
     document.body.appendChild(ov); $('#ok', ov).onclick = () => { ov.remove(); leave(); }; };
   const leave = () => { if (!S) return; S.dead = true; clearTimeout(S.bt); S.re && S.re.stop(); if (S.mode === 'live') { K.live.forget('ld'); if (S.host) K.live.dropHost('ld'); if (S.host) (S.peers || []).forEach(p => p.send({ t: 'end' })); else if (S.link) S.link.send({ t: 'quit' }); } try { S.g.dispose(); } catch (e) { } try { (S.peers || []).forEach(p => p.close()); S.link && S.link.close(); S.room && S.room.close(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const o = $('#ldov'); if (o) o.remove(); K._tab && K._tab('arena'); };
-  const rules = () => { const o = document.createElement('div'); o.className = 'ar-ov dark'; o.innerHTML = `<div class="modal"><h3>📜 Reglas de los dados mentirosos</h3><ol class="ld-rules">
+  const rules = () => { const o = document.createElement('div'); o.className = 'ar-ov dark mp-ov'; o.innerHTML = `<div class="modal mp-rules"><h3>${I.scroll}Reglas de los dados mentirosos</h3><ol class="ld-rules">
       <li>Cada quien tiene 5 dados bajo su vaso. Solo tú ves los tuyos (toca «Ver mis dados»).</li>
       <li>Para empezar, todos tiran 5 dados como en póker, pueden cambiar los que quieran una vez y la mejor mano empieza.</li>
-      <li>En tu turno apuestas cuántos dados de una cara hay <b>entre todos los vasos</b>, por ejemplo «4 × ⚄».</li>
+      <li>En tu turno apuestas cuántos dados de una cara hay <b>entre todos los vasos</b>, por ejemplo «4 × ${dieIcon(5)}».</li>
       <li>Los <b>unos son comodín</b> (cuentan como cualquier cara), salvo que la ronda se abra apostando unos: entonces no son comodín para nadie.</li>
       <li>El siguiente debe subir: más dados de cualquier cara, o los mismos dados con una cara más alta. Para pasar a unos basta la mitad de dados; de unos a otra cara, el doble más uno.</li>
       <li>Cualquiera puede gritar <b>«¡Mentiroso!»</b> a quien acaba de apostar, aunque no sea su turno, hasta que el siguiente apueste.</li>
@@ -239,15 +259,15 @@
     if (!T3()) return K.toast('No se pudo cargar el 3D');
     S = Object.assign({ q: [], busy: false, dead: false, mark: new Set(), peek: false }, sess); hostSave(); const st = S.st;
     document.querySelectorAll('.ar-ov').forEach(o => o.remove()); document.body.classList.add('pz-on');
-    const ov = document.createElement('div'); ov.id = 'ldov'; ov.className = 'ld';
-    ov.innerHTML = `<div class="pz-top"><button class="pz-x" id="ldx">✕</button><b>🎲 Dados mentirosos</b>${S.code ? `<span class="pz-code">Mesa ${esc(S.code)}</span>` : '<span></span>'}<button class="pz-x" id="ldr">📜</button><button class="pz-x" id="lds">${sfx.on ? '🔊' : '🔇'}</button></div>
-      <div class="ld-tot" id="ldtot"></div><div class="ld-stage" id="ldst">${st.seats.map((s, i) => `<div class="ld-seat ${i === S.me ? 'me' : ''}" data-s="${i}"><div class="ld-av" style="--c:${CUPC[i % 6]}">${s.skin ? `<img src="${esc(s.skin)}" alt="">` : s.kind === 'bot' ? '🤖' : esc((s.name || '?')[0])}</div><div class="ld-nm"><b>${esc(s.name)}${i === S.me ? ' (tú)' : ''}</b><small class="ld-n"></small></div><div class="ld-bub"></div></div>`).join('')}<div class="ld-msg" id="ldmsg"></div></div>
+    const ov = document.createElement('div'); ov.id = 'ldov'; ov.className = 'ld mp mp-ld';
+    ov.innerHTML = `${G.mpRoom ? G.mpRoom() : ''}<div class="pz-top"><button class="pz-x" id="ldx" aria-label="Salir">${I.x}</button><b>${I.dice}Dados mentirosos</b>${S.code ? `<span class="pz-code">Mesa ${esc(S.code)}</span>` : '<span></span>'}<button class="pz-x" id="ldr" aria-label="Reglas">${I.scroll}</button><button class="pz-x" id="lds" aria-label="Sonido">${sfx.on ? I.sndOn : I.sndOff}</button></div>
+      <div class="ld-tot" id="ldtot"></div><div class="ld-stage" id="ldst">${st.seats.map((s, i) => `<div class="ld-seat ${i === S.me ? 'me' : ''}" data-s="${i}"><div class="ld-av" style="--c:${CUPC[i % 6]}">${s.skin ? `<img src="${esc(s.skin)}" alt="">` : s.kind === 'bot' ? I.bot : esc((s.name || '?')[0])}</div><div class="ld-nm"><b>${esc(s.name)}${i === S.me ? ' (tú)' : ''}</b><small class="ld-n"></small></div><div class="ld-bub"></div></div>`).join('')}<div class="ld-msg" id="ldmsg"></div></div>
       <div class="ld-pan" id="ldpan"></div>`;
     document.body.appendChild(ov);
     S.g = Scene($('#ldst'), st.seats.length, S.me); S.g.onFrame(place);
     st.seats.forEach((s, i) => { S.g.setLost(i, s.lost || 0); if (st.ph === 'bid' || st.ph === 'between') S.g.putUnder(i, s.dice || []); });
     $('#ldx').onclick = () => { if (S.st.ph === 'over' || window.confirm('¿Salir de la partida?')) leave(); };
-    $('#ldr').onclick = rules; $('#lds').onclick = (e) => { sfx.on = !sfx.on; e.target.textContent = sfx.on ? '🔊' : '🔇'; };
+    $('#ldr').onclick = rules; $('#lds').onclick = (e) => { sfx.on = !sfx.on; e.currentTarget.innerHTML = sfx.on ? I.sndOn : I.sndOff; };
     $('#ldst').addEventListener('click', (ev) => { if (!S || S.st.ph !== 'start' || S.st.sdone[S.me] || !S.st.sd[S.me]) return; const k = S.g.pickDie(ev.clientX, ev.clientY, S.me); if (k < 0) return; if (S.mark.has(k)) S.mark.delete(k); else S.mark.add(k); S.g.glow(S.me, k, S.mark.has(k)); sfx.tap && sfx.tap(); });
     drawSeats(); setTimeout(() => { if (S && !S.dead) { if (boss() || st.ph !== 'start') prompt(); else prompt(); } }, 600);
   };
@@ -277,16 +297,16 @@
   const reopen = (link, m) => { const o = S; o.dead = true; clearTimeout(o.bt); clearTimeout(o.autoNext); try { o.g.dispose(); } catch (e) { } const ov = $('#ldov'); if (ov) ov.remove();
     open({ mode: 'live', host: false, me: m.me, P: o.P, dev: o.dev, link, code: o.code, st: m.st }); guestNet(); (m.q || []).forEach(a => push(a)); };
   // ---------- menús ----------
-  const ovl = (html, cls = '') => { const o = document.createElement('div'); o.className = 'ar-ov ' + cls; o.innerHTML = html; document.body.appendChild(o); return o; };
+  const ovl = (html, cls = '') => { const o = document.createElement('div'); o.className = 'ar-ov mp-ov ' + cls; o.innerHTML = html; document.body.appendChild(o); return o; };
   const skinOf = (P) => { const g = P.games || {}, a = P.arena && P.arena.coll, c = g.skin && a && a[g.skin]; return c && window.ARENA ? ARENA.img(c) : ''; };
   const me = (P) => ({ name: P.name, pid: P.id, kind: 'human', skin: skinOf(P) });
   const BOTN = ['Compu Sol', 'Compu Mar', 'Compu Luna', 'Compu Río', 'Compu Nube'];
   const devId = () => K.live.dev();
-  G.liarMenu = (P) => { const ov = ovl(`<div class="modal pz-menu"><h3>🎲 Dados mentirosos</h3><p class="muted small">Cada quien con 5 dados bajo su vaso. Apuesta cuántos hay en toda la mesa… o grita «¡Mentiroso!».</p>
-      <button class="btn wide gold" id="liv">📡 En vivo: cada quien en su aparato</button><button class="btn wide" id="vsc" style="margin-top:10px">🤖 Contra la compu</button>
-      <button class="btn wide ghost" id="rl" style="margin-top:10px">📜 Reglas</button><button class="btn wide ghost" id="cl" style="margin-top:10px">Cerrar</button></div>`);
+  G.liarMenu = (P) => { const ov = ovl(`<div class="modal pz-menu"><h3>${I.cup}Dados mentirosos</h3><p class="muted small">Cada quien con 5 dados bajo su vaso. Apuesta cuántos hay en toda la mesa… o grita «¡Mentiroso!».</p>
+      <button class="btn wide gold" id="liv">${I.live}En vivo: cada quien en su aparato</button><button class="btn wide" id="vsc" style="margin-top:10px">${I.bot}Contra la compu</button>
+      <button class="btn wide ghost" id="rl" style="margin-top:10px">${I.scroll}Reglas</button><button class="btn wide ghost" id="cl" style="margin-top:10px">Cerrar</button></div>`);
     $('#cl', ov).onclick = () => ov.remove(); $('#rl', ov).onclick = rules;
-    $('#vsc', ov).onclick = () => { ov.remove(); let n = 3; const o2 = ovl(`<div class="modal center pz-menu"><h3>🤖 ¿Contra cuántas compus?</h3><div class="ch-chips">${[1, 2, 3, 4, 5].map(k => `<button data-n="${k}" class="${k === n ? 'on' : ''}">${k}</button>`).join('')}</div><div class="grid2" style="margin-top:12px"><button class="btn ghost" id="bk">← Volver</button><button class="btn" id="go">¡Jugar!</button></div></div>`);
+    $('#vsc', ov).onclick = () => { ov.remove(); let n = 3; const o2 = ovl(`<div class="modal center pz-menu"><h3>${I.bot}¿Contra cuántas compus?</h3><div class="ch-chips">${[1, 2, 3, 4, 5].map(k => `<button data-n="${k}" class="${k === n ? 'on' : ''}">${k}</button>`).join('')}</div><div class="grid2" style="margin-top:12px"><button class="btn ghost" id="bk">← Volver</button><button class="btn" id="go">¡Jugar!</button></div></div>`);
       o2.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { n = +b.dataset.n; o2.querySelectorAll('[data-n]').forEach(x => x.classList.toggle('on', x === b)); });
       $('#bk', o2).onclick = () => { o2.remove(); G.liarMenu(P); }; $('#go', o2).onclick = () => { o2.remove(); const seats = [me(P), ...BOTN.slice(0, n).map(name => ({ name, kind: 'bot' }))]; open({ mode: 'cpu', me: 0, P, st: newGame(seats) }); }; };
     $('#liv', ov).onclick = () => { ov.remove(); liveMenu(P); }; };
@@ -295,14 +315,14 @@
     const dev = K.live.dev(); K.live.awayAll(sv.st, dev);
     const room = await K.live.hostBack(sv.code, (p, m) => resumeGuest(p, m), () => G.liarMenu(P)); if (!room) return;
     K.live.remember('ld', room.code); open({ mode: 'live', host: true, me: 0, P, dev, peers: [], room, code: room.code, st: sv.st, theme: sv.theme }); (sv.q || []).forEach(a => push(a)); };
-  const liveMenu = (P) => { const ov = ovl(`<div class="modal center pz-menu"><h3>📡 Dados mentirosos en vivo</h3><p class="muted">Una persona crea la mesa y los demás entran con el código.</p>
+  const liveMenu = (P) => { const ov = ovl(`<div class="modal center pz-menu"><h3>${I.live}Dados mentirosos en vivo</h3><p class="muted">Una persona crea la mesa y los demás entran con el código.</p>
       ${K.live.backHTML('ld')}<button class="btn wide" id="mk">Crear mesa</button><div class="row" style="margin-top:12px;justify-content:center"><input id="cd" maxlength="4" placeholder="CÓDIGO" value="${K.live.recent('ld')}" style="text-transform:uppercase;letter-spacing:.3em;text-align:center;width:150px;font-size:22px;padding:10px;border-radius:14px;border:2px solid var(--line)"><button class="btn blue" id="jn">Entrar</button></div>
       <p class="small muted" id="st"></p><button class="btn ghost" id="bk">← Volver</button></div>`);
     K.live.wireBack(ov, 'ld', (sv) => { ov.remove(); restoreHost(P, sv); }, (c) => { $('#cd', ov).value = c; $('#jn', ov).click(); });
     $('#bk', ov).onclick = () => { ov.remove(); G.liarMenu(P); }; $('#mk', ov).onclick = () => { ov.remove(); hostLobby(P); };
     $('#jn', ov).onclick = async () => { const code = $('#cd', ov).value.trim(); if (code.length < 4) return; $('#st', ov).textContent = 'Conectando…'; try { const link = await K.live.enter(code); ov.remove(); guestLobby(P, link); } catch (e) { $('#st', ov).textContent = K.live.errText(e); } }; };
   const hostLobby = async (P) => { const dev = devId(), seats = [Object.assign(me(P), { dev })], peers = []; let room = null, started = false, bots = 0;
-    const ov = ovl(`<div class="modal center pz-menu"><h3>📡 Mesa de dados</h3><div class="ar-code" id="code">····</div><p class="muted small">Diles este código. Cada quien toca «Entrar» en su aparato (hasta 6).</p><div class="pz-seats" id="ls"></div>
+    const ov = ovl(`<div class="modal center pz-menu"><h3>${I.live}Mesa de dados</h3><div class="ar-code" id="code">····</div><p class="muted small">Diles este código. Cada quien toca «Entrar» en su aparato (hasta 6).</p><div class="pz-seats" id="ls"></div>
       <div class="row" style="justify-content:center;gap:8px;margin:8px 0"><span class="small">Compus:</span><button class="btn sm ghost" id="bm">−</button><b id="bn">0</b><button class="btn sm ghost" id="bp">+</button></div>
       <div class="grid2"><button class="btn ghost" id="bk">Cancelar</button><button class="btn" id="go">¡Empezar!</button></div><p class="small muted" id="st">Abriendo mesa…</p></div>`);
     const list = () => seats.concat(BOTN.slice(0, bots).map(name => ({ name, kind: 'bot' })));
@@ -316,7 +336,7 @@
       $('#code', ov).textContent = room.code; $('#st', ov).textContent = 'Esperando jugadores…'; } catch (e) { $('#st', ov).textContent = K.live.errText(e); }
     $('#go', ov).onclick = () => { if (!room) return; started = true; const L = list(), st = newGame(L); L.forEach((s, k) => { if (s.dev && s.dev !== dev) { const p = peers.find(x => x.dev === s.dev); p && p.send({ t: 'go', st, me: k }); } });
       ov.remove(); K.live.remember('ld', room.code); open({ mode: 'live', host: true, me: 0, P, dev, peers, room, code: room.code, st }); peers.forEach(wireHostPeer); }; };
-  const guestLobby = (P, link) => { const dev = devId(); const ov = ovl(`<div class="modal center pz-menu"><h3>📡 Mesa ${esc(link.code)}</h3><p class="muted small">Ya estás dentro. Espera a que quien creó la mesa toque «Empezar».</p><div class="pz-seats" id="ls"></div><button class="btn ghost" id="bk">Salir</button></div>`);
+  const guestLobby = (P, link) => { const dev = devId(); const ov = ovl(`<div class="modal center pz-menu"><h3>${I.live}Mesa ${esc(link.code)}</h3><p class="muted small">Ya estás dentro. Espera a que quien creó la mesa toque «Empezar».</p><div class="pz-seats" id="ls"></div><button class="btn ghost" id="bk">Salir</button></div>`);
     $('#bk', ov).onclick = () => { link.close(); ov.remove(); G.liarMenu(P); };
     link.on((m) => { if (m.t === 'lobby') $('#ls', ov).innerHTML = m.seats.map((s, k) => `<div class="pz-seat" style="--a:${CUPC[k % 6]}"><i></i><span>${k + 1}</span><b>${esc(s.name)}${s.dev === dev ? ' (tú)' : ''}</b></div>`).join('');
       else if (m.t === 'full') { K.toast('La mesa ya está llena o empezó'); link.close(); ov.remove(); }

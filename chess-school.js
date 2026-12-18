@@ -9,7 +9,7 @@
   const M = (say, o, opts, ok, why, x) => Object.assign(Q(say, o, opts, ok, why, x), { pos: o, mv: true });
   const ST = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
   AC.courses.ajz = { id: 'ajz', name: 'Escuela de ajedrez', icon: '♞', color: '#6b4a2b', masc: 'ryu', back: (P) => K.games.chessMenu(P),
-    intro: '¡Hola! Soy Ryu. Aquí aprendes ajedrez como los grandes maestros: las piezas, aperturas famosas, táctica y finales. Cada lección da Esencia ✨ y cada unidad con 3 estrellas, un goshuin.',
+    intro: '¡Hola! Soy Ryu. Aquí aprendes ajedrez como los grandes maestros: las piezas, aperturas famosas, táctica y finales. Cada lección da Esencia y cada unidad con 3 estrellas, un goshuin.',
     units: [
       { t: 'Las piezas', k: '駒', lessons: [
         { t: 'Rey y torre', steps: [
