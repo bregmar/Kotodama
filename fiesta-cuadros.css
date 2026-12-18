@@ -189,3 +189,9 @@
   .ar-ov.fzq-bets .fzq .fz-btns .btn.fzq-b{width:58px;height:84px;border-radius:16px}.fzq-bet b{font-size:25px}
   .ar-ov.fzq-pick .fzq .fz-btns .btn.fzq-b{flex-basis:130px}
 }
+/* ritmo (fiesta-ritmo.js): en el turno de la compu el aviso sigue solo; la barrita dorada muestra cuánto falta */
+#fzov .fz-ban.fzb.fzb-auto .fzb-go,.kc-card.fzb-auto .kc-go{position:relative;overflow:hidden}
+#fzov .fz-ban.fzb.fzb-auto .fzb-go::after,.kc-card.fzb-auto .kc-go::after{content:"";position:absolute;left:0;bottom:0;height:5px;width:100%;background:linear-gradient(90deg,#fff6c8,#ffd45a);transform-origin:left;transform:scaleX(0);animation:fzAuto var(--au,2600ms) linear forwards}
+@keyframes fzAuto{to{transform:scaleX(1)}}
+/* niño con ayuda automática: placa pequeña bajo su nombre al presentar el minijuego */
+.fz-mi .fz-ayu{display:inline-block;margin:2px 0 0;padding:1px 8px;border-radius:999px;background:linear-gradient(#7ee08a,#3aa65a);color:#fff;font:800 11px/1.5 system-ui;letter-spacing:.06em;text-transform:uppercase;font-style:normal;box-shadow:0 1px 0 #1f6b33}
