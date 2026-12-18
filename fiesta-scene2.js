@@ -126,6 +126,8 @@ const buildGround = (st, S, B) => { const TH = T(), s = st.s, w = W[B.id], N = S
         const bot = pts[Math.min(pts.length - 1, i)]; foam(st, bot[0], bot[1] + .1, bot[2], r.w); if (FX) FX.mist(st, bot[0], bot[1] + .2, bot[2], r.w); i0 = -1; } } });
   // caminos con material, escaleras y puentes
   const PM = PATHS[w.path], M = Merge(), BR = Merge();
+  const SEGS = []; N.forEach((a, ai) => a.nx.forEach(bi => SEGS.push([ai, bi])));
+  const nearN = (x, z, r) => N.some(n => Math.hypot(n.x - x, n.z - z) < r), nearE = (x, z, r, ai, bi) => SEGS.some(([p, q]) => !((p === ai && q === bi) || (p === bi && q === ai)) && segD(x, z, N[p].x, N[p].z, N[q].x, N[q].z)[0] < r);
   N.forEach((a, ai) => a.nx.forEach((bi) => { const b = N[bi], dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, ry = Math.atan2(ux, uz), ry2 = ry;
     const r0 = 1.0, r1 = L - 1.0; if (r1 <= r0) return; const brk = a.br || b.br, dy = b.y - a.y;
     if (brk) { bridge(BR, a, b, a.br && b.br ? (a.br === b.br ? a.br : 'plank') : (a.br || b.br), w); return; }
@@ -134,7 +136,9 @@ const buildGround = (st, S, B) => { const TH = T(), s = st.s, w = W[B.id], N = S
           M.add('box', x, top - hh / 2 + .02, z, 1.6, hh, run * 1.04, k % 2 ? PM.stair : shade(PM.stair, .04), ry2); M.add('box', x, top + .03, z, 1.62, .06, run * 1.06, PM.stairTop, ry2);
           [-1, 1].forEach(sd => M.add('box', x + Math.cos(ry2) * sd * .9, top - hh / 2 + .12, z - Math.sin(ry2) * sd * .9, .22, hh + .2, run * 1.05, w.wall || 0x7d7a72, ry2)); }
       return; }
-    for (let d = r0; d <= r1; d += PM.step) { const x = a.x + ux * d, z = a.z + uz * d, y = lerp(a.y, b.y, d / L) + .02; PM.piece(M, x, y, z, ry, d / L); if (PM.side && sr() < (PM.sideP || .7)) [-1, 1].forEach(sd => PM.side(M, x + Math.cos(ry) * sd * .95, y, z - Math.sin(ry) * sd * .95, ry)); } }));
+    for (let d = r0; d <= r1; d += PM.step) { const x = a.x + ux * d, z = a.z + uz * d, y = lerp(a.y, b.y, d / L) + .02; if (nearN(x, z, 1.02)) continue; PM.piece(M, x, y, z, ry, d / L);
+      // orillas: nunca sobre una casilla ni metidas en otro camino (antes se cruzaban en los cruces y tapaban casillas)
+      if (PM.side && sr() < (PM.sideP || .7)) [-1, 1].forEach(sd => { const sx = x + Math.cos(ry) * sd * .95, sz = z - Math.sin(ry) * sd * .95; if (nearN(sx, sz, 1.3) || nearE(sx, sz, .9, ai, bi)) return; PM.side(M, sx, y, sz, ry); }); } }));
   const lv0 = w.ponds.reduce((m, p) => Math.max(m, p.lvl), -.9); N.forEach(n => { if (!n.br || n.br === 'stones') return; [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => { const hb = n.y - lv0 + .2; BR.add('box', n.x + a * .72, n.y - hb / 2, n.z + b * .72, .2, hb, .2, n.br === 'arch' ? 0xb0201a : 0x5a3a1e); }); });
   if (M.n) s.add(M.mesh()); if (BR.n) s.add(BR.mesh());
   // olas en la orilla
@@ -150,11 +154,21 @@ const foam = (st, x, y, z, wd) => { const TH = T(); const arr = []; for (let k =
 // puentes: tablones con barandal, arco rojo o piedras para saltar
 const bridge = (M, a, b, kind, w) => { const dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, ry2 = Math.atan2(ux, uz), lv = w.ponds.reduce((m, p) => Math.max(m, p.lvl), -.9);
   if (kind === 'stones') { for (let d = 1.15; d < L - 1.1; d += .78) { const x = a.x + ux * d + sR(-.25, .25), z = a.z + uz * d + sR(-.25, .25), y = lerp(a.y, b.y, d / L) + .08; M.add('cyl6', x, y - .35, z, sR(.8, 1.05), .7, sR(.7, .95), pick([0x9da2a4, 0x8c9194, 0xb0b2ae]), sR(0, 3)); } return; }
-  const red = kind === 'arch', deck = red ? 0x8a3a22 : 0x9c6a38, rail = red ? 0xd7261e : 0x6b4423;
-  for (let d = .6; d < L - .5; d += .3) { const x = a.x + ux * d, z = a.z + uz * d, y = lerp(a.y, b.y, d / L) + .1; M.add('box', x, y, z, 1.7, .1, .27, shade(deck, sR(-.04, .04)), ry2); }
-  const posts = Math.max(1, Math.round((L - 2.1) / 1.1)); [-1, 1].forEach(sd => { const ox = Math.cos(ry2) * sd * .85, oz = -Math.sin(ry2) * sd * .85;
-    for (let k = 0; k <= posts; k++) { const t = k / posts, d = lerp(1.05, L - 1.05, t), x = a.x + ux * d + ox, z = a.z + uz * d + oz, y = lerp(a.y, b.y, d / L) + .1; const hb = y - lv + .1; M.add('box', x, y - hb / 2, z, .14, hb, .14, 0x5a3a1e, ry2); M.add('box', x, y + .35, z, .12, .7, .12, rail, ry2); if (red && (k === 0 || k === posts)) M.add('sph', x, y + .78, z, .2, .26, .2, 0xe6b422); }
-    const yA = a.y + .1, yB = b.y + .1, mx = a.x + ux * (L / 2) + ox, mz = a.z + uz * (L / 2) + oz, ang = Math.atan2(yB - yA, L); M.add('box', mx, (yA + yB) / 2 + .68, mz, .1, .1, L - 2.1, rail, ry2, -ang); M.add('box', mx, (yA + yB) / 2 + .36, mz, .06, .06, L - 2.1, rail, ry2, -ang); }); };
+  // puente de consola: tablones con canto, vigas y travesaños debajo, pilares con riostras, barandal que sigue la curva y remates giboshi de bronce
+  const red = kind === 'arch', deck = red ? 0x8a3a22 : 0x9c6a38, rail = red ? 0xd7261e : 0x6b4423, beam = red ? 0x5a2016 : 0x5a3a1e, bronze = 0xc99a32;
+  const d0 = .6, d1 = L - .5, arch = Math.min(red ? .32 : .16, L * .05), cs = Math.cos(ry2), sn = Math.sin(ry2);
+  const Y = (d) => lerp(a.y, b.y, d / L) + .1 + Math.sin(Math.PI * Math.max(0, Math.min(1, (d - d0) / (d1 - d0)))) * arch;
+  const at = (d, side) => [a.x + ux * d + cs * side, Y(d), a.z + uz * d - sn * side];
+  for (let d = d0; d < d1; d += .3) { const [x, y, z] = at(d, 0), pt = Math.atan2(Y(d + .15) - Y(d - .15), .3); M.add('box', x, y, z, 1.62, .1, .26, shade(deck, sR(-.05, .05) + ((Math.round(d / .3) % 2) ? .03 : 0)), ry2, -pt);
+    [-1, 1].forEach(sd => { const [kx, ky, kz] = at(d, sd * .84); M.add('box', kx, ky + .02, kz, .1, .18, .31, beam, ry2, -pt); const [vx, vy, vz] = at(d, sd * .5); M.add('box', vx, vy - .13, vz, .12, .14, .31, shade(beam, -.05), ry2, -pt); }); }
+  const posts = Math.max(1, Math.round((L - 2.1) / 1.1)), P0 = [], P1 = [];
+  for (let k = 0; k <= posts; k++) { const d = lerp(1.0, L - 1.0, k / posts); [-1, 1].forEach(sd => { const [x, y, z] = at(d, sd * .86); (sd < 0 ? P0 : P1).push([x, y, z]);
+      M.add('box', x, y + .36, z, .13, .72, .13, rail, ry2); M.add('cyl', x, y + .76, z, .16, .05, .16, bronze); M.add('sph', x, y + .86, z, .19, .2, .19, red ? bronze : shade(rail, .1)); if (red) M.add('cone', x, y + 1.02, z, .07, .16, .07, bronze);
+      const hb = y - lv + .3; if (hb > .2) M.add('cyl', x, y - hb / 2 - .05, z, .17, hb, .17, beam); });
+    // travesaño bajo el puente entre los dos pilares
+    const [mx, my, mz] = at(d, 0); M.add('box', mx, my - .22, mz, 1.95, .12, .14, beam, ry2); }
+  [P0, P1].forEach(PS => { for (let k = 0; k < PS.length - 1; k++) { const p = PS[k], q = PS[k + 1], mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, mz = (p[2] + q[2]) / 2, ln = Math.hypot(q[0] - p[0], q[2] - p[2]), ang = Math.atan2(q[1] - p[1], ln);
+    M.add('box', mx, my + .66, mz, .11, .09, ln + .1, rail, ry2, -ang); M.add('box', mx, my + .4, mz, .07, .06, ln, rail, ry2, -ang); M.add('box', mx, my + .14, mz, .08, .07, ln, rail, ry2, -ang); } }); };
 
 // ---------- decoración ----------
 const P = () => G.FZ_PARTS;
