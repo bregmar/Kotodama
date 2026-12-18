@@ -1,0 +1,10 @@
+/* Kotodama: cortinilla de círculo que se abre (transiciones.js) */
+.ktr-cur{position:fixed;inset:0;z-index:9000;pointer-events:none;overflow:hidden;contain:strict}
+.ktr-cur .ktr-bg{position:absolute;inset:0;background:var(--c);background-image:radial-gradient(circle,rgba(255,255,255,.2) 3px,transparent 4px),linear-gradient(160deg,rgba(255,255,255,.12),rgba(0,0,0,.22));background-size:34px 34px,100% 100%}
+.ktr-cur .ktr-ring{position:absolute;left:var(--x);top:var(--y);width:0;height:0;transform:translate(-50%,-50%);border-radius:50%;box-shadow:0 0 0 5px #ffe08a,0 0 0 9px rgba(201,138,31,.85),0 0 24px 10px rgba(255,214,110,.45);will-change:width,height}
+.ktr-cur .ktr-st{position:absolute;left:var(--x);top:var(--y);width:14px;height:14px;margin:-7px 0 0 -7px;background:#fff3c2;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);filter:drop-shadow(0 0 4px #ffd45a);opacity:0;animation:ktrStar .55s var(--d) cubic-bezier(.2,.8,.3,1) forwards}
+@keyframes ktrStar{0%{opacity:1;transform:rotate(var(--a)) translateY(0) scale(.4)}60%{opacity:1}100%{opacity:0;transform:rotate(var(--a)) translateY(-120px) scale(1.2)}}
+/* hojas de la Arena (Kotodex, colección…): suben con rebote */
+.ar-ov.sheet.ktr-sheet>.ar-sheet{animation:ktrSheet .38s cubic-bezier(.2,1.35,.4,1) both}
+@keyframes ktrSheet{from{opacity:0;transform:translateY(46px) scale(.97)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.ktr-cur{display:none}.ar-ov.sheet.ktr-sheet>.ar-sheet{animation:none}}
