@@ -49,7 +49,7 @@ const portal = (st, at, big = 1) => {
   const rune = new TH.Mesh(new TH.PlaneGeometry(3.6, 3.6), new TH.MeshBasicMaterial(Object.assign({ map: runeTex(), color: 0xb894ff }, add(TH)))); rune.rotation.x = -Math.PI / 2; rune.position.y = .04; g.add(rune);
   const ring = new TH.Mesh(new TH.TorusGeometry(1.32, .07, 8, 64), new TH.MeshBasicMaterial(Object.assign({ color: 0xc7f4ff }, add(TH)))); ring.rotation.x = -Math.PI / 2; ring.position.y = .05; g.add(ring);
   const pil = new TH.Mesh(new TH.CylinderGeometry(1.05, 1.25, 7, 32, 1, true), new TH.MeshBasicMaterial(Object.assign({ map: pillarTex(), color: 0xa98bff, opacity: 0 }, add(TH)))); pil.position.y = 3.5; g.add(pil);
-  const light = TH.PointLight ? new TH.PointLight(0x9fd8ff, 0, 9) : null; if (light) { light.position.y = 1.2; g.add(light); }
+  const light = null; // sin luz nueva: agregar una luz obliga a recompilar TODOS los materiales del tablero (en iPad congelaba el portal y podía tumbar la tarjeta gráfica)
   const motes = []; for (let k = 0; k < 26; k++) { const sp = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: k % 3 ? CB : CA, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); sp.userData = { a: rnd(0, 6.3), r: rnd(.5, 1.3), y: rnd(0, 4), v: rnd(1.2, 2.6), s: rnd(.15, .35) }; sp.scale.setScalar(.01); g.add(sp); motes.push(sp); }
   let open = 0, dead = 0, pil1 = 0; const t0 = performance.now();
   const f = (t, dt) => { if (dead) return; const tt = (performance.now() - t0) / 1000;

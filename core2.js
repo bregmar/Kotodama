@@ -322,7 +322,7 @@ K.ghPull = async () => {
   }
   if (!list.some(f => f.name === 'ajustes.json') && K.state.settings.t) K.save('_settings');
   for (const id of K.order()) if (K.state.profiles[id].t && !list.some(f => f.name === id + '.json')) K.save(id);
-  if (changed) { try { localStorage.setItem('kotodama_v1', JSON.stringify(K.state)); } catch (e) { } K.onRemote && K.onRemote(); }
+  if (changed) { try { (K.lsSet ? K.lsSet('kotodama_v1', JSON.stringify(K.state)) : localStorage.setItem('kotodama_v1', JSON.stringify(K.state))); } catch (e) { } K.onRemote && K.onRemote(); }
   K.synced = true; K.lastPull = Date.now();
 };
 K.ghPush = async (id) => {
