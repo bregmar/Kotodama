@@ -142,7 +142,7 @@ DUEL.mame = { n: '¡Fuera, Oni!', e: '👹', noDress: true, d: 'Es Setsubun: los
           W.sh.position.x = -.27 - W.open * .42; W.sh2.position.x = .27 + W.open * .42; W.face.scale.setScalar(.9 * Math.max(.01, W.open));
           if (p.cpu && W.kind && W.open > .6 && !W.seen) { W.seen = 1; const ok = W.kind === 'oni' ? Math.random() < G.FZ_P(p.cpu, .78) : Math.random() < .1; if (ok) setTimeout(() => hit(i, w), G.FZ_T(p.cpu, rnd(260, 520))); } if (!W.kind) W.seen = 0; }); });
       return t >= 20; });
-    run = false; ck.rm(); off(); if (P[0].pts === P[1].pts) P[ri(2)].pts += .5; const w = P[0].pts > P[1].pts ? 0 : 1; await winFx(st, P, w); st.upd.splice(st.upd.indexOf(placer), 1); tags.rm(); return end(P); } };
+    run = false; ck.rm(); off(); if (P[0].pts === P[1].pts) P[ri(2)].pts += .5; const w = P[0].pts > P[1].pts ? 0 : 1; await winFx(st, P, w); ((_i) => _i >= 0 && st.upd.splice(_i, 1))(st.upd.indexOf(placer)); tags.rm(); return end(P); } };
 
 // ===================== VS 3) El tronco del estanque (equilibrio) =====================
 // carpa koi estilo anime: cuerpo redondito, aletas de velo, ojos grandes y manchas (kohaku, sanke, showa, ogon…). Mira hacia +z
@@ -286,7 +286,7 @@ DUEL.sushi = { n: 'Kaiten Sushi', e: '🍣', noDress: true, d: 'Arma tu <b>tabla
       if (!pl) { C.tone(220, 0, .06, 'sine', .03); return; } pl.userData.taken = true; const v = pl.userData.v, b = p.board;
       if (v === b.o[p.got]) { const k = p.got++, s = b.slots[k], piece = pl.children[2]; C.sfx.coin(p.got); st.burst(pl.position.clone().setY(1.4), ['#ffd45a', '#fff'], 14, { spd: 3 });
         const from = pl.position.clone().setY(1.1), to = new TH.Vector3(); s.sl.getWorldPosition(to); pl.remove(piece); sc.add(piece); piece.position.copy(from); piece.scale.setScalar(1.25);
-        st.tween(140, (q) => pl.scale.setScalar(1 - q)).then(() => { sc.remove(pl); p.plates.splice(p.plates.indexOf(pl), 1); });
+        st.tween(140, (q) => pl.scale.setScalar(1 - q)).then(() => { sc.remove(pl); ((_i) => _i >= 0 && p.plates.splice(_i, 1))(p.plates.indexOf(pl)); });
         st.tween(380, (q) => { piece.position.lerpVectors(from, to, q); piece.position.y += Math.sin(q * Math.PI) * 1.1; piece.scale.setScalar(1.25 - q * .25); }).then(() => { if (p.board !== b) { sc.remove(piece); return; } sc.remove(piece); s.sl.remove(s.gh); piece.position.set(0, 0, 0); piece.scale.setScalar(1); s.sl.add(piece); });
         showOrd(); if (p.got >= b.o.length) deliver(i); }
       else { p.stun = 2; C.sfx.lose(); act(p.mon, 'fall', 1.4); pen(i); tags.set(i, `🙅 ¡Ese no! Sigue: ${NETA[b.o[p.got]].n}`); tags.place(); st.shake && st.shake(.25);

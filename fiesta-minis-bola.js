@@ -176,6 +176,6 @@ MINI.bola = { n: 'Bola Loca', e: '🔵', d: 'Todos van montados en una pelota so
         const alive = P.map((p, i) => i).filter(i => P[i].alive); if (G._bolaDbg && Math.floor(t) !== Math.floor(t - dt)) console.log('BOLA t=' + t.toFixed(1) + ' R=' + R + ' ' + P.map(p => p.alive ? Math.hypot(p.g.position.x, p.g.position.z).toFixed(1) + (p.pw || '') : 'x').join(' '));
         if (alive.length <= 1 || t > 50) { end = true; const rest = alive.sort((a, b) => Math.hypot(P[a].g.position.x, P[a].g.position.z) - Math.hypot(P[b].g.position.x, P[b].g.position.z)); setTimeout(() => resolve(rest.concat(done.slice().reverse())), 1600); if (alive.length) { st.confetti(P[alive[0]].g.position.clone().setY(3), 70); C.sfx.fan(); } } };
       st.upd.push(f); S0.miniF = f; }).then(r => { S0.order = r; });
-    ctl.off(); st.upd.splice(st.upd.indexOf(S0.miniF), 1); return S0.order;
+    ctl.off(); ((_i) => _i >= 0 && st.upd.splice(_i, 1))(st.upd.indexOf(S0.miniF)); return S0.order;
   } };
 })();

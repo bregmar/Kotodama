@@ -335,11 +335,18 @@ K.order = () => PEOPLE.map(p => p.id);
 K.blankProfile = (id) => blankProfile(PEOPLE.find(p => p.id === id));
 K.cur = () => K.state && K.state.profiles[K.state.current];
 let saveT = null; const dirty = new Set();
+// guarda en localStorage; si el aparato se quedó sin espacio, borra primero lo que se puede rehacer
+// (registro de errores, autoguardados de partidas y luego ranuras viejas) para que el avance nunca se pierda
+K.lsSet = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { }
+  try { const ks = Object.keys(localStorage), t = (x) => { try { return JSON.parse(localStorage.getItem(x)).t || 0; } catch (_) { return 0; } };
+    const drop = ['kErrLog'].concat(ks.filter(x => /^kSave_.*_auto$/.test(x)).sort((a, b) => t(a) - t(b)), ks.filter(x => /^kSave_/.test(x) && !/_auto$/.test(x) && x !== 'kSave_run').sort((a, b) => t(a) - t(b)));
+    for (const x of drop) { if (x === k) continue; localStorage.removeItem(x); try { localStorage.setItem(k, v); console.warn('espacio liberado: ' + x); return true; } catch (_) { } } } catch (e) { }
+  return false; };
 K.save = (id) => {
   const now = Date.now();
   if (id === '_settings') K.state.settings.t = now; else if (id) K.state.profiles[id].t = now;
   if (id) dirty.add(id);
-  try { localStorage.setItem(KEY, JSON.stringify(K.state)); } catch (e) { }
+  try { K.lsSet(KEY, JSON.stringify(K.state)); } catch (e) { }
   clearTimeout(saveT); saveT = setTimeout(K.push, 1200);
 };
 // ---------- sincronización entre dispositivos (db del artifact) ----------
@@ -387,7 +394,7 @@ K.startSync = () => {
         if (K.state.settings.t && !remote.has('ajustes')) dirty.add('_settings');
         if (dirty.size) K.push();
       }
-      if (changed) { try { localStorage.setItem(KEY, JSON.stringify(K.state)); } catch (e) { } K.synced = true; K.onRemote && K.onRemote(); }
+      if (changed) { try { K.lsSet(KEY, JSON.stringify(K.state)); } catch (e) { } K.synced = true; K.onRemote && K.onRemote(); }
     }, (e) => console.warn('sync err', e));
   } catch (e) { console.warn(e); }
 };

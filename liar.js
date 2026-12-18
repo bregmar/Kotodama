@@ -268,7 +268,7 @@
     if (!S || S.dead || S.mode !== 'live' || !S.host || S.st.ph === 'over') { p.send({ t: 'full' }); return; }
     const st = S.st; let k = st.seats.findIndex((x, i) => i > 0 && (x.kind !== 'bot' ? x.dev === m.dev : x.away === m.dev)); if (k < 0) k = st.seats.findIndex((x, i) => i > 0 && x.kind === 'bot' && x.away && x.name === m.name);
     if (k < 0) { p.send({ t: 'full' }); return; }
-    S.peers.filter(q => q.dev === m.dev).forEach(q => { q.onclose = null; S.peers.splice(S.peers.indexOf(q), 1); try { q.close(); } catch (e) { } });
+    S.peers.filter(q => q.dev === m.dev).forEach(q => { q.onclose = null; ((_i) => _i >= 0 && S.peers.splice(_i, 1))(S.peers.indexOf(q)); try { q.close(); } catch (e) { } });
     p.dev = m.dev; S.peers.push(p); wireHostPeer(p);
     p.send({ t: 'go', st: JSON.parse(JSON.stringify(st)), q: S.q.slice(), me: k });
     if (st.seats[k].kind === 'bot') act({ t: 'back', s: k, dev: m.dev });
@@ -311,7 +311,7 @@
     $('#bm', ov).onclick = () => { bots = Math.max(0, bots - 1); draw(); lobby(); }; $('#bp', ov).onclick = () => { if (list().length < 6) bots++; draw(); lobby(); };
     $('#bk', ov).onclick = () => { peers.forEach(p => p.close()); room && room.close(); ov.remove(); G.liarMenu(P); }; draw();
     try { room = await K.live.room((p) => { if (started) { p.on((m) => { if (m.t === 'hi') resumeGuest(p, m); }); return; }
-        p.on((m) => { if (m.t !== 'hi') return; peers.filter(q => q.dev === m.dev).forEach(q => { q.onclose = null; peers.splice(peers.indexOf(q), 1); try { q.close(); } catch (e) { } }); const j = seats.findIndex((x, i) => i > 0 && x.dev === m.dev); if (j > 0) seats.splice(j, 1); if (list().length >= 6) { p.send({ t: 'full' }); return; } p.dev = m.dev; seats.push({ name: m.name, kind: 'human', dev: m.dev, skin: m.skin || '' }); peers.push(p); sfx.coin(); draw(); lobby(); });
+        p.on((m) => { if (m.t !== 'hi') return; peers.filter(q => q.dev === m.dev).forEach(q => { q.onclose = null; ((_i) => _i >= 0 && peers.splice(_i, 1))(peers.indexOf(q)); try { q.close(); } catch (e) { } }); const j = seats.findIndex((x, i) => i > 0 && x.dev === m.dev); if (j > 0) seats.splice(j, 1); if (list().length >= 6) { p.send({ t: 'full' }); return; } p.dev = m.dev; seats.push({ name: m.name, kind: 'human', dev: m.dev, skin: m.skin || '' }); peers.push(p); sfx.coin(); draw(); lobby(); });
         p.onclose = () => { const i = peers.indexOf(p); if (i >= 0) peers.splice(i, 1); const k = seats.findIndex(x => x.dev === p.dev); if (k > 0 && !started) { seats.splice(k, 1); draw(); lobby(); } }; });
       $('#code', ov).textContent = room.code; $('#st', ov).textContent = 'Esperando jugadores…'; } catch (e) { $('#st', ov).textContent = K.live.errText(e); }
     $('#go', ov).onclick = () => { if (!room) return; started = true; const L = list(), st = newGame(L); L.forEach((s, k) => { if (s.dev && s.dev !== dev) { const p = peers.find(x => x.dev === s.dev); p && p.send({ t: 'go', st, me: k }); } });
