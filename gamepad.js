@@ -75,6 +75,8 @@
     let ax = A[0] || 0, ay = A[1] || 0; if (pressed(B[14])) ax = -1; if (pressed(B[15])) ax = 1; if (pressed(B[12])) ay = -1; if (pressed(B[13])) ay = 1;
     const m = Math.hypot(ax, ay); if (m < .18) { ax = 0; ay = 0; } else if (m > 1) { ax /= m; ay /= m; }
     const s = S(), i = s ? playerOf(k) : null, T = i != null ? targetsOf(i) : { stick: null, btns: [], arw: {} };
+    // minijuegos que leen el control ellos mismos (Ojito de Daruma: la palanca mueve el pincel): aquí no se toca nada
+    if (i != null && G._gpOwn && G._gpOwn(i)) { for (let j = 0; j < 16; j++) edge(j); return; }
     const pool = k === 0 && i != null && !T.stick && !Object.keys(T.arw).length ? introPool(i) : null;
     if (pool && pool.length) { const e0 = edge(0), e1 = edge(1), e2 = edge(2), e9 = edge(9); [3, 4, 5, 6, 7].forEach(edge);
       if (!pool.includes(focus)) setFocus(pool[0]);
