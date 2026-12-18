@@ -33,6 +33,11 @@
     if (arw.L && arw.R && arw.L.dataset.s === '1' && arw.R.dataset.s === '0' && arw.L.closest('.fz-e-t')) [arw.L, arw.R] = [arw.R, arw.L];
     // premios de un jugador (fiesta-minis-premio.js): sus flechas ◀▶▲▼ van en .fzp-box, sin dueño; la cruceta las toca directo
     if (!els.length) $$('#fzov .fzp-box').forEach(bx => { if (!visible(bx)) return; const bs = $$('button', bx).filter(b => !b.disabled && visible(b)); if (!bs.some(dirOf)) return; bs.forEach(b => { const d = dirOf(b); if (d && !arw[d]) arw[d] = b; else btns.push(b); }); });
+    // 3 opciones en fila (¡Fuera, Oni!, ¿Dónde está Tanuki?): cada botón físico elige la opción de su mismo lado (Mario).
+    // Botón izquierdo (Y en Switch, □, X en Xbox) = izquierda, de abajo (B, ✕, A) = centro, derecho (A, ○, B) = derecha.
+    // Orden del DOM = de izquierda a derecha visto por quien juega (también arriba, con el control girado).
+    if (els.length === 1 && !stick) { const row = $$('button', els[0]).filter(b => !b.disabled && visible(b)); const tops = row.map(b => b.offsetTop);
+      if (row.length === 3 && Math.max(...tops) - Math.min(...tops) < 12) { Object.keys(arw).forEach(d => { if (row.includes(arw[d])) delete arw[d]; }); btns.length = 0; btns.push(row[1], row[2], row[0]); btns.row3 = true; } }
     // «¿Listo?» antes de cada minijuego
     if (!els.length) { const src = G._fzImg(S().pl[i].c); $$('.fz-mi .fz-ctl > div').forEach(d => { if ($$('img', d).some(x => x.getAttribute('src') === src)) { const b = d.querySelector('[data-rd]'); if (b) btns.push(b); } }); }
     return { stick, btns, arw }; };

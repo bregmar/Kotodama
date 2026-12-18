@@ -67,6 +67,8 @@ const icoTex = (k, hex) => { if (ICO[k]) return ICO[k]; const cv = document.crea
     item: () => { emb(() => { g.beginPath(); rr(46, 104, 164, 110, 16); rr(36, 74, 184, 42, 12); }, CR, '#f2d0ff', 16); emb(() => { g.beginPath(); rr(114, 74, 28, 140, 6); g.moveTo(128, 74); g.bezierCurveTo(70, 10, 50, 80, 128, 74); g.moveTo(128, 74); g.bezierCurveTo(186, 10, 206, 80, 128, 74); }, GO, '#ff9a1a', 10); },
     prz: () => { emb(() => { g.beginPath(); g.moveTo(66, 50); g.lineTo(190, 50); g.bezierCurveTo(190, 150, 150, 160, 140, 168); g.lineTo(140, 196); g.lineTo(176, 196); g.lineTo(176, 222); g.lineTo(80, 222); g.lineTo(80, 196); g.lineTo(116, 196); g.lineTo(116, 168); g.bezierCurveTo(106, 160, 66, 150, 66, 50); g.closePath(); }, '#fff6b0', '#ffb31a', 16); g.fillStyle = dk; g.font = `800 60px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('賞', 128, 104); },
     bev: () => { emb(() => star(128, 134, 104, 46), '#fff9c4', '#ffb21a', 18); g.fillStyle = 'rgba(255,255,255,.9)'; star(96, 104, 14, 5, 4, 0); g.fill(); },
+    // galleta shika senbei (tablero de Nara): disco tostado con el sello del ciervo
+    senbei: () => { emb(() => { g.beginPath(); g.arc(128, 132, 96, 0, 7); }, '#f6dcaa', '#d9a45e', 18); g.fillStyle = 'rgba(120,66,26,.85)'; g.beginPath(); g.arc(128, 132, 40, 0, 7); g.fill(); g.fillStyle = '#f6e2bc'; g.font = `800 52px "Hiragino Mincho ProN","Yu Mincho",serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('鹿', 128, 134); g.fillStyle = 'rgba(140,80,30,.45)'; for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; g.beginPath(); g.arc(128 + Math.cos(a) * 68, 132 + Math.sin(a) * 68, 5, 0, 7); g.fill(); } },
     shrine: () => emb(() => { g.beginPath(); g.moveTo(22, 70); g.quadraticCurveTo(128, 92, 234, 70); g.lineTo(226, 46); g.quadraticCurveTo(128, 66, 30, 46); g.closePath(); rr(48, 92, 160, 22, 6); rr(66, 70, 22, 160, 6); rr(168, 70, 22, 160, 6); rr(117, 92, 22, 40, 4); }, '#ffef9a', '#ffb31a', 14),
     start: () => { emb(() => { g.beginPath(); rr(56, 36, 18, 190, 8); rr(70, 40, 150, 104, 10); }, W, '#e8e8e8', 16); g.fillStyle = '#26262e'; for (let y = 0; y < 4; y++) for (let x = 0; x < 6; x++) if ((x + y) % 2) g.fillRect(74 + x * 24, 44 + y * 24, 24, 24); },
     flip: () => { const arc = (a0, a1, cw) => { g.beginPath(); g.arc(128, 128, 78, a0, a1, cw); }; emb(() => { g.beginPath(); g.arc(128, 128, 92, Math.PI * 1.1, Math.PI * 1.9); g.arc(128, 128, 62, Math.PI * 1.9, Math.PI * 1.1, true); g.closePath(); g.moveTo(208, 70); g.lineTo(226, 128); g.lineTo(166, 112); g.closePath(); g.moveTo(128 + 92 * Math.cos(.1 * Math.PI), 128 + 92 * Math.sin(.1 * Math.PI)); g.arc(128, 128, 92, Math.PI * .1, Math.PI * .9); g.arc(128, 128, 62, Math.PI * .9, Math.PI * .1, true); g.closePath(); g.moveTo(48, 186); g.lineTo(30, 128); g.lineTo(90, 144); g.closePath(); }, W, '#e5dcff', 16); },
@@ -84,7 +86,7 @@ const tiles = (st, S) => { const TH = T(); if (!S.tiles) return; baseM = baseM |
     base.geometry = baseGeo(big); base.material = n.sea ? seaM : baseM;
     const m = top.material, hex = m.color.getHex(); top.geometry = topGeo(hex, big); m.color.set(0xffffff); m.vertexColors = true; m.roughness = .26; m.emissiveIntensity = Math.min(m.emissiveIntensity, n.k === 'shrine' ? .45 : .1); m.needsUpdate = true;
     const icm = g.children.find(c => c !== base && c !== top && c.isMesh && c.geometry && c.geometry.type === 'PlaneGeometry'); if (icm) { icm.position.y = .345; icm.renderOrder = 2; if (!G.FZ_PUL_NOICO) { const tx = icoTex(n.k, hex); if (tx) { icm.material.map = tx; icm.material.needsUpdate = true; icm.scale.setScalar(1); } } }
-    if (['evt', 'bev', 'shop', 'item', 'prz', 'vs', 'shrine', 'start', 'fox', 'flip', 'rev'].includes(n.k) && icm) live.push([icm, i * .7, n.k === 'bev' || n.k === 'shrine' ? .09 : .05]); });
+    if (['evt', 'bev', 'shop', 'item', 'prz', 'vs', 'shrine', 'start', 'fox', 'flip', 'rev', 'senbei'].includes(n.k) && icm) live.push([icm, i * .7, n.k === 'bev' || n.k === 'shrine' ? .09 : .05]); });
   // casillas especiales: el ícono respira
   st.upd.push((t) => { for (const [o, ph, a] of live) { const k = 1 + Math.sin(t * 2.4 + ph) * a; o.scale.set(k, k, 1); } });
   // al abrir el tablero las casillas aparecen una tras otra con un saltito (desde la salida, siguiendo el camino)
@@ -95,9 +97,9 @@ const tiles = (st, S) => { const TH = T(); if (!S.tiles) return; baseM = baseM |
   sparkles(st, S); };
 
 // destellos que suben de las casillas ⭐, tienda, eventos y del templo (un solo Points para todo el tablero)
-const sparkles = (st, S) => { const TH = T(), at = S.nodes.map((n, i) => [n, i]).filter(([n]) => ['bev', 'shrine', 'shop', 'evt', 'prz'].includes(n.k)); if (!at.length) return;
+const sparkles = (st, S) => { const TH = T(), at = S.nodes.map((n, i) => [n, i]).filter(([n]) => ['bev', 'shrine', 'shop', 'evt', 'prz', 'senbei'].includes(n.k)); if (!at.length) return;
   const per = 6, N = at.length * per, pos = new Float32Array(N * 3), col = new Float32Array(N * 3), ph = new Float32Array(N), c = new TH.Color();
-  const CL = { bev: 0xffd23a, shrine: 0xffe27a, shop: 0xffb000, evt: 0x7dffb0, prz: 0xffcf3a };
+  const CL = { senbei: 0xffc27a, bev: 0xffd23a, shrine: 0xffe27a, shop: 0xffb000, evt: 0x7dffb0, prz: 0xffcf3a };
   at.forEach(([n], j) => { for (let k = 0; k < per; k++) { const q = j * per + k; ph[q] = Math.random(); c.set(CL[n.k] || 0xffffff); col[q * 3] = c.r; col[q * 3 + 1] = c.g; col[q * 3 + 2] = c.b; } });
   const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new TH.Float32BufferAttribute(col, 3));
   const m = new TH.PointsMaterial({ size: .32, map: st.glow || null, vertexColors: true, transparent: true, depthWrite: false, blending: TH.AdditiveBlending, opacity: .95, sizeAttenuation: true });

@@ -91,9 +91,9 @@ const buildGround = (st, S, B) => { const TH = T(), s = st.s, w = W[B.id], N = S
   st.upd.push((t) => { sea.material.map.offset.set(t * .004, t * .006); });
   // mar de consola (mismo sombreador que los tableros 1-3: olas, reflejo del cielo, orilla clara y espuma que late en la arena)
   const FX2 = G.FZ_FX2; let seaFx = null; if (FX && FX2 && !(window.localStorage && localStorage.kFzPul === '0')) { const wm = FX2.waterMat(st, Object.assign({ deep: 0x0a5fb4, shallow: 0x3fd8ea, sky: 0x5ab4ee, op: .92 }, w.seaFx || {}));
-    seaFx = new TH.Mesh(FX2.waterGrid(-36, 36, -29, 29, .5, (x, z) => -.9 - H(w, x, z), 150), wm); seaFx.position.y = -.9; seaFx.renderOrder = 1; s.add(seaFx); sea.position.y = -3.5; }
+    seaFx = new TH.Mesh(FX2.waterGrid(-(w.gw || 72) / 2, (w.gw || 72) / 2, -(w.gd || 58) / 2, (w.gd || 58) / 2, .5, (x, z) => -.9 - H(w, x, z), 150), wm); seaFx.position.y = -.9; seaFx.renderOrder = 1; s.add(seaFx); sea.position.y = -3.5; }
   // terreno por alturas con color por pendiente (pasto, roca, arena)
-  const gw = 72, gd = 58, gx = 180, gz = 145, pg = new TH.PlaneGeometry(gw, gd, gx, gz); pg.rotateX(-Math.PI / 2); const pa = pg.attributes.position;
+  const gw = w.gw || 72, gd = w.gd || 58, gx = Math.round(gw * 2.5), gz = Math.round(gd * 2.5), pg = new TH.PlaneGeometry(gw, gd, gx, gz); pg.rotateX(-Math.PI / 2); const pa = pg.attributes.position;
   for (let i = 0; i < pa.count; i++) pa.setY(i, H(w, pa.getX(i), pa.getZ(i)));
   pg.computeVertexNormals(); const nm = pg.attributes.normal, cols = new Float32Array(pa.count * 3), c = new TH.Color(), c2 = new TH.Color();
   for (let i = 0; i < pa.count; i++) { const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i), sl = 1 - nm.getY(i), di = bD(w.island, x, z), nz = Math.sin(x * 1.3) * Math.cos(z * 1.1) * .5 + Math.sin(x * .37 + z * .53) * .5;
@@ -476,4 +476,6 @@ Object.assign(G.FZ_BOARDS.find(b => b.id === 'yasaka') || {}, {
 const LAY = { kinkakuji, ginkakuji, yasaka };
 G.FZ_BOARDS.forEach((B, k) => { if (LAY[B.id]) G.FZ_LAYOUT[k] = LAY[B.id]; });
 G.FZ_W = W; G.FZ_H = H; G.FZ_MERGE = Merge;
+// piezas compartidas para tableros nuevos en otros archivos (fiesta-nara.js)
+G.FZ_S2 = { graph, finalize, buildGround, blob, bD, bR, segD, lineD, spaced, pat, W, H, rawH, Merge, MS, shade, pick, geo, sr: () => sr(), sR: (a, b) => sR(a, b), seed: (n) => { SEED = n; }, clear, scatter, occl, life, extras, maple, pine2, niwaki, bamboo, rocks, bush, tufts, koi, lilies, placeTemple, swapTemple, roofF, floor, goldM, mountains, flyTo, nodeNear, PATHS, ribbon, waterTex };
 })();
