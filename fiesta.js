@@ -329,9 +329,13 @@ class Stage {
 // ---------- tablero (grafo con cruces, atajos y templo) ----------
 const SELLO = 20; // fichas que cuesta el sello del templo
 const SELLOS = [20, 25, 30, 35, 40, 45]; // sube con la dificultad del tablero
-const sello = () => S ? (SELLOS[S.bi] || 20) - (S.fin5 && S.fin5.cheap ? 5 : 0) : SELLO;
-const KC = { vs: 0xe0325a, flip: 0x7c4dff, prz: 0xffb31a, blue: 0x3d8bff, red: 0xff4d6d, evt: 0x3cc47c, start: 0xffffff, shop: 0xffb000, item: 0xb36bff, jct: 0x3d8bff, rev: 0x22c3c9, fox: 0xff7a1a, shrine: 0xffd45a, bev: 0xffb21a };
-const KI = { vs: 'VS', flip: '🔄', prz: '🏆', blue: '＋', red: '－', evt: '❓', start: '🏁', shop: '🏪', item: '🎁', jct: '＋', rev: '🌀', fox: '🦊', shrine: '⛩️', bev: '⭐' };
+const sello = () => S ? (feedB() ? G.FZ_NARA.price : (SELLOS[S.bi] || 20) - (S.fin5 && S.fin5.cheap ? 5 : 0)) : SELLO;
+// tablero donde el sello se gana llevando comida a los venados (Nara): el «precio» es lo que cuestan las galletas
+const feedB = () => !!(S && G.FZ_BOARDS[S.bi] && G.FZ_BOARDS[S.bi].feed && G.FZ_NARA);
+const canSeal = (i) => feedB() ? !!S.pl[i].senbei : S.pl[i].f >= sello();
+const naA = () => ({ S, banner, ask, human, addF, hud, act, sleep, ovl, esc, tone, hopTo, placeAll, tileY, focus, sfx, crunch: () => { K.noise && ac() && K.noise(0, .09, .35, 1800); tone(1400, 0, .05, 'square', .03); } });
+const KC = { senbei: 0xc98a4a, vs: 0xe0325a, flip: 0x7c4dff, prz: 0xffb31a, blue: 0x3d8bff, red: 0xff4d6d, evt: 0x3cc47c, start: 0xffffff, shop: 0xffb000, item: 0xb36bff, jct: 0x3d8bff, rev: 0x22c3c9, fox: 0xff7a1a, shrine: 0xffd45a, bev: 0xffb21a };
+const KI = { senbei: '鹿', vs: 'VS', flip: '🔄', prz: '🏆', blue: '＋', red: '－', evt: '❓', start: '🏁', shop: '🏪', item: '🎁', jct: '＋', rev: '🌀', fox: '🦊', shrine: '⛩️', bev: '⭐' };
 const buildBoard = (st, S) => {
   const TH = T(), s = st.s, B = G.FZ_BOARDS[S.bi], L = G.FZ_LAYOUT[S.bi](); S.nodes = L.N; S.shrineAt = L.shrine; S.startAt = L.start; specialTiles();
   s.background = skyTex(...B.sky); s.fog.color.set(B.sky[1]);
@@ -374,13 +378,13 @@ let S = null;
 const hud = () => {
   const box = $('#fzhud'); if (!box || !S) return;
   const order = S.pl.map((p, i) => i).sort((a, b) => S.pl[b].lan - S.pl[a].lan || S.pl[b].f - S.pl[a].f);
-  box.innerHTML = S.pl.map((p, i) => `<div class="fz-pc ${i === S.cur ? 'on' : ''}" style="--c:${COLS[i]}"><img src="${img(p.c)}" alt=""><div><b>${esc(p.name)}</b><span class="fz-st"><em class="fz-sl">⛩️</em><u>${p.lan}</u><em class="fz-coin"></em><u id="fzc${i}">${p.f}</u></span><i class="fz-bag">${[0, 1, 2].map(k => `<s>${p.items[k] ? G.FZ_ICO(p.items[k]) : ''}</s>`).join('')}</i></div><em>${order.indexOf(i) + 1}°</em></div>`).join('');
+  box.innerHTML = S.pl.map((p, i) => `<div class="fz-pc ${i === S.cur ? 'on' : ''}" style="--c:${COLS[i]}"><img src="${img(p.c)}" alt=""><div><b>${esc(p.name)}</b><span class="fz-st"><em class="fz-sl">⛩️</em><u>${p.lan}</u><em class="fz-coin"></em><u id="fzc${i}">${p.f}</u>${p.senbei ? '<img class="fz-sbb" src="img/fiesta/items/senbei.webp" alt="" draggable="false">' : ''}</span><i class="fz-bag">${[0, 1, 2].map(k => `<s>${p.items[k] ? G.FZ_ICO(p.items[k]) : ''}</s>`).join('')}</i></div><em>${order.indexOf(i) + 1}°</em></div>`).join('');
   const r = $('#fzround'); if (r) r.textContent = S.test ? `🧪 Prueba · ${(testM(S.test) || {}).n || ''}` : `${S.rev ? '🔄 ' : ''}${G.FZ_BOARDS[S.bi].n} · Ronda ${Math.min(S.round, S.rounds)}/${S.rounds}`;
   G.FZ_NET && G.FZ_NET.hud(S);
 };
 // Mario (2026-12-17): «¡TERMINÓ!» se cortaba en el iPad («TERMI»). Las letras grandes se achican hasta caber en cualquier pantalla
 const fitBig = (b) => { const ov = b.parentNode; if (!ov) return; const W = ov.clientWidth * .92, H = ov.clientHeight * .4; b.querySelectorAll('.big').forEach(e => { e.style.fontSize = ''; const f = parseFloat(getComputedStyle(e).fontSize) || 110, w = e.scrollWidth, h = e.scrollHeight; const k = Math.min(1, w ? W / w : 1, h ? H / h : 1); if (k < 1) e.style.fontSize = Math.floor(f * k) + 'px'; }); };
-const banner = async (html, ms = 1500, cls = '') => { const KC = window.KCINE && !window.KCINE.off() ? window.KCINE : null; if (KC && !G.FZ_CURM && !cls) { const ev = KC.event(html, ms); if (ev) { G.FZ_NET && G.FZ_NET.msg(KC.clean(html)); return ev; } } if (KC) html = KC.clean(html); G.FZ_NET && G.FZ_NET.msg(html); const b = document.createElement('div'); b.className = 'fz-ban ' + cls; b.innerHTML = html; $('#fzov').appendChild(b); fitBig(b); await sleep(ms); b.classList.add('out'); setTimeout(() => b.remove(), 400); await sleep(250); };
+const banner = async (html, ms = 1500, cls = '') => { const KC = window.KCINE && !window.KCINE.off() ? window.KCINE : null; if (KC && !G.FZ_CURM && !cls) { const ev = KC.event(html, ms); if (ev) { G.FZ_NET && G.FZ_NET.msg(KC.clean(html)); return ev; } } const CQ = G.FZ_CUADRO && G.FZ_CUADRO.on; if (KC && !CQ) html = KC.clean(html); G.FZ_NET && G.FZ_NET.msg(KC ? KC.clean(html) : html); const b = document.createElement('div'); b.className = 'fz-ban ' + cls; b.innerHTML = html; $('#fzov').appendChild(b); const wq = G.FZ_CUADRO && G.FZ_CUADRO.ban(b, html, cls); fitBig(b); if (wq) await wq; else await sleep(/\bnb\b/.test(cls) && CQ ? Math.max(ms, 1500) : ms); b.classList.add('out'); setTimeout(() => b.remove(), 400); await sleep(250); };
 const float = (i, txt, cls = '') => { if (!S) return; const p = S.pl[i]; const v = p.obj.position.clone(); v.y += 2.6; const q = v.project(S.st.cam), r = S.st.r.domElement.getBoundingClientRect();
   const e = document.createElement('div'); e.className = 'fz-float ' + cls; e.innerHTML = txt; e.style.left = ((q.x + 1) / 2 * r.width + r.left) + 'px'; e.style.top = ((1 - q.y) / 2 * r.height + r.top) + 'px'; document.body.appendChild(e); setTimeout(() => e.remove(), 1500); };
 const coinMesh = () => { const TH = T(); if (!S.coinGeo) { S.coinGeo = new TH.CylinderGeometry(.32, .32, .08, 24); S.coinMat = [new TH.MeshStandardMaterial({ color: 0xffc21a, metalness: .8, roughness: .25, emissive: 0x6a4500 }), new TH.MeshStandardMaterial({ map: canvasTex(128, 128, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, 64); g.addColorStop(0, '#fff3a6'); g.addColorStop(.7, '#ffc21a'); g.addColorStop(1, '#d48a00'); c.fillStyle = g; c.fillRect(0, 0, w, h); c.fillStyle = '#b36b00'; c.font = 'bold 70px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('福', w / 2, h / 2 + 4); }), metalness: .6, roughness: .3, emissive: 0x4a3000 })]; }
@@ -393,8 +397,24 @@ const coinFx = (i, d) => { if (!S || !S.pl[i].obj) return; const TH = T(), o = S
   if (d < 0 && !(G.FZ_JUICE && G.FZ_JUICE.coin)) { tone(330, 0, .18, 'triangle', .08); tone(247, .12, .25, 'triangle', .07); }
   if (d > 0 && G.FZ_JUICE) G.FZ_JUICE.coinsTo(i, n); // y vuelan a su fichita de la esquina
   const el = document.getElementById('fzc' + i); if (el) { el.parentElement.classList.remove('bump', 'drop'); void el.offsetWidth; el.parentElement.classList.add(d > 0 ? 'bump' : 'drop'); } };
-const itemFx = async (i, k) => { const IT = G.FZ_ITEMS[k]; if (!IT) return; [523, 659, 784, 1047].forEach((f, j) => tone(f, j * .09, .25, 'triangle', .08)); const o = ovl(`<div class="fz-got"><div class="fz-gi">${G.FZ_ICO(k)}</div><b>¡${esc(S.pl[i].name)} consiguió ${esc(IT.n)}!</b><small>${esc(IT.d)}</small></div>`, 'fz-gotov'); S.st.confetti && S.pl[i].obj && S.st.confetti(S.pl[i].obj.position.clone().setY(3), 40); await sleep(1700); o.classList.add('out'); await sleep(300); o.remove(); };
+const itemFx = async (i, k) => { const IT = G.FZ_ITEMS[k]; if (!IT) return; if (G.FZ_OBJ && S.pl[i] && S.pl[i].obj) { try { if (await G.FZ_OBJ.show(i, k)) return; } catch (e) { console.warn('premio 3D', e); } } /* Mario: objeto 3D real con su cinemática (fiesta-objetos.js) */ [523, 659, 784, 1047].forEach((f, j) => tone(f, j * .09, .25, 'triangle', .08)); const o = ovl(`<div class="fz-got"><div class="fz-gi">${G.FZ_ICO(k)}</div><b>¡${esc(S.pl[i].name)} consiguió ${esc(IT.n)}!</b><small>${esc(IT.d)}</small></div>`, 'fz-gotov'); S.st.confetti && S.pl[i].obj && S.st.confetti(S.pl[i].obj.position.clone().setY(3), 40); await sleep(1700); o.classList.add('out'); await sleep(300); o.remove(); };
 const addF = (i, n) => { const p = S.pl[i]; const before = p.f; p.f = Math.max(0, p.f + n); const d = p.f - before; if (d) coinFx(i, d); if (d < 0) p.sx.lost -= d; const CN = G.FZ_JUICE && G.FZ_JUICE.coin; if (d > 0) { if (!CN) sfx.coin(Math.ceil(d / 2)); float(i, '+' + d + ' 🎉', 'good'); } else if (d < 0) { if (!CN) sfx.lose(); float(i, d + ' 🎉', 'bad'); } hud(); return d; };
+// Mario 2026-12-18: «si un jugador le gana monedas a otro, deben pasar del que las perdió al que las ganó» (todos los tableros).
+// flowF(de, a, n): cada moneda brinca de la cabeza de quien pierde y vuela en arco hasta quien gana; los contadores bajan y suben moneda por moneda.
+// de / a = índice de jugador o null; o.src / o.dst = objeto 3D en su lugar (p. ej. el mono que las lleva). o.cam = false no mueve la cámara.
+const bumpPc = (i, cls) => { const el = document.getElementById('fzc' + i); if (el) { el.parentElement.classList.remove('bump', 'drop'); void el.offsetWidth; el.parentElement.classList.add(cls); } };
+const flowF = async (from, to, n, o = {}) => { if (!S) return 0; const A = from != null ? S.pl[from] : null, B = to != null ? S.pl[to] : null, pay = Math.max(0, A ? Math.min(n, A.f) : n); if (!pay) return 0;
+  const CN = G.FZ_JUICE && G.FZ_JUICE.coin, TH = T(), src = o.src || (A && A.obj), dst = o.dst || (B && B.obj);
+  if (!CN || !src || !dst || !TH) { if (A) addF(from, -pay); if (B) addF(to, pay); return pay; }
+  const shown = Math.min(10, pay), ch = Array.from({ length: shown }, (_, k) => Math.floor(pay * (k + 1) / shown) - Math.floor(pay * k / shown)); let took = 0, gave = 0;
+  const at = (ob) => ob.getWorldPosition(new TH.Vector3()), a = at(src), b = at(dst); a.y += (src.userData.h || 1.2) * 1.05;
+  if (o.cam !== false) { S.st.look(a.clone().lerp(b, .5), Math.max(7.5, a.distanceTo(b) * .95), 6.5); await sleep(450); }
+  if (A) { act(A.obj, 'fall', 1.4); CN.drop(); } await sleep(250);
+  await CN.burst(S.st, { mode: 'pay', from: a, to: dst, n: shown,
+    onLeave: (k) => { if (!A) return; A.f -= ch[k]; A.sx.lost += ch[k]; took += ch[k]; bumpPc(from, 'drop'); hud(); },
+    onEach: (k) => { if (!B) return; B.f += ch[k]; gave += ch[k]; bumpPc(to, 'bump'); if (k === 0) act(B.obj, 'cheer', 1.8); hud(); } });
+  if (A && took < pay) { A.f = Math.max(0, A.f - (pay - took)); A.sx.lost += pay - took; } if (B && gave < pay) B.f += pay - gave;
+  if (A) float(from, '-' + pay + ' 🎉', 'bad'); if (B) float(to, '+' + pay + ' 🎉', 'good'); hud(); await sleep(350); return pay; };
 const spot = (i, at) => { const n = S.pl.filter((p) => p.pos === at).length, idx = S.pl.filter((p, k) => p.pos === at && k < i).length; if (n <= 1) return [0, 0]; const a = idx / n * Math.PI * 2 + .6; return [Math.cos(a) * .55, Math.sin(a) * .55]; };
 const tileY = (at) => S.tiles[at] ? S.tiles[at].g.position.y : 0;
 const placeAll = () => S.pl.forEach((p, i) => { const q = S.pts[p.pos], [dx, dz] = spot(i, p.pos); p.obj.position.set(q.x + dx, .3 + tileY(p.pos), q.z + dz); });
@@ -454,7 +474,7 @@ const hopTo = async (i, to, last) => { if (S.pl[i].obj && S.pl[i].obj.userData.a
   sfx.land(); o.userData.hitK = .6; S.st.burst(b.clone().setY(b.y + .1), '#fff3d6', 8, { spd: 2.5, size: .35, life: 400, g: 2 });
   await S.st.tween(160, (k) => { const s2 = Math.sin(k * Math.PI); o.scale.set(1 + .12 * s2, 1 - .16 * s2, 1 + .12 * s2); o.userData.lean = 0; });
   o.scale.set(1, 1, 1); S.st.look(o.position.clone(), ...(S.st.portrait ? [7.2, 5.9] : [9.2, 7.6])); };
-const ask = (html, btns, dis = [], cls = '') => new Promise(res => { const o = ovl(`<div class="modal center fz-ask">${html}<div class="fz-btns">${btns.map((b, k) => `<button class="btn ${k ? '' : 'ghost'}" data-k="${k}" ${dis[k] ? 'disabled' : ''}>${b}</button>`).join('')}</div></div>`, cls); $$('[data-k]', o).forEach(b => b.onclick = () => { o.remove(); res(+b.dataset.k); }); });
+const ask = (html, btns, dis = [], cls = '') => new Promise(res => { const o = ovl(`<div class="modal center fz-ask">${html}<div class="fz-btns">${btns.map((b, k) => `<button class="btn ${k ? '' : 'ghost'}" data-k="${k}" ${dis[k] ? 'disabled' : ''}>${b}</button>`).join('')}</div></div>`, cls); G.FZ_CUADRO && G.FZ_CUADRO.ask(o); $$('[data-k]', o).forEach(b => b.onclick = () => { o.remove(); res(+b.dataset.k); }); });
 const human = (i) => S.pl[i].kind === 'human', cpuLv = (i) => S.pl[i].lvl ?? 1; // 0 fácil · 1 normal · 2 difícil
 const teleport = async (i, to) => { const p = S.pl[i]; if (G.FZ_PORTAL) { try { return await G.FZ_PORTAL.warp({ S, placeAll, focus, sfx, act }, [{ i, to }]); } catch (e) { console.warn('portal', e); p.obj.visible = true; p.obj.scale.setScalar(1); p.pos = to; p.hist = []; placeAll(); focus(i); return; } } S.st.burst(p.obj.position.clone().setY(1), ['#9b6bff', '#fff', '#3dd6ff'], 34, { spd: 5, size: .5 }); sfx.event(); await S.st.tween(250, (k) => p.obj.scale.setScalar(1 - k * .95)); p.pos = to; p.hist = []; placeAll(); focus(i); await sleep(300); await S.st.tween(300, (k) => p.obj.scale.setScalar(.05 + eBack(k) * .95)); p.obj.scale.setScalar(1); S.st.burst(p.obj.position.clone().setY(1), ['#9b6bff', '#fff', '#3dd6ff'], 34, { spd: 5, size: .5 }); };
 
@@ -541,7 +561,7 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
   else if (avg <= 2) { o0.userData.gaze = -.8; J.emote(o0, '💦'); J.voice(i, 'aw'); J.sad(); setTimeout(() => { if (o0.userData) o0.userData.gaze = 0; }, 1100); }
   else { act(o0, 'jump', 1); J.emote(o0, '🎵', 1000); J.voice(i, 'ok'); }
   await sleep(700);
-  if (nd > 1) await banner(`${vals.join(' + ')} = <b>${tot}</b>`, 900);
+  if (nd > 1) await banner(`${vals.join(' + ')} = <b>${tot}</b>`, 900, 'nb');
   return { n: tot, num };
 };
 // tienda
@@ -643,7 +663,7 @@ const sealCine = async (i) => {
   const TH = T(), p = S.pl[i], B = G.FZ_BOARDS[S.bi], st = S.st, monk = S.monk, ov = $('#fzov'); ov.classList.add('cine');
   // Mario 2026-12-17: la cinemática se puede saltar (⏭). El sello ya se cobró antes; aquí solo se guarda en el libro y se limpia la escena.
   let skp = false, skR, gp = null, bk = null, booked = false; const SKIP = {}, skP = new Promise(r => { skR = r; }), gate = (pr) => Promise.race([pr, skP]).then(v => { if (skp) throw SKIP; return v; });
-  const skb = document.createElement('button'); skb.className = 'fz-hskip fz-cskip'; skb.textContent = 'Saltar ⏭'; skb.onclick = (e) => { e.stopPropagation(); skp = true; skR(); skb.remove(); }; ov.appendChild(skb);
+  const skb = document.createElement('button'); skb.className = 'fz-hskip fz-cskip'; skb.textContent = G.FZ_CUADRO && G.FZ_CUADRO.on ? 'Saltar' : 'Saltar ⏭'; skb.onclick = (e) => { e.stopPropagation(); skp = true; skR(); skb.remove(); document.querySelectorAll('#fzov .fz-ban.fzb-wait').forEach(x => x.remove()); }; ov.appendChild(skb);
   const tw = (...a) => gate(st.tween(...a)), zz = (ms) => gate(sleep(ms)), ban = (...a) => gate(banner(...a));
   const pj = monk.userData.pj, tObj = S.templeObj, tVis = tObj && tObj.visible; p.book = p.book || []; const kk = p.book.length, slot = kk % 2, U = slot ? -256 : 0;
   const now = new Date(), kn = (n) => { const d = '〇一二三四五六七八九'; if (n <= 10) return n === 10 ? '十' : d[n]; return (n >= 20 ? d[Math.floor(n / 10)] : '') + '十' + (n % 10 ? d[n % 10] : ''); };
@@ -741,6 +761,9 @@ const brushSnd = () => { K.noise && ac() && K.noise(0, .35, .12, 2500); };
 const stampSnd = () => { tone(90, 0, .3, 'sine', .4, 40); K.noise && ac() && K.noise(0, .12, .4, 700); };
 const shrineStop = async (i) => {
   const p = S.pl[i]; focus(i, 6, 9);
+  if (feedB()) { // Nara: el sello no se paga; se gana llevando galletas a los venados
+    if (!p.senbei) { await G.FZ_NARA.noFood(naA(), i); return; }
+    p.senbei = 0; p.sx.shrine++; p.lan++; hud(); await G.FZ_NARA.feed(naA(), i); if (!S) return; await sealCine(i); return; }
   const SELLO = sello(); if (p.f < sello()) { // Mario 2026-12-17: sin fichas suficientes, el monje responde con amabilidad y una reverencia
     const mk = S.monk, pj = mk && mk.userData.pj; if (pj) act(pj, 'bow', 2.2); tone(523, 0, .25, 'sine', .05); tone(659, .18, .35, 'sine', .05);
     if (human(i)) await banner(`🙏 <b>Uy, todavía no tienes suficientes fichas para el sello.</b><small>Te faltan ${sello() - p.f}. El monje te espera con gusto: ¡vuelve pronto!</small>`, 2300, 'gold'); else await sleep(600); return; }
@@ -751,11 +774,11 @@ const eventSpace = async (i) => {
   const ev = ri(8), p = S.pl[i], others = S.pl.map((q, k) => k).filter(k => k !== i);
   sfx.event();
   if (ev === 0) { await banner('🌧️ <b>¡Lluvia de fichas!</b><small>+6 fichas</small>'); addF(i, 6); }
-  else if (ev === 1) { const v = others[ri(others.length)]; await banner(`🦝 <b>¡Mapache travieso!</b><small>Le quitas 5 fichas a ${esc(S.pl[v].name)}</small>`); const d = -addF(v, -5); addF(i, d); }
+  else if (ev === 1) { const v = others[ri(others.length)]; await banner(`🦝 <b>¡Mapache travieso!</b><small>Le quitas 5 fichas a ${esc(S.pl[v].name)}</small>`); await flowF(v, i, 5); }
   else if (ev === 2) { const v = others[ri(others.length)]; await banner(`🌀 <b>¡Remolino!</b><small>Cambias de lugar con ${esc(S.pl[v].name)}</small>`); const a = p.pos; p.pos = S.pl[v].pos; S.pl[v].pos = a; p.hist = []; S.pl[v].hist = []; [i, v].forEach(k => S.st.burst(S.pl[k].obj.position.clone().setY(1), ['#9b6bff', '#fff'], 30, { spd: 4, size: .5 })); await sleep(200); placeAll(); focus(i); await sleep(700); }
   else if (ev === 3) { await banner('🌪️ <b>¡Viento a favor!</b><small>Avanzas 3 casillas</small>'); await walk(i, 3); }
   else if (ev === 4) { await banner('🎊 <b>¡Fiesta para todos!</b><small>Todos ganan 3 fichas</small>'); S.pl.forEach((q, k) => addF(k, 3)); }
-  else if (ev === 5) { const ks = Object.keys(G.FZ_ITEMS).filter(k => k !== 'sello'), k = ks[ri(ks.length)]; await banner(`🎁 <b>¡Regalo del templo!</b><small>${G.FZ_ICO(k, 'sm')} ${G.FZ_ITEMS[k].n}</small>`); if (p.items.length < 3) p.items.push(k); hud(); }
+  else if (ev === 5) { const ks = Object.keys(G.FZ_ITEMS).filter(k => k !== 'sello'), k = ks[ri(ks.length)]; await banner(`🎁 <b>¡Regalo del templo!</b><small>${G.FZ_ICO(k, 'sm')} ${G.FZ_ITEMS[k].n}</small>`); if (p.items.length < 3) { p.items.push(k); hud(); await itemFx(i, k); } hud(); }
   else if (ev === 6) { const PO = G.FZ_POSTALES[ri(G.FZ_POSTALES.length)]; const card = ovl(`<div class="modal center fz-seal"><small>POSTAL DE RECUERDO</small><div class="fz-photo"><img id="fzpo" src="${templeArt({ sky: G.FZ_BOARDS[S.bi].sky, accent: G.FZ_BOARDS[S.bi].accent, kanji: '思い出' })}" alt=""></div><h2>${esc(PO.n)}</h2><p class="muted">${esc(PO.city)}</p><p>¡Qué bonito recuerdo! +5 fichas</p><button class="btn wide" id="ok">¡Qué lindo!</button></div>`); photoInto($('#fzpo', card), PO.photo); sfx.event();
     if (human(i)) await new Promise(r => $('#ok', card).onclick = r); else await sleep(2000); card.remove(); addF(i, 5); }
   else { await banner('🕳️ <b>¡Bache!</b><small>Pierdes 4 fichas</small>', 1500, 'bad'); addF(i, -4); }
@@ -772,9 +795,9 @@ const mapTag = (badge, col, t1, t2) => { const TH = T(); const tx = canvasTex(10
     g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillStyle = '#fff'; g.font = '900 96px system-ui'; g.shadowColor = '#0b0f33'; g.shadowOffsetY = 6; g.fillText(t1, 280, 142, 700); g.shadowOffsetY = 3; g.fillStyle = '#ffe39a'; g.font = '800 62px system-ui'; g.fillText(t2, 282, 226, 700); });
   const sp = new TH.Sprite(new TH.SpriteMaterial({ map: tx, transparent: true, depthTest: false, depthWrite: false })); sp.renderOrder = 999; sp.userData.ar = 300 / 1024; sp.visible = false; return sp; };
 const choose = async (i, at, rem = 1) => {
-  const p = S.pl[i], opts = nexts(at).map(b => { const m = S.nodes[b]; const blocked = (m.tide && !S.tideLow) || (!S.rev && m.cost && p.f < m.cost); return { b, m, blocked, d: distTo(b, S.shrineAt) }; });
+  const p = S.pl[i], opts = nexts(at).map(b => { const m = S.nodes[b]; const blocked = (m.tide && !S.tideLow) || (!S.rev && m.cost && p.f < m.cost); return { b, m, blocked, d: feedB() ? Math.min(...G.FZ_NARA.goals(S, p).map(g => distTo(b, g))) : distTo(b, S.shrineAt) }; });
   if (opts.length === 1) return opts[0].b; const ok = opts.filter(o => !o.blocked); if (ok.length === 1) return ok[0].b;
-  if (!human(i)) { const L = cpuLv(i), free = ok.filter(o => !o.m.cost), want = L === 0 ? ok[ri(ok.length)] : (p.f >= sello() - (L === 2 ? 10 : 0)) && !S.rev ? ok.sort((a, b) => a.d - b.d)[0] : L === 2 && free.length ? free.sort((a, b) => a.d - b.d)[0] : ok[ri(ok.length)]; if (want !== opts[0]) p.sx.short++; if (want.m.cost && !S.rev) addF(i, -want.m.cost); return want.b; }
+  if (!human(i)) { const L = cpuLv(i), free = ok.filter(o => !o.m.cost), want = L === 0 ? ok[ri(ok.length)] : (feedB() || p.f >= sello() - (L === 2 ? 10 : 0)) && !S.rev ? ok.sort((a, b) => a.d - b.d)[0] : L === 2 && free.length ? free.sort((a, b) => a.d - b.d)[0] : ok[ri(ok.length)]; if (want !== opts[0]) p.sx.short++; if (want.m.cost && !S.rev) addF(i, -want.m.cost); return want.b; }
   const TH = T(), n = S.pts[at], marks = [], LC = ['#ffd21a', '#3dd6ff', '#ff6bd5'], LL = ['A', 'B', 'C'];
   // cada camino: los pasos que te quedan numerados, dónde quedarías (📍) y cuánto falta al templo ⛩️
   opts.forEach((o, k) => { const path = [o.b]; while (path.length < rem) { const nx = S.nodes[path[path.length - 1]].nx; if (!nx.length) break; path.push(nx.slice().sort((a, b) => distTo(a, S.shrineAt) - distTo(b, S.shrineAt))[0]); }
@@ -882,7 +905,7 @@ const sealToll = async (i) => { const p = S.pl[i], mk = S.marks && S.marks[p.pos
   if (!pay) return; act(p.obj, 'fall', 1.4); act(o.obj, 'cheer', 1.8);
   const a = p.obj.position.clone().setY(p.obj.position.y + 1.6), b = o.obj.position.clone().setY(o.obj.position.y + 1.6), coins = [];
   S.st.look(a.clone().lerp(b, .5), Math.max(8, a.distanceTo(b) * .9), 8); const CN = G.FZ_JUICE && G.FZ_JUICE.coin;
-  if (CN) await CN.burst(S.st, { mode: 'pay', from: a, to: o.obj, n: Math.min(10, pay) }); else { for (let k = 0; k < Math.min(10, pay); k++) { const c = emojiSprite('🪙', .55); c.position.copy(a); S.st.s.add(c); coins.push(c); }
+  if (CN) { await flowF(i, mk.i, pay, { cam: false }); return; } else { for (let k = 0; k < Math.min(10, pay); k++) { const c = emojiSprite('🪙', .55); c.position.copy(a); S.st.s.add(c); coins.push(c); }
   await Promise.all(coins.map((c, k) => sleep(k * 90).then(() => S.st.tween(900, (q) => { c.position.lerpVectors(a, b, q); c.position.y += Math.sin(q * Math.PI) * 3; }).then(() => { S.st.s.remove(c); bell(1319, 0, .2, .05); })))); }
   addF(i, -pay); addF(mk.i, pay); await sleep(700); };
 G._fzMonk = (i) => sealCine(i); G._fzSeal2 = (i, at) => stampCine(i, at); G._fzStep = stepFx; G._fzToll = (i) => sealToll(i);
@@ -895,14 +918,14 @@ const walk = async (i, n, num) => {
   const J = G.FZ_JUICE; J && J.forkAhead(i, n); // flechas en el próximo cruce, visibles desde antes de llegar
   for (let k = n; k > 0; k--) { const nx = await choose(i, p.pos, k); p.hist.push(p.pos); p.pos = nx; p.sx.steps++; await hopTo(i, p.pos, k === 1); stepFx(i, p.pos, n - k, k === 1); J && J.forkAhead(i, k - 1);
     if (num && num.userData.set) { if (k > 1) num.userData.set(k - 1); else num.userData.off(); }
-    const kind = S.nodes[p.pos].k; if (kind === 'shrine') { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await shrineStop(i); if (rd && k > 1 && S) await cloudOn(i); } else if (kind === 'shop' && k > 1 && human(i)) { if ((await ask(`<div class="tn-ask">${G.FZ_TIENDA ? G.FZ_TIENDA.lantern(0, '店') : ''}</div><h3>Pasas por la Tienda de Tanuki</h3>`, ['Seguir', 'Entrar'])) === 1) await shopStop(i); } }
+    const kind = S.nodes[p.pos].k; if (kind === 'shrine') { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await shrineStop(i); if (rd && k > 1 && S) await cloudOn(i); } else if (kind === 'senbei' && k > 1 && feedB()) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await G.FZ_NARA.stall(naA(), i, false); if (rd && S) await cloudOn(i); } else if (kind === 'shop' && k > 1 && human(i)) { if ((await ask(`<div class="tn-ask">${G.FZ_TIENDA ? G.FZ_TIENDA.lantern(0, '店') : ''}</div><h3>Pasas por la Tienda de Tanuki</h3>`, ['Seguir', 'Entrar'])) === 1) await shopStop(i); } }
   J && J.forkOff(); if (S && p.obj && p.obj.userData.ride) { await cloudOff(i); J && J.dust(p.obj.position.clone(), 12); }
 };
 const useItem = async (i) => {
   const p = S.pl[i], IT = G.FZ_ITEMS; if (!p.items.length) return 1;
   let k;
   if (human(i)) { const r = await ask(`<h3>🎒 ¿Usas un artículo?</h3>`, ['No, solo el dado'].concat(p.items.map(k2 => `${G.FZ_ICO(k2, 'sm')} ${IT[k2].n}<small>${IT[k2].d}</small>`))); if (!r) return 1; k = p.items.splice(r - 1, 1)[0]; }
-  else { const d = distTo(p.pos, S.shrineAt); if (cpuLv(i) === 0 && !(p.items.includes('sello') && p.f >= sello()) && Math.random() < .55) return 1; k = p.items.includes('sello') && p.f >= sello() ? 'sello' : p.items.includes('hanko') && Math.random() < .75 ? 'hanko' : p.items.includes('lento') && d <= 6 ? 'lento' : p.items.includes('dado3') ? 'dado3' : p.items.includes('dado2') && d > 4 ? 'dado2' : p.items.includes('cambio') && Math.random() < .5 ? 'cambio' : null; if (!k) return 1; ((_i) => _i >= 0 && p.items.splice(_i, 1))(p.items.indexOf(k)); await banner(`${esc(p.name)} usa <b>${IT[k].e} ${IT[k].n}</b>`, 1100); }
+  else { const d = distTo(p.pos, S.shrineAt); if (cpuLv(i) === 0 && !(p.items.includes('sello') && canSeal(i)) && Math.random() < .55) return 1; k = p.items.includes('sello') && canSeal(i) ? 'sello' : p.items.includes('hanko') && Math.random() < .75 ? 'hanko' : p.items.includes('lento') && d <= 6 ? 'lento' : p.items.includes('dado3') ? 'dado3' : p.items.includes('dado2') && d > 4 ? 'dado2' : p.items.includes('cambio') && Math.random() < .5 ? 'cambio' : null; if (!k) return 1; ((_i) => _i >= 0 && p.items.splice(_i, 1))(p.items.indexOf(k)); await banner(`${esc(p.name)} usa <b>${IT[k].e} ${IT[k].n}</b>`, 1100); }
   hud(); p.sx.items++;
   if (k === 'dado2') return 2; if (k === 'dado3') return 3; if (k === 'lento') return -1;
   if (k === 'azar') { await teleport(i, ri(S.nodes.length)); return 1; }
@@ -929,7 +952,7 @@ const endCine = async (pl, wi, gain) => { const ws = (Array.isArray(wi) ? wi : [
   const CN = G.FZ_JUICE && G.FZ_JUICE.coin; if (CN) mons.forEach((m, j) => CN.burst(st, { mode: 'rain', to: m, n: Math.ceil(n / mons.length), delay: .25 + j * .06 })); // lluvia de monedas 3D que el imán lleva a cada ganador
   else for (let k = 0; k < n; k++) setTimeout(() => { if (!S || S.st !== st) return; const c = emojiSprite('🪙', .45), w0 = mons[k % mons.length].getWorldPosition(new TH.Vector3()), from = w0.clone().add(new TH.Vector3(rnd(-1.6, 1.6), 4.5 + rnd(0, 1.5), rnd(-1.6, 1.6))), to = w0.clone().setY(w0.y + 1.1); c.position.copy(from); st.s.add(c);
       st.tween(420, (e) => { c.position.lerpVectors(from, to, e); c.material.rotation = e * 6; }, (e) => e * e).then(() => { c.visible = false; st.burst(to, ['#ffd45a', '#fff'], 6, { spd: 2, size: .25 }); bell(1047 * Math.pow(2, PENTA[k % 8] / 12), 0, .25, .05); }); }, 250 + k * 120);
-  const nm = ws.map(i => esc(pl[i].name)), who = nm.length > 1 ? nm.slice(0, -1).join(', ') + ' y ' + nm[nm.length - 1] : nm[0]; banner(ws.length > 1 ? `🤝 ¡Empate! ¡${who} ganan!${gain ? `<small>+${gain} 🎉 fichas de fiesta para cada quien</small>` : ''}` : `🏆 ¡${who} gana!${gain ? `<small>+${gain} 🎉 fichas de fiesta</small>` : ''}`, 2400); await sleep(250 + n * 120 + 900); };
+  const nm = ws.map(i => esc(pl[i].name)), who = nm.length > 1 ? nm.slice(0, -1).join(', ') + ' y ' + nm[nm.length - 1] : nm[0]; const bq = banner(ws.length > 1 ? `🤝 ¡Empate! ¡${who} ganan!${gain ? `<small>+${gain} 🎉 fichas de fiesta para cada quien</small>` : ''}` : `🏆 ¡${who} gana!${gain ? `<small>+${gain} 🎉 fichas de fiesta</small>` : ''}`, 2400); await sleep(250 + n * 120 + 900); await bq; };
 // regreso al tablero: la cámara baja desde arriba hasta la ficha del ganador, que brinca con sus monedas
 const boardBack = async (wi) => { const st = S.st, p = S.pl[wi]; if (!p || !p.obj) { focus(0, 18, 22); return; } const at = p.obj.position.clone(); st.look(at, 26, 30); st.camP.copy(st.camT); await sleep(80); focus(wi); await sleep(700); act(p.obj, 'jump', 1.6); st.burst(at.clone().setY(2), ['#ffd45a', '#fff'], 18, { spd: 3 }); sfx.coin(3); };
 // minijuego solo de la compu saltado: resultado al azar pesado por la dificultad de cada una
@@ -939,14 +962,15 @@ const playSub = async (M, pl) => { const S0 = Object.create(S); S0.pl = pl; S0.s
 const pickSub = (REG, key) => { if (S.forceSub && REG[S.forceSub]) return REG[S.forceSub]; const ks = Object.keys(REG); S[key] = (S[key] && S[key].length ? S[key] : ks.slice().sort(() => Math.random() - .5)); return REG[S[key].pop()]; };
 const vsSpace = async (i) => { const p = S.pl[i], os = S.pl.map((q, j) => j).filter(j => j !== i); if (!os.length || !G.FZ_DUEL) return;
   if (window.KCINE && !window.KCINE.off()) { G.FZ_NET && G.FZ_NET.msg('<b>¡CASILLA VS!</b><small>Reta a alguien a un duelo</small>'); await window.KCINE.card({ e: 'duelo', kanji: '決闘', title: '¡Casilla VS!', sub: 'Reta a alguien a un duelo', color: '#ff5a3d', ms: 1500 }); } else await banner('⚔️ <b>¡CASILLA VS!</b><small>Reta a alguien a un duelo</small>', 1300);
-  let v; if (human(i)) v = os[await ask(`${window.KCINE ? `<div class="kc-askemb">${window.KCINE.emb('duelo')}</div>` : '<div style="font-size:46px">⚔️</div>'}<h3>${esc(p.name)}, ¿a quién retas?</h3>`, os.map(j => `<img src="${img(S.pl[j].c)}" alt="" style="width:34px;height:34px;object-fit:contain;vertical-align:middle"> ${esc(S.pl[j].name)} · 🎉 ${S.pl[j].f}`))];
+  let v; const CQ = G.FZ_CUADRO && G.FZ_CUADRO.on ? G.FZ_CUADRO : null; if (human(i) && CQ) v = os[await ask(`<div class="fzq-head">${CQ.face(img(p.c), p.name, COLS[i], 'retador', 'big')}</div><h3>¿A quién retas a un duelo?</h3>`, os.map(j => CQ.face(img(S.pl[j].c), S.pl[j].name, COLS[j], `${CQ.coin}${S.pl[j].f}`)), [], 'fzq-pick')];
+  else if (human(i)) v = os[await ask(`${window.KCINE ? `<div class="kc-askemb">${window.KCINE.emb('duelo')}</div>` : '<div style="font-size:46px">⚔️</div>'}<h3>${esc(p.name)}, ¿a quién retas?</h3>`, os.map(j => `<img src="${img(S.pl[j].c)}" alt="" style="width:34px;height:34px;object-fit:contain;vertical-align:middle"> ${esc(S.pl[j].name)} · 🎉 ${S.pl[j].f}`))];
   else v = cpuLv(i) === 0 ? os[ri(os.length)] : os.sort((a, b) => S.pl[b].f - S.pl[a].f)[0]; const q = S.pl[v];
   const bet = async (j) => { const r = S.pl[j], opts = [5, 10, 15, 20, 30].filter(x => x <= r.f); if (!opts.length) return 0; if (!human(j)) { const L = cpuLv(j); return L === 0 ? opts[ri(Math.min(2, opts.length))] : L === 2 ? opts[Math.max(0, opts.length - 1 - ri(2))] : opts[ri(opts.length)]; }
-    const w0 = S.who; S.who = j; const k = await ask(`<div style="font-size:42px">🤫</div><h3>${esc(r.name)}: elige tu apuesta en secreto</h3><p class="small">Que no vea tu rival. Se juega por la apuesta más pequeña de los dos.</p>`, opts.map(x => `🎉 ${x}`), [], S.pl[j].dev ? 'fz-secret' : ''); S.who = w0; return opts[k]; };
+    const w0 = S.who; S.who = j; const CQ = G.FZ_CUADRO && G.FZ_CUADRO.on ? G.FZ_CUADRO : null, o2 = j === i ? v : i; const k = CQ ? await ask(`${CQ.vs(CQ.face(img(r.c), r.name, COLS[j], 'apuesta', 'big'), CQ.face(img(S.pl[o2].c), S.pl[o2].name, COLS[o2], 'no mira', 'dim'))}<h3>${esc(r.name)}, elige tu apuesta en secreto</h3><p class="small">Que no vea ${esc(S.pl[o2].name)}. Se juega por la apuesta más pequeña de los dos.</p>`, opts.map(x => `<span class="fzq-bet"><i class="fzq-coin"></i><b>${x}</b><small>fichas</small></span>`), [], 'fzq-bets' + (S.pl[j].dev ? ' fz-secret' : '')) : await ask(`<div style="font-size:42px">🤫</div><h3>${esc(r.name)}: elige tu apuesta en secreto</h3><p class="small">Que no vea tu rival. Se juega por la apuesta más pequeña de los dos.</p>`, opts.map(x => `🎉 ${x}`), [], S.pl[j].dev ? 'fz-secret' : ''); S.who = w0; return opts[k]; };
   const b1 = await bet(i), b2 = await bet(v), stake = Math.min(b1, b2, p.f, q.f);
-  await banner(`${esc(p.name)} apostó <b>${b1}</b> · ${esc(q.name)} apostó <b>${b2}</b><small>¡Se juega por ${stake} 🎉!</small>`, 2000);
+  { const CQ = G.FZ_CUADRO && G.FZ_CUADRO.on ? G.FZ_CUADRO : null; if (CQ) await banner(`<b>¡Se juega por ${stake} fichas!</b>${CQ.vs(CQ.face(img(p.c), p.name, COLS[i], `apostó ${CQ.coin}${b1}`), CQ.face(img(q.c), q.name, COLS[v], `apostó ${CQ.coin}${b2}`))}`, 2000, 'fzb-duel'); else await banner(`${esc(p.name)} apostó <b>${b1}</b> · ${esc(q.name)} apostó <b>${b2}</b><small>¡Se juega por ${stake} 🎉!</small>`, 2000); }
   const M = pickSub(G.FZ_DUEL, 'dbag'); const ord = await playSub(M, [p, q]); const w = ord[0] === 0 ? i : v, l = w === i ? v : i;
-  focus(w); if (stake) { addF(l, -stake); addF(w, stake); } act(S.pl[w].obj, 'cheer', 2); act(S.pl[l].obj, 'fall', 1.6); await banner(`🏆 <b>${esc(S.pl[w].name)}</b> gana el duelo${stake ? ` y se lleva ${stake} 🎉` : ''}`, 1800); hud(); };
+  focus(w); act(S.pl[w].obj, 'cheer', 2); act(S.pl[l].obj, 'fall', 1.6); if (stake) { await sleep(600); await flowF(l, w, stake); } await banner(`🏆 <b>${esc(S.pl[w].name)}</b> gana el duelo${stake ? ` y se lleva ${stake} 🎉` : ''}`, 1800); hud(); };
 const PRZ = [['sello', 'lento'], ['dado3', 'azar'], ['dado2', 'cambio']];
 const prizeSpace = async (i) => { const p = S.pl[i], IT = G.FZ_ITEMS; if (!G.FZ_SOLO) return; const tier = PRZ[ri(PRZ.length)], top = tier[ri(2)], low = top === 'sello' || top === 'lento' ? 'dado2' : top === 'dado3' || top === 'azar' ? 'dado2' : 'azar';
   const PJ = G.FZ_JUICE && G.FZ_JUICE.prize; // Mario: más calma y emoción (tarjetas de premio antes, medidor con suspenso después)
@@ -957,7 +981,7 @@ const prizeSpace = async (i) => { const p = S.pl[i], IT = G.FZ_ITEMS; if (!G.FZ_
   p.items.push(k); act(p.obj, 'cheer', 2); hud(); await itemFx(i, k); };
 const turnOf = async (i) => {
   S.cur = i; S.who = i; S.miInfo = null; hud(); const p = S.pl[i]; focus(i);
-  await banner(`<span class="dot" style="background:${COLS[i]}"></span> Turno de <b>${esc(p.name)}</b>`, 1000);
+  await banner(`<span class="dot" style="background:${COLS[i]}"></span> Turno de <b>${esc(p.name)}</b>`, 1000, 'nb');
   const nd = await useItem(i); if (!S) return;
   const { n, num } = await rollDice(i, nd);
   await walk(i, n, num); if (num.userData.dice) { const dd = num.userData.dice; num.userData.dice = null; await diceAway(dd); } num.userData.off(); placeAll();
@@ -967,8 +991,9 @@ const turnOf = async (i) => {
   else if (t === 'flip') { S.rev = !S.rev; sfx.event(); S.st.burst(p.obj.position.clone().setY(1.5), ['#7c4dff', '#fff', '#3dd6ff'], 40, { spd: 5 }); await banner(`🔄 <b>¡REVERSA!</b><small>${S.rev ? 'Ahora todos avanzan hacia el otro lado' : 'Todos vuelven a avanzar como al principio'}</small>`, 1800); S.pl.forEach(q => act(q.obj, 'jump', 1)); hud(); }
   else if (t === 'vs') await vsSpace(i);
   else if (t === 'prz') await prizeSpace(i);
-  else if (t === 'bev') { p.sx.evt++; const X = G.FZ_SCENE && G.FZ_SCENE[G.FZ_BOARDS[S.bi].id]; if (X && X.event) await X.event(i, { S, banner, hopTo, teleport, addF, focus, placeAll, act, sleep, ask, human, hud, sfx, tileY }, S.nodes[p.pos]); else { addF(i, 3); } hud(); } // casilla especial del tablero (algo pasa en el mapa)
+  else if (t === 'bev') { p.sx.evt++; const X = G.FZ_SCENE && G.FZ_SCENE[G.FZ_BOARDS[S.bi].id]; if (X && X.event) await X.event(i, { S, banner, hopTo, teleport, addF, flowF, focus, placeAll, act, sleep, ask, human, hud, sfx, tileY }, S.nodes[p.pos]); else { addF(i, 3); } hud(); } // casilla especial del tablero (algo pasa en el mapa)
   else if (t === 'evt') { p.sx.evt++; await eventSpace(i); } else if (t === 'shop') await shopStop(i);
+  else if (t === 'senbei') { if (feedB()) await G.FZ_NARA.stall(naA(), i, true); else addF(i, 3); }
   else if (t === 'item') { const ks = Object.keys(G.FZ_ITEMS).filter(k => k !== 'sello'), k = ks[ri(ks.length)]; if (p.items.length < 3) { p.items.push(k); hud(); await itemFx(i, k); } else addF(i, 3); hud(); }
   else if (t === 'rev') { p.sx.bad++; const back = Math.min(3, p.hist.length); await banner(`🌀 <b>¡Remolino!</b><small>Retrocedes ${back} casillas</small>`, 1200, 'bad'); for (let k = 0; k < back; k++) { p.pos = p.hist.pop(); await hopTo(i, p.pos); } placeAll(); }
   else if (t === 'fox') { p.sx.bad++; await banner('🦊 <b>¡El zorro travieso!</b><small>Se lleva 5 fichas… o un artículo</small>', 1400, 'bad'); if (p.items.length && Math.random() < .5) { p.items.splice(ri(p.items.length), 1); hud(); } else addF(i, -5); }
@@ -986,7 +1011,7 @@ const surprise = async () => {
   const l = lastIdx(), kinds = behind(l) ? ['rain', 'shuffle', 'thief', 'dice', 'move'] : ['shuffle'], k = kinds[ri(kinds.length)]; sfx.event();
   if (k === 'rain') { await banner(`🌧️ <b>¡Lluvia de fichas!</b><small>${esc(S.pl[l].name)} (último lugar) gana 4 fichas</small>`, 2000); addF(l, 4); }
   else if (k === 'shuffle') { await banner('🌀 <b>¡Todos cambian de lugar!</b>', 1500); const ps = S.pl.map(p => p.pos).sort(() => Math.random() - .5); S.pl.forEach((p, i) => { p.pos = ps[i]; p.hist = []; S.st.burst(p.obj.position.clone().setY(1), ['#9b6bff', '#fff'], 20, { spd: 4 }); }); placeAll(); await sleep(700); }
-  else if (k === 'thief') { const r = S.pl.map((p, i) => i).sort((a, b) => S.pl[b].f - S.pl[a].f)[0]; if (r === l) return surprise(); await banner(`🦝 <b>¡El mapache Robin!</b><small>Le quita 4 fichas a ${esc(S.pl[r].name)} y se las da a ${esc(S.pl[l].name)}</small>`, 2400); const d = -addF(r, -4); addF(l, d); }
+  else if (k === 'thief') { const r = S.pl.map((p, i) => i).sort((a, b) => S.pl[b].f - S.pl[a].f)[0]; if (r === l) return surprise(); await banner(`🦝 <b>¡El mapache Robin!</b><small>Le quita 4 fichas a ${esc(S.pl[r].name)} y se las da a ${esc(S.pl[l].name)}</small>`, 2400); await flowF(r, l, 4); }
   else if (k === 'dice') { await banner(`🎲 <b>¡Dado triple de regalo!</b><small>Para ${esc(S.pl[l].name)}</small>`, 1800); const p = S.pl[l]; if (p.items.length >= 3) p.items.shift(); p.items.push('dado3'); hud(); }
   else { await banner(`⛩️ <b>¡El templo se acerca!</b><small>${esc(S.pl[l].name)} salta 3 casillas hacia el templo</small>`, 2000); const p = S.pl[l]; for (let s2 = 0; s2 < 3 && p.pos !== S.shrineAt; s2++) { const nx = S.nodes[p.pos].nx.slice().sort((a, b) => distTo(a, S.shrineAt) - distTo(b, S.shrineAt))[0]; p.pos = nx; await hopTo(l, nx); } placeAll(); if (p.pos === S.shrineAt) await shrineStop(l); }
 };
@@ -1055,7 +1080,7 @@ const host = async (lines, at) => {
   st.upd.push(anim);
   const box = document.createElement('div'); box.className = 'fz-host'; $('#fzov').appendChild(box);
   const home = { a: st.camAt.clone(), t: st.camT.clone() };
-  for (let ln of lines) { if (ln && typeof ln === 'object') { if (ln.at) st.look(ln.at.clone(), ln.d || 9, ln.h || 7, ln.side); else if (ln.home) { st.camAt.copy(home.a); st.camT.copy(home.t); } if (ln.act) act(tk, ln.act, 2); ln = ln.t; } else if (Math.random() < .4) act(tk, ['wave', 'cheer', 'bow'][ri(3)], 2); talk = 1; box.innerHTML = `<div class="fz-hb"><b>🦝 Tanuki</b><p>${ln}</p><button title="Siguiente">▶</button><small class="fz-hbt">Toca para seguir</small></div>${lines.length > 1 ? '<button class="fz-hskip">Saltar ⏭</button>' : ''}`;
+  for (let ln of lines) { if (ln && typeof ln === 'object') { if (ln.at) st.look(ln.at.clone(), ln.d || 9, ln.h || 7, ln.side); else if (ln.home) { st.camAt.copy(home.a); st.camT.copy(home.t); } if (ln.act) act(tk, ln.act, 2); ln = ln.t; } else if (Math.random() < .4) act(tk, ['wave', 'cheer', 'bow'][ri(3)], 2); talk = 1; { const CQ = G.FZ_CUADRO && G.FZ_CUADRO.on ? G.FZ_CUADRO : null; box.innerHTML = `<div class="fz-hb${CQ ? ' fzq-hb' : ''}">${CQ ? CQ.tanuki() : '<b>🦝 Tanuki</b>'}<p>${CQ ? CQ.clean(ln) : ln}</p><button title="Siguiente">${CQ ? '<i class="fzq-tri" aria-hidden="true"></i>' : '▶'}</button><small class="fz-hbt">Toca para seguir</small></div>${lines.length > 1 ? `<button class="fz-hskip">${CQ ? 'Saltar' : 'Saltar ⏭'}</button>` : ''}`; }
     // Mario (2026-12-17): Tanuki «habla» con sonidos de animalito mientras el texto aparece letra por letra; tocar completa el texto y la explicación se puede saltar
     const pe = box.querySelector('.fz-hb p'), tn = [], wk = document.createTreeWalker(pe, NodeFilter.SHOW_TEXT); while (wk.nextNode()) { tn.push([wk.currentNode, wk.currentNode.textContent]); wk.currentNode.textContent = ''; }
     const V = G.FZ_JUICE && G.FZ_JUICE.tanuki; let typing = true, ci = 0; V && V.hi();
@@ -1080,7 +1105,9 @@ const boardTour = (B) => { const TH = T(), N = S.nodes, P = (k) => S.pts[k] ? S.
   const fx = find('fox'); if (fx != null) L.push({ t: `Ese es el <b>zorro travieso 🦊</b>: si caes ahí se lleva fichas o un artículo.`, at: P(fx), d: 8, h: 5 });
   const bv = find('bev'); if (bv != null && B.bevTxt) L.push({ t: `⭐ ${B.bevTxt}`, at: P(bv), d: 10, h: 7 });
   const rv = find('rev'); if (rv != null) L.push({ t: `El <b>remolino 🌀</b> te regresa unas casillas.`, at: P(rv), d: 8, h: 5 });
-  L.push({ t: `Y allá arriba está el <b>templo ⛩️</b>. El monje sella tu libro por <b>${sello()} fichas</b>. <b>Gana quien tenga más sellos.</b>`, at: P(S.shrineAt), d: 11, h: 7, act: 'bow' });
+  if (feedB()) { const sb = find('senbei'); if (sb != null) L.push({ t: `Estos son los <b>puestos de shika senbei</b>, las galletas de los venados. Solo se venden aquí, en los lugares más lejanos del parque, y cuestan <b>${G.FZ_NARA.price} fichas</b>.`, at: P(sb), d: 9, h: 6 });
+    L.push({ t: `Y aquí, junto a la salida, viven los <b>venados de Nara</b>. Vuelve con galletas: haz tu reverencia, el venadito te la devuelve y se come la galleta. Entonces el monje sella tu goshuin <b>sin cobrar fichas</b>. <b>Gana quien tenga más sellos.</b>`, at: P(S.shrineAt), d: 9, h: 5, act: 'bow' }); }
+  else L.push({ t: `Y allá arriba está el <b>templo ⛩️</b>. El monje sella tu libro por <b>${sello()} fichas</b>. <b>Gana quien tenga más sellos.</b>`, at: P(S.shrineAt), d: 11, h: 7, act: 'bow' });
   L.push({ t: `Al final de cada ronda gira la ruleta del <b>minijuego</b>, y en las últimas 5 rondas… ¡hay sorpresas! ¿Listos? ¡Que empiece la fiesta! 🎉`, home: true, act: 'cheer' });
   return L; };
 // autoguardado (guardado.js): al empezar cada ronda ('r'), cada turno ('t') y antes del minijuego ('m')
@@ -1281,7 +1308,7 @@ const testPlay = async () => { hud(); placeAll(); focus(0, 22, 26); await sleep(
     if (!M) await banner('Ese minijuego ya no existe', 1500); else try {
       if (x.t === 'g') { S.forceMini = x.k; await miniRound(); if (S) S.forceMini = null; }
       else if (x.t === 'd') { const ord = await playSub(M, [S.pl[0], S.pl[1]]); if (!S) return; const w = Array.isArray(ord) && ord[0] === 1 ? 1 : 0; focus(w); act(S.pl[w].obj, 'cheer', 2); await banner(`🏆 <b>${esc(S.pl[w].name)}</b> gana el duelo`, 1800); }
-      else { const rs = [], hs = S.pl.map((p, i) => i).filter(i => S.pl[i].kind === 'human'); for (const i of (hs.length ? hs : [0])) { if (!S) return; if (hs.length > 1) await banner(`Turno de <b>${esc(S.pl[i].name)}</b>`, 1300); S.who = i; const r = await playSub(M, [S.pl[i]]); if (!S) return; S.who = null; rs.push([i, Math.max(0, Math.min(1, +r || 0))]); }
+      else { const rs = [], hs = S.pl.map((p, i) => i).filter(i => S.pl[i].kind === 'human'); for (const i of (hs.length ? hs : [0])) { if (!S) return; if (hs.length > 1) await banner(`Turno de <b>${esc(S.pl[i].name)}</b>`, 1300, 'nb'); S.who = i; const r = await playSub(M, [S.pl[i]]); if (!S) return; S.who = null; rs.push([i, Math.max(0, Math.min(1, +r || 0))]); }
         if (S) await banner(rs.map(([i, r]) => `${esc(S.pl[i].name)}: <b>${Math.round(r * 100)}%</b>${r >= .7 ? ' 🏆' : r >= .35 ? ' 🎁' : ''}`).join('<br>'), 2800); }
     } catch (e) { console.error(e); if (S) S.testErr = e; }
     if (!S) return; const er = S.testErr, msg = er ? esc(String((er && er.message) || er)).slice(0, 220) : '';
@@ -1298,16 +1325,16 @@ const final = async () => {
   const lines = [];
   for (const [k, i] of order.entries()) { const p = S.pl[i]; if (p.kind !== 'human' || !p.pid) continue; const P = K.state.profiles[p.pid]; if (!P) continue;
     const fz = K.fichaGain ? K.fichaGain(P, Math.min(200, p.f + (k === 0 ? 30 : 10))) : 0; const ess = G.reward ? G.reward(P, k === 0 ? 'win' : 'lose') : 0; let st = null;
-    const F = K.fichas(P); let unl = false; if (k === 0 || p.lan > 0) { const c0 = F.cleared || 0; if (S.bi + 1 > c0) { F.cleared = S.bi + 1; unl = S.bi + 1 < G.FZ_BOARDS.length; } }
+    const F = K.fichas(P); let unl = false; if (k === 0 || p.lan > 0) { const c0 = F.cleared || 0, rk = G.FZ_RANK ? G.FZ_RANK(S.bi) : S.bi; if (rk + 1 > c0) { F.cleared = rk + 1; unl = rk + 1 < G.FZ_BOARDS.length; } }
     if (S.rounds >= 30) F.r30 = 1; if (S.rounds >= 15) F.r15 = 1; if (k <= 1) F.top2 = [...new Set((F.top2 || []).concat(S.bi))];
     if (k === 0) { F.wins = (F.wins || 0) + 1; const B = G.FZ_BOARDS[S.bi]; st = { k: B.kanji.slice(0, 2), t: `Campeón: ${B.n} #${F.wins}`, d: `Ganó la Fiesta Kotodama en ${B.n} (${B.city}) con ${p.lan} sellos`, kind: 'fiesta', temple: B.id, date: K.today(), special: true }; P.stamps = P.stamps || []; P.stamps.push(st); }
     if (unl) lines.unl = (lines.unl || []).concat(p.name);
     K.save(P.id); lines.push({ p, fz, ess, st }); }
-  const FN = G.FZ_FINAL, B0 = G.FZ_BOARDS[S.bi], nx = G.FZ_BOARDS[S.bi + 1], RKJ = ['一', '二', '三', '四'], seal = '<span class="fzq-seal">印</span>', coin = '<span class="fzq-coin"></span>';
+  const FN = G.FZ_FINAL, B0 = G.FZ_BOARDS[S.bi], nx = G.FZ_BOARDS[G.FZ_BYRANK ? G.FZ_BYRANK((G.FZ_RANK(S.bi)) + 1) : S.bi + 1], RKJ = ['一', '二', '三', '四'], seal = '<span class="fzq-seal">印</span>', coin = '<span class="fzq-coin"></span>';
   const o = FN ? ovl(`<div class="pn"><h2>${esc(S.pl[w].name)} gana la Fiesta</h2><div class="sub">${esc(B0.n)} · ${S.rounds} rondas</div>
     <div>${order.map((i, k) => `<div class="rw${k === 0 ? ' w' : ''}" style="animation-delay:${k * .08}s"><div class="rk">${RKJ[k] || k + 1}</div><img src="${img(S.pl[i].c)}" alt=""><div class="nm"><b>${esc(S.pl[i].name)}</b>${(S.pl[i].prize || []).length ? `<span>${S.pl[i].prize.map(t => esc(FN.strip(t))).join(' · ')}</span>` : ''}</div><div class="sc">${seal}${S.pl[i].lan}<div>${coin}${S.pl[i].f}</div></div></div>`).join('')}</div>
     ${lines.length ? `<div class="gn">${lines.map(l => `<div><b>${esc(l.p.name)}</b>: +${l.fz} fichas de fiesta${l.ess ? ` · +${l.ess} de Esencia` : ''}${l.st ? ' · <span class="g">goshuin de campeón</span>' : ''}</div>`).join('')}</div>` : ''}
-    ${lines.unl && nx ? `<div class="un">${nx.diff === 6 ? `Nivel secreto desbloqueado para ${esc(lines.unl.join(', '))}: <b>${esc(nx.n)}</b>, el gran león en la cima` : `Nuevo tablero para ${esc(lines.unl.join(', '))}: <b>${esc(nx.n)}</b>`}</div>` : ''}
+    ${lines.unl && nx && G.FZ_RANK(S.bi) + 1 < G.FZ_BOARDS.length ? `<div class="un">${nx.secret ? `Nivel secreto desbloqueado para ${esc(lines.unl.join(', '))}: <b>${esc(nx.n)}</b>${nx.id === 'yasaka' ? ', el gran león en la cima' : ', con sus venados'}` : `Nuevo tablero para ${esc(lines.unl.join(', '))}: <b>${esc(nx.n)}</b>`}</div>` : ''}
     <button class="ok" id="ok">Terminar</button></div>`, 'fz-fin') : ovl(`<div class="modal center fz-end"><div style="font-size:60px">🏆</div><h2>¡${esc(S.pl[w].name)} gana la Fiesta!</h2>
     ${order.map((i, k) => `<div class="fz-rk" style="--c:${COLS[i]}"><em>${k + 1}°</em><img src="${img(S.pl[i].c)}" alt=""><b>${esc(S.pl[i].name)}</b><span>⛩️ ${S.pl[i].lan} · 🎉 ${S.pl[i].f}</span></div>`).join('')}
     ${lines.length ? `<div class="card" style="text-align:left;margin-top:8px">${lines.map(l => `<div>• <b>${esc(l.p.name)}</b>: +${l.fz} fichas de fiesta${l.ess ? ` · +${l.ess} ✨ Esencia` : ''}${l.st ? ' · 🎴 ¡goshuin de campeón!' : ''}</div>`).join('')}</div>` : ''}
@@ -1396,7 +1423,7 @@ const fiestaMain = async (P, how, test = null) => {
   if (!profs.length) { if (G.FZ_NET) return G.FZ_NET.joinBox(P); K.toast('Primero consigue una criatura en la Arena'); return; }
   const pool = []; profs.forEach(Q => Object.values(Q.arena.coll).forEach(c => pool.push(c)));
   const LV0 = (() => { try { return JSON.parse(localStorage.kFzLv || '[]'); } catch (_) { return []; } })(), lvAt = (i) => LV0[i] ?? 1, saveLv = () => { try { localStorage.kFzLv = JSON.stringify(slots.map((s, i) => s.lvl ?? lvAt(i))); } catch (_) {} };
-  const slots = [{ kind: 'human', pid: P.id }, { kind: 'cpu', lvl: lvAt(1) }, { kind: 'cpu', lvl: lvAt(2) }, { kind: 'cpu', lvl: lvAt(3) }]; let rounds = 10; const chosen = {}, ready = {}; const F0 = K.fichas ? K.fichas(P) : {}; let bi = Math.min(F0.cleared || 0, G.FZ_BOARDS.length - 1);
+  const slots = [{ kind: 'human', pid: P.id }, { kind: 'cpu', lvl: lvAt(1) }, { kind: 'cpu', lvl: lvAt(2) }, { kind: 'cpu', lvl: lvAt(3) }]; let rounds = 10; const chosen = {}, ready = {}; const F0 = K.fichas ? K.fichas(P) : {}; let bi = G.FZ_BYRANK ? G.FZ_BYRANK(Math.min(F0.cleared || 0, G.FZ_BOARDS.length - 1)) : Math.min(F0.cleared || 0, G.FZ_BOARDS.length - 1);
   const F = K.fichas ? K.fichas(P) : { f: 0 };
   const defPj = (Q) => { const taken = slots.filter(s => s.kind === 'human' && s.pid !== Q.id).map(s => chosen[s.pid]); const own = Object.keys(PJ_OWNER).find(k => PJ_OWNER[k] === Q.id && PJ[k] && !taken.includes('pj:' + k)); const k = own || PJ_READY.find(k => !taken.includes('pj:' + k) && !resv(k, Q.id)) || 'kitsune'; return 'pj:' + k; };
   const resv = (k, pid) => { const o = PJ_OWNER[k]; return !!o && o !== pid && slots.some(s => s.kind === 'human' && s.pid === o) && !(ready[o] && chosen[o] !== 'pj:' + k); }; // apartado para su dueño
@@ -1466,22 +1493,23 @@ const fiestaMain = async (P, how, test = null) => {
   const CHEV = (d) => `<svg viewBox="0 0 24 24"><path d="${d ? 'M9 5l7 7-7 7' : 'M15 5l-7 7 7 7'}" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const elBg = (k) => `<div class="fz-el-bg"><div style="background-image:url(img/fiesta/maps/${k}.webp)"></div></div><div class="fz-el-vig"></div><div class="fz-el-dust">${Array.from({ length: 16 }, () => `<i style="--x:${ri(100)}%;--d:${(Math.random() * 8).toFixed(1)}s;--s:${(6 + Math.random() * 7).toFixed(1)}s"></i>`).join('')}</div>`;
   const noEm = (t) => String(t).replace(/\p{Extended_Pictographic}\uFE0F?\s?/gu, '').replace(/\s{2,}/g, ' ').replace(/\s+([:,.])/g, '$1').trim();
-  const boardLock = (k) => k > (F0.cleared || 0);
+  const RK = (k) => (G.FZ_RANK ? G.FZ_RANK(k) : k), boardLock = (k) => RK(k) > (F0.cleared || 0), isSec = (Bk) => !!(Bk.secret || Bk.diff === 6);
+  const lockMsg = (Bk, sec) => Bk.lockTxt ? Bk.lockTxt + (sec ? ' para descubrirlo' : ' para abrirlo') : sec ? 'Gana el templo 5 para descubrirlo' : 'Gana el tablero anterior para abrirlo';
   const mapScreen = () => {
     if (test) return startGame(); // en pruebas no se elige tablero
     try { K.hush && K.hush(); } catch (e) {} st3 && st3.dispose(); st3 = null;
     ov.innerHTML = `<div class="fz-el" style="--a:${hexA(G.FZ_BOARDS[bi])}">${elBg(bi)}
       <div class="fz-el-top"><button class="fz-el-bk" id="bk" title="Volver">${CHEV(0)}</button><div class="fz-el-h"><small>Paso 2 de 3</small><h2>Elige el tablero</h2></div>${steps3(2)}</div>
       <div class="fz-el-map"><div class="fz-el-hero"></div>
-        <div class="fz-el-list">${G.FZ_BOARDS.map((Bk, k) => { const lk = boardLock(k), sec = Bk.diff === 6; return `<button class="fz-el-th ${k === bi ? 'on' : ''} ${lk ? 'lock' : ''}" data-b="${k}" style="--a:${hexA(Bk)}"><span class="fz-el-ti" style="background-image:url(img/fiesta/maps/${k}.webp)"></span>${lk ? `<span class="fz-el-lk">${LOCK}</span>` : ''}<span class="fz-el-tn"><b>${lk && sec ? 'Nivel secreto' : esc(Bk.n)}</b><small><i class="fz-el-st">${STAR}</i>${Bk.diff}</small></span></button>`; }).join('')}</div></div>
+        <div class="fz-el-list">${G.FZ_BOARDS.map((Bk, k) => [Bk, k]).sort((x, y) => RK(x[1]) - RK(y[1])).map(([Bk, k]) => { const lk = boardLock(k), sec = isSec(Bk); return `<button class="fz-el-th ${k === bi ? 'on' : ''} ${lk ? 'lock' : ''}" data-b="${k}" style="--a:${hexA(Bk)}"><span class="fz-el-ti" style="background-image:url(img/fiesta/maps/${k}.webp)"></span>${lk ? `<span class="fz-el-lk">${LOCK}</span>` : ''}<span class="fz-el-tn"><b>${lk && sec ? 'Nivel secreto' : esc(Bk.n)}</b><small><i class="fz-el-st">${STAR}</i>${Bk.diff}</small></span></button>`; }).join('')}</div></div>
       <div class="fz-el-bot"><button class="fz-el-go" id="go"><span>Siguiente</span><b>Rondas</b>${CHEV(1)}</button></div></div>`;
-    const hero = () => { const Bk = G.FZ_BOARDS[bi], lk = boardLock(bi), sec = Bk.diff === 6, a = hexA(Bk), h = $('.fz-el-hero', ov);
+    const hero = () => { const Bk = G.FZ_BOARDS[bi], lk = boardLock(bi), sec = isSec(Bk), a = hexA(Bk), h = $('.fz-el-hero', ov);
       $('.fz-el', ov).style.setProperty('--a', a);
       const bgd = $('.fz-el-bg', ov), nd = document.createElement('div'); nd.style.backgroundImage = `url(img/fiesta/maps/${bi}.webp)`; bgd.appendChild(nd); while (bgd.children.length > 2) bgd.firstChild.remove();
-      h.innerHTML = `<div class="fz-el-pic ${lk ? 'lock' : ''}" style="background-image:url(img/fiesta/maps/${bi}.webp)"><div class="fz-el-shine"></div>${lk ? `<div class="fz-el-pl">${LOCK}<b>${sec ? 'Gana el templo 5 para descubrirlo' : `Gana el tablero ${bi} para abrirlo`}</b></div>` : ''}</div>
+      h.innerHTML = `<div class="fz-el-pic ${lk ? 'lock' : ''}" style="background-image:url(img/fiesta/maps/${bi}.webp)"><div class="fz-el-shine"></div>${lk ? `<div class="fz-el-pl">${LOCK}<b>${esc(lockMsg(Bk, sec))}</b></div>` : ''}</div>
         <div class="fz-el-plq"><b class="${Bk.kanji.length > 4 ? 'xl' : ''}">${(lk && sec ? '？' : Bk.kanji).split('').map(ch => `<span>${ch}</span>`).join('')}</b></div>
         <div class="fz-el-card"><div class="fz-el-nm"><small>${lk && sec ? '???' : esc(Bk.city)}</small><h3>${lk && sec ? 'Nivel secreto' : esc(Bk.n)}</h3><div class="fz-el-dif">${Array.from({ length: 6 }, (_, k) => `<i class="${k < Bk.diff ? 'on' : ''}">${STAR}</i>`).join('')}<span>Dificultad</span></div></div>
-          ${lk && sec ? '<p>Un tablero escondido que solo descubren los campeones. Gana el templo 5 y se abrirá.</p>' : `<p>${esc(noEm(Bk.d))}</p><ul>${Bk.rules.map(r => `<li>${esc(noEm(r))}</li>`).join('')}</ul>`}</div>`;
+          ${lk && sec ? `<p>Un tablero escondido que solo descubren los campeones. ${esc(lockMsg(Bk, 1))}.</p>` : `<p>${esc(noEm(Bk.d))}</p><ul>${Bk.rules.map(r => `<li>${esc(noEm(r))}</li>`).join('')}</ul>`}</div>`;
       h.classList.remove('in'); void h.offsetWidth; h.classList.add('in');
       $('#go', ov).disabled = lk; };
     hero();
@@ -1515,10 +1543,10 @@ G.FZ_LVL = LVL; G.FZ_CPU = (p) => !p || p.kind === 'human' ? 0 : 1 + (p.lvl ?? 1
 G.FZ_P = (c, x) => { if (!c) return x; const l = lvOf(c); if (l === 1) return x; return x >= .5 ? (l ? 1 - (1 - x) * .4 : x * .74) : (l ? x * .4 : Math.min(.9, x * 1.9)); }; // probabilidad de acertar (≥.5) o de equivocarse (<.5)
 G.FZ_T = (c, ms) => { const l = c ? lvOf(c) : 1; return ms * [1.45, 1, .72][l]; }; // tiempo de reacción
 G.FZ_K = (c, t, v) => { const l = c ? lvOf(c) : 1; if (l === 1) return v; return t === 'g' ? (l ? Math.min(.99, v + (1 - v) * .55) : v * .72) : t === 'f' ? v * (l ? 1.15 : .78) : v * (l ? .6 : 1.5); }; // habilidad, rapidez o error
-G.FZK = { wipe, host, img, PJ, act, turnTo, sep, sepR, T, AR, $, $$, esc, sleep, rnd, ri, ease, eOut, eBack, COLS, ovl, tone, sfx, ac, makeMon, canvasTex, emojiSprite, glowTex, pads, countdown, banner, human: (i) => S.pl[i].kind === 'human' };
+G.FZK = { wipe, host, img, PJ, act, turnTo, sep, sepR, T, AR, $, $$, esc, sleep, rnd, ri, ease, eOut, eBack, COLS, ovl, tone, sfx, ac, makeMon, canvasTex, emojiSprite, glowTex, pads, countdown, banner, dieTex, roundBox, faceTo, human: (i) => S.pl[i].kind === 'human' };
 K.partidas && K.partidas.reg('fz', { n: 'Fiesta Kotodama', ico: 'fiesta', keep: true, ov: 'fzov', bar: '.fz-top', barIn: '.fz-tr', menu: 'fiestaMenu', cur: () => S, skip: (s) => !!s.test, over: () => false,
   snap: (s, x) => fzSnap(s, x || (s.res ? s.res : { ph: 't', i: s.cur || 0 })),
   meta: (s) => { const B = G.FZ_BOARDS[s.bi] || {}; return { t: B.n || 'Fiesta Kotodama', sub: `Ronda ${s.round} de ${s.rounds}`, map: `img/fiesta/maps/${s.bi}.webp`, pl: s.pl.map((p, i) => ({ n: p.name, c: COLS[i], s: `${p.lan} ${p.lan === 1 ? 'sello' : 'sellos'}` })) }; },
   open: (d) => G.FZ_RESUME(d) });
-G._fz = () => S; G._fzShop = (i) => shopStop(i); G._fzIt = (i, k) => itemFx(i, k); G._fzMiniTime = (k) => miniTime(k, MINI[k]); G._fzCloud = (i) => cloudOn(i); G._fzVs = (k, a, b) => playSub(G.FZ_DUEL[k], [S.pl[a], S.pl[b]]); G._fzRoll = async (i, nd) => { const { n, num } = await rollDice(i, nd); return { n, num }; }; G._fzWalk = (i, n, num) => walk(i, n, num); G._fzChoose = (i, at, r) => choose(i, at, r); G._fzMinOn = (on, M) => minOn(on, M); G._fzAsk = ask; G._fzImg = img; G._fzCOLS = COLS; G._fzA = () => ({ S, banner, hopTo, teleport, addF, focus, placeAll, act, sleep, ask, human, hud, sfx, tileY }); G._fzSeal = (i) => sealCine(i); G._fzOpen = open; G._fzToMenu = () => toMenu(); G._fzMini = MINI; G._fzMiniRound = (k) => { S.forceMini = k; S.test = 1; return miniRound().finally(() => { S.forceMini = null; S.test = 0; }); }; G._fzEnd = (pl, w, g) => endCine(pl, w, g); G._fzBack = (w) => boardBack(w);
+G._fz = () => S; G._fzShop = (i) => shopStop(i); G._fzIt = (i, k) => itemFx(i, k); G._fzMiniTime = (k) => miniTime(k, MINI[k]); G._fzCloud = (i) => cloudOn(i); G._fzVs = (k, a, b) => playSub(G.FZ_DUEL[k], [S.pl[a], S.pl[b]]); G._fzRoll = async (i, nd) => { const { n, num } = await rollDice(i, nd); return { n, num }; }; G._fzWalk = (i, n, num) => walk(i, n, num); G._fzChoose = (i, at, r) => choose(i, at, r); G._fzMinOn = (on, M) => minOn(on, M); G._fzAsk = ask; G._fzImg = img; G._fzCOLS = COLS; G._fzA = () => ({ S, banner, hopTo, teleport, addF, flowF, focus, placeAll, act, sleep, ask, human, hud, sfx, tileY }); G._fzSeal = (i) => sealCine(i); G._fzShrine = (i) => shrineStop(i); G._fzNaA = () => naA(); G._fzTurn = (i) => turnOf(i); G._fzOpen = open; G._fzToMenu = () => toMenu(); G._fzMini = MINI; G._fzMiniRound = (k) => { S.forceMini = k; S.test = 1; return miniRound().finally(() => { S.forceMini = null; S.test = 0; }); }; G._fzEnd = (pl, w, g) => endCine(pl, w, g); G._fzBack = (w) => boardBack(w);
 })();

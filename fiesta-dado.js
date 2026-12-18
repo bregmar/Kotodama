@@ -120,8 +120,26 @@ const C = J.coin = {};
 const ac = () => Z() && Z().ac(), tone = (...a) => { if (ac()) Z().tone(...a); };
 // sonido «ka-ching» propio: dos notas brillantes, sube con cada moneda
 C.ding = (k = 0) => { const f = 1319 * Math.pow(2, [0, 2, 4, 7, 9, 12, 14, 16][k % 8] / 12); tone(f * .75, 0, .07, 'square', .018); tone(f * .75, 0, .08, 'triangle', .06); tone(f, .055, .32, 'triangle', .07); tone(f * 2, .055, .2, 'sine', .025); tone(f * 3.01, .06, .12, 'sine', .01); };
-C.clink = () => { tone(rnd(2400, 3200), 0, .05, 'triangle', .035); if (K.noise && ac()) K.noise(0, .03, .03, 5000); };
-C.drop = () => { tone(880, 0, .1, 'triangle', .05, 660); tone(660, .08, .16, 'triangle', .045, 440); };
+// Mario 2026-12-18: «el sonido cuando perdemos monedas es muy estridente». Antes: chasquidos agudos (2400-3200 Hz + ruido) por cada rebote de cada moneda.
+// Ahora: marimba de madera suave con un poco de eco de sala (sin agudos que piquen) y un «pururú» tierno de tres notas que bajan.
+let bus = null;
+const out = () => { const a = ac(); if (!a) return null; if (bus && bus.a === a) return bus.in; try {
+  const inp = a.createGain(), lp = a.createBiquadFilter(), dry = a.createGain(), rv = a.createConvolver(), wet = a.createGain(), len = Math.floor(a.sampleRate * 1.3), ir = a.createBuffer(2, len, a.sampleRate);
+  for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
+  lp.type = 'lowpass'; lp.frequency.value = 3400; lp.Q.value = .4; rv.buffer = ir; dry.gain.value = .9; wet.gain.value = .22;
+  inp.connect(lp); lp.connect(dry).connect(a.destination); lp.connect(rv).connect(wet).connect(a.destination); bus = { a, in: inp }; return inp; } catch (e) { return a.destination; } };
+// golpe de marimba: fundamental + armónico 4 que se apaga rápido (suena a madera, no a metal)
+const mallet = (f, t0 = 0, v = .05, d = .55) => { const a = ac(), o0 = out(); if (!a || !o0) return; const t = a.currentTime + t0;
+  [[1, v, d], [3.98, v * .16, d * .22], [9.6, v * .03, d * .08]].forEach(([m, vv, dd]) => { const o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f * m, t);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vv, t + .006); g.gain.exponentialRampToValueAtTime(.0004, t + dd); o.connect(g).connect(o0); o.start(t); o.stop(t + dd + .05); }); };
+C.mallet = mallet;
+let lastTok = 0;
+C.tok = () => { const n = performance.now(); if (n - lastTok < 85) return; lastTok = n; mallet(rnd(980, 1180), 0, .018, .16); };
+C.clink = C.tok; // compatibilidad: el rebote ya no chasquea
+// «pururú»: sol, mi, do bajando con calma y un soplito al final (tierno, no triste)
+C.drop = () => { mallet(784, 0, .05, .5); mallet(659, .1, .045, .5); mallet(523, .2, .05, .75); const a = ac(), o0 = out(); if (!a || !o0) return; const t = a.currentTime + .34, o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(520, t); o.frequency.exponentialRampToValueAtTime(330, t + .28); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.018, t + .05); g.gain.exponentialRampToValueAtTime(.0004, t + .32); o.connect(g).connect(o0); o.start(t); o.stop(t + .4); };
+// cada moneda que sale de quien pierde: «pop» de burbuja suave
+C.pop = (k = 0) => { const a = ac(), o0 = out(); if (!a || !o0) return; const t = a.currentTime, o = a.createOscillator(), g = a.createGain(), f = 520 + (k % 5) * 30; o.type = 'sine'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.9, t + .07); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.03, t + .008); g.gain.exponentialRampToValueAtTime(.0004, t + .11); o.connect(g).connect(o0); o.start(t); o.stop(t + .15); };
 let res = null;
 const build = () => { const TH = T(); if (res) return res;
   // perfil (radio, alto) que se gira 360°: cara hundida, borde alto redondeado, canto
@@ -148,11 +166,11 @@ const wp = (t, v) => t && t.isObject3D ? t.getWorldPosition(v) : v.copy(t);
 // opts: { mode, from (Vector3), to (Object3D o Vector3), n, ground (y), size, delay, onEach(k), done() }
 C.burst = (st, o) => { if (!st || st.dead) return Promise.resolve(); const TH = T(), n = Math.max(1, Math.min(o.n || 6, 24)), mode = o.mode || 'gain', list = [], sz = o.size || 1, tmp = new TH.Vector3(), up = new TH.Vector3(0, 1, 0);
   const h = o.to && o.to.isObject3D ? (o.to.userData.h || 1.4) : 1.4, gY = o.ground != null ? o.ground : (o.from ? o.from.y - (mode === 'lose' ? 1.4 : 2.4) : 0);
-  for (let k = 0; k < n; k++) { const m = C.mesh(1.15 * sz), a = rnd(0, Math.PI * 2), c = { m, t: -(o.delay || 0) - k * (mode === 'rain' ? .11 : mode === 'pay' ? .08 : .045), ph: 0, spin: rnd(14, 20), k, b: 0 };
+  for (let k = 0; k < n; k++) { const m = C.mesh(1.15 * sz), a = rnd(0, Math.PI * 2), c = { m, t: -(o.delay || 0) - k * (mode === 'rain' ? .11 : mode === 'pay' ? .12 : .07), ph: 0, spin: rnd(14, 20), k, b: 0 };
     if (mode === 'gain') { c.p = o.from.clone(); c.v = new TH.Vector3(Math.cos(a) * rnd(1, 2.2), rnd(4.5, 6.2), Math.sin(a) * rnd(1, 2.2)); c.fly = rnd(.36, .48); }
-    else if (mode === 'lose') { c.p = o.from.clone(); c.v = new TH.Vector3(Math.cos(a) * rnd(2.2, 4), rnd(5, 7.5), Math.sin(a) * rnd(2.2, 4)); }
+    else if (mode === 'lose') { c.p = o.from.clone(); c.v = new TH.Vector3(Math.cos(a) * rnd(1.2, 2.4), rnd(4.2, 5.8), Math.sin(a) * rnd(1.2, 2.4)); c.spin = rnd(6, 9); }
     else if (mode === 'rain') { wp(o.to, tmp); c.p = tmp.clone().add(new TH.Vector3(rnd(-1.4, 1.4), rnd(5, 7), rnd(-1.4, 1.4))); c.v = new TH.Vector3(0, rnd(-2, 0), 0); c.fly = 0; }
-    else { c.p = o.from.clone(); c.a = o.from.clone(); c.v = new TH.Vector3(); }
+    else { c.p = o.from.clone(); c.a = o.from.clone(); c.v = new TH.Vector3(); c.side = (k % 2 ? 1 : -1) * rnd(.3, .9); m.scale.setScalar(.01); }
     m.position.copy(c.p); m.visible = false; m.rotation.y = rnd(0, 6); st.s.add(m); list.push(c); }
   return new Promise(done => { let alive = n; const f = (t, dt) => { if (st.dead) { const j = st.upd.indexOf(f); if (j >= 0) st.upd.splice(j, 1); done(); return; }
     list.forEach(c => { if (c.gone) return; c.t += dt; if (c.t < 0) return; const m = c.m; m.visible = true; m.rotation.y += c.spin * dt;
@@ -163,10 +181,19 @@ C.burst = (st, o) => { if (!st || st.dead) return Promise.resolve(); const TH = 
           wp(o.to, tmp); tmp.y += mode === 'rain' ? h * 1.05 : h * .7; const d = tmp.clone().sub(c.p), L = d.length(); c.ph += dt; const sp = Math.min(40, 6 + c.ph * 55);
           if (L < .25 || c.ph > 1.2) { kill(); glintAt(st, tmp.clone().add(new TH.Vector3(0, .2, 0))); C.ding(c.k); if (st.burst) st.burst(tmp.clone(), ['#ffe27a', '#ffffff'], 5, { spd: 2.2, size: .22, life: 300, g: 1 }); if (o.onEach) o.onEach(c.k); return; }
           c.v.lerp(d.normalize().multiplyScalar(sp), Math.min(1, dt * 10)); c.p.addScaledVector(c.v, dt); m.scale.setScalar(1.15 * sz * Math.max(.45, Math.min(1, L / 1.2))); c.spin = 26; }
-      } else if (mode === 'lose') { c.v.y -= 20 * dt; c.p.addScaledVector(c.v, dt); if (c.p.y < gY + .3 && c.v.y < 0) { c.p.y = gY + .3; c.b++; c.v.y *= -.42; c.v.x *= .6; c.v.z *= .6; c.spin *= .6; C.clink(); if (c.b > 2) c.rest = c.rest || c.t; }
-        if (c.rest) { const q = (c.t - c.rest) / .5; m.visible = Math.floor(q * 10) % 2 === 0; m.scale.setScalar(1.15 * sz * (1 - q * .5)); if (q >= 1) { kill(); return; } } if (c.t > 2.6) { kill(); return; } }
-      else { const q = Math.min(1, c.t / .8); wp(o.to, tmp); tmp.y += h * .9; c.p.lerpVectors(c.a, tmp, q * q * (3 - 2 * q)); c.p.y += Math.sin(q * Math.PI) * 2.6; if (q >= 1) { kill(); glintAt(st, tmp.clone()); C.ding(c.k); if (o.onEach) o.onEach(c.k); return; } }
-      m.position.copy(c.p); if (Math.random() < dt * 2.5) glintAt(st, c.p.clone().add(new TH.Vector3(rnd(-.15, .15), rnd(.05, .25), 0)), '#ffffff', .55, 220); });
+      } else if (mode === 'lose') { // saltitos suaves: un rebote, se quedan quietas un momento y desaparecen en un «puf» de brillitos (sin parpadear)
+        if (!c.rest) { c.v.y -= 16 * dt; c.p.addScaledVector(c.v, dt); if (c.p.y < gY + .3 && c.v.y < 0) { c.p.y = gY + .3; c.b++; c.v.y *= -.35; c.v.x *= .5; c.v.z *= .5; c.spin *= .5; if (c.b === 1) C.tok(); if (c.b > 1) { c.rest = c.t; c.v.set(0, 0, 0); } } m.scale.setScalar(1.15 * sz * Math.min(1, .35 + c.t * 5)); }
+        else { const q = (c.t - c.rest) / .55; m.rotation.y += dt * 4; if (q > .35) { const e = (q - .35) / .65; m.scale.setScalar(1.15 * sz * (e < .25 ? 1 + e * .8 : Math.max(0, 1.2 * (1 - (e - .25) / .75)))); }
+          if (q >= 1) { glintAt(st, c.p.clone().add(new TH.Vector3(0, .15, 0)), '#fff1b8', .8, 280); if (st.burst) st.burst(c.p.clone(), ['#ffe27a', '#ffd1e8', '#ffffff'], 4, { spd: 1.4, size: .16, life: 380, g: -.4 }); kill(); return; } }
+        if (c.t > 2.4) { kill(); return; } }
+      else { // pay: cada moneda brinca de la cabeza de quien pierde, vuela en arco con estela y aterriza en quien gana
+        if (!c.left) { c.left = 1; C.pop(c.k); if (o.onLeave) o.onLeave(c.k); wp(o.to, tmp); c.D = Math.min(1.1, Math.max(.62, .5 + c.a.distanceTo(tmp) * .035)); c.H = 1.4 + Math.min(3, c.a.distanceTo(tmp) * .16); }
+        const q = Math.min(1, c.t / c.D), e = q * q * (3 - 2 * q); wp(o.to, tmp); tmp.y += h * .9; c.p.lerpVectors(c.a, tmp, e); c.p.y += Math.sin(q * Math.PI) * c.H;
+        const side = new TH.Vector3(tmp.z - c.a.z, 0, c.a.x - tmp.x); if (side.lengthSq() > 1e-4) c.p.addScaledVector(side.normalize(), Math.sin(q * Math.PI) * c.side);
+        const pin = q < .16 ? (() => { const x = q / .16 - 1; return 1 + 2.7 * x * x * x + 1.7 * x * x; })() : 1, sq = 1 + Math.sin(q * Math.PI * 3) * .08; m.scale.set(1.15 * sz * pin / sq, 1.15 * sz * pin * sq, 1.15 * sz * pin); m.rotation.z = Math.sin(q * Math.PI * 2) * .35;
+        if (Math.random() < dt * 9) glintAt(st, c.p.clone(), Math.random() < .5 ? '#fff6c8' : '#ffd6ec', .45, 260);
+        if (q >= 1) { kill(); glintAt(st, tmp.clone(), '#fff6c8', 1.2, 340); C.ding(c.k); if (st.burst) st.burst(tmp.clone(), ['#ffe27a', '#ffc6e0', '#ffffff'], 6, { spd: 2, size: .2, life: 340, g: .5 }); if (o.onEach) o.onEach(c.k); return; } }
+      m.position.copy(c.p); if (mode !== 'pay' && Math.random() < dt * 2.5) glintAt(st, c.p.clone().add(new TH.Vector3(rnd(-.15, .15), rnd(.05, .25), 0)), '#ffffff', .55, 220); });
     if (alive <= 0) { const j = st.upd.indexOf(f); if (j >= 0) st.upd.splice(j, 1); done(); } }; st.upd.push(f); }); };
 })();
 // ---------- casilla de premio con calma y emoción (pedido de Mario 2026-12-17: «pasa muy rápido») ----------
