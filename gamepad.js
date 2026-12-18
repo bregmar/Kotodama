@@ -37,7 +37,9 @@
     // Botón izquierdo (Y en Switch, □, X en Xbox) = izquierda, de abajo (B, ✕, A) = centro, derecho (A, ○, B) = derecha.
     // Orden del DOM = de izquierda a derecha visto por quien juega (también arriba, con el control girado).
     if (els.length === 1 && !stick) { const row = $$('button', els[0]).filter(b => !b.disabled && visible(b)); const tops = row.map(b => b.offsetTop);
-      if (row.length === 3 && Math.max(...tops) - Math.min(...tops) < 12) { Object.keys(arw).forEach(d => { if (row.includes(arw[d])) delete arw[d]; }); btns.length = 0; btns.push(row[1], row[2], row[0]); btns.row3 = true; } }
+      // ◀ ⤴ ▶ (Galope Loco) no son 3 opciones: ◀▶ van con la palanca/cruceta y L/R, y el del centro con A
+      const lr = !!arw.L && !!arw.R && row.includes(arw.L) && row.includes(arw.R);
+      if (row.length === 3 && !lr && Math.max(...tops) - Math.min(...tops) < 12) { Object.keys(arw).forEach(d => { if (row.includes(arw[d])) delete arw[d]; }); btns.length = 0; btns.push(row[1], row[2], row[0]); btns.row3 = true; } }
     // «¿Listo?» antes de cada minijuego
     if (!els.length) { const src = G._fzImg(S().pl[i].c); $$('.fz-mi .fz-ctl > div').forEach(d => { if ($$('img', d).some(x => x.getAttribute('src') === src)) { const b = d.querySelector('[data-rd]'); if (b) btns.push(b); } }); }
     return { stick, btns, arw }; };
@@ -86,8 +88,9 @@
     const hold = (key, on, b, pid) => { if (on && !c.act[key] && b) { const [x, y] = mid(b); c.act[key] = b; ptr(b, 'pointerdown', x, y, pid); b.classList.add('gp-hit'); }
       else if (!on && c.act[key]) { const el = c.act[key]; delete c.act[key]; el.classList.remove('gp-hit'); if (document.body.contains(el)) { const [x, y] = mid(el); ptr(el, 'pointerup', x, y, pid); if (typeof el.onclick === 'function' && !el.disabled) el.click(); } } };
     // flechas en pantalla (◀ ▶ ▲ ▼): con la palanca o la cruceta
-    const dz = .5, sh = !T.btns.length; [['L', ax < -dz || (sh && pressed(B[4]))], ['R', ax > dz || (sh && pressed(B[5]))], ['U', ay < -dz], ['D', ay > dz]].forEach(([d, on], q) => hold('a' + d, on && !!T.arw[d], T.arw[d], 120 + k * 4 + q));
-    if (mine) { map.forEach(([j, t]) => { const e = edge(j), b = T.btns[t] || (T.btns.length === 1 ? T.btns[0] : null); /* solo si hay un botón, cualquier botón lo toca (lo que se ve en los sellos A/B/X/Y es lo que vale) */ if (e) hold('b' + j, e === 1, b, 80 + k * 8 + j % 8); });
+    // L/R (y ZL/ZR) = ◀/▶ cuando no hay otros botones, o cuando solo hay uno aparte de ◀▶ (Galope Loco: alternar L y R para galopar, A para saltar)
+    const dz = .5, sh = !T.btns.length || (!!T.arw.L && !!T.arw.R && T.btns.length === 1 && !T.stick); [['L', ax < -dz || (sh && (pressed(B[4]) || pressed(B[6])))], ['R', ax > dz || (sh && (pressed(B[5]) || pressed(B[7])))], ['U', ay < -dz], ['D', ay > dz]].forEach(([d, on], q) => hold('a' + d, on && !!T.arw[d], T.arw[d], 120 + k * 4 + q));
+    if (mine) { map.forEach(([j, t]) => { if (sh && j >= 4 && j <= 7) return; const e = edge(j), b = T.btns[t] || (T.btns.length === 1 ? T.btns[0] : null); /* solo si hay un botón, cualquier botón lo toca (lo que se ve en los sellos A/B/X/Y es lo que vale) */ if (e) hold('b' + j, e === 1, b, 80 + k * 8 + j % 8); });
       // Options / + = tocar el botón principal de la pantalla (p. ej. «¡A jugar!» cuando todos están listos)
       if (edge(9) === 1 && navAllowed(k, n)) { if (!focus || !reachable().includes(focus)) move(0, 0); press(); }
       return; }
