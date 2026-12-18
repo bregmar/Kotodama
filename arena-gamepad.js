@@ -1,0 +1,94 @@
+// arena-gamepad.js — batallas de la Arena con control de consola (pedido de Mario 2026-12-18: «que se pueda jugar con el control,
+// cada poder se debe poner con algún botón del control»).
+// Cada poder tiene su propio botón y lo lleva dibujado encima (mismo dibujo que en los minijuegos, gamepad-ayuda.js):
+//   poderes 1-4 = A / B / X / Y (por posición: abajo, derecha, izquierda, arriba; ✕ ○ □ △ en PS5)
+//   poder 5 = R (R1, RB) · poder 6 = L (L1, LB) · poder 7 = ZR (R2, RT)
+//   Golpe Final = ZL (L2, LT) o + (Options, Menu)
+//   cambiar de criatura = cruceta (◀ ▶ ▲ ▼, una dirección por criatura)
+//   reto del Golpe Final = A / B / X para la 1.ª, 2.ª y 3.ª respuesta
+// Lo demás de la Arena (menús, «¿Rendirte?», resultados) sigue con el cuadro amarillo de gamepad.js.
+// gamepad.js llama a G.GP_HOOK(gp, k) en cada cuadro; si devuelve true, el control queda tomado por la batalla.
+(() => {
+  const G = K.games = K.games || {};
+  const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const pressed = (b) => !!b && (b.pressed || b.value > .5);
+  const visible = (el) => { if (!el || !document.body.contains(el)) return false; const r = el.getBoundingClientRect(); return r.width > 4 && r.height > 4 && getComputedStyle(el).visibility !== 'hidden'; };
+  const onTop = (el) => { const r = el.getBoundingClientRect(), h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!h && (h === el || el.contains(h)); };
+  const pads = () => (navigator.getGamepads ? [...navigator.getGamepads()] : []).filter(Boolean);
+
+  // botón físico (índice estándar) → qué poder toca
+  const MOVE_BTN = [0, 1, 2, 3, 5, 4, 7]; // A B X Y R L ZR
+  const FIN_BTN = [6, 9];                 // ZL o +
+  const DIRS = ['L', 'R', 'U', 'D'], DIR_BTN = { L: 14, R: 15, U: 12, D: 13 };
+
+  // ---------- dibujos de los gatillos (Switch / PS5 / Xbox), en la misma línea que el trío de gamepad-ayuda ----------
+  const SH = { 4: ['L', 'L1', 'LB'], 5: ['R', 'R1', 'RB'], 6: ['ZL', 'L2', 'LT'], 7: ['ZR', 'R2', 'RT'], 9: ['+', 'OPT', 'MENU'] };
+  const FONT = `font-family="'Arial Rounded MT Bold','Arial Black',system-ui,sans-serif" font-weight="900"`;
+  const DEF = `<defs><linearGradient id="r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3bd"/><stop offset=".45" stop-color="#e4ab3c"/><stop offset="1" stop-color="#7c4c0f"/></linearGradient>
+<linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d6ccb8"/></linearGradient>
+<linearGradient id="d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#535a68"/><stop offset="1" stop-color="#14161c"/></linearGradient>
+<linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f6fa"/><stop offset="1" stop-color="#8d93a0"/></linearGradient></defs>`;
+  const pill = (x, w, t, big) => big
+    ? `<rect x="${x}" y="9" width="${w}" height="32" rx="14" fill="#2a1506"/><rect x="${x}" y="6" width="${w}" height="32" rx="14" fill="url(#r)" stroke="#2a1506" stroke-width="2.2"/><rect x="${x + 4}" y="10" width="${w - 8}" height="24" rx="11" fill="url(#f)"/><text x="${x + w / 2}" y="${t.length > 1 ? 28.5 : 30}" text-anchor="middle" ${FONT} font-size="${t.length > 1 ? 17 : 21}" fill="#3a2410">${t}</text>`
+    : `<rect x="${x}" y="11" width="${w}" height="26" rx="11" fill="#05060a"/><rect x="${x}" y="9" width="${w}" height="26" rx="11" fill="url(#d)" stroke="url(#s)" stroke-width="1.8"/><text x="${x + w / 2}" y="${t.length > 3 ? 26.5 : 27.5}" text-anchor="middle" ${FONT} font-size="${t.length > 3 ? 10.5 : 13}" fill="#e8ecf4">${t}</text>`;
+  const shoulder = (j) => { const [n, p, x] = SH[j]; return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 132 50">${DEF}${pill(2, 46, n, 1)}${pill(52, 38, p)}${pill(93, 37, x)}</svg>`; };
+  const url = (svg) => `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg).replace(/'/g, '%27')}")`;
+  const C = {}; const img = (k, f) => C[k] || (C[k] = url(f()));
+  const glyph = (j) => { const S = G.FZ_GPSVG; if (!S) return ''; return j <= 3 ? img('t' + j, () => S.trio(j, false)) : img('s' + j, () => shoulder(j)); };
+  const dglyph = (d) => { const S = G.FZ_GPSVG; return S ? img('d' + d, () => S.dpadSvg(d)) : ''; };
+
+  // sello dentro del botón (los botones de poder tienen overflow oculto)
+  const tag = (el, key, bg, cls) => { let t = el.querySelector(':scope > .agp'); if (t && t.dataset.k === key) return t; if (t) t.remove();
+    t = document.createElement('span'); t.className = 'agp ' + cls; t.dataset.k = key; t.style.backgroundImage = bg; t.setAttribute('aria-hidden', 'true');
+    if (getComputedStyle(el).position === 'static') el.style.position = 'relative'; el.appendChild(t); el.classList.add('agp-has'); return t; };
+  const untag = (keep) => $$('.agp').forEach(t => { if (!keep.has(t)) { const p = t.parentElement; t.remove(); if (p && !p.querySelector(':scope > .agp')) p.classList.remove('agp-has'); } });
+
+  // ---------- qué hay en pantalla ----------
+  const scene = () => {
+    const bt = $('.ar-bt'); if (!bt || !visible(bt)) return null;
+    const qz = $('.ar-quiz'); if (qz && visible(qz)) { const opts = $$('.ar-qo [data-q]', qz).filter(b => !b.disabled); return { kind: 'quiz', opts }; }
+    const ctrl = $('#ctrl', bt); if (!ctrl) return null;
+    const moves = $$('.ar-mb', ctrl).filter(visible), sws = $$('.ar-sw [data-sw]', ctrl).filter(visible), fin = $('[data-fin]', ctrl);
+    // algo encima de la batalla (¿Rendirte?, «Pásale el aparato», resultados, evolución): eso lo maneja el cuadro amarillo
+    const probe = moves[0] || sws[0] || (fin && visible(fin) ? fin : null);
+    if (probe && !onTop(probe)) return null;
+    if (!probe) { const top = document.elementFromPoint(innerWidth / 2, innerHeight / 2); if (top && !bt.contains(top)) return null; }
+    const wait = ctrl.classList.contains('wait') || bt.classList.contains('cine');
+    return { kind: 'battle', ctrl, moves, sws, fin: fin && visible(fin) ? fin : null, wait };
+  };
+
+  // ---------- sellos ----------
+  let lastT = 0, lastOn = false;
+  const paint = (sc) => { const keep = new Set();
+    if (sc && sc.kind === 'battle') {
+      sc.moves.forEach((b, q) => { const j = MOVE_BTN[q]; if (j == null) return; keep.add(tag(b, 'm' + j, glyph(j), j <= 3 ? 'agp-mv' : 'agp-mv agp-sh')); });
+      sc.sws.forEach((b, q) => { const d = DIRS[q]; if (d) keep.add(tag(b, 'w' + d, dglyph(d), 'agp-sw')); });
+      if (sc.fin) keep.add(tag(sc.fin, 'f', glyph(6), 'agp-fin'));
+    } else if (sc && sc.kind === 'quiz') sc.opts.slice(0, 3).forEach((b, q) => keep.add(tag(b, 'q' + q, glyph(q), 'agp-q')));
+    untag(keep); };
+
+  // ---------- un control ----------
+  const held = [];
+  const flash = (b) => { b.classList.add('gp-hit'); setTimeout(() => b.classList.remove('gp-hit'), 160); };
+  const tap = (b) => { if (!b || b.disabled || !document.body.contains(b)) return; flash(b); b.click(); };
+  G.GP_HOOK = (gp, k) => {
+    const sc = scene(); const now = performance.now();
+    if (now - lastT > 250 || !sc !== !lastOn) { lastT = now; lastOn = !!sc; paint(sc); }
+    const h = held[k] || (held[k] = {}), B = gp.buttons || [];
+    const edge = (j) => { const p = pressed(B[j]), was = h[j]; h[j] = p; return p && !was; };
+    // palanca como cruceta (empujón fuerte), para cambiar de criatura
+    const ax = (gp.axes || [])[0] || 0, ay = (gp.axes || [])[1] || 0;
+    const sd = Math.hypot(ax, ay) > .85 ? (Math.abs(ax) > Math.abs(ay) ? (ax < 0 ? 'L' : 'R') : (ay < 0 ? 'U' : 'D')) : null;
+    const sEdge = sd && h.sd !== sd; h.sd = sd;
+    const E = {}; for (let j = 0; j < 17; j++) E[j] = edge(j); // siempre se leen todos, para que nada quede «apretado» al cambiar de pantalla
+    if (!sc) return false;
+    if (sc.kind === 'quiz') { [0, 1, 2].forEach(q => { if (E[q] && sc.opts[q]) tap(sc.opts[q]); }); return true; }
+    if (sc.wait) return true;
+    MOVE_BTN.forEach((j, q) => { if (E[j] && sc.moves[q]) { const b = sc.moves[q]; if (b.disabled) { b.classList.add('agp-no'); setTimeout(() => b.classList.remove('agp-no'), 380); if (K.sfx && K.sfx.wrong) try { K.sfx.wrong(); } catch (e) { } } else tap(b); } });
+    if (sc.fin && FIN_BTN.some(j => E[j])) tap(sc.fin);
+    DIRS.forEach((d, q) => { if ((E[DIR_BTN[d]] || (sEdge && sd === d)) && sc.sws[q]) tap(sc.sws[q]); });
+    return true;
+  };
+  // sin control: quitar los sellos
+  setInterval(() => { if (!pads().length && document.querySelector('.agp')) untag(new Set()); }, 600);
+})();
