@@ -151,7 +151,7 @@ const yukiDeco = (st, sc) => { const TH = T(), S3 = G.FZ_SCN3, FX2 = G.FZ_FX2, l
   S3.glows(st, sc, lp, { size: 4.5, a: .75 }); S3.pools(sc, lp.map(p => [p[0], 4.6, p[2], '#ff8a30', .4]));
   S3.motes(st, sc, { kind: 'snow', n: low ? 220 : 380, box: [0, 7, 0, 44, 14, 44], cols: ['#ffffff', '#eef4ff'], size: .13, fall: 1.1, wind: .25, sway: .5 }); };
 
-MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress() { return S3on(); }, d: 'Guerra de bolas de nieve en la aldea nevada. Tu mira cambia sola de un rival a otro: lanza ❄️ cuando apunte a quien quieras. Si te lanzan a ti verás ⚠️: ¡agáchate 🛡️ detrás de tu muro! Cada golpe vale un punto.', how: () => '🛡️ agáchate · ❄️ lanza',
+MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress() { return S3on(); }, d: 'Guerra de bolas de nieve en la aldea nevada. Tu mira está en la nieve, de tu color, y la línea punteada es el camino exacto de la bola. Mantén ❄️ y la mira recorre a los rivales (se frena sobre cada uno); suéltalo cuando esté sobre quien quieras. Toque corto = lanzas a donde ya apuntabas. Si te lanzan verás ⚠️: ¡agáchate 🛡️ detrás de tu muro! Cada golpe vale un punto.', how: () => '🛡️ agáchate · mantén ❄️ apunta, suelta lanza',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#8fb8ff', '#dfeaff', '#ffffff'); st.setScene(sc); sc.fog.near = 30; sc.fog.far = 90; const n = S0.pl.length;
     const snow = M(0xf4f8ff, { roughness: .9 }); const snowT = C.canvasTex(256, 256, (g) => { g.fillStyle = '#f4f8ff'; g.fillRect(0, 0, 256, 256); for (let k = 0; k < 90; k++) { const r = rnd(8, 40); const gr = g.createRadialGradient(0, 0, 0, 0, 0, r); gr.addColorStop(0, 'rgba(170,195,240,.35)'); gr.addColorStop(1, 'rgba(170,195,240,0)'); g.save(); g.translate(rnd(0, 256), rnd(0, 256)); g.fillStyle = gr; g.fillRect(-r, -r, 2 * r, 2 * r); g.restore(); } }); snowT.wrapS = snowT.wrapT = TH.RepeatWrapping; snowT.repeat.set(14, 14); const fl = new TH.Mesh(new TH.CircleGeometry(80, 48), M(0xffffff, { map: snowT, roughness: .95 })); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; sc.add(fl);
     // aldea con casas de techo de paja muy inclinado cubiertas de nieve, pinos y faroles nevados
@@ -169,29 +169,70 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress()
       wall.position.set(Math.cos(a) * (R - 1.25), 0, Math.sin(a) * (R - 1.25)); wall.rotation.y = mon.rotation.y; sc.add(wall);
       const ring = new TH.Mesh(new TH.RingGeometry(.55, .75, 28), new TH.MeshBasicMaterial({ color: col(i), transparent: true, opacity: .85 })); ring.rotation.x = -Math.PI / 2; ring.position.set(x, .03, z); sc.add(ring);
       P.push({ mon, wall, a, sc: 0, got: 0, duck: 0, dcd: 0, stun: 0, rel: 0, aim: 0, aimT: rnd(0, .9), warn: 0, cpu: G.FZ_CPU(S0.pl[i]), next: rnd(.8, 1.6), react: 0 }); }
-    // mira: flecha del color del que apunta, encima del rival
-    const arrows = P.map((p, i) => { const g = new TH.Mesh(new TH.ConeGeometry(.22, .5, 4), new TH.MeshBasicMaterial({ color: col(i) })); g.rotation.x = Math.PI; sc.add(g); return g; });
+    // ===== Puntería visible (2026-12-18, Mario: «no se entiende para dónde va la bola») =====
+    // Cada quien tiene su mira en el suelo (de su color) y una línea punteada que es EXACTAMENTE el camino de la bola.
+    // MANTÉN ❄️: la mira recorre a los rivales (se frena sobre cada uno); SUELTA: la bola sale justo por esa línea.
+    // Toque corto = lanza a donde ya apuntabas. Si la mira no está sobre nadie, la bola cae en la nieve (fallaste).
+    const TAU = Math.PI * 2, wrap = (x) => ((x % TAU) + TAU) % TAU, HIT = 1.2, ND = 18;
     const others = (i) => P.map((q, j) => j).filter(j => j !== i);
-    P.forEach((p, i) => { p.aim = others(i)[ri(n - 1)]; });
+    const ptAt = (p, ang, v) => (v || new TH.Vector3()).set(Math.cos(p.a + ang) * R, .06, Math.sin(p.a + ang) * R);
+    const lockOf = (i) => { const p = P[i]; let best = -1, bd = HIT; p.rr.forEach(r => { const d = 2 * R * Math.sin(Math.abs(p.ang - r.d) / 2); if (d < bd) { bd = d; best = r.j; } }); return best; };
+    const dotG = new TH.SphereGeometry(.075, 8, 6), ringG = new TH.RingGeometry(.62, .8, 32), ring2G = new TH.RingGeometry(.2, .3, 20), tickG = new TH.BoxGeometry(.1, .02, .34);
+    P.forEach((p, i) => { p.rr = others(i).map(j => ({ j, d: wrap(P[j].a - p.a) })).sort((x, y) => x.d - y.d); p.lo = p.rr[0].d - .42; p.hi = p.rr[p.rr.length - 1].d + .42;
+      p.ang = p.rr[Math.floor((p.rr.length - 1) / 2)].d; p.dir = 1; p.hold = false; p.holdT = 0; p.queue = 0; p.lock = -1; p.hum = !p.cpu;
+      const mat = new TH.MeshBasicMaterial({ color: col(i), transparent: true, opacity: .9, depthWrite: false }), white = new TH.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .9, depthWrite: false });
+      const ret = new TH.Group(); const r1 = new TH.Mesh(ringG, mat); r1.rotation.x = -Math.PI / 2; ret.add(r1); const r2 = new TH.Mesh(ring2G, white); r2.rotation.x = -Math.PI / 2; r2.position.y = .01; ret.add(r2);
+      for (let k = 0; k < 4; k++) { const t = new TH.Mesh(tickG, white), aa = k * Math.PI / 2; t.position.set(Math.cos(aa) * .98, .01, Math.sin(aa) * .98); t.rotation.y = -aa + Math.PI / 2; ret.add(t); }
+      ret.renderOrder = 3; sc.add(ret); p.ret = ret; p.mat = mat;
+      p.dots = []; for (let k = 1; k < ND; k++) { const d = new TH.Mesh(dotG, mat); d.renderOrder = 3; d.scale.setScalar(p.hum ? 1.45 : .8); sc.add(d); p.dots.push(d); }
+      // flecha encima del rival cuando la mira está fija en él
+      p.arrow = new TH.Mesh(new TH.ConeGeometry(.24, .55, 4), new TH.MeshBasicMaterial({ color: col(i) })); p.arrow.rotation.x = Math.PI; p.arrow.visible = false; sc.add(p.arrow); });
+    // camino de la bola: el mismo para la línea punteada y para el vuelo
+    const path = (from, to, u, out) => { const h = .9 + from.distanceTo(to) * .17; return out.lerpVectors(from, to, u).setY(from.y + (to.y - from.y) * u + Math.sin(u * Math.PI) * h); };
+    const shot = (i) => { const p = P[i], from = p.mon.position.clone().setY(1.5), j = lockOf(i); let to;
+      if (j >= 0) to = P[j].mon.position.clone().setY(1.3); else to = ptAt(p, p.ang).setY(.15); return { from, to, j }; };
     { const kk = Math.max(1, .62 / (st.cam.aspect || 1)); st.look(new TH.Vector3(0, .5, -.8), (st.portrait ? 14 : 15.5) * kk, 10 * kk); }
-    const tg = F.tags(st, P.map(p => p.mon)); const balls = [];
-    const input = (i, b) => { const p = P[i]; if (b === 0) { if (p.dcd <= 0 && p.stun <= 0) { p.duck = .95; p.dcd = 1.45; C.tone(330, 0, .08, 'triangle', .05); } return; }
-      if (p.rel > 0 || p.stun > 0 || p.duck > 0) return; p.rel = .7; const tgt = p.aim, q = P[tgt]; const from = p.mon.position.clone().setY(1.5), ball = mesh(new TH.SphereGeometry(.2, 12, 8), snow); ball.position.copy(from); sc.add(ball); act(p.mon, 'wave', .6); C.tone(520, 0, .1, 'sine', .06);
-      q.warn = Math.max(q.warn, .75); balls.push({ ball, from, by: i, to: tgt, t: 0, dur: .78 }); if (q.cpu && Math.random() < G.FZ_P(q.cpu, .55)) q.react = rnd(.18, .42); };
-    const off = F.pads2(S0.pl, input, ['🛡️', '❄️']); await C.countdown(); const D = 35, ck = F.clock(D);
+    const tg = F.tags(st, P.map(p => p.mon)); const balls = [], tmp = new TH.Vector3();
+    const fire = (i) => { const p = P[i]; p.queue = 0; p.rel = .7; const s = shot(i), ball = mesh(new TH.SphereGeometry(.2, 12, 8), snow); ball.position.copy(s.from); sc.add(ball); act(p.mon, 'wave', .6); C.tone(520, 0, .1, 'sine', .06);
+      balls.push({ ball, from: s.from, to: s.to, by: i, tgt: s.j, t: 0, dur: .78 });
+      if (s.j >= 0) { const q = P[s.j]; q.warn = Math.max(q.warn, .75); if (q.cpu && Math.random() < G.FZ_P(q.cpu, .55)) q.react = rnd(.18, .42); } };
+    const release = (i) => { const p = P[i]; if (!p.hold) return; p.hold = false; if (p.stun > 0) return; if (p.rel > 0 || p.duck > 0) p.queue = .6; else fire(i); };
+    const input = (i, b, up) => { const p = P[i]; if (b === 0) { if (!up && p.dcd <= 0 && p.stun <= 0) { p.duck = .95; p.dcd = 1.45; C.tone(330, 0, .08, 'triangle', .05); } return; }
+      if (up) return release(i); if (p.hold) return; p.hold = true; p.holdT = 0; C.tone(700, 0, .05, 'sine', .03); };
+    const off0 = F.pads2(S0.pl, (i, b) => input(i, b, false), ['🛡️', '❄️']);
+    // soltar ❄️ = lanzar (pads2 solo avisa al apretar; el control de consola también manda pointerup)
+    const hs = S0.pl.map((q, i) => i).filter(i => S0.pl[i].kind === 'human'), box = [...document.querySelectorAll('#fzov .fz-pads')].pop(), pid = {};
+    if (box) [...box.querySelectorAll('.fz-pad2')].forEach((el, k) => { const b1 = el.querySelector('button[data-s="1"]'); if (b1 && hs[k] != null) b1.addEventListener('pointerdown', (e) => { pid[e.pointerId] = hs[k]; }); });
+    const pu = (e) => { const i = pid[e.pointerId]; if (i == null) return; delete pid[e.pointerId]; input(i, 1, true); };
+    const ku = (e) => { const m = { ArrowRight: 0, d: 1 }[e.key]; if (m != null && hs[m] != null) input(hs[m], 1, true); };
+    addEventListener('pointerup', pu); addEventListener('pointercancel', pu); addEventListener('keyup', ku);
+    const off = () => { off0(); removeEventListener('pointerup', pu); removeEventListener('pointercancel', pu); removeEventListener('keyup', ku); };
+    await C.banner('Mantén ❄️: tu mira recorre a los rivales y la línea muestra por dónde irá la bola<small>Suelta cuando la mira esté sobre alguien · 🛡️ agáchate detrás de tu muro</small>', 2600); await C.countdown(); const D = 35, ck = F.clock(D);
     await F.runLoop(st, (tt, dt) => { ck.set(tt);
       flakes.forEach(f => { f.position.y -= dt * 1.4; f.position.x += Math.sin(tt + f.position.z) * dt * .3; if (f.position.y < 0) f.position.y = 14; });
-      P.forEach((p, i) => { p.duck -= dt; p.dcd -= dt; p.stun -= dt; p.rel -= dt; p.warn -= dt; p.aimT += dt;
-        if (p.aimT > .9) { p.aimT = 0; const o = others(i); p.aim = o[(o.indexOf(p.aim) + 1) % o.length]; }
+      P.forEach((p, i) => { p.duck -= dt; p.dcd -= dt; p.stun -= dt; p.rel -= dt; p.warn -= dt;
+        // compu: escoge rival, mantiene y suelta cerca de él (a veces se pasa y falla)
+        if (p.cpu) { if (p.react > 0) { p.react -= dt; if (p.react <= 0) input(i, 0); } p.next -= dt;
+          if (!p.hold && p.next <= 0 && p.duck <= 0 && p.stun <= 0) { const r = p.rr[ri(p.rr.length)], good = Math.random() < G.FZ_P(p.cpu, .72), offU = good ? rnd(-.45, .45) : (Math.random() < .5 ? -1 : 1) * rnd(1.5, 2.3);
+            p.want = Math.max(p.lo, Math.min(p.hi, r.d + offU / R)); p.dir = p.want >= p.ang ? 1 : -1; input(i, 1); }
+          if (p.hold && ((p.want - p.ang) * p.dir <= 0 || p.holdT > 2.6)) { input(i, 1, true); p.next = rnd(.9, 1.7); } }
+        if (p.hold) { p.holdT += dt; const sp = (p.hi - p.lo) / 1.7 * (lockOf(i) >= 0 ? .5 : 1); p.ang += p.dir * Math.max(.9, sp) * dt;
+          if (p.ang > p.hi) { p.ang = p.hi; p.dir = -1; } if (p.ang < p.lo) { p.ang = p.lo; p.dir = 1; } if (p.holdT > 4) release(i); }
+        if (p.queue > 0) { p.queue -= dt; if (p.stun > 0) p.queue = 0; else if (p.rel <= 0 && p.duck <= 0) fire(i); }
         const d = p.duck > 0; p.mon.position.y += ((d ? -.6 : 0) - p.mon.position.y) * Math.min(1, dt * 14); p.mon.scale.y += ((d ? .72 : 1) - p.mon.scale.y) * Math.min(1, dt * 14);
-        const q = P[p.aim].mon.position; arrows[i].position.set(q.x + (i - (n - 1) / 2) * .35, 3.1 + Math.sin(tt * 6 + i) * .12, q.z);
-        if (p.cpu) { if (p.react > 0) { p.react -= dt; if (p.react <= 0) input(i, 0); } p.next -= dt; if (p.next <= 0 && p.duck <= 0 && p.stun <= 0) { input(i, 1); p.next = rnd(1, 1.9); } }
+        // mira y línea punteada
+        const lk = lockOf(i); if (lk !== p.lock) { if (lk >= 0 && p.hum) C.tone(880, 0, .05, 'sine', .035); p.lock = lk; }
+        const show = p.hum || p.hold, s = shot(i), on = p.hold ? 1 : .55; p.ret.visible = show; p.ret.position.copy(lk >= 0 ? P[lk].mon.position.clone().setY(.07 + i * .004) : ptAt(p, p.ang)); p.ret.rotation.y = tt * 1.6 * (i % 2 ? -1 : 1);
+        p.ret.scale.setScalar(lk >= 0 ? 1.15 + Math.sin(tt * 10) * .08 : .9); p.mat.opacity = ((lk >= 0 ? .95 : .7) * on + (1 - on) * .25) * (p.hum ? 1 : .6);
+        p.dots.forEach((dd, k) => { dd.visible = show; if (show) { const u = ((k + 1) / ND + (p.hold ? tt * .6 : 0)) % 1; path(s.from, s.to, u, dd.position); } });
+        p.arrow.visible = show && lk >= 0; if (p.arrow.visible) { const q = P[lk].mon.position; const ord = P.filter((pp, ii) => ii < i && pp.lock === lk).length; p.arrow.position.set(q.x + ord * .4, 3.1 + Math.sin(tt * 6 + i) * .12, q.z); }
         tg.set(i, `❄️ ${p.sc}${p.warn > 0 ? ' ⚠️' : ''}${p.stun > 0 ? ' 💫' : ''}`); });
-      for (let k = balls.length - 1; k >= 0; k--) { const b = balls[k]; b.t += dt; const u = Math.min(1, b.t / b.dur), q = P[b.to], to = q.mon.position.clone().setY(1.3); b.ball.position.lerpVectors(b.from, to, u); b.ball.position.y += Math.sin(u * Math.PI) * 2.2;
-        if (u >= .82 && !b.chk) { b.chk = true; if (q.duck > 0) { b.block = true; } }
-        if (b.block && u >= .82) { const wp = q.wall.position.clone().setY(1); st.burst(wp, ['#ffffff', '#dfeaff'], 18, { spd: 3, size: .35 }); q.wall.scale.set(1.06, .94, 1.06); setTimeout(() => q.wall.scale.set(1, 1, 1), 120); C.tone(200, 0, .1, 'triangle', .06); sc.remove(b.ball); balls.splice(k, 1); continue; }
-        if (u >= 1) { sc.remove(b.ball); balls.splice(k, 1); st.burst(to, ['#ffffff', '#cfe0ff'], 26, { spd: 4, size: .4 }); P[b.by].sc++; q.got++; q.stun = .9; act(q.mon, 'fall', .9); q.mon.userData.hitK = 1; C.sfx.bump && C.sfx.bump(); pop(st, sc, to.clone().setY(2.6), '+1', X().COLS[b.by]); } }
+      for (let k = balls.length - 1; k >= 0; k--) { const b = balls[k]; b.t += dt; const u = Math.min(1, b.t / b.dur); path(b.from, b.to, u, b.ball.position); const q = b.tgt >= 0 ? P[b.tgt] : null;
+        if (q && u >= .82 && !b.chk) { b.chk = true; if (q.duck > 0) { b.block = true; } }
+        if (q && b.block && u >= .82) { const wp = q.wall.position.clone().setY(1); st.burst(wp, ['#ffffff', '#dfeaff'], 18, { spd: 3, size: .35 }); q.wall.scale.set(1.06, .94, 1.06); setTimeout(() => q.wall.scale.set(1, 1, 1), 120); C.tone(200, 0, .1, 'triangle', .06); sc.remove(b.ball); balls.splice(k, 1); continue; }
+        if (u >= 1 && !q) { sc.remove(b.ball); balls.splice(k, 1); st.burst(b.to.clone().setY(.2), ['#ffffff', '#e4ecff'], 16, { spd: 2.2, size: .3 }); C.tone(160, 0, .08, 'triangle', .04); pop(st, sc, b.to.clone().setY(1.4), 'Fallaste', '#cfd8ee'); continue; }
+        if (u >= 1) { const to = b.to; sc.remove(b.ball); balls.splice(k, 1); st.burst(to, ['#ffffff', '#cfe0ff'], 26, { spd: 4, size: .4 }); P[b.by].sc++; q.got++; q.stun = .9; act(q.mon, 'fall', .9); q.mon.userData.hitK = 1; C.sfx.bump && C.sfx.bump(); pop(st, sc, to.clone().setY(2.6), '+1', X().COLS[b.by]); } }
       tg.place(); return tt >= D; });
-    off(); ck.rm(); tg.rm(); balls.forEach(b => sc.remove(b.ball)); arrows.forEach(a => sc.remove(a)); await sleep(400);
+    off(); ck.rm(); tg.rm(); balls.forEach(b => sc.remove(b.ball)); P.forEach(p => { sc.remove(p.ret); p.dots.forEach(d => sc.remove(d)); sc.remove(p.arrow); }); await sleep(400);
     S0.lastScores = P.map(p => p.sc + '/' + p.got); const order = [...Array(n).keys()].sort((a, b) => (P[b].sc - P[a].sc) || (P[a].got - P[b].got)); const w = P[order[0]]; act(w.mon, 'cheer', 2); st.confetti(w.mon.position.clone().setY(2.5), 70); C.sfx.fan(); st.look(w.mon.position.clone(), 6, 4); await sleep(1600); return order; } };
 })();

@@ -22,9 +22,17 @@
   const padsOf = (i) => { const src = G._fzImg && G._fzImg(S().pl[i].c), col = G._fzCOLS && G._fzCOLS[i]; const out = [];
     $$('#fzov .fz-pads > *').forEach(el => { if (!visible(el)) return; const im = $$('img', el); if (im.some(x => x.getAttribute('src') === src) || (!im.length && [el, el.firstElementChild].some(x => x && (x.style.getPropertyValue('--c') || '').trim() === col))) out.push(el); });
     return out; };
-  const ARW = { L: /[◀⬅←]/, R: /[▶➡→]/, U: /[▲⬆↑]/, D: /[▼⬇↓]/ };
+  const ARW = { L: /[◀⬅←◁]/, R: /[▶➡→▷]/, U: /[▲⬆↑🔼]/, D: /[▼⬇↓🔽]/ };
+  // dentro de los minijuegos las flechas ◀▶▲▼ se cambian por dibujos (fiesta-glifos.js): también se reconocen por su dibujo
+  const GLD = { L: 'left', R: 'right', U: 'up', D: 'down' };
+  const dirOf = (b) => { if (b.matches('.fz-jmp, .fz-jump, .fz-spush, .fz-sdodge')) return null; /* saltar ⤴ va con A, no con la cruceta */ const t = b.textContent.trim(); if (t === '−' || t === '-') return 'L'; if (t === '+') return 'R'; /* Cuenta Hanabi: − + */ if (t.length <= 3) { const d = Object.keys(ARW).find(k => ARW[k].test(t)); if (d) return d; }
+    if (t.length > 2 || !G.FZ_GLYPH) return null; const ims = $$('img', b); if (ims.length !== 1) return null; const src = ims[0].getAttribute('src'); return Object.keys(GLD).find(k => G.FZ_GLYPH(GLD[k]) === src) || null; };
   const targetsOf = (i) => { const els = padsOf(i).map(el => el.classList.contains('fz-ew') && el.firstElementChild ? el.firstElementChild : el); let stick = null; const btns = [], arw = {};
-    els.forEach(el => { const sk = el.matches('.stick') ? el : el.querySelector('.stick'); if (sk && !stick) stick = sk; const bs = $$('button', el).filter(b => !b.disabled && visible(b)); bs.forEach(b => { const t = b.textContent.trim(), d = t.length <= 3 && Object.keys(ARW).find(k => ARW[k].test(t)); if (d && !arw[d]) arw[d] = b; else { btns.push(b); if (b.dataset.d && !arw[b.dataset.d]) arw[b.dataset.d] = b; } }); /* data-d: botón de cara que también va con la cruceta (Farolitos Gemelos) */ if (!bs.length && !sk) btns.push(el); });
+    els.forEach(el => { const sk = el.matches('.stick') ? el : el.querySelector('.stick'); if (sk && !stick) stick = sk; const bs = $$('button', el).filter(b => !b.disabled && visible(b)); bs.forEach(b => { const d = dirOf(b); if (d && !arw[d]) arw[d] = b; else { btns.push(b); if (b.dataset.d && !arw[b.dataset.d]) arw[b.dataset.d] = b; } }); /* data-d: botón de cara que también va con la cruceta (Farolitos Gemelos) */ if (!bs.length && !sk) btns.push(el); });
+    // quien juega arriba (fiesta-edges gira su control y cambia data-s de ◀▶): con el control físico, derecha siempre es derecha en la pantalla
+    if (arw.L && arw.R && arw.L.dataset.s === '1' && arw.R.dataset.s === '0' && arw.L.closest('.fz-e-t')) [arw.L, arw.R] = [arw.R, arw.L];
+    // premios de un jugador (fiesta-minis-premio.js): sus flechas ◀▶▲▼ van en .fzp-box, sin dueño; la cruceta las toca directo
+    if (!els.length) $$('#fzov .fzp-box').forEach(bx => { if (!visible(bx)) return; const bs = $$('button', bx).filter(b => !b.disabled && visible(b)); if (!bs.some(dirOf)) return; bs.forEach(b => { const d = dirOf(b); if (d && !arw[d]) arw[d] = b; else btns.push(b); }); });
     // «¿Listo?» antes de cada minijuego
     if (!els.length) { const src = G._fzImg(S().pl[i].c); $$('.fz-mi .fz-ctl > div').forEach(d => { if ($$('img', d).some(x => x.getAttribute('src') === src)) { const b = d.querySelector('[data-rd]'); if (b) btns.push(b); } }); }
     return { stick, btns, arw }; };
@@ -38,10 +46,14 @@
   const MAIN = ['.fz-roll.fz-hit', '.fz-hb', '#go', '#ok', '#yes', '#si', '.fz-peekbk', '.btn:not(.ghost)'];
   const primary = () => { const all = reachable(); for (const q of MAIN) { const el = all.find(b => b.matches(q)); if (el) return el; } return null; };
   const setFocus = (el) => { if (focus) focus.classList.remove('gp-focus'); focus = el; if (el) { el.classList.add('gp-focus'); try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { } } };
-  const move = (dx, dy) => { const all = reachable(); if (!all.length) return setFocus(null); if (!focus || !all.includes(focus)) return setFocus(primary() || all[0]);
+  const move = (dx, dy, pool) => { const all = pool || reachable(); if (!all.length) return setFocus(null); if (!focus || !all.includes(focus)) return setFocus(primary() || all[0]);
     const [fx, fy] = mid(focus); let best = null, bd = 1e9;
     all.forEach(el => { if (el === focus) return; const [x, y] = mid(el), vx = x - fx, vy = y - fy, along = vx * dx + vy * dy; if (along <= 4) return; const side = Math.abs(vx * dy - vy * dx), d = along + side * 2.2; if (d < bd) { bd = d; best = el; } });
     if (best) setFocus(best); };
+  // antes de cada minijuego: el control 1 elige entre su «¿Listo?», «Practicar» y «¡A jugar!»; los demás solo ponen Listo
+  const introPool = (i) => { if (!document.querySelector('.fz-mi #pr')) return null; const src = G._fzImg(S().pl[i].c), out = [];
+    $$('.fz-mi .fz-ctl > div').forEach(d => { if ($$('img', d).some(x => x.getAttribute('src') === src)) { const b = d.querySelector('[data-rd]'); if (b && visible(b)) out.push(b); } });
+    ['#pr', '#go'].forEach(q => { const b = document.querySelector('.fz-mi ' + q); if (b && visible(b)) out.push(b); }); return out; };
   const press = () => { if (!focus || !reachable().includes(focus)) return move(0, 0); const el = focus, [x, y] = mid(el); ptr(el, 'pointerdown', x, y, 90); ptr(el, 'pointerup', x, y, 90); if (typeof el.click === 'function') el.click(); else el.dispatchEvent(new MouseEvent('click', { bubbles: true })); };
   // en el tablero solo el control de quien tiene el turno mueve el cuadro (si ese jugador tiene control)
   const navAllowed = (k, n) => { const s = S(); if (!s || s.who == null) return true; const l = locals(s), w = l.indexOf(s.who); return w < 0 || w >= n || w === k; };
@@ -52,6 +64,13 @@
     let ax = A[0] || 0, ay = A[1] || 0; if (pressed(B[14])) ax = -1; if (pressed(B[15])) ax = 1; if (pressed(B[12])) ay = -1; if (pressed(B[13])) ay = 1;
     const m = Math.hypot(ax, ay); if (m < .18) { ax = 0; ay = 0; } else if (m > 1) { ax /= m; ay /= m; }
     const s = S(), i = s ? playerOf(k) : null, T = i != null ? targetsOf(i) : { stick: null, btns: [], arw: {} };
+    const pool = k === 0 && i != null && !T.stick && !Object.keys(T.arw).length ? introPool(i) : null;
+    if (pool && pool.length) { const e0 = edge(0), e1 = edge(1), e2 = edge(2), e9 = edge(9); [3, 4, 5, 6, 7].forEach(edge);
+      if (!pool.includes(focus)) setFocus(pool[0]);
+      const dir = Math.abs(ax) > .55 || Math.abs(ay) > .55 ? (Math.abs(ax) > Math.abs(ay) ? [Math.sign(ax), 0] : [0, Math.sign(ay)]) : null;
+      if (dir) { const key = dir.join(); if (c.nav !== key || now - (c.navT || 0) > 260) { if (c.nav !== key) c.navT = now + 140; else c.navT = now; c.nav = key; move(dir[0], dir[1], pool); } } else c.nav = null;
+      if ((e0 === 1 || e1 === 1 || e2 === 1 || e9 === 1) && focus && !focus.disabled) press();
+      return; }
     const mine = T.stick || T.btns.length || Object.keys(T.arw).length;
     // palanca del jugador
     const sk = T.stick, id = 70 + k;
@@ -62,7 +81,7 @@
     const hold = (key, on, b, pid) => { if (on && !c.act[key] && b) { const [x, y] = mid(b); c.act[key] = b; ptr(b, 'pointerdown', x, y, pid); b.classList.add('gp-hit'); }
       else if (!on && c.act[key]) { const el = c.act[key]; delete c.act[key]; el.classList.remove('gp-hit'); if (document.body.contains(el)) { const [x, y] = mid(el); ptr(el, 'pointerup', x, y, pid); if (typeof el.onclick === 'function' && !el.disabled) el.click(); } } };
     // flechas en pantalla (◀ ▶ ▲ ▼): con la palanca o la cruceta
-    const dz = .5; [['L', ax < -dz], ['R', ax > dz], ['U', ay < -dz], ['D', ay > dz]].forEach(([d, on], q) => hold('a' + d, on && !!T.arw[d], T.arw[d], 120 + k * 4 + q));
+    const dz = .5, sh = !T.btns.length; [['L', ax < -dz || (sh && pressed(B[4]))], ['R', ax > dz || (sh && pressed(B[5]))], ['U', ay < -dz], ['D', ay > dz]].forEach(([d, on], q) => hold('a' + d, on && !!T.arw[d], T.arw[d], 120 + k * 4 + q));
     if (mine) { map.forEach(([j, t]) => { const e = edge(j), b = T.btns[t] || (T.btns.length === 1 ? T.btns[0] : null); /* solo si hay un botón, cualquier botón lo toca (lo que se ve en los sellos A/B/X/Y es lo que vale) */ if (e) hold('b' + j, e === 1, b, 80 + k * 8 + j % 8); });
       // Options / + = tocar el botón principal de la pantalla (p. ej. «¡A jugar!» cuando todos están listos)
       if (edge(9) === 1 && navAllowed(k, n)) { if (!focus || !reachable().includes(focus)) move(0, 0); press(); }
@@ -72,7 +91,7 @@
     const e0 = edge(0), e1 = edge(1), e2 = edge(2), e3 = edge(3), e9 = edge(9); [4, 5, 6, 7].forEach(edge);
     const a = e0 === 1 || e1 === 1 || e2 === 1 ? 1 : 0, plus = e9;
     if (!navAllowed(k, n)) return;
-    if (e3 === 1) { const pk = reachable().find(b => b.matches('.fz-peek, .fz-peekbk')); if (pk) { setFocus(pk); press(); } return; }
+    if (e3 === 1) { const pk = reachable().find(b => b.matches('.fz-peek, .fz-peekbk, .btn:has(.fz-mapb)')); if (pk) { setFocus(pk); press(); } return; }
     const dir = Math.abs(ax) > .55 || Math.abs(ay) > .55 ? (Math.abs(ax) > Math.abs(ay) ? [Math.sign(ax), 0] : [0, Math.sign(ay)]) : null;
     if (dir) { const key = dir.join(); if (c.nav !== key || now - (c.navT || 0) > 260) { if (c.nav !== key) c.navT = now + 140; else c.navT = now; c.nav = key; move(dir[0], dir[1]); lastNav = now; } } else c.nav = null;
     if (a === 1 || plus === 1) { if (!focus || !reachable().includes(focus)) { const pm = primary(); if (pm) setFocus(pm); else { move(0, 0); if (plus !== 1) return; } } press(); } };
