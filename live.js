@@ -93,7 +93,8 @@
     return k;
   };
   // crea una sala; onCode(código) en cuanto esté lista; resuelve con el enlace cuando alguien se une
-  L.host = (onCode) => retry(() => host1(onCode));
+  const needNet = () => navigator.onLine ? null : Promise.reject({ code: 'offline' });
+  L.host = (onCode) => needNet() || retry(() => host1(onCode));
   const host1 = async (onCode) => {
     await loadPeer(); const cfg = Object.assign({ config: { iceServers: await iceServers() }, debug: 0 }, window.KOTO_PEER || {});
     for (let tries = 0; tries < 4; tries++) {
@@ -110,7 +111,7 @@
     throw { code: 'unavailable-id' };
   };
   // se une a la sala con ese código
-  L.join = (code) => retry(() => join1(code));
+  L.join = (code) => needNet() || retry(() => join1(code));
   const join1 = async (code) => {
     await loadPeer(); const cfg = Object.assign({ config: { iceServers: await iceServers() }, debug: 0 }, window.KOTO_PEER || {});
     code = String(code || '').toUpperCase().replace(/[^A-Z]/g, '');
@@ -122,7 +123,7 @@
       peer.on('error', (e) => fail(e && e.type === 'peer-unavailable' ? 'nosala' : (e && e.type) || 'red'));
     });
   };
-  L.errText = (e) => ({ nosala: 'No aparece una sala con ese código. Revisa las letras. Si quien la creó salió de la app, que vuelva a abrirla o cree otra.', timeout: 'No se pudo llegar al servidor de salas. Revisa el internet de este aparato e intenta otra vez.', conn: L.relayReady() ? 'Los aparatos no lograron conectarse entre sí. Toquen Entrar otra vez; si sigue, revisen que todos tengan internet.' : 'La sala sí está, pero este wifi no deja que los aparatos se hablen directo y el relevo gratis no respondió. Pongan su relevo propio en Panel de padres › Peleas en vivo (relevo); con la sincronización llega a los demás aparatos.', nolib: 'No se pudo cargar la conexión en vivo. Revisa el internet.', network: 'Sin internet o red bloqueada.', 'server-error': 'El servidor de salas no responde. Intenta en un momento.' })[e && e.code] || 'No se pudo conectar. Intenta otra vez.';
+  L.errText = (e) => ({ offline: 'Este aparato no tiene internet. Las salas en vivo necesitan conexión; sin internet pueden jugar todos en este mismo aparato.', nosala: 'No aparece una sala con ese código. Revisa las letras. Si quien la creó salió de la app, que vuelva a abrirla o cree otra.', timeout: 'No se pudo llegar al servidor de salas. Revisa el internet de este aparato e intenta otra vez.', conn: L.relayReady() ? 'Los aparatos no lograron conectarse entre sí. Toquen Entrar otra vez; si sigue, revisen que todos tengan internet.' : 'La sala sí está, pero este wifi no deja que los aparatos se hablen directo y el relevo gratis no respondió. Pongan su relevo propio en Panel de padres › Peleas en vivo (relevo); con la sincronización llega a los demás aparatos.', nolib: 'No se pudo cargar la conexión en vivo. Revisa el internet.', network: 'Sin internet o red bloqueada.', 'server-error': 'El servidor de salas no responde. Intenta en un momento.' })[e && e.code] || 'No se pudo conectar. Intenta otra vez.';
   // números al azar iguales en los dos aparatos (misma semilla)
   L.rng = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
