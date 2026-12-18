@@ -38,10 +38,14 @@
   const MAIN = ['.fz-roll.fz-hit', '.fz-hb', '#go', '#ok', '#yes', '#si', '.fz-peekbk', '.btn:not(.ghost)'];
   const primary = () => { const all = reachable(); for (const q of MAIN) { const el = all.find(b => b.matches(q)); if (el) return el; } return null; };
   const setFocus = (el) => { if (focus) focus.classList.remove('gp-focus'); focus = el; if (el) { el.classList.add('gp-focus'); try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { } } };
-  const move = (dx, dy) => { const all = reachable(); if (!all.length) return setFocus(null); if (!focus || !all.includes(focus)) return setFocus(primary() || all[0]);
+  const move = (dx, dy, pool) => { const all = pool || reachable(); if (!all.length) return setFocus(null); if (!focus || !all.includes(focus)) return setFocus(primary() || all[0]);
     const [fx, fy] = mid(focus); let best = null, bd = 1e9;
     all.forEach(el => { if (el === focus) return; const [x, y] = mid(el), vx = x - fx, vy = y - fy, along = vx * dx + vy * dy; if (along <= 4) return; const side = Math.abs(vx * dy - vy * dx), d = along + side * 2.2; if (d < bd) { bd = d; best = el; } });
     if (best) setFocus(best); };
+  // antes de cada minijuego: el control 1 elige entre su «¿Listo?», «Practicar» y «¡A jugar!»; los demás solo ponen Listo
+  const introPool = (i) => { if (!document.querySelector('.fz-mi #pr')) return null; const src = G._fzImg(S().pl[i].c), out = [];
+    $$('.fz-mi .fz-ctl > div').forEach(d => { if ($$('img', d).some(x => x.getAttribute('src') === src)) { const b = d.querySelector('[data-rd]'); if (b && visible(b)) out.push(b); } });
+    ['#pr', '#go'].forEach(q => { const b = document.querySelector('.fz-mi ' + q); if (b && visible(b)) out.push(b); }); return out; };
   const press = () => { if (!focus || !reachable().includes(focus)) return move(0, 0); const el = focus, [x, y] = mid(el); ptr(el, 'pointerdown', x, y, 90); ptr(el, 'pointerup', x, y, 90); if (typeof el.click === 'function') el.click(); else el.dispatchEvent(new MouseEvent('click', { bubbles: true })); };
   // en el tablero solo el control de quien tiene el turno mueve el cuadro (si ese jugador tiene control)
   const navAllowed = (k, n) => { const s = S(); if (!s || s.who == null) return true; const l = locals(s), w = l.indexOf(s.who); return w < 0 || w >= n || w === k; };
@@ -52,6 +56,13 @@
     let ax = A[0] || 0, ay = A[1] || 0; if (pressed(B[14])) ax = -1; if (pressed(B[15])) ax = 1; if (pressed(B[12])) ay = -1; if (pressed(B[13])) ay = 1;
     const m = Math.hypot(ax, ay); if (m < .18) { ax = 0; ay = 0; } else if (m > 1) { ax /= m; ay /= m; }
     const s = S(), i = s ? playerOf(k) : null, T = i != null ? targetsOf(i) : { stick: null, btns: [], arw: {} };
+    const pool = k === 0 && i != null && !T.stick && !Object.keys(T.arw).length ? introPool(i) : null;
+    if (pool && pool.length) { const e0 = edge(0), e1 = edge(1), e2 = edge(2), e9 = edge(9); [3, 4, 5, 6, 7].forEach(edge);
+      if (!pool.includes(focus)) setFocus(pool[0]);
+      const dir = Math.abs(ax) > .55 || Math.abs(ay) > .55 ? (Math.abs(ax) > Math.abs(ay) ? [Math.sign(ax), 0] : [0, Math.sign(ay)]) : null;
+      if (dir) { const key = dir.join(); if (c.nav !== key || now - (c.navT || 0) > 260) { if (c.nav !== key) c.navT = now + 140; else c.navT = now; c.nav = key; move(dir[0], dir[1], pool); } } else c.nav = null;
+      if ((e0 === 1 || e1 === 1 || e2 === 1 || e9 === 1) && focus && !focus.disabled) press();
+      return; }
     const mine = T.stick || T.btns.length || Object.keys(T.arw).length;
     // palanca del jugador
     const sk = T.stick, id = 70 + k;
