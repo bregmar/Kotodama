@@ -418,7 +418,7 @@ const cloudOn = async (i) => { const TH = T(), p = S.pl[i], o = p.obj; if (!o ||
   await S.st.tween(380, (k) => { o.position.y = y0 + LIFT * k + Math.sin(k * Math.PI) * .7; });
   const t0 = performance.now(), fol = () => { if (!o.userData.ride) return; const t = (performance.now() - t0) / 1000; cl.position.set(o.position.x, o.position.y + .02 * ch, o.position.z); cl.rotation.y = o.rotation.y; cl.children.forEach((m, k) => { if (m.userData.y0 != null) m.position.y = m.userData.y0 + Math.sin(t * 4 + k) * .02 * ch; }); };
   o.userData.ride = cl; o.userData.rideF = fol; S.st.upd.push(fol); sfx.land && sfx.land(); };
-const cloudOff = async (i) => { const TH = T(), p = S.pl[i], o = p.obj, cl = o && o.userData.ride; if (!cl) return; const fol = o.userData.rideF; S.st.upd.splice(S.st.upd.indexOf(fol), 1); o.userData.ride = null;
+const cloudOff = async (i) => { const TH = T(), p = S.pl[i], o = p.obj, cl = o && o.userData.ride; if (!cl) return; const fol = o.userData.rideF; ((_i) => _i >= 0 && S.st.upd.splice(_i, 1))(S.st.upd.indexOf(fol)); o.userData.ride = null;
   tone(900, 0, .1, 'sine', .06, 500); tone(500, .08, .18, 'triangle', .05, 300); S.st.burst(cl.position.clone(), ['#ffffff', '#fff1d0', '#ffd45a'], 26, { spd: 3.5, size: .6, life: 600 });
   const y1 = o.position.y, y0 = y1 - LIFT; S.st.tween(420, (k) => { cl.scale.setScalar(1 + k * .8); cl.userData.mats.forEach(m => { m.opacity = 1 - k; }); cl.position.y -= .004; }).then(() => S.st.s.remove(cl));
   await sleep(120); await S.st.tween(300, (k) => { o.position.y = y1 - LIFT * k * k; });
@@ -513,7 +513,7 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
     if (hl) { hl.position.set(px, py, pz - .2); hl.scale.setScalar(3.2 + Math.sin(t * 7 + d) * .35 + (die.userData.n ? 1.2 : 0)); }
     if (die.userData.n) { die.position.set(px, py + Math.sin(t * 2 + d) * .08, pz); die.quaternion.slerp(dieFace(die, die.userData.n), Math.min(1, dt * 9)); return; } if (die.userData.sq) { die.position.set(px, py, pz); return; } if (!spin) return; die.rotation.x += dt * (9 + d); die.rotation.y += dt * (11 - d); die.position.set(px, py + Math.sin(t * 6 + d) * .12, pz); }); }; S.st.upd.push(f);
   for (let d = 0; d < nd; d++) {
-    let face = 1, fs = null, ft = null; if (slow) { fs = emojiSprite('1', 1.2, COLS[i]); S.st.s.add(fs); ft = setInterval(() => { face = face % 6 + 1; fs.material.map = emojiSprite(String(face), 1.2, COLS[i]).material.map; sfx.beep && C0.tone(500 + face * 60, 0, .05, 'sine', .05); }, 700); S.st.upd.push(fsF = () => { if (fs.parent) fs.position.copy(dice[0].position).add(new TH.Vector3(0, 1.1, 0)); }); }
+    let face = 1, fs = null, ft = null; if (slow) { fs = emojiSprite('1', 1.2, COLS[i]); S.st.s.add(fs); ft = setInterval(() => { face = face % 6 + 1; { const ns = emojiSprite(String(face), 1.2, COLS[i]), old = fs.material.map; fs.material.map = ns.material.map; ns.material.dispose(); old && old.dispose(); } sfx.beep && C0.tone(500 + face * 60, 0, .05, 'sine', .05); }, 700); S.st.upd.push(fsF = () => { if (fs.parent) fs.position.copy(dice[0].position).add(new TH.Vector3(0, 1.1, 0)); }); }
     const stopDrum = slow ? () => {} : J.drum();
     if (human(i)) await J.waitHit(slow ? 'Salta en tu número' : nd > 1 ? `¡Golpea! ${d + 1}/${nd}` : '¡Golpea!', d === 0 ? () => mapPeek(i) : null);
     else await sleep(slow ? 700 + ri(2800) : 900 + ri(500));
@@ -526,7 +526,7 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
     // Mario: el dado NO salta: se queda en su lugar, se aplasta con el golpe y regresa a su forma como gelatina
     const front = frontFace(die); // Mario: al pegarle se detiene y vale el número que quedó al frente
     die.userData.sq = 1; spin = false; await S.st.tween(80, (k) => die.scale.set(1 + .42 * k, 1 - .48 * k, 1 + .42 * k)); S.st.tween(560, (k) => { const e = Math.cos(k * Math.PI * 3.5) * Math.pow(1 - k, 1.6); die.scale.set(1 + .42 * e, 1 - .48 * e, 1 + .42 * e); }, (k) => k).then(() => { die.scale.setScalar(1); die.userData.sq = 0; }); await sleep(110); spin = true;
-    const n = slow ? face : front; if (slow) { S.st.s.remove(fs); S.st.upd.splice(S.st.upd.indexOf(fsF), 1); } vals.push(n); S.st.burst(die.position.clone(), ['#ffd45a', '#fff', COLS[i]], 26, { spd: 6, size: .5, life: 600 }); die.userData.n = n; J.reveal(n); // el dado se queda mostrando el número que salió
+    const n = slow ? face : front; if (slow) { S.st.s.remove(fs); try { fs.material.map && fs.material.map.dispose(); fs.material.dispose(); } catch (_) { } const fi = S.st.upd.indexOf(fsF); if (fi >= 0) S.st.upd.splice(fi, 1); } vals.push(n); S.st.burst(die.position.clone(), ['#ffd45a', '#fff', COLS[i]], 26, { spd: 6, size: .5, life: 600 }); die.userData.n = n; J.reveal(n); // el dado se queda mostrando el número que salió
     await S.st.tween(260, (k) => { o.position.y = y0 + 2.1 * (1 - k * k); o.scale.set(1, 1, 1); }); o.position.set(x0, y0, o.position.z); sfx.land(); J.dust(o.position.clone(), 9); o.userData.hitK = .6;
     o.userData.gaze = 1;
   }
@@ -777,7 +777,7 @@ const choose = async (i, at, rem = 1) => {
     if (k < opts.length) break; // 🗺️ ver todo el tablero con los caminos marcados y volver a elegir
     { const ps = [S.pts[at], S.pts[S.shrineAt]].concat(...opts.map(o => o.path.map(c => S.pts[c]))).filter(Boolean), c0 = ps.reduce((a, v) => a.add(v), new TH.Vector3()).divideScalar(ps.length), ex = Math.max(...ps.map(v => Math.hypot(v.x - c0.x, v.z - c0.z))); S.st.look(c0.setY(0), ex * 1.15 + 5, ex * 2.1 + 12); }
     const bk = document.createElement('button'); bk.className = 'fz-roll fz-peekbk'; bk.innerHTML = `↩️ Elegir camino<small>${opts.map((o, k) => `${LL[k]}: ${o.pass ? '⛩️' : '📍 faltan ' + o.left}`).join(' · ')}</small>`; $('#fzov').appendChild(bk); await new Promise(r => bk.onclick = r); bk.remove(); S.st.look(G.FZ_JUICE ? new TH.Vector3(n.x, n.y || 0, n.z) : mid, ...(G.FZ_JUICE ? [7.5, 9] : [6, 15])); }
-  S.st.upd.splice(S.st.upd.indexOf(pulse), 1); marks.forEach(m => S.st.s.remove(m)); focus(i);
+  ((_i) => _i >= 0 && S.st.upd.splice(_i, 1))(S.st.upd.indexOf(pulse)); marks.forEach(m => S.st.s.remove(m)); focus(i);
   const o = opts[k]; if (k > 0) p.sx.short++; if (o.m.cost) { addF(i, -o.m.cost); await banner(`🦊 Pagas el peaje de ${o.m.cost} fichas`, 900); } return o.b;
 };
 // ---------- casillas que brillan al pasar y sellos de goshuin del jugador (artículo «Sello de goshuin») ----------
@@ -852,7 +852,7 @@ const sealSpot = async (i) => { const p = S.pl[i], at = p.pos, prev = (S.prv[at]
   const mid = opts.reduce((a, o) => a.add(S.pts[o[0]]), new TH.Vector3()).divideScalar(opts.length); S.st.look(mid, 8, 9);
   const KN = { blue: 'azul', red: 'roja', evt: 'de evento', shop: 'tienda', item: 'de artículo', jct: 'cruce', rev: 'remolino', fox: 'zorro', start: 'salida', vs: 'VS', prz: 'premio', flip: 'reversa', bev: 'especial' };
   const r = await ask(`<div style="font-size:44px;color:#c8201a">㊞</div><h3>¿Dónde pones tu sello?</h3><p class="small">Quien caiga ahí te paga 10 🎉 el resto del juego.</p>`, opts.map(([k, e, l]) => `${e} ${l}<small>casilla ${KN[S.nodes[k].k] || ''}</small>`));
-  S.st.upd.splice(S.st.upd.indexOf(pulse), 1); marks.forEach(m => S.st.s.remove(m)); return opts[r][0]; };
+  ((_i) => _i >= 0 && S.st.upd.splice(_i, 1))(S.st.upd.indexOf(pulse)); marks.forEach(m => S.st.s.remove(m)); return opts[r][0]; };
 // alguien cae en una casilla sellada: paga 10 al dueño (monedas que vuelan)
 const sealToll = async (i) => { const p = S.pl[i], mk = S.marks && S.marks[p.pos]; if (!mk || mk.i === i) return; const o = S.pl[mk.i], TH = T();
   S.st.look(p.obj.position.clone(), 7, 6.5); await sleep(400); sfx.event();
@@ -882,7 +882,7 @@ const useItem = async (i) => {
   const p = S.pl[i], IT = G.FZ_ITEMS; if (!p.items.length) return 1;
   let k;
   if (human(i)) { const r = await ask(`<h3>🎒 ¿Usas un artículo?</h3>`, ['No, solo el dado'].concat(p.items.map(k2 => `${G.FZ_ICO(k2, 'sm')} ${IT[k2].n}<small>${IT[k2].d}</small>`))); if (!r) return 1; k = p.items.splice(r - 1, 1)[0]; }
-  else { const d = distTo(p.pos, S.shrineAt); if (cpuLv(i) === 0 && !(p.items.includes('sello') && p.f >= sello()) && Math.random() < .55) return 1; k = p.items.includes('sello') && p.f >= sello() ? 'sello' : p.items.includes('hanko') && Math.random() < .75 ? 'hanko' : p.items.includes('lento') && d <= 6 ? 'lento' : p.items.includes('dado3') ? 'dado3' : p.items.includes('dado2') && d > 4 ? 'dado2' : p.items.includes('cambio') && Math.random() < .5 ? 'cambio' : null; if (!k) return 1; p.items.splice(p.items.indexOf(k), 1); await banner(`${esc(p.name)} usa <b>${IT[k].e} ${IT[k].n}</b>`, 1100); }
+  else { const d = distTo(p.pos, S.shrineAt); if (cpuLv(i) === 0 && !(p.items.includes('sello') && p.f >= sello()) && Math.random() < .55) return 1; k = p.items.includes('sello') && p.f >= sello() ? 'sello' : p.items.includes('hanko') && Math.random() < .75 ? 'hanko' : p.items.includes('lento') && d <= 6 ? 'lento' : p.items.includes('dado3') ? 'dado3' : p.items.includes('dado2') && d > 4 ? 'dado2' : p.items.includes('cambio') && Math.random() < .5 ? 'cambio' : null; if (!k) return 1; ((_i) => _i >= 0 && p.items.splice(_i, 1))(p.items.indexOf(k)); await banner(`${esc(p.name)} usa <b>${IT[k].e} ${IT[k].n}</b>`, 1100); }
   hud(); p.sx.items++;
   if (k === 'dado2') return 2; if (k === 'dado3') return 3; if (k === 'lento') return -1;
   if (k === 'azar') { await teleport(i, ri(S.nodes.length)); return 1; }
@@ -1039,7 +1039,7 @@ const host = async (lines, at) => {
     (async () => { for (const [nd, tx] of tn) { for (let k = 0; k < tx.length && typing; k++) { nd.textContent = tx.slice(0, k + 1); const ch = tx[k]; if (V && /[\p{L}]/u.test(ch) && ci++ % 3 === 0 && ci < 60) V.syl(tx.slice(k, k + 12)); await sleep(/[.,!?…]/.test(ch) ? 110 : 24); } nd.textContent = tx; } typing = false; })();
     const res = await new Promise(r => { const go = () => { if (Date.now() - t0 < 250) return; if (typing) { typing = false; tn.forEach(([nd, tx]) => { nd.textContent = tx; }); return; } r(0); }, t0 = Date.now(); box.querySelector('.fz-hb button').onclick = (e) => { e.stopPropagation(); go(); }; box.querySelector('.fz-hb').onclick = go; const sk = box.querySelector('.fz-hskip'); if (sk) sk.onclick = (e) => { e.stopPropagation(); typing = false; r(1); }; });
     typing = false; if (res === 1) { tone(700, 0, .1, 'sine', .06, 400); break; } talk = 0; }
-  box.remove(); await st.tween(260, (k) => tk.scale.setScalar(1 - k * .99)); st.burst(pos.clone().setY(1.2), ['#ffffff', '#c8f09a'], 24, { spd: 3, size: .5 }); st.s.remove(tk); st.upd.splice(st.upd.indexOf(anim), 1);
+  box.remove(); await st.tween(260, (k) => tk.scale.setScalar(1 - k * .99)); st.burst(pos.clone().setY(1.2), ['#ffffff', '#c8f09a'], 24, { spd: 3, size: .5 }); st.s.remove(tk); ((_i) => _i >= 0 && st.upd.splice(_i, 1))(st.upd.indexOf(anim));
 };
 const boardTour = (B) => { const TH = T(), N = S.nodes, P = (k) => S.pts[k] ? S.pts[k].clone() : null, find = (kind) => { const k = N.findIndex(n => n.k === kind); return k >= 0 ? k : null; };
   const ctr = S.pts.reduce((a, v) => a.add(v), new TH.Vector3()).divideScalar(S.pts.length), L = [];
@@ -1080,8 +1080,8 @@ const play = async () => {
     if (!S) return; S.who = null; fzSave('m'); await miniRound();
   }
   if (S && K.partidas && !S.test) K.partidas.end('fz', S); // ya se reparten premios: no se puede volver a esta partida
-  if (S) await awards();
-  if (S) await final();
+  try { if (S) await awards(); } catch (e) { console.error('awards', e); }
+  try { if (S) await final(); } catch (e) { console.error('final', e); toMenu(); }
 };
 
 // ---------- minijuegos ----------
@@ -1182,7 +1182,7 @@ MINI.bola = { n: 'Bola Loca', e: '🔵', d: 'Todos van montados en una pelota so
         const alive = P.map((p, i) => i).filter(i => P[i].alive);
         if (alive.length <= 1 || t > 50) { end = true; const rest = alive.sort((a, b) => Math.hypot(P[a].g.position.x, P[a].g.position.z) - Math.hypot(P[b].g.position.x, P[b].g.position.z)); setTimeout(() => resolve(rest.concat(done.slice().reverse())), 1600); if (alive.length) { st.confetti(P[alive[0]].g.position.clone().setY(2), 70); sfx.fan(); } } };
       st.upd.push(f); S0.miniF = f; }).then(r => { S0.order = r; });
-    off(); st.upd.splice(st.upd.indexOf(S0.miniF), 1); return S0.order;
+    off(); ((_i) => _i >= 0 && st.upd.splice(_i, 1))(st.upd.indexOf(S0.miniF)); return S0.order;
   } };
 
 // 2) Carrera de carritos: cada quien en su carril, toca rápido para acelerar y salta en las rampas
@@ -1224,7 +1224,7 @@ MINI.carritos = { n: 'Carrera de Carritos', e: '🏎️', d: 'Cada quien en su c
       const lead = Math.max(...P.map(p => p.z)); st.look(new TH.Vector3(0, 0, -Math.min(L, lead) - 3), 9, 5.5);
       if (order.length === n || t > 45) { end = true; P.map((p, i) => i).filter(i => !order.includes(i)).sort((a, b) => P[b].z - P[a].z).forEach(i => order.push(i)); setTimeout(() => resolve(order), 1500); } };
       st.upd.push(f); S0.miniF = f; });
-    off(); st.upd.splice(st.upd.indexOf(S0.miniF), 1); return order;
+    off(); ((_i) => _i >= 0 && st.upd.splice(_i, 1))(st.upd.indexOf(S0.miniF)); return order;
   } };
 
 // ---------- 🧪 probar minijuegos (pedido de Mario 2026-12-17): elegir uno de la lista y jugarlo directo, sin tablero ----------
@@ -1284,8 +1284,10 @@ const final = async () => {
     ${lines.unl && S.bi + 1 < G.FZ_BOARDS.length ? `<div class="fz-unl">${G.FZ_BOARDS[S.bi + 1].diff === 6 ? `🦁✨ ¡NIVEL SECRETO desbloqueado para ${esc(lines.unl.join(', '))}: <b>${esc(G.FZ_BOARDS[S.bi + 1].n)}</b>, el gran león en la cima!` : `🔓 ¡Nuevo tablero para ${esc(lines.unl.join(', '))}: <b>${esc(G.FZ_BOARDS[S.bi + 1].n)}</b>!`}</div>` : ''}
     <button class="btn wide" id="ok">Terminar</button></div>`);
   await new Promise(r => $('#ok', o).onclick = r); o.remove();
-  const gs = lines.filter(l => l.st); const next = () => { const l = gs.shift(); if (l && K.showGoshuin) K.showGoshuin(l.st, true, next); else leave(); }; next();
+  const gs = lines.filter(l => l.st); const next = () => { const l = gs.shift(); if (l && K.showGoshuin) K.showGoshuin(l.st, true, next); else toMenu(); }; next();
 };
+// al terminar la partida: cerrar el tablero y volver a la pantalla inicial de la Fiesta (no quedarse en el mapa)
+const toMenu = () => { if (!S) return; const h = S.pl.find(p => p.kind === 'human' && p.pid && K.state.profiles[p.pid]), P = h ? K.state.profiles[h.pid] : (K.cur && K.cur()); leave(); if (P) setTimeout(() => { try { G.fiestaMenu(P); } catch (e) { console.error(e); } }, 60); };
 const leave = () => { if (!S) return; fullOff(); G.FZ_NET && G.FZ_NET.end(S); music.stop(); try { S.st.dispose(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const o = $('#fzov'); if (o) o.remove(); K._tab && K._tab('arena'); };
 
 const fullOn = () => { const d = document.documentElement, f = d.requestFullscreen || d.webkitRequestFullscreen; if (!f || document.fullscreenElement || document.webkitFullscreenElement) return; try { const r = f.call(d, { navigationUI: 'hide' }); r && r.catch && r.catch(() => {}); } catch (e) {} };
@@ -1456,5 +1458,5 @@ K.partidas && K.partidas.reg('fz', { n: 'Fiesta Kotodama', ico: 'fiesta', keep: 
   snap: (s, x) => fzSnap(s, x || (s.res ? s.res : { ph: 't', i: s.cur || 0 })),
   meta: (s) => { const B = G.FZ_BOARDS[s.bi] || {}; return { t: B.n || 'Fiesta Kotodama', sub: `Ronda ${s.round} de ${s.rounds}`, map: `img/fiesta/maps/${s.bi}.webp`, pl: s.pl.map((p, i) => ({ n: p.name, c: COLS[i], s: `${p.lan} ${p.lan === 1 ? 'sello' : 'sellos'}` })) }; },
   open: (d) => G.FZ_RESUME(d) });
-G._fz = () => S; G._fzShop = (i) => shopStop(i); G._fzIt = (i, k) => itemFx(i, k); G._fzMiniTime = (k) => miniTime(k, MINI[k]); G._fzCloud = (i) => cloudOn(i); G._fzVs = (k, a, b) => playSub(G.FZ_DUEL[k], [S.pl[a], S.pl[b]]); G._fzRoll = async (i, nd) => { const { n, num } = await rollDice(i, nd); return { n, num }; }; G._fzWalk = (i, n, num) => walk(i, n, num); G._fzChoose = (i, at, r) => choose(i, at, r); G._fzMinOn = (on, M) => minOn(on, M); G._fzAsk = ask; G._fzImg = img; G._fzCOLS = COLS; G._fzA = () => ({ S, banner, hopTo, teleport, addF, focus, placeAll, act, sleep, ask, human, hud, sfx, tileY }); G._fzSeal = (i) => sealCine(i); G._fzOpen = open; G._fzMini = MINI; G._fzMiniRound = (k) => { S.forceMini = k; S.test = 1; return miniRound().finally(() => { S.forceMini = null; S.test = 0; }); }; G._fzEnd = (pl, w, g) => endCine(pl, w, g); G._fzBack = (w) => boardBack(w);
+G._fz = () => S; G._fzShop = (i) => shopStop(i); G._fzIt = (i, k) => itemFx(i, k); G._fzMiniTime = (k) => miniTime(k, MINI[k]); G._fzCloud = (i) => cloudOn(i); G._fzVs = (k, a, b) => playSub(G.FZ_DUEL[k], [S.pl[a], S.pl[b]]); G._fzRoll = async (i, nd) => { const { n, num } = await rollDice(i, nd); return { n, num }; }; G._fzWalk = (i, n, num) => walk(i, n, num); G._fzChoose = (i, at, r) => choose(i, at, r); G._fzMinOn = (on, M) => minOn(on, M); G._fzAsk = ask; G._fzImg = img; G._fzCOLS = COLS; G._fzA = () => ({ S, banner, hopTo, teleport, addF, focus, placeAll, act, sleep, ask, human, hud, sfx, tileY }); G._fzSeal = (i) => sealCine(i); G._fzOpen = open; G._fzToMenu = () => toMenu(); G._fzMini = MINI; G._fzMiniRound = (k) => { S.forceMini = k; S.test = 1; return miniRound().finally(() => { S.forceMini = null; S.test = 0; }); }; G._fzEnd = (pl, w, g) => endCine(pl, w, g); G._fzBack = (w) => boardBack(w);
 })();

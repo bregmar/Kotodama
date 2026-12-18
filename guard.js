@@ -1,5 +1,8 @@
 // Kotodama: guardián de errores. Anota los errores (sin cerrar nada) para poder revisarlos después: kErrs() en la consola.
 (() => {
+  // En iPad/iPhone (WebKit) las texturas de los modelos 3D se cargan como imagen normal y no como ImageBitmap:
+  // si iOS reinicia la tarjeta gráfica, un ImageBitmap ya no se puede volver a subir y los personajes quedan negros.
+  try { const ua = navigator.userAgent || ''; window.kNoBitmap = /AppleWebKit/.test(ua) && !/Chrome\/|Chromium\/|Edg\//.test(ua); } catch (_) { }
   const KEY = 'kErrLog', MAX = 30;
   const log = (e, where) => { try {
     const m = String((e && (e.stack || e.message)) || e || '?').slice(0, 600);

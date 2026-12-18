@@ -751,7 +751,7 @@ const renderResults = (P, les, r, o) => {
 // ---------- 6. Animación del sello goshuin ----------
 K.showGoshuin = (...a) => showGoshuin(...a);
 const showGoshuin = (st, animated, onClose) => {
-  const ov = document.createElement('div'); ov.className = 'ov'; ov.style.background = 'radial-gradient(circle at 50% 40%,#5b2a2a,#1d1220)';
+  const ov = document.createElement('div'); ov.className = 'ov'; ov.style.background = 'radial-gradient(circle at 50% 40%,#5b2a2a,#1d1220)'; ov.style.zIndex = 400; // encima de la Fiesta (z-index 150): antes el goshuin de campeón quedaba escondido detrás del tablero
   ov.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center"><div class="goshu" id="gs"><div class="washi"></div>${K.goshuinSVG(st, animated)}</div>
     <div class="gtitle" style="${animated ? '' : 'opacity:1;animation:none'}">${esc(st.d || st.t)}<div class="small" style="opacity:.8;margin-top:4px">${animated ? 'Toca para guardarlo en tu libro de sellos' : esc(st.date || '')}</div></div></div>`;
   document.body.appendChild(ov);

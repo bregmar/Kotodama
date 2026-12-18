@@ -374,5 +374,5 @@ MINI.kasa = { n: '¿Dónde está Tanuki?', e: '👒', get noDress() { return !!(
       st.burst(new TH.Vector3(SX[pos], 1.6, 0), ['#ffd45a', '#fff'], 20, { spd: 3 }); let any = false;
       P.forEach((p, i) => { if (p.pick === pos) { p.pts++; p.spd += p.at; any = true; act(p.mon, 'cheer', 1.4); } else { p.spd += 6000; act(p.mon, 'fall', 1.2); } }); any ? C.sfx.coin(3) : C.sfx.lose(); upd();
       await sleep(1300); P.forEach(p => { if (p.dot) { sc.remove(p.dot); p.dot = null; } }); await Promise.all([0, 1, 2].map(k => lift(k, false, 250))); }
-    pad.off(); st.upd.splice(st.upd.indexOf(placer), 1); tg.rm(); tanu.visible = true; return [...Array(n).keys()].sort((a, b) => P[b].pts - P[a].pts || P[a].spd - P[b].spd); } };
+    pad.off(); ((_i) => _i >= 0 && st.upd.splice(_i, 1))(st.upd.indexOf(placer)); tg.rm(); tanu.visible = true; return [...Array(n).keys()].sort((a, b) => P[b].pts - P[a].pts || P[a].spd - P[b].spd); } };
 })();

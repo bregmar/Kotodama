@@ -91,7 +91,7 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '🚄', d: 'Eres el conducto
     fit([-6, 6]); st.camP.copy(st.camT); tg.place();
     const off = H5().holdPads(S0.pl, (i, d) => { const p = P[i]; p.hold = d; if (d && st._fzGo && !p.stop) C.tone(900, 0, .35, 'sawtooth', .015, 320); }, '✋ FRENA');
     const intro = () => fit([-7, 7]); st.upd.push(intro); // la cámara se queda mirando la META mientras se explica
-    await C.banner('🎯 <b>Deja la punta en la zona dorada</b><small>✋ Mantén = frenar · suelta = seguir rodando</small>', 2800); st.upd.splice(st.upd.indexOf(intro), 1);
+    await C.banner('🎯 <b>Deja la punta en la zona dorada</b><small>✋ Mantén = frenar · suelta = seguir rodando</small>', 2800); ((_i) => _i >= 0 && st.upd.splice(_i, 1))(st.upd.indexOf(intro));
     const ROUNDS = [{ t: 'Tren 1 · con guía 👀', s: 'La marca de tu color dice dónde paras si frenas ya', v: 30, A: 15, guide: true },
       { t: 'Tren 2 · ¡Lluvia! 🌧️', s: 'Los frenos resbalan: frena antes', v: 30, A: 10.5, rain: true },
       { t: 'Tren 3 · ¡Súper Express! ⚡', s: 'Más rápido y puntos dobles', v: 40, A: 15, x2: true }];
