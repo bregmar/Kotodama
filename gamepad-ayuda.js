@@ -60,10 +60,10 @@ ${[['U', 30, 12, 0], ['D', 30, 48, 180], ['L', 12, 30, 270], ['R', 48, 30, 90]].
   const RXE = /(?:\p{Extended_Pictographic}|\p{Emoji_Presentation})(?:\uFE0F|\u200D|\p{Extended_Pictographic}|\p{Emoji_Modifier})*/gu;
   const ARW = /[◀▶◁▷⬅➡←→▲▼⬆⬇↑↓]/;
   const clean = (s) => { const t = String(s).replace(/<[^>]*>/g, '').replace(RXE, ' ').replace(/[◀▶◁▷⬅➡←→▲▼⬆⬇↑↓△○✕□●🟥⬜]/g, ' ').replace(/\s+/g, ' ').trim(); return t ? t[0].toUpperCase() + t.slice(1) : ''; };
-  const lead = (s) => { const m = String(s).trim().match(RXE); return m && String(s).trim().indexOf(m[0]) === 0 ? m[0] : ''; };
   // tabla escrita a mano (revisada jugando cada minijuego con el control simulado): manda sobre lo que se adivina de M.how
   // s = palanca, a = flechas (palanca o cruceta), b = [A, B, X, Y], t = solo con el dedo, nav = cuadro amarillo + A
   const MAP = G.FZ_GPMAP = Object.assign({
+    'g:yukigassen': { b: ['Agáchate detrás del muro', 'Mantén para apuntar, suelta para lanzar'] },
     'g:kasa': { b: ['Sombrero 1', 'Sombrero 2', 'Sombrero 3'] },
     'g:gomi': { b: ['Bote rojo (se quema)', 'Bote azul (se recicla)'] },
     'g:hanabi': { a: 'Elige cuántos contaste (menos / más)' },
@@ -81,7 +81,7 @@ ${[['U', 30, 12, 0], ['D', 30, 48, 180], ['L', 12, 30, 270], ['R', 48, 30, 90]].
   }, G.FZ_GPMAP || {});
   const guess = (M) => { const m = { b: [] }; let raw = ''; try { raw = String(M.how(0, [{ kind: 'human' }, { kind: 'human' }]) || ''); } catch (e) { }
     raw = raw.replace(/<[^>]*>/g, ''); let li = '';
-    raw.split(/\s*·\s*/).forEach(seg => { if (!seg.trim()) return; const t = clean(seg), l = lead(seg);
+    raw.split(/\s*·\s*/).forEach(seg => { if (!seg.trim()) return; const t = clean(seg), l = (String(seg).match(RXE) || [''])[0];
       if (/🕹|palanca/i.test(seg)) m.s = t || 'Muévete';
       else if (/[△○✕□]/.test(seg)) m.p4 = t || 'Repite el orden';
       else if (ARW.test(seg)) m.a = m.a ? (t ? m.a + ' · ' + t : m.a) : (t || 'Izquierda o derecha');
@@ -119,7 +119,9 @@ ${[['U', 30, 12, 0], ['D', 30, 48, 180], ['L', 12, 30, 270], ['R', 48, 30, 90]].
   const live = () => { const M = G.FZ_CURM, n = M && G.GP ? pads().length : 0; const keep = new Set();
     if (n) for (let k = 0; k < n; k++) { let i = null, T = null; try { i = G.GP.playerOf(k); T = i != null ? G.GP.targetsOf(i) : null; } catch (e) { } if (!T) continue;
       const bs = T.btns.filter((b, q, a) => a.indexOf(b) === q && !b.matches('[data-rd]')); // «¿Listo?» no lleva sello
-      if (bs.length <= 4) bs.slice(0, 4).forEach((b, j) => keep.add(tag(b, 'b' + j, img('t' + j, () => trio(j, false)), 'gph-b')));
+      // si hay otro botón justo encima o debajo (cuadrícula de cartas, botones apilados), el sello va por dentro del botón para no tapar al vecino
+      const R = bs.map(b => b.getBoundingClientRect()), stacked = (q) => R.some((r, w) => w !== q && Math.abs((r.top + r.bottom) / 2 - (R[q].top + R[q].bottom) / 2) > R[q].height * .5 && Math.min(r.right, R[q].right) - Math.max(r.left, R[q].left) > R[q].width * .3);
+      if (bs.length <= 4) bs.slice(0, 4).forEach((b, j) => keep.add(tag(b, 'b' + j + (stacked(j) ? 'i' : ''), img('t' + j, () => trio(j, false)), stacked(j) ? 'gph-b gph-in' : 'gph-b')));
       if (T.stick) keep.add(tag(T.stick, 'st', img('st', stickSvg), 'gph-s'));
       Object.keys(T.arw).forEach(d => keep.add(tag(T.arw[d], 'a' + d, img('dp' + d, () => dpadSvg(d)), 'gph-a'))); }
     $$('.gph-on').forEach(t => { if (!keep.has(t)) t.remove(); }); };

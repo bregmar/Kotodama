@@ -20,7 +20,7 @@
 
   // palancas y botones en pantalla de ese jugador (misma regla que el modo «cada quien en su aparato»)
   const padsOf = (i) => { const src = G._fzImg && G._fzImg(S().pl[i].c), col = G._fzCOLS && G._fzCOLS[i]; const out = [];
-    $$('#fzov .fz-pads > *').forEach(el => { if (!visible(el)) return; const im = $$('img', el); if (im.some(x => x.getAttribute('src') === src) || (!im.length && [el, el.firstElementChild].some(x => x && (x.style.getPropertyValue('--c') || '').trim() === col))) out.push(el); });
+    $$('#fzov .fz-pads > *').forEach(el => { if (!visible(el)) return; const im = $$('img:not(.fz-gl)', el); /* los símbolos dibujados (fiesta-glifos) no son la cara del jugador */ if (im.some(x => x.getAttribute('src') === src) || (!im.length && [el, el.firstElementChild].some(x => x && (x.style.getPropertyValue('--c') || '').trim() === col))) out.push(el); });
     return out; };
   const ARW = { L: /[◀⬅←◁]/, R: /[▶➡→▷]/, U: /[▲⬆↑🔼]/, D: /[▼⬇↓🔽]/ };
   // dentro de los minijuegos las flechas ◀▶▲▼ se cambian por dibujos (fiesta-glifos.js): también se reconocen por su dibujo

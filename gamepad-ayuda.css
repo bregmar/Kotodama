@@ -16,5 +16,6 @@
 .gph-on.gph-b{width:92px;height:35px;left:50%;bottom:calc(100% + 4px);transform:translateX(-50%)}
 .gph-on.gph-s{width:34px;height:35px;right:-12px;top:-14px}
 .gph-on.gph-a{width:28px;height:29px;right:-10px;top:-12px}
+.gph-on.gph-b.gph-in{width:66px;height:25px;bottom:auto;top:-6px}
 @keyframes gphIn{from{opacity:0;scale:.6}to{opacity:1;scale:1}}
 @media (max-width:500px){.gph-tr{width:80px;height:38px}.gph-it em{font-size:12.5px;max-width:150px}.gph-row{gap:6px 10px}.gph-on.gph-b{width:74px;height:28px}}
