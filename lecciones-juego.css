@@ -51,3 +51,41 @@
 /* la barra de arriba (salir, progreso, combo, monedas) se queda visible al bajar */
 .les>.lbar{position:sticky;top:0;z-index:7;margin:calc(-1 * var(--sa-t,0px) - 8px) -12px 0;padding:calc(var(--sa-t,0px) + 8px) 12px 12px;background:linear-gradient(180deg,rgba(226,240,252,.98) 0,rgba(226,240,252,.95) 72%,rgba(226,240,252,0));-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 .kpis:has(.kpi-combo){grid-template-columns:repeat(4,minmax(0,1fr))}
+
+/* récord como meta en la barra */
+.lj-rec{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:12px;font:800 11px "M PLUS Rounded 1c",sans-serif;color:#7a5a2a;background:rgba(255,250,235,.85);border:2px dashed #d9b46a;white-space:nowrap;vertical-align:middle}
+.lbar .combo:has(.lj-rec){background:none;box-shadow:none;padding:0;text-shadow:none}
+@media (max-width:430px){.lj-rec{font-size:10px;padding:1px 6px}}
+/* barra de progreso con el color del combo */
+.les.lj-tier .prog i{background:linear-gradient(180deg,#fff6c8,var(--fever) 50%,var(--fd));box-shadow:inset 0 4px 0 rgba(255,255,255,.45),0 0 14px var(--fever)}
+.les.lj-tier .prog i:before{content:"";position:absolute;right:0;top:-3px;bottom:-3px;width:10px;border-radius:50%;background:radial-gradient(circle,#fff 0,rgba(255,255,255,.4) 50%,transparent 75%);animation:lj-tip .6s ease-in-out infinite alternate}
+@keyframes lj-tip{from{opacity:.5;transform:scale(.8)}to{opacity:1;transform:scale(1.3)}}
+.lj-pop-almost{font-size:22px;text-shadow:0 2px 0 #1e9a5c,2px 0 0 #1e9a5c,-2px 0 0 #1e9a5c,0 -2px 0 #1e9a5c,0 6px 12px rgba(0,0,0,.2)}
+.lj-ban-rec .lj-ban-in em{font-size:24px;letter-spacing:.06em}
+
+/* tarjetas de resultados */
+.lj-rcs{display:flex;flex-direction:column;gap:10px;width:100%}
+.lj-rc{display:flex;align-items:center;gap:14px;text-align:left;width:100%;animation:lj-rc-in .5s cubic-bezier(.3,1.5,.5,1) backwards}
+.lj-rc:nth-child(2){animation-delay:.12s}.lj-rc:nth-child(3){animation-delay:.24s}.lj-rc:nth-child(4){animation-delay:.36s}
+.lj-rc b{display:block;font-size:17px}.lj-rc small{display:block;color:#7a6a5a;font-weight:700;margin-top:2px}
+.lj-rc-ic{width:44px;height:50px;flex:none;display:flex;align-items:center;justify-content:center}
+.res .lj-rc .lj-rc-ic .lj-fl{width:100%;height:100%}
+.lj-rc-ic.big{width:58px;height:64px}
+.lj-rc-ic.dim{filter:grayscale(.85) brightness(.8);opacity:.75}
+.lj-rc-rec{background:linear-gradient(180deg,#fff,#fff2e0);border-color:var(--c);box-shadow:0 5px 0 var(--d),0 0 22px var(--c)}
+.lj-rc-rec b{color:var(--d)}
+.lj-rc-skin{background:linear-gradient(180deg,#fff,#ffe9f2);border-color:#ff8ab4}
+.lj-bar{height:12px;border-radius:999px;background:#eadfcb;margin-top:6px;overflow:hidden;box-shadow:inset 0 2px 3px rgba(0,0,0,.15)}
+.lj-bar i{display:block;height:100%;width:var(--w);border-radius:999px;background:linear-gradient(180deg,#ffd38a,#ff8a3d);animation:lj-bar 1.2s .5s cubic-bezier(.3,1,.4,1) backwards}
+.lj-bar.plan i{background:linear-gradient(180deg,#8ff0b4,#2fc47a)}
+@keyframes lj-bar{from{width:0}}
+@keyframes lj-rc-in{from{transform:translateY(16px) scale(.9);opacity:0}}
+.lj-again{display:flex;align-items:center;justify-content:center;gap:8px;font-size:20px;animation:lj-again 1.6s ease-in-out infinite}
+.res .lj-again .lj-fl{width:22px;height:26px}
+@keyframes lj-again{0%,100%{transform:scale(1)}50%{transform:scale(1.03)}}
+@media (prefers-reduced-motion:reduce){.lj-again,.les.lj-tier .prog i:before{animation:none}}
+/* cuadros de resultados: los números siempre caben (2×2 en teléfono) */
+.res .kpi{min-width:0}
+.res .kpi b{display:block;font-size:clamp(20px,6.2vw,28px);white-space:nowrap;line-height:1.15}
+.res .kpi small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:560px){.kpis:has(.kpi-combo){grid-template-columns:repeat(2,minmax(0,1fr))}.res .kpi b{font-size:clamp(20px,7.5vw,30px)}}

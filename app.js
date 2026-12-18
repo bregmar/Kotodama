@@ -334,6 +334,7 @@ const startNode = async (P, i) => {
 const runSession = (P, les, onEnd) => {
   K.inLesson = true;
   S = { P, les, i: 0, queue: les.q.slice(), ok: 0, tot: 0, combo: 0, best: 0, first: {}, xp: 0, coins: 0, last: Date.now(), secs: 0, eff: 0, fast: 0, qStart: Date.now(), onEnd, retried: new Set(), speakScores: [] };
+  if (K.lesStart) K.lesStart(P);
   renderQ();
 };
 const tick = () => { const now = Date.now(); const d = Math.min(30, (now - S.last) / 1000); S.secs += d; S.last = now; };
@@ -367,12 +368,12 @@ const answer = (ok, opts = {}) => {
   const prevCombo = S.combo, grew = ok && firstTry && !fastAns && !opts.self && ex.t !== 'intro';
   let xp = 0;
   if (ok) {
-    if (grew) { S.combo++; S.best = Math.max(S.best, S.combo); } sfx.correct(); if (!K.lesHit && S.combo >= 3) setTimeout(() => sfx.combo(S.combo), 180);
+    if (grew) { S.combo++; S.best = Math.max(S.best, S.combo); } if (!(K.lesHit && grew)) sfx.correct(); if (!K.lesHit && S.combo >= 3) setTimeout(() => sfx.combo(S.combo), 180);
     xp = 10 + Math.min(10, S.combo >= 3 ? S.combo : 0); S.xp += xp;
     if (P.kid && !fastAns) { const g = firstTry ? 5 : 2; S.coins += g; coinFly($('#chk') || foot, firstTry ? 2 : 1); const cs = $('#coinStat'); if (cs) cs.innerHTML = `${ic.coin}+${S.coins}`; }
     if (!K.lesHit) { const r = ($('#chk') || foot).getBoundingClientRect(); K.burst(r.left + r.width / 2, r.top, 10); }
   } else { S.combo = 0; sfx.wrong(); if (!S.retried.has(ex)) { S.retried.add(ex); S.queue.push(ex); } }
-  if (K.lesHit) K.lesHit({ ok, grew, combo: S.combo, prev: prevCombo, xp, fast: fastAns, firstTry });
+  if (K.lesHit) K.lesHit({ ok, grew, combo: S.combo, prev: prevCombo, xp, fast: fastAns, firstTry, pct: (S.i + 1) / S.queue.length });
   const correct = opts.correct || '';
   foot.className = 'foot ' + (ok ? 'ok' : 'bad');
   foot.innerHTML = `<div class="fb">${mascot(S.m && M[S.m] ? S.m : ok ? pick(['capi', 'kitsu', 'oka', 'wombi', 'tanu', 'ryu']) : 'kitsu', ok ? 'happy' : 'sad', 70)}<div><div class="t">${ok ? (grew && S.combo >= 3 && K.lesCheer ? K.lesCheer(S.combo) : pick(['¡Excelente!', '¡Muy bien!', '¡Perfecto!', '¡Sugoi!', '¡Así se hace!', '¡Bravo!'])) : prevCombo >= 3 ? `Se acabó el combo x${prevCombo}. La respuesta es:` : 'Casi… la respuesta es:'}</div>
@@ -761,7 +762,10 @@ const renderResults = (P, les, r, o) => {
   const kx = $('#kx'); const total = r.xp + (o.passed ? 15 : 0); let v = 0; const st = setInterval(() => { v = Math.min(total, v + Math.ceil(total / 25)); kx.textContent = '+' + v; if (v >= total) clearInterval(st); }, 40);
   if (P.kid && o.bonus) setTimeout(() => coinFly($('#coinStat'), 8), 1300);
   const queue = o.stamps.slice();
-  $('#cont').onclick = () => { const next = () => { const s = queue.shift(); if (s) showGoshuin(s, true, next); else { tab = 'path'; renderHome(); } }; next(); };
+  const go = (then) => { const next = () => { const s = queue.shift(); if (s) showGoshuin(s, true, next); else then(); }; next(); };
+  $('#cont').onclick = () => go(() => { tab = 'path'; renderHome(); });
+  // «Otra lección»: seguir jugando sin volver al mapa (lecciones-juego.js pone el botón)
+  if (K.lesResults) K.lesResults(P, r, o, { again: o.passed && !o.exam && !r.talk && K.node(P.lang, P.node) ? () => go(() => startNode(P, P.node)) : null });
 };
 
 // ---------- 6. Animación del sello goshuin ----------
