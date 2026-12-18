@@ -87,7 +87,10 @@
   const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 4 && r.height > 4 && getComputedStyle(el).visibility !== 'hidden' && !el.closest('[hidden]'); };
   const view = (i) => { const s = S(); if (!s) return []; const src = srcOf(i), col = G._fzCOLS[i], out = [];
     // palancas y botones de minijuegos (cada control tiene la imagen de su personaje o su color)
-    $$('#fzov .fz-pads > *').forEach(el => { if (!visible(el)) return; if (hasImg(el, src) || (!$('img', el) && (el.style.getPropertyValue('--c') || '').trim() === col)) out.push(el); });
+    // fiesta-edges envuelve cada control en .fz-ew (girado hacia su lado del iPad): al teléfono va el control de adentro, derecho.
+    // Los símbolos dibujados (img.fz-gl de fiesta-glifos) no son la cara del jugador: si no hay cara, se reconoce por su color.
+    $$('#fzov .fz-pads > *').forEach(w => { if (!visible(w)) return; const el = w.classList.contains('fz-ew') && w.firstElementChild ? w.firstElementChild : w;
+      if (hasImg(el, src) || (!$('img:not(.fz-gl)', el) && [el, w].some(x => (x.style.getPropertyValue('--c') || '').trim() === col))) out.push(el); });
     // listo para el minijuego
     $$('.fz-mi .fz-ctl > div').forEach(el => { if (!hasImg(el, src) || !$('[data-rd]', el)) return; const mi = el.closest('.fz-mi'), d = document.createElement('div'); d.className = 'fzc-intro';
       d.innerHTML = [...mi.children].filter(x => /^(SMALL|H2|P)$/.test(x.tagName) && !x.classList.contains('muted')).map(x => x.outerHTML).join(''); out.push(d, el); });
@@ -208,5 +211,5 @@
     const up = (e) => { const d = C && C.down; if (!d || d.id !== e.pointerId) return; send(e.type === 'pointercancel' ? 'pointercancel' : 'pointerup', e, d); d.el.classList.remove('fzc-hit'); const st = d.el.closest('.fz-pad.stick'); if (st) { st.classList.remove('on'); const kn = st.querySelector('.knob'); if (kn) { kn.classList.remove('on'); kn.style.transform = ''; } }
       if (e.type === 'pointerup' && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 24 && Date.now() - d.t < 900) C.link.send({ t: 'ptr', ty: 'click', path: d.path }); C.down = null; if (C.pend) { const m = C.pend; C.pend = null; render(m); } };
     v.addEventListener('pointerup', up); v.addEventListener('pointercancel', up); };
-  N._ctl = () => C; N._roots = roots; N._ctlOpen = (...a) => ctl(...a);
+  N._ctl = () => C; N._roots = roots; N._view = (i) => view(i); N._ctlOpen = (...a) => ctl(...a);
 })();
