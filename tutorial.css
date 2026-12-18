@@ -1,0 +1,107 @@
+/* Tutorial sin texto (tutorial.js): manita de guante, Tanuki que se asoma y demo de gestos antes del minijuego */
+#ktu{position:fixed;inset:0;pointer-events:none;z-index:9000;overflow:hidden}
+.ktu-w{position:absolute;left:0;top:0;width:0;height:0;transition:opacity .25s;--rs:60px;--sr:26px;--dx:0px;--dy:0px}
+.ktu-w.bye{opacity:0!important;transition:opacity .3s}
+/* la punta del dedo queda justo en el centro del botón */
+.ktu-h{position:absolute;left:-23px;top:-3px;width:66px;height:79px;transform-origin:23px 3px;filter:drop-shadow(0 6px 6px #0006);will-change:transform}
+.ktu-w.big .ktu-h{left:-27px;top:-4px;width:78px;height:94px;transform-origin:27px 4px}
+.ktu-f{position:absolute;left:0;top:0;width:0;height:0}
+.ktu-w.dn .ktu-f{transform:scaleY(-1)}
+.ktu-h svg{width:100%;height:100%;display:block}
+.ktu-rip,.ktu-ring,.ktu-ghost,.ktu-pt{position:absolute;left:0;top:0;border-radius:50%;opacity:0;pointer-events:none}
+.ktu-rip{width:var(--rs);height:var(--rs);margin:calc(var(--rs) / -2) 0 0 calc(var(--rs) / -2);border:4px solid #fff;box-shadow:0 0 0 3px #ffd45a88,0 0 18px #ffd45a}
+/* TOCA: baja, aprieta, onda de luz */
+.g-tap.run .ktu-h{animation:ktuTap 1s cubic-bezier(.3,.7,.4,1) infinite}
+.g-tap.run .ktu-rip{animation:ktuRip 1s ease-out infinite}
+@keyframes ktuTap{0%{transform:translate(18px,26px) rotate(-14deg)}38%{transform:translate(0,0) rotate(-8deg) scale(1)}48%{transform:translate(0,2px) rotate(-8deg) scale(.86)}62%{transform:translate(0,0) rotate(-8deg) scale(1)}100%{transform:translate(18px,26px) rotate(-14deg)}}
+@keyframes ktuRip{0%,44%{opacity:0;transform:scale(.3)}50%{opacity:1;transform:scale(.55)}100%{opacity:0;transform:scale(1.45)}}
+/* MANTÉN: aprieta y un aro dorado se llena */
+.ktu-ring{width:calc(var(--rs) * 1.25);height:calc(var(--rs) * 1.25);margin:calc(var(--rs) * -.625) 0 0 calc(var(--rs) * -.625);background:conic-gradient(#ffd45a calc(var(--p) * 1turn),#fff3 0);-webkit-mask:radial-gradient(closest-side,transparent 74%,#000 76%);mask:radial-gradient(closest-side,transparent 74%,#000 76%);--p:0}
+@property --p{syntax:'<number>';inherits:false;initial-value:0}
+.g-hold.run .ktu-h{animation:ktuHold 2.4s ease-in-out infinite}
+.g-hold.run .ktu-ring{animation:ktuRing 2.4s linear infinite}
+@keyframes ktuHold{0%{transform:translate(18px,26px) rotate(-14deg)}15%{transform:translate(0,0) rotate(-8deg)}22%,78%{transform:translate(0,2px) rotate(-8deg) scale(.86)}88%{transform:translate(0,0) rotate(-8deg)}100%{transform:translate(18px,26px) rotate(-14deg)}}
+@keyframes ktuRing{0%,20%{opacity:0;--p:0}24%{opacity:1;--p:0}76%{opacity:1;--p:1}86%,100%{opacity:0;--p:1}}
+/* PALANCA: el dedo empuja la perilla en círculo (una perilla fantasma lo sigue) */
+.ktu-ghost{width:calc(var(--rs) * .9);height:calc(var(--rs) * .9);margin:calc(var(--rs) * -.45) 0 0 calc(var(--rs) * -.45);background:radial-gradient(circle at 35% 30%,#fff,#ffe7a8 55%,#e7b13a);box-shadow:0 0 0 3px #2a1506,0 6px 10px #0006}
+.g-stick.run .ktu-h{animation:ktuStick 2.6s ease-in-out infinite}
+.g-stick.run .ktu-ghost{animation:ktuStickG 2.6s ease-in-out infinite}
+@keyframes ktuStick{0%{transform:translate(18px,26px) rotate(-14deg)}12%{transform:translate(0,0) rotate(-8deg) scale(.9)}30%{transform:translate(calc(var(--sr) * -1),0) rotate(-12deg) scale(.9)}50%{transform:translate(0,calc(var(--sr) * -1)) rotate(-8deg) scale(.9)}70%{transform:translate(var(--sr),0) rotate(-2deg) scale(.9)}86%{transform:translate(0,0) rotate(-8deg) scale(.9)}100%{transform:translate(18px,26px) rotate(-14deg)}}
+@keyframes ktuStickG{0%,8%{opacity:0;transform:none}12%{opacity:.85;transform:none}30%{opacity:.85;transform:translate(calc(var(--sr) * -1),0)}50%{opacity:.85;transform:translate(0,calc(var(--sr) * -1))}70%{opacity:.85;transform:translate(var(--sr),0)}86%{opacity:.85;transform:none}94%,100%{opacity:0;transform:none}}
+/* DESLIZA: el dedo barre de un lado a otro dejando una estela */
+.g-swipe.run .ktu-h{animation:ktuSwipe 1s ease-in-out infinite}
+.g-swipe.run .ktu-ghost{animation:ktuSwipeG 1s ease-in-out infinite;border-radius:99px;width:calc(var(--sr) * 2);height:12px;margin:-6px 0 0 calc(var(--sr) * -1);background:linear-gradient(90deg,#ffd45a00,#ffd45a);box-shadow:none}
+@keyframes ktuSwipe{0%{transform:translate(calc(var(--sr) * -1),14px) rotate(-14deg);opacity:0}15%{transform:translate(calc(var(--sr) * -1),0) rotate(-10deg) scale(.9);opacity:1}70%{transform:translate(var(--sr),0) rotate(4deg) scale(.9);opacity:1}100%{transform:translate(var(--sr),14px) rotate(4deg);opacity:0}}
+@keyframes ktuSwipeG{0%,15%{opacity:0;clip-path:inset(0 100% 0 0)}70%{opacity:.9;clip-path:inset(0 0 0 0)}100%{opacity:0;clip-path:inset(0 0 0 0)}}
+/* TOCA AQUÍ Y LUEGO ALLÁ (ajedrez): toca la pieza, viaja y toca la casilla */
+.ktu-pt{width:var(--rs);height:var(--rs);margin:calc(var(--rs) / -2) 0 0 calc(var(--rs) / -2);border:4px dashed #ffd45a;box-shadow:0 0 14px #ffd45a}
+.g-tap2.run .ktu-h{animation:ktuTap2 2.6s ease-in-out infinite}
+.g-tap2.run .ktu-rip{animation:ktuRip2 2.6s ease-out infinite}
+.g-tap2.run .ktu-pt{animation:ktuPt 2.6s ease-out infinite}
+@keyframes ktuTap2{0%{transform:translate(18px,26px) rotate(-14deg)}18%{transform:translate(0,0) rotate(-8deg)}24%{transform:translate(0,2px) rotate(-8deg) scale(.86)}30%{transform:translate(0,0) rotate(-8deg)}58%{transform:translate(var(--dx),var(--dy)) rotate(-8deg)}64%{transform:translate(var(--dx),calc(var(--dy) + 2px)) rotate(-8deg) scale(.86)}72%{transform:translate(var(--dx),var(--dy)) rotate(-8deg)}100%{transform:translate(calc(var(--dx) + 18px),calc(var(--dy) + 26px)) rotate(-14deg);opacity:0}}
+@keyframes ktuRip2{0%,20%{opacity:0;transform:scale(.3)}25%{opacity:1;transform:scale(.6)}45%{opacity:0;transform:scale(1.4)}100%{opacity:0}}
+@keyframes ktuPt{0%,58%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.4)}64%{opacity:1;transform:translate(var(--dx),var(--dy)) scale(1)}92%{opacity:1;transform:translate(var(--dx),var(--dy)) scale(1.1)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.2)}}
+.ktu-w:not(.run) .ktu-h{transform:translate(18px,26px) rotate(-14deg)}
+
+/* Tanuki se asoma por la orilla con un globito de gesto */
+.ktu-tanu{position:absolute;bottom:22%;width:118px;animation:ktuPeekL .55s cubic-bezier(.2,1.4,.4,1) both}
+.ktu-tanu.l{left:0}.ktu-tanu.r{right:0;animation-name:ktuPeekR}
+.ktu-tanu img{width:118px;display:block;filter:drop-shadow(0 8px 10px #0006)}
+.ktu-tanu.l img{transform:rotate(14deg);margin-left:-34px}.ktu-tanu.r img{transform:rotate(-14deg) scaleX(-1);margin-left:34px}
+.ktu-tanu .ktu-img-bob{animation:ktuBob 1s ease-in-out infinite}
+.ktu-bub{position:absolute;top:-62px;width:92px;height:70px;border-radius:22px;background:linear-gradient(#fffdf6,#fff1cf);box-shadow:0 0 0 3px #2a1506,0 0 0 6px #e7b13a,0 8px 14px #0006;display:grid;place-items:center;animation:ktuPop .4s .25s cubic-bezier(.2,1.6,.4,1) both}
+.ktu-tanu.l .ktu-bub{left:46px}.ktu-tanu.r .ktu-bub{right:46px}
+.ktu-bub::after{content:'';position:absolute;bottom:-12px;width:16px;height:16px;background:#fff1cf;transform:rotate(45deg);box-shadow:3px 3px 0 0 #2a1506}
+.ktu-tanu.l .ktu-bub::after{left:18px}.ktu-tanu.r .ktu-bub::after{right:18px}
+.ktu-tanu.bye{animation:ktuOutL .45s ease-in both}.ktu-tanu.r.bye{animation-name:ktuOutR}
+@keyframes ktuPeekL{0%{transform:translateX(-130%)}100%{transform:none}}
+@keyframes ktuPeekR{0%{transform:translateX(130%)}100%{transform:none}}
+@keyframes ktuOutL{to{transform:translateX(-130%)}}
+@keyframes ktuOutR{to{transform:translateX(130%)}}
+@keyframes ktuPop{0%{transform:scale(0)}100%{transform:none}}
+
+/* control de muestra (globo de Tanuki y pantalla del minijuego) */
+.ktu-mk{position:relative;display:inline-block;width:76px;height:58px;flex:none}
+.ktu-mk .mk-btn{position:absolute;left:50%;top:50%;width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;background:radial-gradient(circle at 40% 32%,#ff8a7a,#d8342a 62%,#8e1a14);box-shadow:0 0 0 3px #e7b13a,0 0 0 5px #2a1506,0 4px 0 5px #2a1506;overflow:hidden}
+.ktu-mk .mk-btn.a{width:30px;height:30px;margin:-15px 0 0 -15px;background:radial-gradient(circle at 40% 32%,#7fc4ff,#2a6fd8 62%,#123a8a)}
+.ktu-mk .mk-btn.a.l{left:30%}.ktu-mk .mk-btn.a.r{left:70%}
+.ktu-mk .mk-btn.a::before{content:'';position:absolute;left:50%;top:50%;border:7px solid transparent;margin:-7px 0 0 -10px;border-right:9px solid #fff}
+.ktu-mk .mk-btn.a.r::before{transform:scaleX(-1);margin-left:-2px}
+.ktu-mk .mk-fill{position:absolute;inset:0;border-radius:50%;background:conic-gradient(#ffd45a calc(var(--p) * 1turn),transparent 0);-webkit-mask:radial-gradient(closest-side,transparent 62%,#000 64%);mask:radial-gradient(closest-side,transparent 62%,#000 64%);--p:0;opacity:0}
+.ktu-mk .mk-base{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:radial-gradient(#0003,#0006);box-shadow:inset 0 0 0 3px #fff8,0 0 0 2px #2a1506}
+.ktu-mk .mk-knob{position:absolute;left:50%;top:50%;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#ffe7a8 55%,#e7b13a);box-shadow:0 0 0 2px #2a1506,0 3px 4px #0006}
+.ktu-mk .mk-path{position:absolute;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px)}
+.ktu-mk .mk-path path{fill:none;stroke:#2a1506;stroke-width:5;stroke-linecap:round;stroke-dasharray:110;stroke-dashoffset:110;animation:mkDraw 2.2s ease-in-out infinite}
+.ktu-mk .mk-hand{position:absolute;left:50%;top:50%;width:30px;height:36px;margin:-1px 0 0 -10px;transform-origin:10px 1px;filter:drop-shadow(0 3px 3px #0005)}
+.ktu-mk .mk-hand svg{width:100%;height:100%;display:block}
+.m-tap .mk-hand{animation:mkTap 1s ease-in-out infinite}.m-tap .mk-btn{animation:mkPress 1s ease-in-out infinite}
+.m-hold .mk-hand{animation:mkHold 2.2s ease-in-out infinite}.m-hold .mk-fill{animation:mkFill 2.2s linear infinite}
+.m-stick .mk-hand,.m-stick .mk-knob{animation:mkStick 2.2s ease-in-out infinite}
+.m-arrows .mk-hand{animation:mkArr 1.6s ease-in-out infinite}
+.m-draw .mk-hand,.m-swipe .mk-hand{animation:mkDrawH 2.2s ease-in-out infinite}
+@keyframes mkTap{0%,100%{transform:translate(8px,12px) rotate(-12deg)}45%{transform:translate(0,0) rotate(-8deg)}55%{transform:translate(0,1px) scale(.85) rotate(-8deg)}}
+@keyframes mkPress{0%,46%,70%,100%{transform:none}55%{transform:scale(.9);filter:brightness(1.25)}}
+@keyframes mkHold{0%,100%{transform:translate(8px,12px) rotate(-12deg)}15%,80%{transform:translate(0,1px) scale(.85) rotate(-8deg)}}
+@keyframes mkFill{0%,15%{opacity:0;--p:0}18%{opacity:1;--p:0}78%{opacity:1;--p:1}88%,100%{opacity:0;--p:1}}
+@keyframes mkStick{0%,100%{transform:translate(0,0)}25%{transform:translate(-11px,0)}50%{transform:translate(0,-11px)}75%{transform:translate(11px,0)}}
+@keyframes mkArr{0%,100%{transform:translate(-15px,2px) rotate(-8deg)}20%{transform:translate(-15px,2px) scale(.85) rotate(-8deg)}50%{transform:translate(15px,2px) rotate(-8deg)}70%{transform:translate(15px,2px) scale(.85) rotate(-8deg)}}
+@keyframes mkDraw{0%{stroke-dashoffset:110}70%,100%{stroke-dashoffset:0}}
+@keyframes mkDrawH{0%{transform:translate(-30px,14px)}20%{transform:translate(-18px,-12px)}40%{transform:translate(-2px,-4px)}55%{transform:translate(10px,8px)}70%,100%{transform:translate(32px,-14px)}}
+
+/* pantalla del minijuego: Tanuki enseña, las reglas escritas quedan detrás de «?» */
+.ktu-intro{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;margin:6px auto 4px;padding:6px 44px 6px 8px;max-width:440px;border-radius:20px;background:linear-gradient(#fff8e8,#ffecc4);box-shadow:inset 0 0 0 2px #e7b13a,0 4px 10px #0002}
+.ktu-it{width:64px;height:76px;object-fit:contain;flex:none;animation:ktuBob 1.4s ease-in-out infinite;filter:drop-shadow(0 4px 4px #0004)}
+.ktu-ib{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.ktu-ib .ktu-mk{background:#fff;border-radius:16px;box-shadow:inset 0 0 0 2px #2a150622}
+.ktu-q{position:absolute;right:8px;top:50%;margin-top:-15px;width:30px;height:30px;border-radius:50%;border:0;background:#2a1506;color:#ffd45a;font:900 17px/30px system-ui;cursor:pointer;padding:0}
+.ktu-q.on{background:#e7b13a;color:#2a1506}
+.ktu-rules{display:none}.ktu-rules.open{display:block;animation:fade .25s}
+@keyframes ktuBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@media (max-width:420px){.ktu-tanu,.ktu-tanu img{width:92px}.ktu-bub{transform:scale(.85)}}
+@media (prefers-reduced-motion:reduce){.ktu-h,.ktu-mk *{animation-duration:2s!important}}
+.ktu-cdemo{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:4px;animation:ktuPop .45s cubic-bezier(.2,1.5,.4,1) both}
+.ktu-cdemo img{width:110px;filter:drop-shadow(0 8px 10px #0006);animation:ktuBob 1.2s ease-in-out infinite}
+.ktu-cb{align-self:center;padding:10px;border-radius:26px;background:linear-gradient(#fffdf6,#fff1cf);box-shadow:0 0 0 3px #2a1506,0 0 0 7px #e7b13a,0 10px 20px #0007;margin-bottom:60px}
+.ktu-cb .ktu-mk{transform:scale(1.7);margin:20px 30px}
+.ktu-cdemo.bye{animation:ktuGone .5s ease-in both}
+@keyframes ktuGone{to{opacity:0;transform:scale(.6)}}
