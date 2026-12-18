@@ -1,0 +1,20 @@
+/* gamepad-ayuda.css — botones del control (A/B/X/Y + PS5 + Xbox) en instrucciones y en los minijuegos (gamepad-ayuda.js) */
+.gph{display:inline-block;background:center/contain no-repeat;flex:none;pointer-events:none}
+.gph-leg{margin:8px auto 2px;padding:8px 10px 10px;border-radius:16px;max-width:620px;
+  background:linear-gradient(180deg,#2b1d3f,#1a1226);border:2px solid #e4ab3c;box-shadow:0 0 0 2px #2a1506,inset 0 1px 0 #ffffff30,0 6px 14px #0004;color:#fff}
+.gph-leg .gph-tt{display:block;font:900 11px system-ui;letter-spacing:.2em;color:#ffd451;margin-bottom:6px;text-transform:uppercase}
+.gph-row{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 16px}
+.gph-it{display:inline-flex;align-items:center;gap:6px;text-align:left}
+.gph-it em{font:800 14px/1.15 system-ui;font-style:normal;max-width:190px;color:#fff}
+.gph-tr{width:96px;height:45px}
+.gph-st{width:40px;height:41px}
+.gph-p4{flex-wrap:wrap;justify-content:center}.gph-p4 .gph-tr{width:78px;height:37px}.gph-p4 em{flex-basis:100%;text-align:center;max-width:none}
+.gph-touch em{opacity:.85;font-weight:700}
+/* durante el juego: sello encima de cada botón (no se toca, no estorba al dedo) */
+.gph-on{position:absolute;pointer-events:none;background:center/contain no-repeat;z-index:3;filter:drop-shadow(0 2px 2px #0008);
+  animation:gphIn .35s cubic-bezier(.3,1.6,.5,1) both}
+.gph-on.gph-b{width:92px;height:35px;left:50%;bottom:calc(100% + 4px);transform:translateX(-50%)}
+.gph-on.gph-s{width:34px;height:35px;right:-12px;top:-14px}
+.gph-on.gph-a{width:28px;height:29px;right:-10px;top:-12px}
+@keyframes gphIn{from{opacity:0;scale:.6}to{opacity:1;scale:1}}
+@media (max-width:500px){.gph-tr{width:80px;height:38px}.gph-it em{font-size:12.5px;max-width:150px}.gph-row{gap:6px 10px}.gph-on.gph-b{width:74px;height:28px}}

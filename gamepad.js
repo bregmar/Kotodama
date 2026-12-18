@@ -20,7 +20,7 @@
 
   // palancas y botones en pantalla de ese jugador (misma regla que el modo «cada quien en su aparato»)
   const padsOf = (i) => { const src = G._fzImg && G._fzImg(S().pl[i].c), col = G._fzCOLS && G._fzCOLS[i]; const out = [];
-    $$('#fzov .fz-pads > *').forEach(el => { if (!visible(el)) return; const im = $$('img', el); if (im.some(x => x.getAttribute('src') === src) || (!im.length && (el.style.getPropertyValue('--c') || '').trim() === col)) out.push(el); });
+    $$('#fzov .fz-pads > *').forEach(el => { if (!visible(el)) return; const im = $$('img', el); if (im.some(x => x.getAttribute('src') === src) || (!im.length && [el, el.firstElementChild].some(x => x && (x.style.getPropertyValue('--c') || '').trim() === col))) out.push(el); });
     return out; };
   const ARW = { L: /[◀⬅←]/, R: /[▶➡→]/, U: /[▲⬆↑]/, D: /[▼⬇↓]/ };
   const targetsOf = (i) => { const els = padsOf(i).map(el => el.classList.contains('fz-ew') && el.firstElementChild ? el.firstElementChild : el); let stick = null; const btns = [], arw = {};
@@ -63,7 +63,7 @@
       else if (!on && c.act[key]) { const el = c.act[key]; delete c.act[key]; el.classList.remove('gp-hit'); if (document.body.contains(el)) { const [x, y] = mid(el); ptr(el, 'pointerup', x, y, pid); if (typeof el.onclick === 'function' && !el.disabled) el.click(); } } };
     // flechas en pantalla (◀ ▶ ▲ ▼): con la palanca o la cruceta
     const dz = .5; [['L', ax < -dz], ['R', ax > dz], ['U', ay < -dz], ['D', ay > dz]].forEach(([d, on], q) => hold('a' + d, on && !!T.arw[d], T.arw[d], 120 + k * 4 + q));
-    if (mine) { map.forEach(([j, t]) => { const e = edge(j), b = T.btns[t] || T.btns[0]; if (e) hold('b' + j, e === 1, b, 80 + k * 8 + j % 8); });
+    if (mine) { map.forEach(([j, t]) => { const e = edge(j), b = T.btns[t] || (T.btns.length === 1 ? T.btns[0] : null); /* solo si hay un botón, cualquier botón lo toca (lo que se ve en los sellos A/B/X/Y es lo que vale) */ if (e) hold('b' + j, e === 1, b, 80 + k * 8 + j % 8); });
       // Options / + = tocar el botón principal de la pantalla (p. ej. «¡A jugar!» cuando todos están listos)
       if (edge(9) === 1 && navAllowed(k, n)) { if (!focus || !reachable().includes(focus)) move(0, 0); press(); }
       return; }
