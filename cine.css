@@ -1,0 +1,137 @@
+/* Cinemáticas estilo anime (cine.js) */
+.kc-svg{display:block;width:100%;height:100%;overflow:visible}
+@keyframes kcSpin{to{transform:rotate(360deg)}}
+@keyframes kcFadeIn{from{opacity:0}}
+@keyframes kcStreak{from{transform:translateX(-120%)}to{transform:translateX(330%)}}
+@keyframes kcStreakR{from{transform:translateX(120%)}to{transform:translateX(-330%)}}
+
+/* ---------- transición ---------- */
+.kc-wipe{position:fixed;inset:0;z-index:640;pointer-events:all;overflow:hidden}
+.kc-wipe .kc-base{position:absolute;inset:0;background:radial-gradient(circle at 50% 46%,#3a1424,#0c060a 72%);opacity:0;animation:kcBase .2s .3s forwards}
+@keyframes kcBase{to{opacity:1}}
+.kc-wipe .kc-band{position:absolute;left:-60%;width:220%;height:36%;transform:skewY(-12deg) translateX(-112%);animation:kcBandIn .46s cubic-bezier(.75,0,.25,1) forwards;box-shadow:inset 0 .5vmin 0 #f6c95a88;will-change:transform}
+.kc-wipe .kc-band:nth-of-type(1){top:-26%;background:linear-gradient(180deg,#1a0d14,#2e1323);animation-delay:0s}
+.kc-wipe .kc-band:nth-of-type(2){top:4%;background:linear-gradient(180deg,#e03246,#8f0f22);animation-delay:.04s}
+.kc-wipe .kc-band:nth-of-type(3){top:34%;background:linear-gradient(180deg,#ffd77a,#c98a1f 70%,#8a5510);animation-delay:.08s}
+.kc-wipe .kc-band:nth-of-type(4){top:64%;background:linear-gradient(180deg,#c21c33,#6d0a19);animation-delay:.12s}
+.kc-wipe .kc-band:nth-of-type(5){top:94%;background:linear-gradient(180deg,#2e1323,#0c060a);animation-delay:.16s}
+@keyframes kcBandIn{to{transform:skewY(-12deg) translateX(0)}}
+@keyframes kcBandOut{from{transform:skewY(-12deg) translateX(0)}to{transform:skewY(-12deg) translateX(112%)}}
+.kc-wipe.out .kc-band{animation:kcBandOut .5s cubic-bezier(.75,0,.25,1) forwards}
+.kc-wipe.out .kc-band:nth-of-type(2){animation-delay:.03s}.kc-wipe.out .kc-band:nth-of-type(3){animation-delay:.06s}.kc-wipe.out .kc-band:nth-of-type(4){animation-delay:.09s}.kc-wipe.out .kc-band:nth-of-type(5){animation-delay:.12s}
+.kc-wipe.out .kc-base{animation:kcBaseOut .25s forwards;opacity:1}
+@keyframes kcBaseOut{to{opacity:0}}
+.kc-wipe .kc-rays{position:absolute;left:50%;top:46%;width:240vmax;height:240vmax;margin:-120vmax 0 0 -120vmax;background:repeating-conic-gradient(from 0deg,#fff0 0deg 5deg,#ffe2a022 5deg 6.5deg);opacity:0;animation:kcRays .25s .3s forwards,kcSpin 8s linear infinite}
+@keyframes kcRays{to{opacity:1}}
+.kc-wipe.out .kc-rays{animation:kcBaseOut .2s forwards,kcSpin 8s linear infinite;opacity:1}
+.kc-wipe .kc-emb{position:absolute;left:50%;top:46%;width:min(30vmin,210px);height:min(30vmin,210px);transform:translate(-50%,-50%) scale(0) rotate(-25deg);animation:kcEmb .5s .26s cubic-bezier(.3,1.7,.5,1) forwards}
+.kc-wipe .kc-emb>.kc-svg{position:relative;filter:drop-shadow(0 1vmin 0 #0007) drop-shadow(0 0 2.5vmin #ffb84a88)}
+.kc-wipe .kc-ring{position:absolute;inset:-22%;border-radius:50%;background:conic-gradient(from 0deg,#fff3c2,#c98a1f,#fff3c2,#8a5510,#fff3c2,#c98a1f,#fff3c2);-webkit-mask:radial-gradient(circle,#0000 64%,#000 65%,#000 69%,#0000 70%,#0000 76%,#000 77%,#000 78%,#0000 79%);mask:radial-gradient(circle,#0000 64%,#000 65%,#000 69%,#0000 70%,#0000 76%,#000 77%,#000 78%,#0000 79%);animation:kcSpin 4s linear infinite}
+.kc-wipe .kc-lab{position:absolute;left:50%;top:118%;transform:translateX(-50%);text-align:center;white-space:nowrap;line-height:1}
+.kc-wipe .kc-lab b{display:block;font:400 min(15vmin,96px)/1 'Yuji Syuku','Hiragino Mincho ProN','Yu Mincho',serif;color:#ffe9a8;-webkit-text-stroke:.35vmin #3a1206;filter:drop-shadow(0 .6vmin 0 #0009)}
+.kc-wipe .kc-lab small{display:block;margin-top:1vmin;font:800 min(3.6vmin,22px)/1 'Baloo 2',system-ui;letter-spacing:.5em;padding-left:.5em;color:#fff}
+@keyframes kcEmb{to{transform:translate(-50%,-50%) scale(1) rotate(0)}}
+.kc-wipe.out .kc-emb{animation:kcEmbOut .38s ease-in forwards;transform:translate(-50%,-50%) scale(1)}
+@keyframes kcEmbOut{to{transform:translate(-50%,-50%) scale(1.6);opacity:0}}
+.kc-wipe s{position:absolute;left:var(--x);top:-8%;width:calc(26px * var(--s));height:calc(26px * var(--s));text-decoration:none;animation:kcPetal 1.15s var(--d) linear forwards}
+.kc-wipe s svg{width:100%;height:100%;display:block}
+@keyframes kcPetal{from{transform:translate(0,0) rotate(var(--r))}to{transform:translate(-14vw,118vh) rotate(calc(var(--r) + 560deg))}}
+
+/* ---------- cara a cara ---------- */
+.kc-vs{position:fixed;inset:0;z-index:650;overflow:hidden;pointer-events:all;font-family:'Baloo 2',system-ui;-webkit-user-select:none;user-select:none}
+.kc-shk{position:absolute;inset:0;animation:kcShake .42s .62s linear both}
+@keyframes kcShake{0%,100%{transform:none}15%{transform:translate(-1.6vmin,1vmin)}30%{transform:translate(1.4vmin,-1.2vmin)}45%{transform:translate(-1vmin,-.6vmin)}60%{transform:translate(.8vmin,.8vmin)}80%{transform:translate(-.4vmin,.3vmin)}}
+.kc-vs .kc-bg{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,#2c1424,#06030a 72%);animation:kcFadeIn .16s both}
+.kc-vs .kc-bg::after{content:'';position:absolute;left:50%;top:50%;width:240vmax;height:240vmax;margin:-120vmax 0 0 -120vmax;background:repeating-conic-gradient(from 0deg,#fff0 0deg 3deg,#ffffff12 3deg 3.7deg,#fff0 3.7deg 7deg);animation:kcSpin 9s linear infinite}
+.kc-side{position:absolute;inset:0;overflow:hidden}
+.kc-l{clip-path:polygon(0 0,57% 0,43% 100%,0 100%);background:linear-gradient(105deg,color-mix(in srgb,var(--a) 90%,#fff 10%),color-mix(in srgb,var(--a) 55%,#000) 38%,#07040a 62%);animation:kcInL .42s .04s cubic-bezier(.2,.9,.2,1) both}
+.kc-r{clip-path:polygon(57% 0,100% 0,100% 100%,43% 100%);background:linear-gradient(-75deg,color-mix(in srgb,var(--b) 90%,#fff 10%),color-mix(in srgb,var(--b) 55%,#000) 38%,#07040a 62%);animation:kcInR .42s .1s cubic-bezier(.2,.9,.2,1) both}
+@keyframes kcInL{from{transform:translateX(-100%)}}
+@keyframes kcInR{from{transform:translateX(100%)}}
+.kc-port .kc-l{clip-path:polygon(0 0,100% 0,100% 44%,0 56%);background:linear-gradient(170deg,color-mix(in srgb,var(--a) 90%,#fff 10%),color-mix(in srgb,var(--a) 55%,#000) 30%,#07040a 56%)}
+.kc-port .kc-r{clip-path:polygon(0 56%,100% 44%,100% 100%,0 100%);background:linear-gradient(-10deg,color-mix(in srgb,var(--b) 90%,#fff 10%),color-mix(in srgb,var(--b) 55%,#000) 30%,#07040a 56%)}
+.kc-strk{position:absolute;inset:0;overflow:hidden}
+.kc-strk i{position:absolute;left:0;height:max(2px,.35vmin);border-radius:9px;background:linear-gradient(90deg,#fff0,#fff 70%,#fff0);animation:kcStreak var(--t) var(--d) linear infinite both}
+.kc-r .kc-strk i{left:auto;right:0;background:linear-gradient(-90deg,#fff0,#fff 70%,#fff0);animation-name:kcStreakR}
+.kc-kan{position:absolute;top:50%;font:400 70vmin/1 'Yuji Syuku','Hiragino Mincho ProN','Yu Mincho',serif;color:#fff;opacity:.1;transform:translateY(-50%)}
+.kc-l .kc-kan{left:-4vmin}.kc-r .kc-kan{right:-4vmin}
+.kc-port .kc-kan{font-size:52vmax;top:auto;transform:none}.kc-port .kc-l .kc-kan{top:-6vmax;right:-4vmin;left:auto}.kc-port .kc-r .kc-kan{bottom:-6vmax;left:-4vmin;right:auto}
+.kc-pic{position:absolute;bottom:-2%;height:86vh;max-width:44vw;object-fit:contain;object-position:bottom;filter:drop-shadow(0 0 2.4vmin var(--g)) drop-shadow(0 1.2vmin 0 #0009)}
+.kc-l .kc-pic{--g:var(--a);left:4%;object-position:bottom left;animation:kcPicL 2.6s .12s cubic-bezier(.1,.9,.2,1) both}
+.kc-r .kc-pic{--g:var(--b);right:4%;object-position:bottom right;animation:kcPicR 2.6s .18s cubic-bezier(.1,.9,.2,1) both}
+.kc-pic.flip{scale:-1 1}
+@keyframes kcPicL{0%{transform:translateX(-70%) skewX(-10deg);opacity:0}16%{transform:translateX(0) skewX(0);opacity:1}100%{transform:translateX(3%) scale(1.05);opacity:1}}
+@keyframes kcPicR{0%{transform:translateX(70%) skewX(10deg);opacity:0}16%{transform:translateX(0) skewX(0);opacity:1}100%{transform:translateX(-3%) scale(1.05);opacity:1}}
+.kc-port .kc-pic{height:40vh;max-width:62vw}
+.kc-port .kc-l .kc-pic{bottom:auto;top:5%;left:3%}.kc-port .kc-r .kc-pic{bottom:3%;right:3%}
+.kc-nm{position:absolute;display:flex;flex-direction:column;gap:.6vmin;padding:1.2vmin 3.2vmin 1.4vmin;background:linear-gradient(90deg,#07040aee,#07040a99);transform:skewX(-12deg);max-width:42vw}
+.kc-nm b{font:800 min(7vmin,54px)/1 'Baloo 2',system-ui;color:#fff;font-style:italic;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;filter:drop-shadow(0 .4vmin 0 #000)}
+.kc-nm small{font:700 min(3vmin,20px)/1 'Baloo 2',system-ui;color:#ffd77a;letter-spacing:.25em;text-transform:uppercase;white-space:nowrap}
+.kc-l .kc-nm{left:3%;top:9%;border-left:1.4vmin solid var(--a);animation:kcNmL .4s .5s cubic-bezier(.2,1.3,.4,1) both}
+.kc-r .kc-nm{right:3%;bottom:9%;border-right:1.4vmin solid var(--b);text-align:right;align-items:flex-end;animation:kcNmR .4s .56s cubic-bezier(.2,1.3,.4,1) both}
+.kc-port .kc-l .kc-nm{left:auto;right:4%;top:auto;bottom:calc(50% + 9vmin);max-width:60vw}
+.kc-port .kc-r .kc-nm{right:auto;left:4%;bottom:auto;top:calc(50% + 9vmin);max-width:60vw;border-right:0;border-left:1.4vmin solid var(--b);text-align:left;align-items:flex-start}
+@keyframes kcNmL{from{transform:skewX(-12deg) translateX(-60vw)}}
+@keyframes kcNmR{from{transform:skewX(-12deg) translateX(60vw)}}
+.kc-slash{position:absolute;left:50%;top:50%;width:max(4px,1vmin);height:170vmax;background:linear-gradient(#fff0,#fff 25%,#fff 75%,#fff0);box-shadow:0 0 2.5vmin #fff,0 0 6vmin #ffd27a;transform:translate(-50%,-50%) rotate(var(--sl)) scaleY(0);animation:kcSlash .3s .3s cubic-bezier(.6,0,.2,1) forwards}
+@keyframes kcSlash{to{transform:translate(-50%,-50%) rotate(var(--sl)) scaleY(1)}}
+.kc-sw{position:absolute;left:50%;top:50%;width:21vmin;height:64vmin;margin:-20.5vmin 0 0 -10.5vmin;transform-origin:50% 32%;filter:drop-shadow(0 0 2vmin #fff8)}
+.kc-sw svg{width:100%;height:100%;display:block;overflow:visible}
+.kc-sw1{animation:kcSw1 .32s .3s cubic-bezier(.5,0,.4,1.3) both}
+.kc-sw2{animation:kcSw2 .32s .3s cubic-bezier(.5,0,.4,1.3) both}
+@keyframes kcSw1{from{transform:translate(-80vw,30vh) rotate(-170deg)}to{transform:rotate(-38deg)}}
+@keyframes kcSw2{from{transform:translate(80vw,30vh) rotate(170deg)}to{transform:rotate(38deg)}}
+.kc-sparks{position:absolute;left:50%;top:50%}
+.kc-sparks i{position:absolute;left:0;top:0;width:calc(9vmin * var(--w));height:max(2px,.6vmin);margin-top:-.3vmin;border-radius:9px;background:linear-gradient(90deg,#fff0,#fff,#ffd27a);transform-origin:0 50%;transform:rotate(var(--a)) translateX(2vmin) scaleX(0);opacity:0;animation:kcSpark .55s .62s cubic-bezier(.1,.8,.3,1) forwards}
+@keyframes kcSpark{0%{opacity:1;transform:rotate(var(--a)) translateX(2vmin) scaleX(1.4)}100%{opacity:0;transform:rotate(var(--a)) translateX(var(--d)) scaleX(.2)}}
+.kc-vstx{position:absolute;left:50%;top:50%;display:flex;transform:translate(-50%,-50%);font:800 min(30vmin,240px)/.8 'Baloo 2',system-ui;font-style:italic;letter-spacing:-.04em;filter:drop-shadow(0 1.2vmin 0 #000) drop-shadow(0 0 4vmin #ff7a00)}
+.kc-vstx span{display:block;padding:0 .04em;background:linear-gradient(180deg,#fffbe6 0%,#ffe08a 38%,#e09a1e 52%,#7a3c00 58%,#ffd35a 80%,#fff2b8 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:.5vmin #2a0e00;animation:kcV .42s .62s cubic-bezier(.2,1.4,.4,1) both}
+.kc-vstx span+span{animation-delay:.7s}
+@keyframes kcV{0%{transform:scale(3.4) rotate(-14deg);opacity:0}100%{transform:none;opacity:1}}
+.kc-title{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:.6vmin;padding:1.2vmin 7vmin;background:linear-gradient(90deg,#0000,#07040af0 18%,#07040af0 82%,#0000);border-block:.35vmin solid #e8b44a;white-space:nowrap;animation:kcTitle .45s .9s cubic-bezier(.2,1.2,.4,1) both}
+.kc-title b{font:800 min(5vmin,36px)/1 'Baloo 2',system-ui;color:#ffe9a8;letter-spacing:.22em;padding-left:.22em}
+.kc-title small{font:700 min(3vmin,20px)/1 'Baloo 2',system-ui;color:#fff;letter-spacing:.12em}
+.kc-port .kc-title{bottom:2.5%}
+.kc-port .kc-r .kc-pic{bottom:11%}
+@keyframes kcTitle{from{opacity:0;clip-path:inset(0 50%)}to{opacity:1;clip-path:inset(0 0)}}
+.kc-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;animation:kcFlash .4s .62s ease-out both}
+@keyframes kcFlash{0%{opacity:.95}100%{opacity:0}}
+.kc-vs.out .kc-l{animation:kcOutL .45s cubic-bezier(.7,0,.3,1) forwards}
+.kc-vs.out .kc-r{animation:kcOutR .45s cubic-bezier(.7,0,.3,1) forwards}
+@keyframes kcOutL{to{transform:translateX(-105%)}}
+@keyframes kcOutR{to{transform:translateX(105%)}}
+.kc-vs.out .kc-bg,.kc-vs.out .kc-slash,.kc-vs.out .kc-title{animation:kcBaseOut .3s forwards}
+.kc-vs.out .kc-sw,.kc-vs.out .kc-vstx{animation:kcGone .35s ease-in forwards}
+@keyframes kcGone{to{opacity:0;scale:1.5}}
+.kc-vs.out{pointer-events:none}
+
+/* ---------- anuncio ---------- */
+.kc-card{position:fixed;inset:0;z-index:630;pointer-events:none;display:grid;place-items:center;background:#0004;animation:kcFadeIn .2s both}
+.kc-card.out{animation:kcBaseOut .4s forwards}
+.kc-cb{position:relative;width:100%;height:clamp(120px,30vmin,250px);background:linear-gradient(180deg,#0b0710,#1f1022 50%,#0b0710);border-block:.5vmin solid #e8b44a;box-shadow:0 0 0 .5vmin #0008,0 1.5vmin 5vmin #000c;transform:skewY(-4deg) scaleY(0);animation:kcCbIn .3s cubic-bezier(.2,1.25,.3,1) forwards;overflow:hidden}
+.kc-cb::after{content:'';position:absolute;top:0;bottom:0;width:30%;left:-40%;background:linear-gradient(100deg,#fff0,#fff5,#fff0);animation:kcSweep .7s .35s ease-out forwards}
+@keyframes kcSweep{to{left:120%}}
+@keyframes kcCbIn{to{transform:skewY(-4deg) scaleY(1)}}
+.kc-card.out .kc-cb{animation:kcCbOut .35s ease-in forwards;transform:skewY(-4deg) scaleY(1)}
+@keyframes kcCbOut{to{transform:skewY(-4deg) scaleY(0)}}
+.kc-cb .kc-strk i{background:linear-gradient(90deg,#fff0,var(--c) 70%,#fff0)}
+.kc-ckan{position:absolute;right:2%;top:50%;transform:translateY(-50%) skewY(4deg);font:400 min(34vmin,280px)/1 'Yuji Syuku','Hiragino Mincho ProN','Yu Mincho',serif;color:var(--c);opacity:.22;white-space:nowrap}
+.kc-cin{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:3.5vmin;transform:skewY(4deg)}
+.kc-cemb{width:clamp(80px,22vmin,190px);height:clamp(80px,22vmin,190px);flex:none;filter:drop-shadow(0 .8vmin 0 #0008) drop-shadow(0 0 3vmin color-mix(in srgb,var(--c) 70%,#0000));animation:kcEmbC .45s .12s cubic-bezier(.3,1.7,.5,1) both}
+@keyframes kcEmbC{from{transform:scale(0) rotate(-40deg)}}
+.kc-ctx{display:flex;flex-direction:column;gap:1vmin;animation:kcTx .38s .16s cubic-bezier(.2,1.2,.4,1) both}
+@keyframes kcTx{from{transform:translateX(45vw) skewX(-25deg);opacity:0}}
+.kc-ctx{max-width:68vw}.kc-ctx b{font:800 min(10vmin,76px,7.2vw)/1.05 'Baloo 2',system-ui;font-style:italic;color:#fff;-webkit-text-stroke:.35vmin color-mix(in srgb,var(--c) 70%,#000);paint-order:stroke fill;filter:drop-shadow(0 .6vmin 0 #000) drop-shadow(0 0 2.5vmin var(--c))}
+.kc-ctx small{font:700 min(3.6vmin,24px)/1.1 'Baloo 2',system-ui;color:#ffe2a0;letter-spacing:.12em}
+
+/* emblemas dentro de otros lugares */
+.kc-askemb{width:84px;height:84px;margin:0 auto 4px;filter:drop-shadow(0 4px 0 #0005)}
+.fz-tlab i.kc-ic{display:block;width:min(56px,10vw);height:min(56px,10vw)}
+@media (prefers-reduced-motion:reduce){.kc-shk{animation:none}.kc-strk i{animation-duration:2s}}
+.kc-bi{display:inline-block;width:1.25em;height:1.25em;vertical-align:-.3em;margin:0 .12em;font-style:normal}
+.kc-coin{width:1em;height:1em;vertical-align:-.15em}
+.kc-num{display:inline-grid;place-items:center;width:1.3em;height:1.3em;border-radius:50%;background:#c21c33;color:#fff;font:800 .8em/1 'Baloo 2',system-ui;font-style:normal;vertical-align:.05em;margin-right:.25em}
+.kc-ctx small .fz-ico,.kc-ctx small img{height:1.2em;vertical-align:middle}
+.fz-ban .kc-bi{width:1.4em;height:1.4em}
+.fz-ban .big .kc-bi{width:.9em;height:.9em;vertical-align:-.1em}
+.fz-cs-dice .kc-big{display:block;width:1em;height:1em;margin:0 auto}
