@@ -180,43 +180,43 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '🍵', d: 'Cuatro pasos: calienta
     const offT = C.pads(S0.pl, 'tap', (i) => input(i)); let offL = null;
     const fire = (p, t) => { const h = p.heat, u = p.fu.userData; u.coal.emissiveIntensity = .35 + h * 2.2 + Math.sin(t * 9 + p.g.position.x) * .15; u.gl.material.opacity = .25 + h * .7; u.gl.scale.setScalar(.4 + h * .5); };
     // 1. calentar el agua
-    jact('bow'); P.forEach(p => p.gauge.visible = true); await C.banner('<b>1. Calienta el agua</b><small>Toca para avivar el carbón y deja la aguja en la banda dorada</small>', 2000); await C.countdown(); phase = 1; let ck = clock(6);
+    jact('bow'); P.forEach(p => p.gauge.visible = true); await C.banner('<b>1. Calienta el agua</b><small>Toca para avivar el carbón y deja la aguja en la banda dorada</small>', 1800); await C.countdown(); phase = 1; let ck = clock(6);
     await runLoop(st, (t, dt) => { ck.set(t); P.forEach((p, i) => { if (p.cpu) { p.acc += dt * (p.heat < .74 ? 8 : p.heat < .8 ? 2.5 : 0); while (p.acc > 1) { p.acc -= 1; input(i); } } p.heat = Math.max(0, p.heat - dt * .12); p.fill.scale.y = Math.max(.01, p.heat * 1.5); p.fill.position.y = .1 + p.heat * .75; p.flame.scale.setScalar(Math.max(.3, p.flame.scale.x * Math.pow(.4, dt))); fire(p, t);
       p.steam.forEach((s, k) => { const q = (t * .8 + k / 5) % 1; s.position.set(Math.sin(q * 5 + k) * .08, .4 + q * 1.3, 0); s.scale.setScalar(.25 + q * .5); s.material.opacity = p.heat * .55 * (1 - q); }); tg.set(i, Math.round(p.heat * 100) + '°'); }); tg.place(); return t >= 6 * TS; });
-    ck.rm(); phase = 0; P.forEach(p => { p.sc[0] = Math.max(0, Math.round(100 - Math.abs(p.heat - .8) * 400)); }); P.forEach((p, i) => tg.set(i, `Fuego <b>${p.sc[0]}</b>`)); await sleep(1200); P.forEach(p => p.gauge.visible = false);
+    ck.rm(); phase = 0; P.forEach(p => { p.sc[0] = Math.max(0, Math.round(100 - Math.abs(p.heat - .8) * 400)); }); P.forEach((p, i) => tg.set(i, `Fuego <b>${p.sc[0]}</b>`)); await sleep(850); P.forEach(p => p.gauge.visible = false);
     // 2. verter el agua con el hishaku hasta la línea dorada
     P.forEach(p => { p.line.visible = true; p.ladle.userData.home = [p.ladle.parent, p.ladle.position.clone(), p.ladle.rotation.clone()]; p.g.attach(p.ladle); });
-    await C.banner('<b>2. Vierte el agua</b><small>Toca para dejar de verter justo en la línea dorada</small>', 2000); await C.countdown(); phase = 2; const stopAt = P.map(() => rnd(.66, .78)); const TW = new TH.Vector3(.5, 1.12, .42);
+    await C.banner('<b>2. Vierte el agua</b><small>Toca para dejar de verter justo en la línea dorada</small>', 1700); await (G.FZ_RITMO ? G.FZ_RITMO.go() : C.countdown()); phase = 2; const stopAt = P.map(() => rnd(.66, .78)); const TW = new TH.Vector3(.5, 1.12, .42);
     await runLoop(st, (t, dt) => { P.forEach((p, i) => { if (!p.stop) { p.water = Math.min(1.2, p.water + dt * (.18 + p.water * .5)); if (p.cpu && p.water >= stopAt[i]) input(i); }
         p.ladle.position.lerp(p.stop ? new TH.Vector3(-.2, .9, .1) : TW, Math.min(1, dt * 6)); p.ladle.rotation.set(0, PI, p.stop ? .3 : -.55 + Math.sin(t * 6) * .04);
         const f = Math.min(1, p.water / .7 * .72); level(p, Math.max(.02, f)); p.tea.material.opacity = Math.min(.85, p.water * 3); p.tea.material.color.set(0xbfe3f5);
         p.stream.visible = !p.stop && p.water > .01; if (p.stream.visible) { const top = .07 + 1.0, bot = .07 + liqY(p.f) * .92; p.stream.scale.y = top - bot; p.stream.position.set(.52, (top + bot) / 2, .42); if (Math.random() < .4) st.burst(p.g.position.clone().add(new TH.Vector3(.52, bot + .05, .43)), '#dff4ff', 1, { spd: .6, size: .1, life: 260, g: 6 }); }
         tg.set(i, Math.round(p.water / .7 * 100) + '%'); }); tg.place(); return P.every(p => p.stop) || t > 7 * TS; });
-    phase = 0; P.forEach(p => { p.stop = true; p.stream.visible = false; p.sc[1] = Math.max(0, Math.round(100 - Math.abs(p.water - .7) * 350)); }); P.forEach((p, i) => tg.set(i, `Agua <b>${p.sc[1]}</b>`)); await sleep(1000);
+    phase = 0; P.forEach(p => { p.stop = true; p.stream.visible = false; p.sc[1] = Math.max(0, Math.round(100 - Math.abs(p.water - .7) * 350)); }); P.forEach((p, i) => tg.set(i, `Agua <b>${p.sc[1]}</b>`)); await sleep(750);
     P.forEach(p => { const [par, pos, rot] = p.ladle.userData.home; par.add(p.ladle); p.ladle.position.copy(pos); p.ladle.rotation.copy(rot); p.line.visible = false; }); await sleep(200);
     // 3. dos cucharadas con el chashaku
-    P.forEach(p => { p.spoon.visible = true; p.rest.visible = false; p.heap.visible = true; }); await C.banner('<b>3. Dos cucharadas de matcha</b><small>Toca cuando la cuchara esté sobre la taza. ¡Solo tienes 2 intentos!</small>', 2200); await C.countdown(); phase = 3; const sp = P.map(() => rnd(2.2, 3.2)), ph = P.map(() => rnd(0, 6)), GREEN = new TH.Color(0x5f9a2e), BLUE = new TH.Color(0xbfe3f5);
+    P.forEach(p => { p.spoon.visible = true; p.rest.visible = false; p.heap.visible = true; }); await C.banner('<b>3. Dos cucharadas de matcha</b><small>Toca cuando la cuchara esté sobre la taza. ¡Solo tienes 2 intentos!</small>', 1900); await (G.FZ_RITMO ? G.FZ_RITMO.go() : C.countdown()); phase = 3; const sp = P.map(() => rnd(2.2, 3.2)), ph = P.map(() => rnd(0, 6)), GREEN = new TH.Color(0x5f9a2e), BLUE = new TH.Color(0xbfe3f5);
     await runLoop(st, (t, dt) => { P.forEach((p, i) => { p.cool = Math.max(0, (p.cool || 0) - dt); p.spoon.position.x = .62 + Math.sin(t * sp[i] + ph[i]) * 1.1; p.spoon.rotation.z = Math.cos(t * sp[i] + ph[i]) * .08; p.heap.visible = p.cool <= 0 && p.tries < 2;
         if (p.cpu && p.tries < 2 && !p.cool && Math.abs(p.spoon.position.x - .62) < (Math.random() < G.FZ_P(p.cpu, .03) ? 1 : .18)) input(i); p.tea.material.color.lerp(p.scoops ? GREEN : BLUE, dt * 3); if (p.scoops) p.tea.material.opacity = Math.min(1, p.tea.material.opacity + dt);
         tg.set(i, dot('#6aa83a').repeat(p.scoops) + dot('rgba(255,255,255,.35)').repeat(2 - p.tries)); }); tg.place(); return P.every(p => p.tries >= 2) || t > 9 * TS; });
     phase = 0; P.forEach(p => { p.spoon.visible = false; p.rest.visible = true; }); await sleep(600);
     // 4. batir con el chasen
     offT(); offL = pads2(S0.pl, (i, s) => input(i, s), ['◀', '▶']); P.forEach(p => { p.whisk.position.set(0, liqY(p.f) + .2, 0); p.whisk.rotation.set(0, 0, 0); });
-    await C.banner('<b>4. ¡Bate el matcha!</b><small>Alterna los dos botones lo más rápido que puedas</small>', 2000); await C.countdown(); phase = 4; ck = clock(7);
+    await C.banner('<b>4. ¡Bate el matcha!</b><small>Alterna los dos botones lo más rápido que puedas</small>', 1700); await (G.FZ_RITMO ? G.FZ_RITMO.go() : C.countdown()); phase = 4; ck = clock(7);
     await runLoop(st, (t, dt) => { ck.set(t); P.forEach((p, i) => { if (p.cpu) { p.acc += dt * rnd(8, 12); while (p.acc > 1) { p.acc -= 1; input(i, 1 - Math.max(0, p.last)); } } p.whisk.position.x *= Math.pow(.05, dt); p.whisk.rotation.z *= Math.pow(.05, dt); p.whisk.rotation.y += dt * 4;
         const f = Math.min(1, p.strokes / 80); p.foam.material.opacity = f; p.foam.material.map.rotation = t * .3; p.foam.position.y = p.tea.position.y + .006 + f * .03; tg.set(i, `Espuma <b>${Math.round(f * 100)}</b>`); }); tg.place(); return t >= 7 * TS; });
     ck.rm(); offL(); phase = 0; P.forEach(p => { p.sc[3] = Math.min(100, Math.round(p.strokes / 80 * 100)); p.whisk.position.copy(p.wRest); p.whisk.rotation.set(0, 0, 0); });
     // el maestro camina a cada puesto, levanta la taza, la prueba con una reverencia y da su calificación
-    tg.rm(); await C.banner('<b>El maestro del té prueba cada taza…</b>', 1500); const tot = P.map(p => p.sc[0] * .2 + p.sc[1] * .2 + p.sc[2] * .25 + p.sc[3] * .35);
+    tg.rm(); await C.banner('<b>El maestro del té prueba cada taza…</b>', 1200); const tot = P.map(p => p.sc[0] * .2 + p.sc[1] * .2 + p.sc[2] * .25 + p.sc[3] * .35);
     const walk = async (to, ms) => { const from = judge.position.clone(), a = Math.atan2(to.x - from.x, to.z - from.z); if (from.distanceTo(to) > .2) { const r0 = judge.rotation.y; await st.tween(250, (k) => { judge.rotation.y = r0 + Math.atan2(Math.sin(a - r0), Math.cos(a - r0)) * k; }); }
       await st.tween(ms, (k) => judge.position.lerpVectors(from, to, k)); };
     const stars = [], post = st.post; st.post = null; // el guardián de encuadre alejaría los acercamientos
-    for (let i = 0; i < n; i++) { const p = P[i], to = p.g.position.clone().add(new TH.Vector3(1.05, 0, -1.2)); stars.forEach(s => s.visible = false); await walk(to, 1100);
+    for (let i = 0; i < n; i++) { const p = P[i], to = p.g.position.clone().add(new TH.Vector3(1.05, 0, -1.2)); stars.forEach(s => s.visible = false); await walk(to, 750); // ritmo: antes 1.1 s por puesto
       st.look(to.clone().setY(to.y + 1.1), 4.4, 1.6); const r0 = judge.rotation.y; await st.tween(250, (k) => { judge.rotation.y = r0 + Math.atan2(Math.sin(-r0), Math.cos(-r0)) * k; });
-      const b0 = p.bowl.position.clone(), b1 = new TH.Vector3(1.05, 1.05, -.72); await st.tween(450, (k) => { p.bowl.position.lerpVectors(b0, b1, k); p.bowl.rotation.x = -k * .35; });
-      jact('bow'); await sleep(900); await st.tween(400, (k) => { p.bowl.position.lerpVectors(b1, b0, k); p.bowl.rotation.x = -(1 - k) * .35; });
-      const ns = Math.max(1, Math.min(5, Math.round(tot[i] / 20))), s = starSprite(ns); s.position.copy(to).add(new TH.Vector3(-.4, 2.45, .6)); sc.add(s); stars.push(s); drum(500); await sleep(500); C.sfx.hit(); if (ns >= 4) { C.sfx.fan(); st.burst(s.position.clone(), ['#ffe08a', '#fff4c0'], 24, { spd: 2, size: .2, g: 1 }); } p.mon.userData.hitK = 1; await sleep(650); }
-    const ord = rankBy(n, i => tot[i]), win = P[ord[0]]; await walk(win.g.position.clone().add(new TH.Vector3(1.05, 0, -1.3)), 900); { const r0 = judge.rotation.y; await st.tween(250, (k) => { judge.rotation.y = r0 + Math.atan2(Math.sin(-r0), Math.cos(-r0)) * k; }); }
-    stars.forEach(s => s.visible = true); jact('cheer'); st.post = post; view(); await sleep(1300); return ord;
+      const b0 = p.bowl.position.clone(), b1 = new TH.Vector3(1.05, 1.05, -.72); await st.tween(380, (k) => { p.bowl.position.lerpVectors(b0, b1, k); p.bowl.rotation.x = -k * .35; });
+      jact('bow'); await sleep(600); await st.tween(320, (k) => { p.bowl.position.lerpVectors(b1, b0, k); p.bowl.rotation.x = -(1 - k) * .35; });
+      const ns = Math.max(1, Math.min(5, Math.round(tot[i] / 20))), s = starSprite(ns); s.position.copy(to).add(new TH.Vector3(-.4, 2.45, .6)); sc.add(s); stars.push(s); drum(400); await sleep(400); C.sfx.hit(); if (ns >= 4) { C.sfx.fan(); st.burst(s.position.clone(), ['#ffe08a', '#fff4c0'], 24, { spd: 2, size: .2, g: 1 }); } p.mon.userData.hitK = 1; await sleep(450); }
+    const ord = rankBy(n, i => tot[i]), win = P[ord[0]]; await walk(win.g.position.clone().add(new TH.Vector3(1.05, 0, -1.3)), 650); { const r0 = judge.rotation.y; await st.tween(250, (k) => { judge.rotation.y = r0 + Math.atan2(Math.sin(-r0), Math.cos(-r0)) * k; }); }
+    stars.forEach(s => s.visible = true); jact('cheer'); st.post = post; view(); await sleep(1000); return ord;
   } };
 })();
