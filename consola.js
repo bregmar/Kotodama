@@ -129,6 +129,8 @@
     window.addEventListener('keydown', key); foc(0);
   };
   T.openTitle = openTitle;
+  // al salir de un juego (Salir/terminar): directo al Inicio, sin la portada del juego (pedido de Mario)
+  K.toHome = () => { document.querySelectorAll('.kx-title').forEach(o => o.remove()); document.body.classList.remove('kx-game'); K._tab && K._tab('hub'); window.scrollTo(0, 0); };
 
   // «Volver» de los menús de juego: regresa a la portada del juego (o al Inicio si no hay)
   G.menu = () => { if (!document.querySelector('.kx-title')) toTab('hub'); };
