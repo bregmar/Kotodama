@@ -78,7 +78,7 @@ const kiteTex = (i) => X().canvasTex(256, 320, (c) => { const cc = X().COLS[i]; 
 const windTex = () => { const t = X().canvasTex(128, 512, (c) => { const gr = c.createLinearGradient(0, 0, 128, 0); gr.addColorStop(0, 'rgba(255,210,58,0)'); gr.addColorStop(.25, 'rgba(255,210,58,.35)'); gr.addColorStop(.5, 'rgba(255,240,170,.5)'); gr.addColorStop(.75, 'rgba(255,210,58,.35)'); gr.addColorStop(1, 'rgba(255,210,58,0)'); c.fillStyle = gr; c.fillRect(0, 0, 128, 512);
   c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineCap = 'round'; for (let k = 0; k < 14; k++) { const x = 18 + Math.random() * 92, y = Math.random() * 512, L = 40 + Math.random() * 70; c.lineWidth = 2 + Math.random() * 4; c.beginPath(); c.moveTo(x, y); c.bezierCurveTo(x + 14, y - L * .33, x - 14, y - L * .66, x, y - L); c.stroke(); } });
   t.wrapS = t.wrapT = T().RepeatWrapping; return t; };
-MINI.tako = { noDress: true, n: 'Cometa en el Viento', e: '🪁', d: 'Año Nuevo: todos vuelan su cometa japonesa. La franja de viento dorado se mueve de un lado a otro: usa ◀ ▶ para que tu cometa se quede dentro. ¡Mientras más tiempo dentro, más alto sube! 25 segundos.', how: () => '◀ ▶ Sigue el viento',
+MINI.tako = { noDress: true, n: 'Cometa en el Viento', e: '🪁', d: 'Año Nuevo: todos vuelan su cometa japonesa. La franja de viento dorado se mueve de un lado a otro: mueve tu cometa con las flechas para que se quede dentro. Dentro del viento tu cometa sube y sube sin parar (más rápido si no te sales); fuera, baja. Puntos: segundos dentro × 5 + metros de altura al final. 25 segundos.', how: () => '◀ ▶ Sigue el viento',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#2f8cff', '#9fd8ff', '#ffe2b0'); st.setScene(sc); const n = S0.pl.length, D = 25;
     const bg = takoBack(st, sc);
     // en vertical los carriles se acercan y el movimiento se dibuja más angosto (la mecánica no cambia)
@@ -95,17 +95,20 @@ MINI.tako = { noDress: true, n: 'Cometa en el Viento', e: '🪁', d: 'Año Nuevo
       const km = kadomatsu(); km.position.set(-1.45 * VX - .2, 0, 1.6); g.add(km);
       const mat = mesh(new TH.CircleGeometry(.85, 24), Mt(col(i), { roughness: 1 }), 0, .03, 1.6); mat.rotation.x = -Math.PI / 2; g.add(mat);
       const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(0, 0, 1.6); g.add(mon);
-      P.push({ g, zone, wt, sparks, kite, tails, sline, mon, x: 0, v: 0, in: 0, h: 3.5, cpu: cpu(S0, i), skill: G.FZ_K(cpu(S0, i), 'g', rnd(.55, .9)), ix: 0, cool: 0, was: false }); }
+      P.push({ g, zone, wt, sparks, kite, tails, sline, mon, x: 0, v: 0, in: 0, h: 3, alt: 10, run: 0, cpu: cpu(S0, i), skill: G.FZ_K(cpu(S0, i), 'g', rnd(.55, .9)), ix: 0, cool: 0, was: false }); }
     // cámara que mete a todos (personajes de las orillas y cometas hasta arriba) según la forma de la pantalla
     const tv = Math.tan(((st.cam && st.cam.fov) || 45) * Math.PI / 360), hw = (n - 1) * LW / 2 + 1.9 * VX + 1.3, dd = Math.max(hw / (tv * a0), 4.9 / tv) + 1.6;
-    st.look(V3(0, 4.1 + (st.portrait ? Math.max(0, dd * tv - 5.7) * .45 : 0), 0), dd / (st.portrait ? 1.3 : 1), 1.4 / (st.portrait ? 1.25 : 1)); st.camP.copy(st.camT); const tg = F.tags(st, P.map(p => p.kite), 'sm'); P.forEach((p, i) => { p.kite.userData.tagY = 1.2; tg.set(i, '🪁 0'); });
+    st.look(V3(0, 4.1 + (st.portrait ? Math.max(0, dd * tv - 5.7) * .45 : 0), 0), dd / (st.portrait ? 1.3 : 1), 1.4 / (st.portrait ? 1.25 : 1)); st.camP.copy(st.camT); const tg = F.tags(st, P.map(p => p.kite), 'sm'); P.forEach((p, i) => { p.kite.userData.tagY = 1.2; tg.set(i, '10 m · 0 s'); });
     const press = (i, s) => { const p = P[i]; p.v += (s ? 1 : -1) * 1.5; C.tone(500 + s * 80, 0, .04, 'sine', .03); };
     const off = F.pads2(S0.pl, press); await C.countdown(); st._fzGo = true; const ck = F.clock(D); const seed = rnd(0, 9);
     await F.runLoop(st, (t, dt) => { ck.set(t); bg(t, dt); const zx = Math.sin(t * .9 + seed) * 1.15 + Math.sin(t * 2.1 + seed * 2) * .35 * Math.min(1, t / 10);
       P.forEach((p, i) => { p.zone.position.x = zx * VX; p.wt.offset.y -= dt * .9; const gust = Math.sin(t * 1.7 + i * 1.3) * .6; // ráfaga que empuja
         if (p.cpu) { p.cool -= dt; if (p.cool <= 0) { const err = (1 - p.skill) * Math.sin(t * 1.3 + i) * .9; const d = (zx + err) - (p.x + p.v * .45); if (Math.abs(d) > .2) press(i, d > 0 ? 1 : 0); p.cool = rnd(.18, .35); } }
         p.v += gust * dt; p.v *= Math.pow(.25, dt); p.x += p.v * dt; p.x = Math.max(-1.9, Math.min(1.9, p.x));
-        const inside = Math.abs(p.x - zx) < .75; if (inside) { p.in += dt; p.h = Math.min(6.8, p.h + dt * .4); } else p.h = Math.max(3, p.h - dt * .35);
+        const inside = Math.abs(p.x - zx) < .75;
+        // dentro del viento la cometa SIEMPRE sube (más rápido mientras más tiempo seguido); fuera baja. La altura visual se comprime para que siga subiendo sin salirse.
+        if (inside) { p.in += dt; p.run += dt; p.alt += dt * (3 + Math.min(4, p.run * .5)); } else { p.run = 0; p.alt = Math.max(5, p.alt - dt * 4); }
+        p.h = 3 + 3.9 * (1 - Math.exp(-(p.alt - 5) / 40)); p.kite.scale.setScalar(1 - .22 * (p.h - 3) / 3.9);
         if (inside && !p.was) { st.burst(p.kite.getWorldPosition(V3()), ['#ffe27a', '#ffffff'], 6, { spd: 1.2, size: .3 }); } p.was = inside;
         p.zone.material.opacity = inside ? .95 : .55; p.sparks.forEach((s, k) => { const u = ((t * .35 + s.userData.o) % 1); s.position.set(Math.sin(t * 2 + k) * .45 * VX, -4.5 + u * 9, .05); s.material.opacity = Math.sin(u * Math.PI) * (inside ? 1 : .5); });
         const kx = p.x * VX, ky = p.h + Math.sin(t * 3 + i) * .15; p.kite.position.set(kx, ky, -2); p.kite.rotation.z = -p.v * .15 + Math.sin(t * 4 + i) * .08; p.kite.rotation.x = -.15 + Math.sin(t * 2.3 + i) * .06;
@@ -113,9 +116,12 @@ MINI.tako = { noDress: true, n: 'Cometa en el Viento', e: '🪁', d: 'Año Nuevo
         p.mon.rotation.y = Math.max(-.5, Math.min(.5, kx * .25)); // mira hacia su cometa
         // hilo con curva (cuelga un poco) desde las manos hasta la cometa
         const a = V3(.3, 1.15, 1.75), b = V3(kx, ky - .55, -2), arr = p.sline.geometry.attributes.position; for (let k = 0; k < 18; k++) { const u = k / 17; arr.setXYZ(k, a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u - Math.sin(u * Math.PI) * .45, a.z + (b.z - a.z) * u); } arr.needsUpdate = true;
-        tg.set(i, `🪁 ${Math.round(p.in * 10) / 10}s`); });
+        tg.set(i, `${Math.round(p.alt)} m · ${(Math.round(p.in * 10) / 10).toFixed(1)} s`); });
       tg.place(); return t >= D; });
-    st._fzGo = false; off(); ck.rm(); await C.banner('⏱ ¡A recoger las cometas!', 1000); const order = F.rankBy(n, i => P[i].in); await win(st, P, order, p => p.kite); tg.rm(); return order; } };
+    st._fzGo = false; off(); ck.rm(); await C.banner('¡A recoger las cometas!', 1000);
+    // puntaje mezclado: tiempo dentro del viento + altura final de la cometa
+    P.forEach((p, i) => { p.pts = Math.round(p.in * 5 + p.alt); tg.set(i, `${(Math.round(p.in * 10) / 10).toFixed(1)} s × 5 + ${Math.round(p.alt)} m = ${p.pts}`); H5().pop(st, p.kite.getWorldPosition(V3()).add(V3(0, 1.3, 0)), `${p.pts} pts`, '#ffe27a'); }); tg.place(); C.sfx.coin && C.sfx.coin(2); await sleep(2200);
+    const order = F.rankBy(n, i => P[i].pts); await win(st, P, order, p => p.kite); tg.rm(); return order; } };
 
 // ===================== 2) Onsen: aguanta en el agua caliente =====================
 MINI.onsen = { noDress: true, n: 'Aguanta en el Onsen', e: '♨️', d: 'Todos en el baño termal. El agua se calienta cada vez más. Cada segundo dentro da puntos, pero en algún momento… ¡hierve! Toca para salir a tiempo. Si sigues dentro cuando hierve, no ganas nada esa ronda. Mira las burbujas y el vapor. 3 rondas.', how: () => '👆 Toca para salir',
