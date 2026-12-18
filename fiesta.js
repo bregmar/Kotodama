@@ -543,22 +543,25 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
   return { n: tot, num };
 };
 // tienda
+const BAG = '<svg class="tn-bag" viewBox="0 0 24 24"><path d="M8 8V6a4 4 0 0 1 8 0v2" fill="none" stroke="#6b3a17" stroke-width="2.4" stroke-linecap="round"/><rect x="3.5" y="8" width="17" height="13.5" rx="4" fill="#e0532a" stroke="#6b3a17" stroke-width="2"/><rect x="8" y="12" width="8" height="4" rx="1.5" fill="#ffd23a"/></svg>';
 const shopStop = async (i) => {
   const p = S.pl[i], IT = G.FZ_ITEMS, ks = Object.keys(IT);
-  if (p.items.length >= 3) { if (human(i)) await banner('🏪 Tu bolsa está llena (3 artículos)', 1000); return; }
-  if (!human(i)) { const L = cpuLv(i), can = ks.filter(k => IT[k].cost <= p.f - (p.f > sello() + 10 ? 0 : sello())).sort((a, b) => IT[b].cost - IT[a].cost); if (can.length && Math.random() < [.3, .7, .95][L]) { const k = L ? can[0] : can[ri(can.length)]; p.f -= IT[k].cost; p.sx.spent += IT[k].cost; p.items.push(k); sfx.coin(2); await banner(`🏪 ${esc(p.name)} compró <b>${IT[k].e} ${IT[k].n}</b>`, 1200); hud(); } return; }
+  if (p.items.length >= 3) { if (human(i)) await banner(`${BAG} Tu bolsa está llena (3 artículos)`, 1000); return; }
+  if (!human(i)) { const L = cpuLv(i), can = ks.filter(k => IT[k].cost <= p.f - (p.f > sello() + 10 ? 0 : sello())).sort((a, b) => IT[b].cost - IT[a].cost); if (can.length && Math.random() < [.3, .7, .95][L]) { const k = L ? can[0] : can[ri(can.length)]; p.f -= IT[k].cost; p.sx.spent += IT[k].cost; p.items.push(k); sfx.coin(2); await banner(`${esc(p.name)} compró <b>${G.FZ_ICO(k, 'sm')} ${IT[k].n}</b>`, 1200); hud(); } return; }
   focus(i, 6, 8);
-  const shop = () => ovl(`<div class="fz-shop"><div class="fz-roof"></div><div class="fz-sign">🦝 Tienda de Tanuki</div><div class="fz-cabin"><img class="fz-keeper" src="img/fiesta/pj/tanuki.png" alt=""><div class="fz-say">¡Bienvenido, ${esc(p.name)}! Toca un artículo y te cuento qué hace.</div>
+  // Mario 2026-12-18: tienda como puesto de festival con noren y farolitos, sin emojis; se entra con cinemática (fiesta-tienda.js)
+  const TN = G.FZ_TIENDA, LN = (ch) => TN ? TN.lantern(0, ch) : '';
+  const shop = () => ovl(`<div class="fz-shop"><div class="tn-top"><div class="tn-rod"></div><div class="tn-hang l">${LN('福')}</div><div class="tn-mini"><b>た</b></div><div class="tn-mini"><b>ぬ</b></div><div class="tn-mini"><div class="tn-crest"><b>狸</b></div></div><div class="tn-mini"><b>き</b></div><div class="tn-mini"><b>屋</b></div><div class="tn-hang r">${LN('店')}</div></div><div class="fz-cabin"><div class="tn-head"><img class="fz-keeper" src="img/fiesta/pj/tanuki-cut.webp" alt=""><div class="fz-say"><span class="tn-name">TANUKI</span>¡Bienvenido, ${esc(p.name)}! Toca un artículo y te cuento qué hace.</div></div>
     <div class="fz-shelf">${ks.map(k => `<button class="fz-it ${IT[k].cost > p.f ? 'no' : ''}" data-it="${k}"><span class="fz-ico">${G.FZ_ICO(k)}</span><b>${esc(IT[k].n)}</b><em><i class="fz-coin"></i>${IT[k].cost}</em></button>`).join('')}</div>
-    <div class="fz-wallet"><i class="fz-coin"></i><b>${p.f}</b> · 🎒 ${p.items.length}/3</div><button class="btn ghost wide" id="out">Salir de la tienda</button></div></div>`, 'fz-shopov');
-  await wipe(null, '🏮');
+    <div class="fz-wallet"><span><i class="fz-coin"></i> <b>${p.f}</b></span><span>${BAG} <b>${p.items.length}/3</b></span></div><button class="btn ghost wide" id="out">Salir de la tienda</button></div></div>`, 'fz-shopov tn-shop');
+  if (TN && TN.on()) await TN.intro(S, i); else await wipe(null, '店');
   while (p.items.length < 3) { const o = shop(); tone(660, 0, .1, 'sine', .06); tone(880, .1, .15, 'sine', .06);
     const r = await new Promise(res => { $('#out', o).onclick = () => res(null); $$('[data-it]', o).forEach(b => b.onclick = () => res(b.dataset.it)); });
-    if (!r) { o.remove(); return; } const it = IT[r]; $('.fz-say', o).innerHTML = `<b>${G.FZ_ICO(r, 'sm')} ${esc(it.n)}</b> · <i class="fz-coin"></i>${it.cost}<br>${esc(it.d)}${it.cost > p.f ? `<br><b style="color:#d7261e">Te faltan ${it.cost - p.f} fichas.</b>` : ''}<div class="fz-buy"><button class="btn ghost" id="no">Volver</button><button class="btn" id="yes" ${it.cost > p.f ? 'disabled' : ''}>¡Comprar!</button></div>`;
+    if (!r) { o.remove(); return; } const it = IT[r]; $('.fz-say', o).innerHTML = `<span class="tn-name">TANUKI</span><b>${G.FZ_ICO(r, 'sm')} ${esc(it.n)}</b> · <i class="fz-coin"></i>${it.cost}<br>${esc(it.d)}${it.cost > p.f ? `<br><b style="color:#d7261e">Te faltan ${it.cost - p.f} fichas.</b>` : ''}<div class="fz-buy"><button class="btn ghost" id="no">Volver</button><button class="btn" id="yes" ${it.cost > p.f ? 'disabled' : ''}>¡Comprar!</button></div>`;
     $$('.fz-it', o).forEach(b => b.classList.toggle('sel', b.dataset.it === r)); tone(990, 0, .06, 'sine', .05);
     const yes = await new Promise(res => { $('#yes', o).onclick = () => res(true); $('#no', o).onclick = () => res(false); $('#out', o).onclick = () => res(null); }); o.remove(); if (yes === null) return;
-    if (yes) { if (/^(azar|cambio|sello)$/.test(r) && p.pid && K.state.profiles[p.pid]) { const F = K.fichas(K.state.profiles[p.pid]); F.portal = [...new Set((F.portal || []).concat(S.bi))]; K.save(p.pid); } addF(i, -it.cost); p.sx.lost -= it.cost; p.sx.spent += it.cost; p.items.push(r); hud(); await itemFx(i, r); } }
-  await banner('🎒 Tu bolsa está llena', 900);
+    if (yes) { if (/^(azar|cambio|sello)$/.test(r) && p.pid && K.state.profiles[p.pid]) { const F = K.fichas(K.state.profiles[p.pid]); F.portal = [...new Set((F.portal || []).concat(S.bi))]; K.save(p.pid); } addF(i, -it.cost); p.sx.lost -= it.cost; p.sx.spent += it.cost; p.items.push(r); hud(); if (TN) { TN.thanks(); const t = document.createElement('div'); t.className = 'tn-thx'; t.textContent = '¡Gracias!'; document.body.appendChild(t); setTimeout(() => t.remove(), 1300); } await itemFx(i, r); } }
+  await banner(`${BAG} Tu bolsa está llena`, 900);
 };
 // santuario: el monje sella tu libro (cinemática)
 const photoInto = (img, path) => { if (!img || !path || !K.ghBlob) return; K.ghBlob(path).then(u => { if (u && img.isConnected) { img.classList.add('real'); img.src = u; } }); };
@@ -890,7 +893,7 @@ const walk = async (i, n, num) => {
   const J = G.FZ_JUICE; J && J.forkAhead(i, n); // flechas en el próximo cruce, visibles desde antes de llegar
   for (let k = n; k > 0; k--) { const nx = await choose(i, p.pos, k); p.hist.push(p.pos); p.pos = nx; p.sx.steps++; await hopTo(i, p.pos, k === 1); stepFx(i, p.pos, n - k, k === 1); J && J.forkAhead(i, k - 1);
     if (num && num.userData.set) { if (k > 1) num.userData.set(k - 1); else num.userData.off(); }
-    const kind = S.nodes[p.pos].k; if (kind === 'shrine') { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await shrineStop(i); if (rd && k > 1 && S) await cloudOn(i); } else if (kind === 'shop' && k > 1 && human(i)) { if ((await ask('<div style="font-size:42px">🏪</div><h3>Pasas por la tienda</h3>', ['Seguir', 'Entrar'])) === 1) await shopStop(i); } }
+    const kind = S.nodes[p.pos].k; if (kind === 'shrine') { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await shrineStop(i); if (rd && k > 1 && S) await cloudOn(i); } else if (kind === 'shop' && k > 1 && human(i)) { if ((await ask(`<div class="tn-ask">${G.FZ_TIENDA ? G.FZ_TIENDA.lantern(0, '店') : ''}</div><h3>Pasas por la Tienda de Tanuki</h3>`, ['Seguir', 'Entrar'])) === 1) await shopStop(i); } }
   J && J.forkOff(); if (S && p.obj && p.obj.userData.ride) { await cloudOff(i); J && J.dust(p.obj.position.clone(), 12); }
 };
 const useItem = async (i) => {
@@ -1066,7 +1069,7 @@ const boardTour = (B) => { const TH = T(), N = S.nodes, P = (k) => S.pts[k] ? S.
   B.rules.forEach((r, k) => L.push({ t: `📜 ${esc(r)}`, at: ctr.clone().add(new TH.Vector3(Math.cos(k * 2) * 8, 0, Math.sin(k * 2) * 8)), d: 22, h: 18, side: k % 2 ? 1 : -1 }));
   L.push({ t: `Todos empiezan aquí 🏁. En tu turno <b>salta y golpea el dado</b>. Antes de tirar puedes tocar <b>🗺️ Ver mapa</b> para ver cuántos pasos hay a cada casilla.`, at: P(S.startAt), d: 9, h: 6 });
   L.push({ t: `Las casillas <b style="color:#3d8bff">azules</b> dan 3 fichas 🎉 y las <b style="color:#ff4d6d">rojas</b> quitan 3. ¡Junta muchas!`, at: P(S.startAt + 2), d: 8, h: 5 });
-  const sh = find('shop'); if (sh != null) L.push({ t: `Esta es la <b>tienda 🏪</b>. Compras dados dobles y triples, el <b>dado lento</b> 🐢 que va en orden para elegir tu número, y portales.`, at: P(sh), d: 8, h: 5 });
+  const sh = find('shop'); if (sh != null) L.push({ t: `Esta es la <b>Tienda de Tanuki</b>. Compras dados dobles y triples, el <b>dado lento</b> que va en orden para elegir tu número, y portales.`, at: P(sh), d: 8, h: 5 });
   const j = find('jct'); if (j != null) L.push({ t: `En los <b>cruces</b> eliges camino A, B o C. Algunos atajos cobran peaje, ¡pero llegan más rápido!`, at: P(j), d: 10, h: 8 });
   const e = find('evt'); if (e != null) L.push({ t: `Las casillas <b>❓</b> traen sorpresas: buenas… o no tanto. ¡Hasta postales de recuerdo!`, at: P(e), d: 8, h: 5 });
   const v = find('vs'); if (v != null) L.push({ t: `¡Casilla <b>VS</b>! Quien cae reta a alguien. Los dos apuestan fichas en secreto y juegan un <b>duelo 1 contra 1</b> por la apuesta más pequeña.`, at: P(v), d: 8, h: 5 });
