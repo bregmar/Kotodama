@@ -7,10 +7,12 @@ const Mt = (c, o) => Z().M(c, o), mesh = (...a) => Z().mesh(...a);
 const col = (i) => parseInt(X().COLS[i].slice(1), 16);
 const act = (o, n, s) => o && o.userData && o.userData.act && o.userData.act(n, s);
 const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
+// cilindro de alto 1 estirado entre dos puntos (cuerdas)
+const linkTo = (m, a, b) => { const TH = T(), d = b.clone().sub(a), l = d.length(); m.position.copy(a).addScaledVector(d, .5); m.scale.set(1, Math.max(.001, l), 1); m.quaternion.setFromUnitVectors(new TH.Vector3(0, 1, 0), d.normalize()); };
 
 // campana de bronce (bonshō) con su marco y el tronco que la golpea
 // campanario (shōrō) de templo: podio de piedra, pilares bermellón, techo curvo de tejas, campana de bronce con nudos y tronco (shumoku)
-const bellTower = () => { const TH = T(), g = new TH.Group(), FX2 = G.FZ_FX2, bronze = Mt(0x8f6d3a, { metalness: .55, roughness: .38, emissive: 0x1e1405 });
+const bellTower = () => { const TH = T(), g = new TH.Group(), FX2 = G.FZ_FX2, bronze = Mt(0xa87c46, { metalness: .45, roughness: .32, emissive: 0x1e1405 });
   if (FX2 && FX2.B) { const B = FX2.B(), stone = 0xb9b2a3, stone2 = 0x9d968a, red = 0xc8442f, red2 = 0xa8341f, wood = 0x5a3a22, gold = 0xd9a93a;
     B.add('box', 0, .22, 0, 4.6, .44, 3.4, stone2).add('box', 0, .55, 0, 4.2, .26, 3.0, stone); for (let k = 0; k < 3; k++) B.add('box', -2.55 - k * .32, .12 + (2 - k) * .14, 0, .34, .26 + (2 - k) * .28, 1.4, k % 2 ? stone : stone2);
     [[-1.55, -1.05], [1.55, -1.05], [-1.55, 1.05], [1.55, 1.05]].forEach(([x, z]) => { B.add('box', x, .74, z, .42, .12, .42, stone2).add('tcyl', x, 2.25, z, .26, 2.9, .26, red).add('box', x, 3.75, z, .36, .14, .36, gold); });
@@ -20,20 +22,33 @@ const bellTower = () => { const TH = T(), g = new TH.Group(), FX2 = G.FZ_FX2, br
     const tw = B.mesh({ ao: true }); g.add(tw);
   } else { const wood = Mt(0x7a4a2a); [-1.3, 1.3].forEach(x => g.add(mesh(new TH.BoxGeometry(.22, 3.6, .22), wood, x, 1.8, 0))); g.add(mesh(new TH.BoxGeometry(3.1, .22, .3), wood, 0, 3.55, 0)); }
   // campana (bonshō): cuerpo, hombro, cúpula, gancho de dragón, franjas, nudos (chi) y asiento de golpe con flor de loto
-  const bell = new TH.Group(); bell.position.y = 1.35; g.add(bell);
-  const body = mesh(new TH.CylinderGeometry(.62, .7, 1.45, 36, 1, true), Mt(0x8f6d3a, { metalness: .55, roughness: .38, emissive: 0x1e1405, side: 2 }), 0, .9, 0); bell.add(body);
-  bell.add(mesh(new TH.CylinderGeometry(.7, .76, .16, 36), bronze, 0, .1, 0)); bell.add(mesh(new TH.SphereGeometry(.62, 28, 10, 0, 6.29, 0, 1.25), bronze, 0, 1.55, 0)).scale.y = .45;
+  const bp = new TH.Group(); bp.position.y = 3.4; g.add(bp); const bell = new TH.Group(); bell.position.y = 1.35 - 3.4; bp.add(bell); // se mece desde el gancho
+  const body = mesh(new TH.CylinderGeometry(.62, .7, 1.45, 36, 1, true), Mt(0xa87c46, { metalness: .45, roughness: .32, emissive: 0x1e1405, side: 2 }), 0, .9, 0); bell.add(body);
+  bell.add(mesh(new TH.CylinderGeometry(.7, .76, .16, 36), bronze, 0, .1, 0)); const dome = mesh(new TH.SphereGeometry(.62, 28, 10, 0, 6.29, 0, 1.25), bronze, 0, 1.55, 0); dome.scale.y = .45; bell.add(dome); // (antes .scale caía sobre toda la campana y la aplastaba)
   const hook = mesh(new TH.TorusGeometry(.17, .07, 8, 18), bronze, 0, 1.98, 0); bell.add(hook); bell.add(mesh(new TH.CylinderGeometry(.06, .06, .7, 6), Mt(0x5a3a22), 0, 2.45, 0));
   [.32, .95, 1.5].forEach(y => { const t2 = mesh(new TH.TorusGeometry(.66 + (1.5 - y) * .05, .035, 6, 40), bronze, 0, y, 0); t2.rotation.x = Math.PI / 2; bell.add(t2); });
-  for (let q = 0; q < 4; q++) { const a = q / 4 * Math.PI * 2 + Math.PI / 4; bell.add(mesh(new TH.BoxGeometry(.06, 1.2, .06), bronze, Math.cos(a) * .67, .92, Math.sin(a) * .67)).rotation.y = -a;
+  for (let q = 0; q < 4; q++) { const a = q / 4 * Math.PI * 2 + Math.PI / 4; const bar = mesh(new TH.BoxGeometry(.06, 1.2, .06), bronze, Math.cos(a) * .67, .92, Math.sin(a) * .67); bar.rotation.y = -a; bell.add(bar);
     for (let r = 0; r < 3; r++) for (let c = -1; c <= 1; c++) { const b2 = a + Math.PI / 4 + c * .2; bell.add(mesh(new TH.SphereGeometry(.05, 8, 6), bronze, Math.cos(b2) * .69, 1.38 - r * .13, Math.sin(b2) * .69)); } }
   const seat = mesh(new TH.CylinderGeometry(.15, .15, .04, 16), Mt(0xd9b45a, { metalness: .6, roughness: .3, emissive: 0x3a2a00 }), -.69, .55, 0); seat.rotation.z = Math.PI / 2; bell.add(seat);
-  // tronco que golpea (shumoku), colgado de dos cuerdas, con la cuerda para jalar
-  const piv = new TH.Group(); piv.position.set(0, 3.45, 0); g.add(piv); const log = mesh(new TH.CylinderGeometry(.19, .19, 1.9, 14), Mt(0xc9a06a, { roughness: .7 })); log.rotation.z = Math.PI / 2; log.position.set(-1.6, -1.25, 0); piv.add(log);
-  [-.9, -.2, .6].forEach(x => { const w = mesh(new TH.TorusGeometry(.2, .035, 6, 16), Mt(0xe8dcc0)); w.rotation.y = Math.PI / 2; w.position.set(x, 0, 0); log.add(w); }); log.add(mesh(new TH.CylinderGeometry(.2, .2, .05, 14), Mt(0x8a5a2a), 0, .96, 0));
-  [-.55, .45].forEach(x => { const rope = mesh(new TH.CylinderGeometry(.025, .025, 1.25, 5), Mt(0xe8dcc0)); rope.position.set(-1.6 + x, -.62, 0); piv.add(rope); });
-  const pull = mesh(new TH.CylinderGeometry(.03, .03, 1.2, 5), Mt(0xd8304a)); pull.position.set(-2.55, -1.8, 0); piv.add(pull); const tas = mesh(new TH.ConeGeometry(.09, .25, 8), Mt(0xd8304a)); tas.position.set(-2.55, -2.45, 0); piv.add(tas);
-  g.userData = { bell, piv, log }; return g; };
+  // tronco (shumoku): cuelga de dos cuerdas de una viga corta y se mece paralelo, como columpio. Su punta se detiene justo en el asiento de golpe (nunca atraviesa la campana)
+  const HY = 3.44, SY = 1.9, RL = HY - SY, XC = -2.02, HL = .95, wood2 = Mt(0x5a3a22);
+  g.add(mesh(new TH.BoxGeometry(2.1, .16, .22), wood2, -1.98, HY + .08, 0)); g.add(mesh(new TH.BoxGeometry(.16, .42, .16), wood2, -2.85, HY + .37, 0));
+  const sw = new TH.Group(); g.add(sw); const logMat = Mt(0xc9a06a, { roughness: .62, emissive: 0x000000 });
+  const log = mesh(new TH.CylinderGeometry(.2, .2, HL * 2, 20), logMat); log.rotation.z = Math.PI / 2; sw.add(log);
+  [-.62, .08, .58].forEach(x => { const w = mesh(new TH.TorusGeometry(.205, .03, 6, 20), Mt(0xe8dcc0)); w.rotation.y = Math.PI / 2; w.position.x = x; sw.add(w); });
+  [[HL, 0x7a4c22], [-HL, 0x8a5a2a]].forEach(([x, c]) => { const cap = mesh(new TH.CylinderGeometry(.2, .2, .04, 20), Mt(c, { roughness: .8 })); cap.rotation.z = Math.PI / 2; cap.position.x = x + Math.sign(x) * .02; sw.add(cap); });
+  const rope = () => { const r = mesh(new TH.CylinderGeometry(.026, .026, 1, 6), Mt(0xe8dcc0, { roughness: 1 })); g.add(r); return r; };
+  const r1 = rope(), r2 = rope(), pull = mesh(new TH.CylinderGeometry(.032, .032, 1, 6), Mt(0xd8304a, { roughness: .9 })); g.add(pull);
+  const tas = mesh(new TH.ConeGeometry(.1, .28, 10), Mt(0xd8304a)); g.add(tas);
+  const V = (x, y, z = 0) => new TH.Vector3(x, y, z), A1 = V(XC - .6, HY), A2 = V(XC + .6, HY);
+  const thC = Math.asin((-.71 - (HL + .04) - XC) / RL); // ángulo exacto del contacto con el asiento (seat en x = -.69)
+  const hand = V(-3.3, 1.05, .9); // mano del personaje (local); el juego la ajusta
+  const setSw = (th) => { th = Math.min(th, thC); const x = XC + RL * Math.sin(th), y = HY - RL * Math.cos(th); sw.position.set(x, y, 0); sw.rotation.z = 0;
+    linkTo(r1, A1, V(x - .6, y + .19)); linkTo(r2, A2, V(x + .6, y + .19)); const back = V(x - HL - .02, y); linkTo(pull, back, hand); tas.position.copy(hand).add(V(0, -.12, 0)); return th; };
+  // farolitos: uno por golpe, se encienden con el color de la calificación
+  const lamps = []; for (let k = 0; k < 6; k++) { const m = new TH.MeshStandardMaterial({ color: 0xd0392c, roughness: .75, emissive: 0x2a0804 }); const b = mesh(new TH.SphereGeometry(.13, 14, 10), m, -1.25 + k * .5, 3.0, 1.18); b.scale.y = 1.25; g.add(b);
+    g.add(mesh(new TH.CylinderGeometry(.006, .006, .2, 4), Mt(0x222222), -1.25 + k * .5, 3.2, 1.18)); lamps.push(m); }
+  setSw(0); g.userData = { bell, bp, body, bronze, sw, logMat, setSw, thC, hand, lamps, seat: V(-.72, SY, 0) }; return g; };
 
 // ===================== Campana del templo (ritmo y puntería) =====================
 // paisaje del Gong: templo de montaña al atardecer, arces rojos, cordilleras doradas entre nubes y grullas
@@ -46,43 +61,109 @@ const paisKaneYard = (V, cx) => { const FX2 = G.FZ_FX2;
   V.belt({ kinds: ['momiji', 'pino'], n: 3, x0: cx - 13, x1: cx - 9, z0: -2, z1: 3, s0: 4, s1: 5.5 }); V.belt({ kinds: ['momiji', 'ginkgo'], n: 3, x0: cx + 8, x1: cx + 12, z0: -3, z1: 2, s0: 4, s1: 5.5 });
   if (FX2) { V.add(FX2.pagoda(5), cx + 12, 0, -30, 1.3, .5); V.add(FX2.hall({ w: 7, d: 4 }), cx - 12, 0, -20, 1, .3); } };
 
-MINI.kane = { noDress: true, n: '¡Gooong!', e: '🔔', d: 'El tronco se mece hacia la campana. Toca justo cuando la va a tocar (brilla dorado) para un ¡GONG! perfecto. Tienes 5 golpes y cada vez se mece más rápido.', how: () => '👆 Toca en el momento justo',
+// «¡Gooong!» rehecho (pedido de Mario, 2026-12-18): el tronco cuelga de cuerdas y se detiene en la campana. Tu personaje lo jala hacia atrás y lo suelta;
+// un círculo de tu color se cierra sobre el asiento de golpe: toca justo cuando el tronco llega. Ventana corta = ¡PERFECTO!; un pelín antes o después da menos,
+// y más lejos, menos todavía. 6 golpes, cada vez más rápidos; los perfectos seguidos suman combo.
+const KJ = [[.06, 100, '¡PERFECTO!', '#ffd23a'], [.13, 70, '¡Genial!', '#ffffff'], [.22, 40, 'Bien', '#bfe8ff'], [.34, 15, 'Casi', '#ffc6a0']]; // ventana (s), puntos, texto, color
+const kTex = {};
+const kRing = (w) => kTex[w] || (kTex[w] = X().canvasTex(256, 256, (g) => { g.lineWidth = w; g.strokeStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 6; g.beginPath(); g.arc(128, 128, 118 - w / 2, 0, 7); g.stroke(); }));
+const kSpr = (map, c, add) => { const TH = T(), s = new TH.Sprite(new TH.SpriteMaterial({ map, color: c, transparent: true, depthWrite: false, depthTest: false, blending: add ? TH.AdditiveBlending : TH.NormalBlending })); s.renderOrder = 20; return s; };
+const kPop = (st, at, txt, sub, c, big) => { const TH = T(), w = 900, h = 260, t = X().canvasTex(w, h, (g) => { g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    g.font = `900 ${big ? 128 : 104}px system-ui`; g.lineWidth = 22; g.strokeStyle = '#2a1200'; g.strokeText(txt, w / 2, 100); const gr = g.createLinearGradient(0, 40, 0, 160); gr.addColorStop(0, '#fff'); gr.addColorStop(.45, c); gr.addColorStop(1, c); g.fillStyle = gr; g.fillText(txt, w / 2, 100);
+    if (sub) { g.font = '800 54px system-ui'; g.lineWidth = 12; g.strokeText(sub, w / 2, 210); g.fillStyle = '#fff'; g.fillText(sub, w / 2, 210); } });
+  const s = new TH.Sprite(new TH.SpriteMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false })); s.renderOrder = 30; s.position.copy(at); st.s.add(s); const t0 = performance.now(), W0 = big ? 2.9 : 2.3;
+  st.fx.push({ obj: s, upd: (now, dt) => { const k = (now - t0) / 1000, pop = k < .14 ? k / .14 * 1.18 : k < .26 ? 1.18 - (k - .14) / .12 * .18 : 1; s.scale.set(W0 * pop, W0 * h / w * pop, 1); s.position.y += dt * .35; s.material.opacity = k < 1.05 ? 1 : 1 - (k - 1.05) / .35; if (k >= 1.4) { t.dispose(); return false; } return true; } }); };
+const kGong = (C, f, pw, perfect) => { // bonshō sintetizado: golpe, cuerpo con batido (unari), parciales y cola larga
+  const v = .1 + pw * .16, d = 1.6 + pw * 3; K.noise && K.noise(0, .07, .1 + pw * .14, 1700); C.tone(f * .5, 0, .9 + pw, 'sine', v * 1.3, f * .45);
+  C.tone(f, 0, d, 'sine', v); C.tone(f * 1.006, 0, d, 'sine', v * .8); C.tone(f * 2, 0, d * .7, 'sine', v * .45); C.tone(f * 2.76, 0, d * .55, 'sine', v * .3); C.tone(f * 3.94, 0, d * .35, 'sine', v * .16); C.tone(f * 5.4, 0, d * .25, 'sine', v * .1);
+  if (perfect) { C.tone(f * 8.93, 0, 1.2, 'sine', .05); [0, 7, 12, 16, 19].forEach((s2, k) => C.tone(1319 * Math.pow(2, s2 / 12), .08 + k * .05, .5, 'sine', .035)); } };
+const kTok = (C) => { K.noise && K.noise(0, .05, .13, 900); C.tone(190, 0, .14, 'sine', .14, 120); C.tone(380, 0, .06, 'triangle', .04, 300); };
+
+MINI.kane = { noDress: true, n: '¡Gooong!', e: '🔔',
+  d: 'Tu personaje jala el tronco y lo suelta contra la gran campana. Un círculo de tu color se va cerrando sobre la campana: toca justo cuando se cierre y el tronco la golpee. Justo a tiempo es ¡PERFECTO! (100 y combo si sigues perfecto); un pelín antes o después da menos, y más lejos, menos todavía. Si tocas muy pronto, ese golpe se pierde. Son 6 golpes y cada uno llega más rápido.',
+  how: () => 'Toca cuando el círculo se cierre',
   run: async (S0) => {
-    const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#ff9a6b', '#ffd2a0', '#fff1dc'); st.setScene(sc); const n = S0.pl.length, GAP = 40;
-    F.floor(sc, 0x8fae5a, 400); const P = [], size = new TH.Vector2(), FX = G.FZ_FX; const PAIS = paisKane(st, sc, (n - 1) * GAP / 2);
+    const C = X(), F = Z(), TH = T(), J = G.FZ_JUICE, st = S0.st, sc = st.newScene('#ff9a6b', '#ffd2a0', '#fff1dc'); st.setScene(sc); const n = S0.pl.length, GAP = 40, NS = 6;
+    F.floor(sc, 0x8fae5a, 400); const P = [], size = new TH.Vector2(); const PAIS = paisKane(st, sc, (n - 1) * GAP / 2);
     for (let i = 0; i < n; i++) { const cx = i * GAP, z = 0;
-      // patio propio: grava, losas, linternas de piedra, pinos y arces, montaña al fondo (cada quien ve solo el suyo)
       const yard = mesh(new TH.CircleGeometry(9, 40), Mt(0xd8cdb4, { roughness: 1 })); yard.rotation.x = -Math.PI / 2; yard.position.set(cx, .02, 0); sc.add(yard);
-      for (let k = 0; k < 6; k++) sc.add(mesh(new TH.BoxGeometry(1.1, .06, .8), Mt(0xa9a294), cx - 3.2 - k * 1.05, .05, 1.2 + k * .55));
-      if (G.FZ_PARTS.lanternStone) [-1, 1].forEach(sd => { const L = G.FZ_PARTS.lanternStone(1.1); L.position.set(cx + sd * 4.2, 0, 2.2); sc.add(L); });
+      for (let k = 0; k < 6; k++) sc.add(mesh(new TH.BoxGeometry(1.1, .06, .8), Mt(0xa9a294), cx - 3.6 - k * 1.05, .05, 1.6 + k * .55));
+      if (G.FZ_PARTS.lanternStone) [-1, 1].forEach(sd => { const L = G.FZ_PARTS.lanternStone(1.1); L.position.set(cx + sd * 4.4, 0, 2.4); sc.add(L); });
       if (!PAIS) { for (let k = 0; k < 9; k++) { const a = rnd(Math.PI * .95, Math.PI * 2.05), r = rnd(7, 13), t2 = k % 3 === 2 && G.FZ_PARTS.tree ? G.FZ_PARTS.tree(true, rnd(1.2, 1.7)) : G.FZ_PARTS.pine(rnd(1.4, 2.4)); t2.position.set(cx + Math.cos(a) * r, 0, Math.sin(a) * r - 2); sc.add(t2); }
-      const mtn = mesh(new TH.ConeGeometry(16, 11, 7), Mt(0x7c6f9a, { flatShading: true }), cx + rnd(-6, 6), 5.2, -32); sc.add(mtn); } else paisKaneYard(PAIS, cx);
-      const tw = bellTower(); tw.position.set(cx + .5, 0, z - 1); sc.add(tw);
-      const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(cx - 2.6, 0, z + .4); mon.rotation.y = 1.1; sc.add(mon);
+        const mtn = mesh(new TH.ConeGeometry(16, 11, 7), Mt(0x7c6f9a, { flatShading: true }), cx + rnd(-6, 6), 5.2, -32); sc.add(mtn); } else paisKaneYard(PAIS, cx);
+      const tw = bellTower(); tw.position.set(cx + .5, 0, z - 1); sc.add(tw); const U = tw.userData;
+      const mon = await C.makeMon(S0.pl[i].c, 1.2); const home = new TH.Vector3(cx - 2.85, 0, z + .75); mon.position.copy(home); mon.rotation.y = 1.05; sc.add(mon);
+      const seatW = U.seat.clone().add(tw.position);
+      const ring = kSpr(kRing(16), col(i), false), tgt = kSpr(kRing(9), 0xffd23a, false), glow = kSpr(st.glow, 0xffc94a, true); [ring, tgt, glow].forEach(s => { s.position.copy(seatW); s.visible = false; sc.add(s); }); glow.material.opacity = 0;
       const cam = new TH.PerspectiveCamera(50, 1, .1, 400);
-      P.push({ tw, mon, cam, cx, ph: rnd(0, 6.28), w: 1.9, left: 5, pts: 0, lock: 0, shake: 0, cpu: G.FZ_CPU(S0.pl[i]), nextCpu: rnd(1.5, 3) }); }
-    // pantalla dividida: cada humano ve su campana en su lado del iPad (como El Árbol); arriba se ve girada hacia él
-    const cols = n <= 2 ? 1 : 2, rows = n <= 1 ? 1 : 2, CELLS = n <= 2 ? [[1, 0], [0, 0]] : [[1, 0], [0, 1], [1, 1], [0, 0]], cell = [], used = [];
+      P.push({ tw, U, mon, home, cam, cx, seatW, ring, tgt, glow, th: 0, s: 'wait', t0: rnd(.3, 1.1), k: 0, pts: 0, combo: 0, best: 0, perf: 0, tap: null, res: null, ring2: 0, shake: 0, punch: 0, flash: 0, f: 73 * (1 + i * .045), cpu: G.FZ_CPU(S0.pl[i]), cpuAt: null }); }
+    // pantalla dividida: cada humano ve su campana en su lado del iPad; arriba se ve girada hacia él
+    const cols = n <= 2 ? 1 : 2, rows = n <= 1 ? 1 : 2, CELLS = n <= 1 ? [[0, 0]] : n <= 2 ? [[1, 0], [0, 0]] : [[1, 0], [0, 1], [1, 1], [0, 0]], cell = [], used = [];
     S0.pl.forEach((q, i) => { if (q.kind === 'human') { const k = used.length; cell[i] = CELLS[k]; used.push(k); } });
     S0.pl.forEach((q, i) => { if (cell[i]) return; const k = n <= 1 ? 0 : CELLS.findIndex((c, j) => !used.includes(j)); used.push(k); cell[i] = n <= 1 ? [0, 0] : CELLS[k]; });
     P.forEach((p, i) => { p.flip = rows > 1 && cell[i][0] === 0 && S0.pl[i].kind === 'human'; });
     const VP = P.map((p, i) => { const [r0, c] = cell[i]; return [c / cols, 1 - (r0 + 1) / rows, 1 / cols, 1 / rows]; });
     st.vpFor = (c) => { const i = S0.pl.findIndex(q => q.c === c); if (i < 0 || !P[i]) return null; const [vx, vy, vw, vh] = VP[i]; return { x: vx, y: 1 - vy - vh, w: vw, h: vh, cam: P[i].cam }; }; const lines = document.createElement('div'); lines.className = 'fz-split'; lines.style.setProperty('--cols', cols); lines.style.setProperty('--rows', rows); lines.innerHTML = P.map((p, i) => `<div style="--c:${C.COLS[i]};grid-row:${cell[i][0] + 1};grid-column:${cell[i][1] + 1}"></div>`).join(''); document.getElementById('fzov').appendChild(lines);
-    st.render2 = (r) => { r.getSize(size); r.setScissorTest(true); P.forEach((p, i) => { const [vx, vy, vw, vh] = VP[i], x = vx * size.x, y = vy * size.y, w = vw * size.x, h = vh * size.y; r.setViewport(x, y, w, h); r.setScissor(x, y, w, h); p.cam.aspect = w / h; p.cam.fov = w / h < .8 ? 64 : 48; p.cam.updateProjectionMatrix(); r.render(sc, p.cam); }); r.setScissorTest(false); r.setViewport(0, 0, size.x, size.y); };
-    const camOf = (p, dt) => { const sh = p.shake > 0 ? (Math.random() - .5) * p.shake * .25 : 0; p.shake = Math.max(0, p.shake - dt * 2.5); p.cam.position.set(p.cx - 2.2 + sh, 2.7 + sh, 6.6); p.cam.lookAt(p.cx - .2, 1.9, -.6); if (p.flip) p.cam.rotateZ(Math.PI); };
-    const tg = F.tags(st, P.map(p => p.mon), 'sm'); const ang = (p) => Math.sin(p.ph); // 1 = junto a la campana
-    const hit = (i) => { const p = P[i]; if (p.left <= 0 || p.lock > 0) return; p.left--; p.lock = .9; const c = ang(p), lv = c > .93 ? 3 : c > .78 ? 2 : c > .55 ? 1 : 0; p.pts += lv; C.act && C.act(p.mon, 'jump', .5);
-      const from = p.tw.userData.piv.rotation.z; st.tween(180, (k) => { p.tw.userData.piv.rotation.z = from + (.3 - from) * k; }).then(() => { if (lv) { p.shake = lv * .5; const b = p.tw.userData.bell; st.tween(1100, (k) => { b.rotation.z = Math.sin(k * 30) * .045 * lv * (1 - k); }); } });
-      setTimeout(() => { if (lv) { C.tone(98 + lv * 6, 0, 2.6, 'sine', .12 + lv * .05); C.tone(196 + lv * 12, 0, 1.8, 'triangle', .04 + lv * .02); C.tone(392, .02, 1.4, 'sine', .02 * lv); C.tone(147, .05, 3, 'sine', .05 * lv); st.burst(p.tw.position.clone().add(new TH.Vector3(-.2, 2.2, .7)), lv === 3 ? ['#ffd45a', '#fff', '#ffb02e'] : ['#ffffff', '#ffd45a'], 12 + lv * 12, { spd: 2 + lv }); if (lv === 3) C.act && C.act(p.mon, 'cheer', 1.6); } else C.sfx.lose(); }, 170);
-      tg.set(i, `${['💨 ¡Uy!', '🙂 Bien', '😃 ¡Muy bien!', '🌟 ¡PERFECTO!'][lv]} · ${p.pts}`); p.w *= 1.13; };
-    P.forEach(p => camOf(p, 0));
-    const off = C.pads(S0.pl, 'tap', hit); await C.countdown(); const D = 32, ck = F.clock(D);
-    await F.runLoop(st, (t, dt) => { ck.set(t); P.forEach((p, i) => { p.lock -= dt; if (p.lock <= 0 && p.left > 0) { p.ph += p.w * dt; const a = ang(p); p.tw.userData.piv.rotation.z = .22 * Math.max(0, a) - .55 * Math.max(0, -a); p.tw.userData.log.material.emissive.setHex(a > .93 ? 0xffaa00 : a > .78 ? 0x553300 : 0); }
-        else if (p.lock <= 0) p.tw.userData.piv.rotation.z *= .95;
-        if (p.cpu && p.left > 0 && p.lock <= 0) { if (p.cpuAt == null && t > p.nextCpu) { const to = Math.PI / 2 - (((p.ph % 6.283) + 6.283) % 6.283); p.cpuAt = t + Math.max(.05, ((to % 6.283) + 6.283) % 6.283 / p.w + gauss() * .12); } if (p.cpuAt != null && t >= p.cpuAt) { p.cpuAt = null; p.nextCpu = t + rnd(.6, 1.6); hit(i); } }
-        if (p.left > 0 && p.lock <= 0) tg.set(i, `🔔 ${p.left} · ${p.pts}`); camOf(p, dt); });
-      tg.place(P.map(p => p.cam), VP); return t >= D || P.every(p => p.left <= 0 && p.lock <= 0); });
-    off(); ck.rm(); P.forEach((p, i) => tg.set(i, `🔔 ${p.pts} pts`)); tg.place(P.map(p => p.cam), VP); await sleep(1300); tg.rm(); lines.remove(); st.render2 = null; st.vpFor = null; return F.rankBy(n, i => P[i].pts);
+    st.render2 = (r) => { r.getSize(size); r.setScissorTest(true); P.forEach((p, i) => { const [vx, vy, vw, vh] = VP[i], x = vx * size.x, y = vy * size.y, w = vw * size.x, h = vh * size.y; r.setViewport(x, y, w, h); r.setScissor(x, y, w, h); p.cam.aspect = w / h; p.cam.fov = (w / h < .8 ? 66 : 47) - p.punch * 7; p.cam.updateProjectionMatrix(); r.render(sc, p.cam); }); r.setScissorTest(false); r.setViewport(0, 0, size.x, size.y); };
+    const camOf = (p, dt) => { const sh = p.shake > 0 ? p.shake * .12 : 0; p.shake = Math.max(0, p.shake - dt * 3); p.punch = Math.max(0, p.punch - dt * 2.2);
+      const pc = p.cam.aspect < .8; const jx = (Math.random() - .5) * sh, jy = (Math.random() - .5) * sh; if (pc) { p.cam.position.set(p.cx - .85 + jx, 2.6 + jy, 7.6); p.cam.lookAt(p.cx - 1.1, 2.05, -1); } else { p.cam.position.set(p.cx + .15 + jx, 2.5 + jy, 6.3); p.cam.lookAt(p.cx - 1.15, 1.8, -1); } if (p.flip) p.cam.rotateZ(Math.PI); };
+    const tg = F.tags(st, P.map(p => p.mon), 'sm'); const tagOf = (p) => `Golpe ${Math.min(p.k + 1, NS)}/${NS} · ${p.pts}${p.combo > 1 ? ' · combo x' + p.combo : ''}`;
+    // reloj propio (para medir el toque con precisión entre cuadros)
+    let gt = 0, wall = performance.now(); const now = () => gt + (performance.now() - wall) / 1000;
+    const pullT = .75, swingT = (k) => Math.max(.5, 1.12 - k * .1 + rnd(-.06, .06)), holdT = (k) => k < 2 ? rnd(.35, .8) : rnd(.15, 1.15);
+    const ease = (u) => 1 - Math.cos(u * Math.PI / 2); // acelera hasta el golpe, como un péndulo soltado
+    const voice = (i, m) => { try { J && J.voice && J.voice(i, m); } catch (_) { } };
+    const judge = (e) => { const a = Math.abs(e); for (let g = 0; g < KJ.length; g++) if (a <= KJ[g][0]) return g; return -1; };
+    // resolver el golpe: calificación, sonido, efectos
+    const resolve = (p, i, g, e) => { p.s = 'rebound'; p.t0 = gt; const pw = g < 0 ? 0 : [1, .72, .45, .22][g]; p.pw = pw;
+      let pts = g < 0 ? 0 : KJ[g][1]; if (g === 0) { p.combo++; p.perf++; if (p.combo > 1) pts += 25 * (p.combo - 1); } else p.combo = 0; p.best = Math.max(p.best, p.combo); p.pts += pts;
+      const lamp = p.U.lamps[p.k]; if (lamp) lamp.emissive.setHex(g === 0 ? 0xffb020 : g === 1 ? 0xfff2d0 : g === 2 ? 0x7fc8ff : g === 3 ? 0xff8a50 : 0x201010), lamp.color.setHex(g < 0 ? 0x3a2a28 : 0xffffff);
+      const at = p.seatW.clone().add(new TH.Vector3(.2, 1.25, .6)); const sub = g === 0 ? (p.combo > 1 ? `combo x${p.combo} · +${pts}` : `+${pts}`) : g < 0 ? (e < 0 ? 'muy pronto' : 'muy tarde') : `${e < 0 ? 'un pelín antes' : 'un pelín tarde'} · +${pts}`;
+      kPop(st, at, g < 0 ? (e < 0 ? '¡Uy, pronto!' : '¡Tarde!') : KJ[g][2], sub, g < 0 ? '#ff9a8a' : KJ[g][3], g === 0);
+      if (g < 0) { kTok(C); voice(i, 'aw'); act(p.mon, 'hurt', .9); p.ring2 = .15; }
+      else { kGong(C, p.f, pw, g === 0); p.ring2 = pw; p.shake = 1.6 * pw; p.punch = g === 0 ? 1 : pw * .5; p.flash = pw; const bc = p.U.bell.getWorldPosition(new TH.Vector3()).add(new TH.Vector3(0, .9, .2));
+        if (J) { J.shock(bc, g === 0 ? '#ffe08a' : '#ffffff', 2.4 + pw * 4, 500 + pw * 300); if (g <= 1) setTimeout(() => J.shock(bc, '#fff3c4', 2 + pw * 5, 650), 120); if (g === 0) { setTimeout(() => J.shock(bc, '#ffd23a', 9, 900), 240); J.ground && J.ground(p.tw.position.clone().setY(.08), '#ffe7a0', 5, 700); } }
+        st.burst(p.seatW.clone(), g === 0 ? ['#ffd45a', '#ffffff', '#ffb02e', C.COLS[i]] : ['#ffffff', '#ffe7a0'], 10 + Math.round(pw * 30), { spd: 2 + pw * 5, size: .3 + pw * .25, life: 500 + pw * 500 });
+        if (g === 0) st.burst(p.U.bp.getWorldPosition(new TH.Vector3()).add(new TH.Vector3(0, .4, 0)), ['#e5391f', '#f26b1d', '#f7b32b'], 22, { spd: 3.5, size: .35, life: 1400, g: 1.2 });
+        act(p.mon, g === 0 ? 'cheer' : 'jump', g === 0 ? 1.6 : .8); if (g === 0) voice(i, 'yay'); }
+      p.k++; tg.set(i, tagOf(p)); };
+    const hit = (i) => { const p = P[i]; if (!p || p.tap != null) return; if (p.s !== 'hold' && p.s !== 'swing' && p.s !== 'touch') return; const tt = now(), e = tt - p.tI;
+      if (e < -KJ[3][0]) { p.tap = tt; p.early = true; p.ring.material.color.setHex(0xff6a5a); C.tone(300, 0, .12, 'triangle', .06, 200); return; } // muy pronto: este golpe se pierde
+      p.tap = tt; p.g = judge(e); p.e = e; if (p.s === 'touch') { p.th = p.U.thC; resolve(p, i, p.g, e); } };
+    P.forEach((p, i) => { camOf(p, 0); tg.set(i, tagOf(p)); });
+    const off = C.pads(S0.pl, 'tap', hit); await C.countdown(); gt = 0; wall = performance.now(); const D = 40, ck = F.clock(D);
+    await F.runLoop(st, (t, dt) => { dt = Math.min(dt, .05); gt += dt; wall = performance.now(); ck.set(gt);
+      P.forEach((p, i) => { const U = p.U, el = gt - p.t0;
+        if (p.s === 'wait') { if (el > 0) { p.s = 'pull'; p.t0 = gt; p.thA = p.th; p.thB = -rnd(.62, .78); act(p.mon, 'push', 1); C.tone(70, 0, .5, 'sawtooth', .01, 55); } }
+        else if (p.s === 'pull') { const u = Math.min(1, el / pullT), e2 = u * u * (3 - 2 * u); p.th = p.thA + (p.thB - p.thA) * e2; p.mon.position.x = p.home.x - .38 * e2;
+          if (u >= 1) { p.s = 'hold'; p.t0 = gt; p.hold = holdT(p.k); p.sw = swingT(p.k); p.tI = gt + p.hold + p.sw; p.tap = null; p.early = false; p.ring.visible = p.tgt.visible = true; p.ring.material.color.setHex(col(i));
+            if (p.cpu) { const sd = [.15, .085, .045][Math.max(0, Math.min(2, p.cpu - 1))]; p.cpuAt = p.tI + gauss() * sd * 1.6 + rnd(-.01, .01); } } }
+        else if (p.s === 'hold') { p.th = p.thB + Math.sin(gt * 40) * .006; if (el >= p.hold) { p.s = 'swing'; p.t0 = gt; K.noise && K.noise(0, p.sw * .9, .025, 500); } }
+        else if (p.s === 'swing') { const u = Math.min(1, el / p.sw); p.th = p.thB + (U.thC - p.thB) * ease(u); p.mon.position.x = p.home.x - .38 + .62 * Math.min(1, u * 1.6);
+          if (u >= 1) { p.th = U.thC; if (p.tap != null && !p.early) resolve(p, i, p.g, p.e); else if (p.early) resolve(p, i, -1, -1); else { p.s = 'touch'; p.t0 = gt; kTok(C); p.shake = .2; } } }
+        else if (p.s === 'touch') { p.th = U.thC; if (gt - p.tI > KJ[3][0]) resolve(p, i, -1, 1); }
+        else if (p.s === 'rebound') { const tau = el, B = .12 + p.pw * .42; p.th = Math.exp(-2 * tau) * (U.thC * Math.cos(3.2 * tau) - B * Math.sin(3.2 * tau)); // rebota y se calma sin volver a pasar la campana p.mon.position.x += (p.home.x - p.mon.position.x) * Math.min(1, dt * 3);
+          if (tau > .25) p.ring.visible = p.tgt.visible = false;
+          if (tau > 1.25) { if (p.k >= NS) { p.s = 'done'; p.th *= .9; } else { p.s = 'pull'; p.t0 = gt; p.thA = p.th; p.thB = -rnd(.6, .8) - p.k * .02; act(p.mon, 'push', 1); } } }
+        else if (p.s === 'done') { p.th *= Math.pow(.2, dt); p.mon.position.x += (p.home.x - p.mon.position.x) * Math.min(1, dt * 3); }
+        // tronco, cuerda y mano del personaje
+        const hw = p.mon.position.clone().add(new TH.Vector3(Math.sin(p.mon.rotation.y) * .45, .78, Math.cos(p.mon.rotation.y) * .45)).sub(p.tw.position); U.hand.copy(hw); U.setSw(p.th);
+        // anillo que se cierra: grande y tenue al jalar, se cierra exacto en el instante del golpe
+        if (p.ring.visible) { const left = p.tI - gt, span = p.hold + p.sw, u = Math.max(0, Math.min(1, 1 - left / span)), r = .5 + 3.1 * (1 - u); p.ring.scale.set(r, r, 1); p.ring.material.opacity = p.early ? .35 : .35 + .65 * u;
+          const near = Math.abs(left) < KJ[0][0]; p.tgt.scale.setScalar(near ? .62 : .5); p.tgt.material.color.setHex(near ? 0xffffff : 0xffd23a); }
+        // campana: se mece desde el gancho, vibra y brilla con la fuerza del golpe
+        if (p.s === 'rebound' || p.s === 'done') { const tau = gt - p.tI; const a = p.ring2 * Math.exp(-1.4 * Math.max(0, tau)); U.bp.rotation.z = .06 * a * Math.sin(Math.max(0, tau) * 7.5); U.bell.scale.set(1 + .012 * a * Math.sin(tau * 60), 1, 1 + .012 * a * Math.cos(tau * 60)); }
+        p.flash = Math.max(0, p.flash - dt * 1.6); const fl = p.flash * p.flash; U.bronze.emissive.setRGB(.12 + fl * .3, .08 + fl * .2, .02 + fl * .04); U.body.material.emissive.copy(U.bronze.emissive);
+        p.glow.visible = p.flash > .01; p.glow.material.opacity = p.flash * .9; p.glow.scale.setScalar(2 + (1 - p.flash) * 3);
+        U.logMat.emissive.setHex(p.s === 'swing' && p.tI - gt < KJ[0][0] * 2 ? 0x3a2600 : 0x000000);
+        if (p.cpu && p.cpuAt != null && gt >= p.cpuAt) { p.cpuAt = null; hit(i); }
+        camOf(p, dt); });
+      tg.place(P.map(p => p.cam), VP); return gt >= D || P.every(p => p.s === 'done'); });
+    off(); ck.rm(); P.forEach(p => { p.ring.visible = p.tgt.visible = false; });
+    const order = F.rankBy(n, i => P[i].pts); const w = P[order[0]]; act(w.mon, 'dance', 3); w.punch = .6; st.confetti && st.confetti(w.mon.position.clone().setY(3.5), 60);
+    P.forEach((p, i) => tg.set(i, `${p.pts} pts${p.perf ? ' · ' + p.perf + ' perfectos' : ''}`)); tg.place(P.map(p => p.cam), VP);
+    const t1 = performance.now(); await F.runLoop(st, () => { P.forEach(p => camOf(p, .016)); tg.place(P.map(p => p.cam), VP); return performance.now() - t1 > 1800; });
+    tg.rm(); lines.remove(); st.render2 = null; st.vpFor = null; return F.rankBy(n, i => P[i].pts);
   } };
 
 // ===================== Temizu: purificación con el cucharón (dos toques) =====================
