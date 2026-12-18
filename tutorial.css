@@ -44,7 +44,7 @@
 .ktu-w:not(.run) .ktu-h{transform:translate(18px,26px) rotate(-14deg)}
 
 /* Tanuki se asoma por la orilla con un globito de gesto */
-.ktu-tanu{position:absolute;bottom:22%;width:118px;animation:ktuPeekL .55s cubic-bezier(.2,1.4,.4,1) both}
+.ktu-tanu{position:absolute;bottom:22%;width:118px;animation:ktuPeekL .6s cubic-bezier(.22,1,.36,1) both}
 .ktu-tanu.l{left:0}.ktu-tanu.r{right:0;animation-name:ktuPeekR}
 .ktu-tanu img{width:118px;display:block;filter:drop-shadow(0 8px 10px #0006)}
 .ktu-tanu.l img{transform:rotate(14deg);margin-left:-34px}.ktu-tanu.r img{transform:rotate(-14deg) scaleX(-1);margin-left:34px}
