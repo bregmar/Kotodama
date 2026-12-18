@@ -84,3 +84,8 @@
 .res .lj-again .lj-fl{width:22px;height:26px}
 @keyframes lj-again{0%,100%{transform:scale(1)}50%{transform:scale(1.03)}}
 @media (prefers-reduced-motion:reduce){.lj-again,.les.lj-tier .prog i:before{animation:none}}
+/* cuadros de resultados: los números siempre caben (2×2 en teléfono) */
+.res .kpi{min-width:0}
+.res .kpi b{display:block;font-size:clamp(20px,6.2vw,28px);white-space:nowrap;line-height:1.15}
+.res .kpi small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:560px){.kpis:has(.kpi-combo){grid-template-columns:repeat(2,minmax(0,1fr))}.res .kpi b{font-size:clamp(20px,7.5vw,30px)}}
