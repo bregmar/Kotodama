@@ -162,7 +162,10 @@ MINI.taru = { n: 'Salta los Barriles', e: '🛢️', noFace: true,
     const top = yL(n - 1) + 1.9 + dep, dd = Math.max(halfW / (tf * asp), top / 1.4 / tf, 7.5), Hh = 2 * dd * tf;
     const at = V3(tall ? PX - 2.8 : PX - 3.6, .3 * Hh, zL(n - 1) / 2), pf = st.portrait ? [1.3, 1.25] : [1, 1];
     st.look(at, dd * Math.cos(pitch) / pf[0], dd * Math.sin(pitch) / pf[1]); st.camP.copy(st.camT);
-    const tg = F.tags(st, P.map(p => p.mon), 'sm'); const tagOf = (p) => `<b>${p.pts}</b>${p.combo >= 3 ? ` · racha ${p.combo}` : ''}`; P.forEach((p, i) => tg.set(i, tagOf(p)));
+    // marcador al lado de cada quien, en su propio carril (a media altura, entre el personaje y su banderín):
+    // sobre la cabeza caía en el carril de arriba y tapaba al otro jugador (pedido de Mario)
+    const anc = P.map((p, i) => { const a = new TH.Object3D(); a.position.set(PX + (tall ? 1.15 : 1.25), yL(i) + Math.min(.62, p.hh * .5), zL(i)); a.userData.tagY = .001; sc.add(a); return a; });
+    const tg = F.tags(st, anc, 'fz-tmid'); const tagOf = (p) => `<b>${p.pts}</b>${p.combo >= 3 ? ` · racha ${p.combo}` : ''}`; P.forEach((p, i) => tg.set(i, tagOf(p)));
     // ritmo de barriles: igual para todos (misma secuencia en cada carril)
     const plan = []; { let t = .6; while (t < D - 1.2) { const s = 6.2 + t * .13, big = t > 6 && Math.random() < .22, dbl = t > 9 && !big && Math.random() < .28; plan.push({ t, s, big, li: Math.floor(Math.random() * LABELS.length) }); if (dbl) plan.push({ t: t + rnd(.95, 1.1), s, big: false, li: Math.floor(Math.random() * LABELS.length) }); t += (dbl ? 1.25 : 0) + rnd(1.05, 1.9) * (1 - t / 75); } }
     plan.sort((a, b) => a.t - b.t);
