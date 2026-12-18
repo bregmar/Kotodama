@@ -67,10 +67,12 @@
     ['#pr', '#go'].forEach(q => { const b = document.querySelector('.fz-mi ' + q); if (b && visible(b)) out.push(b); }); return out; };
   const press = () => { if (!focus || !reachable().includes(focus)) return move(0, 0); const el = focus, [x, y] = mid(el); ptr(el, 'pointerdown', x, y, 90); ptr(el, 'pointerup', x, y, 90); if (typeof el.click === 'function') el.click(); else el.dispatchEvent(new MouseEvent('click', { bubbles: true })); if (el.matches('.fz-el-rc, .fz-el-th')) { const go = document.querySelector('.fz-el #go'); if (go && visible(go)) setFocus(go); } };
   // en el tablero solo el control de quien tiene el turno mueve el cuadro (si ese jugador tiene control)
-  const navAllowed = (k, n) => { const s = S(); if (!s || s.who == null) return true; const l = locals(s), w = l.indexOf(s.who); return w < 0 || w >= n || w === k; };
+  const navAllowed = (k, n) => { const s = S(); if (!document.querySelector('#fzov')) return true; /* fuera de la Fiesta (Arena, ajedrez…) cualquier control navega */ if (!s || s.who == null) return true; const l = locals(s), w = l.indexOf(s.who); return w < 0 || w >= n || w === k; };
 
   // ---------- un control ----------
   const run = (gp, k, n, now) => { const c = st[k] || (st[k] = { held: {}, stick: null, act: {} }); const B = gp.buttons, A = gp.axes;
+    // batallas de la Arena (arena-gamepad.js): cada poder va en su propio botón; ahí no hay cuadro amarillo
+    if (G.GP_HOOK && !document.querySelector('#fzov') && G.GP_HOOK(gp, k)) { B.forEach((b, j) => { c.held[j] = pressed(b); }); if (c.stick) c.stick = null; if (focus) setFocus(null); return; }
     const edge = (j) => { const p = pressed(B[j]), was = c.held[j]; c.held[j] = p; return p && !was ? 1 : !p && was ? -1 : 0; };
     let ax = A[0] || 0, ay = A[1] || 0; if (pressed(B[14])) ax = -1; if (pressed(B[15])) ax = 1; if (pressed(B[12])) ay = -1; if (pressed(B[13])) ay = 1;
     const m = Math.hypot(ax, ay); if (m < .18) { ax = 0; ay = 0; } else if (m > 1) { ax /= m; ay /= m; }
