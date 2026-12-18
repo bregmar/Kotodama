@@ -94,7 +94,7 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '🥢', get noDress() { return S3on(); },
       P.push({ mon, ring, chop, bowl, sc: 0, lock: 0, cpu: G.FZ_CPU(S0.pl[i]), plan: [] }); }
     const tg = F.tags(st, P.map(p => p.mon)); const view = () => { const cf = F.camFor(st, n, W, 5); if (S3on()) st.look(new TH.Vector3(0, 2.4, -4.6), cf.d + 3, cf.h + 3.2); else st.look(new TH.Vector3(0, 1.2, -3.2), cf.d + 1.5, cf.h + 6); }; view();
     // la misma secuencia para todos (justo)
-    const D = 40, items = []; let t = 1.2; while (t < D - 3) { const r = Math.random(), type = r < .14 ? 'chile' : r < .24 ? 'wasabi' : r < .3 ? 'oro' : 'men'; const travel = 2.7 - (t / D) * 1.1; items.push({ t0: t, arr: t + travel, type }); t += rnd(.75, 1.35) - (t / D) * .3; }
+    const D = 30 /* ritmo: antes 40 */, items = []; let t = 1.2; while (t < D - 3) { const r = Math.random(), type = r < .14 ? 'chile' : r < .24 ? 'wasabi' : r < .3 ? 'oro' : 'men'; const travel = 2.7 - (t / D) * 1.1; items.push({ t0: t, arr: t + travel, type }); t += rnd(.75, 1.35) - (t / D) * .3; }
     const LANES = P.map(() => items.map(it => ({ ...it, obj: null, done: false })));
     const GC = { str: new TH.CylinderGeometry(.025, .025, .9, 4), dot: new TH.SphereGeometry(.09, 8, 6), chi: new TH.ConeGeometry(.13, .6, 10), stem: new TH.CylinderGeometry(.03, .03, .14, 6), was: new TH.SphereGeometry(.2, 12, 8) };
     const MC = { men: M(0xfffaf0, { roughness: .4 }), oro: M(0xffb8d8, { roughness: .4, emissive: 0xff7ab0, emissiveIntensity: .4 }), dot: M(0xffd45a, { emissive: 0xffaa00, emissiveIntensity: .6 }), chi: M(0xe8261e, { roughness: .3 }), stem: M(0x3a8a2a), was: M(0x8fd14a, { roughness: .8 }) };
@@ -207,7 +207,7 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress()
     const ku = (e) => { const m = { ArrowRight: 0, d: 1 }[e.key]; if (m != null && hs[m] != null) input(hs[m], 1, true); };
     addEventListener('pointerup', pu); addEventListener('pointercancel', pu); addEventListener('keyup', ku);
     const off = () => { off0(); removeEventListener('pointerup', pu); removeEventListener('pointercancel', pu); removeEventListener('keyup', ku); };
-    await C.banner('Mantén ❄️: tu mira recorre a los rivales y la línea muestra por dónde irá la bola<small>Suelta cuando la mira esté sobre alguien · 🛡️ agáchate detrás de tu muro</small>', 2600); await C.countdown(); const D = 35, ck = F.clock(D);
+    await C.banner('Mantén ❄️: tu mira recorre a los rivales y la línea muestra por dónde irá la bola<small>Suelta cuando la mira esté sobre alguien · 🛡️ agáchate detrás de tu muro</small>', 2600); await C.countdown(); const D = 28 /* ritmo: antes 35 */, ck = F.clock(D);
     await F.runLoop(st, (tt, dt) => { ck.set(tt);
       flakes.forEach(f => { f.position.y -= dt * 1.4; f.position.x += Math.sin(tt + f.position.z) * dt * .3; if (f.position.y < 0) f.position.y = 14; });
       P.forEach((p, i) => { p.duck -= dt; p.dcd -= dt; p.stun -= dt; p.rel -= dt; p.warn -= dt;

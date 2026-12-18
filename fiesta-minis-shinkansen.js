@@ -102,7 +102,7 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '🚄', d: 'Eres el conducto
         const e = rnd(-1, 1) * G.FZ_K(p.cpu, 'b', R.rain ? 2.2 : 1.5); p.cpuAim = e; p.tr.position.x = X0; p.gd.visible = false; tg.set(i, `⭐ ${p.pts}`); });
       rain.visible = !!R.rain; if (R.rain) rainAt(-40);
       frame(); st.camP.copy(st.camT); tg.place(); await C.banner(`<b>${R.t}</b><small>${R.s}</small>`, 1500);
-      await C.countdown(); st._fzGo = true; C.tone(523, 0, .45, 'triangle', .05); C.tone(659, .12, .5, 'triangle', .05); // ¡pííí!
+      await (r ? (G.FZ_RITMO ? G.FZ_RITMO.go() : C.countdown()) : C.countdown()); // ritmo: 3-2-1 completo solo en el primer tren st._fzGo = true; C.tone(523, 0, .45, 'triangle', .05); C.tone(659, .12, .5, 'triangle', .05); // ¡pííí!
       const ck = F.clock(Math.ceil(TL)); let late = false;
       await F.runLoop(st, (t, dt) => { ck.set(t * Math.ceil(TL) / TL); if (!late && t >= TL) { late = true; P.forEach(p => { if (!p.stop) { p.emer = true; pop(p, '¡EMERGENCIA!', '#ff8a8a'); C.tone(240, 0, .6, 'sawtooth', .04, 120); } }); }
         P.forEach((p, i) => { if (p.stop) return; const pred = p.x + p.v * p.v / (2 * A);

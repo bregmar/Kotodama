@@ -15,7 +15,7 @@ const RX = -17, RY = 5.4;              // vías elevadas del tren (eje x y altur
 const LANE = 2.5;                      // carriles (se maneja por la izquierda, como en Japón)
 const QF = { x: -10.5, z: -12.4, w: 7.8, d: 10.8, h: 10.5 }; // la torre de cristal con la pantalla del gatito
 
-const BOARD = { id: 'shibuya', n: 'Cruce de Shibuya', city: 'Tokio · Shibuya, la gran ciudad', kanji: '渋谷', emb: '猫', diff: 3, nophoto: true, map: 'img/fiesta/maps/shibuya.webp',
+const BOARD = { id: 'shibuya', n: 'Cruce de Shibuya', city: 'Tokio · Shibuya, la gran ciudad', kanji: '渋谷', emb: '猫', dato: 'El cruce Scramble de Shibuya, en Tokio, es uno de los más transitados del mundo: cuando se pone el verde, hasta 3.000 personas cruzan a la vez en todas direcciones, también en diagonal. Junto a la estación está la estatua de Hachikō, un perro akita que esperó a su dueño ahí casi 10 años.', diff: 3, nophoto: true, map: 'img/fiesta/maps/shibuya.webp',
   sky: ['#3b4f9a', '#f4a37a', '#ffe0b0'], ground: 0xc9c6bf, accent: 0xe0392b,
   d: 'Una gran ciudad de Tokio. En el centro, el famoso cruce Scramble: los autos pasan por turnos y luego todos los peatones cruzan a la vez, ¡hasta en diagonal! La pantalla gigante muestra a un gatito jugando, el tren pasa por las vías elevadas y el templo se esconde entre árboles en medio de los rascacielos.',
   rules: ['El cruce Scramble es el corazón del mapa: ahí se elige hacia dónde seguir', 'Cuatro cruces: la avenida del norte, la avenida bajo las vías del tren, el cruce central y la calle de las tiendas', 'Casillas ⭐: la multitud del semáforo verde te lleva, el gatito de la pantalla te lanza su ovillo o el tren te lleva al templo', 'Se abre desde el principio, junto al Sensō-ji'],

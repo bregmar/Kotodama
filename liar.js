@@ -174,11 +174,14 @@
     const seatScr = (i) => { const [x, z] = seatXZ(i, 4.9); return scr(x, 1.6, z); };
     const pickDie = (cx, cy, i) => { const r = R.domElement.getBoundingClientRect(); let best = -1, bd = 1e9; dice[i].forEach((d, k) => { const [x, y] = scr(d.position.x, d.position.y, d.position.z), dd = Math.hypot(x + r.left - cx, y + r.top - cy); if (dd < bd) { bd = dd; best = k; } }); return bd < 60 ? best : -1; };
     const dispose = () => { dead = true; ro.disconnect(); try { R.dispose(); R.forceContextLoss && R.forceContextLoss(); } catch (e) { } R.domElement.remove(); };
-    return { putUnder, throwOpen, glow, glowFace, unglow, cupUp, cupsHide, shake, loseDie, setLost, seatScr, pickDie, clearDice, dispose, cups, onFrame: (f) => { onFrame = f; }, redraw: () => { dirty = 2; } };
+    const dieScr = (i, k) => { const d = dice[i] && dice[i][k]; if (!d) return null; const r = R.domElement.getBoundingClientRect(), [x, y] = scr(d.position.x, d.position.y, d.position.z); return [x + r.left, y + r.top]; }; // tutorial.js
+    return { putUnder, throwOpen, glow, glowFace, unglow, cupUp, cupsHide, shake, loseDie, setLost, seatScr, pickDie, dieScr, clearDice, dispose, cups, onFrame: (f) => { onFrame = f; }, redraw: () => { dirty = 2; } };
   };
 
   // ---------- partida ----------
   let S = null;
+  // tutorial.js: la primera vez, señalar uno de mis dados para marcarlo y volver a tirar
+  G.LD_TUTO = () => { try { if (!S || !S.g || !S.g.dieScr || S.st.ph !== 'start' || S.st.sdone[S.me] || !S.st.sd[S.me] || S.mark.size) return null; const p = S.g.dieScr(S.me, 0); return p ? [p] : null; } catch (e) { return null; } };
   const wait = (ms) => new Promise(r => setTimeout(r, ms));
   const boss = () => S.mode !== 'live' || S.host;
   const say = (t, cls = '', ms = 2600) => { const m = $('#ldmsg'); if (!m) return; m.className = 'ld-msg show ' + cls; m.innerHTML = t; clearTimeout(say.t); say.t = setTimeout(() => { if (m) m.className = 'ld-msg'; }, ms); };

@@ -41,7 +41,8 @@ G.FZ_CUADRO = {
     const btn = document.createElement('button'); btn.className = 'btn fzb-go'; btn.innerHTML = '<span>Seguir</span><i aria-hidden="true"></i>'; b.appendChild(btn); b.classList.add('fzb-wait');
     return new Promise(res => { const t0 = Date.now(); let done = false; const fin = () => { if (done) return; done = true; clearInterval(iv); res(); };
       const go = (e) => { if (e) e.stopPropagation(); if (Date.now() - t0 < 350) return; try { G.FZ_CUADRO.snd(); } catch (er) {} fin(); };
-      btn.onclick = go; b.onclick = go; const iv = setInterval(() => { if (!b.isConnected) fin(); }, 250); }); },
+      btn.onclick = go; b.onclick = go; const iv = setInterval(() => { if (!b.isConnected) fin(); }, 250);
+      const au = G.FZ_RITMO && G.FZ_RITMO.autoMs(); if (au) { b.classList.add('fzb-auto'); b.style.setProperty('--au', au + 'ms'); setTimeout(fin, au); } /* ritmo: en el turno de la compu sigue solo (barrita que se llena); tocar adelanta */ }); },
   snd() { const A = K.audio && K.audio.ctx; const ac = A || (G._fzAC || (G._fzAC = window.AudioContext ? new AudioContext() : null)); if (!ac) return; const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(880, t); o.frequency.exponentialRampToValueAtTime(1320, t + .07); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.07, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + .16); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .18); },
   // retrato redondo del jugador (cara + nombre en placa), para duelos y apuestas
   face(src, name, col = '#ffd45a', sub = '', cls = '') { const e = (t) => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
