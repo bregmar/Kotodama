@@ -50,33 +50,62 @@ MINI.pesca = { n: 'Pesca de Koi', e: '🎣', d: 'Espera con calma… cuando el f
   } };
 
 // ===================== 6) Tambores taiko (ritmo) =====================
-MINI.taiko = { n: 'Tambores Taiko', e: '🥁', d: 'Las notas bajan por tu carril. Toca justo cuando lleguen al tambor. ¡Perfecto vale más que bien!', how: () => '👆 Toca al ritmo',
+// Brenda (2026-12-18): cuatro calificaciones (Perfecto, Casi perfecto, Bueno, Malo), todas las vías iguales y que bajen darumas del color de cada jugador
+const TK_J = [['perf', 'Perfecto', .05, 5], ['casi', 'Casi perfecto', .1, 3], ['bien', 'Bueno', .17, 1], ['malo', 'Malo', .26, 0]];
+const tkCss = () => { if (document.getElementById('fz-tk-css')) return; const s = document.createElement('style'); s.id = 'fz-tk-css';
+  s.textContent = `.fz-tag.fz-tkj{background:none;box-shadow:none;border:0;padding:0;font:900 clamp(15px,2.6vw,24px)/1 system-ui;letter-spacing:.02em;white-space:nowrap;opacity:0;transform:translate(-50%,-50%) scale(.6);-webkit-text-stroke:5px #2a1608;paint-order:stroke fill;text-shadow:0 3px 0 #2a1608,0 6px 12px rgba(0,0,0,.45)}
+.fz-tag.fz-tkj.go{animation:fzTkJ .8s cubic-bezier(.2,1.6,.4,1) both}
+.fz-tkj .perf{color:#ffd23a;font-size:1.15em}
+.fz-tkj .casi{color:#ffe9a8}.fz-tkj .bien{color:#9fe7ff}.fz-tkj .malo{color:#ff8a8a}
+@keyframes fzTkJ{0%{opacity:0;transform:translate(-50%,-30%) scale(.5)}25%{opacity:1;transform:translate(-50%,-60%) scale(1.15)}70%{opacity:1;transform:translate(-50%,-80%) scale(1)}100%{opacity:0;transform:translate(-50%,-110%) scale(.95)}}`;
+  document.head.appendChild(s); };
+MINI.taiko = { n: 'Tambores Taiko', e: '🥁', d: 'Bajan darumas de tu color por tu vía. Toca justo cuando lleguen al aro dorado: Perfecto, Casi perfecto, Bueno o Malo. ¡Encadena perfectos para sumar más!', how: () => '👆 Toca al ritmo',
   run: async (S0) => {
-    const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#2a1a4a', '#6a3a7a', '#ff9a6b'); st.setScene(sc); const n = S0.pl.length, W = 2.6, L = 14, SPD = 7;
-    if (G.FZ_PAIS && G.FZ_PAIS(st, sc, 'noche', { hanabi: true, lanterns: true, r: 170 })) G.FZ_PAIS.set(st, sc, 'festival', { z0: -6.5, night: true, yagura: true });
-    F.floor(sc, 0x3a2a2a, 80); for (let k = 0; k < 14; k++) { const ch = C.emojiSprite('🏮', 1.3); ch.position.set(-14 + k * 2.2, 6 + Math.sin(k) * .4, -10); sc.add(ch); }
+    const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#2a1a4a', '#6a3a7a', '#ff9a6b'); st.setScene(sc); const n = S0.pl.length, W = 2.6, L = 14, SPD = 7; tkCss();
+    const PA = G.FZ_PAIS && G.FZ_PAIS(st, sc, 'noche', { hanabi: true, lanterns: true, r: 170 }); if (PA) G.FZ_PAIS.set(st, sc, 'festival', { z0: -6.5, night: true, yagura: true });
+    F.floor(sc, 0x3a2a2a, 80); if (!PA) for (let k = 0; k < 14; k++) { const ch = C.emojiSprite('🏮', 1.3); ch.position.set(-14 + k * 2.2, 6 + Math.sin(k) * .4, -10); sc.add(ch); }
     const P = []; const bpm = 116, beat = 60 / bpm; const chart = []; let tt = 1.5; while (tt < 19) { chart.push(tt); tt += beat * [1, 1, .5, 2, 1][ri(5)]; }
+    // materiales compartidos: todas las vías, aros y tambores se ven exactamente iguales
+    const mLane = Mt(0x2a1a14, { roughness: .55 }), mEdge = Mt(0xd9a630, { roughness: .3, metalness: .7 }), mTie = Mt(0x3a2418, { roughness: .8 }), mBody = Mt(0x8a3a1a, { roughness: .45 }), mSkin = Mt(0xf3e9d2, { roughness: .7 }), mRing = new TH.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: .95 }), mIn = new TH.MeshBasicMaterial({ color: 0x4a3626 });
+    const gLane = new TH.PlaneGeometry(W * .8, L), gEdge = new TH.BoxGeometry(.08, .06, L), gTie = new TH.BoxGeometry(W * .8, .02, .1), gRing = new TH.RingGeometry(.62, .8, 40), gIn = new TH.CircleGeometry(.62, 40);
+    const DAR = !!G.FZ_DARUMA3D, POOL = 10;
     for (let i = 0; i < n; i++) { const x = F.laneX(i, n, W);
-      const lane = mesh(new TH.PlaneGeometry(W * .8, L), Mt(0x1a1424, { roughness: .4, emissive: col(i), emissiveIntensity: .08 })); lane.rotation.x = -Math.PI / 2; lane.position.set(x, .02, -L / 2 + 1); sc.add(lane);
-      const drumG = new TH.Group(); drumG.position.set(x, 0, 2.3); sc.add(drumG); const body = mesh(new TH.CylinderGeometry(.85, .85, 1, 24), Mt(0x8a3a1a)); body.rotation.x = Math.PI / 2; body.position.y = 1; drumG.add(body); const skin = mesh(new TH.CircleGeometry(.8, 24), Mt(0xf3e9d2)); skin.position.set(0, 1, -.51); skin.rotation.y = Math.PI; drumG.add(skin);
-      const ring = mesh(new TH.RingGeometry(.55, .75, 32), new TH.MeshBasicMaterial({ color: col(i), transparent: true, opacity: .9 })); ring.rotation.x = -Math.PI / 2; ring.position.set(x, .05, 0); sc.add(ring);
+      const lane = mesh(gLane, mLane); lane.rotation.x = -Math.PI / 2; lane.position.set(x, .02, -L / 2 + 1); sc.add(lane);
+      [-1, 1].forEach(sd => sc.add(mesh(gEdge, mEdge, x + sd * W * .4, .05, -L / 2 + 1))); for (let z = 0; z < L; z += 1.4) sc.add(mesh(gTie, mTie, x, .03, 1 - z - .7));
+      const drumG = new TH.Group(); drumG.position.set(x, 0, 2.3); sc.add(drumG); const body = mesh(new TH.CylinderGeometry(.85, .85, 1, 24), mBody); body.rotation.x = Math.PI / 2; body.position.y = 1; drumG.add(body); const skin = mesh(new TH.CircleGeometry(.8, 24), mSkin); skin.position.set(0, 1, -.51); skin.rotation.y = Math.PI; drumG.add(skin);
+      const ring = mesh(gRing, mRing); ring.rotation.x = -Math.PI / 2; ring.position.set(x, .06, 0); sc.add(ring); const inn = mesh(gIn, mIn); inn.rotation.x = -Math.PI / 2; inn.position.set(x, .05, 0); sc.add(inn); ring.userData.tagY = 1.3;
       const mon = await C.makeMon(S0.pl[i].c, 1.15); mon.position.set(x, 0, 3.5); mon.rotation.y = Math.PI; sc.add(mon);
-      const notes = chart.map(tn => { const s = C.emojiSprite('', .9, X().COLS[i]); s.position.set(x, .4, -L); s.visible = false; sc.add(s); return { s, tn, done: false }; });
-      P.push({ x, mon, ring, notes, sc: 0, combo: 0, cpu: G.FZ_CPU(S0.pl[i]), skill: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'b', rnd(.08, .17)) }); }
+      // darumas del color del jugador (unos pocos que se reciclan: así no se llena la memoria del iPad)
+      const pool = []; for (let k = 0; k < POOL; k++) { let d; try { d = DAR ? G.FZ_DARUMA3D({ col: col(i), s: .4, eyes: 2, lite: true }) : null; } catch (_) { d = null; } if (!d) { d = new TH.Group(); const b = mesh(new TH.SphereGeometry(.32, 16, 12), Mt(col(i), { roughness: .25 })); b.scale.y = 1.15; b.position.y = .36; d.add(b); }
+        d.visible = false; d.position.set(x, 0, -L); sc.add(d); pool.push(d); }
+      const notes = chart.map(tn => ({ tn, done: false, d: null }));
+      P.push({ x, mon, ring, notes, pool, sc: 0, combo: 0, cnt: [0, 0, 0, 0], cpu: G.FZ_CPU(S0.pl[i]), skill: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'b', rnd(.05, .14)) }); }
+    const free = (q) => { if (q.d) { q.d.visible = false; q.d.userData.busy = false; q.d = null; } };
     // Mario (2026-12-17): los de las orillas no se veían; cámara más lejos y más desde arriba para ver cuándo la nota pasa por el círculo
     { const a = (st.cam && st.cam.aspect) || 1.4, tf = Math.tan(((st.cam && st.cam.fov) || 45) * Math.PI / 360), half = (n - 1) * W / 2 + 2, D = Math.max(half / (tf * a), 6.6 / tf) * 1.1, el = 52 * Math.PI / 180, pz = st.portrait ? 1.3 : 1, ph = st.portrait ? 1.25 : 1;
       st.look(new TH.Vector3(0, 0, -.6), D * Math.cos(el) / pz, D * Math.sin(el) / ph); st.camP.copy(st.camT); }
-    const tg = F.tags(st, P.map(p => p.mon), 'sm'); let now = 0;
-    const tap = (i) => { const p = P[i]; C.tone(90, 0, .18, 'sine', .25, 55); p.mon.userData.hitK = .6; p.ring.scale.setScalar(1.3); const nt = p.notes.find(q => !q.done && Math.abs(q.tn - now) < .25);
-      if (!nt) { p.combo = 0; return; } nt.done = true; nt.s.visible = false; const e = Math.abs(nt.tn - now); const pts = e < .09 ? 3 : 1; p.sc += pts + Math.min(2, Math.floor(p.combo / 5)); p.combo++; tg.set(i, `${pts === 3 ? '¡Perfecto!' : 'Bien'} · ${p.sc}`);
-      st.burst(new TH.Vector3(p.x, .6, 0), pts === 3 ? ['#ffd45a', '#fff'] : [X().COLS[i]], pts === 3 ? 18 : 8, { spd: 3, size: .4 }); };
+    const tg = F.tags(st, P.map(p => p.mon), 'sm'), jg = F.tags(st, P.map(p => p.ring), 'fz-tkj'); let now = 0;
+    const judge = (i, k) => { const p = P[i], [cls, txt] = TK_J[k]; p.cnt[k]++; jg.set(i, `<span class="${cls}">${txt}</span>`);
+      const box = document.querySelectorAll(".fz-tag.fz-tkj")[i]; if (box) { box.classList.remove('go'); void box.offsetWidth; box.classList.add('go'); } jg.place(); };
+    const tap = (i) => { const p = P[i]; C.tone(90, 0, .18, 'sine', .25, 55); p.mon.userData.hitK = .6; p.ring.scale.setScalar(1.3);
+      const nt = p.notes.filter(q => !q.done && Math.abs(q.tn - now) < TK_J[3][2]).sort((a, b) => Math.abs(a.tn - now) - Math.abs(b.tn - now))[0];
+      if (!nt) { if (p.notes.some(q => !q.done && q.tn - now < .5 && q.tn - now > 0)) { p.combo = 0; judge(i, 3); } return; } // tocar muy antes también es «Malo»
+      nt.done = true; const e = Math.abs(nt.tn - now), k = TK_J.findIndex(j => e < j[2]); const pts = TK_J[k][3];
+      if (k === 3) p.combo = 0; else { p.sc += pts + (k === 0 ? Math.min(3, Math.floor(p.combo / 4)) : 0); p.combo = k <= 1 ? p.combo + 1 : 0; }
+      judge(i, k); tg.set(i, `${p.sc}${p.combo >= 4 ? ` · combo ${p.combo}` : ''}`);
+      const d = nt.d; if (d && k < 3) { const from = d.position.clone(); d.userData.busy = true; nt.d = null; st.tween(260, (u) => { d.position.set(from.x, from.y + Math.sin(u * Math.PI) * 1.2 + u * .6, from.z - u * .4); d.scale.setScalar(1 - u * .8); d.rotation.y = u * 6; }).then(() => { d.visible = false; d.scale.setScalar(1); d.userData.busy = false; }); } else free(nt);
+      if (k < 3) st.burst(new TH.Vector3(p.x, .6, 0), k === 0 ? ['#ffd45a', '#fff', X().COLS[i]] : [X().COLS[i], '#fff'], [22, 14, 8][k], { spd: 3, size: .4 }); };
     const off = C.pads(S0.pl, 'tap', tap); await C.countdown(); const ck = F.clock(21);
     let lastBeat = -1; await F.runLoop(st, (t, dt) => { now = t; ck.set(t); const b = Math.floor(t / beat); if (b !== lastBeat) { lastBeat = b; if (b % 2 === 0) X().tone(55, 0, .12, 'sine', .12); }
       P.forEach((p, i) => { p.ring.scale.multiplyScalar(Math.pow(.02, dt)); if (p.ring.scale.x < 1) p.ring.scale.setScalar(1);
-        p.notes.forEach(q => { const dz = (q.tn - t) * SPD; if (q.done) return; if (dz > L) { q.s.visible = false; return; } if (dz < -1.2) { q.done = true; q.s.visible = false; p.combo = 0; return; } q.s.visible = true; q.s.position.z = -dz; });
-        if (p.cpu) p.notes.forEach(q => { if (!q.done && !q.plan) { q.plan = true; if (Math.random() < G.FZ_P(p.cpu, .9)) setTimeout(() => tap(i), Math.max(0, (q.tn - t + rnd(-p.skill, p.skill)) * 1000)); } }); });
-      tg.place(); return t > 21; });
-    off(); ck.rm(); P.forEach(p => p.notes.forEach(q => sc.remove(q.s))); P.forEach((p, i) => tg.set(i, '🥁 ' + p.sc)); tg.place(); await sleep(1400); tg.rm(); return F.rankBy(n, i => P[i].sc);
+        p.notes.forEach(q => { if (q.done) return; const dz = (q.tn - t) * SPD; if (dz > L) return;
+          if (t - q.tn > TK_J[3][2]) { q.done = true; free(q); p.combo = 0; judge(i, 3); return; } // se pasó: «Malo»
+          if (!q.d) { q.d = p.pool.find(d => !d.visible && !d.userData.busy) || null; if (!q.d) return; q.d.visible = true; }
+          const d = q.d; d.position.set(p.x, Math.abs(Math.sin(dz * 1.1)) * .25, -dz); d.rotation.set(-.35, 0, Math.sin(dz * 1.1) * .18); /* un poco de cara a la cámara, bamboleándose */ });
+        // la compu decide de antemano cuándo tocar cada daruma (con el reloj del juego, no con setTimeout: así no se desfasa si el aparato va lento)
+        if (p.cpu) p.notes.forEach(q => { if (q.plan == null) q.plan = Math.random() < G.FZ_P(p.cpu, .92) ? q.tn + rnd(-p.skill, p.skill) : -1; if (q.plan > 0 && t >= q.plan) { q.plan = -1; if (!q.done) tap(i); } }); });
+      tg.place(); jg.place(); return t > 21; });
+    off(); ck.rm(); jg.rm(); P.forEach((p, i) => tg.set(i, `<b>${p.sc}</b> pts · ${p.cnt[0]} perfectos`)); tg.place(); await sleep(1600); tg.rm(); return F.rankBy(n, i => P[i].sc);
   } };
 
 // ===================== 7) Carrera de caballitos (alternar) =====================
