@@ -6,7 +6,7 @@
 // Al publicar: sube C aquí y "v" en version.json (no hace falta tocar ninguna lista).
 // Para que GitHub Pages (su caché de 10 min) nunca entregue código viejo, cada archivo se pide con ?kv=<versión más nueva>
 // (lee version.json) y en index.html se escribe <meta name="kv"> con la versión que de verdad se cargó (app.js la usa como K.VER).
-const C = 'kotodama-v245', M = 'kotodama-media', FNT = 'kotodama-fonts';
+const C = 'kotodama-v252', M = 'kotodama-media', FNT = 'kotodama-fonts';
 const VN = +C.replace(/\D/g, '') || 0;
 let LV = VN, lvAt = 0, lvP = null;
 // la versión publicada más nueva (al abrir la página se pregunta siempre; luego como mucho cada 30 s; sin red, la propia)
