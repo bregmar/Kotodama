@@ -460,7 +460,7 @@
   // el invitado vuelve: se arma otra vez la mesa con el estado que manda el anfitrión
   const reopen = (link, m) => { const o = S; o.dead = true; clearTimeout(o.bt); const ov = $('#pzov'); if (ov) ov.remove();
     open({ mode: 'live', host: false, dev: o.dev, P: o.P, link, code: o.code, st: m.st, theme: m.theme }); guestNet(); (m.q || []).forEach(a => push(a)); };
-  const leave = () => { if (!S) return; S.dead = true; clearTimeout(S.bt); S.re && S.re.stop(); if (S.mode === 'live') { K.live.forget('pz'); if (S.host) K.live.dropHost('pz'); if (S.host) (S.peers || []).forEach(p => p.send({ t: 'end' })); else if (S.link) S.link.send({ t: 'quit' }); } try { (S.peers || []).forEach(p => p.close()); S.link && S.link.close(); S.room && S.room.close(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const ov = $('#pzov'); if (ov) ov.remove(); K._tab && K._tab('arena'); };
+  const leave = () => { if (!S) return; S.dead = true; clearTimeout(S.bt); S.re && S.re.stop(); if (S.mode === 'live') { K.live.forget('pz'); if (S.host) K.live.dropHost('pz'); if (S.host) (S.peers || []).forEach(p => p.send({ t: 'end' })); else if (S.link) S.link.send({ t: 'quit' }); } try { (S.peers || []).forEach(p => p.close()); S.link && S.link.close(); S.room && S.room.close(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const ov = $('#pzov'); if (ov) ov.remove(); (K.toHome ? K.toHome() : K._tab && K._tab('arena')); };
   const open = (sess) => {
     S = Object.assign({ q: [], busy: false, dead: false }, sess);
     hostSave();

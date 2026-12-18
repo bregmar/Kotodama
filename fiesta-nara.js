@@ -72,7 +72,7 @@ G.FZ_CIERVO = { load: loadDeer, make: (o) => CV ? deer(o) : null, hop, list: DEE
 // =====================================================================
 // TABLERO: Parque de Nara (Tōdai-ji, Kōfuku-ji, linternas de Kasuga, estanque Sagi con el Ukimidō y la colina Wakakusa)
 // =====================================================================
-const BOARD = { id: 'nara', n: 'Parque de Nara', city: 'Nara · Tōdai-ji y los venados', kanji: '東大寺', emb: '鹿', diff: 6, secret: true, feed: true, nophoto: true, lockTxt: 'Gana el Ginkaku-ji',
+const BOARD = { id: 'nara', n: 'Parque de Nara', city: 'Nara · Tōdai-ji y los venados', kanji: '東大寺', dato: 'En el parque viven más de mil venados libres, que en Japón se consideran mensajeros de los dioses. Hacen una reverencia para pedir galletas shika senbei, y el Gran Buda del Tōdai-ji mide casi 15 metros.', emb: '鹿', diff: 6, secret: true, feed: true, nophoto: true, lockTxt: 'Gana el Ginkaku-ji',
   sky: ['#4f86d8', '#ffc9a0', '#ffe6c0'], ground: 0x6cc04a, accent: 0xc7863e,
   d: 'Nivel secreto: el gran parque de Nara. Los venados te esperan en la plaza del Gran Buda. Compra galletas shika senbei en los puestos más lejanos del mapa, vuelve y dáselas: el venadito te hace la reverencia y el monje sella tu goshuin sin cobrar fichas.',
   rules: ['El sello no cuesta fichas: llega a la plaza con galletas para los venados', `Las galletas (${SENBEI} fichas) solo se venden en los 3 puestos de shika senbei, en los puntos más lejanos`, 'Cruces: colina Wakakusa, bosque de linternas de Kasuga y el puente del estanque Sagi (peaje 5)', 'Casillas ⭐: los venados te persiguen por tus galletas o se encienden las linternas'],

@@ -138,7 +138,7 @@ MINI.onsen = { noDress: true, n: 'Aguanta en el Onsen', e: '♨️', d: 'Todos e
     const leave = (i) => { const p = P[i]; if (state !== 'go' || !p.inW) return; p.inW = false; const g = Math.round(rt * 10) / 10; p.got = g; C.sfx.hop(); act(p.mon, 'jump', 1);
       const a = p.mon.position.clone(); st.tween(450, k => { p.mon.position.lerpVectors(a, p.out, k); p.mon.position.y += Math.sin(k * Math.PI) * 1.2; }); H5().pop(st, p.out.clone().setY(2.6), `+${g}`, '#fff'); };
     const off = X().pads(S0.pl, 'tap', leave);
-    for (let r = 0; r < 3; r++) { P.forEach(p => { p.inW = true; p.got = 0; p.mon.position.copy(p.home); }); boil = rnd(5.5, 12); state = 'wait'; await C.banner(`Ronda ${r + 1} de 3 · ¡al agua!`, 1000); await C.countdown(); state = 'go';
+    for (let r = 0; r < 3; r++) { P.forEach(p => { p.inW = true; p.got = 0; p.mon.position.copy(p.home); }); boil = rnd(5, 10.5); state = 'wait'; /* ritmo: antes 5.5-12 */ await C.banner(`Ronda ${r + 1} de 3 · ¡al agua!`, 1000); await (r ? (G.FZ_RITMO ? G.FZ_RITMO.go() : C.countdown()) : C.countdown()); state = 'go'; // ritmo: 3-2-1 completo solo la 1.ª vez
       P.forEach(p => { if (p.cpu) p.plan = Math.min(boil - rnd(-.8, 1.8) * (1.2 - p.gut), rnd(4, 11.5)); });
       await F.runLoop(st, (t, dt) => { rt = t; const heat = Math.min(1, t / boil); water.material.color.setRGB(.5 + heat * .45, .78 - heat * .3, .84 - heat * .45);
         if (Math.random() < dt * (3 + heat * 30)) st.burst(V3(rnd(-R, R) * .7, .35, rnd(-R, R) * .5), ['#ffffff'], 1, { spd: .3, up: 1, g: -1.2, size: .3 + heat * .5, life: 900 + heat * 600 });
@@ -146,7 +146,7 @@ MINI.onsen = { noDress: true, n: 'Aguanta en el Onsen', e: '♨️', d: 'Todos e
         P.forEach((p, i) => { if (p.inW) { p.mon.position.y = -.25 + Math.sin(t * 3 + i) * .03; p.mon.rotation.z = Math.sin(t * 20) * .03 * heat; tg.set(i, `♨️ ${p.pts} · ${Math.round(t * 10) / 10}s`); if (p.cpu && t >= p.plan) leave(i); } }); tg.place();
         return t >= boil || P.every(p => !p.inW); });
       state = 'boil'; if (P.some(p => p.inW)) { C.banner('<b class="big">¡HIERVE!</b>', 900, 'cd'); C.tone(80, 0, .8, 'sawtooth', .08, 40); st.burst(V3(0, .5, 0), ['#fff'], 60, { spd: 4, g: -1, size: 1.2, life: 1500 }); P.forEach(p => { if (p.inW) { act(p.mon, 'fall', 1.5); p.mon.position.y = .4; } }); }
-      await sleep(1200); P.forEach((p, i) => { if (!p.inW) p.pts = Math.round((p.pts + p.got) * 10) / 10; tg.set(i, `♨️ ${p.pts}`); }); tg.place(); await sleep(1300); water.material.color.setRGB(.5, .78, .84); }
+      await sleep(1000); P.forEach((p, i) => { if (!p.inW) p.pts = Math.round((p.pts + p.got) * 10) / 10; tg.set(i, `♨️ ${p.pts}`); }); tg.place(); await sleep(950); water.material.color.setRGB(.5, .78, .84); }
     off(); const order = F.rankBy(n, i => P[i].pts); await win(st, P, order); tg.rm(); return order; } };
 
 // ===================== 3) Pachinko Neko =====================
