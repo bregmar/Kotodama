@@ -14,6 +14,13 @@
   const pressed = (b) => !!b && (b.pressed || b.value > .5);
   const visible = (el) => { if (!el || !document.body.contains(el)) return false; const r = el.getBoundingClientRect(); return r.width > 4 && r.height > 4 && getComputedStyle(el).visibility !== 'hidden'; };
   const onTop = (el) => { const r = el.getBoundingClientRect(), h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!h && (h === el || el.contains(h)); };
+  const MODAL = '.ar-ov:not(.bt), .modal, [role=dialog], #fzov, .kc-ov, .ar-quiz';
+  const blocked = (bt, el) => { const r = el ? el.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 2, width: 0, height: 0 };
+    const x = Math.min(innerWidth - 2, Math.max(1, r.left + r.width / 2)), y = Math.min(innerHeight - 2, Math.max(1, r.top + r.height / 2));
+    const h = document.elementFromPoint(x, y); if (!h || bt.contains(h)) return false;
+    if (h.closest(MODAL)) return true;
+    // algo de la batalla abierto después (overlay de la Arena) tapa todo: también cuenta como ventana
+    const ov = h.closest('.ar-ov'); return !!ov && !ov.contains(bt); };
   const pads = () => (navigator.getGamepads ? [...navigator.getGamepads()] : []).filter(Boolean);
 
   // botón físico (índice estándar) → qué poder toca
@@ -56,9 +63,9 @@
     const ctrl = $('#ctrl', bt); if (!ctrl) return null;
     const moves = $$('.ar-mb', ctrl).filter(visible), sws = $$('.ar-sw [data-sw]', ctrl).filter(visible), fin = $('[data-fin]', ctrl);
     // algo encima de la batalla (¿Rendirte?, «Pásale el aparato», resultados, evolución): eso lo maneja el cuadro amarillo
+    // solo cuenta lo que de verdad es una ventana encima; capas de efectos, cortinillas o la manita del tutorial no apagan el control
     const probe = moves[0] || sws[0] || (fin && visible(fin) ? fin : null);
-    if (probe && !onTop(probe)) return null;
-    if (!probe) { const top = document.elementFromPoint(innerWidth / 2, innerHeight / 2); if (top && !bt.contains(top)) return null; }
+    if (probe ? !onTop(probe) && blocked(bt, probe) : blocked(bt, null)) return null;
     const wait = ctrl.classList.contains('wait') || bt.classList.contains('cine');
     return { kind: 'battle', ctrl, moves, sws, fin: fin && visible(fin) ? fin : null, wait };
   };
