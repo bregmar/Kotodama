@@ -135,15 +135,45 @@ const ground = (st, S, B) => { const TH = T(), s = st.s, X = G.FZ_S2, w = X.W.sh
 // =====================================================================
 // EDIFICIOS: fachadas con ventanas (una sola malla por tipo, con ventanas encendidas al atardecer)
 // =====================================================================
-// tipos: glass (cortina de cristal), office (ventanas cuadradas), band (franjas horizontales), shop (casitas de 2-3 pisos)
-const winTex = (kind) => { const S0 = 512; const mk = (lit) => canvasTex(S0, S0, (g, W, H) => { const n = 8, c = W / n;
-    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const x = i * c, y = j * c, on = Math.random() < (kind === 'glass' ? .22 : .3);
-      if (!lit) { if (kind === 'glass') { const gr = g.createLinearGradient(x, y, x + c, y + c); gr.addColorStop(0, '#bcd8f2'); gr.addColorStop(.55, '#86a9d2'); gr.addColorStop(1, '#6a8fbf'); g.fillStyle = gr; g.fillRect(x, y, c, c); g.fillStyle = '#d8e2ea'; g.fillRect(x, y, c, 3); g.fillRect(x, y, 3, c); }
-        else if (kind === 'band') { g.fillStyle = '#e9e4dc'; g.fillRect(x, y, c, c); g.fillStyle = '#6a88a8'; g.fillRect(x, y + c * .3, c, c * .5); g.fillStyle = '#c9c2b6'; g.fillRect(x, y + c * .8, c, 3); }
-        else if (kind === 'shop') { g.fillStyle = '#efe6d6'; g.fillRect(x, y, c, c); g.fillStyle = '#3e4a5a'; g.fillRect(x + c * .14, y + c * .2, c * .72, c * .55); g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(x + c * .14, y + c * .2, c * .72, 4); g.fillStyle = '#b8ad9c'; g.fillRect(x + c * .1, y + c * .76, c * .8, 5); }
-        else { g.fillStyle = '#e4ddd2'; g.fillRect(x, y, c, c); g.fillStyle = (i + j) % 3 ? '#5d7590' : '#6f88a2'; g.fillRect(x + c * .18, y + c * .22, c * .64, c * .5); g.fillStyle = 'rgba(255,255,255,.4)'; g.fillRect(x + c * .18, y + c * .22, c * .64, 4); g.fillStyle = '#bdb3a4'; g.fillRect(x + c * .12, y + c * .73, c * .76, 4); } }
-      else { g.fillStyle = '#000'; g.fillRect(x, y, c, c); if (on) { g.fillStyle = pick(['#c8a070', '#d8b890', '#e0c8a0', '#98b0c8']); if (kind === 'glass') g.fillRect(x + 4, y + 4, c - 8, c - 8); else if (kind === 'band') g.fillRect(x, y + c * .3, c, c * .5); else if (kind === 'shop') g.fillRect(x + c * .14, y + c * .2, c * .72, c * .55); else g.fillRect(x + c * .18, y + c * .22, c * .64, c * .5); } } } });
-  SEED = 77 + kind.length; const map = mk(false); SEED = 77 + kind.length; const em = mk(true); [map, em].forEach(t => { t.wrapS = t.wrapT = 1000; }); return { map, em }; };
+// tipos: glass (cortina de cristal), office (ventanas con marco), band (franjas horizontales), shop (casitas con cortinas y jardineras)
+// Estilo de juguete premium: marcos gruesos y redondeados, vidrio con reflejo, alféizar con sombra; además un mapa de relieve
+// (normalMap) para que marcos y alféizares tengan volumen con la luz, y un mapa de ventanas encendidas al atardecer.
+const rr = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+// geometría de la ventana dentro de una celda (fracciones de la celda)
+const WIN = { office: [.17, .16, .66, .58, .1], glass: [.03, .03, .94, .74, .02], band: [0, .26, 1, .48, 0], shop: [.15, .14, .7, .56, .14] };
+const winTex = (kind) => { const S0 = 1024, n = 8, c = S0 / n, [wx, wy, ww, wh, wr] = WIN[kind];
+  const cells = []; SEED = 77 + kind.length; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) cells.push({ i, j, on: sr() < (kind === 'glass' ? .2 : .28), lit: pick(['#ffd79a', '#ffe6b8', '#ffc985', '#cfe4ff']), sky: sr(), cur: pick(['#ff9fb8', '#ffd36a', '#9fd8b0', '#a8c8ff', '#ffffff', '#f6b38a']), curS: sr(), fl: pick(['#ff5c7a', '#ffd21a', '#ff8fd0', '#ffffff', '#ff7a3a']) });
+  const glassFill = (g, x, y, w, h, s) => { const gr = g.createLinearGradient(x, y, x, y + h); gr.addColorStop(0, s > .5 ? '#cfe6fb' : '#b4d4f2'); gr.addColorStop(.5, '#7fa9d8'); gr.addColorStop(1, s > .7 ? '#5a86c2' : '#4b74ae'); g.fillStyle = gr; g.fill();
+    g.save(); g.clip(); g.fillStyle = 'rgba(255,255,255,.32)'; g.beginPath(); g.moveTo(x + w * .15, y + h); g.lineTo(x + w * .45, y); g.lineTo(x + w * .6, y); g.lineTo(x + w * .3, y + h); g.fill(); g.fillStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.moveTo(x + w * .55, y + h); g.lineTo(x + w * .8, y); g.lineTo(x + w * .86, y); g.lineTo(x + w * .61, y + h); g.fill();
+      g.fillStyle = 'rgba(20,30,70,.28)'; g.fillRect(x, y, w, Math.max(4, h * .07)); g.restore(); };
+  const map = canvasTex(S0, S0, (g) => { cells.forEach(C => { const x = C.i * c, y = C.j * c, X0 = x + c * wx, Y0 = y + c * wy, W0 = c * ww, H0 = c * wh, R0 = c * wr;
+      // pared (casi blanca: el color del edificio la tiñe)
+      g.fillStyle = kind === 'glass' ? '#e9eef4' : '#fbf9f5'; g.fillRect(x, y, c, c);
+      if (kind === 'shop') { g.fillStyle = 'rgba(120,90,60,.07)'; for (let k = 0; k < c; k += 14) g.fillRect(x, y + k, c, 2); }
+      else if (kind !== 'glass') { g.fillStyle = 'rgba(0,0,0,.035)'; for (let k = 0; k < c; k += 16) g.fillRect(x, y + k, c, 1.5); for (let k = (C.j % 2) * 16; k < c; k += 32) g.fillRect(x + k, y, 1.5, c); }
+      if (kind === 'glass') { rr(g, X0, Y0, W0, H0, 4); glassFill(g, X0, Y0, W0, H0, C.sky); g.fillStyle = '#c7d2de'; g.fillRect(x, y + c * .8, c, c * .2); g.fillStyle = 'rgba(255,255,255,.7)'; g.fillRect(x, y + c * .8, c, 3); g.fillStyle = '#f2f5f8'; g.fillRect(x, y, 5, c); g.fillRect(x + c - 3, y, 3, c); return; }
+      if (kind === 'band') { g.fillStyle = '#f2efe9'; g.fillRect(x, y + c * .74, c, c * .26); rr(g, x - 2, Y0, c + 4, H0, 0); glassFill(g, x, Y0, c, H0, C.sky); g.fillStyle = '#ffffff'; g.fillRect(x, Y0 - 5, c, 5); g.fillRect(x, Y0 + H0, c, 6); g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(x, Y0 + H0 + 6, c, 4); g.fillStyle = '#e8edf2'; g.fillRect(x + c - 4, Y0, 4, H0); return; }
+      // office / shop: marco blanco redondeado, vidrio, travesaño y alféizar con sombra
+      g.fillStyle = 'rgba(0,0,0,.10)'; rr(g, X0 - 6, Y0 - 3, W0 + 14, H0 + 14, R0 + 6); g.fill();
+      g.fillStyle = '#ffffff'; rr(g, X0 - 8, Y0 - 8, W0 + 16, H0 + 16, R0 + 7); g.fill(); g.strokeStyle = 'rgba(0,0,0,.12)'; g.lineWidth = 2; g.stroke();
+      rr(g, X0, Y0, W0, H0, R0); glassFill(g, X0, Y0, W0, H0, C.sky);
+      if (kind === 'shop') { g.save(); rr(g, X0, Y0, W0, H0, R0); g.clip(); g.fillStyle = C.cur; const cw = W0 * (.18 + C.curS * .16); g.fillRect(X0, Y0, cw, H0); g.fillRect(X0 + W0 - cw, Y0, cw, H0); g.fillStyle = 'rgba(0,0,0,.1)'; for (let k = 0; k < 3; k++) { g.fillRect(X0 + cw * (k + 1) / 4, Y0, 2, H0); g.fillRect(X0 + W0 - cw * (k + 1) / 4, Y0, 2, H0); } g.fillStyle = C.cur; g.fillRect(X0, Y0, W0, 8); g.restore();
+        // jardinera con flores
+        g.fillStyle = '#8a5a3a'; rr(g, X0 - 4, Y0 + H0 + 6, W0 + 8, 16, 4); g.fill(); g.fillStyle = '#4fae4a'; for (let k = 0; k < 7; k++) { g.beginPath(); g.arc(X0 + 6 + k * (W0 - 12) / 6, Y0 + H0 + 6, 7, 0, 7); g.fill(); } g.fillStyle = C.fl; for (let k = 0; k < 4; k++) { g.beginPath(); g.arc(X0 + 12 + k * (W0 - 24) / 3, Y0 + H0 + 2, 4.5, 0, 7); g.fill(); } }
+      else { g.fillStyle = '#ffffff'; g.fillRect(X0 + W0 / 2 - 3, Y0, 6, H0); g.fillRect(X0, Y0 + H0 * .62, W0, 5); }
+      g.fillStyle = '#e9e3d8'; rr(g, X0 - 12, Y0 + H0 + (kind === 'shop' ? 22 : 8), W0 + 24, 9, 3); g.fill(); g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(X0 - 10, Y0 + H0 + (kind === 'shop' ? 31 : 17), W0 + 20, 5); }); });
+  // relieve: (128,128,255) plano; bordes del marco con normales hacia afuera, vidrio hundido
+  const nor = canvasTex(S0, S0, (g) => { g.fillStyle = 'rgb(128,128,255)'; g.fillRect(0, 0, S0, S0);
+    const bev = (X0, Y0, W0, H0, b, out) => { const s = out ? 1 : -1, u = (v) => `rgb(${128 + v[0] * s * 90},${128 + v[1] * s * 90},225)`;
+      g.fillStyle = u([0, 1]); g.fillRect(X0, Y0, W0, b); g.fillStyle = u([0, -1]); g.fillRect(X0, Y0 + H0 - b, W0, b); g.fillStyle = u([-1, 0]); g.fillRect(X0, Y0 + b, b, H0 - 2 * b); g.fillStyle = u([1, 0]); g.fillRect(X0 + W0 - b, Y0 + b, b, H0 - 2 * b); };
+    cells.forEach(C => { const x = C.i * c, y = C.j * c, X0 = x + c * wx, Y0 = y + c * wy, W0 = c * ww, H0 = c * wh;
+      if (kind === 'glass') { bev(x, y, 6, c, 3, true); bev(x, y + c * .8, c, 6, 3, true); return; }
+      if (kind === 'band') { bev(x, Y0 - 6, c, 7, 3, true); bev(x, Y0 + H0, c, 8, 4, true); return; }
+      bev(X0 - 8, Y0 - 8, W0 + 16, H0 + 16, 5, true); bev(X0, Y0, W0, H0, 4, false); bev(X0 - 12, Y0 + H0 + (kind === 'shop' ? 22 : 8), W0 + 24, 9, 4, true); }); });
+  nor.colorSpace = T().LinearSRGBColorSpace || '';
+  const em = canvasTex(S0, S0, (g) => { g.fillStyle = '#000'; g.fillRect(0, 0, S0, S0); cells.forEach(C => { if (!C.on) return; const x = C.i * c, y = C.j * c; g.fillStyle = C.lit;
+      if (kind === 'band') g.fillRect(x, y + c * wy, c, c * wh); else { rr(g, x + c * wx, y + c * wy, c * ww, c * wh, c * wr); g.fill(); } }); });
+  [map, em, nor].forEach(t => { t.wrapS = t.wrapT = 1000; }); return { map, em, nor }; };
 // destino actual de fachadas y letreros (cada edificio cercano al camino arma el suyo aparte, para poder esconderlo si tapa la cámara)
 let CTX = { FAC: {}, SG: { pos: [], uv: [] } }; const newCtx = () => ({ FAC: {}, SG: { pos: [], uv: [] } });
 const facade = (kind) => CTX.FAC[kind] || (CTX.FAC[kind] = { pos: [], nor: [], uv: [], col: [] });
@@ -159,7 +189,7 @@ const fcyl = (kind, cx, y0, cz, r, h, col = 0xffffff, o = {}) => { const F = fac
   for (let i = 0; i < n; i++) { const a0 = i / n * Math.PI * 2, a1 = (i + 1) / n * Math.PI * 2, L = r * (a1 - a0);
     const q = [[a0, y0, i * L / bay, 0], [a1, y0, (i + 1) * L / bay, 0], [a1, y0 + h, (i + 1) * L / bay, h / fl], [a0, y0 + h, i * L / bay, h / fl]];
     [0, 1, 2, 0, 2, 3].forEach(k => { const p = q[k], x = Math.sin(p[0]), z = Math.cos(p[0]); F.pos.push(cx + x * r, p[1], cz + z * r); F.nor.push(x, 0, z); F.uv.push(p[2] / 8, p[3] / 8); F.col.push(c.r, c.g, c.b); }); } };
-const FMAT = {}; const facMat = (k) => { if (FMAT[k]) return FMAT[k]; const t = winTex(k); return (FMAT[k] = MS(0xffffff, { map: t.map, vertexColors: true, emissive: 0xffffff, emissiveMap: t.em, emissiveIntensity: k === 'glass' ? .4 : .6, roughness: k === 'glass' ? .22 : .8, metalness: k === 'glass' ? .3 : 0 })); };
+const FMAT = {}; const facMat = (k) => { if (FMAT[k]) return FMAT[k]; const t = winTex(k); const m = MS(0xffffff, { map: t.map, normalMap: t.nor, vertexColors: true, emissive: 0xffffff, emissiveMap: t.em, emissiveIntensity: k === 'glass' ? .4 : .6, roughness: k === 'glass' ? .2 : .58, metalness: k === 'glass' ? .3 : 0 }); m.normalScale.set(1.1, 1.1); return (FMAT[k] = m); };
 const facadeMeshes = (s, C = CTX) => { const TH = T(), FAC = C.FAC; Object.keys(FAC).forEach(k => { const F = FAC[k]; if (!F.pos.length) return; const g = new TH.BufferGeometry();
     g.setAttribute('position', new TH.Float32BufferAttribute(F.pos, 3)); g.setAttribute('normal', new TH.Float32BufferAttribute(F.nor, 3)); g.setAttribute('uv', new TH.Float32BufferAttribute(F.uv, 2)); g.setAttribute('color', new TH.Float32BufferAttribute(F.col, 3)); g.computeBoundingSphere();
     const m = new TH.Mesh(g, facMat(k));
@@ -191,10 +221,39 @@ const signV = (k, cx, cy, cz, ry, h = 3.2) => { const x = (k % 16) * 128, y = 10
 let SMAT = null; const signMesh = (s, C = CTX) => { const TH = T(), SG = C.SG; if (!SG.pos.length) return; const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(SG.pos, 3)); g.setAttribute('uv', new TH.Float32BufferAttribute(SG.uv, 2)); g.computeBoundingSphere();
   if (!SMAT) { SMAT = new TH.MeshBasicMaterial({ map: atlas(), side: 2, toneMapped: false }); SMAT.color.setScalar(.92); } const m = new TH.Mesh(g, SMAT); s.add(m); SG.pos = []; SG.uv = []; return m; };
 
+// constructor de piezas SUAVE (estilo juguete): cajas con cantos redondeados y cilindros/esferas con sombreado liso.
+// Misma forma de uso que FX2.B() (add / mesh / n), pero guarda las normales de cada pieza.
+const SGEO = {}; const sgeo = (k) => SGEO[k] || (SGEO[k] = (() => { const TH = T(), g = ({ cyl12: () => new TH.CylinderGeometry(.5, .5, 1, 16), cyl: () => new TH.CylinderGeometry(.5, .5, 1, 10), cyl6: () => new TH.CylinderGeometry(.5, .5, 1, 6), sph: () => new TH.SphereGeometry(.5, 12, 8), hemi: () => new TH.SphereGeometry(.5, 12, 4, 0, Math.PI * 2, 0, Math.PI / 2), cone: () => new TH.ConeGeometry(.5, 1, 16), box: () => new TH.BoxGeometry(1, 1, 1), tor: () => new TH.TorusGeometry(.5, .12, 8, 20) })[k](); return g.index ? g.toNonIndexed() : g; })());
+// caja redondeada con el radio real (cacheada por medidas)
+const RBOX = {}; const rboxG = (w, h, d, r) => { const key = [w, h, d, r].map(v => v.toFixed(2)).join(); if (RBOX[key]) return RBOX[key]; const TH = T(), hs = [w / 2, h / 2, d / 2], pos = [], nor = [];
+  const co = (H) => { const a = r * (1 - Math.SQRT1_2); return [-H, -H + a, -H + r, H - r, H - a, H]; };
+  const V = (p) => { const inn = p.map((v, i) => clamp(v, -hs[i] + r, hs[i] - r)), dv = p.map((v, i) => v - inn[i]), L = Math.hypot(...dv) || 1; const n = dv.map(v => v / L); return [inn.map((v, i) => v + n[i] * r), n]; };
+  // 6 caras: eje fijo f con signo s; ejes u, v
+  [[0, 1, 2, 1], [0, -1, 2, 1], [1, 1, 0, 2], [1, -1, 0, 2], [2, 1, 0, 1], [2, -1, 0, 1]].forEach(([f, sg, ua, va]) => { const cu = co(hs[ua]), cv = co(hs[va]);
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) { const q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([a, b]) => { const p = [0, 0, 0]; p[f] = sg * hs[f]; p[ua] = cu[a]; p[va] = cv[b]; return V(p); });
+      // orden de vértices según la cara (normal hacia afuera)
+      const fl = (f === 1 ? -sg : sg) < 0; const tri = fl ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]; tri.forEach(k => { pos.push(...q[k][0]); nor.push(...q[k][1]); }); } });
+  const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new TH.Float32BufferAttribute(nor, 3)); return (RBOX[key] = g); };
+let SBMAT = null; const SBld = () => { const parts = [], TH = T(), o = new TH.Object3D();
+  const B = { add(k, x, y, z, sx, sy, sz, col, ry = 0, rx = 0, rz = 0) { let g, sc = [sx, sy, sz];
+      if (k === 'box') { const r = Math.min(.16, Math.min(sx, sy, sz) * .32); if (r > .045 && Math.max(sx, sy, sz) > .9) { g = rboxG(sx, sy, sz, r); sc = [1, 1, 1]; } else g = sgeo('box'); } else g = sgeo(['cyl12', 'cyl', 'cyl6', 'sph', 'hemi', 'cone', 'box', 'tor'].includes(k) ? k : 'box');
+      o.position.set(x, y, z); o.rotation.set(rx, ry, rz, 'YXZ'); o.scale.set(sc[0], sc[1], sc[2]); o.updateMatrix(); parts.push([g, o.matrix.clone(), col]); return B; },
+    addG(g, x = 0, y = 0, z = 0, ry = 0, col = null, sc = 1) { g = g.index ? g.toNonIndexed() : g; if (!g.attributes.normal) g.computeVertexNormals(); o.position.set(x, y, z); o.rotation.set(0, ry, 0); o.scale.setScalar(sc); o.updateMatrix(); parts.push([g, o.matrix.clone(), col]); return B; },
+    seg(a, b, r0, r1, col) { const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], L = Math.hypot(dx, dy, dz); o.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); o.quaternion.setFromUnitVectors(new TH.Vector3(0, 1, 0), new TH.Vector3(dx / L, dy / L, dz / L)); o.scale.set(r0 * 2, L, r0 * 2); o.updateMatrix(); parts.push([sgeo('cyl'), o.matrix.clone(), col]); o.quaternion.identity(); return B; },
+    mesh(opt = {}) { let n = 0; parts.forEach(p => n += p[0].attributes.position.count); const pos = new Float32Array(n * 3), nr = new Float32Array(n * 3), cl = new Float32Array(n * 3), v = new TH.Vector3(), c = new TH.Color(), nm = new TH.Matrix4(); let j = 0;
+      parts.forEach(([g, m, col]) => { const a = g.attributes.position, na = g.attributes.normal, ca = g.attributes.color; if (col != null) c.set(col); nm.copy(m).invert().transpose(); const k = opt.noise ? 1 + (Math.random() - .5) * opt.noise : 1;
+        for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(m); pos[j * 3] = v.x; pos[j * 3 + 1] = v.y; pos[j * 3 + 2] = v.z; v.fromBufferAttribute(na, i).transformDirection(nm); nr[j * 3] = v.x; nr[j * 3 + 1] = v.y; nr[j * 3 + 2] = v.z; if (col == null && ca) c.setRGB(ca.getX(i), ca.getY(i), ca.getZ(i)); cl[j * 3] = c.r * k; cl[j * 3 + 1] = c.g * k; cl[j * 3 + 2] = c.b * k; j++; } });
+      const bg = new TH.BufferGeometry(); bg.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); bg.setAttribute('normal', new TH.Float32BufferAttribute(nr, 3)); bg.setAttribute('color', new TH.Float32BufferAttribute(cl, 3)); bg.computeBoundingSphere();
+      if (!SBMAT) SBMAT = new TH.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: 0 });
+      const me = new TH.Mesh(bg, opt.mat || SBMAT); me.castShadow = opt.cast !== false; me.receiveShadow = true; return me; },
+    get n() { return parts.length; } }; return B; };
+
 // ---------- plan de la ciudad: dónde va cada edificio ----------
 // cada entrada: [tipo, x, z, ancho, fondo, alto, color, opciones]
 const buildingPlan = () => { const P = [];
-  const b = (kind, x, z, w, d, h, col, o = {}) => P.push(Object.assign({ kind, x, z, w, d, h, col }, o));
+  // colores de juguete (pastel cálido): las oficinas, franjas y tiendas toman uno de la paleta en orden
+  const PAL = [0xfff0d6, 0xffc4ac, 0xc2ead6, 0xc2dbf5, 0xffe39c, 0xe0d0f4, 0xffd2bc, 0xd6f0de, 0xf9cdd9, 0xf3f0e8]; let pi = 0;
+  const b = (kind, x, z, w, d, h, col, o = {}) => { if (kind === 'office' || kind === 'band' || kind === 'shop') col = PAL[pi++ % PAL.length]; P.push(Object.assign({ kind, x, z, w, d, h, col }, o)); };
   // torre de cristal con la pantalla del gatito (esquina noroeste del cruce)
   b('qfront', QF.x, QF.z, QF.w, QF.d, QF.h, 0xffffff, { occ: 1 });
   // torre cilíndrica de moda (esquina noreste) y vecinos
@@ -241,13 +300,24 @@ const occlude = (st, OCC) => { const TH = T(), a = new TH.Vector3();
     OCC.forEach(o => { const [x0, x1, z0, z1, h, y0 = -1] = o.b; let t0 = 0, t1 = 1, hit = true;
       [[c.x, dx, x0, x1], [c.y, dy, y0, h], [c.z, dz, z0, z1]].forEach(([p, d, lo, hi]) => { if (!hit) return; if (Math.abs(d) < 1e-6) { if (p < lo || p > hi) hit = false; return; } let u = (lo - p) / d, v = (hi - p) / d; if (u > v) { const q = u; u = v; v = q; } t0 = Math.max(t0, u); t1 = Math.min(t1, v); if (t0 > t1) hit = false; });
       const inside = a.x > x0 && a.x < x1 && a.z > z0 && a.z < z1; o.g.visible = !(hit && t1 < .985 && !inside) || !!st._noOcc; }); }); };
-const buildCity = (st, S, plan) => { const TH = T(), s = st.s, FX2 = G.FZ_FX2, R = FX2.B(), Gw = FX2.B(); // R = piezas opacas; Gw = piezas que brillan
+const buildCity = (st, S, plan) => { const TH = T(), s = st.s, FX2 = G.FZ_FX2, R = SBld(), Gw = FX2.B(); // R = piezas opacas; Gw = piezas que brillan
   const sideRy = { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 };
-  let RR = R; const roofTop = (x, z, w, d, h, col = 0x9a9590, ry = 0) => { const R = RR; R.add('box', x, h + .08, z, w + .2, .16, d + .2, shade(col, -.02), ry); R.add('box', x, h + .02, z, w - .3, .06, d - .3, 0x7d7a76, ry);
-    // equipos en la azotea (aire acondicionado, tanque de agua) y barandal
-    for (let k = 0; k < 3; k++) R.add('box', x + sR(-w / 3, w / 3), h + .4, z + sR(-d / 3, d / 3), sR(.6, 1.2), sR(.4, .8), sR(.6, 1.1), pick([0xb8b4ae, 0xa8a49e, 0xcac6c0]), ry);
-    if (w > 4) { R.add('cyl', x + w / 4, h + .9, z - d / 4, 1, 1.2, 1, 0xd9d4cc).add('cone', x + w / 4, h + 1.65, z - d / 4, 1.1, .3, 1.1, 0x9aa0a6); } };
-
+  let RR = R; // azotea de juguete: borde redondeado, piso verde grisáceo, aire acondicionado con ventilador, tanque de agua con patas, caseta y macetas
+  const roofTop = (x, z, w, d, h, col = 0x9a9590) => { const R = RR, cap = shade(col, .05), H2 = Math.PI / 2;
+    R.add('box', x, h + .05, z, w - .1, .1, d - .1, 0xa7b4ad);
+    [[0, d / 2, w, 0], [0, -d / 2, w, 0], [w / 2, 0, d, 1], [-w / 2, 0, d, 1]].forEach(([ox, oz, L, a]) => { R.add('box', x + ox, h + .25, z + oz, a ? .26 : L, .5, a ? L : .26, col); R.add('cyl12', x + ox, h + .5, z + oz, .34, L, .34, cap, 0, a ? H2 : 0, a ? 0 : H2); });
+    [-1, 1].forEach(a => [-1, 1].forEach(b => R.add('cyl12', x + a * w / 2, h + .3, z + b * d / 2, .44, .4, .44, cap)));
+    const N = Math.max(1, Math.min(4, Math.round(w * d / 14)));
+    for (let k = 0; k < N; k++) { const ax = x + sR(-w / 2 + 1, w / 2 - 1), az = z + sR(-d / 2 + 1, d / 2 - 1); R.add('box', ax, h + .4, az, 1, .6, .8, pick([0xeef0f2, 0xdfe4e8, 0xf4efe6])).add('cyl12', ax, h + .71, az, .62, .04, .62, 0x3a4048).add('cyl12', ax, h + .74, az, .18, .04, .18, 0xc0c6cc); }
+    if (w > 3.5 && d > 3) { const tx = x + w / 4, tz = z - d / 4, tc = pick([0x8fc8ec, 0xf4f4f0, 0xffb8a0, 0x9fdcc0]); [-1, 1].forEach(a => [-1, 1].forEach(b => R.add('cyl12', tx + a * .35, h + .4, tz + b * .35, .1, .7, .1, 0x7d838a))); R.add('cyl12', tx, h + 1.25, tz, 1.15, 1, 1.15, tc).add('hemi', tx, h + 1.75, tz, 1.15, .5, 1.15, shade(tc, -.08)).add('cyl12', tx, h + 1.25, tz, 1.18, .08, 1.18, shade(tc, -.15)); }
+    if (w > 5 && d > 4) { const hx = x - w / 4, hz = z + d / 4; R.add('box', hx, h + .75, hz, 1.4, 1.4, 1.2, shade(col, -.06)).add('box', hx, h + 1.5, hz, 1.6, .12, 1.4, cap).add('box', hx, h + .6, hz + .61, .6, 1, .04, 0x5a6a7a);
+      [[-1, 1], [1, -1]].forEach(([a, b]) => R.add('box', x + a * (w / 2 - .6), h + .25, z + b * (d / 2 - .6), .5, .3, .5, 0xb07a52).add('sph', x + a * (w / 2 - .6), h + .55, z + b * (d / 2 - .6), .6, .5, .6, 0x5cb84e)); } };
+  // detalles de fachada estilo juguete: zócalo, esquinas redondas, cornisas por piso
+  const trim = (R, kind, x, z, w, d, h, col, fl, round) => { const lip = shade(col, .07), base = shade(col, -.3);
+    R.add('box', x, kind === 'shop' ? .09 : .22, z, w + .22, kind === 'shop' ? .18 : .44, d + .22, base);
+    if (!round) [-1, 1].forEach(a => [-1, 1].forEach(b => R.add('cyl12', x + a * w / 2, h / 2, z + b * d / 2, .44, h, .44, lip)));
+    const step = kind === 'band' ? fl : kind === 'glass' ? fl * 3 : fl * 2, th = kind === 'glass' ? .1 : .14;
+    for (let y = step; y < h - .9; y += step) R.add('box', x, y, z, w + .24, th, d + .24, kind === 'glass' ? 0xe4e9ef : lip); };
   const build = (B, R, Gw) => { RR = R; const { kind, x, z, w, d, h, col } = B;
     if (kind === 'qfront') qfront(st, S, R, Gw);
     else if (kind === 'tower109') tower109(R, Gw, B);
@@ -255,7 +325,7 @@ const buildCity = (st, S, plan) => { const TH = T(), s = st.s, FX2 = G.FZ_FX2, R
     else if (kind === 'station') { fbox('band', x, 0, z, w, h, d, 0, col, { fl: 1.6 }); roofTop(x, z, w, d, h, col); R.add('box', x + w / 2 + .5, 2.8, z, 1, .2, d, 0x2f7a46); signSp(0, x + w / 2 + .04, h - 1.1, z - 1.6, Math.PI / 2, 3.6); signSp(5, x + w / 2 + .04, 1.7, z + 3.2, Math.PI / 2, 2); }
     else if (kind === 'terminal') { fbox('band', x, 0, z, w, h, d, 0, col, { fl: 1.8, bay: 1.6 }); roofTop(x, z, w, d, h, col); R.add('box', x, RY - .4, z + d / 2 + .3, 4.8, 4.2, .6, 0x2a2a2e); R.add('box', x, h + .5, z + d / 2 - 1, w * .8, 1, .3, 0x2f9a4a); signSp(0, x, h - 1.3, z + d / 2 + .05, 0, 3.4); }
     else if (kind === 'screenB') { fbox('office', x, 0, z, w, h, d, 0, col); roofTop(x, z, w, d, h, col); B.scr = [x, h * .52 + .4, z + d / 2 + .12, w * .86, h * .66]; R.add('box', x, h * .52 + .4, z + d / 2 + .05, w * .92, h * .72, .14, 0x1a1a1e); }
-    else { const k2 = kind === 'shop' ? 'shop' : kind; fbox(k2, x, 0, z, w, h, d, 0, col, kind === 'shop' ? { bay: 1.5, fl: 1.4 } : {});
+    else { const k2 = kind === 'shop' ? 'shop' : kind; fbox(k2, x, 0, z, w, h, d, 0, col, kind === 'shop' ? { bay: 1.5, fl: 1.4 } : {}); trim(R, k2, x, z, w, d, h, col, kind === 'shop' ? 1.4 : 1.3, B.round);
       if (B.round) { [-1, 1].forEach(a => [-1, 1].forEach(c => fcyl('band', x + a * (w / 2 - 1), 0, z + c * (d / 2 - 1), 1, h, col))); }
       roofTop(x, z, w, d, h, col);
       if (kind === 'shop') { // toldo y planta baja con escaparate que brilla
@@ -270,8 +340,8 @@ const buildCity = (st, S, plan) => { const TH = T(), s = st.s, FX2 = G.FZ_FX2, R
         R.add('box', ex, h - hh / 2 - .5, ez, .1, hh + .14, hh / 4 + .1, 0x2a2a2e, ry); } }); };
   const OCC = S.sby.occ = [];
   plan.forEach(B0 => { if (!B0.occ) return build(B0, R, Gw); // edificios junto al camino: malla propia para esconderlos si tapan la cámara
-    const C = newCtx(), prev = CTX, R2 = FX2.B(), G2 = FX2.B(); CTX = C; build(B0, R2, G2); CTX = prev; const grp = new TH.Group();
-    facadeMeshes(grp, C); if (R2.n) grp.add(R2.mesh({ noise: .035 })); if (G2.n) grp.add(G2.mesh({ mat: glowMat(), cast: false })); signMesh(grp, C); s.add(grp); B0.grp = grp;
+    const C = newCtx(), prev = CTX, R2 = SBld(), G2 = FX2.B(); CTX = C; build(B0, R2, G2); CTX = prev; const grp = new TH.Group();
+    facadeMeshes(grp, C); if (R2.n) grp.add(R2.mesh({ noise: .02 })); if (G2.n) grp.add(G2.mesh({ mat: glowMat(), cast: false })); signMesh(grp, C); s.add(grp); B0.grp = grp;
     const hw = (B0.r || B0.w / 2) + .9, hd = (B0.r || B0.d / 2) + .9; OCC.push({ g: grp, b: [B0.x - hw, B0.x + hw, B0.z - hd, B0.z + hd, (B0.h || 5) + 2.5] }); });
   return { R, Gw }; };
 
@@ -397,9 +467,54 @@ const screenMesh = (st, scr, draw, cw = 512, ch = 320, fps = 15) => { const TH =
 // SEMÁFOROS, AUTOS Y LA MULTITUD DEL SCRAMBLE
 // =====================================================================
 // ciclo (segundos): autos N-S, amarillo, autos E-O, amarillo, ¡todos los peatones cruzan a la vez!
+// ---- muñecas kokeshi (la multitud del cruce): madera lacada, cabeza grande con flequillo, kimono pintado con flores ----
+// 6 diseños, cada uno su malla instanciada; cuerpo y cabeza en una sola geometría de torno con su textura pintada.
+const KOKE = [{ c: '#d8283a', c2: '#a81a2c', p: 'kiku', ob: '#ffcf3a' }, { c: '#24407e', c2: '#172c5c', p: 'nami', ob: '#e8303a' }, { c: '#ff9cbc', c2: '#e86f98', p: 'sakura', ob: '#ffffff' },
+  { c: '#ffb42a', c2: '#e88a14', p: 'ume', ob: '#2a8a5a' }, { c: '#6cc8a0', c2: '#3e9e78', p: 'dots', ob: '#ff6a8a' }, { c: '#8a5ac8', c2: '#6a3aa8', p: 'hoshi', ob: '#ffd24a' }];
+const kokeTex = (V, vi) => canvasTex(512, 512, (g) => { const H0 = 256;
+  // cabeza: piel, pelo negro con flequillo y melena, cara de muñeca
+  g.fillStyle = '#fde8d4'; g.fillRect(0, 0, 512, H0); g.fillStyle = '#16120f'; g.beginPath(); g.moveTo(0, 0); g.lineTo(512, 0);
+  for (let x = 512; x >= 0; x -= 4) { const d = Math.abs(x - 256) / 256 * 180, sc = d < 36 ? 6 * Math.abs(Math.sin(x / 512 * Math.PI * 22)) : 0; const y = d < 36 ? 84 - sc : d < 64 ? lerp(84, 176, ease((d - 36) / 28)) : 176; g.lineTo(x, y); } g.closePath(); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(0, 22, 512, 10); // brillo del pelo
+  g.fillStyle = V.ob; [[316, 46], [196, 40]].slice(0, vi % 2 + 1).forEach(([x, y]) => { for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; g.beginPath(); g.arc(x + Math.cos(a) * 9, y + Math.sin(a) * 9, 7, 0, 7); g.fill(); } g.fillStyle = '#fff3a0'; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); g.fillStyle = V.ob; });
+  // ojos: curvas felices o redondos con brillo
+  g.strokeStyle = '#1a1210'; g.fillStyle = '#1a1210'; g.lineWidth = 5; g.lineCap = 'round';
+  [-1, 1].forEach(sd => { const x = 256 + sd * 27, y = 134; if (vi % 3 === 0) { g.beginPath(); g.arc(x, y + 4, 9, Math.PI * 1.15, Math.PI * 1.85); g.stroke(); } else { g.beginPath(); g.ellipse(x, y, 6.5, 9, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x - 2, y - 3.5, 2.6, 0, 7); g.fill(); g.fillStyle = '#1a1210'; }
+    g.lineWidth = 2.5; g.beginPath(); g.arc(x, y - 4, 14, Math.PI * 1.25, Math.PI * 1.75); g.stroke(); g.lineWidth = 5;
+    const ch = g.createRadialGradient(256 + sd * 44, 156, 1, 256 + sd * 44, 156, 14); ch.addColorStop(0, 'rgba(255,110,130,.75)'); ch.addColorStop(1, 'rgba(255,110,130,0)'); g.fillStyle = ch; g.beginPath(); g.arc(256 + sd * 44, 156, 14, 0, 7); g.fill(); g.fillStyle = '#1a1210'; });
+  g.fillStyle = '#e8283a'; g.beginPath(); g.arc(252, 165, 4, 0, 7); g.arc(260, 165, 4, 0, 7); g.fill(); g.beginPath(); g.moveTo(249, 167); g.lineTo(263, 167); g.lineTo(256, 173); g.fill();
+  // cuerpo: kimono
+  const Y0 = H0, gr = g.createLinearGradient(0, Y0, 0, 512); gr.addColorStop(0, V.c); gr.addColorStop(1, V.c2); g.fillStyle = gr; g.fillRect(0, Y0, 512, 256);
+  const fl = (x, y, r, petals, col, mid) => { g.fillStyle = col; for (let k = 0; k < petals; k++) { const a = k / petals * Math.PI * 2; g.beginPath(); g.ellipse(x + Math.cos(a) * r * .55, y + Math.sin(a) * r * .55, r * .5, r * .32, a, 0, 7); g.fill(); } g.fillStyle = mid; g.beginPath(); g.arc(x, y, r * .25, 0, 7); g.fill(); };
+  SEED = 300 + vi; const spots = []; for (let k = 0; k < 26; k++) spots.push([sR(0, 512), sR(Y0 + 30, 492), sR(.8, 1.25)]);
+  spots.forEach(([x, y, s]) => { if (Math.abs(y - 360) < 18) return;
+    if (V.p === 'kiku') fl(x, y, 26 * s, 12, k2(x) ? '#fff6e0' : '#ffd24a', '#ff8a2a');
+    else if (V.p === 'sakura') fl(x, y, 22 * s, 5, '#fff', '#ff6a9a');
+    else if (V.p === 'ume') fl(x, y, 22 * s, 5, '#e8283a', '#ffe680');
+    else if (V.p === 'dots') { g.fillStyle = k2(x) ? '#fff' : '#ffe0ea'; g.beginPath(); g.arc(x, y, 9 * s, 0, 7); g.fill(); }
+    else if (V.p === 'hoshi') { g.fillStyle = '#ffd24a'; g.beginPath(); for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2 - Math.PI / 2, r = (k % 2 ? 6 : 14) * s; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.fill(); } });
+  if (V.p === 'nami') { g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 3; for (let y = Y0 + 40; y < 500; y += 22) for (let x = ((y / 22) % 2) * 22; x < 530; x += 44) for (let r = 20; r > 4; r -= 7) { if (Math.abs(y - 360) < 22) continue; g.beginPath(); g.arc(x, y, r, Math.PI, 0); g.stroke(); } }
+  // cuello del kimono cruzado (blanco y rojo) al frente, obi dorado
+  g.lineCap = 'butt'; [['#ffffff', 16], ['#e8283a', 6]].forEach(([c, lw]) => { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.moveTo(210, Y0); g.lineTo(262, 344); g.moveTo(302, Y0); g.lineTo(250, 344); g.stroke(); });
+  g.fillStyle = V.ob; g.fillRect(0, 342, 512, 36); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, 374, 512, 4); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(0, 344, 512, 4);
+  g.fillStyle = shadeCss(V.ob); g.fillRect(0, 356, 512, 6);
+  // base de madera natural
+  g.fillStyle = '#e9c897'; g.fillRect(0, 494, 512, 18); g.fillStyle = 'rgba(120,70,30,.35)'; g.fillRect(0, 494, 512, 3); });
+const k2 = (x) => Math.floor(x / 37) % 2 === 0;
+const shadeCss = (c) => { const n = parseInt(c.slice(1), 16), f = (v) => Math.max(0, (v * .75) | 0); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
+// geometría de torno (cuerpo + cabeza) con normales y UV: u alrededor (0,5 = frente, +z), v abajo→arriba
+let KGEO = null; const kokeGeo = () => { if (KGEO) return KGEO; const TH = T(), prof = [];
+  [[0, 0], [.15, 0], [.172, .018], [.182, .07], [.172, .2], [.158, .34], [.162, .46], [.152, .54], [.112, .595], [0, .605]].forEach(([r, y]) => prof.push([r, y, y / .605 * .48]));
+  for (let k = 0; k <= 11; k++) { const t = -Math.PI / 2 + k / 11 * Math.PI; prof.push([.215 * Math.cos(t), .8 + .195 * Math.sin(t), .5 + .5 * k / 11]); }
+  const SEG = 18, pos = [], nor = [], uv = [], idx = [], P = prof.length;
+  for (let i = 0; i < P; i++) { const [r, y, v] = prof[i], a0 = prof[Math.max(0, i - 1)], a1 = prof[Math.min(P - 1, i + 1)]; let dr = a1[0] - a0[0], dy = a1[1] - a0[1]; const L = Math.hypot(dr, dy) || 1; let nr = dy / L, ny = -dr / L;
+    if (i === 0) { nr = 0; ny = -1; } if (i === P - 1) { nr = 0; ny = 1; }
+    for (let j = 0; j <= SEG; j++) { const u = j / SEG, a = u * Math.PI * 2, sx = -Math.sin(a), sz = -Math.cos(a); pos.push(sx * r, y, sz * r); nor.push(sx * nr, ny, sz * nr); uv.push(u, v); } }
+  for (let i = 0; i < P - 1; i++) for (let j = 0; j < SEG; j++) { const a = i * (SEG + 1) + j, b = a + SEG + 1; if (i === 9) continue; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+  const g = new TH.BufferGeometry(); g.setIndex(idx); g.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new TH.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new TH.Float32BufferAttribute(uv, 2)); return (KGEO = g); };
 const CY = [[0, 'ns'], [7, 'nsY'], [8.5, 'ew'], [15.5, 'ewY'], [17, 'walk'], [26, 'end']];
 const phaseAt = (q) => { for (let k = CY.length - 2; k >= 0; k--) if (q >= CY[k][0]) return CY[k][1]; return 'ns'; };
-const traffic = (st, S) => { const TH = T(), s = st.s, FX2 = G.FZ_FX2, X = G.FZ_S2, P = FX2.B();
+const traffic = (st, S) => { const TH = T(), s = st.s, FX2 = G.FZ_FX2, X = G.FZ_S2, P = SBld();
   const SB = S.sby; SB.cyc = 0;
   // materiales de luces (cambian de intensidad, nunca se agregan luces nuevas)
   const lm = (c) => new TH.MeshStandardMaterial({ color: 0x1c1c20, emissive: c, emissiveIntensity: .05, roughness: .4 });
@@ -417,7 +532,7 @@ const traffic = (st, S) => { const TH = T(), s = st.s, FX2 = G.FZ_FX2, X = G.FZ_
       P.add('box', px, 2.5, pz, .44, .9, .3, 0x2a2d32, ry); LB.pR.add('box', px + sn * .16, 2.72, pz + cs * .16, .3, .3, .02, 0xffffff, ry); LB.pG.add('box', px + sn * .16, 2.28, pz + cs * .16, .3, .3, .02, 0xffffff, ry); }); });
   s.add(P.mesh()); Object.keys(LB).forEach(k => { if (LB[k].n) s.add(LB[k].mesh({ mat: LM[k], cast: false })); });
   // ---- autos (de juguete) ----
-  const mkCar = (kind) => { const B = FX2.B(), c = { taxi: 0x1d2a44, taxi2: 0xffcf1a, white: 0xf4f4f2, red: 0xd8302a, blue: 0x58a8e8, green: 0x6cc04a, bus: 0x2a9a5a, truck: 0xf2f2ee, pink: 0xff8fb5 }[kind];
+  const mkCar = (kind) => { const B = SBld(), c = { taxi: 0x1d2a44, taxi2: 0xffcf1a, white: 0xf4f4f2, red: 0xd8302a, blue: 0x58a8e8, green: 0x6cc04a, bus: 0x2a9a5a, truck: 0xf2f2ee, pink: 0xff8fb5 }[kind];
     if (kind === 'bus') { B.add('box', 0, 1.05, 0, 1.5, 1.6, 5.2, 0xf4f4f0).add('box', 0, .55, 0, 1.52, .5, 5.22, c).add('box', 0, 1.25, 0, 1.54, .55, 4.8, 0x2a3440).add('box', 0, 1.9, 0, 1.3, .12, 4.6, 0xdcdcdc); [-1.8, 1.8].forEach(z => [-1, 1].forEach(sd => B.add('cyl12', sd * .7, .32, z, .6, .2, .6, 0x1a1a1a, 0, 0, Math.PI / 2))); B.add('box', 0, 1.6, 2.62, 1, .3, .04, 0x1a1a1a); return B; }
     if (kind === 'truck') { B.add('box', 0, .7, -.5, 1.25, 1.1, 2.2, 0xe8e8e4).add('box', 0, .62, 1.1, 1.2, .9, 1.1, 0x58a8e8).add('box', 0, .9, 1.42, 1.1, .4, .5, 0x2a3440); [-1, .95].forEach(z => [-1, 1].forEach(sd => B.add('cyl12', sd * .6, .28, z, .5, .2, .5, 0x1a1a1a, 0, 0, Math.PI / 2))); return B; }
     B.add('box', 0, .5, 0, 1.25, .5, 2.4, c).add('box', 0, .92, -.12, 1.1, .45, 1.3, c).add('box', 0, .95, -.12, 1.12, .3, 1.32, 0x2a3440);
@@ -433,17 +548,13 @@ const traffic = (st, S) => { const TH = T(), s = st.s, FX2 = G.FZ_FX2, X = G.FZ_
     cars.push({ m, ln, s: -Lm + 6 + k * (Lm * 2 / 3) + sR(-3, 3), v: 6, len: kind === 'bus' ? 5.4 : 2.6, vmax: kind === 'bus' ? 5.5 : sR(6.5, 8) }); } });
   const STOP = XB[1] + .9; // línea de alto (desde el centro)
   SB.cars = cars;
-  // ---- multitud: cuerpos y cabezas instanciados ----
-  const NP = 120, body = new TH.CylinderGeometry(.15, .19, .55, 8), head = new TH.SphereGeometry(.13, 10, 8), legs = new TH.CylinderGeometry(.13, .1, .32, 8);
-  const bm = new TH.InstancedMesh(body, MS(0xffffff, { roughness: .8 }), NP), hm = new TH.InstancedMesh(head, MS(0xffffff, { roughness: .6 }), NP), gm = new TH.InstancedMesh(legs, MS(0x2a2d36, { roughness: .8 }), NP);
-  [bm, hm, gm].forEach(m => { m.castShadow = true; m.frustumCulled = false; s.add(m); });
-  const CLO = [0xffffff, 0x1d1d22, 0x2b3a5a, 0xd9c7a8, 0xd8302a, 0x58a8e8, 0xf2c21a, 0x6cc04a, 0x8a5ab0, 0xff8fb5, 0x9a9a9a, 0xe8792a], HAIR = [0x2a1d18, 0x1a1414, 0x3a2a20, 0x5a3a24, 0x2a1d18, 0xc9a06a];
+  // ---- multitud: muñecas kokeshi instanciadas (6 diseños) ----
+  const NP = 120, NV = KOKE.length, KG = kokeGeo();
+  const KM = KOKE.map((V, vi) => { const m = new TH.InstancedMesh(KG, MS(0xffffff, { map: kokeTex(V, vi), roughness: .32, metalness: 0 }), Math.ceil(NP / NV)); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; s.add(m); return m; });
   const corner = (c) => [[-1, -1], [1, -1], [1, 1], [-1, 1]][c];
   const spot = (c) => { const [sx, sz] = corner(c); return [sx * sR(XB[0] + .4, XB[1] + .4), sz * sR(XB[0] + .4, XB[1] + .4)]; };
-  const ppl = []; const cc = new TH.Color();
-  for (let k = 0; k < NP; k++) { const c = k % 4, p = spot(c); ppl.push({ c, x: p[0], z: p[1], from: p, to: p, mid: p, t0: 0, dur: 1, go: 0, ry: sR(0, 6.28), ph: sR(0, 9), h: sR(.88, 1.08) });
-    bm.setColorAt(k, cc.set(pick(CLO))); hm.setColorAt(k, cc.set(pick(HAIR))); }
-  bm.instanceColor.needsUpdate = true; hm.instanceColor.needsUpdate = true;
+  const ppl = [];
+  for (let k = 0; k < NP; k++) { const c = k % 4, p = spot(c); ppl.push({ c, x: p[0], z: p[1], from: p, to: p, mid: p, t0: 0, dur: 1, go: 0, ry: sR(0, 6.28), ph: sR(0, 9), h: sR(1.02, 1.3), m: KM[k % NV], i: Math.floor(k / NV) }); }
   SB.ppl = ppl;
   // casillas dentro del cruce (la gente las rodea)
   const tiles = S.nodes.filter(n => Math.abs(n.x) < XB[1] + 1.5 && Math.abs(n.z) < XB[1] + 1.5).map(n => [n.x, n.z]);
@@ -476,11 +587,10 @@ const traffic = (st, S) => { const TH = T(), s = st.s, FX2 = G.FZ_FX2, X = G.FZ_
           const nx = a * p.from[0] + b * p.mid[0] + c2 * p.to[0], nz = a * p.from[1] + b * p.mid[1] + c2 * p.to[1]; p.ry = Math.atan2(nx - p.x, nz - p.z) || p.ry; p.x = nx; p.z = nz; } }
       // rodear las casillas del cruce
       tiles.forEach(([tx, tz]) => { const dx = p.x - tx, dz = p.z - tz, d = Math.hypot(dx, dz); if (d < 1.45 && d > .001) { p.x = tx + dx / d * 1.45; p.z = tz + dz / d * 1.45; } });
-      const bob = moving ? Math.abs(Math.sin(t * 9 + p.ph)) * .06 : Math.sin(t * 1.5 + p.ph) * .01, sw = moving ? Math.sin(t * 9 + p.ph) * .08 : 0;
-      o3.position.set(p.x, .32 * p.h + .28 * p.h + bob, p.z); o3.rotation.set(0, p.ry, sw); o3.scale.setScalar(p.h); o3.updateMatrix(); bm.setMatrixAt(k, o3.matrix);
-      o3.position.y = (.32 + .55 + .13) * p.h + bob; o3.updateMatrix(); hm.setMatrixAt(k, o3.matrix);
-      o3.position.y = .16 * p.h; o3.rotation.set(moving ? Math.sin(t * 9 + p.ph) * .25 : 0, p.ry, 0); o3.updateMatrix(); gm.setMatrixAt(k, o3.matrix); });
-    bm.instanceMatrix.needsUpdate = true; hm.instanceMatrix.needsUpdate = true; gm.instanceMatrix.needsUpdate = true; }); };
+      // andar de kokeshi: saltitos y bamboleo de lado a lado (no tiene piernas)
+      const ph2 = t * 10 + p.ph, hop = moving ? Math.abs(Math.sin(ph2)) * .1 : 0, wob = moving ? Math.sin(ph2) * .16 : Math.sin(t * 1.4 + p.ph) * .035;
+      o3.position.set(p.x, hop, p.z); o3.rotation.set(moving ? .07 : 0, p.ry, wob, 'YXZ'); o3.scale.setScalar(p.h); o3.updateMatrix(); p.m.setMatrixAt(p.i, o3.matrix); });
+    KM.forEach(m => { m.instanceMatrix.needsUpdate = true; }); }); };
 
 // =====================================================================
 // VÍAS ELEVADAS, ESTACIÓN Y TREN
