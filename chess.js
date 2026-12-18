@@ -82,7 +82,7 @@
     const ring = (sc, z) => P.map(([x, y]) => [cx + (x - cx) * sc, cy + (y - cy) * sc, z]);
     const R = [ring(.86, -th / 2), ring(.97, -th * .38), ring(1, -th * .12), ring(1, th * .12), ring(.97, th * .38), ring(.86, th / 2)], pos = [];
     const tri = (a, b, c) => pos.push(...a, ...b, ...c);
-    for (let k = 0; k < R.length - 1; k++) for (let i = 0; i < P.length; i++) { const j = (i + 1) % P.length, a = R[k][i], b = R[k][j], c = R[k + 1][i], d = R[k + 1][j]; tri(a, c, b); tri(b, c, d); }
+    for (let k = 0; k < R.length - 1; k++) for (let i = 0; i < P.length; i++) { const j = (i + 1) % P.length, a = R[k][i], b = R[k][j], c = R[k + 1][i], d = R[k + 1][j]; tri(a, b, c); tri(b, d, c); } // paredes hacia afuera (antes iban al revés y el caballo se veía hueco desde arriba)
     const tris = earclip(P); for (const [a, b, c] of tris) { tri(R[5][a], R[5][b], R[5][c]); tri(R[0][a], R[0][c], R[0][b]); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g;
   };
@@ -161,6 +161,8 @@
       const from = cam.position.toArray(), y0 = view._y0 != null ? view._y0 : view.yaw; camT = { t0: performance.now(), dur: 900, from, to }; };
     const setView = (yaw, top) => { const y0 = Math.atan2(cam.position.x, cam.position.z); view.yaw = yaw; view.top = top; view.tilt = null; view.zoom = 1; const to = camPos(), r0 = Math.hypot(cam.position.x, cam.position.z), h0 = cam.position.y;
       camT = { t0: performance.now(), dur: 1000, y0, y1: y0 + (((yaw - y0) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI, r0, r1: Math.hypot(to[0], to[2]), h0, h1: to[1] }; };
+    // fija la cámara en una posición exacta (tablero bloqueado)
+    const pose = (p) => { view.yaw = p.yaw; view.top = !!p.top; view.tilt = p.tilt; view.zoom = p.zoom || 1; camT = null; cam.position.set(...camPos()); cam.lookAt(0, -.3, 0); dirty = 2; };
     const tween = (o, to, dur, hop, done) => { tweens.push({ o, from: o.position.toArray(), to, t0: performance.now(), dur, hop: hop || 0, done }); };
     const ease = (t) => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
     const loop = () => { if (dead) return; requestAnimationFrame(loop); const now = performance.now();
@@ -199,7 +201,7 @@
     };
     const scr = (s, y = 0) => { const r = R.domElement.getBoundingClientRect(), [a, b] = sxz(s), p = new THREE.Vector3(a, y, b).project(cam); return [(p.x + 1) / 2 * r.width + r.left, (1 - p.y) / 2 * r.height + r.top]; };
     const dispose = () => { dead = true; ro.disconnect(); try { R.dispose(); R.forceContextLoss && R.forceContextLoss(); } catch (e) { } R.domElement.remove(); };
-    return { scr, sync, move, mark, check, select, setView, orbit, setCaps, pick, dispose, view, redraw: () => { dirty = 2; }, P };
+    return { scr, sync, move, mark, check, select, setView, pose, orbit, setCaps, pick, dispose, view, redraw: () => { dirty = 2; }, P };
   };
 
   // ---------- reloj de torneo ----------
@@ -272,7 +274,7 @@
     if (a.t === 'nodraw') { if (a.remote) say('No aceptó las tablas'); return; }
     if (a.t === 'bot') { const p = player(a.c); p.kind = 'bot'; p.lv = 1; p.name = p.name + ' (compu)'; drawPlayers(); prompt(); }
   };
-  const afterTurn = () => { if (S.mode === 'local' && S.autoTurn && S.white.kind === 'human' && S.black.kind === 'human') { setTimeout(() => { if (S && !S.over) { S.view = sideOf(S.st.w); S.g.setView(S.view === 'b' ? Math.PI : 0, S.top); drawPlayers(); } }, 350); } };
+  const afterTurn = () => { if (S.mode === 'local' && S.autoTurn && !S.lock && S.white.kind === 'human' && S.black.kind === 'human') { setTimeout(() => { if (S && !S.over) { S.view = sideOf(S.st.w); S.g.setView(S.view === 'b' ? Math.PI : 0, S.top); drawPlayers(); } }, 350); } };
   // tutorial.js: dónde tocar la primera vez (una pieza propia que se puede mover y su casilla), en píxeles de pantalla
   G.CH_TUTO = () => { try { if (!S || S.over || !S.g || !canMove()) return null; const ls = E.legal(S.st); if (!ls.length) return null; const pw = (m) => /p/i.test(String(S.st.b[m.f] || ''));
     const m = (S.selected >= 0 && ls.find(x => x.f === S.selected)) || ls.find(x => pw(x) && Math.abs(x.t - x.f) > 9 && [3, 4].includes(x.f % 8)) || ls.find(pw) || ls[0]; return [S.g.scr(m.f, .35), S.g.scr(m.t, 0)]; } catch (e) { return null; } };
@@ -333,6 +335,20 @@
     const h = S.hist[S.hist.length - n]; S.hist.length -= n; S.keys.length -= n; S.st = E.fromFEN(h.fen); S.capList.length = h.caps; S.thinking = false;
     S.last = S.hist.length ? E.fromUci(E.fromFEN(S.hist[S.hist.length - 1].fen), S.hist[S.hist.length - 1].u) : null; S.g.sync(S.st); S.g.setCaps(S.capList); S.g.mark(S.last); S.status = E.status(S.st, S.keys); S.g.check(S.status.check ? E.kingSq(S.st.b, S.st.w) : -1);
     if (S.clk) { S.clk.pend = false; if (S.clk.run) S.clk.run = sideOf(S.st.w); } S.selected = -1; drawMoves(); drawClock(); prompt(); say(ic('deshacer') + ' Jugada deshecha'); };
+  // ---------- tablero fijo (bloqueado en una posición) ----------
+  const LOCK = 'kotodama_chlock';
+  const readLock = () => { try { return JSON.parse(localStorage.getItem(LOCK) || 'null'); } catch (e) { return null; } };
+  const baseYaw = () => S.view === 'b' ? Math.PI : 0;
+  const lockNudge = () => { const b = $('#chlk'); if (!b) return; b.classList.remove('nudge'); void b.offsetWidth; b.classList.add('nudge'); say(ic('candado') + ' Tablero fijo: toca «Fijo» para poder girarlo'); };
+  const setLock = (on, user, saved) => { if (!S) return; const b = $('#chlk'), st = $('#chst');
+    if (on && saved) { S.g.pose({ yaw: baseYaw() + (saved.off || 0), tilt: saved.tilt, zoom: saved.zoom, top: saved.top }); S.top = !!saved.top; }
+    S.lock = on; const v = S.g.view;
+    if (b) { b.classList.toggle('on', on); b.querySelector('span').textContent = on ? 'Fijo' : 'Fijar'; }
+    ['#chv', '#cht'].forEach(q => { const x = $(q); if (x) x.classList.toggle('off', on); });
+    if (st) st.classList.toggle('locked', on); const rc = $('#chrc'); if (rc && on) rc.classList.remove('on');
+    if (on) { const tilt = v.tilt != null ? v.tilt : (v.top ? 1.5 : .86); try { localStorage.setItem(LOCK, JSON.stringify({ on: 1, off: v.yaw - baseYaw(), tilt, zoom: v.zoom, top: !!v.top })); } catch (e) { } }
+    else { try { localStorage.removeItem(LOCK); } catch (e) { } }
+    if (user) { snd.tock(); say(on ? ic('candado') + ' Tablero fijo en esta posición' : 'Tablero libre: arrastra para girarlo'); } };
   const leave = (quiet) => { if (!S) return; S.dead = true; clearInterval(S.tk); S.re && S.re.stop(); K.live.bar && K.live.bar(null); if (S.mode === 'live') { K.live.forget('ch'); clearInterval(S.sv); if (S.room) K.live.dropHost('ch'); if (!S.over && S.link) S.link.send({ t: 'end' }); } try { S.g.dispose(); } catch (e) { } try { S.link && S.link.close(); S.room && S.room.close(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const o = $('#chov'); if (o) o.remove(); if (!quiet) K._tab && K._tab('arena'); };
 
   const start = (cfg) => {
@@ -351,7 +367,7 @@
     ov.innerHTML = `<div class="pz-top"><button class="pz-x" id="chx" aria-label="Salir">✕</button><b>${ic('caballo')}Ajedrez</b>${S.code ? `<span class="pz-code">Sala ${esc(S.code)}</span>` : '<span></span>'}<button class="pz-x" id="chs" aria-label="Sonido">${ic(sfx.on ? 'sonido' : 'mudo')}</button></div>
       <div class="ch-main"><div class="ch-col"><div class="ch-pl" id="chpt"></div><div class="ch-stage" id="chst"><div class="ch-msg" id="chmsg"></div></div><div class="ch-pl" id="chpb"></div></div>
       <div class="ch-panel">${S.clk ? clockHTML() : ''}<div class="pz-hint" id="chhint"></div>
-        <div class="ch-btns"><button class="btn sm ghost" id="chv">${ic('girar')}<span>Girar</span></button><button class="btn sm ghost" id="cht">${ic('brujula')}<span>Vista</span></button>${S.mode !== 'live' ? `<button class="btn sm ghost" id="chu">${ic('deshacer')}<span>Deshacer</span></button>` : ''}<button class="btn sm ghost" id="chd">${ic('tablas')}<span>Tablas</span></button><button class="btn sm ghost" id="chr">${ic('bandera')}<span>Rendirse</span></button></div>
+        <div class="ch-btns"><button class="btn sm ghost" id="chlk">${ic('candado')}<span>Fijar</span></button><button class="btn sm ghost" id="chv">${ic('girar')}<span>Girar</span></button><button class="btn sm ghost" id="cht">${ic('brujula')}<span>Vista</span></button>${S.mode !== 'live' && K.partidas ? `<button class="btn sm ghost" id="chg"><span class="gs-disk"></span><span>Guardar</span></button>` : ''}${S.mode !== 'live' ? `<button class="btn sm ghost" id="chu">${ic('deshacer')}<span>Deshacer</span></button>` : ''}<button class="btn sm ghost" id="chd">${ic('tablas')}<span>Tablas</span></button><button class="btn sm ghost" id="chr">${ic('bandera')}<span>Rendirse</span></button></div>
         <div class="ch-moves" id="chmv"></div></div></div>`;
     document.body.appendChild(ov);
     S.g = Scene3D($('#chst')); S.g.sync(S.st); S.g.setView(S.view === 'b' ? Math.PI : 0, false);
@@ -360,6 +376,7 @@
     st.addEventListener('pointerdown', (e) => { if (!S) return; ptrs.set(e.pointerId, [e.clientX, e.clientY]); try { st.setPointerCapture(e.pointerId); } catch (_) {}
       if (ptrs.size === 1) { S.pd = [e.clientX, e.clientY]; drag = { x: e.clientX, y: e.clientY, moved: false }; } else { S.pd = null; drag = null; } });
     st.addEventListener('pointermove', (e) => { if (!S || !ptrs.has(e.pointerId)) return; const prev = ptrs.get(e.pointerId);
+      if (S.lock) { ptrs.set(e.pointerId, [e.clientX, e.clientY]); if (drag && !drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 14) { drag.moved = true; S.pd = null; lockNudge(); } return; }
       if (ptrs.size >= 2) { const [a, b] = [...ptrs.values()], d0 = Math.hypot(a[0] - b[0], a[1] - b[1]); ptrs.set(e.pointerId, [e.clientX, e.clientY]); const [c, d] = [...ptrs.values()], d1 = Math.hypot(c[0] - d[0], c[1] - d[1]);
         if (d0 > 10 && d1 > 10) { S.g.orbit((e.clientX - prev[0]) / 2, (e.clientY - prev[1]) / 2, d0 / d1); custom(); } return; }
       ptrs.set(e.pointerId, [e.clientX, e.clientY]); if (!drag) return;
@@ -369,16 +386,21 @@
       if (e.type === 'pointerup' && was && S.pd && drag && !drag.moved && Math.hypot(e.clientX - S.pd[0], e.clientY - S.pd[1]) <= 14) tap(e);
       if (!ptrs.size) { drag = null; S.pd = null; } };
     st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
-    st.addEventListener('wheel', (e) => { e.preventDefault(); S && S.g.orbit(0, 0, e.deltaY > 0 ? 1.06 : 1 / 1.06); custom(); }, { passive: false });
+    st.addEventListener('wheel', (e) => { e.preventDefault(); if (S && S.lock) return lockNudge(); S && S.g.orbit(0, 0, e.deltaY > 0 ? 1.06 : 1 / 1.06); custom(); }, { passive: false });
     const rc = document.createElement('button'); rc.id = 'chrc'; rc.className = 'ch-rc'; rc.innerHTML = ic('diana') + ' Centrar'; st.appendChild(rc);
     rc.onclick = (e) => { e.stopPropagation(); rc.classList.remove('on'); S.g.setView(S.view === 'b' ? Math.PI : 0, S.top); };
     rc.addEventListener('pointerdown', (e) => e.stopPropagation()); rc.addEventListener('pointerup', (e) => e.stopPropagation());
-    if (!localStorage.getItem('kotodama_chorb')) { localStorage.setItem('kotodama_chorb', '1'); const t = document.createElement('div'); t.className = 'ch-orbtip'; t.textContent = 'Arrastra el tablero para girarlo · pellizca para acercar'; st.appendChild(t); setTimeout(() => t.remove(), 4200); }
+    if (!S.lock && !localStorage.getItem('kotodama_chorb')) { localStorage.setItem('kotodama_chorb', '1'); const t = document.createElement('div'); t.className = 'ch-orbtip'; t.textContent = 'Arrastra el tablero para girarlo · pellizca para acercar'; st.appendChild(t); setTimeout(() => t.remove(), 4200); }
     $('#chx').onclick = () => { if (S.over || !S.hist.length || window.confirm('¿Salir de la partida?')) leave(); };
     $('#chs').onclick = (e) => { sfx.on = !sfx.on; e.currentTarget.innerHTML = ic(sfx.on ? 'sonido' : 'mudo'); };
-    $('#chv').onclick = () => { $('#chrc').classList.remove('on'); S.view = S.view === 'w' ? 'b' : 'w'; if (S.mode === 'local') S.autoTurn = false; S.g.setView(S.view === 'b' ? Math.PI : 0, S.top); drawPlayers(); };
-    $('#cht').onclick = () => { $('#chrc').classList.remove('on'); S.top = !S.top; S.g.setView(S.view === 'b' ? Math.PI : 0, S.top); };
+    $('#chv').onclick = () => { if (S.lock) return lockNudge(); $('#chrc').classList.remove('on'); S.view = S.view === 'w' ? 'b' : 'w'; if (S.mode === 'local') S.autoTurn = false; S.g.setView(S.view === 'b' ? Math.PI : 0, S.top); drawPlayers(); };
+    $('#cht').onclick = () => { if (S.lock) return lockNudge(); $('#chrc').classList.remove('on'); S.top = !S.top; S.g.setView(S.view === 'b' ? Math.PI : 0, S.top); };
     const u = $('#chu'); if (u) u.onclick = undo;
+    // Guardar: abre las 5 ranuras de guardado.js (mismo botón que el disquete de arriba)
+    const gb = $('#chg'); if (gb) gb.onclick = () => { const d = $('#chov .gs-save'); if (d) d.click(); };
+    // Fijar: deja el tablero quieto en la posición actual (no se gira al arrastrar ni al cambiar de turno); se recuerda en este aparato
+    $('#chlk').onclick = () => { setLock(!S.lock, true); };
+    const lk = readLock(); if (lk && lk.on && S.mode !== 'live') setLock(true, false, lk);
     $('#chr').onclick = () => { if (S.over) return; const c = S.mode === 'live' ? S.me : (player(sideOf(S.st.w)).kind === 'human' ? sideOf(S.st.w) : sideOf(!S.st.w)); if (window.confirm(`¿${player(c).name} se rinde?`)) act({ t: 'resign', c }); };
     $('#chd').onclick = () => { if (S.over) return; const c = S.mode === 'live' ? S.me : sideOf(S.st.w), o = c === 'w' ? 'b' : 'w';
       if (player(o).kind === 'bot') { const ev = E.evaluate(S.st) * (sideOf(S.st.w) === o ? 1 : -1); if (ev < -120 || S.st.h > 30) act({ t: 'draw' }); else say('La compu no acepta tablas todavía'); return; }
