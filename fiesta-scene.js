@@ -413,8 +413,10 @@ G.FZ_SCENE.katsuoji = {
     else [[-30, -60, 30, 0xc4542a], [10, -70, 38, 0xd9752e], [45, -55, 26, 0xb8462a], [-60, -40, 22, 0xe0902e]].forEach(([x, z, r, c]) => { const h = new TH.Mesh(new TH.SphereGeometry(r, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), M(c, { roughness: 1, flatShading: true })); h.scale.y = .32; h.position.set(x * 1.4, -2, z * 1.5); s.add(h); });
     // nado de los koi
     const kt = koi; st.upd.push((t) => { kt.forEach((im, mi) => { if (!im.userData.loc) { im.userData.loc = []; for (let k = 0; k < 6; k++) { const m = new TH.Matrix4(); im.getMatrixAt(k, m); im.userData.loc.push(m); } } for (let k = 0; k < 6; k++) { const a = t * (.3 + k * .05) + k * 1.1; o.position.set(-2.5 + Math.cos(a) * 4 * (.5 + k * .07), -.55, 10.5 + Math.sin(a) * 1.8 * (.5 + k * .07)); o.rotation.set(0, -a, 0); o.scale.setScalar(1); o.updateMatrix(); im.setMatrixAt(k, o.matrix.clone().multiply(im.userData.loc[k])); } im.instanceMatrix.needsUpdate = true; }); });
-    if (nw) X2.life(st, S, { area: [-28, 28, -22, 22], ok: TK.free(S, { avoid: [[0, -18.4, 4.8]] }), grass: 4800, gcols: [0x9ab83a, 0xb8b440, 0x7fa636, 0xc9b64a, 0x8fae3a], fcols: [0xe8331c, 0xe8331c, 0xffffff, 0xffd23a], bf: 4, ponds: [[-2.5, 10.5, 3.5, -.35]], heron: [[-7.5, -.65, 11.2, 1]], mist: [[15.6, -.3, -7.6, 1.8]],
+    if (nw) X2.life(st, S, { area: [-28, 28, -22, 22], ok: TK.free(S, { avoid: [[0, -18.4, 4.8]] }), grass: 4800, gcols: [0x9ab83a, 0xb8b440, 0x7fa636, 0xc9b64a, 0x8fae3a], fcols: [0xe8331c, 0xe8331c, 0xffffff, 0xffd23a], bf: 4, ponds: [[-2.5, 10.5, 3.5, -.35]], heron: [[-7.5, -.65, 11.2, 1], [-5.2, -.65, 11.6, -2.4]], mist: [[15.6, -.3, -7.6, 1.8]],
       npc: npcs(S, [['monk', 3.5, -15, 2], ['v', -6, -13, 2.5, 0x3d6fd8], ['v', 8, 12, 2.5]]) });
+    // grullas de corona roja que vuelan alto sobre el templo (fiesta-aves.js)
+    if (nw && G.FZ_FX && G.FZ_FX.cranesSky) G.FZ_FX.cranesSky(st, 3, 0, -2, 17, 12.5);
   } };
 
 G.FZ_SCENE.sensoji.leaves = [0xffb7d0, 0xff9ec4, 0xffd6e6, 0xffffff]; G.FZ_SCENE.chureito.leaves = [0xffb7d0, 0xff9ec4, 0xffd6e6];
