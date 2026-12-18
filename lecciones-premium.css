@@ -1,0 +1,136 @@
+/* lecciones-premium.css — Camino, lecciones, historias y resultados con acabado de consola:
+   marcos de laca y oro, papel washi, fondo pintado de Japón, botones con relieve y brillo.
+   Solo estilos: se carga al final y no cambia la lógica. */
+:root{--lq:#2a1d2e;--lq2:#47283a;--au:#e9b949;--au2:#b98522;--au3:#fff1b8;--washi:#fffaf0}
+
+/* ---------- iconos SVG dentro de títulos y textos ---------- */
+.card h3>svg,.unit-t svg,.gused svg,.res .card svg:not([width]),#missing svg,.btn.ghost>svg{width:1.15em;height:1.15em;vertical-align:-.22em}
+.unit-t svg{width:1.05em;height:1.05em}
+
+/* ---------- Camino: zonas como pergaminos con marco dorado ---------- */
+.zone{border-radius:34px;box-shadow:0 0 0 3px var(--au),0 0 0 7px var(--lq),0 0 0 9px var(--au2),0 18px 40px rgba(40,20,60,.28),inset 0 0 0 2px rgba(255,255,255,.6),inset 0 -60px 120px rgba(255,255,255,.18)}
+.zone::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:0;opacity:.5;
+  background:radial-gradient(circle at 18% 12%,rgba(255,255,255,.75),transparent 34%),radial-gradient(circle at 86% 40%,rgba(255,255,255,.4),transparent 30%),
+  repeating-linear-gradient(115deg,rgba(255,255,255,.07) 0 2px,transparent 2px 9px)}
+.path .zone+.zone{margin-top:34px}
+.zdeco span{opacity:.8;filter:drop-shadow(0 3px 2px rgba(60,30,40,.18))}
+.zdeco svg{display:block}
+
+/* franja de nivel: placa de laca con filete dorado */
+.band,.zone .band{background:linear-gradient(180deg,#5a2f45,#2a1d2e)!important;border:2px solid var(--au);box-shadow:0 0 0 3px var(--lq),0 8px 0 #160e18,0 12px 24px rgba(0,0,0,.25),inset 0 2px 0 rgba(255,255,255,.18);color:#fff7e0}
+.band b{background:linear-gradient(180deg,var(--au3),var(--au) 55%,var(--au2));color:#4a2a05;text-shadow:0 1px 0 rgba(255,255,255,.6);box-shadow:inset 0 -3px 0 rgba(0,0,0,.18),0 2px 0 rgba(0,0,0,.3);border-radius:12px}
+.band h3{color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.35);letter-spacing:.02em}
+.band small{color:#f3d9a6;opacity:1}
+.band .pill{background:linear-gradient(180deg,#fff,#f3e6c8);color:#4a2a05;box-shadow:0 3px 0 var(--au2)}
+
+/* nombre de la categoría: cinta de papel */
+.unit-t{background:linear-gradient(180deg,#fffdf6,#f6ead2)!important;color:#5a3a1a!important;border:2px solid #e2c88e;box-shadow:0 4px 0 rgba(120,80,20,.18);padding:5px 16px!important;letter-spacing:.02em}
+.zone.night .unit-t{background:linear-gradient(180deg,#3d2d5c,#2a2046)!important;color:#ffe9b0!important;border-color:#8d74c9}
+
+/* sendero: piedritas doradas */
+.trail path{stroke:#fff6d6;stroke-width:8;filter:drop-shadow(0 2px 0 rgba(120,80,20,.35))}
+.trail.lk path{stroke:rgba(255,255,255,.5);filter:none}
+
+/* nodos: monedas de laca con aro de oro y brillo */
+.node{border:4px solid var(--au);box-shadow:0 0 0 3px #4a2a05,0 9px 0 #4a2a05,0 14px 18px rgba(40,20,10,.35),inset 0 -8px 0 rgba(0,0,0,.2),inset 0 6px 0 rgba(255,255,255,.28);text-shadow:0 2px 0 rgba(0,0,0,.35);overflow:visible}
+.node::before{content:"";position:absolute;left:14%;top:9%;width:46%;height:30%;border-radius:50%;background:linear-gradient(180deg,rgba(255,255,255,.65),rgba(255,255,255,0));pointer-events:none}
+.node>span:not(.stars):not(.go){font-size:28px}
+.node:active{box-shadow:0 0 0 3px #4a2a05,0 3px 0 #4a2a05,inset 0 -4px 0 rgba(0,0,0,.2)}
+.node.lock{background:linear-gradient(180deg,#d9d3e2,#b8b0c6)!important;border-color:#9d94ad;color:#7d7490;box-shadow:0 0 0 3px #6c6380,0 8px 0 #6c6380,inset 0 -6px 0 rgba(0,0,0,.12)}
+.node.lock::before{opacity:.5}
+.node.cur{border-color:#fff3b0;box-shadow:0 0 0 3px #4a2a05,0 9px 0 #4a2a05,0 0 0 12px rgba(255,214,90,.35),0 0 34px 8px rgba(255,200,61,.6),inset 0 -8px 0 rgba(0,0,0,.2)}
+.node.exam{border-radius:24px}
+.node .stars{bottom:-24px;filter:drop-shadow(0 2px 0 rgba(80,40,0,.45))}
+.node .go{background:linear-gradient(180deg,#fff,#fff3cf)!important;color:#c22f27!important;border:2px solid var(--au);box-shadow:0 3px 0 var(--au2)!important}
+
+/* tarjetas de país: marco dorado y bandera en medallón */
+.stop{border:3px solid var(--au);box-shadow:0 0 0 3px var(--lq),0 10px 0 rgba(30,15,20,.35),0 18px 36px rgba(60,40,90,.25)}
+.stop .scn{border-bottom:3px solid var(--au)}
+.stop-info{background:linear-gradient(180deg,var(--washi),#f8ecd6)}
+.stop .fact{background:#f8ecd6;margin:0;padding:4px 16px 14px}
+.stop-info .flag{display:grid;place-items:center;width:50px;height:50px;border-radius:50%;flex:none;background:radial-gradient(circle at 35% 30%,#fff,#f1e3c3);border:3px solid var(--au);box-shadow:0 3px 0 var(--au2),inset 0 -3px 0 rgba(0,0,0,.08);font-size:28px;line-height:1}
+.stop-info .pill.hi{background:linear-gradient(180deg,#fff8dc,#ffe9a6);border:2px solid var(--au);color:#6a3e00}
+
+/* ---------- Lección: fondo pintado (cielo, Fuji y colinas) ---------- */
+body:has(.les),body:has(.res){background:
+  url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 400' preserveAspectRatio='xMidYMax slice'><path d='M0 300 L260 200 L420 250 L560 120 L600 98 L640 120 L790 240 L980 190 L1200 260 V400 H0Z' fill='%23b9c9ee'/><path d='M560 120 L600 98 L640 120 L622 132 L604 120 L586 134 L572 124Z' fill='%23ffffff'/><path d='M0 330 Q240 280 520 320 T1200 300 V400 H0Z' fill='%23a6dca0'/><path d='M0 360 Q320 320 700 352 T1200 345 V400 H0Z' fill='%237cc47e'/><g fill='%23ffb7cf'><circle cx='110' cy='330' r='26'/><circle cx='150' cy='340' r='18'/><circle cx='1060' cy='318' r='28'/><circle cx='1110' cy='332' r='18'/></g><g fill='%23c9372f'><rect x='880' y='282' width='8' height='60'/><rect x='930' y='282' width='8' height='60'/><path d='M866 276 Q909 268 952 276 L948 286 Q909 280 870 286Z'/><rect x='872' y='292' width='72' height='6'/></g></svg>") center bottom/100% auto no-repeat fixed,
+  radial-gradient(120% 60% at 50% 0%,#fff6dc 0%,rgba(255,246,220,0) 60%),
+  linear-gradient(180deg,#8fd0ff 0%,#cdeaff 40%,#fff4e2 100%) fixed}
+
+/* barra de arriba */
+.lbar .x{width:46px;height:46px;border-radius:14px;background:linear-gradient(180deg,#fff,#efe6d6);border:2px solid #e2cfa6;box-shadow:0 4px 0 #c9b083;font-weight:800;color:#6b4b2a;flex:none}
+.prog{height:22px;background:linear-gradient(180deg,#3a2636,#24182a);border:2px solid var(--au);box-shadow:0 3px 0 rgba(60,30,10,.35),inset 0 3px 6px rgba(0,0,0,.45);position:relative}
+.prog i{background:linear-gradient(180deg,#8ff0b4,#2fc47a 55%,#1e9a5c);box-shadow:inset 0 4px 0 rgba(255,255,255,.45),0 0 12px rgba(80,255,160,.5);position:relative;overflow:hidden}
+.prog i::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.7) 45%,transparent 60%);animation:lpShine 2.6s infinite}
+@keyframes lpShine{from{transform:translateX(-120%)}to{transform:translateX(220%)}}
+.lbar .combo{font-weight:800;color:#fff;background:linear-gradient(180deg,#ff8a3d,#e8453c);border-radius:12px;padding:0 10px;box-shadow:0 3px 0 #a22a22;text-shadow:0 1px 0 rgba(0,0,0,.3)}
+.lbar .combo:empty{display:none}
+.lbar .stat{background:linear-gradient(180deg,#fff,#fff3d2);border:2px solid var(--au);border-radius:14px;padding:2px 10px;box-shadow:0 3px 0 var(--au2)}
+
+/* globo de la mascota: papel washi con borde dorado */
+.say{background:linear-gradient(180deg,#fffdf7,#fbf1dc);border:2px solid #e6cf9c;box-shadow:0 5px 0 rgba(150,100,30,.22),0 10px 20px rgba(80,50,20,.1)}
+.say:after{border-right-color:#e6cf9c;left:-12px}
+.say .cat{color:#a0672a;letter-spacing:.04em;text-transform:uppercase;font-size:11px}
+
+/* tarjeta de la pregunta: marco lacado con filete dorado */
+.les .card{background:linear-gradient(180deg,#fffdf8,#fbf3e3);border:3px solid var(--au);box-shadow:0 0 0 4px var(--lq),0 10px 0 rgba(30,15,20,.4),0 18px 34px rgba(40,20,60,.22);position:relative}
+.les .card::before{content:"";position:absolute;inset:6px;border-radius:18px;border:1.5px dashed rgba(185,133,34,.35);pointer-events:none}
+.les .card.tip,.les .card.goal{border-width:2px}
+
+/* dibujo de la palabra: sobre un plato de porcelana con aro dorado */
+.pic{display:grid;place-items:center;width:clamp(120px,30vw,180px);aspect-ratio:1;margin:4px auto;border-radius:50%;
+  background:radial-gradient(circle at 38% 30%,#fff 0 30%,#f4ead6 70%,#e7d3a8 100%);border:4px solid var(--au);
+  box-shadow:0 0 0 4px #fff,0 0 0 7px var(--au2),0 12px 0 rgba(80,50,10,.18),0 16px 30px rgba(60,40,20,.25),inset 0 -8px 16px rgba(150,100,30,.18);
+  font-size:clamp(58px,15vw,96px);animation:lpPic .5s cubic-bezier(.3,1.6,.5,1)}
+@keyframes lpPic{from{transform:scale(.6) rotate(-8deg);opacity:0}}
+
+/* opciones: azulejos con relieve */
+.opt{background:linear-gradient(180deg,#ffffff,#f6eee0);border:3px solid #e3cfa5;box-shadow:0 6px 0 #c9ad78,0 10px 16px rgba(80,50,10,.12),inset 0 2px 0 #fff;position:relative;overflow:hidden;color:#2b2340}
+.opt::before{content:"";position:absolute;left:8%;right:8%;top:4px;height:38%;border-radius:12px;background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(255,255,255,0));pointer-events:none}
+.opt>*{position:relative}
+.opt .e{display:grid;place-items:center;width:58px;height:58px;border-radius:50%;background:radial-gradient(circle at 38% 30%,#fff,#f1e2c0);border:2px solid #e2c88e;font-size:34px}
+.opt:active{box-shadow:0 2px 0 #c9ad78}
+.opt.sel{background:linear-gradient(180deg,#f2f7ff,#dceaff);border-color:#3d8bff;box-shadow:0 6px 0 #2365cc,0 0 0 4px rgba(61,139,255,.25)}
+.opt.ok{background:linear-gradient(180deg,#eafff2,#c9f5da);border-color:#2fc47a;box-shadow:0 6px 0 #1e9a5c,0 0 22px rgba(60,220,140,.6)}
+.opt.bad{background:linear-gradient(180deg,#fff0ee,#ffd6d1);border-color:#e8453c;box-shadow:0 6px 0 #a22a22}
+
+/* botones de sonido, lento y micrófono con brillo */
+.spk,.mic{position:relative;overflow:hidden;border:3px solid rgba(255,255,255,.7)}
+.spk::before,.mic::before{content:"";position:absolute;left:12%;right:12%;top:6%;height:40%;border-radius:50%;background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0));pointer-events:none}
+.spk{background:linear-gradient(180deg,#6aa8ff,#2f74e6)}
+.spk.slow{background:linear-gradient(180deg,#b2a5ff,#7a66e8)}
+.mic{background:radial-gradient(circle at 50% 35%,#ff7a6e,#e8453c 55%,#b8261f);border-color:#ffd6a0;box-shadow:0 0 0 5px var(--au2),0 9px 0 #7a1712,0 14px 26px rgba(150,30,20,.35)}
+
+/* botón grande de continuar */
+.les .btn,.res .btn{border:2px solid rgba(255,255,255,.55);position:relative;overflow:hidden;text-shadow:0 2px 0 rgba(0,0,0,.2)}
+.les .btn:not(.ghost):not(.red):not(.gold),.res .btn:not(.ghost):not(.red):not(.gold){background:linear-gradient(180deg,#5fdc96,#2fb86a 60%,#239a56)}
+.les .btn::before,.res .btn::before{content:"";position:absolute;left:6%;right:6%;top:3px;height:42%;border-radius:14px;background:linear-gradient(180deg,rgba(255,255,255,.45),rgba(255,255,255,0));pointer-events:none}
+.les .btn.ghost,.res .btn.ghost{background:linear-gradient(180deg,#fff,#f3e8d4);border-color:#e2cfa6;box-shadow:0 5px 0 #c9b083}
+
+/* respuesta: cinta de resultado */
+.fb{background:linear-gradient(180deg,#fffdf7,#f8edd6);border:2px solid #e6cf9c;border-radius:20px;padding:8px 14px;box-shadow:0 5px 0 rgba(150,100,30,.2)}
+
+/* ---------- Resultados ---------- */
+.res h2{font-size:clamp(30px,7vw,44px);background:linear-gradient(180deg,#fff7c2,#ffc83d 50%,#e08a12);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:1.5px #6a3a00;filter:drop-shadow(0 4px 0 rgba(80,40,0,.35))}
+.kpi{border:3px solid var(--au);box-shadow:0 0 0 3px var(--lq),0 7px 0 rgba(30,15,20,.4),inset 0 3px 0 rgba(255,255,255,.3);position:relative;overflow:hidden}
+.kpi::before{content:"";position:absolute;left:0;right:0;top:0;height:45%;background:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,0))}
+.res .bigstars svg.in{filter:drop-shadow(0 0 12px rgba(255,200,61,.8)) drop-shadow(0 4px 0 rgba(120,70,0,.5))}
+.res .card{border:2px solid #e6cf9c;background:linear-gradient(180deg,#fffdf8,#fbf3e3)}
+
+/* ---------- Tarjetas de repaso ---------- */
+.fcs{background:linear-gradient(180deg,#fffdf8,#fbf1dc);border:3px solid var(--au);box-shadow:0 0 0 4px var(--lq),0 10px 0 rgba(30,15,20,.35)}
+
+/* ---------- Historia: escenario pintado y cuadro de diálogo de consola ---------- */
+.story::before{content:"";position:absolute;inset:auto 0 0 0;height:62%;pointer-events:none;
+  background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 600' preserveAspectRatio='xMidYMax slice'><path d='M0 380 L200 300 L380 350 L560 190 L600 168 L640 190 L820 330 L1000 280 L1200 340 V600 H0Z' fill='%23ffffff' opacity='.35'/><path d='M560 190 L600 168 L640 190 L620 204 L602 192 L584 206 L570 198Z' fill='%23ffffff' opacity='.9'/><path d='M0 430 Q260 360 560 420 T1200 400 V600 H0Z' fill='%23ffffff' opacity='.28'/><g fill='%23ffffff' opacity='.5'><rect x='160' y='300' width='9' height='130'/><rect x='240' y='300' width='9' height='130'/><path d='M138 292 Q204 280 270 292 L266 304 Q204 296 142 304Z'/><rect x='150' y='318' width='108' height='8'/></g><g fill='%23ffffff' opacity='.45'><rect x='960' y='240' width='60' height='8'/><rect x='970' y='248' width='40' height='26'/><rect x='950' y='272' width='80' height='8'/><rect x='966' y='280' width='48' height='26'/><rect x='942' y='304' width='96' height='8'/><rect x='962' y='312' width='56' height='118'/></g></svg>") center bottom/cover no-repeat}
+.story::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(130% 80% at 50% 110%,rgba(255,255,255,.35),transparent 60%),radial-gradient(60% 40% at 80% 10%,rgba(255,255,255,.45),transparent 70%)}
+.story>*{position:relative;z-index:1}
+.st-place{font-size:clamp(30px,7vw,50px);color:#fff;-webkit-text-stroke:1.5px rgba(80,30,40,.55);text-shadow:0 4px 0 rgba(80,30,40,.35),0 0 24px rgba(255,255,255,.6);letter-spacing:.02em}
+.st-hill{background:radial-gradient(60% 80% at 50% 0%,rgba(255,255,255,.75),rgba(255,255,255,.35))}
+.st-box{background:linear-gradient(180deg,#2f2135,#1d1422);color:#fff7e6;border:3px solid var(--au);box-shadow:0 0 0 4px #120b14,0 12px 0 rgba(0,0,0,.35),0 18px 36px rgba(0,0,0,.35),inset 0 2px 0 rgba(255,255,255,.12);position:relative}
+.st-box>b{display:inline-block;margin-top:-34px;padding:4px 16px;border-radius:12px;background:linear-gradient(180deg,var(--au3),var(--au) 55%,var(--au2));color:#4a2a05;border:2px solid #4a2a05;box-shadow:0 3px 0 #4a2a05;font-size:17px}
+.st-box p{color:#fff7e6;font-size:20px}
+.st-box .muted{color:#d9c39a!important}
+.st-top .pill{background:linear-gradient(180deg,#fff,#f3e6c8);color:#4a2a05;border:2px solid var(--au);box-shadow:0 3px 0 var(--au2)}
+
+@media (prefers-reduced-motion:reduce){.prog i::after{animation:none}.pic{animation:none}}
