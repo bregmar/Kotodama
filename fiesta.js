@@ -112,7 +112,15 @@ G._fzPjMon = (k, h) => pjMon(k, h); // pruebas: arma un personaje suelto (tools/
 const img = (c) => c && c.pj ? pjImg(c.pj) : AR().img(c);
 const cutImg = (c) => c && c.pj ? 'img/fiesta/pj-cut/' + c.pj + '.webp' : img(c); // retrato sin fondo para las cinemáticas
 const pjBuf = {}; const pjLoad = (k) => pjBuf[k] || (pjBuf[k] = fetch('img/fiesta/pj3d/' + k + '.glb').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null));
-const pjParse = async (k) => { const b = await pjLoad(k); const TH = T(); if (!b || !TH.GLTFLoader) return null; const L = new TH.GLTFLoader(); if (TH.MeshoptDecoder) L.setMeshoptDecoder(TH.MeshoptDecoder); return new Promise(res => { try { L.parse(b.slice(0), '', res, () => res(null)); } catch (e) { res(null); } }); };
+const pjParse0 = async (k) => { const b = await pjLoad(k); const TH = T(); if (!b || !TH.GLTFLoader) return null; const L = new TH.GLTFLoader(); if (TH.MeshoptDecoder) L.setMeshoptDecoder(TH.MeshoptDecoder); return new Promise(res => { try { L.parse(b.slice(0), '', res, () => res(null)); } catch (e) { res(null); } }); };
+// Rapidez y memoria (2026-12-19): cada vez que un personaje salía (tablero, cada minijuego) sus texturas (hasta 3 de 2048²) se volvían
+// a subir a la tarjeta gráfica: trabas al empezar y memoria doble. Ahora las copias del mismo personaje comparten las mismas texturas
+// (los materiales siguen siendo propios de cada copia). Si un minijuego las libera al salir, three las vuelve a subir solo cuando se usan.
+const PJ_TEX = new Map(), TEX_SLOTS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap', 'bumpMap'];
+const pjParse = async (k) => { const gl = await pjParse0(k); if (!gl) return gl; try { const seen = new Map(); let n = 0;
+    gl.scene.traverse(o => { if (!o.isMesh) return; (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (!m) return; TEX_SLOTS.forEach(sl => { const t = m[sl]; if (!t || !t.isTexture) return;
+      if (!seen.has(t)) seen.set(t, k + '|' + (n++) + '|' + sl + '|' + (t.image ? (t.image.width || 0) + 'x' + (t.image.height || 0) : ''));
+      const ck = seen.get(t), c = PJ_TEX.get(ck); if (c) m[sl] = c; else PJ_TEX.set(ck, t); }); }); }); } catch (e) { console.warn('pjTex', e); } return gl; };
 // el sol (y su sombra) sigue a la cámara. Mario 2026-12-19: «los personajes salen temblando». Antes el sol se movía con la cámara
 // en pasos de cualquier tamaño (y su ángulo cambiaba con la altura de la cámara): los bordes de las sombras sobre los personajes
 // «caminaban» cuadro a cuadro mientras la cámara se movía. Ahora la dirección es fija y el centro se ajusta a la cuadrícula de
@@ -162,14 +170,22 @@ const armW = G.FZ_ARMW = (o) => { const g = o.geometry, si = g.attributes.skinIn
   if (cut) ix.needsUpdate = true; if (n) sw.needsUpdate = true; return n + cut; };
 // Re-pesado del esqueleto automático: cabeza, torso y cola rígidos; solo brazos y piernas se doblan
 let PJW = false; // con animaciones CC0 los brazos se mueven mucho más: se le da al brazo más malla (manga gruesa de los chibis)
-const pjFix = (m) => { const TH = T(), rest = [];
-  m.traverse(o => { if (!o.isSkinnedMesh || o.userData.fixed) return; o.userData.fixed = 1; const sk = o.skeleton, B = sk.bones, idx = (n) => B.findIndex(b => b.name === n);
+// Rapidez (2026-12-19, Mario: «más rápido y fluido sin bajar la calidad»): re-pesar la malla da siempre lo mismo para el mismo
+// personaje, pero costaba ~0.1 s cada vez que salía (cada minijuego). La primera vez se guarda el resultado y luego solo se copia.
+let PJK = null; const PJ_MEMO = new Map(); G.FZ_PJ_MEMO = PJ_MEMO;
+const pjMemo = (ck, g, run) => { const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, ix = g.index, M = ck && PJ_MEMO.get(ck);
+  if (M && si && sw && M.si.length === si.array.length && M.sw.length === sw.array.length && (!M.ix) === (!ix) && (!ix || M.ix.length === ix.array.length)) {
+    si.array.set(M.si); sw.array.set(M.sw); si.needsUpdate = true; sw.needsUpdate = true; if (ix) { ix.array.set(M.ix); ix.needsUpdate = true; } return; }
+  run(); if (ck && si && sw) PJ_MEMO.set(ck, { si: si.array.slice(), sw: sw.array.slice(), ix: ix ? ix.array.slice() : null }); };
+const pjFix = (m) => { const TH = T(), rest = []; let mi = 0; const ckBase = PJK ? PJK + '|' + (PJW ? 1 : 0) + '|' + (m.userData.rigFixed || m.userData.noCut ? 1 : 0) + '|' : null;
+  m.traverse(o => { if (!o.isSkinnedMesh || o.userData.fixed) return; o.userData.fixed = 1; const ck = ckBase && ckBase + (mi++) + '|' + o.geometry.attributes.position.count; const sk = o.skeleton, B = sk.bones, idx = (n) => B.findIndex(b => b.name === n);
     if (o.userData.pjw) { B.forEach(b => rest.push([b, b.quaternion.clone(), /Arm|Hand|Shoulder/.test(b.name) ? 'arm' : /Leg|Foot|Toe/.test(b.name) ? 'leg' : /head|neck/i.test(b.name) ? 'head' : 'torso', b.position.clone(), b.scale.clone()])); return; } // pesos hechos a mano (Zumian): brazos y piernas rígidos que giran desde el hombro, la cadera y la rodilla
     const bp = sk.boneInverses.map(M => new TH.Vector3().setFromMatrixPosition(M.clone().invert()));
     const H = idx('Head'), N = idx('neck'), HP = idx('Hips'), SP = idx('Spine'); if (H < 0 || HP < 0 || SP < 0) return;
     const grp = B.map(b => /Arm|Hand|Shoulder/.test(b.name) ? 'arm' : /Leg|Foot|Toe/.test(b.name) ? 'leg' : /head|neck/i.test(b.name) ? 'head' : 'torso');
-    if (o.userData.keepW) { armW(o); B.forEach((b, i) => rest.push([b, b.quaternion.clone(), grp[i], b.position.clone(), b.scale.clone()])); return; } // el GLB ya viene re-pesado a mano (samurái): solo se guarda la pose de reposo
+    if (o.userData.keepW) { pjMemo(ck, o.geometry, () => armW(o)); B.forEach((b, i) => rest.push([b, b.quaternion.clone(), grp[i], b.position.clone(), b.scale.clone()])); return; } // el GLB ya viene re-pesado a mano (samurái): solo se guarda la pose de reposo
     const g = o.geometry, pos = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, v = new TH.Vector3();
+    pjMemo(ck, g, () => {
     const yN = bp[N >= 0 ? N : H].y, yH = bp[H].y, cut = (yN + yH) / 2, yHip = bp[HP].y, zHip = bp[HP].z, span = Math.max(.05, yN - yHip);
     const segD = (p, a, b) => { const ab = b.clone().sub(a), t = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / (ab.lengthSq() || 1))); return p.distanceTo(a.clone().addScaledVector(ab, t)); };
     const chain = (i) => { const out = []; let b = B[i]; while (b && b.parent && b.parent.isBone && /Arm|Hand|Shoulder|Leg|Foot|Toe/.test(b.parent.name)) b = b.parent; const walk = (x) => { const ix = B.indexOf(x); x.children.filter(c => c.isBone).forEach(c => { const jc = B.indexOf(c); if (ix >= 0 && jc >= 0 && bp[jc].z > zHip - .2) out.push([bp[ix], bp[jc]]); walk(c); }); }; walk(b); return out; };
@@ -193,7 +209,7 @@ const pjFix = (m) => { const TH = T(), rest = [];
     const gs = (x) => Math.abs(x - xHip) < .03 ? 0 : Math.sign(x - xHip), mir = B.map(b => /^(Left|Right)/.test(b.name) && grp[B.indexOf(b)] === 'leg' ? idx(b.name.replace(/^(Left|Right)/, (m0) => m0 === 'Left' ? 'Right' : 'Left')) : -1);
     for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i); const sv = gs(v.x); if (!sv) continue; for (let q = 0; q < 4; q++) { const j = si.getComponent(i, q), w = sw.getComponent(i, q); if (w <= 0 || mir[j] < 0) continue; const sj = gs(bp[j].x), sm = gs(bp[mir[j]].x); if (sj && sj !== sv && sm === sv) si.setComponent(i, q, mir[j]); } }
     seam(g, si, sw, H, B, xHip, m.userData.rigFixed || m.userData.noCut);
-    si.needsUpdate = true; sw.needsUpdate = true;
+    si.needsUpdate = true; sw.needsUpdate = true; });
     rest.auto = true; B.forEach(b => rest.push([b, b.quaternion.clone(), grp[B.indexOf(b)], b.position.clone(), b.scale.clone()])); });
   return rest; };
 // Los huesos se acercan a su pose de reposo después de cada cuadro de animación: cabeza y columna fijas, torso suave,
@@ -228,7 +244,7 @@ const pjMon = async (k, h) => {
   // esqueleto re-armado (fiesta-rig.js) y geisha (kimono de una pieza): la costura ya no quita triángulos entre piernas (dejaba huecos),
   // y la malla se pinta por los dos lados: si un pliegue de dentro asoma al moverse, se ve tela y no un hueco
   if (gl.rigFixed || k === 'geisha') { m.userData.noCut = 1; m.traverse(o => { if (o.isSkinnedMesh && o.material) { o.material = o.material.clone(); o.material.side = TH.DoubleSide; } }); }
-  PJW = cc0; const rest = k === 'monje' ? [] : pjFix(m); PJW = false; if (CA) CA.morph(); /* la cara se mueve con morphs calculados sobre la malla ya arreglada */ /* rest.cc0 ya no se activa: con las animaciones CC0 casi completas las piernas tiraban de la malla (medido: el doble de triángulos estirados); RELAX las suaviza */ // animaciones CC0 retargeteadas: se respetan casi completas // el monje usa los pesos de Meshy tal cual (humano sin cola: la reverencia necesita la espalda)
+  PJW = cc0; PJK = k; const rest = k === 'monje' ? [] : pjFix(m); PJW = false; PJK = null; if (CA) CA.morph(); /* la cara se mueve con morphs calculados sobre la malla ya arreglada */ /* rest.cc0 ya no se activa: con las animaciones CC0 casi completas las piernas tiraban de la malla (medido: el doble de triángulos estirados); RELAX las suaviza */ // animaciones CC0 retargeteadas: se respetan casi completas // el monje usa los pesos de Meshy tal cual (humano sin cola: la reverencia necesita la espalda)
   const mixer = new TH.AnimationMixer(m), acts = {}; gl.animations.forEach(c => { const a = mixer.clipAction(c); acts[c.name] = a; });
   const ONCE = { jump: 2.2, cheer: 2.4, wave: 2.4, bow: 2.6, fall: 2.3, dance: 4, banzai: 2.4, fist: 2.4, spin: 1.9, dizzy: 2, throw: 1.3, punch: .9, hurt: .9, push: 1.5 };
   let cur = null, until = 0, last = null; const W = new TH.Vector3(), P0 = new TH.Vector3(), CQ = new TH.Quaternion(), CF = new TH.Vector3(), CP = new TH.Vector3(); let spd = 0, mode = 'idle', idleT = 0, hold = 0, ry = null, base = null;
