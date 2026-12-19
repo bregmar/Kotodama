@@ -81,9 +81,11 @@
       else d = along + Math.abs(vx * dy - vy * dx) * 2.2;
       if (rows && fixedEl(el) && !fF) d += 1e6; /* Inicio y la barra de arriba: solo si no hay nada más en esa dirección */
       if (d < bd) { bd = d; best = el; } });
-    if (best) { setFocus(best); if (best.matches('.fz-el-rc, .fz-el-th') && !best.classList.contains('on')) best.click(); }
-    // nada más abajo/arriba (siluetas «???» de la Colección, textos): la pantalla se desplaza para ver lo que hay
-    else if (rows && dy) { const sc = scrollerOf(focus), v = dy * innerHeight * .45; if (sc) sc.scrollBy({ top: v, behavior: 'smooth' }); else scrollBy({ top: v, behavior: 'smooth' }); } };
+    // nada más abajo/arriba (o solo Inicio / la barra fija): si la pantalla todavía se puede desplazar, se desplaza (Mario: «debo poder ir bajando»)
+    if (rows && dy && (!best || (fixedEl(best) && !fF))) { const sc = scrollerOf(focus) || document.scrollingElement || document.documentElement;
+      const room = dy > 0 ? sc.scrollHeight - sc.clientHeight - sc.scrollTop : sc.scrollTop;
+      if (room > 6) { const v = dy * Math.min(room, innerHeight * .45); try { sc.scrollBy({ top: v, behavior: 'smooth' }); } catch (e) { sc.scrollTop += v; } return; } }
+    if (best) { setFocus(best); if (best.matches('.fz-el-rc, .fz-el-th') && !best.classList.contains('on')) best.click(); } };
   // antes de cada minijuego: el control 1 elige entre su «¿Listo?», «Practicar» y «¡A jugar!»; los demás solo ponen Listo
   const introPool = (i) => { if (!document.querySelector('.fz-mi #pr')) return null; const src = G._fzImg(S().pl[i].c), out = [];
     $$('.fz-mi .fz-ctl > div').forEach(d => { if ($$('img', d).some(x => x.getAttribute('src') === src)) { const b = d.querySelector('[data-rd]'); if (b && visible(b)) out.push(b); } });
