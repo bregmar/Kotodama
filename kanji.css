@@ -75,3 +75,9 @@
 .kj-res{color:#1e1660}.kj-res h2{text-shadow:0 3px 0 #fff}
 .kj-tiles.kj-resl{justify-content:center;margin:12px 0}
 @media (max-width:520px){.kj-grp{grid-template-columns:repeat(5,1fr);gap:4px}.kj-grp small{font-size:10px}.kj-hb{min-width:0}}
+/* dibujos de radicales y kanji (window.KANJI_SVG) */
+.kj-art{display:flex;justify-content:center;align-items:center;gap:.2rem;margin:0 auto .35rem;width:min(46vw,170px);aspect-ratio:1;border-radius:22px;background:radial-gradient(circle at 50% 40%,#fffaf0,#f1e4c9 70%,#e2cfa8);box-shadow:inset 0 0 0 2px rgba(215,154,43,.45),0 8px 22px rgba(0,0,0,.25)}
+.kj-art .kj-svg{width:88%;height:88%;filter:drop-shadow(0 2px 3px rgba(0,0,0,.18))}
+.kj-art.kj-mix{width:min(70vw,260px);aspect-ratio:auto;padding:.5rem}
+.kj-art.kj-mix .kj-svg{width:auto;height:auto;flex:1;aspect-ratio:1;max-width:33%}
+.kj-art.kj-mix.n1 .kj-svg{max-width:60%}

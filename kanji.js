@@ -16,15 +16,43 @@
   const TY = { r: { n: 'Radical', c: '#1f8fe0' }, k: { n: 'Kanji', c: '#e8364a' }, v: { n: 'Vocabulario', c: '#8a3ee0' } };
 
   // ---------- datos ----------
-  const ITEMS = {}, ORDER = [];
-  window.KANJI.forEach((L, li) => {
-    const lv = li + 1;
-    L.r.forEach(s => { const [c, m, st] = s.split('|'); const it = { id: 'r' + c, t: 'r', c, lv, m: [m], st }; ITEMS[it.id] = it; ORDER.push(it); });
-    L.k.forEach(s => { const [c, m, rad, r, o, st, rs] = s.split('|'); const it = { id: 'k' + c, t: 'k', c, lv, m: m.split(','), rad: [...rad], r: r ? r.split(',') : [], o: o ? o.split(',') : [], st, rs }; ITEMS[it.id] = it; ORDER.push(it); });
-    L.v.forEach(s => { const [c, m, r] = s.split('|'); const it = { id: 'v' + c, t: 'v', c, lv, m: m.split(','), r: r.split(',') }; ITEMS[it.id] = it; ORDER.push(it); });
-  });
-  ORDER.forEach(it => { if (it.t === 'v') it.kj = [...it.c].filter(ch => ITEMS['k' + ch]); if (it.t === 'k') it.radIds = it.rad.map(ch => ITEMS['r' + ch] ? 'r' + ch : null).filter(Boolean); });
-  const MAXLV = window.KANJI.length;
+  // Niveles 1-6 en kanji-datos.js (window.KANJI). Niveles 7-60 en kanji-t01…t18.js: cada archivo hace
+  // (window.KANJI_T = window.KANJI_T || []).push({ n: 7, r: [...], k: [...], v: [...] }, …) y pone sus dibujos en window.KANJI_SVG.
+  // Las tandas se cargan al abrir la Escuela (K.kanji.ready()).
+  const TANDAS = Array.from({ length: 18 }, (_, i) => 'kanji-t' + String(i + 1).padStart(2, '0') + '.js').concat(['kanji-dibujos-base.js']);
+  const ITEMS = {}, ORDER = []; let MAXLV = 1;
+  const build = () => {
+    for (const id in ITEMS) delete ITEMS[id]; ORDER.length = 0;
+    const LV = window.KANJI.map((L, i) => Object.assign({ n: i + 1 }, L)).concat((window.KANJI_T || []).filter(L => L && L.n > 0)).sort((a, b) => a.n - b.n);
+    const add = (it) => { if (ITEMS[it.id]) return; ITEMS[it.id] = it; ORDER.push(it); };
+    LV.forEach(L => { const lv = L.n;
+      (L.r || []).forEach(s => { const [c, m, st] = s.split('|'); add({ id: 'r' + c, t: 'r', c, lv, m: [m], st }); });
+      (L.k || []).forEach(s => { const [c, m, rad, r, o, st, rs] = s.split('|'); add({ id: 'k' + c, t: 'k', c, lv, m: m.split(','), rad: [...(rad || '')], r: r ? r.split(',') : [], o: o ? o.split(',') : [], st, rs }); });
+      (L.v || []).forEach(s => { const [c, m, r] = s.split('|'); add({ id: 'v' + c, t: 'v', c, lv, m: m.split(','), r: (r || '').split(',') }); });
+    });
+    // piezas: radical de cualquier tanda, o un kanji de un nivel anterior (estilo RTK)
+    ORDER.forEach(it => { if (it.t === 'v') it.kj = [...it.c].filter(ch => ITEMS['k' + ch]);
+      if (it.t === 'k') it.radIds = [...new Set(it.rad.map(ch => ITEMS['r' + ch] ? 'r' + ch : ITEMS['k' + ch] && ITEMS['k' + ch].lv < it.lv ? 'k' + ch : null).filter(Boolean))]; });
+    // un radical se enseña a más tardar en el nivel del primer kanji que lo usa
+    ORDER.forEach(it => { if (it.t === 'k') it.radIds.forEach(id => { const r = ITEMS[id]; if (r.t === 'r' && r.lv > it.lv) r.lv = it.lv; }); });
+    MAXLV = LV.reduce((m, L) => Math.max(m, L.n), 1);
+  };
+  build();
+  let loading = null;
+  const ready = () => loading || (loading = Promise.all(TANDAS.map(f => new Promise(res => { const s = document.createElement('script'); s.src = f; s.onload = s.onerror = res; document.head.appendChild(s); }))).then(build));
+
+  // ---------- dibujos ----------
+  // window.KANJI_SVG['字'] = contenido de un <svg viewBox="0 0 100 100"> (sin <svg>), con los degradados comunes de abajo.
+  const DEFS = '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>' +
+    [['gold', '#ffe7a3', '#d79a2b'], ['ink', '#4a4458', '#16131c'], ['red', '#ff6b5e', '#b3242e'], ['jade', '#7fe0b0', '#1f8a5e'], ['sky', '#9fdcff', '#2f7fd6'],
+     ['wood', '#d9a46a', '#7a4a22'], ['rose', '#ffc1d6', '#e0557f'], ['violet', '#c9a4ff', '#6a35c9'], ['paper', '#fffaf0', '#efe2c8'], ['stone', '#d7d3cc', '#8d867c']]
+      .map(([n, a, b]) => `<linearGradient id="kjg-${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`).join('') +
+    '<filter id="kjf-sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="2" flood-opacity=".28"/></filter></defs></svg>';
+  const defs = () => { if (!document.getElementById('kj-defs')) { const d = document.createElement('div'); d.id = 'kj-defs'; d.innerHTML = DEFS; document.body.appendChild(d); } };
+  const svg = (c) => { const x = (window.KANJI_SVG || {})[c]; return x ? `<svg viewBox="0 0 100 100" class="kj-svg" aria-hidden="true">${x}</svg>` : ''; };
+  const drawing = (it) => { defs(); const own = svg(it.c); if (own || it.t === 'r') return own ? `<div class="kj-art">${own}</div>` : '';
+    const ps = (it.t === 'k' ? it.radIds : (it.kj || []).map(c => 'k' + c)).map(id => svg(ITEMS[id].c)).filter(Boolean).slice(0, 3);
+    return ps.length ? `<div class="kj-art kj-mix n${ps.length}">${ps.join('')}</div>` : ''; };
 
   // ---------- estado y desbloqueo ----------
   const st = (P) => { const k = P.kj = P.kj || {}; k.lv = k.lv || 1; k.it = k.it || {}; k.w = k.w || {}; return k; };
@@ -36,7 +64,7 @@
         const ok = it.t === 'r' || (it.t === 'k' && it.radIds.every(r => stage(P, r) >= 5)) || (it.t === 'v' && it.kj.every(c => stage(P, 'k' + c) >= 5));
         if (ok) { k.it[it.id] = { s: 0, n: 0 }; changed = true; } }
       const lvK = ORDER.filter(it => it.t === 'k' && it.lv === k.lv);
-      if (k.lv < MAXLV && lvK.length && lvK.filter(it => stage(P, it.id) >= 5).length / lvK.length >= .9) { k.lv++; k.up = k.lv; changed = true; continue; }
+      if (k.lv < MAXLV && (!lvK.length || lvK.filter(it => stage(P, it.id) >= 5).length / lvK.length >= .9)) { k.lv++; k.up = k.lv; changed = true; continue; }
       break;
     }
     return changed;
@@ -113,7 +141,7 @@
   const parts = (it) => it.t === 'k' ? it.radIds.map(id => tile(ITEMS[id], true)).join('<i class="kj-plus">+</i>') : it.t === 'v' ? it.kj.map(c => tile(ITEMS['k' + c], true)).join('<i class="kj-plus">+</i>') : '';
   const sheet = (it) => {
     const T = TY[it.t]; const s = stage(P, it.id);
-    return `<div class="kj-sheet t-${it.t}"><div class="kj-big" style="--tc:${T.c}"><small>${T.n} · nivel ${it.lv}</small><b>${esc(it.c)}</b><em>${esc(it.m[0])}</em></div>
+    return `<div class="kj-sheet t-${it.t}"><div class="kj-big" style="--tc:${T.c}">${drawing(it)}<small>${T.n} · nivel ${it.lv}</small><b>${esc(it.c)}</b><em>${esc(it.m[0])}</em></div>
       ${it.t !== 'r' ? `<div class="kj-sec"><h4>${it.t === 'k' ? 'Radicales' : 'Kanji'}</h4><div class="kj-parts">${parts(it)}</div></div>` : ''}
       <div class="kj-sec"><h4>Significado</h4><p class="kj-mm">${esc(it.m.join(', '))}</p>${it.st ? `<p class="kj-story">${hl(it.st, it)}</p>` : ''}</div>
       ${it.t !== 'r' ? `<div class="kj-sec"><h4>Lectura <button class="gm-spk" data-say="${esc(it.t === 'v' ? it.c : it.r[0])}" aria-label="Escuchar">${IC.spk}</button></h4>${readHtml(it)}${it.rs ? `<p class="kj-story">${esc(it.rs)}</p>` : ''}
@@ -224,5 +252,5 @@
     cv.onpointermove = (e) => { if (!draw) return; const [x, y] = pos(e); c.strokeStyle = '#1a1428'; c.lineWidth = 26; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); c.moveTo(lx, ly); c.lineTo(x, y); c.stroke(); lx = x; ly = y; };
     cv.onpointerup = cv.onpointercancel = () => { draw = false; }; };
 
-  K.kanji = { open(prof) { P = prof || K.cur(); if (!P) return; home(); }, stats, toKana, checkMeaning, checkReading, _R: () => R, ITEMS };
+  K.kanji = { open(prof) { P = prof || K.cur(); if (!P) return; ready().then(home); }, ready, stats, drawing, ITEMS_ALL: () => ORDER, toKana, checkMeaning, checkReading, _R: () => R, ITEMS };
 })();
