@@ -702,6 +702,10 @@ const decor = (st, S, B) => { const TH = T(), s = st.s, X = G.FZ_S2, FX2 = G.FZ_
   if (K.MUS && K.MUS.TR && !K.MUS.TR.shibuya) K.MUS.TR.shibuya = { ls: 0, d: 80.07 };
   const plan = w.foot || buildingPlan(); const { R, Gw } = buildCity(st, S, plan);
   temple(st, S, R); street(st, S, R, Gw); skyline(st, S, R); railway(st, S); traffic(st, S); occlude(st, S.sby.occ);
+  // planta de todo lo sólido [x0, x1, z0, z1, alto]: la plataforma de salida no se pone encima (Mario 2026-12-19: «metidos dentro de un edificio»)
+  // y el dragón Hakuryū los rodea o vuela por encima en vez de atravesarlos
+  S.sby.solid = plan.map(B => { const hw = B.r || B.w / 2, hd = B.r || B.d / 2; return [B.x - hw, B.x + hw, B.z - hd, B.z + hd, B.h || 5]; })
+    .concat([[30.6, 38.2, -19.8, -11.4, 6.2], [29.6, 32, -8.8, -7.6, 4.2], [RX - 2.4, RX + 2.4, -24.5, 60, RY + 1]]);
   facadeMeshes(s); s.add(R.mesh({ noise: .035 })); if (Gw.n) s.add(Gw.mesh({ mat: new TH.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), cast: false })); signMesh(s);
   // pantallas animadas
   const qg = (plan.find(p => p.kind === 'qfront') || {}).grp; const sc = S.sby.screen; if (sc) { sc.parent = qg; if (S.sby.screen2) S.sby.screen2.parent = qg; } if (sc) S.sby.catM = screenMesh(st, sc, (g, W, H, t) => drawCat(g, W, H, t), 512, 360, 15);
