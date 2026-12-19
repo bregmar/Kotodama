@@ -45,3 +45,8 @@
 .gph-on.gph-b.gph-one{width:40px;height:40px}
 .gph-on.gph-b.gph-in.gph-one{width:30px;height:30px}
 @media (max-width:500px){.gph-on.gph-b.gph-one{width:34px;height:34px}}
+
+/* sello del botón «volver» del control (B en Switch, ○ en PS5, B en Xbox) junto a la salida de cada menú (gamepad.js) */
+.gp-bkh{position:fixed;z-index:2147483000;width:30px;height:30px;background:center/contain no-repeat;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45));animation:gpbk .9s ease-in-out infinite alternate}
+.gp-bkh[hidden]{display:none}
+@keyframes gpbk{from{transform:scale(.92)}to{transform:scale(1.06)}}

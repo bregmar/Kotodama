@@ -1524,7 +1524,8 @@ G.fiestaMenu = (P) => {
   $('#fzs2', o).onclick = () => { $('#fzs2', o).classList.add('on'); $('#fzs1', o).classList.remove('on'); $('#fzs2b', o).hidden = false; };
   $('#fzsh', o).onclick = () => { o.remove(); fiestaMain(P, 'host'); };
   $('#fzsj', o).onclick = () => { o.remove(); G.FZ_NET && G.FZ_NET.joinBox(P); };
-  $('#fzsx', o).onclick = () => { o.remove(); G.menu && G.menu(P); };
+  // «Volver» con «Cada quien en su aparato» abierto: primero cierra esas opciones (paso anterior), luego sale
+  $('#fzsx', o).onclick = () => { const sub = $('#fzs2b', o); if (sub && !sub.hidden) { sub.hidden = true; $('#fzs2', o).classList.remove('on'); return; } o.remove(); G.menu && G.menu(P); };
 };
 const fiestaMain = async (P, how, test = null) => {
   const A = AR(), profs = K.order().map(id => K.state.profiles[id]).filter(Q => Q && Q.arena && Object.keys((Q.arena || {}).coll || {}).length);
