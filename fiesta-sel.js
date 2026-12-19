@@ -35,6 +35,9 @@ S.ico = (n, cls = '') => ICO[n] ? `<svg class="fz-sico fz-sico-${n} ${cls}" view
 S.lvl = (n) => `<i class="fz-lvb">${[0, 1, 2].map(k => `<b class="${k <= n ? 'on' : ''}"></b>`).join('')}</i>${['Fácil', 'Normal', 'Difícil'][n] || ''}`;
 // dado 3D en CSS para la tarjeta «Azar»
 const face = (n) => { const P = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] }[n]; return `<i class="f f${n}">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(k => `<b class="${P.includes(k) ? 'p' : ''}${n === 1 ? ' r' : ''}"></b>`).join('')}</i>`; };
+// retrato 3D de cabeza y pecho (renderizado de los mismos modelos del juego, fondo transparente)
+const BUSTO = new Set('buda fenix geisha grulla inoshishi kappa kitsune kodama komaa komaun monje neko raijin ryu samurai tengu zumian'.split(' '));
+S.bust = (k) => BUSTO.has(k) ? 'img/fiesta/pj-busto/' + k + '.webp' : 'img/fiesta/pj/' + k + '.png';
 S.cube = () => `<span class="fz-cube"><span class="fz-cube-in">${[1, 2, 3, 4, 5, 6].map(face).join('')}</span></span>`;
 
 // ---------- texturas ----------
