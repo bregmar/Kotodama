@@ -9,7 +9,7 @@ const G = K.games = K.games || {}; const T = () => window.THREE;
 const rnd = (a, b) => a + Math.random() * (b - a), lerp = (a, b, t) => a + (b - a) * t;
 const OB_STEPS = 4, OB_EAT = 4, LIT_F = 3, BOO_F = 5;
 
-const BOARD = { id: 'kasuga', n: 'Kasuga Taisha de noche', city: 'Nara · las 3000 linternas', kanji: '春日大社', emb: '灯', diff: 3, nophoto: true, night: true,
+const BOARD = { id: 'kasuga', n: 'Kasuga Taisha de noche', city: 'Nara · las 3000 linternas', kanji: '春日大社', emb: '灯', diff: 3, nophoto: true, night: true, map: 'img/fiesta/maps/kasuga.webp',
   sky: ['#070b24', '#17214e', '#2a2c5a'], ground: 0x2f4a3a, accent: 0xff9a3a,
   d: 'La noche del Mantōrō: miles de linternas encendidas entre cedros gigantes. Un chōchin-obake, la linterna fantasma, persigue a quien va ganando y le come fichas.',
   rules: ['Mecánica: la linterna fantasma persigue al que va ganando y le come fichas', 'Las 3 grandes linternas la espantan y no la dejan pasar', 'Si caes donde está el fantasma, le das un susto y te regala fichas'],
@@ -73,6 +73,46 @@ const obakeTex = () => canvasTex(512, 256, (g, w, h) => { const gr = g.createLin
   // papel rasgado y remendado
   g.fillStyle = 'rgba(90,40,10,.35)'; g.beginPath(); g.moveTo(380, 40); g.lineTo(420, 70); g.lineTo(400, 110); g.lineTo(436, 150); g.lineTo(410, 156); g.lineTo(378, 112); g.lineTo(396, 74); g.closePath(); g.fill();
   g.fillStyle = 'rgba(200,30,20,.85)'; g.font = '900 110px "Hiragino Mincho ProN","Yu Mincho",serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('祭', 120, 130); });
+// lengua de una pieza (tubo aplanado sobre una curva que se rehace cada cuadro): raíz oscura, punta rosada, surco central y brillo
+let SHT = null; const shineTex = (TH) => SHT || (SHT = canvasTex(32, 128, (g, w, h) => { const gr = g.createRadialGradient(16, 64, 0, 16, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.45, 'rgba(255,255,255,.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.setTransform(1, 0, 0, 1, 0, 0); g.scale(.25, 1); g.translate(48, 0); g.fillStyle = gr; g.fillRect(-64, 0, 128, 128); }));
+const mkTongue = (TH) => { const NS = 26, NR = 20, L = .6, n = (NS + 1) * NR, idx = [];
+  for (let i = 0; i < NS; i++) for (let j = 0; j < NR; j++) { const a = i * NR + j, b = i * NR + (j + 1) % NR, c = a + NR, d = b + NR; idx.push(a, c, b, b, c, d); }
+  // tapa de la punta (abanico al último anillo)
+  const tip = n; const pos2 = new Float32Array((n + 1) * 3), col2 = new Float32Array((n + 1) * 3);
+  for (let j = 0; j < NR; j++) idx.push(NS * NR + j, NS * NR + (j + 1) % NR, tip);
+  const geo = new TH.BufferGeometry(); geo.setAttribute('position', new TH.Float32BufferAttribute(pos2, 3)); geo.setIndex(idx); const P2 = geo.attributes.position.array;
+  const cR = new TH.Color(0xa8102c), cT = new TH.Color(0xff6a86), cG = new TH.Color(0x9a0a26), cU = new TH.Color(0x8a1024), tmp = new TH.Color();
+  // ancho y grosor a lo largo (s de 0 a 1): sale angosta de la boca, se ensancha y termina en punta redonda
+  const W = (s) => .075 + .06 * Math.sin(Math.min(1, s / .72) * Math.PI * .5), H = (s) => .03 + .006 * s, cap = (s) => s > .78 ? Math.sqrt(Math.max(0, 1 - ((s - .78) / .22) ** 2)) : 1;
+  for (let i = 0; i <= NS; i++) { const s = i / NS; for (let j = 0; j < NR; j++) { const a = j / NR * Math.PI * 2, up = Math.sin(a), k = (i * NR + j) * 3;
+    tmp.copy(cR).lerp(cT, Math.min(1, s * 1.25)); if (up < 0) tmp.lerp(cU, -up * .45); else tmp.lerp(cG, Math.exp(-((Math.cos(a) / .3) ** 2)) * up * .9);
+    col2[k] = tmp.r; col2[k + 1] = tmp.g; col2[k + 2] = tmp.b; } }
+  tmp.copy(cT).offsetHSL(0, 0, .04); col2[tip * 3] = tmp.r; col2[tip * 3 + 1] = tmp.g; col2[tip * 3 + 2] = tmp.b; geo.setAttribute('color', new TH.Float32BufferAttribute(col2, 3));
+  const mat = new TH.MeshStandardMaterial({ vertexColors: true, roughness: .2, metalness: 0, emissive: 0x6a0c1e, emissiveIntensity: 1 });
+  const m = new TH.Mesh(geo, mat); m.castShadow = true; m.frustumCulled = false; const g = new TH.Group(); g.add(m);
+  // brillo húmedo anime: una franja blanca suave sobre el lomo
+  const shine = new TH.Mesh(new TH.PlaneGeometry(1, 1), new TH.MeshBasicMaterial({ map: shineTex(TH), color: 0xffffff, transparent: true, opacity: .8, depthWrite: false })); g.add(shine);
+  const P = [], T3 = [], tv = new TH.Vector3(), side = new TH.Vector3(), nrm = new TH.Vector3(), X = new TH.Vector3(1, 0, 0), e = new TH.Vector3(), sn = new TH.Vector3(), ss = new TH.Vector3(), mx = new TH.Matrix4();
+  for (let i = 0; i <= NS; i++) { P.push(new TH.Vector3()); T3.push(new TH.Vector3()); }
+  g.userData.tick = (t, mood) => { const sc = mood === 'scared' ? .6 : 1, wag = Math.sin(t * 3.1) * .32, lol = Math.sin(t * 5.2);
+    // espina: sale hacia delante, cae colgando y la punta se enrosca hacia fuera; se mece a los lados y ondula
+    let p = P[0].set(0, 0, 0); for (let i = 0; i <= NS; i++) { const s = i / NS;
+      let al = .45 + 1.25 * Math.min(1, s / .55) - (s > .62 ? ((s - .62) / .38) ** 1.5 * 1.6 : 0) + Math.sin(t * 5 - s * 5) * .14 * s; al += lol * .06;
+      const be = wag * s + Math.sin(t * 4.3 - s * 4) * .12 * s;
+      T3[i].set(Math.sin(be), -Math.sin(al) * Math.cos(be), Math.cos(al) * Math.cos(be)).normalize();
+      if (i) P[i].copy(P[i - 1]).addScaledVector(T3[i - 1], L * sc / NS); }
+    for (let i = 0; i <= NS; i++) { const s = i / NS, w = W(s) * cap(s), h = H(s) * Math.max(.25, cap(s)); tv.copy(T3[i]);
+      nrm.crossVectors(tv, X).normalize(); side.crossVectors(nrm, tv).normalize();
+      for (let j = 0; j < NR; j++) { const a = j / NR * Math.PI * 2, cx = Math.cos(a), up = Math.sin(a), k = (i * NR + j) * 3;
+        const hy = up * h * (up > 0 ? 1 - .9 * Math.exp(-((cx / .3) ** 2)) : 1); // surco del centro, arriba
+        P2[k] = P[i].x + side.x * cx * w + nrm.x * hy; P2[k + 1] = P[i].y + side.y * cx * w + nrm.y * hy; P2[k + 2] = P[i].z + side.z * cx * w + nrm.z * hy; } }
+    e.copy(P[NS]).addScaledVector(T3[NS], .012); P2[tip * 3] = e.x; P2[tip * 3 + 1] = e.y; P2[tip * 3 + 2] = e.z;
+    geo.attributes.position.needsUpdate = true; geo.computeVertexNormals();
+    // brillo: sobre el lomo, a media lengua, mirando hacia fuera
+    const si = Math.round(NS * .5); sn.crossVectors(T3[si], X).normalize(); ss.crossVectors(sn, T3[si]).normalize();
+    shine.position.copy(P[si]).addScaledVector(sn, H(.5) * .8 + .004).addScaledVector(ss, W(.5) * .42);
+    tv.copy(T3[si]).negate(); shine.quaternion.setFromRotationMatrix(mx.makeBasis(ss, tv, sn)); shine.scale.set(.05, .2 * sc, 1); };
+  g.userData.tick(0, ''); return g; };
 const obake = () => { const TH = T(), g = new TH.Group(), body = new TH.Group(); g.add(body); const tex = obakeTex();
   // cuerpo: linterna de papel (perfil torneado), con luz que late por dentro
   const prof = []; for (let k = 0; k <= 16; k++) { const t = k / 16, y = -.75 + t * 1.5; prof.push(new TH.Vector2(.25 + Math.sin(t * Math.PI) * .52, y)); }
@@ -85,14 +125,14 @@ const obake = () => { const TH = T(), g = new TH.Group(), body = new TH.Group();
   const hl = new TH.Mesh(new TH.SphereGeometry(.035, 8, 6), new TH.MeshBasicMaterial({ color: 0xffffff })); hl.position.set(.04, .3, .9); body.add(hl);
   const mouth = new TH.Mesh(new TH.SphereGeometry(.34, 20, 12, 0, Math.PI * 2, 0, Math.PI * .5), new TH.MeshStandardMaterial({ color: 0x3a0a08, roughness: .8, side: 2 })); mouth.rotation.x = Math.PI; mouth.scale.set(1, .55, .4); mouth.position.set(0, -.22, .62); body.add(mouth);
   [-1, 1].forEach(x => { const t = new TH.Mesh(new TH.ConeGeometry(.05, .12, 6), new TH.MeshStandardMaterial({ color: 0xffffff })); t.rotation.x = Math.PI; t.position.set(x * .14, -.24, .74); body.add(t); });
-  const tongue = new TH.Group(); tongue.position.set(0, -.35, .72); body.add(tongue); const tm = new TH.MeshStandardMaterial({ color: 0xe0303a, roughness: .45 }); const segs = []; let par = tongue;
-  for (let k = 0; k < 5; k++) { const j = new TH.Group(); j.position.y = k ? -.12 : 0; par.add(j); const s = new TH.Mesh(new TH.SphereGeometry(.09 - k * .006, 12, 8), tm); s.scale.set(1.3, 1, .6); j.add(s); segs.push(j); par = j; }
+  // lengua anime: una sola pieza lisa, ancha y plana, con surco al centro, punta redonda que se enrosca y brillo húmedo
+  const tongue = mkTongue(TH); tongue.position.set(0, -.3, .66); body.add(tongue);
   // brazos de humo y fuego fatuo alrededor
   const fs = []; for (let k = 0; k < 4; k++) { const f = new TH.Sprite(new TH.SpriteMaterial({ map: GL(), color: k % 2 ? 0x7ad8ff : 0x4a8cff, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); f.scale.set(.5, .7, 1); g.add(f); fs.push(f); }
   const glow = new TH.Sprite(new TH.SpriteMaterial({ map: GL(), color: 0xffa040, transparent: true, depthWrite: false, blending: TH.AdditiveBlending, opacity: .55 })); glow.scale.set(4.5, 4.5, 1); g.add(glow); g.userData.glow = glow; g.userData.fs = fs;
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   g.userData.tick = (t, mood) => { body.position.y = 1.6 + Math.sin(t * 2.1) * .18; body.rotation.z = Math.sin(t * 1.3) * .08; body.rotation.y = Math.sin(t * .7) * .25;
-    segs.forEach((j, k) => { j.rotation.x = Math.sin(t * 6 - k * .7) * .35 + .15; j.rotation.z = Math.sin(t * 4 - k) * .2; });
+    tongue.userData.tick(t, mood);
     pup.position.x = Math.sin(t * .9) * .07; lan.material.emissiveIntensity = (mood === 'scared' ? .5 : 1) + Math.sin(t * 9) * .12 + Math.sin(t * 23) * .06;
     fs.forEach((f, k) => { const a = t * 1.7 + k / 4 * 6.28; f.position.set(Math.cos(a) * 1.1, 1.6 + Math.sin(t * 3 + k) * .3, Math.sin(a) * 1.1); f.material.opacity = .5 + Math.sin(t * 6 + k) * .3; }); glow.position.y = 1.6; glow.material.opacity = .45 + Math.sin(t * 9) * .08; };
   return g; };
