@@ -96,7 +96,7 @@ L.attach = (st) => { if (st.lk) return st.lk; const TH = T(); let P = null, bad 
     active: () => L.on && st.s && !st.render2, // tablero y minijuegos (pedido de Mario); la pantalla dividida queda sin posproceso
     frame: (dt, t) => { const on = A.active(); L.rim.value += ((L.on ? 1 : 0) - L.rim.value) * Math.min(1, dt * 6);
       (A.objs || []).forEach(o => { if (o.userData.blob) o.userData.blob.visible = on && st.s === o.parent; if (o.parent) juice(o, dt, t, on && st.s === o.parent); });
-      const sun = st.s.userData.sun; if (sun && sun.shadow) { const sc = sun.shadow.camera, d = st.cam.position.distanceTo(st.camAt), hw = on ? Math.max(9, Math.min(26, d * .85)) : 26;
+      const sun = st.s.userData.sun; if (sun && sun.shadow) { const sc = sun.shadow.camera, d = st.cam.position.distanceTo(st.camAt), hw = on ? Math.ceil(Math.max(9, Math.min(26, d * .85)) / 2.5) * 2.5 : 26; /* en pasos: si cambia cada cuadro, la sombra «tiembla» */
         if (Math.abs(sc.right - hw) > .5) { sc.left = sc.bottom = -hw; sc.right = sc.top = hw; sc.updateProjectionMatrix(); } sun.shadow.normalBias = on ? .02 : 0; sun.shadow.radius = on ? 3 : 1; }
       // si el aparato va lento con el posproceso, se apaga solo (lo demás sigue)
       if (on && !A.failed && P && !L.keep) { if (performance.now() - t0 > 4000) { fps.push(dt); if (fps.length > 90) { const avg = fps.reduce((a, b) => a + b, 0) / fps.length; fps = []; if (avg > 1 / 33) { if (++bad >= 2) { A.failed = true; console.warn('FZ_LOOK: posproceso apagado por rendimiento'); } } else bad = 0; } } } },

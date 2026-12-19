@@ -70,7 +70,7 @@ const loadTex = (src) => { if (texCache.has(src)) return texCache.get(src); cons
 // Personajes de la fiesta (mitología japonesa) con esqueleto real y animaciones
 const PJ = { kitsune: 'Kitsune', komaa: 'Komainu A', komaun: 'Komainu Un', kappa: 'Kappa', tengu: 'Karasu-tengu', raijin: 'Raijin', neko: 'Nekomata', ryu: 'Ryūjin', inoshishi: 'Inoshishi', zumian: 'Zumian', geisha: 'Geisha' };
 const PJ_SECRET = [['grulla', 'Grulla de origami', 'Termina una fiesta de 15 rondas'], ['fenix', 'Fénix niño', 'Termina una fiesta de 30 rondas'], ['kodama', 'Kodama', 'Compra un portal en la tienda en los 6 tableros'], ['buda', 'Buda niño de oro', 'Queda 1.º o 2.º en los 6 tableros'], ['monje', 'Monje del templo', 'Practica 7 días seguidos']]; // el monje se gana practicando (vitrina.js: G.FZ_PJ_HAS)
-const pjHas = (Q, k) => { const F = (Q && Q.fiesta) || {}, nb = (G.FZ_BOARDS || []).length || 6; return k === 'grulla' ? (F.r15 || 0) > 0 : k === 'fenix' ? (F.r30 || 0) > 0 : k === 'kodama' ? (F.portal || []).length >= nb : k === 'buda' ? (F.top2 || []).length >= nb : G.FZ_PJ_HAS ? !!G.FZ_PJ_HAS(Q, k) : false; };
+const pjHas = (Q, k) => { if (K.tester && K.tester(Q)) return true; const F = (Q && Q.fiesta) || {}, nb = (G.FZ_BOARDS || []).length || 6; return k === 'grulla' ? (F.r15 || 0) > 0 : k === 'fenix' ? (F.r30 || 0) > 0 : k === 'kodama' ? (F.portal || []).length >= nb : k === 'buda' ? (F.top2 || []).length >= nb : G.FZ_PJ_HAS ? !!G.FZ_PJ_HAS(Q, k) : false; };
 PJ_SECRET.forEach(([k, n]) => PJ[k] = n);
 // personajes propios (pedido de Mario): G.PJ_OWNER[clave] = id de perfil. Solo su dueño lo elige si está jugando, salvo que confirme otro personaje.
 const PJ_OWNER = G.PJ_OWNER = G.PJ_OWNER || {};
@@ -112,6 +112,15 @@ const img = (c) => c && c.pj ? pjImg(c.pj) : AR().img(c);
 const cutImg = (c) => c && c.pj ? 'img/fiesta/pj-cut/' + c.pj + '.webp' : img(c); // retrato sin fondo para las cinemáticas
 const pjBuf = {}; const pjLoad = (k) => pjBuf[k] || (pjBuf[k] = fetch('img/fiesta/pj3d/' + k + '.glb').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null));
 const pjParse = async (k) => { const b = await pjLoad(k); const TH = T(); if (!b || !TH.GLTFLoader) return null; const L = new TH.GLTFLoader(); if (TH.MeshoptDecoder) L.setMeshoptDecoder(TH.MeshoptDecoder); return new Promise(res => { try { L.parse(b.slice(0), '', res, () => res(null)); } catch (e) { res(null); } }); };
+// el sol (y su sombra) sigue a la cámara. Mario 2026-12-19: «los personajes salen temblando». Antes el sol se movía con la cámara
+// en pasos de cualquier tamaño (y su ángulo cambiaba con la altura de la cámara): los bordes de las sombras sobre los personajes
+// «caminaban» cuadro a cuadro mientras la cámara se movía. Ahora la dirección es fija y el centro se ajusta a la cuadrícula de
+// píxeles del mapa de sombras: la sombra queda quieta sobre el personaje aunque la cámara se mueva.
+const SUN_O = [12, 24, 10]; let SUN_B = null;
+const sunFollow = (sun, at) => { const TH = T(); if (!SUN_B) { const z = new TH.Vector3(...SUN_O).normalize(), x = new TH.Vector3(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x); SUN_B = { x, y, v: new TH.Vector3() }; }
+  const sc = sun.shadow && sun.shadow.camera, ms = sun.shadow && sun.shadow.mapSize ? sun.shadow.mapSize.x : 2048, tx = sc ? (sc.right - sc.left) / ms : 0, B = SUN_B, v = B.v.copy(at);
+  if (tx > 0) { const a = v.dot(B.x), b = v.dot(B.y); v.addScaledVector(B.x, Math.round(a / tx) * tx - a).addScaledVector(B.y, Math.round(b / tx) * tx - b); }
+  sun.target.position.copy(v); sun.position.set(v.x + SUN_O[0], v.y + SUN_O[1], v.z + SUN_O[2]); };
 const MIX = new Set(); let mixT = 0;
 const mixLoop = (t) => { const dt = Math.min(.05, mixT ? (t - mixT) / 1000 : 0); mixT = t; const now = performance.now(); MIX.forEach(a => { if (now - a.seen < 300) a.tick(dt); else if (a.seen && now - a.seen > 60000) MIX.delete(a); }); if (MIX.size) requestAnimationFrame(mixLoop); else mixT = 0; };
 // Costuras: los vértices repetidos en la misma posición (bordes de la textura) reciben el mismo peso, y en la frontera entre
@@ -205,12 +214,13 @@ const pjFan = (m, h) => { const TH = T(); let hb = null; m.traverse(o => { if (!
   const rib = new TH.Mesh(new TH.CylinderGeometry(.035, .035, .3, 8), new TH.MeshStandardMaterial({ color: 0x6b3a1a, roughness: .5 })); rib.position.y = .05; fan.add(rib);
   const F = new TH.Group(); F.add(fan); fan.position.y = -.12; hb.add(F); m.updateMatrixWorld(true); const ws = hb.getWorldScale(new TH.Vector3()).x || 1;
   F.scale.setScalar(FAN.s * h / ws); F.position.set(...FAN.p.map(v => v * h / ws)); F.rotation.set(...FAN.r); F.userData.fan = 1; m.userData.fan = F; };
+const NPC3D = ['mono', 'shafu', 'yukata', 'abuelo']; // gente y animales de los mapas (fiesta-gente.js), Meshy v6 ya de frente
 const pjMon = async (k, h) => {
   const TH = T(), gl = await pjParse(k); if (!gl) return null; if (G.FZ_RIG) try { G.FZ_RIG(gl, k); } catch (e) { console.warn('FZ_RIG', e); } /* esqueleto girado de Meshy: se re-arma (fiesta-rig.js) */ const CA = K.CARA ? await K.CARA.fiesta(k, gl.scene).catch(() => null) : null; /* caras: parpadeo y gestos (caras.js), se pegan antes de mover huesos */ const cc0 = G.FZ_ANIM ? await G.FZ_ANIM.apply(gl, k) : false; const g = new TH.Group(), m = gl.scene;
   if (k === 'monje' && G.FZ_ANIM && G.FZ_ANIM.clearHead) try { G.FZ_ANIM.clearHead(m, gl.animations); } catch (e) { console.warn('clearHead', e); } // brazos que no atraviesan su cabezota al festejar
   m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; if (k === 'buda' && o.material) { o.material = o.material.clone(); o.material.metalness = .85; o.material.roughness = .28; o.material.color && o.material.color.multiply(new TH.Color(1, .82, .45)); o.material.emissive && o.material.emissive.setHex(0x3a2600); } } });
   const bx = new TH.Box3().setFromObject(m), sz = new TH.Vector3(), ct = new TH.Vector3(); bx.getSize(sz); bx.getCenter(ct); const s0 = h / (sz.y || 1);
-  m.scale.setScalar(s0); m.position.set(-ct.x * s0, -bx.min.y * s0, -ct.z * s0); const pv = new TH.Group(); pv.rotation.y = k === 'zumian' || k === 'monje' || k === 'geisha' ? 0 : -Math.PI / 2; pv.add(m); g.add(pv); if (k === 'geisha') try { pjFan(m, h); } catch (e) { }
+  m.scale.setScalar(s0); m.position.set(-ct.x * s0, -bx.min.y * s0, -ct.z * s0); const pv = new TH.Group(); pv.rotation.y = k === 'zumian' || k === 'monje' || k === 'geisha' || NPC3D.includes(k) ? 0 : -Math.PI / 2; pv.add(m); g.add(pv); if (k === 'geisha') try { pjFan(m, h); } catch (e) { }
   g.userData.h = h; g.userData.w = h * .8; g.userData.pj = k;
   // esqueleto re-armado (fiesta-rig.js) y geisha (kimono de una pieza): la costura ya no quita triángulos entre piernas (dejaba huecos),
   // y la malla se pinta por los dos lados: si un pliegue de dentro asoma al moverse, se ve tela y no un hueco
@@ -338,7 +348,7 @@ class Stage {
     this.s.traverse(o => { const U = o.userData && o.userData.soft; if (U) { const wp = o.getWorldPosition(this._v || (this._v = new (T().Vector3)())); U.uT.value = t; U.uBase.value = wp.y; U.uH.value = o.userData.h || 1; U.uC.value.copy(wp); o.userData.hitK = (o.userData.hitK || 0) * .92; U.uHit.value = o.userData.hitK; U.uAmp.value = o.userData.amp || 1;
       const L = o.userData.lean || 0, a = o.rotation.y; U.uFwd.value.set(Math.sin(a), 0, Math.cos(a)); U.uSide.value.set(Math.cos(a), 0, -Math.sin(a)); U.uBend.value.set(-Math.sin(a) * L, 0, -Math.cos(a) * L); } });
     if (this.free) this.free(); else this.camP.lerp(this.camT, .06); /* this.free: mapa libre con el control (fiesta-mando.js) */ this.cam.position.copy(this.camP); this.cam.lookAt(this.camAt); if (this.post && !this.render2 && !this.free) this.post(dt); // p. ej. que quepan todos los jugadores (fiesta-vista.js)
-    if (this.s.userData.sun) { this.s.userData.sun.position.set(this.camAt.x + 12, 24, this.camAt.z + 10); this.s.userData.sun.target.position.copy(this.camAt); }
+    if (this.s.userData.sun) sunFollow(this.s.userData.sun, this.camAt);
     if (this.lk) this.lk.frame(dt, t);
     try { if (this.render2) this.render2(this.r); else if (!(this.lk && !this.noLk && this.lk.render(this.r, this.s, this.cam))) this.r.render(this.s, this.cam); }
     catch (e) { loopErr(e); if (this.lk && !this.noLk) this.noLk = true; else if (this.render2) this.render2 = null; } }
@@ -1278,7 +1288,7 @@ const miniRound = async () => {
   if (!S.bag || !S.bag.length) { S.bag = Object.keys(MINI).filter(k => k !== S.lastMini).sort(() => Math.random() - .5); } const k = S.forceMini || S.bag.pop(), M = MINI[k]; S.lastMini = k;
   if (!S.test) await miniTime(k, M); const skip = await miniIntro(M, S.pl, S.test ? '🧪 PRUEBA · GRUPO' : 'MINIJUEGO') === 'skip';
   let order; const pts = [10, 6, 3, 1]; let rk = []; if (skip) { order = simOrder(S.pl); rk = order.map((i, k) => k); S.miInfo = null; } else { S.st.orbOn = false; $('#fzrc').hidden = true; minOn(1, M); try { order = (await wipe(() => M.run(S), '🎮')) || S.pl.map((p, i) => i); const sc = Array.isArray(order.sc) && order.sc.length === order.length ? order.sc : null; rk = order.map((i, k) => k); if (sc) for (let k = 1; k < order.length; k++) if (sc[k] === sc[k - 1]) rk[k] = rk[k - 1]; try { await endCine(S.pl, order.filter((i, k) => rk[k] === 0), pts[0] * (S.fin5 && S.fin5.dbl ? 2 : 1)); } catch (e) { console.error(e); } } finally { minOn(0); } S.st.orbOn = true; S.miInfo = null; }
-  const res = ovl(`<div class="modal center fz-mi"><h2>🏁 Resultados${skip ? ' <small>⏭ saltado</small>' : ''}</h2>${order.map((i, k) => `<div class="fz-rk" style="--c:${COLS[i]}"><em>${(rk[k] ?? k) + 1}°</em><img src="${img(S.pl[i].c)}" alt=""><b>${esc(S.pl[i].name)}</b><span>+${(pts[rk[k] ?? k] || 0) * (S.fin5 && S.fin5.dbl ? 2 : 1)} 🎉</span></div>`).join('')}<button class="btn wide" id="ok">Seguir</button></div>`);
+  const mulR = S.fin5 && S.fin5.dbl ? 2 : 1; const res = G.FZ_RES && !G.FZ_RES.off() ? G.FZ_RES.show({ skip, dbl: mulR > 1, rows: order.map((i, k) => ({ name: S.pl[i].name, c: S.pl[i].c, color: COLS[i], rank: rk[k] ?? k, pts: (pts[rk[k] ?? k] || 0) * mulR })) }) : ovl(`<div class="modal center fz-mi"><h2>🏁 Resultados${skip ? ' <small>⏭ saltado</small>' : ''}</h2>${order.map((i, k) => `<div class="fz-rk" style="--c:${COLS[i]}"><em>${(rk[k] ?? k) + 1}°</em><img src="${img(S.pl[i].c)}" alt=""><b>${esc(S.pl[i].name)}</b><span>+${(pts[rk[k] ?? k] || 0) * (S.fin5 && S.fin5.dbl ? 2 : 1)} 🎉</span></div>`).join('')}<button class="btn wide" id="ok">Seguir</button></div>`);
   sfx.fan(); const mul = S.fin5 && S.fin5.dbl ? 2 : 1; order.forEach((i, k0) => { const k = rk[k0] ?? k0, g = (pts[k] || 0) * mul; S.pl[i].f += g; S.pl[i].sx.miniF += g; if (k === 0) { S.pl[i].sx.mini1++; act(S.pl[i].obj, 'jump', 2.4); } if (k0 === order.length - 1 && k !== 0) S.pl[i].sx.miniL++; }); hud();
   await new Promise(r => $('#ok', res).onclick = r); res.remove();
   if (!skip) await wipe(() => { S.st.render2 = null; S.st.setScene(S.board); }, '🎲'); await boardBack(order[0]);
@@ -1558,7 +1568,7 @@ const fiestaMain = async (P, how, test = null) => {
   const myC = (Q) => { const u = chosen[Q.id] || (chosen[Q.id] = defPj(Q)); if (String(u).startsWith('pj:')) { const k = u.slice(3); return { pj: k, nick: PJ[k] }; } return ((Q.arena || {}).coll || {})[u] || { pj: 'kitsune', nick: PJ.kitsune }; };
   const cName = (c) => c.pj ? PJ[c.pj] : (c.nick || A.sp(c.sp).forms[c.f]);
   // personaje secreto nuevo: revelación sorpresa
-  const seen = (P.fiesta = P.fiesta || {}).pjSeen = P.fiesta.pjSeen || []; const nw = pjOpen(P).filter(k => PJ_SECRET.some(x => x[0] === k) && !seen.includes(k));
+  const seen = (P.fiesta = P.fiesta || {}).pjSeen = P.fiesta.pjSeen || []; const nw = K.tester(P) ? [] : pjOpen(P).filter(k => PJ_SECRET.some(x => x[0] === k) && !seen.includes(k));
   const rz = {}, isR = (Q) => !!Q && rz[Q.id] !== false; // 🎲 Azar: al abrir nadie tiene personaje (sin voz); se sortea al confirmar
   if (nw.length) { const k = nw[0]; seen.push(k); K.save && K.save(P.id); sfx.fan(); const o = ovl(`<div class="modal center fz-reveal"><small>¡PERSONAJE SECRETO!</small><div class="fz-rv"><img src="${pjImg(k)}" alt=""></div><h2>${esc(PJ[k])}</h2><p>${esc(P.name)} lo logró: «${esc((PJ_SECRET.find(x => x[0] === k) || [])[2] || '')}». ¡Ya puedes jugar con este personaje!</p><button class="btn wide" id="ok">¡Genial!</button></div>`); await new Promise(r => $('#ok', o).onclick = r); o.remove(); chosen[P.id] = 'pj:' + k; }
   let act0 = 0, tab = 'pj', st3 = null; if (nw.length) rz[P.id] = false;
@@ -1624,7 +1634,7 @@ const fiestaMain = async (P, how, test = null) => {
   const mapImg = (k) => (G.FZ_BOARDS[k] && G.FZ_BOARDS[k].map) || `img/fiesta/maps/${k}.webp`; // un tablero puede traer su propia foto (B.map)
   const elBg = (k) => `<div class="fz-el-bg"><div style="background-image:url(${mapImg(k)})"></div></div><div class="fz-el-vig"></div><div class="fz-el-dust">${Array.from({ length: 16 }, () => `<i style="--x:${ri(100)}%;--d:${(Math.random() * 8).toFixed(1)}s;--s:${(6 + Math.random() * 7).toFixed(1)}s"></i>`).join('')}</div>`;
   const noEm = (t) => String(t).replace(/\p{Extended_Pictographic}\uFE0F?\s?/gu, '').replace(/\s{2,}/g, ' ').replace(/\s+([:,.])/g, '$1').trim();
-  const RK = (k) => (G.FZ_RANK ? G.FZ_RANK(k) : k), boardLock = (k) => RK(k) > (F0.cleared || 0), isSec = (Bk) => !!(Bk.secret || Bk.diff === 6);
+  const RK = (k) => (G.FZ_RANK ? G.FZ_RANK(k) : k), boardLock = (k) => RK(k) > (F0.cleared || 0) && !K.tester(P), isSec = (Bk) => !!(Bk.secret || Bk.diff === 6);
   const lockMsg = (Bk, sec) => Bk.lockTxt ? Bk.lockTxt + (sec ? ' para descubrirlo' : ' para abrirlo') : sec ? 'Gana el templo 5 para descubrirlo' : 'Gana el tablero anterior para abrirlo';
   const mapScreen = () => {
     if (test) return startGame(); // en pruebas no se elige tablero

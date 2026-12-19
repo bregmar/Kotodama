@@ -6,7 +6,7 @@
   const prog = (P, id) => { P.acad = P.acad || {}; return P.acad[id] = P.acad[id] || {}; };
   const key = (u, l) => u + '-' + l;
   const unitDone = (P, c, u) => [0, 1, 2].every(l => (prog(P, c.id)[key(u, l)] || 0) >= 3);
-  const opened = (P, c, u, l) => { if (u === 0 && l === 0) return true; const p = prog(P, c.id); return l > 0 ? (p[key(u, l - 1)] || 0) > 0 : (p[key(u - 1, 2)] || 0) > 0; };
+  const opened = (P, c, u, l) => { if ((u === 0 && l === 0) || (K.tester && K.tester(P))) return true; const p = prog(P, c.id); return l > 0 ? (p[key(u, l - 1)] || 0) > 0 : (p[key(u - 1, 2)] || 0) > 0; };
   const masc = (c, mood = 'idle', sz = 86) => window.mascot ? window.mascot(c.masc || 'tanu', mood, sz) : '';
   const ic = (n) => window.KICO ? KICO.svg(n) : '', cIcon = (c) => window.KICO ? KICO.emo(c.icon) : esc(c.icon);
   const ovl = (html, cls = '') => { const o = document.createElement('div'); o.className = 'ar-ov kp ' + cls; o.innerHTML = html; document.body.appendChild(o); return o; };

@@ -272,4 +272,5 @@ MINI.yukidaruma = { noDress: true, n: 'Muñeco Gigante', e: '⛄', d: 'Jardín n
       const hat = mesh(new TH.CylinderGeometry(p.r * .35, p.r * .4, p.r * .4, 14), Mt(0xc8202a), 0, p.r * .62, 0); head.add(hat); const nose = mesh(new TH.ConeGeometry(.08, p.r * .35, 8), Mt(0xff8a1a), 0, 0, p.r * .65); nose.rotation.x = Math.PI / 2; head.add(nose);
       await st.tween(350, k => head.scale.setScalar(Math.max(.01, k))); C.sfx.hop(); }
     const order = F.rankBy(n, i => P[i].r); await sleep(600); await win(st, P, order, p => p.g); tg.rm(); return order; } };
+G.FZM6 = Object.assign(G.FZM6 || {}, { paisHanabi }); // fiesta-minis-hanabi.js usa el paisaje
 })();
