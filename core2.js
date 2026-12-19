@@ -270,6 +270,7 @@ const mergeP0 = (x, y) => {
   m.stories = Object.assign({}, b.stories || {}, m.stories || {});
   // Dojo de Gramática y Frases Omamori (gramatica.js): estrellas e hilos por idioma, gana el mayor
   // Kanji (kanji.js): nivel mayor y, por elemento, la etapa más alta
+  if (b.kana) { const x = m.kana = m.kana || { it: {} }; x.it = x.it || {}; for (const [id, v] of Object.entries(b.kana.it || {})) { const o = x.it[id]; if (!o || v.s > o.s) x.it[id] = v; } }
   if (b.kj) { const x = m.kj = m.kj || { lv: 1, it: {}, w: {} }; x.lv = Math.max(x.lv || 1, b.kj.lv || 1); ['it', 'w'].forEach(f => { x[f] = x[f] || {}; for (const [id, v] of Object.entries(b.kj[f] || {})) { const o = x[f][id]; if (!o || v.s > o.s) x[f][id] = v; } }); }
   ['gram', 'frs'].forEach(k => { if (!b[k]) return; m[k] = m[k] || {}; for (const [l, o] of Object.entries(b[k])) { const x = m[k][l] = m[k][l] || {}; for (const [id, v] of Object.entries(o || {})) x[id] = Math.max(x[id] || 0, v); } });
   if ((a.crs || 0) !== (b.crs || 0)) { const w = (a.crs || 0) > (b.crs || 0) ? a : b; ['node', 'stars', 'level', 'aiUnits', 'placed', 'crs'].forEach(k => { m[k] = JSON.parse(JSON.stringify(w[k] === undefined ? null : w[k])); }); if (m.aiUnits == null) m.aiUnits = []; if (m.stars == null) m.stars = {}; }
