@@ -70,7 +70,7 @@
     const cart = (k, n, c, ico, sub, extra = '') => `<button class="kx-cart" data-kx="${k}" style="--c0:${c[0]};--c1:${c[1]}" aria-label="${esc(n)}"><span class="kx-shine"></span><span class="kx-ic">${ico}</span>${extra}<span class="kx-nm"><b>${esc(n)}</b><small>${esc(sub)}</small></span></button>`;
     const carts = [
       cart('path', 'Mi aventura', ['#3fd27e', '#13814a'], I.path(), `${Math.round(pct * 100)}% del plan de hoy`, `<span class="kx-pct">${ring}<b>${Math.round(pct * 100)}%</b></span>`),
-      ...(K.rpg ? [cart('rpg', 'El Nombre del Silencio', ['#d8324a', '#3a0a2a'], GI.rpg, (() => { const r = P.rpg; return r && (r.ch || r.st) ? `RPG · Capítulo ${Math.min(12, (r.ch || 0) + 1)}` : 'RPG · Historia épica'; })())] : []),
+      ...(K.rpg ? [cart('rpg', 'El Nombre del Silencio', ['#d8324a', '#3a0a2a'], '', (() => { const r = P.rpg; return r && (r.ch || r.st) ? `RPG · Capítulo ${Math.min(12, (r.ch || 0) + 1)}` : 'RPG · Historia épica'; })(), '<span class="kx-key" style="background-image:url(img/rpg/cart.webp)"></span><span class="kx-keyrpg">RPG</span>')] : []),
       cart('arena', 'Arena', ['#7a6bff', '#3523a8'], crit, Object.keys(a.coll || {}).length ? 'Batallas de criaturas' : 'Elige tu criatura'),
       ...GAMES.map(g => cart(g.k, g.n, g.c, g.ico(), g.sub))
     ].join('');
