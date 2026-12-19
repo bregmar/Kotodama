@@ -88,12 +88,12 @@ body.kx-game{overflow:hidden}
 .kx-rays{position:absolute;left:50%;top:38%;width:220vmax;height:220vmax;margin:-110vmax 0 0 -110vmax;background:repeating-conic-gradient(rgba(255,255,255,.1) 0 9deg,transparent 9deg 22.5deg);animation:kxSpin 60s linear infinite;pointer-events:none}
 .kx-pat{position:absolute;width:64px;height:64px;opacity:.12;transform:rotate(calc(var(--i) * 27deg));animation:kxFloat 7s calc(var(--i) * -.6s) ease-in-out infinite;pointer-events:none;filter:grayscale(1) brightness(3)}
 .kx-pat svg{width:100%;height:100%}
-.kx-tmain{position:relative;display:flex;flex-direction:column;align-items:center;width:min(560px,92vw);padding:calc(env(safe-area-inset-top) + 20px) 0 calc(env(safe-area-inset-bottom) + 20px);max-height:100%;overflow-y:auto;box-sizing:border-box}
+.kx-tmain{position:relative;display:flex;flex-direction:column;align-items:center;width:min(592px,96vw);padding:calc(env(safe-area-inset-top) + 20px) 16px calc(env(safe-area-inset-bottom) + 24px);max-height:100%;overflow-y:auto;box-sizing:border-box}
 .kx-tico{width:clamp(120px,22vmin,190px);aspect-ratio:1;filter:drop-shadow(0 10px 0 rgba(0,0,0,.2)) drop-shadow(0 0 30px rgba(255,255,255,.45));animation:kxDrop .7s cubic-bezier(.3,1.5,.5,1) both,kxHop 2.4s ease-in-out .8s infinite}
 .kx-tico svg{width:100%;height:100%}
 .kx-tname{margin:8px 0 22px;font-size:clamp(38px,8vw,66px);font-weight:800;line-height:1;text-align:center;letter-spacing:.5px;
   color:#fff;-webkit-text-stroke:2px rgba(43,35,64,.85);paint-order:stroke fill;text-shadow:0 5px 0 rgba(43,35,64,.85),0 10px 24px rgba(0,0,0,.35);animation:kxPop .6s .15s cubic-bezier(.3,1.6,.5,1) both}
-.kx-tbtns{display:flex;flex-direction:column;gap:16px;width:100%}
+.kx-tbtns{display:flex;flex-direction:column;gap:22px;width:100%;padding:10px 0 12px;box-sizing:border-box}
 .kx-big{display:flex;align-items:center;gap:16px;width:100%;min-height:86px;border:0;border-radius:26px;padding:10px 24px 10px 12px;font:inherit;color:#fff;text-align:left;cursor:pointer;position:relative;
   background:linear-gradient(#ff8a5c,#e8453c);box-shadow:inset 0 3px 0 rgba(255,255,255,.4),inset 0 -6px 0 rgba(0,0,0,.15),0 0 0 4px #fff,0 8px 0 4px rgba(43,35,64,.45),0 16px 30px rgba(0,0,0,.3);
   animation:kxUp .5s calc(.3s + var(--k) * .08s) cubic-bezier(.3,1.5,.5,1) both;transition:transform .15s}
@@ -116,7 +116,7 @@ body.kx-game{overflow:hidden}
 body.kx-game .ar-ov:not(.dark):not(.bt){background:rgba(20,12,40,.45);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 body.kx-game .ar-ov.dark{background:radial-gradient(circle at 50% 40%,rgba(59,42,107,.7),rgba(18,11,37,.85) 70%);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 @media (max-height:620px){.kx-tico{width:96px}.kx-tname{margin:4px 0 12px;font-size:36px}.kx-big{min-height:66px}.kx-tbtns{gap:12px}.kx-home{width:56px;height:56px}}
-@media (max-height:520px) and (orientation:landscape){.kx-tmain{width:min(760px,92vw)}.kx-tbtns{flex-direction:row;flex-wrap:wrap}.kx-big{flex:1 1 200px}}
+@media (max-height:520px) and (orientation:landscape){.kx-tmain{width:min(792px,96vw)}.kx-tbtns{flex-direction:row;flex-wrap:wrap}.kx-big{flex:1 1 200px}}
 
 @keyframes kxIn{from{transform:translateY(40px) scale(.7);opacity:0}}
 @keyframes kxGlow{50%{box-shadow:inset 0 -8px 0 rgba(0,0,0,.18),inset 0 3px 0 rgba(255,255,255,.35),0 0 0 6px #fff,0 0 0 13px #ffe07a,0 14px 0 rgba(43,35,64,.2),0 26px 50px rgba(255,207,58,.45)}}
