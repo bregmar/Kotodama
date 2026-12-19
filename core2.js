@@ -268,6 +268,8 @@ const mergeP0 = (x, y) => {
   m.days = m.days || {}; for (const [d, v] of Object.entries(b.days || {})) if (!m.days[d] || ((v && v.secs) || 0) > ((m.days[d] && m.days[d].secs) || 0)) m.days[d] = v;
   m.earned = m.earned || {}; for (const [k, v] of Object.entries(b.earned || {})) if (m.earned[k] === undefined || (typeof v === 'number' && v > m.earned[k])) m.earned[k] = v;
   m.stories = Object.assign({}, b.stories || {}, m.stories || {});
+  // Dojo de Gramática y Frases Omamori (gramatica.js): estrellas e hilos por idioma, gana el mayor
+  ['gram', 'frs'].forEach(k => { if (!b[k]) return; m[k] = m[k] || {}; for (const [l, o] of Object.entries(b[k])) { const x = m[k][l] = m[k][l] || {}; for (const [id, v] of Object.entries(o || {})) x[id] = Math.max(x[id] || 0, v); } });
   if ((a.crs || 0) !== (b.crs || 0)) { const w = (a.crs || 0) > (b.crs || 0) ? a : b; ['node', 'stars', 'level', 'aiUnits', 'placed', 'crs'].forEach(k => { m[k] = JSON.parse(JSON.stringify(w[k] === undefined ? null : w[k])); }); if (m.aiUnits == null) m.aiUnits = []; if (m.stars == null) m.stars = {}; }
   const sk = (s) => [s.k, s.t, s.date, s.kind].join('|'); const have = new Set((m.stamps || []).map(sk)); m.stamps = m.stamps || [];
   (b.stamps || []).forEach(s => { if (!have.has(sk(s))) { m.stamps.push(s); have.add(sk(s)); } });
