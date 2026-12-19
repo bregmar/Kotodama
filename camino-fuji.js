@@ -291,7 +291,7 @@
     const frameAt = (tt) => { const i0 = Math.max(0, Math.min(N - 1, Math.floor(tt))), i1 = Math.min(N - 1, i0 + 1), f = Math.max(0, Math.min(1, tt - i0)); const A = frames[i0], Bf = frames[i1];
       return { a: lerp(A.a, Bf.a, f), h: lerp(A.h, Bf.h, f), s: lerp(A.s, Bf.s, f), p: A.p.clone().lerp(Bf.p, f), rim: i0 >= MAIN - 1 && i1 >= MAIN }; };
     const camPos = new TH.Vector3(), camLook = new TH.Vector3(), wantPos = new TH.Vector3(), wantLook = new TH.Vector3();
-    const want = (tt) => { const F = frameAt(tt); const D2 = F.s * 19 + 2.5; const ca = F.a + .2; const rad = new TH.Vector3(Math.cos(ca), 0, Math.sin(ca));
+    const want = (tt) => { const F = frameAt(tt); const D2 = F.s * 19 + 2.5; const ca = F.a + (cam.aspect < .8 ? .08 : .2); const rad = new TH.Vector3(Math.cos(ca), 0, Math.sin(ca));
       wantPos.copy(F.p).addScaledVector(rad, D2 * .86).add(new TH.Vector3(0, D2 * .5 + F.s, 0));
       const rr = Math.hypot(wantPos.x, wantPos.z), need = surfR(Math.max(0, Math.min(H, wantPos.y)), Math.atan2(wantPos.z, wantPos.x)) + F.s * 3; if (rr < need) { wantPos.x *= need / rr; wantPos.z *= need / rr; }
       wantLook.copy(F.p).add(new TH.Vector3(0, F.s * 1.3, 0)); return F; };
