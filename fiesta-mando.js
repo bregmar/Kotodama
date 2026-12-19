@@ -47,7 +47,7 @@
   const oneG = (j) => { const f = fam(); return SVf() && f ? svgI(() => SVf().one(j, f), 'o' + f + j) : ''; };
   // aceptar / volver como en cada consola (igual que gamepad.js): Switch A = derecha (1), B = abajo (0); PS5 ✕ / ○ y Xbox A / B = abajo (0) / derecha (1)
   const famP = (gp) => (G.FZ_GPSVG && G.FZ_GPSVG.famOf ? G.FZ_GPSVG.famOf(gp) : '');
-  const OK = (gp) => famP(gp) === 'ns' ? 1 : 0, BK = (gp) => famP(gp) === 'ns' ? 0 : 1, okG = () => oneG(fam() === 'ns' ? 1 : 0), bkG = () => oneG(fam() === 'ns' ? 0 : 1);
+  const OK = () => 0, BK = () => 1, okG = () => oneG(0), bkG = () => oneG(1); /* el iPad entrega el Switch por letra (Mario, v327): 0 = A/✕ aceptar, 1 = B/○ volver en todos */
   const NAME = { ns: ['−', '+'], ps: ['Create o el panel táctil', 'Options'], xb: ['Vista', 'Menú'] };
 
   // ---------- estilos ----------
