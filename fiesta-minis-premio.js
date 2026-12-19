@@ -101,13 +101,7 @@ const finish = async (C, mon, score, msg) => { const s = Math.max(0, Math.min(1,
 SOLO.suzu = { n: '¡Suzu-Suzu!', e: '🔔', noDress: true, d: 'En los santuarios sintoístas, antes de rezar se sacude la cuerda del <b>suzu</b>, un cascabel dorado gigante. La cuerda se balancea sola: toca cuando la aguja esté en lo <b>verde</b> para darle impulso. Con 3 impulsos buenos, ¡el suzu suena! Tienes 20 segundos para sonarlo muchas veces.', how: () => '👆 Toca en lo verde',
   run: async (S0) => { const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#ffd9a8', '#ffeed6', '#fff8ec'], 0xcfc6b4, { hall: false, torii: false }, 'haru', { fujiTh: .3 });
     const PT = G.FZ_PARTS, hl = PT.hall(6, 3); hl.position.set(0, 0, -5.2); sc.add(hl);
-    const beam = mesh(new TH.BoxGeometry(3.4, .3, .3), Mt(0x8a2b1f)); beam.position.set(0, 4, -.6); sc.add(beam); [-1.6, 1.6].forEach(x => { const po = mesh(new TH.CylinderGeometry(.13, .15, 4.1, 10), Mt(0xc8202a)); po.position.set(x, 2.05, -.6); sc.add(po); });
-    const piv = new TH.Group(); piv.position.set(0, 3.8, -.6); sc.add(piv);
-    const bellG = mesh(new TH.SphereGeometry(.42, 24, 18), Mt(0xe8b830, { metalness: .8, roughness: .25 })); bellG.position.y = -.35; piv.add(bellG); const slit = mesh(new TH.BoxGeometry(.5, .05, .1), Mt(0x3a2a10)); slit.position.set(0, -.5, .36); piv.add(slit);
-    const rope = new TH.Group(); rope.position.y = -.7; piv.add(rope); const RL = 2.1;
-    for (let k = 0; k < 12; k++) { const seg = mesh(new TH.CylinderGeometry(.07, .07, RL / 12 + .01, 8), Mt(k % 2 ? 0xffffff : 0xe0262e)); seg.position.y = -(k + .5) * RL / 12; seg.rotation.y = k * .5; rope.add(seg); }
-    const tassel = mesh(new TH.ConeGeometry(.16, .4, 10), Mt(0xe0262e)); tassel.position.y = -RL - .15; tassel.rotation.x = Math.PI; rope.add(tassel);
-    const box = mesh(new TH.BoxGeometry(2.2, .9, .9), Mt(0x6b4423)); box.position.set(0, .45, -1.2); sc.add(box); const gr = mesh(new TH.BoxGeometry(2.2, .05, .9), Mt(0x3a2410)); gr.position.set(0, .92, -1.2); sc.add(gr);
+    const SZ = G.FZ_PPROPS.suzu(); sc.add(SZ.g); sc.add(SZ.piv); const piv = SZ.piv, bellG = SZ.bellG, tassel = SZ.tassel; mon.userData.tagY = 1.6; // el marcador no tapa el cascabel // suzu premium (fiesta-premio-props.js)
     mon.position.set(0, 0, 1.0); mon.rotation.y = Math.PI;
     st.look(new TH.Vector3(0, 2.5, -.5), 7.4, 1.0); st.camP.copy(st.camT);
     const mt = div('fzp-meter', '<em></em><i></i><b></b>'), zone = mt.querySelector('i'), nd = mt.querySelector('b');
@@ -119,29 +113,26 @@ SOLO.suzu = { n: '¡Suzu-Suzu!', e: '🔔', noDress: true, d: 'En los santuarios
         if (good >= 3) { good = 0; rings++; ring = 1; C.sfx.fan(); [0, .05, .1].forEach((d, k) => C.tone([523, 784, 1047][k], d, 1.4, 'sine', .08)); st.burst(bellG.getWorldPosition(new TH.Vector3()), ['#ffd45a', '#fff'], 26, { spd: 4 }); act(mon, 'cheer', 1.2); } }
       else { good = Math.max(0, good - 1); amp = Math.max(.12, amp - .1); C.tone(180, 0, .12, 'sine', .07); } upd(); };
     const off = X().pads(S0.pl, 'tap', tap); const ck = F.clock(20); await C.countdown();
-    await F.runLoop(st, (t, dt) => { ck.set(t); cool -= dt; ph += dt * 2.6; piv.rotation.z = Math.sin(ph) * amp; ring = Math.max(0, ring - dt * 1.2); bellG.rotation.z = Math.sin(t * 40) * .15 * ring; bellG.scale.setScalar(1 + ring * .12); amp = Math.max(.12, amp - dt * .03);
+    await F.runLoop(st, (t, dt) => { ck.set(t); cool -= dt; ph += dt * 2.6; piv.rotation.z = Math.sin(ph) * amp; ring = Math.max(0, ring - dt * 1.2); bellG.rotation.z = Math.sin(t * 40) * .15 * ring; bellG.scale.setScalar(1 + ring * .12); SZ.small.children.forEach((b, k) => { b.rotation.z = Math.sin(t * 9 + k * 1.3) * (.05 + ring * .45); }); SZ.shide.forEach((o, k) => { o.rotation.z = Math.sin(t * 1.7 + k) * .06; }); amp = Math.max(.12, amp - dt * .03);
       const w = W(); zone.style.left = '0'; zone.style.width = '100%'; zone.style.background = `linear-gradient(90deg,#8ee39f ${w * 100}%,transparent ${w * 100}%,transparent ${(1 - w) * 100}%,#8ee39f ${(1 - w) * 100}%)`; nd.style.left = (pos() * 100) + '%';
       mon.rotation.z = Math.sin(ph) * amp * .25; if (bot(S0) && inZone() && Math.random() < dt * 2.2) tap(); if (bot(S0) && !inZone() && Math.random() < dt * .4) tap(); return t > 20; });
     ck.rm(); off(); mt.remove(); tg.rm(); return finish(C, mon, rings / 5.5, `¡El suzu sonó ${rings} ${rings === 1 ? 'vez' : 'veces'}!`); } };
 
 // ================= 2) Cucharón Travieso (temizu) — purificarse en la fuente =================
 // El cucharón se mueve solo. Primero se llena (tocar cuando baja al agua), luego se vierte en orden: mano izquierda, mano derecha, boca.
-const TZ = [['🫲', 'Mano izquierda'], ['🫱', 'Mano derecha'], ['👄', 'Boca']];
+const TZ = [['左', 'Mano izquierda'], ['右', 'Mano derecha'], ['口', 'Boca']];
 SOLO.temizu = { n: 'Cucharón Travieso', e: '🥄', noDress: true, d: 'Antes de rezar, en Japón se lavan en la fuente <b>temizu</b>, siempre en orden: <b>1) mano izquierda, 2) mano derecha, 3) boca</b>. El cucharón se mueve solo: toca cuando esté sobre el agua para llenarlo y luego cuando pase sobre lo que sigue. ¡Haz el ritual 3 veces!', how: () => '👆 Toca en el lugar correcto',
   run: async (S0) => { const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#bfe3ff', '#e2f3ff', '#fff8ec'], 0xcfc6b4, { temple: 'katsuoji', torii: false }, 'kiri', { fujiTh: -.32 });
     const roofG = G.FZ_PARTS.roof ? G.FZ_PARTS.roof(4.2, 2.4, 1, 0x2e3a3a) : null; if (roofG) { roofG.position.set(0, 3.2, -.4); sc.add(roofG); } [-1.8, 1.8].forEach(x => [-1.4, .6].forEach(z => { const p = mesh(new TH.CylinderGeometry(.09, .1, 3.2, 8), Mt(0xc8202a)); p.position.set(x, 1.6, z - .4); sc.add(p); }));
-    const basin = mesh(new TH.BoxGeometry(3, .8, 1.3), Mt(0x9c978c, { roughness: .95 })); basin.position.set(0, .4, -.4); sc.add(basin);
-    const water = mesh(new TH.PlaneGeometry(2.7, 1.05), Mt(0x6fc3ff, { roughness: .05, transparent: true, opacity: .85 })); water.rotation.x = -Math.PI / 2; water.position.set(0, .82, -.4); sc.add(water);
-    const spout = mesh(new TH.CylinderGeometry(.07, .07, 1.6, 8), Mt(0x9bbf55)); spout.rotation.z = Math.PI / 2.4; spout.position.set(-1.6, 1.3, -.6); sc.add(spout);
-    // estaciones: agua (centro abajo) + izquierda, derecha, boca (arriba, a la altura del pecho)
-    const ST = [{ x: 0, y: .95, e: '💧' }, { x: -1.6, y: 1.7, e: TZ[0][0] }, { x: 1.6, y: 1.7, e: TZ[1][0] }, { x: 0, y: 2.25, e: TZ[2][0] }];
-    const sp = ST.map((s, k) => { const o = C.emojiSprite(s.e, k ? .75 : .55); o.position.set(s.x, s.y + (k ? .55 : .3), .3); sc.add(o); return o; });
-    const ladle = new TH.Group(); const cup = mesh(new TH.CylinderGeometry(.2, .17, .22, 14, 1, true), Mt(0xd9b77a, { side: 2 })); const bot0 = mesh(new TH.CircleGeometry(.17, 14), Mt(0xd9b77a)); bot0.rotation.x = -Math.PI / 2; bot0.position.y = -.1; cup.add(bot0);
-    const handle = mesh(new TH.CylinderGeometry(.03, .03, 1.3, 6), Mt(0xc9a26b)); handle.rotation.z = Math.PI / 2; handle.position.x = .75; ladle.add(cup, handle); const wfill = mesh(new TH.CircleGeometry(.18, 14), Mt(0x6fc3ff)); wfill.rotation.x = -Math.PI / 2; wfill.position.y = .07; wfill.visible = false; cup.add(wfill); sc.add(ladle);
+    const PP = G.FZ_PPROPS, TZF = PP.temizu(); TZF.g.position.set(0, 0, -.4); sc.add(TZF.g); const water = TZF.water; // chōzubachi de granito con dragón de bronce
+    // estaciones: agua (centro abajo) + izquierda, derecha, boca (arriba, a la altura del pecho): medallones de laca con dibujo dorado
+    const ST = [{ x: 0, y: .95 }, { x: -1.6, y: 1.7 }, { x: 1.6, y: 1.7 }, { x: 0, y: 2.25 }], MS = (k) => k ? .62 : .5;
+    const sp = ST.map((s, k) => { const o = PP.medal(k, MS(k)); o.position.set(s.x, s.y + (k ? .55 : .3), .3); sc.add(o); return o; });
+    const LD = PP.ladle(), ladle = LD.g, wfill = LD.wfill; sc.add(ladle);
     mon.position.set(-2.4, 0, 1.0); mon.rotation.y = Math.PI * .85; { const a = (st.cam && st.cam.aspect) || 1.4, k = Math.max(1, Math.min(2, .8 / a)); st.look(new TH.Vector3(a < 1 ? -.8 : 0, 1.3, -.2), 6.4 * k, 2.6 * k); } // en celular vertical se aleja y se centra para que el personaje (a la izquierda) se vea completo st.camP.copy(st.camT);
-    const steps = div('fzp-steps', ['💧 Llenar', ...TZ.map(t => t[0] + ' ' + t[1])].map(s => `<i>${s}</i>`).join('')), sI = [...steps.querySelectorAll('i')];
+    const steps = div('fzp-steps tz', [['水', 'Llenar'], ...TZ].map((t, k) => `<i class="w${k}"><u>${t[0]}</u>${t[1]}</i>`).join('')), sI = [...steps.querySelectorAll('i')];
     let want = 0, path = 0, ok = 0, miss = 0, laps = 0, busy = false, done = false; const tg = F.tags(st, [mon], 'sm'); st.upd.push(() => tg.place()); // la etiqueta sigue al personaje aunque la cámara se ajuste
-    const show = () => { sI.forEach((e, k) => { e.className = k === want ? 'on' : k < want ? 'done' : ''; }); sp.forEach((o, k) => o.scale.setScalar((k ? .75 : .55) * (k === want ? 1.35 : 1))); tg.set(0, `✨ ${ok} · 🔁 ${laps}/3`); tg.place(); }; show();
+    const show = () => { sI.forEach((e, k) => { e.className = 'w' + k + (k === want ? ' on' : k < want ? ' done' : ''); }); sp.forEach((o, k) => o.scale.setScalar(MS(k) * (k === want ? 1.35 : 1))); tg.set(0, `✨ ${ok} · 🔁 ${laps}/3`); tg.place(); }; show();
     // camino del cucharón: recorre las 4 estaciones en un ciclo suave
     const SEQ = [0, 1, 0, 2, 0, 3], ORD = [0, 1, 0, 3, 0, 2]; /* el cucharón pasa por la boca ANTES que la mano derecha: hay que esperar */ const at = (u) => { const n = ORD.length, f = ((u % n) + n) % n, a = ST[ORD[Math.floor(f)]], b = ST[ORD[(Math.floor(f) + 1) % n]], k = f - Math.floor(f), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; return [a.x + (b.x - a.x) * e, a.y + (b.y - a.y) * e + Math.sin(k * Math.PI) * .25, Math.abs(k - .5) > .32 ? ORD[k < .5 ? Math.floor(f) : (Math.floor(f) + 1) % n] : -1]; };
     const near = () => at(path)[2];
@@ -151,7 +142,7 @@ SOLO.temizu = { n: 'Cucharón Travieso', e: '🥄', noDress: true, d: 'Antes de 
       else { miss++; C.tone(170, 0, .15, 'sine', .08); st.burst(ladle.position.clone(), ['#9fd8ff'], 8, { spd: 1.5, size: .25 }); tg.set(0, '💦 ¡Ese no!'); tg.place(); await sleep(350); }
       show(); busy = false; if (laps >= 3) done = true; };
     const off = X().pads(S0.pl, 'tap', tap); const ck = F.clock(45); await C.countdown(); let spd = .75;
-    await F.runLoop(st, (t, dt) => { ck.set(t); if (!busy) path += dt * spd * (1 + laps * .15); const [x, y] = at(path); ladle.position.set(x + .1, y + .2, .3); water.material.opacity = .8 + Math.sin(t * 3) * .05; sp.forEach((o, k) => o.position.y = ST[k].y + (k ? .55 : .3) + Math.sin(t * 3 + k) * .05);
+    await F.runLoop(st, (t, dt) => { ck.set(t); if (!busy) path += dt * spd * (1 + laps * .15); const [x, y] = at(path); ladle.position.set(x + .1, y + .12, .62); TZF.tick(t); sp.forEach((o, k) => { o.position.y = ST[k].y + (k ? .55 : .3) + Math.sin(t * 3 + k) * .05; o.rotation.y = Math.sin(t * 1.4 + k) * .25; });
       if (bot(S0) && !busy && near() === want && Math.random() < dt * 4) tap(); if (bot(S0) && !busy && near() >= 0 && near() !== want && Math.random() < dt * .3) tap(); return done || t > 45; });
     ck.rm(); off(); steps.remove(); tg.rm(); const sc0 = Math.max(0, (ok - miss * .5) / 18); return finish(C, mon, sc0, laps >= 3 ? '¡Quedaste purificado, listo para rezar!' : `Hiciste ${laps} ritual${laps === 1 ? '' : 'es'} completo${laps === 1 ? '' : 's'}`); } };
 
@@ -159,27 +150,19 @@ SOLO.temizu = { n: 'Cucharón Travieso', e: '🥄', noDress: true, d: 'Antes de 
 // Costumbre real: en fiestas de templos e inauguraciones, desde una torre lanzan mochis a la gente. Caen donde marca el círculo: muévete para atraparlos.
 SOLO.mochimaki = { n: '¡Lluvia de Mochis!', e: '🍡', noDress: true, d: 'En las fiestas de los templos japoneses lanzan <b>mochis</b> desde una torre de madera (se llama <b>mochimaki</b>). Caen donde aparece el círculo: muévete con ◀ ▶ para atraparlos. Las monedas doradas valen doble. ¡Esquiva las castañas con espinas! 25 segundos.', how: () => '◀ ▶ para moverte',
   run: async (S0) => { const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#ffcf9a', '#ffe7c8', '#fff6ea'], 0xcfc6b4, { hall: false, torii: false }, 'natsu', { fujiTh: .34 });
-    const pot = new TH.Group(); pot.position.set(0, 0, -2.4); sc.add(pot); /* torre (yagura) */
-    [-1, 1].forEach(sx => [-1, 1].forEach(sz => { const c = mesh(new TH.CylinderGeometry(.1, .12, 2.4, 8), Mt(0x8a5a2b)); c.position.set(sx * .9, 1.2, sz * .7); pot.add(c); }));
-    const plat = mesh(new TH.BoxGeometry(2.3, .16, 1.9), Mt(0x9c6b3a)); plat.position.y = 2.4; pot.add(plat);
-    for (let k = 0; k < 10; k++) { const st2 = mesh(new TH.BoxGeometry(.23, .55, .04), Mt(k % 2 ? 0xffffff : 0xe0262e)); st2.position.set(-1.035 + k * .23, 2.1, .97); pot.add(st2); }
-    const rail = mesh(new TH.BoxGeometry(2.3, .08, .08), Mt(0x6b4423)); rail.position.set(0, 2.95, .9); pot.add(rail); const roofT = G.FZ_PARTS.roof ? G.FZ_PARTS.roof(2.6, 2.2, .9, 0xc8202a) : null; if (roofT) { roofT.position.y = 3.9; pot.add(roofT); [-1, 1].forEach(sx => [-1, 1].forEach(sz => { const c = mesh(new TH.CylinderGeometry(.06, .06, 1.4, 6), Mt(0x6b4423)); c.position.set(sx * .9, 3.15, sz * .7); pot.add(c); })); }
-    const basket = mesh(new TH.CylinderGeometry(.35, .25, .35, 14), Mt(0xd9b77a)); basket.position.set(.5, 2.65, 0); pot.add(basket); for (let k = 0; k < 5; k++) { const m0 = mesh(new TH.SphereGeometry(.13, 10, 8), Mt(0xfaf6ee)); m0.scale.y = .6; m0.position.set(.5 + rnd(-.15, .15), 2.85, rnd(-.15, .15)); pot.add(m0); }
-    [-1.4, 1.4].forEach(x => { const l = X().emojiSprite('🏮', .7); l.position.set(x, 3.3, .2); pot.add(l); });
+    const PP = G.FZ_PPROPS, YG = PP.yagura(); YG.g.position.set(0, 0, -2.4); sc.add(YG.g); /* torre (yagura) de madera con Tanuki que lanza */
     const LX = [-2.4, -1.2, 0, 1.2, 2.4]; let lane = 2, x = 0, pts = 0, stun = 0; mon.position.set(0, 0, 1.2); mon.rotation.y = Math.PI;
     st.look(new TH.Vector3(0, 1.5, -.5), 7.5, 2.6); st.camP.copy(st.camT);
     const puffs = [], amb = [];
-    const mkPuff = (kind) => { const g = new TH.Group(); if (kind === 'gold') { const c = mesh(new TH.CylinderGeometry(.3, .3, .07, 20), Mt(0xffc21a, { metalness: .8, roughness: .25, emissive: 0x664400 })); c.rotation.x = Math.PI / 2; g.add(c); const h = mesh(new TH.BoxGeometry(.12, .12, .09), Mt(0x8a5a00)); g.add(h); }
-      else if (kind === 'spark') { const b = mesh(new TH.IcosahedronGeometry(.26, 0), Mt(0x7a4a1a, { flatShading: true })); g.add(b); for (let k = 0; k < 10; k++) { const sp2 = mesh(new TH.ConeGeometry(.04, .22, 4), Mt(0x5a3a10)); const v = new TH.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize(); sp2.position.copy(v.clone().multiplyScalar(.28)); sp2.quaternion.setFromUnitVectors(new TH.Vector3(0, 1, 0), v); g.add(sp2); } }
-      else { const pink = Math.random() < .4, b = mesh(new TH.SphereGeometry(.3, 16, 12), Mt(pink ? 0xffc0d0 : 0xfaf6ee, { roughness: .9 })); b.scale.y = .62; g.add(b); } return g; };
+    const mkPuff = (kind) => { const g = new TH.Group(); g.add(kind === 'gold' ? PP.koban() : kind === 'spark' ? PP.iga() : PP.mochi(Math.random() < .4)); return g; }; let thr = 0; // koban de oro, castaña con espinas o mochi
     const shadow = () => { const r = new TH.Mesh(new TH.RingGeometry(.32, .45, 28), new TH.MeshBasicMaterial({ color: 0x3d8bff, transparent: true, opacity: .8 })); r.rotation.x = -Math.PI / 2; r.position.y = .03; sc.add(r); return r; };
     const spawn = (t) => { const kind = Math.random() < .18 ? 'gold' : t > 4 && Math.random() < .22 ? 'spark' : 'smoke', tl = ri(5), o = mkPuff(kind); o.position.set(.5, 2.9, -2.4); sc.add(o); const sh = shadow(); sh.position.set(LX[tl], .03, 1.2); if (kind === 'spark') sh.material.color.setHex(0xff4d4d); else if (kind === 'gold') sh.material.color.setHex(0xffc21a);
-      puffs.push({ o, sh, kind, tl, t: 0, dur: rnd(1.9, 2.3) - Math.min(.5, t * .015) }); };
+      puffs.push({ o, sh, kind, tl, t: 0, dur: rnd(1.9, 2.3) - Math.min(.5, t * .015) }); thr = 1; };
     const tg = F.tags(st, [mon], 'sm'); tg.set(0, '🍡 0'); tg.place();
     const move = (s) => { if (stun > 0) return; lane = Math.max(0, Math.min(4, lane + (s ? 1 : -1))); C.tone(600 + s * 120, 0, .04, 'sine', .04); };
     const off = Z().pads2(S0.pl, (i, s) => move(s)); const ck = F.clock(25); await C.countdown(); let nx = 0;
     await F.runLoop(st, (t, dt) => { ck.set(t); stun -= dt; nx -= dt; if (nx <= 0) { spawn(t); nx = rnd(.85, 1.25) - Math.min(.35, t * .012); }
-      x += (LX[lane] - x) * Math.min(1, dt * 12); mon.position.x = x; mon.rotation.z = stun > 0 ? Math.sin(t * 30) * .15 : (LX[lane] - x) * -.12;
+      x += (LX[lane] - x) * Math.min(1, dt * 12); mon.position.x = x; YG.tick(t); thr = Math.max(0, thr - dt * 3); if (YG.tan) { YG.tan.position.y = 2.42 + Math.sin(thr * Math.PI) * .14; YG.tan.rotation.z = -Math.sin(thr * Math.PI) * .25; } mon.rotation.z = stun > 0 ? Math.sin(t * 30) * .15 : (LX[lane] - x) * -.12;
       for (const p of puffs) { if (p.done) continue; p.t += dt; const k = Math.min(1, p.t / p.dur); p.o.position.set(.5 + (LX[p.tl] - .5) * k, 2.9 + Math.sin(k * Math.PI) * 2.2 - k * 1.6, -2.4 + 3.6 * k); p.o.rotation.y += dt * 3; p.o.rotation.x += dt * 2; p.sh.scale.setScalar(1.4 - k * .6); p.sh.material.opacity = .4 + k * .5;
         if (k >= 1) { p.done = true; sc.remove(p.sh); const hit = Math.abs(x - LX[p.tl]) < .6;
           if (hit && p.kind === 'spark') { stun = .9; pts = Math.max(0, pts - 1); C.tone(140, 0, .25, 'sine', .1); act(mon, 'fall', 1); st.burst(p.o.position.clone(), ['#a0703a', '#fff'], 14, { spd: 3 }); }
@@ -196,13 +179,12 @@ const KN = ['一', '二', '三', '四', '五', '六', '七', '八', '九'], KR =
 const FORT = [['大吉', 'Daikichi: ¡gran suerte!'], ['中吉', 'Chūkichi: buena suerte'], ['小吉', 'Shōkichi: un poquito de suerte'], ['末吉', 'Suekichi: la suerte llegará después']];
 SOLO.omikuji = { n: 'Omikuji Relámpago', e: '🎋', noDress: true, d: 'En los templos se agita una caja hasta que sale un palito con un número. Ese número dice qué <b>cajón</b> abrir para leer tu fortuna. Mira el número en <b>kanji</b> y toca el cajón correcto antes de que se acabe la mecha. Son 8 palitos; abajo aparece una pista.', how: () => '👆 Toca el cajón correcto',
   run: async (S0) => { const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#ffe0e6', '#fff0f2', '#fffaf4'], 0xcfc6b4, { temple: 'sensoji' }, 'yuki', { floorCol: '#eef1f6', groundCol: '#f2f4f8', fujiTh: -.3 });
-    const cab = new TH.Group(); cab.position.set(0, 0, -1.6); sc.add(cab); const body = mesh(new TH.BoxGeometry(3.2, 3, .8), Mt(0x8a5a2b)); body.position.y = 1.5; cab.add(body);
-    const drawers = []; for (let k = 0; k < 9; k++) { const r = Math.floor(k / 3), c = k % 3; const d = mesh(new TH.BoxGeometry(.9, .8, .2), Mt(0xc98a4a)); d.position.set((c - 1) * 1, 2.5 - r * .95, .45); cab.add(d); const lb = label(KN[k], .5, .5, '#fff8ec', '#c8202a'); lb.position.set((c - 1) * 1, 2.5 - r * .95, .58); cab.add(lb); drawers.push(d); }
-    const boxG = new TH.Group(); boxG.position.set(2.5, 0, -.6); boxG.scale.setScalar(.75); sc.add(boxG); const hex = mesh(new TH.CylinderGeometry(.32, .32, 1.1, 6), Mt(0xc8202a)); hex.position.y = 1.3; boxG.add(hex); const stick = mesh(new TH.BoxGeometry(.06, .7, .06), Mt(0xf2e3b0)); stick.position.y = 1.3; boxG.add(stick);
+    const PP = G.FZ_PPROPS, OM = PP.omikuji(KN), cab = OM.g, drawers = OM.drawers; cab.position.set(0, 0, -1.6); sc.add(cab); // mueble de cajones de madera con latón
+    const KB = PP.kujiBox(), boxG = KB.g, stick = KB.stick; boxG.position.set(2.5, 0, -.6); boxG.scale.setScalar(.75); sc.add(boxG);
     mon.position.set(-2.4, 0, -.2); mon.rotation.y = Math.PI * .8; st.look(new TH.Vector3(0, 1.2, -.6), 7.6, 1.6); st.camP.copy(st.camT);
-    const big = div('fzp-big', ''); big.style.display = 'none'; let cur = -1, open = false, got = 0, wrong = 0, picked = null, rounds = 8, tLeft = 0;
+    const big = div('fzp-big kuji', ''); big.style.display = 'none'; let cur = -1, open = false, got = 0, wrong = 0, picked = null, rounds = 8, tLeft = 0;
     const order = []; for (let k = 0; k < 9; k++) order.push(k);
-    const nums = buttons(KN.map((k, i) => `${k}<small>${i + 1}</small>`), (k, b) => { if (!open) return; picked = k; }, 'grid');
+    const nums = buttons(KN.map((k, i) => `${k}<small>${i + 1}</small>`), (k, b) => { if (!open) return; picked = k; }, 'grid kuji');
     const tg = F.tags(st, [mon], 'sm'); tg.set(0, `🎋 0/${rounds}`); tg.place(); await C.countdown();
     for (let r = 0; r < rounds; r++) { // agitar la caja
       nums.btns.forEach(b => b.className = ''); for (let k = 0; k < 6; k++) { await st.tween(70, e => boxG.rotation.z = (k % 2 ? -1 : 1) * .4 * e); C.tone(300 + ri(200), 0, .04, 'square', .02); } boxG.rotation.z = 0;
@@ -218,7 +200,7 @@ SOLO.omikuji = { n: 'Omikuji Relámpago', e: '🎋', noDress: true, d: 'En los t
       else { wrong++; if (picked != null) nums.btns[picked].className = 'bad'; nums.btns[cur].className = 'ok'; C.sfx.lose(); await sleep(600); }
       tg.set(0, `🎋 ${got}/${rounds}`); tg.place(); stick.position.y = 1.3; big.style.display = 'none'; await sleep(300); }
     nums.off(); big.remove(); tg.rm(); const s = got / rounds, f = FORT[s >= .85 ? 0 : s >= .6 ? 1 : s >= .35 ? 2 : 3];
-    const paper = div('fzp-big', `<b>${f[0]}</b>${f[1]}`); await sleep(1600); paper.remove();
+    const paper = div('fzp-big kuji', `<b>${f[0]}</b>${f[1]}`); await sleep(1600); paper.remove();
     return finish(C, mon, (got - .25 * Math.max(0, wrong - 2)) / 7, `¡Encontraste ${got} de ${rounds} cajones!`); } };
 
 // ================= 5) Farolito Río Abajo — tōrō nagashi =================
