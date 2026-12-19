@@ -228,9 +228,144 @@ const act = (o, n, s) => o && o.userData && o.userData.act && o.userData.act(n, 
 const ov = () => document.getElementById('fzov');
 const hexOf = (c) => parseInt(String(c).slice(1), 16);
 
+// torno (el three.js recortado no trae LatheGeometry): gira un perfil [[r, y], …] alrededor del eje Y (como en fiesta-minis-bola.js)
+const lathe = (pts, seg = 48) => { const TH = T(), pos = [], uv = [], idx = [], np = pts.length;
+  for (let i = 0; i <= seg; i++) { const a = Math.PI * 2 * i / seg, s = Math.sin(a), c = Math.cos(a); for (let j = 0; j < np; j++) { pos.push(pts[j][0] * s, pts[j][1], pts[j][0] * c); uv.push(i / seg, j / (np - 1)); } }
+  for (let i = 0; i < seg; i++) for (let j = 0; j < np - 1; j++) { const a = i * np + j, b = a + np, c = b + 1, d = a + 1; idx.push(a, b, d, b, c, d); }
+  const g = new TH.BufferGeometry(); g.setIndex(idx); g.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new TH.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g; };
+const cvs = (w, h, f) => G.FZ_SCN3.cv(w, h, f), txr = (c, o = {}) => { const t = G.FZ_SCN3.tex(c); if (o.data) t.colorSpace = ''; if (o.rep) { t.wrapS = t.wrapT = T().RepeatWrapping; t.repeat.set(...o.rep); } return t; };
+const KIT = {}; // texturas y materiales compartidos (se crean una vez)
+// madera de hinoki con vetas, nudos y poro (para el marco del jardín y los rastrillos)
+const woodMat = () => KIT.wood || (KIT.wood = (() => { const c = cvs(512, 64, (g, w, h) => { g.fillStyle = '#b07f48'; g.fillRect(0, 0, w, h);
+    for (let k = 0; k < 46; k++) { const y0 = Math.random() * h, a = rnd(1, 4), f = rnd(.006, .02), ph = rnd(0, 6); g.strokeStyle = Math.random() < .55 ? `rgba(110,66,30,${rnd(.15, .45)})` : `rgba(235,196,140,${rnd(.15, .35)})`; g.lineWidth = rnd(.6, 2.2); g.beginPath(); for (let x = 0; x <= w; x += 8) g.lineTo(x, y0 + Math.sin(x * f + ph) * a); g.stroke(); }
+    for (let k = 0; k < 3; k++) { const x = rnd(40, w - 40), y = rnd(10, h - 10); for (let r = 9; r > 1; r -= 2) { g.strokeStyle = `rgba(90,50,20,${.35 - r * .02})`; g.lineWidth = 1.2; g.beginPath(); g.ellipse(x, y, r * 2.2, r * .8, 0, 0, 7); g.stroke(); } }
+    for (let k = 0; k < 900; k++) { g.fillStyle = `rgba(70,40,15,${rnd(.05, .2)})`; g.fillRect(Math.random() * w, Math.random() * h, rnd(2, 6), .8); } });
+  return new (T().MeshStandardMaterial)({ map: txr(c), bumpMap: txr(c, { data: 1 }), bumpScale: 1.2, roughness: .62, color: 0xffffff }); })());
+// granito moteado (para las rocas: se multiplica con el color de cada vértice)
+const graniteTex = () => KIT.gran || (KIT.gran = txr(cvs(256, 256, (g, w, h) => { g.fillStyle = '#d4d0c8'; g.fillRect(0, 0, w, h);
+  for (let k = 0; k < 160; k++) { const x = Math.random() * w, y = Math.random() * h, r = rnd(6, 26), gr = g.createRadialGradient(x, y, 0, x, y, r), v = ri(2) ? '255,255,250' : '120,115,105'; gr.addColorStop(0, `rgba(${v},.22)`); gr.addColorStop(1, `rgba(${v},0)`); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+  for (let k = 0; k < 5000; k++) { const v = Math.random(); g.fillStyle = v < .45 ? `rgba(40,38,36,${rnd(.2, .6)})` : v < .8 ? `rgba(255,255,255,${rnd(.2, .6)})` : `rgba(150,120,95,${rnd(.2, .5)})`; const s = rnd(.8, 2.4); g.fillRect(Math.random() * w, Math.random() * h, s, s); } }), { rep: [1, 1] }));
+// roca natural de jardín: icosaedro soldado y deformado con ruido (sin facetas), base aplanada, musgo arriba por color de vértice
+const zenRock = (r, o = {}) => { const TH = T(), sd = o.seed ?? rnd(0, 100), g0 = new TH.IcosahedronGeometry(1, o.det ?? 3), P = g0.attributes.position, key = {}, pos = [], idx = [];
+  for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), k = Math.round(x * 1e4) + ',' + Math.round(y * 1e4) + ',' + Math.round(z * 1e4); let j = key[k]; if (j == null) { j = key[k] = pos.length / 3; pos.push(x, y, z); } idx.push(j); }
+  g0.dispose(); const nz = (x, y, z) => Math.sin(x * 1.9 + sd) * Math.sin(y * 2.3 + sd * 1.3) * Math.sin(z * 2.1 + sd * .7) * .55 + Math.sin(x * 4.7 + y * 3.9 + sd * 2) * .13 + Math.sin(z * 6.1 - x * 5.3 + sd) * .08 + Math.sin(y * 11 + z * 9 + x * 3 + sd) * .03;
+  const sx = o.sx ?? 1.15, sy = o.sy ?? .72, sz = o.sz ?? .9, cav = [];
+  for (let i = 0; i < pos.length; i += 3) { const x = pos[i], y = pos[i + 1], z = pos[i + 2], n = nz(x, y, z), d = 1 + n * .5; cav.push(n); let Y = y * d * sy; const fl = -.22 * sy; if (Y < fl) Y = fl + (Y - fl) * .12; pos[i] = x * d * sx * r; pos[i + 1] = (Y + .22 * sy) * r; pos[i + 2] = z * d * sz * r; }
+  const g = new TH.BufferGeometry(); g.setIndex(idx); g.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+  const N = g.attributes.normal, cols = [], uvs = [], cA = new TH.Color(o.dark || 0x6a6763), cB = new TH.Color(o.light || 0xb4b0a8), mo1 = new TH.Color(0x3f6e22), mo2 = new TH.Color(0x7aa43c), tmp = new TH.Color(), mz = o.moss ?? 1;
+  for (let i = 0, v = 0; i < pos.length; i += 3, v++) { const x = pos[i], y = pos[i + 1], z = pos[i + 2], ny = N.getY(v), n = cav[v];
+    tmp.copy(cA).lerp(cB, Math.min(1, Math.max(0, .55 + n * 1.6 + (Math.random() - .5) * .12))); tmp.multiplyScalar(.75 + .25 * Math.min(1, y / (r * .25))); // más oscura al pie (húmeda)
+    const m = Math.min(1, Math.max(0, (ny - .74 + Math.sin(x * 7 / r + sd) * Math.sin(z * 6 / r + sd) * .3 + n * .6) * 3)) * mz * .9; if (m > 0) tmp.lerp(mo1.clone().lerp(mo2, Math.random() * .7), m);
+    cols.push(tmp.r, tmp.g, tmp.b); uvs.push((x + z * .6) / r * .45, (y + z * .4) / r * .45); }
+  g.setAttribute('color', new TH.Float32BufferAttribute(cols, 3)); g.setAttribute('uv', new TH.Float32BufferAttribute(uvs, 2));
+  const m = new TH.Mesh(g, KIT.rockM || (KIT.rockM = new TH.MeshStandardMaterial({ vertexColors: true, map: graniteTex(), bumpMap: graniteTex(), bumpScale: 1.6, roughness: .88 }))); m.castShadow = m.receiveShadow = true; m.rotation.y = rnd(0, 6.3); return m; };
+
+// ---------- tablero premium del Rastrillo Zen: grava blanca rastrillada pintada en un lienzo (color + relieve) ----------
+// Sin rastrillar: surcos rectos y ondas concéntricas alrededor de las rocas. Al pasar un jugador, la casilla queda con surcos
+// ondulados en la dirección en que iba, teñidos suavemente de su color (los surcos empatan de una casilla a otra).
+const zenBoard = (sc, N, ROCKS) => { const TH = T(), H = N / 2, CS = 64, BS = 32, PX = N * CS, BX = N * BS, SP = .125, W8 = Math.PI * 2 / 1.25;
+  const mk = (w) => { const c = document.createElement('canvas'); c.width = c.height = w; return c; };
+  const cC = mk(PX), cB = mk(BX), base = mk(PX), baseB = mk(BX), gC = cC.getContext('2d'), gB = cB.getContext('2d');
+  // trazo de surcos en coordenadas del mundo (s = px por unidad); ond: ondulados; dir 0 = corren a lo largo de x, 1 = a lo largo de z
+  const lines = (g, s, x0, z0, x1, z1, ond, dir, off) => { const A = ond ? .05 : 0, [a0, a1, b0, b1] = dir ? [z0, z1, x0, x1] : [x0, x1, z0, z1];
+    g.beginPath(); for (let b = Math.floor(b0 / SP) * SP - SP; b <= b1 + SP; b += SP) { let first = true; for (let a = a0 - .05; a <= a1 + .06; a += .05) { const bb = b + A * Math.sin(a * W8) + off, X = dir ? bb : a, Z = dir ? a : bb; if (first) { g.moveTo((X + H) * s, (Z + H) * s); first = false; } else g.lineTo((X + H) * s, (Z + H) * s); } } g.stroke(); };
+  const rings = (g, s, x, z, r) => { g.beginPath(); for (let rr = r + .08; rr < r + .62; rr += SP) { g.moveTo((x + H + rr) * s, (z + H) * s); g.arc((x + H) * s, (z + H) * s, rr * s, 0, Math.PI * 2); } g.stroke(); };
+  // surcos con luz: sombra abajo, brillo arriba (color) y valle oscuro (relieve)
+  const shade = (g, s, fn, dir, sh, hi, off = 0) => { const d = s * SP * .14; g.lineCap = 'round'; g.lineWidth = s * SP * .42; g.strokeStyle = sh; g.save(); g.translate(dir ? d : 0, dir ? 0 : d); fn(g, s); g.restore(); g.lineWidth = s * SP * .24; g.strokeStyle = hi; g.save(); g.translate(dir ? -d : 0, dir ? 0 : -d); fn(g, s); g.restore(); };
+  const bump = (g, s, fn) => { g.lineCap = 'round'; g.lineWidth = s * SP * .55; g.strokeStyle = 'rgba(40,40,40,.55)'; fn(g, s); g.lineWidth = s * SP * .28; g.strokeStyle = 'rgba(0,0,0,.7)'; fn(g, s); };
+  const noRocks = (g, s) => { g.beginPath(); g.rect(0, 0, N * s, N * s); ROCKS.forEach(([x, z, r]) => { g.moveTo((x + H + r + .62) * s, (z + H) * s); g.arc((x + H) * s, (z + H) * s, (r + .62) * s, 0, Math.PI * 2); }); g.clip('evenodd'); };
+  { const g = base.getContext('2d'); g.fillStyle = '#efe9dc'; g.fillRect(0, 0, PX, PX); // grano de la grava (granito blanco triturado)
+    for (let k = 0; k < 22000; k++) { const v = Math.random(), s = rnd(.8, 2.6); g.fillStyle = v < .4 ? `rgba(150,140,120,${rnd(.15, .45)})` : v < .85 ? `rgba(255,255,252,${rnd(.3, .8)})` : `rgba(95,90,82,${rnd(.2, .5)})`; g.fillRect(Math.random() * PX, Math.random() * PX, s, s); }
+    const sh = 'rgba(120,105,80,.32)', hi = 'rgba(255,254,248,.75)';
+    g.save(); noRocks(g, CS); shade(g, CS, (gg, s) => lines(gg, s, -H, -H, H, H, 0, 0, 0), 0, sh, hi); g.restore();
+    ROCKS.forEach(([x, z, r]) => { g.save(); g.beginPath(); g.arc((x + H) * CS, (z + H) * CS, (r + .62) * CS, 0, 7); g.clip(); shade(g, CS, (gg, s) => rings(gg, s, x, z, r), 0, sh, hi); g.restore(); });
+    const b = baseB.getContext('2d'); b.fillStyle = '#9a9a9a'; b.fillRect(0, 0, BX, BX); for (let k = 0; k < 6000; k++) { b.fillStyle = Math.random() < .5 ? 'rgba(255,255,255,.5)' : 'rgba(0,0,0,.4)'; b.fillRect(Math.random() * BX, Math.random() * BX, 1, 1); }
+    b.save(); noRocks(b, BS); bump(b, BS, (gg, s) => lines(gg, s, -H, -H, H, H, 0, 0, 0)); b.restore();
+    ROCKS.forEach(([x, z, r]) => { b.save(); b.beginPath(); b.arc((x + H) * BS, (z + H) * BS, (r + .62) * BS, 0, 7); b.clip(); bump(b, BS, (gg, s) => rings(gg, s, x, z, r)); b.restore(); }); }
+  gC.drawImage(base, 0, 0); gB.drawImage(baseB, 0, 0);
+  const tC = txr(cC), tB = txr(cB, { data: 1 }); tC.anisotropy = 8;
+  const plane = new TH.Mesh(new TH.PlaneGeometry(N, N), new TH.MeshStandardMaterial({ map: tC, bumpMap: tB, bumpScale: 2.2, roughness: .96 })); plane.rotation.x = -Math.PI / 2; plane.position.y = .3; plane.receiveShadow = true; sc.add(plane);
+  const slab = mesh(new TH.BoxGeometry(N, .3, N), Mt(0xd9d0bc, { roughness: 1 })); slab.position.y = .148; slab.castShadow = false; sc.add(slab);
+  // marco de madera de hinoki con esquinas ensambladas y clavijas de bronce
+  const wm = woodMat(), FW = .34, FH = .44, L = N + FW * 2;
+  [[0, H + FW / 2, L + .16, 0], [0, -H - FW / 2, L + .16, 0], [H + FW / 2, 0, N, 1], [-H - FW / 2, 0, N, 1]].forEach(([x, z, l, v]) => { const b = mesh(new TH.BoxGeometry(l, v ? FH - .04 : FH, FW), wm); b.position.set(x, (v ? FH - .04 : FH) / 2, z); if (v) b.rotation.y = Math.PI / 2; sc.add(b);
+    const cap = mesh(new TH.BoxGeometry(l + .02, .035, FW + .04), wm); cap.position.set(x, (v ? FH - .04 : FH) + .012, z); if (v) cap.rotation.y = Math.PI / 2; sc.add(cap); });
+  const pegM = Mt(0x8a6a32, { metalness: .8, roughness: .35 }); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => { const pg = mesh(new TH.CylinderGeometry(.06, .06, .05, 14), pegM); pg.position.set(a * (H + FW / 2), FH + .04, b * (H + FW / 2)); sc.add(pg); });
+  // pintar: la casilla aparece con un barrido suave (alfa 0 → 1)
+  const anim = new Map(), dirty = { v: false };
+  const draw = (cell, a) => { const c = Math.round(cell.x - .5 + H), r = Math.round(cell.z - .5 + H), x0 = c - H, z0 = r - H;
+    gC.drawImage(base, c * CS, r * CS, CS, CS, c * CS, r * CS, CS, CS); gB.drawImage(baseB, c * BS, r * BS, BS, BS, c * BS, r * BS, BS, BS);
+    if (cell.own >= 0 && cell.tint) { const fn = (gg, s) => lines(gg, s, x0, z0, x0 + 1, z0 + 1, 1, cell.dir, 0);
+      gC.save(); gC.beginPath(); gC.rect(c * CS, r * CS, CS, CS); gC.clip(); gC.globalAlpha = a; gC.globalCompositeOperation = 'multiply'; gC.fillStyle = cell.tint[0]; gC.fillRect(c * CS, r * CS, CS, CS); gC.globalCompositeOperation = 'source-over';
+      gC.fillStyle = 'rgba(239,233,220,.55)'; gC.fillRect(c * CS, r * CS, CS, CS); gC.globalCompositeOperation = 'multiply'; gC.fillStyle = cell.tint[1]; gC.fillRect(c * CS, r * CS, CS, CS); gC.globalCompositeOperation = 'source-over';
+      shade(gC, CS, fn, cell.dir, cell.tint[2], 'rgba(255,253,246,.8)'); gC.restore();
+      gB.save(); gB.beginPath(); gB.rect(c * BS, r * BS, BS, BS); gB.clip(); gB.globalAlpha = a; gB.fillStyle = '#9a9a9a'; gB.fillRect(c * BS, r * BS, BS, BS); bump(gB, BS, fn); gB.restore(); }
+    dirty.v = true; };
+  const rgb = (h) => [h >> 16 & 255, h >> 8 & 255, h & 255], mix = (a, b, t) => a.map((v, k) => Math.round(v + (b[k] - v) * t));
+  return { tint: (hex) => { const c = rgb(hex), W = [255, 255, 255]; return [`rgb(${mix(c, W, .2)})`, `rgb(${mix(c, W, .45)})`, `rgba(${mix(c, [0, 0, 0], .35)},.42)`]; },
+    paint: (cell) => anim.set(cell, 0),
+    update: (dt) => { anim.forEach((a, cell) => { a = Math.min(1, a + dt * 5); draw(cell, a); if (a >= 1) anim.delete(cell); else anim.set(cell, a); }); if (dirty.v) { tC.needsUpdate = tB.needsUpdate = true; dirty.v = false; } } }; };
+// rastrillo de madera (kumade de jardín zen) con púas, amarre del color del jugador y mango pulido
+const zenRakeTool = (hex) => { const TH = T(), g = new TH.Group(), wm = woodMat(), cm = Mt(hex, { roughness: .45 }), hd = new TH.Vector3(0, .075, .62), gp = new TH.Vector3(.1, .66, .06), dv = gp.clone().sub(hd), L = dv.length() + .32;
+  const hn = mesh(new TH.CylinderGeometry(.026, .03, L, 10), wm); hn.quaternion.setFromUnitVectors(new TH.Vector3(0, 1, 0), dv.clone().normalize()); hn.position.copy(hd).addScaledVector(dv.clone().normalize(), L / 2); g.add(hn);
+  const wrap = mesh(new TH.CylinderGeometry(.036, .036, .16, 12), cm); wrap.quaternion.copy(hn.quaternion); wrap.position.copy(hd).addScaledVector(dv.clone().normalize(), dv.length() - .02); g.add(wrap);
+  const bar = mesh(new TH.BoxGeometry(.74, .06, .07), wm); bar.position.copy(hd); g.add(bar); const band = mesh(new TH.BoxGeometry(.2, .068, .078), cm); band.position.copy(hd); g.add(band);
+  const tg = new TH.BoxGeometry(.024, .11, .026); for (let k = 0; k < 11; k++) { const t = mesh(tg, wm); t.position.set(-.33 + k * .066, hd.y - .07, hd.z + .01); t.rotation.x = .25; g.add(t); }
+  return g; };
+
+// ---------- ¿Dónde está Tanuki?: sombrero kasa de paja tejida y mesa con mantel de brocado ----------
+// paja: tiras radiales en tejido de canasta, costuras en anillos y ribete oscuro en el ala (v = 0 en el ala, 1 en la punta)
+const strawTex = () => KIT.straw || (KIT.straw = (() => { const c = cvs(512, 256, (g, w, h) => { g.fillStyle = '#c99f58'; g.fillRect(0, 0, w, h); const P = ['#dcb86c', '#cfa65c', '#e6c983', '#c09048', '#d4ae66'], SW = 8, SH = 14;
+    for (let x = 0; x < w; x += SW) { const base = P[ri(P.length)]; for (let y = 0, j = 0; y < h; y += SH, j++) { const up = ((x / SW) + j) % 2 === 0; g.fillStyle = base; g.fillRect(x, y, SW, SH); const gr = g.createLinearGradient(0, y, 0, y + SH);
+      if (up) { gr.addColorStop(0, 'rgba(255,240,200,.55)'); gr.addColorStop(.5, 'rgba(255,240,200,0)'); gr.addColorStop(1, 'rgba(80,50,15,.4)'); } else { gr.addColorStop(0, 'rgba(70,45,15,.45)'); gr.addColorStop(.5, 'rgba(70,45,15,.12)'); gr.addColorStop(1, 'rgba(70,45,15,.3)'); }
+      g.fillStyle = gr; g.fillRect(x, y, SW, SH); g.fillStyle = 'rgba(70,45,15,.45)'; g.fillRect(x, y, 1, SH); g.fillStyle = 'rgba(255,235,190,.35)'; g.fillRect(x + 1, y, 1, SH); } }
+    for (let k = 0; k < 700; k++) { g.strokeStyle = Math.random() < .5 ? 'rgba(255,240,200,.35)' : 'rgba(90,60,20,.3)'; g.lineWidth = .7; const x = Math.random() * w, y = Math.random() * h; g.beginPath(); g.moveTo(x, y); g.lineTo(x + rnd(-1, 1), y + rnd(6, 18)); g.stroke(); }
+    for (let y = 40; y < h - 20; y += 46) { g.fillStyle = 'rgba(90,55,20,.75)'; g.fillRect(0, y, w, 3); for (let x = 0; x < w; x += 10) { g.fillStyle = 'rgba(240,215,160,.8)'; g.fillRect(x, y - 2, 4, 2); g.fillStyle = 'rgba(60,35,10,.6)'; g.fillRect(x + 4, y + 3, 4, 2); } }
+    const gr = g.createLinearGradient(0, h - 16, 0, h); gr.addColorStop(0, 'rgba(70,40,12,0)'); gr.addColorStop(.5, 'rgba(70,40,12,.7)'); gr.addColorStop(1, 'rgba(50,28,8,.9)'); g.fillStyle = gr; g.fillRect(0, h - 16, w, 16); });
+  return { map: txr(c), bump: txr(c, { data: 1 }) }; })());
+const kasaHat = () => { const TH = T(), g = new TH.Group(), S = strawTex(), R0 = .74, HT = .9;
+  const prof = (t0, t1, n, dr = 0, dy = 0) => { const p = []; for (let k = 0; k <= n; k++) { const t = t0 + (t1 - t0) * k / n; p.push([R0 * (1 - t) + dr * (1 - t * .5), .02 + (HT - .02) * (1.3 * t - .3 * t * t) + dy]); } return p; };
+  const outM = KIT.kO || (KIT.kO = new TH.MeshStandardMaterial({ map: S.map, bumpMap: S.bump, bumpScale: 3, roughness: .86 })), inM = KIT.kI || (KIT.kI = new TH.MeshStandardMaterial({ map: S.map, color: 0x9a7a4a, roughness: .95, side: TH.BackSide }));
+  const o = mesh(lathe(prof(0, 1, 18), 56), outM); g.add(o); const i = mesh(lathe(prof(0, .97, 12, -.02, -.035), 40), inM); g.add(i);
+  const lip = mesh(new TH.TorusGeometry(R0, .028, 8, 56), KIT.kL || (KIT.kL = Mt(0x6e4a22, { roughness: .6 }))); lip.rotation.x = Math.PI / 2; lip.position.y = .015; g.add(lip);
+  // cinta de tela roja con cordón dorado trenzado y borla al frente
+  const cloth = KIT.kC || (KIT.kC = new TH.MeshStandardMaterial({ map: txr(cvs(256, 32, (c, w, h) => { c.fillStyle = '#b3141e'; c.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 2) { c.fillStyle = `rgba(0,0,0,${x % 4 ? .12 : 0})`; c.fillRect(x, 0, 1, h); } for (let x = 0; x < w; x += 16) { c.fillStyle = '#e8bf5a'; c.fillRect(x + 4, h / 2 - 2, 8, 4); } })), roughness: .7 }));
+  const bp = prof(.2, .34, 3, .018); g.add(mesh(lathe(bp, 48), cloth));
+  const gold = KIT.kG || (KIT.kG = Mt(0xd8ae50, { roughness: .4, metalness: .55 }));
+  [bp[0], bp[bp.length - 1]].forEach(([r, y]) => { const t = mesh(new TH.TorusGeometry(r + .006, .012, 6, 48), gold); t.rotation.x = Math.PI / 2; t.position.y = y; g.add(t); });
+  const [rk, yk] = bp[1]; const kn = mesh(new TH.SphereGeometry(.045, 12, 10), gold); kn.position.set(0, yk, rk + .02); g.add(kn);
+  [-.05, .05].forEach((dx, k) => { const ts = new TH.Group(); ts.position.set(dx, yk - .02, rk + .05); ts.rotation.set(-.55, 0, k ? -.25 : .25); const c1 = mesh(new TH.CylinderGeometry(.012, .012, .1, 6), cloth); c1.position.y = -.05; ts.add(c1); const f = mesh(new TH.ConeGeometry(.034, .12, 10), cloth); f.position.y = -.14; f.rotation.x = Math.PI; ts.add(f); const ring = mesh(new TH.TorusGeometry(.02, .007, 5, 12), gold); ring.rotation.x = Math.PI / 2; ring.position.y = -.095; ts.add(ring); g.add(ts); });
+  // remate de la punta: perilla de madera lacada con anillo dorado
+  const tip = mesh(lathe([[0, HT - .03], [.055, HT - .02], [.062, HT + .03], [.036, HT + .07], [.05, HT + .1], [.03, HT + .135], [0, HT + .145]], 20), KIT.kT || (KIT.kT = Mt(0x2a1410, { roughness: .28, metalness: .1 }))); g.add(tip);
+  const tr = mesh(new TH.TorusGeometry(.04, .01, 6, 18), gold); tr.rotation.x = Math.PI / 2; tr.position.y = HT + .07; g.add(tr);
+  return g; };
+// mesa del juego: mantel de brocado carmesí (asanoha y bordados dorados) con faldón de pliegues y franja de olas seigaiha
+const kasaTable = (sc, SX) => { const TH = T(), W = 6.1, D = 2.3, Y = 1.0, HG = .9;
+  const top = txr(cvs(1024, 384, (g, w, h) => { g.fillStyle = '#8e1420'; g.fillRect(0, 0, w, h); const s = 36; g.strokeStyle = 'rgba(60,0,8,.35)'; g.lineWidth = 1.4;
+      for (let y = 0; y < h + s; y += s * .866) for (let x = (Math.round(y / (s * .866)) % 2) * s / 2; x < w + s; x += s) { for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * s / 2, y + Math.sin(a) * s / 2); g.stroke(); } g.beginPath(); for (let k = 0; k <= 6; k++) { const a = k * Math.PI / 3 + Math.PI / 6; g.lineTo(x + Math.cos(a) * s * .29, y + Math.sin(a) * s * .29); } g.stroke(); }
+      for (let k = 0; k < 4000; k++) { g.fillStyle = `rgba(${Math.random() < .5 ? '255,120,120' : '40,0,5'},.06)`; g.fillRect(Math.random() * w, Math.random() * h, 2, 1); }
+      [[10, '#e6bd5c', 8], [26, '#1d2a5a', 6], [34, '#e6bd5c', 3]].forEach(([m, c, lw]) => { g.strokeStyle = c; g.lineWidth = lw; g.strokeRect(m, m, w - m * 2, h - m * 2); });
+      SX.forEach(x => { const cx = (x + W / 2) / W * w, cy = h / 2, r = .8 / W * w; g.fillStyle = 'rgba(40,0,6,.35)'; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill(); g.strokeStyle = '#e6bd5c'; g.lineWidth = 5; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke(); g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, r - 10, 0, 7); g.stroke();
+        for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; g.fillStyle = '#e6bd5c'; g.beginPath(); g.arc(cx + Math.cos(a) * (r - 5), cy + Math.sin(a) * (r - 5), 2.2, 0, 7); g.fill(); } }); }));
+  const tm = new TH.MeshStandardMaterial({ map: top, roughness: .72 }), t = mesh(new TH.PlaneGeometry(W, D), tm); t.rotation.x = -Math.PI / 2; t.position.y = Y + .004; sc.add(t);
+  const sk = txr(cvs(1024, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#9a1622'); gr.addColorStop(1, '#6e0c16'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#e6bd5c'; g.fillRect(0, 0, w, 8); g.fillStyle = '#1d2a5a'; g.fillRect(0, 8, w, 5);
+      const by = h * .66; g.fillStyle = '#22357a'; g.fillRect(0, by, w, h - by); const R = 22; g.lineWidth = 2.2;
+      for (let row = 0; row < 6; row++) for (let x = (row % 2) * R; x < w + R * 2; x += R * 2) { const cy = by + 8 + row * R * .5; for (let k = 4; k >= 1; k--) { g.fillStyle = k % 2 ? '#22357a' : '#2d4496'; g.strokeStyle = '#e6bd5c'; g.beginPath(); g.arc(x, cy + R, R * k / 4, Math.PI, 0); g.fill(); g.stroke(); } }
+      g.fillStyle = '#e6bd5c'; g.fillRect(0, by - 6, w, 6); g.fillRect(0, h - 7, w, 7); }), { rep: [1, 1] }); sk.wrapS = T().RepeatWrapping;
+  const sm = new TH.MeshStandardMaterial({ map: sk, roughness: .78, side: TH.DoubleSide });
+  const side = (len) => { const gg = new TH.PlaneGeometry(len, HG, Math.round(len * 14), 6), P = gg.attributes.position, f = rnd(0, 6); for (let k = 0; k < P.count; k++) { const x = P.getX(k), v = (HG / 2 - P.getY(k)) / HG, edge = Math.min(1, (len / 2 - Math.abs(x)) / .2);
+      P.setZ(k, (Math.sin(x * 9 + f) * .022 + Math.sin(x * 23 + f * 2) * .006) * (.3 + v * 1.4) * edge + v * .05); } gg.computeVertexNormals(); return gg; };
+  [[0, D / 2, 0, W], [0, -D / 2, Math.PI, W], [W / 2, 0, Math.PI / 2, D], [-W / 2, 0, -Math.PI / 2, D]].forEach(([x, z, ry, len]) => { const m = mesh(side(len + .02), sm); m.position.set(x, Y - HG / 2, z); m.rotation.y = ry; m.material = sm.clone(); m.material.map = sk.clone(); m.material.map.repeat.set(len / W, 1); m.material.map.needsUpdate = true; sc.add(m); });
+  // borlas doradas en las esquinas
+  const gold = Mt(0xd8ae50, { roughness: .4, metalness: .55 }); [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([a, b]) => { const kn = mesh(new TH.SphereGeometry(.05, 10, 8), gold); kn.position.set(a * W / 2, Y - .03, b * D / 2); sc.add(kn); const f = mesh(new TH.ConeGeometry(.06, .22, 12), Mt(0xc9952e, { roughness: .8 })); f.position.set(a * (W / 2 + .02), Y - .19, b * (D / 2 + .02)); sc.add(f); });
+  // placas de madera con el número pintado a pincel, colgadas al frente del faldón
+  return SX.map((x, k) => { const tx = txr(cvs(256, 256, (g, w, h) => { g.fillStyle = '#ecd3a2'; g.fillRect(0, 0, w, h); for (let j = 0; j < 30; j++) { g.strokeStyle = `rgba(150,100,50,${rnd(.1, .25)})`; g.lineWidth = rnd(1, 3); g.beginPath(); const y0 = rnd(0, h); for (let xx = 0; xx <= w; xx += 16) g.lineTo(xx, y0 + Math.sin(xx * .03 + j) * 4); g.stroke(); }
+      g.translate(w / 2, h / 2); g.rotate(-Math.PI / 2); g.strokeStyle = '#b3141e'; g.lineWidth = 9; g.beginPath(); g.arc(0, 0, 108, 0, 7); g.stroke(); g.fillStyle = '#140c08'; g.font = '900 178px "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",Georgia,serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(k + 1), 0, 8); }));
+    const p = new TH.Mesh(new TH.CylinderGeometry(.27, .27, .05, 36), [Mt(0x7a5228, { roughness: .6 }), new TH.MeshStandardMaterial({ map: tx, roughness: .55 }), Mt(0x7a5228)]); p.rotation.x = Math.PI / 2; p.position.set(x, .76, D / 2 + .09); p.castShadow = true; sc.add(p);
+    const rope = mesh(new TH.TorusGeometry(.13, .012, 5, 16, Math.PI), gold); rope.position.set(x, .96, D / 2 + .07); sc.add(rope); return p; }); };
+
 // ---------- escenario premium del Rastrillo Zen: jardín seco de un templo de Kioto en otoño, a la hora dorada ----------
-const zenRake = () => G.FZ_SCN3.tex(G.FZ_SCN3.cv(64, 64, (g, w, h) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); for (let k = 0; k < 4; k++) { const y = k * 16 + 8, gr = g.createLinearGradient(0, y - 8, 0, y + 8); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.35, 'rgba(120,100,70,.22)'); gr.addColorStop(.55, 'rgba(255,255,255,.0)'); gr.addColorStop(.7, 'rgba(255,250,235,.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, y - 8, w, 16); }
-  for (let k = 0; k < 220; k++) { g.fillStyle = `rgba(${Math.random() < .5 ? '120,105,80' : '255,255,255'},${.12 + Math.random() * .2})`; g.fillRect(Math.random() * w, Math.random() * h, 1, 1); } }));
 const zenDeco = (st, sc, N) => { const TH = T(), S3 = G.FZ_SCN3, FX2 = G.FZ_FX2, H = N / 2, low = S3.low();
   S3.light(sc, { sky: '#ffe6c4', ground: '#4f4630', hemi: 1.05, sunC: '#ffd39c', sun: 2.6, fog: ['#e7c49a', 70, 260] });
   S3.sky(st, sc, { top: '#3d6fb4', mid: '#9fc0de', hor: '#ffd29a', low: '#e7c49a', sun: [-.45, .1, -1], sunC: '#ffc77a', sunS: 1.4, clouds: .55, cloud: '#fff3dc', cloudS: '#d49a86' });
@@ -245,9 +380,8 @@ const zenDeco = (st, sc, N) => { const TH = T(), S3 = G.FZ_SCN3, FX2 = G.FZ_FX2,
     const gr = g.createRadialGradient(w / 2, h / 2, 100, w / 2, h / 2, 128); gr.addColorStop(0, 'rgba(232,223,203,0)'); gr.addColorStop(1, 'rgba(232,223,203,1)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }));
   const B = FX2.B(), stone = 0x6f6c68; // bordillo del lecho y marco del tablero (granito)
   [[0, GD / 2, GW + .5, .5], [0, -GD / 2, GW + .5, .5]].forEach(([x, z, w, d]) => B.add('box', x, .08, z, w, .22, d, stone)); [[GW / 2, 0], [-GW / 2, 0]].forEach(([x, z]) => B.add('box', x, .08, z, .5, .22, GD, stone));
-  for (let k = 0; k < 4 * (N + 1); k++) { const side = k % 4, j = Math.floor(k / 4), u = -H - .2 + j * (N + .4) / N; const [x, z] = side === 0 ? [u, H + .25] : side === 1 ? [u, -H - .25] : side === 2 ? [H + .25, u] : [-H - .25, u]; B.add('box', x, .17, z, side < 2 ? (N + .4) / N * .96 : .42, .3, side < 2 ? .42 : (N + .4) / N * .96, FX2.shade(stone, ((j * 7 + side * 3) % 5 - 2) * .015)); }
   [[-H - 2.4, -H + 1.6, 1.1], [H + 2.3, H - 1.2, .9], [H + 2.2, -H + .6, .7]].forEach(([x, z, r]) => { const d = new TH.Mesh(new TH.CircleGeometry(r * 2.6, 40), new TH.MeshStandardMaterial({ map: ripT, roughness: 1 })); d.rotation.x = -Math.PI / 2; d.position.set(x, .02, z); d.receiveShadow = true; sc.add(d);
-    B.add('ico1', x, r * .3, z, r * 1.9, r * 1.3, r * 1.5, 0x7d786e, rnd(0, 6)).add('ico1', x + r * .5, r * .15, z + r * .3, r * .9, r * .6, r * .8, 0x6f6a61, rnd(0, 6)).add('sph', x - r * .2, r * .62, z, r * 1.1, r * .3, r * .9, 0x557a30); });
+    const a = zenRock(r * .95, { sy: .78 }); a.position.set(x, 0, z); sc.add(a); const b = zenRock(r * .48, { sy: .6, moss: .7 }); b.position.set(x + r * .75, 0, z + r * .45); sc.add(b); });
   // muro de barro con tejado (tsuiji-bei) detrás, con sus franjas blancas
   const WZ = -14.5; for (let x = -26; x < 26; x += 4) { B.add('box', x + 2, .9, WZ, 4, 1.8, .7, 0xd9c79a).add('box', x + 2, .35, WZ + .02, 4.01, .7, .72, 0x9a8a6a); for (let j = 0; j < 4; j++) B.add('box', x + 2, 1.05 + j * .16, WZ + .37, 4.01, .035, .02, 0xf6efe0); }
   sc.add(B.mesh({ noise: .05 })); const roof = FX2.B(); roof.addG(FX2.roofGeo(52, 1.6, .55, { col: 0x404650, lift: .05, ridge: 1 }), 0, 1.8, WZ); sc.add(roof.mesh());
@@ -273,19 +407,17 @@ const zenDeco = (st, sc, N) => { const TH = T(), S3 = G.FZ_SCN3, FX2 = G.FZ_FX2,
 // ===================== Rastrillo Zen: pinta la arena con tu color =====================
 MINI.zen = { n: 'Rastrillo Zen', e: '🪨', get noDress() { return !!(G.FZ_SCN3 && G.FZ_SCN3.on()); }, d: 'En el jardín zen del templo, cada quien tiene un rastrillo de su color. Muévete con tu palanca: donde pasas, la arena se pinta de tu color. ¡Puedes pintar encima del color de los demás! Gana quien tenga más arena al final. 25 segundos.', how: () => '🕹️ Muévete con la palanca',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#bfe3ff', '#e6f4ff', '#fff8ea'); st.setScene(sc); const n = S0.pl.length, PT = G.FZ_PARTS;
-    const S3 = G.FZ_SCN3, fancy = S3 && S3.on(); const N = 10, H = N / 2, SAND = new TH.Color(0xeadfc4); let rakeT = null;
-    if (fancy) { zenDeco(st, sc, N); rakeT = zenRake(); } else { F.floor(sc, 0x7fb069, 90); const frame = mesh(new TH.BoxGeometry(N + .8, .3, N + .8), Mt(0x6b4423)); frame.position.y = .1; sc.add(frame); }
-    const cells = []; for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) { const m = mesh(new TH.BoxGeometry(.96, .08, .96), Mt(0xeadfc4, rakeT ? { roughness: 1, map: rakeT } : { roughness: 1 })); m.position.set(c - H + .5, .27, r - H + .5); sc.add(m); cells.push({ m, own: -1, x: c - H + .5, z: r - H + .5, rock: false }); }
-    // líneas de rastrillo decorativas
-    if (!fancy) for (let k = 0; k < N; k++) { const l = mesh(new TH.BoxGeometry(N, .005, .03), Mt(0xd8cbb0)); l.position.set(0, .315, k - H + .5); sc.add(l); }
-    const ROCKS = [[-1.6, 1.4, .9], [2.2, -1.8, .75], [.4, 2.6, .55]]; ROCKS.forEach(([x, z, r]) => { const rk = mesh(new TH.SphereGeometry(r, 9, 7), Mt(0x8a8580, { flatShading: true })); rk.scale.y = .7; rk.position.set(x, .3 + r * .35, z); sc.add(rk);
-      const moss = mesh(new TH.SphereGeometry(r * .55, 8, 6), Mt(0x5a8a3a, { flatShading: true })); moss.scale.y = .35; moss.position.set(x - r * .2, .3 + r * .7, z); sc.add(moss); cells.forEach(c => { if (Math.hypot(c.x - x, c.z - z) < r + .1) { c.rock = true; c.m.visible = false; } }); });
+    const S3 = G.FZ_SCN3, fancy = S3 && S3.on(); const N = 10, H = N / 2; const ROCKS = [[-1.6, 1.4, .9], [2.2, -1.8, .75], [.4, 2.6, .55]];
+    if (fancy) zenDeco(st, sc, N); else F.floor(sc, 0x7fb069, 90);
+    // tablero premium: grava rastrillada en lienzo (zenBoard); las casillas ya no son mallas, solo datos
+    const BD = zenBoard(sc, N, ROCKS), cells = []; for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) cells.push({ own: -1, x: c - H + .5, z: r - H + .5, rock: false, dir: 0, tint: null });
+    ROCKS.forEach(([x, z, r], k) => { const rk = zenRock(r * 1.08, { seed: k * 17 + 3, sy: .8 }); rk.position.set(x, .27, z); sc.add(rk); if (k < 2) { const sm = zenRock(r * .38, { seed: k * 5 + 40, sy: .6, moss: .5 }); sm.position.set(x + r * .9, .27, z - r * .55); sc.add(sm); } cells.forEach(c => { if (Math.hypot(c.x - x, c.z - z) < r + .1) c.rock = true; }); });
     if (!fancy) { for (let k = 0; k < 6; k++) { const t = k % 2 ? PT.pine(1.3) : PT.tree(true, 1.4); const a = k / 6 * Math.PI * 2 + .3; t.position.set(Math.cos(a) * 9, 0, Math.sin(a) * 9 - 1); sc.add(t); } const hl = PT.hall(6, 3); hl.position.set(0, 0, -10); sc.add(hl); }
     const CAM = fancy ? [new TH.Vector3(0, 0, .2), 12, 10.2] : [new TH.Vector3(0, 0, .6), 10.5, 12]; st.look(...CAM); st.camP.copy(st.camT); const free = cells.filter(c => !c.rock), total = free.length, COLS = C.COLS;
     const START = [[-H + .7, H - .7], [H - .7, -H + .7], [H - .7, H - .7], [-H + .7, -H + .7]];
     const P = []; for (let i = 0; i < n; i++) { const mon = await C.makeMon(S0.pl[i].c, 1.15); mon.position.set(START[i][0], .3, START[i][1]); sc.add(mon);
-      const rake = new TH.Group(); const hd = mesh(new TH.BoxGeometry(.7, .08, .1), Mt(hexOf(COLS[i]))); hd.position.set(0, .05, .45); rake.add(hd); const st2 = mesh(new TH.CylinderGeometry(.03, .03, 1, 6), Mt(0xc9a26b)); st2.rotation.x = 1.1; st2.position.set(0, .4, .2); rake.add(st2); mon.add(rake);
-      const col = new TH.Color(hexOf(COLS[i])).lerp(SAND, .35); P.push({ mon, col, vx: 0, vz: 0, ix: 0, iz: 0, cnt: 0, cpu: G.FZ_CPU(S0.pl[i]), tgt: null, tt: 0 }); }
+      mon.add(zenRakeTool(hexOf(COLS[i])));
+      P.push({ mon, tint: BD.tint(hexOf(COLS[i])), vx: 0, vz: 0, ix: 0, iz: 0, cnt: 0, cpu: G.FZ_CPU(S0.pl[i]), tgt: null, tt: 0 }); }
     st.look(...CAM); st.camP.copy(st.camT);
     const tg = F.tags(st, P.map(p => p.mon), 'sm'); const pct = (i) => Math.round(P[i].cnt / total * 100);
     const off = C.pads(S0.pl, 'stick', (i, x, y) => { P[i].ix = x; P[i].iz = y; });
@@ -301,8 +433,8 @@ MINI.zen = { n: 'Rastrillo Zen', e: '🪨', get noDress() { return !!(G.FZ_SCN3 
       C.sep(P.map(p => p.mon), { box: [-H + .3, H - .3, -H + .3, H - .3] }); // no se atraviesan (ayuda compartida)
       // pintar: la casilla bajo el rastrillo
       P.forEach((p, i) => { const fx = p.mon.position.x + Math.sin(p.mon.rotation.y) * .45, fz = p.mon.position.z + Math.cos(p.mon.rotation.y) * .45;
-        [[p.mon.position.x, p.mon.position.z], [fx, fz]].forEach(([x, z]) => { const c = Math.floor(x + H), r = Math.floor(z + H); if (c < 0 || r < 0 || c >= N || r >= N) return; const cell = cells[r * N + c]; if (cell.rock || cell.own === i) return; if (cell.own >= 0) P[cell.own].cnt--; cell.own = i; p.cnt++; cell.m.material.color.copy(p.col); cell.pop = 1; if (sndT <= 0) { sndT = .06; C.tone(500 + ri(300), 0, .03, 'sine', .02); } }); });
-      cells.forEach(c => { if (c.pop) { c.pop = Math.max(0, c.pop - dt * 4); c.m.scale.y = 1 + c.pop * 2; } });
+        [[p.mon.position.x, p.mon.position.z], [fx, fz]].forEach(([x, z]) => { const c = Math.floor(x + H), r = Math.floor(z + H); if (c < 0 || r < 0 || c >= N || r >= N) return; const cell = cells[r * N + c]; if (cell.rock || cell.own === i) return; if (cell.own >= 0) P[cell.own].cnt--; cell.own = i; p.cnt++; cell.tint = p.tint; cell.dir = Math.abs(p.vx) > Math.abs(p.vz) ? 0 : 1; BD.paint(cell); if (sndT <= 0) { sndT = .06; C.tone(500 + ri(300), 0, .03, 'sine', .02); } }); });
+      BD.update(dt);
       P.forEach((p, i) => tg.set(i, pct(i) + '%')); tg.place(); return t > 25; });
     off(); ck.rm(); await C.banner('¡Alto! Veamos el jardín…', 1200); st.look(new TH.Vector3(0, 0, 0), 9, 14); await sleep(900);
     const order = F.rankBy(n, i => P[i].cnt); act(P[order[0]].mon, 'cheer', 2.4); C.sfx.fan(); st.burst(P[order[0]].mon.position.clone().setY(1.6), ['#ffd45a', '#fff', COLS[order[0]]], 30, { spd: 4 });
@@ -347,10 +479,9 @@ const pads3 = (players, onPick) => { const C = X(), box = document.createElement
 MINI.kasa = { n: '¿Dónde está Tanuki?', e: '👒', get noDress() { return !!(G.FZ_SCN3 && G.FZ_SCN3.on()); }, d: 'Tanuki se esconde debajo de uno de los 3 sombreros de paja… ¡y los sombreros se revuelven! No le quites el ojo. Cuando paren, elige 1, 2 o 3 con tus botones. Se revuelven cada vez más rápido, ¡hasta volverse locos! 4 rondas: gana quien más veces encuentre a Tanuki.', how: () => '👆 Elige 1, 2 o 3',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#ffd9a8', '#ffeed6', '#fff8ec'); st.setScene(sc); const n = S0.pl.length, PT = G.FZ_PARTS;
     F.floor(sc, 0xcfc6b4, 90); const KCAM = G.FZ_SCN3 && G.FZ_SCN3.on() ? [new TH.Vector3(0, 2, .6), 9.4, 2.1] : [new TH.Vector3(0, 1.3, .6), 8.8, 3.2]; if (G.FZ_SCN3 && G.FZ_SCN3.on()) kasaDeco(st, sc); else { const hl = PT.hall(7, 3.4); hl.position.set(0, 0, -6); sc.add(hl); [-4.5, 4.5].forEach(x => { const l = PT.lanternStone(1.1); l.position.set(x, 0, -2.5); sc.add(l); }); for (let k = 0; k < 4; k++) { const t = PT.tree(k % 2 === 0, 1.5); t.position.set((k < 2 ? -1 : 1) * (7 + (k % 2) * 2.2), 0, -3 - k % 2); sc.add(t); } }
-    const tab = mesh(new TH.BoxGeometry(6, .2, 2.2), Mt(0xc8202a, { roughness: .4 })); tab.position.set(0, .9, 0); sc.add(tab); const cloth = mesh(new TH.BoxGeometry(6.02, .7, 2.22), Mt(0x8a1a1a)); cloth.position.set(0, .55, 0); sc.add(cloth);
-    const SX = [-2, 0, 2]; const nums = SX.map((x, k) => { const s = C.emojiSprite(String(k + 1), .55, '#5a2a12'); s.position.set(x, 1.15, 1.25); sc.add(s); return s; });
+    const SX = [-2, 0, 2]; kasaTable(sc, SX); // mesa con mantel de brocado y placas 1-2-3
     if (G.FZ_GPON && G.FZ_GPON() && G.FZ_GPSPRITE) SX.forEach((x, k) => { const s = G.FZ_GPSPRITE([2, 0, 1][k], 1.25); /* izquierda = botón izquierdo, centro = abajo, derecha = derecho */ s.position.set(x, .55, 1.35); sc.add(s); }); // con control: A / B / X debajo de cada número (Mario)
-    const hat = () => { const g = new TH.Group(); const c = mesh(new TH.ConeGeometry(.62, .85, 24, 1, true), Mt(0xe2c27a, { side: 2, roughness: 1 })); c.position.y = .43; g.add(c); const band = mesh(new TH.TorusGeometry(.5, .04, 6, 24), Mt(0xc8202a)); band.rotation.x = Math.PI / 2; band.position.y = .2; g.add(band); const tip = mesh(new TH.SphereGeometry(.07, 8, 6), Mt(0xc9a26b)); tip.position.y = .86; g.add(tip); return g; };
+    const hat = kasaHat; // sombrero kasa de paja tejida
     const H3 = SX.map(x => { const h = hat(); h.position.set(x, 1, 0); sc.add(h); return h; }); let slot = [0, 1, 2]; // slot[k] = sombrero que está en la posición k
     const tanu = new TH.Group(); tanu.position.set(0, 1.35, 0); sc.add(tanu); try { const tm = await C.makeMon({ pj: 'tanuki' }, .5); tm.position.y = -.33; tm.userData.noTag = 1; tanu.add(tm); } catch (e) { tanu.add(C.emojiSprite('🦝', .9)); }
     // jugadores a los lados de la mesa
