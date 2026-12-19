@@ -59,6 +59,36 @@ const tkCss = () => { if (document.getElementById('fz-tk-css')) return; const s 
 .fz-tkj .casi{color:#ffe9a8}.fz-tkj .bien{color:#9fe7ff}.fz-tkj .malo{color:#ff8a8a}
 @keyframes fzTkJ{0%{opacity:0;transform:translate(-50%,-30%) scale(.5)}25%{opacity:1;transform:translate(-50%,-60%) scale(1.15)}70%{opacity:1;transform:translate(-50%,-80%) scale(1)}100%{opacity:0;transform:translate(-50%,-110%) scale(.95)}}`;
   document.head.appendChild(s); };
+
+// ---------- piezas premium de Don-Don Taiko: nagadō-daiko de barril con tachuelas, mitsudomoe, asas y base de madera ----------
+const taikoKit = () => { const TH = T(), C = X(), FX2 = G.FZ_FX2;
+  const B = FX2.B(), R0 = .74, R1 = .86, HL = .6, N = 8; // barril que se abomba al centro (eje y; luego se acuesta)
+  for (let k = 0; k < N; k++) { const y0 = -HL + k * 2 * HL / N, y1 = y0 + 2 * HL / N, r = (y) => R0 + (R1 - R0) * (1 - (y / HL) ** 2); B.addG(new TH.CylinderGeometry(r(y1), r(y0), y1 - y0, 32, 1, true), 0, (y0 + y1) / 2, 0, 0, k % 2 ? 0x9a3a16 : 0x8e3412); }
+  for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; B.add('box', Math.cos(a) * (R1 - .005), 0, Math.sin(a) * (R1 - .005), .012, 1.05, .03, 0x6a2408, -a); } // juntas de las duelas
+  [-1, 1].forEach(sd => { B.addG(new TH.CylinderGeometry(R0 + .03, R0 + .03, .08, 32, 1, true), 0, sd * (HL + .02), 0, 0, 0xefe3c4); // orilla de piel
+    for (let k = 0; k < 30; k++) { const a = k / 30 * Math.PI * 2; B.add('sph', Math.cos(a) * (R0 + .045), sd * (HL - .03), Math.sin(a) * (R0 + .045), .05, .05, .05, 0xe8c25a); } }); // tachuelas byō
+  [-1, 1].forEach(sd => { B.add('box', sd * (R1 + .03), 0, 0, .06, .16, .12, 0xc9a040).add('tor', sd * (R1 + .1), 0, 0, .3, .3, .3, 0xd9b050, 0, 0, Math.PI / 2); }); // asas kan
+  const barrel = B.mesh({ m: { flatShading: false, roughness: .35, metalness: .1 } });
+  const skinTex = C.canvasTex(512, 512, (c, w) => { const cx = w / 2; const g = c.createRadialGradient(cx, cx, 30, cx, cx, cx); g.addColorStop(0, '#fbf3dc'); g.addColorStop(.85, '#efe1bd'); g.addColorStop(1, '#c9b38a'); c.fillStyle = g; c.fillRect(0, 0, w, w);
+    c.save(); c.translate(cx, cx); const R = 150; c.fillStyle = '#c8241c'; // mitsudomoe
+    for (let k = 0; k < 3; k++) { c.save(); c.rotate(k * Math.PI * 2 / 3); c.translate(0, -R * .48); c.rotate(2); const r = R * .46; c.beginPath(); c.arc(0, 0, r, Math.PI / 2, Math.PI * 3 / 2); c.arc(0, -r / 2, r / 2, Math.PI * 3 / 2, Math.PI / 2); c.arc(0, r / 2, r / 2, Math.PI * 3 / 2, Math.PI / 2, true); c.fill(); c.restore(); } c.restore();
+    c.strokeStyle = 'rgba(120,80,30,.35)'; c.lineWidth = 6; c.beginPath(); c.arc(cx, cx, cx - 30, 0, 7); c.stroke(); });
+  const skinM = new TH.MeshStandardMaterial({ map: skinTex, roughness: .75 }), skinG = new TH.CircleGeometry(R0 + .02, 40);
+  const S = FX2.B(), wd = 0x4a2c18, wd2 = 0x3a2010; // base: dos caballetes con travesaño
+  [-1, 1].forEach(sd => { const z = sd * .38; S.add('box', -.55, .3, z, .1, .66, .12, wd, 0, 0, -.5).add('box', .55, .3, z, .1, .66, .12, wd, 0, 0, .5).add('box', 0, .05, z, 1.7, .1, .16, wd2).add('box', 0, .5, z, 1.1, .1, .14, wd2)
+    .add('box', -.45, .56, z, .2, .16, .18, wd2).add('box', .45, .56, z, .2, .16, .18, wd2); });
+  S.add('box', 0, .5, 0, .08, .08, .8, wd2); const stand = S.mesh({ noise: .06, m: { roughness: .7 } });
+  const drum = () => { const g = new TH.Group(), d = new TH.Group(); d.position.y = 1.32; d.rotation.x = Math.PI / 2; d.add(barrel.clone()); g.add(d);
+    [-1, 1].forEach(sd => { const sk = new TH.Mesh(skinG, skinM); sk.position.set(0, 1.32, sd * (HL + .045)); sk.rotation.y = sd > 0 ? 0 : Math.PI; g.add(sk); });
+    g.add(stand.clone());
+    g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return g; };
+  // vía de madera lacada oscura con vetas y tablones
+  const laneTex = C.canvasTex(256, 1024, (c, w, h) => { c.fillStyle = '#2a1712'; c.fillRect(0, 0, w, h); for (let k = 0; k < 900; k++) { c.strokeStyle = `rgba(${Math.random() < .5 ? '90,50,30' : '20,8,4'},${Math.random() * .35})`; c.lineWidth = Math.random() * 2 + .5; const x = Math.random() * w; c.beginPath(); c.moveTo(x, Math.random() * h); c.lineTo(x + (Math.random() - .5) * 4, Math.random() * h); c.stroke(); }
+    c.fillStyle = 'rgba(0,0,0,.45)'; for (let x = 0; x < w; x += 64) c.fillRect(x, 0, 3, h); const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(255,200,120,.0)'); g.addColorStop(.5, 'rgba(255,200,120,.12)'); g.addColorStop(1, 'rgba(255,200,120,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
+  // aro dorado de metal sobre el aro plano (se ve 3D y brilla)
+  const grG = new TH.TorusGeometry(.8, .05, 10, 48), grM = new TH.MeshStandardMaterial({ color: 0xffd25a, metalness: .9, roughness: .25, emissive: 0x6a4a00, emissiveIntensity: .6 });
+  const goldRing = () => { const m = new TH.Mesh(grG, grM); m.rotation.x = -Math.PI / 2; return m; };
+  return { drum, laneTex, goldRing }; };
 MINI.taiko = { n: 'Tambores Taiko', e: '🥁', d: 'Bajan darumas de tu color por tu vía. Toca justo cuando lleguen al aro dorado: Perfecto, Casi perfecto, Bueno o Malo. ¡Encadena perfectos para sumar más!', how: () => '👆 Toca al ritmo',
   run: async (S0) => {
     const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#2a1a4a', '#6a3a7a', '#ff9a6b'); st.setScene(sc); const n = S0.pl.length, W = 2.6, L = 14, SPD = 7; tkCss();
@@ -68,12 +98,12 @@ MINI.taiko = { n: 'Tambores Taiko', e: '🥁', d: 'Bajan darumas de tu color por
     // materiales compartidos: todas las vías, aros y tambores se ven exactamente iguales
     const mLane = Mt(0x2a1a14, { roughness: .55 }), mEdge = Mt(0xd9a630, { roughness: .3, metalness: .7 }), mTie = Mt(0x3a2418, { roughness: .8 }), mBody = Mt(0x8a3a1a, { roughness: .45 }), mSkin = Mt(0xf3e9d2, { roughness: .7 }), mRing = new TH.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: .95 }), mIn = new TH.MeshBasicMaterial({ color: 0x4a3626 });
     const gLane = new TH.PlaneGeometry(W * .8, L), gEdge = new TH.BoxGeometry(.08, .06, L), gTie = new TH.BoxGeometry(W * .8, .02, .1), gRing = new TH.RingGeometry(.62, .8, 40), gIn = new TH.CircleGeometry(.62, 40);
-    const DAR = !!G.FZ_DARUMA3D, POOL = 10;
+    const DAR = !!G.FZ_DARUMA3D, POOL = 10, TKP = PREM && G.FZ_FX2 ? taikoKit() : null; if (TKP) { mLane.map = TKP.laneTex; mLane.color.set(0xffffff); mLane.needsUpdate = true; }
     for (let i = 0; i < n; i++) { const x = F.laneX(i, n, W);
       const lane = mesh(gLane, mLane); lane.rotation.x = -Math.PI / 2; lane.position.set(x, .02, -L / 2 + 1); sc.add(lane);
       [-1, 1].forEach(sd => sc.add(mesh(gEdge, mEdge, x + sd * W * .4, .05, -L / 2 + 1))); for (let z = 0; z < L; z += 1.4) sc.add(mesh(gTie, mTie, x, .03, 1 - z - .7));
-      const drumG = new TH.Group(); drumG.position.set(x, 0, 2.3); sc.add(drumG); const body = mesh(new TH.CylinderGeometry(.85, .85, 1, 24), mBody); body.rotation.x = Math.PI / 2; body.position.y = 1; drumG.add(body); const skin = mesh(new TH.CircleGeometry(.8, 24), mSkin); skin.position.set(0, 1, -.51); skin.rotation.y = Math.PI; drumG.add(skin);
-      const ring = mesh(gRing, mRing); ring.rotation.x = -Math.PI / 2; ring.position.set(x, .06, 0); sc.add(ring); const inn = mesh(gIn, mIn); inn.rotation.x = -Math.PI / 2; inn.position.set(x, .05, 0); sc.add(inn); ring.userData.tagY = 1.3;
+      const drumG = new TH.Group(); drumG.position.set(x, 0, 2.3); sc.add(drumG); if (TKP) drumG.add(TKP.drum()); else { const body = mesh(new TH.CylinderGeometry(.85, .85, 1, 24), mBody); body.rotation.x = Math.PI / 2; body.position.y = 1; drumG.add(body); const skin = mesh(new TH.CircleGeometry(.8, 24), mSkin); skin.position.set(0, 1, -.51); skin.rotation.y = Math.PI; drumG.add(skin); }
+      const ring = mesh(gRing, mRing); ring.rotation.x = -Math.PI / 2; ring.position.set(x, .06, 0); sc.add(ring); if (TKP) { const gr = TKP.goldRing(); gr.position.set(x, .07, 0); sc.add(gr); } const inn = mesh(gIn, mIn); inn.rotation.x = -Math.PI / 2; inn.position.set(x, .05, 0); sc.add(inn); ring.userData.tagY = 1.3;
       const mon = await C.makeMon(S0.pl[i].c, 1.15); mon.position.set(x, 0, 3.5); mon.rotation.y = Math.PI; sc.add(mon);
       // darumas del color del jugador (unos pocos que se reciclan: así no se llena la memoria del iPad)
       const pool = []; for (let k = 0; k < POOL; k++) { let d; try { d = DAR ? G.FZ_DARUMA3D({ col: col(i), s: .4, eyes: 2, lite: true }) : null; } catch (_) { d = null; } if (!d) { d = new TH.Group(); const b = mesh(new TH.SphereGeometry(.32, 16, 12), Mt(col(i), { roughness: .25 })); b.scale.y = 1.15; b.position.y = .36; d.add(b); }
@@ -109,15 +139,59 @@ MINI.taiko = { n: 'Tambores Taiko', e: '🥁', d: 'Bajan darumas de tu color por
   } };
 
 // ===================== 7) Carrera de caballitos (alternar) =====================
+
+// ---------- piezas premium de la Carrera de Caballitos (pista de tierra, vallas de concurso, barandal y meta) ----------
+// localStorage.kFzPrem = '0' vuelve a las piezas viejas (fotos de antes)
+const PREM = (() => { try { return localStorage.kFzPrem !== '0'; } catch (_) { return true; } })();
+// tierra rastrillada con huellas de cascos, carriles de cal y orillas de pasto
+const hipTrackMat = (n, LW, L) => { const C = X(), TH = T(), W = 512, H = 1024;
+  const tx = C.canvasTex(W, H, (c, w, h) => { c.fillStyle = '#c99a62'; c.fillRect(0, 0, w, h);
+    for (let k = 0; k < 9000; k++) { const v = Math.random(); c.fillStyle = v < .5 ? `rgba(120,80,40,${Math.random() * .25})` : `rgba(255,235,200,${Math.random() * .22})`; const r = Math.random() * 2.2 + .4; c.fillRect(Math.random() * w, Math.random() * h, r, r); }
+    c.strokeStyle = 'rgba(110,70,35,.16)'; c.lineWidth = 3; for (let y = 0; y < h; y += 9) { c.beginPath(); c.moveTo(0, y + Math.random() * 3); for (let x = 0; x <= w; x += 32) c.lineTo(x, y + Math.sin(x * .05 + y) * 1.5); c.stroke(); } // surcos del rastrillo
+    const lw = w / n; for (let i = 0; i < n; i++) { const cx = (i + .5) * lw; for (let y = 10; y < h; y += 46) [-1, 1].forEach(sd => { c.fillStyle = 'rgba(90,55,25,.33)'; c.beginPath(); c.ellipse(cx + sd * lw * .09 + (Math.random() - .5) * 6, y + sd * 12, 7, 9, 0, 0, 7); c.fill(); c.fillStyle = 'rgba(255,230,190,.25)'; c.beginPath(); c.ellipse(cx + sd * lw * .09, y + sd * 12 - 3, 6, 3, 0, 0, 7); c.fill(); }); }
+    c.fillStyle = 'rgba(255,255,250,.85)'; for (let i = 1; i < n; i++) { const x = i * lw; for (let y = 0; y < h; y += 2) c.fillRect(x - 2.5 + Math.sin(y * .3) * .5, y, 5, 2); } // cal entre carriles
+    const g1 = c.createLinearGradient(0, 0, 14, 0); g1.addColorStop(0, '#6aa94a'); g1.addColorStop(1, 'rgba(106,169,74,0)'); c.fillStyle = g1; c.fillRect(0, 0, 14, h); const g2 = c.createLinearGradient(w, 0, w - 14, 0); g2.addColorStop(0, '#6aa94a'); g2.addColorStop(1, 'rgba(106,169,74,0)'); c.fillStyle = g2; c.fillRect(w - 14, 0, 14, h); });
+  tx.wrapS = TH.ClampToEdgeWrapping; tx.wrapT = TH.RepeatWrapping; tx.repeat.set(1, Math.max(1, Math.round(L / 12))); tx.anisotropy = 4;
+  return new TH.MeshStandardMaterial({ map: tx, roughness: .95, bumpMap: tx, bumpScale: .02 }); };
+// barandal blanco de hipódromo a los dos lados, con macetas de flores y banderines nobori cada tanto
+const hipRails = (sc, hw, L) => { const FX2 = G.FZ_FX2; if (!FX2) return; const B = FX2.B(), wh = 0xf6f3ec, sh = 0xd9d3c6;
+  [-1, 1].forEach(sd => { const x = sd * hw; for (let z = 6; z >= -L - 10; z -= 2.5) { B.add('box', x, .55, z, .12, 1.1, .12, wh).add('box', x, 1.13, z, .18, .06, .18, sh); }
+    B.add('box', x, 1.02, -L / 2 - 2, .1, .14, L + 16, wh).add('box', x, .62, -L / 2 - 2, .06, .1, L + 16, wh);
+    for (let z = 2; z >= -L - 6; z -= 7.5) { const bx = x + sd * .55; B.add('box', bx, .18, z, .5, .36, 1.6, 0x7a5232).add('box', bx, .37, z, .52, .04, 1.62, 0x5c3c22);
+      for (let k = 0; k < 7; k++) { const fz = z - .65 + k * .22; B.add('ico1', bx + (Math.random() - .5) * .2, .45, fz, .26, .2, .26, 0x3f8a3a); B.add('sph', bx + (Math.random() - .5) * .25, .56, fz + (Math.random() - .5) * .1, .11, .09, .11, [0xff5fa0, 0xffd23a, 0xffffff, 0xff7a3a, 0xb07aff][k % 5]); } }
+    for (let z = -4; z >= -L; z -= 15) { const fx = x + sd * 1.4, cl = [0xd42a1e, 0x2f6fd6, 0x22a060, 0xf0a020][Math.abs(Math.round(z / 15)) % 4]; B.add('cyl', fx, 2, z, .07, 4, .07, 0x3a2a1e).add('box', fx, 3.95, z + .45, .03, .06, 1, 0x3a2a1e).add('box', fx, 2.9, z + .45, .02, 2.1, .9, cl).add('box', fx, 3.82, z + .45, .025, .22, .92, 0xfaf6ea).add('box', fx, 1.9, z + .45, .025, .14, .92, 0xfaf6ea); } });
+  sc.add(B.mesh({ noise: .05, m: { flatShading: false } })); };
+// valla de concurso hípico: alas pintadas, barras a rayas, seto de ramitas y jardinera de flores (una sola malla compartida)
+const hipHurdleGeo = (LW) => { const FX2 = G.FZ_FX2, B = FX2.B(), w = Math.min(1.95, LW * .72), wx = w / 2 + .12, red = 0xd8262a, wh = 0xfbf8f0, blu = 0x2a5fc8;
+  [-1, 1].forEach(sd => { const x = sd * wx; // ala: poste grueso, panel con marco y remate
+    B.add('box', x, .55, 0, .14, 1.1, .14, wh).add('box', x + sd * .32, .42, 0, .1, .84, .1, wh).add('box', x + sd * .16, .58, 0, .4, .5, .05, blu).add('box', x + sd * .16, .84, 0, .46, .06, .08, wh).add('box', x + sd * .16, .33, 0, .46, .06, .08, wh)
+     .add('sph', x, 1.14, 0, .16, .16, .16, 0xffd23a).add('sph', x + sd * .32, .88, 0, .12, .12, .12, 0xffd23a).add('box', x + sd * .16, 0, 0, .7, .04, .34, 0x6b4a2e);
+    [.42, .7].forEach(y => B.add('box', x - sd * .1, y, 0, .06, .05, .12, 0x888888)); }); // soportes de las barras
+  [.42, .7].forEach((y, r) => { const N = 8; for (let k = 0; k < N; k++) { const x0 = -w / 2 + (k + .5) * w / N; B.add('cyl12', x0, y, .0, .11, w / N + .002, .11, (k + r) % 2 ? red : wh, 0, 0, Math.PI / 2); } });
+  for (let k = 0; k < 11; k++) { const x0 = -w / 2 + .05 + k * (w - .1) / 10; B.add('ico1', x0, .14, .18, .34, .3, .3, [0x3a7a2e, 0x4a8a34, 0x2f6a28][k % 3], k); B.add('cone4', x0 + .03, .3, .2, .05, .28, .05, 0x6b4a2e, 0, .2, (k % 2 - .5) * .4); }
+  B.add('box', 0, .07, .42, w * .9, .14, .26, 0x8a5a32).add('box', 0, .145, .42, w * .9 + .02, .02, .28, 0x5c3c22);
+  for (let k = 0; k < 9; k++) { const x0 = -w * .42 + k * w * .105; B.add('ico1', x0, .2, .42, .2, .14, .2, 0x3f8a3a); B.add('sph', x0 + .03, .26, .44, .09, .08, .09, [0xff5fa0, 0xffffff, 0xffd23a][k % 3]); }
+  return B.geometry({ noise: .04 }); };
+// meta: arco con letrero ゴール, banderas a cuadros y postes rojo y blanco
+const hipGoal = (sc, ar, w, L) => { const FX2 = G.FZ_FX2, C = X(), TH = T(); if (!FX2) return;
+  const sign = new TH.Mesh(new TH.BoxGeometry(2.6, .7, .1), [0, 0, 0, 0, 1, 1].map(() => null).map((_, k) => k >= 4 ? new TH.MeshStandardMaterial({ map: C.canvasTex(512, 140, (c, ww, hh) => { c.fillStyle = '#1d2a4a'; c.fillRect(0, 0, ww, hh); c.strokeStyle = '#ffd23a'; c.lineWidth = 10; c.strokeRect(8, 8, ww - 16, hh - 16); c.fillStyle = '#ffd23a'; c.font = '900 92px "Hiragino Mincho ProN",serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('ゴール', ww / 2, hh / 2 + 4); }), roughness: .5 }) : new TH.MeshStandardMaterial({ color: 0x1d2a4a })));
+  ar.visible = false; sign.position.set(0, 4.78, -L); sign.castShadow = true; sc.add(sign);
+  const B = FX2.B(); [-1, 1].forEach(sd => { const x = sd * (w / 2 + .9); for (let k = 0; k < 8; k++) B.add('cyl12', x, .25 + k * .5, -L, .2, .5, .2, k % 2 ? 0xd8262a : 0xfbf8f0); B.add('sph', x, 4.15, -L, .32, .32, .32, 0xffd23a);
+    B.add('cyl', x, 4.8, -L, .05, 1.3, .05, 0x3a2a1e); for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) B.add('box', x - sd * (.15 + i * .2), 5.25 - j * .2, -L, .2, .2, .02, (i + j) % 2 ? 0x1c1c22 : 0xfbf8f0); });
+  const bw = w + 1.8; B.add('box', 0, 4.15, -L, bw, .32, .3, 0xd8262a).add('box', 0, 4.36, -L, bw + .3, .1, .4, 0x2a2a30).add('box', 0, 3.75, -L, bw, .14, .2, 0xfbf8f0);
+  for (let k = 0; k < 14; k++) { const x = -bw / 2 + .4 + k * (bw - .8) / 13; B.add('cyl', x, 3.55, -L + .05, .02, .3, .02, 0x3a2a1e).add('sph', x, 3.28, -L + .05, .3, .38, .3, k % 2 ? 0xd42a1e : 0xffd23a).add('cyl12', x, 3.48, -L + .05, .2, .05, .2, 0x2a2a30).add('cyl12', x, 3.08, -L + .05, .2, .05, .2, 0x2a2a30); } // farolitos colgando
+  sc.add(B.mesh({ m: { flatShading: false } })); };
 MINI.caballitos = { n: 'Carrera de Caballitos', e: '🐴', d: 'Cada quien monta un caballito de juguete. Alterna ◀ ▶ para galopar: arranca despacio y va tomando vuelo poco a poco. Cuando se acerque una valla, el botón ⤴️ brilla: tócalo a tiempo para saltarla. Si chocas, te tambaleas un momento y la brincas con ⤴️. ¡Gana quien cruce primero la meta!', how: () => '◀ ▶ alterna para galopar · ⤴️ salta las vallas',
   run: async (S0) => {
     const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#8fd3ff', '#e2f6ff', '#fff6dc'); st.setScene(sc); const n = S0.pl.length, LW = 2.8, L = 90;
     const PA = G.FZ_PAIS && G.FZ_PAIS(st, sc, 'dia', { c: [0, -50], birds: true, r: 220, land: [{ k: 'castillo', a: 26, r: 120 }, { k: 'pagoda', a: -30, r: 100 }] });
-    F.floor(sc, 0x8fd16a, 300); const track = mesh(new TH.PlaneGeometry(n * LW + 1, L + 20), Mt(0xd9b07a, { roughness: 1 })); track.rotation.x = -Math.PI / 2; track.position.set(0, .01, -L / 2 + 4); sc.add(track);
+    F.floor(sc, 0x8fd16a, 300); const track = mesh(new TH.PlaneGeometry(n * LW + 1, L + 20), PREM ? hipTrackMat(n, LW, L + 20) : Mt(0xd9b07a, { roughness: 1 })); track.rotation.x = -Math.PI / 2; track.position.set(0, .01, -L / 2 + 4); sc.add(track);
+    if (PREM) hipRails(sc, n * LW / 2 + .5, L);
     const fences = [20, 42, 64, 80]; const lx = (i) => F.laneX(i, n, LW);
+    if (PREM) { const hg = hipHurdleGeo(LW), hm = new TH.MeshStandardMaterial({ vertexColors: true, roughness: .6 }); fences.forEach(z => { for (let i = 0; i < n; i++) { const f = new TH.Mesh(hg, hm); f.castShadow = f.receiveShadow = true; f.position.set(lx(i), 0, -z); sc.add(f); } }); } else
     fences.forEach(z => { for (let i = 0; i < n; i++) { const f = new TH.Group(); [-.9, .9].forEach(x => f.add(mesh(new TH.BoxGeometry(.12, .8, .12), Mt(0xffffff), x, .4, 0))); f.add(mesh(new TH.BoxGeometry(1.9, .14, .1), Mt(0xff4d6d), 0, .6, 0)); f.position.set(lx(i), 0, -z); sc.add(f); } });
     for (let k = 0; k < 40; k++) { const t2 = G.FZ_PARTS.tree(k % 3 === 0, rnd(1, 1.5)); t2.position.set((k % 2 ? 1 : -1) * (n * LW / 2 + rnd(2, 14)), 0, -rnd(-6, L + 10)); sc.add(t2); }
-    const finM = mesh(new TH.PlaneGeometry(n * LW, 1), new TH.MeshBasicMaterial({ color: 0xffffff })); finM.rotation.x = -Math.PI / 2; finM.position.set(0, .03, -L); sc.add(finM); const ar = G.FZ_PARTS.torii(1.6, 0xffc21a); ar.position.set(0, 0, -L); sc.add(ar);
+    const finM = mesh(new TH.PlaneGeometry(n * LW, 1.2), PREM ? new TH.MeshStandardMaterial({ map: X().canvasTex(256, 32, (c, w, h) => { for (let x = 0; x < 32; x++) for (let y = 0; y < 4; y++) { c.fillStyle = (x + y) % 2 ? '#1c1c22' : '#fbf7ee'; c.fillRect(x * 8, y * 8, 8, 8); } }), roughness: .8 }) : new TH.MeshBasicMaterial({ color: 0xffffff })); finM.rotation.x = -Math.PI / 2; finM.position.set(0, .03, -L); sc.add(finM); const ar = G.FZ_PARTS.torii(1.6, 0xffc21a); ar.position.set(0, 0, -L); sc.add(ar); if (PREM) hipGoal(sc, ar, n * LW, L);
     const horse = (c) => { const g = new TH.Group(), wood = Mt(c, { roughness: .5 }); const b = mesh(new TH.BoxGeometry(.6, .5, 1.4), wood, 0, .9, 0); g.add(b); const nk = mesh(new TH.BoxGeometry(.35, .7, .35), wood, 0, 1.3, -.6); nk.rotation.x = -.4; g.add(nk); const hd = mesh(new TH.BoxGeometry(.4, .35, .65), wood, 0, 1.6, -.9); g.add(hd);
       const mane = mesh(new TH.BoxGeometry(.12, .5, .5), Mt(0x3a2618), 0, 1.5, -.55); g.add(mane); [-.3, .3].forEach(x => [-.5, .5].forEach(z => g.add(mesh(new TH.CylinderGeometry(.06, .06, .6, 6), Mt(0x6b4423), x, .45, z)))); const rk = mesh(new TH.TorusGeometry(1.2, .06, 6, 24, Math.PI * .5), Mt(0x6b4423)); rk.rotation.set(0, Math.PI / 2, Math.PI * 1.25); rk.position.y = 1.3; g.add(rk);
       const st2 = mesh(new TH.ConeGeometry(.1, .4, 6), Mt(0xffffff), 0, 1.9, -.8); g.add(st2); return g; };
@@ -158,18 +232,58 @@ MINI.caballitos = { n: 'Carrera de Caballitos', e: '🐴', d: 'Cada quien monta 
   } };
 
 // ===================== 8) Lluvia de linternas (recolectar) =====================
+
+// ---------- piezas premium de Lluvia de Linternas ----------
+// tōrō de piedra estilo Kasuga (base, poste, plataforma, caja de fuego con ventanas encendidas, techo con hōju); todos en 2 mallas
+const toroRing = (sc, rad, N) => toroAt(sc, [...Array(N).keys()].map(k => { const a = k / N * Math.PI * 2; return [Math.cos(a) * rad, Math.sin(a) * rad, -a + Math.PI / 2, 1]; }));
+const toroAt = (sc, pts) => { const FX2 = G.FZ_FX2, B = FX2.B(), L = FX2.B(), TH = T(), st0 = 0x9d978a, st1 = 0x8a8478, st2 = 0xb0aa9c;
+  for (const [x, z, ry] of pts) {
+    B.add('cyl6', x, .1, z, .95, .2, .95, st1, ry).add('cyl6', x, .26, z, .7, .14, .7, st0, ry).add('cyl12', x, .75, z, .28, .9, .28, st2, ry).add('cyl12', x, .74, z, .34, .06, .34, st1, ry)
+     .add('cyl6', x, 1.28, z, .85, .16, .85, st0, ry).add('cyl6', x, 1.38, z, .64, .06, .64, st1, ry);
+    { const c = Math.cos(ry), s2 = Math.sin(ry); [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([u, v]) => B.add('box', x + (u * c + v * s2) * .21, 1.62, z + (-u * s2 + v * c) * .21, .09, .46, .09, st2, ry)); }
+    L.add('box', x, 1.62, z, .36, .32, .36, 0xffc060, ry);
+    B.add('cyl6', x, 1.92, z, 1.1, .1, 1.1, st1, ry).add('cone', x, 2.14, z, 1.05, .36, 1.05, st0, ry).add('cyl12', x, 2.36, z, .14, .1, .14, st1, ry).add('sph', x, 2.48, z, .18, .22, .18, st2, ry);
+    [0, 1, 2, 3, 4, 5].forEach(j => { const b = ry + j / 6 * Math.PI * 2 + Math.PI / 6; B.add('sph', x + Math.cos(b) * .53, 1.99, z + Math.sin(b) * .53, .09, .09, .09, st1); }); } // warabite: puntas del techo
+  const m = B.mesh({ noise: .08, ao: true, m: { flatShading: false, roughness: .95 } }); sc.add(m);
+  const lm = L.mesh({ cast: false, mat: new TH.MeshBasicMaterial({ vertexColors: true }) }); sc.add(lm); };
+// linternas que caen: chōchin rojo (1) y dorado (3) de papel con kanji, nube de lluvia con gotas; sombra suave
+const lanKit = (st) => { const TH = T(), C = X();
+  const paper = (bg, ink, kj) => C.canvasTex(512, 256, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, bg[0]); g.addColorStop(.5, bg[1]); g.addColorStop(1, bg[0]); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    c.strokeStyle = 'rgba(0,0,0,.18)'; c.lineWidth = 3; for (let y = 8; y < h; y += 19) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); }
+    c.font = '900 150px "Hiragino Mincho ProN","Yu Mincho",serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = ink; [w * .25, w * .75].forEach(x => c.fillText(kj, x, h / 2 + 6)); });
+  const geoB = new TH.SphereGeometry(.36, 24, 16), geoR = new TH.TorusGeometry(.36, .012, 6, 28), geoC = new TH.CylinderGeometry(.2, .22, .1, 18), geoK = new TH.ConeGeometry(.05, .26, 8), geoH = new TH.TorusGeometry(.06, .015, 6, 12);
+  const mk = (bg, ink, kj, emi) => { const tx = paper(bg, ink, kj); return { body: new TH.MeshStandardMaterial({ map: tx, emissive: 0xffffff, emissiveMap: tx, emissiveIntensity: emi, roughness: .7 }), rib: new TH.MeshStandardMaterial({ color: 0x000000, transparent: true, opacity: .2 }) }; };
+  const RED = mk(['#a3140e', '#ff3a22'], '#1a0a06', '祭', .75), GOLD = mk(['#c48a10', '#ffe27a'], '#7a1206', '福', .95);
+  const blk = new TH.MeshStandardMaterial({ color: 0x1b1714, roughness: .45, metalness: .3 }), gold = new TH.MeshStandardMaterial({ color: 0xffd25a, roughness: .25, metalness: .85, emissive: 0x5a3a00, emissiveIntensity: .4 });
+  const lantern = (gold2) => { const g = new TH.Group(), Mx = gold2 ? GOLD : RED, b = new TH.Mesh(geoB, Mx.body); b.scale.y = 1.22; g.add(b);
+    for (let k = -3; k <= 3; k++) { const a = k / 4 * Math.PI / 2, r = new TH.Mesh(geoR, Mx.rib); r.scale.setScalar(Math.cos(a) * 1.01); r.rotation.x = Math.PI / 2; r.position.y = Math.sin(a) * .36 * 1.22; g.add(r); }
+    [1, -1].forEach(sd => { const c = new TH.Mesh(geoC, gold2 ? gold : blk); c.position.y = sd * .42; g.add(c); });
+    const h = new TH.Mesh(geoH, gold2 ? gold : blk); h.position.y = .52; g.add(h); const tas = new TH.Mesh(geoK, gold2 ? gold : RED.body); tas.position.y = -.58; tas.rotation.x = Math.PI; g.add(tas);
+    const gl = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: gold2 ? 0xffd25a : 0xff6a3a, transparent: true, opacity: gold2 ? .85 : .6, depthWrite: false, blending: TH.AdditiveBlending })); gl.scale.setScalar(gold2 ? 2.4 : 1.8); g.add(gl);
+    if (gold2) { const sp = []; for (let k = 0; k < 4; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xfff2b0, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); s.scale.setScalar(.25); g.add(s); sp.push(s); }
+      let t = Math.random() * 6; g.userData.tick = (dt) => { t += dt; sp.forEach((s, k) => { const a = t * 2.4 + k * 1.57; s.position.set(Math.cos(a) * .55, Math.sin(t * 3 + k) * .4, Math.sin(a) * .55); s.material.opacity = .5 + .5 * Math.sin(t * 9 + k * 2); }); g.rotation.z = Math.sin(t * 2.2) * .12; }; }
+    else { let t = Math.random() * 6; g.userData.tick = (dt) => { t += dt; g.rotation.z = Math.sin(t * 2.2) * .12; }; }
+    return g; };
+  // nube de lluvia: bolas suaves unidas en una malla (sombreado suave), panza oscura, gotas que caen
+  let cloudGeo = null; const cloudMat = new TH.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: false }), dropMat = new TH.MeshBasicMaterial({ color: 0x9fd0ff, transparent: true, opacity: .75 }), dropGeo = new TH.CylinderGeometry(.018, .018, .32, 4);
+  const cloud = () => { if (!cloudGeo) { const B = G.FZ_FX2.B(); [[0, .05, 0, .62], [.42, -.02, .1, .48], [-.44, -.03, -.05, .5], [.15, .28, -.08, .45], [-.2, .22, .12, .42], [.6, -.1, -.2, .34], [-.62, -.1, .18, .34], [0, -.12, .3, .42]].forEach(([x, y, z, r], k) => B.add('ico1', x, y, z, r * 2, r * 1.6, r * 2, k < 3 ? 0x6d7690 : 0x8a93ac, k)); B.add('ico1', 0, -.22, 0, 2, .5, 1.3, 0x4a5168); cloudGeo = B.geometry({ ao: true, ao0: .6 }); }
+    const g = new TH.Group(); g.add(new TH.Mesh(cloudGeo, cloudMat)); const ds = []; for (let k = 0; k < 9; k++) { const d = new TH.Mesh(dropGeo, dropMat); d.position.set((Math.random() - .5) * 1.2, -.3 - Math.random() * 1.4, (Math.random() - .5) * .8); g.add(d); ds.push(d); }
+    g.userData.tick = (dt) => { g.rotation.y -= dt * 2; ds.forEach(d => { d.position.y -= dt * 6; if (d.position.y < -1.9) d.position.y = -.3; }); }; return g; };
+  const shTex = C.canvasTex(128, 128, (c, w) => { const g = c.createRadialGradient(w / 2, w / 2, 2, w / 2, w / 2, w / 2); g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(.6, 'rgba(0,0,0,.25)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, w, w); }), shGeo = new TH.PlaneGeometry(1.3, 1.3), shMat = new TH.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false });
+  return { make: (kind) => kind === 'cloud' ? cloud() : lantern(kind === 'gold'), shadow: () => new TH.Mesh(shGeo, shMat) }; };
 MINI.linternas = { n: 'Lluvia de Linternas', e: '🏮', d: 'Caen linternas del cielo: atrápalas con tu palanca. Las doradas valen 3. ¡Cuidado con las nubes de lluvia, te dejan mojado y lento!', how: () => '🕹️ Muévete',
   run: async (S0) => {
     const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#1c2a5a', '#4a3a7a', '#ff9a6b'); st.setScene(sc); const n = S0.pl.length, R = 7;
     if (G.FZ_PAIS && G.FZ_PAIS(st, sc, 'noche', { hanabi: true, lanterns: true, r: 170 })) G.FZ_PAIS.set(st, sc, 'santuario', { z0: -10, night: true, w: 8 });
     F.floor(sc, 0x3a5a3a, 100); const plaza = mesh(new TH.CylinderGeometry(R + .4, R + .6, .3, 48), (G.FZ_PAIS && G.FZ_DRESS && G.FZ_DRESS.floorMat(0xb8b2a4, 16)) || Mt(0xc9b78a), 0, .15, 0); sc.add(plaza);
-    for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, l = G.FZ_PARTS.lanternStone(1.2); l.position.set(Math.cos(a) * (R + 1.6), 0, Math.sin(a) * (R + 1.6)); sc.add(l); }
+    if (PREM && G.FZ_FX2) toroRing(sc, R + 1.6, 16); else for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, l = G.FZ_PARTS.lanternStone(1.2); l.position.set(Math.cos(a) * (R + 1.6), 0, Math.sin(a) * (R + 1.6)); sc.add(l); }
+    const LK = PREM ? lanKit(st) : null;
     for (let k = 0; k < 60; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffd45a, transparent: true, opacity: .6, depthWrite: false })); s.position.set(rnd(-40, 40), rnd(8, 25), rnd(-40, -10)); s.scale.setScalar(rnd(.2, .6)); sc.add(s); }
     const P = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + .7; const mon = await C.makeMon(S0.pl[i].c, 1.3); mon.position.set(Math.cos(a) * 3, .3, Math.sin(a) * 3); sc.add(mon); const ring = mesh(new TH.RingGeometry(.6, .8, 24), new TH.MeshBasicMaterial({ color: col(i) })); ring.rotation.x = -Math.PI / 2; ring.position.y = .02; mon.add(ring); P.push({ mon, in: [0, 0], v: new TH.Vector3(), sc: 0, wet: 0, cpu: G.FZ_CPU(S0.pl[i]), tgt: null }); }
     st.look(new TH.Vector3(0, 0, .5), 11, 12); st.camP.copy(st.camT);
     const drops = []; const spawn = () => { const k = Math.random(), kind = k < .14 ? 'cloud' : k < .3 ? 'gold' : 'red'; const a = rnd(0, 6.28), r = Math.sqrt(Math.random()) * (R - .6); let o;
-      if (kind === 'cloud') { o = new TH.Group(); for (let j = 0; j < 3; j++) o.add(mesh(new TH.SphereGeometry(.5, 10, 8), Mt(0x55607a), (j - 1) * .5, 0, 0)); } else { o = G.FZ_PARTS.daruma ? new TH.Group() : new TH.Group(); const ch = mesh(new TH.SphereGeometry(.38, 14, 10), Mt(kind === 'gold' ? 0xffd45a : 0xd7261e, { emissive: kind === 'gold' ? 0x8a6a00 : 0x6a0a00, emissiveIntensity: .6 })); ch.scale.y = 1.25; o.add(ch); }
-      o.position.set(Math.cos(a) * r, 12, Math.sin(a) * r); sc.add(o); const sh = mesh(new TH.CircleGeometry(.5, 16), new TH.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .25 })); sh.rotation.x = -Math.PI / 2; sh.position.set(o.position.x, .32, o.position.z); sc.add(sh); drops.push({ o, sh, kind, vy: -rnd(3.5, 5) }); };
+      if (LK) o = LK.make(kind); else if (kind === 'cloud') { o = new TH.Group(); for (let j = 0; j < 3; j++) o.add(mesh(new TH.SphereGeometry(.5, 10, 8), Mt(0x55607a), (j - 1) * .5, 0, 0)); } else { o = G.FZ_PARTS.daruma ? new TH.Group() : new TH.Group(); const ch = mesh(new TH.SphereGeometry(.38, 14, 10), Mt(kind === 'gold' ? 0xffd45a : 0xd7261e, { emissive: kind === 'gold' ? 0x8a6a00 : 0x6a0a00, emissiveIntensity: .6 })); ch.scale.y = 1.25; o.add(ch); }
+      o.position.set(Math.cos(a) * r, 12, Math.sin(a) * r); sc.add(o); const sh = LK ? LK.shadow() : mesh(new TH.CircleGeometry(.5, 16), new TH.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .25 })); sh.rotation.x = -Math.PI / 2; sh.position.set(o.position.x, .32, o.position.z); sc.add(sh); drops.push({ o, sh, kind, vy: -rnd(3.5, 5) }); };
     const off = C.pads(S0.pl, 'stick', (i, x, y) => { P[i].in = [x, y]; }); await C.countdown(); const D = 30, ck = F.clock(D); let acc = 0;
     const tg = F.tags(st, P.map(p => p.mon), 'sm');
     await F.runLoop(st, (t, dt) => { ck.set(t); acc += dt * (1.6 + t * .06); while (acc > 1) { acc -= 1; spawn(); }
@@ -177,7 +291,7 @@ MINI.linternas = { n: 'Lluvia de Linternas', e: '🏮', d: 'Caen linternas del c
         const sp = p.wet > 0 ? 2.5 : 7; p.wet -= dt; p.v.x += (p.in[0] * sp - p.v.x) * Math.min(1, dt * 8); p.v.z += (p.in[1] * sp - p.v.z) * Math.min(1, dt * 8); p.mon.position.x += p.v.x * dt; p.mon.position.z += p.v.z * dt;
         const r = Math.hypot(p.mon.position.x, p.mon.position.z); if (r > R - .4) { p.mon.position.x *= (R - .4) / r; p.mon.position.z *= (R - .4) / r; } if (Math.hypot(p.v.x, p.v.z) > .5) C.turnTo(p.mon, Math.atan2(p.v.x, p.v.z), dt); p.mon.userData.lean = Math.min(.3, Math.hypot(p.v.x, p.v.z) * .04); tg.set(i, `${p.wet > 0 ? '💧' : '🏮'} ${p.sc}`); });
       C.sep(P.map(p => ({ o: p.mon, v: p.v })), { R: R - .4 }); // no se atraviesan: se empujan suavecito
-      for (let k = drops.length - 1; k >= 0; k--) { const d = drops[k]; d.o.position.y += d.vy * dt; d.o.rotation.y += dt * 2; d.sh.scale.setScalar(Math.max(.3, 1.4 - d.o.position.y / 12));
+      for (let k = drops.length - 1; k >= 0; k--) { const d = drops[k]; d.o.position.y += d.vy * dt; d.o.rotation.y += dt * 2; if (d.o.userData.tick) d.o.userData.tick(dt); d.sh.scale.setScalar(Math.max(.3, 1.4 - d.o.position.y / 12));
         if (d.o.position.y < 1.6) { const who = P.findIndex(p => Math.hypot(p.mon.position.x - d.o.position.x, p.mon.position.z - d.o.position.z) < .95); if (who >= 0 || d.o.position.y < .3) { if (who >= 0) { const p = P[who]; if (d.kind === 'cloud') { p.wet = 2; C.sfx.lose(); st.burst(d.o.position.clone(), '#7ab8ff', 20, { spd: 3, g: 6 }); } else { p.sc += d.kind === 'gold' ? 3 : 1; C.sfx.coin(d.kind === 'gold' ? 3 : 1); p.mon.userData.hitK = .5; st.burst(d.o.position.clone(), d.kind === 'gold' ? ['#ffd45a', '#fff'] : ['#ff4d4d', '#ffd45a'], 14, { spd: 3 }); } } else if (d.kind === 'cloud') st.burst(d.o.position.clone(), '#7ab8ff', 10, { spd: 2, g: 6 }); sc.remove(d.o); sc.remove(d.sh); drops.splice(k, 1); } } }
       tg.place(); return t >= D; });
     off(); ck.rm(); drops.forEach(d => { sc.remove(d.o); sc.remove(d.sh); }); await sleep(1200); tg.rm(); return F.rankBy(n, i => P[i].sc);
@@ -222,7 +336,7 @@ const festBack = (st, sc) => { const TH = T(), FX2 = G.FZ_FX2, PT = G.FZ_PARTS, 
     if (FX2.stall) [[-8.5, -6, .5], [8.5, -6, -.5], [-9.5, -1, .9], [9.5, -1, -.9]].forEach(([x, z, ry], k) => { const s = FX2.stall([0xe0392b, 0x2f7dff, 0xff5fb0, 0x22c070][k]); s.position.set(x, 0, z); s.rotation.y = ry; s.scale.setScalar(1.5); sc.add(s); });
     if (FX2.chochin) for (let k = -7; k <= 7; k++) for (const z of [-9, -13]) { const c = FX2.chochin(.22, k % 2 ? 0xd42a1e : 0xffd23a); c.position.set(k * 1.5, 4.6 - Math.cos(k / 7 * 1.4) * .9 + (z + 9) * -.1, z); sc.add(c); }
   } else { const h = PT.hall(10, 4); h.position.set(0, 0, -20); sc.add(h); }
-  for (const x of [-6.5, 6.5]) { const l = PT.lanternStone(1.4); l.position.set(x, 0, -3); sc.add(l); }
+  if (PREM && FX2) toroAt(sc, [[-6.5, -3, 0], [6.5, -3, 0]], 1.15); else for (const x of [-6.5, 6.5]) { const l = PT.lanternStone(1.4); l.position.set(x, 0, -3); sc.add(l); }
   for (let k = 0; k < 7; k++) { const m = mesh(new TH.ConeGeometry(rnd(9, 13), rnd(7, 11), 9), Mt([0x1f5a6a, 0x2a4a7a, 0x233f66][k % 3], { flatShading: true })); m.position.set(-36 + k * 12, 2.5, -45 - rnd(0, 8)); sc.add(m); }
   const moon = new TH.Mesh(new TH.SphereGeometry(3, 24, 16), new TH.MeshBasicMaterial({ color: 0xfff2c0 })); moon.position.set(22, 26, -70); sc.add(moon); };
 // 4 botones táctiles en rombo; orden en el DOM = abajo, derecha, izquierda, arriba (así el control físico usa la misma posición)
@@ -233,13 +347,24 @@ const pads4 = (players, onInput) => { const C = X(), box = document.createElemen
     el.querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); onInput(i, +b.dataset.s); })); });
   const kd = (e) => { if (e.repeat) return; const m = { ArrowUp: [0, 0], ArrowRight: [0, 1], ArrowDown: [0, 2], ArrowLeft: [0, 3], w: [1, 0], d: [1, 1], s: [1, 2], a: [1, 3] }[e.key]; if (m && hs[m[0]] != null) { e.preventDefault(); onInput(hs[m[0]], m[1]); } };
   addEventListener('keydown', kd); document.getElementById('fzov').appendChild(box); return () => { box.remove(); removeEventListener('keydown', kd); }; };
+
+// tarima de laca negra con cojín zabuton del color del jugador (antes un disco plano)
+const memDais = (sc, x, z, c) => { const FX2 = G.FZ_FX2, B = FX2.B(); B.addG(new (T().CylinderGeometry)(.82, .88, .14, 40), x, .07, z, 0, 0x1d1714).addG(new (T().TorusGeometry)(.82, .03, 8, 48).rotateX(Math.PI / 2), x, .14, z, 0, 0xd9a630);
+  B.add('box', x, .2, z + .05, .95, .1, .95, c, .785).add('box', x, .255, z + .05, .9, .02, .9, FX2.shade(c, .08), .785); [[.42, 0], [-.42, 0], [0, .42], [0, -.42]].forEach(([dx, dz]) => B.add('sph', x + dx, .27, z + .05 + dz, .09, .06, .09, 0xd9a630)); B.add('sph', x, .29, z + .05, .1, .05, .1, 0xd9a630);
+  sc.add(B.mesh({ m: { flatShading: false, roughness: .4 } })); };
+// varita de bambú con travesaño de donde cuelgan los 4 farolitos del jugador
+const memYoke = (sc, x, z) => { const FX2 = G.FZ_FX2, B = FX2.B(), bam = 0x9aa94a, k = 0x6e7a2e; B.add('cyl12', x + .78, 1.6, z - .05, .07, 3.3, .07, bam); for (let y = .4; y < 3.2; y += .55) B.add('cyl12', x + .78, y, z - .05, .085, .05, .085, k);
+  B.add('cyl12', x + .15, 3.22, z, .06, 1.35, .06, bam, 0, 0, Math.PI / 2).add('sph', x - .52, 3.22, z, .08, .08, .08, k);
+  [[0, 2.97 + .2], [-.47, 2.55 + .2], [.47, 2.55 + .2]].forEach(([dx, y]) => B.add('cyl', x + dx, (3.22 + y) / 2, z, .012, 3.22 - y, .012, 0x1d1a16)); B.add('cyl', x, 2.38, z, .012, .3, .012, 0x1d1a16);
+  sc.add(B.mesh({ m: { flatShading: false, roughness: .6 } })); };
 MINI.memoria = { n: 'Farolitos Gemelos', e: '🏮', d: 'Tanuki enciende los <b>4 faroles</b> en un orden: △ arriba, ○ derecha, ✕ abajo y □ izquierda, como los botones de un control. ¡Repite el orden con tus 4 botones (o con los botones del control en la misma posición)! Cada ronda es más larga y más rápida; si te equivocas, quedas fuera.', how: () => '△ ○ ✕ □ Repite el orden',
   run: async (S0) => {
     const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#141a4a', '#4a3a8a', '#ff9a6a'); st.setScene(sc); if (!(G.FZ_PAIS && G.FZ_PAIS(st, sc, 'noche', { hanabi: true, lanterns: true, r: 170 }))) sc.fog && (sc.fog.near = 30, sc.fog.far = 110); const n = S0.pl.length, W = 3;
     sc.children.filter(o => o.isLight).forEach(l => l.intensity *= .8); festBack(st, sc);
     // armazón de madera con los 4 faroles colgando en rombo
     const CX = 0, CY = 5.1, CZ = -5.2, wood = Mt(0x6b3a1e, { roughness: .8 }), red = Mt(0xe0261e, { roughness: .5 });
-    [-3.4, 3.4].forEach(x => { const p = mesh(new TH.BoxGeometry(.32, 7.8, .32), red); p.position.set(x, 3.9, CZ); sc.add(p); const b = mesh(new TH.CylinderGeometry(.3, .36, .3, 12), Mt(0x222222)); b.position.set(x, .15, CZ); sc.add(b); });
+    [-3.4, 3.4].forEach(x => { const p = mesh(PREM ? new TH.CylinderGeometry(.17, .2, 7.8, 20) : new TH.BoxGeometry(.32, 7.8, .32), red); p.position.set(x, 3.9, CZ); sc.add(p); const b = mesh(new TH.CylinderGeometry(.3, .36, .3, 12), Mt(0x222222)); b.position.set(x, .15, CZ); sc.add(b);
+      if (PREM) [.32, 7.05].forEach(y => { const r = mesh(new TH.TorusGeometry(.2, .035, 8, 24), Mt(0xffd45a, { metalness: .8, roughness: .3 })); r.rotation.x = Math.PI / 2; r.position.set(x, y, CZ); sc.add(r); }); });
     const beam = mesh(new TH.BoxGeometry(8.2, .34, .4), Mt(0x1d1a16)); beam.position.set(0, 7.75, CZ); sc.add(beam); const beam2 = mesh(new TH.BoxGeometry(7.2, .24, .3), red); beam2.position.set(0, 7.2, CZ); sc.add(beam2);
     const big = LAN.map((L, s) => { const g = chochin(L, .62, st.glow); g.position.set(CX + L.x, CY + L.y, CZ + .1); sc.add(g);
       const top = CY + L.y + .85, cord = mesh(new TH.CylinderGeometry(.015, .015, 7.2 - top, 4), Mt(0x1d1a16)); cord.position.set(CX + L.x, (7.2 + top) / 2, CZ + .1); sc.add(cord); return g; });
@@ -249,16 +374,17 @@ MINI.memoria = { n: 'Farolitos Gemelos', e: '🏮', d: 'Tanuki enciende los <b>4
     let tan = G.FZ_TANUKI3D ? await G.FZ_TANUKI3D(1.7).catch(() => null) : null; if (!tan) tan = G.FZ_TANUKI(); if (tan.userData.props) tan.userData.props.forEach(o => o.visible = false);
     const troot = new TH.Group(); troot.position.set(0, .3, -3.4); troot.add(tan); sc.add(troot);
     const P = []; for (let i = 0; i < n; i++) { const x = F.laneX(i, n, W); const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(x, 0, 2); mon.rotation.y = Math.PI; sc.add(mon);
-      const ring = mesh(new TH.CylinderGeometry(.75, .75, .05, 28), new TH.MeshBasicMaterial({ color: C.COLS[i], transparent: true, opacity: .75 })); ring.position.set(x, .05, 2); sc.add(ring);
-      const mini = LAN.map((L, s) => { const l = mesh(new TH.SphereGeometry(.17, 14, 10), Mt(L.col, { emissive: L.col, emissiveIntensity: .1 })); l.scale.y = 1.25; l.position.set(x + L.x * .24, 2.55 + L.y * .24, 2); sc.add(l); return l; });
-      mon.userData.tagY = 3.3; P.push({ mon, mini, alive: true, pos: 0, best: 0, cpu: G.FZ_CPU(S0.pl[i]) }); }
+      if (PREM && G.FZ_FX2) memDais(sc, x, 2, col(i)); else { const ring = mesh(new TH.CylinderGeometry(.75, .75, .05, 28), new TH.MeshBasicMaterial({ color: C.COLS[i], transparent: true, opacity: .75 })); ring.position.set(x, .05, 2); sc.add(ring); }
+      const mini = LAN.map((L, s) => { if (PREM) { const l = chochin(L, .16, st.glow); l.position.set(x + L.x * .24, 2.55 + L.y * .24, 2); l.userData.glow.scale.setScalar(.9); l.remove(l.userData.lt); sc.add(l); l.material = l.userData.mat; return l; } const l = mesh(new TH.SphereGeometry(.17, 14, 10), Mt(L.col, { emissive: L.col, emissiveIntensity: .1 })); l.scale.y = 1.25; l.position.set(x + L.x * .24, 2.55 + L.y * .24, 2); sc.add(l); return l; });
+      if (PREM && G.FZ_FX2) memYoke(sc, x, 2);
+      mon.userData.tagY = PREM ? 3.62 : 3.3; P.push({ mon, mini, alive: true, pos: 0, best: 0, cpu: G.FZ_CPU(S0.pl[i]) }); }
     G.FZ_FIT(st, new TH.Vector3(0, 3.3, -1), 9 + n * .5, 2.6, (n - 1) / 2 * W + 1.2, 2); st.camP.copy(st.camT); const tg = F.tags(st, P.map(p => p.mon), 'sm');
     let bob = 0; const tanUpd = (t, dt) => { bob = Math.max(0, bob - dt * 3); troot.position.y = .3 + Math.sin(bob * Math.PI) * .35; };
     st.upd && st.upd.push && st.upd.push(tanUpd);
     const light = (s, on) => { const u = big[s].userData; u.mat.emissiveIntensity = on ? 1.1 : .08; u.lt.intensity = on ? 3.5 : 0; u.glow.material.opacity = on ? .95 : 0; big[s].scale.setScalar(on ? 1.12 : 1); };
     const flash = async (s, ms) => { light(s, true); bob = 1; troot.rotation.y = [0, -.5, 0, .5][s]; C.tone(LAN[s].f, 0, ms / 1000, 'triangle', .1); await sleep(ms); light(s, false); await sleep(Math.max(70, ms * .25)); };
     const seq = []; let phase = 'show';
-    const press = (i, s) => { const p = P[i]; if (phase !== 'input' || !p.alive || p.pos >= seq.length) return; const m = p.mini[s]; m.material.emissiveIntensity = 1.3; m.scale.setScalar(1.4); setTimeout(() => { m.material.emissiveIntensity = .1; m.scale.set(1, 1.25, 1); }, 200); C.tone(LAN[s].f, 0, .12, 'triangle', .06);
+    const press = (i, s) => { const p = P[i]; if (phase !== 'input' || !p.alive || p.pos >= seq.length) return; const m = p.mini[s]; m.material.emissiveIntensity = 1.3; m.scale.setScalar(1.4); if (m.userData.glow) m.userData.glow.material.opacity = .9; setTimeout(() => { m.material.emissiveIntensity = PREM ? .08 : .1; if (PREM) m.scale.setScalar(1); else m.scale.set(1, 1.25, 1); if (m.userData.glow) m.userData.glow.material.opacity = 0; }, 200); C.tone(LAN[s].f, 0, .12, 'triangle', .06);
       if (seq[p.pos] === s) { p.pos++; if (p.pos === seq.length) { p.best = seq.length; tg.set(i, '✅'); C.sfx.coin(1); } } else { p.alive = false; p.outAt = seq.length; tg.set(i, '❌ ' + LAN[seq[p.pos]].sym); C.sfx.lose(); p.mon.userData.hitK = 1; } };
     const off = pads4(S0.pl, press); await C.countdown();
     for (let round = 1; round <= 14; round++) { seq.push(ri(4)); if (round === 1) seq.push(ri(4)); phase = 'show'; P.forEach((p, i) => { p.pos = 0; if (p.alive) tg.set(i, `Ronda ${round}`); }); tg.place(); await C.banner(`👀 Mira bien: ${seq.length} faroles`, 900);
