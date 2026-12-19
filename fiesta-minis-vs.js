@@ -63,6 +63,7 @@ const lantern = (x, y, z, s = 1) => { const l = X().emojiSprite('🏮', s); l.po
 const sprite = (e, s, x, y, z) => { const o = X().emojiSprite(e, s); o.position.set(x, y, z); return o; };
 const fade = (o, op) => { o.material.transparent = true; o.material.opacity = op; };
 const vlook = (st, at, d, h) => { const a = st.cam.aspect || 1.5, k = a < 1.25 ? Math.max(1, Math.min(1.8, 1.1 / a) / (st.portrait ? 1.3 : 1)) : 1; st.look(at, d * k, h * (1 + (k - 1) * .6)); };
+const VP = () => G.FZ_VSP, ICO = (k) => (G.FZ_VSP && G.FZ_VSP.svg[k]) || '';
 const winFx = async (st, P, w) => { const C = X(); act(P[w].mon, 'cheer', 2.2); act(P[1 - w].mon, 'fall', 1.6); C.sfx.fan(); st.confetti(P[w].mon.getWorldPosition(new (T().Vector3)()).setY(3), 50); await sleep(1700); };
 
 // ===================== VS 1) Avioncitos de papel (mantener y soltar) =====================
@@ -72,14 +73,15 @@ DUEL.avion = { n: 'Avioncitos de Papel', e: '✈️', noDress: true, d: 'Mantén
     const washi = LU() ? C.canvasTex(256, 1024, (g, W, H) => { g.fillStyle = '#f6efdf'; g.fillRect(0, 0, W, H); for (let k = 0; k < 900; k++) { g.strokeStyle = `rgba(${150 + Math.random() * 60},${130 + Math.random() * 50},${100 + Math.random() * 40},.18)`; g.lineWidth = 1; const x = Math.random() * W, y = Math.random() * H, a = Math.random() * 6.3, l = 6 + Math.random() * 18; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
       g.fillStyle = '#c8202a'; g.fillRect(0, 0, 14, H); g.fillRect(W - 14, 0, 14, H); g.fillStyle = '#d9a63a'; g.fillRect(16, 0, 4, H); g.fillRect(W - 20, 0, 4, H); g.fillStyle = 'rgba(200,32,42,.35)'; for (let y = 20; y < H; y += 40) g.fillRect(W / 2 - 3, y, 6, 20); }) : null;
     for (let i = 0; i < 2; i++) { const lane = mesh(new TH.BoxGeometry(3, .03, 26), washi ? new TH.MeshStandardMaterial({ map: washi, roughness: .9 }) : Mt(i ? 0xe8f3d8 : 0xf3ead8)); lane.position.set(LX[i], .02, -11); sc.add(lane);
-      const tg = new TH.Group(); sc.add(tg); [[1.5, 0xffffff], [1.05, 0x3d8bff], [.6, 0xffd45a], [.25, 0xe0262e]].forEach(([r, c], k) => { const d = mesh(new TH.CylinderGeometry(r, r, .04, 32), Mt(c)); d.position.y = .05 + k * .012; tg.add(d); });
+      let tg; if (VP()) { tg = VP().target(); sc.add(tg); } else { tg = new TH.Group(); sc.add(tg); [[1.5, 0xffffff], [1.05, 0x3d8bff], [.6, 0xffd45a], [.25, 0xe0262e]].forEach(([r, c], k) => { const d = mesh(new TH.CylinderGeometry(r, r, .04, 32), Mt(c)); d.position.y = .05 + k * .012; tg.add(d); }); }
       const mon = await C.makeMon(S0.pl[i].c, 1.3); mon.position.set(LX[i] + (i ? .55 : -.55), 0, -.6); mon.rotation.y = Math.PI; mon.userData.noFace = true; sc.add(mon); // mira a la diana, no a la pantalla
-      const pl = new TH.Group(); const wing = new TH.BufferGeometry(); wing.setAttribute('position', new TH.Float32BufferAttribute([0, 0, -.5, -.35, 0, .3, 0, .06, .3, 0, 0, -.5, .35, 0, .3, 0, .06, .3], 3)); wing.computeVertexNormals();
-      const pm = new TH.Mesh(wing, new TH.MeshStandardMaterial({ color: [0xff8aa8, 0x8ab4ff][i], side: 2, roughness: .7 })); pm.castShadow = true; pl.add(pm); pl.scale.setScalar(.9); sc.add(pl);
-      P.push({ mon, tg, pl, pts: 0, pow: 0, hold: false, done: false, land: null, cpu: cpu(S0, i), lane }); }
+      let pl, trail = null; if (VP()) { pl = VP().plane(colOf(S0, i), i); pl.scale.setScalar(1.05); trail = VP().trail(0xffffff); sc.add(trail); }
+      else { pl = new TH.Group(); const wing = new TH.BufferGeometry(); wing.setAttribute('position', new TH.Float32BufferAttribute([0, 0, -.5, -.35, 0, .3, 0, .06, .3, 0, 0, -.5, .35, 0, .3, 0, .06, .3], 3)); wing.computeVertexNormals();
+      const pm = new TH.Mesh(wing, new TH.MeshStandardMaterial({ color: [0xff8aa8, 0x8ab4ff][i], side: 2, roughness: .7 })); pm.castShadow = true; pl.add(pm); pl.scale.setScalar(.9); } sc.add(pl);
+      P.push({ mon, tg, pl, trail, pts: 0, pow: 0, hold: false, done: false, land: null, cpu: cpu(S0, i), lane }); }
     const FAR = 16, z0 = -1.2; // poder 1 = 16 m
     P.forEach(p => { if (!p.mon.userData.tagY) p.mon.userData.tagY = 1.75; }); const tags = F.tags(st, P.map(p => p.mon), 'sm'); const bars = P.map((p, i) => { const b = el('fzv-bar ' + (i ? 'r' : 'l'), '<i></i><em style="width:6px;margin-left:-3px"></em>', colOf(S0, i)); return b; }); // Mario: marca verde más delgada
-    const off = vsPads(S0, [{ t: '✈️' }], (i) => { const p = P[i]; if (p.done || p.hold || !p.open) return; p.hold = true; p.pow = 0; C.tone(330, 0, .08, 'sine', .04); }, (i) => { const p = P[i]; if (!p.hold) return; p.hold = false; p.done = true; });
+    const off = vsPads(S0, [{ t: ICO('plane') || '✈️' }], (i) => { const p = P[i]; if (p.done || p.hold || !p.open) return; p.hold = true; p.pow = 0; C.tone(330, 0, .08, 'sine', .04); }, (i) => { const p = P[i]; if (!p.hold) return; p.hold = false; p.done = true; });
     vlook(st, new TH.Vector3(0, .8, -7), 13, 4.5); st.camP.copy(st.camT);
     // escenario: mañana de verano del Día del Niño, koinobori al viento, arrozales que reflejan el cielo y el Fuji
     const lx = LJ(st, sc, 'natsu', { c: new TH.Vector3(0, 0, -9), fujiTh: .3 }); if (lx) { const L = LU();
@@ -90,8 +92,8 @@ DUEL.avion = { n: 'Avioncitos de Papel', e: '✈️', noDress: true, d: 'Mantén
       L.village(lx, 9, -1, 1, 46, 72); }
     await C.countdown();
     for (let r = 0; r < 3; r++) { const tgt = [.45, .65, .82, .55, .75][ri(5)] - (r === 0 ? .05 : 0) + rnd(-.04, .04); const tz = z0 - tgt * FAR;
-      P.forEach((p, i) => { p.tg.position.set(LX[i], 0, tz); p.pow = 0; p.done = false; p.hold = false; p.open = true; p.pl.position.set(LX[i] + (i ? -.3 : .3), 1.1, -.9); p.pl.rotation.set(0, 0, 0); p.pl.visible = true; bars[i].querySelector('em').style.left = (tgt * 100) + '%'; tags.set(i, '⭐ ' + p.pts); p.cpuT = rnd(.9, 1.6); });
-      C.banner(`Tiro ${r + 1} de 3 · 🍃 el blanco está a ${Math.round(tgt * 20)} m`, 1300); tags.place();
+      P.forEach((p, i) => { p.tg.position.set(LX[i], 0, tz); p.pow = 0; p.done = false; p.hold = false; p.open = true; p.pl.position.set(LX[i] + (i ? -.3 : .3), 1.1, -.9); p.pl.rotation.set(0, 0, 0); p.pl.visible = true; if (p.trail) { p.trail.userData.reset(p.pl.position); p.trail.visible = false; } bars[i].querySelector('em').style.left = (tgt * 100) + '%'; tags.set(i, ICO('star') + ' ' + p.pts); p.cpuT = rnd(.9, 1.6); });
+      C.banner(`Tiro ${r + 1} de 3 · el blanco está a ${Math.round(tgt * 20)} m`, 1300); tags.place();
       // fase de carga: la barra sube mientras mantienes; si te pasas de 1 vuelve a bajar
       await F.runLoop(st, (t, dt) => { P.forEach((p, i) => { if (p.hold) { p.ph = (p.ph || 0) + dt * .75; /* Mario: se llena un poco más rápido */ const k = p.ph % 2; p.pow = k < 1 ? k : 2 - k;}
           else if (!p.done) p.ph = 0; bars[i].querySelector('i').style.width = (p.pow * 100) + '%';
@@ -101,13 +103,13 @@ DUEL.avion = { n: 'Avioncitos de Papel', e: '✈️', noDress: true, d: 'Mantén
       // vuelo: los dos a la vez
       await sleep(250); C.sfx.jump && C.sfx.jump(); P.forEach(p => { act(p.mon, 'jump', .8); });
       const lz = P.map(p => z0 - p.pow * FAR), dur = 1700;
-      await st.tween(dur, (k) => { P.forEach((p, i) => { const z = -.9 + (lz[i] + .9) * k; p.pl.position.set(LX[i] + Math.sin(k * 6 + i) * .15, 1.1 + Math.sin(k * Math.PI) * (1.6 + p.pow * 1.5) - k * 1.0, z); p.pl.rotation.set(-.25 + k * .4, 0, Math.sin(k * 6 + i) * .3); });
+      await st.tween(dur, (k) => { P.forEach((p, i) => { const z = -.9 + (lz[i] + .9) * k; p.pl.position.set(LX[i] + Math.sin(k * 6 + i) * .15, 1.1 + Math.sin(k * Math.PI) * (1.6 + p.pow * 1.5) - k * 1.0, z); p.pl.rotation.set(-.25 + k * .4, 0, Math.sin(k * 6 + i) * .3); if (p.trail) { p.trail.visible = k < .97; p.trail.userData.push(p.pl.position.clone().add(new TH.Vector3(0, 0, .3))); } }); if (k >= 1) P.forEach(p => { if (p.trail) p.trail.visible = false; });
       }, (x) => x);
-      P.forEach((p, i) => { const d = Math.abs(lz[i] - (z0 - tgt * FAR)); const s = d < .3 ? 5 : d < .7 ? 3 : d < 1.1 ? 2 : d < 1.6 ? 1 : 0; p.pts += s; tags.set(i, (s === 5 ? '🎯 ¡Centro! ' : s ? '+' + s + ' ' : '💨 ') + '⭐ ' + p.pts);
+      P.forEach((p, i) => { const d = Math.abs(lz[i] - (z0 - tgt * FAR)); const s = d < .3 ? 5 : d < .7 ? 3 : d < 1.1 ? 2 : d < 1.6 ? 1 : 0; p.pts += s; tags.set(i, (s === 5 ? '¡Centro! ' : s ? '+' + s + ' ' : 'Lejos · ') + ICO('star') + ' ' + p.pts);
         st.burst(p.pl.position.clone().setY(.4), s >= 3 ? ['#ffd45a', '#fff', colOf(S0, i)] : ['#fff'], s >= 3 ? 26 : 8, { spd: 3 }); if (s >= 3) act(p.mon, 'cheer', 1.4); });
       C.sfx.coin(Math.max(1, Math.max(...P.map(p => p.pts)) % 5)); tags.place(); await sleep(1600);
     }
-    off(); bars.forEach(b => b.remove()); if (P[0].pts === P[1].pts) P[ri(2)].pts += .5; const w = P[0].pts > P[1].pts ? 0 : 1; await winFx(st, P, w); tags.rm(); return end(P); } };
+    off(); bars.forEach(b => b.remove()); if (P[0].pts === P[1].pts) P[ri(2)].pts += .5; const w = P[0].pts > P[1].pts ? 0 : 1; await winFx(st, P, w); tags.rm(); P.forEach(p => { p.pl.userData.dispose && p.pl.userData.dispose(); if (p.trail) { p.trail.geometry.dispose(); p.trail.material.dispose(); } }); return end(P); } };
 
 // ===================== VS 2) Mamemaki: ¡fuera oni! (tres ventanas) =====================
 DUEL.mame = { n: '¡Fuera, Oni!', e: '👹', noDress: true, d: 'Es Setsubun: los oni rojos y azules se asoman por las 3 ventanas de tu casa. Toca el botón de esa ventana (◀ ● ▶) para lanzarles frijoles. ¡Pero a la Otafuku, la máscara blanca de la buena suerte, no le tires! Cada vez salen más rápido: unos solo se asoman y se esconden, otros se mueven o se dan la vuelta. Los dos ven exactamente lo mismo. Gana quien saque más oni en 20 segundos.', how: () => '◀ ● ▶ La ventana del oni',
@@ -239,7 +241,7 @@ DUEL.tronco = { n: 'El Tronco del Estanque', e: '🪵', noDress: true, d: 'Cada 
 // Tabla completa = se la lleva Tanuki (el cliente) y su plato se apila. Equivocarse = −2 s quieto. Gana quien entregue más tablas.
 const NETA = [ // nombre, color del plato (el mismo del pedido), armado 3D
   { n: 'Salmón', c: '#ff8a2a' }, { n: 'Atún', c: '#e0262e' }, { n: 'Tamago', c: '#f2c200' }, { n: 'Camarón', c: '#ff6fb5' }, { n: 'Maki', c: '#2fae5a' }, { n: 'Ikura', c: '#2f7dff' }];
-const sushi3d = (k) => { const TH = T(), g = new TH.Group(); const rice = () => { const r = mesh(new TH.SphereGeometry(.2, 16, 10), Mt(0xfbf7ee, { roughness: .9 })); r.scale.set(1.15, .5, .7); r.position.y = .1; return r; };
+const sushi3d = (k) => { if (G.FZ_VSP) return G.FZ_VSP.sushi(k); const TH = T(), g = new TH.Group(); const rice = () => { const r = mesh(new TH.SphereGeometry(.2, 16, 10), Mt(0xfbf7ee, { roughness: .9 })); r.scale.set(1.15, .5, .7); r.position.y = .1; return r; };
   const slab = (col, y = .2) => { const s = mesh(new TH.BoxGeometry(.5, .07, .3), Mt(col, { roughness: .45 })); s.position.y = y; s.rotation.z = .06; return s; };
   if (k === 0) { g.add(rice()); g.add(slab(0xff8a4a)); for (let q = -2; q <= 2; q++) { const w = mesh(new TH.BoxGeometry(.03, .075, .31), Mt(0xffe0c8)); w.position.set(q * .09, .202, 0); w.rotation.y = .5; g.add(w); } }
   else if (k === 1) { g.add(rice()); g.add(slab(0xc8102e)); }
@@ -248,7 +250,7 @@ const sushi3d = (k) => { const TH = T(), g = new TH.Group(); const rice = () => 
   else if (k === 4) { [-.13, .13].forEach(x => { const nr = mesh(new TH.CylinderGeometry(.13, .13, .2, 18), Mt(0x1b261b)); nr.position.set(x, .1, 0); g.add(nr); const rc = mesh(new TH.CylinderGeometry(.11, .11, .02, 18), Mt(0xfbf7ee)); rc.position.set(x, .205, 0); g.add(rc); const cu = mesh(new TH.CylinderGeometry(.04, .04, .025, 10), Mt(0x3fbf4a)); cu.position.set(x, .21, 0); g.add(cu); }); }
   else { const nr = mesh(new TH.CylinderGeometry(.18, .18, .2, 20), Mt(0x1b261b)); nr.scale.z = .75; nr.position.y = .1; g.add(nr); for (let q = 0; q < 9; q++) { const b = mesh(new TH.SphereGeometry(.055, 8, 6), Mt(0xff5a1a, { roughness: .2, emissive: 0x551a00 })); b.position.set(rnd(-.11, .11), .22 + rnd(0, .04), rnd(-.07, .07)); g.add(b); } }
   return g; };
-const ghostOf = (o) => { o.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.material.transparent = true; m.material.opacity = .28; m.material.depthWrite = false; } }); return o; };
+const ghostOf = (o) => { const gm = (x) => { x = x.clone(); x.transparent = true; x.opacity = .28; x.depthWrite = false; return x; }; o.traverse(m => { if (m.isMesh) { m.castShadow = false; m.material = Array.isArray(m.material) ? m.material.map(gm) : gm(m.material); } }); return o; };
 if (!document.getElementById('fzsushi-css')) { const s = document.createElement('style'); s.id = 'fzsushi-css'; s.textContent = `
 .fzv-order.su{font:800 15px system-ui;gap:4px;align-items:center;color:#333;padding:6px 8px}.fzv-order.su b{font-size:14px;margin-right:2px}
 .fzv-order.su span{display:flex;align-items:center;gap:4px;padding:3px 8px;border-radius:12px;background:#f3ead8;border:2px solid #0001}
@@ -266,7 +268,7 @@ DUEL.sushi = { n: 'Kaiten Sushi', e: '🍣', noDress: true, d: 'Arma tu <b>tabla
     const LX = [-1.6, 1.6], SPD = 2.4, LEN = 16, ZR = .6, P = [], rand = seeded(ri(1e9));
     const orders = []; for (let k = 0; k < 12; k++) { const L = k < 2 ? 3 : 4, o = []; while (o.length < L) { const v = Math.floor(rand() * NETA.length); if (o[o.length - 1] !== v) o.push(v); } orders.push(o); }
     // cliente: Tanuki 3D en su mesa al fondo, con las pilas de platos de cada quien
-    const tbl = mesh(new TH.BoxGeometry(1.5, 1.6, 1.4), Mt(0x6b3a1e)); tbl.position.set(0, .8, -6.4); sc.add(tbl); const tt = mesh(new TH.BoxGeometry(3.6, .1, 1.6), Mt(0x3a2010)); tt.position.set(0, 1.65, -6.4); sc.add(tt); const dais = mesh(new TH.BoxGeometry(1.6, .9, 1.4), Mt(0xe0262e)); dais.position.set(0, .45, -7.6); sc.add(dais);
+    const tbl = mesh(new TH.BoxGeometry(1.5, 1.6, 1.4), VP() ? VP().darkWoodMat() : Mt(0x6b3a1e)); tbl.position.set(0, .8, -6.4); sc.add(tbl); const tt = mesh(new TH.BoxGeometry(3.6, .1, 1.6), VP() ? VP().lacqMat(0x2a120a) : Mt(0x3a2010)); tt.position.set(0, 1.65, -6.4); sc.add(tt); const dais = mesh(new TH.BoxGeometry(1.6, .9, 1.4), VP() ? VP().lacqMat(0xc8102e) : Mt(0xe0262e)); dais.position.set(0, .45, -7.6); sc.add(dais);
     let tan = G.FZ_TANUKI3D ? await G.FZ_TANUKI3D(1.6).catch(() => null) : null; if (!tan) tan = G.FZ_TANUKI(); if (tan.userData.props) tan.userData.props.forEach(o => o.visible = false);
     const troot = new TH.Group(); troot.position.set(0, .9, -7.6); troot.add(tan); sc.add(troot);
     // tablero-menú colgado: cada sushi 3D en su plato con su nombre, para saber cuál es cuál
@@ -274,32 +276,32 @@ DUEL.sushi = { n: 'Kaiten Sushi', e: '🍣', noDress: true, d: 'Arma tu <b>tabla
     const mb = mesh(new TH.BoxGeometry(MW, 1.95, .12), Mt(0x3a2010, { roughness: .6 })); menu.add(mb); const mf = mesh(new TH.BoxGeometry(MW + .2, 2.1, .08), Mt(0xffc928, { metalness: .6, roughness: .3 })); mf.position.z = -.05; menu.add(mf);
     [-1, 1].forEach(s => { const cd = mesh(new TH.CylinderGeometry(.02, .02, 3, 4), Mt(0x1d1a16)); cd.position.set(s * (MW / 2 - .4), 2.4, 0); menu.add(cd); });
     NETA.forEach((nt, v) => { const x = -MW / 2 + .87 + v * (MW - 1.74) / 5; const it = new TH.Group(); it.position.set(x, .3, .12); menu.add(it);
-      const pl = mesh(new TH.CylinderGeometry(.5, .38, .07, 28), Mt(0xffffff, { roughness: .4 })); it.add(pl); const rim = mesh(new TH.TorusGeometry(.48, .045, 6, 28), Mt(nt.c)); rim.rotation.x = Math.PI / 2; rim.position.y = .035; it.add(rim);
+      if (VP()) { const pp = VP().plate(nt.c); pp.scale.setScalar(1.1); pp.position.y = -.04; it.add(pp); } else { const pl = mesh(new TH.CylinderGeometry(.5, .38, .07, 28), Mt(0xffffff, { roughness: .4 })); it.add(pl); const rim = mesh(new TH.TorusGeometry(.48, .045, 6, 28), Mt(nt.c)); rim.rotation.x = Math.PI / 2; rim.position.y = .035; it.add(rim); }
       const s = sushi3d(v); s.scale.setScalar(1.7); s.position.y = .04; it.add(s); it.rotation.x = .75; it.userData.spin = s;
       const tx = C.canvasTex(256, 72, (c, w, h) => { c.fillStyle = nt.c; c.beginPath(); c.roundRect ? c.roundRect(2, 2, w - 4, h - 4, 18) : c.rect(2, 2, w - 4, h - 4); c.fill(); c.lineWidth = 5; c.strokeStyle = '#fff'; c.stroke(); c.fillStyle = '#fff'; c.font = '900 44px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(nt.n, w / 2, h / 2 + 2); });
       const lb = mesh(new TH.PlaneGeometry(1.45, .41), new TH.MeshBasicMaterial({ map: tx, transparent: true })); lb.position.set(x, -.6, .1); menu.add(lb); menu.userData[v] = it; });
-    for (let i = 0; i < 2; i++) { const x = LX[i]; const counter = mesh(new TH.BoxGeometry(1.5, .8, LEN), Mt(0x6b4423), x, .4, ZR - LEN / 2 + 3); sc.add(counter); const bt = mesh(new TH.BoxGeometry(1.1, .1, LEN), Mt(0x9aa4ad, { metalness: .4, roughness: .4 })); bt.position.set(x, .85, ZR - LEN / 2 + 3); sc.add(bt);
+    for (let i = 0; i < 2; i++) { const x = LX[i]; let conv = null; if (VP()) { conv = VP().conveyor(LEN); conv.position.set(x, 0, ZR - LEN / 2 + 3); sc.add(conv); } else { const counter = mesh(new TH.BoxGeometry(1.5, .8, LEN), Mt(0x6b4423), x, .4, ZR - LEN / 2 + 3); sc.add(counter); const bt = mesh(new TH.BoxGeometry(1.1, .1, LEN), Mt(0x9aa4ad, { metalness: .4, roughness: .4 })); bt.position.set(x, .85, ZR - LEN / 2 + 3); sc.add(bt); }
       const ring = mesh(new TH.TorusGeometry(.62, .07, 8, 32), new TH.MeshBasicMaterial({ color: colOf(S0, i) })); ring.rotation.x = Math.PI / 2; ring.position.set(x, 1.0, ZR); sc.add(ring);
-      const sx = x + (i ? 1.55 : -1.55); const stand = mesh(new TH.BoxGeometry(1.5, .9, 1), Mt(0x8a5a32)); stand.position.set(sx, .45, -.9); sc.add(stand);
+      const sx = x + (i ? 1.55 : -1.55); const stand = mesh(new TH.BoxGeometry(1.5, .9, 1), VP() ? VP().darkWoodMat() : Mt(0x8a5a32)); stand.position.set(sx, .45, -.9); sc.add(stand);
       const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(sx, 0, ZR + .5); mon.rotation.y = i ? -Math.PI / 2 - .5 : Math.PI / 2 + .5; sc.add(mon);
-      P.push({ x, sx, mon, ring, plates: [], got: 0, oi: 0, done: 0, pts: 0, stun: 0, cpu: cpu(S0, i), cool: 0, stack: [], rnd: seeded(7 + ri(1e6)) }); }
+      P.push({ x, sx, mon, ring, conv, plates: [], got: 0, oi: 0, done: 0, pts: 0, stun: 0, cpu: cpu(S0, i), cool: 0, stack: [], rnd: seeded(7 + ri(1e6)) }); }
     // tabla (geta) con los lugares del pedido: fantasmas de lo que falta
     const newBoard = (p) => { const o = orders[p.oi % orders.length], g = new TH.Group(); const n = o.length, W = .55 * n + .2;
-      const top = mesh(new TH.BoxGeometry(W, .08, .62), Mt(0xd9b27a, { roughness: .7 })); top.position.y = .14; g.add(top); [-1, 1].forEach(s => { const lg = mesh(new TH.BoxGeometry(.08, .12, .55), Mt(0x8a5a32)); lg.position.set(s * (W / 2 - .12), .05, 0); g.add(lg); });
+      const top = mesh(new TH.BoxGeometry(W, .08, .62), VP() ? VP().hinokiMat() : Mt(0xd9b27a, { roughness: .7 })); top.position.y = .14; g.add(top); [-1, 1].forEach(s => { const lg = mesh(new TH.BoxGeometry(.08, .12, .55), Mt(0x8a5a32)); lg.position.set(s * (W / 2 - .12), .05, 0); g.add(lg); });
       const slots = o.map((v, k) => { const sl = new TH.Group(); sl.position.set(-W / 2 + .38 + k * .55, .18, 0); g.add(sl); const gh = ghostOf(sushi3d(v)); sl.add(gh); const dot = mesh(new TH.CylinderGeometry(.06, .06, .02, 12), new TH.MeshBasicMaterial({ color: NETA[v].c })); dot.position.set(0, -.02, .26); sl.add(dot); return { sl, gh }; });
       g.position.set(p.sx, .9, -.9); g.rotation.y = (p.sx < 0 ? 1 : -1) * .35; g.scale.setScalar(.01); sc.add(g); st.tween(320, (k) => g.scale.setScalar(Math.max(.01, k * 1.3))); p.board = { g, slots, o }; p.got = 0; };
-    const mkPlate = (v) => { const g = new TH.Group(); const pl = mesh(new TH.CylinderGeometry(.44, .32, .08, 28), Mt(0xffffff, { roughness: .4 })); g.add(pl); const rim = mesh(new TH.TorusGeometry(.42, .04, 6, 28), Mt(NETA[v].c)); rim.rotation.x = Math.PI / 2; rim.position.y = .04; g.add(rim); const s = sushi3d(v); s.position.y = .05; s.scale.setScalar(1.25); g.add(s); g.userData.v = v; return g; };
+    const mkPlate = (v) => { const g = new TH.Group(); if (VP()) { const pp = VP().plate(NETA[v].c); pp.position.y = -.04; g.add(pp); g.add(new TH.Group()); } else { const pl = mesh(new TH.CylinderGeometry(.44, .32, .08, 28), Mt(0xffffff, { roughness: .4 })); g.add(pl); const rim = mesh(new TH.TorusGeometry(.42, .04, 6, 28), Mt(NETA[v].c)); rim.rotation.x = Math.PI / 2; rim.position.y = .04; g.add(rim); } const s = sushi3d(v); s.position.y = .05; s.scale.setScalar(1.25); g.add(s); g.userData.v = v; return g; };
     const ords = P.map((p, i) => el('fzv-order su ' + (i ? 'r' : 'l'), '', colOf(S0, i)));
-    const showOrd = () => P.forEach((p, i) => { const o = p.board.o; ords[i].innerHTML = `<b>🍱 ${p.done}</b>` + o.map((v, k) => `<span class="${k < p.got ? 'ok' : k === p.got ? 'nx' : ''}" style="--k:${NETA[v].c}"><i></i>${k + 1} ${NETA[v].n}</span>`).join(''); });
+    const showOrd = () => P.forEach((p, i) => { const o = p.board.o; ords[i].innerHTML = `<b>${ICO('geta') || '🍱'} ${p.done}</b>` + o.map((v, k) => `<span class="${k < p.got ? 'ok' : k === p.got ? 'nx' : ''}" style="--k:${NETA[v].c}"><i></i>${k + 1} ${NETA[v].n}</span>`).join(''); });
     P.forEach(p => newBoard(p)); showOrd(); P.forEach(p => { if (!p.mon.userData.tagY) p.mon.userData.tagY = 1.75; }); const tags = F.tags(st, P.map(p => p.mon), 'sm');
-    const pen = (i) => { const v = P[i].mon.getWorldPosition(new TH.Vector3()).setY(2.4).project(st.cam), r = st.r.domElement.getBoundingClientRect(); const d = document.createElement('div'); d.className = 'fzsu-pen'; d.textContent = '⏱️ −2 s'; d.style.left = (r.left + (v.x + 1) / 2 * r.width) + 'px'; d.style.top = (r.top + (1 - v.y) / 2 * r.height) + 'px'; ov().appendChild(d); setTimeout(() => d.remove(), 1300); };
+    const pen = (i) => { const v = P[i].mon.getWorldPosition(new TH.Vector3()).setY(2.4).project(st.cam), r = st.r.domElement.getBoundingClientRect(); const d = document.createElement('div'); d.className = 'fzsu-pen'; d.textContent = '−2 s'; d.style.left = (r.left + (v.x + 1) / 2 * r.width) + 'px'; d.style.top = (r.top + (1 - v.y) / 2 * r.height) + 'px'; ov().appendChild(d); setTimeout(() => d.remove(), 1300); };
     let run = false, spawnT = 0, tb = 0;
     const deliver = async (i) => { const p = P[i], b = p.board; p.board = null; p.done++; p.pts = p.done; C.sfx.fan && C.sfx.fan(); st.confetti && st.confetti(b.g.position.clone().setY(2), 24);
-      const a = b.g.position.clone(), z = new TH.Vector3((i ? 1 : -1) * .9, 1.75, -6.2); tags.set(i, `🍱 ¡Tabla ${p.done}!`); tags.place();
+      const a = b.g.position.clone(), z = new TH.Vector3((i ? 1 : -1) * .9, 1.75, -6.2); tags.set(i, `${ICO('geta')} ¡Tabla ${p.done}!`); tags.place();
       await st.tween(650, (k) => { b.g.position.lerpVectors(a, z, k); b.g.position.y += Math.sin(k * Math.PI) * 2.2; b.g.rotation.y = k * Math.PI * 2; });
       tb = 1; act(p.mon, 'cheer', 1.2); C.sfx.coin(5); st.burst(z.clone().setY(1.6), ['#ffd45a', colOf(S0, i), '#fff'], 22, { spd: 3 }); sc.remove(b.g);
       const sp = mesh(new TH.CylinderGeometry(.3, .24, .07, 20), Mt(colOf(S0, i))); sp.position.set((i ? 1 : -1) * 1.45, 1.74 + p.stack.length * .08, -5.9); sc.add(sp); p.stack.push(sp);
-      if (run) { p.oi++; newBoard(p); showOrd(); tags.set(i, `🍱 ${p.done}`); tags.place(); } };
+      if (run) { p.oi++; newBoard(p); showOrd(); tags.set(i, `${ICO('geta')} ${p.done}`); tags.place(); } };
     const grab = (i) => { const p = P[i]; if (!run || p.stun > 0 || p.cool > 0 || !p.board) return; p.cool = .3; const pl = p.plates.find(o => Math.abs(o.position.z - ZR) < .5 && !o.userData.taken); act(p.mon, 'jump', .5);
       if (!pl) { C.tone(220, 0, .06, 'sine', .03); return; } pl.userData.taken = true; const v = pl.userData.v, b = p.board;
       if (v === b.o[p.got]) { const k = p.got++, s = b.slots[k], piece = pl.children[2]; C.sfx.coin(p.got); st.burst(pl.position.clone().setY(1.4), ['#ffd45a', '#fff'], 14, { spd: 3 });
@@ -307,12 +309,13 @@ DUEL.sushi = { n: 'Kaiten Sushi', e: '🍣', noDress: true, d: 'Arma tu <b>tabla
         st.tween(140, (q) => pl.scale.setScalar(1 - q)).then(() => { sc.remove(pl); ((_i) => _i >= 0 && p.plates.splice(_i, 1))(p.plates.indexOf(pl)); });
         st.tween(380, (q) => { piece.position.lerpVectors(from, to, q); piece.position.y += Math.sin(q * Math.PI) * 1.1; piece.scale.setScalar(1.25 - q * .25); }).then(() => { if (p.board !== b) { sc.remove(piece); return; } sc.remove(piece); s.sl.remove(s.gh); piece.position.set(0, 0, 0); piece.scale.setScalar(1); s.sl.add(piece); });
         showOrd(); if (p.got >= b.o.length) deliver(i); }
-      else { p.stun = 2; C.sfx.lose(); act(p.mon, 'fall', 1.4); pen(i); tags.set(i, `🙅 ¡Ese no! Sigue: ${NETA[b.o[p.got]].n}`); tags.place(); st.shake && st.shake(.25);
+      else { p.stun = 2; C.sfx.lose(); act(p.mon, 'fall', 1.4); pen(i); tags.set(i, `¡Ese no! Sigue: ${NETA[b.o[p.got]].n}`); tags.place(); st.shake && st.shake(.25);
         const v0 = pl.position.clone(); st.tween(700, (q) => { pl.position.set(v0.x + (i ? 1 : -1) * q * 1.6, v0.y + Math.sin(q * Math.PI) * 1.2 - q * q * 1.1, v0.z + q * .4); pl.rotation.z = q * 6; }).then(() => { sc.remove(pl); const k = p.plates.indexOf(pl); if (k >= 0) p.plates.splice(k, 1); }); } };
-    const off = vsPads(S0, [{ t: '🥢' }], grab);
+    const off = vsPads(S0, [{ t: ICO('hashi') || '🥢' }], grab);
+    if (VP()) P.forEach((p, i) => { const r = p.ring; r.material = new TH.MeshBasicMaterial({ color: colOf(S0, i), transparent: true, opacity: .85 }); r.geometry = new TH.TorusGeometry(.6, .035, 8, 48); const gl = mesh(new TH.RingGeometry(.4, .62, 48), new TH.MeshBasicMaterial({ color: colOf(S0, i), transparent: true, opacity: .18, depthWrite: false, side: 2 })); gl.rotation.x = -Math.PI / 2; gl.position.set(p.x, .9, ZR); sc.add(gl); });
     if ((st.cam.aspect || 1.5) >= 1.25) vlook(st, new TH.Vector3(0, 1.6, -3.9), 11.2, 5.2); else vlook(st, new TH.Vector3(0, .9, -3.2), 9.5, 4.6); st.camP.copy(st.camT); tags.place();
     // explicación paso a paso antes de empezar
-    await C.banner('1️⃣ Arriba está tu pedido: ármalo en orden 1, 2, 3…', 1700); await C.banner('2️⃣ Toca 🥢 cuando el que sigue pase por tu círculo', 1700); await C.banner('3️⃣ Tabla llena = Tanuki se la lleva. ❌ Equivocarte = −2 s', 1800);
+    await C.banner('Paso 1: arriba está tu pedido: ármalo en orden 1, 2, 3…', 1700); await C.banner(`Paso 2: toca los palillos cuando el que sigue pase por tu círculo`, 1700); await C.banner('Paso 3: tabla llena = Tanuki se la lleva. Equivocarte = −2 s', 1800);
     { const lx = LJ(st, sc, 'matsuri', { c: new TH.Vector3(0, 0, -6), retex: false, ground: false, parts: false, mts: false, banks: false }); if (lx) { const L = LU(); sc.fog.near = 40; sc.fog.far = 140;
        const gl = []; sc.updateMatrixWorld(true); sc.traverse(o => { if (!o.isMesh || !o.material || !o.material.emissive || o.material.emissiveIntensity < .3) return; const w = o.getWorldPosition(new TH.Vector3()); if (w.z < -12 && w.y > 3) gl.push(w); }); if (gl.length) L.glows(lx, gl, '#ffb35a', 1.2);
        sc.traverse(o => { if (o.isHemisphereLight) { o.color.set(0xffe6c8); o.groundColor.set(0x6a4a2a); o.intensity = 1.15; } if (o.isDirectionalLight && o.castShadow) { o.color.set(0xffe2b8); o.intensity = 2.2; } }); } }
@@ -321,22 +324,23 @@ DUEL.sushi = { n: 'Kaiten Sushi', e: '🍣', noDress: true, d: 'Arma tu <b>tabla
       if (spawnT <= 0) { P.forEach((p, i) => { const need = p.board ? p.board.o[p.got] : 0, v = p.rnd() < .38 ? need : Math.floor(p.rnd() * NETA.length); const g = mkPlate(v); g.position.set(p.x, .95, ZR - LEN + 3); sc.add(g); p.plates.push(g); }); spawnT = .6 + (Math.floor(t * 3) % 3) * .1; }
       P.forEach((p, i) => { p.stun -= dt; p.cool -= dt; p.ring.material.color.set(p.stun > 0 ? (Math.sin(t * 20) > 0 ? 0xe0262e : 0x888888) : colOf(S0, i)); for (let k = p.plates.length - 1; k >= 0; k--) { const o = p.plates[k]; if (o.userData.taken) continue; o.position.z += SPD * dt; if (o.position.z > 3.2) { sc.remove(o); p.plates.splice(k, 1); } }
         if (p.cpu && p.stun <= 0 && p.board) { const pl = p.plates.find(o => !o.userData.taken && Math.abs(o.position.z - ZR) < .25); if (pl && pl !== p.seen) { p.seen = pl; const ok = pl.userData.v === p.board.o[p.got]; if (ok ? Math.random() < G.FZ_P(p.cpu, .72) : Math.random() < G.FZ_P(p.cpu, .07)) setTimeout(() => grab(i), G.FZ_T(p.cpu, rnd(60, 160))); } }
-        if (p.stun <= 0 && p.stun > -dt * 1.5 && p.board) { tags.set(i, `🍱 ${p.done}`); } });
+        if (p.stun <= 0 && p.stun > -dt * 1.5 && p.board) { tags.set(i, `${ICO('geta')} ${p.done}`); } if (p.conv) p.conv.userData.tick(SPD * dt); });
       tags.place(); return t > TL; });
     run = false; ck.rm(); off(); await sleep(800); ords.forEach(o => o.remove());
     let win = P[0].done === P[1].done ? (P[0].got === P[1].got ? ri(2) : P[0].got > P[1].got ? 0 : 1) : P[0].done > P[1].done ? 0 : 1; P[win].pts = 100;
-    C.banner(`🍱 ¡${C.esc(S0.pl[win].name)} entregó ${P[win].done} tablas!`, 1400); await winFx(st, P, win); tags.rm(); return end(P); } };
+    C.banner(`¡${C.esc(S0.pl[win].name)} entregó ${P[win].done} tablas!`, 1400); await winFx(st, P, win); tags.rm(); P.forEach(p => p.conv && p.conv.userData.dispose()); return end(P); } };
 
 // ===================== VS 5) Trompos de festival (palanca, empujar fuera) =====================
 DUEL.koma = { n: 'Trompos de Festival', e: '🌀', noDress: true, d: 'Primero lanza tu trompo: toca cuando la barra esté en lo verde para que gire con más fuerza. Luego muévelo con ◀ ▶ y choca al otro para sacarlo del plato. Pierde quien salga del plato o se quede sin vueltas.', how: () => '◀ ▶ Empuja al otro',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const sc = st.newScene('#2a1a4a', '#6b4aa8', '#ffcf8a'); st.setScene(sc); F.floor(sc, 0x5a3a2a, 80);
-    for (let k = -5; k <= 5; k++) sc.add(lantern(k * 1.6, 3.8 + Math.cos(k * .5) * .4, -4, .9)); for (let k = 0; k < 14; k++) sc.add(sprite('✨', .4, rnd(-10, 10), rnd(5, 9), rnd(-12, -6)));
-    const R = 2.6, dish = mesh(new TH.CylinderGeometry(R + .25, R - .2, .5, 48), Mt(0xd9c49a, { roughness: .8 })); dish.position.y = .25; sc.add(dish); const top0 = mesh(new TH.CylinderGeometry(R, R, .02, 48), Mt(0xf2e4c4)); top0.position.y = .51; sc.add(top0);
-    const rim = mesh(new TH.TorusGeometry(R + .1, .08, 8, 48), Mt(0xe0262e)); rim.rotation.x = Math.PI / 2; rim.position.y = .52; sc.add(rim);
+    if (!VP()) { for (let k = -5; k <= 5; k++) sc.add(lantern(k * 1.6, 3.8 + Math.cos(k * .5) * .4, -4, .9)); for (let k = 0; k < 14; k++) sc.add(sprite('✨', .4, rnd(-10, 10), rnd(5, 9), rnd(-12, -6))); }
+    else if (G.FZ_FX2 && G.FZ_FX2.chochin) for (let k = -5; k <= 5; k++) { const c = G.FZ_FX2.chochin(.26, k % 2 ? 0xffd23a : 0xd42a1e); c.position.set(k * 1.6, 3.8 + Math.cos(k * .5) * .4, -4); sc.add(c); }
+    const R = 2.6; let dishG = null; if (VP()) { dishG = VP().komaDish(R); sc.add(dishG); } else { const dish = mesh(new TH.CylinderGeometry(R + .25, R - .2, .5, 48), Mt(0xd9c49a, { roughness: .8 })); dish.position.y = .25; sc.add(dish); const top0 = mesh(new TH.CylinderGeometry(R, R, .02, 48), Mt(0xf2e4c4)); top0.position.y = .51; sc.add(top0);
+    const rim = mesh(new TH.TorusGeometry(R + .1, .08, 8, 48), Mt(0xe0262e)); rim.rotation.x = Math.PI / 2; rim.position.y = .52; sc.add(rim); }
     const P = [];
-    for (let i = 0; i < 2; i++) { const g = new TH.Group(); const c = parseInt(colOf(S0, i).slice(1), 16); const body = mesh(new TH.ConeGeometry(.42, .55, 20), Mt(c, { metalness: .3, roughness: .35 })); body.rotation.x = Math.PI; body.position.y = .3; g.add(body);
+    for (let i = 0; i < 2; i++) { let g; const c = parseInt(colOf(S0, i).slice(1), 16); if (VP()) { g = VP().koma(colOf(S0, i), i); g.scale.setScalar(1.05); } else { g = new TH.Group(); const body = mesh(new TH.ConeGeometry(.42, .55, 20), Mt(c, { metalness: .3, roughness: .35 })); body.rotation.x = Math.PI; body.position.y = .3; g.add(body);
       const cap = mesh(new TH.CylinderGeometry(.43, .43, .14, 20), Mt(0xffffff)); cap.position.y = .62; g.add(cap); const stripe = mesh(new TH.CylinderGeometry(.44, .44, .05, 20), Mt(c)); stripe.position.y = .62; g.add(stripe); const knob = mesh(new TH.CylinderGeometry(.06, .06, .2, 8), Mt(0x333333)); knob.position.y = .78; g.add(knob);
-      g.scale.setScalar(1.25); g.position.set(i ? 1.3 : -1.3, .52, 0); sc.add(g);
+      g.scale.setScalar(1.25); } g.position.set(i ? 1.3 : -1.3, .52, 0); sc.add(g);
       const mon = await C.makeMon(S0.pl[i].c, 1.25); mon.position.set(i ? 3.3 : -3.3, 0, 1.6); mon.rotation.y = i ? -Math.PI / 2 - .5 : Math.PI / 2 + .5; sc.add(mon);
       P.push({ g, mon, x: i ? 1.3 : -1.3, z: 0, vx: 0, vz: 0, spin: 0, inp: 0, pts: 0, out: false, cpu: cpu(S0, i), ph: rnd(0, 6) }); }
     P.forEach(p => { if (!p.mon.userData.tagY) p.mon.userData.tagY = 1.75; }); const tags = F.tags(st, P.map(p => p.mon), 'sm'); vlook(st, new TH.Vector3(0, .5, .3), 6.4, 4.2); st.camP.copy(st.camT);
@@ -346,9 +350,9 @@ DUEL.koma = { n: 'Trompos de Festival', e: '🌀', noDress: true, d: 'Primero la
        L.forest(lx, 'cedar', L.scatter(lx, 22, -1.2, 1.2, 18, 40, 1.4, 2)); L.village(lx, 10, -1.2, 1.2, 42, 70); L.hanabi(lx, { n: 3, R: 85, y0: 15, y1: 30, r: 12 }); } }
     // 1) lanzamiento: barra que va y viene
     const bars = P.map((p, i) => el('fzv-bar ' + (i ? 'r' : 'l'), '<i></i><em style="left:85%;width:22%;margin-left:-11%;opacity:.8"></em>', colOf(S0, i)));
-    let phase = 'launch'; const off = vsPads(S0, [{ t: '◀' }, { t: '▶' }], (i, s) => { const p = P[i]; if (phase === 'launch') { if (p.locked) return; p.locked = true; const v = (Math.sin(p.ph) + 1) / 2; p.spin = .55 + .45 * Math.max(0, 1 - Math.abs(v - .85) / .5); tags.set(i, `🌀 ${Math.round(p.spin * 100)}%`); tags.place(); C.sfx.hit(); } else if (phase === 'go') p.inp = s ? 1 : -1; }, (i, s) => { const p = P[i]; if (phase === 'go' && p.inp === (s ? 1 : -1)) p.inp = 0; });
+    let phase = 'launch'; const off = vsPads(S0, [{ t: '◀' }, { t: '▶' }], (i, s) => { const p = P[i]; if (phase === 'launch') { if (p.locked) return; p.locked = true; const v = (Math.sin(p.ph) + 1) / 2; p.spin = .55 + .45 * Math.max(0, 1 - Math.abs(v - .85) / .5); tags.set(i, `${ICO('koma')} ${Math.round(p.spin * 100)}%`); tags.place(); C.sfx.hit(); } else if (phase === 'go') p.inp = s ? 1 : -1; }, (i, s) => { const p = P[i]; if (phase === 'go' && p.inp === (s ? 1 : -1)) p.inp = 0; });
     C.banner('¡Toca en lo verde para lanzar con fuerza!', 1300); await sleep(400);
-    await F.runLoop(st, (t, dt) => { P.forEach((p, i) => { if (!p.locked) { p.ph += dt * 3.4; bars[i].querySelector('i').style.width = ((Math.sin(p.ph) + 1) / 2 * 100) + '%'; if (p.cpu && t > .8 && Math.abs((Math.sin(p.ph) + 1) / 2 - .85) < rnd(.04, .25)) { p.locked = true; const v = (Math.sin(p.ph) + 1) / 2; p.spin = .55 + .45 * Math.max(0, 1 - Math.abs(v - .85) / .5); tags.set(i, `🌀 ${Math.round(p.spin * 100)}%`); tags.place(); } } }); if (t > 7) P.forEach(p => { if (!p.locked) { p.locked = true; p.spin = .55; } }); return P.every(p => p.locked); });
+    await F.runLoop(st, (t, dt) => { P.forEach((p, i) => { if (!p.locked) { p.ph += dt * 3.4; bars[i].querySelector('i').style.width = ((Math.sin(p.ph) + 1) / 2 * 100) + '%'; if (p.cpu && t > .8 && Math.abs((Math.sin(p.ph) + 1) / 2 - .85) < rnd(.04, .25)) { p.locked = true; const v = (Math.sin(p.ph) + 1) / 2; p.spin = .55 + .45 * Math.max(0, 1 - Math.abs(v - .85) / .5); tags.set(i, `${ICO('koma')} ${Math.round(p.spin * 100)}%`); tags.place(); } } }); if (t > 7) P.forEach(p => { if (!p.locked) { p.locked = true; p.spin = .55; } }); return P.every(p => p.locked); });
     bars.forEach(b => b.remove()); P.forEach(p => act(p.mon, 'cheer', 1)); await C.banner('<b class="big">¡Go-shoot!</b>', 700, 'cd'); C.sfx.go && C.sfx.go(); phase = 'go'; const ck = F.clock(30);
     P.forEach((p, i) => { p.vx = (i ? -1 : 1) * .8; p.vz = rnd(-.4, .4); });
     let loser = -1; await F.runLoop(st, (t, dt) => { ck.set(t);
@@ -361,11 +365,11 @@ DUEL.koma = { n: 'Trompos de Festival', e: '🌀', noDress: true, d: 'Primero la
       if (d < 1.0 && !a.out && !b.out) { const nx = dx / d, nz = dz / d, rel = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz; if (rel > 0) { const ka = .55 + b.spin * .6, kb = .55 + a.spin * .6; a.vx -= rel * nx * ka; a.vz -= rel * nz * ka; b.vx += rel * nx * kb; b.vz += rel * nz * kb; a.spin -= .03; b.spin -= .03; C.sfx.bump(); st.burst(new TH.Vector3((a.x + b.x) / 2, .9, (a.z + b.z) / 2), ['#fff', '#ffd45a'], 12, { spd: 4 }); a.mon.userData.hitK = .6; b.mon.userData.hitK = .6; }
         const push = (1.0 - d) / 2; a.x -= nx * push; a.z -= nz * push; b.x += nx * push; b.z += nz * push; }
       P.forEach((p, i) => { p.g.rotation.y += dt * (8 + p.spin * 30); const wob = Math.max(0, .35 - p.spin) * 1.6; p.g.rotation.z = Math.sin(t * 9) * wob; p.g.rotation.x = Math.cos(t * 9) * wob; p.g.position.set(p.x, .52, p.z);
-        tags.set(i, `🌀 ${Math.max(0, Math.round(p.spin * 100))}%`);
-        if (loser < 0 && Math.hypot(p.x, p.z) > R) { loser = i; p.out = true; C.sfx.fall(); const s = new TH.Vector3(p.x, 0, p.z).normalize(); st.tween(500, (k) => { p.g.position.addScaledVector(s, .06); p.g.position.y = .52 - k * .5; p.g.rotation.z += .1; }); C.banner(`💨 ¡El trompo de ${C.esc(S0.pl[i].name)} salió del plato!`, 1000, 'bad'); }
-        if (loser < 0 && p.spin <= 0) { loser = i; p.out = true; C.tone(300, 0, .5, 'triangle', .08, 90); st.tween(500, (k) => { p.g.rotation.z = k * 1.3; p.g.position.y = .52 - k * .1; }); C.banner(`😵 ¡El trompo de ${C.esc(S0.pl[i].name)} dejó de girar!`, 1000, 'bad'); } });
+        tags.set(i, `${ICO('koma')} ${Math.max(0, Math.round(p.spin * 100))}%`); p.g.userData.fx && p.g.userData.fx(p.out ? 0 : p.spin, t);
+        if (loser < 0 && Math.hypot(p.x, p.z) > R) { loser = i; p.out = true; C.sfx.fall(); const s = new TH.Vector3(p.x, 0, p.z).normalize(); st.tween(500, (k) => { p.g.position.addScaledVector(s, .06); p.g.position.y = .52 - k * .5; p.g.rotation.z += .1; }); C.banner(`¡El trompo de ${C.esc(S0.pl[i].name)} salió del plato!`, 1000, 'bad'); }
+        if (loser < 0 && p.spin <= 0) { loser = i; p.out = true; C.tone(300, 0, .5, 'triangle', .08, 90); st.tween(500, (k) => { p.g.rotation.z = k * 1.3; p.g.position.y = .52 - k * .1; }); C.banner(`¡El trompo de ${C.esc(S0.pl[i].name)} dejó de girar!`, 1000, 'bad'); } });
       tags.place(); return loser >= 0 || t > 30; });
-    ck.rm(); off(); phase = 'end'; if (loser < 0) loser = P[0].spin < P[1].spin ? 0 : 1; P[1 - loser].pts = 1; await sleep(600); await winFx(st, P, 1 - loser); tags.rm(); return end(P); } };
+    ck.rm(); off(); phase = 'end'; if (loser < 0) loser = P[0].spin < P[1].spin ? 0 : 1; P[1 - loser].pts = 1; P.forEach(p => p.g.userData.fx && p.g.userData.fx(0, 0)); await sleep(600); await winFx(st, P, 1 - loser); tags.rm(); P.forEach(p => p.g.userData.dispose && p.g.userData.dispose()); dishG && dishG.userData.dispose(); return end(P); } };
 
 // ===================== VS 6) Hata-age: sube la bandera correcta =====================
 DUEL.hata = { n: '¡Arriba la Roja!', e: '🚩', noDress: true, d: 'Juego clásico japonés de banderas. Tanuki sube la bandera ROJA o la BLANCA: toca rápido tu botón del mismo color. ¡Ojo! A veces Tanuki solo amaga y la baja: si tocas, pierdes el punto. Gana quien llegue a 5.', how: () => '🟥 ⬜ El mismo color',
