@@ -1494,7 +1494,7 @@ const csStage = (host) => {
   root.onBeforeRender = () => {};
   // Mario: con R1 y R2 del control se gira el personaje (R1 a la derecha, R2 a la izquierda; L1/L2 igual al revés y palanca derecha también)
   const padTurn = () => { if (!navigator.getGamepads) return 0; let d = 0; for (const gp of navigator.getGamepads()) { if (!gp) continue; const B = gp.buttons, on = (i) => B[i] && (B[i].pressed || B[i].value > .3); if (on(5) || on(6)) d += 1; if (on(7) || on(4)) d -= 1; const ax = gp.axes[2] || 0; if (Math.abs(ax) > .3) d += ax; } return Math.max(-1, Math.min(1, d)); };
-  let pt0 = 0; const tickU = () => { const pt = drag == null ? padTurn() : 0; if (pt) vel += (pt * .055 - vel) * .25; else if (pt0) vel *= .3; pt0 = pt; if (drag == null) { uy += vel; vel *= pt ? 1 : .94; } root.rotation.y = uy; };
+  let pt0 = 0; const tickU = () => { const pt = drag == null ? (G.GP_SEL_TURN ? G.GP_SEL_TURN() : padTurn()) : 0; if (pt) vel += (pt * .055 - vel) * .25; else if (pt0) vel *= .3; pt0 = pt; if (drag == null) { uy += vel; vel *= pt ? 1 : .94; } root.rotation.y = uy; };
   loop(); G._fzCsCur = () => cur; // pruebas: el personaje que se ve en la selección
   const api = { color: (c) => { ring.material.color.set(c); ring.material.emissive.set(c); PX && PX.color(c); },
     dice: (on) => { PX && PX.dice(on); if (on && cur) { root.remove(cur); cur = null; } },

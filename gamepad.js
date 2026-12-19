@@ -96,6 +96,8 @@
 
   // ---------- un control ----------
   const run = (gp, k, n, now) => { const c = st[k] || (st[k] = { held: {}, stick: null, act: {} }); const B = gp.buttons, A = gp.axes;
+    // «Elige tu personaje» de la Fiesta tiene su propio manejo del control (fiesta-sel-pad.js)
+    if (G.GP_SEL && G.GP_SEL(gp, k, now)) { B.forEach((b, j) => { c.held[j] = pressed(b); }); if (focus && !focus.closest('.fz-cs')) setFocus(null); return; }
     // batallas de la Arena (arena-gamepad.js): cada poder va en su propio botón; ahí no hay cuadro amarillo
     if (G.GP_HOOK && !document.querySelector('#fzov') && G.GP_HOOK(gp, k)) { B.forEach((b, j) => { c.held[j] = pressed(b); }); if (c.stick) c.stick = null; if (focus) setFocus(null); return; }
     const edge = (j) => { const p = pressed(B[j]), was = c.held[j]; c.held[j] = p; return p && !was ? 1 : !p && was ? -1 : 0; };

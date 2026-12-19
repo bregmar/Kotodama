@@ -160,3 +160,17 @@
 .fz-say2 .fz-sico{width:24px;height:24px}
 .fz-cs .fz-cs-chip .fz-sico{width:22px;height:22px}
 @media (max-width:560px){.fz-cs .fz-cs-top{gap:6px}.fz-cs .fz-cs-top h2{font-size:21px;white-space:nowrap}.fz-cs .fz-cs-chip{white-space:nowrap;padding:5px 9px;font-size:13px}.fz-cs .fz-live-b{font-size:0;gap:0;padding:5px}.fz-cs .fz-live-b .fz-sico{width:26px;height:26px}}
+body:has(.fz-cs-sl[data-gp]) .fz-cs .fz-cs3d::after{content:"↻ Gira con el dedo o con la palanca derecha"}
+/* leyenda del control (fiesta-sel-pad.js) */
+.fz-gph{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;font:700 13px/1 'Baloo 2',system-ui,sans-serif;color:#fff;opacity:.92}
+.fz-gph span{display:flex;align-items:center;gap:4px;padding:4px 10px 4px 5px;border-radius:99px;background:#1a0a2e99;border:1.5px solid #ffffff30}
+.fz-gph b{display:inline-grid;place-items:center;min-width:22px;height:20px;padding:0 5px;border-radius:6px;background:linear-gradient(180deg,#fff,#d8d0e8);color:#2b2340;font:900 11px/1 'Baloo 2',system-ui,sans-serif;box-shadow:0 2px 0 #0005}
+.fz-gph b.r{border-radius:50%;padding:0;width:22px}
+@media (max-width:560px){.fz-gph{gap:6px;font-size:11px}.fz-gph span{padding:3px 7px 3px 4px}}
+/* cuadro del control en la selección: contorno amarillo pegado al personaje y nombre amarillo (sin caja cuadrada) */
+.fz-cs .fz-card.gp-focus{outline:none!important;box-shadow:none!important;border-radius:0}
+.fz-cs .fz-card.gp-focus img{filter:drop-shadow(0 0 2px #ffd400) drop-shadow(0 0 2px #ffd400) drop-shadow(0 0 8px #ffd400aa)!important}
+.fz-cs .fz-card.gp-focus small{background:linear-gradient(180deg,#fff7a8,#ffd400)!important;color:#2b2340!important;text-shadow:none!important;box-shadow:0 2px 0 #a88a00,0 0 12px #ffd400!important}
+.fz-cs .fz-card.azar.gp-focus::before,.fz-cs .fz-card.lock.gp-focus::before{box-shadow:0 0 0 4px #ffd400,0 0 18px #ffd400}
+.fz-cs .fz-cs-sl.gp-focus{outline:4px solid #ffd400!important;outline-offset:3px;border-radius:20px}
+.fz-cs .fz-cs-sl.off.gp-focus{filter:none;opacity:.85}
