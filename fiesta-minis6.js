@@ -42,43 +42,153 @@ const paisYuki = (st, sc, R) => { const PA = G.FZ_PAIS2; if (!PA || !PA.on()) re
   V.lamps([[-R - 1.2, 1.3, -R + 1], [R + 1.2, 1.3, -R + 1]], { glowOnly: 1, r: .3, glow: 0xffc070 }); V.flock({ n: 6, r: 150, h: 40 }); return V; };
 
 // ===================== 1) Sensu: dobla abanicos siguiendo las flechas =====================
-const crane = (c = 0xffffff, s = 1) => { const TH = T(), g = new TH.Group(); const tex = X().canvasTex(256, 128, (q) => { const hex = '#' + c.toString(16).padStart(6, '0'); q.fillStyle = hex; q.fillRect(0, 0, 256, 128); q.fillStyle = '#ffffff88'; for (let k = 0; k < 5; k++) { q.beginPath(); q.arc(40 + k * 45, 70 + (k % 2) * 20, 12, 0, 7); q.fill(); } q.strokeStyle = '#0003'; q.lineWidth = 3; for (let k = 0; k <= 12; k++) { q.beginPath(); q.moveTo(128, 128); q.lineTo(128 - Math.cos(k / 12 * Math.PI) * 140, 128 - Math.sin(k / 12 * Math.PI) * 140); q.stroke(); } });
-  const leaf = mesh(new TH.RingGeometry(.15 * s, .6 * s, 24, 1, 0, Math.PI), new TH.MeshStandardMaterial({ map: tex, side: 2, roughness: .8 })); g.add(leaf); for (let k = 0; k <= 6; k++) { const a = k / 6 * Math.PI, rib = mesh(new TH.BoxGeometry(.025 * s, .6 * s, .02 * s), Mt(0x6b4423), Math.cos(a) * .3 * s, Math.sin(a) * .3 * s, -.01); rib.rotation.z = a - Math.PI / 2; g.add(rib); } return g; };
-MINI.sensu = { noDress: true, n: 'Abanico Veloz', e: '🪭', d: 'Haz abanicos japoneses (sensu) doblando el papel en zigzag. Arriba de TU mesa (de tu color) sale una flecha ◀ o ▶: toca tu botón de ese mismo lado. Cada acierto dobla el papel (🟢). Con seis dobleces correctos tu abanico se abre y se cuelga en la pared. Si te equivocas, el papel se arruga un momento. Gana quien haga más abanicos en 25 segundos.', how: () => '◀ ▶ Sigue la flecha',
+// Premium (2026-12-19): mesa de artesano de hinoki con utensilios, washi pintado que se pliega en zigzag de verdad,
+// sensu terminado con varillas de bambú, guardas lacadas y remache dorado, colgado en un biombo de pan de oro. Sin emojis.
+const hexS = (c) => '#' + c.toString(16).padStart(6, '0');
+const dotH = (c) => `<i style="display:inline-block;width:.6em;height:.6em;border-radius:50%;margin:0 .08em;vertical-align:middle;background:${c};box-shadow:inset 0 -2px 0 rgba(0,0,0,.25)"></i>`;
+const SVG_FAN = '<svg viewBox="0 0 26 15" style="width:1.3em;height:.78em;vertical-align:-.06em;margin-right:.18em"><path d="M13 14L1.5 5.5A13 13 0 0 1 24.5 5.5Z" fill="#ffcf4a" stroke="#7a4a1e" stroke-width="1.3" stroke-linejoin="round"/><path d="M13 14L5 2.6M13 14L9 1M13 14V.6M13 14L17 1M13 14L21 2.6" stroke="#7a4a1e" stroke-width=".8"/><circle cx="13" cy="13.2" r="1.5" fill="#d7261e"/></svg>';
+const SN = {}; // caché del sensu (texturas, geometrías y materiales compartidos)
+const snOnce = (k, f) => SN[k] || (SN[k] = f());
+const mixHex = (a, b, k) => { const c = new (T().Color)(a); c.lerp(new (T().Color)(b), k); return c; };
+// hinoki con vetas y nudos
+const woodTex = () => snOnce('wood', () => X().canvasTex(512, 256, (g, w, h) => { g.fillStyle = '#d9b47c'; g.fillRect(0, 0, w, h);
+  for (let k = 0; k < 80; k++) { g.strokeStyle = `rgba(${k % 3 ? 128 : 96},${k % 3 ? 78 : 56},34,${rnd(.08, .3)})`; g.lineWidth = rnd(.6, 2.6); g.beginPath(); const y = rnd(-10, h + 10), ph = rnd(0, 6); g.moveTo(0, y); for (let x = 0; x <= w; x += 16) g.lineTo(x, y + Math.sin(x * .011 + ph) * 7 + Math.sin(x * .05 + ph) * 1.5); g.stroke(); }
+  for (let k = 0; k < 2; k++) { const x = rnd(60, w - 60), y = rnd(40, h - 40); for (let r = 16; r > 2; r -= 3) { g.strokeStyle = `rgba(110,62,26,${.15 + (16 - r) * .02})`; g.lineWidth = 1.6; g.beginPath(); g.ellipse(x, y, r * 2.2, r * .8, 0, 0, 7); g.stroke(); } }
+  const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,.16)'); gr.addColorStop(.5, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(60,30,10,.12)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }));
+const sakuraAt = (g, x, y, r, c) => { g.fillStyle = c; for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2 - Math.PI / 2; g.beginPath(); g.ellipse(x + Math.cos(a) * r * .55, y + Math.sin(a) * r * .55, r * .5, r * .34, a, 0, 7); g.fill(); } g.fillStyle = '#ffe27a'; g.beginPath(); g.arc(x, y, r * .2, 0, 7); g.fill(); };
+const seigaiha = (g, x0, y0, x1, y1, R, c, lw = 2) => { g.strokeStyle = c; g.lineWidth = lw; for (let y = y0, row = 0; y <= y1 + R; y += R * .5, row++) for (let x = x0 + (row % 2) * R; x <= x1 + R; x += R * 2) for (let r = R; r > 3; r -= R / 3.2) { g.beginPath(); g.arc(x, y, r, Math.PI, 0); g.stroke(); } };
+// papel washi del color del jugador: fibras, láminas de oro, olas seigaiha y flores de cerezo pintadas
+const washiTex = (c) => snOnce('washi' + c, () => X().canvasTex(512, 256, (g, w, h) => { g.fillStyle = '#' + mixHex(c, 0xfff8ec, .45).getHexString(); g.fillRect(0, 0, w, h);
+  for (let k = 0; k < 420; k++) { g.strokeStyle = `rgba(255,255,255,${rnd(.12, .4)})`; g.lineWidth = rnd(.5, 1.4); g.beginPath(); const x = rnd(0, w), y = rnd(0, h), a = rnd(0, 6); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * 10, y + Math.sin(a) * 10 + rnd(-4, 4), x + Math.cos(a) * 18, y + Math.sin(a) * 18); g.stroke(); }
+  g.save(); g.beginPath(); g.rect(0, h * .62, w, h); g.clip(); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(0, h * .62, w, h); seigaiha(g, 0, h * .66, w, h, 22, 'rgba(255,255,255,.7)', 2.4); g.restore();
+  g.strokeStyle = '#6b3a1e'; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(-10, 40); g.bezierCurveTo(120, 70, 200, 20, 330, 60); g.stroke(); g.lineWidth = 3; g.beginPath(); g.moveTo(180, 45); g.quadraticCurveTo(220, 90, 260, 110); g.stroke();
+  [[70, 55, 15], [150, 52, 18], [240, 38, 14], [320, 62, 16], [262, 108, 13], [205, 82, 12], [400, 120, 10], [460, 60, 12]].forEach(([x, y, r], k) => sakuraAt(g, x, y, r, k % 2 ? '#ffd9e4' : '#ffffff'));
+  for (let k = 0; k < 90; k++) { g.fillStyle = `rgba(${230 + ri(25)},${180 + ri(40)},60,${rnd(.5, .95)})`; const s = rnd(1.5, 5); g.fillRect(rnd(0, w), rnd(0, h), s, s * rnd(.5, 1)); }
+  g.strokeStyle = '#d8a63a'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6); }));
+// pintura del sensu terminado (mapeo plano): cielo, sol rojo, monte Fuji, olas y cerezos, con filetes de oro
+const FAN = { S: 2.75, NP: 16, r0: .19, r1: .62 };
+const fanTex = (c) => snOnce('fan' + c, () => X().canvasTex(512, 256, (g, w, h) => { const cx = 256, cy = 256, sky = g.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, '#' + mixHex(c, 0xffffff, .15).getHexString()); sky.addColorStop(.55, '#' + mixHex(c, 0xfff4dc, .7).getHexString()); sky.addColorStop(1, '#fff6e2'); g.fillStyle = sky; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#d7261e'; g.beginPath(); g.arc(330, 92, 36, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.25)'; g.beginPath(); g.arc(322, 84, 20, 0, 7); g.fill();
+  g.fillStyle = '#28406e'; g.beginPath(); g.moveTo(60, 230); g.lineTo(190, 120); g.lineTo(215, 118); g.lineTo(350, 230); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(160, 146); g.lineTo(190, 120); g.lineTo(215, 118); g.lineTo(245, 146); g.lineTo(225, 140); g.lineTo(212, 150); g.lineTo(196, 138); g.lineTo(180, 152); g.fill();
+  g.save(); g.beginPath(); g.rect(0, 190, w, h); g.clip(); g.fillStyle = '#' + mixHex(c, 0x1d3f7a, .55).getHexString(); g.fillRect(0, 190, w, h); seigaiha(g, 0, 196, w, h, 16, 'rgba(255,255,255,.8)', 2); g.restore();
+  [[80, 70, 13], [118, 40, 10], [420, 150, 12], [450, 110, 9], [396, 186, 10]].forEach(([x, y, r]) => sakuraAt(g, x, y, r, '#ffe0ea'));
+  for (let k = 0; k < 70; k++) { g.fillStyle = `rgba(240,${190 + ri(40)},70,${rnd(.5, .95)})`; const s = rnd(1.5, 4.5); g.fillRect(rnd(0, w), rnd(0, h), s, s); }
+  const gold = g.createLinearGradient(0, 0, w, 0); gold.addColorStop(0, '#a8741e'); gold.addColorStop(.5, '#ffe08a'); gold.addColorStop(1, '#a8741e'); g.strokeStyle = gold;
+  g.lineWidth = 9; g.beginPath(); g.arc(cx, cy, 250, Math.PI, 0); g.stroke(); g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, 238, Math.PI, 0); g.stroke(); g.lineWidth = 6; g.beginPath(); g.arc(cx, cy, FAN.r0 / FAN.r1 * 256 + 3, Math.PI, 0); g.stroke(); }));
+// biombo de pan de oro con nubes suyarigasumi
+const goldTex = () => snOnce('gold', () => X().canvasTex(256, 256, (g, w, h) => { for (let y = 0; y < h; y += 32) for (let x = 0; x < w; x += 32) { g.fillStyle = `hsl(${42 + rnd(-3, 3)},${70 + rnd(-6, 6)}%,${55 + rnd(-6, 6)}%)`; g.fillRect(x, y, 32, 32); g.strokeStyle = 'rgba(120,80,10,.25)'; g.lineWidth = 1; g.strokeRect(x + .5, y + .5, 31, 31); }
+  g.fillStyle = 'rgba(255,248,220,.55)'; [[40, 60, 120, 22], [150, 150, 130, 26], [20, 210, 100, 18]].forEach(([x, y, l, t]) => { g.beginPath(); g.ellipse(x + l / 2, y, l / 2, t / 2, 0, 0, 7); g.fill(); });
+  g.strokeStyle = '#2e5a2a'; g.lineWidth = 3; g.beginPath(); g.moveTo(180, 256); g.quadraticCurveTo(170, 200, 210, 170); g.stroke(); g.fillStyle = '#3f7a38'; [[210, 168], [190, 190], [226, 182]].forEach(([x, y]) => { g.beginPath(); g.ellipse(x, y, 18, 7, -.3, 0, 7); g.fill(); }); }));
+// flecha en escena: medallón lacado del color del jugador, aro de oro y flecha pintada (sin emojis)
+const arrowTex = (dir, css) => snOnce('arr' + dir + css, () => X().canvasTex(256, 256, (g) => { g.fillStyle = 'rgba(40,20,0,.28)'; g.beginPath(); g.arc(128, 136, 114, 0, 7); g.fill();
+  const bg = g.createRadialGradient(96, 84, 10, 128, 128, 120); bg.addColorStop(0, '#fff'); bg.addColorStop(.18, css); bg.addColorStop(1, '#' + mixHex(parseInt(css.slice(1), 16), 0x000000, .4).getHexString()); g.fillStyle = bg; g.beginPath(); g.arc(128, 128, 110, 0, 7); g.fill();
+  const gold = g.createLinearGradient(0, 0, 256, 256); gold.addColorStop(0, '#fff1b0'); gold.addColorStop(.45, '#d9a032'); gold.addColorStop(1, '#8a5a14'); g.strokeStyle = gold; g.lineWidth = 12; g.beginPath(); g.arc(128, 128, 110, 0, 7); g.stroke();
+  g.save(); g.translate(128, 130); if (dir > 0) g.scale(-1, 1); g.beginPath(); g.moveTo(-74, 0); g.lineTo(-6, -62); g.lineTo(-6, -26); g.lineTo(70, -26); g.lineTo(70, 26); g.lineTo(-6, 26); g.lineTo(-6, 62); g.closePath();
+  g.lineJoin = 'round'; g.lineWidth = 14; g.strokeStyle = '#2b1806'; g.stroke(); const ag = g.createLinearGradient(0, -60, 0, 60); ag.addColorStop(0, '#ffffff'); ag.addColorStop(1, '#ffe7b8'); g.fillStyle = ag; g.fill(); g.restore();
+  g.fillStyle = 'rgba(255,255,255,.28)'; g.beginPath(); g.ellipse(112, 62, 62, 24, -.25, 0, 7); g.fill(); }));
+// washi plisado: NP paneles; a = ángulo de pliegue (0 = plano)
+const pleatGeo = (NP) => { const TH = T(), g = new TH.BufferGeometry(), uv = [], idx = []; for (let i = 0; i < NP; i++) { uv.push(i / NP, 1, i / NP, 0, (i + 1) / NP, 1, (i + 1) / NP, 0); const b = i * 4; idx.push(b, b + 1, b + 2, b + 2, b + 1, b + 3); }
+  g.setIndex(idx); g.setAttribute('position', new TH.Float32BufferAttribute(new Float32Array(NP * 12), 3)); g.setAttribute('uv', new TH.Float32BufferAttribute(uv, 2)); return g; };
+const setPleat = (g, NP, L, D, a) => { const p = g.attributes.position, w = L / NP, cx = w * Math.cos(a), hy = w * Math.sin(a), x0 = -cx * NP / 2;
+  for (let i = 0; i < NP; i++) { const xa = x0 + i * cx, xb = xa + cx, ya = i % 2 ? hy : 0, yb = i % 2 ? 0 : hy, b = i * 4; p.setXYZ(b, xa, ya, -D / 2); p.setXYZ(b + 1, xa, ya, D / 2); p.setXYZ(b + 2, xb, yb, -D / 2); p.setXYZ(b + 3, xb, yb, D / 2); }
+  p.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere(); };
+// papel del sensu (abanico de paneles plisados); open 0..1
+const fanGeo = () => { const TH = T(), g = new TH.BufferGeometry(), NP = FAN.NP, uv = [], idx = [], hs = FAN.S / 2;
+  for (let i = 0; i < NP; i++) { const a0 = Math.PI / 2 + hs - i * FAN.S / NP, a1 = a0 - FAN.S / NP; [[a0, FAN.r0], [a0, FAN.r1], [a1, FAN.r0], [a1, FAN.r1]].forEach(([a, r]) => uv.push(.5 + Math.cos(a) * r / (2 * FAN.r1), Math.sin(a) * r / FAN.r1)); const b = i * 4; idx.push(b, b + 2, b + 1, b + 2, b + 3, b + 1); }
+  g.setIndex(idx); g.setAttribute('position', new TH.Float32BufferAttribute(new Float32Array(NP * 12), 3)); g.setAttribute('uv', new TH.Float32BufferAttribute(uv, 2)); return g; };
+const setFan = (g, open) => { const p = g.attributes.position, NP = FAN.NP, sp = FAN.S * Math.max(.03, open), hs = sp / 2, dz = .03 + (1 - open) * .02;
+  for (let i = 0; i < NP; i++) { const a0 = Math.PI / 2 + hs - i * sp / NP, a1 = a0 - sp / NP, z0 = (i % 2 ? dz : -dz), z1 = -z0, b = i * 4;
+    p.setXYZ(b, Math.cos(a0) * FAN.r0, Math.sin(a0) * FAN.r0, z0 * FAN.r0 / FAN.r1); p.setXYZ(b + 1, Math.cos(a0) * FAN.r1, Math.sin(a0) * FAN.r1, z0); p.setXYZ(b + 2, Math.cos(a1) * FAN.r0, Math.sin(a1) * FAN.r0, z1 * FAN.r0 / FAN.r1); p.setXYZ(b + 3, Math.cos(a1) * FAN.r1, Math.sin(a1) * FAN.r1, z1); }
+  p.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere(); };
+// varillas (bambú), guardas lacadas, remache de latón y borla del color del jugador, todo en una sola malla
+const ribAng = (k, open = 1) => Math.PI / 2 + FAN.S * open / 2 - k * FAN.S * open / FAN.NP;
+const ribsGeo = (c) => snOnce('ribs' + c, () => { const B = G.FZ_FX2.B(), gold = 0xe0b04a;
+  for (let k = 0; k <= FAN.NP; k += 2) { const a = ribAng(k), guard = k === 0 || k === FAN.NP, r1 = guard ? FAN.r1 + .02 : FAN.r1 * .97, rm = r1 / 2; B.add('box', Math.cos(a) * rm, Math.sin(a) * rm, guard ? .012 : -.014, guard ? .045 : .026, r1, guard ? .022 : .012, guard ? 0x3a1810 : 0xdcbc82, 0, 0, a - Math.PI / 2); }
+  B.add('cyl12', 0, 0, 0, .08, .07, .08, gold, 0, Math.PI / 2).add('sph', 0, 0, .04, .045, .045, .03, 0xfff0b8);
+  B.seg([0, -.02, 0], [0, -.2, .02], .008, .008, c).add('cone', 0, -.25, .02, .07, .12, .07, c).add('sph', 0, -.19, .02, .045, .04, .045, gold); return B.geometry(); });
+const ribMat = () => snOnce('ribM', () => new (T().MeshStandardMaterial)({ vertexColors: true, roughness: .45, metalness: .1 }));
+const fanMat = (c) => snOnce('fanM' + c, () => new (T().MeshStandardMaterial)({ map: fanTex(c), side: 2, roughness: .7 }));
+const fanStatic = (c) => { const TH = T(), g = new TH.Group(), pg = snOnce('fanG', () => { const q = fanGeo(); setFan(q, 1); return q; });
+  const p = new TH.Mesh(pg, fanMat(c)), r = new TH.Mesh(ribsGeo(c), ribMat()); p.castShadow = r.castShadow = true; g.add(r, p); return g; };
+// sensu que se abre (paper dinámico + varillas sueltas que giran); uno por jugador, se reusa
+const fanLive = (c) => { const TH = T(), g = new TH.Group(), pg = fanGeo(), paper = new TH.Mesh(pg, fanMat(c)); g.add(paper);
+  const rg = snOnce('ribBox', () => new TH.BoxGeometry(.026, FAN.r1 * .97, .012).translate(0, FAN.r1 * .97 / 2, 0)), gg = snOnce('guardBox', () => new TH.BoxGeometry(.045, FAN.r1 + .02, .022).translate(0, (FAN.r1 + .02) / 2, 0));
+  const rm = snOnce('ribBM', () => new TH.MeshStandardMaterial({ color: 0xdcbc82, roughness: .5 })), gm = snOnce('guardM', () => new TH.MeshStandardMaterial({ color: 0x3a1810, roughness: .3, metalness: .1 }));
+  const ribs = []; for (let k = 0; k <= FAN.NP; k += 2) { const guard = k === 0 || k === FAN.NP, m = new TH.Mesh(guard ? gg : rg, guard ? gm : rm); m.position.z = guard ? .012 : -.014; g.add(m); ribs.push([m, k]); }
+  const pin = new TH.Mesh(snOnce('pinG', () => new TH.CylinderGeometry(.04, .04, .07, 12).rotateX(Math.PI / 2)), snOnce('pinM', () => new TH.MeshStandardMaterial({ color: 0xe0b04a, roughness: .3, metalness: .7 }))); g.add(pin);
+  g.userData.open = (o) => { setFan(pg, o); ribs.forEach(([m, k]) => { m.rotation.z = ribAng(k, Math.max(.03, o)) - Math.PI / 2; }); }; g.userData.open(0); return g; };
+// mesa de trabajo del artesano: tablero de hinoki, faldón lacado del color del jugador, patas, y utensilios (tintero, pincel, varillas, cola)
+const deskGeo = (c) => { const B = G.FZ_FX2.B(), dk = 0x4a2a16, lac = 0x2a140c;
+  [[-1.1, -.52], [1.1, -.52], [-1.1, .52], [1.1, .52]].forEach(([x, z]) => B.add('box', x, .29, z, .13, .58, .13, dk).add('box', x, .03, z, .17, .06, .17, lac));
+  B.add('box', 0, .5, .6, 2.3, .14, .05, c).add('box', 0, .5, -.6, 2.3, .14, .05, c).add('box', -1.17, .5, 0, .05, .14, 1.2, c).add('box', 1.17, .5, 0, .05, .14, 1.2, c);
+  B.add('box', 0, .575, .63, 2.34, .025, .03, 0xe0b04a).add('box', 0, .12, 0, 2.1, .05, .06, dk).add('box', -1.1, .12, 0, .06, .05, 1, dk).add('box', 1.1, .12, 0, .06, .05, 1, dk);
+  // tintero (suzuri) de pizarra con pozo y barra de tinta
+  B.add('box', 1.02, .715, -.3, .3, .07, .42, 0x2c2f36).add('box', 1.02, .745, -.42, .2, .02, .12, 0x0c0d12).add('box', 1.05, .77, -.2, .06, .05, .18, 0x15161c, .4);
+  // pincel sobre su apoyo
+  B.add('box', 1.0, .705, .12, .26, .05, .05, 0x7a3a22).seg([.86, .76, .14], [1.2, .76, .3], .018, .014, 0xc9a24a).seg([.86, .76, .14], [.78, .755, .1], .02, .004, 0x111111, 'cone');
+  // haz de varillas de bambú y abanico de muestra cerrado
+  for (let k = 0; k < 6; k++) B.add('box', -1.0 + k * .025, .7 + k * .012, -.22 + k * .02, .025, .015, .58, 0xdcbc82, rnd(-.12, .12));
+  B.add('box', -1.02, .72, -.2, .03, .02, .02, 0xd7261e);
+  // tarro de cola de arroz con espátula
+  B.add('cyl12', -1.0, .74, .32, .17, .13, .17, 0xb07a4a).add('cyl12', -1.0, .81, .32, .19, .02, .19, 0x5a3420).add('box', -.96, .86, .3, .02, .16, .05, 0xdcbc82, 0, 0, -.3);
+  return B.geometry({ ao: true, ao0: .7 }); };
+// biombo de dos hojas, marco lacado negro, pan de oro y cordón del color del jugador
+const screenOf = (c) => { const TH = T(), g = new TH.Group(), gm = snOnce('goldM', () => new TH.MeshStandardMaterial({ map: goldTex(), roughness: .38, metalness: .18, emissive: 0x5a3a08, emissiveIntensity: .25 })), pw = 1.3, ph = 1.55;
+  const B = G.FZ_FX2.B(), lac = 0x1a0d08;
+  [-1, 1].forEach(s => { const pan = new TH.Mesh(snOnce('panG', () => new TH.PlaneGeometry(pw, ph)), gm), hold = new TH.Group(); hold.position.set(s * Math.cos(.14) * pw / 2, 0, Math.sin(.14) * pw / 2); hold.rotation.y = -s * .14; pan.position.set(0, 0, 0); hold.add(pan); g.add(hold);
+    const cx = Math.cos(.14) * pw / 2 * s, dz = Math.sin(.14) * pw / 2; B.add('box', cx, ph / 2 + .04, dz, pw + .06, .08, .07, lac, -s * .14).add('box', cx, -ph / 2 - .04, dz, pw + .06, .08, .07, lac, -s * .14);
+    B.add('box', s * Math.cos(.14) * pw * .99, 0, Math.sin(.14) * pw, .08, ph + .16, .07, lac); });
+  B.add('box', 0, 0, .01, .06, ph + .16, .07, lac).add('box', 0, ph / 2 + .1, .05, 2.3, .03, .03, c).add('box', -1.05, ph / 2 - .05, .06, .02, .22, .02, c).add('box', 1.05, ph / 2 - .05, .06, .02, .22, .02, c);
+  const fr = B.mesh({ m: { flatShading: false, roughness: .25, metalness: .1 } }); g.add(fr); return g; };
+MINI.sensu = { noDress: true, n: 'Abanico Veloz', e: '🪭', d: 'Haz abanicos japoneses (sensu) doblando el papel en zigzag. Arriba de TU mesa (de tu color) sale una flecha ◀ o ▶: toca tu botón de ese mismo lado. Cada acierto dobla el papel (🟢). Con seis dobleces correctos tu abanico se abre y se cuelga en la pared. Si te equivocas, el papel se arruga un momento. Gana quien haga más abanicos en 25 segundos.', how: () => 'Sigue la flecha',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#ffd1dc', '#fff0f3', '#fffaf2'); st.setScene(sc); const n = S0.pl.length, W = 3.4, D = 25;
     F.floor(sc, 0xc9b78a); const PV = paisSensu(st, sc, n * W); H5().templeBack(sc, -7, { pais: !!PV }); const seq = []; for (let k = 0; k < 400; k++) seq.push(ri(2));
-    const PAP = [0xff6b8a, 0x5ed3ff, 0xffd45a, 0x7ee08a];
+    const PAP = [0xff6b8a, 0x5ed3ff, 0xffd45a, 0x7ee08a], NPL = 12, PL = 1.3, PD = .82, AMAX = 1.22, TOP = .685;
     // Mario (2026-12-17): los de atrás no se veían y no se entendía. Filas más separadas, cámara más alta, personaje DETRÁS de su mesa y la flecha grande con su progreso
     const G2 = F.grid2(st, n), RD = G2 ? 5.4 : 3.6;
-    const P = []; for (let i = 0; i < n; i++) { const [x, z] = F.slot(st, i, n, W, RD), g = new TH.Group(); g.position.set(x, 0, z); sc.add(g);
-      const desk = mesh(new TH.BoxGeometry(2.2, .5, 1.3), Mt(0x6b4a2a), 0, .25, 0); g.add(desk); g.add(mesh(new TH.BoxGeometry(2.25, .05, 1.35), Mt(col(i)), 0, .51, 0));
-      const paper = mesh(new TH.BoxGeometry(1.3, .02, 1.3), Mt(PAP[i], { side: 2 }), 0, .54, 0); g.add(paper);
-      const arrow = txtSprite('◀', 1.1, '#fff', X().COLS[i]); arrow.position.set(0, 2.55, -.2); g.add(arrow);
-      const line = new TH.Group(); line.position.set(0, 3.1, -.3); g.add(line); // cuerda para colgar los abanicos
-      line.add(mesh(new TH.CylinderGeometry(.01, .01, 2.6, 4), Mt(0xffffff), 0, 0, 0)).children; line.children[0].rotation.z = Math.PI / 2;
+    const topM = new TH.MeshStandardMaterial({ map: woodTex(), roughness: .5 }), topG = new TH.BoxGeometry(2.5, .1, 1.32), deskM = new TH.MeshStandardMaterial({ vertexColors: true, roughness: .45 });
+    const P = []; for (let i = 0; i < n; i++) { const [x, z] = F.slot(st, i, n, W, RD), g = new TH.Group(), pc = PAP[i % 4]; g.position.set(x, 0, z); sc.add(g);
+      const desk = new TH.Mesh(deskGeo(col(i)), deskM); desk.castShadow = desk.receiveShadow = true; g.add(desk); g.add(mesh(topG, topM, 0, .63, 0));
+      // estera de corte bajo el papel
+      const mat = mesh(snOnce('matG', () => new TH.PlaneGeometry(1.5, .98)), snOnce('matM', () => new TH.MeshStandardMaterial({ color: 0x2f5a3a, roughness: .9 })), 0, .682, 0); mat.rotation.x = -Math.PI / 2; g.add(mat);
+      const pg = pleatGeo(NPL); setPleat(pg, NPL, PL, PD, 0); const paper = new TH.Group(); paper.position.set(0, TOP, .02); g.add(paper);
+      const sheet = new TH.Mesh(pg, new TH.MeshStandardMaterial({ map: washiTex(pc), side: 2, roughness: .85 })); sheet.castShadow = true; paper.add(sheet);
+      const scr = screenOf(col(i)); scr.position.set(0, 1.5, -1.8); g.add(scr);
+      const arrow = new TH.Sprite(new TH.SpriteMaterial({ map: arrowTex(0, X().COLS[i]), transparent: true, depthWrite: false })); arrow.scale.set(1.05, 1.05, 1); arrow.position.set(0, 2.78, -.2); arrow.renderOrder = 6; g.add(arrow);
+      const line = new TH.Group(); line.position.set(0, 1.45, -1.58); g.add(line); // abanicos colgados en el biombo
+      const live = fanLive(pc); live.visible = false; g.add(live);
       const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(0, 0, -1.05); mon.rotation.y = Math.PI; g.add(mon);
-      P.push({ g, paper, arrow, line, mon, k: 0, fold: 0, pts: 0, stun: 0, cpu: cpu(S0, i), rate: G.FZ_K(cpu(S0, i), 'f', rnd(2.3, 3.4)), err: G.FZ_K(cpu(S0, i), 'b', rnd(.06, .16)), acc: 0 }); }
+      P.push({ g, paper, sheet, pg, arrow, line, live, pc, mon, k: 0, fold: 0, ang: 0, pts: 0, stun: 0, cpu: cpu(S0, i), rate: G.FZ_K(cpu(S0, i), 'f', rnd(2.3, 3.4)), err: G.FZ_K(cpu(S0, i), 'b', rnd(.06, .16)), acc: 0 }); }
     P.forEach(p => p.mon.rotation.y = 0);
     const cv = F.camFor(st, n, W, 3); st.look(V3(0, 1.2, G2 ? .4 : .2), G2 ? cv.d * .7 : cv.d, G2 ? cv.d * .8 : cv.h + 1.2); st.camP.copy(st.camT);
-    const tg = F.tags(st, P.map(p => p.arrow), 'sm'); const prog = (p) => `🪭 ${p.pts} · ${'🟢'.repeat(p.fold)}${'⚪'.repeat(6 - p.fold)}`; P.forEach((p, i) => { p.arrow.userData.tagY = .95; tg.set(i, prog(p)); });
-    const setArrow = (p, i) => { const t = txtSprite(seq[p.k] ? '▶' : '◀', .9, '#fff', X().COLS[i]); p.arrow.material.map = t.material.map; p.arrow.material.needsUpdate = true; };
+    const tg = F.tags(st, P.map(p => p.arrow), 'sm'); const prog = (p) => `${SVG_FAN}<b>${p.pts}</b> · ${dotH('#3fc25a').repeat(p.fold)}${dotH('#d8d0c0').repeat(6 - p.fold)}`; P.forEach((p, i) => { p.arrow.userData.tagY = .95; tg.set(i, prog(p)); });
+    const setArrow = (p, i) => { p.arrow.material.map = arrowTex(seq[p.k], X().COLS[i]); p.arrow.material.needsUpdate = true; };
     P.forEach(setArrow);
+    // pliegue animado con un pequeño rebote; el papel se va cerrando en acordeón
+    const foldTo = (p, a1) => { const a0 = p.ang; p.ang = a1; st.tween(170, k => { const e = a0 + (a1 - a0) * k + Math.sin(k * Math.PI) * .18; setPleat(p.pg, NPL, PL, PD, Math.max(0, e)); p.paper.position.y = TOP + Math.sin(k * Math.PI) * .08; }); };
+    const HX = [-.92, .92, -.52, .52, -.2, .2], hangAt = (k) => V3(HX[k % 6], [.12, -.18, -.42][Math.floor(k % 6 / 2)], 0);
+    const hang = (p, i) => { const to = hangAt(p.pts - 1), slot = (p.pts - 1) % 6; const f = fanStatic(p.pc); f.scale.setScalar(.62); f.position.copy(to); f.rotation.z = (slot % 2 ? -1 : 1) * .06; p.line.add(f);
+      if (p.line.children.length > 6) p.line.remove(p.line.children[0]); st.tween(260, k => f.scale.setScalar(.62 * (1 + Math.sin(k * Math.PI) * .25))); };
     const press = (i, s) => { const p = P[i]; if (p.stun > 0 || !st._fzGo || p.busy) return;
-      if (s === seq[p.k]) { p.k++; p.fold++; if (p.fold < 6) tg.set(i, prog(p)); C.tone(700 + p.fold * 90, 0, .08, 'sine', .06); const f = p.fold, ax = f % 2;
-        st.tween(140, k => { p.paper.rotation[ax ? 'x' : 'z'] = Math.sin(k * Math.PI) * .9; }).then(() => { p.paper.rotation.set(0, 0, 0); p.paper.scale.set(Math.pow(.86, Math.ceil(f / 2)), 1 + f * .8, Math.pow(.86, Math.floor(f / 2))); });
-        if (f >= 6) { p.busy = true; p.fold = 0; p.pts++; tg.set(i, prog(p)); C.sfx.coin(2); act(p.mon, 'cheer', 1.2); const cr = crane(PAP[i], 1); cr.position.set(0, .7, 0); p.g.add(cr); p.paper.visible = false;
+      if (s === seq[p.k]) { p.k++; p.fold++; if (p.fold < 6) tg.set(i, prog(p)); C.tone(700 + p.fold * 90, 0, .08, 'sine', .06); const f = p.fold;
+        foldTo(p, AMAX * f / 6); st.burst(p.paper.getWorldPosition(V3()).add(V3(0, .25, 0)), ['#fff6c8', hexS(p.pc)], 4, { spd: 1.2, size: .14 });
+        if (f >= 6) { p.busy = true; p.fold = 0; p.pts++; tg.set(i, prog(p)); C.sfx.coin(2); act(p.mon, 'cheer', 1.2);
           H5().pop(st, p.g.position.clone().add(V3(0, 2.7, 0)), '¡Abanico!', '#fff');
-          const to = V3(-1.1 + ((p.pts - 1) % 8) * .3, -.25, 0); st.tween(650, k => { cr.position.set(to.x * k, .7 + (3.1 - .3 - .7) * k + Math.sin(k * Math.PI) * 1, -.3 * k); cr.rotation.y = k * Math.PI * 4; cr.scale.setScalar(1 - .55 * k); })
-            .then(() => { p.g.remove(cr); const c2 = crane(PAP[i], .45); c2.position.copy(to).add(V3(0, -.05, 0)); c2.rotation.z = Math.PI; p.line.add(c2); p.paper.visible = true; p.paper.scale.set(1, 1, 1); p.busy = false; }); }
+          const lv = p.live, from = V3(0, TOP + .2, .1), mid = V3(0, 1.75, .45), to = hangAt(p.pts - 1).add(p.line.position);
+          setTimeout(() => { p.paper.visible = false; lv.visible = true; lv.position.copy(from); lv.scale.setScalar(.6); lv.rotation.set(-1.2, 0, 0); lv.userData.open(0);
+            st.burst(from.clone().add(p.g.position), ['#ffd45a', '#fff', hexS(p.pc)], 14, { spd: 2.4, size: .22 });
+            st.tween(520, k => { const e = 1 - Math.pow(1 - k, 3); lv.position.lerpVectors(from, mid, e); lv.rotation.x = -1.2 * (1 - e); lv.scale.setScalar(.6 + .55 * e); lv.userData.open(Math.min(1, k * 1.25)); })
+              .then(() => sleep(220)).then(() => st.tween(420, k => { const e = k * k * (3 - 2 * k); lv.position.lerpVectors(mid, to, e); lv.position.y += Math.sin(k * Math.PI) * .25; lv.scale.setScalar(1.15 - .53 * e); lv.rotation.z = Math.sin(k * Math.PI) * .3; }))
+              .then(() => { lv.visible = false; hang(p, i); C.tone(1200, 0, .1, 'sine', .04); p.ang = 0; setPleat(p.pg, NPL, PL, PD, 0); p.paper.visible = true; p.paper.scale.set(.2, 1, .2); st.tween(180, k => p.paper.scale.set(.2 + .8 * k, 1, .2 + .8 * k)); p.busy = false; }); }, 170); }
         setArrow(p, i); }
-      else { p.stun = .6; C.sfx.bump(); act(p.mon, 'fall', .8); tg.set(i, '❌ ¡Al revés!'); setTimeout(() => tg.set(i, prog(p)), 650); st.burst(p.paper.getWorldPosition(V3()), ['#fff', X().COLS[i]], 8, { spd: 2, size: .25 }); } };
-    const off = F.pads2(S0.pl, press); await C.banner('Mira la flecha de TU mesa y toca ◀ o ▶ del mismo lado<small>6 aciertos (🟢🟢🟢🟢🟢🟢) = 1 abanico 🪭 · si fallas, se arruga un momento</small>', 2600); await C.countdown(); st._fzGo = true; const ck = F.clock(D);
+      else { p.stun = .6; C.sfx.bump(); act(p.mon, 'fall', .8); tg.set(i, '<b style="color:#ff5a5a">¡Al revés!</b>'); setTimeout(() => tg.set(i, prog(p)), 650); st.burst(p.paper.getWorldPosition(V3()), ['#fff', X().COLS[i]], 8, { spd: 2, size: .25 }); } };
+    const off = F.pads2(S0.pl, press); await C.banner('Mira la flecha de TU mesa y toca el botón de ese mismo lado<small>6 dobleces = 1 abanico · si fallas, el papel se arruga un momento</small>', 2600); await C.countdown(); st._fzGo = true; const ck = F.clock(D);
     await F.runLoop(st, (t, dt) => { ck.set(t);
-      P.forEach((p, i) => { if (p.stun > 0) { p.stun -= dt; p.paper.rotation.y = Math.sin(t * 40) * .3; p.arrow.material.opacity = .4; } else { p.arrow.material.opacity = 1; } const s = .9 + Math.sin(t * 8) * .05; p.arrow.scale.set(s, s, 1);
+      P.forEach((p, i) => { if (p.stun > 0) { p.stun -= dt; p.paper.rotation.y = Math.sin(t * 40) * .25; p.paper.scale.set(1 - Math.abs(Math.sin(t * 30)) * .12, 1, 1); p.arrow.material.opacity = .4; } else { p.paper.rotation.y = 0; if (!p.busy && p.paper.scale.x < 1 && p.paper.scale.x > .85) p.paper.scale.set(1, 1, 1); p.arrow.material.opacity = 1; }
+        const s = 1 + Math.sin(t * 8) * .05; p.arrow.scale.set(s, s, 1); p.arrow.position.x = (seq[p.k] ? 1 : -1) * Math.max(0, Math.sin(t * 8)) * .07;
         if (p.cpu && p.stun <= 0 && !p.busy) { p.acc += dt * p.rate; if (p.acc > 1) { p.acc = 0; press(i, Math.random() < p.err ? 1 - seq[p.k] : seq[p.k]); } } });
       tg.place(); return t >= D; });
-    st._fzGo = false; off(); ck.rm(); await C.banner('⏱ ¡Tiempo!', 900); const order = F.rankBy(n, i => P[i].pts * 10 + P[i].fold); tg.place(); await win(st, P, order); tg.rm(); return order; } };
-
+    st._fzGo = false; off(); ck.rm(); await C.banner('¡Tiempo!', 900); const order = F.rankBy(n, i => P[i].pts * 10 + P[i].fold); tg.place(); await win(st, P, order); tg.rm(); return order; } };
 // ===================== 2) Kendama: atrapa la bola en la copa =====================
 const CUPS = [['Copa grande', 1, .5], ['Copa chica', 2, .34], ['¡Punta!', 3, .22]];
 MINI.kendama = { n: 'Kendama Hop', e: '🪀', d: 'La bola de tu kendama se mece en su cuerda. Toca cuando pase justo por encima para saltar y atraparla. Primero en la copa grande (1 punto), luego en la chica (2) y luego en la punta (3), que es más difícil. Si fallas, vuelves a la copa grande. 25 segundos.', how: () => '👆 Toca cuando esté arriba',
@@ -242,35 +352,96 @@ const fogata = (st, sc) => { const TH = T(), C = X(), g = new TH.Group(), U = []
     smoke.forEach((m) => { m.t = (m.t + dt * .22) % 1; const q = m.t; m.s.position.set(Math.sin(q * 5 + m.t * 9) * .25 + q * .5, 1.7 + q * 2.6, Math.cos(q * 4) * .2); m.s.scale.setScalar(.6 + q * 1.8); m.s.material.opacity = .32 * Math.sin(q * Math.PI); });
     for (let k = steam.length - 1; k >= 0; k--) { const m = steam[k]; m.t += dt; const q = m.t / .9; m.s.position.x += m.vx * dt; m.s.position.z += m.vz * dt; m.s.position.y += 2.2 * dt; m.s.scale.setScalar(.5 + q * 1.4); m.s.material.opacity = .85 * (1 - q); if (q >= 1) { g.remove(m.s); m.s.material.dispose(); steam.splice(k, 1); } } };
   st.upd.push(upd); upd(0); sc.add(g); return g; };
-MINI.yukidaruma = { noDress: true, n: 'Muñeco Gigante', e: '⛄', d: 'Jardín nevado. Rueda tu bola de nieve con la palanca por los montones de nieve ❄️ para que crezca. ¡Cuidado con las fogatas, derriten tu bola! Al final se arman los muñecos: gana el más grande. 25 segundos.', how: () => '🕹️ Rueda con la palanca',
+// ---------- Muñeco Gigante premium (2026-12-19): bola con textura de nieve compacta y grumos, surco que deja al rodar, montones de nieve modelados y muñeco final con carita ----------
+const SVG_YUKI = '<svg viewBox="0 0 16 20" style="width:.8em;height:1em;vertical-align:-.12em;margin-right:.2em"><circle cx="8" cy="14" r="5.4" fill="#fff" stroke="#6a7a90" stroke-width="1"/><circle cx="8" cy="6.6" r="3.8" fill="#fff" stroke="#6a7a90" stroke-width="1"/><path d="M4.6 3.6h6.8l-.8-3h-5.2z" fill="#d7261e" stroke="#7a1010" stroke-width=".6"/><circle cx="6.7" cy="6.3" r=".6" fill="#222"/><circle cx="9.3" cy="6.3" r=".6" fill="#222"/><path d="M8 7.2l2.4.7-2.4.4z" fill="#ff8a1a"/><path d="M3.6 10.3c2.6 1.2 6.2 1.2 8.8 0" stroke="#d7261e" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>';
+const YK = {}; const ykOnce = (k, f) => YK[k] || (YK[k] = f());
+// nieve compacta: granos azulados, capas enrolladas y destellos
+const snowTex = () => ykOnce('snow', () => X().canvasTex(512, 256, (g, w, h) => { g.fillStyle = '#f6f9fe'; g.fillRect(0, 0, w, h);
+  for (let k = 0; k < 26; k++) { g.strokeStyle = `rgba(150,175,215,${rnd(.08, .2)})`; g.lineWidth = rnd(1.5, 5); g.beginPath(); const y = rnd(0, h), ph = rnd(0, 6); g.moveTo(0, y); for (let x = 0; x <= w; x += 16) g.lineTo(x, y + Math.sin(x * .02 + ph) * 6); g.stroke(); }
+  for (let k = 0; k < 2600; k++) { const c = Math.random() < .55; g.fillStyle = c ? `rgba(140,165,205,${rnd(.06, .22)})` : `rgba(255,255,255,${rnd(.4, .9)})`; const s = rnd(1, c ? 4.5 : 3); g.beginPath(); g.arc(rnd(0, w), rnd(0, h), s, 0, 7); g.fill(); }
+  for (let k = 0; k < 70; k++) { const x = rnd(0, w), y = rnd(0, h), r = rnd(2, 5); g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x - r, y); g.lineTo(x + r, y); g.moveTo(x, y - r); g.lineTo(x, y + r); g.stroke(); } }));
+// surco: banda de nieve aplastada con bordes levantados (blanca; el color va por instancia)
+const trackTex = () => ykOnce('trk', () => X().canvasTex(64, 64, (g, w, h) => { const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.12, 'rgba(255,255,255,.95)'); gr.addColorStop(.22, 'rgba(255,255,255,.55)'); gr.addColorStop(.5, 'rgba(255,255,255,.7)'); gr.addColorStop(.78, 'rgba(255,255,255,.55)'); gr.addColorStop(.88, 'rgba(255,255,255,.95)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  for (let k = 0; k < 60; k++) { g.fillStyle = `rgba(255,255,255,${rnd(.2, .6)})`; g.fillRect(rnd(10, 54), rnd(0, 64), rnd(1, 3), rnd(2, 6)); } }));
+const carrotTex = () => ykOnce('car', () => X().canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#ff8a1a'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(160,70,0,.5)'; g.lineWidth = 2; for (let y = 6; y < h; y += rnd(6, 11)) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y + rnd(-2, 2)); g.stroke(); } }));
+const knitTex = (c) => ykOnce('knit' + c, () => X().canvasTex(128, 64, (g, w, h) => { g.fillStyle = hexS(c); g.fillRect(0, 0, w, h); g.fillStyle = '#ffffff'; g.fillRect(0, 24, w, 8); g.fillRect(0, 40, w, 4);
+  for (let y = 0; y < h; y += 6) for (let x = 0; x < w; x += 6) { g.strokeStyle = 'rgba(0,0,0,.16)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 3, y + 5); g.lineTo(x + 6, y); g.stroke(); } }));
+// montón de nieve: domo irregular con dos grumos (geometría indexada lisa), base a -.12 para mantener la colisión de antes
+const domeGeo = (cx, cz, r, hgt, seed) => { const TH = T(), g = new TH.SphereGeometry(r, 18, 9, 0, Math.PI * 2, 0, Math.PI / 2), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + .14 * Math.sin(x * 9 + seed) * Math.sin(z * 8 + seed * 2) + .08 * Math.sin(y * 11 + x * 5); p.setXYZ(i, cx + x * k, y * hgt / r * (y > .01 ? k : 1) - .12, cz + z * k); } g.computeVertexNormals(); return g; };
+const mergeIdx = (gs) => { const TH = T(), pos = [], nor = [], uv = [], idx = []; let o = 0; gs.forEach(g => { const p = g.attributes.position; pos.push(...p.array); nor.push(...g.attributes.normal.array); uv.push(...g.attributes.uv.array); g.index.array.forEach(i => idx.push(i + o)); o += p.count; });
+  const m = new TH.BufferGeometry(); m.setIndex(idx); m.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); m.setAttribute('normal', new TH.Float32BufferAttribute(nor, 3)); m.setAttribute('uv', new TH.Float32BufferAttribute(uv, 2)); m.computeBoundingSphere(); return m; };
+const pileGeos = () => ykOnce('piles', () => [0, 1, 2].map(v => mergeIdx([domeGeo(0, 0, .52, .3, v * 3.1), domeGeo(.32, .18 - v * .1, .24, .17, v + 7), domeGeo(-.28, -.2 + v * .12, .2, .14, v + 13)])));
+// muñeco: piezas en unidades de la bola (r = 1); se escala con su tamaño
+const snowman = (c) => { const TH = T(), g = new TH.Group(), snowM = ykOnce('snowM', () => new TH.MeshStandardMaterial({ map: snowTex(), roughness: .88 }));
+  const HC = new TH.Vector3(0, 1.48, 0), HR = .62, on = (cen, rad, dx, dy) => new TH.Vector3(dx, dy, Math.sqrt(Math.max(0, 1 - dx * dx - dy * dy))).multiplyScalar(rad).add(cen);
+  const head = new TH.Mesh(ykOnce('headG', () => new TH.SphereGeometry(HR, 28, 20)), snowM); head.position.copy(HC); head.castShadow = true; g.add(head);
+  // carbón: ojos, sonrisa y botones en una sola malla
+  const B = G.FZ_FX2.B(), coal = 0x1d1e24; [-1, 1].forEach(s => { const e = on(HC, HR, s * .3, .2); B.add('ico1', e.x, e.y, e.z, .13, .15, .09, coal); const hl = on(HC, HR + .045, s * .3 - .03, .24); B.add('sph', hl.x, hl.y, hl.z, .035, .035, .02, 0xffffff); });
+  for (let k = 0; k < 5; k++) { const t = k / 4 * 2 - 1, m = on(HC, HR, t * .24, -.2 - .08 * (1 - t * t)); B.add('ico1', m.x, m.y, m.z, .07, .07, .06, coal); }
+  [.42, .08, -.26].forEach(y => { const b = on(new TH.Vector3(0, 0, 0), 1, 0, y); B.add('ico1', b.x, b.y, b.z, .14, .14, .09, coal); });
+  // ramas: brazos con ramitas
+  [-1, 1].forEach(s => { const a = [s * .92, .25, .1], b = [s * 1.75, .82, .18], m = [s * 1.42, .58, .15]; B.seg(a, b, .045, .03, 0x5a3a22).seg(m, [s * 1.6, 1.05, .1], .025, .015, 0x5a3a22).seg([s * 1.62, .72, .17], [s * 1.95, .78, .25], .02, .012, 0x5a3a22).seg(b, [s * 1.92, 1.02, .2], .018, .01, 0x5a3a22).seg(b, [s * 2.0, .78, .12], .018, .01, 0x6a4a2a); });
+  const parts = B.mesh({ m: { flatShading: false, roughness: .45 } }); g.add(parts);
+  // nariz de zanahoria
+  const nose = new TH.Mesh(ykOnce('noseG', () => new TH.ConeGeometry(.085, .5, 12).rotateX(Math.PI / 2).translate(0, 0, .25)), ykOnce('noseM', () => new TH.MeshStandardMaterial({ map: carrotTex(), roughness: .6 }))); nose.position.copy(on(HC, HR - .02, 0, .02)); nose.rotation.x = .08; g.add(nose);
+  // mejillas
+  const blush = ykOnce('blushM', () => new TH.MeshBasicMaterial({ color: 0xff8aa6, transparent: true, opacity: .55, depthWrite: false })); [-1, 1].forEach(s => { const m = new TH.Mesh(ykOnce('blushG', () => new TH.CircleGeometry(.08, 16)), blush), p = on(HC, HR + .006, s * .42, -.05); m.position.copy(p); m.lookAt(p.clone().sub(HC).multiplyScalar(2).add(HC)); m.scale.y = .7; g.add(m); });
+  // cubeta de lata pintada del color del jugador, con aro, costillas y asa
+  const metal = ykOnce('tinM', () => new TH.MeshStandardMaterial({ color: 0xc9d2dc, roughness: .3, metalness: .75 })), paint = new TH.MeshStandardMaterial({ color: c, roughness: .35, metalness: .3 });
+  const hat = new TH.Group(); hat.position.set(.06, HC.y + HR * .78, -.04); hat.rotation.set(-.12, 0, -.2); g.add(hat);
+  hat.add(new TH.Mesh(ykOnce('bkG', () => new TH.CylinderGeometry(.33, .42, .46, 24, 1, true)), paint)); hat.children[0].position.y = .23; hat.children[0].material.side = 2;
+  const top = new TH.Mesh(ykOnce('bkT', () => new TH.CircleGeometry(.33, 24).rotateX(-Math.PI / 2)), paint); top.position.y = .46; hat.add(top);
+  [[0, .43, .03], [.46, .34, .02], [.24, .385, .016]].forEach(([y, r, t]) => { const m = new TH.Mesh(new TH.TorusGeometry(r, t, 6, 28), metal); m.rotation.x = Math.PI / 2; m.position.y = y; hat.add(m); });
+  const handle = new TH.Mesh(ykOnce('hdlG', () => new TH.TorusGeometry(.4, .014, 5, 20, Math.PI)), metal); handle.position.y = .12; handle.rotation.set(0, Math.PI / 2, Math.PI * .9); hat.add(handle);
+  // bufanda tejida del color del jugador con dos puntas y flecos
+  const knit = new TH.MeshStandardMaterial({ map: knitTex(c), roughness: .95 }); const sc = new TH.Mesh(ykOnce('scfG', () => new TH.TorusGeometry(.56, .13, 10, 32)), knit); sc.rotation.x = Math.PI / 2 - .08; sc.scale.set(1, 1, .75); sc.position.y = .93; g.add(sc);
+  [[.26, -.18, .1], [.42, -.1, -.12]].forEach(([x, rz, ry], k) => { const t = new TH.Mesh(ykOnce('tailG', () => new TH.BoxGeometry(.2, .62, .07).translate(0, -.31, 0)), knit); t.position.set(x, .9, .56 - k * .06); t.rotation.set(-.25, ry, rz); g.add(t);
+    const fr = new TH.Mesh(ykOnce('frG', () => new TH.BoxGeometry(.2, .08, .05).translate(0, -.66, 0)), ykOnce('frM', () => new TH.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }))); t.add(fr); });
+  g.traverse(o => { if (o.isMesh && o !== head) o.castShadow = true; }); return g; };
+MINI.yukidaruma = { noDress: true, n: 'Muñeco Gigante', e: '⛄', d: 'Jardín nevado. Rueda tu bola de nieve con la palanca por los montones de nieve ❄️ para que crezca. ¡Cuidado con las fogatas, derriten tu bola! Al final se arman los muñecos: gana el más grande. 25 segundos.', how: () => 'Rueda con la palanca',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#b9d8ff', '#e8f3ff', '#ffffff'); st.setScene(sc); const n = S0.pl.length, D = 25, R = 9;
     F.floor(sc, 0xf4f8ff, 120); if (!(G.FZ_PAIS2 && G.FZ_PAIS2.on())) for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, t = G.FZ_PARTS.pine(rnd(1.2, 1.8)); t.position.set(Math.cos(a) * (R + 3), 0, Math.sin(a) * (R + 3)); sc.add(t); t.traverse(o => { if (o.isMesh && o.position.y > .8) { o.material = o.material.clone(); o.material.color.lerp(new TH.Color(0xffffff), .35); } }); }
     const lan = G.FZ_PARTS.lanternStone(1.4); lan.position.set(0, 0, -R - 1); sc.add(lan); paisYuki(st, sc, R);
-    const piles = [], fires = []; const FP = [[-4, -2], [4, -2], [0, 4]], spot = (m) => { for (let k = 0; k < 20; k++) { m.position.set(rnd(-R + 1, R - 1), .12, rnd(-R + 1, R - 1)); if (FP.every(([x, z]) => Math.hypot(m.position.x - x, m.position.z - z) > 2.2)) break; } }; const addPile = () => { const m = mesh(new TH.SphereGeometry(.5, 12, 8), Mt(0xffffff, { roughness: 1 })); m.scale.y = .45; spot(m); sc.add(m); piles.push(m); };
+    const snowM = ykOnce('snowM', () => new TH.MeshStandardMaterial({ map: snowTex(), roughness: .88 })), pileM = ykOnce('pileM', () => new TH.MeshStandardMaterial({ map: snowTex(), roughness: .8, color: 0xfbfdff, emissive: 0x8a98b0, emissiveIntensity: .22 }));
+    const piles = [], fires = []; const FP = [[-4, -2], [4, -2], [0, 4]], spot = (m) => { for (let k = 0; k < 20; k++) { m.position.set(rnd(-R + 1, R - 1), .12, rnd(-R + 1, R - 1)); if (FP.every(([x, z]) => Math.hypot(m.position.x - x, m.position.z - z) > 2.2)) break; } m.rotation.y = rnd(0, 7); };
+    const addPile = () => { const m = mesh(pileGeos()[piles.length % 3], pileM); m.castShadow = false; spot(m); sc.add(m); piles.push(m); };
     for (let k = 0; k < 22; k++) addPile();
     for (let k = 0; k < 3; k++) { const f = fogata(st, sc); f.position.set(FP[k][0], 0, FP[k][1]); fires.push(f); }
+    // surcos en la nieve: una sola malla instanciada para todos
+    const NT = 70 * n, trk = new TH.InstancedMesh(new TH.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new TH.MeshStandardMaterial({ map: trackTex(), transparent: true, depthWrite: false, roughness: .6, polygonOffset: true, polygonOffsetFactor: -2 }), NT);
+    trk.renderOrder = 1; trk.receiveShadow = true; trk.frustumCulled = false; sc.add(trk); const dm = new TH.Object3D(), tAge = new Float32Array(NT).fill(99), cA = new TH.Color(0xb8c8e2), cB = new TH.Color(0xf4f7fc), cT = new TH.Color(); let tHead = 0;
+    dm.scale.set(0, 0, 0); dm.updateMatrix(); for (let k = 0; k < NT; k++) { trk.setMatrixAt(k, dm.matrix); trk.setColorAt(k, cB); }
+    const lumpG = ykOnce('lumpG', () => new TH.SphereGeometry(.17, 10, 7)), lumpM = snowM, UPV = V3(0, 1, 0);
     const P = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + Math.PI / 4, g = new TH.Group(); g.position.set(Math.cos(a) * 6, 0, Math.sin(a) * 6); sc.add(g);
-      const ball = mesh(new TH.SphereGeometry(1, 20, 14), Mt(0xffffff, { roughness: .9 })); g.add(ball); const ring = mesh(new TH.TorusGeometry(1, .06, 6, 24), Mt(col(i))); ring.rotation.x = Math.PI / 2; g.add(ring);
-      const mon = await C.makeMon(S0.pl[i].c, 1); sc.add(mon); P.push({ g, ball, ring, mon, r: .35, vx: 0, vz: 0, ix: 0, iz: 0, cpu: cpu(S0, i), hurt: 0 }); }
+      const ball = mesh(ykOnce('ballG', () => new TH.SphereGeometry(1, 32, 22)), snowM); g.add(ball);
+      for (let k = 0; k < 9; k++) { const l = new TH.Mesh(lumpG, lumpM), v = V3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize(); l.quaternion.setFromUnitVectors(UPV, v); l.position.copy(v.multiplyScalar(.95)); l.scale.set(rnd(.8, 1.4), rnd(.35, .5), rnd(.7, 1.2)); ball.add(l); }
+      const ring = mesh(new TH.TorusGeometry(1, .06, 6, 24), Mt(col(i))); ring.rotation.x = Math.PI / 2; g.add(ring);
+      const mon = await C.makeMon(S0.pl[i].c, 1); sc.add(mon); P.push({ g, ball, ring, mon, r: .35, vx: 0, vz: 0, ix: 0, iz: 0, cpu: cpu(S0, i), hurt: 0, lx: g.position.x, lz: g.position.z }); }
     st.look(V3(0, 0, 1), 15, 14); st.camP.copy(st.camT); const tg = F.tags(st, P.map(p => p.g), 'sm');
     const off = C.pads(S0.pl, 'stick', (i, dx, dy) => { P[i].ix = dx; P[i].iz = dy; }); await C.countdown(); st._fzGo = true; const ck = F.clock(D);
-    await F.runLoop(st, (t, dt) => { ck.set(t); 
+    await F.runLoop(st, (t, dt) => { ck.set(t);
       P.forEach((p, i) => { if (p.cpu) { const pos = p.g.position; let best = null, bd = 1e9; piles.forEach(m => { const d = m.position.distanceTo(pos); if (d < bd) { bd = d; best = m; } }); let dx = 0, dz = 0; if (best) { dx = best.position.x - pos.x; dz = best.position.z - pos.z; }
           fires.forEach(f => { const ex = pos.x - f.position.x, ez = pos.z - f.position.z, d = Math.hypot(ex, ez); if (d < 2.6 + p.r) { dx += ex / d * 3; dz += ez / d * 3; } }); const l = Math.hypot(dx, dz) || 1; p.ix = dx / l * .8; p.iz = dz / l * .8; }
         const sp = 7 / (1 + p.r * .5); p.vx += (p.ix * sp - p.vx) * Math.min(1, dt * 3); p.vz += (p.iz * sp - p.vz) * Math.min(1, dt * 3);
         const pos = p.g.position; pos.x += p.vx * dt; pos.z += p.vz * dt; const dd = Math.hypot(pos.x, pos.z); if (dd > R - p.r) { pos.x *= (R - p.r) / dd; pos.z *= (R - p.r) / dd; }
         const mv = Math.hypot(p.vx, p.vz) * dt; p.ball.rotation.x += p.vz * dt / p.r; p.ball.rotation.z -= p.vx * dt / p.r; p.r += mv * .012; // crece un poquito al rodar
-        piles.forEach((m, k) => { if (m.visible && m.position.distanceTo(V3(pos.x, .12, pos.z)) < p.r + .4) { m.visible = false; p.r += .07; C.tone(900 + p.r * 200, 0, .06, 'sine', .04); setTimeout(() => { spot(m); m.visible = true; }, 2500); } });
+        piles.forEach((m, k) => { if (m.visible && !m.userData.go && m.position.distanceTo(V3(pos.x, .12, pos.z)) < p.r + .4) { m.userData.go = 1; p.r += .07; C.tone(900 + p.r * 200, 0, .06, 'sine', .04); st.burst(m.position.clone().setY(.4), ['#ffffff', '#dcecff'], 7, { spd: 1.8, size: .22 });
+            st.tween(160, q => m.scale.set(1 - q, 1 - q * .8, 1 - q)).then(() => { m.visible = false; m.scale.set(1, 1, 1); });
+            setTimeout(() => { spot(m); m.visible = true; m.userData.go = 0; m.scale.setScalar(.01); st.tween(320, q => { const e = 1 + Math.sin(q * Math.PI) * .25 * (1 - q); m.scale.set(q * e, q * e, q * e); }); }, 2500); } });
         p.hurt -= dt; fires.forEach(f => { if (Math.hypot(pos.x - f.position.x, pos.z - f.position.z) < .8 + p.r && p.hurt <= 0) { p.hurt = .5; p.r = Math.max(.35, p.r * .8); f.userData.hit(); C.tone(200, 0, .3, 'sawtooth', .04, 90); st.burst(V3(pos.x, p.r, pos.z), ['#bfe8ff', '#fff'], 14, { spd: 2.5, size: .3 }); } });
         P.forEach((q, j) => { if (j <= i) return; const qp = q.g.position, ex = pos.x - qp.x, ez = pos.z - qp.z, d = Math.hypot(ex, ez), m = p.r + q.r; if (d < m && d > 0) { const k = (m - d) / 2; pos.x += ex / d * k; pos.z += ez / d * k; qp.x -= ex / d * k; qp.z -= ez / d * k; } });
         pos.y = p.r; p.ball.scale.setScalar(p.r); p.ring.scale.setScalar(p.r * 1.03); p.ring.position.y = -p.r * .55;
+        // surco: deja una huella cada tanto, del ancho de la bola
+        const sx = pos.x - p.lx, sz = pos.z - p.lz, sl = Math.hypot(sx, sz), stp = .16 + p.r * .1; if (sl > stp) { dm.position.set((pos.x + p.lx) / 2, .02 + i * .002, (pos.z + p.lz) / 2); dm.rotation.set(0, Math.atan2(sx, sz), 0); dm.scale.set(p.r * 1.25, 1, sl * 1.25); dm.updateMatrix(); trk.setMatrixAt(tHead, dm.matrix); tAge[tHead] = 0; tHead = (tHead + 1) % NT; trk.instanceMatrix.needsUpdate = true; p.lx = pos.x; p.lz = pos.z; }
         if (Math.hypot(p.vx, p.vz) > .3) { let d = Math.atan2(-p.vx, -p.vz) - (p.ba == null ? Math.PI * 0 : p.ba); d = Math.atan2(Math.sin(d), Math.cos(d)); p.ba = (p.ba || 0) + d * (1 - Math.exp(-dt * 6)); } const ba = p.ba || 0, bk = V3(Math.sin(ba), 0, Math.cos(ba)); p.mon.position.set(pos.x + bk.x * (p.r + .45), 0, pos.z + bk.z * (p.r + .45)); p.mon.rotation.y = ba + Math.PI; // el personaje rodea la bola con suavidad para empujarla
-        tg.set(i, '⛄ ' + Math.round(p.r * 100)); });
+        tg.set(i, SVG_YUKI + '<b>' + Math.round(p.r * 100) + '</b>'); });
+      // los surcos se van rellenando de nieve poco a poco
+      for (let k = 0; k < NT; k++) { if (tAge[k] > 9) continue; tAge[k] += dt; cT.copy(cA).lerp(cB, Math.min(1, tAge[k] / 8)); trk.setColorAt(k, cT); } trk.instanceColor.needsUpdate = true;
       tg.place(); return t >= D; });
-    st._fzGo = false; off(); ck.rm(); await C.banner('¡A armar los muñecos! ⛄', 1100);
-    for (const p of P) { const head = mesh(new TH.SphereGeometry(p.r * .62, 18, 12), Mt(0xffffff, { roughness: .9 })); head.position.set(0, p.r * 1.5, 0); p.g.add(head); for (const s of [-1, 1]) head.add(mesh(new TH.SphereGeometry(.08, 8, 6), Mt(0x111111), s * p.r * .2, p.r * .12, p.r * .55));
-      const hat = mesh(new TH.CylinderGeometry(p.r * .35, p.r * .4, p.r * .4, 14), Mt(0xc8202a), 0, p.r * .62, 0); head.add(hat); const nose = mesh(new TH.ConeGeometry(.08, p.r * .35, 8), Mt(0xff8a1a), 0, 0, p.r * .65); nose.rotation.x = Math.PI / 2; head.add(nose);
-      await st.tween(350, k => head.scale.setScalar(Math.max(.01, k))); C.sfx.hop(); }
+    st._fzGo = false; off(); ck.rm(); await C.banner('¡A armar los muñecos!', 1100);
+    for (const p of P) { const sm = snowman(col(P.indexOf(p))); p.g.add(sm); p.ring.visible = false; const s0 = p.r; sm.scale.setScalar(.01);
+      await st.tween(420, k => { const e = k < .7 ? k / .7 * 1.12 : 1.12 - (k - .7) / .3 * .12; sm.scale.set(s0 * e, s0 * (k < .5 ? e * 1.15 : e), s0 * e); }); st.burst(p.g.position.clone().add(V3(0, s0 * 1.6, 0)), ['#ffffff', '#dff0ff', X().COLS[P.indexOf(p)]], 12, { spd: 2.2, size: .26 }); C.sfx.hop(); }
     const order = F.rankBy(n, i => P[i].r); await sleep(600); await win(st, P, order, p => p.g); tg.rm(); return order; } };
 G.FZM6 = Object.assign(G.FZM6 || {}, { paisHanabi }); // fiesta-minis-hanabi.js usa el paisaje
 })();

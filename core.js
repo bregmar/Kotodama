@@ -8,6 +8,10 @@ K.$$ = (s, r = document) => [...r.querySelectorAll(s)];
 K.esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 K.shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 K.pick = (a) => a[Math.random() * a.length | 0];
+// Modo pruebas (pedido de Mario 2026-12-19): el perfil 'mario' ve todo abierto (Camino, Fiesta, Arena, escuela de ajedrez, personajes secretos)
+// para probar y pulir, sin regalar avance. Se apaga con localStorage.kPruebasOff='1' (tarjeta «Modo pruebas» en Yo y en la Arena).
+K.tester = (P) => !!P && P.id === 'mario' && (() => { try { return localStorage.kPruebasOff !== '1'; } catch (e) { return true; } })();
+K.setTester = (on) => { try { if (on) localStorage.removeItem('kPruebasOff'); else localStorage.kPruebasOff = '1'; } catch (e) {} };
 K.today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 K.weekKey = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
 K.toast = (t, ms = 2200) => { const e = document.createElement('div'); e.className = 'toast'; e.textContent = t; document.body.appendChild(e); setTimeout(() => e.remove(), ms); };
