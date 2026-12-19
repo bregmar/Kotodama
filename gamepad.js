@@ -7,6 +7,7 @@
   const S = () => G._fz && G._fz();
   const st = []; // estado de cada control: {held:{}, stick:{el, on, id}, act:{btn:el}, nav:t}
   let raf = 0, focus = null, lastNav = 0;
+  const RAF = (f) => (window.kPause ? kPause.raf : requestAnimationFrame)(f); // sigue andando aunque el juego esté en pausa (pausa.js)
   // botones estándar: 0 abajo (✕ en PS5, B en Switch), 1 derecha, 2 izquierda, 3 arriba, 4/5 L1/R1, 6/7 L2/R2, 9 Options/+, 12-15 cruceta
   const pressed = (b) => !!b && (b.pressed || b.value > .5);
   const toast = (t) => { if (window.K && K.toast) K.toast(t, 2600); };
@@ -47,7 +48,7 @@
   // ---------- cuadro de enfoque para menús y tablero ----------
   const SEL = 'button:not([disabled]), a[href], .fz-card, [data-sl], [data-tab], [data-u], .fz-hb';
   // el control solo llega a lo importante: nunca a ✕, salir, volver, música, gráficas, centrar ni ajustes (eso se toca con el dedo)
-  const SKIP = '.pz-x, .fz-cs-x, .ti-mute, .fz-say2, #fzrc, #fztx, #fzsx, #fzbk, #fzcx, #fzcok, #bk, #out, #ftb, .fz-cs-who, .fz-cs-lv, .fz-cs-chip, .fz-test-c, [data-ft], [data-r]:not(.fz-el-rc), .fz-skipcpu, .fz-hskip';
+  const SKIP = '#kmdpzb, .pz-x, .fz-cs-x, .ti-mute, .fz-say2, #fzrc, #fztx, #fzsx, #fzbk, #fzcx, #fzcok, #bk, #out, #ftb, .fz-cs-who, .fz-cs-lv, .fz-cs-chip, .fz-test-c, [data-ft], [data-r]:not(.fz-el-rc), .fz-skipcpu, .fz-hskip';
   // capas que tapan lo de atrás: lo que queda fuera de la pantalla solo cuenta si es de la misma capa que se ve ahora
   const LAYER = '#fzov, .ar-ov, .kx-title, .kt, .modal, [role=dialog], #chov, #dmov, #ldov, #fzctl, .kc-ov';
   const topLayer = () => { const h = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return h ? h.closest(LAYER) : null; };
@@ -127,6 +128,8 @@
     // batallas de la Arena (arena-gamepad.js): cada poder va en su propio botón; ahí no hay cuadro amarillo
     if (G.GP_HOOK && !document.querySelector('#fzov') && G.GP_HOOK(gp, k)) { B.forEach((b, j) => { c.held[j] = pressed(b); }); if (c.stick) c.stick = null; if (focus) setFocus(null); return; }
     const edge = (j) => { const p = pressed(B[j]), was = c.held[j]; c.held[j] = p; return p && !was ? 1 : !p && was ? -1 : 0; };
+    // Fiesta: − (Create, panel táctil de PS5, Vista) = recorrer el mapa; + (Options, Menú) = pausa. Mientras están abiertos, fiesta-mando.js lee el control.
+    if (G.FZ_MANDO && document.querySelector('#fzov') && (G.FZ_MANDO.busy() || G.FZ_MANDO.pad(gp, k))) { for (let j = 0; j < B.length; j++) c.held[j] = pressed(B[j]); if (focus) setFocus(null); return; }
     let ax = A[0] || 0, ay = A[1] || 0; if (pressed(B[14])) ax = -1; if (pressed(B[15])) ax = 1; if (pressed(B[12])) ay = -1; if (pressed(B[13])) ay = 1;
     const m = Math.hypot(ax, ay); if (m < .18) { ax = 0; ay = 0; } else if (m > 1) { ax /= m; ay /= m; }
     const s = S(), i = s ? playerOf(k) : null, T = i != null ? targetsOf(i) : { stick: null, btns: [], arw: {} };
@@ -172,8 +175,8 @@
     gps.forEach((gp, k) => { try { run(gp, k, gps.length, now); } catch (e) { console.error(e); } });
     if (focus && !reachable().includes(focus)) setFocus(null);
     try { backHint(gps); } catch (e) { }
-    badges(gps.length); raf = requestAnimationFrame(loop); };
-  const start = () => { if (!raf) raf = requestAnimationFrame(loop); };
+    badges(gps.length); raf = RAF(loop); };
+  const start = () => { if (!raf) raf = RAF(loop); };
   // en la selección de personaje se ve qué control es de cada jugador (1º control = 1er jugador de este aparato, etc.)
   let bT = 0; const badges = (n) => { const t = performance.now(); if (t - bT < 400) return; bT = t; let k = 0;
     $$('.fz-cs-sl').forEach(el => { const loc = el.classList.contains('human') && !el.dataset.dev && !/📱/.test(el.textContent); const v = loc && k < n ? String(++k) : ''; if (el.dataset.gp !== v) { if (v) el.dataset.gp = v; else delete el.dataset.gp; } }); };
