@@ -126,7 +126,7 @@ const DART = {
   fan: DS('<path d="M20 34L5 16a21 21 0 0 1 30 0z" fill="#ff6f91" stroke="#a8304f" stroke-width="1.4" stroke-linejoin="round"/><path d="M20 34L12 11M20 34V9M20 34l8-23" stroke="#a8304f" stroke-width="1"/><circle cx="20" cy="34" r="2" fill="#3b2a22"/>')
 };
 const DECO = [['sakura', 'lantern', 'fan', 'cloud'], ['leaf', 'cloud', 'spark', 'sakura'], ['cloud', 'leaf', 'spark', 'lantern'], ['spark', 'cloud', 'leaf', 'fan'], ['wave', 'sakura', 'cloud', 'spark'], ['lantern', 'sakura', 'spark', 'fan'], ['snow', 'spark', 'cloud', 'wave']].map(a => a.map(k => DART[k]));
-const renderPath = (P) => {
+const renderPathList = (P) => {
   const c = L(P), path = K.path(P.lang); const total = path.length + Math.max(6, P.node - path.length + 6);
   const zones = []; let z = null, lastU = -1, prevOff = null, stopN = 0;
   const open = (b, head) => { z = { b, html: head, n: 0 }; zones.push(z); prevOff = null; };
@@ -162,6 +162,26 @@ const renderPath = (P) => {
       <div class="nodes">${q.html}</div></section>`;
   }).join('')}</div>`;
 };
+// Camino 3D: el sendero sube en espiral alrededor del Monte Fuji (camino-fuji.js); la lista de antes queda como opción
+const fujiOn = () => !!(K.fuji && K.fuji.ok()) && localStorage.getItem('kCamino') !== 'lista';
+const renderPath = (P) => fujiOn()
+  ? `<div class="fj" id="fuji"></div><div class="fj-top">${catCard(P)}${K.unlockCard ? K.unlockCard(P, null, 0) : ''}</div>`
+  : `${K.fuji && K.fuji.ok() ? `<div class="fj-back"><button class="btn" data-act="fuji">${ic.path} Ver el camino del Monte Fuji</button></div>` : ''}${renderPathList(P)}`;
+const fujiData = (P) => {
+  const c = L(P), path = K.path(P.lang), total = path.length + Math.max(6, P.node - path.length + 6);
+  const nodes = [];
+  for (let i = 0; i < total; i++) {
+    const n = K.node(P.lang, i), o = { i, kind: n.kind, b: n.b, done: i < P.node, cur: i === P.node, lock: i > P.node, color: nodeColor(P, n), stars: Math.min(3, P.stars[i] || 0) };
+    if (n.kind === 'lesson') { const u = c.units[n.unit], m = isJa(P) && u.ids.some(id => id.includes(':k')) ? 'kappa' : u.m; const w = worldOf(u.b), ct = w.countries[u.ui % w.countries.length];
+      Object.assign(o, { unit: n.unit, step: n.step, title: u.t, stepName: ['Aprender', 'Practicar', 'Dominar'][n.step], cat: (M[m] ? M[m].name + ' · ' : '') + (catName[m] || ''), unitStars: unitStars(P, n.unit), goshuin: catDone(P, u.t), goshuinN: P.stamps.filter(x => x.cat === u.t).length,
+        country: n.step === 0 ? ct.n : '', hi: ct.hi, hl: ct.hl, fact: n.step === 0 ? ct.fact : '' }); }
+    else if (n.kind === 'review') o.talk = !!(P.talkPend || {})[P.lang + ':' + i];
+    else if (n.kind === 'inf') o.n = n.n;
+    nodes.push(o);
+  }
+  const n = K.node(P.lang, P.node), m = n.kind === 'lesson' ? (isJa(P) && c.units[n.unit].ids.some(id => id.includes(':k')) ? 'kappa' : c.units[n.unit].m) : n.kind === 'review' ? 'ryu' : n.kind === 'exam' ? 'koma' : 'kitsu';
+  return { id: P.id, lang: P.lang, main: path.length, cur: P.node, nodes, bands: c.bands.map(bd => ({ label: bd.label, title: bd.title })), pet: mascot(m, 'idle', 92, lvlOf2(P)) };
+};
 const planCard = (P) => {
   const ps = K.planStatus(P); const pl = ps.pl;
   const parts = [Math.min(1, ps.min / pl.min), Math.min(1, ps.les / pl.les), ps.revNeed ? Math.min(1, ps.rev / ps.revNeed) : 1];
@@ -193,7 +213,7 @@ const renderHome = () => {
   document.body.classList.toggle('kid', !!P.kid);
   let body = '';
   if (tab === 'hub') { app.innerHTML = K.ini.scene() + header(P) + `<div class="ti-hubwrap">${K.ini.hubHTML(P)}</div>` + tabsBar(); bindChrome(); K.ini.bindHub(P, (k) => { if (k === 'who') return renderWho(); tab = k; renderHome(); window.scrollTo(0, 0); }); return; }
-  if (tab === 'path') body = `<div class="home"><div><div class="mobplan">${planCard(P)}</div>${renderPath(P)}</div>${sidePanel(P)}</div>`;
+  if (tab === 'path') body = fujiOn() ? `<div class="home fjhome"><div>${renderPath(P)}<div class="mobplan" style="margin-top:12px">${planCard(P)}</div></div>${sidePanel(P)}</div>` : `<div class="home"><div><div class="mobplan">${planCard(P)}</div>${renderPath(P)}</div>${sidePanel(P)}</div>`;
   else if (tab === 'cards') return renderCardsIntro(P);
   else if (tab === 'arena') { if (K.renderArena) return K.renderArena(P, { header, tabsBar, bindChrome }); }
   else if (tab === 'rank') body = renderRank();
@@ -211,9 +231,15 @@ const renderHome = () => {
     $$('[data-hi]').forEach(b => b.onclick = (e) => { e.stopPropagation(); sfx.tap(); if (b.dataset.hl) K.speak(b.dataset.hi, b.dataset.hl); else K.toast('Así se saluda allí: ' + b.dataset.hi); });
     const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' }) : null;
     $$('.stop').forEach(s => io ? io.observe(s) : s.classList.add('in'));
-    const cur = K._goto != null ? $(`[data-node="${K._goto}"]`) : $('.node.cur'); const pulse = K._goto != null; K._goto = null;
+    const fj = $('#fuji');
+    if (fj) { const go = K._goto; K._goto = null;
+      K.fuji.mount(fj, fujiData(P), { goto: go, tap: () => sfx.tap(), start: (i) => { sfx.tap(); startNode(P, i); }, locked: () => { sfx.wrong(); K.toast('Completa primero los niveles anteriores'); },
+        story: (b) => { sfx.tap(); showStory(P, b); }, hi: (t, l) => { sfx.tap(); if (l) K.speak(t, l); else K.toast('Así se saluda allí: ' + t); },
+        list: () => { sfx.tap(); localStorage.setItem('kCamino', 'lista'); renderHome(); } }); }
+    const fb = $('[data-act=fuji]'); if (fb) fb.onclick = () => { sfx.tap(); localStorage.removeItem('kCamino'); renderHome(); window.scrollTo(0, 0); };
+    const cur = fj ? null : K._goto != null ? $(`[data-node="${K._goto}"]`) : $('.node.cur'); const pulse = K._goto != null; K._goto = null;
     if (cur) setTimeout(() => { cur.scrollIntoView({ block: 'center', behavior: 'smooth' }); if (pulse) { cur.classList.add('pulse'); setTimeout(() => cur.classList.remove('pulse'), 2400); } }, 60);
-    $$('[data-goto]').forEach(b => b.onclick = () => { sfx.tap(); const el = $(`[data-node="${b.dataset.goto}"]`); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('pulse'); setTimeout(() => el.classList.remove('pulse'), 2400); } });
+    $$('[data-goto]').forEach(b => b.onclick = () => { if (fj) { K.fuji.go(+b.dataset.goto); fj.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; } sfx.tap(); const el = $(`[data-node="${b.dataset.goto}"]`); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('pulse'); setTimeout(() => el.classList.remove('pulse'), 2400); } });
   }
   if (tab === 'me') bindMe(P);
   if (tab === 'book') { $$('[data-stamp]').forEach(b => b.onclick = () => showGoshuin(P.stamps[+b.dataset.stamp], false)); $$('[data-gonode]').forEach(b => b.onclick = () => { sfx.tap(); K._goto = +b.dataset.gonode; tab = 'path'; renderHome(); }); }
