@@ -11,7 +11,7 @@
       '耐|soportar,aguantar,resistente|而寸|たい|たえる|Un abuelo de barba larga sabe soportar la medida exacta de frío sin quejarse.|Aguanta quieto como en el TAI chi: たい.',
       '踊|danzar,bailar|足マ用|よう|おどる,おどり|El pie se ata un nudo para usar de resorte y danzar sin parar.|«¡YO, YO bailo!»: よう. Al bailar tanto, los pies huelen a ODOR: おどる.',
       '憶|rememorar,recordar,memoria|忄意|おく||El latido guarda cada idea dentro del corazón: así puedes rememorarla años después.|«¡OK, ya me acuerdo!»: おく.',
-      '溶|disolver,derretir|氵容|よう|とける,とかす,とく|Las gotitas caen en el vaso que suele contener el azúcar, y la disuelven hasta que no queda nada.|El YO-gur se derrite al sol: よう.',
+      '溶|disolver,derretir|氵容|よう|とける,とかす,とく|Las gotitas caen en el vaso que suele contener el helado, y lo disuelven hasta dejar un charquito dulce.|El YO-gur se derrite al sol: よう.',
       '塗|pintar,untar|氵余土|と,ぬる|ぬり|Con las gotitas que sobran del balde mezclas tierra y untas toda la pared: la pintas.|«¡TO-ca pintar!»: と. Y untas NU-tella en el pan: ぬる.',
       '遂|consumar,lograr|八豕辶|すい|とげる,ついに|Ocho cerditos recorren todo el camino hasta el final y consuman su gran viaje en la meta.|¡Lo lograron: llegaron hasta SUI-za!: すい.',
       '培|cultivar,fomentar|土立口|ばい|つちかう|En la tierra hay que pararse junto a la semilla y soplarle con la boca: así se cultiva.|«¡BAI-la, semillita!», le cantas mientras la cultivas: ばい.',
