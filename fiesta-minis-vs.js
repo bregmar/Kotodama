@@ -180,6 +180,7 @@ const koiFish = (pat) => { const TH = T(), g = new TH.Group(), [base, spots] = p
   for (const sx of [-1, 1]) { body.add(mesh(new TH.SphereGeometry(.055, 12, 10), Mt(0xffffff), sx * .13, .05, .3)); body.add(mesh(new TH.SphereGeometry(.035, 10, 8), Mt(0x111111), sx * .155, .055, .33)); body.add(mesh(new TH.SphereGeometry(.012, 6, 5), new TH.MeshBasicMaterial({ color: 0xffffff }), sx * .17, .075, .355)); }
   for (const sx of [-1, 1]) { const w = mesh(new TH.CylinderGeometry(.008, .004, .12, 4), Mt(base === 0x1a1a1a ? 0x555555 : 0xffb58a), sx * .05, -.06, .4); w.rotation.set(1.2, 0, sx * .6); body.add(w); }
   g.userData.wag = (t, sp) => { tailG.rotation.y = Math.sin(t * sp) * .35; finG.rotation.y = Math.sin(t * sp - 1) * .5; body.rotation.y = -Math.sin(t * sp) * .08; }; return g; };
+G.FZ_KOIFISH = koiFish; G.FZ_KOIPAT = KOI; // también lo usa «Pesca de Koi» (minis2)
 // pétalo de cerezo y hoja de arce (momiji, como la de las tapas de alcantarilla de Japón)
 const leafTex = (kind) => X().canvasTex(128, 128, (c) => { c.translate(64, 64);
   if (kind === 0) { c.fillStyle = '#ffb3cf'; c.beginPath(); c.moveTo(0, 50); c.bezierCurveTo(-46, 18, -38, -40, -8, -52); c.lineTo(0, -40); c.lineTo(8, -52); c.bezierCurveTo(38, -40, 46, 18, 0, 50); c.fill(); c.fillStyle = '#ff7fae'; c.beginPath(); c.ellipse(0, 30, 8, 18, 0, 0, 7); c.fill(); }

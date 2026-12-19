@@ -33,7 +33,7 @@ G.FZ_GUARD = (st, pl) => { const TH = window.THREE, v = new TH.Vector3(), wp = n
         pads.push([e, (r.left - cr.left) / cr.width * 2 - 1, (r.right - cr.left) / cr.width * 2 - 1, 1 - (r.bottom - cr.top) / cr.height * 2, 1 - (r.top - cr.top) / cr.height * 2]); }); }
     if (k > 1.001) { cam.position.copy(st.camAt).addScaledVector(v.copy(st.camP).sub(st.camAt), k); cam.lookAt(st.camAt); } // se mide ya con la cámara alejada
     cam.updateMatrixWorld(); right.setFromMatrixColumn(cam.matrixWorld, 0); let worst = 0;
-    for (const o of list) { if (!o.visible || !o.parent) continue; let vis = true; for (let q = o.parent; q; q = q.parent) if (!q.visible) { vis = false; break; } if (!vis) continue;
+    for (const o of list) { if (!o.visible || !o.parent) continue; let vis = true, inS = false; for (let q = o.parent; q; q = q.parent) { if (q === st.s) inS = true; if (!q.visible) { vis = false; break; } } if (!vis || !inS) continue; // fuera de la escena (p. ej. un grupo ya quitado) no cuenta: antes alejaba la cámara de los duelos sin razón
       o.getWorldPosition(wp); if (wp.y < -3) continue; const sc = o.getWorldScale(v).y, h = (o.userData.h || 1.2) * sc, w = (o.userData.w || h * .6) * .5;
       let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
       for (const [dx, dy] of [[-w, .05], [w, .05], [-w, h], [w, h]]) { v.copy(wp).addScaledVector(right, dx); v.y += dy; v.project(cam);
