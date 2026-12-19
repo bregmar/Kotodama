@@ -242,8 +242,8 @@ const pjMon = async (k, h) => {
   // para el control de cada quien: qué animación lleva y a qué ritmo; y forzar una animación (en el control se repite la de la pantalla grande)
   g.userData.anim = () => { const n = Object.keys(acts).find(x => acts[x] === cur) || 'idle'; return [n, cur ? +cur.timeScale.toFixed(2) : 1]; };
   g.userData.force = (n, ts = 1) => { if (CA) CA.act(n, 2.5); if (!acts[n]) return; go(n, .2, n === 'jump' || n === 'cheer' ? .2 : 0); if (cur) cur.timeScale = ts; until = performance.now() + 864e5; };
-  g.userData.act = (n, secs) => { if (FACE && n === 'jump') sfx.whoosh(); if (n === 'bow' && k !== 'samurai' && k !== 'monje' && k !== 'geisha' || n === 'skip') n = 'cheer'; if (n === 'cheer' && acts.banzai) { const C = G.FZ_ANIM.CHEERS.filter(x => acts[x] && !(x === 'cheer' && k === 'inoshishi')); n = C[Math.floor(Math.random() * C.length)]; } /* festejos variados (CC0 + hechos aquí) */ else if (n === 'cheer' && k === 'inoshishi') n = 'jump'; /* su brazo derecho estira la ropa al festejar */ if (CA) CA.act(n, n === 'jump' ? .6 : secs || ONCE[n]); if (!acts[n]) return; go(n, .25, n === 'jump' || n === 'cheer' ? .2 : 0); until = performance.now() + 1000 * (secs || ONCE[n] || 2); };
-  g.userData.mood = (n, secs) => CA && CA.set(n, secs); // gesto de la cara: happy, win, sad, cry, angry, hurt, dizzy, wow, focus, effort, smile, sleep
+  g.userData.act = (n, secs) => { if (K.VOZ) K.VOZ.act(k, n, g); if (FACE && n === 'jump') sfx.whoosh(); if (n === 'bow' && k !== 'samurai' && k !== 'monje' && k !== 'geisha' || n === 'skip') n = 'cheer'; if (n === 'cheer' && acts.banzai) { const C = G.FZ_ANIM.CHEERS.filter(x => acts[x] && !(x === 'cheer' && k === 'inoshishi')); n = C[Math.floor(Math.random() * C.length)]; } /* festejos variados (CC0 + hechos aquí) */ else if (n === 'cheer' && k === 'inoshishi') n = 'jump'; /* su brazo derecho estira la ropa al festejar */ if (CA) CA.act(n, n === 'jump' ? .6 : secs || ONCE[n]); if (!acts[n]) return; go(n, .25, n === 'jump' || n === 'cheer' ? .2 : 0); until = performance.now() + 1000 * (secs || ONCE[n] || 2); };
+  g.userData.mood = (n, secs) => { if (K.VOZ) K.VOZ.mood(k, n, g); return CA && CA.set(n, secs); }; /* voz propia del personaje (voces.js) */ // gesto de la cara: happy, win, sad, cry, angry, hurt, dizzy, wow, focus, effort, smile, sleep
   m.traverse(o => { if (o.isSkinnedMesh || o.isMesh) o.onBeforeRender = () => { if (!A.seen) { MIX.add(A); if (MIX.size === 1 || !mixT) requestAnimationFrame(mixLoop); } A.seen = performance.now(); }; });
   go('idle', 0, Math.random() * 3); mixer.update(0); return g;
 };
@@ -410,7 +410,7 @@ const coinFx = (i, d) => { if (!S || !S.pl[i].obj) return; const TH = T(), o = S
   if (d < 0 && !(G.FZ_JUICE && G.FZ_JUICE.coin)) { tone(330, 0, .18, 'triangle', .08); tone(247, .12, .25, 'triangle', .07); }
   if (d > 0 && G.FZ_JUICE) G.FZ_JUICE.coinsTo(i, n); // y vuelan a su fichita de la esquina
   const el = document.getElementById('fzc' + i); if (el) { el.parentElement.classList.remove('bump', 'drop'); void el.offsetWidth; el.parentElement.classList.add(d > 0 ? 'bump' : 'drop'); } };
-const itemFx = async (i, k) => { const IT = G.FZ_ITEMS[k]; if (!IT) return; if (G.FZ_OBJ && S.pl[i] && S.pl[i].obj) { try { if (await G.FZ_OBJ.show(i, k)) return; } catch (e) { console.warn('premio 3D', e); } } /* Mario: objeto 3D real con su cinemática (fiesta-objetos.js) */ [523, 659, 784, 1047].forEach((f, j) => tone(f, j * .09, .25, 'triangle', .08)); const o = ovl(`<div class="fz-got"><div class="fz-gi">${G.FZ_ICO(k)}</div><b>¡${esc(S.pl[i].name)} consiguió ${esc(IT.n)}!</b><small>${esc(IT.d)}</small></div>`, 'fz-gotov'); S.st.confetti && S.pl[i].obj && S.st.confetti(S.pl[i].obj.position.clone().setY(3), 40); await sleep(1700); o.classList.add('out'); await sleep(300); o.remove(); };
+const itemFx = async (i, k) => { const IT = G.FZ_ITEMS[k]; if (!IT) return; if (K.VOZ && S.pl[i]) K.VOZ.pl(S.pl[i], 'objeto'); if (G.FZ_OBJ && S.pl[i] && S.pl[i].obj) { try { if (await G.FZ_OBJ.show(i, k)) return; } catch (e) { console.warn('premio 3D', e); } } /* Mario: objeto 3D real con su cinemática (fiesta-objetos.js) */ [523, 659, 784, 1047].forEach((f, j) => tone(f, j * .09, .25, 'triangle', .08)); const o = ovl(`<div class="fz-got"><div class="fz-gi">${G.FZ_ICO(k)}</div><b>¡${esc(S.pl[i].name)} consiguió ${esc(IT.n)}!</b><small>${esc(IT.d)}</small></div>`, 'fz-gotov'); S.st.confetti && S.pl[i].obj && S.st.confetti(S.pl[i].obj.position.clone().setY(3), 40); await sleep(1700); o.classList.add('out'); await sleep(300); o.remove(); };
 const addF = (i, n) => { const p = S.pl[i]; const before = p.f; p.f = Math.max(0, p.f + n); const d = p.f - before; if (d) coinFx(i, d); if (d < 0) p.sx.lost -= d; const CN = G.FZ_JUICE && G.FZ_JUICE.coin; const MD = p.obj && p.obj.userData.mood; if (MD && d) MD(d > 0 ? 'happy' : d <= -10 ? 'shock' : d <= -5 ? 'angry' : 'sad', 2); if (d > 0) { if (!CN) sfx.coin(Math.ceil(d / 2)); float(i, '+' + d + ' 🎉', 'good'); } else if (d < 0) { if (!CN) sfx.lose(); float(i, d + ' 🎉', 'bad'); } hud(); return d; };
 // Mario 2026-12-18: «si un jugador le gana monedas a otro, deben pasar del que las perdió al que las ganó» (todos los tableros).
 // flowF(de, a, n): cada moneda brinca de la cabeza de quien pierde y vuela en arco hasta quien gana; los contadores bajan y suben moneda por moneda.
@@ -681,7 +681,7 @@ const monkUp = async () => { const mk = S && S.monk; if (!mk) return; const g = 
   const bh = new TH.Mesh(new TH.CylinderGeometry(.03, .03, .5, 10), wood); brush.add(bh); const tip = new TH.Mesh(new TH.ConeGeometry(.05, .14, 10), hair); tip.position.y = -.31; tip.rotation.x = Math.PI; brush.add(tip);
   brush.visible = false; mk.userData.brush3 = brush; mk.userData.hand = hand; (hand || g).add(brush);
   if (hand) { const ws = new TH.Vector3(); hand.getWorldScale(ws); brush.scale.setScalar(1 / (ws.x || 1)); } };
-const sealCine = async (i) => {
+const sealCine = async (i) => { if (K.VOZ && S.pl[i]) K.VOZ.pl(S.pl[i], 'goshuin');
   // Mario 2026-12-17: el libro atravesaba al monje. Ahora: mesita con el libro abierto delante de él, tintero y sello;
   // primer plano sobre su hombro: su mano (manga, dedos y pincel) moja el pincel, pone el sello rojo y escribe 奉拝, el nombre del templo y la fecha.
   const TH = T(), p = S.pl[i], B = G.FZ_BOARDS[S.bi], st = S.st, monk = S.monk, ov = $('#fzov'); ov.classList.add('cine');
@@ -920,7 +920,7 @@ const putSeal = async (i, at) => { const TH = T(), t = S.tiles[at], tex = await 
   const bob = (tt) => { tag.position.y = 1.9 + Math.sin(tt * 2 + ph) * .12; }; S.st.upd.push(bob);
   S.marks[at] = { i, dec, ring, tag, bob }; return S.marks[at]; };
 // cinemática: el gran sello de madera baja despacio, golpea y deja la estampa
-const stampCine = async (i, at) => { const TH = T(), st = S.st, t = S.tiles[at], c = t.g.position.clone(), p = S.pl[i];
+const stampCine = async (i, at) => { if (K.VOZ && S.pl[i]) K.VOZ.pl(S.pl[i], 'goshuin'); const TH = T(), st = S.st, t = S.tiles[at], c = t.g.position.clone(), p = S.pl[i];
   st.orbOn = false; st.look(c.clone(), 2.6, 8.2, .4); await sleep(900);
   const hk = new TH.Group(), wood = new TH.MeshStandardMaterial({ color: 0x9a6638, roughness: .6 }), red = new TH.MeshStandardMaterial({ color: 0xc8201a, roughness: .5 });
   const foot = new TH.Mesh(new TH.CylinderGeometry(.95, .95, .3, 32), red); foot.position.y = .15; hk.add(foot);
@@ -1469,6 +1469,7 @@ const open = async (players, rounds, bi = 0, test = null, res = null) => { fullO
   { const b = $('#fzlk'), L = G.FZ_LOOK; if (!L) b.remove(); else { const up = () => { b.style.opacity = L.on ? 1 : .45; }; up(); b.onclick = () => { L.set(!L.on); up(); K.toast && K.toast(L.on ? '✨ Gráficas consola: encendidas' : 'Gráficas normales'); }; } }
   $('#fzm').onclick = (e) => { if (music.on) { music.stop(); e.target.textContent = '🔇'; } else { music.start(); e.target.textContent = '🎵'; } };
   if (G._fzShot) { st.orbOn = false; ov.querySelectorAll('.fz-top,.fz-hud,.fz-rc').forEach(e => e.style.display = 'none'); const c = S.pts.reduce((a, v) => a.add(v), new (T().Vector3)()).divideScalar(S.pts.length); st.look(c, G._fzShot.d || 30, G._fzShot.h || 24); return; }
+  if (K.VOZ) S.pl.forEach(p => p.c && p.c.pj && K.VOZ.pre(p.c.pj)); /* voces de cada personaje listas antes de que hablen */
   music.start(); (test ? testPlay() : play()).catch(e => { console.error(e); });
 };
 
@@ -1495,7 +1496,7 @@ const csStage = (host) => {
   loop(); G._fzCsCur = () => cur; // pruebas: el personaje que se ve en la selección
   return { color: (c) => { ring.material.color.set(c); ring.material.emissive.set(c); },
     show: async (c) => { const my = {}; root.userData.want = my; const m = await makeMon(c, 1.6); if (root.userData.want !== my || dead) return; if (cur) root.remove(cur); cur = m; root.add(m); pop = 0; spin = 0;
-      const sg = c && c.pj && SIG[c.pj]; setTimeout(() => act(m, sg ? sg[0] : 'cheer', 3), 300); return m; },
+      const sg = c && c.pj && SIG[c.pj]; if (K.VOZ && c && c.pj) K.VOZ.say(c.pj, 'elige', { cut: true }); setTimeout(() => act(m, sg ? sg[0] : 'cheer', 3), 300); return m; },
     act: (n) => cur && act(cur, n, 3), dispose: () => { dead = true; try { r.dispose(); r.forceContextLoss && r.forceContextLoss(); } catch (e) {} r.domElement.remove(); } };
 };
 G.FZ_CS = csStage; // vitrina.js: ver un personaje en 3D
