@@ -42,7 +42,7 @@
   const url = (svg) => `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg).replace(/'/g, '%27')}")`;
   const C = {}; const img = (k, f) => C[k] || (C[k] = url(f()));
   // solo el botón del control conectado (antes salían Switch + PS5 + Xbox juntos y confundía: B de Switch = A de Xbox)
-  const fam = () => { const S = G.FZ_GPSVG, p = pads()[0]; return S && S.famOf && p ? S.famOf(p) : ''; };
+  const fam = () => { const S = G.FZ_GPSVG; return S && S.actFam ? S.actFam() : ''; };
   const shoulder1 = (j, f) => { const [n, p, x] = SH[j], t = f === 'ns' ? n : f === 'ps' ? p : x; return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 50">${DEF}${pill(3, 50, t, f === 'ns')}</svg>`; };
   const glyph = (j) => { const S = G.FZ_GPSVG; if (!S) return ''; const f = fam();
     if (f && S.one) return j <= 3 ? img('o' + f + j, () => S.one(j, f)) : img('h' + f + j, () => shoulder1(j, f));

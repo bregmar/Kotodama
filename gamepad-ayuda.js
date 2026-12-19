@@ -54,7 +54,13 @@ ${[['U', 30, 12, 0], ['D', 30, 48, 180], ['L', 12, 30, 270], ['R', 48, 30, 90]].
   const one = (j, fam) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 50">${DEF}${fam === 'ns' ? bigB(j, 25, 23, 21) : darkB(25, 23, 21, fam === 'ps' ? psShape(j, 25, 23, 21) : xbLetter(j, 25, 23, 21))}</svg>`;
   // familia del control por su nombre: ns (Switch), ps (PlayStation), xb (Xbox y los demás)
   const famOf = (gp) => { const id = String((gp && gp.id) || ''); return /057e|nintendo|pro controller|joy-?con|switch/i.test(id) ? 'ns' : /054c|dualsense|dualshock|playstation|ps[345]/i.test(id) ? 'ps' : 'xb'; };
-  G.FZ_GPSVG = { trio, stickSvg, dpadSvg, one, famOf };
+  // control activo = el último que se conectó o con el que se apretó un botón (así al cambiar de Switch a PS5 los dibujos cambian solos)
+  let actId = '';
+  addEventListener('gamepadconnected', (e) => { actId = e.gamepad && e.gamepad.id || actId; });
+  setInterval(() => { for (const p of pads()) if (p.buttons.some(b => b && (b.pressed || b.value > .5)) || p.axes.some(a => Math.abs(a) > .6)) { actId = p.id; break; } }, 120);
+  const actFam = () => { const ps = pads(); if (!ps.length) return ''; const p = ps.find(p => p.id === actId) || ps[ps.length - 1]; return famOf(p); };
+  G.FZ_GPFAM = actFam;
+  G.FZ_GPSVG = { trio, stickSvg, dpadSvg, one, famOf, actFam };
   G.FZ_GPON = () => pads().length > 0;
   // el trío como sprite 3D (p. ej. debajo de los números de los sombreros de Tanuki)
   G.FZ_GPSPRITE = (j, w = 1) => { const TH = window.THREE, c = document.createElement('canvas'); c.width = 528; c.height = 200; const tex = new TH.CanvasTexture(c);
@@ -101,12 +107,13 @@ ${[['U', 30, 12, 0], ['D', 30, 48, 180], ['L', 12, 30, 270], ['R', 48, 30, 90]].
 
   // ---------- instrucciones ----------
   const item = (g, t) => `<span class="gph-it">${g}<em>${esc(t)}</em></span>`;
+  const btnG = (j) => { const f = actFam(); return f ? span('gph gph-tr gph-one', img('o' + f + j, () => one(j, f))) : span('gph gph-tr', img('t' + j + 'c', () => trio(j, true))); };
   const legend = (M) => { const m = model(M), out = [];
     if (m.s) out.push(item(span('gph gph-st', img('st', stickSvg)), m.s));
     if (m.a) out.push(item(span('gph gph-st', img('dp', () => dpadSvg('LR'))), m.a + (m.s ? '' : ' (palanca o cruceta)')));
-    (m.o || (m.b || []).slice(0, 4).map((t, j) => j)).forEach(j => { const t = (m.b || [])[j]; if (t) out.push(item(span('gph gph-tr', img('t' + j + 'c', () => trio(j, true))), t)); });
-    if (m.p4) out.push(`<span class="gph-it gph-p4">${[3, 1, 0, 2].map(j => span('gph gph-tr', img('t' + j + 'c', () => trio(j, true)))).join('')}<em>${esc(m.p4)}: cada farol es el botón en el mismo lugar</em></span>`);
-    if (m.nav) out.push(item(span('gph gph-st', img('dp0', () => dpadSvg(''))), 'Mueve el cuadro amarillo'), item(span('gph gph-tr', img('t0c', () => trio(0, true))), m.nav));
+    (m.o || (m.b || []).slice(0, 4).map((t, j) => j)).forEach(j => { const t = (m.b || [])[j]; if (t) out.push(item(btnG(j), t)); });
+    if (m.p4) out.push(`<span class="gph-it gph-p4">${[3, 1, 0, 2].map(j => btnG(j)).join('')}<em>${esc(m.p4)}: cada farol es el botón en el mismo lugar</em></span>`);
+    if (m.nav) out.push(item(span('gph gph-st', img('dp0', () => dpadSvg(''))), 'Mueve el cuadro amarillo'), item(btnG(0), m.nav));
     if (m.t && !out.length) out.push(`<span class="gph-it gph-touch"><em>${esc(m.t)}: este se juega tocando la pantalla</em></span>`);
     if (!out.length) return '';
     return `<div class="gph-leg"><b class="gph-tt">Con control</b><div class="gph-row">${out.join('')}</div></div>`; };
@@ -114,7 +121,7 @@ ${[['U', 30, 12, 0], ['D', 30, 48, 180], ['L', 12, 30, 270], ['R', 48, 30, 90]].
   const allM = () => [G.FZ_MINI, G.FZ_DUEL, G.FZ_SOLO].flatMap(R => R ? Object.values(R) : []);
   const curIntroM = (mi) => { const s = G._fz && G._fz(), t = s && s.miInfo && s.miInfo.t; let M = t && allM().find(M => `${M.e} ${M.n}` === t);
     if (!M) { const h = mi.querySelector('h2'), tx = h ? h.textContent.trim() : ''; M = allM().find(M => tx.endsWith(M.n)); } return M; };
-  const fillIntro = (mi) => { if (mi.dataset.gph) return; mi.dataset.gph = '1'; const M = curIntroM(mi); if (!M) return; const h = legend(M); if (!h) return;
+  const fillIntro = (mi) => { const f = actFam() || '-'; if (mi.dataset.gph === f) return; mi.dataset.gph = f; mi.querySelectorAll('.gph-leg').forEach(x => x.remove()); const M = curIntroM(mi); if (!M) return; const h = legend(M); if (!h) return;
     const ctl = mi.querySelector('.fz-ctl'); if (ctl) ctl.insertAdjacentHTML('beforebegin', h); };
 
   // ---------- durante el juego: sello encima de cada botón ----------
@@ -127,7 +134,7 @@ ${[['U', 30, 12, 0], ['D', 30, 48, 180], ['L', 12, 30, 270], ['R', 48, 30, 90]].
       const bs = T.btns.filter((b, q, a) => a.indexOf(b) === q && !b.matches('[data-rd]')); if (T.btns.row3) bs.row3 = 1; // «¿Listo?» no lleva sello
       // si hay otro botón justo encima o debajo (cuadrícula de cartas, botones apilados), el sello va por dentro del botón para no tapar al vecino
       const R = bs.map(b => b.getBoundingClientRect()), stacked = (q) => !bs.row3 && R.some((r, w) => w !== q && Math.abs((r.top + r.bottom) / 2 - (R[q].top + R[q].bottom) / 2) > R[q].height * .5 && Math.min(r.right, R[q].right) - Math.max(r.left, R[q].left) > R[q].width * .3);
-      if (bs.length <= 4) bs.slice(0, 4).forEach((b, j) => keep.add(tag(b, 'b' + j + (stacked(j) ? 'i' : ''), img('t' + j, () => trio(j, false)), stacked(j) ? 'gph-b gph-in' : 'gph-b')));
+      const f = famOf(pads()[k]); if (bs.length <= 4) bs.slice(0, 4).forEach((b, j) => keep.add(tag(b, 'b' + j + f + (stacked(j) ? 'i' : ''), img('o' + f + j, () => one(j, f)), (stacked(j) ? 'gph-b gph-in' : 'gph-b') + ' gph-one')));
       if (T.stick) keep.add(tag(T.stick, 'st', img('st', stickSvg), 'gph-s'));
       Object.keys(T.arw).forEach(d => keep.add(tag(T.arw[d], 'a' + d, img('dp' + d, () => dpadSvg(d)), 'gph-a'))); }
     $$('.gph-on').forEach(t => { if (!keep.has(t)) t.remove(); }); };
