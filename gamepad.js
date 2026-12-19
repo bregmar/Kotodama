@@ -63,8 +63,8 @@
   // botones fijos en la pantalla (Inicio abajo a la izquierda): no le ganan a lo que sigue al bajar
   const fixedEl = (el) => { for (let p = el; p && p !== document.body; p = p.parentElement) { const ps = getComputedStyle(p).position; if (ps === 'fixed' || ps === 'sticky') return !p.matches(LAYER); } return false; };
   // lo principal de la pantalla: dado / golpe, diálogo del Tanuki, «¡A jugar!», «Seguir», etc.
-  const MAIN = ['.fz-roll.fz-hit', '.fz-hb', '.fz-el-rc.on', '.fz-el-th.on', '#go', '#ok', '#yes', '#si', '.fz-peekbk', '.btn:not(.ghost)'];
-  const primary = () => { const all = reachable(); for (const q of MAIN) { const el = all.find(b => b.matches(q)); if (el) return el; } return null; };
+  const MAIN = ['.fz-roll.fz-hit', '.fz-hb', '.fz-el-rc.on', '.fz-el-th.on', '#go', '#ok', '#yes', '#si', '.fz-peekbk', '.pl.gp-last', '.pl', '.kx-cart.on', '.kx-big.hot', '.kx-big', '.btn:not(.ghost)']; /* «¿Quién va a jugar hoy?»: A entra con el último jugador (Mario), no «Enlazar este aparato» */
+  const primary = () => { const all = reachable(); const cur = window.K && K.state && K.state.current; all.forEach(b => { if (b.classList.contains('pl')) b.classList.toggle('gp-last', b.dataset.who === cur); }); for (const q of MAIN) { const el = all.find(b => b.matches(q)); if (el) return el; } return null; };
   // dentro de la selección (.fz-cs, overflow oculto) scrollIntoView corre toda la pantalla: ahí solo se desplaza la lista que lo contiene
   const reveal = (el) => { if (!el.closest('.fz-cs')) { const r = el.getBoundingClientRect(), far = !el.closest('#fzov') && (r.top < 70 || r.bottom > innerHeight - 70); /* al bajar por una pantalla larga se centra, para ver lo que sigue */ try { el.scrollIntoView({ block: far ? 'center' : 'nearest', inline: 'nearest' }); } catch (e) { } return; }
     for (let p = el.parentElement; p && !p.classList.contains('fz-cs'); p = p.parentElement) { const cs = getComputedStyle(p); if (!/(auto|scroll)/.test(cs.overflowY + cs.overflowX)) continue; const r = el.getBoundingClientRect(), q = p.getBoundingClientRect();
