@@ -327,7 +327,7 @@ class Stage {
     for (const f of this.upd.slice()) { try { f(t, dt); } catch (e) { loopErr(e); f._bad = (f._bad || 0) + 1; if (f._bad > 30) { const j = this.upd.indexOf(f); if (j >= 0) this.upd.splice(j, 1); } } }
     this.s.traverse(o => { const U = o.userData && o.userData.soft; if (U) { const wp = o.getWorldPosition(this._v || (this._v = new (T().Vector3)())); U.uT.value = t; U.uBase.value = wp.y; U.uH.value = o.userData.h || 1; U.uC.value.copy(wp); o.userData.hitK = (o.userData.hitK || 0) * .92; U.uHit.value = o.userData.hitK; U.uAmp.value = o.userData.amp || 1;
       const L = o.userData.lean || 0, a = o.rotation.y; U.uFwd.value.set(Math.sin(a), 0, Math.cos(a)); U.uSide.value.set(Math.cos(a), 0, -Math.sin(a)); U.uBend.value.set(-Math.sin(a) * L, 0, -Math.cos(a) * L); } });
-    this.camP.lerp(this.camT, .06); this.cam.position.copy(this.camP); this.cam.lookAt(this.camAt); if (this.post && !this.render2) this.post(dt); // p. ej. que quepan todos los jugadores (fiesta-vista.js)
+    if (this.free) this.free(); else this.camP.lerp(this.camT, .06); /* this.free: mapa libre con el control (fiesta-mando.js) */ this.cam.position.copy(this.camP); this.cam.lookAt(this.camAt); if (this.post && !this.render2 && !this.free) this.post(dt); // p. ej. que quepan todos los jugadores (fiesta-vista.js)
     if (this.s.userData.sun) { this.s.userData.sun.position.set(this.camAt.x + 12, 24, this.camAt.z + 10); this.s.userData.sun.target.position.copy(this.camAt); }
     if (this.lk) this.lk.frame(dt, t);
     try { if (this.render2) this.render2(this.r); else if (!(this.lk && !this.noLk && this.lk.render(this.r, this.s, this.cam))) this.r.render(this.s, this.cam); }
@@ -511,7 +511,7 @@ const fitBoard = (pad = 1.5, tilt = .98) => { const st = S.st, P = S.pts, TH = T
   const top = (document.querySelector('#fzhud') || {}).offsetHeight || 0, H = st.host.clientHeight || innerHeight, use = Math.max(.55, 1 - (top + 60) / H); // deja libre lo que tapan las tarjetas
   const dist = Math.max(ex / Math.tan(h) + ez * Math.cos(tilt) * .9, (ez * Math.sin(tilt) + 2) / (Math.tan(v) * use) * 1.12), dx = rot ? 1 : 0, dz = rot ? 0 : 1, sh = ez * (1 - use) * .9;
   c.x -= dx * sh; c.z -= dz * sh; st.camAt.copy(c); st.camT.set(c.x + dx * dist * Math.cos(tilt), c.y + dist * Math.sin(tilt), c.z + dz * dist * Math.cos(tilt)); st._last = null; };
-G.FZ_FIT = () => S && fitBoard();
+G.FZ_FIT = () => S && fitBoard(); G._fzFitBoard = (pad, tilt) => S && fitBoard(pad, tilt); // (fiesta-vista.js reemplaza G.FZ_FIT: el mapa libre usa este)
 const mapPeek = async (i) => { const TH = T(), p = S.pl[i], marks = []; const vis = S.pl.map(q => q.obj && q.obj.visible); S.pl.forEach(q => { if (q.obj) q.obj.visible = true; }); const seen = new Map([[p.pos, 0]]), q = [p.pos]; while (q.length) { const a = q.shift(), d = seen.get(a); if (d >= 18) continue; nexts(a).forEach(b => { if (!seen.has(b)) { seen.set(b, d + 1); q.push(b); } }); }
   seen.forEach((d, k) => { if (!d) return; const sp = emojiSprite(String(d), d <= 6 ? .9 : .7, d <= 6 ? COLS[i] : '#888'); const v = S.pts[k]; sp.position.set(v.x, v.y + 1.4, v.z); S.st.s.add(sp); marks.push(sp); });
   const c = S.pts.reduce((a, v) => a.add(v), new TH.Vector3()).divideScalar(S.pts.length); fitBoard(); const b = document.createElement('button'); b.className = 'fz-roll fz-peekbk'; b.innerHTML = G.FZ_JUICE && G.FZ_JUICE.backBtn ? G.FZ_JUICE.backBtn('Volver a mi turno', 'Mueve el mapa con el dedo') : 'Volver a mi turno<small>Mueve el mapa con el dedo</small>'; $('#fzov').appendChild(b);

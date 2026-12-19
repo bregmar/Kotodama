@@ -1,0 +1,229 @@
+// fiesta-mando.js — pedido de Mario (2026-12-19): en el tablero, con el botón «−» (o su homólogo) recorrer TODO el mapa,
+// y con «+» pausar. Homólogos: Switch − / + · PS5 Create o panel táctil / Options · Xbox Vista / Menú.
+// - Mapa: el juego se detiene (pausa.js) y la cámara queda libre: palanca izquierda mueve, derecha gira e inclina,
+//   gatillos acercan/alejan, A va de jugador en jugador, Y muestra el tablero entero, B o − vuelve. Con el dedo: arrastrar y pellizcar.
+// - Pausa: todo se congela (minijuegos también) y sale un menú: Seguir, Ver el mapa, Música, Salir.
+// gamepad.js llama G.FZ_MANDO.pad(...) y, mientras el mapa o la pausa están abiertos, no hace nada más.
+(() => {
+  const G = K.games = K.games || {};
+  const PZ = window.kPause; if (!PZ) return;
+  const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const T = () => window.THREE, S = () => G._fz && G._fz();
+  const pads = () => (navigator.getGamepads ? [...navigator.getGamepads()] : []).filter(Boolean);
+  const pr = (b) => !!b && (b.pressed || b.value > .5), val = (b) => !b ? 0 : Math.max(b.value || 0, b.pressed ? 1 : 0);
+  const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // sonidos solo al abrir y al cerrar: en pausa el audio está detenido (si no, se juntarían todos al seguir)
+  const snd = (k) => { if (PZ.paused && k !== 'in') return; try { K.tacto && K.tacto.play(k === 'in' ? 'opt' : k === 'out' ? 'back' : 'tab'); } catch (e) { } };
+  const BTN_MAP = [8, 17], BTN_PAUSE = 9; // 8 = − / Create / Vista; 17 = panel táctil de PS5 (si el aparato lo manda)
+
+  // ---------- dibujos de los botones (sin emojis): cada familia con su botón ----------
+  const fam = () => (G.FZ_GPFAM && G.FZ_GPFAM()) || '';
+  const url = (svg) => `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg).replace(/'/g, '%27')}")`;
+  const D = `<defs><radialGradient id="d" cx=".42" cy=".3" r=".85"><stop offset="0" stop-color="#535a68"/><stop offset=".6" stop-color="#262a33"/><stop offset="1" stop-color="#101217"/></radialGradient>
+<linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f6fa"/><stop offset="1" stop-color="#8d93a0"/></linearGradient>
+<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3bd"/><stop offset=".45" stop-color="#e4ab3c"/><stop offset="1" stop-color="#7c4c0f"/></linearGradient></defs>`;
+  const pill = (w, inner, gold) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} 40">${D}<rect x="2" y="5" width="${w - 4}" height="32" rx="16" fill="#05060a"/><rect x="2" y="3" width="${w - 4}" height="32" rx="16" fill="${gold ? 'url(#g)' : 'url(#d)'}" stroke="${gold ? '#2a1506' : 'url(#s)'}" stroke-width="2"/>${inner}</svg>`;
+  const txt = (x, t, c = '#fff', sz = 15) => `<text x="${x}" y="25" text-anchor="middle" font-family="'Arial Rounded MT Bold','Arial Black',system-ui,sans-serif" font-weight="900" font-size="${sz}" fill="${c}">${t}</text>`;
+  const lines = (cx) => [13, 19, 25].map(y => `<rect x="${cx - 8}" y="${y - 1.4}" width="16" height="2.8" rx="1.4" fill="#fff"/>`).join('');
+  const GL = {
+    // botón del mapa
+    'map-ns': () => pill(40, `<rect x="11" y="17" width="18" height="4.6" rx="2.3" fill="#fff"/>`),
+    'map-ps': () => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 74 40">${D}<rect x="3" y="6" width="68" height="31" rx="9" fill="#05060a"/><rect x="3" y="3" width="68" height="31" rx="9" fill="url(#d)" stroke="url(#s)" stroke-width="2"/><path d="M10 10h54" stroke="#fff" stroke-opacity=".25" stroke-width="2" stroke-linecap="round"/>${txt(37, 'PANEL', '#cfe4ff', 12)}</svg>`,
+    'map-xb': () => pill(40, `<rect x="11" y="10" width="12" height="10" rx="2" fill="none" stroke="#fff" stroke-width="2.2"/><rect x="17" y="16" width="12" height="10" rx="2" fill="#262a33" stroke="#fff" stroke-width="2.2"/>`),
+    // botón de pausa
+    'pz-ns': () => pill(40, `<rect x="11" y="17" width="18" height="4.6" rx="2.3" fill="#fff"/><rect x="17.7" y="10.3" width="4.6" height="18" rx="2.3" fill="#fff"/>`),
+    'pz-ps': () => pill(40, lines(20)), 'pz-xb': () => pill(40, lines(20)),
+    // gatillos y botones de hombro
+    'zl-ns': () => pill(46, txt(23, 'ZL')), 'zr-ns': () => pill(46, txt(23, 'ZR')), 'zl-ps': () => pill(46, txt(23, 'L2')), 'zr-ps': () => pill(46, txt(23, 'R2')), 'zl-xb': () => pill(46, txt(23, 'LT')), 'zr-xb': () => pill(46, txt(23, 'RT')),
+  };
+  const C = {}; const gImg = (k) => C[k] || (C[k] = url(GL[k]()));
+  const g = (k, cls = '') => `<i class="kmd-g ${cls}" style='background-image:${gImg(k)}'></i>`;
+  const f3 = () => { const f = fam(); return f === 'ns' || f === 'ps' ? f : 'xb'; };
+  GL['create-ps'] = () => pill(66, txt(33, 'CREATE', '#fff', 11));
+  const mapG = () => f3() === 'ps' ? g('map-ps', 'wide') + g('create-ps', 'wide') : g('map-' + f3());
+  const pzG = () => g('pz-' + f3());
+  const SVf = () => G.FZ_GPSVG; const svgI = (fn, k) => `<i class="kmd-g" style='background-image:${C[k] || (C[k] = url(fn()))}'></i>`;
+  const stickG = () => SVf() ? svgI(SVf().stickSvg, 'st') : '';
+  const oneG = (j) => { const f = fam(); return SVf() && f ? svgI(() => SVf().one(j, f), 'o' + f + j) : ''; };
+  const NAME = { ns: ['−', '+'], ps: ['Create o el panel táctil', 'Options'], xb: ['Vista', 'Menú'] };
+
+  // ---------- estilos ----------
+  const css = `
+.kmd-g{display:inline-block;width:2.1em;height:2.1em;background:center/contain no-repeat;vertical-align:middle;flex:none}
+.kmd-g.wide{width:3.4em}.kmd-g.hid{display:none}
+#kmdmap{position:absolute;inset:0;z-index:40;touch-action:none;cursor:grab}
+#kmdmap .kmd-top{position:absolute;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);display:flex;align-items:center;gap:.6em;padding:.45em 1.4em .5em;border-radius:999px;
+  background:linear-gradient(#2a1a10ee,#120a06ee);border:2px solid #e4ab3c;box-shadow:0 6px 22px #0008,inset 0 1px #fff3;color:#fff3bd;font:900 1.25em/1 'Baloo 2',system-ui,sans-serif;letter-spacing:.14em;pointer-events:none}
+#kmdmap .kmd-top{white-space:nowrap}
+@media (max-width:560px){#kmdmap .kmd-top small{display:none}#kmdmap .kmd-leg{font-size:11px;gap:.15em .7em;padding:.4em .7em}#kmdmap .kmd-g{width:1.75em;height:1.75em}#kmdmap .kmd-top{top:calc(max(10px,env(safe-area-inset-top)) + 3.2em)}}
+#kmdmap .kmd-top small{font:800 .58em/1.2 system-ui,sans-serif;letter-spacing:.02em;color:#f3e2bd;opacity:.9}
+#kmdmap .kmd-leg{position:absolute;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:.35em .9em;max-width:min(96vw,980px);
+  padding:.5em 1em;border-radius:18px;background:#0b0705d9;border:1.5px solid #e4ab3c99;color:#fff;font:800 clamp(12px,1.7vw,16px)/1.2 system-ui,sans-serif;pointer-events:none}
+#kmdmap .kmd-it{display:inline-flex;align-items:center;gap:.3em;white-space:nowrap}
+#kmdmap .kmd-bk{position:absolute;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));pointer-events:auto;border:2px solid #e4ab3c;border-radius:999px;padding:.5em 1.1em;
+  background:linear-gradient(#3a2414,#1a0e07);color:#fff3bd;font:900 1em/1 'Baloo 2',system-ui,sans-serif;box-shadow:0 4px 14px #0008}
+#kmdmap .kmd-tag{position:absolute;transform:translate(-50%,-100%);display:flex;align-items:center;gap:.35em;padding:.18em .7em .18em .2em;border-radius:999px;background:var(--c);color:#fff;
+  font:900 clamp(11px,1.5vw,15px)/1 'Baloo 2',system-ui,sans-serif;box-shadow:0 3px 10px #0007,inset 0 1px #fff6;border:2px solid #fff;white-space:nowrap;pointer-events:none;transition:opacity .2s}
+#kmdmap .kmd-tag img{width:1.9em;height:1.9em;border-radius:50%;background:#fff;object-fit:cover}
+#kmdmap .kmd-tag::after{content:'';position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);border:7px solid transparent;border-top-color:#fff}
+#kmdmap .kmd-tag.cur{outline:3px solid #ffd451;outline-offset:2px}
+#kmdmap .kmd-tag.sel{transform:translate(-50%,-100%) scale(1.18)}
+#kmdmap .kmd-tag em{font-style:normal;font-size:.78em;background:#0006;border-radius:999px;padding:.12em .5em}
+#kmdpz{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#0a0604b0,#000d);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);animation:kmdIn .22s ease-out}
+@keyframes kmdIn{from{opacity:0}to{opacity:1}}
+#kmdpz .kmd-box{width:min(92vw,460px);padding:1.3em 1.3em 1.1em;border-radius:26px;background:linear-gradient(#2c1b10,#140b06);border:3px solid #e4ab3c;box-shadow:0 20px 60px #000c,inset 0 2px #fff2,inset 0 0 0 6px #0000,0 0 0 2px #2a1506;color:#fff;text-align:center;animation:kmdUp .28s cubic-bezier(.2,1.4,.4,1)}
+@keyframes kmdUp{from{transform:translateY(24px) scale(.94)}to{transform:none}}
+#kmdpz h2{margin:0;font:900 2.1em/1 'Baloo 2',system-ui,sans-serif;letter-spacing:.2em;color:#fff3bd;text-shadow:0 3px 0 #7c4c0f,0 0 18px #e4ab3c88}
+#kmdpz .kmd-sub{margin:.3em 0 .9em;font:800 .95em/1.3 system-ui,sans-serif;color:#f3e2bd;opacity:.85}
+#kmdpz .kmd-b{display:flex;align-items:center;gap:.6em;width:100%;margin:.42em 0;padding:.62em 1em;border-radius:16px;border:2px solid #e4ab3c66;background:linear-gradient(#3b2617,#22150b);color:#fff;font:900 1.12em/1.1 'Baloo 2',system-ui,sans-serif;text-align:left;cursor:pointer}
+#kmdpz .kmd-b span{flex:1}
+#kmdpz .kmd-b.on{border-color:#ffd451;background:linear-gradient(#ffe38a,#e4ab3c);color:#2a1506;box-shadow:0 0 0 3px #ffd45155,0 6px 18px #e4ab3c55;transform:scale(1.03)}
+#kmdpz .kmd-b.bad.on{background:linear-gradient(#ffb3a1,#e2553a);color:#fff;border-color:#ffd0c4}
+#kmdpz .kmd-help{display:flex;justify-content:center;flex-wrap:wrap;gap:.3em 1.1em;margin-top:.9em;padding-top:.75em;border-top:1px solid #e4ab3c44;font:800 .86em/1.2 system-ui,sans-serif;color:#f3e2bd}
+#kmdpz .kmd-help span{display:inline-flex;align-items:center;gap:.35em}
+.fz-top .kmd-pzb{display:inline-flex;align-items:center;justify-content:center}
+.fz-top .kmd-pzb i{display:block;width:1em;height:1em;background:linear-gradient(90deg,currentColor 0 32%,transparent 32% 68%,currentColor 68%)}
+.kmd-hint{position:absolute;left:50%;transform:translateX(-50%);top:calc(max(10px,env(safe-area-inset-top)) + 2.6em);z-index:6;display:flex;gap:.7em;padding:.28em .8em;border-radius:999px;background:#0b0705b8;border:1.5px solid #e4ab3c77;color:#fff;font:800 12px/1 system-ui,sans-serif;pointer-events:none}
+.kmd-hint span{display:inline-flex;align-items:center;gap:.25em}.kmd-hint .kmd-g{width:1.9em;height:1.9em}
+#fzov.fz-mini-on .kmd-hint{display:none}
+#fzov.kmd-map-on .fz-hud,#fzov.kmd-map-on .fz-top,#fzov.kmd-map-on .kmd-hint,#fzov.kmd-map-on .fz-rc{opacity:0;pointer-events:none}
+`;
+  const st0 = document.createElement('style'); st0.textContent = css; document.head.appendChild(st0);
+
+  // ---------- estado ----------
+  let mode = null; // null | 'map' | 'pause'
+  let loopOn = false, held = {}, navT = 0, navK = '';
+  const board = (s) => s && s.st && s.board && s.st.s === s.board && !s.st.render2 && !$('#fzov.fz-mini-on');
+  const inGame = () => { const s = S(); return !!(s && s.st && s.board && $('#fzov')); };
+
+  // ---------- mapa libre ----------
+  const MP = { at: null, yaw: 0, tilt: .9, dist: 20, cur: null, save: null, box: null, tags: [], sel: -1, fromPause: false, bounds: null, last: 0, glide: null };
+  const bounds = (s) => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, y = 0; s.pts.forEach(v => { x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z); y += v.y; }); return { x0, x1, z0, z1, y: y / s.pts.length, r: Math.max(x1 - x0, z1 - z0) / 2 }; };
+  const setFrom = (st, o) => { const TH = T(), d = new TH.Vector3().subVectors(st.camT, st.camAt); o.at = st.camAt.clone(); o.dist = Math.max(4, d.length()); o.yaw = Math.atan2(d.x, d.z); o.tilt = Math.asin(Math.max(-1, Math.min(1, d.y / o.dist))); };
+  const camPos = (o, out) => out.set(o.at.x + Math.sin(o.yaw) * Math.cos(o.tilt) * o.dist, o.at.y + Math.sin(o.tilt) * o.dist, o.at.z + Math.cos(o.yaw) * Math.cos(o.tilt) * o.dist);
+  // vista de todo el tablero: misma dirección que la vista de mapa del juego, pero centrada en el tablero (sin el corrimiento por las tarjetas)
+  const overview = (s) => { const st = s.st, a = st.camAt.clone(), t = st.camT.clone(); if (G._fzFitBoard) G._fzFitBoard(1.2); const o = {}; setFrom(st, o); st.camAt.copy(a); st.camT.copy(t);
+    const b = MP.bounds || bounds(s); o.at = new (T().Vector3)((b.x0 + b.x1) / 2, b.y, (b.z0 + b.z1) / 2); o.dist *= st.cam.aspect < .9 ? .86 : .95; return o; };
+  const goTo = (o) => { MP.glide = { at: o.at.clone(), yaw: o.yaw, tilt: o.tilt, dist: o.dist }; };
+  const nearYaw = (y) => { while (y - MP.cur.yaw > Math.PI) y -= 2 * Math.PI; while (y - MP.cur.yaw < -Math.PI) y += 2 * Math.PI; return y; };
+  const focusPl = (i) => { const s = S(), p = s && s.pl[i]; if (!p || !p.obj) return; MP.sel = i; const at = p.obj.position.clone(); goTo({ at, yaw: MP.cur.yaw, tilt: Math.max(.6, Math.min(1.05, MP.cur.tilt)), dist: Math.min(MP.cur.dist, 13) }); snd('nav'); };
+
+  const legend = () => { const f = fam(), ctl = !!f; const it = (gl, t) => `<span class="kmd-it">${gl}<b>${esc(t)}</b></span>`;
+    if (!ctl) return it('', 'Arrastra con el dedo para moverte') + it('', 'Pellizca para acercar o alejar');
+    return [it(stickG(), 'Moverte'), it(stickG().replace('kmd-g', 'kmd-g kmd-r'), 'Girar (palanca derecha)'), it(g('zl-' + f3()) + g('zr-' + f3()), 'Alejar / Acercar'),
+      it(oneG(0), 'Siguiente jugador'), it(oneG(3), 'Todo el tablero'), it(oneG(1) + mapG(), 'Volver')].join(''); };
+  const tagsHtml = (s) => s.pl.map((p, i) => `<div class="kmd-tag${i === s.cur ? ' cur' : ''}" data-i="${i}" style="--c:${(G._fzCOLS || [])[i] || '#c33'}"><img src="${G._fzImg ? G._fzImg(p.c) : ''}" alt="">${esc(p.name || '')}${i === s.cur ? '<em>su turno</em>' : ''}</div>`).join('');
+
+  const openMap = (fromPause) => { const s = S(); if (!board(s)) { if (K.toast) K.toast('El mapa se ve en el tablero', 1800); return false; }
+    const st = s.st; MP.fromPause = !!fromPause; if (!PZ.paused) snd('in'); PZ.on(); mode = 'map';
+    MP.save = { at: st.camAt.clone(), t: st.camT.clone(), p: st.camP.clone() }; MP.bounds = bounds(s); MP.cur = {}; setFrom({ camAt: st.camAt, camT: st.camP }, MP.cur); MP.sel = -1;
+    goTo(overview(s)); MP.glide.yaw = nearYaw(MP.glide.yaw);
+    const ov = $('#fzov'), box = document.createElement('div'); box.id = 'kmdmap';
+    box.innerHTML = `<div class="kmd-top">MAPA<small>${fam() ? 'El juego está en pausa' : 'El juego está en pausa · toca Volver al terminar'}</small></div><button class="kmd-bk" id="kmdbk">Volver</button><div class="kmd-leg">${legend()}</div>${tagsHtml(s)}`;
+    ov.appendChild(box); ov.classList.add('kmd-map-on'); MP.box = box; MP.tags = $$('.kmd-tag', box);
+    $('#kmdbk', box).onclick = (e) => { e.stopPropagation(); closeMap(); };
+    touch(box); st.free = applyCam; MP.last = PZ.rawNow(); kick(); return true; };
+  const closeMap = (toPause) => { const s = S(), st = s && s.st; if (st) { st.free = null; if (MP.save) { st.camAt.copy(MP.save.at); st.camT.copy(MP.save.t); st.camP.copy(MP.save.p); } }
+    if (MP.box) MP.box.remove(); MP.box = null; MP.tags = []; mode = null; { const ov = $('#fzov'); if (ov) ov.classList.remove('kmd-map-on'); }
+    if (toPause || MP.fromPause) { openPause(); return; } PZ.off(); snd('out'); };
+
+  const applyCam = () => { const s = S(); if (!s || !s.st || !MP.cur) return; const st = s.st; st.camAt.copy(MP.cur.at); camPos(MP.cur, st.camP); st.camT.copy(st.camP); };
+  const clampAt = (at) => { const b = MP.bounds, m = 4; at.x = Math.max(b.x0 - m, Math.min(b.x1 + m, at.x)); at.z = Math.max(b.z0 - m, Math.min(b.z1 + m, at.z)); at.y += (b.y - at.y) * .08; };
+  const pan = (dx, dz) => { const c = MP.cur, k = c.dist * .9; // dx: derecha de la pantalla, dz: hacia arriba de la pantalla
+    const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw);
+    c.at.x += (rx * dx + fx * dz) * k; c.at.z += (rz * dx + fz * dz) * k; clampAt(c.at); MP.glide = null; };
+  const zoom = (f) => { const c = MP.cur; c.dist = Math.max(5, Math.min(MP.bounds.r * 3.2 + 14, c.dist * f)); if (MP.glide) MP.glide.dist = c.dist; };
+  const turn = (dy, dt) => { const c = MP.cur; c.yaw += dy; c.tilt = Math.max(.32, Math.min(1.45, c.tilt + dt)); if (MP.glide) { MP.glide.yaw = c.yaw; MP.glide.tilt = c.tilt; } };
+
+  const mapFrame = (dt) => { const s = S(); if (!s || !s.st || !MP.cur) return closeMap();
+    const c = MP.cur, gl = MP.glide; if (gl) { const k = 1 - Math.pow(.0015, dt); c.at.lerp(gl.at, k); c.yaw += (gl.yaw - c.yaw) * k; c.tilt += (gl.tilt - c.tilt) * k; c.dist += (gl.dist - c.dist) * k; if (c.at.distanceTo(gl.at) < .03 && Math.abs(gl.dist - c.dist) < .03) MP.glide = null; }
+    PZ.step(s.st.loop); // un cuadro con el juego detenido
+    // letreros de cada jugador sobre su ficha
+    const TH = T(), cam = s.st.cam, r = s.st.r.domElement.getBoundingClientRect(), b = MP.box && MP.box.getBoundingClientRect(), v = new TH.Vector3();
+    const put = []; MP.tags.forEach(el => { const p = s.pl[+el.dataset.i]; if (!p || !p.obj || !b) { el.style.opacity = 0; return; } v.copy(p.obj.position); v.y += (p.obj.userData.h || 1.3) * 1.1 + .6; v.project(cam);
+      const vis = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1; let x = r.left - b.left + (v.x + 1) / 2 * r.width, y = r.top - b.top + (1 - v.y) / 2 * r.height;
+      // si dos jugadores están en la misma casilla, sus letreros se apilan en vez de taparse
+      const hh = el.offsetHeight + 6 || 36; for (let q = 0; q < put.length; q++) if (Math.abs(put[q][0] - x) < 110 && Math.abs(put[q][1] - y) < hh) { y = put[q][1] - hh; q = -1; }
+      const w2 = (el.offsetWidth || 90) / 2 + 4, W = b.width || innerWidth; x = Math.max(w2, Math.min(W - w2, x)); put.push([x, y]); el.style.opacity = vis ? 1 : 0; el.style.left = x + 'px'; el.style.top = y + 'px'; el.classList.toggle('sel', +el.dataset.i === MP.sel); }); };
+
+  // dedo: arrastrar mueve, pellizcar acerca; rueda del ratón también
+  const touch = (el) => { const pts = new Map(); let pd = 0;
+    el.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; pts.set(e.pointerId, [e.clientX, e.clientY]); try { el.setPointerCapture(e.pointerId); } catch (_) { } if (pts.size === 2) { const [a, b] = [...pts.values()]; pd = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
+    el.addEventListener('pointermove', (e) => { if (!pts.has(e.pointerId) || !MP.cur) return; const p0 = pts.get(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); const H = el.clientHeight || innerHeight;
+      if (pts.size === 1) pan(-(e.clientX - p0[0]) / H * 1.1, (e.clientY - p0[1]) / H * 1.1 / Math.max(.35, Math.sin(MP.cur.tilt)));
+      else { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pd) zoom(pd / d); pd = d; } });
+    const up = (e) => { pts.delete(e.pointerId); pd = 0; }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    el.addEventListener('wheel', (e) => { e.preventDefault(); zoom(e.deltaY > 0 ? 1.1 : .91); }, { passive: false }); };
+
+  const mapPad = (gp, e, dt) => { const A = gp.axes, B = gp.buttons; const dz = (x) => Math.abs(x) < .16 ? 0 : (x - Math.sign(x) * .16) / .84;
+    let lx = dz(A[0] || 0), ly = dz(A[1] || 0); if (pr(B[14])) lx = -1; if (pr(B[15])) lx = 1; if (pr(B[12])) ly = -1; if (pr(B[13])) ly = 1;
+    if (lx || ly) pan(lx * dt * 1.15, -ly * dt * 1.15);
+    const rx = dz(A[2] || 0), ry = dz(A[3] || 0); if (rx || ry) turn(-rx * dt * 2.2, ry * dt * 1.4);
+    if (pr(B[4])) turn(dt * 1.8, 0); if (pr(B[5])) turn(-dt * 1.8, 0);
+    const zi = val(B[7]), zo = val(B[6]); if (zi > .05 || zo > .05) zoom(Math.pow(1.9, (zo - zi) * dt));
+    if (e(0)) { const s = S(), n = s.pl.length; focusPl(MP.sel < 0 ? s.cur || 0 : (MP.sel + 1) % n); }
+    if (e(2)) focusPl(S().cur || 0);
+    if (e(3)) { MP.sel = -1; const o = overview(S()); o.yaw = nearYaw(o.yaw); goTo(o); snd('nav'); }
+    if (e(1) || BTN_MAP.some(e)) return closeMap();
+    if (e(BTN_PAUSE)) return closeMap(true); };
+
+  // ---------- pausa ----------
+  let PB = null, pzSel = 0, askExit = false;
+  const pzItems = () => { const s = S(), out = [{ k: 'go', t: 'Seguir jugando', g: pzG() }];
+    if (board(s)) out.push({ k: 'map', t: 'Ver el mapa', g: mapG() });
+    if (K.MUS) out.push({ k: 'mus', t: 'Música: ' + (K.MUS.on ? 'Sí' : 'No') });
+    out.push(askExit ? { k: 'no', t: 'No, seguir en la Fiesta' } : { k: 'exit', t: 'Salir de la Fiesta', bad: 1 }); if (askExit) out.push({ k: 'yes', t: 'Sí, salir (queda guardada)', bad: 1 });
+    return out; };
+  const drawPause = () => { if (!PB) return; const s = S(), f = fam(), nm = NAME[f3()], it = pzItems(); pzSel = Math.max(0, Math.min(it.length - 1, pzSel));
+    const rd = ($('#fzround') || {}).textContent || '';
+    PB.innerHTML = `<div class="kmd-box" role="dialog" aria-label="Pausa"><h2>PAUSA</h2><div class="kmd-sub">${askExit ? 'La partida queda guardada en «Continuar».' : esc(rd || 'Fiesta Kotodama')}</div>
+      ${it.map((x, j) => `<button class="kmd-b${j === pzSel ? ' on' : ''}${x.bad ? ' bad' : ''}" data-k="${x.k}"><span>${esc(x.t)}</span>${x.g || ''}</button>`).join('')}
+      ${f ? `<div class="kmd-help"><span>${mapG()} Mapa</span><span>${pzG()} Pausa</span><span>${oneG(0)} Elegir</span><span>${oneG(1)} Seguir</span></div>` : `<div class="kmd-help"><span>Con control: ${esc(nm[0])} = mapa · ${esc(nm[1])} = pausa</span></div>`}</div>`;
+    $$('.kmd-b', PB).forEach((b, j) => { b.onclick = (e) => { e.stopPropagation(); pzSel = j; pick(b.dataset.k); }; }); };
+  const openPause = () => { if (!inGame()) return false; if (!PZ.paused) snd('in'); PZ.on(); mode = 'pause'; askExit = false; pzSel = 0;
+    if (!PB) { PB = document.createElement('div'); PB.id = 'kmdpz'; document.body.appendChild(PB); PB.addEventListener('pointerdown', (e) => e.stopPropagation()); }
+    drawPause(); kick(); return true; };
+  const closePause = (resume = true) => { if (PB) { PB.remove(); PB = null; } mode = null; if (resume) { PZ.off(); snd('out'); } };
+  const pick = (k) => { if (k === 'go') return closePause();
+    if (k === 'map') { closePause(false); if (!openMap(true)) PZ.off(); return; }
+    if (k === 'mus') { K.MUS.set(!K.MUS.on); drawPause(); return; }
+    if (k === 'exit') { askExit = true; pzSel = 0; drawPause(); return; }
+    if (k === 'no') { askExit = false; pzSel = 0; drawPause(); return; }
+    if (k === 'yes') { closePause(); const x = $('#fzx'); if (x) { const c = window.confirm; window.confirm = () => true; try { x.click(); } finally { window.confirm = c; } } } };
+  const pausePad = (gp, e) => { const A = gp.axes, B = gp.buttons; let ay = A[1] || 0; if (pr(B[12])) ay = -1; if (pr(B[13])) ay = 1; const now = PZ.rawNow();
+    const d = Math.abs(ay) > .55 ? Math.sign(ay) : 0; if (d) { const k = String(d); if (navK !== k || now - navT > 240) { navT = navK !== k ? now + 150 : now; navK = k; const n = pzItems().length; pzSel = (pzSel + d + n) % n; drawPause(); snd('nav'); } } else navK = '';
+    if (e(0) || e(2)) { const it = pzItems()[pzSel]; if (it) pick(it.k); return; }
+    if (e(1) || e(BTN_PAUSE)) return closePause();
+    if (BTN_MAP.some(e) && board(S())) { closePause(false); if (!openMap(true)) PZ.off(); } };
+
+  // ---------- bucle propio (sigue aunque el juego esté en pausa) ----------
+  const kick = () => { if (loopOn) return; loopOn = true; MP.last = PZ.rawNow(); PZ.raf(tick); };
+  const tick = () => { if (!mode) { loopOn = false; return; } const now = PZ.rawNow(), dt = Math.min(.05, (now - MP.last) / 1000); MP.last = now;
+    if (!inGame()) { if (mode === 'map') { if (MP.box) MP.box.remove(); MP.box = null; } closePause(false); mode = null; PZ.off(); loopOn = false; return; }
+    pads().forEach((gp, k) => { const h = held[k] || (held[k] = {}); const e = (j) => { const p = pr(gp.buttons[j]), was = h[j]; h[j] = p; return p && !was; };
+      try { if (mode === 'map') mapPad(gp, e, dt); else if (mode === 'pause') pausePad(gp, e); } catch (er) { console.error(er); }
+      for (let j = 0; j < gp.buttons.length; j++) h[j] = pr(gp.buttons[j]); });
+    if (mode === 'map') mapFrame(dt);
+    if (mode) PZ.raf(tick); else loopOn = false; };
+
+  // gamepad.js: botones «−» y «+» dentro de la Fiesta. Devuelve true si la Fiesta lo usó.
+  // También avisa qué botones ya estaban apretados, para que el mismo toque no cierre lo que acaba de abrir.
+  const syncHeld = (gp, k) => { const h = held[k] || (held[k] = {}); for (let j = 0; j < gp.buttons.length; j++) h[j] = pr(gp.buttons[j]); };
+  G.FZ_MANDO = {
+    busy: () => !!mode,
+    pad(gp, k) { if (mode) return true; // bordes con su propia memoria (la de gamepad.js no sabe que aquí se cerró algo con ese mismo botón)
+      const h = held[k] || (held[k] = {}), e = (j) => { const p = pr(gp.buttons[j]), was = h[j]; h[j] = p; return p && !was; };
+      const m = BTN_MAP.map(e).some(Boolean), z = e(BTN_PAUSE); if (!inGame()) return false;
+      if (m && board(S())) { syncHeld(gp, k); openMap(false); return true; }
+      if (z) { syncHeld(gp, k); openPause(); return true; }
+      return false; },
+    map: openMap, pause: openPause, mode: () => mode, 
+  };
+
+  // botón de pausa en la barra de arriba (para jugar con el dedo) y recordatorio «− Mapa · + Pausa» si hay control
+  setInterval(() => { const tr = $('#fzov .fz-top .fz-tr'); if (tr && !$('.kmd-pzb', tr) && S()) { const b = document.createElement('button'); b.className = 'pz-x kmd-pzb'; b.id = 'kmdpzb'; b.title = 'Pausa'; b.innerHTML = '<i></i>'; b.onclick = (e) => { e.stopPropagation(); openPause(); }; tr.appendChild(b); }
+    const ov = $('#fzov'), hasPad = !!(G.FZ_GPON && G.FZ_GPON()), h = ov && $('.kmd-hint', ov);
+    if (ov && hasPad && inGame() && !h) { const d = document.createElement('div'); d.className = 'kmd-hint'; ov.appendChild(d); }
+    if (h && (!hasPad || !inGame())) h.remove();
+    const h2 = ov && $('.kmd-hint', ov); if (h2) { const f = f3(); if (h2.dataset.f !== f) { h2.dataset.f = f; h2.innerHTML = `<span>${mapG()} Mapa</span><span>${pzG()} Pausa</span>`; } } }, 700);
+})();
