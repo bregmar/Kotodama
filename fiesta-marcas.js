@@ -198,8 +198,16 @@ P.rev = (A) => { const TH = T(), g = grp(), ti = A.i;
   [-1, 1].forEach(s => { add(body, S3(.2, grn), s * .32, .16, -.04, .85, .7, 1.25); const ft = new TH.Group(); ft.position.set(s * .34, .02, .16); ft.rotation.y = s * .5; body.add(ft); add(ft, S3(.09, grn, 16, 12), 0, 0, 0, 1, .35, 1.6);
     [-1, 0, 1].forEach(k => add(ft, S3(.038, grnD, 10, 8), k * .055, .005, .15 - Math.abs(k) * .02, 1, .6, 1)); });
   // bracitos delanteros con manitas redondas
-  const arms = [-1, 1].map(s => { const a = new TH.Group(); a.position.set(s * .26, .36, .22); body.add(a); const u = new TH.Mesh(new TH.CylinderGeometry(.07, .055, .32, 14), grn); u.position.set(0, -.14, .05); u.rotation.x = .3; a.add(u); add(a, S3(.088, grn, 16, 12), 0, .0, .0); const h = new TH.Group(); h.position.set(0, -.3, .07); a.add(h); add(h, S3(.06, grn, 14, 10), 0, 0, 0, 1.2, .5, 1.1);
-    [-1, 0, 1].forEach(k => add(h, S3(.032, grnD, 10, 8), k * .045, -.01, .06 - Math.abs(k) * .015, 1, .65, 1)); return a; });
+  // bracitos delanteros estilo anime: hombro redondo, brazo doblado y manita con 4 deditos de bolita (sin cortes)
+  const tube = (par, a, b, r1, r2, m) => { const d = new TH.Vector3().subVectors(b, a), c = new TH.Mesh(new TH.CylinderGeometry(r2, r1, d.length(), 16, 1, true), m); c.position.copy(a).addScaledVector(d, .5); c.quaternion.setFromUnitVectors(new TH.Vector3(0, 1, 0), d.normalize()); par.add(c); return c; };
+  const pal = M(0x9ee07a, { roughness: .45 });
+  const arms = [-1, 1].map(s => { const a = new TH.Group(); a.position.set(s * .27, .42, .16); body.add(a); const V = (x, y, z) => new TH.Vector3(s * x, y, z);
+    const sh0 = V(0, 0, 0), el = V(.07, -.17, .1), wr = V(.01, -.32, .2);
+    add(a, S3(.095, grn, 18, 14), 0, 0, 0); tube(a, sh0, el, .085, .068, grn); add(a, S3(.068, grn, 16, 12), el.x, el.y, el.z); tube(a, el, wr, .068, .055, grn);
+    const h = new TH.Group(); h.position.copy(wr); a.add(h); add(h, S3(.07, grn, 16, 12), 0, -.01, .03, 1.15, .55, 1.1);
+    [-1.5, -.5, .5, 1.5].forEach(k => { const ang = k * .38, fx = Math.sin(ang) * .085, fz = .03 + Math.cos(ang) * .085; tube(h, new TH.Vector3(0, -.01, .03), new TH.Vector3(fx, -.03, fz), .026, .02, grn); add(h, S3(.03, pal, 12, 10), fx, -.03, fz, 1, .75, 1); });
+    return a; });
+
   // papada que se infla
   const sac = add(body, S3(.16, M(0xfaf5cc, { roughness: .35 })), 0, .5, .25, 1.15, .75, .8);
   // baberito rojo (yodarekake) con orilla blanca y cascabel dorado
@@ -209,7 +217,7 @@ P.rev = (A) => { const TH = T(), g = grp(), ti = A.i;
   // cabeza: ancha, con ojos saltones arriba
   const head = new TH.Group(); head.position.set(0, .62, .05); body.add(head);
   add(head, S3(.36, grn), 0, 0, 0, 1.22, .74, 1.02);
-  add(head, S3(.3, crm), 0, -.12, .08, 1.0, .38, .9); // barbilla crema
+  add(head, S3(.3, crm), 0, -.15, .06, 1.0, .32, .9); // barbilla crema
   const eyes = [-1, 1].map(s => { const e = new TH.Group(); e.position.set(s * .2, .2, .06); head.add(e); add(e, S3(.15, grn), 0, 0, 0, 1, .95, 1); // párpado / bulto
     const ball = new TH.Group(); ball.position.set(0, .015, .045); e.add(ball); add(ball, S3(.125, wh), 0, 0, 0, 1, 1, .9);
     const pup = new TH.Group(); ball.add(pup); add(pup, S3(.085, blk, 20, 14), 0, 0, .075, 1, 1.12, .5);
@@ -217,8 +225,11 @@ P.rev = (A) => { const TH = T(), g = grp(), ti = A.i;
     return { e, ball, pup }; });
   [-1, 1].forEach(s => add(head, S3(.07, pink, 14, 10), s * .3, -.07, .22, 1, .55, .3)); // cachetes
   [-1, 1].forEach(s => add(head, S3(.012, mouthM, 6, 4), s * .05, .03, .36, 1, 1, .6)); // naricitas
-  const smile = new TH.Mesh(new TH.TorusGeometry(.12, .017, 8, 28, Math.PI * .7), mouthM); smile.rotation.set(-.25, 0, -Math.PI / 2 - Math.PI * .35); smile.position.set(0, .03, .345); smile.scale.set(1, .6, 1); head.add(smile);
-  const mouthO = add(head, S3(.07, mouthM, 14, 10), 0, -.04, .34, 1.2, .1, .4); const tg = add(mouthO, S3(.04, tongue, 10, 8), 0, -.1, .1, 1, .8, 1);
+  // boca anime 3D: hueco en «D» (media esfera oscura que se abre), lengüita rosa y comisuras que suben
+  const mouthO = new TH.Group(); mouthO.position.set(0, .0, .325); mouthO.rotation.x = .12; head.add(mouthO);
+  const cav = new TH.Mesh(new TH.SphereGeometry(.112, 28, 14, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), M(0x5a1820, { roughness: .7, side: 2 })); cav.scale.set(1.35, 1, .55); mouthO.add(cav);
+  const tg = add(mouthO, S3(.05, tongue, 16, 12), 0, -.06, .02, 1.35, .5, .9);
+  [-1, 1].forEach(s => add(mouthO, S3(.016, mouthM, 8, 6), s * .135, .006, -.01, 1, 1, 1));
   g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   // letrero かえる de madera clavado al frente
   const sign = grp(); sign.position.set(-.5, .1, .5); sign.rotation.set(-.15, .35, .05); g.add(sign);
@@ -234,8 +245,8 @@ P.rev = (A) => { const TH = T(), g = grp(), ti = A.i;
     idle -= dt; if (idle < 0) { idle = 6 + Math.random() * 7; if (!croak) croak = .99; }
     // respiración, papada y salto
     const br = Math.sin(tt * 2.2); body.scale.set(1 + br * .012, 1 - br * .01, 1 + br * .012);
-    let sk = .75 + Math.max(0, Math.sin(tt * 4.4)) * .06; if (croak > 0) { croak = Math.max(0, croak - dt * .9); const c = Math.sin((1 - croak) * Math.PI * 4); sk = .75 + Math.max(0, c) * .9; mouthO.scale.y = .1 + Math.max(0, c) * .9; } else mouthO.scale.y = .1;
-    sac.scale.set(1.15 * (.9 + sk * .25), sk, .8 * (.9 + sk * .3)); tg.visible = mouthO.scale.y > .4;
+    let sk = .75 + Math.max(0, Math.sin(tt * 4.4)) * .06; if (croak > 0) { croak = Math.max(0, croak - dt * .9); const c = Math.sin((1 - croak) * Math.PI * 4); sk = .75 + Math.max(0, c) * .9; mouthO.scale.set(1 - Math.max(0, c) * .25, .55 + Math.max(0, c) * 1.1, 1); } else mouthO.scale.set(1, .55 + Math.max(0, Math.sin(tt * .8)) * .12, 1);
+    sac.scale.set(1.15 * (.9 + sk * .25), sk, .8 * (.9 + sk * .3)); 
     if (hop > 0) { hop = Math.max(0, hop - dt * 1.4); const k = 1 - hop, up = Math.sin(Math.min(1, k * 1.6) * Math.PI); fr.position.y = .4 + Math.max(0, up) * .45; fr.rotation.y = k < .62 ? (k / .62) * Math.PI * 2 : 0;
       const sq = k > .62 && k < .8 ? Math.sin((k - .62) / .18 * Math.PI) * .18 : 0; fr.scale.set(1 + sq, 1 - sq, 1 + sq); arms.forEach((a, i) => { a.rotation.x = -up * 1.6; a.rotation.z = (i ? -1 : 1) * up * .5; }); }
     else { fr.position.y = .4; fr.rotation.y = 0; fr.scale.set(1, 1, 1); arms.forEach((a, i) => { a.rotation.x = Math.sin(tt * 1.3 + i) * .04; a.rotation.z = 0; }); }
