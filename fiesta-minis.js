@@ -259,10 +259,14 @@ const daibutsu = async (TH, H = 12.5) => { try { if (!TH.GLTFLoader) return null
   const pts = [], v = new TH.Vector3(); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9;
   m.traverse(o => { if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; const mt = o.material; if (mt) { mt.metalness = .45; mt.roughness = .42; if (mt.color) mt.color.multiplyScalar(1.15); }
     const p = o.geometry.attributes.position; for (let k = 0; k < p.count; k++) { v.set(p.getX(k), p.getY(k), p.getZ(k)).applyMatrix4(o.matrixWorld); pts.push(v.x, v.y, v.z); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); z0 = Math.min(z0, v.z); } });
-  const h = y1 - y0, sc = H / h, eyeY = y1 - .162 * h, dx = .047 * h, xc = (x0 + x1) / 2;
-  const eyeZ = (ex) => { let z = -1e9; for (let k = 0; k < pts.length; k += 3) { const ddx = pts[k] - ex, ddy = pts[k + 1] - eyeY; if (ddx * ddx + ddy * ddy < .0009 * h * h) z = Math.max(z, pts[k + 2]); } return z; };
+  // ojos medidos sobre el modelo (tools/buda-ojos.html): la cara no está centrada en la caja (las manos la corren), por eso cada ojo tiene su x
+  const h = y1 - y0, sc = H / h, eyeY = y1 - .173 * h, xc = (x0 + x1) / 2, EX = [-.042, .0565];
+  const eyeZ = (ex, r = .008) => { let z = -1e9; for (let k = 0; k < pts.length; k += 3) { const ddx = pts[k] - ex, ddy = pts[k + 1] - eyeY; if (ddx * ddx + ddy * ddy < r * r * h * h) z = Math.max(z, pts[k + 2]); } return z; };
   const g = new TH.Group(); m.position.set(-xc, -y0, 0); g.add(m); g.scale.setScalar(sc);
-  return { g, sc, eye: [-1, 1].map(sx => new TH.Vector3(sx * dx, eyeY - y0, eyeZ(xc + sx * dx) + .004 * h)), eyeW: .05 * h, back: z0, top: h }; } catch (e) { console.warn('daibutsu', e); return null; } };
+  // cada ojo gira con la curva de la cara (el lado de afuera se va hacia atrás) y sus puntas bajan un poco hacia la nariz
+  const eye = EX.map(f => { const ex = xc + f * h; return new TH.Vector3(f * h, eyeY - y0, eyeZ(ex) + .003 * h); });
+  const eyeRy = EX.map(f => { const ex = xc + f * h, d = .022 * h; return Math.max(-.6, Math.min(.6, Math.atan((eyeZ(ex - d) - eyeZ(ex + d)) / (2 * d)))); });
+  return { g, sc, eye, eyeRy, eyeRz: [-.05, .05], eyeW: .05 * h, back: z0, top: h }; } catch (e) { console.warn('daibutsu', e); return null; } };
 MINI.buda = { n: 'Los Ojos del Gran Buda', e: '🦊', d: 'Este es el Gran Buda (Daibutsu) del templo Tōdai-ji, en Nara, Japón, ¡donde fuimos en familia! Es de bronce, mide casi 15 metros sentado y está ahí desde el año 752, dentro del Daibutsuden, uno de los edificios de madera más grandes del mundo, junto al parque de los venados. Su mano derecha levantada dice «no tengas miedo» y la izquierda, con la palma hacia arriba, ofrece ayuda. Camina al torii mientras el Buda tiene los ojos cerrados y toca varias veces el botón de frenar para detenerte a tiempo. Antes de abrirlos suena la campana… a veces con calma y a veces muy rápido. Si te mueves cuando abre los ojos, ¡los zorros guardianes te vuelven piedra un momento y te regresan unos pasos! Gana quien llegue primero al torii.', how: () => '🏃 Toca para caminar · ✋ toca varias veces para frenar',
   run: async (S0) => {
     const C = X(), TH = T(), st = S0.st, sc = st.newScene('#ffb27a', '#ffd9b8', '#fff2e2'); st.setScene(sc); const n = S0.pl.length, W = 2.4, GOAL = 46;
@@ -304,7 +308,7 @@ MINI.buda = { n: 'Los Ojos del Gran Buda', e: '🦊', d: 'Este es el Gran Buda (
     const urna = mesh(new TH.SphereGeometry(.12, 8, 6), M(0xffd45a, { emissive: 0xffaa00, emissiveIntensity: .3 }), 0, .9, 2.2); head.add(urna);
     const glow = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffd45a, transparent: true, opacity: 0, depthWrite: false, blending: TH.AdditiveBlending })); glow.scale.setScalar(9); glow.position.set(0, 11, 3); bud.add(glow);
     const DB = await daibutsu(TH, 17); if (DB) { [lotus, body, legs, head].forEach(o => o.visible = false); base.scale.set(1.3, 1, 1.3); DB.g.position.y = 1.5; bud.add(DB.g);
-      eyes.forEach((e, k) => { e.geometry = new TH.PlaneGeometry(DB.eyeW, DB.eyeW * .4); e.position.copy(DB.eye[k]); e.visible = false; DB.g.children[0].parent.add(e); });
+      eyes.forEach((e, k) => { e.geometry = new TH.PlaneGeometry(DB.eyeW, DB.eyeW * .4); e.position.copy(DB.eye[k]); e.rotation.set(0, DB.eyeRy[k], DB.eyeRz[k]); e.material.polygonOffset = true; e.material.polygonOffsetFactor = -2; e.visible = false; DB.g.children[0].parent.add(e); });
       const eH = 1.5 + DB.eye[0].y * DB.sc; glow.position.set(0, eH, DB.eye[0].z * DB.sc + 1); urna.visible = false;
       // halo dorado (kōhai) con budas pequeños, como el del Daibutsuden
       const gold = M(0xd9a93a, { metalness: .55, roughness: .35, emissive: 0x5a3a00, emissiveIntensity: .35 }), hz = DB.back * DB.sc - .6, hc = eH + .6, halo = new TH.Group(); halo.position.set(0, hc, hz); halo.scale.setScalar(DB.sc * DB.top / 12.5); bud.add(halo);

@@ -121,7 +121,7 @@ A.zonesDone = (P) => Math.max(0, ...K.langsOf(P).map(l => A.zonesDone1({ lang: l
 A.zonesDone1 = (P) => { const p = K.path(P.lang); let n = 0; p.forEach((nd, i) => { if (nd.kind === 'exam' && i < P.node) n++; }); if (P.node >= p.length) n = 7; return Math.min(7, n); };
 // Modo pruebas: Mario papá (perfil 'mario') tiene todas las batallas abiertas para probar y mejorar las peleas.
 // Se apaga en este aparato con localStorage.kPruebasOff='1' (botón en la Arena).
-A.tester = (P) => !!P && P.id === 'mario' && (() => { try { return localStorage.kPruebasOff !== '1'; } catch (e) { return true; } })();
+A.tester = (P) => K.tester(P);
 A.energy = (P) => { if (A.tester(P)) return { max: 99, used: 0, left: 99, free: true }; const a = A.st(P), D = K.day(P), max = Math.min(20, 3 + 3 * (D.les || 0)), used = a.fought[K.today()] || 0; return { max, used, left: Math.max(0, max - used) }; };
 A.dojoPts = (P) => {
   const a = A.st(P), pl = K.plan(P);
@@ -224,7 +224,7 @@ K.renderArena = (P, ui) => {
   const body = `<div class="page ar-home kp">
     <div class="ar-hero"><div><h2 style="margin:0">Arena Kotodama</h2><p class="muted" style="margin:4px 0 0">Tus criaturas suben de nivel peleando y evolucionan con tus goshuin.</p></div>
       <div class="ar-meters"><div class="ar-meter" title="Batallas de hoy">${ic('rayo', 'ar-mi')}${en.free ? '<b>∞</b><small>modo pruebas</small>' : `<b>${en.left}</b>/${en.max}<small>batallas hoy</small>`}</div><div class="ar-meter">${ic('sello', 'ar-mi')}<b>${fs}</b><small>goshuin libres</small></div><div class="ar-meter">${ic('dojo', 'ar-mi')}<b>${dj.left}</b><small>puntos dojo</small></div></div></div>
-    ${P.id === 'mario' ? `<div class="ar-test ${A.tester(P) ? 'on' : ''}">${ic('dojo', 'ar-mi')}<span><b>Modo pruebas ${A.tester(P) ? 'activado' : 'apagado'}</b><small>${A.tester(P) ? 'Todas las batallas abiertas: viaje completo, Torre, Hordas y villano sin límite diario.' : 'Juegas con las reglas normales de la familia.'}</small></span><button class="btn sm ghost" data-ptest>${A.tester(P) ? 'Apagar' : 'Activar'}</button></div>` : ''}
+    ${P.id === 'mario' ? `<div class="ar-test ${A.tester(P) ? 'on' : ''}">${ic('dojo', 'ar-mi')}<span><b>Modo pruebas ${A.tester(P) ? 'activado' : 'apagado'}</b><small>${A.tester(P) ? 'Todo abierto: batallas, Torre, Hordas, villano sin límite, niveles del Camino, mapas y personajes secretos de la Fiesta.' : 'Juegas con las reglas normales de la familia.'}</small></span><button class="btn sm ghost" data-ptest>${A.tester(P) ? 'Apagar' : 'Activar'}</button></div>` : ''}
     ${en.left === 0 ? `<div class="card tip">Se acabaron las batallas de hoy. Cada lección bien hecha te da <b>3 batallas más</b>. ¡Aprende y vuelve más fuerte!</div>` : ''}
     ${vilCard(P)}
     <h3 class="ar-h">Mi equipo <small class="muted">(hasta 5)</small></h3>
@@ -252,7 +252,7 @@ K.renderArena = (P, ui) => {
   $('[data-horde]').onclick = () => startBattle(P, hordeSetup());
   const vb = $('[data-vil]'); if (vb) vb.onclick = () => startBattle(P, villainSetup(P));
   const tw = $('[data-tower]'); if (tw) tw.onclick = () => startBattle(P, towerSetup(P));
-  const pt = $('[data-ptest]'); if (pt) pt.onclick = () => { sfx.tap(); try { if (A.tester(P)) localStorage.kPruebasOff = '1'; else localStorage.removeItem('kPruebasOff'); } catch (e) {} K.renderArena(P, ui); };
+  const pt = $('[data-ptest]'); if (pt) pt.onclick = () => { sfx.tap(); K.setTester(!A.tester(P)); K.renderArena(P, ui); };
   $('[data-solo]').onclick = () => { sfx.tap(); soloPick(P, others); };
   $('[data-live]').onclick = () => { sfx.tap(); livePick(P); };
   $('[data-duels]').onclick = () => { if (!others.length) { K.toast('Todavía nadie más tiene equipo'); return; } duelPick(P, others); };

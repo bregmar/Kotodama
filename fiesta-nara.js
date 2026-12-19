@@ -329,4 +329,12 @@ const reg = () => { const X = G.FZ_S2; if (!X) return false; X.PATHS.nara = PATH
   G.FZ_SCENE = G.FZ_SCENE || {}; G.FZ_SCENE.nara = { ground: X.buildGround, decor, event, leaves: [0xe8532a, 0xffc21a, 0xd7261e, 0xf5d042] }; return true; };
 if (!reg()) document.addEventListener('DOMContentLoaded', reg);
 G._fzNaraDeer = () => DEER;
+// Venados de los otros mapas (Kinkaku-ji, Ginkaku-ji…): antes eran esferas (G.FZ_FX.deer). Ahora es el mismo venado de peluche
+// de Nara, con su cabeza que pasta, mira y mueve la colita (pedido de Mario 2026-12-19: «nada de bolitas en ningún mapa»).
+{ const FX = G.FZ_FX; let lastSt = null; const old = FX && FX.deer;
+  if (FX && localStorage.kFzDeer3d !== '0') FX.deer = (st, x, y, z, ry = 0) => { const TH = T(), g = new TH.Group(); g.position.set(x, y, z); g.rotation.y = ry; st.s.add(g);
+    if (lastSt !== st) { lastSt = st; DEER.length = 0; } // los del tablero anterior ya no se animan
+    if (!st._deerTk) { st._deerTk = 1; st.upd.push((t, dt) => tickDeer(null, t, dt || .016)); }
+    loadDeer().then(cv => { if (!cv) { if (old) { st.s.remove(g); old(st, x, y, z, ry); } return; } const D = deer({ s: rnd(1.35, 1.6) }); g.add(D.g); }).catch(() => { });
+    return g; }; }
 })();
