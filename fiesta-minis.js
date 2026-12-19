@@ -64,11 +64,34 @@ MINI.daruma = { n: 'Infla el Daruma', e: '🔴', d: 'Toca tu botón lo más ráp
     for (let k = 0; k < 9; k++) { const ch = C.emojiSprite('🏮', 1.4); ch.position.set(-12 + k * 3, 7.5, -4.4); sc.add(ch); }
     const P = [];
     for (let i = 0; i < n; i++) { const [x, z] = slot(st, i, n, W), g = new TH.Group(); g.position.set(x, 0, z); sc.add(g);
-      const ped = mesh(new TH.CylinderGeometry(1, 1.15, .5, 24), M(0xfff3e0), 0, .25, 0); g.add(ped); const rim = mesh(new TH.TorusGeometry(1.05, .06, 8, 32), M(C.COLS[i].replace('#', '0x') * 1), 0, .5, 0); rim.rotation.x = Math.PI / 2; g.add(rim);
-      const dar = G.FZ_DARUMA(1.6, [0xd7261e, 0x2b6cd6, 0xe0a800, 0x2f9e57][i]); dar.position.y = .5; dar.scale.set(.35, .12, .35); g.add(dar);
-      const cloth = mesh(new TH.SphereGeometry(1.2, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), M(0xf7f1e3, { roughness: 1 }), 0, .5, 0); cloth.scale.y = .35; g.add(cloth);
-      const pump = new TH.Group(); pump.position.set(.95, .5, 1.1); g.add(pump); pump.add(mesh(new TH.CylinderGeometry(.16, .2, 1.1, 12), M(0x3d4a5c, { metalness: .3 }), 0, .55, 0));
-      const rod = new TH.Group(); rod.position.y = 1.1; pump.add(rod); rod.add(mesh(new TH.CylinderGeometry(.04, .04, .6, 8), M(0xbbbbbb, { metalness: .6 }), 0, .3, 0)); rod.add(mesh(new TH.BoxGeometry(.6, .1, .1), M(0x222222), 0, .6, 0));
+      const pc = C.COLS[i].replace('#', '0x') * 1, prem = localStorage.kFzPrem !== '0';
+      if (prem) { // tarima de laca negra con orilla dorada y cojín del color del jugador (antes un cilindro blanco)
+        g.add(mesh(new TH.CylinderGeometry(1.18, 1.28, .34, 40), M(0x1a1412, { roughness: .25, metalness: .2 }), 0, .17, 0));
+        [.34, .02].forEach(y => { const r = mesh(new TH.TorusGeometry(y > .1 ? 1.18 : 1.28, .035, 8, 56), M(0xd8a93a, { metalness: .9, roughness: .25 }), 0, y, 0); r.rotation.x = Math.PI / 2; g.add(r); });
+        for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4, ft = mesh(new TH.SphereGeometry(.12, 12, 8), M(0xd8a93a, { metalness: .9, roughness: .25 }), Math.cos(a) * 1.12, .05, Math.sin(a) * 1.12); ft.scale.y = .6; g.add(ft); }
+        const cu = mesh(new TH.BoxGeometry(1.7, .2, 1.7, 6, 1, 6), M(pc, { roughness: .8 }), 0, .44, 0); const pa = cu.geometry.attributes.position; for (let k = 0; k < pa.count; k++) { const x = pa.getX(k), z = pa.getZ(k), y = pa.getY(k); if (y > 0) pa.setY(k, y + .08 * (1 - (x * x + z * z) / 1.5)); } cu.geometry.computeVertexNormals(); g.add(cu);
+        for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4, ts = mesh(new TH.ConeGeometry(.07, .22, 8), M(0xe8c050, { metalness: .5, roughness: .4 }), Math.cos(a) * 1.2, .44, Math.sin(a) * 1.2); ts.rotation.z = Math.PI; g.add(ts); } }
+      else { const ped = mesh(new TH.CylinderGeometry(1, 1.15, .5, 24), M(0xfff3e0), 0, .25, 0); g.add(ped); const rim = mesh(new TH.TorusGeometry(1.05, .06, 8, 32), M(pc), 0, .5, 0); rim.rotation.x = Math.PI / 2; g.add(rim); }
+      const dcol = [0xd7261e, 0x2b6cd6, 0xe0a800, 0x2f9e57][i]; let dar;
+      if (prem && G.FZ_DARUMA3D) { dar = new TH.Group(); const d3 = G.FZ_DARUMA3D({ col: dcol, s: .84, eyes: 1, lite: true }); dar.add(d3); } else dar = G.FZ_DARUMA(1.6, dcol);
+      dar.position.y = .5; dar.scale.set(.35, .12, .35); g.add(dar);
+      // furoshiki (paño atado) del color del jugador con dibujo asanoha; se levanta al revelar
+      let cmat = M(0xf7f1e3, { roughness: 1 });
+      if (prem) { const cv = document.createElement('canvas'); cv.width = cv.height = 256; const x = cv.getContext('2d'); x.fillStyle = C.COLS[i]; x.fillRect(0, 0, 256, 256); x.strokeStyle = 'rgba(255,255,255,.55)'; x.lineWidth = 2.2;
+        for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) { const cx = c * 64 + (r % 2) * 32, cy = r * 56; for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + Math.cos(a) * 32, cy + Math.sin(a) * 32); x.stroke(); } x.beginPath(); for (let k = 0; k <= 6; k++) { const a = k * Math.PI / 3; x[k ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * 32, cy + Math.sin(a) * 32); } x.stroke(); }
+        const tx = new TH.CanvasTexture(cv); tx.wrapS = tx.wrapT = TH.RepeatWrapping; tx.repeat.set(2, 1); cmat = M(0xffffff, { map: tx, roughness: .85 }); }
+      const cloth = mesh(new TH.SphereGeometry(1.2, 32, 14, 0, Math.PI * 2, 0, Math.PI / 2), cmat, 0, .5, 0); cloth.scale.y = .35; g.add(cloth);
+      if (prem) { const kn = new TH.Group(); kn.position.y = 1.2; cloth.add(kn); const km = cmat; [-1, 1].forEach(sd => { const ear = mesh(new TH.SphereGeometry(.3, 14, 10), km, sd * .3, .1, 0); ear.scale.set(1.1, .55, .45); ear.rotation.z = sd * -.5; kn.add(ear); }); kn.add(mesh(new TH.SphereGeometry(.16, 12, 8), km, 0, 0, 0)); kn.scale.y = 2.6; }
+      const pump = new TH.Group(); pump.position.set(.95, .5, 1.1); g.add(pump); const rod = new TH.Group(); rod.position.y = 1.1;
+      if (prem) { // bomba de latón con base de pie, manómetro y manija de madera
+        const brass = M(0xc9973a, { metalness: .85, roughness: .3 }), wd = M(0x7a4a26, { roughness: .55 });
+        pump.add(mesh(new TH.BoxGeometry(.7, .06, .24), M(0x2a2a2e, { metalness: .5, roughness: .4 }), 0, .03, 0));
+        pump.add(mesh(new TH.CylinderGeometry(.15, .17, 1.1, 20), brass, 0, .6, 0)); [.12, 1.12].forEach(y => pump.add(mesh(new TH.CylinderGeometry(.19, .19, .07, 20), brass, 0, y, 0)));
+        const gauge = mesh(new TH.CylinderGeometry(.13, .13, .05, 24), M(0xf8f3e6, { roughness: .4 }), 0, .45, .18); gauge.rotation.x = Math.PI / 2; pump.add(gauge); const gr = mesh(new TH.TorusGeometry(.13, .025, 6, 24), brass, 0, .45, .2); pump.add(gr); const nd = mesh(new TH.BoxGeometry(.02, .1, .01), M(0xd02020), 0, .48, .21); nd.rotation.z = .6; pump.add(nd);
+        rod.add(mesh(new TH.CylinderGeometry(.035, .035, .6, 10), M(0xdddddd, { metalness: .9, roughness: .2 }), 0, .3, 0)); const hd = mesh(new TH.CylinderGeometry(.07, .07, .7, 14), wd, 0, .62, 0); hd.rotation.z = Math.PI / 2; rod.add(hd); [-1, 1].forEach(sd => rod.add(mesh(new TH.CylinderGeometry(.08, .08, .05, 14), brass, sd * .36, .62, 0).rotateZ(Math.PI / 2)));
+        const hose = mesh(new TH.TorusGeometry(.42, .035, 8, 24, Math.PI), M(0x1d1d22, { roughness: .6 }), -.45, .1, -.25); hose.rotation.set(Math.PI / 2, 0, .4); pump.add(hose); }
+      else { pump.add(mesh(new TH.CylinderGeometry(.16, .2, 1.1, 12), M(0x3d4a5c, { metalness: .3 }), 0, .55, 0)); rod.add(mesh(new TH.CylinderGeometry(.04, .04, .6, 8), M(0xbbbbbb, { metalness: .6 }), 0, .3, 0)); rod.add(mesh(new TH.BoxGeometry(.6, .1, .1), M(0x222222), 0, .6, 0)); }
+      pump.add(rod);
       const mon = await C.makeMon(S0.pl[i].c, 1.25); mon.position.set(.95, 0, 1.75); mon.rotation.y = Math.PI; g.add(mon);
       P.push({ g, dar, cloth, rod, mon, taps: 0, acc: 0, cpu: G.FZ_CPU(S0.pl[i]), rate: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'f', rnd(6.3, 8.6)) }); }
     if (grid2(st, n)) G.FZ_TERRACE(sc, G.FZ_TERRACE.back(P.map(p => p.g)), { yb: 2.2 }); const cv = camFor(st, n, W, 3.2); const view0 = () => grid2(st, n) ? st.look(new TH.Vector3(0, 2.3, .2), cv.d, cv.h + 2.6) : PA ? st.look(new TH.Vector3(0, 1.9, 0), cv.d + .6, cv.h * .5) : st.look(new TH.Vector3(0, 1, 0), cv.d, cv.h); view0(); st.camP.copy(st.camT);
@@ -97,11 +120,30 @@ MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol sal
     G.FZ_PAIS && G.FZ_PAIS(st, sc, 'dia', { c: [(S0.pl.length - 1) * 15, -10], birds: true, r: 230, land: [{ k: 'pagoda', a: -30, r: 90 }, { k: 'castillo', a: 30, r: 120 }] });
     const safe = [0]; for (let k = 1; k <= LV; k++) safe.push(ri(2)); // 0 = izquierda, 1 = derecha (igual para todos)
     floor(sc, 0x6cc24a, 200); const P = [], vps = [];
-    const leaf = M(0x3fae4a, { flatShading: true }), bark = M(0x7a4a26, { roughness: .9 }), brM = M(0x8a5a2b);
+    const leaf = M(0x3fae4a, { flatShading: true }), bark = M(0x7a4a26, { roughness: .9 }), brM = M(0x8a5a2b), prem = localStorage.kFzPrem !== '0' && G.FZ_FX2;
+    // árbol sagrado (goshinboku) premium: corteza pintada con relieve, ramas que se adelgazan con copas niwaki, shimenawa con shide y darumas de laca
+    let barkT = null, brG = null, brMat = null;
+    if (prem) { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 512; const x = cv.getContext('2d'); x.fillStyle = '#6a4127'; x.fillRect(0, 0, 256, 512);
+      for (let k = 0; k < 60; k++) { const gx = rnd(0, 256), w = rnd(3, 9); x.strokeStyle = `rgba(${rnd(20, 45) | 0},${rnd(10, 25) | 0},8,${rnd(.35, .7)})`; x.lineWidth = w; x.beginPath(); x.moveTo(gx, 0); for (let y = 0; y <= 512; y += 32) x.lineTo(gx + Math.sin(y * .02 + k) * 6 + rnd(-2, 2), y); x.stroke(); }
+      for (let k = 0; k < 140; k++) { x.fillStyle = `rgba(${rnd(130, 175) | 0},${rnd(90, 120) | 0},${rnd(55, 75) | 0},${rnd(.15, .35)})`; x.fillRect(rnd(0, 256), rnd(0, 512), rnd(2, 7), rnd(6, 26)); }
+      for (let k = 0; k < 18; k++) { x.fillStyle = `rgba(${rnd(70, 110) | 0},${rnd(120, 150) | 0},50,.35)`; x.beginPath(); x.ellipse(rnd(0, 256), rnd(0, 512), rnd(6, 16), rnd(4, 10), 0, 0, 7); x.fill(); }
+      barkT = new TH.CanvasTexture(cv); barkT.wrapS = barkT.wrapT = TH.RepeatWrapping; barkT.repeat.set(2, LV * H / 6);
+      const B = G.FZ_FX2.B(), sh = (c, k) => { const q = new TH.Color(c); q.offsetHSL(0, 0, k); return q.getHex(); }, bc = 0x5a3820;
+      B.seg([0, 0, 0], [1.6, .2, 0], .17, .1, bc).seg([1.5, .19, 0], [2.3, .34, 0], .1, 0, bc).seg([1.1, .15, 0], [1.6, .5, -.3], .05, 0, bc).seg([1.3, .17, 0], [1.75, .08, .35], .05, 0, bc);
+      [[2.1, .42, 0, .95], [1.75, .58, -.35, .7], [2.5, .5, .05, .7], [1.85, .3, .4, .6], [2.2, .66, -.15, .6]].forEach(([px, py, pz, r], k) => B.add('ico1', px, py, pz, r * 1.15, r * .55, r * 1.0, sh([0x2f7d3a, 0x3a9442, 0x2a6e35, 0x45a24c][k % 4], rnd(-.03, .04)), k));
+      brG = B.geometry({ noise: .07 }); brMat = new TH.MeshStandardMaterial({ vertexColors: true, roughness: .8, flatShading: true }); }
     for (let i = 0; i < n; i++) { const cx = i * GAP, g = new TH.Group(); g.position.x = cx; sc.add(g);
-      g.add(mesh(new TH.CylinderGeometry(.45, .6, LV * H + 4, 12), bark, 0, (LV * H + 4) / 2, 0));
-      const br = []; for (let k = 1; k <= LV; k++) { const row = []; for (const s of [0, 1]) { const b = new TH.Group(); b.position.set(s ? .4 : -.4, k * H, 0); const arm = mesh(new TH.BoxGeometry(1.7, .2, .45), brM, s ? .85 : -.85, 0, 0); b.add(arm); const lf = mesh(new TH.IcosahedronGeometry(.45, 0), leaf, s ? 1.7 : -1.7, .1, 0); b.add(lf);
-          if (safe[k] === s) { const d = G.FZ_DARUMA(.55); d.position.set(s ? 1.15 : -1.15, .1, 0); b.add(d); } g.add(b); row.push(b); } br.push(row); }
+      if (prem) { const tr = mesh(new TH.CylinderGeometry(.5, .72, LV * H + 4, 20, 1), M(0xffffff, { map: barkT, bumpMap: barkT, bumpScale: .06, roughness: .95 }), 0, (LV * H + 4) / 2, 0); g.add(tr);
+        for (let k = 0; k < 6; k++) { const a = k / 6 * 6.28 + .3, rg = new TH.Group(); rg.rotation.y = -a; g.add(rg); const rt = mesh(new TH.ConeGeometry(.26, 1.3, 9), M(0x5a3820, { map: barkT, roughness: .95 }), .78, .16, 0); rt.rotation.z = -(Math.PI / 2 - .32); rg.add(rt); }
+        const rope = mesh(new TH.TorusGeometry(.78, .11, 10, 40), M(0xe3cf8a, { roughness: .9 }), 0, 1.0, 0); rope.rotation.x = Math.PI / 2; g.add(rope); const rope2 = mesh(new TH.TorusGeometry(.78, .06, 8, 40), M(0xcbb36a, { roughness: .9 }), 0, 1.0, 0); rope2.rotation.set(Math.PI / 2, 0, .3); rope2.scale.z = 2.2; g.add(rope2);
+        for (let k = 0; k < 4; k++) { const a = -Math.PI / 2 + (k - 1.5) * .55, sd = new TH.Group(); sd.position.set(Math.cos(a) * .84, .9, -Math.sin(a) * .84); sd.rotation.y = a + Math.PI / 2; g.add(sd); for (let j = 0; j < 3; j++) { const pp = mesh(new TH.BoxGeometry(.16, .16, .01), M(0xfdfbf4, { roughness: .7 }), (j % 2 ? .06 : -.06), -.12 - j * .15, 0); sd.add(pp); } } }
+      else g.add(mesh(new TH.CylinderGeometry(.45, .6, LV * H + 4, 12), bark, 0, (LV * H + 4) / 2, 0));
+      const br = []; for (let k = 1; k <= LV; k++) { const row = []; for (const s of [0, 1]) { const b = new TH.Group(); b.position.set(s ? .4 : -.4, k * H, 0);
+          if (prem) { const bm = new TH.Mesh(brG, brMat); bm.castShadow = false; bm.receiveShadow = true; bm.position.x = s ? -.3 : .3; if (!s) bm.scale.x = -1; bm.scale.z = .85 + (k * 1.7 % 1) * .3; b.add(bm); }
+          else { const arm = mesh(new TH.BoxGeometry(1.7, .2, .45), brM, s ? .85 : -.85, 0, 0); b.add(arm); const lf = mesh(new TH.IcosahedronGeometry(.45, 0), leaf, s ? 1.7 : -1.7, .1, 0); b.add(lf);
+            if (safe[k] === s) { const d = G.FZ_DARUMA(.55); d.position.set(s ? 1.15 : -1.15, .1, 0); b.add(d); } }
+          g.add(b); row.push(b); } br.push(row); }
+      if (prem && G.FZ_DARUMA3D) { const pool = []; for (let j = 0; j < 8; j++) { const d = G.FZ_DARUMA3D({ col: [0xc8161d, 0xc8161d, 0xd8a020, 0xc8161d][j % 4], s: .3, eyes: 2, lite: true }); d.visible = false; g.add(d); pool.push(d); } g.userData.dpool = pool; }
       for (let k = 0; k < 14; k++) { const c = deco3d(k % 3, rnd(1.5, 3)); c.position.set(rnd(-8, 8), rnd(4, LV * H), rnd(-10, -4)); g.add(c); }
       const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(0, 0, .7); g.add(mon);
       const cam = new TH.PerspectiveCamera(50, 1, .1, 300); vps.push(cam);
@@ -123,6 +165,7 @@ MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol sal
         if (p.cpu && p.stun <= 0) { p.acc += dt * p.rate; if (p.acc > 1) { p.acc = 0; const s = Math.random() < G.FZ_P(p.cpu, .86) ? safe[p.lv + 1] : 1 - safe[p.lv + 1]; hop(i, s); } }
         const ty = p.lv * H + .1, tx = p.lv ? (p.side ? 1.15 : -1.15) : 0; p.y += (ty - p.y) * Math.min(1, dt * 16); p.mon.position.set(p.mon.position.x + (tx - p.mon.position.x) * Math.min(1, dt * 16), p.y + Math.max(0, Math.sin(Math.min(1, (.13 - p.busy) / .13) * Math.PI)) * .3 * (p.busy > 0 ? 1 : 0), .35);
         p.br.forEach(row => row.forEach(b => { if (b.userData.fall) { b.userData.fall += dt; b.position.y -= dt * 9 * b.userData.fall; b.rotation.z += dt * 3; if (b.position.y < -5) { b.visible = false; b.userData.fall = 0; } } }));
+        if (p.g.userData.dpool) { const L0 = Math.max(1, p.lv - 2); p.g.userData.dpool.forEach((d, j) => { const k = L0 + j; if (k > LV) { d.visible = false; return; } const sd = safe[k]; d.visible = true; d.position.set(sd ? 1.5 : -1.5, k * H + .26, .05); d.rotation.y = sd ? -.35 : .35; }); }
         p.cam.position.set(p.g.position.x + (p.side ? .6 : -.6), p.y + 2.4, 8.5); p.cam.lookAt(p.g.position.x, p.y + 2.3, 0); if (p.flip) p.cam.rotateZ(Math.PI); tg.set(i, `${p.stun > 0 ? '💫 ' : ''}<b>${p.lv}</b>`); });
       tg.place(P.map(p => p.cam), VP); return t >= D || P.every(p => p.lv >= LV); });
     off(); ck.rm(); tg.rm(); lines.remove(); await C.banner('⏱ ¡Tiempo!', 1100); st.render2 = null; st.vpFor = null;
@@ -225,9 +268,31 @@ MINI.buda = { n: 'Los Ojos del Gran Buda', e: '🦊', d: 'Este es el Gran Buda (
     const C = X(), TH = T(), st = S0.st, sc = st.newScene('#ffb27a', '#ffd9b8', '#fff2e2'); st.setScene(sc); const n = S0.pl.length, W = 2.4, GOAL = 46;
     G.FZ_PAIS && G.FZ_PAIS(st, sc, 'dorada', { c: [0, -40], birds: true, r: 210, land: [{ k: 'pagoda', a: -24, r: 70 }] });
     floor(sc, 0x6f9a4a, 160); const path = mesh(new TH.PlaneGeometry(n * W + 1, GOAL + 14), (G.FZ_DRESS && G.FZ_DRESS.floorMat(0xa8a49a, 40)) || M(0xbfb4a0, { roughness: 1 }), 0, .01, -GOAL / 2 + 2); path.rotation.x = -Math.PI / 2; sc.add(path);
-    for (let k = 0; k < 18; k++) { const L2 = G.FZ_PARTS.lanternStone(1); L2.position.set((k % 2 ? 1 : -1) * (n * W / 2 + 1.4), 0, -k * 3); sc.add(L2); }
+    const premB = localStorage.kFzPrem !== '0';
+    if (premB) { // sandō de losas de piedra (ishidatami) con juntas de musgo y orillas de grava blanca
+      const cv = document.createElement('canvas'); cv.width = 512; cv.height = 1024; const x = cv.getContext('2d'); x.fillStyle = '#56603e'; x.fillRect(0, 0, 512, 1024); let y = 0;
+      while (y < 1024) { const h = rnd(70, 120); let xx = -rnd(0, 80); while (xx < 512) { const w = rnd(90, 170), v = rnd(150, 190) | 0; x.fillStyle = `rgb(${v},${v - 6},${v - 18})`; x.beginPath(); x.roundRect ? x.roundRect(xx + 4, y + 4, w - 8, h - 8, 10) : x.rect(xx + 4, y + 4, w - 8, h - 8); x.fill();
+          for (let k = 0; k < 14; k++) { x.fillStyle = `rgba(${rnd(60, 110) | 0},${rnd(60, 100) | 0},${rnd(50, 80) | 0},${rnd(.06, .16)})`; x.beginPath(); x.arc(xx + rnd(8, w - 8), y + rnd(8, h - 8), rnd(3, 14), 0, 7); x.fill(); } xx += w; } y += h; }
+      const tx = new TH.CanvasTexture(cv); tx.wrapS = tx.wrapT = TH.RepeatWrapping; tx.repeat.set(Math.max(1, (n * W + 1) / 5), (GOAL + 14) / 10); path.material = M(0xffffff, { map: tx, bumpMap: tx, bumpScale: .04, roughness: .9 });
+      const gcv = document.createElement('canvas'); gcv.width = gcv.height = 256; const gx = gcv.getContext('2d'); gx.fillStyle = '#d9d4c6'; gx.fillRect(0, 0, 256, 256); for (let k = 0; k < 2600; k++) { const v = rnd(170, 245) | 0; gx.fillStyle = `rgb(${v},${v - 4},${v - 12})`; gx.beginPath(); gx.arc(rnd(0, 256), rnd(0, 256), rnd(1, 3), 0, 7); gx.fill(); }
+      const gt = new TH.CanvasTexture(gcv); gt.wrapS = gt.wrapT = TH.RepeatWrapping; gt.repeat.set(1, (GOAL + 14) / 2);
+      [-1, 1].forEach(sd => { const gr = mesh(new TH.PlaneGeometry(2, GOAL + 14), M(0xffffff, { map: gt, bumpMap: gt, bumpScale: .03, roughness: 1 }), sd * (n * W / 2 + 1.5), .012, -GOAL / 2 + 2); gr.rotation.x = -Math.PI / 2; sc.add(gr);
+        const cb = mesh(new TH.BoxGeometry(.18, .14, GOAL + 14), M(0x7d7a72, { roughness: .95 }), sd * (n * W / 2 + .55), .07, -GOAL / 2 + 2); sc.add(cb); }); }
+    // tōrō de piedra (con fuego encendido en premium)
+    const toro = () => { const g = new TH.Group(), st2 = M(0x9b978c, { roughness: .95 }), dk = M(0x6e6a62, { roughness: .95 });
+      g.add(mesh(new TH.CylinderGeometry(.42, .5, .2, 6), dk, 0, .1, 0)); g.add(mesh(new TH.CylinderGeometry(.13, .16, 1.1, 10), st2, 0, .75, 0)); [.42, 1.3].forEach(y => g.add(mesh(new TH.CylinderGeometry(.28, .32, .12, 12), st2, 0, y, 0)));
+      g.add(mesh(new TH.CylinderGeometry(.34, .3, .14, 6), dk, 0, 1.42, 0)); g.add(mesh(new TH.BoxGeometry(.46, .42, .46), st2, 0, 1.7, 0));
+      const fire = new TH.MeshStandardMaterial({ color: 0xffd27a, emissive: 0xffa53a, emissiveIntensity: 1.4 }); [[0, .235], [Math.PI / 2, .235]].forEach(([ry]) => { const w = mesh(new TH.BoxGeometry(.24, .2, .48), fire, 0, 1.72, 0); w.rotation.y = ry; g.add(w); });
+      const roof = mesh(new TH.ConeGeometry(.56, .38, 6), dk, 0, 2.1, 0); g.add(roof); for (let k = 0; k < 6; k++) { const a = k / 6 * 6.28, w2 = mesh(new TH.ConeGeometry(.05, .14, 5), dk, Math.cos(a) * .52, 1.96, Math.sin(a) * .52); g.add(w2); }
+      g.add(mesh(new TH.SphereGeometry(.09, 10, 8), st2, 0, 2.34, 0)); g.add(mesh(new TH.ConeGeometry(.06, .14, 8), st2, 0, 2.45, 0)); return g; };
+    for (let k = 0; k < 18; k++) { const L2 = premB ? toro() : G.FZ_PARTS.lanternStone(1); L2.position.set((k % 2 ? 1 : -1) * (n * W / 2 + 1.4), 0, -k * 3); sc.add(L2); }
     for (let k = 0; k < 22; k++) { const t2 = G.FZ_PARTS.pine(rnd(1.1, 1.7)); t2.position.set((k % 2 ? 1 : -1) * rnd(n * W / 2 + 4, 20), 0, -rnd(-5, 70)); sc.add(t2); }
     const gate = G.FZ_PARTS.torii(2.1, 0xe03a2a); gate.position.set(0, 0, -GOAL); sc.add(gate); const fin = mesh(new TH.PlaneGeometry(n * W, .5), new TH.MeshBasicMaterial({ color: 0xffd45a }), 0, .02, -GOAL); fin.rotation.x = -Math.PI / 2; sc.add(fin);
+    if (localStorage.kFzPrem !== '0') { // meta: umbral de piedra con filo dorado y shimenawa con shide entre los pilares del torii
+      fin.visible = false; const sw = n * W + 1.2; sc.add(mesh(new TH.BoxGeometry(sw, .16, .7), M(0x8d8a84, { roughness: .95 }), 0, .08, -GOAL)); [-.36, .36].forEach(dz => sc.add(mesh(new TH.BoxGeometry(sw, .05, .05), M(0xd8a93a, { metalness: .85, roughness: .3, emissive: 0x5a3a00, emissiveIntensity: .4 }), 0, .17, -GOAL + dz)));
+      const gb = new TH.Box3().setFromObject(gate), hw = Math.max(1.5, (gb.max.x - gb.min.x) / 2 - .5), ry = Math.min(4, (gb.max.y - gb.min.y) * .55), rope = mesh(new TH.CylinderGeometry(.13, .13, hw * 2, 12), M(0xe3cf8a, { roughness: .9 }), 0, ry, -GOAL); rope.rotation.z = Math.PI / 2; sc.add(rope);
+      const tw = mesh(new TH.CylinderGeometry(.07, .07, hw * 2, 8), M(0xcbb36a, { roughness: .9 }), 0, ry + .06, -GOAL + .05); tw.rotation.z = Math.PI / 2; sc.add(tw);
+      for (let k = 0; k < 5; k++) { const x = (k - 2) * hw * .42, sd = new TH.Group(); sd.position.set(x, ry - .12, -GOAL + .08); sc.add(sd); for (let j = 0; j < 4; j++) sd.add(mesh(new TH.BoxGeometry(.2, .2, .01), M(0xfdfbf4, { roughness: .7 }), j % 2 ? .08 : -.08, -j * .19, 0)); } }
     // el Buda gigante
     const bud = new TH.Group(); bud.position.set(0, 0, -GOAL - 14); sc.add(bud); const bronze = M(0x8a7a4a, { metalness: .5, roughness: .45 });
     const base = mesh(new TH.CylinderGeometry(6, 6.5, 1.5, 32), M(0x9c978c), 0, .75, 0); bud.add(base); const lotus = mesh(new TH.CylinderGeometry(5, 5.5, 1.2, 16), M(0xb08a5a, { flatShading: true }), 0, 2, 0); bud.add(lotus);
