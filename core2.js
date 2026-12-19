@@ -270,6 +270,7 @@ const mergeP0 = (x, y) => {
   m.stories = Object.assign({}, b.stories || {}, m.stories || {});
   // Dojo de Gramática y Frases Omamori (gramatica.js): estrellas e hilos por idioma, gana el mayor
   // Kanji (kanji.js): nivel mayor y, por elemento, la etapa más alta
+  if (b.kana) { const x = m.kana = m.kana || { it: {} }; x.it = x.it || {}; for (const [id, v] of Object.entries(b.kana.it || {})) { const o = x.it[id]; if (!o || v.s > o.s) x.it[id] = v; } }
   if (b.kj) { const x = m.kj = m.kj || { lv: 1, it: {}, w: {} }; x.lv = Math.max(x.lv || 1, b.kj.lv || 1); ['it', 'w'].forEach(f => { x[f] = x[f] || {}; for (const [id, v] of Object.entries(b.kj[f] || {})) { const o = x[f][id]; if (!o || v.s > o.s) x[f][id] = v; } }); }
   // RPG «El Nombre del Silencio» (rpg.js): gana la partida más avanzada; experiencia y ryō, el mayor
   if (b.rpg) { const x = m.rpg, y = b.rpg, pos = (r) => r ? (r.ch || 0) * 100 + (r.st || 0) : -1; if (!x || pos(y) > pos(x) || (pos(y) === pos(x) && (y.t || 0) > (x.t || 0))) { const keep = x; m.rpg = JSON.parse(JSON.stringify(y)); if (keep) { m.rpg.xp = m.rpg.xp || {}; for (const [h, v] of Object.entries(keep.xp || {})) m.rpg.xp[h] = Math.max(m.rpg.xp[h] || 0, v); } } else { x.xp = x.xp || {}; for (const [h, v] of Object.entries(y.xp || {})) x.xp[h] = Math.max(x.xp[h] || 0, v); } }

@@ -377,24 +377,27 @@
   const escuela = () => {
     const ls = lessons(P.lang), gs = store(P, 'gram'), gst = ls.reduce((a, l) => a + (gs[l.id] || 0), 0);
     const fr = FD.cats.reduce((a, c) => a + catProg(c.id).got, 0), frN = FD.cats.reduce((a, c) => a + catProg(c.id).n, 0);
-    if (K.kanji && K.kanji.ready) K.kanji.ready();
-    const kj = K.kanji ? K.kanji.stats(P) : null;
+    if (P.lang === 'ja') { if (K.kanji && K.kanji.ready) K.kanji.ready(); if (K.kana) K.kana.ready(); }
+    const ja = P.lang === 'ja';
+    const kj = ja && K.kanji ? K.kanji.stats(P) : null, kn = ja && K.kana ? K.kana.stats(P) : null;
     const door = (k, t, sub, info, c0, c1, ico, badge = '') => `<button class="gm-door" data-d="${k}" style="--c0:${c0};--c1:${c1}"><span class="gm-dico">${ico}</span><span class="gm-dt"><b>${t}</b><small>${sub}</small><em>${info}</em></span>${badge}</button>`;
-    mount('gm-esc', `<div class="gm-bg dojo"></div>${topbar('Escuela de Idiomas', 'Gramática · Frases · Kanji')}
+    mount('gm-esc', `<div class="gm-bg dojo"></div>${topbar('Escuela de Idiomas', P.lang === 'ja' ? 'Gramática · Frases · Kana · Kanji' : 'Gramática · Frases')}
       <div class="gm-wrap"><div class="gm-hello">${mascot('tanu', 'happy', 92)}<div class="gm-bub">Todo para dominar el idioma en un solo lugar. ¿Qué entrenamos hoy, <b>${esc(P.name)}</b>?</div></div>
       <div class="gm-doors">
         ${door('gram', 'Dojo de Gramática', 'Palabras con alma · ' + esc(K.lang(P.lang).name), `${gst} de ${ls.length * 3} estrellas`, '#ff9a3d', '#b4361d', `<span class="gm-dsp">${spirit('n', 46)}${spirit('v', 46)}${spirit('x', 40)}</span>`)}
         ${door('frases', 'Frases Omamori', 'Frases que te salvan · ' + esc(K.lang(P.lang).name), `${fr} de ${frN} frases dominadas`, '#ff7aa0', '#b0204f', omamori('hola', 74))}
         ${kj ? door('kanji', 'Kanji', 'Radicales, kanji y vocabulario · japonés', `Nivel ${kj.lv} · ${kj.guru} kanji dominados`, '#6a5cff', '#2a1f7a', `<span class="gm-kji">字</span>`,
           (kj.rev || kj.les) ? `<span class="gm-dbad">${kj.rev ? `<i>${kj.rev}</i> repasos` : ''}${kj.les ? `<i class="l">${kj.les}</i> lecciones` : ''}</span>` : '') : ''}
+        ${kn ? door('kana', 'Kana', 'Hiragana y katakana con imágenes', `${kn.guru} de ${kn.tot} kana dominados`, '#ff5d9e', '#8a1f5c', `<span class="gm-kji">あ</span>`,
+          (kn.rev || kn.les) ? `<span class="gm-dbad">${kn.rev ? `<i>${kn.rev}</i> repasos` : ''}${kn.les ? `<i class="l">${kn.les}</i> lecciones` : ''}</span>` : '') : ''}
       </div></div>`);
     $('[data-g=back]').onclick = () => { close(); };
-    $$('[data-d]').forEach(b => b.onclick = () => { S('flip'); const d = b.dataset.d; if (d === 'gram') dojo(); else if (d === 'frases') frasesHome(); else K.kanji.open(P); });
+    $$('[data-d]').forEach(b => b.onclick = () => { S('flip'); const d = b.dataset.d; if (d === 'gram') dojo(); else if (d === 'frases') frasesHome(); else if (d === 'kana') K.kana.open(P); else K.kanji.open(P); });
   };
 
   // ---------- entrada ----------
   K.gram = {
-    open(k, prof) { P = prof || K.cur(); if (!P) return; ({ frases: frasesHome, gram: dojo, kanji: () => K.kanji.open(P) }[k] || escuela)(); },
+    open(k, prof) { P = prof || K.cur(); if (!P) return; ({ frases: frasesHome, gram: dojo, kanji: () => K.kanji.open(P), kana: () => K.kana.open(P) }[k] || escuela)(); },
     escuela: () => escuela(),
     _ui: { mount: (c, h) => mount(c, h), close: () => close(), topbar: (a, b, c) => topbar(a, b, c), q: (s) => $(s), qa: (s) => $$(s), IC, esc, S, say, reward: (r) => reward(r), mascot, ov: () => ov },
     spirit, TAG, lessons, phrases, sent, textOf, _R: () => R
