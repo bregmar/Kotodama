@@ -70,7 +70,7 @@ const loadTex = (src) => { if (texCache.has(src)) return texCache.get(src); cons
 // Personajes de la fiesta (mitología japonesa) con esqueleto real y animaciones
 const PJ = { kitsune: 'Kitsune', komaa: 'Komainu A', komaun: 'Komainu Un', kappa: 'Kappa', tengu: 'Karasu-tengu', raijin: 'Raijin', neko: 'Nekomata', ryu: 'Ryūjin', inoshishi: 'Inoshishi', zumian: 'Zumian', geisha: 'Geisha' };
 const PJ_SECRET = [['grulla', 'Grulla de origami', 'Termina una fiesta de 15 rondas'], ['fenix', 'Fénix niño', 'Termina una fiesta de 30 rondas'], ['kodama', 'Kodama', 'Compra un portal en la tienda en los 6 tableros'], ['buda', 'Buda niño de oro', 'Queda 1.º o 2.º en los 6 tableros'], ['monje', 'Monje del templo', 'Practica 7 días seguidos']]; // el monje se gana practicando (vitrina.js: G.FZ_PJ_HAS)
-const pjHas = (Q, k) => { const F = (Q && Q.fiesta) || {}, nb = (G.FZ_BOARDS || []).length || 6; return k === 'grulla' ? (F.r15 || 0) > 0 : k === 'fenix' ? (F.r30 || 0) > 0 : k === 'kodama' ? (F.portal || []).length >= nb : k === 'buda' ? (F.top2 || []).length >= nb : G.FZ_PJ_HAS ? !!G.FZ_PJ_HAS(Q, k) : false; };
+const pjHas = (Q, k) => { if (K.tester && K.tester(Q)) return true; const F = (Q && Q.fiesta) || {}, nb = (G.FZ_BOARDS || []).length || 6; return k === 'grulla' ? (F.r15 || 0) > 0 : k === 'fenix' ? (F.r30 || 0) > 0 : k === 'kodama' ? (F.portal || []).length >= nb : k === 'buda' ? (F.top2 || []).length >= nb : G.FZ_PJ_HAS ? !!G.FZ_PJ_HAS(Q, k) : false; };
 PJ_SECRET.forEach(([k, n]) => PJ[k] = n);
 // personajes propios (pedido de Mario): G.PJ_OWNER[clave] = id de perfil. Solo su dueño lo elige si está jugando, salvo que confirme otro personaje.
 const PJ_OWNER = G.PJ_OWNER = G.PJ_OWNER || {};
@@ -1568,7 +1568,7 @@ const fiestaMain = async (P, how, test = null) => {
   const myC = (Q) => { const u = chosen[Q.id] || (chosen[Q.id] = defPj(Q)); if (String(u).startsWith('pj:')) { const k = u.slice(3); return { pj: k, nick: PJ[k] }; } return ((Q.arena || {}).coll || {})[u] || { pj: 'kitsune', nick: PJ.kitsune }; };
   const cName = (c) => c.pj ? PJ[c.pj] : (c.nick || A.sp(c.sp).forms[c.f]);
   // personaje secreto nuevo: revelación sorpresa
-  const seen = (P.fiesta = P.fiesta || {}).pjSeen = P.fiesta.pjSeen || []; const nw = pjOpen(P).filter(k => PJ_SECRET.some(x => x[0] === k) && !seen.includes(k));
+  const seen = (P.fiesta = P.fiesta || {}).pjSeen = P.fiesta.pjSeen || []; const nw = K.tester(P) ? [] : pjOpen(P).filter(k => PJ_SECRET.some(x => x[0] === k) && !seen.includes(k));
   const rz = {}, isR = (Q) => !!Q && rz[Q.id] !== false; // 🎲 Azar: al abrir nadie tiene personaje (sin voz); se sortea al confirmar
   if (nw.length) { const k = nw[0]; seen.push(k); K.save && K.save(P.id); sfx.fan(); const o = ovl(`<div class="modal center fz-reveal"><small>¡PERSONAJE SECRETO!</small><div class="fz-rv"><img src="${pjImg(k)}" alt=""></div><h2>${esc(PJ[k])}</h2><p>${esc(P.name)} lo logró: «${esc((PJ_SECRET.find(x => x[0] === k) || [])[2] || '')}». ¡Ya puedes jugar con este personaje!</p><button class="btn wide" id="ok">¡Genial!</button></div>`); await new Promise(r => $('#ok', o).onclick = r); o.remove(); chosen[P.id] = 'pj:' + k; }
   let act0 = 0, tab = 'pj', st3 = null; if (nw.length) rz[P.id] = false;
@@ -1634,7 +1634,7 @@ const fiestaMain = async (P, how, test = null) => {
   const mapImg = (k) => (G.FZ_BOARDS[k] && G.FZ_BOARDS[k].map) || `img/fiesta/maps/${k}.webp`; // un tablero puede traer su propia foto (B.map)
   const elBg = (k) => `<div class="fz-el-bg"><div style="background-image:url(${mapImg(k)})"></div></div><div class="fz-el-vig"></div><div class="fz-el-dust">${Array.from({ length: 16 }, () => `<i style="--x:${ri(100)}%;--d:${(Math.random() * 8).toFixed(1)}s;--s:${(6 + Math.random() * 7).toFixed(1)}s"></i>`).join('')}</div>`;
   const noEm = (t) => String(t).replace(/\p{Extended_Pictographic}\uFE0F?\s?/gu, '').replace(/\s{2,}/g, ' ').replace(/\s+([:,.])/g, '$1').trim();
-  const RK = (k) => (G.FZ_RANK ? G.FZ_RANK(k) : k), boardLock = (k) => RK(k) > (F0.cleared || 0), isSec = (Bk) => !!(Bk.secret || Bk.diff === 6);
+  const RK = (k) => (G.FZ_RANK ? G.FZ_RANK(k) : k), boardLock = (k) => RK(k) > (F0.cleared || 0) && !K.tester(P), isSec = (Bk) => !!(Bk.secret || Bk.diff === 6);
   const lockMsg = (Bk, sec) => Bk.lockTxt ? Bk.lockTxt + (sec ? ' para descubrirlo' : ' para abrirlo') : sec ? 'Gana el templo 5 para descubrirlo' : 'Gana el tablero anterior para abrirlo';
   const mapScreen = () => {
     if (test) return startGame(); // en pruebas no se elige tablero
