@@ -377,6 +377,7 @@
   const escuela = () => {
     const ls = lessons(P.lang), gs = store(P, 'gram'), gst = ls.reduce((a, l) => a + (gs[l.id] || 0), 0);
     const fr = FD.cats.reduce((a, c) => a + catProg(c.id).got, 0), frN = FD.cats.reduce((a, c) => a + catProg(c.id).n, 0);
+    if (K.kanji && K.kanji.ready) K.kanji.ready();
     const kj = K.kanji ? K.kanji.stats(P) : null;
     const door = (k, t, sub, info, c0, c1, ico, badge = '') => `<button class="gm-door" data-d="${k}" style="--c0:${c0};--c1:${c1}"><span class="gm-dico">${ico}</span><span class="gm-dt"><b>${t}</b><small>${sub}</small><em>${info}</em></span>${badge}</button>`;
     mount('gm-esc', `<div class="gm-bg dojo"></div>${topbar('Escuela de Idiomas', 'Gramática · Frases · Kanji')}
