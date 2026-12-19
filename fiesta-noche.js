@@ -9,7 +9,7 @@ const G = K.games = K.games || {}; const T = () => window.THREE;
 const rnd = (a, b) => a + Math.random() * (b - a), lerp = (a, b, t) => a + (b - a) * t;
 const OB_STEPS = 4, OB_EAT = 4, LIT_F = 3, BOO_F = 5;
 
-const BOARD = { id: 'kasuga', n: 'Kasuga Taisha de noche', city: 'Nara · las 3000 linternas', kanji: '春日大社', emb: '灯', diff: 3, nophoto: true, night: true,
+const BOARD = { id: 'kasuga', n: 'Kasuga Taisha de noche', city: 'Nara · las 3000 linternas', kanji: '春日大社', emb: '灯', diff: 3, nophoto: true, night: true, map: 'img/fiesta/maps/kasuga.webp',
   sky: ['#070b24', '#17214e', '#2a2c5a'], ground: 0x2f4a3a, accent: 0xff9a3a,
   d: 'La noche del Mantōrō: miles de linternas encendidas entre cedros gigantes. Un chōchin-obake, la linterna fantasma, persigue a quien va ganando y le come fichas.',
   rules: ['Mecánica: la linterna fantasma persigue al que va ganando y le come fichas', 'Las 3 grandes linternas la espantan y no la dejan pasar', 'Si caes donde está el fantasma, le das un susto y te regala fichas'],
