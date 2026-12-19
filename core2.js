@@ -281,7 +281,7 @@ const mergeP0 = (x, y) => {
   else if (b.arena && rsA === rsB) { const ma = m.arena = m.arena || {}; const ba = b.arena; ma.coll = ma.coll || {};
     for (const [u, c] of Object.entries(ba.coll || {})) { const o = ma.coll[u]; if (!o || c.f > o.f || (c.f === o.f && c.lv > o.lv)) ma.coll[u] = c; }
     ma.wins = Math.max(ma.wins || 0, ba.wins || 0); ma.bonus = Math.max(ma.bonus || 0, ba.bonus || 0); ma.n = Math.max(ma.n || 0, ba.n || 0);
-    ma.beaten = Object.assign({}, ba.beaten || {}, ma.beaten || {}); ma.badges = Object.assign({}, ba.badges || {}, ma.badges || {}); ma.dex = Object.assign({}, ba.dex || {}, ma.dex || {});
+    ma.beaten = Object.assign({}, ba.beaten || {}, ma.beaten || {}); ma.badges = Object.assign({}, ba.badges || {}, ma.badges || {}); ma.dex = Object.assign({}, ba.dex || {}, ma.dex || {}); if (ba.stars || ma.stars) { const sm = Object.assign({}, ba.stars || {}); for (const [k, v] of Object.entries(ma.stars || {})) sm[k] = Math.max(sm[k] || 0, v); ma.stars = sm; }
     const hA = ma.horde || {}, hB = ba.horde || {}; if (hA.best !== undefined || hB.best !== undefined) { const top = (hB.best || 0) > (hA.best || 0) || ((hB.best || 0) === (hA.best || 0) && (hB.ko || 0) > (hA.ko || 0)) ? hB : hA; ma.horde = Object.assign({}, top, { runs: Math.max(hA.runs || 0, hB.runs || 0), last: [hA.last || '', hB.last || ''].sort()[1] }); }
     if (ba.tower && (!ma.tower || (ba.tower.best || 0) > (ma.tower.best || 0))) ma.tower = ba.tower;
     if (ba.raid) { ma.raid = ma.raid || {}; for (const [w, r] of Object.entries(ba.raid)) { const o = ma.raid[w] || {}, d = Object.assign({}, o.days || {}); for (const [k, v] of Object.entries(r.days || {})) d[k] = Math.max(d[k] || 0, v);

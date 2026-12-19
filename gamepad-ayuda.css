@@ -32,3 +32,10 @@
 .ar-mb.agp-no{animation:agpNo .38s}
 @keyframes agpNo{20%,60%{translate:-5px 0}40%,80%{translate:5px 0}}
 @media (max-width:560px){.agp.agp-mv{width:58px;height:22px;right:4px;margin-top:-11px}.ar-mb.agp-has{padding-right:64px}.agp.agp-fin{width:74px;height:28px;margin-top:-14px}}
+
+/* un solo botón: el del control conectado */
+.agp.agp-mv.agp-one{width:34px;height:34px;margin-top:-17px}
+.ar-mb.agp-has:has(.agp-one){padding-right:46px}
+.agp.agp-fin.agp-one{width:44px;height:40px;margin-top:-20px}
+.agp.agp-q.agp-one{width:36px;height:36px;margin-top:-18px}
+.ar-qo .btn.agp-has:has(.agp-one){padding-right:48px}
