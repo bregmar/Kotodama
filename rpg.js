@@ -43,7 +43,7 @@
   // ---------------- guardado ----------------
   const R = { fast: 1 }; // estado de la sesión
   const save = () => { try { R.P.rpg.t = Date.now(); K.save && K.save(); } catch (e) { console.warn('rpg save', e); } };
-  const st = (P) => { const s = P.rpg = P.rpg || {}; s.v = 1; s.ch = s.ch || 0; s.st = s.st || 0; s.xp = s.xp || {}; s.team = s.team || null; s.ryo = s.ryo || 0; s.om = s.om || {}; s.inv = s.inv || {}; s.won = s.won || {}; s.words = s.words || { ok: 0, n: 0 }; s.join = s.join || []; s.gone = s.gone || []; if (!s.join.length) { s.join = ['kaito', 'zumian', 'ino']; s.team = { kaito: [0, 1], zumian: [0, 0], ino: [0, 2] }; } return s; };
+  const st = (P) => { const s = P.rpg = P.rpg || {}; s.v = 1; s.ch = s.ch || 0; s.st = s.st || 0; s.xp = s.xp || {}; s.team = s.team || null; s.ryo = s.ryo || 0; s.om = s.om || {}; s.inv = s.inv || {}; s.won = s.won || {}; s.words = s.words || { ok: 0, n: 0 }; s.join = s.join || []; s.gone = s.gone || []; if (!s.join.length) { s.join = ['kaito']; s.team = { kaito: [0, 1] }; } return s; };
   const prac = (P) => { const x = P.stats || {}; return x.prac !== undefined ? x.prac : (x.lessons || 0); };
 
   // ---------------- niveles y estadísticas ----------------
@@ -489,7 +489,7 @@
           if (ev.scene) await withCast(ev.scene);
           if (ev.end) { endNow = 'win'; return; }
           if (ev.heal) foes().forEach(u => { if (u.hp > 0) u.hp = Math.min(u.max, u.hp + u.max * ev.heal); });
-          if (ev.join) { for (const g of ev.join) { const H = DATA.HEROES[g[0]]; const lv = Math.max(...heroes().map(u => u.lv)); const st2 = statsAt(H.b, lv); const u = Object.assign({ id: g[0], hero: 1, guest: 1, side: 0, n: H.n, m: H.m, c: H.c, kan: H.kan, lv, max: st2.hp, hp: st2.hp, sk: H.sk.map(x => x[0]), pas: (H.pas || []).map(x => x[0] || x), ult: H.ult, row: g[1] || 0, col: g[2] || 1, used: {}, buf: {}, taunt: 0, sil: 0, cov: 0 }, st2);
+          if (ev.join) { for (const g of ev.join) { if (heroes().some(u => u.id === g[0])) continue; const H = DATA.HEROES[g[0]]; const lv = Math.max(...heroes().map(u => u.lv)); const st2 = statsAt(H.b, lv); const u = Object.assign({ id: g[0], hero: 1, guest: 1, side: 0, n: H.n, m: H.m, c: H.c, kan: H.kan, lv, max: st2.hp, hp: st2.hp, sk: H.sk.map(x => x[0]), pas: (H.pas || []).map(x => x[0] || x), ult: H.ult, row: g[1] || 0, col: g[2] || 1, used: {}, buf: {}, taunt: 0, sil: 0, cov: 0 }, st2);
               const o = await Chars.get(u.m, 1.45); u.o = o; const [x, z] = POS(0, u.row, u.col); u.home = [x, z]; o.position.set(-12, 0, z); o.rotation.y = Math.PI / 2; Stage.st.s.add(o); U.push(u); FX.pillar(new (T().Vector3)(x, 0, z), '#ffe9a8', 8, 1.6); SX.shing(); await walkTo(o, x, z, 8); o.rotation.y = Math.PI / 2; act(o, 'cheer'); }
             ov.querySelector('.rp-side.l').innerHTML = heroes().map(card).join(''); upd(); }
           if (ev.free) heroes().forEach(u => { u.sil = 0; }); if (ev.k100) setG(100); upd(); } } };
