@@ -137,5 +137,10 @@ T.press = (host, go) => {
   };
   const key = (e) => { if (e.key === 'Enter' || e.key === ' ') fire(e); };
   el.addEventListener('click', fire); window.addEventListener('keydown', key);
+  // control (Switch, PS5, Xbox): cualquier botón empieza, también la primera pulsación con la que Safari «descubre» el control (Mario: «aquí A no me avanza»)
+  const anyBtn = () => { try { return [...(navigator.getGamepads ? navigator.getGamepads() : [])].some(g => g && g.buttons.some(b => b && (b.pressed || b.value > .5))); } catch (_) { return false; } };
+  const padIv = setInterval(() => { if (done || !el.isConnected) return clearInterval(padIv); if (anyBtn()) { clearInterval(padIv); fire(); } }, 60);
+  const padOn = () => { window.removeEventListener('gamepadconnected', padOn); if (!done && el.isConnected) fire(); };
+  window.addEventListener('gamepadconnected', padOn);
 };
 })();

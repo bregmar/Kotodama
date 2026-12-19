@@ -126,7 +126,7 @@
     const bk = topLayer() ? backTarget() : null; putHint('b', bk, backIdx(gp), f, V, 0); /* sin sello «A»: Mario lo veía flotando en todas partes */ };
 
   // ---------- un control ----------
-  const run = (gp, k, n, now) => { const c = st[k] || (st[k] = { held: {}, stick: null, act: {} }); const B = gp.buttons, A = gp.axes;
+  const run = (gp, k, n, now) => { const B = gp.buttons, A = gp.axes; const c = st[k] || (st[k] = { held: Object.fromEntries(Array.from(B, (b, j) => [j, pressed(b)])), stick: null, act: {} }); /* lo que ya venía apretado al aparecer el control (p. ej. la A que empezó la portada) no cuenta como pulsación nueva */
     // «Elige tu personaje» de la Fiesta tiene su propio manejo del control (fiesta-sel-pad.js)
     if (G.GP_SEL && G.GP_SEL(gp, k, now)) { B.forEach((b, j) => { c.held[j] = pressed(b); }); if (focus && !focus.closest('.fz-cs')) setFocus(null); return; }
     // batallas de la Arena (arena-gamepad.js): cada poder va en su propio botón; ahí no hay cuadro amarillo
