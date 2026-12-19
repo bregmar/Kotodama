@@ -31,14 +31,19 @@
     out.multiply(o.bindMatrix); return out.premultiply(o.bindMatrixInverse).premultiply(o.matrixWorld); };
   C._vMat = vMat;
   // calcula los morphs de cada malla del modelo. Los puntos medidos están en el espacio del modelo (root).
-  C.morph = (root, d) => { const TH = T(), out = []; root.updateMatrixWorld(true); const RI = new TH.Matrix4().copy(root.matrixWorld).invert(), up = new TH.Vector3(0, 1, 0);
+  // Rapidez (2026-12-19): los morphs de la cara dan siempre lo mismo para el mismo personaje de la Fiesta; se calculan
+  // una vez y luego se copian (antes costaba ~50 ms cada vez que el personaje salía en un minijuego)
+  const MEMO = new Map(); C._memo = MEMO;
+  C.morph = (root, d, opt) => { const TH = T(), out = []; root.updateMatrixWorld(true); const mk0 = opt && /^fz:/.test(opt.key || '') ? opt.key : null; let mI = 0; const RI = new TH.Matrix4().copy(root.matrixWorld).invert(), up = new TH.Vector3(0, 1, 0);
     const frame = (c, n, other) => { const N = n.clone().normalize(), U = up.clone().addScaledVector(N, -up.dot(N)).normalize(), R = new TH.Vector3().crossVectors(U, N).normalize(); const sg = other ? Math.sign(R.dot(other.clone().sub(c))) || 1 : 1; return { c, N, U, R, sg }; };
     const E = d.eyes.map((e, i) => Object.assign(frame(new TH.Vector3(...e.c), new TH.Vector3(...e.n), new TH.Vector3(...d.eyes[1 - i].c)), { rx: e.r[0], ry: e.r[1] }));
     const Mo = d.mouth ? Object.assign(frame(new TH.Vector3(...d.mouth.c), new TH.Vector3(...d.mouth.n), null), { r: d.mouth.r, w0: Math.max(.45, d.mouth.w[0]), w1: Math.max(.3, d.mouth.w[1]), up: d.mouth.up || 0 }) : null; // up: hasta dónde sube la sonrisa (el hocico del dragoncito no se mueve)
     root.traverse(o => { if (!o.isMesh || !o.geometry || !o.geometry.attributes.position || o.userData.cara) return; let g = o.geometry; if (g.userData.caraM != null) return; // ya tiene sus morphs
       if (!o.isSkinnedMesh) { g = o.geometry = g.clone(); } // Arena: la geometría se comparte entre copias del modelo; los morphs van en una copia propia
       const P = g.attributes.position, n = P.count, M = new TH.Matrix4(), MI = new TH.Matrix4(), TM = new TH.Matrix4(), M0 = new TH.Matrix4().multiplyMatrices(RI, o.matrixWorld); o.isSkinnedMesh && o.skeleton && o.skeleton.bones.forEach(b => b.updateMatrixWorld(true));
-      const D = MT.map(() => new Float32Array(n * 3)), V = new TH.Vector3(), Q = new TH.Vector3(), L0 = new TH.Vector3(), L1 = new TH.Vector3(); let any = false;
+      const mck = mk0 && mk0 + '|' + (mI++) + '|' + n, hit = mck && MEMO.get(mck);
+      const D = hit ? hit.D : MT.map(() => new Float32Array(n * 3)), V = new TH.Vector3(), Q = new TH.Vector3(), L0 = new TH.Vector3(), L1 = new TH.Vector3(); let any = hit ? hit.any : false;
+      if (!hit) {
       const put = (ti, i, du, dw, f) => { if (!du && !dw) return; Q.copy(V).addScaledVector(f.R, du * f.sg).addScaledVector(f.U, dw); L0.copy(V).applyMatrix4(MI); L1.copy(Q).applyMatrix4(MI); const A = D[ti]; A[i * 3] += L1.x - L0.x; A[i * 3 + 1] += L1.y - L0.y; A[i * 3 + 2] += L1.z - L0.z; any = true; };
       let mi = -1; const need = (i) => { if (mi === i) return; mi = i; vMat(o, i, M, TM).premultiply(RI); MI.copy(M).invert(); };
       for (let i = 0; i < n; i++) { if (o.isSkinnedMesh) need(i); else if (mi < 0) { mi = 0; M.copy(M0); MI.copy(M).invert(); } V.fromBufferAttribute(P, i).applyMatrix4(M);
@@ -57,6 +62,7 @@
           const a = u / (r * f.w0), b = w / (r * f.w1 * 1.2), F = (1 - sm(1.15, 2.3, Math.hypot(a * .85, b))) * (f.up ? 1 - sm(f.up * .4, f.up, b) : 1), aa = cl(a * a, 0, 1.3);
           if (F > 0) { put(5, i, u * .07 * F, (.34 * r * f.w0 * aa - .04 * r) * F, f); put(6, i, -u * .03 * F, (-.26 * r * f.w0 * aa + .06 * r) * F, f); }
           const Fo = (1 - sm(1, 2.4, Math.hypot(a * .8, Math.min(0, b + .15) * .55))) * (b < .15 ? 1 : 1 - sm(.15, .9, b)); if (Fo > 0) put(7, i, 0, -.75 * r * Math.max(.5, f.w1) * 1.2 * (1 - cl(Math.abs(a) * .6, 0, .6)) * Fo, f); } } }
+      if (mck) MEMO.set(mck, { D, any }); }
       if (!any) return; const base = (g.morphAttributes.position || []).length; g.morphAttributes.position = (g.morphAttributes.position || []).concat(D.map((A, k) => { const at = new TH.Float32BufferAttribute(A, 3); at.name = 'cara_' + MT[k]; return at; }));
       g.morphTargetsRelative = true; g.userData.caraM = base; o.updateMorphTargets(); out.push({ mesh: o, idx: base }); });
     return out.length ? out : null; };
@@ -184,7 +190,10 @@
   C.attach = (root, bone, d, box, G, opt = {}) => { const TH = T(); if (!C.on || !d || !d.eyes || !TH) return null;
     try { if (bone) root.updateMatrixWorld(true);
       // hueso que de verdad mueve esa parte de la cara: el de más peso en el vértice más cercano (la cara a veces va en «headfront», no en «Head»)
-      const boneAt = (c) => { if (!bone) return root; let best = null, bd = 1e9; const V = new TH.Vector3();
+      const bk = (c) => /^fz:/.test(opt.key || '') ? opt.key + '|' + c.x + ',' + c.y + ',' + c.z : null;
+      const boneAt = (c) => { if (!bone) return root; const kk = bk(c), nm = kk && MEMO.get(kk); if (nm) { let f = null; root.traverse(o => { if (!f && o.isBone && o.name === nm) f = o; }); if (f) return f; }
+        const r = boneAt0(c); if (kk && r && r.isBone && r.name) { let nb = 0; root.traverse(o => { if (o.isBone && o.name === r.name) nb++; }); if (nb === 1) MEMO.set(kk, r.name); } return r; };
+      const boneAt0 = (c) => { let best = null, bd = 1e9; const V = new TH.Vector3();
         root.traverse(o => { if (!o.isSkinnedMesh) return; const P = o.geometry.attributes.position, SI = o.geometry.attributes.skinIndex, SW = o.geometry.attributes.skinWeight; if (!P || !SI) return;
           const TM = new TH.Matrix4(), MM = new TH.Matrix4(); for (let i = 0; i < P.count; i++) { V.fromBufferAttribute(P, i).applyMatrix4(vMat(o, i, MM, TM)); const d = V.distanceToSquared(c); if (d < bd) { let w = -1, b = 0; for (let j = 0; j < 4; j++) { const ww = SW.getComponent(i, j); if (ww > w) { w = ww; b = SI.getComponent(i, j); } } bd = d; best = o.skeleton.bones[b]; } } });
         return best || bone; };

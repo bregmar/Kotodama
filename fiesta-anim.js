@@ -142,8 +142,11 @@ A.clearHead = (root, clips) => { const TH = T(), B = {}; root.traverse(o => { if
   mx.stopAllAction(); mx.uncacheRoot(root); keep.forEach(([b, p, q, s]) => { b.position.copy(p); b.quaternion.copy(q); b.scale.copy(s); }); root.updateMatrixWorld(true); return fixed; };
 A.apply = async (gl, k) => { if (!A.on || A.skip.includes(k) || !gl || !gl.animations.length) return false;
   const any = gl.animations[0], qt = any.tracks.find(t => /quaternion$/.test(t.name)), vt = any.tracks.find(t => /position$/.test(t.name)); if (!qt || !vt) return false;
+  // Rapidez (2026-12-19): las animaciones adaptadas a cada personaje salen iguales siempre; se adaptan una vez y se reusan
+  const MK = k + '|' + gl.animations.map(c => c.name).join(), RM = A._memo || (A._memo = new Map()), hit = RM.get(MK);
+  if (hit) { gl.animations = gl.animations.filter(c => !hit[c.name]).concat(Object.values(hit)); gl.cc0 = true; return true; }
   const R = {}; for (const n of [1, 2]) { const src = await A.load(n); if (!src) continue; const want = Object.entries(A.MAP).filter(([nm, v]) => v[0] === n && !(v[2] && v[2].keep && gl.animations.some(c => c.name === nm)));
     try { Object.assign(R, convert(src, BONES[n], want, gl.scene, { QT: qt.constructor, VT: vt.constructor, Clip: any.constructor }) || {}); } catch (e) { console.warn('FZ_ANIM', e); } }
   if (R.idle) try { Object.assign(R, procs(gl.scene, { QT: qt.constructor, VT: vt.constructor, Clip: any.constructor })); } catch (e) { console.warn('FZ_ANIM proc', e); }
-  if (!R.idle) return false; gl.animations = gl.animations.filter(c => !R[c.name]).concat(Object.values(R)); gl.cc0 = true; console.log('FZ_ANIM ok', k, Object.keys(R).join()); return true; };
+  if (!R.idle) return false; RM.set(MK, Object.assign({}, R)); gl.animations = gl.animations.filter(c => !R[c.name]).concat(Object.values(R)); gl.cc0 = true; console.log('FZ_ANIM ok', k, Object.keys(R).join()); return true; };
 })();
