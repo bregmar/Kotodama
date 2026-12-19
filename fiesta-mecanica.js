@@ -193,6 +193,9 @@ MEC.land = async (i, A) => { const S = A.S, d = D(S); if (off()) return; const n
 MEC.passes = (S, at) => { const d = D(S); return !!(d && !off() && d.pass && S.nodes[at] && S.nodes[at].k === 'mec' && S.nodes[at].mec !== 'tesoro'); };
 MEC.pass = async (i, A, at) => { const d = D(A.S); try { await d.pass(i, A, at); } catch (e) { console.warn('mecánica', e); } };
 MEC.tour = (S, P) => { const d = D(S); if (!d || off() || !d.tour) return null; try { return d.tour(S, P); } catch (e) { console.warn('mecánica', e); return null; } };
+// peaje de los atajos: quién lo cobra (para la pregunta) y la escena de cobro propia del mapa (si la tiene)
+MEC.tollWho = (S) => { const d = D(S); return d && !off() && d.tollWho || 'el zorro del peaje'; };
+MEC.toll = async (i, A, at, cost) => { const d = D(A.S); if (!d || off() || !d.toll) return false; try { return await d.toll(i, A, at, cost); } catch (e) { console.warn('peaje', e); return false; } };
 MEC.snap = (S) => S.mec ? JSON.parse(JSON.stringify(S.mec)) : null;
 // nombre corto de la casilla propia (letrero del mapa y de los cruces)
 MEC.name = (S, at) => { const d = D(S), n = S.nodes[at]; if (n && n.mec === 'tesoro') return 'Joya del zorro'; return d && d.names && n && n.mec ? d.names[n.mec] || 'Especial' : 'Especial'; };

@@ -68,11 +68,14 @@ const torii = (B, x, y, z, ry, s = 1, col = 0xe0381e) => { [-1, 1].forEach(sd =>
   B.add('box', x, y + 3.05 * s, z, 3.4 * s, .22 * s, .3 * s, 0x1e1a18, ry); B.add('box', x, y + 2.55 * s, z, 2.9 * s, .16 * s, .2 * s, col, ry); };
 
 // ---------- el chōchin-obake (linterna fantasma) ----------
-const obakeTex = () => canvasTex(512, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#ffcf7a'); gr.addColorStop(.5, '#ffe7a8'); gr.addColorStop(1, '#ffb850'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+const OB_C = { paper: ['#ffcf7a', '#ffe7a8', '#ffb850'], kanji: '祭', ink: 'rgba(200,30,20,.85)', em: 0xffa040, fire: [0x7ad8ff, 0x4a8cff] };
+// el cobrador del peaje: farol fantasma morado con el kanji 関 (seki, puesto de control)
+const OB_TOLL = { paper: ['#c9a6ff', '#efe0ff', '#a77aff'], kanji: '関', ink: 'rgba(60,10,110,.9)', em: 0xb070ff, fire: [0xd08aff, 0x8a5aff] };
+const obakeTex = (c = OB_C) => canvasTex(512, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, c.paper[0]); gr.addColorStop(.5, c.paper[1]); gr.addColorStop(1, c.paper[2]); g.fillStyle = gr; g.fillRect(0, 0, w, h);
   g.strokeStyle = 'rgba(120,60,20,.55)'; g.lineWidth = 5; for (let y = 14; y < h; y += 22) { g.beginPath(); g.moveTo(0, y); for (let x = 0; x <= w; x += 16) g.lineTo(x, y + Math.sin(x * .05 + y) * 1.5); g.stroke(); }
   // papel rasgado y remendado
   g.fillStyle = 'rgba(90,40,10,.35)'; g.beginPath(); g.moveTo(380, 40); g.lineTo(420, 70); g.lineTo(400, 110); g.lineTo(436, 150); g.lineTo(410, 156); g.lineTo(378, 112); g.lineTo(396, 74); g.closePath(); g.fill();
-  g.fillStyle = 'rgba(200,30,20,.85)'; g.font = '900 110px "Hiragino Mincho ProN","Yu Mincho",serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('祭', 120, 130); });
+  g.fillStyle = c.ink; g.font = '900 110px "Hiragino Mincho ProN","Yu Mincho",serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(c.kanji, 120, 130); });
 // lengua de una pieza (tubo aplanado sobre una curva que se rehace cada cuadro): raíz oscura, punta rosada, surco central y brillo
 let SHT = null; const shineTex = (TH) => SHT || (SHT = canvasTex(32, 128, (g, w, h) => { const gr = g.createRadialGradient(16, 64, 0, 16, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.45, 'rgba(255,255,255,.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.setTransform(1, 0, 0, 1, 0, 0); g.scale(.25, 1); g.translate(48, 0); g.fillStyle = gr; g.fillRect(-64, 0, 128, 128); }));
 const mkTongue = (TH) => { const NS = 26, NR = 20, L = .6, n = (NS + 1) * NR, idx = [];
@@ -113,10 +116,10 @@ const mkTongue = (TH) => { const NS = 26, NR = 20, L = .6, n = (NS + 1) * NR, id
     shine.position.copy(P[si]).addScaledVector(sn, H(.5) * .8 + .004).addScaledVector(ss, W(.5) * .42);
     tv.copy(T3[si]).negate(); shine.quaternion.setFromRotationMatrix(mx.makeBasis(ss, tv, sn)); shine.scale.set(.05, .2 * sc, 1); };
   g.userData.tick(0, ''); return g; };
-const obake = () => { const TH = T(), g = new TH.Group(), body = new TH.Group(); g.add(body); const tex = obakeTex();
+const obake = (c = OB_C) => { const TH = T(), g = new TH.Group(), body = new TH.Group(); g.add(body); const tex = obakeTex(c);
   // cuerpo: linterna de papel (perfil torneado), con luz que late por dentro
   const prof = []; for (let k = 0; k <= 16; k++) { const t = k / 16, y = -.75 + t * 1.5; prof.push(new TH.Vector2(.25 + Math.sin(t * Math.PI) * .52, y)); }
-  const lan = new TH.Mesh(G.FZ_MECA.util.lathe(prof, 32), new TH.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffa040, emissiveIntensity: 1.1, roughness: .8, side: 2 })); lan.rotation.y = Math.PI; body.add(lan); g.userData.mat = lan.material;
+  const lan = new TH.Mesh(G.FZ_MECA.util.lathe(prof, 32), new TH.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: c.em, emissiveIntensity: 1.1, roughness: .8, side: 2 })); lan.rotation.y = Math.PI; body.add(lan); g.userData.mat = lan.material;
   [-.78, .78].forEach(y => { const c = new TH.Mesh(new TH.CylinderGeometry(.3, .3, .1, 20), new TH.MeshStandardMaterial({ color: 0x1a1412, roughness: .5 })); c.position.y = y; body.add(c); });
   const hook = new TH.Mesh(new TH.TorusGeometry(.1, .025, 6, 14), new TH.MeshStandardMaterial({ color: 0x1a1412 })); hook.position.y = .95; body.add(hook);
   // un ojo enorme, cejas, boca rasgada y lengua larga roja
@@ -128,8 +131,8 @@ const obake = () => { const TH = T(), g = new TH.Group(), body = new TH.Group();
   // lengua anime: una sola pieza lisa, ancha y plana, con surco al centro, punta redonda que se enrosca y brillo húmedo
   const tongue = mkTongue(TH); tongue.position.set(0, -.3, .66); body.add(tongue);
   // brazos de humo y fuego fatuo alrededor
-  const fs = []; for (let k = 0; k < 4; k++) { const f = new TH.Sprite(new TH.SpriteMaterial({ map: GL(), color: k % 2 ? 0x7ad8ff : 0x4a8cff, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); f.scale.set(.5, .7, 1); g.add(f); fs.push(f); }
-  const glow = new TH.Sprite(new TH.SpriteMaterial({ map: GL(), color: 0xffa040, transparent: true, depthWrite: false, blending: TH.AdditiveBlending, opacity: .55 })); glow.scale.set(4.5, 4.5, 1); g.add(glow); g.userData.glow = glow; g.userData.fs = fs;
+  const fs = []; for (let k = 0; k < 4; k++) { const f = new TH.Sprite(new TH.SpriteMaterial({ map: GL(), color: k % 2 ? c.fire[0] : c.fire[1], transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); f.scale.set(.5, .7, 1); g.add(f); fs.push(f); }
+  const glow = new TH.Sprite(new TH.SpriteMaterial({ map: GL(), color: c.em, transparent: true, depthWrite: false, blending: TH.AdditiveBlending, opacity: .55 })); glow.scale.set(4.5, 4.5, 1); g.add(glow); g.userData.glow = glow; g.userData.fs = fs;
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   g.userData.tick = (t, mood) => { body.position.y = 1.6 + Math.sin(t * 2.1) * .18; body.rotation.z = Math.sin(t * 1.3) * .08; body.rotation.y = Math.sin(t * .7) * .25;
     tongue.userData.tick(t, mood);
@@ -204,11 +207,23 @@ const DEF = {
     const ob = obake(); st.s.add(ob); X.ob = ob; X.mood = ''; const P = U.tilePos(S, S.mec.ob); ob.position.copy(P);
     st.upd.push((t) => { ob.userData.tick(t, X.mood); if (!X.busy) { const li = leader(S), L = li == null ? null : S.pl[li]; if (L && L.obj) ob.rotation.y += (Math.atan2(L.obj.position.x - ob.position.x, L.obj.position.z - ob.position.z) - ob.rotation.y) * .04; }
       Object.entries(X.L).forEach(([at, g], k) => { const who = S.mec.lit[at]; const u = g.userData; if (who == null) { u.fl.material.opacity = 0; u.fire.material.emissive.setHex(0x000000); return; } u.fire.material.emissive.set(COLS[who] || '#ffb050'); u.fire.material.emissiveIntensity = 1.2 + Math.sin(t * 8 + k) * .15; u.fl.material.color.set(COLS[who] || '#ffb050'); u.fl.material.opacity = .75 + Math.sin(t * 9 + k) * .1; }); });
+    // el cobrador del peaje: otro farol fantasma flota junto a la puerta de cada atajo con peaje
+    X.T = {}; N.forEach((n, at) => { if (!n.cost) return; const p = U.besideTile(S, at, 2.1, 1.7, 1.3) || U.tilePos(S, at); const c = obake(OB_TOLL); c.position.copy(p); c.scale.setScalar(.8); c.rotation.y = Math.atan2(n.x - p.x, n.z - p.z); st.s.add(c); X.T[at] = c; });
+    st.upd.push((t) => Object.values(X.T).forEach((c, k) => c.userData.tick(t + k * 1.7, X.tMood)));
     this.refresh(S); },
+  tollWho: 'el farol fantasma del peaje',
+  // cobra el peaje: la cámara va al cobrador, despierta y las fichas vuelan a su boca
+  async toll(i, A, at, cost) { const S = A.S, st = S.st, X = S.mecX, c = X.T && X.T[at], p = S.pl[i]; if (!c) return false; 
+    st.look(c.position.clone().setY(c.position.y + 1.2), 7, 3.5); { const cp = st.camT || st.cam.position; c.rotation.y = Math.atan2(cp.x - c.position.x, cp.z - c.position.z); } await A.sleep(400); // de frente a la cámara: se le ve el ojo y la lengua U.tone(300, 0, .5, 'sine', .05, 450); U.bell(740, .25, .4, .05);
+    await MEC.card(A, '関所', 'El farol del peaje', `Cobra ${cost} fichas a ${p.name} por pasar por el atajo`, '#b070ff', 1500, 'torii');
+    X.tMood = ''; await A.flowF(i, null, cost, { dst: c }); U.tone(520, 0, .25, 'sine', .05, 780); U.tone(780, .15, .3, 'sine', .04, 1040);
+    st.burst(c.position.clone().setY(c.position.y + 1.6), ['#d08aff', '#ffffff', '#ffd76a'], 24, { spd: 2, size: .5, g: -1 });
+    await A.banner(`<b>¡Pase usted!</b><small>${p.name} pagó ${cost} fichas al farol del peaje</small>`, 1100); A.focus(i); return true; },
   refresh(S) { const X = S.mecX; if (X.ob) X.ob.position.copy(U.tilePos(S, S.mec.ob)); },
   tour(S, P) { const X = S.mecX, k = Object.keys(X.L)[0]; return [
     { t: `Shhh… ¿la ven? Es el <b>chōchin-obake</b>, una linterna fantasma con un solo ojo. Ahora duerme, pero <b>al terminar la primera ronda despierta</b> y persigue a <b>quien va ganando</b>.`, at: X.ob ? X.ob.position.clone().setY(X.ob.position.y + 1.5) : P(S.startAt), d: 7, h: 3.5, act: 'wave' },
     { t: `Su velocidad es siempre la misma: <b>avanza ${OB_STEPS} casillas al empezar cada ronda</b>, ni una más. Si te alcanza, ¡te come ${OB_EAT} fichas! Si todos van empatados, se queda quieto esperando.`, at: X.ob ? X.ob.position.clone().setY(X.ob.position.y + 1.5) : P(S.startAt), d: 7, h: 3.5 },
+    ...(() => { const tk = Object.keys(X.T || {})[0]; return tk == null ? [] : [{ t: `Este otro farol, el morado, es el <b>cobrador del peaje</b>. Si en un cruce eliges el atajo, te pregunto primero si quieres pagar, y él te cobra las fichas para dejarte pasar.`, at: X.T[tk].position.clone().setY(X.T[tk].position.y + 1.4), d: 7, h: 3.5 }]; })(),
     { t: `Para protegerse están las <b>grandes linternas</b>. Si caes en una, la enciendes con tu color y ganas ${LIT_F} fichas. El fantasma le tiene miedo a la luz: <b>no puede pasar por linternas encendidas</b> y sale huyendo.`, at: k != null ? P(+k) : P(S.startAt), d: 8, h: 5 },
     { t: `Y si te atreves a caer <b>justo donde está el fantasma</b>… ¡le das un susto tú! Te regala ${BOO_F} fichas y se va volando.`, at: X.ob ? X.ob.position.clone() : P(S.startAt), d: 9, h: 5, act: 'cheer' }]; },
   // flota casilla por casilla (en arco, con estela de fuego fatuo)
