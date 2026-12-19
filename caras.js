@@ -34,7 +34,7 @@
   C.morph = (root, d) => { const TH = T(), out = []; root.updateMatrixWorld(true); const RI = new TH.Matrix4().copy(root.matrixWorld).invert(), up = new TH.Vector3(0, 1, 0);
     const frame = (c, n, other) => { const N = n.clone().normalize(), U = up.clone().addScaledVector(N, -up.dot(N)).normalize(), R = new TH.Vector3().crossVectors(U, N).normalize(); const sg = other ? Math.sign(R.dot(other.clone().sub(c))) || 1 : 1; return { c, N, U, R, sg }; };
     const E = d.eyes.map((e, i) => Object.assign(frame(new TH.Vector3(...e.c), new TH.Vector3(...e.n), new TH.Vector3(...d.eyes[1 - i].c)), { rx: e.r[0], ry: e.r[1] }));
-    const Mo = d.mouth ? Object.assign(frame(new TH.Vector3(...d.mouth.c), new TH.Vector3(...d.mouth.n), null), { r: d.mouth.r, w0: Math.max(.45, d.mouth.w[0]), w1: Math.max(.3, d.mouth.w[1]) }) : null;
+    const Mo = d.mouth ? Object.assign(frame(new TH.Vector3(...d.mouth.c), new TH.Vector3(...d.mouth.n), null), { r: d.mouth.r, w0: Math.max(.45, d.mouth.w[0]), w1: Math.max(.3, d.mouth.w[1]), up: d.mouth.up || 0 }) : null; // up: hasta dónde sube la sonrisa (el hocico del dragoncito no se mueve)
     root.traverse(o => { if (!o.isMesh || !o.geometry || !o.geometry.attributes.position || o.userData.cara) return; let g = o.geometry; if (g.userData.caraM != null) return; // ya tiene sus morphs
       if (!o.isSkinnedMesh) { g = o.geometry = g.clone(); } // Arena: la geometría se comparte entre copias del modelo; los morphs van en una copia propia
       const P = g.attributes.position, n = P.count, M = new TH.Matrix4(), MI = new TH.Matrix4(), TM = new TH.Matrix4(), M0 = new TH.Matrix4().multiplyMatrices(RI, o.matrixWorld); o.isSkinnedMesh && o.skeleton && o.skeleton.bones.forEach(b => b.updateMatrixWorld(true));
@@ -46,12 +46,15 @@
           const a = u / rx, b = w / ry, e = Math.hypot(a, b), F = 1 - sm(1.05, 1.95, e), Fb = (1 - sm(.9, 1.7, Math.abs(a))) * sm(.9, 1.4, b) * (1 - sm(2.6, 3.3, b)), kin = cl((a + 1) / 2, 0, 1), kout = 1 - kin;
           if (F > 0) { const y0 = -.38 * ry, low = b < -.38 ? .85 : 1; // párpado: arriba baja mucho, abajo sube poco
             put(0, i, 0, (y0 + (w - y0) * .03 - w) * F * low, f);
-            const y1 = -.05 * ry + .42 * ry * (1 - cl(a * a, 0, 1)); put(1, i, 0, (y1 + (w - y1) * .05 - w) * F * low + (b < -.6 ? .12 * ry * F : 0), f);
+            // ojos felices ^ ^: el párpado de arriba baja hasta la línea y1 y el de abajo sube. En ojos altos marcados con «alto» en caras.json (el dragoncito) la línea va más abajo para que el de abajo no suba de más,
+            // y bajo el borde del ojo la piel sube lo mismo que el borde, no más (si no, se arma un bulto que tapa medio ojo).
+            const asp = cl(ry / rx, 1, 1.8), tl = d.alto && asp > 1.15 ? Math.min(1, (asp - 1.1) * 4) : 0, y1 = -.05 * ry - .45 * tl * ry + (.42 - .17 * tl) * ry * (1 - cl(a * a, 0, 1)), rim = -ry * Math.sqrt(Math.max(.15, 1 - a * a)), wl = tl && w < y1 ? Math.min(y1, Math.max(w, rim)) : w;
+            const Fl = w < y1 && tl ? F * (1 - tl + tl * (1 - sm(1, 1.45, e))) : F; put(1, i, 0, (y1 + (wl - y1) * .05 - wl) * Fl * low + (b < -.6 ? .12 * ry * Fl * (1 - tl) : 0), f);
             if (b > -.25) { put(2, i, 0, -(w + .25 * ry) * .62 * (.25 + .75 * kout) * F, f); put(3, i, 0, -(w + .25 * ry) * .66 * (.25 + .75 * kin) * F, f); }
             const Fw = 1 - sm(1.1, 2.1, e); put(4, i, u * .24 * Fw, w * .3 * Fw, f); }
-          if (Fb > 0) { put(2, i, 0, (.55 * kin - .1) * ry * Fb, f); put(3, i, .14 * rx * Fb, -.6 * ry * (.25 + .75 * kin) * Fb, f); put(4, i, 0, .55 * ry * Fb, f); } }
+          if (Fb > 0) { put(2, i, 0, (.55 * kin - .1) * ry * Fb, f); put(3, i, .14 * rx * Fb, -.6 * ry * (.25 + .75 * kin) * Fb, f); put(4, i, 0, .55 * ry * Fb * (d.alto ? .5 : 1), f); } }
         if (Mo) { const f = Mo, q = V.clone().sub(f.c), u = q.dot(f.R), w = q.dot(f.U), z = q.dot(f.N), r = f.r; if (z > -r * 1.2 && Math.abs(u) < 3 * r && Math.abs(w) < 3 * r) {
-          const a = u / (r * f.w0), b = w / (r * f.w1 * 1.2), F = 1 - sm(1.15, 2.3, Math.hypot(a * .85, b)), aa = cl(a * a, 0, 1.3);
+          const a = u / (r * f.w0), b = w / (r * f.w1 * 1.2), F = (1 - sm(1.15, 2.3, Math.hypot(a * .85, b))) * (f.up ? 1 - sm(f.up * .4, f.up, b) : 1), aa = cl(a * a, 0, 1.3);
           if (F > 0) { put(5, i, u * .07 * F, (.34 * r * f.w0 * aa - .04 * r) * F, f); put(6, i, -u * .03 * F, (-.26 * r * f.w0 * aa + .06 * r) * F, f); }
           const Fo = (1 - sm(1, 2.4, Math.hypot(a * .8, Math.min(0, b + .15) * .55))) * (b < .15 ? 1 : 1 - sm(.15, .9, b)); if (Fo > 0) put(7, i, 0, -.75 * r * Math.max(.5, f.w1) * 1.2 * (1 - cl(Math.abs(a) * .6, 0, .6)) * Fo, f); } } }
       if (!any) return; const base = (g.morphAttributes.position || []).length; g.morphAttributes.position = (g.morphAttributes.position || []).concat(D.map((A, k) => { const at = new TH.Float32BufferAttribute(A, 3); at.name = 'cara_' + MT[k]; return at; }));
