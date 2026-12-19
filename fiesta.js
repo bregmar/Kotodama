@@ -840,10 +840,11 @@ const mapTag = (badge, col, t1, t2) => { const TH = T(); const tx = canvasTex(10
     else { g.font = '900 120px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#1a1206'; g.fillText(badge, cx, cy + 8); }
     g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillStyle = '#fff'; g.font = '900 96px system-ui'; g.shadowColor = '#0b0f33'; g.shadowOffsetY = 6; g.fillText(t1, 280, 142, 700); g.shadowOffsetY = 3; g.fillStyle = '#ffe39a'; g.font = '800 62px system-ui'; g.fillText(t2, 282, 226, 700); });
   const sp = new TH.Sprite(new TH.SpriteMaterial({ map: tx, transparent: true, depthTest: false, depthWrite: false })); sp.renderOrder = 999; sp.userData.ar = 300 / 1024; sp.visible = false; return sp; };
+const payToll = async (i, at, cost) => { if (G.FZ_MECA && G.FZ_MECA.toll && await G.FZ_MECA.toll(i, mecA(), at, cost)) return; addF(i, -cost); await banner(`<b>Pagas el peaje: ${cost} fichas</b><small>al ${(G.FZ_MECA && G.FZ_MECA.tollWho ? G.FZ_MECA.tollWho(S) : 'el zorro del peaje').replace(/^el /, '')}</small>`, 1100); };
 const choose = async (i, at, rem = 1) => {
   const p = S.pl[i], opts = nexts(at).map(b => { const m = S.nodes[b]; const blocked = (m.tide && !S.tideLow) || (!S.rev && m.cost && p.f < m.cost); return { b, m, blocked, d: feedB() ? Math.min(...G.FZ_NARA.goals(S, p).map(g => distTo(b, g))) : distTo(b, S.shrineAt) }; });
   if (opts.length === 1) return opts[0].b; const ok = opts.filter(o => !o.blocked); if (ok.length === 1) return ok[0].b;
-  if (!human(i)) { const L = cpuLv(i), free = ok.filter(o => !o.m.cost), want = L === 0 ? ok[ri(ok.length)] : (feedB() || p.f >= sello() - (L === 2 ? 10 : 0)) && !S.rev ? ok.sort((a, b) => a.d - b.d)[0] : L === 2 && free.length ? free.sort((a, b) => a.d - b.d)[0] : ok[ri(ok.length)]; if (want !== opts[0]) p.sx.short++; if (want.m.cost && !S.rev) addF(i, -want.m.cost); return want.b; }
+  if (!human(i)) { const L = cpuLv(i), free = ok.filter(o => !o.m.cost), want = L === 0 ? ok[ri(ok.length)] : (feedB() || p.f >= sello() - (L === 2 ? 10 : 0)) && !S.rev ? ok.sort((a, b) => a.d - b.d)[0] : L === 2 && free.length ? free.sort((a, b) => a.d - b.d)[0] : ok[ri(ok.length)]; if (want !== opts[0]) p.sx.short++; if (want.m.cost && !S.rev) await payToll(i, want.b, want.m.cost); return want.b; }
   const TH = T(), n = S.pts[at], marks = [], LC = ['#ffd21a', '#3dd6ff', '#ff6bd5'], LL = ['A', 'B', 'C'];
   // cada camino: los pasos que te quedan numerados, dónde quedarías (📍) y cuánto falta al templo ⛩️
   opts.forEach((o, k) => { const path = [o.b]; while (path.length < rem) { const nx = S.nodes[path[path.length - 1]].nx; if (!nx.length) break; path.push(nx.slice().sort((a, b) => distTo(a, S.shrineAt) - distTo(b, S.shrineAt))[0]); }
@@ -857,7 +858,11 @@ const choose = async (i, at, rem = 1) => {
   const pulse = (t) => marks.forEach((m, k) => { if (m.isSprite && m.userData.base != null) m.position.y = m.userData.base + Math.sin(t * 4 + k) * .25; }); S.st.upd.push(pulse);
   const mid = new TH.Vector3(n.x, 0, n.z); opts.forEach(o => { const q = S.pts[o.b]; mid.x += (q.x - n.x) * 1.2; mid.z += (q.z - n.z) * 1.2; }); S.st.look(G.FZ_JUICE ? new TH.Vector3(n.x, n.y || 0, n.z) : mid, ...(G.FZ_JUICE ? [7.5, 9] : [6, 15])); // de cerca: las flechas del cruce y los caminos
   let k; while (true) { k = await ask(`<b class="fz-fq">🔀 ¿Por dónde?</b>`, opts.map((o, k) => `<span class="fz-ab" style="--c:${LC[k]}">${LL[k]}</span><span class="fz-fo">${k === 0 ? 'Camino principal' : (o.m.sea ? '🪨 Puente de piedras' : '⤴️ Atajo')}<small>${o.m.tide && !S.tideLow ? '🌊 cerrado: el agua está alta' : `${o.m.cost ? `🦊 peaje ${o.m.cost} · ` : ''}${o.pass ? '⛩️ ¡llegas al templo!' : `⛩️ a ${o.d + 1} · 📍 ${KLBL[S.nodes[o.land].k] || ''}`}`}</small></span>`).concat([G.FZ_JUICE && G.FZ_JUICE.mapBtn ? G.FZ_JUICE.mapBtn('todo el tablero y los caminos') : 'Ver mapa']), opts.map(o => o.blocked).concat([false]), 'fz-low fz-fork');
-    if (k < opts.length) break; // 🗺️ ver todo el tablero con los caminos marcados y volver a elegir
+    if (k < opts.length) { const o = opts[k]; if (!o.m.cost || S.rev) break; // atajo con peaje: primero se pregunta si quieres pagar y quién cobra
+      const who = G.FZ_MECA && G.FZ_MECA.tollWho ? G.FZ_MECA.tollWho(S) : 'el zorro del peaje';
+      const yes = await ask(`<b class="fz-fq">¿Pagas el peaje?</b><p style="margin:.4em 0 0">El atajo ${LL[k]} tiene peaje: <b>${who}</b> te cobra <b>${o.m.cost} fichas</b> para dejarte pasar.<br><small>Tienes ${p.f} fichas · te quedarían ${p.f - o.m.cost}</small></p>`, [`Sí, pago ${o.m.cost} fichas`, 'No, elijo otro camino']);
+      if (yes === 0) break; continue; }
+    // 🗺️ ver todo el tablero con los caminos marcados y volver a elegir
     const ps = [S.pts[at], S.pts[S.shrineAt]].concat(...opts.map(o => o.path.map(c => S.pts[c]))).filter(Boolean), c0 = ps.reduce((a, v) => a.add(v), new TH.Vector3()).divideScalar(ps.length), ex = Math.max(...ps.map(v => Math.hypot(v.x - c0.x, v.z - c0.z))); const kp = S.st.portrait ? 1.12 : 1, LA = [c0.setY(0).add(new TH.Vector3(0, 0, -ex * .22)), (ex * 1.15 + 5) * kp, (ex * 2.1 + 12) * kp]; S.st.look(...LA); let zt = 0, fr = 0; // la meta y los caminos un poco más abajo: arriba va el panel
     const tags = [], mv = (n) => `${n === 1 ? 'Falta' : 'Faltan'} ${n} ${n === 1 ? 'movimiento' : 'movimientos'}`, tw = Math.max(7, ex * .5) * (S.st.portrait ? 1.75 : 1);
     // carteles en la pantalla (no en 3D): se acomodan solos para no taparse entre ellos ni tapar las casillas del camino, con una línea a su casilla
@@ -892,7 +897,7 @@ const choose = async (i, at, rem = 1) => {
     S.st.upd.push(place);
     await new Promise(r => bk.onclick = r); bk.remove(); hd.remove(); ((_i) => _i >= 0 && S.st.upd.splice(_i, 1))(S.st.upd.indexOf(place)); lab.remove(); tags.forEach(t => { S.st.s.remove(t); if (t.material) { if (t.material.map) t.material.map.dispose(); t.material.dispose(); } if (t.geometry) t.geometry.dispose(); }); S.st.look(G.FZ_JUICE ? new TH.Vector3(n.x, n.y || 0, n.z) : mid, ...(G.FZ_JUICE ? [7.5, 9] : [6, 15])); }
   ((_i) => _i >= 0 && S.st.upd.splice(_i, 1))(S.st.upd.indexOf(pulse)); marks.forEach(m => S.st.s.remove(m)); focus(i);
-  const o = opts[k]; if (k > 0) p.sx.short++; if (o.m.cost) { addF(i, -o.m.cost); await banner(`🦊 Pagas el peaje de ${o.m.cost} fichas`, 900); } return o.b;
+  const o = opts[k]; if (k > 0) p.sx.short++; if (o.m.cost && !S.rev) await payToll(i, o.b, o.m.cost); return o.b;
 };
 // ---------- casillas que brillan al pasar y sellos de goshuin del jugador (artículo «Sello de goshuin») ----------
 const PENT = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
