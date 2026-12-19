@@ -12,7 +12,7 @@
 
   // ---------- dibujos ----------
   const LET = ['A', 'B', 'X', 'Y']; // Xbox, por posición: abajo, derecha, izquierda, arriba
-  const NIN = ['B', 'A', 'Y', 'X']; // Switch, misma posición física
+  const NIN = ['A', 'B', 'X', 'Y']; // Switch: el iPad lo entrega POR LETRA (Mario lo comprobó en v316: el índice 0 es la A del Switch)
   const PSC = ['#8cc4ff', '#ff8d9c', '#f5a8e2', '#71e3c2']; // ✕ ○ □ △ (colores propios, pastel)
   const XBC = ['#7fe07a', '#ff6f6f', '#6fb4ff', '#ffd451'];
   const url = (svg) => `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg).replace(/'/g, '%27')}")`;
