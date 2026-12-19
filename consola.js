@@ -51,6 +51,7 @@
   const GM = Object.fromEntries(GAMES.map(g => [g.k, g]));
   // íconos del Dojo de Gramática (espíritus de palabras) y de las Frases Omamori (gramatica.js)
   const GI = {
+    rpg: '<svg class="ti-ico" viewBox="0 0 100 100"><circle cx="50" cy="52" r="34" fill="#1a0c1e" stroke="#e8c15a" stroke-width="4"/><path d="M50 26 L68 70 L32 70 Z" fill="#f4f0f8" opacity=".9"/><path d="M38 52 L62 52" stroke="#3a2a48" stroke-width="4"/><path d="M14 86 L80 14" stroke="#e8e4ee" stroke-width="7" stroke-linecap="round"/><path d="M14 86 L80 14" stroke="#9aa4b8" stroke-width="2"/><path d="M22 70 L34 82" stroke="#e8c15a" stroke-width="8" stroke-linecap="round"/><path d="M8 92 L20 80" stroke="#8a1420" stroke-width="7" stroke-linecap="round"/><text x="70" y="88" font-size="26" font-weight="900" fill="#ffcf4a" font-family="serif">言</text></svg>',
     gram: '<svg class="ti-ico" viewBox="0 0 100 100"><g stroke="#2b2340" stroke-width="4" stroke-linejoin="round"><path d="M28 14 L52 56 L4 56 Z" fill="#2b2d42"/><circle cx="72" cy="38" r="20" fill="#e63946"/><path d="M50 58 L68 76 L50 94 L32 76 Z" fill="#eaa800"/></g><g fill="#fff"><ellipse cx="22" cy="44" rx="3" ry="4"/><ellipse cx="33" cy="44" rx="3" ry="4"/><ellipse cx="66" cy="38" rx="3" ry="4"/><ellipse cx="78" cy="38" rx="3" ry="4"/><ellipse cx="45" cy="76" rx="2.6" ry="3.4"/><ellipse cx="55" cy="76" rx="2.6" ry="3.4"/></g><path d="M66 46q6 5 12 0" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/><rect x="62" y="62" width="34" height="34" rx="8" fill="#fffaeb" stroke="#2b2340" stroke-width="4"/><text x="79" y="88" text-anchor="middle" font-size="24" font-weight="800" fill="#c92a2a" font-family="serif">字</text></svg>',
     frases: '<svg class="ti-ico" viewBox="0 0 80 110"><path d="M40 4c-6 0-9 4-9 8 0 5 4 7 9 7s9-2 9-7c0-4-3-8-9-8z" fill="none" stroke="#e8c15a" stroke-width="4"/><path d="M33 18l-6 12M47 18l6 12" stroke="#e8c15a" stroke-width="4" stroke-linecap="round"/><path d="M14 34 Q40 22 66 34 L70 100 Q40 108 10 100 Z" fill="#ff5d8a" stroke="#2b2340" stroke-width="4"/><rect x="22" y="48" width="36" height="44" rx="4" fill="#fffaeb" stroke="#e8c15a" stroke-width="3"/><text x="40" y="80" text-anchor="middle" font-size="26" font-weight="800" fill="#b0204f" font-family="serif">言</text></svg>'
   };
@@ -70,6 +71,7 @@
     const carts = [
       cart('path', 'Mi aventura', ['#3fd27e', '#13814a'], I.path(), `${Math.round(pct * 100)}% del plan de hoy`, `<span class="kx-pct">${ring}<b>${Math.round(pct * 100)}%</b></span>`),
       ...(K.gram ? [cart('escuela', 'Escuela de Idiomas', ['#ff9a3d', '#b4361d'], GI.gram, 'Gramática · Frases · Kanji', (() => { const s = K.kanji && K.kanji.stats(P); return s && s.rev ? `<span class="kx-pct" style="width:40px;height:40px;background:#e63946;border-radius:50%;box-shadow:0 0 0 3px #fff;color:#fff"><b style="font-size:15px">${s.rev > 99 ? '99+' : s.rev}</b></span>` : ''; })())] : []),
+      ...(K.rpg ? [cart('rpg', 'El Nombre del Silencio', ['#d8324a', '#3a0a2a'], GI.rpg, (() => { const r = P.rpg; return r && (r.ch || r.st) ? `RPG · Capítulo ${Math.min(12, (r.ch || 0) + 1)}` : 'RPG · Historia épica'; })())] : []),
       cart('arena', 'Arena', ['#7a6bff', '#3523a8'], crit, Object.keys(a.coll || {}).length ? 'Batallas de criaturas' : 'Elige tu criatura'),
       ...GAMES.map(g => cart(g.k, g.n, g.c, g.ico(), g.sub))
     ].join('');
@@ -98,6 +100,7 @@
       setTimeout(() => { el.classList.remove('kx-go');
         if (GM[k]) return T.iris(x, y, GM[k].c[1], () => openTitle(k, P));
         if (k === 'escuela' && K.gram) return T.iris(x, y, '#b4361d', () => K.gram.open('escuela', P));
+        if (k === 'rpg' && K.rpg) return T.iris(x, y, '#3a0a2a', () => K.rpg.open(P));
         const col = getComputedStyle(el).getPropertyValue('--c1').trim() || '#3d8bff'; T.iris(x, y, col, () => tab(k)); }, 280); };
     carts.forEach((c, i) => c.addEventListener('click', (e) => { e.preventDefault(); if (i !== at) sel(i, true); launch(c); }));
     root.querySelectorAll('.kx-rb,.kx-me').forEach(b => b.addEventListener('click', () => launch(b)));

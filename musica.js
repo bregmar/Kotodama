@@ -79,6 +79,7 @@
   const zonaMenu = () => {
     const bd = document.body; if (!bd) return;
     if (G_fz()) return; // la Fiesta controla su música
+    if (K.rpgOn) return; // el RPG (rpg.js) elige su música
     const game = bd.classList.contains('pz-on') || K.inLesson || document.querySelector('.ar-ov.bt, .lesson, .placement');
     const menu = !game && (document.querySelector('.tabs, .who, .kx-title, .ti-hubwrap'));
     const k = menu ? 'inicio' : null; if (k !== want) M.zona(k);
