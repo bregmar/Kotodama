@@ -130,8 +130,14 @@ const sunFollow = (sun, at) => { const TH = T(); if (!SUN_B) { const z = new TH.
   const sc = sun.shadow && sun.shadow.camera, ms = sun.shadow && sun.shadow.mapSize ? sun.shadow.mapSize.x : 2048, tx = sc ? (sc.right - sc.left) / ms : 0, B = SUN_B, v = B.v.copy(at);
   if (tx > 0) { const a = v.dot(B.x), b = v.dot(B.y); v.addScaledVector(B.x, Math.round(a / tx) * tx - a).addScaledVector(B.y, Math.round(b / tx) * tx - b); }
   sun.target.position.copy(v); sun.position.set(v.x + SUN_O[0], v.y + SUN_O[1], v.z + SUN_O[2]); };
-const MIX = new Set(); let mixT = 0;
-const mixLoop = (t) => { const dt = Math.min(.05, mixT ? (t - mixT) / 1000 : 0); mixT = t; const now = performance.now(); MIX.forEach(a => { if (now - a.seen < 300) a.tick(dt); else if (a.seen && now - a.seen > 60000) MIX.delete(a); }); if (MIX.size) requestAnimationFrame(mixLoop); else mixT = 0; };
+// Animación de los personajes. Mario 2026-12-19: «los personajes en la plataforma siguen temblando… el temblor no debe ocurrir nunca».
+// Antes cada personaje que se dibujaba por primera vez podía arrancar otro bucle (3 o más a la vez): los extra volvían a «relajar»
+// los huesos sobre el resultado anterior y el cuadro dibujado dependía de en qué orden corrían. Ahora hay un solo paso por cuadro
+// (mixStep), el tablero lo llama justo antes de dibujar (pose y dibujo del mismo instante) y el bucle propio solo cubre otras pantallas.
+const MIX = new Set(); let mixT = 0, mixRun = false;
+const mixStep = (t) => { if (t === mixT) return; const dt = Math.max(0, Math.min(.05, mixT ? (t - mixT) / 1000 : 0)); mixT = t; const now = performance.now(); MIX.forEach(a => { if (now - a.seen < 300) a.tick(dt); else if (a.seen && now - a.seen > 60000) MIX.delete(a); }); };
+const mixLoop = (t) => { mixStep(t); if (MIX.size) requestAnimationFrame(mixLoop); else { mixRun = false; mixT = 0; } };
+const mixOn = (A) => { if (!MIX.has(A)) MIX.add(A); if (!mixRun) { mixRun = true; requestAnimationFrame(mixLoop); } };
 // Costuras: los vértices repetidos en la misma posición (bordes de la textura) reciben el mismo peso, y en la frontera entre
 // piezas (brazo-torso, pierna-cadera) el peso se suaviza unas vueltas: así no se abren grietas ni se forman losas al moverse.
 const seam = (g, si, sw, H, B, xHip, noCut) => { const side = (b) => { const nm = B && B[b] ? B[b].name : ''; return /^Left/.test(nm) ? 'L' : /^Right/.test(nm) ? 'R' : ''; }; const pos = g.attributes.position, n = pos.count, key = new Map(), wid = new Int32Array(n); let m = 0;
@@ -217,7 +223,10 @@ const pjFix = (m) => { const TH = T(), rest = []; let mi = 0; const ckBase = PJK
 // espinilla a medias: los brazos y las piernas se mueven como piezas de un muñeco, sin estirarse ni aplanarse.
 const RELAX = (b, gr, auto) => gr === 'head' || /^Spine/.test(b.name) || /Foot|Toe|Hand/.test(b.name) ? 1 : gr === 'torso' ? .55 : gr === 'arm' ? (auto ? .75 : .8) : /Leg$/.test(b.name) && !/UpLeg/.test(b.name) ? (auto ? .5 : .3) : .55;
 const RELAX0 = (b, gr) => /Hand/.test(b.name) ? .6 : /Toe/.test(b.name) ? .6 : /Foot/.test(b.name) ? .3 : gr === 'arm' ? .1 : gr === 'leg' ? .05 : 0;
-const relax = (rest) => { for (const r of rest) { const [b, q, gr, p0, s0] = r; const k = r[5] != null ? r[5] : (r[5] = rest.cc0 ? RELAX0(b, gr) : RELAX(b, gr, rest.auto)); b.quaternion.slerp(q, k); if (k === 1 || !rest.cc0 && (gr === 'head' || /^Spine/.test(b.name))) { b.position.copy(p0); b.scale.copy(s0); } else if (gr !== 'torso') b.scale.copy(s0); } };
+// relax es idempotente: si la animación no volvió a escribir el hueso (three solo escribe cuando el valor cambia), se parte del valor
+// de la animación guardado y no del ya relajado; así el resultado no depende de cuántas veces se llame por cuadro (antes «temblaba»)
+const relax = (rest) => { for (const r of rest) { const [b, q, gr, p0, s0] = r; const k = r[5] != null ? r[5] : (r[5] = rest.cc0 ? RELAX0(b, gr) : RELAX(b, gr, rest.auto));
+    if (!r[6]) { r[6] = b.quaternion.clone(); r[7] = b.quaternion.clone().set(9, 9, 9, 9); } if (b.quaternion.equals(r[7])) b.quaternion.copy(r[6]); else r[6].copy(b.quaternion); b.quaternion.slerp(q, k); r[7].copy(b.quaternion); if (k === 1 || !rest.cc0 && (gr === 'head' || /^Spine/.test(b.name))) { b.position.copy(p0); b.scale.copy(s0); } else if (gr !== 'torso') b.scale.copy(s0); } };
 const FAN = G.FZ_FAN = { s: .16, p: [.06, .02, .05], r: [0, 0, -1.8] }; // tamaño, posición y giro en la mano (medidos con fotos de prueba)
 // abanico sensu de la geisha (el modelo 3D salió sin él): papel rojo con varillas doradas y flores de cerezo, en su mano derecha
 const pjFan = (m, h) => { const TH = T(); let hb = null; m.traverse(o => { if (!hb && o.isBone && /RightHand$/.test(o.name)) hb = o; }); if (!hb) return;
@@ -283,7 +292,7 @@ const pjMon = async (k, h) => {
   g.userData.force = (n, ts = 1) => { if (CA) CA.act(n, 2.5); if (!acts[n]) return; go(n, .2, n === 'jump' || n === 'cheer' ? .2 : 0); if (cur) cur.timeScale = ts; until = performance.now() + 864e5; };
   g.userData.act = (n, secs) => { if (K.VOZ) K.VOZ.act(k, n, g); if (FACE && n === 'jump') sfx.whoosh(); if (n === 'bow' && k !== 'samurai' && k !== 'monje' && k !== 'geisha' || n === 'skip') n = 'cheer'; if (n === 'cheer' && acts.banzai) { const C = G.FZ_ANIM.CHEERS.filter(x => acts[x] && !(x === 'cheer' && k === 'inoshishi')); n = C[Math.floor(Math.random() * C.length)]; } /* festejos variados (CC0 + hechos aquí) */ else if (n === 'cheer' && k === 'inoshishi') n = 'jump'; /* su brazo derecho estira la ropa al festejar */ if (CA) CA.act(n, n === 'jump' ? .6 : secs || ONCE[n]); if (!acts[n]) return; go(n, .25, n === 'jump' || n === 'cheer' ? .2 : 0); until = performance.now() + 1000 * (secs || ONCE[n] || 2); };
   g.userData.mood = (n, secs) => { if (K.VOZ) K.VOZ.mood(k, n, g); return CA && CA.set(n, secs); }; /* voz propia del personaje (voces.js) */ // gesto de la cara: happy, win, sad, cry, angry, hurt, dizzy, wow, focus, effort, smile, sleep
-  m.traverse(o => { if (o.isSkinnedMesh || o.isMesh) o.onBeforeRender = () => { if (!A.seen) { MIX.add(A); if (MIX.size === 1 || !mixT) requestAnimationFrame(mixLoop); } A.seen = performance.now(); }; });
+  m.traverse(o => { if (o.isSkinnedMesh || o.isMesh) o.onBeforeRender = () => { if (!A.seen || !MIX.has(A)) mixOn(A); A.seen = performance.now(); }; });
   go('idle', 0, Math.random() * 3); mixer.update(0); return g;
 };
 const act = (o, n, secs) => o && o.userData && o.userData.act && o.userData.act(n, secs);
@@ -369,6 +378,7 @@ class Stage {
     if (this.free) this.free(); else this.camP.lerp(this.camT, .06); /* this.free: mapa libre con el control (fiesta-mando.js) */ this.cam.position.copy(this.camP); this.cam.lookAt(this.camAt); if (this.post && !this.render2 && !this.free) this.post(dt); // p. ej. que quepan todos los jugadores (fiesta-vista.js)
     if (this.s.userData.sun) sunFollow(this.s.userData.sun, this.camAt);
     if (this.lk) this.lk.frame(dt, t);
+    try { mixStep(now); } catch (e) { loopErr(e); } // personajes animados justo antes de dibujar
     try { if (this.render2) this.render2(this.r); else if (!(this.lk && !this.noLk && this.lk.render(this.r, this.s, this.cam))) this.r.render(this.s, this.cam); }
     catch (e) { loopErr(e); if (this.lk && !this.noLk) this.noLk = true; else if (this.render2) this.render2 = null; } }
   look(at, dist = 12, h = 10, side = 0) { this.camAt.lerp(at, 1); const o = this.orb && this.orbOn ? this.orb : null, z = o ? o.zoom : 1, y = o ? o.yaw : 0, dd = dist * (this.portrait ? 1.3 : 1) * z, hh = h * (this.portrait ? 1.25 : 1) * z * (o ? o.tilt : 1);
