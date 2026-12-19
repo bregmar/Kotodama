@@ -95,7 +95,15 @@
     const sEdge = sd && h.sd !== sd; h.sd = sd;
     const E = {}; for (let j = 0; j < 17; j++) E[j] = edge(j); // siempre se leen todos, para que nada quede «apretado» al cambiar de pantalla
     if (!sc) return false;
-    if (sc.kind === 'quiz') { [0, 1, 2].forEach(q => { if (E[q] && sc.opts[q]) tap(sc.opts[q]); }); return true; }
+    if (sc.kind === 'quiz') { const o = sc.opts, qz = o[0] && o[0].closest('.ar-quiz');
+      if (h.qEl !== qz) { h.qEl = qz; h.qi = null; }
+      // cruceta o palanca: un cuadro amarillo recorre las respuestas y cualquier botón (A, B, X, Y, +) elige la marcada (Mario: «salieron los botones pero no funcionaron»)
+      const dir = ['L', 'U'].some(d => E[DIR_BTN[d]] || (sEdge && sd === d)) ? -1 : ['R', 'D'].some(d => E[DIR_BTN[d]] || (sEdge && sd === d)) ? 1 : 0;
+      if (dir && o.length) { h.qi = h.qi == null ? (dir > 0 ? 0 : o.length - 1) : Math.max(0, Math.min(o.length - 1, h.qi + dir)); o.forEach((b, q) => b.classList.toggle('gp-focus', q === h.qi)); if (K.sfx && K.sfx.tap) try { K.sfx.tap(); } catch (e) { } }
+      const any = [0, 1, 2, 3, 9].some(j => E[j]);
+      if (h.qi != null && o[h.qi]) { if (any) tap(o[h.qi]); }
+      else { [0, 1, 2].forEach(q => { if (E[q] && o[q]) tap(o[q]); }); if (E[3] || E[9]) { h.qi = 0; o.forEach((b, q) => b.classList.toggle('gp-focus', q === 0)); } } /* Y / +: si el botón no tiene sello, aparece el cuadro para elegir con la cruceta */
+      return true; }
     if (sc.wait) return true;
     MOVE_BTN.forEach((j, q) => { if (E[j] && sc.moves[q]) { const b = sc.moves[q]; if (b.disabled) { b.classList.add('agp-no'); setTimeout(() => b.classList.remove('agp-no'), 380); if (K.sfx && K.sfx.wrong) try { K.sfx.wrong(); } catch (e) { } } else tap(b); } });
     if (sc.fin && FIN_BTN.some(j => E[j])) tap(sc.fin);
