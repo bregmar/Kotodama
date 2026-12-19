@@ -30,36 +30,127 @@ if (!document.getElementById('fzvs2-css')) { const s = document.createElement('s
 .fzs-seq.fzs-mine.up::before{top:auto;bottom:-12px;border-bottom:0;border-top:12px solid var(--c)}
 @media (max-width:560px),(max-height:540px){.fzs-seq.fzs-mine{font-size:22px;gap:2px;padding:4px 6px}.fzs-seq.fzs-mine span{width:24px}}
 .fzs-time{position:absolute;left:50%;top:92px;transform:translateX(-50%);font:900 46px 'Potta One',system-ui;color:#fff;text-shadow:0 3px 10px #000a;background:#0004;padding:4px 22px;border-radius:20px;transition:opacity .6s}
+
+/* premium (2026-12-19): flechas en fichas de laca y oro, zona de deslizar de cristal */
+.fzs-seq{background:linear-gradient(#2a1a12,#140b07);border:3px solid #e0b04a;box-shadow:0 0 0 3px var(--c),0 6px 14px #0006,inset 0 1px 0 #fff3;align-items:center;color:#f6e7c8}
+.fzs-seq span{display:flex;align-items:center;justify-content:center;height:40px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#4a3426,#1d120c);box-shadow:inset 0 0 0 2px #a8802f;color:#e9dcc0}
+.fzs-seq span .kz-a{width:70%;height:70%}.fzs-seq span.ok{color:#ffd45a;background:radial-gradient(circle at 35% 30%,#6b4c1c,#2a1a08);transform:scale(.82)}
+.fzs-seq span.nx{color:#fff;background:radial-gradient(circle at 35% 30%,#ff6a5a,#b0161c);box-shadow:inset 0 0 0 2px #ffd45a,0 0 12px #ff5a4a;transform:scale(1.18)}
+.fzs-seq span.kz-n{width:auto!important;border-radius:14px;padding:0 8px 0 2px;background:none;box-shadow:none;font:900 22px 'Potta One',system-ui;color:#ffd45a;gap:2px}.fzs-seq .kz-w{width:34px;height:34px}
+.fzs-seq span.kz-done{background:none;box-shadow:none}.fzs-seq span.kz-done .kz-a{width:100%;height:100%}
+.fzs-zone{border:3px solid #e0b04acc;background:radial-gradient(ellipse at 50% 30%,#ffffff2e,#0000001f);box-shadow:0 0 0 3px var(--c),inset 0 0 30px #0003;backdrop-filter:blur(2px)}
+.fzs-zone .big{opacity:.75;font-size:0}.fzs-zone .hint{font-family:'Potta One',system-ui;letter-spacing:.5px}
+.fzs-trail{width:20px;height:20px;margin:-10px;background:radial-gradient(circle,#fff,#ffd45a 45%,#ffd45a00 70%);opacity:.9}
+@media (max-width:560px),(max-height:540px){.fzs-seq span{height:28px}.fzs-seq .kz-w{width:26px;height:26px}.fzs-seq span.kz-n{font-size:17px}}
 `; document.head.appendChild(s); }
+
+// tōrō de piedra (kasuga-dōrō): base, poste, chūdai, cámara del fuego con ventanas que brillan, techo hexagonal y hōju
+const toroKit = (TH) => { const stone = new TH.MeshStandardMaterial({ map: stoneTex(TH), roughness: .92 });
+  const fire = cvTex(TH, 256, 64, (c, w, h) => { c.fillStyle = '#8f8b80'; c.fillRect(0, 0, w, h); for (let k = 0; k < 6; k++) { const x = k * w / 6 + 8, ww = w / 6 - 16; const g = c.createRadialGradient(x + ww / 2, h * .55, 2, x + ww / 2, h * .55, 26); g.addColorStop(0, '#fff2b0'); g.addColorStop(.5, '#ffb03a'); g.addColorStop(1, '#a0420a'); c.fillStyle = g; if (k % 3 === 0) c.fillRect(x, 10, ww, h - 20); else { c.beginPath(); c.arc(x + ww / 2, h * .5, 12, 0, 7); c.fill(); } } });
+  const emi = new TH.MeshStandardMaterial({ map: fire, emissive: 0xffffff, emissiveMap: fire, emissiveIntensity: .9, roughness: .8 });
+  const moss = new TH.MeshStandardMaterial({ color: 0x5d6e3a, roughness: 1 });
+  const G6 = (a, b, h, n = 6) => new TH.CylinderGeometry(a, b, h, n);
+  return { stone, emi, moss, parts: [[G6(.36, .4, .12), 'stone', .06], [G6(.3, .34, .08), 'stone', .16], [G6(.1, .12, .52, 14), 'stone', .46], [G6(.28, .14, .13), 'stone', .78], [G6(.2, .2, .27), 'emi', .98], [G6(.46, .42, .05), 'stone', 1.14], [new TH.ConeGeometry(.42, .2, 6), 'stone', 1.26], [G6(.07, .09, .06, 10), 'stone', 1.38], [new TH.SphereGeometry(.075, 14, 10), 'stone', 1.45], [new TH.ConeGeometry(.05, .09, 10), 'stone', 1.53], [G6(.42, .46, .02, 14), 'moss', .01]] }; };
+const toro = (TH, K) => { const g = new TH.Group(); K.parts.forEach(([geo, m, y]) => { const o = new TH.Mesh(geo, K[m]); o.position.y = y; o.castShadow = m !== 'moss'; o.receiveShadow = true; g.add(o); });
+  // puntas del techo levantadas (warabi-de)
+  for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3, c = new TH.Mesh(K.curl || (K.curl = new TH.ConeGeometry(.035, .1, 6)), K.stone); c.position.set(Math.cos(a) * .44, 1.2, Math.sin(a) * .44); c.rotation.set(Math.sin(a) * -.9, 0, Math.cos(a) * .9); g.add(c); }
+  const l = new TH.PointLight(0xffa040, .0, 2.2); g.userData.light = l; return g; };
+// cerca de cuerda sagrada (shimenawa) sobre estacas, con papeles shide en zigzag
+const ropeRing = (TH, R) => { const g = new TH.Group(); const rope = new TH.Mesh(new TH.TorusGeometry(R, .085, 10, 120), new TH.MeshStandardMaterial({ map: strawTex(TH, [40, 1]), roughness: .85 })); rope.rotation.x = Math.PI / 2; rope.position.y = .42; rope.castShadow = true; g.add(rope);
+  const stake = new TH.MeshStandardMaterial({ map: woodTex(TH, '#7a5030', '#3e2410', 3), roughness: .8 }), sg = new TH.CylinderGeometry(.06, .07, .62, 8), cap = new TH.CylinderGeometry(.075, .06, .05, 8);
+  const sh = cvTex(TH, 64, 128, (c, w, h) => { c.fillStyle = '#fffdf6'; c.beginPath(); c.moveTo(8, 0); c.lineTo(40, 0); c.lineTo(40, 30); c.lineTo(56, 30); c.lineTo(56, 64); c.lineTo(40, 64); c.lineTo(40, 96); c.lineTo(56, 96); c.lineTo(56, 128); c.lineTo(28, 128); c.lineTo(28, 96); c.lineTo(12, 96); c.lineTo(12, 64); c.lineTo(28, 64); c.lineTo(28, 30); c.lineTo(8, 30); c.closePath(); c.fill(); c.strokeStyle = '#d9d0bc'; c.stroke(); });
+  const shm = new TH.MeshStandardMaterial({ map: sh, transparent: true, alphaTest: .4, side: 2, roughness: .9 }), shg = new TH.PlaneGeometry(.16, .32);
+  for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, x = Math.cos(a) * R, z = Math.sin(a) * R; const s = new TH.Mesh(sg, stake); s.position.set(x, .31, z); s.castShadow = true; g.add(s); const c = new TH.Mesh(cap, stake); c.position.set(x, .64, z); g.add(c);
+    const b = a + Math.PI / 16, p = new TH.Mesh(shm.map ? shg : shg, shm); p.position.set(Math.cos(b) * R, .25, Math.sin(b) * R); p.rotation.y = -b + Math.PI / 2; g.add(p); }
+  return g; };
+// suelo de grava rastrillada en círculos
+const gravelTex = (TH) => cvTex(TH, 512, 512, (c, w, h) => { const r = nz(9); c.fillStyle = '#e6dcc2'; c.fillRect(0, 0, w, h); for (let k = 0; k < 5000; k++) { const v = 190 + r() * 60 | 0; c.fillStyle = `rgba(${v},${v - 8},${v - 26},.5)`; c.fillRect(r() * w, r() * h, 2, 2); }
+  c.lineWidth = 3; for (let rr = 20; rr < w * .5; rr += 12) { c.strokeStyle = 'rgba(150,130,95,.35)'; c.beginPath(); c.arc(w / 2, h / 2, rr, 0, 7); c.stroke(); c.strokeStyle = 'rgba(255,250,235,.4)'; c.beginPath(); c.arc(w / 2, h / 2, rr + 3, 0, 7); c.stroke(); } });
+const ONI_SVG = `<svg viewBox="0 0 40 40" width="18" height="18" style="vertical-align:-3px;margin-right:3px"><path d="M9 14 L6 3 L15 10 Z M31 14 L34 3 L25 10 Z" fill="#f4e2b8" stroke="#6b4a1a" stroke-width="1.5"/><ellipse cx="20" cy="22" rx="14" ry="14" fill="#e0342a" stroke="#6e0a08" stroke-width="2"/><path d="M11 19 L18 21 M29 19 L22 21" stroke="#2a0a06" stroke-width="3" stroke-linecap="round"/><circle cx="14" cy="23" r="2.6" fill="#ffd45a"/><circle cx="26" cy="23" r="2.6" fill="#ffd45a"/><path d="M12 30 Q20 35 28 30" fill="#fff" stroke="#6e0a08" stroke-width="1.5"/></svg>`;
+const RUN_SVG = `<svg viewBox="0 0 40 40" width="18" height="18" style="vertical-align:-3px;margin-right:3px"><circle cx="24" cy="7" r="5" fill="currentColor"/><path d="M22 13 L14 22 L8 20 M18 18 L24 26 L20 36 M24 26 L32 30 M20 16 L30 18" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 // ===================== VS 7) Molinetes al Viento (kazaguruma): deslizar el dedo =====================
 const ARW = ['↑', '→', '↓', '←'], PINC = [[0xff4d6d, 0xffd45a], [0x3d8bff, 0xffffff], [0x3cc47c, 0xffd45a], [0x9b6bff, 0xff8ad8], [0xff7a1a, 0x3dd6ff]];
-const pinwheel = (TH, c1, c2) => { const g = new TH.Group(), hub = new TH.Group(); g.add(hub); for (let k = 0; k < 4; k++) { const geo = new TH.BufferGeometry(); geo.setAttribute('position', new TH.Float32BufferAttribute([0, 0, 0, .55, 0, 0, .55, .55, .02], 3)); geo.computeVertexNormals();
-    const m = new TH.Mesh(geo, new TH.MeshStandardMaterial({ color: k % 2 ? c2 : c1, side: 2, roughness: .6 })); m.rotation.z = k * Math.PI / 2; hub.add(m); }
-  const pin = new TH.Mesh(new TH.SphereGeometry(.06, 8, 6), new TH.MeshStandardMaterial({ color: 0xffffff })); hub.add(pin); const stick = new TH.Mesh(new TH.CylinderGeometry(.025, .025, 1.3, 6), new TH.MeshStandardMaterial({ color: 0xd9b77a })); stick.position.set(0, -.65, -.03); g.add(stick); g.userData.hub = hub; return g; };
+// ---------- piezas premium (Mario 2026-12-19: nivel consola en objetos, nada de emojis ni figuras de bolitas) ----------
+const cvTex = (TH, w, h, draw, rep) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h); const t = new TH.CanvasTexture(cv); t.colorSpace = TH.SRGBColorSpace || 'srgb'; if (rep) { t.wrapS = t.wrapT = 1000; t.repeat.set(rep[0], rep[1]); } t.anisotropy = 4; return t; };
+const nz = (s) => { let v = s; return () => (v = (v * 16807) % 2147483647) / 2147483647; };
+// madera con veta (tablones verticales u horizontales)
+const woodTex = (TH, base = '#8a5a2b', dark = '#5a3416', planks = 6, rep) => cvTex(TH, 256, 256, (c, w, h) => { const r = nz(11); c.fillStyle = base; c.fillRect(0, 0, w, h);
+  for (let k = 0; k < planks; k++) { const x0 = k * w / planks; c.fillStyle = `rgba(0,0,0,${.04 + r() * .1})`; c.fillRect(x0, 0, w / planks, h); c.strokeStyle = dark; c.lineWidth = 2; c.beginPath(); c.moveTo(x0, 0); c.lineTo(x0, h); c.stroke();
+    c.strokeStyle = 'rgba(40,20,5,.22)'; c.lineWidth = 1; for (let j = 0; j < 7; j++) { const xx = x0 + 4 + r() * (w / planks - 8); c.beginPath(); c.moveTo(xx, 0); for (let y = 0; y <= h; y += 16) c.lineTo(xx + Math.sin(y * .05 + j) * 2.5, y); c.stroke(); } } }, rep);
+// papel washi con fibras (se tiñe con el color del material)
+const washiTex = (TH) => cvTex(TH, 128, 128, (c, w, h) => { const r = nz(5); c.fillStyle = '#fbf7ee'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(150,130,100,.18)'; c.lineWidth = .8; for (let k = 0; k < 70; k++) { const x = r() * w, y = r() * h, a = r() * 6.3, l = 4 + r() * 12; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + Math.cos(a) * l * .5 + 2, y + Math.sin(a) * l * .5, x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke(); }
+  const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, 'rgba(255,255,255,.25)'); g.addColorStop(1, 'rgba(0,0,0,.08)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
+// piedra con musgo
+const stoneTex = (TH) => cvTex(TH, 256, 256, (c, w, h) => { const r = nz(23); c.fillStyle = '#a7a397'; c.fillRect(0, 0, w, h); for (let k = 0; k < 900; k++) { const v = 120 + r() * 90 | 0; c.fillStyle = `rgba(${v},${v - 4},${v - 14},.35)`; c.fillRect(r() * w, r() * h, 2 + r() * 4, 2 + r() * 4); }
+  for (let k = 0; k < 14; k++) { const x = r() * w, y = h * (.55 + r() * .45), rr = 8 + r() * 22, g = c.createRadialGradient(x, y, 0, x, y, rr); g.addColorStop(0, 'rgba(84,120,52,.55)'); g.addColorStop(1, 'rgba(84,120,52,0)'); c.fillStyle = g; c.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
+  c.strokeStyle = 'rgba(60,55,45,.35)'; c.lineWidth = 1.2; for (let k = 0; k < 6; k++) { c.beginPath(); let x = r() * w, y = r() * h; c.moveTo(x, y); for (let j = 0; j < 5; j++) { x += (r() - .5) * 40; y += r() * 26; c.lineTo(x, y); } c.stroke(); } });
+// paja trenzada (cuerda shimenawa / fardo de paja)
+const strawTex = (TH, rep, diag = 1) => cvTex(TH, 128, 128, (c, w, h) => { const r = nz(3); c.fillStyle = '#d9b45a'; c.fillRect(0, 0, w, h); for (let k = 0; k < 160; k++) { const v = r(); c.strokeStyle = v < .3 ? 'rgba(150,110,40,.6)' : v < .6 ? 'rgba(250,225,140,.7)' : 'rgba(190,150,60,.5)'; c.lineWidth = 1 + r() * 1.5; const x = r() * w; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + diag * 40, h); c.stroke(); c.beginPath(); c.moveTo(x - w, 0); c.lineTo(x - w + diag * 40, h); c.stroke(); }
+  if (diag) for (let k = 0; k < 4; k++) { c.strokeStyle = 'rgba(110,75,20,.55)'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, k * 32 + 4); c.lineTo(w, k * 32 + 4 + 18); c.stroke(); } }, rep);
+
+// kazaguruma: 4 pétalos de washi doblados (cara + pliegue), clavo dorado y palito de laca
+const kazaKit = (TH) => { const L = .55, tri = (a) => { const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(a, 3)); g.setAttribute('uv', new TH.Float32BufferAttribute(a.flatMap((v, i) => i % 3 === 2 ? [] : [v / L * .5 + .5]), 2)); g.computeVertexNormals(); return g; };
+  const O = [0, 0, 0], A = [L, 0, 0], Mi = [L * .6, L * .32, .08], B = [L * .98, L * .92, .22];
+  const washi = washiTex(TH);
+  return { flat: tri([...O, ...A, ...Mi, ...A, ...B, ...Mi]), curl: tri([...O, ...Mi, ...B]), washi,
+    hub: new TH.CylinderGeometry(.075, .075, .05, 20).rotateX(Math.PI / 2), hub2: new TH.CylinderGeometry(.12, .12, .02, 20).rotateX(Math.PI / 2),
+    stick: new TH.CylinderGeometry(.022, .027, 1.3, 10), band: new TH.CylinderGeometry(.032, .032, .035, 12),
+    gold: new TH.MeshStandardMaterial({ color: 0xe8b84a, metalness: .85, roughness: .25 }), lac: new TH.MeshStandardMaterial({ color: 0xb0161c, metalness: .1, roughness: .22 }), black: new TH.MeshStandardMaterial({ color: 0x1a1210, metalness: .1, roughness: .3 }),
+    mats: new Map(), mat(c, tone) { const k = c + ':' + tone; if (!this.mats.has(k)) { const col = new TH.Color(c); if (tone) col.lerp(new TH.Color(0xffffff), tone); this.mats.set(k, new TH.MeshStandardMaterial({ color: col, map: washi, side: 2, roughness: .7, emissive: col.clone().multiplyScalar(.22) })); } return this.mats.get(k); } }; };
+const pinwheel = (TH, c1, c2, K) => { K = K || kazaKit(TH); const g = new TH.Group(), hub = new TH.Group(); g.add(hub);
+  for (let k = 0; k < 4; k++) { const p = new TH.Group(); p.rotation.z = k * Math.PI / 2; const f = new TH.Mesh(K.flat, K.mat(k % 2 ? c2 : c1, 0)), cu = new TH.Mesh(K.curl, K.mat(k % 2 ? c1 : c2, .35)); f.castShadow = cu.castShadow = true; p.add(f, cu); hub.add(p); }
+  const h2 = new TH.Mesh(K.hub2, K.lac); h2.position.z = .02; hub.add(h2); const h1 = new TH.Mesh(K.hub, K.gold); h1.position.z = .05; hub.add(h1);
+  const stick = new TH.Mesh(K.stick, K.lac); stick.position.set(0, -.65, -.04); g.add(stick); [-.1, -.95].forEach(y => { const b = new TH.Mesh(K.band, K.gold); b.position.set(0, y, -.04); g.add(b); }); const cap = new TH.Mesh(K.band, K.black); cap.position.set(0, -1.29, -.04); g.add(cap);
+  g.userData.hub = hub; return g; };
+// puesto de molinetes (kazaguruma-ya): mostrador de tablones, tabla de laca, noren 風車 y fardo de paja donde se clavan
+const kazaStall = (TH, col, side) => { const g = new TH.Group(); const wood = new TH.MeshStandardMaterial({ map: woodTex(TH, '#9a6a3a', '#5a3416', 6), roughness: .7 });
+  const body = new TH.Mesh(new TH.BoxGeometry(2.3, .62, .6), wood); body.position.y = .31; body.castShadow = body.receiveShadow = true; g.add(body);
+  const top = new TH.Mesh(new TH.BoxGeometry(2.46, .07, .74), new TH.MeshStandardMaterial({ color: 0x241410, roughness: .25, metalness: .1 })); top.position.y = .655; g.add(top);
+  const trim = new TH.Mesh(new TH.BoxGeometry(2.48, .02, .76), new TH.MeshStandardMaterial({ color: 0xe0b04a, metalness: .8, roughness: .3 })); trim.position.y = .69; g.add(trim);
+  const nTex = cvTex(TH, 512, 128, (c, w, h) => { c.fillStyle = '#1d2f5e'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(255,255,255,.14)'; c.lineWidth = 3; for (let y = 18; y < h; y += 26) for (let x = -20; x < w; x += 40) { c.beginPath(); c.arc(x + (y / 26 % 2) * 20, y, 18, Math.PI, 0); c.stroke(); }
+    c.fillStyle = '#' + new TH.Color(col).getHexString(); c.fillRect(0, h - 14, w, 14); for (let k = 1; k < 4; k++) { c.fillStyle = '#0c1630'; c.fillRect(k * w / 4 - 2, 0, 4, h - 14); }
+    c.fillStyle = '#fff7e6'; c.font = '900 64px "Hiragino Mincho ProN","Yu Mincho",serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('風 車', w / 2, h / 2 - 6); });
+  const nor = new TH.Mesh(new TH.PlaneGeometry(2.1, .5), new TH.MeshStandardMaterial({ map: nTex, roughness: .9 })); nor.position.set(0, .33, .305); g.add(nor);
+  const bale = new TH.Mesh(new TH.CylinderGeometry(.17, .17, 2.25, 18), new TH.MeshStandardMaterial({ map: strawTex(TH, [3, 1]), roughness: .9 })); bale.rotation.z = Math.PI / 2; bale.position.set(0, .8, 0); bale.castShadow = true; g.add(bale);
+  const rope = new TH.MeshStandardMaterial({ color: 0x6b3a14, roughness: .8 }); [-.95, 0, .95].forEach(x => { const t = new TH.Mesh(new TH.TorusGeometry(.172, .02, 6, 20), rope); t.rotation.y = Math.PI / 2; t.position.set(x, .8, 0); g.add(t); });
+  const post = new TH.MeshStandardMaterial({ color: 0x241410, roughness: .3 }); [-1.18, 1.18].forEach(x => { const p = new TH.Mesh(new TH.CylinderGeometry(.035, .04, 1.95, 8), post); p.position.set(x, .98, -.28); g.add(p); });
+  const bar = new TH.Mesh(new TH.CylinderGeometry(.03, .03, 2.42, 8), post); bar.rotation.z = Math.PI / 2; bar.position.set(0, 1.94, -.28); g.add(bar);
+  const sTex = cvTex(TH, 128, 256, (c, w, h) => { c.fillStyle = '#f6ecd4'; c.fillRect(0, 0, w, h); c.strokeStyle = '#b0161c'; c.lineWidth = 8; c.strokeRect(6, 6, w - 12, h - 12); c.fillStyle = '#1a1210'; c.font = '900 70px "Hiragino Mincho ProN","Yu Mincho",serif'; c.textAlign = 'center'; c.fillText('風', w / 2, 100); c.fillText('車', w / 2, 190); });
+  const sign = new TH.Mesh(new TH.PlaneGeometry(.26, .52), new TH.MeshStandardMaterial({ map: sTex, side: 2, roughness: .8 })); sign.position.set(side * 1.0, 1.62, -.26); g.add(sign); g.userData.sign = sign;
+  return g; };
+// hoja verde que vuela con el viento (malla, no emoji)
+const leafMat = (TH) => new TH.MeshStandardMaterial({ map: cvTex(TH, 64, 64, (c) => { c.translate(32, 32); c.rotate(-.6); const g = c.createLinearGradient(-24, 0, 24, 0); g.addColorStop(0, '#2f8a3a'); g.addColorStop(1, '#8ad65a'); c.fillStyle = g; c.beginPath(); c.moveTo(-26, 0); c.quadraticCurveTo(0, -16, 26, 0); c.quadraticCurveTo(0, 16, -26, 0); c.fill(); c.strokeStyle = '#1f5a26'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(-24, 0); c.lineTo(24, 0); c.stroke(); }), transparent: true, alphaTest: .3, side: 2, roughness: .6 });
+// íconos SVG de la barra de flechas
+const KZ_SVG = { arrow: (d) => `<svg viewBox="0 0 40 40" class="kz-a" style="transform:rotate(${d * 90}deg)"><path d="M20 5 L33 21 H25 V34 H15 V21 H7 Z" fill="currentColor" stroke="#0005" stroke-width="1.5" stroke-linejoin="round"/></svg>`,
+  wheel: `<svg viewBox="0 0 40 40" class="kz-w"><g transform="translate(20 20)">${[0, 1, 2, 3].map(k => `<path transform="rotate(${k * 90})" d="M0 0 L16 0 L15 14 Z" fill="${['#ff4d6d', '#ffd45a', '#3d8bff', '#3cc47c'][k]}" stroke="#4a2a10" stroke-width="1.2"/>`).join('')}<circle r="3.6" fill="#e8b84a" stroke="#7a5414"/></g></svg>`,
+  check: `<svg viewBox="0 0 40 40" class="kz-a"><circle cx="20" cy="20" r="17" fill="#e8b84a" stroke="#7a5414" stroke-width="2"/><path d="M11 21 L18 28 L30 13" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  swipe: `<svg viewBox="0 0 80 80" width="64" height="64"><g fill="#fff" opacity=".8">${[0, 1, 2, 3].map(k => `<path transform="rotate(${k * 90} 40 40)" d="M40 4 L50 16 H44 V28 H36 V16 H30 Z"/>`).join('')}<circle cx="40" cy="40" r="9" fill="none" stroke="#fff" stroke-width="4"/></g></svg>` };
+
 DUEL.kaze = { n: 'Molinetes al Viento', e: '🎐', noDress: true, d: 'En las fiestas de verano venden molinetes de papel (kazaguruma). Arriba ves de dónde debe soplar el viento: desliza el dedo en tu mitad de la pantalla en esa dirección, una flecha tras otra. Si te equivocas, el viento se corta un momento. ¡Gana quien haga girar sus 5 molinetes primero!', how: () => '👆 Desliza en tu lado',
   run: async (S0) => { const C = X(), F = Z(), H = V(), TH = T(), st = S0.st, sc = st.newScene('#8fd0ff', '#d9f2ff', '#fff6e0'); st.setScene(sc); F.floor(sc, 0x9fd36a, 80); H.backdrop(sc, -7);
     const rand = H.seeded(ri(1e9)), LEN = [3, 4, 4, 5, 5], seqs = LEN.map(n => [...Array(n)].map(() => Math.floor(rand() * 4)));
-    const P = [];
-    for (let i = 0; i < 2; i++) { const x = i ? 1.6 : -1.6; const stand = mesh(new TH.BoxGeometry(2.3, .7, .6), Mt(0x8a5a2b), x, .35, .4); sc.add(stand);
-      const wh = PINC.map((c, k) => { const w = pinwheel(TH, c[0], c[1]); w.position.set(x - .84 + k * .42, 1.2 + (k % 2) * .18, .4); w.scale.setScalar(.36); sc.add(w); return w; });
+    const P = [], KZ = kazaKit(TH), LEAF = leafMat(TH), leafG = new TH.PlaneGeometry(.34, .34);
+    for (let i = 0; i < 2; i++) { const x = i ? 1.6 : -1.6; const stand = kazaStall(TH, H.colOf(S0, i), i ? 1 : -1); stand.position.set(x, 0, .4); sc.add(stand);
+      const wh = PINC.map((c, k) => { const w = pinwheel(TH, c[0], c[1], KZ); w.position.set(x - .88 + k * .44, 1.3 + (k % 2) * .2, .4); w.scale.setScalar(.44); sc.add(w); return w; });
       const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(x + (i ? 1.65 : -1.65), 0, .5); mon.rotation.y = i ? -.7 : .7; mon.userData.tagY = 1.75; sc.add(mon);
       P.push({ wh, mon, k: 0, s: 0, stun: 0, pts: 0, cpu: H.cpu(S0, i), x, spin: 0 }); }
-    const tags = F.tags(st, P.map(p => p.mon), 'sm'); P.forEach((p, i) => tags.set(i, '🎐 0/5'));
+    const tags = F.tags(st, P.map(p => p.mon), 'sm'); P.forEach((p, i) => tags.set(i, '0/5'));
     const boxes = P.map((p, i) => H.el('fzs-seq ' + (i ? 'r' : 'l'), '', H.colOf(S0, i)));
-    const show = (i) => { const p = P[i]; if (p.k >= 5) { boxes[i].innerHTML = '<span>✅</span>'; return; } boxes[i].innerHTML = `<span style="width:auto;margin-right:6px">🎐${p.k + 1}</span>` + seqs[p.k].map((d, j) => `<span class="${j < p.s ? 'ok' : j === p.s ? 'nx' : ''}">${ARW[d]}</span>`).join(''); };
+    const show = (i) => { const p = P[i]; if (p.k >= 5) { boxes[i].innerHTML = `<span class="kz-done">${KZ_SVG.check}</span>`; return; } boxes[i].innerHTML = `<span class="kz-n">${KZ_SVG.wheel}${p.k + 1}</span>` + seqs[p.k].map((d, j) => `<span class="${j < p.s ? 'ok' : j === p.s ? 'nx' : ''}">${KZ_SVG.arrow(d)}</span>`).join(''); };
     let run = false, win = -1;
     const stroke = (i, d) => { const p = P[i]; if (!run || p.k >= 5 || p.stun > 0) return; const want = seqs[p.k][p.s];
       if (d === want) { const w = p.wh[p.k]; p.spin = 6 + p.s * 3; C.tone(500 + p.s * 80, 0, .08, 'triangle', .05); p.s++; p.mon.userData.lean = .25;
-        const leaf = H.sprite('🍃', .4, w.position.x + [0, .8, 0, -.8][d] * -1, w.position.y + [-.8, 0, .8, 0][d], .5); sc.add(leaf); const dx = [0, .8, 0, -.8][d], dy = [.8, 0, -.8, 0][d], l0 = leaf.position.clone(); st.tween(380, k => { leaf.position.set(l0.x + dx * k * 1.2, l0.y + dy * k * 1.2, .5); H.fade(leaf, 1 - k); }).then(() => sc.remove(leaf));
-        if (p.s >= seqs[p.k].length) { p.k++; p.s = 0; p.spin = 0; C.sfx.coin(p.k); tags.set(i, `🎐 ${p.k}/5`); tags.place(); w.userData.done = true; st.tween(400, k => w.scale.setScalar(.42 + .2 * Math.sin(k * Math.PI))); st.burst(w.position.clone(), ['#fff', '#ffd45a', '#3dd6ff'], 16, { spd: 3 });
+        const dx = [0, .8, 0, -.8][d], dy = [.8, 0, -.8, 0][d]; for (let q = 0; q < 3; q++) { const leaf = new TH.Mesh(leafG, LEAF); leaf.position.set(w.position.x - dx + (Math.random() - .5) * .3, w.position.y - dy + (Math.random() - .5) * .3, .55 + q * .05); leaf.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3); sc.add(leaf); const l0 = leaf.position.clone(), sp = 1 + q * .25;
+          st.tween(420 + q * 60, k => { leaf.position.set(l0.x + dx * k * 1.5 * sp, l0.y + dy * k * 1.5 * sp + Math.sin(k * 6) * .08, l0.z); leaf.rotation.x += .2; leaf.rotation.z += .15; leaf.scale.setScalar(1 - k * .7); }).then(() => sc.remove(leaf)); }
+        if (p.s >= seqs[p.k].length) { p.k++; p.s = 0; p.spin = 0; C.sfx.coin(p.k); tags.set(i, `${p.k}/5`); tags.place(); w.userData.done = true; st.tween(400, k => w.scale.setScalar(.5 + .22 * Math.sin(k * Math.PI))); st.burst(w.position.clone(), ['#fff', '#ffd45a', '#3dd6ff'], 16, { spd: 3 });
           H.act(p.mon, 'jump', .7); if (p.k >= 5 && win < 0) win = i; } }
       else { p.stun = .7; p.spin = 0; C.sfx.lose(); boxes[i].classList.remove('bad'); void boxes[i].offsetWidth; boxes[i].classList.add('bad'); }
       show(i); };
     // zonas para deslizar (una por jugador humano) + teclado: flechas jugador 1, WASD jugador 2
     // un solo .fz-pads con la zona de cada humano (en orden): fiesta-edges.js pone a cada quien en su lado del iPad y fiesta-live.js la manda a su control
     const hs = [0, 1].filter(i => !P[i].cpu), zbox = document.createElement('div'); zbox.className = 'fz-pads'; ov().appendChild(zbox);
-    const zones = hs.map(i => { const z = document.createElement('div'); z.className = 'fzs-zone ' + (hs.length === 1 ? 'full' : i ? 'r' : 'l'); z.style.setProperty('--c', H.colOf(S0, i)); z.innerHTML = `<div class="big">👆</div><div class="hint">Desliza aquí</div>`; zbox.appendChild(z); let p0 = null;
+    const zones = hs.map(i => { const z = document.createElement('div'); z.className = 'fzs-zone ' + (hs.length === 1 ? 'full' : i ? 'r' : 'l'); z.style.setProperty('--c', H.colOf(S0, i)); z.innerHTML = `<div class="big">${KZ_SVG.swipe}</div><div class="hint">Desliza aquí</div>`; zbox.appendChild(z); let p0 = null;
       const turn = (d) => z.closest('.fz-e-t') ? (d + 2) % 4 : d; // si juegas arriba (girado), tu «arriba» es el «abajo» de la pantalla
       z.addEventListener('pointerdown', e => { e.preventDefault(); p0 = [e.clientX, e.clientY, e.pointerId]; try { z.setPointerCapture(e.pointerId); } catch (x) { } });
       z.addEventListener('pointermove', e => { if (!p0 || e.pointerId !== p0[2]) return; const t = document.createElement('div'); t.className = 'fzs-trail'; t.style.left = e.clientX + 'px'; t.style.top = e.clientY + 'px'; ov().appendChild(t); setTimeout(() => t.style.opacity = 0, 30); setTimeout(() => t.remove(), 450);
@@ -79,11 +170,11 @@ DUEL.kaze = { n: 'Molinetes al Viento', e: '🎐', noDress: true, d: 'En las fie
        L.forest(lx, 'cedar', L.scatter(lx, 26, -1.2, 1.2, 30, 64, 1.3, 2)); L.bamboo(lx, L.scatter(lx, 14, -1.3, -.6, 13, 20, .8, 1.1).concat(L.scatter(lx, 14, .6, 1.3, 13, 20, .8, 1.1))); L.village(lx, 8, -1, 1, 40, 62); } }
     mine(); await C.countdown(); run = true;
     await F.runLoop(st, (t, dt) => { mine(); P.forEach((p, i) => { p.stun -= dt; p.mon.userData.lean = (p.mon.userData.lean || 0) * Math.pow(.02, dt); p.spin *= Math.pow(.5, dt);
-        p.wh.forEach((w, k) => { w.userData.hub.rotation.z -= dt * (w.userData.done ? 14 : k === p.k ? p.spin : 0); if (!w.userData.done) w.scale.setScalar(k === p.k ? .36 + .06 * (1 + Math.sin(t * 5)) / 2 + .04 : .36); });
+        p.wh.forEach((w, k) => { w.userData.hub.rotation.z -= dt * (w.userData.done ? 14 : k === p.k ? p.spin : 0); if (!w.userData.done) w.scale.setScalar(k === p.k ? .44 + .06 * (1 + Math.sin(t * 5)) / 2 + .04 : .44); });
         if (p.cpu && p.k < 5 && p.stun <= 0) { p.cd = (p.cd == null ? rnd(.5, .9) : p.cd) - dt; if (p.cd <= 0) { p.cd = rnd(.42, .85); const w = seqs[p.k][p.s]; stroke(i, Math.random() < G.FZ_P(p.cpu, .08) ? (w + 1) % 4 : w); } } });
       return win >= 0 || t > 75; });
     run = false; removeEventListener('keydown', kd); zbox.remove(); boxes.forEach(b => b.remove()); if (win < 0) win = P[0].k === P[1].k ? (P[0].s >= P[1].s ? 0 : 1) : P[0].k > P[1].k ? 0 : 1; P[win].pts = 1;
-    C.banner(`🎐 ¡Los 5 molinetes de ${C.esc(S0.pl[win].name)} giran!`, 1200); await H.winFx(st, P, win); tags.rm(); return H.end(P); } };
+    C.banner(`¡Los 5 molinetes de ${C.esc(S0.pl[win].name)} giran!`, 1200); await H.winFx(st, P, win); tags.rm(); return H.end(P); } };
 
 // ===================== VS 8) Diez Segundos Zen: reloj interno =====================
 DUEL.zen = { n: 'Diez Segundos Zen', e: '🧘', noDress: true, d: 'En el templo zen se medita en silencio. El reloj cuenta en voz alta los primeros segundos y luego se esconde. Toca tu botón cuando creas que llegó exactamente al número de la ronda. ¡Gana quien se acerque más! Son 3 rondas.', how: () => '🧘 Toca al llegar al número',
@@ -133,9 +224,11 @@ DUEL.zen = { n: 'Diez Segundos Zen', e: '🧘', noDress: true, d: 'En el templo 
 // ===================== VS 9) Onigokko: las traes (perseguir y escapar) =====================
 DUEL.oni = { n: 'Onigokko: ¡Las Traes!', e: '🏃', noDress: true, d: 'El juego de "las traes" de Japón. Uno lleva la máscara de oni y persigue; el otro escapa por el jardín usando las linternas de piedra para esconderse. Luego cambian. ¡Gana quien aguante más tiempo sin que lo atrapen! (máximo 15 segundos)', how: () => '🕹️ Palanca para correr',
   run: async (S0) => { const C = X(), F = Z(), H = V(), TH = T(), st = S0.st, sc = st.newScene('#9fd3ff', '#dff3ff', '#f4ffe8'); st.setScene(sc); F.floor(sc, 0x8fcf5a, 80); H.backdrop(sc, -9);
-    const R = 4.4; const ground = mesh(new TH.CylinderGeometry(R + .3, R + .3, .06, 48), Mt(0xe8d9b0)); ground.position.y = .03; sc.add(ground); const fence = mesh(new TH.TorusGeometry(R + .3, .08, 6, 64), Mt(0xc0392b)); fence.rotation.x = Math.PI / 2; fence.position.y = .25; sc.add(fence);
-    const OBS = [[-1.8, -1.2], [1.8, -1.2], [0, 1.6], [-2.6, 1.8], [2.6, 1.8], [0, -2.9]].map(([x, z]) => { const o = G.FZ_PARTS && G.FZ_PARTS.lanternStone ? G.FZ_PARTS.lanternStone(.8) : mesh(new TH.CylinderGeometry(.35, .45, 1.2, 8), Mt(0x9a9a92), 0, .6, 0); o.position.set(x, 0, z); sc.add(o); return { x, z, r: .55 }; });
-    const P = []; for (let i = 0; i < 2; i++) { const mon = await C.makeMon(S0.pl[i].c, 1.3); mon.userData.tagY = 1.8; sc.add(mon); const mask = H.sprite('👹', .75, 0, 1.45, 0); mask.visible = false; mon.add(mask); P.push({ mon, mask, x: 0, z: 0, ix: 0, iz: 0, pts: 0, surv: [0, 0], cpu: H.cpu(S0, i) }); }
+    const R = 4.4; const gT = gravelTex(TH), ground = new TH.Mesh(new TH.CylinderGeometry(R + .45, R + .55, .08, 64), [new TH.MeshStandardMaterial({ color: 0x8a8070, roughness: .95 }), new TH.MeshStandardMaterial({ map: gT, roughness: .95 }), new TH.MeshStandardMaterial({ color: 0x8a8070 })]); ground.position.y = .04; ground.receiveShadow = true; sc.add(ground);
+    { const edge = new TH.MeshStandardMaterial({ map: stoneTex(TH), roughness: .9 }), eg = new TH.BoxGeometry(.3, .16, .52); for (let k = 0; k < 64; k++) { const a = k / 64 * Math.PI * 2, e = new TH.Mesh(eg, edge); e.position.set(Math.cos(a) * (R + .52), .08, Math.sin(a) * (R + .52)); e.rotation.y = -a; e.scale.y = .85 + (k * 7 % 5) * .08; e.receiveShadow = true; sc.add(e); } }
+    sc.add(ropeRing(TH, R + .82)); const TK = toroKit(TH);
+    const OBS = [[-1.8, -1.2], [1.8, -1.2], [0, 1.6], [-2.6, 1.8], [2.6, 1.8], [0, -2.9]].map(([x, z]) => { const o = toro(TH, TK); o.position.set(x, .08, z); o.rotation.y = (x + z) * .7; sc.add(o); return { x, z, r: .55 }; });
+    const P = []; for (let i = 0; i < 2; i++) { const mon = await C.makeMon(S0.pl[i].c, 1.3); mon.userData.tagY = 1.8; sc.add(mon); const mask = G.FZ_MASK ? G.FZ_MASK('aka') : new TH.Group(); mask.scale.setScalar(.5); mask.position.set(0, 1.25, .3); mask.rotation.x = -.45; mask.visible = false; mon.add(mask); P.push({ mon, mask, x: 0, z: 0, ix: 0, iz: 0, pts: 0, surv: [0, 0], cpu: H.cpu(S0, i) }); }
     const tags = F.tags(st, P.map(p => p.mon), 'sm');
     const off = C.pads(S0.pl, 'stick', (i, x, y) => { P[i].ix = x; P[i].iz = y; });
     const nar = (st.cam.aspect || 1.5) < 1 ? 1.45 : 1; H.vlook(st, new TH.Vector3(0, 0, .5), 5.6 * nar, 7.6 * nar); st.camP.copy(st.camT);
@@ -149,17 +242,17 @@ DUEL.oni = { n: 'Onigokko: ¡Las Traes!', e: '🏃', noDress: true, d: 'El juego
       const v = Math.hypot(p.vx, p.vz); if (v > .25) C.turnTo(p.mon, Math.atan2(p.vx, p.vz), dt, 12); p.mon.userData.lean += (Math.min(.18, v * .06) - (p.mon.userData.lean || 0)) * Math.min(1, dt * 8); p.mon.position.set(p.x, .06, p.z); };
     for (let r = 0; r < 2; r++) { const oi = r, ri2 = 1 - r, O = P[oi], Rn = P[ri2]; O.mask.visible = true; Rn.mask.visible = false;
       O.x = -3.1; O.z = -.2; Rn.x = 3.1; Rn.z = -.2; [O, Rn].forEach(p => { p.ix = p.iz = p.vx = p.vz = 0; p.mon.position.set(p.x, .06, p.z); }); O.mon.rotation.y = Math.PI / 2; Rn.mon.rotation.y = -Math.PI / 2;
-      tags.set(oi, '👹 ¡Atrapa!'); tags.set(ri2, '🏃 ¡Escapa!'); tags.place(); await C.banner(`Ronda ${r + 1} de 2<small>👹 ${C.esc(S0.pl[oi].name)} persigue · 🏃 ${C.esc(S0.pl[ri2].name)} escapa</small>`, 2000); await C.countdown();
+      tags.set(oi, ONI_SVG + '¡Atrapa!'); tags.set(ri2, RUN_SVG + '¡Escapa!'); tags.place(); await C.banner(`Ronda ${r + 1} de 2<small>${C.esc(S0.pl[oi].name)} lleva la máscara de oni · ${C.esc(S0.pl[ri2].name)} escapa</small>`, 2000); await C.countdown();
       const ck = F.clock(15); let caught = false; const tS = now();
       await F.runLoop(st, (t, dt) => { const e = (now() - tS) / 1000; ck.set(e);
         if (O.cpu) { const tx = Rn.x, tz = Rn.z; const dx = tx - O.x, dz = tz - O.z, l = Math.hypot(dx, dz) || 1; O.ix = dx / l * .95; O.iz = dz / l * .95; }
         if (Rn.cpu) { let fx = Rn.x - O.x, fz = Rn.z - O.z; const l = Math.hypot(fx, fz) || 1; fx /= l; fz /= l; const rr = Math.hypot(Rn.x, Rn.z); if (rr > R - 1.2) { fx -= Rn.x / rr * 1.1; fz -= Rn.z / rr * 1.1; } const side = Math.sin(e * 1.3) * .5; Rn.ix = fx - fz * side; Rn.iz = fz + fx * side; const m = Math.hypot(Rn.ix, Rn.iz) || 1; Rn.ix /= m; Rn.iz /= m; }
         move(O, dt, 2.65); move(Rn, dt, 2.35); tags.place();
         if (Math.hypot(O.x - Rn.x, O.z - Rn.z) < .75) { caught = true; Rn.surv[r] = e; return true; } if (e >= 15) { Rn.surv[r] = 15; return true; } return false; });
-      ck.rm(); if (caught) { C.sfx.hit(); H.act(O.mon, 'cheer', 1.2); H.act(Rn.mon, 'fall', 1.2); st.burst(Rn.mon.position.clone().setY(1), ['#ff4d6d', '#fff'], 20, { spd: 4 }); await C.banner(`👹 ¡Atrapado a los ${Rn.surv[r].toFixed(1)} s!`, 1300, 'bad'); }
-      else { C.sfx.fan(); H.act(Rn.mon, 'cheer', 1.4); await C.banner(`🏃 ¡${C.esc(S0.pl[ri2].name)} aguantó los 15 segundos!`, 1400); } tags.set(ri2, `🏃 ${Rn.surv[r].toFixed(1)} s`); tags.place(); await sleep(600); }
+      ck.rm(); if (caught) { C.sfx.hit(); H.act(O.mon, 'cheer', 1.2); H.act(Rn.mon, 'fall', 1.2); st.burst(Rn.mon.position.clone().setY(1), ['#ff4d6d', '#fff'], 20, { spd: 4 }); await C.banner(`¡Atrapado a los ${Rn.surv[r].toFixed(1)} s!`, 1300, 'bad'); }
+      else { C.sfx.fan(); H.act(Rn.mon, 'cheer', 1.4); await C.banner(`¡${C.esc(S0.pl[ri2].name)} aguantó los 15 segundos!`, 1400); } tags.set(ri2, RUN_SVG + `${Rn.surv[r].toFixed(1)} s`); tags.place(); await sleep(600); }
     off(); P.forEach(p => { p.mask.visible = false; p.pts = p.surv[0] + p.surv[1]; }); if (Math.abs(P[0].pts - P[1].pts) < .05) P[ri(2)].pts += .1;
-    const w = P[0].pts > P[1].pts ? 0 : 1; P.forEach((p, i) => tags.set(i, `🏃 ${p.pts.toFixed(1)} s`)); tags.place(); await H.winFx(st, P, w); tags.rm(); return H.end(P); } };
+    const w = P[0].pts > P[1].pts ? 0 : 1; P.forEach((p, i) => tags.set(i, RUN_SVG + `${p.pts.toFixed(1)} s`)); tags.place(); await H.winFx(st, P, w); tags.rm(); return H.end(P); } };
 
 // ===================== VS 10) ¡El Gato Distinto! (buscar el diferente) =====================
 // Dibujos propios (canvas, sin emojis). El distinto cambia en un detalle pequeño, y cada ronda es más sutil.
@@ -197,13 +290,22 @@ const ODD_TH = (() => { const RND = (c, x, y, w, h, r) => { c.beginPath(); c.mov
       draw: (c, p) => { c.translate(56, 60); c.fillStyle = '#fff'; c.strokeStyle = '#3a2a2a'; c.lineWidth = 2.5; if (p.tail) { c.beginPath(); c.moveTo(32, 0); c.lineTo(52, -16); c.lineTo(52, 16); c.closePath(); c.fill(); c.stroke(); }
         c.beginPath(); c.ellipse(0, 0, 36, 20, 0, 0, 7); c.fill(); c.stroke(); c.fillStyle = p.col; for (let k = 0; k < p.spots; k++) { c.beginPath(); c.ellipse(-10 + k * 15, -4 + (k % 2) * 7, 7, 6, 0, 0, 7); c.fill(); }
         if (p.fin) { c.fillStyle = p.col; c.beginPath(); c.moveTo(-4, 16); c.lineTo(8, 30); c.lineTo(12, 14); c.fill(); } if (p.eye) { c.fillStyle = '#222'; c.beginPath(); c.arc(-24, -5, 3.5, 0, 7); c.fill(); } } } }; })();
-const oddImg = (th, p) => { const cv = document.createElement('canvas'); cv.width = cv.height = 120; const c = cv.getContext('2d'); c.save(); ODD_TH[th].draw(c, p); c.restore(); return cv.toDataURL(); };
+// premium: se dibuja al doble, con sombra suave debajo y luz/volumen encima (solo sobre el dibujo), igual para el distinto y los demás
+const oddImg = (th, p) => { const cv = document.createElement('canvas'); cv.width = cv.height = 240; const c = cv.getContext('2d');
+  const lay = document.createElement('canvas'); lay.width = lay.height = 240; const l = lay.getContext('2d'); l.scale(2, 2); l.save(); ODD_TH[th].draw(l, p); l.restore();
+  l.setTransform(1, 0, 0, 1, 0, 0); l.globalCompositeOperation = 'source-atop'; const g = l.createRadialGradient(80, 70, 10, 120, 120, 170); g.addColorStop(0, 'rgba(255,255,255,.38)'); g.addColorStop(.45, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(40,10,0,.28)'); l.fillStyle = g; l.fillRect(0, 0, 240, 240);
+  c.shadowColor = 'rgba(40,20,0,.35)'; c.shadowBlur = 10; c.shadowOffsetY = 6; c.drawImage(lay, 0, 0); return cv.toDataURL(); };
+const MK_SVG = `<svg viewBox="0 0 40 40" width="18" height="18" style="vertical-align:-3px;margin-right:3px"><circle cx="20" cy="20" r="17" fill="#e8b84a" stroke="#7a5414" stroke-width="2"/><circle cx="20" cy="20" r="12" fill="none" stroke="#fff3" stroke-width="2"/><text x="20" y="27" font-size="19" font-weight="900" text-anchor="middle" fill="#5a3a08" font-family="serif">招</text></svg>`;
 DUEL.maneki = { n: '¡El Gato Distinto!', e: '🐱', noDress: true, d: 'En la tienda de la suerte todo viene repetido… menos uno. En tu cuadro de 9 busca el dibujo que tiene <b>un detalle distinto</b> (un color, una raya, un ojo…) y tócalo antes que tu rival. Cada ronda la diferencia es más pequeña y unas cortinas tapan y destapan las casillas (igual para los dos). Si tocas uno igual, tu cuadro se apaga un momento. ¡Gana quien junte 5!', how: () => '👆 Toca el distinto',
   run: async (S0) => { const C = X(), F = Z(), H = V(), TH = T(), st = S0.st, sc = st.newScene('#ffd1dc', '#ffe8ee', '#fff8f0'); st.setScene(sc); F.floor(sc, 0xb98a5a, 80); const FX2 = G.FZ_FX2;
     // tienda de la suerte: estante con maneki-neko 3D, noren y faroles
-    const shelf = new TH.Group(); shelf.position.set(0, 0, -2.6); sc.add(shelf); shelf.add(mesh(new TH.BoxGeometry(8, 3.6, .5), Mt(0x8a5a2b), 0, 1.8, -.3)); for (let k = 0; k < 3; k++) shelf.add(mesh(new TH.BoxGeometry(8, .12, .9), Mt(0x6b4423), 0, .7 + k * 1.1, 0));
+    const shelf = new TH.Group(); shelf.position.set(0, 0, -2.6); sc.add(shelf); { const wb = new TH.MeshStandardMaterial({ map: woodTex(TH, '#7a4a24', '#4a2a10', 10), roughness: .6 }), wl = new TH.MeshStandardMaterial({ color: 0x2a1410, roughness: .25, metalness: .1 }), gd = new TH.MeshStandardMaterial({ color: 0xe0b04a, metalness: .8, roughness: .3 });
+      const back = new TH.Mesh(new TH.BoxGeometry(8, 3.6, .5), wb); back.position.set(0, 1.8, -.3); shelf.add(back);
+      for (let k = 0; k < 3; k++) { const b = new TH.Mesh(new TH.BoxGeometry(8, .12, .9), wl); b.position.set(0, .7 + k * 1.1, 0); shelf.add(b); const e = new TH.Mesh(new TH.BoxGeometry(8.02, .03, .03), gd); e.position.set(0, .7 + k * 1.1 + .03, .45); shelf.add(e); }
+      [-4.05, 4.05].forEach(x => { const s2 = new TH.Mesh(new TH.BoxGeometry(.22, 3.9, 1), wl); s2.position.set(x, 1.95, 0); shelf.add(s2); }); const tp = new TH.Mesh(new TH.BoxGeometry(8.4, .18, 1.05), wl); tp.position.set(0, 3.7, 0); shelf.add(tp); }
     const cats = []; for (let r = 0; r < 3; r++) for (let k = 0; k < 7; k++) { const c = G.FZ_NEKO3D ? G.FZ_NEKO3D() : H.sprite('🐱', .7, 0, 0, 0); if (G.FZ_NEKO3D) c.scale.setScalar(.62); c.position.set(-3 + k, .76 + r * 1.1, .1); c.rotation.y = (k - 3) * -.08; shelf.add(c); cats.push(c); }
-    const nor = mesh(new TH.BoxGeometry(9, .9, .1), Mt(0xc0392b), 0, 4.2, -2.4); sc.add(nor);
+    const nor = new TH.Mesh(new TH.PlaneGeometry(9, .95), new TH.MeshStandardMaterial({ roughness: .9, side: 2, map: cvTex(TH, 1024, 112, (c, w, h) => { c.fillStyle = '#b8222a'; c.fillRect(0, 0, w, h); for (let k = 1; k < 6; k++) { c.fillStyle = '#7a1016'; c.fillRect(k * w / 6 - 3, 0, 6, h); }
+      c.fillStyle = '#fff6e0'; c.font = '900 72px "Hiragino Mincho ProN","Yu Mincho",serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; ['招', '福', '堂'].forEach((t, k) => c.fillText(t, w * (.3 + k * .2), h / 2 + 4)); c.strokeStyle = '#e0b04a'; c.lineWidth = 4; c.strokeRect(4, 4, w - 8, h - 8); }) })); nor.position.set(0, 4.2, -2.35); sc.add(nor);
     for (let k = -3; k <= 3; k++) { const l = FX2 && FX2.chochin ? FX2.chochin(.26, k % 2 ? 0xffd23a : 0xd42a1e) : H.lantern(0, 0, 0, .6); l.position.set(k * 1.3, 3.6, -2.2); sc.add(l); }
     const P = []; for (let i = 0; i < 2; i++) { const mon = await C.makeMon(S0.pl[i].c, 1.25); mon.position.set(i ? 2.1 : -2.1, 0, .6); mon.rotation.y = i ? -.4 : .4; mon.userData.tagY = 1.8; sc.add(mon); P.push({ mon, pts: 0, stun: 0, cpu: H.cpu(S0, i) }); }
     const tags = F.tags(st, P.map(p => p.mon), 'sm'); const hs = [0, 1];
@@ -211,14 +313,14 @@ DUEL.maneki = { n: '¡El Gato Distinto!', e: '🐱', noDress: true, d: 'En la ti
     const grids = hs.map(i => { const g = document.createElement('div'); g.className = 'fzs-grid fzs-img ' + (i ? 'r' : 'l'); g.style.setProperty('--c', H.colOf(S0, i)); g.innerHTML = '<button></button>'.repeat(9); gbox.appendChild(g); if (P[i].cpu) g.style.pointerEvents = 'none'; return g; });
     let odd = [0, 0], open = false, won = -1, covers = null;
     const pick = (i, j, btn) => { const p = P[i]; if (!open || p.stun > 0) return; if (j === odd[i]) { if (won < 0) { won = i; open = false; } if (btn) btn.classList.add('good'); }
-      else { p.stun = 1; C.sfx.lose(); if (btn) btn.classList.add('bad'); const g = grids[hs.indexOf(i)]; if (g) { g.classList.add('off'); setTimeout(() => g.classList.remove('off'), 1000); } tags.set(i, '😵'); tags.place(); } };
-    H.vlook(st, new TH.Vector3(0, 1.4, -.6), 7, 2.6); st.camP.copy(st.camT); P.forEach((p, i) => tags.set(i, '🐱 0')); tags.place();
+      else { p.stun = 1; C.sfx.lose(); if (btn) btn.classList.add('bad'); const g = grids[hs.indexOf(i)]; if (g) { g.classList.add('off'); setTimeout(() => g.classList.remove('off'), 1000); } tags.set(i, '¡Uy!'); tags.place(); } };
+    H.vlook(st, new TH.Vector3(0, 1.4, -.6), 7, 2.6); st.camP.copy(st.camT); P.forEach((p, i) => tags.set(i, MK_SVG + '0')); tags.place();
     { const lx = LJ(st, sc, 'yuyake', { c: new TH.Vector3(0, 0, -3), floorCol: '#b8ae9c', floorKind: 4, fujiTh: .32 }); if (lx) { const L = LU(), X2 = G.FZ_FX2;
        if (X2 && X2.house) [[-7.2, -4.5, .5], [7.2, -4.5, -.5], [-9.5, .5, 1.2], [9.5, .5, -1.2]].forEach(([x, z, ry], k) => { const h = X2.house({ w: 3, d: 2.4, h: 1.6, noren: [0x2a4a8a, 0xc8202a][k % 2] }); h.position.set(x, 0, z); h.rotation.y = ry; h.scale.setScalar(1.3); sc.add(h); });
        L.glows(lx, [-3, -2, -1, 0, 1, 2, 3].map(k => new TH.Vector3(k * 1.3, 3.6, -2.2)), '#ffb35a', .9);
        L.string(lx, new TH.Vector3(-8, 4.6, -1), new TH.Vector3(8, 4.6, -1), 15, { sag: .6, glow: 1, gs: 1 }); L.forest(lx, 'sakura', [[-11, -7, 1.3], [11, -8, 1.35]]); L.forest(lx, 'cedar', L.scatter(lx, 24, -1.1, 1.1, 28, 60, 1.3, 2));
        const TP = G.FZ_TEMPLO, pg = TP && TP.chureito ? TP.chureito() : null; if (pg) { pg.position.copy(lx.at(-.5, 24)); pg.scale.setScalar(1.5); sc.add(pg); } L.village(lx, 8, -1, 1, 18, 34); } }
-    await C.banner('👀 Uno de los 9 tiene un detalle distinto', 1500); await C.countdown();
+    await C.banner('Uno de los 9 tiene un detalle distinto', 1500); await C.countdown();
     const THS = Object.keys(ODD_TH); let round = 0, last = '';
     while (P[0].pts < 5 && P[1].pts < 5 && round < 14) { round++; const lvl = round <= 2 ? 0 : round <= 5 ? 1 : 2; let th; do th = THS[ri(THS.length)]; while (th === last); last = th;
       const T0 = ODD_TH[th], base = { ...T0.p }, dif = { ...T0.p }; const ms = T0.mut[Math.min(lvl, T0.mut.length - 1)]; ms[ri(ms.length)](dif); const bi = oddImg(th, base), di = oddImg(th, dif);
@@ -226,14 +328,14 @@ DUEL.maneki = { n: '¡El Gato Distinto!', e: '🐱', noDress: true, d: 'En la ti
       // cortinas: cada casilla tiene su ritmo; se ordena relativo al distinto para que los dos tengan el mismo reto
       const cv = lvl ? [...Array(9)].map(() => ({ w: rnd(1.4, 2.6), ph: rnd(0, 6.3), side: ri(4), amp: lvl === 1 ? rnd(.35, .6) : rnd(.55, .85) })) : null; covers = cv;
       hs.forEach((i, k) => { const g = grids[k]; g.innerHTML = [...Array(9)].map((_, j) => `<button data-j="${j}"><img src="${j === odd[i] ? di : bi}" alt=""><i class="sh s${cv ? cv[(j - odd[i] + 9) % 9].side : 0}"></i></button>`).join(''); g.querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', ev => { ev.preventDefault(); pick(i, +b.dataset.j, b); })); }); dispatchEvent(new Event('resize'));
-      C.tone(880, 0, .1, 'sine', .05); open = true; const tR = now(); if (round === 3) C.banner('🎋 ¡Ahora con cortinas!', 900);
+      C.tone(880, 0, .1, 'sine', .05); open = true; const tR = now(); if (round === 3) C.banner('¡Ahora con cortinas!', 900);
       P.forEach((p, i) => { if (p.cpu) { const tm = G.FZ_T(p.cpu, rnd(1.8, 3.6) * (1 + lvl * .35) * 1000); setTimeout(() => { if (!open) return; const j = Math.random() < G.FZ_P(p.cpu, .85 - lvl * .07) ? odd[i] : (odd[i] + 1 + ri(8)) % 9; pick(i, j, grids[i].querySelectorAll('button')[j]); }, tm); } });
       await F.runLoop(st, (t, dt) => { P.forEach(p => p.stun -= dt);
         if (cv) hs.forEach((i, k) => grids[k].querySelectorAll('.sh').forEach((el, j) => { const c = cv[(j - odd[i] + 9) % 9], v = Math.max(0, Math.min(.92, (Math.sin(t * c.w + c.ph) * .5 + .5) * c.amp * 1.25)); el.style.setProperty('--v', (v * 100).toFixed(1) + '%'); }));
         cats.forEach((c, k) => { if (c.userData && c.userData.paw) c.userData.paw.rotation.z = Math.sin(t * 5 + k) * .35; });
         return !open || (now() - tR) > 11000; }); open = false;
       hs.forEach((i, k) => grids[k].querySelectorAll('.sh').forEach(el => el.style.setProperty('--v', '0%'))); hs.forEach((i, k) => { const b = grids[k].querySelectorAll('button')[odd[i]]; if (b) b.classList.add('show'); });
-      if (won >= 0) { P[won].pts++; C.sfx.coin(P[won].pts); H.act(P[won].mon, 'jump', .8); const c = cats[ri(cats.length)]; st.tween(500, k => c.rotation.z = Math.sin(k * Math.PI * 4) * .4); st.burst(P[won].mon.position.clone().setY(2), ['#ffd45a', '#fff'], 14, { spd: 3 }); tags.set(won, `🐱 ${P[won].pts} · ¡Ese!`); tags.set(1 - won, `🐱 ${P[1 - won].pts}`); }
+      if (won >= 0) { P[won].pts++; C.sfx.coin(P[won].pts); H.act(P[won].mon, 'jump', .8); const c = cats[ri(cats.length)]; st.tween(500, k => c.rotation.z = Math.sin(k * Math.PI * 4) * .4); st.burst(P[won].mon.position.clone().setY(2), ['#ffd45a', '#fff'], 14, { spd: 3 }); tags.set(won, `${MK_SVG}${P[won].pts} · ¡Ese!`); tags.set(1 - won, `${MK_SVG}${P[1 - won].pts}`); }
       else { await C.banner('Nadie lo encontró', 700); } tags.place(); await sleep(1100); }
     gbox.remove(); if (P[0].pts === P[1].pts) P[ri(2)].pts += .5; const w = P[0].pts > P[1].pts ? 0 : 1; await H.winFx(st, P, w); tags.rm(); return H.end(P); } };
 if (!document.getElementById('fzodd-css')) { const s = document.createElement('style'); s.id = 'fzodd-css'; s.textContent = `
@@ -242,5 +344,16 @@ if (!document.getElementById('fzodd-css')) { const s = document.createElement('s
 .fzs-img .sh{position:absolute;pointer-events:none;background:repeating-linear-gradient(0deg,#f6efe0 0 9px,#8a5a2b 9px 11px),#f6efe0;background-blend-mode:multiply;box-shadow:0 0 0 2px #6b3a1e inset;--v:0%}
 .fzs-img .sh.s0{left:0;right:0;top:0;height:var(--v)}.fzs-img .sh.s1{left:0;right:0;bottom:0;height:var(--v)}.fzs-img .sh.s2{top:0;bottom:0;left:0;width:var(--v)}.fzs-img .sh.s3{top:0;bottom:0;right:0;width:var(--v)}
 .fzs-grid.fzs-img{grid-template-columns:repeat(3,68px)}.fzs-grid.fzs-img button{height:68px;padding:2px}
-.fzs-img button.show{box-shadow:0 0 0 4px #3cc47c inset}`; document.head.appendChild(s); }
+.fzs-img button.show{box-shadow:0 0 0 4px #3cc47c inset}
+/* premium (2026-12-19): marco de laca negra con filo dorado y casillas de washi enmarcadas en oro */
+.fzs-grid.fzs-img{background:linear-gradient(160deg,#3a1a14,#140807 60%,#2a120c);border:3px solid #e0b04a;box-shadow:0 0 0 4px var(--c),0 10px 24px #0007,inset 0 1px 0 #fff4;border-radius:20px;padding:9px;gap:7px}
+.fzs-grid.fzs-img button{border-radius:12px;border:2px solid #c9a24a;background:radial-gradient(circle at 40% 30%,#fffdf6,#f3e6c8 75%,#e2cfa2);box-shadow:inset 0 0 0 2px #fff8,inset 0 -4px 8px #a0784020,0 3px 0 #5a3a10;transition:transform .12s}
+.fzs-grid.fzs-img button:active{transform:translateY(2px) scale(.97)}
+.fzs-grid.fzs-img button::after{content:'';position:absolute;inset:0;border-radius:10px;background:linear-gradient(155deg,#ffffff70,#fff0 38%);pointer-events:none}
+.fzs-grid.fzs-img button.good{background:radial-gradient(circle,#e9ffd8,#9ee08a);border-color:#ffd45a;box-shadow:0 0 14px #ffd45a,inset 0 0 0 2px #fff}
+.fzs-grid.fzs-img button.bad{background:radial-gradient(circle,#ffe3e0,#f29a92);border-color:#b0161c}
+.fzs-grid.fzs-img button.show{box-shadow:0 0 0 3px #ffd45a,0 0 18px #ffd45a,inset 0 0 0 2px #fff}
+.fzs-grid.fzs-img.off{filter:grayscale(.9) brightness(.65)}
+.fzs-img .sh{border-radius:8px;background:repeating-linear-gradient(0deg,#fbf5e6 0 10px,#5a3416 10px 12px),#fbf5e6;box-shadow:0 0 0 2px #3a2210 inset,0 0 8px #0005}
+@media (max-width:560px){.fzs-grid.fzs-img{grid-template-columns:repeat(3,54px);padding:6px;gap:5px}.fzs-grid.fzs-img button{height:54px}}`; document.head.appendChild(s); }
 })();
