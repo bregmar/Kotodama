@@ -49,7 +49,7 @@
   const srs = (x, wrong) => { if (!wrong) x.s = Math.min(9, x.s + 1); else x.s = Math.max(1, x.s - Math.ceil(wrong / 2) * (x.s >= 5 ? 2 : 1)); x.n = x.s >= 9 ? 0 : now() + INT[x.s] * H; };
   const stats = (p) => { P = p; const all = Object.values(ITEMS); return { rev: reviewsOf().length, les: lessonsOf('h').length + lessonsOf('k').length, guru: all.filter(it => stage(it.id) >= 5).length, tot: all.length }; };
   const save = () => { try { K.save && K.save(P.id); } catch (e) {} };
-  const when = (t) => { if (!t) return '—'; const m = Math.max(0, t - now()) / 6e4; return m < 1 ? '¡ya!' : m < 60 ? `en ${Math.ceil(m)} min` : m < 1440 ? `en ${Math.round(m / 60)} h` : `en ${Math.round(m / 1440)} días`; };
+  const when = (t) => { if (!t || !isFinite(t)) return '—'; const m = Math.max(0, t - now()) / 6e4; return m < 1 ? '¡ya!' : m < 60 ? `en ${Math.ceil(m)} min` : m < 1440 ? `en ${Math.round(m / 60)} h` : `en ${Math.round(m / 1440)} días`; };
   const nextReview = () => Object.values(st(P).it).filter(x => x.s >= 1 && x.s < 9).reduce((a, x) => Math.min(a, x.n), Infinity);
   const norm = (s) => (s || '').toLowerCase().replace(/[^a-z]/g, '');
   const check = (it, v) => { v = norm(v); return v === it.r || (ALT[it.r] || []).includes(v) || (it.kind === 'yo' && ALT[it.r] === undefined && v === it.r); };
