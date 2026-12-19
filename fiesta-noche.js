@@ -11,8 +11,8 @@ const OB_STEPS = 4, OB_EAT = 4, LIT_F = 3, BOO_F = 5;
 
 const BOARD = { id: 'kasuga', n: 'Kasuga Taisha de noche', city: 'Nara · las 3000 linternas', kanji: '春日大社', emb: '灯', diff: 3, nophoto: true, night: true,
   sky: ['#070b24', '#17214e', '#2a2c5a'], ground: 0x2f4a3a, accent: 0xff9a3a,
-  d: 'La noche del Mantōrō: miles de linternas encendidas entre cedros gigantes. Un chōchin-obake, la linterna fantasma, persigue a quien va ganando y le come fichas.',
-  rules: ['Mecánica: la linterna fantasma persigue al que va ganando y le come fichas', 'Las 3 grandes linternas la espantan y no la dejan pasar', 'Si caes donde está el fantasma, le das un susto y te regala fichas'],
+  d: 'La noche del Mantōrō: miles de linternas encendidas entre cedros gigantes. Un chōchin-obake, la linterna fantasma, despierta al terminar la primera ronda, persigue a quien va ganando (4 casillas por ronda) y le come fichas.',
+  rules: ['Mecánica: desde el final de la ronda 1, la linterna fantasma avanza 4 casillas por ronda hacia el que va ganando y le come fichas', 'Si van empatados, el fantasma espera', 'Las 3 grandes linternas la espantan y no la dejan pasar', 'Si caes donde está el fantasma, le das un susto y te regala fichas'],
   dato: 'El santuario Kasuga Taisha tiene unas 3000 linternas de piedra y bronce, regaladas por fieles durante más de mil años. En febrero y agosto las encienden todas la misma noche.' };
 G.FZ_BOARDS.push(BOARD);
 // se abre al ganar Chureito (mismo rango que Katsuō-ji): no cambia el orden de los tableros que ya están
@@ -154,7 +154,7 @@ const lanTile = () => MEC.emblem('mec-toro', '#5a2a00', (g, emb) => { emb(() => 
 // distancia sin dirección (el fantasma flota por los caminos en los dos sentidos) evitando casillas con linterna encendida
 const bfs = (S, from, blocked) => { const N = S.nodes, adj = N.map(() => []); N.forEach((n, a) => n.nx.forEach(b => { adj[a].push(b); adj[b].push(a); })); const prev = new Map([[from, -1]]), q = [from]; while (q.length) { const a = q.shift(); for (const b of adj[a]) if (!prev.has(b) && !blocked(b)) { prev.set(b, a); q.push(b); } } return prev; };
 const pathTo = (prev, to) => { if (!prev.has(to)) return null; const out = []; let a = to; while (a !== -1 && a != null) { out.unshift(a); a = prev.get(a); } return out; };
-const leader = (S) => S.pl.map((p, i) => i).sort((a, b) => S.pl[b].lan - S.pl[a].lan || S.pl[b].f - S.pl[a].f)[0];
+const leader = (S) => { const o = S.pl.map((p, i) => i).sort((a, b) => S.pl[b].lan - S.pl[a].lan || S.pl[b].f - S.pl[a].f); if (o.length > 1 && S.pl[o[0]].lan === S.pl[o[1]].lan && S.pl[o[0]].f === S.pl[o[1]].f) return null; return o[0]; }; // null = empate arriba: nadie va ganando
 const DEF = {
   names: { toro: 'Gran linterna' },
   setup(st, S) { const X = S.mecX, N = S.nodes; S.mec.lit = S.mec.lit || {}; X.L = {};
@@ -162,20 +162,24 @@ const DEF = {
     // el fantasma empieza en el punto más lejano de la salida
     if (S.mec.ob == null) { const prev = bfs(S, S.startAt, () => false); let far = S.startAt, fd = -1; N.forEach((n, k) => { const pth = pathTo(prev, k); if (pth && pth.length > fd && n.k !== 'shrine' && n.k !== 'mec') { fd = pth.length; far = k; } }); S.mec.ob = far; }
     const ob = obake(); st.s.add(ob); X.ob = ob; X.mood = ''; const P = U.tilePos(S, S.mec.ob); ob.position.copy(P);
-    st.upd.push((t) => { ob.userData.tick(t, X.mood); if (!X.busy) { const L = S.pl[leader(S)]; if (L && L.obj) ob.rotation.y += (Math.atan2(L.obj.position.x - ob.position.x, L.obj.position.z - ob.position.z) - ob.rotation.y) * .04; }
+    st.upd.push((t) => { ob.userData.tick(t, X.mood); if (!X.busy) { const li = leader(S), L = li == null ? null : S.pl[li]; if (L && L.obj) ob.rotation.y += (Math.atan2(L.obj.position.x - ob.position.x, L.obj.position.z - ob.position.z) - ob.rotation.y) * .04; }
       Object.entries(X.L).forEach(([at, g], k) => { const who = S.mec.lit[at]; const u = g.userData; if (who == null) { u.fl.material.opacity = 0; u.fire.material.emissive.setHex(0x000000); return; } u.fire.material.emissive.set(COLS[who] || '#ffb050'); u.fire.material.emissiveIntensity = 1.2 + Math.sin(t * 8 + k) * .15; u.fl.material.color.set(COLS[who] || '#ffb050'); u.fl.material.opacity = .75 + Math.sin(t * 9 + k) * .1; }); });
     this.refresh(S); },
   refresh(S) { const X = S.mecX; if (X.ob) X.ob.position.copy(U.tilePos(S, S.mec.ob)); },
   tour(S, P) { const X = S.mecX, k = Object.keys(X.L)[0]; return [
-    { t: `Shhh… ¿la ven? Es el <b>chōchin-obake</b>, una linterna fantasma con un solo ojo. ¡Cada ronda <b>persigue a quien va ganando</b> y le come ${OB_EAT} fichas!`, at: X.ob ? X.ob.position.clone().setY(X.ob.position.y + 1.5) : P(S.startAt), d: 7, h: 3.5, act: 'wave' },
+    { t: `Shhh… ¿la ven? Es el <b>chōchin-obake</b>, una linterna fantasma con un solo ojo. Ahora duerme, pero <b>al terminar la primera ronda despierta</b> y persigue a <b>quien va ganando</b>.`, at: X.ob ? X.ob.position.clone().setY(X.ob.position.y + 1.5) : P(S.startAt), d: 7, h: 3.5, act: 'wave' },
+    { t: `Su velocidad es siempre la misma: <b>avanza ${OB_STEPS} casillas al empezar cada ronda</b>, ni una más. Si te alcanza, ¡te come ${OB_EAT} fichas! Si todos van empatados, se queda quieto esperando.`, at: X.ob ? X.ob.position.clone().setY(X.ob.position.y + 1.5) : P(S.startAt), d: 7, h: 3.5 },
     { t: `Para protegerse están las <b>grandes linternas</b>. Si caes en una, la enciendes con tu color y ganas ${LIT_F} fichas. El fantasma le tiene miedo a la luz: <b>no puede pasar por linternas encendidas</b> y sale huyendo.`, at: k != null ? P(+k) : P(S.startAt), d: 8, h: 5 },
     { t: `Y si te atreves a caer <b>justo donde está el fantasma</b>… ¡le das un susto tú! Te regala ${BOO_F} fichas y se va volando.`, at: X.ob ? X.ob.position.clone() : P(S.startAt), d: 9, h: 5, act: 'cheer' }]; },
   // flota casilla por casilla (en arco, con estela de fuego fatuo)
   async float(S, A, path, ms = 420) { const st = S.st, X = S.mecX, ob = X.ob; for (let k = 1; k < path.length; k++) { const a = ob.position.clone(), b = U.tilePos(S, path[k]); ob.rotation.y = Math.atan2(b.x - a.x, b.z - a.z); U.tone(420 + k * 40, 0, .18, 'sine', .04, 260);
       await st.tween(ms, (q) => { ob.position.lerpVectors(a, b, q); ob.position.y = lerp(a.y, b.y, q) + Math.sin(q * Math.PI) * .9; st.look(ob.position.clone(), 11, 7); }, (t) => t); st.burst(b.clone().setY(b.y + 1.5), ['#4a8cff', '#9ad8ff'], 10, { spd: 1.5, size: .45, life: 700, g: -1 }); S.mec.ob = path[k]; } },
-  async round(A) { const S = A.S, st = S.st, X = S.mecX; X.busy = 1; const li = leader(S), tgt = S.pl[li];
+  async round(A) { const S = A.S, st = S.st, X = S.mecX;
+    if ((S.round || 1) < 2) { if (S.rounds > 1) await A.banner(`<b>La linterna fantasma duerme…</b><small>Despierta al terminar esta ronda y avanza ${OB_STEPS} casillas por ronda hacia quien vaya ganando</small>`, 1700); return; }
+    const li = leader(S); if (li == null) { X.mood = 'scared'; await A.banner(`<b>La linterna fantasma no sabe a quién perseguir</b><small>Van empatados: se queda quieta esta ronda</small>`, 1600); X.mood = ''; return; }
+    X.busy = 1; const tgt = S.pl[li];
     st.look(X.ob.position.clone().setY(X.ob.position.y + 1.2), 8, 4); await A.sleep(500); U.tone(220, 0, .9, 'sine', .06, 330); U.tone(330, .4, .9, 'sine', .05, 220);
-    await MEC.card(A, '提灯お化け', '¡La linterna fantasma despierta!', `Persigue a ${tgt.name}, que va ganando`, '#ff9a3a', 1600, 'evento');
+    await MEC.card(A, '提灯お化け', '¡La linterna fantasma despierta!', `Persigue a ${tgt.name}, que va ganando · avanza ${OB_STEPS} casillas`, '#ff9a3a', 1600, 'evento');
     const prev = bfs(S, S.mec.ob, (k) => S.mec.lit[k] != null && k !== S.mec.ob), pth = pathTo(prev, tgt.pos);
     if (!pth || pth.length < 2) { X.mood = 'scared'; await A.banner(`<b>El fantasma no encuentra el camino</b><small>Las linternas encendidas le cierran el paso</small>`, 1600); X.mood = ''; X.busy = 0; return; }
     await this.float(S, A, pth.slice(0, OB_STEPS + 1));
