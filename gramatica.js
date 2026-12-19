@@ -99,7 +99,7 @@
         <span class="gm-emk">${lock ? IC.lock : esc(l.k)}</span><span class="gm-emt"><small>Clase ${i + 1}</small><b>${esc(l.t)}</b><i>${esc(l.sub)}</i></span>
         <span class="gm-ems">${[1, 2, 3].map(n => IC.star(s >= n)).join('')}</span>${!lock && !s ? '<span class="gm-go">¡Entra!</span>' : ''}</button>`; }).join('');
     const got = ls.filter(l => st[l.id]).length;
-    mount('gm-dojo', `<div class="gm-bg dojo"></div>${topbar('Dojo de Gramática', 'Palabras con alma · ' + esc(K.lang(P.lang).name))}
+    mount('gm-dojo', `<div class="gm-bg dojo"></div>${topbar('Dojo de Gramática', 'Palabras con alma · ' + esc(K.lang(P.lang).name), true)}
       <div class="gm-wrap">
         <div class="gm-hello">${mascot('tanu', 'happy', 92)}<div class="gm-bub">Aquí las palabras tienen <b>alma</b>. Cada tipo es un espíritu con su forma: aprende cómo se juntan y ganarás su <b>Kotodama</b>.</div></div>
         <div class="gm-tabs"><button class="on" data-tb="c">Clases</button><button data-tb="b">${IC.book} Libro de Kotodama <em>${got}/${ls.length}</em></button><button data-tb="e">Los espíritus</button></div>
@@ -107,7 +107,7 @@
         <div class="gm-pane" data-p="b" hidden>${book(ls, st)}</div>
         <div class="gm-pane" data-p="e" hidden>${legend()}</div>
       </div>`);
-    $('[data-g=back]').onclick = () => { close(); };
+    $('[data-g=back]').onclick = () => { escuela(); };
     $$('[data-tb]').forEach(b => b.onclick = () => { S('tap'); $$('[data-tb]').forEach(x => x.classList.toggle('on', x === b)); $$('[data-p]').forEach(p => p.hidden = p.dataset.p !== b.dataset.tb); });
     $$('.gm-ema').forEach(b => b.onclick = () => { if (b.classList.contains('lock')) { S('wrong'); K.toast && K.toast('Gana al menos 1 estrella en la clase anterior'); return; } S('flip'); clase(+b.dataset.l); });
     $$('[data-say]').forEach(b => b.onclick = (e) => { e.stopPropagation(); say(b.dataset.say, P.lang); });
@@ -311,11 +311,11 @@
   const frasesHome = () => {
     const all = FD.cats.map(c => Object.assign({ p: catProg(c.id) }, c));
     const tot = all.reduce((a, c) => a + c.p.got, 0), max = all.reduce((a, c) => a + c.p.n, 0);
-    mount('gm-fr', `<div class="gm-bg omi"></div>${topbar('Frases Omamori', 'Frases que te salvan · ' + esc(K.lang(P.lang).name))}
+    mount('gm-fr', `<div class="gm-bg omi"></div>${topbar('Frases Omamori', 'Frases que te salvan · ' + esc(K.lang(P.lang).name), true)}
       <div class="gm-wrap"><div class="gm-hello">${mascot('kitsu', 'happy', 92)}<div class="gm-bub">Cada bolsita <b>omamori</b> guarda frases para una situación. Juega para <b>bordarlas</b> (3 hilos por frase). Ya dominas <b>${tot}</b> de ${max}.</div></div>
       <div class="gm-oms">${all.map((c, i) => `<button class="gm-omb ${c.p.got === c.p.n ? 'full' : ''}" data-c="${c.id}" style="--k:${i}">${omamori(c.id, 104, c.p.f)}<b>${esc(c.t)}</b><small>${c.p.got}/${c.p.n} frases</small></button>`).join('')}</div>
       <button class="gm-big" data-g="mix">${IC.play}<span><b>Reto sorpresa</b><small>Frases de todas las bolsitas</small></span></button></div>`);
-    $('[data-g=back]').onclick = () => { close(); };
+    $('[data-g=back]').onclick = () => { escuela(); };
     $$('[data-c]').forEach(b => b.onclick = () => { S('flip'); frCat(b.dataset.c); });
     $('[data-g=mix]').onclick = () => { S('bell'); frRun(null); };
   };
@@ -373,9 +373,29 @@
     $('[data-g=again]').onclick = () => { S('bell'); frRun(c0); }; $('[data-g=home]').onclick = () => { frasesHome(); };
   };
 
+  // ================= ESCUELA: Gramática, Frases y Kanji juntos (pedido de Mario: «todo en un solo complemento») =================
+  const escuela = () => {
+    const ls = lessons(P.lang), gs = store(P, 'gram'), gst = ls.reduce((a, l) => a + (gs[l.id] || 0), 0);
+    const fr = FD.cats.reduce((a, c) => a + catProg(c.id).got, 0), frN = FD.cats.reduce((a, c) => a + catProg(c.id).n, 0);
+    const kj = K.kanji ? K.kanji.stats(P) : null;
+    const door = (k, t, sub, info, c0, c1, ico, badge = '') => `<button class="gm-door" data-d="${k}" style="--c0:${c0};--c1:${c1}"><span class="gm-dico">${ico}</span><span class="gm-dt"><b>${t}</b><small>${sub}</small><em>${info}</em></span>${badge}</button>`;
+    mount('gm-esc', `<div class="gm-bg dojo"></div>${topbar('Escuela de Idiomas', 'Gramática · Frases · Kanji')}
+      <div class="gm-wrap"><div class="gm-hello">${mascot('tanu', 'happy', 92)}<div class="gm-bub">Todo para dominar el idioma en un solo lugar. ¿Qué entrenamos hoy, <b>${esc(P.name)}</b>?</div></div>
+      <div class="gm-doors">
+        ${door('gram', 'Dojo de Gramática', 'Palabras con alma · ' + esc(K.lang(P.lang).name), `${gst} de ${ls.length * 3} estrellas`, '#ff9a3d', '#b4361d', `<span class="gm-dsp">${spirit('n', 46)}${spirit('v', 46)}${spirit('x', 40)}</span>`)}
+        ${door('frases', 'Frases Omamori', 'Frases que te salvan · ' + esc(K.lang(P.lang).name), `${fr} de ${frN} frases dominadas`, '#ff7aa0', '#b0204f', omamori('hola', 74))}
+        ${kj ? door('kanji', 'Kanji', 'Radicales, kanji y vocabulario · japonés', `Nivel ${kj.lv} · ${kj.guru} kanji dominados`, '#6a5cff', '#2a1f7a', `<span class="gm-kji">字</span>`,
+          (kj.rev || kj.les) ? `<span class="gm-dbad">${kj.rev ? `<i>${kj.rev}</i> repasos` : ''}${kj.les ? `<i class="l">${kj.les}</i> lecciones` : ''}</span>` : '') : ''}
+      </div></div>`);
+    $('[data-g=back]').onclick = () => { close(); };
+    $$('[data-d]').forEach(b => b.onclick = () => { S('flip'); const d = b.dataset.d; if (d === 'gram') dojo(); else if (d === 'frases') frasesHome(); else K.kanji.open(P); });
+  };
+
   // ---------- entrada ----------
   K.gram = {
-    open(k, prof) { P = prof || K.cur(); if (!P) return; (k === 'frases' ? frasesHome : dojo)(); },
+    open(k, prof) { P = prof || K.cur(); if (!P) return; ({ frases: frasesHome, gram: dojo, kanji: () => K.kanji.open(P) }[k] || escuela)(); },
+    escuela: () => escuela(),
+    _ui: { mount: (c, h) => mount(c, h), close: () => close(), topbar: (a, b, c) => topbar(a, b, c), q: (s) => $(s), qa: (s) => $$(s), IC, esc, S, say, reward: (r) => reward(r), mascot, ov: () => ov },
     spirit, TAG, lessons, phrases, sent, textOf, _R: () => R
   };
 })();
