@@ -33,6 +33,8 @@ const PAT = {
   seigaiha: (g, W, c) => { g.strokeStyle = c; g.lineWidth = W * .01; const r = W / 7; for (let row = 0; row < 16; row++) for (let col = -1; col < 9; col++) { const x = col * r * 2 + (row % 2) * r, y = row * r * .5; for (let q = 1; q >= .25; q -= .25) { g.beginPath(); g.arc(x, y, r * q, Math.PI, 0); g.stroke(); } } },
   shippo: (g, W, c) => { g.strokeStyle = c; g.lineWidth = W * .012; const s = W / 5; for (let y = 0; y <= 5; y++) for (let x = 0; x <= 5; x++) { g.beginPath(); g.arc(x * s, y * s, s * .71, 0, 7); g.stroke(); } },
   neon: (g, W, c) => { g.fillStyle = 'rgba(255,255,255,.16)'; for (let k = 0; k < 7; k++) g.fillRect(k * W / 7 + W * .02, W * .02, W / 14, W * .2); g.strokeStyle = c; g.lineWidth = W * .01; g.shadowColor = c; g.shadowBlur = W * .03; for (let k = 1; k < 6; k++) { g.beginPath(); g.moveTo(0, k * W / 6); g.lineTo(W, k * W / 6); g.stroke(); g.beginPath(); g.moveTo(k * W / 6, 0); g.lineTo(k * W / 6, W); g.stroke(); } g.shadowBlur = 0; },
+  // farol de papel (chōchin): costillas horizontales de bambú y costura vertical, como las linternas de Kasuga
+  chochin: (g, W, c) => { g.strokeStyle = c; for (let k = 1; k < 12; k++) { const y = k * W / 12; g.lineWidth = W * (k % 3 ? .006 : .012); g.beginPath(); g.moveTo(0, y); g.quadraticCurveTo(W / 2, y + W * .012, W, y); g.stroke(); } g.lineWidth = W * .005; [.2, .8].forEach(x => { g.beginPath(); g.moveTo(W * x, 0); g.lineTo(W * x, W); g.stroke(); }); },
   hinoki: (g, W, c) => { g.strokeStyle = c; for (let k = 0; k < 22; k++) { g.lineWidth = rnd(1, W * .012); g.beginPath(); const y0 = rnd(-W * .1, W * 1.1); for (let x = 0; x <= W; x += W / 16) g.lineTo(x, y0 + Math.sin(x / W * 6 + k) * W * .02 + Math.sin(x / W * 17 + k * 3) * W * .006); g.stroke(); } g.fillStyle = 'rgba(190,60,20,.55)'; for (let k = 0; k < 5; k++) momiji(g, rnd(0, W), rnd(0, W), W * .07, rnd(0, 6)); }
 };
 const leaf = (g, W, rng) => { for (let k = 0; k < 140; k++) { g.fillStyle = `rgba(${rng ? '255,250,215' : '120,80,0'},${rnd(.05, .2)})`; const s = rnd(W * .04, W * .12); g.save(); g.translate(rnd(0, W), rnd(0, W)); g.rotate(rnd(0, 1)); g.fillRect(-s / 2, -s / 2, s, s); g.restore(); } };
@@ -48,11 +50,15 @@ const TH_D = {
   ginkakuji: { n: 'Plata y luna', bg: ['#ffffff', '#b8c4d4'], pat: 'seigaiha', patC: 'rgba(40,70,120,.35)', trim: '#ffffff', plate: '#1d2a4a', num: ['#ffffff', '#dfe8f7', '#9fb2cf'], numS: '#0b1226', kan: '#cfe0ff', caps: '#e8eef8', moon: 1, rough: .2, metal: .06, glow: '#bfe2ff', chip: '#c9d4e4', fx: 'moon', fxC: ['#ffffff', '#bfe2ff', '#7fb2ff'], snd: 'silver', dragon: 'silver' },
   yasaka: { n: 'León de bronce', bg: ['#3a8a72', '#163a30'], pat: 'shippo', patC: 'rgba(255,205,90,.45)', trim: '#e9b94a', plate: '#b3201a', num: ['#fff7c2', '#ffd23a', '#c27a00'], numS: '#2a0800', kan: '#ffd45a', caps: '#d9a441', rough: .3, metal: .2, glow: '#ff8a3a', chip: '#2f7a62', fx: 'ember', fxC: ['#ffb03a', '#ff5a2a', '#fff0a0'], snd: 'taiko', dragon: 'indigo' },
   shibuya: { n: 'Neón de Shibuya', bg: ['#26306b', '#0b0f26'], pat: 'neon', patC: 'rgba(255,80,200,.45)', trim: '#46e6ff', plate: '#0b0f26', num: ['#ffffff', '#ff7ad9', '#c2187a'], numS: '#1a0420', kan: '#46e6ff', caps: '#46e6ff', rough: .22, metal: .05, glow: '#ff5ad0', chip: '#3a3f8a', fx: 'spark', fxC: ['#46e6ff', '#ff5ad0', '#ffffff'], snd: 'silver', dragon: 'indigo' },
+  // Kasuga de noche (Mario 2026-12-19: «el dado está muy oscuro»): farol de papel encendido que brilla por dentro (lit = luz propia)
+  kasuga: { n: 'Farol de Kasuga', bg: ['#ffe6ad', '#ef8f2e'], pat: 'chochin', patC: 'rgba(150,55,10,.5)', trim: '#d2461c', plate: '#2a0e06', num: ['#fffbe0', '#ffd84a', '#ff9a1a'], numS: '#1a0600', kan: '#c8401a', caps: '#ffd27a', rough: .5, metal: 0, lit: .42, glow: '#ffc060', chip: '#ffb648', fx: 'ember', fxC: ['#ffd27a', '#ff9a3a', '#fff6d0'], snd: 'bell', dragon: 'gold' },
   nara: { n: 'Hinoki y momiji', bg: ['#f0d09b', '#b98a52'], pat: 'hinoki', patC: 'rgba(120,70,30,.45)', trim: '#7a4a22', plate: '#fff6e4', num: ['#8a4a20', '#5b2d12', '#3a1a08'], numS: '#fff2d6', kan: '#a8401a', caps: null, rough: .62, metal: 0, glow: '#ffb070', chip: '#d9ad72', fx: 'leaf', fxC: ['#e8452a', '#ff8a2a', '#ffc23a'], snd: 'wood', dragon: 'jade' }
 };
 D.themes = TH_D;
 D.bid = () => { const s = S(); const B = s && G.FZ_BOARDS && G.FZ_BOARDS[s.bi]; return B ? B.id : 'sensoji'; };
 D.theme = (id) => TH_D[id || D.bid()] || TH_D.sensoji;
+// tablero de noche: todo dado lleva algo de luz propia para que se lea bien (sin agregar luces a la escena)
+D.night = () => { const s = S(); const B = s && G.FZ_BOARDS && G.FZ_BOARDS[s.bi]; return !!(B && B.night); };
 const faceTex = (th, n, W = 320) => Z().canvasTex(W, W, (g) => {
   const bg = g.createLinearGradient(0, 0, W, W); bg.addColorStop(0, th.bg[0]); bg.addColorStop(1, th.bg[1]); g.fillStyle = bg; g.fillRect(0, 0, W, W);
   if (th.gold) leaf(g, W, 1);
@@ -71,8 +77,10 @@ const faceTex = (th, n, W = 320) => Z().canvasTex(W, W, (g) => {
   g.font = `900 ${Math.round(W * .085)}px "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = W * .02; g.strokeStyle = 'rgba(0,0,0,.45)'; g.strokeText(KAN[n], cx, W * .815); g.fillStyle = th.kan; g.fillText(KAN[n], cx, W * .815); });
 // dado del tablero: mismo tamaño y orden de caras que el de fiesta.js (+x 1, −x 6, +y 2, −y 5, +z 3, −z 4)
 D.make = (th) => { const TH = T(), C = Z(); th = th || D.theme();
-  const die = new TH.Mesh(C.roundBox(1.2), [1, 6, 2, 5, 3, 4].map(n => new TH.MeshStandardMaterial({ map: faceTex(th, n), roughness: th.rough, metalness: th.metal, emissive: 0x000000 }))); die.castShadow = true;
-  if (th.caps) { const geo = tx.capG || (tx.capG = new TH.SphereGeometry(.12, 12, 8)), mat = tx['capM' + th.caps] || (tx['capM' + th.caps] = new TH.MeshStandardMaterial({ color: th.caps, roughness: .25, metalness: .55, emissive: th.caps, emissiveIntensity: .12 }));
+  const lit = th.lit || (D.night() ? .5 : 0); // luz propia: la cara se ilumina con su misma textura
+  const die = new TH.Mesh(C.roundBox(1.2), [1, 6, 2, 5, 3, 4].map(n => { const map = faceTex(th, n); return new TH.MeshStandardMaterial(lit ? { map, roughness: th.rough, metalness: th.metal, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: lit } : { map, roughness: th.rough, metalness: th.metal, emissive: 0x000000 }); })); die.castShadow = true;
+  die.userData.lit = lit;
+  if (th.caps) { const geo = tx.capG || (tx.capG = new TH.SphereGeometry(.12, 12, 8)), ck = 'capM' + th.caps + (lit ? 'L' : ''), mat = tx[ck] || (tx[ck] = new TH.MeshStandardMaterial({ color: th.caps, roughness: .25, metalness: lit ? .3 : .55, emissive: th.caps, emissiveIntensity: lit ? .3 : .12 }));
     for (let k = 0; k < 8; k++) { const m = new TH.Mesh(geo, mat); m.position.set(k & 1 ? .54 : -.54, k & 2 ? .54 : -.54, k & 4 ? .54 : -.54); m.scale.set(1, 1, 1); die.add(m); } }
   die.userData.th = th; return die; };
 
@@ -127,7 +135,8 @@ D.impact = (die, o, k = 0, nd = 1, dice = []) => { if (!on()) return; const TH =
   // un instante congelado (hitstop): las partículas y el mundo se detienen ~85 ms y siguen
   const p0 = st.pace || 1; st.pace = .03; setTimeout(() => { if (st.pace === .03) st.pace = p0; }, 85);
   // el dado brilla blanco y se apaga
-  die.material.forEach(m => { m.emissive && m.emissive.set('#ffffff'); m.emissiveIntensity = .9; }); st.tween(320, (q) => die.material.forEach(m => { m.emissiveIntensity = .9 * (1 - q); }), (q) => q).then(() => die.material.forEach(m => { m.emissive && m.emissive.set('#000000'); }));
+  const lit = die.userData.lit || 0, peak = lit ? lit + .9 : .9; // si el dado tiene luz propia, el destello vuelve a esa luz (no a negro)
+  die.material.forEach(m => { m.emissive && m.emissive.set('#ffffff'); m.emissiveIntensity = peak; }); st.tween(320, (q) => die.material.forEach(m => { m.emissiveIntensity = lit + (peak - lit) * (1 - q); }), (q) => q).then(() => die.material.forEach(m => { if (lit) { m.emissive && m.emissive.set('#ffffff'); m.emissiveIntensity = lit; } else m.emissive && m.emissive.set('#000000'); }));
   // zoom corto de la cámara (golpe que se siente)
   const cam = st.cam, f0 = cam.fov; cam.fov = f0 - 3.2 * pow; cam.updateProjectionMatrix(); st.tween(300, (q) => { cam.fov = f0 - 3.2 * pow * (1 - q); cam.updateProjectionMatrix(); }, eOut);
   const J = G.FZ_JUICE || {}; J.shake && J.shake(.16 * pow, 220); J.flash && J.flash(90, th.glow);
