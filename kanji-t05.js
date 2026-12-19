@@ -124,7 +124,7 @@
       '因|causa,motivo|囗大|いん|よる,ちなむ|Un grandote está encerrado en una cerca. ¿La causa? Mira las migas: se comió todas las galletas del rey.|«¡IN-vestiguemos la causa!», dice el detective: いん.',
       '警|advertir,vigilar,policía|艹勹口攵言|けい|いましめる|Entre las flores, un guardia con un abrazo a su megáfono abre la boca y da un latigazo de voz para decir: «¡Cuidado!». Así advierte a todos.|El guardia advierte: «¡KEI-te quieto ahí!»: けい.',
       '劇|drama,obra de teatro|虍豕刂|げき||Un tigre y un cerdo se pelean con una cuchilla de cartón en el escenario: ¡qué drama! El público aplaude la obra de teatro.|El cerdo grita «¡GUE-KI-ero ser la estrella del drama!»: げき.',
-      '署|oficina pública,firmar,comisaría|罒者|しょ||Con una red atrapan a una persona traviesa y la llevan a la oficina pública, donde todos firman el papel.|En la comisaría el jefe dice «¡Empieza el SHO-w de las firmas!»: しょ.',
+      '署|oficina pública,firmar,comisaría|罒者|しょ||Con una red atrapan a alguien travieso y lo llevan a la oficina pública, donde todos firman el papel.|En la comisaría el jefe dice «¡Empieza el SHO-w de las firmas!»: しょ.',
       '干|secar,poste|干|かん|ほす,ほし,ひる|En el poste del patio cuelgan la ropa a secar bajo el sol.|El CAN-guro cuelga sus calcetines a secar: かん.',
       '渉|cruzar,negociar|氵歩|しょう|わたる|Gotitas bajo los pies: caminas piedra por piedra para cruzar el río sin mojarte.|Todos miran el SHOW del niño que cruza el río: しょう.',
       '是|justo,correcto,esto|日正|ぜ|し,これ,この,ここ|El sol brilla sobre lo correcto: lo que es justo se ve clarito a pleno día, como la balanza del juez.|El juez firma con la Z del Zorro: «¡ZE hace justicia!»: ぜ.',

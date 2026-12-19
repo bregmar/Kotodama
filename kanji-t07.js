@@ -22,7 +22,7 @@
     '鬼|oni,demonio|ノ田儿厶|おに|き|Un resbalón, una cabeza de arrozal sobre piernas y una nariz gigante: ¡un oni!|El oni grita: «¡O-NI-ño, te voy a atrapar!»: おに.',
     '象|elefante,imagen|ク口豕|ぞう,しょう|かたど|Un gancho de trompa, una boca y un cuerpo de cerdo gigante: ¡un elefante!|El elefante vive en el ZOO: ぞう. Y sale en el SHOW de la tele: しょう.',
     '差|diferencia|羊ノ工|さ|さす|La oveja se resbala encima de la herramienta: ¡qué diferencia con la cabra equilibrista!|¿Ves la diferencia? «¡SA-be distinto!»: さ.',
-    '量|cantidad,medir|日里|りょう|はか|Bajo el sol, la aldea pone su arroz en la balanza para medir la cantidad que cosechó.|El gigante RYO mide cuánto se come: りょう.',
+    '量|cantidad,medir|日里|りょう|はか|Bajo el sol, el terruño pone su arroz en la balanza para medir la cantidad que cosechó.|El gigante RYO mide cuánto se come: りょう.',
     '型|molde,tipo|开刂土|かた|けい|La reja y la cuchilla cortan la tierra mojada: así se hace un molde.|El molde tiene forma de KATA-na: かた.',
     '管|tubo,administrar|竹官|かん|くだ|El funcionario mete un bambú hueco en todas partes: es un tubo para controlarlo todo.|Por el tubo baja una CAN-ica rodando: かん.',
     '祝|celebrar|礻兄|しゅく|いわ,しゅう|El hermano mayor baila frente al altar para celebrar tu cumpleaños.|El hermano canta: «¡SHUKU-SHUKU, chu-chu, felicidades!»: しゅく.',

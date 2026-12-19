@@ -27,7 +27,7 @@
     '症|síntoma|疒正|しょう||En la cama de enfermo el doctor anota lo correcto: los síntomas exactos.|El doctor hace un SHOW con el termómetro: しょう.',
     '濃|espeso,intenso|氵農|のう|こ|Gotitas de agua caen en el campo de la agricultura y el lodo queda espeso.|El chocolate está tan espeso que dices «¡NO-o se mueve!»: のう.',
     '怒|enojarse|女又心|ど|いか,おこ|La mujer ve una garra de gato arañando el sofá y su corazón se enoja.|Enojada, golpea el tambor: ¡DO!: ど.',
-    '眠|dormido,dormir|目民|みん|ねむ|El ojo de todo el pueblo se cierra por la noche: todos quedan dormidos.|A dormir con MIN-ions de peluche: みん. NEMO duerme en el mar: ねむ.',
+    '眠|dormido,dormir|目民|みん|ねむ|El ojo de toda la nación se cierra por la noche: todos quedan dormidos.|A dormir con MIN-ions de peluche: みん. NEMO duerme en el mar: ねむ.',
     '暇|tiempo libre|日叚|ひま|か|Un sol tranquilo ilumina la estantería: por fin tienes tiempo libre para leer.|Tiempo libre para subir el HIMA-laya: ひま.',
     '屈|doblarse,ceder|尸出|くつ|かが|Para salir por la cortina tan baja tienes que doblarte.|Te doblas para ponerte los KUTSU, los zapatos: くつ.',
     '靴|zapatos|革化|くつ|か|Un cuero que cambia de forma en el taller se convierte en zapatos.|Zapatos KUTSU, como si dijeras «CU-TSU-cu de cuero»: くつ.',
