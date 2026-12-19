@@ -33,6 +33,37 @@ const templeBack = (sc, z0 = -7, o = {}) => { const TH = T(), PT = G.FZ_PARTS; c
 const stoneFloor = (sc) => { const C = X(), TH = T(); const tx = C.canvasTex(256, 256, (g) => { g.fillStyle = '#cfc8b8'; g.fillRect(0, 0, 256, 256); g.strokeStyle = '#a79f8f'; g.lineWidth = 4; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) g.strokeRect(x * 64 + (y % 2) * 32, y * 64, 64, 64); });
   tx.wrapS = tx.wrapT = TH.RepeatWrapping; tx.repeat.set(12, 12); const f = mesh(new TH.PlaneGeometry(80, 80), new TH.MeshStandardMaterial({ map: tx, roughness: .95 })); f.rotation.x = -Math.PI / 2; sc.add(f); return f; };
 
+// ---------- piezas premium de esta tanda: torno, prismas, texturas pintadas e íconos SVG (sin emojis) ----------
+// perfil torneado: pts = [[radio, alto], ...] de abajo hacia arriba (por fuera)
+const lathe = (pts, seg = 40) => { const TH = T(), pos = [], uv = [], idx = [], np = pts.length;
+  for (let i = 0; i <= seg; i++) { const a = Math.PI * 2 * i / seg, s = Math.sin(a), c = Math.cos(a); for (let j = 0; j < np; j++) { pos.push(pts[j][0] * s, pts[j][1], pts[j][0] * c); uv.push(i / seg, j / (np - 1)); } }
+  for (let i = 0; i < seg; i++) for (let j = 0; j < np - 1; j++) { const a = i * np + j, b = a + np, c = b + 1, d = a + 1; idx.push(a, b, d, b, c, d); }
+  const g = new TH.BufferGeometry(); g.setIndex(idx); g.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new TH.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g; };
+// prisma de contorno convexo (tablilla ema): frente con UV de la caja, cantos y dorso
+const prism = (pts, d) => { const TH = T(), pos = [], uv = [], xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), U = (p) => [(p[0] - x0) / (x1 - x0), (p[1] - y0) / (y1 - y0)];
+  const tri = (a, b, c, z, ua, ub, uc) => { pos.push(a[0], a[1], z, b[0], b[1], z, c[0], c[1], z); uv.push(...ua, ...ub, ...uc); };
+  for (let k = 1; k < pts.length - 1; k++) { tri(pts[0], pts[k], pts[k + 1], d / 2, U(pts[0]), U(pts[k]), U(pts[k + 1])); tri(pts[0], pts[k + 1], pts[k], -d / 2, [.02, .02], [.02, .02], [.02, .02]); }
+  for (let k = 0; k < pts.length; k++) { const a = pts[k], b = pts[(k + 1) % pts.length]; pos.push(a[0], a[1], d / 2, a[0], a[1], -d / 2, b[0], b[1], -d / 2, a[0], a[1], d / 2, b[0], b[1], -d / 2, b[0], b[1], d / 2); for (let q = 0; q < 6; q++) uv.push(.02, .02); }
+  const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new TH.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g; };
+// texturas pintadas (una sola vez por sesión)
+const TXC = {};
+const ptex = (k, w, h, draw, rep) => { const t0 = TXC[k]; if (t0) return t0; const t = X().canvasTex(w, h, draw); if (rep) { t.wrapS = t.wrapT = T().RepeatWrapping; t.repeat.set(rep[0], rep[1]); } return (TXC[k] = t); };
+const speck = (g, w, h, n, cols, s0 = 1, s1 = 3) => { for (let k = 0; k < n; k++) { g.fillStyle = cols[k % cols.length]; const s = s0 + Math.random() * (s1 - s0); g.fillRect(Math.random() * w, Math.random() * h, s, s); } };
+// granito gris con vetas y musgo abajo
+const granTex = () => ptex('gran', 256, 256, (g, w, h) => { g.fillStyle = '#a8a49a'; g.fillRect(0, 0, w, h); for (let k = 0; k < 40; k++) { const r = 10 + Math.random() * 40, x = Math.random() * w, y = Math.random() * h, gr = g.createRadialGradient(x, y, 0, x, y, r); const c = Math.random() < .5 ? '120,116,108' : '196,192,182'; gr.addColorStop(0, `rgba(${c},.45)`); gr.addColorStop(1, `rgba(${c},0)`); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+  speck(g, w, h, 1600, ['#6e6a62', '#c9c5bb', '#8a867c', '#e2ded4', '#55524c'], 1, 2.6); const m = g.createLinearGradient(0, h * .72, 0, h); m.addColorStop(0, 'rgba(70,110,40,0)'); m.addColorStop(1, 'rgba(70,110,40,.45)'); g.fillStyle = m; g.fillRect(0, h * .72, w, h * .28); speck(g, w, h * .2, 120, ['#4f7a2a', '#6f9a3a'], 2, 5); }, [2, 1]);
+// madera con vetas
+const woodTex = (k, base, dark, lite) => ptex('wood' + k, 256, 256, (g, w, h) => { g.fillStyle = base; g.fillRect(0, 0, w, h); g.globalAlpha = .55; for (let y = 0; y < h; y += 2) { g.strokeStyle = Math.random() < .5 ? dark : lite; g.lineWidth = Math.random() * 1.6 + .4; g.beginPath(); for (let x = 0; x <= w; x += 16) g.lineTo(x, y + Math.sin(x / 37 + y * .7) * 2.2); g.stroke(); } g.globalAlpha = 1; }, [1, 1]);
+// íconos SVG para los marcadores
+const ICO = { star: '<svg viewBox="0 0 24 24" width="1.1em" height="1.1em" style="vertical-align:-.18em"><path d="M12 2.2l2.9 6.1 6.7.8-4.9 4.6 1.3 6.6L12 17l-6 3.3 1.3-6.6L2.4 9.1l6.7-.8z" fill="#ffc531" stroke="#9a6100" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.6 9.4l1.5-3" stroke="#fff6c8" stroke-width="1.4" stroke-linecap="round"/></svg>',
+  drop: '<svg viewBox="0 0 24 24" width="1.1em" height="1.1em" style="vertical-align:-.18em"><path d="M12 2.4C12 2.4 5.2 10.4 5.2 15a6.8 6.8 0 0 0 13.6 0C18.8 10.4 12 2.4 12 2.4z" fill="#38a8ff" stroke="#0b4f8a" stroke-width="1.6"/><path d="M9 14.5a3 3 0 0 0 2.2 3.2" stroke="#e6f6ff" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>',
+  clover: '<svg viewBox="0 0 24 24" width="1.1em" height="1.1em" style="vertical-align:-.18em"><g fill="#3bb54a" stroke="#1d6b28" stroke-width="1.3"><circle cx="8.3" cy="8.3" r="4"/><circle cx="15.7" cy="8.3" r="4"/><circle cx="8.3" cy="15.2" r="4"/><circle cx="15.7" cy="15.2" r="4"/></g><path d="M12 12.5q1 5 4 9" stroke="#1d6b28" stroke-width="1.8" fill="none" stroke-linecap="round"/><circle cx="12" cy="11.8" r="1.6" fill="#ffe680"/></svg>',
+  no: '<svg viewBox="0 0 24 24" width="1em" height="1em" style="vertical-align:-.15em"><circle cx="12" cy="12" r="10" fill="#e53935" stroke="#7a0f0f" stroke-width="1.5"/><path d="M8 8l8 8M16 8l-8 8" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>' };
+const tagH = (ic, n, extra = '') => `${ICO[ic]} <b>${n}</b>${extra}`;
+// humo suave (nubecitas lilas) para rellenar el farol y para las volutas
+const smokeTex = () => ptex('smoke', 256, 256, (g, w, h) => { g.fillStyle = '#c9b8ef'; g.fillRect(0, 0, w, h); for (let k = 0; k < 70; k++) { const r = 14 + Math.random() * 44, x = Math.random() * w, y = Math.random() * h; for (const [dx, dy] of [[0, 0], [w, 0], [-w, 0], [0, h], [0, -h]]) { const gr = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r); const c = Math.random() < .55 ? '255,255,255' : Math.random() < .5 ? '170,140,230' : '255,214,240'; gr.addColorStop(0, `rgba(${c},.5)`); gr.addColorStop(1, `rgba(${c},0)`); g.fillStyle = gr; g.fillRect(x + dx - r, y + dy - r, r * 2, r * 2); } } }, [2, 1]);
+const puffTex = () => ptex('puff', 128, 128, (g) => { for (let k = 0; k < 9; k++) { const x = 64 + (Math.random() - .5) * 40, y = 64 + (Math.random() - .5) * 40, r = 22 + Math.random() * 20, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); } });
+
 // ---------- paisajes deslumbrantes (G.FZ_PAIS2, fiesta-paisaje.js) ----------
 // Farol de Humo: anochecer de festival, cielo violeta y naranja, faroles encendidos, luciérnagas y brasas del incienso
 const paisFarol = (st, sc, w) => { const PA = G.FZ_PAIS2; if (!PA || !PA.on()) return null; const FX2 = G.FZ_FX2;
@@ -57,27 +88,63 @@ const paisOmikuji = (st, sc) => { const PA = G.FZ_PAIS2; if (!PA || !PA.on()) re
   V.flock({ n: 9, r: 150, h: 36 }); V.flock({ n: 5, r: 170, h: 48, a: .5 }); return V; };
 
 // ===================== 1) Incienso: llena tu humo justo hasta la línea =====================
-MINI.farolhumo = { noDress: true, n: 'Farol de Humo', e: '🪔', d: 'Frente al templo, el humo del incienso trae buena suerte. Mantén apretado para llenar tu farol de humo y suelta para que quede justo en la línea dorada. ¡El humo sigue subiendo un poquito después de soltar! Si te pasas… ¡cof, cof! Son 3 turnos.', how: () => '✋ Mantén y suelta',
+MINI.farolhumo = { noDress: true, n: 'Farol de Humo', e: '🪔', d: 'Frente al templo, el humo del incienso trae buena suerte. Mantén apretado para llenar tu farol de humo y suelta para que quede justo en la línea dorada. ¡El humo sigue subiendo un poquito después de soltar! Si te pasas… ¡cof, cof! Son 3 turnos.', how: () => 'Mantén y suelta',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#ffcf9a', '#ffe8cc', '#fff7ea'); st.setScene(sc); const n = S0.pl.length, W = 3.6;
     stoneFloor(sc); const PV = paisFarol(st, sc, n * W); templeBack(sc, -7, { pais: !!PV });
-    // gran incensario (jōkōro) al centro, atrás
-    const jo = new TH.Group(); jo.position.set(0, 0, -4); sc.add(jo); const bronze = Mt(0x5a4a32, { metalness: .6, roughness: .45 });
-    jo.add(mesh(new TH.CylinderGeometry(1.4, 1.1, 1.1, 24), bronze, 0, 1.25, 0)); for (let k = 0; k < 3; k++) { const a = k * 2.09; jo.add(mesh(new TH.CylinderGeometry(.12, .15, .8, 8), bronze, Math.cos(a) * .9, .4, Math.sin(a) * .9)); }
-    jo.add(mesh(new TH.ConeGeometry(1.8, .7, 6), Mt(0x3d3226, { metalness: .5 }), 0, 3.2, 0)); for (let k = 0; k < 4; k++) { const a = k * 1.57 + .78; jo.add(mesh(new TH.CylinderGeometry(.08, .08, 1.3, 6), bronze, Math.cos(a) * 1.15, 2.35, Math.sin(a) * 1.15)); }
-    const ash = mesh(new TH.CylinderGeometry(1.3, 1.3, .05, 24), Mt(0xbdb6a8), 0, 1.8, 0); jo.add(ash); for (let k = 0; k < 14; k++) { const s = mesh(new TH.CylinderGeometry(.025, .025, .6, 4), Mt(0x9b5a2a), rnd(-.9, .9), 2.05, rnd(-.9, .9)); s.rotation.z = rnd(-.2, .2); jo.add(s); }
+    // gran incensario (jōkōro) de bronce: cuenco torneado, patas de león, columnas y techo hexagonal con hōju
+    const jo = new TH.Group(); jo.position.set(0, 0, -4); sc.add(jo); const bronze = new TH.MeshStandardMaterial({ color: 0x5e4a2e, metalness: .75, roughness: .38 }), goldJ = new TH.MeshStandardMaterial({ color: 0xf0c050, metalness: .45, roughness: .3, emissive: 0x8a5a00, emissiveIntensity: .7 }), roofJ = new TH.MeshStandardMaterial({ color: 0x2c2a30, metalness: .55, roughness: .4 });
+    jo.add(mesh(lathe([[.0, .7], [.7, .7], [1.05, .8], [1.35, 1.05], [1.45, 1.35], [1.42, 1.6], [1.5, 1.68], [1.52, 1.78], [1.3, 1.8], [0, 1.78]], 36), bronze));
+    { const m = mesh(new TH.TorusGeometry(1.5, .06, 8, 40), goldJ, 0, 1.74, 0); m.rotation.x = Math.PI / 2; jo.add(m); } const band = mesh(new TH.TorusGeometry(1.42, .04, 6, 40), goldJ, 0, 1.25, 0); band.rotation.x = Math.PI / 2; jo.add(band);
+    for (let k = 0; k < 3; k++) { const a = k * 2.094 + .5, x = Math.cos(a), z = Math.sin(a); jo.add(mesh(new TH.CylinderGeometry(.13, .18, .7, 10), bronze, x * 1, .4, z * 1)); const paw = mesh(new TH.SphereGeometry(.22, 14, 10), bronze, x * 1.08, .1, z * 1.08); paw.scale.set(1, .55, 1.2); jo.add(paw); }
+    for (const sx of [-1, 1]) { const ear = mesh(new TH.TorusGeometry(.22, .06, 8, 18), goldJ, sx * 1.55, 1.55, 0); ear.rotation.y = Math.PI / 2; jo.add(ear); }
+    for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; jo.add(mesh(new TH.CylinderGeometry(.06, .06, 1.25, 8), bronze, Math.cos(a) * 1.25, 2.4, Math.sin(a) * 1.25)); }
+    jo.add(mesh(lathe([[0, 2.95], [1.6, 2.95], [2.0, 3.12], [1.9, 3.18], [1.4, 3.28], [.9, 3.5], [.45, 3.78], [.22, 3.98], [.16, 4.05], [0, 4.05]], 6), roofJ)); { const m = mesh(new TH.TorusGeometry(1.98, .045, 6, 6), goldJ, 0, 3.13, 0); m.rotation.x = Math.PI / 2; jo.add(m); }
+    jo.add(mesh(lathe([[.0, 4.02], [.2, 4.02], [.24, 4.1], [.14, 4.16], [.2, 4.3], [.16, 4.44], [.06, 4.58], [0, 4.66]], 16), goldJ));
+    const ash = mesh(new TH.CircleGeometry(1.32, 32), Mt(0xc9c2b4, { roughness: 1 }), 0, 1.79, 0); ash.rotation.x = -Math.PI / 2; jo.add(ash);
+    { const FX2 = G.FZ_FX2; if (FX2) { const B = FX2.B(); for (let k = 0; k < 22; k++) { const a = Math.random() * 7, r = Math.random() * .95; B.seg([Math.cos(a) * r, 1.78, Math.sin(a) * r], [Math.cos(a) * r + rnd(-.12, .12), 2.4, Math.sin(a) * r + rnd(-.12, .12)], .02, .02, k % 3 ? 0x8a3a20 : 0x3f6a2a); } jo.add(B.mesh({ m: { roughness: .8 } })); } }
     const bigSmoke = setInterval(() => st.burst(new TH.Vector3(rnd(-.6, .6), 2.4, -4 + rnd(-.5, .5)), ['#ffffff', '#e9e4dc'], 2, { spd: .5, up: 1.5, g: -1.2, size: 1.2, life: 2200 }), 160);
+    // materiales compartidos de los faroles (se crean una vez por partida)
+    const FM = { stone: new TH.MeshStandardMaterial({ map: granTex(), color: 0xd8d2c6, roughness: .92 }), bronze, gold: goldJ,
+      lacq: new TH.MeshStandardMaterial({ color: 0xc0281c, roughness: .32, metalness: .1 }), roof: roofJ,
+      glass: new TH.MeshStandardMaterial({ color: 0xe8f4ff, transparent: true, opacity: .2, roughness: .04, metalness: .2, side: 2, depthWrite: false }),
+      shine: new TH.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .16, depthWrite: false, blending: TH.AdditiveBlending, side: 2 }),
+      fill: new TH.MeshStandardMaterial({ map: smokeTex(), color: 0xffffff, transparent: true, opacity: .93, roughness: 1, emissive: 0x4a3488, emissiveIntensity: .55 }),
+      ash: Mt(0xd6d0c4, { roughness: 1 }), stick: Mt(0x8a2e1a, { roughness: .7 }) };
+    const G_ = { ped: lathe([[.001, 0], [.66, 0], [.66, .06], [.6, .1], [.5, .13], [.43, .2], [.45, .26], [.56, .3], [.6, .34], [.6, .4], [.001, .4]], 28),
+      collar: lathe([[.43, .36], [.53, .38], [.54, .44], [.5, .5], [.44, .5]], 28), collar2: lathe([[.44, 2.6], [.5, 2.6], [.54, 2.66], [.53, 2.72], [.44, 2.72]], 28),
+      roof: lathe([[.001, 2.72], [.62, 2.72], [.8, 2.84], [.77, 2.9], [.58, 2.96], [.38, 3.06], [.22, 3.2], [.14, 3.32], [.12, 3.38], [.001, 3.38]], 28),
+      hoju: lathe([[.001, 3.36], [.1, 3.38], [.12, 3.44], [.06, 3.47], [.1, 3.53], [.11, 3.6], [.07, 3.68], [.02, 3.76], [.001, 3.8]], 16),
+      pot: lathe([[.001, .07], [.18, .07], [.26, .12], [.3, .21], [.29, .3], [.25, .34], [.28, .36], [.28, .39], [.23, .39], [.22, .36], [.001, .36]], 24) };
     const P = [];
     for (let i = 0; i < n; i++) { const [x, z] = F.slot(st, i, n, W, 3.4), g = new TH.Group(); g.position.set(x, 0, z + 1); sc.add(g);
-      // farol de cristal donde se junta el humo
-      const glass = mesh(new TH.CylinderGeometry(.42, .42, 2.4, 20, 1, true), new TH.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: .22, roughness: .1, side: 2, depthWrite: false }), .9, 1.5, 0); g.add(glass);
-      g.add(mesh(new TH.CylinderGeometry(.5, .5, .25, 20), Mt(0x6b4a2a), .9, .25, 0)); g.add(mesh(new TH.CylinderGeometry(.5, .45, .15, 20), Mt(0x6b4a2a), .9, 2.78, 0));
-      const fill = mesh(new TH.CylinderGeometry(.38, .38, 1, 20), new TH.MeshStandardMaterial({ color: 0xb7a4e0, transparent: true, opacity: .9, roughness: 1, emissive: 0x3a2a66 }), .9, .38, 0); fill.scale.y = .001; g.add(fill);
-      const line = mesh(new TH.TorusGeometry(.47, .05, 6, 28), new TH.MeshStandardMaterial({ color: 0xffd23a, emissive: 0xb88a00, metalness: .5 }), .9, 1.5, 0); line.rotation.x = Math.PI / 2; g.add(line);
-      const pot = mesh(new TH.CylinderGeometry(.32, .26, .35, 16), Mt(0x3d3226, { metalness: .5 }), -.2, .18, .5); g.add(pot); const stick = mesh(new TH.CylinderGeometry(.03, .03, .8, 5), Mt(0x9b5a2a), -.2, .7, .5); g.add(stick);
+      // farol de piedra y vidrio: pedestal torneado de granito, collar de bronce, postes de laca roja y techo con hōju dorado
+      const lg = new TH.Group(); lg.position.x = .9; g.add(lg);
+      lg.add(mesh(G_.ped, FM.stone)); lg.add(mesh(G_.collar, FM.bronze)); lg.add(mesh(G_.collar2, FM.bronze)); lg.add(mesh(G_.roof, FM.roof)); lg.add(mesh(G_.hoju, FM.gold));
+      const eave = mesh(new TH.TorusGeometry(.79, .022, 6, 36), FM.gold, 0, 2.86, 0); eave.rotation.x = Math.PI / 2; lg.add(eave);
+      for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4; lg.add(mesh(new TH.BoxGeometry(.06, 2.2, .06), FM.lacq, Math.cos(a) * .5, 1.6, Math.sin(a) * .5)); lg.add(mesh(new TH.SphereGeometry(.05, 10, 8), FM.gold, Math.cos(a) * .5, 2.72, Math.sin(a) * .5)); }
+      const glass = mesh(new TH.CylinderGeometry(.42, .42, 2.3, 28, 1, true), FM.glass, 0, 1.53, 0); lg.add(glass);
+      const shine = mesh(new TH.PlaneGeometry(.07, 2.05), FM.shine, -.2, 1.55, .37); shine.rotation.y = -.5; lg.add(shine); const sh2 = mesh(new TH.PlaneGeometry(.025, 1.8), FM.shine, -.08, 1.5, .41); sh2.rotation.y = -.2; lg.add(sh2);
+      const fill = mesh(new TH.CylinderGeometry(.38, .38, 1, 24), FM.fill, 0, .38, 0); fill.scale.y = .001; lg.add(fill);
+      const cap = mesh(new TH.CircleGeometry(.38, 24), FM.fill, 0, .38, 0); cap.rotation.x = -Math.PI / 2; lg.add(cap); // superficie del humo
+      const line = new TH.Group(); line.position.set(0, 1.5, 0); lg.add(line); const lr = mesh(new TH.TorusGeometry(.47, .045, 8, 36), FM.gold); lr.rotation.x = Math.PI / 2; line.add(lr);
+      for (const sx of [-1, 1]) { const ar = mesh(new TH.ConeGeometry(.08, .2, 4), FM.gold, sx * .66, 0, 0); ar.rotation.z = sx * Math.PI / 2; line.add(ar); }
+      const lglow = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffd060, transparent: true, opacity: .55, depthWrite: false, blending: TH.AdditiveBlending })); lglow.scale.set(1.9, .5, 1); line.add(lglow);
+      const candle = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffa040, transparent: true, opacity: .7, depthWrite: false, blending: TH.AdditiveBlending })); candle.scale.setScalar(1.1); candle.position.y = .55; lg.add(candle);
+      const rim = mesh(new TH.TorusGeometry(.455, .04, 8, 30), Mt(col(i), { roughness: .4 }), 0, .21, 0); rim.rotation.x = Math.PI / 2; lg.add(rim); // cordón del color del jugador
+      // incensario (kōro) de bronce con patas, asas, ceniza y tres varitas de incienso
+      const pot = new TH.Group(); pot.position.set(-.2, 0, .5); g.add(pot); pot.add(mesh(G_.pot, FM.bronze)); { const m = mesh(new TH.TorusGeometry(.27, .018, 6, 24), FM.gold, 0, .385, 0); m.rotation.x = Math.PI / 2; pot.add(m); }
+      for (let k = 0; k < 3; k++) { const a = k * 2.094; const lgp = mesh(new TH.SphereGeometry(.06, 10, 8), FM.bronze, Math.cos(a) * .17, .04, Math.sin(a) * .17); lgp.scale.y = 1.3; pot.add(lgp); }
+      for (const sx of [-1, 1]) { const e = mesh(new TH.TorusGeometry(.07, .02, 6, 12), FM.gold, sx * .3, .3, 0); e.rotation.y = Math.PI / 2; pot.add(e); }
+      const ashD = mesh(new TH.CircleGeometry(.22, 20), FM.ash, 0, .37, 0); ashD.rotation.x = -Math.PI / 2; pot.add(ashD);
+      [[-.05, .2], [.04, -.15], [0, 0]].forEach(([dx, rz]) => { const s = mesh(new TH.CylinderGeometry(.012, .012, .75, 5), FM.stick, dx + Math.sin(rz) * .37, .74, 0); s.rotation.z = -rz * .5; pot.add(s); });
       const ember = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xff6a1a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); ember.scale.setScalar(.25); ember.position.set(-.2, 1.1, .5); g.add(ember);
-      const rim = mesh(new TH.TorusGeometry(.55, .05, 6, 28), Mt(col(i)), .9, .1, 0); rim.rotation.x = Math.PI / 2; g.add(rim);
+      // volutas de humo que suben siempre del incienso
+      const wisps = [0, 1, 2].map(k => { const s = new TH.Sprite(new TH.SpriteMaterial({ map: puffTex(), color: 0xf2ecff, transparent: true, opacity: 0, depthWrite: false })); s.userData.o = k / 3; g.add(s); return s; });
       const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(-.55, 0, 1.1); g.add(mon);
-      P.push({ g, fill, line, ember, mon, lvl: 0, v: 0, hold: false, done: false, pts: 0, tgt: .6, cpu: cpu(S0, i), plan: 0, sm: 0 }); }
+      P.push({ g, fill, cap, line, lglow, candle, ember, wisps, mon, lvl: 0, v: 0, hold: false, done: false, pts: 0, tgt: .6, cpu: cpu(S0, i), plan: 0, sm: 0 }); }
+    let alive = true; const tw0 = performance.now(); st.fx.push({ obj: new TH.Object3D(), upd: (now) => { const t = (now - tw0) / 1000; FM.fill.map.offset.set(t * .03, -t * .12);
+      P.forEach((p, k) => { p.wisps.forEach(s => { const u = (t * .35 + s.userData.o + k * .17) % 1; s.position.set(-.2 + Math.sin(u * 6 + k) * .08 * (1 + u * 2), 1.15 + u * 1.5, .5); s.scale.setScalar(.25 + u * .7); s.material.opacity = (p.hold ? .75 : .4) * Math.sin(u * Math.PI); });
+        p.lglow.material.opacity = .4 + Math.sin(t * 5 + k) * .15; p.candle.material.opacity = .55 + Math.sin(t * 13 + k * 3) * .08 + Math.sin(t * 7.3) * .05; }); return alive; } });
     const two = F.grid2(st, n); if (two) G.FZ_TERRACE(sc, G.FZ_TERRACE.back(P.map(p => p.g)), { yb: 2.4 }); // fila de atrás en terraza: nadie tapa a nadie
     const cv = F.camFor(st, n, W, 3.6); const view = () => two ? st.look(new TH.Vector3(0, 2.7, .6), cv.d, cv.h + 2.6) : st.look(new TH.Vector3(0, 1.3, 1), cv.d, cv.h); view(); st.camP.copy(st.camT);
     const tg = F.tags(st, P.map(p => p.line), 'sm'); P.forEach(p => p.line.userData.tagY = 1.6);
@@ -85,7 +152,7 @@ MINI.farolhumo = { noDress: true, n: 'Farol de Humo', e: '🪔', d: 'Frente al t
     const release = (i) => { const p = P[i]; if (!p.hold) return; p.hold = false; p.v = RATE; act(p.mon, 'idle'); K.noise && K.noise(0, .3, .05, 1600); /* «pff»: el humo sale */ };
     const off = holdPads(S0.pl, (i, d) => { const p = P[i]; if (p.done || !st._fzGo) return; if (d && !p.hold && p.lvl === 0) { p.hold = true; C.tone(300, 0, .2, 'sine', .04, 500); } else if (!d) release(i); });
     for (let r = 0; r < 3; r++) {
-      const tgt = [.55, .7, .62][r] + rnd(-.06, .06); P.forEach((p, i) => { Object.assign(p, { lvl: 0, v: 0, hold: false, done: false, tgt, settle: 0 }); p.fill.scale.y = .001; p.line.position.y = .38 + tgt * H; p.cough = 0; tg.set(i, `⭐ ${p.pts}`);
+      const tgt = [.55, .7, .62][r] + rnd(-.06, .06); P.forEach((p, i) => { Object.assign(p, { lvl: 0, v: 0, hold: false, done: false, tgt, settle: 0 }); p.fill.scale.y = .001; p.line.position.y = .38 + tgt * H; p.cough = 0; tg.set(i, tagH('star', p.pts));
         p.plan = tgt - RATE * .55 + rnd(-.07, .06) * (r === 0 ? 1.4 : 1); });
       tg.place(); st._fzGo = false; await C.banner(`Turno ${r + 1} de 3`, 900); await C.countdown(); st._fzGo = true; const t0 = performance.now();
       P.forEach((p, i) => { if (p.cpu) setTimeout(() => { if (!p.done && p.lvl === 0) p.hold = true; }, rnd(150, 700)); });
@@ -94,14 +161,14 @@ MINI.farolhumo = { noDress: true, n: 'Farol de Humo', e: '🪔', d: 'Frente al t
           if (p.hold) { p.lvl += RATE * dt; p.sm += dt; if (p.sm > .09) { p.sm = 0; if (!p.cpu || i === 0) { C.ac && C.ac() && K.noise(0, .12, .03, 900 + p.lvl * 2600); } st.burst(p.g.position.clone().add(new TH.Vector3(-.2, 1.15, .5)), ['#ffffff', '#ddd6cc'], 1, { spd: .3, up: 1, g: -1.5, size: .45, life: 900 }); } p.mon.userData.lean = .15; }
           else if (p.v > 0) { p.lvl += p.v * dt; p.v = Math.max(0, p.v - dt * RATE / .45); if (p.v === 0) p.settle = 1; } // inercia: sube ~0.2 más tras soltar
           if (p.lvl >= 1) { p.lvl = 1; p.hold = false; p.v = 0; p.settle = 1; }
-          p.fill.scale.y = Math.max(.001, p.lvl * H); p.fill.position.y = .38 + p.lvl * H / 2; p.ember.scale.setScalar(p.hold ? .38 + Math.sin(t * 30) * .05 : .25);
+          p.fill.scale.y = Math.max(.001, p.lvl * H); p.fill.position.y = .38 + p.lvl * H / 2; p.cap.position.y = .381 + p.lvl * H; p.cap.visible = p.lvl > .005; p.ember.scale.setScalar(p.hold ? .38 + Math.sin(t * 30) * .05 : .25);
           if (p.settle) { p.done = true; const d = p.lvl - p.tgt; let pts, txt, colr;
             if (d > .045) { pts = 0; txt = '¡Cof, cof!'; colr = '#ff8a8a'; p.cough = 1; act(p.mon, 'fall', 1.5); [0, .22].forEach(t => { K.noise && K.noise(t, .14, .12, 700); C.tone(190, t, .12, 'sawtooth', .03, 120); }); /* tos */ st.burst(p.g.position.clone().add(new TH.Vector3(.9, 2.6, 0)), ['#fff', '#ccc'], 22, { spd: 2.5, g: -.5, size: .7, life: 1200 }); }
             else { const ad = Math.abs(d); pts = ad < .035 ? 3 : ad < .1 ? 2 : ad < .2 ? 1 : 0; txt = ['¡Poquito!', '¡Bien!', '¡Muy bien!', '¡PERFECTO!'][pts]; colr = ['#fff', '#bdf', '#9f9', '#ffd23a'][pts]; if (pts) { C.sfx.coin(pts); act(p.mon, pts === 3 ? 'cheer' : 'jump', 1.6); } if (pts === 3) st.burst(p.line.getWorldPosition(new TH.Vector3()), ['#ffd23a', '#fff'], 24, { spd: 3 }); }
-            p.pts += pts; pop(st, p.g.position.clone().add(new TH.Vector3(.4, 3.3, 0)), txt, colr); tg.set(i, `⭐ ${p.pts}`); } });
+            p.pts += pts; pop(st, p.g.position.clone().add(new TH.Vector3(.4, 3.3, 0)), txt, colr); tg.set(i, tagH('star', p.pts)); } });
         tg.place(); return P.every(p => p.done) || (performance.now() - t0) > 9000; });
       P.forEach(p => { if (!p.done) { p.done = true; } }); await sleep(1300); }
-    off(); clearInterval(bigSmoke); st._fzGo = false;
+    off(); clearInterval(bigSmoke); alive = false; st._fzGo = false;
     const order = F.rankBy(n, i => P[i].pts + P[i].lvl * .001); const w = P[order[0]]; act(w.mon, 'dance', 3); st.confetti(w.g.position.clone().setY(3), 60); C.sfx.fan(); await sleep(1600); tg.rm(); return order; } };
 
 // fondo vivo y saturado para la fuente: salón rojo, pagoda, cerezos, arces, hortensias, torii y el Fuji
@@ -123,39 +190,65 @@ const temizuBack = (sc, pais) => { const TH = T(), FX2 = G.FZ_FX2, PT = G.FZ_PAR
   if (!pais) for (let k = 0; k < 7; k++) { const m = mesh(new TH.ConeGeometry(rnd(9, 13), rnd(7, 11), 9), Mt([0x2fb35a, 0x46c46a, 0x1f9a4a][k % 3], { flatShading: true })); m.position.set(-36 + k * 12, 2.5, -45 - rnd(0, 8)); sc.add(m); }
   sc.add(new TH.HemisphereLight(0xbfe8ff, 0x9ad07a, .35)); };
 // ===================== 2) Temizu: cucharón, mano izquierda, mano derecha, boca =====================
-const STEPS5 = [['💧', 'Agua'], ['✋', 'Izq.'], ['✋', 'Der.'], ['👄', 'Boca']];
-// letreros 3D: gota de agua, mano izquierda, mano derecha y labios (sin emojis)
-const STEPC = [0x1e88e5, 0xef6c00, 0x8e24aa, 0xe53935];
-const stepIcon = (st, k) => { const C = X(), TH = T(), g = new TH.Group(), lab = STEPS5[k][1], rc = STEPC[k];
-  const glow = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: rc, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); glow.scale.setScalar(1.3); glow.position.z = -.08; g.add(glow);
-  const disc = mesh(new TH.CylinderGeometry(.34, .34, .06, 32), Mt(0xf6ead2, { roughness: .7 })); disc.rotation.x = Math.PI / 2; g.add(disc);
-  const ring = mesh(new TH.TorusGeometry(.34, .045, 8, 36), new TH.MeshStandardMaterial({ color: rc, emissive: rc, emissiveIntensity: .2, metalness: .3, roughness: .4 })); g.add(ring);
-  const o = new TH.Group(); o.position.z = .07; g.add(o);
-  if (k === 0) { const m = new TH.MeshStandardMaterial({ color: 0x2fa8ff, emissive: 0x0a3a7a, emissiveIntensity: .5, metalness: .1, roughness: .05, transparent: true, opacity: .92 });
-    o.add(mesh(new TH.SphereGeometry(.15, 24, 18), m, 0, -.06, 0)); o.add(mesh(new TH.ConeGeometry(.142, .24, 24, 1, true), m, 0, .12, 0)); o.add(mesh(new TH.SphereGeometry(.04, 10, 8), new TH.MeshBasicMaterial({ color: 0xffffff }), -.06, -.02, .12)); }
-  else if (k === 3) { const lip = new TH.MeshStandardMaterial({ color: 0xe8364f, roughness: .35, emissive: 0x5a0010, emissiveIntensity: .3 });
-    for (const sx of [-1, 1]) { const u = mesh(new TH.SphereGeometry(.1, 18, 12), lip, sx * .075, .045, 0); u.scale.set(1.1, .5, .55); u.rotation.z = sx * -.35; o.add(u); }
-    const lo = mesh(new TH.SphereGeometry(.12, 20, 12), lip, 0, -.055, 0); lo.scale.set(1.45, .55, .6); o.add(lo); o.add(mesh(new TH.BoxGeometry(.3, .018, .02), Mt(0x5a0a14), 0, -.003, .045));
-    o.add(mesh(new TH.SphereGeometry(.025, 8, 6), new TH.MeshBasicMaterial({ color: 0xffffff }), .08, -.04, .07)); }
-  else { const skin = new TH.MeshStandardMaterial({ color: 0xffc49a, roughness: .6, emissive: 0x3a1a0a, emissiveIntensity: .15 }), h = new TH.Group(); o.add(h); h.scale.setScalar(.9);
-    h.add(mesh(new TH.BoxGeometry(.2, .2, .07), skin, 0, -.05, 0)); h.add(mesh(new TH.SphereGeometry(.1, 14, 10), skin, 0, -.12, 0)); // palma
-    [[-.075, .13], [-.025, .16], [.025, .155], [.073, .12]].forEach(([x, L]) => { h.add(mesh(new TH.CylinderGeometry(.03, .032, L, 10), skin, x, .05 + L / 2, 0)); h.add(mesh(new TH.SphereGeometry(.03, 10, 8), skin, x, .05 + L, 0)); h.add(mesh(new TH.CircleGeometry(.018, 10), new TH.MeshBasicMaterial({ color: 0xffe3d0 }), x, .05 + L - .005, .029)); });
-    h.add(mesh(new TH.SphereGeometry(.05, 10, 8), skin, -.09, -.1, .01)); const th = mesh(new TH.CylinderGeometry(.034, .04, .14, 10), skin, -.13, -.04, .01); th.rotation.z = .65; h.add(th); h.add(mesh(new TH.SphereGeometry(.035, 10, 8), skin, -.17, .015, .01));
-    h.add(mesh(new TH.CylinderGeometry(.075, .08, .12, 12), skin, 0, -.2, 0)); const cuff = mesh(new TH.CylinderGeometry(.085, .085, .05, 14), Mt(rc), 0, -.27, 0); h.add(cuff);
-    if (k === 1) h.scale.x = -.9; } // la izquierda es la derecha en espejo
-  const tx = C.canvasTex(256, 80, (c) => { c.font = '900 60px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 12; c.strokeStyle = '#fff'; c.strokeText(lab, 128, 42); c.fillStyle = '#' + rc.toString(16).padStart(6, '0'); c.fillText(lab, 128, 42); });
-  const tl = new TH.Sprite(new TH.SpriteMaterial({ map: tx, transparent: true, depthWrite: false })); tl.scale.set(.62, .2, 1); tl.position.set(0, -.5, .05); g.add(tl);
-  g.userData = { glow, ring, o, tl }; return g; };
-// chōzubachi de roca volcánica con dragón de bronce que echa agua y cucharones dorados (como la foto de Mario)
-const temizuFont = (g, OX, i) => { const TH = T(), nz = (x, y, z) => Math.sin(x * 9.1 + z * 3.7) * Math.cos(z * 7.3 - x * 2.1) + Math.sin(y * 11 + x * 5) * .5;
+const STEPS5 = [['', 'Agua'], ['', 'Izquierda'], ['', 'Derecha'], ['', 'Boca']];
+// tablillas ema de madera con dibujo pintado a mano (gota, mano izquierda, mano derecha, labios) y sello rojo
+const STEPC = [0x1e88e5, 0xef6c00, 0x8e24aa, 0xe53935], STEPK = ['水', '左', '右', '口'];
+const hex6 = (c) => '#' + c.toString(16).padStart(6, '0');
+const emaDraw = { 0: (g, cx, cy, s) => { const dp = () => { g.beginPath(); g.moveTo(cx, cy - s); g.bezierCurveTo(cx + s * .12, cy - s * .6, cx + s * .64, cy - s * .1, cx + s * .64, cy + s * .3); g.arc(cx, cy + s * .3, s * .64, 0, Math.PI); g.bezierCurveTo(cx - s * .64, cy - s * .1, cx - s * .12, cy - s * .6, cx, cy - s); g.closePath(); };
+    g.strokeStyle = 'rgba(30,110,190,.5)'; g.lineWidth = 6; [[1.35, .2], [1.0, .14]].forEach(([r, e], k) => { g.beginPath(); g.ellipse(cx, cy + s * 1.02, s * r, s * e * 1.4, 0, 0, 7); g.globalAlpha = k ? .9 : .5; g.stroke(); }); g.globalAlpha = 1;
+    const gr = g.createLinearGradient(cx - s, cy - s, cx + s, cy + s); gr.addColorStop(0, '#8fdcff'); gr.addColorStop(.5, '#2a9df0'); gr.addColorStop(1, '#0b5bb0'); dp(); g.fillStyle = gr; g.fill(); g.lineWidth = 9; g.strokeStyle = '#0a3f7a'; g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(cx - s * .3, cy + s * .2, s * .1, s * .26, -.3, 0, 7); g.fill(); g.beginPath(); g.arc(cx - s * .16, cy - s * .2, s * .06, 0, 7); g.fill(); },
+  hand: (g, cx, cy, s, mir, cuff) => { g.save(); g.translate(cx, cy); if (mir) g.scale(-1, 1); const sk = g.createLinearGradient(0, -s, 0, s); sk.addColorStop(0, '#ffd9bd'); sk.addColorStop(1, '#f2a47a'); g.lineJoin = 'round';
+    const part = (f) => { g.beginPath(); f(); g.fillStyle = sk; g.fill(); g.lineWidth = 8; g.strokeStyle = '#8a4a2a'; g.stroke(); }; const rr = (x, y, w, h, r) => { g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+    g.save(); g.translate(-s * .42, s * .22); g.rotate(-.75); part(() => rr(-s * .12, -s * .62, s * .24, s * .7, s * .12)); g.fillStyle = '#ffe9dc'; g.beginPath(); g.ellipse(0, -s * .5, s * .07, s * .08, 0, 0, 7); g.fill(); g.restore(); // pulgar (dorso: uña visible)
+    [[-.3, .56], [-.1, .7], [.1, .66], [.3, .52]].forEach(([x, L]) => { part(() => rr(s * (x - .095), -s * (.02 + L), s * .19, s * (L + .2), s * .095)); g.fillStyle = '#ffeee4'; g.beginPath(); g.ellipse(s * x, -s * (L - .06), s * .055, s * .07, 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(160,80,50,.45)'; g.lineWidth = 3; g.beginPath(); g.moveTo(s * (x - .05), -s * L * .45); g.lineTo(s * (x + .05), -s * L * .45); g.stroke(); });
+    part(() => rr(-s * .42, -s * .1, s * .84, s * .78, s * .26)); g.fillStyle = cuff; g.beginPath(); rr(-s * .48, s * .56, s * .96, s * .34, s * .08); g.fill(); g.lineWidth = 6; g.strokeStyle = 'rgba(0,0,0,.35)'; g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(-s * .44, s * .6, s * .88, s * .06); g.restore();
+    // flecha hacia su lado
+    g.save(); g.translate(cx + (mir ? -1 : 1) * s * 1.02, cy + s * .05); if (mir) g.scale(-1, 1); g.fillStyle = cuff; g.strokeStyle = '#fff'; g.lineWidth = 6; g.beginPath(); g.moveTo(s * .3, 0); g.lineTo(-s * .05, -s * .28); g.lineTo(-s * .05, -s * .12); g.lineTo(-s * .3, -s * .12); g.lineTo(-s * .3, s * .12); g.lineTo(-s * .05, s * .12); g.lineTo(-s * .05, s * .28); g.closePath(); g.stroke(); g.fill(); g.restore(); },
+  3: (g, cx, cy, s) => { const up = () => { g.beginPath(); g.moveTo(cx - s, cy); g.bezierCurveTo(cx - s * .62, cy - s * .62, cx - s * .2, cy - s * .62, cx, cy - s * .34); g.bezierCurveTo(cx + s * .2, cy - s * .62, cx + s * .62, cy - s * .62, cx + s, cy); g.quadraticCurveTo(cx, cy + s * .1, cx - s, cy); g.closePath(); };
+    const lo = () => { g.beginPath(); g.moveTo(cx - s, cy); g.quadraticCurveTo(cx, cy + s * .14, cx + s, cy); g.bezierCurveTo(cx + s * .6, cy + s * .78, cx - s * .6, cy + s * .78, cx - s, cy); g.closePath(); };
+    const gr = g.createLinearGradient(0, cy - s * .6, 0, cy + s * .7); gr.addColorStop(0, '#ff6f86'); gr.addColorStop(.5, '#e2243f'); gr.addColorStop(1, '#a3102a'); g.lineJoin = 'round';
+    [lo, up].forEach(f => { f(); g.fillStyle = gr; g.fill(); g.lineWidth = 9; g.strokeStyle = '#6a0818'; g.stroke(); });
+    g.fillStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.ellipse(cx - s * .25, cy + s * .36, s * .2, s * .07, -.1, 0, 7); g.fill(); g.beginPath(); g.ellipse(cx + s * .38, cy - s * .3, s * .1, s * .04, .4, 0, 7); g.fill();
+    g.fillStyle = '#3aa8ff'; g.strokeStyle = '#0a4f8a'; g.lineWidth = 4; [[1.05, -.55, .18], [1.25, -.2, .12]].forEach(([x, y, r]) => { g.beginPath(); g.moveTo(cx + s * x, cy + s * (y - r * 1.6)); g.quadraticCurveTo(cx + s * (x + r), cy + s * y, cx + s * x, cy + s * (y + r)); g.quadraticCurveTo(cx + s * (x - r), cy + s * y, cx + s * x, cy + s * (y - r * 1.6)); g.fill(); g.stroke(); }); } };
+const emaTex = (k) => ptex('ema' + k, 512, 480, (g, w, h) => { const rc = hex6(STEPC[k]);
+  const pent = (ins) => { g.beginPath(); g.moveTo(w / 2, ins * 1.25); g.lineTo(w - ins, 132 + ins * .45); g.lineTo(w - ins, h - ins); g.lineTo(ins, h - ins); g.lineTo(ins, 132 + ins * .45); g.closePath(); };
+  const wg = g.createLinearGradient(0, 0, w, h); wg.addColorStop(0, '#d9a66a'); wg.addColorStop(1, '#b07a42'); g.fillStyle = wg; g.fillRect(0, 0, w, h); g.globalAlpha = .4; for (let y = 0; y < h; y += 3) { g.strokeStyle = Math.random() < .5 ? '#8a5a2a' : '#e8c08a'; g.lineWidth = Math.random() * 1.5 + .5; g.beginPath(); for (let x = 0; x <= w; x += 24) g.lineTo(x, y + Math.sin(x / 60 + y * .3) * 3); g.stroke(); } g.globalAlpha = 1;
+  pent(5); g.lineWidth = 10; g.strokeStyle = '#6a3e1a'; g.stroke(); pent(20); g.lineWidth = 3; g.strokeStyle = 'rgba(255,230,180,.6)'; g.stroke();
+  pent(36); g.fillStyle = '#fcf5e4'; g.fill(); g.save(); g.clip(); speck(g, w, h, 500, ['rgba(200,180,140,.35)', 'rgba(255,255,255,.8)'], 1, 4); g.restore(); pent(36); g.lineWidth = 7; g.strokeStyle = rc; g.stroke();
+  g.fillStyle = '#4a2a12'; g.beginPath(); g.arc(w / 2, 78, 11, 0, 7); g.fill(); g.strokeStyle = '#d42a1e'; g.lineWidth = 7; g.beginPath(); g.moveTo(w / 2 - 4, 70); g.quadraticCurveTo(w / 2 - 40, 30, w / 2 - 70, 64); g.stroke(); // cordón rojo
+  if (k === 0) emaDraw[0](g, 256, 214, 108); else if (k === 3) emaDraw[3](g, 240, 226, 132); else emaDraw.hand(g, 246, 214, 128, k === 1, rc);
+  g.save(); g.translate(426, 176); g.rotate(.06); g.fillStyle = '#c8261c'; g.beginPath(); g.moveTo(-30, -30); g.arcTo(30, -30, 30, 30, 8); g.arcTo(30, 30, -30, 30, 8); g.arcTo(-30, 30, -30, -30, 8); g.arcTo(-30, -30, 30, -30, 8); g.fill(); g.fillStyle = '#fff4e4'; g.font = '900 42px "WenQuanYi Zen Hei", serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(STEPK[k], 0, 2); g.restore(); // sello (hanko)
+  const lab = STEPS5[k][1]; g.font = `900 ${lab.length > 6 ? 74 : 88}px "Baloo 2", system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 14; g.strokeStyle = '#fff'; g.strokeText(lab, w / 2, 400); g.fillStyle = rc; g.fillText(lab, w / 2, 400); });
+const EMA_PTS = [[-.33, -.3], [.33, -.3], [.33, .14], [0, .32], [-.33, .14]];
+const stepIcon = (st, k) => { const C = X(), TH = T(), g = new TH.Group(), rc = STEPC[k], R = stepIcon.R || (stepIcon.R = {});
+  if (!R.geo) { R.geo = prism(EMA_PTS, .05); R.back = prism(EMA_PTS.map(([x, y]) => [x * 1.13, y * 1.11 + .005]), .03); R.roof = new TH.BoxGeometry(.5, .035, .12); R.cord = new TH.CylinderGeometry(.008, .008, .3, 5); R.tas = new TH.ConeGeometry(.03, .09, 8); }
+  const glow = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: rc, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); glow.scale.setScalar(1.3); glow.position.z = -.1; g.add(glow);
+  const o = new TH.Group(); g.add(o);
+  const face = new TH.Mesh(R.geo, new TH.MeshStandardMaterial({ map: emaTex(k), roughness: .62 })); o.add(face);
+  const ring = new TH.Mesh(R.back, new TH.MeshStandardMaterial({ color: rc, emissive: rc, emissiveIntensity: .2, metalness: .35, roughness: .35 })); ring.position.z = -.035; o.add(ring);
+  const wood = stepIcon.wood || (stepIcon.wood = Mt(0x5a3418, { roughness: .6 })), red = stepIcon.red || (stepIcon.red = Mt(0xd42a1e, { roughness: .5 }));
+  for (const sx of [-1, 1]) { const rf = new TH.Mesh(R.roof, wood); rf.position.set(sx * .19, .25, .0); rf.rotation.z = sx * -.5; o.add(rf); }
+  const knot = new TH.Mesh(R.tas, red); knot.position.set(0, .36, -.01); o.add(knot);
+  g.userData = { glow, ring, o, face }; return g; };
+// hishaku de bambú: vaso con nudo y canto claro, mango largo; o.handle = dirección del mango
+const hishaku = (mats, o = {}) => { const TH = T(), g = new TH.Group(); g.add(mesh(mats.cupG, mats.bam));
+  const bot = mesh(mats.botG, mats.bamD, 0, -.065, 0); bot.rotation.x = Math.PI / 2; g.add(bot); const lip = mesh(mats.lipG, mats.cut, 0, .065, 0); lip.rotation.x = Math.PI / 2; g.add(lip);
+  const node = mesh(mats.nodeG, mats.bamD, 0, -.02, 0); node.rotation.x = Math.PI / 2; g.add(node); const w = mesh(mats.watG2, mats.wat, 0, .045, 0); w.rotation.x = -Math.PI / 2; g.add(w);
+  const a = o.a == null ? Math.PI / 2 : o.a, hd = mesh(mats.hanG, mats.han, .085 + Math.sin(a) * .425, .02 + Math.cos(a) * .425, 0); hd.rotation.z = -a; g.add(hd); return g; };
+// chōzubachi de granito tallado con musgo, cama de cantos rodados, shimenawa con shide, dragón de bronce y cucharones de bambú
+const temizuFont = (g, OX, i, FM) => { const TH = T(), nz = (x, y, z) => Math.sin(x * 9.1 + z * 3.7) * Math.cos(z * 7.3 - x * 2.1) + Math.sin(y * 11 + x * 5) * .5;
   const fb = new TH.Group(); fb.position.set(OX, 0, -.3); fb.scale.set(1.85, 1, .72); g.add(fb);
-  const geo = new TH.CylinderGeometry(1, 1.08, .74, 36, 3), pp = geo.attributes.position; for (let k = 0; k < pp.count; k++) { const x = pp.getX(k), y = pp.getY(k), z = pp.getZ(k), r = Math.hypot(x, z); if (r > .5) { const f = 1 + nz(x, y, z) * .045; pp.setX(k, x * f); pp.setZ(k, z * f); } pp.setY(k, y + nz(z, x, y) * .02); } geo.computeVertexNormals();
-  const stone = new TH.MeshStandardMaterial({ color: 0x4d5052, roughness: .95, flatShading: true }); fb.add(mesh(geo, stone, 0, .37, 0));
-  const rim = mesh(new TH.TorusGeometry(.93, .11, 8, 40), stone, 0, .72, 0); rim.rotation.x = Math.PI / 2; fb.add(rim);
-  const wat = mesh(new TH.CircleGeometry(.9, 40), new TH.MeshStandardMaterial({ color: 0x2b9fe0, emissive: 0x0a3a66, emissiveIntensity: .45, roughness: .03, metalness: .35, transparent: true, opacity: .93 }), 0, .745, 0); wat.rotation.x = -Math.PI / 2; fb.add(wat);
-  const band = mesh(new TH.TorusGeometry(1.06, .035, 6, 40), Mt(col(i)), 0, .1, 0); band.rotation.x = Math.PI / 2; fb.add(band); // franja del color del jugador
+  fb.add(mesh(FM.basinG, FM.stone, 0, .37, 0));
+  const rim = mesh(FM.rimG, FM.stone, 0, .72, 0); rim.rotation.x = Math.PI / 2; fb.add(rim);
+  const wat = mesh(FM.watG, FM.water, 0, .745, 0); wat.rotation.x = -Math.PI / 2; fb.add(wat);
+  const band = mesh(new TH.TorusGeometry(1.08, .035, 6, 40), Mt(col(i), { roughness: .4 }), 0, .1, 0); band.rotation.x = Math.PI / 2; fb.add(band); // franja del color del jugador
+  const rope = mesh(FM.ropeG, FM.rope, 0, .5, 0); rope.rotation.x = Math.PI / 2; fb.add(rope); // shimenawa
+  for (const a of [-.55, 0, .55]) { const s = mesh(FM.shideG, FM.shide, OX + Math.sin(a) * 1.85 * 1.12, .37, -.3 + Math.cos(a) * .72 * 1.12 + .02); s.rotation.y = a * .5; g.add(s); }
+  g.add(FM.pebbles(OX)); // cama de cantos rodados (una sola malla)
   // rocas atrás
-  const rock = new TH.MeshStandardMaterial({ color: 0x3c3f42, roughness: 1, flatShading: true }); [[0, .85, -.78, .32], [-.3, .78, -.72, .24], [.3, .8, -.75, .26], [.05, 1.12, -.82, .2], [-.5, .72, -.6, .16], [.55, .72, -.62, .17]].forEach(([x, y, z, r]) => { const m = mesh(new TH.IcosahedronGeometry(r, 1), rock, OX + x, y, z); m.scale.set(1.2, .8, 1); m.rotation.set(rnd(0, 3), rnd(0, 3), 0); g.add(m); });
+  const rock = FM.rock; [[0, .85, -.78, .32], [-.3, .78, -.72, .24], [.3, .8, -.75, .26], [.05, 1.12, -.82, .2], [-.5, .72, -.6, .16], [.55, .72, -.62, .17]].forEach(([x, y, z, r]) => { const m = mesh(new TH.IcosahedronGeometry(r, 1), rock, OX + x, y, z); m.scale.set(1.2, .8, 1); m.rotation.set(rnd(0, 3), rnd(0, 3), 0); g.add(m); });
   // dragón (ryū) de bronce enroscado en la roca
   const br = new TH.MeshStandardMaterial({ color: 0x7a9a5a, metalness: .55, roughness: .35, emissive: 0x1a2a10, emissiveIntensity: .8 }), gold = Mt(0xffd54a, { metalness: .6, roughness: .3, emissive: 0x6a4a00 });
   const dg = new TH.Group(); dg.position.set(OX, 0, -.82); g.add(dg); const N = 26; let last; dg.scale.setScalar(1.35);
@@ -167,13 +260,33 @@ const temizuFont = (g, OX, i) => { const TH = T(), nz = (x, y, z) => Math.sin(x 
   for (const sx of [-1, 1]) { const hn = mesh(new TH.ConeGeometry(.025, .2, 6), gold, sx * .06, .1, -.08); hn.rotation.set(-.9, 0, sx * -.3); hd.add(hn); hd.add(mesh(new TH.SphereGeometry(.025, 8, 6), new TH.MeshBasicMaterial({ color: 0xffd23a }), sx * .07, .04, .07));
     const wh = mesh(new TH.CylinderGeometry(.007, .004, .28, 4), gold, sx * .1, -.03, .22); wh.rotation.set(1.2, 0, sx * .9); hd.add(wh); const mn = mesh(new TH.ConeGeometry(.04, .14, 6), br, sx * .1, .02, -.1); mn.rotation.set(-1.2, 0, sx * .8); hd.add(mn); }
   // chorro de agua de la boca a la pila y ondas donde cae
-  const water = new TH.MeshStandardMaterial({ color: 0xbfe9ff, transparent: true, opacity: .75, roughness: .05, emissive: 0x2a6a9a, emissiveIntensity: .3 });
-  const y0 = (last[1] - .05) * 1.35, z0 = -.82 + (last[2] + .22) * 1.35, y1 = .76, z1 = -.45, L = Math.hypot(y0 - y1, z0 - z1); const jet = mesh(new TH.CylinderGeometry(.022, .03, L, 8), water, OX + last[0] * 1.35, (y0 + y1) / 2, (z0 + z1) / 2); jet.rotation.x = Math.atan2(z0 - z1, y0 - y1) * -1; g.add(jet);
+  const y0 = (last[1] - .05) * 1.35, z0 = -.82 + (last[2] + .22) * 1.35, y1 = .76, z1 = -.45, L = Math.hypot(y0 - y1, z0 - z1); const jet = mesh(new TH.CylinderGeometry(.022, .03, L, 8), FM.jet, OX + last[0] * 1.35, (y0 + y1) / 2, (z0 + z1) / 2); jet.rotation.x = Math.atan2(z0 - z1, y0 - y1) * -1; g.add(jet);
   const rip = [0, 1, 2].map(k => { const r = mesh(new TH.RingGeometry(.06, .09, 24), new TH.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .6, depthWrite: false }), OX + last[0] * 1.35, .755, z1); r.rotation.x = -Math.PI / 2; r.userData.o = k / 3; g.add(r); return r; });
-  // cucharones dorados descansando en el borde
-  [[-1.05, .15, .5], [1.2, .2, -.5]].forEach(([x, z, ry]) => { const l = new TH.Group(); l.position.set(OX + x, .82, -.3 + z); l.rotation.y = ry; g.add(l); l.add(mesh(new TH.CylinderGeometry(.09, .08, .11, 16), Mt(0xf2c23a, { metalness: .7, roughness: .2, emissive: 0x5a3a00 }), 0, 0, 0)); l.add(mesh(new TH.CircleGeometry(.075, 16), Mt(0x6a4a10), 0, .056, 0)); const hh = mesh(new TH.CylinderGeometry(.02, .02, .8, 6), Mt(0xe8cf98), 0, .02, .42); hh.rotation.x = 1.45; l.add(hh); });
+  // repisa de bambú sobre el borde con dos hishaku boca abajo... y uno apoyado
+  for (const dz of [-.05, .09]) { const b = mesh(FM.rackG, FM.bam, OX - 1.0, .86, .12 + dz); b.rotation.z = Math.PI / 2; b.rotation.y = .15; g.add(b); }
+  [[-1.25, .18, .25], [-.78, .12, .4]].forEach(([x, z, ry]) => { const l = hishaku(FM, { a: Math.PI / 2 - .12 }); l.position.set(OX + x, .97, z); l.rotation.y = ry + Math.PI / 2; l.scale.setScalar(1.05); g.add(l); });
   return (t) => { rip.forEach(r => { const u = (t * .9 + r.userData.o) % 1; r.scale.setScalar(1 + u * 3.5); r.material.opacity = .6 * (1 - u); }); jet.scale.x = jet.scale.z = 1 + Math.sin(t * 20) * .12; }; };
-MINI.cucharon = { noDress: true, n: 'Agua, Mano, ¡Boca!', e: '🎐', d: 'En la fuente del templo te purificas en orden: 💧 agua, ✋ mano izquierda, ✋ mano derecha y 👄 boca. El cucharón pasea sobre los letreros: toca cuando esté sobre el que brilla. ¡Ojo! Los letreros cambian de lugar y el cucharón cambia de velocidad y de dirección. Si te equivocas, ¡splash! Gana quien complete más purificaciones en 30 segundos.', how: () => '👆 Toca cuando el cucharón esté sobre lo que brilla',
+// materiales y geometrías compartidas de las fuentes (una vez por partida)
+const temizuKit = () => { const TH = T(), FX2 = G.FZ_FX2, nz = (x, y, z) => Math.sin(x * 9.1 + z * 3.7) * Math.cos(z * 7.3 - x * 2.1) + Math.sin(y * 11 + x * 5) * .5;
+  const basinG = new TH.CylinderGeometry(1, 1.08, .74, 40, 4), pp = basinG.attributes.position; for (let k = 0; k < pp.count; k++) { const x = pp.getX(k), y = pp.getY(k), z = pp.getZ(k), r = Math.hypot(x, z); if (r > .5) { const f = 1 + nz(x, y, z) * .03; pp.setX(k, x * f); pp.setZ(k, z * f); } pp.setY(k, y + nz(z, x, y) * .015); } basinG.computeVertexNormals();
+  const bamT = ptex('bam', 128, 128, (g, w, h) => { const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, '#9aa846'); gr.addColorStop(.5, '#d7d27a'); gr.addColorStop(1, '#8a9a3e'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.globalAlpha = .35; for (let x = 0; x < w; x += 3) { g.fillStyle = Math.random() < .5 ? '#6a7a2a' : '#f0e8a0'; g.fillRect(x, 0, 1, h); } g.globalAlpha = 1; g.fillStyle = '#6f6a2a'; g.fillRect(0, h * .62, w, 6); g.fillStyle = '#efe7a8'; g.fillRect(0, h * .62 + 6, w, 3); }, [3, 1]);
+  const ropeT = ptex('rope', 256, 32, (g, w, h) => { g.fillStyle = '#d8c078'; g.fillRect(0, 0, w, h); for (let x = -h; x < w + h; x += 12) { g.strokeStyle = '#a88a3e'; g.lineWidth = 4; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + h, h); g.stroke(); g.strokeStyle = '#f2e2a8'; g.lineWidth = 2; g.beginPath(); g.moveTo(x + 5, 0); g.lineTo(x + 5 + h, h); g.stroke(); } }, [10, 1]);
+  const shideT = ptex('shide', 64, 128, (g, w, h) => { g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(8, 0); g.lineTo(40, 0); g.lineTo(40, 30); g.lineTo(56, 30); g.lineTo(56, 64); g.lineTo(40, 64); g.lineTo(40, 98); g.lineTo(56, 98); g.lineTo(56, 128); g.lineTo(24, 128); g.lineTo(24, 98); g.lineTo(8, 98); g.lineTo(8, 64); g.lineTo(24, 64); g.lineTo(24, 30); g.lineTo(8, 30); g.closePath(); g.fill(); g.strokeStyle = '#ccc6b8'; g.lineWidth = 2; g.stroke(); });
+  const watT = ptex('ripw', 256, 256, (g, w, h) => { const gr = g.createRadialGradient(128, 128, 10, 128, 128, 180); gr.addColorStop(0, '#5cc8ff'); gr.addColorStop(1, '#1a78c8'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(255,255,255,.35)'; for (let k = 0; k < 26; k++) { g.lineWidth = 1 + Math.random() * 2.5; g.beginPath(); const x = Math.random() * w, y = Math.random() * h, r = 10 + Math.random() * 40; for (const [dx, dy] of [[0, 0], [w, 0], [-w, 0], [0, h], [0, -h]]) { g.moveTo(x + dx + r, y + dy); g.ellipse(x + dx, y + dy, r, r * .55, 0, 0, Math.PI * 2); } g.stroke(); } }, [2, 2]);
+  const FM = { basinG, rimG: new TH.TorusGeometry(.95, .1, 10, 44), watG: new TH.CircleGeometry(.9, 40), ropeG: new TH.TorusGeometry(1.1, .05, 8, 48), shideG: new TH.PlaneGeometry(.12, .26), rackG: new TH.CylinderGeometry(.022, .022, 1.15, 8),
+    cupG: new TH.CylinderGeometry(.09, .085, .13, 20, 1, true), botG: new TH.CircleGeometry(.085, 20), lipG: new TH.TorusGeometry(.09, .008, 6, 20), nodeG: new TH.TorusGeometry(.089, .006, 6, 20), watG2: null, hanG: new TH.CylinderGeometry(.014, .016, .85, 6),
+    stone: new TH.MeshStandardMaterial({ map: granTex(), color: 0xe4e0d8, roughness: .88 }), rock: new TH.MeshStandardMaterial({ map: granTex(), color: 0x8a8880, roughness: 1, flatShading: true }),
+    water: new TH.MeshStandardMaterial({ map: watT, color: 0xffffff, emissive: 0x0a3a66, emissiveIntensity: .35, roughness: .05, metalness: .3, transparent: true, opacity: .94 }),
+    jet: new TH.MeshStandardMaterial({ color: 0xbfe9ff, transparent: true, opacity: .75, roughness: .05, emissive: 0x2a6a9a, emissiveIntensity: .3 }),
+    rope: new TH.MeshStandardMaterial({ map: ropeT, roughness: .9 }), shide: new TH.MeshStandardMaterial({ map: shideT, alphaTest: .5, side: 2, roughness: .8 }),
+    bam: new TH.MeshStandardMaterial({ map: bamT, roughness: .45, side: 2 }), bamD: Mt(0x8a8a3a, { roughness: .6, side: 2 }), cut: Mt(0xf2e6b0, { roughness: .6 }), han: new TH.MeshStandardMaterial({ map: bamT, color: 0xf0e2a0, roughness: .5 }),
+    wat: new TH.MeshStandardMaterial({ color: 0x6ac8ff, emissive: 0x0a4a7a, emissiveIntensity: .4, roughness: .05 }) };
+  FM.watG2 = new TH.CircleGeometry(.082, 18);
+  FM.pebbles = (OX) => { if (!FX2) return new TH.Group(); const B = FX2.B(); for (let k = 0; k < 46; k++) { const a = k / 46 * Math.PI * 2 + rnd(-.05, .05), r = rnd(1.08, 1.32); B.add('ico1', OX + Math.sin(a) * 1.85 * r, .03, -.3 + Math.cos(a) * .72 * r * 1.15, rnd(.14, .26), rnd(.07, .12), rnd(.12, .2), [0xd8d4ca, 0x9a968c, 0xb8b2a6, 0x6e6a62, 0xe8e2d4][k % 5], rnd(0, 3)); }
+    for (let k = 0; k < 18; k++) { const a = rnd(0, 7), r = rnd(.2, 1); B.add('ico1', OX + Math.sin(a) * 1.85 * 1.2 * r, .01, -.3 + Math.cos(a) * .72 * 1.4 * r, .09, .04, .08, 0xcfc9bb); }
+    return B.mesh({ noise: .08, m: { roughness: .7, flatShading: false } }); };
+  return FM; };
+MINI.cucharon = { noDress: true, n: 'Agua, Mano, ¡Boca!', e: '🎐', d: 'En la fuente del templo te purificas en orden: agua, mano izquierda, mano derecha y boca. El cucharón pasea sobre los letreros: toca cuando esté sobre el que brilla. ¡Ojo! Los letreros cambian de lugar y el cucharón cambia de velocidad y de dirección. Si te equivocas, ¡splash! Gana quien complete más purificaciones en 30 segundos.', how: () => 'Toca cuando el cucharón esté sobre lo que brilla',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#2aa8ff', '#9be4ff', '#fff3c4'); st.setScene(sc); const n = S0.pl.length, D = 30;
     const PV = paisCuch(st, sc); temizuBack(sc, !!PV);
     const two = F.grid2(st, n), W = 4.8, SP = [-.95, -.05, .85, 1.75], R0 = 2.1, PY = 1.5, XL = -1.2, XR = 2.1, OX = .4; // 4 lugares de letrero
@@ -181,16 +294,21 @@ MINI.cucharon = { noDress: true, n: 'Agua, Mano, ¡Boca!', e: '🎐', d: 'En la 
     const at = (i) => two ? [((i % 2) - .5) * W, i < 2 ? 2.4 : 0, i < 2 ? -2.6 : 1.6] : [(i - (n - 1) / 2) * W, 0, 0];
     if (two) { const ter = mesh(new TH.BoxGeometry(W * 2 + 3, 2.4, 3.6), Mt(0x9a9488, { roughness: 1 }), 0, 1.2, -2.9); sc.add(ter); const top = mesh(new TH.BoxGeometry(W * 2 + 3.1, .1, 3.7), Mt(0x6fbf4a), 0, 2.42, -2.9); sc.add(top);
       for (let k = 0; k < 6; k++) sc.add(mesh(new TH.BoxGeometry(W * 2 + 3.05, .05, .03), Mt(0x837d72), 0, .2 + k * .4, -1.09)); }
-    const P = [];
+    const P = [], FM = temizuKit();
     for (let i = 0; i < n; i++) { const [x, y, z] = at(i), g = new TH.Group(); g.position.set(x, y, z); sc.add(g);
-      const fx = temizuFont(g, OX, i);
+      const fx = temizuFont(g, OX, i, FM);
       const st4 = STEPS5.map((s, k) => { const sp = stepIcon(st, k); sp.position.set(SP[k], PY, -.1); g.add(sp); return sp; });
-      const lad = new TH.Group(); lad.position.set(SP[0], R0, -.25); lad.scale.setScalar(1.4); g.add(lad); lad.add(mesh(new TH.CylinderGeometry(.17, .14, .22, 18), Mt(0xf2c23a, { metalness: .4, roughness: .25, emissive: 0x6a4400 }), 0, 0, 0)); lad.add(mesh(new TH.CircleGeometry(.15, 18), Mt(0x9a7420), 0, .111, 0)); const hd = mesh(new TH.CylinderGeometry(.025, .025, .9, 6), Mt(0xe2c58a), .42, .12, 0); hd.rotation.z = -1.2; lad.add(hd);
-      lad.add(mesh(new TH.SphereGeometry(.08, 8, 6), new TH.MeshBasicMaterial({ color: col(i) }), 0, .16, 0)); const arrow = mesh(new TH.ConeGeometry(.09, .2, 8), new TH.MeshBasicMaterial({ color: col(i) }), 0, -.26, 0); arrow.rotation.x = Math.PI; lad.add(arrow);
+      // el cucharón que pasea: hishaku de bambú con listón y gema del color del jugador apuntando al letrero
+      const lad = new TH.Group(); lad.position.set(SP[0], R0, -.25); lad.scale.setScalar(1.4); g.add(lad); const hk = hishaku(FM, { a: 1.2 }); hk.scale.setScalar(1.7); lad.add(hk);
+      const pc = col(i), gemM = new TH.MeshStandardMaterial({ color: pc, emissive: pc, emissiveIntensity: .45, metalness: .3, roughness: .2 });
+      const rib = mesh(new TH.TorusGeometry(.03, .012, 6, 12), gemM, .42, .2, 0); rib.rotation.y = Math.PI / 2; lad.add(rib); const tail = mesh(new TH.PlaneGeometry(.05, .16), gemM, .44, .12, 0); tail.rotation.z = .3; lad.add(tail);
+      const gem = new TH.Group(); gem.position.y = -.3; lad.add(gem); const arrow = mesh(new TH.ConeGeometry(.085, .2, 6), gemM, 0, -.04, 0); arrow.rotation.x = Math.PI; gem.add(arrow); gem.add(mesh(new TH.ConeGeometry(.085, .06, 6), gemM, 0, .09, 0));
+      const gr = mesh(new TH.TorusGeometry(.088, .014, 6, 18), FM.gold || (FM.gold = Mt(0xf2c23a, { metalness: .8, roughness: .25, emissive: 0x4a3000 })), 0, .06, 0); gr.rotation.x = Math.PI / 2; gem.add(gr);
+      const drip = mesh(new TH.SphereGeometry(.025, 8, 6), FM.wat, 0, -.12, 0); lad.add(drip); lad.userData.drip = drip;
       const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(-1.85, 0, .3); mon.rotation.y = .35; g.add(mon); // al lado de la pila, de frente: no tapa nada
       P.push({ g, st4, lad, mon, fx, step: 0, slot: [0, 1, 2, 3], x: SP[0], dir: 1, spd: 1.5, wob: 0, ev: 0, stun: 0, dip: 0, pts: 0, cpu: cpu(S0, i), skill: G.FZ_K(cpu(S0, i), 'g', rnd(.78, .92)), cool: 0 }); }
     const cv = F.camFor(st, two ? 2 : n, W, 2.6); const CAM = G._cuchCam || (two ? [.15, 1.8, -1.0, 9.3, 7.6] : [.15, 2.3, -.6, 1.08, .55]); if (two) { const k = Math.max(1, Math.min(1.8, .68 / ((st.cam && st.cam.aspect) || .75))); st.look(new TH.Vector3(CAM[0], CAM[1], CAM[2]), CAM[3] * k, CAM[4] * k); } /* en celular vertical (más angosto) se aleja lo necesario para ver completos a los de las orillas */ else st.look(new TH.Vector3(CAM[0], CAM[1], CAM[2]), cv.d * CAM[3], cv.h * CAM[4]); st.camP.copy(st.camT);
-    const tg = F.tags(st, P.map(p => p.mon), 'sm'); P.forEach((p, i) => tg.set(i, '✨ 0'));
+    const tg = F.tags(st, P.map(p => p.mon), 'sm'); P.forEach((p, i) => tg.set(i, tagH('drop', 0)));
     // revuelve los letreros (cuidando que el que sigue no quede justo bajo el cucharón)
     // el azar es EL MISMO para todos (una semilla por partida): el cucharón sigue el mismo camino en todas las fuentes
     // y la n-ésima revuelta de letreros es igual para cada jugador, aunque a cada quien le toque a su ritmo
@@ -204,7 +322,7 @@ MINI.cucharon = { noDress: true, n: 'Agua, Mano, ¡Boca!', e: '🎐', d: 'En la 
     P.forEach(p => shuffle(p));
     const tap = (i) => { const p = P[i]; if (p.stun > 0 || p.cool > 0 || !st._fzGo) return; p.cool = .12; p.dip = 1; const sx = p.st4[p.step].position.x;
       if (Math.abs(p.x - sx) < .3) { const s = p.step; p.step = (p.step + 1) % 4; C.tone(880 + s * 120, 0, .12, 'sine', .07); st.burst(p.st4[s].getWorldPosition(new TH.Vector3()), ['#7fd4ff', '#ffffff'], 10, { spd: 1.8, size: .32 });
-        if (s === 3) { p.pts++; C.sfx.coin(2); act(p.mon, 'cheer', 1.2); pop(st, p.g.position.clone().add(new TH.Vector3(0, 3, 0)), '¡Puro! ✨', '#bfe8ff'); tg.set(i, '✨ ' + p.pts); shuffle(p); }
+        if (s === 3) { p.pts++; C.sfx.coin(2); act(p.mon, 'cheer', 1.2); pop(st, p.g.position.clone().add(new TH.Vector3(0, 3, 0)), '¡Puro!', '#bfe8ff'); tg.set(i, tagH('drop', p.pts)); shuffle(p); }
         else if (p.pts >= 1) shuffle(p, true); } // desde la 2.ª purificación, el siguiente letrero se cambia de lugar en cada paso
       else { p.stun = .8; C.sfx.bump(); st.burst(p.lad.getWorldPosition(new TH.Vector3()), ['#2fb7ff', '#bfe8ff'], 18, { spd: 3, size: .32 }); act(p.mon, 'fall', 1); pop(st, p.g.position.clone().add(new TH.Vector3(0, 3, 0)), '¡Splash!', '#9cf'); } };
     const off = C.pads(S0.pl, 'tap', tap); await C.countdown(); st._fzGo = true; const ck = F.clock(D);
@@ -215,11 +333,12 @@ MINI.cucharon = { noDress: true, n: 'Agua, Mano, ¡Boca!', e: '🎐', d: 'En la 
         p.x = ladX(t); // mismo camino para todos (aunque estés mareado, el cucharón sigue)
         p.dip = Math.max(0, p.dip - dt * 5); p.lad.position.x = p.x; p.lad.position.y = R0 + Math.sin(t * 6 + p.wob) * .04 - p.dip * .25;
         p.st4.forEach((s, k) => { const on = k === p.step, tx = SP[p.slot[k]]; s.position.x += (tx - s.position.x) * Math.min(1, dt * 9); s.position.y = PY + (Math.abs(tx - s.position.x) > .05 ? Math.sin(Math.min(1, Math.abs(tx - s.position.x) / 1.8) * Math.PI) * .45 : 0);
-          const sz = on ? 1.3 + Math.sin(t * 9) * .06 : 1, u = s.userData; s.scale.setScalar(sz); u.glow.visible = on; u.glow.material.opacity = .55 + Math.sin(t * 9) * .2; u.ring.material.emissiveIntensity = on ? .9 : .1; u.o.rotation.y = on ? Math.sin(t * 3) * .5 : 0; u.tl.material.opacity = on ? 1 : .55; });
+          const sz = on ? 1.3 + Math.sin(t * 9) * .06 : 1, u = s.userData; s.scale.setScalar(sz); u.glow.visible = on; u.glow.material.opacity = .55 + Math.sin(t * 9) * .2; u.ring.material.emissiveIntensity = on ? .9 : .1; u.o.rotation.y = on ? Math.sin(t * 3) * .35 : 0; u.o.rotation.z = on ? Math.sin(t * 2.3) * .06 : 0; u.face.material.color.setScalar(on ? 1 : .72); });
+        { const d = p.lad.userData.drip, q = (t * 1.3 + i * .37) % 1; d.position.y = -.12 - q * q * 1.4; d.scale.setScalar(q < .9 ? 1 : 0); }
         p.fx(t);
         if (p.cpu && p.stun <= 0) { const sx = p.st4[p.step].position.x; if (Math.abs(p.x - sx) < .14 && Math.random() < dt * 12 * p.skill) tap(i); else if (Math.random() < dt * .25 * (1 - p.skill) * 6) tap(i); } });
       tg.place(); return t >= D; });
-    st._fzGo = false; off(); ck.rm(); await C.banner('⏱ ¡Tiempo!', 1000);
+    st._fzGo = false; off(); ck.rm(); await C.banner('¡Tiempo!', 1000);
     const order = F.rankBy(n, i => P[i].pts * 10 + P[i].step); const w = P[order[0]]; act(w.mon, 'dance', 3); st.confetti(w.g.position.clone().setY(w.g.position.y + 3), 60); C.sfx.fan(); await sleep(1600); tg.rm(); return order; } };
 
 // ===================== 3) La campana del templo: impulsa el tronco en el momento justo =====================
@@ -315,30 +434,79 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', d: 'Pide un deseo y pinta con 
     const order = F.rankBy(n, i => P[i].pts); P[order[0]].el.style.boxShadow = '0 0 0 6px #ffd23a, 0 6px 16px #0004'; P[order[0]].sc.textContent = '🏆 ' + P[order[0]].pts + ' pts'; C.sfx.fan(); await sleep(2200);
     box.remove(); return order; } };
 
+// ---------- kit del puesto de omikuji (texturas y piezas compartidas) ----------
+const shideTex = () => ptex('shide', 64, 128, (g) => { g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(8, 0); g.lineTo(40, 0); g.lineTo(40, 30); g.lineTo(56, 30); g.lineTo(56, 64); g.lineTo(40, 64); g.lineTo(40, 98); g.lineTo(56, 98); g.lineTo(56, 128); g.lineTo(24, 128); g.lineTo(24, 98); g.lineTo(8, 98); g.lineTo(8, 64); g.lineTo(24, 64); g.lineTo(24, 30); g.lineTo(8, 30); g.closePath(); g.fill(); g.strokeStyle = '#ccc6b8'; g.lineWidth = 2; g.stroke(); });
+const KJ = '"Noto Serif CJK JP", "Noto Sans CJK JP", "WenQuanYi Zen Hei", serif';
+const paperTex = (good) => ptex('omi' + (good ? 1 : 0), 256, 400, (c, w, h) => { const ink = good ? '#c8201a' : '#2e3438';
+  c.fillStyle = good ? '#fffaf0' : '#d6d4cc'; c.fillRect(0, 0, w, h); speck(c, w, h, 700, good ? ['rgba(210,190,150,.35)', 'rgba(255,255,255,.9)'] : ['rgba(120,120,120,.25)', 'rgba(240,240,240,.6)'], 1, 4);
+  c.strokeStyle = good ? 'rgba(200,180,140,.35)' : 'rgba(90,90,90,.3)'; c.lineWidth = 1; for (let k = 0; k < 40; k++) { c.beginPath(); const x = Math.random() * w, y = Math.random() * h; c.moveTo(x, y); c.quadraticCurveTo(x + 10, y + 6, x + 22, y + Math.random() * 10 - 5); c.stroke(); } // fibras
+  c.lineWidth = 7; c.strokeStyle = ink; c.strokeRect(12, 12, w - 24, h - 24); c.lineWidth = 2; c.strokeRect(22, 22, w - 44, h - 44);
+  c.fillStyle = ink; c.fillRect(22, 22, w - 44, 44); c.fillStyle = good ? '#fff4d8' : '#e8e8e8'; c.font = `900 28px ${KJ}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('おみくじ', w / 2, 45);
+  c.fillStyle = good ? 'rgba(200,32,26,.18)' : 'rgba(40,40,40,.14)'; for (const x of [42, 58, 198, 214]) for (let y = 80; y < 330; y += 14) c.fillRect(x - 3, y, 6, 9); // renglones
+  c.fillStyle = ink; c.font = `900 ${good ? 118 : 150}px ${KJ}`; if (good) { c.lineWidth = 6; c.strokeStyle = '#fff'; c.strokeText('大', w / 2, 136); c.strokeText('吉', w / 2, 256); c.fillText('大', w / 2, 136); c.fillText('吉', w / 2, 256); } else { c.fillText('凶', w / 2, 196); c.fillStyle = '#5a646a'; c.beginPath(); [[-30, 0, 20], [-8, -10, 26], [20, -2, 20], [36, 6, 14]].forEach(([x, y, r]) => { c.moveTo(w / 2 + x + r, 300 + y); c.arc(w / 2 + x, 300 + y, r, 0, 7); }); c.fill(); c.strokeStyle = '#4a8ad0'; c.lineWidth = 3; for (let k = 0; k < 5; k++) { c.beginPath(); c.moveTo(w / 2 - 30 + k * 15, 322); c.lineTo(w / 2 - 36 + k * 15, 340); c.stroke(); } }
+  if (good) { c.save(); c.translate(w - 58, 316); c.rotate(-.12); c.fillStyle = '#d42a1e'; c.beginPath(); c.arc(0, 0, 22, 0, 7); c.fill(); c.fillStyle = '#fff'; c.font = `900 24px ${KJ}`; c.fillText('福', 0, 1); c.restore(); }
+  c.fillStyle = ink; c.font = '900 30px "Baloo 2", system-ui'; c.fillText(good ? '¡Gran suerte!' : 'Mala suerte', w / 2, 360);
+  for (const y of [h / 3, h * 2 / 3]) { const gr = c.createLinearGradient(0, y - 6, 0, y + 6); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.5, 'rgba(0,0,0,.12)'); gr.addColorStop(1, 'rgba(255,255,255,.25)'); c.fillStyle = gr; c.fillRect(14, y - 6, w - 28, 12); } }); // dobleces
+const omiKit = () => { const TH = T();
+  const shojiT = ptex('shoji', 128, 256, (g, w, h) => { g.fillStyle = '#f7f0dc'; g.fillRect(0, 0, w, h); speck(g, w, h, 300, ['rgba(220,200,160,.4)', '#fffdf4'], 1, 3); const wd = '#7a4a26'; g.fillStyle = wd; g.fillRect(0, 0, w, 10); g.fillRect(0, 0, 10, h); g.fillRect(w - 10, 0, 10, h); g.fillRect(0, h - 10, w, 10);
+    for (let k = 1; k < 4; k++) g.fillRect(k * w / 4 - 2, 0, 4, h * .74); for (let k = 1; k < 6; k++) g.fillRect(0, k * h * .74 / 6 - 2, w, 4); const kg = g.createLinearGradient(0, h * .74, 0, h); kg.addColorStop(0, '#8a5a32'); kg.addColorStop(1, '#5a3418'); g.fillStyle = kg; g.fillRect(0, h * .74, w, h * .26); g.fillStyle = wd; g.fillRect(0, h * .74 - 3, w, 8);
+    g.strokeStyle = 'rgba(40,20,5,.35)'; for (let y = h * .76; y < h; y += 5) { g.beginPath(); g.moveTo(10, y); g.lineTo(w - 10, y + Math.sin(y) * 2); g.stroke(); } g.fillStyle = '#2a1a0c'; g.beginPath(); g.ellipse(w - 22, h * .48, 6, 12, 0, 0, 7); g.fill(); });
+  const inT = ptex('omin', 256, 256, (g, w, h) => { const gr = g.createRadialGradient(w / 2, h * .45, 10, w / 2, h / 2, w * .7); gr.addColorStop(0, '#ffcf7a'); gr.addColorStop(.45, '#a8522a'); gr.addColorStop(1, '#2a120a'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(40,18,8,.8)'; for (const y of [h * .3, h * .62, h * .9]) g.fillRect(0, y, w, 8); g.fillStyle = 'rgba(200,40,30,.75)'; for (let k = 0; k < 6; k++) { g.fillRect(14 + k * 40, h * .62 - 34, 22, 34); g.fillRect(24 + k * 40, h * .3 - 26, 18, 26); } });
+  const signT = ptex('omis', 512, 96, (g, w, h) => { g.fillStyle = '#1a1210'; g.fillRect(0, 0, w, h); g.strokeStyle = '#e8b84a'; g.lineWidth = 6; g.strokeRect(6, 6, w - 12, h - 12); g.fillStyle = '#f2c65a'; g.font = `900 64px ${KJ}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('おみくじ', w / 2, h / 2 + 2); });
+  const hexT = ptex('omih', 384, 192, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#d8342a'); gr.addColorStop(1, '#8e160f'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.12)'; for (let k = 0; k < 6; k++) g.fillRect(k * w / 6 + 6, 0, 6, h);
+    for (let k = 0; k < 6; k++) { const cx = k * w / 6 + w / 12; g.fillStyle = '#fbf3e0'; g.fillRect(cx - 18, 26, 36, 140); g.strokeStyle = '#1a1210'; g.lineWidth = 2; g.strokeRect(cx - 18, 26, 36, 140); g.fillStyle = '#1a1210'; g.font = `900 30px ${KJ}`; g.textAlign = 'center'; g.textBaseline = 'middle'; ['御', '神', '籤'].forEach((ch, j) => g.fillText(ch, cx, 52 + j * 44)); } });
+  const paperG = new TH.PlaneGeometry(1.2, 1.9, 12, 1), pp = paperG.attributes.position; for (let k = 0; k < pp.count; k++) { const x = pp.getX(k) / .6; pp.setZ(k, -.16 * x * x); } paperG.computeVertexNormals();
+  const K = { shoji: new TH.MeshStandardMaterial({ map: shojiT, roughness: .8 }), inside: new TH.MeshStandardMaterial({ map: inT, emissive: 0xffffff, emissiveMap: inT, emissiveIntensity: .35, roughness: 1 }),
+    panG: new TH.BoxGeometry(1.25, 2.84, .1), inG: new TH.PlaneGeometry(2.6, 3), paperG,
+    goodM: new TH.MeshStandardMaterial({ map: paperTex(true), roughness: .75, side: 2, emissive: 0x3a2a00, emissiveIntensity: .25 }), badM: new TH.MeshStandardMaterial({ map: paperTex(false), roughness: .85, side: 2 }),
+    shide: new TH.MeshStandardMaterial({ map: shideTex(), alphaTest: .5, side: 2, roughness: .8, emissive: 0x555555 }), shideG: new TH.PlaneGeometry(.26, .56),
+    lacq: Mt(0x1a1210, { roughness: .3 }), signM: new TH.MeshStandardMaterial({ map: signT, roughness: .35, emissive: 0x2a1a00, emissiveIntensity: .4 }),
+    wood: new TH.MeshStandardMaterial({ map: woodTex('o', '#7a4a26', '#4a2a12', '#a06a3a'), roughness: .6 }), standG: new TH.BoxGeometry(.6, .06, .6), legG: new TH.BoxGeometry(.06, .6, .06),
+    hexG: new TH.CylinderGeometry(.3, .3, .6, 6, 1), hexM: new TH.MeshStandardMaterial({ map: hexT, roughness: .28, metalness: .05 }), hexTop: Mt(0x7a120c, { roughness: .3 }), hexBandG: new TH.CylinderGeometry(.312, .312, .05, 6),
+    gold: Mt(0xe8b84a, { metalness: .8, roughness: .28, emissive: 0x3a2600 }), stickG: new TH.CylinderGeometry(.018, .018, .45, 6), stick: Mt(0xe8d6a8, { roughness: .6 }) };
+  K.rack = (x, z) => { const FX2 = G.FZ_FX2, B = FX2.B(), g = new TH.Group(); g.position.set(x, 0, z); const wd = 0x6a3e1e;
+    for (const sx of [-1.1, 1.1]) B.add('box', sx, 1.15, 0, .14, 2.3, .14, wd); B.add('box', 0, 2.3, 0, 2.6, .12, .2, wd); B.add('box', 0, 2.45, 0, 2.8, .06, .5, 0x3a4658, 0, 0, 0);
+    [.95, 1.45, 1.95].forEach((y, r) => { B.add('cyl', 0, y, .02, .035, 2.2, .035, 0xd8c078, 0, 0, Math.PI / 2); for (let k = 0; k < 15; k++) { const xx = -1 + k * (2 / 14) + rnd(-.03, .03); if (Math.random() < .15) continue; B.add('box', xx, y - .02, .04, .07, .05, .05, 0xffffff, 0, 0, rnd(-.3, .3)); B.add('box', xx + rnd(-.02, .02), y - .14, .045, .06, .2, .012, k % 7 === 3 ? 0xffe8e0 : 0xfbf8f0, 0, 0, rnd(-.15, .15)); B.add('box', xx, y + .1, .045, .05, .14, .012, 0xfbf8f0, 0, 0, rnd(-.2, .2)); } });
+    g.add(B.mesh({ noise: .05, m: { roughness: .7 } })); return g; };
+  return K; };
 // ===================== 5) Omikuji: atrapa la gran suerte =====================
-MINI.omikuji = { noDress: true, n: '¡Gran Suerte!', e: '🎋', d: 'Por las puertas del templo salen papelitos de la fortuna (omikuji). Si sale 大吉, ¡la gran suerte!, tócalo rápido para atraparlo: el más rápido gana 2 puntos y los demás que atinen, 1. Pero si sale 凶, mala suerte, ¡no lo toques! Eso resta.', how: () => '👆 Toca solo el 大吉',
+MINI.omikuji = { noDress: true, n: '¡Gran Suerte!', e: '🎋', d: 'Por las puertas del templo salen papelitos de la fortuna (omikuji). Si sale 大吉, ¡la gran suerte!, tócalo rápido para atraparlo: el más rápido gana 2 puntos y los demás que atinen, 1. Pero si sale 凶, mala suerte, ¡no lo toques! Eso resta.', how: () => 'Toca solo el 大吉',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#9ad0ff', '#d6eeff', '#fff4e0'); st.setScene(sc); const n = S0.pl.length;
     stoneFloor(sc); const PV = paisOmikuji(st, sc); templeBack(sc, -10, { pais: !!PV });
-    // fachada con 3 puertas corredizas
-    const front = new TH.Group(); front.position.set(0, 0, -4.5); sc.add(front); front.add(mesh(new TH.BoxGeometry(11, 4.2, .4), Mt(0x8a2b1f), 0, 2.1, -.3)); front.add(mesh(new TH.BoxGeometry(12, .5, 1.6), Mt(0x2e3a3a), 0, 4.4, 0));
-    const doors = [-3.4, 0, 3.4].map(x => { const fr = mesh(new TH.BoxGeometry(2.6, 3, .1), Mt(0x3b2a20), x, 1.6, -.05); front.add(fr); const L = mesh(new TH.BoxGeometry(1.25, 2.8, .12), Mt(0xf4ead2), x - .63, 1.6, .05), R = mesh(new TH.BoxGeometry(1.25, 2.8, .12), Mt(0xf4ead2), x + .63, 1.6, .05); front.add(L); front.add(R);
+    // puesto de omikuji del santuario (juyosho): zócalo de piedra, columnas de laca roja, puertas shōji, techo de tejas con shachi dorados
+    const front = new TH.Group(); front.position.set(0, 0, -4.5); sc.add(front); const FX2 = G.FZ_FX2, OK = omiKit();
+    if (FX2) { const B = FX2.B(), red = 0xc8281e, dk = 0x3a2416, wh = 0xf4ede0, gold = 0xe8b84a;
+      B.add('box', 0, .1, .15, 11.6, .2, 1.5, 0xb9b2a4).add('box', 0, .215, .15, 11.4, .03, 1.4, 0xa39c8e).add('box', 0, 2.2, -.5, 10.8, 4.3, .2, 0x3a2014);
+      for (const x of [-5.05, -1.7, 1.7, 5.05]) { B.add('cyl12', x, 1.95, .28, .3, 3.6, .3, red).add('cyl12', x, .3, .28, .42, .12, .42, 0x4a4440).add('cyl12', x, 3.25, .28, .34, .07, .34, gold).add('cyl12', x, .62, .28, .33, .06, .33, gold); }
+      B.add('box', 0, 3.2, .05, 10.6, .22, .24, dk).add('box', 0, .27, .05, 10.6, .1, .3, dk).add('box', 0, 3.62, .26, 11.2, .26, .2, red).add('box', 0, 4.02, .02, 10.7, .54, .3, wh);
+      for (const x of [-5.05, -1.7, 1.7, 5.05]) B.add('box', x, 3.62, .37, .34, .32, .04, gold).add('cyl12', x, 3.62, .4, .1, .03, .1, 0x8a6a20, 0, Math.PI / 2);
+      for (let k = 0; k <= 12; k++) B.add('box', -5.4 + k * .9, 4.36, .2, .16, .16, .55, 0x2f8a6a);
+      FX2.roof(B, 0, 4.36, 0, 12.6, 3.3, 1.3, { col: 0x3a4658, lift: .38, ridge: 1, shachi: true });
+      // shimenawa grueso que cuelga entre columnas
+      const xs = [-5.05, -1.7, 1.7, 5.05]; for (let s = 0; s < 3; s++) { const a = xs[s], b = xs[s + 1], N = 12; for (let k = 0; k < N; k++) { const u0 = k / N, u1 = (k + 1) / N, y = (u) => 3.38 - Math.sin(u * Math.PI) * .32; B.seg([a + (b - a) * u0, y(u0), .5], [a + (b - a) * u1, y(u1), .5], .085, .085, k % 2 ? 0xd8c078 : 0xc4a85e, 'cyl'); } }
+      front.add(B.mesh({ noise: .04 }));
+      for (const [x, y] of [[-4.2, 3.12], [-3.38, 3.06], [-2.55, 3.12], [-.85, 3.12], [0, 3.06], [.85, 3.12], [2.55, 3.12], [3.38, 3.06], [4.2, 3.12]]) front.add(mesh(OK.shideG, OK.shide, x, y - .22, .52));
+      const sign = mesh(new TH.BoxGeometry(2.4, .46, .06), [OK.lacq, OK.lacq, OK.lacq, OK.lacq, OK.signM, OK.lacq], 0, 4.02, .2); front.add(sign);
+      // cajones hexagonales (rokkaku-bako) sobre atriles, con la varita asomando
+      for (const x of [-1.7, 1.7]) { const S = new TH.Group(); S.position.set(x, 0, .95); front.add(S); S.add(mesh(OK.standG, OK.wood, 0, .6, 0)); for (const [dx, dz] of [[-.2, -.2], [.2, -.2], [-.2, .2], [.2, .2]]) S.add(mesh(OK.legG, OK.wood, dx, .3, dz));
+        const hb = mesh(OK.hexG, [OK.hexM, OK.hexTop, OK.hexTop], 0, .97, 0); hb.rotation.y = -Math.PI / 6; S.add(hb); S.add(mesh(OK.hexBandG, OK.gold, 0, .69, 0)); S.add(mesh(OK.hexBandG, OK.gold, 0, 1.25, 0)); const stk = mesh(OK.stickG, OK.stick, .05, 1.38, 0); stk.rotation.z = -.15; S.add(stk); }
+      // musubidokoro: bastidores con cuerdas donde se atan los papelitos
+      for (const sx of [-1, 1]) front.add(OK.rack(sx * 7.3, .8)); }
+    const doors = [-3.4, 0, 3.4].map(x => { const fr = mesh(OK.inG, OK.inside, x, 1.7, -.05); front.add(fr); const L = mesh(OK.panG, OK.shoji, x - .63, 1.72, .07), R = mesh(OK.panG, OK.shoji, x + .63, 1.72, .07); front.add(L); front.add(R);
       const face = new TH.Group(); face.position.set(x, 1.7, -.02); front.add(face); return { x, L, R, face, open: 0 }; });
-    // papelito de omikuji: 大吉 (gran suerte) o 凶 (mala suerte)
-    const mkFace = (good) => { const TH = T(), C = X(), g = new TH.Group(); const t = C.canvasTex(256, 400, (c) => { c.fillStyle = good ? '#fffaf0' : '#d9d4cc'; c.fillRect(0, 0, 256, 400); c.lineWidth = 14; c.strokeStyle = good ? '#d7261e' : '#555'; c.strokeRect(10, 10, 236, 380);
-        c.fillStyle = good ? '#d7261e' : '#333'; c.font = '900 150px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; if (good) { c.fillText('大', 128, 120); c.fillText('吉', 128, 270); } else c.fillText('凶', 128, 190);
-        c.font = '900 34px system-ui'; c.fillText(good ? '¡Gran suerte!' : 'Mala suerte', 128, 365); });
-      const pa = mesh(new TH.PlaneGeometry(1.2, 1.9), new TH.MeshStandardMaterial({ map: t, roughness: .8, side: 2 })); g.add(pa); if (good) { const gl = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffd23a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); gl.scale.setScalar(2.6); gl.position.z = -.1; g.add(gl); }
+    // papelito de omikuji: 大吉 (gran suerte) o 凶 (mala suerte), papel washi curvado con sellos y renglones
+    const mkFace = (good) => { const TH = T(), g = new TH.Group(); g.add(new TH.Mesh(OK.paperG, good ? OK.goodM : OK.badM)); if (good) { const gl = new TH.Sprite(OK.glowM || (OK.glowM = new TH.SpriteMaterial({ map: st.glow, color: 0xffd23a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending }))); gl.scale.setScalar(2.6); gl.position.z = -.15; g.add(gl); }
       g.scale.setScalar(.01); return g; };
     const P = []; for (let i = 0; i < n; i++) { const x = F.laneX(i, n, 2.4); const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(x, 0, 2.6); mon.rotation.y = Math.PI; sc.add(mon);  P.push({ mon, pts: 0, cpu: cpu(S0, i), rt: G.FZ_K(cpu(S0, i), 'b', rnd(.42, .7)), cool: 0 }); }
-    G.FZ_FIT(st, new TH.Vector3(0, 1.6, -.5), 9.5, 2.6, (n - 1) / 2 * 2.4 + 1, 2.6); st.camP.copy(st.camT); const tg = F.tags(st, P.map(p => p.mon), 'sm'); P.forEach((p, i) => tg.set(i, '🍀 0')); tg.place();
+    G.FZ_FIT(st, new TH.Vector3(0, 1.6, -.5), 9.5, 2.6, (n - 1) / 2 * 2.4 + 1, 2.6); st.camP.copy(st.camT); const tg = F.tags(st, P.map(p => p.mon), 'sm'); P.forEach((p, i) => tg.set(i, tagH('clover', 0))); tg.place();
     let cur = null; const throwBean = (i, d) => { const p = P[i], TH2 = T(), b = new TH2.Sprite(new TH2.SpriteMaterial({ map: st.glow, color: X().COLS[i], transparent: true, depthWrite: false, blending: TH2.AdditiveBlending })); b.scale.setScalar(.6); const a = p.mon.position.clone().setY(1.3), to = new TH2.Vector3(d.x, 1.7, -4.2); st.s.add(b); const t0 = performance.now();
       st.fx.push({ obj: b, upd: (now) => { const k = Math.min(1, (now - t0) / 280); b.position.lerpVectors(a, to, k); b.position.y += Math.sin(k * Math.PI) * 1.2; return k < 1; } }); act(p.mon, 'jump', .8); };
     const tap = (i) => { const p = P[i]; if (p.cool > 0 || !st._fzGo) return; p.cool = .35;
-      if (!cur || cur.open < .6) { p.pts = Math.max(0, p.pts - 1); C.sfx.lose(); tg.set(i, '🍀 ' + p.pts + ' ❌'); tg.place(); return; }
+      if (!cur || cur.open < .6) { p.pts = Math.max(0, p.pts - 1); C.sfx.lose(); tg.set(i, tagH('clover', p.pts, ' ' + ICO.no)); tg.place(); return; }
       if (cur.hit.includes(i)) return; cur.hit.push(i); throwBean(i, cur.d);
       if (cur.oni) { const g = cur.hit.length === 1 ? 2 : 1; p.pts += g; C.sfx.hit(); setTimeout(() => { st.burst(new (T().Vector3)(cur ? cur.d.x : 0, 1.7, -4), ['#ffd23a', '#fff'], 12, { spd: 3, size: .3 }); }, 280); pop(st, p.mon.position.clone().setY(2.8), '+' + g, g === 2 ? '#ffd23a' : '#fff'); }
       else { p.pts = Math.max(0, p.pts - 2); C.sfx.lose(); act(p.mon, 'fall', 1.2); pop(st, p.mon.position.clone().setY(2.8), '¡Ay! −2', '#ff8a8a'); }
-      tg.set(i, '🍀 ' + p.pts); tg.place(); };
+      tg.set(i, tagH('clover', p.pts)); tg.place(); };
     const off = C.pads(S0.pl, 'tap', tap); await C.countdown(); st._fzGo = true; const N = 12;
     for (let r = 0; r < N; r++) { await sleep(rnd(600, 1500)); const d = doors[ri(3)], oni = r < 2 ? true : Math.random() < .68, face = mkFace(oni); d.face.add(face); cur = { d, oni, hit: [], open: 0, face }; const show = rnd(1.1, 1.6) - r * .03;
       C.tone(oni ? 880 : 200, 0, .15, oni ? 'sine' : 'triangle', .05);
@@ -348,7 +516,7 @@ MINI.omikuji = { noDress: true, n: '¡Gran Suerte!', e: '🎋', d: 'Por las puer
       if (oni && cur.hit.length) await st.tween(220, k => { face.position.y = k * -.8; face.rotation.z = k * .8; });
       await st.tween(180, k => { cur.open = 1 - k; d.L.position.x = d.x - .63 - (1 - k) * .95; d.R.position.x = d.x + .63 + (1 - k) * .95; face.scale.setScalar(Math.max(.01, 1 - k)); });
       d.face.remove(face); cur = null; }
-    st._fzGo = false; off(); await C.banner('🍀 ¡Qué suerte!', 1100);
+    st._fzGo = false; off(); await C.banner('¡Qué suerte!', 1100);
     const order = F.rankBy(n, i => P[i].pts); act(P[order[0]].mon, 'dance', 3); st.confetti(P[order[0]].mon.position.clone().setY(3), 60); C.sfx.fan(); await sleep(1500); tg.rm(); return order; } };
 
 // ===================== 6) Torii en el cielo: vuela en tu nube y cruza las puertas =====================
