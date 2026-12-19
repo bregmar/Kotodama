@@ -45,6 +45,9 @@
   const SVf = () => G.FZ_GPSVG; const svgI = (fn, k) => `<i class="kmd-g" style='background-image:${C[k] || (C[k] = url(fn()))}'></i>`;
   const stickG = () => SVf() ? svgI(SVf().stickSvg, 'st') : '';
   const oneG = (j) => { const f = fam(); return SVf() && f ? svgI(() => SVf().one(j, f), 'o' + f + j) : ''; };
+  // aceptar / volver como en cada consola (igual que gamepad.js): Switch A = derecha (1), B = abajo (0); PS5 ✕ / ○ y Xbox A / B = abajo (0) / derecha (1)
+  const famP = (gp) => (G.FZ_GPSVG && G.FZ_GPSVG.famOf ? G.FZ_GPSVG.famOf(gp) : '');
+  const OK = (gp) => famP(gp) === 'ns' ? 1 : 0, BK = (gp) => famP(gp) === 'ns' ? 0 : 1, okG = () => oneG(fam() === 'ns' ? 1 : 0), bkG = () => oneG(fam() === 'ns' ? 0 : 1);
   const NAME = { ns: ['−', '+'], ps: ['Create o el panel táctil', 'Options'], xb: ['Vista', 'Menú'] };
 
   // ---------- estilos ----------
@@ -111,7 +114,7 @@
   const legend = () => { const f = fam(), ctl = !!f; const it = (gl, t) => `<span class="kmd-it">${gl}<b>${esc(t)}</b></span>`;
     if (!ctl) return it('', 'Arrastra con el dedo para moverte') + it('', 'Pellizca para acercar o alejar');
     return [it(stickG(), 'Moverte'), it(stickG().replace('kmd-g', 'kmd-g kmd-r'), 'Girar (palanca derecha)'), it(g('zl-' + f3()) + g('zr-' + f3()), 'Alejar / Acercar'),
-      it(oneG(0), 'Siguiente jugador'), it(oneG(3), 'Todo el tablero'), it(oneG(1) + mapG(), 'Volver')].join(''); };
+      it(okG(), 'Siguiente jugador'), it(oneG(3), 'Todo el tablero'), it(bkG() + mapG(), 'Volver')].join(''); };
   const tagsHtml = (s) => s.pl.map((p, i) => `<div class="kmd-tag${i === s.cur ? ' cur' : ''}" data-i="${i}" style="--c:${(G._fzCOLS || [])[i] || '#c33'}"><img src="${G._fzImg ? G._fzImg(p.c) : ''}" alt="">${esc(p.name || '')}${i === s.cur ? '<em>su turno</em>' : ''}</div>`).join('');
 
   const openMap = (fromPause) => { const s = S(); if (!board(s)) { if (K.toast) K.toast('El mapa se ve en el tablero', 1800); return false; }
@@ -161,10 +164,10 @@
     const rx = dz(A[2] || 0), ry = dz(A[3] || 0); if (rx || ry) turn(-rx * dt * 2.2, ry * dt * 1.4);
     if (pr(B[4])) turn(dt * 1.8, 0); if (pr(B[5])) turn(-dt * 1.8, 0);
     const zi = val(B[7]), zo = val(B[6]); if (zi > .05 || zo > .05) zoom(Math.pow(1.9, (zo - zi) * dt));
-    if (e(0)) { const s = S(), n = s.pl.length; focusPl(MP.sel < 0 ? s.cur || 0 : (MP.sel + 1) % n); }
-    if (e(2)) focusPl(S().cur || 0);
+    if (e(OK(gp))) { const s = S(), n = s.pl.length; focusPl(MP.sel < 0 ? s.cur || 0 : (MP.sel + 1) % n); }
+    if (e(2)) focusPl(S().cur || 0); /* X / □: quien tiene el turno */
     if (e(3)) { MP.sel = -1; const o = overview(S()); o.yaw = nearYaw(o.yaw); goTo(o); snd('nav'); }
-    if (e(1) || BTN_MAP.some(e)) return closeMap();
+    if (e(BK(gp)) || BTN_MAP.some(e)) return closeMap();
     if (e(BTN_PAUSE)) return closeMap(true); };
 
   // ---------- pausa ----------
@@ -178,7 +181,7 @@
     const rd = ($('#fzround') || {}).textContent || '';
     PB.innerHTML = `<div class="kmd-box" role="dialog" aria-label="Pausa"><h2>PAUSA</h2><div class="kmd-sub">${askExit ? 'La partida queda guardada en «Continuar».' : esc(rd || 'Fiesta Kotodama')}</div>
       ${it.map((x, j) => `<button class="kmd-b${j === pzSel ? ' on' : ''}${x.bad ? ' bad' : ''}" data-k="${x.k}"><span>${esc(x.t)}</span>${x.g || ''}</button>`).join('')}
-      ${f ? `<div class="kmd-help"><span>${mapG()} Mapa</span><span>${pzG()} Pausa</span><span>${oneG(0)} Elegir</span><span>${oneG(1)} Seguir</span></div>` : `<div class="kmd-help"><span>Con control: ${esc(nm[0])} = mapa · ${esc(nm[1])} = pausa</span></div>`}</div>`;
+      ${f ? `<div class="kmd-help"><span>${mapG()} Mapa</span><span>${pzG()} Pausa</span><span>${okG()} Elegir</span><span>${bkG()} Seguir</span></div>` : `<div class="kmd-help"><span>Con control: ${esc(nm[0])} = mapa · ${esc(nm[1])} = pausa</span></div>`}</div>`;
     $$('.kmd-b', PB).forEach((b, j) => { b.onclick = (e) => { e.stopPropagation(); pzSel = j; pick(b.dataset.k); }; }); };
   const openPause = () => { if (!inGame()) return false; if (!PZ.paused) snd('in'); PZ.on(); mode = 'pause'; askExit = false; pzSel = 0;
     if (!PB) { PB = document.createElement('div'); PB.id = 'kmdpz'; document.body.appendChild(PB); PB.addEventListener('pointerdown', (e) => e.stopPropagation()); }
@@ -192,8 +195,8 @@
     if (k === 'yes') { closePause(); const x = $('#fzx'); if (x) { const c = window.confirm; window.confirm = () => true; try { x.click(); } finally { window.confirm = c; } } } };
   const pausePad = (gp, e) => { const A = gp.axes, B = gp.buttons; let ay = A[1] || 0; if (pr(B[12])) ay = -1; if (pr(B[13])) ay = 1; const now = PZ.rawNow();
     const d = Math.abs(ay) > .55 ? Math.sign(ay) : 0; if (d) { const k = String(d); if (navK !== k || now - navT > 240) { navT = navK !== k ? now + 150 : now; navK = k; const n = pzItems().length; pzSel = (pzSel + d + n) % n; drawPause(); snd('nav'); } } else navK = '';
-    if (e(0) || e(2)) { const it = pzItems()[pzSel]; if (it) pick(it.k); return; }
-    if (e(1) || e(BTN_PAUSE)) return closePause();
+    if (e(OK(gp))) { const it = pzItems()[pzSel]; if (it) pick(it.k); return; }
+    if (e(BK(gp)) || e(BTN_PAUSE)) return closePause();
     if (BTN_MAP.some(e) && board(S())) { closePause(false); if (!openMap(true)) PZ.off(); } };
 
   // ---------- bucle propio (sigue aunque el juego esté en pausa) ----------

@@ -95,8 +95,36 @@
   // en el tablero solo el control de quien tiene el turno mueve el cuadro (si ese jugador tiene control)
   const navAllowed = (k, n) => { const s = S(); if (!document.querySelector('#fzov')) return true; /* fuera de la Fiesta (Arena, ajedrez…) cualquier control navega */ if (!s || s.who == null) return true; const l = locals(s), w = l.indexOf(s.who); return w < 0 || w >= n || w === k; };
 
+  // ---------- B = volver (pedido de Mario 2026-12-19: «siempre debe haber un botón para volver al menú anterior, B en Nintendo») ----------
+  // Como en cada consola: Switch = B (botón de abajo), PS5 = ○, Xbox = B (botón de la derecha). El cuadro amarillo no llega a «Volver»: lo hace este botón.
+  const famOf = (gp) => { const id = String((gp && gp.id) || ''); return /057e|nintendo|pro controller|joy-?con|switch/i.test(id) ? 'ns' : /054c|dualsense|dualshock|playstation|ps[345]/i.test(id) ? 'ps' : 'xb'; };
+  const backIdx = (gp) => famOf(gp) === 'ns' ? 0 : 1;
+  // salidas «seguras» (nunca abandonan una partida a medias): de la más concreta a la más general
+  const BACK = ['.fz-peekbk', '#no', '#out', '#fzbk', '#fzsx', '#fztx', '#ftb', '.fz-el-bk', '.fz-cs-x', '.ar-ov #bk', '.kx-home'];
+  const NEVER = '.pz-x, #fzcx, #fzcok, #chx, #dmx, .fz-pads *, .fz-roll:not(.fz-peekbk)';
+  const backWord = (el) => { const t = el.textContent.replace(/\s+/g, ' ').trim().toLowerCase(), lab = (el.className + ' ' + el.id + ' ' + (el.getAttribute('aria-label') || '')).toLowerCase();
+    return /^[←‹<]?\s*volver\b/.test(t) || /^[←‹<]?\s*(cancelar|cerrar|atrás|atras|ahora no|no)$/.test(t) || (/^[✕×]?$/.test(t) && /(^|[-\s])(x|close|bk)(\s|$)|cerrar|volver/.test(lab)); };
+  const backOk = (el, top) => { if (!visible(el) || el.disabled || el.matches(NEVER) || (top && !top.contains(el))) return false; const [x, y, r] = mid(el);
+    if (offscreen(r) || x < 1 || y < 1 || x > innerWidth - 1 || y > innerHeight - 1) return !!top; const h = document.elementFromPoint(x, y); return !!h && (h === el || el.contains(h) || h.contains(el)); };
+  const backTarget = () => { const top = topLayer();
+    for (const q of BACK) { const el = $$(q).find(e => backOk(e, top)); if (el) return el; }
+    if (top) return $$('button, a[href]', top).find(e => backOk(e, top) && backWord(e)) || null;
+    const h = document.querySelector('.kx-fhome'); return h && backOk(h, null) ? h : null; /* pestañas (Repaso, Sellos…): B = Inicio */ };
+  const goBack = (el) => { const [x, y] = mid(el); setFocus(null); ptr(el, 'pointerdown', x, y, 95); ptr(el, 'pointerup', x, y, 95); if (typeof el.click === 'function') el.click(); else el.dispatchEvent(new MouseEvent('click', { bubbles: true })); };
+  // sello del botón «volver» del control junto a la salida, para que se vea qué botón regresa
+  let hT = 0, hint = null; const backHint = (gps) => { const t = performance.now(); if (t - hT < 150) return; hT = t;
+    const busy = gps.length && $$('#fzov .fz-pads > *').some(visible); /* en pleno minijuego B es un botón del juego */
+    const el = gps.length && !busy ? backTarget() : null, V = G.FZ_GPSVG;
+    if (!el || !V) { if (hint) hint.hidden = true; return; }
+    const act = V.actId ? V.actId() : null, gp = gps.find(p => p.id === act) || gps[0], f = famOf(gp), j = backIdx(gp);
+    if (!hint) { hint = document.createElement('i'); hint.className = 'gp-bkh'; hint.setAttribute('aria-hidden', 'true'); document.body.appendChild(hint); }
+    const key = f + j; if (hint.dataset.k !== key) { hint.dataset.k = key; hint.style.backgroundImage = `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(V.one(j, f))}")`; }
+    const r = el.getBoundingClientRect(); hint.hidden = false; hint.style.left = Math.max(2, Math.min(innerWidth - 32, r.left - 12)) + 'px'; hint.style.top = Math.max(2, Math.min(innerHeight - 32, r.top - 12)) + 'px'; };
+
   // ---------- un control ----------
   const run = (gp, k, n, now) => { const c = st[k] || (st[k] = { held: {}, stick: null, act: {} }); const B = gp.buttons, A = gp.axes;
+    // «Elige tu personaje» de la Fiesta tiene su propio manejo del control (fiesta-sel-pad.js)
+    if (G.GP_SEL && G.GP_SEL(gp, k, now)) { B.forEach((b, j) => { c.held[j] = pressed(b); }); if (focus && !focus.closest('.fz-cs')) setFocus(null); return; }
     // batallas de la Arena (arena-gamepad.js): cada poder va en su propio botón; ahí no hay cuadro amarillo
     if (G.GP_HOOK && !document.querySelector('#fzov') && G.GP_HOOK(gp, k)) { B.forEach((b, j) => { c.held[j] = pressed(b); }); if (c.stick) c.stick = null; if (focus) setFocus(null); return; }
     const edge = (j) => { const p = pressed(B[j]), was = c.held[j]; c.held[j] = p; return p && !was ? 1 : !p && was ? -1 : 0; };
@@ -131,10 +159,11 @@
       if (edge(9) === 1 && navAllowed(k, n)) { if (!focus || !reachable().includes(focus)) move(0, 0); press(); }
       return; }
     Object.keys(c.act).forEach(key => { c.act[key].classList.remove('gp-hit'); delete c.act[key]; });
-    // menús y tablero (simple): palanca/cruceta = mover el cuadro amarillo; A, B, ✕, ○, □ o X = aceptar/golpear; Y o △ = ver el mapa. Gatillos no hacen nada.
+    // menús y tablero (simple): palanca/cruceta = mover el cuadro amarillo; B (Switch, abajo) / ○ (PS5) / B (Xbox) = volver si hay a dónde; los demás = aceptar/golpear; Y o △ = ver el mapa. Gatillos no hacen nada.
     const e0 = edge(0), e1 = edge(1), e2 = edge(2), e3 = edge(3), e9 = edge(9); [4, 5, 6, 7].forEach(edge);
     const a = e0 === 1 || e1 === 1 || e2 === 1 ? 1 : 0, plus = e9;
     if (!navAllowed(k, n)) return;
+    if ([e0, e1, e2][backIdx(gp)] === 1) { const bk = backTarget(); if (bk) return goBack(bk); /* si no hay a dónde volver, B toca lo principal como antes */ }
     if (e3 === 1) { const pk = reachable().find(b => b.matches('.fz-peek, .fz-peekbk, .btn:has(.fz-mapb)')) || reachable().find(b => b.id === 'bk' && b.closest('.ar-ov')); /* Arena: Y / △ = Volver */ if (pk) { setFocus(pk); press(); } return; }
     const dir = Math.abs(ax) > .55 || Math.abs(ay) > .55 ? (Math.abs(ax) > Math.abs(ay) ? [Math.sign(ax), 0] : [0, Math.sign(ay)]) : null;
     if (dir) { const key = dir.join(); if (c.nav !== key || now - (c.navT || 0) > 260) { if (c.nav !== key) c.navT = now + 140; else c.navT = now; c.nav = key; move(dir[0], dir[1]); lastNav = now; } } else c.nav = null;
@@ -142,9 +171,10 @@
     const ry = document.querySelector('#fzov') ? 0 : A[3] || 0; if (Math.abs(ry) > .3) { const sc = scrollerOf(focus); const v = Math.sign(ry) * (Math.abs(ry) - .3) * 34; if (sc) sc.scrollTop += v; else scrollBy(0, v); }
     if (a === 1 || plus === 1) { if (!focus || !reachable().includes(focus)) { const pm = primary(); if (pm) setFocus(pm); else { move(0, 0); if (plus !== 1) return; } } press(); } };
 
-  const loop = (now) => { raf = 0; const gps = (navigator.getGamepads ? [...navigator.getGamepads()] : []).filter(Boolean); if (!gps.length) { setFocus(null); return; }
+  const loop = (now) => { raf = 0; const gps = (navigator.getGamepads ? [...navigator.getGamepads()] : []).filter(Boolean); if (!gps.length) { setFocus(null); if (hint) hint.hidden = true; return; }
     gps.forEach((gp, k) => { try { run(gp, k, gps.length, now); } catch (e) { console.error(e); } });
     if (focus && !reachable().includes(focus)) setFocus(null);
+    try { backHint(gps); } catch (e) { }
     badges(gps.length); raf = RAF(loop); };
   const start = () => { if (!raf) raf = RAF(loop); };
   // en la selección de personaje se ve qué control es de cada jugador (1º control = 1er jugador de este aparato, etc.)
@@ -154,5 +184,5 @@
   addEventListener('gamepaddisconnected', (e) => { toast('🎮 Se desconectó un control'); st.forEach(c => { if (c && c.stick && document.body.contains(c.stick.el)) { const [x, y] = mid(c.stick.el); ptr(c.stick.el, 'pointerup', x, y, 70 + st.indexOf(c)); } }); st.length = 0; });
   // Safari solo muestra los controles después de tocar un botón: revisar de vez en cuando
   setInterval(() => { if (!raf && navigator.getGamepads && [...navigator.getGamepads()].some(Boolean)) start(); }, 1500);
-  G.GP = { playerOf, targetsOf, move, press, reachable, focus: () => focus };
+  G.GP = { playerOf, targetsOf, move, press, reachable, backTarget, goBack, backIdx, famOf, focus: () => focus };
 })();
