@@ -11,14 +11,17 @@
 const G = (window.K = window.K || {}).games = K.games || {}; const T = () => window.THREE;
 const R = G.FZ_TKRIG = { on: localStorage.kTkRig !== '0' };
 // puntos del esqueleto en el espacio del cuerpo, en altos de Tanuki (0 = pies, 1 = punta del sombrero); +x = su izquierda (farol), +z = al frente
-const J = { hip: [0, .17, 0], neck: [0, .48, .02], shL: [.19, .47, 0], shR: [-.19, .47, 0], tail: [0, .24, -.19] };
+const ARM_UP = .95; // brazos arriba como máximo (rad)
+const J = { hip: [0, .17, 0], neck: [0, .48, .02], shL: [.22, .47, .05], shR: [-.22, .47, .05], tail: [0, .24, -.19] };
 // ojos (centro y radio) para el parpadeo: medidos en la vista de frente (tools: /home/user/t/view.js)
 R.EYE = { y: .614, x: .094, ox: .039, rx: .057, ry: .053, z: .12 };
 const RIG = `uniform mat4 uKA; uniform mat4 uKB[6];
 varying vec3 vKR;
 mat4 kRig(vec3 p) { vec3 q = (uKA * vec4(p, 1.0)).xyz;
   float up = smoothstep(.09, .21, q.y), ax = abs(q.x);
-  float arm = smoothstep(.17, .215, ax) * smoothstep(.35, .41, q.y) * (1.0 - smoothstep(.535, .57, q.y));
+  // brazo: solo lo que sale del cuerpo (ax > .19-.25); nunca los lados de la cabeza (y > .49 junto a la cara) ni la punta de la cola (atrás)
+  float arm = smoothstep(.19, .25, ax) * smoothstep(.35, .41, q.y) * (1.0 - smoothstep(.535, .57, q.y))
+    * (1.0 - smoothstep(.49, .53, q.y) * (1.0 - smoothstep(.23, .27, ax))) * (1.0 - smoothstep(.12, .18, -q.z));
   float tr = smoothstep(.19, .25, -q.z) * (1.0 - smoothstep(.6, .66, q.y));
   float hd = smoothstep(.455, .50, q.y) * (1.0 - arm) * (1.0 - tr);
   float tl = tr * (1.0 - arm);
@@ -85,9 +88,9 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
   // ---------- gestos ----------
   // cada gesto: (k segundos, tgt) → pone metas encima de la pose base; devuelve false al terminar
   const GEST = {
-    wave: (k, t, o) => { const side = o.side || 1, a = side > 0 ? 'l' : 'r'; t[a + 'z'] = 1.25 + Math.sin(k * 11) * .32 * bump(k, .15, .35); t[a + 'y'] = -.25; t.hz += side * .12; t.tz += -side * .05; t.hx += -.05; return k < (o.secs || 2); },
+    wave: (k, t, o) => { const side = o.side || 1, a = side > 0 ? 'l' : 'r'; t[a + 'z'] = .68 + Math.sin(k * 11) * .24 * bump(k, .15, .35); t[a + 'y'] = -.25; t.hz += side * .12; t.tz += -side * .05; t.hx += -.05; return k < (o.secs || 2); },
     cheer: (k, t, o) => { const n = Math.floor(k / .62), u = k - n * .62; if (n > 1) return false;
-      if (u < .16) { t.tx += .16; t.lz = -.25; t.rz = -.25; t.py = -.05; } else if (u < .45) { t.py = .3; t.lz = 1.45; t.rz = 1.45; t.tx += -.12; t.hx += -.15; } else { t.py = 0; t.lz = 1.1; t.rz = 1.1; t.tx += .05; }
+      if (u < .16) { t.tx += .16; t.lz = -.25; t.rz = -.25; t.py = -.05; } else if (u < .45) { t.py = .3; t.lz = .95; t.rz = .95; t.tx += -.12; t.hx += -.15; } else { t.py = 0; t.lz = .8; t.rz = .8; t.tx += .05; }
       return true; },
     bow: (k, t, o) => { const w = bump(k, 0, .35) * (1 - bump(k, (o.secs || 1.6) - .45, (o.secs || 1.6))); t.tx += .48 * w; t.hx += .22 * w; t.lz -= .35 * w; t.rz -= .35 * w; t.ly += -.35 * w; t.ry += .35 * w; return k < (o.secs || 1.6); },
     point: (k, t, o) => { const side = o.side || 1, a = side > 0 ? 'l' : 'r', w = bump(k, 0, .25) * (1 - bump(k, (o.secs || 2.2) - .4, o.secs || 2.2));
@@ -124,7 +127,9 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
     if (C.look) { g.updateMatrixWorld(); const inv = M.copy(g.matrixWorld).invert(); v3.copy(C.look).applyMatrix4(inv); const yaw = Math.max(-1.1, Math.min(1.1, Math.atan2(v3.x, v3.z))), pit = Math.max(-.35, Math.min(.3, -Math.atan2(v3.y - h * .65, Math.hypot(v3.x, v3.z)) * .5));
       t.hy = yaw * .62; t.ty = yaw * .3; t.hx += pit; }
     if (C.gest) { const k = now - C.g0; if (!C.gest.f(k, t, C.gest.o)) C.gest = null; }
+    t.lz = Math.min(t.lz, ARM_UP); t.rz = Math.min(t.rz, ARM_UP); // la cabeza es grande: más arriba, las manos se meten en ella
     if (!C.freeze) for (const n in ch) { ch[n].t = t[n]; stepS(ch[n], dt); }
+    ['lz', 'rz'].forEach(n => { const s = ch[n]; if (s.x > ARM_UP + .08) { s.x = ARM_UP + .08; if (s.v > 0) s.v = 0; } });
     const c = ch; rotAt(B.tor, J.hip, c.tx.x, c.ty.x, c.tz.x);
     B.head.copy(B.tor).multiply(rotAt(M, J.neck, c.hx.x, c.hy.x, c.hz.x));
     B.aL.copy(B.tor).multiply(rotAt(M, J.shL, c.lx.x, c.ly.x, c.lz.x)); B.aR.copy(B.tor).multiply(rotAt(M, J.shR, c.rx.x, c.ry.x, -c.rz.x));
