@@ -44,8 +44,9 @@
 .ar-mb.ar-ofu .mb-n{font-size:12px;font-weight:900;color:#ffe7a3;min-width:22px}
 .ar-mb.ar-ofu .mb-sk{font-size:11.5px;font-weight:800;color:#ffe7a3}
 .ar-mb.ar-ofu .mb-need{font-size:10.5px;font-weight:800;color:#ffb3a8}
-.ar-mb.ar-ofu .mb-ef{position:absolute;top:5px;right:7px;display:flex;align-items:center;gap:3px;font-style:normal;font-size:10px;font-weight:900;padding:1px 7px 1px 1px;border-radius:9px;line-height:16px;letter-spacing:.2px;z-index:2}
-.ar-mb.ar-ofu .mb-ef b{width:16px;height:16px;border-radius:4px;display:grid;place-items:center;font-size:11px;font-family:'Hiragino Mincho ProN','Yu Mincho',serif}
+.ar-mb.ar-ofu .mb-ef{position:absolute;left:56px;right:10px;top:auto;bottom:0;display:flex;align-items:center;justify-content:center;gap:4px;font-style:normal;font-size:10px;font-weight:900;padding:0 6px;border-radius:8px 8px 0 0;line-height:15px;height:15px;letter-spacing:.3px;z-index:2;white-space:nowrap;overflow:hidden}
+.ar-mb.ar-ofu:has(.mb-ef){padding-bottom:17px}
+.ar-mb.ar-ofu .mb-ef b{width:13px;height:13px;flex:0 0 13px;border-radius:3px;display:grid;place-items:center;font-size:11px;font-family:'Hiragino Mincho ProN','Yu Mincho',serif}
 .ar-mb.ar-ofu .mb-ef.good{background:linear-gradient(#fff1b8,#e8b43a);color:#4a1d00;box-shadow:0 0 10px #ffd45a99}
 .ar-mb.ar-ofu .mb-ef.good b{background:#c8261d;color:#fff4e0;box-shadow:inset 0 0 0 1px #ffd4c4}
 .ar-mb.ar-ofu .mb-ef.bad{background:#2c2236;color:#d9d2e6;border:1px solid #6b6282}
@@ -61,14 +62,20 @@
 .ar-mb.ar-ofu:active:not(.no){transform:translateY(4px);box-shadow:0 0 0 #5e3d0e,0 3px 8px #0008,inset 0 1px 0 #fff3}
 .ar-mb.ar-ofu.agp-has{padding-right:86px}
 .ar-mb.ar-ofu.agp-has:has(.agp-one){padding-right:44px}
-.ar-mb.ar-ofu .agp.agp-mv{top:auto;bottom:6px;margin-top:0}
-.ar-mb.ar-ofu .agp.agp-mv.agp-one{width:30px;height:30px;bottom:5px;right:7px}
-.ar-mb.ar-ofu.agp-has .mb-ef{right:7px}
+.ar-mb.ar-ofu .agp.agp-mv{top:auto;bottom:18px;margin-top:0}
+.ar-mb.ar-ofu .agp.agp-mv.agp-one{width:30px;height:30px;top:50%;bottom:auto;margin-top:-15px;right:7px}
+.ar-mb.ar-ofu:has(.mb-ef) .agp.agp-mv.agp-one{margin-top:-22px}
+.ar-bt .ar-plate.me{bottom:calc(var(--arCtrlH,186px) + 6px)}
+.ar-mb.ar-ofu.agp-has .mb-ef{right:10px}
 .ar-ctrl .ar-moves{gap:9px}
 .ar-sw button{border:1.5px solid #e8c36a;background:radial-gradient(circle at 50% 35%,#3a1f2a,#140a10);box-shadow:0 3px 0 #5e3d0e,0 5px 10px #0007;border-radius:50%}
 .ar-sw button i{background:linear-gradient(90deg,#3ddc84,#a6ffcf)}
 @media (max-width:560px){.ar-mb.ar-ofu{min-height:60px;gap:7px;padding:7px 9px 7px 7px}.ar-mb.ar-ofu .mb-ic{flex-basis:32px;width:32px;height:32px}.ar-mb.ar-ofu .mb-ic svg{width:20px;height:20px}
   .ar-mb.ar-ofu .mb-tx>b{font-size:13.5px}.ar-mb.ar-ofu .mb-pw{display:none}.ar-mb.ar-ofu .mb-kj{font-size:58px}.ar-mb.ar-ofu.agp-has{padding-right:66px}.ar-mb.ar-ofu.agp-has:has(.agp-one){padding-right:40px}
-  .ar-mb.ar-ofu .mb-ef{font-size:9px;padding-right:5px}.ar-mb.ar-ofu .mb-ef b{width:14px;height:14px;font-size:10px}}`;
+  .ar-mb.ar-ofu .mb-ef{font-size:9px;left:44px}}`;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+  // la ficha de tu criatura se pone justo encima del panel de poderes (antes lo tapaba en iPhone y a la izquierda en iPad)
+  let ro = null, seen = null;
+  setInterval(() => { const c = document.getElementById('ctrl'), bt = c && c.closest('.ar-bt'); if (!c || c === seen) return; seen = c; if (ro) ro.disconnect();
+    if (!window.ResizeObserver) return; ro = new ResizeObserver(() => { const h = c.getBoundingClientRect().height; if (h > 40) bt.style.setProperty('--arCtrlH', Math.round(h) + 'px'); }); ro.observe(c); }, 400);
 })();

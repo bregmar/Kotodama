@@ -30,8 +30,9 @@
 .ar-tm .tm-r{position:absolute;left:0;top:0;transform:translate(-50%,-50%) scale(.4);font-weight:900;font-style:italic;white-space:nowrap;font-size:40px;letter-spacing:1px;opacity:0;
   -webkit-text-stroke:2px #3a1500;paint-order:stroke fill;text-shadow:0 4px 0 #3a1500,0 0 22px #ffd45acc;animation:tmPop .75s cubic-bezier(.2,1.7,.35,1) forwards}
 .ar-tm .tm-r small{display:block;text-align:center;font-size:20px;font-style:normal;margin-top:-4px}
-.ar-tm.q-p .tm-r{background:linear-gradient(#fffbe0,#ffd24a 45%,#ff9b12);-webkit-background-clip:text;background-clip:text;color:transparent}
-.ar-tm.grd.q-p .tm-r{background:linear-gradient(#ffffff,#9cf0ff 45%,#3a8cff);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke-color:#06244d;text-shadow:0 4px 0 #06244d,0 0 22px #7fe3ffcc}
+.ar-tm.q-p .tm-r{color:#ffe066}
+.ar-tm.q-p .tm-r small{color:#fff}
+.ar-tm.grd.q-p .tm-r{color:#bff6ff;-webkit-text-stroke-color:#06244d;text-shadow:0 4px 0 #06244d,0 0 22px #7fe3ffcc}
 .ar-tm.q-g .tm-r{color:#fff;font-size:32px;-webkit-text-stroke-color:#0b2a5c;text-shadow:0 3px 0 #0b2a5c,0 0 16px #7fc8ffaa}
 .ar-tm.q-e .tm-r,.ar-tm.q-l .tm-r{color:#e8e4f6;font-size:24px;-webkit-text-stroke-color:#2a2440;text-shadow:0 3px 0 #2a2440}
 .ar-tm .tm-sp{position:absolute;left:0;top:0;width:10px;height:10px;margin:-5px;border-radius:2px;background:var(--c);transform:rotate(45deg);box-shadow:0 0 8px var(--c);animation:tmSp .7s ease-out forwards}
