@@ -289,7 +289,7 @@ const mergeP0 = (x, y) => {
     if (!(ma.team || []).length) ma.team = ba.team || []; }
   if (b.games) { const g = m.games = m.games || {}, h = b.games; g.spent = Math.max(g.spent || 0, h.spent || 0); g.own = [...new Set([...(g.own || []), ...(h.own || [])])]; if (!g.board) g.board = h.board; if (g.skin === undefined) g.skin = h.skin;
     if (h.pz) { const x = g.pz || { n: 0, w: 0 }; g.pz = { n: Math.max(x.n || 0, h.pz.n || 0), w: Math.max(x.w || 0, h.pz.w || 0) }; } }
-  if (b.fiesta) { const x = m.fiesta = Object.assign({}, m.fiesta || {}), h = b.fiesta; ['tot', 'wins', 'cleared', 'r15', 'r30'].forEach(k => x[k] = Math.max(x[k] || 0, h[k] || 0)); ['portal', 'top2', 'pjSeen'].forEach(k => { if (x[k] || h[k]) x[k] = [...new Set([].concat(x[k] || [], h[k] || []))]; }); }
+  if (b.fiesta) { const x = m.fiesta = Object.assign({}, m.fiesta || {}), h = b.fiesta; ['tot', 'wins', 'cleared', 'r15', 'r30', 'hakuryu'].forEach(k => x[k] = Math.max(x[k] || 0, h[k] || 0)); ['portal', 'top2', 'pjSeen', 'hoju'].forEach(k => { if (x[k] || h[k]) x[k] = [...new Set([].concat(x[k] || [], h[k] || []))]; }); }
   if (!m.pin && b.pin && (b.t || 0) >= (a.t || 0)) m.pin = b.pin;
   if (!m.photo && b.photo) m.photo = b.photo;
   m.t = Math.max(a.t || 0, b.t || 0); return m;
