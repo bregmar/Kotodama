@@ -1,0 +1,165 @@
+// fiesta-sel.js — «Elige tu personaje» de la Fiesta con acabado de consola (pedido de Mario, 2026-12-18:
+// «el dado de elegir al azar no se ve premium 3D ni la plataforma donde se paran los personajes, ni los cuadros de arriba
+//  donde están los jugadores, todo cuadrado; mejor los personajes más grandes en 3D, estilo juego de Nintendo. Sorpréndeme»).
+// G.FZ_SEL.stage(): escenario 3D del personaje (pedestal de festival en tres pisos con laca, oro y anillo de luz del color
+// del jugador, haz de luz, chispas que suben, brillo de fondo y sombra suave), dado de oro 3D del Azar que gira, salta y
+// revienta al sortear. G.FZ_SEL.ico(): íconos SVG dibujados (sin emojis). Todo lo creado se libera con dispose().
+(function () {
+const G = K.games = K.games || {};
+const S = G.FZ_SEL = {};
+const T = () => window.THREE;
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const eOut = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+const eBack = (t) => { t = clamp(t, 0, 1); const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+
+// ---------- íconos (SVG con degradado, contorno y brillo, como KICO) ----------
+const OL = '#2b2340';
+let gid = 0;
+const grad = (a, b) => { const id = 'fzs' + (++gid); return [id, `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`]; };
+const ICO = {
+  compu: () => { const [g, d] = grad('#e9f4ff', '#8fb0d6'), [g2, d2] = grad('#9ff3ff', '#2fb5d8'); return `<defs>${d}${d2}</defs><path d="M16 3.2v3.6" stroke="${OL}" stroke-width="2.2" stroke-linecap="round"/><circle cx="16" cy="3" r="2.2" fill="#ff5a6e" stroke="${OL}" stroke-width="1.6"/><rect x="5" y="7.5" width="22" height="17" rx="6" fill="url(#${g})" stroke="${OL}" stroke-width="2.2"/><rect x="2.2" y="12.5" width="3.2" height="7" rx="1.6" fill="#ffc94a" stroke="${OL}" stroke-width="1.6"/><rect x="26.6" y="12.5" width="3.2" height="7" rx="1.6" fill="#ffc94a" stroke="${OL}" stroke-width="1.6"/><rect x="8.4" y="11" width="15.2" height="8.6" rx="4.3" fill="#1d1836"/><circle cx="12.6" cy="15.3" r="2" fill="url(#${g2})"/><circle cx="19.4" cy="15.3" r="2" fill="url(#${g2})"/><path d="M13 21.6h6" stroke="${OL}" stroke-width="1.8" stroke-linecap="round"/><path d="M8 9.6c3-1.4 9-1.6 13-.6" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".8" fill="none"/><path d="M10 27.5h12l-1.4-3H11.4z" fill="#8fb0d6" stroke="${OL}" stroke-width="1.6" stroke-linejoin="round"/>`; },
+  tel: () => { const [g, d] = grad('#5a5a7a', '#1d1836'); return `<defs>${d}</defs><rect x="8" y="2.5" width="16" height="27" rx="4" fill="url(#${g})" stroke="${OL}" stroke-width="2"/><rect x="10.4" y="6" width="11.2" height="18" rx="1.6" fill="#7fd8ff"/><path d="M11 7c3 0 6 .4 10 1.6v3C17 10 14 9.6 11 9.6z" fill="#fff" opacity=".5"/><circle cx="16" cy="26.6" r="1.3" fill="#c8c8e0"/>`; },
+  ok: () => { const [g, d] = grad('#9ff59a', '#21a64a'); return `<defs>${d}</defs><circle cx="16" cy="16" r="13" fill="url(#${g})" stroke="${OL}" stroke-width="2.2"/><path d="M9.6 16.4l4.4 4.4 8.4-9" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>`; },
+  torii: () => { const [g, d] = grad('#ff8a6a', '#c8250c'); return `<defs>${d}</defs><path d="M2.5 6.5c8 1.6 19 1.6 27 0l-1.2 4.2c-8 1-16.6 1-24.6 0z" fill="url(#${g})" stroke="${OL}" stroke-width="2" stroke-linejoin="round"/><rect x="6" y="13" width="20" height="3" rx="1" fill="url(#${g})" stroke="${OL}" stroke-width="1.8"/><path d="M8.6 10.6h3.2l.6 18.4H8z M20.2 10.6h3.2l.6 18.4h-4.4z" fill="url(#${g})" stroke="${OL}" stroke-width="1.8" stroke-linejoin="round"/><rect x="14.4" y="10" width="3.2" height="4" fill="#ffd45a" stroke="${OL}" stroke-width="1.4"/>`; },
+  pata: () => { const [g, d] = grad('#ffe7b0', '#e0962a'); return `<defs>${d}</defs><path d="M16 15.5c4.6 0 9 4.6 9 8.6 0 3-2.4 4.4-4.6 4.4-1.8 0-2.8-.9-4.4-.9s-2.6.9-4.4.9C9.4 28.5 7 27.1 7 24.1c0-4 4.4-8.6 9-8.6z" fill="url(#${g})" stroke="${OL}" stroke-width="2"/><ellipse cx="7.2" cy="13.6" rx="2.8" ry="3.6" transform="rotate(-20 7.2 13.6)" fill="url(#${g})" stroke="${OL}" stroke-width="1.8"/><ellipse cx="12.4" cy="7.6" rx="2.9" ry="3.8" transform="rotate(-8 12.4 7.6)" fill="url(#${g})" stroke="${OL}" stroke-width="1.8"/><ellipse cx="19.6" cy="7.6" rx="2.9" ry="3.8" transform="rotate(8 19.6 7.6)" fill="url(#${g})" stroke="${OL}" stroke-width="1.8"/><ellipse cx="24.8" cy="13.6" rx="2.8" ry="3.6" transform="rotate(20 24.8 13.6)" fill="url(#${g})" stroke="${OL}" stroke-width="1.8"/>`; },
+  vivo: () => { const [g, d] = grad('#c4f7e2', '#13906a'); return `<defs>${d}</defs><circle cx="16" cy="16" r="13" fill="url(#${g})" stroke="${OL}" stroke-width="2"/><circle cx="16" cy="17.5" r="2.6" fill="#fff"/><path d="M11.4 12.6a6.6 6.6 0 0 0 0 9.8M20.6 12.6a6.6 6.6 0 0 1 0 9.8M8 9.2a11.2 11.2 0 0 0 0 16.6M24 9.2a11.2 11.2 0 0 1 0 16.6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>`; },
+  voz: () => { const [g, d] = grad('#fff4b8', '#e0962a'); return `<defs>${d}</defs><path d="M4.5 12h5l7-6v20l-7-6h-5z" fill="url(#${g})" stroke="${OL}" stroke-width="2" stroke-linejoin="round"/><path d="M20.5 11.5a6 6 0 0 1 0 9M24 8a11 11 0 0 1 0 16" fill="none" stroke="${OL}" stroke-width="2.2" stroke-linecap="round"/>`; },
+  rollo: () => { const [g, d] = grad('#fff9ec', '#e8d3a8'), [g2, d2] = grad('#e0a86a', '#8a4a1a'); return `<defs>${d}${d2}</defs><rect x="7" y="5" width="18" height="22" fill="url(#${g})" stroke="${OL}" stroke-width="1.8"/><rect x="4" y="3" width="24" height="4.4" rx="2.2" fill="url(#${g2})" stroke="${OL}" stroke-width="1.8"/><rect x="4" y="24.6" width="24" height="4.4" rx="2.2" fill="url(#${g2})" stroke="${OL}" stroke-width="1.8"/><path d="M11 11.5h10M11 15h10M11 18.5h6.5" stroke="#b5462e" stroke-width="1.6" stroke-linecap="round"/>`; },
+  candado: () => { const [g, d] = grad('#fff4b8', '#c8851a'); return `<defs>${d}</defs><path d="M10.6 14.5V10a5.4 5.4 0 0 1 10.8 0v4.5" fill="none" stroke="#cfd5e6" stroke-width="3.2"/><rect x="6.5" y="13.5" width="19" height="15" rx="3.5" fill="url(#${g})" stroke="${OL}" stroke-width="2"/><path d="M14.6 19.4a1.9 1.9 0 1 1 2.8 1.6l.6 3.4h-4l.6-3.4a1.9 1.9 0 0 1 0-1.6z" fill="${OL}"/>`; },
+  dado: () => { const [g, d] = grad('#fff7d6', '#f3c24a'); return `<defs>${d}</defs><rect x="4" y="4" width="24" height="24" rx="6.5" fill="url(#${g})" stroke="${OL}" stroke-width="2.2"/><circle cx="10.6" cy="10.6" r="2.4" fill="#c8250c"/><circle cx="16" cy="16" r="2.4" fill="#c8250c"/><circle cx="21.4" cy="21.4" r="2.4" fill="#c8250c"/><path d="M7.4 8.6c1-2.4 3-3.4 6-3.4" stroke="#fff" stroke-width="1.6" stroke-linecap="round" fill="none"/>`; },
+  ficha: () => { const [g, d] = grad('#fff4b8', '#c8851a'); return `<defs>${d}</defs><ellipse cx="16" cy="16" rx="10" ry="13" fill="url(#${g})" stroke="${OL}" stroke-width="2"/><rect x="12.6" y="9" width="6.8" height="14" rx="1.2" fill="none" stroke="#8a4a0a" stroke-width="1.6"/><path d="M9 10c1.4-3 3.6-4.6 6-5" stroke="#fff" stroke-width="1.6" stroke-linecap="round" fill="none"/>`; },
+  mando: () => `<path d="M9 9h14c4 0 6.5 4.6 7 10.4.4 4-2.4 5.6-4.4 3.6L22 19H10l-3.6 4c-2 2-4.8.4-4.4-3.6C2.5 13.6 5 9 9 9z" fill="#2b2340"/><path d="M8.4 12.4v5M5.9 14.9h5" stroke="#ffd400" stroke-width="2" stroke-linecap="round"/><circle cx="22.6" cy="13" r="1.5" fill="#ffd400"/><circle cx="25.4" cy="15.8" r="1.5" fill="#ffd400"/>`
+};
+S.ico = (n, cls = '') => ICO[n] ? `<svg class="fz-sico fz-sico-${n} ${cls}" viewBox="0 0 32 32" aria-hidden="true">${ICO[n]()}</svg>` : '';
+// dificultad de la compu: barras en vez de caritas
+S.lvl = (n) => `<i class="fz-lvb">${[0, 1, 2].map(k => `<b class="${k <= n ? 'on' : ''}"></b>`).join('')}</i>${['Fácil', 'Normal', 'Difícil'][n] || ''}`;
+// dado 3D en CSS para la tarjeta «Azar»
+const face = (n) => { const P = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] }[n]; return `<i class="f f${n}">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(k => `<b class="${P.includes(k) ? 'p' : ''}${n === 1 ? ' r' : ''}"></b>`).join('')}</i>`; };
+S.cube = () => `<span class="fz-cube"><span class="fz-cube-in">${[1, 2, 3, 4, 5, 6].map(face).join('')}</span></span>`;
+
+// ---------- texturas ----------
+const ctex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new (T().CanvasTexture)(c); if (T().SRGBColorSpace) t.colorSpace = T().SRGBColorSpace; t.anisotropy = 4; return t; };
+const radial = (stops) => ctex(128, 128, (g) => { const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); stops.forEach(([o, c]) => gr.addColorStop(o, c)); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); });
+// superficie del pedestal: mármol crema con seigaiha (olas) en relieve y borde dorado
+const topTex = () => ctex(512, 512, (g) => {
+  const gr = g.createRadialGradient(256, 230, 30, 256, 256, 256); gr.addColorStop(0, '#fffdf8'); gr.addColorStop(.75, '#f7ecdc'); gr.addColorStop(1, '#e8d6bb'); g.fillStyle = gr; g.fillRect(0, 0, 512, 512);
+  g.save(); g.beginPath(); g.arc(256, 256, 236, 0, Math.PI * 2); g.clip();
+  g.strokeStyle = 'rgba(190,150,100,.22)'; g.lineWidth = 3;
+  for (let y = -20, row = 0; y < 540; y += 22, row++) for (let x = (row % 2) * 22 - 22; x < 540; x += 44) for (let r = 21; r > 4; r -= 7) { g.beginPath(); g.arc(x, y, r, Math.PI, 0); g.stroke(); }
+  g.restore();
+  // círculo central liso donde se para el personaje
+  const c2 = g.createRadialGradient(256, 256, 0, 256, 256, 150); c2.addColorStop(0, '#fffefb'); c2.addColorStop(.85, '#fbf3e6'); c2.addColorStop(1, 'rgba(251,243,230,0)'); g.fillStyle = c2; g.beginPath(); g.arc(256, 256, 150, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = '#d9a43a'; g.lineWidth = 7; g.beginPath(); g.arc(256, 256, 160, 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = 'rgba(217,164,58,.55)'; g.lineWidth = 2.5; g.beginPath(); g.arc(256, 256, 170, 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = '#c8901f'; g.lineWidth = 14; g.beginPath(); g.arc(256, 256, 247, 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = '#ffe9a6'; g.lineWidth = 3; g.beginPath(); g.arc(256, 256, 242, 0, Math.PI * 2); g.stroke();
+});
+// anillo de luz: trazos que giran (se tiñe con el color del jugador)
+const ringTex = () => ctex(512, 64, (g) => {
+  g.clearRect(0, 0, 512, 64);
+  for (let k = 0; k < 24; k++) { const x = k * 512 / 24; const gr = g.createLinearGradient(x, 0, x + 18, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.5, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x, 18, 18, 28); }
+  const v = g.createLinearGradient(0, 0, 0, 64); v.addColorStop(0, 'rgba(255,255,255,0)'); v.addColorStop(.5, 'rgba(255,255,255,.55)'); v.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = v; g.fillRect(0, 0, 512, 64);
+});
+// haz de luz: fuerte abajo, se desvanece arriba y en los bordes
+const beamTex = () => ctex(128, 256, (g) => { for (let x = 0; x < 128; x++) { const e = Math.sin(x / 127 * Math.PI); const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.55, `rgba(255,255,255,${.18 * e})`); gr.addColorStop(1, `rgba(255,255,255,${.85 * e * e})`); g.fillStyle = gr; g.fillRect(x, 0, 1, 256); } });
+// laca de los pisos: brillo vertical y filete
+const bandTex = () => ctex(512, 64, (g) => { const gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, '#ffffff'); gr.addColorStop(.18, '#f0f0f0'); gr.addColorStop(.55, '#bdbdbd'); gr.addColorStop(1, '#7a7a7a'); g.fillStyle = gr; g.fillRect(0, 0, 512, 64);
+  g.fillStyle = 'rgba(255,255,255,.75)'; for (let k = 0; k < 16; k++) { const x = k * 32 + 16; g.beginPath(); g.moveTo(x, 22); g.lineTo(x + 7, 32); g.lineTo(x, 42); g.lineTo(x - 7, 32); g.closePath(); g.fill(); } });
+const starTex = () => ctex(64, 64, (g) => { g.translate(32, 32); const gr = g.createRadialGradient(0, 0, 0, 0, 0, 30); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.25, 'rgba(255,255,255,.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, q = k % 2 ? 7 : 30; g.lineTo(Math.cos(a) * q, Math.sin(a) * q); } g.closePath(); g.fill(); g.beginPath(); g.arc(0, 0, 7, 0, Math.PI * 2); g.fill(); });
+
+// ---------- escenario ----------
+S.stage = (TH, s, cam) => {
+  const own = []; const keep = (o) => { own.push(o); return o; };
+  const add = (m, p = root) => { p.add(m); return m; };
+  const root = new TH.Group(); root.scale.setScalar(.74); s.add(root);
+  cam.fov = 30; cam.position.set(0, 1.5, 4.75); cam.lookAt(0, .74, 0); cam.updateProjectionMatrix();
+  // luces: llave cálida desde el frente, contraluz del color del jugador a los lados
+  const key = new TH.DirectionalLight(0xfff2e0, .9); key.position.set(.6, 4.6, 3.4); s.add(key);
+  const rimL = new TH.PointLight(0xff4d6d, 2.2, 6, 1.2); rimL.position.set(-1.9, 1.6, -1.1); s.add(rimL);
+  const rimR = new TH.PointLight(0xff4d6d, 1.6, 6, 1.2); rimR.position.set(1.9, 2.1, -1.2); s.add(rimR);
+  const under = new TH.PointLight(0xffd890, .9, 3, 1.5); under.position.set(0, .35, 1.4); s.add(under);
+  const gold = keep(new TH.MeshStandardMaterial({ color: 0xffc94a, metalness: .55, roughness: .28, emissive: 0x7a4a00, emissiveIntensity: .35 }));
+  const lacq = keep(new TH.MeshStandardMaterial({ color: 0x2a1446, roughness: .22, metalness: .1, emissive: 0x12061f, emissiveIntensity: .4 }));
+  const bt = keep(bandTex()); bt.wrapS = (TH.RepeatWrapping || 1000); bt.repeat.set(3, 1);
+  const band = keep(new TH.MeshStandardMaterial({ color: 0xff4d6d, roughness: .3, metalness: .05, map: bt, emissive: 0xff4d6d, emissiveIntensity: .22 }));
+  const geo = (g) => keep(g);
+  // piso 1 (abajo): laca oscura ancha
+  const p1 = add(new TH.Mesh(geo(new TH.CylinderGeometry(1.5, 1.62, .26, 72)), [lacq, lacq, lacq])); p1.position.y = -.43;
+  const tr1 = add(new TH.Mesh(geo(new TH.TorusGeometry(1.5, .04, 10, 96)), gold)); tr1.rotation.x = Math.PI / 2; tr1.position.y = -.3;
+  // piso 2: banda del color del jugador con rombos
+  const p2 = add(new TH.Mesh(geo(new TH.CylinderGeometry(1.3, 1.38, .22, 72, 1, true)), band)); p2.position.y = -.19;
+  const p2c = add(new TH.Mesh(geo(new TH.CircleGeometry(1.3, 72)), lacq)); p2c.rotation.x = -Math.PI / 2; p2c.position.y = -.08;
+  const tr2 = add(new TH.Mesh(geo(new TH.TorusGeometry(1.3, .035, 10, 96)), gold)); tr2.rotation.x = Math.PI / 2; tr2.position.y = -.08;
+  const tr2b = add(new TH.Mesh(geo(new TH.TorusGeometry(1.38, .03, 10, 96)), gold)); tr2b.rotation.x = Math.PI / 2; tr2b.position.y = -.3;
+  // piso 3 (arriba): mármol con olas y borde de oro
+  const tt = keep(topTex());
+  const topM = keep(new TH.MeshStandardMaterial({ map: tt, color: 0xe6d8c6, roughness: .45, metalness: 0 })), sideM = keep(new TH.MeshStandardMaterial({ color: 0xf3e6d0, roughness: .4 }));
+  const p3 = add(new TH.Mesh(geo(new TH.CylinderGeometry(1.16, 1.2, .1, 72)), [sideM, topM, sideM])); p3.position.y = -.03;
+  const tr3 = add(new TH.Mesh(geo(new TH.TorusGeometry(1.17, .03, 10, 96)), gold)); tr3.rotation.x = Math.PI / 2; tr3.position.y = .02;
+  // botones de oro alrededor del piso de abajo (como tachuelas de un tambor taiko)
+  const studG = geo(new TH.SphereGeometry(.045, 12, 8));
+  for (let k = 0; k < 28; k++) { const a = k / 28 * Math.PI * 2, m = add(new TH.Mesh(studG, gold)); m.position.set(Math.cos(a) * 1.56, -.43, Math.sin(a) * 1.56); }
+  const add2 = (m) => { m.renderOrder = 2; return add(m); };
+  // anillo de luz que gira sobre el mármol
+  const rt = keep(ringTex()); rt.wrapS = (TH.RepeatWrapping || 1000);
+  const ringM = keep(new TH.MeshBasicMaterial({ map: rt, color: 0xff4d6d, transparent: true, blending: TH.AdditiveBlending, depthWrite: false, side: TH.DoubleSide }));
+  const ring = add2(new TH.Mesh(geo(new TH.RingGeometry(.84, 1.02, 96, 1)), ringM)); ring.rotation.x = -Math.PI / 2; ring.position.y = .03;
+  // UV del anillo: la textura corre alrededor
+  { const P = ring.geometry.attributes.position, uv = ring.geometry.attributes.uv; for (let k = 0; k < P.count; k++) { const x = P.getX(k), y = P.getY(k), a = Math.atan2(y, x), rr = Math.hypot(x, y); uv.setXY(k, (a / (Math.PI * 2) + 1) % 1 * 3, (rr - .84) / .18); } uv.needsUpdate = true; }
+  const glowT = keep(radial([[0, 'rgba(255,255,255,1)'], [.35, 'rgba(255,255,255,.45)'], [1, 'rgba(255,255,255,0)']]));
+  const poolM = keep(new TH.MeshBasicMaterial({ map: glowT, color: 0xff4d6d, transparent: true, opacity: .3, blending: TH.AdditiveBlending, depthWrite: false }));
+  const pool = add2(new TH.Mesh(geo(new TH.PlaneGeometry(2.4, 2.4)), poolM)); pool.rotation.x = -Math.PI / 2; pool.position.y = .028;
+  // sombra suave bajo el personaje
+  const shT = keep(radial([[0, 'rgba(40,10,40,.55)'], [.55, 'rgba(40,10,40,.22)'], [1, 'rgba(40,10,40,0)']]));
+  const sh = add2(new TH.Mesh(geo(new TH.PlaneGeometry(1.3, 1.3)), keep(new TH.MeshBasicMaterial({ map: shT, transparent: true, depthWrite: false })))); sh.rotation.x = -Math.PI / 2; sh.position.y = .033;
+  // haz de luz desde arriba
+  const bmT = keep(beamTex());
+  const beamM = keep(new TH.MeshBasicMaterial({ map: bmT, color: 0xff4d6d, transparent: true, opacity: .42, blending: TH.AdditiveBlending, depthWrite: false, side: TH.DoubleSide }));
+  const beam = add(new TH.Mesh(geo(new TH.CylinderGeometry(.62, 1.02, 3.4, 48, 1, true)), beamM)); beam.position.y = 1.72; beam.renderOrder = 3;
+  // brillo grande detrás del personaje
+  const haloM = keep(new TH.SpriteMaterial({ map: glowT, color: 0xff4d6d, transparent: true, opacity: .5, blending: TH.AdditiveBlending, depthWrite: false }));
+  const halo = add(new TH.Sprite(haloM)); halo.position.set(0, 1.05, -1.6); halo.scale.set(4.6, 4.6, 1); halo.renderOrder = -1;
+  // chispas que suben
+  const stT = keep(starTex()); const N = 46; const sp = [];
+  const spM = [0xffffff, 0xffe27a, 0xff4d6d].map(c => keep(new TH.SpriteMaterial({ map: stT, color: c, transparent: true, blending: TH.AdditiveBlending, depthWrite: false })));
+  for (let k = 0; k < N; k++) { const m = add(new TH.Sprite(spM[k % 3])); m.userData = { a: Math.random() * Math.PI * 2, r: .25 + Math.random() * .95, y: Math.random() * 3, v: .25 + Math.random() * .45, s: .05 + Math.random() * .08, w: Math.random() * 6 }; m.renderOrder = 4; sp.push(m); }
+  // dado de oro del Azar (el dado de pan de oro de Kinkaku-ji)
+  let die = null, dieOn = false, dieA = 0, roll = null;
+  const mkDie = () => { if (die || !G.FZ_DADOS || !G.FZ_DADOS.make) return die; try { die = G.FZ_DADOS.make(G.FZ_DADOS.theme('kinkakuji')); die.scale.setScalar(.6); die.position.set(0, 1.45, 0); root.add(die); } catch (e) { die = null; } return die; };
+  const qT = keep(ctex(128, 128, (g) => { g.font = '900 104px "Baloo 2",system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 14; g.strokeStyle = '#4a2400'; g.strokeText('?', 64, 70); const gr = g.createLinearGradient(0, 20, 0, 110); gr.addColorStop(0, '#fff7c2'); gr.addColorStop(1, '#ffb21a'); g.fillStyle = gr; g.fillText('?', 64, 70); }));
+  const qs = []; for (let k = 0; k < 3; k++) { const m = new TH.Sprite(keep(new TH.SpriteMaterial({ map: qT, transparent: true, depthWrite: false }))); m.scale.setScalar(.5); m.visible = false; root.add(m); qs.push(m); }
+  // estallido (al elegir o al sortear): chispas que salen en círculo + onda en el piso
+  const burst = []; const waveM = keep(new TH.MeshBasicMaterial({ map: rt, color: 0xffffff, transparent: true, opacity: 0, blending: TH.AdditiveBlending, depthWrite: false, side: TH.DoubleSide }));
+  const wave = add2(new TH.Mesh(ring.geometry, waveM)); wave.rotation.x = -Math.PI / 2; wave.position.y = .04; let waveT = 9;
+  const flashM = keep(new TH.SpriteMaterial({ map: glowT, color: 0xffffff, transparent: true, opacity: 0, blending: TH.AdditiveBlending, depthWrite: false }));
+  const flash = add(new TH.Sprite(flashM)); flash.position.set(0, 1.45, .2); flash.renderOrder = 6; let flashT = 9;
+  let col = new TH.Color(0xff4d6d), tPrev = 0;
+  const api = {
+    color: (c) => { col = new TH.Color(c); [band.color, band.emissive, ringM.color, poolM.color, beamM.color, haloM.color, spM[2].color, rimL.color, rimR.color].forEach(x => x.copy(col)); },
+    dice: (on) => { dieOn = !!on; if (on) mkDie(); if (die) die.visible = dieOn; qs.forEach(q => q.visible = dieOn); },
+    // el dado gira cada vez más rápido, sube, y revienta en luz: luego sale el personaje
+    roll: () => new Promise(res => { if (!mkDie()) return res(); die.visible = true; roll = { t0: performance.now(), res }; }),
+    burst: () => { waveT = 0; flashT = .35; const n = 26; for (let k = 0; k < n; k++) { const m = add(new TH.Sprite(spM[k % 3])); const a = k / n * Math.PI * 2 + Math.random() * .2; m.userData = { a, v: 1.6 + Math.random() * 1.6, vy: 1 + Math.random() * 2.2, t: 0, s: .09 + Math.random() * .09 }; m.position.set(0, 1.2, 0); m.renderOrder = 5; burst.push(m); } },
+    tick: (t, cur) => {
+      const dt = Math.min(.05, Math.max(0, t - tPrev)); tPrev = t;
+      rt.offset.x = (t * .12) % 1; ringM.opacity = .8 + Math.sin(t * 3) * .2;
+      beamM.opacity = .36 + Math.sin(t * 1.7) * .07; haloM.opacity = .42 + Math.sin(t * 1.1) * .08; poolM.opacity = .28 + Math.sin(t * 2.3) * .07;
+      for (const m of sp) { const u = m.userData; u.y += u.v * dt; if (u.y > 3.1) { u.y = 0; u.a = Math.random() * Math.PI * 2; u.r = .25 + Math.random() * .95; } const a = u.a + t * .35; m.position.set(Math.cos(a) * u.r * (1 - u.y * .12), u.y, Math.sin(a) * u.r * (1 - u.y * .12)); const f = Math.min(1, u.y * 3) * Math.min(1, (3.1 - u.y) * 1.5); m.scale.setScalar(u.s * (.6 + .4 * Math.sin(t * 5 + u.w)) * f + .001); }
+      // sombra que sigue al personaje (más chica si salta)
+      if (cur) { const y = Math.max(0, cur.position.y); sh.scale.setScalar(1 / (1 + y * 1.5)); sh.material.opacity = 1 / (1 + y * 2); sh.visible = true; } else sh.visible = !dieOn;
+      if (die && die.visible) {
+        if (roll) { const e = (performance.now() - roll.t0) / 1000; dieA += dt * (3 + e * 26); die.position.y = 1.45 + Math.sin(Math.min(1, e / .85) * Math.PI) * .6; die.rotation.set(dieA * 1.3, dieA, dieA * .7); die.scale.setScalar(.6 * (1 + Math.max(0, e - .6) * 1.4));
+          if (e > .85) { die.visible = false; qs.forEach(q => q.visible = false); dieOn = false; api.burst(); const r0 = roll.res; roll = null; r0(); } }
+        else { dieA += dt; die.position.y = 1.45 + Math.sin(t * 2) * .1; die.rotation.set(Math.sin(t * .9) * .5 + dieA * .6, dieA * 1.1, Math.cos(t * .7) * .3); die.scale.setScalar(.6); }
+        qs.forEach((q, k) => { const a = t * .9 + k * Math.PI * 2 / 3; q.position.set(Math.cos(a) * 1.05, 1.45 + Math.sin(t * 2.2 + k * 2) * .18, Math.sin(a) * 1.05); q.material.opacity = 1; });
+      }
+      if (waveT < 1) { waveT += dt * 1.6; const e = eOut(waveT); wave.scale.setScalar(.8 + e * 1.1); waveM.opacity = (1 - waveT) * .9; } else waveM.opacity = 0;
+      if (flashT < 1) { flashT += dt * 2.4; flash.scale.setScalar(.8 + eOut(flashT) * 3.4); flashM.opacity = Math.sin(clamp(flashT, 0, 1) * Math.PI) * .95; } else flashM.opacity = 0;
+      for (let k = burst.length - 1; k >= 0; k--) { const m = burst[k], u = m.userData; u.t += dt; u.vy -= dt * 4; m.position.x += Math.cos(u.a) * u.v * dt; m.position.z += Math.sin(u.a) * u.v * dt * .6; m.position.y += u.vy * dt; m.scale.setScalar(u.s * Math.max(0, 1 - u.t / 1.1) + .001); if (u.t > 1.1) { root.remove(m); burst.splice(k, 1); } }
+    },
+    dispose: () => { if (roll) { const r0 = roll.res; roll = null; r0(); } own.forEach(o => { try { o.dispose(); } catch (e) {} }); s.remove(root); }
+  };
+  return api;
+};
+S.eBack = eBack;
+})();

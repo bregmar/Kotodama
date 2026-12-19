@@ -39,3 +39,9 @@
 .agp.agp-fin.agp-one{width:44px;height:40px;margin-top:-20px}
 .agp.agp-q.agp-one{width:36px;height:36px;margin-top:-18px}
 .ar-qo .btn.agp-has:has(.agp-one){padding-right:48px}
+/* un solo botón: el del control de ese jugador (o el último usado en las instrucciones) */
+.gph.gph-tr.gph-one{width:44px;height:44px}
+.gph-p4 .gph.gph-tr.gph-one{width:40px;height:40px}
+.gph-on.gph-b.gph-one{width:40px;height:40px}
+.gph-on.gph-b.gph-in.gph-one{width:30px;height:30px}
+@media (max-width:500px){.gph-on.gph-b.gph-one{width:34px;height:34px}}
