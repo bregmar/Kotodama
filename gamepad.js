@@ -97,10 +97,11 @@
 
   // ---------- B = volver (pedido de Mario 2026-12-19: «siempre debe haber un botón para volver al menú anterior, B en Nintendo») ----------
   // Como en cada consola: Switch = B, PS5 = ○, Xbox = B. El cuadro amarillo no llega a «Volver»: lo hace este botón.
-  // Probado por Mario en el iPad (v323): los botones llegan POR POSICIÓN (0 abajo, 1 derecha, 2 izquierda, 3 arriba).
-  // Switch: B (volver) es el de abajo = 0 y A el de la derecha = 1. PS5/Xbox: ○/B a la derecha = 1.
+  // Probado por Mario en el iPad (v316 y v327, portada de juego): el Switch llega POR LETRA (0 = A, 1 = B, 2 = X, 3 = Y),
+  // igual que Xbox (0 = A, 1 = B) y PS5 (0 = ✕, 1 = ○). Por eso volver es siempre el índice 1 y seguir el 0.
+  // (La queja de v323 era otra cosa: en «¿Quién va a jugar hoy?» A abría «Enlazar este aparato»; arreglado en v327.)
   const famOf = (gp) => { const id = String((gp && gp.id) || ''); return /054c|dualsense|dualshock|playstation|ps[345]/i.test(id) ? 'ps' : /045e|xbox|xinput/i.test(id) ? 'xb' : 'ns'; }; /* el Switch de Mario no se reconocía por su nombre: lo que no dice PlayStation ni Xbox se trata como Switch */
-  const backIdx = (gp) => famOf(gp) === 'ns' ? 0 : 1;
+  const backIdx = () => 1;
   // salidas «seguras» (nunca abandonan una partida a medias): de la más concreta a la más general
   const BACK = ['.fz-peekbk', '#no', '#out', '#fzbk', '#fzsx', '#fztx', '#ftb', '.fz-el-bk', '.fz-cs-x', '.ar-ov #bk', '.kx-home'];
   const NEVER = '.pz-x, #fzcx, #fzcok, #chx, #dmx, .fz-pads *, .fz-roll:not(.fz-peekbk)';
@@ -126,7 +127,7 @@
     const bk = topLayer() ? backTarget() : null; putHint('b', bk, backIdx(gp), f, V, 0); /* sin sello «A»: Mario lo veía flotando en todas partes */ };
 
   // ---------- un control ----------
-  const run = (gp, k, n, now) => { const c = st[k] || (st[k] = { held: {}, stick: null, act: {} }); const B = gp.buttons, A = gp.axes;
+  const run = (gp, k, n, now) => { const B = gp.buttons, A = gp.axes; const c = st[k] || (st[k] = { held: Object.fromEntries(Array.from(B, (b, j) => [j, pressed(b)])), stick: null, act: {} }); /* lo que ya venía apretado al aparecer el control (p. ej. la A que empezó la portada) no cuenta como pulsación nueva */
     // «Elige tu personaje» de la Fiesta tiene su propio manejo del control (fiesta-sel-pad.js)
     if (G.GP_SEL && G.GP_SEL(gp, k, now)) { B.forEach((b, j) => { c.held[j] = pressed(b); }); if (focus && !focus.closest('.fz-cs')) setFocus(null); return; }
     // batallas de la Arena (arena-gamepad.js): cada poder va en su propio botón; ahí no hay cuadro amarillo
