@@ -180,7 +180,7 @@ Object.assign(window.KANJI_SVG = window.KANJI_SVG || {}, {
     '数|número,contar|米女攵|すう|す,かず,かぞ|La mujer cuenta granos de arroz uno por uno y cada latigazo marca otro número.|Contar arroz es aburrido: «¡SUUU-spiro!», dice la mujer: すう.',
     '道|camino,calle|首辶|どう|みち,とう|Un cuello largo, como de jirafa, se estira por el camino para ver a dónde lleva la calle.|Por ese camino va el ganso DÓ-nal… ¡perdón, Donald!: どう.',
     '朝|mañana|十日月|ちょう|あさ|Entre la cruz del amanecer, el sol sale y la luna todavía mira: es la mañana.|En la mañana, desayuno CHO-colate caliente: ちょう.',
-    '電|electricidad|雨田乚|でん|でん|La lluvia cae sobre el arrozal y un rayo baja en forma de anzuelo: ¡electricidad!|El rayo hace «¡DEN!» como campana eléctrica: でん.',
+    '電|electricidad|雨田乚|でん||La lluvia cae sobre el arrozal y un rayo baja en forma de anzuelo: ¡electricidad!|El rayo hace «¡DEN!» como campana eléctrica: でん.',
     '番|turno,número|ノ米田|ばん|つがい|Los granos de arroz caen uno tras otro al arrozal: cada uno espera su turno.|Cuando es tu turno, suena la BAN-da: ばん.',
     '楽|diversión,música,cómodo|白丶木|がく,らく|たの|Un árbol blanco con gotitas brillantes: el viento lo toca como música y todos se divierten.|La música entra por los oídos: ¡GA-KU-ácate de risa! がく. Y descansar en la RA-KUmita es cómodo: らく.',
     '答|respuesta,responder|竹人一口|とう|こた|Una persona se para sobre el suelo, abre la boca bajo el bambú y grita la respuesta.|La respuesta correcta te da un TOU-cán de premio: とう.',
