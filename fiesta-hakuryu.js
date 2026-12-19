@@ -81,7 +81,7 @@
     if (localStorage.kFzHaku === '0') return null; const R = await rest(); if (!R) return null; const TH = T();
     const g = new TH.Group(), mesh = build(R); g.add(mesh);
     const LEN = h * 2.7, sc = LEN / R.Lm, segL = LEN * (1 - U0) / NB; // largo del dragón (local) y separación de eslabones
-    const HOV = h * .95; // altura de vuelo (sin nube)
+    const HOV0 = h * .95; let HOV = HOV0; // altura de vuelo (sin nube); en el pedestal de «Elige tu personaje» (userData.cap) vuela bajo para que se vea la cabeza
     g.userData.h = h; g.userData.w = h * .95; g.userData.pj = 'hakuryu'; g.userData.flyer = 1; g.userData.noFace = 1;
     // columna en el mundo (sigue a la cabeza) y en local (para doblar)
     const W = [], Lc = []; for (let j = 0; j <= NB; j++) { W.push(new TH.Vector3()); Lc.push(new TH.Vector3()); }
@@ -93,7 +93,7 @@
     const sg = new TH.BufferGeometry(); sg.setAttribute('position', new TH.Float32BufferAttribute(sp, 3));
     const pts = new TH.Points(sg, new TH.PointsMaterial({ size: h * .09, map: glowTex(), color: 0xffe7a0, transparent: true, depthWrite: false, blending: TH.AdditiveBlending, sizeAttenuation: true })); pts.frustumCulled = false; g.add(pts);
     // ruta de la cabeza (en local del personaje): ocho perezoso alrededor de donde está parado + lo que pida cada gesto
-    const path = (out, tt) => { if (g.userData.hold) { out.set(Math.sin(tt * 1.3) * h * .12, HOV + Math.sin(tt * 2.1) * h * .08, h * .35); return out; } // quieto frente a la cámara (diálogo)
+    const path = (out, tt) => { const cp = !!g.userData.cap; HOV = cp ? h * .5 : HOV0; const out0y = HOV; if (g.userData.hold) { out.set(Math.sin(tt * 1.3) * h * .12, HOV + Math.sin(tt * 2.1) * h * .08, h * .35); return out; } // quieto frente a la cámara (diálogo)
       const w = .8, a = tt * w; out.set(Math.sin(a) * h * .85, HOV + Math.sin(a * 2 + 1) * h * .12, Math.cos(a) * h * .55 + h * .2); // órbita ovalada: el cuerpo dibuja un arco sin cruzarse
       if (act) { const p = Math.min(1, (tt - act.t0) / act.d), e = Math.sin(Math.PI * p), n = act.n;
         if (n === 'jump' || n === 'throw' || n === 'push' || n === 'punch') { out.y += e * h * 1.1; out.z += Math.sin(2 * Math.PI * p) * h * .5; }
@@ -101,6 +101,7 @@
         else if (n === 'bow') { out.y -= e * h * .42; out.z += e * h * .45; }
         else if (n === 'fall' || n === 'hurt' || n === 'dizzy') { out.x += Math.sin(p * 22) * h * .22 * e; out.z += Math.cos(p * 22) * h * .22 * e; out.y -= e * h * .3; }
         else { const an = p * 4 * Math.PI, r = h * .85 * e; out.x += Math.cos(an) * r; out.z += Math.sin(an) * r; out.y += e * h * 1.35; } // festejo: tirabuzón hacia el cielo
+        if (cp) out.y = out0y + (out.y - out0y) * .3; // Mario 2026-12-19: en la selección el festejo subía tanto que nunca se le veía la cabeza
         if (p >= 1) act = forced ? { n: forced, t0: tt, d: ACT[forced] || 2 } : null; }
       return out; };
     const tick = (dt) => { if (!g.parent) return; t += dt; g.updateWorldMatrix(true, false); g.matrixWorld.decompose(wp, wq, ws); const S = ws.x || 1; inv.copy(g.matrixWorld).invert();
