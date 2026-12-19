@@ -112,6 +112,15 @@ const img = (c) => c && c.pj ? pjImg(c.pj) : AR().img(c);
 const cutImg = (c) => c && c.pj ? 'img/fiesta/pj-cut/' + c.pj + '.webp' : img(c); // retrato sin fondo para las cinemáticas
 const pjBuf = {}; const pjLoad = (k) => pjBuf[k] || (pjBuf[k] = fetch('img/fiesta/pj3d/' + k + '.glb').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null));
 const pjParse = async (k) => { const b = await pjLoad(k); const TH = T(); if (!b || !TH.GLTFLoader) return null; const L = new TH.GLTFLoader(); if (TH.MeshoptDecoder) L.setMeshoptDecoder(TH.MeshoptDecoder); return new Promise(res => { try { L.parse(b.slice(0), '', res, () => res(null)); } catch (e) { res(null); } }); };
+// el sol (y su sombra) sigue a la cámara. Mario 2026-12-19: «los personajes salen temblando». Antes el sol se movía con la cámara
+// en pasos de cualquier tamaño (y su ángulo cambiaba con la altura de la cámara): los bordes de las sombras sobre los personajes
+// «caminaban» cuadro a cuadro mientras la cámara se movía. Ahora la dirección es fija y el centro se ajusta a la cuadrícula de
+// píxeles del mapa de sombras: la sombra queda quieta sobre el personaje aunque la cámara se mueva.
+const SUN_O = [12, 24, 10]; let SUN_B = null;
+const sunFollow = (sun, at) => { const TH = T(); if (!SUN_B) { const z = new TH.Vector3(...SUN_O).normalize(), x = new TH.Vector3(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x); SUN_B = { x, y, v: new TH.Vector3() }; }
+  const sc = sun.shadow && sun.shadow.camera, ms = sun.shadow && sun.shadow.mapSize ? sun.shadow.mapSize.x : 2048, tx = sc ? (sc.right - sc.left) / ms : 0, B = SUN_B, v = B.v.copy(at);
+  if (tx > 0) { const a = v.dot(B.x), b = v.dot(B.y); v.addScaledVector(B.x, Math.round(a / tx) * tx - a).addScaledVector(B.y, Math.round(b / tx) * tx - b); }
+  sun.target.position.copy(v); sun.position.set(v.x + SUN_O[0], v.y + SUN_O[1], v.z + SUN_O[2]); };
 const MIX = new Set(); let mixT = 0;
 const mixLoop = (t) => { const dt = Math.min(.05, mixT ? (t - mixT) / 1000 : 0); mixT = t; const now = performance.now(); MIX.forEach(a => { if (now - a.seen < 300) a.tick(dt); else if (a.seen && now - a.seen > 60000) MIX.delete(a); }); if (MIX.size) requestAnimationFrame(mixLoop); else mixT = 0; };
 // Costuras: los vértices repetidos en la misma posición (bordes de la textura) reciben el mismo peso, y en la frontera entre
@@ -339,7 +348,7 @@ class Stage {
     this.s.traverse(o => { const U = o.userData && o.userData.soft; if (U) { const wp = o.getWorldPosition(this._v || (this._v = new (T().Vector3)())); U.uT.value = t; U.uBase.value = wp.y; U.uH.value = o.userData.h || 1; U.uC.value.copy(wp); o.userData.hitK = (o.userData.hitK || 0) * .92; U.uHit.value = o.userData.hitK; U.uAmp.value = o.userData.amp || 1;
       const L = o.userData.lean || 0, a = o.rotation.y; U.uFwd.value.set(Math.sin(a), 0, Math.cos(a)); U.uSide.value.set(Math.cos(a), 0, -Math.sin(a)); U.uBend.value.set(-Math.sin(a) * L, 0, -Math.cos(a) * L); } });
     if (this.free) this.free(); else this.camP.lerp(this.camT, .06); /* this.free: mapa libre con el control (fiesta-mando.js) */ this.cam.position.copy(this.camP); this.cam.lookAt(this.camAt); if (this.post && !this.render2 && !this.free) this.post(dt); // p. ej. que quepan todos los jugadores (fiesta-vista.js)
-    if (this.s.userData.sun) { this.s.userData.sun.position.set(this.camAt.x + 12, 24, this.camAt.z + 10); this.s.userData.sun.target.position.copy(this.camAt); }
+    if (this.s.userData.sun) sunFollow(this.s.userData.sun, this.camAt);
     if (this.lk) this.lk.frame(dt, t);
     try { if (this.render2) this.render2(this.r); else if (!(this.lk && !this.noLk && this.lk.render(this.r, this.s, this.cam))) this.r.render(this.s, this.cam); }
     catch (e) { loopErr(e); if (this.lk && !this.noLk) this.noLk = true; else if (this.render2) this.render2 = null; } }

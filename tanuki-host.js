@@ -14,7 +14,9 @@ const R = G.FZ_TKRIG = { on: localStorage.kTkRig !== '0' };
 const ARM_UP = .95; // brazos arriba como máximo (rad)
 const J = { hip: [0, .17, 0], neck: [0, .48, .02], shL: [.22, .47, .05], shR: [-.22, .47, .05], tail: [0, .24, -.19] };
 // ojos (centro y radio) para el parpadeo: medidos en la vista de frente (tools: /home/user/t/view.js)
-R.EYE = { y: .614, x: .094, ox: .039, rx: .057, ry: .053, z: .12 };
+// 2026-12-19 (Mario: «el parpadeo de Tanuki está mal»): medidos otra vez de frente; antes el centro estaba corrido .026 hacia su
+// izquierda y el párpado tapaba el puente de la nariz y dejaba ver el aro del ojo del otro lado
+R.EYE = { y: .631, x: .106, ox: .013, rx: .05, ry: .047, z: .12 };
 const RIG = `uniform mat4 uKA; uniform mat4 uKB[6];
 varying vec3 vKR;
 mat4 kRig(vec3 p) { vec3 q = (uKA * vec4(p, 1.0)).xyz;
@@ -28,11 +30,12 @@ mat4 kRig(vec3 p) { vec3 q = (uKA * vec4(p, 1.0)).xyz;
   float aL = arm * step(0.0, q.x), aR = arm - aL, to = max(0.0, 1.0 - hd - arm - tl);
   return uKB[0] * (1.0 - up) + (uKB[1] * to + uKB[2] * hd + uKB[3] * aL + uKB[4] * aR + uKB[5] * tl) * up; }
 `;
-const BLINK = `float kLidV = 0.0; uniform float uKBl; uniform vec4 uKE; uniform vec3 uKE2;
+const BLINK = `float kLidV = 0.0; uniform float uKBl; uniform vec4 uKE; uniform vec3 uKE2; uniform vec3 uKFw;
 vec2 kEd(vec2 c) { return (vKR.xy - c) / uKE2.xy; }
-float kCov(vec2 c) { vec2 d = kEd(c); float r = length(d); if (r > 1.25 || vKR.z < uKE2.z) return 0.0;
-  float edge = 1.0 - 2.16 * uKBl; // borde del párpado: baja de arriba (1) hasta abajo (-1)
-  return smoothstep(edge - .08, edge + .08, d.y) * (1.0 - smoothstep(1.0, 1.2, r)); }
+float kCov(vec2 c) { vec2 d = kEd(c); float r = length(d); if (r > 1.4 || vKR.z < uKE2.z) return 0.0;
+  float edge = 1.0 - 2.3 * uKBl; // borde del párpado: baja de arriba (1) hasta abajo (-1.3), curvo como un párpado de verdad
+  return smoothstep(edge - .07, edge + .07, d.y + .22 * d.x * d.x) * (1.0 - smoothstep(1.0, 1.25, r)); }
+float kCore(vec2 c) { return 1.0 - smoothstep(.7, 1.15, length(kEd(c))); }
 float kArc(vec2 c) { vec2 d = kEd(c); if (vKR.z < uKE2.z) return 0.0; // ojo cerrado: rayita curva ︶
   return (1.0 - smoothstep(.04, .11, abs(d.y + .2 - .42 * d.x * d.x))) * (1.0 - smoothstep(.7, .9, abs(d.x))) * smoothstep(.85, 1.0, uKBl); }
 `;
@@ -42,7 +45,9 @@ const patch = (mt, U, kind) => { const prev = mt.onBeforeCompile; mt.onBeforeCom
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vKR = (uKA * vec4(position, 1.0)).xyz; transformed = (kRig(position) * vec4(transformed, 1.0)).xyz;');
     if (kind === 'c') sh.fragmentShader = 'varying vec3 vKR;\n' + BLINK + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
  if (uKBl > .01) { float kl = max(kCov(uKE.xy), kCov(uKE.zw)), ka = max(kArc(uKE.xy), kArc(uKE.zw));
-   kLidV = kl; diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.018, .014, .013), vec3(.55, .38, .26), ka), kl); }`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 1.0, kLidV);');
+   kLidV = kl; diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.018, .014, .013), vec3(.55, .38, .26), ka), kl); }`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 1.0, kLidV);')
+      // párpado liso: la luz no dibuja el bulto del ojo debajo (si no, se ve el aro del ojo «cerrado»)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if (kLidV > .001) normal = normalize(mix(normal, uKFw, kLidV * .92 * max(kCore(uKE.xy), kCore(uKE.zw))));');
     else sh.fragmentShader = 'varying vec3 vKR;\n' + sh.fragmentShader; };
   const k0 = mt.customProgramCacheKey ? mt.customProgramCacheKey.bind(mt) : () => ''; mt.customProgramCacheKey = () => k0() + '|tkRig' + kind; mt.needsUpdate = true; };
 
@@ -60,7 +65,7 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
   const A = new TH.Matrix4().copy(body.matrixWorld).invert().multiply(main.matrixWorld); // malla → cuerpo
   const An = new TH.Matrix4().makeScale(1 / h, 1 / h, 1 / h).multiply(A), Ai = new TH.Matrix4().copy(An).invert();
   const U = { uKA: { value: An }, uKB: { value: Array.from({ length: 6 }, () => new TH.Matrix4()) }, uKBl: { value: 0 },
-    uKE: { value: { x: R.EYE.ox + R.EYE.x, y: R.EYE.y, z: R.EYE.ox - R.EYE.x, w: R.EYE.y } }, uKE2: { value: new TH.Vector3(R.EYE.rx, R.EYE.ry, R.EYE.z) } };
+    uKE: { value: { x: R.EYE.ox + R.EYE.x, y: R.EYE.y, z: R.EYE.ox - R.EYE.x, w: R.EYE.y } }, uKE2: { value: new TH.Vector3(R.EYE.rx, R.EYE.ry, R.EYE.z) }, uKFw: { value: new TH.Vector3(0, 0, 1) } };
   m.traverse(o => { if (!o.isMesh || !o.material) return; (Array.isArray(o.material) ? o.material : [o.material]).forEach(mt => { if (!mats.has(mt)) { mats.set(mt, 1); patch(mt, U, 'c'); } });
     if (TH.MeshDepthMaterial) { try { const dm = new TH.MeshDepthMaterial({ depthPacking: TH.RGBADepthPacking }); patch(dm, U, 'd'); o.customDepthMaterial = dm; } catch (e) { } } });
   // canales (radianes): torso, cabeza, brazos (z = subir, y = hacia delante), cola; y la raíz (salto, giro)
@@ -145,7 +150,8 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
     const bk = now - C.blink; U.uKBl.value = C.blinkV != null ? C.blinkV : bk < .07 ? bk / .07 : bk < .16 ? 1 : bk < .26 ? 1 - (bk - .16) / .1 : 0; }
   g.userData.rig = ctl; g.userData.soft = null;
   g.userData.act = (n, secs) => ctl.act(n, secs);
-  main.onBeforeRender = () => tick(); m.traverse(o => { if (o.isMesh && o !== main) o.onBeforeRender = () => { }; });
+  const FW = new TH.Vector3(); main.onBeforeRender = (r0, s0, cam) => { tick(); // frente de la cara en la vista (párpado liso)
+    if (cam && !cam.isOrthographicCamera && U.uKBl.value > .01) { body.updateMatrixWorld(); FW.set(0, 0, 1).transformDirection(B.head).transformDirection(body.matrixWorld).transformDirection(cam.matrixWorldInverse); U.uKFw.value.copy(FW); } }; m.traverse(o => { if (o.isMesh && o !== main) o.onBeforeRender = () => { }; });
   return ctl; };
 
 // ---------- «¡dorón!»: hoja que cae girando, humo de caricatura y anillo ----------
