@@ -107,6 +107,7 @@ const pjStory = (k, name) => new Promise(res => { const st = PJ_STORY[k]; if (!s
   $('#si', o).onclick = () => end(true); $('#no', o).onclick = () => end(false); });
 const pjImg = (k) => 'img/fiesta/pj/' + k + '.png';
 G.FZ_PJINFO = () => ({ PJ, PJ_SECRET, PJ_READY, PJ_OWNER, pjOpen, pjImg }); // vitrina.js muestra los personajes
+G._fzPjMon = (k, h) => pjMon(k, h); // pruebas: arma un personaje suelto (tools/patas)
 const img = (c) => c && c.pj ? pjImg(c.pj) : AR().img(c);
 const cutImg = (c) => c && c.pj ? 'img/fiesta/pj-cut/' + c.pj + '.webp' : img(c); // retrato sin fondo para las cinemáticas
 const pjBuf = {}; const pjLoad = (k) => pjBuf[k] || (pjBuf[k] = fetch('img/fiesta/pj3d/' + k + '.glb').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null));
@@ -115,7 +116,7 @@ const MIX = new Set(); let mixT = 0;
 const mixLoop = (t) => { const dt = Math.min(.05, mixT ? (t - mixT) / 1000 : 0); mixT = t; const now = performance.now(); MIX.forEach(a => { if (now - a.seen < 300) a.tick(dt); else if (a.seen && now - a.seen > 60000) MIX.delete(a); }); if (MIX.size) requestAnimationFrame(mixLoop); else mixT = 0; };
 // Costuras: los vértices repetidos en la misma posición (bordes de la textura) reciben el mismo peso, y en la frontera entre
 // piezas (brazo-torso, pierna-cadera) el peso se suaviza unas vueltas: así no se abren grietas ni se forman losas al moverse.
-const seam = (g, si, sw, H, B) => { const side = (b) => { const nm = B && B[b] ? B[b].name : ''; return /^Left/.test(nm) ? 'L' : /^Right/.test(nm) ? 'R' : ''; }; const pos = g.attributes.position, n = pos.count, key = new Map(), wid = new Int32Array(n); let m = 0;
+const seam = (g, si, sw, H, B, xHip, noCut) => { const side = (b) => { const nm = B && B[b] ? B[b].name : ''; return /^Left/.test(nm) ? 'L' : /^Right/.test(nm) ? 'R' : ''; }; const pos = g.attributes.position, n = pos.count, key = new Map(), wid = new Int32Array(n); let m = 0;
   for (let i = 0; i < n; i++) { const k = Math.round(pos.getX(i) * 2e3) + ',' + Math.round(pos.getY(i) * 2e3) + ',' + Math.round(pos.getZ(i) * 2e3); let w = key.get(k); if (w == null) { w = m++; key.set(k, w); } wid[i] = w; }
   const W = Array.from({ length: m }, () => new Map()), cnt = new Uint16Array(m);
   for (let i = 0; i < n; i++) { const M = W[wid[i]]; cnt[wid[i]]++; [[si.getX(i), sw.getX(i)], [si.getY(i), sw.getY(i)], [si.getZ(i), sw.getZ(i)], [si.getW(i), sw.getW(i)]].forEach(([b, w]) => { if (w > 0) M.set(b, (M.get(b) || 0) + w); }); }
@@ -128,7 +129,8 @@ const seam = (g, si, sw, H, B) => { const side = (b) => { const nm = B && B[b] ?
   for (let i = 0; i < n; i++) { const M = cur[wid[i]], arr = [...M.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4), tot = arr.reduce((a, e) => a + e[1], 0) || 1; while (arr.length < 4) arr.push([0, 0]);
     si.setXYZW(i, arr[0][0], arr[1][0], arr[2][0], arr[3][0]); sw.setXYZW(i, arr[0][1] / tot, arr[1][1] / tot, arr[2][1] / tot, arr[3][1] / tot); }
   // triángulos que unen el pie izquierdo con el derecho (piezas pegadas en el modelo): se quitan para que no se estire una «membrana» al caminar
-  if (ix) { const sv = (t) => side(top(cur[wid[ix.getX(t)]])); let cut = 0; for (let t = 0; t + 2 < ix.count; t += 3) { const a = sv(t), b = sv(t + 1), c = sv(t + 2); const S2 = new Set([a, b, c]); if (S2.has('L') && S2.has('R')) { const v0 = ix.getX(t); ix.setX(t + 1, v0); ix.setX(t + 2, v0); cut++; } } if (cut) ix.needsUpdate = true; } };
+  // (solo los del hueco entre las piernas, cerca del centro: dentro de una misma pierna nunca se quita nada, o quedaba un hueco)
+  if (ix && !noCut) { const sv = (t) => side(top(cur[wid[ix.getX(t)]])), mid = (t) => xHip == null || Math.abs(pos.getX(ix.getX(t)) - xHip) < .06; let cut = 0; for (let t = 0; t + 2 < ix.count; t += 3) { const a = sv(t), b = sv(t + 1), c = sv(t + 2); const S2 = new Set([a, b, c]); if (S2.has('L') && S2.has('R') && (mid(t) || mid(t + 1) || mid(t + 2))) { const v0 = ix.getX(t); ix.setX(t + 1, v0); ix.setX(t + 2, v0); cut++; } } if (cut) ix.needsUpdate = true; } };
 // Mano y antebrazo amarrados a medias a la cadera o a las piernas (samurái): al subir el brazo esos puntos se quedaban atrás
 // y salía una punta roja. Cada punto se queda entero con el brazo o entero con el cuerpo, según qué pese más.
 const armW = G.FZ_ARMW = (o) => { const g = o.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, pos = g.attributes.position, ix = g.index, B = o.skeleton.bones; if (!si || !sw || !ix) return 0;
@@ -175,7 +177,12 @@ const pjFix = (m) => { const TH = T(), rest = [];
       if (v.y >= cut + .03) { set(i, H, 1); continue; } // cabeza rígida (orejas, cuernos, pelo); cuello, columna y cabeza quedan en reposo: el cuerpo entero es un bloque que sigue la cadera, y la cola no se rompe
       if (v.y >= cut - .05) { const t = (v.y - (cut - .05)) / .08; set(i, H, t, SP, 1 - t); continue; } // cuello suave
       const t = Math.max(0, Math.min(1, (v.y - yHip) / span)); set(i, SP, t, HP, 1 - t); } // torso y cola
-    seam(g, si, sw, H, B);
+    // pierna del lado equivocado: el auto-esqueleto a veces pega puntos de la pierna derecha al hueso de la izquierda (o al revés);
+    // luego la costura los veía como «pie izquierdo junto al derecho» y quitaba esos triángulos: quedaba un hueco en la pierna (kappa, komainu…).
+    // Cada punto de pierna se queda con el hueso de SU lado (el espejo del hueso, si está de ese lado).
+    const gs = (x) => Math.abs(x - xHip) < .03 ? 0 : Math.sign(x - xHip), mir = B.map(b => /^(Left|Right)/.test(b.name) && grp[B.indexOf(b)] === 'leg' ? idx(b.name.replace(/^(Left|Right)/, (m0) => m0 === 'Left' ? 'Right' : 'Left')) : -1);
+    for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i); const sv = gs(v.x); if (!sv) continue; for (let q = 0; q < 4; q++) { const j = si.getComponent(i, q), w = sw.getComponent(i, q); if (w <= 0 || mir[j] < 0) continue; const sj = gs(bp[j].x), sm = gs(bp[mir[j]].x); if (sj && sj !== sv && sm === sv) si.setComponent(i, q, mir[j]); } }
+    seam(g, si, sw, H, B, xHip, m.userData.rigFixed || m.userData.noCut);
     si.needsUpdate = true; sw.needsUpdate = true;
     rest.auto = true; B.forEach(b => rest.push([b, b.quaternion.clone(), grp[B.indexOf(b)], b.position.clone(), b.scale.clone()])); });
   return rest; };
@@ -199,12 +206,15 @@ const pjFan = (m, h) => { const TH = T(); let hb = null; m.traverse(o => { if (!
   const F = new TH.Group(); F.add(fan); fan.position.y = -.12; hb.add(F); m.updateMatrixWorld(true); const ws = hb.getWorldScale(new TH.Vector3()).x || 1;
   F.scale.setScalar(FAN.s * h / ws); F.position.set(...FAN.p.map(v => v * h / ws)); F.rotation.set(...FAN.r); F.userData.fan = 1; m.userData.fan = F; };
 const pjMon = async (k, h) => {
-  const TH = T(), gl = await pjParse(k); if (!gl) return null; const CA = K.CARA ? await K.CARA.fiesta(k, gl.scene).catch(() => null) : null; /* caras: parpadeo y gestos (caras.js), se pegan antes de mover huesos */ const cc0 = G.FZ_ANIM ? await G.FZ_ANIM.apply(gl, k) : false; const g = new TH.Group(), m = gl.scene;
+  const TH = T(), gl = await pjParse(k); if (!gl) return null; if (G.FZ_RIG) try { G.FZ_RIG(gl, k); } catch (e) { console.warn('FZ_RIG', e); } /* esqueleto girado de Meshy: se re-arma (fiesta-rig.js) */ const CA = K.CARA ? await K.CARA.fiesta(k, gl.scene).catch(() => null) : null; /* caras: parpadeo y gestos (caras.js), se pegan antes de mover huesos */ const cc0 = G.FZ_ANIM ? await G.FZ_ANIM.apply(gl, k) : false; const g = new TH.Group(), m = gl.scene;
   if (k === 'monje' && G.FZ_ANIM && G.FZ_ANIM.clearHead) try { G.FZ_ANIM.clearHead(m, gl.animations); } catch (e) { console.warn('clearHead', e); } // brazos que no atraviesan su cabezota al festejar
   m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; if (k === 'buda' && o.material) { o.material = o.material.clone(); o.material.metalness = .85; o.material.roughness = .28; o.material.color && o.material.color.multiply(new TH.Color(1, .82, .45)); o.material.emissive && o.material.emissive.setHex(0x3a2600); } } });
   const bx = new TH.Box3().setFromObject(m), sz = new TH.Vector3(), ct = new TH.Vector3(); bx.getSize(sz); bx.getCenter(ct); const s0 = h / (sz.y || 1);
   m.scale.setScalar(s0); m.position.set(-ct.x * s0, -bx.min.y * s0, -ct.z * s0); const pv = new TH.Group(); pv.rotation.y = k === 'zumian' || k === 'monje' || k === 'geisha' ? 0 : -Math.PI / 2; pv.add(m); g.add(pv); if (k === 'geisha') try { pjFan(m, h); } catch (e) { }
   g.userData.h = h; g.userData.w = h * .8; g.userData.pj = k;
+  // esqueleto re-armado (fiesta-rig.js) y geisha (kimono de una pieza): la costura ya no quita triángulos entre piernas (dejaba huecos),
+  // y la malla se pinta por los dos lados: si un pliegue de dentro asoma al moverse, se ve tela y no un hueco
+  if (gl.rigFixed || k === 'geisha') { m.userData.noCut = 1; m.traverse(o => { if (o.isSkinnedMesh && o.material) { o.material = o.material.clone(); o.material.side = TH.DoubleSide; } }); }
   PJW = cc0; const rest = k === 'monje' ? [] : pjFix(m); PJW = false; if (CA) CA.morph(); /* la cara se mueve con morphs calculados sobre la malla ya arreglada */ /* rest.cc0 ya no se activa: con las animaciones CC0 casi completas las piernas tiraban de la malla (medido: el doble de triángulos estirados); RELAX las suaviza */ // animaciones CC0 retargeteadas: se respetan casi completas // el monje usa los pesos de Meshy tal cual (humano sin cola: la reverencia necesita la espalda)
   const mixer = new TH.AnimationMixer(m), acts = {}; gl.animations.forEach(c => { const a = mixer.clipAction(c); acts[c.name] = a; });
   const ONCE = { jump: 2.2, cheer: 2.4, wave: 2.4, bow: 2.6, fall: 2.3, dance: 4, banzai: 2.4, fist: 2.4, spin: 1.9, dizzy: 2, throw: 1.3, punch: .9, hurt: .9, push: 1.5 };
