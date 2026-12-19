@@ -1530,9 +1530,9 @@ const SIG = { kitsune: ['cheer', '🔥'], komaa: ['wave', '🛡️'], komaun: ['
 // Mario 2026-12-19: «se demora mucho al cargar los personajes» en la selección. Cada toque volvía a armar el personaje
 // desde cero (leer el GLB, re-armar el esqueleto, cara, animaciones: medio segundo a segundo y medio con la pantalla congelada).
 // Ahora el personaje ya armado se guarda (los 8 últimos) y al volver a tocarlo sale al instante; los modelos se bajan por adelantado.
-const CS_MEM = new Map(), CS_PEND = new Map(); G.FZ_CS_MEM = CS_MEM; const csH = () => G.FZ_SEL && G.FZ_SEL.stage ? 1.74 : 1.6;
-const csBuild = (c) => { const k = c && c.pj; if (!k) return makeMon(c, csH()); const ck = k + '|' + csH(); const m = CS_MEM.get(ck); if (m) { CS_MEM.delete(ck); CS_MEM.set(ck, m); return Promise.resolve(m); }
-  if (CS_PEND.has(ck)) return CS_PEND.get(ck); const pr = makeMon(c, csH()).then(m => { CS_PEND.delete(ck); if (m) { CS_MEM.set(ck, m); if (CS_MEM.size > 8) CS_MEM.delete(CS_MEM.keys().next().value); } return m; }, () => { CS_PEND.delete(ck); return null; }); CS_PEND.set(ck, pr); return pr; };
+const CS_MEM = new Map(), CS_PEND = new Map(); G.FZ_CS_MEM = CS_MEM; const csH = (k) => (G.FZ_SEL && G.FZ_SEL.stage ? 1.74 : 1.6) * (k === 'hakuryu' ? .6 : 1); // Hakuryū mide casi 3 veces su alto: más chico para que quepa entero sobre el pedestal
+const csBuild = (c) => { const k = c && c.pj; if (!k) return makeMon(c, csH()); const ck = k + '|' + csH(k); const m = CS_MEM.get(ck); if (m) { CS_MEM.delete(ck); CS_MEM.set(ck, m); return Promise.resolve(m); }
+  if (CS_PEND.has(ck)) return CS_PEND.get(ck); const pr = makeMon(c, csH(k)).then(m => { CS_PEND.delete(ck); if (m) { CS_MEM.set(ck, m); if (CS_MEM.size > 8) CS_MEM.delete(CS_MEM.keys().next().value); } return m; }, () => { CS_PEND.delete(ck); return null; }); CS_PEND.set(ck, pr); return pr; };
 // baja los modelos uno por uno y, si nadie está tocando la pantalla, deja armados los primeros (sin trabar los toques)
 const csPrefetch = (ov, ks) => { let i = 0, last = performance.now(); ov.addEventListener('pointerdown', () => { last = performance.now(); }, true);
   const nx = () => { if (i >= ks.length || !ov.isConnected) return warm(); const k = ks[i++]; Promise.resolve(pjLoad(k)).then(() => setTimeout(nx, 60)); };
@@ -1563,7 +1563,7 @@ const csStage = (host) => {
     roll: async (c, boom) => { if (PX) { root.userData.want = {}; if (cur) { root.remove(cur); cur = null; } await PX.roll(); } if (dead) return; boom && boom(); return api.show(c); },
     burst: () => PX && PX.burst(),
     pre: (m) => { if (dead || !m || m.userData.csPre === r) return; try { m.updateMatrixWorld(true); r.compile(m, cam, s); m.userData.csPre = r; } catch (e) { } }, // compila sus sombreadores antes de tocarlo
-    show: async (c) => { const my = {}; root.userData.want = my; const m = await csBuild(c); if (root.userData.want !== my || dead || !m) return; if (cur) root.remove(cur); PX && PX.dice(false); cur = m; root.add(m); pop = 0; spin = 0;
+    show: async (c) => { const my = {}; root.userData.want = my; const m = await csBuild(c); if (root.userData.want !== my || dead || !m) return; if (m.userData.flyer) m.userData.cap = 1; /* el dragón vuela bajo sobre el pedestal */ if (cur) root.remove(cur); PX && PX.dice(false); cur = m; root.add(m); pop = 0; spin = 0;
       const sg = c && c.pj && SIG[c.pj]; if (K.VOZ && c && c.pj) K.VOZ.say(c.pj, 'elige', { cut: true }); setTimeout(() => act(m, sg ? sg[0] : 'cheer', 3), 300); return m; },
     act: (n) => cur && act(cur, n, 3), dispose: () => { dead = true; try { PX && PX.dispose(); } catch (e) {} try { r.dispose(); r.forceContextLoss && r.forceContextLoss(); } catch (e) {} r.domElement.remove(); if (host._sel === api) host._sel = null; } };
   host._sel = api; return api;

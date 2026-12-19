@@ -43,9 +43,39 @@
       else { const [cx, cy] = cAt(u); S[i] = (u - U0) / (1 - U0); A[i] = 0; OX[i] = x - cx; OY[i] = y - cy; } }
     const mat = mesh.material; if (mat) { mat.emissiveMap = null; if (mat.emissive) mat.emissive.setHex(0x000000); mat.envMapIntensity = 1; } // el emisivo de Meshy lo deja lechoso
     const snA = (z1 - .045 * Lm) - zN, snY = .045 * Lm - ny0; // punta del hocico en reposo (medida sobre hakuryu.glb: x 0, y .08, z .87)
-    return { n, nor, S, A, OX, OY, Lm, idx: g.index, uv: g.attributes.uv, mat, snA, snY };
+    // reparte un punto en reposo (x,y,z) en «cabeza rígida» o «columna» (lo mismo de arriba, para las patas que se mueven)
+    const dec = (x, y, z, i, D) => { const u = uOf(z); if (u < U0) { D.S[i] = -1; D.A[i] = z - zN; D.OX[i] = x - nx0; D.OY[i] = y - ny0; } else { const c = cAt(u); D.S[i] = (u - U0) / (1 - U0); D.A[i] = 0; D.OX[i] = x - c[0]; D.OY[i] = y - c[1]; } };
+    let legs = null; try { legs = legW(pos, g.index ? g.index.array : null, n, z1, Lm); } catch (e) { console.warn('hakuryu patas', e); }
+    return { n, nor, S, A, OX, OY, Lm, idx: g.index, uv: g.attributes.uv, mat, snA, snY, pos, dec, legs };
   })());
 
+  // ---------- patas: pesos suaves sobre la malla (como «calor de hueso») ----------
+  // El modelo es UNA sola malla (las patas están pegadas al cuerpo), así que cada pata recibe un peso de 0 (cuerpo) a 1 (garra)
+  // resolviendo un reparto armónico sobre la malla: garras fijas en 1, lomo/vientre/otras patas fijas en 0, y lo de en medio
+  // se promedia con sus vecinos hasta asentarse. Así el peso baja suave por el muslo y nunca hay cortes ni grietas.
+  // Medidas en reposo (u = 0 hocico … 1 cola): patas de adelante u .03–.27, de atrás u .27–.47; garras con y < −.27; cuerpo |x| < .04.
+  const LEGS = [{ u0: .03, u1: .27, uh: .165, sd: 1 }, { u0: .03, u1: .27, uh: .165, sd: -1 }, { u0: .27, u1: .47, uh: .35, sd: 1 }, { u0: .27, u1: .47, uh: .35, sd: -1 }];
+  const legW = (pos, ix, n, z1, Lm) => { if (!ix) return null;
+    // vértices repetidos (costuras de la textura) cuentan como uno: si no, la costura se abriría
+    const key = new Map(), uid = new Int32Array(n); let m = 0;
+    for (let i = 0; i < n; i++) { const k = Math.round(pos[i * 3] * 2e4) + ',' + Math.round(pos[i * 3 + 1] * 2e4) + ',' + Math.round(pos[i * 3 + 2] * 2e4); let q = key.get(k); if (q == null) { q = m++; key.set(k, q); } uid[i] = q; }
+    const ux = new Float32Array(m), uy = new Float32Array(m), uu = new Float32Array(m); for (let i = 0; i < n; i++) { const q = uid[i]; ux[q] = pos[i * 3]; uy[q] = pos[i * 3 + 1]; uu[q] = (z1 - pos[i * 3 + 2]) / Lm; }
+    const nb = Array.from({ length: m }, () => []); const link = (a, b) => { if (a !== b && nb[a].indexOf(b) < 0) { nb[a].push(b); nb[b].push(a); } };
+    for (let t = 0; t < ix.length; t += 3) { const a = uid[ix[t]], b = uid[ix[t + 1]], c = uid[ix[t + 2]]; link(a, b); link(b, c); link(c, a); }
+    // vecinos cercanos pesan más (1/distancia²): dos puntos pegados casi no pueden tener pesos distintos, así nada se estira
+    const ew = nb.map((a, q) => a.map(r => 1 / (1e-8 + (ux[q] - ux[r]) ** 2 + (uy[q] - uy[r]) ** 2 + ((uu[q] - uu[r]) * Lm) ** 2)));
+    const W = LEGS.map((L) => { const w = new Float32Array(m), free = [];
+      for (let q = 0; q < m; q++) { const inWin = uu[q] > L.u0 && uu[q] < L.u1 && ux[q] * L.sd > .04 && uy[q] < -.03;
+        if (!inWin) continue; if (uy[q] < -.27) { w[q] = 1; continue; } free.push(q); w[q] = Math.min(1, Math.max(0, (-.06 - uy[q]) / .22)); } // arranque: más peso cuanto más abajo
+      for (let it = 0; it < 400; it++) for (let k = 0; k < free.length; k++) { const q = free[k], a = nb[q], e = ew[q]; let s = 0, d = 0; for (let j = 0; j < a.length; j++) { s += w[a[j]] * e[j]; d += e[j]; } w[q] = d ? s / d : 0; }
+      return w; });
+    // por vértice: la pata que más lo mueve y su peso (solo los que se mueven)
+    const list = [], leg = [], wt = [];
+    for (let i = 0; i < n; i++) { const q = uid[i]; let b = -1, bw = .004; for (let l = 0; l < 4; l++) if (W[l][q] > bw) { bw = W[l][q]; b = l; } if (b >= 0) { list.push(i); leg.push(b); wt.push(bw); } }
+    // pivotes (cadera/hombro y rodilla/codo) en reposo: z, y
+    const piv = LEGS.map(L => L.uh < .3 ? { hz: z1 - .165 * Lm, hy: -.12, kz: z1 - .2 * Lm, ky: -.24 } : { hz: z1 - .35 * Lm, hy: -.15, kz: z1 - .4 * Lm, ky: -.25 }); // hombro/cadera y codo/tobillo
+    return { idx: Uint32Array.from(list), leg: Uint8Array.from(leg), w: Float32Array.from(wt), piv };
+  };
   const smooth = (x) => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
   // arma una malla propia (buffers Float32 que se escriben cada cuadro) a partir del reposo
   const build = (R, mat) => { const TH = T(), g = new TH.BufferGeometry(); g.setIndex(R.idx); g.setAttribute('position', new TH.Float32BufferAttribute(new Float32Array(R.n * 3), 3)); g.setAttribute('normal', new TH.Float32BufferAttribute(new Float32Array(R.n * 3), 3)); if (R.uv) g.setAttribute('uv', R.uv);
@@ -58,9 +88,9 @@
       const wy = new TH.Vector3(0, 1, 0).addScaledVector(t, -t.y), pv = up.clone().addScaledVector(t, -up.dot(t)), k = smooth((Math.abs(t.y) - .75) / .2);
       const nn = wy.multiplyScalar(1 - k).addScaledVector(pv, k); if (nn.lengthSq() < 1e-6) nn.set(0, 0, 1).addScaledVector(t, -t.z); nn.normalize(); up = nn; Tn.push(t); Nn.push(nn); Xn.push(new TH.Vector3().crossVectors(nn, t)); }
     return { Tn, Nn, Xn }; };
-  const bend = (R, mesh, C, sc, roll) => { const { Tn, Nn, Xn } = frames(C), n = C.length - 1, P = mesh.geometry.attributes.position.array, Q = mesh.geometry.attributes.normal.array;
+  const bend = (R, mesh, C, sc, roll, D) => { const { Tn, Nn, Xn } = frames(C), n = C.length - 1, P = mesh.geometry.attributes.position.array, Q = mesh.geometry.attributes.normal.array;
     if (roll) for (let j = 0; j <= n; j++) { const a = roll[j] || 0; if (!a) continue; const c = Math.cos(a), s = Math.sin(a), N0 = Nn[j], X0 = Xn[j]; const nx = N0.x * c + X0.x * s, ny = N0.y * c + X0.y * s, nz = N0.z * c + X0.z * s; X0.set(X0.x * c - N0.x * s, X0.y * c - N0.y * s, X0.z * c - N0.z * s); N0.set(nx, ny, nz); }
-    const { S, A, OX, OY, nor } = R;
+    const { S, A, OX, OY, nor } = D || R; // D: copia propia de cada dragón vivo (sus patas se mueven)
     for (let i = 0, L = R.n; i < L; i++) { const s = S[i]; let px, py, pz, tx, ty, tz, nx, ny, nz, xx, xy, xz;
       if (s < 0) { const c = C[0], t = Tn[0], nn = Nn[0], x = Xn[0]; px = c.x; py = c.y; pz = c.z; tx = t.x; ty = t.y; tz = t.z; nx = nn.x; ny = nn.y; nz = nn.z; xx = x.x; xy = x.y; xz = x.z; }
       else { const f = s * n, k = Math.min(n - 1, Math.floor(f)), w = f - k, a = C[k], b = C[k + 1], ta = Tn[k], tb = Tn[k + 1], na = Nn[k], nb = Nn[k + 1], xa = Xn[k], xb = Xn[k + 1], u = 1 - w;
@@ -81,19 +111,28 @@
     if (localStorage.kFzHaku === '0') return null; const R = await rest(); if (!R) return null; const TH = T();
     const g = new TH.Group(), mesh = build(R); g.add(mesh);
     const LEN = h * 2.7, sc = LEN / R.Lm, segL = LEN * (1 - U0) / NB; // largo del dragón (local) y separación de eslabones
-    const HOV = h * .95; // altura de vuelo (sin nube)
+    const HOV0 = h * .95; let HOV = HOV0; // altura de vuelo (sin nube); en el pedestal de «Elige tu personaje» (userData.cap) vuela bajo para que se vea la cabeza
     g.userData.h = h; g.userData.w = h * .95; g.userData.pj = 'hakuryu'; g.userData.flyer = 1; g.userData.noFace = 1;
     // columna en el mundo (sigue a la cabeza) y en local (para doblar)
     const W = [], Lc = []; for (let j = 0; j <= NB; j++) { W.push(new TH.Vector3()); Lc.push(new TH.Vector3()); }
     const vel = new TH.Vector3(), head = new TH.Vector3(), tgt = new TH.Vector3(), tmp = new TH.Vector3(), inv = new TH.Matrix4(), wq = new TH.Quaternion(), ws = new TH.Vector3(), wp = new TH.Vector3();
     let init = false, t = 0, act = null, forced = null, frame = 0, lastP = null, spd = 0;
     const roll = new Float32Array(NB + 1);
+    // patas vivas: cada dragón tiene su copia del reparto (las patas se recolocan en reposo y luego se doblan con el cuerpo)
+    const LG = R.legs, D = LG ? { S: R.S.slice(), A: R.A.slice(), OX: R.OX.slice(), OY: R.OY.slice(), nor: R.nor.slice() } : null;
+    let lp = 0, lAmp = 0; const ang = [[0, 0], [0, 0], [0, 0], [0, 0]], LPH = [0, Math.PI, Math.PI + .6, .6]; // diagonal: delantera der. con trasera izq.
+    const legPose = () => { const { idx, leg, w: wt, piv } = LG, P0 = R.pos, Q0 = R.nor;
+      for (let k = 0, L = idx.length; k < L; k++) { const i = idx[k], a = ang[leg[k]], w = wt[k], pv = piv[leg[k]], j3 = i * 3;
+        let x = P0[j3], y = P0[j3 + 1], z = P0[j3 + 2]; const a2 = a[1] * smooth((w - .5) / .5), a1 = a[0] * w;
+        if (a2) { const c = Math.cos(a2), s = Math.sin(a2), dz = z - pv.kz, dy = y - pv.ky; z = pv.kz + dz * c - dy * s; y = pv.ky + dz * s + dy * c; } // codo/tobillo: la garra rema
+        if (a1) { const c = Math.cos(a1), s = Math.sin(a1), dz = z - pv.hz, dy = y - pv.hy; z = pv.hz + dz * c - dy * s; y = pv.hy + dz * s + dy * c; } // hombro/cadera
+        R.dec(x, y, z, i, D); const at = a1 + a2, c = Math.cos(at), s = Math.sin(at), nz = Q0[j3 + 2], ny = Q0[j3 + 1]; D.nor[j3 + 1] = nz * s + ny * c; D.nor[j3 + 2] = nz * c - ny * s; } };
     // chispitas
     const NS = 26, sp = new Float32Array(NS * 3), sl = new Float32Array(NS), sv = []; for (let i = 0; i < NS; i++) { sl[i] = Math.random(); sv.push(new TH.Vector3()); }
     const sg = new TH.BufferGeometry(); sg.setAttribute('position', new TH.Float32BufferAttribute(sp, 3));
     const pts = new TH.Points(sg, new TH.PointsMaterial({ size: h * .09, map: glowTex(), color: 0xffe7a0, transparent: true, depthWrite: false, blending: TH.AdditiveBlending, sizeAttenuation: true })); pts.frustumCulled = false; g.add(pts);
     // ruta de la cabeza (en local del personaje): ocho perezoso alrededor de donde está parado + lo que pida cada gesto
-    const path = (out, tt) => { if (g.userData.hold) { out.set(Math.sin(tt * 1.3) * h * .12, HOV + Math.sin(tt * 2.1) * h * .08, h * .35); return out; } // quieto frente a la cámara (diálogo)
+    const path = (out, tt) => { const cp = !!g.userData.cap; HOV = cp ? h * .5 : HOV0; const out0y = HOV; if (g.userData.hold) { out.set(Math.sin(tt * 1.3) * h * .12, HOV + Math.sin(tt * 2.1) * h * .08, h * .35); return out; } // quieto frente a la cámara (diálogo)
       const w = .8, a = tt * w; out.set(Math.sin(a) * h * .85, HOV + Math.sin(a * 2 + 1) * h * .12, Math.cos(a) * h * .55 + h * .2); // órbita ovalada: el cuerpo dibuja un arco sin cruzarse
       if (act) { const p = Math.min(1, (tt - act.t0) / act.d), e = Math.sin(Math.PI * p), n = act.n;
         if (n === 'jump' || n === 'throw' || n === 'push' || n === 'punch') { out.y += e * h * 1.1; out.z += Math.sin(2 * Math.PI * p) * h * .5; }
@@ -101,6 +140,7 @@
         else if (n === 'bow') { out.y -= e * h * .42; out.z += e * h * .45; }
         else if (n === 'fall' || n === 'hurt' || n === 'dizzy') { out.x += Math.sin(p * 22) * h * .22 * e; out.z += Math.cos(p * 22) * h * .22 * e; out.y -= e * h * .3; }
         else { const an = p * 4 * Math.PI, r = h * .85 * e; out.x += Math.cos(an) * r; out.z += Math.sin(an) * r; out.y += e * h * 1.35; } // festejo: tirabuzón hacia el cielo
+        if (cp) out.y = out0y + (out.y - out0y) * .3; // Mario 2026-12-19: en la selección el festejo subía tanto que nunca se le veía la cabeza
         if (p >= 1) act = forced ? { n: forced, t0: tt, d: ACT[forced] || 2 } : null; }
       return out; };
     const tick = (dt) => { if (!g.parent) return; t += dt; g.updateWorldMatrix(true, false); g.matrixWorld.decompose(wp, wq, ws); const S = ws.x || 1; inv.copy(g.matrixWorld).invert();
@@ -119,7 +159,12 @@
       for (let j = 0; j <= NB; j++) Lc[j].copy(W[j]).applyMatrix4(inv);
       const fr = frames(Lc), ph = t * 4.2;
       for (let j = 1; j <= NB; j++) { const s = j / NB, e = smooth(s / .25) * (.75 + .25 * s), a = Math.sin(s * 9.5 - ph) * h * .16 * e, b = Math.cos(s * 9.5 - ph * 1.1) * h * .07 * e; Lc[j].addScaledVector(fr.Xn[j], a).addScaledVector(fr.Nn[j], b); roll[j] = Math.sin(s * 9.5 - ph - .8) * .25 * e; }
-      bend(R, mesh, Lc, sc, roll); if (++frame % 20 === 1) { mesh.geometry.computeBoundingBox(); mesh.geometry.computeBoundingSphere(); }
+      if (LG) { // patas: reman despacio al flotar, más rápido al festejar y se pegan hacia atrás cuando vuela rápido
+        const busy = act ? 1 : 0, tgtA = g.userData.hold ? .7 : 1; lAmp += (tgtA - lAmp) * Math.min(1, dt * 2); lp += dt * (2.4 + busy * 2.2 + mv * 1.5);
+        const trail = Math.min(.35, mv * .35 + (act && (act.n === 'jump' || act.n === 'throw' || act.n === 'push' || act.n === 'punch') ? .25 : 0));
+        for (let l = 0; l < 4; l++) { const ph = lp + LPH[l], hind = l > 1; ang[l][0] = (Math.sin(ph) * (hind ? .3 : .38) + (hind ? -.05 : .05)) * lAmp - trail; ang[l][1] = Math.sin(ph - 1.3) * (hind ? .32 : .42) * lAmp; }
+        legPose(); }
+      bend(R, mesh, Lc, sc, roll, D); if (++frame % 20 === 1) { mesh.geometry.computeBoundingBox(); mesh.geometry.computeBoundingSphere(); }
       // chispitas: nacen en el lomo y suben despacio
       for (let i = 0; i < NS; i++) { sl[i] += dt * .7; if (sl[i] >= 1) { sl[i] -= 1; const j = 2 + Math.floor(Math.random() * (NB - 4)); sv[i].copy(Lc[j]).add(tmp.set((Math.random() - .5) * h * .3, h * .15, (Math.random() - .5) * h * .3)); }
         sp[i * 3] = sv[i].x; sp[i * 3 + 1] = sv[i].y + sl[i] * h * .5; sp[i * 3 + 2] = sv[i].z; }
