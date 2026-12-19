@@ -7,7 +7,7 @@ const T = K.ini; if (!T) return;
 const sfx = K.sfx;
 const PJ = 'img/titulo/'; // personajes 3D de la Fiesta renderizados sin fondo ni base (desde img/fiesta/pj3d)
 // elenco: los tres niños al centro (Daniel samurái, Ian Zumian, Mario hijo jabalí), Tanuki y amigos a los lados
-const CAST = [['kitsune', -3, .72], ['tanuki', -2, .74], ['inoshishi', -1, .92], ['samurai', 0, 1], ['zumian', 1, .9], ['geisha', 2, .86], ['ryu', 3, .76]];
+const CAST = [['kitsune-v2', -3, .72], ['tanuki', -2, .74], ['inoshishi', -1, .92], ['samurai', 0, 1], ['zumian', 1, .9], ['geisha', 2, .86], ['ryu', 3, .76]];
 const VER = () => (K.VER ? 'v' + K.VER : '');
 
 // nubes japonesas (kumo) con borde dorado
