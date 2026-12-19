@@ -106,7 +106,7 @@ const pjStory = (k, name) => new Promise(res => { const st = PJ_STORY[k]; if (!s
   try { K.speak && K.speak(st[1], 'es'); } catch (e) {}
   const end = (v) => { try { K.hush ? K.hush() : speechSynthesis.cancel(); } catch (e) {} o.remove(); res(v); };
   $('#si', o).onclick = () => end(true); $('#no', o).onclick = () => end(false); });
-const pjImg = (k) => 'img/fiesta/pj/' + k + '.png';
+const pjImg = (k) => k === 'hakuryu' ? 'img/fiesta/pj-cut/hakuryu.webp' : 'img/fiesta/pj/' + k + '.png'; // Hakuryū: su foto tiene fondo blanco, se usa el recorte
 G.FZ_PJINFO = () => ({ PJ, PJ_SECRET, PJ_READY, PJ_OWNER, pjOpen, pjImg }); // vitrina.js muestra los personajes
 G._fzPjMon = (k, h) => pjMon(k, h); // pruebas: arma un personaje suelto (tools/patas)
 const img = (c) => c && c.pj ? pjImg(c.pj) : AR().img(c);
@@ -215,10 +215,11 @@ const pjFan = (m, h) => { const TH = T(); let hb = null; m.traverse(o => { if (!
   const rib = new TH.Mesh(new TH.CylinderGeometry(.035, .035, .3, 8), new TH.MeshStandardMaterial({ color: 0x6b3a1a, roughness: .5 })); rib.position.y = .05; fan.add(rib);
   const F = new TH.Group(); F.add(fan); fan.position.y = -.12; hb.add(F); m.updateMatrixWorld(true); const ws = hb.getWorldScale(new TH.Vector3()).x || 1;
   F.scale.setScalar(FAN.s * h / ws); F.position.set(...FAN.p.map(v => v * h / ws)); F.rotation.set(...FAN.r); F.userData.fan = 1; m.userData.fan = F; };
+const pjYield = () => new Promise(r => setTimeout(r, 0));
 const NPC3D = ['mono', 'shafu', 'yukata', 'abuelo']; // gente y animales de los mapas (fiesta-gente.js), Meshy v6 ya de frente
 const pjMon = async (k, h) => {
   if (k === 'hakuryu' && G.FZ_HAKU) { const d = await G.FZ_HAKU.mon(h); if (d) return d; } // dragón divino: vuela y serpentea (fiesta-hakuryu.js)
-  const TH = T(), gl = await pjParse(k); if (!gl) return null; if (G.FZ_RIG) try { G.FZ_RIG(gl, k); } catch (e) { console.warn('FZ_RIG', e); } /* esqueleto girado de Meshy: se re-arma (fiesta-rig.js) */ const CA = K.CARA ? await K.CARA.fiesta(k, gl.scene).catch(() => null) : null; /* caras: parpadeo y gestos (caras.js), se pegan antes de mover huesos */ const cc0 = G.FZ_ANIM ? await G.FZ_ANIM.apply(gl, k) : false; const g = new TH.Group(), m = gl.scene;
+  const TH = T(), gl = await pjParse(k); if (!gl) return null; await pjYield(); if (G.FZ_RIG) try { G.FZ_RIG(gl, k); } catch (e) { console.warn('FZ_RIG', e); } await pjYield(); /* pausas cortas: la pantalla sigue viva mientras se arma */ /* esqueleto girado de Meshy: se re-arma (fiesta-rig.js) */ const CA = K.CARA ? await K.CARA.fiesta(k, gl.scene).catch(() => null) : null; /* caras: parpadeo y gestos (caras.js), se pegan antes de mover huesos */ await pjYield(); const cc0 = G.FZ_ANIM ? await G.FZ_ANIM.apply(gl, k) : false; await pjYield(); const g = new TH.Group(), m = gl.scene;
   if (k === 'monje' && G.FZ_ANIM && G.FZ_ANIM.clearHead) try { G.FZ_ANIM.clearHead(m, gl.animations); } catch (e) { console.warn('clearHead', e); } // brazos que no atraviesan su cabezota al festejar
   m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; if (k === 'buda' && o.material) { o.material = o.material.clone(); o.material.metalness = .85; o.material.roughness = .28; o.material.color && o.material.color.multiply(new TH.Color(1, .82, .45)); o.material.emissive && o.material.emissive.setHex(0x3a2600); } } });
   const bx = new TH.Box3().setFromObject(m), sz = new TH.Vector3(), ct = new TH.Vector3(); bx.getSize(sz); bx.getCenter(ct); const s0 = h / (sz.y || 1);
@@ -1510,6 +1511,17 @@ const open = async (players, rounds, bi = 0, test = null, res = null) => { fullO
 // ---------- menú: elegir jugadores y criaturas ----------
 // Menú de inicio tipo videojuego: 1) selección de personaje en 3D, 2) selección de mapa
 const SIG = { kitsune: ['cheer', '🔥'], komaa: ['wave', '🛡️'], komaun: ['cheer', '🛡️'], kappa: ['wave', '💧'], tengu: ['jump', '🪶'], raijin: ['cheer', '⚡'], neko: ['wave', '🐾'], ryu: ['jump', '🌊'], grulla: ['wave', '🌸'], fenix: ['jump', '🔥'], kodama: ['wave', '🍃'], buda: ['cheer', '✨'], monje: ['bow', '✨'], hakuryu: ['cheer', '✨'], inoshishi: ['jump', '🐗'], samurai: ['bow', '⚔️'], geisha: ['bow', '🌸'] };
+// Mario 2026-12-19: «se demora mucho al cargar los personajes» en la selección. Cada toque volvía a armar el personaje
+// desde cero (leer el GLB, re-armar el esqueleto, cara, animaciones: medio segundo a segundo y medio con la pantalla congelada).
+// Ahora el personaje ya armado se guarda (los 8 últimos) y al volver a tocarlo sale al instante; los modelos se bajan por adelantado.
+const CS_MEM = new Map(), CS_PEND = new Map(); G.FZ_CS_MEM = CS_MEM; const csH = () => G.FZ_SEL && G.FZ_SEL.stage ? 1.74 : 1.6;
+const csBuild = (c) => { const k = c && c.pj; if (!k) return makeMon(c, csH()); const ck = k + '|' + csH(); const m = CS_MEM.get(ck); if (m) { CS_MEM.delete(ck); CS_MEM.set(ck, m); return Promise.resolve(m); }
+  if (CS_PEND.has(ck)) return CS_PEND.get(ck); const pr = makeMon(c, csH()).then(m => { CS_PEND.delete(ck); if (m) { CS_MEM.set(ck, m); if (CS_MEM.size > 8) CS_MEM.delete(CS_MEM.keys().next().value); } return m; }, () => { CS_PEND.delete(ck); return null; }); CS_PEND.set(ck, pr); return pr; };
+// baja los modelos uno por uno y, si nadie está tocando la pantalla, deja armados los primeros (sin trabar los toques)
+const csPrefetch = (ov, ks) => { let i = 0, last = performance.now(); ov.addEventListener('pointerdown', () => { last = performance.now(); }, true);
+  const nx = () => { if (i >= ks.length || !ov.isConnected) return warm(); const k = ks[i++]; Promise.resolve(pjLoad(k)).then(() => setTimeout(nx, 60)); };
+  let w = 0; const warm = () => { if (!ov.isConnected || w >= Math.min(6, ks.length)) return; if (performance.now() - last < 1800 || CS_PEND.size) return setTimeout(warm, 700); const k = ks[w++]; csBuild({ pj: k, nick: PJ[k] }).then((m) => { const h = ov.querySelector('.fz-cs3d'); if (m && h && h._sel && h._sel.pre) h._sel.pre(m); setTimeout(warm, 500); }); };
+  setTimeout(nx, 400); };
 const csStage = (host) => {
   const TH = T(); if (!TH) return null; const r = new TH.WebGLRenderer({ antialias: true, alpha: true }); r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
   if (TH.ACESFilmicToneMapping) { r.toneMapping = TH.ACESFilmicToneMapping; r.toneMappingExposure = 1.1; } r.domElement.className = 'fz-cs-cv'; host.appendChild(r.domElement);
@@ -1534,7 +1546,8 @@ const csStage = (host) => {
     dice: (on) => { PX && PX.dice(on); if (on && cur) { root.remove(cur); cur = null; } },
     roll: async (c, boom) => { if (PX) { root.userData.want = {}; if (cur) { root.remove(cur); cur = null; } await PX.roll(); } if (dead) return; boom && boom(); return api.show(c); },
     burst: () => PX && PX.burst(),
-    show: async (c) => { const my = {}; root.userData.want = my; const m = await makeMon(c, PX ? 1.74 : 1.6); if (root.userData.want !== my || dead) return; if (cur) root.remove(cur); PX && PX.dice(false); cur = m; root.add(m); pop = 0; spin = 0;
+    pre: (m) => { if (dead || !m || m.userData.csPre === r) return; try { m.updateMatrixWorld(true); r.compile(m, cam, s); m.userData.csPre = r; } catch (e) { } }, // compila sus sombreadores antes de tocarlo
+    show: async (c) => { const my = {}; root.userData.want = my; const m = await csBuild(c); if (root.userData.want !== my || dead || !m) return; if (cur) root.remove(cur); PX && PX.dice(false); cur = m; root.add(m); pop = 0; spin = 0;
       const sg = c && c.pj && SIG[c.pj]; if (K.VOZ && c && c.pj) K.VOZ.say(c.pj, 'elige', { cut: true }); setTimeout(() => act(m, sg ? sg[0] : 'cheer', 3), 300); return m; },
     act: (n) => cur && act(cur, n, 3), dispose: () => { dead = true; try { PX && PX.dispose(); } catch (e) {} try { r.dispose(); r.forceContextLoss && r.forceContextLoss(); } catch (e) {} r.domElement.remove(); if (host._sel === api) host._sel = null; } };
   host._sel = api; return api;
@@ -1578,7 +1591,7 @@ const fiestaMain = async (P, how, test = null) => {
   if (nw.length) { const k = nw[0]; seen.push(k); K.save && K.save(P.id); sfx.fan(); const o = ovl(`<div class="modal center fz-reveal"><small>¡PERSONAJE SECRETO!</small><div class="fz-rv"><img src="${pjImg(k)}" alt=""></div><h2>${esc(PJ[k])}</h2><p>${esc(P.name)} lo logró: «${esc((PJ_SECRET.find(x => x[0] === k) || [])[2] || '')}». ¡Ya puedes jugar con este personaje!</p><button class="btn wide" id="ok">¡Genial!</button></div>`); await new Promise(r => $('#ok', o).onclick = r); o.remove(); chosen[P.id] = 'pj:' + k; }
   let act0 = 0, tab = 'pj', st3 = null; if (nw.length) rz[P.id] = false;
   const ov = document.createElement('div'); ov.className = 'fz-cs'; document.body.appendChild(ov); document.body.classList.add('pz-on');
-  const close = () => { try { K.hush && K.hush(); } catch (e) {} st3 && st3.dispose(); ov.remove(); document.body.classList.remove('pz-on'); };
+  const close = () => { try { K.hush && K.hush(); } catch (e) {} st3 && st3.dispose(); CS_MEM.clear(); ov.remove(); document.body.classList.remove('pz-on'); }; // al salir se sueltan los personajes guardados (memoria del iPad)
   const humans = () => slots.map((s, i) => [s, i]).filter(([s]) => s.kind === 'human');
   const SI = (n, e) => G.FZ_SEL ? G.FZ_SEL.ico(n) : e;
   const SB = (c) => c && c.pj && G.FZ_SEL && G.FZ_SEL.bust ? G.FZ_SEL.bust(c.pj) : img(c); // busto 3D de cabeza y pecho // íconos dibujados (fiesta-sel.js), sin emojis
@@ -1611,14 +1624,14 @@ const fiestaMain = async (P, how, test = null) => {
           : Object.entries((Q.arena || {}).coll || {}).map(([u, cc]) => `<button class="fz-card ${mine === u ? 'on' : ''}" data-u="${u}" style="--c:${col}"><img src="${A.img(cc)}" alt="" loading="lazy"><small>${esc(cc.nick || A.sp(cc.sp).forms[cc.f])}</small></button>`).join('')}</div></div>
         <div class="fz-cs-right"><div class="fz-cs3d"></div><div class="fz-name" style="--c:${col}"><span>${act0 + 1}P · ${esc(Q.name)}</span><b>${isR(Q) ? `${G.FZ_SEL ? SI('dado') : window.KCINE ? `<i class="kc-bi">${window.KCINE.emb('tablero')}</i>` : '🎲'} Azar` : esc(cName(c))}</b></div><div class="fz-cstory" hidden></div></div></div>
       <div class="fz-cs-bot"><button class="btn" id="ok">${humans().every(([s]) => ready[s.pid] || s.pid === Q.id) ? (test ? '🧪 ¡A probar! ▶' : 'Elegir tablero ▶') : '¡Listo! Siguiente jugador ▶'}</button></div>`;
-    st3 && st3.dispose(); st3 = csStage($('.fz-cs3d', ov));
+    st3 && st3.dispose(); st3 = csStage($('.fz-cs3d', ov)); if (!ov._pre) { ov._pre = 1; csPrefetch(ov, open_.filter(k => k !== 'hakuryu').sort((a, b) => (PJ_OWNER[b] === Q.id) - (PJ_OWNER[a] === Q.id))); } // modelos 3D bajados por adelantado: al tocar solo falta armarlo
     st3 && st3.color(col); if (isR(Q)) { try { K.hush && K.hush(); } catch (e) {} const d = document.createElement('div'); d.className = 'fz-cs-dice'; if (G.FZ_SEL && st3 && st3.dice) { st3.dice(true); d.classList.add('fz-3d'); } d.innerHTML = (d.classList.contains('fz-3d') ? '' : window.KCINE ? `<i class="kc-bi kc-big">${window.KCINE.emb('tablero')}</i>` : '🎲') + '<small>Se elige al azar al confirmar.<br>Toca un personaje para escogerlo.</small>'; $('.fz-cs3d', ov).appendChild(d); } else { st3 && st3.show(c); if (c.pj) say(c.pj); }
     $$('[data-az]', ov).forEach(b => b.onclick = () => { rz[Q.id] = true; ready[Q.id] = false; tone(600, 0, .08, 'sine', .06, 900); charScreen(); });
     $('#bk', ov).onclick = () => { G.FZ_NET && G.FZ_NET.stop(); close(); G.menu && G.menu(P); };
     $('#fzlive', ov).onclick = () => G.FZ_NET && G.FZ_NET.menu(net);
     $('#xch', ov).onclick = () => { if (F.f < 10) return; F.f -= 10; K.essGain(P, 10 * K.FICHA_ESS); K.save(P.id); sfx.coin(3); K.toast(`+${10 * K.FICHA_ESS} ✨ Esencia`); charScreen(); };
     $$('[data-tab]', ov).forEach(b => b.onclick = () => { tab = b.dataset.tab; charScreen(); });
-    $$('[data-u]', ov).forEach(b => b.onclick = () => { const u = b.dataset.u; if (u.startsWith('pj:') && resv(u.slice(3), Q.id)) { K.toast(`Es el personaje de ${(K.state.profiles[PJ_OWNER[u.slice(3)]] || {}).name || 'otro jugador'}: solo se libera si elige otro`); return; } if (takenBy(u)) { K.toast('Ese personaje ya lo eligió otro jugador'); return; } chosen[Q.id] = u; ready[Q.id] = false; if (isR(Q)) { rz[Q.id] = false; charScreen(); pickFx(myC(Q)); return; } const c2 = myC(Q);
+    $$('[data-u]', ov).forEach(b => b.onclick = () => { const u = b.dataset.u; if (u.startsWith('pj:') && resv(u.slice(3), Q.id)) { K.toast(`Es el personaje de ${(K.state.profiles[PJ_OWNER[u.slice(3)]] || {}).name || 'otro jugador'}: solo se libera si elige otro`); return; } if (takenBy(u)) { K.toast('Ese personaje ya lo eligió otro jugador'); return; } chosen[Q.id] = u; ready[Q.id] = false; const c2 = myC(Q); if (isR(Q)) { rz[Q.id] = false; /* de Azar a un personaje sin rehacer la pantalla (antes se volvía a crear todo el 3D y tardaba) */ const dz = $('.fz-cs-dice', ov); if (dz) dz.remove(); const em = $(`[data-sl="${act0}"] .fz-cs-em`, ov); if (em) em.outerHTML = `<img src="${SB(c2)}" alt="">`; if (!st3) { charScreen(); pickFx(c2); return; } }
       $$('.fz-card', ov).forEach(x => x.classList.toggle('on', x === b)); $('.fz-name b', ov).textContent = cName(c2); const sl = $(`[data-sl="${act0}"] img`, ov); if (sl) sl.src = SB(c2);
       st3 && st3.show(c2); pickFx(c2); if (c2.pj) say(c2.pj); else { const bb = $('.fz-cstory', ov); bb.hidden = true; try { K.hush && K.hush(); } catch (e) {} } });
     $$('[data-sl]', ov).forEach(d => d.onclick = (e) => { if (e.target.closest('[data-who]')) return; const i = +d.dataset.sl; if (slots[i].kind !== 'human') return; act0 = i; charScreen(); });
