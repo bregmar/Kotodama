@@ -12,13 +12,80 @@ const TAU = Math.PI * 2;
 
 // cilindro delgado que une dos puntos (cuerdas)
 const linkTo = (m, a, b) => { const TH = T(), d = b.clone().sub(a), l = d.length(); m.position.copy(a).addScaledVector(d, .5); m.scale.set(1, Math.max(.001, l), 1); m.quaternion.setFromUnitVectors(new TH.Vector3(0, 1, 0), d.normalize()); };
-const rope = (c = 0xe8d9a8, r = .025) => { const TH = T(); return mesh(new TH.CylinderGeometry(r, r, 1, 6), Mt(c, { roughness: 1 })); };
+const rope = (r = .028, a, b) => { const TH = T(); return mesh(new TH.CylinderGeometry(r, r, 1, 8), cordMat(a || '#efe2b8', b || '#b9a576', 14)); };
+
+// ---------- acabado premium (pedido de Mario, 2026-12-19: nivel consola) ----------
+const ctex = (w, h, f, rep) => { const TH = T(), c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new TH.CanvasTexture(c); t.colorSpace = 'srgb'; t.anisotropy = 4; if (rep) t.wrapS = t.wrapT = TH.RepeatWrapping; return t; };
+// torneado propio (el three recortado no trae Lathe): pts = [[radio, y, v?], ...]; sin v usa el largo del perfil
+const lathe = (pts, seg = 32) => { const TH = T(), pos = [], uv = [], idx = [], np = pts.length, Ls = [0];
+  for (let j = 1; j < np; j++) Ls.push(Ls[j - 1] + Math.hypot(pts[j][0] - pts[j - 1][0], pts[j][1] - pts[j - 1][1]));
+  for (let i = 0; i <= seg; i++) { const a = i / seg * TAU, s = Math.sin(a), c = Math.cos(a); for (let j = 0; j < np; j++) { pos.push(pts[j][0] * s, pts[j][1], pts[j][0] * c); uv.push(i / seg, pts[j][2] ?? Ls[j] / Ls[np - 1]); } }
+  for (let i = 0; i < seg; i++) for (let j = 0; j < np - 1; j++) { const a = i * np + j, b = a + np, c = b + 1, d = a + 1; idx.push(a, b, d, b, c, d); }
+  const g = new TH.BufferGeometry(); g.setIndex(idx); g.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new TH.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g; };
+// junta varias geometrías (con su matriz) en una sola: menos llamadas de dibujo
+const merge = (parts) => { const TH = T(), pos = [], nor = []; parts.forEach(([g, m]) => { const q = (g.index ? g.toNonIndexed() : g.clone()); q.applyMatrix4(m); pos.push(...q.attributes.position.array); nor.push(...q.attributes.normal.array); });
+  const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new TH.Float32BufferAttribute(nor, 3)); return g; };
+const mtx = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) => { const TH = T(), o = new TH.Object3D(); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.scale.set(sx, sy, sz); o.updateMatrix(); return o.matrix; };
+// madera del shumoku (zelkova): veta a lo largo, nudos y grietas finas
+let _logT = null; const logTex = () => _logT || (_logT = ctex(512, 512, (g, W, H) => { const gr = g.createLinearGradient(0, 0, W, 0); gr.addColorStop(0, '#a87442'); gr.addColorStop(.25, '#c8945a'); gr.addColorStop(.5, '#b8824c'); gr.addColorStop(.75, '#cf9c62'); gr.addColorStop(1, '#a87442'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  for (let k = 0; k < 110; k++) { const x0 = rnd(0, W), ph = rnd(0, 6), am = rnd(2, 10); g.strokeStyle = `rgba(${rnd(70, 110) | 0},${rnd(40, 60) | 0},${rnd(18, 30) | 0},${rnd(.15, .45)})`; g.lineWidth = rnd(.6, 2.8); g.beginPath(); for (let y = 0; y <= H; y += 8) g.lineTo(x0 + Math.sin(y / H * TAU * 2 + ph) * am, y); g.stroke(); }
+  for (let k = 0; k < 4; k++) { const x = rnd(40, W - 40), y = rnd(60, H - 60); for (let r = 16; r > 2; r -= 3) { g.strokeStyle = `rgba(70,38,16,${.5 - r / 50})`; g.lineWidth = 1.5; g.beginPath(); g.ellipse(x, y, r * .7, r * 1.6, 0, 0, 7); g.stroke(); } }
+  for (let k = 0; k < 10; k++) { g.strokeStyle = 'rgba(50,28,12,.5)'; g.lineWidth = 1; const x = rnd(0, W), y = rnd(0, H); g.beginPath(); g.moveTo(x, y); g.lineTo(x + rnd(-3, 3), y + rnd(30, 90)); g.stroke(); } }, 1));
+// cara del tronco: anillos de crecimiento, grietas y la marca oscura de tanto golpear
+const endTex = (hit) => ctex(256, 256, (g, W, H) => { g.fillStyle = '#c99a62'; g.fillRect(0, 0, W, H); for (let r = 126; r > 2; r -= rnd(4, 9)) { g.strokeStyle = `rgba(110,64,28,${rnd(.25, .55)})`; g.lineWidth = rnd(1, 3); g.beginPath(); g.ellipse(128 + rnd(-3, 3), 128 + rnd(-3, 3), r, r * rnd(.95, 1.02), 0, 0, 7); g.stroke(); }
+  for (let k = 0; k < 5; k++) { const a = rnd(0, 6.28), r0 = rnd(10, 40); g.strokeStyle = 'rgba(60,30,10,.7)'; g.lineWidth = 2; g.beginPath(); g.moveTo(128 + Math.cos(a) * r0, 128 + Math.sin(a) * r0); g.lineTo(128 + Math.cos(a + rnd(-.1, .1)) * 118, 128 + Math.sin(a) * 118); g.stroke(); }
+  g.strokeStyle = '#6a3c18'; g.lineWidth = 10; g.beginPath(); g.arc(128, 128, 123, 0, 7); g.stroke();
+  if (hit) { const gr = g.createRadialGradient(128, 128, 0, 128, 128, 90); gr.addColorStop(0, 'rgba(40,22,10,.75)'); gr.addColorStop(1, 'rgba(40,22,10,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H); } });
+// cuerda trenzada (dos colores en espiral)
+const cordTex = (a = '#efe2b8', b = '#b9a576') => ctex(32, 128, (g, W, H) => { g.fillStyle = a; g.fillRect(0, 0, W, H); g.strokeStyle = b; g.lineWidth = 6; for (let y = -W; y < H + W; y += 12) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y + W * .8); g.stroke(); } g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 1.5; for (let y = -W; y < H + W; y += 12) { g.beginPath(); g.moveTo(0, y + 6); g.lineTo(W, y + 6 + W * .8); g.stroke(); } }, 1);
+const ropeT = {}; const cordMat = (a, b, rep = 14) => { const k = a + b + rep; if (!ropeT[k]) { const t = cordTex(a, b); t.repeat.set(1, rep); ropeT[k] = Mt(0xffffff, { map: t, roughness: .95 }); } return ropeT[k]; };
+let _frT = null; const fringeTex = () => _frT || (_frT = ctex(128, 32, (g, W, H) => { g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); for (let x = 0; x < W; x += 3) { g.fillStyle = `rgba(0,0,0,${rnd(.08, .3)})`; g.fillRect(x, 0, 1.2, H); } }));
+// borla (fusa) que cuelga: nudo, cuello y flecos
+const tassel = (c, s = 1) => { const TH = T(), g = new TH.Group(), m = Mt(c, { roughness: .85 }); g.add(mesh(new TH.SphereGeometry(.05 * s, 10, 8), m, 0, 0, 0)); g.add(mesh(new TH.CylinderGeometry(.03 * s, .03 * s, .05 * s, 10), Mt(0xe8bc50, { metalness: .35, roughness: .3 }), 0, -.06 * s, 0));
+  const fr = mesh(new TH.CylinderGeometry(.035 * s, .07 * s, .26 * s, 14, 1, true), Mt(c, { map: fringeTex(), roughness: .9, side: 2 }), 0, -.21 * s, 0); g.add(fr); return g; };
+// bonshō: perfil de la campana (radio, y, v); v = altura normalizada para pintar bandas, paneles y loto
+const BY0 = -1.87, BY1 = -.1, bv = (y) => (y - BY0) / (BY1 - BY0);
+const BELL = [[0, -.1], [.16, -.12], [.3, -.18], [.4, -.28], [.45, -.42], [.465, -.6], [.47, -.9], [.48, -1.2], [.5, -1.5], [.53, -1.7], [.56, -1.8], [.565, -1.86], [.53, -1.875], [.47, -1.75, 0], [.44, -1.4, 0], [.42, -.8, 0], [.36, -.45, 0], [0, -.36, 0]].map(p => p.length > 2 ? p : [p[0], p[1], bv(p[1])]);
+const bellR = (y) => { for (let k = 1; k < 12; k++) { const a = BELL[k - 1], b = BELL[k]; if (y <= a[1] && y >= b[1]) return a[0] + (b[0] - a[0]) * (a[1] - y) / (a[1] - b[1]); } return .47; };
+// textura de bronce con pátina: obi (bandas) arriba, en medio y abajo, kesadasuki (bandas verticales dobles), paneles y loto del tsukiza
+let _bellT = null; const bellTex = () => _bellT || (_bellT = ctex(1024, 512, (g, W, H) => { const yc = (y) => (1 - bv(y)) * H;
+  g.fillStyle = '#4c6244'; g.fillRect(0, 0, W, H);
+  for (let k = 0; k < 900; k++) { g.fillStyle = `rgba(${rnd(80, 130) | 0},${rnd(150, 190) | 0},${rnd(130, 160) | 0},${rnd(.06, .22)})`; g.beginPath(); g.arc(rnd(0, W), rnd(0, H), rnd(2, 12), 0, 7); g.fill(); } // verdín
+  for (let k = 0; k < 260; k++) { g.fillStyle = `rgba(30,24,14,${rnd(.05, .2)})`; const x = rnd(0, W); g.fillRect(x, rnd(0, H), rnd(1, 3), rnd(20, 120)); } // escurridos
+  const band = (y0, y1, c = '#7a6a3c') => { const a = yc(y0), b = yc(y1); g.fillStyle = c; g.globalAlpha = .85; g.fillRect(0, a, W, b - a); g.globalAlpha = 1; g.fillStyle = 'rgba(255,230,160,.35)'; g.fillRect(0, a, W, 2); g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, b - 2, W, 2); };
+  band(-.5, -.56); band(-.98, -1.06); band(-1.5, -1.58); band(-1.66, -1.86, '#6a5a32');
+  // karakusa (enredadera) en la banda de abajo
+  g.strokeStyle = 'rgba(200,170,100,.55)'; g.lineWidth = 3; for (let x = 0; x < W; x += 48) { g.beginPath(); g.arc(x + 24, (yc(-1.7) + yc(-1.82)) / 2, 14, Math.PI * .2, Math.PI * 1.6); g.stroke(); }
+  for (const u of [.125, .375, .625, .875]) for (const dx of [-10, 10]) { g.fillStyle = '#7a6a3c'; g.globalAlpha = .85; g.fillRect(u * W + dx - 4, yc(-.5), 8, yc(-1.5) - yc(-.5)); g.globalAlpha = 1; g.fillStyle = 'rgba(255,230,160,.3)'; g.fillRect(u * W + dx - 4, yc(-.5), 2, yc(-1.5) - yc(-.5)); }
+  // tsukiza (loto) a los dos lados (u = .25 y .75)
+  for (const u of [.25, .75]) { const cx = u * W, cy = yc(-1.2); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; g.fillStyle = '#8a7a44'; g.beginPath(); g.ellipse(cx + Math.cos(a) * 20, cy + Math.sin(a) * 20, 18, 9, a, 0, 7); g.fill(); g.strokeStyle = 'rgba(40,30,10,.6)'; g.lineWidth = 2; g.stroke(); }
+    g.fillStyle = '#a8955a'; g.beginPath(); g.arc(cx, cy, 14, 0, 7); g.fill(); }
+  // texto grabado (lámina de inscripción) en el panel de abajo al frente
+  g.fillStyle = 'rgba(20,24,14,.45)'; for (let c = 0; c < 4; c++) for (let r = 0; r < 6; r++) g.fillRect(W * .5 - 34 + c * 18, yc(-1.12) + r * 14, 10, 8);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 6; r++) g.fillRect(-34 + c * 18 + (c < 2 ? W : 0), yc(-1.12) + r * 14, 10, 8); }));
+// loto del tsukiza (pétalos en relieve)
+let _lotT = null; const lotusTex = () => _lotT || (_lotT = ctex(256, 256, (g, W, H) => { g.translate(128, 128); for (const [n, r, c] of [[12, 112, '#7a6a36'], [8, 80, '#a8945a']]) for (let k = 0; k < n; k++) { g.save(); g.rotate(k / n * TAU); const gr = g.createLinearGradient(0, 0, 0, -r); gr.addColorStop(0, '#5a4a20'); gr.addColorStop(1, c); g.fillStyle = gr; g.beginPath(); g.ellipse(0, -r * .55, r * .2, r * .48, 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(30,20,6,.7)'; g.lineWidth = 3; g.stroke(); g.restore(); }
+  g.fillStyle = '#c8b070'; g.beginPath(); g.arc(0, 0, 34, 0, 7); g.fill(); g.fillStyle = '#6a5a28'; for (let k = 0; k < 7; k++) { const a = k / 7 * TAU; g.beginPath(); g.arc(Math.cos(a) * 18, Math.sin(a) * 18, 5, 0, 7); g.fill(); } }));
+// botones nyū (4 paneles × 3 × 3) en una sola malla
+let _nyu = null; const nyuGeo = () => { if (_nyu) return _nyu; const TH = T(), b = new TH.SphereGeometry(.03, 8, 6), parts = [];
+  for (let p = 0; p < 4; p++) for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) { const a = (p * .25 + (c - 1) * .068) * TAU, y = -.65 - r * .13, rr = bellR(y) + .006; parts.push([b, mtx(Math.sin(a) * rr, y, Math.cos(a) * rr, 0, a, 0, 1, 1, .75)]); }
+  return (_nyu = merge(parts)); };
+// madera de la tarima (hinoki): tablones con juntas y clavos
+const plankTex = () => ctex(512, 512, (g, W, H) => { g.fillStyle = '#d9b07a'; g.fillRect(0, 0, W, H); const n = 6, h = H / n;
+  for (let r = 0; r < n; r++) { g.fillStyle = `rgba(${Math.random() < .5 ? '255,235,200' : '90,50,20'},${rnd(.04, .12)})`; g.fillRect(0, r * h, W, h);
+    for (let k = 0; k < 16; k++) { const y0 = r * h + rnd(4, h - 4), ph = rnd(0, 6), f = rnd(1, 2); g.strokeStyle = `rgba(100,60,25,${rnd(.12, .35)})`; g.lineWidth = rnd(.6, 2); g.beginPath(); for (let x = 0; x <= W; x += 8) g.lineTo(x, y0 + Math.sin(x / W * TAU * f + ph) * 2.5); g.stroke(); }
+    g.fillStyle = 'rgba(40,22,10,.55)'; g.fillRect(0, r * h, W, 2.5); g.fillStyle = 'rgba(255,240,210,.25)'; g.fillRect(0, r * h + 2.5, W, 1.5);
+    const cut = rnd(80, 430); g.fillStyle = 'rgba(40,22,10,.45)'; g.fillRect(cut, r * h, 2, h); for (const x of [cut - 14, cut + 14]) { g.fillStyle = 'rgba(30,20,12,.7)'; g.beginPath(); g.arc(x, r * h + h / 2, 2.6, 0, 7); g.fill(); } } }, 1);
+let _granT = null; const granTex = () => _granT || (_granT = ctex(256, 256, (g, W, H) => { g.fillStyle = '#8f8a80'; g.fillRect(0, 0, W, H); for (let k = 0; k < 3000; k++) { const v = rnd(70, 200) | 0; g.fillStyle = `rgba(${v},${v},${v - 6},${rnd(.2, .5)})`; g.fillRect(rnd(0, W), rnd(0, H), rnd(1, 2.5), rnd(1, 2.5)); } }, 1));
+// papel encerado del chōchin: costillas de bambú y luz que se cuela
+let _ribT = null; const ribTex = () => _ribT || (_ribT = ctex(128, 256, (g, W, H) => { const gr = g.createLinearGradient(0, 0, W, 0); gr.addColorStop(0, '#d8d8d8'); gr.addColorStop(.5, '#ffffff'); gr.addColorStop(1, '#d8d8d8'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  for (let y = 8; y < H; y += 16) { g.fillStyle = 'rgba(60,40,20,.35)'; g.fillRect(0, y, W, 2.5); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(0, y + 2.5, W, 1); } }, 1));
 
 // arce japonés (momiji) de colores de otoño
 const momiji = (s = 1) => { const TH = T(), g = new TH.Group(); g.add(mesh(new TH.CylinderGeometry(.12 * s, .2 * s, 1.6 * s, 7), Mt(0x6b3a1f), 0, .8 * s, 0));
   const cs = [0xe5391f, 0xf26b1d, 0xf7b32b, 0xd62a4e]; for (let k = 0; k < 5; k++) { const b = mesh(new TH.IcosahedronGeometry(rnd(.65, .95) * s, 0), Mt(cs[k % 4], { flatShading: true, roughness: .8 })); b.position.set(rnd(-.7, .7) * s, rnd(1.8, 2.6) * s, rnd(-.5, .5) * s); g.add(b); } return g; };
 // farolito de papel (chōchin)
-const chochin = (c = 0xd8342a) => { const TH = T(), g = new TH.Group(); const b = mesh(new TH.SphereGeometry(.17, 14, 10), new TH.MeshStandardMaterial({ color: c, roughness: .7, emissive: 0x000000 })); b.scale.y = 1.25; g.add(b);
+const chochin = (c = 0xd8342a) => { const TH = T(), g = new TH.Group(); const b = mesh(new TH.SphereGeometry(.17, 20, 14), new TH.MeshStandardMaterial({ color: c, map: ribTex(), roughness: .7, emissive: 0x000000 })); b.scale.y = 1.25; g.add(b);
   g.add(mesh(new TH.CylinderGeometry(.09, .09, .05, 10), Mt(0x222222), 0, .22, 0)); g.add(mesh(new TH.CylinderGeometry(.09, .09, .05, 10), Mt(0x222222), 0, -.22, 0)); g.userData.b = b; return g; };
 
 // fondo: atardecer saturado, montañas lejanas con un volcán nevado, pagoda, salón, torii, arces rojos y faroles
@@ -68,7 +135,13 @@ MINI.campana = { n: 'Columpio del Gong', e: '🔔',
     const P = [];
     for (let i = 0; i < n; i++) { const [x, y, z] = pos(i), g = new TH.Group(); g.position.set(x, y, z); sc.add(g); const pc = col(i);
       // plataforma de piedra con borde del color del jugador
-      g.add(mesh(new TH.BoxGeometry(3.5, .22, 2.4), Mt(0xd9d1c0, { roughness: .95 }), -.1, .11, .2)); const edge = mesh(new TH.BoxGeometry(3.56, .08, 2.46), Mt(pc, { emissive: pc, emissiveIntensity: .25 }), -.1, .24, .2); g.add(edge);
+      // (premium) zócalo de granito, tarima de hinoki y marco laqueado del color del jugador con herrajes dorados
+      const gr0 = granTex(); g.add(mesh(new TH.BoxGeometry(3.56, .14, 2.46), Mt(0xffffff, { map: gr0, roughness: .95 }), -.1, .07, .2));
+      const pt = plankTex(); pt.repeat.set(1.6, 1.1); g.add(mesh(new TH.BoxGeometry(3.3, .08, 2.2), Mt(0xffffff, { map: pt, roughness: .6 }), -.1, .17, .2));
+      const em = Mt(pc, { roughness: .28, metalness: .1, emissive: pc, emissiveIntensity: .25 }), gld = Mt(0xe8bc50, { metalness: .35, roughness: .3, emissive: 0x3a2800, emissiveIntensity: .4 }); let edge = null;
+      for (const s of [-1, 1]) { const e1 = mesh(new TH.BoxGeometry(3.46, .1, .12), em, -.1, .19, .2 + s * 1.17); g.add(e1); edge = edge || e1; g.add(mesh(new TH.BoxGeometry(.12, .1, 2.22), em, -.1 + s * 1.67, .19, .2)); }
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(mesh(new TH.BoxGeometry(.2, .12, .2), gld, -.1 + sx * 1.67, .2, .2 + sz * 1.17));
+      for (const sx of [-1, 1]) g.add(mesh(new TH.BoxGeometry(.5, .014, .05), gld, -.1 + sx * .9, .245, 1.37)); // tiras doradas sobre el marco
       // campanario: postes rojos atrás, vigas y techo
       for (const px of [-1.55, 1.25]) { g.add(mesh(new TH.CylinderGeometry(.11, .13, 3.6, 10), wood, px, 1.9, -.65)); g.add(mesh(new TH.BoxGeometry(.34, .22, .34), dark, px, .33, -.65)); g.add(mesh(new TH.BoxGeometry(.18, .18, .95), wood, px, PY + .05, -.2)); }
       g.add(mesh(new TH.BoxGeometry(3.3, .22, .24), wood, -.15, PY + .05, .22)); g.add(mesh(new TH.BoxGeometry(3.3, .22, .24), wood, -.15, PY + .05, -.65));
@@ -80,23 +153,32 @@ MINI.campana = { n: 'Columpio del Gong', e: '🔔',
       const lamps = []; for (let k = 0; k < 4; k++) { const c = chochin(pc); c.userData.pc = pc; c.position.set(-1.45 + k * .48, PY - .36, .32); g.add(c); g.add(mesh(new TH.CylinderGeometry(.012, .012, .2, 4), Mt(0x222222), -1.45 + k * .48, PY - .1, .32)); lamps.push(c); }
       // campana de bronce
       const bell = new TH.Group(); bell.position.set(.62, PY - .05, 0); g.add(bell);
-      bell.add(mesh(new TH.CylinderGeometry(.04, .04, .3, 6), Mt(0x222222), 0, -.05, 0)); bell.add(mesh(new TH.TorusGeometry(.12, .045, 6, 12), bronze, 0, -.2, 0));
-      bell.add(mesh(new TH.SphereGeometry(.46, 20, 10, 0, TAU, 0, Math.PI / 2), bronze, 0, -.6, 0)); bell.add(mesh(new TH.CylinderGeometry(.46, .56, 1.25, 24, 1, true), Mt(0x4f6a4a, { metalness: .6, roughness: .38, side: 2 }), 0, -1.22, 0));
-      for (let k = 0; k < 3; k++) { const rr = mesh(new TH.TorusGeometry(.48 + k * .035, .025, 4, 24), gold, 0, -.75 - k * .42, 0); rr.rotation.x = Math.PI / 2; bell.add(rr); }
-      for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) { const a = -.9 + c * .6; bell.add(mesh(new TH.SphereGeometry(.035, 6, 4), gold, Math.sin(a) * .47, -.72 - r * .14, Math.cos(a) * .47)); } // botoncitos (chi)
-      const boss = mesh(new TH.CylinderGeometry(.14, .14, .08, 16), gold, -.53, -1.2, 0); boss.rotation.z = Math.PI / 2; bell.add(boss); // donde pega el tronco
+      // (premium) bonshō torneado: ryūzu (asa de dragones) con hōju, cuerpo con pátina, bandas, kesadasuki, botones nyū y tsukiza de loto
+      const bz = Mt(0xffffff, { map: bellTex(), metalness: .3, roughness: .45, side: 2 }), bzD = Mt(0x6d7a50, { metalness: .35, roughness: .38 }), iron = Mt(0x26262c, { metalness: .6, roughness: .45 });
+      bell.add(mesh(new TH.CylinderGeometry(.03, .03, .16, 8), iron, 0, .03, 0)); bell.add(mesh(new TH.TorusGeometry(.05, .014, 6, 14), iron, 0, -.03, 0));
+      const ry = mesh(new TH.TorusGeometry(.12, .04, 10, 20, Math.PI), bzD, 0, -.09, 0); bell.add(ry); for (const s of [-1, 1]) { bell.add(mesh(new TH.SphereGeometry(.055, 10, 8), bzD, s * .12, -.1, 0)); bell.add(mesh(new TH.ConeGeometry(.03, .09, 8), bzD, s * .17, -.1, 0).rotateZ(s * Math.PI / 2)); }
+      bell.add(mesh(new TH.SphereGeometry(.045, 10, 8), bzD, 0, .08, 0)); bell.add(mesh(new TH.ConeGeometry(.03, .07, 8), bzD, 0, .14, 0));
+      bell.add(mesh(lathe(BELL, 40), bz)); bell.add(mesh(nyuGeo(), Mt(0x8a9258, { metalness: .35, roughness: .32 })));
+      for (const [y, r] of [[-.53, .012], [-1.02, .014], [-1.54, .012], [-1.86, .02]]) { const rr = mesh(new TH.TorusGeometry(bellR(y) + .004, r, 5, 48), bzD, 0, y, 0); rr.rotation.x = Math.PI / 2; bell.add(rr); }
+      const boss = mesh(new TH.CylinderGeometry(.13, .15, .05, 24), [Mt(0x9a8a50, { metalness: .35, roughness: .3 }), bzD, bzD], -bellR(-1.2) - .01, -1.2, 0); boss.rotation.z = Math.PI / 2; bell.add(boss); // tsukiza, donde pega el tronco
+      const lot = mesh(new TH.CircleGeometry(.13, 24), Mt(0xffffff, { map: lotusTex(), metalness: .3, roughness: .35, transparent: true }), -bellR(-1.2) - .037, -1.2, 0); lot.rotation.y = -Math.PI / 2; bell.add(lot);
       const bglow = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffd23a, transparent: true, opacity: 0, depthWrite: false, blending: TH.AdditiveBlending })); bglow.scale.set(3, 3, 1); bglow.position.set(0, -1.1, .2); bell.add(bglow);
       // tronco (shumoku) colgado de 2 cuerdas paralelas: se columpia sin girar
-      const log = new TH.Group(); g.add(log); const lm = mesh(new TH.CylinderGeometry(.17, .17, HL * 2, 14), Mt(0xc89456, { roughness: .8 })); lm.rotation.z = Math.PI / 2; log.add(lm);
-      for (const s of [-1, 1]) { const cp = mesh(new TH.CylinderGeometry(.18, .18, .06, 14), Mt(pc, { emissive: pc, emissiveIntensity: .3 }), s * HL, 0, 0); cp.rotation.z = Math.PI / 2; log.add(cp); }
-      const ra = rope(), rb = rope(), pull = rope(0xf3e1b0, .03); g.add(ra, rb, pull); for (const s of [-1, 1]) g.add(mesh(new TH.TorusGeometry(.06, .02, 4, 8), dark, PX + s * .38, PY - .06, 0));
+      // (premium) shumoku de zelkova: veta, caras con anillos (la que golpea, gastada), aros de hierro, cuerdas trenzadas amarradas y borlas del color del jugador
+      const log = new TH.Group(); g.add(log); const lm = mesh(new TH.CylinderGeometry(.17, .17, HL * 2, 20, 1), [Mt(0xffffff, { map: logTex(), roughness: .7 }), Mt(0xffffff, { map: endTex(true), roughness: .8 }), Mt(0xffffff, { map: endTex(false), roughness: .8 })]); lm.rotation.z = -Math.PI / 2; log.add(lm);
+      for (const s of [-1, 1]) { const ib = mesh(new TH.TorusGeometry(.176, .016, 6, 28), iron, s * (HL - .09), 0, 0); ib.rotation.y = Math.PI / 2; log.add(ib);
+        const rw = mesh(new TH.TorusGeometry(.18, .026, 6, 24), cordMat('#efe2b8', '#b9a576', 6), s * .38, 0, 0); rw.rotation.y = Math.PI / 2; log.add(rw); const rw2 = rw.clone(); rw2.position.x = s * .33; log.add(rw2); }
+      const cc = mesh(new TH.TorusGeometry(.18, .03, 6, 24), cordMat(C.COLS[i], '#ffffff', 6), 0, 0, 0); cc.rotation.y = Math.PI / 2; log.add(cc);
+      for (const dx of [-.06, .06]) { const tl = tassel(pc, 1.1); tl.position.set(dx, -.2, .02); log.add(tl); log.add(mesh(new TH.CylinderGeometry(.008, .008, .06, 4), cordMat(C.COLS[i], '#ffffff', 2), dx, -.17, .02)); }
+      const ra = rope(), rb = rope(), pull = rope(.034, C.COLS[i], '#ffffff'); g.add(ra, rb, pull); for (const s of [-1, 1]) { g.add(mesh(new TH.TorusGeometry(.06, .02, 6, 12), iron, PX + s * .38, PY - .06, 0)); g.add(mesh(new TH.BoxGeometry(.16, .04, .16), iron, PX + s * .38, PY + .0, 0)); }
+      const pt2 = tassel(pc, 1.4); g.add(pt2);
       // anillo que se cierra (en la posición de atrás del todo) y letrero ¡AHORA!
       const ring = new TH.Sprite(new TH.SpriteMaterial({ map: ringTex(C.COLS[i]), transparent: true, depthWrite: false, depthTest: false })); ring.renderOrder = 9; g.add(ring);
       const tgt = new TH.Sprite(new TH.SpriteMaterial({ map: ringTex('#ffffff'), transparent: true, opacity: .45, depthWrite: false, depthTest: false })); tgt.renderOrder = 8; g.add(tgt);
       const now = labelSprite('¡AHORA!', '#ffe14a', 512, 92); now.visible = false; g.add(now);
       const mon = await C.makeMon(S0.pl[i].c, 1.15); mon.position.set(-1.25, .24, 1.05); g.add(mon);
       g.userData.tagY = PY + 1.7;
-      P.push({ g, bell, bglow, log, ra, rb, pull, ring, tgt, now, lamps, mon, edge, pw: 0, A: .1, th: rnd(.6, 1.6), om: 3.5, win: .6, pushed: false, idle: 0, armed: false, ring2: 0, cool: 0, gongs: 0, flash: 0, cpu: G.FZ_CPU(S0.pl[i]), skill: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'g', rnd(.62, .82)), err: 0 }); }
+      P.push({ g, bell, bglow, log, ptas: pt2, ra, rb, pull, ring, tgt, now, lamps, mon, edge, pw: 0, A: .1, th: rnd(.6, 1.6), om: 3.5, win: .6, pushed: false, idle: 0, armed: false, ring2: 0, cool: 0, gongs: 0, flash: 0, cpu: G.FZ_CPU(S0.pl[i]), skill: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'g', rnd(.62, .82)), err: 0 }); }
     // cámara: todos completos y de frente
     if (two) st.look(new TH.Vector3(0, 3.6, ZB * .38), 11.4, 7.6); else { const cv = F.camFor(st, n, W, 6); st.look(new TH.Vector3(-.2, 2.1, 0), cv.d * .92, cv.h * .62); }
     st.camP.copy(st.camT);
@@ -120,6 +202,9 @@ MINI.campana = { n: 'Columpio del Gong', e: '🔔',
       // cada gong: más rápido y distinto (no lineal), ventana más justa
       p.pw = 1; lit(p); p.om = Math.min(6, rnd(3.5, 4.3) + p.gongs * rnd(.2, .45)); p.win = Math.max(.36, .6 - p.gongs * .05); p.A = AMP(4); };
     P.forEach(lit);
+    // (premium) el tronco y sus cuerdas ya cuelgan en su lugar durante la cuenta regresiva (antes salían hasta empezar)
+    P.forEach(p => { const c = logAt(p, -p.A * Math.cos(p.th)); p.log.position.copy(c); linkTo(p.ra, new TH.Vector3(PX - .38, PY - .06, 0), c.clone().add(new TH.Vector3(-.38, .12, 0))); linkTo(p.rb, new TH.Vector3(PX + .38, PY - .06, 0), c.clone().add(new TH.Vector3(.38, .12, 0)));
+      const hand = p.mon.position.clone().add(new TH.Vector3(.22, .78, .05)); linkTo(p.pull, hand, c.clone().add(new TH.Vector3(-HL, 0, 0))); p.ptas.position.copy(hand).add(new TH.Vector3(-.04, -.04, 0)); p.ring.visible = false; });
     const off = C.pads(S0.pl, 'tap', tap); await C.countdown(); st._fzGo = true; const ck = F.clock(D);
     await F.runLoop(st, (t, dt) => { ck.set(t); tick(t, dt);
       P.forEach((p, i) => { p.cool -= dt; const m0 = ((p.th % TAU) + TAU) % TAU; p.th += dt * p.om; const m1 = ((p.th % TAU) + TAU) % TAU;
@@ -129,7 +214,7 @@ MINI.campana = { n: 'Columpio del Gong', e: '🔔',
         if (p.armed && a >= AC) { a = AC; gong(p, i); p.th = Math.PI + .35; } // rebote
         const c = logAt(p, a); p.log.position.copy(c); p.log.rotation.z = Math.sin(t * 3 + i) * .02;
         linkTo(p.ra, new TH.Vector3(PX - .38, PY - .06, 0), c.clone().add(new TH.Vector3(-.38, .12, 0))); linkTo(p.rb, new TH.Vector3(PX + .38, PY - .06, 0), c.clone().add(new TH.Vector3(.38, .12, 0)));
-        const hand = p.mon.position.clone().add(new TH.Vector3(.22, .78, .05)); linkTo(p.pull, hand, c.clone().add(new TH.Vector3(-HL, 0, 0)));
+        const hand = p.mon.position.clone().add(new TH.Vector3(.22, .78, .05)); linkTo(p.pull, hand, c.clone().add(new TH.Vector3(-HL, 0, 0))); p.ptas.position.copy(hand).add(new TH.Vector3(-.04, -.04, 0));
         p.mon.userData.lean = Math.max(0, (p.mon.userData.lean || 0) - dt * .8) + Math.max(0, -a) * .25;
         // anillo: se cierra en la mitad de ciclo antes del punto de atrás
         const m = ((p.th % TAU) + TAU) % TAU, rem = TAU - m, back = logAt(p, -AMP(Math.min(4, p.pw))); p.tgt.position.copy(back); p.ring.position.copy(back); p.now.position.copy(back).add(new TH.Vector3(0, .85, .2));

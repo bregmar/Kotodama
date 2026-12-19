@@ -13,6 +13,67 @@ const pop = (st, sc, at, txt, color = '#fff') => { const C = X(), TH = T(), key 
   const s = new TH.Sprite(new TH.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); s.scale.set(3.6, .75, 1); s.position.copy(at); sc.add(s); const y0 = at.y;
   st.tween(900, (k) => { s.position.y = y0 + k * 1.2; s.material.opacity = 1 - Math.max(0, k - .5) * 2; }).then(() => { sc.remove(s); s.material.dispose(); }); };
 
+// ===================== Utilería premium (2026-12-19, Mario: «todo nivel Switch 2») =====================
+// ruido suave por posición: los vértices repetidos se mueven igual (sin grietas)
+const nz3 = (x, y, z, s) => Math.sin(x * 3.1 + s) * Math.sin(y * 2.7 + s * 1.7) * .5 + Math.sin(z * 4.3 - s * 2.1 + x * 1.9) * .3 + Math.sin((x + y + z) * 7.3 + s * 3.3) * .2;
+// bulto irregular (piedra de río, montón de nieve, wasabi): icosaedro deformado con la base aplanada
+const blobGeo = (seed, det = 1, amp = .22, flat = -.3) => { const TH = T(), g = new TH.IcosahedronGeometry(.5, det), a = g.attributes.position, v = new TH.Vector3();
+  for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i); v.multiplyScalar(1 + amp * nz3(v.x * 2, v.y * 2, v.z * 2, seed)); if (v.y < flat) v.y = flat + (v.y - flat) * .2; a.setXYZ(i, v.x, v.y, v.z); }
+  g.computeVertexNormals(); return g; };
+const ROCK = []; const rock = (k) => ROCK[k % 5] || (ROCK[k % 5] = blobGeo(k % 5 * 2.3 + 1, 1, .3, -.22));
+// ladrillo de nieve compactada: caja con aristas redondeadas y un poco abultada
+const BRICK = []; const brick = (k) => BRICK[k % 3] || (BRICK[k % 3] = (() => { const TH = T(), g = new TH.BoxGeometry(1, 1, 1, 4, 3, 3).toNonIndexed(), a = g.attributes.position, v = new TH.Vector3(), c = new TH.Vector3(), rr = .17, s = k % 3 * 1.9 + .7, cl = (x) => Math.max(-.5 + rr, Math.min(.5 - rr, x));
+  for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i); c.set(cl(v.x), cl(v.y), cl(v.z)); const d = v.clone().sub(c); if (d.lengthSq() > 1e-8) d.setLength(rr); v.copy(c).add(d); v.multiplyScalar(1 + .07 * nz3(v.x * 3, v.y * 3, v.z * 3, s)); a.setXYZ(i, v.x, v.y, v.z); }
+  g.computeVertexNormals(); return g; })());
+// torno (el three.js recortado no trae LatheGeometry): gira un perfil [[r, y]] alrededor del eje Y
+const lathe = (pts, seg = 40) => { const TH = T(), pos = [], uv = [], idx = [], np = pts.length;
+  for (let i = 0; i <= seg; i++) { const a = Math.PI * 2 * i / seg, s = Math.sin(a), c = Math.cos(a); for (let j = 0; j < np; j++) { pos.push(pts[j][0] * s, pts[j][1], pts[j][0] * c); uv.push(i / seg, 1 - j / (np - 1)); } }
+  for (let i = 0; i < seg; i++) for (let j = 0; j < np - 1; j++) { const a = i * np + j, b = a + np, c = b + 1, d = a + 1; idx.push(a, b, d, b, c, d); }
+  const g = new TH.BufferGeometry(); g.setIndex(idx); g.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new TH.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g; };
+// tubo a lo largo de puntos (fideos, chiles); r puede ser función de u (0→1)
+const tubeGeo = (pts, r, rs = 6) => { const TH = T(), pos = [], nor = [], idx = [], n = pts.length, up = new TH.Vector3(0, 1, 0), ax = new TH.Vector3(1, 0, 0), t = new TH.Vector3(), a = new TH.Vector3(), b = new TH.Vector3();
+  for (let i = 0; i < n; i++) { const p = pts[i]; t.subVectors(pts[Math.min(i + 1, n - 1)], pts[Math.max(i - 1, 0)]).normalize(); a.crossVectors(t, Math.abs(t.y) > .9 ? ax : up).normalize(); b.crossVectors(t, a); const rr = typeof r === 'function' ? r(i / (n - 1)) : r;
+    for (let j = 0; j <= rs; j++) { const th = j / rs * Math.PI * 2, c = Math.cos(th), s = Math.sin(th), nx = a.x * c + b.x * s, ny = a.y * c + b.y * s, nzz = a.z * c + b.z * s; pos.push(p.x + nx * rr, p.y + ny * rr, p.z + nzz * rr); nor.push(nx, ny, nzz); } }
+  for (let i = 0; i < n - 1; i++) for (let j = 0; j < rs; j++) { const A = i * (rs + 1) + j, B2 = A + rs + 1; idx.push(A, A + 1, B2, B2, A + 1, B2 + 1); }
+  const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new TH.Float32BufferAttribute(nor, 3)); g.setIndex(idx); return g; };
+// junta geometrías indexadas (posición + normal) en una sola
+const mergeG = (list) => { const TH = T(), pos = [], nor = [], idx = []; let o = 0; list.forEach(g => { const p = g.attributes.position.array, nn = g.attributes.normal.array; for (let k = 0; k < p.length; k++) { pos.push(p[k]); nor.push(nn[k]); } g.index.array.forEach(q => idx.push(q + o)); o += p.length / 3; g.dispose(); });
+  const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new TH.Float32BufferAttribute(nor, 3)); g.setIndex(idx); g.computeBoundingSphere(); return g; };
+// caña de bambú partida a la mitad, abierta arriba, eje en z: cara de fuera (grupo 0), de dentro (1) y cortes (2)
+const pipeGeo = (Ls, ro, ri, nA = 18, nL = 30) => { const TH = T(), Gp = [0, 1, 2].map(() => ({ p: [], n: [], u: [] })), zA = -Ls / 2;
+  const tri = (gi, A, B, C) => { const ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = C[0] - A[0], vy = C[1] - A[1], vz = C[2] - A[2], fx = uy * vz - uz * vy, fy = uz * vx - ux * vz, fz = ux * vy - uy * vx;
+    if (fx * (A[3] + B[3] + C[3]) + fy * (A[4] + B[4] + C[4]) + fz * (A[5] + B[5] + C[5]) < 0) { const q = B; B = C; C = q; } [A, B, C].forEach(V => { Gp[gi].p.push(V[0], V[1], V[2]); Gp[gi].n.push(V[3], V[4], V[5]); Gp[gi].u.push(V[6], V[7]); }); };
+  const quad = (gi, a, b, c, d) => { tri(gi, a, b, c); tri(gi, b, d, c); };
+  const vx = (r, th, z, sg) => [r * Math.cos(th), -r * Math.sin(th), z, sg * Math.cos(th), -sg * Math.sin(th), 0, th / Math.PI, (z - zA) / 3];
+  for (let j = 0; j < nL; j++) { const z0 = zA + Ls * j / nL, z1 = zA + Ls * (j + 1) / nL; for (let i = 0; i < nA; i++) { const t0 = Math.PI * i / nA, t1 = Math.PI * (i + 1) / nA;
+    quad(0, vx(ro, t0, z0, 1), vx(ro, t1, z0, 1), vx(ro, t0, z1, 1), vx(ro, t1, z1, 1)); quad(1, vx(ri, t0, z0, -1), vx(ri, t1, z0, -1), vx(ri, t0, z1, -1), vx(ri, t1, z1, -1)); } }
+  [0, Math.PI].forEach(th => { const c = Math.cos(th), f = (r, z) => [r * c, 0, z, 0, 1, 0, r, z / 3]; quad(2, f(ri, zA), f(ro, zA), f(ri, -zA), f(ro, -zA)); });
+  [-1, 1].forEach(sz => { const z = sz * Ls / 2; for (let i = 0; i < nA; i++) { const t0 = Math.PI * i / nA, t1 = Math.PI * (i + 1) / nA, f = (r, th) => [r * Math.cos(th), -r * Math.sin(th), z, 0, 0, sz, th, r]; quad(2, f(ro, t0), f(ro, t1), f(ri, t0), f(ri, t1)); } });
+  const P = [], N = [], U = [], g = new TH.BufferGeometry(); let o = 0; Gp.forEach((q, gi) => { P.push(...q.p); N.push(...q.n); U.push(...q.u); g.addGroup(o, q.p.length / 3, gi); o += q.p.length / 3; });
+  g.setAttribute('position', new TH.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new TH.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new TH.Float32BufferAttribute(U, 2)); g.computeBoundingSphere(); return g; };
+// texturas pintadas: piel de bambú (fibras a lo largo, manchas, polvo blanco) y su interior claro
+const TEXC = {};
+const bambooTex = (inner) => TEXC['bam' + inner] || (TEXC['bam' + inner] = (() => { const TH = T(), t = X().canvasTex(128, 512, (g, w, h) => { const b = inner ? ['#efe6bc', '#d9d49c'] : ['#74ad3e', '#4f892c'], gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, b[1]); gr.addColorStop(.5, b[0]); gr.addColorStop(1, b[1]); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  for (let k = 0; k < 46; k++) { const x = rnd(0, w), y = rnd(0, h), r = rnd(10, 46), q = g.createRadialGradient(x, y, 0, x, y, r); const c = inner ? (k % 2 ? '200,190,130' : '250,246,220') : (k % 3 ? '60,110,30' : '170,190,70'); q.addColorStop(0, `rgba(${c},.22)`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.save(); g.scale(1, 2.4); g.beginPath(); g.arc(x, y / 2.4, r, 0, 7); g.fill(); g.restore(); }
+  for (let k = 0; k < 220; k++) { const x = rnd(0, w), y = rnd(-40, h), L = rnd(60, 320); g.strokeStyle = k % 2 ? `rgba(255,255,230,${rnd(.05, .16)})` : `rgba(20,50,10,${rnd(.04, inner ? .07 : .14)})`; g.lineWidth = rnd(.5, 1.6); g.beginPath(); g.moveTo(x, y); g.lineTo(x + rnd(-1.5, 1.5), y + L); g.stroke(); }
+  if (!inner) for (let k = 0; k < 90; k++) { g.fillStyle = `rgba(235,245,215,${rnd(.08, .25)})`; g.fillRect(rnd(0, w), rnd(0, h), rnd(1, 3), rnd(2, 8)); } }); t.wrapS = t.wrapT = TH.RepeatWrapping; t.anisotropy = 4; return t; })());
+// porcelana sometsuke (blanca con azul índigo) para la tacita de tsuyu
+const chokoTex = () => TEXC.choko || (TEXC.choko = X().canvasTex(512, 128, (g, w, h) => { g.fillStyle = '#f7f6f0'; g.fillRect(0, 0, w, h); const ind = '#22408a'; g.fillStyle = ind;
+  g.fillRect(0, h * .08, w, 3); g.fillRect(0, h * .47, w, 5); g.fillRect(0, h * .54, w, 2); g.fillRect(0, h * .64, w, 2);
+  g.strokeStyle = ind; g.lineWidth = 2.2; for (let x = 0; x < w + 30; x += 28) for (let r = 12; r > 2; r -= 4) { g.beginPath(); g.arc(x, h * .3, r, 0, Math.PI); g.stroke(); }
+  for (let x = 14; x < w + 30; x += 28) for (let r = 12; r > 2; r -= 4) { g.beginPath(); g.arc(x, h * .38, r, 0, Math.PI); g.stroke(); }
+  g.globalAlpha = .5; for (let k = 0; k < 400; k++) { g.fillStyle = k % 2 ? '#ffffff' : '#dcdad0'; g.fillRect(rnd(0, w), rnd(0, h), 1, 1); } g.globalAlpha = 1; }));
+// madera clara con vetas (bandeja, palillos)
+const woodTex = () => TEXC.wood || (TEXC.wood = (() => { const t = X().canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#c99a5e'; g.fillRect(0, 0, w, h); for (let k = 0; k < 70; k++) { const y = rnd(0, h); g.strokeStyle = k % 3 ? `rgba(110,62,26,${rnd(.12, .3)})` : `rgba(255,226,170,${rnd(.15, .3)})`; g.lineWidth = rnd(.8, 3); g.beginPath(); g.moveTo(0, y); for (let x = 0; x <= w; x += 16) g.lineTo(x, y + Math.sin(x * .03 + k) * 4 + Math.sin(x * .11 + k * 2) * 1.5); g.stroke(); } }); t.wrapS = t.wrapT = T().RepeatWrapping; return t; })());
+// nieve con cristalitos (bolas de nieve)
+const snowTex = () => TEXC.snow || (TEXC.snow = X().canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#f2f6ff'; g.fillRect(0, 0, w, h); for (let k = 0; k < 140; k++) { const x = rnd(0, w), y = rnd(0, h), r = rnd(4, 18), q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(160,185,235,.28)'); q.addColorStop(1, 'rgba(160,185,235,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); }
+  for (let k = 0; k < 500; k++) { g.fillStyle = k % 4 ? 'rgba(255,255,255,.9)' : 'rgba(190,210,255,.8)'; g.fillRect(rnd(0, w), rnd(0, h), rnd(1, 2.5), rnd(1, 2.5)); } }));
+// huellas de botas en la nieve (calcomanía con transparencia)
+const footTex = () => TEXC.foot || (TEXC.foot = X().canvasTex(256, 512, (g, w, h) => { g.clearRect(0, 0, w, h); let x = w * .5, a = 0;
+  for (let k = 0; k < 9; k++) { const y = 40 + k * 52; a += rnd(-.18, .18); x += Math.sin(a) * 14; const sd = k % 2 ? 1 : -1; g.save(); g.translate(x + sd * 16, y); g.rotate(a + sd * .12);
+    const gr = g.createRadialGradient(0, 0, 2, 0, 0, 20); gr.addColorStop(0, 'rgba(100,120,180,.8)'); gr.addColorStop(1, 'rgba(100,120,180,0)'); g.fillStyle = gr; g.beginPath(); g.ellipse(0, -6, 10, 15, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(0, 14, 8, 8, 0, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 2; g.beginPath(); g.ellipse(-1, -7, 11, 16, 0, Math.PI * .9, Math.PI * 1.6); g.stroke(); g.restore(); } }));
+
 // ===================== Escenarios premium (2026-12-17, «escenarios deslumbrantes») =====================
 const S3on = () => !!(G.FZ_SCN3 && G.FZ_SCN3.on());
 // bambú alto con nudos y ramilletes de hojas (una malla por variante, con viento)
@@ -42,13 +103,13 @@ const somenDeco = (st, sc, n, W, top) => { const TH = T(), S3 = G.FZ_SCN3, FX2 =
     fragmentShader: `uniform float uT; varying vec2 vU; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
       void main(){ float e = abs(vU.x - .5) * 2.; float s = n(vec2(vU.x * 7., vU.y * 4. - uT * 1.4)) * .55 + n(vec2(vU.x * 16., vU.y * 9. - uT * 2.2)) * .45; vec3 deep = vec3(.12, .42, .5), sh = vec3(.45, .8, .85); vec3 c = mix(deep, sh, e * .8 + s * .3); c += vec3(1.) * smoothstep(.72, .9, s) * .7 + vec3(1.) * smoothstep(.75, 1., e) * .35; gl_FragColor = vec4(c, .9 * smoothstep(1., .85, e) + .1);` + '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }));
   sc.add(stream); S3.tick(st, sc, (t) => { SU2.uT.value = t; });
-  const PB = FX2.B(); path.forEach(([x, z], k) => { if (k % 1) return; [-1, 1].forEach(sd => { const nx = path[Math.min(k + 1, path.length - 1)], dz = nx[1] - z, dx = nx[0] - x, L = Math.hypot(dx, dz) || 1; for (let j = 0; j < 2; j++) PB.add('ico1', x - sd * dz / L * (1.3 + j * .35) + rnd(-.2, .2), .05, z + sd * dx / L * (1.3 + j * .35) + rnd(-.3, .3), rnd(.3, .6), rnd(.2, .35), rnd(.3, .55), [0x8a8a80, 0x7a7c74, 0x9a9688][ri(3)], rnd(0, 6)); }); });
+  const PB = FX2.B(); path.forEach(([x, z], k) => { if (k % 1) return; [-1, 1].forEach(sd => { const nx = path[Math.min(k + 1, path.length - 1)], dz = nx[1] - z, dx = nx[0] - x, L = Math.hypot(dx, dz) || 1; for (let j = 0; j < 2; j++) PB.add(rock(k * 2 + j + (sd > 0 ? 1 : 0)), x - sd * dz / L * (1.3 + j * .35) + rnd(-.2, .2), .05, z + sd * dx / L * (1.3 + j * .35) + rnd(-.3, .3), rnd(.3, .6), rnd(.2, .35), rnd(.3, .55), [0x8a8a80, 0x7a7c74, 0x9a9688][ri(3)], rnd(0, 6)); }); });
   sc.add(PB.mesh({ noise: .08 }));
   // acantilado con musgo y cascada al final de las cañas
   const B = FX2.B(), zt = top.z - 2.5, CH = top.y + 5, CW = half * 2 + 26;
   B.add('box', 0, CH / 2 - .5, zt - 3.2, CW, CH + 1, 6, 0x5e6258); B.add('sph', 0, CH, zt - 3.4, CW + 4, 3.2, 8.5, 0x3f7a2a);
-  for (let k = 0; k < 46; k++) { const x = rnd(-CW / 2, CW / 2), y = rnd(-.5, CH - .5), s = rnd(1.6, 3.4); if (Math.abs(x) < half * .55 + 1 && y > 1) continue; B.add('ico1', x, y, zt - .7 + rnd(-.4, .3), s * 1.3, s, s * .8, [0x6f7066, 0x5e6258, 0x7a7a6e, 0x666a5e][k % 4], rnd(0, 6), rnd(0, 1)); if (k % 3 === 0) B.add('sph', x, y + s * .45, zt - .7, s * 1.1, s * .3, s * .7, [0x4f8a30, 0x3f7a2a][k % 2]); }
-  for (let k = 0; k < 10; k++) B.add('ico1', rnd(-half * .7, half * .7), .1, zt + rnd(0, 1.6), rnd(1, 2), rnd(.5, .9), rnd(.8, 1.4), 0x6a6c62, rnd(0, 6));
+  for (let k = 0; k < 46; k++) { const x = rnd(-CW / 2, CW / 2), y = rnd(-.5, CH - .5), s = rnd(1.6, 3.4); if (Math.abs(x) < half * .55 + 1 && y > 1) continue; B.add(rock(k), x, y, zt - .7 + rnd(-.4, .3), s * 1.3, s, s * .8, [0x6f7066, 0x5e6258, 0x7a7a6e, 0x666a5e][k % 4], rnd(0, 6), rnd(-.3, .3), rnd(-.3, .3)); if (k % 3 === 0) B.add(rock(k + 2), x, y + s * .42, zt - .7, s * 1.15, s * .28, s * .75, [0x4f8a30, 0x3f7a2a][k % 2], rnd(0, 6)); }
+  for (let k = 0; k < 10; k++) B.add(rock(k + 1), rnd(-half * .7, half * .7), .15, zt + rnd(0, 1.6), rnd(1, 2), rnd(.5, .9), rnd(.8, 1.4), [0x6a6c62, 0x7c7a6e, 0x5e6056][k % 3], rnd(0, 6));
   sc.add(B.mesh({ noise: .08 }));
   const U = { uT: { value: 0 } }, fall = new TH.Mesh(new TH.PlaneGeometry(Math.max(4, half * 1.1), CH, 1, 1), new TH.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false,
     vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
@@ -76,32 +137,69 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '🥢', get noDress() { return S3on(); },
     if (!S3on()) for (let k = 0; k < 70; k++) { const side = k % 2 ? 1 : -1, x = side * rnd(n * W / 2 + 2.5, 26), z = rnd(-60, 8), h = rnd(6, 11); const b = mesh(new TH.CylinderGeometry(.12, .14, h, 7), M(k % 3 ? 0x6fbf3a : 0x86cf4a), x, h / 2, z); sc.add(b); for (let j = 0; j < 3; j++) { const lf = mesh(new TH.IcosahedronGeometry(rnd(.6, 1), 0), M(0x4fa63a, { flatShading: true }), x + rnd(-.6, .6), h - j * 1.3, z + rnd(-.6, .6)); lf.scale.y = .45; sc.add(lf); } }
     if (!S3on()) { const house = G.FZ_PARTS.hall(9, 4, 0x8a5a32, 0x3a3a44); house.position.set(0, 0, -44); sc.add(house); }
     // carriles: caña de bambú partida a la mitad, en pendiente, con agua que corre
-    const L = 30, Y0 = 7.5, Y1 = 1.25, ZC = -1.2, ang = Math.atan2(Y0 - Y1, L); const waterT = C.canvasTex(64, 256, (g, w, h) => { g.fillStyle = '#9fe4ff'; g.fillRect(0, 0, w, h); for (let k = 0; k < 40; k++) { g.fillStyle = `rgba(255,255,255,${rnd(.3, .8)})`; g.fillRect(rnd(0, w), rnd(0, h), rnd(2, 6), rnd(10, 40)); } }); waterT.wrapS = waterT.wrapT = TH.RepeatWrapping; waterT.repeat.set(1, 6);
+    const L = 30, Y0 = 7.5, Y1 = 1.25, ZC = -1.2, ang = Math.atan2(Y0 - Y1, L);
     if (S3on()) somenDeco(st, sc, n, W, { y: Y0, z: ZC - L });
     const lane = (i) => F.laneX(i, n, W), Ls = Math.hypot(L, Y0 - Y1); const posAt = (i, u) => { const y = Y1 + (1 - u) * (Y0 - Y1); return new TH.Vector3(lane(i), y + .18, ZC - (1 - u) * L); };
+    // ===== utilería premium (2026-12-19): caña partida de verdad, agua que corre, tijeras atadas, tacita de tsuyu =====
+    const RO = .42, RI = .36, WY = -.19, bOut = bambooTex(false), bIn = bambooTex(true).clone(); bIn.needsUpdate = true; bIn.repeat.set(1, 1);
+    const pipeMats = [new TH.MeshStandardMaterial({ map: bOut, roughness: .46, metalness: 0 }), new TH.MeshStandardMaterial({ map: bIn, roughness: .42, color: 0x9cba58 }), new TH.MeshStandardMaterial({ color: 0xd6cf92, roughness: .7 })];
+    const pipeG = pipeGeo(Ls + 2, RO, RI);
+    const halfTor = (r, tb) => new TH.TorusGeometry(r, tb, 6, 22, Math.PI + .36).toNonIndexed();
+    const nodeG = halfTor(RO + .004, .034), bandG = halfTor(RO + .002, .014), inG = halfTor(RI, .03);
+    // agua: corre hacia abajo con vetas, brillos y espuma en las orillas
+    const WU = { uT: { value: 0 } }, waterM = new TH.ShaderMaterial({ uniforms: WU, transparent: true, depthWrite: false, vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: `uniform float uT; varying vec2 vU; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+        void main(){ float e = abs(vU.x - .5) * 2.; float y = vU.y * 34.; float s = n(vec2(vU.x * 9., y * 1.2 + uT * 10.)) * .55 + n(vec2(vU.x * 22., y * 2.6 + uT * 16.)) * .45; float g = n(vec2(vU.x * 30., y * 6. + uT * 22.));
+          vec3 c = mix(vec3(.16, .5, .62), vec3(.5, .85, .95), e * .5 + s * .35); float hl = smoothstep(.76, .94, s) * .5 + smoothstep(.9, .98, g) * .8 + smoothstep(.8, 1., e) * .3; c += vec3(1.) * hl;
+          gl_FragColor = vec4(c, .26 + .22 * s + .15 * e + hl * .45);` + '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
+    const waterG = new TH.PlaneGeometry(2 * Math.sqrt(RI * RI - WY * WY) - .02, Ls + 2);
     const P = [];
     for (let i = 0; i < n; i++) { const g = new TH.Group(); g.position.set(lane(i), (Y0 + Y1) / 2, ZC - L / 2); g.rotation.x = ang; sc.add(g);
-      const half = mesh(new TH.CylinderGeometry(.42, .42, Ls + 2, 16, 1, true, Math.PI / 2, Math.PI), M(0x7cc24a, { side: 2, roughness: .5 })); half.rotation.set(Math.PI / 2, 0, 0); half.rotateY(Math.PI); g.add(half);
-      for (let k = 0; k < 7; k++) { const nd = mesh(new TH.TorusGeometry(.42, .04, 6, 16, Math.PI), M(0x5a9a32), 0, 0, -Ls / 2 + k * Ls / 6); nd.rotation.z = Math.PI; g.add(nd); }
-      const water = new TH.Mesh(new TH.PlaneGeometry(.6, Ls + 2), new TH.MeshStandardMaterial({ map: waterT, transparent: true, opacity: .8, roughness: .1, emissive: 0x5fc8ff, emissiveIntensity: .25 })); water.rotation.x = -Math.PI / 2; water.position.y = -.25; g.add(water);
-      // patas de la caña
-      for (let k = 0; k < 4; k++) { const z = ZC - L * (k + .5) / 4, y = Y1 + (k + .5) / 4 * (Y0 - Y1); [-1, 1].forEach(sx => { const leg = mesh(new TH.CylinderGeometry(.06, .07, y + .3, 6), M(0x8a6a3a), lane(i) + sx * .45, (y - .2) / 2, z); leg.rotation.z = -sx * .12; sc.add(leg); }); }
+      const half = new TH.Mesh(pipeG, pipeMats); half.castShadow = half.receiveShadow = true; g.add(half);
+      // nudos por fuera (con su anillo de polvo blanco) y el borde del nudo cortado por dentro
+      const NB = G.FZ_FX2.B(); for (let k = 0; k < 7; k++) { const z = -Ls / 2 + .4 + k * (Ls - .8) / 6 + rnd(-.3, .3); NB.add(nodeG, 0, 0, z, 1, 1, 1, 0x4c7f2a, 0, 0, Math.PI - .18).add(bandG, 0, 0, z + .09, 1, 1, 1, 0xd6e2b4, 0, 0, Math.PI - .18).add(inG, 0, 0, z, 1, 1, 1, 0x8a9a48, 0, 0, Math.PI - .18); }
+      const nm = NB.mesh({ noise: .04, m: { flatShading: false, roughness: .5 } }); g.add(nm);
+      const water = new TH.Mesh(waterG, waterM); water.rotation.x = -Math.PI / 2; water.position.y = WY; water.renderOrder = 2; g.add(water);
       // aro donde se atrapa
       const ring = new TH.Mesh(new TH.TorusGeometry(.62, .07, 8, 28), new TH.MeshStandardMaterial({ color: col(i), emissive: col(i), emissiveIntensity: .6 })); const rp = posAt(i, 1); ring.position.copy(rp).setY(rp.y - .15); ring.rotation.x = ang; sc.add(ring);
-      const bowl = mesh(new TH.SphereGeometry(.45, 16, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), M(0xd7261e, { side: 2 }), lane(i) + .8, .75, ZC + 2.3); bowl.scale.setScalar(.7); sc.add(bowl); const ped = mesh(new TH.CylinderGeometry(.18, .22, .75, 10), M(0x8a6a3a), lane(i) + .8, .37, ZC + 2.3); sc.add(ped);
-      const chop = new TH.Group(); [-.05, .05].forEach(x => { const c = mesh(new TH.CylinderGeometry(.02, .03, 1.1, 6), M(0xc8a060), x, 0, 0); c.rotation.x = Math.PI / 2; chop.add(c); }); chop.position.copy(rp).add(new TH.Vector3(.55, .5, .6)); sc.add(chop);
+      // tacita de porcelana con tsuyu, cebollín y jengibre, sobre bandeja de madera y un tocón de bambú
+      const bowl = new TH.Group(); bowl.position.set(lane(i) + .8, .74, ZC + 2.3); sc.add(bowl);
+      const stump = mesh(new TH.CylinderGeometry(.17, .2, .74, 16), pipeMats[0], lane(i) + .8, .37, ZC + 2.3); sc.add(stump); const sk = mesh(new TH.TorusGeometry(.18, .028, 6, 18), M(0x4c7f2a, { roughness: .5 }), lane(i) + .8, .4, ZC + 2.3); sk.rotation.x = Math.PI / 2; sc.add(sk);
+      const tray = mesh(new TH.CylinderGeometry(.4, .38, .05, 28), new TH.MeshStandardMaterial({ map: woodTex(), roughness: .55 }), 0, .025, 0); bowl.add(tray); const lip = mesh(new TH.TorusGeometry(.39, .018, 6, 28), M(0x8a5a2e, { roughness: .5 }), 0, .05, 0); lip.rotation.x = Math.PI / 2; bowl.add(lip);
+      const choko = mesh(lathe([[0, 0], [.12, 0], [.13, .025], [.15, .045], [.2, .14], [.225, .24], [.235, .28], [.226, .292], [.212, .278], [.19, .16], [.13, .07], [0, .06]]), new TH.MeshStandardMaterial({ map: chokoTex(), roughness: .18 }), -.06, .05, 0); bowl.add(choko);
+      const tsuyu = new TH.Mesh(new TH.CircleGeometry(.2, 24), new TH.MeshStandardMaterial({ color: 0x3a1c0a, roughness: .06, metalness: .1 })); tsuyu.rotation.x = -Math.PI / 2; tsuyu.position.set(-.06, .28, 0); bowl.add(tsuyu);
+      for (let k = 0; k < 6; k++) { const ng = new TH.Mesh(new TH.TorusGeometry(.022, .009, 4, 10), M(k % 2 ? 0x8ac84a : 0xd8f0a8, { roughness: .5 })); ng.rotation.x = -Math.PI / 2; ng.position.set(-.06 + rnd(-.12, .12), .285, rnd(-.12, .12)); bowl.add(ng); }
+      const gin = mesh(blobGeo(i + 3, 1, .25, -.2), M(0xf2d27a, { roughness: .8, flatShading: true }), .22, .08, -.12); gin.scale.set(.09, .07, .09); bowl.add(gin);
+      // palillos de descanso sobre su hashioki
+      const rest = mesh(new TH.CylinderGeometry(.025, .025, .14, 8), M(0x3a6aa8, { roughness: .2 }), .22, .075, .12); rest.rotation.x = Math.PI / 2; bowl.add(rest);
+      [-.025, .025].forEach(dx => { const c = mesh(new TH.CylinderGeometry(.007, .013, .56, 8), new TH.MeshStandardMaterial({ map: woodTex(), color: 0xe8c890, roughness: .5 }), .22 + dx, .1, .05); c.rotation.set(Math.PI / 2, 0, -.15); c.rotation.order = 'YXZ'; c.rotation.y = Math.PI / 2 - .2; bowl.add(c); });
+      // palillos de atrapar: bambú lijado, punta fina y banda laqueada
+      const chop = new TH.Group(); [-.05, .05].forEach(x => { const c = mesh(new TH.CylinderGeometry(.012, .026, 1.1, 8), new TH.MeshStandardMaterial({ map: woodTex(), color: 0xf0d8a8, roughness: .45 }), x, 0, 0); c.rotation.x = Math.PI / 2; chop.add(c); const bd = mesh(new TH.CylinderGeometry(.027, .027, .2, 8), M(0xb01818, { roughness: .25 }), x, 0, .38); bd.rotation.x = Math.PI / 2; chop.add(bd); }); chop.position.copy(rp).add(new TH.Vector3(.55, .5, .6)); sc.add(chop);
       const mon = await C.makeMon(S0.pl[i].c, 1.25); mon.position.set(lane(i), 0, ZC + 2.1); mon.rotation.y = Math.PI; sc.add(mon);
       P.push({ mon, ring, chop, bowl, sc: 0, lock: 0, cpu: G.FZ_CPU(S0.pl[i]), plan: [] }); }
+    // soportes en tijera: travesaño de bambú a lo ancho por fila, tijeras en los extremos y entre carriles, atadas con cuerda de paja
+    { const SB = G.FZ_FX2.B(), hw = n * W / 2, bc = [0x8fa848, 0x9aa850, 0x7e9a3e], rope = [0xc8a462, 0xa88648];
+      const pole = (a, b, r, c) => { SB.seg(a, b, r, r, c, 'cyl6'); const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], Lp = Math.hypot(...d); for (let s = .9; s < Lp - .2; s += 1.15) { const u = s / Lp, q = [a[0] + d[0] * u, a[1] + d[1] * u, a[2] + d[2] * u], e = .03 / Lp; SB.seg([q[0] - d[0] * e, q[1] - d[1] * e, q[2] - d[2] * e], [q[0] + d[0] * e, q[1] + d[1] * e, q[2] + d[2] * e], r * 1.3, 0, G.FZ_FX2.shade(c, -.1), 'cyl6'); } };
+      for (let k = 0; k < 4; k++) { const z = ZC - L * (k + .5) / 4, ya = Y1 + (k + .5) / 4 * (Y0 - Y1), yb = ya - RO - .07, yc = yb - .24, w = Math.max(.55, yc * .3);
+        pole([-hw - .5, yb, z], [hw + .5, yb, z], .07, bc[k % 3]);
+        for (let m = 0; m <= n; m++) { const x = -hw + m * W, e = (yc + .45) / yc; [-1, 1].forEach(sd => pole([x, 0, z - sd * w], [x, yc * e, z - sd * w + sd * w * e], .06, bc[(m + k + (sd > 0 ? 1 : 0)) % 3]));
+          const be = Math.PI / 2 - Math.atan2(w, yc); [-1, 1].forEach((sd, q) => SB.add('tor', x, yc, z, .2, .2, .35, rope[q], 0, -sd * be)); SB.add('tor', x, yb, z, .2, .2, .2, rope[1], Math.PI / 2); }
+        for (let i = 0; i < n; i++) [-1, 1].forEach(sd => { SB.add('tor', lane(i) + sd * .34, yb + .02, z, .18, .18, .18, rope[0], Math.PI / 2, .3 * sd); }); }
+      sc.add(SB.mesh({ noise: .06, m: { roughness: .55 } })); }
+    // fideos sōmen: manojo de hilos finos y ondulados (geometría compartida)
+    const NG = [0, 1, 2].map(sd => mergeG([...Array(13)].map((_, s) => { const ox = rnd(-.1, .1), oy = rnd(-.035, .05), ph = rnd(0, 6.28), am = rnd(.012, .035), Ln = rnd(.7, .98), pts = []; for (let k = 0; k <= 14; k++) { const u = k / 14; pts.push(new TH.Vector3(ox * (1 - Math.abs(u - .5) * .6) + Math.sin(u * 7 + ph) * am, oy + Math.cos(u * 5 + ph) * am * .6, (u - .5) * Ln)); } return tubeGeo(pts, .019, 5); })));
+    // chile curvo que se adelgaza hasta la punta, con su cáliz verde
+    const chiPts = []; for (let k = 0; k <= 14; k++) { const u = k / 14; chiPts.push(new TH.Vector3(u * u * .09, Math.sin(u * Math.PI) * .035, (u - .5) * .62)); }
+    const GC = { chi: tubeGeo(chiPts, (u) => .085 * Math.pow(1 - u, .55) * Math.min(1, .45 + u * 5), 10), cal: new TH.ConeGeometry(.09, .07, 8), stem: new TH.CylinderGeometry(.014, .02, .14, 6), was: blobGeo(4.2, 2, .2, -.12), leaf: new TH.IcosahedronGeometry(.05, 0) };
+    const MC = { men: new TH.MeshStandardMaterial({ color: 0xfffbf0, roughness: .28, emissive: 0x282820 }), oro: new TH.MeshStandardMaterial({ color: 0xffb0d0, roughness: .28, emissive: 0xff6aa8, emissiveIntensity: .35 }), dot: new TH.MeshStandardMaterial({ color: 0xffd45a, metalness: .9, roughness: .2, emissive: 0xffaa00, emissiveIntensity: .7, flatShading: true }), chi: new TH.MeshStandardMaterial({ color: 0xe0200f, roughness: .22 }), stem: M(0x3a7a22, { roughness: .6 }), was: new TH.MeshStandardMaterial({ color: 0x8cc448, roughness: .85, flatShading: true }) };
+    const sm = (g, m, x = 0, y = 0, z = 0) => { const o = new TH.Mesh(g, m); o.position.set(x, y, z); return o; };
+    const makeItem = (type) => { const g = new TH.Group(); if (type === 'men' || type === 'oro') { g.add(sm(NG[ri(3)], MC[type])); if (type === 'oro') for (let k = 0; k < 3; k++) { const f = sm(GC.leaf, MC.dot, rnd(-.08, .08), .07, (k - 1) * .22); f.scale.set(1, .35, 1); f.rotation.set(rnd(0, 3), rnd(0, 3), 0); g.add(f); } }
+      else if (type === 'chile') { g.add(sm(GC.chi, MC.chi)); const c = sm(GC.cal, MC.stem, 0, 0, -.32); c.rotation.x = -Math.PI / 2; g.add(c); const s2 = sm(GC.stem, MC.stem, 0, .02, -.39); s2.rotation.x = -Math.PI / 2 + .5; g.add(s2); }
+      else { const w = sm(GC.was, MC.was); w.scale.set(.42, .3, .42); g.add(w); } return g; };
     const tg = F.tags(st, P.map(p => p.mon)); const view = () => { const cf = F.camFor(st, n, W, 5); if (S3on()) st.look(new TH.Vector3(0, 2.4, -4.6), cf.d + 3, cf.h + 3.2); else st.look(new TH.Vector3(0, 1.2, -3.2), cf.d + 1.5, cf.h + 6); }; view();
     // la misma secuencia para todos (justo)
     const D = 30 /* ritmo: antes 40 */, items = []; let t = 1.2; while (t < D - 3) { const r = Math.random(), type = r < .14 ? 'chile' : r < .24 ? 'wasabi' : r < .3 ? 'oro' : 'men'; const travel = 2.7 - (t / D) * 1.1; items.push({ t0: t, arr: t + travel, type }); t += rnd(.75, 1.35) - (t / D) * .3; }
     const LANES = P.map(() => items.map(it => ({ ...it, obj: null, done: false })));
-    const GC = { str: new TH.CylinderGeometry(.025, .025, .9, 4), dot: new TH.SphereGeometry(.09, 8, 6), chi: new TH.ConeGeometry(.13, .6, 10), stem: new TH.CylinderGeometry(.03, .03, .14, 6), was: new TH.SphereGeometry(.2, 12, 8) };
-    const MC = { men: M(0xfffaf0, { roughness: .4 }), oro: M(0xffb8d8, { roughness: .4, emissive: 0xff7ab0, emissiveIntensity: .4 }), dot: M(0xffd45a, { emissive: 0xffaa00, emissiveIntensity: .6 }), chi: M(0xe8261e, { roughness: .3 }), stem: M(0x3a8a2a), was: M(0x8fd14a, { roughness: .8 }) };
-    const sm = (g, m, x = 0, y = 0, z = 0) => { const o = new TH.Mesh(g, m); o.position.set(x, y, z); return o; };
-    const makeItem = (type) => { const g = new TH.Group(); if (type === 'men' || type === 'oro') { for (let k = 0; k < 7; k++) { const s2 = sm(GC.str, MC[type], rnd(-.12, .12), rnd(-.04, .06), 0); s2.rotation.x = Math.PI / 2 + rnd(-.25, .25); s2.rotation.z = rnd(-.3, .3); g.add(s2); } if (type === 'oro') g.add(sm(GC.dot, MC.dot, 0, .1, 0)); }
-      else if (type === 'chile') { const c = sm(GC.chi, MC.chi); c.rotation.x = Math.PI / 2; g.add(c); g.add(sm(GC.stem, MC.stem, 0, 0, -.35)); }
-      else { const w = sm(GC.was, MC.was); w.scale.y = .7; g.add(w); } return g; };
     const tap = (i, tt) => { const p = P[i]; if (p.lock > tt) return; p.chop.rotation.z = .5; setTimeout(() => { p.chop.rotation.z = 0; }, 120);
       const L2 = LANES[i]; let best = null, bd = 9; L2.forEach(it => { if (it.done || !it.obj) return; const d = Math.abs(tt - it.arr); if (d < bd) { bd = d; best = it; } });
       if (!best || bd > .2) { p.lock = tt + .35; C.sfx.bump && C.sfx.bump(); pop(st, sc, p.ring.position.clone().add(new TH.Vector3(0, 1, 0)), '¡Uy!', '#ddd'); return; }
@@ -113,9 +211,9 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '🥢', get noDress() { return S3on(); },
     const off = C.pads(S0.pl, 'tap', (i) => tap(i, tNow)); let tNow = 0;
     P.forEach((p, i) => { if (p.cpu) p.plan = items.map(it => ({ at: it.arr + (it.type === 'men' || it.type === 'oro' ? (Math.random() < G.FZ_P(p.cpu, .84) ? rnd(-.09, .09) : 99) : (Math.random() < G.FZ_P(p.cpu, .1) ? rnd(-.05, .05) : 99)) })).filter(q => q.at < 90).sort((a, b) => a.at - b.at); });
     await C.countdown(); const ck = F.clock(D);
-    await F.runLoop(st, (tt, dt) => { tNow = tt; ck.set(tt); waterT.offset.y = tt * 2.2;
+    await F.runLoop(st, (tt, dt) => { tNow = tt; ck.set(tt); WU.uT.value = tt;
       LANES.forEach((L2, i) => { L2.forEach(it => { if (it.done) return; const u = (tt - it.t0) / (it.arr - it.t0); if (u < 0) return; if (!it.obj) { it.obj = makeItem(it.type); sc.add(it.obj); }
-        if (u <= 1.35) { const pp = posAt(i, Math.min(u, 1)); if (u > 1) { pp.z += (u - 1) * 3.2; pp.y -= (u - 1) * 2; } it.obj.position.copy(pp); it.obj.rotation.x = ang; it.obj.rotation.z += dt * 2; } else { it.done = true; sc.remove(it.obj); } });
+        if (u <= 1.35) { const pp = posAt(i, Math.min(u, 1)); if (u > 1) { pp.z += (u - 1) * 3.2; pp.y -= (u - 1) * 2; } it.obj.position.copy(pp); it.obj.position.y -= .2; it.obj.rotation.x = ang; it.obj.rotation.z += dt * (it.type === 'men' || it.type === 'oro' ? .8 : 2); } else { it.done = true; sc.remove(it.obj); } });
         const p = P[i]; p.ring.scale.setScalar(1 + .08 * Math.sin(tt * 8)); if (p.cpu) while (p.plan.length && p.plan[0].at <= tt) { p.plan.shift(); tap(i, tt); }
         tg.set(i, `🥢 ${p.sc}`); }); tg.place(); return tt >= D; });
     off(); ck.rm(); tg.rm(); await sleep(500); S0.lastScores = P.map(p => p.sc); const order = F.rankBy(n, i => P[i].sc); const w = P[order[0]]; act(w.mon, 'jump', 2); st.confetti(w.mon.position.clone().setY(2.5), 60); C.sfx.fan(); await sleep(1400); return order; } };
@@ -149,7 +247,9 @@ const yukiDeco = (st, sc) => { const TH = T(), S3 = G.FZ_SCN3, FX2 = G.FZ_FX2, l
     KL.add('cyl12', x + Math.sin(ry) * 1.62, .52, z + Math.cos(ry) * 1.62, 1.0, .9, .05, 0xffa850, ry, Math.PI / 2); lp.push([x + Math.sin(ry) * 1.9, .7, z + Math.cos(ry) * 1.9, '#ff9a40']); });
   sc.add(KB.mesh({ noise: .02 })); sc.add(KL.mesh({ cast: false, mat: new TH.MeshBasicMaterial({ vertexColors: true, color: new TH.Color(1.4, 1.1, .8) }) }));
   S3.glows(st, sc, lp, { size: 4.5, a: .75 }); S3.pools(sc, lp.map(p => [p[0], 4.6, p[2], '#ff8a30', .4]));
-  S3.motes(st, sc, { kind: 'snow', n: low ? 220 : 380, box: [0, 7, 0, 44, 14, 44], cols: ['#ffffff', '#eef4ff'], size: .13, fall: 1.1, wind: .25, sway: .5 }); };
+  S3.motes(st, sc, { kind: 'snow', n: low ? 220 : 380, box: [0, 7, 0, 44, 14, 44], cols: ['#ffffff', '#eef4ff'], size: .13, fall: 1.1, wind: .25, sway: .5 })
+  // copos grandes y lentos cerca de la arena
+  S3.motes(st, sc, { kind: 'snow', n: low ? 70 : 130, box: [0, 5, 1, 24, 10, 22], cols: ['#ffffff', '#f4f8ff'], size: .24, fall: .7, wind: .3, sway: .8 }); };
 
 MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress() { return S3on(); }, d: 'Guerra de bolas de nieve en la aldea nevada. Tu mira está en la nieve, de tu color, y la línea punteada es el camino exacto de la bola. Mantén ❄️ y la mira recorre a los rivales (se frena sobre cada uno); suéltalo cuando esté sobre quien quieras. Toque corto = lanzas a donde ya apuntabas. Si te lanzan verás ⚠️: ¡agáchate 🛡️ detrás de tu muro! Cada golpe vale un punto.', how: () => '🛡️ agáchate · mantén ❄️ apunta, suelta lanza',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#8fb8ff', '#dfeaff', '#ffffff'); st.setScene(sc); sc.fog.near = 30; sc.fog.far = 90; const n = S0.pl.length;
@@ -165,7 +265,24 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress()
     // jugadores en círculo, cada uno detrás de su muro de nieve
     const R = n === 2 ? 5.5 : 6.2, P = [];
     for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + Math.PI / 2, x = Math.cos(a) * R, z = Math.sin(a) * R; const mon = await C.makeMon(S0.pl[i].c, 1.3); mon.position.set(x, 0, z); mon.rotation.y = Math.atan2(-x, -z); sc.add(mon);
-      const wall = new TH.Group(); const wb = mesh(new TH.BoxGeometry(2.3, .8, .75), snow, 0, .4, 0); wall.add(wb); for (let k = 0; k < 5; k++) wall.add(mesh(new TH.SphereGeometry(.28, 10, 8), snow, -.9 + k * .45, .8, rnd(-.1, .1))); const fl2 = mesh(new TH.BoxGeometry(2.32, .12, .77), M(col(i)), 0, .2, 0); wall.add(fl2);
+      // muro premium (2026-12-19): bloques de nieve compactada, capa suave encima, montón de bolas, banderita y huellas
+      const wall = new TH.Group(), WB = G.FZ_FX2.B(), sn = [0xeef3ff, 0xe2e9fa, 0xf6f8ff, 0xe8eefc];
+      [[-.86, .56], [-.29, .58], [.29, .56], [.86, .58]].forEach(([x, w], k) => WB.add(brick(k + i), x + rnd(-.03, .03), .2, rnd(-.04, .04), w, rnd(.38, .43), rnd(.7, .8), sn[k % 4], rnd(-.07, .07), 0, rnd(-.03, .03)));
+      [[-1.0, .32], [-.58, .54], [0, .56], [.58, .54], [1.0, .32]].forEach(([x, w], k) => WB.add(brick(k + i + 1), x + rnd(-.03, .03), .57, rnd(-.03, .03), w, rnd(.33, .38), rnd(.64, .72), sn[(k + 2) % 4], rnd(-.08, .08), 0, rnd(-.04, .04)));
+      WB.add(blobGeo(i * 1.7 + .5, 2, .16, -.2), 0, .78, 0, 2.5, .3, .9, 0xfbfcff);
+      for (let k = 0; k < 5; k++) WB.add(blobGeo(k + i, 1, .25, -.2), -1 + k * .5 + rnd(-.1, .1), .86, rnd(-.15, .15), rnd(.3, .5), rnd(.12, .2), rnd(.3, .45), 0xffffff, rnd(0, 6));
+      [-1, 1].forEach(sd => WB.add(blobGeo(i + sd + 3, 2, .2, -.1), 0, .02, sd * .45, 2.9, .32, .6, 0xf2f6ff));
+      // montón de bolas de nieve listas, al lado de quien lanza
+      [[.95, .14, -.62], [1.27, .14, -.62], [1.11, .14, -.9], [1.11, .38, -.71], [.78, .13, -.95]].forEach(([x, y, z], k) => WB.add(blobGeo(k * 1.3 + i, 2, .09, -.42), x, y, z, .3, .3, .3, k % 2 ? 0xf8faff : 0xeef3ff, rnd(0, 6)));
+      WB.add('cyl6', 1.18, .95, .12, .05, 1.9, .05, 0x8a6a40); WB.add('sph', 1.18, 1.92, .12, .08, .08, .08, 0xe8c050);
+      const wm = WB.mesh({ noise: .05, m: { roughness: .62 } }); wall.add(wm);
+      // banderita del color del jugador (ondea con el viento)
+      const fc = X().COLS[i], ftex = X().canvasTex(128, 96, (g, w, h) => { g.fillStyle = fc; g.fillRect(0, 0, w, h); const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, 'rgba(0,0,0,.25)'); gr.addColorStop(.25, 'rgba(255,255,255,.08)'); gr.addColorStop(1, 'rgba(0,0,0,.12)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+        g.globalAlpha = .12; for (let y = 0; y < h; y += 3) { g.fillStyle = y % 6 ? '#fff' : '#000'; g.fillRect(0, y, w, 1); } g.globalAlpha = 1; g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, h - 7, w, 7); g.fillRect(0, 0, w, 4);
+        g.strokeStyle = '#fff'; g.lineWidth = 5; g.lineCap = 'round'; g.translate(w * .55, h / 2); for (let k = 0; k < 6; k++) { g.rotate(Math.PI / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -28); g.moveTo(0, -16); g.lineTo(-8, -24); g.moveTo(0, -16); g.lineTo(8, -24); g.stroke(); } });
+      const flagG = new TH.PlaneGeometry(.62, .4, 8, 3); flagG.translate(.31, 0, 0); const flag = new TH.Mesh(flagG, new TH.MeshStandardMaterial({ map: ftex, side: 2, roughness: .8 })); flag.position.set(1.2, 1.68, .12); flag.castShadow = true; flag.userData.x0 = Float32Array.from(flagG.attributes.position.array); wall.add(flag); wall.userData.flag = flag;
+      // huellas en la nieve detrás del muro
+      const prints = new TH.Mesh(new TH.PlaneGeometry(1.8, 3.4), new TH.MeshBasicMaterial({ map: footTex(), transparent: true, depthWrite: false, opacity: .9 })); prints.rotation.x = -Math.PI / 2; prints.position.set(.25, .02, -2.6); wall.add(prints);
       wall.position.set(Math.cos(a) * (R - 1.25), 0, Math.sin(a) * (R - 1.25)); wall.rotation.y = mon.rotation.y; sc.add(wall);
       const ring = new TH.Mesh(new TH.RingGeometry(.55, .75, 28), new TH.MeshBasicMaterial({ color: col(i), transparent: true, opacity: .85 })); ring.rotation.x = -Math.PI / 2; ring.position.set(x, .03, z); sc.add(ring);
       P.push({ mon, wall, a, sc: 0, got: 0, duck: 0, dcd: 0, stun: 0, rel: 0, aim: 0, aimT: rnd(0, .9), warn: 0, cpu: G.FZ_CPU(S0.pl[i]), next: rnd(.8, 1.6), react: 0 }); }
@@ -193,7 +310,10 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress()
       if (j >= 0) to = P[j].mon.position.clone().setY(1.3); else to = ptAt(p, p.ang).setY(.15); return { from, to, j }; };
     { const kk = Math.max(1, .62 / (st.cam.aspect || 1)); st.look(new TH.Vector3(0, .5, -.8), (st.portrait ? 14 : 15.5) * kk, 10 * kk); }
     const tg = F.tags(st, P.map(p => p.mon)); const balls = [], tmp = new TH.Vector3();
-    const fire = (i) => { const p = P[i]; p.queue = 0; p.rel = .7; const s = shot(i), ball = mesh(new TH.SphereGeometry(.2, 12, 8), snow); ball.position.copy(s.from); sc.add(ball); act(p.mon, 'wave', .6); C.tone(520, 0, .1, 'sine', .06);
+    // bola de nieve premium: forma un poco irregular, cristalitos que brillan y estela de polvo de nieve
+    const ballG = blobGeo(2.7, 2, .1, -1), ballM = new TH.MeshStandardMaterial({ map: snowTex(), color: 0xffffff, roughness: .5, emissive: 0x1c2438, flatShading: true }), trailM = new TH.SpriteMaterial({ map: st.glow, color: 0xe6f0ff, transparent: true, opacity: .55, depthWrite: false });
+    const makeBall = () => { const g = new TH.Group(), b = new TH.Mesh(ballG, ballM); b.scale.setScalar(.42); b.castShadow = true; g.add(b); g.userData.core = b; g.userData.trail = []; for (let k = 1; k <= 7; k++) { const sp = new TH.Sprite(trailM); sp.scale.setScalar(.36 * (1 - k / 9)); g.add(sp); g.userData.trail.push(sp); } return g; };
+    const fire = (i) => { const p = P[i]; p.queue = 0; p.rel = .7; const s = shot(i), ball = makeBall(); ball.position.copy(s.from); sc.add(ball); act(p.mon, 'wave', .6); C.tone(520, 0, .1, 'sine', .06);
       balls.push({ ball, from: s.from, to: s.to, by: i, tgt: s.j, t: 0, dur: .78 });
       if (s.j >= 0) { const q = P[s.j]; q.warn = Math.max(q.warn, .75); if (q.cpu && Math.random() < G.FZ_P(q.cpu, .55)) q.react = rnd(.18, .42); } };
     const release = (i) => { const p = P[i]; if (!p.hold) return; p.hold = false; if (p.stun > 0) return; if (p.rel > 0 || p.duck > 0) p.queue = .6; else fire(i); };
@@ -209,6 +329,8 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress()
     const off = () => { off0(); removeEventListener('pointerup', pu); removeEventListener('pointercancel', pu); removeEventListener('keyup', ku); };
     await C.banner('Mantén ❄️: tu mira recorre a los rivales y la línea muestra por dónde irá la bola<small>Suelta cuando la mira esté sobre alguien · 🛡️ agáchate detrás de tu muro</small>', 2600); await C.countdown(); const D = 28 /* ritmo: antes 35 */, ck = F.clock(D);
     await F.runLoop(st, (tt, dt) => { ck.set(tt);
+      P.forEach((p, i) => { const fl3 = p.wall.userData.flag, ga = fl3.geometry.attributes.position, x0 = fl3.userData.x0; for (let k = 0; k < ga.count; k++) { const x = x0[k * 3], y = x0[k * 3 + 1]; ga.setXYZ(k, x, y - x * x * .12, Math.sin(x * 9 - tt * 7 + i) * .05 * (x / .62) + Math.sin(y * 6 + tt * 3) * .01 * x); } ga.needsUpdate = true; fl3.geometry.computeVertexNormals();
+        fl3.rotation.y = Math.atan2(st.cam.position.x - p.wall.position.x, st.cam.position.z - p.wall.position.z) - p.wall.rotation.y; });
       flakes.forEach(f => { f.position.y -= dt * 1.4; f.position.x += Math.sin(tt + f.position.z) * dt * .3; if (f.position.y < 0) f.position.y = 14; });
       P.forEach((p, i) => { p.duck -= dt; p.dcd -= dt; p.stun -= dt; p.rel -= dt; p.warn -= dt;
         // compu: escoge rival, mantiene y suelta cerca de él (a veces se pasa y falla)
@@ -227,7 +349,7 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress()
         p.dots.forEach((dd, k) => { dd.visible = show; if (show) { const u = ((k + 1) / ND + (p.hold ? tt * .6 : 0)) % 1; path(s.from, s.to, u, dd.position); } });
         p.arrow.visible = show && lk >= 0; if (p.arrow.visible) { const q = P[lk].mon.position; const ord = P.filter((pp, ii) => ii < i && pp.lock === lk).length; p.arrow.position.set(q.x + ord * .4, 3.1 + Math.sin(tt * 6 + i) * .12, q.z); }
         tg.set(i, `❄️ ${p.sc}${p.warn > 0 ? ' ⚠️' : ''}${p.stun > 0 ? ' 💫' : ''}`); });
-      for (let k = balls.length - 1; k >= 0; k--) { const b = balls[k]; b.t += dt; const u = Math.min(1, b.t / b.dur); path(b.from, b.to, u, b.ball.position); const q = b.tgt >= 0 ? P[b.tgt] : null;
+      for (let k = balls.length - 1; k >= 0; k--) { const b = balls[k]; b.t += dt; const u = Math.min(1, b.t / b.dur); path(b.from, b.to, u, b.ball.position); b.ball.userData.core.rotation.x += dt * 9; b.ball.userData.trail.forEach((sp, k) => { path(b.from, b.to, Math.max(0, u - (k + 1) * .028), sp.position).sub(b.ball.position); }); const q = b.tgt >= 0 ? P[b.tgt] : null;
         if (q && u >= .82 && !b.chk) { b.chk = true; if (q.duck > 0) { b.block = true; } }
         if (q && b.block && u >= .82) { const wp = q.wall.position.clone().setY(1); st.burst(wp, ['#ffffff', '#dfeaff'], 18, { spd: 3, size: .35 }); q.wall.scale.set(1.06, .94, 1.06); setTimeout(() => q.wall.scale.set(1, 1, 1), 120); C.tone(200, 0, .1, 'triangle', .06); sc.remove(b.ball); balls.splice(k, 1); continue; }
         if (u >= 1 && !q) { sc.remove(b.ball); balls.splice(k, 1); st.burst(b.to.clone().setY(.2), ['#ffffff', '#e4ecff'], 16, { spd: 2.2, size: .3 }); C.tone(160, 0, .08, 'triangle', .04); pop(st, sc, b.to.clone().setY(1.4), 'Fallaste', '#cfd8ee'); continue; }

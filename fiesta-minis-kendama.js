@@ -22,26 +22,98 @@ const VY0 = 5.3, KX = .32; // jalón hacia arriba y cuánto del vaivén se lleva
 const CUPS = [['Copa grande', 1, -.45, .39 + R * .55, .17, 1, .72], ['Copa chica', 2, .45, .38 + R * .62, .13, 1.08, .68], ['¡Punta!', 3, 0, .5 + R * .15, .085, 1.12, .6]];
 const W0 = Math.sqrt(GR / L);
 
-MINI.kendama = { n: 'Kendama Hop', e: '🪀', d: 'La bola cuelga de la cuerda de tu kendama y se mece. La línea punteada te enseña dónde caería si tocas AHORA: toca cuando su punta llegue a la copa que brilla (se pone verde). Copa grande = 1, copa chica = 2 y la punta = 3. Si fallas, vuelves a la copa grande. 25 segundos.', how: () => '👆 Toca cuando la línea caiga en la copa verde',
+// ---------- acabado premium (pedido de Mario, 2026-12-19: nivel consola) ----------
+// torneado propio (el three recortado no trae Lathe): pts = [[radio, y], ...]; v = largo recorrido del perfil (para la veta)
+const lathe = (pts, seg = 32) => { const TH = T(), pos = [], uv = [], idx = [], np = pts.length, Ls = [0];
+  for (let j = 1; j < np; j++) Ls.push(Ls[j - 1] + Math.hypot(pts[j][0] - pts[j - 1][0], pts[j][1] - pts[j - 1][1]));
+  for (let i = 0; i <= seg; i++) { const a = i / seg * Math.PI * 2, s = Math.sin(a), c = Math.cos(a); for (let j = 0; j < np; j++) { pos.push(pts[j][0] * s, pts[j][1], pts[j][0] * c); uv.push(i / seg, Ls[j] / Ls[np - 1]); } }
+  for (let i = 0; i < seg; i++) for (let j = 0; j < np - 1; j++) { const a = i * np + j, b = a + np, c = b + 1, d = a + 1; idx.push(a, b, d, b, c, d); }
+  const g = new TH.BufferGeometry(); g.setIndex(idx); g.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new TH.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g; };
+const ctex = (w, h, f, rep) => { const TH = T(), c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new TH.CanvasTexture(c); t.colorSpace = 'srgb'; t.anisotropy = 4; if (rep) t.wrapS = t.wrapT = TH.RepeatWrapping; return t; };
+// madera de haya torneada: veta a lo largo de la pieza (columnas del lienzo), con anillos suaves y poros
+let _wood = null; const woodTex = () => _wood || (_wood = ctex(512, 512, (g, W, H) => { const gr = g.createLinearGradient(0, 0, W, 0); gr.addColorStop(0, '#e6c38c'); gr.addColorStop(.5, '#f0d3a2'); gr.addColorStop(1, '#e2bd84'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  for (let k = 0; k < 90; k++) { const x0 = rnd(0, W), w = rnd(.6, 2.6), ph = rnd(0, 6), am = rnd(2, 9); g.strokeStyle = `rgba(${rnd(120, 160) | 0},${rnd(78, 100) | 0},${rnd(40, 55) | 0},${rnd(.12, .38)})`; g.lineWidth = w; g.beginPath(); for (let y = 0; y <= H; y += 8) g.lineTo(x0 + Math.sin(y / H * 6.28 * 2 + ph) * am + Math.sin(y * .05 + ph) * 1.2, y); g.stroke(); }
+  for (let k = 0; k < 1400; k++) { g.fillStyle = `rgba(110,70,35,${rnd(.08, .22)})`; g.fillRect(rnd(0, W), rnd(0, H), 1, rnd(2, 6)); } }, 1));
+// madera oscura (nogal) para la tarima y la tama sin pintar
+const plankTex = (base = '#b98a55') => ctex(512, 512, (g, W, H) => { g.fillStyle = base; g.fillRect(0, 0, W, H); const n = 6, h = H / n;
+  for (let r = 0; r < n; r++) { g.fillStyle = `rgba(${rnd(0, 1) < .5 ? '255,235,200' : '80,45,20'},${rnd(.04, .12)})`; g.fillRect(0, r * h, W, h);
+    for (let k = 0; k < 16; k++) { const y0 = r * h + rnd(4, h - 4), ph = rnd(0, 6); g.strokeStyle = `rgba(90,55,25,${rnd(.12, .35)})`; g.lineWidth = rnd(.6, 2); g.beginPath(); for (let x = 0; x <= W; x += 8) g.lineTo(x, y0 + Math.sin(x / W * 6.28 * rnd(1, 2) + ph) * 2.5); g.stroke(); }
+    g.fillStyle = 'rgba(40,22,10,.55)'; g.fillRect(0, r * h, W, 2.5); g.fillStyle = 'rgba(255,240,210,.25)'; g.fillRect(0, r * h + 2.5, W, 1.5);
+    const cut = rnd(80, 430); g.fillStyle = 'rgba(40,22,10,.45)'; g.fillRect(cut, r * h, 2, h); for (const x of [cut - 14, cut + 14]) { g.fillStyle = 'rgba(30,20,12,.7)'; g.beginPath(); g.arc(x, r * h + h / 2, 2.6, 0, 7); g.fill(); } } }, 1);
+// cuerda trenzada (rayas diagonales)
+const cordTex = (a = '#fbf6ea', b = '#cfc4a8') => ctex(32, 128, (g, W, H) => { g.fillStyle = a; g.fillRect(0, 0, W, H); g.strokeStyle = b; g.lineWidth = 5; for (let y = -W; y < H + W; y += 10) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y + W * .7); g.stroke(); } }, 1);
+// la tama: laca de color brillante con dos filetes dorados y un toque de luz
+const tamaTex = (hex) => ctex(512, 256, (g, W, H) => { const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, hex); gr.addColorStop(.5, hex); gr.addColorStop(1, '#000'); g.fillStyle = hex; g.fillRect(0, 0, W, H); g.globalAlpha = .25; g.fillStyle = gr; g.fillRect(0, H * .55, W, H * .45); g.globalAlpha = 1;
+  for (let k = 0; k < 60; k++) { g.fillStyle = `rgba(255,255,255,${rnd(.02, .06)})`; g.fillRect(rnd(0, W), rnd(0, H), rnd(10, 60), 1); } // brillo del barniz
+  g.fillStyle = '#f2cf6a'; g.fillRect(0, H * .5 - 7, W, 3); g.fillRect(0, H * .5 + 4, W, 3); g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(0, H * .5 - 1.5, W, 3); });
+// el kendama completo (madera de haya): ken con kensaki y chuzara, sarado con copa grande y copa chica, bolita del cordón
+let _kenG = null; const kenGeos = () => _kenG || (_kenG = {
+  ken: lathe([[0, -.835], [.07, -.845], [.11, -.87], [.135, -.885], [.145, -.875], [.14, -.85], [.118, -.81], [.085, -.775], [.066, -.745], [.062, -.7], [.066, -.6], [.07, -.45], [.068, -.3], [.064, -.17], [.07, -.1], [.078, -.06], [.078, .31], [.072, .37], [.058, .42], [.038, .465], [.016, .495], [0, .505]], 28),
+  sarado: lathe([[0, -.47], [.045, -.468], [.07, -.455], [.08, -.43], [.08, -.36], [.072, -.3], [.078, -.22], [.098, -.14], [.112, -.06], [.115, 0], [.112, .06], [.098, .14], [.078, .22], [.072, .3], [.08, .36], [.08, .43], [.07, .455], [.045, .468], [0, .47]], 24),
+  big: lathe([[0, .235], [.06, .238], [.082, .255], [.09, .28], [.13, .31], [.18, .345], [.212, .375], [.222, .39], [.214, .398], [.196, .392], [.15, .366], [.095, .342], [.04, .33], [0, .327]], 32),
+  small: lathe([[0, .235], [.058, .238], [.078, .255], [.085, .28], [.11, .31], [.14, .345], [.158, .37], [.165, .383], [.157, .39], [.142, .385], [.108, .362], [.07, .342], [.03, .332], [0, .33]], 28) });
+const kenMat = () => Mt(0xffffff, { map: woodTex(), roughness: .34, metalness: 0, side: 2 });
+const buildKen = (ken) => { const G2 = kenGeos(), m = kenMat(), TH = T();
+  ken.add(mesh(G2.ken, m)); const sr = mesh(G2.sarado, m, 0, PIV, 0); sr.rotation.z = Math.PI / 2; ken.add(sr);
+  ken.add(mesh(G2.big, m, -.45, 0, 0)); ken.add(mesh(G2.small, m, .45, 0, 0));
+  // anillos oscuros del torneado (filetes quemados) en el ken y en el sarado
+  const burn = Mt(0x4a2a14, { roughness: .5 }); for (const y of [-.6, -.13]) ken.add(mesh(new TH.TorusGeometry(y < -.3 ? .067 : .066, .006, 4, 24), burn, 0, y, 0).rotateX(Math.PI / 2));
+  for (const x of [-.25, .25]) { const r = mesh(new TH.TorusGeometry(.076, .006, 4, 24), burn, x, PIV, 0); r.rotation.y = Math.PI / 2; ken.add(r); }
+  // bolita (cuenta) del cordón y el cordón amarrado al sarado
+  ken.add(mesh(new TH.SphereGeometry(.035, 12, 10), Mt(0xd9b07a, { map: woodTex(), roughness: .3 }), 0, PIV - .02, ZF - .1));
+  const tie = mesh(new TH.TorusGeometry(.115, .012, 5, 20), Mt(0xffffff, { map: cordTex(), roughness: .9 }), 0, PIV, 0); tie.rotation.y = Math.PI / 2; tie.scale.set(1, 1, .3); ken.add(tie); };
+// tarima de cada jugador: base de piedra, tablones de hinoki y marco laqueado del color del jugador con herrajes dorados
+const tarima = (g, c) => { const TH = T(), w = 2.5, d = 1.5, x0 = -.38, z0 = .12; const tx = plankTex('#d2a873'); tx.repeat.set(1.4, .9);
+  g.add(mesh(new TH.BoxGeometry(w + .14, .05, d + .14), Mt(0x77736a, { roughness: .95 }), x0, .025, z0));
+  g.add(mesh(new TH.BoxGeometry(w - .12, .05, d - .12), Mt(0xffffff, { map: tx, roughness: .55 }), x0, .07, z0));
+  const lac = Mt(c, { roughness: .25, metalness: .1, emissive: c, emissiveIntensity: .12 }), gold = Mt(0xe8bc50, { roughness: .3, metalness: .35, emissive: 0x3a2800, emissiveIntensity: .4 });
+  for (const s of [-1, 1]) { g.add(mesh(new TH.BoxGeometry(w, .085, .09), lac, x0, .075, z0 + s * (d / 2 - .045))); g.add(mesh(new TH.BoxGeometry(.09, .085, d - .18), lac, x0 + s * (w / 2 - .045), .075, z0)); }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { g.add(mesh(new TH.BoxGeometry(.17, .095, .17), gold, x0 + sx * (w / 2 - .07), .078, z0 + sz * (d / 2 - .07))); }
+  // medallón bajo el kendama: aro dorado sobre laca
+  g.add(mesh(new TH.CylinderGeometry(.34, .34, .012, 40), lac, 0, .1, 0)); const rg = mesh(new TH.TorusGeometry(.33, .014, 6, 40), gold, 0, .106, 0); rg.rotation.x = Math.PI / 2; g.add(rg); };
+// farol de piedra (ishidōrō) torneado, con la luz encendida
+let _stoneT = null; const stoneTex = () => _stoneT || (_stoneT = ctex(256, 256, (g, W, H) => { g.fillStyle = '#9d988c'; g.fillRect(0, 0, W, H); for (let k = 0; k < 2600; k++) { const v = rnd(90, 190) | 0; g.fillStyle = `rgba(${v},${v - 4},${v - 12},${rnd(.15, .45)})`; g.fillRect(rnd(0, W), rnd(0, H), rnd(1, 3), rnd(1, 3)); }
+  for (let k = 0; k < 30; k++) { g.fillStyle = `rgba(70,110,50,${rnd(.1, .3)})`; g.beginPath(); g.arc(rnd(0, W), rnd(H * .5, H), rnd(4, 16), 0, 7); g.fill(); } }, 1));
+const toro = (s = 1) => { const TH = T(), g = new TH.Group(), sm = Mt(0xffffff, { map: stoneTex(), roughness: .95 });
+  g.add(mesh(new TH.CylinderGeometry(.42, .48, .18, 6), sm, 0, .09, 0)); g.add(mesh(new TH.CylinderGeometry(.3, .4, .14, 6), sm, 0, .25, 0));
+  g.add(mesh(lathe([[.2, .3], [.16, .45], [.14, .8], [.16, 1.05], [.2, 1.12]], 16), sm)); g.add(mesh(new TH.CylinderGeometry(.42, .3, .2, 6), sm, 0, 1.2, 0));
+  const lit = mesh(new TH.CylinderGeometry(.26, .26, .36, 6), new TH.MeshStandardMaterial({ color: 0x2a2018, emissive: 0xffb050, emissiveIntensity: 1.4, roughness: 1 }), 0, 1.48, 0); g.add(lit);
+  for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + Math.PI / 6; g.add(mesh(new TH.BoxGeometry(.07, .38, .07), sm, Math.sin(a) * .27, 1.48, Math.cos(a) * .27)); }
+  g.add(mesh(lathe([[0, 1.62], [.62, 1.66], [.66, 1.7], [.5, 1.78], [.18, 1.94], [.08, 2.02], [0, 2.03]], 6), sm));
+  g.add(mesh(new TH.SphereGeometry(.11, 12, 10), sm, 0, 2.1, 0)); g.add(mesh(new TH.ConeGeometry(.07, .14, 10), sm, 0, 2.22, 0));
+  g.scale.setScalar(s); return g; };
+// jardín del templo con G.FZ_PAIS2: mañana clara, Fuji, sakura, salón con techo de tejas, pagoda, puerta, grava rastrillada, faroles
+const paisKendama = (st, sc, w) => { const PA = G.FZ_PAIS2; if (!PA || !PA.on()) return null; const FX2 = G.FZ_FX2, TH = T();
+  const V = PA.dress(st, sc, 'manana', { fuji: [10, 34, 22], rh: .62, parts: [['petalos', { n: 120, box: [40, 12, 30], at: [0, 0, -6] }]], clouds: 8 });
+  PA.hideFloors(sc); V.ground('musgo', 0x5f8a45, 300, 80); V.patch('grava', 0xdcd6c8, w + 10, 13, 0, -.5, 6);
+  V.belt({ kinds: ['sakura', 'sakura', 'pino', 'momiji'], n: 12, z0: -17, z1: -11, s0: 5, s1: 7, skip: (x) => Math.abs(x) < 7.5 });
+  V.belt({ kinds: ['cedro', 'pino', 'cedro', 'sakura'], n: 22, z0: -44, z1: -26, s0: 7, s1: 11, wide: 1.2, skip: (x) => Math.abs(x) < 9 });
+  if (FX2) { V.add(FX2.hall({ w: 7, d: 4.2, h: 1.9, mokoshi: 1 }), 0, 0, -19, 1.15); V.add(FX2.pagoda(5), -16, 0, -27, 1.25, .4); V.add(FX2.gate({ w: 4.6 }), 15, 0, -22, 1.05, -.35); }
+  const lamps = []; for (const x of [-(w / 2 + 2.4), w / 2 + 2.4]) { const l = toro(1); l.position.set(x, 0, -3.2); sc.add(l); lamps.push([x, 1.48, -3.2]); }
+  V.lamps(lamps, { glowOnly: 1, r: .3, glow: 0xffc070 });
+  // piedras de paso hacia el salón
+  const sm = Mt(0xffffff, { map: stoneTex(), roughness: .95 }); for (let k = 0; k < 7; k++) { const s = mesh(new TH.CylinderGeometry(rnd(.45, .6), rnd(.5, .65), .1, 9), sm, rnd(-.3, .3), .04, -4.5 - k * 1.7); s.scale.z = .7; sc.add(s); }
+  V.flock({ n: 6, r: 160, h: 36 }); return V; };
+
+MINI.kendama = { get noDress() { return !!(G.FZ_PAIS2 && G.FZ_PAIS2.on()); }, n: 'Kendama Hop', e: '🪀', d: 'La bola cuelga de la cuerda de tu kendama y se mece. La línea punteada te enseña dónde caería si tocas AHORA: toca cuando su punta llegue a la copa que brilla (se pone verde). Copa grande = 1, copa chica = 2 y la punta = 3. Si fallas, vuelves a la copa grande. 25 segundos.', how: () => '👆 Toca cuando la línea caiga en la copa verde',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#9fe0c9', '#dcf7ee', '#fffbea'); st.setScene(sc); const n = S0.pl.length, W = 3.4, D = 25;
-    F.floor(sc, 0x8fbf6a); H5().templeBack(sc, -7);
+    F.floor(sc, 0x8fbf6a); if (!paisKendama(st, sc, n * W)) H5().templeBack(sc, -7, { pais: true }); // sin conos verdes
     const dotG = new TH.SphereGeometry(.045, 8, 6), endG = new TH.TorusGeometry(.14, .035, 6, 20), wood = Mt(0xd9b77a, { roughness: .55 }), woodD = Mt(0xb98d55, { roughness: .6 });
     const P = []; for (let i = 0; i < n; i++) { const [x, z] = F.slot(st, i, n, W, 3.8), g = new TH.Group(); g.position.set(x, 0, z); sc.add(g);
       // kendama: mango, travesaño con copa grande / copa chica y punta arriba
       const ken = new TH.Group(); ken.position.set(0, KY, 0); g.add(ken);
-      ken.add(mesh(new TH.CylinderGeometry(.065, .075, .95, 12), wood, 0, -.32, 0)); ken.add(mesh(new TH.CylinderGeometry(.14, .1, .1, 14), woodD, 0, -.82, 0));
-      const cross = mesh(new TH.CylinderGeometry(.1, .1, .86, 12), wood, 0, PIV, 0); cross.rotation.z = Math.PI / 2; ken.add(cross);
-      const cup = (x, rt, rb) => { const c = new TH.Group(); c.position.set(x, .32, 0); c.add(mesh(new TH.CylinderGeometry(rt, rb, .14, 18, 1, true), Mt(0xd9b77a, { side: 2, roughness: .55 }))); c.add(mesh(new TH.CircleGeometry(rb, 14), woodD, 0, -.06, 0).rotateX(-Math.PI / 2)); c.add(mesh(new TH.TorusGeometry(rt, .018, 6, 22), woodD, 0, .07, 0).rotateX(Math.PI / 2)); ken.add(c); return c; };
-      cup(-.45, .22, .12); cup(.45, .16, .1); ken.add(mesh(new TH.ConeGeometry(.05, .3, 10), woodD, 0, .35, 0));
-      ken.add(mesh(new TH.SphereGeometry(.03, 6, 5), Mt(0xffffff), 0, PIV, ZF - .1)); // nudo de la cuerda
+      buildKen(ken); tarima(g, col(i));
       // anillo del blanco (dorado; verde cuando la punta de la línea cae adentro) y su número de puntos
       const ring = mesh(new TH.TorusGeometry(.26, .035, 8, 28), new TH.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: .9, depthTest: false })); ring.rotation.x = Math.PI / 2; ring.renderOrder = 5; g.add(ring);
-      const ball = mesh(new TH.SphereGeometry(R, 20, 16), Mt(col(i), { roughness: .25, metalness: .05 })); g.add(ball);
-      ball.add(mesh(new TH.CircleGeometry(.055, 12), Mt(0x222222), 0, R * .98, 0).rotateX(-Math.PI / 2)); // agujero de la bola
-      const str = mesh(new TH.CylinderGeometry(.007, .007, 1, 4), Mt(0xfaf6ea)); g.add(str);
+      // tama: laca brillante con filetes dorados; el agujero muestra la madera torneada (chaflán) y su fondo oscuro
+      const ball = mesh(new TH.SphereGeometry(R, 32, 24), Mt(0xffffff, { map: tamaTex(C.COLS[i]), roughness: .14, metalness: .08 })); g.add(ball);
+      ball.add(mesh(new TH.CylinderGeometry(.05, .05, .012, 20), Mt(0x1a120a, { roughness: 1 }), 0, R * .975, 0));
+      ball.add(mesh(new TH.TorusGeometry(.056, .013, 8, 24), Mt(0xe6c38c, { map: woodTex(), roughness: .45 }), 0, R * .968, 0).rotateX(Math.PI / 2));
+      ball.add(mesh(new TH.CylinderGeometry(.018, .018, .01, 10), Mt(0x1a120a, { roughness: 1 }), 0, -R * .99, 0)); // agujerito del cordón
+      const sTx = cordTex(); sTx.repeat.set(1, 26); const str = mesh(new TH.CylinderGeometry(.009, .009, 1, 6), Mt(0xffffff, { map: sTx, roughness: .9 })); g.add(str);
       const dm = new TH.MeshBasicMaterial({ color: col(i), transparent: true, opacity: .9, depthTest: false }), dots = []; for (let k = 0; k < 12; k++) { const d = new TH.Mesh(dotG, dm); d.renderOrder = 6; g.add(d); dots.push(d); }
       const end = new TH.Mesh(endG, new TH.MeshBasicMaterial({ color: col(i), transparent: true, opacity: .95, depthTest: false })); end.rotation.x = Math.PI / 2; end.renderOrder = 6; g.add(end);
-      const mon = await C.makeMon(S0.pl[i].c, 1.05); mon.position.set(-.95, 0, .25); mon.rotation.y = .5; g.add(mon);
+      const mon = await C.makeMon(S0.pl[i].c, 1.05); mon.position.set(-.95, .095, .25); mon.rotation.y = .5; g.add(mon);
       const c0 = cpu(S0, i) || (G._fzAutoK ? 3 : 0); // _fzAutoK: solo para pruebas
       P.push({ g, ken, ring, ball, str, dots, end, mon, lv: 0, pts: 0, s: 'swing', th: rnd(-.5, .5), A: CUPS[0][6], ph: rnd(0, 6), pos: V3(), vel: V3(), tm: 0, jerk: 0, ok: false, noCatch: false, cpu: c0, skill: G.FZ_K(c0, 'g', rnd(.6, .9)), wait: 0 }); }
     const two = F.grid2(st, n); if (two) G.FZ_TERRACE(sc, G.FZ_TERRACE.back(P.map(p => p.g)), { yb: 2.2 });
