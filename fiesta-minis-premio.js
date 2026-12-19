@@ -27,6 +27,11 @@ if (!document.getElementById('fzpr-css')) { const s = document.createElement('st
 .fzp-steps i.on{border-color:#3d8bff;color:#1d4fa8;transform:scale(1.12)}.fzp-steps i.done{border-color:#3cc47c;color:#1f7a45;background:#e6ffef}
 .fzp-meter{position:absolute;left:50%;bottom:calc(110px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(78vw,420px);height:26px;border-radius:14px;background:#fff;border:4px solid #fff;box-shadow:0 4px 12px #0003;z-index:6;overflow:hidden;pointer-events:none}
 .fzp-meter i{position:absolute;top:0;bottom:0;background:#8ee39f}.fzp-meter b{position:absolute;top:-4px;bottom:-4px;width:8px;margin-left:-4px;border-radius:4px;background:#c8202a}
+.fzp-meter.fzp-tea{height:30px;border:3px solid #d8a945;background:#1a0b08;box-shadow:0 0 0 2px #3a1a0e,0 6px 16px #0006}.fzp-meter.fzp-tea em{background:linear-gradient(90deg,#5a1410,#2a120c 30%,#2a120c 70%,#5a1410)}
+.fzp-meter.fzp-tea i{background:linear-gradient(#b8c95a,#7f9a2a);box-shadow:inset 0 0 0 2px #e8d48a;border-radius:4px;transition:background .2s}.fzp-meter.fzp-tea.bad i{background:linear-gradient(#ff8a6a,#c8301e)}
+.fzp-meter.fzp-tea u{position:absolute;left:50%;top:2px;bottom:2px;width:2px;margin-left:-1px;background:#e8d48a;opacity:.8}
+.fzp-meter.fzp-tea b{width:24px;margin-left:-12px;top:1px;bottom:1px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,#bfe6ff 45%,#4a9ad8);box-shadow:0 0 6px #bfe6ff}
+.fzp-tag-cup{display:inline-block;width:16px;height:14px;vertical-align:-2px}
 .fzp-meter em{position:absolute;inset:0;background:linear-gradient(90deg,#ffd0d0,#ffe9c9 30%,#ffe9c9 70%,#ffd0d0)}
 `; document.head.appendChild(s); }
 
@@ -342,7 +347,8 @@ SOLO.shodo = { n: 'Pincel Maestro', e: '🖌️', noDress: true, d: 'Esto es <b>
     clearInterval(tick); ck.rm(); wrap.remove(); tg.rm(); const avg = qs.reduce((a, b) => a + b, 0) / KJ.length; return finish(C, mon, (avg - .35) / .5, `¡Pintaste ${qs.length} kanji!`); } };
 
 // ================= 9) Té sin Derramar — equilibrio =================
-SOLO.bandeja = { n: 'Té sin Derramar', e: '🍵', noDress: true, d: 'Lleva el té al jardín con la bandeja <b>en la cabeza</b>, ¡como un maestro! La bandeja se ladea sola y el viento 🍃 la empuja. <b>Mantén apretado ◀ o ▶</b> para enderezarla y que la burbuja quede en lo verde. Si se ladea mucho, se derrama el té.', how: () => '✋ Mantén ◀ ▶ para equilibrar',
+const CUP = '<svg class="fzp-tag-cup" viewBox="0 0 16 14"><path d="M2 3h12l-1.4 8.2a2 2 0 0 1-2 1.8H5.4a2 2 0 0 1-2-1.8z" fill="#7f9a6a" stroke="#3a281a" stroke-width="1.2"/><ellipse cx="8" cy="3" rx="6" ry="1.4" fill="#c9c84a" stroke="#3a281a" stroke-width="1"/></svg>';
+SOLO.bandeja = { n: 'Té sin Derramar', e: '🍵', noDress: true, d: 'Lleva el té al jardín con la bandeja <b>en la cabeza</b>, ¡como un maestro! La bandeja se ladea sola y el viento (las hojas de arce te avisan) la empuja. <b>Mantén apretado ◀ o ▶</b> para enderezarla y que la burbuja quede en lo verde. Si se ladea mucho, se derrama el té.', how: () => '✋ Mantén ◀ ▶ para equilibrar',
   run: async (S0) => { const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#cfeaff', '#e9f6ff', '#fffaf0'], 0x7fb069, false, 'aki', { c: new (T().Vector3)(0, 0, -16), follow: true, area: [12, 7, 20] }); const PT = G.FZ_PARTS;
     const LEN = 34; for (let k = 0; k < 30; k++) { const s2 = mesh(new TH.CylinderGeometry(rnd(.35, .45), .45, .12, 9), Mt(0xb8b0a0, { flatShading: true })); s2.position.set(Math.sin(k * .5) * .3, .06, -k * 1.2); sc.add(s2); }
     if (lx) { const L = LU(), mp = [], pn = [], bs = []; for (let z = 2; z > -LEN - 6; z -= 2.6) [-1, 1].forEach(sx => { const r0 = Math.random(); if (r0 < .25) L.toro(lx, sx * rnd(2.2, 2.8), z, 1); else (r0 < .45 ? pn : r0 < .65 ? bs : mp).push([sx * rnd(3.6, 5.2), z + rnd(-1, 1), rnd(.8, 1.05)]); });
@@ -350,22 +356,21 @@ SOLO.bandeja = { n: 'Té sin Derramar', e: '🍵', noDress: true, d: 'Lleva el t
       L.lake(lx, -5.2, -12, 4.6, 6, { deep: '#1f4a4a', y: .03, refl: .3 }); const TP = G.FZ_TEMPLO, hs = TP && TP.ginkakuji ? TP.ginkakuji() : PT.hall(4, 3); hs.position.set(0, 0, -LEN - 6); sc.add(hs); L.bamboo(lx, L.scatter(lx, 26, -1.5, 1.5, 7, 12, .8, 1.1).filter(([x]) => Math.abs(x) > 4.5)); }
     else { for (let z = 2; z > -LEN - 6; z -= 3.2) [-1, 1].forEach(sx => { const o = Math.random() < .35 ? PT.lanternStone(1) : Math.random() < .5 ? PT.pine(rnd(1, 1.4)) : PT.tree(true, rnd(1, 1.3)); o.position.set(sx * rnd(2.4, 3.6), 0, z + rnd(-1, 1)); sc.add(o); });
     const pond = mesh(new TH.CircleGeometry(2.2, 24), Mt(0x6fc3ff, { roughness: .1 })); pond.rotation.x = -Math.PI / 2; pond.position.set(-4.5, .03, -12); sc.add(pond); const house = PT.hall(4, 3); house.position.set(0, 0, -LEN - 4); sc.add(house); }
-    const tray = new TH.Group(); const plate = mesh(new TH.CylinderGeometry(.55, .5, .06, 24), Mt(0xc8202a, { roughness: .3 })); tray.add(plate); const cup = mesh(new TH.CylinderGeometry(.14, .1, .2, 14), Mt(0xffffff)); cup.position.set(-.15, .13, 0); tray.add(cup);
-    const tea = mesh(new TH.CircleGeometry(.12, 14), Mt(0x7cb342)); tea.rotation.x = -Math.PI / 2; tea.position.set(-.15, .22, 0); tray.add(tea); [0, 1].forEach(k => { const d = mesh(new TH.SphereGeometry(.07, 8, 6), Mt([0xffb3c8, 0xffffff][k])); d.position.set(.2 + k * .14, .1, .05); tray.add(d); }); sc.add(tray);
-    const lvl = div('fzp-meter', '<em></em><i></i><b></b>'), zone = lvl.querySelector('i'), bub = lvl.querySelector('b'); zone.style.cssText = 'left:30%;width:40%'; bub.style.cssText += ';width:22px;margin-left:-11px;border-radius:50%;background:#3d8bff';
+    const B = G.FZ_BANDEJA(TH), tray = B.g; sc.add(tray); // bandeja premium (fiesta-bandeja.js): obon de laca, kyūsu, yunomi, té que se mueve, vapor
+    const lvl = div('fzp-meter fzp-tea', '<em></em><i></i><u></u><b></b>'), zone = lvl.querySelector('i'), bub = lvl.querySelector('b'); zone.style.cssText = 'left:30%;width:40%';
     const hold = [0, 0]; const pad = buttons(['◀', '▶'], () => {}); pad.box.style.justifyContent = 'space-between'; pad.btns.forEach((b, k) => { b.style.minWidth = '110px'; const on = (v) => (e) => { e.preventDefault(); hold[k] = v; }; b.addEventListener('pointerdown', on(1)); b.addEventListener('pointerup', on(0)); b.addEventListener('pointerleave', on(0)); b.addEventListener('pointercancel', on(0)); });
     const kd = (e) => { if (e.key === 'ArrowLeft') hold[0] = e.type === 'keydown' ? 1 : 0; if (e.key === 'ArrowRight') hold[1] = e.type === 'keydown' ? 1 : 0; }; addEventListener('keydown', kd); addEventListener('keyup', kd);
     let a = 0, z = 1, teaL = 100, gust = 0, gT = 3, gDir = 1, warn = null, bt = 0; mon.position.set(0, 0, z); mon.rotation.y = Math.PI; const tg = F.tags(st, [mon], 'sm');
     const OK = .3, LIM = .55; await C.countdown(); const ck = F.clock(25);
     await F.runLoop(st, (t, dt) => { ck.set(t); z -= dt * 1.35; mon.position.set(Math.sin(-z / 1.2 * .5) * .3, 0, z);
-      gT -= dt; if (gT < 1.1 && !warn) { gDir = Math.random() < .5 ? -1 : 1; warn = C.emojiSprite('🍃', .8); sc.add(warn); } if (warn) warn.position.set(mon.position.x + gDir * -2.2 + Math.sin(t * 8) * .1, 1.9, z); if (gT < 0) { gust = gDir * (1 + Math.min(.6, t * .02)); gT = rnd(3.2, 4.6); if (warn) { sc.remove(warn); warn = null; } } gust *= Math.pow(.25, dt);
+      gT -= dt; if (gT < 1.1 && !warn) { gDir = Math.random() < .5 ? -1 : 1; warn = 1; B.gust(sc, gDir, new TH.Vector3(mon.position.x, 1.4, z - .6)); C.tone(520, 0, .25, 'sine', .025); } if (gT < 0) { gust = gDir * (1 + Math.min(.6, t * .02)); gT = rnd(3.2, 4.6); warn = null; } gust *= Math.pow(.25, dt);
       const drift = .32 * Math.sin(t * .9) + .22 * Math.sin(t * 2.3 + 1) + gust, inp = hold[1] - hold[0];
       if (bot(S0)) { bt -= dt; if (bt <= 0) { bt = rnd(.25, .5); const e2 = a + drift * .15; hold[0] = e2 > .2 ? 1 : 0; hold[1] = e2 < -.2 ? 1 : 0; if (Math.random() < .3) { hold[0] = hold[1] = 0; } } }
       a += (drift + inp * .95) * dt; a = Math.max(-.75, Math.min(.75, a));
-      if (Math.abs(a) > LIM) { teaL = Math.max(0, teaL - dt * 22); if (Math.random() < dt * 20) st.burst(tray.position.clone().add(new TH.Vector3(Math.sign(a) * .5, 0, 0)), ['#7cb342', '#c5e1a5'], 3, { spd: 2, size: .2 }); if (Math.random() < dt * 4) C.tone(260, 0, .06, 'sine', .04); }
-      tray.position.set(mon.position.x, 1.55, z); tray.rotation.z = -a; tea.scale.setScalar(Math.max(.15, teaL / 100)); bub.style.left = (50 + a / .75 * 50) + '%'; zone.style.background = Math.abs(a) > LIM ? '#ffb3b3' : '#8ee39f';
-      mon.rotation.z = -a * .15; tg.set(0, `🍵 ${Math.round(teaL)}%`); tg.place(); st.look(new TH.Vector3(mon.position.x * .5, 1.1, z - 2.2), 6.2, 3.6); st.camP.lerp(st.camT, .2); return t > 25; });
-    ck.rm(); pad.off(); lvl.remove(); removeEventListener('keydown', kd); removeEventListener('keyup', kd); if (warn) sc.remove(warn); tg.rm(); act(mon, 'cheer', 1.5);
+      if (Math.abs(a) > LIM) { teaL = Math.max(0, teaL - dt * 22); if (Math.random() < dt * 24) B.spill(sc, a, 2); if (Math.random() < dt * 4) C.tone(260, 0, .06, 'sine', .04); }
+      tray.position.set(mon.position.x, 1.55, z); tray.rotation.z = -a; B.set(teaL / 100); B.tick(t, dt, a); bub.style.left = (50 + a / .75 * 50) + '%'; lvl.classList.toggle('bad', Math.abs(a) > LIM);
+      mon.rotation.z = -a * .15; tg.set(0, `${CUP} ${Math.round(teaL)}%`); tg.place(); st.look(new TH.Vector3(mon.position.x * .5, 1.1, z - 2.2), 6.2, 4.3); st.camP.lerp(st.camT, .2); return t > 25; });
+    ck.rm(); pad.off(); lvl.remove(); removeEventListener('keydown', kd); removeEventListener('keyup', kd); B.clear(); tg.rm(); act(mon, 'cheer', 1.5);
     return finish(C, mon, (teaL - 25) / 65, `¡Llegaste con ${Math.round(teaL)}% del té!`); } };
 
 // nombres cortos con chiste (el registro de fiesta-minis3 pone los suyos con setTimeout; estos ya vienen con nombre final)
