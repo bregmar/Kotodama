@@ -124,16 +124,66 @@ const kitsune = (s = 1) => { const TH = T(), g = new TH.Group(), body = new TH.G
 const foxfire = (st, o, n = 5) => { const TH = T(), fs = []; for (let k = 0; k < n; k++) { const f = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: k % 2 ? 0x7ad8ff : 0x3a8cff, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); f.scale.set(.7, .9, 1); o.add(f); fs.push(f); }
   const fn = (t) => fs.forEach((f, k) => { const a = t * 2 + k / n * 6.28; f.position.set(Math.cos(a) * .9, 1.2 + Math.sin(t * 3 + k) * .25, Math.sin(a) * .9); f.material.opacity = .6 + Math.sin(t * 7 + k) * .3; }); st.upd.push(fn); return () => { const j = st.upd.indexOf(fn); if (j >= 0) st.upd.splice(j, 1); fs.forEach(f => { o.remove(f); f.material.dispose(); }); }; };
 const kon = () => { tone(900, 0, .12, 'triangle', .07, 1300); tone(1300, .12, .1, 'triangle', .06, 900); tone(900, .32, .12, 'triangle', .07, 1300); tone(1300, .44, .1, 'triangle', .06, 900); };
+// ---------- Kitsune travieso 3D (pedido de Mario 2026-12-19: «que no sea bolitas, que sea un personaje memorable 3D») ----------
+// Es el mismo esqueleto y animaciones del personaje Kitsune de la Fiesta (caminar, correr, saltar, festejar, caras), pero pintado
+// de zorro rojo de verdad: pelaje naranja, hocico/pecho/punta de la cola crema, calcetines y puntas de orejas cafés. Y lleva su
+// sello de ladrón: un furoshiki verde con remolinos blancos (karakusa) al hombro, lleno de koban, con el nudo asomando.
+// Zonas medidas en el espacio de la malla (kitsune.glb sin escalar): y hacia arriba (cuello ≈ 0), z hacia el frente, x a los lados.
+const FUR = `
+  vec3 fx_c = diffuseColor.rgb; float fx_l = dot(fx_c, vec3(.299, .587, .114)); float fx_s = max(fx_c.r, max(fx_c.g, fx_c.b)) - min(fx_c.r, min(fx_c.g, fx_c.b));
+  float fx_fur = smoothstep(.2, .34, fx_l) * (1. - smoothstep(.10, .2, fx_s));
+  vec3 P = vOP;
+  float fx_cream = 0.;
+  fx_cream = max(fx_cream, smoothstep(.18, .3, P.z) * (1. - smoothstep(.2, .3, P.y)) * smoothstep(-.04, .04, P.y)); // hocico y mitad baja de la cara
+  fx_cream = max(fx_cream, smoothstep(.14, .26, P.z) * (1. - smoothstep(-.06, .02, P.y)) * smoothstep(-.78, -.66, P.y) * (1. - smoothstep(.14, .22, abs(P.x)))); // pecho y panza
+  fx_cream = max(fx_cream, 1. - smoothstep(-.70, -.58, P.z)); // punta de la cola
+  float fx_dark = max(1. - smoothstep(-.9, -.82, P.y), smoothstep(.88, .98, P.y) * smoothstep(.2, .3, abs(P.x))); // calcetines y puntas de orejas (cafés)
+  vec3 fx_org = mix(vec3(.80, .26, .045), vec3(1., .52, .14), smoothstep(-.6, .9, P.y)); // naranja más encendido arriba
+  vec3 fx_t = mix(fx_org, vec3(1., .93, .80), fx_cream * (1. - fx_dark)); fx_t = mix(fx_t, vec3(.20, .10, .06), fx_dark);
+  diffuseColor.rgb = mix(fx_c, fx_t * (.55 + .5 * fx_l), fx_fur);`;
+const foxPaint = (m) => m.traverse(o => { if (!o.isMesh || !o.material || o.userData.fxP) return; o.userData.fxP = 1; const mt = o.material = o.material.clone(); mt.roughness = .82; mt.metalness = 0; mt.roughnessMap = null; mt.metalnessMap = null; // pelaje mate, no de plástico
+  const prev = mt.onBeforeCompile; mt.onBeforeCompile = (sh, r) => { if (prev) prev.call(mt, sh, r);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOP = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP;').replace('#include <map_fragment>', '#include <map_fragment>\n' + FUR); };
+  const key = mt.customProgramCacheKey ? mt.customProgramCacheKey.bind(mt) : () => ''; mt.customProgramCacheKey = () => key() + '|kitsune-rojo'; mt.needsUpdate = true; });
+// tela del furoshiki: verde con remolinos karakusa blancos (dibujada una vez)
+let FURO = null; const furoTex = () => { if (FURO) return FURO; const TH = T(), cv = document.createElement('canvas'); cv.width = cv.height = 256; const g = cv.getContext('2d');
+  g.fillStyle = '#1f7a3c'; g.fillRect(0, 0, 256, 256); g.strokeStyle = '#f4f1e2'; g.lineWidth = 7; g.lineCap = 'round';
+  const sw = (cx, cy, r, d) => { g.beginPath(); for (let a = 0; a < 9.5; a += .12) { const rr = r * (1 - a / 11); g.lineTo(cx + Math.cos(a * d) * rr, cy + Math.sin(a * d) * rr); } g.stroke(); };
+  for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) { const cx = 42 + x * 86 + (y % 2) * 43, cy = 42 + y * 86; sw(cx % 256, cy, 30, (x + y) % 2 ? 1 : -1); g.beginPath(); g.arc((cx + 36) % 256, cy + 30, 8, 0, 6.3); g.stroke(); }
+  FURO = new TH.CanvasTexture(cv); FURO.wrapS = FURO.wrapT = TH.RepeatWrapping; FURO.repeat.set(2, 2); if (TH.sRGBEncoding) FURO.encoding = TH.sRGBEncoding; return FURO; };
+// furoshiki colgado de la espalda (pegado al hueso Spine, en coordenadas de la malla)
+const foxBundle = (m) => { const TH = T(); let sk = null; m.traverse(o => { if (!sk && o.isSkinnedMesh) sk = o; }); if (!sk) return null; const B = sk.skeleton.bones, bi = B.findIndex(b => b.name === 'Spine'); if (bi < 0) return null;
+  const pin = new TH.Group(); pin.matrixAutoUpdate = true; const mm = sk.skeleton.boneInverses[bi].clone().multiply(sk.bindMatrix); mm.decompose(pin.position, pin.quaternion, pin.scale); B[bi].add(pin);
+  const cloth = new TH.MeshStandardMaterial({ map: furoTex(), roughness: .85 }), knotM = new TH.MeshStandardMaterial({ map: furoTex(), roughness: .85, side: 2 });
+  const g = new TH.Group(); g.position.set(0, -.04, -.31); g.rotation.x = .3; pin.add(g);
+  const bag = new TH.Mesh(new TH.SphereGeometry(.34, 28, 20), cloth); bag.scale.set(1.15, .95, .85); g.add(bag);
+  // arrugas: cuatro pliegues que suben al nudo
+  for (let k = 0; k < 4; k++) { const a = k / 4 * 6.28 + .4, f = new TH.Mesh(new TH.ConeGeometry(.12, .3, 10), cloth); f.position.set(Math.cos(a) * .2, .3, Math.sin(a) * .16); f.rotation.set(Math.sin(a) * .5, 0, -Math.cos(a) * .5); g.add(f); }
+  // nudo y dos puntas de tela como orejitas
+  const kn = new TH.Mesh(new TH.SphereGeometry(.11, 16, 12), cloth); kn.position.y = .42; kn.scale.set(1.3, .9, 1); g.add(kn);
+  [-1, 1].forEach(x => { const e = new TH.Mesh(new TH.SphereGeometry(.1, 16, 12), knotM); e.scale.set(.75, 1.7, .45); e.position.set(x * .15, .55, 0); e.rotation.z = -x * .85; g.add(e); });
+  // koban que asoman por arriba
+  const gold = new TH.MeshStandardMaterial({ color: 0xffcf3a, metalness: .8, roughness: .25, emissive: 0x5a3a00, emissiveIntensity: .35 });
+  [[-.13, .35, .1, .5], [.05, .4, .14, -.3], [.16, .33, .06, .9]].forEach(([x, y, z, r]) => { const c = new TH.Mesh(new TH.CylinderGeometry(.08, .08, .025, 18), gold); c.scale.z = 1.45; c.position.set(x, y, z); c.rotation.set(1.2, r, .3); g.add(c); });
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g; };
+// arma el zorro (async: carga el modelo). h = alto. Si el modelo no llega, cae al zorro de piezas de antes.
+const kitsune3d = MEC.kitsune3d = async (h = 1.3) => { let g = null; try { g = G._fzPjMon ? await G._fzPjMon('kitsune', h) : null; } catch (e) { console.warn('zorro 3D', e); }
+  if (!g) { const k = kitsune(h / 1.3); k.userData.old = 1; return k; }
+  const m = g.children[0] && g.children[0].children[0]; if (m) { foxPaint(m); try { g.userData.bundle = foxBundle(m); } catch (e) { console.warn('furoshiki', e); } }
+  g.userData.fox3d = 1; return g; };
 const jewelTile = () => emblem('mec-hoju', '#7a4a00', (g, emb) => { emb(() => { g.beginPath(); g.moveTo(128, 30); g.bezierCurveTo(150, 70, 214, 96, 210, 154); g.bezierCurveTo(206, 206, 166, 226, 128, 226); g.bezierCurveTo(90, 226, 50, 206, 46, 154); g.bezierCurveTo(42, 96, 106, 70, 128, 30); g.closePath(); }, '#fff7c0', '#ffb21a', 16);
   g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(100, 120, 16, 30, -.5, 0, 7); g.fill(); g.strokeStyle = '#c87a10'; g.lineWidth = 6; [0, 1, 2].forEach(k => { g.beginPath(); g.arc(128, 150 + k * 8, 40 - k * 12, Math.PI * .15, Math.PI * .85); g.stroke(); }); });
 const potSign = (n) => emblem('fpot' + n, '#000', (c) => { c.clearRect(0, 0, 256, 256); c.fillStyle = 'rgba(70,14,6,.86)'; c.beginPath(); c.roundRect ? c.roundRect(8, 64, 240, 128, 40) : c.rect(8, 64, 240, 128); c.fill(); c.lineWidth = 8; c.strokeStyle = '#ffb21a'; c.stroke(); c.fillStyle = '#ffd23a'; c.beginPath(); c.arc(66, 128, 34, 0, 7); c.fill(); c.fillStyle = '#9a5a00'; c.font = `900 42px ${JFONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('狐', 66, 130); c.fillStyle = '#fff'; c.font = `900 84px ${FONT}`; c.fillText(String(n), 172, 134); });
 // santuario del zorro junto a la casilla de la joya: torii rojo pequeño, hokora, dos zorros de piedra y la joya flotando
+// zorros de piedra del santuario: el mismo personaje, de piedra y quietos (sin mezclador: no gastan cuadros)
+const stoneFox = (slot, stone) => kitsune3d(.62).then(f => { if (!f) return; f.traverse(o => { if (o.isMesh) { o.material = stone; o.onBeforeRender = () => { }; } }); if (f.userData.bundle) f.userData.bundle.visible = false; if (f.userData.pose) f.userData.pose('idle', 0); slot.add(f); }).catch(() => { });
 const den = () => { const TH = T(), g = new TH.Group(), red = MS(0xe0301e, { roughness: .4 }), blk = MS(0x22201e, { roughness: .6 }), wood = MS(0x7a5232, { roughness: .7 }), stone = MS(0xd8d2c4, { roughness: .9 });
   [-1, 1].forEach(x => { const c = new TH.Mesh(new TH.CylinderGeometry(.08, .1, 1.7, 10), red); c.position.set(x * .7, .85, .9); g.add(c); }); const b1 = new TH.Mesh(new TH.BoxGeometry(1.9, .13, .2), blk); b1.position.set(0, 1.78, .9); g.add(b1); const b2 = new TH.Mesh(new TH.BoxGeometry(1.6, .1, .14), red); b2.position.set(0, 1.45, .9); g.add(b2);
   const base = new TH.Mesh(new TH.BoxGeometry(1, .3, .8), stone); base.position.set(0, .15, -.2); g.add(base); const box = new TH.Mesh(new TH.BoxGeometry(.8, .7, .6), wood); box.position.set(0, .65, -.2); g.add(box);
   const rf = new TH.Mesh(new TH.ConeGeometry(.75, .45, 4), MS(0x3a3a40, { roughness: .6 })); rf.rotation.y = Math.PI / 4; rf.position.set(0, 1.22, -.2); rf.scale.z = .85; g.add(rf);
   const doorM = new TH.Mesh(new TH.PlaneGeometry(.5, .5), MS(0xd7261e, { emissive: 0x6a0a00, emissiveIntensity: .4 })); doorM.position.set(0, .65, .11); g.add(doorM);
-  [-1, 1].forEach(x => { const f = kitsune(.5); f.traverse(o => { if (o.isMesh) o.material = stone; }); f.position.set(x * .85, .25, -.1); f.rotation.y = -x * .3; const ped = new TH.Mesh(new TH.BoxGeometry(.45, .25, .5), MS(0x9a958a)); ped.position.set(x * .85, .12, -.1); g.add(ped); g.add(f); const bib = new TH.Mesh(new TH.ConeGeometry(.15, .16, 14, 1, true), MS(0xd7261e, { side: 2 })); bib.rotation.x = Math.PI; bib.position.set(x * .85, .7, .07); g.add(bib); });
+  [-1, 1].forEach(x => { const f = new TH.Group(); f.position.set(x * .85, .25, -.1); f.rotation.y = -x * .3; stoneFox(f, stone); const ped = new TH.Mesh(new TH.BoxGeometry(.45, .25, .5), MS(0x9a958a)); ped.position.set(x * .85, .12, -.1); g.add(ped); g.add(f); const bib = new TH.Mesh(new TH.ConeGeometry(.15, .16, 14, 1, true), MS(0xd7261e, { side: 2 })); bib.rotation.x = Math.PI; bib.scale.setScalar(.8); bib.position.set(x * .85 + x * -.015, .56, -.02); g.add(bib); });
   const jw = new TH.Mesh(new TH.SphereGeometry(.3, 24, 18), MS(0xffe27a, { metalness: .4, roughness: .15, emissive: 0xffa21a, emissiveIntensity: .7 })); jw.scale.y = 1.15; const tip = new TH.Mesh(new TH.ConeGeometry(.2, .3, 20), jw.material); tip.position.y = .38; jw.add(tip); jw.position.set(0, 2.5, .4); g.add(jw); g.userData.jw = jw;
   return shadow(g); };
 const FOX = MEC.fox0 = {
@@ -146,8 +196,10 @@ const FOX = MEC.fox0 = {
     const cand = spread(S, 4); const jt = cand.find(k => besideTile(S, k, 2.4)) ?? cand[0]; if (jt == null) return; X.jt = jt; markTile(S, jt, 'tesoro', 0xffb21a, jewelTile());
     const p = besideTile(S, jt, 2.4, 2, 1.6); if (!p) return; const d = den(); d.position.copy(p); const n = N[jt]; d.rotation.y = Math.atan2(n.x - p.x, n.z - p.z); d.scale.setScalar(1.05); st.s.add(d); X.den = d;
     const sign = new (T().Sprite)(new (T().SpriteMaterial)({ map: potSign(S.mec.zorro), transparent: true, depthWrite: false })); sign.scale.set(2.2, 2.2, 1); sign.position.set(p.x, p.y + 3.6, p.z); st.s.add(sign); X.fsign = sign;
-    const keeper = kitsune(.75); keeper.position.set(0, .3, .5); d.add(keeper); X.keeper = keeper;
-    st.upd.push((t, dt) => { const jw = d.userData.jw; jw.rotation.y = t * 1.2; jw.position.y = 2.5 + Math.sin(t * 2) * .12; jw.material.emissiveIntensity = .5 + Math.min(1.2, S.mec.zorro * .04) + Math.sin(t * 4) * .15; if (X.keeper && !X.keeperBusy) X.keeper.userData.tick(t, dt, false); sign.position.y = p.y + 3.6 + Math.sin(t * 1.5) * .08; }); },
+    const keeper = new (T().Group)(); keeper.position.set(0, .02, .55); d.add(keeper); X.keeper = keeper;
+    kitsune3d(1.15).then(f => { if (S.mecX !== X) return; keeper.add(f); X.kf = f; }); // el guardián del santuario
+    kitsune3d(1.3).then(f => { if (S.mecX !== X) return; f.visible = false; X.thief = f; }); // el que sale a robar (listo de antemano)
+    st.upd.push((t, dt) => { const jw = d.userData.jw; jw.rotation.y = t * 1.2; jw.position.y = 2.5 + Math.sin(t * 2) * .12; jw.material.emissiveIntensity = .5 + Math.min(1.2, S.mec.zorro * .04) + Math.sin(t * 4) * .15; if (X.kf && !X.keeperBusy && X.kf.userData.tick) X.kf.userData.tick(t, dt, false); sign.position.y = p.y + 3.6 + Math.sin(t * 1.5) * .08; }); },
   refresh(S) { if (S.mecX.fsign) S.mecX.fsign.material.map = potSign(S.mec.zorro); },
   tour(S, P) { const X = S.mecX, f = S.nodes.findIndex(n => n.k === 'fox'); const L = [];
     if (f >= 0) L.push({ t: `¡Cuidado con las casillas del <b>zorro travieso</b>! Si caes ahí, aparece y te quita <b>${FOX_TAKE} fichas</b>… pero no se las queda: las guarda en su <b>bote</b>.`, at: P(f), d: 8, h: 5 });
@@ -155,29 +207,34 @@ const FOX = MEC.fox0 = {
     return L.length ? L : null; },
   // el zorro aparece entre fuegos azules, rodea al jugador, se lleva sus fichas y corre a su santuario
   async steal(i, A) { const S = A.S, st = S.st, X = S.mecX, p = S.pl[i], o = p.obj, TH = T(); const at = o.position.clone();
-    const fox = kitsune(1); const a0 = rnd(0, 6.28); fox.position.set(at.x + Math.cos(a0) * 2.4, at.y, at.z + Math.sin(a0) * 2.4); fox.scale.setScalar(.01); st.s.add(fox); const killF = foxfire(st, fox, 6); let run = false; const tk = (t, dt) => fox.userData.tick(t, dt, run); st.upd.push(tk);
+    // el zorro del santuario sale a robar: el guardián se esconde mientras tanto (es el mismo zorro)
+    let fox = X.thief && !X.thiefOut ? X.thief : null, own = 0; if (!fox) { fox = await kitsune3d(1.3); own = 1; } X.thiefOut = 1; fox.visible = true; if (X.kf) X.kf.visible = false;
+    const a0 = rnd(0, 6.28); fox.position.set(at.x + Math.cos(a0) * 2.4, at.y, at.z + Math.sin(a0) * 2.4); fox.rotation.set(0, 0, 0); fox.scale.setScalar(.01); st.s.add(fox); const killF = foxfire(st, fox, 6); let run = false; const tk = (t, dt) => fox.userData.tick && fox.userData.tick(t, dt, run); st.upd.push(tk);
+    const mood = (n, s) => { try { fox.userData.mood && fox.userData.mood(n, s); } catch (e) { } };
     st.look(at.clone().setY(at.y + .6), 9.5, 5.5, 2); await A.sleep(250);
     // ¡puf! fuegos fatuos y aparece
     st.burst(fox.position.clone().setY(at.y + 1), ['#3a8cff', '#7ad8ff', '#ffffff'], 40, { spd: 3, size: .6, life: 900, g: -1 }); tone(300, 0, .5, 'sine', .06, 1200);
-    await st.tween(420, (k) => fox.scale.setScalar(.01 + (1 - Math.pow(1 - k, 3)) * .99)); fox.rotation.y = Math.atan2(at.x - fox.position.x, at.z - fox.position.z); kon(); A.act(o, 'fall', 1.2);
+    await st.tween(420, (k) => fox.scale.setScalar(.01 + (1 - Math.pow(1 - k, 3)) * .99)); fox.rotation.y = Math.atan2(at.x - fox.position.x, at.z - fox.position.z); kon(); A.act(fox, 'wave', 1.4); mood('happy', 1.6); A.act(o, 'fall', 1.2);
     await card(A, '狐', '¡El zorro travieso!', p.f > 0 ? `Se lleva ${Math.min(FOX_TAKE, p.f)} fichas de ${p.name} a su bote` : `${p.name} no tiene fichas… ¡el zorro se ríe y se va!`, '#ff7a1a', 1500, 'zorro');
     // corre en círculo alrededor del jugador
     run = true; const r = 1.5; await st.tween(1100, (k) => { const a = a0 + k * Math.PI * 2.2; const nx = at.x + Math.cos(a) * r, nz = at.z + Math.sin(a) * r; fox.rotation.y = Math.atan2(nx - fox.position.x, nz - fox.position.z); fox.position.set(nx, at.y, nz); }, (t) => t);
     const got = p.f > 0 ? await A.flowF(i, null, FOX_TAKE, { dst: fox, cam: false }) : 0; S.mec.zorro += got; run = false;
-    fox.userData.head.rotation.x = -.3; kon(); A.act(fox, 'jump', 1); await A.sleep(350);
+    if (fox.userData.head) fox.userData.head.rotation.x = -.3; kon(); mood(got ? 'win' : 'happy', 1.8); A.act(fox, got && fox.userData.has && fox.userData.has('spin') ? 'spin' : 'jump', 1.1); await A.sleep(fox.userData.fox3d ? 900 : 350);
     // salta y sale corriendo hacia su santuario (vuela en arco si está lejos)
     run = true; const dst = X.den ? X.den.position.clone() : at.clone().add(V3(12, 0, -8)); const f0 = fox.position.clone(); fox.rotation.y = Math.atan2(dst.x - f0.x, dst.z - f0.z);
     const far = f0.distanceTo(dst); await st.tween(Math.min(2200, 700 + far * 60), (k) => { fox.position.lerpVectors(f0, dst, k); fox.position.y = lerp(f0.y, dst.y, k) + Math.sin(k * Math.PI) * Math.min(9, 1.5 + far * .25); st.look(fox.position.clone(), 9, 5); }, (t) => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
     if (X.fsign) { X.fsign.material.map = potSign(S.mec.zorro); st.burst(X.fsign.position.clone(), ['#ffd23a', '#fff'], 20, { spd: 3 }); bell(1175, 0, .4, .06); }
-    await st.tween(350, (k) => fox.scale.setScalar(1 - k * .99)); st.burst(dst.clone().setY(dst.y + 1), ['#3a8cff', '#7ad8ff'], 24, { spd: 2, g: -1 }); killF(); const j = st.upd.indexOf(tk); if (j >= 0) st.upd.splice(j, 1); st.s.remove(fox);
+    await st.tween(350, (k) => fox.scale.setScalar(1 - k * .99)); st.burst(dst.clone().setY(dst.y + 1), ['#3a8cff', '#7ad8ff'], 24, { spd: 2, g: -1 }); killF(); const j = st.upd.indexOf(tk); if (j >= 0) st.upd.splice(j, 1); st.s.remove(fox); fox.visible = false; fox.scale.setScalar(1); X.thiefOut = 0;
+    if (own && fox !== X.thief) fox.traverse(o => { if (o.isMesh) { o.geometry && o.geometry.dispose(); } });
+    if (X.kf) { X.kf.visible = true; X.kf.scale.setScalar(.01); st.tween(380, (k) => X.kf.scale.setScalar(.01 + (1 - Math.pow(1 - k, 3)) * .99)); A.act(X.kf, 'jump', 1); }
     if (X.den) { st.look(X.den.position.clone().setY(X.den.position.y + 1.5), 7.5, 4); await A.banner(`<b>Bote del zorro: ${S.mec.zorro} fichas</b><small>Quien caiga en la joya del zorro se lo lleva todo</small>`, 1600); }
     A.focus(i); },
   // la joya: el zorro guardián le entrega el bote al jugador
   async jewel(i, A) { const S = A.S, st = S.st, X = S.mecX, p = S.pl[i]; if (!X.den) { A.addF(i, 3); return; } const pot = S.mec.zorro; X.keeperBusy = 1;
-    st.look(X.den.position.clone().setY(X.den.position.y + 1.4), 9, 5, 1.5); await A.sleep(300); kon(); A.act(X.keeper, 'jump', 1);
+    st.look(X.den.position.clone().setY(X.den.position.y + 1.4), 9, 5, 1.5); await A.sleep(300); kon(); const kf = X.kf || X.keeper; A.act(kf, 'jump', 1); try { kf.userData.mood && kf.userData.mood('happy', 3); } catch (e) { }
     st.burst(X.den.userData.jw.getWorldPosition(V3(0, 0, 0)), ['#ffe27a', '#ffffff', '#ffb21a'], 50, { spd: 5, size: .6 }); bell(1047, 0, .5, .07); bell(1319, .1, .5, .06); bell(1568, .2, .7, .06);
     await card(A, '宝珠', '¡La joya del zorro!', pot > 0 ? `${p.name} se lleva todo el bote: ${pot} fichas` : 'El bote está vacío… ¡pero el zorro te regala 2!', '#ffb21a', 1700, 'premio');
-    const keep = X.keeper; let t0 = 0; const dance = (t, dt) => { t0 += dt; keep.rotation.y = Math.sin(t0 * 6) * .6; keep.userData.tick(t, dt, true); }; st.upd.push(dance);
+    const keep = kf; let t0 = 0; if (keep.userData.has && keep.userData.has('dance')) A.act(keep, 'dance', 3); const dance = (t, dt) => { t0 += dt; if (keep.userData.fox3d) return; keep.rotation.y = Math.sin(t0 * 6) * .6; keep.userData.tick && keep.userData.tick(t, dt, true); }; st.upd.push(dance);
     await A.flowF(null, i, Math.max(2, pot), { src: X.den.userData.jw }); const j = st.upd.indexOf(dance); if (j >= 0) st.upd.splice(j, 1); keep.rotation.y = 0; X.keeperBusy = 0;
     S.mec.zorro = 0; if (X.fsign) X.fsign.material.map = potSign(0); A.act(p.obj, 'cheer', 2); A.focus(i); }
 };
