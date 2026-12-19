@@ -9,7 +9,7 @@
 //  4) corrige las pistas de posición de las animaciones de Meshy que quedan (saludo, festejo, reverencia…).
 (function () {
 const G = K.games = K.games || {}; const T = () => window.THREE;
-const FRONT = ['zumian', 'monje', 'geisha']; // estos ya miran al frente con su esqueleto (zumian con pesos a mano, monje y geisha bien armados)
+const FRONT = ['zumian', 'monje', 'geisha', 'mono', 'shafu', 'yukata', 'abuelo']; // estos ya miran al frente con su esqueleto (zumian con pesos a mano, monje y geisha bien armados)
 const med = (a) => { if (!a.length) return 0; const s = Float64Array.from(a).sort(); return s[s.length >> 1]; };
 const RIG = G.FZ_RIG = (gl, k) => { const TH = T(); if (!gl || !gl.scene || FRONT.includes(k) || localStorage.kFzRig === '0') return false;
   let sk = null; const meshes = []; gl.scene.traverse(o => { if (o.isSkinnedMesh) { meshes.push(o); sk = sk || o.skeleton; } }); if (!sk || meshes.some(o => o.userData.pjw || o.userData.keepW || o.skeleton !== sk)) return false;
