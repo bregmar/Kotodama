@@ -144,7 +144,7 @@
   const start = () => { if (!raf) raf = requestAnimationFrame(loop); };
   // en la selección de personaje se ve qué control es de cada jugador (1º control = 1er jugador de este aparato, etc.)
   let bT = 0; const badges = (n) => { const t = performance.now(); if (t - bT < 400) return; bT = t; let k = 0;
-    $$('.fz-cs-sl').forEach(el => { const loc = el.classList.contains('human') && !/📱/.test(el.textContent); const v = loc && k < n ? String(++k) : ''; if (el.dataset.gp !== v) { if (v) el.dataset.gp = v; else delete el.dataset.gp; } }); };
+    $$('.fz-cs-sl').forEach(el => { const loc = el.classList.contains('human') && !el.dataset.dev && !/📱/.test(el.textContent); const v = loc && k < n ? String(++k) : ''; if (el.dataset.gp !== v) { if (v) el.dataset.gp = v; else delete el.dataset.gp; } }); };
   addEventListener('gamepadconnected', (e) => { const k = [...navigator.getGamepads()].filter(Boolean).indexOf(e.gamepad), s = S(), i = s && k >= 0 ? playerOf(k) : null; toast(`🎮 Control ${k + 1} conectado${i != null ? ' · ' + s.pl[i].name : ''}`); start(); });
   addEventListener('gamepaddisconnected', (e) => { toast('🎮 Se desconectó un control'); st.forEach(c => { if (c && c.stick && document.body.contains(c.stick.el)) { const [x, y] = mid(c.stick.el); ptr(c.stick.el, 'pointerup', x, y, 70 + st.indexOf(c)); } }); st.length = 0; });
   // Safari solo muestra los controles después de tocar un botón: revisar de vez en cuando
