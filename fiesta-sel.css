@@ -1,0 +1,119 @@
+/* «Elige tu personaje» con acabado de consola (Mario 2026-12-18): tarjetas de jugadores redondeadas con medallón,
+   tarjetas de personajes con brillo, dado 3D del Azar, placa del nombre y escenario más grande. Sin emojis (fiesta-sel.js). */
+.fz-sico{width:1.3em;height:1.3em;display:inline-block;vertical-align:-.3em;flex:none;filter:drop-shadow(0 1px 1px #0005)}
+
+/* ---------- jugadores (arriba) ---------- */
+.fz-cs .fz-cs-pl{gap:12px;padding:8px 14px 8px}
+.fz-cs .fz-cs-sl{flex-direction:row;align-items:center;gap:10px;min-height:84px;padding:8px 12px 8px 9px;border-radius:26px;overflow:hidden;isolation:isolate;cursor:pointer;
+  background:radial-gradient(130% 150% at 18% -10%,color-mix(in srgb,var(--c) 45%,#fff) 0,var(--c) 42%,color-mix(in srgb,var(--c) 52%,#14082a) 100%);
+  border:3px solid color-mix(in srgb,var(--c) 35%,#fff);
+  box-shadow:0 6px 0 color-mix(in srgb,var(--c) 40%,#000),0 12px 24px #0006,inset 0 2px 0 #ffffffa0,inset 0 -10px 18px #0003;transition:transform .25s cubic-bezier(.3,1.6,.5,1),box-shadow .25s}
+.fz-cs .fz-cs-sl::before{content:"";position:absolute;inset:0;z-index:-1;background:repeating-linear-gradient(120deg,#ffffff16 0 12px,transparent 12px 24px);background-size:200% 100%;pointer-events:none}
+.fz-cs .fz-cs-sl.on{transform:translateY(-4px) scale(1.03);border-color:#fff;box-shadow:0 0 0 3px #ffd45a,0 0 28px var(--c),0 8px 0 color-mix(in srgb,var(--c) 40%,#000),0 16px 28px #0007,inset 0 2px 0 #fff}
+.fz-cs .fz-cs-sl.on::before{animation:fzSelStr 3.5s linear infinite}
+@keyframes fzSelStr{to{background-position:-200% 0}}
+.fz-cs .fz-cs-sl.off{opacity:.55;filter:grayscale(.85) brightness(.85)}
+/* número grande de fondo, como en las consolas */
+.fz-cs .fz-cs-p{position:absolute;left:auto;top:auto;right:10px;bottom:-12px;z-index:-1;font:900 italic 52px/1 'Baloo 2',system-ui,sans-serif;color:#ffffff38;letter-spacing:-1px;pointer-events:none;text-shadow:0 2px 0 #0002}
+/* medallón del personaje */
+.fz-cs-med{position:relative;flex:none;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;overflow:hidden;
+  background:radial-gradient(circle at 40% 30%,#fff 0,#fff4df 55%,#ffd99a 100%);border:3px solid #fff;box-shadow:0 0 0 3px #e7a92a,0 0 0 5px #7a4a0a55,0 5px 10px #0006,inset 0 -6px 10px #c8851a55}
+.fz-cs .fz-cs-med img{width:118%;height:118%;max-width:none;object-fit:contain;transform:translateY(10%);filter:drop-shadow(0 3px 2px #0004)}
+.fz-cs-med::after{content:"";position:absolute;inset:0;border-radius:50%;background:linear-gradient(160deg,#ffffffa0 0,#ffffff00 42%);pointer-events:none}
+.fz-cs .fz-cs-em{font-size:0;height:auto;line-height:0;display:grid;place-items:center}
+.fz-cs .fz-cs-em .fz-sico{width:44px;height:44px}
+.fz-cs-sl.off .fz-cs-med{background:#ffffff22;border:3px dashed #ffffff88;box-shadow:none}
+.fz-cs-sl.cpu .fz-cs-med{background:radial-gradient(circle at 40% 30%,#f4f8ff,#c9d8ee 70%,#8fa6c8)}
+.fz-cs-inf{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0;flex:1}
+.fz-cs .fz-cs-who{display:flex;align-items:center;gap:6px;max-width:100%;border:0;border-radius:99px;padding:4px 12px 4px 12px;background:#0005;color:#fff;font:800 15px/1.2 'Baloo 2',system-ui,sans-serif;box-shadow:inset 0 1px 0 #fff3,0 2px 0 #0003;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fz-cs-who .fz-sico{width:18px;height:18px}
+.fz-cs-car{flex:none;width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid #ffd45a;margin-top:2px}
+.fz-cs .fz-cs-lv{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:3px 10px 3px 8px;font:800 13px/1.1 'Baloo 2',system-ui,sans-serif;color:#4a2400;background:linear-gradient(180deg,#fff7d6,#ffc94a);box-shadow:0 2px 0 #a8650c,inset 0 1px 0 #fff}
+.fz-lvb{display:inline-flex;align-items:flex-end;gap:2px;height:13px}
+.fz-lvb b{width:4px;border-radius:2px;background:#0002}
+.fz-lvb b:nth-child(1){height:6px}.fz-lvb b:nth-child(2){height:9px}.fz-lvb b:nth-child(3){height:13px}
+.fz-cs-lv.l0 .fz-lvb b.on{background:#25a54d}.fz-cs-lv.l1 .fz-lvb b.on{background:#e08a00}.fz-cs-lv.l2 .fz-lvb b.on{background:#d6233f}
+.fz-cs .fz-cs-sl em{right:8px;top:6px;width:28px;height:28px;background:none;line-height:0;animation:fzSelOk .45s cubic-bezier(.3,1.8,.5,1)}
+.fz-cs .fz-cs-sl em .fz-sico{width:28px;height:28px}
+@keyframes fzSelOk{from{transform:scale(0) rotate(-40deg)}}
+/* mando conectado: placa amarilla con el dibujo del control */
+.fz-cs .fz-cs-sl[data-gp]::after{content:attr(data-gp);top:6px;right:8px;padding:1px 7px 1px 26px;border-radius:99px;font:900 13px/18px 'Baloo 2',system-ui,sans-serif;background:#ffd400 no-repeat 5px 50%/18px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M9 9h14c4 0 6.5 4.6 7 10.4.4 4-2.4 5.6-4.4 3.6L22 19H10l-3.6 4c-2 2-4.8.4-4.4-3.6C2.5 13.6 5 9 9 9z' fill='%232b2340'/%3E%3C/svg%3E");color:#2b2340;box-shadow:0 2px 0 #a88a00,0 3px 8px #0005}
+.fz-cs .fz-cs-sl.ok[data-gp]::after{right:42px}
+@media (max-width:760px){
+  .fz-cs .fz-cs-pl{gap:7px;padding:6px 8px}
+  .fz-cs .fz-cs-sl{flex-direction:column;gap:4px;min-height:0;padding:7px 4px 6px;border-radius:20px}
+  .fz-cs-med{width:46px;height:46px}
+  .fz-cs .fz-cs-em .fz-sico{width:32px;height:32px}
+  .fz-cs-inf{align-items:center;gap:3px;width:100%}
+  .fz-cs .fz-cs-who{font-size:12px;padding:2px 8px;justify-content:center}
+  .fz-cs .fz-cs-lv{font-size:11px;padding:2px 7px}
+  .fz-cs .fz-cs-p{font-size:34px;bottom:-8px;right:4px}
+  .fz-cs .fz-cs-sl em,.fz-cs .fz-cs-sl em .fz-sico{width:22px;height:22px}
+  .fz-cs .fz-cs-sl[data-gp]::after{top:3px;right:3px}
+}
+
+/* ---------- pestañas ---------- */
+.fz-cs .fz-cs-tabs{gap:4px;padding:4px;margin-bottom:8px;border-radius:99px;background:#1a0a2e66;box-shadow:inset 0 2px 6px #0005,0 1px 0 #ffffff22}
+.fz-cs .fz-cs-tabs button{display:flex;align-items:center;justify-content:center;gap:7px;border-radius:99px;padding:7px 10px;background:transparent;color:#ffffffd0;font:800 16px/1.2 'Baloo 2',system-ui,sans-serif;transition:background .2s,color .2s}
+.fz-cs .fz-cs-tabs button.on{background:linear-gradient(180deg,#fff,#ffe9f2);color:#7a2a6a;box-shadow:0 3px 0 #b85a8a,0 0 14px #ffffff66}
+.fz-cs-tabs .fz-sico{width:22px;height:22px}
+
+/* ---------- tarjetas de personajes ---------- */
+.fz-cs .fz-cards{gap:11px;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));padding:6px 4px 12px}
+.fz-cs .fz-card{min-height:128px;border-radius:22px;border:3px solid #fff;padding:5px;
+  background:radial-gradient(120% 70% at 50% 108%,#ffc6dc 0,#ffc6dc00 60%),radial-gradient(90% 60% at 50% 0,#fff 0,#fff0 70%),linear-gradient(170deg,#fffaf0,#ffe1ec);
+  box-shadow:0 6px 0 #00000035,0 10px 18px #0003,inset 0 -3px 0 #ffffff,inset 0 -14px 20px #ff9cc033;transition:transform .2s cubic-bezier(.3,1.6,.5,1),box-shadow .2s}
+/* «piso» redondo donde se para cada personaje */
+.fz-cs .fz-card::before{content:"";position:absolute;left:18%;right:18%;bottom:26px;height:12px;border-radius:50%;background:radial-gradient(closest-side,#7a2a6a55,#7a2a6a00);pointer-events:none}
+.fz-cs .fz-card img{inset:6px 6px 26px;width:calc(100% - 12px);height:calc(100% - 32px)}
+.fz-cs .fz-card small{z-index:1;font:800 12.5px/1.3 'Baloo 2',system-ui,sans-serif;color:#4a2250;background:linear-gradient(180deg,#fff,#fff3f8);border-radius:99px;padding:1px 9px;box-shadow:0 2px 0 #0002,0 0 0 1.5px #f3c6d8}
+.fz-cs .fz-card.sec{background:radial-gradient(120% 70% at 50% 108%,#ffcf5a 0,#ffcf5a00 60%),linear-gradient(170deg,#fffbe6,#ffe39a);border-color:#ffe58a}
+.fz-cs .fz-card.on{border-color:#fff;transform:translateY(-3px) scale(1.06);z-index:2;box-shadow:0 0 0 3px var(--c),0 0 0 6px #ffd45a,0 0 26px var(--c),0 10px 18px #0005}
+.fz-cs .fz-card.on::after{content:"";position:absolute;inset:-40% -60%;background:linear-gradient(105deg,#fff0 40%,#ffffffb0 50%,#fff0 60%);animation:fzSelShine 2.2s ease-in-out infinite;pointer-events:none;z-index:2}
+@keyframes fzSelShine{0%{transform:translateX(-60%)}60%,100%{transform:translateX(60%)}}
+.fz-cs .fz-card:active{transform:scale(.93)}
+.fz-cs .fz-card.lock{background:radial-gradient(100% 70% at 50% 0,#5a3a8a,#2a1a48 70%,#1a1030);border:3px solid #c8901f99;box-shadow:0 6px 0 #00000045,inset 0 0 0 2px #ffffff12,inset 0 -12px 20px #0006}
+.fz-cs .fz-card.lock::before{display:none}
+.fz-cs .fz-card.lock .fz-q{font:900 52px/1 'Baloo 2',system-ui,sans-serif;color:transparent;background:linear-gradient(180deg,#fff7c2,#ffb21a 70%,#c8701a);-webkit-background-clip:text;background-clip:text;text-shadow:none;filter:drop-shadow(0 3px 0 #2a1208) drop-shadow(0 0 12px #ffc94a88);padding-bottom:14px}
+.fz-cs .fz-card.lock small{background:#0006;color:#ffe9b0;box-shadow:none;font-size:11px}
+.fz-lk{position:absolute;top:6px;right:6px;line-height:0}.fz-lk .fz-sico{width:22px;height:22px}
+.fz-cs .fz-own{display:flex;align-items:center;gap:3px}.fz-own .fz-sico{width:14px;height:14px}
+
+/* ---------- Azar: dado de oro 3D que gira ---------- */
+.fz-cs .fz-card.azar{background:repeating-conic-gradient(from 0deg at 50% 42%,#ffffff14 0 12deg,#fff0 12deg 24deg),radial-gradient(90% 80% at 50% 40%,#8a4ad0,#3a1a6a 80%);border-color:#ffd45a;color:#fff}
+.fz-cs .fz-card.azar::before{background:radial-gradient(closest-side,#0008,#0000)}
+.fz-cs .fz-card.azar small{background:linear-gradient(180deg,#fff7c2,#ffc94a);color:#4a2400;box-shadow:0 2px 0 #a8650c}
+.fz-cs .fz-card.azar .fz-q{font-size:0;text-shadow:none;padding-bottom:18px}
+.fz-cube{display:block;width:50px;height:50px;perspective:320px}
+.fz-cube-in{position:relative;display:block;width:100%;height:100%;transform-style:preserve-3d;animation:fzCube 5s linear infinite}
+.fz-card.azar.on .fz-cube-in,.fz-card.azar:hover .fz-cube-in{animation-duration:1.6s}
+@keyframes fzCube{from{transform:rotateX(-24deg) rotateY(0) rotateZ(8deg)}50%{transform:rotateX(-14deg) rotateY(180deg) rotateZ(-6deg) translateY(-6px)}to{transform:rotateX(-24deg) rotateY(360deg) rotateZ(8deg)}}
+.fz-cube .f{position:absolute;inset:0;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);place-items:center;padding:6px;border-radius:11px;
+  background:radial-gradient(circle at 30% 25%,#fffdf0 0,#ffe27a 45%,#e8a72a 85%,#b87010 100%);box-shadow:inset 0 0 0 2px #fff8,inset 0 -5px 9px #9a560c88}
+.fz-cube .f b{width:9px;height:9px;border-radius:50%}
+.fz-cube .f b.p{background:radial-gradient(circle at 35% 30%,#7a3a1a,#2a1006);box-shadow:inset 0 1px 1px #000a,0 1px 0 #fff8}
+.fz-cube .f1 b.p{width:15px;height:15px;background:radial-gradient(circle at 35% 30%,#ff7a6a,#a5140f)}
+.fz-cube .f1{transform:translateZ(25px)}.fz-cube .f6{transform:rotateY(180deg) translateZ(25px)}
+.fz-cube .f2{transform:rotateY(90deg) translateZ(25px)}.fz-cube .f5{transform:rotateY(-90deg) translateZ(25px)}
+.fz-cube .f3{transform:rotateX(90deg) translateZ(25px)}.fz-cube .f4{transform:rotateX(-90deg) translateZ(25px)}
+/* texto de ayuda bajo el dado 3D del escenario */
+.fz-cs-dice.fz-3d{justify-content:flex-start;padding-top:40px;animation:none}
+.fz-cs-dice.fz-3d small{font:800 14px/1.3 'Baloo 2',system-ui,sans-serif;background:#1a0a2ecc;border:2px solid #ffd45a88;border-radius:14px;padding:5px 14px}
+
+/* ---------- escenario (más grande) y placa del nombre ---------- */
+@media (min-aspect-ratio:1/1),(min-width:760px) and (min-aspect-ratio:3/4){.fz-cs .fz-cs-left{flex:1}.fz-cs .fz-cs-right{flex:1.3}}
+.fz-cs .fz-cs-right{height:46vh}
+@media (min-aspect-ratio:1/1),(min-width:760px) and (min-aspect-ratio:3/4){.fz-cs .fz-cs-right{height:auto}}
+.fz-cs .fz-cs3d{min-height:200px}
+.fz-cs .fz-cs3d::after{bottom:auto;top:8px;background:#1a0a2e99;border:1.5px solid #ffffff33;font:700 12px/1.6 'Baloo 2',system-ui,sans-serif}
+.fz-cs .fz-name{margin-top:-16px;transform:none;padding:11px 30px 4px;border-radius:18px;background:linear-gradient(180deg,#3d1f63,#1b0d31);border:3px solid #ffd45a;box-shadow:0 0 0 2px #7a4a0a,0 6px 0 #0007,0 0 26px color-mix(in srgb,var(--c) 70%,transparent),inset 0 1px 0 #ffffff40;min-width:40%}
+.fz-cs .fz-name span{position:absolute;left:50%;top:-13px;transform:translateX(-50%);white-space:nowrap;padding:1px 12px;border-radius:99px;background:var(--c);color:#fff;font:800 12px/1.5 'Baloo 2',system-ui,sans-serif;letter-spacing:1px;box-shadow:0 2px 0 #0005,inset 0 1px 0 #fff6;border:2px solid #fff}
+.fz-cs .fz-name b{display:flex;align-items:center;justify-content:center;gap:8px;font:900 clamp(22px,4vw,32px)/1.1 'Baloo 2',system-ui,sans-serif;color:#ffd45a;background:linear-gradient(180deg,#fffbe0 0,#ffe27a 45%,#ffb21a 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 2px 0 #4a2400);text-shadow:none}
+.fz-cs .fz-name b .fz-sico{width:1em;height:1em}
+.fz-cs .fz-cs-cv{-webkit-mask-image:linear-gradient(180deg,#000 82%,#0000 100%);mask-image:linear-gradient(180deg,#000 82%,#0000 100%)}
+.fz-cs .fz-cstory{max-height:17vh;font-size:clamp(15px,2.2vw,18px);line-height:1.3;border-radius:18px;box-shadow:0 5px 0 #0003,0 10px 20px #0003}
+.fz-cs .fz-cstory b{display:flex;align-items:center;gap:6px}
+.fz-cs .fz-say2{width:38px;height:38px;display:grid;place-items:center;background:linear-gradient(180deg,#fff7d6,#ffc94a);box-shadow:0 3px 0 #a8650c;padding:0}
+.fz-say2 .fz-sico{width:24px;height:24px}
+.fz-cs .fz-cs-chip .fz-sico{width:22px;height:22px}
+@media (max-width:560px){.fz-cs .fz-cs-top{gap:6px}.fz-cs .fz-cs-top h2{font-size:21px;white-space:nowrap}.fz-cs .fz-cs-chip{white-space:nowrap;padding:5px 9px;font-size:13px}.fz-cs .fz-live-b{font-size:0;gap:0;padding:5px}.fz-cs .fz-live-b .fz-sico{width:26px;height:26px}}
