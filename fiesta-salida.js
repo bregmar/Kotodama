@@ -36,7 +36,8 @@ const findSpot = (S, obs, W) => { const N = S.nodes, s0 = N[S.startAt], y0 = til
   let best = null; const RJ = G._fzSalidaRJ = { b: 0, sby: 0, node: 0, edge: 0, slope: 0, wet: 0, big: 0, ok: 0 };
   for (const rx of [0, 1, 2]) { for (const dist of [R + 1.7, R + 2.3, R + 3, R + 3.8, R + 4.8, R + 6, R + 7.5, R + 9.5, R + 12]) for (let k = 0; k < 36; k++) { const a = k / 36 * Math.PI * 2, ux = Math.cos(a), uz = Math.sin(a), x = s0.x + ux * dist, z = s0.z + uz * dist;
       if (x < x0 - 12 || x > x1 + 12 || z < z0 - 12 || z > z1 + 12) { RJ.b++; continue; } // dentro del mundo que se ve
-      if (S.sby && (Math.abs(x) < 4.6 + R || Math.abs(z) < 4.6 + R || (S.sby.occ || []).some(o => x > o.b[0] - R && x < o.b[1] + R && z > o.b[2] - R && z < o.b[3] + R))) { RJ.sby++; continue; } // Shibuya: ni avenidas (autos) ni edificios
+      if (S.sby && (Math.abs(x) < 4.6 + R || Math.abs(z) < 4.6 + R || (S.sby.occ || []).some(o => x > o.b[0] - R && x < o.b[1] + R && z > o.b[2] - R && z < o.b[3] + R) || (S.sby.solid || []).some(b => x > b[0] - R - .4 && x < b[1] + R + .4 && z > b[2] - R - .4 && z < b[3] + R + .4))) { RJ.sby++; continue; }
+      if (S.sby && [3.5, 5, 6.5, 8.5].some(d => (S.sby.solid || []).some(b => b[4] > 2 && x > b[0] - .6 && x < b[1] + .6 && z + d > b[2] - .6 && z + d < b[3] + .6))) { RJ.sby++; continue; } // ni un edificio entre la plataforma y la cámara (mira desde +z) // Shibuya: ni avenidas (autos) ni edificios (todos: también los del fondo, templo y vías)
       let ok = true; for (let j = 0; j < N.length && ok; j++) if (Math.hypot(N[j].x - x, N[j].z - z) < R + (rx === 2 ? .75 : 1.1)) ok = false; if (!ok) { RJ.node++; continue; }
       for (let j = 0; j < N.length && ok; j++) for (const b of N[j].nx || []) if (N[b] && segD(x, z, N[j], N[b]) < R + (rx === 2 ? .35 : .7)) { ok = false; break; } if (!ok) { RJ.edge++; continue; }
       let gmin = 1e9, gmax = -1e9; const ring = [[0, 0]]; for (let q = 0; q < 8; q++) ring.push([Math.cos(q / 8 * Math.PI * 2) * R, Math.sin(q / 8 * Math.PI * 2) * R]);
@@ -110,7 +111,7 @@ G.FZ_SALIDA = {
     { const M = new TH.Matrix4(), v = new TH.Vector3(), bb = new TH.Box3(), skip = new Set(); (S.tiles || []).forEach(t => skip.add(t.g)); const skipped = (o) => { for (let q = o; q; q = q.parent) if (skip.has(q)) return true; return false; };
       st.s.traverse(o => { if (!o.isMesh || skipped(o) || !o.geometry) return; const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); if (!g.boundingBox) return;
         if (o.isInstancedMesh) { for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M); M.premultiply(o.matrixWorld); v.setFromMatrixPosition(M); if (Math.hypot(v.x - at.x, v.z - at.z) < R + (o.count > 3000 ? .35 : 1.1) && v.y < at.top + 4) { o.setMatrixAt(i, Z); dirty.add(o); } } return; }
-        bb.copy(g.boundingBox).applyMatrix4(o.matrixWorld); const w = bb.max.x - bb.min.x, d = bb.max.z - bb.min.z; if (w > 6 || d > 6) return; if (Math.hypot((bb.min.x + bb.max.x) / 2 - at.x, (bb.min.z + bb.max.z) / 2 - at.z) < R - .2 && bb.min.y < at.top + 1) o.visible = false; }); }
+        bb.copy(g.boundingBox).applyMatrix4(o.matrixWorld); const w = bb.max.x - bb.min.x, d = bb.max.z - bb.min.z; if (w > 6 || d > 6) return; if (Math.hypot((bb.min.x + bb.max.x) / 2 - at.x, (bb.min.z + bb.max.z) / 2 - at.z) < R + (S.sby ? 1.7 : -.2) && bb.min.y < at.top + 1) o.visible = false; }); }
     dirty.forEach(m => { m.instanceMatrix.needsUpdate = true; });
     const n = Math.max(1, Math.min(4, cols.length)), P = build(S, at, gap, cols.slice(0, n)), g = P.g; g.position.set(at.x, at.top, at.z); st.s.add(g); g.userData.fzSalida = 1;
     // lugares: en fila curva al fondo (Tanuki habla al frente); la cámara mira desde +z
