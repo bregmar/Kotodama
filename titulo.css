@@ -9,7 +9,7 @@
 @keyframes ktRaysIn{from{opacity:0;scale:.3}to{opacity:1;scale:1}}
 .kt-glow{position:absolute;left:50%;top:32%;width:70vmin;height:70vmin;margin:-35vmin 0 0 -35vmin;border-radius:50%;background:radial-gradient(circle,rgba(255,250,220,.9),rgba(255,214,120,.35) 35%,transparent 68%);animation:ktPulse 4s ease-in-out infinite}
 @keyframes ktPulse{50%{transform:scale(1.12);opacity:.8}}
-.kt-land{position:absolute;left:0;bottom:0;width:100%;height:58%;animation:ktRise 1.3s .1s cubic-bezier(.2,.8,.3,1) both}
+.kt-land{position:absolute;left:0;bottom:0;width:100%;height:85%;animation:ktRise 1.3s .1s cubic-bezier(.2,.8,.3,1) both}
 @keyframes ktRise{from{transform:translateY(12%);opacity:0}}
 .kt-lamp{animation:ktLamp 2.6s var(--d) ease-in-out infinite;transform-box:fill-box;transform-origin:center}
 @keyframes ktLamp{50%{opacity:.65}}
@@ -25,11 +25,11 @@
 
 /* elenco */
 .kt-stage{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 19%);width:min(150vw,1500px);height:40%;transform:translateX(-50%);pointer-events:none}
-.kt-floor{position:absolute;left:8%;right:8%;bottom:-10%;height:34%;border-radius:50%;background:radial-gradient(closest-side,rgba(255,214,140,.55),rgba(255,140,190,.18) 60%,transparent);filter:blur(4px)}
-.kt-pj{--w:clamp(96px,15.5vmin,190px);position:absolute;bottom:calc(5% + (3 - var(--p) * var(--p) * .55) * 1.6%);left:calc(50% + var(--p) * var(--w) * .82);width:calc(var(--w) * var(--s));margin-left:calc(var(--w) * var(--s) * -.5);z-index:calc(10 - var(--p) * var(--p));
+.kt-floor{display:none;position:absolute;left:8%;right:8%;bottom:-10%;height:34%;border-radius:50%;background:radial-gradient(closest-side,rgba(255,214,140,.55),rgba(255,140,190,.18) 60%,transparent);filter:blur(4px)}
+.kt-pj{--h:clamp(120px,23vmin,260px);--gap:clamp(60px,11vmin,140px);position:absolute;bottom:calc(5% + (9 - var(--p) * var(--p)) * .6%);left:calc(50% + var(--p) * var(--gap));height:calc(var(--h) * var(--s));translate:-50% 0;z-index:calc(10 - var(--p) * var(--p));
   animation:ktPjIn .7s calc(1.35s + var(--k) * .07s) cubic-bezier(.3,1.5,.5,1) both}
-.kt-pj img{display:block;width:100%;height:auto;transform-origin:50% 100%;filter:drop-shadow(0 10px 10px rgba(20,8,40,.45)) brightness(calc(.75 + var(--s) * .25));animation:ktIdle calc(1.6s + var(--k) * .13s) calc(var(--k) * -.3s) ease-in-out infinite;-webkit-user-drag:none}
-.kt-pj:after{content:"";position:absolute;left:12%;right:12%;bottom:-3%;height:9%;border-radius:50%;background:rgba(20,8,40,.45);filter:blur(4px);z-index:-1}
+.kt-pj img{display:block;height:100%;width:auto;transform-origin:50% 100%;filter:drop-shadow(0 10px 10px rgba(20,8,40,.45)) brightness(calc(.75 + var(--s) * .25));animation:ktIdle calc(1.6s + var(--k) * .13s) calc(var(--k) * -.3s) ease-in-out infinite;-webkit-user-drag:none}
+.kt-pj:after{content:"";position:absolute;left:18%;right:18%;bottom:-2%;height:6%;border-radius:50%;background:radial-gradient(closest-side,rgba(20,8,40,.5),transparent);z-index:-1}
 @keyframes ktPjIn{from{transform:translateY(120%) scale(.6);opacity:0}30%{opacity:1}}
 @keyframes ktIdle{0%,100%{transform:translateY(0) scale(1,1)}45%{transform:translateY(-5%) scale(.98,1.02)}55%{transform:translateY(-5%) scale(.98,1.02)}90%{transform:translateY(0) scale(1.03,.97)}}
 
@@ -42,7 +42,7 @@
 .kt-vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(130% 100% at 50% 40%,transparent 58%,rgba(10,4,30,.55) 100%)}
 
 /* logo */
-.kt-head{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 11%);display:flex;justify-content:center;pointer-events:none}
+.kt-head{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 7%);display:flex;justify-content:center;pointer-events:none}
 .kt-logo{position:relative;display:flex;flex-direction:column;align-items:center}
 .kt-word{--fs:clamp(56px,13.5vw,150px);margin:0;display:flex;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:var(--fs);line-height:.9;letter-spacing:.01em}
 .kt-word span{position:relative;display:inline-block;color:#3a1206;-webkit-text-stroke:calc(var(--fs) * .085) #2a0d22;paint-order:stroke fill;
@@ -115,19 +115,21 @@
 @keyframes ktJump{45%{transform:translateY(-16%)}}
 @keyframes ktGone{0%,55%{opacity:1;transform:none}100%{opacity:0;transform:scale(1.06)}}
 
+/* apaisado: logo algo más chico para que el Fuji se vea entero sobre el elenco */
+@media (min-aspect-ratio:3/4){.kt-head .kt-logo,.kt-head .kt-word{--fs:clamp(56px,10vw,118px)}.kt-head .kt-kana{display:none}.kt-head .kt-sub{margin-top:14px}.kt-head{top:calc(env(safe-area-inset-top,0px) + 8%)}}
 /* iPhone vertical: elenco más chico y logo más grande proporcionalmente */
 @media (max-aspect-ratio:3/4){
   .kt-logo,.kt-word{--fs:clamp(50px,16vw,120px)}
   .kt-head{top:calc(env(safe-area-inset-top,0px) + 13%)}
   .kt-rays,.kt-glow{top:24%}
-  .kt-pj{--w:clamp(72px,21vw,160px)}
+  .kt-pj{--h:clamp(110px,30vw,240px);--gap:clamp(52px,15vw,120px)}
   .kt-pj:nth-child(2),.kt-pj:nth-child(8){display:none}
   .kt-stage{height:40%;bottom:calc(env(safe-area-inset-bottom,0px) + 17%)}
-  .kt-land{height:66%}
+  .kt-land{height:auto;aspect-ratio:16/7;width:230%;left:-65%}
   .kt-cloud.l{top:31%}.kt-cloud.r{top:6%}.kt-cloud.l2{top:44%;left:58%}
   .kt-seal{top:-36%}
 }
-@media (max-height:500px){.kt-head{top:calc(env(safe-area-inset-top,0px) + 5%)}.kt-logo,.kt-word{--fs:clamp(44px,9vw,90px)}.kt-seal{top:2%;font-size:14px}.kt-kana,.kt-sub{display:none}.kt-stage{height:30%;bottom:31%}.kt-pj{--w:clamp(56px,17vmin,110px)}.kt-start{font-size:20px}.kt-foot{gap:5px;bottom:3%}.kt-cloud.l{top:34%}.kt-cloud.r{top:30%}.kt-cloud.l2{display:none}}
+@media (max-height:500px){.kt-head{top:calc(env(safe-area-inset-top,0px) + 5%)}.kt-logo,.kt-word{--fs:clamp(44px,9vw,90px)}.kt-seal{top:2%;font-size:14px}.kt-kana,.kt-sub{display:none}.kt-stage{height:30%;bottom:31%}.kt-pj{--h:clamp(80px,26vmin,130px);--gap:clamp(44px,12vmin,80px)}.kt-start{font-size:20px}.kt-foot{gap:5px;bottom:3%}.kt-cloud.l{top:34%}.kt-cloud.r{top:30%}.kt-cloud.l2{display:none}}
 
 .kt-still *,.kt-still{animation:none!important}
 .kt-still .kt-black{display:none}
