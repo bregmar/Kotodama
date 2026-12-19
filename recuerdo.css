@@ -1,0 +1,51 @@
+/* Foto de recuerdo (recuerdo.js): pantalla de cámara, montaje y tarjeta-logro para compartir */
+.kr{position:fixed;inset:0;z-index:400;display:flex;flex-direction:column;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 12px);background:radial-gradient(circle at 50% 30%,#3a1d2c,#140a14 72%);color:#fff;font-family:'Baloo 2',"M PLUS Rounded 1c",system-ui,sans-serif;-webkit-user-select:none;user-select:none;animation:krIn .35s cubic-bezier(.2,1.2,.4,1) both;touch-action:none}
+@keyframes krIn{from{opacity:0;transform:scale(1.04)}to{opacity:1;transform:none}}
+.kr-top{width:100%;max-width:760px;display:flex;align-items:center;gap:10px}
+.kr-ttl{flex:1;display:flex;flex-direction:column;line-height:1.05}
+.kr-ttl small{letter-spacing:.22em;font-weight:800;font-size:12px;color:#f2cf6c}
+.kr-ttl b{font-size:clamp(20px,4.4vw,30px);font-weight:800;text-shadow:0 2px 0 #0006}
+.kr-x{width:48px;height:48px;border-radius:50%;border:0;flex:none;background:linear-gradient(#fff,#e9e1f3);box-shadow:0 4px 0 #0005,inset 0 -3px 0 #0002;position:relative;cursor:pointer}
+.kr-x::before,.kr-x::after{content:"";position:absolute;left:50%;top:50%;width:20px;height:4px;border-radius:3px;background:#2b2340;transform:translate(-50%,-50%) rotate(45deg)}
+.kr-x::after{transform:translate(-50%,-50%) rotate(-45deg)}
+.kr-stage{position:relative;flex:1;min-height:0;width:100%;display:grid;place-items:center}
+.kr-cv{max-width:100%;max-height:100%;aspect-ratio:1;border-radius:18px;background:#000;box-shadow:0 0 0 4px #f2cf6c,0 0 0 9px #7a1022,0 18px 50px #000a;touch-action:none}
+.kr.final .kr-cv{aspect-ratio:1080/1350;border-radius:10px;box-shadow:0 0 0 3px #f2cf6c,0 20px 60px #000c;animation:krCard .6s cubic-bezier(.2,1.3,.4,1) both}
+@keyframes krCard{from{transform:scale(.7) rotate(-4deg);opacity:0}to{transform:none;opacity:1}}
+.kr-hint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%) translateY(8px);width:max-content;max-width:min(92vw,560px);padding:8px 16px;border-radius:999px;background:#140a14d9;border:2px solid #f2cf6c88;font-weight:700;font-size:clamp(14px,2.6vw,18px);text-align:center;opacity:0;transition:.25s;pointer-events:none}
+.kr-hint.on{opacity:1;transform:translateX(-50%)}
+.kr-count{position:absolute;inset:0;display:grid;place-items:center;font-weight:800;font-size:min(36vw,220px);color:#fff;text-shadow:0 8px 0 #c8102e,0 0 40px #000a;pointer-events:none}
+.kr-count.go{animation:krCnt .75s ease-out both}
+@keyframes krCnt{from{transform:scale(1.6);opacity:0}25%{transform:scale(1);opacity:1}to{transform:scale(.85);opacity:0}}
+.kr.flash .kr-stage::after{content:"";position:absolute;inset:0;background:#fff;animation:krFlash .45s ease-out both;pointer-events:none}
+@keyframes krFlash{from{opacity:1}to{opacity:0}}
+.kr-load{position:absolute;inset:0;display:none;place-items:center;align-content:center;gap:14px;background:#140a14b0;border-radius:18px;font-weight:700}
+.kr.loading .kr-load{display:grid}
+.kr-load i{width:58px;height:58px;border-radius:50%;border:6px solid #f2cf6c33;border-top-color:#f2cf6c;animation:krSpin .8s linear infinite}
+@keyframes krSpin{to{transform:rotate(360deg)}}
+.kr-bar{width:100%;max-width:760px;min-height:92px;display:grid}
+.kr-step{grid-area:1/1;display:none;align-items:center;justify-content:center;gap:12px}
+.kr[data-step="1"] .kr-s1,.kr[data-step="2"] .kr-s2,.kr[data-step="3"] .kr-s3,.kr[data-step="4"] .kr-s4{display:flex;animation:krIn .3s both}
+.kr-b{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:150px;min-height:84px;padding:8px 18px;border:0;border-radius:24px;font:inherit;color:#2b2340;cursor:pointer;background:linear-gradient(#ffffff,#ece4f6);box-shadow:inset 0 3px 0 #fff,inset 0 -6px 0 #0001,0 0 0 4px #fff3,0 7px 0 4px #0007;transition:transform .08s}
+.kr-b b{font-size:20px;font-weight:800;line-height:1.1}
+.kr-b small{font-size:13px;font-weight:700;opacity:.7}
+.kr-b.sm{min-width:96px;padding:8px 12px}
+.kr-b.sm b{font-size:16px}
+.kr-b.gold{min-width:220px;color:#4a2a00;background:linear-gradient(#ffe68f,#f2b43a);box-shadow:inset 0 3px 0 #fff8,inset 0 -6px 0 #0002,0 0 0 4px #fff,0 0 0 8px #c8102e,0 10px 0 8px #0008}
+.kr-b:active{transform:translateY(5px)}
+.kr-shot{width:92px;height:92px;border-radius:50%;border:6px solid #fff;background:transparent;padding:6px;cursor:pointer;box-shadow:0 6px 0 #0007}
+.kr-shot i{display:block;width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 40% 35%,#ff6b7f,#c8102e 70%);box-shadow:inset 0 -5px 0 #0003}
+.kr-shot:active i{transform:scale(.88)}
+.kr-ic{display:inline-block;width:30px;height:30px;background:currentColor;-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat;flex:none}
+.kr-ic.cam{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 3 7.2 5.5H4A2 2 0 0 0 2 7.5v11A2 2 0 0 0 4 20.5h16a2 2 0 0 0 2-2v-11a2 2 0 0 0-2-2h-3.2L15 3H9Zm3 5a5 5 0 1 1 0 10 5 5 0 0 1 0-10Zm0 2.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6Z'/%3E%3C/svg%3E")}
+.kr-ic.up{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 3h16a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm0 13.5V19h16v-4.2l-4.5-4.6-5 5.3-3-2.6L4 16.5ZM8 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z'/%3E%3C/svg%3E")}
+.kr-ic.flip{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 4a8 8 0 0 1 7.4 5H22l-3.5 4.5L15 9h2.2A6 6 0 0 0 6.3 10L4.4 9.3A8 8 0 0 1 12 4Zm-7.5 6.5L8 15H5.8a6 6 0 0 0 10.9 1l1.9.7A8 8 0 0 1 4.6 15H2l2.5-4.5Z'/%3E%3C/svg%3E")}
+.kr-ic.back{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 5 3 12l7 7v-4.5c5 0 8.5 1.5 11 5-1-5-4-10-11-11V5Z'/%3E%3C/svg%3E")}
+.kr-ic.share{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2 7 7l1.5 1.5L11 6v10h2V6l2.5 2.5L17 7l-5-5ZM5 10v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V10h-3v2h1v8H7v-8h1v-2H5Z'/%3E%3C/svg%3E")}
+.kr-ic.save{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M11 3h2v9.2l3.3-3.3 1.4 1.4L12 16l-5.7-5.7 1.4-1.4 3.3 3.3V3ZM4 18h16v3H4v-3Z'/%3E%3C/svg%3E")}
+.kr-b .kr-ic{width:32px;height:32px;margin-bottom:2px}
+.kr-b.gold .kr-ic{width:30px;height:30px}
+/* botón en las tarjetas del sello y de la postal */
+.btn.kr-open{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:8px;background:linear-gradient(#ffe68f,#f2b43a);color:#4a2a00;box-shadow:inset 0 2px 0 #fff8,0 5px 0 #a8741a}
+.btn.kr-open .kr-ic{width:26px;height:26px}
+@media (max-height:620px){.kr-b{min-height:64px;min-width:120px}.kr-b.gold{min-width:170px}.kr-shot{width:72px;height:72px}.kr-bar{min-height:72px}}
