@@ -6,7 +6,7 @@
 // Al publicar: sube C aquí y "v" en version.json (no hace falta tocar ninguna lista).
 // Para que GitHub Pages (su caché de 10 min) nunca entregue código viejo, cada archivo se pide con ?kv=<versión más nueva>
 // (lee version.json) y en index.html se escribe <meta name="kv"> con la versión que de verdad se cargó (app.js la usa como K.VER).
-const C = 'kotodama-v352', M = 'kotodama-media', FNT = 'kotodama-fonts';
+const C = 'kotodama-v353', M = 'kotodama-media', FNT = 'kotodama-fonts';
 const VN = +C.replace(/\D/g, '') || 0;
 let LV = VN, lvAt = 0, lvP = null;
 // la versión publicada más nueva (al abrir la página se pregunta siempre; luego como mucho cada 30 s; sin red, la propia)
@@ -77,6 +77,15 @@ const codeFirstNet = (e, req, url) => new Promise(resolve => {
     .catch(() => { clearTimeout(t); back().then(c => fin(c || Response.error())); });
 });
 
+// Rapidez (2026-12-19): si lo publicado es justo esta versión, el código guardado al instalar ES el código nuevo: se entrega al
+// instante, sin preguntar a la red archivo por archivo (antes eran ~180 consultas en cada arranque, y con wifi lenta hasta 8 s).
+// Solo se usa la caché de ESTA versión (nunca otra), así que no se mezcla código viejo y nuevo. Si hay versión más nueva, igual que antes.
+const codeSameVer = async (e, req, url) => { try {
+  const page = isPage(url.pathname); if (req.mode === 'navigate' && !page) return null; // otras páginas (criaturas.html…): como antes
+  if (url.search && !/^\?(kv=\d+)?$/.test(url.search)) return null; // pedidos con ?t=… quieren lo más nuevo: a la red
+  const v = await latest(page); if (v > VN) return null;
+  const c = await caches.open(C); return (await c.match(page ? './' : req, { ignoreSearch: true })) || null; } catch (_) { return null; } };
+
 const mediaFirstCache = async (e, req) => {
   const hit = await caches.match(req.url, { ignoreSearch: true });
   if (hit) return ranged(req, hit);
@@ -96,6 +105,6 @@ self.addEventListener('fetch', e => {
   if (url.origin !== location.origin) return;
   const p = url.pathname;
   if (/\/version\.json$/.test(p) || /offline-mapa/.test(p)) return; // siempre a la red (avisos de versión)
-  if (req.mode === 'navigate' || CODE.test(p) || p.endsWith('/')) { e.respondWith(codeFirstNet(e, req, url)); return; }
+  if (req.mode === 'navigate' || CODE.test(p) || p.endsWith('/')) { e.respondWith(codeSameVer(e, req, url).then(r => r || codeFirstNet(e, req, url))); return; }
   e.respondWith(mediaFirstCache(e, req).catch(() => fromCache(req).then(r => r || Response.error())));
 });
