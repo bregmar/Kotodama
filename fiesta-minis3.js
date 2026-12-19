@@ -395,7 +395,7 @@ const ripple = (st, sc, at, col = 0xffffff) => { const TH = T(), r = new TH.Mesh
 // SOLO 1) Shateki: tiro al blanco del festival
 SOLO.shateki = { n: 'Shateki del Festival', e: '🎯', d: 'Los premios pasan por el estante. Toca cuando uno esté dentro de la mira para tumbarlo con el corcho. 20 segundos.', how: () => '👆 Toca con el premio en la mira',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, mon } = await soloScene(S0, ['#2a1a4a', '#5a2a5a', '#ff9a6b'], 0x8a8478); mon.position.set(0, 0, 3); mon.rotation.y = Math.PI;
-    shatekiStall(sc); const gun = corkGun(); gun.position.set(1.15, 1.42, 2.45); gun.scale.setScalar(.8); sc.add(gun);
+    shatekiStall(sc); const gun = corkGun(); gun.position.set(1.75, 1.25, 1.7); gun.scale.setScalar(1.05); sc.add(gun);
     // mira dorada/roja que brilla (aros, marcas y punto)
     const aim = new TH.Group(), am = (c, o) => new TH.MeshBasicMaterial(Object.assign({ color: c, transparent: true, depthWrite: false }, o || {}));
     aim.add(new TH.Mesh(new TH.RingGeometry(.36, .43, 48), am(0xff2d48))); aim.add(new TH.Mesh(new TH.RingGeometry(.43, .46, 48), am(0xffffff, { opacity: .85 }))); aim.add(new TH.Mesh(new TH.RingGeometry(.18, .2, 32), am(0xffd45a, { opacity: .9 })));
@@ -413,7 +413,7 @@ SOLO.shateki = { n: 'Shateki del Festival', e: '🎯', d: 'Los premios pasan por
         if (s.userData.down) { s.userData.down += dt; const d = s.userData.down; s.rotation.x = -Math.min(1.5, d * 7); if (d > .3 && s.visible) { s.visible = false; } if (d > 2.5) { s.userData.down = 0; s.rotation.x = 0; s.visible = true; } } });
       aim.position.y = 2.15 + Math.sin(t * 1.3) * .6; items.forEach(s => s.position.y = s.userData.row ? 2.75 : 1.95); aim.rotation.z = Math.sin(t * 2) * .08; halo.material.opacity = .25 + Math.sin(t * 6) * .1;
       // la escopeta apunta a la mira y retrocede al disparar
-      gun.lookAt(aim.position); gun.rotateY(Math.PI); recoil = Math.max(0, recoil - dt * 6); gun.position.set(1.15, 1.42, 2.45 + recoil * .14); if (gun.userData.cork) gun.userData.cork.visible = cool < .05;
+      gun.lookAt(aim.position); gun.rotateY(Math.PI); recoil = Math.max(0, recoil - dt * 6); gun.position.set(1.75, 1.25, 1.7 + recoil * .14); if (gun.userData.cork) gun.userData.cork.visible = cool < .05;
       for (let k = flying.length - 1; k >= 0; k--) { const f = flying[k]; f.t += dt / .14; f.m.position.lerpVectors(f.a, f.b, Math.min(1, f.t)); f.m.rotation.x += dt * 20; if (f.t >= 1.6) { sc.remove(f.m); f.m.geometry.dispose(); flying.splice(k, 1); } }
       if (S0.pl[0].kind !== 'human' && Math.random() < dt * 2) tap(); return t > 20; });
     ck.rm(); off(); tg.rm(); flying.forEach(f => sc.remove(f.m)); return Math.min(1, hits / 8); } };
