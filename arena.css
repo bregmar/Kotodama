@@ -423,3 +423,8 @@ img.sil{filter:brightness(0) opacity(.55)!important}
 .chest-txt b.pop{animation:chPop .5s cubic-bezier(.2,1.8,.4,1)}
 @keyframes chPop{from{transform:scale(2);opacity:0}}
 .chest-egg{width:64px;height:64px;object-fit:contain;margin-top:4px;animation:chPop .6s .2s both}
+/* modo pruebas de Mario papá */
+.ar-test{display:flex;align-items:center;gap:12px;margin:10px 0;padding:10px 14px;border-radius:16px;background:linear-gradient(90deg,#2a2140,#1b1630);border:1px solid #ffffff2a;color:#fff}
+.ar-test.on{background:linear-gradient(90deg,#3d2a08,#21180a);border-color:#e7b84a99;box-shadow:0 0 0 1px #e7b84a33 inset,0 6px 18px #0004}
+.ar-test span{flex:1;display:flex;flex-direction:column}.ar-test small{opacity:.85;font-size:12px}
+.ar-test .ar-mi{width:30px;height:30px}

@@ -119,7 +119,10 @@ A.unlockOrder = () => { const us = A.SPECIES.filter(x => typeof x.unit === 'numb
 A.pracLeft = (P) => Math.max(0, A.prac(P) - (A.st(P).base || 0));
 A.zonesDone = (P) => Math.max(0, ...K.langsOf(P).map(l => A.zonesDone1({ lang: l, node: K.courseOf(P, l).node })));
 A.zonesDone1 = (P) => { const p = K.path(P.lang); let n = 0; p.forEach((nd, i) => { if (nd.kind === 'exam' && i < P.node) n++; }); if (P.node >= p.length) n = 7; return Math.min(7, n); };
-A.energy = (P) => { const a = A.st(P), D = K.day(P), max = Math.min(20, 3 + 3 * (D.les || 0)), used = a.fought[K.today()] || 0; return { max, used, left: Math.max(0, max - used) }; };
+// Modo pruebas: Mario papá (perfil 'mario') tiene todas las batallas abiertas para probar y mejorar las peleas.
+// Se apaga en este aparato con localStorage.kPruebasOff='1' (botón en la Arena).
+A.tester = (P) => !!P && P.id === 'mario' && (() => { try { return localStorage.kPruebasOff !== '1'; } catch (e) { return true; } })();
+A.energy = (P) => { if (A.tester(P)) return { max: 99, used: 0, left: 99, free: true }; const a = A.st(P), D = K.day(P), max = Math.min(20, 3 + 3 * (D.les || 0)), used = a.fought[K.today()] || 0; return { max, used, left: Math.max(0, max - used) }; };
 A.dojoPts = (P) => {
   const a = A.st(P), pl = K.plan(P);
   for (const [d, D] of Object.entries(P.days || {})) { const extra = Math.max(0, Math.floor((D.eff || 0) / 60) - pl.min); if (extra > (a.dojo.days[d] || 0)) a.dojo.days[d] = extra; }
@@ -211,16 +214,17 @@ K.renderArena = (P, ui) => {
   const en = A.energy(P), dj = A.dojoPts(P), z = A.zonesDone(P), fs = freeStamps(P).length;
   const team = a.team.map(u => [u, a.coll[u]]).filter(x => x[1]);
   const regs = REGIONS.map((r, ri) => {
-    const open = ri <= z; const done = TRAINERS[ri].map((_, ti) => !!a.beaten[ri + '-' + ti]);
+    const T = A.tester(P), open = T || ri <= z; const done = TRAINERS[ri].map((_, ti) => !!a.beaten[ri + '-' + ti]);
     return `<div class="ar-reg ${open ? '' : 'lock'}" style="background-image:linear-gradient(90deg,#000a,#0003 60%,#0000),url(${A.bgUrl(ri)})">
       <div class="ar-regh"><b>${a.badges[ri] ? '🏅 ' : ''}${esc(r)}</b><small>${open ? `Nivel ${4 + ri * 8}–${12 + ri * 8}` : '🔒 Completa la zona ' + (ri + 1) + ' del Camino'}</small></div>
-      ${open ? `<div class="ar-trs">${TRAINERS[ri].map(([n, e], ti) => { const can = ti === 0 || done[ti - 1]; const sn = (a.stars || {})[ri + '-' + ti] || 0; return `<button class="ar-tr ${done[ti] ? 'won' : ''} ${done[ti] && sn && A.tiempo ? 'st' : ''} ${ti === 4 ? 'boss' : ''}" ${can ? `data-fight="${ri}-${ti}"` : 'disabled'}>${done[ti] && sn && A.tiempo ? A.tiempo.trStars(sn) : ''}<span>${ic(can ? (KICO.nameOf(e) || 'brillo') : 'candado')}</span><small>${esc(n.split(' ')[0])}${ti === 4 ? ic('corona', 'ar-boss') : ''}</small>${done[ti] ? '<i>✓</i>' : ''}</button>`; }).join('')}</div>` : ''}
+      ${open ? `<div class="ar-trs">${TRAINERS[ri].map(([n, e], ti) => { const can = T || ti === 0 || done[ti - 1]; const sn = (a.stars || {})[ri + '-' + ti] || 0; return `<button class="ar-tr ${done[ti] ? 'won' : ''} ${done[ti] && sn && A.tiempo ? 'st' : ''} ${ti === 4 ? 'boss' : ''}" ${can ? `data-fight="${ri}-${ti}"` : 'disabled'}>${done[ti] && sn && A.tiempo ? A.tiempo.trStars(sn) : ''}<span>${ic(can ? (KICO.nameOf(e) || 'brillo') : 'candado')}</span><small>${esc(n.split(' ')[0])}${ti === 4 ? ic('corona', 'ar-boss') : ''}</small>${done[ti] ? '<i>✓</i>' : ''}</button>`; }).join('')}</div>` : ''}
     </div>`;
   }).join('');
   const others = K.order().filter(id => id !== P.id && K.state.profiles[id] && K.state.profiles[id].arena && (K.state.profiles[id].arena.team || []).length);
   const body = `<div class="page ar-home kp">
     <div class="ar-hero"><div><h2 style="margin:0">Arena Kotodama</h2><p class="muted" style="margin:4px 0 0">Tus criaturas suben de nivel peleando y evolucionan con tus goshuin.</p></div>
-      <div class="ar-meters"><div class="ar-meter" title="Batallas de hoy">${ic('rayo', 'ar-mi')}<b>${en.left}</b>/${en.max}<small>batallas hoy</small></div><div class="ar-meter">${ic('sello', 'ar-mi')}<b>${fs}</b><small>goshuin libres</small></div><div class="ar-meter">${ic('dojo', 'ar-mi')}<b>${dj.left}</b><small>puntos dojo</small></div></div></div>
+      <div class="ar-meters"><div class="ar-meter" title="Batallas de hoy">${ic('rayo', 'ar-mi')}${en.free ? '<b>∞</b><small>modo pruebas</small>' : `<b>${en.left}</b>/${en.max}<small>batallas hoy</small>`}</div><div class="ar-meter">${ic('sello', 'ar-mi')}<b>${fs}</b><small>goshuin libres</small></div><div class="ar-meter">${ic('dojo', 'ar-mi')}<b>${dj.left}</b><small>puntos dojo</small></div></div></div>
+    ${P.id === 'mario' ? `<div class="ar-test ${A.tester(P) ? 'on' : ''}">${ic('dojo', 'ar-mi')}<span><b>Modo pruebas ${A.tester(P) ? 'activado' : 'apagado'}</b><small>${A.tester(P) ? 'Todas las batallas abiertas: viaje completo, Torre, Hordas y villano sin límite diario.' : 'Juegas con las reglas normales de la familia.'}</small></span><button class="btn sm ghost" data-ptest>${A.tester(P) ? 'Apagar' : 'Activar'}</button></div>` : ''}
     ${en.left === 0 ? `<div class="card tip">Se acabaron las batallas de hoy. Cada lección bien hecha te da <b>3 batallas más</b>. ¡Aprende y vuelve más fuerte!</div>` : ''}
     ${vilCard(P)}
     <h3 class="ar-h">Mi equipo <small class="muted">(hasta 5)</small></h3>
@@ -231,7 +235,7 @@ K.renderArena = (P, ui) => {
     <div class="ar-regs">${regs}</div>
     <div class="ar-essbar">${ic('brillo', 'ar-mi')}<b>${P.ess || 0}</b> Esencia <small>Se gana con cada lección y repaso bien hecho (sin límite). Úsala en la ficha de la criatura que quieras hacer más fuerte.</small></div>
     <h3 class="ar-h">Más batallas</h3>
-    ${Object.keys(a.coll).length >= 5 ? `<button class="ar-big ar-tower" data-tower style="background-image:linear-gradient(90deg,#1b0f3add,#1b0f3a55),url(${A.bgUrl(7)})">${ic('torre', 'ar-bigi')}<b>Torre del Desafío · Piso ${(a.tower || {}).floor || 1}</b><small>Contra la computadora: cada piso es más difícil. Récord: piso ${(a.tower || {}).best || 0}. Premio en Esencia ✨</small></button>` : `<div class="ar-big lock">${ic('candado', 'ar-bigi')}<b>Torre del Desafío</b><small>Se abre cuando tengas 5 criaturas (tienes ${Object.keys(a.coll).length})</small></div>`}
+    ${Object.keys(a.coll).length >= 5 || A.tester(P) ? `<button class="ar-big ar-tower" data-tower style="background-image:linear-gradient(90deg,#1b0f3add,#1b0f3a55),url(${A.bgUrl(7)})">${ic('torre', 'ar-bigi')}<b>Torre del Desafío · Piso ${(a.tower || {}).floor || 1}</b><small>Contra la computadora: cada piso es más difícil. Récord: piso ${(a.tower || {}).best || 0}. Premio en Esencia ✨</small></button>` : `<div class="ar-big lock">${ic('candado', 'ar-bigi')}<b>Torre del Desafío</b><small>Se abre cuando tengas 5 criaturas (tienes ${Object.keys(a.coll).length})</small></div>`}
     <button class="ar-big" data-horde style="background-image:linear-gradient(90deg,#0d2f4add,#0d2f4a55),url(${A.bgUrl(5)})">${ic('ola', 'ar-bigi')}<b>Hordas</b><small>Cada oleada trae más enemigos y más fuertes. ¿Cuántas aguantas? Récord: ${(a.horde || {}).best || 0} oleadas</small></button>
     <div class="grid2"><button class="ar-big" data-train style="background-image:linear-gradient(90deg,#2b1d58dd,#2b1d5866),url(${A.bgUrl(Math.min(6, z))})">${ic('hoja', 'ar-bigi')}<b>Criaturas salvajes</b><small>Batalla de entrenamiento a tu nivel</small></button>
     <button class="ar-big" data-solo style="background-image:linear-gradient(90deg,#1d3a2edd,#1d3a2e66),url(${A.bgUrl(3)})">${ic('guante', 'ar-bigi')}<b>Uno contra uno</b><small>Elige una criatura y pelea contra la compu o alguien de tu familia</small></button>
@@ -248,6 +252,7 @@ K.renderArena = (P, ui) => {
   $('[data-horde]').onclick = () => startBattle(P, hordeSetup());
   const vb = $('[data-vil]'); if (vb) vb.onclick = () => startBattle(P, villainSetup(P));
   const tw = $('[data-tower]'); if (tw) tw.onclick = () => startBattle(P, towerSetup(P));
+  const pt = $('[data-ptest]'); if (pt) pt.onclick = () => { sfx.tap(); try { if (A.tester(P)) localStorage.kPruebasOff = '1'; else localStorage.removeItem('kPruebasOff'); } catch (e) {} K.renderArena(P, ui); };
   $('[data-solo]').onclick = () => { sfx.tap(); soloPick(P, others); };
   $('[data-live]').onclick = () => { sfx.tap(); livePick(P); };
   $('[data-duels]').onclick = () => { if (!others.length) { K.toast('Todavía nadie más tiene equipo'); return; } duelPick(P, others); };
@@ -258,13 +263,13 @@ const vilCard = (P) => {
   const mine = A.raidOf(P, wk), today = (mine.days || {})[K.today()] || 0, ms = Math.max(0, A.weekEnd(wk) - Date.now());
   const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5);
   const fam = K.order().map(id => K.state.profiles[id]).filter(Q => Q && A.raidOf(Q, wk).pts).map(Q => [Q, A.raidOf(Q, wk).pts]).sort((x, y) => y[1] - x[1]);
-  const can = !dead && today < A.RAID_DAY;
+  const can = !dead && (today < A.RAID_DAY || A.tester(P));
   return `<div class="ar-vil ${dead ? 'dead' : ''}" style="--vc:${TY[V.t].c}"><div class="ar-vpic"><img src="img/arena/${V.id}0.webp" alt="">${dead ? '<i>✖</i>' : ''}</div><div class="ar-vin">
     <small class="ar-vtag">👹 VILLANO DE LA SEMANA · ${dead ? 'otro llega el lunes' : `quedan ${d} d ${h} h`}</small><b>${esc(V.forms[0])}</b><small>${esc(V.desc)} ¡Vénzanlo entre todos antes del domingo!</small>
     <div class="ar-vhp"><i style="width:${left / HP * 100}%"></i><span>${dead ? '¡DERROTADO!' : `❤️ ${left.toLocaleString('es')} / ${HP.toLocaleString('es')}`}</span></div>
     <div class="ar-vfam">${fam.length ? fam.map(([Q, p]) => `<span>${Q.photo ? `<img src="${Q.photo}" alt="">` : '⚔️'} ${esc(Q.name)} <b>${p.toLocaleString('es')}</b></span>`).join('') : '<span>Nadie lo ha golpeado todavía. ¡Sé el primero!</span>'}</div>
     ${dead ? `<p class="ar-vwin">🥇 ¡La familia lo venció! ${mine.pts ? 'Tu goshuin dorado ya está en tu colección.' : 'El goshuin dorado es para quien le dio al menos un golpe.'}</p>`
-      : `<button class="btn ar-vgo" data-vil ${can ? '' : 'disabled'}>⚔️ ${can ? '¡Atacar!' : 'Vuelve mañana'} <small>${A.RAID_DAY - today} de ${A.RAID_DAY} ataques hoy</small></button>`}
+      : `<button class="btn ar-vgo" data-vil ${can ? '' : 'disabled'}>⚔️ ${can ? '¡Atacar!' : 'Vuelve mañana'} <small>${A.tester(P) ? 'Sin límite (modo pruebas)' : `${A.RAID_DAY - today} de ${A.RAID_DAY} ataques hoy`}</small></button>`}
     <small class="ar-vprize">Premio: 🥇 goshuin dorado para cada quien que le pegue. Hace evolucionar una criatura al instante.</small></div></div>`;
 };
 const villainSetup = (P) => {
@@ -622,7 +627,7 @@ const startBattle = async (P, setup) => {
   const a = A.st(P), en = A.energy(P);
   if (en.left <= 0) { K.toast('Ya no tienes batallas hoy. ¡Haz una lección para ganar 3 más!'); return; }
   const team = (setup.mine || a.team).filter(u => a.coll[u]); if (!team.length) { K.toast('Arma tu equipo primero'); return; }
-  if (setup.kind === 'villain') { const r = A.raidMine(P, setup.wk); r.days = r.days || {}; if ((r.days[K.today()] || 0) >= A.RAID_DAY) { K.toast('Ya atacaste 3 veces hoy. ¡Vuelve mañana!'); return; } r.days[K.today()] = (r.days[K.today()] || 0) + 1; }
+  if (setup.kind === 'villain') { const r = A.raidMine(P, setup.wk); r.days = r.days || {}; if ((r.days[K.today()] || 0) >= A.RAID_DAY && !A.tester(P)) { K.toast('Ya atacaste 3 veces hoy. ¡Vuelve mañana!'); return; } r.days[K.today()] = (r.days[K.today()] || 0) + 1; }
   a.fought[K.today()] = (a.fought[K.today()] || 0) + 1; const ks = Object.keys(a.fought).sort(); while (ks.length > 8) delete a.fought[ks.shift()]; K.save(P.id);
   const me = { name: P.name, mons: team.map(u => mk(a.coll[u], u)), act: 0, ki: 3, ai: 0, player: true };
   const op = { name: setup.foeName, mons: setup.team.map((c, k) => mk(c, setup.uids ? setup.uids[k] : 'f' + k)), act: 0, ki: 3, ai: setup.ai };
