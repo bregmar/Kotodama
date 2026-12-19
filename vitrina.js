@@ -34,7 +34,8 @@
     { id: 'are', n: 'Arena', sh: 'escudo', t: [1, 10, 50, 200], u: 'batallas ganadas en la Arena', v: P => ((P.arena || {}).wins) || 0 },
     { id: 'fie', n: 'Fiesta', sh: 'estrella', t: [1, 5, 15, 40], u: 'Fiestas Kotodama ganadas', v: P => ((P.fiesta || {}).wins) || 0 },
     { id: 'mes', n: 'Juegos de mesa', sh: 'torre', t: [1, 10, 30, 100], u: 'partidas ganadas (parchís, dominó, ajedrez, dados)', v: mesa },
-    { id: 'reg', n: 'Regalo diario', sh: 'regalo', t: [3, 7, 30, 100], u: 'regalos diarios abiertos', v: P => V(P).n }
+    { id: 'reg', n: 'Regalo diario', sh: 'regalo', t: [3, 7, 30, 100], u: 'regalos diarios abiertos', v: P => V(P).n },
+    { id: 'hoj', n: 'Misterio', sh: 'hoju', t: [1, 3, 5, 7], u: 'esferas misteriosas', v: P => (G.FZ_HOJU ? G.FZ_HOJU.owned(P) : ((P.fiesta || {}).hoju || [])).length, myst: 1 } // fiesta-hoju.js
   ];
   const TIER = ['Sin ganar', 'Bronce', 'Plata', 'Oro', 'Platino'];
   const TCOL = ['#3a3346', '#d08a4e', '#dfe6ef', '#ffc93d', '#bff1ff'];
@@ -85,7 +86,11 @@
 
   // ---------- modelos de trofeo ----------
   const mesh = (g, m) => { const o = new (TH().Mesh)(g, m); o.castShadow = true; return o; };
+  let VP = null; // perfil que se está viendo (el trofeo misterioso muestra sus esferas)
   const FIG = {
+    hoju(M) { const T = TH(), g = new T.Group(), HJ = G.FZ_HOJU, own = HJ && VP ? HJ.owned(VP) : []; if (!HJ) return g;
+      const m = HJ.model(own.length ? own[own.length - 1] : 'murasaki', .19, { base: true, halo: own.length > 0 }); m.position.y = .42; if (!own.length) m.userData.U.uK.value = .18; g.add(m);
+      own.slice(0, -1).forEach((id, k) => { const s = HJ.model(id, .06, { halo: false }); const a = k / 6 * Math.PI * 2; s.position.set(Math.cos(a) * .3, .42 + Math.sin(a) * .3, -.05); g.add(s); }); return g; },
     copa(M) { const T = TH(), g = new T.Group(); g.add(mesh(lathe([[0, 0], [.24, 0], [.24, .05], [.08, .1], [.05, .3], [.11, .38], [.28, .52], [.34, .82], [.31, .83], [.25, .6], [0, .52]]), M.m));
       [-1, 1].forEach(s => { const h = mesh(new T.TorusGeometry(.13, .028, 10, 24, Math.PI * 1.2), M.m); h.position.set(s * .31, .64, 0); h.rotation.z = s > 0 ? -Math.PI * .6 : Math.PI * 1.6; g.add(h); }); return g; },
     libro(M) { const T = TH(), g = new T.Group(); g.add(mesh(lathe([[0, 0], [.16, 0], [.16, .04], [.05, .08], [.04, .3], [.09, .34], [0, .34]], 24), M.m));
@@ -186,7 +191,7 @@
   };
 
   // estante 3D con los 12 trofeos
-  const shelf = (body, P, focus) => {
+  const shelf = (body, P, focus) => { VP = P;
     body.innerHTML = `<div class="vt-3d"></div><div class="vt-info"></div><div class="vt-hint">Toca un trofeo para verlo de cerca</div>`;
     const host = body.querySelector('.vt-3d'), info = body.querySelector('.vt-info'), hint = body.querySelector('.vt-hint');
     const st = stage(host); if (!st) { host.innerHTML = '<p class="vt-no3d">Tu aparato no puede mostrar 3D</p>'; return; } cur.st = st;
@@ -222,7 +227,7 @@
       info.innerHTML = `<button class="vt-x" aria-label="Cerrar">${ICO.close}</button><div class="vt-tier" style="--tc:${TCOL[o.t]}">${TIER[o.t]}</div><h3>${esc(se.n)}</h3>
         <div class="vt-pips">${[1, 2, 3, 4].map(i => `<span class="${o.t >= i ? 'on' : ''}" style="--tc:${TCOL[i]}"><b>${se.t[i - 1]}</b><small>${TIER[i]}</small></span>`).join('')}</div>
         <p class="vt-desc"><b>${o.v}</b> ${esc(se.u)}</p>
-        ${nx ? `<div class="vt-bar"><i style="width:${Math.round(pct * 100)}%"></i></div><p class="vt-next">Te ${nx - o.v === 1 ? 'falta' : 'faltan'} <b>${nx - o.v}</b> para ${TIER[o.t + 1]}</p>` : '<p class="vt-next gold">¡Trofeo completo! Nivel máximo.</p>'}`;
+        ${nx ? `<div class="vt-bar"><i style="width:${Math.round(pct * 100)}%"></i></div><p class="vt-next">Te ${nx - o.v === 1 ? 'falta' : 'faltan'} <b>${nx - o.v}</b> para ${TIER[o.t + 1]}</p>` : '<p class="vt-next gold">¡Trofeo completo! Nivel máximo.</p>'}${se.myst && G.FZ_HOJU ? G.FZ_HOJU.vitInfo(P) : ''}`;
       info.classList.add('on'); info.querySelector('.vt-x').onclick = () => { S('back'); pick(-1); }; };
     const pick = (k) => { sel = k; const v2 = V(P); if (k >= 0) { const sl = slots[k]; const id = sl.o.s.id, j = v2.nw.indexOf(id); if (j >= 0) { v2.nw.splice(j, 1); if (sl.g.userData.nb) sl.g.userData.nb.visible = false; }
         const n = sl.o.t; if (n) { S('select'); tone(880 + n * 200, .05, .25, 'sine', .06); } else S('tap');
@@ -246,7 +251,7 @@
   const chars = (body, P) => {
     const I = pjInfo(); if (!I) { body.innerHTML = '<p class="vt-no3d">Abre la Fiesta una vez para ver los personajes</p>'; return; }
     const open_ = I.pjOpen(P), v = V(P); const own = Object.keys(I.PJ_OWNER || {}).filter(k => I.PJ[k]);
-    const list = [...I.PJ_READY.map(k => ({ k, ok: true })), ...own.map(k => ({ k, ok: true, own: I.PJ_OWNER[k] })), ...I.PJ_SECRET.map(x => ({ k: x[0], ok: open_.includes(x[0]), why: x[2], sec: true }))];
+    const list = [...I.PJ_READY.map(k => ({ k, ok: true })), ...own.map(k => ({ k, ok: true, own: I.PJ_OWNER[k] })), ...I.PJ_SECRET.filter(x => x[2] || open_.includes(x[0])).map(x => ({ k: x[0], ok: open_.includes(x[0]), why: x[2], sec: true }))]; // sin pistas: el dragón divino no aparece hasta ganarlo
     const nOk = list.filter(x => x.ok).length;
     body.innerHTML = `<div class="vt-pjhead"><b>${nOk} de ${list.length}</b> personajes para la Fiesta Kotodama<small>Los secretos se desbloquean jugando y practicando</small></div><div class="vt-pjgrid">${list.map((x, i) => { const nm = I.PJ[x.k] || x.k, nw = x.ok && x.sec && !v.pj.includes(x.k), on = x.own ? (K.state.profiles[x.own] || {}).name : '';
       return `<button class="vt-pj ${x.ok ? '' : 'lock'} ${x.sec ? 'sec' : ''}" data-i="${i}" style="--i:${i}"><span class="vt-pjimg"><img src="img/fiesta/pj-cut/${x.k}.webp" onerror="this.onerror=null;this.src='${I.pjImg(x.k)}'" alt="" loading="lazy" draggable="false"></span>${nw ? '<i class="vt-new">NUEVO</i>' : ''}${x.ok ? '' : `<span class="vt-lk">${ICO.lock}</span>`}

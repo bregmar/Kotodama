@@ -1,0 +1,178 @@
+// Kotodama · Fiesta: Hakuryū (白龍), el dragón divino. Personaje secreto (sin pistas de cómo se consigue).
+// Pedido de Mario 2026-12-19: «un dragón totalmente animado, que se mueva volando sin nube en el tablero,
+// serpenteando en el aire como un dragón de anime; será el más especial de todos».
+// No hay dragón oriental animado CC0: el modelo (img/fiesta/pj3d/hakuryu.glb) se hizo con Meshy (flux → image-to-3d)
+// estirado en línea recta, y aquí se dobla cuadro a cuadro sobre una columna viva (cadena «sigue al líder»):
+// la cabeza vuela por una ruta y el cuerpo la sigue por el aire con una onda de serpiente. Sin huesos: se deforma
+// la malla en la CPU (22 mil vértices, barato) y la cabeza va rígida para que la cara nunca se estire.
+// G.FZ_HAKU.mon(h) → Group con la misma interfaz que los personajes (act, mood, force, pose, has, anim).
+// G.FZ_HAKU.statue() → el mismo dragón en bronce enroscado en una roca (mapa final). localStorage.kFzHaku='0' lo apaga.
+(function () {
+  const K = window.K; if (!K) return;
+  const G = K.games || (K.games = {});
+  const T = () => window.THREE;
+  const URL = 'img/fiesta/pj3d/hakuryu.glb';
+  const U0 = .38; // de 0 (punta del hocico) a U0: cabeza y cuello rígidos; de U0 a 1: cuerpo que se dobla
+  const NB = 40; // eslabones de la columna
+
+  // ---------- malla en reposo (una sola vez) ----------
+  let REST = null;
+  const rest = () => REST || (REST = (async () => {
+    const TH = T(); if (!TH || !TH.GLTFLoader) return null;
+    const b = await fetch(URL).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null); if (!b) return null;
+    const L = new TH.GLTFLoader(); if (TH.MeshoptDecoder) L.setMeshoptDecoder(TH.MeshoptDecoder);
+    const gl = await new Promise(res => { try { L.parse(b, '', res, () => res(null)); } catch (e) { res(null); } }); if (!gl) return null;
+    let mesh = null; gl.scene.updateMatrixWorld(true); gl.scene.traverse(o => { if (o.isMesh && !mesh) mesh = o; }); if (!mesh) return null;
+    const g = mesh.geometry, P = g.attributes.position, N = g.attributes.normal, n = P.count, mw = mesh.matrixWorld, v = new TH.Vector3();
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3); let z0 = 1e9, z1 = -1e9;
+    for (let i = 0; i < n; i++) { v.fromBufferAttribute(P, i).applyMatrix4(mw); pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z; z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z);
+      v.fromBufferAttribute(N, i).transformDirection(mw); nor[i * 3] = v.x; nor[i * 3 + 1] = v.y; nor[i * 3 + 2] = v.z; }
+    const Lm = z1 - z0; // la cabeza mira a +z (así sale de Meshy con la imagen de lado, cabeza a la izquierda)
+    // línea central del cuerpo: promedio por rebanada, suavizado
+    const NBIN = 64, sy = new Float32Array(NBIN), sx = new Float32Array(NBIN), cn = new Float32Array(NBIN);
+    const uOf = (z) => (z1 - z) / Lm, bin = (u) => Math.min(NBIN - 1, Math.max(0, Math.floor(u * NBIN)));
+    for (let i = 0; i < n; i++) { const k = bin(uOf(pos[i * 3 + 2])); sx[k] += pos[i * 3]; sy[k] += pos[i * 3 + 1]; cn[k]++; }
+    for (let k = 0; k < NBIN; k++) { if (cn[k]) { sx[k] /= cn[k]; sy[k] /= cn[k]; } else if (k) { sx[k] = sx[k - 1]; sy[k] = sy[k - 1]; } }
+    for (let r = 0; r < 4; r++) for (let k = 1; k < NBIN - 1; k++) { sy[k] = (sy[k - 1] + 2 * sy[k] + sy[k + 1]) / 4; sx[k] = (sx[k - 1] + 2 * sx[k] + sx[k + 1]) / 4; }
+    const cAt = (u) => { const f = Math.min(NBIN - 1.001, Math.max(0, u * NBIN - .5)), k = Math.floor(f), t = f - k; return [sx[k] + (sx[k + 1] - sx[k]) * t, sy[k] + (sy[k + 1] - sy[k]) * t]; };
+    // por vértice: s (0 cuello … 1 cola) o cabeza rígida (s < 0), y desplazamiento respecto a la columna
+    const S = new Float32Array(n), A = new Float32Array(n), OX = new Float32Array(n), OY = new Float32Array(n);
+    const [nx0, ny0] = cAt(U0), zN = z1 - U0 * Lm;
+    for (let i = 0; i < n; i++) { const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2], u = uOf(z);
+      if (u < U0) { S[i] = -1; A[i] = z - zN; OX[i] = x - nx0; OY[i] = y - ny0; }
+      else { const [cx, cy] = cAt(u); S[i] = (u - U0) / (1 - U0); A[i] = 0; OX[i] = x - cx; OY[i] = y - cy; } }
+    const mat = mesh.material; if (mat) { mat.emissiveMap = null; if (mat.emissive) mat.emissive.setHex(0x000000); mat.envMapIntensity = 1; } // el emisivo de Meshy lo deja lechoso
+    const snA = (z1 - .045 * Lm) - zN, snY = .045 * Lm - ny0; // punta del hocico en reposo (medida sobre hakuryu.glb: x 0, y .08, z .87)
+    return { n, nor, S, A, OX, OY, Lm, idx: g.index, uv: g.attributes.uv, mat, snA, snY };
+  })());
+
+  const smooth = (x) => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+  // arma una malla propia (buffers Float32 que se escriben cada cuadro) a partir del reposo
+  const build = (R, mat) => { const TH = T(), g = new TH.BufferGeometry(); g.setIndex(R.idx); g.setAttribute('position', new TH.Float32BufferAttribute(new Float32Array(R.n * 3), 3)); g.setAttribute('normal', new TH.Float32BufferAttribute(new Float32Array(R.n * 3), 3)); if (R.uv) g.setAttribute('uv', R.uv);
+    const m = new TH.Mesh(g, mat || R.mat); m.frustumCulled = false; m.castShadow = true; return m; };
+
+  // dobla la malla sobre una columna dada (puntos en el espacio local de la malla, de cuello a cola) con escala sc
+  const frames = (C) => { const TH = T(), n = C.length, Tn = [], Nn = [], Xn = []; let up = new TH.Vector3(0, 1, 0);
+    for (let j = 0; j < n; j++) { const t = (j === 0 ? C[0].clone().sub(C[1]) : j === n - 1 ? C[n - 2].clone().sub(C[n - 1]) : C[j - 1].clone().sub(C[j + 1])).normalize();
+      // el lomo siempre hacia arriba (la panza nunca queda al cielo); solo si el cuerpo va casi vertical se arrastra el de antes
+      const wy = new TH.Vector3(0, 1, 0).addScaledVector(t, -t.y), pv = up.clone().addScaledVector(t, -up.dot(t)), k = smooth((Math.abs(t.y) - .75) / .2);
+      const nn = wy.multiplyScalar(1 - k).addScaledVector(pv, k); if (nn.lengthSq() < 1e-6) nn.set(0, 0, 1).addScaledVector(t, -t.z); nn.normalize(); up = nn; Tn.push(t); Nn.push(nn); Xn.push(new TH.Vector3().crossVectors(nn, t)); }
+    return { Tn, Nn, Xn }; };
+  const bend = (R, mesh, C, sc, roll) => { const { Tn, Nn, Xn } = frames(C), n = C.length - 1, P = mesh.geometry.attributes.position.array, Q = mesh.geometry.attributes.normal.array;
+    if (roll) for (let j = 0; j <= n; j++) { const a = roll[j] || 0; if (!a) continue; const c = Math.cos(a), s = Math.sin(a), N0 = Nn[j], X0 = Xn[j]; const nx = N0.x * c + X0.x * s, ny = N0.y * c + X0.y * s, nz = N0.z * c + X0.z * s; X0.set(X0.x * c - N0.x * s, X0.y * c - N0.y * s, X0.z * c - N0.z * s); N0.set(nx, ny, nz); }
+    const { S, A, OX, OY, nor } = R;
+    for (let i = 0, L = R.n; i < L; i++) { const s = S[i]; let px, py, pz, tx, ty, tz, nx, ny, nz, xx, xy, xz;
+      if (s < 0) { const c = C[0], t = Tn[0], nn = Nn[0], x = Xn[0]; px = c.x; py = c.y; pz = c.z; tx = t.x; ty = t.y; tz = t.z; nx = nn.x; ny = nn.y; nz = nn.z; xx = x.x; xy = x.y; xz = x.z; }
+      else { const f = s * n, k = Math.min(n - 1, Math.floor(f)), w = f - k, a = C[k], b = C[k + 1], ta = Tn[k], tb = Tn[k + 1], na = Nn[k], nb = Nn[k + 1], xa = Xn[k], xb = Xn[k + 1], u = 1 - w;
+        px = a.x * u + b.x * w; py = a.y * u + b.y * w; pz = a.z * u + b.z * w; tx = ta.x * u + tb.x * w; ty = ta.y * u + tb.y * w; tz = ta.z * u + tb.z * w;
+        nx = na.x * u + nb.x * w; ny = na.y * u + nb.y * w; nz = na.z * u + nb.z * w; xx = xa.x * u + xb.x * w; xy = xa.y * u + xb.y * w; xz = xa.z * u + xb.z * w; }
+      const al = A[i] * sc, oy = OY[i] * sc, ox = OX[i] * sc, j3 = i * 3;
+      P[j3] = px + tx * al + nx * oy + xx * ox; P[j3 + 1] = py + ty * al + ny * oy + xy * ox; P[j3 + 2] = pz + tz * al + nz * oy + xz * ox;
+      const ra = nor[j3 + 2], ry = nor[j3 + 1], rx = nor[j3]; // normal en reposo: z = a lo largo, y = arriba, x = de lado
+      Q[j3] = tx * ra + nx * ry + xx * rx; Q[j3 + 1] = ty * ra + ny * ry + xy * rx; Q[j3 + 2] = tz * ra + nz * ry + xz * rx; }
+    mesh.geometry.attributes.position.needsUpdate = true; mesh.geometry.attributes.normal.needsUpdate = true; };
+
+  // ---------- chispitas doradas que deja al volar ----------
+  let GLOW = null; const glowTex = () => { if (GLOW) return GLOW; const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, '#fff'); gr.addColorStop(.25, 'rgba(255,240,190,.8)'); gr.addColorStop(1, 'rgba(255,220,120,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); GLOW = new (T().CanvasTexture)(cv); return GLOW; };
+
+  // ---------- el personaje ----------
+  const ACT = { jump: 1.3, cheer: 2.6, banzai: 2.6, fist: 2.2, dance: 4, spin: 2, wave: 2, bow: 2.4, fall: 2.2, hurt: 1, dizzy: 2, throw: 1.2, punch: .9, push: 1.4, skip: 2 };
+  const mon = async (h = 1.4) => {
+    if (localStorage.kFzHaku === '0') return null; const R = await rest(); if (!R) return null; const TH = T();
+    const g = new TH.Group(), mesh = build(R); g.add(mesh);
+    const LEN = h * 2.7, sc = LEN / R.Lm, segL = LEN * (1 - U0) / NB; // largo del dragón (local) y separación de eslabones
+    const HOV = h * .95; // altura de vuelo (sin nube)
+    g.userData.h = h; g.userData.w = h * .95; g.userData.pj = 'hakuryu'; g.userData.flyer = 1; g.userData.noFace = 1;
+    // columna en el mundo (sigue a la cabeza) y en local (para doblar)
+    const W = [], Lc = []; for (let j = 0; j <= NB; j++) { W.push(new TH.Vector3()); Lc.push(new TH.Vector3()); }
+    const vel = new TH.Vector3(), head = new TH.Vector3(), tgt = new TH.Vector3(), tmp = new TH.Vector3(), inv = new TH.Matrix4(), wq = new TH.Quaternion(), ws = new TH.Vector3(), wp = new TH.Vector3();
+    let init = false, t = 0, act = null, forced = null, frame = 0, lastP = null, spd = 0;
+    const roll = new Float32Array(NB + 1);
+    // chispitas
+    const NS = 26, sp = new Float32Array(NS * 3), sl = new Float32Array(NS), sv = []; for (let i = 0; i < NS; i++) { sl[i] = Math.random(); sv.push(new TH.Vector3()); }
+    const sg = new TH.BufferGeometry(); sg.setAttribute('position', new TH.Float32BufferAttribute(sp, 3));
+    const pts = new TH.Points(sg, new TH.PointsMaterial({ size: h * .09, map: glowTex(), color: 0xffe7a0, transparent: true, depthWrite: false, blending: TH.AdditiveBlending, sizeAttenuation: true })); pts.frustumCulled = false; g.add(pts);
+    // ruta de la cabeza (en local del personaje): ocho perezoso alrededor de donde está parado + lo que pida cada gesto
+    const path = (out, tt) => { if (g.userData.hold) { out.set(Math.sin(tt * 1.3) * h * .12, HOV + Math.sin(tt * 2.1) * h * .08, h * .35); return out; } // quieto frente a la cámara (diálogo)
+      const w = .8, a = tt * w; out.set(Math.sin(a) * h * .85, HOV + Math.sin(a * 2 + 1) * h * .12, Math.cos(a) * h * .55 + h * .2); // órbita ovalada: el cuerpo dibuja un arco sin cruzarse
+      if (act) { const p = Math.min(1, (tt - act.t0) / act.d), e = Math.sin(Math.PI * p), n = act.n;
+        if (n === 'jump' || n === 'throw' || n === 'push' || n === 'punch') { out.y += e * h * 1.1; out.z += Math.sin(2 * Math.PI * p) * h * .5; }
+        else if (n === 'wave' || n === 'skip') { out.x += Math.sin(p * 6 * Math.PI) * h * .45 * e; out.y += e * h * .3; }
+        else if (n === 'bow') { out.y -= e * h * .42; out.z += e * h * .45; }
+        else if (n === 'fall' || n === 'hurt' || n === 'dizzy') { out.x += Math.sin(p * 22) * h * .22 * e; out.z += Math.cos(p * 22) * h * .22 * e; out.y -= e * h * .3; }
+        else { const an = p * 4 * Math.PI, r = h * .85 * e; out.x += Math.cos(an) * r; out.z += Math.sin(an) * r; out.y += e * h * 1.35; } // festejo: tirabuzón hacia el cielo
+        if (p >= 1) act = forced ? { n: forced, t0: tt, d: ACT[forced] || 2 } : null; }
+      return out; };
+    const tick = (dt) => { if (!g.parent) return; t += dt; g.updateWorldMatrix(true, false); g.matrixWorld.decompose(wp, wq, ws); const S = ws.x || 1; inv.copy(g.matrixWorld).invert();
+      if (lastP) { const d = Math.hypot(wp.x - lastP.x, wp.z - lastP.z); spd += ((dt ? d / dt : 0) - spd) * Math.min(1, dt * 6); } lastP = (lastP || new TH.Vector3()).copy(wp);
+      path(tgt, t); const mv = Math.min(1, spd / (h * S * 1.5)); tgt.y += mv * h * .25; tgt.z -= mv * h * .2; tgt.x *= 1 - mv * .7; g.localToWorld(tgt);
+      if (!init) { init = true; head.copy(tgt); const r = h * .45 * S, st = segL * S / r; for (let j = 0; j <= NB; j++) { const a = -j * st; W[j].set(wp.x + Math.sin(a) * r, tgt.y - j * .012 * h * S, wp.z + Math.cos(a) * r); } W[0].copy(head); }
+      // la cabeza va hacia su ruta con resorte (sin tirones al brincar de casilla)
+      const k1 = 46, k2 = 12; vel.addScaledVector(tmp.copy(tgt).sub(head), k1 * dt).multiplyScalar(Math.max(0, 1 - k2 * dt)); head.addScaledVector(vel, dt); W[0].copy(head);
+      // el cuerpo sigue a la cabeza: cada eslabón a su distancia del anterior, con un poco de rigidez para curvas suaves
+      const seg = segL * S, gy = wp.y + h * S * .5; // el cuerpo nunca baja tanto que las patas toquen el suelo
+      for (let j = 1; j <= NB; j++) { const a = W[j - 1], b = W[j]; tmp.copy(b).sub(a); const l = tmp.length() || 1; b.copy(a).addScaledVector(tmp, seg / l);
+        if (j > 1) { tmp.copy(a).sub(W[j - 2]).normalize().multiplyScalar(seg).add(a); b.lerp(tmp, .08); }
+        if (g.userData.hold) { tmp.set(0, 0, -1).transformDirection(g.matrixWorld); const q = W[0].clone().addScaledVector(tmp, seg * j); q.y += Math.sin(j * .35 + t * 2) * seg * 2.5; b.lerp(q, .05); } // diálogo: el cuerpo se acomoda detrás de la cabeza (de frente a la cámara)
+        if (b.y < gy) b.y = gy; }
+      // a local + onda de serpiente (de lado y arriba/abajo), más fuerte hacia la cola
+      for (let j = 0; j <= NB; j++) Lc[j].copy(W[j]).applyMatrix4(inv);
+      const fr = frames(Lc), ph = t * 4.2;
+      for (let j = 1; j <= NB; j++) { const s = j / NB, e = smooth(s / .25) * (.75 + .25 * s), a = Math.sin(s * 9.5 - ph) * h * .16 * e, b = Math.cos(s * 9.5 - ph * 1.1) * h * .07 * e; Lc[j].addScaledVector(fr.Xn[j], a).addScaledVector(fr.Nn[j], b); roll[j] = Math.sin(s * 9.5 - ph - .8) * .25 * e; }
+      bend(R, mesh, Lc, sc, roll); if (++frame % 20 === 1) { mesh.geometry.computeBoundingBox(); mesh.geometry.computeBoundingSphere(); }
+      // chispitas: nacen en el lomo y suben despacio
+      for (let i = 0; i < NS; i++) { sl[i] += dt * .7; if (sl[i] >= 1) { sl[i] -= 1; const j = 2 + Math.floor(Math.random() * (NB - 4)); sv[i].copy(Lc[j]).add(tmp.set((Math.random() - .5) * h * .3, h * .15, (Math.random() - .5) * h * .3)); }
+        sp[i * 3] = sv[i].x; sp[i * 3 + 1] = sv[i].y + sl[i] * h * .5; sp[i * 3 + 2] = sv[i].z; }
+      sg.attributes.position.needsUpdate = true; pts.material.opacity = .55 + .3 * Math.sin(t * 3); };
+    // reloj propio: corre mientras se dibuja (como los demás personajes)
+    let seen = 0, last = 0, run = false; const loop = (now) => { if (now - seen > 400 || !g.parent) { run = false; last = 0; return; } const dt = last ? Math.min(.05, (now - last) / 1000) : 1 / 60; last = now; try { tick(dt); } catch (e) { console.warn('hakuryu', e); } requestAnimationFrame(loop); };
+    mesh.onBeforeRender = () => { seen = performance.now(); if (!run) { run = true; requestAnimationFrame(loop); } };
+    const startAct = (n, secs) => { if (n === 'idle' || n === 'walk' || n === 'run') { act = null; return; } act = { n, t0: t, d: secs || ACT[n] || 2 }; if (K.VOZ) try { K.VOZ.act('hakuryu', n, g); } catch (e) { } };
+    g.userData.onTop = (ro = 60) => { [mesh, pts].forEach(o => { o.renderOrder = ro; }); mesh.material = mesh.material.clone(); mesh.material.transparent = true; mesh.material.depthWrite = true; };
+    Object.assign(g.userData, {
+      act: (n, secs) => startAct(n, secs), mood: () => null, has: (n) => n === 'idle' || n === 'walk' || n === 'run' || !!ACT[n],
+      force: (n) => { forced = ACT[n] ? n : null; startAct(n); }, pose: () => 0, anim: () => [act ? act.n : 'idle', 1], dispose: () => { mesh.geometry.dispose(); sg.dispose(); pts.material.dispose(); },
+      snap: (tt = 2) => { init = false; for (let k = 0; k < Math.round(tt * 60); k++) tick(1 / 60); } }); // arma la pose sin esperar (fotos, selección)
+    // primera pose ya enroscada (la caja de medidas no queda como dragón recto)
+    try { g.updateMatrixWorld(true); const keep = g.parent; const tmpP = new TH.Group(); tmpP.add(g); for (let k = 0; k < 90; k++) tick(1 / 60); tmpP.remove(g); if (keep) keep.add(g); } catch (e) { console.warn('hakuryu pose', e); }
+    return g;
+  };
+
+  // ---------- estatua de bronce: el mismo dragón enroscado en una roca, escupiendo agua a la pileta (chōzuya) ----------
+  // resample: puntos a distancias iguales sobre una polilínea
+  const resample = (pts, n, step) => { const TH = T(), out = [pts[0].clone()]; let k = 0, rem = step, cur = pts[0].clone();
+    while (out.length < n && k < pts.length - 1) { const nx = pts[k + 1], d = cur.distanceTo(nx); if (d >= rem) { cur.lerp(nx, rem / d); out.push(cur.clone()); rem = step; } else { rem -= d; cur.copy(nx); k++; } }
+    while (out.length < n) out.push(out[out.length - 1].clone().add(new TH.Vector3(0, -step, 0))); return out; };
+  const statue = async (h = 2.2) => {
+    const R = await rest(); if (!R) return null; const TH = T(), g = new TH.Group();
+    const bronze = R.mat.clone(); bronze.color = new TH.Color(0xc29a5c); bronze.metalness = .75; bronze.roughness = .38; if (bronze.emissive) bronze.emissive.setHex(0x080604);
+    const mesh = build(R, bronze); mesh.castShadow = true; mesh.receiveShadow = true; g.add(mesh);
+    const LEN = h * 4, sc = LEN / R.Lm, segL = LEN * (1 - U0) / NB, rr = h * .3, H = h * 1.25, Rh = rr + h * .33;
+    // la columna: el pecho se apoya arriba de la roca mirando al frente (+z) y el cuerpo baja dando vueltas alrededor
+    const raw = [new TH.Vector3(0, H + h * .12, rr * .35), new TH.Vector3(-rr * .5, H + h * .02, -rr * .2)];
+    for (let k = 0; k <= 80; k++) { const q = k / 80, th = Math.PI * 1.45 + q * Math.PI * 1.7; raw.push(new TH.Vector3(Math.sin(th) * Rh, H - h * .1 - q * (H - h * .32), Math.cos(th) * Rh)); }
+    const C = resample(raw, NB + 1, segL); bend(R, mesh, C, sc); mesh.geometry.computeBoundingBox(); mesh.geometry.computeBoundingSphere();
+    // roca (esfera deformada, como piedra de río) y pileta de piedra con agua al frente
+    const rock = new TH.Mesh(new TH.IcosahedronGeometry(1, 3), new TH.MeshStandardMaterial({ color: 0x6f6d62, roughness: .95, flatShading: true }));
+    { const p = rock.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), f = 1 + .12 * Math.sin(x * 5 + y * 3) * Math.cos(z * 4 - y * 2), w = 1 - .25 * Math.max(0, y); p.setXYZ(i, x * f * rr * w, (y * .5 + .5) * H * (1 + .04 * f), z * f * rr * w); } rock.geometry.computeVertexNormals(); }
+    rock.castShadow = rock.receiveShadow = true; g.add(rock);
+    const stone = new TH.MeshStandardMaterial({ color: 0x8d8a80, roughness: .9 }), bz = rr + h * .55;
+    const basin = new TH.Mesh(new TH.CylinderGeometry(h * .42, h * .36, h * .3, 28), stone); basin.position.set(0, h * .15, bz); basin.castShadow = basin.receiveShadow = true; g.add(basin);
+    const water = new TH.Mesh(new TH.CircleGeometry(h * .36, 28), new TH.MeshStandardMaterial({ color: 0x3f8fb0, roughness: .08, metalness: .3, transparent: true, opacity: .85 })); water.rotation.x = -Math.PI / 2; water.position.set(0, h * .29, bz); g.add(water);
+    // dónde quedó el hocico: el vértice más adelantado de la cabeza
+    const t0 = C[0].clone().sub(C[1]).normalize(), fr0 = frames(C), snout = C[0].clone().addScaledVector(t0, R.snA * sc).addScaledVector(fr0.Nn[0], R.snY * sc);
+    { const fw = t0.clone().setY(0).normalize(), bp = snout.clone().addScaledVector(fw, h * .3); bp.y = 0; const l = Math.hypot(bp.x, bp.z), mn = rr + h * .45; if (l < mn) bp.multiplyScalar(mn / (l || 1)); basin.position.set(bp.x, h * .15, bp.z); water.position.set(bp.x, h * .29, bp.z); }
+    g.userData.face = Math.atan2(t0.x, t0.z); // hacia dónde mira la cabeza (para voltearla al camino)
+    // chorrito de agua del hocico a la pileta
+    const wm = new TH.MeshStandardMaterial({ color: 0xbfe8ff, roughness: .05, metalness: .1, transparent: true, opacity: .55 }), tgtW = water.position.clone(), d = tgtW.clone().sub(snout);
+    const jet = new TH.Mesh(new TH.CylinderGeometry(h * .025, h * .035, d.length(), 8), wm); jet.position.copy(snout).addScaledVector(d, .5); jet.quaternion.setFromUnitVectors(new TH.Vector3(0, 1, 0), d.clone().normalize()); g.add(jet);
+    // ojos que se encienden al despertar (sprites aditivos, sin luces nuevas en el tablero)
+    const eyes = new TH.Group(), eg = new TH.SpriteMaterial({ map: glowTex(), color: 0xffd36a, transparent: true, opacity: 0, depthWrite: false, blending: TH.AdditiveBlending });
+    const head = C[0].clone().addScaledVector(t0, R.snA * .8 * sc).addScaledVector(fr0.Nn[0], (R.snY + .05 * R.Lm) * sc);
+    [-1, 1].forEach(sd => { const e = new TH.Sprite(eg); e.scale.setScalar(h * .3); e.position.set(sd * h * .08, 0, 0); eyes.add(e); }); eyes.position.copy(head); g.add(eyes);
+    g.userData.eyes = (k) => { eg.opacity = k; }; g.userData.headAt = eyes.position.clone(); g.userData.snout = snout; g.userData.h = H + h * .6; g.userData.top = new TH.Vector3(0, H + h * .5, 0);
+    return g;
+  };
+
+  G.FZ_HAKU = { mon, statue, rest, build, bend, resample, U0, NB, on: () => localStorage.kFzHaku !== '0' };
+})();
