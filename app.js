@@ -166,8 +166,8 @@ const renderPathList = (P) => {
 // Camino 3D: el sendero sube en espiral alrededor del Monte Fuji (camino-fuji.js); la lista de antes queda como opción
 const fujiOn = () => !!(K.fuji && K.fuji.ok()) && localStorage.getItem('kCamino') !== 'lista';
 const renderPath = (P) => fujiOn()
-  ? `<div class="fj" id="fuji"></div><div class="fj-top">${catCard(P)}${K.unlockCard ? K.unlockCard(P, null, 0) : ''}</div>`
-  : `${K.fuji && K.fuji.ok() ? `<div class="fj-back"><button class="btn" data-act="fuji">${ic.path} Ver el camino del Monte Fuji</button></div>` : ''}${renderPathList(P)}`;
+  ? `<div class="fj" id="fuji"></div><div class="fj-top">${K.gram && K.gram.strip ? K.gram.strip(P) : ''}${catCard(P)}${K.unlockCard ? K.unlockCard(P, null, 0) : ''}</div>`
+  : `${K.gram && K.gram.strip ? K.gram.strip(P) : ''}${K.fuji && K.fuji.ok() ? `<div class="fj-back"><button class="btn" data-act="fuji">${ic.path} Ver el camino del Monte Fuji</button></div>` : ''}${renderPathList(P)}`;
 const fujiData = (P) => {
   const TST = K.tester(P);
   const c = L(P), path = K.path(P.lang), total = path.length + Math.max(6, P.node - path.length + 6);
@@ -229,6 +229,7 @@ const renderHome = () => {
       sfx.tap(); startNode(P, i);
     });
     const ca = $('[data-act=cards]'); if (ca) ca.onclick = () => { tab = 'cards'; renderHome(); };
+    if (K.gram && K.gram.bindStrip) K.gram.bindStrip(document, P);
     $$('[data-story]').forEach(b => b.onclick = (e) => { e.stopPropagation(); showStory(P, +b.dataset.story); });
     $$('[data-hi]').forEach(b => b.onclick = (e) => { e.stopPropagation(); sfx.tap(); if (b.dataset.hl) K.speak(b.dataset.hi, b.dataset.hl); else K.toast('Así se saluda allí: ' + b.dataset.hi); });
     const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' }) : null;

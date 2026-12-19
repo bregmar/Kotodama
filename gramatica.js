@@ -77,7 +77,8 @@
 
   // ---------- capa a pantalla completa ----------
   let ov = null, P = null, onKey = null;
-  const close = () => { if (!ov) return; ov.remove(); ov = null; K.inLesson = false; document.body.classList.remove('kx-game', 'gm-on'); if (onKey) window.removeEventListener('keydown', onKey); onKey = null; try { speechSynthesis.cancel(); } catch (e) { } if (K.toHome) K.toHome(); else if (K._tab) K._tab('hub'); };
+  let FROM = null; const back = () => FROM === 'path' ? close() : escuela();
+  const close = () => { if (!ov) return; ov.remove(); ov = null; K.inLesson = false; document.body.classList.remove('kx-game', 'gm-on'); if (onKey) window.removeEventListener('keydown', onKey); onKey = null; try { speechSynthesis.cancel(); } catch (e) { } if (FROM === 'path' && K._tab) { FROM = null; K._tab('path'); } else if (K.toHome) K.toHome(); else if (K._tab) K._tab('hub'); };
   const mount = (cls, html) => {
     if (!ov) { ov = document.createElement('div'); document.body.appendChild(ov); document.body.classList.add('kx-game', 'gm-on'); K.inLesson = true;
       onKey = (e) => { if (e.key === 'Escape' && ov) { e.preventDefault(); const b = ov.querySelector('[data-g=back]'); if (b) b.click(); } }; window.addEventListener('keydown', onKey); }
@@ -107,7 +108,7 @@
         <div class="gm-pane" data-p="b" hidden>${book(ls, st)}</div>
         <div class="gm-pane" data-p="e" hidden>${legend()}</div>
       </div>`);
-    $('[data-g=back]').onclick = () => { escuela(); };
+    $('[data-g=back]').onclick = () => { back(); };
     $$('[data-tb]').forEach(b => b.onclick = () => { S('tap'); $$('[data-tb]').forEach(x => x.classList.toggle('on', x === b)); $$('[data-p]').forEach(p => p.hidden = p.dataset.p !== b.dataset.tb); });
     $$('.gm-ema').forEach(b => b.onclick = () => { if (b.classList.contains('lock')) { S('wrong'); K.toast && K.toast('Gana al menos 1 estrella en la clase anterior'); return; } S('flip'); clase(+b.dataset.l); });
     $$('[data-say]').forEach(b => b.onclick = (e) => { e.stopPropagation(); say(b.dataset.say, P.lang); });
@@ -315,7 +316,7 @@
       <div class="gm-wrap"><div class="gm-hello">${mascot('kitsu', 'happy', 92)}<div class="gm-bub">Cada bolsita <b>omamori</b> guarda frases para una situación. Juega para <b>bordarlas</b> (3 hilos por frase). Ya dominas <b>${tot}</b> de ${max}.</div></div>
       <div class="gm-oms">${all.map((c, i) => `<button class="gm-omb ${c.p.got === c.p.n ? 'full' : ''}" data-c="${c.id}" style="--k:${i}">${omamori(c.id, 104, c.p.f)}<b>${esc(c.t)}</b><small>${c.p.got}/${c.p.n} frases</small></button>`).join('')}</div>
       <button class="gm-big" data-g="mix">${IC.play}<span><b>Reto sorpresa</b><small>Frases de todas las bolsitas</small></span></button></div>`);
-    $('[data-g=back]').onclick = () => { escuela(); };
+    $('[data-g=back]').onclick = () => { back(); };
     $$('[data-c]').forEach(b => b.onclick = () => { S('flip'); frCat(b.dataset.c); });
     $('[data-g=mix]').onclick = () => { S('bell'); frRun(null); };
   };
@@ -396,9 +397,26 @@
   };
 
   // ---------- entrada ----------
+
+  // ---------- Escuela dentro del Camino (Mi aventura) ----------
+  const strip = (p) => { P = p; if (!P) return ''; const ja = P.lang === 'ja';
+    const ls = lessons(P.lang), gs = store(P, 'gram'), gst = ls.reduce((a, l) => a + (gs[l.id] || 0), 0);
+    const fr = FD.cats.reduce((a, c) => a + catProg(c.id).got, 0), frN = FD.cats.reduce((a, c) => a + catProg(c.id).n, 0);
+    if (ja) { if (K.kanji && K.kanji.ready) K.kanji.ready(); if (K.kana) K.kana.ready(); }
+    const kj = ja && K.kanji ? K.kanji.stats(P) : null, kn = ja && K.kana ? K.kana.stats(P) : null;
+    const bad = (s) => s && (s.rev || s.les) ? `<i class="es-bad">${s.rev || s.les}</i>` : '';
+    const b = (k, t, sub, ico, c0, c1, extra = '') => `<button class="es-door" data-esc="${k}" style="--c0:${c0};--c1:${c1}"><span class="es-ico">${ico}</span><span class="es-t"><b>${t}</b><small>${sub}</small></span>${extra}</button>`;
+    return `<section class="es-strip"><header><b>Escuela de Idiomas</b><small>Practica por tu cuenta junto a tus niveles</small></header><div class="es-doors">
+      ${b('gram', 'Gramática', `${gst}/${ls.length * 3} estrellas`, `<span class="es-sp">${spirit('n', 30)}${spirit('v', 30)}</span>`, '#ff9a3d', '#b4361d')}
+      ${b('frases', 'Frases', `${fr}/${frN} dominadas`, omamori('hola', 40), '#ff7aa0', '#b0204f')}
+      ${kn ? b('kana', 'Kana', `${kn.guru}/${kn.tot} dominados`, '<span class="es-kj">あ</span>', '#ff5d9e', '#8a1f5c', bad(kn)) : ''}
+      ${kj ? b('kanji', 'Kanji', `Nivel ${kj.lv} · ${kj.guru} dominados`, '<span class="es-kj">字</span>', '#6a5cff', '#2a1f7a', bad(kj)) : ''}
+    </div></section>`; };
+  const bindStrip = (root, p) => (root || document).querySelectorAll('[data-esc]').forEach(btn => btn.onclick = () => { S('flip'); K.gram.open(btn.dataset.esc, p || K.cur(), 'path'); });
   K.gram = {
-    open(k, prof) { P = prof || K.cur(); if (!P) return; ({ frases: frasesHome, gram: dojo, kanji: () => K.kanji.open(P), kana: () => K.kana.open(P) }[k] || escuela)(); },
-    escuela: () => escuela(),
+    open(k, prof, from) { P = prof || K.cur(); if (!P) return; FROM = from || null; ({ frases: frasesHome, gram: dojo, kanji: () => K.kanji.open(P), kana: () => K.kana.open(P) }[k] || escuela)(); },
+    escuela: () => back(),
+    strip, bindStrip,
     _ui: { mount: (c, h) => mount(c, h), close: () => close(), topbar: (a, b, c) => topbar(a, b, c), q: (s) => $(s), qa: (s) => $$(s), IC, esc, S, say, reward: (r) => reward(r), mascot, ov: () => ov },
     spirit, TAG, lessons, phrases, sent, textOf, _R: () => R
   };
