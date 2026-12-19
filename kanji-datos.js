@@ -86,7 +86,7 @@ window.KANJI = [
     r: ['雨|lluvia|Gotas que caen de una nube con techo.', '穴|agujero|Un techo con dos patitas: un agujero.', '艹|flores|Dos florecitas que brotan arriba.', '匕|cuchara|Una cucharita doblada.', '气|vapor|Vapor que sube haciendo curvas.',
       '糸|hilo|Un ovillo de hilo enredado.', '車|carro|Un carro visto desde arriba con sus ruedas.', '金|oro|Un tejado sobre lingotes de oro brillando.', '止|parar|Un pie que se planta: ¡alto!', '耳|oreja|Una oreja grande con sus pliegues.', '手|mano|Una mano con sus dedos estirados.'],
     k: ['雨|lluvia|雨|う|あめ,あま|Gotas que caen de la nube: lluvia.|La lluvia dice «¡U-uh!», qué frío: う.',
-      '空|cielo,vacío|穴工|くう|そら,から,あ|Haces un agujero con la herramienta y ves el cielo vacío.|El cielo hace «¡KU-ku!» como el cucú: くう.',
+      '空|firmamento,cielo,vacío|穴工|くう|そら,から,あ|Haces un agujero con la herramienta y por él ves todo el firmamento, inmenso y vacío.|El cielo hace «¡KU-ku!» como el cucú: くう.',
       '花|flor|艹亻匕|か|はな|Bajo las florecitas, el líder sirve con cuchara: las flores.|La flor huele a CA-nela: か.',
       '草|hierba|艹日十|そう|くさ|Florecitas sobre el sol y una cruz de tallos debajo: hierba.|La hierba es SO-ave: そう.',
       '早|temprano,rápido|日十|そう|はや|El sol sale sobre la cruz: temprano.|Temprano tomas SO-pa: そう.',
