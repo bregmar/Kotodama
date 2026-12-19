@@ -105,6 +105,14 @@
   // ---------- chispitas doradas que deja al volar ----------
   let GLOW = null; const glowTex = () => { if (GLOW) return GLOW; const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, '#fff'); gr.addColorStop(.25, 'rgba(255,240,190,.8)'); gr.addColorStop(1, 'rgba(255,220,120,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); GLOW = new (T().CanvasTexture)(cv); return GLOW; };
 
+  // ---------- no atravesar edificios ----------
+  // Mario 2026-12-19: en Shibuya el dragón daba vueltas atravesando un edificio. Los mapas con ciudad publican su planta en
+  // S.sby.solid ([x0, x1, z0, z1, alto] en el mundo): cada punto del dragón que quede dentro sale por el lado más cercano (o por arriba).
+  const solids = (g) => { if (localStorage.kHakuSolid === '0') return null; const S0 = G._fz && G._fz(); return S0 && S0.sby && S0.sby.solid && S0.st && g.parent === S0.st.s ? S0.sby.solid : null; };
+  const pushOut = (L, p, m) => { let moved = false; for (const b of L) { const top = b[4] + m; if (p.y >= top || p.x <= b[0] - m || p.x >= b[1] + m || p.z <= b[2] - m || p.z >= b[3] + m) continue;
+      const d = [p.x - (b[0] - m), (b[1] + m) - p.x, p.z - (b[2] - m), (b[3] + m) - p.z, (top - p.y) * 1.6], k = d.indexOf(Math.min(...d)); // subir cuesta un poco más: prefiere rodear
+      if (k === 0) p.x = b[0] - m; else if (k === 1) p.x = b[1] + m; else if (k === 2) p.z = b[2] - m; else if (k === 3) p.z = b[3] + m; else p.y = top; moved = true; } return moved; };
+
   // ---------- el personaje ----------
   const ACT = { jump: 1.3, cheer: 2.6, banzai: 2.6, fist: 2.2, dance: 4, spin: 2, wave: 2, bow: 2.4, fall: 2.2, hurt: 1, dizzy: 2, throw: 1.2, punch: .9, push: 1.4, skip: 2 };
   const mon = async (h = 1.4) => {
@@ -145,16 +153,16 @@
       return out; };
     const tick = (dt) => { if (!g.parent) return; t += dt; g.updateWorldMatrix(true, false); g.matrixWorld.decompose(wp, wq, ws); const S = ws.x || 1; inv.copy(g.matrixWorld).invert();
       if (lastP) { const d = Math.hypot(wp.x - lastP.x, wp.z - lastP.z); spd += ((dt ? d / dt : 0) - spd) * Math.min(1, dt * 6); } lastP = (lastP || new TH.Vector3()).copy(wp);
-      path(tgt, t); const mv = Math.min(1, spd / (h * S * 1.5)); tgt.y += mv * h * .25; tgt.z -= mv * h * .2; tgt.x *= 1 - mv * .7; g.localToWorld(tgt);
+      path(tgt, t); const mv = Math.min(1, spd / (h * S * 1.5)); tgt.y += mv * h * .25; tgt.z -= mv * h * .2; tgt.x *= 1 - mv * .7; g.localToWorld(tgt); const SOL = solids(g), mS = h * S * .3; if (SOL) pushOut(SOL, tgt, mS * 1.3);
       if (!init) { init = true; head.copy(tgt); const r = h * .45 * S, st = segL * S / r; for (let j = 0; j <= NB; j++) { const a = -j * st; W[j].set(wp.x + Math.sin(a) * r, tgt.y - j * .012 * h * S, wp.z + Math.cos(a) * r); } W[0].copy(head); }
       // la cabeza va hacia su ruta con resorte (sin tirones al brincar de casilla)
-      const k1 = 46, k2 = 12; vel.addScaledVector(tmp.copy(tgt).sub(head), k1 * dt).multiplyScalar(Math.max(0, 1 - k2 * dt)); head.addScaledVector(vel, dt); W[0].copy(head);
+      const k1 = 46, k2 = 12; vel.addScaledVector(tmp.copy(tgt).sub(head), k1 * dt).multiplyScalar(Math.max(0, 1 - k2 * dt)); head.addScaledVector(vel, dt); W[0].copy(head); if (SOL && pushOut(SOL, W[0], mS)) head.copy(W[0]);
       // el cuerpo sigue a la cabeza: cada eslabón a su distancia del anterior, con un poco de rigidez para curvas suaves
       const seg = segL * S, gy = wp.y + h * S * .5; // el cuerpo nunca baja tanto que las patas toquen el suelo
       for (let j = 1; j <= NB; j++) { const a = W[j - 1], b = W[j]; tmp.copy(b).sub(a); const l = tmp.length() || 1; b.copy(a).addScaledVector(tmp, seg / l);
         if (j > 1) { tmp.copy(a).sub(W[j - 2]).normalize().multiplyScalar(seg).add(a); b.lerp(tmp, .08); }
         if (g.userData.hold) { tmp.set(0, 0, -1).transformDirection(g.matrixWorld); const q = W[0].clone().addScaledVector(tmp, seg * j); q.y += Math.sin(j * .35 + t * 2) * seg * 2.5; b.lerp(q, .05); } // diálogo: el cuerpo se acomoda detrás de la cabeza (de frente a la cámara)
-        if (b.y < gy) b.y = gy; }
+        if (b.y < gy) b.y = gy; if (SOL) pushOut(SOL, b, mS); }
       // a local + onda de serpiente (de lado y arriba/abajo), más fuerte hacia la cola
       for (let j = 0; j <= NB; j++) Lc[j].copy(W[j]).applyMatrix4(inv);
       const fr = frames(Lc), ph = t * 4.2;
