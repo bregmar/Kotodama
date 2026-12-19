@@ -48,19 +48,42 @@
   const SEL = 'button:not([disabled]), a[href], .fz-card, [data-sl], [data-tab], [data-u], .fz-hb';
   // el control solo llega a lo importante: nunca a ✕, salir, volver, música, gráficas, centrar ni ajustes (eso se toca con el dedo)
   const SKIP = '.pz-x, .fz-cs-x, .ti-mute, .fz-say2, #fzrc, #fztx, #fzsx, #fzbk, #fzcx, #fzcok, #bk, #out, #ftb, .fz-cs-who, .fz-cs-lv, .fz-cs-chip, .fz-test-c, [data-ft], [data-r]:not(.fz-el-rc), .fz-skipcpu, .fz-hskip';
-  const reachable = () => $$(SEL).filter(el => { if (!visible(el) || el.closest('.fz-pads') || el.matches(SKIP)) return false; const [x, y] = mid(el); const h = document.elementFromPoint(x, y); return !!h && (h === el || el.contains(h) || h.contains(el)); });
+  // capas que tapan lo de atrás: lo que queda fuera de la pantalla solo cuenta si es de la misma capa que se ve ahora
+  const LAYER = '#fzov, .ar-ov, .kx-title, .kt, .modal, [role=dialog], #chov, #dmov, #ldov, #fzctl, .kc-ov';
+  const topLayer = () => { const h = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return h ? h.closest(LAYER) : null; };
+  // fuera de la pantalla (abajo de la Arena, de la Colección…): se puede llegar bajando, y la pantalla se desplaza sola
+  const offscreen = (r) => r.bottom < 2 || r.top > innerHeight - 2 || r.right < 2 || r.left > innerWidth - 2;
+  const clipped = (el) => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { const cs = getComputedStyle(p); if (cs.overflowY === 'hidden' && cs.overflowX === 'hidden') { const r = el.getBoundingClientRect(), q = p.getBoundingClientRect(); if (r.bottom < q.top || r.top > q.bottom || r.right < q.left || r.left > q.right) return true; } } return false; };
+  const reachable = () => { let top; return $$(SEL).filter(el => { if (!visible(el) || el.closest('.fz-pads') || (el.matches(SKIP) && !(el.id === 'bk' && el.closest('.ar-ov')))) return false; /* en la Arena (Colección, Kotodex…) «Volver» sí se elige: es la única salida */ const [x, y, r] = mid(el);
+    if (offscreen(r) || x < 1 || y < 1 || x > innerWidth - 1 || y > innerHeight - 1) { /* medio fuera: su centro no se puede probar */ if (top === undefined) top = topLayer(); return el.closest(LAYER) === top && !(top && top.id === 'fzov') && !fixedEl(el) && !clipped(el); }
+    const h = document.elementFromPoint(x, y); if (!h) return false; if (h === el || el.contains(h) || h.contains(el)) return true;
+    /* tapado solo por la barra fija de arriba o el botón Inicio: al llegar ahí la pantalla se desplaza */
+    if (top === undefined) top = topLayer(); return !el.closest('#fzov') && fixedEl(h) && !fixedEl(el) && el.closest(LAYER) === top; }); };
+  // botones fijos en la pantalla (Inicio abajo a la izquierda): no le ganan a lo que sigue al bajar
+  const fixedEl = (el) => { for (let p = el; p && p !== document.body; p = p.parentElement) { const ps = getComputedStyle(p).position; if (ps === 'fixed' || ps === 'sticky') return !p.matches(LAYER); } return false; };
   // lo principal de la pantalla: dado / golpe, diálogo del Tanuki, «¡A jugar!», «Seguir», etc.
   const MAIN = ['.fz-roll.fz-hit', '.fz-hb', '.fz-el-rc.on', '.fz-el-th.on', '#go', '#ok', '#yes', '#si', '.fz-peekbk', '.btn:not(.ghost)'];
   const primary = () => { const all = reachable(); for (const q of MAIN) { const el = all.find(b => b.matches(q)); if (el) return el; } return null; };
   // dentro de la selección (.fz-cs, overflow oculto) scrollIntoView corre toda la pantalla: ahí solo se desplaza la lista que lo contiene
-  const reveal = (el) => { if (!el.closest('.fz-cs')) { try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { } return; }
+  const reveal = (el) => { if (!el.closest('.fz-cs')) { const r = el.getBoundingClientRect(), far = !el.closest('#fzov') && (r.top < 70 || r.bottom > innerHeight - 70); /* al bajar por una pantalla larga se centra, para ver lo que sigue */ try { el.scrollIntoView({ block: far ? 'center' : 'nearest', inline: 'nearest' }); } catch (e) { } return; }
     for (let p = el.parentElement; p && !p.classList.contains('fz-cs'); p = p.parentElement) { const cs = getComputedStyle(p); if (!/(auto|scroll)/.test(cs.overflowY + cs.overflowX)) continue; const r = el.getBoundingClientRect(), q = p.getBoundingClientRect();
       if (r.top < q.top) p.scrollTop -= q.top - r.top + 8; else if (r.bottom > q.bottom) p.scrollTop += r.bottom - q.bottom + 8; if (r.left < q.left) p.scrollLeft -= q.left - r.left + 8; else if (r.right > q.right) p.scrollLeft += r.right - q.right + 8; return; } };
+  const scrollerOf = (el) => { for (let p = el && el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) { const cs = getComputedStyle(p); if (/(auto|scroll)/.test(cs.overflowY) && p.scrollHeight > p.clientHeight + 4) return p; } return null; };
   const setFocus = (el) => { if (focus) focus.classList.remove('gp-focus'); focus = el; if (el) { el.classList.add('gp-focus'); reveal(el); } };
   const move = (dx, dy, pool) => { const all = pool || reachable(); if (!all.length) return setFocus(null); if (!focus || !all.includes(focus)) return setFocus(primary() || all[0]);
     const [fx, fy] = mid(focus); let best = null, bd = 1e9;
-    all.forEach(el => { if (el === focus) return; const [x, y] = mid(el), vx = x - fx, vy = y - fy, along = vx * dx + vy * dy; if (along <= 4) return; const side = Math.abs(vx * dy - vy * dx), d = along + side * 2.2; if (d < bd) { bd = d; best = el; } });
-    if (best) { setFocus(best); if (best.matches('.fz-el-rc, .fz-el-th') && !best.classList.contains('on')) best.click(); } };
+    // fuera de la Fiesta (Arena, Colección, menús largos): se mide de borde a borde, para ir fila por fila al bajar y no saltarse nada
+    const rows = !focus.closest('#fzov'), fr = focus.getBoundingClientRect(), fF = fixedEl(focus);
+    const gap = (a0, a1, b0, b1) => Math.max(0, b0 - a1, a0 - b1);
+    all.forEach(el => { if (el === focus) return; const [x, y, r] = mid(el), vx = x - fx, vy = y - fy, along = vx * dx + vy * dy; if (along <= 4) return; let d;
+      if (rows) { const ed = dy ? (dy > 0 ? r.top - fr.bottom : fr.top - r.bottom) : (dx > 0 ? r.left - fr.right : fr.left - r.right), sg = dy ? gap(fr.left, fr.right, r.left, r.right) : gap(fr.top, fr.bottom, r.top, r.bottom);
+        d = Math.max(0, ed) + sg * 1.5 + Math.abs(dy ? vx : vy) * .35 + along * .05; }
+      else d = along + Math.abs(vx * dy - vy * dx) * 2.2;
+      if (rows && fixedEl(el) && !fF) d += 1e6; /* Inicio y la barra de arriba: solo si no hay nada más en esa dirección */
+      if (d < bd) { bd = d; best = el; } });
+    if (best) { setFocus(best); if (best.matches('.fz-el-rc, .fz-el-th') && !best.classList.contains('on')) best.click(); }
+    // nada más abajo/arriba (siluetas «???» de la Colección, textos): la pantalla se desplaza para ver lo que hay
+    else if (rows && dy) { const sc = scrollerOf(focus), v = dy * innerHeight * .45; if (sc) sc.scrollBy({ top: v, behavior: 'smooth' }); else scrollBy({ top: v, behavior: 'smooth' }); } };
   // antes de cada minijuego: el control 1 elige entre su «¿Listo?», «Practicar» y «¡A jugar!»; los demás solo ponen Listo
   const introPool = (i) => { if (!document.querySelector('.fz-mi #pr')) return null; const src = G._fzImg(S().pl[i].c), out = [];
     $$('.fz-mi .fz-ctl > div').forEach(d => { if ($$('img', d).some(x => x.getAttribute('src') === src)) { const b = d.querySelector('[data-rd]'); if (b && visible(b)) out.push(b); } });
@@ -107,9 +130,11 @@
     const e0 = edge(0), e1 = edge(1), e2 = edge(2), e3 = edge(3), e9 = edge(9); [4, 5, 6, 7].forEach(edge);
     const a = e0 === 1 || e1 === 1 || e2 === 1 ? 1 : 0, plus = e9;
     if (!navAllowed(k, n)) return;
-    if (e3 === 1) { const pk = reachable().find(b => b.matches('.fz-peek, .fz-peekbk, .btn:has(.fz-mapb)')); if (pk) { setFocus(pk); press(); } return; }
+    if (e3 === 1) { const pk = reachable().find(b => b.matches('.fz-peek, .fz-peekbk, .btn:has(.fz-mapb)')) || reachable().find(b => b.id === 'bk' && b.closest('.ar-ov')); /* Arena: Y / △ = Volver */ if (pk) { setFocus(pk); press(); } return; }
     const dir = Math.abs(ax) > .55 || Math.abs(ay) > .55 ? (Math.abs(ax) > Math.abs(ay) ? [Math.sign(ax), 0] : [0, Math.sign(ay)]) : null;
     if (dir) { const key = dir.join(); if (c.nav !== key || now - (c.navT || 0) > 260) { if (c.nav !== key) c.navT = now + 140; else c.navT = now; c.nav = key; move(dir[0], dir[1]); lastNav = now; } } else c.nav = null;
+    // palanca derecha (arriba/abajo): desplaza la pantalla sin mover el cuadro, como en las consolas
+    const ry = document.querySelector('#fzov') ? 0 : A[3] || 0; if (Math.abs(ry) > .3) { const sc = scrollerOf(focus); const v = Math.sign(ry) * (Math.abs(ry) - .3) * 34; if (sc) sc.scrollTop += v; else scrollBy(0, v); }
     if (a === 1 || plus === 1) { if (!focus || !reachable().includes(focus)) { const pm = primary(); if (pm) setFocus(pm); else { move(0, 0); if (plus !== 1) return; } } press(); } };
 
   const loop = (now) => { raf = 0; const gps = (navigator.getGamepads ? [...navigator.getGamepads()] : []).filter(Boolean); if (!gps.length) { setFocus(null); return; }
