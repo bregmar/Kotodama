@@ -49,6 +49,11 @@
       btns: () => [{ t: 'Contra la compu', i: BI.bot, go: via('liarMenu', 'vsc') }, { t: 'Cada quien en su aparato', i: BI.live, go: via('liarMenu', 'liv'), c: 'blue' }], more: via('liarMenu') }
   ];
   const GM = Object.fromEntries(GAMES.map(g => [g.k, g]));
+  // íconos del Dojo de Gramática (espíritus de palabras) y de las Frases Omamori (gramatica.js)
+  const GI = {
+    gram: '<svg class="ti-ico" viewBox="0 0 100 100"><g stroke="#2b2340" stroke-width="4" stroke-linejoin="round"><path d="M28 14 L52 56 L4 56 Z" fill="#2b2d42"/><circle cx="72" cy="38" r="20" fill="#e63946"/><path d="M50 58 L68 76 L50 94 L32 76 Z" fill="#eaa800"/></g><g fill="#fff"><ellipse cx="22" cy="44" rx="3" ry="4"/><ellipse cx="33" cy="44" rx="3" ry="4"/><ellipse cx="66" cy="38" rx="3" ry="4"/><ellipse cx="78" cy="38" rx="3" ry="4"/><ellipse cx="45" cy="76" rx="2.6" ry="3.4"/><ellipse cx="55" cy="76" rx="2.6" ry="3.4"/></g><path d="M66 46q6 5 12 0" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/></svg>',
+    frases: '<svg class="ti-ico" viewBox="0 0 80 110"><path d="M40 4c-6 0-9 4-9 8 0 5 4 7 9 7s9-2 9-7c0-4-3-8-9-8z" fill="none" stroke="#e8c15a" stroke-width="4"/><path d="M33 18l-6 12M47 18l6 12" stroke="#e8c15a" stroke-width="4" stroke-linecap="round"/><path d="M14 34 Q40 22 66 34 L70 100 Q40 108 10 100 Z" fill="#ff5d8a" stroke="#2b2340" stroke-width="4"/><rect x="22" y="48" width="36" height="44" rx="4" fill="#fffaeb" stroke="#e8c15a" stroke-width="3"/><text x="40" y="80" text-anchor="middle" font-size="26" font-weight="800" fill="#b0204f" font-family="serif">言</text></svg>'
+  };
 
   let P0 = null;
   const toTab = (k) => { document.querySelectorAll('.kx-title,.ar-ov').forEach(o => o.remove()); document.body.classList.remove('kx-game'); K._tab && K._tab(k); window.scrollTo(0, 0); };
@@ -64,6 +69,7 @@
     const cart = (k, n, c, ico, sub, extra = '') => `<button class="kx-cart" data-kx="${k}" style="--c0:${c[0]};--c1:${c[1]}" aria-label="${esc(n)}"><span class="kx-shine"></span><span class="kx-ic">${ico}</span>${extra}<span class="kx-nm"><b>${esc(n)}</b><small>${esc(sub)}</small></span></button>`;
     const carts = [
       cart('path', 'Mi aventura', ['#3fd27e', '#13814a'], I.path(), `${Math.round(pct * 100)}% del plan de hoy`, `<span class="kx-pct">${ring}<b>${Math.round(pct * 100)}%</b></span>`),
+      ...(K.gram ? [cart('gram', 'Dojo de Gramática', ['#ff9a3d', '#b4361d'], GI.gram, 'Palabras con alma'), cart('frases', 'Frases Omamori', ['#ff7aa0', '#b0204f'], GI.frases, 'Frases que te salvan')] : []),
       cart('arena', 'Arena', ['#7a6bff', '#3523a8'], crit, Object.keys(a.coll || {}).length ? 'Batallas de criaturas' : 'Elige tu criatura'),
       ...GAMES.map(g => cart(g.k, g.n, g.c, g.ico(), g.sub))
     ].join('');
@@ -91,6 +97,7 @@
       el.classList.add('kx-go'); S('select'); K.burst && K.burst(x, r.top + r.height * .35, 18);
       setTimeout(() => { el.classList.remove('kx-go');
         if (GM[k]) return T.iris(x, y, GM[k].c[1], () => openTitle(k, P));
+        if ((k === 'gram' || k === 'frases') && K.gram) return T.iris(x, y, k === 'gram' ? '#b4361d' : '#b0204f', () => K.gram.open(k, P));
         const col = getComputedStyle(el).getPropertyValue('--c1').trim() || '#3d8bff'; T.iris(x, y, col, () => tab(k)); }, 280); };
     carts.forEach((c, i) => c.addEventListener('click', (e) => { e.preventDefault(); if (i !== at) sel(i, true); launch(c); }));
     root.querySelectorAll('.kx-rb,.kx-me').forEach(b => b.addEventListener('click', () => launch(b)));
@@ -99,7 +106,7 @@
     let st = 0; row.addEventListener('scroll', () => { clearTimeout(st); st = setTimeout(() => { const mid = row.scrollLeft + row.clientWidth / 2; let best = at, bd = 1e9;
       carts.forEach((c, k) => { const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid); if (d < bd) { bd = d; best = k; } }); if (best !== at) { at = best; sessionStorage.kxAt = at; carts.forEach((c, k) => c.classList.toggle('on', k === at)); lbl.textContent = carts[at].getAttribute('aria-label'); S('move'); } }, 120); }, { passive: true });
     const key = (e) => { if (!document.body.contains(root)) return window.removeEventListener('keydown', key);
-      if (document.querySelector('.ov,.ar-ov,.kx-title,.modal')) return;
+      if (document.querySelector('.ov,.ar-ov,.kx-title,.modal,.gm')) return;
       if (e.key === 'ArrowRight') { e.preventDefault(); sel(at + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); sel(at - 1); }
       else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); launch(carts[at]); } };
     window.addEventListener('keydown', key);
