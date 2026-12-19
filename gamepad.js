@@ -97,10 +97,10 @@
 
   // ---------- B = volver (pedido de Mario 2026-12-19: «siempre debe haber un botón para volver al menú anterior, B en Nintendo») ----------
   // Como en cada consola: Switch = B, PS5 = ○, Xbox = B. El cuadro amarillo no llega a «Volver»: lo hace este botón.
-  // OJO (Mario con Switch en el iPad, v316): el iPad entrega el Switch POR LETRA, no por posición: índice 0 = A, 1 = B, 2 = X, 3 = Y.
-  // Por eso B (volver) es el índice 1 en todos los controles, y A (seguir) el 0.
-  const famOf = (gp) => { const id = String((gp && gp.id) || ''); return /057e|nintendo|pro controller|joy-?con|switch/i.test(id) ? 'ns' : /054c|dualsense|dualshock|playstation|ps[345]/i.test(id) ? 'ps' : 'xb'; };
-  const backIdx = () => 1;
+  // Probado por Mario en el iPad (v323): los botones llegan POR POSICIÓN (0 abajo, 1 derecha, 2 izquierda, 3 arriba).
+  // Switch: B (volver) es el de abajo = 0 y A el de la derecha = 1. PS5/Xbox: ○/B a la derecha = 1.
+  const famOf = (gp) => { const id = String((gp && gp.id) || ''); return /054c|dualsense|dualshock|playstation|ps[345]/i.test(id) ? 'ps' : /045e|xbox|xinput/i.test(id) ? 'xb' : 'ns'; }; /* el Switch de Mario no se reconocía por su nombre: lo que no dice PlayStation ni Xbox se trata como Switch */
+  const backIdx = (gp) => famOf(gp) === 'ns' ? 0 : 1;
   // salidas «seguras» (nunca abandonan una partida a medias): de la más concreta a la más general
   const BACK = ['.fz-peekbk', '#no', '#out', '#fzbk', '#fzsx', '#fztx', '#ftb', '.fz-el-bk', '.fz-cs-x', '.ar-ov #bk', '.kx-home'];
   const NEVER = '.pz-x, #fzcx, #fzcok, #chx, #dmx, .fz-pads *, .fz-roll:not(.fz-peekbk)';
@@ -123,8 +123,7 @@
     const V = G.FZ_GPSVG, busy = !gps.length || !V || $$('#fzov .fz-pads > *').some(visible) || (G.GP_SELON && G.GP_SELON()); /* en pleno minijuego A y B son botones del juego */
     if (busy) return hideHints();
     const act = V.actId ? V.actId() : null, gp = gps.find(p => p.id === act) || gps[0], f = famOf(gp);
-    const bk = backTarget(); putHint('b', bk, backIdx(gp), f, V, 0);
-    const all = reachable(); let go = focus && all.includes(focus) ? focus : primary() || all[0]; if (go === bk) go = null; putHint('a', go, 0, f, V, 1); };
+    const bk = topLayer() ? backTarget() : null; putHint('b', bk, backIdx(gp), f, V, 0); /* sin sello «A»: Mario lo veía flotando en todas partes */ };
 
   // ---------- un control ----------
   const run = (gp, k, n, now) => { const c = st[k] || (st[k] = { held: {}, stick: null, act: {} }); const B = gp.buttons, A = gp.axes;
@@ -174,7 +173,7 @@
     if (dir) { const key = dir.join(); if (c.nav !== key || now - (c.navT || 0) > 260) { if (c.nav !== key) c.navT = now + 140; else c.navT = now; c.nav = key; move(dir[0], dir[1]); lastNav = now; } } else c.nav = null;
     // palanca derecha (arriba/abajo): desplaza la pantalla sin mover el cuadro, como en las consolas
     const ry = document.querySelector('#fzov') ? 0 : A[3] || 0; if (Math.abs(ry) > .3) { const sc = scrollerOf(focus); const v = Math.sign(ry) * (Math.abs(ry) - .3) * 34; if (sc) sc.scrollTop += v; else scrollBy(0, v); }
-    if (a === 1 || plus === 1) { if (!focus || !reachable().includes(focus)) { const pm = primary(); if (pm) setFocus(pm); else move(0, 0); /* A toca lo que marca su sello (lo principal o lo primero) */ if (!focus) return; } press(); } };
+    if (a === 1 || plus === 1) { if (!focus || !reachable().includes(focus)) { const pm = primary(); if (pm) setFocus(pm); else { move(0, 0); if (plus !== 1) return; } } press(); } };
 
   const loop = (now) => { raf = 0; const gps = (navigator.getGamepads ? [...navigator.getGamepads()] : []).filter(Boolean); if (!gps.length) { setFocus(null); hideHints(); return; }
     gps.forEach((gp, k) => { try { run(gp, k, gps.length, now); } catch (e) { console.error(e); } });

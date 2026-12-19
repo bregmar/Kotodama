@@ -12,7 +12,7 @@
 
   // ---------- dibujos ----------
   const LET = ['A', 'B', 'X', 'Y']; // Xbox, por posición: abajo, derecha, izquierda, arriba
-  const NIN = ['A', 'B', 'X', 'Y']; // Switch: el iPad lo entrega POR LETRA (Mario lo comprobó en v316: el índice 0 es la A del Switch)
+  const NIN = ['B', 'A', 'Y', 'X']; // Switch por posición física (abajo, derecha, izquierda, arriba): así lo entrega el iPad (Mario lo comprobó en v323)
   const PSC = ['#8cc4ff', '#ff8d9c', '#f5a8e2', '#71e3c2']; // ✕ ○ □ △ (colores propios, pastel)
   const XBC = ['#7fe07a', '#ff6f6f', '#6fb4ff', '#ffd451'];
   const url = (svg) => `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg).replace(/'/g, '%27')}")`;
@@ -53,7 +53,7 @@ ${[['U', 30, 12, 0], ['D', 30, 48, 180], ['L', 12, 30, 270], ['R', 48, 30, 90]].
   // un solo botón del control que está conectado (Mario 2026-12-19: «que sea claro cuál es, para Nintendo, etc.»)
   const one = (j, fam) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 50">${DEF}${fam === 'ns' ? bigB(j, 25, 23, 21) : darkB(25, 23, 21, fam === 'ps' ? psShape(j, 25, 23, 21) : xbLetter(j, 25, 23, 21))}</svg>`;
   // familia del control por su nombre: ns (Switch), ps (PlayStation), xb (Xbox y los demás)
-  const famOf = (gp) => { const id = String((gp && gp.id) || ''); return /057e|nintendo|pro controller|joy-?con|switch/i.test(id) ? 'ns' : /054c|dualsense|dualshock|playstation|ps[345]/i.test(id) ? 'ps' : 'xb'; };
+  const famOf = (gp) => { const id = String((gp && gp.id) || ''); return /054c|dualsense|dualshock|playstation|ps[345]/i.test(id) ? 'ps' : /045e|xbox|xinput/i.test(id) ? 'xb' : 'ns'; }; /* el Switch de Mario no se reconocía por su nombre: lo que no dice PlayStation ni Xbox se trata como Switch */
   // control activo = el último que se conectó o con el que se apretó un botón (así al cambiar de Switch a PS5 los dibujos cambian solos)
   let actId = '';
   addEventListener('gamepadconnected', (e) => { actId = e.gamepad && e.gamepad.id || actId; });
