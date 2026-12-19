@@ -127,6 +127,7 @@ const DART = {
 };
 const DECO = [['sakura', 'lantern', 'fan', 'cloud'], ['leaf', 'cloud', 'spark', 'sakura'], ['cloud', 'leaf', 'spark', 'lantern'], ['spark', 'cloud', 'leaf', 'fan'], ['wave', 'sakura', 'cloud', 'spark'], ['lantern', 'sakura', 'spark', 'fan'], ['snow', 'spark', 'cloud', 'wave']].map(a => a.map(k => DART[k]));
 const renderPathList = (P) => {
+  const TST = K.tester(P);
   const c = L(P), path = K.path(P.lang); const total = path.length + Math.max(6, P.node - path.length + 6);
   const zones = []; let z = null, lastU = -1, prevOff = null, stopN = 0;
   const open = (b, head) => { z = { b, html: head, n: 0 }; zones.push(z); prevOff = null; };
@@ -140,9 +141,9 @@ const renderPathList = (P) => {
     if (n.kind === 'lesson' && n.unit !== lastU) {
       lastU = n.unit; const u = c.units[n.unit];
       const us = unitStars(P, n.unit), cd = catDone(P, u.t), nx = P.stamps.filter(x => x.cat === u.t).length;
-      z.html += countryStop(u.b, u.ui, i > P.node, stopN++) + `<div class="unit-t" id="unit${n.unit}">${esc(u.t)} ${i > P.node ? '' : cd ? `<span class="small" style="background:#d93a2f;color:#fff;border-radius:99px;padding:1px 8px">${ic.torii} goshuin ✓${nx > 1 ? ' ×' + nx : ''}</span>` : `<span class="small" style="background:#fff;border-radius:99px;padding:1px 8px;color:#8a5a00">${ic.torii} ★${us}/9</span>`}</div>`; prevOff = null;
+      z.html += countryStop(u.b, u.ui, i > P.node && !TST, stopN++) + `<div class="unit-t" id="unit${n.unit}">${esc(u.t)} ${i > P.node && !TST ? '' : cd ? `<span class="small" style="background:#d93a2f;color:#fff;border-radius:99px;padding:1px 8px">${ic.torii} goshuin ✓${nx > 1 ? ' ×' + nx : ''}</span>` : `<span class="small" style="background:#fff;border-radius:99px;padding:1px 8px;color:#8a5a00">${ic.torii} ★${us}/9</span>`}</div>`; prevOff = null;
     }
-    const done = i < P.node, cur = i === P.node, lock = i > P.node;
+    const done = i < P.node, cur = i === P.node, lock = i > P.node && !TST;
     const off = Math.round(Math.sin(i * .85) * 80);
     if (prevOff !== null) z.html += `<svg class="trail ${lock ? 'lk' : ''}" viewBox="-130 0 260 34" aria-hidden="true"><path d="M${prevOff} 0C${prevOff} 18 ${off} 16 ${off} 34"/></svg>`;
     prevOff = off; z.n++;
@@ -168,10 +169,11 @@ const renderPath = (P) => fujiOn()
   ? `<div class="fj" id="fuji"></div><div class="fj-top">${catCard(P)}${K.unlockCard ? K.unlockCard(P, null, 0) : ''}</div>`
   : `${K.fuji && K.fuji.ok() ? `<div class="fj-back"><button class="btn" data-act="fuji">${ic.path} Ver el camino del Monte Fuji</button></div>` : ''}${renderPathList(P)}`;
 const fujiData = (P) => {
+  const TST = K.tester(P);
   const c = L(P), path = K.path(P.lang), total = path.length + Math.max(6, P.node - path.length + 6);
   const nodes = [];
   for (let i = 0; i < total; i++) {
-    const n = K.node(P.lang, i), o = { i, kind: n.kind, b: n.b, done: i < P.node, cur: i === P.node, lock: i > P.node, color: nodeColor(P, n), stars: Math.min(3, P.stars[i] || 0) };
+    const n = K.node(P.lang, i), o = { i, kind: n.kind, b: n.b, done: i < P.node, cur: i === P.node, lock: i > P.node && !TST, color: nodeColor(P, n), stars: Math.min(3, P.stars[i] || 0) };
     if (n.kind === 'lesson') { const u = c.units[n.unit], m = isJa(P) && u.ids.some(id => id.includes(':k')) ? 'kappa' : u.m; const w = worldOf(u.b), ct = w.countries[u.ui % w.countries.length];
       Object.assign(o, { unit: n.unit, step: n.step, title: u.t, stepName: ['Aprender', 'Practicar', 'Dominar'][n.step], cat: (M[m] ? M[m].name + ' · ' : '') + (catName[m] || ''), unitStars: unitStars(P, n.unit), goshuin: catDone(P, u.t), goshuinN: P.stamps.filter(x => x.cat === u.t).length,
         country: n.step === 0 ? ct.n : '', hi: ct.hi, hl: ct.hl, fact: n.step === 0 ? ct.fact : '' }); }
@@ -223,7 +225,7 @@ const renderHome = () => {
   bindChrome();
   if (tab === 'path') {
     $$('[data-node]').forEach(b => b.onclick = () => {
-      const i = +b.dataset.node; if (i > P.node) { sfx.wrong(); K.toast('Completa primero los niveles anteriores'); return; }
+      const i = +b.dataset.node; if (i > P.node && !K.tester(P)) { sfx.wrong(); K.toast('Completa primero los niveles anteriores'); return; }
       sfx.tap(); startNode(P, i);
     });
     const ca = $('[data-act=cards]'); if (ca) ca.onclick = () => { tab = 'cards'; renderHome(); };
@@ -906,6 +908,7 @@ const renderMe = (P) => {
       <li>Responder al azar o muy rápido no cuenta.</li></ul></details>
     ${pend.length ? `<p class="tip">Tienes una solicitud de ${K.usd(pend[0].coins)} esperando aprobación.</p>` : `<button class="btn gold wide" id="ask" ${P.coins < 100 ? 'disabled' : ''} style="margin-top:12px">Pedir mi mesada (${K.usd(P.coins)})</button>`}</div>` : `<div class="card">${planCard(P)}</div>`}
   ${weak.length ? `<div class="card"><h3 style="margin-bottom:8px">Sonidos para mejorar</h3>${weak.map(w => `<div class="tip" style="margin:6px 0"><b>/${esc(w.p)}/ · ${w.avg} puntos</b> ${esc(K.PH[w.p] || '')}</div>`).join('')}</div>` : ''}
+  ${P.id === 'mario' ? `<div class="card" id="ptestc"><h3>Modo pruebas ${K.tester(P) ? 'activado' : 'apagado'}</h3><p class="small muted" style="margin:4px 0 10px">${K.tester(P) ? 'Todo abierto para probar y pulir: niveles del Camino, mapas secretos y personajes de la Fiesta, batallas de la Arena y escuela de ajedrez. Tu avance real no cambia.' : 'Juegas con las reglas normales de la familia.'}</p><button class="btn ${K.tester(P) ? 'ghost' : ''}" id="ptest">${K.tester(P) ? 'Apagar modo pruebas' : 'Activar modo pruebas'}</button></div>` : ''}
   <div class="card"><h3>${ic.lock} Mi clave secreta</h3><p class="small muted" style="margin:4px 0 10px">${P.pin ? 'Tu perfil tiene clave: nadie más puede entrar a tu entrenamiento. Funciona en cualquier aparato de la familia que esté sincronizado.' : 'Pon una clave de 4 números para que nadie más entre a tu entrenamiento. Podrás entrar desde cualquier aparato de la familia.'}</p>
     <div class="row"><button class="btn ${P.pin ? 'ghost' : ''}" id="setpin">${P.pin ? 'Cambiar clave' : 'Poner clave'}</button>${P.pin ? '<button class="btn ghost" id="delpin">Quitar clave</button>' : ''}</div><p class="small muted">Si la olvidas, papá o mamá pueden entrar con el PIN de padres.</p></div>
   <div class="card"><h3 style="margin-bottom:10px">Ajustes</h3><div class="grid2">
@@ -933,6 +936,7 @@ const bindMe = (P) => {
   const rj = $('#rj'); if (rj) rj.onchange = (e) => { K.state.settings.romaji = e.target.value === '1'; K.save('_settings'); };
   $('#retest').onclick = () => confirmBox('¿Repetir el examen de nivel?', 'Tu progreso y tus sellos se conservan; solo se ajusta el punto de partida si subes de nivel.', 'Hacer examen', () => renderPlacementIntro(true));
   const setNew = () => askPin((a) => askPin(() => { P.pin = a; K.save(P.id); sfx.correct(); K.toast('¡Clave guardada!'); renderHome(); }, { title: 'Repite tu clave', sub: 'Escríbela otra vez para confirmar', ok: (b) => b === a }), { title: 'Nueva clave', sub: 'Elige 4 números que recuerdes', ok: () => true });
+  { const pt = $('#ptest'); if (pt) pt.onclick = () => { sfx.tap(); K.setTester(!K.tester(P)); renderHome(); K.toast(K.tester(P) ? 'Modo pruebas activado: todo abierto' : 'Modo pruebas apagado'); }; }
   $('#setpin').onclick = () => P.pin ? askPin(setNew, { title: 'Clave actual', sub: 'Escribe tu clave actual', ok: (v) => v === P.pin || v === K.state.settings.pin }) : setNew();
   const dp = $('#delpin'); if (dp) dp.onclick = () => askPin(() => { P.pin = ''; K.save(P.id); K.toast('Clave quitada'); renderHome(); }, { title: 'Quitar clave', sub: 'Escribe tu clave actual', ok: (v) => v === P.pin || v === K.state.settings.pin });
   $('#who').onclick = renderWho; $('#par').onclick = () => askPin(renderParents);
