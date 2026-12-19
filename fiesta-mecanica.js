@@ -310,7 +310,7 @@ const rickshaw = () => { const TH = T(), g = new TH.Group(), lac = MS(0x16121a, 
   // farol de papel rojo con 人力 (jinriki)
   const lt = new TH.Mesh(new TH.SphereGeometry(.17, 14, 10), MS(0xff4a2a, { emissive: 0xff5a1a, emissiveIntensity: .9 })); lt.scale.y = 1.3; lt.position.set(.62, 1.7, .5); g.add(lt);
   const fl = new TH.Mesh(new TH.PlaneGeometry(.18, .5), new TH.MeshBasicMaterial({ map: emblem('jinriki', '#5a0a06', (c) => { c.fillStyle = '#fff4e0'; c.fillRect(70, 0, 116, 256); c.fillStyle = '#c8201a'; c.font = `900 96px ${JFONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('人', 128, 70); c.fillText('力', 128, 186); }), transparent: true, side: 2 })); fl.position.set(-.62, 1.6, .5); g.add(fl);
-  const pl = puller(); pl.position.set(0, 0, 2.5); g.add(pl); g.userData = { W, pl, seat: V3(0, 1.32, .02) };
+  const pl = G.FZ_GENTE && localStorage.kFzGente !== '0' ? G.FZ_GENTE.shafu() : puller(); pl.userData.old = puller; pl.position.set(0, 0, 2.5); g.add(pl); g.userData = { W, pl, seat: V3(0, 1.32, .02) };
   return shadow(g); };
 const rickTile = () => emblem('mec-rick', '#6a0e08', (g, emb, kanji) => { emb(() => { g.beginPath(); g.arc(98, 160, 62, 0, 7); g.moveTo(206, 160); g.arc(98, 160, 22, 0, 7, true); }, '#fff4d6', '#ffcf8a', 14); g.lineWidth = 12; g.strokeStyle = '#6a0e08'; g.lineCap = 'round'; for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; g.beginPath(); g.moveTo(98 + Math.cos(a) * 22, 160 + Math.sin(a) * 22); g.lineTo(98 + Math.cos(a) * 58, 160 + Math.sin(a) * 58); g.stroke(); } g.beginPath(); g.moveTo(130, 120); g.lineTo(236, 70); g.lineWidth = 16; g.stroke(); kanji('車', 96, '#ffffff', '#ffd9a0', 86); });
 MEC.defs.sensoji = {
