@@ -20,10 +20,10 @@ G.FZ_BOARDS = [
 ];
 G.FZ_BOARDS.forEach(B => { if (!B.nophoto) B.photo = 'fotos/' + B.id + '.webp'; });
 G.FZ_POSTALES = [
-  { id: 'byodoin', n: 'Templo Byōdō-in', city: 'Uji · Kioto', photo: 'fotos/byodoin.webp' },
-  { id: 'nijo', n: 'Castillo Nijō', city: 'Kioto', photo: 'fotos/nijo.webp' },
-  { id: 'kokyo', n: 'Palacio Imperial', city: 'Tokio', photo: 'fotos/kokyo.webp' },
-  { id: 'meiji', n: 'Santuario Meiji Jingū', city: 'Tokio', photo: 'fotos/meiji.webp' }
+  { id: 'byodoin', kanji: '平等院', n: 'Templo Byōdō-in', city: 'Uji · Kioto', photo: 'fotos/byodoin.webp' },
+  { id: 'nijo', kanji: '二条城', n: 'Castillo Nijō', city: 'Kioto', photo: 'fotos/nijo.webp' },
+  { id: 'kokyo', kanji: '皇居', n: 'Palacio Imperial', city: 'Tokio', photo: 'fotos/kokyo.webp' },
+  { id: 'meiji', kanji: '明治神宮', n: 'Santuario Meiji Jingū', city: 'Tokio', photo: 'fotos/meiji.webp' }
 ];
 G.FZ_ITEMS = {
   dado2: { n: 'Dado doble', e: '🎲🎲', d: 'Golpeas dos dados', cost: 8 },
