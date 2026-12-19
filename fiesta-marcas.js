@@ -7,7 +7,7 @@
 //   prz   → caseta de lotería fukubiki: tómbola garapon que gira, campana dorada y copa 賞
 //   vs    → dos estandartes nobori 勝 / 負 (rojo y azul) con un taiko en medio
 //   flip  → molinillos kazaguruma que giran; cambian de sentido cuando la Reversa está activa
-//   rev   → estatua de rana (kaeru = «regresar») sobre roca con baberito rojo
+//   rev   → Kaeru-chan, rana viva y entrañable (kaeru = «regresar») en un estanquito con remolino; croa si caes ahí
 //   evt   → poste con farol verde con «?» que se mece
 //   item  → regalo envuelto en furoshiki sobre un sanbō (soporte de ofrendas) que flota y gira
 // Las casillas 'mec' (fiesta-mecanica.js) y 'fox' tienen sus propias piezas: aquí no se tocan.
@@ -17,7 +17,7 @@ const G = K.games = K.games || {}; const T = () => window.THREE;
 const off = () => { try { return localStorage.kFzMarca === '0'; } catch (e) { return false; } };
 const SCK = { shop: 1.7, prz: 1.6, vs: 1.55, flip: 1.5, rev: 1.45, evt: 1.25, item: 1.4 }; // tamaño de cada pieza (que se vea desde la vista general)
 const KINDS = ['shop', 'prz', 'vs', 'flip', 'rev', 'evt', 'item'];
-const SIZE = { shop: .95, prz: .85, vs: .9, flip: .6, rev: .6, evt: .45, item: .55 }; // radio que ocupa en el suelo
+const SIZE = { shop: .95, prz: .85, vs: .9, flip: .6, rev: .7, evt: .45, item: .55 }; // radio que ocupa en el suelo
 const JP = "'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif CJK JP', 'WenQuanYi Zen Hei', serif";
 
 // ---------- utilidades ----------
@@ -166,20 +166,100 @@ P.flip = (A) => { const TH = T(), B = G.FZ_FX2.B(), g = grp();
   let v = 1; A.anim.push((t, dt) => { const want = A.S && A.S.rev ? -1 : 1; v += (want - v) * Math.min(1, dt * 1.5); ws.forEach((w, i) => { w.rotation.z -= v * dt * (3.2 + i * .9); }); });
   return { g, h: 2.6 }; };
 
-// Rana de piedra (kaeru = «regresar»)
-P.rev = (A) => { const B = G.FZ_FX2.B(), g = grp(), st = 0x8a9a7a, dk = 0x5e6e54, moss = 0x5f9a3a;
-  B.add('ico1', 0, .18, 0, 1.15, .6, 1.0, 0x8f8a80).add('ico1', -.18, .35, -.1, .6, .3, .5, moss);
-  B.add('sph', 0, .7, 0, .78, .55, .7, st); // cuerpo
-  B.add('sph', 0, .66, .12, .56, .4, .5, sh(st, .1)); // pecho
-  B.add('sph', 0, 1.02, .08, .62, .4, .54, st); // cabeza
-  [-1, 1].forEach(s => { B.add('sph', s * .2, 1.2, .14, .22, .22, .22, st).add('sph', s * .2, 1.22, .23, .13, .13, .08, 0xf2f2e6).add('sph', s * .2, 1.22, .27, .07, .08, .04, 0x1d1a16); // ojos
-    B.add('sph', s * .33, .45, .25, .28, .14, .36, dk); B.add('sph', s * .4, .62, -.08, .3, .36, .5, dk); }); // patas
-  B.add('box', 0, .96, .34, .3, .025, .02, 0x3d4a36); // boca
-  B.add('cone', 0, .74, .3, .6, .34, .26, 0xd42a1e, 0, Math.PI); // baberito rojo
-  g.add(meshOf(B, { deg: 60, noise: .05 }));
-  const t = plane(clothTex('kaeru', 'かえる', ['#fff8ea', '#efe0bf'], '#2c6a2a', { w: 384, h: 128, fs: .28, border: '#2c6a2a' }), .7, .23); t.position.set(0, .25, .52); t.rotation.x = -.3; g.add(t);
-  A.anim.push((tt) => { g.children[0].scale.y = 1 + Math.sin(tt * 2.4) * .015; });
-  return { g, h: 1.4 }; };
+// Rana Kaeru-chan (kaeru = «regresar»): personaje vivo y entrañable junto al remolino
+// Mario (2026-12-19): «que sea un personaje entrañable y bien hecho en 3D, igual que el zorro». Verde brillante con panza
+// crema, ojos grandes anime con brillos, cachetes rosas, sonrisa, baberito rojo con cascabel, sentada en una piedra con
+// musgo dentro de un estanquito con remolino que gira. Parpadea, respira, infla la papada, mira al jugador del turno y,
+// si alguien cae en el remolino, salta, gira y croa «kero kero».
+P.rev = (A) => { const TH = T(), g = grp(), ti = A.i;
+  const M = (c, o = {}) => new TH.MeshStandardMaterial(Object.assign({ color: c, roughness: .5 }, o));
+  const S3 = (r, m, ws = 28, hs = 20) => new TH.Mesh(new TH.SphereGeometry(r, ws, hs), m);
+  const add = (par, o, x, y, z, sx = 1, sy = 1, sz = 1) => { o.position.set(x, y, z); o.scale.set(sx, sy, sz); par.add(o); return o; };
+  const grn = M(0x6cc84a, { roughness: .42 }), grnD = M(0x4c9e34, { roughness: .5 }), crm = M(0xf6f2c4, { roughness: .55 }), wh = M(0xffffff, { roughness: .25 }),
+    blk = M(0x15181c, { roughness: .2 }), pink = M(0xff8fa8, { roughness: .7, transparent: true, opacity: .85 }), mouthM = M(0x3a2420, { roughness: .6 }),
+    tongue = M(0xff6f86, { roughness: .5 }), red = M(0xd7261e, { roughness: .5, side: 2 }), gold = M(0xf2c230, { metalness: .7, roughness: .25 }), shine = M(0xffffff, { emissive: 0xffffff, emissiveIntensity: .9 });
+  // ---- estanquito de piedra con remolino ----
+  const B = G.FZ_FX2.B(); B.add('ico1', 0, -.04, 0, 1.36, .34, 1.26, 0x9a958a); g.add(meshOf(B, { deg: 60, noise: .04 }));
+  const lip = new TH.Mesh(new TH.TorusGeometry(.56, .09, 10, 36), M(0xb3ad9f, { roughness: .85 })); lip.rotation.x = Math.PI / 2; lip.position.y = .14; lip.scale.z = .75; g.add(lip);
+  const swT = TX.swirl || (TX.swirl = texOf(256, 256, (c, w, h) => { const gr = c.createRadialGradient(w / 2, h / 2, 4, w / 2, h / 2, w / 2); gr.addColorStop(0, '#1d7fa8'); gr.addColorStop(1, '#4cc4e0'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
+    c.lineCap = 'round'; for (let arm = 0; arm < 3; arm++) { c.beginPath(); for (let k = 0; k < 80; k++) { const tt = k / 80, a = arm * 2.094 + tt * 7, r = 8 + tt * 116; const x = w / 2 + Math.cos(a) * r, y = h / 2 + Math.sin(a) * r; k ? c.lineTo(x, y) : c.moveTo(x, y); } c.strokeStyle = 'rgba(235,252,255,.85)'; c.lineWidth = 9; c.stroke(); } }));
+  const water = new TH.Mesh(new TH.CircleGeometry(.54, 40), new TH.MeshStandardMaterial({ map: swT, roughness: .15, metalness: .1, emissive: 0x0c3a4a, emissiveIntensity: .25 })); water.rotation.x = -Math.PI / 2; water.position.y = .16; water.scale.y = .75; g.add(water);
+  const rock = new TH.Mesh(new TH.IcosahedronGeometry(.36, 2), M(0x8f8a80, { roughness: .9 })); rock.scale.set(1.05, .55, .95); rock.position.set(0, .2, -.06); g.add(rock);
+  const moss = new TH.Mesh(new TH.IcosahedronGeometry(.25, 2), M(0x5f9a3a, { roughness: .95 })); moss.scale.set(1.2, .32, 1); moss.position.set(-.08, .36, -.14); g.add(moss);
+  const pad = (x, z, s, r) => { const l = new TH.Mesh(new TH.CircleGeometry(.14 * s, 20, .3, Math.PI * 2 - .6), M(0x58b040, { side: 2, roughness: .6 })); l.rotation.set(-Math.PI / 2, 0, r); l.position.set(x, .175, z); g.add(l); return l; };
+  const pads = [pad(.36, .2, 1, .4), pad(-.38, .16, .8, 2.2)];
+  const lotus = new TH.Group(); lotus.position.set(.36, .19, .2); g.add(lotus); for (let k = 0; k < 6; k++) { const pt = S3(.045, M(0xffb8cf, { roughness: .6 }), 10, 8); pt.scale.set(.6, 1.5, .6); const a = k / 6 * 6.28; pt.position.set(Math.cos(a) * .035, .04, Math.sin(a) * .035); pt.rotation.set(Math.sin(a) * .5, 0, -Math.cos(a) * .5); lotus.add(pt); } add(lotus, S3(.025, M(0xffd84a), 8, 6), 0, .06, 0);
+  // ---- la rana ----
+  const fr = new TH.Group(); fr.position.set(0, .4, -.02); g.add(fr); const body = new TH.Group(); fr.add(body);
+  add(body, S3(.4, grn), 0, .3, -.02, 1.05, .82, .95); // cuerpo
+  add(body, S3(.33, crm), 0, .24, .13, .86, .74, .78); // panza
+  [[-.16, .44, -.28, .07], [.12, .5, -.3, .06], [.2, .34, -.3, .05], [-.05, .58, -.25, .045]].forEach(([x, y, z, r]) => add(body, S3(r, grnD, 12, 8), x, y, z, 1, .6, 1)); // manchitas
+  // patas traseras dobladas con dedos de ventosa
+  [-1, 1].forEach(s => { add(body, S3(.2, grn), s * .32, .16, -.04, .85, .7, 1.25); const ft = new TH.Group(); ft.position.set(s * .34, .02, .16); ft.rotation.y = s * .5; body.add(ft); add(ft, S3(.09, grn, 16, 12), 0, 0, 0, 1, .35, 1.6);
+    [-1, 0, 1].forEach(k => add(ft, S3(.038, grnD, 10, 8), k * .055, .005, .15 - Math.abs(k) * .02, 1, .6, 1)); });
+  // bracitos delanteros con manitas redondas
+  // bracitos delanteros estilo anime: hombro redondo, brazo doblado y manita con 4 deditos de bolita (sin cortes)
+  const tube = (par, a, b, r1, r2, m) => { const d = new TH.Vector3().subVectors(b, a), c = new TH.Mesh(new TH.CylinderGeometry(r2, r1, d.length(), 16, 1, true), m); c.position.copy(a).addScaledVector(d, .5); c.quaternion.setFromUnitVectors(new TH.Vector3(0, 1, 0), d.normalize()); par.add(c); return c; };
+  const pal = M(0x9ee07a, { roughness: .45 });
+  const arms = [-1, 1].map(s => { const a = new TH.Group(); a.position.set(s * .27, .42, .16); body.add(a); const V = (x, y, z) => new TH.Vector3(s * x, y, z);
+    const sh0 = V(0, 0, 0), el = V(.07, -.17, .1), wr = V(.01, -.32, .2);
+    add(a, S3(.095, grn, 18, 14), 0, 0, 0); tube(a, sh0, el, .085, .068, grn); add(a, S3(.068, grn, 16, 12), el.x, el.y, el.z); tube(a, el, wr, .068, .055, grn);
+    const h = new TH.Group(); h.position.copy(wr); a.add(h); add(h, S3(.07, grn, 16, 12), 0, -.01, .03, 1.15, .55, 1.1);
+    [-1.5, -.5, .5, 1.5].forEach(k => { const ang = k * .38, fx = Math.sin(ang) * .085, fz = .03 + Math.cos(ang) * .085; tube(h, new TH.Vector3(0, -.01, .03), new TH.Vector3(fx, -.03, fz), .026, .02, grn); add(h, S3(.03, pal, 12, 10), fx, -.03, fz, 1, .75, 1); });
+    return a; });
+
+  // papada que se infla
+  const sac = add(body, S3(.16, M(0xfaf5cc, { roughness: .35 })), 0, .5, .25, 1.15, .75, .8);
+  // baberito rojo (yodarekake) con orilla blanca y cascabel dorado
+  const shell = (r, mat, t0, tl, pl) => { const m = new TH.Mesh(new TH.SphereGeometry(r, 32, 16, Math.PI / 2 - pl / 2, pl, t0, tl), mat); m.position.set(0, .3, -.02); m.scale.set(1.05, .82, .95); body.add(m); return m; };
+  shell(.445, red, .5, .95, 1.9); shell(.452, M(0xfff6ea, { side: 2 }), 1.4, .07, 1.9);
+  add(body, S3(.05, gold, 14, 10), 0, .32, .43);
+  // cabeza: ancha, con ojos saltones arriba
+  const head = new TH.Group(); head.position.set(0, .62, .05); body.add(head);
+  add(head, S3(.36, grn), 0, 0, 0, 1.22, .74, 1.02);
+  add(head, S3(.3, crm), 0, -.15, .06, 1.0, .32, .9); // barbilla crema
+  const eyes = [-1, 1].map(s => { const e = new TH.Group(); e.position.set(s * .2, .2, .06); head.add(e); add(e, S3(.15, grn), 0, 0, 0, 1, .95, 1); // párpado / bulto
+    const ball = new TH.Group(); ball.position.set(0, .015, .045); e.add(ball); add(ball, S3(.125, wh), 0, 0, 0, 1, 1, .9);
+    const pup = new TH.Group(); ball.add(pup); add(pup, S3(.085, blk, 20, 14), 0, 0, .075, 1, 1.12, .5);
+    add(pup, S3(.03, shine, 10, 8), s * -.02 + .025, .04, .115, 1, 1, .4); add(pup, S3(.014, shine, 8, 6), -.03, -.025, .118, 1, 1, .4);
+    return { e, ball, pup }; });
+  [-1, 1].forEach(s => add(head, S3(.07, pink, 14, 10), s * .3, -.07, .22, 1, .55, .3)); // cachetes
+  [-1, 1].forEach(s => add(head, S3(.012, mouthM, 6, 4), s * .05, .03, .36, 1, 1, .6)); // naricitas
+  // boca anime 3D: hueco en «D» (media esfera oscura que se abre), lengüita rosa y comisuras que suben
+  const mouthO = new TH.Group(); mouthO.position.set(0, .0, .325); mouthO.rotation.x = .12; head.add(mouthO);
+  const cav = new TH.Mesh(new TH.SphereGeometry(.112, 28, 14, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), M(0x5a1820, { roughness: .7, side: 2 })); cav.scale.set(1.35, 1, .55); mouthO.add(cav);
+  const tg = add(mouthO, S3(.05, tongue, 16, 12), 0, -.06, .02, 1.35, .5, .9);
+  [-1, 1].forEach(s => add(mouthO, S3(.016, mouthM, 8, 6), s * .135, .006, -.01, 1, 1, 1));
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  // letrero かえる de madera clavado al frente
+  const sign = grp(); sign.position.set(-.5, .1, .5); sign.rotation.set(-.15, .35, .05); g.add(sign);
+  const post = new TH.Mesh(new TH.BoxGeometry(.05, .44, .05), M(0x6b4a2e)); post.position.y = .1; sign.add(post); post.castShadow = true;
+  const t = plane(clothTex('kaeru2', 'かえる', ['#f3dfb3', '#e2c58e'], '#2c6a2a', { w: 384, h: 128, fs: .28, border: '#7a5232' }), .5, .17); t.position.set(0, .3, .03); sign.add(t);
+  // ---- vida ----
+  let blink = 2 + Math.random() * 2, bl = 0, croak = 0, hop = 0, look = 0, eyeT = 0, ex = 0, ey = 0, idle = 5 + Math.random() * 5, wasOn = false, onT = 0, sang = false;
+  const kero = () => { const tn = G.FZK && G.FZK.tone; if (!tn) return; [0, .26].forEach(t0 => { tn(420, t0, .09, 'square', .035, 260); tn(620, t0 + .09, .12, 'triangle', .05, 380); tn(1240, t0 + .09, .06, 'sine', .015, 760); }); };
+  A.anim.push((tt, dt) => { const S = A.S;
+    // ¿cayó alguien en el remolino?
+    const on = !!(S && S.pl && ti != null && S.pl.some(p => p.pos === ti)); if (on && !wasOn) { hop = 1; onT = 0; sang = false; } wasOn = on; if (on) { onT += dt; if (onT > .55 && !sang) { sang = true; croak = 1; kero(); } }
+    // ronda de croar sola de vez en cuando (sin sonido)
+    idle -= dt; if (idle < 0) { idle = 6 + Math.random() * 7; if (!croak) croak = .99; }
+    // respiración, papada y salto
+    const br = Math.sin(tt * 2.2); body.scale.set(1 + br * .012, 1 - br * .01, 1 + br * .012);
+    let sk = .75 + Math.max(0, Math.sin(tt * 4.4)) * .06; if (croak > 0) { croak = Math.max(0, croak - dt * .9); const c = Math.sin((1 - croak) * Math.PI * 4); sk = .75 + Math.max(0, c) * .9; mouthO.scale.set(1 - Math.max(0, c) * .25, .55 + Math.max(0, c) * 1.1, 1); } else mouthO.scale.set(1, .55 + Math.max(0, Math.sin(tt * .8)) * .12, 1);
+    sac.scale.set(1.15 * (.9 + sk * .25), sk, .8 * (.9 + sk * .3)); 
+    if (hop > 0) { hop = Math.max(0, hop - dt * 1.4); const k = 1 - hop, up = Math.sin(Math.min(1, k * 1.6) * Math.PI); fr.position.y = .4 + Math.max(0, up) * .45; fr.rotation.y = k < .62 ? (k / .62) * Math.PI * 2 : 0;
+      const sq = k > .62 && k < .8 ? Math.sin((k - .62) / .18 * Math.PI) * .18 : 0; fr.scale.set(1 + sq, 1 - sq, 1 + sq); arms.forEach((a, i) => { a.rotation.x = -up * 1.6; a.rotation.z = (i ? -1 : 1) * up * .5; }); }
+    else { fr.position.y = .4; fr.rotation.y = 0; fr.scale.set(1, 1, 1); arms.forEach((a, i) => { a.rotation.x = Math.sin(tt * 1.3 + i) * .04; a.rotation.z = 0; }); }
+    // mira al jugador del turno
+    let want = 0; const cp = S && S.pl && S.pl[S.cur]; if (cp && cp.obj) { const wp = cp.obj.position, gp = g.position; let a = Math.atan2(wp.x - gp.x, wp.z - gp.z) - g.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); want = Math.max(-.7, Math.min(.7, a)); }
+    look += (want - look) * Math.min(1, dt * 2.5); head.rotation.y = look * .7; body.rotation.y = look * .3; head.rotation.z = Math.sin(tt * .9) * .06; head.rotation.x = -.04 + Math.sin(tt * .7) * .03;
+    // ojos: parpadeo y miradas
+    blink -= dt; if (blink < 0) { bl = .16; blink = Math.random() < .25 ? .25 : 2 + Math.random() * 3.5; } bl = Math.max(0, bl - dt); const lid = bl > 0 ? Math.max(.08, Math.abs(bl / .16 * 2 - 1)) : 1;
+    eyeT -= dt; if (eyeT < 0) { eyeT = .8 + Math.random() * 2; ex = (Math.random() - .5) * .05; ey = (Math.random() - .5) * .03; }
+    eyes.forEach(o => { o.ball.scale.y = croak > 0 ? .55 : lid; o.pup.position.x += (ex - o.pup.position.x) * Math.min(1, dt * 8); o.pup.position.y += (ey - o.pup.position.y) * Math.min(1, dt * 8); });
+    // remolino y hojas
+    water.rotation.z -= dt * (on ? 2.6 : .5); pads.forEach((l, i) => { l.position.y = .175 + Math.sin(tt * 1.6 + i * 2) * .008; l.rotation.z += dt * (on ? .8 : .12); }); lotus.position.y = .19 + Math.sin(tt * 1.6) * .008; });
+  return { g, h: 1.55 }; };
 
 // Poste con farol verde «?»
 P.evt = (A) => { const TH = T(), B = G.FZ_FX2.B(), g = grp(), wood = 0x5a3d2a;
@@ -245,7 +325,7 @@ G.FZ_MARCAS = (st, S) => { if (off() || !G.FZ_FX2 || !S || !S.nodes) return; con
   S.nodes.forEach((n, i) => { if (!KINDS.includes(n.k) || n.mec || n.fox) return; let SC = SCK[n.k], rad = SIZE[n.k] * SC;
     let p = spot(S, i, rad, obs, gfn, wl); if (!p) { SC *= .8; rad *= .8; p = spot(S, i, rad, obs, gfn, wl, 1); } if (!p && ['shop', 'prz', 'vs'].includes(n.k)) p = spot(S, i, rad, obs, gfn, wl, 2); if (!p) return;
     // quita adornos pequeños instanciados (darumas, rocas, arbustos) que quedarían dentro de la pieza
-    const Z = new (TH.Matrix4)().makeScale(0, 0, 0), dirty = new Set(); obs.forEach(o => { if (o[3] && o[2] < 1.3 && Math.hypot(o[0] - p.x, o[1] - p.z) < rad * .9 + o[2] * .5) { o[3].setMatrixAt(o[4], Z); dirty.add(o[3]); o[2] = 0; } }); dirty.forEach(m => { m.instanceMatrix.needsUpdate = true; }); let made; try { made = P[n.k](A); } catch (e) { console.warn('marca', n.k, e); return; }
+    const Z = new (TH.Matrix4)().makeScale(0, 0, 0), dirty = new Set(); obs.forEach(o => { if (o[3] && o[2] < 1.3 && Math.hypot(o[0] - p.x, o[1] - p.z) < rad * .9 + o[2] * .5) { o[3].setMatrixAt(o[4], Z); dirty.add(o[3]); o[2] = 0; } }); dirty.forEach(m => { m.instanceMatrix.needsUpdate = true; }); let made; try { A.i = i; made = P[n.k](A); } catch (e) { console.warn('marca', n.k, e); return; }
     const g = made.g; g.position.set(p.x, p.y, p.z); g.scale.setScalar(SC); { let fx = n.x - p.x, fz = n.z - p.z; const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl; fz += .9; g.rotation.y = Math.atan2(fx, fz); } /* mira hacia la casilla y un poco hacia la cámara */ g.userData.fzMarca = n.k; st.s.add(g);
     // ladera empinada: pilar de piedra desde el suelo hasta la pieza (como las casillas altas)
     if (p.low != null && p.y - p.low > .6) { const hh = p.y - p.low + .3, pil = new TH.Mesh(new TH.CylinderGeometry(rad * .62, rad * .78, hh, 14), new TH.MeshStandardMaterial({ color: 0x9c978c, roughness: .9 })); pil.position.set(p.x, p.low - .3 + hh / 2, p.z); pil.castShadow = pil.receiveShadow = true; st.s.add(pil); g.userData.pil = pil; }
