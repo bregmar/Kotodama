@@ -10,7 +10,7 @@ const rnd = (a, b) => a + Math.random() * (b - a), lerp = (a, b, t) => a + (b - 
 const HAT = 4, GIFT = 3;
 const COLS = ['#ff5a5a', '#3d8bff', '#3cc47c', '#ffb21a'];
 
-const BOARD = { id: 'zojoji', n: 'Zōjō-ji · Jardín de los jizō', city: 'Tokio · junto a la Torre de Tokio', kanji: '増上寺', emb: '地', diff: 2, nophoto: true,
+const BOARD = { id: 'zojoji', n: 'Zōjō-ji · Jardín de los jizō', city: 'Tokio · junto a la Torre de Tokio', kanji: '増上寺', emb: '地', diff: 2, nophoto: true, map: 'img/fiesta/maps/zojoji.webp',
   sky: ['#9fc4ec', '#e2eefa', '#fff4ec'], ground: 0xdfe8e2, accent: 0xd7261e,
   d: 'Invierno en Zōjō-ji, con la Torre de Tokio detrás. Cientos de jizō con gorritos rojos de lana cuidan el jardín. Regálale un gorrito a un jizō grande y cada ronda vendrá a traerte un regalo.',
   rules: ['Mecánica: regálale un gorrito de lana a un jizō (4 fichas) y cada ronda te trae 3 fichas', 'Cuatro jizō grandes en el camino, uno para cada quien que llegue primero', 'Cae nieve: el camino es de piedra con escarcha'],
