@@ -60,7 +60,7 @@ ${[['U', 30, 12, 0], ['D', 30, 48, 180], ['L', 12, 30, 270], ['R', 48, 30, 90]].
   setInterval(() => { for (const p of pads()) if (p.buttons.some(b => b && (b.pressed || b.value > .5)) || p.axes.some(a => Math.abs(a) > .6)) { actId = p.id; break; } }, 120);
   const actFam = () => { const ps = pads(); if (!ps.length) return ''; const p = ps.find(p => p.id === actId) || ps[ps.length - 1]; return famOf(p); };
   G.FZ_GPFAM = actFam;
-  G.FZ_GPSVG = { trio, stickSvg, dpadSvg, one, famOf, actFam };
+  G.FZ_GPSVG = { trio, stickSvg, dpadSvg, one, famOf, actFam, actId: () => actId };
   G.FZ_GPON = () => pads().length > 0;
   // el trío como sprite 3D (p. ej. debajo de los números de los sombreros de Tanuki)
   G.FZ_GPSPRITE = (j, w = 1) => { const TH = window.THREE, c = document.createElement('canvas'); c.width = 528; c.height = 200; const tex = new TH.CanvasTexture(c);
