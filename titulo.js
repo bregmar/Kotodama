@@ -128,7 +128,7 @@ T.press = (host, go) => {
   const fire = (e) => {
     if (done) return; done = true; if (e) { e.preventDefault(); e.stopPropagation(); }
     try { K.ac() && K.ac().resume(); } catch (_) { }
-    T._started = true; try { sfx.start(); } catch (_) { }
+    T._started = true; K._lastIn = Date.now(); try { sfx.start(); } catch (_) { }
     window.removeEventListener('keydown', key);
     el.classList.add('kt-out');
     const r = btn.getBoundingClientRect(); K.burst && K.burst(r.left + r.width / 2, r.top + r.height / 2, 30);

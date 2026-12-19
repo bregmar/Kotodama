@@ -1146,17 +1146,20 @@ if (K.ghReady && K.ghReady()) K.ghStart();
 // enlace por dirección (#enlace=KTD1...)
 if (/#enlace=/.test(location.hash)) { const code = decodeURIComponent(location.hash.split('#enlace=')[1]); history.replaceState(null, '', location.pathname); setTimeout(() => linkDevice(code), 400); }
 // actualizaciones: solo se recarga en un menú (selección de jugador o Inicio), nunca a mitad de un juego o lección
-K.safeToReload = () => !K.inLesson && !document.body.classList.contains('pz-on') && !document.querySelector('#fzov,#fzctl,.ar-ov,.modal,.ov') && !!document.querySelector('.who,.ti-hubwrap');
+// no recargar si alguien acaba de tocar o pulsar el control (Mario: «A no avanza» en la portada: la versión nueva recargaba la app justo después de su A y volvía a la portada)
+K._lastIn = 0; ['pointerdown', 'keydown'].forEach(t => addEventListener(t, (e) => { if (e.isTrusted) K._lastIn = Date.now(); }, true));
+K.safeToReload = () => Date.now() - (K._lastIn || 0) > 20000 && !K.inLesson && !document.body.classList.contains('pz-on') && !document.querySelector('#fzov,#fzctl,.ar-ov,.modal,.ov') && !!document.querySelector('.who,.ti-hubwrap');
 // Revisa al abrir, al volver a la app y cada 3 min. Si hay versión nueva: se recarga sola en un menú; en un juego sale un aviso
 // pequeño con «Actualizar» (la Fiesta sigue desde el inicio del turno con «Continuar»). Máximo 3 intentos por versión (separados 1 min) para no quedar en un ciclo.
 K.updTry = (v) => { try { const t = JSON.parse(localStorage.kUpdTry || '{}'); return t.v === v ? t : { v, n: 0, t: 0 }; } catch (_) { return { v, n: 0, t: 0 }; } };
-K.forceUpdate = async (v) => {
-  try { const t = K.updTry(v || 0); t.n++; t.t = Date.now(); localStorage.kUpdTry = JSON.stringify(t); if (v) localStorage.kVer = v; } catch (_) { }
+K.forceUpdate = async (v, auto) => {
   try { if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.filter(k => !/^kotodama-(media|fonts)$/.test(k)).map(k => caches.delete(k))); } } catch (_) { }
   try { // espera (máx. 8 s) a que el sw.js nuevo quede activo
     const g = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
     if (g) { await g.update().catch(() => { }); const w = g.installing || g.waiting; if (w) await new Promise(res => { const tm = setTimeout(res, 8000); w.addEventListener('statechange', () => { if (w.state === 'activated' || w.state === 'redundant') { clearTimeout(tm); res(); } }); }); }
   } catch (_) { }
+  if (auto && !K.safeToReload()) { K._upd = 0; return; } /* mientras esperaba, alguien empezó a jugar: se intenta en la próxima revisión */
+  try { const t = K.updTry(v || 0); t.n++; t.t = Date.now(); localStorage.kUpdTry = JSON.stringify(t); if (v) localStorage.kVer = v; } catch (_) { }
   location.reload();
 };
 K.updPill = (v) => {
@@ -1177,7 +1180,7 @@ K.checkUpdate = () => { if (location.protocol !== 'https:' || K.inArtifact() || 
     else if (v <= K.VER) { K._upd = 0; K.updPill(0); return; }
     const t = K.updTry(v); if (t.n >= 3 || Date.now() - t.t < 60e3) return;
     if (K._upd === v) return; K._upd = v;
-    const go = () => { if (K._upd !== v) return; if (K.safeToReload()) return K.forceUpdate(v);
+    const go = () => { if (K._upd !== v) return; if (K.safeToReload()) return K.forceUpdate(v, 1);
       if (K._pillOff !== v && Date.now() - (K._pillAt || 0) > 3 * 60e3) { K._pillAt = Date.now(); K.updPill(v); } setTimeout(go, 4000); };
     go(); }).catch(() => { }).then(() => { K._chk = 0; }); };
 K.checkUpdate(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') K.checkUpdate(); });
