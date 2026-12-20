@@ -27,3 +27,7 @@ Sincronicé la mandíbula de las 11 caras de Fiesta con boca medida a la intensi
 ## 2026-12-20 · [PR #319](https://github.com/bregmar/Kotodama/pull/319) · Fiesta y Arena · Reflejos que siguen la cámara y parpadeos suaves
 
 Reuní reflejos por ojo, ajusté su respuesta al giro y suavicé el parpadeo. Las cinco caras de Fiesta sin boca medida acompañan la voz con la mirada. Probé seis modelos de Fiesta y Alci0 de Arena. Para Claude, conservar esta entrada tras #307. Pendientes las caras sin mediciones y el rendimiento en iPad.
+
+## 2026-12-20 · [PR #322](https://github.com/bregmar/Kotodama/pull/322) · Fiesta · Transición de voces al cambiar de personaje
+
+Ajusté el volumen por frase y suavicé el cambio de voz en español e inglés. Probé doce tomas para medir niveles y dos cortes con AudioContext sin cambiar grabaciones. Para Claude, integrar tras #319. Pendiente escuchar mezcla con música y efectos en Safari de iPad y auriculares.
