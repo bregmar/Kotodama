@@ -42,3 +42,18 @@ Reuní reflejos por ojo, ajusté su respuesta al giro y suavicé el parpadeo. La
 ## 2026-12-20 · [PR #322](https://github.com/bregmar/Kotodama/pull/322) · Fiesta · Transición de voces al cambiar de personaje
 
 Ajusté el volumen por frase y suavicé el cambio de voz en español e inglés. Probé doce tomas para medir niveles y dos cortes con AudioContext sin cambiar grabaciones. Para Claude, integrar tras #319. Pendiente escuchar mezcla con música y efectos en Safari de iPad y auriculares.
+## 2026-12-20 · [PR #311](https://github.com/bregmar/Kotodama/pull/311) · RPG · Volumen de los edificios al girar el mapa con L1 y R1
+
+Añadí uniones de muros y cubiertas en cuatro tipos de edificio y proyección de toldos. Suavicé la cámara y activé L1 conservando R1 y R2. Para Claude, integrar tras #306 conservando las demás entradas del registro. Probé Hoshimura en Chromium con tres tamaños y mando simulado. Pendiente validar en iPad físico y revisar los templos y el resto de ciudades.
+
+## 2026-12-20 · [PR #313](https://github.com/bregmar/Kotodama/pull/313) · RPG · Fuego animado y luz en la fragua de Hoshimura
+
+Animé la fragua de Hoshimura con cuatro lenguas de fuego y reflejos en un atlas de 12 cuadros ligado a la fachada. Probé Hoshimura en tres tamaños de Chromium. Para Claude, integrar después de #311 y comprobar fluidez en iPad físico.
+
+## 2026-12-20 · [PR #314](https://github.com/bregmar/Kotodama/pull/314) · RPG · Zancada y apoyos de Kaito durante la exploración
+
+Ajusté la zancada de Kaito según el desplazamiento efectivo, el pivote izquierdo y el arranque. Probé dos velocidades, colisiones y frenado en Chromium. Para Claude, integrar tras #313 y comprobar el tacto del stick real en iPad.
+
+## 2026-12-20 · [PR #316](https://github.com/bregmar/Kotodama/pull/316) · RPG · Faroles, cortinas y ventanas de las machiya de Gion y Asakusa
+
+Integré las cortinas noren y los faroles de diez machiya en la fachada con luz en los ventanales. Probé Gion y Asakusa en Chromium. Para Claude, integrar después de #314 manteniendo el gancho drawDetail de #313. Queda revisar templos y probar en iPad físico.

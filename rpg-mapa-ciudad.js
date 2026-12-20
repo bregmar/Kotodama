@@ -81,16 +81,58 @@
       incienso() { return mkSpr(60, 70, (p) => { p.rr(14, 54, 32, 14, 2, STONE); p.ell(30, 44, 22, 9, BRZ); p.rr(10, 36, 40, 10, 3, BRZ); p.ell(30, 37, 18, 4, ramp('#8a7a6a')); for (let k = 0; k < 5; k++) p.line(22 + k * 4, 36, 22 + k * 4, 28, HX('#8a5a3a')); for (let k = 0; k < 5; k++) p.set(22 + k * 4, 27, HX('#ff9a4a')); [10, 50].forEach(x => p.cap(x, 44, x + (x < 30 ? -4 : 4), 36, 2, BRZ)); }, { k: .6 }); },
       ido() { return mkSpr(80, 92, (p) => { p.ell(40, 74, 28, 12, STONE); p.rr(12, 56, 56, 20, 6, STONE); p.ell(40, 57, 22, 7, DK[1], { flat: 1 }); p.ell(40, 58, 18, 5, ramp('#2a5a8a')[2], { flat: 1 }); [14, 62].forEach(x => p.rr(x, 14, 5, 46, 1, WOOD)); p.rr(10, 12, 60, 5, 1, WOOD); p.poly([[4, 14], [76, 14], [64, 2], [16, 2]], ramp('#8a7050')); p.ell(40, 20, 4, 4, WOOD[1], { flat: 1 }); p.line(40, 24, 40, 40, HX('#d8c090')); p.rr(34, 40, 12, 10, 2, WOOD); }, { k: .6 }); },
       // casa de comerciante (machiya) de dos pisos
-      machiya(seed, o = {}) { const w = 220, h = 190, r = sr(seed + 11); const NOR = ramp(o.noren || '#2e4a8a'); return mkSpr(w, h, (p) => {
+      machiya(seed, o = {}) {
+        const w = 220, h = 190;
+        const fabric = ART.norenSpr(o.noren || '#2e4a8a', seed % 2);
+        const lamp = ART.chochin(seed % 3 === 2 ? '#e0402e' : '#f5c478');
+        const house = mkSpr(w, h, (p) => {
         p.rr(8, 64, w - 16, h - 66, 0, WOOD[1], { flat: 1 });
         // segundo piso: pared de estuco con ventanas de rejilla mushiko
         p.rr(14, 46, w - 28, 44, 0, WALL); for (let k = 0; k < 3; k++) { const x = 30 + k * 60; p.rr(x, 56, 40, 22, 2, WALL[2], { flat: 1 }); for (let i = 0; i < 6; i++) p.rr(x + 3 + i * 6.4, 58, 3, 18, 0, WALL[4], { flat: 1 }); }
         bigRoof(p, w / 2, 10, w + 8, 40, TILE, { ridge: TILE[1], sori: 6, top: .44 }); bigRoof(p, w / 2, 86, w + 4, 20, TILE, { sori: 4, top: .48 });
         // planta baja: celosía koshi y puerta con noren
         for (let y = 108; y < h - 4; y++) for (let x = 14; x < w - 14; x++) { if (x > w / 2 - 34 && x < w / 2 + 34) continue; p.set(x, y, (x % 4 === 0) ? WOOD[3] : WOOD[1]); }
+        // Papel iluminado tras los listones de madera. El color de cada
+        // ventana cambia según la tienda, con sombra debajo del alero.
+        for (const x of [17, 147]) {
+          const warm = (seed + x) % 3;
+          const paper = [HX('#ffdf91'), HX('#ffbc69'), HX('#ffeca9')][warm];
+          p.rr(x, 114, 56, 48, 0, DK[0], { flat: 1 });
+          for (let i = 0; i < 9; i++) {
+            const xx = x + i * 6 + 2;
+            for (let j = 0; j < 4; j++) {
+              const shade = [.48, .22, .04, .16][j] + Math.abs(i - 4) * .05;
+              p.rr(xx, 116 + j * 11, 4, 10, 0, mix(paper, HX('#a34237'), shade), { flat: 1 });
+            }
+          }
+          p.rr(x - 1, 161, 58, 4, 0, WOOD);
+          p.line(x, 161, x + 56, 161, HX('#d48a50'));
+        }
         p.rr(w / 2 - 34, 108, 68, h - 112, 0, DK[0], { flat: 1 }); p.rr(w / 2 - 30, h - 30, 60, 26, 0, mix(HX('#ffd27a'), WOOD[2], .5), { flat: 1 });
         p.rr(14, h - 6, w - 28, 4, 0, STONE, {}); p.rr(w / 2 - 36, 106, 72, 4, 0, WOOD, {});
-        if (o.kanban) { p.rr(w / 2 - 40, 40, 80, 18, 1, WOOD); p.rr(w / 2 - 37, 43, 74, 12, 0, mix(WOOD[3], GOLD[3], .3), { flat: 1 }); for (let k = 0; k < 4; k++) p.rr(w / 2 - 30 + k * 16, 45, 9, 8, 0, DK[0], { flat: 1 }); } }, { k: .6, noren: 1 }); },
+        if (o.kanban) { p.rr(w / 2 - 40, 40, 80, 18, 1, WOOD); p.rr(w / 2 - 37, 43, 74, 12, 0, mix(WOOD[3], GOLD[3], .3), { flat: 1 }); for (let k = 0; k < 4; k++) p.rr(w / 2 - 30 + k * 16, 45, 9, 8, 0, DK[0], { flat: 1 }); } }, { k: .6, noren: 1 });
+        // El noren y los faroles comparten el plano de la fachada. No quedan
+        // flotando delante del tejado cuando se ve el costado de la tienda.
+        house.drawDetail = (g, x, y, time) => {
+          const t = time * 2 + seed * 1.7, swing = Math.sin(t) + .5 * Math.sin(t * 1.5);
+          for (let row = 0; row < 36; row += 6) {
+            const dx = Math.round(swing * row / 23);
+            g.drawImage(fabric.cv, 0, row, 64, 6, x + 78 + dx, y + 108 + row, 64, 6);
+          }
+          for (let side = -1; side <= 1; side += 2) {
+            const cx = x + 110 + side * 46, dx = Math.round(Math.sin(t + side));
+            g.fillStyle = '#492539';
+            g.fillRect(cx, y + 106, 1, 11);
+            g.drawImage(lamp.cv, cx + dx - 9, y + 115);
+            g.fillStyle = '#ffef9c';
+            g.fillRect(cx + dx - 3, y + 124, 2, 7);
+            g.fillStyle = '#f28b3b';
+            g.fillRect(cx + dx, y + 143, 1, 6);
+            g.fillRect(cx + 2 * dx - 1, y + 149, 3, 4);
+          }
+        };
+        return house;
+      },
       norenSpr(col, sym) { const R = ramp(col); return mkSpr(64, 36, (p) => { for (let i = 0; i < 4; i++) { p.rr(2 + i * 15.5, 2, 14, 32, 0, R); p.line(2 + i * 15.5, 2, 2 + i * 15.5, 33, R[1]); } p.rr(1, 1, 62, 3, 0, WOOD, {}); p.ell(32, 18, 7, 7, [240, 236, 226], { flat: 1 }); p.ell(32, 18, 4, 4, R[3], { flat: 1 }); if (sym) p.rr(30, 12, 4, 12, 0, [240, 236, 226], { flat: 1 }); }, { cb: 34, outline: false }); },
       chochin(col) { const R = ramp(col || '#e0402e'); return mkSpr(18, 30, (p) => { p.rr(7, 1, 4, 3, 0, DK, {}); p.ell(9, 15, 7, 10, R); for (let j = -7; j <= 7; j += 3) p.line(3, 15 + j, 15, 15 + j, R[2]); p.rr(4, 4, 10, 2, 0, DK, {}); p.rr(4, 25, 10, 2, 0, DK, {}); p.rr(7, 12, 4, 5, 0, [40, 24, 30], { flat: 1 }); }, { cb: 30 }); },
       kasa() { const R = ramp('#d8302e'); return mkSpr(110, 110, (p) => { p.line(55, 40, 58, 108, WOOD[2], 2); p.poly([[8, 46], [102, 46], [55, 10]], R); for (let k = 0; k < 9; k++) p.line(55, 12, 10 + k * 11.5, 46, R[2]); p.line(8, 46, 102, 46, R[4]); p.ell(55, 12, 3, 3, GOLD); p.rr(8, 84, 94, 8, 1, ramp('#e04a3a')); p.rr(12, 92, 4, 14, 0, WOOD, {}); p.rr(94, 92, 4, 14, 0, WOOD, {}); p.rr(30, 76, 22, 8, 2, ramp('#f0e8d8')); for (let k = 0; k < 3; k++) { p.line(36 + k * 6, 68, 36 + k * 6, 82, HX('#c8b080')); p.ell(36 + k * 6, 70, 2.4, 2.4, [[250, 190, 210], [250, 250, 240], [150, 200, 110]][k], { flat: 1 }); p.ell(36 + k * 6, 74, 2.4, 2.4, [[250, 190, 210], [250, 250, 240], [150, 200, 110]][(k + 1) % 3], { flat: 1 }); } }, { k: .6 }); },
@@ -194,7 +236,7 @@
     [[884, 840], [1160, 840], [900, 680]].forEach(([x, y]) => { place(ART.ishidoro(), x, y, { lamp: 1 }); blockC(x, y - 4, 13); });
     // calle de machiya
     const houses = [[450, 760, '#2e4a8a', 'Posada del Grulla', 0, 1], [450, 980, '#3a3a3a', 'Herrería Tetsu', 1, 1], [830, 760, '#c8302e', 'Dulces de Sachi', 2, 0], [830, 980, '#5a3a7a', 'Casa de té', 3, 0]];
-    const SH = houses.map(([x, y, col, name, s2, k]) => { place(ART.machiya(s2, { noren: col, kanban: k }), x, y); block(x - 106, y - 70, x + 106, y); const nr = place(ART.norenSpr(col, s2 % 2), x, y - 58, { k: 'tree', kind: 'noren', amp: 1.4, noren: 1 }); nr.y = y + 1; nr.ay2 = 58; [-1, 1].forEach(sd => place(ART.chochin(s2 === 2 ? '#e0402e' : '#f0e2c0'), x + sd * 46, y - 40, { k: 'swing', ph: s2 + sd })); return { x, y, name }; });
+    const SH = houses.map(([x, y, col, name, s2, k]) => { place(ART.machiya(s2, { noren: col, kanban: k }), x, y); block(x - 106, y - 70, x + 106, y); return { x, y, name }; });
     place(ART.kasa(), 920, 780, {}); blockC(925, 770, 10);
     // árboles del jardín
     [[200, 600, 'broad'], [1100, 560, 'momiji'], [180, 860, 'momiji'], [1110, 960, 'broad'], [330, 420, 'momiji'], [1120, 380, 'broad'], [170, 330, 'broad']].forEach(([x, y, k], i) => { place(bigTree(i + 20, k, 150, 170), x, y, { k: 'tree', kind: k, amp: .8 }); blockC(x, y - 4, 12); });
@@ -228,8 +270,7 @@
     const ground = document.createElement('canvas'); ground.width = TW; ground.height = TH; ground.getContext('2d').putImageData(new ImageData(D, TW, TH), 0, 0);
     const mm = document.createElement('canvas'); mm.width = TW / 8; mm.height = TH / 8; const mg = mm.getContext('2d'); mg.imageSmoothingEnabled = true; mg.drawImage(ground, 0, 0, mm.width, mm.height); mg.fillStyle = '#3a4258'; [[430, 150, 850, 262], [925, 220, 1015, 300], [230, 250, 370, 300], [344, 690, 556, 760], [344, 910, 556, 980], [724, 690, 936, 760], [724, 910, 936, 980]].forEach(([a, b, c, d]) => mg.fillRect(a / 8, b / 8, (c - a) / 8, (d - b) / 8));
     O.sort((a, b) => a.y - b.y); const BK = 64, buckets = Array.from({ length: Math.ceil(TH / BK) + 8 }, () => []); O.forEach(o => buckets[clamp(Math.floor(o.y / BK), 0, buckets.length - 1)].push(o)); let maxH = 0; O.forEach(o => maxH = Math.max(maxH, o.spr.h));
-    // el noren se dibuja colgado bajo el alero (su base real es la de la casa)
-    O.forEach(o => { if (o.noren) { o.spr = Object.assign({}, o.spr, { ay: o.spr.h + o.ay2 - 2 }); } if (o.k === 'swing') { const s0 = o.spr; o.k = 'tree'; o.kind = 'farol'; o.amp = 2.4; o.spr = Object.assign({}, s0, { cb: s0.h }); } if (o.flip) { const c2 = document.createElement('canvas'); c2.width = o.spr.w; c2.height = o.spr.h; const g2 = c2.getContext('2d'); g2.translate(o.spr.w, 0); g2.scale(-1, 1); g2.drawImage(o.spr.cv, 0, 0); o.spr = Object.assign({}, o.spr, { cv: c2 }); } });
+    O.forEach(o => { if (o.flip) { const c2 = document.createElement('canvas'); c2.width = o.spr.w; c2.height = o.spr.h; const g2 = c2.getContext('2d'); g2.translate(o.spr.w, 0); g2.scale(-1, 1); g2.drawImage(o.spr.cv, 0, 0); o.spr = Object.assign({}, o.spr, { cv: c2 }); } });
     const blocked = (x, y) => { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= TW || y >= TH) return true; if (BL[y * TW + x]) return true; for (const a of AC) if (Math.abs(a.x - x) < 9 && Math.abs(a.y - y) < 5) return true; return false; };
     const nearHouse = (x, y) => SH.find(h => Math.abs(h.x - x) < 40 && y > h.y - 4 && y < h.y + 26);
     const lift = (x, y) => inR(x, y, DECK) ? Math.sin(clamp((x - 1020 + 155) / 310, 0, 1) * Math.PI) * 30 : 0;
