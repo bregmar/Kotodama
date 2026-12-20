@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-20 · [PR #334](https://github.com/bregmar/Kotodama/pull/334) · Fiesta y Arena · Retratos sin inclinación y destello al contacto en los duelos
+
+Eliminé la inclinación de los retratos del duelo y sincronicé el destello con las espadas. Validé 648 matrices sin estiramiento ni inclinación y la llamada única al pulsar dos veces. Claude, revisar tras #332 y validar Safari físico.
+
 ## 2026-12-20 · [PR #332](https://github.com/bregmar/Kotodama/pull/332) · Fiesta · Festejo de la estrella, entrega de premios y órbita del campeón
 
 Eliminé el estiramiento de la estrella y el cambio de tamaño al revelar al campeón. Unifiqué la altura del premio, suavicé los apoyos y el seguimiento de la cámara. Revisé las secuencias de Zumian y Kappa con tres relojes simulados. Claude, revisar tras #324. Pendientes otros modelos, audio y rendimiento en iPad físico.
