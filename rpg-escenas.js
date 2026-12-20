@@ -48,6 +48,19 @@
 .ce-box.on{opacity:1}
 .ce-face{flex:none;width:clamp(74px,12vw,112px);aspect-ratio:1;align-self:center;background:radial-gradient(#4a3670,#2a1d44);border:3px solid #1a0f22;box-shadow:inset 0 0 0 2px #8a6ab0;image-rendering:pixelated}
 .ce-face.no{display:none}
+.ce-pf{flex:none;position:relative;width:clamp(112px,16.5vw,192px);aspect-ratio:1;align-self:flex-end;margin:-64px 2px -4px -6px;display:none}
+.ce-pf.on{display:block}
+.ce-pf::before{content:"";position:absolute;inset:16% 0 0;border-radius:10px 10px 4px 4px;background:radial-gradient(120% 90% at 50% 30%,color-mix(in srgb,var(--c,#8a6ab0) 55%,#2a1d44),#1a1030 78%);border:3px solid #f1d58a;box-shadow:0 0 0 3px #1a0f22,inset 0 0 0 2px #6b4a8a,inset 0 -18px 30px #0007}
+.ce-pf::after{content:"";position:absolute;inset:16% 0 0;border-radius:10px 10px 4px 4px;background:linear-gradient(160deg,#fff3 0,#fff0 40%);pointer-events:none}
+.ce-pf img{position:absolute;left:-4%;bottom:0;width:108%;height:auto;clip-path:inset(-60% -60% 0 -60%);transform-origin:50% 100%;animation:cePfBr 3.2s ease-in-out infinite;filter:drop-shadow(0 3px 0 #1a0f22aa);z-index:1;opacity:1;transition:opacity .12s}
+.ce-pf img.ld{opacity:0}
+.ce-pf.in img{animation:cePfIn .32s cubic-bezier(.2,1.4,.4,1),cePfBr 3.2s ease-in-out .32s infinite}
+.ce-pf.pop img{animation:cePfPop .3s cubic-bezier(.2,1.6,.4,1),cePfBr 3.2s ease-in-out .3s infinite}
+.ce-pf.g1 img{filter:grayscale(1) drop-shadow(0 3px 0 #1a0f22aa)}.ce-pf.g2 img{filter:grayscale(1) brightness(.75) contrast(.9) drop-shadow(0 3px 0 #1a0f22aa)}
+@keyframes cePfIn{0%{transform:translateX(-22px) scale(.92);opacity:0}100%{transform:none;opacity:1}}
+@keyframes cePfPop{0%{transform:scale(1.09,.94)}60%{transform:scale(.98,1.03)}100%{transform:none}}
+@keyframes cePfBr{0%,100%{transform:none}50%{transform:scale(1.008,1.016)}}
+.ce-box.pf .ce-name{margin-left:-2px}
 .ce-txt{flex:1;display:flex;flex-direction:column;min-width:0}
 .ce-name{align-self:flex-start;margin:-30px 0 6px -4px;padding:3px 14px 4px;font-weight:900;font-size:clamp(14px,2.1vw,19px);letter-spacing:.05em;background:#1a0f22;border:3px solid currentColor;box-shadow:0 3px 0 #0008;text-shadow:2px 2px 0 #000}
 .ce-line{font-size:clamp(17px,2.6vw,25px);line-height:1.38;text-shadow:2px 2px 0 #1a0f22;white-space:pre-wrap}
@@ -101,7 +114,7 @@
 .ce-card.on .ce-sello b{transform:none;opacity:1}
 .ce-diario{max-width:min(90vw,560px);background:linear-gradient(#f6efdf,#e6d8bc);color:#2a1a10;border-color:#8a6a40;box-shadow:0 0 0 3px #2a1a10,0 10px 0 3px #000a}
 .ce-diario small{color:#8a4a20}.ce-diario p{font-family:"Hiragino Mincho ProN","Yu Mincho",Georgia,serif;font-style:italic;font-size:clamp(17px,2.4vw,21px)}
-@media (max-height:520px){.ce-box{min-height:96px;padding:10px 14px 12px}.ce-line{font-size:16px}.ce-face{width:68px}}
+@media (max-height:520px){.ce-box{min-height:96px;padding:10px 14px 12px}.ce-line{font-size:16px}.ce-face{width:68px}.ce-pf{width:96px;margin-top:-40px}}
 `;
   let styled = false; const style = () => { if (styled) return; styled = true; const s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s); };
 
@@ -195,6 +208,25 @@
     let hl = cv.width, hr = 0; for (let y = top; y < Math.min(cv.height, top + 12); y++) for (let x = 0; x < cv.width; x++) if (d[(y * cv.width + x) * 4 + 3]) { if (x < hl) hl = x; if (x > hr) hr = x; }
     const sz = Math.max(24, Math.min(34, Math.round((r - l) * .75))); const cx = Math.round((hl + hr) / 2); if (id === 'silencio') top += 6; const c = document.createElement('canvas'); c.width = sz; c.height = sz; c.getContext('2d').drawImage(cv, cx - sz / 2, top - 2, sz, sz, 0, 0, sz, sz); return (PORT[id] = c); };
 
+  // ------------------------------------------------------------------ caras premium (pedido de Mario 2026-12-20): retrato 3D con la expresión de la escena
+  // img/rpg/caras/<id>-<emo>.webp. Si falta la expresión se usa neutral; si falta el personaje, el retrato pixel de siempre.
+  const CARAS = (() => { const all = ['neutral', 'happy', 'sad', 'cry', 'angry', 'shock', 'focus', 'wow'], o = {};
+    'kaito zumian ino tengu kappa kitsune geisha neko raijin ryu kodama komaa komaun fenix'.split(' ').forEach(h => o[h] = all);
+    Object.assign(o, { monje: ['neutral', 'happy', 'sad', 'cry'], grulla: ['neutral', 'happy', 'sad'], hozan: ['neutral', 'happy', 'sad'], padre: ['neutral', 'happy', 'angry', 'sad'], ume: ['neutral', 'happy', 'sad'],
+      ren: ['neutral', 'happy', 'sad', 'cry', 'angry', 'shock'], mugon: ['neutral', 'angry'], koji: ['neutral', 'happy'], mono: ['neutral', 'happy'], tortuga: ['neutral', 'happy'], voz: ['neutral'], silencio: ['neutral', 'angry'] });
+    'mudoni olvidra'.split(' ').forEach(v => o[v] = ['neutral', 'angry']); 'enredo ruidon reybrote zumbido'.split(' ').forEach(v => o[v] = ['neutral']);
+    'haru sabu gen akane okami momo daichi otohime jokei yuki mori fumiko'.split(' ').forEach(v => o[v] = ['neutral', 'happy']);
+    return o; })();
+  const CARA_ALIAS = { tetsu: 'padre', kame: 'tortuga', samurai: 'kaito', inoshishi: 'ino' };
+  // expresiones parecidas cuando un personaje no tiene la pedida
+  const EMO_NEAR = { wow: ['happy', 'shock'], cry: ['sad'], shock: ['wow', 'sad'], focus: ['angry'], angry: ['focus'], sad: ['cry'], happy: ['wow'] };
+  const caraUrl = (id, emo) => { id = CARA_ALIAS[id] || id; const l = CARAS[id]; if (!l || localStorage.kRpgCaras === '0') return null; let e = emo && l.includes(emo) ? emo : null;
+    if (!e && emo) e = (EMO_NEAR[emo] || []).find(x => l.includes(x)); return 'img/rpg/caras/' + id + '-' + (e || 'neutral') + '.webp'; };
+  const CIMG = {};
+  const caraImg = (url) => { if (!url) return null; if (!CIMG[url]) { const im = new Image(); im.decoding = 'async'; im.src = url; CIMG[url] = im; } return CIMG[url]; };
+  const preCaras = (steps) => { const walk = (a) => { if (!Array.isArray(a)) return; if (a[0] === 'say' && typeof a[1] === 'string') caraImg(caraUrl(a[1], a[3])); else a.forEach(walk); }; try { walk(steps); } catch (e) { } };
+  K.rpgCaras = { url: caraUrl, img: caraImg, has: (id) => !!CARAS[CARA_ALIAS[id] || id] };
+
   // ------------------------------------------------------------------ fondos pixel por lugar
   const SKY = {
     noche: ['#0a0920', '#121034', '#1c1846', '#2a2254', '#3a2e62', '#4a3a6a'], dia: ['#4f96dc', '#64a8e6', '#7cbaee', '#9accf2', '#bcdff6', '#dcefff'],
@@ -271,8 +303,8 @@
   // ------------------------------------------------------------------ escenario
   let S = null; // estado de la escena abierta
   const open = (opts) => { style(); if (S) return S; const root = document.createElement('div'); root.className = 'ce-root'; document.body.appendChild(root); const cv = document.createElement('canvas'); cv.className = 'ce-cv'; root.appendChild(cv); const ui = document.createElement('div'); ui.className = 'ce-ui'; root.appendChild(ui);
-    ui.innerHTML = `<div class="ce-box"><canvas class="ce-face" width="30" height="30"></canvas><div class="ce-txt"><div class="ce-name"></div><div class="ce-line"></div></div><i class="ce-next"></i></div><button class="ce-skip"><em>+</em>Saltar</button>`;
-    S = { root, cv, g: cv.getContext('2d'), ui, box: ui.querySelector('.ce-box'), face: ui.querySelector('.ce-face'), nm: ui.querySelector('.ce-name'), ln: ui.querySelector('.ce-line'), cast: {}, parts: [], fx: [], bg: null, place: null, bgo: {}, opts, skipping: false, adv: null, t0: performance.now(), shake: 0, flash: 0, grey: 0, closed: false, pads: {} };
+    ui.innerHTML = `<div class="ce-box"><div class="ce-pf"><img alt=""></div><canvas class="ce-face" width="30" height="30"></canvas><div class="ce-txt"><div class="ce-name"></div><div class="ce-line"></div></div><i class="ce-next"></i></div><button class="ce-skip"><em>+</em>Saltar</button>`;
+    S = { root, cv, g: cv.getContext('2d'), ui, box: ui.querySelector('.ce-box'), face: ui.querySelector('.ce-face'), pf: ui.querySelector('.ce-pf'), pfi: ui.querySelector('.ce-pf img'), nm: ui.querySelector('.ce-name'), ln: ui.querySelector('.ce-line'), cast: {}, parts: [], fx: [], bg: null, place: null, bgo: {}, opts, skipping: false, adv: null, t0: performance.now(), shake: 0, flash: 0, grey: 0, closed: false, pads: {} };
     const fit = () => { const sw = innerWidth, sh = innerHeight; const portrait = sh > sw * 1.1; const SC = Math.max(2, Math.round(Math.min(sw, sh) / (portrait ? 190 : 240))); S.SC = SC; S.W = Math.ceil(sw / SC); S.H = Math.ceil(sh / SC); cv.width = S.W; cv.height = S.H; cv.style.width = S.W * SC + 'px'; cv.style.height = S.H * SC + 'px'; S.portrait = portrait; S.gy = Math.round(S.H * (portrait ? .6 : .7)); S.g.imageSmoothingEnabled = false; if (S.place) S.bg = makeBG(S.place, S.bgo, S.W, S.H, S.gy); };
     S.fit = fit; fit(); addEventListener('resize', fit);
     const tap = (e) => { if (e.target.closest && e.target.closest('button')) return; advance(); }; root.addEventListener('pointerdown', tap);
@@ -341,7 +373,11 @@
     S.adv = null; render(total); box.classList.add('done'); await waitAdv(700 + total * 28); };
   const say = async (id, txt, emo, kind) => { const box = S.box, w = who(id); const c = S.cast[id]; if (c) { c.pose = EMO_ANIM[emo] || 'idle'; if (emo === 'cry') c.emote = { k: 'lagrima', t0: performance.now() }; if (emo === 'shock') c.emote = { k: 'alerta', t0: performance.now() }; if (emo === 'angry') c.emote = { k: 'enojo', t0: performance.now() }; }
     box.className = 'ce-box on' + (kind === 'narr' ? ' narr' : kind === 'papel' ? ' papel' : ''); S.nm.textContent = kind === 'narr' ? 'El monje recuerda' : w.n; S.nm.style.color = kind === 'narr' ? '' : w.c; S.nm.style.display = '';
-    const pc = kind === 'narr' ? null : portrait(id); S.face.classList.toggle('no', !pc); if (pc) { S.face.width = pc.width; S.face.height = pc.height; const fg = S.face.getContext('2d'); fg.clearRect(0, 0, pc.width, pc.height); fg.drawImage(c && c.grey ? greyOf(pc, c.grey === 2) : pc, 0, 0); }
+    const cu = kind === 'narr' ? null : caraUrl(id, emo), pf = S.pf; if (cu) { const prev = S.pfKey || ''; const im = caraImg(cu); pf.style.setProperty('--c', w.c || '#8a6ab0'); pf.classList.add('on'); pf.classList.toggle('g1', !!(c && c.grey === 1 || c && c.grey === true)); pf.classList.toggle('g2', !!(c && c.grey === 2));
+      if (S.pfi.getAttribute('src') !== cu) { S.pfi.classList.toggle('ld', !im.complete); S.pfi.onload = () => S.pfi.classList.remove('ld'); S.pfi.onerror = () => { pf.classList.remove('on'); S.face.classList.remove('no'); }; S.pfi.src = cu; }
+      const anim = prev.split('|')[0] !== id ? 'in' : prev !== id + '|' + cu ? 'pop' : ''; pf.classList.remove('in', 'pop'); if (anim && !S.skipping) { void pf.offsetWidth; pf.classList.add(anim); } S.pfKey = id + '|' + cu; box.classList.add('pf'); S.face.classList.add('no'); }
+    else { pf.classList.remove('on'); S.pfKey = ''; }
+    const pc = kind === 'narr' || cu ? null : portrait(id); if (!cu) S.face.classList.toggle('no', !pc); if (pc) { S.face.width = pc.width; S.face.height = pc.height; const fg = S.face.getContext('2d'); fg.clearRect(0, 0, pc.width, pc.height); fg.drawImage(c && c.grey ? greyOf(pc, c.grey === 2) : pc, 0, 0); }
     await typeLine(txt, kind); if (c) c.pose = 'idle'; };
   const hideBox = () => { S.box.className = 'ce-box'; };
   const card = (html, o = {}) => new Promise(res => { hideBox(); const e = document.createElement('div'); e.className = 'ce-card'; e.innerHTML = `<div class="ce-panel ${o.cls || ''}">${html}${o.btn === false ? '' : `<div class="ce-btns"><button class="ce-b"><span><b>A</b></span>${o.btn || 'Seguir'}</button></div>`}</div>`; S.ui.appendChild(e); requestAnimationFrame(() => e.classList.add('on'));
@@ -409,7 +445,7 @@
 
   // ------------------------------------------------------------------ intérprete de pasos
   let CUR = { ch: -1, t: '' };
-  const play = async (steps) => { for (let i = 0; i < steps.length; i++) { if (!S || S.closed) return false; const r = await step(steps[i]); if (r === false) return false; } return true; };
+  const play = async (steps) => { preCaras(steps); for (let i = 0; i < steps.length; i++) { if (!S || S.closed) return false; const r = await step(steps[i]); if (r === false) return false; } return true; };
   const step = async (s) => { const [k, a, b2, c2] = s; const now = performance.now();
     switch (k) {
       case 'bg': try { K.rpgMus && K.rpgMus.tema && K.rpgMus.tema(null); } catch (e) { } S.place = a; S.bgo = b2 || {}; S.parts = []; S.bg = makeBG(a, S.bgo, S.W, S.H, S.gy); try { dispatchEvent(new CustomEvent('kotodama:rpg-escena', { detail: { place: a, t: S.bgo.t, ch: CUR.ch } })); } catch (e) { } if (!S.skipping) { S.fade = 1; for (let f = 1; f >= 0; f -= .1) { S.fade = f; await sleep(30); } } S.fade = null; break;
