@@ -152,6 +152,7 @@
       for (let i = NUM.length - 1; i >= 0; i--) if (NUM[i].t > 1.1) NUM.splice(i, 1);
       g.restore();
       if (ring) drawRing(now);
+      for (const fn of DRAW) { try { g.save(); fn(g, dt, T); g.restore(); } catch (e) { console.warn(e); } }
       const fgL = LAY[LAY.length - 1]; g.drawImage(fgL.c, Math.round(-BG.PAD - camX * fgL.f + sx), sy);
       for (let i = 0; i < 18; i++) { const fx = (E.hash(i, 1) * W + Math.sin(T * .5 + i) * 14 + T * 3 * (i % 3 - 1) + W * 4) % W, fy = BG.hz + 4 + E.hash(i, 2) * (H - BG.hz) * .7 + Math.sin(T * .8 + i * 3) * 6; const on = (Math.sin(T * 2 + i * 1.7) + 1) / 2; if (on < .3) continue; g.fillStyle = `rgba(255,220,120,${on * .35})`; g.fillRect(Math.round(fx) - 1, Math.round(fy), 3, 1); g.fillRect(Math.round(fx), Math.round(fy) - 1, 1, 3); g.fillStyle = `rgba(255,250,200,${on})`; g.fillRect(Math.round(fx), Math.round(fy), 1, 1); }
       for (let i = 0; i < 10; i++) { const lx = (E.hash(i, 9) * W * 1.3 + T * (8 + i)) % (W + 20) - 10, ly = (E.hash(i, 8) * H + T * (10 + i * 2)) % H; g.fillStyle = i % 2 ? '#c8783a' : '#e0a050'; g.fillRect(Math.round(lx), Math.round(ly), 2, 1); }
@@ -189,7 +190,11 @@
       num(t.x, t.y - 14, d, t.side ? '#ffd27a' : '#ff7a8a', crit); const dir = t.side ? 1 : -1; tween(.3, (k) => { t.dx = dir * Math.sin(k * Math.PI) * 5; }).then(() => { t.dx = 0; if (t.hp > 0) t.anim = 'idle'; });
       if (!a.side) a.ki = Math.min(KCOST, a.ki + (opt.tm ? 14 : 6)); upd();
       if (t.hp <= 0) setTimeout(() => { t.anim = 'ko'; SX.ko(); sparks(t.x, t.y - 10, t.side ? '#a070ff' : '#ffffff', 24, 1.6); }, 200); return d; };
-    let curCat = null;
+    let curCat = null; const DRAW = [];
+    // ctx para cinemáticas de definitivos hechas fuera (K.rpgPx.ULT[fx] = async (ctx, heroe, poder) => {...})
+    const ctx = { get W() { return W; }, get H() { return H; }, get gy() { return gy; }, get SC() { return SC; }, get camX() { return camX; }, cv, g, root, hud, U, heroes, foes: () => alive(1), centerOf: (l) => centerOf(l), sleep, tween: (d, f) => tween(d, f),
+      hit: (a, t, p, o) => hit(a, t, p, Object.assign({ big: 1 }, o)), darkTo: (v, d) => darkTo(v, d), title: (k, n, w) => sumTitle(k, n, w), flash: (c) => flashScreen(c), sparks: (...x) => sparks(...x), debris: (...x) => debris(...x), dust: (...x) => dust(...x), ring: (...x) => ringFx(...x), call: (...x) => call(...x),
+      shake: (v) => { shake = Math.max(shake, v); }, hold: (v) => { hold = v; }, addDraw: (fn) => { DRAW.push(fn); return () => { const i = DRAW.indexOf(fn); if (i >= 0) DRAW.splice(i, 1); }; }, sfx: { SX, tone, noise }, sprite, GX, GY, FW, FH };
     const nameFoe = async (t) => { if (t.named || !B) return; t.named = true; t.kage = false; const nm = (B.SEAL[t.id] || {}).nombre || t.n; SX.win(); sparks(t.x, t.y - 20, '#fff6c0', 40, 2.4); ringFx(t.x, t.y - 10, '#fff6c0', 30, .6); t.n = nm; banner('名 ' + nm, '¡Recuperó su nombre! Recibe más daño'); };
     // pantalla de experiencia: sube de nivel solo, atributos de la clase y poderes nuevos
     const results = () => new Promise(async (done) => { if (!B) return done(); const foes = U.filter(u => u.side); const rows = [];
@@ -253,7 +258,7 @@
       if (!a.side && choice === 'combo') { const C = COMBOS[comboKey()]; if (C) { kizuna = 0; comboUsed = true; upd(); await C.run(); } return; }
       let pw, kind, p; if (a.side) { const sk = a.sk[Math.floor(Math.random() * a.sk.length)]; pw = { n: sk[0], fx: sk[2], k: sk[2] === 'spore' ? 'r' : 'm', area: sk[2] === 'spore' ? 'row' : 'one' }; p = sk[1]; } else { pw = PW(a.id, a.slots[choice]); p = pw.p; }
       kind = pw.fx; curCat = !a.side && B ? B.catOf(pw.fx) : null; call(pw.n, 'name'); await sleep(350);
-      if (pw.k === 'summon') { a.ki = 0; upd(); const f = ULT[pw.fx]; if (f) await f(a, pw); return; }
+      if (pw.k === 'summon') { a.ki = 0; upd(); const ext = K.rpgPx.ULT && K.rpgPx.ULT[pw.fx]; if (ext) { await ext(ctx, a, pw); BIG.length = 0; beam = null; dark = 0; DRAW.length = 0; return; } const f = ULT[pw.fx]; if (f) await f(a, pw); return; }
       if (pw.k === 'buff') { a.anim = 'cast'; a.dy = -6; await sleep(180); a.dy = 0; a.anim = 'idle'; shake = .6; SX.hit(true); ringFx(a.x, a.y, '#8fc0ff', 24); dust(a.x - 6, a.y, 1); dust(a.x + 6, a.y, -1);
         if (kind === 'stomp') { a.guard = 2; call('¡Atácame a mí!', 'name'); } else { heroes.forEach(u => u.shield = 2); } a.ki = Math.min(KCOST, a.ki + 10); upd(); await sleep(700); return; }
       if (kind === 'spore') { const tg = alive(foe).filter(u => u.row === (front(foe)[0] || {}).row); a.anim = 'wind'; SX.spore(); await sleep(250); a.anim = 'strike';
@@ -300,6 +305,7 @@
     K.rpgPx._close = () => { closed = true; root.remove(); removeEventListener('resize', fit); removeEventListener('keydown', key); };
   });
   // la llama el mapa (rpg-mapa.js): {place, foes:['hongo','jagu',...]} → promesa {win}; quita su propia capa al terminar
+  K.rpgPx.ULT = K.rpgPx.ULT || {};
   const battle = (o = {}) => demo(Object.assign({}, o, { selfClose: true }));
   K.rpgPx.demo = demo; K.rpgPx.battle = battle; K.rpgPx.icon = icon;
 })();
