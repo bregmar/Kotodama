@@ -33,12 +33,14 @@
         if (an === 'idle') q.sq = [0, 0, 1, 1][i]; if (an === 'wind') q.sq = 2; if (an === 'strike') q.sq = -1;
         PAINT[id](p, q, m.gx, m.gy, m); if (m.tint) tintPx(p, m.tint[0], m.tint[1]); p.outline(m.dark || [22, 12, 34], .72, glow); const cv = p.canvas();
         const w = document.createElement('canvas'); w.width = m.w; w.height = m.h; const g = w.getContext('2d'); g.drawImage(cv, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, m.w, m.h); out[an].push({ cv, white: w }); } }
+    // los pétalos del sello y la flecha van justo encima de la cabeza: se mide el primer renglón con pixeles
+    if (!m.headAuto) { const c = out.idle[0].cv, d = c.getContext('2d').getImageData(0, 0, m.w, m.h).data; let top = 0; find: for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) if (d[(y * m.w + x) * 4 + 3] > 200) { top = y; break find; } m.head = Math.min(m.gy + 6, Math.max(30, m.gy - top + 12)); m.headAuto = 1; }
     out.meta = m; return (SPR[key] = out); };
   E.sprite = (id, opts = {}) => { if (typeof id === 'string' && id.indexOf('sombra:') === 0) shadowOf(id); return META[id] ? build(id, opts) : base(id, opts); };
 
   // sombra de un héroe (guardián de su santuario): el mismo dibujo teñido de violeta
   const HSTAT = { kaito: [105, 21, 11, 13], zumian: [150, 17, 16, 8], ino: [125, 23, 12, 10] };
-  const shadowOf = (id) => { if (META[id]) return; const h = id.slice(7); const src = C[h] ? h : 'kaito'; const nm = (window.KRPGX && KRPGX.HEROES[h] && KRPGX.HEROES[h].n) || h.charAt(0).toUpperCase() + h.slice(1); const s = HSTAT[h] || [125, 20, 12, 11];
+  const shadowOf = (id) => { if (META[id]) return; let h = id.slice(7); if (!C[h] && E.HSTAT) for (const k in E.HSTAT) if ((E.HSTAT[k].n || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') === h.normalize('NFD').replace(/[\u0300-\u036f]/g, '')) h = k; const src = C[h] ? h : 'kaito'; const nm = (window.KRPGX && KRPGX.HEROES[h] && KRPGX.HEROES[h].n) || h.charAt(0).toUpperCase() + h.slice(1); const hs = (E.HSTAT || {})[h]; const s = HSTAT[h] || (hs ? [hs.hp, hs.atk, hs.def, hs.spd] : [125, 20, 12, 11]);
     foe(id, { meta: { tint: ['#3a2a6a', .62] }, paint: (p, q, X, G) => { const ox = p.ox, oy = p.oy; p.ox = X - GX; p.oy = G - GY; C[src](p, q); p.ox = ox; p.oy = oy; },
       stat: { n: 'Sombra de ' + nm, hp: s[0], atk: s[1], def: s[2], spd: s[3], sk: [['Golpe Sombra', 1.1, 'claw'], ['Eco Oscuro', .7, 'spore']], fcol: ['#b080ff', '#4a2a8a'] },
       seal: { w: ['palabra'], s: [], nombre: nm + ', tu propio reflejo' } }); };
