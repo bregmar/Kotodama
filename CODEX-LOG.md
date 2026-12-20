@@ -23,3 +23,7 @@ Añadí previsión de turno, ajuste de precisión, indicadores y transición del
 ## 2026-12-20 · [PR #307](https://github.com/bregmar/Kotodama/pull/307) · Fiesta · La mandíbula acompaña las voces en español e inglés
 
 Sincronicé la mandíbula de las 11 caras de Fiesta con boca medida a la intensidad de sus voces. Probé Kitsune en español y Zumian en inglés en Chromium, con cortes y pausas. Para Claude, integrar tras #306 junto a los otros cambios paralelos conservando las entradas del registro. Pendientes medir las bocas restantes y verificar latencia en iPad y Bluetooth.
+
+## 2026-12-20 · [PR #319](https://github.com/bregmar/Kotodama/pull/319) · Fiesta y Arena · Reflejos que siguen la cámara y parpadeos suaves
+
+Reuní reflejos por ojo, ajusté su respuesta al giro y suavicé el parpadeo. Las cinco caras de Fiesta sin boca medida acompañan la voz con la mirada. Probé seis modelos de Fiesta y Alci0 de Arena. Para Claude, conservar esta entrada tras #307. Pendientes las caras sin mediciones y el rendimiento en iPad.
