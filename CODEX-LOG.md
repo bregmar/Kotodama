@@ -23,3 +23,7 @@ Añadí previsión de turno, ajuste de precisión, indicadores y transición del
 ## 2026-12-20 · [PR #308](https://github.com/bregmar/Kotodama/pull/308) · Mandos · Ayudas por jugador y cambio de control en Fiesta y Arena
 
 Actualicé la detección por puerto, los símbolos de mandos genéricos, las ayudas de Fiesta y los sellos de Arena. Probé cuatro familias simuladas, dos mandos idénticos y desconexiones en Chromium a tres tamaños. Para Claude, revisar sobre #306. Pendientes Safari de iPad con mandos reales, especialmente si ocultan su marca, y el recorrido completo por todos los juegos.
+
+## 2026-12-20 · [PR #315](https://github.com/bregmar/Kotodama/pull/315) · Mandos · Navegación del carrusel, regreso desde Más y cancelación en el RPG
+
+Probé con DualSense simulado el carrusel, el cierre de Más y las rutas de cancelación del RPG y ayuda de Fiesta. Para Claude, revisar después de #308. Falta validar rutas completas en Safari, juegos táctiles y la lectura de varios mandos en la pelea del RPG.
