@@ -442,7 +442,7 @@
         const cols = ['#d8402e', '#e88a2a', '#3a6ad8', '#2a8a6a', '#c83a8a', '#8a4ac8'];
         for (let i = 0; i < 5; i++) { const y = 960 + i * 104; [[480, 0], [720, 1]].forEach(([x, s]) => { const k = i * 2 + s; place(KS.yatai(k + 20, cols[k % 6], goods[k % goods.length]), x, y, { glow: { dy: -62, r: 12, c: '255,190,110', a: .1 } }); block(x - 50, y - 44, x + 50, y - 2); }); }
         // casas de comerciantes detrás de los puestos
-        [[300, 1000], [300, 1240], [300, 1480], [900, 1000], [900, 1240], [900, 1480]].forEach(([x, y], i) => { place(ART.machiya(i + 4, { noren: ['#2e4a8a', '#c8302e', '#5a3a7a', '#2a6a4a', '#3a3a3a', '#a85a2a'][i], kanban: i % 2 }), x, y); block(x - 106, y - 70, x + 106, y); const nr = place(ART.norenSpr(['#2e4a8a', '#c8302e', '#5a3a7a', '#2a6a4a', '#3a3a3a', '#a85a2a'][i], i % 2), x, y - 58, { k: 'tree', kind: 'noren', amp: 1.4 }); nr.y = y + 1; nr.spr = Object.assign({}, nr.spr, { ay: nr.spr.h + 56 }); });
+        [[300, 1000], [300, 1240], [300, 1480], [900, 1000], [900, 1240], [900, 1480]].forEach(([x, y], i) => { place(ART.machiya(i + 4, { noren: ['#2e4a8a', '#c8302e', '#5a3a7a', '#2a6a4a', '#3a3a3a', '#a85a2a'][i], kanban: i % 2 }), x, y); block(x - 106, y - 70, x + 106, y); });
         // Hōzōmon
         place(KS.hozomon(), 600, 850); block(420, 810, 556, 850); block(644, 810, 780, 850); block(436, 800, 764, 812);
         // plaza del templo

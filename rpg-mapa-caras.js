@@ -132,7 +132,7 @@
       // de lado: muro medianero de estuco, alero bajo (hisashi) hacia el frente, tejado que sube
       const sw = 100, scx = 50, hh = h; const fr = k === 1 ? -1 : 1; return mkSpr(sw, hh, (p) => { const g = hh - 2;
         p.rr(12, g - 140, sw - 24, 140, 0, WALL); for (let y = g - 64; y < g - 4; y++) for (let x = 12; x < sw - 12; x++) p.set(x, y, (x % 5 === 0) ? DK[0] : mix(DK[1], WOOD[1], .35)); p.line(12, g - 64, sw - 13, g - 64, WOOD[1]); p.rr(12, g - 6, sw - 24, 4, 0, STONE, {});
-        p.rr(12, g - 140, 5, 140, 0, WOOD[1], { flat: 1 }); p.rr(sw - 17, g - 140, 5, 140, 0, WOOD[1], { flat: 1 }); p.rr(scx - 9, g - 118, 18, 14, 1, WOOD[1]); for (let x = scx - 7; x < scx + 8; x += 3) p.line(x, g - 117, x, g - 105, WOOD[3]);
+        p.rr(12, g - 140, 5, 140, 0, WOOD[1], { flat: 1 }); p.rr(sw - 17, g - 140, 5, 140, 0, WOOD[1], { flat: 1 }); p.rr(scx - 9, g - 118, 18, 14, 1, WOOD[1]); for (let x = scx - 7; x < scx + 8; x += 3) p.line(x, g - 117, x, g - 105, HX('#ffcf78'), 2);
         // alero bajo del frente (hisashi) visto de canto
         const hx = fr < 0 ? 0 : sw - 22; p.poly(fr < 0 ? [[hx, g - 88], [hx + 22, g - 100], [hx + 22, g - 94], [hx + 2, g - 82]] : [[hx, g - 100], [hx + 22, g - 88], [hx + 20, g - 82], [hx, g - 94]], TILE);
         if (o.noren) { const NR = ramp(o.noren); const nx = fr < 0 ? 2 : sw - 8; p.rr(nx, g - 82, 6, 28, 0, NR); }
