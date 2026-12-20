@@ -143,3 +143,7 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-20 · [PR #343](https://github.com/bregmar/Kotodama/pull/343) · Fiesta · Reintentar el vídeo con el mando y confirmar una sola vez
+
+Añadí reintento de vídeo con mando, foco visible, lectura del texto con palanca y salida con bloqueo de pulsaciones duplicadas. Chromium con dos mandos simulados a tres tamaños. Claude, revisar sobre v405 y probar en Safari con audio y mandos físicos, en especial si el sistema exige un gesto táctil para el vídeo.
