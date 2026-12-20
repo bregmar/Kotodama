@@ -354,13 +354,15 @@ const pjMon = async (k, h) => {
     if (g.userData.post) try { g.userData.post(dt); } catch (e) { } } }; // post: el minijuego ajusta huesos después de la animación (p. ej. brazos que suben la bandera)
   g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; mixer.stopAllAction(); active.clear(); active.add(a); blend = null; gazing = false; cur = null; a.reset(); a.setEffectiveTimeScale(1); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); relax(rest); return 1; };
   g.userData.has = (n) => !!acts[n];
+  // La vitrina puede expresar una reacción sin pedir una pista de brazos.
+  g.userData.saludo = (happy) => { if (CA) CA.set(happy ? 'win' : 'smile', 1.4); };
   // para el control de cada quien: qué animación lleva y a qué ritmo; y forzar una animación (en el control se repite la de la pantalla grande)
   g.userData.anim = () => { const n = Object.keys(acts).find(x => acts[x] === cur) || 'idle'; return [n, cur ? +cur.timeScale.toFixed(2) : 1]; };
   g.userData.force = (n, ts = 1) => { if (CA) CA.act(n, 2.5); if (!acts[n]) return; go(n, .2, n === 'jump' || n === 'cheer' ? .2 : 0); if (cur) cur.timeScale = ts; until = performance.now() + 864e5; };
   g.userData.act = (n, secs) => { if (K.VOZ) K.VOZ.act(k, n, g); if (FACE && n === 'jump') sfx.whoosh(); if (n === 'bow' && k !== 'samurai' && k !== 'monje' && k !== 'geisha' || n === 'skip') n = 'cheer'; if (n === 'cheer' && acts.banzai) { const C = G.FZ_ANIM.CHEERS.filter(x => acts[x] && !(x === 'cheer' && k === 'inoshishi')); n = C[Math.floor(Math.random() * C.length)]; } /* festejos variados (CC0 + hechos aquí) */ else if (n === 'cheer' && k === 'inoshishi') n = 'jump'; /* su brazo derecho estira la ropa al festejar */ if (CA) CA.act(n, n === 'jump' ? .6 : secs || ONCE[n]); if (!acts[n]) return; go(n, n === 'jump' || n === 'hurt' ? .13 : .24, n === 'jump' || n === 'cheer' ? .2 : 0); until = performance.now() + 1000 * (secs || ONCE[n] || 2); };
   g.userData.mood = (n, secs) => { if (K.VOZ) K.VOZ.mood(k, n, g); return CA && CA.set(n, secs); }; /* voz propia del personaje (voces.js) */ // gesto de la cara: happy, win, sad, cry, angry, hurt, dizzy, wow, focus, effort, smile, sleep
   m.traverse(o => { if (o.isSkinnedMesh || o.isMesh) o.onBeforeRender = () => { if (!A.seen || !MIX.has(A)) mixOn(A); A.seen = performance.now(); }; });
-  go('idle', 0, Math.random() * 3); mixer.update(0); return g;
+  go('idle', 0, Math.random() * 3); mixer.update(0); relax(rest); return g;
 };
 const act = (o, n, secs) => o && o.userData && o.userData.act && o.userData.act(n, secs);
 // girar suave hacia un ángulo (en vez de voltear de golpe): k = qué tan rápido
@@ -1721,25 +1723,84 @@ const csStage = (host) => {
   const PX = G.FZ_SEL && G.FZ_SEL.stage ? G.FZ_SEL.stage(TH, s, cam) : null;
   const disc = new TH.Mesh(new TH.CylinderGeometry(1.15, 1.25, .16, 48), new TH.MeshStandardMaterial({ color: 0xfff0dc, roughness: .5 })); disc.position.y = -.08; if (!PX) s.add(disc);
   const ring = new TH.Mesh(new TH.TorusGeometry(1.2, .05, 10, 64), new TH.MeshStandardMaterial({ color: 0xff4d6d, emissive: 0xff4d6d, emissiveIntensity: .5 })); ring.rotation.x = Math.PI / 2; if (!PX) s.add(ring);
-  const root = new TH.Group(); s.add(root); let cur = null, spin = 0, t0 = performance.now(), pop = 1, dead = false;
+  // La mano de algunos modelos comparte vértices con la cadera. En primer
+  // plano, mantener su respiración y hacer el gesto con la mirada y el porte.
+  const root = new TH.Group(), pose = new TH.Group(); s.add(root); root.add(pose);
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let cur = null, t0 = performance.now(), prev = t0, dead = false;
+  let start = 0, greetAt = 0, style = '', yaw = 0, tilt = 0, lift = 0, turn = 0;
+  const visits = new Map();
+  const greet = (n, confirm) => {
+    greetAt = 0;
+    if (!cur) return;
+    const u = cur.userData;
+    if (!u.saludo || u.flyer || ['tanuki','zumian','samurai'].includes(u.pj)) {
+      act(cur, n, 3); return;
+    }
+    u.saludo(confirm);
+    if (confirm && K.VOZ) K.VOZ.act(u.pj, n, cur);
+    start = performance.now();
+    if (confirm) style = 'win';
+    else {
+      const count = visits.get(u.pj) || 0;
+      visits.set(u.pj, count + 1);
+      style = [n, 'curious', 'nod'][count % 3];
+    }
+  };
+  const clearModel = () => {
+    greetAt = 0; style = '';
+    if (cur) { cur.userData.gaze = 0; pose.remove(cur); cur = null; }
+    pose.rotation.set(0,0,0); pose.position.y = yaw = tilt = lift = turn = 0;
+  };
+  const pulse = (age, delay, duration) => {
+    const f = (age - delay) / duration;
+    return f > 0 && f < 1 && !reduce ? Math.sin(Math.PI * f) ** 2 : 0;
+  };
+  const present = (now, dt) => {
+    const u = cur.userData;
+    const age = (now - start) / 1000;
+    const bow = style === 'bow', jump = style === 'jump', win = style === 'win';
+    const nod = pulse(age, 0, bow ? 1.35 : .72), echo = pulse(age, .64, .55);
+    const weight = 1 - Math.exp(-dt * 19);
+    const target = style === 'curious' ? -.21 * pulse(age, 0, 1.1) : style === 'wave' ? .19 * nod - .11 * echo
+      : style === 'cheer' ? -.14 * nod : win ? .095 * echo : 0;
+    turn += (target - turn) * weight;
+    tilt += ((bow ? .09 * nod : jump || win ? .04 * nod : 0) - tilt) * weight;
+    lift += (((jump || win) ? pulse(age, .28, .55) * (jump ? .14 : .085) : 0) - lift) * weight;
+    if (style) u.gaze = style === 'curious' ? .22 * echo : style === 'nod' ? -.23 * nod - .13 * echo : bow ? -.34 * nod : jump || win ? .25 * echo - .09 * nod : -.15 * nod + .09 * echo;
+    const auto = !reduce && drag == null && Math.abs(vel) < .002;
+    yaw += ((auto ? Math.sin((now - t0) * .0006) * .28 : 0) - yaw) * (1 - Math.exp(-dt * 7));
+    pose.rotation.set(tilt, yaw + turn, 0, 'YXZ');
+    pose.position.y = lift;
+    if (greetAt && now >= greetAt) greet(SIG[u.pj]?.[0] || 'cheer', false);
+  };
   let lw = 0, lh = 0; const size = () => { const w = host.clientWidth || 300, h = host.clientHeight || 300; if (w === lw && h === lh) return; lw = w; lh = h; r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
-  const loop = () => { if (dead) return; requestAnimationFrame(loop); size(); const t = (performance.now() - t0) / 1000; tickU && tickU(); if (cur) { cur.rotation.y = (drag == null && Math.abs(vel) < .002 ? Math.sin(t * .6) * .35 : 0) + spin; spin *= .92; pop = Math.min(1, pop + .045); cur.scale.setScalar(eBack(pop)); } disc.rotation.y = t * .2; PX && PX.tick(t, cur); r.render(s, cam); };
+  const loop = () => {
+    if (dead) return;
+    requestAnimationFrame(loop); size();
+    const now = performance.now(), dt = Math.min(.05, (now - prev) / 1000), t = (now - t0) / 1000;
+    prev = now; tickU(dt);
+    if (cur) present(now, dt);
+    disc.rotation.y = t * .2; PX && PX.tick(t, cur); r.render(s, cam);
+  };
   let uy = 0, drag = null, vel = 0; const el = host; el.addEventListener('pointerdown', e => { drag = e.clientX; vel = 0; try { el.setPointerCapture(e.pointerId); } catch (_) { } });
   el.addEventListener('pointermove', e => { if (drag == null) return; const d = (e.clientX - drag) * .012; drag = e.clientX; uy += d; vel = d; });
   const up = () => { drag = null; }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
   root.onBeforeRender = () => {};
   // Mario: con R1 y R2 del control se gira el personaje (R1 a la derecha, R2 a la izquierda; L1/L2 igual al revés y palanca derecha también)
   const padTurn = () => { if (!navigator.getGamepads) return 0; let d = 0; for (const gp of navigator.getGamepads()) { if (!gp) continue; const B = gp.buttons, on = (i) => B[i] && (B[i].pressed || B[i].value > .3); if (on(5) || on(6)) d += 1; if (on(7) || on(4)) d -= 1; const ax = gp.axes[2] || 0; if (Math.abs(ax) > .3) d += ax; } return Math.max(-1, Math.min(1, d)); };
-  let pt0 = 0; const tickU = () => { const pt = drag == null ? (G.GP_SEL_TURN ? G.GP_SEL_TURN() : padTurn()) : 0; if (pt) vel += (pt * .055 - vel) * .25; else if (pt0) vel *= .3; pt0 = pt; if (drag == null) { uy += vel; vel *= pt ? 1 : .94; } root.rotation.y = uy; };
+  let pt0 = 0; const tickU = dt => { const pt = drag == null ? (G.GP_SEL_TURN ? G.GP_SEL_TURN() : padTurn()) : 0; if (pt) vel += (pt * .055 - vel) * (1 - Math.pow(.75, dt * 60)); else if (pt0) vel *= .3; pt0 = pt; if (drag == null) { uy += vel * dt * 60; vel *= pt ? 1 : Math.pow(.94, dt * 60); } root.rotation.y = uy; };
   loop(); G._fzCsCur = () => cur; // pruebas: el personaje que se ve en la selección
   const api = { color: (c) => { ring.material.color.set(c); ring.material.emissive.set(c); PX && PX.color(c); },
-    dice: (on) => { PX && PX.dice(on); if (on && cur) { root.remove(cur); cur = null; } },
-    roll: async (c, boom) => { if (PX) { root.userData.want = {}; if (cur) { root.remove(cur); cur = null; } await PX.roll(); } if (dead) return; boom && boom(); return api.show(c); },
+    dice: (on) => { PX && PX.dice(on); if (on) { root.userData.want = null; clearModel(); } },
+    roll: async (c, boom) => { if (PX) { root.userData.want = {}; clearModel(); await PX.roll(); } if (dead) return; boom && boom(); return api.show(c); },
     burst: () => PX && PX.burst(),
     pre: (m) => { if (dead || !m || m.userData.csPre === r) return; try { m.updateMatrixWorld(true); r.compile(m, cam, s); m.userData.csPre = r; } catch (e) { } }, // compila sus sombreadores antes de tocarlo
-    show: async (c) => { const my = {}; root.userData.want = my; const m = await csBuild(c); if (root.userData.want !== my || dead || !m) return; if (m.userData.flyer) m.userData.cap = 1; /* el dragón vuela bajo sobre el pedestal */ if (cur) root.remove(cur); PX && PX.dice(false); cur = m; root.add(m); pop = 0; spin = 0;
-      const sg = c && c.pj && SIG[c.pj]; if (K.VOZ && c && c.pj) K.VOZ.say(c.pj, 'elige', { cut: true }); setTimeout(() => act(m, sg ? sg[0] : 'cheer', 3), 300); return m; },
-    act: (n) => cur && act(cur, n, 3), dispose: () => { dead = true; try { PX && PX.dispose(); } catch (e) {} try { r.dispose(); r.forceContextLoss && r.forceContextLoss(); } catch (e) {} r.domElement.remove(); if (host._sel === api) host._sel = null; } };
+    show: async (c) => { const my = {}; root.userData.want = my; const m = await csBuild(c); if (root.userData.want !== my || dead || !m) return; if (m.userData.flyer) m.userData.cap = 1; /* el dragón vuela bajo sobre el pedestal */ clearModel(); PX && PX.dice(false); cur = m; pose.add(m);
+      if (K.VOZ && c && c.pj) K.VOZ.say(c.pj, 'elige', { cut: true });
+      greetAt = performance.now() + 300; return m; },
+    act: n => n === 'cheer' ? greet(n, true) : cur && act(cur, n, 3),
+    dispose: () => { dead = true; clearModel(); try { PX && PX.dispose(); } catch (e) {} try { r.dispose(); r.forceContextLoss && r.forceContextLoss(); } catch (e) {} r.domElement.remove(); if (host._sel === api) host._sel = null; } };
   host._sel = api; return api;
 };
 G.FZ_CS = csStage; // vitrina.js: ver un personaje en 3D
