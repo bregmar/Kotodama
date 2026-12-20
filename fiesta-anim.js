@@ -64,9 +64,9 @@ const convert = (src, BONE, want, tgt, tracksOf, fps = 30) => { const TH = T(); 
 // cuánto gira cada hueso respecto a su pose en T, y cuánto sube la cadera (en alturas de cadera).
 const DEG = Math.PI / 180;
 const PROC = {
-  banzai: [2.4, (t, q) => { const p = Math.abs(Math.sin(Math.PI * t / .8)), a = (68 + 18 * p) * DEG; return { LeftArm: q('z', a), RightArm: q('z', -a), Head: q('x', -12 * DEG * p), hip: .22 * p }; }],
-  fist: [2.4, (t, q) => { const p = (Math.sin(Math.PI * 2 * t * 1.6 - 1.5) + 1) / 2; return { RightArm: q('z', -(25 + 65 * p) * DEG), RightForeArm: q('z', -(115 + 45 * p) * DEG), LeftArm: q('z', -62 * DEG), Spine: q('x', -8 * DEG * p), hip: -.04 * p }; }],
-  spin: [1.9, (t, q) => { const k = Math.min(1, t / 1.5), e = k * k * (3 - 2 * k), b = q('y', Math.PI * 2 * e), up = q('z', 25 * DEG); return { Hips: b, LeftArm: b.clone().multiply(q('z', 30 * DEG)), RightArm: b.clone().multiply(q('z', -30 * DEG)), hip: .45 * Math.sin(Math.PI * k) }; }],
+  banzai: [2.4, (t, q) => { const p = Math.sin(Math.PI * t / .8) ** 2, a = (68 + 18 * p) * DEG; return { LeftArm: q('z', a), RightArm: q('z', -a), Head: q('x', -12 * DEG * p), hip: .14 * p }; }],
+  fist: [2.4, (t, q) => { const p = (Math.sin(Math.PI * 2 * t / .8 - Math.PI / 2) + 1) / 2; return { RightArm: q('z', -(25 + 65 * p) * DEG), RightForeArm: q('z', -(115 + 45 * p) * DEG), LeftArm: q('z', -62 * DEG), Spine: q('x', -8 * DEG * p), hip: -.04 * p }; }],
+  spin: [1.9, (t, q) => { const k = Math.min(1, t / 1.5), e = k * k * (3 - 2 * k), b = q('y', Math.PI * 2 * e), up = q('z', 25 * DEG); return { Hips: b, LeftArm: b.clone().multiply(q('z', 30 * DEG)), RightArm: b.clone().multiply(q('z', -30 * DEG)), hip: .28 * Math.sin(Math.PI * k) ** 2 }; }],
   dizzy: [2.4, (t, q) => { const w = Math.PI * 2 * t / 1.2, b = q('z', .1 * Math.sin(w)).multiply(q('x', .08 * Math.cos(w))); return { Hips: b, Head: b.clone().multiply(q('z', .28 * Math.sin(w + 1))).multiply(q('x', .15)), LeftArm: b.clone().multiply(q('z', (-66 + 10 * Math.sin(w * 2)) * DEG)), RightArm: b.clone().multiply(q('z', (66 + 10 * Math.sin(w * 2 + 1)) * DEG)), hip: -.03 }; }] };
 A.CHEERS = ['cheer', 'banzai', 'fist', 'spin'];
 const procs = (tgt, K3, fps = 30) => { const TH = T(), tB = {}; tgt.traverse(o => { if (o.isBone) tB[o.name] = o; }); if (!tB.Hips || !tB.LeftUpLeg || !tB.LeftArm) return {};
@@ -88,22 +88,30 @@ const procs = (tgt, K3, fps = 30) => { const TH = T(), tB = {}; tgt.traverse(o =
     const tr = order.map(b => new K3.QT(b.name + '.quaternion', times, Q[b.name])); tr.push(new K3.VT(tB.Hips.name + '.position', times, H)); out[name] = new K3.Clip(name, dur, tr); }
   return out; };
 
-// ---------- aplastado (se queda chato y rebota al recuperar la forma) y mareado (estrellitas + tambaleo) ----------
+// ---------- impacto (recoge el cuerpo y recupera el tamaño) y mareado (estrellitas + tambaleo) ----------
 const LIVE = new Set(); let raf = 0;
 const loop = () => { raf = 0; const now = performance.now();
-  for (const o of LIVE) { const U = o.userData, pv = U.sqPv; if (!pv || !o.parent) { LIVE.delete(o); continue; }
-    if (U.sq) { const z = U.sq, age = (now - z.t0) / 1000; let sy;
-      if (age < z.hold) sy = .42 + .04 * Math.sin(age * 30); else { const r = age - z.hold; sy = 1 - .58 * Math.exp(-r * 7) * Math.cos(r * 22); if (r > 1.2) { sy = 1; U.sq = null; } }
-      const sx = 1 / Math.sqrt(Math.max(.35, sy)); pv.scale.set(z.s0.x * sx, z.s0.y * sy, z.s0.z * sx); }
+  for (const o of LIVE) { const U = o.userData, pv = U.sqPv; if (!pv || !o.parent) {
+      if (pv && U.sq) { pv.scale.copy(U.sq.s0); U.sq = null; }
+      if (U.dz) { U.dz.g.removeFromParent(); U.dz.g.children.forEach(s => s.material.dispose()); U.dz = null; }
+      LIVE.delete(o); continue;
+    }
+    if (U.sq) {
+      const z = U.sq, age = Math.max(0, (now - z.t0) / 1000);
+      const u = Math.min(1, age / .12), release = Math.max(0, age - Math.max(.12, z.hold));
+      const impact = u * u * (3 - 2 * u) * Math.exp(-release * 9) * Math.cos(release * 13);
+      if (release > .65) { pv.scale.copy(z.s0); U.sq = null; }
+      else pv.scale.copy(z.s0).multiplyScalar(1 - .09 * impact);
+    }
     if (U.dz) { const d = U.dz, k = (now - d.t0) / 1000; d.g.visible = k < d.secs; d.g.children.forEach((s, i) => { const a = k * 6 + i * 2.09; s.position.set(Math.cos(a) * .38, Math.sin(k * 9 + i) * .05, Math.sin(a) * .38); });
-      if (k >= d.secs) { d.g.parent && d.g.parent.remove(d.g); U.dz = null; } }
+      if (k >= d.secs) { d.g.parent && d.g.parent.remove(d.g); d.g.children.forEach(s => s.material.dispose()); U.dz = null; } }
     if (!U.sq && !U.dz) LIVE.delete(o); }
   if (LIVE.size) raf = requestAnimationFrame(loop); };
 const wake = (o) => { LIVE.add(o); if (!raf) raf = requestAnimationFrame(loop); };
 const pvOf = (o) => o.children.find(c => c.isGroup) || o;
 let starT = null; const starTex = () => starT || (starT = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d'); g.translate(32, 32); g.fillStyle = '#ffd93a'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath();
   for (let i = 0; i < 10; i++) { const r = i % 2 ? 12 : 28, a = i * Math.PI / 5 - Math.PI / 2; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill(); g.stroke(); const t = new (T().CanvasTexture)(cv); t.colorSpace = 'srgb'; return t; })());
-// A.squash(personaje, segundos chato): ¡plaf! se aplana, tiembla y al final rebota como resorte hasta su forma
+// A.squash(personaje, duración): respuesta uniforme al golpe, sin aplastar la cara, manos ni pies
 A.squash = (o, hold = .7) => { if (!o) return; const U = o.userData, pv = pvOf(o); if (!U.sqPv) { U.sqPv = pv; U.sqS0 = pv.scale.clone(); } U.sq = { t0: performance.now(), hold, s0: U.sqS0 }; wake(o); };
 // A.dizzy(personaje, segundos): estrellitas girando sobre la cabeza y tambaleo (el castigo de tiempo)
 A.dizzy = (o, secs = 2) => { if (!o) return; const TH = T(), U = o.userData; if (!U.sqPv) { U.sqPv = pvOf(o); U.sqS0 = U.sqPv.scale.clone(); }
