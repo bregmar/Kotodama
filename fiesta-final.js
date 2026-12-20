@@ -13,7 +13,6 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LOW = () => /iPhone|iPod/.test(navigator.userAgent) || Math.min(screen.width, screen.height) < 500;
 const ease = (k) => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2, eOut = (k) => 1 - Math.pow(1 - k, 3);
-const eBounce = (k) => { const n = 7.5625, d = 2.75; if (k < 1 / d) return n * k * k; if (k < 2 / d) return n * (k -= 1.5 / d) * k + .75; if (k < 2.5 / d) return n * (k -= 2.25 / d) * k + .9375; return n * (k -= 2.625 / d) * k + .984375; };
 const MIN = '"Hiragino Mincho ProN","Yu Mincho","YuMincho","Noto Serif JP","Noto Serif CJK JP",serif';
 const cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; };
 const tex = (c, rep) => { const t = new (T().CanvasTexture)(c); t.colorSpace = T().SRGBColorSpace || 'srgb'; if (rep) { t.wrapS = t.wrapT = T().RepeatWrapping; t.repeat.set(rep[0], rep[1]); } return t; };
@@ -218,7 +217,7 @@ const camTo = (st, pos, at, ms, e = ease) => { const a0 = st.camAt.clone(), p0 =
 // distancia para que quepa un ancho w (y un alto h) con la cámara actual (iPhone vertical incluido)
 const fit = (st, w, h) => { const c = st.cam, vf = c.fov * Math.PI / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * c.aspect); return Math.max(w / 2 / Math.tan(hf / 2), h / 2 / Math.tan(vf / 2)); };
 // Partir de la posición real del plano anterior, sin salto de altura ni de radio.
-const orbit = (st, c, R, y, destino, ms) => {
+const orbit = (st, c, R, y, destino, ms, actor) => {
   const dx = st.camP.x - c.x, dz = st.camP.z - c.z;
   const radio = Math.hypot(dx, dz), inicio = Math.atan2(dx, dz);
   const altura = st.camP.y, mira = st.camAt.clone();
@@ -227,12 +226,17 @@ const orbit = (st, c, R, y, destino, ms) => {
     st.camP.set(c.x + Math.sin(a) * r, altura + (c.y + y - altura) * k, c.z + Math.cos(a) * r);
     st.camT.copy(st.camP);
     st.camAt.lerpVectors(mira, c, k);
+    if (actor) actor.rotation.y = a * .4;
   }, k => k * k * (3 - 2 * k));
 };
 
 const FK = () => G.FZK || {};
-const act = (o, n, s) => { const f = FK().act; if (f && o) f(o, n, s); };
-const face = (o, x, z) => { if (o) o.rotation.y = Math.atan2(x - o.position.x, z - o.position.z); };
+const act = (o, n, s) => {
+  const f = FK().act; if (!f || !o) return;
+  const has = o.userData.has;
+  if (n === 'wave' && has && !has('wave')) n = has('fist') ? 'fist' : 'cheer';
+  f(o, n, s);
+};
 
 // personajes del escenario (copias nuevas; las del tablero se quedan como estaban)
 const cast = async (S, ctx) => { if (ctx.mons) return ctx.mons; const mk = FK().makeMon; ctx.mons = [];
@@ -251,7 +255,7 @@ const sweep = async (U, ctx, pts, win, ms) => { const sp = ctx.spots.slice(0, 2)
 const medal = (ctx, kj, at) => { const TH = T(), g = new TH.Group(); const face = new TH.MeshStandardMaterial({ map: medalTex(kj), metalness: .35, roughness: .3, emissive: 0x6a4808, emissiveIntensity: .45 }), rimM = new TH.MeshStandardMaterial({ color: 0xd8a030, metalness: .6, roughness: .25, emissive: 0x4a3008, emissiveIntensity: .4 });
   const d = new TH.Mesh(new TH.CylinderGeometry(.48, .48, .09, 40), [rimM, face, face]); d.rotation.x = Math.PI / 2; g.add(d);
   const rib = new TH.MeshStandardMaterial({ color: 0xc8201a, roughness: .6, side: 2 }); [-1, 1].forEach(s => { const r = new TH.Mesh(new TH.PlaneGeometry(.26, 1.0), rib); r.position.set(s * .2, .78, -.02); r.rotation.z = s * .38; g.add(r); });
-  const halo = new TH.Sprite(new TH.SpriteMaterial({ map: ctx.glow, color: 0xffd27a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending, opacity: .8 })); halo.scale.setScalar(2.6); halo.position.z = -.1; g.add(halo);
+  const halo = new TH.Sprite(new TH.SpriteMaterial({ map: ctx.glow, color: 0xffd27a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending, opacity: .34 })); halo.scale.setScalar(2.25); halo.position.z = -.1; g.add(halo);
   g.position.copy(at); ctx.sc.add(g); return g; };
 // columna de luz dorada
 const pillar = (ctx, at) => { const TH = T(), geo = new TH.CylinderGeometry(1.1, 1.1, 1, 32, 1, true); geo.translate(0, -.5, 0); const m = beamMat('#ffd27a'); const c = new TH.Mesh(geo, m); c.position.set(at.x, 30, at.z); c.scale.set(1, 30 - at.y, 1); c.renderOrder = 6; ctx.sc.add(c); return { c, m }; };
@@ -274,12 +278,15 @@ F.awards = async (S, got, apply) => { const st = S.st, TH = T(), FZ = FK(); let 
       await ctx.dim(.22, U.skip ? 50 : 700); SND.roll(2.6); await sweep(U, ctx, spots.map(v => v.clone()), spots[i].clone(), 2400);
       SND.gong(0, .8); U.flash(); U.title(null); ctx.spots.slice(0, 2).forEach(s => { s.r = .85; }); ctx.spots[2].set(spots[i], STAGE_Y); ctx.spots[2].r = .9; ctx.spots[2].on = 1; await ctx.dim(.45, 300);
       // acercamiento heroico, de abajo
-      const at = mons[i].position.clone(); face(mons[i], at.x * .3, 9); camTo(st, at.clone().add(new TH.Vector3(at.x > 0 ? -1.4 : 1.4, .7, 4.4)), at.clone().setY(at.y + 1.0), U.skip ? 50 : 900, eOut);
+      const at = mons[i].position.clone(), dx = at.x > 0 ? -1.2 : 1.2;
+      const yaw = mons[i].rotation.y;
+      st.tween(U.skip ? 50 : 560, e => { mons[i].rotation.y = yaw + (Math.atan2(dx, 6.2) - yaw) * e; }, ease);
+      camTo(st, at.clone().add(new TH.Vector3(dx, 1.14, 6.2)), at.clone().setY(at.y + 1.55), U.skip ? 50 : 900, ease);
       act(mons[i], 'cheer', 3.2); mons.forEach((m, j) => { if (j !== i) act(m, 'wave', 2.5); });
       const md = medal(ctx, kj || '賞', at.clone().add(new TH.Vector3(0, 6, .6))); SND.whoosh(.1);
-      await st.tween(U.skip ? 60 : 1100, (e) => { md.position.y = at.y + 6 - (6 - 2.1) * e; md.rotation.y = (1 - e) * Math.PI * 6; }, eOut); SND.chime(); st.burst(md.position.clone(), ['#ffd45a', '#ffffff', '#ff9a3a'], 34, { spd: 4, size: .45, g: 3 });
+      await st.tween(U.skip ? 60 : 1100, (e) => { md.position.y = at.y + 6 - (6 - 2.35) * e; md.rotation.y = (1 - e) * Math.PI * 2 + Math.atan2(dx, 6.2); }, k => k * k * (3 - 2 * k)); SND.chime(); st.burst(md.position.clone(), ['#ffd45a', '#ffffff', '#ff9a3a'], 34, { spd: 4, size: .45, g: 3 });
       U.lt(kj || '賞', 'Premio sorpresa · ' + esc(name), esc(who.name), `${esc(why)} <span class="fzq-seal">印</span>+1 sello`); apply && apply(i, title);
-      await U.wait(1500); await st.tween(U.skip ? 50 : 500, (e) => { md.scale.setScalar(1 - e * .95); md.position.y = at.y + 2.1 - e * .9; }); ctx.sc.remove(md); st.burst(at.clone().setY(at.y + 1.2), ['#ffd45a', '#fff'], 24, { spd: 3, size: .35 }); FZ.sfx && FZ.sfx.coin && FZ.sfx.coin(3);
+      await U.wait(1500); await st.tween(U.skip ? 50 : 500, (e) => { md.scale.setScalar(1 - e * .95); md.position.y = at.y + 2.35 - e * .9; }); ctx.sc.remove(md); st.burst(at.clone().setY(at.y + 1.2), ['#ffd45a', '#fff'], 24, { spd: 3, size: .35 }); FZ.sfx && FZ.sfx.coin && FZ.sfx.coin(3);
       st.confetti && st.confetti(at.clone().setY(at.y + 3), LOW() ? 40 : 70); await U.wait(1300);
       ctx.spots.forEach(s => { s.on = 0; }); await ctx.dim(1, 400); }
     U.lt(null); await U.wait(300);
@@ -291,7 +298,7 @@ F.awards = async (S, got, apply) => { const st = S.st, TH = T(), FZ = FK(); let 
 F.winner = async (S, order) => { const st = S.st, TH = T(), FZ = FK(); let ctx = S.finCtx, U;
   try {
     if (!ctx || st.s !== ctx.sc) { await (FZ.wipe ? FZ.wipe(() => { ctx = buildStage(st); }, '') : null); if (!ctx || st.s !== ctx.sc) ctx = buildStage(st); ctx.st = st; S.finCtx = ctx; }
-    U = layer(S, ctx); const mons = await cast(S, ctx), n = mons.length; mons.forEach(m => { m.visible = false; m.scale.setScalar(1); });
+    U = layer(S, ctx); const mons = await cast(S, ctx), n = mons.length; mons.forEach(m => { m.visible = false; });
     S.pl.forEach((p, i) => U.tag(mons[i], p.name, (FZ.COLS || [])[i] || '#fff'));
     const wide = fit(st, st.portrait ? 9.5 : 13.5, 6.5) + 2.5, home = new TH.Vector3(0, 3.6, wide), look = new TH.Vector3(0, 2.2, 0);
     U.bars(true); camTo(st, new TH.Vector3(-9, 2.2, wide * .7), new TH.Vector3(0, 1.6, 0), 0); ctx.spots.forEach(s => { s.on = 0; }); await ctx.dim(.15, U.skip ? 50 : 500);
@@ -306,8 +313,10 @@ F.winner = async (S, order) => { const st = S.st, TH = T(), FZ = FK(); let ctx =
     const RK = ['一位', '二位', '三位', '四位'], RKS = ['Campeón', 'Segundo lugar', 'Tercer lugar', 'Cuarto lugar'];
     for (let r = n - 1; r >= 1; r--) { const i = order[r], m = mons[i], P = pods[r] || pods[pods.length - 1], top = P.userData.top(), p = S.pl[i];
       const sp = ctx.spots[r % 2]; sp.r = 1.2; sp.set(top, top.y); camTo(st, top.clone().add(new TH.Vector3(top.x * .15, 1.6, 6.2)), top.clone().setY(top.y + 1.1), U.skip ? 50 : 900);
-      await U.wait(500); SND.taiko(0, .9); m.position.copy(top).setY(top.y + 6); m.rotation.y = 0; m.visible = true; st.tween(300, (e) => { sp.on = e; });
-      await st.tween(U.skip ? 50 : 700, (e) => { m.position.y = top.y + 6 * (1 - eBounce(e)); }, (k) => k); st.burst(top.clone().setY(top.y + .2), ['#ffffff', '#ffd45a'], 20, { spd: 3, size: .4 }); FZ.sfx && FZ.sfx.land && FZ.sfx.land();
+      await U.wait(500); SND.taiko(0, .9); m.position.copy(top).setY(top.y + 3.2); m.rotation.y = Math.atan2(top.x * .15, 6.2); m.visible = true; st.tween(300, (e) => { sp.on = e; });
+      await st.tween(U.skip ? 50 : 580, (k) => { m.position.y = top.y + 3.2 * (1 - k * k); }, (k) => k); st.burst(top.clone().setY(top.y + .2), ['#ffffff', '#ffd45a'], 20, { spd: 3, size: .4 }); FZ.sfx && FZ.sfx.land && FZ.sfx.land();
+      // Un único apoyo breve después del contacto y de su sonido.
+      await st.tween(U.skip ? 30 : 160, k => { m.position.y = top.y + .32 * k * (1 - k); }, k => k);
       act(m, r === 1 ? 'cheer' : 'wave', 2.6); U.tags[i] && U.tags[i].d.classList.add('on');
       U.lt(RK[r], RKS[r], esc(p.name), `<span class="fzq-seal">印</span>${p.lan} sellos <span class="fzq-coin"></span>${p.f} fichas`); await U.wait(2100); U.lt(null); }
     // el campeón
@@ -319,19 +328,24 @@ F.winner = async (S, order) => { const st = S.st, TH = T(), FZ = FK(); let ctx =
     { const fr = ctx.spots.map(s => s.at.clone()); await st.tween(U.skip ? 50 : 350, (e) => ctx.spots.forEach((s, k) => { s.at.lerpVectors(fr[k], wp, e); s._y = wp.y; s.r = 1.2 - .25 * e; }), eOut); }
     if (!U.skip) await U.wait(340);
     U.title(null); SND.gong(0, 1.2); SND.stamp(.05); U.flash(); U.shake();
-    const pil = pillar(ctx, wp); st.tween(1400, (e) => { pil.m.uniforms.uI.value = 2.2 * (1 - e) + .4; }); wm.position.copy(wp); wm.rotation.y = 0; wm.visible = true; wm.scale.setScalar(.05);
+    const pil = pillar(ctx, wp); st.tween(1400, (e) => { pil.m.uniforms.uI.value = 2.2 * (1 - e) + .4; }); wm.position.copy(wp); wm.rotation.y = 0; wm.visible = true; wm.position.y += 1.4;
     st.burst(wp.clone().setY(wp.y + .8), ['#ffd45a', '#ffffff', '#ff9a3a', '#ff4d8a'], LOW() ? 50 : 90, { spd: 7, size: .55, g: 4, life: 1200 });
-    await st.tween(U.skip ? 50 : 520, (e) => wm.scale.setScalar(.05 + .95 * (1 + Math.sin(e * Math.PI) * .25 * (1 - e)) * e), eOut); wm.scale.setScalar(1);
+    await st.tween(U.skip ? 50 : 520, k => {
+      wm.position.y = wp.y + 1.4 * (1 - k);
+      wm.rotation.y = Math.atan2(1.2, 6.6) * .4 * k;
+    }, ease);
     ctx.dim(1, 600); U.tagsOn(false); act(wm, 'cheer', 4); order.slice(1).forEach(j => act(mons[j], 'wave', 3)); wm.userData.mood && wm.userData.mood('win', 6); { const lj = order[order.length - 1]; if (order.length > 2 && mons[lj] && mons[lj].userData.mood) setTimeout(() => mons[lj].userData.mood('sad', 2.5), 3200); }
     // fuegos artificiales en grande
     try { const LJ = G.FZ_LUJO; if (LJ && ctx.c) { const B = LJ.hanabi(ctx, { n: LOW() ? 4 : 7, R: 80, y0: 24, y1: 50, r: 19, size: 11 }); B.forEach((b, k) => { b.nt = .1 + k * .35; }); } } catch (e) { }
     if (K.MUS && K.MUS.on && K.sfx.on) K.MUS.jingle('final', .95); else SND.fanfare(.15); U.champ(esc(w.name), `<span class="fzq-seal">印</span>${w.lan} sellos <span class="fzq-coin"></span>${w.f} fichas · ${esc((G.FZ_BOARDS[S.bi] || {}).n || '')}`);
     // toma heroica de abajo y luego vuelta alrededor del campeón con lluvia de confeti y pétalos
-    await camTo(st, wp.clone().add(new TH.Vector3(1.2, -.2, 3.8)), wp.clone().setY(wp.y + 1.3), U.skip ? 50 : 1100, eOut);
+    await camTo(st, wp.clone().add(new TH.Vector3(1.2, .4, 6.6)), wp.clone().setY(wp.y + 1.9), U.skip ? 50 : 1100, eOut);
     const cf = () => { st.confetti && st.confetti(wp.clone().setY(wp.y + 4.5), LOW() ? 50 : 90); }; cf(); const cfI = setInterval(() => { if (S.finCtx === ctx && st.s === ctx.sc) cf(); }, 1500);
-    act(wm, 'dance', 8); await U.wait(1600);
-    const c = wp.clone().setY(wp.y + 1.0), R = 5.4; await orbit(st, c, R, 1.4, -1.05, U.skip ? 60 : 3200); await orbit(st, c, R, 1.4, 1.05, U.skip ? 60 : 4200); // vuelta por delante (atrás está el biombo)
-    clearInterval(cfI); U.champ(null); pil.c.visible = false;
+    act(wm, 'dance', 11); await U.wait(1900); U.champ(null);
+    const c = wp.clone().setY(wp.y + .95), R = 4.65; await orbit(st, c, R, 1.4, -.84, U.skip ? 60 : 3200, wm); await orbit(st, c, R, 1.4, .84, U.skip ? 60 : 4200, wm); // vuelta por delante (atrás está el biombo)
+    clearInterval(cfI); pil.c.visible = false;
+    const lastYaw = wm.rotation.y;
+    st.tween(U.skip ? 60 : 1200, k => { wm.rotation.y = lastYaw * (1 - k); }, ease);
     // para la tabla: plano general con todo el podio y vuelta lenta
     await camTo(st, new TH.Vector3(0, 4, wide + 1), new TH.Vector3(0, 2.4, 0), U.skip ? 60 : 1200); U.tagsOn(true); mons.forEach(m => act(m, 'cheer', 2));
     let a = 0; ctx.upd((t, dt) => { if (ctx.idle) { a += dt * .25; const yw = Math.sin(a) * .5; st.camP.set(Math.sin(yw) * (wide + 1), 4 + Math.sin(a * 1.7) * .4, Math.cos(yw) * (wide + 1)); st.camT.copy(st.camP); st.camAt.set(0, 2.4, 0); } }); ctx.idle = true;
