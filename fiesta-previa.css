@@ -128,3 +128,20 @@
 @media(prefers-reduced-motion:reduce){
   .ar-ov .modal.fz-mp,.fz-mp .fz-mp-p.pop .fz-mp-face,.ar-ov .fz-mp #go:not(:disabled){animation:none}
 }
+
+/* El foco del mando queda dentro del marco, incluso con el vídeo recortado. */
+.ar-ov .fz-mp button.gp-focus{
+  outline:3px solid #fff8c8!important;outline-offset:2px;
+  box-shadow:0 0 0 7px #f4a81d,0 6px 0 6px #130d33,0 0 20px #ffdc7359!important;
+}
+.ar-ov .fz-mp :is(.fz-ready,.fz-mp-retry).gp-focus{border-radius:999px}
+.ar-ov .fz-mp #go.gp-focus{animation:none}
+.ar-ov .modal.fz-mp.fz-mp-out{pointer-events:none;animation:fzmpOut .23s ease-in both}
+.ar-ov .fz-mp.fz-mp-out .fz-mp-picked{opacity:1;filter:brightness(1.2);background:linear-gradient(#fff3ae,#f0b742);color:#351a08}
+@keyframes fzmpOut{
+  0%,35%{opacity:1;transform:none}
+  100%{opacity:0;transform:translateY(-7px) scale(.986)}
+}
+@media(prefers-reduced-motion:reduce){
+  .ar-ov .modal.fz-mp.fz-mp-out{animation:none}
+}

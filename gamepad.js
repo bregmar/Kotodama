@@ -135,11 +135,54 @@
       const room = dy > 0 ? sc.scrollHeight - sc.clientHeight - sc.scrollTop : sc.scrollTop;
       if (room > 6) { const v = dy * Math.min(room, innerHeight * .45); try { sc.scrollBy({ top: v, behavior: 'smooth' }); } catch (e) { sc.scrollTop += v; } return; } }
     if (best) { setFocus(best); if (best.matches('.fz-el-rc, .fz-el-th') && !best.classList.contains('on')) best.click(); } };
-  // antes de cada minijuego: el control 1 elige entre su «¿Listo?», «Practicar» y «¡A jugar!»; los demás solo ponen Listo
-  const introPool = (i) => { if (!document.querySelector('.fz-mi #pr')) return null; const src = G._fzImg(S().pl[i].c), out = [];
-    $$('.fz-mi .fz-ctl > div').forEach(d => { if ($$('img', d).some(x => x.getAttribute('src') === src)) { const b = d.querySelector('[data-rd]'); if (b && visible(b)) out.push(b);
-        const helper = d.querySelector('[data-ay]'); if (helper && visible(helper)) out.push(helper); } });
-    ['#pr', '#go', '#sk'].forEach(q => { const b = document.querySelector('.fz-mi ' + q); if (b && !b.disabled && visible(b)) out.push(b); }); return out; };
+  // El turno de la previa puede tener otro orden que el tablero (duelos y equipos).
+  // Usar la plaza, no el retrato, que puede repetirse entre dos jugadores.
+  const introReady = (mi, i) => {
+    const player = S()?.pl[i], k = G.FZ_CURPL?.indexOf(player) ?? -1;
+    if (k >= 0) return mi.querySelector(`[data-rd="${k}"]`);
+    if (!player || !G._fzImg) return null;
+    const src = G._fzImg(player.c);
+    const row = $$('.fz-ctl > div', mi).find(d => $$('img', d).some(x => x.getAttribute('src') === src));
+    return row?.querySelector('[data-rd]');
+  };
+  const introPool = (mi, ready) => {
+    const helper = ready?.closest('.fz-mp-p')?.querySelector('[data-ay]');
+    return [ready, helper, ...$$('#pr,#go,#sk,.fz-mp-retry', mi)]
+      .filter(el => el && !el.disabled && visible(el));
+  };
+  const previewPad = (mi, gp, k, i, c, ax, ay, now) => {
+    const B = gp.buttons;
+    let hit = false;
+    // Un solo flanco para los botones de acción aunque se pulsen varios juntos.
+    const held = [0, 1, 2, 9].some(j => c.held[j]);
+    for (let j = 0; j < B.length; j++) {
+      c.held[j] = pressed(B[j]);
+      if (!held && (j < 3 || j === 9) && c.held[j]) hit = true;
+    }
+    if (mi.classList.contains('fz-mp-out')) return;
+    const ready = i == null ? null : introReady(mi, i);
+    // Los demás mandos solo confirman su plaza. Un control sin plaza no lanza la partida.
+    if (k) { if (hit && ready && visible(ready)) ready.click(); return; }
+    const pool = introPool(mi, ready);
+    if (!pool.includes(focus)) setFocus(pool[0] || null);
+    const dir = Math.max(Math.abs(ax), Math.abs(ay)) > .55
+      ? (Math.abs(ax) > Math.abs(ay) ? [Math.sign(ax), 0] : [0, Math.sign(ay)]) : null;
+    if (!dir) c.nav = null;
+    else if (c.nav !== dir.join() || now - c.navT > 260) {
+      const last = focus;
+      c.navT = c.nav === dir.join() ? now : now + 140;
+      c.nav = dir.join();
+      move(dir[0], dir[1], pool);
+      if (!hit && last && focus && last !== focus) K.tacto?.play('tab');
+    }
+    const ry = gp.axes[3] || 0;
+    if (Math.abs(ry) > .35) {
+      const how = mi.querySelector('.fz-mp-how');
+      if (how) how.scrollTop += ry * 10;
+    }
+    // tacto.js ya genera el rebote y el sonido en click. No simular dos toques.
+    if (hit && focus && pool.includes(focus)) focus.click();
+  };
   const press = () => { if (!focus || !reachable().includes(focus)) return move(0, 0); const el = focus, [x, y] = mid(el); ptr(el, 'pointerdown', x, y, 90); ptr(el, 'pointerup', x, y, 90); if (typeof el.click === 'function') el.click(); else el.dispatchEvent(new MouseEvent('click', { bubbles: true })); if (el.matches('.fz-el-rc, .fz-el-th')) { const go = document.querySelector('.fz-el #go'); if (go && visible(go)) setFocus(go); } };
   // en el tablero solo el control de quien tiene el turno mueve el cuadro (si ese jugador tiene control)
   const navAllowed = (k, n) => { const s = S(); if (!document.querySelector('#fzov')) return true; /* fuera de la Fiesta (Arena, ajedrez…) cualquier control navega */ if (!s || s.who == null) return true; const l = locals(s), w = l.indexOf(s.who); return w < 0 || w >= n || w === k || !(st[w] && performance.now() - (st[w].used || -1e9) < 90000); }; /* si el control de quien tiene el turno no se ha usado (el iPad a veces lista un control fantasma o el orden no es el de los jugadores), cualquier control que sí se use puede seguir: Mario «no avanza si pongo A» */
@@ -218,10 +261,18 @@
     if (G.FZ_MANDO && document.querySelector('#fzov') && (G.FZ_MANDO.busy() || G.FZ_MANDO.pad(gp, k))) { for (let j = 0; j < B.length; j++) c.held[j] = pressed(B[j]); if (focus) setFocus(null); return; }
     let ax = A[0] || 0, ay = A[1] || 0; if (pressed(B[14])) ax = -1; if (pressed(B[15])) ax = 1; if (pressed(B[12])) ay = -1; if (pressed(B[13])) ay = 1;
     const m = Math.hypot(ax, ay); if (m < .18) { ax = 0; ay = 0; } else if (m > 1) { ax /= m; ay /= m; }
-    const s = S(), i = s ? playerOf(k) : null, T = i != null ? targetsOf(i) : { stick: null, btns: [], arw: {} };
+    const s = S(), i = s ? playerOf(k) : null;
+    const preview = document.querySelector('.fz-mi.fz-mp');
+    if (preview) {
+      // Una confirmación o un aviso por encima conserva el control.
+      const top = topLayer();
+      if (top === preview || preview.classList.contains('fz-mp-out')) return previewPad(preview, gp, k, i, c, ax, ay, now);
+    }
+    const T = !preview && i != null ? targetsOf(i) : { stick: null, btns: [], arw: {} };
     // minijuegos que leen el control ellos mismos (Ojito de Daruma: la palanca mueve el pincel): aquí no se toca nada
     if (i != null && G._gpOwn && G._gpOwn(i)) { for (let j = 0; j < 16; j++) edge(j); return; }
-    const pool = k === 0 && i != null && !T.stick && !Object.keys(T.arw).length ? introPool(i) : null;
+    const legacyIntro = k === 0 && i != null && !T.stick && !Object.keys(T.arw).length && document.querySelector('.fz-mi:not(.fz-mp) #pr')?.closest('.fz-mi');
+    const pool = legacyIntro ? introPool(legacyIntro, introReady(legacyIntro, i)) : null;
     if (pool && pool.length) { const e0 = edge(0), e1 = edge(1), e2 = edge(2), e9 = edge(9); [3, 4, 5, 6, 7].forEach(edge);
       if (!pool.includes(focus)) setFocus(pool[0]);
       const dir = Math.abs(ax) > .55 || Math.abs(ay) > .55 ? (Math.abs(ax) > Math.abs(ay) ? [Math.sign(ax), 0] : [0, Math.sign(ay)]) : null;
