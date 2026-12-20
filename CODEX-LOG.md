@@ -27,3 +27,7 @@ Añadí uniones de muros y cubiertas en cuatro tipos de edificio y proyección d
 ## 2026-12-20 · [PR #313](https://github.com/bregmar/Kotodama/pull/313) · RPG · Fuego animado y luz en la fragua de Hoshimura
 
 Animé la fragua de Hoshimura con cuatro lenguas de fuego y reflejos en un atlas de 12 cuadros ligado a la fachada. Probé Hoshimura en tres tamaños de Chromium. Para Claude, integrar después de #311 y comprobar fluidez en iPad físico.
+
+## 2026-12-20 · [PR #314](https://github.com/bregmar/Kotodama/pull/314) · RPG · Zancada y apoyos de Kaito durante la exploración
+
+Ajusté la zancada de Kaito según el desplazamiento efectivo, el pivote izquierdo y el arranque. Probé dos velocidades, colisiones y frenado en Chromium. Para Claude, integrar tras #313 y comprobar el tacto del stick real en iPad.
