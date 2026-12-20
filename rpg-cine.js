@@ -203,7 +203,8 @@
     const aura = ctx.addDraw((g, dt, T) => { const x = Math.round(b.x - ctx.camX), y = b.y; g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 6; i++) { const r = 18 + i * 7 + Math.sin(T * 4 + i) * 3; g.globalAlpha = .12; g.fillStyle = i % 2 ? '#ff2a5a' : '#8a2aff'; g.beginPath(); g.ellipse(x, y - 20, r, r * 1.2, 0, 0, 6.3); g.fill(); } if (Math.random() < .8) ctx.sparks(b.x + rnd(-14, 14), y - rnd(0, 40), '#ff4a7a', 1, 1); });
     b.flash = .6; await sleep(700);
     await cutIn(ctx, [], '強敵', b.n, 'boss', 2000);
-    ctx.flash('#ff2a4a'); ctx.shake(2.4); ctx.sfx.noise(.8, .2, 90); await sleep(400); aura(); await ctx.tween(.5, k => { hole.a = 1 - k; }); hole.rm(); await ctx.darkTo(0, .4); };
+    ctx.enfocar && ctx.enfocar(b, true);
+    ctx.flash('#ff2a4a'); ctx.shake(1.5); ctx.sfx.noise(.8, .2, 90); await sleep(400); aura(); await ctx.tween(.5, k => { hole.a = 1 - k; }); hole.rm(); await ctx.darkTo(0, .4); };
   const bossSpecial = async (ctx, b) => { const hs = ctx.heroes.filter(h => h.hp > 0); if (!hs.length) return; ctx.call('¡Lluvia de Sombras!', 'big'); ctx.darkTo(.7, .4); b.anim = 'cast'; ctx.sfx.tone(70, 1.4, 'sawtooth', .05, .5);
     const hole = skyHole(ctx, { x: ctx.centerOf(hs), col: [190, 80, 255] }); await ctx.tween(.7, k => { hole.open = k; ctx.shake(.5); });
     for (const h of hs) { if (h.hp <= 0) continue; const m = { x: h.x + 60, y: -40, on: 1, tr: [] }; const rm = ctx.addDraw((g, dt, T) => { if (!m.on) return; const x = Math.round(m.x - ctx.camX), y = Math.round(m.y), R = 15; m.tr.push([x, y]); if (m.tr.length > 10) m.tr.shift();

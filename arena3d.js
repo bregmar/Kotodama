@@ -123,7 +123,19 @@ A.Scene = class {
     const sw = Math.sin(t * .25) * .35, sh = this.shake > 0 ? this.shake : 0; this.shake *= .88; if (this.shake < .01) this.shake = 0;
     const portraitBack = this.portrait ? 1.35 : 1;
     this.cam.position.set(this.camPos.x * portraitBack + sw + (Math.random() - .5) * sh, this.camPos.y * (this.portrait ? 1.15 : 1) + (Math.random() - .5) * sh, this.camPos.z * portraitBack + (Math.random() - .5) * sh);
-    this.cam.lookAt(this.camLook);
+    // Impulso sobre la toma en curso. No altera el destino de camTo ni camHome.
+    const golpe = this.golpe;
+    if (golpe && now < golpe.fin) {
+      const k = Math.max(0, 1 - (golpe.fin - now) / golpe.ms);
+      const subida = Math.min(1, k / .14), salida = Math.max(0, (k - .32) / .68);
+      const peso = subida * (2 - subida) * (1 - salida * salida * (3 - 2 * salida));
+      const avance = peso * golpe.fuerza * (this.portrait ? .7 : 1);
+      this.cam.position.lerp(golpe.foco, avance);
+      this.cam.lookAt(golpe.mira.copy(this.camLook).lerp(golpe.foco, avance * 1.6));
+    } else {
+      this.golpe = null;
+      this.cam.lookAt(this.camLook);
+    }
     this.r.render(this.s, this.cam);
   }
   // pantalla: coordenadas de un punto 3D
@@ -281,6 +293,16 @@ A.Scene = class {
     this.tween(300, (k) => { m.g.position.lerpVectors(m.g.position.clone(), p0, k); }, 'out').then(() => m.g.position.copy(p0));
   }
   // un ataque completo según el tipo y la fuerza
+  remate(to, col, tier) {
+    if (this.dead || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const ult = tier >= 4, ms = ult ? 640 : tier >= 3 ? 480 : 340;
+    this.golpe = { fin: performance.now() + ms, ms, foco: to.clone(), mira: to.clone(),
+      fuerza: ult ? .22 : tier >= 3 ? .15 : .09 };
+    if (tier >= 2) {
+      this.glowAt(to, col, ult ? 6 : 3.5, ms);
+      this.burst(to, '#fff5cf', ult ? 18 : 9, { spd: 5, up: 2, size: .24, life: ms });
+    }
+  }
   async attack(i, type, tier, banner, id) {
     const TH = T(); const j = 1 - i; const me = this.mons[i], tg = this.mons[j]; if (!me || !tg) return;
     const col = typeColor(type === 'neutro' ? null : type) || '#ffd45a';
@@ -323,6 +345,7 @@ A.Scene = class {
       case 'espiritu': this.snd('ghost'); this.orbs(to, col, 850); await sleep(700); this.glowAt(to, '#b48cff', big ? 9 : 5, 700); this.burst(to, '#c7a6ff', big ? 90 : 45, { spd: 5, grav: -1.5, life: 1200, size: .55 }); break;
       default: this.snd('gold'); await this.projectile(from, to, '#ffd45a', sz * 1.2, 380, .8, 1); this.shockRing(ground, '#ffd45a', 10, 800); this.glowAt(to, '#fff0a0', 9, 700); this.burst(to, '#ffe28a', 100, { spd: 8, size: .5 }); this.flash('#ffe28a', 8);
     }
+    this.remate(to, col, tier);
     if (ult) { this.shockRing(ground, '#ffffff', 16, 900); this.flash('#ffffff', 12, 600); this.shake = 1.2; }
   }
   async heal(i, color = '#8dff9c', id) { const m = this.mons[i]; this.snd('heal'); if (id && await this.selfFx(i, id)) return; this.spiral(m.g.position, color, 70, m.h * 1.2, 1000); this.glowAt(m.g.position.clone().setY(m.h * .5), color, m.h * 2, 900); await sleep(700); }

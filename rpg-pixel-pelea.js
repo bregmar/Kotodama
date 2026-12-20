@@ -223,8 +223,49 @@
       if (pulse) circ(x, y, RA + 2 + (Math.floor(now / 60) % 2), '#ffffff', 1);
       // aro que se cierra: blanco → amarillo → verde (¡ahora!) → rojo (tarde)
       if (r > 1) { const col = past ? '#ff4a5a' : inWin ? '#5cff7a' : r < RA + 14 ? '#ffe04a' : '#ffffff'; circ(x, y, r + 1, '#1a0f22', 3); circ(x, y, r, col, 2); } };
+    // Reloj real para que el encuadre siga respirando durante la pausa del golpe.
+    const movimiento = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let acento = null;
+    const enfocar = (u, jefe = false) => {
+      if (!movimiento) return;
+      const inicio = performance.now();
+      // Una sola pausa y una sola cámara para todos los objetivos del mismo ataque.
+      if (acento && inicio - acento.inicio < 230) return;
+      acento = { inicio, x: u.x, y: u.y - (jefe ? 30 : 17), jefe, ms: jefe ? 950 : 470 };
+      hold = Math.max(hold, jefe ? .12 : .075);
+    };
+    const destellos = (k, foco) => {
+      const x = Math.round(foco.x - camX), y = Math.round(foco.y);
+      g.save();
+      g.globalAlpha = (1 - k) * .85;
+      // Destello diagonal con núcleo blanco. Al entrar un jefe, el arco sube desde el suelo.
+      const radio = foco.jefe ? 42 : 34;
+      for (let i = -radio; i <= radio; i++) {
+        const u = i / radio, ancho = Math.ceil((1 - Math.abs(u)) * 4 * (1 - k));
+        if (!ancho) continue;
+        const py = y + Math.round(foco.jefe ? 31 - 60 * k + 16 * u * u : -i * .58 + 6 * u * u);
+        g.fillStyle = foco.jefe ? '#c42163' : '#ed682d';
+        g.fillRect(x + i, py - ancho, 1, ancho * 2 + 1);
+        g.fillStyle = '#fff5c7';
+        g.fillRect(x + i, py - 1, 1, ancho);
+      }
+      // Estelas escalonadas en píxeles enteros. Dejar libre el centro de la silueta.
+      for (let i = 0; i < 18; i++) {
+        const a = i * 2.4, dx = Math.cos(a), dy = Math.sin(a) * .72;
+        const r = (foco.jefe ? 34 : 16) + (1 - (1 - k) ** 3) * (24 + i % 5 * 9);
+        g.fillStyle = i % 3 === 0 ? '#fff9dc' : foco.jefe ? '#ff4275' : '#ffb64c';
+        for (let j = 0; j < 8 * (1 - k); j++) {
+          g.fillRect(x + Math.round(dx * (r - j)), y + Math.round(dy * (r - j)), j < 2 ? 2 : 1, 1);
+        }
+      }
+      g.restore();
+    };
     const draw = (now) => { let dt = Math.min(.05, (now - last) / 1000); last = now; if (hold > 0) { hold -= dt; dt *= .06; } T += dt; pollPad();
-      camX += (camGoal - camX) * Math.min(1, dt * 5); const sx = shake > 0 ? Math.round(rnd(-1, 1) * shake * 3) : 0, sy = shake > 0 ? Math.round(rnd(-1, 1) * shake * 2) : 0; shake = Math.max(0, shake - dt * 2.5);
+      const fase = acento ? Math.max(0, (now - acento.inicio) / acento.ms) : 1;
+      if (fase >= 1) acento = null;
+      const avance = acento ? Math.min(1, fase * 6) * (1 - fase) ** 2 : 0;
+      const focoX = acento ? Math.max(-26, Math.min(26, (acento.x - W / 2) * .28)) : 0;
+      camX += (camGoal + avance * focoX - camX) * Math.min(1, dt * 5); const sx = shake > 0 ? Math.round(rnd(-1, 1) * shake * 3) : 0, sy = shake > 0 ? Math.round(rnd(-1, 1) * shake * 2) : 0; shake = Math.max(0, shake - dt * 2.5);
       g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
       const LAY = BG.L; for (let i = 0; i < LAY.length - 1; i++) { const l = LAY[i]; g.drawImage(l.c, Math.round(-BG.PAD - camX * l.f + sx * l.f), Math.round(sy * l.f)); }
       if (BG.rays !== null) { g.save(); g.globalCompositeOperation = 'lighter'; const sxp = BG.sunX - BG.PAD - camX * .1; for (let i = 0; i < 5; i++) { const a = -.2 + i * .28 + Math.sin(T * .3 + i) * .04; const al = .035 + Math.sin(T * .7 + i * 2) * .015; g.fillStyle = `rgba(${BG.rays || '255,190,120'},${al})`; g.beginPath(); g.moveTo(sxp, BG.sunY); g.lineTo(sxp + Math.cos(a) * H * 2, BG.sunY + Math.sin(a + .9) * H * 2); g.lineTo(sxp + Math.cos(a + .07) * H * 2, BG.sunY + Math.sin(a + .97) * H * 2); g.fill(); } g.restore(); }
@@ -287,6 +328,7 @@
       if (BG.amb) { try { BG.amb(g, T, W, H, camX, dt); } catch (e) { } } else for (let i = 0; i < 18; i++) { const fx = (E.hash(i, 1) * W + Math.sin(T * .5 + i) * 14 + T * 3 * (i % 3 - 1) + W * 4) % W, fy = BG.hz + 4 + E.hash(i, 2) * (H - BG.hz) * .7 + Math.sin(T * .8 + i * 3) * 6; const on = (Math.sin(T * 2 + i * 1.7) + 1) / 2; if (on < .3) continue; g.fillStyle = `rgba(255,220,120,${on * .35})`; g.fillRect(Math.round(fx) - 1, Math.round(fy), 3, 1); g.fillRect(Math.round(fx), Math.round(fy) - 1, 1, 3); g.fillStyle = `rgba(255,250,200,${on})`; g.fillRect(Math.round(fx), Math.round(fy), 1, 1); }
       if (!BG.amb) for (let i = 0; i < 10; i++) { const lx = (E.hash(i, 9) * W * 1.3 + T * (8 + i)) % (W + 20) - 10, ly = (E.hash(i, 8) * H + T * (10 + i * 2)) % H; g.fillStyle = i % 2 ? '#c8783a' : '#e0a050'; g.fillRect(Math.round(lx), Math.round(ly), 2, 1); }
       const vg = g.createRadialGradient(W / 2, H * .45, H * .3, W / 2, H * .5, Math.max(W, H) * .8); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, BG.vig || 'rgba(20,6,30,.45)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+      if (acento) destellos(fase, acento);
       if (!closed) requestAnimationFrame(draw); };
     requestAnimationFrame(draw);
     // ---------------- entrada: tocar, teclado y control
@@ -316,6 +358,7 @@
         if (nuevo) { t.petal = { cat, t: 0 }; tipLater('sello'); } if (!t.named && seen.length >= 5) setTimeout(() => nameFoe(t), 500); }
       const crit = opt.tm || opt.big || seal > 0 || Math.random() < .06; const d = Math.max(1, Math.round(m * a.atk * a.atk / (a.atk + t.def) * rnd(.9, 1.1)));
       if (seal > 0) tipLater('debil'); if (seal > 0) { call(t.grieta >= 3 ? '¡Sello roto! Aturdido' : '¡Débil!', 'ok atk'); if (t.grieta >= 3) { t.stun = 1; t.grieta = 0; } } else if (seal < 0) call('Duro', 'miss');
+      if (opt.big || opt.tm) enfocar(t);
       t.hp = Math.max(0, t.hp - d); t.flash = .22; t.anim = 'hurt'; shake = Math.max(shake, crit ? .9 : .5); if (crit && !opt.big) hold = .07; else if (!opt.big) hold = Math.max(hold, .035); impact(t.x, t.y - 18, a.side ? '#c080ff' : '#ffe9a0', crit); t.sv = (t.sv || 0) + (crit ? 4 : 2.5); SX.hit(crit); sparks(t.x, t.y - 16, a.side ? '#c080ff' : '#ffd27a', crit ? 20 : 12, crit ? 2.6 : 2);
       num(t.x, t.y - 14, d, t.side ? '#ffd27a' : '#ff7a8a', crit); const dir = t.side ? 1 : -1; tween(.3, (k) => { t.dx = dir * Math.sin(k * Math.PI) * 5; }).then(() => { t.dx = 0; if (t.hp > 0) t.anim = 'idle'; });
       if (!a.side && !a.ultOn && !a.kiDone) { a.kiDone = 1; a.ki = Math.min(KCOST, a.ki + (opt.tm ? KI.perf : KI.act)); } else if (a.side && !t.side) t.ki = Math.min(KCOST, t.ki + (opt.bl ? KI.block : KI.hurt)); upd();
@@ -330,7 +373,7 @@
       if (u.dots && u.dots.length && u.hp > 0) { for (const d of u.dots) { const v = Math.max(1, Math.round(d.amt || u.max * d.frac)); if (d.heal) healU(u, v / u.max); else { u.hp = Math.max(0, u.hp - v); u.flash = .2; num(u.x, u.y - 14, v, d.col); sparks(u.x, u.y - 16, d.col, 10, 1.4); SX.hit(false); upd(); if (u.hp <= 0) { u.anim = 'ko'; SX.ko(); } } d.turns--; await sleep(250); } u.dots = u.dots.filter(d => d.turns > 0); } };
     let curCat = null; const DRAW = [];
     // ctx para cinemáticas de definitivos hechas fuera (K.rpgPx.ULT[fx] = async (ctx, heroe, poder) => {...})
-    const ctx = { get W() { return W; }, get H() { return H; }, get gy() { return gy; }, get SC() { return SC; }, get camX() { return camX; }, cv, g, root, hud, U, heroes, foes: () => alive(1), centerOf: (l) => centerOf(l), sleep, tween: (d, f) => tween(d, f),
+    const ctx = { enfocar, get W() { return W; }, get H() { return H; }, get gy() { return gy; }, get SC() { return SC; }, get camX() { return camX; }, cv, g, root, hud, U, heroes, foes: () => alive(1), centerOf: (l) => centerOf(l), sleep, tween: (d, f) => tween(d, f),
       hit: (a, t, p, o) => hit(a, t, p, Object.assign({ big: 1 }, o)), darkTo: (v, d) => darkTo(v, d), title: (k, n, w) => sumTitle(k, n, w), flash: (c) => flashScreen(c), sparks: (...x) => sparks(...x), elBurst: (...x) => elBurst(...x), flame: (...x) => flame(...x), smoke: (...x) => smoke(...x), proj: (...x) => proj(...x), bolt: (...x) => boltFx(...x), impact: (...x) => impact(...x), charge: (...x) => charge(...x), debris: (...x) => debris(...x), dust: (...x) => dust(...x), ring: (...x) => ringFx(...x), call: (...x) => call(...x),
       shake: (v) => { shake = Math.max(shake, v); }, hold: (v) => { hold = v; }, addDraw: (fn) => { DRAW.push(fn); return () => { const i = DRAW.indexOf(fn); if (i >= 0) DRAW.splice(i, 1); }; }, sfx: { SX, tone, noise }, sprite, GX, GY, FW, FH,
       timing: (t, kind) => timing(t, kind), heal: (u, f) => healU(u, f), revive: (u, f) => reviveU(u, f), guard: (u, n) => guardU(u, n), buff: (u, k, m, n) => buffU(u, k, m, n), dot: (u, o) => dotU(u, o), all: () => heroes.slice(), hitHero: async (b, h, p) => { if (!h || h.hp <= 0) return 0; const bl = await timing(h, 'def'); return hit(b, h, p, { bl }); } };
