@@ -201,7 +201,10 @@
     }
     return ev;
   };
-  const newGame = (seats, team, n) => { useN(n || 4); const st = { v: 1, n: NARM, seats, team: !!team, p: {}, turn: 0, ph: 'roll', d: [5, 2], u: [true, true], bon: [], dbl: 0, win: null }; seats.forEach(s => { st.p[s.c] = [-1, -1, -1, -1]; }); return st; };
+  const newGame = (seats, team, n) => { useN(n || 4); const st = { v: 1, n: NARM, seats, team: !!team, p: {}, turn: 0, ph: 'roll', d: [5, 2], u: [true, true], bon: [], dbl: 0, win: null }; seats.forEach(s => { st.p[s.c] = [-1, -1, -1, -1]; });
+    // Mario (2026-12-20): ya no empieza siempre el 1.º: empieza quien más practicó hoy (empate al azar, la compu al final). quien-empieza.js
+    if (K.QE) { const r = K.QE.order(seats.map(s => ({ pid: s.kind === 'human' ? s.pid : null, cpu: s.kind !== 'human' }))); st.turn = r.ord[0]; st.qe = { ord: r.ord, why: r.why, tied: r.tied, mins: r.mins, top: r.top }; }
+    return st; };
   G.pz = { useN, cellOf, canGo, options, step, newGame, ringNo, SAFE, EXIT, spot };
 
   // ---------- la compu ----------
@@ -483,7 +486,9 @@
     $('#pzs').onclick = (e) => { sfx.on = !sfx.on; e.currentTarget.innerHTML = sfx.on ? I.sndOn : I.sndOff; };
     $('#pzd').onclick = () => { if (S.busy || !myTurn() || S.st.ph !== 'roll') return; if (boss()) act(roll()); else S.link.send({ t: 'want', a: { t: 'roll' } }); $('#pzd').classList.remove('tap'); };
     $('#pzb').onclick = (ev) => { if (ev.target.closest('.pz-chips')) return; const p = nearCan(ev) || ev.target.closest('.pz-pc'); if (p) choose(p.dataset.c, p.dataset.i); else $$('.pz-chips').forEach(x => x.remove()); };
-    prompt();
+    if (st.qe && !st.qe.seen && K.QE) { const me = S; st.qe.seen = 1; hostSave(); // cinemática «¿Quién empieza?» antes del primer dado
+      K.QE.show(st.seats.map(s => ({ name: s.name, img: s.skin || '', cpu: s.kind !== 'human', color: CC[s.c][0] })), st.qe, { game: 'Parchís', all: false }).then(() => { if (S === me && !S.dead) prompt(); }); }
+    else prompt();
   };
   const confirmLeave = () => S.st.ph === 'over' || window.confirm('¿Salir de la partida?');
 
