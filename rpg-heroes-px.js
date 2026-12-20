@@ -18,7 +18,7 @@
     for (let j = 0; j < h; j++) { p.set(x, y + j, col); p.set(x + 1, y + j, col); } p.set(x, y, WH); p.set(x + 1, y + h - 1, mix(col, [120, 120, 170], .5)); };
   const blush = (p, x, y) => { p.set(x, y, BLUSH); p.set(x + 1, y, BLUSH); };
   // brazo de adelante: devuelve la mano y el ángulo del objeto que sostiene (como la katana de Kaito)
-  const armOf = (q, sx, sy, len = 8, def = .9) => { const a = q.arm == null ? def : q.arm; return { a, hx: sx + Math.cos(a) * len, hy: sy + Math.sin(a) * len, ba: a + (q.blade == null ? -1.25 : q.blade) }; };
+  const armOf = (q, sx, sy, len = 8, def = .9) => { const a = (q.arm == null ? def : q.arm) + (q.armD || 0); return { a, hx: sx + Math.cos(a) * len, hy: sy + Math.sin(a) * len, ba: a + (q.blade == null ? -1.25 : q.blade) }; };
   const dirp = (ang, d) => [Math.cos(ang) * d, Math.sin(ang) * d];
   // brillo mágico en la mano (cast / win)
   const orb = (p, x, y, R, r = 2.6) => { p.ell(x, y, r + 1.4, r + 1.4, R[4], { flat: 1 }); p.ell(x, y, r, r, R); p.set(x - 1, y - 1, [255, 255, 255]); };
