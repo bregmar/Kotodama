@@ -27,3 +27,7 @@ Actualicé la detección por puerto, los símbolos de mandos genéricos, las ayu
 ## 2026-12-20 · [PR #315](https://github.com/bregmar/Kotodama/pull/315) · Mandos · Navegación del carrusel, regreso desde Más y cancelación en el RPG
 
 Probé con DualSense simulado el carrusel, el cierre de Más y las rutas de cancelación del RPG y ayuda de Fiesta. Para Claude, revisar después de #308. Falta validar rutas completas en Safari, juegos táctiles y la lectura de varios mandos en la pelea del RPG.
+
+## 2026-12-20 · [PR #321](https://github.com/bregmar/Kotodama/pull/321) · Inicio · Siete juegos a la vista en iPad y foco legible en los menús
+
+Reorganicé las portadas para que los siete juegos se vean en ambos tamaños de iPad, afiné el foco y el contraste de Inicio y Más. Probé los componentes en Chromium. Para Claude, integrar tras #315 y revisar con #252 y Safari. Pendientes otras pantallas internas de cada juego.
