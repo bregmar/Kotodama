@@ -34,12 +34,12 @@ const grass0 = (FX) => FX._grass0 || (FX._grass0 = FX.grass);
 LI.patch = () => { const FX = G.FZ_FX; if (!FX || FX._lindo) return; FX._lindo = 1; const g0 = grass0(FX), f0 = FX.flowers;
   FX.grass = (st, n, spot, cols, scale = 1) => { if (off()) return g0(st, n, spot, cols, scale); const TH = T(); if (!TH.InstancedMesh) return null; FX.T && st.upd && !st._fxT && (st._fxT = 1, st.upd.push((t) => { FX.T.value = t; }));
     const m = new TH.MeshStandardMaterial({ vertexColors: true, roughness: .95, side: TH.DoubleSide }); FX.wind(m, .3, 'lindo');
-    // Las normales de felpa apuntan al cielo en ambas caras de la hoja.
+    // Usar la normal de la mata en ambas caras. Si fiesta-cesped la fija también, la segunda asignación conserva su dirección.
     const viento = m.onBeforeCompile;
     m.onBeforeCompile = (sh, renderer) => {
       viento(sh, renderer);
       sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>',
-        '#include <normal_fragment_begin>\n normal *= gl_FrontFacing ? 1.0 : -1.0;');
+        '#include <normal_fragment_begin>\n normal = normalize(vNormal);');
     };
     const N = Math.round(n * 1.5), im = new TH.InstancedMesh(tuft(), m, N), o = new TH.Object3D(), c = new TH.Color(); let k = 0; const cs = cols.map(vivid);
     for (let i = 0; i < N * 3 && k < N; i++) { const p = spot(i % (n * 3)); if (!p) continue; o.position.set(p[0] + rnd(-.12, .12), p[1] - .03, p[2] + rnd(-.12, .12)); o.rotation.set(0, rnd(0, 6.28), 0); const s = rnd(.75, 1.25) * scale; o.scale.set(s * 1.68, s * rnd(.85, 1.2), s * 1.68); o.updateMatrix(); im.setMatrixAt(k, o.matrix);
