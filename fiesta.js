@@ -674,21 +674,36 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
     if (human(i)) await J.waitHit(slow ? 'Salta en tu número' : nd > 1 ? `¡Golpea! ${d + 1}/${nd}` : '¡Golpea!', d === 0 ? () => mapPeek(i) : null);
     else await sleep(slow ? 700 + ri(2800) : 900 + ri(500));
     stopDrum(); if (slow) { clearInterval(ft); }
-    const die = dice[d], o = p.obj, x0 = o.position.x, y0 = o.position.y; o.position.x = die.position.x; o.userData.gaze = .4;
-    await S.st.tween(130, (k) => { o.scale.set(1 + .16 * k, 1 - .24 * k, 1 + .16 * k); }); // se agacha para tomar impulso
+    const die = dice[d], o = p.obj, x0 = o.position.x, y0 = o.position.y, tilt = o.rotation.x;
+    // El dado mide 1,2 y gira a 3,6 del suelo. El salto llega a la cara inferior.
+    // El apoyo permanece fijo hasta el despegue, también con dos y tres dados.
+    const dx = bx + (d - (nd - 1) / 2) * 1.4 - x0;
+    // Reserva tres décimas para el giro de las esquinas y la elevación del propio clip.
+    const rise = Math.max(.6, 2.7 - (o.userData.h || 1.4));
+    o.userData.gaze = .4;
+    await S.st.tween(130, k => { o.rotation.x = tilt + .09 * k; });
     J.voice(i, 'hup'); act(o, 'jump', .9);
-    await S.st.tween(190, (k) => { o.position.y = y0 + Math.sin(k * Math.PI / 2) * 2.1; o.scale.set(1.16 - .26 * k, .76 + .39 * k, 1.16 - .26 * k); });
+    await S.st.tween(190, k => {
+      o.rotation.x = tilt + .09 * (1 - k);
+      o.position.x = x0 + dx * k * k * (3 - 2 * k);
+      o.position.y = y0 + rise * k * (2 - k);
+    }, t => t);
     o.userData.hitK = 1; spin = false; if (DZ) DZ.impact(die, o, d, nd, dice); else { sfx.hit(); J.flash(140); J.shake(.22, 240); J.shock(die.position.clone(), '#ffffff', 3.4, 380); J.stars(die.position.clone(), 9, ['#ffd45a', '#ffffff', COLS[i]]); }
     // Mario: el dado NO salta: se queda en su lugar, se aplasta con el golpe y regresa a su forma como gelatina
     const front = frontFace(die); // Mario: al pegarle se detiene y vale el número que quedó al frente
-    die.userData.sq = 1; spin = false; await S.st.tween(80, (k) => die.scale.set(1 + .42 * k, 1 - .48 * k, 1 + .42 * k)); S.st.tween(560, (k) => { const e = Math.cos(k * Math.PI * 3.5) * Math.pow(1 - k, 1.6); die.scale.set(1 + .42 * e, 1 - .48 * e, 1 + .42 * e); }, (k) => k).then(() => { die.scale.setScalar(1); die.userData.sq = 0; }); await sleep(110); spin = true;
+    die.userData.sq = 1; spin = false; await S.st.tween(80, (k) => die.scale.set(1 + .42 * k, 1 - .48 * k, 1 + .42 * k)); S.st.tween(560, (k) => { const e = Math.cos(k * Math.PI * 3.5) * Math.pow(1 - k, 1.6); die.scale.set(1 + .42 * e, 1 - .48 * e, 1 + .42 * e); }, (k) => k).then(() => { die.scale.setScalar(1); die.userData.sq = 0; }); await sleep(60); spin = true;
     const n = slow ? face : front; if (slow) { S.st.s.remove(fs); try { fs.material.map && fs.material.map.dispose(); fs.material.dispose(); } catch (_) { } const fi = S.st.upd.indexOf(fsF); if (fi >= 0) S.st.upd.splice(fi, 1); } vals.push(n); S.st.burst(die.position.clone(), ['#ffd45a', '#fff', COLS[i]], 26, { spd: 6, size: .5, life: 600 }); die.userData.n = n; J.reveal(n); // el dado se queda mostrando el número que salió
-    await S.st.tween(260, (k) => { o.position.y = y0 + 2.1 * (1 - k * k); o.scale.set(1, 1, 1); }); o.position.set(x0, y0, o.position.z); sfx.land(); J.dust(o.position.clone(), 9); o.userData.hitK = .6;
+    // Redistribuye 50 ms de la pausa del impacto al aterrizaje sin alargar la tirada.
+    await S.st.tween(310, k => {
+      o.position.x = x0 + dx * (1 - k * k * (3 - 2 * k));
+      o.position.y = y0 + rise * (1 - k * k);
+    }, t => t);
+    o.position.set(x0, y0, o.position.z); sfx.land(); J.dust(o.position.clone(), 9); o.userData.hitK = .35;
     o.userData.gaze = 1;
   }
   const tot = vals.reduce((a, b) => a + b, 0), avg = tot / nd, tri = nd === 3 && new Set(vals).size === 1, dbl = !!(nd > 1 && !slow && new Set(vals).size < nd && DZ && DZ.dragon), bonus = tri ? 10 : 5;
   if (nd > 1 && DZ && !dbl) { await sleep(260); await DZ.clack(dice); } // varios dados: chocan entre sí antes de sumar
-  await sleep(nd > 1 ? 500 : 650);
+  await sleep(nd > 1 ? 750 : 720);
   // el dado revienta en pedacitos y el número baja a la cabeza del personaje; con dobles (o triples) sale el Dragón (Mario 2026-12-18)
   let at0 = dice[0].position.clone(); dice.forEach(die => { const hl = die.userData.halo; if (hl) S.st.s.remove(hl), hl.material.dispose(); }); { const j = S.st.upd.indexOf(f); if (j >= 0) S.st.upd.splice(j, 1); }
   if (dbl) { let r = null; try { r = await DZ.dragon({ i, dice, vals, th: dth, bonus }); } catch (e) { console.warn('dragón', e); dice.forEach(die => J.shatter(die, dth.chip)); } if (!S) return { n: tot, num: null }; if (r) at0 = r; }
@@ -700,7 +715,7 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
   else { act(o0, 'jump', 1); J.emote(o0, '🎵', 1000); J.voice(i, 'ok'); }
   if (dbl) addF(i, bonus); // bendición del dragón
   await sleep(700);
-  if (nd > 1) await banner(`${vals.join(' + ')} = <b>${tot}</b>`, 900, 'nb');
+  if (nd > 1) await banner(`${vals.join(' + ')} = <b>${tot}</b>`, nd === 3 ? 1450 : 1200, 'nb');
   return { n: tot, num };
 };
 // tienda
@@ -1013,7 +1028,7 @@ const stepFx = (i, at, n, last) => { const t = S.tiles[at]; if (!t) return; cons
   const glow = new TH.Sprite(new TH.SpriteMaterial({ map: S.st.glow, color: col, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); glow.position.y = .5; glow.scale.set(3, 3, 1); g.add(glow);
   S.st.burst(g.position.clone().setY(g.position.y + .45), [COLS[i], '#ffffff'], last ? 18 : 8, { spd: last ? 3 : 2, size: .28, life: 600, g: 1.5, up: 1.6 });
   const mk = S.marks && S.marks[at]; const y0 = g.position.y;
-  S.st.tween(last ? 1100 : 700, (k) => { const pz = Math.sin(Math.min(1, k * 2.2) * Math.PI); g.scale.setScalar(1 + .12 * pz); g.position.y = y0 + .12 * pz;
+  S.st.tween(last ? 1100 : 700, (k) => { const pz = Math.sin(Math.min(1, k * 2.2) * Math.PI) ** 2; g.scale.setScalar(1 + .055 * pz); g.position.y = y0 + .04 * pz;
     m.emissive.copy(base).lerp(col, 1 - k); m.emissiveIntensity = e0 + (1 - k) * .9; ring.scale.setScalar(1 + k * (last ? 1.1 : .7)); ring.material.opacity = 1 - k; glow.material.opacity = (1 - k) * .9;
     if (mk) mk.dec.scale.setScalar(1 + .15 * pz); }).then(() => { g.scale.setScalar(1); g.position.y = y0; m.emissive.copy(base); m.emissiveIntensity = e0; g.remove(ring); g.remove(glow); ring.geometry.dispose(); ring.material.dispose(); glow.material.dispose(); }); };
 // estampa roja estilo goshuin con la cara del personaje (se dibuja una vez por jugador)
@@ -1178,7 +1193,7 @@ const turnOf = async (i) => {
   await walk(i, n, num); if (num.userData.dice) { const dd = num.userData.dice; num.userData.dice = null; await diceAway(dd); } num.userData.off(); placeAll();
   await sealToll(i); if (!S) return;
   if (G.FZ_MECA && !S.forceTile) { await G.FZ_MECA.land(i, mecA()); if (!S) return; } // mecánica única del tablero (fiesta-mecanica.js)
-  const t = S.forceTile || S.nodes[p.pos].k; await sleep(250); if (G.FZ_JUICE) { G.FZ_JUICE.label(t); await sleep(380); } // nombre de la casilla con brillo
+  const t = S.forceTile || S.nodes[p.pos].k; await sleep(250); if (G.FZ_JUICE) { G.FZ_JUICE.label(t); await sleep(590); } // nombre de la casilla con brillo
   const F5 = S.fin5 || {}; if (t === 'blue' || t === 'jct' || t === 'start') { p.sx.blue++; addF(i, F5.blue ? 6 : 3); act(p.obj, Math.random() < .5 ? 'cheer' : 'jump', 1.6); } else if (t === 'red') { p.sx.bad++; addF(i, F5.red ? -1 : -3); p.obj.userData.amp = 1.8; act(p.obj, 'fall'); setTimeout(() => p.obj.userData.amp = 1, 1500); }
   else if (t === 'flip') { S.rev = !S.rev; sfx.event(); S.st.burst(p.obj.position.clone().setY(1.5), ['#7c4dff', '#fff', '#3dd6ff'], 40, { spd: 5 }); await banner(`🔄 <b>¡REVERSA!</b><small>${S.rev ? 'Ahora todos avanzan hacia el otro lado' : 'Todos vuelven a avanzar como al principio'}</small>`, 1800); S.pl.forEach(q => act(q.obj, 'jump', 1)); hud(); }
   else if (t === 'vs') await vsSpace(i);
