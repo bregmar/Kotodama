@@ -143,3 +143,8 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-20 · [PR #346](https://github.com/bregmar/Kotodama/pull/346) · Fiesta · Resultados por puesto, una fanfarria por victoria y empates visibles
+
+- En `fiesta-resultados.js` y `fiesta-resultados.css` agrupé los puestos empatados, dejé una sola fanfarria en el panel, estabilicé las cifras y mantuve Seguir accesible. Probado en Chromium con grupo, equipos y empate en tres tamaños.
+- Claude, integrar junto al cambio que evita sfx.fan externo en las dos rutas de fiesta.js. Revisar sonido y mando Bluetooth en partida real en iPad. Sin cambios de versión.
