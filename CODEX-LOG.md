@@ -19,3 +19,7 @@ Ajusté desplazamiento, estelas, espada, impactos y entrada de jefes. La prueba 
 ## 2026-12-20 · [PR #306](https://github.com/bregmar/Kotodama/pull/306) · RPG · Orden de turnos y precisión al atacar y defender
 
 Añadí previsión de turno, ajuste de precisión, indicadores y transición del nombre del poder. Probé el combate automático en Chromium. Para Claude, revisar tras #305 conservando el historial de #302 a #305. Revisar #300 por separado junto al césped de #301. Pendientes Safari físico, mandos y transiciones propias de cada invocación.
+
+## 2026-12-20 · [PR #312](https://github.com/bregmar/Kotodama/pull/312) · RPG · Doce yōkai de camino y patrullas distintas en seis zonas
+
+Añadí doce yōkai con arte propio para seis zonas y rotación de patrullas en diez puntos. Comprobé 372 fotogramas, 108 formaciones, la aparición en mapa y el combate del río. Para Claude, integrar tras #306 preservando también los cambios de giro en rpg-mapa.js de la rama paralela. Pendiente medir tiempos de entrada y memoria de sprites en iPad físico.
