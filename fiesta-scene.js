@@ -14,7 +14,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const segD = (px, pz, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1; const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / L2)); return [Math.hypot(px - ax - dx * t, pz - az - dz * t), t]; };
 const polyD = (px, pz, P) => { let best = 1e9; for (let i = 0; i < P.length - 1; i++) { const [d] = segD(px, pz, P[i][0], P[i][1], P[i + 1][0], P[i + 1][1]); if (d < best) best = d; } return best; };
 const M = (c, o = {}) => new (T().MeshStandardMaterial)(Object.assign({ color: c, roughness: .6 }, o));
-const tex = (w, h, draw, rep) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h); const t = new (T().CanvasTexture)(cv); t.colorSpace = 'srgb'; if (rep) { t.wrapS = t.wrapT = T().RepeatWrapping; } t.anisotropy = 4; return t; };
+const tex = (w, h, draw, rep) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h); const t = new (T().CanvasTexture)(cv); t.colorSpace = 'srgb'; if (rep) { t.wrapS = t.wrapT = T().RepeatWrapping ?? 1000; } t.anisotropy = 4; return t; };
 const shade = (hex, k) => { const c = new (T().Color)(hex); c.offsetHSL(0, 0, k); return '#' + c.getHexString(); };
 const rgb = (hex) => { const c = new (T().Color)(hex); return c; };
 
@@ -294,6 +294,33 @@ G.FZ_LAYOUT[BI('sensoji')] = () => layout({ n: 24, pat: 'bbebbrbbibbebbrbbebbibb
   br: [{ a: 1, b: 10, via: [[-1.5, 7], [-1.5, -1], [-2.5, -6.5]], n: 5, pat: 'sibeb' },
        { a: 17, b: 21, via: [[22, -4], [26, 1], [25.5, 7], [19, 12]], n: 4, pat: 'ebei' }],
   ev: [{ at: 7, ev: 'omikuji', ico: '🎋' }, { br: [1, 1], ev: 'boat', ico: '⛵' }] });
+// Kaminarimon junto a la salida. Los paños de celosía se alojan entre
+// pilares, dejando libre la casilla a ambos lados de la bifurcación.
+const kaminarimon = X => {
+  const b = X.B(), red = 0xc52d22, wood = 0x63231d, gold = 0xe9ae45;
+  for (const side of [-1, 1]) {
+    const x = side * 2.1;
+    for (const z of [-.76, .76]) {
+      for (const dx of [-.7, .7]) {
+        b.add('cyl', x + dx, 2.5, z, .29, 5, .29, red);
+        b.add('box', x + dx, .13, z, .46, .26, .46, 0x6d7079);
+        b.add('cyl', x + dx, .39, z, .32, .28, .32, 0x343340);
+        b.add('cyl', x + dx, .57, z, .32, .075, .32, gold);
+      }
+      b.add('box', x, .82, z, 1.2, .47, .12, wood);
+      for (let i = -2; i <= 2; i++) b.add('box', x + i * .21, 2.16, z, .058, 2.25, .08, red);
+      for (const y of [1.1, 2.9, 3.32]) b.add('box', x, y, z, 1.28, .11, .16, red);
+      b.add('box', x, 3.44, z, 1.65, .09, .36, 0x394751);
+      b.add('box', x, 3.54, z, 1.55, .11, .23, 0x516269);
+    }
+    const z = side * .76;
+    for (const y of [4.52, 4.9]) b.add('box', 0, y, z, 6.2, .22, .23, red);
+    for (let k = -5; k <= 5; k++) b.add('box', k * .55, 5.07, z, .16, .18, .44, 0x318474);
+    b.add('box', 0, 4.7, z, 1.05, .49, .28, gold);
+  }
+  X.roof(b, 0, 5.14, 0, 7.2, 3.4, 1.25, { col: 0x2e3a3a, lift: .3, ridge: .9 });
+  return b.mesh();
+};
 G.FZ_SCENE.sensoji = {
   def: { seed: 11, rx: 27, rz: 21, wl: -.35, base: .15, bump: .35, path: 'slab', curb: true, curbCol: 0xb0a99c, stair: 0xc9c2b4, stairTex: 'slab', bridgeCol: 0xe02a1e,
     col: Object.assign({}, SAT), water: 0x1fb0f0,
@@ -311,7 +338,7 @@ G.FZ_SCENE.sensoji = {
     const rf = new TH.Mesh(new TH.ConeGeometry(3.1, 1.1, 4), M(0x2e3a3a, { roughness: .5 })); rf.rotation.y = Math.PI / 4; rf.scale.set(.75, .8, .4); rf.position.y = 3.3; gate.add(rf); const bm = new TH.Mesh(new TH.BoxGeometry(4, .5, 1.1), red); bm.position.y = 2.75; gate.add(bm);
     const lan = P.chochin(0xd42a1e); lan.scale.setScalar(2.3); lan.position.y = 1.45; gate.add(lan); const tx = new TH.Mesh(new TH.PlaneGeometry(.7, .9), new TH.MeshBasicMaterial({ map: tex(64, 96, (c) => { c.fillStyle = '#111'; c.font = 'bold 44px serif'; c.textAlign = 'center'; c.fillText('雷', 32, 45); c.fillText('門', 32, 90); }), transparent: true })); tx.position.set(0, 1.45, .71); gate.add(tx);
     // la puerta queda en el atajo: alta y con el paso del centro ancho para que el personaje en su nube pase por dentro (farol colgado arriba)
-    if (nw) { gate.children.slice().forEach(c => gate.remove(c)); gate.add(X2.gate({ w: 5.6, d: 1.8, h: 5, mid: .5, beam: .9, sideH: 2.6 })); const cl = X2.chochin(.4); cl.position.y = 3.95; gate.add(cl); tx.scale.setScalar(.62); tx.position.set(0, 3.95, .43); gate.add(tx); }
+    if (nw) { gate.children.slice().forEach(c => gate.remove(c)); gate.add(kaminarimon(X2)); const cl = X2.chochin(.4); cl.position.y = 3.95; gate.add(cl); tx.scale.setScalar(.62); tx.position.set(0, 3.95, .43); gate.add(tx); }
     else { gate.children.forEach(c => { if (c.geometry && c.geometry.type === 'BoxGeometry' && c.position.y < 2) { c.scale.y = 1.6; c.position.y = 2.08; } }); bm.position.y = 4.4; rf.position.y = 4.95; lan.scale.setScalar(1.3); lan.position.y = 3.75; tx.scale.setScalar(.6); tx.position.set(0, 3.75, .45); }
     { const e = S.scn.E.find(e => e.b.bri === 0 && e.b.brj === 0); const a = e.a, b = e.b; TK.put(S, gate, (a.x + b.x) / 2, (a.z + b.z) / 2, Math.atan2(b.x - a.x, b.z - a.z)); }
     // puerta Hōzōmon antes de la escalinata y la pagoda de 5 pisos
