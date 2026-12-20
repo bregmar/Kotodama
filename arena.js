@@ -204,7 +204,7 @@ const towerSetup = (P) => {
 // ---------- pantalla principal de la arena ----------
 let ctx = null;
 K.renderArena = (P, ui) => {
-  ctx = ui; const a = A.st(P);
+  ctx = ui; hook = null; collDone = null; const a = A.st(P);
   if (!Object.keys(a.coll).length) return pickStarter(P, true);
   const news = syncNew(P); if (news.length) { K.save(P.id); return reveal(P, news, () => K.renderArena(P, ui)); }
   if (fixDupStarters(P)) { K.save(P.id); K.toast('Tu huevo repetido ahora es otra criatura inicial'); }
@@ -314,7 +314,10 @@ const card = (u, c) => `<button class="ar-card" data-uid="${u}" style="--c:${TY[
 document.addEventListener('click', (e) => { const j = e.target.closest && e.target.closest('[data-jump]'); if (!j) return; const b = j.closest('[data-uid]'); if (!b) return; e.stopPropagation(); e.preventDefault();
   const P = K.cur(), uid = b.dataset.uid; if (!P || !A.st(P).coll[uid]) return; document.querySelectorAll('.ar-ov').forEach(o => o.remove());
   if (j.dataset.jump === 'evo') { const c = A.st(P).coll[uid]; if (c.f < 5 && c.lv >= A.CAPS[c.f] && c.evo >= A.COST[c.f]) evolve(P, uid); else creature(P, uid); } else if (freeStamps(P).length) offer(P, uid); else K.goGoshuin(); }, true);
-const back = (P) => K.renderArena(P, ctx);
+// desde la pestaña «Criaturas» del Inicio (consola.js): Volver regresa a la colección y de ahí al Inicio
+let hook = null, collDone = null;
+const back = (P) => hook ? hook(P) : K.renderArena(P, ctx);
+K.arenaUI = { coll(P, done) { hook = (Q) => collection(Q); collDone = done || (() => { }); collection(P); } };
 const overlay = (html, cls = '') => { const ov = document.createElement('div'); ov.className = 'ar-ov kp ' + cls; ov.innerHTML = html; document.body.appendChild(ov); return ov; };
 
 const help = () => {
@@ -376,11 +379,12 @@ const collection = (P) => {
   const a = A.st(P);
   const all = Object.entries(a.coll).sort((x, y) => y[1].lv - x[1].lv);
   const missing = A.SPECIES.filter(s => !owns(P, s.id));
-  const ov = overlay(`<div class="ar-sheet"><div class="row"><button class="btn ghost sm" id="bk">← Volver</button><h2 style="margin:0 0 0 8px">Colección</h2></div>
+  const ov = overlay(`<div class="ar-sheet"><div class="row"><button class="btn ghost sm" id="bk">← Volver</button><h2 style="margin:0 0 0 8px">${collDone ? 'Mis criaturas' : 'Colección'}</h2><span class="sp"></span><button class="btn ghost sm" id="kdx">${ic('rollo')} Kotodex</button></div>
     <p class="muted">Toca una criatura para verla, ponerla en tu equipo o evolucionarla.</p>
     <div class="ar-team">${all.map(([u, c]) => card(u, c).replace('class="ar-card"', `class="ar-card ${a.team.includes(u) ? 'inteam' : ''}"`)).join('')}
     ${missing.map(s => `<div class="ar-card unk">${`<div class="ar-pic"><img src="${A.imgOf(s.id, 0)}" class="sil" alt=""></div>`}<b>???</b><small>${typeof s.zone === 'number' || typeof s.unit === 'number' ? 'Se gana practicando' : s.tower ? 'Torre · piso ' + s.tower : 'Compañero inicial'}</small></div>`).join('')}</div></div>`, 'sheet');
-  $('#bk', ov).onclick = () => { ov.remove(); back(P); };
+  $('#bk', ov).onclick = () => { ov.remove(); if (collDone) { const f = collDone; collDone = null; hook = null; return f(); } back(P); };
+  $('#kdx', ov).onclick = () => { sfx.tap(); ov.remove(); kotodex(P, () => collection(P)); };
   $$('[data-uid]', ov).forEach(b => b.onclick = () => { ov.remove(); creature(P, b.dataset.uid); });
 };
 
