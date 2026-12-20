@@ -63,7 +63,7 @@
   // ------------------------------------------------------------------ secretos genéricos
   const say = async (A, n, t) => { try { await A.say(n, t); } catch (e) { } };
   // página del diario
-  const pagina = (n, x, y, cara, where) => ({ id: 'pag-' + n, x, y, cara, spr: spr.pagina, name: 'Página del diario de Ren', label: 'Recoger la página', once: true, r: 18,
+  const pagina = (n, x, y, cara, where) => ({ id: 'pag-' + n, x, y, cara, tapado: true, spr: spr.pagina, name: 'Página del diario de Ren', label: 'Recoger la página', once: true, r: 22,
     when: () => ch() >= (CH[where] || 0) && !pages().includes(n),
     talk: async (sayF, h, hecho, A) => { const st = capSt(); if (!st.pages.includes(n)) st.pages.push(n); save();
       const S = J(); let shown = false;
@@ -73,11 +73,11 @@
       await say(A, '', c >= 24 ? '¡Tienes las 24 páginas del diario de Ren! Dicen que junto al Monte Fuji hay un lugar donde el eco guarda lo escrito…' : `Llevas ${c} de 24 páginas del diario.`);
       try { document.dispatchEvent(new CustomEvent('kotodama:rpg-pagina', { detail: { n, total: c } })); } catch (e) { } } });
   // cofre escondido
-  const cofre = (id, x, y, cara, where, name, rew, texto, sp) => ({ id, x, y, cara, spr: sp || (() => M().MINI.cofre()), name, label: 'Abrir', once: true,
+  const cofre = (id, x, y, cara, where, name, rew, texto, sp) => ({ id, x, y, cara, tapado: true, spr: sp || (() => M().MINI.cofre()), name, label: 'Abrir', once: true,
     when: () => ch() >= (CH[where] || 0) && !done(id),
     talk: async (sayF, h, hecho, A) => { if (texto) await say(A, '', texto); await A.cofre('sec-' + id, rew, '¡Cofre abierto!'); hecho(); } });
   // mazmorra oculta: salas de pelea en fila y un cofre al fondo
-  const mazmorra = (id, x, y, cara, where, o) => ({ id, x, y, cara, spr: o.spr, name: o.n, label: 'Entrar', once: true, r: 20,
+  const mazmorra = (id, x, y, cara, where, o) => ({ id, x, y, cara, tapado: true, spr: o.spr, name: o.n, label: 'Entrar', once: true, r: 20,
     when: () => ch() >= (CH[where] || 0) && !done(id),
     act: async (A) => { const n = o.salas.length;
       for (let i = 0; i < n; i++) { const r = await A.battle({ place: o.place, bg: o.bg || o.place, foes: o.salas[i], lv: o.lv ? o.lv + (i === n - 1 ? 1 : 0) : undefined, boss: i === n - 1 && o.jefe ? 1 : 0, title: o.n, sub: `Mazmorra secreta · sala ${i + 1} de ${n}` }); if (r && r.win === false) return false; }
@@ -86,33 +86,40 @@
   // ------------------------------------------------------------------ nivel de los malos de cada zona (rpg-balance.js)
   const LV = (place) => { try { return KRPGB.ZONE_LV(place) || undefined; } catch (e) { return undefined; } };
 
+  // ------------------------------------------------------------------ registro
+  // los que se esconden detrás de un templo del mundo tienen la entrada de la ciudad delante: su disparador va más al norte
+  const DY = { 'pag-24': -16, 'pag-21': -16, 'pozo-kurama': -16, 'cueva-fuji': -12 };
+  const reg = (scene, list) => M().secretos(scene, list.map(q => (DY[q.id] != null ? Object.assign(q, { dy: DY[q.id] }) : q)));
+
   // ------------------------------------------------------------------ el mundo
-  M().secretos('mundo', [
+  reg('mundo', [
     // capítulo 0: la cueva detrás de Hoshimura (ejemplo del motor, aquí con when para que desaparezca al vaciarla)
-    mazmorra('cueva-hoshi', 600, 840, 2, 'hoshimura', { n: 'Cueva del Tanuki dormido', spr: () => M().MINI.cave(), place: 'llanura', bg: 'cueva',
+    mazmorra('cueva-hoshi', 589, 847, 2, 'hoshimura', { n: 'Cueva del Tanuki dormido', spr: () => M().MINI.cave(), place: 'llanura', bg: 'cueva',
       salas: [['jagu', 'hongo', 'jagu']], rew: { ryo: 400, xp: 60, om: 'inochi2' }, fin: 'Al fondo de la cueva había un cofre: 400 ryō y un omamori de vida.' }),
     // capítulo 1: bosque de cedros
-    pagina(19, 442, 631, 2, 'bosque'),
-    mazmorra('raiz-hueca', 309, 476, 2, 'bosque', { n: 'Raíz hueca del cedro viejo', spr: spr.raiz, place: 'bosque', lv: LV('bosque'),
-      salas: [['brote', 'brote'], ['raiz', 'brote', 'hongo']], rew: { ryo: 300, xp: 80, om: 'mamori2' }, fin: 'Entre las raíces había un cofre lleno de musgo.' }),
+    pagina(19, 326, 779, 2, 'bosque'),
+    // capítulo 2: detrás del templo de Kurama, un pozo seco que baja a la montaña
+    mazmorra('pozo-kurama', 890, 142, [1, 2, 3], 'kurama', { n: 'Pozo seco de Kurama', spr: spr.pozo, place: 'kurama', lv: LV('kurama'),
+      salas: [['zumbi', 'zumbi'], ['tengu_il', 'zumbi', 'roca']], rew: { ryo: 350, xp: 90, om: 'mamori2', it: ['tengu_w2'] }, fin: 'Al fondo del pozo, un cuervo viejo había guardado algo para Kurogane.' }),
     // capítulo 3: río Kamo
-    pagina(8, 850, 720, 2, 'rio'),
-    pagina(9, 1084, 884, 2, 'rio'),
-    pagina(22, 1027, 927, 3, 'rio'),
-    mazmorra('pozo-kappa', 971, 598, 2, 'rio', { n: 'Pozo del kappa', spr: spr.pozo, place: 'rio', lv: LV('rio'),
-      salas: [['lodo', 'lodo'], ['koral', 'lodo'], ['nessi', 'lodo', 'lodo']], jefe: 0, rew: { ryo: 450, xp: 120, it: ['kappa_w2'] }, fin: 'Al fondo del pozo, un kappa viejo había guardado algo para Kawatarō.' }),
-    // capítulo 7: la playa frente a Ryūgū-jō (aparece al volver del palacio bajo el mar)
-    pagina(24, 1560, 1118, 2, 'ryugu'),
-    cofre('cofre-ryugu', 1387, 1143, 1, 'ryugu', 'Cofre de la tortuga', { ryo: 800, om: 'inochi3' }, 'Junto al pino de la costa, la tortuga de Urashima dejó un cofre de laca roja.'),
+    pagina(8, 886, 393, 2, 'rio'),
+    pagina(9, 1122, 883, 2, 'rio'),
+    pagina(22, 1053, 929, [2, 3], 'rio'),
+
+    // capítulo 7: detrás de la muralla de Gion (la última página, para cuando ya se volvió del mar)
+    pagina(24, 1300, 696, [1, 2, 3], 'ryugu'),
+
     // capítulo 9: Aokigahara
-    pagina(13, 1663, 367, 3, 'aokigahara'),
-    mazmorra('arbol-recuerda', 1739, 367, 1, 'aokigahara', { n: 'El árbol que recuerda', spr: spr.arbol, place: 'aokigahara', lv: LV('aokigahara'),
+    pagina(13, 1677, 377, [2, 3], 'aokigahara'),
+    mazmorra('arbol-recuerda', 1751, 381, 2, 'aokigahara', { n: 'El árbol que recuerda', spr: spr.arbol, place: 'aokigahara', lv: LV('aokigahara'),
       salas: [['raiz', 'sinnombre'], ['sinnombre2', 'raiz', 'linci'], ['trolli', 'raiz', 'sinnombre']], rew: { ryo: 900, xp: 240, it: ['tamahagane'] }, fin: 'Dentro del árbol, los nombres olvidados brillaban como luciérnagas. Y entre ellos, acero de leyenda.' }),
-    // capítulo 10: Monte Fuji
-    pagina(21, 1690, 331, 2, 'fuji'),
-    pagina(23, 1650, 264, 2, 'fuji'),
+    // capítulo 10: Monte Fuji (y una cueva de hielo detrás de la montaña, como el Fugaku Fūketsu de verdad)
+    mazmorra('cueva-fuji', 1650, 318, [1, 2, 3], 'fuji', { n: 'Cueva de hielo del Fuji', spr: () => M().MINI.cave(), place: 'fuji', lv: LV('fuji'),
+      salas: [['estrella', 'pegi'], ['estrella', 'trolli', 'pegi'], ['trolli', 'estrella', 'estrella']], rew: { ryo: 1200, xp: 300, om: 'kaze4' }, fin: 'En el hielo azul de la cueva brillaba un cofre que nadie había tocado en mil años.' }),
+    pagina(21, 1440, 142, [1, 2, 3], 'fuji'),
+    pagina(23, 1577, 318, [1, 2, 3], 'fuji'),
     // premio del diario completo
-    { id: 'biblioteca-eco', x: 1473, y: 306, cara: 3, spr: spr.eco, name: 'Biblioteca del eco', label: 'Leer', once: true, r: 22,
+    { id: 'biblioteca-eco', tapado: true, x: 1723, y: 318, cara: [1, 2, 3], spr: spr.eco, name: 'Biblioteca del eco', label: 'Leer', once: true, r: 22,
       when: () => pages().length >= 24 && !done('biblioteca-eco'),
       talk: async (sayF, h, hecho, A) => { await say(A, '', 'Una biblioteca de piedra al pie del Fuji. Cada libro repite, muy bajito, lo último que alguien escribió en él.');
         await say(A, 'Kaito', 'Aquí está todo el diario de Ren… y una risa de niña entre las páginas.');
@@ -120,50 +127,53 @@
   ]);
 
   // ------------------------------------------------------------------ ciudades y templos por dentro
-  M().secretos('hoshimura', [
-    cofre('cofre-casa-hoshi', 790, 600, 2, 'hoshimura', 'Cofre detrás de la casa', { ryo: 250, xp: 30 }, 'Detrás de la casa, donde nadie mira, alguien escondió un cofre.'),
-    { id: 'jizo-hoshi', x: 140, y: 712, cara: 3, spr: () => M().MINI.hokora(), name: 'Jizō olvidado', label: 'Rezar', once: true, when: () => !done('jizo-hoshi'),
+  reg('hoshimura', [
+    cofre('cofre-casa-hoshi', 834, 560, [1, 2, 3], 'hoshimura', 'Cofre detrás de la casa', { ryo: 250, xp: 30 }, 'Detrás de la casa, donde nadie mira, alguien escondió un cofre.'),
+    { id: 'jizo-hoshi', tapado: true, x: 186, y: 632, cara: 1, spr: () => M().MINI.hokora(), name: 'Jizō olvidado', label: 'Rezar', once: true, when: () => !done('jizo-hoshi'),
       talk: async (sayF, h, hecho, A) => { await say(A, '', 'Un jizō cubierto de musgo. Nadie lo veía porque la casa lo tapaba.'); await say(A, 'Kaito', 'Gracias por cuidar el camino, jizō-sama.'); await A.cofre('sec-jizo-hoshi', { xp: 80, om: 'inochi2' }, 'El jizō te regala un omamori de vida.'); hecho(); } },
-    pagina(3, 180, 238, 2, 'hoshimura'),
-    pagina(7, 820, 300, 1, 'hoshimura'),
-    pagina(18, 1130, 728, 2, 'hoshimura')
+    pagina(3, 180, 292, [1, 2, 3], 'hoshimura'),
+    pagina(7, 692, 312, [1, 3], 'hoshimura'),
+    pagina(18, 1130, 782, [2, 3], 'hoshimura')
   ]);
-  M().secretos('hondo-hoshimura', [pagina(10, 90, 198, 2, 'hondo-hoshimura')]);
-  M().secretos('kurama', [
-    pagina(1, 720, 280, 1, 'kurama'),
-    pagina(6, 760, 358, 2, 'kurama'),
-    cofre('cofre-cuervo', 816, 144, 3, 'kurama', 'Cofre del cuervo', { ryo: 350, it: ['tengu_a2'] }, 'Entre los cedros, un cofre con una pluma negra atada a la tapa.')
+  reg('hondo-hoshimura', [pagina(10, 179, 170, [1, 2, 3], 'hondo-hoshimura')]);
+  reg('kurama', [
+    pagina(1, 592, 292, [1, 3], 'kurama'),
+    pagina(6, 590, 452, [1, 2, 3], 'kurama'),
+    cofre('cofre-cuervo', 797, 412, 2, 'kurama', 'Cofre del cuervo', { ryo: 350, it: ['tengu_a2'] }, 'Entre los cedros, un cofre con una pluma negra atada a la tapa.')
   ]);
-  M().secretos('inari', [
-    pagina(14, 300, 1178, 2, 'inari'),
-    pagina(15, 770, 1000, 1, 'inari'),
-    pagina(20, 450, 154, 2, 'inari'),
-    { id: 'zorro-espalda', x: 891, y: 1630, cara: 2, spr: () => M().MINI.hokora(), name: 'Altar del zorro de espaldas', label: 'Dejar una ofrenda', once: true,
+  reg('inari', [
+    pagina(14, 269, 1232, [1, 3], 'inari'),
+    pagina(20, 351, 150, 1, 'inari'),
+    { id: 'zorro-espalda', tapado: true, x: 900, y: 1618, cara: [2, 3], spr: () => M().MINI.hokora(), name: 'Altar del zorro de espaldas', label: 'Dejar una ofrenda', once: true,
       when: () => ch() >= 4 && !done('zorro-espalda'),
       talk: async (sayF, h, hecho, A) => { await say(A, '', 'Un zorro de piedra mira hacia el bosque, de espaldas a todos. Nadie le deja ofrendas.');
         await say(A, 'Kaito', 'Tú también cuidas el camino, aunque nadie te vea.');
         await A.cofre('sec-zorro-espalda', { xp: 150, om: 'chie2' }, 'El zorro te regala un omamori de sabiduría.'); hecho(); } }
   ]);
-  M().secretos('gion', [
-    pagina(4, 300, 238, 2, 'gion'),
-    pagina(5, 1100, 498, 2, 'gion'),
-    mazmorra('callejon-gion', 1055, 280, 1, 'gion', { n: 'Callejón detrás de la pagoda', spr: () => M().MINI.cofre(), place: 'gion', lv: LV('gion'),
+  reg('gion', [
+    pagina(4, 401, 120, [1, 3], 'gion'),
+    pagina(5, 1100, 462, 3, 'gion'),
+    mazmorra('callejon-gion', 879, 120, 2, 'gion', { n: 'Callejón detrás de la pagoda', spr: () => M().MINI.cofre(), place: 'gion', lv: LV('gion'),
       salas: [['bandido', 'bandido']], rew: { ryo: 600, it: ['geisha_a2'] }, fin: 'Los bandidos escondían su botín donde nadie mira: detrás de la pagoda.' })
   ]);
-  M().secretos('asakusa', [
-    pagina(16, 980, 238, 2, 'asakusa'),
-    pagina(17, 300, 408, 2, 'asakusa'),
-    mazmorra('sotano-tambor', 850, 336, 1, 'asakusa', { n: 'Sótano del tambor del trueno', spr: spr.trampilla, place: 'asakusa', lv: LV('asakusa'),
+  reg('asakusa', [
+    pagina(17, 300, 462, [1, 3], 'asakusa'),
+    mazmorra('sotano-tambor', 706, 348, [1, 3], 'asakusa', { n: 'Sótano del tambor del trueno', spr: spr.trampilla, place: 'asakusa', lv: LV('asakusa'),
       salas: [['chispa', 'chispa'], ['galo', 'chispa', 'pegi'], ['pegi', 'galo', 'chispa']], rew: { ryo: 700, xp: 200, it: ['tamahagane'] }, fin: 'Bajo el templo, donde retumba el trueno, alguien guardó acero de leyenda.' })
   ]);
-  M().secretos('zojoji', [
-    pagina(11, 860, 718, 2, 'zojoji'),
-    { id: 'jizo-nieve', x: 880, y: 498, cara: 2, spr: spr.jizo, name: 'Jizō de nieve', label: 'Sacudir la nieve', once: true,
+  reg('zojoji', [
+    pagina(11, 751, 592, [1, 3], 'zojoji'),
+    { id: 'jizo-nieve', tapado: true, x: 1021, y: 492, cara: 3, spr: spr.jizo, name: 'Jizō de nieve', label: 'Sacudir la nieve', once: true,
       when: () => ch() >= 8 && !done('jizo-nieve'),
       talk: async (sayF, h, hecho, A) => { await say(A, '', 'Un jizō pequeñito, enterrado en nieve detrás del campanario. Le sacudes la nieve del gorro.');
         await A.cofre('sec-jizo-nieve', { xp: 200, om: 'kaze3' }, 'El jizō te regala un omamori de viento.'); hecho(); } }
   ]);
-  M().secretos('hondo-zojoji', [pagina(12, 550, 198, 2, 'hondo-zojoji')]);
+  reg('hondo-inari', [pagina(15, 179, 170, [1, 2, 3], 'hondo-inari')]);
+  reg('hondo-asakusa', [
+    pagina(16, 179, 170, [1, 2, 3], 'hondo-asakusa'),
+    cofre('cofre-ryugu', 461, 170, [1, 3], 'ryugu', 'Cofre de la tortuga', { ryo: 800, om: 'inochi3' }, 'Detrás de una columna, la tortuga de Urashima dejó un cofre de laca roja para quien volviera del mar.')
+  ]);
+  reg('hondo-zojoji', [pagina(12, 461, 170, [1, 2, 3], 'hondo-zojoji')]);
 
   // ------------------------------------------------------------------ pista: el botón de girar que lleva al secreto late
   const css = document.createElement('style'); css.textContent = `
@@ -177,5 +187,5 @@
         const d = (caras[0] - v.k + 4) % 4; want |= d === 1 ? 1 : d === 3 ? 2 : 3; } } } catch (e) { }
     rr.classList.toggle('sx-pista', !!(want & 1)); rl.classList.toggle('sx-pista', !!(want & 2)); }, 400);
 
-  K.rpgSecretos = { pages, ch, LIST: ['mundo', 'hoshimura', 'hondo-hoshimura', 'kurama', 'inari', 'gion', 'asakusa', 'zojoji', 'hondo-zojoji'] };
+  K.rpgSecretos = { pages, ch, LIST: ['mundo', 'hoshimura', 'hondo-hoshimura', 'kurama', 'inari', 'hondo-inari', 'gion', 'asakusa', 'hondo-asakusa', 'zojoji', 'hondo-zojoji'] };
 })();
