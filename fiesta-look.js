@@ -6,18 +6,45 @@
 (function () {
 const G = K.games = K.games || {}; const T = () => window.THREE;
 const L = G.FZ_LOOK = { on: localStorage.kFzLook !== '0', rim: { value: 0 } }; // ✨ en tablero y minijuegos
+// La niebla de la escena ya describe su ambiente. Interpolar entre las dos
+// paletas también cubre el atardecer, sin crear luces ni recompilar materiales.
+const night = { value: 0 };
+const nightWeight = s => {
+  const c = s.fog && s.fog.color;
+  if (!c) return 0;
+  const y = c.r * .2126 + c.g * .7152 + c.b * .0722;
+  return Math.min(1, Math.max(0, (.18 - y) / .16));
+};
 L.set = (on) => { L.on = !!on; localStorage.kFzLook = on ? '1' : '0'; };
 const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 // filtro de brillo: solo lo que pasa de cierto nivel alimenta el bloom
-const BRIGHT = 'uniform sampler2D tC; uniform float uTh; varying vec2 vUv; void main(){ vec3 c = texture2D(tC, vUv).rgb; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(uTh, uTh + .6, l), 1.); }';
+const BRIGHT = 'uniform sampler2D tC; uniform float uTh; varying vec2 vUv; void main(){ vec3 c = texture2D(tC, vUv).rgb; float l = mix(dot(c, vec3(.2126,.7152,.0722)), max(c.r, max(c.g, c.b)), .42); gl_FragColor = vec4(c * smoothstep(uTh, uTh + .6, l), 1.); }';
 const BLUR = 'uniform sampler2D tC; uniform vec2 uD; varying vec2 vUv; void main(){ vec3 s = texture2D(tC, vUv).rgb * .227;' +
   's += (texture2D(tC, vUv + uD * 1.385).rgb + texture2D(tC, vUv - uD * 1.385).rgb) * .316; s += (texture2D(tC, vUv + uD * 3.231).rgb + texture2D(tC, vUv - uD * 3.231).rgb) * .070; gl_FragColor = vec4(s, 1.); }';
-const COMP = 'uniform sampler2D tC; uniform sampler2D tB; uniform sampler2D tD; uniform sampler2D tF; uniform float uBloom; uniform float uSat; uniform float uVig; uniform float uDof; uniform vec3 uFoc; varying vec2 vUv;' +
-  'void main(){ vec3 c = texture2D(tC, vUv).rgb;' +
-  // fondo desenfocado como en los juegos de consola (Mario 2026-12-20, referencia Kirby): lo lejos del punto que mira la cámara se suaviza
-  ' if (uDof > 0.0) { float d = texture2D(tD, vUv).x; float z = uFoc.y * uFoc.z / (uFoc.z - d * (uFoc.z - uFoc.y)); float k = smoothstep(uFoc.x * 1.3, uFoc.x * 3.2, z) * uDof * .85; c = mix(c, texture2D(tF, vUv).rgb, k); }' +
-  ' c += texture2D(tB, vUv).rgb * uBloom; float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, uSat);' +
-  'c *= vec3(1.035, 1.0, .955) * .96; vec2 d2 = vUv - .5; c *= 1. - dot(d2, d2) * uVig; gl_FragColor = vec4(c, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
+const COMP = `uniform sampler2D tC, tB, tD, tF;
+uniform float uBloom, uSat, uVig, uDof, uNight;
+uniform vec3 uFoc;
+varying vec2 vUv;
+void main(){
+  vec3 c = texture2D(tC, vUv).rgb;
+  if (uDof > 0.) {
+    float d = texture2D(tD, vUv).x;
+    float z = uFoc.y * uFoc.z / (uFoc.z - d * (uFoc.z - uFoc.y));
+    // Plano de juego nítido. Conservar los bordes de templos y faroles al fondo.
+    float k = smoothstep(uFoc.x * 1.42, uFoc.x * 3.8, z) * uDof;
+    c = mix(c, texture2D(tF, vUv).rgb, k * mix(.75, .67, uNight));
+  }
+  c += texture2D(tB, vUv).rgb * uBloom;
+  float l = dot(c, vec3(.2126, .7152, .0722));
+  // Menos saturación en las sombras profundas. Evitar canales negativos en ACES.
+  c = max(vec3(0.), mix(vec3(l), c, mix(1.02, uSat, smoothstep(.015, .25, l))));
+  c *= mix(vec3(1.02, 1., .973), vec3(1., 1.025, 1.06), uNight);
+  vec2 d2 = vUv - .5;
+  c *= 1. - dot(d2, d2) * uVig;
+  gl_FragColor = vec4(c, 1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
 const blobTex = () => { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(35,22,8,.9)'); gr.addColorStop(.35, 'rgba(35,22,8,.6)'); gr.addColorStop(.7, 'rgba(35,22,8,.18)'); gr.addColorStop(1, 'rgba(40,25,10,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); const t = new (T().CanvasTexture)(cv); t.colorSpace = 'srgb'; return t; };
 
 // ---------- posproceso ----------
@@ -29,7 +56,7 @@ const post = (r) => { const TH = T(); if (!TH.WebGLRenderTarget || !TH.ShaderMat
   const quad = new TH.Mesh(new TH.PlaneGeometry(2, 2)); quad.frustumCulled = false; const sc = new TH.Scene(); sc.add(quad);
   const sh = (fs, u, tm) => new TH.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false, toneMapped: !!tm });
   P.bright = sh(BRIGHT, { tC: { value: null }, uTh: { value: .9 } }); P.blur = sh(BLUR, { tC: { value: null }, uD: { value: new TH.Vector2() } });
-  P.comp = sh(COMP, { tC: { value: null }, tB: { value: null }, uBloom: { value: .55 }, uSat: { value: 1.16 }, uVig: { value: .55 }, tD: { value: null }, tF: { value: null }, uDof: { value: 0 }, uFoc: { value: new TH.Vector3(10, .1, 400) } }, true);
+  P.comp = sh(COMP, { tC: { value: null }, tB: { value: null }, uNight: night, uBloom: { value: .36 }, uSat: { value: 1.12 }, uVig: { value: .4 }, tD: { value: null }, tF: { value: null }, uDof: { value: 0 }, uFoc: { value: new TH.Vector3(10, .1, 400) } }, true);
   const pass = (m, to, cam) => { quad.material = m; r.setRenderTarget(to); r.render(sc, cam); };
   P.size = () => { r.getDrawingBufferSize(sz); if (sz.x === P.w && sz.y === P.h) return; P.w = sz.x; P.h = sz.y; P.main.setSize(sz.x, sz.y); const bw = Math.max(1, sz.x >> 2), bh = Math.max(1, sz.y >> 2); P.a.setSize(bw, bh); P.b.setSize(bw, bh); const fw = Math.max(1, sz.x >> 1), fh = Math.max(1, sz.y >> 1); P.fa.setSize(fw, fh); P.fb.setSize(fw, fh); };
   P.render = (s, cam) => { P.size(); const tm = r.toneMapping; r.setRenderTarget(P.main); r.render(s, cam);
@@ -38,7 +65,7 @@ const post = (r) => { const TH = T(); if (!TH.WebGLRenderTarget || !TH.ShaderMat
     // desenfoque del fondo: copia a media resolución, dos pasadas de blur (solo si hay textura de profundidad)
     const U = P.comp.uniforms, dof = P.dofOK && L.dofK ? L.dofK(cam) : 0; U.uDof.value = dof;
     if (dof > 0) { const B = P.blur.uniforms, bl = (src, dst, x, y) => { B.tC.value = src.texture; B.uD.value.set(x / dst.width, y / dst.height); pass(P.blur, dst, cam); };
-      bl(P.main, P.fb, 1.2, 0); bl(P.fb, P.fa, 0, 1.2); bl(P.fa, P.fb, 2.4, 0); bl(P.fb, P.fa, 0, 2.4);
+      bl(P.main, P.fb, 1.62, 0); bl(P.fb, P.fa, 0, 1.62);
       U.tD.value = P.main.depthTexture; U.tF.value = P.fa.texture; U.uFoc.value.set(L.focus || 10, cam.near, cam.far); }
     P.comp.uniforms.tC.value = P.main.texture; P.comp.uniforms.tB.value = P.a.texture; r.toneMapping = tm; pass(P.comp, null, cam); };
   P.dispose = () => { [P.main, P.a, P.b, P.fa, P.fb].forEach(t => t.dispose()); [P.bright, P.blur, P.comp].forEach(m => m.dispose()); quad.geometry.dispose(); };
@@ -53,25 +80,47 @@ float h3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.0; return fract(p.x * p.
 float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
   return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
 // plumitas: filas de escamas redondas que bajan como plumas
-float feath(vec3 p){ vec2 q = vec2(atan(p.x, p.z) * 3.4, p.y * 11.0); float row = floor(q.y); q.x += mod(row, 2.) * .5; vec2 c = fract(q) - vec2(.5, .15); return smoothstep(.62, .25, length(c * vec2(1., 1.25))); }
+float feath(vec3 p){ vec2 q = vec2(atan(p.x, p.z) * 3.4, p.y * 11.0); float row = floor(q.y); q.x += mod(row, 2.) * .5; vec2 c = fract(q) - vec2(.5, .15); return 1. - smoothstep(.25, .62, length(c * vec2(1., 1.25))); }
 `;
 L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.userData.lookDressed) { const k = obj.userData.pj || '', kind = localStorage.kFzPlush === '0' || L.PLUSH.none.includes(k) ? 0 : L.PLUSH.feather.includes(k) ? 2 : L.PLUSH.fur.includes(k) ? 3 : 1;
-  obj.traverse(o => { if (!o.isMesh || !o.material || o.material.userData.rim) return; const m = o.material; m.userData.rim = 1;
+  obj.traverse(o => { if (!o.isMesh || !o.material?.isMeshStandardMaterial || o.userData.cara || o.material.userData.rim) return; const m = o.material; m.userData.rim = 1;
     let sc = 1; try { o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox; sc = 1 / Math.max(1e-4, b.max.y - b.min.y); } catch (e) { }
     if (kind) { m.roughness = 1; m.metalness = 0; if ('specularIntensity' in m) m.specularIntensity = 0; m.envMapIntensity = 0; }
-    m.onBeforeCompile = (sh) => { sh.uniforms.uRim = L.rim; sh.uniforms.uPS = { value: sc }; sh.uniforms.uPK = { value: kind };
+    m.onBeforeCompile = (sh) => { sh.uniforms.uRim = L.rim; sh.uniforms.uNight = night; sh.uniforms.uPS = { value: sc }; sh.uniforms.uPK = { value: kind };
       if (kind) { sh.vertexShader = PLUSH_V + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vPO = position;');
         sh.fragmentShader = PLUSH_F + sh.fragmentShader
           .replace('#include <map_fragment>', `#include <map_fragment>
- { vec3 P = vPO * uPS; float fib = n3(P * 260.) * .6 + n3(P * 90.) * .4; float tone = uPK < 1.5 ? .87 + .13 * fib : .8 + .2 * fib; // felpa: fibras finas
-   if (uPK > 1.5 && uPK < 2.5) { float f = feath(P); tone *= .68 + .32 * f; diffuseColor.rgb += .05 * f; } // plumitas
-   if (uPK > 2.5) tone *= .8 + .2 * n3(P * vec3(60., 420., 60.)); // pelito que cae hacia abajo
+ { vec3 P = vPO * uPS;
+   // Promediar las fibras menores que un píxel evita que centelleen al alejarse.
+   float footprint = max(length(dFdx(P)), length(dFdy(P)));
+   float detail = 1. - smoothstep(.002, .009, footprint);
+   float fib = mix(.5, n3(P * 82.), 1. - smoothstep(.008, .025, footprint));
+   if (detail > .01) fib = mix(fib, n3(P * 205.), .57 * detail);
+   float tone = uPK < 1.5 ? .93 + .1 * fib : .87 + .19 * fib;
+   if (uPK > 1.5 && uPK < 2.5) {
+     float f = mix(feath(P), .5, smoothstep(.015, .06, footprint));
+     tone *= .79 + .21 * f; diffuseColor.rgb += .025 * f;
+   }
+   if (uPK > 2.5 && detail > .01) tone *= 1. + .15 * detail * (n3(P * vec3(52., 280., 52.)) - .5);
    diffuseColor.rgb *= tone; }`)
           .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = 1.0;')
           .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = 0.0;'); }
-      sh.fragmentShader = 'uniform float uRim;\n' + sh.fragmentShader.replace('#include <opaque_fragment>',
-        '{ float lo = dot(outgoingLight, vec3(.2126, .7152, .0722)); outgoingLight = max(vec3(0.), mix(vec3(lo), outgoingLight, 1.12)); } // colores más vivos (Mario 2026-12-20)\n float rimF = pow(1.0 - saturate(dot(normal, geometryViewDir)), 2.6);\n outgoingLight += uRim * rimF * vec3(1.0, .93, .8) * (.35 + .65 * diffuseColor.rgb) * .9;\n outgoingLight += uRim * diffuseColor.rgb * .10;\n' +
-        (kind ? ' { float sh2 = pow(1.0 - saturate(dot(normal, geometryViewDir)), 1.6); outgoingLight = mix(outgoingLight, diffuseColor.rgb * .85 + .06, sh2 * .6); outgoingLight += diffuseColor.rgb * .1; } // borde aterciopelado de peluche\n' : '') + '#include <opaque_fragment>'); };
+      sh.fragmentShader = 'uniform float uRim, uNight;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
+        {
+          float lo = dot(outgoingLight, vec3(.2126, .7152, .0722));
+          vec3 base = diffuseColor.rgb;
+          outgoingLight = max(vec3(0.), mix(vec3(lo), outgoingLight, 1.09));
+          float edge = 1. - saturate(dot(normal, geometryViewDir));
+          float sky = smoothstep(-.72, .86, normal.y);
+          // Rebote suave sobre la cara y contorno superior de luna o sol.
+          vec3 bounce = mix(vec3(.97, .87, .79), vec3(.74, .81, 1.), uNight);
+          vec3 rim = mix(vec3(1., .88, .67), vec3(.58, .78, 1.), uNight);
+          float shadow = 1. - smoothstep(.06, .72, lo);
+          outgoingLight += uRim * base * bounce * (.09 + .18 * uNight) * shadow;
+          outgoingLight += uRim * rim * edge * edge * (.12 + .62 * sky) * (.27 + .73 * base);
+          ${kind ? 'outgoingLight += base * (.065 + .105 * edge * edge);' : ''}
+        }
+        #include <opaque_fragment>`); };
     m.customProgramCacheKey = () => 'fzrim' + kind; m.needsUpdate = true; }); obj.userData.lookDressed = 1; }
   if (!blob || obj.userData.blob) return;
   // sombra de contacto suave (oscurece el piso justo debajo, como oclusión ambiental)
@@ -79,7 +128,9 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
   bl.rotation.x = -Math.PI / 2; bl.position.y = .035; bl.renderOrder = -1; bl.userData.lookBlob = 1; obj.add(bl); obj.userData.blob = bl; };
 
 // ---------- vida procedural: inclinarse al moverse, respirar quieto, aplastarse al caer ----------
-const juice = (o, dt, t, on) => { const U = o.userData, pv = o.children.find(c => c.isGroup && !c.userData.lookBlob); if (!pv) return; const TH = T();
+const juice = (o, dt, t, on) => { const U = o.userData;
+  if (U.bodyMotion) return; // el modelo ya aporta postura, respiración y aterrizaje
+  const pv = o.children.find(c => c.isGroup && !c.userData.lookBlob); if (!pv) return; const TH = T();
   const J = U.jz || (U.jz = { p: o.getWorldPosition(new TH.Vector3()), v: new TH.Vector3(), lx: 0, lz: 0, sq: 0, sv: 0, vy: 0, ph: Math.random() * 6, rx0: pv.rotation.x, rz0: pv.rotation.z, ry0: pv.rotation.y, s0: pv.scale.clone(), ord: pv.rotation.order });
   if (!on) { if (J.was) { if (J.ax) pv.quaternion.copy(J.ax[4]); pv.scale.copy(J.s0); J.was = false; } J.p = o.getWorldPosition(J.p); return; } J.was = true; if (U.sq) { J.p.copy(o.getWorldPosition(new TH.Vector3())); return; } // aplastado (G.FZ_ANIM.squash) manda en la escala // al apagar se restaura una sola vez (si no, pisa el aplastado de los minijuegos)
   const w = o.getWorldPosition(new TH.Vector3()), dtt = Math.max(dt, 1e-3), vel = w.clone().sub(J.p).divideScalar(dtt); J.p.copy(w);
@@ -103,7 +154,7 @@ const juice = (o, dt, t, on) => { const U = o.userData, pv = o.children.find(c =
 L.attach = (st) => { if (st.lk) return st.lk; const TH = T(); let P = null, bad = 0, fps = [], warm = 0; const t0 = performance.now();
   const A = st.lk = { failed: false,
     active: () => L.on && st.s && !st.render2, // tablero y minijuegos (pedido de Mario); la pantalla dividida queda sin posproceso
-    frame: (dt, t) => { const on = A.active(); L.rim.value += ((L.on ? 1 : 0) - L.rim.value) * Math.min(1, dt * 6);
+    frame: (dt, t) => { const on = A.active(); night.value = nightWeight(st.s); L.rim.value += ((L.on ? 1 : 0) - L.rim.value) * Math.min(1, dt * 6);
       (A.objs || []).forEach(o => { if (o.userData.blob) o.userData.blob.visible = on && st.s === o.parent; if (o.parent) juice(o, dt, t, on && st.s === o.parent); });
       const sun = st.s.userData.sun; if (sun && sun.shadow) { const sc = sun.shadow.camera, d = st.cam.position.distanceTo(st.camAt), hw = on ? Math.ceil(Math.max(9, Math.min(26, d * .85)) / 2.5) * 2.5 : 26; /* en pasos: si cambia cada cuadro, la sombra «tiembla» */
         if (Math.abs(sc.right - hw) > .5) { sc.left = sc.bottom = -hw; sc.right = sc.top = hw; sc.updateProjectionMatrix(); } sun.shadow.normalBias = on ? .02 : 0; sun.shadow.radius = on ? 3 : 1; }
