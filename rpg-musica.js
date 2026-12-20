@@ -9,6 +9,7 @@
 //   K.rpgMus.lugar(id)      tema del lugar del mapa: hoshimura, bosque, kurama, rio, inari, gion, asakusa, ryugu, zojoji, aokigahara, fuji, cielo
 //   K.rpgMus.jingle(k)      'victoria' | 'derrota' | 'nivel' | 'don'
 //   K.rpgMus.parar()        silencio (con fundido); K.rpgMus.estado() para depurar
+//   K.rpgMus.escena(place,t) tema de una escena de historia (o evento 'kotodama:rpg-escena'); escena(null) la termina
 //   K.rpgMus.CAP[n]         tema de las escenas del capítulo n (1-12)
 //   Con el juego unido (rpg-juego.js) se cuelga solo de K.rpgJ.on: portada, mapa, zona, capitulo, pelea, fin-pelea, cerrar.
 // Temas: mapa, hoshimura, bosque, kurama, rio, inari, gion, asakusa, ryugu, zojoji, aokigahara, fuji, cielo,
@@ -144,10 +145,15 @@
     }
   };
 
+  // escenas de la historia (rpg-escenas.js): window 'kotodama:rpg-escena' {place, t, ch}; place null = terminó la escena
+  const ESC = { templo: 'zojoji', costa: 'rio', cima: 'fuji', estrellas: 'cielo', jardin: 'hoshimura' };
+  const escenaDe = (place, t) => { if (!place) return null; if (t === 'tormenta') return 'misterio'; const k = ESC[place] || place; return TR[k] ? k : 'mapa'; };
+  addEventListener('kotodama:rpg-escena', (e) => { const d = (e && e.detail) || {}; portada = false; escena = escenaDe(d.place, d.t); tick(); });
   const R = K.rpgMus = {
     TR, CAP, LUGAR,
     tema(k) { forced = k && TR[k] ? k : null; tick(); if (!forced) return false; set(forced); return true; },
     lugar(id) { return R.tema(placeTheme(id)); },
+    escena(place, t) { portada = false; escena = escenaDe(place, t); tick(); return !!escena; }, // escena(null) la termina
     jingle, parar() { forced = null; fight = null; dg = null; escena = null; portada = false; set(null); },
     activo: () => !!want,
     estado: () => ({ want, suena: cur && cur.k, forzado: forced, pelea: fight, mazmorra: dg, cerca: near, ac: (ac() || {}).state, buffers: [...bufs.keys()] }),
