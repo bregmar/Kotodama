@@ -33,7 +33,7 @@
       case 'skysword': for (let y = 0; y < 20; y++) p.set(10, y, Gd[4]); p.rr(8, 6, 5, 13, 1, S); p.line(10, 6, 10, 18, S[4]); p.rr(5, 4, 11, 3, 1, Gd); p.rr(9, 0, 3, 4, 1, R); break;
       case 'giantstomp': p.ell(10, 8, 6, 5, Gd); p.rr(5, 11, 10, 6, 2, Gd); p.ell(10, 7, 3, 3, Sk); p.line(1, 19, 19, 19, R[3], 2); break;
       case 'giantboar': p.ell(9, 11, 8, 6, ramp('#e08a3a')); p.ell(15, 12, 3.5, 3, ramp('#f0b0a0')); p.poly([[3, 6], [5, 1], [8, 6]], ramp('#e08a3a')); p.cap(12, 15, 13, 11, 1, S); break;
-      default: for (let k = 0; k < 5; k++) { const a = k * 1.256 - 1.57; p.line(10, 10, 10 + Math.cos(a) * 8, 10 + Math.sin(a) * 8, Gd[4], 2); } }
+      default: if (E.ICONX && E.ICONX[fx]) { E.ICONX[fx](p, R); break; } for (let k = 0; k < 5; k++) { const a = k * 1.256 - 1.57; p.line(10, 10, 10 + Math.cos(a) * 8, 10 + Math.sin(a) * 8, Gd[4], 2); } }
     p.outline([20, 10, 30], .75); return (ICON[key] = p.canvas()); };
 
   // espada gigante (Espada del Cielo)
@@ -51,6 +51,8 @@
     hongo: { n: 'Hongo sombra', hp: 110, atk: 13, def: 8, spd: 10, sk: [['Esporas', .55, 'spore'], ['Mordisco', 1, 'claw']] }, jagu: { n: 'Jaguar sin nombre', hp: 140, atk: 19, def: 9, spd: 15, sk: [['Zarpazo', 1.1, 'leap']] } };
   // los 4 poderes que lleva cada uno en la muestra (X, Y, A, B)
   const SLOTS = { kaito: ['tajo', 'iai', 'hojaviento', 'tenken'], zumian: ['empuje', 'shiko', 'dohyo', 'yokozuna'], ino: ['embestida', 'yari', 'colmillo', 'inoyama'] };
+  // héroes de rpg-heroes-px.js (los otros 11): stats y 4 poderes de inicio
+  if (E.HSTAT) for (const k in E.HSTAT) if (!STAT[k]) STAT[k] = E.HSTAT[k]; if (E.HSLOTS) for (const k in E.HSLOTS) if (!SLOTS[k]) SLOTS[k] = E.HSLOTS[k];
   const PW = (h, id) => ((window.KRPGX && KRPGX.HEROES[h] && KRPGX.HEROES[h].pw[id]) || { n: id, k: 'm', p: 1, area: 'one', fx: 'slash' });
   const CLS = (h) => { const X = window.KRPGX; if (!X) return { n: '', col: '#888' }; return X.CLASES[X.HEROES[h].clase]; };
   const KCOST = 100; // ki para un definitivo
@@ -148,7 +150,7 @@
         g.restore(); }
       for (const e of FX) { e.t += dt; const k = e.t / e.d; if (e.k === 'slash') { const a0 = -1.9, a1 = 1.1; const n = 26; for (let i = 0; i < n; i++) { const t = i / n; if (t > k * 1.6) break; const a = a0 + (a1 - a0) * t; const w = Math.sin(t * Math.PI) * (1 - Math.max(0, k - .5) * 2) * 3.5; const px = e.x + Math.cos(a) * e.r * e.dir, py = e.y + Math.sin(a) * e.r; g.fillStyle = e.col; g.fillRect(Math.round(px - w / 2), Math.round(py - w / 2), Math.ceil(w) + 1, Math.ceil(w) + 1); g.fillStyle = '#fff'; g.fillRect(Math.round(px), Math.round(py), Math.max(1, Math.ceil(w / 2)), Math.max(1, Math.ceil(w / 2))); } }
         else if (e.k === 'ring') { const r = e.r * (.3 + k * .9); g.fillStyle = e.col; g.globalAlpha = 1 - k; for (let a = 0; a < 6.28; a += 1 / r) { g.fillRect(Math.round(e.x + Math.cos(a) * r), Math.round(e.y + Math.sin(a) * r * .45), 2, 1); } g.globalAlpha = 1; }
-        else if (e.k === 'spore') { const x = e.x0 + (e.x1 - e.x0) * k, y = e.y0 + (e.y1 - e.y0) * k - Math.sin(k * Math.PI) * 14; for (let i = 0; i < 9; i++) { g.fillStyle = i % 2 ? '#d8a8ff' : '#9a5ae0'; g.fillRect(Math.round(x + Math.sin(T * 9 + i * 2) * 4), Math.round(y + Math.cos(T * 7 + i) * 3), 2, 2); } }
+        else if (e.k === 'spore') { const x = e.x0 + (e.x1 - e.x0) * k, y = e.y0 + (e.y1 - e.y0) * k - Math.sin(k * Math.PI) * 14; for (let i = 0; i < 9; i++) { g.fillStyle = i % 2 ? (e.c2 || '#d8a8ff') : (e.col || '#9a5ae0'); g.fillRect(Math.round(x + Math.sin(T * 9 + i * 2) * 4), Math.round(y + Math.cos(T * 7 + i) * 3), 2, 2); } }
         else if (e.k === 'blade') { const x = e.x0 + (e.x1 - e.x0) * k; for (let a = -1.1; a < 1.1; a += .06) { const r = 12; g.fillStyle = Math.abs(a) < .5 ? '#ffffff' : '#bfe8ff'; g.fillRect(Math.round(x + Math.cos(a) * r * e.dir), Math.round(e.y + Math.sin(a) * r * 1.3), 2, 2); } for (let i = 1; i < 5; i++) { g.fillStyle = 'rgba(190,232,255,.4)'; g.fillRect(Math.round(x - e.dir * i * 6), Math.round(e.y - 6 + i * 3), 3, 1); } }
         else if (e.k === 'xslash') { const L = e.L * Math.min(1, k * 3); for (const s of [1, -1]) for (let i = -L; i <= L; i++) { g.fillStyle = Math.abs(i) < L * .7 ? '#ffffff' : '#ffd27a'; const w = Math.max(1, Math.round((1 - Math.abs(i) / L) * 4 * (1 - k))); g.fillRect(Math.round(e.x + i), Math.round(e.y + i * s * .6), w, w); } } }
       for (let i = FX.length - 1; i >= 0; i--) if (FX[i].t >= FX[i].d) FX.splice(i, 1);
@@ -276,6 +278,16 @@
       if (pw.k === 'summon') { a.ki = 0; a.ultOn = true; upd(); { const ext = K.rpgPx.ULT && K.rpgPx.ULT[pw.fx]; if (ext) { await ext(ctx, a, pw); BIG.length = 0; beam = null; dark = 0; DRAW.length = 0; return; } const f = ULT[pw.fx]; if (f) await f(a, pw); } return; }
       if (pw.k === 'buff') { a.anim = 'cast'; a.dy = -6; await sleep(180); a.dy = 0; a.anim = 'idle'; shake = .6; SX.hit(true); ringFx(a.x, a.y, '#8fc0ff', 24); dust(a.x - 6, a.y, 1); dust(a.x + 6, a.y, -1);
         if (kind === 'stomp') { a.guard = 2; call('¡Atácame a mí!', 'name'); } else { heroes.forEach(u => u.shield = 2); } a.ki = Math.min(KCOST, a.ki + KI.perf); upd(); await sleep(700); return; }
+      // curas y poderes a distancia de los héroes nuevos (rpg-heroes-px.js): curan al aliado más herido / lanzan un proyectil sin correr
+      if (!a.side && pw.k === 'heal') { a.anim = 'cast'; a.dy = -4; await sleep(220); a.dy = 0; const hs = heroes.filter(u => u.hp > 0);
+        if (kind === 'revive') { const dead = heroes.find(u => u.hp <= 0); if (dead) { reviveU(dead, .35 + p * .2); sparks(dead.x, dead.y - 16, '#ffd27a', 20, 1.8); } else { const t = hs.sort((x, y) => x.hp / x.max - y.hp / y.max)[0]; healU(t, .2 * p); } }
+        else { const tg = pw.area === 'all' ? hs : [hs.sort((x, y) => x.hp / x.max - y.hp / y.max)[0]]; for (const t of tg) { ringFx(t.x, t.y - 8, '#7dffa0', 18, .4); healU(t, (pw.area === 'all' ? .14 : .26) * p); await sleep(90); } }
+        a.ki = Math.min(KCOST, a.ki + KI.act); upd(); await sleep(500); a.anim = 'idle'; return; }
+      if (!a.side && pw.k === 'r') { const fr = front(foe), r0 = (fr[0] || alive(foe)[0]); let tg = [fr.sort((x, y) => x.hp - y.hp + rnd(-20, 20))[0]];
+        if (pw.area === 'all') tg = alive(foe); else if (pw.area === 'row') tg = alive(foe).filter(u => u.row === r0.row); else if (pw.area === 'lane') tg = alive(foe).filter(u => u.col === tg[0].col);
+        const t0 = tg[0]; const col = CLS(a.id).col; a.anim = 'wind'; await sleep(200); const tm = await timing(t0, 'atk'); a.anim = 'cast'; SX.slash();
+        for (const t of tg) FX.push({ k: 'spore', x0: a.x + 10, y0: a.y - 28, x1: t.x, y1: t.y - 16, t: 0, d: .4, col, c2: '#ffffff' }); await sleep(400);
+        for (const t of tg) { hit(a, t, p, { tm }); sparks(t.x, t.y - 16, col, 10, 1.4); await sleep(70); } await sleep(300); a.anim = 'idle'; return; }
       if (kind === 'spore') { const tg = alive(foe).filter(u => u.row === (front(foe)[0] || {}).row); a.anim = 'wind'; SX.spore(); await sleep(250); a.anim = 'strike';
         const t0 = tg[0]; FX.push({ k: 'spore', x0: a.x - 10, y0: a.y - 26, x1: t0.x, y1: t0.y - 16, t: 0, d: .55 }); const bl = await timing(t0, 'def'); for (const t of tg) { hit(a, t, p, { bl: t === t0 && bl }); await sleep(80); } a.anim = 'idle'; await sleep(400); return; }
       if (kind === 'quake' || kind === 'windblade') { const tg = kind === 'quake' ? alive(foe) : alive(foe).filter(u => u.row === front(foe)[0].row); const t0 = tg[0];
