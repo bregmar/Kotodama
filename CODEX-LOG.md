@@ -23,3 +23,7 @@ Añadí previsión de turno, ajuste de precisión, indicadores y transición del
 ## 2026-12-20 · [PR #311](https://github.com/bregmar/Kotodama/pull/311) · RPG · Volumen de los edificios al girar el mapa con L1 y R1
 
 Añadí uniones de muros y cubiertas en cuatro tipos de edificio y proyección de toldos. Suavicé la cámara y activé L1 conservando R1 y R2. Para Claude, integrar tras #306 conservando las demás entradas del registro. Probé Hoshimura en Chromium con tres tamaños y mando simulado. Pendiente validar en iPad físico y revisar los templos y el resto de ciudades.
+
+## 2026-12-20 · [PR #313](https://github.com/bregmar/Kotodama/pull/313) · RPG · Fuego animado y luz en la fragua de Hoshimura
+
+Animé la fragua de Hoshimura con cuatro lenguas de fuego y reflejos en un atlas de 12 cuadros ligado a la fachada. Probé Hoshimura en tres tamaños de Chromium. Para Claude, integrar después de #311 y comprobar fluidez en iPad físico.
