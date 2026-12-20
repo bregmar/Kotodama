@@ -64,12 +64,14 @@
     const cv = document.createElement('canvas'); cv.className = 'px-cv'; root.appendChild(cv); const g = cv.getContext('2d');
     let W, H, SC, gy, portrait, BG;
     const fit = () => { const sw = innerWidth, sh = innerHeight; portrait = sh > sw * 1.1; SC = Math.max(2, Math.round(Math.min(sw, sh) / (portrait ? 200 : 270))); W = Math.ceil(sw / SC); H = Math.ceil(sh / SC); cv.width = W; cv.height = H; cv.style.width = W * SC + 'px'; cv.style.height = H * SC + 'px'; gy = Math.round(portrait ? H * .6 : H * .62); BG = sceneBosque(W, H, gy); g.imageSmoothingEnabled = false; place(); };
-    const B = window.KRPGB; const SAVE = (() => { try { return JSON.parse(localStorage.kRpgPx || '{}'); } catch (e) { return {}; } })(); SAVE.xp = SAVE.xp || {}; SAVE.seen = SAVE.seen || {}; const store = () => { try { localStorage.kRpgPx = JSON.stringify(SAVE); } catch (e) { } };
+    const B = window.KRPGB; // opts.save: guardado del juego unido (P.rpg.px, rpg-juego.js) y opts.onSave(); sin él, localStorage de la muestra
+    const SAVE = opts.save || (() => { try { return JSON.parse(localStorage.kRpgPx || '{}'); } catch (e) { return {}; } })(); SAVE.xp = SAVE.xp || {}; SAVE.seen = SAVE.seen || {}; const store = () => { if (opts.save) { try { opts.onSave && opts.onSave(SAVE); } catch (e) { } return; } try { localStorage.kRpgPx = JSON.stringify(SAVE); } catch (e) { } };
     const FG = { hp: .13, atk: .115, def: .1 }; let foeLv = opts.lv || 0;
     const statOf = (id, side, lv) => { const d = STAT[id]; if (!side && B && window.KRPGX) { const s2 = B.stats(d, KRPGX.HEROES[id].clase, lv); return { hp: s2.hp, atk: s2.atk, def: s2.def, spd: s2.spd }; } const boss = opts.boss && side && !U.some(u => u.side); return { hp: Math.round(d.hp * (1 + FG.hp * (lv - 1)) * .5 * (boss ? 8 : 1)), atk: d.atk * (1 + FG.atk * (lv - 1)) * 2.1 * (boss ? 1.3 : 1), def: d.def * (1 + FG.def * (lv - 1)), spd: d.spd }; };
     const heroLv = (id) => { if (!SAVE.xp[id]) SAVE.xp[id] = 0; return B ? B.lvOf(SAVE.xp[id]).lv : 8; };
     const U = []; const mk = (id, side, row, col, lv) => { const d = STAT[id]; const st = statOf(id, side, lv); const u = { id, side, row, col, n: d.n, max: st.hp, atk: st.atk, def: st.def, spd: st.spd + Math.random(), grieta: 0, sk: d.sk, lv, anim: 'idle', t: Math.random() * 4, flash: 0, x: 0, y: 0, dx: 0, dy: 0, kage: side === 1, ki: side ? 0 : (SAVE.ki && SAVE.ki[id] != null ? SAVE.ki[id] : 30), slots: SLOTS[id], scale: 1 }; u.boss = !!(opts.boss && side && !U.some(x => x.side)); u.hp = u.max; u.spr = sprite(id, { glow: side ? [170, 90, 255] : null }); U.push(u); return u; };
-    mk('kaito', 0, 0, 1, heroLv('kaito')); mk('zumian', 0, 0, 0, heroLv('zumian')); mk('ino', 0, 0, 2, heroLv('ino'));
+    // opts.team: ids del equipo (máx 3, el 1.º al centro); solo entran los que ya tienen STAT y SLOTS
+    const TEAM = (opts.team || []).filter(h => STAT[h] && SLOTS[h]).slice(0, 3); if (!TEAM.length) TEAM.push('kaito', 'zumian', 'ino'); [1, 0, 2].slice(0, TEAM.length).forEach((col, i) => mk(TEAM[i], 0, 0, col, heroLv(TEAM[i])));
     // nivel de los malos: el pedido, o el de la zona del mapa, o el del equipo; cada malo varía ±1
     if (!foeLv) foeLv = (opts.place && B && B.ZONE_LV && B.ZONE_LV(opts.place)) || Math.round(U.reduce((s, h) => s + h.lv, 0) / U.length); // aquí U solo tiene a los héroes
     let FOES = (opts.foes && opts.foes.length ? opts.foes : ['hongo', 'jagu', 'hongo']).slice(0, 5);
@@ -323,4 +325,6 @@
   K.rpgPx.ULT = K.rpgPx.ULT || {}; K.rpgPx.COMBO = K.rpgPx.COMBO || {}; K.rpgPx.BOSS = K.rpgPx.BOSS || { special: {} };
   const battle = (o = {}) => demo(Object.assign({}, o, { selfClose: true }));
   K.rpgPx.demo = demo; K.rpgPx.battle = battle; K.rpgPx.icon = icon;
+  // ganchos para otros hilos: STAT/SLOTS de héroes y malos nuevos (los fondos van en K.rpgPx.SCENES, hilo de malos y fondos)
+  K.rpgPx.STAT = STAT; K.rpgPx.SLOTS = SLOTS;
 })();

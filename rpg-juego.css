@@ -1,0 +1,54 @@
+/* Kotodama RPG pixel: portada, pausa y equipo del juego unido (rpg-juego.js). Prefijo rj-. Sin emojis. */
+.rj-root { position: fixed; inset: 0; z-index: 9000; font-family: 'Baloo 2', system-ui, sans-serif; color: #f6eedd; -webkit-user-select: none; user-select: none; }
+.rj-title { z-index: 8980; background: #0c0716; overflow: hidden; }
+.rj-cv { position: absolute; left: 0; top: 0; image-rendering: pixelated; image-rendering: crisp-edges; }
+.rj-menu { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: max(28px, env(safe-area-inset-top)) 20px max(22px, env(safe-area-inset-bottom)); pointer-events: none; }
+.rj-menu > * { pointer-events: auto; }
+.rj-logo { text-align: center; margin-top: 3vh; animation: rjIn .9s cubic-bezier(.2, .9, .3, 1.2) both; }
+.rj-logo b { display: block; font: 900 clamp(54px, 13vw, 120px)/1 'Hiragino Mincho ProN', 'Yu Mincho', serif; color: #ffd76a; text-shadow: 0 2px 0 #8a5a10, 0 4px 0 #4a2a06, 0 0 26px rgba(255, 190, 80, .55); letter-spacing: .04em; }
+.rj-logo h1 { margin: 8px 0 2px; font-size: clamp(24px, 5.4vw, 44px); font-weight: 900; letter-spacing: .02em; color: #fff7e6; text-shadow: 0 3px 0 #2a1238, 0 0 18px rgba(160, 90, 255, .6); }
+.rj-logo small { font-size: 14px; letter-spacing: .3em; text-transform: uppercase; color: #e8c15a; opacity: .9; }
+.rj-btns { display: flex; flex-direction: column; gap: 10px; width: min(420px, 92vw); animation: rjUp .7s .2s cubic-bezier(.2, .9, .3, 1.1) both; }
+.rj-item { display: flex; flex-direction: column; align-items: flex-start; gap: 0; width: 100%; padding: 11px 18px; border: 0; border-radius: 6px; cursor: pointer; text-align: left; font: inherit; color: #f6eedd;
+  background: linear-gradient(180deg, rgba(48, 26, 70, .92), rgba(24, 12, 38, .94)); box-shadow: inset 0 0 0 2px #e8c15a55, inset 0 2px 0 #ffffff1c, 0 4px 0 #0a0510, 0 8px 18px rgba(0, 0, 0, .45);
+  transition: transform .12s, box-shadow .12s; }
+.rj-item b { font-size: 19px; font-weight: 800; }
+.rj-item small { font-size: 13px; opacity: .72; }
+.rj-item:hover, .rj-item:focus-visible, .rj-item:focus { outline: none; transform: translateX(4px); box-shadow: inset 0 0 0 2px #ffd76a, inset 0 2px 0 #ffffff2a, 0 4px 0 #0a0510, 0 0 22px rgba(255, 200, 90, .35); }
+.rj-item:active { transform: translateY(3px); box-shadow: inset 0 0 0 2px #ffd76a, 0 1px 0 #0a0510; }
+.rj-big { background: linear-gradient(180deg, #f3c552, #c98a1c); color: #2a1406; box-shadow: inset 0 0 0 2px #fff0b0, inset 0 -3px 0 #8a5410, 0 4px 0 #4a2a06, 0 10px 24px rgba(255, 180, 60, .35); }
+.rj-big b { font-size: 23px; } .rj-big small { opacity: .8; }
+.rj-big:focus, .rj-big:hover { box-shadow: inset 0 0 0 3px #fffbe0, inset 0 -3px 0 #8a5410, 0 4px 0 #4a2a06, 0 0 30px rgba(255, 210, 90, .7); }
+.rj-pause { z-index: 9500; display: flex; align-items: center; justify-content: center; background: rgba(8, 4, 16, .72); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); animation: rjFade .2s both; }
+.rj-panel { width: min(460px, 92vw); max-height: 88vh; overflow: auto; padding: 20px 18px; border-radius: 10px; display: flex; flex-direction: column; gap: 9px;
+  background: linear-gradient(180deg, #2a173c, #160b24); box-shadow: inset 0 0 0 3px #e8c15a, inset 0 0 0 6px #160b24, inset 0 0 0 7px #e8c15a66, 0 18px 50px rgba(0, 0, 0, .6); animation: rjUp .3s cubic-bezier(.2, .9, .3, 1.2) both; }
+.rj-panel h3 { margin: 0; font-size: 24px; text-align: center; color: #ffd76a; letter-spacing: .04em; }
+.rj-sub { margin: -4px 0 6px; text-align: center; font-size: 14px; opacity: .75; }
+.rj-row { display: flex; gap: 10px; margin-top: 6px; } .rj-row .rj-item { align-items: center; }
+.rj-ok { background: linear-gradient(180deg, #f3c552, #c98a1c); color: #2a1406; align-items: center; }
+.rj-cap { text-align: center; padding: 6px 4px; }
+.rj-cap small { font-size: 13px; letter-spacing: .25em; text-transform: uppercase; color: var(--c, #e8c15a); }
+.rj-kan { display: block; font: 900 64px/1.1 'Hiragino Mincho ProN', 'Yu Mincho', serif; color: var(--c, #ffd76a); text-shadow: 0 3px 0 #0008, 0 0 20px currentColor; }
+.rj-cap h2 { margin: 4px 0 8px; font-size: 24px; } .rj-cap p { margin: 0; font-size: 16px; line-height: 1.45; opacity: .9; }
+.rj-heroes { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.rj-hero { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border: 0; border-radius: 6px; font: inherit; color: inherit; cursor: pointer; background: #1e1030; box-shadow: inset 0 0 0 2px #e8c15a33; }
+.rj-hero canvas { width: 52px; height: 48px; image-rendering: pixelated; }
+.rj-hero b { font-size: 15px; } .rj-hero small { font-size: 11px; opacity: .7; }
+.rj-hero.on { background: linear-gradient(180deg, #4a2a10, #2a160a); box-shadow: inset 0 0 0 3px #ffd76a, 0 0 14px rgba(255, 200, 90, .4); }
+.rj-hero.off { opacity: .4; cursor: default; }
+.rj-hero:focus { outline: none; box-shadow: inset 0 0 0 3px #fff; }
+/* botón de menú sobre el mapa (arriba a la izquierda, lejos de la A y de la salida) */
+.rj-mbtn { position: fixed; z-index: 8995; left: max(12px, env(safe-area-inset-left)); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 58px); width: 62px; height: 62px; border: 0; border-radius: 50%; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #2a1406;
+  background: radial-gradient(circle at 35% 30%, #ffe9a0, #e0a83a 60%, #a8701a); box-shadow: inset 0 -3px 0 #8a5410, 0 4px 0 #4a2a06, 0 6px 14px rgba(0, 0, 0, .5); }
+.rj-mbtn i { display: block; width: 24px; height: 3px; border-radius: 2px; background: #3a1c06; }
+.rj-mbtn small { font: 800 10px/1 'Baloo 2', system-ui, sans-serif; margin-top: 1px; }
+.rj-mbtn:active { transform: translateY(3px); box-shadow: inset 0 -1px 0 #8a5410, 0 1px 0 #4a2a06; }
+@keyframes rjIn { from { opacity: 0; transform: scale(.7); } }
+@keyframes rjUp { from { opacity: 0; transform: translateY(24px); } }
+@keyframes rjFade { from { opacity: 0; } }
+/* horizontal: botones a la derecha y héroes a la izquierda para que no se tapen */
+@media (orientation: landscape) and (min-width: 700px) {
+  .rj-menu { align-items: stretch; }
+  .rj-logo { align-self: center; }
+  .rj-btns { align-self: flex-end; width: min(380px, 40vw); margin-right: 3vw; }
+}

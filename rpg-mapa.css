@@ -79,3 +79,4 @@
 .pm-port .pm-title small{font-size:28px}.pm-port .pm-title b{font-size:19px}
 .pm-port .pm-kanji b{font-size:110px}
 .pm-trans .pm-mini,.pm-trans .pm-goal,.pm-trans .pm-a,.pm-trans .pm-zone,.pm-trans .pm-exit,.pm-trans .pm-fly{opacity:0!important;transition:opacity .15s}
+.pm-hud>.pm-list:not(.on){display:none}
