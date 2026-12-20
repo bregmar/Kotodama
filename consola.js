@@ -59,61 +59,123 @@
   let P0 = null;
   const toTab = (k) => { document.querySelectorAll('.kx-title,.ar-ov').forEach(o => o.remove()); document.body.classList.remove('kx-game'); K._tab && K._tab(k); window.scrollTo(0, 0); };
 
-  // ---------- Inicio ----------
+  // ---------- Inicio (v366, pedido de Mario 2026-12-20) ----------
+  // Arriba al centro, el idioma como lo principal; debajo, los juegos libres (sin cuadros) con su imagen de entrada.
+  // Criaturas, Repaso, Logros, Vitrina, Sellos y lo demás viven solo en la barra de abajo (dock).
+  const ART = (k) => `img/inicio/${k}-v1.webp`;
+  const GLIST = [
+    { k: 'arena', n: 'Arena', art: 'arena', c: '#3523a8' },
+    { k: 'rpg', n: 'El Nombre del Silencio', art: 'rpg', c: '#3a0a2a', need: () => !!K.rpg },
+    { k: 'fiesta', n: 'Fiesta Kotodama', art: 'fiesta', c: '#8f3bff' },
+    { k: 'parchis', n: 'Parchís', art: 'parchis', c: '#c4232f' },
+    { k: 'domino', n: 'Dominó', art: 'domino', c: '#5a3317' },
+    { k: 'chess', n: 'Ajedrez', art: 'ajedrez', c: '#1b2038' },
+    { k: 'liar', n: 'Dados mentirosos', art: 'dados', c: '#4a1a0c' }
+  ];
+  const chev = '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   T.hubHTML = (P) => {
     P0 = P; let ps = null; try { ps = K.planStatus(P); } catch (e) { }
     const pct = ps ? (Math.min(1, ps.min / ps.pl.min) + Math.min(1, ps.les / ps.pl.les) + (ps.revNeed ? Math.min(1, ps.rev / ps.revNeed) : 1)) / 3 : 0;
-    const due = (() => { try { return K.due(P).length; } catch (e) { return 0; } })();
-    const a = P.arena || {}, lead = (a.team || []).map(u => (a.coll || {})[u]).find(Boolean);
-    const crit = lead && window.ARENA ? `<img class="kx-art" src="${window.ARENA.img(lead)}" alt="">` : I.arena();
-    const ring = `<svg class="kx-ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" stroke="rgba(255,255,255,.35)" stroke-width="10" fill="none"/><circle cx="50" cy="50" r="42" stroke="#fff27a" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="${pct * 264} 264" transform="rotate(-90 50 50)"/></svg>`;
-    const cart = (k, n, c, ico, sub, extra = '') => `<button class="kx-cart" data-kx="${k}" style="--c0:${c[0]};--c1:${c[1]}" aria-label="${esc(n)}"><span class="kx-shine"></span><span class="kx-ic">${ico}</span>${extra}<span class="kx-nm"><b>${esc(n)}</b><small>${esc(sub)}</small></span></button>`;
-    const carts = [
-      cart('path', 'Mi aventura', ['#3fd27e', '#13814a'], I.path(), `${Math.round(pct * 100)}% del plan de hoy`, `<span class="kx-pct">${ring}<b>${Math.round(pct * 100)}%</b></span>`),
-      ...(K.rpg ? [cart('rpg', 'El Nombre del Silencio', ['#d8324a', '#3a0a2a'], GI.rpg, (() => { const r = P.rpg; return r && (r.ch || r.st) ? `RPG · Capítulo ${Math.min(12, (r.ch || 0) + 1)}` : 'RPG · Historia épica'; })())] : []),
-      cart('arena', 'Arena', ['#7a6bff', '#3523a8'], crit, Object.keys(a.coll || {}).length ? 'Batallas de criaturas' : 'Elige tu criatura'),
-      ...GAMES.map(g => cart(g.k, g.n, g.c, g.ico(), g.sub))
-    ].join('');
-    const rb = (k, t, ico, badge = '') => `<button class="kx-rb" data-kx="${k}" aria-label="${esc(t)}"><span class="kx-rbi">${ico}${badge}</span><small>${esc(t)}</small></button>`;
+    const L = K.lang(P.lang), lv = (() => { try { const t = K.levelLabel(P); return t.startsWith(L.exam) ? t : L.exam + ' ' + t; } catch (e) { return ''; } })();
     const av = P.photo ? `<img src="${esc(P.photo)}" alt="">` : (window.mascot ? window.mascot(P.masc || 'capi', 'happy', 40) : '');
-    return `<div class="kx-hub">
+    const games = GLIST.filter(g => !g.need || g.need()).map((g, i) => `<button class="kh-g" data-kx="${g.k}" style="--k:${i};--gc:${g.c}" aria-label="${esc(g.n)}"><span class="kh-gi"><i class="kh-sh"></i><img src="${ART(g.art)}" alt="" draggable="false"></span><b>${esc(g.n)}</b></button>`).join('');
+    return `<div class="kx-hub kh">
       <div class="kx-bar"><button class="kx-me" data-kx="who" aria-label="Cambiar de jugador"><span class="kx-av">${av}</span><b>${esc(P.name)}</b></button>
         <div class="kx-chips">${P.streak && P.streak.n ? `<span class="kx-chip">${I.flame()}<b>${P.streak.n}</b></span>` : ''}<span class="kx-chip">${BI.coin}<b>${P.coins || 0}</b></span></div></div>
-      <div class="kx-hello"><span class="kx-masc">${window.mascot ? window.mascot(P.masc || 'capi', 'happy', 70) : ''}</span><div class="kx-bub">¿A qué jugamos, <b>${esc(P.name)}</b>?</div></div>
-      <div class="kx-rowwrap"><button class="kx-arr l" aria-label="Anterior">${BI.left}</button><div class="kx-row">${carts}</div><button class="kx-arr r" aria-label="Siguiente">${BI.right}</button></div>
-      <div class="kx-rbs">${rb('cards', 'Repaso', I.cards(), due ? `<i class="kx-badge">${due > 99 ? '99+' : due}</i>` : '')}${rb('book', 'Sellos', I.stamp())}${rb('rank', 'Ranking', I.trophy())}${rb('me', 'Perfil', I.user())}${rb('who', 'Jugadores', PLAYERS)}</div>
+      <section class="kh-hero">
+        <button class="kh-art" data-kx="path" aria-label="Mi aventura"><i class="kh-rays"></i><img src="${ART('idioma')}" alt="" draggable="false"></button>
+        <div class="kh-info">
+          <button class="kh-lang" data-kx="lang" aria-label="Cambiar de idioma">${L.flag}<b>${esc(L.name)}</b>${chev}</button>
+          <div class="kh-lvl"><span>${esc(lv)}</span></div>
+          <div class="kh-plan"><div class="kh-bar"><i style="width:${Math.round(pct * 100)}%"></i></div><small>${ps && ps.met ? 'Plan de hoy cumplido' : `${Math.round(pct * 100)}% del plan de hoy`}</small></div>
+          <button class="kh-go" data-kx="path"><span class="kh-goi">${BI.play}</span><b>${P.node || P.placed ? 'Continuar' : 'Empezar'}</b></button>
+        </div>
+      </section>
+      <div class="kh-sec"><i></i><span>Juegos</span><i></i></div>
+      <div class="kh-gwrap"><div class="kh-games">${games}</div></div>
     </div>`;
   };
 
   T.bindHub = (P, tab) => {
     P0 = P; document.body.classList.add('kx-hubon');
     const root = document.querySelector('.kx-hub'); if (!root) return;
-    const row = root.querySelector('.kx-row'), carts = [...row.querySelectorAll('.kx-cart')], lbl = { textContent: '', parentElement: document.createElement('i') };
-    let at = Math.max(0, Math.min(carts.length - 1, +(sessionStorage.kxAt || 0)));
-    const sel = (i, quiet, smooth = true) => { i = Math.max(0, Math.min(carts.length - 1, i)); const ch = i !== at; at = i; sessionStorage.kxAt = i;
-      carts.forEach((c, k) => c.classList.toggle('on', k === i)); lbl.textContent = carts[i].getAttribute('aria-label'); lbl.parentElement.classList.remove('pop'); void lbl.offsetWidth; lbl.parentElement.classList.add('pop');
-      const c = carts[i], x = c.offsetLeft - (row.clientWidth - c.offsetWidth) / 2; row.scrollTo({ left: x, behavior: smooth ? 'smooth' : 'auto' }); if (ch && !quiet) S('move'); };
+    const row = root.querySelector('.kh-games'), gs = [...row.querySelectorAll('.kh-g')], go = root.querySelector('.kh-go');
+    const items = [go, ...gs]; // 0 = idioma, 1.. = juegos
+    let at = Math.max(0, Math.min(items.length - 1, +(sessionStorage.kxAt || 0)));
+    const sel = (i, quiet) => { i = Math.max(0, Math.min(items.length - 1, i)); const ch = i !== at; at = i; sessionStorage.kxAt = i;
+      items.forEach((c, k) => c.classList.toggle('on', k === i));
+      if (i > 0) { const c = items[i]; row.scrollTo({ left: c.offsetLeft - (row.clientWidth - c.offsetWidth) / 2, behavior: 'smooth' }); }
+      if (ch && !quiet) S('move'); };
     const launch = (el) => { const k = el.dataset.kx, r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
       if (k === 'who') { S('back'); return tab('who'); }
+      if (k === 'lang') { S('tap'); return K.pickLang ? K.pickLang(P) : tab('path'); }
       el.classList.add('kx-go'); S('select'); K.burst && K.burst(x, r.top + r.height * .35, 18);
+      const g = GLIST.find(q => q.k === k);
       setTimeout(() => { el.classList.remove('kx-go');
         if (GM[k]) return T.iris(x, y, GM[k].c[1], () => openTitle(k, P));
-        if (k === 'escuela' && K.gram) return T.iris(x, y, '#b4361d', () => K.gram.open('escuela', P));
         if (k === 'rpg' && K.rpg) return T.iris(x, y, '#3a0a2a', () => K.rpg.open(P));
-        const col = getComputedStyle(el).getPropertyValue('--c1').trim() || '#3d8bff'; T.iris(x, y, col, () => tab(k)); }, 280); };
-    carts.forEach((c, i) => c.addEventListener('click', (e) => { e.preventDefault(); if (i !== at) sel(i, true); launch(c); }));
-    root.querySelectorAll('.kx-rb,.kx-me').forEach(b => b.addEventListener('click', () => launch(b)));
-    root.querySelector('.kx-arr.l').onclick = () => sel(at - 1); root.querySelector('.kx-arr.r').onclick = () => sel(at + 1);
-    // al deslizar con el dedo, se ilumina el que queda al centro
-    let st = 0; row.addEventListener('scroll', () => { clearTimeout(st); st = setTimeout(() => { const mid = row.scrollLeft + row.clientWidth / 2; let best = at, bd = 1e9;
-      carts.forEach((c, k) => { const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid); if (d < bd) { bd = d; best = k; } }); if (best !== at) { at = best; sessionStorage.kxAt = at; carts.forEach((c, k) => c.classList.toggle('on', k === at)); lbl.textContent = carts[at].getAttribute('aria-label'); S('move'); } }, 120); }, { passive: true });
+        T.iris(x, y, g ? g.c : '#13814a', () => tab(k)); }, 260); };
+    root.querySelectorAll('[data-kx]').forEach(b => b.addEventListener('click', (e) => { e.preventDefault(); const i = items.indexOf(b); if (i >= 0 && i !== at) sel(i, true); launch(b); }));
     const key = (e) => { if (!document.body.contains(root)) return window.removeEventListener('keydown', key);
-      if (document.querySelector('.ov,.ar-ov,.kx-title,.modal,.gm')) return;
-      if (e.key === 'ArrowRight') { e.preventDefault(); sel(at + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); sel(at - 1); }
-      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); launch(carts[at]); } };
+      if (document.querySelector('.ov,.ar-ov,.kx-title,.modal,.gm,.vt,.lg-ov,.kd-sheet')) return;
+      if (e.key === 'ArrowRight') { e.preventDefault(); sel(at === 0 ? 1 : at + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); sel(Math.max(at === 1 ? 1 : 0, at - 1)); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); sel(0); } else if (e.key === 'ArrowDown') { e.preventDefault(); if (at === 0) sel(+(sessionStorage.kxG || 1)); }
+      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); launch(items[at]); }
+      if (at > 0) sessionStorage.kxG = at; };
     window.addEventListener('keydown', key);
-    requestAnimationFrame(() => sel(at, true, false));
+    requestAnimationFrame(() => { sel(at, true); if (at > 0) { const c = items[at]; row.scrollLeft = c.offsetLeft - (row.clientWidth - c.offsetWidth) / 2; } });
+    dock.show('hub');
   };
+
+  // ---------- barra de abajo (dock): Inicio, Criaturas, Repaso, Logros, Vitrina, Sellos, Más ----------
+  const DI = {
+    home: I.home(),
+    crit: '<svg viewBox="0 0 48 48"><g stroke="#2b2340" stroke-width="2.6" stroke-linejoin="round"><ellipse cx="24" cy="29" rx="12" ry="11" fill="#ff8a3d"/><ellipse cx="11" cy="17" rx="5" ry="6" fill="#ff8a3d" transform="rotate(-18 11 17)"/><ellipse cx="19.5" cy="10.5" rx="5" ry="6.2" fill="#ff8a3d"/><ellipse cx="28.5" cy="10.5" rx="5" ry="6.2" fill="#ff8a3d"/><ellipse cx="37" cy="17" rx="5" ry="6" fill="#ff8a3d" transform="rotate(18 37 17)"/></g><ellipse cx="20" cy="25" rx="4" ry="2.4" fill="#fff" opacity=".55"/></svg>',
+    cards: I.cards(),
+    logros: '<svg viewBox="0 0 48 48"><g stroke="#2b2340" stroke-width="2.4" stroke-linejoin="round"><path d="M14 3h8l4 14h-8z" fill="#3d8bff"/><path d="M34 3h-8l-4 14h8z" fill="#e8453c"/><circle cx="24" cy="29" r="14" fill="#ffcf3a"/><circle cx="24" cy="29" r="9.5" fill="#ffe07a" stroke-width="1.8"/></g><path d="M24 22.5l2 4.3 4.6.5-3.4 3.1.9 4.6-4.1-2.4-4.1 2.4.9-4.6-3.4-3.1 4.6-.5z" fill="#e0a100"/></svg>',
+    vit: '<svg viewBox="0 0 48 48"><g stroke="#2b2340" stroke-width="2.4" stroke-linejoin="round"><rect x="6" y="4" width="36" height="40" rx="5" fill="#8a2433"/><rect x="10" y="8" width="28" height="32" rx="2.5" fill="#e9f3ff"/><path d="M10 24h28" fill="none"/><path d="M17 12h8v5c0 3-2 4.5-4 4.5s-4-1.5-4-4.5z" fill="#ffcf3a" stroke-width="1.8"/><circle cx="31" cy="16.5" r="4" fill="#c0c7d6" stroke-width="1.8"/><path d="M15 36l3-8 3 8zM27 36h7l-3.5-7z" fill="#e8a25a" stroke-width="1.8"/></g></svg>',
+    stamp: I.stamp(),
+    more: '<svg viewBox="0 0 48 48"><g stroke="#2b2340" stroke-width="2.4"><rect x="6" y="6" width="15" height="15" rx="5" fill="#3fd27e"/><rect x="27" y="6" width="15" height="15" rx="5" fill="#3d8bff"/><rect x="6" y="27" width="15" height="15" rx="5" fill="#ffcf3a"/><rect x="27" y="27" width="15" height="15" rx="5" fill="#ff5d9e"/></g></svg>'
+  };
+  const DOCK = [['hub', 'Inicio', 'home'], ['crit', 'Criaturas', 'crit'], ['cards', 'Repaso', 'cards'], ['logros', 'Logros', 'logros'], ['vit', 'Vitrina', 'vit'], ['book', 'Sellos', 'stamp'], ['more', 'Más', 'more']];
+  K.LOGROS_TAB = true; // el hilo de logros quita su botón temporal cuando existe esta pestaña
+  const closeAll = () => { document.querySelectorAll('.kx-title,.ar-ov,.vt,.lg-ov,.kd-sheet').forEach(o => o.remove()); document.body.classList.remove('kx-game'); };
+  const dock = {
+    el: null, cur: 'hub',
+    make() { if (this.el && document.body.contains(this.el)) return this.el;
+      const d = document.createElement('nav'); d.className = 'kd-dock'; d.setAttribute('aria-label', 'Menú');
+      d.innerHTML = DOCK.map(([k, t, ic]) => `<button class="kd-b" data-kd="${k}" aria-label="${t}"><span class="kd-i">${DI[ic]}<i class="kd-badge"></i></span><small>${t}</small></button>`).join('');
+      d.querySelectorAll('.kd-b').forEach(b => b.onclick = () => this.go(b.dataset.kd, b));
+      document.body.appendChild(d); this.el = d; return d; },
+    show(k) { const d = this.make(); this.cur = k; document.body.classList.add('kd-on'); d.querySelectorAll('.kd-b').forEach(b => b.classList.toggle('on', b.dataset.kd === k)); this.badges(); },
+    hide() { document.body.classList.remove('kd-on'); },
+    badges() { const P = K.cur(); if (!P || !this.el) return; const set = (k, n) => { const i = this.el.querySelector(`[data-kd="${k}"] .kd-badge`); if (i) { i.textContent = n > 99 ? '99+' : n || ''; i.classList.toggle('on', !!n); } };
+      try { set('cards', K.due(P).length); } catch (e) { }
+      try { set('logros', K.LOGROS && K.LOGROS.ready ? K.LOGROS.ready(P) : 0); } catch (e) { }
+      try { set('vit', ((P.vit || {}).nw || []).length); } catch (e) { }
+      try { set('more', K.VIT && K.VIT.giftReady && K.VIT.giftReady(P) ? 1 : 0); } catch (e) { } },
+    go(k, b) { const P = K.cur(); if (!P) return; if (b) { b.classList.remove('kd-pop'); void b.offsetWidth; b.classList.add('kd-pop'); }
+      if (k === 'more') { S('tap'); return more(P); }
+      S(k === 'hub' ? 'back' : 'select'); closeAll();
+      if (k === 'hub' || k === 'cards' || k === 'book') { toTab(k); return; }
+      if (k === 'crit') { if (!Object.keys((P.arena || {}).coll || {}).length || !K.arenaUI) return toTab('arena'); if (this.cur !== 'hub') toTab('hub'); this.show('crit'); return K.arenaUI.coll(P, () => { this.show('hub'); }); }
+      if (k === 'logros') { if (K.LOGROS && K.LOGROS.open) { this.show('logros'); return K.LOGROS.open(P); } return K.toast && K.toast('Los logros llegan muy pronto'); }
+      if (k === 'vit') { if (K.VIT) { this.show('vit'); return K.VIT.open(P, 'tr'); } }
+    }
+  };
+  K.dock = dock;
+  const more = (P) => { document.querySelectorAll('.kd-sheet').forEach(o => o.remove());
+    const gift = K.VIT && K.VIT.giftReady && K.VIT.giftReady(P);
+    const it = [['rank', 'Ranking', I.trophy()], ['me', 'Perfil', I.user()], ['gift', gift ? '¡Regalo del día!' : 'Regalo del día', DI.logros.replace(/#ffcf3a/g, '#ff6b8a')], ['who', 'Cambiar de jugador', PLAYERS]];
+    const o = document.createElement('div'); o.className = 'kd-sheet';
+    o.innerHTML = `<div class="kd-sbg"></div><div class="kd-card">${it.map(([k, t, ic], i) => `<button class="kd-sb ${k === 'gift' && gift ? 'hot' : ''}" data-m="${k}" style="--k:${i}"><span class="kd-i">${ic}</span><b>${t}</b></button>`).join('')}</div>`;
+    document.body.appendChild(o);
+    const close = () => { o.classList.add('out'); setTimeout(() => o.remove(), 200); };
+    o.querySelector('.kd-sbg').onclick = () => { S('back'); close(); };
+    o.querySelectorAll('.kd-sb').forEach(b => b.onclick = () => { const k = b.dataset.m; S('select'); o.remove();
+      if (k === 'gift') { if (!K.VIT) return; return gift ? K.VIT.gift(P, () => dock.badges()) : K.VIT.open(P, 'gf'); }
+      if (k === 'who') { closeAll(); dock.hide(); return K.renderWho ? K.renderWho() : toTab('hub'); }
+      toTab(k); }); };
 
   // ---------- portada de cada juego (pantalla completa, fuera del menú principal) ----------
   const openTitle = (k, P) => {
@@ -150,8 +212,13 @@
     document.body.classList.toggle('kx-hubon', hub);
     if (tabs && !hub) { document.querySelectorAll('.kx-title').forEach(o => o.remove()); document.body.classList.remove('kx-game'); }
     if (tabs && !hub && !app.querySelector('.kx-fhome')) { const b = document.createElement('button'); b.className = 'kx-fhome'; b.setAttribute('aria-label', 'Inicio'); b.innerHTML = BI.home + '<small>Inicio</small>';
-      b.onclick = () => { S('back'); const r = b.getBoundingClientRect(); T.iris(r.left + r.width / 2, r.top + r.height / 2, '#2b2340', () => toTab('hub')); }; app.appendChild(b); } };
+      b.onclick = () => { S('back'); const r = b.getBoundingClientRect(); T.iris(r.left + r.width / 2, r.top + r.height / 2, '#2b2340', () => toTab('hub')); }; app.appendChild(b); }
+    // la barra de abajo se ve en el Inicio y en sus pestañas (Repaso, Sellos, Ranking, Perfil); en juegos y lecciones no
+    const on = tabs && tabs.querySelector('button.on'), kt = app.querySelector('[data-ktab]'), tk = hub ? 'hub' : on ? on.dataset.tab : kt && kt.dataset.ktab;
+    if (tabs && ['hub', 'cards', 'book', 'rank', 'me'].includes(tk)) dock.show(tk === 'rank' || tk === 'me' ? 'more' : tk); else dock.hide(); };
   if (app) new MutationObserver(fix).observe(app, { childList: true });
+  // al cerrar Criaturas, Logros o Vitrina encima del Inicio, la barra vuelve a marcar «Inicio»
+  new MutationObserver(() => { if (['crit', 'logros', 'vit'].includes(dock.cur) && !document.querySelector('.ar-ov,.vt,.lg-ov') && document.querySelector('.kx-hub')) dock.show('hub'); }).observe(document.body, { childList: true });
   // si la app se recarga dentro de un juego, la portada no debe quedarse sola encima de otra pestaña
   window.addEventListener('pageshow', () => { if (!document.querySelector('.kx-hub')) document.querySelectorAll('.kx-title').forEach(o => o.remove()); });
 })();
