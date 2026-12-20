@@ -35,3 +35,7 @@ Reorganicé las portadas para que los siete juegos se vean en ambos tamaños de 
 ## 2026-12-20 · [PR #329](https://github.com/bregmar/Kotodama/pull/329) · Fiesta · Nombres completos, foco de mando y selección de rondas sin solapamientos
 
 Ajusté selección, tableros y rondas. Verifiqué nombres largos, premios y foco simulado con cuatro perfiles ficticios en los tres tamaños de Chromium. Para Claude, integrar después de #321 y revisar en Safari con mando físico y escenario 3D activo.
+
+## 2026-12-20 · [PR #331](https://github.com/bregmar/Kotodama/pull/331) · Fiesta · Marcador legible, paneles de duelo y podio con nombres completos
+
+Mejoré el marcador, los paneles de duelo y el podio. Ajusté el inventario que sobresalía y separé la fila superior y el botón de cámara. Verifiqué en Chromium tres tamaños con cuatro jugadores ficticios y foco simulado. Para Claude, integrar después de #329 y comprobar los iconos y las transiciones en partida con mando físico.
