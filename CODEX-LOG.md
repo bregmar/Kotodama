@@ -19,3 +19,7 @@ Ajusté desplazamiento, estelas, espada, impactos y entrada de jefes. La prueba 
 ## 2026-12-20 · [PR #306](https://github.com/bregmar/Kotodama/pull/306) · RPG · Orden de turnos y precisión al atacar y defender
 
 Añadí previsión de turno, ajuste de precisión, indicadores y transición del nombre del poder. Probé el combate automático en Chromium. Para Claude, revisar tras #305 conservando el historial de #302 a #305. Revisar #300 por separado junto al césped de #301. Pendientes Safari físico, mandos y transiciones propias de cada invocación.
+
+## 2026-12-20 · [PR #307](https://github.com/bregmar/Kotodama/pull/307) · Fiesta · La mandíbula acompaña las voces en español e inglés
+
+Sincronicé la mandíbula de las 11 caras de Fiesta con boca medida a la intensidad de sus voces. Probé Kitsune en español y Zumian en inglés en Chromium, con cortes y pausas. Para Claude, integrar tras #306 junto a los otros cambios paralelos conservando las entradas del registro. Pendientes medir las bocas restantes y verificar latencia en iPad y Bluetooth.
