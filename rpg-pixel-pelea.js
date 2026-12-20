@@ -63,9 +63,9 @@
     const fit = () => { const sw = innerWidth, sh = innerHeight; portrait = sh > sw * 1.1; SC = Math.max(2, Math.round(Math.min(sw, sh) / (portrait ? 200 : 270))); W = Math.ceil(sw / SC); H = Math.ceil(sh / SC); cv.width = W; cv.height = H; cv.style.width = W * SC + 'px'; cv.style.height = H * SC + 'px'; gy = Math.round(portrait ? H * .6 : H * .62); BG = sceneBosque(W, H, gy); g.imageSmoothingEnabled = false; place(); };
     const B = window.KRPGB; const SAVE = (() => { try { return JSON.parse(localStorage.kRpgPx || '{}'); } catch (e) { return {}; } })(); SAVE.xp = SAVE.xp || {}; SAVE.seen = SAVE.seen || {}; const store = () => { try { localStorage.kRpgPx = JSON.stringify(SAVE); } catch (e) { } };
     const FG = { hp: .13, atk: .115, def: .1 }; const foeLv = opts.lv || 8;
-    const statOf = (id, side, lv) => { const d = STAT[id]; if (!side && B && window.KRPGX) { const s2 = B.stats(d, KRPGX.HEROES[id].clase, lv); return { hp: s2.hp, atk: s2.atk, def: s2.def, spd: s2.spd }; } const boss = opts.boss && side; return { hp: Math.round(d.hp * (1 + FG.hp * (lv - 1)) * .5 * (boss ? 6.5 : 1)), atk: d.atk * (1 + FG.atk * (lv - 1)) * 2.1 * (boss ? 1.3 : 1), def: d.def * (1 + FG.def * (lv - 1)), spd: d.spd }; };
+    const statOf = (id, side, lv) => { const d = STAT[id]; if (!side && B && window.KRPGX) { const s2 = B.stats(d, KRPGX.HEROES[id].clase, lv); return { hp: s2.hp, atk: s2.atk, def: s2.def, spd: s2.spd }; } const boss = opts.boss && side && !U.some(u => u.side); return { hp: Math.round(d.hp * (1 + FG.hp * (lv - 1)) * .5 * (boss ? 6.5 : 1)), atk: d.atk * (1 + FG.atk * (lv - 1)) * 2.1 * (boss ? 1.3 : 1), def: d.def * (1 + FG.def * (lv - 1)), spd: d.spd }; };
     const heroLv = (id) => { if (!SAVE.xp[id]) { let x = 0; for (let L = 1; L < 8; L++) x += B ? B.need(L) : 0; SAVE.xp[id] = x; } return B ? B.lvOf(SAVE.xp[id]).lv : 8; };
-    const U = []; const mk = (id, side, row, col, lv) => { const d = STAT[id]; const st = statOf(id, side, lv); const u = { id, side, row, col, n: d.n, max: st.hp, atk: st.atk, def: st.def, spd: st.spd + Math.random(), grieta: 0, sk: d.sk, lv, anim: 'idle', t: Math.random() * 4, flash: 0, x: 0, y: 0, dx: 0, dy: 0, kage: side === 1, ki: side ? 0 : 55, slots: SLOTS[id], scale: 1 }; u.hp = u.max; u.spr = sprite(id, { glow: side ? [170, 90, 255] : null }); U.push(u); return u; };
+    const U = []; const mk = (id, side, row, col, lv) => { const d = STAT[id]; const st = statOf(id, side, lv); const u = { id, side, row, col, n: d.n, max: st.hp, atk: st.atk, def: st.def, spd: st.spd + Math.random(), grieta: 0, sk: d.sk, lv, anim: 'idle', t: Math.random() * 4, flash: 0, x: 0, y: 0, dx: 0, dy: 0, kage: side === 1, ki: side ? 0 : 55, slots: SLOTS[id], scale: 1 }; u.boss = !!(opts.boss && side && !U.some(x => x.side)); u.hp = u.max; u.spr = sprite(id, { glow: side ? [170, 90, 255] : null }); U.push(u); return u; };
     mk('kaito', 0, 0, 1, heroLv('kaito')); mk('zumian', 0, 0, 0, heroLv('zumian')); mk('ino', 0, 0, 2, heroLv('ino'));
     const FOES = (opts.foes && opts.foes.length ? opts.foes : ['hongo', 'jagu', 'hongo']).slice(0, 5); const FP = [[0, 0], [0, 2], [1, 1], [0, 1], [1, 0]];
     FOES.forEach((f, i) => mk(STAT[f] ? f : (i % 2 ? 'jagu' : 'hongo'), 1, FP[i][0], FP[i][1], foeLv));
@@ -194,7 +194,8 @@
     // ctx para cinemáticas de definitivos hechas fuera (K.rpgPx.ULT[fx] = async (ctx, heroe, poder) => {...})
     const ctx = { get W() { return W; }, get H() { return H; }, get gy() { return gy; }, get SC() { return SC; }, get camX() { return camX; }, cv, g, root, hud, U, heroes, foes: () => alive(1), centerOf: (l) => centerOf(l), sleep, tween: (d, f) => tween(d, f),
       hit: (a, t, p, o) => hit(a, t, p, Object.assign({ big: 1 }, o)), darkTo: (v, d) => darkTo(v, d), title: (k, n, w) => sumTitle(k, n, w), flash: (c) => flashScreen(c), sparks: (...x) => sparks(...x), debris: (...x) => debris(...x), dust: (...x) => dust(...x), ring: (...x) => ringFx(...x), call: (...x) => call(...x),
-      shake: (v) => { shake = Math.max(shake, v); }, hold: (v) => { hold = v; }, addDraw: (fn) => { DRAW.push(fn); return () => { const i = DRAW.indexOf(fn); if (i >= 0) DRAW.splice(i, 1); }; }, sfx: { SX, tone, noise }, sprite, GX, GY, FW, FH };
+      shake: (v) => { shake = Math.max(shake, v); }, hold: (v) => { hold = v; }, addDraw: (fn) => { DRAW.push(fn); return () => { const i = DRAW.indexOf(fn); if (i >= 0) DRAW.splice(i, 1); }; }, sfx: { SX, tone, noise }, sprite, GX, GY, FW, FH,
+      timing: (t, kind) => timing(t, kind), hitHero: async (b, h, p) => { if (!h || h.hp <= 0) return 0; const bl = await timing(h, 'def'); return hit(b, h, p, { bl }); } };
     const nameFoe = async (t) => { if (t.named || !B) return; t.named = true; t.kage = false; const nm = (B.SEAL[t.id] || {}).nombre || t.n; SX.win(); sparks(t.x, t.y - 20, '#fff6c0', 40, 2.4); ringFx(t.x, t.y - 10, '#fff6c0', 30, .6); t.n = nm; banner('名 ' + nm, '¡Recuperó su nombre! Recibe más daño'); };
     // pantalla de experiencia: sube de nivel solo, atributos de la clase y poderes nuevos
     const results = () => new Promise(async (done) => { if (!B) return done(); const foes = U.filter(u => u.side); const rows = [];
@@ -255,7 +256,7 @@
 
     // ---------------- un ataque
     const act = async (a, choice) => { const foe = 1 - a.side; if (!alive(foe).length) return;
-      if (!a.side && choice === 'combo') { const C = COMBOS[comboKey()]; if (C) { kizuna = 0; comboUsed = true; upd(); await C.run(); } return; }
+      if (!a.side && choice === 'combo') { const ext = K.rpgPx.COMBO && K.rpgPx.COMBO[comboKey()]; const C = COMBOS[comboKey()]; if (ext || C) { kizuna = 0; comboUsed = true; upd(); if (ext) { await ext(ctx, heroes.filter(u => u.hp > 0)); BIG.length = 0; beam = null; dark = 0; DRAW.length = 0; } else await C.run(); } return; }
       let pw, kind, p; if (a.side) { const sk = a.sk[Math.floor(Math.random() * a.sk.length)]; pw = { n: sk[0], fx: sk[2], k: sk[2] === 'spore' ? 'r' : 'm', area: sk[2] === 'spore' ? 'row' : 'one' }; p = sk[1]; } else { pw = PW(a.id, a.slots[choice]); p = pw.p; }
       kind = pw.fx; curCat = !a.side && B ? B.catOf(pw.fx) : null; call(pw.n, 'name'); await sleep(350);
       if (pw.k === 'summon') { a.ki = 0; upd(); const ext = K.rpgPx.ULT && K.rpgPx.ULT[pw.fx]; if (ext) { await ext(ctx, a, pw); BIG.length = 0; beam = null; dark = 0; DRAW.length = 0; return; } const f = ULT[pw.fx]; if (f) await f(a, pw); return; }
@@ -287,7 +288,7 @@
 
     // ---------------- botones de poderes con la forma del control
     const pad = hud.querySelector('.px-pad');
-    const showPad = (a) => new Promise(res => { const kz = kizuna >= 100 && !comboUsed && COMBOS[comboKey()];
+    const showPad = (a) => new Promise(res => { const kz = kizuna >= 100 && !comboUsed && (COMBOS[comboKey()] || (K.rpgPx.COMBO && K.rpgPx.COMBO[comboKey()]));
       pad.querySelector('.px-pwho').innerHTML = `<b>${a.n}</b><small>${CLS(a.id).n}</small>`;
       pad.querySelectorAll('.px-pb').forEach((b, i) => { const pw = PW(a.id, a.slots[i]); const ult = pw.k === 'summon'; const ok = !ult || a.ki >= KCOST; b.classList.toggle('ult', ult); b.classList.toggle('lock', !ok); b.style.setProperty('--c', CLS(a.id).col); b.style.setProperty('--ki', (ult ? Math.min(100, a.ki) : 100) + '%');
         const c = b.querySelector('canvas'), cx = c.getContext('2d'); cx.clearRect(0, 0, 20, 20); cx.drawImage(icon(pw.fx, ult ? '#f0c04a' : CLS(a.id).col), 0, 0); b.querySelector('label').textContent = pw.n; });
@@ -297,15 +298,15 @@
       if (auto) setTimeout(() => { if (opts.show && a.ki >= KCOST) return done(3); if (kz && Math.random() < .8) return done('combo'); if (a.ki >= KCOST) return done(3); done([0, 1, 2][Math.floor(Math.random() * 3)]); }, 900); });
 
     // ---------------- bucle
-    (async () => { await sleep(600); call('¡A pelear!', 'big'); await sleep(1300);
+    (async () => { await sleep(600); const boss = U.find(u => u.boss); const BH = K.rpgPx.BOSS; if (boss && BH && BH.onIntro) { try { await BH.onIntro(ctx, boss); } catch (e) { console.warn(e); } BIG.length = 0; DRAW.length = 0; dark = 0; } call('¡A pelear!', 'big'); await sleep(1300);
       let round = 0; while (alive(0).length && alive(1).length && round < 40) { round++; const order = U.filter(u => u.hp > 0).sort((a, b) => b.spd - a.spd);
-        for (const a of order) { if (a.hp <= 0 || !alive(0).length || !alive(1).length) continue; if (a.guard) a.guard--; if (a.shield) a.shield--; a.sel = 1; if (a.stun) { a.stun = 0; a.sel = 0; call(a.n + ' está aturdido', 'miss'); await sleep(700); continue; } let ch = null; if (!a.side) ch = await showPad(a); else await sleep(350); a.sel = 0; await act(a, ch); if (closed) return; } }
+        for (const a of order) { if (a.hp <= 0 || !alive(0).length || !alive(1).length) continue; if (a.guard) a.guard--; if (a.shield) a.shield--; a.sel = 1; if (a.stun) { a.stun = 0; a.sel = 0; call(a.n + ' está aturdido', 'miss'); await sleep(700); continue; } let ch = null; if (!a.side) ch = await showPad(a); else await sleep(350); a.sel = 0; if (a.boss) { a.turns = (a.turns || 0) + 1; const sp = K.rpgPx.BOSS && K.rpgPx.BOSS.special && K.rpgPx.BOSS.special[a.id]; if (sp && a.turns % 3 === 0) { try { await sp(ctx, a); } catch (e) { console.warn(e); } BIG.length = 0; DRAW.length = 0; dark = 0; upd(); continue; } } await act(a, ch); if (closed) return; } }
       const win = alive(0).length > 0; if (win) { heroes.filter(u => u.hp > 0).forEach(u => { u.anim = 'win'; }); SX.win(); await banner('¡Victoria!', ''); await results(); try { K.rpgM && K.rpgM.onWin && K.rpgM.onWin(U.filter(u => u.side).map(u => u.id)); } catch (e) { } } else await banner('Retirada', '');
       if (opts.selfClose) { await sleep(400); K.rpgPx._close(); } resolveBattle({ win }); })();
     K.rpgPx._close = () => { closed = true; root.remove(); removeEventListener('resize', fit); removeEventListener('keydown', key); };
   });
   // la llama el mapa (rpg-mapa.js): {place, foes:['hongo','jagu',...]} → promesa {win}; quita su propia capa al terminar
-  K.rpgPx.ULT = K.rpgPx.ULT || {};
+  K.rpgPx.ULT = K.rpgPx.ULT || {}; K.rpgPx.COMBO = K.rpgPx.COMBO || {}; K.rpgPx.BOSS = K.rpgPx.BOSS || { special: {} };
   const battle = (o = {}) => demo(Object.assign({}, o, { selfClose: true }));
   K.rpgPx.demo = demo; K.rpgPx.battle = battle; K.rpgPx.icon = icon;
 })();
