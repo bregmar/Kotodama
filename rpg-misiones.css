@@ -92,6 +92,9 @@
 @keyframes pmUp{from{transform:translateY(40px);opacity:0}}
 .pm-tb{display:flex;gap:12px;padding:12px;max-width:900px;margin:0 auto}
 .pm-tb .pm-face{width:96px;height:96px}
+.pm-face.pm-prem{background:radial-gradient(120% 90% at 50% 30%,#5a4680,#1a1030 78%);border:3px solid #f1d58a;box-shadow:0 0 0 2px #1a0f22,inset 0 -14px 24px #0007;border-radius:8px 8px 3px 3px;overflow:hidden}
+.pm-face.pm-prem img{image-rendering:auto;object-fit:cover;animation:pmPop .3s cubic-bezier(.2,1.5,.4,1)}
+@keyframes pmPop{0%{transform:translateX(-14px) scale(.94);opacity:0}100%{transform:none;opacity:1}}
 .pm-tx{flex:1;min-width:0}.pm-nm{display:inline-block;background:#f1d58a;color:#2a1640;padding:1px 10px;font-size:14px;margin-bottom:4px}
 .pm-tx p{font-size:clamp(15px,2vw,18px);line-height:1.45;margin:4px 0 8px;min-height:3em}
 .pm-op{display:flex;flex-wrap:wrap;gap:8px}

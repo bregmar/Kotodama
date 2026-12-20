@@ -215,7 +215,8 @@
   // ------------------------------------------------------------------ diálogo con la gente
   const say = (who, text, opts = [], tag) => new Promise(res => { const r = root(); let box = r.querySelector('.pm-talk'); if (!box) { box = document.createElement('div'); box.className = 'pm-talk'; r.appendChild(box); }
     const G = D().GENTE[who], face = G ? npcFace(who) : heroFace(who), name = G ? G.n : heroN(who);
-    box.innerHTML = `<div class="pm-panel pm-tb"><div class="pm-face">${face ? `<img src="${face.toDataURL()}" alt="">` : ''}</div><div class="pm-tx"><b class="pm-nm">${esc(tag || name)}</b><p></p><div class="pm-op"></div></div></div>`;
+    const CA = K.rpgCaras, cu = CA && CA.has(who) ? CA.url(who, /gracias|lo lograste|genial|perfecto|¡bien|qué alegría|bienvenid/i.test(String(text)) ? 'happy' : 'neutral') : null;
+    box.innerHTML = `<div class="pm-panel pm-tb"><div class="pm-face${cu ? ' pm-prem' : ''}">${cu ? `<img src="${cu}" alt="">` : face ? `<img src="${face.toDataURL()}" alt="">` : ''}</div><div class="pm-tx"><b class="pm-nm">${esc(tag || name)}</b><p></p><div class="pm-op"></div></div></div>`;
     const pEl = box.querySelector('p'), op = box.querySelector('.pm-op'); let i = 0, full = false; const T = String(text);
     const showOps = () => { full = true; pEl.textContent = T; op.innerHTML = (opts.length ? opts : [{ t: 'Seguir', v: null }]).map((o, j) => `<button class="pm-opt ${j ? '' : 'a'}" data-j="${j}"><i>${j ? 'B' : 'A'}</i>${esc(o.t)}</button>`).join(''); op.querySelectorAll('button').forEach(b => b.onclick = () => { SX.sel(); removeEventListener('keydown', kk); const o = (opts.length ? opts : [{ v: null }])[+b.dataset.j]; res(o.v); }); };
     const tick = () => { if (full || !box.isConnected) return; i += 2; pEl.textContent = T.slice(0, i); if (i % 6 === 0) SX.talk(); if (i >= T.length) showOps(); else setTimeout(tick, 22); };
