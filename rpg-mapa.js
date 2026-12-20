@@ -177,15 +177,15 @@
   const T_ = { '~': 1, w: 2, S: 3, '.': 4, ',': 5, f: 6, o: 7, p: 8, s: 9, m: 10, b: 11, M: 12, h: 13, r: 14, z: 17, a: 18 };
   const CLIFF = 15, PADDY = 16;
   const PLACES = {
-    hoshimura: { x: 640, y: 905, name: 'Hoshimura', kind: 'aldea' },
+    hoshimura: { x: 640, y: 905, name: 'Hoshimura', kind: 'aldea', town: 'hoshimura' },
     bosque: { x: 260, y: 620, name: 'Bosque de cedros', kind: 'zona' },
-    kurama: { x: 890, y: 150, name: 'Templo de Kurama', kind: 'templo' },
+    kurama: { x: 890, y: 150, name: 'Templo de Kurama', kind: 'templo', town: 'kurama' },
     rio: { x: 1000, y: 830, name: 'Puente del río Kamo', kind: 'zona' },
-    inari: { x: 1240, y: 330, name: 'Fushimi Inari', kind: 'templo' },
+    inari: { x: 1240, y: 330, name: 'Fushimi Inari', kind: 'templo', town: 'inari' },
     gion: { x: 1300, y: 700, name: 'Gion', kind: 'ciudad', town: 'gion' },
-    asakusa: { x: 430, y: 1150, name: 'Asakusa', kind: 'ciudad' },
+    asakusa: { x: 430, y: 1150, name: 'Asakusa', kind: 'ciudad', town: 'asakusa' },
     ryugu: { x: 1700, y: 1300, name: 'Ryūgū-jō', kind: 'templo' },
-    zojoji: { x: 1440, y: 150, name: 'Zōjō-ji', kind: 'templo' },
+    zojoji: { x: 1440, y: 150, name: 'Zōjō-ji', kind: 'templo', town: 'zojoji' },
     aokigahara: { x: 1640, y: 430, name: 'Aokigahara', kind: 'zona' },
     fuji: { x: 1650, y: 330, name: 'Monte Fuji', kind: 'zona' }
   };
@@ -356,7 +356,8 @@
     const leafCol = { sakura: ['#ffd0e0', '#f8a8c8', '#ffffff'], momiji: ['#e85030', '#f08a30', '#c83028'], broad: ['#7ab84e', '#a8c858'], cedar: ['#5a8a4a'], bamboo: ['#a8c860', '#8ab050'], pine: [] };
     return { id: 'mundo', name: 'Mundo', w: WW, h: WH, ground, G, mini: mm, miniK: 8, buckets, BK, maxH, tufB, gB, falls, blocked, W, O, leafCol,
       regionAt: (x, y) => { const t = W.T[(y | 0) * WW + (x | 0)]; for (const [id, p] of Object.entries(PLACES)) if (Math.hypot(p.x - x, p.y - y) < 90) return { id, name: p.name }; return { id: ZONE_OF[t] || 'llanura', name: REGION[t] || 'Llanura de Hoshimura' }; },
-      baseTriggers: [{ x: PLACES.gion.x, y: PLACES.gion.y + 16, r: 16, town: 'gion', label: 'Entrar a Gion' }],
+      // entrada a cada lugar recorrible (ciudades de rpg-mapa-ciudad.js / rpg-mapa-pueblos.js y templos de rpg-mapa-templos.js)
+      baseTriggers: Object.entries(PLACES).filter(([k, p]) => p.town && K.rpgMapa.towns && K.rpgMapa.towns[p.town]).map(([k, p]) => ({ x: p.x, y: p.y + 16, r: 16, town: p.town, label: 'Entrar a ' + p.name })),
       marks: Object.entries(PLACES).filter(([k, p]) => p.kind !== 'zona').map(([k, p]) => ({ x: p.x, y: p.y, k: p.kind, id: k })) };
   };
 
@@ -397,7 +398,7 @@
     // ---- estado
     const hero = { x: PLACES.hoshimura.x + 10, y: PLACES.hoshimura.y + 30, face: 1, t: 0, moving: 0, fr: heroFrames('kaito'), stepT: 0 };
     const cam = { x: 0, y: 0 };
-    let worldScene = null, worldPos = null; const towns = {};
+    let worldScene = null, worldPos = null; const towns = {}; const tStack = []; // pila: ciudad → templo por dentro → volver a la ciudad
     const ENS = []; let busy = 1, inv = 0, T = 0, last = performance.now();
     const PT = [], STREAK = [], BIRDS = [];
     let wind = 1, zoneName = '', zoneT = 0, goal = null;
@@ -567,8 +568,8 @@
     // ---- puertas de shōji que se cierran y se abren (entrar y salir de ciudades)
     const shojiTex = (() => { const p = new (RP().Px)(64, 96); const WD = ramp('#7a4e34'), PA = HX('#f6efe0'), PA2 = HX('#e6dcc6'); for (let y = 0; y < 96; y++) for (let x = 0; x < 64; x++) { let c = (x + y) % 7 === 0 ? PA2 : PA; if (x < 3 || x > 60 || y < 3 || y > 92) c = WD[x < 2 || y < 2 ? 4 : 2]; else if ((x - 3) % 15 < 2 || (y - 3) % 18 < 2) c = WD[(x - 3) % 15 === 0 || (y - 3) % 18 === 0 ? 3 : 1]; p.set(x, y, c); } p.ell(54, 48, 3, 6, WD, {}); p.ell(54, 48, 1.5, 4, WD[0], { flat: 1 }); return p.canvas(); })();
     const shoji = async (close, mid) => { SX.shoji(); root.classList.toggle('pm-trans', close); await anim(close ? 520 : 600, (k) => { const e = close ? 1 - Math.pow(1 - k, 3) : 1 - (k < .15 ? 0 : Math.pow((k - .15) / .85, 2)); fg.setTransform(1, 0, 0, 1, 0, 0); fg.clearRect(0, 0, W, Hh); const half = Math.ceil(W / 2); const off = Math.round((1 - e) * half); const ph = Math.ceil(Hh / 96) + 1, pw = Math.ceil(half / 64) + 1; for (let side = 0; side < 2; side++) { const x0 = side ? half + off : -off; for (let i = 0; i < pw; i++) for (let j = 0; j < ph; j++) fg.drawImage(shojiTex, side ? x0 + i * 64 : x0 + half - (i + 1) * 64, j * 96); fg.fillStyle = 'rgba(30,14,10,.35)'; fg.fillRect(side ? x0 : x0 + half - 3, 0, 3, Hh); } }); if (mid) await mid(); };
-    const enterTown = async (id) => { SX.enter(); hero.moving = 0; worldPos = { x: hero.x, y: hero.y + 26 }; await shoji(true); const mk = K.rpgMapa.towns[id]; if (!towns[id]) towns[id] = mk({ H, ART, MINI, mkSpr, ramp, roof, RP, SX, say, PLACES }); scene = towns[id]; mode = 'town'; fit(); hero.x = scene.start.x; hero.y = scene.start.y; hero.face = 1; camTo(true); zoneName = ''; await new Promise(r => setTimeout(r, 180)); if (scene.onEnter) scene.onEnter(); await shoji(false); fg.clearRect(0, 0, W, Hh); titleCard(scene.kanji || '', scene.name, scene.sub || ''); };
-    const exitTown = async () => { hero.moving = 0; await shoji(true); scene = worldScene; mode = 'world'; fit(); hero.x = worldPos.x; hero.y = worldPos.y; hero.face = 1; camTo(true); zoneName = ''; inv = 2; await new Promise(r => setTimeout(r, 160)); await shoji(false); fg.clearRect(0, 0, W, Hh); };
+    const enterTown = async (id) => { const mk = K.rpgMapa.towns[id]; if (!mk) return; SX.enter(); hero.moving = 0; if (mode === 'town' && scene) tStack.push({ s: scene, x: hero.x, y: hero.y + 24 }); else { tStack.length = 0; worldPos = { x: hero.x, y: hero.y + 26 }; } await shoji(true); if (!towns[id]) towns[id] = mk({ H, ART, MINI, mkSpr, ramp, roof, RP, SX, say, PLACES }); scene = towns[id]; mode = 'town'; fit(); hero.x = scene.start.x; hero.y = scene.start.y; hero.face = 1; camTo(true); zoneName = ''; await new Promise(r => setTimeout(r, 180)); if (scene.onEnter) scene.onEnter(); await shoji(false); fg.clearRect(0, 0, W, Hh); titleCard(scene.kanji || '', scene.name, scene.sub || ''); };
+    const exitTown = async () => { hero.moving = 0; await shoji(true); const back = tStack.pop(); if (back) { scene = back.s; mode = 'town'; fit(); hero.x = back.x; hero.y = back.y; hero.face = 1; camTo(true); zoneName = ''; await new Promise(r => setTimeout(r, 160)); await shoji(false); fg.clearRect(0, 0, W, Hh); return; } scene = worldScene; mode = 'world'; fit(); hero.x = worldPos.x; hero.y = worldPos.y; hero.face = 1; camTo(true); zoneName = ''; inv = 2; await new Promise(r => setTimeout(r, 160)); await shoji(false); fg.clearRect(0, 0, W, Hh); };
     // ---- pelea
     const fight = async (en) => { hero.moving = 0; await transBattle(en); windSet(0); root.style.visibility = 'hidden'; fg.clearRect(0, 0, W, Hh); let res = { win: true }; const place = en.zone || 'llanura';
       try { if (opts.battle) res = await opts.battle({ place, foes: [en.id], from: 'mapa' }); else if (RP().battle) res = await RP().battle({ place, foes: [en.id], from: 'mapa' }); else { res = await RP().demo({ auto: !!opts.autoBattle }); RP()._close && RP()._close(); } } catch (e) { console.warn(e); }

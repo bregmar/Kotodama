@@ -4,9 +4,10 @@
 // incensario con humo, sala principal, pagoda de cinco pisos y campanario. Todo pintado con K.rpgPx.Px.
 (function () {
   const K = window.K || (window.K = {}); K.rpgMapa = K.rpgMapa || {}; K.rpgMapa.towns = K.rpgMapa.towns || {};
-  K.rpgMapa.towns.gion = (E) => {
+  // Kit compartido de arte y gente de ciudad (lo usan Gion, Hoshimura, Asakusa y los templos).
+  let KIT = null;
+  K.rpgMapa.kit = (E) => { if (KIT) return KIT;
     const { H, mkSpr, ramp, roof, SX } = E; const { HX, mix, clamp, bay, hash, sr, fbm, inPoly, rnd } = H;
-    const TW = 1280, TH = 1060;
     // ---------------------------------------------------------------- arte grande
     const bigTree = (seed, kind, w, h) => { const r = sr(seed * 131 + 17); const pal = { sakura: ['#f4a7c6', '#4e3440'], broad: ['#4f9a44', '#5a4232'], momiji: ['#e0582e', '#5a3a2e'], dark: ['#3a7a44', '#4a3a30'] }[kind] || ['#4f9a44', '#5a4232']; const R = ramp(pal[0]), TR = ramp(pal[1]); const cx = w / 2, cy = h * .42;
       return mkSpr(w, h, (p) => { p.cap(cx, h - 3, cx + 2, cy + h * .12, w * .06, TR, { r1: w * .035 }); p.cap(cx + 2, cy + h * .2, cx - w * .22, cy, w * .025, TR); p.cap(cx + 2, cy + h * .18, cx + w * .24, cy - h * .02, w * .025, TR); p.ell(cx, h - 4, w * .09, 3, TR, {});
@@ -114,6 +115,33 @@
       cat() { const R = ramp('#f0a050'); return mkSpr(30, 16, (p) => { p.ell(14, 10, 10, 5, R); p.ell(24, 8, 5, 4.5, R); p.poly([[21, 5], [22, 1], [24, 4]], R); p.poly([[25, 4], [27, 1], [28, 5]], R); p.line(23, 8, 25, 8, DK[1]); p.line(26, 8, 28, 8, DK[1]); p.cap(4, 12, 1, 7, 1.4, R); for (let k = 0; k < 3; k++) p.line(8 + k * 4, 6, 9 + k * 4, 9, R[1]); }, { k: .6 }); }
     };
 
+    // ---------------------------------------------------------------- personajes de la ciudad
+    const C = K.rpgPx.C || K.rpgPx._C; const PX = K.rpgPx.Px;
+    const LOOK = { monje: { ki: '#2a2632', obi: '#2a2632', skin: '#f0c49c', hair: 'bald', kesa: '#e08a2a' }, nina: { ki: '#f08aa8', obi: '#f6d24a', skin: '#f6cca8', hair: 'kid', col: '#2a2232' }, herrero: { ki: '#4a5a7a', obi: '#2a2232', skin: '#d8a078', hair: 'man', apron: '#3a2a28', band: '#f2f0ea' }, abuela: { ki: '#7a6a9a', obi: '#d8c070', skin: '#eec0a0', hair: 'old', lean: -2, cane: 1 }, sachi: { ki: '#3a8a7a', obi: '#e8503a', skin: '#f6cca8', hair: 'bun' }, nino: { ki: '#5a8ac8', obi: '#2a2232', skin: '#f2c49c', hair: 'kid', col: '#3a2a22' } };
+    const person = (p, q, L) => { const X = 34, G = 66, b = q.bob || 0, s = q.step || 0, l = (q.lean || 0) + (L.lean || 0); const KI = ramp(L.ki), OB = ramp(L.obi), SK = ramp(L.skin), HR = ramp(L.hair === 'old' ? '#d8d4dc' : L.col || '#2a2232'), WH = ramp('#f2f0ea'), GE = ramp('#7a5a3a');
+      p.rr(X - 6 - s * 3, G - 4, 7, 3, 1, GE); p.rr(X + 1 + s * 3, G - 4, 7, 3, 1, GE); p.rr(X - 5 - s * 3, G - 6, 5, 3, 1, WH);
+      p.cap(X - 3 + l, G - 24 + b, X - 7 + l, G - 13 + b, 3, KI);
+      p.poly([[X - 8 + l, G - 30 + b], [X + 8 + l, G - 30 + b], [X + 10 + s, G - 4], [X - 10 - s, G - 4]], KI); p.line(X + 1 + l, G - 30 + b, X + 3 + s * .5, G - 5, KI[1]);
+      if (L.kesa) { p.poly([[X - 8 + l, G - 30 + b], [X - 3 + l, G - 30 + b], [X + 9 + s, G - 12], [X + 9 + s, G - 7]], ramp(L.kesa)); }
+      if (L.apron) p.rr(X - 4 + l, G - 22 + b, 13, 18, 1, ramp(L.apron));
+      p.poly([[X - 2 + l, G - 30 + b], [X + 5 + l, G - 30 + b], [X + 2 + l, G - 24 + b]], WH); p.rr(X - 8 + l, G - 21 + b, 17, 5, 1, OB); if (L.hair === 'bun' || L.hair === 'kid') p.ell(X - 9 + l, G - 19 + b, 3.5, 3.5, OB);
+      const hx = X + 2 + l, hy = G - 39 + b; p.ell(hx, hy, 9.5, 9, SK);
+      if (L.hair === 'bald') { p.set(hx - 3, hy - 6, SK[4]); p.set(hx - 2, hy - 6, SK[4]); p.set(hx - 3, hy - 5, SK[4]); }
+      else if (L.hair === 'kid') { p.ell(hx - 1, hy - 3, 10.5, 7.5, HR, { clip: (x, y) => y < hy - 1 || x < hx - 4 }); p.rr(hx - 10, hy - 4, 7, 12, 2, HR); }
+      else if (L.hair === 'man') { p.ell(hx - 1, hy - 4, 10, 6.5, HR, { clip: (x, y) => y < hy - 2 || x < hx - 6 }); if (L.band) p.rr(hx - 10, hy - 6, 20, 3, 1, ramp(L.band)); p.cap(hx - 3, hy - 11, hx + 1, hy - 12, 1.6, HR); }
+      else { p.ell(hx - 1, hy - 3, 10.5, 7.5, HR, { clip: (x, y) => y < hy - 1 || x < hx - 4 }); p.rr(hx - 10, hy - 4, 6, 9, 2, HR); p.ell(hx - 4, hy - 11, 5.5, 4.5, HR); if (L.hair === 'bun') { p.line(hx - 9, hy - 14, hx + 1, hy - 9, ramp('#e8b84a')[3]); p.ell(hx + 1, hy - 9, 1.5, 1.5, ramp('#e84a6a'), { flat: 0 }); } }
+      const ey = hy; if (q.face === 2 || L.hair === 'old') { p.set(hx + 3, ey + 1, [34, 22, 40]); p.set(hx + 4, ey, [34, 22, 40]); p.set(hx + 5, ey + 1, [34, 22, 40]); } else { p.rr(hx + 3, ey - 1, 2, 3, 0, [34, 22, 40], { flat: 1 }); p.set(hx + 3, ey - 1, [250, 246, 236]); }
+      p.set(hx + 2, hy + 3, [240, 150, 150]); p.set(hx + 3, hy + 3, [240, 150, 150]); p.set(hx + 6, hy + 5, [150, 70, 70]); p.set(hx + 8, hy + 2, SK[1]);
+      const a = q.arm == null ? 1.1 : q.arm; const sx = X + 2 + l, sy = G - 26 + b, ex = sx + Math.cos(a) * 8, ey2 = sy + Math.sin(a) * 8; p.cap(sx, sy, ex, ey2, 3.4, KI); p.poly([[sx - 2, sy + 2], [ex + 2, ey2], [ex, ey2 + 7], [sx - 3, sy + 7]], KI); p.ell(ex + 1, ey2 + 1, 2.2, 2.2, SK);
+      if (L.cane) p.line(ex + 2, ey2 + 2, ex + 4, G - 1, GE[2], 2); };
+    const NPCF = {}; const npcFrames = (key) => { if (NPCF[key]) return NPCF[key]; const L = LOOK[key] || LOOK.nino; const mk = (q) => { const p = new PX(72, 72); person(p, Object.assign({ bob: 0, step: 0 }, q), L); p.outline([22, 12, 34], .72); const cv = p.canvas(); const fl = document.createElement('canvas'); fl.width = 72; fl.height = 72; const g = fl.getContext('2d'); g.translate(72, 0); g.scale(-1, 1); g.drawImage(cv, 0, 0); return { r: cv, l: fl }; };
+      return (NPCF[key] = { idle: [mk({}), mk({ bob: 1 })], walk: Array.from({ length: 6 }, (_, i) => { const ph = i / 6 * 6.28; return mk({ bob: Math.abs(Math.sin(ph)) > .7 ? -1 : 0, step: Math.sin(ph), arm: 1.1 + Math.sin(ph) * .4 }); }), talk: [mk({ face: 2, arm: .2 }), mk({ face: 2, arm: .5, bob: -1 })] }); };
+    return (KIT = { ART, bigTree, bigCedar, willow, bigRoof, brackets, leafT, TILE, TILEG, RED, DRED, WOOD, DK, GOLD, WALL, STONE, PAPER, BRZ, LOOK, person, npcFrames, C, PX });
+  };
+  K.rpgMapa.towns.gion = (E) => {
+    const { H, mkSpr, ramp, roof, SX } = E; const { HX, mix, clamp, bay, hash, sr, fbm, inPoly, rnd } = H;
+    const TW = 1280, TH = 1060;
+    const { ART, bigTree, bigCedar, willow, bigRoof, brackets, leafT, TILE, TILEG, RED, DRED, WOOD, DK, GOLD, WALL, STONE, PAPER, BRZ, LOOK, person, npcFrames, C, PX } = K.rpgMapa.kit(E);
     // ---------------------------------------------------------------- suelo
     const N = TW * TH, D = new Uint8ClampedArray(N * 4), BL = new Uint8Array(N);
     const inR = (x, y, r) => x >= r[0] && x < r[2] && y >= r[1] && y < r[3];
@@ -177,27 +205,6 @@
     [[364, 1010], [384, 1014], [540, 1012]].forEach(([x, y]) => { place(ART.barrel(), x, y); blockC(x, y - 4, 11); });
     const fen = ART.fence(120); [[250, 700], [250, 900], [1030, 900], [1030, 1010]].forEach(([x, y]) => { place(fen, x, y); block(x - 60, y - 6, x + 60, y); });
     place(ART.romon(), 640, TH + 6); block(480, TH - 40, 600, TH); block(680, TH - 40, 800, TH);
-    // ---------------------------------------------------------------- personajes de la ciudad
-    const C = K.rpgPx.C || K.rpgPx._C; const PX = K.rpgPx.Px;
-    const LOOK = { monje: { ki: '#2a2632', obi: '#2a2632', skin: '#f0c49c', hair: 'bald', kesa: '#e08a2a' }, nina: { ki: '#f08aa8', obi: '#f6d24a', skin: '#f6cca8', hair: 'kid', col: '#2a2232' }, herrero: { ki: '#4a5a7a', obi: '#2a2232', skin: '#d8a078', hair: 'man', apron: '#3a2a28', band: '#f2f0ea' }, abuela: { ki: '#7a6a9a', obi: '#d8c070', skin: '#eec0a0', hair: 'old', lean: -2, cane: 1 }, sachi: { ki: '#3a8a7a', obi: '#e8503a', skin: '#f6cca8', hair: 'bun' }, nino: { ki: '#5a8ac8', obi: '#2a2232', skin: '#f2c49c', hair: 'kid', col: '#3a2a22' } };
-    const person = (p, q, L) => { const X = 34, G = 66, b = q.bob || 0, s = q.step || 0, l = (q.lean || 0) + (L.lean || 0); const KI = ramp(L.ki), OB = ramp(L.obi), SK = ramp(L.skin), HR = ramp(L.hair === 'old' ? '#d8d4dc' : L.col || '#2a2232'), WH = ramp('#f2f0ea'), GE = ramp('#7a5a3a');
-      p.rr(X - 6 - s * 3, G - 4, 7, 3, 1, GE); p.rr(X + 1 + s * 3, G - 4, 7, 3, 1, GE); p.rr(X - 5 - s * 3, G - 6, 5, 3, 1, WH);
-      p.cap(X - 3 + l, G - 24 + b, X - 7 + l, G - 13 + b, 3, KI);
-      p.poly([[X - 8 + l, G - 30 + b], [X + 8 + l, G - 30 + b], [X + 10 + s, G - 4], [X - 10 - s, G - 4]], KI); p.line(X + 1 + l, G - 30 + b, X + 3 + s * .5, G - 5, KI[1]);
-      if (L.kesa) { p.poly([[X - 8 + l, G - 30 + b], [X - 3 + l, G - 30 + b], [X + 9 + s, G - 12], [X + 9 + s, G - 7]], ramp(L.kesa)); }
-      if (L.apron) p.rr(X - 4 + l, G - 22 + b, 13, 18, 1, ramp(L.apron));
-      p.poly([[X - 2 + l, G - 30 + b], [X + 5 + l, G - 30 + b], [X + 2 + l, G - 24 + b]], WH); p.rr(X - 8 + l, G - 21 + b, 17, 5, 1, OB); if (L.hair === 'bun' || L.hair === 'kid') p.ell(X - 9 + l, G - 19 + b, 3.5, 3.5, OB);
-      const hx = X + 2 + l, hy = G - 39 + b; p.ell(hx, hy, 9.5, 9, SK);
-      if (L.hair === 'bald') { p.set(hx - 3, hy - 6, SK[4]); p.set(hx - 2, hy - 6, SK[4]); p.set(hx - 3, hy - 5, SK[4]); }
-      else if (L.hair === 'kid') { p.ell(hx - 1, hy - 3, 10.5, 7.5, HR, { clip: (x, y) => y < hy - 1 || x < hx - 4 }); p.rr(hx - 10, hy - 4, 7, 12, 2, HR); }
-      else if (L.hair === 'man') { p.ell(hx - 1, hy - 4, 10, 6.5, HR, { clip: (x, y) => y < hy - 2 || x < hx - 6 }); if (L.band) p.rr(hx - 10, hy - 6, 20, 3, 1, ramp(L.band)); p.cap(hx - 3, hy - 11, hx + 1, hy - 12, 1.6, HR); }
-      else { p.ell(hx - 1, hy - 3, 10.5, 7.5, HR, { clip: (x, y) => y < hy - 1 || x < hx - 4 }); p.rr(hx - 10, hy - 4, 6, 9, 2, HR); p.ell(hx - 4, hy - 11, 5.5, 4.5, HR); if (L.hair === 'bun') { p.line(hx - 9, hy - 14, hx + 1, hy - 9, ramp('#e8b84a')[3]); p.ell(hx + 1, hy - 9, 1.5, 1.5, ramp('#e84a6a'), { flat: 0 }); } }
-      const ey = hy; if (q.face === 2 || L.hair === 'old') { p.set(hx + 3, ey + 1, [34, 22, 40]); p.set(hx + 4, ey, [34, 22, 40]); p.set(hx + 5, ey + 1, [34, 22, 40]); } else { p.rr(hx + 3, ey - 1, 2, 3, 0, [34, 22, 40], { flat: 1 }); p.set(hx + 3, ey - 1, [250, 246, 236]); }
-      p.set(hx + 2, hy + 3, [240, 150, 150]); p.set(hx + 3, hy + 3, [240, 150, 150]); p.set(hx + 6, hy + 5, [150, 70, 70]); p.set(hx + 8, hy + 2, SK[1]);
-      const a = q.arm == null ? 1.1 : q.arm; const sx = X + 2 + l, sy = G - 26 + b, ex = sx + Math.cos(a) * 8, ey2 = sy + Math.sin(a) * 8; p.cap(sx, sy, ex, ey2, 3.4, KI); p.poly([[sx - 2, sy + 2], [ex + 2, ey2], [ex, ey2 + 7], [sx - 3, sy + 7]], KI); p.ell(ex + 1, ey2 + 1, 2.2, 2.2, SK);
-      if (L.cane) p.line(ex + 2, ey2 + 2, ex + 4, G - 1, GE[2], 2); };
-    const NPCF = {}; const npcFrames = (key) => { if (NPCF[key]) return NPCF[key]; const L = LOOK[key] || LOOK.nino; const mk = (q) => { const p = new PX(72, 72); person(p, Object.assign({ bob: 0, step: 0 }, q), L); p.outline([22, 12, 34], .72); const cv = p.canvas(); const fl = document.createElement('canvas'); fl.width = 72; fl.height = 72; const g = fl.getContext('2d'); g.translate(72, 0); g.scale(-1, 1); g.drawImage(cv, 0, 0); return { r: cv, l: fl }; };
-      return (NPCF[key] = { idle: [mk({}), mk({ bob: 1 })], walk: Array.from({ length: 6 }, (_, i) => { const ph = i / 6 * 6.28; return mk({ bob: Math.abs(Math.sin(ph)) > .7 ? -1 : 0, step: Math.sin(ph), arm: 1.1 + Math.sin(ph) * .4 }); }), talk: [mk({ face: 2, arm: .2 }), mk({ face: 2, arm: .5, bob: -1 })] }); };
     const NPCS = [
       { id: 'monje', name: 'Monje Ryōan', look: 'monje', x: 700, y: 410, lines: ['Bienvenido al templo de Gion. Aquí guardamos las palabras que la gente olvida.', 'Toca la campana grande si quieres que el templo te escuche.'] },
       { id: 'nina', name: 'Hana', look: 'nina', x: 960, y: 700, wander: [[930, 700], [990, 690], [960, 720]], lines: ['¡Mira los koi! Dicen que el más grande se sabe tu nombre.'] },
