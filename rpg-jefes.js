@@ -10,6 +10,24 @@
   const sw = (q, k = 1) => Math.sin(q.sway || 0) * k;
   const atk = (q) => q.an === 'strike' || q.an === 'follow';
 
+  // Bordado escalonado y engaste facetado. Coordenadas del hueso que los sostiene.
+  const oro = [255, 191, 71], hielo = [116, 225, 254], lila = [209, 136, 255];
+  const joya = (p, x, y, c, r = 4) => {
+    for (let i = -r; i <= r; i++) {
+      const w = r - Math.abs(i);
+      p.line(x - w, y + i, x + w, y + i, MOUTH);
+      if (w) p.line(x - w + 1, y + i, x + w - 1, y + i, i < 1 ? c : mix(c, MOUTH, .43));
+    }
+    p.line(x - 1, y - 1, x, y - 2, WHITE);
+  };
+  const greca = (p, x, y, n, c) => {
+    for (let i = 0; i < n; i++) {
+      const u = x + i * 6;
+      p.line(u, y, u + 3, y + 3, c);
+      p.line(u + 3, y + 3, u + 6, y, mix(c, MOUTH, .35));
+      p.set(u + 3, y, WHITE);
+    }
+  };
   // ------------------------------------------------------------------ CAP 2 · REY BROTE
   foe('reybrote', { meta: B({ head: 84, half: 34 }), stat: { n: 'Rey Brote', hp: 160, atk: 18, def: 11, spd: 9, sk: [['Raíz Devoradora', 1.15, 'claw'], ['Lluvia de Semillas', .65, 'spore'], ['Gran Mordisco', 1.3, 'leap']], fcol: ['#d8ff8a', '#4a8a3a'] },
     seal: { w: ['corte', 'magia'], s: ['dist', 'golpe'], nombre: 'Mebuki-ō, el que cuidaba el primer cedro' },
@@ -26,6 +44,8 @@
       const crown = (ox, a, L, k) => { const x0 = cx + ox, y0 = cy - 23; const x1 = x0 + Math.cos(a) * L, y1 = y0 + Math.sin(a) * L; const nx = -Math.sin(a) * L * .32 * k, ny = Math.cos(a) * L * .32 * k; p.poly([[x0, y0], [x0 + (x1 - x0) * .5 + nx, y0 + (y1 - y0) * .5 + ny], [x1, y1], [x0 + (x1 - x0) * .5 - nx * .5, y0 + (y1 - y0) * .5 - ny * .5]], R.leaf); p.line(x0, y0, x1, y1, R.leaf[1]); };
       crown(-4, -2.5 + sw(q, .05), 26, 1); crown(4, -.65 - sw(q, .05), 26, -1); crown(0, -1.6, 22, 1);
       for (let k = 0; k < 5; k++) { const a = -1.57 + (k - 2) * .42; p.ell(cx + Math.cos(a) * 7, cy - 27 + Math.sin(a) * 5, 2.8, 3.6, R.gold); } p.ell(cx, cy - 27, 3, 3, R.red);
+      joya(p, cx + 7, cy - 20, oro, 5);
+      greca(p, cx - 13, cy - 17, 6, R.leaf[4]);
       // ojos y boca enorme
       const ey = cy - 9; if (q.face === 1) { p.line(cx + 1, ey, cx + 7, ey + 3, GLOW); p.line(cx + 13, ey, cx + 19, ey + 3, GLOW); } else { p.poly([[cx, ey - 2], [cx + 8, ey], [cx + 8, ey + 4], [cx + 1, ey + 3]], GLOW, { flat: 1 }); p.poly([[cx + 12, ey], [cx + 20, ey - 2], [cx + 19, ey + 3], [cx + 12, ey + 4]], GLOW, { flat: 1 }); p.set(cx + 5, ey + 1, GLOW2); p.set(cx + 15, ey + 1, GLOW2); p.line(cx - 1, ey - 4, cx + 8, ey - 1, R.dk[0]); p.line(cx + 12, ey - 1, cx + 21, ey - 4, R.dk[0]); }
       const op = atk(q) || q.an === 'wind' ? 9 : 4; p.rr(cx - 2, cy + 3, 26, op, 4, MOUTH, { flat: 1 }); p.rr(cx + 2, cy + 3 + op - 3, 18, 2, 1, R.pink, { flat: 1 });
@@ -50,6 +70,7 @@
       // cabeza ancha con branquias en abanico
       const hx = X + 30 + l, hy = G - 38 + b; for (let k = 0; k < 3; k++) for (const sd of [-1, 1]) { const a = -1.57 - sd * (.6 + k * .45) - .4; p.cap(hx - 6, hy - 2, hx - 6 + Math.cos(a) * 16, hy - 2 + Math.sin(a) * 14, 2.4, R.gill, { r1: 1.2 }); for (let j = 1; j < 4; j++) p.set(hx - 6 + Math.cos(a) * j * 4 + 1, hy - 2 + Math.sin(a) * j * 3.5, R.gill[4]); }
       p.ell(hx, hy, 17, 13, R.sk); p.ell(hx + 6, hy + 6, 12, 6, R.bel, { clip: (x, y) => y > hy + 3 });
+      for (let i = 0; i < 3; i++) greca(p, hx - 14 + i * 2, hy - 6 + i * 4, 1, hielo);
       // un ojo enorme nublado (olvido) y el otro cerrado
       if (q.face === 1) p.line(hx + 1, hy - 4, hx + 8, hy - 2, R.fog); else { p.ell(hx + 4, hy - 4, 5.5, 5, R.fog, { flat: 1 }); p.ell(hx + 5, hy - 4, 3, 3, [150, 190, 220], { flat: 1 }); for (let k = 0; k < 4; k++) p.set(hx + 2 + k * 2, hy - 6 + (k % 2), [230, 240, 255]); p.set(hx + 3, hy - 6, [255, 255, 255]); }
       p.line(hx + 12, hy - 4, hx + 15, hy - 3, R.dk[0]);
@@ -79,6 +100,7 @@
       // cabeza de gata
       const hx = X + 2 + l, hy = G - 46 + b; p.poly([[hx - 8, hy - 3], [hx - 7, hy - 14], [hx - 1, hy - 7]], R.fur); p.poly([[hx + 2, hy - 7], [hx + 7, hy - 14], [hx + 9, hy - 3]], R.fur); p.poly([[hx - 6, hy - 5], [hx - 6, hy - 11], [hx - 3, hy - 7]], ramp('#ffb0d0'));
       p.ell(hx, hy, 9.5, 8.5, R.fur); p.ell(hx + 4, hy + 3, 5, 3.4, R.lt);
+      joya(p, hx - 4, hy + 10, oro, 3);
       // ojos dorados rasgados
       if (q.face === 1) { p.line(hx + 1, hy - 2, hx + 4, hy - 1, R.gold[4]); p.line(hx + 6, hy - 2, hx + 9, hy - 1, R.gold[4]); } else { for (const ex of [hx + 1, hx + 6]) { p.ell(ex + 1.5, hy - 1, 2, 2.4, R.gold[4], { flat: 1 }); p.line(ex + 1.5, hy - 3, ex + 1.5, hy + 1, MOUTH); } }
       p.set(hx + 6, hy + 2, ramp('#ff8ab0')[3]); p.line(hx + 4, hy + 4, hx + 8, hy + 4, MOUTH); if (q.face === 2 || atk(q)) p.set(hx + 7, hy + 5, WHITE);
@@ -105,6 +127,7 @@
       // cabeza
       const [hx0, hy0] = P[30]; const hx = hx0 + 4, hy = hy0 - 2; p.ell(hx, hy, 13, 10, R.body); p.cap(hx + 6, hy + 2, hx + 18, hy + 4, 6, R.body, { r1: 4.5 });
       p.cap(hx - 6, hy - 8, hx - 16, hy - 22, 2.2, R.horn, { r1: 1.2 }); p.cap(hx - 12, hy - 16, hx - 6, hy - 22, 1.4, R.horn); p.cap(hx + 0, hy - 9, hx - 6, hy - 24, 2.2, R.horn, { r1: 1.2 });
+      joya(p, hx - 2, hy - 6, oro);
       // bigotes de hilo
       for (const d of [-1, 1]) { let x = hx + 16, y = hy + 5; for (let j = 0; j < 8; j++) { const nx = x + 3, ny = y + Math.sin(j * .9 + (q.sway || 0) + d) * 2 + d * 1.2; p.line(x, y, nx, ny, R.th[4]); x = nx; y = ny; } }
       geye(p, hx + 3, hy - 4, q, 4, 3, [255, 240, 120]); p.line(hx + 1, hy - 6, hx + 8, hy - 7, R.body[0]);
@@ -123,6 +146,10 @@
       p.rr(X - 32 + l * .6, G - 86 + b, 64, 60, 12, R.st); for (let k = 0; k < 6; k++) p.line(X - 28 + l * .6 + hash(k, 2) * 56, G - 84 + b + hash(k, 3) * 10, X - 30 + l * .6 + hash(k, 2) * 56, G - 70 + b + hash(k, 4) * 30, R.st[1]);
       const dx = X + 4 + l * .7, dy = G - 56 + b; p.ell(dx, dy, 18, 18, R.drum); p.ell(dx, dy, 13, 13, R.hide); p.ell(dx, dy, 5, 5, ramp('#2a2a3a'), { flat: 0 }); for (let k = 0; k < 3; k++) { const a = k * 2.09 + .5; p.ell(dx + Math.cos(a) * 3, dy + Math.sin(a) * 3, 2.2, 2.2, ramp('#e04a3a')); }
       for (let k = 0; k < 12; k++) { const a = k * .5236; p.set(dx + Math.cos(a) * 16, dy + Math.sin(a) * 16, R.br[4]); }
+      for (let j = 0; j < 3; j++) {
+        const a = j * Math.PI * 2 / 3 + sw(q, .15);
+        joya(p, dx + Math.cos(a) * 9, dy + Math.sin(a) * 9, oro, 3);
+      }
       // hombreras de gong y trompetas de las que sale ruido
       for (const sx of [-1, 1]) { const cx = X + sx * 30 + l * .5, cy = G - 84 + b; p.ell(cx, cy, 11, 11, R.br); p.ell(cx, cy, 6, 6, R.br, { b: -.3 }); p.ell(cx, cy, 2, 2, R.br[4], { flat: 1 }); }
       p.cap(X + 36 + l * .5, G - 92 + b, X + 46 + l * .5, G - 104 + b, 3, R.br, { r1: 7 }); p.ell(X + 47 + l * .5, G - 105 + b, 7, 4, R.br[0], { flat: 1 });
@@ -143,6 +170,7 @@
       const tw = sw(q, 2); p.poly([[X - 12 + l * .6, G - 58 + b], [X + 12 + l * .6, G - 58 + b], [X + 16, G - 8], [X + 10, G - 2 + tw], [X + 4, G - 6], [X - 2, G - 1 - tw], [X - 8, G - 6], [X - 14, G - 2 + tw], [X - 20, G - 10]], R.robe);
       for (let k = 0; k < 6; k++) p.ell(X - 18 + k * 7 + hash(k, q.i || 0) * 2, G + 1 - hash(k, 2) * 3, 1.4, 2, R.ink); // gotas de tinta
       p.line(X - 4 + l * .5, G - 56 + b, X - 8, G - 10, R.lt[1]); p.line(X + 6 + l * .5, G - 56 + b, X + 9, G - 10, R.robe[1]);
+      greca(p, X - 11, G - 16 + b, 4, lila);
       // kesa cruzada
       p.poly([[X - 10 + l * .6, G - 56 + b], [X - 4 + l * .6, G - 58 + b], [X + 12 + l * .4, G - 30 + b], [X + 6 + l * .4, G - 28 + b]], R.kesa); for (let k = 0; k < 4; k++) p.line(X - 6 + k * 4 + l * .5, G - 53 + b + k * 6, X - 2 + k * 4 + l * .5, G - 52 + b + k * 6, R.gold[2]);
       p.cap(X - 8 + l, G - 54 + b, X - 14 + l, G - 36 + b, 3.6, R.robe); // brazo de atrás
@@ -168,6 +196,7 @@
       // torso musculoso
       p.ell(X + l * .5, G - 60 + b, 24, 24, R.sk); p.ell(X - 6 + l * .5, G - 66 + b, 9, 7, R.sk, { b: .2 }); p.ell(X + 8 + l * .5, G - 66 + b, 9, 7, R.sk, { b: .2 }); p.line(X + 1 + l * .5, G - 72 + b, X + 1 + l * .5, G - 46 + b, R.sk[1]);
       for (let k = 0; k < 3; k++) p.line(X - 6 + l * .5, G - 52 + b + k * 4, X + 8 + l * .5, G - 52 + b + k * 4, R.sk[1]);
+      joya(p, X + l, G - 55 + b, oro, 5);
       // taparrabo de tigre
       p.poly([[X - 22 + l * .4, G - 42 + b], [X + 22 + l * .4, G - 42 + b], [X + 20, G - 24 + b], [X + 4, G - 20 + b], [X - 20, G - 24 + b]], R.tig); for (let k = 0; k < 6; k++) p.poly([[X - 18 + k * 7, G - 41 + b], [X - 15 + k * 7, G - 41 + b], [X - 17 + k * 7, G - 30 + b]], R.str, { flat: 1 });
       p.cap(X + 10, G - 30 + b, X + 13 + s * 5, G - 4, 7, R.sk); p.ell(X + 14 + s * 5, G - 3, 8, 3.4, R.sk);
@@ -228,6 +257,7 @@
       p.poly([[X - 26 + l * .5, G - 100 + b], [X + 26 + l * .5, G - 100 + b], [X + 40, G - 30], [X + 46 + Math.sin(T) * 3, G - 6], [X + 26, G - 14], [X + 14, G - 2], [X, G - 14], [X - 14, G - 4], [X - 28, G - 16], [X - 44 + Math.sin(T + 1) * 3, G - 6], [X - 40, G - 30]], R.robe);
       for (let k = 0; k < 7; k++) p.line(X - 18 + k * 6 + l * .4, G - 92 + b, X - 30 + k * 10, G - 12, R.edge[k % 2 ? 0 : 1]);
       for (let k = 0; k < 14; k++) { const px = X - 40 + hash(k, 7) * 84, py = G - 2 - hash(k, 8) * 10 - ((q.i || 0) * 3 + k) % 8; p.ell(px, py, 1.4, 1.4, R.edge); }
+      for (let i = 0; i < 3; i++) greca(p, X - 18 + i * 2, G - 25 + i * 6 + b, 6 - i, i === 1 ? lila : hielo);
       // brazos larguísimos
       const a = q.arm == null ? 1.1 : q.arm; for (const [sd, aa] of [[-1, 2.2], [1, a]]) { const sx = X + sd * 22 + l * .6, sy = G - 92 + b; const ex = sx + Math.cos(aa) * 30, ey = sy + Math.sin(aa) * 30; p.cap(sx, sy, ex, ey, 6, R.robe, { r1: 3.6 }); for (let k = -2; k <= 2; k++) p.cap(ex, ey, ex + Math.cos(aa + k * .3) * 12, ey + Math.sin(aa + k * .3) * 12, 1.4, R.void, { r1: .6 }); }
       // capucha y máscara de noh sin rasgos
@@ -243,8 +273,12 @@
       // FASE 3: ya no tiene cuerpo, solo un aro de vacío con un ojo
       const cx = X + l, cy = G - 74 + b; for (let r = 40; r > 0; r -= 1) { const c = r > 34 ? R.edge[(r % 2) + 2] : r > 30 ? R.void[1] : R.void[0]; p.ell(cx, cy, r, r, c, { flat: 1, clip: (x, y) => Math.hypot(x + .5 - cx, y + .5 - cy) > r - 1.2 }); }
       for (let k = 0; k < 18; k++) { const aa = k * .349 + T * .3; const r0 = 42 + (k % 3) * 3; p.cap(cx + Math.cos(aa) * 38, cy + Math.sin(aa) * 38, cx + Math.cos(aa + .1) * r0, cy + Math.sin(aa + .1) * r0, 1.4, R.edge, { r1: .5 }); }
+      for (let j = 0; j < 12; j++) {
+        const a = j * Math.PI / 6 + T * .22;
+        joya(p, cx + Math.cos(a) * 29, cy + Math.sin(a) * 29, j % 3 ? lila : oro, j % 3 ? 3 : 5);
+      }
       // ojo
-      if (q.face === 1) p.line(cx - 12, cy, cx + 12, cy, R.mask[4]); else { p.ell(cx, cy, 15, 8, R.mask, { flat: 1 }); p.ell(cx, cy, 6.5, 6.5, [110, 70, 220], { flat: 1 }); p.ell(cx, cy, 3, 4, R.ink, { flat: 1 }); p.set(cx - 2, cy - 2, [255, 255, 255]); }
+      if (q.face === 1) p.line(cx - 12, cy, cx + 12, cy, R.mask[4]); else { p.ell(cx, cy, 15, 8, R.mask[3], { flat: 1 }); p.ell(cx, cy, 6.5, 6.5, [110, 70, 220], { flat: 1 }); p.ell(cx, cy, 3, 4, R.ink, { flat: 1 }); p.set(cx - 2, cy - 2, [255, 255, 255]); }
       for (let k = 0; k < 10; k++) { const px = cx - 30 + hash(k, (q.i || 0) + 3) * 60, py = cy + 44 + hash(k, 9) * 20; p.ell(px, py, 1.2, 2, R.void); }
     } };
   const SIL = { n: 'El Silencio', hp: 190, atk: 23, def: 15, spd: 11, sk: [['Nada', .75, 'spore'], ['Borrar', 1.25, 'claw'], ['Vacío', 1.1, 'leap']], fcol: ['#1a0a2a', '#b080ff'] };
@@ -281,6 +315,7 @@
       for (let k = 0; k < P.length; k++) { const [x, y] = P[k]; const r = 7 + Math.sin(k / 13 * 3.1) * 2; p.ell(x, y, r + 1, r * .8, R.dk); p.ell(x, y - 1, r, r * .72, R.seg); p.line(x - r + 2, y - 2, x + r - 2, y - 2, R.seg[4]); }
       const [hx, hy] = P[13]; p.ell(hx + 4, hy, 11, 9, R.head); p.ell(hx + 2, hy - 3, 6, 3, R.head, { b: .3 });
       geye(p, hx + 4, hy - 3, q, 3, 2, [255, 120, 80]); geye(p, hx + 9, hy - 2, q, 2, 2, [255, 120, 80]);
+      joya(p, hx, hy - 4, oro);
       // antenas y pinzas doradas
       p.cap(hx + 2, hy - 7, hx - 6, hy - 22 + Math.sin(ph) * 2, 1, R.gold, { r1: .6 }); p.cap(hx + 6, hy - 7, hx + 10, hy - 24 - Math.sin(ph) * 2, 1, R.gold, { r1: .6 });
       const op = atk(q) || q.an === 'wind' ? .5 : .15; for (const sd of [-1, 1]) { p.cap(hx + 12, hy + 3, hx + 20, hy + 3 + sd * 6 * (1 + op), 2, R.gold, { r1: 1 }); p.cap(hx + 20, hy + 3 + sd * 6 * (1 + op), hx + 24, hy + 3 - sd * 1, 1.6, R.gold, { r1: .6 }); } } });
@@ -294,6 +329,7 @@
       for (let k = 0; k < 16; k++) p.ell(X - 28 + hash(k, 1) * 56, G - 36 + hash(k, 2) * 20 + b, 1.6, 1.3, R.dk[2], { flat: 1 });
       p.poly([[X - 22, G - 44 + b], [X - 8, G - 54 + b + tw * .5], [X + 6, G - 46 + b]], R.dk); // aleta
       p.poly([[X - 4, G - 8 + b], [X + 6, G + 0], [X + 10, G - 8 + b]], R.dk);
+      greca(p, X - 18, G - 36 + b, 6, hielo);
       // piedra clave (kaname-ishi) atada con shimenawa sobre el lomo
       p.ell(X - 14, G - 50 + b, 10, 8, R.st); p.line(X - 24, G - 48 + b, X - 4, G - 48 + b, R.rope[3]); for (let k = 0; k < 3; k++) p.rr(X - 18 + k * 4, G - 47 + b, 2, 5, 0, WHITE, { flat: 1 });
       // cabeza ancha y bigotes largos
@@ -309,7 +345,7 @@
       for (let k = 0; k < 9; k++) { const a = -2.9 + k * .29 + ph * .1; const mx = X - 2 + Math.cos(a) * 44, my = G - 48 + Math.sin(a) * 38; p.ell(mx, my, 6, 6, R.gold); p.ell(mx, my, 4.2, 4.2, R.mir, { flat: 1 }); p.line(mx - 2, my - 2, mx, my - 3, [255, 255, 255]); }
       E.paintCat4(p, q, X - 4, G, { R, S: 1.7, ear: 12, snout: 4.4, eye: [120, 220, 255],
         tails: (p, q, X, G, b, tw) => { for (let k = 0; k < 9; k++) { const a = -1.9 - k * .2 + Math.sin((q.sway || 0) + k) * .05; const tx = X - 22 + Math.cos(a) * 26, ty = G - 32 + b + Math.sin(a) * 26; p.cap(X - 20, G - 30 + b, tx, ty, 4, R.tail, { r1: 5 }); p.ell(tx + Math.cos(a) * 3, ty + Math.sin(a) * 3, 3.6, 3.6, ramp('#9ad8ff')); } },
-        mask: (p, hx, hy) => { p.line(hx - 4, hy - 7, hx + 1, hy - 10, R.spot[3]); p.line(hx + 7, hy - 6, hx + 9, hy - 1, R.spot[3]); p.ell(hx - 2, hy - 2, 1.4, 1.4, ramp('#e04a8a'), { flat: 1 }); },
+        mask: (p, hx, hy) => { p.line(hx - 4, hy - 7, hx + 1, hy - 10, R.spot[3]); p.line(hx + 7, hy - 6, hx + 9, hy - 1, R.spot[3]); p.ell(hx - 2, hy - 2, 1.4, 1.4, ramp('#e04a8a')[3], { flat: 1 }); },
         extra: (p, q, X, G, hx, hy) => { // fuego zorro azul flotando
           for (let k = 0; k < 2; k++) { const fx = hx + 14 + k * 8, fy = hy - 16 - k * 6 + Math.sin((q.sway || 0) + k * 2) * 2; p.ell(fx, fy, 3.4, 4.4, ramp('#5ab8ff')); p.ell(fx, fy + 1, 1.6, 2.2, [230, 250, 255], { flat: 1 }); p.set(fx, fy - 6, ramp('#5ab8ff')[3]); } } }); } });
 
@@ -346,6 +382,7 @@
       // ojos enormes y boca
       const hx = X + 8 + l, hy = G - 84 + b; if (q.face === 1) { p.line(hx - 12, hy, hx - 4, hy + 2, R.eye); p.line(hx + 4, hy + 2, hx + 12, hy, R.eye); } else { p.ell(hx - 8, hy, 6, 7, R.eye, { flat: 1 }); p.ell(hx + 8, hy, 6, 7, R.eye, { flat: 1 }); p.ell(hx - 6, hy + 1, 2.6, 3.4, MOUTH, { flat: 1 }); p.ell(hx + 10, hy + 1, 2.6, 3.4, MOUTH, { flat: 1 }); p.set(hx - 9, hy - 3, [255, 255, 255]); p.set(hx + 7, hy - 3, [255, 255, 255]); }
       if (atk(q) || q.an === 'wind') p.ell(hx, hy + 18, 7, 5, MOUTH, { flat: 1 }); else p.line(hx - 4, hy + 16, hx + 4, hy + 16, R.lt[1]);
+      for (let i = 0; i < 3; i++) greca(p, hx - 26 + i * 4, hy + 30 + i * 8, 8 - i, hielo);
       // olas al frente con espuma
       for (let x = X - 64; x < X + 64; x++) { const wy = G - 16 + Math.sin(x * .18 + T * 2) * 3 + Math.sin(x * .07) * 2; for (let y = Math.floor(wy); y < G + 4; y++) p.set(x, y, y - wy < 1.5 ? R.foam[3] : y - wy < 4 ? R.wave[3] : R.wave[1]); if (hash(x, 5) > .8) p.set(x, wy - 1, R.foam[4]); }
       // cucharón (hishaku) flotando
@@ -366,6 +403,8 @@
       p.ell(hx + 1, hy, 7.5, 8.5, R.sk); p.ell(hx - 2, hy - 4, 8, 6, R.hair, { clip: (x, y) => y < hy - 3 + (x - hx) * .4 || x < hx - 5 });
       if (q.face === 1) { p.line(hx + 2, hy, hx + 4, hy + 1, R.hair[2]); p.line(hx + 6, hy + 1, hx + 8, hy, R.hair[2]); } else { p.line(hx + 2, hy, hx + 4, hy, R.hair[1]); p.line(hx + 6, hy, hx + 8, hy, R.hair[1]); p.set(hx + 3, hy + 1, [120, 180, 255]); p.set(hx + 7, hy + 1, [120, 180, 255]); }
       p.set(hx + 5, hy + 5, R.lip); p.set(hx + 6, hy + 5, R.lip);
+      joya(p, hx - 6, hy - 4, hielo, 3);
+      greca(p, hx - 8, hy + 29, 3, hielo);
       // aliento helado y copos
       if (atk(q) || q.an === 'wind' || q.an === 'cast') for (let k = 0; k < 6; k++) p.ell(hx + 12 + k * 4, hy + 4 + Math.sin(k + T) * 2, 2.4 - k * .2, 2 - k * .2, R.lt);
       for (let k = 0; k < 8; k++) { const fx = X - 30 + hash(k, (q.i || 0) + 11) * 60, fy = G - 90 + hash(k, 12) * 80; p.set(fx, fy, R.ice); p.set(fx - 1, fy, R.lt[3]); p.set(fx + 1, fy, R.lt[3]); p.set(fx, fy - 1, R.lt[3]); p.set(fx, fy + 1, R.lt[3]); }
@@ -387,5 +426,6 @@
       heads.forEach(([hx0, hy0], k) => { const x0 = X - 36 + k * 10, y0 = G - 30 + b; const hx = X + hx0 * .9 + Math.sin(T + k * 1.3) * 3 + l * (k / 8), hy = G + hy0 * .9 + b + Math.cos(T + k) * 2; const mx = (x0 + hx) / 2 + Math.sin(k) * 8, my = (y0 + hy) / 2 + 8;
         const N = 8; for (let j = 0; j < N; j++) { const t0 = j / N, t1 = (j + 1) / N; const bz = (t) => [(1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * mx + t * t * hx, (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * my + t * t * hy]; const [ax, ay] = bz(t0), [bx, by] = bz(t1); p.cap(ax, ay, bx, by, 5.2 - t0 * 1.4, k < 7 && k % 2 ? R.dk : R.sc); }
         const op = (atk(q) || q.an === 'wind') && k % 3 === 0 ? 4 : 1; p.ell(hx, hy, 7.5, 6, R.sc); p.cap(hx + 3, hy + 1, hx + 10, hy + 2, 3.6, R.sc, { r1: 2.8 }); p.rr(hx + 4, hy + 2, 7, op, 1, MOUTH, { flat: 1 });
+        joya(p, hx - 3, hy, k % 2 ? oro : lila, 3);
         p.cap(hx - 3, hy - 4, hx - 8, hy - 9, 1, R.bel, { r1: .6 }); if (q.face === 1) p.line(hx, hy - 3, hx + 3, hy - 2, R.eye); else { p.rr(hx, hy - 3, 3, 2, 0, R.eye, { flat: 1 }); p.set(hx + 1, hy - 3, [255, 220, 200]); } p.set(hx + 9, hy + 1, R.dk[0]); }); } });
 })();
