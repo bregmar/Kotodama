@@ -58,9 +58,10 @@
   const playChapter = async (i) => { emit('capitulo', { i }); const pm0 = padMode, vis0 = root && root.style.visibility; padMode = 'escena'; let r = null; hide(); if (mb) mb.style.display = 'none'; const mn = root && root.querySelector('.rj-menu'); if (mn) mn.style.visibility = 'hidden';
     try { if (K.rpgEsc && K.rpgEsc.chapter) r = await K.rpgEsc.chapter(i, { mode: S.mode, state: S.cap, save, team: team3(), P }); else { show(); r = await capFallback(i); } } catch (e) { console.warn('capítulo', i, e); r = { done: false }; }
     if (root) root.style.visibility = vis0 || ''; if (mn) mn.style.visibility = ''; if (mb) mb.style.display = ''; padMode = pm0;
-    if (r && r.done) { const j = joinFromHist(i); j.join.forEach(h => { if (!S.join.includes(h)) S.join.push(h); }); j.leave.forEach(h => { if (!S.gone.includes(h)) S.gone.push(h); });
-      if (i === 9) S.gone = S.gone.filter(h => h !== 'zumian'); // Zumian vuelve en el final
-      (S.cap.join || []).forEach(h => { if (!S.join.includes(h)) S.join.push(h); }); starter(); S.ch = Math.max(S.ch, i + 1); save(); emit('fin-capitulo', { i }); }
+    if (r && r.done) { if (K.rpgEsc && K.rpgEsc.chapter) { // rpg-escenas.js sigue la historia ampliada: su join/gone/hab es la verdad
+        if (S.cap.join) S.join = S.cap.join.slice(); if (S.cap.gone) S.gone = S.cap.gone.slice(); if (S.cap.hab) { S.hab = S.hab || {}; [].concat(Array.isArray(S.cap.hab) ? S.cap.hab : Object.keys(S.cap.hab).filter(k => S.cap.hab[k])).forEach(h => { S.hab[h] = 1; }); } }
+      else { const j = joinFromHist(i); j.join.forEach(h => { if (!S.join.includes(h)) S.join.push(h); }); j.leave.forEach(h => { if (!S.gone.includes(h)) S.gone.push(h); }); if (i === 9) S.gone = S.gone.filter(h => h !== 'zumian'); }
+      starter(); S.ch = Math.max(S.ch, i + 1); save(); emit('fin-capitulo', { i }); }
     return r; };
   // arma inicial (t1) de cada héroe que se une, como en la prueba de misiones
   const starter = () => { const E = window.KRPGM && KRPGM.EQUIPO; if (!E) return; S.own = S.own || {}; S.eq = S.eq || {}; S.join.forEach(h => { const id = h + '_w1'; if (!E[id] || S.own[id]) return; S.own[id] = 1; S.eq[h] = S.eq[h] || {}; S.eq[h].w = S.eq[h].w || id; }); };
