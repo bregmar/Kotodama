@@ -195,3 +195,11 @@
 .fz-el-hc.gp-focus,.fz-el-rc.gp-focus{outline:3px solid #ffd45a;outline-offset:3px}
 @keyframes fzElHc{0%{transform:scale(.85)}100%{transform:scale(1)}}
 @media (max-height:500px){.fz-el-r .fz-el-pp{width:70px}.fz-el-hc{min-width:64px;padding:3px 4px 2px}.fz-el-hc span{height:18px}.fz-el-hc span .fz-ii,.fz-el-hc span svg{width:18px;height:18px}}
+
+/* idioma de las voces (Español / English) junto a «¡Empezar!» */
+.fz-el-vl{display:flex;align-items:center;gap:4px;padding:4px;border-radius:999px;background:#0008;border:1px solid #ffffff2a;box-shadow:inset 0 1px 0 #ffffff1a;flex:none}
+.fz-el-vl small{font:700 11px/1 system-ui,-apple-system,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#ffffffa0;padding:0 6px 0 8px}
+.fz-el-vl button{appearance:none;border:0;border-radius:999px;padding:8px 13px;font:800 13px/1 system-ui,-apple-system,sans-serif;color:#ffffffb0;background:transparent;cursor:pointer;transition:background .2s,color .2s,transform .15s}
+.fz-el-vl button.on{background:linear-gradient(#ffe27a,#f0b429);color:#3a2300;box-shadow:0 2px 8px #f0b42966,inset 0 1px 0 #fff8}
+.fz-el-vl button:active{transform:scale(.94)}
+@media (max-width:700px){.fz-el-vl{align-self:center}}
