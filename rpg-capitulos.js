@@ -16,7 +16,7 @@
 //  ['choice', clave, pregunta, [[texto, valor], ...]]  ·  ['if', clave, valor, [pasos]]   (decisiones en state.choices)
 //  ['join', id] · ['leave', id] · ['don', id] · ['page', n] (página del diario de Ren) · ['goshuin', palabra]
 //  ['battle', { place, foes:[ids], boss, team, guest, title, sub, intro:[pasos], events:[{round|at, steps, join}], after:[pasos], mustWin }]
-//  ['only', 'idioma'|'jugar', [pasos]]   pasos solo para un modo
+//  ['only', 'idioma'|'jugar', [pasos]]   pasos solo para un modo  ·  ['music', 'triste'|'misterio'|null]  tema de rpg-musica.js (cada fondo nuevo lo suelta)
 (function () {
   // quién habla: nombre, color del nombre y retrato de respaldo (img/fiesta/pj-cut) mientras no haya sprite pixel
   const WHO = {
@@ -95,7 +95,7 @@
         ['cast', [['kaito', -.45, 1], ['zumian', -.7, 1], ['padre', .2, -1], ['hozan', .45, -1], ['ume', .7, -1]]],
         ['fx', 'silencio'], ['narr', 'Entonces se apagó el sonido. No el ruido: el sonido. Los tambores seguían golpeando y no se oía nada.'],
         ['video', 'hoshimura'],
-        ['add', 'mugon', .95, -1], ['move', 'mugon', .82, 1400], ['fx', 'gris', 'mugon'],
+        ['music', 'misterio'], ['add', 'mugon', .95, -1], ['move', 'mugon', .82, 1400], ['fx', 'gris', 'mugon'],
         ['say', 'hozan', '…Ren. Eras tú. Mi mejor alumno.', 'sad'],
         ['say', 'mugon', 'Ese nombre ya no existe. Soy Mugon, el que no tiene palabras.'],
         ['emote', 'mugon', 'puntos'], ['narr', 'Antes de abrir el libro, Mugon miró mi espada. Solo un segundo. Lo noté yo. Nadie más.'],
@@ -104,7 +104,7 @@
         ['say', 'kaito', '¡Señora Ume! ¡Maestro! ¡Se están volviendo grises!', 'shock'],
         ['move', 'padre', -.3, 500], ['act', 'kaito', 'shake'], ['move', 'kaito', -.75, 400],
         ['say', 'padre', '¡Kaito! Tu espada no tiene filo… pero tiene nombre. ¡Cuídalo!', 'angry'],
-        ['fx', 'piedra', 'padre'], ['say', 'kaito', '¡PAPÁ!', 'cry'],
+        ['fx', 'piedra', 'padre'], ['music', 'triste'], ['say', 'kaito', '¡PAPÁ!', 'cry'],
         ['narr', 'Mi padre me empujó fuera del puente antes de volverse piedra. Fue lo último que hizo por mí. Lo último que me dijo.'],
         ['fx', 'faroles', 'caen'],
         ['battle', { place: 'hoshimura', title: 'Huir del pueblo que se apaga', team: ['kaito', 'zumian'], foes: ['brote', 'hongo', 'chispa'],
@@ -332,7 +332,7 @@
         ['fx', 'luz', 'tengu'], ['move', 'tengu', .1, 300],
         ['say', 'tengu', '¡SOY KUROGANE DEL MONTE KURAMA! ¡Y ESTE NIÑO ES MI ALUMNO!', 'angry'],
         ['narr', 'Dijo su propio nombre en voz alta, completo, para que el libro no pudiera tragarlo entero. Mugon lo escribió de todos modos.'],
-        ['video', 'kurogane'],
+        ['video', 'kurogane'], ['music', 'triste'],
         ['fx', 'plumas'], ['fx', 'gris', 'tengu'], ['del', 'tengu'], ['leave', 'tengu'], ['del', 'mugon'],
         ['narr', 'Las plumas negras cayeron sobre Asakusa como nieve oscura. Solo quedó una: la que yo ya llevaba en la manga.'],
         ['say', 'kaito', 'Maestro… ¡MAESTRO!', 'cry'], ['emote', 'kaito', 'lagrima'],
@@ -403,7 +403,7 @@
         ['fx', 'rayo', 'negro'],
         ['say', 'zumian', '¡KAITO, AGÁCHATE!', 'angry'], ['move', 'zumian', -.35, 250], ['move', 'kaito', -.7, 250],
         ['fx', 'flash'], ['video', 'zumian'],
-        ['fx', 'gris', 'zumian'], ['wait', 800],
+        ['fx', 'gris', 'zumian'], ['music', 'triste'], ['wait', 800],
         ['say', 'zumian', 'Perdón. ¿Nos conocemos? Tienes cara de buena persona.', 'happy'],
         ['say', 'kaito', 'Zumian… soy yo. Kaito. ¡Tu amigo!', 'cry'],
         ['move', 'zumian', -1.3, 4000], ['del', 'zumian'], ['leave', 'zumian'],
@@ -415,7 +415,7 @@
         ['narr', 'Los monjes de Zōjō-ji llevaban semanas rezando en silencio. Al caer Mudoni, cantaron su *sutra* completo por primera vez.'],
         ['fx', 'nube'], ['narr', 'Del cielo bajó una nube morada. La nube Shiun, la que en las leyendas recoge a los que se van.'],
         ['don', 'nube'],
-        ['say', 'kitsune', 'Fui yo.', 'sad'],
+        ['music', 'triste'], ['say', 'kitsune', 'Fui yo.', 'sad'],
         ['say', 'kitsune', 'Mugon tiene el nombre de mi hermano zorro. Yo le avisaba dónde estaban, a cambio de devolvérmelo.', 'cry'],
         ['say', 'kitsune', 'No pensé que fuera a ser Zumian. Pensé que sería yo.', 'cry'],
         ['turn', 'kaito', -1], ['emote', 'kaito', 'enojo'], ['narr', 'Le di la espalda. No dije nada. No hacía falta.'],

@@ -279,7 +279,7 @@
     S.key = (e) => { if (['Enter', ' ', 'z', 'Z', 'a', 'A'].includes(e.key)) { e.preventDefault(); advance(); } if (e.key === 'Escape' || e.key === '+') skip(); }; addEventListener('keydown', S.key);
     ui.querySelector('.ce-skip').onclick = (e) => { e.stopPropagation(); skip(); };
     loop(); return S; };
-  const close = () => { if (!S) return; S.closed = true; removeEventListener('resize', S.fit); removeEventListener('keydown', S.key); S.root.remove(); S = null; };
+  const close = () => { if (!S) return; try { K.rpgMus && K.rpgMus.tema && K.rpgMus.tema(null); dispatchEvent(new CustomEvent('kotodama:rpg-escena', { detail: { place: null } })); } catch (e) { } S.closed = true; removeEventListener('resize', S.fit); removeEventListener('keydown', S.key); S.root.remove(); S = null; };
   const advance = () => { if (!S) return; const f = S.adv; if (f) { S.adv = null; f(); } };
   const skip = () => { if (!S) return; S.skipping = true; SND.sel(); advance(); };
   const waitAdv = (ms) => new Promise(res => { if (S.skipping) return res(); if (S.opts.auto) return setTimeout(res, ms || 900); S.adv = res; });
@@ -362,7 +362,7 @@
   const nubeFx = () => { const t0 = performance.now(); S.fx.push({ draw: (g, now) => { const k = Math.min(1, (now - t0) / 2500); const y = S.H - k * (S.H - S.gy + 8); for (let i = 0; i < 10; i++) { const x = S.W * i / 9; g.fillStyle = i % 2 ? '#9a7ad8' : '#b89ae8'; g.beginPath(); g.ellipse(x, y + 8 + Math.sin(now / 400 + i) * 2, 18, 9, 0, 0, 7); g.fill(); } }, get dead() { return performance.now() - t0 > 3500; } }); };
 
   const goshuin = (wk, chT) => { const W = D().WORDS[wk] || {}; const k = (W.ja || '言|').split('|')[0]; SND.sello(); return card(`<small>${esc(chT || '')}</small><div class="ce-sello"><b>${esc(k.length > 2 ? k.slice(0, 2) : k)}</b><i>御朱印</i></div><p>El monje escribe el sello del capítulo con la palabra <i>${esc((W.ja || '').split('|')[1] || wk)}</i>: ${esc(W.es || '')}.</p>`, { btn: 'Guardar sello' }); };
-  const langOf = () => (S.opts.lang || (window.P && window.P.lang) || 'en');
+  const langOf = () => (S.opts.lang || (S.opts.P && S.opts.P.lang) || (window.P && window.P.lang) || 'en');
   const wordCard = async (wk) => { const W = D().WORDS[wk]; if (!W) return; const lang = langOf(); const tl = (W[lang] || W.en || '').split('|')[0]; const LN = K.lang ? (K.lang(lang) || {}).name : lang; SND.shing();
     try { K.speak && !S.opts.auto && K.speak(lang === 'ja' ? W.ja.split('|')[0] : tl, lang); } catch (e) { }
     await card(`<small>Palabra del capítulo</small><div class="ce-k">${esc(W.ja.split('|')[0])}</div><div class="ce-ro">${esc(W.ja.split('|')[1] || '')}</div><p>${esc(W.es)}</p>${lang !== 'ja' ? `<div class="ce-tl"><small>En ${esc(LN || lang)}</small><b>${esc(tl)}</b></div>` : ''}<em>${esc(W.nota || '')}</em>`);
@@ -412,7 +412,8 @@
   const play = async (steps) => { for (let i = 0; i < steps.length; i++) { if (!S || S.closed) return false; const r = await step(steps[i]); if (r === false) return false; } return true; };
   const step = async (s) => { const [k, a, b2, c2] = s; const now = performance.now();
     switch (k) {
-      case 'bg': S.place = a; S.bgo = b2 || {}; S.parts = []; S.bg = makeBG(a, S.bgo, S.W, S.H, S.gy); try { dispatchEvent(new CustomEvent('kotodama:rpg-escena', { detail: { place: a, t: S.bgo.t, ch: CUR.ch } })); } catch (e) { } if (!S.skipping) { S.fade = 1; for (let f = 1; f >= 0; f -= .1) { S.fade = f; await sleep(30); } } S.fade = null; break;
+      case 'bg': try { K.rpgMus && K.rpgMus.tema && K.rpgMus.tema(null); } catch (e) { } S.place = a; S.bgo = b2 || {}; S.parts = []; S.bg = makeBG(a, S.bgo, S.W, S.H, S.gy); try { dispatchEvent(new CustomEvent('kotodama:rpg-escena', { detail: { place: a, t: S.bgo.t, ch: CUR.ch } })); } catch (e) { } if (!S.skipping) { S.fade = 1; for (let f = 1; f >= 0; f -= .1) { S.fade = f; await sleep(30); } } S.fade = null; break;
+      case 'music': try { K.rpgMus && K.rpgMus.tema && K.rpgMus.tema(a || null); } catch (e) { } break;
       case 'cast': castSet(a); break;
       case 'add': addC(a, b2, c2); break;
       case 'del': delete S.cast[a]; break;
