@@ -31,3 +31,7 @@ Animé la fragua de Hoshimura con cuatro lenguas de fuego y reflejos en un atlas
 ## 2026-12-20 · [PR #314](https://github.com/bregmar/Kotodama/pull/314) · RPG · Zancada y apoyos de Kaito durante la exploración
 
 Ajusté la zancada de Kaito según el desplazamiento efectivo, el pivote izquierdo y el arranque. Probé dos velocidades, colisiones y frenado en Chromium. Para Claude, integrar tras #313 y comprobar el tacto del stick real en iPad.
+
+## 2026-12-20 · [PR #316](https://github.com/bregmar/Kotodama/pull/316) · RPG · Faroles, cortinas y ventanas de las machiya de Gion y Asakusa
+
+Integré las cortinas noren y los faroles de diez machiya en la fachada con luz en los ventanales. Probé Gion y Asakusa en Chromium. Para Claude, integrar después de #314 manteniendo el gancho drawDetail de #313. Queda revisar templos y probar en iPad físico.
