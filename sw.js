@@ -6,7 +6,7 @@
 // Al publicar: sube C aquí y "v" en version.json (no hace falta tocar ninguna lista).
 // Para que GitHub Pages (su caché de 10 min) nunca entregue código viejo, cada archivo se pide con ?kv=<versión más nueva>
 // (lee version.json) y en index.html se escribe <meta name="kv"> con la versión que de verdad se cargó (app.js la usa como K.VER).
-const C = 'kotodama-v370', M = 'kotodama-media', FNT = 'kotodama-fonts';
+const C = 'kotodama-v371', M = 'kotodama-media', FNT = 'kotodama-fonts';
 const VN = +C.replace(/\D/g, '') || 0;
 let LV = VN, lvAt = 0, lvP = null;
 // la versión publicada más nueva (al abrir la página se pregunta siempre; luego como mucho cada 30 s; sin red, la propia)
@@ -21,7 +21,7 @@ const latest = (fresh) => {
 const bust = (href, v) => href + (href.includes('?') ? '&' : '?') + 'kv=' + v;
 const inject = (html, v) => html.replace(/<head>/i, `<head><meta name="kv" content="${v}">`);
 const isPage = p => /\/(index\.html)?$/.test(p);
-const EXTRA = ['./', 'index.html', 'manifest.json', 'icon-512.png', 'vendor/speech.sdk.js', 'vendor/peerjs.min.js', 'vendor/anthropic.js', 'vendor/speech-processor.js', 'speech-processor.js', 'fonts/baloo2.woff2', 'fonts/potta-digits.woff2', 'snd/termino.mp3'];
+const EXTRA = ['./', 'index.html', 'manifest.json', 'icon-v2-512.png', 'icon-v2-192.png', 'apple-touch-icon.png', 'vendor/speech.sdk.js', 'vendor/peerjs.min.js', 'vendor/anthropic.js', 'vendor/speech-processor.js', 'speech-processor.js', 'fonts/baloo2.woff2', 'fonts/potta-digits.woff2', 'snd/termino.mp3'];
 const CODE = /\.(js|css|html|json|webmanifest)$/i;
 
 self.addEventListener('install', e => {
