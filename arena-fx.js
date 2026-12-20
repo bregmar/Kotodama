@@ -3,7 +3,7 @@
 (function () {
 const A = window.ARENA, T = () => window.THREE;
 
-// ---------- esqueleto virtual: la figura se dobla desde los pies, respira, la cabeza va con retraso y tiembla como gelatina al recibir golpes ----------
+// ---------- esqueleto virtual: la figura se dobla desde los pies, respira, la cabeza va con retraso y acompaña los gestos de ataque ----------
 const DEFORM = `
   vec4 kwp = modelMatrix * vec4(transformed, 1.0);
   float khh = clamp((kwp.y - uBase) / uH, 0.0, 1.25), kh2 = khh * khh;
@@ -40,21 +40,20 @@ const SP = A.Scene && A.Scene.prototype;
 if (SP) {
   const _set = SP.setMon;
   SP.setMon = async function (i, c, opt) { const r = await _set.call(this, i, c, opt); const m = this.mons[i]; if (m && m.glb && !m.soft) { const pv = m.spr.children[0]; m.soft = K.softBody(pv); } return r; };
-  const _loop = SP.loop;
-  SP.loop = function (now) {
-    if (!this.dead && this.mons) { const TH = T(), t = (now - this.t0) / 1000;
-      this.mons.forEach((m, i) => { if (!m || !m.soft || m.gone) return; const U = m.soft, me = this.P[i], op = this.P[1 - i];
-        const fx = op.x - me.x, fz = op.z - me.z, l = Math.hypot(fx, fz) || 1;
-        U.uT.value = t; U.uBase.value = m.g.position.y; U.uH.value = m.h; U.uC.value.copy(m.g.position);
-        U.uFwd.value.set(fx / l, 0, fz / l); U.uSide.value.set(-fz / l, 0, fx / l);
-        m.hitK = (m.hitK || 0) * .86; U.uHit.value = m.hitK;
-        U.uAmp.value = m.mood != null && m.mood < .3 ? .4 : .22; // reposo firme (Mario 2026-12-18: «se deforma constantemente»): el cuerpo se mueve entero, casi no se dobla
-        U.uTw.value = (m.tw || 0) * .55; U.uWv.value = (m.wv || 0) * .4; U.uPf.value = (m.pf || 0) * .5; U.uRe.value = (m.re || 0) * .6;
-        const L = m.lean || 0; U.uBend.value.set(-fx / l * L * .25, 0, -fz / l * L * .25); });
-    }
-    return _loop.call(this, now);
+  // Después de la pose y antes del render. El eje del cuerpo viaja con la figura,
+  // también al saltar: la altura del suelo no debe retorcer las patas en el aire.
+  SP.syncBody = function (m, t) {
+    const U = m.soft, u = m.away;
+    U.uT.value = t; U.uH.value = m.h;
+    U.uC.value.copy(m.g.position).add(m.spr.position);
+    U.uBase.value = U.uC.value.y;
+    U.uFwd.value.set(-u.x, 0, -u.z); U.uSide.value.set(u.z, 0, -u.x);
+    U.uAmp.value = .14 + .05 * m.fatigue;
+    U.uTw.value = (m.tw || 0) * .24; U.uWv.value = (m.wv || 0) * .18;
+    U.uPf.value = (m.pf || 0) * .2; U.uRe.value = (m.re || 0) * .21;
+    const bend = (m.lean || 0) * .075;
+    U.uBend.value.set(u.x * bend, 0, u.z * bend);
   };
-  const _hit = SP.hitMon; SP.hitMon = function (i, crit) { const m = this.mons[i]; if (m) m.hitK = crit ? 1.4 : 1; return _hit.call(this, i, crit); };
   const _lunge = SP.lunge; SP.lunge = function (i) { sfx.whoosh(); return _lunge.call(this, i); };
   const _faint = SP.faint; SP.faint = function (i) { setTimeout(() => sfx.crowd(i ? 1 : -1), 500); { const bt = document.querySelector('.ar-bt'); if (bt) { const k = document.createElement('div'); k.className = 'ar-ko'; k.textContent = 'K.O.'; bt.appendChild(k); setTimeout(() => k.remove(), 1600); } } return _faint.call(this, i); };
   const _cheer = SP.cheer; SP.cheer = function (i) { sfx.applause(); return _cheer.call(this, i); };

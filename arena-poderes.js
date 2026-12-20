@@ -313,15 +313,47 @@ const bigRock = (sc, size, color = '#776a5c', emi) => { const TH = T(), g = new 
 const KEYS = ['sq', 'lean', 'dy', 'spin', 'tw', 'wv', 'pf', 're'];
 const pose = (sc, m, to, ms, e = 'io') => { const from = {}; KEYS.forEach(k => from[k] = m[k] || 0); return sc.tween(ms, (x) => { KEYS.forEach(k => { if (k in to) m[k] = from[k] + (to[k] - from[k]) * x; }); }, e); };
 const rest = (sc, m, ms = 420) => pose(sc, m, { sq: 0, lean: 0, dy: 0, spin: 0, tw: 0, wv: 0, pf: 0, re: 0 }, ms, 'out');
-const goTo = (sc, i, frac, ms, e = 'in') => { const m = sc.mons[i], tg = sc.mons[1 - i], p0 = m.home || (m.home = m.g.position.clone()); const to = lerp3(p0, tg.g.position, frac); return sc.tween(ms, (k) => { m.g.position.lerpVectors(p0, to, k); }, e); };
-const goHome = (sc, i, ms = 380) => { const m = sc.mons[i], p0 = m.home; if (!p0) return; const c = m.g.position.clone(); return sc.tween(ms, (k) => { m.g.position.lerpVectors(c, p0, k); }, 'out').then(() => m.g.position.copy(p0)); };
+// Conserva espacio para ambas siluetas y recoge los pies al regresar.
+const goTo = (sc, i, frac, ms, e = 'in') => {
+  const m = sc.mons[i], tg = sc.mons[1 - i], p0 = m.home;
+  const dist = p0.distanceTo(tg.g.position) || 1;
+  const limit = 1 - (m.w + tg.w) * .42 / dist;
+  const to = lerp3(p0, tg.g.position, Math.min(frac, Math.max(.12, limit)));
+  return sc.tween(ms, k => m.g.position.lerpVectors(p0, to, k), e);
+};
+const goHome = (sc, m) => {
+  const start = m.g.position.clone(), d = Math.min(.42, start.distanceTo(m.home) * .09);
+  return sc.tween(450, (x, k) => {
+    m.g.position.lerpVectors(start, m.home, x);
+    m.dy = 4 * d * k * (1 - k);
+  }, 'io');
+};
 const BODY = {
   // rugido: toma aire (se infla y se echa atrás), luego empuja la cabeza al frente temblando
   roar: { wind: async (s, i, m) => { await pose(s, m, { pf: .28, lean: -.18, re: -.25, sq: .06 }, 380); await pose(s, m, { pf: -.1, lean: .2, re: .7, sq: -.08, wv: .5 }, 140, 'out'); }, hold: 700 },
   // abalanzarse: se agacha y salta hacia el rival en arco
-  pounce: { wind: async (s, i, m) => { await pose(s, m, { sq: -.28, lean: .15, re: .2 }, 240); const j = s.tween(330, (x, k) => { m.dy = Math.sin(k * Math.PI) * 1.4; m.sq = .22 * Math.sin(k * Math.PI); m.lean = .22 - k * .4; }, 'lin'); await goTo(s, i, .45, 330, 'io'); await j; m.dy = 0; await pose(s, m, { sq: -.22, lean: .15 }, 90, 'out'); }, back: true },
-  // giro: se agacha, gira dos vueltas con torsión
-  spin: { wind: async (s, i, m) => { await pose(s, m, { sq: -.18, tw: -.9 }, 220); await s.tween(560, (x, k) => { m.spin = x * Math.PI * 4; m.tw = -.9 + k * 1.8 * (1 - k) * 2; m.dy = Math.sin(k * Math.PI) * .6; m.sq = .12 * Math.sin(k * Math.PI); }, 'io'); m.spin = 0; m.tw = 0; } },
+  pounce: { wind: async (s, i, m) => {
+    await pose(s, m, { sq: -.22, lean: .15, re: .2 }, 240);
+    const j = s.tween(330, k => {
+      const arc = 4 * k * (1 - k);
+      m.dy = arc * Math.min(1.05, m.h * .32);
+      m.sq = -.22 * (1 - k) + .2 * arc;
+      m.lean = .15 - k * .33;
+    }, 'lin');
+    await goTo(s, i, .45, 330, 'io'); await j;
+    await pose(s, m, { sq: -.16, lean: -.07 }, 90, 'out');
+  }, back: true },
+  // Una vuelta continua. La torsión se libera al aterrizar.
+  spin: { wind: async (s, i, m) => {
+    await pose(s, m, { sq: -.18, tw: -.65 }, 220);
+    await s.tween(560, k => {
+      const arc = Math.sin(k * Math.PI);
+      m.spin = k * k * (3 - 2 * k) * Math.PI * 2;
+      m.tw = -.65 * (1 - k) + .35 * arc;
+      m.dy = arc * .52; m.sq = -.18 * (1 - k) + .12 * arc;
+    }, 'lin');
+    m.spin = 0; m.dy = 0;
+  } },
   // pisotón: se para en dos patas y golpea el suelo
   stomp: { wind: async (s, i, m) => { for (let h = 0; h < 2; h++) { await pose(s, m, { lean: -.28, dy: .6, sq: .14, re: -.2 }, h ? 200 : 300, 'out'); await pose(s, m, { lean: .18, dy: 0, sq: -.3, re: .3 }, 110, 'in'); s.shake = Math.max(s.shake, .35); s.pDust(m.g.position, 1); } } },
   // conjuro: levita, se estira y se tuerce suave
@@ -333,7 +365,7 @@ const BODY = {
   // cabezazo: carrera hasta el rival
   headbutt: { wind: async (s, i, m) => { await pose(s, m, { lean: -.2, sq: -.15, re: -.3 }, 260); const p = pose(s, m, { lean: .3, re: .8, sq: .1 }, 200, 'in'); await goTo(s, i, .78, 240, 'in'); await p; s.shake = Math.max(s.shake, .5); await pose(s, m, { sq: -.25, re: .2 }, 90, 'out'); }, back: true },
   // salto con estrella: se agacha, salta alto y cae aplastando
-  leap: { wind: async (s, i, m) => { await pose(s, m, { sq: -.3 }, 220); await s.tween(520, (x, k) => { m.dy = Math.sin(k * Math.PI) * 1.9; m.sq = .3 * (1 - k); m.spin = x * Math.PI * 2; }, 'lin'); m.spin = 0; m.dy = 0; await pose(s, m, { sq: -.34, lean: .12 }, 90, 'out'); s.shake = Math.max(s.shake, .4); } },
+  leap: { wind: async (s, i, m) => { await pose(s, m, { sq: -.3 }, 220); await s.tween(520, (x, k) => { m.dy = Math.sin(k * Math.PI) * 1.55; m.sq = -.3 * (1 - k) + .23 * Math.sin(k * Math.PI); m.spin = x * x * (3 - 2 * x) * Math.PI * 2; }, 'lin'); m.spin = 0; m.dy = 0; await pose(s, m, { sq: -.34, lean: .12 }, 90, 'out'); s.shake = Math.max(s.shake, .4); } },
   // sacudirse como perro mojado
   shake: { wind: async (s, i, m) => { await pose(s, m, { sq: -.1 }, 160); await s.tween(560, (x, k) => { m.tw = Math.sin(k * 40) * .55 * Math.sin(k * Math.PI); m.wv = Math.sin(k * Math.PI) * .8; }, 'lin'); m.tw = 0; m.wv = 0; await pose(s, m, { sq: .12, lean: .2, re: .4 }, 140, 'out'); } },
   // en dos patas, llamando al cielo
@@ -366,11 +398,19 @@ const MOVE_BODY = {
 };
 A.MOVE_BODY = MOVE_BODY;
 // tiembla o se mece mientras dura el poder
-const holdLoop = (s, m, b) => { if (!b.hold) return; const t0 = performance.now(); const base = { tw: m.tw || 0, wv: m.wv || 0 };
-  s.tween(b.hold, (x, k) => { const t = (performance.now() - t0) / 1000; if (b.shiver) m.wv = .35 + Math.sin(t * 30) * .15; if (b.sway) m.tw = base.tw + Math.sin(t * 3) * .25; }, 'lin'); };
+const holdLoop = (s, m, b) => {
+  if (!b.hold) return;
+  const action = s.curBody, tw = m.tw || 0, wv = m.wv || 0;
+  s.tween(b.hold, k => {
+    if (s.curBody !== action) return;
+    const t = k * b.hold / 1000, envelope = Math.sin(k * Math.PI);
+    if (b.shiver) m.wv = wv + envelope * (.24 + Math.sin(t * 20) * .1);
+    if (b.sway) m.tw = tw + envelope * Math.sin(t * 3) * .25;
+  }, 'lin');
+};
 SP.bodyPlay = async function (i, id) { const m = this.mons[i], b = BODY[MOVE_BODY[id]]; if (!m || m.gone || !b) return false; m.home = m.home || this.P[i].clone(); this.curBody = { i, b };
   try { await b.wind(this, i, m); } catch (e) { } holdLoop(this, m, b); return true; };
-SP.bodyEnd = async function () { const cb = this.curBody; this.curBody = null; if (!cb) return; const m = this.mons[cb.i]; if (!m) return; if (cb.b.back) goHome(this, cb.i, 420); await rest(this, m, 450); };
+SP.bodyEnd = async function () { const cb = this.curBody; this.curBody = null; if (!cb) return; const m = this.mons[cb.i]; if (!m) return; const settle = rest(this, m, 450); if (cb.b.back) await goHome(this, m); await settle; };
 
 // ---------- enganches con la escena ----------
 const _lunge = SP.lunge;
