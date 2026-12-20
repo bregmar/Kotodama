@@ -422,7 +422,8 @@
     // k = cara 0..3 (0 = mirando al norte, como siempre; 2 = desde el otro lado). Secretos: scene.secrets.
     const view = { k: 0, a: 0, from: 0, to: 0, t: 1, tilt: 1, z: 1 };
     const turning = () => view.t < 1;
-    const secAlpha = (q) => { const caras = [].concat(q.cara); let m = 0; for (const k of caras) m = Math.max(m, Math.cos(view.a - k * Math.PI / 2)); return Math.pow(clamp(m, 0, 1), 8); };
+    const secOn = (q) => { try { return !q.when || !!q.when(); } catch (e) { return false; } };
+    const secAlpha = (q) => { if (!secOn(q)) return 0; const caras = [].concat(q.cara); let m = 0; for (const k of caras) m = Math.max(m, Math.cos(view.a - k * Math.PI / 2)); return Math.pow(clamp(m, 0, 1), 8); };
     const secTriggers = () => { const s = scene; if (!s || !s.secrets || turning()) return []; const out = []; for (const q of s.secrets) { if (secAlpha(q) < .9) continue; const d = Math.hypot(q.x - hero.x, q.y - hero.y);
         if (!ST.secretos[q.id] && d < 230) { ST.secretos[q.id] = 1; save(); secretFound(q); }
         if (ST.secretos[q.id] === 2 && q.once) continue; out.push({ x: q.x, y: q.y + (q.dy || 8), r: q.r || 20, label: q.label || 'Mirar', talk: q.talk ? (sayF, h) => q.talk(sayF, h, () => { ST.secretos[q.id] = 2; save(); }, API) : null, act: q.act ? async () => { const ok = await q.act(API); if (ok !== false) { ST.secretos[q.id] = 2; save(); } } : null }); } return out; };
@@ -526,11 +527,20 @@
       else if (shX || shY) g.translate(shX, shY);
       const Vx = (x, y) => VM ? VM[0] * x + VM[2] * y + VM[4] : x + shX, Vy = (x, y) => VM ? VM[1] * x + VM[3] * y + VM[5] : y + shY;
       // lo que está de pie: solo se mueve su punto de apoyo; los edificios anchos se angostan de lado (vista de perfil)
+      // edificios como cajas: al girar se ven dos caras a la vez (una se angosta con cos, la siguiente crece con sen), como si la cámara diera la vuelta alrededor
       const facesOf = (o) => o.caras || (o.spr && o.spr.caras);
-      const drawFaces = (o, sx, sy, F) => { const u = ((view.a / (Math.PI / 2)) % 4 + 4) % 4, k0 = Math.floor(u) % 4, k1 = (k0 + 1) % 4; let f = u - Math.floor(u); f = f * f * (3 - 2 * f);
-        const sprOf = (k) => k === 0 ? { s: o.spr, m: 1 } : F[k] ? { s: F[k], m: 1 } : k === 2 ? { s: o.spr, m: -1 } : { s: o.spr, m: 1, n: 1 };
-        const fd = o.fd || o.spr.fd || 0, fw = o.fw || o.spr.fw || o.spr.w; const cxw = o.x - cam.x, cyw = o.y - fd / 2 - cam.y; const X = Vx(cxw, cyw), Y = Vy(cxw, cyw); const half = (Math.abs(Math.cos(view.a)) * fd + Math.abs(Math.sin(view.a)) * fw) / 2 * view.z * view.tilt;
-        const s0 = o.spr; [[k0, 1 - f], [k1, f]].forEach(([k, w]) => { if (w < .02) return; const q = sprOf(k); const nar = q.n ? clamp(s0.h * .62 / s0.w, .42, 1) : 1; const sc = (.55 + .45 * w) * nar * q.m; g.setTransform(sc, 0, 0, 1, X - sc * sx, Y + (fd ? half : 0) - sy); g.globalAlpha = w < .98 ? Math.min(1, w * 1.6) : 1; o.spr = q.s; drawObj(o, sx, sy); }); o.spr = s0; g.globalAlpha = 1; };
+      const isBox = (o) => !!(o.spr && (facesOf(o) || (o.k !== 'tree' && !o.k2 && o.sec == null && o.spr.w > 72)));
+      const boxGeo = (o) => { const s0 = o.spr, F = facesOf(o) || {}; const nar = clamp(s0.h * .62 / s0.w, .42, 1); const fw = o.fw || s0.fw || s0.w, fd = o.fd || s0.fd || (F[1] || F[3] ? (F[1] || F[3]).w : Math.round(s0.w * nar));
+        const cxw = o.x - cam.x, cyw = o.y - fd / 2 - cam.y; const X = Vx(cxw, cyw), Y0 = Vy(cxw, cyw); const half = (Math.abs(Math.cos(view.a)) * fd + Math.abs(Math.sin(view.a)) * fw) / 2 * view.z * view.tilt; return { F, nar, fw, fd, X, Y: Y0 + half }; };
+      // cara automática si el arte aún no trae caras: lado = borde de la fachada estirado y en sombra; espalda = fachada espejada y un poco más oscura
+      const autoFace = (s0, k, fd) => { s0._af = s0._af || {}; if (s0._af[k]) return s0._af[k]; const side = k % 2 === 1, w = side ? Math.max(8, Math.round(fd)) : s0.w, h = s0.h; const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
+        if (side) { const cw = Math.round(s0.w * .38); x.drawImage(s0.cv, k === 1 ? s0.w - cw : 0, 0, cw, h, 0, 0, w, h); } else { x.translate(w, 0); x.scale(-1, 1); x.drawImage(s0.cv, 0, 0); x.setTransform(1, 0, 0, 1, 0, 0); }
+        x.globalCompositeOperation = 'source-atop'; x.fillStyle = side ? 'rgba(24,14,48,.2)' : 'rgba(24,14,48,.12)'; x.fillRect(0, 0, w, h); return (s0._af[k] = { cv: c, w, h, ax: w / 2, ay: s0.ay }); };
+      const drawBox = (o, sx, sy) => { const G = boxGeo(o), s0 = o.spr; const u = ((view.a / (Math.PI / 2)) % 4 + 4) % 4; let k0 = Math.floor(u + 1e-6) % 4; let ph = u - Math.floor(u + 1e-6); if (ph < 0) ph = 0; const k1 = (k0 + 1) % 4; const c = Math.cos(ph * Math.PI / 2), sn = Math.sin(ph * Math.PI / 2);
+        const face = (k) => k === 0 ? { s: s0, m: 1, w: G.fw } : G.F[k] ? { s: G.F[k], m: 1, w: G.F[k].w } : { s: autoFace(s0, k, G.fd), m: 1, w: k === 2 ? G.fw : G.fd };
+        const A = face(k0), B = face(k1); const wa = A.w * c * view.z, wb = B.w * sn * view.z, L = G.X - (wa + wb) / 2;
+        const put = (q, wpx, left) => { if (wpx < .6) return; const sc = wpx / q.s.w; const cxs = left + wpx / 2; const m = q.m; g.setTransform(sc * m, 0, 0, view.z, cxs - sc * m * (sx - q.s.ax + q.s.w / 2), G.Y - view.z * sy); o.spr = q.s; drawObj(o, sx, sy); };
+        put(A, wa, L); put(B, wb, L + wa); o.spr = s0; };
       const upT = (sx, sy, o) => { if (!VM) return; let sc = 1; if (o && o.spr && !o.k2 && o.k !== 'tree' && o.spr.w > 72) sc = 1 - (1 - clamp(o.spr.h * .62 / o.spr.w, .42, 1)) * Math.abs(Math.sin(view.a)); const X = Vx(sx, sy), Y = Vy(sx, sy); g.setTransform(sc, 0, 0, 1, X - sc * sx, Y - sy); };
       g.imageSmoothingEnabled = turning(); g.drawImage(s.ground, cam.x, cam.y, Math.min(W, s.w - cam.x), Math.min(Hh, s.h - cam.y), Math.max(0, -cam.x), Math.max(0, -cam.y), Math.min(W, s.w - cam.x), Math.min(Hh, s.h - cam.y)); g.imageSmoothingEnabled = false;
       const r0 = Math.max(0, Math.floor((cam.y - 4) / s.BK)), r1 = Math.min(s.buckets.length - 1, Math.floor((cam.y + Hh + s.maxH) / s.BK));
@@ -546,13 +556,13 @@
       // objetos ordenados por profundidad junto con héroe, enemigos y npcs
       const vis = []; for (let r = r0; r <= r1; r++) for (const o of s.buckets[r]) { if (o.gate && o.gate.done) continue; if (o.cofre && ST.cofres[o.cofre]) continue; if (o.x + o.spr.w < cam.x || o.x - o.spr.w > cam.x + W || o.y - o.spr.h > cam.y + Hh || o.y < cam.y - 2) continue; vis.push(o); }
       if (s.secrets) for (const q of s.secrets) { if (q.x < cam.x - 60 || q.x > cam.x + W + 60 || q.y < cam.y - 10 || q.y > cam.y + Hh + 120) continue; const al = secAlpha(q); if (al > .02 && q.spr) vis.push({ x: q.x, y: q.y, spr: q.spr, k: 'static', sec: al, q });
-        if (al < .3 && !ST.secretos[q.id] && Math.hypot(q.x - hero.x, q.y - hero.y) < 150 && Math.random() < dt * 5) PT.push({ x: q.x + rnd(-14, 14), y: q.y - rnd(6, 40), vx: 0, vy: -rnd(6, 14), life: rnd(.5, 1), c: Math.random() < .5 ? '#ffe9a0' : '#c8a0ff', s: 1, fade: 1 }); }
+        if (al < .3 && secOn(q) && !ST.secretos[q.id] && Math.hypot(q.x - hero.x, q.y - hero.y) < 150 && Math.random() < dt * 5) PT.push({ x: q.x + rnd(-14, 14), y: q.y - rnd(6, 40), vx: 0, vy: -rnd(6, 14), life: rnd(.5, 1), c: Math.random() < .5 ? '#ffe9a0' : '#c8a0ff', s: 1, fade: 1 }); }
       const act = [{ y: hero.ride === 'nube' && hero.alt > 20 ? 1e7 : hero.y, hero: 1 }]; if (mode === 'world') ENS.forEach(e => { if (e.alive && e.x > cam.x - 40 && e.x < cam.x + W + 40 && e.y > cam.y - 10 && e.y < cam.y + Hh + 70) act.push({ y: e.y, en: e }); }); if (s.actors) s.actors().forEach(a => act.push({ y: a.y, npc: a }));
-      const all = vis.concat(act); if (VM) { all.forEach(a => { const it = a.hero ? hero : a.en ? a.en : a.npc ? a.npc : a; a.sk = a.y >= 1e7 ? 1e7 : Vy(it.x - cam.x, it.y - cam.y); }); all.sort((a, b) => a.sk - b.sk); } else all.sort((a, b) => a.y - b.y);
+      const all = vis.concat(act); if (VM) { all.forEach(a => { const it = a.hero ? hero : a.en ? a.en : a.npc ? a.npc : a; a.sk = a.y >= 1e7 ? 1e7 : !a.hero && !a.en && !a.npc && isBox(a) ? boxGeo(a).Y - .5 : Vy(it.x - cam.x, it.y - cam.y); }); all.sort((a, b) => a.sk - b.sk); } else all.sort((a, b) => a.y - b.y);
       shadowAt(hero.x - cam.x, hero.y - cam.y, 11); act.forEach(a => { if (a.en) shadowAt(a.en.x - cam.x, a.en.y - cam.y, a.en.id === 'jagu' ? 14 : 10); if (a.npc && a.npc.shadow !== false) shadowAt(a.npc.x - cam.x, a.npc.y - cam.y, a.npc.sw || 8); });
       for (const o of all) { if (VM) { const it = o.hero ? hero : o.en ? o.en : o.npc ? o.npc : o; upT(it.x - cam.x, it.y - cam.y, o.hero || o.en || o.npc ? null : o); }
         if (o.hero) { drawActor(hero, hero.x - cam.x, hero.y - cam.y, inv > 0 && (T * 12 | 0) % 2 ? .5 : 1); continue; }
-        if (VM && !o.hero && !o.en && !o.npc && o.spr && facesOf(o)) { drawFaces(o, o.x - cam.x, o.y - cam.y, facesOf(o)); continue; }
+        if (VM && !o.hero && !o.en && !o.npc && isBox(o)) { drawBox(o, o.x - cam.x, o.y - cam.y); continue; }
         if (o.sec != null) { g.globalAlpha = o.sec; drawObj(o, o.x - cam.x, o.y - cam.y); g.globalAlpha = 1; if (o.sec > .5 && Math.random() < dt * 3) PT.push({ x: o.x + rnd(-o.spr.w * .4, o.spr.w * .4), y: o.y - rnd(4, o.spr.h * .8), vx: 0, vy: -rnd(4, 10), life: rnd(.4, .9), c: '#fff3b0', s: 1, fade: 1 }); continue; }
         if (o.en) { const e = o.en; if (Math.random() < .3) PT.push({ x: e.x + rnd(-10, 10), y: e.y - rnd(4, 30), vx: 0, vy: -rnd(8, 18), life: rnd(.4, .8), c: Math.random() < .5 ? '#a070ff' : '#5a2a9a', s: 1, fade: 1 }); drawActor(e, e.x - cam.x, e.y - cam.y); if (e.alT > 0) { const ax = Math.round(e.x - cam.x), ay = Math.round(e.y - cam.y - (e.id === 'jagu' ? 44 : 62) - Math.sin(e.alT * 12) * 2); g.fillStyle = '#1a0f22'; g.fillRect(ax - 2, ay - 1, 5, 11); g.fillStyle = '#ff5a6a'; g.fillRect(ax - 1, ay, 3, 6); g.fillRect(ax - 1, ay + 7, 3, 2); } continue; }
         if (o.npc) { o.npc.draw(g, o.npc.x - cam.x, o.npc.y - cam.y, T, wind); continue; }
