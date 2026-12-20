@@ -1,0 +1,353 @@
+// Kotodama RPG en pixel art: los malos (sombras) de la historia y de las mazmorras.
+// Pedido de Mario 2026-12-20: «unos 12 malos y los jefes de cada capítulo», en pixel art de alta calidad (pintor Px de rpg-pixel.js),
+// cada uno con su sello de 5 pétalos (rpg-balance.js). Los jefes viven en rpg-jefes.js y los fondos en rpg-fondos.js.
+// Se carga después de rpg-pixel.js y antes de rpg-pixel-pelea.js.
+// API:
+//   K.rpgPx.foe(id, {meta, stat, seal, paint})  registra un malo: meta = cuadro {w,h,gx,gy,head,half,shw}, stat = {n,hp,atk,def,spd,sk,fcol}
+//   K.rpgPx.foeStat(id)   datos de pelea (también 'sombra:<héroe>', la sombra de un héroe en su santuario)
+//   K.rpgPx.sprite(id)    igual que antes, pero respeta el cuadro grande de los jefes (sprite.meta)
+(function () {
+  const K = window.K || (window.K = {}); const E = K.rpgPx; if (!E) return;
+  const { Px, ramp, HX, mix, clamp, hash, C, POSES, ANIMS, GX, GY } = E;
+  const KAGE = '#2a1f55';
+  const kr = (h, k = .55) => ramp(h, [KAGE, k]); // rampa teñida de sombra (violeta)
+  const GLOW = [255, 214, 120], GLOW2 = [255, 255, 230], MOUTH = [24, 12, 30];
+  const META = {}, FOES = {}, PAINT = {}, SEALS = {};
+  E.FOES = FOES; E.FMETA = META;
+  // ojos de sombra: brillan; face 1 = dolor (rayitas)
+  const geye = (p, x, y, q, w = 3, h = 2, col = GLOW) => { if (q.face === 1) { p.line(x, y, x + w - 1, y + 1, col); return; } p.rr(x, y, w, h, 1, col, { flat: 1 }); p.set(x + (w > 2 ? 1 : 0), y, GLOW2); };
+  const fangs = (p, x, y, w, open = 0) => { p.rr(x, y, w, 2 + open, 1, MOUTH, { flat: 1 }); for (let i = 0; i < w; i += 2) p.set(x + i, y, [250, 246, 236]); if (open) for (let i = 1; i < w; i += 3) p.set(x + i, y + 1 + open, [250, 246, 236]); };
+
+  E.kr = kr; E.geye = geye; E.fangs = fangs; E.KAGE = KAGE;
+  const foe = (id, o) => { const m = Object.assign({ w: 72, h: 72, gx: GX, gy: GY, head: 46, half: 22, shw: 10 }, o.meta || {}); META[id] = m; PAINT[id] = o.paint;
+    C[id] = (p, q, X, G) => o.paint(p, q, X == null ? m.gx : X, G == null ? m.gy : G, m);
+    if (o.stat) FOES[id] = Object.assign({ n: id, hp: 110, atk: 15, def: 9, spd: 10, sk: [['Golpe', 1, 'claw']] }, o.stat);
+    if (o.seal) { SEALS[id] = o.seal; if (window.KRPGB) KRPGB.SEAL[id] = o.seal; } };
+  E.foe = foe;
+
+  // ------------------------------------------------------------------ sprites con cuadro propio
+  const base = E.sprite; const SPR = {};
+  const tintPx = (p, col, k) => { const c = HX(col), d = p.d; for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; const l = (d[i] * .3 + d[i + 1] * .55 + d[i + 2] * .15) / 255; const t = mix([d[i], d[i + 1], d[i + 2]], mix(c, [255, 255, 255], Math.max(0, l - .55)), k); d[i] = t[0]; d[i + 1] = t[1]; d[i + 2] = t[2]; } };
+  const build = (id, opts = {}) => { const key = id + (opts.glow ? 'g' : ''); if (SPR[key]) return SPR[key]; const m = META[id]; const out = {}; const glow = m.glow === undefined ? opts.glow : m.glow;
+    for (const [an, n] of Object.entries(ANIMS)) { out[an] = []; for (let i = 0; i < n; i++) { const p = new Px(m.w, m.h); const q = Object.assign({ bob: 0, step: 0, lean: 0, face: 0, an, i, sq: 0 }, POSES[an](i));
+        if (an === 'idle') q.sq = [0, 0, 1, 1][i]; if (an === 'wind') q.sq = 2; if (an === 'strike') q.sq = -1;
+        PAINT[id](p, q, m.gx, m.gy, m); if (m.tint) tintPx(p, m.tint[0], m.tint[1]); p.outline(m.dark || [22, 12, 34], .72, glow); const cv = p.canvas();
+        const w = document.createElement('canvas'); w.width = m.w; w.height = m.h; const g = w.getContext('2d'); g.drawImage(cv, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, m.w, m.h); out[an].push({ cv, white: w }); } }
+    out.meta = m; return (SPR[key] = out); };
+  E.sprite = (id, opts = {}) => { if (typeof id === 'string' && id.indexOf('sombra:') === 0) shadowOf(id); return META[id] ? build(id, opts) : base(id, opts); };
+
+  // sombra de un héroe (guardián de su santuario): el mismo dibujo teñido de violeta
+  const HSTAT = { kaito: [105, 21, 11, 13], zumian: [150, 17, 16, 8], ino: [125, 23, 12, 10] };
+  const shadowOf = (id) => { if (META[id]) return; const h = id.slice(7); const src = C[h] ? h : 'kaito'; const nm = (window.KRPGX && KRPGX.HEROES[h] && KRPGX.HEROES[h].n) || h.charAt(0).toUpperCase() + h.slice(1); const s = HSTAT[h] || [125, 20, 12, 11];
+    foe(id, { meta: { tint: ['#3a2a6a', .62] }, paint: (p, q, X, G) => { const ox = p.ox, oy = p.oy; p.ox = X - GX; p.oy = G - GY; C[src](p, q); p.ox = ox; p.oy = oy; },
+      stat: { n: 'Sombra de ' + nm, hp: s[0], atk: s[1], def: s[2], spd: s[3], sk: [['Golpe Sombra', 1.1, 'claw'], ['Eco Oscuro', .7, 'spore']], fcol: ['#b080ff', '#4a2a8a'] },
+      seal: { w: ['palabra'], s: [], nombre: nm + ', tu propio reflejo' } }); };
+  E.foeStat = (id) => { if (typeof id === 'string' && id.indexOf('sombra:') === 0) shadowOf(id); return FOES[id] || null; };
+  // los sellos también si KRPGB carga después
+  const syncSeals = () => { if (window.KRPGB) Object.assign(KRPGB.SEAL, SEALS); };
+  E.syncSeals = syncSeals; addEventListener('DOMContentLoaded', syncSeals);
+
+  // =================================================================== MALOS COMUNES (cuadro 72×72)
+  // BROTE DE SOMBRA: bulbo con dos hojas, raíces por patas y boca de colmillos
+  foe('brote', { meta: { head: 40, half: 18, shw: 9 }, stat: { n: 'Brote de sombra', hp: 95, atk: 14, def: 8, spd: 9, sk: [['Mordisco', 1, 'claw'], ['Semillas', .6, 'spore']], fcol: ['#b8ff8a', '#4a8a3a'] },
+    seal: { w: ['corte', 'magia'], s: ['dist'], nombre: 'Mebuki, el primer brote' },
+    paint: (p, q, X, G) => { const R = { bulb: kr('#5aa04a', .5), dk: kr('#2f6a34', .5), leaf: kr('#8ad05a', .35), root: kr('#8a5a3a', .5), pink: kr('#ff9ac0', .3) }; const b = q.bob + q.sq * .5, l = q.lean || 0, s = q.step || 0;
+      // raíces-patas
+      for (const [dx, k] of [[-7, -1], [-2, 1], [4, -1], [9, 1]]) p.cap(X + dx * .8 + l * .3, G - 9 + b, X + dx + s * 3 * k, G - 1, 1.8, R.root, { r1: 1.1 });
+      // bulbo
+      p.ell(X + l * .6, G - 15 + b, 12 - q.sq * .5, 10 + q.sq * .3, R.bulb);
+      for (let i = -2; i <= 2; i++) p.line(X + i * 4 + l * .6, G - 23 + b + Math.abs(i), X + i * 5 + l * .6, G - 8 + b, R.bulb[1]);
+      // hojas en la cabeza que se mecen
+      const sw = Math.sin(q.sway || 0) * 1.5; p.cap(X + l, G - 24 + b, X + l - 1, G - 30 + b, 1.2, R.dk);
+      p.poly([[X + l - 1, G - 30 + b], [X + l - 12 + sw, G - 37 + b], [X + l - 15 + sw, G - 31 + b], [X + l - 4, G - 28 + b]], R.leaf);
+      p.poly([[X + l, G - 30 + b], [X + l + 10 - sw, G - 40 + b], [X + l + 14 - sw, G - 33 + b], [X + l + 3, G - 28 + b]], R.leaf);
+      p.line(X + l - 2, G - 30 + b, X + l - 11 + sw, G - 34 + b, R.leaf[1]); p.line(X + l + 1, G - 30 + b, X + l + 10 - sw, G - 36 + b, R.leaf[1]);
+      p.ell(X + l + 1, G - 31 + b, 2, 2, R.pink);
+      // cara
+      geye(p, X + 2 + l, G - 19 + b, q); geye(p, X + 8 + l, G - 19 + b, q);
+      fangs(p, X + 3 + l, G - 13 + b, 7, q.an === 'strike' || q.an === 'wind' ? 2 : 0);
+      // brazo-hoja
+      const a = q.arm == null ? .8 : q.arm; p.cap(X + 9 + l, G - 14 + b, X + 9 + l + Math.cos(a) * 7, G - 14 + b + Math.sin(a) * 7, 1.6, R.dk, { r1: 1 }); } });
+
+  // LODITO: gota de lodo con un junco, ojos grandes y burbujas
+  foe('lodo', { meta: { head: 34, half: 20, shw: 13 }, stat: { n: 'Lodito', hp: 120, atk: 13, def: 10, spd: 8, sk: [['Lodazal', .6, 'spore'], ['Plaf', 1, 'leap']], fcol: ['#c8a070', '#6a4a2a'] },
+    seal: { w: ['golpe', 'magia'], s: ['corte'], nombre: 'Doro, el del arrozal' },
+    paint: (p, q, X, G) => { const R = { mud: kr('#8a6440', .45), lt: kr('#b08a5a', .3), reed: kr('#7aa04a', .4), wet: [220, 200, 160] }; const b = q.bob, l = q.lean || 0, sq = q.sq;
+      const w = 15 + sq * 1.4, h = 13 - sq * 1.2; p.ell(X + l * .5, G - h + 1, w, h, R.mud, { clip: (x, y) => y < G }); p.ell(X + l * .5, G - 1, w + 2, 2.5, R.mud);
+      // gotas que chorrean
+      for (const dx of [-9, -2, 6]) p.cap(X + dx + l * .4, G - h * .9, X + dx + l * .4, G - h * .45 + hash(dx, 3) * 4, 1.4, R.lt, { r1: 1.8 });
+      p.ell(X - 6 + l * .5, G - h * 1.4, 3, 2, R.lt);
+      // junco
+      p.line(X - 8 + l * .5, G - h * 1.7, X - 11 + l * .5 + Math.sin(q.sway || 0), G - h * 1.7 - 12, R.reed[3], 1); p.cap(X - 11 + l * .5 + Math.sin(q.sway || 0), G - h * 1.7 - 12, X - 11 + l * .5 + Math.sin(q.sway || 0), G - h * 1.7 - 16, 1.3, kr('#8a5a3a', .4));
+      // ojos grandes
+      const ey = G - h * 1.25 + b; if (q.face === 1) { p.line(X + l, ey, X + 3 + l, ey + 2, GLOW); p.line(X + 6 + l, ey, X + 9 + l, ey + 2, GLOW); }
+      else { p.ell(X + 2 + l, ey, 3, 3.2, [240, 230, 200], { flat: 1 }); p.ell(X + 9 + l, ey, 3, 3.2, [240, 230, 200], { flat: 1 }); p.rr(X + 2 + l, ey - 1, 2, 3, 0, MOUTH, { flat: 1 }); p.rr(X + 9 + l, ey - 1, 2, 3, 0, MOUTH, { flat: 1 }); p.set(X + 2 + l, ey - 1, GLOW2); p.set(X + 9 + l, ey - 1, GLOW2); }
+      p.line(X + 3 + l, ey + 5, X + 8 + l, ey + 5 + (q.an === 'strike' ? 2 : 0), MOUTH);
+      // burbuja
+      if (q.i % 2 === 0) p.ell(X + 8 + l, G - h * 1.8, 1.6, 1.6, R.wet, { flat: 1 }); } });
+
+  // CHISPÓN: bola eléctrica flotante con picos en zigzag
+  foe('chispa', { meta: { head: 44, half: 18, shw: 6 }, stat: { n: 'Chispón', hp: 90, atk: 17, def: 7, spd: 12, sk: [['Chispazo', 1.05, 'leap'], ['Estática', .6, 'spore']], fcol: ['#fff27a', '#ffb02a'] },
+    seal: { w: ['golpe'], s: ['magia'], nombre: 'Hibana, la chispa del farol' },
+    paint: (p, q, X, G) => { const R = { core: ramp('#ffd84a', ['#ff7a2a', .2]), hot: ramp('#fff6b0'), bolt: [255, 250, 200], dk: kr('#5a3aa0', .4) }; const fy = G - 24 + q.bob * 2 - Math.sin((q.sway || 0)) * 1.5, l = q.lean || 0;
+      // picos
+      for (let k = 0; k < 9; k++) { const a = k / 9 * 6.283 + (q.i || 0) * .35, r0 = 9, r1 = 15 + (k % 2) * 3; const mx = X + l + Math.cos(a + .2) * (r0 + 3), my = fy + Math.sin(a + .2) * (r0 + 3); p.poly([[X + l + Math.cos(a - .25) * r0, fy + Math.sin(a - .25) * r0], [mx, my], [X + l + Math.cos(a) * r1, fy + Math.sin(a) * r1], [X + l + Math.cos(a + .3) * r0, fy + Math.sin(a + .3) * r0]], R.core); }
+      p.ell(X + l, fy, 10, 10, R.core); p.ell(X + l - 2, fy - 2, 5, 5, R.hot);
+      // cara traviesa
+      geye(p, X + l + 1, fy - 2, q, 2, 3, MOUTH); geye(p, X + l + 6, fy - 2, q, 2, 3, MOUTH);
+      p.line(X + l + 2, fy + 4, X + l + 7, fy + 4, MOUTH); if (q.an === 'strike' || q.an === 'wind') p.rr(X + l + 3, fy + 4, 4, 3, 1, MOUTH, { flat: 1 });
+      // rayitos sueltos
+      const r = (q.i || 0) * 7 + 3; for (let k = 0; k < 3; k++) { const a = hash(r, k) * 6.28, x0 = X + l + Math.cos(a) * 17, y0 = fy + Math.sin(a) * 17; p.line(x0, y0, x0 + 3, y0 + 2, R.bolt); p.line(x0 + 3, y0 + 2, x0 + 1, y0 + 5, R.bolt); }
+      // sombra de base: un hilo de humo violeta
+      p.cap(X + l, fy + 12, X + l - 2, G - 4, 1.5, R.dk, { r1: .6 }); } });
+
+  // ROCALÍN: roca con musgo, brazos cortos y grietas que brillan
+  foe('roca', { meta: { head: 46, half: 23, shw: 14 }, stat: { n: 'Rocalín', hp: 140, atk: 15, def: 15, spd: 6, sk: [['Pedrada', 1.1, 'claw'], ['Derrumbe', .65, 'spore']], fcol: ['#c8b8a0', '#6a5a4a'] },
+    seal: { w: ['golpe', 'palabra'], s: ['corte', 'dist'], nombre: 'Ishimaru, piedra del camino' },
+    paint: (p, q, X, G) => { const R = { st: kr('#9a8e80', .42), dk: kr('#6a6058', .45), moss: kr('#6aa04a', .35), crack: [255, 170, 90] }; const b = q.bob, l = q.lean || 0, s = q.step || 0;
+      p.rr(X - 10 - s * 3, G - 7, 8, 7, 3, R.dk); p.rr(X + 3 + s * 3, G - 7, 8, 7, 3, R.dk);
+      p.cap(X - 11 + l, G - 22 + b, X - 15 + l, G - 13 + b, 4, R.dk);
+      p.poly([[X - 13 + l * .5, G - 8 + b], [X - 15 + l, G - 22 + b], [X - 8 + l, G - 36 + b], [X + 6 + l, G - 38 + b], [X + 15 + l, G - 26 + b], [X + 13 + l * .5, G - 8 + b]], R.st);
+      p.poly([[X - 8 + l, G - 36 + b], [X + 6 + l, G - 38 + b], [X + 12 + l, G - 31 + b], [X + 1 + l, G - 30 + b], [X - 9 + l, G - 31 + b]], R.moss);
+      for (let i = 0; i < 5; i++) p.set(X - 7 + i * 4 + l, G - 30 + b + (i % 2), R.moss[1]);
+      // grietas que brillan
+      p.line(X - 6 + l, G - 14 + b, X - 2 + l, G - 19 + b, R.crack); p.line(X - 2 + l, G - 19 + b, X - 4 + l, G - 23 + b, R.crack); p.line(X + 8 + l, G - 12 + b, X + 10 + l, G - 17 + b, R.crack);
+      geye(p, X + 2 + l, G - 27 + b, q, 3, 2, R.crack); geye(p, X + 8 + l, G - 27 + b, q, 3, 2, R.crack); p.line(X + 1 + l, G - 29 + b, X + 5 + l, G - 28 + b, R.dk[0]); p.line(X + 7 + l, G - 28 + b, X + 11 + l, G - 29 + b, R.dk[0]);
+      p.line(X + 4 + l, G - 22 + b, X + 9 + l, G - 22 + b, MOUTH);
+      const a = q.arm == null ? .9 : q.arm; p.cap(X + 12 + l, G - 22 + b, X + 12 + l + Math.cos(a) * 9, G - 22 + b + Math.sin(a) * 9, 4, R.st); p.ell(X + 12 + l + Math.cos(a) * 10, G - 22 + b + Math.sin(a) * 10, 4.5, 4.5, R.dk); } });
+
+  // ZUMBIDO: abeja de tinta (cuerpo rayado de tinta y oro, alas que vibran)
+  const bee = (p, q, X, G, S = 1, crown) => { const R = { y: kr('#e8b02a', .35), k: ramp('#2a1a3a'), wing: [210, 220, 255], st: ramp('#d8d0e0'), ink: ramp('#4a2a7a') }; const fy = G - 26 * S + q.bob * 2 + Math.sin(q.sway || 0) * 1.5, l = q.lean || 0; const x = X + l;
+    // alas (se abren y cierran por cuadro)
+    const wf = (q.i || 0) % 2 ? .55 : 1, WR = ramp('#b8c8f0', ['#8a6ad8', .25]); for (const [dx, k, an] of [[-4, .8, -.5], [1, 1, -.15]]) { const cx = x + dx * S + Math.sin(an) * 7 * S * wf, cy = fy - 5 * S - Math.cos(an) * 7 * S * wf; p.ell(cx, cy, 3.2 * S * k, 7 * S * wf * k, WR, { b: .25 }); p.line(x + dx * S, fy - 4 * S, cx + Math.sin(an) * 4 * S * wf, cy - Math.cos(an) * 4 * S * wf, WR[1]); }
+    // abdomen rayado y aguijón
+    p.ell(x - 8 * S, fy + 2 * S, 9 * S, 7 * S, R.y); for (let k = -1; k <= 1; k++) p.ell(x - 8 * S + k * 5 * S, fy + 2 * S, 1.6 * S, 6.6 * S, R.k, { clip: (xx, yy) => Math.hypot((xx - x + 8 * S) / 9 / S, (yy - fy - 2 * S) / 7 / S) < 1 });
+    p.poly([[x - 16 * S, fy + 1 * S], [x - 22 * S, fy + 5 * S], [x - 15 * S, fy + 5 * S]], R.st);
+    // tórax y cabeza
+    p.ell(x + 1 * S, fy, 6 * S, 5.5 * S, R.k); p.ell(x + 8 * S, fy - 1 * S, 6 * S, 5.5 * S, R.y);
+    p.line(x + 10 * S, fy - 6 * S, x + 13 * S, fy - 11 * S, R.k[2]); p.line(x + 6 * S, fy - 6 * S, x + 7 * S, fy - 11 * S, R.k[2]); p.set(x + 13 * S, fy - 12 * S, R.ink[4]); p.set(x + 7 * S, fy - 12 * S, R.ink[4]);
+    if (S > 1.5) { if (q.face === 1) p.line(x + 8 * S, fy - 2 * S, x + 11 * S, fy - 1 * S, [255, 240, 140]); else { p.ell(x + 10 * S, fy - 2 * S, 2.2 * S, 2.6 * S, [255, 240, 140], { flat: 1 }); p.ell(x + 10.6 * S, fy - 2 * S, 1 * S, 1.8 * S, MOUTH, { flat: 1 }); p.set(x + 9.4 * S, fy - 3.4 * S, GLOW2); } } else geye(p, x + 9 * S, fy - 3 * S, q, Math.round(3 * S), Math.round(3 * S), [255, 240, 140]); p.line(x + 9 * S, fy + 2 * S, x + 12 * S, fy + 2 * S, MOUTH);
+    // gotas de tinta que caen
+    for (let k = 0; k < 2; k++) p.ell(x - 10 * S + k * 5 * S, fy + 10 * S + ((q.i || 0) + k) % 3 * 2, 1.3 * S, 1.8 * S, R.ink);
+    // patitas
+    for (let k = 0; k < 3; k++) p.line(x - 2 * S + k * 3 * S, fy + 5 * S, x - 4 * S + k * 3 * S, fy + 9 * S, R.k[1]);
+    if (crown) { p.poly([[x + 4 * S, fy - 6 * S], [x + 5 * S, fy - 11 * S], [x + 7 * S, fy - 8 * S], [x + 9 * S, fy - 12 * S], [x + 11 * S, fy - 8 * S], [x + 13 * S, fy - 11 * S], [x + 13 * S, fy - 5 * S]], ramp('#f0c04a')); p.set(x + 9 * S, fy - 8 * S, [255, 80, 120]); } };
+  E.paintBee = bee;
+  foe('zumbi', { meta: { head: 44, half: 20, shw: 6 }, stat: { n: 'Zumbido', hp: 85, atk: 16, def: 7, spd: 16, sk: [['Picadura', 1.1, 'leap'], ['Tinta', .55, 'spore']], fcol: ['#8a5ad0', '#2a1a3a'] },
+    seal: { w: ['dist', 'magia'], s: ['golpe'], nombre: 'Bunbun, abeja del templo' }, paint: (p, q, X, G) => bee(p, q, X, G, 1) });
+
+  // cuadrúpedo felino (jaguar, lince, zorro): cuerpo, manchas, orejas y cola
+  const cat4 = (p, q, X, G, o) => { const R = o.R; const b = q.bob, l = q.lean || 0, s = q.step || 0, S = o.S || 1;
+    const tw = Math.sin(q.sway || 0) * 2;
+    if (o.tails) o.tails(p, q, X, G, b, tw); else { p.cap(X - 14 * S, G - 18 * S + b, X - 20 * S, G - 25 * S + b + tw, 2.2 * S, R.fur); p.cap(X - 20 * S, G - 25 * S + b + tw, X - 17 * S, G - 31 * S + b + tw, 2 * S, R.fur, { r1: 1.4 * S }); }
+    p.cap(X - 9 * S, G - 15 * S + b, X - 11 * S - s * 4, G - 3, 3 * S, R.fur, { b: -.2 }); p.cap(X + 9 * S + l * .5, G - 15 * S + b, X + 8 * S + l * .5 + s * 4, G - 3, 3 * S, R.fur, { b: -.2 });
+    p.ell(X + l * .3, G - 18 * S + b, 15 * S, 8 * S, R.fur); p.ell(X + 1 + l * .3, G - 13 * S + b, 11 * S, 3.5 * S, R.belly, { clip: (x, y) => y > G - 15 * S + b });
+    if (o.spots) o.spots.forEach(([dx, dy]) => { p.ell(X + dx * S + l * .3, G + dy * S + b, 1.6, 1.3, R.spot[1], { flat: 1 }); p.set(X + dx * S + l * .3, G + dy * S + b, R.fur[2]); });
+    p.cap(X - 6 * S, G - 13 * S + b, X - 7 * S + s * 4, G - 3, 3 * S, R.fur); p.cap(X + 12 * S + l, G - 15 * S + b, X + 13 * S + l - s * 4, G - 3, 3 * S, R.fur); p.ell(X + 13 * S + l - s * 4, G - 2, 3.4 * S, 2, R.fur);
+    const hx = X + 17 * S + l, hy = G - 25 * S + b;
+    p.poly([[hx - 6 * S, hy - 4 * S], [hx - 4 * S, hy - (o.ear || 10) * S], [hx - 1 * S, hy - 5 * S]], R.fur); p.poly([[hx + 1 * S, hy - 6 * S], [hx + 4 * S, hy - (o.ear || 11) * S], [hx + 6 * S, hy - 5 * S]], R.fur);
+    if (o.tuft) { p.line(hx - 4 * S, hy - 10 * S, hx - 4 * S, hy - 13 * S, R.spot[2]); p.line(hx + 4 * S, hy - 11 * S, hx + 4 * S, hy - 14 * S, R.spot[2]); }
+    p.ell(hx, hy, 7.5 * S, 7 * S, R.fur); p.ell(hx + 5 * S, hy + 3 * S, (o.snout || 3.6) * S, 3 * S, R.belly); p.rr(hx + 6 * S + (o.snout ? o.snout - 3.6 : 0) * S, hy + 1 * S, 3, 2, 1, R.nose);
+    if (o.mask) o.mask(p, hx, hy);
+    if (q.face === 1) { p.line(hx + 1, hy - 1, hx + 3, hy, o.eye || GLOW); } else { p.rr(hx + 1, hy - 2, 3, 2, 1, o.eye || GLOW, { flat: 1 }); p.set(hx + 2, hy - 2, [255, 255, 255]); }
+    if (q.arm != null && q.arm < 0 || q.an === 'strike') { p.line(hx + 3, hy + 5 * S, hx + 8 * S, hy + 5 * S, [60, 20, 40]); p.set(hx + 4, hy + 6 * S, [250, 250, 240]); p.set(hx + 7 * S, hy + 6 * S, [250, 250, 240]); }
+    if (o.extra) o.extra(p, q, X, G, hx, hy, b, l); };
+  E.paintCat4 = cat4;
+  foe('linci', { meta: { head: 40, half: 26, shw: 14 }, stat: { n: 'Lince sin nombre', hp: 120, atk: 18, def: 8, spd: 17, sk: [['Zarpazo', 1.05, 'leap'], ['Mordisco', .9, 'claw']] },
+    seal: { w: ['dist', 'golpe'], s: ['corte'], nombre: 'Yamaneko, el que mira la nieve' },
+    paint: (p, q, X, G) => { const T = [KAGE, .5]; cat4(p, q, X - 2, G, { R: { fur: ramp('#b8a890', T), belly: ramp('#efe6d6', T), spot: ramp('#4a3a30', T), nose: ramp('#e7a39a', T) }, tuft: 1, ear: 11, eye: [190, 255, 200],
+      spots: [[-9, -21], [-3, -23], [3, -22], [8, -20], [-6, -17]],
+      tails: (p, q, X, G, b, tw) => { p.cap(X - 14, G - 19 + b, X - 18, G - 22 + b + tw, 2.4, ramp('#b8a890', T)); p.ell(X - 18, G - 22 + b + tw, 2, 2, ramp('#2a2030')); },
+      mask: (p, hx, hy) => { p.line(hx - 7, hy + 4, hx - 10, hy + 8, ramp('#efe6d6', T)[3]); p.line(hx - 6, hy + 5, hx - 8, hy + 9, ramp('#efe6d6', T)[2]); } }); } });
+
+  // SERPIENTE SIN NOMBRE: enroscada, se alza con escamas y lengua
+  foe('nessi', { meta: { head: 50, half: 22, shw: 13 }, stat: { n: 'Serpiente sin nombre', hp: 130, atk: 15, def: 11, spd: 9, sk: [['Mordida', 1.05, 'leap'], ['Olvido', .6, 'spore']], fcol: ['#7ae0c8', '#2a6a6a'] },
+    seal: { w: ['corte', 'palabra'], s: ['golpe'], nombre: 'Hebi, la guardiana del pozo' },
+    paint: (p, q, X, G) => { const R = { sc: kr('#3aa07a', .5), bel: kr('#e8d890', .45), dk: kr('#1f5a4a', .5) }; const b = q.bob, l = q.lean || 0;
+      p.ell(X - 2, G - 5, 15, 5, R.sc); p.ell(X - 2, G - 6, 9, 3, R.dk, { clip: (x, y) => y < G - 6 });
+      p.ell(X - 4, G - 10, 11, 4.5, R.sc);
+      // cuello que se alza en S
+      const pts = []; for (let k = 0; k <= 10; k++) { const t = k / 10; pts.push([X + 2 + Math.sin(t * 3.3 + (q.sway || 0) * .3) * 5 + t * (6 + l * 1.5), G - 12 - t * (28 + b)]); }
+      for (let k = 0; k < pts.length - 1; k++) p.cap(pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], 4.8 - k * .15, R.sc);
+      for (let k = 1; k < pts.length - 1; k++) p.ell(pts[k][0] + 2, pts[k][1], 1.6, 2.2, R.bel, { flat: 0 });
+      for (let k = 0; k < pts.length; k += 2) p.set(pts[k][0] - 2, pts[k][1], R.dk[3]);
+      const [hx, hy] = pts[10]; p.ell(hx + 3, hy - 1, 7, 5, R.sc); p.ell(hx + 7, hy + 1, 4, 3, R.sc);
+      p.poly([[hx - 2, hy - 4], [hx + 4, hy - 7], [hx + 6, hy - 4]], R.dk); // cresta
+      geye(p, hx + 4, hy - 3, q, 3, 2, [200, 255, 150]); p.line(hx + 3, hy - 4, hx + 7, hy - 5, R.dk[0]);
+      if (q.an === 'strike' || q.an === 'wind' || (q.i || 0) % 2) { p.line(hx + 10, hy + 2, hx + 14, hy + 2, [230, 60, 80]); p.set(hx + 15, hy + 1, [230, 60, 80]); p.set(hx + 15, hy + 3, [230, 60, 80]); }
+      p.line(hx + 6, hy + 2, hx + 10, hy + 2, MOUTH); } });
+
+  // CORAL SIN NOMBRE: coral rosado con caparazón y un ojo grande
+  foe('koral', { meta: { head: 46, half: 21, shw: 12 }, stat: { n: 'Coral sin nombre', hp: 125, atk: 14, def: 13, spd: 9, sk: [['Púas', .95, 'claw'], ['Marea Turbia', .6, 'spore']], fcol: ['#ffb0d0', '#4ab8ff'] },
+    seal: { w: ['golpe', 'dist'], s: ['magia'], nombre: 'Sango, jardín del arrecife' },
+    paint: (p, q, X, G) => { const R = { co: kr('#ff7a9a', .32), sh: kr('#e8d0b0', .4), dk: kr('#a83a6a', .4), eye: [255, 250, 220] }; const b = q.bob, l = q.lean || 0, s = q.step || 0;
+      // patitas de cangrejo
+      for (let k = 0; k < 3; k++) { p.cap(X - 6 + k * 6, G - 8, X - 9 + k * 6 + s * 2 * (k % 2 ? 1 : -1), G - 1, 1.4, R.dk); }
+      // caparazón
+      p.ell(X + l * .4, G - 13 + b, 13, 8, R.sh); for (let k = -2; k <= 2; k++) p.line(X + k * 4 + l * .4, G - 20 + b, X + k * 5 + l * .4, G - 7 + b, R.sh[1]);
+      // ramas de coral
+      const br = (x, y, a, len, d) => { if (d > 3 || len < 2) return; const x1 = x + Math.cos(a) * len, y1 = y + Math.sin(a) * len; p.cap(x, y, x1, y1, 2.2 - d * .4, R.co); p.set(x1, y1 - 1, R.co[4]); br(x1, y1, a - .5 + Math.sin(q.sway || 0) * .08, len * .72, d + 1); br(x1, y1, a + .45, len * .66, d + 1); };
+      br(X - 5 + l * .5, G - 19 + b, -1.9, 9, 0); br(X + 4 + l * .5, G - 20 + b, -1.3, 10, 0); br(X - 10 + l * .5, G - 16 + b, -2.4, 7, 1);
+      // ojo grande
+      p.ell(X + 7 + l, G - 15 + b, 4.2, 4.2, R.eye, { flat: 1 }); if (q.face === 1) p.line(X + 5 + l, G - 15 + b, X + 9 + l, G - 15 + b, MOUTH); else { p.ell(X + 8 + l, G - 15 + b, 2, 2.4, [120, 30, 80], { flat: 1 }); p.set(X + 7 + l, G - 16 + b, GLOW2); }
+      // pinza
+      const a = q.arm == null ? .5 : q.arm; const cx = X + 12 + l + Math.cos(a) * 6, cy = G - 10 + b + Math.sin(a) * 4; p.cap(X + 11 + l, G - 10 + b, cx, cy, 1.8, R.dk); p.ell(cx + 2, cy, 3.4, 2.6, R.co); p.line(cx + 2, cy, cx + 5, cy, MOUTH); } });
+
+  // GALLO SIN NOMBRE: cresta roja, cola de plumas en abanico
+  foe('galo', { meta: { head: 50, half: 20, shw: 10 }, stat: { n: 'Gallo sin nombre', hp: 110, atk: 18, def: 9, spd: 14, sk: [['Picotazo', 1, 'claw'], ['Espolón', 1.1, 'leap']] },
+    seal: { w: ['dist', 'magia'], s: ['golpe'], nombre: 'Tokinaki, el que anuncia el alba' },
+    paint: (p, q, X, G) => { const R = { body: kr('#e8e0d0', .5), tail: kr('#2a5a5a', .35), tail2: kr('#c84a2a', .35), comb: ramp('#e83a3a', [KAGE, .25]), beak: ramp('#f0b030'), leg: ramp('#e0a030', [KAGE, .3]) }; const b = q.bob, l = q.lean || 0, s = q.step || 0;
+      // cola en abanico
+      for (let k = 0; k < 6; k++) { const a = -2.2 - k * .22 + Math.sin((q.sway || 0) + k) * .05; p.cap(X - 6, G - 18 + b, X - 6 + Math.cos(a) * (16 + k), G - 18 + b + Math.sin(a) * (16 + k), 2.2, k % 2 ? R.tail : R.tail2, { r1: 1 }); }
+      p.cap(X - 1, G - 12 + b, X - 2 - s * 3, G - 2, 1.2, R.leg); p.cap(X + 4, G - 12 + b, X + 5 + s * 3, G - 2, 1.2, R.leg); p.line(X - 4 - s * 3, G - 1, X + 0 - s * 3, G - 1, R.leg[3]); p.line(X + 3 + s * 3, G - 1, X + 8 + s * 3, G - 1, R.leg[3]);
+      p.ell(X + 1 + l * .4, G - 18 + b, 10, 8, R.body); p.ell(X - 2 + l * .4, G - 18 + b, 6, 4.5, R.body, { b: -.15 });
+      for (let k = 0; k < 3; k++) p.line(X - 6 + k * 3 + l * .4, G - 19 + b + k, X - 1 + k * 3 + l * .4, G - 16 + b + k, R.body[1]);
+      const hx = X + 8 + l, hy = G - 31 + b; p.cap(X + 5 + l * .6, G - 22 + b, hx, hy + 2, 4, R.body); p.ell(hx, hy, 5.5, 5, R.body);
+      for (let k = 0; k < 3; k++) p.ell(hx - 2 + k * 2.5, hy - 5 - (k === 1 ? 1 : 0), 2, 2.6, R.comb);
+      p.poly([[hx + 4, hy - 1], [hx + 9, hy + 1], [hx + 4, hy + 2]], R.beak); p.ell(hx + 3, hy + 4, 1.6, 2.4, R.comb);
+      geye(p, hx + 1, hy - 1, q, 2, 2); } });
+
+  // PEGASO SIN NOMBRE: caballito con alas, crin de humo
+  foe('pegi', { meta: { head: 52, half: 26, shw: 14 }, stat: { n: 'Pegaso sin nombre', hp: 125, atk: 17, def: 10, spd: 15, sk: [['Coz', 1.05, 'leap'], ['Ventisca de Plumas', .6, 'spore']], fcol: ['#e0e8ff', '#8a9ad8'] },
+    seal: { w: ['corte', 'palabra'], s: ['dist'], nombre: 'Tenma, potro de las nubes' },
+    paint: (p, q, X, G) => { const R = { body: kr('#d8d4e8', .5), dk: kr('#8a86a8', .5), mane: ramp('#8a6ad8', [KAGE, .2]), hoof: ramp('#3a2c40'), wing: kr('#f0f0ff', .35) }; const b = q.bob, l = q.lean || 0, s = q.step || 0;
+      // ala de atrás
+      const wa = Math.sin((q.sway || 0)) * .25 + (q.an === 'wind' ? -.5 : 0); const wing = (ox, k) => { for (let f = 0; f < 5; f++) { const a = -2.3 + f * .22 + wa; p.cap(X + ox, G - 26 + b, X + ox + Math.cos(a) * (14 + f * 2) * k, G - 26 + b + Math.sin(a) * (14 + f * 2) * k, 2.2, R.wing, { r1: 1.2 }); } };
+      wing(-4, .85);
+      p.cap(X - 10, G - 16 + b, X - 12 - s * 4, G - 3, 2.2, R.dk); p.cap(X + 8, G - 16 + b, X + 8 + s * 4, G - 3, 2.2, R.dk);
+      p.ell(X + l * .3, G - 19 + b, 13, 7, R.body);
+      p.cap(X - 6, G - 15 + b, X - 7 + s * 4, G - 3, 2.4, R.body); p.cap(X + 10 + l * .5, G - 16 + b, X + 11 + l * .5 - s * 4, G - 3, 2.4, R.body);
+      for (const x of [X - 12 - s * 4, X + 8 + s * 4, X - 7 + s * 4, X + 11 + l * .5 - s * 4]) p.rr(x - 2, G - 3, 4, 3, 1, R.hoof);
+      // cola de humo
+      for (let k = 0; k < 4; k++) p.ell(X - 14 - k * 2, G - 20 + b + k * 2 + Math.sin((q.sway || 0) + k) * 1.2, 2.6 - k * .3, 2, R.mane);
+      // cuello y cabeza
+      const hx = X + 16 + l, hy = G - 33 + b; p.cap(X + 9 + l * .5, G - 21 + b, hx - 2, hy + 3, 4.6, R.body); p.cap(hx - 2, hy, hx + 6, hy + 4, 3.6, R.body, { r1: 2.8 });
+      p.poly([[hx - 3, hy - 3], [hx - 2, hy - 8], [hx + 1, hy - 3]], R.body);
+      for (let k = 0; k < 5; k++) p.ell(hx - 4 - k * 2.2, hy - 1 + k * 3, 2.6, 2.2, R.mane);
+      geye(p, hx + 1, hy, q, 2, 2, [200, 220, 255]); p.set(hx + 8, hy + 4, R.dk[0]);
+      wing(-1, 1); } });
+
+  // TROL SIN NOMBRE: grandote encorvado con garrote y musgo
+  foe('trolli', { meta: { head: 58, half: 26, shw: 16 }, stat: { n: 'Trol sin nombre', hp: 175, atk: 19, def: 14, spd: 6, sk: [['Garrotazo', 1.2, 'claw'], ['Ruido', .6, 'spore']], fcol: ['#d8c0a0', '#6a5a4a'] },
+    seal: { w: ['magia', 'palabra'], s: ['golpe'], nombre: 'Ōyama, el del puente viejo' },
+    paint: (p, q, X, G) => { const R = { sk: kr('#7a9a6a', .45), dk: kr('#4a6a4a', .45), cl: kr('#8a5a3a', .4), rag: kr('#8a7a5a', .45), moss: kr('#5a8a3a', .3) }; const b = q.bob, l = q.lean || 0, s = q.step || 0;
+      p.cap(X - 6, G - 14 + b, X - 8 - s * 4, G - 3, 4.5, R.dk); p.rr(X - 13 - s * 4, G - 5, 10, 5, 2, R.dk);
+      p.cap(X - 6 + l, G - 34 + b, X - 13 + l, G - 20 + b, 4.2, R.dk);
+      p.ell(X + l * .5, G - 26 + b, 14, 15, R.sk); p.ell(X + 3 + l * .5, G - 20 + b, 9, 8, R.sk, { b: .1 });
+      p.poly([[X - 13 + l * .4, G - 18 + b], [X + 13 + l * .4, G - 18 + b], [X + 12 + l * .4, G - 10 + b], [X + 4, G - 12 + b], [X - 3, G - 9 + b], [X - 12 + l * .4, G - 11 + b]], R.rag);
+      p.cap(X + 6, G - 14 + b, X + 7 + s * 4, G - 3, 4.5, R.sk); p.rr(X + 2 + s * 4, G - 5, 11, 5, 2, R.dk);
+      // cabeza pequeña adelantada
+      const hx = X + 9 + l * 1.3, hy = G - 38 + b; p.ell(hx, hy, 7, 6.5, R.sk); p.ell(hx + 5, hy + 1, 3.4, 3, R.sk);
+      for (let k = 0; k < 4; k++) p.set(hx - 6 + k * 3, hy - 6 + (k % 2), R.moss[3]); p.ell(hx - 2, hy - 5, 5, 2, R.moss, { clip: (x, y) => y < hy - 4 });
+      geye(p, hx + 1, hy - 2, q, 2, 2, [255, 150, 90]); geye(p, hx + 5, hy - 2, q, 2, 2, [255, 150, 90]);
+      p.line(hx + 1, hy + 3, hx + 6, hy + 3, MOUTH); p.set(hx + 2, hy + 2, [240, 236, 220]); p.set(hx + 5, hy + 2, [240, 236, 220]);
+      // brazo con garrote
+      const a = q.arm == null ? .9 : q.arm; const ex = X + 11 + l + Math.cos(a) * 11, ey = G - 30 + b + Math.sin(a) * 11; p.cap(X + 10 + l, G - 30 + b, ex, ey, 4.2, R.sk);
+      const ca = a - 1.4; p.cap(ex, ey, ex + Math.cos(ca) * 14, ey + Math.sin(ca) * 14, 2.2, R.cl, { r1: 4 }); p.set(ex + Math.cos(ca) * 10, ey + Math.sin(ca) * 10, R.cl[0]); p.set(ex + Math.cos(ca) * 12 + 1, ey + Math.sin(ca) * 12, R.cl[0]); p.ell(ex, ey, 3.6, 3.6, R.sk); } });
+
+  // ILUSIÓN DE CUERVO: karasu-tengu fantasma azul (sombras de Kurogane)
+  foe('tengu_il', { meta: { head: 52, half: 20, shw: 9, glow: [140, 170, 255] }, stat: { n: 'Ilusión de cuervo', hp: 105, atk: 17, def: 9, spd: 15, sk: [['Picotazo', 1, 'claw'], ['Plumas Negras', .6, 'spore']], fcol: ['#c8d8ff', '#3a4a8a'] },
+    seal: { w: ['palabra', 'magia'], s: ['dist'], nombre: 'Kage-karasu, eco de Kurogane' },
+    paint: (p, q, X, G) => { const R = { f: ramp('#3a4070', ['#8ab0ff', .18]), lt: ramp('#6a7ab8'), robe: ramp('#2a3060', ['#8ab0ff', .1]), beak: ramp('#e0b050'), tok: ramp('#c8303c') }; const b = q.bob, l = q.lean || 0, s = q.step || 0;
+      // alas desplegadas
+      const wa = (q.an === 'wind' ? -.4 : 0) + Math.sin(q.sway || 0) * .12; for (let f = 0; f < 6; f++) { const a = -2.6 + f * .2 + wa; p.cap(X - 3, G - 30 + b, X - 3 + Math.cos(a) * (18 + f), G - 30 + b + Math.sin(a) * (18 + f), 2.4, R.f, { r1: 1.2 }); }
+      // ropa con borde que se deshace en humo
+      p.poly([[X - 8 + l * .5, G - 30 + b], [X + 8 + l * .5, G - 30 + b], [X + 11, G - 6], [X + 6, G - 3], [X + 2, G - 6], [X - 3, G - 2], [X - 7, G - 6], [X - 11, G - 4]], R.robe);
+      p.line(X - 2 + l * .5, G - 30 + b, X + 3 + l * .3, G - 16 + b, R.lt[3]); p.rr(X - 8 + l * .4, G - 18 + b, 17, 2, 0, R.tok);
+      // pompones del yuigesa
+      for (let k = 0; k < 3; k++) p.ell(X - 4 + k * 4 + l * .5, G - 27 + b, 1.6, 1.6, ramp('#f0f0f8'));
+      const hx = X + 3 + l, hy = G - 38 + b; p.ell(hx, hy, 7, 7, R.f);
+      p.poly([[hx + 4, hy - 2], [hx + 14, hy + 2], [hx + 4, hy + 3]], R.beak); p.line(hx + 5, hy + 1, hx + 12, hy + 2, R.beak[1]);
+      p.rr(hx - 2, hy - 10, 4, 3, 1, ramp('#1a1a2a')); // tokin
+      geye(p, hx + 1, hy - 2, q, 2, 2, [160, 220, 255]);
+      const a = q.arm == null ? .9 : q.arm; p.cap(X + 6 + l, G - 26 + b, X + 6 + l + Math.cos(a) * 9, G - 26 + b + Math.sin(a) * 9, 2.2, R.robe);
+      // abanico de hoja (hauchiwa)
+      const fx = X + 6 + l + Math.cos(a) * 10, fy = G - 26 + b + Math.sin(a) * 10; for (let k = -2; k <= 2; k++) p.ell(fx + Math.cos(a - 1.2 + k * .3) * 6, fy + Math.sin(a - 1.2 + k * .3) * 6, 2.4, 2.4, ramp('#5a8a4a', [KAGE, .3])); } });
+
+  // ZORRO DE ESPEJO: kitsune blanco con máscara roja y espejito
+  foe('kitsu_il', { meta: { head: 44, half: 24, shw: 12, glow: [255, 150, 220] }, stat: { n: 'Zorro de espejo', hp: 100, atk: 13, def: 8, spd: 15, sk: [['Kitsunebi', .95, 'spore'], ['Mordisco', 1, 'claw']], fcol: ['#8ad0ff', '#ffffff'] },
+    seal: { w: ['corte', 'golpe'], s: ['magia'], nombre: 'Kagami-gitsune, reflejo de Hoshi' },
+    paint: (p, q, X, G) => { const T = ['#ff9ad8', .15]; const R = { fur: ramp('#f4eef0', T), belly: ramp('#ffffff', T), spot: ramp('#e03a4a'), nose: ramp('#3a2a3a'), tail: ramp('#fff6f8', T) };
+      cat4(p, q, X - 2, G, { R, ear: 12, snout: 4.4, eye: [255, 120, 160],
+        tails: (p, q, X, G, b, tw) => { for (let k = 0; k < 3; k++) { const a = -2.2 - k * .35 + tw * .05; const tx = X - 14 + Math.cos(a) * 12, ty = G - 18 + b + Math.sin(a) * 12; p.cap(X - 13, G - 18 + b, tx, ty, 3.4, R.tail, { r1: 4 }); p.ell(tx + Math.cos(a) * 2, ty + Math.sin(a) * 2, 3, 3, ramp('#ffd0e8')); } },
+        mask: (p, hx, hy) => { p.line(hx - 2, hy - 4, hx + 2, hy - 6, R.spot[3]); p.line(hx + 4, hy - 4, hx + 6, hy - 1, R.spot[3]); p.set(hx + 3, hy + 2, R.spot[3]); },
+        extra: (p, q, X, G, hx, hy, b) => { // espejito redondo al cuello con destello
+          p.ell(hx - 6, hy + 8, 3, 3, ramp('#e0c060')); p.ell(hx - 6, hy + 8, 2, 2, [200, 240, 255], { flat: 1 }); p.set(hx - 7, hy + 7, [255, 255, 255]); } }); } });
+
+  // ALDEANO SIN NOMBRE / LEÑADOR SIN NOMBRE: gente gris sin cara (el Silencio les borró el nombre)
+  const gente = (p, q, X, G, o) => { const R = { robe: kr(o.robe, .6), ob: kr(o.obi, .55), sk: kr('#c8b8b0', .6), hair: kr('#3a3440', .4), ink: ramp('#2a1a3a') }; const b = q.bob, l = q.lean || 0, s = q.step || 0;
+    p.cap(X - 3, G - 12 + b, X - 4 - s * 3, G - 3, 2.6, R.sk); p.cap(X + 3, G - 12 + b, X + 4 + s * 3, G - 3, 2.6, R.sk); p.rr(X - 7 - s * 3, G - 3, 6, 3, 1, kr('#6a5a4a')); p.rr(X + 2 + s * 3, G - 3, 6, 3, 1, kr('#6a5a4a'));
+    p.cap(X - 4 + l, G - 28 + b, X - 8 + l, G - 17 + b, 2.6, R.robe);
+    p.poly([[X - 8 + l * .8, G - 31 + b], [X + 8 + l * .8, G - 31 + b], [X + 10, G - 9 + b], [X - 10, G - 9 + b]], R.robe);
+    p.line(X - 1 + l * .8, G - 31 + b, X + 4 + l * .5, G - 20 + b, R.robe[4]); p.rr(X - 9 + l * .5, G - 22 + b, 18, 4, 1, R.ob);
+    if (o.patt) for (let k = 0; k < 6; k++) p.set(X - 6 + (k % 3) * 5 + l * .5, G - 27 + b + Math.floor(k / 3) * 10, R.robe[1]);
+    const hx = X + 1 + l, hy = G - 39 + b; p.ell(hx, hy, 7, 7.5, R.sk); p.ell(hx - 2, hy - 4, 7, 5, R.hair, { clip: (x, y) => y < hy - 3 || x < hx - 4 });
+    if (o.bun) p.ell(hx - 3, hy - 10, 3, 2.6, R.hair);
+    // cara borrada: mancha de tinta donde iría la cara
+    p.ell(hx + 3, hy + 1, 4, 3.2, R.ink, { clip: (x, y) => (x + y) % 3 !== 0 || y > hy }); if (q.face !== 1) { p.set(hx + 2, hy, [190, 170, 220]); p.set(hx + 5, hy, [190, 170, 220]); }
+    for (let k = 0; k < 3; k++) p.set(hx + 2 + k, hy + 5 + k, R.ink[2]); // gota que escurre
+    if (o.kasa) { p.poly([[hx - 12, hy - 3], [hx + 12, hy - 3], [hx, hy - 12]], kr('#c8a870', .45)); for (let k = -2; k <= 2; k++) p.line(hx, hy - 11, hx + k * 5, hy - 4, kr('#8a6a40', .4)[2]); }
+    const a = q.arm == null ? .9 : q.arm; const ex = X + 4 + l + Math.cos(a) * 9, ey = G - 26 + b + Math.sin(a) * 9; p.cap(X + 4 + l, G - 26 + b, ex, ey, 2.6, R.robe);
+    if (o.tool) o.tool(p, ex, ey, a); p.ell(ex, ey, 2, 2, R.sk); };
+  foe('sinnombre', { meta: { head: 52, half: 20, shw: 9 }, stat: { n: 'Aldeano sin nombre', hp: 115, atk: 16, def: 10, spd: 10, sk: [['Empujón', 1, 'claw'], ['Lamento', .55, 'spore']], fcol: ['#a8a0c0', '#3a3448'] },
+    seal: { w: ['palabra', 'golpe'], s: ['corte'], nombre: 'Señor Hara, el panadero' },
+    paint: (p, q, X, G) => gente(p, q, X, G, { robe: '#7a8aa0', obi: '#a05a4a', bun: 1, patt: 1, tool: (p, ex, ey) => { p.line(ex, ey, ex + 2, ey - 12, kr('#a08060')[3], 2); for (let k = -2; k <= 2; k++) p.line(ex + 2, ey - 12, ex + 2 + k * 2, ey - 18, kr('#d8c890')[3]); } }) });
+  foe('sinnombre2', { meta: { head: 56, half: 21, shw: 10 }, stat: { n: 'Leñador sin nombre', hp: 135, atk: 18, def: 11, spd: 9, sk: [['Hachazo', 1.15, 'claw']] },
+    seal: { w: ['palabra', 'dist'], s: ['golpe'], nombre: 'Gonta, leñador del monte' },
+    paint: (p, q, X, G) => gente(p, q, X, G, { robe: '#6a7a5a', obi: '#3a3a4a', kasa: 1, tool: (p, ex, ey, a) => { const ba = a - 1.3, L = 16; const tx = ex + Math.cos(ba) * L, ty = ey + Math.sin(ba) * L; p.line(ex - Math.cos(ba) * 3, ey - Math.sin(ba) * 3, tx, ty, kr('#8a5a32')[3], 2); p.poly([[tx - 1, ty - 1], [tx + Math.cos(ba + 1.57) * 6, ty + Math.sin(ba + 1.57) * 6], [tx + Math.cos(ba + 1.57) * 6 - Math.cos(ba) * 6, ty + Math.sin(ba + 1.57) * 6 - Math.sin(ba) * 6], [tx - Math.cos(ba) * 4, ty - Math.sin(ba) * 4]], ramp('#c8d0dc')); } }) });
+
+  // RAÍZ DE SOMBRA: maraña de raíces con un ojo (bosque de Aokigahara)
+  foe('raiz', { meta: { head: 50, half: 20, shw: 13 }, stat: { n: 'Raíz de sombra', hp: 125, atk: 16, def: 12, spd: 8, sk: [['Látigo de Raíz', 1, 'claw'], ['Atrapar', .65, 'spore']], fcol: ['#8a6a4a', '#3a2a1a'] },
+    seal: { w: ['corte', 'magia'], s: ['golpe'], nombre: 'Nebari, raíz del árbol que recuerda' },
+    paint: (p, q, X, G) => { const R = { w: kr('#6a4a32', .45), dk: kr('#3a2a20', .4), moss: kr('#5a9a4a', .3), eye: [255, 220, 90] }; const b = q.bob, l = q.lean || 0, sw = Math.sin(q.sway || 0);
+      // raíces del suelo
+      for (let k = -3; k <= 3; k++) p.cap(X + k * 3, G - 10, X + k * 6 + sw * (k % 2), G - 1, 2, R.dk, { r1: 1 });
+      // tronco retorcido
+      const tw = (t) => Math.sin(t * 5 + (q.sway || 0) * .5) * 3 + t * l * 2;
+      for (let k = 0; k < 8; k++) { const t0 = k / 8, t1 = (k + 1) / 8; p.cap(X + tw(t0), G - 8 - t0 * 32 - b * t0, X + tw(t1), G - 8 - t1 * 32 - b * t1, 6 - k * .45, R.w); }
+      p.line(X - 2, G - 10, X + tw(.7) - 2, G - 32, R.w[1]);
+      // ramas-brazos que se enroscan
+      const a = q.arm == null ? .9 : q.arm; const ax = X + tw(.6), ay = G - 28 - b;
+      p.cap(ax, ay, ax + Math.cos(a - .6) * 9, ay + Math.sin(a - .6) * 9, 2.2, R.w); p.cap(ax + Math.cos(a - .6) * 9, ay + Math.sin(a - .6) * 9, ax + Math.cos(a) * 15, ay + Math.sin(a) * 15 - 3, 1.6, R.w, { r1: .8 });
+      p.cap(ax - 2, ay - 2, ax - 10, ay - 10 + sw * 2, 2, R.w, { r1: .8 });
+      // musgo y ojo
+      p.ell(X + tw(.95), G - 40 - b, 6, 3.5, R.moss, { clip: (x, y) => y < G - 39 - b });
+      const ex = X + tw(.55) + 1, ey = G - 24 - b * .5; p.ell(ex, ey, 3.6, 3, [30, 16, 24], { flat: 1 }); if (q.face === 1) p.line(ex - 2, ey, ex + 2, ey, R.eye); else { p.ell(ex, ey, 2.2, 2, R.eye, { flat: 1 }); p.rr(ex, ey - 1, 1, 3, 0, MOUTH, { flat: 1 }); } } });
+
+  // CONSTELACIÓN OLVIDADA: espíritu-estrella azul con puntos unidos por líneas
+  foe('estrella', { meta: { head: 48, half: 18, shw: 6, glow: [140, 180, 255] }, stat: { n: 'Constelación olvidada', hp: 120, atk: 18, def: 10, spd: 13, sk: [['Lluvia de Estrellas', .65, 'spore'], ['Destello', 1.05, 'leap']], fcol: ['#ffffff', '#8ab0ff'] },
+    seal: { w: ['palabra', 'golpe'], s: ['magia', 'dist'], nombre: 'Hoshi-no-ko, la que tenía nombre en el cielo' },
+    paint: (p, q, X, G) => { const R = { body: ramp('#3a4aa0', ['#0a0a30', .2]), lt: [200, 220, 255], st: [255, 250, 220] }; const fy = G - 26 + q.bob * 2 + Math.sin(q.sway || 0) * 2, l = q.lean || 0, x = X + l;
+      const pts = []; for (let k = 0; k < 10; k++) { const a = -1.5708 + k * .6283 + ((q.i || 0) % 2) * .05, r = k % 2 ? 7 : 16; pts.push([x + Math.cos(a) * r, fy + Math.sin(a) * r]); }
+      p.poly(pts, R.body); p.ell(x, fy, 6, 6, R.body, { b: .2 });
+      // constelación interior: puntos y líneas
+      const dots = [[-6, -8], [0, -3], [5, -6], [3, 4], [-4, 5]]; for (let k = 0; k < dots.length - 1; k++) p.line(x + dots[k][0], fy + dots[k][1], x + dots[k + 1][0], fy + dots[k + 1][1], [110, 140, 230]);
+      dots.forEach(([dx, dy], k) => { p.set(x + dx, fy + dy, R.st); if (k % 2 === 0) { p.set(x + dx + 1, fy + dy, R.lt); p.set(x + dx, fy + dy + 1, R.lt); } });
+      // cara
+      if (q.face === 1) { p.line(x - 3, fy - 1, x - 1, fy, R.st); p.line(x + 2, fy - 1, x + 4, fy, R.st); } else { p.rr(x - 3, fy - 2, 2, 3, 1, R.st, { flat: 1 }); p.rr(x + 2, fy - 2, 2, 3, 1, R.st, { flat: 1 }); }
+      if (q.an === 'strike' || q.an === 'wind') p.ell(x + .5, fy + 3, 1.6, 1.4, MOUTH, { flat: 1 });
+      // estela que cae
+      for (let k = 0; k < 5; k++) p.set(x - 2 - k * 2 + hash(k, q.i || 0) * 2, fy + 14 + k * 2, k % 2 ? R.lt : [120, 150, 240]); } });
+
+  // BANDIDO DEL CALLEJÓN: gato ladrón enmascarado con fardo (encargos de Gion/Asakusa)
+  foe('bandido', { meta: { head: 50, half: 20, shw: 9 }, stat: { n: 'Bandido del callejón', hp: 120, atk: 19, def: 10, spd: 17, sk: [['Robo Rápido', .9, 'claw'], ['Bomba de Humo', .6, 'spore']], fcol: ['#c8c0d0', '#5a5068'] },
+    seal: { w: ['dist', 'golpe'], s: ['corte'], nombre: 'Nezumi-kozō, el que regala lo robado' },
+    paint: (p, q, X, G) => { const R = { fur: kr('#8a7a6a', .45), cloth: kr('#3a3a5a', .35), sk: kr('#efe0cc', .4), bag: kr('#a08a5a', .35), mask: ramp('#1a1a2a') }; const b = q.bob, l = q.lean || 0, s = q.step || 0;
+      p.cap(X - 3, G - 12 + b, X - 5 - s * 4, G - 3, 2.6, R.cloth); p.cap(X + 3, G - 12 + b, X + 4 + s * 4, G - 3, 2.6, R.cloth);
+      p.ell(X - 13 + l * .3, G - 26 + b, 7, 6, R.bag); p.line(X - 18, G - 28 + b, X - 8, G - 26 + b, R.bag[1]); p.cap(X - 8, G - 30 + b, X + 2 + l, G - 30 + b, 1, R.bag); // fardo con motivo karakusa
+      for (let k = 0; k < 4; k++) p.set(X - 16 + k * 3, G - 24 + b + (k % 2), [90, 140, 90]);
+      p.cap(X - 3 + l, G - 26 + b, X - 7 + l, G - 18 + b, 2.4, R.cloth);
+      p.rr(X - 7 + l * .7, G - 29 + b, 14, 18, 4, R.cloth); p.rr(X - 7 + l * .5, G - 17 + b, 14, 2, 0, ramp('#a83a3a'));
+      // cola
+      p.cap(X - 6, G - 14 + b, X - 13, G - 9 + b + Math.sin(q.sway || 0) * 2, 1.8, R.fur, { r1: 1.2 });
+      const hx = X + 2 + l, hy = G - 37 + b; p.poly([[hx - 6, hy - 3], [hx - 5, hy - 10], [hx - 1, hy - 5]], R.fur); p.poly([[hx + 2, hy - 5], [hx + 5, hy - 11], [hx + 7, hy - 3]], R.fur);
+      p.ell(hx, hy, 7.5, 6.5, R.fur); p.ell(hx + 3, hy + 3, 4, 2.6, R.sk);
+      p.rr(hx - 6, hy - 3, 14, 4, 2, R.mask); // antifaz
+      geye(p, hx + 1, hy - 2, q, 2, 2); geye(p, hx + 5, hy - 2, q, 2, 2);
+      p.line(hx + 6, hy + 3, hx + 10, hy + 2, R.sk[1]); p.line(hx + 6, hy + 4, hx + 10, hy + 5, R.sk[1]);
+      // tenugui en la cabeza anudado bajo la nariz (clásico ladrón)
+      p.poly([[hx - 7, hy - 4], [hx + 7, hy - 6], [hx + 6, hy - 8], [hx - 6, hy - 8]], kr('#4a6a8a', .3)); for (let k = 0; k < 5; k++) p.set(hx - 5 + k * 3, hy - 7, kr('#c8d8e8', .3)[3]);
+      const a = q.arm == null ? .9 : q.arm; const ex = X + 5 + l + Math.cos(a) * 8, ey = G - 25 + b + Math.sin(a) * 8; p.cap(X + 5 + l, G - 25 + b, ex, ey, 2.4, R.cloth); p.ell(ex, ey, 2, 2, R.fur); p.line(ex, ey, ex + 6, ey - 5, ramp('#c8d0dc')[3]); } });
+
+  // hongo y jaguar ya existen en rpg-pixel.js; sus datos siguen en rpg-pixel-pelea.js (STAT)
+})();
