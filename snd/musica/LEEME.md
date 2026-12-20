@@ -16,3 +16,19 @@ Todo instrumental; no imita ninguna canción ni juego existente.
 Máster: recorte de silencios, loudnorm −17 LUFS (temas) y −14 LUFS (jingles), MP3 112/128 kbps.
 La vuelta se encadena en musica.js con un cruce de 2.5 s (campo `ls` = segundo donde empieza la vuelta).
 Si se cambia un tema, cambiar también el nombre del archivo: la caché `kotodama-media` no se borra sola.
+
+## RPG en pixel art (20-dic-2026)
+
+Temas `rpg-*.mp3` y jingles `j-rpg-*.mp3`, mismo modelo y misma licencia, estilo RPG japonés clásico de 16 bits
+con instrumentos japoneses (koto, shakuhachi, shamisen, taiko). Los toca `rpg-musica.js` (K.rpgMus).
+
+| Archivo | Dónde suena |
+|---|---|
+| rpg-mapa.mp3 | Mapa del mundo, lejos de los lugares |
+| rpg-hoshimura / bosque / kurama / rio / inari / gion / asakusa / ryugu / zojoji / aokigahara / fuji .mp3 | Cerca de ese lugar o dentro de esa ciudad |
+| rpg-cielo.mp3 | Escalera de las Estrellas (final) |
+| rpg-mazmorra / rpg-santuario .mp3 | Mazmorras y santuarios de héroe |
+| rpg-pelea / rpg-jefe / rpg-jefe-final .mp3 | Pelea normal, jefe, el Silencio |
+| rpg-triste / rpg-misterio .mp3 | Escenas de la historia |
+| rpg-creditos.mp3 | Créditos (suena una vez) |
+| j-rpg-victoria / derrota / nivel / don .mp3 | Ganar, perder, subir de nivel, nuevo don |

@@ -358,7 +358,7 @@ td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
 <link rel="stylesheet" href="recuerdo.css">
 <link rel="stylesheet" href="gramatica.css">
 <link rel="stylesheet" href="kanji.css">
-<link rel="stylesheet" href="rpg.css">
+<link rel="stylesheet" href="rpg.css"><link rel="stylesheet" href="rpg-pixel.css"><link rel="stylesheet" href="rpg-mapa.css"><link rel="stylesheet" href="rpg-misiones.css"><link rel="stylesheet" href="rpg-juego.css">
 </head>
 <body>
 <div id="app"><div class="loader"><h1 style="color:#e8453c;font-size:44px">Kotodama</h1><p class="muted">Cargando tu aventura…</p></div></div>
@@ -415,9 +415,13 @@ td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
 <script src="rewards.js"></script>
 <script src="lecciones-juego.js"></script>
 <script src="app.js"></script>
-<script src="musica.js"></script><script src="voces.js"></script>
+<script src="musica.js"></script><script src="rpg-musica.js"></script><script src="voces.js"></script>
 <script src="gramatica-datos.js"></script><script src="gramatica.js"></script><script src="kanji-datos.js"></script><script src="kanji.js"></script>
 <script src="kana.js"></script><script src="rpg-historia.js"></script><script src="rpg.js"></script>
+<!-- RPG pixel unido (rpg-juego.js). Orden: clases/balance → pixel → [malos, fondos] → pelea → cine → misiones → mapa → ciudad → [pueblos, templos] → [escenas] → juego -->
+<script src="rpg-clases.js"></script><script src="rpg-balance.js"></script><script src="rpg-pixel.js"></script><script src="rpg-heroes-px.js"></script><script src="rpg-malos.js"></script><script src="rpg-jefes.js"></script><script src="rpg-fondos.js"></script><script src="rpg-pixel-pelea.js"></script><script src="rpg-cine.js"></script>
+<script src="rpg-misiones-datos.js"></script><script src="rpg-misiones.js"></script><script src="rpg-mapa.js"></script><script src="rpg-mapa-ciudad.js"></script>
+<script src="rpg-juego.js"></script>
 <script src="consola.js"></script>
 <script src="vitrina.js"></script>
 <script src="logros.js"></script><script src="arena-simple.js"></script>
