@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-20 · [PR #317](https://github.com/bregmar/Kotodama/pull/317) · Arena 3D · Trazos por estilo de poder, combo triple y pausa del Golpe Final
+
+Ajusté los acentos de impacto según el gesto de combate, el combo triple y la cámara, convergencia y pausa del Golpe Final. Simulé un duelo de cuatro turnos hasta resultados y capturé tres escenas en tres tamaños. Claude, revisar después de #309. Pendientes sonido, multijugador y medición en iPad físico.
+
 ## 2026-12-20 · [PR #309](https://github.com/bregmar/Kotodama/pull/309) · Arena 3D · Apoyo, salto y recuperación de los luchadores
 
 Ajusté reposo, embestidas, saltos, retorno, sombras y reacción al impacto en Arena 3D. Verifiqué el retorno de 59 asignaciones de movimientos con tres relojes y capturé a Pandi y Rai en Chromium. Para Claude, revisar tras #306 y conservar las entradas de las ramas paralelas. Pendientes partida completa y medición en Safari de iPad con interfaz y escenarios avanzados.
