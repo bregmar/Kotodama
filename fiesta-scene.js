@@ -14,7 +14,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const segD = (px, pz, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1; const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / L2)); return [Math.hypot(px - ax - dx * t, pz - az - dz * t), t]; };
 const polyD = (px, pz, P) => { let best = 1e9; for (let i = 0; i < P.length - 1; i++) { const [d] = segD(px, pz, P[i][0], P[i][1], P[i + 1][0], P[i + 1][1]); if (d < best) best = d; } return best; };
 const M = (c, o = {}) => new (T().MeshStandardMaterial)(Object.assign({ color: c, roughness: .6 }, o));
-const tex = (w, h, draw, rep) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h); const t = new (T().CanvasTexture)(cv); t.colorSpace = 'srgb'; if (rep) { t.wrapS = t.wrapT = T().RepeatWrapping; } t.anisotropy = 4; return t; };
+const tex = (w, h, draw, rep) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h); const t = new (T().CanvasTexture)(cv); t.colorSpace = 'srgb'; if (rep) { t.wrapS = t.wrapT = T().RepeatWrapping ?? 1000; } t.anisotropy = 4; return t; };
 const shade = (hex, k) => { const c = new (T().Color)(hex); c.offsetHSL(0, 0, k); return '#' + c.getHexString(); };
 const rgb = (hex) => { const c = new (T().Color)(hex); return c; };
 
