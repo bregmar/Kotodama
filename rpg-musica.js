@@ -89,6 +89,7 @@
   let fight = null, dg = null, near = null, ended = 0, escena = null, portada = false; // fight: 'pelea'|'jefe'|'jefe-final'|'fin'
   const placeTheme = (id) => { if (!id) return null; id = LUGAR[id] || id; return TR[id] ? id : null; };
   const auto = () => {
+    if (fight && fight !== 'fin') return fight; // la pelea manda aunque la escena de historia haya fijado un tema
     if (forced) return forced;
     if (fight === 'fin' && !document.querySelector('.px-root')) fight = null; // muestra sin K.rpgPx.battle: se cerró la pelea
     if (fight) return fight === 'fin' ? null : fight;

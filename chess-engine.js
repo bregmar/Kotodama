@@ -1,5 +1,7 @@
 // Kotodama: motor de ajedrez puro (reglas completas + compu). Se usa en la página y dentro de un Worker.
 // Casillas 0..63: 0 = a8, 7 = h8, 56 = a1, 63 = h1. Piezas: PNBRQK blancas, pnbrqk negras, '' vacía.
+// Variante con dragón (D/d = alfil + caballo): st.r = piezas en reserva (FEN «…/RNBQKBNR[Dd] w …»), st.z = dónde entra.
+// Entradas en DROPZ: '' = primera fila propia (Dragon Chess de Illescas), 'c' = una de las 4 casillas centrales (d4, e4, d5, e5).
 const KOTO_CHESS = () => {
   const FL = (s) => s & 7, RK = (s) => 7 - (s >> 3), SQ = (f, r) => (7 - r) * 8 + f;
   const name = (s) => 'abcdefgh'[FL(s)] + (RK(s) + 1);
@@ -16,25 +18,28 @@ const KOTO_CHESS = () => {
     for (const t of ['b', 'r']) RAY[t][s] = D[t].map(([df, dr]) => { const out = []; let a = f + df, b = r + dr; while (a >= 0 && a < 8 && b >= 0 && b < 8) { out.push(SQ(a, b)); a += df; b += dr; } return out; });
   }
   const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  // dónde puede ponerse el dragón de la reserva (para agregar otra regla de entrada basta otra línea aquí)
+  const DROPZ = { '': (w) => w ? [56, 57, 58, 59, 60, 61, 62, 63] : [0, 1, 2, 3, 4, 5, 6, 7], c: () => [27, 28, 35, 36] };
+  const dragonFEN = (z) => 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR[Dd] w KQkq - 0 1' + (z ? ' ' + z : '');
   const fromFEN = (fen) => {
-    const [pos, turn, cas, ep, h, n] = (fen || START).trim().split(/\s+/); const b = [];
+    const [pos0, turn, cas, ep, h, n, z] = (fen || START).trim().split(/\s+/); const b = [], hm = pos0.match(/\[([^\]]*)\]/), pos = pos0.replace(/\[[^\]]*\]/, '');
     for (const ch of pos.replace(/\//g, '')) { if (/\d/.test(ch)) for (let k = 0; k < +ch; k++) b.push(''); else b.push(ch); }
-    return { b, w: turn !== 'b', c: cas && cas !== '-' ? cas : '', ep: ep && ep !== '-' ? parse(ep) : -1, h: +h || 0, n: +n || 1 };
+    const st = { b, w: turn !== 'b', c: cas && cas !== '-' ? cas : '', ep: ep && ep !== '-' ? parse(ep) : -1, h: +h || 0, n: +n || 1 }; if (hm) { st.r = hm[1]; st.z = DROPZ[z] ? z : ''; } return st;
   };
   const toFEN = (st) => {
     let out = ''; for (let r = 0; r < 8; r++) { let e = 0; for (let f = 0; f < 8; f++) { const p = st.b[r * 8 + f]; if (!p) e++; else { if (e) out += e; e = 0; out += p; } } if (e) out += e; if (r < 7) out += '/'; }
-    return `${out} ${st.w ? 'w' : 'b'} ${st.c || '-'} ${st.ep >= 0 ? name(st.ep) : '-'} ${st.h} ${st.n}`;
+    return `${out}${st.r != null ? '[' + st.r + ']' : ''} ${st.w ? 'w' : 'b'} ${st.c || '-'} ${st.ep >= 0 ? name(st.ep) : '-'} ${st.h} ${st.n}${st.z ? ' ' + st.z : ''}`;
   };
-  const key = (st) => st.b.map(p => p || '.').join('') + (st.w ? 'w' : 'b') + st.c + (st.ep >= 0 && epUsable(st) ? st.ep : '');
+  const key = (st) => st.b.map(p => p || '.').join('') + (st.w ? 'w' : 'b') + st.c + (st.ep >= 0 && epUsable(st) ? st.ep : '') + (st.r ? '[' + st.r : '');
   const attacked = (b, s, byW) => { if (s < 0) return false;
     const f = FL(s), r = RK(s);
     // peones
     const pr = byW ? r - 1 : r + 1, pp = byW ? 'P' : 'p';
     if (pr >= 0 && pr < 8) { if (f > 0 && b[SQ(f - 1, pr)] === pp) return true; if (f < 7 && b[SQ(f + 1, pr)] === pp) return true; }
-    const N = byW ? 'N' : 'n', Kk = byW ? 'K' : 'k', B = byW ? 'B' : 'b', R = byW ? 'R' : 'r', Q = byW ? 'Q' : 'q';
-    for (const t of JMP.n[s]) if (b[t] === N) return true;
+    const N = byW ? 'N' : 'n', Kk = byW ? 'K' : 'k', B = byW ? 'B' : 'b', R = byW ? 'R' : 'r', Q = byW ? 'Q' : 'q', Dg = byW ? 'D' : 'd';
+    for (const t of JMP.n[s]) if (b[t] === N || b[t] === Dg) return true;
     for (const t of JMP.k[s]) if (b[t] === Kk) return true;
-    for (const ray of RAY.b[s]) for (const t of ray) { const p = b[t]; if (p) { if (p === B || p === Q) return true; break; } }
+    for (const ray of RAY.b[s]) for (const t of ray) { const p = b[t]; if (p) { if (p === B || p === Q || p === Dg) return true; break; } }
     for (const ray of RAY.r[s]) for (const t of ray) { const p = b[t]; if (p) { if (p === R || p === Q) return true; break; } }
     return false;
   };
@@ -53,6 +58,9 @@ const KOTO_CHESS = () => {
           const one = SQ(f, nr); if (!b[one]) { add(one, '', ''); const sr = w ? 1 : 6; if (r === sr) { const two = SQ(f, r + 2 * dr); if (!b[two]) out.push({ f: s, t: two, p, x: '', pr: '', fl: 'd' }); } }
           for (const df of [-1, 1]) { const ff = f + df; if (ff < 0 || ff > 7) continue; const to = SQ(ff, nr); if (b[to] && !own(b[to])) add(to, b[to], ''); else if (to === st.ep) out.push({ f: s, t: to, p, x: w ? 'p' : 'P', pr: '', fl: 'e' }); }
         }
+      } else if (t === 'd') { // dragón: salta como caballo y corre como alfil
+        for (const to of JMP.n[s]) if (!own(b[to])) out.push({ f: s, t: to, p, x: b[to] || '', pr: '', fl: '' });
+        for (const ray of RAY.b[s]) for (const to of ray) { const q = b[to]; if (!q) out.push({ f: s, t: to, p, x: '', pr: '', fl: '' }); else { if (!own(q)) out.push({ f: s, t: to, p, x: q, pr: '', fl: '' }); break; } }
       } else if (t === 'n' || t === 'k') {
         for (const to of JMP[t][s]) if (!own(b[to])) out.push({ f: s, t: to, p, x: b[to] || '', pr: '', fl: '' });
         if (t === 'k') {
@@ -67,35 +75,37 @@ const KOTO_CHESS = () => {
         for (const ray of rays) for (const to of ray) { const q = b[to]; if (!q) out.push({ f: s, t: to, p, x: '', pr: '', fl: '' }); else { if (!own(q)) out.push({ f: s, t: to, p, x: q, pr: '', fl: '' }); break; } }
       }
     }
+    if (st.r) { const D0 = w ? 'D' : 'd'; if (st.r.includes(D0)) for (const to of (DROPZ[st.z || ''] || DROPZ[''])(w)) if (!b[to]) out.push({ f: -1, t: to, p: D0, x: '', pr: '', fl: '@' }); }
     return out;
   };
   const CAS = { 60: 'KQ', 4: 'kq', 63: 'K', 56: 'Q', 7: 'k', 0: 'q' };
   const apply = (st, m) => {
-    const b = st.b.slice(), w = st.w; b[m.t] = m.pr ? (w ? m.pr.toUpperCase() : m.pr) : m.p; b[m.f] = '';
+    const b = st.b.slice(), w = st.w; b[m.t] = m.pr ? (w ? m.pr.toUpperCase() : m.pr) : m.p; if (m.f >= 0) b[m.f] = '';
     if (m.fl === 'e') b[m.t + (w ? 8 : -8)] = '';
     if (m.fl === 'k') { b[m.t - 1] = b[m.t + 1]; b[m.t + 1] = ''; }
     if (m.fl === 'q') { b[m.t + 1] = b[m.t - 2]; b[m.t - 2] = ''; }
     let c = st.c; if (c) for (const s of [m.f, m.t]) if (CAS[s]) for (const ch of CAS[s]) c = c.replace(ch, '');
-    return { b, w: !w, c, ep: m.fl === 'd' ? (m.f + m.t) >> 1 : -1, h: (low(m.p) === 'p' || m.x) ? 0 : st.h + 1, n: st.n + (w ? 0 : 1) };
+    const out = { b, w: !w, c, ep: m.fl === 'd' ? (m.f + m.t) >> 1 : -1, h: (low(m.p) === 'p' || m.x) ? 0 : st.h + 1, n: st.n + (w ? 0 : 1) };
+    if (st.r != null) { out.r = m.fl === '@' ? st.r.replace(m.p, '') : st.r; out.z = st.z || ''; } return out;
   };
   const legal = (st) => pseudo(st).filter(m => { const n = apply(st, m); return !attacked(n.b, kingSq(n.b, st.w), !st.w); });
   const material = (b) => { const m = { w: [], b: [] }; b.forEach((p, s) => { if (p && low(p) !== 'k') m[isW(p) ? 'w' : 'b'].push(low(p) + ((FL(s) + RK(s)) & 1)); }); return m; };
-  const noMate = (b, w) => { // ¿el bando w ya no puede dar mate con lo que tiene?
-    const m = material(b)[w ? 'w' : 'b']; if (!m.length) return true; if (m.length === 1 && /^[nb]/.test(m[0])) return true; return false; };
+  const noMate = (b, w, r) => { // ¿el bando w ya no puede dar mate con lo que tiene? (r = reserva: un dragón guardado sí puede)
+    if (r && r.includes(w ? 'D' : 'd')) return false; const m = material(b)[w ? 'w' : 'b']; if (!m.length) return true; if (m.length === 1 && /^[nb]/.test(m[0])) return true; return false; };
   const insufficient = (b) => { const m = material(b), all = m.w.concat(m.b); if (all.length === 0) return true; if (all.length === 1 && /^[nb]/.test(all[0])) return true;
     if (all.every(x => x[0] === 'b')) { const col = new Set(all.map(x => x[1])); if (col.size === 1) return true; } return false; };
   // estado de la partida: keys = claves de posiciones anteriores (para triple repetición)
   const status = (st, keys) => {
     const ms = legal(st); if (!ms.length) return inCheck(st) ? { over: true, res: st.w ? '0-1' : '1-0', why: 'mate' } : { over: true, res: '½-½', why: 'ahogado' };
-    if (insufficient(st.b)) return { over: true, res: '½-½', why: 'material' };
+    if (!st.r && insufficient(st.b)) return { over: true, res: '½-½', why: 'material' };
     if (st.h >= 100) return { over: true, res: '½-½', why: '50' };
     if (keys) { const k = key(st); if (keys.filter(x => x === k).length >= 3) return { over: true, res: '½-½', why: 'rep' }; }
     return { over: false, check: inCheck(st) };
   };
-  const LET = { n: 'N', b: 'B', r: 'R', q: 'Q', k: 'K' };
+  const LET = { n: 'N', b: 'B', r: 'R', q: 'Q', k: 'K', d: 'D' };
   const san = (st, m, ms) => {
     ms = ms || legal(st); let s;
-    if (m.fl === 'k') s = 'O-O'; else if (m.fl === 'q') s = 'O-O-O';
+    if (m.fl === 'k') s = 'O-O'; else if (m.fl === 'q') s = 'O-O-O'; else if (m.fl === '@') s = 'D@' + name(m.t);
     else {
       const t = low(m.p);
       if (t === 'p') s = (m.x ? 'abcdefgh'[FL(m.f)] + 'x' : '') + name(m.t) + (m.pr ? '=' + m.pr.toUpperCase() : '');
@@ -110,13 +120,13 @@ const KOTO_CHESS = () => {
   };
   const clean = (s) => s.replace(/[+#!?]/g, '').replace(/0/g, 'O').replace(/=?([QRBN])$/i, (a, p) => '=' + p.toUpperCase());
   const fromSan = (st, s) => { const ms = legal(st), c = clean(s); return ms.find(m => clean(san(st, m, ms)) === c) || null; };
-  const uci = (m) => name(m.f) + name(m.t) + (m.pr || '');
+  const uci = (m) => m.fl === '@' ? 'D@' + name(m.t) : name(m.f) + name(m.t) + (m.pr || '');
   const fromUci = (st, u) => legal(st).find(m => uci(m) === u) || null;
   // posición tras una lista de jugadas SAN: devuelve {st, last}
   const play = (moves, fen) => { let st = fromFEN(fen), last = null; for (const s of (Array.isArray(moves) ? moves : moves.split(/\s+/)).filter(x => x && !/^\d+\.+$/.test(x))) { const m = fromSan(st, s.replace(/^\d+\.+/, '')); if (!m) throw new Error('jugada ilegal ' + s + ' en ' + toFEN(st)); last = m; st = apply(st, m); } return { st, last }; };
 
   // ---------- compu: alfa-beta con quiescencia y tablas de casillas ----------
-  const VAL = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
+  const VAL = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0, d: 850 };
   const PST = { // desde el lado blanco, índice 0 = a8
     p: [0, 0, 0, 0, 0, 0, 0, 0, 50, 50, 50, 50, 50, 50, 50, 50, 10, 10, 20, 30, 30, 20, 10, 10, 5, 5, 10, 25, 25, 10, 5, 5, 0, 0, 0, 20, 20, 0, 0, 0, 5, -5, -10, 0, 0, -10, -5, 5, 5, 10, 10, -20, -20, 10, 10, 5, 0, 0, 0, 0, 0, 0, 0, 0],
     n: [-50, -40, -30, -30, -30, -30, -40, -50, -40, -20, 0, 0, 0, 0, -20, -40, -30, 0, 10, 15, 15, 10, 0, -30, -30, 5, 15, 20, 20, 15, 5, -30, -30, 0, 15, 20, 20, 15, 0, -30, -30, 5, 10, 15, 15, 10, 5, -30, -40, -20, 0, 5, 5, 0, -20, -40, -50, -40, -30, -30, -30, -30, -40, -50],
@@ -129,9 +139,10 @@ const KOTO_CHESS = () => {
   const evaluate = (st) => { // a favor de quien mueve
     const b = st.b; let sc = 0, mat = 0;
     for (let s = 0; s < 64; s++) { const p = b[s]; if (p && low(p) !== 'k' && low(p) !== 'p') mat += VAL[low(p)]; }
+    if (st.r) for (const p of st.r) { mat += VAL.d; sc += isW(p) ? 790 : -790; } // dragón guardado: vale un poco menos que puesto, para que la compu lo saque a tiempo
     const end = mat <= 2600;
     for (let s = 0; s < 64; s++) { const p = b[s]; if (!p) continue; const t = low(p), w = isW(p), i = w ? s : (7 - (s >> 3)) * 8 + (s & 7);
-      const v = VAL[t] + PST[t === 'k' && end ? 'e' : t][i]; sc += w ? v : -v; }
+      const v = VAL[t] + PST[t === 'k' && end ? 'e' : t === 'd' ? 'n' : t][i]; sc += w ? v : -v; }
     return st.w ? sc : -sc;
   };
   const order = (ms) => ms.sort((a, b) => ((b.x ? VAL[low(b.x)] * 10 - VAL[low(b.p)] : 0) + (b.pr ? 800 : 0)) - ((a.x ? VAL[low(a.x)] * 10 - VAL[low(a.p)] : 0) + (a.pr ? 800 : 0)));
@@ -167,7 +178,7 @@ const KOTO_CHESS = () => {
       const top = Math.max(...scores.map(x => x[1])), ok = scores.filter(x => x[1] >= top - opt.noise); best = ok[Math.floor((opt.rnd != null ? opt.rnd : Math.random()) * ok.length)][0]; }
     return best;
   };
-  return { START, fromFEN, toFEN, key, legal, apply, inCheck, status, san, fromSan, uci, fromUci, play, search, name, parse, isW, attacked, kingSq, insufficient, noMate, evaluate, FL, RK, SQ };
+  return { START, dragonFEN, DROPZ, fromFEN, toFEN, key, legal, apply, inCheck, status, san, fromSan, uci, fromUci, play, search, name, parse, isW, attacked, kingSq, insufficient, noMate, evaluate, FL, RK, SQ };
 };
 if (typeof window !== 'undefined') window.KOTO_CHESS = KOTO_CHESS;
 if (typeof module !== 'undefined') module.exports = KOTO_CHESS;
