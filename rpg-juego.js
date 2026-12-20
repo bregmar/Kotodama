@@ -1,0 +1,157 @@
+// Kotodama RPG «El Nombre del Silencio» en pixel art: el juego unido que abre el Inicio.
+// Une la portada, la historia (K.rpgEsc, rpg-escenas.js), el mapa del mundo y sus ciudades (K.rpgMapa),
+// la pelea (K.rpgPx.battle), encargos/mazmorras/equipo (K.rpgM) y las cinemáticas (K.rpgCine).
+//
+// Guardado: todo en P.rpg del perfil (se sincroniza con core2.js):
+//   P.rpg.ch      capítulos terminados (0..12; 12 = final visto). Lo leen K.rpgM y el mapa.
+//   P.rpg.join    héroes que ya se unieron; P.rpg.gone los que se fueron; P.rpg.team3 equipo de pelea (máx 3)
+//   P.rpg.px      experiencia, Ki y malos vistos de la pelea (antes localStorage.kRpgPx)
+//   P.rpg.mapa    rocas rotas, cofres y lugares vistos del mapa (antes localStorage.kRpgMapa)
+//   P.rpg.cap     estado del reproductor de capítulos (K.rpgEsc)
+//   P.rpg.pos     dónde estaba Kaito al salir {x, y, lugar}
+//   P.rpg.mode    'idioma' | 'jugar'
+//   P.rpg.pxv     1 si la partida ya es del RPG pixel
+//
+// Ganchos para otros hilos (todos opcionales; si faltan, el juego sigue con un respaldo):
+//   K.rpgEsc.chapter(i, {mode, state, save, team}) → Promise<{done}>     capítulos en escenas pixel
+//   K.rpgEsc.epilogue(opts) / K.rpgEsc.trueEnd(opts) → Promise              después del capítulo 12
+//   K.rpgJ.on(evento, fn): 'abrir' | 'cerrar' | 'portada' | 'mapa' {lugar} | 'zona' {id, nombre, escena}
+//                          'pelea' {place, boss} | 'fin-pelea' {win} | 'capitulo' {i} | 'fin-capitulo' {i}
+//     (la música por zona se cuelga de aquí; K.rpgJ.musica(id) es el respaldo si no hay nadie colgado)
+//   K.rpgJ.CAP_EN[i] = {scene:'mundo'|id de ciudad, x, y}   dónde se abre el capítulo i (si no, en su templo)
+//   K.rpgJ.TEAM_OK(id) → bool                                si un héroe ya puede pelear (por defecto: tiene STAT en la pelea)
+(() => {
+  const K = window.K = window.K || {};
+  const ev = {}; const emit = (e, d) => { (ev[e] || []).forEach(f => { try { f(d); } catch (x) { console.warn('rpgJ', e, x); } }); };
+  const on = (e, f) => { (ev[e] = ev[e] || []).push(f); return () => { ev[e] = ev[e].filter(g => g !== f); }; };
+  const wait = (ms) => new Promise(r => setTimeout(r, ms));
+  const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  // lugar de cada capítulo (el templo en el mundo; ryugu y cielo se abren con buceo y nube desde el mapa)
+  const CAP_PLACE = ['hoshimura', 'bosque', 'kurama', 'rio', 'inari', 'gion', 'asakusa', 'ryugu', 'zojoji', 'aokigahara', 'fuji', 'cielo'];
+  const CAP_EN = {};
+  const HERO_N = { kaito: 'Kaito', zumian: 'Zumian', ino: 'Ino', tengu: 'Kurogane', kitsune: 'Hoshi', geisha: 'Geisha', ryu: 'Ryū', kodama: 'Kodama', komaa: 'Koma A', komaun: 'Koma Un', fenix: 'Fénix', kappa: 'Kappa', neko: 'Neko', raijin: 'Raijin' };
+
+  let P = null, S = null, root = null, open_ = false, padMode = 'menu';
+  const D = () => window.KRPG; // rpg-historia.js
+  const st = () => { const s = P.rpg = P.rpg || {}; s.ch = s.ch || 0; s.join = s.join && s.join.length ? s.join : ['kaito']; s.gone = s.gone || []; s.px = s.px || {}; s.mapa = s.mapa || {}; s.cap = s.cap || {}; s.mode = s.mode || 'jugar'; return s; };
+  const save = () => { try { S.t = Date.now(); K.save && K.save(); } catch (e) { console.warn('rpgJ save', e); } };
+  const teamOk = (h) => K.rpgJ.TEAM_OK ? K.rpgJ.TEAM_OK(h) : !!(K.rpgPx && K.rpgPx.STAT && K.rpgPx.STAT[h] && K.rpgPx.SLOTS && K.rpgPx.SLOTS[h]);
+  const team3 = () => { const s = S, ok = s.join.filter(h => !s.gone.includes(h) && teamOk(h)); const t = (s.team3 || []).filter(h => ok.includes(h)); for (const h of ok) if (t.length < 3 && !t.includes(h)) t.push(h); return t.slice(0, 3); };
+
+  // ---------------------------------------------------------------- música de respaldo (el hilo de música se cuelga de on('zona'))
+  const musica = (id) => { if (ev.zona && ev.zona.length) return; };
+
+  // ---------------------------------------------------------------- la pelea siempre guarda en P.rpg.px y usa el equipo elegido
+  let rawBattle = null;
+  const wrapBattle = () => { if (!K.rpgPx || !K.rpgPx.battle || K.rpgPx.battle._rpgJ) return; rawBattle = K.rpgPx.battle;
+    const w = async (o = {}) => { if (!open_) return rawBattle(o); const cfg = Object.assign({ team: team3(), lv: 0 }, o, { save: S.px, onSave: save }); if (!o.team || !o.team.length) cfg.team = team3(); padMode = 'pelea'; emit('pelea', { place: cfg.place, boss: cfg.boss }); let r; try { r = await rawBattle(cfg); } finally { padMode = 'mapa'; } save(); emit('fin-pelea', r || {}); return r; };
+    w._rpgJ = 1; K.rpgPx.battle = w; };
+
+  // ---------------------------------------------------------------- capítulos
+  const joinFromHist = (i) => { const c = D() && D().CHAPTERS[i]; const out = { join: [], leave: [] }; if (!c) return out; (c.beats || []).forEach(b => (b.scene || []).forEach(x => { if (x[0] === 'join') out.join.push(x[1]); if (x[0] === 'leave') out.leave.push(x[1]); })); if (i === 0) out.join.push('zumian', 'ino'); return out; };
+  // respaldo mientras no exista rpg-escenas.js: tarjeta del capítulo y su primera pelea
+  const capFallback = async (i) => { const c = D() && D().CHAPTERS[i]; if (!c) return { done: true };
+    await card(`<div class="rj-cap" style="--c:${c.c || '#e8c15a'}"><small>Capítulo ${i + 1}</small><b class="rj-kan">${esc(c.kan || '')}</b><h2>${esc(c.t)}</h2><p>${esc(c.sum || '')}</p></div>`, 'Seguir');
+    const bt = (c.beats || []).find(b => b.battle); if (bt && K.rpgPx && K.rpgPx.battle) { const foes = (bt.battle.foes || []).map(f => Array.isArray(f) ? f[0] : f); hide(); for (;;) { const r = await K.rpgPx.battle({ place: CAP_PLACE[i], foes, boss: bt.battle.boss || null, title: bt.t || c.t, lv: c.lv, from: 'historia' }); if (!r || r.win !== false) break; show(); const again = await card('<div class="rj-cap"><h2>Retirada</h2><p>¿Lo intentan otra vez?</p></div>', 'Otra vez', 'Más tarde'); if (!again) return { done: false }; hide(); } show(); }
+    return { done: true }; };
+  const playChapter = async (i) => { emit('capitulo', { i }); const pm0 = padMode, vis0 = root && root.style.visibility; padMode = 'escena'; let r = null; hide(); if (mb) mb.style.display = 'none'; const mn = root && root.querySelector('.rj-menu'); if (mn) mn.style.visibility = 'hidden';
+    try { if (K.rpgEsc && K.rpgEsc.chapter) r = await K.rpgEsc.chapter(i, { mode: S.mode, state: S.cap, save, team: team3(), P }); else { show(); r = await capFallback(i); } } catch (e) { console.warn('capítulo', i, e); r = { done: false }; }
+    if (root) root.style.visibility = vis0 || ''; if (mn) mn.style.visibility = ''; if (mb) mb.style.display = ''; padMode = pm0;
+    if (r && r.done) { const j = joinFromHist(i); j.join.forEach(h => { if (!S.join.includes(h)) S.join.push(h); }); j.leave.forEach(h => { if (!S.gone.includes(h)) S.gone.push(h); });
+      if (i === 9) S.gone = S.gone.filter(h => h !== 'zumian'); // Zumian vuelve en el final
+      (S.cap.join || []).forEach(h => { if (!S.join.includes(h)) S.join.push(h); }); starter(); S.ch = Math.max(S.ch, i + 1); save(); emit('fin-capitulo', { i }); }
+    return r; };
+  // arma inicial (t1) de cada héroe que se une, como en la prueba de misiones
+  const starter = () => { const E = window.KRPGM && KRPGM.EQUIPO; if (!E) return; S.own = S.own || {}; S.eq = S.eq || {}; S.join.forEach(h => { const id = h + '_w1'; if (!E[id] || S.own[id]) return; S.own[id] = 1; S.eq[h] = S.eq[h] || {}; S.eq[h].w = S.eq[h].w || id; }); };
+  const ending = async () => { if (S.fin) return; try { if (K.rpgEsc && K.rpgEsc.epilogue) { hide(); await K.rpgEsc.epilogue({ mode: S.mode, state: S.cap, save, P }); show(); } else await card('<div class="rj-cap"><small>Epílogo</small><b class="rj-kan">言霊</b><h2>Fin de la tercera noche</h2><p>El monje cierra el libro. Pero el mundo sigue abierto: santuarios, mazmorras y la nube para volar.</p></div>', 'Seguir'); } catch (e) { console.warn(e); } show(); S.fin = 1; save(); };
+
+  // disparador «Capítulo N» en el templo que toca (el mapa lo dibuja como objetivo y lo activa con A)
+  const capTriggers = (scene) => { const i = S.ch; if (i < 1 || i > 11) return []; const at = K.rpgJ.CAP_EN[i] || CAP_EN[i]; const pl = CAP_PLACE[i];
+    let x, y; if (at) { if ((at.scene || 'mundo') !== scene) return []; x = at.x; y = at.y; }
+    else { if (pl === 'ryugu' || pl === 'cielo') return []; const M = K.rpgMapa && K.rpgMapa.PLACES; const p = M && M[pl]; if (!p) return []; if (p.town) { if (scene !== p.town) return []; const sc = K.rpgMapa._dbg && K.rpgMapa._dbg.scene; if (!sc || !sc.start) return []; x = sc.start.x; y = sc.start.y - 34; } else { if (scene !== 'mundo') return []; x = p.x; y = p.y + 10; } }
+    const c = D() && D().CHAPTERS[i]; return [{ x, y, r: 22, label: `Capítulo ${i + 1}${c ? ' · ' + c.t : ''}`, act: () => playChapter(i) }]; };
+  // ryugu y cielo: el mapa los abre al bucear y al subir a la nube
+  const onMapChapter = async (id) => { const i = CAP_PLACE.indexOf(id); if (i >= 0 && i === S.ch) { await playChapter(i); if (S.ch >= 12) await ending(); } };
+
+  // ---------------------------------------------------------------- mapa
+  const goMap = async () => { if (!K.rpgMapa || !K.rpgMapa.open) { await card('<div class="rj-cap"><h2>El mapa no cargó</h2></div>', 'Volver'); return; }
+    padMode = 'mapa'; const pos = S.pos || {}; hide(); menuBtn(true);
+    const opts = { state: S.mapa, onSave: save, lugar: pos.x == null ? (S.ch <= 1 ? 'hoshimura' : '') : '', x: pos.x, y: pos.y, triggers: capTriggers, onChapter: onMapChapter, onZone: (z) => emit('zona', z) };
+    Object.defineProperty(opts, 'goal', { get: () => { const p = CAP_PLACE[S.ch]; return p === 'cielo' ? 'fuji' : p; } });
+    emit('mapa', { lugar: opts.lugar }); let r = null; try { r = await K.rpgMapa.open(opts); } catch (e) { console.warn(e); }
+    menuBtn(false); if (r && r.mode === 'world') S.pos = { x: Math.round(r.x), y: Math.round(r.y) }; save(); padMode = 'menu'; show(); };
+
+  // botón de menú sobre el mapa: equipo, encargos, equipo/armas, mundo, salir
+  let mb = null;
+  const menuBtn = (v) => { if (!v) { if (mb) mb.remove(); mb = null; return; } mb = document.createElement('button'); mb.className = 'rj-mbtn'; mb.setAttribute('aria-label', 'Menú'); mb.innerHTML = '<i></i><i></i><i></i><small>Menú</small>'; document.body.appendChild(mb); mb.onclick = () => pause(); };
+  const pause = async () => { const dbg = K.rpgMapa && K.rpgMapa._dbg; if (dbg) dbg.busy = 1; if (mb) mb.style.display = 'none'; padMode = 'menu';
+    const ov = document.createElement('div'); ov.className = 'rj-root rj-pause'; document.body.appendChild(ov);
+    const M = K.rpgM; const items = [['team', 'Equipo de pelea', 'Elige a los 3 que pelean'], M && M.gear && ['gear', 'Armas y armaduras', 'Equipa a cada héroe'], M && M.journal && ['journal', 'Encargos', 'Misiones que tienes'], M && M.world && ['world', 'Mundo', 'Lo que falta por completar'], ['modo', 'Modo: ' + (S.mode === 'idioma' ? 'Idioma' : 'Solo jugar'), 'Cambia entre aprender y solo jugar'], ['back', 'Seguir jugando', ''], ['exit', 'Guardar y salir', 'Vuelve a la portada']].filter(Boolean);
+    const draw = () => { ov.innerHTML = `<div class="rj-panel"><h3>Pausa</h3><p class="rj-sub">Capítulo ${Math.min(12, S.ch + 1)} de 12</p>${items.map(([k, n, d]) => `<button class="rj-item" data-k="${k}"><b>${esc(k === 'modo' ? 'Modo: ' + (S.mode === 'idioma' ? 'Idioma' : 'Solo jugar') : n)}</b><small>${esc(d)}</small></button>`).join('')}</div>`; sfx(); const f = ov.querySelector('.rj-item'); f && f.focus(); };
+    draw();
+    await new Promise(res => { ov.onclick = async (e) => { const b = e.target.closest('[data-k]'); if (!b) return; sfx(); const k = b.dataset.k;
+      if (k === 'back') return res(); if (k === 'exit') { res(); ov.remove(); if (mb) mb.style.display = ''; if (dbg) dbg.busy = 0; const x = document.querySelector('.pm-exit'); x && x.click(); return; }
+      if (k === 'modo') { S.mode = S.mode === 'idioma' ? 'jugar' : 'idioma'; save(); return draw(); }
+      ov.style.visibility = 'hidden'; try { if (k === 'team') await teamPick(); else if (k === 'gear') await M.gear(); else if (k === 'journal') await M.journal(); else if (k === 'world') await M.world(); } catch (x) { console.warn(x); } try { M && M.close && M.close(); } catch (x) { } ov.style.visibility = ''; draw(); }; });
+    if (ov.isConnected) { ov.remove(); if (mb) mb.style.display = ''; if (dbg) dbg.busy = 0; padMode = 'mapa'; } };
+
+  // elegir los 3 que pelean (solo los que ya tienen pelea pixel)
+  const teamPick = () => new Promise(res => { const ov = document.createElement('div'); ov.className = 'rj-root rj-pause rj-team'; document.body.appendChild(ov); let t = team3();
+    const draw = () => { const all = S.join.filter(h => !S.gone.includes(h)); ov.innerHTML = `<div class="rj-panel"><h3>Equipo de pelea</h3><p class="rj-sub">Toca para entrar o salir. Máximo 3.</p><div class="rj-heroes">${all.map(h => { const ok = teamOk(h), inT = t.includes(h); return `<button class="rj-hero ${inT ? 'on' : ''} ${ok ? '' : 'off'}" data-h="${h}" ${ok ? '' : 'disabled'}><canvas data-p="${h}" width="26" height="24"></canvas><b>${esc(HERO_N[h] || h)}</b><small>${ok ? (inT ? 'En el equipo' : 'En la banca') : 'Pronto'}</small></button>`; }).join('')}</div><button class="rj-item rj-ok" data-h="ok"><b>Listo</b></button></div>`;
+      ov.querySelectorAll('canvas[data-p]').forEach(c => { try { if (teamOk(c.dataset.p)) c.getContext('2d').drawImage(K.rpgPx.portraitOf(c.dataset.p), 0, 0); } catch (e) { } }); };
+    draw(); ov.onclick = (e) => { const b = e.target.closest('[data-h]'); if (!b || b.disabled) return; sfx(); const h = b.dataset.h; if (h === 'ok') { if (t.length) { S.team3 = t; save(); } ov.remove(); return res(); } if (t.includes(h)) { if (t.length > 1) t = t.filter(x => x !== h); } else if (t.length < 3) t.push(h); else { t.pop(); t.push(h); } draw(); }; });
+
+  // ---------------------------------------------------------------- portada
+  let cv = null, raf = 0;
+  const hide = () => { if (root) root.style.visibility = 'hidden'; };
+  const show = () => { if (root) root.style.visibility = ''; };
+  const sfx = () => { try { K.rpgPx && K.rpgPx.SX && K.rpgPx.SX.sel && K.rpgPx.SX.sel(); } catch (e) { } };
+  const titleArt = () => { const E = K.rpgPx; if (!E) return; const g = cv.getContext('2d'); let W, H, gy, BG = null, T = 0, last = performance.now(); const HER = ['zumian', 'kaito', 'ino'];
+    const fit = () => { const sw = innerWidth, sh = innerHeight, por = sh > sw * 1.1; const SC = Math.max(2, Math.round(Math.min(sw, sh) / (por ? 200 : 260))); W = Math.ceil(sw / SC); H = Math.ceil(sh / SC); cv.width = W; cv.height = H; cv.style.width = W * SC + 'px'; cv.style.height = H * SC + 'px'; gy = Math.round(H * (por ? .56 : .8)); cv._por = por; try { const SCN = E.SCENES && (E.SCENES.hoshimura || E.SCENES.fest); BG = (SCN || E.sceneBosque)(W, H, gy); } catch (e) { BG = E.sceneBosque(W, H, gy); } g.imageSmoothingEnabled = false; };
+    fit(); addEventListener('resize', fit); cv._fit = fit;
+    const frame = (now) => { if (!root || !root.isConnected) return; raf = requestAnimationFrame(frame); if (root.style.visibility === 'hidden') return; const dt = Math.min(.05, (now - last) / 1000); last = now; T += dt;
+      if (BG && BG.L) { const n = BG.L.length; for (let i = 0; i < n; i++) { const l = BG.L[i]; g.drawImage(l.c, Math.round(-BG.PAD + Math.sin(T * .05) * 30 * l.f), 0); } } else { g.fillStyle = '#120a1c'; g.fillRect(0, 0, W, H); }
+      HER.forEach((h, k) => { try { const fr = E.sprite(h).idle; const f = fr[Math.floor(T * 4 + k) % fr.length]; const cx0 = cv._por || W < 350 ? W / 2 : W * .3; const x = Math.round(cx0 + (k - 1) * Math.min(52, W * .16)), y = gy + (k === 1 ? 6 : 0); g.drawImage(f.cv, x - E.GX, y - E.GY); } catch (e) { } });
+      for (let i = 0; i < 26; i++) { const x = (E.hash(i, 3) * W + T * (6 + i % 5) * 3) % W, y = (E.hash(i, 7) * H * .7 + Math.sin(T + i) * 6); g.fillStyle = i % 3 ? 'rgba(255,214,140,.55)' : 'rgba(255,255,255,.4)'; g.fillRect(Math.round(x), Math.round(y), 1, 1); }
+      g.fillStyle = 'rgba(10,6,18,.18)'; g.fillRect(0, 0, W, H); };
+    raf = requestAnimationFrame(frame); };
+  const card = (html, ok, no) => new Promise(res => { const ov = document.createElement('div'); ov.className = 'rj-root rj-pause'; document.body.appendChild(ov); ov.innerHTML = `<div class="rj-panel rj-card">${html}<div class="rj-row"><button class="rj-item rj-ok" data-v="1"><b>${esc(ok)}</b></button>${no ? `<button class="rj-item" data-v="0"><b>${esc(no)}</b></button>` : ''}</div></div>`; const f = ov.querySelector('.rj-ok'); f && f.focus(); ov.onclick = (e) => { const b = e.target.closest('[data-v]'); if (!b) return; sfx(); ov.remove(); res(b.dataset.v === '1'); }; });
+
+  const portada = () => { emit('portada', {}); musica('portada'); padMode = 'menu'; const s = S; const nuevo = !s.pxv || (!s.ch && !s.mapa.visto);
+    const c = D() && D().CHAPTERS[Math.min(11, s.ch)]; const lugar = s.ch >= 12 ? 'Final completado' : `Capítulo ${s.ch + 1}${c ? ' · ' + c.t : ''}`;
+    const box = root.querySelector('.rj-menu'); box.innerHTML = `<div class="rj-logo"><b>言霊</b><h1>El Nombre del Silencio</h1><small>Kotodama · RPG</small></div>
+      <div class="rj-btns">${nuevo ? '' : `<button class="rj-item rj-big" data-k="seguir"><b>Continuar</b><small>${esc(lugar)}</small></button>`}
+      <button class="rj-item ${nuevo ? 'rj-big' : ''}" data-k="nueva"><b>${nuevo ? 'Empezar la aventura' : 'Partida nueva'}</b><small>${nuevo ? 'El monje empieza a contar' : 'Borra esta partida'}</small></button>
+      <button class="rj-item" data-k="modo"><b>Modo: ${s.mode === 'idioma' ? 'Idioma' : 'Solo jugar'}</b><small>${s.mode === 'idioma' ? 'Preguntas de idioma para cargar el poder' : 'Sin preguntas, solo aventura'}</small></button>
+      <button class="rj-item" data-k="salir"><b>Salir</b><small>Volver al Inicio</small></button></div>`;
+    const f = box.querySelector('.rj-item'); f && f.focus(); };
+
+  const act = async (k) => { sfx();
+    if (k === 'salir') return close();
+    if (k === 'modo') { S.mode = S.mode === 'idioma' ? 'jugar' : 'idioma'; save(); return portada(); }
+    if (k === 'nueva') { const nuevo = !S.pxv || (!S.ch && !S.mapa.visto); if (!nuevo && !(await card('<div class="rj-cap"><h2>¿Partida nueva?</h2><p>Se borra la aventura de este perfil: capítulos, héroes, equipo y mapa.</p></div>', 'Sí, empezar de nuevo', 'No'))) return;
+      const mode = S.mode; P.rpg = { mode, pxv: 1 }; S = st(); save(); await playChapter(0); }
+    if (k === 'seguir' && S.ch === 0) await playChapter(0);
+    if (S.ch >= 1) { S.pxv = 1; save(); await goMap(); }
+    if (open_) portada(); };
+
+  // ---------------------------------------------------------------- abrir / cerrar
+  const open = (P0) => { P = P0 || (K.cur && K.cur()); if (!P) return; if (open_) return; if (!K.rpgPx) { K.toast && K.toast('Cargando la aventura…'); return; }
+    S = st(); if (S.ch && !S.pxv) { S.pxv = 1; } if (S.ch) starter(); // partida del RPG 3D: se sigue desde el mismo capítulo
+    open_ = true; wrapBattle(); K.rpgOn = true; K.inLesson = true; document.body.classList.add('kx-game', 'rj-on');
+    root = document.createElement('div'); root.className = 'rj-root rj-title'; root.innerHTML = '<canvas class="rj-cv"></canvas><div class="rj-menu"></div>'; document.body.appendChild(root); cv = root.querySelector('canvas');
+    titleArt(); portada(); root.onclick = (e) => { const b = e.target.closest('.rj-menu [data-k]'); if (b) act(b.dataset.k); };
+    addEventListener('keydown', key); emit('abrir', {}); };
+  const close = () => { if (!open_) return; open_ = false; cancelAnimationFrame(raf); if (cv && cv._fit) removeEventListener('resize', cv._fit); removeEventListener('keydown', key); if (root) root.remove(); root = null; menuBtn(false); document.body.classList.remove('kx-game', 'rj-on'); K.rpgOn = false; K.inLesson = false; save(); emit('cerrar', {}); try { K.MUS && K.MUS.zona(null); } catch (e) { } if (K.toHome) K.toHome(); };
+  const key = (e) => { if (padMode !== 'menu') return; const items = [...document.querySelectorAll('.rj-root:last-of-type .rj-item, .rj-root:last-of-type .rj-hero:not([disabled])')].filter(b => b.offsetParent); if (!items.length) return; const i = items.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { (items[(i + 1) % items.length]).focus(); e.preventDefault(); } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { (items[(i - 1 + items.length) % items.length]).focus(); e.preventDefault(); } };
+
+  // control de consola: en el mapa, la pelea y las escenas el control lo leen ellos; en los menús gamepad.js mueve el foco
+  (() => { const G = K.games = K.games || {}; const prev = G.GP_HOOK;
+    G.GP_HOOK = (gp, k) => { if (!open_) return prev ? prev(gp, k) : false; if (padMode === 'mapa' || padMode === 'pelea' || padMode === 'escena') return true; return prev ? prev(gp, k) : false; }; })();
+  // Start (+) abre la pausa en el mapa (el mapa lee su propio control; esto mira solo el botón 9)
+  (() => { let h9 = 0; const tick = () => { requestAnimationFrame(tick); if (!open_ || padMode !== 'mapa' || !mb || mb.style.display === 'none') { h9 = 0; return; } const gps = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; const p9 = gps.some(gp => gp.buttons[9] && gp.buttons[9].pressed); if (p9 && !h9) pause(); h9 = p9; }; requestAnimationFrame(tick); })();
+
+  K.rpgJ = Object.assign(K.rpgJ || {}, { open, close, on, emit, musica, CAP_EN: (K.rpgJ && K.rpgJ.CAP_EN) || {}, CAP_PLACE, playChapter, team3, state: () => S, get padMode() { return padMode; }, set padMode(v) { padMode = v; } });
+})();
