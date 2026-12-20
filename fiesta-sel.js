@@ -71,6 +71,54 @@ const bandTex = () => ctex(512, 64, (g) => { const gr = g.createLinearGradient(0
 const starTex = () => ctex(64, 64, (g) => { g.translate(32, 32); const gr = g.createRadialGradient(0, 0, 0, 0, 0, 30); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.25, 'rgba(255,255,255,.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, q = k % 2 ? 7 : 30; g.lineTo(Math.cos(a) * q, Math.sin(a) * q); } g.closePath(); g.fill(); g.beginPath(); g.arc(0, 0, 7, 0, Math.PI * 2); g.fill(); });
 
 // ---------- escenario ----------
+// Orla del festival. Los motivos quedan detrás del modelo, sin tocar su malla.
+const insignias = {
+  kappa: ['agua', 12], hakuryu: ['agua', 16], ryu: ['agua', 10],
+  kitsune: ['hoja', 9], kodama: ['hoja', 12], tanuki: ['hoja', 8], inoshishi: ['hoja', 10],
+  fenix: ['pluma', 16], tengu: ['pluma', 10], grulla: ['pluma', 12],
+  raijin: ['rayo', 8], samurai: ['rayo', 12], zumian: ['rayo', 10],
+  komaa: ['rombo', 8], komaun: ['rombo', 12], neko: ['flor', 9],
+  geisha: ['flor', 12], yukata: ['flor', 8], buda: ['loto', 16], monje: ['loto', 10],
+  shafu: ['rombo', 10], abuelo: ['loto', 12], mono: ['flor', 10]
+};
+const drawCrest = (g, key) => {
+  const [kind, n] = insignias[key] || ['rombo', 16];
+  g.clearRect(0, 0, 512, 512);
+  g.save(); g.translate(256, 256);
+  g.strokeStyle = '#ffdc91'; g.fillStyle = '#ffeac0';
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  const arc = (x,y,r,a,b,w) => {
+    g.beginPath(); g.arc(x,y,r,a,b); g.lineWidth = w; g.stroke();
+  };
+  const tau = 2 * Math.PI;
+  arc(0,0,199,0,tau,1.6);
+  for (let i = 0; i < n; i++) {
+    g.rotate(tau / n);
+    arc(0,0,236,.021,tau / n - .021,3);
+    g.save(); g.translate(0,-218); g.lineWidth = 2.5;
+    if (kind === 'agua') {
+      for (const r of [7,14,21]) arc(0,7,r,Math.PI,tau,2.5);
+    } else if (kind === 'flor') {
+      for (let j=0;j<5;j++) {
+        g.rotate(tau/5); g.beginPath(); g.ellipse(0,8,3.5,6,0,0,tau); g.fill();
+      }
+    } else if (kind === 'rayo') {
+      g.beginPath(); g.moveTo(-20,3); g.lineTo(4,-11); g.lineTo(2,-2);
+      g.lineTo(20,-3); g.lineTo(-4,11); g.lineTo(-2,2); g.closePath(); g.fill();
+    } else if (kind === 'rombo') {
+      g.rotate(Math.PI/4); g.strokeRect(-8,-8,16,16); g.fillRect(-3,-3,6,6);
+    } else {
+      const r = kind === 'loto' ? 16 : 22;
+      g.beginPath(); g.moveTo(-r,0); g.quadraticCurveTo(0,-20,r,0);
+      g.quadraticCurveTo(0,20,-r,0); g.closePath(); g.stroke();
+      if (kind === 'pluma') { g.fillRect(-12,-1,24,2); g.fillRect(-6,-5,12,2); }
+      if (kind === 'hoja') { g.beginPath(); g.moveTo(-r,0); g.lineTo(6,-3); g.stroke(); }
+      if (kind === 'loto') { g.beginPath(); g.arc(0,0,4,0,tau); g.fill(); }
+    }
+    g.restore();
+  }
+  g.restore();
+};
 S.stage = (TH, s, cam) => {
   const own = []; const keep = (o) => { own.push(o); return o; };
   const add = (m, p = root) => { p.add(m); return m; };
@@ -122,8 +170,15 @@ S.stage = (TH, s, cam) => {
   // brillo grande detrás del personaje
   const haloM = keep(new TH.SpriteMaterial({ map: glowT, color: 0xff4d6d, transparent: true, opacity: .5, blending: TH.AdditiveBlending, depthWrite: false }));
   const halo = add(new TH.Sprite(haloM)); halo.position.set(0, 1.05, -1.6); halo.scale.set(4.6, 4.6, 1); halo.renderOrder = -1;
+  // Reutilizar la textura al recorrer la lista. Una sola llamada de dibujo.
+  const quiet = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const crestTex = keep(ctex(512, 512, () => {}));
+  const crestMat = keep(new TH.SpriteMaterial({map: crestTex, transparent:true, depthWrite:false}));
+  const crest = add(new TH.Sprite(crestMat));
+  crest.position.set(0,.95,-1.45); crest.renderOrder = -2;
+  let lastKey = '', age = 0;
   // chispas que suben
-  const stT = keep(starTex()); const N = 46; const sp = [];
+  const stT = keep(starTex()); const N = quiet ? 0 : 28; const sp = [];
   const spM = [0xffffff, 0xffe27a, 0xff4d6d].map(c => keep(new TH.SpriteMaterial({ map: stT, color: c, transparent: true, blending: TH.AdditiveBlending, depthWrite: false })));
   for (let k = 0; k < N; k++) { const m = add(new TH.Sprite(spM[k % 3])); m.userData = { a: Math.random() * Math.PI * 2, r: .25 + Math.random() * .95, y: Math.random() * 3, v: .25 + Math.random() * .45, s: .05 + Math.random() * .08, w: Math.random() * 6 }; m.renderOrder = 4; sp.push(m); }
   // dado de oro del Azar (el dado de pan de oro de Kinkaku-ji)
@@ -142,14 +197,35 @@ S.stage = (TH, s, cam) => {
     dice: (on) => { dieOn = !!on; if (on) mkDie(); if (die) die.visible = dieOn; qs.forEach(q => q.visible = dieOn); },
     // el dado gira cada vez más rápido, sube, y revienta en luz: luego sale el personaje
     roll: () => new Promise(res => { if (!mkDie()) return res(); die.visible = true; roll = { t0: performance.now(), res }; }),
-    burst: () => { waveT = 0; flashT = .35; const n = 26; for (let k = 0; k < n; k++) { const m = add(new TH.Sprite(spM[k % 3])); const a = k / n * Math.PI * 2 + Math.random() * .2; m.userData = { a, v: 1.6 + Math.random() * 1.6, vy: 1 + Math.random() * 2.2, t: 0, s: .09 + Math.random() * .09 }; m.position.set(0, 1.2, 0); m.renderOrder = 5; burst.push(m); } },
+    burst: () => { if (quiet) return; waveT = 0; flashT = .35; const n = Math.min(20, 36 - burst.length); for (let k = 0; k < n; k++) { const m = add(new TH.Sprite(spM[k % 3])); const a = k / n * Math.PI * 2 + Math.random() * .2; m.userData = { a, v: 1.6 + Math.random() * 1.6, vy: 1 + Math.random() * 2.2, t: 0, s: .09 + Math.random() * .09 }; m.position.set(0, 1.2, 0); m.renderOrder = 5; burst.push(m); } },
     tick: (t, cur) => {
       const dt = Math.min(.05, Math.max(0, t - tPrev)); tPrev = t;
       rt.offset.x = (t * .12) % 1; ringM.opacity = .8 + Math.sin(t * 3) * .2;
       beamM.opacity = .36 + Math.sin(t * 1.7) * .07; haloM.opacity = .42 + Math.sin(t * 1.1) * .08; poolM.opacity = .28 + Math.sin(t * 2.3) * .07;
       for (const m of sp) { const u = m.userData; u.y += u.v * dt; if (u.y > 3.1) { u.y = 0; u.a = Math.random() * Math.PI * 2; u.r = .25 + Math.random() * .95; } const a = u.a + t * .35; m.position.set(Math.cos(a) * u.r * (1 - u.y * .12), u.y, Math.sin(a) * u.r * (1 - u.y * .12)); const f = Math.min(1, u.y * 3) * Math.min(1, (3.1 - u.y) * 1.5); m.scale.setScalar(u.s * (.6 + .4 * Math.sin(t * 5 + u.w)) * f + .001); }
-      // sombra que sigue al personaje (más chica si salta)
-      if (cur) { const y = Math.max(0, cur.position.y); sh.scale.setScalar(1 / (1 + y * 1.5)); sh.material.opacity = 1 / (1 + y * 2); sh.visible = true; } else sh.visible = !dieOn;
+      const key = cur && cur.userData.pj;
+      crest.visible = !!key && !dieOn;
+      if (crest.visible) {
+        if (key !== lastKey) {
+          lastKey = key; age = 0;
+          drawCrest(crestTex.image.getContext('2d'), key);
+          crestTex.needsUpdate = true;
+        }
+        age += dt;
+        const enter = quiet ? 1 : eOut(age / .56);
+        crestMat.opacity = .48 * enter;
+        crestMat.rotation = quiet ? 0 : (enter - 1) * .16;
+        crest.scale.setScalar(3.61 + .22 * enter);
+      }
+      // El salto del selector se anima en el padre. Leer la altura mundial
+      // también cubre los modelos anteriores que movían directamente la raíz.
+      if (cur) {
+        cur.updateWorldMatrix(true, false);
+        const y = Math.max(0, cur.matrixWorld.elements[13]);
+        sh.scale.setScalar(1 / (1 + y * 1.5));
+        sh.material.opacity = 1 / (1 + y * 2);
+      }
+      sh.visible = !!cur && !dieOn;
       if (die && die.visible) {
         if (roll) { const e = (performance.now() - roll.t0) / 1000; dieA += dt * (3 + e * 26); die.position.y = 1.45 + Math.sin(Math.min(1, e / .85) * Math.PI) * .6; die.rotation.set(dieA * 1.3, dieA, dieA * .7); die.scale.setScalar(.6 * (1 + Math.max(0, e - .6) * 1.4));
           if (e > .85) { die.visible = false; qs.forEach(q => q.visible = false); dieOn = false; api.burst(); const r0 = roll.res; roll = null; r0(); } }
@@ -160,7 +236,7 @@ S.stage = (TH, s, cam) => {
       if (flashT < 1) { flashT += dt * 2.4; flash.scale.setScalar(.8 + eOut(flashT) * 3.4); flashM.opacity = Math.sin(clamp(flashT, 0, 1) * Math.PI) * .95; } else flashM.opacity = 0;
       for (let k = burst.length - 1; k >= 0; k--) { const m = burst[k], u = m.userData; u.t += dt; u.vy -= dt * 4; m.position.x += Math.cos(u.a) * u.v * dt; m.position.z += Math.sin(u.a) * u.v * dt * .6; m.position.y += u.vy * dt; m.scale.setScalar(u.s * Math.max(0, 1 - u.t / 1.1) + .001); if (u.t > 1.1) { root.remove(m); burst.splice(k, 1); } }
     },
-    dispose: () => { if (roll) { const r0 = roll.res; roll = null; r0(); } own.forEach(o => { try { o.dispose(); } catch (e) {} }); s.remove(root); }
+    dispose: () => { if (roll) { const r0 = roll.res; roll = null; r0(); } own.forEach(o => { try { o.dispose(); } catch (e) {} }); s.remove(root, key, rimL, rimR, under); }
   };
   return api;
 };
