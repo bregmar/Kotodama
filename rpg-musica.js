@@ -9,7 +9,8 @@
 //   K.rpgMus.lugar(id)      tema del lugar del mapa: hoshimura, bosque, kurama, rio, inari, gion, asakusa, ryugu, zojoji, aokigahara, fuji, cielo
 //   K.rpgMus.jingle(k)      'victoria' | 'derrota' | 'nivel' | 'don'
 //   K.rpgMus.parar()        silencio (con fundido); K.rpgMus.estado() para depurar
-//   K.rpgMus.CAP[n]         tema sugerido para las escenas del capítulo n (1-12)
+//   K.rpgMus.CAP[n]         tema de las escenas del capítulo n (1-12)
+//   Con el juego unido (rpg-juego.js) se cuelga solo de K.rpgJ.on: portada, mapa, zona, capitulo, pelea, fin-pelea, cerrar.
 // Temas: mapa, hoshimura, bosque, kurama, rio, inari, gion, asakusa, ryugu, zojoji, aokigahara, fuji, cielo,
 //        mazmorra, santuario, pelea, jefe, jefe-final, triste, misterio, creditos.
 // Usa su propio Web Audio (el volumen de <audio> no se puede cambiar en iPhone/iPad), un solo tema decodificado a la vez
@@ -84,12 +85,14 @@
   };
 
   // ---- piloto automático: mira qué pantalla del RPG está abierta
-  let fight = null, dg = null, near = null, ended = 0; // fight: 'pelea'|'jefe'|'jefe-final'|'fin'
+  let fight = null, dg = null, near = null, ended = 0, escena = null, portada = false; // fight: 'pelea'|'jefe'|'jefe-final'|'fin'
   const placeTheme = (id) => { if (!id) return null; id = LUGAR[id] || id; return TR[id] ? id : null; };
   const auto = () => {
     if (forced) return forced;
     if (fight === 'fin' && !document.querySelector('.px-root')) fight = null; // muestra sin K.rpgPx.battle: se cerró la pelea
     if (fight) return fight === 'fin' ? null : fight;
+    if (escena) return escena; // escena de capítulo del juego unido (rpg-juego.js)
+    if (portada) return 'mapa';
     if (document.querySelector('.px-root') && Date.now() - ended > 5000) return 'pelea'; // pelea abierta sin pasar por K.rpgPx.battle (muestra)
     const M = K.rpgMapa, D = M && M._dbg, map = document.querySelector('.pm-root .pm-cv');
     if (!map || !D) return null;
@@ -119,6 +122,19 @@
       // «¡Victoria!» en la pelea: se apaga el tema de pelea y suena la fanfarria
       const ow = P.SX.win; P.SX.win = Object.assign((...a) => { if (fight || document.querySelector('.px-root')) { fight = 'fin'; set(null); jingle('victoria', .9); return; } return ow(...a); }, { _mus: 1 });
     }
+    // juego unido (rpg-juego.js, PR #269): eventos K.rpgJ.on(evento, fn)
+    const J = K.rpgJ;
+    if (J && J.on && !J._mus) {
+      J._mus = 1;
+      J.on('portada', () => { portada = true; tick(); });
+      J.on('mapa', () => { portada = false; escena = null; tick(); });
+      J.on('zona', () => { portada = false; tick(); });
+      J.on('capitulo', (e) => { portada = false; escena = (e && CAP[e.i]) || null; tick(); });
+      J.on('fin-capitulo', () => { escena = null; tick(); });
+      J.on('pelea', (e) => { if (!fight) { const bn = e && typeof e.boss === 'string' ? e.boss : ''; fight = e && e.boss ? (FINAL.test(bn) ? 'jefe-final' : 'jefe') : 'pelea'; tick(); } });
+      J.on('fin-pelea', (e) => { const solo = Date.now() - ended > 1500; fight = null; if (solo && e && e.win === false) jingle('derrota'); tick(); }); // si la pelea no pasó por K.rpgPx.battle
+      J.on('cerrar', () => { portada = false; escena = null; R.parar(); });
+    }
     const RM = K.rpgM;
     if (RM && RM.enter && !RM.enter._mus) {
       const oe = RM.enter; RM.enter = Object.assign(async (id, ...a) => {
@@ -132,7 +148,7 @@
     TR, CAP, LUGAR,
     tema(k) { forced = k && TR[k] ? k : null; tick(); if (!forced) return false; set(forced); return true; },
     lugar(id) { return R.tema(placeTheme(id)); },
-    jingle, parar() { forced = null; fight = null; dg = null; set(null); },
+    jingle, parar() { forced = null; fight = null; dg = null; escena = null; portada = false; set(null); },
     activo: () => !!want,
     estado: () => ({ want, suena: cur && cur.k, forzado: forced, pelea: fight, mazmorra: dg, cerca: near, ac: (ac() || {}).state, buffers: [...bufs.keys()] }),
     precarga() { ['victoria', 'derrota', 'nivel', 'don'].forEach(j => load('j-rpg-' + j)); }
