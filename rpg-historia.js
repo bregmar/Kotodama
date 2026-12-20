@@ -140,19 +140,19 @@
     trolli: { n: 'Trol sin nombre', m: 'c:trolli3', tint: 'kage', b: { hp: 120, atk: 19, def: 14, spd: 6 }, sk: ['pedrada', 'ruido'], h: 1.8 },
     tengu_il: { n: 'Ilusión de cuervo', m: 'tengu', tint: '#9fb0ff', b: { hp: 72, atk: 17, def: 9, mag: 14, spd: 15 }, sk: ['zarpazo', 'esporas'], h: 1.45 },
     kitsu_il: { n: 'Zorro de espejo', m: 'kitsune', tint: '#ffc0f0', b: { hp: 70, atk: 12, def: 8, mag: 19, spd: 15 }, sk: ['chispazo'], h: 1.45 },
-    tama: { n: 'Tama, la ladrona', m: 'neko', b: { hp: 120, atk: 20, def: 10, spd: 19 }, sk: ['garra', 'sombra'], pas: ['esquiva'], h: 1.45, boss: 1, k: 1.8, lines: ['¡Miau! ¿Buscaban esto?', 'Nadie atrapa a Tama.'] },
-    komaa_f: { n: 'A, guardián', m: 'komaa', b: { hp: 120, atk: 19, def: 17, spd: 9 }, sk: ['zarpa', 'rugido'], pas: ['cubrir'], h: 1.6, boss: 1, k: 1.7, lines: ['«A»: el principio.', 'Muéstranos tu corazón.'] },
-    komaun_f: { n: 'Un, guardián', m: 'komaun', b: { hp: 120, atk: 20, def: 16, spd: 9 }, sk: ['zarpa', 'escudo'], pas: ['contra'], h: 1.6, boss: 1, k: 1.7, lines: ['«Un»: el final.', '…'] },
+    tama: { weak: 'water', charge: { n: 'Mil Arañazos', p: 1.55 }, n: 'Tama, la ladrona', m: 'neko', b: { hp: 120, atk: 20, def: 10, spd: 19 }, sk: ['garra', 'sombra'], pas: ['esquiva'], h: 1.45, boss: 1, k: 1.8, lines: ['¡Miau! ¿Buscaban esto?', 'Nadie atrapa a Tama.'] },
+    komaa_f: { weak: 'fire', charge: { n: 'Rugido A', p: 1.55 }, n: 'A, guardián', m: 'komaa', b: { hp: 120, atk: 19, def: 17, spd: 9 }, sk: ['zarpa', 'rugido'], pas: ['cubrir'], h: 1.6, boss: 1, k: 1.7, lines: ['«A»: el principio.', 'Muéstranos tu corazón.'] },
+    komaun_f: { weak: 'bolt', charge: { n: 'Rugido Un', p: 1.55 }, n: 'Un, guardián', m: 'komaun', b: { hp: 120, atk: 20, def: 16, spd: 9 }, sk: ['zarpa', 'escudo'], pas: ['contra'], h: 1.6, boss: 1, k: 1.7, lines: ['«Un»: el final.', '…'] },
     sinnombre: { n: 'Aldeano sin nombre', m: 'yukata', tint: 'kage', b: { hp: 80, atk: 16, def: 10, spd: 10 }, sk: ['mordisco'], h: 1.45 },
     sinnombre2: { n: 'Leñador sin nombre', m: 'shafu', tint: 'kage', b: { hp: 95, atk: 18, def: 11, spd: 9 }, sk: ['pedrada'], h: 1.45 },
-    zumiank: { n: '¿Zumian?', m: 'zumian', tint: 'kage', b: { hp: 140, atk: 17, def: 16, spd: 8 }, sk: ['empuje'], pas: ['cubrir'], h: 1.45, boss: 1, k: 1.5, lines: ['…', '¿Quién… eres?'] },
-    reybrote: { n: 'Rey Brote', m: 'c:reybrote0', b: { hp: 95, atk: 17, def: 11, mag: 16, spd: 9 }, sk: ['raices', 'mordisco'], boss: 1, k: 2.4, h: 2.3, lines: ['¡Mis raíces se comen los nombres!', 'Grrr…'] },
-    olvidra: { n: 'Olvidra, la Bestia del Olvido', m: 'c:olvidra0', b: { hp: 100, atk: 17, def: 12, mag: 19, spd: 9 }, sk: ['olvido', 'lodazal', 'sanasombra'], boss: 1, k: 2.6, h: 2.4, lines: ['Olvidar es descansar…', 'Duerme. Olvida.', '¿Cómo te llamabas?'] },
-    enredo: { n: 'Enredo, el Dragón de las Frases', m: 'c:enredo0', b: { hp: 96, atk: 19, def: 11, mag: 20, spd: 12 }, sk: ['enredar', 'chispazo'], boss: 1, k: 2.6, h: 2.4, lines: ['Palabras, palabras… ¡revueltas!', 'Tu frase no tiene sentido.'] },
-    ruidon: { n: 'Ruidón, el Gólem del Ruido', m: 'c:ruidon0', b: { hp: 120, atk: 21, def: 15, spd: 6 }, sk: ['ruido', 'pedrada'], boss: 1, k: 2.7, h: 2.6, lines: ['¡¡RUIDO!!', 'Nadie escucha a nadie.'] },
-    mudoni: { n: 'Mudoni, el Oni del Silencio', m: 'c:mudoni0', b: { hp: 110, atk: 22, def: 13, mag: 20, spd: 10 }, sk: ['callar', 'zarpazo'], boss: 1, k: 2.8, h: 2.5, lines: ['Shhh.', 'Las palabras duelen. Cállate.'] },
-    mugon: { n: 'Mugon, el Sin Nombre', m: 'monje', tint: 'mugon', b: { hp: 120, atk: 22, def: 14, mag: 24, spd: 13 }, sk: ['borrar', 'tinta'], boss: 1, k: 3.2, h: 1.75, lines: ['Sin nombres no hay dolor.', 'Yo también tuve once años.', 'Tu padre ya no te recuerda. ¿Duele?'] },
-    silencio: { n: 'El Silencio', m: 'c:levi5', tint: 'kage', b: { hp: 140, atk: 23, def: 15, mag: 25, spd: 11 }, sk: ['vacio', 'tinta', 'borrar'], boss: 1, k: 4.2, h: 4, lines: ['…', '……', 'NADA TIENE NOMBRE.'] }
+    zumiank: { weak: 'slash', charge: { n: 'Pisotón Sin Nombre', p: 1.55 }, n: '¿Zumian?', m: 'zumian', tint: 'kage', b: { hp: 140, atk: 17, def: 16, spd: 8 }, sk: ['empuje'], pas: ['cubrir'], h: 1.45, boss: 1, k: 1.5, lines: ['…', '¿Quién… eres?'] },
+    reybrote: { weak: 'impact', charge: { n: 'Raíz Devoradora', p: 1.55 }, n: 'Rey Brote', m: 'c:reybrote0', b: { hp: 95, atk: 17, def: 11, mag: 16, spd: 9 }, sk: ['raices', 'mordisco'], boss: 1, k: 2.4, h: 2.3, lines: ['¡Mis raíces se comen los nombres!', 'Grrr…'] },
+    olvidra: { weak: 'wind', charge: { n: 'Marea del Olvido', p: 1.55 }, n: 'Olvidra, la Bestia del Olvido', m: 'c:olvidra0', b: { hp: 100, atk: 17, def: 12, mag: 19, spd: 9 }, sk: ['olvido', 'lodazal', 'sanasombra'], boss: 1, k: 2.6, h: 2.4, lines: ['Olvidar es descansar…', 'Duerme. Olvida.', '¿Cómo te llamabas?'] },
+    enredo: { weak: 'fire', charge: { n: 'Gran Maraña', p: 1.55 }, n: 'Enredo, el Dragón de las Frases', m: 'c:enredo0', b: { hp: 96, atk: 19, def: 11, mag: 20, spd: 12 }, sk: ['enredar', 'chispazo'], boss: 1, k: 2.6, h: 2.4, lines: ['Palabras, palabras… ¡revueltas!', 'Tu frase no tiene sentido.'] },
+    ruidon: { weak: 'water', charge: { n: 'Estruendo', p: 1.55 }, n: 'Ruidón, el Gólem del Ruido', m: 'c:ruidon0', b: { hp: 120, atk: 21, def: 15, spd: 6 }, sk: ['ruido', 'pedrada'], boss: 1, k: 2.7, h: 2.6, lines: ['¡¡RUIDO!!', 'Nadie escucha a nadie.'] },
+    mudoni: { weak: 'bolt', charge: { n: 'Grito Mudo', p: 1.55 }, n: 'Mudoni, el Oni del Silencio', m: 'c:mudoni0', b: { hp: 110, atk: 22, def: 13, mag: 20, spd: 10 }, sk: ['callar', 'zarpazo'], boss: 1, k: 2.8, h: 2.5, lines: ['Shhh.', 'Las palabras duelen. Cállate.'] },
+    mugon: { weak: 'wind', charge: { n: 'Borrar el Mundo', p: 1.55 }, n: 'Mugon, el Sin Nombre', m: 'monje', tint: 'mugon', b: { hp: 120, atk: 22, def: 14, mag: 24, spd: 13 }, sk: ['borrar', 'tinta'], boss: 1, k: 3.2, h: 1.75, lines: ['Sin nombres no hay dolor.', 'Yo también tuve once años.', 'Tu padre ya no te recuerda. ¿Duele?'] },
+    silencio: { weak: 'kotodama', charge: { n: 'Nada', p: 1.75 }, n: 'El Silencio', m: 'c:levi5', tint: 'kage', b: { hp: 140, atk: 23, def: 15, mag: 25, spd: 11 }, sk: ['vacio', 'tinta', 'borrar'], boss: 1, k: 4.2, h: 4, lines: ['…', '……', 'NADA TIENE NOMBRE.'] }
   };
 
   // ---------------- amuletos (tienda de Tanuki) ----------------
@@ -213,7 +213,7 @@
       beats: [
         { t: 'Prólogo: el templo en la nieve', scene: [
           ['set', 'templo'], ['cast', [['monje', 1.4, 0, -.7], ['grulla', -2.6, .3, .9]]], ['cam', 'wide'],
-          ['title', 'El Nombre del Silencio', 'Kotodama'],
+          ['video', 'intro'], ['title', 'El Nombre del Silencio', 'Kotodama'],
           ['narr', 'Hay un templo en la ladera del Fuji donde la nieve cae tan despacio que parece pensar antes de tocar el suelo.'],
           ['narr', 'Ahí vive un monje que escribe goshuin para los viajeros. Nadie sabe su nombre. Nadie se lo ha preguntado en muchos años.'],
           ['move', 'grulla', -1.2, .4, 1.6],
@@ -246,7 +246,7 @@
         { t: 'La noche sin sonido', scene: [
           ['set', 'fest'], ['cast', [['kaito', -2.4, .4], ['zumian', -1.2, 1, .4], ['ino', -3.2, -.4, .6], ['padre', 1, -.2, -1.2], ['hozan', 2.6, .8, -1], ['ume', 3.8, -1, -.9]]], ['cam', 'wide'],
           ['join', 'zumian'], ['say', 'padre', '¡Kaito! ¿Estás bien? Esas cosas salieron del bosque…'],
-          ['narr', 'Entonces se apagó el sonido. No el ruido: el sonido. Los tambores siguieron golpeando y no se oía nada. La gente abría la boca y no salía nada.'],
+          ['video', 'hoshimura'], ['narr', 'Entonces se apagó el sonido. No el ruido: el sonido. Los tambores siguieron golpeando y no se oía nada. La gente abría la boca y no salía nada.'],
           ['fx', 'gong'], ['cast', [['kaito', -2.4, .4], ['zumian', -1.2, 1, .4], ['ino', -3.2, -.4, .6], ['padre', 0, .2, 1.2], ['hozan', 2.4, 1, -1], ['ume', 3.8, -1, -.9], ['mugon', 4.6, 0, -1.4]]],
           ['fx', 'kage', 'mugon'], ['cam', 'low', 4],
           ['say', 'mugon', 'Hoshimura. Un nombre pequeño. Pesa tan poco.'],
@@ -433,7 +433,7 @@
         { t: 'La historia de Ren', scene: [
           ['set', 'gion'], ['cast', [['kaito', -2.2, .3], ['ino', -3, -.4, .5], ['tengu', -1, -1.2, .4], ['geisha', 1.6, 0, -1.2]]], ['cam', 'wide'],
           ['say', 'geisha', 'Les contaré una historia. Las maiko aprendemos a contar historias con el abanico. Pero esta la contaré con la voz.'],
-          ['say', 'geisha', 'Ren era monje del templo de Hōzan. Se casó joven, y tuvo una hija. Se llamaba Sora: «cielo». Reía tan fuerte que los pájaros se callaban para escucharla.'],
+          ['video', 'sora'], ['say', 'geisha', 'Ren era monje del templo de Hōzan. Se casó joven, y tuvo una hija. Se llamaba Sora: «cielo». Reía tan fuerte que los pájaros se callaban para escucharla.'],
           ['say', 'geisha', 'Un invierno, Sora enfermó de fiebre. Ren le pidió a Hōzan que usara el *kotodama* para salvarla. Hōzan lloró, pero le dijo la verdad: ninguna palabra puede deshacer la muerte.'],
           ['say', 'geisha', 'Sora murió en primavera. Y Ren, para que dejara de dolerle, hizo lo más terrible que puede hacer un hombre que ama las palabras…'],
           ['say', 'geisha', 'Se borró a sí mismo el nombre de su hija. Y cuando ya no pudo recordarla, quiso que nadie tuviera que recordar nada. Que el mundo entero dejara de doler.'],
@@ -486,7 +486,7 @@
             ['say', 'kaito', '¡MAESTRO! ¡KUROGANE!', 'cry'],
             ['say', 'mugon', 'Ya no tiene nombre. Ya no duele. ¿Ves? Es un regalo.'],
             ['fx', 'kage', 'mugon'], ['hide', 'mugon']] }] },
-          after: [['leave', 'tengu'], ['set', 'asakusa'], ['cast', [['kaito', -1.4, .3, .2], ['ino', -2.6, -.4, .6], ['zumian', -.2, 1, -.2]]], ['cam', 'low', -1.4],
+          after: [['video', 'kurogane'], ['leave', 'tengu'], ['set', 'asakusa'], ['cast', [['kaito', -1.4, .3, .2], ['ino', -2.6, -.4, .6], ['zumian', -.2, 1, -.2]]], ['cam', 'low', -1.4],
             ['narr', 'Kurogane se deshizo en plumas negras que el viento se llevó. No quedó ni su nombre: cuando quise decirlo, sentí un hueco en la lengua.'],
             ['narr', 'Pero recordaba su voz. Recordaba su risa de cuervo. Y entendí que un nombre se puede robar… pero lo que alguien te enseñó, no.']] },
         { t: 'Fin de la segunda noche', scene: [
@@ -553,7 +553,7 @@
           ['say', 'zumian', 'Perdón. ¿Nos conocemos? Tienes cara de buena persona. Pero no… no te recuerdo.'],
           ['move', 'zumian', 4, 2, 1.2],
           ['narr', 'Y se fue caminando por la nieve, despacito, como cualquiera de los sin nombre. Llevaba en la mano un *onigiri* que no sabía para quién era.'],
-          ['leave', 'zumian'], ['back', 'zumian']] },
+          ['video', 'zumian'], ['leave', 'zumian'], ['back', 'zumian']] },
         { t: 'Mudoni, el Oni del Silencio', battle: { place: 'zojoji', t: 'Mudoni', sub: 'El Oni del Silencio', boss: 1, foes: [F('mudoni', 19, 0, 1), F('sinnombre', 18, 1, 0), F('sinnombre2', 18, 1, 2)],
           intro: [['say', 'mudoni', 'Shhh. Uno menos. Faltan pocos.'], ['say', 'ino', '¡Kaito! Yo voy adelante. Hoy yo te cubro.', 'angry']] },
           after: [['set', 'zojoji'], ['cast', [['kaito', -1.4, .3, .1], ['ino', -.1, .1, -.7], ['kitsune', -2.6, -.6, .6]]], ['cam', 'low', -1],
@@ -666,7 +666,7 @@
           ['say', 'hozan', 'Ren… bienvenido a casa, hijo. Sora estaría orgullosa.'],
           ['say', 'padre', 'Disculpa, joven. ¿Tú nos salvaste? Tienes… la mirada de alguien que conozco. Toma: es una espada que no pude terminar. Siento que es tuya.'],
           ['say', 'kaito', 'Gracias, señor. Es… es una buena espada.', 'cry'],
-          ['narr', 'Mi padre no recordaba mi nombre. Nadie lo recordaba. Ni yo mismo. Lo había entregado, y el Silencio se lo había llevado para siempre.'],
+          ['video', 'final'], ['narr', 'Mi padre no recordaba mi nombre. Nadie lo recordaba. Ni yo mismo. Lo había entregado, y el Silencio se lo había llevado para siempre.'],
           ['say', 'zumian', 'Oye. No sé cómo te llamas. Es rarísimo. Lo tengo en la punta de la lengua y no sale.'],
           ['say', 'zumian', 'Pero sé que eres mi mejor amigo. Eso no me lo puede borrar nadie.', 'happy'],
           ['say', 'ino', 'Para eso no hacen falta nombres. Corremos derecho. Siempre juntos.'],
@@ -718,5 +718,38 @@
     { k: 'silencio', at: 11, d: 'El libro negro de Mugon, que ya no obedece a nadie.' }
   ];
 
-  window.KRPG = { HEROES, WHO, SKILLS, PASSIVES, FOES, OMAMORI, PLACES, WORDS, NIGHTS, CHAPTERS, EPILOGUE, CODEX, PORT };
+
+  // ---------------- llaves, lugares sellados y reliquias ----------------
+  // Las llaves se ganan al terminar un capítulo; abren lugares sellados de capítulos anteriores.
+  const KEYS = {
+    pluma: { n: 'Pluma de Kurogane', kan: '羽', c: '#5a6aa8', at: 2, d: 'Te deja planear sobre barrancos y precipicios.' },
+    plato: { n: 'Plato del Kappa', kan: '皿', c: '#3aa88a', at: 3, d: 'Te deja cruzar aguas profundas sin hundirte.' },
+    tambor: { n: 'Tambor del Trueno', kan: '雷', c: '#e8b02a', at: 6, d: 'Su trueno rompe rocas y despierta lo que duerme.' },
+    escama: { n: 'Escama de Ryūjin', kan: '鱗', c: '#2a8ad8', at: 7, d: 'Te deja respirar bajo el agua.' },
+    rama: { n: 'Rama del Kodama', kan: '枝', c: '#4aa84a', at: 9, d: 'Los bosques que cierran el paso se abren ante ella.' }
+  };
+  const RELICS = {
+    campana: { n: 'Campana de Hoshimura', kan: '鐘', c: '#c8a04a', b: { hp: .25, def: .1 }, d: '+25% vida, +10% defensa' },
+    tsuba: { n: 'Tsuba de Tetsu', kan: '鍔', c: '#c84a3a', b: { atk: .22 }, d: '+22% ataque' },
+    piedra: { n: 'Piedra del río', kan: '石', c: '#6a8aa8', b: { def: .22, hp: .08 }, d: '+22% defensa, +8% vida' },
+    hoja: { n: 'Hoja del primer cedro', kan: '葉', c: '#4aa84a', b: { spd: .18, hp: .15 }, d: '+18% rapidez, +15% vida' },
+    espejo: { n: 'Espejo de agua', kan: '鏡', c: '#5ad0e8', b: { mag: .3 }, d: '+30% magia' },
+    cascabel: { n: 'Cascabel de Inari', kan: '鈴', c: '#e8603a', b: { atk: .12, mag: .12, spd: .12 }, d: '+12% ataque, magia y rapidez' }
+  };
+  const SEALS = [
+    { id: 'campana', ch: 0, key: 'tambor', t: 'La campana enterrada', place: 'gris', foes: [F('reybrote', 16, 0, 1), F('chispa', 15, 1, 0), F('chispa', 15, 1, 2)],
+      intro: [['say', 'kaito', 'Debajo de estas piedras sonaba la campana del templo de Hoshimura. Con el tambor del trueno… ¡ahora sí!', 'focus']] },
+    { id: 'tsuba', ch: 1, key: 'pluma', t: 'El barranco de los cuervos', place: 'bosque', foes: [F('tengu_il', 8, 0, 0), F('tengu_il', 8, 0, 2), F('pegi', 9, 1, 1)],
+      intro: [['say', 'kaito', 'Al otro lado del barranco brilla algo de hierro… Con la pluma de Kurogane puedo planear hasta allá.', 'focus']] },
+    { id: 'piedra', ch: 1, key: 'plato', t: 'Bajo el puente de ceniza', place: 'puente', foes: [F('nessi', 10, 0, 1), F('koral', 9, 1, 0), F('koral', 9, 1, 2)],
+      intro: [['say', 'ino', 'El agua bajo el puente es demasiado honda… pero con el plato del kappa no nos hundimos. ¡Vamos!']] },
+    { id: 'hoja', ch: 2, key: 'rama', t: 'El cedro que no deja pasar', place: 'kurama', foes: [F('olvidra', 22, 0, 1), F('jagu', 21, 1, 0), F('linci', 21, 1, 2)],
+      intro: [['say', 'kaito', 'Las raíces de este cedro cerraban el camino. La rama del kodama les pide permiso… y se apartan.', 'focus']] },
+    { id: 'espejo', ch: 3, key: 'escama', t: 'El fondo del río Kamo', place: 'rio', foes: [F('enredo', 18, 0, 1), F('nessi', 17, 1, 0), F('koral', 17, 1, 2)],
+      intro: [['say', 'kaito', 'Con la escama de Ryūjin puedo respirar bajo el agua. Algo nos mira desde el fondo del río…', 'focus']] },
+    { id: 'cascabel', ch: 4, key: 'tambor', t: 'La puerta mil y uno', place: 'inari', foes: [F('kitsu_il', 16, 0, 0), F('kitsu_il', 16, 0, 2), F('galo', 17, 1, 1)],
+      intro: [['say', 'kaito', 'Hay una puerta de piedra que nunca se abría. Si el trueno la despierta…', 'focus']] }
+  ];
+
+  window.KRPG = { KEYS, RELICS, SEALS, HEROES, WHO, SKILLS, PASSIVES, FOES, OMAMORI, PLACES, WORDS, NIGHTS, CHAPTERS, EPILOGUE, CODEX, PORT };
 })();

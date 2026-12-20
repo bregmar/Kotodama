@@ -43,20 +43,22 @@
   // ---------------- guardado ----------------
   const R = { fast: 1 }; // estado de la sesión
   const save = () => { try { R.P.rpg.t = Date.now(); K.save && K.save(); } catch (e) { console.warn('rpg save', e); } };
-  const st = (P) => { const s = P.rpg = P.rpg || {}; s.v = 1; s.ch = s.ch || 0; s.st = s.st || 0; s.xp = s.xp || {}; s.team = s.team || null; s.ryo = s.ryo || 0; s.om = s.om || {}; s.inv = s.inv || {}; s.won = s.won || {}; s.words = s.words || { ok: 0, n: 0 }; s.join = s.join || []; s.gone = s.gone || []; if (!s.join.length) { s.join = ['kaito']; s.team = { kaito: [0, 1] }; } return s; };
+  const st = (P) => { const s = P.rpg = P.rpg || {}; s.v = 1; s.ch = s.ch || 0; s.st = s.st || 0; s.xp = s.xp || {}; s.team = s.team || null; s.ryo = s.ryo || 0; s.om = s.om || {}; s.inv = s.inv || {}; s.won = s.won || {}; s.words = s.words || { ok: 0, n: 0 }; s.join = s.join || []; s.gone = s.gone || []; s.keys = s.keys || {}; s.rel = s.rel || {}; s.seal = s.seal || {}; for (const [k, v] of Object.entries(D().KEYS || {})) if (s.ch > v.at) s.keys[k] = 1; if (!s.join.length) { s.join = ['kaito']; s.team = { kaito: [0, 1] }; } return s; };
   const prac = (P) => { const x = P.stats || {}; return x.prac !== undefined ? x.prac : (x.lessons || 0); };
 
   // ---------------- niveles y estadísticas ----------------
-  const XPN = (lv) => Math.round(36 * Math.pow(lv, 1.55)); // experiencia para pasar de lv a lv+1
+  const ELN = { fire: 'fuego', water: 'agua', bolt: 'rayo', wind: 'viento', slash: 'espada', claw: 'garras', impact: 'golpes de sumo', kotodama: 'el Kotodama' };
+  const XPN = (lv) => Math.round(36 * Math.pow(lv, 1.42)); // experiencia para pasar de lv a lv+1
   const lvOf = (xp) => { let lv = 1; while (lv < 60 && xp >= XPN(lv)) { xp -= XPN(lv); lv++; } return { lv, rest: xp, need: XPN(lv) }; };
   const statsAt = (b, lv, k = 1) => { const g = (lv - 1); return { hp: Math.round(b.hp * (1 + .115 * g) * k), atk: Math.round(b.atk * (1 + .095 * g) * (k > 1 ? 1 + (k - 1) * .35 : 1)), def: Math.round(b.def * (1 + .09 * g)), mag: Math.round((b.mag || b.atk) * (1 + .095 * g)), spd: Math.round(b.spd * (1 + .035 * g)) }; };
   const omOf = (id) => { const O = D().OMAMORI; return O[R.S.om[id]] || null; };
   const heroUnit = (id) => { const H = D().HEROES[id], L = lvOf(R.S.xp[id] || 0), s = statsAt(H.b, L.lv), om = omOf(id);
     if (om) for (const [k, v] of Object.entries(om.b)) s[k] = Math.round(s[k] * (1 + v));
+    const rid = Object.keys(R.S.rel || {}).find(r => R.S.rel[r] === id), rl = rid && (D().RELICS || {})[rid]; if (rl) for (const [k, v] of Object.entries(rl.b)) s[k] = Math.round(s[k] * (1 + v));
     return { id, hero: 1, side: 0, n: H.n, m: H.m, c: H.c, kan: H.kan, lv: L.lv, max: s.hp, hp: s.hp, atk: s.atk, def: s.def, mag: s.mag, spd: s.spd,
       sk: H.sk.filter(x => x[1] <= L.lv).map(x => x[0]), pas: (H.pas || []).filter(x => (x[1] || 1) <= L.lv).map(x => x[0] || x), ult: H.ult, om: om && om.id }; };
   const foeUnit = (f, lvAdd = 0) => { const E = D().FOES[f[0]], lv = Math.max(1, (f[1] || 1) + lvAdd), s = statsAt(E.b, lv, E.boss ? (E.k || 2.6) : 1);
-    return { id: f[0], side: 1, n: E.n, m: E.m, c: E.c || '#7b3fbf', kan: E.kan || '影', lv, max: s.hp, hp: s.hp, atk: s.atk, def: s.def, mag: s.mag, spd: s.spd, sk: E.sk.slice(), pas: (E.pas || []).slice(), boss: !!E.boss, h: E.h || (E.boss ? 2.4 : 1.4), tint: E.tint, row: f[2] || 0, col: f[3] == null ? 1 : f[3], lines: E.lines, ultHp: E.ult }; };
+    return { id: f[0], side: 1, n: E.n, m: E.m, c: E.c || '#7b3fbf', kan: E.kan || '影', lv, max: s.hp, hp: s.hp, atk: s.atk, def: s.def, mag: s.mag, spd: s.spd, sk: E.sk.slice(), pas: (E.pas || []).slice(), boss: !!E.boss, h: E.h || (E.boss ? 2.4 : 1.4), tint: E.tint, row: f[2] || 0, col: f[3] == null ? 1 : f[3], lines: E.lines, ultHp: E.ult, weak: E.weak, charge: E.charge, turns: 0 }; };
 
   // =====================================================================
   //                       ESCENARIO 3D (un solo renderer)
@@ -267,6 +269,7 @@
         else if (k === 'hide') { const o = cast.get(a[0]); if (o) { await fadeOut(o); } }
         else if (k === 'fx') { const o = cast.get(a[1]); const p = o ? o.position.clone().setY(1) : new (T().Vector3)(0, 1, 0); if (a[0] === 'kage') { FX.ring(p.clone().setY(.05), '#7a3cff', 5, 1); FX.sparks(p, '#a070ff', 30, 4, 1.2, 1); SX.magic(); } else if (a[0] === 'luz') { FX.pillar(p, '#ffe9a8', 8, 1.6); SX.shing(); } else if (a[0] === 'piedra') { if (o) tintObj(o, '#8a8a8a'); SX.hit(true); Stage.shake = .5; } else if (a[0] === 'gong') SX.gong(); else if (a[0] === 'kanji') FX.kanji(p.clone().setY(2.6), a[2] || '言', a[3] || '#ffcf4a'); }
         else if (k === 'title') { await titleCard(a[0], a[1]); }
+        else if (k === 'video') { await playVideo(a[0]); }
         else if (k === 'word') { await wordCard(a[0]); }
         else if (k === 'join') { joinHero(a[0]); await toastBig(`${esc(D().HEROES[a[0]].n)} se une al grupo`, D().HEROES[a[0]]); }
         else if (k === 'leave') { leaveHero(a[0]); }
@@ -296,6 +299,12 @@
   const walkTo = (o, x, z, spd = 3) => { const p0 = o.position.clone(), p1 = new (T().Vector3)(x, 0, z), d = p0.distanceTo(p1); if (d < .01) return Promise.resolve(); const ang = Math.atan2(p1.x - p0.x, p1.z - p0.z);
     o.rotation.y = ang; o.userData.mv = 1; return Stage.tween(d / spd, (k) => { o.position.lerpVectors(p0, p1, k); }, null, () => { o.userData.mv = 0; }); };
   const titleCard = (t, sub) => new Promise(res => { const e = document.createElement('div'); e.className = 'rp-title'; e.innerHTML = `<div><small>${esc(sub || '')}</small><b>${esc(t)}</b><i></i></div>`; ov.appendChild(e); SX.gong(); setTimeout(() => { e.classList.add('out'); setTimeout(() => { e.remove(); res(); }, 600); }, 2600 / (R.fast || 1)); });
+  // video cinemático a pantalla completa (img/rpg/vid/<n>.mp4); si no existe o falla, se salta solo
+  const playVideo = (n) => new Promise(async (res) => { let ok = false; try { const r = await fetch(`img/rpg/vid/${n}.mp4`, { method: 'HEAD' }); ok = r.ok; } catch (e) { } if (!ok) return res();
+    const w = document.createElement('div'); w.className = 'rp-vid'; w.innerHTML = `<video playsinline preload="auto" src="img/rpg/vid/${n}.mp4"></video><button class="rp-vskip">Saltar</button>`; ov.appendChild(w); const v = w.querySelector('video'); Stage.paused = true; try { K.MUS && K.MUS.stop && K.MUS.stop(); } catch (e) { }
+    let done = false; const end = () => { if (done) return; done = true; R.onAdv = prevAdv; v.pause(); w.classList.add('out'); Stage.paused = false; setTimeout(() => { w.remove(); res(); }, 400); };
+    const prevAdv = R.onAdv; R.onAdv = end; v.onended = end; v.onerror = end; w.querySelector('.rp-vskip').onclick = (e) => { e.stopPropagation(); S('back'); end(); };
+    v.play().catch(() => { v.muted = true; v.play().catch(end); }); });
   const toastBig = (html, H) => new Promise(res => { const e = document.createElement('div'); e.className = 'rp-join'; e.innerHTML = `${H ? crest(H, 84) : ''}<b>${html}</b>`; ov.appendChild(e); S('fanfare'); setTimeout(() => { e.classList.add('out'); setTimeout(() => { e.remove(); res(); }, 500); }, 2100); });
   // palabra del capítulo: en español, en japonés (la historia pasa en Japón) y en el idioma que estudias
   const wordCard = (wk) => new Promise(res => { const W = D().WORDS[wk]; if (!W) return res(); const lang = R.P.lang || 'en', tl = W[lang] || W.en, LN = K.lang ? K.lang(lang) : { name: lang };
@@ -334,9 +343,9 @@
       <div class="rp-cmd" id="cmd"></div>
       <div class="rp-tog"><button id="aut" class="${R.auto ? 'on' : ''}">${IC.auto}<small>Auto</small></button><button id="spd" class="${R.fast > 1 ? 'on' : ''}">${IC.fast}<small>${R.fast > 1 ? '×2' : '×1'}</small></button></div></div>
       <div class="rp-msg" id="msg"></div>`;
-    const card = (u) => `<div class="rp-u ${u.side ? 'f' : ''} ${u.boss ? 'boss' : ''}" data-u="${U.indexOf(u)}">${crest(u, 38)}<div class="rp-ui"><b>${esc(u.n)} <small>Nv ${u.lv}</small></b><span class="rp-hp"><i style="width:100%"></i></span></div></div>`;
+    const card = (u) => `<div class="rp-u ${u.side ? 'f' : ''} ${u.boss ? 'boss' : ''}" data-u="${U.indexOf(u)}">${crest(u, 38)}<div class="rp-ui"><b>${esc(u.n)} <small>Nv ${u.lv}</small></b><span class="rp-hp"><i style="width:100%"></i></span>${u.side && u.weak ? `<em class="rp-wk">Débil: ${ELN[u.weak] || u.weak}</em>` : ''}</div></div>`;
     ov.insertAdjacentHTML('beforeend', hudHTML());
-    const upd = () => U.forEach((u, i) => { const e = ov && ov.querySelector(`[data-u="${i}"]`); if (!e) return; const p = clamp(u.hp / u.max, 0, 1); e.querySelector('.rp-hp i').style.width = (p * 100) + '%'; e.classList.toggle('low', p < .3 && p > 0); e.classList.toggle('ko', u.hp <= 0); e.classList.toggle('sil', !!u.sil); });
+    const upd = () => U.forEach((u, i) => { const e = ov && ov.querySelector(`[data-u="${i}"]`); if (!e) return; const p = clamp(u.hp / u.max, 0, 1); e.querySelector('.rp-hp i').style.width = (p * 100) + '%'; e.classList.toggle('low', p < .3 && p > 0); e.classList.toggle('ko', u.hp <= 0); e.classList.toggle('sil', !!u.sil); e.classList.toggle('shd', u.shield > 0); e.classList.toggle('chg', !!u.charging); });
     let gauge = s.kg || 0, endNow = false; const setG = (v) => { gauge = clamp(v, 0, 100); const f = $('#kfill'); if (f) f.style.height = gauge + '%'; const b = $('#kbtn'); if (b) { b.disabled = gauge < 100 || !alive(heroes()).length; b.classList.toggle('ready', gauge >= 100); } };
     setG(B0.tutorialK ? 100 : Math.max(30, s.kg || 0));
     $('[data-r=back]').onclick = async () => { if (await confirmBox('¿Salir de la batalla?', 'Si sales ahora, no ganas experiencia.', 'Salir', 'Seguir peleando')) { endNow = 'quit'; } };
@@ -375,7 +384,7 @@
     const pasOf = (u, p) => u.pas.includes(p);
     const atkOf = (u, sk) => (sk.mag ? u.mag : u.atk) * (u.buf.atk ? 1.3 : 1);
     const defOf = (u) => u.def * (u.buf.def ? 1.45 : 1) * (u.guard ? 1.6 : 1);
-    const dmgCalc = (a, t, sk, mult = 1) => { let d = atkOf(a, sk) * (sk.p || 1) * 42 / (42 + defOf(t)) * rnd(.9, 1.1) * mult; if (t.row === 1 && sk.k === 'm' && !sk.pierce) d *= .9; if (DATA.WEAK && t.weak && t.weak === sk.el) d *= 1.4; return Math.max(1, Math.round(d)); };
+    const dmgCalc = (a, t, sk, mult = 1) => { let d = atkOf(a, sk) * (sk.p || 1) * 42 / (42 + defOf(t)) * rnd(.9, 1.1) * mult; if (t.row === 1 && sk.k === 'm' && !sk.pierce) d *= .9; if (t.weak && (t.weak === sk.fx || (t.weak === 'kotodama' && sk.kot))) d *= 1.5; if (t.shield > 0 && !(t.weak && t.weak === sk.fx) && !sk.kot) d *= .45; return Math.max(1, Math.round(d)); };
     // Golpe a tiempo: un aro se cierra sobre el objetivo; tocar justo a tiempo = golpe crítico (opcional)
     let tapAt = 0; const onTap = (e) => { if (e.target.closest && e.target.closest('button')) return; tapAt = performance.now(); };
     ov.addEventListener('pointerdown', onTap); const onKeyT = (e) => { if (e.key === ' ' || e.key === 'Enter' || e.key === 'a' || e.key === 'A') tapAt = performance.now(); }; window.addEventListener('keydown', onKeyT);
@@ -399,6 +408,10 @@
       if (t.o && t.hp > 0) { const dir = t.side ? 1 : -1, x0 = t.home ? t.home[0] : t.o.position.x; Stage.tween(.35, (k) => { t.o.position.x = x0 + dir * Math.sin(k * Math.PI) * .35; }); }
       pop(t, (crit > 1 ? '<small>' + (tm > 1 ? '¡A tiempo!' : '¡Crítico!') + '</small>' : '') + d, (t.side ? 'dmg' : 'hurt') + (crit > 1 ? ' crit' : ''));
       setG(gauge + ((a.side ? 5 : 8) * (sk.area ? .6 : 1)) + (tm > 1 || bl < 1 ? 6 : 0)); upd();
+      if (t.weak && t.weak === sk.fx && t.hp > 0) { pop(t, '¡Débil!', 'sk'); if (t.shield > 0) { t.shield = 0; pop(t, '¡Escudo roto!', 'sk'); FX.ring(hp, '#ffffff', 4, .5, false); SX.shing(); upd(); } }
+      if (sk.kot && t.shield > 0) { t.shield = 0; pop(t, '¡Escudo roto!', 'sk'); upd(); }
+      if (t.boss && !t.ph2 && t.hp > 0 && t.hp <= t.max * .5) { t.ph2 = 1; t.atk = Math.round(t.atk * 1.2); t.spd = Math.round(t.spd * 1.12); t.shield = 2; await sleep(250); pop(t, '¡Furia!', 'say'); SX.gong(); Stage.shake = .7; FX.pillar(t.o.position.clone(), '#b080ff', 7, 1.4);
+        msg(`<b style="color:${t.c}">${esc(t.n)}</b> · se cubre con un escudo de sombra. Rómpelo ${t.weak ? 'con <b>' + (ELN[t.weak] || t.weak) + '</b>' : 'con el <b>Kotodama</b>'}`); upd(); await sleep(900); }
       if (t.hp <= 0) await koUnit(t);
       // pasiva: contraataque
       else if (sk.k === 'm' && pasOf(t, 'contra') && !opt.counter && Math.random() < .5 && a.hp > 0 && t.o && a.o) { await sleep(250); pop(t, 'Contra', 'sk'); act(t.o, 'punch'); SX.slash(); await sleep(200); await hitOne(t, a, DS.tajo || { p: .6, k: 'm' }, .6, { counter: 1 }); }
@@ -409,7 +422,10 @@
       if (!t.hero && t.o) { const o = t.o; const mats = []; o.traverse(x => { if (x.isMesh && x.material) (Array.isArray(x.material) ? x.material : [x.material]).forEach(m => { m.transparent = true; mats.push(m); }); });
         FX.sparks(o.position.clone().setY(.8), '#b49aff', 30, 3, 1.2, -2); Stage.tween(.8, (k) => { mats.forEach(m => m.opacity = 1 - k); o.position.y = -k * .3; }, null, () => { o.visible = false; }); } };
     const doAction = async (a, forced, mult = 1) => { if (a.hp <= 0 || endNow) return;
-      if (a.stun) { a.stun = 0; pop(a, 'Aturdido', 'miss'); await sleep(500); return; }
+      if (a.stun) { a.stun = 0; if (a.charging) { a.charging = 0; pop(a, '¡Interrumpido!', 'sk'); SX.guard(); } else pop(a, 'Aturdido', 'miss'); await sleep(500); return; }
+      if (a.boss && !a.hero) { a.turns = (a.turns || 0) + 1; if (a.shield > 0) a.shield--; const CH = a.charge || { n: 'Golpe del Vacío', p: 1.55 };
+        if (a.charging) { a.charging = 0; forced = ['charge', { n: CH.n, k: 'r', p: CH.p, area: 'all', fx: CH.fx || 'impact', col: CH.col || '#b080ff' }]; Stage.shake = .8; }
+        else if (a.turns % 3 === 0) { a.charging = 1; pop(a, 'Cargando…', 'say'); FX.pillar(a.o.position.clone(), '#ff4a6a', 6, 1.2); SX.taiko(); msg(`<b style="color:${a.c}">${esc(a.n)}</b> carga <b>${esc(CH.n)}</b>. ¡Aturde para interrumpir, cura o prepárate para bloquear!`); upd(); await sleep(1100); return; } }
       if (a.sil > 0) { a.sil--; upd(); pop(a, 'Silencio…', 'miss'); await sleep(550); return; }
       let pickd = forced; if (!pickd && a.hero && !R.auto) pickd = await command(a); if (endNow) return; if (pickd === 'k') { await kotodama(a); return; }
       const [skId, sk] = pickd || choose(a); if (!sk) return; const tg = pickTargets(a, sk); if (!tg.length) return; a.used[sk.id || sk.n] = 1; if (sk.k === 'revive') a.used.revive = 1;
@@ -460,7 +476,7 @@
       // cinemática
       const band = document.createElement('div'); band.className = 'rp-cut'; band.style.setProperty('--c', u.c); band.innerHTML = `${crest(u, 120)}<div><small>${ok ? 'Kotodama' : 'Kotodama débil'}</small><b>${esc(ult.n)}</b></div><span class="rp-cutk">言霊</span>`; ov.appendChild(band); SX.shing(); try { K.VOZ && K.VOZ.say(u.m, 'festeja'); } catch (e) { }
       Stage.slow = .25; FX.pillar(u.o.position, u.c, 7, 1.4); FX.kanji(u.o.position.clone().setY(3.2), '言', u.c); await sleep(1100); Stage.slow = 1; band.classList.add('out'); setTimeout(() => band.remove(), 500);
-      await doAction(u, [u.ult, Object.assign({ id: u.ult }, ult)], mult); };
+      await doAction(u, [u.ult, Object.assign({ id: u.ult, kot: 1 }, ult)], mult); };
     const pickHero = (hs) => new Promise(res => { const e = document.createElement('div'); e.className = 'rp-pick'; e.innerHTML = `<div class="rp-pickb"><b>¿Quién usa el Kotodama?</b><div class="rp-pl">${hs.map((u, i) => `<button data-i="${i}" style="--c:${u.c}">${crest(u, 64)}<span>${esc(u.n)}</span><small>${esc((DATA.SKILLS[u.ult] || {}).n || '')}</small></button>`).join('')}</div><button class="rp-btn ghost" data-x>Ahora no</button></div>`; ov.appendChild(e); Stage.paused = true;
       e.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { S('select'); e.remove(); Stage.paused = false; res(hs[+b.dataset.i]); }); e.querySelector('[data-x]').onclick = () => { e.remove(); Stage.paused = false; res(null); }; });
     const wordQuiz = () => new Promise(res => { const Q = R.P, all = (K.items && K.items(Q)) || {}, good = (id) => all[id] && all[id].es && all[id].tgt && all[id].ty !== 's' && all[id].tgt.length < 26;
@@ -512,7 +528,7 @@
     e.querySelector('[data-y]').onclick = () => { e.remove(); Stage.paused = false; res(true); }; e.querySelector('[data-n]').onclick = () => { e.remove(); Stage.paused = false; res(false); }; });
 
   // recompensas: experiencia para todos (los que pelearon, completa), ryō
-  const reward = async (B0, res, mult = 1) => { const s = R.S, foes = res.units.filter(u => u.side === 1); const xp = Math.round(foes.reduce((a, u) => a + (12 + u.lv * 7) * (u.boss ? 4 : 1), 0) * mult), ryo = Math.round(foes.reduce((a, u) => a + 6 + u.lv * 2 * (u.boss ? 5 : 1), 0) * mult);
+  const reward = async (B0, res, mult = 1) => { const s = R.S, foes = res.units.filter(u => u.side === 1); const xp = Math.round(foes.reduce((a, u) => a + (12 + u.lv * 7) * (u.boss ? 4 : 1), 0) * mult * 1.2), ryo = Math.round(foes.reduce((a, u) => a + 6 + u.lv * 2 * (u.boss ? 5 : 1), 0) * mult);
     const fought = res.units.filter(u => u.hero && !u.guest).map(u => u.id); const before = {}; avail().forEach(id => { before[id] = lvOf(s.xp[id] || 0).lv; s.xp[id] = (s.xp[id] || 0) + Math.round(xp * (fought.includes(id) ? 1 : .5)); });
     s.ryo += ryo; save(); const ups = avail().filter(id => lvOf(s.xp[id]).lv > before[id]);
     await new Promise(r => { const e = document.createElement('div'); e.className = 'rp-res'; const H = D().HEROES;
@@ -548,12 +564,12 @@
   const map = () => { bgOnly(); music('ginkakuji'); const s = R.S, C = D().CHAPTERS, N = D().NIGHTS;
     const node = (c, i) => { const open = i <= s.ch, lockL = i <= s.ch && have() < need(i), done = i < s.ch; return `<button class="rp-node ${done ? 'done' : ''} ${i === s.ch ? 'cur' : ''} ${open ? '' : 'lock'}" data-c="${i}" style="--c:${c.c || '#c8a04a'}"><span class="rp-nk">${open ? esc(c.kan || '章') : IC.lock}</span><span class="rp-nt"><small>Capítulo ${i + 1} · ${esc(c.place)}</small><b>${open ? esc(c.t) : '???'}</b>${lockL ? `<em>Practica ${need(i) - have()} lección${need(i) - have() === 1 ? '' : 'es'} más</em>` : done ? '<em class="ok">Completado</em>' : i === s.ch ? '<em class="go">¡Sigue aquí!</em>' : ''}<i>Nivel sugerido ${c.lv}</i></span></button>`; };
     mount('rp-map', `<div class="rp-mbg"></div>${top('El Nombre del Silencio', s.mode === 'jugar' ? 'Solo jugar' : 'Con idioma')}
-      <div class="rp-tools"><button data-t="team">${IC.team}<span>Escuadrón</span></button><button data-t="shop">${IC.shop}<span>Tienda</span></button><button data-t="book">${IC.book}<span>Crónica</span></button><button data-t="mode">${IC.gear}<span>Modo</span></button></div>
+      <div class="rp-tools"><button data-t="team">${IC.team}<span>Escuadrón</span></button><button data-t="shop">${IC.shop}<span>Tienda</span></button><button data-t="tre"><i class="rp-ti">宝</i><span>Tesoros</span></button><button data-t="book">${IC.book}<span>Crónica</span></button><button data-t="mode">${IC.gear}<span>Modo</span></button></div>
       <div class="rp-scroll">${N.map(n => `<section class="rp-night"><h3><span>${esc(n.kan)}</span>${esc(n.t)}<small>${esc(n.sub)}</small></h3><div class="rp-nodes">${C.map((c, i) => c.night === n.id ? node(c, i) : '').join('')}</div></section>`).join('')}
       ${s.ch >= C.length ? `<section class="rp-night"><h3><span>終</span>Fin</h3><div class="rp-nodes"><button class="rp-node done" data-ep><span class="rp-nk">終</span><span class="rp-nt"><b>Ver el epílogo otra vez</b></span></button></div></section>` : ''}</div>`);
     $('[data-r=back]').onclick = title;
     $$('[data-c]').forEach(b => b.onclick = () => { const i = +b.dataset.c; if (i > s.ch) { S('wrong'); K.toast && K.toast('Termina el capítulo anterior'); return; } if (have() < need(i)) { S('wrong'); return gate(i); } S('select'); chapter(i); });
-    $$('[data-t]').forEach(b => b.onclick = async () => { S('select'); const t = b.dataset.t; if (t === 'team') squad(map); else if (t === 'shop') shop(map); else if (t === 'book') chronicle(); else { await chooseMode(); map(); } });
+    $$('[data-t]').forEach(b => b.onclick = async () => { S('select'); const t = b.dataset.t; if (t === 'team') squad(map); else if (t === 'shop') shop(map); else if (t === 'tre') treasures(map); else if (t === 'book') chronicle(); else { await chooseMode(); map(); } });
     const ep = $('[data-ep]'); if (ep) ep.onclick = () => runEpilogue();
     const cur = $('.rp-node.cur'); if (cur) setTimeout(() => cur.scrollIntoView({ block: 'center', behavior: 'smooth' }), 200); };
   const gate = (i) => { const e = document.createElement('div'); e.className = 'rp-conf'; const n = need(i) - have();
@@ -563,11 +579,31 @@
   const chapter = (i) => { bgOnly(); const s = R.S, C = D().CHAPTERS[i], cur = i === s.ch ? s.st : i < s.ch ? C.beats.length : 0;
     mount('rp-chap', `<div class="rp-chbg" style="--c:${C.c || '#c8a04a'}"><span>${esc(C.kan || '')}</span></div>${top(`Capítulo ${i + 1}`, esc(C.place))}
       <div class="rp-chh"><h2>${esc(C.t)}</h2><p>${esc(C.sum || '')}</p></div>
-      <div class="rp-beats">${C.beats.map((b, j) => { const done = j < cur, open = j <= cur; const ic = b.battle ? (b.battle.boss ? IC.boss : IC.sword) : IC.scroll; return `<button class="rp-beat ${done ? 'done' : ''} ${j === cur ? 'cur' : ''} ${open ? '' : 'lock'} ${b.battle && b.battle.boss ? 'boss' : ''}" data-b="${j}"><span class="rp-bi">${open ? ic : IC.lock}</span><span><b>${open ? esc(b.t) : '???'}</b><small>${b.battle ? (b.battle.boss ? 'Jefe' : 'Batalla') + ' · enemigos nivel ' + Math.max(...b.battle.foes.map(f => f[1] || 1)) : 'Historia'}</small></span>${j === cur ? '<em>¡Aquí!</em>' : ''}</button>`; }).join('')}</div>
+      <div class="rp-beats">${C.beats.map((b, j) => { const done = j < cur, open = j <= cur; const ic = b.battle ? (b.battle.boss ? IC.boss : IC.sword) : IC.scroll; return `<button class="rp-beat ${done ? 'done' : ''} ${j === cur ? 'cur' : ''} ${open ? '' : 'lock'} ${b.battle && b.battle.boss ? 'boss' : ''}" data-b="${j}"><span class="rp-bi">${open ? ic : IC.lock}</span><span><b>${open ? esc(b.t) : '???'}</b><small>${b.battle ? (b.battle.boss ? 'Jefe' : 'Batalla') + ' · enemigos nivel ' + Math.max(...b.battle.foes.map(f => f[1] || 1)) + (open && b.battle.boss ? weakTxt(b.battle) : '') : 'Historia'}</small></span>${j === cur ? '<em>¡Aquí!</em>' : ''}</button>`; }).join('')}${sealsHTML(i)}</div>
       <div class="rp-chb"><button class="rp-btn" data-x="team">${IC.team}<span>Escuadrón</span></button><button class="rp-btn" data-x="path">${IC.path}<span>Senderos<small>Entrena y gana ryō</small></span></button></div>`);
     $('[data-r=back]').onclick = map;
     $$('[data-b]').forEach(b => b.onclick = () => { const j = +b.dataset.b; if (j > cur) { S('wrong'); return; } S('select'); runBeat(i, j); });
-    $('[data-x=team]').onclick = () => { S('select'); squad(() => chapter(i)); }; $('[data-x=path]').onclick = () => { S('select'); paths(i); }; };
+    $('[data-x=team]').onclick = () => { S('select'); squad(() => chapter(i)); }; $('[data-x=path]').onclick = () => { S('select'); paths(i); };
+    $$('[data-seal]').forEach(b => b.onclick = () => { const z = D().SEALS[+b.dataset.seal], K2 = D().KEYS[z.key]; if (!s.keys[z.key]) { S('wrong'); sealInfo(z, K2); return; } S('select'); runSeal(z, i); }); };
+  // lugares sellados: se abren con una llave que se gana más adelante en la historia
+  const weakTxt = (B) => { const E = D().FOES, f = B.foes.map(x => E[x[0]]).find(x => x && x.boss && x.weak); const N = { fire: 'fuego', water: 'agua', bolt: 'rayo', wind: 'viento', slash: 'espada', claw: 'garras', impact: 'sumo', kotodama: 'Kotodama' }; return f ? ' · débil a ' + (N[f.weak] || f.weak) : ''; };
+  const sealsHTML = (i) => { const s = R.S, L = (D().SEALS || []).map((z, n) => [z, n]).filter(([z]) => z.ch === i); if (!L.length) return '';
+    return `<div class="rp-seals"><h4><span>封</span>Lugares sellados</h4>${L.map(([z, n]) => { const K2 = D().KEYS[z.key], RL = D().RELICS[z.id], has = s.keys[z.key], done = s.seal[z.id];
+      return `<button class="rp-beat rp-sealb ${has ? '' : 'lock'} ${done ? 'done' : ''}" data-seal="${n}" style="--c:${K2.c}"><span class="rp-bi">${has ? `<i class="rp-kk">${esc(K2.kan)}</i>` : IC.lock}</span><span><b>${has ? esc(z.t) : 'Sellado'}</b><small>${has ? (done ? 'Tesoro obtenido: ' + esc(RL.n) : 'Guardián nivel ' + Math.max(...z.foes.map(f => f[1])) + ' · tesoro escondido') : 'Necesitas: ' + esc(K2.n) + ' (capítulo ' + (K2.at + 1) + ')'}</small></span></button>`; }).join('')}</div>`; };
+  const sealInfo = (z, K2) => { const e = document.createElement('div'); e.className = 'rp-conf'; e.innerHTML = `<div class="rp-confb"><span class="rp-mk big" style="color:${K2.c}">封</span><b>Un lugar sellado</b><p>Todavía no puedes pasar. Necesitas <b>${esc(K2.n)}</b>, que se consigue al terminar el <b>capítulo ${K2.at + 1}</b>. ${esc(K2.d)}</p><div><button class="rp-btn" data-y>Entendido</button></div></div>`; ov.appendChild(e); e.querySelector('[data-y]').onclick = () => { S('back'); e.remove(); }; };
+  const runSeal = async (z, i) => { const s = R.S, RL = D().RELICS[z.id]; mount('rp-play', ''); const res = await battle(Object.assign({ sub: 'Lugar sellado', boss: 1 }, z)); if (res.quit) return chapter(i);
+    if (!res.win) { await banner('敗', 'Retirada'); return chapter(i); } await reward(z, res, s.seal[z.id] ? .5 : 1);
+    if (!s.seal[z.id]) { s.seal[z.id] = 1; if (!(z.id in s.rel)) s.rel[z.id] = ''; save(); await treasure(RL); } chapter(i); };
+  const treasure = (RL) => new Promise(res => { mount('rp-play', `<div class="rp-chend tre" style="--c:${RL.c}"><small>Tesoro encontrado</small><span>${esc(RL.kan)}</span><b>${esc(RL.n)}</b><p>${esc(RL.d)}. Equípala a un héroe en <b>Tesoros</b>, en el mapa.</p><button class="rp-btn gold">Seguir</button></div>`); S('fanfare'); $('.rp-btn').onclick = () => { S('select'); res(); }; });
+  // tesoros: llaves conseguidas y reliquias para equipar (una por héroe)
+  const treasures = (back) => { bgOnly(); const s = R.S, H = D().HEROES, KS = D().KEYS, RS = D().RELICS; let who = avail()[0];
+    const draw = () => { const mine = Object.keys(s.rel); mount('rp-shop', `<div class="rp-mbg shop"></div>${top('Tesoros', 'Llaves y reliquias')}
+      <div class="rp-tsec"><h4>Llaves</h4><div class="rp-keys">${Object.entries(KS).map(([k, v]) => `<div class="rp-key ${s.keys[k] ? '' : 'no'}" style="--c:${v.c}"><span>${s.keys[k] ? esc(v.kan) : '?'}</span><b>${s.keys[k] ? esc(v.n) : '???'}</b><small>${s.keys[k] ? esc(v.d) : 'Se consigue en el capítulo ' + (v.at + 1)}</small></div>`).join('')}</div></div>
+      <div class="rp-tsec"><h4>Reliquias</h4>${mine.length ? `<p class="rp-note">Elige un héroe y toca una reliquia para equipársela.</p><div class="rp-whos">${avail().map(id => `<button class="${id === who ? 'on' : ''}" data-w="${id}">${crest(H[id], 46)}<small>${esc(H[id].n)}</small></button>`).join('')}</div>
+      <div class="rp-oms">${mine.map(r => { const v = RS[r], on = s.rel[r]; return `<button class="rp-om ${on === who ? 'on' : ''}" data-rl="${r}" style="--c:${v.c}"><span class="rp-rk">${esc(v.kan)}</span><b>${esc(v.n)}</b><small>${esc(v.d)}</small>${on && H[on] ? `<em>${esc(H[on].n)}</em>` : ''}</button>`; }).join('')}</div>` : '<p class="rp-note">Aún no tienes reliquias. Búscalas en los lugares sellados de cada capítulo.</p>'}</div>`);
+      $('[data-r=back]').onclick = back; $$('[data-w]').forEach(b => b.onclick = () => { who = b.dataset.w; S('tap'); draw(); });
+      $$('[data-rl]').forEach(b => b.onclick = () => { const r = b.dataset.rl; if (s.rel[r] === who) { s.rel[r] = ''; S('back'); } else { for (const x of Object.keys(s.rel)) if (s.rel[x] === who) s.rel[x] = ''; s.rel[r] = who; S('select'); } save(); draw(); }); };
+    draw(); };
   // jugar un momento de la historia; al terminar, avanza al siguiente sin volver al menú
   const runBeat = async (i, j, chain = true) => { const s = R.S, C = D().CHAPTERS[i], b = C.beats[j]; if (!b) return chapter(i);
     mount('rp-play', ''); Stage.make(); if (!Stage.R) return chapter(i); ov.prepend(Stage.cv); R.abort = false;
@@ -583,7 +619,9 @@
     // fin del capítulo
     await chapterEnd(i); if (i + 1 < D().CHAPTERS.length) { if (have() < need(i + 1)) return map(); return runChapter(i + 1); } return runEpilogue(); };
   const runChapter = (i) => { const C = D().CHAPTERS[i]; if (!C) return map(); const s = R.S; return runBeat(i, i === s.ch ? s.st : 0); };
-  const chapterEnd = (i) => new Promise(res => { const C = D().CHAPTERS[i]; mount('rp-play', `<div class="rp-chend" style="--c:${C.c || '#c8a04a'}"><small>Fin del capítulo ${i + 1}</small><b>${esc(C.t)}</b><span>${esc(C.kan || '')}</span>${i + 1 < D().CHAPTERS.length ? `<p>Siguiente: ${esc(D().CHAPTERS[i + 1].t)}</p>` : ''}<button class="rp-btn gold">Seguir</button></div>`); S('stamp'); $('.rp-btn').onclick = () => { S('select'); res(); }; });
+  const chapterEnd = async (i) => { await chapterEnd0(i); const s = R.S; for (const [k, v] of Object.entries(D().KEYS || {})) if (v.at === i && !s.keys[k]) { s.keys[k] = 1; save(); await keyGot(v); } };
+  const keyGot = (v) => new Promise(res => { const n = (D().SEALS || []).filter(z => D().KEYS[z.key] === v).length; mount('rp-play', `<div class="rp-chend tre" style="--c:${v.c}"><small>Llave obtenida</small><span>${esc(v.kan)}</span><b>${esc(v.n)}</b><p>${esc(v.d)} Abre ${n} lugar${n === 1 ? '' : 'es'} sellado${n === 1 ? '' : 's'} en capítulos anteriores.</p><button class="rp-btn gold">Seguir</button></div>`); S('fanfare'); $('.rp-btn').onclick = () => { S('select'); res(); }; });
+  const chapterEnd0 = (i) => new Promise(res => { const C = D().CHAPTERS[i]; mount('rp-play', `<div class="rp-chend" style="--c:${C.c || '#c8a04a'}"><small>Fin del capítulo ${i + 1}</small><b>${esc(C.t)}</b><span>${esc(C.kan || '')}</span>${i + 1 < D().CHAPTERS.length ? `<p>Siguiente: ${esc(D().CHAPTERS[i + 1].t)}</p>` : ''}<button class="rp-btn gold">Seguir</button></div>`); S('stamp'); $('.rp-btn').onclick = () => { S('select'); res(); }; });
   const runEpilogue = async () => { mount('rp-play', ''); Stage.make(); ov.prepend(Stage.cv); music('ginkakuji'); await playScene(D().EPILOGUE); R.S.fin = 1; save(); mount('rp-play', `<div class="rp-chend fin"><small>Kotodama</small><b>El Nombre del Silencio</b><span>終</span><p>Gracias por escuchar la historia del Monje. Tus héroes te esperan en los Senderos.</p><button class="rp-btn gold">Volver al mapa</button></div>`); $('.rp-btn').onclick = map; };
   const lost = (i, j) => new Promise(res => { mount('rp-play', `<div class="rp-chend lost"><small>Derrota</small><b>El Silencio avanza…</b><p>Sube de nivel en los Senderos, cambia tu formación o compra omamori en la tienda, y vuelve a intentarlo.</p><div class="rp-row"><button class="rp-btn" data-a="re">Reintentar</button><button class="rp-btn ghost" data-a="path">Ir a Senderos</button><button class="rp-btn ghost" data-a="team">Escuadrón</button></div></div>`);
     $$('[data-a]').forEach(b => b.onclick = () => { S('select'); const a = b.dataset.a; res(); if (a === 're') runBeat(i, j); else if (a === 'path') paths(i); else squad(() => chapter(i)); }); });
@@ -633,5 +671,26 @@
   // ---------------- entrada ----------------
   const open = (P) => { P = P || K.cur(); if (!P) return; if (!D()) { K.toast && K.toast('Cargando la historia…'); return; } if (!T() || !G._fzPjMon) { K.toast && K.toast('Esta aventura necesita gráficos 3D'); return; }
     R.P = P; R.S = st(P); R.fast = +(localStorage.kRpgFast || 1) || 1; R.auto = localStorage.kRpgAuto === '1'; title(); };
-  K.rpg = { open, close, _R: R, _S: Stage, _battle: (b) => battle(b), _scene: (s) => playScene(s), _lv: lvOf, _stats: statsAt, _chars: Chars, _run: (i, j) => runBeat(i, j) };
+
+  // ---------- control físico (PS5, Xbox, Switch) en escenas y batallas ----------
+  // En menús manda gamepad.js (cuadro amarillo). En escenas y batallas: A = avanzar / golpe a tiempo / elegir,
+  // cruceta = moverse entre opciones, Y = Kotodama, X = Auto, R1 = velocidad, B = Saltar escena.
+  (() => { const G = K.games = K.games || {}; const prev = G.GP_HOOK; const held = {};
+    const pressed = (b) => !!b && (b.pressed || b.value > .5); let fi = 0, navT = 0;
+    const vis = (el) => el && el.offsetParent !== null && el.getBoundingClientRect().width > 4;
+    const mark = (list) => { list.forEach((b, i) => b.classList.toggle('gp-focus', i === fi)); };
+    G.GP_HOOK = (gp, k) => { if (!K.rpgOn || !ov || !(ov.classList.contains('rp-play') || ov.classList.contains('rp-bt'))) return prev ? prev(gp, k) : false;
+      const h = held[k] || (held[k] = {}), B = gp.buttons || []; const edge = (j) => { const p = pressed(B[j]), was = h[j]; h[j] = p; return p && !was; };
+      const e0 = edge(0), e1 = edge(1), e2 = edge(2), e3 = edge(3), e5 = edge(5), e9 = edge(9); let ax = (gp.axes || [])[0] || 0, ay = (gp.axes || [])[1] || 0;
+      if (pressed(B[14])) ax = -1; if (pressed(B[15])) ax = 1; if (pressed(B[12])) ay = -1; if (pressed(B[13])) ay = 1;
+      const now = performance.now(), dir = Math.abs(ax) > .6 || Math.abs(ay) > .6 ? (Math.abs(ax) > Math.abs(ay) ? Math.sign(ax) : Math.sign(ay)) : 0; const step = dir && now - navT > 220 ? dir : 0; if (step) navT = now; if (!dir) navT = 0;
+      const aim = ov.querySelector('.rp-aim'); if (aim) { if (e0 || e3) aim.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); return true; }
+      const quiz = [...ov.querySelectorAll('.rp-qo button')].filter(vis); const cmd = [...ov.querySelectorAll('.rp-co')].filter(vis); const conf = [...ov.querySelectorAll('.rp-conf button, .rp-chend .rp-btn, .rp-res .rp-btn')].filter(vis);
+      const list = quiz.length ? quiz : cmd.length ? cmd : conf;
+      if (list.length) { if (fi >= list.length) fi = 0; if (step) { fi = (fi + step + list.length) % list.length; S('tap'); } mark(list); if (e3 && cmd.length) { const kb = ov.querySelector('.rp-co.kot'); if (kb) { kb.click(); return true; } } if (e0) { const b = list[fi]; fi = 0; b.classList.remove('gp-focus'); b.click(); } }
+      else if (e0) { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); }
+      if (e2) { const a = ov.querySelector('#aut'); if (a) a.click(); } if (e5) { const f = ov.querySelector('#spd'); if (f) f.click(); }
+      if (e1 || e9) { const sk = ov.querySelector('.rp-skip'); if (sk && vis(sk)) sk.click(); }
+      return true; }; })();
+  K.rpg = { open, close, _R: R, _S: Stage, _battle: (b) => battle(b), _scene: (s) => playScene(s), _lv: lvOf, _stats: statsAt, _chars: Chars, _run: (i, j) => runBeat(i, j), _ch: (i) => chapter(i), _map: () => map(), _tre: () => treasures(map), _end: (i) => chapterEnd(i) };
 })();
