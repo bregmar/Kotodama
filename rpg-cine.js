@@ -291,7 +291,9 @@
     spring2: { rev: .6, heal: .3 }, gate: { guard: 2 }, stonewall: { guard: 2 }, dawn: { rev: .6, heal: .6 } };
   const DOT = { eternal: .08, eternalfire: .08 };
   // partículas del elemento
-  const burst = (ctx, x, y, el, n = 40, sp = 3) => { const c = EL[el] || EL.light; for (let i = 0; i < n; i++) ctx.sparks(x + rnd(-6, 6), y + rnd(-6, 6), c[i % 3], 1, sp * rnd(.5, 1.2)); };
+  // con la pelea nueva (rpg-pixel-pelea.js) fuego, agua, rayo, viento y hojas usan partículas vivas (color por edad, humo, gotas, chispas)
+  const ELX = { fire: 'fire', foxfire: 'blue', water: 'water', thunder: 'thunder', wind: 'wind', leaf: 'leaf', petal: 'petal', light: 'light', gold: 'light', shadow: 'shadow', ghost: 'shadow', steel: 'steel', diamond: 'ice', rock: 'rock' };
+  const burst = (ctx, x, y, el, n = 40, sp = 3) => { if (ctx.elBurst && ELX[el]) { ctx.elBurst(x, y, ELX[el], Math.round(n * .8), sp * .8); if (el !== 'fire' && el !== 'foxfire') { const c = EL[el]; for (let i = 0; i < n / 4; i++) ctx.sparks(x + rnd(-6, 6), y + rnd(-6, 6), c[i % 3], 1, sp * rnd(.5, 1.2)); } return; } const c = EL[el] || EL.light; for (let i = 0; i < n; i++) ctx.sparks(x + rnd(-6, 6), y + rnd(-6, 6), c[i % 3], 1, sp * rnd(.5, 1.2)); };
   const weather = (ctx, el, st) => { const c = EL[el] || EL.light, P = []; const rm = ctx.addDraw((g, dt, T) => { const W = ctx.W, H = ctx.H; for (let i = 0; i < 3 * st.k; i++) P.push({ x: rnd(-20, W + 20) + ctx.camX, y: -6, vx: el === 'wind' || el === 'feather' ? rnd(1.5, 3) : rnd(-.4, .4), vy: rnd(1, 2.6) * (el === 'petal' || el === 'mist' || el === 'spirit' ? .5 : 1), l: rnd(1, 2.4), c: c[i % 3], r: Math.random() });
       g.globalAlpha = 1; for (const p of P) { p.l -= dt; p.x += p.vx + Math.sin(T * 3 + p.r * 9) * .3; p.y += p.vy; if (p.l <= 0) continue; g.globalAlpha = clamp(p.l, 0, 1) * st.a; g.fillStyle = p.c; const x = Math.round(p.x - ctx.camX), y = Math.round(p.y);
         if (el === 'wind') g.fillRect(x, y, 6, 1); else if (el === 'feather') { g.fillRect(x, y, 3, 1); g.fillRect(x + 1, y + 1, 2, 1); } else if (el === 'water' || el === 'thunder') g.fillRect(x, y, 1, 3); else g.fillRect(x, y, 2, 2); }

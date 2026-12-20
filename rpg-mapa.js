@@ -205,6 +205,7 @@
   const ENEMIES = [[250, 560, 'hongo', 'bosque'], [330, 790, 'jagu', 'bosque'], [150, 430, 'hongo', 'bosque'], [1330, 240, 'jagu', 'inari'], [1440, 330, 'hongo', 'inari'], [980, 1040, 'hongo', 'llanura'], [760, 1120, 'jagu', 'llanura'], [140, 900, 'hongo', 'bambu'], [1660, 520, 'jagu', 'aokigahara'], [1180, 1000, 'hongo', 'rio']];
   // ---- secretos que solo se ven desde otra cara (vista giratoria con R1/R2). cara: 0 norte (normal), 1 y 3 los lados, 2 desde atrás.
   // Cada secreto: { id, x, y, cara, spr(), name, label, talk(say, hero, hecho, API) | act(API) }. Se guardan en ST.secretos (1 visto, 2 hecho).
+  // tapado: true = el secreto se dibuja siempre como un objeto más (lo tapan de verdad los edificios de delante); solo se puede usar y anunciar desde su cara.
   const SECRETS = {
     mundo: [
       // detrás de la aldea de Hoshimura: desde el frente la tapan las casas; desde atrás (cara 2) aparece la boca de una cueva
@@ -298,7 +299,9 @@
     const L = PLACES;
     const mini = (k, x, y, foot, o) => { const s = MINI[k](); keep.push([x, y - 10, foot]); return place(s, x, y, Object.assign({ foot: [x - foot, y - 26, x + foot, y + 2], label: o && o.label }, o || {})); };
     mini('gion', L.gion.x, L.gion.y + 4, 84, { place: 'gion', gate: [L.gion.x, L.gion.y + 8] });
-    mini('hoshimura', L.hoshimura.x, L.hoshimura.y - 6, 86, { place: 'hoshimura' });
+    { const hp = MINI.hoshimuraPartes && MINI.hoshimuraPartes(); const ob = mini('hoshimura', L.hoshimura.x, L.hoshimura.y - 6, 86, { place: 'hoshimura' });
+      // aldea partida en casas sueltas: cada casa gira como su propia caja al girar la vista (rpg-mapa-caras.js)
+      if (hp) { ob.spr = hp.fondo; ob.y += hp.fondoDy; hp.casas.forEach(c => place(c.spr, ob.x + c.dx, L.hoshimura.y - 6 + c.dy, c.o || {})); } }
     mini('asakusa', L.asakusa.x, L.asakusa.y - 4, 74, { place: 'asakusa' });
     mini('kurama', L.kurama.x, L.kurama.y, 42, { place: 'kurama' });
     mini('zojoji', L.zojoji.x, L.zojoji.y, 48, { place: 'zojoji' });
@@ -575,8 +578,8 @@
         g.fillStyle = dk; g.fillRect(sx, sy - 1, 1, 2); g.fillRect(sx + 2, sy - 1, 1, 2); g.fillStyle = lt; g.fillRect(sx + Math.round(bend * .5) + push, sy - 3, 1, 2); g.fillRect(sx + 2 + bend + push, sy - 4, 1, 3); g.fillRect(sx - 1 + Math.round(bend * .7) + push, sy - 2, 1, 1); }
       // objetos ordenados por profundidad junto con héroe, enemigos y npcs
       const vis = []; for (let r = r0; r <= r1; r++) for (const o of s.buckets[r]) { if (o.gate && o.gate.done) continue; if (o.cofre && ST.cofres[o.cofre]) continue; if (o.x + o.spr.w < cam.x || o.x - o.spr.w > cam.x + W || o.y - o.spr.h > cam.y + Hh || o.y < cam.y - 2) continue; vis.push(o); }
-      if (s.secrets) for (const q of s.secrets) { if (q.x < cam.x - 60 || q.x > cam.x + W + 60 || q.y < cam.y - 10 || q.y > cam.y + Hh + 120) continue; const al = secAlpha(q); if (al > .02 && q.spr) vis.push({ x: q.x, y: q.y, spr: q.spr, k: 'static', sec: al, q });
-        if (al < .3 && secOn(q) && !ST.secretos[q.id] && Math.hypot(q.x - hero.x, q.y - hero.y) < 150 && Math.random() < dt * 5) PT.push({ x: q.x + rnd(-14, 14), y: q.y - rnd(6, 40), vx: 0, vy: -rnd(6, 14), life: rnd(.5, 1), c: Math.random() < .5 ? '#ffe9a0' : '#c8a0ff', s: 1, fade: 1 }); }
+      if (s.secrets) for (const q of s.secrets) { if (q.x < cam.x - 60 || q.x > cam.x + W + 60 || q.y < cam.y - 10 || q.y > cam.y + Hh + 120) continue; const fa = secAlpha(q), al = q.tapado ? (secOn(q) ? 1 : 0) : fa; if (al > .02 && q.spr) vis.push({ x: q.x, y: q.y, spr: q.spr, k: 'static', sec: al, fa, q });
+        if (fa < .3 && secOn(q) && !ST.secretos[q.id] && Math.hypot(q.x - hero.x, q.y - hero.y) < 150 && Math.random() < dt * 5) PT.push({ x: q.x + rnd(-14, 14), y: q.y - rnd(6, 40), vx: 0, vy: -rnd(6, 14), life: rnd(.5, 1), c: Math.random() < .5 ? '#ffe9a0' : '#c8a0ff', s: 1, fade: 1 }); }
       const act = [{ y: hero.ride === 'nube' && hero.alt > 20 ? 1e7 : hero.y, hero: 1 }]; if (mode === 'world') ENS.forEach(e => { if (e.alive && e.x > cam.x - 40 && e.x < cam.x + W + 40 && e.y > cam.y - 10 && e.y < cam.y + Hh + 70) act.push({ y: e.y, en: e }); }); if (s.actors) s.actors().forEach(a => act.push({ y: a.y, npc: a }));
       const all = vis.concat(act); if (VM) { all.forEach(a => { const it = a.hero ? hero : a.en ? a.en : a.npc ? a.npc : a; a.sk = a.y >= 1e7 ? 1e7 : !a.hero && !a.en && !a.npc && isBox(a) ? boxGeo(a).Y - .5 : Vy(it.x - cam.x, it.y - cam.y); }); all.sort((a, b) => a.sk - b.sk); } else all.sort((a, b) => a.y - b.y);
       shadowAt(hero.x - cam.x, hero.y - cam.y, 11); act.forEach(a => { if (a.en) shadowAt(a.en.x - cam.x, a.en.y - cam.y, a.en.id === 'jagu' ? 14 : 10); if (a.npc && a.npc.shadow !== false) shadowAt(a.npc.x - cam.x, a.npc.y - cam.y, a.npc.sw || 8); });
@@ -584,7 +587,7 @@
         if (o.hero) { drawActor(hero, hero.x - cam.x, hero.y - cam.y, inv > 0 && (T * 12 | 0) % 2 ? .5 : 1); continue; }
         if (VM && !o.hero && !o.en && !o.npc && o.spr && isLoose(o)) { drawLoose(o, o.x - cam.x, o.y - cam.y); continue; }
         if (VM && !o.hero && !o.en && !o.npc && isBox(o)) { drawBox(o, o.x - cam.x, o.y - cam.y); continue; }
-        if (o.sec != null) { g.globalAlpha = o.sec; drawObj(o, o.x - cam.x, o.y - cam.y); g.globalAlpha = 1; if (o.sec > .5 && Math.random() < dt * 3) PT.push({ x: o.x + rnd(-o.spr.w * .4, o.spr.w * .4), y: o.y - rnd(4, o.spr.h * .8), vx: 0, vy: -rnd(4, 10), life: rnd(.4, .9), c: '#fff3b0', s: 1, fade: 1 }); continue; }
+        if (o.sec != null) { g.globalAlpha = o.sec; drawObj(o, o.x - cam.x, o.y - cam.y); g.globalAlpha = 1; if ((o.fa == null ? o.sec : o.fa) > .5 && Math.random() < dt * 3) PT.push({ x: o.x + rnd(-o.spr.w * .4, o.spr.w * .4), y: o.y - rnd(4, o.spr.h * .8), vx: 0, vy: -rnd(4, 10), life: rnd(.4, .9), c: '#fff3b0', s: 1, fade: 1 }); continue; }
         if (o.en) { const e = o.en; if (Math.random() < .3) PT.push({ x: e.x + rnd(-10, 10), y: e.y - rnd(4, 30), vx: 0, vy: -rnd(8, 18), life: rnd(.4, .8), c: Math.random() < .5 ? '#a070ff' : '#5a2a9a', s: 1, fade: 1 }); drawActor(e, e.x - cam.x, e.y - cam.y); if (e.alT > 0) { const ax = Math.round(e.x - cam.x), ay = Math.round(e.y - cam.y - (e.id === 'jagu' ? 44 : 62) - Math.sin(e.alT * 12) * 2); g.fillStyle = '#1a0f22'; g.fillRect(ax - 2, ay - 1, 5, 11); g.fillStyle = '#ff5a6a'; g.fillRect(ax - 1, ay, 3, 6); g.fillRect(ax - 1, ay + 7, 3, 2); } continue; }
         if (o.npc) { o.npc.draw(g, o.npc.x - cam.x, o.npc.y - cam.y, T, wind); continue; }
         drawObj(o, o.x - cam.x, o.y - cam.y); }
