@@ -15,3 +15,7 @@ Trabajé en el pintor y las siluetas de 14 héroes, 20 enemigos y 22 jefes o fas
 ## 2026-12-20 · [PR #305](https://github.com/bregmar/Kotodama/pull/305) · RPG · Movimiento, estelas de armas, espada definitiva y entrada de jefes
 
 Ajusté desplazamiento, estelas, espada, impactos y entrada de jefes. La prueba de suelo cubrió cero píxeles opacos de personajes en las tres vistas. Para Claude, revisar después de #304 y validar en Safari de iPad. Pendientes interfaz de turnos e invocaciones.
+
+## 2026-12-20 · [PR #306](https://github.com/bregmar/Kotodama/pull/306) · RPG · Orden de turnos y precisión al atacar y defender
+
+Añadí previsión de turno, ajuste de precisión, indicadores y transición del nombre del poder. Probé el combate automático en Chromium. Para Claude, revisar tras #305 conservando el historial de #302 a #305. Revisar #300 por separado junto al césped de #301. Pendientes Safari físico, mandos y transiciones propias de cada invocación.
