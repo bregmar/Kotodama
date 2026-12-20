@@ -30,8 +30,8 @@
   const tintPx = (p, col, k) => { const c = HX(col), d = p.d; for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; const l = (d[i] * .3 + d[i + 1] * .55 + d[i + 2] * .15) / 255; const t = mix([d[i], d[i + 1], d[i + 2]], mix(c, [255, 255, 255], Math.max(0, l - .55)), k); d[i] = t[0]; d[i + 1] = t[1]; d[i + 2] = t[2]; } };
   const build = (id, opts = {}) => { const key = id + (opts.glow ? 'g' : ''); if (SPR[key]) return SPR[key]; const m = META[id]; const out = {}; const glow = m.glow === undefined ? opts.glow : m.glow;
     for (const [an, n] of Object.entries(ANIMS)) { out[an] = []; for (let i = 0; i < n; i++) { const p = new Px(m.w, m.h); const q = Object.assign({ bob: 0, step: 0, lean: 0, face: 0, an, i, sq: 0 }, POSES[an](i));
-        if (an === 'idle') q.sq = [0, 0, 1, 1][i]; if (an === 'wind') q.sq = 2; if (an === 'strike') q.sq = -1;
-        PAINT[id](p, q, m.gx, m.gy, m); if (m.tint) tintPx(p, m.tint[0], m.tint[1]); p.outline(m.dark || [22, 12, 34], .72, glow); const cv = p.canvas();
+        if (an === 'idle' || an === 'blink') q.sq = q.bob; if (an === 'wind') q.sq = 2; if (an === 'strike') q.sq = -1;
+        PAINT[id](p, q, m.gx, m.gy, m); if (m.tint) tintPx(p, m.tint[0], m.tint[1]); p.outline(m.dark || [22, 12, 34], .86, glow); const cv = p.canvas();
         const w = document.createElement('canvas'); w.width = m.w; w.height = m.h; const g = w.getContext('2d'); g.drawImage(cv, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, m.w, m.h); out[an].push({ cv, white: w }); } }
     // los pétalos del sello y la flecha van justo encima de la cabeza: se mide el primer renglón con pixeles
     if (!m.headAuto) { const c = out.idle[0].cv, d = c.getContext('2d').getImageData(0, 0, m.w, m.h).data; let top = 0; find: for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) if (d[(y * m.w + x) * 4 + 3] > 200) { top = y; break find; } m.head = Math.min(m.gy + 6, Math.max(30, m.gy - top + 12)); m.headAuto = 1; }

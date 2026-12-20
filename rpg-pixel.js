@@ -49,7 +49,13 @@
   const FW = 72, FH = 72, GX = 34, GY = 66; // tamaño del cuadro y pies
   const C = {};
   const EYE = [34, 22, 40], WH = [250, 246, 236];
-  const eye = (p, x, y, face, h = 3, col = EYE, shine = WH) => { if (face === 1) { p.line(x - 1, y, x + 1, y + 1, col); p.line(x - 1, y + 2, x + 1, y + 1, col); return; } if (face === 2) { p.set(x - 1, y + 1, col); p.set(x, y, col); p.set(x + 1, y + 1, col); return; } for (let j = 0; j < h; j++) { p.set(x, y + j, col); p.set(x + 1, y + j, col); } p.set(x, y, shine); };
+  // face 3 = parpadeo (línea con pestaña), 4 = decidido (ceja enojada que corta el ojo), 5 = sorpresa (pupila chica)
+  const eyeX = (p, x, y, face, h, col, shine) => { x = Math.round(x); y = Math.round(y);
+    if (face === 3) { p.line(x - 1, y + h - 1, x + 2, y + h - 1, col); p.set(x + 2, y + h - 2, col); return true; }
+    if (face === 4) { for (let j = 1; j < h; j++) { p.set(x, y + j, col); p.set(x + 1, y + j, col); } p.set(x, y + 1, shine); p.line(x - 1, y - 1, x + 2, y + 1, col); return true; }
+    if (face === 5) { for (let j = 0; j < h; j++) { p.set(x, y + j, shine); p.set(x + 1, y + j, shine); } p.set(x + 1, y + (h >> 1), col); p.set(x - 1, y + 1, col); p.set(x + 2, y + 1, col); p.line(x, y - 1, x + 1, y - 1, col); p.line(x, y + h, x + 1, y + h, col); return true; }
+    return false; };
+  const eye = (p, x, y, face, h = 3, col = EYE, shine = WH) => { if (eyeX(p, x, y, face, h, col, shine)) return; if (face === 1) { p.line(x - 1, y, x + 1, y + 1, col); p.line(x - 1, y + 2, x + 1, y + 1, col); return; } if (face === 2) { p.set(x - 1, y + 1, col); p.set(x, y, col); p.set(x + 1, y + 1, col); return; } for (let j = 0; j < h; j++) { p.set(x, y + j, col); p.set(x + 1, y + j, col); } p.set(x, y, shine); };
 
   // KAITO: niño samurái, kabuto rojo con kuwagata dorado, armadura roja lacada, katana
   C.kaito = (p, q) => { const R = { red: ramp('#c8303c'), dred: ramp('#8e1f2e'), gold: ramp('#e6b444'), skin: ramp('#f3c49c'), hair: ramp('#2b2232'), blk: ramp('#2a2a3a'), steel: ramp('#d4dceb'), boot: ramp('#a8243a'), cord: ramp('#3a3c66') };
@@ -90,7 +96,7 @@
     if (q.face === 2) p.line(hx + 5, hy + 5, hx + 7, hy + 5, [150, 60, 70]); else p.set(hx + 6, hy + 5, [150, 70, 70]);
     p.cap(hx - 2, hy + 7, hx + 4, hy + 7, 1, R.cord); // cordón del casco
     // brazo de adelante y katana
-    const sx = X + 2 + l, sy = G - 25 + b, a = q.arm == null ? .9 : q.arm; const hx2 = sx + Math.cos(a) * 8, hy2 = sy + Math.sin(a) * 8;
+    const sx = X + 2 + l, sy = G - 25 + b, a = (q.arm == null ? .9 : q.arm) + (q.armD || 0); const hx2 = sx + Math.cos(a) * 8, hy2 = sy + Math.sin(a) * 8;
     if (!q.sheath) { const ba = a + (q.blade == null ? -1.25 : q.blade); const ex = hx2 + Math.cos(ba) * 21, ey = hy2 + Math.sin(ba) * 21;
       p.line(hx2 - Math.cos(ba) * 4, hy2 - Math.sin(ba) * 4, hx2, hy2, R.blk[2], 2);
       p.line(hx2 + Math.cos(ba) * 2, hy2 + Math.sin(ba) * 2, ex, ey, R.steel[3], 2); p.line(hx2 + Math.cos(ba) * 3, hy2 + Math.sin(ba) * 3, ex, ey, R.steel[4], 1);
@@ -119,7 +125,7 @@
     eye(p, hx + 4, hy, q.face, 3); eye(p, hx + 8, hy, q.face, 3);
     p.set(hx + 3, hy + 3, [245, 140, 150]); p.set(hx + 4, hy + 3, [245, 140, 150]); p.set(hx + 9, hy + 3, [245, 140, 150]);
     if (q.face === 1) p.line(hx + 5, hy + 5, hx + 7, hy + 5, [130, 50, 60]); else { p.line(hx + 5, hy + 4, hx + 7, hy + 4, [130, 50, 60]); p.set(hx + 6, hy + 5, [220, 90, 100]); }
-    const sx = X + 4 + l, sy = G - 25 + b, a = q.arm == null ? .7 : q.arm; const ex = sx + Math.cos(a) * 9, ey = sy + Math.sin(a) * 9;
+    const sx = X + 4 + l, sy = G - 25 + b, a = (q.arm == null ? .7 : q.arm) + (q.armD || 0); const ex = sx + Math.cos(a) * 9, ey = sy + Math.sin(a) * 9;
     p.cap(sx, sy, ex, ey, 3.4, R.skin); p.ell(ex, ey, 3.2, 3, R.skin); };
 
   // INO: jabalí guardián con dogi blanco, cinta roja y medalla de 土
@@ -143,7 +149,7 @@
     p.cap(hx + 5, hy + 6, hx + 6, hy + 3, 1.2, R.tusk); p.cap(hx + 13, hy + 6, hx + 14, hy + 3, 1.1, R.tusk);
     eye(p, hx + 3, hy - 3, q.face); if (!q.face) p.line(hx + 2, hy - 5, hx + 5, hy - 4, R.dfur[0]);
     p.set(hx + 1, hy + 2, [235, 130, 130]); p.set(hx + 2, hy + 2, [235, 130, 130]);
-    const sx = X + 4 + l, sy = G - 24 + b, a = q.arm == null ? .9 : q.arm; const ex = sx + Math.cos(a) * 8, ey = sy + Math.sin(a) * 8;
+    const sx = X + 4 + l, sy = G - 24 + b, a = (q.arm == null ? .9 : q.arm) + (q.armD || 0); const ex = sx + Math.cos(a) * 8, ey = sy + Math.sin(a) * 8;
     // yari (lanza): casi horizontal, empuja con el cuerpo
     const sa = -.22 + (a - .9) * .12, cs = Math.cos(sa), sn = Math.sin(sa), WD = ramp('#8a5a32'), ST = ramp('#d4dceb');
     p.line(ex - cs * 12, ey - sn * 12, ex + cs * 20, ey + sn * 20, WD[2], 2); p.line(ex - cs * 12, ey - sn * 12 - 1, ex + cs * 20, ey + sn * 20 - 1, WD[3], 1);
@@ -195,20 +201,24 @@
 
   // poses de cada animación (cuadros)
   const POSES = {
-    idle: (i) => ({ bob: [0, 0, 1, 1][i], step: 0, sway: i * 1.57 }),
+    // respirar: 8 cuadros, el torso baja despacio y sube (los pies quedan plantados); telas con su propia fase
+    idle: (i) => ({ bob: [0, 0, 0, 1, 1, 1, 1, 0][i], step: 0, sway: i * .785 }),
+    blink: () => ({ bob: 0, step: 0, sway: 0, face: 3 }),
+    // gesto de vida (como los personajes de taberna que comen, platican y se acomodan): sube la mano o el arma, se inclina y sonríe
+    fidget: (i) => ({ bob: [0, 0, -1, -1, -1, -1, 0, 0][i], step: 0, lean: [0, -1, -1, 0, 1, 1, .5, 0][i], armD: [0, -.5, -1, -1.15, -1, -1.15, -.6, 0][i], face: [0, 0, 2, 2, 2, 2, 0, 0][i], sway: i * .785 }),
     run: (i) => { const ph = i / 6 * Math.PI * 2; return { bob: Math.abs(Math.sin(ph)) > .6 ? -1 : 0, step: Math.sin(ph), lean: 2, arm: .4 + Math.sin(ph) * .4, sway: ph }; },
-    wind: () => ({ bob: 1, lean: -2, arm: -2.2, blade: -.2 }),
-    strike: () => ({ bob: 0, lean: 4, arm: .2, blade: .6, step: .6 }),
-    follow: () => ({ bob: 1, lean: 3, arm: 1.1, blade: .9, step: .8 }),
+    wind: () => ({ bob: 1, lean: -2, arm: -2.2, blade: -.2, face: 4 }),
+    strike: () => ({ bob: 0, lean: 4, arm: .2, blade: .6, step: .6, face: 4 }),
+    follow: () => ({ bob: 1, lean: 3, arm: 1.1, blade: .9, step: .8, face: 4 }),
     hurt: () => ({ bob: 1, lean: -3, arm: 1.6, face: 1, step: -.3 }),
     cast: () => ({ bob: -1, lean: 0, arm: -1.5, blade: -.1, face: 2 }),
     win: (i) => ({ bob: [-2, -1][i], arm: -1.7, blade: -.2, face: 2, step: 0 }),
     ko: () => ({ bob: 1, face: 1, arm: 1.5 })
   };
-  const ANIMS = { idle: 4, run: 6, wind: 1, strike: 1, follow: 1, hurt: 1, cast: 1, win: 2, ko: 1 };
+  const ANIMS = { idle: 8, blink: 1, fidget: 8, run: 6, wind: 1, strike: 1, follow: 1, hurt: 1, cast: 1, win: 2, ko: 1 };
   const SPR = {};
   const sprite = (id, opts = {}) => { if (SPR[id]) return SPR[id]; const fn = C[id]; const out = {}; const glow = opts.glow;
-    for (const [an, n] of Object.entries(ANIMS)) { out[an] = []; for (let i = 0; i < n; i++) { const p = new Px(FW, FH); const q = Object.assign({ bob: 0, step: 0, lean: 0, face: 0 }, POSES[an](i)); if (id === 'hongo' && an === 'idle') q.squash = [0, 0, 1, 1][i]; if (id === 'hongo' && an === 'wind') q.squash = 2; fn(p, q); p.outline([22, 12, 34], .72, glow); const cv = p.canvas();
+    for (const [an, n] of Object.entries(ANIMS)) { out[an] = []; for (let i = 0; i < n; i++) { const p = new Px(FW, FH); const q = Object.assign({ bob: 0, step: 0, lean: 0, face: 0 }, POSES[an](i)); if (id === 'hongo' && an === 'idle') q.squash = q.bob; if (id === 'hongo' && an === 'wind') q.squash = 2; fn(p, q); p.outline([22, 12, 34], .86, glow); const cv = p.canvas();
       // silueta blanca para el destello del golpe
       const w = document.createElement('canvas'); w.width = FW; w.height = FH; const g = w.getContext('2d'); g.drawImage(cv, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, FW, FH); out[an].push({ cv, white: w }); } }
     return (SPR[id] = out); };
@@ -284,5 +294,5 @@
   const noise = (d, v = .08, hp = 800) => { const a = ac(); if (!a) return; const n = a.createBufferSource(), b = a.createBuffer(1, a.sampleRate * d, a.sampleRate), ch = b.getChannelData(0); for (let i = 0; i < ch.length; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / ch.length); n.buffer = b; const f = a.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp; const g = a.createGain(); g.gain.value = v; n.connect(f); f.connect(g); g.connect(a.destination); n.start(); };
   const SX = { slash: () => { noise(.12, .09, 2500); tone(900, .08, 'triangle', .04, .5); }, hit: (big) => { noise(.15, big ? .16 : .1, 300); tone(big ? 110 : 160, .14, 'square', .07, .4); }, step: () => noise(.03, .025, 1500), sel: () => { tone(660, .05, 'square', .035); setTimeout(() => tone(990, .06, 'square', .03), 45); }, ok: () => { tone(784, .07, 'square', .04); setTimeout(() => tone(1175, .1, 'square', .04), 70); }, ko: () => tone(300, .5, 'sawtooth', .05, .2), win: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, .18, 'square', .045), i * 110)), guard: () => { tone(1400, .12, 'triangle', .05, .7); }, spore: () => noise(.3, .05, 1200) };
 
-  K.rpgPx = { sprite, Px, ramp, HX, mix, clamp, rnd, hash, sr, BAYER, C, POSES, ANIMS, FW, FH, GX, GY, portraitOf, sceneBosque, drawNum, SX, tone, noise, ac };
+  K.rpgPx = { sprite, Px, ramp, HX, mix, clamp, rnd, hash, sr, BAYER, C, POSES, ANIMS, FW, FH, GX, GY, eyeX, portraitOf, sceneBosque, drawNum, SX, tone, noise, ac };
 })();
