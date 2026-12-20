@@ -28,22 +28,45 @@
   const GLD = { L: 'left', R: 'right', U: 'up', D: 'down' };
   const dirOf = (b) => { if (b.matches('.fz-jmp, .fz-jump, .fz-spush, .fz-sdodge')) return null; /* saltar ⤴ va con A, no con la cruceta */ const t = b.textContent.trim(); if (t === '−' || t === '-') return 'L'; if (t === '+') return 'R'; /* Cuenta Hanabi: − + */ if (t.length <= 3) { const d = Object.keys(ARW).find(k => ARW[k].test(t)); if (d) return d; }
     if (t.length > 2 || !G.FZ_GLYPH) return null; const ims = $$('img', b); if (ims.length !== 1) return null; const src = ims[0].getAttribute('src'); return Object.keys(GLD).find(k => G.FZ_GLYPH(GLD[k]) === src) || null; };
+  // ---------- el botón del control que está en el MISMO LUGAR que el botón en pantalla (Mario 2026-12-20) ----------
+  // «En el que se le pega al oni y hay 3 ventanas: izquierda Y, centro B, derecha A. Debe seguir esa lógica siempre.»
+  // Lugar de cada índice estándar según la consola: en el iPad el Switch llega POR LETRA (0 = A derecha, 1 = B abajo, 2 = X arriba, 3 = Y izquierda);
+  // PS5 y Xbox llegan por posición (0 abajo ✕/A, 1 derecha ○/B, 2 izquierda □/X, 3 arriba △/Y).
+  const POS = { ns: ['R', 'D', 'U', 'L'], ps: ['D', 'R', 'L', 'U'], xb: ['D', 'R', 'L', 'U'] };
+  const posOf = (gp, j) => (POS[famOf(gp)] || POS.xb)[j];
+  // centro del botón en el marco de quien juega: offsetLeft/Top no ven el giro de fiesta-edges (arriba, a los lados), así su izquierda es su izquierda
+  const lc = (el) => { let x = el.offsetWidth / 2, y = el.offsetHeight / 2; for (let p = el; p; p = p.offsetParent) { x += p.offsetLeft; y += p.offsetTop; } return [x, y]; };
+  // lugar de cada botón: '*' = uno solo (cualquier botón lo toca); en fila = Y B A (2: Y A); en columna = X B; rombo o rejilla 2×2 = por su lado
+  const slots = (bs) => { const n = bs.length; if (!n) return []; if (n === 1) return ['*']; if (n > 4) return null;
+    const P = bs.map(lc), xs = P.map(p => p[0]), ys = P.map(p => p[1]), sx = Math.max(...xs) - Math.min(...xs), sy = Math.max(...ys) - Math.min(...ys);
+    const hh = Math.max(12, ...bs.map(b => b.offsetHeight * .4)), ww = Math.max(12, ...bs.map(b => b.offsetWidth * .4));
+    const put = (ax, L) => { const out = []; bs.map((b, q) => q).sort((p, q) => P[p][ax] - P[q][ax]).forEach((q, r) => { out[q] = L[r]; }); return out; };
+    if (sy < hh) return put(0, n === 2 ? ['L', 'R'] : n === 3 ? ['L', 'D', 'R'] : ['L', 'D', 'U', 'R']);
+    if (sx < ww) return put(1, n === 2 ? ['U', 'D'] : n === 3 ? ['U', 'R', 'D'] : ['U', 'L', 'R', 'D']);
+    // rombo / rejilla: el ángulo desde el centro decide (en 2×2: arriba-izq. = izquierda, arriba-der. = arriba, abajo-der. = derecha, abajo-izq. = abajo)
+    const cx = xs.reduce((a, b) => a + b) / n, cy = ys.reduce((a, b) => a + b) / n, DEG = { R: 0, D: 90, L: 180, U: -90 };
+    const ang = P.map(([x, y]) => Math.atan2((y - cy) / (sy || 1), (x - cx) / (sx || 1)) * 180 / Math.PI - 8), da = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
+    let best = null, bc = 1e9; const perm = (pre, rest) => { if (pre.length === n) { const c = pre.reduce((s, k, q) => s + da(ang[q], DEG[k]), 0); if (c < bc) { bc = c; best = pre.slice(); } return; } rest.forEach((k, r) => perm(pre.concat(k), rest.filter((_, w) => w !== r))); };
+    perm([], ['L', 'D', 'R', 'U']); return best; };
+  // qué botón en pantalla toca el botón físico j (0-3) de este control
+  const btnFor = (T, gp, j) => { if (!T.pos) return T.btns[j] || null; if (T.pos[0] === '*') return T.btns[0]; const q = T.pos.indexOf(posOf(gp, j)); return q >= 0 ? T.btns[q] : null; };
   const targetsOf = (i) => { const els = padsOf(i).map(el => el.classList.contains('fz-ew') && el.firstElementChild ? el.firstElementChild : el); let stick = null; const btns = [], arw = {};
     els.forEach(el => { const sk = el.matches('.stick') ? el : el.querySelector('.stick'); if (sk && !stick) stick = sk; const bs = $$('button', el).filter(b => !b.disabled && visible(b)); bs.forEach(b => { const d = dirOf(b); if (d && !arw[d]) arw[d] = b; else { btns.push(b); if (b.dataset.d && !arw[b.dataset.d]) arw[b.dataset.d] = b; } }); /* data-d: botón de cara que también va con la cruceta (Farolitos Gemelos) */ if (!bs.length && !sk) btns.push(el); });
     // quien juega arriba (fiesta-edges gira su control y cambia data-s de ◀▶): con el control físico, derecha siempre es derecha en la pantalla
     if (arw.L && arw.R && arw.L.dataset.s === '1' && arw.R.dataset.s === '0' && arw.L.closest('.fz-e-t')) [arw.L, arw.R] = [arw.R, arw.L];
     // premios de un jugador (fiesta-minis-premio.js): sus flechas ◀▶▲▼ van en .fzp-box, sin dueño; la cruceta las toca directo
     if (!els.length) $$('#fzov .fzp-box').forEach(bx => { if (!visible(bx)) return; const bs = $$('button', bx).filter(b => !b.disabled && visible(b)); if (!bs.some(dirOf)) return; bs.forEach(b => { const d = dirOf(b); if (d && !arw[d]) arw[d] = b; else btns.push(b); }); });
-    // 3 opciones en fila (¡Fuera, Oni!, ¿Dónde está Tanuki?): cada botón físico elige la opción de su mismo lado (Mario).
-    // Botón izquierdo (Y en Switch, □, X en Xbox) = izquierda, de abajo (B, ✕, A) = centro, derecho (A, ○, B) = derecha.
-    // Orden del DOM = de izquierda a derecha visto por quien juega (también arriba, con el control girado).
+    // 3 en fila que no son ◀ ⤴ ▶: los tres son opciones (¡Fuera, Oni!, ¿Dónde está Tanuki?), aunque alguno lleve flecha
     if (els.length === 1 && !stick) { const row = $$('button', els[0]).filter(b => !b.disabled && visible(b)); const tops = row.map(b => b.offsetTop);
       // ◀ ⤴ ▶ (Galope Loco) no son 3 opciones: ◀▶ van con la palanca/cruceta y L/R, y el del centro con A
-      const lr = !!arw.L && !!arw.R && row.includes(arw.L) && row.includes(arw.R);
-      if (row.length === 3 && !lr && Math.max(...tops) - Math.min(...tops) < 12) { Object.keys(arw).forEach(d => { if (row.includes(arw[d])) delete arw[d]; }); btns.length = 0; btns.push(row[1], row[2], row[0]); btns.row3 = true; } }
+      // (¡Fuera, Oni! también dibuja ◀ ● ▶, pero son 3 ventanas: solo es «Galope» si el del centro es un botón de saltar)
+      const lr = !!arw.L && !!arw.R && row.includes(arw.L) && row.includes(arw.R) && row[1].matches('.fz-jmp, .fz-jump');
+      if (row.length === 3 && !lr && Math.max(...tops) - Math.min(...tops) < 12) { Object.keys(arw).forEach(d => { if (row.includes(arw[d])) delete arw[d]; }); btns.length = 0; btns.push(...row); } }
+    // cada botón en pantalla va con el botón del control que está en el mismo lugar (izquierda = Y, abajo/centro = B, derecha = A, arriba = X en Switch)
+    const pos = els.length ? slots(btns) : null;
     // «¿Listo?» antes de cada minijuego
     if (!els.length) { const src = G._fzImg(S().pl[i].c); $$('.fz-mi .fz-ctl > div').forEach(d => { if ($$('img', d).some(x => x.getAttribute('src') === src)) { const b = d.querySelector('[data-rd]'); if (b) btns.push(b); } }); }
-    return { stick, btns, arw }; };
+    return { stick, btns, arw, pos }; };
 
   // ---------- cuadro de enfoque para menús y tablero ----------
   const SEL = 'button:not([disabled]), a[href], .fz-card, [data-sl], [data-tab], [data-u], .fz-hb';
@@ -153,14 +176,18 @@
     const sk = T.stick, id = 70 + k;
     if (c.stick && (c.stick.el !== sk || (!ax && !ay))) { const [x, y] = mid(c.stick.el); if (document.body.contains(c.stick.el)) ptr(c.stick.el, 'pointerup', x, y, id); c.stick = null; }
     if (sk && (ax || ay)) { const [x, y, r] = mid(sk), R = Math.max(60, r.width * .6); if (!c.stick) { c.stick = { el: sk }; ptr(sk, 'pointerdown', x, y, id); } ptr(sk, 'pointermove', x + ax * R, y + ay * R, id); }
-    // botones del jugador: abajo/R2/R1 = 1º, derecha = 2º, izquierda = 3º, arriba = 4º
+    // botones del jugador: A/B/X/Y = el botón en pantalla del mismo lugar (btnFor); R/ZR y L/ZL solo si hay un único botón
     const map = [[0, 0], [7, 0], [5, 0], [1, 1], [2, 2], [3, 3], [6, 1], [4, 1]];
     const hold = (key, on, b, pid) => { if (on && !c.act[key] && b) { const [x, y] = mid(b); c.act[key] = b; ptr(b, 'pointerdown', x, y, pid); b.classList.add('gp-hit'); }
       else if (!on && c.act[key]) { const el = c.act[key]; delete c.act[key]; el.classList.remove('gp-hit'); if (document.body.contains(el)) { const [x, y] = mid(el); ptr(el, 'pointerup', x, y, pid); if (typeof el.onclick === 'function' && !el.disabled) el.click(); } } };
     // flechas en pantalla (◀ ▶ ▲ ▼): con la palanca o la cruceta
     // L/R (y ZL/ZR) = ◀/▶ cuando no hay otros botones, o cuando solo hay uno aparte de ◀▶ (Galope Loco: alternar L y R para galopar, A para saltar)
     const dz = .5, sh = !T.btns.length || (!!T.arw.L && !!T.arw.R && T.btns.length === 1 && !T.stick); [['L', ax < -dz || (sh && (pressed(B[4]) || pressed(B[6])))], ['R', ax > dz || (sh && (pressed(B[5]) || pressed(B[7])))], ['U', ay < -dz], ['D', ay > dz]].forEach(([d, on], q) => hold('a' + d, on && !!T.arw[d], T.arw[d], 120 + k * 4 + q));
-    if (mine) { map.forEach(([j, t]) => { if (sh && j >= 4 && j <= 7) return; const e = edge(j), b = T.btns[t] || (T.btns.length === 1 ? T.btns[0] : null); /* solo si hay un botón, cualquier botón lo toca (lo que se ve en los sellos A/B/X/Y es lo que vale) */ if (e) hold('b' + j, e === 1, b, 80 + k * 8 + j % 8); });
+    // solo flechas en pantalla (◀ ▶ de Bote rojo/azul, Matcha, Tronco…): además de la cruceta, el botón del mismo lado (Y = ◀, A = ▶; X = ▲, B = ▼)
+    if (!T.btns.length) for (let j = 0; j < 4; j++) { const d = posOf(gp, j); hold('f' + j, pressed(B[j]) && !!T.arw[d], T.arw[d], 140 + k * 4 + j); }
+    if (mine) { map.forEach(([j, t]) => { if (sh && j >= 4 && j <= 7) return; const e = edge(j); if (!e) return; const one = T.btns.length === 1;
+        const b = j <= 3 ? btnFor(T, gp, j) : (one || !T.pos ? T.btns[t] || (one ? T.btns[0] : null) : null); /* un solo botón: cualquiera lo toca; si no, el del mismo lugar (lo que se ve en los sellos es lo que vale) */
+        hold('b' + j, e === 1, b, 80 + k * 8 + j % 8); });
       // Options / + = tocar el botón principal de la pantalla (p. ej. «¡A jugar!» cuando todos están listos)
       if (edge(9) === 1 && navAllowed(k, n)) { if (!focus || !reachable().includes(focus)) move(0, 0); press(); }
       return; }
@@ -191,5 +218,5 @@
   addEventListener('gamepaddisconnected', (e) => { toast('🎮 Se desconectó un control'); st.forEach(c => { if (c && c.stick && document.body.contains(c.stick.el)) { const [x, y] = mid(c.stick.el); ptr(c.stick.el, 'pointerup', x, y, 70 + st.indexOf(c)); } }); st.length = 0; });
   // Safari solo muestra los controles después de tocar un botón: revisar de vez en cuando
   setInterval(() => { if (!raf && navigator.getGamepads && [...navigator.getGamepads()].some(Boolean)) start(); }, 1500);
-  G.GP = { playerOf, targetsOf, move, press, reachable, backTarget, goBack, backIdx, famOf, focus: () => focus };
+  G.GP = { POS, posOf, slots, btnFor, playerOf, targetsOf, move, press, reachable, backTarget, goBack, backIdx, famOf, focus: () => focus };
 })();

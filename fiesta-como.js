@@ -87,19 +87,23 @@
   const ico = (cls, key, f, alt) => { let u = CACHE[key]; if (!u) { try { u = CACHE[key] = svgUrl(f()); } catch (e) { u = ''; } } return u ? `<span class="fzm-g ${cls}" role="img" aria-label="${alt}" style='background-image:${u}'></span>` : `<b class="fzm-t">${alt}</b>`; };
   const DEDO = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 60"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3bd"/><stop offset=".5" stop-color="#e4ab3c"/><stop offset="1" stop-color="#7c4c0f"/></linearGradient></defs><circle cx="30" cy="30" r="27" fill="#2a1506"/><circle cx="30" cy="29" r="26" fill="url(#g)"/><circle cx="30" cy="29" r="20" fill="#fffaf0"/><path d="M25 40V19a3.4 3.4 0 0 1 6.8 0v11l7 1.6c2.4.6 3.8 2.8 3.3 5.2L40.6 44H27.5z" fill="#fff" stroke="#3a2410" stroke-width="2.4" stroke-linejoin="round"/><circle cx="28.4" cy="14" r="6" fill="none" stroke="#e4ab3c" stroke-width="2" opacity=".8"/></svg>`;
   const LET = ['A', 'B', 'X', 'Y'];
-  const glyph = (t) => { const S = G.FZ_GPSVG, f = (G.FZ_GPFAM && G.FZ_GPFAM()) || 'ns';
-    const j = LET.indexOf(t); if (j >= 0) return S ? ico('fzm-b', 'b' + f + j, () => S.one(j, f), t) : `<b class="fzm-t">${t}</b>`;
+  // {A}{B}{X}{Y} = 1.º, 2.º, 3.º y 4.º botón de G.FZ_GPMODEL(M).b; se dibuja el botón del control que está en el MISMO LUGAR que ese botón
+  // en pantalla (gamepad-ayuda G.FZ_GPPOS: izquierda = Y, centro/abajo = B, derecha = A, arriba = X en Switch). Sin botones en la tabla = lugar estándar.
+  const STD = ['D', 'R', 'L', 'U'];
+  const glyph = (t, M) => { const S = G.FZ_GPSVG, f = (G.FZ_GPFAM && G.FZ_GPFAM()) || 'ns';
+    const j = LET.indexOf(t); if (j >= 0) { if (!S) return `<b class="fzm-t">${t}</b>`; let P = null; try { const L = M && G.FZ_GPPOS ? G.FZ_GPPOS(M) : null; P = L && L.length ? L[j] || null : G.FZ_GPMODEL && (G.FZ_GPMODEL(M) || {}).p4 ? STD[j] : '*'; /* sin botones propios (cuadro amarillo): el principal */ } catch (e) { }
+      return S.pos && P ? ico('fzm-b', 'p' + f + P, () => S.pos(P, f), t) : ico('fzm-b', 'b' + f + j, () => S.one(j, f), t); }
     if (t === 'P') return S ? ico('fzm-s', 'st', S.stickSvg, 'palanca') : '<b class="fzm-t">palanca</b>';
     if (t === 'LR') return S ? ico('fzm-s', 'lr', () => S.dpadSvg('LR'), 'izquierda o derecha') : '<b class="fzm-t">◀ ▶</b>';
     if (t === 'DP') return S ? ico('fzm-s', 'dp', () => S.dpadSvg('UDLR'), 'cruceta') : '<b class="fzm-t">cruceta</b>';
     if (t === 'DEDO') return ico('fzm-s', 'dedo', () => DEDO, 'el dedo');
     return esc(t); };
-  const fill = (s) => esc(s).replace(/\{(A|B|X|Y|P|LR|DP|DEDO)\}/g, (_, t) => glyph(t));
+  const fill = (s, M) => esc(s).replace(/\{(A|B|X|Y|P|LR|DP|DEDO)\}/g, (_, t) => glyph(t, M));
   // si falta la entrada: frases del propio minijuego (M.how) para no dejarlo vacío
   const auto = (M) => { let h = ''; try { h = String(M.how(0, [{ kind: 'human' }, { kind: 'human' }]) || ''); } catch (e) { } h = h.replace(/<[^>]*>/g, ''); const ps = h.split(/\s*·\s*/).map(x => x.trim()).filter(Boolean).map(x => x[0].toUpperCase() + x.slice(1) + '.'); return [String(M.d || '').replace(/<[^>]*>/g, '').split(/(?<=[.!?])\s/)[0] || M.n, ...ps]; };
   G.FZ_COMO_KEY = keyOf;
   G.FZ_COMO_HTML = (M) => { const k = keyOf(M), e = C[k] || auto(M); const [meta, ...pasos] = e;
-    return `<div class="fzm-meta"><i>Meta</i><span>${fill(meta)}</span></div><ol class="fzm-steps">${pasos.map((p, n) => `<li><b class="fzm-n">${n + 1}</b><span>${fill(p)}</span></li>`).join('')}</ol>`; };
+    return `<div class="fzm-meta"><i>Meta</i><span>${fill(meta, M)}</span></div><ol class="fzm-steps">${pasos.map((p, n) => `<li><b class="fzm-n">${n + 1}</b><span>${fill(p, M)}</span></li>`).join('')}</ol>`; };
   // miniclip: video corto grabado de cada minijuego (img/fiesta/clips/<t>-<k>.mp4)
   G.FZ_CLIP = (M) => { const k = keyOf(M); return k ? 'img/fiesta/clips/' + k.replace(':', '-') + '.mp4' : ''; };
 })();

@@ -1106,6 +1106,7 @@ const prizeSpace = async (i) => { const p = S.pl[i], IT = G.FZ_ITEMS; if (!G.FZ_
 const revBack = async (i) => { const p = S.pl[i]; const back = Math.min(3, p.hist.length); await banner(`🌀 <b>¡Remolino!</b><small>Retrocedes ${back} casillas</small>`, 1200, 'bad'); const nube = back > 0 && p.obj && p.obj.userData.act; if (nube) { S._w0 = 1; S._wPrev = null; await cloudOn(i, 1); } for (let k = 0; k < back; k++) { p.pos = p.hist.pop(); S._wNx = p.hist.length ? p.hist[p.hist.length - 1] : null; await hopTo(i, p.pos, nube && k === back - 1); } S._wNx = null; if (S && p.obj && p.obj.userData.ride) await cloudOff(i); placeAll(); };
 const turnOf = async (i) => {
   S.cur = i; S.who = i; S.miInfo = null; hud(); const p = S.pl[i]; focus(i); S.fastCpu = p.kind !== 'human' && !S.test && !(G.FZ_RITMO && G.FZ_RITMO.off());
+  if (K.VOZ) setTimeout(() => S && K.VOZ.pl(p, 'turno'), 250); /* «My turn!», «Okay!»… con su voz (voces.js) */
   await banner(`<span class="dot" style="background:${COLS[i]}"></span> Turno de <b>${esc(p.name)}</b>`, 1000, 'nb');
   const nd = await useItem(i); if (!S) return;
   const { n, num } = await rollDice(i, nd);
@@ -1268,11 +1269,17 @@ const fzSave = (ph, i = 0) => { if (S && !S.test && K.partidas) K.partidas.auto(
 // ventaja al empezar (elegida en la pantalla de rondas): se anuncia y el jugador festeja
 const hcIntro = async () => { const got = S.pl.map((p, i) => [p, i]).filter(([p]) => p.hc); if (!got.length) return;
   for (const [p, i] of got) { focus(i, 6, 8); act(p.obj, 'cheer', 2); sfx.coin && sfx.coin(2); await banner(`<b>¡Ventaja para ${esc(p.name)}!</b><small>${p.hc === 1 ? `Empieza con ${G.FZ_ICO('dado2', 'sm')} Dado doble y ${G.FZ_ICO('azar', 'sm')} Portal sorpresa` : 'Empieza con 1 sello de goshuin'}</small>`, 2200, 'gold'); } };
+// Mario (2026-12-20): «siempre inicia el Jugador 1»: ahora empieza quien más practicó hoy (empate = al azar; la compu al final).
+// S.ord = orden de turnos (índices de S.pl; colores y asientos no cambian). Se guarda con la partida. quien-empieza.js (K.QE).
+const whoFirst = async () => { S.ord = S.pl.map((p, i) => i); if (S.test || !K.QE) return;
+  const rows = S.pl.map((p, i) => ({ name: p.name, pid: p.kind === 'human' ? p.pid : null, cpu: p.kind !== 'human', img: img(p.c), color: COLS[i] })), r = K.QE.order(rows); S.ord = r.ord;
+  const w = S.pl[r.ord[0]]; G.FZ_NET && G.FZ_NET.msg && G.FZ_NET.msg(`Empieza <b>${esc(w.name)}</b>`);
+  try { await K.QE.show(rows, r, { game: 'Fiesta Kotodama' }); } catch (e) { console.warn('qe', e); } if (!S) return; focus(r.ord[0], 6, 8); act(w.obj, 'cheer', 2); await sleep(700); };
 const play = async () => {
   hud(); placeAll(); focus(0, 22, 26); await sleep(400);
   const B = G.FZ_BOARDS[S.bi], R = S.res; S.res = null;
   if (R) { S.pl.forEach(p => act(p.obj, 'wave', 3)); await banner(`<b>¡Seguimos la fiesta!</b><small>Ronda ${R.round} de ${S.rounds} · continúa donde se quedó</small>`, 2200); }
-  else { S.pl.forEach(p => act(p.obj, 'wave', 3)); const RT = G.FZ_RITMO, L = boardTour(B), seen = RT && RT.tourSeen(S); await host(seen ? tourShort(L) : L, S.lobby ? S.lobby.tk.clone() : S.pts[S.startAt].clone()); RT && RT.tourMark(S); await hcIntro(); }
+  else { S.pl.forEach(p => act(p.obj, 'wave', 3)); const RT = G.FZ_RITMO, L = boardTour(B), seen = RT && RT.tourSeen(S); await host(seen ? tourShort(L) : L, S.lobby ? S.lobby.tk.clone() : S.pts[S.startAt].clone()); RT && RT.tourMark(S); await hcIntro(); if (S) await whoFirst(); }
   if (false) await host([`¡Hola! Soy <b>Tanuki</b>, el perro mapache de Japón, ¡y hoy soy su anfitrión de la Fiesta Kotodama!`, `Estamos en <b>${esc(B.n)}</b>, ${esc(B.city)}. Dificultad ${'★'.repeat(B.diff)}${'☆'.repeat(Math.max(0, 5 - B.diff))}${B.diff > 5 ? ' ¡Nivel secreto!' : '.'} ${esc(B.d)}`,
     `En tu turno, <b>salta y golpea el dado</b>. Las casillas azules dan fichas 🎉 y las rojas quitan. El camino da vueltas: ¡puedes pasar por el templo muchas veces!`,
     `Llega al templo ⛩️ y el monje sellará tu libro por ${sello()} fichas. <b>Gana quien tenga más sellos.</b>`, `Al final de cada ronda jugamos un minijuego. ¿Listos? ¡Que empiece la fiesta!`], S.pts[S.startAt].clone());
@@ -1284,7 +1291,7 @@ const play = async () => {
     if (S.round === Math.max(2, S.rounds - 4)) await finalStretch(); else if (S.fin5 && (S.rounds - S.round) % 2 === 0) await surprise();
     if (S.round === S.rounds - 2 && S.rounds >= 4) await host([`¡Quedan solo <b>3 turnos</b>! Desde ahora, si caes en la <b>misma casilla</b> que otro jugador… ¡hay <b>BATALLA</b>! El que gane se lleva 10 fichas.`], S.pts[S.shrineAt].clone()); }
     if (!mid && G.FZ_MECA) { await G.FZ_MECA.round(mecA()); if (!S) return; hud(); } // lo que pasa en el mapa al empezar la ronda
-    for (let i = mid ? (R.ph === 'm' ? S.pl.length : R.i) : 0; i < S.pl.length && S; i++) { fzSave('t', i); await turnOf(i); }
+    const ord = S.ord && S.ord.length === S.pl.length ? S.ord : S.pl.map((p, i) => i); for (let k = mid ? (R.ph === 'm' ? S.pl.length : R.i) : 0; k < S.pl.length && S; k++) { fzSave('t', k); await turnOf(ord[k]); }
     if (!S) return; S.who = null; fzSave('m'); await miniRound();
   }
   if (S && K.partidas && !S.test) K.partidas.end('fz', S); // ya se reparten premios: no se puede volver a esta partida
@@ -1528,8 +1535,8 @@ G.FZ_FULL = fullOn;
 // partida guardada (guardado.js): solo datos simples de cada jugador; los sellos de casilla se vuelven a poner después
 const fzPlain = (k, v) => (typeof v === 'function' || (v && typeof v === 'object' && (v.isObject3D || v.isTexture || v.isMaterial || v.nodeType))) ? undefined : v;
 const fzSnap = (s, x) => ({ bi: s.bi, rounds: s.rounds, round: s.round, ph: (x && x.ph) || 'r', i: (x && x.i) || 0, pl: s.pl.map(p => { const o = JSON.parse(JSON.stringify(Object.assign({}, p, { obj: null, book: null, dev: null }), fzPlain)); delete o.obj; delete o.book; delete o.dev; return o; }),
-  bag: s.bag || null, lastMini: s.lastMini || null, fin5: s.fin5 || null, rev: !!s.rev, marks: Object.fromEntries(Object.entries(s.marks || {}).map(([at, m]) => [at, m.i])), mec: G.FZ_MECA && G.FZ_MECA.snap ? G.FZ_MECA.snap(s) : null });
-const fzRestore = (r) => { S.round = r.round; S.bag = r.bag; S.lastMini = r.lastMini; S.fin5 = r.fin5; S.rev = r.rev; S.marks0 = r.marks || null; S.res = r; if (r.mec) { S.mec = r.mec; G.FZ_MECA && G.FZ_MECA.refresh(S); }
+  bag: s.bag || null, lastMini: s.lastMini || null, fin5: s.fin5 || null, rev: !!s.rev, marks: Object.fromEntries(Object.entries(s.marks || {}).map(([at, m]) => [at, m.i])), ord: s.ord || null, mec: G.FZ_MECA && G.FZ_MECA.snap ? G.FZ_MECA.snap(s) : null });
+const fzRestore = (r) => { S.round = r.round; S.bag = r.bag; S.lastMini = r.lastMini; S.fin5 = r.fin5; S.rev = r.rev; S.marks0 = r.marks || null; S.res = r; S.ord = Array.isArray(r.ord) ? r.ord : null; if (r.mec) { S.mec = r.mec; G.FZ_MECA && G.FZ_MECA.refresh(S); }
   S.pl.forEach((p, i) => { const q = r.pl[i]; if (q && S.nodes[q.pos]) p.pos = q.pos; }); };
 G.FZ_RESUME = (r) => { const pl = r.pl.map(p => Object.assign({}, p)); return open(pl, r.rounds, r.bi, null, r); };
 G.FZ_SNAP = (x) => S && fzSnap(S, x);
@@ -1737,11 +1744,14 @@ const fiestaMain = async (P, how, test = null) => {
       <div class="fz-el-top"><button class="fz-el-bk" id="bk" title="Volver">${CHEV(0)}</button><div class="fz-el-h"><small>Paso 3 de 3</small><h2>¿Cuántas rondas?</h2></div>${steps3(3)}</div>
       <div class="fz-el-rs">${ROUNDS.map(([r, t, d, c], k) => `<button class="fz-el-rc ${c} ${rounds === r ? 'on' : ''}" data-r="${r}" style="--i:${k}"><div class="fz-el-rn">${ring(r)}<b>${r}</b><small>rondas</small></div><h3>${t}</h3><p>${d}</p>${prize(r) ? `<span class="fz-el-pz"><i>${STAR}</i>${prize(r)}</span>` : ''}</button>`).join('')}</div>
       <div class="fz-el-sum"><div class="fz-el-sb"><span class="fz-el-sm" style="background-image:url(${mapImg(bi)})"></span><span><small>Tablero</small><b>${esc(Bk.n)}</b></span></div><div class="fz-el-pls">${pls}</div></div>
-      <div class="fz-el-bot"><p class="fz-el-note">Toca debajo de cada jugador para darle <b>ventaja al empezar</b>: dos objetos o un goshuin. En las últimas 5 rondas llega la <b>recta final</b>.</p><button class="fz-el-go fz-el-start" id="go"><b>¡Empezar la fiesta!</b>${CHEV(1)}</button></div></div>`;
+      <div class="fz-el-bot"><p class="fz-el-note">Toca debajo de cada jugador para darle <b>ventaja al empezar</b>: dos objetos o un goshuin. En las últimas 5 rondas llega la <b>recta final</b>.</p>${K.VOZ ? `<div class="fz-el-vl" role="group" aria-label="Idioma de las voces"><small>Voces</small>${[['es', 'Español'], ['en', 'English']].map(([l, t]) => `<button data-vl="${l}" class="${K.VOZ.lang() === l ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}<button class="fz-el-go fz-el-start" id="go"><b>¡Empezar la fiesta!</b>${CHEV(1)}</button></div></div>`;
     $('#bk', ov).onclick = () => { ks('back'); wipe(() => mapScreen(), '図'); };
     $$('[data-r]', ov).forEach(b => b.onclick = () => { rounds = +b.dataset.r; ks('move'); const k = ROUNDS.findIndex(x => x[0] === rounds); [523, 659, 784, 1047].slice(0, k + 1).forEach((f, j) => tone(f, j * .06, .18, 'triangle', .05)); $$('[data-r]', ov).forEach(x => x.classList.toggle('on', x === b)); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); });
     $$('[data-hc]', ov).forEach(b => b.onclick = () => { const Q = K.state.profiles[b.dataset.hc]; if (!Q) return; const v = (hcOf(Q) + 1) % 3; hcSet[Q.id] = v; HC0[Q.id] = v; try { localStorage.kFzHc = JSON.stringify(HC0); } catch (_) {} ks('move'); tone([520, 700, 880][v], 0, .09, 'triangle', .05, v ? 1100 : 0);
       b.classList.remove('h0', 'h1', 'h2', 'pop'); b.classList.add('h' + v); b.innerHTML = `<span>${hcIco(v)}</span><small>${HC_TXT[v]}</small>`; void b.offsetWidth; b.classList.add('pop'); });
+    // Mario 2026-12-20: voces de los personajes en español o en inglés (se recuerda en el aparato); al cambiar, el personaje del primer jugador lo dice
+    $$('[data-vl]', ov).forEach(b => b.onclick = () => { K.VOZ.setLang(b.dataset.vl); ks('move'); $$('[data-vl]', ov).forEach(x => x.classList.toggle('on', x === b));
+      const s0 = slots.find(s => s.kind === 'human'), Q = s0 && K.state.profiles[s0.pid], c = Q && myC(Q); if (c && c.pj) K.VOZ.say(c.pj, 'elige', { cut: true }); });
     $('#go', ov).onclick = () => { ks('start'); startGame(); }; };
   const startGame = () => { const pl = []; slots.forEach((s, i) => { if (s.kind === 'off') return; if (s.kind === 'human') { const Q = K.state.profiles[s.pid]; const hc = test ? 0 : hcOf(Q); pl.push(Object.assign({ kind: 'human', pid: Q.id, name: Q.name, c: myC(Q), dev: s.dev || null }, hc === 1 ? { hc, items: ['dado2', 'azar'] } : hc === 2 ? { hc, lan: 1 } : {})); } else { const taken = pl.map(x => x.c && x.c.pj).concat(humans().map(([s2]) => String(chosen[s2.pid] || '').replace('pj:', ''))), free = PJ_READY.filter(k => !taken.includes(k) && !resv(k, '')); const c = free.length ? (k => ({ pj: k, nick: PJ[k] }))(free[ri(free.length)]) : pool.length ? JSON.parse(JSON.stringify(pool[ri(pool.length)])) : { pj: 'kitsune', nick: PJ.kitsune }; pl.push({ kind: 'cpu', name: 'Compu ' + CNAME[i], c, lvl: s.lvl ?? 1 }); } });
       if (test && test.t !== 's' && pl.length < 2) { const taken = pl.map(x => x.c && x.c.pj), free = PJ_READY.filter(k => !taken.includes(k) && !resv(k, '')), k = free[0] || 'kitsune'; pl.push({ kind: 'cpu', name: 'Compu ' + CNAME[1], c: { pj: k, nick: PJ[k] } }); }
