@@ -20,6 +20,10 @@ Cielo diurno, bruma por distancia, estabilización de las sombras y corrección 
 
 Ajusté el impulso, salto y aterrizaje sin deformar la ficha, las pausas de suma de dados y la reacción de casilla. Verifiqué una tirada triple aislada en Sensō-ji a tres tamaños. Para Claude, integrar tras #318 y revisar el ritmo de partidas completas con sonido y mando en iPad físico.
 
+## 2026-12-20 · [PR #326](https://github.com/bregmar/Kotodama/pull/326) · Fiesta · La puerta de Sensō-ji deja libre la salida
+
+Corregí la puerta que invadía la salida de Sensō-ji y dibujé celosías a ambos lados. Probé las tres vistas en Chromium. Para Claude, integrar tras #324 y revisar con la nube y las cuatro fichas en iPad.
+
 ## 2026-12-20 · [PR #304](https://github.com/bregmar/Kotodama/pull/304) · RPG: expresiones, siluetas y materiales de héroes, sombras y jefes
 
 Trabajé en el pintor y las siluetas de 14 héroes, 20 enemigos y 22 jefes o fases. Adjunté 56 láminas de seis poses por versión. Las cuatro páginas de prueba pasaron en Chromium a tres tamaños. Pendiente comprobar los extremos de los jefes grandes, la lectura con efectos y Safari físico.
