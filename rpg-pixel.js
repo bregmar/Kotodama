@@ -8,8 +8,8 @@
   const HX = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
   const mix = (a, b, t) => [Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t), Math.round(a[2] + (b[2] - a[2]) * t)];
   const SHD = [38, 22, 62], LIT = [255, 240, 196];
-  // rampa de 5 tonos con cambio de matiz (sombras hacia violeta, luces hacia dorado)
-  const ramp = (h, k) => { let c = typeof h === 'string' ? HX(h) : h; if (k) c = mix(c, HX(k[0]), k[1]); return [mix(c, SHD, .62), mix(c, SHD, .36), mix(c, SHD, .14), c, mix(c, LIT, .38)]; };
+  // rampa de 5 tonos con cambio de matiz (sombras hacia violeta, luces hacia dorado); la sombra violeta de los malos (#2a1f55) tiñe menos para que se vean vivos
+  const ramp = (h, k) => { let c = typeof h === 'string' ? HX(h) : h; if (k) c = mix(c, HX(k[0]), k[0] === '#2a1f55' ? k[1] * .55 : k[1]); return [mix(c, SHD, .62), mix(c, SHD, .36), mix(c, SHD, .14), c, mix(c, LIT, .38)]; };
   const css = (c, a) => a == null ? `rgb(${c[0]},${c[1]},${c[2]})` : `rgba(${c[0]},${c[1]},${c[2]},${a})`;
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const rnd = (a, b) => a + Math.random() * (b - a);
@@ -24,7 +24,7 @@
     constructor(w, h) { this.w = w; this.h = h; this.d = new Uint8ClampedArray(w * h * 4); this.L = [-.5, -.62, .6]; this.ox = 0; this.oy = 0; }
     set(x, y, c, a = 255) { x = Math.floor(x + this.ox); y = Math.floor(y + this.oy); if (x < 0 || y < 0 || x >= this.w || y >= this.h) return; const i = (y * this.w + x) * 4; this.d[i] = c[0]; this.d[i + 1] = c[1]; this.d[i + 2] = c[2]; this.d[i + 3] = a; }
     a(x, y) { x = Math.floor(x); y = Math.floor(y); if (x < 0 || y < 0 || x >= this.w || y >= this.h) return 0; return this.d[(y * this.w + x) * 4 + 3]; }
-    tone(nx, ny, R, bias = 0, x = 0, y = 0) { const n2 = nx * nx + ny * ny; const nz = Math.sqrt(Math.max(0, 1 - Math.min(1, n2))); const L = this.L; let l = nx * L[0] + ny * L[1] + nz * L[2] + bias; l += (BAYER[((y & 3) << 2) | (x & 3)] - .5) * .14; const i = l > .9 ? 4 : l > .55 ? 3 : l > .22 ? 2 : l > -.1 ? 1 : 0; return R[i]; }
+    tone(nx, ny, R, bias = 0, x = 0, y = 0) { const n2 = nx * nx + ny * ny; const nz = Math.sqrt(Math.max(0, 1 - Math.min(1, n2))); const L = this.L; let l = nx * L[0] + ny * L[1] + nz * L[2] + bias; l += (BAYER[((y & 3) << 2) | (x & 3)] - .5) * (this.dith == null ? .14 : this.dith); const i = l > .9 ? 4 : l > .55 ? 3 : l > .22 ? 2 : l > -.1 ? 1 : 0; return R[i]; }
     ell(cx, cy, rx, ry, R, o = {}) { const x0 = Math.floor(cx - rx - 1), x1 = Math.ceil(cx + rx + 1), y0 = Math.floor(cy - ry - 1), y1 = Math.ceil(cy + ry + 1);
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const nx = (x + .5 - cx) / rx, ny = (y + .5 - cy) / ry; if (nx * nx + ny * ny > 1) continue; if (o.clip && !o.clip(x, y)) continue; this.set(x, y, o.flat ? R : this.tone(nx * .9, ny * .9, R, o.b || 0, x, y)); } }
     // cápsula (brazos, piernas, espadas gruesas)
@@ -40,6 +40,15 @@
     outline(dark = [26, 16, 38], k = .72, glow) { const w = this.w, h = this.h, d = this.d, src = new Uint8ClampedArray(d); const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h) ? -1 : (y * w + x) * 4;
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (src[i + 3]) continue; let best = -1; for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const j = at(x + dx, y + dy); if (j >= 0 && src[j + 3]) { best = j; if (dy === -1) break; } } if (best < 0) continue; const c = mix([src[best], src[best + 1], src[best + 2]], dark, k); d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; }
       if (glow) { const s2 = new Uint8ClampedArray(d); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (s2[i + 3]) continue; for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const j = at(x + dx, y + dy); if (j >= 0 && s2[j + 3] === 255) { d[i] = glow[0]; d[i + 1] = glow[1]; d[i + 2] = glow[2]; d[i + 3] = 150; break; } } } } }
+    // acabado de sprite premium: quita puntitos sueltos de sombreado, luz nítida en el borde de arriba/izquierda y sombra en el de abajo/derecha
+    polish(o = {}) { const w = this.w, h = this.h, d = this.d, src = new Uint8ClampedArray(d); const A = (x, y) => (x < 0 || y < 0 || x >= w || y >= h) ? 0 : src[(y * w + x) * 4 + 3]; const L = (i) => src[i] * .3 + src[i + 1] * .55 + src[i + 2] * .15;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (!src[i + 3]) continue;
+        // pixel suelto: distinto de sus 4 vecinos pero de brillo parecido (ruido del sombreado, no un detalle como el brillo del ojo)
+        const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => A(x + dx, y + dy) ? ((y + dy) * w + x + dx) * 4 : -1); if (nb.every(j => j >= 0)) { const same = nb.filter(j => src[j] === src[i] && src[j + 1] === src[i + 1] && src[j + 2] === src[i + 2]).length;
+          if (!same) { const cnt = {}; nb.forEach(j => { const k = src[j] + ',' + src[j + 1] + ',' + src[j + 2]; cnt[k] = (cnt[k] || 0) + 1; }); const [bk, bn] = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]; const c = bk.split(',').map(Number); if (bn >= 3 && Math.abs(L(i) - (c[0] * .3 + c[1] * .55 + c[2] * .15)) < 55) { d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; continue; } } }
+        const lit = (!A(x, y - 1) ? 1 : 0) + (!A(x - 1, y) ? .6 : 0), dk = (!A(x, y + 1) ? 1 : 0) + (!A(x + 1, y) ? .6 : 0);
+        if (lit && !dk) { const k = Math.min(.34, lit * (o.rim || .24)); d[i] = d[i] + (255 - d[i]) * k * 1; d[i + 1] = d[i + 1] + (244 - d[i + 1]) * k; d[i + 2] = d[i + 2] + (214 - d[i + 2]) * k; }
+        else if (dk && !lit) { const k = Math.min(.3, dk * .18); d[i] = d[i] * (1 - k) + 40 * k; d[i + 1] = d[i + 1] * (1 - k) + 22 * k; d[i + 2] = d[i + 2] * (1 - k) + 70 * k; } } }
     canvas() { const c = document.createElement('canvas'); c.width = this.w; c.height = this.h; c.getContext('2d').putImageData(new ImageData(this.d, this.w, this.h), 0, 0); return c; }
   }
 
@@ -104,29 +113,52 @@
     else { p.cap(X - 12 + l, G - 12 + b, X + 10 + l, G - 18 + b, 1.3, R.blk); p.set(X + 4 + l, G - 17 + b, R.gold[3]); }
     p.cap(sx, sy, hx2, hy2, 2.8, R.red); p.ell(hx2, hy2, 2.2, 2.2, R.skin); };
 
-  // ZUMIAN: niño de sumo, barriga grande, mawashi azul con nudo blanco y chonmage
-  C.zumian = (p, q) => { const R = { skin: ramp('#f6c9a8'), blue: ramp('#2f5fd0'), wht: ramp('#f2f0ea'), hair: ramp('#26202c') };
-    const X = GX, G = GY, b = q.bob, l = q.lean || 0, s = q.step || 0;
-    p.cap(X - 4 + l * .3, G - 12 + b, X - 5 - s * 4, G - 3, 4, R.skin); p.ell(X - 4 - s * 4, G - 2, 4.5, 2.2, R.skin);
-    p.cap(X - 4 + l, G - 24 + b, X - 11 + l, G - 18 + b, 3.4, R.skin);
-    // barriga
-    p.ell(X + 1 + l * .7, G - 19 + b, 12.5, 11, R.skin); p.ell(X + 4 + l * .7, G - 16 + b, 1, .8, R.skin[1], { flat: 1 }); p.set(X + 5 + l * .7, G - 16 + b, R.skin[1]);
-    p.line(X - 2 + l, G - 25 + b, X + 3 + l, G - 24 + b, R.skin[2]);
-    // mawashi
-    p.poly([[X - 12 + l * .6, G - 15 + b], [X + 13 + l * .6, G - 15 + b], [X + 13 + l * .5, G - 10 + b], [X - 12 + l * .5, G - 9 + b]], R.blue);
-    p.ell(X + 9 + l * .5, G - 12 + b, 3.2, 3, R.wht); p.poly([[X + 7 + l * .5, G - 11 + b], [X + 11 + l * .5, G - 11 + b], [X + 12 + l * .5, G - 5 + b], [X + 6 + l * .5, G - 5 + b]], R.wht);
-    p.cap(X + 4 + s * 4, G - 10, X + 5 + s * 4, G - 3, 4, R.skin); p.ell(X + 6 + s * 4, G - 2, 4.5, 2.2, R.skin);
-    // cabeza
-    const hx = X + 3 + l, hy = G - 36 + b;
-    p.ell(hx, hy, 9.5, 8.8, R.skin);
-    p.ell(hx - 2, hy - 4, 9.5, 6, R.hair, { clip: (x, y) => y < hy - 2 + (x - hx) * .35 || x < hx - 6 });
-    p.cap(hx - 4, hy - 11, hx + 1, hy - 13, 2.2, R.hair); p.ell(hx + 2, hy - 13, 2.4, 2.2, R.hair);
-    p.ell(hx - 7, hy + 1, 2, 2.5, R.skin);
-    eye(p, hx + 4, hy, q.face, 3); eye(p, hx + 8, hy, q.face, 3);
-    p.set(hx + 3, hy + 3, [245, 140, 150]); p.set(hx + 4, hy + 3, [245, 140, 150]); p.set(hx + 9, hy + 3, [245, 140, 150]);
-    if (q.face === 1) p.line(hx + 5, hy + 5, hx + 7, hy + 5, [130, 50, 60]); else { p.line(hx + 5, hy + 4, hx + 7, hy + 4, [130, 50, 60]); p.set(hx + 6, hy + 5, [220, 90, 100]); }
-    const sx = X + 4 + l, sy = G - 25 + b, a = (q.arm == null ? .7 : q.arm) + (q.armD || 0); const ex = sx + Math.cos(a) * 9, ey = sy + Math.sin(a) * 9;
-    p.cap(sx, sy, ex, ey, 3.4, R.skin); p.ell(ex, ey, 3.2, 3, R.skin); };
+  // ZUMIAN (rehecho 2026-12-20, Mario: «la estética sigue siendo burda»): niño de sumo chibi como su figura de la Fiesta.
+  // Cabeza grande con casco de pelo negro y chonmage, ojos grandes con brillo, cachetes rosados, sonrisa abierta;
+  // barriga redonda con pecho marcado, mawashi azul marino con nudo blanco y sagari, piernas cortas en postura de sumo.
+  C.zumian = (p, q) => { const R = { skin: ramp('#f7cfae', ['#ff9a7a', .12]), skin2: ramp('#f0b894'), navy: ramp('#2f4fa8'), navy2: ramp('#22397e'), wht: ramp('#f6f3ec'), hair: ramp('#2a2433', ['#4a3a8a', .15]), tie: ramp('#e8e2d6') };
+    const X = GX, G = GY, b = q.bob, l = q.lean || 0, s = q.step || 0, sw = q.sway || 0;
+    const MOUTH = [120, 36, 52], TONG = [236, 110, 120], BL = [244, 136, 140], EYEC = [30, 22, 40];
+    // pierna y pie de atrás (postura abierta, rodilla doblada)
+    const bk = X - 6 - s * 3; p.cap(X - 4 + l * .3, G - 12 + b, bk - 1, G - 6, 4.2, R.skin); p.cap(bk - 1, G - 6, bk, G - 2.5, 3.6, R.skin);
+    p.ell(bk + 1, G - 1.6, 4.6, 2, R.skin); p.line(bk + 3, G - 1, bk + 5, G - 1, R.skin[1]);
+    // brazo de atrás (abierto hacia atrás)
+    p.cap(X - 6 + l, G - 25 + b, X - 13 + l, G - 20 + b, 3.4, R.skin, { r1: 2.8 }); p.ell(X - 14 + l, G - 19 + b, 2.8, 2.6, R.skin);
+    // barriga y pecho
+    const bx = X + 1 + l * .7, by = G - 18 + b;
+    p.ell(bx, by, 13, 11.5, R.skin);
+    p.line(bx + 3, by - 5, bx + 6, by - 4, R.skin[2]); p.line(bx + 9, by - 4, bx + 11, by - 5, R.skin[2]); // pecho
+    p.line(bx + 8, by - 6, bx + 10, by - 5, R.skin[1]); p.set(bx + 6, by - 1, R.skin[1]); p.set(bx + 6, by, R.skin[0]); // ombligo
+    // mawashi: banda que abraza la barriga, panel de adelante, nudo blanco y sagari
+    p.ell(bx, by, 13.2, 11.7, R.navy, { clip: (x, y) => y >= by + 2 && y <= by + 9 });
+    p.line(bx - 12, by + 2, bx + 12, by + 2, R.navy[4]); p.line(bx - 10, by + 9, bx + 10, by + 9, R.navy2[0]);
+    // pierna y pie de adelante
+    const fk = X + 5 + s * 3; p.cap(X + 4 + l * .3, G - 10 + b, fk + 1, G - 6, 4.2, R.skin); p.cap(fk + 1, G - 6, fk + 1, G - 2.5, 3.6, R.skin);
+    p.ell(fk + 3, G - 1.6, 4.8, 2, R.skin); p.line(fk + 5, G - 1, fk + 7, G - 1, R.skin[1]); p.set(fk + 7, G - 2, R.skin[1]);
+    p.poly([[bx + 5, by + 7], [bx + 11, by + 7], [bx + 10, by + 15], [bx + 6, by + 15]], R.navy2);
+    for (let i = 0; i < 2; i++) p.line(bx + 7 + i * 2, by + 10, bx + 7 + i * 2 + Math.sin(sw + i) * .6, by + 15, R.navy2[1]);
+    p.ell(bx + 8, by + 5, 3.4, 2.8, R.wht); p.set(bx + 7, by + 4, R.wht[4]); p.line(bx + 7, by + 6, bx + 9, by + 6, R.wht[1]);
+    p.poly([[bx + 6, by + 7], [bx + 8, by + 7], [bx + 7, by + 12], [bx + 5, by + 11]], R.wht); p.poly([[bx + 8, by + 7], [bx + 10, by + 7], [bx + 12, by + 11], [bx + 10, by + 12]], R.wht);
+    // cabeza grande
+    const hx = X + 3 + l, hy = G - 37 + b;
+    p.ell(hx, hy, 12, 11, R.skin);
+    p.ell(hx - 10.5, hy + 1, 2.4, 3, R.skin); p.set(hx - 10, hy + 1, R.skin[1]); // oreja
+    // casco de pelo (atrás y arriba), flequillo en punta y patilla
+    p.ell(hx - 1.5, hy - 4, 12.2, 8.6, R.hair, { clip: (x, y) => y < hy - 5 + Math.max(0, (hx - x)) * .6 || (x < hx - 7 && y < hy + 4) });
+    p.poly([[hx + 1, hy - 9], [hx + 10, hy - 8], [hx + 11, hy - 6], [hx + 7, hy - 6.5], [hx + 4, hy - 5], [hx + 2, hy - 6]], R.hair);
+    p.line(hx - 6, hy - 9, hx + 2, hy - 10, R.hair[4]); p.set(hx + 4, hy - 9, R.hair[4]);
+    // chonmage (moño) con su cinta
+    p.ell(hx - 1, hy - 13.5, 3.8, 3.2, R.hair); p.set(hx - 2, hy - 15, R.hair[4]); p.line(hx - 2, hy - 11, hx + 1, hy - 11, R.tie[2]);
+    // cara
+    if (q.face === 2) { [[hx + 2, hy - 1], [hx + 8, hy - 1]].forEach(([ex, ey]) => { p.set(ex - 1, ey + 1, EYEC); p.set(ex, ey, EYEC); p.set(ex + 1, ey, EYEC); p.set(ex + 2, ey + 1, EYEC); }); }
+    else { eye(p, hx + 2, hy - 2, q.face, 5, EYEC); eye(p, hx + 8, hy - 2, q.face, 5, EYEC); if (!q.face) { p.set(hx + 3, hy + 2, [80, 80, 140]); p.set(hx + 9, hy + 2, [80, 80, 140]); p.line(hx + 1, hy - 4, hx + 3, hy - 4, R.hair[1]); p.line(hx + 7, hy - 4, hx + 9, hy - 4, R.hair[1]); } }
+    p.line(hx - 1, hy + 4, hx + 1, hy + 4, BL); p.line(hx + 10, hy + 4, hx + 11, hy + 4, BL); p.set(hx + 11, hy + 1, R.skin[1]);
+    if (q.face === 1) p.line(hx + 4, hy + 6, hx + 7, hy + 6, MOUTH);
+    else { p.rr(hx + 4, hy + 5, 5, 3, 1, MOUTH, { flat: 1 }); p.line(hx + 5, hy + 7, hx + 7, hy + 7, TONG); p.line(hx + 5, hy + 5, hx + 7, hy + 5, [250, 244, 236]); }
+    // brazo de adelante
+    const sx = X + 8 + l, sy = G - 25 + b, a = (q.arm == null ? .5 : q.arm) + (q.armD || 0); const ex = sx + Math.cos(a) * 8, ey = sy + Math.sin(a) * 8;
+    p.cap(sx, sy + 1.5, ex, ey + 1.5, 3.8, R.skin[0], { flat: 1, r1: 3.2 }); p.ell(ex + Math.cos(a) * 1.5, ey + Math.sin(a) * 1.5 + 1.5, 3.4, 3.2, R.skin[0], { flat: 1 }); // sombra del brazo sobre la barriga
+    p.cap(sx, sy, ex, ey, 3.6, R.skin2, { r1: 3 }); p.ell(ex + Math.cos(a) * 1.5, ey + Math.sin(a) * 1.5, 3.2, 3, R.skin2); p.set(ex + Math.cos(a) * 3, ey + Math.sin(a) * 3 - 1, R.skin2[1]); };
 
   // INO: jabalí guardián con dogi blanco, cinta roja y medalla de 土
   C.ino = (p, q) => { const R = { fur: ramp('#8c5638'), dfur: ramp('#5e3826'), snout: ramp('#e7a39a'), tusk: ramp('#f6f0e2'), gi: ramp('#ece8df'), belt: ramp('#c8303c'), gold: ramp('#e6b444'), hoof: ramp('#3a2c30'), ear: ramp('#e7a39a') };
@@ -158,15 +190,15 @@
     p.cap(sx, sy, ex, ey, 3, R.gi); p.ell(ex, ey, 2.6, 2.4, R.hoof); };
 
   // HONGO SOMBRA: sombrero morado con lunares rosados, cuerpo oscuro y ojos que brillan
-  C.hongo = (p, q) => { const R = { cap: ramp('#8a4fc8'), spot: ramp('#ff8fd8'), body: ramp('#3b3346'), gill: ramp('#5a4a6a'), glow: [255, 200, 120] };
+  C.hongo = (p, q) => { const R = { cap: ramp('#9a52d8'), spot: ramp('#ff9ae0'), body: ramp('#8a7aa8', ['#2a1f55', .2]), gill: ramp('#e8d8f0', ['#2a1f55', .25]), glow: [255, 214, 120] };
     const X = GX, G = GY, b = q.bob, l = q.lean || 0, s = q.step || 0, sq = q.squash || 0;
     p.ell(X - 4 - s * 3, G - 2, 4, 2.6, R.body); p.cap(X - 7 + l, G - 15 + b, X - 11 + l, G - 10 + b, 2, R.body);
     p.rr(X - 7 + l * .5, G - 23 + b + sq, 14, 21 - sq, 6, R.body);
     p.ell(X + 4 + s * 3, G - 2, 4, 2.6, R.body);
     // ojos que brillan y boca
-    const ey = G - 16 + b; if (q.face === 1) { p.line(X + 1 + l, ey, X + 3 + l, ey + 1, R.glow); p.line(X + 5 + l, ey, X + 7 + l, ey + 1, R.glow); }
-    else { p.rr(X + 1 + l, ey - 1, 3, 3, 1, R.glow, { flat: 1 }); p.rr(X + 5 + l, ey - 1, 3, 3, 1, R.glow, { flat: 1 }); p.set(X + 2 + l, ey - 1, [255, 255, 230]); p.set(X + 6 + l, ey - 1, [255, 255, 230]); }
-    p.line(X + 3 + l, ey + 4, X + 5 + l, ey + 4, [20, 12, 24]); p.set(X + 4 + l, ey + 5, [200, 80, 120]);
+    const ey = G - 16 + b; if (q.face === 1) { p.line(X - 3 + l, ey, X - 1 + l, ey + 1, R.glow); p.line(X + 2 + l, ey, X + 4 + l, ey + 1, R.glow); }
+    else { const D = [34, 18, 46]; p.rr(X - 4 + l, ey - 2, 4, 5, 1, D, { flat: 1 }); p.rr(X + 1 + l, ey - 2, 4, 5, 1, D, { flat: 1 }); p.rr(X - 3 + l, ey - 1, 2, 3, 0, R.glow, { flat: 1 }); p.rr(X + 2 + l, ey - 1, 2, 3, 0, R.glow, { flat: 1 }); p.set(X - 3 + l, ey - 1, [255, 255, 230]); p.set(X + 2 + l, ey - 1, [255, 255, 230]); p.line(X - 5 + l, ey - 4, X - 1 + l, ey - 3, D); p.line(X + 1 + l, ey - 3, X + 5 + l, ey - 4, D); }
+    p.rr(X - 2 + l, ey + 4, 5, 2, 1, [34, 12, 30], { flat: 1 }); p.set(X - 1 + l, ey + 4, [250, 246, 236]); p.set(X + 1 + l, ey + 4, [250, 246, 236]);
     p.cap(X + 6 + l, G - 15 + b, X + 10 + l + Math.cos(q.arm || 1) * 3, G - 10 + b + Math.sin(q.arm || 1) * 2, 2, R.body);
     // sombrero
     const cy = G - 27 + b + sq * 1.5, cw = 15 + sq * .7;
@@ -176,7 +208,11 @@
     [[-8, -3, 2.6], [-1, -7, 3], [6, -4, 2.6], [11, 0, 1.8], [-12, 0, 1.6], [2, -1, 1.6]].forEach(([dx, dy, r]) => p.ell(X + l * 1.2 + dx, cy + dy, r, r * .8, R.spot)); };
 
   // JAGUAR SIN NOMBRE: jaguar con lianas y flores; las sombras lo tiñen de violeta
-  C.jagu = (p, q) => { const T = ['#2a1f55', .58]; const R = { fur: ramp('#d9a23a', T), belly: ramp('#f2dcae', T), spot: ramp('#4a2a20', T), vine: ramp('#3f9a4a', T), flower: ramp('#f5d24a', ['#3a2a70', .35]), glow: [255, 236, 120], nose: ramp('#e7a39a', T) };
+  C.jagu = (p, q) => { const E2 = K.rpgPx; if (E2.paintCat4) { const T = ['#2a1f55', .5]; const R = { fur: ramp('#e0a83a', T), belly: ramp('#f6e2b4', T), spot: ramp('#3a2418', T), nose: ramp('#d87a7a', T) }; const V = ramp('#3fa04a', T), FL = ramp('#f8d84a');
+      return E2.paintCat4(p, q, GX - 2, GY, { R, ear: 9, snout: 3.8, eye: [255, 226, 110], spots: [[-12, -20], [-7, -22], [-2, -21], [3, -22], [8, -21], [-9, -16], [0, -17], [6, -17], [12, -19]],
+        extra: (p, q, X, G, hx, hy, b) => { for (let i = 0; i < 12; i++) { const x = X - 12 + i * 2.2, y = G - 24 + b + Math.sin(i * .9) * 1.6; if (p.a(x, y + 1)) p.set(x, y, V[i % 2 ? 2 : 3]); } p.cap(X + 6, G - 24 + b, X + 12, G - 19 + b, 1.1, V);
+          [[X - 10, G - 25 + b], [X + 13, G - 20 + b], [hx - 6, hy - 6]].forEach(([fx, fy]) => { for (let k = 0; k < 5; k++) { const a = k * 1.256; p.set(fx + Math.round(Math.cos(a) * 1.6), fy + Math.round(Math.sin(a) * 1.6), FL[3]); } p.set(fx, fy, [255, 150, 60]); }); } }); }
+    const T = ['#2a1f55', .58]; const R = { fur: ramp('#d9a23a', T), belly: ramp('#f2dcae', T), spot: ramp('#4a2a20', T), vine: ramp('#3f9a4a', T), flower: ramp('#f5d24a', ['#3a2a70', .35]), glow: [255, 236, 120], nose: ramp('#e7a39a', T) };
     const X = GX - 2, G = GY, b = q.bob, l = q.lean || 0, s = q.step || 0;
     // cola
     const tw = Math.sin(q.sway || 0) * 2; p.cap(X - 14, G - 18 + b, X - 20, G - 24 + b + tw, 2, R.fur); p.cap(X - 20, G - 24 + b + tw, X - 17, G - 31 + b + tw, 1.8, R.fur, { r1: 1.4 }); p.ell(X - 17, G - 31 + b + tw, 1.6, 1.6, R.spot);
@@ -218,7 +254,7 @@
   const ANIMS = { idle: 8, blink: 1, fidget: 8, run: 6, wind: 1, strike: 1, follow: 1, hurt: 1, cast: 1, win: 2, ko: 1 };
   const SPR = {};
   const sprite = (id, opts = {}) => { if (SPR[id]) return SPR[id]; const fn = C[id]; const out = {}; const glow = opts.glow;
-    for (const [an, n] of Object.entries(ANIMS)) { out[an] = []; for (let i = 0; i < n; i++) { const p = new Px(FW, FH); const q = Object.assign({ bob: 0, step: 0, lean: 0, face: 0 }, POSES[an](i)); if (id === 'hongo' && an === 'idle') q.squash = q.bob; if (id === 'hongo' && an === 'wind') q.squash = 2; fn(p, q); p.outline([22, 12, 34], .86, glow); const cv = p.canvas();
+    for (const [an, n] of Object.entries(ANIMS)) { out[an] = []; for (let i = 0; i < n; i++) { const p = new Px(FW, FH); p.dith = 0; const q = Object.assign({ bob: 0, step: 0, lean: 0, face: 0 }, POSES[an](i)); if (id === 'hongo' && an === 'idle') q.squash = q.bob; if (id === 'hongo' && an === 'wind') q.squash = 2; fn(p, q); p.polish(); p.outline([22, 12, 34], .86, glow); const cv = p.canvas();
       // silueta blanca para el destello del golpe
       const w = document.createElement('canvas'); w.width = FW; w.height = FH; const g = w.getContext('2d'); g.drawImage(cv, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, FW, FH); out[an].push({ cv, white: w }); } }
     return (SPR[id] = out); };
