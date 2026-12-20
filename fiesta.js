@@ -1483,7 +1483,7 @@ const final = async () => {
   const lines = [];
   for (const [k, i] of order.entries()) { const p = S.pl[i]; if (p.kind !== 'human' || !p.pid) continue; const P = K.state.profiles[p.pid]; if (!P) continue;
     const fz = K.fichaGain ? K.fichaGain(P, Math.min(200, p.f + (k === 0 ? 30 : 10))) : 0; const ess = G.reward ? G.reward(P, k === 0 ? 'win' : 'lose') : 0; let st = null;
-    const F = K.fichas(P); let unl = false; if (k === 0 || p.lan > (p.hc === 2 ? 1 : 0)) { const c0 = F.cleared || 0, rk = G.FZ_RANK ? G.FZ_RANK(S.bi) : S.bi; if (rk + 1 > c0) { F.cleared = rk + 1; unl = rk + 1 < (G.FZ_ORDER || G.FZ_BOARDS).length; } }
+    const F = K.fichas(P); if (K.LOGROS) K.LOGROS.bump(P, { fzN: 1, fzM: (p.sx && p.sx.mini1) || 0 }); let unl = false; if (k === 0 || p.lan > (p.hc === 2 ? 1 : 0)) { const c0 = F.cleared || 0, rk = G.FZ_RANK ? G.FZ_RANK(S.bi) : S.bi; if (rk + 1 > c0) { F.cleared = rk + 1; unl = rk + 1 < (G.FZ_ORDER || G.FZ_BOARDS).length; } }
     if (S.rounds >= 30) F.r30 = 1; if (S.rounds >= 15) F.r15 = 1; if (k <= 1) F.top2 = [...new Set((F.top2 || []).concat(S.bi))];
     if (k === 0) { F.wins = (F.wins || 0) + 1; const B = G.FZ_BOARDS[S.bi]; st = { k: B.kanji.slice(0, 2), t: `Campeón: ${B.n} #${F.wins}`, d: `Ganó la Fiesta Kotodama en ${B.n} (${B.city}) con ${p.lan} sellos`, kind: 'fiesta', temple: B.id, date: K.today(), special: true }; P.stamps = P.stamps || []; P.stamps.push(st); }
     if (unl) lines.unl = (lines.unl || []).concat(p.name); const hj = G.FZ_HOJU ? G.FZ_HOJU.save(S, p, P) : null; // la esfera de este mapa queda en la vitrina
