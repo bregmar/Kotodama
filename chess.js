@@ -28,6 +28,7 @@
     lift() { if (!sfx.on) return; K.tone(520, 0, .05, 'sine', .06, 700); },
     press() { if (!sfx.on) return; K.noise(0, .02, .6, 5000); K.tone(1800, 0, .025, 'square', .05); K.tone(160, 0, .06, 'sine', .3, 90); },
     flag() { if (!sfx.on) return;[660, 660, 660].forEach((f, i) => K.tone(f, i * .25, .18, 'square', .08)); },
+    dragon() { if (!sfx.on) return; K.noise(0, .05, .5, 1800); K.tone(196, 0, .16, 'sine', .4, 98); [523, 659, 784, 1047].forEach((f, i) => K.tone(f, .08 + i * .07, .22, 'triangle', .07)); },
     bad() { sfx.wrong && sfx.wrong(); }
   };
 
@@ -77,6 +78,8 @@
     if (V.length === 3) tris.push(V.slice()); return tris;
   };
   const KNIGHT = [[-.2, .2], [.19, .2], [.17, .3], [.13, .4], [.12, .5], [.2, .56], [.31, .6], [.37, .64], [.385, .69], [.37, .745], [.3, .79], [.18, .85], [.12, .91], [.1, .97], [.06, 1.0], [.02, .96], [-.03, .985], [-.07, .93], [-.13, .88], [-.19, .8], [-.24, .68], [-.27, .54], [-.27, .4], [-.25, .28]];
+  // dragón (variante): cabeza de dragón japonés mirando a +x, boca abierta con su perla, cuerno hacia atrás y crin con picos
+  const DRAGON = [[-.21, .2], [.2, .2], [.18, .3], [.15, .42], [.17, .52], [.26, .56], [.37, .575], [.45, .6], [.46, .635], [.36, .65], [.3, .665], [.39, .685], [.48, .705], [.49, .745], [.44, .775], [.36, .785], [.28, .81], [.22, .86], [.16, .92], [.09, 1.04], [-.01, 1.14], [-.07, 1.16], [-.03, 1.09], [.03, .98], [.05, .9], [-.03, .9], [-.1, .87], [-.27, .86], [-.18, .79], [-.31, .72], [-.21, .65], [-.33, .57], [-.24, .5], [-.33, .41], [-.25, .35], [-.27, .27]];
   const extrude = (P, th) => {
     const THREE = T3(), cx = P.reduce((a, p) => a + p[0], 0) / P.length, cy = P.reduce((a, p) => a + p[1], 0) / P.length;
     const ring = (sc, z) => P.map(([x, y]) => [cx + (x - cx) * sc, cy + (y - cy) * sc, z]);
@@ -93,6 +96,8 @@
       p: [lathe(base(.29).concat([[.2, .17], [.15, .21], [.12, .3], [.1, .37], [.17, .39], [.17, .42], [.095, .44]], arc(.55, .125, -62, 90, 14)))],
       r: [lathe(base(.31).concat([[.24, .17], [.21, .21], [.19, .3], [.2, .54], [.25, .57], [.25, .61], [.265, .62], [.265, .7], [.19, .7], [.19, .66], [0, .66]]))],
       n: [lathe(base(.31).concat([[.24, .17], [.24, .22], [.18, .24], [0, .24]])), extrude(KNIGHT, .3)],
+      d: [lathe(base(.32).concat([[.25, .17], [.25, .2], [.21, .215], [.23, .235], [.18, .255], [0, .255]])), extrude(DRAGON, .3)],
+      horn: new THREE.ConeGeometry(.035, .24, 14), pearl: new THREE.SphereGeometry(.05, 20, 16), whisk: new THREE.CylinderGeometry(.009, .004, .26, 8),
       b: [lathe(base(.3).concat([[.2, .17], [.14, .23], [.11, .35], [.1, .47], [.17, .49], [.17, .52], [.1, .54], [.12, .59], [.15, .65], [.16, .71], [.14, .78], [.1, .84], [.05, .885], [.03, .9]], arc(.935, .045, -50, 90, 8)))],
       q: [lathe(base(.33).concat([[.23, .17], [.17, .23], [.13, .36], [.11, .55], [.1, .69], [.18, .71], [.18, .74], [.11, .76], [.13, .8], [.18, .88], [.22, .96], [.2, .975], [.14, .955], [.09, .98], [.06, 1.0]], arc(1.05, .06, -55, 90, 10)))],
       k: [lathe(base(.34).concat([[.24, .17], [.18, .23], [.14, .37], [.12, .6], [.11, .77], [.19, .79], [.19, .82], [.12, .84], [.14, .87], [.19, .97], [.2, 1.03], [.16, 1.055], [.1, 1.075], [0, 1.085]]))],
@@ -112,7 +117,11 @@
     if (t === 'q') for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2, x = add(g.ball); x.position.set(Math.cos(a) * .205, .985, Math.sin(a) * .205); }
     if (t === 'k') { add(g.crossV).position.y = 1.19; add(g.crossH).position.y = 1.21; }
     if (t === 'b') { const s = add(g.slit, w ? M.wa : M.ba); s.position.set(0, .75, 0); s.rotation.z = .6; s.castShadow = false; }
-    if (t === 'n') grp.rotation.y = w ? Math.PI / 2 : -Math.PI / 2;
+    if (t === 'd') { // cuernos a los lados, bigotes y la perla en la boca
+      for (const z of [-.11, .11]) { const h = add(g.horn); h.position.set(.04, .97, z); h.rotation.set(z > 0 ? .25 : -.25, 0, .95);
+        const wh = add(g.whisk); wh.position.set(.36, .69, z * 1.1); wh.rotation.set(z > 0 ? .5 : -.5, 0, -1.05); }
+      add(g.pearl, w ? M.wa : M.ba).position.set(.4, .667, 0); }
+    if (t === 'n' || t === 'd') grp.rotation.y = w ? Math.PI / 2 : -Math.PI / 2;
     grp.userData.p = p; return grp;
   };
 
@@ -144,8 +153,17 @@
     const selM = new THREE.MeshBasicMaterial({ color: 0x1f8f6a, transparent: true, opacity: .28, depthWrite: false }), sel = new THREE.Mesh(sqGeo, selM); sel.visible = false; sel.position.y = .004; sc.add(sel);
     let dots = [];
     const P = {}; let caps = { w: [], b: [] }; const tweens = []; let dirty = 2, view = { yaw: 0, top: false, tilt: null, zoom: 1 }, camT = null, dead = false;
-    const place = (o, s) => { const [x, z] = sxz(s); o.position.set(x, 0, z); if (o.userData.p && o.userData.p.toLowerCase() === 'n') o.rotation.y = (x < 0 ? 0 : Math.PI) + (E.isW(o.userData.p) ? 1 : -1) * (x < 0 ? .45 : -.45); };
-    const sync = (st) => { Object.values(P).forEach(o => sc.remove(o)); for (const k in P) delete P[k]; st.b.forEach((p, s) => { if (!p) return; const o = makePiece(p, M); place(o, s); sc.add(o); P[s] = o; }); dirty = 2; };
+    const place = (o, s) => { const [x, z] = sxz(s); o.position.set(x, 0, z); if (o.userData.p && /[nd]/i.test(o.userData.p)) o.rotation.y = (x < 0 ? 0 : Math.PI) + (E.isW(o.userData.p) ? 1 : -1) * (x < 0 ? .45 : -.45); };
+    // dragón en reserva: espera sobre un platito de laca roja en la esquina del marco, a la derecha de su dueño
+    const hand = { w: null, b: null }, stands = []; const HS = .78;
+    const handPos = (c, up) => c === 'w' ? [4.36, .045 + (up ? .25 : 0), -4.36] : [-4.36, .045 + (up ? .25 : 0), 4.36]; // esquina del marco a la derecha y al fondo de cada jugador (se ve en todas las pantallas)
+    const setHand = (st) => { if (st.r == null) { stands.forEach(o => sc.remove(o)); stands.length = 0; } else if (!stands.length) for (const c of ['w', 'b']) {
+        const s0 = new THREE.Mesh(new THREE.CylinderGeometry(.3, .32, .045, 40), new THREE.MeshStandardMaterial({ color: 0x5a1208, roughness: .25, envMap: env, envMapIntensity: .8 })), [x, , z] = handPos(c); s0.position.set(x, .022, z); s0.castShadow = s0.receiveShadow = true; sc.add(s0); stands.push(s0);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(.31, .014, 8, 48), new THREE.MeshStandardMaterial({ color: 0xc9a25a, roughness: .3, metalness: .7, envMap: env })); ring.rotation.x = -Math.PI / 2; ring.position.set(x, .045, z); sc.add(ring); stands.push(ring); }
+      for (const c of ['w', 'b']) { const has = !!(st.r && st.r.includes(c === 'w' ? 'D' : 'd'));
+        if (has && !hand[c]) { const o = makePiece(c === 'w' ? 'D' : 'd', M); o.scale.setScalar(HS); o.position.set(...handPos(c)); o.rotation.y = c === 'w' ? Math.PI : 0; sc.add(o); hand[c] = o; }
+        if (!has && hand[c]) { sc.remove(hand[c]); hand[c] = null; } } dirty = 2; };
+    const sync = (st) => { Object.values(P).forEach(o => sc.remove(o)); for (const k in P) delete P[k]; st.b.forEach((p, s) => { if (!p) return; const o = makePiece(p, M); place(o, s); sc.add(o); P[s] = o; }); setHand(st); dirty = 2; };
     const setCaps = (list) => { caps.w.concat(caps.b).forEach(o => sc.remove(o)); caps = { w: [], b: [] }; list.forEach(p => addCap(p, true)); };
     const capPos = (p, i) => { const w = E.isW(p), col = i % 8, row = Math.floor(i / 8); return [w ? -5.35 - row * .55 : 5.35 + row * .55, 0 - .355 + .0, w ? -3.5 + col * .62 : 3.5 - col * .62]; };
     const addCap = (p, instant, from) => { const o = makePiece(p, M); o.scale.setScalar(.62); const arr = caps[E.isW(p) ? 'w' : 'b'], [x, y, z] = capPos(p, arr.length); arr.push(o); sc.add(o);
@@ -170,13 +188,26 @@
       if (camT) { const k = Math.min(1, (now - camT.t0) / camT.dur), e = ease(k); if (camT.y0 != null) { const y = camT.y0 + (camT.y1 - camT.y0) * e, r = camT.r0 + (camT.r1 - camT.r0) * e, h = camT.h0 + (camT.h1 - camT.h0) * e; cam.position.set(Math.sin(y) * r, h, Math.cos(y) * r); } cam.lookAt(0, -.3, 0); dirty = 2; if (k >= 1) camT = null; }
       if (dirty > 0) { R.render(sc, cam); dirty--; } };
     const ro = new ResizeObserver(() => fit()); ro.observe(host); fit(); loop();
-    const mark = (lm) => { if (!lm) { last.forEach(x => x.visible = false); } else [lm.f, lm.t].forEach((s, i) => { const [x, z] = sxz(s); last[i].position.set(x, .003, z); last[i].visible = true; }); dirty = 2; };
+    const mark = (lm) => { if (!lm) { last.forEach(x => x.visible = false); } else [lm.f, lm.t].forEach((s, i) => { if (s < 0) { last[i].visible = false; return; } const [x, z] = sxz(s); last[i].position.set(x, .003, z); last[i].visible = true; }); dirty = 2; };
     const check = (s) => { chk.visible = s >= 0; if (s >= 0) { const [x, z] = sxz(s); chk.position.set(x, .005, z); } dirty = 2; };
     const select = (s, ms) => { dots.forEach(d => sc.remove(d)); dots = [];
       Object.entries(P).forEach(([q, o]) => { if (o.userData.up) { o.userData.up = false; tween(o, [o.position.x, 0, o.position.z], 140); } });
+      for (const c of ['w', 'b']) { const o = hand[c]; if (o && o.userData.up) { o.userData.up = false; tween(o, handPos(c), 140); } }
       sel.visible = s >= 0; if (s < 0) { dirty = 2; return; } const [x, z] = sxz(s); sel.position.set(x, .004, z); const o = P[s]; if (o) { o.userData.up = true; tween(o, [x, .22, z], 160); }
       (ms || []).forEach(m => { const d = new THREE.Mesh(m.x ? ringG : dotG, dotM); const [a, b] = sxz(m.t); d.position.set(a, .006, b); sc.add(d); dots.push(d); }); dirty = 2; };
-    const move = (st, m) => new Promise((res) => { // anima la jugada m desde la posición st
+    const selectHand = (c, ms) => { select(-1); const o = hand[c]; if (!o) return; o.userData.up = true; tween(o, handPos(c, 1), 160); sel.visible = false;
+      (ms || []).forEach(m => { const d = new THREE.Mesh(dotG, dotM); const [a, b] = sxz(m.t); d.position.set(a, .006, b); sc.add(d); dots.push(d); }); dirty = 2; };
+    const drop = (st, m) => new Promise((res) => { // el dragón sale de su peana y aterriza en la casilla
+      const c = st.w ? 'w' : 'b', o = hand[c]; hand[c] = null; select(-1); if (!o) { const n = makePiece(m.p, M); place(n, m.t); sc.add(n); P[m.t] = n; dirty = 2; res(); return; }
+      const [x, z] = sxz(m.t), t0 = performance.now(), r0 = o.rotation.y; place(o, m.t); const r1 = o.rotation.y; o.rotation.y = r0; o.position.set(...handPos(c, o.userData.up)); o.userData.up = false;
+      tween(o, [x, 0, z], 760, 1.6, () => { o.scale.setScalar(1); o.rotation.y = r1; P[m.t] = o; snd.dragon(); K.shake && K.shake('#chov .ch-cv', .35); dirty = 2; res(); });
+      const spin = () => { const k = Math.min(1, (performance.now() - t0) / 760); o.rotation.y = r0 + (r1 - r0 + Math.PI * 2) * k; o.scale.setScalar(HS + (1 - HS) * k); dirty = 2; if (k < 1) requestAnimationFrame(spin); }; spin(); });
+    // ¿tocó el dragón de la peana? devuelve 'w', 'b' o null
+    const pickHand = (cx, cy) => { const r = R.domElement.getBoundingClientRect(); let best = null, bd = 1e9; const px = (v) => { const p = v.clone().project(cam); return [(p.x + 1) / 2 * r.width + r.left, (1 - p.y) / 2 * r.height + r.top]; };
+      const a = px(new THREE.Vector3(sxz(27)[0], 0, sxz(27)[1])), b = px(new THREE.Vector3(sxz(28)[0], 0, sxz(28)[1])), unit = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      for (const c of ['w', 'b']) { const o = hand[c]; if (!o) continue; for (const y of [.1, .5]) { const [u, v] = px(new THREE.Vector3(o.position.x, o.position.y + y, o.position.z)), d = Math.hypot(u - cx, v - cy); if (d < bd) { bd = d; best = c; } } }
+      return best && bd < unit * .7 ? best : null; };
+    const move = (st, m) => m.fl === '@' ? drop(st, m) : new Promise((res) => { // anima la jugada m desde la posición st
       const o = P[m.f]; if (!o) { res(); return; } select(-1); const [x, z] = sxz(m.t), hop = m.p.toLowerCase() === 'n' ? .9 : .18;
       const capSq = m.fl === 'e' ? m.t + (st.w ? 8 : -8) : m.x ? m.t : -1, victim = capSq >= 0 ? P[capSq] : null;
       delete P[m.f];
@@ -201,7 +232,8 @@
     };
     const scr = (s, y = 0) => { const r = R.domElement.getBoundingClientRect(), [a, b] = sxz(s), p = new THREE.Vector3(a, y, b).project(cam); return [(p.x + 1) / 2 * r.width + r.left, (1 - p.y) / 2 * r.height + r.top]; };
     const dispose = () => { dead = true; ro.disconnect(); try { R.dispose(); R.forceContextLoss && R.forceContextLoss(); } catch (e) { } R.domElement.remove(); };
-    return { scr, sync, move, mark, check, select, setView, pose, orbit, setCaps, pick, dispose, view, redraw: () => { dirty = 2; }, P };
+    const handScr = (c) => { const o = hand[c]; if (!o) return null; const r = R.domElement.getBoundingClientRect(), p = new THREE.Vector3(o.position.x, o.position.y + .4, o.position.z).project(cam); return [(p.x + 1) / 2 * r.width + r.left, (1 - p.y) / 2 * r.height + r.top]; };
+    return { scr, handScr, pickHand, selectHand, sync, move, mark, check, select, setView, pose, orbit, setCaps, pick, dispose, view, redraw: () => { dirty = 2; }, P };
   };
 
   // ---------- reloj de torneo ----------
@@ -210,7 +242,7 @@
 
   // ---------- partida ----------
   let S = null;
-  const esSan = (t) => t.replace(/^([KQRBN])/, (a, p) => ({ K: 'R', Q: 'D', R: 'T', B: 'A', N: 'C' })[p]).replace(/=([QRBN])/, (a, p) => '=' + ({ Q: 'D', R: 'T', B: 'A', N: 'C' })[p]);
+  const esSan = (t) => t.replace(/^D/, '竜').replace(/^([KQRBN])/, (a, p) => ({ K: 'R', Q: 'D', R: 'T', B: 'A', N: 'C' })[p]).replace(/=([QRBN])/, (a, p) => '=' + ({ Q: 'D', R: 'T', B: 'A', N: 'C' })[p]);
   const say = (t, cls = '') => { const m = $('#chmsg'); if (!m) return; m.className = 'ch-msg show ' + cls; m.innerHTML = t; clearTimeout(say.t); say.t = setTimeout(() => { if (m) m.className = 'ch-msg'; }, 2200); };
   const sideOf = (w) => w ? 'w' : 'b';
   const player = (c) => S[c === 'w' ? 'white' : 'black'];
@@ -223,14 +255,18 @@
     b: '<circle cx="22.5" cy="7" r="3"/><path d="M22.5 10c-6 4-8 10-6 15h12c2-5 0-11-6-15z"/><path d="M17 27h11l2 8H15z"/><rect x="10" y="35" width="25" height="5" rx="2"/><path class="ln" d="M25 14l-5 7"/>',
     n: '<path d="M31 35H14c0-5 2-8 6-11l-1-2c-2 1-6 3-8 2-2-1-2-3-1-5l8-8c1-2 2-4 2-6l3 3c7 1 12 7 12 15 0 5-1 9-4 12z"/><rect x="10" y="35" width="25" height="5" rx="2"/>',
     q: '<path d="M9 14l5 14 3-13 5.5 12L28 15l3 13 5-14-3 17H12z"/><circle cx="9" cy="12" r="2.5"/><circle cx="17" cy="11" r="2.5"/><circle cx="22.5" cy="9" r="2.5"/><circle cx="28" cy="11" r="2.5"/><circle cx="36" cy="12" r="2.5"/><path d="M12 31h21l1 4H11z"/><rect x="10" y="35" width="25" height="5" rx="2"/>',
+    d: '<path d="M31 35H14c0-5 2-8 6-11l-1-1.5-6 .5-6.5-.8-1-2.2 6.5-.6-6-2-.5-2.6 6-1.8 4-3.2 1.5-6 1.5 3.5 5-6.5-1.5 8.5 3 1.5 6-1.5-3 5h6l-4 5 5 1-4 4 3 3-4 2z"/><circle cx="9.6" cy="20.6" r="1.7" class="pl"/><rect x="10" y="35" width="25" height="5" rx="2"/>',
     k: '<path d="M21 3h3v4h4v3h-4v4h-3v-4h-4V7h4z"/><path d="M22.5 15c-8 0-12 6-10 15h20c2-9-2-15-10-15z"/><path d="M12 31h21l1 4H11z"/><rect x="10" y="35" width="25" height="5" rx="2"/>'
   };
   G.chGlyph = glyph; G.chGL = GL;
 
-  const plHTML = (c) => { const p = player(c); return `<div class="ch-av ${c}">${p.skin ? `<img src="${esc(p.skin)}" alt="">` : p.kind === 'bot' ? ic(LEVELS[p.lv || 0].i) : esc((p.name || '?')[0])}</div><div class="ch-nm"><b>${esc(p.name)}</b><small>${c === 'w' ? 'Blancas' : 'Negras'}${p.kind === 'bot' ? ' · ' + LEVELS[p.lv || 0].n : ''}</small></div><div class="ch-caps" data-c="${c}"></div>`; };
+  const plHTML = (c) => { const p = player(c); return `<div class="ch-av ${c}">${p.skin ? `<img src="${esc(p.skin)}" alt="">` : p.kind === 'bot' ? ic(LEVELS[p.lv || 0].i) : esc((p.name || '?')[0])}</div><div class="ch-nm"><b>${esc(p.name)}</b><small>${c === 'w' ? 'Blancas' : 'Negras'}${p.kind === 'bot' ? ' · ' + LEVELS[p.lv || 0].n : ''}</small></div><button class="ch-hand" data-h="${c}" aria-label="Dragón en reserva"></button><div class="ch-caps" data-c="${c}"></div>`; };
   const bottomSide = () => S.view === 'b' ? 'b' : 'w';
   const drawPlayers = () => { const b = bottomSide(), t = b === 'w' ? 'b' : 'w'; $('#chpt').innerHTML = plHTML(t); $('#chpb').innerHTML = plHTML(b); drawCaps(); };
-  const drawCaps = () => { const val = { p: 1, n: 3, b: 3, r: 5, q: 9 }; let dw = 0; S.capList.forEach(p => { dw += (E.isW(p) ? -1 : 1) * val[p.toLowerCase()]; });
+  const hasHand = (c) => !!(S && S.st.r && S.st.r.includes(c === 'w' ? 'D' : 'd'));
+  const drawHand = () => $$('.ch-hand').forEach(el => { const c = el.dataset.h, on = hasHand(c); el.classList.toggle('on', on); el.classList.toggle('sel', on && S.selected === -2 && sideOf(S.st.w) === c);
+    el.innerHTML = on ? `${glyph(c === 'w' ? 'D' : 'd')}<span>Dragón</span>` : ''; if (!el.onclick) el.onclick = (e) => { e.stopPropagation(); handTap(el.dataset.h); }; });
+  const drawCaps = () => { drawHand(); const val = { p: 1, n: 3, b: 3, r: 5, q: 9, d: 8 }; let dw = 0; S.capList.forEach(p => { dw += (E.isW(p) ? -1 : 1) * val[p.toLowerCase()]; });
     $$('.ch-caps').forEach(el => { const c = el.dataset.c, got = S.capList.filter(p => E.isW(p) !== (c === 'w')).sort((a, b) => val[b.toLowerCase()] - val[a.toLowerCase()]); const adv = c === 'w' ? dw : -dw; el.innerHTML = got.map(glyph).join('') + (adv > 0 ? `<em>+${adv}</em>` : ''); });
     $$('.ch-pl').forEach(el => el.classList.toggle('on', !S.over && el.querySelector(`.ch-av.${sideOf(S.st.w)}`) != null)); };
   const drawMoves = () => { const el = $('#chmv'); if (!el) return; let h = ''; S.hist.forEach((x, i) => { if (i % 2 === 0) h += `<span class="n">${Math.floor(i / 2) + 1}.</span>`; h += `<span class="${i === S.hist.length - 1 ? 'last' : ''}">${esc(esSan(x.san))}</span>`; }); el.innerHTML = h || '<span class="muted">Las jugadas aparecen aquí</span>'; el.scrollLeft = el.scrollWidth; el.scrollTop = el.scrollHeight; };
@@ -241,7 +277,7 @@
     if (S.clk && S.clk.pend) { const mv = player(c === 'w' ? 'b' : 'w'); const mine = mv.kind === 'human' && (S.mode !== 'live' || (c === 'w' ? 'b' : 'w') === S.me); return hint(mine ? `${ic('reloj')} ${esc(mv.name)}: toca <b>tu botón del reloj</b>` : `Esperando que ${esc(mv.name)} toque el reloj…`); }
     if (p.kind === 'bot') { hint(`${ic(LEVELS[p.lv || 0].i)} ${esc(p.name)} está pensando<span class="ch-think"><i></i><i></i><i></i></span>`); botMove(); return; }
     if (!humanTurn()) return hint(`Turno de ${esc(p.name)}…`);
-    hint(`Turno de <b>${esc(p.name)}</b> (${c === 'w' ? 'blancas' : 'negras'})${S.status && S.status.check ? ' · ¡Jaque!' : ''}`);
+    hint(`Turno de <b>${esc(p.name)}</b> (${c === 'w' ? 'blancas' : 'negras'})${S.status && S.status.check ? ' · ¡Jaque!' : ''}${hasHand(c) && !S.hist.length ? ` · Toca tu <b>dragón</b> para ponerlo ${S.st.z === 'c' ? 'en el centro' : 'en tu primera fila'}` : ''}`);
   };
   const botMove = async () => {
     if (S.thinking) return; S.thinking = true; const me = S, lv = LEVELS[player(sideOf(S.st.w)).lv || 0], fen = E.toFEN(S.st), t0 = Date.now();
@@ -252,7 +288,7 @@
   const apply = async (a) => {
     if (!S || S.dead) return;
     if (a.t === 'mv') { if (S.over) return; const m = E.fromUci(S.st, a.u); if (!m) return; S.busy = true; S.selected = -1;
-      const before = S.st, san = E.san(before, m); if (m.x) S.capList.push(m.x);
+      const before = S.st, san = E.san(before, m); if (m.x) S.capList.push(m.x); if (m.fl === '@') say(`${glyph(m.p)} ¡Entra el dragón!`, 'gold');
       await S.g.move(before, m); if (!S || S.dead) return;
       S.keys.push(E.key(before)); S.hist.push({ u: a.u, san, fen: E.toFEN(before), caps: S.capList.length - (m.x ? 1 : 0) }); S.st = E.apply(before, m); S.last = m;
       S.g.mark(m); S.status = E.status(S.st, S.keys); S.g.check(S.status.check || (S.status.over && S.status.why === 'mate') ? E.kingSq(S.st.b, S.st.w) : -1); drawMoves();
@@ -267,7 +303,7 @@
       if (a.tm && a.remote) k.t = a.tm.slice(); const i = mover === 'w' ? 0 : 1; k.t[i] += k.inc * 1000; k.run = mover === 'w' ? 'b' : 'w'; k.pend = false; k.last = performance.now(); snd.press(); drawClock(); afterTurn(); prompt(); return; }
     if (a.t === 'clk') { if (!S.clk) return; Object.assign(S.clk, { t: a.tm.slice(), inc: a.inc, paused: a.paused }); S.clk.last = performance.now(); drawClock(); prompt(); return; }
     if (a.t === 'flag') { if (S.over) return; const loser = a.c, other = loser === 'w' ? 'b' : 'w'; S.clk.t[loser === 'w' ? 0 : 1] = 0; drawClock(); snd.flag();
-      finish(E.noMate(S.st.b, other === 'w') ? { over: true, res: '½-½', why: 'tiempo-tablas' } : { over: true, res: other === 'w' ? '1-0' : '0-1', why: 'tiempo' }); return; }
+      finish(E.noMate(S.st.b, other === 'w', S.st.r) ? { over: true, res: '½-½', why: 'tiempo-tablas' } : { over: true, res: other === 'w' ? '1-0' : '0-1', why: 'tiempo' }); return; }
     if (a.t === 'resign') { if (S.over) return; finish({ over: true, res: a.c === 'w' ? '0-1' : '1-0', why: 'abandono' }); return; }
     if (a.t === 'draw') { if (S.over) return; finish({ over: true, res: '½-½', why: 'acuerdo' }); return; }
     if (a.t === 'offer') { if (a.remote) drawOffer(a.c); return; }
@@ -278,14 +314,20 @@
   // tutorial.js: dónde tocar la primera vez (una pieza propia que se puede mover y su casilla), en píxeles de pantalla
   G.CH_TUTO = () => { try { if (!S || S.over || !S.g || !canMove()) return null; const ls = E.legal(S.st); if (!ls.length) return null; const pw = (m) => /p/i.test(String(S.st.b[m.f] || ''));
     const m = (S.selected >= 0 && ls.find(x => x.f === S.selected)) || ls.find(x => pw(x) && Math.abs(x.t - x.f) > 9 && [3, 4].includes(x.f % 8)) || ls.find(pw) || ls[0]; return [S.g.scr(m.f, .35), S.g.scr(m.t, 0)]; } catch (e) { return null; } };
+  // dragón en reserva: tocarlo lo levanta y marca dónde puede entrar (S.selected = -2)
+  const handTap = (c) => { if (!S || S.over) return; if (!canMove()) { if (S.clk && S.clk.pend) { say(ic('reloj') + ' Primero toca tu botón del reloj'); snd.bad(); } return; }
+    if (c !== sideOf(S.st.w) || !hasHand(c)) return; if (S.selected === -2) { S.selected = -1; S.g.select(-1); drawHand(); return; }
+    const ms = E.legal(S.st).filter(m => m.fl === '@'); if (!ms.length) { say('Ahora tu dragón no puede entrar: ' + (S.st.z === 'c' ? 'el centro está ocupado' : 'tu primera fila está llena'), 'red'); snd.bad(); return; }
+    S.selected = -2; S.g.selectHand(c, ms); snd.lift(); drawHand(); };
   const tap = (ev) => {
-    if (!S || S.over) return; if (!canMove()) { if (S.clk && S.clk.pend) { say(ic('reloj') + ' Primero toca tu botón del reloj'); snd.bad(); } return; }
-    const w = S.st.w, mine = (s) => S.st.b[s] && E.isW(S.st.b[s]) === w;
-    const s = S.g.pick(ev.clientX, ev.clientY, S.selected >= 0 ? null : mine); if (s < 0) { S.selected = -1; S.g.select(-1); return; }
-    if (S.selected < 0 || mine(s)) { if (!mine(s)) return; const ms = E.legal(S.st).filter(m => m.f === s); if (S.selected === s) { S.selected = -1; S.g.select(-1); return; } S.selected = s; S.g.select(s, ms); snd.lift(); return; }
+    if (!S || S.over) return; const hc = S.st.r ? S.g.pickHand(ev.clientX, ev.clientY) : null; if (hc) return handTap(hc);
+    if (!canMove()) { if (S.clk && S.clk.pend) { say(ic('reloj') + ' Primero toca tu botón del reloj'); snd.bad(); } return; }
+    const w = S.st.w, mine = (s) => S.st.b[s] && E.isW(S.st.b[s]) === w, from = S.selected === -2 ? -1 : S.selected;
+    const s = S.g.pick(ev.clientX, ev.clientY, S.selected !== -1 ? null : mine); if (s < 0) { S.selected = -1; S.g.select(-1); drawHand(); return; }
+    if (S.selected === -1 || mine(s)) { if (!mine(s)) return; const ms = E.legal(S.st).filter(m => m.f === s); if (S.selected === s) { S.selected = -1; S.g.select(-1); return; } S.selected = s; S.g.select(s, ms); snd.lift(); drawHand(); return; }
     // destino: si toca una pieza enemiga alta, usa su casilla
-    let to = s; const ms = E.legal(S.st).filter(m => m.f === S.selected); if (!ms.some(m => m.t === to)) { const alt = S.g.pick(ev.clientX, ev.clientY, (q) => ms.some(m => m.t === q)); if (ms.some(m => m.t === alt)) to = alt; }
-    const opts = ms.filter(m => m.t === to); if (!opts.length) { S.selected = -1; S.g.select(-1); snd.bad(); return; }
+    let to = s; const ms = E.legal(S.st).filter(m => m.f === from); if (!ms.some(m => m.t === to)) { const alt = S.g.pick(ev.clientX, ev.clientY, (q) => ms.some(m => m.t === q)); if (ms.some(m => m.t === alt)) to = alt; }
+    const opts = ms.filter(m => m.t === to); if (!opts.length) { S.selected = -1; S.g.select(-1); drawHand(); snd.bad(); return; }
     if (opts.length > 1) return promo(w).then(pr => { if (pr && S && !S.over) act({ t: 'mv', u: E.uci(opts.find(m => m.pr === pr)) }); });
     act({ t: 'mv', u: E.uci(opts[0]) });
   };
@@ -364,7 +406,7 @@
     S.clk = cfg.clock ? { t: [cfg.clock[0] * 60000, cfg.clock[0] * 60000], inc: cfg.clock[1], run: null, pend: false, paused: false, last: performance.now() } : null;
     document.querySelectorAll('.ar-ov').forEach(o => o.remove()); document.body.classList.add('pz-on');
     const ov = document.createElement('div'); ov.id = 'chov'; ov.className = 'ch kp' + (S.clk ? ' clk' : '');
-    ov.innerHTML = `<div class="pz-top"><button class="pz-x" id="chx" aria-label="Salir">✕</button><b>${ic('caballo')}Ajedrez</b>${S.code ? `<span class="pz-code">Sala ${esc(S.code)}</span>` : '<span></span>'}<button class="pz-x" id="chs" aria-label="Sonido">${ic(sfx.on ? 'sonido' : 'mudo')}</button></div>
+    ov.innerHTML = `<div class="pz-top"><button class="pz-x" id="chx" aria-label="Salir">✕</button><b>${S.st.r != null ? `<span class="ch-tdg">${glyph('D')}</span>Ajedrez con dragón` : `${ic('caballo')}Ajedrez`}</b>${S.code ? `<span class="pz-code">Sala ${esc(S.code)}</span>` : '<span></span>'}<button class="pz-x" id="chs" aria-label="Sonido">${ic(sfx.on ? 'sonido' : 'mudo')}</button></div>
       <div class="ch-main"><div class="ch-col"><div class="ch-pl" id="chpt"></div><div class="ch-stage" id="chst"><div class="ch-msg" id="chmsg"></div></div><div class="ch-pl" id="chpb"></div></div>
       <div class="ch-panel">${S.clk ? clockHTML() : ''}<div class="pz-hint" id="chhint"></div>
         <div class="ch-btns"><button class="btn sm ghost" id="chlk">${ic('candado')}<span>Fijar</span></button><button class="btn sm ghost" id="chv">${ic('girar')}<span>Girar</span></button><button class="btn sm ghost" id="cht">${ic('brujula')}<span>Vista</span></button>${S.mode !== 'live' && K.partidas ? `<button class="btn sm ghost" id="chg"><span class="gs-disk"></span><span>Guardar</span></button>` : ''}${S.mode !== 'live' ? `<button class="btn sm ghost" id="chu">${ic('deshacer')}<span>Deshacer</span></button>` : ''}<button class="btn sm ghost" id="chd">${ic('tablas')}<span>Tablas</span></button><button class="btn sm ghost" id="chr">${ic('bandera')}<span>Rendirse</span></button></div>
@@ -443,40 +485,59 @@
   const skinOf = (P) => { const g = P.games || {}, a = P.arena && P.arena.coll, c = g.skin && a && a[g.skin]; return c && window.ARENA ? ARENA.img(c) : ''; };
   const me = (P) => ({ name: P.name, pid: P.id, kind: 'human', skin: skinOf(P) });
   const pref = (P) => { P.games = P.games || {}; return P.games.chp = P.games.chp || { lv: 1, clock: null, color: 'w' }; };
+  // variante con dragón: VAR = null (clásico) o la entrada del dragón ('' primera fila, 'c' centro; ver DROPZ en chess-engine.js)
+  let VAR = null; const varCfg = () => VAR == null ? {} : { fen: E.dragonFEN(VAR), dz: VAR };
+  const DZ_TXT = { '': ['Primera fila', 'En vez de mover, lo pones en una casilla libre de tu primera fila (Dragon Chess de Illescas)'], c: ['Casillas del centro', 'En vez de mover, lo pones en una de las 4 casillas del centro que esté libre'] };
+  const varTag = () => VAR == null ? '' : `<p class="ch-vtag">${glyph('D')}<span><b>Con dragón</b> · entra en ${DZ_TXT[VAR][0].toLowerCase()}</span></p>`;
+  const dragonMenu = (P) => { const pr = pref(P); let dz = pr.dz === 'c' ? 'c' : '';
+    const ov = ovl(`<div class="modal pz-menu ch-dmenu"><h3 class="ch-hd"><span class="ch-dgi">${glyph('D')}</span><span>Ajedrez con dragón<small>Cada jugador tiene un dragón guardado</small></span></h3>
+      <div class="ch-drule"><div class="ch-dmini">${G.chDiag({ fen: '8/8/8/8/3D4/8/8/8 w - - 0 1', dots: 'd4', last: false })}</div><p>El dragón se mueve como <b>alfil</b> y también salta como <b>caballo</b>. Empieza fuera del tablero: cuando quieras, gastas tu turno en ponerlo.</p></div>
+      <p class="small ch-dq">¿Dónde entra el dragón?</p><div class="ch-dz">${Object.entries(DZ_TXT).map(([k, [t, d]]) => `<button data-dz="${k}"><span class="ch-dzb">${G.chDiag({ fen: '8/8/8/8/8/8/8/8 w - - 0 1', hl: k === 'c' ? ['d4', 'e4', 'd5', 'e5'] : ['a1', 'b1', 'c1', 'd1', 'e1', 'f1', 'g1', 'h1'], last: false })}</span><b>${t}</b><small>${d}</small></button>`).join('')}</div>
+      <button class="btn wide ch-opt" id="vsc">${ic('compu')}<span><b>Contra la compu</b><small>La compu también sabe usar su dragón</small></span></button>
+      <button class="btn wide blue ch-opt" id="loc">${ic('familia')}<span><b>Dos personas en este aparato</b><small>El tablero gira para quien le toca</small></span></button>
+      <button class="btn wide gold ch-opt" id="liv">${ic('envivo')}<span><b>En vivo</b><small>Cada quien en su aparato, con código de sala</small></span></button>
+      <button class="btn wide ghost" id="bk" style="margin-top:10px">← Volver</button></div>`);
+    const draw = () => ov.querySelectorAll('[data-dz]').forEach(b => b.classList.toggle('on', b.dataset.dz === dz)); draw();
+    ov.querySelectorAll('[data-dz]').forEach(b => b.onclick = () => { dz = b.dataset.dz; snd.tock(); draw(); });
+    const go = (f) => () => { pr.dz = dz; K.save(P.id); VAR = dz; ov.remove(); f(P); };
+    $('#vsc', ov).onclick = go(setupCpu); $('#loc', ov).onclick = go(setupLocal); $('#liv', ov).onclick = go(liveMenu);
+    $('#bk', ov).onclick = () => { ov.remove(); G.chessMenu(P); }; };
   const clockPick = (cur) => `<div class="ch-cl"><span class="small">${ic('reloj')} Reloj de torneo</span><div class="ch-chips"><button data-ck="" class="${!cur ? 'on' : ''}">Sin reloj</button>${PRESETS.map(([m, i]) => `<button data-ck="${m},${i}" class="${cur && cur[0] === m && cur[1] === i ? 'on' : ''}">${m}${i ? '+' + i : ''} min</button>`).join('')}</div></div>`;
   const wireClock = (ov, set) => ov.querySelectorAll('[data-ck]').forEach(b => b.onclick = () => { ov.querySelectorAll('[data-ck]').forEach(x => x.classList.remove('on')); b.classList.add('on'); set(b.dataset.ck ? b.dataset.ck.split(',').map(Number) : null); });
   G.chessMenu = (P) => {
     const st = P.games && P.games.ch;
     const ov = ovl(`<div class="modal pz-menu"><h3 class="ch-hd">${ic('caballo', 'ch-hdi')}<span>Ajedrez<small>Tablero 3D de madera · piezas Staunton</small></span>${st ? `<span class="ch-rec"><b>${st.w}</b> ganadas<small>${st.n} partidas</small></span>` : ''}</h3><p class="ch-hdp"></p>
+      <button class="btn wide ch-opt ch-dragbtn" id="drg"><span class="ch-dgi">${glyph('D')}</span><span><b>Ajedrez con dragón</b><small>Elige dónde entra: primera fila o centro</small></span></button>
       <button class="btn wide ch-opt" id="vsc">${ic('compu')}<span><b>Contra la compu</b><small>Cuatro rangos: 初 · 習 · 段 · 名</small></span></button>
       <button class="btn wide blue ch-opt" id="loc">${ic('familia')}<span><b>Dos personas en este aparato</b><small>El tablero gira para quien le toca</small></span></button>
       <button class="btn wide gold ch-opt" id="liv">${ic('envivo')}<span><b>En vivo</b><small>Cada quien en su aparato, con código de sala</small></span></button>
       <button class="btn wide ghost ch-opt" id="aca">${ic('birrete')}<span><b>Escuela de ajedrez</b><small>Piezas, aperturas, táctica y finales</small></span></button>
       <button class="btn wide ghost" id="cl" style="margin-top:10px">Cerrar</button></div>`);
     $('#cl', ov).onclick = () => ov.remove();
-    $('#vsc', ov).onclick = () => { ov.remove(); setupCpu(P); };
-    $('#loc', ov).onclick = () => { ov.remove(); setupLocal(P); };
-    $('#liv', ov).onclick = () => { ov.remove(); liveMenu(P); };
+    $('#drg', ov).onclick = () => { ov.remove(); dragonMenu(P); };
+    $('#vsc', ov).onclick = () => { VAR = null; ov.remove(); setupCpu(P); };
+    $('#loc', ov).onclick = () => { VAR = null; ov.remove(); setupLocal(P); };
+    $('#liv', ov).onclick = () => { VAR = null; ov.remove(); liveMenu(P); };
     $('#aca', ov).onclick = () => { ov.remove(); K.academy && K.academy.open(P, 'ajz'); };
   };
   const setupCpu = (P) => { const pr = pref(P); let lv = pr.lv, clock = pr.clock, color = pr.color || 'w';
-    const ov = ovl(`<div class="modal pz-menu"><h3>${ic('compu')} Contra la compu</h3><div class="ch-lv">${LEVELS.map((l, i) => `<button data-lv="${i}"><span>${ic(l.i)}</span><b>${l.n}</b></button>`).join('')}</div>
+    const ov = ovl(`<div class="modal pz-menu"><h3>${ic('compu')} Contra la compu</h3>${varTag()}<div class="ch-lv">${LEVELS.map((l, i) => `<button data-lv="${i}"><span>${ic(l.i)}</span><b>${l.n}</b></button>`).join('')}</div>
       <div class="ch-chips" style="margin:10px 0"><button data-co="w">${dot('w')}Blancas</button><button data-co="b">${dot('b')}Negras</button><button data-co="r">${ic('dado')} Al azar</button></div>${clockPick(clock)}
       <div class="grid2" style="margin-top:12px"><button class="btn ghost" id="bk">← Volver</button><button class="btn" id="go">¡Jugar!</button></div></div>`);
     const draw = () => { ov.querySelectorAll('[data-lv]').forEach(b => b.classList.toggle('on', +b.dataset.lv === lv)); ov.querySelectorAll('[data-co]').forEach(b => b.classList.toggle('on', b.dataset.co === color)); };
     ov.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { lv = +b.dataset.lv; draw(); }); ov.querySelectorAll('[data-co]').forEach(b => b.onclick = () => { color = b.dataset.co; draw(); }); wireClock(ov, (v) => clock = v); draw();
-    $('#bk', ov).onclick = () => { ov.remove(); G.chessMenu(P); };
+    $('#bk', ov).onclick = () => { ov.remove(); VAR != null ? dragonMenu(P) : G.chessMenu(P); };
     $('#go', ov).onclick = () => { Object.assign(pr, { lv, clock, color }); K.save(P.id); ov.remove(); const c = color === 'r' ? (Math.random() < .5 ? 'w' : 'b') : color, bot = { name: 'Compu ' + LEVELS[lv].n, kind: 'bot', lv };
-      start({ mode: 'cpu', white: c === 'w' ? me(P) : bot, black: c === 'w' ? bot : me(P), clock }); };
+      start(Object.assign({ mode: 'cpu', white: c === 'w' ? me(P) : bot, black: c === 'w' ? bot : me(P), clock }, varCfg())); };
   };
   const setupLocal = (P) => { const ppl = K.order().map(id => K.state.profiles[id]).filter(Boolean); let wId = P.id, bId = (ppl.find(x => x.id !== P.id) || P).id, clock = pref(P).clock;
     const sel = (v, k) => `<select data-k="${k}">${ppl.map(x => `<option value="${x.id}" ${x.id === v ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`;
-    const ov = ovl(`<div class="modal pz-menu"><h3>${ic('familia')} Dos personas, un aparato</h3><p class="muted small">El tablero gira solo para quien le toca. Con reloj, cada quien toca su botón después de jugar.</p>
+    const ov = ovl(`<div class="modal pz-menu"><h3>${ic('familia')} Dos personas, un aparato</h3>${varTag()}<p class="muted small">El tablero gira solo para quien le toca. Con reloj, cada quien toca su botón después de jugar.</p>
       <div class="pz-seats"><label class="pz-seat" style="--a:#f3ead6"><i></i><span>${dot('w')}Blancas</span>${sel(wId, 'w')}</label><label class="pz-seat" style="--a:#222"><i></i><span>${dot('b')}Negras</span>${sel(bId, 'b')}</label></div>${clockPick(clock)}
       <div class="grid2" style="margin-top:12px"><button class="btn ghost" id="bk">← Volver</button><button class="btn" id="go">¡Jugar!</button></div></div>`);
     ov.querySelectorAll('select').forEach(s => s.onchange = () => { if (s.dataset.k === 'w') wId = s.value; else bId = s.value; }); wireClock(ov, (v) => clock = v);
-    $('#bk', ov).onclick = () => { ov.remove(); G.chessMenu(P); };
-    $('#go', ov).onclick = () => { pref(P).clock = clock; ov.remove(); const W = me(K.state.profiles[wId]), B = me(K.state.profiles[bId]); if (wId === bId) B.name += ' (2)'; start({ mode: 'local', white: W, black: B, clock }); };
+    $('#bk', ov).onclick = () => { ov.remove(); VAR != null ? dragonMenu(P) : G.chessMenu(P); };
+    $('#go', ov).onclick = () => { pref(P).clock = clock; ov.remove(); const W = me(K.state.profiles[wId]), B = me(K.state.profiles[bId]); if (wId === bId) B.name += ' (2)'; start(Object.assign({ mode: 'local', white: W, black: B, clock }, varCfg())); };
   };
   // quien creó la sala cerró la app: abre la misma sala con la partida guardada y espera a su rival
   const restoreHost = async (P, sv) => { if (!sv || !sv.wire) { K.live.dropHost('ch'); G.chessMenu(P); return; }
@@ -484,17 +545,17 @@
     K.live.remember('ch', room.code); start(Object.assign({ mode: 'live', me: sv.me, room, code: room.code, P, wire: sv.wire }, sv.wire)); if (!S) return;
     syncTo(sv.moves, sv.clk); if (!S.link) { S.off = true; prompt(); waitBack(); } };
   const liveMenu = (P) => {
-    const ov = ovl(`<div class="modal center pz-menu"><h3>${ic('envivo')} Ajedrez en vivo</h3><p class="muted">Una persona crea la sala y la otra entra con el código en su aparato.</p>
+    const ov = ovl(`<div class="modal center pz-menu"><h3>${ic('envivo')} Ajedrez en vivo</h3>${varTag()}<p class="muted">Una persona crea la sala y la otra entra con el código en su aparato.</p>
       ${K.live.backHTML('ch')}<button class="btn wide" id="mk">Crear sala</button><div class="row" style="margin-top:12px;justify-content:center"><input id="cd" maxlength="4" placeholder="CÓDIGO" value="${K.live.recent('ch')}" style="text-transform:uppercase;letter-spacing:.3em;text-align:center;width:150px;font-size:22px;padding:10px;border-radius:14px;border:2px solid var(--line)"><button class="btn blue" id="jn">Entrar</button></div>
       <p class="small muted" id="st"></p><button class="btn ghost" id="bk">← Volver</button></div>`);
     K.live.wireBack(ov, 'ch', (sv) => { ov.remove(); restoreHost(P, sv); }, (c) => { $('#cd', ov).value = c; $('#jn', ov).click(); });
-    $('#bk', ov).onclick = () => { ov.remove(); G.chessMenu(P); };
+    $('#bk', ov).onclick = () => { ov.remove(); VAR != null ? dragonMenu(P) : G.chessMenu(P); };
     $('#mk', ov).onclick = () => { ov.remove(); hostLobby(P); };
     $('#jn', ov).onclick = async () => { const code = $('#cd', ov).value.trim(); if (code.length < 4) return; $('#st', ov).textContent = 'Conectando…';
       try { const link = await K.live.enter(code); ov.remove(); guestLobby(P, link); } catch (e) { $('#st', ov).textContent = K.live.errText(e); } };
   };
   const hostLobby = async (P) => { let room = null, guest = null, link = null, color = 'w', clock = pref(P).clock;
-    const ov = ovl(`<div class="modal center pz-menu"><h3>${ic('envivo')} Sala de ajedrez</h3><div class="ar-code" id="code">····</div><p class="muted small">Dile este código a tu rival. Toca «Entrar» en su aparato.</p>
+    const ov = ovl(`<div class="modal center pz-menu"><h3>${ic('envivo')} Sala de ajedrez</h3>${varTag()}<div class="ar-code" id="code">····</div><p class="muted small">Dile este código a tu rival. Toca «Entrar» en su aparato.</p>
       <div class="ch-chips" style="margin:8px 0"><button data-co="w">Juego con ${dot('w')}</button><button data-co="b">Juego con ${dot('b')}</button><button data-co="r">${ic('dado')} Al azar</button></div>${clockPick(clock)}
       <p id="who" style="font-weight:800;margin:10px 0">Esperando rival…</p><div class="grid2"><button class="btn ghost" id="bk">Cancelar</button><button class="btn" id="go" disabled>¡Empezar!</button></div><p class="small muted" id="st">Abriendo sala…</p></div>`);
     const draw = () => ov.querySelectorAll('[data-co]').forEach(b => b.classList.toggle('on', b.dataset.co === color)); draw();
@@ -507,7 +568,7 @@
       $('#code', ov).textContent = room.code; $('#st', ov).textContent = 'Sala abierta';
     } catch (e) { $('#st', ov).textContent = K.live.errText(e); }
     $('#go', ov).onclick = () => { if (!link) return; pref(P).clock = clock; const c = color === 'r' ? (Math.random() < .5 ? 'w' : 'b') : color, mine = me(P);
-      const cfg = { white: c === 'w' ? mine : guest, black: c === 'w' ? guest : mine, clock }; link.send({ t: 'go', cfg, me: c === 'w' ? 'b' : 'w' }); ov.remove(); started = true; K.live.remember('ch', room.code);
+      const cfg = Object.assign({ white: c === 'w' ? mine : guest, black: c === 'w' ? guest : mine, clock }, varCfg()); link.send({ t: 'go', cfg, me: c === 'w' ? 'b' : 'w' }); ov.remove(); started = true; K.live.remember('ch', room.code);
       start(Object.assign({ mode: 'live', me: c, link, room, code: room.code, P, wire: cfg }, cfg)); wireLive(link); };
   };
   const guestLobby = (P, link) => { const ov = ovl(`<div class="modal center pz-menu"><h3>${ic('envivo')} Sala ${esc(link.code)}</h3><p class="muted small">Ya estás dentro. Espera a que tu rival toque «Empezar».</p><button class="btn ghost" id="bk">Salir</button></div>`);
@@ -537,7 +598,7 @@
   // autoguardado y 5 partidas guardadas (guardado.js)
   K.partidas && K.partidas.reg('ch', { n: 'Ajedrez', ico: 'chess', ov: 'chov', menu: 'chessMenu', cur: () => S, skip: (s) => s.mode === 'live', over: (s) => !!s.over,
     snap: (s) => ({ cfg: { mode: s.cfg.mode, white: s.cfg.white, black: s.cfg.black, clock: s.cfg.clock || null, fen: s.cfg.fen }, moves: s.hist.map(h => h.u), clk: s.clk && { t: s.clk.t.slice(), run: s.clk.run, pend: s.clk.pend, inc: s.clk.inc, paused: true } }),
-    meta: (s) => ({ t: s.mode === 'cpu' ? 'Ajedrez contra la compu' : 'Ajedrez en este aparato', sub: `Jugada ${Math.floor(s.hist.length / 2) + 1} · mueven ${s.st.w ? 'blancas' : 'negras'}`, fen: E.toFEN(s.st),
+    meta: (s) => ({ t: (s.st.r != null ? 'Ajedrez con dragón' : 'Ajedrez') + (s.mode === 'cpu' ? ' contra la compu' : ' en este aparato'), sub: `Jugada ${Math.floor(s.hist.length / 2) + 1} · mueven ${s.st.w ? 'blancas' : 'negras'}`, fen: E.toFEN(s.st),
       pl: [{ n: s.white.name, c: '#f3ead6' }, { n: s.black.name, c: '#222' }] }),
     open: (d, P) => { start(Object.assign({ P }, d.cfg)); if (!S) return; syncTo(d.moves || [], d.clk); } });
 })();
