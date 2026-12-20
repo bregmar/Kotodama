@@ -49,7 +49,13 @@
   const FW = 72, FH = 72, GX = 34, GY = 66; // tamaño del cuadro y pies
   const C = {};
   const EYE = [34, 22, 40], WH = [250, 246, 236];
-  const eye = (p, x, y, face, h = 3, col = EYE, shine = WH) => { if (face === 1) { p.line(x - 1, y, x + 1, y + 1, col); p.line(x - 1, y + 2, x + 1, y + 1, col); return; } if (face === 2) { p.set(x - 1, y + 1, col); p.set(x, y, col); p.set(x + 1, y + 1, col); return; } for (let j = 0; j < h; j++) { p.set(x, y + j, col); p.set(x + 1, y + j, col); } p.set(x, y, shine); };
+  // face 3 = parpadeo (línea con pestaña), 4 = decidido (ceja enojada que corta el ojo), 5 = sorpresa (pupila chica)
+  const eyeX = (p, x, y, face, h, col, shine) => { x = Math.round(x); y = Math.round(y);
+    if (face === 3) { p.line(x - 1, y + h - 1, x + 2, y + h - 1, col); p.set(x + 2, y + h - 2, col); return true; }
+    if (face === 4) { for (let j = 1; j < h; j++) { p.set(x, y + j, col); p.set(x + 1, y + j, col); } p.set(x, y + 1, shine); p.line(x - 1, y - 1, x + 2, y + 1, col); return true; }
+    if (face === 5) { for (let j = 0; j < h; j++) { p.set(x, y + j, shine); p.set(x + 1, y + j, shine); } p.set(x + 1, y + (h >> 1), col); p.set(x - 1, y + 1, col); p.set(x + 2, y + 1, col); p.line(x, y - 1, x + 1, y - 1, col); p.line(x, y + h, x + 1, y + h, col); return true; }
+    return false; };
+  const eye = (p, x, y, face, h = 3, col = EYE, shine = WH) => { if (eyeX(p, x, y, face, h, col, shine)) return; if (face === 1) { p.line(x - 1, y, x + 1, y + 1, col); p.line(x - 1, y + 2, x + 1, y + 1, col); return; } if (face === 2) { p.set(x - 1, y + 1, col); p.set(x, y, col); p.set(x + 1, y + 1, col); return; } for (let j = 0; j < h; j++) { p.set(x, y + j, col); p.set(x + 1, y + j, col); } p.set(x, y, shine); };
 
   // KAITO: niño samurái, kabuto rojo con kuwagata dorado, armadura roja lacada, katana
   C.kaito = (p, q) => { const R = { red: ramp('#c8303c'), dred: ramp('#8e1f2e'), gold: ramp('#e6b444'), skin: ramp('#f3c49c'), hair: ramp('#2b2232'), blk: ramp('#2a2a3a'), steel: ramp('#d4dceb'), boot: ramp('#a8243a'), cord: ramp('#3a3c66') };
@@ -195,20 +201,22 @@
 
   // poses de cada animación (cuadros)
   const POSES = {
-    idle: (i) => ({ bob: [0, 0, 1, 1][i], step: 0, sway: i * 1.57 }),
+    // respirar: 8 cuadros, el torso baja despacio y sube (los pies quedan plantados); telas con su propia fase
+    idle: (i) => ({ bob: [0, 0, 0, 1, 1, 1, 1, 0][i], step: 0, sway: i * .785 }),
+    blink: () => ({ bob: 0, step: 0, sway: 0, face: 3 }),
     run: (i) => { const ph = i / 6 * Math.PI * 2; return { bob: Math.abs(Math.sin(ph)) > .6 ? -1 : 0, step: Math.sin(ph), lean: 2, arm: .4 + Math.sin(ph) * .4, sway: ph }; },
-    wind: () => ({ bob: 1, lean: -2, arm: -2.2, blade: -.2 }),
-    strike: () => ({ bob: 0, lean: 4, arm: .2, blade: .6, step: .6 }),
-    follow: () => ({ bob: 1, lean: 3, arm: 1.1, blade: .9, step: .8 }),
+    wind: () => ({ bob: 1, lean: -2, arm: -2.2, blade: -.2, face: 4 }),
+    strike: () => ({ bob: 0, lean: 4, arm: .2, blade: .6, step: .6, face: 4 }),
+    follow: () => ({ bob: 1, lean: 3, arm: 1.1, blade: .9, step: .8, face: 4 }),
     hurt: () => ({ bob: 1, lean: -3, arm: 1.6, face: 1, step: -.3 }),
     cast: () => ({ bob: -1, lean: 0, arm: -1.5, blade: -.1, face: 2 }),
     win: (i) => ({ bob: [-2, -1][i], arm: -1.7, blade: -.2, face: 2, step: 0 }),
     ko: () => ({ bob: 1, face: 1, arm: 1.5 })
   };
-  const ANIMS = { idle: 4, run: 6, wind: 1, strike: 1, follow: 1, hurt: 1, cast: 1, win: 2, ko: 1 };
+  const ANIMS = { idle: 8, blink: 1, run: 6, wind: 1, strike: 1, follow: 1, hurt: 1, cast: 1, win: 2, ko: 1 };
   const SPR = {};
   const sprite = (id, opts = {}) => { if (SPR[id]) return SPR[id]; const fn = C[id]; const out = {}; const glow = opts.glow;
-    for (const [an, n] of Object.entries(ANIMS)) { out[an] = []; for (let i = 0; i < n; i++) { const p = new Px(FW, FH); const q = Object.assign({ bob: 0, step: 0, lean: 0, face: 0 }, POSES[an](i)); if (id === 'hongo' && an === 'idle') q.squash = [0, 0, 1, 1][i]; if (id === 'hongo' && an === 'wind') q.squash = 2; fn(p, q); p.outline([22, 12, 34], .72, glow); const cv = p.canvas();
+    for (const [an, n] of Object.entries(ANIMS)) { out[an] = []; for (let i = 0; i < n; i++) { const p = new Px(FW, FH); const q = Object.assign({ bob: 0, step: 0, lean: 0, face: 0 }, POSES[an](i)); if (id === 'hongo' && an === 'idle') q.squash = q.bob; if (id === 'hongo' && an === 'wind') q.squash = 2; fn(p, q); p.outline([22, 12, 34], .86, glow); const cv = p.canvas();
       // silueta blanca para el destello del golpe
       const w = document.createElement('canvas'); w.width = FW; w.height = FH; const g = w.getContext('2d'); g.drawImage(cv, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, FW, FH); out[an].push({ cv, white: w }); } }
     return (SPR[id] = out); };
@@ -284,5 +292,5 @@
   const noise = (d, v = .08, hp = 800) => { const a = ac(); if (!a) return; const n = a.createBufferSource(), b = a.createBuffer(1, a.sampleRate * d, a.sampleRate), ch = b.getChannelData(0); for (let i = 0; i < ch.length; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / ch.length); n.buffer = b; const f = a.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp; const g = a.createGain(); g.gain.value = v; n.connect(f); f.connect(g); g.connect(a.destination); n.start(); };
   const SX = { slash: () => { noise(.12, .09, 2500); tone(900, .08, 'triangle', .04, .5); }, hit: (big) => { noise(.15, big ? .16 : .1, 300); tone(big ? 110 : 160, .14, 'square', .07, .4); }, step: () => noise(.03, .025, 1500), sel: () => { tone(660, .05, 'square', .035); setTimeout(() => tone(990, .06, 'square', .03), 45); }, ok: () => { tone(784, .07, 'square', .04); setTimeout(() => tone(1175, .1, 'square', .04), 70); }, ko: () => tone(300, .5, 'sawtooth', .05, .2), win: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, .18, 'square', .045), i * 110)), guard: () => { tone(1400, .12, 'triangle', .05, .7); }, spore: () => noise(.3, .05, 1200) };
 
-  K.rpgPx = { sprite, Px, ramp, HX, mix, clamp, rnd, hash, sr, BAYER, C, POSES, ANIMS, FW, FH, GX, GY, portraitOf, sceneBosque, drawNum, SX, tone, noise, ac };
+  K.rpgPx = { sprite, Px, ramp, HX, mix, clamp, rnd, hash, sr, BAYER, C, POSES, ANIMS, FW, FH, GX, GY, eyeX, portraitOf, sceneBosque, drawNum, SX, tone, noise, ac };
 })();

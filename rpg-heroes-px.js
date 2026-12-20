@@ -12,6 +12,7 @@
   const EYE = [30, 20, 38], WH = [252, 250, 244], BLUSH = [246, 150, 160];
   // ojos grandes de chibi: 2 px de ancho, brillo arriba; face 1 = dolor (> <), 2 = feliz (^ ^)
   const eye = (p, x, y, face, h = 4, col = EYE) => { x = Math.round(x); y = Math.round(y);
+    if (E.eyeX && E.eyeX(p, x, y, face, h, col, WH)) return;
     if (face === 1) { p.line(x - 1, y, x + 1, y + 1, col); p.line(x - 1, y + 2, x + 1, y + 1, col); return; }
     if (face === 2) { p.set(x - 1, y + 2, col); p.set(x, y + 1, col); p.set(x + 1, y + 1, col); p.set(x + 2, y + 2, col); return; }
     for (let j = 0; j < h; j++) { p.set(x, y + j, col); p.set(x + 1, y + j, col); } p.set(x, y, WH); p.set(x + 1, y + h - 1, mix(col, [120, 120, 170], .5)); };
@@ -58,8 +59,10 @@
     // tokin (gorrito de yamabushi)
     p.poly([[hx - 2, hy - 9], [hx + 3, hy - 9], [hx + 4, hy - 12], [hx + .5, hy - 14], [hx - 3, hy - 12]], R.dk); p.line(hx - 2, hy - 9, hx + 3, hy - 9, R.red[3]);
     // ojos grandes blancos con pupila chica (mira a la derecha)
-    p.ell(hx + 1, hy - 1.5, 3.8, 4.2, R.wht[4], { flat: 1 }); p.ell(hx + 7.5, hy - 1.5, 3.4, 4, R.wht[4], { flat: 1 });
-    if (q.face === 1) { eye(p, hx + 1, hy - 3, 1); eye(p, hx + 7, hy - 3, 1); }
+    if (q.face === 3) { p.line(hx - 2, hy - 1, hx + 4, hy - 1, R.wht[3]); p.line(hx + 5, hy - 1, hx + 10, hy - 1, R.wht[3]); p.line(hx - 2, hy - 7, hx + 3, hy - 6, R.dk[0]); p.line(hx + 6, hy - 6, hx + 10, hy - 7, R.dk[0]); }
+    else p.ell(hx + 1, hy - 1.5, 3.8, 4.2, R.wht[4], { flat: 1 }), p.ell(hx + 7.5, hy - 1.5, 3.4, 4, R.wht[4], { flat: 1 });
+    if (q.face === 3) { }
+    else if (q.face === 1) { eye(p, hx + 1, hy - 3, 1); eye(p, hx + 7, hy - 3, 1); }
     else if (q.face === 2) { eye(p, hx + 0, hy - 3, 2); eye(p, hx + 7, hy - 3, 2); }
     else { p.rr(hx + 2, hy - 3, 2, 3, 0, EYE, { flat: 1 }); p.rr(hx + 8, hy - 3, 2, 3, 0, EYE, { flat: 1 }); p.set(hx + 2, hy - 3, WH); p.set(hx + 8, hy - 3, WH); p.line(hx - 2, hy - 7, hx + 3, hy - 6, R.dk[0]); p.line(hx + 6, hy - 6, hx + 10, hy - 7, R.dk[0]); }
     // pico
@@ -346,6 +349,7 @@
     // cara simple: ojitos y boca pequeña (kodama clásico, más tierno)
     if (q.face === 1) { eye(p, hx + 1, hy - 1, 1, 3, R.dark); eye(p, hx + 6, hy - 1, 1, 3, R.dark); }
     else if (q.face === 2) { eye(p, hx + 1, hy - 2, 2, 3, R.dark); eye(p, hx + 6, hy - 2, 2, 3, R.dark); }
+    else if (q.face >= 3) { eye(p, hx, hy - 1, q.face, 3, R.dark); eye(p, hx + 6, hy - 1, q.face, 3, R.dark); }
     else { p.rr(hx, hy - 1, 2, 3, 1, R.dark, { flat: 1 }); p.rr(hx + 6, hy - 1, 2, 3, 1, R.dark, { flat: 1 }); p.set(hx, hy - 1, WH); p.set(hx + 6, hy - 1, WH); }
     blush(p, hx - 2, hy + 3); blush(p, hx + 8, hy + 3);
     if (q.face === 2) p.rr(hx + 3, hy + 4, 3, 2, 1, [200, 80, 90], { flat: 1 }); else p.line(hx + 3, hy + 5, hx + 5, hy + 5, R.dark);
