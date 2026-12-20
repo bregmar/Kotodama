@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kotodama RPG · capítulos en pixel (prueba)</title><link rel="stylesheet" href="rpg-pixel.css"></head>
+<body style="margin:0;background:#0b0816">
+<script src="rpg-clases.js"></script><script src="rpg-balance.js"></script><script src="rpg-pixel.js"></script><script src="rpg-pixel-pelea.js"></script><script src="rpg-cine.js"></script>
+<script src="rpg-capitulos.js"></script><script src="rpg-escenas.js"></script>
+<script>
+// ?cap=1..12 (o epilogo / final), &modo=idioma|jugar, &auto (avanza solo), &sinpelea (salta peleas), &desde=N (paso)
+const q = new URLSearchParams(location.search); const cap = q.get('cap') || '1', o = { mode: q.get('modo') || 'idioma', auto: q.has('auto'), noBattle: q.has('sinpelea'), restart: true, fast: q.has('rapido') ? +(q.get('rapido') || 450) : 0, lang: q.get('lang') || 'en' };
+if (q.has('desde')) { localStorage.kRpgCap = JSON.stringify(Object.assign(JSON.parse(localStorage.kRpgCap || '{}'), { at: { ch: +cap - 1, step: +q.get('desde') } })); o.restart = false; }
+if (q.has('limpio')) localStorage.removeItem('kRpgCap');
+const go = () => cap === 'epilogo' ? K.rpgEsc.epilogue(o) : cap === 'final' ? K.rpgEsc.trueEnd(o) : K.rpgEsc.chapter(+cap - 1, Object.assign({ fixRoster: true }, o));
+go().then(r => { document.body.innerHTML = '<pre style="color:#fff;padding:20px">' + JSON.stringify(r && r.state, null, 1) + '</pre>'; window.__done = r; });
+</script>
+</body></html>
