@@ -203,7 +203,7 @@
   const ISLAND = { x: 1712, y: 1296, rx: 64, ry: 40 }, LISLE = { x: 768, y: 430, rx: 36, ry: 20 };
   const CRACK = [[0, 800], [180, 880], [360, 962], [520, 1040], [700, 1140], [860, 1230], [930, 1330]];
   const ENEMIES = [[250, 560, 'hongo', 'bosque'], [330, 790, 'jagu', 'bosque'], [150, 430, 'hongo', 'bosque'], [1330, 240, 'jagu', 'inari'], [1440, 330, 'hongo', 'inari'], [980, 1040, 'hongo', 'llanura'], [760, 1120, 'jagu', 'llanura'], [140, 900, 'hongo', 'bambu'], [1660, 520, 'jagu', 'aokigahara'], [1180, 1000, 'hongo', 'rio']];
-  // ---- secretos que solo se ven desde otra cara (vista giratoria con R1/R2). cara: 0 norte (normal), 1 y 3 los lados, 2 desde atrás.
+  // ---- secretos que solo se ven desde otra cara (vista giratoria con L1/R1). cara: 0 norte (normal), 1 y 3 los lados, 2 desde atrás.
   // Cada secreto: { id, x, y, cara, spr(), name, label, talk(say, hero, hecho, API) | act(API) }. Se guardan en ST.secretos (1 visto, 2 hecho).
   // tapado: true = el secreto se dibuja siempre como un objeto más (lo tapan de verdad los edificios de delante); solo se puede usar y anunciar desde su cara.
   const SECRETS = {
@@ -410,7 +410,7 @@
     root.insertAdjacentHTML('beforeend', `<div class="pm-load"><b>Kotodama</b><small>Pintando el mundo…</small><i></i></div>
       <div class="pm-hud"><div class="pm-zone"><small></small><b></b></div>
       <div class="pm-mini"><canvas></canvas><div class="pm-ring"><span class="n">N</span><span class="e">E</span><span class="s">S</span><span class="o">O</span><i class="pm-needle"></i><i class="pm-needle pm-n2"></i></div><div class="pm-goal"><div class="pm-g1"><small>Objetivo principal</small><b></b><p></p><em></em></div><div class="pm-g2"><small>Encargo elegido</small><b></b><p></p><em></em></div></div></div><div class="pm-obj"><small>Objetivo</small><b></b><p></p></div>
-      <div class="pm-stick"><i></i></div><button class="pm-a" aria-label="A"><b>A</b><small></small></button><div class="pm-rot"><button class="pm-rl" aria-label="Girar a la izquierda"><svg viewBox="0 0 40 40"><path d="M30 25 A12 9 0 1 1 25 12" fill="none" stroke="currentColor" stroke-width="4"/><path d="M19 6 L28 11 L21 18 Z" fill="currentColor"/></svg><b>R2</b></button><button class="pm-rr" aria-label="Girar a la derecha"><svg viewBox="0 0 40 40"><path d="M10 25 A12 9 0 1 0 15 12" fill="none" stroke="currentColor" stroke-width="4"/><path d="M21 6 L12 11 L19 18 Z" fill="currentColor"/></svg><b>R1</b></button></div><div class="pm-secret"><small>Secreto</small><b></b></div><button class="pm-exit" aria-label="Salir"><svg viewBox="0 0 20 20"><path d="M5 5 L15 15 M15 5 L5 15" stroke="currentColor" stroke-width="3" stroke-linecap="square"/></svg></button>
+      <div class="pm-stick"><i></i></div><button class="pm-a" aria-label="A"><b>A</b><small></small></button><div class="pm-rot"><button class="pm-rl" aria-label="Girar a la izquierda"><svg viewBox="0 0 40 40"><path d="M30 25 A12 9 0 1 1 25 12" fill="none" stroke="currentColor" stroke-width="4"/><path d="M19 6 L28 11 L21 18 Z" fill="currentColor"/></svg><b>L1</b></button><button class="pm-rr" aria-label="Girar a la derecha"><svg viewBox="0 0 40 40"><path d="M10 25 A12 9 0 1 0 15 12" fill="none" stroke="currentColor" stroke-width="4"/><path d="M21 6 L12 11 L19 18 Z" fill="currentColor"/></svg><b>R1</b></button></div><div class="pm-secret"><small>Secreto</small><b></b></div><button class="pm-exit" aria-label="Salir"><svg viewBox="0 0 20 20"><path d="M5 5 L15 15 M15 5 L5 15" stroke="currentColor" stroke-width="3" stroke-linecap="square"/></svg></button>
       <div class="pm-say"><b></b><p></p><i></i></div><div class="pm-title"><small></small><b></b><em></em></div><div class="pm-kanji"><b></b><small></small></div></div>`);
     const $ = (s) => root.querySelector(s);
     const mcv = $('.pm-mini canvas'), mgc = mcv.getContext('2d'); mcv.width = 120; mcv.height = 120;
@@ -420,7 +420,7 @@
     // ---- estado
     const hero = { x: PLACES.hoshimura.x + 10, y: PLACES.hoshimura.y + 30, face: 1, t: 0, moving: 0, fr: heroFrames('kaito'), stepT: 0 };
     const cam = { x: 0, y: 0 };
-    // ---- vista giratoria (R1/R2): el suelo gira en 3D alrededor del héroe y todo lo que está de pie
+    // ---- vista giratoria (L1/R1): el suelo gira en 3D alrededor del héroe y todo lo que está de pie
     // (árboles, templos, gente) sigue de frente. Lo que estaba escondido detrás aparece al girar.
     // k = cara 0..3 (0 = mirando al norte, como siempre; 2 = desde el otro lado). Secretos: scene.secrets.
     const view = { k: 0, a: 0, from: 0, to: 0, t: 1, tilt: 1, z: 1 };
@@ -433,7 +433,7 @@
         if (!ST.secretos[q.id] && d < 230) { ST.secretos[q.id] = 1; save(); secretFound(q); }
         if (ST.secretos[q.id] === 2 && q.once) continue; out.push({ x: q.x, y: q.y + (q.dy || 8), r: q.r || 20, label: q.label || 'Mirar', talk: q.talk ? (sayF, h) => q.talk(sayF, h, () => { ST.secretos[q.id] = 2; save(); }, API) : null, act: q.act ? async () => { const ok = await q.act(API); if (ok !== false) { ST.secretos[q.id] = 2; save(); } } : null }); } return out; };
     const turn = (d) => { if (turning() && !closed) { view.q = d; return; } if (busy || sayOpen || closed) return; ac(); view.from = view.a; view.to = view.a + d * Math.PI / 2; view.k = (view.k + d + 4) % 4; view.t = 0; hero.moving = 0; SX.turn(d); };
-    const stepView = (dt) => { if (view.t >= 1) return; view.t = Math.min(1, view.t + dt / .78); const k = view.t, e = k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; view.a = view.from + (view.to - view.from) * e; const b = Math.sin(Math.PI * k); view.tilt = 1 - .38 * b; view.z = 1 - .14 * b; if (view.t >= 1) { view.a = view.k * Math.PI / 2; view.tilt = 1; view.z = 1; if (view.q) { const d = view.q; view.q = 0; turn(d); } } };
+    const stepView = (dt) => { if (view.t >= 1) return; view.t = Math.min(1, view.t + dt / .78); const k = view.t, e = k * k * (3 - 2 * k); view.a = view.from + (view.to - view.from) * e; const b = Math.sin(Math.PI * k) ** 2; view.tilt = 1 - .38 * b; view.z = 1 - .10 * b; if (view.t >= 1) { view.a = view.k * Math.PI / 2; view.tilt = 1; view.z = 1; if (view.q) { const d = view.q; view.q = 0; turn(d); } } };
     let worldScene = null, worldPos = null; const towns = {}; const tStack = []; // pila: ciudad → templo por dentro → volver a la ciudad
     const ENS = []; let busy = 1, inv = 0, T = 0, last = performance.now();
     const PT = [], STREAK = [], BIRDS = [];
@@ -448,7 +448,7 @@
     $('.pm-a').addEventListener('pointerdown', (e) => { e.stopPropagation(); ac(); windStart(); aPress = 1; });
     $('.pm-exit').addEventListener('click', () => close());
     $('.pm-rr').addEventListener('pointerdown', (e) => { e.stopPropagation(); windStart(); turn(1); }); $('.pm-rl').addEventListener('pointerdown', (e) => { e.stopPropagation(); windStart(); turn(-1); });
-    let padA = 0, padR1 = 0, padR2 = 0; const input = () => { let x = 0, y = 0; if (keys.arrowleft || keys.a) x -= 1; if (keys.arrowright || keys.d) x += 1; if (keys.arrowup || keys.w) y -= 1; if (keys.arrowdown || keys.s) y += 1;
+    let padA = 0, padR1 = 0, padLeft = 0; const input = () => { let x = 0, y = 0; if (keys.arrowleft || keys.a) x -= 1; if (keys.arrowright || keys.d) x += 1; if (keys.arrowup || keys.w) y -= 1; if (keys.arrowdown || keys.s) y += 1;
       const gps = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; for (const gp of gps) { const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0; if (Math.hypot(ax, ay) > .25) { x += ax; y += ay; } const b = (i) => gp.buttons[i] && gp.buttons[i].pressed; if (b(14)) x -= 1; if (b(15)) x += 1; if (b(12)) y -= 1; if (b(13)) y += 1; }
       if (stick) { x += stick.dx; y += stick.dy; } const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } return { x, y, m: Math.min(1, m) }; };
     // ---- progreso del mundo: dones, rocas rotas, cofres y lugares visitados (se guarda en el aparato)
@@ -501,7 +501,16 @@
       stepView(dt); padPoll(); if (!busy) update(dt); render(dt); };
     // botón A del control: se lee en cada cuadro, también con un diálogo abierto (Mario: «presionar A no avanza la conversación con Taro»).
     // Con el mapa ocupado en otra pantalla (tienda, encargos, pausa) no cuenta, para que al volver no se repita la acción.
-    const padPoll = () => { const gps = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; let a = false; for (const gp of gps) if (gp.buttons[0] && gp.buttons[0].pressed) a = true; if (a && !padA && (sayOpen || !busy) && !overlayOpen()) aPress = 1; padA = a; let r1 = false, r2 = false; for (const gp of gps) { if (gp.buttons[5] && gp.buttons[5].pressed) r1 = true; if (gp.buttons[7] && gp.buttons[7].pressed) r2 = true; } if (!overlayOpen()) { if (r1 && !padR1) turn(1); if (r2 && !padR2) turn(-1); } padR1 = r1; padR2 = r2; };
+    const padPoll = () => { const gps = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; let a = false; for (const gp of gps) if (gp.buttons[0] && gp.buttons[0].pressed) a = true; if (a && !padA && (sayOpen || !busy) && !overlayOpen()) aPress = 1; padA = a;
+      // Los dos hombros giran en sentidos opuestos. R2 conserva su función anterior.
+      const right = gps.some(gp => gp.buttons[5]?.pressed);
+      const left = gps.some(gp => gp.buttons[4]?.pressed || gp.buttons[7]?.pressed);
+      if (right !== left && !overlayOpen()) {
+        if (right && !padR1) turn(1);
+        if (left && !padLeft) turn(-1);
+      }
+      padR1 = right; padLeft = left;
+    };
     const overlayOpen = () => !!document.querySelector('.rj-pause') || [...document.querySelectorAll('.pm-root')].some(r => r !== root && r.getClientRects().length);
     let hold = null; const drawHold = () => { };
     const update = (dt) => { let inp = sayOpen || turning() ? { x: 0, y: 0, m: 0 } : input(); if (inp.m && view.a) { const c = Math.cos(view.a), sn = Math.sin(view.a); inp = { x: c * inp.x + sn * inp.y, y: -sn * inp.x + c * inp.y, m: inp.m, sx: inp.x }; } const sp = (mode === 'world' ? 88 : 96) * inp.m; hero.moving = inp.m > .15; hero.t += dt;
@@ -548,6 +557,47 @@
       const autoFace = (s0, k, fd) => { s0._af = s0._af || {}; if (s0._af[k]) return s0._af[k]; const side = k % 2 === 1, w = side ? Math.max(8, Math.round(fd)) : s0.w, h = s0.h; const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
         if (side) { const cw = Math.round(s0.w * .38); x.drawImage(s0.cv, k === 1 ? s0.w - cw : 0, 0, cw, h, 0, 0, w, h); } else { x.translate(w, 0); x.scale(-1, 1); x.drawImage(s0.cv, 0, 0); x.setTransform(1, 0, 0, 1, 0, 0); }
         x.globalCompositeOperation = 'source-atop'; x.fillStyle = side ? 'rgba(24,14,48,.2)' : 'rgba(24,14,48,.12)'; x.fillRect(0, 0, w, h); return (s0._af[k] = { cv: c, w, h, ax: w / 2, ay: s0.ay }); };
+      // En las casas con alero, las caras incluyen márgenes transparentes.
+      // Prolongamos las vigas hasta la esquina y tendemos una franja del mismo
+      // tejado entre las dos cumbreras para cerrar el hueco de las vistas oblicuas.
+      const joinFaces = (s, left, right) => {
+        const x = left.B[0], y = left.B[1];
+        const z = view.z, h = s.ay - s.alero;
+        const span = Math.min(left.ny, right.ny);
+        g.save();
+        g.globalAlpha = Math.min(1, span * 7);
+        for (const end of [left.A, right.B]) {
+          g.setTransform(end[0] - x, end[1] - y, 0, z, x, y);
+          g.fillStyle = '#492e30';
+          g.fillRect(0, -h - 6, .25, h + 3);
+          g.fillStyle = '#271728';
+          g.fillRect(0, -h - 3, .25, 7);
+          g.fillRect(0, -9, .25, 6);
+        }
+        // Los extremos siguen la profundidad proyectada de cada hastial.
+        const x1 = (left.A[0] + x) / 2, y1 = (left.A[1] + y) / 2;
+        const x2 = (right.B[0] + x) / 2, y2 = (right.B[1] + y) / 2;
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.beginPath();
+        g.moveTo(x1, y1 - s.ay * z);
+        g.lineTo(x2, y2 - s.ay * z);
+        g.lineTo(x2, y2 - h * z);
+        g.lineTo(x, y - h * z);
+        g.lineTo(x1, y1 - h * z);
+        g.closePath();
+        g.clip();
+        const top = 13, w = Math.floor(s.w * .29);
+        g.setTransform((x2 - x1) / w, (y2 - y1) / w, 0, z, x1, y1 - (s.ay - top) * z);
+        // Usar la zona lisa del faldón, sin duplicar las ventanas del desván.
+        const row = Math.round(s.alero * .4);
+        const drop = Math.max(y - y1, y - y2) / z;
+        g.drawImage(s.cv, Math.floor((s.w - w) / 2), row, w, s.alero - row - 4, 0, 0, w, s.alero - top + drop + 2);
+        g.fillStyle = '#41263c';
+        g.fillRect(0, 0, w, 3);
+        g.fillStyle = '#ffffff50';
+        g.fillRect(0, 0, w, 1);
+        g.restore();
+      };
       // caja con volumen: la planta (fw × fd) gira con el suelo y cada pared visible se dibuja sobre su borde girado (bordes inclinados,
       // dos paredes a la vez en las esquinas), así el edificio conserva su volumen 3D mientras la cámara le da la vuelta
       const drawBox = (o, sx, sy) => { const G = boxGeo(o), s0 = o.spr; const x0w = o.x - cam.x, yS = o.y - cam.y, hw = G.fw / 2, fd = G.fd;
@@ -556,6 +606,34 @@
         // [cara, esquina izquierda, esquina derecha, normal del mundo]
         const F4 = [[0, SW, SE, 0, 1], [1, SE, NE, 1, 0], [2, NE, NW, 0, -1], [3, NW, SW, -1, 0]];
         const vis = F4.map(([k, A, B, nx, ny]) => ({ k, A, B, ny: sn * nx + c * ny })).filter(f => f.ny > .02).sort((p, q) => (p.A[1] + p.B[1]) - (q.A[1] + q.B[1]));
+        // Los toldos de los puestos tienen cubierta plana. La tela gira con
+        // la planta, usando las mismas franjas ya pintadas en la fachada.
+        if (s0.toldo && vis.length === 2) {
+          g.save();
+          g.globalAlpha = Math.min(1, Math.abs(c * sn) * 5);
+          // Cerrar solo el mostrador para conservar abierto el hueco de atención.
+          const [p, q] = vis;
+          const joint = p.B === q.A ? p.B : q.B;
+          for (const face of vis) {
+            const end = face.A === joint ? face.B : face.A;
+            g.setTransform(end[0] - joint[0], end[1] - joint[1], 0, view.z, joint[0], joint[1]);
+            g.fillStyle = '#452638';
+            g.fillRect(0, -40, .22, 36);
+            g.fillStyle = '#95604b';
+            g.fillRect(0, -40, .22, 4);
+          }
+          g.setTransform((NE[0] - NW[0]) / s0.w, (NE[1] - NW[1]) / s0.w,
+            (SW[0] - NW[0]) / fd, (SW[1] - NW[1]) / fd, NW[0], NW[1] - (s0.ay - 12) * view.z);
+          g.drawImage(s0.cv, 4, 12, 102, 20, 4, 1, s0.w - 8, fd - 2);
+          g.fillStyle = '#ffde9840';
+          g.fillRect(4, 1, s0.w - 8, fd - 2);
+          g.restore();
+        }
+        if (s0.alero && vis.length === 2) {
+          const [p, q] = vis;
+          if (p.B === q.A) joinFaces(s0, p, q);
+          else joinFaces(s0, q, p);
+        }
         for (const f of vis) { const q = f.k === 0 ? s0 : G.F[f.k] || autoFace(s0, f.k, fd); const lx0 = sx - q.ax; const a = (f.B[0] - f.A[0]) / q.w, b = (f.B[1] - f.A[1]) / q.w;
           g.setTransform(a, b, 0, view.z, f.A[0] - a * lx0, f.A[1] - b * lx0 - view.z * sy); o.spr = q; drawObj(o, sx, sy); }
         o.spr = s0; };
