@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kotodama RPG · los 14 héroes en pixel art</title>
+<style>body{margin:0;background:#1a1226;color:#f3e9d2;font:14px system-ui}h1{font-size:18px;margin:12px}.row{display:flex;align-items:center;gap:4px;padding:2px 12px}.row b{width:96px;font-size:13px}.row small{display:block;opacity:.7;font-weight:400}canvas{image-rendering:pixelated}.hd{display:flex;gap:4px;padding:0 12px 0 112px}.hd span{width:144px;text-align:center;opacity:.7}</style></head>
+<body>
+<h1>Los 14 héroes del RPG en pixel art · todas las poses</h1>
+<div class="hd" id="hd"></div><div id="list"></div>
+<script src="rpg-clases.js"></script><script src="rpg-pixel.js"></script><script src="rpg-heroes-px.js"></script>
+<script>
+// ?z=2 tamaño; ?solo=id un héroe; ?anim=1 animado
+const q = new URLSearchParams(location.search), Z = +q.get('z') || 2, E = K.rpgPx;
+const ids = q.get('solo') ? q.get('solo').split(',') : E.HEROES_PX;
+const AN = ['idle', 'run', 'wind', 'strike', 'follow', 'hurt', 'cast', 'win', 'ko'];
+document.getElementById('hd').innerHTML = AN.map(a => `<span style="width:${E.FW * Z}px">${a}</span>`).join('');
+const L = document.getElementById('list'); const live = [];
+for (const id of ids) { const s = E.sprite(id); const h = window.KRPGX && KRPGX.HEROES[id]; const cl = h ? KRPGX.CLASES[h.clase] : null;
+  const r = document.createElement('div'); r.className = 'row'; r.innerHTML = `<b>${(E.HSTAT && E.HSTAT[id] || {}).n || id}<small>${cl ? cl.n : ''}</small></b>`;
+  const pc = E.portraitOf(id); pc.style.width = 26 * Z + 'px'; r.appendChild(pc);
+  for (const a of AN) { const c = document.createElement('canvas'); c.width = E.FW; c.height = E.FH; c.style.width = E.FW * Z + 'px'; c.style.background = '#2a2038'; c.getContext('2d').drawImage(s[a][0].cv, 0, 0); r.appendChild(c); live.push({ c, f: s[a] }); }
+  L.appendChild(r); }
+if (q.has('anim')) { let t = 0; setInterval(() => { t++; for (const o of live) { const g = o.c.getContext('2d'); g.clearRect(0, 0, E.FW, E.FH); g.drawImage(o.f[t % o.f.length].cv, 0, 0); } }, 160); }
+</script>
+</body></html>
