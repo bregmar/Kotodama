@@ -175,12 +175,19 @@
     F.vein.position.copy(L(at(c1, .5, .3 + ry / ED * 1.3, .06))); F.gloom.position.copy(L(at(mid, 0, .12 + ry / ED * 1.5, .3)));
     F.blush[0].position.copy(L(at(c0, -.1, -.12 - ry / ED * 1.05, .06))); F.blush[1].position.copy(L(at(c1, .1, -.12 - ry / ED * 1.05, .06)));
     const sw0 = at(c1, .6, .35 + ry / ED, .1), P = F.tears.map((m, i) => ({ m, p: new TH.Vector3(), v: new TH.Vector3(), life: 0, side: i % 2 }));
-    let t = 0, em = 0; const on = (o, v) => { if (Array.isArray(o)) o.forEach(x => { x.visible = v; }); else o.visible = v; };
-    return { tick: (dt, list) => { t += dt; const has = (k) => !!(list && list.includes(k));
+    let t = 0, em = 0, blush = 0; const on = (o, v) => { if (Array.isArray(o)) o.forEach(x => { x.visible = v; }); else o.visible = v; };
+    return { tick: (dt, list, fiesta) => { t += dt; const has = (k) => !!(list && list.includes(k));
       on(F.vein, has('vein')); if (has('vein')) { const k = 1 + .22 * Math.abs(Math.sin(t * 9)); F.vein.scale.setScalar(F.vein.userData.s * k); }
       on(F.sweat, has('sweat')); if (has('sweat')) { const k = (t * .7) % 1; F.sweat.position.copy(L(sw0.clone().addScaledVector(U, -k * .35 * ED))); F.sweat.material.opacity = k < .8 ? 1 : (1 - k) * 5; }
       on(F.gloom, has('gloom')); if (has('gloom')) F.gloom.material.opacity = .6 + .25 * Math.sin(t * 5);
-      on(F.blush, has('blush'));
+      if (fiesta) {
+        const target = has('blush') ? .34 : 0;
+        blush += (target - blush) * (C.SNAP ? 1 : 1 - Math.exp(-dt * 9));
+        for (const cheek of F.blush) {
+          cheek.visible = blush > .01;
+          cheek.material.opacity = blush;
+        }
+      } else on(F.blush, has('blush'));
       on(F.stars, has('stars')); if (has('stars')) F.stars.forEach((m, i) => { const a = t * 4 + i * 2.094; m.position.copy(L(at(mid, Math.cos(a) * .55, .95 + ry / ED * 1.6, Math.sin(a) * .45))); });
       on(F.spark, has('spark')); if (has('spark')) F.spark.forEach((m, i) => { const ph = t * 3 + i * 2.1, k = Math.max(0, Math.sin(ph)); m.scale.setScalar(m.userData.s * (.3 + k)); m.position.copy(L(at(mid, [-.85, .9, .1][i], [.55, .7, 1.1][i], .3))); });
       // chorros de lágrimas a los lados (estilo anime cómico)
@@ -252,6 +259,19 @@
       dispose: () => { par.remove(me); g.dispose(); m.dispose(); }
     };
   };
+  // Sólo la reacción de escucha comparte este muestreo lento. La boca conserva
+  // la lectura individual del reloj de audio en cada cuadro.
+  let heard = null, heardAt = -Infinity;
+  const speaker = now => {
+    if (now < heardAt || now - heardAt >= 50) {
+      heardAt = now;
+      heard = null;
+      for (const key of K.VOZ.PJS || []) {
+        if (K.VOZ.mouth(key) > .09) { heard = key; break; }
+      }
+    }
+    return heard;
+  };
   C.attach = (root, bone, d, box, G, opt = {}) => { const TH = T(); if (!C.on || !d || !d.eyes || !TH) return null;
     try { if (bone) root.updateMatrixWorld(true);
       // hueso que de verdad mueve esa parte de la cara: el de más peso en el vértice más cercano (la cara a veces va en «headfront», no en «Head»)
@@ -280,6 +300,9 @@
       const SP = CL || localStorage.kFzBrillo === '0' ? [] : d.eyes.map((e, i) => { try { return sparkle(e, d.eyes, parOf(e)); } catch (er) { return null; } }).filter(Boolean);
       const voice = opt.key && opt.key.startsWith('fz:') ? opt.key.slice(3) : null;
       const jaw = MT.indexOf('open');
+      let lastSound = -Infinity, listenUntil = -Infinity;
+      const listenDelay = voice ? 80 + (voice.charCodeAt(0) % 6) * 16 : 0;
+      let listenAt = Infinity;
       const W = new Float32Array(MT.length), WT = new Float32Array(MT.length);
       let mood = 'idle', until = 0, hold = 'idle', blinkAt = performance.now() + 1500 + Math.random() * 3000, blinkT = -1, dbl = 0, es = -1, last = performance.now();
       const show = (e) => { if (e === es) return; es = e; eyes.forEach(me => { me.visible = e > 0; me.material.map.offset.set((e % EC) / EC, 1 - (Math.floor(e / EC) + 1) / ER); }); };
@@ -291,6 +314,39 @@
         act: (n, secs) => { const m = C.ACT[n]; if (m) ctl.set(m, secs || (n === 'jump' ? .7 : n === 'fall' ? 2.2 : n === 'dizzy' ? 2.2 : 1.8)); },
         tick: (dt, auto) => { const now = performance.now(); dt = Math.min(.1, (now - last) / 1000); last = now; if (now > until && mood !== hold) mood = hold; let cur = mood; if (auto && now > until) cur = auto;
           const f = MO[cur] || MO.idle; WT.fill(0); for (const k in f.w) WT[MT.indexOf(k)] = f.w[k];
+          const voiced = voice && MW && K.VOZ?.mouth;
+          const opening = voiced ? K.VOZ.mouth(voice) : null;
+          const neutral = cur === 'idle' || cur === 'smile';
+          if (opening != null) {
+            lastSound = now;
+            listenUntil = -Infinity;
+            // Sonreír sin mantener los ojos cerrados durante toda la frase.
+            if (!CL && (cur === 'happy' || cur === 'win')) WT[1] *= .28;
+            if (!CL && neutral) WT[4] = (d.mouth ? .15 : .29) * opening;
+            if (d.mouth) {
+              // La comisura sube levemente en las sílabas acentuadas. No se
+              // superponen una sonrisa plena y una apertura máxima.
+              if (neutral) WT[5] = Math.max(WT[5], .23 * opening);
+              WT[5] *= 1 - .32 * opening;
+              WT[6] *= 1 - .23 * opening;
+              WT[jaw] = opening;
+            }
+          } else if (voiced && !CL && neutral) {
+            const other = speaker(now);
+            if (other && other !== voice) {
+              if (now > listenUntil) listenAt = now + listenDelay;
+              listenUntil = now + 230;
+            }
+            if (now >= listenAt && now < listenUntil) {
+              // Una sola reacción de atención, no un tic por sílaba.
+              WT[4] = .08 + .12 * (1 - sm(0, 410, now - listenAt));
+              if (d.mouth) { WT[5] = Math.max(WT[5], .12); WT[jaw] = 0; }
+            }
+          }
+          // Al acabar una frase se cierra la mandíbula antes de recuperar la
+          // apertura del gesto que sigue activo, sin un salto tras el silencio.
+          const release = now - lastSound;
+          if (opening == null && release < 350 && d.mouth) WT[jaw] *= sm(100, 350, release);
           // parpadeo natural: baja rápido, sube un poco más lento (solo con los ojos abiertos y sin gesto que ya los cierre)
           let bl = 0;
           if (!CL && WT[0] < .5 && WT[1] < .5) {
@@ -306,19 +362,24 @@
               }
             }
           } else if (blinkT >= 0) { blinkT = -1; dbl = 0; blinkAt = now + 2200; }
-          // Articular la mandíbula sin borrar la sonrisa, las cejas ni los parpadeos.
-          const opening = voice && MW && K.VOZ?.mouth ? K.VOZ.mouth(voice) : null;
-          // En caras sin boca medida, la mirada acompaña la frase sin deformar el pico o el hocico.
-          if (!CL && !d.mouth && opening != null && (cur === 'idle' || cur === 'smile')) WT[4] = .29 * opening;
           const k = C.SNAP ? 1 : 1 - Math.exp(-dt * 11);
           for (let i = 0; i < MT.length; i++) {
-            if (i === jaw && d.mouth && opening != null) {
-              const speed = opening > W[i] ? 40 : 24;
-              W[i] += (opening - W[i]) * (C.SNAP ? 1 : 1 - Math.exp(-dt * speed));
+            if (i === jaw && d.mouth && (opening != null || release < 100)) {
+              const speed = WT[i] > W[i] ? 40 : 24;
+              W[i] += (WT[i] - W[i]) * (C.SNAP ? 1 : 1 - Math.exp(-dt * speed));
             } else W[i] += (WT[i] - W[i]) * k;
           }
-          if (MW) for (const it of MW) { const inf = it.mesh.morphTargetInfluences; if (!inf) continue; for (let i = 0; i < MT.length; i++) inf[it.idx + i] = i === 0 ? Math.min(1, Math.max(W[0], bl)) : W[i]; }
-          show(MW ? f.o : f.o0 != null ? f.o0 : f.o); FX.tick(dt, f.fx);
+          // blink y happyE comprimen la misma piel. Al parpadear se cede
+          // progresivamente el párpado a blink sin modificar los pesos en memoria.
+          const lid = Math.min(1, Math.max(W[0], bl));
+          const room = voice ? 1 - lid : 1;
+          if (MW) for (const it of MW) {
+            const inf = it.mesh.morphTargetInfluences; if (!inf) continue;
+            for (let i = 0; i < MT.length; i++) {
+              inf[it.idx + i] = i === 0 ? lid : i >= 1 && i <= 4 ? W[i] * room : W[i];
+            }
+          }
+          show(MW ? f.o : f.o0 != null ? f.o0 : f.o); FX.tick(dt, f.fx, voice);
           if (SP.length) {
             const closed = Math.max(W[0], bl, W[1], .5 * W[2], .55 * W[3]);
             const op = es > 0 ? 0 : 1 - sm(.12, .57, closed);
