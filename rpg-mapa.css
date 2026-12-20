@@ -1,0 +1,81 @@
+/* RPG pixel · mapa del mundo y ciudades (rpg-mapa.js). Paneles con borde de pixel como rpg-pixel.css */
+.pm-root{position:fixed;inset:0;background:#0a0612;overflow:hidden;z-index:8990;touch-action:none;-webkit-user-select:none;user-select:none;font-family:"Trebuchet MS",system-ui,sans-serif;color:#fff3dc}
+.pm-cv{position:absolute;left:0;top:0;image-rendering:pixelated;image-rendering:crisp-edges}
+.pm-fx{pointer-events:none}
+.pm-hud{position:absolute;inset:0;pointer-events:none}
+.pm-hud button{pointer-events:auto;font:inherit}
+.pm-load{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:#0a0612;z-index:5;transition:opacity .5s}
+.pm-load.off{opacity:0;pointer-events:none}
+.pm-load b{font-size:30px;color:#ffd27a;letter-spacing:.12em;text-shadow:3px 3px 0 #1a0f22}
+.pm-load small{font-size:13px;color:#f1d58a;letter-spacing:.2em;text-transform:uppercase}
+.pm-load i{width:120px;height:6px;border:2px solid #f1d58a;background:linear-gradient(90deg,#ffd27a 0 40%,transparent 40%) 0 0/240px 100%;animation:pmLoad 1s steps(8) infinite}
+@keyframes pmLoad{to{background-position:240px 0}}
+.pm-zone,.pm-goal,.pm-say,.pm-title{background:linear-gradient(#2a1d44f0,#170f2af0);border:3px solid #f1d58a;box-shadow:0 0 0 3px #1a0f22,inset 0 0 0 2px #6b4a8a,0 6px 0 3px #0008;border-radius:2px}
+.pm-zone{position:absolute;left:max(14px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));padding:6px 16px 7px;opacity:0;transform:translateX(-30px)}
+.pm-zone.on{animation:pmZone 3.6s steps(18) forwards}
+.pm-zone small{display:block;font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:#f1d58a}
+.pm-zone b{font-size:17px;text-shadow:2px 2px 0 #1a0f22}
+@keyframes pmZone{0%{opacity:0;transform:translateX(-30px)}10%{opacity:1;transform:none}82%{opacity:1;transform:none}100%{opacity:0;transform:translateX(-12px)}}
+/* minimapa redondo con brújula */
+.pm-mini{position:absolute;right:max(16px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top));width:142px;height:142px}
+.pm-mini canvas{position:absolute;left:11px;top:11px;width:120px;height:120px;border-radius:50%;image-rendering:pixelated;box-shadow:0 0 0 3px #1a0f22}
+.pm-ring{position:absolute;inset:0;border-radius:50%;border:6px solid #6b4a32;box-shadow:0 0 0 3px #f1d58a,0 0 0 6px #1a0f22,inset 0 0 0 2px #f1d58a,0 8px 0 5px #0007;background:radial-gradient(circle,transparent 60px,#3a2418 61px)}
+.pm-ring span{position:absolute;font-size:11px;font-weight:900;color:#f1d58a;text-shadow:1px 1px 0 #1a0f22;line-height:1}
+.pm-ring .n{left:50%;top:-4px;transform:translateX(-50%);color:#ff7a6a;font-size:13px}
+.pm-ring .s{left:50%;bottom:-4px;transform:translateX(-50%)}
+.pm-ring .e{right:-3px;top:50%;transform:translateY(-50%)}
+.pm-ring .o{left:-3px;top:50%;transform:translateY(-50%)}
+.pm-needle{position:absolute;left:50%;top:50%;width:0;height:0;transition:transform .35s steps(6),opacity .3s}
+.pm-needle::before{content:"";position:absolute;left:-8px;top:-79px;border-left:8px solid transparent;border-right:8px solid transparent;border-bottom:14px solid #ffd27a;filter:drop-shadow(0 0 0 #1a0f22) drop-shadow(2px 2px 0 #1a0f22)}
+.pm-needle::after{content:"";position:absolute;left:-3px;top:-73px;width:6px;height:6px;background:#fff6d0}
+.pm-goal{position:absolute;right:0;top:156px;min-width:142px;padding:4px 10px 5px;text-align:center;opacity:0;transition:opacity .4s}
+.pm-goal.on{opacity:1}
+.pm-goal small{display:block;font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:#f1d58a}
+.pm-goal b{font-size:13px;display:block}.pm-goal em{font-style:normal;font-size:11px;color:#cfc0e8}
+/* palanca y botón A */
+.pm-stick{position:absolute;width:96px;height:96px;margin:-48px 0 0 -48px;border-radius:50%;background:radial-gradient(circle,#2a1d4488 0 60%,#f1d58a55 61% 64%,transparent 65%);opacity:0;transition:opacity .15s}
+.pm-stick.on{opacity:1}
+.pm-stick i{position:absolute;left:28px;top:28px;width:40px;height:40px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff6d0,#f1d58a 45%,#b8903a);box-shadow:0 0 0 3px #1a0f22,0 4px 0 2px #0008}
+.pm-a{position:absolute;right:max(26px,env(safe-area-inset-right));bottom:max(26px,env(safe-area-inset-bottom));width:74px;height:74px;border-radius:50%;border:0;padding:0;cursor:pointer;color:#2a1640;background:radial-gradient(circle at 35% 30%,#fffbe6,#ffd27a 40%,#c8902a 80%);box-shadow:0 0 0 4px #1a0f22,0 0 0 7px #f1d58a,0 7px 0 6px #0009;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:.55;transition:opacity .2s,transform .1s}
+.pm-a b{font-size:32px;line-height:1;font-weight:900}
+.pm-a small{position:absolute;right:88px;top:50%;transform:translateY(-50%);white-space:nowrap;font-size:15px;font-weight:700;color:#fff3dc;text-shadow:2px 2px 0 #1a0f22;opacity:0;transition:opacity .2s}
+.pm-a.hint{opacity:1;animation:pmA 1s steps(4) infinite}
+.pm-a.hint small{opacity:1}
+.pm-a:active{transform:scale(.92)}
+@keyframes pmA{50%{box-shadow:0 0 0 4px #1a0f22,0 0 0 7px #fff6d0,0 0 22px 10px #ffd27a88,0 7px 0 6px #0009}}
+.pm-exit{position:absolute;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));width:40px;height:40px;border:3px solid #f1d58a;background:#2a1d44e0;color:#f1d58a;box-shadow:0 0 0 3px #1a0f22;cursor:pointer;padding:8px;opacity:.75}
+.pm-exit svg{width:100%;height:100%;display:block}
+.pm-fly{position:absolute;left:max(66px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));padding:8px 14px;border:3px solid #f1d58a;background:linear-gradient(#2a1d44,#170f2a);color:#fff3dc;box-shadow:0 0 0 3px #1a0f22,0 5px 0 3px #0008;font-weight:900;letter-spacing:.06em;cursor:pointer;display:none}
+.pm-fly.on{display:block}
+.pm-list{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);min-width:260px;max-height:80%;overflow:auto;padding:10px;display:none;flex-direction:column;gap:6px;background:linear-gradient(#2a1d44f4,#170f2af4);border:3px solid #f1d58a;box-shadow:0 0 0 3px #1a0f22,inset 0 0 0 2px #6b4a8a;pointer-events:auto}
+.pm-list.on{display:flex}
+.pm-list h3{margin:0 0 4px;font-size:13px;letter-spacing:.2em;text-transform:uppercase;color:#f1d58a;text-align:center}
+.pm-list button{text-align:left;color:#fff3dc;background:#3a2a58;border:2px solid #1a0f22;box-shadow:inset 0 0 0 2px #7a5aa0;padding:8px 12px;cursor:pointer;font-size:15px}
+.pm-list button:hover,.pm-list button:active{background:#f1d58a;color:#2a1640}
+/* diálogo */
+.pm-say{position:absolute;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);width:min(640px,calc(100% - 140px));padding:10px 18px 14px;opacity:0;transition:.18s steps(3)}
+.pm-say.on{opacity:1;transform:translateX(-50%)}
+.pm-say b{display:inline-block;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#2a1640;background:#f1d58a;padding:2px 10px;margin:-22px 0 4px -6px;box-shadow:0 0 0 3px #1a0f22}
+.pm-say p{margin:0;font-size:18px;line-height:1.35;text-shadow:2px 2px 0 #1a0f22;min-height:2.7em}
+.pm-say i{position:absolute;right:14px;bottom:6px;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-top:9px solid #ffd27a;opacity:0}
+.pm-say.done i{opacity:1;animation:pmBob .6s steps(2) infinite}
+@keyframes pmBob{50%{transform:translateY(3px)}}
+/* título de ciudad: pincelada con kanji */
+.pm-title{position:absolute;left:50%;top:22%;transform:translate(-50%,-50%);padding:10px 42px 12px;text-align:center;opacity:0}
+.pm-title.on{animation:pmTitle 3.4s steps(20) forwards}
+.pm-title small{display:block;font-size:34px;color:#ffd27a;font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-weight:900;text-shadow:3px 3px 0 #1a0f22;line-height:1.1}
+.pm-title b{display:block;font-size:24px;letter-spacing:.12em;text-shadow:2px 2px 0 #1a0f22}
+.pm-title em{display:block;font-style:normal;font-size:12px;color:#f1d58a;letter-spacing:.16em;text-transform:uppercase}
+@keyframes pmTitle{0%{opacity:0;transform:translate(-50%,-30%)}12%{opacity:1;transform:translate(-50%,-50%)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-56%)}}
+/* kanji de combate */
+.pm-kanji{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%) scale(2.4);text-align:center;opacity:0}
+.pm-kanji.on{animation:pmKanji 1.3s cubic-bezier(.2,1.6,.4,1) forwards}
+.pm-kanji b{display:block;font-size:150px;line-height:1;color:#fff3dc;font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-weight:900;text-shadow:6px 6px 0 #c8202a,-3px -3px 0 #1a0f22,10px 10px 0 #1a0f22}
+.pm-kanji small{display:block;font-size:28px;font-weight:900;color:#ffd27a;letter-spacing:.1em;text-shadow:3px 3px 0 #1a0f22}
+@keyframes pmKanji{0%{opacity:0;transform:translate(-50%,-50%) scale(2.4)}25%{opacity:1;transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1.15)}}
+.pm-port .pm-mini{transform:scale(.78);transform-origin:top right}
+.pm-port .pm-goal{top:154px}
+.pm-port .pm-say{width:calc(100% - 28px);bottom:120px}
+.pm-port .pm-title small{font-size:28px}.pm-port .pm-title b{font-size:19px}
+.pm-port .pm-kanji b{font-size:110px}
+.pm-trans .pm-mini,.pm-trans .pm-goal,.pm-trans .pm-a,.pm-trans .pm-zone,.pm-trans .pm-exit,.pm-trans .pm-fly{opacity:0!important;transition:opacity .15s}

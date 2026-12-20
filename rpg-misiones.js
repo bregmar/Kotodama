@@ -203,10 +203,13 @@
   const bonus = (h) => { const s = S(), e = s.eq[h] || {}, out = { atk: 0, def: 0, mag: 0, spd: 0, hp: 0, fx: [] }; ['w', 'a'].forEach(sl => { const it = D().EQUIPO[e[sl]]; if (!it) return; Object.entries(it.b).forEach(([k, v]) => out[k] += v); if (it.fx) { if (it.fx === 'leyenda') out.fx.push('aro', 'carga', 'leyenda'); else out.fx.push(it.fx); } }); if (out.fx.includes('vel')) out.spd += 3; out.fx = [...new Set(out.fx)]; return out; };
   const can = (hab) => { const s = S(), A = D().HABILIDADES[hab]; if (!A) return true; if (A.post) return postOK(); return s.ch >= A.ch || !!(s.hab && s.hab[hab]); };
   const temples = () => { const s = S(); let nx = false; return D().TEMPLOS.map(t => { const saved = s.ch > t.ch, [x, y] = mundo(t.p === 'cielo' ? 'fuji' : t.p); const o = { id: t.id, place: t.p, n: t.n, x, y: t.p === 'cielo' ? y - 120 : y, saved, next: !saved && !nx }; if (o.next) nx = true; return o; }); };
-  const S_XY = { kaito: [830, 200], tengu: [950, 210], raijin: [1380, 200], komaun: [1500, 200], ino: [200, 700], zumian: [380, 1100], neko: [500, 1180], kappa: [1060, 880], kitsune: [1180, 420], komaa: [1300, 420], geisha: [1360, 760], ryu: [1660, 1260], kodama: [1540, 480], fenix: [1600, 420] };
+  const S_XY = { kaito: [830, 200], tengu: [950, 210], raijin: [1380, 200], komaun: [1500, 200], ino: [200, 700], zumian: [380, 1100], neko: [500, 1180], kappa: [1060, 880], kitsune: [1180, 420], komaa: [1300, 420], geisha: [1360, 760], ryu: [1596, 1186], kodama: [1540, 480], fenix: [1600, 420] };
   const santuarios = () => { const s = S(); return Object.values(D().SANTUARIOS).map(m => { const st = s.dg[m.id] || {}, xy = S_XY[m.h] || mundo(m.p); const last = m.h === 'tengu', otros = last && Object.keys(D().SANTUARIOS).filter(h => h !== 'tengu').every(h => (s.pwDef[h] || []).length >= 4); return { id: m.id, h: m.h, n: m.n, place: m.p, x: xy[0], y: xy[1], req: m.req, last, joined: last ? postOK() && otros : s.join.includes(m.h), open: last ? postOK() && otros : s.join.includes(m.h) && can(m.req), pisos: (s.pwDef[m.h] || []).length, lv: m.lv }; }); };
   // poderes definitivos de un héroe en orden (de rpg-clases.js); si no hay datos, nombres genéricos
   const defPowers = (h) => { const x = X(); const pw = x && x.HEROES && x.HEROES[h] && x.HEROES[h].pw; const l = pw ? Object.entries(pw).filter(([, p]) => p.k === 'summon' || p.def).map(([id]) => id) : []; return l.length >= 4 ? l.slice(0, 4) : ['def1', 'def2', 'def3', 'def4']; };
+  // cofres del mapa del mundo (los pinta rpg-mapa.js): premio una sola vez
+  const COFRES = { 'cofre-biwa': { ryo: 500, om: 'inochi2', it: ['kappa_a2'] } };
+  const cofre = async (id) => { const s = S(); s.cofres = s.cofres || {}; const r = COFRES[id]; if (!r) return null; if (s.cofres[id]) { toast('El cofre está vacío'); return null; } s.cofres[id] = 1; const own = !ROOT; const got = give(r); await rewardCard('Cofre del camino', got, '¡Cofre abierto!'); if (own) close(); return got; };
   const hasDef = (h, pw) => !!(S().pwDef[h] || []).includes(pw);
 
   // ------------------------------------------------------------------ diálogo con la gente
@@ -467,5 +470,5 @@
         const out = await fight(foes, { place, lv: (L[place].ch + 1) * 2, boss }); if (out.win) toast(`¡Victoria! +${out.xp} exp · +${out.ryo} ryō`); await flush(); draw(); }; };
     visit(place); draw(); });
 
-  K.rpgM = { can, temples, santuarios, world, npcs, talk, dungeons, enter, track, pickups, pick, bonus, onWin, visit, hasDef, journal, gear, shop, forge, town, close, icon, iconOf, npcFace, state: S, save, _accept: (id) => accept(qById(id)) };
+  K.rpgM = { cofre, can, temples, santuarios, world, npcs, talk, dungeons, enter, track, pickups, pick, bonus, onWin, visit, hasDef, journal, gear, shop, forge, town, close, icon, iconOf, npcFace, state: S, save, _accept: (id) => accept(qById(id)) };
 })();
