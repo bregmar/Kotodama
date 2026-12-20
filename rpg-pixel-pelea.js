@@ -109,8 +109,8 @@
     SAVE.tut = SAVE.tut || {}; let tipOn = null; const tipQ = [];
     const TIPS = {
       pad: ['Tu turno', 'Cada botón es un poder, con la misma forma que los botones del control: X arriba, Y a la izquierda, A a la derecha y B abajo. Toca uno o presiónalo en el control.'],
-      atk: ['Golpe a tiempo', 'Al atacar aparece un aro dorado que se cierra sobre la A. Toca A (o la pantalla) justo cuando el aro llegue al tamaño de la A: golpe perfecto ×1.5. Si te adelantas o te pasas, el golpe es normal.'],
-      def: ['Bloqueo a tiempo', 'Cuando una sombra te ataque, el aro azul se cierra sobre la A. Tócala justo a tiempo y el golpe casi no te hará daño.'],
+      atk: ['Golpe a tiempo', 'Al atacar aparece un aro dorado que se cierra sobre el botón del poder que elegiste. Presiona ese mismo botón (o toca la pantalla) justo cuando el aro llegue a su tamaño: golpe perfecto ×1.5. Si te adelantas, te pasas o presionas otro botón, el golpe es normal.'],
+      def: ['Bloqueo a tiempo', 'Cuando una sombra te ataque, aparece un aro azul. Presiona cualquier botón (o toca la pantalla) justo cuando se cierre y el golpe casi no te hará daño.'],
       sello: ['Los sellos', 'Cada sombra tiene un sello de 5 pétalos: 刃 corte, 拳 golpe, 矢 distancia, 術 magia y 言 palabra. Al usar un tipo de ataque, su pétalo se descubre: rojo si es su debilidad (×1.5), azul si lo resiste.'],
       debil: ['¡Debilidad!', 'Cada golpe a su debilidad agrieta el sello. Con 3 grietas la sombra queda aturdida y pierde su turno.'],
       ki: ['Ki lleno', 'La barra dorada bajo tu retrato es el Ki. Se llena despacio con cada acción y más con los golpes y bloqueos perfectos. Lleno, el botón dorado lanza tu definitivo.'],
@@ -134,14 +134,15 @@
     const num = (x, y, v, col = '#ffd27a', crit) => NUM.push({ x, y, v: String(v), col, t: 0, crit });
     // ---------------- dibujo
     let last = performance.now(), T = 0, closed = false;
-    const AGLY = ['01110', '10001', '10001', '11111', '10001', '10001', '10001'];
+    const GLY = { A: ['01110', '10001', '10001', '11111', '10001', '10001', '10001'], B: ['11110', '10001', '10001', '11110', '10001', '10001', '11110'], X: ['10001', '10001', '01010', '00100', '01010', '10001', '10001'], Y: ['10001', '10001', '01010', '00100', '00100', '00100', '00100'] };
+    let curBtn = null, lastOut = null; // botón del poder elegido: el golpe a tiempo se da con ese mismo botón (para defender sirve cualquiera)
     const circ = (x, y, r, col, w = 1) => { const st = Math.max(.02, .6 / r); for (let a = 0; a < 6.283; a += st) { g.fillStyle = col; g.fillRect(Math.round(x + Math.cos(a) * r - (w >> 1)), Math.round(y + Math.sin(a) * r - (w >> 1)), w, w); } };
     const drawRing = (now) => { const k = clamp((now - ring.t0) / ring.ms, 0, 1); const r = ring.R0 * (1 - k); ring.r = r; const RA = ring.RA, x = Math.round(ring.x - camX), y = Math.round(ring.y);
       // botón A
       const inWin = r <= RA + 4 && r >= RA - 3, past = r < RA - 3; const pulse = inWin ? 1 : 0;
       g.fillStyle = '#1a0f22'; for (let j = -RA - 1; j <= RA + 1; j++) { const w = Math.round(Math.sqrt(Math.max(0, (RA + 1) ** 2 - j * j))); g.fillRect(x - w, y + j, w * 2 + 1, 1); }
       const face = ring.kind === 'def' ? ['#8fe0ff', '#3a9ad8'] : ['#ffe27a', '#e0902a']; for (let j = -RA; j <= RA; j++) { const w = Math.round(Math.sqrt(Math.max(0, RA * RA - j * j))); g.fillStyle = j < -RA * .3 ? '#ffffff' : j < RA * .35 ? face[0] : face[1]; g.fillRect(x - w, y + j, w * 2 + 1, 1); }
-      g.fillStyle = '#2a1640'; AGLY.forEach((row, j) => { for (let i = 0; i < 5; i++) if (row[i] === '1') g.fillRect(x - 2 + i, y - 3 + j, 1, 1); });
+      g.fillStyle = '#2a1640'; GLY[ring.btn || 'A'].forEach((row, j) => { for (let i = 0; i < 5; i++) if (row[i] === '1') g.fillRect(x - 2 + i, y - 3 + j, 1, 1); });
       if (pulse) circ(x, y, RA + 2 + (Math.floor(now / 60) % 2), '#ffffff', 1);
       // aro que se cierra: blanco → amarillo → verde (¡ahora!) → rojo (tarde)
       if (r > 1) { const col = past ? '#ff4a5a' : inWin ? '#5cff7a' : r < RA + 14 ? '#ffe04a' : '#ffffff'; circ(x, y, r + 1, '#1a0f22', 3); circ(x, y, r, col, 2); } };
@@ -195,20 +196,20 @@
       if (!closed) requestAnimationFrame(draw); };
     requestAnimationFrame(draw);
     // ---------------- entrada: tocar, teclado y control
-    let tapAt = 0; const tap = () => { tapAt = performance.now(); if (ring && !ring.tap) ring.tap = { t: tapAt, r: ring.r }; };
+    let tapAt = 0; const tap = (b) => { tapAt = performance.now(); if (ring && !ring.tap) ring.tap = { t: tapAt, r: b && ring.btn && b !== ring.btn ? 999 : ring.r }; }; // otro botón = falla (el primero decide)
     root.addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('button')) return; E.ac(); tap(); });
-    let pick = null; // función que espera la elección de poder
-    const key = (e) => { const k = e.key.toLowerCase(); if (tipOn && (k === ' ' || k === 'enter' || k === 'a')) return tipOn(); if (ring && (k === ' ' || k === 'enter' || k === 'a')) return tap(); if (pick) { const i = { x: 0, y: 1, a: 2, b: 3 }[k]; if (i != null) pick(i); if (k === 'c' || k === 'k') pick('combo'); } }; addEventListener('keydown', key);
+    let resGo = null; let pick = null; // función que espera la elección de poder
+    const key = (e) => { const k = e.key.toLowerCase(); if (resGo && (k === ' ' || k === 'enter' || k === 'a')) return resGo(); if (tipOn && (k === ' ' || k === 'enter' || k === 'a')) return tipOn(); if (ring && (k === ' ' || k === 'enter')) return tap(); if (ring && 'xyab'.includes(k) && k.length === 1) return tap(k.toUpperCase()); if (pick) { const i = { x: 0, y: 1, a: 2, b: 3 }[k]; if (i != null) pick(i); if (k === 'c' || k === 'k') pick('combo'); } }; addEventListener('keydown', key);
     const prevPad = {}; const pollPad = () => { const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(x => x) : null; if (!gp) return; // posición del botón: 0 abajo, 1 derecha, 2 izquierda, 3 arriba
-      const POS = { 3: 0, 2: 1, 1: 2, 0: 3 }; for (const b of [0, 1, 2, 3, 4, 5]) { const on = gp.buttons[b] && gp.buttons[b].pressed; if (on && !prevPad[b]) { if (tipOn) { if (b < 4) tipOn(); } else if (ring) tap(); else if (pick) { if (b < 4) pick(POS[b]); else pick('combo'); } } prevPad[b] = on; } };
+      const POS = { 3: 0, 2: 1, 1: 2, 0: 3 }; for (const b of [0, 1, 2, 3, 4, 5]) { const on = gp.buttons[b] && gp.buttons[b].pressed; if (on && !prevPad[b]) { if (resGo && b < 4) resGo(); else if (tipOn) { if (b < 4) tipOn(); } else if (ring) tap(b < 4 ? 'XYAB'[POS[b]] : null); else if (pick) { if (b < 4) pick(POS[b]); else pick('combo'); } } prevPad[b] = on; } };
     const tween = (d, fn) => new Promise(r => { const t0 = performance.now(); const st = () => { const k = Math.min(1, (performance.now() - t0) / (d * 1000)); fn(k); if (k < 1) requestAnimationFrame(st); else r(); }; st(); });
     const runTo = async (u, x, y, spd = 150) => { u.anim = 'run'; u.busy = 1; const x0 = u.x, y0 = u.y, d = Math.hypot(x - x0, y - y0); u.flip = (x < x0) !== !!u.side && Math.abs(x - x0) > 4; let lastStep = 0; await tween(Math.max(.15, d / spd), (k) => { u.x = x0 + (x - x0) * k; u.y = y0 + (y - y0) * k; if (k - lastStep > .18) { lastStep = k; dust(u.x, u.y, u.side ? -1 : 1); SX.step(); } }); u.flip = false; u.anim = 'idle'; };
     // ---------------- aro con A: perfecto cuando el aro llega al borde del botón; antes o después falla
-    const timing = (t, kind) => new Promise(async (res) => { await tip(kind === 'def' ? 'def' : 'atk'); const R0 = 46, RA = 9, ms = 1000; ring = { x: t.x, y: t.y - 18, t0: performance.now(), ms, kind, R0, RA, r: R0 };
+    const timing = (t, kind) => new Promise(async (res) => { await tip(kind === 'def' ? 'def' : 'atk'); const R0 = 46, RA = 9, ms = 1000; ring = { x: t.x, y: t.y - 18, t0: performance.now(), ms, kind, R0, RA, r: R0, btn: kind === 'def' ? null : curBtn };
       if (auto) { const good = Math.random() < .72; const kt = good ? (R0 - RA) / R0 : .3; setTimeout(() => tap(), ms * kt); }
       while (performance.now() - ring.t0 < ms + 60 && !ring.tap) await sleep(16);
       const tp = ring.tap; const r = tp ? tp.r : -1; ring = null; let out;
-      if (!tp) out = 'none'; else if (r > RA + 4) out = 'early'; else if (r >= RA - 3) out = 'perfect'; else out = 'late';
+      if (!tp) out = 'none'; else if (r > RA + 4) out = 'early'; else if (r >= RA - 3) out = 'perfect'; else out = 'late'; lastOut = out;
       if (out === 'perfect') { SX.ok(); call('¡Perfecto!', 'ok ' + kind); sparks(t.x, t.y - 18, kind === 'def' ? '#8fe0ff' : '#ffe27a', 22, 2.4); kizuna = Math.min(100, kizuna + 18); }
       else if (out === 'early') { call('Muy pronto', 'miss'); tone(220, .12, 'square', .03); } else if (out === 'late') { call('Tarde', 'miss'); tone(200, .12, 'square', .03); }
       upd(); res(out === 'perfect'); });
@@ -245,16 +246,17 @@
       for (const h of heroes) { const L0 = B.lvOf(SAVE.xp[h.id]).lv; let gain = 0; for (const f of foes) gain += B.xpFoe(f.lv) * B.xpMult(L0, f.lv) * (f.boss ? (B.BOSS_XP || 5) : 1); gain = Math.round(gain * (h.hp > 0 ? 1 : .5)); const x0 = SAVE.xp[h.id]; SAVE.xp[h.id] += gain; const o0 = B.lvOf(x0), o1 = B.lvOf(SAVE.xp[h.id]);
         const cl = KRPGX.HEROES[h.id].clase, s0 = B.stats(STAT[h.id], cl, o0.lv), s1 = B.stats(STAT[h.id], cl, o1.lv); const nuevos = Object.values(KRPGX.HEROES[h.id].pw).filter(p => p.lv && p.lv > o0.lv && p.lv <= o1.lv).map(p => p.n);
         rows.push({ h, gain, o0, o1, s0, s1, nuevos }); } if (!opts.show) { SAVE.ki = SAVE.ki || {}; for (const h of heroes) SAVE.ki[h.id] = Math.round(h.ki); } store();
-      const e = document.createElement('div'); e.className = 'px-res'; e.innerHTML = `<h3>Experiencia</h3>${rows.map((r, i) => `<div class="px-rr" data-r="${i}"><canvas></canvas><div><b>${r.h.n} <small>Nv <span class="lv">${r.o0.lv}</span></small><em>+${r.gain} exp</em></b><span class="px-xpb"><i style="width:${r.o0.rest / r.o0.need * 100}%"></i></span><p></p></div></div>`).join('')}<button>Seguir</button>`; hud.appendChild(e);
+      let skip = false; const e = document.createElement('div'); e.className = 'px-res'; e.innerHTML = `<h3>Experiencia</h3>${rows.map((r, i) => `<div class="px-rr" data-r="${i}"><canvas></canvas><div><b>${r.h.n} <small>Nv <span class="lv">${r.o0.lv}</span></small><em>+${r.gain} exp</em></b><span class="px-xpb"><i style="width:${r.o0.rest / r.o0.need * 100}%"></i></span><p></p></div></div>`).join('')}<button>Seguir <em>A</em></button>`; hud.appendChild(e); let gone = false; const go = () => { if (gone) return; if (!skip) { skip = true; return; } gone = true; resGo = null; e.remove(); done(); }; e.querySelector('button').onclick = (ev) => { ev.stopPropagation(); go(); }; setTimeout(() => { resGo = go; }, 300);
       e.querySelectorAll('.px-rr').forEach((el, i) => { const pc = portraitOf(rows[i].h.id), c = el.querySelector('canvas'); c.width = pc.width; c.height = pc.height; c.getContext('2d').drawImage(pc, 0, 0); });
       await sleep(500);
+      const zz = (ms) => skip ? Promise.resolve() : sleep(ms);
       for (const [i, r] of rows.entries()) { const el = e.querySelector(`[data-r="${i}"]`), bar = el.querySelector('i'); tone(520, .08, 'square', .03);
-        for (let L = r.o0.lv; L < r.o1.lv; L++) { bar.style.width = '100%'; await sleep(350); bar.style.transition = 'none'; bar.style.width = '0%'; void bar.offsetWidth; bar.style.transition = ''; el.querySelector('.lv').textContent = L + 1; el.classList.add('up'); SX.ok(); }
+        for (let L = r.o0.lv; L < r.o1.lv; L++) { bar.style.width = '100%'; await zz(350); bar.style.transition = 'none'; bar.style.width = '0%'; void bar.offsetWidth; bar.style.transition = ''; el.querySelector('.lv').textContent = L + 1; el.classList.add('up'); SX.ok(); }
         bar.style.width = (r.o1.rest / r.o1.need * 100) + '%';
         if (r.o1.lv > r.o0.lv) { const d = ['hp', 'atk', 'def', 'spd'].map(k => `${{ hp: 'Vida', atk: 'Ataque', def: 'Defensa', spd: 'Velocidad' }[k]} +${r.s1[k] - r.s0[k]}`).join(' · '); el.querySelector('p').innerHTML = `<span class="st">¡Nivel ${r.o1.lv}! ${d}</span>${r.nuevos.map(n => `<span class="np">Nuevo poder: ${n}</span>`).join('')}`; }
         else el.querySelector('p').innerHTML = `<span class="st">Faltan ${r.o1.need - r.o1.rest} exp para el nivel ${r.o1.lv + 1}</span>`;
-        await sleep(450); }
-      const go = () => { e.remove(); done(); }; e.querySelector('button').onclick = go; if (auto) setTimeout(go, 3200); });
+        await zz(450); }
+      skip = true; if (auto) setTimeout(go, 3200); });
     const centerOf = (l) => l.reduce((s, u) => s + u.x, 0) / Math.max(1, l.length);
 
     // ---------------- cinemáticas de definitivos (estilo Golden Sun)
@@ -298,7 +300,7 @@
     const comboKey = () => heroes.filter(u => u.hp > 0).map(u => u.id).sort().join('+');
 
     // ---------------- un ataque
-    const act = async (a, choice) => { const foe = 1 - a.side; if (!alive(foe).length) return;
+    const act = async (a, choice) => { curBtn = typeof choice === 'number' ? 'XYAB'[choice] : null; const foe = 1 - a.side; if (!alive(foe).length) return;
       if (!a.side && choice === 'combo') { const ext = K.rpgPx.COMBO && K.rpgPx.COMBO[comboKey()]; const C = COMBOS[comboKey()]; if (ext || C) { kizuna = 0; comboUsed = true; upd(); if (ext) { await ext(ctx, heroes.filter(u => u.hp > 0)); BIG.length = 0; beam = null; dark = 0; DRAW.length = 0; } else await C.run(); } return; }
       let pw, kind, p; if (a.side) { const sk = a.sk[Math.floor(Math.random() * a.sk.length)]; pw = { n: sk[0], fx: sk[2], k: sk[2] === 'spore' ? 'r' : 'm', area: sk[2] === 'spore' ? 'row' : 'one' }; p = sk[1]; } else { pw = PW(a.id, a.slots[choice]); p = pw.p; }
       kind = pw.fx; curCat = !a.side && B ? B.catOf(pw.fx) : null; call(pw.n, 'name'); await sleep(350);
@@ -371,6 +373,7 @@
         for (const a of order) { if (a.hp <= 0 || !alive(0).length || !alive(1).length) continue; a.kiDone = 0; a.ultOn = false; await tickU(a); if (a.hp <= 0) continue; if (a.guard) a.guard--; if (a.shield) a.shield--; a.sel = 1; if (a.stun) { a.stun = 0; a.sel = 0; call(a.n + ' está aturdido', 'miss'); await sleep(700); continue; } let ch = null; if (!a.side) ch = await showPad(a); else await sleep(350); a.sel = 0; if (a.boss) { a.turns = (a.turns || 0) + 1; const sp = K.rpgPx.BOSS && K.rpgPx.BOSS.special && K.rpgPx.BOSS.special[a.id]; if (sp && a.turns % 3 === 0) { try { await sp(ctx, a); } catch (e) { console.warn(e); } BIG.length = 0; DRAW.length = 0; dark = 0; upd(); continue; } } await act(a, ch); if (closed) return; } }
       const win = alive(0).length > 0; if (win) { heroes.filter(u => u.hp > 0).forEach(u => { u.anim = 'win'; }); SX.win(); await banner('¡Victoria!', ''); await results(); try { K.rpgM && K.rpgM.onWin && K.rpgM.onWin(U.filter(u => u.side).map(u => u.id)); } catch (e) { } } else await banner('Retirada', '');
       if (opts.selfClose) { await sleep(400); K.rpgPx._close(); } resolveBattle({ win }); })();
+    K.rpgPx._dbg = { get ring() { return ring; }, get last() { return lastOut; } }; // para pruebas
     K.rpgPx._close = () => { closed = true; root.remove(); removeEventListener('resize', fit); removeEventListener('keydown', key); };
   });
   // la llama el mapa (rpg-mapa.js): {place, foes:['hongo','jagu',...]} → promesa {win}; quita su propia capa al terminar
