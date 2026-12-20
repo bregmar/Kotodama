@@ -16,7 +16,7 @@ const LI = G.FZ_LINDO = { on: () => !off() };
 // cada mata: 9 hojas anchas en dos tramos que se curvan hacia afuera y acaban en punta redonda
 let tuftGeo = null;
 const tuft = () => { if (tuftGeo) return tuftGeo; const TH = T(), pos = [], col = [];
-  const NB = 9; for (let k = 0; k < NB; k++) { const a = k / NB * Math.PI * 2 * 2 + rnd(-.4, .4), r0 = rnd(0, .2), h = rnd(.17, .33), out = rnd(.04, .1), w = rnd(.03, .045);
+  const NB = 9; for (let k = 0; k < NB; k++) { const a = k / NB * Math.PI * 2 * 2 + rnd(-.4, .4), r0 = rnd(0, .2), h = rnd(.17, .33), out = rnd(.04, .1), w = rnd(.035, .05);
     const dx = Math.cos(a), dz = Math.sin(a), px = -dz, pz = dx; // dirección hacia afuera y de lado
     const P = (t, s) => { const bend = out * t * t, wd = w * (t < .62 ? 1 - t * .25 : (1 - t) * 2.9) * s; return [dx * (r0 + bend) + px * wd, h * t * (1 - .12 * t), dz * (r0 + bend) + pz * wd]; };
     const C = (t) => { const v = t < .5 ? .66 + t * .5 : .91 + (t - .5) * .5; return [v * (.64 + .64 * t), v * 1.02, v * (1.22 - .52 * t)]; }; // raíz oscura, punta clara y amarillenta
@@ -42,7 +42,7 @@ LI.patch = () => { const FX = G.FZ_FX; if (!FX || FX._lindo) return; FX._lindo =
         '#include <normal_fragment_begin>\n normal *= gl_FrontFacing ? 1.0 : -1.0;');
     };
     const N = Math.round(n * 1.5), im = new TH.InstancedMesh(tuft(), m, N), o = new TH.Object3D(), c = new TH.Color(); let k = 0; const cs = cols.map(vivid);
-    for (let i = 0; i < N * 3 && k < N; i++) { const p = spot(i % (n * 3)); if (!p) continue; o.position.set(p[0] + rnd(-.12, .12), p[1] - .03, p[2] + rnd(-.12, .12)); o.rotation.set(0, rnd(0, 6.28), 0); const s = rnd(.75, 1.25) * scale; o.scale.set(s * 1.3, s * rnd(.85, 1.2), s * 1.3); o.updateMatrix(); im.setMatrixAt(k, o.matrix);
+    for (let i = 0; i < N * 3 && k < N; i++) { const p = spot(i % (n * 3)); if (!p) continue; o.position.set(p[0] + rnd(-.12, .12), p[1] - .03, p[2] + rnd(-.12, .12)); o.rotation.set(0, rnd(0, 6.28), 0); const s = rnd(.75, 1.25) * scale; o.scale.set(s * 1.68, s * rnd(.85, 1.2), s * 1.68); o.updateMatrix(); im.setMatrixAt(k, o.matrix);
       // Manchas de color continuas en el terreno, calculadas solo al plantar.
       const sol = .5 * (Math.sin(p[0] * 1.3 + p[2] * .6) + Math.cos(p[2] * 1.7 - p[0] * .45));
       c.copy(pick(cs)).offsetHSL(rnd(-.01, .01) - sol * .032, 0, rnd(-.025, .025) + sol * .057);
@@ -50,7 +50,16 @@ LI.patch = () => { const FX = G.FZ_FX; if (!FX || FX._lindo) return; FX._lindo =
     im.count = k; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.receiveShadow = true; im.frustumCulled = false; st.s.add(im); return im; };
   FX.flowers = (st, n, spot, cols) => { if (off()) return f0(st, n, spot, cols); const TH = T(); if (!TH.InstancedMesh) return;
     const N = Math.round(n * 2.2), cen = center(), mp = new TH.MeshStandardMaterial({ vertexColors: true, roughness: .7, side: TH.DoubleSide }), mc = new TH.MeshStandardMaterial({ vertexColors: true, roughness: .6 });
-    FX.wind(mp, .5, 'flor'); FX.wind(mc, .5, 'florc');
+    FX.wind(mp, .5, 'florBorde'); FX.wind(mc, .5, 'florc');
+    // Aclarar el borde después del tinte de instancia, sin otra textura.
+    const vientoFlor = mp.onBeforeCompile;
+    mp.onBeforeCompile = (sh, renderer) => {
+      vientoFlor(sh, renderer);
+      sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
+        #ifdef USE_INSTANCING_COLOR
+          vColor.rgb = mix(vColor.rgb, vec3(1.0), .36 * smoothstep(.10, .16, length(position.xz)));
+        #endif`);
+    };
     // Dos siluetas, un único lote de tallos y centros.
     const flores = [5, 8].map((nPetalos, j) => {
       const lote = new TH.InstancedMesh(petals(nPetalos), mp, j ? Math.floor(N / 2) : Math.ceil(N / 2));
