@@ -536,7 +536,9 @@
       // edificios como cajas: al girar se ven dos caras a la vez (una se angosta con cos, la siguiente crece con sen), como si la cámara diera la vuelta alrededor
       const facesOf = (o) => o.caras || (o.spr && o.spr.caras);
       const isBox = (o) => !!(o.spr && (facesOf(o) || (o.k !== 'tree' && !o.k2 && o.sec == null && o.spr.w > 72)));
-      const boxGeo = (o) => { const s0 = o.spr, F = facesOf(o) || {}; const nar = clamp(s0.h * .62 / s0.w, .42, 1); const fw = o.fw || s0.fw || s0.w, fd = o.fd || s0.fd || (F[1] || F[3] ? (F[1] || F[3]).w : Math.round(s0.w * nar));
+      // fondo de la planta medido en el mapa de choques: cuánto está bloqueado hacia el norte desde el punto de apoyo
+      const footD = (o) => { if (o._fd != null) return o._fd; let d = 0; const bl = (x, y) => { try { return scene.blocked(x, y, x, y + 1); } catch (e) { return false; } }; let y = o.y - 1; while (y > 0 && !bl(o.x, y) && d < 30) { y--; d++; } let n = 0; while (y > 0 && bl(o.x, y) && n < 260) { y--; n++; } return (o._fd = n ? Math.min(Math.round(o.spr.w * .9), n + d) : 12); };
+      const boxGeo = (o) => { const s0 = o.spr, F = facesOf(o) || {}; const nar = clamp(s0.h * .62 / s0.w, .42, 1); const fw = o.fw || s0.fw || s0.w, fd = o.fd || s0.fd || (F[1] || F[3] ? (F[1] || F[3]).w : footD(o));
         const cxw = o.x - cam.x, cyw = o.y - fd / 2 - cam.y; const X = Vx(cxw, cyw), Y0 = Vy(cxw, cyw); const half = (Math.abs(Math.cos(view.a)) * fd + Math.abs(Math.sin(view.a)) * fw) / 2 * view.z * view.tilt; return { F, nar, fw, fd, X, Y: Y0 + half }; };
       // cara automática si el arte aún no trae caras: lado = borde de la fachada estirado y en sombra; espalda = fachada espejada y un poco más oscura
       const autoFace = (s0, k, fd) => { s0._af = s0._af || {}; if (s0._af[k]) return s0._af[k]; const side = k % 2 === 1, w = side ? Math.max(8, Math.round(fd)) : s0.w, h = s0.h; const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingEnabled = false;

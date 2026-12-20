@@ -98,7 +98,7 @@
 .pm-rot button svg{width:24px;height:24px}
 .pm-rot button b{font-size:12px;font-weight:900;letter-spacing:.02em;color:#f1d58a;text-shadow:1px 1px 0 #1a0f22}
 .pm-rot button:active{transform:translateY(3px) scale(.95);opacity:1}
-.pm-secret{position:absolute;left:50%;top:auto;bottom:calc(max(26px,env(safe-area-inset-bottom)) + 120px);transform:translate(-50%,-10px);padding:10px 26px 12px;text-align:center;background:linear-gradient(#2c1a48f0,#170d28f0);border:3px solid #ffd27a;box-shadow:0 0 0 3px #1a0f22,0 0 26px #ffd27a88,0 7px 0 4px #0008;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s}
+.pm-secret{position:absolute;left:50%;top:max(118px,calc(env(safe-area-inset-top) + 104px));transform:translate(-50%,-10px);padding:10px 26px 12px;text-align:center;background:linear-gradient(#2c1a48f0,#170d28f0);border:3px solid #ffd27a;box-shadow:0 0 0 3px #1a0f22,0 0 26px #ffd27a88,0 7px 0 4px #0008;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s}
 .pm-secret small{display:block;font-size:11px;font-weight:900;letter-spacing:.3em;color:#ffd27a;text-transform:uppercase}
 .pm-secret b{display:block;font-size:20px;font-weight:900;color:#fff6dc;text-shadow:2px 2px 0 #1a0f22;margin-top:2px}
 .pm-secret.on{opacity:1;transform:translate(-50%,0);animation:pmSec 3.2s ease forwards}
