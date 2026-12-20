@@ -187,6 +187,33 @@
       const cry = has('tears'); em += dt; if (cry) while (em > .035) { em -= .035; const q = P.find(x => x.life <= 0); if (!q) break; const e = q.side ? c1 : c0, out = q.side ? 1 : -1; q.p.copy(at(e, out * .22, -.12, .12)); q.v.copy(Rr).multiplyScalar(out * ED * (2.2 + Math.random() * .8)).addScaledVector(U, ED * (1.6 + Math.random() * .7)).addScaledVector(N, ED * .4); q.life = .75; } else em = 0;
       P.forEach(q => { if (q.life <= 0) { q.m.visible = false; return; } q.life -= dt; q.v.addScaledVector(U, -ED * 9 * dt); q.p.addScaledVector(q.v, dt); q.m.position.copy(L(q.p)); q.m.visible = true; q.m.scale.setScalar(q.m.userData.s * (.7 + q.life)); }); },
       dispose: () => { G.parent && G.parent.remove(G); G.traverse(o => o.material && o.material.dispose()); } }; };
+  // ---------- brillo de los ojos ----------
+  let SPT = null; const spTex = () => { if (SPT) return SPT; const TH = T(), cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d');
+    // canal R = reflejo grande (óvalo inclinado), canal G = puntito, canal B = degradado de abajo; un solo dibujo, tres usos
+    const blob = (x, y, rx, ry, rot, a) => { g.save(); g.translate(x, y); g.rotate(rot); g.scale(rx, ry); const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1); gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(.62, `rgba(255,255,255,${a})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, 6.3); g.fill(); g.restore(); };
+    g.clearRect(0, 0, 128, 128); blob(64, 64, 60, 44, -.5, 1); SPT = new TH.CanvasTexture(cv); SPT.colorSpace = TH.SRGBColorSpace || SPT.colorSpace; return SPT; };
+  let GRT = null; const grTex = () => { if (GRT) return GRT; const TH = T(), cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d');
+    const gr = g.createRadialGradient(64, 84, 4, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(.45, 'rgba(255,255,255,.45)'); gr.addColorStop(.8, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(64, 64, 60, 0, 6.3); g.fill();
+    g.globalCompositeOperation = 'destination-in'; const m = g.createLinearGradient(0, 0, 0, 128); m.addColorStop(0, 'rgba(0,0,0,0)'); m.addColorStop(.5, 'rgba(0,0,0,0)'); m.addColorStop(.85, 'rgba(0,0,0,1)'); g.fillStyle = m; g.fillRect(0, 0, 128, 128);
+    GRT = new TH.CanvasTexture(cv); GRT.colorSpace = TH.SRGBColorSpace || GRT.colorSpace; return GRT; };
+  const sparkle = (e, EE, po) => { const TH = T(), V = (a) => new TH.Vector3(...a); const c = V(e.c), N = V(EE[0].n).add(V(EE[1].n)).normalize();
+    const R0 = V(EE[1].c).sub(V(EE[0].c)).normalize(), U = new TH.Vector3().crossVectors(N, R0).normalize(); if (U.y < 0) U.negate(); const R = new TH.Vector3().crossVectors(U, N).normalize();
+    const rx = e.r[0], ry = e.r[1], { par, inv } = po; const L = (v) => v.clone().applyMatrix4(inv);
+    // quad en el espacio del hueso: centro p, medio ancho a lo largo de R (w) y de U (h)
+    const quad = (p, w, h, tex, col, op, add) => { const P0 = L(p), Rw = L(p.clone().addScaledVector(R, w)).sub(P0), Uh = L(p.clone().addScaledVector(U, h)).sub(P0);
+      const g = new TH.BufferGeometry(), A = (sx, sy) => P0.clone().addScaledVector(Rw, sx).addScaledVector(Uh, sy); const q = [A(-1, -1), A(1, -1), A(1, 1), A(-1, 1)];
+      g.setAttribute('position', new TH.Float32BufferAttribute([...q[0].toArray(), ...q[1].toArray(), ...q[2].toArray(), ...q[0].toArray(), ...q[2].toArray(), ...q[3].toArray()], 3));
+      g.setAttribute('uv', new TH.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1], 2));
+      const m = new TH.MeshBasicMaterial({ map: tex, color: col, transparent: true, opacity: op, depthWrite: false, toneMapped: false, side: TH.DoubleSide, fog: false, blending: add ? TH.AdditiveBlending : TH.NormalBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+      m.userData.rim = 1; const me = new TH.Mesh(g, m); me.renderOrder = 4; me.frustumCulled = false; me.userData.cara = 1; me.userData.op = op; par.add(me); return me; };
+    const out = N.clone().multiplyScalar(Math.max(rx, ry) * .18) ; // los dos ojos con el reflejo del mismo lado (la luz viene de un lado)
+    const big = quad(c.clone().add(out).addScaledVector(U, ry * .34).addScaledVector(R, -rx * .3), rx * .34, ry * .3, spTex(), 0xffffff, .92, false);
+    const dot = quad(c.clone().add(out).addScaledVector(U, -ry * .3).addScaledVector(R, rx * .32), rx * .13, ry * .13, spTex(), 0xffffff, .85, false);
+    const grd = quad(c.clone().add(out.clone().multiplyScalar(.6)), rx * .82, ry * .82, grTex(), 0xbfdcff, .36, true);
+    const ms = [grd, big, dot], nL = N.clone().transformDirection(inv), cL = L(c), nW = new TH.Vector3(), cW = new TH.Vector3(), pW = new TH.Vector3(); let fac = 1, op0 = 1;
+    big.onBeforeRender = (r, sc, cam) => { nW.copy(nL).transformDirection(big.parent.matrixWorld); cW.copy(cL).applyMatrix4(big.parent.matrixWorld); fac = nW.dot(pW.setFromMatrixPosition(cam.matrixWorld).sub(cW).normalize());
+      const k = Math.max(0, Math.min(1, (fac - .25) / .3)) * op0; ms.forEach(me => { me.material.opacity = me.userData.op * k; me.material.depthTest = fac < .55; }); };
+    return { set: (op) => { op0 = op; ms.forEach(me => { me.visible = op > .02; }); }, dispose: () => ms.forEach(me => { me.parent && me.parent.remove(me); me.geometry.dispose(); me.material.dispose(); }) }; };
   C.attach = (root, bone, d, box, G, opt = {}) => { const TH = T(); if (!C.on || !d || !d.eyes || !TH) return null;
     try { if (bone) root.updateMatrixWorld(true);
       // hueso que de verdad mueve esa parte de la cara: el de más peso en el vértice más cercano (la cara a veces va en «headfront», no en «Head»)
@@ -210,6 +237,9 @@
       const eyes = d.eyes.map((e, i) => mk(Object.assign({}, e, { tint: i ? tint(e.skin) : null }), A.tex, i === 1));
       const FX = makeFx(root, parOf(d.eyes[0]).par, d);
       const CL = d.closed || opt.closed, MO = CL ? FACE_CLOSED : FACE; let MW = null; // MW: [{mesh, idx}] por cada malla con morphs
+      // brillo en los ojos (Mario 2026-12-20, referencia Kirby: «los detalles de los ojos»): reflejo grande arriba, puntito abajo
+      // y un degradado claro en la parte baja del iris. Va pegado al hueso de la cara y se apaga al parpadear o con ojos cerrados.
+      const SP = CL || localStorage.kFzBrillo === '0' ? [] : d.eyes.map((e, i) => { try { return sparkle(e, d.eyes, parOf(e)); } catch (er) { return null; } }).filter(Boolean);
       const W = new Float32Array(MT.length), WT = new Float32Array(MT.length);
       let mood = 'idle', until = 0, hold = 'idle', blinkAt = performance.now() + 1500 + Math.random() * 3000, blinkT = -1, dbl = 0, es = -1, last = performance.now();
       const show = (e) => { if (e === es) return; es = e; eyes.forEach(me => { me.visible = e > 0; me.material.map.offset.set((e % EC) / EC, 1 - (Math.floor(e / EC) + 1) / ER); }); };
@@ -225,9 +255,10 @@
           let bl = 0; if (!CL && WT[0] < .5 && WT[1] < .5) { if (blinkT < 0 && now > blinkAt) blinkT = now; if (blinkT >= 0) { const t = now - blinkT; bl = t < 70 ? t / 70 : t < 110 ? 1 : t < 210 ? 1 - (t - 110) / 100 : 0; if (t >= 210) { blinkT = -1; if (!dbl && Math.random() < .18) { dbl = 1; blinkAt = now + 140; } else { dbl = 0; blinkAt = now + 2200 + Math.random() * 3800; } } } }
           const k = C.SNAP ? 1 : 1 - Math.exp(-dt * 11); for (let i = 0; i < MT.length; i++) W[i] += (WT[i] - W[i]) * k;
           if (MW) for (const it of MW) { const inf = it.mesh.morphTargetInfluences; if (!inf) continue; for (let i = 0; i < MT.length; i++) inf[it.idx + i] = i === 0 ? Math.min(1, Math.max(W[0], bl)) : W[i]; }
-          show(MW ? f.o : f.o0 != null ? f.o0 : f.o); FX.tick(dt, f.fx); },
+          show(MW ? f.o : f.o0 != null ? f.o0 : f.o); FX.tick(dt, f.fx);
+          if (SP.length) { const cl = Math.max(W[0], bl, W[1] * 1.1, W[4] * 0), op = es > 0 ? 0 : 1 - Math.min(1, Math.max(0, (cl - .12) / .25)); SP.forEach(q => q.set(op, now)); } },
         mood: () => mood,
-        dispose: () => { FX.dispose(); meshes.forEach(me => { me.parent && me.parent.remove(me); me.geometry.dispose(); me.material.map.dispose(); me.material.dispose(); }); } };
+        dispose: () => { FX.dispose(); SP.forEach(q => q.dispose()); meshes.forEach(me => { me.parent && me.parent.remove(me); me.geometry.dispose(); me.material.map.dispose(); me.material.dispose(); }); } };
       show(0); return ctl; } catch (e) { console.warn('caras', e); return null; } };
   // Fiesta: personaje k con su hueso de la cabeza
   C.fiesta = async (k, root) => { if (!C.on) return null; const D = await C.load('fiesta'); const d = D && D.pj && D.pj[k]; if (!d) return null;
