@@ -57,17 +57,16 @@ ${[['U', 30, 12, 0], ['D', 30, 48, 180], ['L', 12, 30, 270], ['R', 48, 30, 90]].
   const span = (cls, bg) => `<span class="${cls}" style='background-image:${bg}'></span>`;
   // un solo botón del control que está conectado (Mario 2026-12-19: «que sea claro cuál es, para Nintendo, etc.»)
   // el botón del lugar P ('L','D','R','U' o '*' = el principal) en el control de esa familia
-  const pos = (P, fam) => one(IDX[fam] ? IDX[fam][P] ?? 0 : 0, fam);
-  const one = (j, fam) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 50">${DEF}${fam === 'ns' ? bigB(j, 25, 23, 21) : darkB(25, 23, 21, fam === 'ps' ? psShape(j, 25, 23, 21) : xbLetter(j, 25, 23, 21))}</svg>`;
-  // familia del control por su nombre: ns (Switch), ps (PlayStation), xb (Xbox y los demás)
-  const famOf = (gp) => { const id = String((gp && gp.id) || ''); return /054c|dualsense|dualshock|playstation|ps[345]/i.test(id) ? 'ps' : /045e|xbox|xinput/i.test(id) ? 'xb' : 'ns'; }; /* el Switch de Mario no se reconocía por su nombre: lo que no dice PlayStation ni Xbox se trata como Switch */
-  // control activo = el último que se conectó o con el que se apretó un botón (así al cambiar de Switch a PS5 los dibujos cambian solos)
-  let actId = '';
-  addEventListener('gamepadconnected', (e) => { actId = e.gamepad && e.gamepad.id || actId; });
-  setInterval(() => { for (const p of pads()) if (p.buttons.some(b => b && (b.pressed || b.value > .5)) || p.axes.some(a => Math.abs(a) > .6)) { actId = p.id; break; } }, 120);
-  const actFam = () => { const ps = pads(); if (!ps.length) return ''; const p = ps.find(p => p.id === actId) || ps[ps.length - 1]; return famOf(p); };
+  const pos = (P, fam) => one((IDX[fam] || IDX.xb)[P] ?? 0, fam);
+  // Sin marca reconocible mostramos el lugar físico, sin inventar letras.
+  const diamond = j => [[25,34],[36,23],[14,23],[25,12]].map(([x,y], i) =>
+    `<circle cx="${x}" cy="${y}" r="${i === j ? 6.5 : 4}" fill="${i === j ? '#ffda71' : '#8f9aad'}" stroke="#161826"/>`).join('');
+  const one = (j, fam) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 50">${DEF}${fam === 'ns' ? bigB(j, 25, 23, 21) : darkB(25, 23, 21, fam === 'ps' ? psShape(j, 25, 23, 21) : fam === 'gen' ? diamond(j) : xbLetter(j, 25, 23, 21))}</svg>`;
+  const famOf = gp => G.GP ? G.GP.famOf(gp) : 'gen';
+  const active = () => G.GP ? G.GP.activePad(pads()) : pads()[0];
+  const actFam = () => { const p = active(); return p ? famOf(p) : ''; };
   G.FZ_GPFAM = actFam;
-  G.FZ_GPSVG = { trio, stickSvg, dpadSvg, one, pos, famOf, actFam, actId: () => actId };
+  G.FZ_GPSVG = { trio, stickSvg, dpadSvg, one, pos, famOf, actFam, actId: () => active()?.id || '' };
   G.FZ_GPON = () => pads().length > 0;
   // el trío como sprite 3D (p. ej. debajo de los números de los sombreros de Tanuki)
   G.FZ_GPSPRITE = (j, w = 1) => { const TH = window.THREE, c = document.createElement('canvas'); c.width = 528; c.height = 200; const tex = new TH.CanvasTexture(c);

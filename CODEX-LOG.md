@@ -72,3 +72,22 @@ Ajusté diez jefes, incluidos los arcos de las armas de Ruidón, Mugon y Mudoni.
 ## 2026-12-20 · [PR #325](https://github.com/bregmar/Kotodama/pull/325) · RPG · Eclipse de los jefes, Reina del Enjambre y estelas por ataque
 
 Añadí eclipse de entrada, Reina del Enjambre gigante y estelas de ataque diferenciadas. Comprobé entradas y especiales de 22 jefes o fases en Chromium sin vídeo y con daño simulado. Para Claude, integrar después de #323. Pendientes vídeo, sesiones completas y rendimiento en Safari de iPad.
+## 2026-12-20 · [PR #308](https://github.com/bregmar/Kotodama/pull/308) · Mandos · Ayudas por jugador y cambio de control en Fiesta y Arena
+
+Actualicé la detección por puerto, los símbolos de mandos genéricos, las ayudas de Fiesta y los sellos de Arena. Probé cuatro familias simuladas, dos mandos idénticos y desconexiones en Chromium a tres tamaños. Para Claude, revisar sobre #306. Pendientes Safari de iPad con mandos reales, especialmente si ocultan su marca, y el recorrido completo por todos los juegos.
+
+## 2026-12-20 · [PR #315](https://github.com/bregmar/Kotodama/pull/315) · Mandos · Navegación del carrusel, regreso desde Más y cancelación en el RPG
+
+Probé con DualSense simulado el carrusel, el cierre de Más y las rutas de cancelación del RPG y ayuda de Fiesta. Para Claude, revisar después de #308. Falta validar rutas completas en Safari, juegos táctiles y la lectura de varios mandos en la pelea del RPG.
+
+## 2026-12-20 · [PR #321](https://github.com/bregmar/Kotodama/pull/321) · Inicio · Siete juegos a la vista en iPad y foco legible en los menús
+
+Reorganicé las portadas para que los siete juegos se vean en ambos tamaños de iPad, afiné el foco y el contraste de Inicio y Más. Probé los componentes en Chromium. Para Claude, integrar tras #315 y revisar con #252 y Safari. Pendientes otras pantallas internas de cada juego.
+
+## 2026-12-20 · [PR #329](https://github.com/bregmar/Kotodama/pull/329) · Fiesta · Nombres completos, foco de mando y selección de rondas sin solapamientos
+
+Ajusté selección, tableros y rondas. Verifiqué nombres largos, premios y foco simulado con cuatro perfiles ficticios en los tres tamaños de Chromium. Para Claude, integrar después de #321 y revisar en Safari con mando físico y escenario 3D activo.
+
+## 2026-12-20 · [PR #331](https://github.com/bregmar/Kotodama/pull/331) · Fiesta · Marcador legible, paneles de duelo y podio con nombres completos
+
+Mejoré el marcador, los paneles de duelo y el podio. Ajusté el inventario que sobresalía y separé la fila superior y el botón de cámara. Verifiqué en Chromium tres tamaños con cuatro jugadores ficticios y foco simulado. Para Claude, integrar después de #329 y comprobar los iconos y las transiciones en partida con mando físico.
