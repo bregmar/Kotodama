@@ -547,35 +547,115 @@
   const BOSS_ALIAS = { komaa_f: 'aun', komaun_f: 'aun', silencio2: 'silencio', silencio3: 'silencio' };
   const BOSS_VID = ['tama', 'reybrote', 'olvidra', 'enredo', 'ruidon', 'mudoni', 'aun', 'zumiank', 'mugon', 'silencio', 'tsuchigumo', 'omukade', 'namazu', 'kagami', 'nue', 'umibozu', 'yukionna', 'orochi'];
   // [nombre del ataque, kanji, modo (rain/wave/beam/stomp), elemento, color]
-  const BSP = { tama: ['¡Mil Arañazos!', '千爪', 'rain', 'shadow', '#c080ff'], reybrote: ['¡Raíz Devoradora!', '喰根', 'wave', 'leaf', '#7ad05a'], olvidra: ['¡Marea del Olvido!', '忘潮', 'wave', 'mist', '#c8c0e8'], enredo: ['¡Gran Maraña!', '大絡', 'rain', 'fire', '#ff7a3a'],
+  const BSP = { zumbido: ['¡Aguijones reales!', '蜂群', 'rain', 'gold', '#ffd467'], tama: ['¡Mil Arañazos!', '千爪', 'rain', 'shadow', '#c080ff'], reybrote: ['¡Raíz Devoradora!', '喰根', 'wave', 'leaf', '#7ad05a'], olvidra: ['¡Marea del Olvido!', '忘潮', 'wave', 'mist', '#c8c0e8'], enredo: ['¡Gran Maraña!', '大絡', 'rain', 'fire', '#ff7a3a'],
     ruidon: ['¡Estruendo!', '轟音', 'stomp', 'rock', '#e8b060'], mudoni: ['¡Grito Mudo!', '無声', 'beam', 'thunder', '#e8f4ff'], aun: ['¡Rugido A-Un!', '阿吽', 'stomp', 'gold', '#ffd870'], zumiank: ['¡Pisotón Sin Nombre!', '無名', 'stomp', 'shadow', '#8a9ad8'],
     mugon: ['¡Borrar el Mundo!', '抹消', 'rain', 'ghost', '#c8a0ff'], silencio: ['Nada', '無', 'beam', 'light', '#ffffff'], tsuchigumo: ['¡Red de Tierra!', '土蜘蛛', 'rain', 'steel', '#e8e8f0'], omukade: ['¡Cien Patas!', '百足', 'wave', 'fire', '#ff5a3a'],
     namazu: ['¡Gran Terremoto!', '大地震', 'stomp', 'water', '#8ac0e0'], kagami: ['¡Nueve Espejos!', '九鏡', 'beam', 'foxfire', '#8ad0f8'], nue: ['¡Trueno de la Quimera!', '鵺雷', 'beam', 'thunder', '#c090ff'], umibozu: ['¡Ola Negra!', '黒波', 'wave', 'water', '#4a7ac0'],
     yukionna: ['¡Aliento de Nieve!', '雪息', 'rain', 'diamond', '#cfe8ff'], orochi: ['¡Ocho Fuegos!', '八岐', 'rain', 'fire', '#ff6a2a'] };
   const bossKey = (b) => { const id = BOSS_ALIAS[b.id] || b.id; return BSP[id] ? id : null; };
+  // El eclipse se dibuja detrás del retrato y de ambos bandos. Los anillos
+  // comparten una fase para que el movimiento no dependa de los FPS.
+  const eclipse = (ctx, x, col) => {
+    const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const st = { a: 0 };
+    st.rm = fondo(ctx, (g, dt, T) => {
+      if (!st.a) return;
+      const t = quieto ? 0 : T;
+      const cx = Math.round(x - ctx.camX), cy = Math.round(ctx.H * .41);
+      const R = Math.round(Math.min(ctx.W * .44, ctx.H * .4) * (quieto ? 1 : .72 + .28 * st.a));
+      const penumbra = g.createRadialGradient(cx, cy, R * .72, cx, cy, R * 1.28);
+      penumbra.addColorStop(0, '#130e23');
+      penumbra.addColorStop(.34, col);
+      penumbra.addColorStop(1, 'transparent');
+      g.globalAlpha = .69 * st.a;
+      g.fillStyle = penumbra;
+      g.fillRect(cx - 2 * R, cy - 2 * R, R * 4, R * 4);
+      for (let i = 0; i < 32; i++) {
+        const a = i * Math.PI / 16 + t * .075;
+        const r = R + (i % 4 ? 5 : 13);
+        g.globalAlpha = st.a * (i % 4 ? .46 : .9);
+        g.fillStyle = i % 4 ? col : '#fff4df';
+        g.beginPath();
+        g.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+        for (const d of [-.042, .042]) g.lineTo(cx + Math.cos(a + d) * R * .87, cy + Math.sin(a + d) * R * .87);
+        g.fill();
+      }
+      g.globalAlpha = .88 * st.a;
+      g.strokeStyle = col;
+      g.beginPath(); g.arc(cx, cy, R * .87, 0, Math.PI * 2); g.stroke();
+    });
+    return st;
+  };
+  // La reina no tiene lámina de vídeo. Se amplían sus propios cuadros de vuelo.
+  const jefeGigante = (ctx, id, o) => {
+    if (id !== 'zumbido') return showKami(ctx, 'jefe-' + id, o);
+    const idle = E.sprite(id).idle, st = { x: o.x, y: o.y, s: 1, a: 0 };
+    st.rm = fondo(ctx, (g, dt, T) => {
+      const art = idle[Math.floor(T * 8) % idle.length].cv;
+      const h = Math.round(Math.min(ctx.W * 1.04, ctx.H * o.h) * st.s);
+      g.imageSmoothingEnabled = false;
+      g.globalAlpha = st.a * o.alpha;
+      g.drawImage(art, Math.round(st.x - ctx.camX - h / 2), Math.round(st.y + (ctx.H - h) * .35), h, h);
+    });
+    return st;
+  };
+  // La estela usa la trayectoria analítica del ataque en lugar de acumular
+  // cuadros anteriores. Las puntas de hielo, garras y lenguas de fuego se
+  // distinguen incluso a la escala de un teléfono.
+  const lluvia = (ctx, id, h, el, col) => {
+    const st = { t: 0 };
+    st.rm = fondo(ctx, (g, dt, T) => {
+      for (let j = 0; j < 3; j++) {
+        const k = clamp(st.t - (j === 1 ? 0 : .035), 0, 1);
+        const x = Math.round(h.x + 60 * (1 - k) + (j - 1) * 11 - ctx.camX);
+        const y = Math.round(-40 + (h.y + 26) * easeIn(k));
+        const fire = el === 'fire', claw = id === 'tama', bee = id === 'zumbido';
+        const length = claw ? 36 : j === 1 ? 26 : 18;
+        g.globalAlpha = j === 1 ? 1 : .82;
+        for (let i = 0; i < length; i++) {
+          const f = i / length;
+          const bend = fire ? Math.sin(f * 9 + T * 15 + j) * 4 * f : 0;
+          const dx = x + Math.round(i * .24 + bend);
+          const w = Math.round((claw ? 2 : fire ? 8 : 5) * Math.min(1, f * 3, (1 - f) * 1.6));
+          g.fillStyle = bee && i % 7 < 3 ? '#482944' : col;
+          g.fillRect(dx - w, y - i, 2 * w + 1, 1);
+          g.fillStyle = fire ? '#ffe991' : '#fffbe7';
+          if (w) g.fillRect(dx - w + 1, y - i, Math.ceil(w * .72), 1);
+        }
+      }
+    });
+    return st;
+  };
   const bossIntro2 = async (ctx, b) => { const id = bossKey(b); if (vidOn() && !bossSeen(b.id || b.n)) { await ctx.darkTo(1, .3); await playVideo(ctx, { vid: V + (id && BOSS_VID.includes(id) ? 'jefe-' + id : 'jefe'), kan: id ? BSP[id][1] : '強敵' }, { n: 'Se alza un enemigo colosal' }, { n: b.n }); }
     if (!id) return bossIntroShort(ctx, b); ctx.darkTo(.85, .3); const hole = skyHole(ctx, { x: b.x, col: HX(BSP[id][4]) }); ctx.tween(1, k => { hole.open = k; }); ctx.shake(1); ctx.sfx.noise(1.4, .14, 80); ctx.sfx.tone(55, 2, 'sawtooth', .05, .6);
-    const k = await showKami(ctx, 'jefe-' + id, { x: ctx.camX + ctx.W * .56, y: -ctx.H * .04, h: 1.08, soft: 1, alpha: .92 }); k.glow = .45;
+    const x = ctx.camX + ctx.W * .51;
+    const halo = eclipse(ctx, x, BSP[id][4]);
+    const k = await jefeGigante(ctx, id, { x, y: -ctx.H * .04, h: 1.08, soft: 1, alpha: .96 });
+    k.glow = .2;
     await ctx.tween(.82, t => {
-      k.a = Math.min(1, t * 2);
+      halo.a = Math.min(1, t * 2);
+      k.a = ease(t);
       k.s = .76 + .24 * ease(t);
       k.y = ctx.H * (.16 - .2 * ease(t));
     });
     b.flash = .6;
-    await cutIn(ctx, [], '強敵', b.n, 'boss', 1900); ctx.enfocar && ctx.enfocar(b, true); ctx.flash(BSP[id][4]); ctx.shake(1.6); ctx.sfx.noise(.8, .2, 90); await sleep(300); await ctx.tween(.5, t => { k.a = 1 - t; hole.a = 1 - t; }); k.rm(); hole.rm(); await ctx.darkTo(0, .4); };
+    await cutIn(ctx, [], '強敵', b.n, 'boss', 1900); ctx.enfocar && ctx.enfocar(b, true); ctx.flash(BSP[id][4]); ctx.shake(1.6); ctx.sfx.noise(.8, .2, 90); await sleep(300); await ctx.tween(.5, t => { k.a = 1 - t; halo.a = hole.a = 1 - t; }); k.rm(); halo.rm(); hole.rm(); await ctx.darkTo(0, .4); };
   const bossIntroShort = bossIntro;
   const bossGame = async (ctx, b) => { const id = bossKey(b); if (!id) return bossSpecial(ctx, b); const [nm, kan, mode, el, col] = BSP[id]; const C = EL[el] || EL.light; const hs = ctx.heroes.filter(h => h.hp > 0); if (!hs.length) return; const W = ctx.W, H = ctx.H, gy = ctx.gy;
     ctx.call(nm, 'big'); ctx.darkTo(.75, .4); b.anim = 'cast'; ctx.sfx.tone(70, 1.4, 'sawtooth', .05, .5); const hole = skyHole(ctx, { x: (b.x + ctx.centerOf(hs)) / 2, col: HX(col) }); ctx.tween(.6, t => { hole.open = t; }); const wx = { k: 1, a: 1 }; const rmW = weather(ctx, el, wx);
-    const k = await showKami(ctx, 'jefe-' + id, { x: b.x + W * .05, y: -H * .02, h: mode === 'stomp' ? .9 : 1, soft: 1, alpha: .95 }); k.glow = .7; await ctx.tween(.45, t => { k.a = t; ctx.shake(.6); }); await sleep(350);
+    const k = await jefeGigante(ctx, id, { x: Math.min(b.x, ctx.camX + W * .64), y: -H * .02, h: mode === 'stomp' ? .9 : 1, soft: 1, alpha: .95 }); k.glow = .7; await ctx.tween(.45, t => { k.a = t; ctx.shake(.6); }); await sleep(350);
     if (mode === 'stomp') { const x0 = k.x, y0 = k.y; const tx = ctx.centerOf(hs) + 30; await ctx.tween(.35, t => { k.y = y0 - H * .3 * Math.sin(t * Math.PI / 2); k.x = x0 + (tx - x0) * t * .5; });
       await ctx.tween(.3, t => { k.y = y0 - H * .3 + (H * .3 + H * .12) * easeIn(t); k.x = x0 + (tx - x0) * (.5 + t * .5); }); ctx.hold(.2); ctx.flash('#fff6d0'); ctx.shake(3.6); ctx.sfx.noise(1.1, .26, 70); ctx.sfx.tone(44, 1, 'square', .1, .3); const cr = cracks(ctx, tx, gy, col, 13, 1.6); shock(ctx, tx, gy, col, W, .9); ctx.debris(tx, gy, 80);
       for (const h of hs) { if (h.hp <= 0) continue; const d = ctx.hitHero(b, h, 1.25); burst(ctx, h.x, h.y - 12, el, 40, 4); launch(ctx, h, 30, .7); await d; } cr.fade(.6); await ctx.tween(.5, t => { k.y = y0 + H * .12 - t * H * 1.3; k.a = 1 - t * .6; }); }
-    else if (mode === 'wave') { for (const h of hs) { if (h.hp <= 0) continue; const d = ctx.hitHero(b, h, 1.2); const wv = { x: b.x }; const rm = ctx.addDraw((g, dt, T) => { const x = Math.round(wv.x - ctx.camX); g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 40; i++) { const hh = (gy + 10) * (.35 + .65 * Math.abs(Math.sin(i * .7 + T * 6))); g.globalAlpha = .5 - i * .012; g.fillStyle = C[i % 3]; g.fillRect(x + i * 2, gy + 10 - hh, 2, hh); } g.globalAlpha = 1; g.fillStyle = '#ffffff'; g.fillRect(x, 0, 2, gy + 10); });
+    else if (mode === 'wave') { for (const h of hs) { if (h.hp <= 0) continue; const d = ctx.hitHero(b, h, 1.2); const wv = { x: b.x }; const rm = fondo(ctx, (g, dt, T) => { const x = Math.round(wv.x - ctx.camX); g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 40; i++) { const hh = (gy + 10) * (.35 + .65 * Math.abs(Math.sin(i * .7 + T * 6))); g.globalAlpha = .5 - i * .012; g.fillStyle = C[i % 3]; g.fillRect(x + i * 2, gy + 10 - hh, 2, hh); } g.globalAlpha = 1; g.fillStyle = '#ffffff'; g.fillRect(x, 0, 2, gy + 10); });
         ctx.sfx.noise(.9, .16, 300); await ctx.tween(.8, t => { wv.x = b.x + (h.x - b.x) * easeIn(t); ctx.shake(1); }); rm(); ctx.flash(col); ctx.shake(2.4); burst(ctx, h.x, h.y - 14, el, 50, 4); launch(ctx, h, 40, .8); await d; } }
-    else if (mode === 'beam') { for (const h of hs) { if (h.hp <= 0) continue; const d = ctx.hitHero(b, h, 1.3); const bm = { w: 0, a: 1 }; const rb = ctx.addDraw((g) => { const x = Math.round(h.x - ctx.camX); g.globalCompositeOperation = 'lighter'; for (let i = -bm.w; i <= bm.w; i++) { g.globalAlpha = bm.a * (1 - Math.abs(i) / (bm.w + 1)); g.fillStyle = Math.abs(i) < bm.w * .3 ? '#ffffff' : col; g.fillRect(x + i, 0, 1, h.y); } });
+    else if (mode === 'beam') { for (const h of hs) { if (h.hp <= 0) continue; const d = ctx.hitHero(b, h, 1.3); const bm = { w: 0, a: 1 }; const rb = fondo(ctx, (g) => { const x = Math.round(h.x - ctx.camX); g.globalCompositeOperation = 'lighter'; for (let i = -bm.w; i <= bm.w; i++) { g.globalAlpha = bm.a * (1 - Math.abs(i) / (bm.w + 1)); g.fillStyle = Math.abs(i) < bm.w * .3 ? '#ffffff' : col; g.fillRect(x + i, 0, 1, h.y); } });
         if (el === 'thunder') bolt(ctx, h.x, 0, h.y - 6, col, 3); ctx.sfx.tone(90, .6, 'sawtooth', .05, 3); await ctx.tween(.6, q => { bm.w = Math.round(1 + 12 * q); }); ctx.flash('#ffffff'); ctx.shake(2.8); ctx.sfx.noise(.6, .22, 120); burst(ctx, h.x, h.y - 14, el, 60, 4.5); shock(ctx, h.x, h.y, col, W * .4, .5); await ctx.tween(.4, q => { bm.a = 1 - q; }); rb(); await d; } }
-    else { for (const h of hs) { if (h.hp <= 0) continue; const m = { x: h.x + 60, y: -40, tr: [] }; const rm = ctx.addDraw((g) => { const x = Math.round(m.x - ctx.camX), y = Math.round(m.y), R = 14; m.tr.push([x, y]); if (m.tr.length > 10) m.tr.shift(); g.globalCompositeOperation = 'lighter'; m.tr.forEach(([tx, ty], i) => { g.globalAlpha = .07 * (i + 1); g.fillStyle = C[i % 3]; g.fillRect(tx - R * .5, ty - R * .5, R, R); }); g.globalAlpha = .9; g.fillStyle = C[0]; g.beginPath(); g.arc(x, y, R * .7, 0, 6.3); g.fill(); g.fillStyle = '#ffffff'; g.fillRect(x - 3, y - 3, 4, 4); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; });
-        const d = ctx.hitHero(b, h, 1.2); await ctx.tween(.8, t => { m.x = h.x + 60 * (1 - t); m.y = -40 + (h.y - 14 + 40) * easeIn(t); }); rm(); ctx.flash(col); ctx.shake(2.4); ctx.hold(.06); burst(ctx, h.x, h.y - 12, el, 50, 4); shock(ctx, h.x, h.y, col, 60, .5); ctx.debris(h.x, h.y, 24); ctx.sfx.noise(.4, .16, 150); await d; } }
+    else { for (const h of hs) { if (h.hp <= 0) continue;
+        const estela = lluvia(ctx, id, h, el, col);
+        const d = ctx.hitHero(b, h, id === 'zumbido' ? 1.15 : 1.2);
+        await ctx.tween(id === 'zumbido' ? .9 : .8, t => { estela.t = t; });
+        estela.rm(); ctx.flash(col); ctx.shake(2.4); ctx.hold(.06); burst(ctx, h.x, h.y - 12, el, 50, 4); shock(ctx, h.x, h.y, col, 60, .5); ctx.debris(h.x, h.y, 24); ctx.sfx.noise(.4, .16, 150); await d; } }
     b.anim = 'idle'; wx.k = 0; await ctx.tween(.5, t => { k.a = Math.min(k.a, 1 - t); hole.a = 1 - t; wx.a = 1 - t; }); k.rm(); hole.rm(); rmW(); await ctx.darkTo(0, .4); };
   E.BOSS.onIntro = bossIntro2; E.BOSS.special = new Proxy({}, { get: (o, k) => o[k] || bossGame });
   Object.assign(K.rpgCine, { comboEpic, bossIntro: bossIntro2, bossGame, COMBO_VID, BSP, BOSS_ALIAS });
