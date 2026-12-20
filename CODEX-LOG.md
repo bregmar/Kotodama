@@ -76,6 +76,10 @@ Reuní reflejos por ojo, ajusté su respuesta al giro y suavicé el parpadeo. La
 
 Ajusté el volumen por frase y suavicé el cambio de voz en español e inglés. Probé doce tomas para medir niveles y dos cortes con AudioContext sin cambiar grabaciones. Para Claude, integrar tras #319. Pendiente escuchar mezcla con música y efectos en Safari de iPad y auriculares.
 
+## 2026-12-20 · [PR #338](https://github.com/bregmar/Kotodama/pull/338) · Fiesta · Gestos de Tanuki y vuelo de Hakuryu sin giros bruscos
+
+Ajusté agarres y gestos de Tanuki, orientación, curvas de vuelo y patas de Hakuryu. Probé los GLB reales en Chromium con capturas a tres tamaños y 864 cuadros de transición. Para Claude, integrar sobre v405 y revisar los giros entre edificios de Shibuya y la velocidad en Safari físico.
+
 ## 2026-12-20 · [PR #311](https://github.com/bregmar/Kotodama/pull/311) · RPG · Volumen de los edificios al girar el mapa con L1 y R1
 
 Añadí uniones de muros y cubiertas en cuatro tipos de edificio y proyección de toldos. Suavicé la cámara y activé L1 conservando R1 y R2. Para Claude, integrar tras #306 conservando las demás entradas del registro. Probé Hoshimura en Chromium con tres tamaños y mando simulado. Pendiente validar en iPad físico y revisar los templos y el resto de ciudades.
