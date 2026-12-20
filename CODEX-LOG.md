@@ -91,3 +91,6 @@ Ajusté selección, tableros y rondas. Verifiqué nombres largos, premios y foco
 ## 2026-12-20 · [PR #331](https://github.com/bregmar/Kotodama/pull/331) · Fiesta · Marcador legible, paneles de duelo y podio con nombres completos
 
 Mejoré el marcador, los paneles de duelo y el podio. Ajusté el inventario que sobresalía y separé la fila superior y el botón de cámara. Verifiqué en Chromium tres tamaños con cuatro jugadores ficticios y foco simulado. Para Claude, integrar después de #329 y comprobar los iconos y las transiciones en partida con mando físico.
+## 2026-12-20 · [PR #328](https://github.com/bregmar/Kotodama/pull/328) · Fiesta · Controles junto a la demostración, práctica y recuperación del vídeo
+
+Audité 74 vídeos y mejoré la previa, las instrucciones por mando y el reintento. FFmpeg decodificó los 74 clips. Chromium pasó tres tamaños. Para Claude, revisar sobre #321. Pendientes Safari, caché sin conexión, reintento con mando y prueba manual de cada mecánica.

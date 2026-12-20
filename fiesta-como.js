@@ -90,9 +90,19 @@
   // {A}{B}{X}{Y} = 1.º, 2.º, 3.º y 4.º botón de G.FZ_GPMODEL(M).b; se dibuja el botón del control que está en el MISMO LUGAR que ese botón
   // en pantalla (gamepad-ayuda G.FZ_GPPOS: izquierda = Y, centro/abajo = B, derecha = A, arriba = X en Switch). Sin botones en la tabla = lugar estándar.
   const STD = ['D', 'R', 'L', 'U'];
-  const glyph = (t, M) => { const S = G.FZ_GPSVG, f = (G.FZ_GPFAM && G.FZ_GPFAM()) || 'ns';
+  const glyph = (t, M) => { const S = G.FZ_GPSVG, f = G.FZ_GPFAM && G.FZ_GPFAM();
     const j = LET.indexOf(t); if (j >= 0) { if (!S) return `<b class="fzm-t">${t}</b>`; let P = null; try { const L = M && G.FZ_GPPOS ? G.FZ_GPPOS(M) : null; P = L && L.length ? L[j] || null : G.FZ_GPMODEL && (G.FZ_GPMODEL(M) || {}).p4 ? STD[j] : '*'; /* sin botones propios (cuadro amarillo): el principal */ } catch (e) { }
-      return S.pos && P ? ico('fzm-b', 'p' + f + P, () => S.pos(P, f), t) : ico('fzm-b', 'b' + f + j, () => S.one(j, f), t); }
+      const positions = { U: 'arriba', D: 'abajo', L: 'izquierda', R: 'derecha', '*': 'tu botón' };
+      if (!f) {
+        const center = P === 'D' && ['d:mame','g:kasa'].includes(keyOf(M));
+        const label = center ? 'centro' : positions[P] || t;
+        return `<b class="fzm-t">${label}</b>`;
+      }
+      const order = f === 'ns' ? ['R','D','U','L'] : STD;
+      const index = P === '*' ? 0 : P ? order.indexOf(P) : j;
+      const label = f === 'ps' ? ['cruz','círculo','cuadrado','triángulo'][index]
+        : f === 'gen' ? positions[order[index]] : LET[index];
+      return S.pos && P ? ico('fzm-b', 'p' + f + P, () => S.pos(P, f), label) : ico('fzm-b', 'b' + f + j, () => S.one(j, f), label); }
     if (t === 'P') return S ? ico('fzm-s', 'st', S.stickSvg, 'palanca') : '<b class="fzm-t">palanca</b>';
     if (t === 'LR') return S ? ico('fzm-s', 'lr', () => S.dpadSvg('LR'), 'izquierda o derecha') : '<b class="fzm-t">◀ ▶</b>';
     if (t === 'DP') return S ? ico('fzm-s', 'dp', () => S.dpadSvg('UDLR'), 'cruceta') : '<b class="fzm-t">cruceta</b>';
@@ -101,9 +111,21 @@
   const fill = (s, M) => esc(s).replace(/\{(A|B|X|Y|P|LR|DP|DEDO)\}/g, (_, t) => glyph(t, M));
   // si falta la entrada: frases del propio minijuego (M.how) para no dejarlo vacío
   const auto = (M) => { let h = ''; try { h = String(M.how(0, [{ kind: 'human' }, { kind: 'human' }]) || ''); } catch (e) { } h = h.replace(/<[^>]*>/g, ''); const ps = h.split(/\s*·\s*/).map(x => x.trim()).filter(Boolean).map(x => x[0].toUpperCase() + x.slice(1) + '.'); return [String(M.d || '').replace(/<[^>]*>/g, '').split(/(?<=[.!?])\s/)[0] || M.n, ...ps]; };
+  // Los controles de la demostración salen de las mismas marcas que los pasos.
+  G.FZ_COMO_CONTROLES = M => {
+    const lines = C[keyOf(M)] || auto(M);
+    const tokens = [...new Set(lines.join(' ').match(/\{(?:A|B|X|Y|P|LR|DP|DEDO)\}/g))];
+    const pad = G.FZ_GPFAM && G.FZ_GPFAM();
+    const touchOnly = tokens.length === 1 && tokens[0] === '{DEDO}';
+    const label = touchOnly ? 'Solo táctil' : pad && G.GP?.familyName ? G.GP.familyName[pad] : 'Pantalla';
+    const keys = tokens.filter(t => t !== '{DEDO}' || touchOnly || !pad);
+    return `<b>${esc(label)}</b>${keys.map(t => fill(t, M)).join('')}`;
+  };
   G.FZ_COMO_KEY = keyOf;
   G.FZ_COMO_HTML = (M) => { const k = keyOf(M), e = C[k] || auto(M); const [meta, ...pasos] = e;
-    return `<div class="fzm-meta"><i>Meta</i><span>${fill(meta, M)}</span></div><ol class="fzm-steps">${pasos.map((p, n) => `<li><b class="fzm-n">${n + 1}</b><span>${fill(p, M)}</span></li>`).join('')}</ol>`; };
+    // Si los símbolos ya llevan su lugar escrito, no duplicar «izquierda izquierda».
+    const step = p => fill(G.FZ_GPFAM && G.FZ_GPFAM() ? p : p.replace(/\{[ABXY]\} (?=izquierda|derecha|arriba|abajo|centro)/g, ''), M);
+    return `<div class="fzm-meta"><i>Meta</i><span>${fill(meta, M)}</span></div><ol class="fzm-steps">${pasos.map((p, n) => `<li><b class="fzm-n">${n + 1}</b><span>${step(p)}</span></li>`).join('')}</ol>`; };
   // miniclip: video corto grabado de cada minijuego (img/fiesta/clips/<t>-<k>.mp4)
   G.FZ_CLIP = (M) => { const k = keyOf(M); return k ? 'img/fiesta/clips/' + k.replace(':', '-') + '.mp4' : ''; };
 })();
