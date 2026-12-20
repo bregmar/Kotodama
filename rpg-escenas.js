@@ -385,7 +385,7 @@
   const saveState = () => { const st = S.state; if (S.opts.save) try { S.opts.save(st); } catch (e) { } if (!S.opts.state) try { localStorage.kRpgCap = JSON.stringify(st); } catch (e) { } };
   const norm = (st) => { st.join = st.join || []; st.gone = st.gone || []; st.hab = st.hab || []; st.choices = st.choices || {}; st.pages = st.pages || []; return st; };
   // equipo esperado al empezar el capítulo i (por si se entra directo a un capítulo)
-  const rosterAt = (i, st) => { const join = ['kaito', 'zumian', 'ino'], gone = []; const CH = D().CHAPTERS; for (let k = 0; k < i; k++) { const c = CH[k]; (c.joins || []).forEach(id => { if (id === 'zumian' && k === 11) return; if (!join.includes(id)) join.push(id); const g = gone.indexOf(id); if (g >= 0) gone.splice(g, 1); }); (c.leaves || []).forEach(id => { if (!gone.includes(id)) gone.push(id); }); if (k === 9) { if (st.choices.hoshi === 'si') { const g = gone.indexOf('kitsune'); if (g >= 0) gone.splice(g, 1); } } } return { join, gone }; };
+  const rosterAt = (i, st) => { const join = ['kaito'], gone = []; const CH = D().CHAPTERS; for (let k = 0; k < i; k++) { const c = CH[k]; (c.joins || []).forEach(id => { if (id === 'zumian' && k === 11) return; if (!join.includes(id)) join.push(id); const g = gone.indexOf(id); if (g >= 0) gone.splice(g, 1); }); (c.leaves || []).forEach(id => { if (!gone.includes(id)) gone.push(id); }); if (k === 9) { if (st.choices.hoshi === 'si') { const g = gone.indexOf('kitsune'); if (g >= 0) gone.splice(g, 1); } } } return { join, gone }; };
   const avail = () => S.state.join.filter(id => !S.state.gone.includes(id));
 
   // ------------------------------------------------------------------ cast

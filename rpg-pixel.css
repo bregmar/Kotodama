@@ -108,3 +108,4 @@
 .px-enc.in b{transform:translate(-50%,-50%) scale(1)}
 .px-enc.out b{transform:translate(-50%,-50%) scale(0);transition-delay:0s}
 @keyframes pxEncF{0%{opacity:.95}100%{opacity:0}}
+.px-res button em{display:inline-block;margin-left:8px;width:22px;height:22px;line-height:22px;border-radius:50%;background:#e0303a;color:#fff;font-style:normal;text-align:center;font-size:13px}
