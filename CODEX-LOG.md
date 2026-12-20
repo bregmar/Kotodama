@@ -143,3 +143,8 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-20 · [PR #344](https://github.com/bregmar/Kotodama/pull/344) · Fiesta · Gestos de los visitantes y apoyo de la escoba del monje
+
+- En `fiesta-gente.js` ajusté el apoyo y arco de la escoba, el agarre de la sombrilla y las reacciones del monje, la visitante, el abuelo y el conductor.
+- Para Claude, revisar el PR sobre main v405. Probado en Chromium con los modelos reales aislados en tres tamaños. Pendiente revisar en Safari de iPad los recorridos del tablero y el rendimiento. Sin cambios de versión.
