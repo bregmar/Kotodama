@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-20 · [PR #309](https://github.com/bregmar/Kotodama/pull/309) · Arena 3D · Apoyo, salto y recuperación de los luchadores
+
+Ajusté reposo, embestidas, saltos, retorno, sombras y reacción al impacto en Arena 3D. Verifiqué el retorno de 59 asignaciones de movimientos con tres relojes y capturé a Pandi y Rai en Chromium. Para Claude, revisar tras #306 y conservar las entradas de las ramas paralelas. Pendientes partida completa y medición en Safari de iPad con interfaz y escenarios avanzados.
+
 ## 2026-12-20 · [PR #302](https://github.com/bregmar/Kotodama/pull/302) · Combate: encuadre de impacto en Arena y tajos de luz en el RPG
 
 Ajusté el remate de poderes y definitivos de Arena, la pausa y los tajos del RPG, los combos y la presentación de jefes. Capturas aisladas de tres tamaños. Pendiente comprobar partidas completas con vídeo, modelos 3D y FPS en dispositivo.
