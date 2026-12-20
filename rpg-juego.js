@@ -133,7 +133,7 @@
     if (k === 'salir') return close();
     if (k === 'modo') { S.mode = S.mode === 'idioma' ? 'jugar' : 'idioma'; save(); return portada(); }
     if (k === 'nueva') { const nuevo = !S.pxv || (!S.ch && !S.mapa.visto); if (!nuevo && !(await card('<div class="rj-cap"><h2>¿Partida nueva?</h2><p>Se borra la aventura de este perfil: capítulos, héroes, equipo y mapa.</p></div>', 'Sí, empezar de nuevo', 'No'))) return;
-      const mode = S.mode; P.rpg = { mode, pxv: 1 }; S = st(); save(); await playChapter(0); }
+      const mode = S.mode; P.rpg = { mode, pxv: 1, reset: Date.now() }; S = st(); /* reset: la sincronización respeta la partida nueva (mergeP0 en core2.js) */ save(); await playChapter(0); }
     if (k === 'seguir' && S.ch === 0) await playChapter(0);
     if (S.ch >= 1) { S.pxv = 1; save(); await goMap(); }
     if (open_) portada(); };
