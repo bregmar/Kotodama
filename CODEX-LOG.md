@@ -16,6 +16,10 @@ En fiesta.js y fiesta-gente.js suavicé las salidas, frenadas, giros y el seguim
 
 Cielo diurno, bruma por distancia, estabilización de las sombras y corrección de avisos WebGL. Para Claude, integrar tras #310. Probé Sensō-ji con el césped de #301. La combinación independiente con #300 mostró reversos de hojas negros que requieren alinear las normales. Pendientes los demás templos y rendimiento en iPad físico.
 
+## 2026-12-20 · [PR #327](https://github.com/bregmar/Kotodama/pull/327) · Fiesta · Luz de día y de luna, fibras estables y profundidad del tablero
+
+Ajusté el rebote de luz, los materiales y la separación del fondo en Fiesta. Probé Sensō-ji y Kasuga con Kitsune, Tengu y varias opciones gráficas. Para Claude, integrar tras #324 y conservar bodyMotion de la rama paralela de movimiento. Pendientes Safari de iPad y las partidas de cuatro jugadores.
+
 ## 2026-12-20 · [PR #324](https://github.com/bregmar/Kotodama/pull/324) · Fiesta · Salto hacia el dado sin deformar al jugador y pausa para leer la tirada
 
 Ajusté el impulso, salto y aterrizaje sin deformar la ficha, las pausas de suma de dados y la reacción de casilla. Verifiqué una tirada triple aislada en Sensō-ji a tres tamaños. Para Claude, integrar tras #318 y revisar el ritmo de partidas completas con sonido y mando en iPad físico.
