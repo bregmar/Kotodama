@@ -121,7 +121,7 @@ ${[['U', 30, 12, 0], ['D', 30, 48, 180], ['L', 12, 30, 270], ['R', 48, 30, 90]].
   const allM = () => [G.FZ_MINI, G.FZ_DUEL, G.FZ_SOLO].flatMap(R => R ? Object.values(R) : []);
   const curIntroM = (mi) => { const s = G._fz && G._fz(), t = s && s.miInfo && s.miInfo.t; let M = t && allM().find(M => `${M.e} ${M.n}` === t);
     if (!M) { const h = mi.querySelector('h2'), tx = h ? h.textContent.trim() : ''; M = allM().find(M => tx.endsWith(M.n)); } return M; };
-  const fillIntro = (mi) => { const f = actFam() || '-'; if (mi.dataset.gph === f) return; mi.dataset.gph = f; mi.querySelectorAll('.gph-leg').forEach(x => x.remove()); const M = curIntroM(mi); if (!M) return; const h = legend(M); if (!h) return;
+  const fillIntro = (mi) => { if (mi.classList.contains('fz-mp')) return; /* la pantalla nueva (fiesta-previa.js) ya dibuja los botones en «Cómo se juega» */ const f = actFam() || '-'; if (mi.dataset.gph === f) return; mi.dataset.gph = f; mi.querySelectorAll('.gph-leg').forEach(x => x.remove()); const M = curIntroM(mi); if (!M) return; const h = legend(M); if (!h) return;
     const ctl = mi.querySelector('.fz-ctl'); if (ctl) ctl.insertAdjacentHTML('beforebegin', h); };
 
   // ---------- durante el juego: sello encima de cada botón ----------
