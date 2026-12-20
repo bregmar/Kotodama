@@ -29,7 +29,8 @@
 
   // lugar de cada capítulo (el templo en el mundo; ryugu y cielo se abren con buceo y nube desde el mapa)
   const CAP_PLACE = ['hoshimura', 'bosque', 'kurama', 'rio', 'inari', 'gion', 'asakusa', 'ryugu', 'zojoji', 'aokigahara', 'fuji', 'cielo'];
-  const CAP_EN = {};
+  // dentro de las ciudades y recintos (rpg-mapa-pueblos.js / rpg-mapa-templos.js): frente a la sala o junto al tambor roto
+  const CAP_EN = { 2: { scene: 'kurama', x: 500, y: 400 }, 4: { scene: 'inari', x: 550, y: 1080 }, 6: { scene: 'hondo-asakusa', x: 320, y: 440 }, 8: { scene: 'zojoji', x: 550, y: 470 } };
   const HERO_N = { kaito: 'Kaito', zumian: 'Zumian', ino: 'Ino', tengu: 'Kurogane', kitsune: 'Hoshi', geisha: 'Geisha', ryu: 'Ryū', kodama: 'Kodama', komaa: 'Koma A', komaun: 'Koma Un', fenix: 'Fénix', kappa: 'Kappa', neko: 'Neko', raijin: 'Raijin' };
 
   let P = null, S = null, root = null, open_ = false, padMode = 'menu';
@@ -58,16 +59,17 @@
   const playChapter = async (i) => { emit('capitulo', { i }); const pm0 = padMode, vis0 = root && root.style.visibility; padMode = 'escena'; let r = null; hide(); if (mb) mb.style.display = 'none'; const mn = root && root.querySelector('.rj-menu'); if (mn) mn.style.visibility = 'hidden';
     try { if (K.rpgEsc && K.rpgEsc.chapter) r = await K.rpgEsc.chapter(i, { mode: S.mode, state: S.cap, save, team: team3(), P }); else { show(); r = await capFallback(i); } } catch (e) { console.warn('capítulo', i, e); r = { done: false }; }
     if (root) root.style.visibility = vis0 || ''; if (mn) mn.style.visibility = ''; if (mb) mb.style.display = ''; padMode = pm0;
-    if (r && r.done) { const j = joinFromHist(i); j.join.forEach(h => { if (!S.join.includes(h)) S.join.push(h); }); j.leave.forEach(h => { if (!S.gone.includes(h)) S.gone.push(h); });
-      if (i === 9) S.gone = S.gone.filter(h => h !== 'zumian'); // Zumian vuelve en el final
-      (S.cap.join || []).forEach(h => { if (!S.join.includes(h)) S.join.push(h); }); starter(); S.ch = Math.max(S.ch, i + 1); save(); emit('fin-capitulo', { i }); }
+    if (r && r.done) { if (K.rpgEsc && K.rpgEsc.chapter) { // rpg-escenas.js sigue la historia ampliada: su join/gone/hab es la verdad
+        if (S.cap.join) S.join = S.cap.join.slice(); if (S.cap.gone) S.gone = S.cap.gone.slice(); if (S.cap.hab) { S.hab = S.hab || {}; [].concat(Array.isArray(S.cap.hab) ? S.cap.hab : Object.keys(S.cap.hab).filter(k => S.cap.hab[k])).forEach(h => { S.hab[h] = 1; }); } }
+      else { const j = joinFromHist(i); j.join.forEach(h => { if (!S.join.includes(h)) S.join.push(h); }); j.leave.forEach(h => { if (!S.gone.includes(h)) S.gone.push(h); }); if (i === 9) S.gone = S.gone.filter(h => h !== 'zumian'); }
+      starter(); S.ch = Math.max(S.ch, i + 1); save(); emit('fin-capitulo', { i }); }
     return r; };
   // arma inicial (t1) de cada héroe que se une, como en la prueba de misiones
   const starter = () => { const E = window.KRPGM && KRPGM.EQUIPO; if (!E) return; S.own = S.own || {}; S.eq = S.eq || {}; S.join.forEach(h => { const id = h + '_w1'; if (!E[id] || S.own[id]) return; S.own[id] = 1; S.eq[h] = S.eq[h] || {}; S.eq[h].w = S.eq[h].w || id; }); };
   const ending = async () => { if (S.fin) return; try { if (K.rpgEsc && K.rpgEsc.epilogue) { hide(); await K.rpgEsc.epilogue({ mode: S.mode, state: S.cap, save, P }); show(); } else await card('<div class="rj-cap"><small>Epílogo</small><b class="rj-kan">言霊</b><h2>Fin de la tercera noche</h2><p>El monje cierra el libro. Pero el mundo sigue abierto: santuarios, mazmorras y la nube para volar.</p></div>', 'Seguir'); } catch (e) { console.warn(e); } show(); S.fin = 1; save(); };
 
   // disparador «Capítulo N» en el templo que toca (el mapa lo dibuja como objetivo y lo activa con A)
-  const capTriggers = (scene) => { const i = S.ch; if (i < 1 || i > 11) return []; const at = K.rpgJ.CAP_EN[i] || CAP_EN[i]; const pl = CAP_PLACE[i];
+  const capTriggers = (scene) => { const i = S.ch; if (i < 1 || i > 11) return []; let at = K.rpgJ.CAP_EN[i] || CAP_EN[i]; if (at && at.scene && at.scene !== 'mundo' && !(K.rpgMapa && K.rpgMapa.towns && K.rpgMapa.towns[at.scene])) at = null; // escena aún no publicada: al templo del mundo const pl = CAP_PLACE[i];
     let x, y; if (at) { if ((at.scene || 'mundo') !== scene) return []; x = at.x; y = at.y; }
     else { if (pl === 'ryugu' || pl === 'cielo') return []; const M = K.rpgMapa && K.rpgMapa.PLACES; const p = M && M[pl]; if (!p) return []; if (p.town) { if (scene !== p.town) return []; const sc = K.rpgMapa._dbg && K.rpgMapa._dbg.scene; if (!sc || !sc.start) return []; x = sc.start.x; y = sc.start.y - 34; } else { if (scene !== 'mundo') return []; x = p.x; y = p.y + 10; } }
     const c = D() && D().CHAPTERS[i]; return [{ x, y, r: 22, label: `Capítulo ${i + 1}${c ? ' · ' + c.t : ''}`, act: () => playChapter(i) }]; };
