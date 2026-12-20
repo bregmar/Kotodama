@@ -196,3 +196,84 @@
 /* niño con ayuda automática: placa pequeña bajo su nombre al presentar el minijuego */
 .fz-mi .fz-ayu{display:inline-block;margin:2px 0 0;padding:2px 10px;border:0;cursor:pointer;border-radius:999px;background:linear-gradient(#9aa3b5,#6b7487);color:#fff;font:800 11px/1.5 system-ui;letter-spacing:.06em;text-transform:uppercase;font-style:normal;box-shadow:0 1px 0 #1f6b33}
 .fz-mi .fz-ayu.on{background:linear-gradient(#7ee08a,#3aa65a)}
+
+/* Marcador en las esquinas. El retrato, las fichas y el inventario
+   tienen escalas independientes. */
+#fzov .fz-hud .fz-pc{
+  font-family:'Baloo 2',system-ui,sans-serif;color:#27183b;
+  max-width:min(224px,45vw);padding:4px 28px 4px 5px;gap:6px;
+  background:linear-gradient(115deg,#fffef5ee,#fff8e5e8);
+  border-width:2px;box-shadow:0 2px 0 #261638aa,0 4px 8px #150a3233;
+}
+#fzov .fz-hud .fz-pc.on:not(.bump){
+  animation:none;transform:scale(1.02);background:linear-gradient(#fffdf3,#fff3cc);
+  box-shadow:0 0 0 2px #fff,0 0 0 4px #542e50,0 6px 12px #27153a66;
+}
+#fzov .fz-hud .fz-pc:not(.on){opacity:1}
+#fzov .fz-pc>div>b{
+  font-size:clamp(13px,1.4vw,16px);line-height:1.1;font-weight:800;
+  white-space:normal;overflow-wrap:anywhere;text-wrap:balance;
+}
+#fzov .fz-pc>em{
+  display:grid;place-items:center;top:5px;right:4px;height:21px;min-width:21px;
+  background:#302047;color:#fff8d7;border-radius:8px;font:800 13px/1 'Baloo 2',system-ui,sans-serif;
+}
+#fzov .fz-pc .fz-st{font-variant-numeric:tabular-nums;line-height:1.1;color:#302047;gap:3px}
+#fzov .fz-pc .fz-st .fz-sl{
+  font-size:0;display:inline-block;width:15px;height:14px;flex:none;
+  background:linear-gradient(#502241 0 2px,#d33c3e 2px 4px,transparent 4px),
+    linear-gradient(#d33c3e,#d33c3e) center 6px/13px 2px no-repeat,
+    linear-gradient(90deg,transparent 2px,#c22937 2px 5px,transparent 5px 10px,#c22937 10px 13px,transparent 13px);
+}
+#fzov .fz-pc .fz-bag s{width:18px;height:18px;border-radius:5px;background:#37264d15}
+#fzov .fz-pc .fz-bag s img.fz-ii,#fzov .fz-pc .fz-st img.fz-sbb{
+  display:block;object-fit:contain;border:0;border-radius:0;background:none;
+}
+#fzov .fz-pc .fz-bag s img.fz-ii{width:100%;height:100%}
+#fzov .fz-pc .fz-st img.fz-sbb{width:18px;height:18px;margin:0}
+#fzov .fz-top #fzround{font:800 16px/1.2 'Baloo 2',system-ui,sans-serif;color:#fff5cf;background:#24153bea;border:1px solid #ffe5a1}
+@media(max-width:540px),(max-height:500px){
+  #fzov .fz-hud .fz-pc{padding:3px 23px 3px 3px;gap:4px}
+  #fzov .fz-pc>div>b{font-size:12px}
+  #fzov .fz-pc>em{min-width:17px;height:18px;right:3px;font-size:12px}
+  #fzov .fz-pc .fz-bag s{width:15px;height:15px}
+  #fzov .fz-pc .fz-st{gap:2px}
+  #fzov .fz-pc .fz-st u{font-size:13px}
+  #fzov .fz-top #fzround{font-size:14px}
+}
+
+/* En los duelos se ven ambos nombres completos. Cada botón conserva su foco
+   aunque haya otro a su lado en la misma fila. */
+.fzq .fzq-pj>b{
+  max-width:100%;padding:4px 10px;white-space:normal;overflow-wrap:anywhere;
+  text-align:center;text-wrap:balance;line-height:1.13;border-radius:14px;
+  background:linear-gradient(145deg,color-mix(in srgb,var(--c) 65%,#241335),#281a46) padding-box,var(--fq-gold) border-box;
+}
+.fzq .fzq-duo{align-items:flex-start}
+.fzq .fzq-duo .fzq-pj{flex:0 1 164px}
+.fzq .fzq-duo .fzq-vsm{margin-top:30px}
+.fzq :is(h2,h3,p){text-wrap:balance;overflow-wrap:anywhere}
+.fzq h2{margin:12px auto 6px;font:800 clamp(23px,3vw,32px)/1.08 'Baloo 2',system-ui,sans-serif;color:#fff0c2}
+.fzq p b{white-space:normal}
+.ar-ov .fzq .fz-btns .btn.fzq-b:is(.gp-focus,:focus-visible){
+  filter:none;box-shadow:0 0 0 2px #221537,0 0 0 5px #fff2b3,0 0 0 7px #ffbe45,0 9px 12px #100d3255!important;
+}
+.ar-ov .fzq .fz-btns .btn.fzq-b.gp-focus::before{display:none}
+.ar-ov .fzq .fz-btns .btn.fzq-b:active{transform:translateY(2px);filter:brightness(.94)}
+@media(max-width:540px){
+  .fzq .fzq-pj.big>b{font-size:15px;padding:4px 6px}
+  .fzq .fzq-duo{gap:6px}
+  .fzq .fzq-duo .fzq-vsm{margin-top:21px}
+}
+
+/* La fila de acciones y el botón de cámara dejan espacio al marcador. */
+#fzov .fz-top{gap:7px;padding-inline:max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right))}
+#fzov .fz-top .pz-x,#fzov .fz-rc{
+  flex:none;background:#281d46ec;border:1px solid #ffedb5aa;color:#fff9de;
+  box-shadow:inset 0 1px #fff3,0 3px 0 #180f2e88;
+}
+#fzov .fz-top #fzround{text-align:center;min-width:0;max-width:none;white-space:normal;text-wrap:balance;padding:4px 10px}
+#fzov .fz-hud .fz-pc:nth-child(-n+2){top:calc(env(safe-area-inset-top) + 63px)}
+#fzov .fz-rc{top:calc(env(safe-area-inset-top) + 158px)!important;min-height:44px}
+#fzov :is(.fz-rc,.fz-top .pz-x):is(.gp-focus,:focus-visible){outline:3px solid #ffdb60!important;outline-offset:2px}
+#fzov :is(.fz-rc,.fz-top .pz-x):active{transform:translateY(2px)}
