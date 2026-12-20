@@ -406,7 +406,7 @@
     const fxc = document.createElement('canvas'); fxc.className = 'pm-cv pm-fx'; root.appendChild(fxc); const fg = fxc.getContext('2d');
     root.insertAdjacentHTML('beforeend', `<div class="pm-load"><b>Kotodama</b><small>Pintando el mundo…</small><i></i></div>
       <div class="pm-hud"><div class="pm-zone"><small></small><b></b></div>
-      <div class="pm-mini"><canvas></canvas><div class="pm-ring"><span class="n">N</span><span class="e">E</span><span class="s">S</span><span class="o">O</span><i class="pm-needle"></i></div><div class="pm-goal"><small>Destino</small><b></b><em></em></div></div>
+      <div class="pm-mini"><canvas></canvas><div class="pm-ring"><span class="n">N</span><span class="e">E</span><span class="s">S</span><span class="o">O</span><i class="pm-needle"></i><i class="pm-needle pm-n2"></i></div><div class="pm-goal"><div class="pm-g1"><small>Objetivo principal</small><b></b><p></p><em></em></div><div class="pm-g2"><small>Encargo elegido</small><b></b><p></p><em></em></div></div></div><div class="pm-obj"><small>Objetivo</small><b></b><p></p></div>
       <div class="pm-stick"><i></i></div><button class="pm-a" aria-label="A"><b>A</b><small></small></button><div class="pm-rot"><button class="pm-rl" aria-label="Girar a la izquierda"><svg viewBox="0 0 40 40"><path d="M30 25 A12 9 0 1 1 25 12" fill="none" stroke="currentColor" stroke-width="4"/><path d="M19 6 L28 11 L21 18 Z" fill="currentColor"/></svg><b>R2</b></button><button class="pm-rr" aria-label="Girar a la derecha"><svg viewBox="0 0 40 40"><path d="M10 25 A12 9 0 1 0 15 12" fill="none" stroke="currentColor" stroke-width="4"/><path d="M21 6 L12 11 L19 18 Z" fill="currentColor"/></svg><b>R1</b></button></div><div class="pm-secret"><small>Secreto</small><b></b></div><button class="pm-exit" aria-label="Salir"><svg viewBox="0 0 20 20"><path d="M5 5 L15 15 M15 5 L5 15" stroke="currentColor" stroke-width="3" stroke-linecap="square"/></svg></button>
       <div class="pm-say"><b></b><p></p><i></i></div><div class="pm-title"><small></small><b></b><em></em></div><div class="pm-kanji"><b></b><small></small></div></div>`);
     const $ = (s) => root.querySelector(s);
@@ -422,6 +422,8 @@
     // k = cara 0..3 (0 = mirando al norte, como siempre; 2 = desde el otro lado). Secretos: scene.secrets.
     const view = { k: 0, a: 0, from: 0, to: 0, t: 1, tilt: 1, z: 1 };
     const turning = () => view.t < 1;
+    // punto del mundo → pantalla con la vista girada (para flechas y marcas dibujadas en la pantalla)
+    const toScr = (wx, wy) => { if (!(view.k || turning())) return [wx - cam.x, wy - cam.y]; const c = Math.cos(view.a), sn = Math.sin(view.a), zx = view.z, zy = view.z * view.tilt; const dx = wx - (cam.x + W / 2), dy = wy - (cam.y + Hh / 2); return [W / 2 + zx * (c * dx - sn * dy), Hh / 2 + zy * (sn * dx + c * dy)]; };
     const secOn = (q) => { try { return !q.when || !!q.when(); } catch (e) { return false; } };
     const secAlpha = (q) => { if (!secOn(q)) return 0; const caras = [].concat(q.cara); let m = 0; for (const k of caras) m = Math.max(m, Math.cos(view.a - k * Math.PI / 2)); return Math.pow(clamp(m, 0, 1), 8); };
     const secTriggers = () => { const s = scene; if (!s || !s.secrets || turning()) return []; const out = []; for (const q of s.secrets) { if (secAlpha(q) < .9) continue; const d = Math.hypot(q.x - hero.x, q.y - hero.y);
@@ -432,7 +434,7 @@
     let worldScene = null, worldPos = null; const towns = {}; const tStack = []; // pila: ciudad → templo por dentro → volver a la ciudad
     const ENS = []; let busy = 1, inv = 0, T = 0, last = performance.now();
     const PT = [], STREAK = [], BIRDS = [];
-    let wind = 1, zoneName = '', zoneT = 0, goal = null;
+    let wind = 1, zoneName = '', zoneT = 0; const goals = { main: null, side: null }; let aims = { main: null, side: null }, objKey = '';
     // ---- entrada: palanca táctil, teclado y control
     const keys = {}; let stick = null, aPress = 0; const stickEl = $('.pm-stick');
     const kd = (e) => { keys[e.key.toLowerCase()] = 1; if (e.key === ' ' || e.key === 'Enter' || e.key.toLowerCase() === 'z') { aPress = 1; e.preventDefault(); } if (e.key === 'Escape') close(); if (!e.repeat && (e.key.toLowerCase() === 'e' || e.key === 'PageDown')) turn(1); if (!e.repeat && (e.key.toLowerCase() === 'q' || e.key === 'PageUp')) turn(-1); }; const ku = (e) => { keys[e.key.toLowerCase()] = 0; };
@@ -444,7 +446,7 @@
     $('.pm-exit').addEventListener('click', () => close());
     $('.pm-rr').addEventListener('pointerdown', (e) => { e.stopPropagation(); windStart(); turn(1); }); $('.pm-rl').addEventListener('pointerdown', (e) => { e.stopPropagation(); windStart(); turn(-1); });
     let padA = 0, padR1 = 0, padR2 = 0; const input = () => { let x = 0, y = 0; if (keys.arrowleft || keys.a) x -= 1; if (keys.arrowright || keys.d) x += 1; if (keys.arrowup || keys.w) y -= 1; if (keys.arrowdown || keys.s) y += 1;
-      const gps = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; for (const gp of gps) { const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0; if (Math.hypot(ax, ay) > .25) { x += ax; y += ay; } const b = (i) => gp.buttons[i] && gp.buttons[i].pressed; if (b(14)) x -= 1; if (b(15)) x += 1; if (b(12)) y -= 1; if (b(13)) y += 1; const a = b(0); if (a && !padA) aPress = 1; padA = a; const r1 = b(5), r2 = b(7); if (r1 && !padR1) turn(1); if (r2 && !padR2) turn(-1); padR1 = r1; padR2 = r2; }
+      const gps = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; for (const gp of gps) { const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0; if (Math.hypot(ax, ay) > .25) { x += ax; y += ay; } const b = (i) => gp.buttons[i] && gp.buttons[i].pressed; if (b(14)) x -= 1; if (b(15)) x += 1; if (b(12)) y -= 1; if (b(13)) y += 1; }
       if (stick) { x += stick.dx; y += stick.dy; } const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } return { x, y, m: Math.min(1, m) }; };
     // ---- progreso del mundo: dones, rocas rotas, cofres y lugares visitados (se guarda en el aparato)
     const LS = 'kRpgMapa'; const ST = opts.state ? Object.assign(opts.state, { rotas: opts.state.rotas || {}, cofres: opts.state.cofres || {}, visto: opts.state.visto || {}, secretos: opts.state.secretos || {} }) : (() => { try { return Object.assign({ rotas: {}, cofres: {}, visto: {}, secretos: {} }, JSON.parse(localStorage.getItem(LS) || '{}')); } catch (e) { return { rotas: {}, cofres: {}, visto: {}, secretos: {} }; } })();
@@ -493,7 +495,11 @@
     const shadowAt = (sx, sy, w) => { g.fillStyle = 'rgba(20,16,40,.32)'; for (let j = -2; j <= 2; j++) { const ww = Math.round(w * Math.sqrt(1 - (j / 2.6) ** 2)); g.fillRect(Math.round(sx - ww + 2), Math.round(sy + j), ww * 2, 1); } };
     // ---- bucle
     const frame = (now) => { if (closed) return; requestAnimationFrame(frame); let dt = Math.min(.05, (now - last) / 1000); last = now; if (!scene || hold) { if (hold) drawHold(); return; } T += dt; wind = windAt(T); if ((T * 10 | 0) % 5 === 0) windSet(wind);
-      stepView(dt); if (!busy) update(dt); render(dt); };
+      stepView(dt); padPoll(); if (!busy) update(dt); render(dt); };
+    // botón A del control: se lee en cada cuadro, también con un diálogo abierto (Mario: «presionar A no avanza la conversación con Taro»).
+    // Con el mapa ocupado en otra pantalla (tienda, encargos, pausa) no cuenta, para que al volver no se repita la acción.
+    const padPoll = () => { const gps = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; let a = false; for (const gp of gps) if (gp.buttons[0] && gp.buttons[0].pressed) a = true; if (a && !padA && (sayOpen || !busy) && !overlayOpen()) aPress = 1; padA = a; let r1 = false, r2 = false; for (const gp of gps) { if (gp.buttons[5] && gp.buttons[5].pressed) r1 = true; if (gp.buttons[7] && gp.buttons[7].pressed) r2 = true; } if (!overlayOpen()) { if (r1 && !padR1) turn(1); if (r2 && !padR2) turn(-1); } padR1 = r1; padR2 = r2; };
+    const overlayOpen = () => !!document.querySelector('.rj-pause') || [...document.querySelectorAll('.pm-root')].some(r => r !== root && r.getClientRects().length);
     let hold = null; const drawHold = () => { };
     const update = (dt) => { let inp = sayOpen || turning() ? { x: 0, y: 0, m: 0 } : input(); if (inp.m && view.a) { const c = Math.cos(view.a), sn = Math.sin(view.a); inp = { x: c * inp.x + sn * inp.y, y: -sn * inp.x + c * inp.y, m: inp.m, sx: inp.x }; } const sp = (mode === 'world' ? 88 : 96) * inp.m; hero.moving = inp.m > .15; hero.t += dt;
       if (hero.moving) { const fx = inp.sx != null ? inp.sx : inp.x; if (Math.abs(fx) > .1) hero.face = fx > 0 ? 1 : -1; const vx = inp.x / (inp.m || 1) * sp * dt, vy = inp.y / (inp.m || 1) * sp * dt * .92; const ox = hero.x, oy = hero.y;
@@ -542,7 +548,7 @@
         const put = (q, wpx, left) => { if (wpx < .6) return; const sc = wpx / q.s.w; const cxs = left + wpx / 2; const m = q.m; g.setTransform(sc * m, 0, 0, view.z, cxs - sc * m * (sx - q.s.ax + q.s.w / 2), G.Y - view.z * sy); o.spr = q.s; drawObj(o, sx, sy); };
         put(A, wa, L); put(B, wb, L + wa); o.spr = s0; };
       const upT = (sx, sy, o) => { if (!VM) return; let sc = 1; if (o && o.spr && !o.k2 && o.k !== 'tree' && o.spr.w > 72) sc = 1 - (1 - clamp(o.spr.h * .62 / o.spr.w, .42, 1)) * Math.abs(Math.sin(view.a)); const X = Vx(sx, sy), Y = Vy(sx, sy); g.setTransform(sc, 0, 0, 1, X - sc * sx, Y - sy); };
-      g.imageSmoothingEnabled = turning(); g.drawImage(s.ground, cam.x, cam.y, Math.min(W, s.w - cam.x), Math.min(Hh, s.h - cam.y), Math.max(0, -cam.x), Math.max(0, -cam.y), Math.min(W, s.w - cam.x), Math.min(Hh, s.h - cam.y)); g.imageSmoothingEnabled = false;
+      { const sx0 = Math.max(0, cam.x), sy0 = Math.max(0, cam.y), sw0 = Math.min(s.w, cam.x + W) - sx0, sh0 = Math.min(s.h, cam.y + Hh) - sy0; /* escenas más chicas que la pantalla (casas, salas): recorte exacto, si no Safari/Chrome estiran el suelo */ g.imageSmoothingEnabled = turning(); if (sw0 > 0 && sh0 > 0) g.drawImage(s.ground, sx0, sy0, sw0, sh0, sx0 - cam.x, sy0 - cam.y, sw0, sh0);  g.imageSmoothingEnabled = false; }
       const r0 = Math.max(0, Math.floor((cam.y - 4) / s.BK)), r1 = Math.min(s.buckets.length - 1, Math.floor((cam.y + Hh + s.maxH) / s.BK));
       // agua animada
       if (s.gB) for (let r = Math.max(0, Math.floor(cam.y / s.BK)); r <= Math.min(s.gB.length - 1, Math.floor((cam.y + Hh) / s.BK)); r++) for (const [x, y, ph, d] of s.gB[r]) { if (x < cam.x || x > cam.x + W) continue; const v = Math.sin(T * 1.6 + ph + x * .02); if (v < .55) continue; const sx = x - cam.x, sy = y - cam.y; g.fillStyle = d < 3 ? 'rgba(255,255,255,.9)' : v > .85 ? 'rgba(235,250,255,.85)' : 'rgba(190,235,255,.6)'; const L = d < 3 ? 3 : v > .85 ? 4 : 2; g.fillRect(sx - (L >> 1), sy, L, 1); }
@@ -589,6 +595,7 @@
       if (VM) { W = W0; Hh = H0; cam.x = cx0; cam.y = cy0; g.setTransform(1, 0, 0, 1, 0, 0); }
       const lg = g.createLinearGradient(0, 0, W, Hh); lg.addColorStop(0, s.light || 'rgba(255,214,150,.10)'); lg.addColorStop(1, 'rgba(60,40,120,.08)'); g.fillStyle = lg; g.fillRect(0, 0, W, Hh);
       const vg = g.createRadialGradient(W / 2, Hh / 2, Hh * .45, W / 2, Hh / 2, Math.max(W, Hh) * .78); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(16,8,30,.38)'); g.fillStyle = vg; g.fillRect(0, 0, W, Hh);
+      if (!busy && !sayOpen) drawGoalPins();
       if ((T * 60 | 0) % 3 === 0) drawMini(); };
     // ---- minimapa con brújula
     const markCol = { ciudad: '#ffd27a', aldea: '#ffe9b0', templo: '#ff8a7a', mazmorra: '#c080ff' };
@@ -597,22 +604,62 @@
       const vc = Math.cos(view.a), vs = Math.sin(view.a); const toM = (x, y) => { const dx = (x / k - hx) * Z, dy = (y / k - hy) * Z; return [60 + vc * dx - vs * dy, 60 + vs * dx + vc * dy]; };
       (s.marks || []).concat(dungeonMarks()).forEach(m => { const [mx, my] = toM(m.x, m.y); if (mx < -4 || my < -4 || mx > 124 || my > 124) return; c.fillStyle = '#1a0f22'; c.fillRect(mx - 3, my - 3, 6, 6); c.fillStyle = markCol[m.k] || '#fff'; if (m.k === 'templo') { c.fillRect(mx - 2, my - 2, 4, 1); c.fillRect(mx - 2, my - 1, 1, 3); c.fillRect(mx + 1, my - 1, 1, 3); } else c.fillRect(mx - 2, my - 2, 4, 4); });
       if (mode === 'world') ENS.forEach(e => { if (!e.alive) return; const [mx, my] = toM(e.x, e.y); c.fillStyle = '#b070ff'; c.fillRect(mx - 1, my - 1, 2, 2); });
-      if (goal && goal.scene === s.id) { const [mx, my] = toM(goal.x, goal.y); const pul = 2 + (T * 4 % 2); c.fillStyle = '#fff3a0'; c.fillRect(mx - pul, my - .5, pul * 2, 1); c.fillRect(mx - .5, my - pul, 1, pul * 2); }
+      [['side', '#7fe0ff'], ['main', '#ffd84a']].forEach(([k, col]) => { const a = aims[k]; if (!a) return; let [mx, my] = toM(a.x, a.y); const dx = mx - 60, dy = my - 60, d = Math.hypot(dx, dy); if (d > 52) { mx = 60 + dx / d * 52; my = 60 + dy / d * 52; c.save(); c.translate(mx, my); c.rotate(Math.atan2(dy, dx)); c.fillStyle = '#1a0f22'; c.beginPath(); c.moveTo(6, 0); c.lineTo(-4, -5); c.lineTo(-4, 5); c.closePath(); c.fill(); c.fillStyle = col; c.beginPath(); c.moveTo(4, 0); c.lineTo(-2.5, -3.2); c.lineTo(-2.5, 3.2); c.closePath(); c.fill(); c.restore(); return; } const pul = 3 + (T * 4 % 2); c.fillStyle = '#1a0f22'; c.fillRect(mx - pul - 1, my - 2, pul * 2 + 2, 4); c.fillRect(mx - 2, my - pul - 1, 4, pul * 2 + 2); c.fillStyle = col; c.fillRect(mx - pul, my - 1, pul * 2, 2); c.fillRect(mx - 1, my - pul, 2, pul * 2); });
       // flecha del héroe
       c.save(); c.translate(60, 60); const ang = hero.face > 0 ? 0 : Math.PI; c.rotate(ang); c.fillStyle = '#1a0f22'; c.beginPath(); c.moveTo(6, 0); c.lineTo(-4, -5); c.lineTo(-2, 0); c.lineTo(-4, 5); c.closePath(); c.fill(); c.fillStyle = '#ffd27a'; c.beginPath(); c.moveTo(4.5, 0); c.lineTo(-3, -3.5); c.lineTo(-1.2, 0); c.lineTo(-3, 3.5); c.closePath(); c.fill(); c.restore();
       const ring = $('.pm-ring'); const rd = Math.round(view.a * 180 / Math.PI); if (ring._rd !== rd) { ring._rd = rd; ring.style.transform = rd ? `rotate(${rd}deg)` : ''; ring.style.setProperty('--rr', `${-rd}deg`); }
       // aguja de la brújula hacia el destino
-      const nd = $('.pm-needle'), gEl = $('.pm-goal'); if (goal) { let gx = goal.x, gy = goal.y; if (goal.scene !== s.id) { const ex = (s.exitTo || {}); gx = ex.x != null ? ex.x : hero.x; gy = ex.y != null ? ex.y : hero.y + 100; } const a = Math.atan2(gy - hero.y, gx - hero.x); nd.style.transform = `rotate(${a * 180 / Math.PI + 90}deg)`; nd.style.opacity = 1; const dist = Math.round(Math.hypot(gx - hero.x, gy - hero.y) / 6); gEl.querySelector('b').textContent = goal.name; gEl.querySelector('em').textContent = dist < 4 ? 'Aquí' : dist + ' pasos'; gEl.classList.add('on'); } else { nd.style.opacity = 0; gEl.classList.remove('on'); } };
+      goalHud(); };
     // ---- mazmorras de otro hilo (K.rpgM)
     const dungeonMarks = () => { if (mode !== 'world') return []; try { return (K.rpgM && K.rpgM.dungeons ? K.rpgM.dungeons() : []).map(d => ({ x: d.x, y: d.y, k: 'mazmorra', id: d.id })); } catch (e) { return []; } };
     const enterDungeon = async (tr) => { if (K.rpgM && K.rpgM.enter) { await transBattle(tr); root.style.visibility = 'hidden'; try { await K.rpgM.enter(tr.dungeon); } catch (e) { } root.style.visibility = ''; await iris(true); } };
-    const refreshGoal = () => { let tk = null; try { tk = K.rpgM && K.rpgM.track ? K.rpgM.track() : null; } catch (e) { } if (tk && tk.x != null) { goal = { x: tk.x, y: tk.y, name: tk.name || '', scene: tk.scene || (tk.place && PLACES[tk.place] && !tk.inTown ? 'mundo' : tk.scene || 'mundo') }; if (tk.place && PLACES[tk.place] && tk.x == null) { goal.x = PLACES[tk.place].x; goal.y = PLACES[tk.place].y; } return; } if (tk && tk.place && PLACES[tk.place]) { const p = PLACES[tk.place]; goal = { x: p.x, y: p.y, name: tk.name || p.name, scene: 'mundo' }; return; } if (opts.goal) { const p = PLACES[opts.goal]; if (p) goal = { x: p.x, y: p.y, name: p.name, scene: 'mundo' }; return; } const nx = ['gion', 'bosque', 'kurama', 'rio', 'inari', 'asakusa', 'zojoji', 'aokigahara', 'ryugu', 'fuji'].find(k => !ST.visto[k]); if (nx) { const p = PLACES[nx]; goal = { x: p.x, y: p.y, name: p.name, scene: 'mundo' }; } else goal = null; };
-    setInterval(() => { if (!closed) refreshGoal(); }, 1000);
+    // ---- objetivos (Mario 2026-12-20: «siempre debo tener un objetivo principal claro, además de los secundarios»)
+    // main = la historia (opts.mainGoal() de rpg-juego.js: {title, place, scene, x, y, trig(sceneId)}); side = el encargo que eligió seguir (K.rpgM.track()).
+    const placeOfScene = (id) => { for (const [k, p] of Object.entries(PLACES)) if (p.town === id) return k; const m = /^(?:hondo|casa)-([a-z]+)/.exec(id || ''); return m && PLACES[m[1]] ? m[1] : null; };
+    const sceneName = (id) => { const pl = placeOfScene(id); return (towns[id] && towns[id].name) || (pl && PLACES[pl].name) || ''; };
+    // a dónde apunta un objetivo desde aquí: al punto si está en esta escena, a la ciudad en el mundo, a la puerta o a la salida en una ciudad
+    const aimOf = (gl) => { if (!gl || !scene) return null; const sid = mode === 'world' ? 'mundo' : scene.id;
+      if (gl.trig) { let t = null; try { t = gl.trig(sid); } catch (e) { } if (t) return { x: t.x, y: t.y, how: 'here' }; }
+      if (gl.who && mode === 'town' && scene.AC) { const a = scene.AC.find(q => q.id === gl.who); if (a) return { x: a.x, y: a.y, how: 'who', name: a.name }; }
+      const inTown = gl.place && PLACES[gl.place] && PLACES[gl.place].town; // encargo en una ciudad: se entra a la ciudad, no a una marca
+      if (!inTown && (gl.scene || 'mundo') === sid && gl.x != null) return { x: gl.x, y: gl.y, how: 'here' };
+      if (mode === 'world') { const pl = gl.place && PLACES[gl.place] ? gl.place : placeOfScene(gl.scene); const p = pl && PLACES[pl]; if (p) return { x: p.x, y: p.y, how: 'go', name: p.name }; if (gl.x != null) return { x: gl.x, y: gl.y, how: 'go' }; return null; }
+      // en una ciudad: el objetivo está aquí mismo (encargo con alguien de aquí)
+      if (gl.place && placeOfScene(scene.id) === gl.place && !gl.scene && scene.id === (PLACES[gl.place] || {}).town) return { x: hero.x, y: hero.y, how: 'near' };
+      const d = (scene.triggers || []).find(t => t.town && t.town === gl.scene); if (d) return { x: d.x, y: d.y, how: 'door', name: d.label };
+      const ex = (scene.exits && scene.exits[0]) || scene.exitTo || {}; return { x: ex.x != null ? ex.x : hero.x, y: ex.y != null ? ex.y : hero.y + 100, how: 'exit' }; };
+    const stepOf = (gl, a) => { if (!a) return gl.step || ''; const dest = gl.placeName || (gl.place && PLACES[gl.place] && PLACES[gl.place].name) || sceneName(gl.scene) || '';
+      if (a.how === 'here') return gl.trig ? 'Llega a la marca dorada y aprieta A' : gl.step || 'Llega a la marca';
+      if (a.how === 'who') return gl.step || ('Habla con ' + a.name);
+      if (a.how === 'near') return gl.step || 'Está aquí, en ' + (scene.name || '');
+      if (a.how === 'door') return (a.name || 'Entra') + (gl.step ? ' · ' + gl.step : '');
+      if (a.how === 'exit') return (/^(casa|hondo)-/.test(scene.id) ? 'Sal por la puerta' : 'Sal de ' + (scene.name || 'aquí') + ' por el camino') + (dest ? '. Destino: ' + dest : '');
+      return 'Ve a ' + dest + (gl.step ? ' · ' + gl.step : ''); };
+    const pasos = (a) => { if (!a || a.how === 'near') return ''; const d = Math.round(Math.hypot(a.x - hero.x, a.y - hero.y) / 6); return d < 4 ? 'Aquí' : d + ' pasos'; };
+    const refreshGoal = () => { let tk = null; try { tk = K.rpgM && K.rpgM.track ? K.rpgM.track() : null; } catch (e) { }
+      goals.side = tk && (tk.x != null || tk.place) ? { title: tk.name || 'Encargo', step: tk.step || '', place: tk.place && PLACES[tk.place] ? tk.place : null, scene: tk.scene || null, x: tk.x, y: tk.y, who: tk.who || null } : null;
+      let m = null; try { m = opts.mainGoal ? opts.mainGoal() : null; } catch (e) { }
+      if (!m && opts.goal && PLACES[opts.goal]) m = { title: 'Historia', place: opts.goal };
+      if (!m) { const nx = ['gion', 'bosque', 'kurama', 'rio', 'inari', 'asakusa', 'zojoji', 'aokigahara', 'ryugu', 'fuji'].find(k => !ST.visto[k]); if (nx) m = { title: 'Explora', place: nx }; }
+      goals.main = m; aims = { main: aimOf(goals.main), side: aimOf(goals.side) };
+      // cartel grande cuando cambia el objetivo principal (al abrir el mapa, al terminar un capítulo)
+      const key = m ? m.title + '|' + (m.place || '') : ''; if (key && key !== objKey && scene && !busy) { objKey = key; const o = $('.pm-obj'); o.querySelector('b').textContent = m.title; o.querySelector('p').textContent = stepOf(m, aims.main); o.classList.remove('on'); void o.offsetWidth; o.classList.add('on'); try { SX.sel && SX.sel(); } catch (e) { } } };
+    const goalHud = () => { const gEl = $('.pm-goal'); [['main', '.pm-needle:not(.pm-n2)', '.pm-g1'], ['side', '.pm-n2', '.pm-g2']].forEach(([k, nq, bq]) => { const gl = goals[k], a = aims[k], nd = $(nq), box = $(bq);
+        if (!gl) { nd.style.opacity = 0; box.style.display = 'none'; return; } box.style.display = '';
+        if (a && a.how !== 'near') { const an = Math.atan2(a.y - hero.y, a.x - hero.x); nd.style.transform = `rotate(${an * 180 / Math.PI + 90}deg)`; nd.style.opacity = 1; } else nd.style.opacity = 0;
+        box.querySelector('b').textContent = gl.title; box.querySelector('p').textContent = stepOf(gl, a); box.querySelector('em').textContent = pasos(a); });
+      gEl.classList.toggle('on', !!(goals.main || goals.side)); };
+    // flecha dorada sobre el objetivo en pantalla, o en el borde apuntando hacia él (azul = encargo)
+    const drawGoalPins = () => { [['side', '#7fe0ff', '#2a6a9a'], ['main', '#ffd84a', '#a8641a']].forEach(([k, col, dk]) => { const a = aims[k]; if (!a || a.how === 'near') return; const P0 = toScr(a.x, a.y); let sx = P0[0], sy = P0[1] - 30 - Math.abs(Math.sin(T * 3)) * 5; const m = 18, on = sx > m && sx < W - m && sy > m && sy < Hh - m;
+        if (on) { g.fillStyle = '#1a0f22'; g.beginPath(); g.moveTo(sx - 8, sy - 10); g.lineTo(sx + 8, sy - 10); g.lineTo(sx, sy + 2); g.closePath(); g.fill(); g.fillStyle = col; g.beginPath(); g.moveTo(sx - 6, sy - 9); g.lineTo(sx + 6, sy - 9); g.lineTo(sx, sy - 1); g.closePath(); g.fill(); g.fillStyle = dk; g.fillRect(Math.round(sx - 1), Math.round(sy - 8), 2, 3); return; }
+        const cx = W / 2, cy = Hh / 2, dx = P0[0] - cx, dy = P0[1] - cy, an = Math.atan2(dy, dx); const kx = (cx - m) / Math.max(1e-3, Math.abs(Math.cos(an))), ky = (cy - m) / Math.max(1e-3, Math.abs(Math.sin(an))), r = Math.min(kx, ky); const ex = cx + Math.cos(an) * r, ey = cy + Math.sin(an) * r; const pu = 1 + Math.sin(T * 6) * .12;
+        g.save(); g.translate(Math.round(ex), Math.round(ey)); g.rotate(an); g.scale(pu, pu); g.fillStyle = '#1a0f22'; g.beginPath(); g.moveTo(11, 0); g.lineTo(-7, -9); g.lineTo(-3, 0); g.lineTo(-7, 9); g.closePath(); g.fill(); g.fillStyle = col; g.beginPath(); g.moveTo(8, 0); g.lineTo(-5, -6.5); g.lineTo(-1.5, 0); g.lineTo(-5, 6.5); g.closePath(); g.fill(); g.restore(); }); };
+    setInterval(() => { if (!closed) refreshGoal(); }, 500);
     // ---- transición épica de pelea: tajo de katana, la pantalla se parte y estalla en pixeles
     const snap = () => { const c = document.createElement('canvas'); c.width = W; c.height = Hh; c.getContext('2d').drawImage(cv, 0, 0); return c; };
     const anim = (ms, fn) => new Promise(res => { const t0 = performance.now(); const st = (now) => { const k = Math.min(1, (now - t0) / ms); fn(k, now - t0); if (k < 1 && !closed) requestAnimationFrame(st); else res(); }; requestAnimationFrame(st); });
     const kanji = (k, sub) => { const e = $('.pm-kanji'); e.querySelector('b').textContent = k; e.querySelector('small').textContent = sub; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); };
-    const transBattle = async (en) => { root.classList.add('pm-trans'); const shot = snap(); SX.battle(); const hx = hero.x - cam.x, hy = hero.y - cam.y - 30; const ex = en ? (en.x - cam.x) : hx + 20, ey = en ? en.y - cam.y - 24 : hy; const cx = (hx + ex) / 2, cy = (hy + ey) / 2;
+    const transBattle = async (en) => { root.classList.add('pm-trans'); const shot = snap(); SX.battle(); const HP = toScr(hero.x, hero.y), EP = en ? toScr(en.x, en.y) : null; const hx = HP[0], hy = HP[1] - 30; const ex = EP ? EP[0] : hx + 20, ey = EP ? EP[1] - 24 : hy; const cx = (hx + ex) / 2, cy = (hy + ey) / 2;
       fg.setTransform(1, 0, 0, 1, 0, 0);
       // 1) congelar: destellos en negativo
       await anim(380, (k) => { fg.clearRect(0, 0, W, Hh); fg.drawImage(shot, 0, 0); const f = Math.floor(k * 6); if (f % 2 === 0) { fg.globalCompositeOperation = 'difference'; fg.fillStyle = '#fff'; fg.fillRect(0, 0, W, Hh); fg.globalCompositeOperation = 'source-over'; } fg.fillStyle = `rgba(20,0,30,${k * .4})`; fg.fillRect(0, 0, W, Hh); });
