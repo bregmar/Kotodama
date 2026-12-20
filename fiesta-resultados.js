@@ -11,7 +11,11 @@ const G = K.games = K.games || {};
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const tone = (...a) => { try { K.sfx && K.sfx.on && K.tone && K.tone(...a); } catch (e) { } };
 const thump = (k) => { tone(110 - k * 8, 0, .3, 'sine', .16, 60); tone(660 + k * 90, 0, .09, 'triangle', .05); };
-const fanfare = () => [0, 4, 7, 12].forEach((s, j) => setTimeout(() => tone(523 * Math.pow(2, s / 12), 0, .35, 'triangle', .07), j * 85));
+// Un golpe por puesto y una sola cadencia de cierre, incluso con cuatro ganadores.
+// Cada nota comprueba que seguimos aquí por si se pulsó Seguir a mitad del acorde.
+const fanfare = o => [0, 4, 7, 12].forEach((s, j) => setTimeout(() => {
+  if (o.isConnected && !document.hidden) tone(523 * Math.pow(2, s / 12), 0, .35, 'triangle', .07);
+}, j * 85));
 const img = (c) => G._fzImg ? G._fzImg(c) : '';
 const cut = (c) => c && c.pj ? 'img/fiesta/pj-cut/' + c.pj + '.webp' : null;
 // colores del número: oro, plata, bronce, acero
@@ -30,18 +34,47 @@ const SPARK = `<svg viewBox="0 0 20 20"><path d="M10 0 C11 7 13 9 20 10 C13 11 1
 const off = () => { try { return localStorage.kFzRes === '0'; } catch (e) { return false; } };
 const show = ({ rows, skip, dbl, head }) => {
   const o = document.createElement('div'); o.className = 'ar-ov fzr-ov';
-  const n = rows.length, ord = rows.map((r, k) => k), delay = (k) => .25 + (n - 1 - k) * .32; // del último al primero
-  o.innerHTML = `<div class="modal fzr n${n}"><div class="fzr-hd"><i class="fzr-ln"></i><span class="fzr-kj">結果</span><h2>RESULTADOS</h2><i class="fzr-ln r"></i></div>${skip ? '<div class="fzr-skip">Minijuego saltado</div>' : ''}${head ? `<div class="fzr-team" style="--c:${esc(head.c)}">${esc(head.t)}</div>` : ''}
+  const n = rows.length, ord = rows.map((r, k) => k);
+  const places = [...new Set(rows.map(r => r.rank))].sort((a, b) => b - a);
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const delay = rank => reduced ? 0 : 200 + 380 * places.indexOf(rank) + (rank === 0 && places.length > 1 ? 240 : 0);
+  const shared = rows.filter(r => r.rank === 0).length > 1;
+  o.innerHTML = `<div class="modal fzr n${n}${shared ? ' shared' : ''}"><div class="fzr-hd"><i class="fzr-ln"></i><span class="fzr-kj">結果</span><h2>RESULTADOS</h2><i class="fzr-ln r"></i></div>${skip ? '<div class="fzr-skip">Minijuego saltado</div>' : ''}${head ? `<div class="fzr-team" style="--c:${esc(head.c)}">${esc(head.t)}</div>` : ''}
     <div class="fzr-row">${ord.map(k => { const r = rows[k], ct = cut(r.c), rk = Math.min(3, r.rank);
-      return `<div class="fzr-p r${r.rank + 1}${ct ? '' : ' flat'}" style="--c:${r.color};--d:${delay(k).toFixed(2)}s">
+      return `<div class="fzr-p r${r.rank + 1}${ct ? '' : ' flat'}" style="--c:${r.color};--d:${delay(r.rank)}ms">
         ${r.rank === 0 ? `<div class="fzr-rays"></div>` : ''}
         <div class="fzr-med m${rk}"><div class="fzr-disc"></div><div class="fzr-pop"><img src="${esc(ct || img(r.c))}" alt=""></div>${r.rank === 0 ? CROWN + `<i class="fzr-sp s1">${SPARK}</i><i class="fzr-sp s2">${SPARK}</i><i class="fzr-sp s3">${SPARK}</i>` : ''}${num(r.rank + 1, rk)}</div>
         <div class="fzr-nm">${esc(r.name)}</div>
-        <div class="fzr-pt"><i class="fzr-coin"></i><b data-v="${r.pts}">+${r.pts}</b>${dbl ? '<small>×2</small>' : ''}</div></div>`; }).join('')}</div>
+        <div class="fzr-pt"><i class="fzr-coin"></i><b data-v="${r.pts}" aria-label="+${r.pts}">+${reduced ? r.pts : 0}</b>${dbl ? '<small>×2</small>' : ''}</div></div>`; }).join('')}</div>
     <button class="fzr-ok" id="ok">Seguir</button></div>`;
   document.body.appendChild(o);
-  // sonido y números que cuentan cuando aparece cada medallón
-  ord.forEach(k => setTimeout(() => { if (!o.isConnected) return; thump(n - 1 - k); const b = o.querySelectorAll('.fzr-pt b')[k]; if (b && K.countUp && rows[k].pts > 0) { try { b.textContent = '+0'; K.countUp(b, 0, rows[k].pts); } catch (e) { b.textContent = '+' + rows[k].pts; } } if (rows[k].rank === 0) setTimeout(fanfare, 180); }, delay(k) * 1000 + 220));
+  // Una sola línea de tiempo para todos los contadores. Al volver de otra
+  // pestaña se muestran los totales sin reproducir de golpe los sonidos atrasados.
+  const labels = o.querySelectorAll('.fzr-pt b'), start = performance.now();
+  const beats = places.map(rank => delay(rank) + 220);
+  let next = 0;
+  const tick = now => {
+    if (!o.isConnected) return;
+    const elapsed = now - start;
+    while (next < beats.length && elapsed >= beats[next]) {
+      if (!document.hidden && elapsed - beats[next] < 150) thump(next);
+      next++;
+    }
+    let counting = false;
+    rows.forEach(({ rank, pts }, i) => {
+      const age = elapsed - delay(rank) - 220;
+      if (age < 0) { counting = true; return; }
+      const t = Math.min(1, age / 360);
+      const amount = '+' + Math.round(pts * t * (2 - t));
+      if (labels[i].textContent !== amount) labels[i].textContent = amount;
+      if (t < 1) counting = true;
+    });
+    if (counting) requestAnimationFrame(tick);
+  };
+  if (!reduced) requestAnimationFrame(tick);
+  if (places.includes(0)) setTimeout(() => {
+    if (o.isConnected && !document.hidden) fanfare(o);
+  }, reduced ? 0 : delay(0) + 440);
   return o;
 };
 G.FZ_RES = { show, off };
