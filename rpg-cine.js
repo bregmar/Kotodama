@@ -14,7 +14,7 @@
   // ------------------------------------------------------------------ sonido del video (WebAudio: en iPad el video va mudo)
   const loadAud = (src) => AUD[src] || (AUD[src] = fetch(src + '.m4a').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => { const a = E.ac(); if (!a) return no(); a.decodeAudioData(b, ok, no); })).catch(() => null));
   const playAud = (buf, at = 0) => { const a = E.ac(); if (!a || !buf) return null; try { if (a.state === 'suspended') a.resume(); const s = a.createBufferSource(), g = a.createGain(); s.buffer = buf; g.gain.value = .9; s.connect(g); g.connect(a.destination); s.start(0, at); return { stop: () => { try { g.gain.setTargetAtTime(0, a.currentTime, .08); s.stop(a.currentTime + .4); } catch (e) { } } }; } catch (e) { return null; } };
-  const vidOn = () => { try { return localStorage.kRpgCine !== '0'; } catch (e) { return true; } };
+  const vidOn = () => { try { return !new URLSearchParams(location.search).has('sinvideo') && localStorage.kRpgCine !== '0'; } catch (e) { return true; } };
 
   // ------------------------------------------------------------------ el video a pantalla completa, con franjas de cine
   const css = document.createElement('style'); css.textContent = `
@@ -53,21 +53,86 @@
     clearTimeout(guard); guard = setTimeout(end, (v.duration || 14) * 1000 + 1500);
     snd = playAud(buf, v.currentTime); el.classList.add('on'); setTimeout(() => el.classList.add('sk'), 1200);
   });
-  const prefetch = (fx) => { const s = LIB[fx]; if (!s || !s.vid || s._pf) return; s._pf = 1; try { fetch(s.vid + '.mp4').catch(() => { }); loadAud(s.vid); } catch (e) { } };
+  const prefetch = (fx) => { const s = LIB[fx]; if (!vidOn() || !s || !s.vid || s._pf) return; s._pf = 1; try { fetch(s.vid + '.mp4').catch(() => { }); loadAud(s.vid); } catch (e) { } };
 
   // ------------------------------------------------------------------ herramientas para los remates en el juego
   // nubes que se abren en lo alto del campo (se dibujan en pixeles del juego)
-  const skyHole = (ctx, o) => { const st = { open: 0, a: 1, x: o.x, col: o.col || [255, 226, 140] }; const rm = ctx.addDraw((g, dt, T) => { const W = ctx.W, H = ctx.H, cx = Math.round(st.x - ctx.camX), cy = Math.round(H * .02); const R = st.open * W * .34;
+  // Todas las proyecciones del suelo y del cielo se pintan antes de las siluetas.
+  const fondo = (ctx, fn) => ctx.addGround ? ctx.addGround(fn) : ctx.addDraw(fn);
+  const skyHole = (ctx, o) => { const st = { open: 0, a: 1, x: o.x, col: o.col || [255, 226, 140] }; const rm = fondo(ctx, (g, dt, T) => { const W = ctx.W, H = ctx.H, cx = Math.round(st.x - ctx.camX), cy = Math.round(H * .02); const R = st.open * W * .34;
       g.globalAlpha = st.a; // nubes oscuras en franja
       for (let i = 0; i < 70; i++) { const px = ((E.hash(i, 3) * 1.4 - .2) * W), py = E.hash(i, 5) * H * .2 - 6, r = 8 + E.hash(i, 7) * 18; const dx = (px - cx) / 1.7, d = Math.hypot(dx, py - cy); if (d < R) continue; const push = R > 0 ? Math.max(0, 1 - (d - R) / 40) * 6 : 0; g.fillStyle = i % 3 ? '#2a1d44' : '#3d2c5a'; const x = px + Math.sign(dx) * push + Math.sin(T * .6 + i) * 2; g.beginPath(); g.ellipse(Math.round(x), Math.round(py - push * .4), r, r * .55, 0, 0, 6.3); g.fill(); g.fillStyle = `rgba(${st.col.join(',')},${clamp(1 - (d - R) / 30, 0, 1) * .55 * st.open})`; g.fillRect(Math.round(x - r * .6), Math.round(py + r * .35), Math.round(r * 1.2), 1); }
       if (st.open > 0) { g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 9; i++) { const a = -.5 + i * .125 + Math.sin(T * .8 + i) * .02; const al = (.05 + Math.sin(T * 2 + i * 1.3) * .02) * st.open; g.fillStyle = `rgba(${st.col.join(',')},${al})`; g.beginPath(); g.moveTo(cx - R * .6, cy); g.lineTo(cx + R * .6, cy); g.lineTo(cx + Math.sin(a) * H * 1.4 + R * .3, H); g.lineTo(cx + Math.sin(a) * H * 1.4 - R * .3, H); g.fill(); } }
     }); st.rm = rm; return st; };
-  // grietas que corren por el suelo desde el punto del golpe
-  const cracks = (ctx, x, y, col = '#fff1b0', n = 9, len = 1) => { const L = []; for (let i = 0; i < n; i++) { let px = x, py = y; const a = (i / n) * 6.28 + rnd(-.2, .2), pts = [[px, py]]; for (let k = 0; k < 9; k++) { const aa = a + rnd(-.5, .5); px += Math.cos(aa) * rnd(5, 11) * len; py += Math.sin(aa) * rnd(1.5, 3.5) * len; pts.push([px, py]); } L.push(pts); }
-    const st = { k: 0, a: 1 }; const rm = ctx.addDraw((g) => { const cam = ctx.camX; g.globalAlpha = st.a; for (const pts of L) { const m = Math.max(1, Math.floor(pts.length * st.k)); for (let i = 1; i < m; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]; const s = Math.max(1, Math.hypot(x1 - x0, y1 - y0)); for (let t = 0; t <= s; t++) { const X = Math.round(x0 + (x1 - x0) * t / s - cam), Y = Math.round(y0 + (y1 - y0) * t / s); g.fillStyle = '#1a0f22'; g.fillRect(X, Y, 2, 2); g.fillStyle = col; g.fillRect(X, Y, 1, 1); } } } });
-    ctx.tween(.35, k => { st.k = k; }); return { fade: (d = .6) => ctx.tween(d, k => { st.a = 1 - k; }).then(rm) }; };
+  // Caldera en perspectiva. Cada losa tiene una cara iluminada y una base de basalto.
+  const cracks = (ctx, x, y, col = '#fff1b0', n = 9, len = 1) => {
+    const radio = Math.min(ctx.W * .29, 52 * len);
+    const origen = Math.ceil(radio * 1.55), base = Math.ceil(radio * .5);
+    const mapa = new Px(origen * 2, base * 2), rocas = [];
+    const color = HX(col), tinta = [40, 20, 49], brasa = [255, 120, 43];
+    const punto = (a, r) => [origen + Math.cos(a) * r, base + Math.sin(a) * r * .28];
+    // Tallar la superficie una vez en la cuadrícula del juego. El borde se bifurca
+    // fuera de la zona caliente, con piedra a contraluz hacia el espectador.
+    for (let i = 0; i < n; i++) {
+      const a = (i + .09 * Math.sin(i * 13)) * Math.PI * 2 / n;
+      const r = radio * (.73 + .23 * Math.sin(i * 17));
+      let desde = [origen, base];
+      for (let j = 1; j <= 6; j++) {
+        const hasta = punto(a + .11 * Math.sin(i + j * 3.7), r * j * .25);
+        mapa.line(...desde, ...hasta, tinta, j < 4 ? 3 : 2);
+        mapa.line(desde[0], desde[1] - 1, hasta[0], hasta[1] - 1, j < 3 ? color : brasa);
+        if (j === 4) mapa.line(...hasta, ...punto(a + .25, r * 1.23), tinta);
+        desde = hasta;
+      }
+      const [u, v] = punto(a, r * .57);
+      rocas.push({ x: u - origen, y: v - base, ancho: 2 + i % 4, alto: 8 + i * 13 % 21 });
+    }
+    for (let i = 0; i < n; i++) {
+      const a = i * Math.PI * 2 / n, b = a + 5.7 / n, r = radio * (.52 + .19 * Math.cos(i * 3));
+      const borde = [punto(a, r * .35), punto(a, r), punto((a + b) / 2, r * 1.22),
+        punto(b, r * .82), punto(b, r * .44)];
+      mapa.poly(borde.map(([u, v]) => [u, v + 3]), tinta, { flat: 1 });
+      mapa.poly(borde, i % 2 ? [100, 56, 67] : [74, 40, 63], { flat: 1 });
+      mapa.line(...borde[0], ...borde[4], color, 2);
+      mapa.line(...borde[1], ...borde[2], [218, 110, 68]);
+    }
+    const suelo = mapa.canvas(), st = { k: 0, a: 1 };
+    const rm = fondo(ctx, pinta);
+    function pinta(g) {
+      const cx = Math.round(x - ctx.camX), cy = Math.round(y);
+      const k = ease(Math.min(1, st.k * 2.8)), salto = 4 * st.k * (1 - st.k);
+      const rx = Math.round(origen * k), ry = Math.round(base * k);
+      g.globalAlpha = st.a;
+      if (rx && ry) g.drawImage(suelo, cx - rx, cy - ry, rx * 2, ry * 2);
+      g.fillStyle = '#fffbd3';
+      g.fillRect(cx - 12, cy - 1, 24, 2);
+      // Abanico de luz. Primero sube una corona, luego se abre y cae en chispas.
+      g.globalCompositeOperation = 'lighter';
+      for (let i = -4; i <= 4; i++) {
+        const altura = Math.round(salto * (54 - Math.abs(i) * 6 + (i % 2) * 9));
+        for (let j = 0; j < altura; j++) {
+          const t = j / altura, w = Math.ceil((1 - t) * 4);
+          const u = cx + Math.round(i * (3 + t * radio * .15) * k);
+          g.globalAlpha = st.a * (1 - t) * .62;
+          g.fillStyle = col;
+          g.fillRect(u - w, cy - j, w * 2, 1);
+          g.fillStyle = '#fff2cd'; g.fillRect(u, cy - j, 1, 1);
+        }
+      }
+      g.globalCompositeOperation = 'source-over';
+      g.globalAlpha = st.a;
+      for (const roca of rocas) {
+        const px = cx + Math.round(roca.x * (k + st.k)), py = cy + Math.round(roca.y * k - salto * roca.alto);
+        g.fillStyle = '#351e3d'; g.fillRect(px, py, roca.ancho, 3);
+        g.fillStyle = col; g.fillRect(px, py, roca.ancho - 1, 1);
+        g.fillStyle = '#fff8cc'; g.fillRect(px, py - Math.round(salto * 7), 1, 2);
+      }
+    }
+    ctx.tween(.74, k => { st.k = k; });
+    return { fade: (d = .6) => ctx.tween(d, k => { st.a = 1 - k; }).then(rm) };
+  };
   // anillo de choque aplastado (perspectiva), grueso
-  const shock = (ctx, x, y, col, R, d) => { const st = { t: 0 }; const rm = ctx.addDraw((g, dt) => { st.t += dt; const k = st.t / d; if (k >= 1) return; const r = R * ease(k), cx = Math.round(x - ctx.camX); g.globalAlpha = 1 - k; g.fillStyle = col; const w = Math.max(1, Math.round(4 * (1 - k))); for (let a = 0; a < 6.283; a += 1.2 / Math.max(8, r)) g.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(y + Math.sin(a) * r * .32), w + 1, w); }); setTimeout(rm, d * 1000 + 50); };
+  const shock = (ctx, x, y, col, R, d) => { const st = { t: 0 }; const rm = fondo(ctx, (g, dt) => { st.t += dt; const k = st.t / d; if (k >= 1) return; const r = R * ease(k), cx = Math.round(x - ctx.camX); g.globalAlpha = 1 - k; g.fillStyle = col; const w = Math.max(1, Math.round(4 * (1 - k))); for (let a = 0; a < 6.283; a += 1.2 / Math.max(8, r)) g.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(y + Math.sin(a) * r * .32), w + 1, w); }); setTimeout(rm, d * 1000 + 50); };
   const launch = (ctx, t, h, d = .7) => ctx.tween(d, k => { t.dy = -Math.sin(k * Math.PI) * h; t.dx = Math.sin(k * Math.PI * 4) * 2; }).then(() => { t.dy = 0; t.dx = 0; });
   const rise = (ctx, x, y, w, col, n = 40) => { const P = []; for (let i = 0; i < n; i++) P.push({ x: x + rnd(-w, w), y: y - rnd(0, 120), v: rnd(.4, 1.4), l: rnd(.6, 1.4) }); const rm = ctx.addDraw((g, dt) => { let alive = 0; for (const p of P) { p.l -= dt; if (p.l <= 0) continue; alive++; p.y -= p.v; g.globalAlpha = clamp(p.l, 0, 1); g.fillStyle = Math.random() < .3 ? '#ffffff' : col; g.fillRect(Math.round(p.x - ctx.camX), Math.round(p.y), 1 + (p.v > 1 ? 1 : 0), 1); } if (!alive) setTimeout(rm, 0); }); };
   // sprite gigante teñido y con brillo
@@ -83,34 +148,52 @@
     g.putImageData(d, 0, 0); PXC.set(key, c); return c; };
 
   // espada colosal (la del juego, más grande y detallada que la de la pelea)
-  let SWORD = null; const swordSpr = () => { if (SWORD) return SWORD; const w = 56, h = 260, cx = 28, p = new Px(w, h); const S = ramp('#e4ecf8'), Gd = ramp('#f0c04a'), Rd = ramp('#c8303c'), Dk = ramp('#2a2a3a');
+  let SWORD = null; const swordSpr = () => { if (SWORD) return SWORD; const w = 56, h = 260, cx = 28, p = new Px(w, h); p.dith = 0; const S = ramp('#e4ecf8'), Gd = ramp('#f0c04a'), Rd = ramp('#c8303c'), Dk = ramp('#2a2a3a');
     p.ell(cx, 7, 6, 6, Gd); p.ell(cx, 7, 2.5, 2.5, Rd); p.rr(cx - 4.5, 12, 9, 44, 2, Rd); for (let y = 15; y < 54; y += 5) { p.line(cx - 4, y, cx + 4, y + 3, Dk[2]); p.line(cx - 4, y + 3, cx + 4, y, Gd[3]); }
     p.ell(cx, 61, 20, 6.5, Gd); p.ell(cx, 61, 8, 2.5, Gd[1], { flat: 1 }); for (let k = 0; k < 8; k++) { const a = k * .785; p.set(cx + Math.cos(a) * 15, 61 + Math.sin(a) * 4.5, Gd[4]); }
     p.rr(cx - 7, 66, 14, 8, 1, Gd);
-    p.poly([[cx - 10, 74], [cx + 10, 74], [cx + 9, 228], [cx, 259], [cx - 9, 228]], S); p.poly([[cx - 1, 74], [cx + 1, 74], [cx + 1, 232], [cx, 250], [cx - 1, 232]], [255, 255, 255], { flat: 1 });
-    p.line(cx + 5, 78, cx + 5, 224, S[2]); p.line(cx - 6, 80, cx - 6, 222, S[4]);
-    for (let y = 90; y < 220; y += 7) { const o = Math.sin(y * .21) * 2; p.set(cx + 6 + o, y, [255, 255, 255]); p.set(cx + 6 + o, y + 1, S[4]); } // hamon
-    for (let i = 0; i < 7; i++) { p.set(cx - 3, 92 + i * 18, Gd[4]); p.set(cx - 3, 93 + i * 18, Gd[3]); } // kanji grabados (puntos)
+    // Acero a dos aguas, un solo filo continuo y temple ondulado.
+    for (let y = 73; y <= 257; y++) {
+      const w = Math.max(1, Math.round(10 * Math.min(1, (258 - y) / 31)));
+      const curva = Math.round(Math.sin((y - 73) * .16) * 1.5);
+      for (let dx = -w; dx <= w; dx++) {
+        const filo = Math.abs(dx) === w, veta = dx === w - 3 + curva && w > 5;
+        p.set(cx + dx, y, filo ? [255, 249, 202] : veta ? S[4] : dx < 0 ? [139, 195, 229] : dx === 0 ? [255, 255, 255] : [63, 86, 159]);
+      }
+    }
+    for (let i = 0; i < 5; i++) {
+      const y = 92 + i * 23;
+      p.line(cx - 7, y, cx - 4, y - 4, Gd[0]);
+      p.line(cx - 4, y - 4, cx - 2, y, Gd[0]);
+      p.line(cx - 6, y, cx - 4, y + 3, Gd[3]);
+      p.line(cx - 4, y + 3, cx - 2, y, Gd[3]);
+    }
     p.outline([60, 40, 20], .6, [255, 230, 140]); return (SWORD = p.canvas()); };
 
   const V = 'img/rpg/cine/';
   // ------------------------------------------------------------------ remates dentro del juego
   const GAME = {
     // la espada exageradamente enorme baja entre las nubes y se clava en medio de los malos
-    skysword: async (ctx, a, pw, o = {}) => { const fs = ctx.foes(); const cx = ctx.centerOf(fs), gy = ctx.gy, sw = swordSpr(); const S = Math.max(2, Math.round(ctx.W * .34 / sw.width)); const SW = sw.width * S, SH = sw.height * S;
+    skysword: async (ctx, a, pw, o = {}) => { const fs = ctx.foes(); const cx = ctx.centerOf(fs), gy = ctx.gy, sw = swordSpr(); const S = Math.max(1, Math.round(ctx.gy / 192)); const SW = sw.width * S, SH = sw.height * S;
       ctx.darkTo(.55, .01); const hole = skyHole(ctx, { x: cx }); hole.open = 1; ctx.flash('#ffffff');
       const dio = await img(V + 'tenken-diosa.webp'); const dh = Math.round(ctx.H * .55), dart = dio ? pixelize(dio, dh, { soft: 1 }) : null; const dv = { a: 0 };
-      const rmD = ctx.addDraw((g, dt, T) => { if (!dart || dv.a <= 0) return; g.imageSmoothingEnabled = false; g.globalCompositeOperation = 'lighter'; g.globalAlpha = dv.a * (.75 + Math.sin(T * 3) * .1); g.drawImage(dart, Math.round(cx - ctx.camX - dart.width / 2), Math.round(-dh * .08 + Math.sin(T * 1.5) * 2)); });
+      const rmD = fondo(ctx, (g, dt, T) => { if (!dart || dv.a <= 0) return; g.imageSmoothingEnabled = false; g.globalCompositeOperation = 'lighter'; g.globalAlpha = dv.a * (.75 + Math.sin(T * 3) * .1); g.drawImage(dart, Math.round(cx - ctx.camX - dart.width / 2), Math.round(-dh * .08 + Math.sin(T * 1.5) * 2)); });
       await ctx.tween(.35, k => { dv.a = k; });
       const b = { y: -SH, a: 1, glow: 0, trail: [] }; const tipY = gy + 14;
-      const rm = ctx.addDraw((g, dt, T) => { const x = Math.round(cx - ctx.camX - SW / 2); g.imageSmoothingEnabled = false;
+      const rm = fondo(ctx, (g, dt, T) => { const x = Math.round(cx - ctx.camX - SW / 2); g.imageSmoothingEnabled = false;
         b.trail.forEach((ty, i) => { g.globalAlpha = .12 * (i + 1) / b.trail.length * b.a; g.drawImage(sw, x, Math.round(ty), SW, SH); });
-        g.globalAlpha = b.a; g.globalCompositeOperation = 'lighter'; g.globalAlpha = (.25 + b.glow * .4 + Math.sin(T * 9) * .05) * b.a; g.drawImage(sw, x - S * 2, Math.round(b.y), SW, SH); g.drawImage(sw, x + S * 2, Math.round(b.y), SW, SH); g.globalCompositeOperation = 'source-over'; g.globalAlpha = b.a; g.drawImage(sw, x, Math.round(b.y), SW, SH);
-        if (b.glow > 0) { g.globalCompositeOperation = 'lighter'; const gr = g.createRadialGradient(x + SW / 2, tipY, 2, x + SW / 2, tipY, 90); gr.addColorStop(0, `rgba(255,240,180,${.7 * b.glow})`); gr.addColorStop(1, 'rgba(255,200,90,0)'); g.fillStyle = gr; g.fillRect(x + SW / 2 - 90, tipY - 90, 180, 180); } });
+        g.globalAlpha = b.a;
+        g.drawImage(sw, x, Math.round(b.y), SW, SH);
+        const brillo = 82 + Math.floor((T * 120) % 134);
+        g.fillStyle = '#fffce2';
+        for (let i = -8; i <= 8; i++) {
+          g.fillRect(x + (28 + i) * S, Math.round(b.y) + (brillo - i) * S, S, 2 * S);
+        }
+        if (b.glow > 0) { g.globalCompositeOperation = 'lighter'; const gr = g.createRadialGradient(x + SW / 2, tipY, 2, x + SW / 2, tipY, 90); gr.addColorStop(0, `rgba(255,240,180,${.39 * b.glow})`); gr.addColorStop(1, 'rgba(255,200,90,0)'); g.fillStyle = gr; g.fillRect(x + SW / 2 - 90, tipY - 90, 180, 180); } });
       ctx.sfx.tone(70, 1.2, 'sawtooth', .03, 2.4); await sleep(120);
-      await ctx.tween(.42, k => { b.y = -SH + (tipY - SH + 10 + SH) * easeIn(k) - 10; b.trail.push(b.y); if (b.trail.length > 5) b.trail.shift(); ctx.shake(.4 + k); });
-      b.trail = []; ctx.hold(.3); ctx.flash('#fff6d0'); ctx.shake(3.2); ctx.sfx.noise(.9, .26, 90); ctx.sfx.tone(46, 1, 'square', .1, .3); setTimeout(() => ctx.sfx.noise(1.2, .12, 400), 120);
-      b.glow = 1; const cr = cracks(ctx, cx, tipY - 6, '#fff1b0', 11, 1.4); shock(ctx, cx, tipY - 4, '#ffffff', ctx.W * .5, .6); shock(ctx, cx, tipY - 4, '#ffe27a', ctx.W * .85, .9); setTimeout(() => shock(ctx, cx, tipY - 4, '#ffb84a', ctx.W * 1.2, 1.1), 150);
+      await ctx.tween(.42, k => { b.y = -SH - 10 + (tipY + 10) * easeIn(k); b.trail.push(b.y); if (b.trail.length > 5) b.trail.shift(); ctx.shake(.4 + k); });
+      b.trail = []; ctx.hold(.3); ctx.flash('rgba(255,221,145,.42)'); ctx.shake(1.8); ctx.sfx.noise(.9, .26, 90); ctx.sfx.tone(46, 1, 'square', .1, .3); setTimeout(() => ctx.sfx.noise(1.2, .12, 400), 120);
+      b.glow = 1; const cr = cracks(ctx, cx, tipY - 6, '#fff1b0', 11, 1.4); shock(ctx, cx, tipY - 4, '#ffffff', ctx.W * .33, .6); shock(ctx, cx, tipY - 4, '#ffe27a', ctx.W * .85, .9); setTimeout(() => shock(ctx, cx, tipY - 4, '#ffb84a', ctx.W * 1.2, 1.1), 150);
       ctx.debris(cx, tipY - 4, 90); ctx.sparks(cx, tipY - 12, '#fff6c0', 60, 4.5);
       for (const t of fs) { ctx.hit(a, t, pw.p, { big: 1 }); launch(ctx, t, 28, .8); }
       await sleep(o.q ? 450 : 1100); hole.open = .8; ctx.tween(.6, k => { b.glow = 1 - k; dv.a = 1 - k; });
@@ -303,7 +386,7 @@
   const bolt = (ctx, x, y0, y1, col, w = 2) => { const pts = []; let px = x; for (let y = y0; y < y1; y += 6) { px += rnd(-5, 5); pts.push([px, y]); } pts.push([x, y1]); const st = { a: 1 }; const rm = ctx.addDraw((g) => { g.globalCompositeOperation = 'lighter'; g.globalAlpha = st.a; for (let i = 1; i < pts.length; i++) { const [ax, ay] = pts[i - 1], [bx, by] = pts[i]; const s = Math.max(1, Math.hypot(bx - ax, by - ay)); for (let t = 0; t <= s; t++) { const X = Math.round(ax + (bx - ax) * t / s - ctx.camX), Y = Math.round(ay + (by - ay) * t / s); g.fillStyle = col; g.fillRect(X - w, Y, w * 2 + 1, 1); g.fillStyle = '#fff'; g.fillRect(X, Y, 1, 1); } } }); ctx.tween(.35, k => { st.a = 1 - k; }).then(rm); };
   // el kami en el cielo (o detrás del campo), pixelado al tamaño del juego
   const showKami = async (ctx, fx, o) => { const im = await img(V + fx + '-dios.webp'); const h = Math.round(ctx.H * (o.h || .7)), art = im ? pixelize(im, h, { soft: o.soft }) : null; const st = { a: 0, x: o.x, y: o.y, s: 1, glow: 0 };
-    const rm = ctx.addDraw((g, dt, T) => { if (!art || st.a <= 0) return; g.imageSmoothingEnabled = false; const w = art.width * st.s, hh = art.height * st.s, x = Math.round(st.x - ctx.camX - w / 2), y = Math.round(st.y + Math.sin(T * 1.6) * 2 * (o.bob == null ? 1 : o.bob));
+    const rm = fondo(ctx, (g, dt, T) => { if (!art || st.a <= 0) return; g.imageSmoothingEnabled = false; const w = art.width * st.s, hh = art.height * st.s, x = Math.round(st.x - ctx.camX - w / 2), y = Math.round(st.y + Math.sin(T * 1.6) * 2 * (o.bob == null ? 1 : o.bob));
       if (o.add) g.globalCompositeOperation = 'lighter'; g.globalAlpha = st.a * (o.alpha || 1); g.drawImage(art, x, y, Math.round(w), Math.round(hh));
       if (st.glow > 0) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = st.glow * .4 * st.a; g.drawImage(art, x - 2, y - 2, Math.round(w) + 4, Math.round(hh) + 4); } }); st.rm = rm; st.art = art; return st; };
   const targetsOf = (ctx, pw) => { const fs = ctx.foes(); if (!fs.length) return fs; if (pw.area === 'one') { const f = fs.slice().sort((a, b) => a.col - b.col)[0]; return [f]; } if (pw.area === 'row' || pw.area === 'lane') { const r = fs[0].row; const l = fs.filter(u => u.row === r); return l.length ? l : fs; } return fs; };
@@ -382,8 +465,14 @@
   const bossKey = (b) => { const id = BOSS_ALIAS[b.id] || b.id; return BSP[id] ? id : null; };
   const bossIntro2 = async (ctx, b) => { const id = bossKey(b); if (vidOn() && !bossSeen(b.id || b.n)) { await ctx.darkTo(1, .3); await playVideo(ctx, { vid: V + (id && BOSS_VID.includes(id) ? 'jefe-' + id : 'jefe'), kan: id ? BSP[id][1] : '強敵' }, { n: 'Se alza un enemigo colosal' }, { n: b.n }); }
     if (!id) return bossIntroShort(ctx, b); ctx.darkTo(.85, .3); const hole = skyHole(ctx, { x: b.x, col: HX(BSP[id][4]) }); ctx.tween(1, k => { hole.open = k; }); ctx.shake(1); ctx.sfx.noise(1.4, .14, 80); ctx.sfx.tone(55, 2, 'sawtooth', .05, .6);
-    const k = await showKami(ctx, 'jefe-' + id, { x: b.x + ctx.W * .04, y: -ctx.H * .02, h: .95, soft: 1, alpha: .92 }); k.glow = .6; await ctx.tween(.5, t => { k.a = t; }); b.flash = .6;
-    await cutIn(ctx, [], '強敵', b.n, 'boss', 1900); ctx.flash(BSP[id][4]); ctx.shake(2.4); ctx.sfx.noise(.8, .2, 90); await sleep(300); await ctx.tween(.5, t => { k.a = 1 - t; hole.a = 1 - t; }); k.rm(); hole.rm(); await ctx.darkTo(0, .4); };
+    const k = await showKami(ctx, 'jefe-' + id, { x: ctx.camX + ctx.W * .56, y: -ctx.H * .04, h: 1.08, soft: 1, alpha: .92 }); k.glow = .45;
+    await ctx.tween(.82, t => {
+      k.a = Math.min(1, t * 2);
+      k.s = .76 + .24 * ease(t);
+      k.y = ctx.H * (.16 - .2 * ease(t));
+    });
+    b.flash = .6;
+    await cutIn(ctx, [], '強敵', b.n, 'boss', 1900); ctx.enfocar && ctx.enfocar(b, true); ctx.flash(BSP[id][4]); ctx.shake(1.6); ctx.sfx.noise(.8, .2, 90); await sleep(300); await ctx.tween(.5, t => { k.a = 1 - t; hole.a = 1 - t; }); k.rm(); hole.rm(); await ctx.darkTo(0, .4); };
   const bossIntroShort = bossIntro;
   const bossGame = async (ctx, b) => { const id = bossKey(b); if (!id) return bossSpecial(ctx, b); const [nm, kan, mode, el, col] = BSP[id]; const C = EL[el] || EL.light; const hs = ctx.heroes.filter(h => h.hp > 0); if (!hs.length) return; const W = ctx.W, H = ctx.H, gy = ctx.gy;
     ctx.call(nm, 'big'); ctx.darkTo(.75, .4); b.anim = 'cast'; ctx.sfx.tone(70, 1.4, 'sawtooth', .05, .5); const hole = skyHole(ctx, { x: (b.x + ctx.centerOf(hs)) / 2, col: HX(col) }); ctx.tween(.6, t => { hole.open = t; }); const wx = { k: 1, a: 1 }; const rmW = weather(ctx, el, wx);
