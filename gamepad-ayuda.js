@@ -86,6 +86,7 @@ ${[['U', 30, 12, 0], ['D', 30, 48, 180], ['L', 12, 30, 270], ['R', 48, 30, 90]].
     'g:gomi': { b: ['Bote rojo (se quema)', 'Bote azul (se recicla)'] },
     'g:hanabi': { a: 'Elige cuántos contaste (menos / más; mantén para ir rápido)', b: ['Listo'] },
     'g:caballitos': { a: 'Alterna izquierda y derecha (o L y R) para galopar', b: ['Salta las vallas'] },
+    'g:buda': { b: ['Camina (mientras tiene los ojos cerrados)', 'Frena'], p: ['R', 'L'], o: [1, 0] }, // en pantalla: ✋ frena a la izquierda, 🏃 camina a la derecha
     'g:incienso': { s: 'Sigue el humo', b: ['Salta (en el aire: aplasta)', 'Pega'], p: ['U', 'D'] },
     'g:sumo': { s: 'Muévete', b: ['Embiste (mantén = carga)', 'Esquiva'], p: ['U', 'D'] },
     'g:matcha': { b: ['Toca'], a: 'Bate' },
