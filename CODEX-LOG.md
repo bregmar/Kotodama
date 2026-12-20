@@ -7,3 +7,7 @@ Ajusté el remate de poderes y definitivos de Arena, la pausa y los tajos del RP
 ## 2026-12-20 · [PR #303](https://github.com/bregmar/Kotodama/pull/303) · Fiesta: ritmo del duelo, premios, estrella dorada y proclamación del campeón
 
 Ajusté las pausas del duelo, premio, estrella y campeón, las ondas de luz, el confeti y la continuidad de cámara. Pruebas aisladas con capturas. Pendiente validar la partida completa con sonido, salto de escenas y rendimiento en iPad.
+
+## 2026-12-20 · [PR #304](https://github.com/bregmar/Kotodama/pull/304) · RPG: expresiones, siluetas y materiales de héroes, sombras y jefes
+
+Trabajé en el pintor y las siluetas de 14 héroes, 20 enemigos y 22 jefes o fases. Adjunté 56 láminas de seis poses por versión. Las cuatro páginas de prueba pasaron en Chromium a tres tamaños. Pendiente comprobar los extremos de los jefes grandes, la lectura con efectos y Safari físico.
