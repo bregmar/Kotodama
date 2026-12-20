@@ -66,7 +66,7 @@ const renderWho = () => {
     <div class="players">${K.order().map((id, k) => { const P = S.profiles[id]; return `<button class="pl" data-who="${id}" style="--k:${k};--c:${T.COLS[k % T.COLS.length]}">${avatar(P)}<span class="nm">${esc(P.name)}</span>
       <span class="tag">${LG(P).flag} ${LG(P).name} · ${P.placed ? esc(K.levelLabel(P)) : 'nuevo'}${K.langsOf(P).length > 1 ? ` <small>+${K.langsOf(P).length - 1}</small>` : ''}</span>
       <span class="ti-meta">${P.pin ? `<span>${T.ICON.lock()}</span>` : ''}${P.streak.n ? `<span>${T.ICON.flame()} ${P.streak.n} días</span>` : ''}</span></button>`; }).join('')}</div>
-    <div class="ti-btm"><button class="btn ghost" data-act="parents">Panel de padres</button>${K.VER ? `<div style="font-size:11px;opacity:.55;margin-top:6px;text-align:center">versión ${K.VER}</div>` : ''}</div>
+    <div class="ti-btm"><button class="btn ghost" data-act="parents">Panel de padres</button>${K.VER ? `<div style="font-size:11px;opacity:.55;margin-top:6px;text-align:center">versión ${K.verName ? K.verName(K.VER) : K.VER}</div>` : ''}</div>
     ${syncHTML}
   </div>`;
   T.bindMute();
@@ -1094,7 +1094,7 @@ const renderParents = () => {
     <div class="row" style="margin-top:10px"><button class="btn ghost" id="cp">Copiar respaldo</button><button class="btn ghost" id="ld">Pegar respaldo</button></div><textarea id="ta" style="width:100%;height:90px;margin-top:10px;display:none;border-radius:12px;border:2px solid #eadfce;padding:8px"></textarea></div>
   <div class="card"><h3 style="margin-bottom:10px">Reiniciar a un jugador</h3><div class="row">${all.map(P => `<button class="btn ghost" data-reset="${P.id}">${esc(P.name)}</button>`).join('')}</div></div></div>`;
   $('#bk').onclick = () => (K.cur() ? (tab = 'me', renderHome()) : renderWho());
-  $('#updgo').onclick = () => { const u = $('#updst'); u.textContent = 'Buscando…'; fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => { u.textContent = `Esta: ${K.VER || '?'} · publicada: ${j.v}. Actualizando…`; setTimeout(() => K.forceUpdate(j.v), 600); }).catch(() => { u.textContent = 'Sin internet: no se puede actualizar ahora.'; }); };
+  $('#updgo').onclick = () => { const u = $('#updst'); u.textContent = 'Buscando…'; fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => { u.textContent = `Esta: ${K.VER ? K.verName(K.VER) : '?'} · publicada: ${K.verName(j.v)}. Actualizando…`; setTimeout(() => K.forceUpdate(j.v), 600); }).catch(() => { u.textContent = 'Sin internet: no se puede actualizar ahora.'; }); };
   { const o = $('#offst'), upd = () => { if (!document.body.contains(o)) return window.removeEventListener('k-offline', upd); o.textContent = K.offline.label(); }; if (o && K.offline) { window.addEventListener('k-offline', upd); $('#offgo').onclick = () => { localStorage.kOffVer = ''; K.offline.sync(); upd(); }; } }
   $$('[data-born]').forEach(i => i.onchange = () => { st.born = st.born || {}; st.born[i.dataset.born] = /^\d{4}-\d{2}-\d{2}$/.test(i.value) ? i.value : ''; K.save('_settings'); renderParents(); });
   $$('[data-ok]').forEach(b => b.onclick = () => { const r = st.requests[+b.dataset.ok]; const P = K.state.profiles[r.id]; K.refreshEarn(P); const pay = Math.min(r.coins, P.coins); P.paid = (P.paid || 0) + pay; K.refreshEarn(P); r.st = 'a'; st.ledger.push({ id: P.id, coins: pay, date: K.today() }); K.save(P.id); K.save('_settings'); sfx.coin(); renderParents(); });
@@ -1139,6 +1139,8 @@ try { sfx.on = localStorage.getItem('kotodama_snd') !== '0'; } catch (e) { }
 document.addEventListener('pointerdown', () => { try { const a = new (window.AudioContext || window.webkitAudioContext)(); a.close(); } catch (e) { } }, { once: true });
 // versión que de verdad se cargó: sw.js la escribe en index.html (<meta name="kv">). 0 = no se sabe (primera vez o sin sw.js nuevo).
 K.VER = +((document.querySelector('meta[name=kv]') || {}).content) || 0;
+// Nombre visible: la v404 (primera versión conjunta con Codex) es la 2.0 y cada publicación suma 0.1 en la enumeración (2.1, 2.2… 2.10). El número interno sigue para la caché.
+K.verName = (v) => { v = +v || 0; return v >= 404 ? '2.' + (v - 404) : String(v || ''); };
 for (const id of Object.keys(K.state.profiles || {})) if (K.applyResets(K.state.profiles[id])) { K.state.profiles[id].t = Date.now(); K.save(id); }
 K.state.current = '';
 renderWho();
