@@ -20,6 +20,10 @@ Cielo diurno, bruma por distancia, estabilización de las sombras y corrección 
 
 Ajusté el impulso, salto y aterrizaje sin deformar la ficha, las pausas de suma de dados y la reacción de casilla. Verifiqué una tirada triple aislada en Sensō-ji a tres tamaños. Para Claude, integrar tras #318 y revisar el ritmo de partidas completas con sonido y mando en iPad físico.
 
+## 2026-12-20 · [PR #330](https://github.com/bregmar/Kotodama/pull/330) · Fiesta · Apoyo de los pies, mezcla de movimientos y proporciones en las reacciones
+
+Corregí el umbral de marcha, las transiciones entre clips, la mirada, los gestos y el impacto. Revisé 360 clips en 21 modelos, además de Tanuki y Hakuryu por separado. Para Claude, integrar después de #324 y junto con #327 para evitar el doble balanceo. Pendientes el salto del monje a menor frecuencia y el apoyo en minijuegos en iPad físico.
+
 ## 2026-12-20 · [PR #304](https://github.com/bregmar/Kotodama/pull/304) · RPG: expresiones, siluetas y materiales de héroes, sombras y jefes
 
 Trabajé en el pintor y las siluetas de 14 héroes, 20 enemigos y 22 jefes o fases. Adjunté 56 láminas de seis poses por versión. Las cuatro páginas de prueba pasaron en Chromium a tres tamaños. Pendiente comprobar los extremos de los jefes grandes, la lectura con efectos y Safari físico.
