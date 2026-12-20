@@ -368,7 +368,7 @@
   E.COMBO = new Proxy({}, { get: (o, k) => o[k] || (typeof k === 'string' && k.split('+').filter(kamiOf).length >= 2 ? comboEpic : undefined) });
 
   // ------------------------------------------------------------------ jefes: video propio la primera vez y ataque especial propio con su forma colosal
-  const BOSS_ALIAS = { komaa_f: 'aun', komaun_f: 'aun' };
+  const BOSS_ALIAS = { komaa_f: 'aun', komaun_f: 'aun', silencio2: 'silencio', silencio3: 'silencio' };
   const BOSS_VID = ['tama', 'reybrote', 'olvidra', 'enredo', 'ruidon', 'mudoni', 'aun', 'zumiank', 'mugon', 'silencio', 'tsuchigumo', 'omukade', 'namazu', 'kagami', 'nue', 'umibozu', 'yukionna', 'orochi'];
   // [nombre del ataque, kanji, modo (rain/wave/beam/stomp), elemento, color]
   const BSP = { tama: ['¡Mil Arañazos!', '千爪', 'rain', 'shadow', '#c080ff'], reybrote: ['¡Raíz Devoradora!', '喰根', 'wave', 'leaf', '#7ad05a'], olvidra: ['¡Marea del Olvido!', '忘潮', 'wave', 'mist', '#c8c0e8'], enredo: ['¡Gran Maraña!', '大絡', 'rain', 'fire', '#ff7a3a'],
