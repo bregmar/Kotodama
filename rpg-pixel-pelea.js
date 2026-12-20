@@ -91,7 +91,12 @@
     if (!foeLv && opts.from === 'historia' && opts.ch && B) foeLv = opts.ch <= 1 ? 1 : Math.min(B.FOE_LV(opts.ch - 1), hAvg + 2); // historia: el nivel del capítulo, sin pasarse mucho del equipo
     if (!foeLv) foeLv = (opts.place && B && B.ZONE_LV && B.ZONE_LV(opts.place)) || Math.round(U.reduce((s, h) => s + h.lv, 0) / U.length); // aquí U solo tiene a los héroes
     let FOES = (opts.foes && opts.foes.length ? opts.foes : ['hongo', 'jagu', 'hongo']).slice(0, 5).map(f => (f === 'silencio' && opts.fase > 1 ? 'silencio' + opts.fase : f));
-    if (opts.from === 'mapa' && FOES.length < 3 && !opts.boss) { const n = foeLv <= 5 ? 2 : 3, mates = ['hongo', 'jagu']; while (FOES.length < n) FOES.push(ST(FOES[0]) && FOES.length % 2 ? FOES[0] : mates[FOES.length % 2]); } const FP = [[0, 0], [0, 2], [1, 1], [0, 1], [1, 0]];
+    if (opts.from === 'mapa' && FOES.length < 3 && !opts.boss) {
+      const n = foeLv <= 5 ? 2 : 3, mates = ['hongo', 'jagu'];
+      if (FOES.length === 1 && opts.patrol && opts.patrol[0] === FOES[0]) FOES = opts.patrol.slice(0, n);
+      while (FOES.length < n) FOES.push(ST(FOES[0]) && FOES.length % 2 ? FOES[0] : mates[FOES.length % 2]);
+    }
+    const FP = [[0, 0], [0, 2], [1, 1], [0, 1], [1, 0]];
     FOES.forEach((f, i) => mk(ST(f) ? f : (i % 2 ? 'jagu' : 'hongo'), 1, FP[i][0], FP[i][1], Math.max(1, foeLv + (i && !opts.lv && opts.from !== 'historia' ? Math.floor(Math.random() * 3) - 1 : 0))));
     // formación: los dos bandos bien separados, carriles en diagonal
     const place = () => { const cx = W / 2; U.forEach(u => { const dir = u.side ? 1 : -1; const front = portrait ? W * .2 : W * .22, back = portrait ? 24 : 40, st = portrait ? 10 : 22; u.hx = Math.round(cx + dir * (front + u.row * back - (u.col - 1) * st + Math.max(0, ((u.spr && u.spr.meta && u.spr.meta.w) || 72) - 72) * (portrait ? .35 : .15))); u.hy = Math.round(gy + (u.col - 1) * (portrait ? 20 : 25)); if (!u.busy) { u.x = u.hx; u.y = u.hy; } }); };
