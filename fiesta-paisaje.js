@@ -234,4 +234,125 @@ P.set = (st, sc, kind, o = {}) => { const TH = T(), FX2 = G.FZ_FX2, PT = G.FZ_PA
     g.add(lanternRope(-5, 5, 3.6, z0 + .5, 6, night, st, [0xd42a1e, 0xf2efe6])); lamps([-3, 3], z0 - 2); }
   g.traverse(m => { if (m.isMesh && m.castShadow == null) m.castShadow = true; }); sc.add(g); return g; };
 
+// Borduras de temporada. Se usan los lugares que el tablero ya comprobó
+// para el césped, respetando sus caminos, sus estanques y las escaleras.
+const gardens = {
+  // pétalos, reflejo, follaje, número de pétalos (0 para las espigas de susuki)
+  sensoji:   [0xdc3768, 0xffc6d9, 0x459331, 5],
+  chureito:  [0xf68fbc, 0xfff8ee, 0x55a942, 6],
+  katsuoji:  [0xfa6528, 0xffcd59, 0x568337, 8],
+  kinkakuji: [0xcb8c39, 0xffec9a, 0x889536, 0],
+  ginkakuji: [0x7067cc, 0xe0d2ff, 0x44845b, 5],
+  yasaka:    [0xe51e44, 0xffa883, 0x448934, 6],
+  nara:      [0xb78252, 0xffe7ba, 0x8a9d39, 0],
+  shibuya:   [0xcc3691, 0xffb3dc, 0x3ea552, 7],
+  kasuga:    [0x899aff, 0xf4feff, 0x2e8166, 5],
+  zojoji:    [0xc32848, 0xff948d, 0x376951, 6]
+};
+const borders = (st, S, id) => {
+  const palette = gardens[id], TH = T(), tk = G.FZ_TK;
+  if (!palette || !tk) return;
+  try { if (localStorage.kFzPais === '0' || localStorage.kFzJardin === '0') return; } catch (e) {}
+  const centers = [], rnd = tk.rng(475 + S.bi);
+  if (id === 'shibuya') {
+    // Las jardineras de la plaza de Hachikō son el único suelo vegetal aquí.
+    for (const [x, z] of [[-14.2, 6.6], [-6.6, 6.6], [-14.2, 17.2]]) centers.push([x, .95, z]);
+  } else {
+    let layered = !!G.FZ_CESPED;
+    try { if (localStorage.kFzCesped === '0' || localStorage.kFzCapas === '0') layered = false; } catch (e) {}
+    st.s.traverse(im => {
+      if (!im.isInstancedMesh || !im.material?.customProgramCacheKey ||
+          !/^windlindo/.test(im.material.customProgramCacheKey())) return;
+      const m = im.instanceMatrix.array, c = im.instanceColor?.array;
+      let keep = 0;
+      for (let i = 0; i < im.count; i++) {
+        const off = i * 16, x = m[off + 12], y = m[off + 13], z = m[off + 14];
+        let d2 = Infinity;
+        for (const node of S.nodes) d2 = Math.min(d2, (x - node.x) ** 2 + (z - node.z) ** 2);
+        // La alfombra por capas cubre el fondo. Conservamos las nueve
+        // hojas de cada mata junto al recorrido y una de cada tres lejos.
+        if (layered && d2 > 16 && i % 3) continue;
+        if (keep !== i) {
+          m.copyWithin(keep * 16, off, off + 16);
+          if (c) c.copyWithin(keep * 3, i * 3, i * 3 + 3);
+        }
+        keep++;
+        if (centers.length >= 54 || d2 < 3.7 || d2 > 9 || Math.abs(m[off + 5]) < .78) continue;
+        if (centers.some(p => (x - p[0]) ** 2 + (z - p[2]) ** 2 < 3.5)) continue;
+        if (S.nodes.some(a => a.nx.some(j => {
+          const b = S.nodes[j], dx = b.x - a.x, dz = b.z - a.z;
+          const k = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+          return (x - a.x - k * dx) ** 2 + (z - a.z - k * dz) ** 2 < 2.7;
+        }))) continue;
+        centers.push([x, y, z]);
+      }
+      im.count = keep; im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    });
+  }
+  if (!centers.length) return;
+
+  const [petal, rim, leaf, n] = palette, P = [], C = [], bend = [], color = new TH.Color();
+  // Posiciones locales al tallo. La fuerza del viento es cero en el suelo.
+  const urban = id === 'shibuya';
+  for (const [x, y, z] of urban ? [[0, 0, 0]] : centers) {
+    const point = (u, v, h, tint) => {
+      P.push(x + u, y + h, z + v); color.set(tint); C.push(color.r, color.g, color.b);
+      bend.push(Math.max(0, h));
+    };
+    for (let j = 0; j < 12; j++) {
+      const a = j * 2.4, dx = Math.cos(a), dz = Math.sin(a), r = .24 + rnd() * .22;
+      const h = .24 + rnd() * .19;
+      point(dx * .06, dz * .06, 0, 0x214730);
+      point(dx * r * .65 - dz * .09, dz * r * .65 + dx * .09, h, leaf);
+      point(dx * r, dz * r, h * .7, 0xadd15a);
+      point(dx * r, dz * r, h * .7, 0xadd15a);
+      point(dx * r * .65 + dz * .09, dz * r * .65 - dx * .09, h * .83, leaf);
+      point(dx * .06, dz * .06, 0, 0x214730);
+    }
+    for (let j = 0; j < 4; j++) {
+      const a = j * 2.4 + x, u = Math.cos(a) * .23, v = Math.sin(a) * .23;
+      const h = .38 + rnd() * .19, r = .11 + rnd() * .055;
+      point(0, 0, 0, leaf); point(u - .02, v, h, leaf); point(u + .02, v, h, leaf);
+      if (!n) {
+        for (const side of [-1, 1]) {
+          point(u, v, h - .05, petal);
+          point(u + .04 + side * .05, v, h + .12, rim);
+          point(u + .16, v + .08 * side, h + .28, rim);
+        }
+        continue;
+      }
+      const edge = (t, k, rise, tint) => point(u + Math.cos(t) * k * r, v + Math.sin(t) * k * r,
+        h + rise * r - Math.sin(t) * r * .26, tint);
+      for (let k = 0; k < n; k++) {
+        const t = a + 6.283 * k / n, half = 2.8 / n;
+        point(u, v, h, petal); edge(t - half, 1, .4, rim); edge(t, 1.12, .45, rim);
+        point(u, v, h, petal); edge(t, 1.12, .45, rim); edge(t + half, 1, .4, rim);
+        point(u, v, h + .045, 0xfff4a8); edge(t - half, .4, .17, 0xffaa28); edge(t + half, .4, .17, 0xffaa28);
+      }
+    }
+  }
+  const geo = new TH.BufferGeometry();
+  geo.setAttribute('position', new TH.Float32BufferAttribute(P, 3));
+  geo.setAttribute('color', new TH.Float32BufferAttribute(C, 3));
+  geo.setAttribute('bend', new TH.Float32BufferAttribute(bend, 1));
+  const mat = new TH.MeshBasicMaterial({ vertexColors: true, side: TH.DoubleSide });
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const clock = { value: 0 };
+    mat.onBeforeCompile = sh => {
+      sh.uniforms.windTime = clock;
+      sh.vertexShader = 'attribute float bend; uniform float windTime;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\ntransformed.x += bend * .085 * sin(windTime * 1.6 + position.z + position.x * .6);');
+    };
+    st.upd.push(t => { clock.value = t; });
+  }
+  const group = urban ? new TH.InstancedMesh(geo, mat, centers.length) : new TH.Mesh(geo, mat);
+  if (urban) {
+    const matrix = new TH.Matrix4();
+    centers.forEach(([x, y, z], i) => group.setMatrixAt(i, matrix.makeTranslation(x, y, z)));
+    group.instanceMatrix.needsUpdate = true;
+  }
+  group.name = 'fz-borduras'; st.s.add(group);
+};
+G.FZ_PAIS.borders = borders;
 })();
