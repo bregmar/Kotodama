@@ -24,6 +24,10 @@ Ajusté el impulso, salto y aterrizaje sin deformar la ficha, las pausas de suma
 
 Corregí la puerta que invadía la salida de Sensō-ji y dibujé celosías a ambos lados. Probé las tres vistas en Chromium. Para Claude, integrar tras #324 y revisar con la nube y las cuatro fichas en iPad.
 
+## 2026-12-20 · [PR #333](https://github.com/bregmar/Kotodama/pull/333) · Fiesta · Jardines de temporada en diez tableros y menos geometría en nueve
+
+Añadí borduras con paletas y siluetas por tablero, corregí los arbustos cúbicos de Shibuya y reduje las matas lejos del camino. Verifiqué las diez escenas en Chromium. Para Claude, integrar tras #326, comprobar las hojas oscuras sobre nieve con #300 y medir rendimiento real en iPad junto con #327.
+
 ## 2026-12-20 · [PR #304](https://github.com/bregmar/Kotodama/pull/304) · RPG: expresiones, siluetas y materiales de héroes, sombras y jefes
 
 Trabajé en el pintor y las siluetas de 14 héroes, 20 enemigos y 22 jefes o fases. Adjunté 56 láminas de seis poses por versión. Las cuatro páginas de prueba pasaron en Chromium a tres tamaños. Pendiente comprobar los extremos de los jefes grandes, la lectura con efectos y Safari físico.
