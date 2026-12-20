@@ -73,7 +73,7 @@
   // el control solo llega a lo importante: nunca a ✕, salir, volver, música, gráficas, centrar ni ajustes (eso se toca con el dedo)
   const SKIP = '#kmdpzb, .pz-x, .fz-cs-x, .ti-mute, .fz-say2, #fzrc, #fztx, #fzsx, #fzbk, #fzcx, #fzcok, #bk, #out, #ftb, .fz-cs-who, .fz-cs-lv, .fz-cs-chip, .fz-test-c, [data-ft], [data-r]:not(.fz-el-rc), .fz-skipcpu, .fz-hskip';
   // capas que tapan lo de atrás: lo que queda fuera de la pantalla solo cuenta si es de la misma capa que se ve ahora
-  const LAYER = '#fzov, .ar-ov, .kx-title, .kt, .modal, [role=dialog], #chov, #dmov, #ldov, #fzctl, .kc-ov, .gs-ov, .ov, .kr'; /* .gs-ov («Partida interrumpida» al abrir), .ov (avisos) y .kr (foto de recuerdo) tapan lo de abajo: sin esto la A entraba con el jugador de atrás */
+  const LAYER = '#fzov, .ar-ov, .kx-title, .kt, .modal, [role=dialog], #chov, #dmov, #ldov, #fzctl, .kc-ov, .gs-ov, .ov, .kr, .rj-root, .pm-root';  /* .rj-root (pausa y menús del RPG) y .pm-root (tienda, encargos y diálogos del RPG): sin esto el cuadro amarillo se iba al «¿Quién va a jugar hoy?» de atrás (Mario: «en pausa no puedo desplazarme con el control») */ /* .gs-ov («Partida interrumpida» al abrir), .ov (avisos) y .kr (foto de recuerdo) tapan lo de abajo: sin esto la A entraba con el jugador de atrás */
   const topLayer = () => { const h = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return h ? h.closest(LAYER) : null; };
   // fuera de la pantalla (abajo de la Arena, de la Colección…): se puede llegar bajando, y la pantalla se desplaza sola
   const offscreen = (r) => r.bottom < 2 || r.top > innerHeight - 2 || r.right < 2 || r.left > innerWidth - 2;
@@ -86,7 +86,7 @@
   // botones fijos en la pantalla (Inicio abajo a la izquierda): no le ganan a lo que sigue al bajar
   const fixedEl = (el) => { for (let p = el; p && p !== document.body; p = p.parentElement) { const ps = getComputedStyle(p).position; if (ps === 'fixed' || ps === 'sticky') return !p.matches(LAYER); } return false; };
   // lo principal de la pantalla: dado / golpe, diálogo del Tanuki, «¡A jugar!», «Seguir», etc.
-  const MAIN = ['#gsgo', '.fzb-go', '.kc-go', '.fz-roll.fz-hit', '.fz-hb', '.fz-el-rc.on', '.fz-el-th.on', '#go', '#ok', '#yes', '#si', '.fz-peekbk', '.pl.gp-last', '.pl', '.kx-cart.on', '.kx-big.hot', '.kx-big', '.btn:not(.ghost)']; /* «¿Quién va a jugar hoy?»: A entra con el último jugador (Mario), no «Enlazar este aparato» */
+  const MAIN = ['.pm-opt.a', '.rj-ok', '.rj-big', '#gsgo', '.fzb-go', '.kc-go', '.fz-roll.fz-hit', '.fz-hb', '.fz-el-rc.on', '.fz-el-th.on', '#go', '#ok', '#yes', '#si', '.fz-peekbk', '.pl.gp-last', '.pl', '.kx-cart.on', '.kx-big.hot', '.kx-big', '.btn:not(.ghost)']; /* «¿Quién va a jugar hoy?»: A entra con el último jugador (Mario), no «Enlazar este aparato» */
   const primary = () => { const all = reachable(); const cur = window.K && K.state && K.state.current; all.forEach(b => { if (b.classList.contains('pl')) b.classList.toggle('gp-last', b.dataset.who === cur); }); for (const q of MAIN) { const el = all.find(b => b.matches(q)); if (el) return el; } return null; };
   // dentro de la selección (.fz-cs, overflow oculto) scrollIntoView corre toda la pantalla: ahí solo se desplaza la lista que lo contiene
   const reveal = (el) => { if (!el.closest('.fz-cs')) { const r = el.getBoundingClientRect(), far = !el.closest('#fzov') && (r.top < 70 || r.bottom > innerHeight - 70); /* al bajar por una pantalla larga se centra, para ver lo que sigue */ try { el.scrollIntoView({ block: far ? 'center' : 'nearest', inline: 'nearest' }); } catch (e) { } return; }
@@ -126,7 +126,7 @@
   const famOf = (gp) => { const id = String((gp && gp.id) || ''); return /054c|dualsense|dualshock|playstation|ps[345]/i.test(id) ? 'ps' : /045e|xbox|xinput/i.test(id) ? 'xb' : 'ns'; }; /* el Switch de Mario no se reconocía por su nombre: lo que no dice PlayStation ni Xbox se trata como Switch */
   const backIdx = () => 1;
   // salidas «seguras» (nunca abandonan una partida a medias): de la más concreta a la más general
-  const BACK = ['.fz-peekbk', '#no', '#out', '#fzbk', '#fzsx', '#fztx', '#ftb', '.fz-el-bk', '.fz-cs-x', '.ar-ov #bk', '.kx-home'];
+  const BACK = ['.rj-pause [data-k=back]', '.fz-peekbk', '#no', '#out', '#fzbk', '#fzsx', '#fztx', '#ftb', '.fz-el-bk', '.fz-cs-x', '.ar-ov #bk', '.kx-home'];
   const NEVER = '.pz-x, #fzcx, #fzcok, #chx, #dmx, .fz-pads *, .fz-roll:not(.fz-peekbk)';
   const backWord = (el) => { const t = el.textContent.replace(/\s+/g, ' ').trim().toLowerCase(), lab = (el.className + ' ' + el.id + ' ' + (el.getAttribute('aria-label') || '')).toLowerCase();
     return /^[←‹<]?\s*volver\b/.test(t) || /^[←‹<]?\s*(cancelar|cerrar|atrás|atras|ahora no|no)$/.test(t) || (/^[✕×]?$/.test(t) && /(^|[-\s])(x|close|bk)(\s|$)|cerrar|volver/.test(lab)); };

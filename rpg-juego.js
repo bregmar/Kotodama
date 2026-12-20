@@ -69,10 +69,17 @@
   const ending = async () => { if (S.fin) return; try { if (K.rpgEsc && K.rpgEsc.epilogue) { hide(); await K.rpgEsc.epilogue({ mode: S.mode, state: S.cap, save, P }); show(); } else await card('<div class="rj-cap"><small>Epílogo</small><b class="rj-kan">言霊</b><h2>Fin de la tercera noche</h2><p>El monje cierra el libro. Pero el mundo sigue abierto: santuarios, mazmorras y la nube para volar.</p></div>', 'Seguir'); } catch (e) { console.warn(e); } show(); S.fin = 1; save(); };
 
   // disparador «Capítulo N» en el templo que toca (el mapa lo dibuja como objetivo y lo activa con A)
-  const capTriggers = (scene) => { const i = S.ch; if (i < 1 || i > 11) return []; let at = K.rpgJ.CAP_EN[i] || CAP_EN[i]; if (at && at.scene && at.scene !== 'mundo' && !(K.rpgMapa && K.rpgMapa.towns && K.rpgMapa.towns[at.scene])) at = null; // escena aún no publicada: al templo del mundo const pl = CAP_PLACE[i];
+  const capTriggers = (scene) => { const i = S.ch; if (i < 1 || i > 11) return []; let at = K.rpgJ.CAP_EN[i] || CAP_EN[i]; if (at && at.scene && at.scene !== 'mundo' && !(K.rpgMapa && K.rpgMapa.towns && K.rpgMapa.towns[at.scene])) at = null; /* escena aún no publicada: al templo del mundo */ const pl = CAP_PLACE[i]; // (antes «const pl» quedaba dentro del comentario: los capítulos sin CAP_EN nunca ponían su marca)
     let x, y; if (at) { if ((at.scene || 'mundo') !== scene) return []; x = at.x; y = at.y; }
     else { if (pl === 'ryugu' || pl === 'cielo') return []; const M = K.rpgMapa && K.rpgMapa.PLACES; const p = M && M[pl]; if (!p) return []; if (p.town) { if (scene !== p.town) return []; const sc = K.rpgMapa._dbg && K.rpgMapa._dbg.scene; if (!sc || !sc.start) return []; x = sc.start.x; y = sc.start.y - 34; } else { if (scene !== 'mundo') return []; x = p.x; y = p.y + 10; } }
     const c = D() && D().CHAPTERS[i]; return [{ x, y, r: 22, label: `Capítulo ${i + 1}${c ? ' · ' + c.t : ''}`, act: () => playChapter(i) }]; };
+  // objetivo principal para el minimapa y la brújula: siempre hay uno (Mario 2026-12-20)
+  const mainGoal = () => { const i = S.ch, c = D() && D().CHAPTERS[Math.min(11, i)];
+    if (i >= 12) return { title: 'Mundo libre', step: 'Santuarios y mazmorras: Menú › Mundo', place: null };
+    const pl = CAP_PLACE[i], at = K.rpgJ.CAP_EN[i] || CAP_EN[i], M = K.rpgMapa && K.rpgMapa.PLACES; const wp = pl === 'cielo' ? 'fuji' : pl;
+    const title = `Capítulo ${i + 1}${c ? ' · ' + c.t : ''}`;
+    const extra = pl === 'ryugu' ? 'Bucea en el remolino del mar' : pl === 'cielo' ? 'Sube al cielo por el torii dorado del Fuji' : '';
+    return { title, place: M && M[wp] ? wp : null, scene: at && at.scene && at.scene !== 'mundo' ? at.scene : null, step: extra, placeName: M && M[wp] ? M[wp].name : '', trig: (sid) => capTriggers(sid)[0] || null }; };
   // ryugu y cielo: el mapa los abre al bucear y al subir a la nube
   const onMapChapter = async (id) => { const i = CAP_PLACE.indexOf(id); if (i >= 0 && i === S.ch) { await playChapter(i); if (S.ch >= 12) await ending(); } };
 
@@ -81,15 +88,16 @@
     padMode = 'mapa'; const pos = S.pos || {}; hide(); menuBtn(true);
     const opts = { state: S.mapa, onSave: save, lugar: pos.x == null ? (S.ch <= 1 ? 'hoshimura' : '') : '', x: pos.x, y: pos.y, triggers: capTriggers, onChapter: onMapChapter, onZone: (z) => emit('zona', z) };
     Object.defineProperty(opts, 'goal', { get: () => { const p = CAP_PLACE[S.ch]; return p === 'cielo' ? 'fuji' : p; } });
+    opts.mainGoal = mainGoal;
     emit('mapa', { lugar: opts.lugar }); let r = null; try { r = await K.rpgMapa.open(opts); } catch (e) { console.warn(e); }
     menuBtn(false); if (r && r.mode === 'world') S.pos = { x: Math.round(r.x), y: Math.round(r.y) }; save(); padMode = 'menu'; show(); };
 
   // botón de menú sobre el mapa: equipo, encargos, equipo/armas, mundo, salir
-  let mb = null;
+  let mb = null, eatPad = 0;
   const menuBtn = (v) => { if (!v) { if (mb) mb.remove(); mb = null; return; } mb = document.createElement('button'); mb.className = 'rj-mbtn'; mb.setAttribute('aria-label', 'Menú'); mb.innerHTML = '<i></i><i></i><i></i><small>Menú</small>'; document.body.appendChild(mb); mb.onclick = () => pause(); };
-  const pause = async () => { const dbg = K.rpgMapa && K.rpgMapa._dbg; if (dbg) dbg.busy = 1; if (mb) mb.style.display = 'none'; padMode = 'menu';
+  const pause = async () => { eatPad = performance.now() + 300; /* el + que abrió la pausa no debe tocar también «Equipo de pelea» */ const dbg = K.rpgMapa && K.rpgMapa._dbg; if (dbg) dbg.busy = 1; if (mb) mb.style.display = 'none'; padMode = 'menu';
     const ov = document.createElement('div'); ov.className = 'rj-root rj-pause'; document.body.appendChild(ov);
-    const M = K.rpgM; const items = [['team', 'Equipo de pelea', 'Elige a los 3 que pelean'], M && M.gear && ['gear', 'Armas y armaduras', 'Equipa a cada héroe'], M && M.journal && ['journal', 'Encargos', 'Misiones que tienes'], M && M.world && ['world', 'Mundo', 'Lo que falta por completar'], ['modo', 'Modo: ' + (S.mode === 'idioma' ? 'Idioma' : 'Solo jugar'), 'Cambia entre aprender y solo jugar'], ['back', 'Seguir jugando', ''], ['exit', 'Guardar y salir', 'Vuelve a la portada']].filter(Boolean);
+    const M = K.rpgM; const items = [['team', 'Equipo de pelea', 'Elige a los 3 que pelean'], M && M.gear && ['gear', 'Armas y armaduras', 'Equipa a cada héroe'], M && M.journal && ['journal', 'Encargos', 'Misiones que tienes'], M && M.world && ['world', 'Mundo', 'Lo que falta por completar'], ['modo', 'Modo: ' + (S.mode === 'idioma' ? 'Idioma' : 'Solo jugar'), 'Cambia entre aprender y solo jugar'], ['back', 'Seguir jugando', 'Vuelve al mapa'], ['exit', 'Guardar y salir', 'Vuelve a la portada']].filter(Boolean);
     const draw = () => { ov.innerHTML = `<div class="rj-panel"><h3>Pausa</h3><p class="rj-sub">Capítulo ${Math.min(12, S.ch + 1)} de 12</p>${items.map(([k, n, d]) => `<button class="rj-item" data-k="${k}"><b>${esc(k === 'modo' ? 'Modo: ' + (S.mode === 'idioma' ? 'Idioma' : 'Solo jugar') : n)}</b><small>${esc(d)}</small></button>`).join('')}</div>`; sfx(); const f = ov.querySelector('.rj-item'); f && f.focus(); };
     draw();
     await new Promise(res => { ov.onclick = async (e) => { const b = e.target.closest('[data-k]'); if (!b) return; sfx(); const k = b.dataset.k;
@@ -153,9 +161,11 @@
 
   // control de consola: en el mapa, la pelea y las escenas el control lo leen ellos; en los menús gamepad.js mueve el foco
   (() => { const G = K.games = K.games || {}; const prev = G.GP_HOOK;
-    G.GP_HOOK = (gp, k) => { if (!open_) return prev ? prev(gp, k) : false; if (padMode === 'mapa' || padMode === 'pelea' || padMode === 'escena') return true; return prev ? prev(gp, k) : false; }; })();
+    G.GP_HOOK = (gp, k) => { if (!open_) return prev ? prev(gp, k) : false; if (performance.now() < eatPad) return true; if (padMode === 'mapa' && overMap()) return prev ? prev(gp, k) : false; if (padMode === 'mapa' || padMode === 'pelea' || padMode === 'escena') return true; return prev ? prev(gp, k) : false; }; })();
+  // pantallas de K.rpgM (diálogo con botones, tienda, encargos, equipo) abiertas sobre el mapa: tienen su propio .pm-root, sin la ✕ del mapa
+  function overMap() { return [...document.querySelectorAll('.pm-root')].some(r => !r.querySelector('.pm-exit') && r.getClientRects().length && r.querySelector('button')); }
   // Start (+) abre la pausa en el mapa (el mapa lee su propio control; esto mira solo el botón 9)
-  (() => { let h9 = 0; const tick = () => { requestAnimationFrame(tick); if (!open_ || padMode !== 'mapa' || !mb || mb.style.display === 'none') { h9 = 0; return; } const gps = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; const p9 = gps.some(gp => gp.buttons[9] && gp.buttons[9].pressed); if (p9 && !h9) pause(); h9 = p9; }; requestAnimationFrame(tick); })();
+  (() => { let h9 = 0; const tick = () => { requestAnimationFrame(tick); if (!open_ || padMode !== 'mapa' || !mb || mb.style.display === 'none' || overMap()) { h9 = 0; return; } const gps = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; const p9 = gps.some(gp => gp.buttons[9] && gp.buttons[9].pressed); if (p9 && !h9) pause(); h9 = p9; }; requestAnimationFrame(tick); })();
 
   K.rpgJ = Object.assign(K.rpgJ || {}, { open, close, on, emit, musica, CAP_EN: (K.rpgJ && K.rpgJ.CAP_EN) || {}, CAP_PLACE, playChapter, team3, state: () => S, get padMode() { return padMode; }, set padMode(v) { padMode = v; } });
 })();

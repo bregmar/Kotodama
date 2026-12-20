@@ -353,7 +353,7 @@
       spots: { templo: [650, 460], plaza: [600, 800], forja: [400, 900], rio: [790, 800], campo: [290, 700] },
       doves: [[600, 560, 6, 50]],
       regionAt: (x, y) => ({ name: y < 530 ? 'Templo de Hōzan' : Math.abs(x - RIVX(y)) < 90 ? 'Río de las estrellas' : x < 460 && y > 780 && y < 940 ? 'Forja de la familia de Kaito' : x > 470 && x < 740 && y > 560 && y < 940 ? 'Calle del festival' : 'Arrozales de Hoshimura' }),
-      doors: [{ x: 600, y: 332, r: 18, town: 'hondo-hoshimura', label: 'Entrar al templo' }],
+      doors: [{ x: 600, y: 332, r: 18, town: 'hondo-hoshimura', label: 'Entrar al templo' }].concat(K.rpgMapa.houseDoors ? K.rpgMapa.houseDoors('hoshimura') : []), // casas por dentro: rpg-casas.js
       npcs: [
         { id: 'hozan', name: 'Maestro Hōzan', look: 'hozan', x: 660, y: 360, lines: ['Kaito. Cada cosa tiene un nombre verdadero. Una espada, un río… y tú también.', 'Si alguna vez olvidas quién eres, vuelve a escuchar la campana. Ella no olvida.'] },
         { id: 'padre', name: 'Tetsuo el herrero', look: 'herrero', x: 390, y: 892, lines: ['¿Otra vez practicando con Kotonoha? Esa espada no corta, hijo. Tiene que aprender a hablar.', 'Pásame el carbón. ¡Y cuida los dedos!'], act: async () => { K.rpgMapa.snd.anvil(); setTimeout(K.rpgMapa.snd.anvil, 380); } },
