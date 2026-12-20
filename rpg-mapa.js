@@ -481,7 +481,7 @@
     const spawnEnemies = () => { ENS.length = 0; ENS.push(...ENEMIES.map(([x, y, id, zone], i) => ({ x, y, hx: x, hy: y, id, zone, fr: heroFrames(id), face: -1, t: rnd(0, 4), wx: 0, wy: 0, wt: 0, alive: 1, i, alert: 0 }))); };
     // ---- mundo de cámara
     const camTo = (snap) => { const s = scene; let tx = Math.round(hero.x - W / 2), ty = Math.round(hero.y - 30 - (hero.alt || 0) * .7 - Hh / 2); // con la vista de lado (cara 1 o 3) la pantalla cubre Hh de ancho y W de alto en el mundo
-      const side = view.k % 2 === 1, ex = (side ? Hh : W) / 2, ey = (side ? W : Hh) / 2; let ccx = tx + W / 2, ccy = ty + Hh / 2; ccx = s.w <= ex * 2 ? s.w / 2 : clamp(ccx, ex, s.w - ex); ccy = s.h <= ey * 2 ? s.h / 2 : clamp(ccy, ey, s.h - ey); tx = Math.round(ccx - W / 2); ty = Math.round(ccy - Hh / 2); if (snap) { cam.x = tx; cam.y = ty; } else { cam.fx = (cam.fx == null ? tx : cam.fx) + (tx - cam.fx) * .14; cam.fy = (cam.fy == null ? ty : cam.fy) + (ty - cam.fy) * .14; cam.x = Math.round(cam.fx); cam.y = Math.round(cam.fy); } if (snap) { cam.fx = tx; cam.fy = ty; } };
+      const side = view.k % 2 === 1, ex = (side ? Hh : W) / 2, ey = (side ? W : Hh) / 2; let ccx = tx + W / 2, ccy = ty + Hh / 2; const pu = view.k ? (s.padUp || 0) : 0; const xl = ex - (view.k === 1 ? pu : 0), xh = s.w - ex + (view.k === 3 ? pu : 0), yh = s.h - ey + (view.k === 2 ? pu : 0); ccx = xh - xl < 0 ? (xl + xh) / 2 : clamp(ccx, xl, xh); ccy = yh - ey < 0 ? (ey + yh) / 2 : clamp(ccy, ey, yh); tx = Math.round(ccx - W / 2); ty = Math.round(ccy - Hh / 2); if (snap) { cam.x = tx; cam.y = ty; } else { cam.fx = (cam.fx == null ? tx : cam.fx) + (tx - cam.fx) * .14; cam.fy = (cam.fy == null ? ty : cam.fy) + (ty - cam.fy) * .14; cam.x = Math.round(cam.fx); cam.y = Math.round(cam.fy); } if (snap) { cam.fx = tx; cam.fy = ty; } };
     // ---- viento: base suave con ráfagas
     const windAt = (t) => { const gust = Math.max(0, Math.sin(t * .37) + Math.sin(t * .91 + 1.3) * .8 - .6); return .7 + Math.sin(t * .13) * .25 + gust * 1.6; };
     // ---- dibujar objeto con copa que se mece
@@ -538,17 +538,23 @@
       const isBox = (o) => !!(o.spr && (facesOf(o) || (o.k !== 'tree' && !o.k2 && o.sec == null && o.spr.w > 72)));
       // fondo de la planta medido en el mapa de choques: cuánto está bloqueado hacia el norte desde el punto de apoyo
       const footD = (o) => { if (o._fd != null) return o._fd; let d = 0; const bl = (x, y) => { try { return scene.blocked(x, y, x, y + 1); } catch (e) { return false; } }; let y = o.y - 1; while (y > 0 && !bl(o.x, y) && d < 30) { y--; d++; } let n = 0; while (y > 0 && bl(o.x, y) && n < 260) { y--; n++; } return (o._fd = n ? Math.min(Math.round(o.spr.w * .9), n + d) : 12); };
-      const boxGeo = (o) => { const s0 = o.spr, F = facesOf(o) || {}; const nar = clamp(s0.h * .62 / s0.w, .42, 1); const fw = o.fw || s0.fw || s0.w, fd = o.fd || s0.fd || (F[1] || F[3] ? (F[1] || F[3]).w : footD(o));
+      const boxGeo = (o) => { const s0 = o.spr, F = facesOf(o) || {}; const nar = clamp(s0.h * .62 / s0.w, .42, 1); const fw = o.fw || s0.fw || s0.w, fd = o.fd || s0.fd || (F[1] || F[3] ? (F[1] || F[3]).w : Math.max(footD(o), Math.round(Math.min(s0.w, s0.h) * .55)));
         const cxw = o.x - cam.x, cyw = o.y - fd / 2 - cam.y; const X = Vx(cxw, cyw), Y0 = Vy(cxw, cyw); const half = (Math.abs(Math.cos(view.a)) * fd + Math.abs(Math.sin(view.a)) * fw) / 2 * view.z * view.tilt; return { F, nar, fw, fd, X, Y: Y0 + half }; };
       // cara automática si el arte aún no trae caras: lado = borde de la fachada estirado y en sombra; espalda = fachada espejada y un poco más oscura
       const autoFace = (s0, k, fd) => { s0._af = s0._af || {}; if (s0._af[k]) return s0._af[k]; const side = k % 2 === 1, w = side ? Math.max(8, Math.round(fd)) : s0.w, h = s0.h; const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
         if (side) { const cw = Math.round(s0.w * .38); x.drawImage(s0.cv, k === 1 ? s0.w - cw : 0, 0, cw, h, 0, 0, w, h); } else { x.translate(w, 0); x.scale(-1, 1); x.drawImage(s0.cv, 0, 0); x.setTransform(1, 0, 0, 1, 0, 0); }
         x.globalCompositeOperation = 'source-atop'; x.fillStyle = side ? 'rgba(24,14,48,.2)' : 'rgba(24,14,48,.12)'; x.fillRect(0, 0, w, h); return (s0._af[k] = { cv: c, w, h, ax: w / 2, ay: s0.ay }); };
-      const drawBox = (o, sx, sy) => { const G = boxGeo(o), s0 = o.spr; const u = ((view.a / (Math.PI / 2)) % 4 + 4) % 4; let k0 = Math.floor(u + 1e-6) % 4; let ph = u - Math.floor(u + 1e-6); if (ph < 0) ph = 0; const k1 = (k0 + 1) % 4; const c = Math.cos(ph * Math.PI / 2), sn = Math.sin(ph * Math.PI / 2);
-        const face = (k) => k === 0 ? { s: s0, m: 1, w: G.fw } : G.F[k] ? { s: G.F[k], m: 1, w: G.F[k].w } : { s: autoFace(s0, k, G.fd), m: 1, w: k === 2 ? G.fw : G.fd };
-        const A = face(k0), B = face(k1); const wa = A.w * c * view.z, wb = B.w * sn * view.z, L = G.X - (wa + wb) / 2;
-        const put = (q, wpx, left) => { if (wpx < .6) return; const sc = wpx / q.s.w; const cxs = left + wpx / 2; const m = q.m; g.setTransform(sc * m, 0, 0, view.z, cxs - sc * m * (sx - q.s.ax + q.s.w / 2), G.Y - view.z * sy); o.spr = q.s; drawObj(o, sx, sy); };
-        put(A, wa, L); put(B, wb, L + wa); o.spr = s0; };
+      // caja con volumen: la planta (fw × fd) gira con el suelo y cada pared visible se dibuja sobre su borde girado (bordes inclinados,
+      // dos paredes a la vez en las esquinas), así el edificio conserva su volumen 3D mientras la cámara le da la vuelta
+      const drawBox = (o, sx, sy) => { const G = boxGeo(o), s0 = o.spr; const x0w = o.x - cam.x, yS = o.y - cam.y, hw = G.fw / 2, fd = G.fd;
+        const P = (x, y) => [Vx(x, y), Vy(x, y)]; const SW = P(x0w - hw, yS), SE = P(x0w + hw, yS), NE = P(x0w + hw, yS - fd), NW = P(x0w - hw, yS - fd);
+        const c = Math.cos(view.a), sn = Math.sin(view.a);
+        // [cara, esquina izquierda, esquina derecha, normal del mundo]
+        const F4 = [[0, SW, SE, 0, 1], [1, SE, NE, 1, 0], [2, NE, NW, 0, -1], [3, NW, SW, -1, 0]];
+        const vis = F4.map(([k, A, B, nx, ny]) => ({ k, A, B, ny: sn * nx + c * ny })).filter(f => f.ny > .02).sort((p, q) => (p.A[1] + p.B[1]) - (q.A[1] + q.B[1]));
+        for (const f of vis) { const q = f.k === 0 ? s0 : G.F[f.k] || autoFace(s0, f.k, fd); const lx0 = sx - q.ax; const a = (f.B[0] - f.A[0]) / q.w, b = (f.B[1] - f.A[1]) / q.w;
+          g.setTransform(a, b, 0, view.z, f.A[0] - a * lx0, f.A[1] - b * lx0 - view.z * sy); o.spr = q; drawObj(o, sx, sy); }
+        o.spr = s0; };
       const upT = (sx, sy, o) => { if (!VM) return; let sc = 1; if (o && o.spr && !o.k2 && o.k !== 'tree' && o.spr.w > 72) sc = 1 - (1 - clamp(o.spr.h * .62 / o.spr.w, .42, 1)) * Math.abs(Math.sin(view.a)); const X = Vx(sx, sy), Y = Vy(sx, sy); g.setTransform(sc, 0, 0, 1, X - sc * sx, Y - sy); };
       { const sx0 = Math.max(0, cam.x), sy0 = Math.max(0, cam.y), sw0 = Math.min(s.w, cam.x + W) - sx0, sh0 = Math.min(s.h, cam.y + Hh) - sy0; /* escenas más chicas que la pantalla (casas, salas): recorte exacto, si no Safari/Chrome estiran el suelo */ g.imageSmoothingEnabled = turning(); if (sw0 > 0 && sh0 > 0) g.drawImage(s.ground, sx0, sy0, sw0, sh0, sx0 - cam.x, sy0 - cam.y, sw0, sh0);  g.imageSmoothingEnabled = false; }
       const r0 = Math.max(0, Math.floor((cam.y - 4) / s.BK)), r1 = Math.min(s.buckets.length - 1, Math.floor((cam.y + Hh + s.maxH) / s.BK));
