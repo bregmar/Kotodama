@@ -27,3 +27,7 @@ Añadí doce yōkai con arte propio para seis zonas y rotación de patrullas en 
 ## 2026-12-20 · [PR #320](https://github.com/bregmar/Kotodama/pull/320) · RPG · Sellos de invocación por estilo, ataque conjunto y espada encuadrada
 
 Ajusté la invocación, las capas de los kami en el ataque conjunto y la empuñadura de la espada en horizontal. Probé 56 poderes y 10 combos en modo acelerado, el suelo y escenas controladas en tres tamaños. Para Claude, integrar después de #312. Pendiente comprobar reproducción normal de vídeos y rendimiento en iPad.
+
+## 2026-12-20 · [PR #323](https://github.com/bregmar/Kotodama/pull/323) · RPG · Armas, siluetas y animación de diez jefes sin recortes
+
+Ajusté diez jefes, incluidos los arcos de las armas de Ruidón, Mugon y Mudoni. Comprobé los límites de 682 cuadros antes del contorno y el resplandor. Para Claude, revisar tras #320. Pendiente probar los jefes durante partidas completas en iPad.
