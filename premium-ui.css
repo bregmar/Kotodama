@@ -192,3 +192,26 @@ border:1.5px solid #ffffff22;box-shadow:0 12px 34px #1a103a55,inset 0 1px 0 #fff
 .ch-btns .btn.off{opacity:.38}
 .ch-btns .btn.nudge{animation:chnudge .42s ease}
 @keyframes chnudge{20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
+/* Ajedrez con dragón: botón del menú, elección de entrada y dragón en reserva junto al jugador */
+.ch-dgi{width:48px;height:48px;flex:none;display:grid!important;place-items:center;border-radius:14px;background:radial-gradient(circle at 40% 30%,#6a3a1a,#1a0b05);border:1.5px solid var(--kp-brass,#d2ad5c);box-shadow:0 6px 14px #0008,inset 0 1px 0 #ffffff22;padding:0!important}
+.ch-dgi .ch-g{width:38px;height:38px}
+.ch-hd .ch-dgi{width:54px;height:54px}.ch-hd .ch-dgi .ch-g{width:44px;height:44px}
+.ch-pm .modal .btn.ch-opt.ch-dragbtn{background:linear-gradient(180deg,#6b2a12,#2c0f06);border:1.5px solid #e2b85c;box-shadow:0 0 0 1px #e2b85c55,0 0 22px #ff9a3c33,0 6px 16px #0008,inset 0 1px 0 #ffffff26}
+.ch-drule{display:flex;gap:12px;align-items:center;margin:6px 0 4px;text-align:left}.ch-drule p{margin:0;font-size:14px;line-height:1.35;color:#efe0c0}
+.ch-dmini{width:112px;flex:none}.ch-dmini .ch-dg,.ch-dzb .ch-dg{max-width:none;box-shadow:0 4px 10px #0006}
+.ch-dq{margin:10px 0 6px;font-weight:800;color:#f2dca8}
+.ch-dz{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ch-dz button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 8px;border-radius:16px;background:linear-gradient(180deg,#3a2418,#1d110a);border:1.5px solid #d2ad5c44;color:#efe0c0;transition:transform .15s,box-shadow .2s}
+.ch-dz button:active{transform:scale(.96)}
+.ch-dz button b{font-size:16px;color:#fff4dc}.ch-dz button small{font-size:11.5px;line-height:1.25;color:#cdb98f;font-weight:700}
+.ch-dz button.on{border-color:var(--kp-jade,#3fd6a6);background:linear-gradient(180deg,#1f6e56,#0e3a2d);box-shadow:0 0 0 1px #3fd6a6,0 0 18px #3fd6a655}
+.ch-dzb{width:92px;display:block}
+.ch-vtag{display:flex;align-items:center;justify-content:center;gap:6px;margin:-2px 0 8px;font-size:13px;color:#f2dca8}.ch-vtag .ch-g{width:26px;height:26px}
+.ch-tdg{display:inline-grid;vertical-align:middle;margin-right:4px}.ch-tdg .ch-g{width:24px;height:24px}
+.ch-hand{display:none;align-items:center;gap:3px;margin-left:6px;padding:2px 9px 2px 3px;border-radius:999px;background:linear-gradient(180deg,#6b2a12,#2c0f06);border:1.5px solid #e2b85c;color:#ffe9b8;font-weight:900;font-size:12px;box-shadow:0 0 12px #ff9a3c44;cursor:pointer}
+.ch-hand.on{display:inline-flex}.ch-hand .ch-g{width:28px;height:28px}
+.ch-hand.sel{border-color:var(--kp-jade,#3fd6a6);box-shadow:0 0 0 2px #3fd6a6,0 0 18px #3fd6a6aa;transform:translateY(-2px)}
+.ch-msg.gold{color:#ffe9b8}.ch-msg .ch-g{width:28px;height:28px;vertical-align:middle}
+@media (max-width:420px){.ch-hand span{display:none}.ch-hand{padding:2px}.ch-dzb{width:76px}.ch-dmini{width:92px}}
+.ch-hd>span.ch-dgi+span{display:flex;flex-direction:column;line-height:1.1}
+.ch-g .pl{fill:#d6a542;stroke:#6b4a12;stroke-width:.8}
