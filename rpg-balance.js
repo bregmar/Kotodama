@@ -50,5 +50,9 @@
   };
   // nivel de los malos por capítulo (la historia sube ~3 niveles por capítulo; jefes +3)
   const FOE_LV = (ch, boss) => Math.round(2 + ch * 3.1 + (boss ? 3 : 0));
-  window.KRPGB = { need, xpFoe, xpMult, lvOf, GROW, stats, POW_LV, CATS, CAT_ORDER, catOf, SEAL, FOE_LV };
+  // nivel de los malos por zona del mapa, en el orden de la historia (capítulo en que se llega): las primeras zonas son suaves
+  const ZONE_CH = { llanura: 0, hoshimura: 0, bosque: 1, rio: 2, bambu: 3, inari: 4, gion: 4, kurama: 5, asakusa: 6, zojoji: 7, ryugu: 8, aokigahara: 9, fuji: 11 };
+  const ZONE_LV = (place) => (place in ZONE_CH ? FOE_LV(ZONE_CH[place]) : null);
+  const BOSS_XP = 5; // un jefe da tanta experiencia como 5 malos de su nivel
+  window.KRPGB = { need, xpFoe, xpMult, lvOf, GROW, stats, POW_LV, CATS, CAT_ORDER, catOf, SEAL, FOE_LV, ZONE_CH, ZONE_LV, BOSS_XP };
 })();
