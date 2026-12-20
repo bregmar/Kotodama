@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kotodama RPG · encargos, mazmorras y equipo (prueba)</title><link rel="stylesheet" href="rpg-pixel.css"><link rel="stylesheet" href="rpg-misiones.css"></head>
+<body style="margin:0;background:#120a1c">
+<script src="rpg-historia.js"></script><script src="rpg-pixel.js"></script><script src="rpg-clases.js" onerror="0"></script>
+<script src="rpg-misiones-datos.js"></script><script src="rpg-misiones.js"></script>
+<script>
+// Prueba sin el resto del juego: ?cap=N pone el capítulo de la historia, ?todos une a los 14 héroes, ?ryo=N da dinero, ?nuevo borra la partida de prueba.
+const q = new URLSearchParams(location.search);
+if (q.has('nuevo')) localStorage.removeItem('kRpgM');
+const s = K.rpgM.state();
+if (!s.join || s.join.length < 3) s.join = ['kaito', 'zumian', 'ino'];
+if (q.has('cap')) s.ch = +q.get('cap');
+if (q.has('todos')) s.join = Object.keys(KRPGM.CLASE);
+if (q.has('ryo')) s.ryo = +q.get('ryo');
+['kaito_w1', 'zumian_w1', 'ino_w1'].forEach(id => { if (!s.own[id]) { s.own[id] = 1; const e = KRPGM.EQUIPO[id]; s.eq[e.h] = s.eq[e.h] || {}; s.eq[e.h].w = s.eq[e.h].w || id; } });
+K.rpgM.save();
+const go = () => K.rpgM.town(q.get('lugar')).then(go); go();
+</script>
+</body></html>

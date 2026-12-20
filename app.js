@@ -166,8 +166,8 @@ const renderPathList = (P) => {
 // Camino 3D: el sendero sube en espiral alrededor del Monte Fuji (camino-fuji.js); la lista de antes queda como opción
 const fujiOn = () => !!(K.fuji && K.fuji.ok()) && localStorage.getItem('kCamino') !== 'lista';
 const renderPath = (P) => fujiOn()
-  ? `<div class="fj" id="fuji"></div><div class="fj-top">${catCard(P)}${K.unlockCard ? K.unlockCard(P, null, 0) : ''}</div>`
-  : `${K.fuji && K.fuji.ok() ? `<div class="fj-back"><button class="btn" data-act="fuji">${ic.path} Ver el camino del Monte Fuji</button></div>` : ''}${renderPathList(P)}`;
+  ? `<div class="fj" id="fuji"></div><div class="fj-top">${K.gram && K.gram.strip ? K.gram.strip(P) : ''}${catCard(P)}${K.unlockCard ? K.unlockCard(P, null, 0) : ''}</div>`
+  : `${K.gram && K.gram.strip ? K.gram.strip(P) : ''}${K.fuji && K.fuji.ok() ? `<div class="fj-back"><button class="btn" data-act="fuji">${ic.path} Ver el camino del Monte Fuji</button></div>` : ''}${renderPathList(P)}`;
 const fujiData = (P) => {
   const TST = K.tester(P);
   const c = L(P), path = K.path(P.lang), total = path.length + Math.max(6, P.node - path.length + 6);
@@ -229,6 +229,7 @@ const renderHome = () => {
       sfx.tap(); startNode(P, i);
     });
     const ca = $('[data-act=cards]'); if (ca) ca.onclick = () => { tab = 'cards'; renderHome(); };
+    if (K.gram && K.gram.bindStrip) K.gram.bindStrip(document, P);
     $$('[data-story]').forEach(b => b.onclick = (e) => { e.stopPropagation(); showStory(P, +b.dataset.story); });
     $$('[data-hi]').forEach(b => b.onclick = (e) => { e.stopPropagation(); sfx.tap(); if (b.dataset.hl) K.speak(b.dataset.hi, b.dataset.hl); else K.toast('Así se saluda allí: ' + b.dataset.hi); });
     const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' }) : null;
@@ -764,7 +765,7 @@ const finishLesson = (P, les, r) => {
   renderResults(P, les, r, { stars, acc: firstAcc, passed, bonus, earned, effective, planJust: nowMet && !wasMet, streak, stamps, exam: n.kind === 'exam', talk: r.talk, nu0, ess, note, xpGot, chest });
 };
 K._build = (P, i) => buildLesson(P, i); K._run = (P, les) => runSession(P, les, () => {});
-K._finish = (...a) => finishLesson(...a); K._tab = (t) => { tab = t; renderHome(); };
+K._finish = (...a) => finishLesson(...a); K._tab = (t) => { tab = t; renderHome(); }; K.pickLang = (P) => pickLang(P); K.renderWho = () => renderWho();
 const unitKanji = (u) => ({ Colores: '色', Números: '数', Animales: '獣', Familia: '家', Cuerpo: '体', Comida: '食', Escuela: '学', Saludos: '礼', 'La casa': '宅', Ropa: '衣', 'Días y tiempo': '暦', 'Verbos básicos': '動', Lugares: '所', Describir: '形', Viajes: '旅', 'De compras': '買', Salud: '健', Clima: '天', Trabajos: '職', Emociones: '心', Experiencias: '験', Opiniones: '論', 'Medio ambiente': '森', Tecnología: '技', Tiempo: '時', Adjetivos: '形', 'En el médico': '医', 'Forma て': '繋', 'Viaje en Japón': '旅', Sentimientos: '情', Trabajo: '業', 'Keigo básico': '敬', Sociedad: '社', Noticias: '報', Medicina: '療', Conectores: '繋', Expresiones: '句' }[u.t] || (u.t.startsWith('Hiragana') ? 'ひ' : u.t.startsWith('Katakana') ? 'カ' : u.t.includes('erbos') ? '動' : u.t.includes('hrasal') ? '句' : '学'));
 
 const renderResults = (P, les, r, o) => {
@@ -815,7 +816,7 @@ const showGoshuin = (st, animated, onClose) => {
 // ---------- 7. Flashcards dinámicas ----------
 const renderCardsIntro = (P) => {
   const due = K.due(P), seen = Object.keys(P.srs).length;
-  app.innerHTML = header(P) + `<div class="page"><div class="card row" style="flex-wrap:nowrap;gap:14px">${mascot('ryu', 'happy', 110)}<div><h2>Flashcards de Ryu</h2><p class="muted" style="margin:6px 0 0">Ryu arma tu mazo con lo que te toca repasar hoy y lo que más te cuesta. Cuanto mejor lo recuerdes, más tarde volverá.</p></div></div>
+  app.innerHTML = header(P) + `<div class="page" data-ktab="cards"><div class="card row" style="flex-wrap:nowrap;gap:14px">${mascot('ryu', 'happy', 110)}<div><h2>Flashcards de Ryu</h2><p class="muted" style="margin:6px 0 0">Ryu arma tu mazo con lo que te toca repasar hoy y lo que más te cuesta. Cuanto mejor lo recuerdes, más tarde volverá.</p></div></div>
     ${seen ? `<div class="grid2"><button class="btn blue" data-m="f">Idioma → español</button><button class="btn gold" data-m="r">Español → idioma</button></div>
     <div class="card row" style="flex-wrap:nowrap;gap:12px">${mascot('baku', 'happy', 64)}<div style="flex:1"><b>Conversación libre con Baku</b><div class="small muted">${K.talkMode() === 'claude' ? 'Claude conversa contigo con lo que estás aprendiendo y repasa tus palabras difíciles.' : 'Práctica guiada con lo que estás aprendiendo.'}</div></div><button class="btn" id="ftalk">${ic.mic} Conversar</button></div>
     <div class="card"><b>${due.length}</b> para hoy · <b>${seen}</b> en tu colección · <b>${K.mastery(P).strong}</b> dominadas</div>` : `<div class="card center">Primero completa una lección del camino para crear tus tarjetas.</div>`}
