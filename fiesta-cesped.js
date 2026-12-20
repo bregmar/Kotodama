@@ -1,0 +1,256 @@
+// Kotodama: césped de alfombra en todos los tableros de la Fiesta (pedido de Mario 2026-12-20 con una foto de un juego de plataformas:
+// «mira el césped, diferentes colores, diferentes texturas, flores diferentes de diferente color, las sombras»).
+// Hace, en cualquier tablero y sin tocar su código:
+//  1) manchas de color en el pasto (verde hondo, verde amarillo, verde azulado) que cambian con el lugar, no un verde plano;
+//  2) pasto afelpado de verdad: capas («shells») que forman hebritas, oscuras en la raíz y claras en la punta, que se mecen;
+//  3) sombra de contacto suave junto a caminos, casas, árboles y piedras (sale de un mapa visto desde abajo);
+//  4) flores de pétalos en matas (rosa, blanca con centro lila, naranja, amarilla, lila) en vez de bolitas.
+// Se llama desde open() de fiesta.js tras armar el tablero (G.FZ_CESPED(st, S)). localStorage.kFzCesped='0' lo apaga;
+// localStorage.kFzCapas = número de capas (por defecto 8). Si el aparato va lento quita capas solo.
+(function () {
+const G = K.games = K.games || {}; const T = () => window.THREE;
+const off = () => { try { return localStorage.kFzCesped === '0'; } catch (e) { return false; } };
+// lo mismo en JS (colores lineales): verde o verde amarillo (otoño), no blanco, gris, arena ni tierra
+const isG = (r, g, b) => { const k = Math.max(g, .02); return (g - b) / k > .25 && (g - r) / k > -.1; };
+// color de una malla para las pruebas en JS: color del material por el promedio de su textura (suelos con textura de pasto)
+const AVG = new WeakMap();
+const baseCol = (m) => { const TH = T(), c = (m.color || new TH.Color(1, 1, 1)).clone(); const tx = m.map, im = tx && tx.image; if (!im) return c;
+  if (!AVG.has(tx)) { let a = null; try { const cv = document.createElement('canvas'); cv.width = cv.height = 16; const x = cv.getContext('2d'); x.drawImage(im, 0, 0, 16, 16); const d = x.getImageData(0, 0, 16, 16).data; let r = 0, g = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; } const n = d.length / 4, L = (v) => { v /= 255 * n; return v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; a = [L(r), L(g), L(b)]; } catch (e) {} AVG.set(tx, a); }
+  const a = AVG.get(tx); if (a) { c.r *= a[0]; c.g *= a[1]; c.b *= a[2]; } return c; };
+const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Math.random() * a.length)];
+const U = { t: { value: 0 } };
+
+// ---------- ruido y color compartidos (sombreador) ----------
+const NOISE = `
+float cspH(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float cspN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(cspH(i), cspH(i + vec2(1., 0.)), f.x), mix(cspH(i + vec2(0., 1.)), cspH(i + vec2(1., 1.)), f.x), f.y); }
+// tinte del pasto según el lugar: verde hondo ↔ verde amarillo soleado, manchas de trébol verde azulado y matitas claras
+vec3 cspTint(vec2 p){ float a = cspN(p * .055) * .55 + cspN(p * .17 + 3.7) * .45; float c = cspN(p * .11 - 9.1); float b = cspN(p * .6 + 1.3);
+  vec3 t = mix(vec3(.55, .76, .55), vec3(1.28, 1.16, .58), smoothstep(.28, .74, a));
+  t = mix(t, vec3(.62, .95, 1.05), smoothstep(.64, .86, c) * .8);
+  return t * (.9 + .2 * b); }
+// cuánto es pasto: verde y mirando hacia arriba
+float cspGreen(vec3 c, float ny){ float g = max(c.g, .02); return smoothstep(.2, .3, (c.g - c.b) / g) * smoothstep(-.14, -.06, (c.g - c.r) / g) * smoothstep(.5, .78, ny); }
+`;
+const MASKU = `uniform sampler2D uCsM; uniform vec4 uCsB;`;
+const muv = 'clamp((vWpC.xz - uCsB.xy) / uCsB.zw, 0., 1.)';
+
+// ---------- mapa visto desde abajo: qué tapa el suelo (caminos, casillas, casas, troncos) y sombra de contacto ----------
+const N = 1024;
+const maskMats = (B, Y) => { const TH = T();
+  const vs = `uniform vec4 uB; uniform vec2 uY; varying float vY; varying vec2 vUv;
+    void main(){ vec4 p = vec4(position, 1.);
+    #ifdef USE_INSTANCING
+      p = instanceMatrix * p;
+    #endif
+      vec4 w = modelMatrix * p; vY = w.y; vec2 c = (w.xz - uB.xy) / uB.zw; vUv = c; gl_Position = vec4(c * 2. - 1., clamp((w.y - uY.x) / uY.y, 0., 1.) * 2. - 1., 1.); }`;
+  const enc = `float v = clamp((vY - uY.x) / uY.y, 0., .9999) * 255.; gl_FragColor = vec4(floor(v) / 255., fract(v), 0., 1.);`;
+  const u = () => ({ uB: { value: new TH.Vector3() }, uY: { value: new TH.Vector2(Y.y0, Y.r) }, uG: { value: null } });
+  const g = new TH.ShaderMaterial({ side: TH.DoubleSide, uniforms: u(), vertexShader: vs, fragmentShader: `uniform vec2 uY; varying float vY; varying vec2 vUv; void main(){ ${enc} }` });
+  const o = new TH.ShaderMaterial({ side: TH.DoubleSide, uniforms: u(), vertexShader: vs, fragmentShader: `uniform vec2 uY; uniform sampler2D uG; varying float vY; varying vec2 vUv;
+    void main(){ vec4 gg = texture2D(uG, vUv); float gy = uY.x + (gg.r * 255. + gg.g) / 255. * uY.y; if (gg.r > .999) gy = -1e4;
+      if (vY < gy - .04 || vY > gy + 1.6) discard; ${enc} }` });
+  [g, o].forEach(m => { m.uniforms.uB.value = { x: B.x, y: B.y, z: B.z, w: B.w, isVector4: true }; });
+  return { g, o };
+};
+const dec = (b, i, Y) => b[i] >= 255 && b[i + 1] >= 255 ? null : Y.y0 + (b[i] + b[i + 1] / 255) / 255 * Y.r;
+
+const buildMask = (st, S, grounds, B, Y) => { const TH = T(), r = st.r, s = st.s;
+  const { g: mg, o: mo } = maskMats(B, Y);
+  // uB como vec4 de verdad (el bundle no exporta Vector4): objeto con isVector4 basta para el cargador de uniformes
+  const mk = () => new TH.WebGLRenderTarget(N, N, { minFilter: 1003, magFilter: 1003, depthBuffer: true });
+  const rtG = mk(), rtO = mk();
+  const hide = [], vis = (o, v) => { if (o.visible !== v) { hide.push([o, o.visible]); o.visible = v; } };
+  const gset = new Set(grounds);
+  const bg = s.background, fog = s.fog, ov = s.overrideMaterial, rt0 = r.getRenderTarget(), cc = new TH.Color(); r.getClearColor(cc); const ca = r.getClearAlpha(), sm = r.shadowMap.autoUpdate;
+  const big = (o) => { const gq = o.geometry; if (!gq) return false; if (!gq.boundingBox) gq.computeBoundingBox(); const bb = gq.boundingBox; return bb && (bb.max.x - bb.min.x > 120 || bb.max.z - bb.min.z > 120); };
+  const fc = []; s.traverse(o => { if (o.frustumCulled) { fc.push(o); o.frustumCulled = false; } });
+  try { s.background = null; s.fog = null; r.shadowMap.autoUpdate = false; r.setClearColor(0xffffff, 1);
+    // pase 1: solo el suelo
+    s.traverse(o => { if (o === s) return; if (o.isMesh || o.isPoints || o.isLine || o.isSprite) vis(o, gset.has(o)); });
+    s.overrideMaterial = mg; r.setRenderTarget(rtG); r.clear(); r.render(s, st.cam);
+    hide.forEach(([o, v]) => { o.visible = v; }); hide.length = 0;
+    // pase 2: todo lo demás que esté a ras del suelo (lo más bajo, visto desde abajo; lo enterrado o alto no cuenta)
+    s.traverse(o => { if (o === s) return; if (o.isPoints || o.isLine || o.isSprite) { vis(o, false); return; } if (!o.isMesh) return; const m = o.material;
+      if (gset.has(o) || o.userData.csp || (m && (m.isShaderMaterial || m.transparent || Array.isArray(m))) || big(o) || o.isSkinnedMesh) vis(o, false);
+      else if (o.isInstancedMesh && o.geometry) { const gq = o.geometry, ck = o.material && o.material.customProgramCacheKey ? String(o.material.customProgramCacheKey()) : ''; if (/wind/.test(ck) || gq.type === 'IcosahedronGeometry' || (gq.attributes.position && gq.attributes.position.count <= 15)) vis(o, false); } }); /* pasto, matas y flores (las que se mecen con el viento) no tapan; escalones y piedras instanciados sí */
+    mo.uniforms.uG.value = rtG.texture; s.overrideMaterial = mo; r.setRenderTarget(rtO); r.clear(); r.render(s, st.cam);
+  } finally { hide.forEach(([o, v]) => { o.visible = v; }); fc.forEach(o => { o.frustumCulled = true; }); s.overrideMaterial = ov; s.background = bg; s.fog = fog; r.setRenderTarget(rt0); r.setClearColor(cc, ca); r.shadowMap.autoUpdate = sm; }
+  const bG = new Uint8Array(N * N * 4), bO = new Uint8Array(N * N * 4);
+  r.readRenderTargetPixels(rtG, 0, 0, N, N, bG); r.readRenderTargetPixels(rtO, 0, 0, N, N, bO);
+  rtG.dispose(); rtO.dispose(); mg.dispose(); mo.dispose();
+  // tapa = algo a ras del suelo (camino, casilla, piedra, base de casa): ahí no sale pasto ni flor
+  // ao = algo cerca y bajito (tronco, muro, borde del camino): sombra de contacto
+  const cov = new Float32Array(N * N), ao = new Float32Array(N * N), gy = new Float32Array(N * N);
+  for (let i = 0; i < N * N; i++) { const a = dec(bG, i * 4, Y), b = dec(bO, i * 4, Y); gy[i] = a == null ? -1e4 : a; if (a == null || b == null) continue; const d = b - a; if (d < .32) cov[i] = 1; if (d < 1.4) ao[i] = 1; }
+  // desenfoque en caja (dos pasadas por eje) para la sombra de contacto, radio ~0.8 unidades
+  const blur = (A, R) => { const tmp = new Float32Array(N * N); for (let pass = 0; pass < 2; pass++) {
+    for (let y = 0; y < N; y++) { let acc = 0; const row = y * N; for (let x = -R; x < N + R; x++) { if (x + R < N) acc += A[row + Math.min(N - 1, x + R)]; if (x - R - 1 >= 0) acc -= A[row + x - R - 1]; if (x >= 0 && x < N) tmp[row + x] = acc / (2 * R + 1); } }
+    for (let x = 0; x < N; x++) { let acc = 0; for (let y = -R; y < N + R; y++) { if (y + R < N) acc += tmp[Math.min(N - 1, y + R) * N + x]; if (y - R - 1 >= 0) acc -= tmp[(y - R - 1) * N + x]; if (y >= 0 && y < N) A[y * N + x] = acc / (2 * R + 1); } } } };
+  const R = Math.max(2, Math.round(.55 / (B.z / N)));
+  blur(ao, R);
+  const cv = document.createElement('canvas'); cv.width = cv.height = N; const cx = cv.getContext('2d'), im = cx.createImageData(N, N);
+  // el lienzo va de arriba hacia abajo; la textura con flipY lo pone igual que el mapa (fila 0 = z mínima)
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, j = ((N - 1 - y) * N + x) * 4; im.data[j] = cov[i] * 255; im.data[j + 1] = Math.min(255, ao[i] * 255 * 1.25); im.data[j + 2] = 0; im.data[j + 3] = 255; }
+  cx.putImageData(im, 0, 0);
+  const tx = new TH.CanvasTexture(cv); tx.generateMipmaps = false; tx.minFilter = tx.magFilter = 1006; tx.wrapS = tx.wrapT = 1001; tx.needsUpdate = true;
+  return { tx, cov, ao, gy, at: (x, z) => { const u = Math.floor((x - B.x) / B.z * N), v = Math.floor((z - B.y) / B.w * N); if (u < 0 || v < 0 || u >= N || v >= N) return -1; return v * N + u; } };
+};
+
+// ---------- parche del suelo: manchas de color, raíz oscura bajo el pelo y sombra de contacto ----------
+const groundPatch = (mesh, M) => { const m0 = mesh.material, m = m0.clone(); const prev = m0.onBeforeCompile, pk = m0.customProgramCacheKey ? m0.customProgramCacheKey() : '';
+  m.onBeforeCompile = (sh, r) => { try { prev && prev.call(m, sh, r); } catch (e) {} sh.uniforms.uCsM = { value: M.tx }; sh.uniforms.uCsB = { value: M.B4 };
+    sh.vertexShader = 'varying vec3 vWpC;\nvarying float vNyC;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+      vWpC = (modelMatrix * vec4(transformed, 1.)).xyz; vNyC = normalize(mat3(modelMatrix) * objectNormal).y;`);
+    sh.fragmentShader = 'varying vec3 vWpC;\nvarying float vNyC;\n' + MASKU + NOISE + 'uniform float uCsL;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      { float gm = cspGreen(diffuseColor.rgb, vNyC); vec4 mk = texture2D(uCsM, ${muv}); float far = smoothstep(38., 62., distance(vWpC, cameraPosition));
+        vec3 tn = cspTint(vWpC.xz); vec3 gc = diffuseColor.rgb * tn * mix(.62, .95, far) * mix(1., .72, mk.g);
+        diffuseColor.rgb = mix(diffuseColor.rgb * mix(1., .8, mk.g * smoothstep(.2, .7, vNyC)), gc, gm); }`);
+    sh.uniforms.uCsL = { value: 1 }; };
+  m.customProgramCacheKey = () => 'csp-g|' + pk; mesh.material = m; mesh.userData.cspG = 1; };
+
+// ---------- pelo del pasto: capas instanciadas sobre el mismo suelo (una llamada por malla) ----------
+const shells = (st, mesh, M, L, H) => { const TH = T(); const g0 = mesh.geometry;
+  // solo los triángulos de pasto (verdes y mirando arriba): misma memoria de vértices, índice propio
+  const p = g0.attributes.position, c = g0.attributes.color, nr = g0.attributes.normal, ix = g0.index, mc = baseCol(mesh.material), nT = (ix ? ix.count : p.count) / 3, keep = [];
+  mesh.updateMatrixWorld(true); const E = mesh.matrixWorld.elements; const ok = (v) => { const wx = E[1] * nr.getX(v) + E[5] * nr.getY(v) + E[9] * nr.getZ(v), wl = Math.hypot(E[0] * nr.getX(v) + E[4] * nr.getY(v) + E[8] * nr.getZ(v), wx, E[2] * nr.getX(v) + E[6] * nr.getY(v) + E[10] * nr.getZ(v)) || 1; if (wx / wl < .45) return false; const r = (c ? c.getX(v) : 1) * mc.r, gg = (c ? c.getY(v) : 1) * mc.g, b = (c ? c.getZ(v) : 1) * mc.b; return isG(r, gg, b); };
+  for (let t = 0; t < nT; t++) { const a = ix ? ix.getX(t * 3) : t * 3, b = ix ? ix.getX(t * 3 + 1) : t * 3 + 1, d = ix ? ix.getX(t * 3 + 2) : t * 3 + 2; if (ok(a) || ok(b) || ok(d)) keep.push(a, b, d); }
+  if (keep.length < 30) return null;
+  const g = new TH.BufferGeometry(); for (const k in g0.attributes) g.setAttribute(k, g0.attributes[k]); g.setIndex(keep);
+  const m = new TH.MeshStandardMaterial({ vertexColors: !!mesh.material.vertexColors, color: mesh.material.color ? mesh.material.color.clone() : 0xffffff, map: mesh.material.map || null, roughness: 1, metalness: 0 });
+  m.onBeforeCompile = (sh) => { sh.uniforms.uCsM = { value: M.tx }; sh.uniforms.uCsB = { value: M.B4 }; sh.uniforms.uT = U.t; sh.uniforms.uL = M.L; sh.uniforms.uH = { value: H };
+    const VAR = 'varying vec3 vWpC;\nvarying float vNyC;\nvarying float vLay;\nvarying vec3 vTn;\nvarying vec4 vZn;\n';
+    // lo que cambia despacio (tinte, zonas de trébol y de pasto alto, dirección del peinado, lejanía) se calcula por vértice: barato en el iPad
+    sh.vertexShader = 'uniform float uT;\nuniform float uL;\nuniform float uH;\n' + VAR + NOISE + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vLay = (float(gl_InstanceID) + 1.) / uL; vec3 wn = normalize(mat3(modelMatrix * instanceMatrix) * objectNormal); vNyC = wn.y;
+      vec4 w0 = modelMatrix * instanceMatrix * vec4(position, 1.);
+      vTn = cspTint(w0.xz);
+      vZn = vec4(smoothstep(.7, .8, cspN(w0.xz * .11 - 9.1)), mix(.92, 1.35, smoothstep(.25, .8, cspN(w0.xz * .12 + 2.4))), cspN(w0.xz * .09 + 5.) * 9., 1. - smoothstep(34., 60., distance(w0.xyz, cameraPosition)));
+      transformed += objectNormal * uH * vLay;
+      float sw = vLay * vLay * .045; transformed.x += sin(uT * 1.7 + w0.x * .45 + w0.z * .3) * sw; transformed.z += cos(uT * 1.3 + w0.x * .3 - w0.z * .4) * sw * .8;`)
+      .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+      vWpC = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz;`);
+    sh.fragmentShader = VAR + MASKU + NOISE + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      { if (vLay > vZn.w) discard; float gm = cspGreen(diffuseColor.rgb, vNyC); if (gm < .5) discard;
+        vec4 mk = texture2D(uCsM, ${muv}); if (mk.r > .35) discard;
+        vec3 tn = vTn;
+        if (vZn.x > .5) {
+          // manchas de trébol: hojitas redondas de tres lóbulos (otra textura, otro verde)
+          vec2 q2 = vWpC.xz * 4.2; vec2 i2 = floor(q2); vec2 f2 = fract(q2) - .5 - (vec2(cspH(i2 + 1.7), cspH(i2 + 4.9)) - .5) * .3; float a0 = cspH(i2 + 8.2) * 6.283;
+          float top = .45 + .2 * cspH(i2 + 2.2); if (vLay > top) discard;
+          if (vLay > top - .22) { float dl = 9.; for (int k = 0; k < 3; k++) { float ak = a0 + float(k) * 2.094; dl = min(dl, length(f2 - vec2(cos(ak), sin(ak)) * .17)); }
+            if (dl > .19) discard; tn *= vec3(.78, 1.02, 1.08) * (1.05 + .25 * (1. - dl / .19)); } else if (length(f2) > .05) discard; }
+        else {
+          // hebras peinadas en remolinos suaves: celdas con altura propia, más delgadas hacia la punta; más bajitas junto a lo que tapa
+          vec2 dir = vec2(cos(vZn.z), sin(vZn.z));
+          vec2 q = vWpC.xz * 12.5 + dir * vLay * vLay * 1.25; vec2 id = floor(q); vec2 f = fract(q) - .5; float hr = cspH(id);
+          float hh = (.42 + .58 * hr) * vZn.y * (1. - mk.r * 1.4); if (vLay > hh) discard;
+          vec2 jt = (vec2(cspH(id + 3.1), cspH(id + 7.7)) - .5) * .55; float rad = .52 * (1. - vLay / max(hh, .01)); if (length(f - jt) > rad) discard;
+          tn *= .92 + .16 * cspH(id + 11.3); }
+        float lit = mix(.6, 1.18, vLay); diffuseColor.rgb = diffuseColor.rgb * tn * lit * mix(1., .72, mk.g * (1. - vLay * .5)) + vec3(.05, .045, 0.) * vLay * vLay; }`);
+  };
+  m.customProgramCacheKey = () => 'csp-s2';
+  const im = new TH.InstancedMesh(g, m, L); mesh.updateMatrixWorld(true); for (let i = 0; i < L; i++) im.setMatrixAt(i, mesh.matrixWorld); im.instanceMatrix.needsUpdate = true;
+  im.matrixAutoUpdate = false; im.frustumCulled = false; im.receiveShadow = true; im.castShadow = false; im.userData.csp = 1; im.renderOrder = 1;
+  st.s.add(im); return im; };
+
+// ---------- flores de pétalos ----------
+// geometría hecha a mano con colores por vértice: tallo, dos hojas, pétalos un poco hacia arriba y centro
+const part = (geo, mat4, col, P, C, I) => { const p = geo.attributes.position, n0 = P.length / 3, v = new (T().Vector3)();
+  for (let i = 0; i < p.count; i++) { v.set(p.getX(i), p.getY(i), p.getZ(i)).applyMatrix4(mat4); P.push(v.x, v.y, v.z); C.push(col[0], col[1], col[2]); }
+  if (geo.index) for (let i = 0; i < geo.index.count; i++) I.push(n0 + geo.index.getX(i)); else for (let i = 0; i < p.count; i++) I.push(n0 + i); };
+const lin = (hex) => { const c = new (T().Color)(hex); return [c.r, c.g, c.b]; };
+const flowerGeo = (pet, cen, nP, h) => { const TH = T(), P = [], C = [], I = [], M = new TH.Matrix4(), Q = new TH.Quaternion(), o = new TH.Object3D();
+  const stem = new TH.CylinderGeometry(.008, .011, h, 4, 1, true), leaf = new TH.SphereGeometry(1, 5, 3), pt = new TH.SphereGeometry(1, 6, 3), ce = new TH.SphereGeometry(1, 6, 4);
+  const put = (geo, pos, rot, sc, col) => { o.position.set(...pos); o.rotation.set(...rot); o.scale.set(...sc); o.updateMatrix(); part(geo, o.matrix, col, P, C, I); };
+  const gS = lin(0x3d8a2a), gL = lin(0x4fa636);
+  put(stem, [0, h / 2, 0], [0, 0, 0], [1, 1, 1], gS);
+  put(leaf, [.035, h * .32, 0], [0, 0, -.7], [.05, .012, .022], gL); put(leaf, [-.03, h * .5, .01], [0, 2.6, .6], [.045, .011, .02], gL);
+  const pc = lin(pet), pd = pc.map(x => x * .82);
+  for (let k = 0; k < nP; k++) { const a = k / nP * Math.PI * 2; const r = .052; o.position.set(Math.cos(a) * r, h + .012, Math.sin(a) * r); o.rotation.set(0, -a, .38); o.scale.set(.055, .013, .034); o.updateMatrix(); part(pt, o.matrix, k % 2 ? pc : pd, P, C, I); }
+  put(ce, [0, h + .022, 0], [0, 0, 0], [.024, .018, .024], lin(cen));
+  [stem, leaf, pt, ce].forEach(x => x.dispose());
+  const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(P, 3)); g.setAttribute('color', new TH.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals(); return g; };
+// tipos (pétalo, centro, nº de pétalos)
+const KINDS = [[0xff8cc6, 0xfff2b0, 5], [0xffffff, 0x8f6cf0, 5], [0xffb347, 0xff7a1f, 6], [0xffe46a, 0xffffff, 5], [0xc8a4ff, 0xfff1a6, 5], [0xff6f7d, 0xffe08a, 6]];
+
+const flowers = (st, S, M, grounds, B, n) => { const TH = T(); const FX = G.FZ_FX;
+  // puntos al azar sobre el pasto (por área), lejos de lo que tapa; en matas de la misma flor
+  const tris = []; let area = 0; const va = new TH.Vector3(), vb = new TH.Vector3(), vc = new TH.Vector3(), e1 = new TH.Vector3(), e2 = new TH.Vector3(), cc = [0, 0, 0];
+  grounds.forEach(gm => { const g = gm.geometry, p = g.attributes.position, c = g.attributes.color, ix = g.index, nT = (ix ? ix.count : p.count) / 3, mw = gm.matrixWorld, mc = baseCol(gm.material);
+    for (let t = 0; t < nT; t++) { const i0 = ix ? ix.getX(t * 3) : t * 3, i1 = ix ? ix.getX(t * 3 + 1) : t * 3 + 1, i2 = ix ? ix.getX(t * 3 + 2) : t * 3 + 2;
+      va.fromBufferAttribute(p, i0).applyMatrix4(mw); vb.fromBufferAttribute(p, i1).applyMatrix4(mw); vc.fromBufferAttribute(p, i2).applyMatrix4(mw);
+      e1.subVectors(vb, va); e2.subVectors(vc, va); const cr = e1.cross(e2); const a = cr.length() / 2; if (a < 1e-5) continue; const ny = Math.abs(cr.y) / (a * 2); if (ny < .82) continue;
+      if (c) { cc[0] = (c.getX(i0) + c.getX(i1) + c.getX(i2)) / 3 * mc.r; cc[1] = (c.getY(i0) + c.getY(i1) + c.getY(i2)) / 3 * mc.g; cc[2] = (c.getZ(i0) + c.getZ(i1) + c.getZ(i2)) / 3 * mc.b; } else { cc[0] = mc.r; cc[1] = mc.g; cc[2] = mc.b; }
+      if (!isG(cc[0], cc[1], cc[2])) continue;
+      area += a; tris.push(area, va.x, va.y, va.z, vb.x, vb.y, vb.z, vc.x, vc.y, vc.z); } });
+  const nt = tris.length / 10; if (!nt) return [];
+  const sample = () => { const r = Math.random() * area; let lo = 0, hi = nt - 1; while (lo < hi) { const md = (lo + hi) >> 1; if (tris[md * 10] < r) lo = md + 1; else hi = md; } const k = lo * 10; let u = Math.random(), v = Math.random(); if (u + v > 1) { u = 1 - u; v = 1 - v; }
+    return [tris[k + 1] + (tris[k + 4] - tris[k + 1]) * u + (tris[k + 7] - tris[k + 1]) * v, tris[k + 2] + (tris[k + 5] - tris[k + 2]) * u + (tris[k + 8] - tris[k + 2]) * v, tris[k + 3] + (tris[k + 6] - tris[k + 3]) * u + (tris[k + 9] - tris[k + 3]) * v]; };
+  const free = (x, y, z) => { const i = M.at(x, z); if (i < 0) return false; if (M.cov[i] > 0 || Math.abs(M.gy[i] - y) > .4) return false; // tapado o bajo otra cosa
+    const d = Math.round(.35 / (B.z / N)); for (const [dx, dz] of [[d, 0], [-d, 0], [0, d], [0, -d]]) { const j = i + dz * N + dx; if (j >= 0 && j < N * N && M.cov[j] > 0) return false; } return true; };
+  // las casillas no llevan flores encima ni pegadas
+  const tiles = (S.pts || []).map(v => [v.x, v.z]); const nearTile = (x, z) => tiles.some(([a, b]) => (a - x) * (a - x) + (b - z) * (b - z) < 1.3);
+  const per = KINDS.map(() => []); let made = 0, tries = 0;
+  while (made < n && tries++ < n * 4) { const c = sample(); const kd = Math.floor(Math.random() * KINDS.length); const cnt = 2 + Math.floor(Math.random() * 6); const sp = rnd(.25, .6);
+    for (let j = 0; j < cnt && made < n; j++) { const a = Math.random() * 6.283, rr = Math.sqrt(Math.random()) * sp, x = c[0] + Math.cos(a) * rr, z = c[2] + Math.sin(a) * rr; const i = M.at(x, z); if (i < 0) continue; const y = M.gy[i]; if (y < -1e3 || !free(x, y, z) || nearTile(x, z)) continue; per[kd].push([x, y, z]); made++; } }
+  const meshes = [];
+  KINDS.forEach(([p, c, np], k) => { const L = per[k]; if (!L.length) return; const h = .2 + k % 3 * .03; const geo = flowerGeo(p, c, np, h);
+    const m = new TH.MeshStandardMaterial({ vertexColors: true, roughness: .75 }); if (FX && FX.wind) FX.wind(m, .3, 'csp-flor');
+    const im = new TH.InstancedMesh(geo, m, L.length), o = new TH.Object3D(), col = new TH.Color();
+    L.forEach(([x, y, z], i) => { o.position.set(x, y - .01, z); o.rotation.set(rnd(-.12, .12), rnd(0, 6.28), rnd(-.12, .12)); const s = rnd(1.45, 2.05); o.scale.set(s, s * rnd(.8, 1.05), s); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, col.setRGB(1, 1, 1).multiplyScalar(rnd(.9, 1.05))); });
+    im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.castShadow = false; im.receiveShadow = true; im.userData.csp = 1; st.s.add(im); meshes.push(im); });
+  return meshes;
+};
+
+// ---------- pasto de hojitas que ya tenía el tablero: mismo tinte del lugar y sombra de contacto ----------
+const bladePatch = (im, M) => { const m = im.material; if (m.userData.cspB) return; const prev = m.onBeforeCompile, pk = m.customProgramCacheKey ? m.customProgramCacheKey() : '';
+  m.onBeforeCompile = (sh, r) => { try { prev && prev.call(m, sh, r); } catch (e) {} sh.uniforms.uCsM = { value: M.tx }; sh.uniforms.uCsB = { value: M.B4 };
+    sh.vertexShader = 'varying vec3 vWpC;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+      vWpC = (modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.)).xyz;`);
+    sh.fragmentShader = 'varying vec3 vWpC;\n' + MASKU + NOISE + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      { vec4 mk = texture2D(uCsM, ${muv}); diffuseColor.rgb *= cspTint(vWpC.xz) * mix(1., .75, mk.g); }`)
+      // hojas de dos caras con normales hacia arriba: la cara de atrás no se voltea (si no, se ve negra a ras del suelo)
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifndef FLAT_SHADED\n normal = normalize(vNormal);\n#endif'); };
+  m.customProgramCacheKey = () => 'csp-b|' + pk; m.userData.cspB = 1; m.needsUpdate = true; };
+
+G.FZ_CESPED = (st, S) => { if (off() || !st || !st.r || !T()) return; const TH = T(), t0 = performance.now();
+  const r = st.r; if (r.capabilities && r.capabilities.isWebGL2 === false) return;
+  // suelos: mallas grandes, con buena parte verde y mirando hacia arriba
+  const grounds = []; st.s.updateMatrixWorld(true);
+  st.s.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.userData.csp) return; const m = o.material; if (!m || Array.isArray(m) || !(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial) || m.transparent) return;
+    const g = o.geometry; if (!g || !g.attributes.position || !g.attributes.normal) return; if (!g.boundingBox) g.computeBoundingBox(); const bb = new TH.Box3().copy(g.boundingBox).applyMatrix4(o.matrixWorld);
+    if (bb.max.x - bb.min.x < 12 || bb.max.z - bb.min.z < 12 || bb.max.x - bb.min.x > 200) return;
+    // área (vista desde arriba) de triángulos verdes que miran hacia arriba: el suelo tiene mucha, un árbol o arbusto poca
+    const p = g.attributes.position, c = g.attributes.color, ix = g.index, mc = baseCol(m), nT = (ix ? ix.count : p.count) / 3, stp = Math.max(1, Math.floor(nT / 40000));
+    let ga = 0, ta = 0, gn = 0; const e = o.matrixWorld.elements, sxz = Math.hypot(e[0], e[2]) * Math.hypot(e[8], e[10]);
+    for (let t = 0; t < nT; t += stp) { const a = ix ? ix.getX(t * 3) : t * 3, b = ix ? ix.getX(t * 3 + 1) : t * 3 + 1, d = ix ? ix.getX(t * 3 + 2) : t * 3 + 2;
+      const lx = p.getX(b) - p.getX(a), ly = p.getY(b) - p.getY(a), lz = p.getZ(b) - p.getZ(a), mx = p.getX(d) - p.getX(a), my = p.getY(d) - p.getY(a), mz = p.getZ(d) - p.getZ(a);
+      // en coordenadas del mundo (un plano puede venir girado por la malla)
+      const ux = e[0] * lx + e[4] * ly + e[8] * lz, uy = e[1] * lx + e[5] * ly + e[9] * lz, uz = e[2] * lx + e[6] * ly + e[10] * lz, vx = e[0] * mx + e[4] * my + e[8] * mz, vy = e[1] * mx + e[5] * my + e[9] * mz, vz = e[2] * mx + e[6] * my + e[10] * mz;
+      const cy = uz * vx - ux * vz, cx = uy * vz - uz * vy, cz = ux * vy - uy * vx, A = Math.hypot(cx, cy, cz) / 2; if (A <= 0) continue; ta += A; if (Math.abs(cy) / (2 * A) < .75) continue;
+      const cr = (c ? (c.getX(a) + c.getX(b) + c.getX(d)) / 3 : 1) * mc.r, cg = (c ? (c.getY(a) + c.getY(b) + c.getY(d)) / 3 : 1) * mc.g, cb = (c ? (c.getZ(a) + c.getZ(b) + c.getZ(d)) / 3 : 1) * mc.b;
+      if (isG(cr, cg, cb)) { ga += Math.abs(cy) / 2; gn += stp; } }
+    ga *= stp; (G.FZ_CESPED.dbg = G.FZ_CESPED.dbg || []).push([p.count, ga | 0, gn, (ga / Math.max(1, gn)).toFixed(3)]); if (ga > 90 && ga / Math.max(1, gn) > .03) grounds.push(o); });
+  if (!grounds.length) return;
+  const BB = new TH.Box3(); grounds.forEach(o => BB.union(new TH.Box3().copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)));
+  const pad = 2, B = { x: BB.min.x - pad, y: BB.min.z - pad, z: Math.max(BB.max.x - BB.min.x, BB.max.z - BB.min.z) + pad * 2 }; B.w = B.z;
+  const Y = { y0: BB.min.y - 3, r: Math.max(12, BB.max.y - BB.min.y + 9) };
+  let M; try { M = buildMask(st, S, grounds, B, Y); } catch (e) { console.warn('cesped mask', e); return; }
+  M.B4 = { x: B.x, y: B.y, z: B.z, w: B.w, isVector4: true }; M.L = { value: 8 };
+  let L = 8; try { const q = +localStorage.kFzCapas; if (q >= 0 && q <= 16) L = q; } catch (e) {}
+  M.L.value = Math.max(1, L);
+  const sh = [];
+  grounds.forEach(o => { try { groundPatch(o, M); if (L > 0) { const x = shells(st, o, M, L, .18); if (x) sh.push(x); } } catch (e) { console.warn('cesped suelo', e); } });
+  // las bolitas de flor que ya había se cambian por flores de verdad; el pasto de hojitas toma el tinte del lugar
+  st.s.traverse(o => { if (!o.isInstancedMesh || o.userData.csp) return; const g = o.geometry; if (g && g.type === 'IcosahedronGeometry' && g.parameters && Math.abs(g.parameters.radius - .11) < 1e-3) o.visible = false; else if (o.material && o.material.vertexColors && !Array.isArray(o.material) && ((g && g.attributes.position && g.attributes.position.count === 15) || (o.material.customProgramCacheKey && /lindo/.test(o.material.customProgramCacheKey())))) bladePatch(o, M); });
+  let fl = []; try { const gArea = Math.min(4200, B.z * B.w * .5); const LI = G.FZ_LINDO && G.FZ_LINDO.on && G.FZ_LINDO.on() ? .55 : 1; /* con las flores de fiesta-lindo.js ya hay muchas rosas y blancas: aquí van menos, en matas de otros colores */ fl = flowers(st, S, M, grounds, B, Math.round(Math.max(150, Math.min(900, gArea / 3.2)) * LI)); } catch (e) { console.warn('cesped flores', e); }
+  st.upd.push((t) => { U.t.value = t; });
+  // si el aparato va lento, menos capas (nunca se agregan ni quitan luces)
+  let fr = 0, acc = 0, last = performance.now(), cut = 0;
+  st.upd.push(() => { const now = performance.now(), dt = now - last; last = now; if (G.FZ_CURM || dt > 250) return; fr++; acc += dt; if (fr < 90) return; const fps = 1000 / (acc / fr); fr = 0; acc = 0;
+    if (fps < 36 && cut < 2) { cut++; const nl = Math.max(4, Math.round(M.L.value * .65)); sh.forEach(im => { im.count = nl; }); M.L.value = nl; } });
+  G.FZ_CESPED.last = { grounds: grounds.length, shells: sh.length, L, flowers: fl.reduce((a, m) => a + m.count, 0), ms: Math.round(performance.now() - t0), B, M };
+};
+})();
