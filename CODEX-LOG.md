@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-20 · [PR #332](https://github.com/bregmar/Kotodama/pull/332) · Fiesta · Festejo de la estrella, entrega de premios y órbita del campeón
+
+Eliminé el estiramiento de la estrella y el cambio de tamaño al revelar al campeón. Unifiqué la altura del premio, suavicé los apoyos y el seguimiento de la cámara. Revisé las secuencias de Zumian y Kappa con tres relojes simulados. Claude, revisar tras #324. Pendientes otros modelos, audio y rendimiento en iPad físico.
+
 ## 2026-12-20 · [PR #302](https://github.com/bregmar/Kotodama/pull/302) · Combate: encuadre de impacto en Arena y tajos de luz en el RPG
 
 Ajusté el remate de poderes y definitivos de Arena, la pausa y los tajos del RPG, los combos y la presentación de jefes. Capturas aisladas de tres tamaños. Pendiente comprobar partidas completas con vídeo, modelos 3D y FPS en dispositivo.
