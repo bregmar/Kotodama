@@ -270,7 +270,7 @@
   // lv: nivel recomendado de cada piso (rápido el 1.º, cada vez más exigente).
   const SANT = {
     kaito: ['kurama', 'viento', 'Santuario de la Hoja', 10], zumian: ['asakusa', 'roca', 'Dohyō de los Dioses', 13], ino: ['bosque', 'roca', 'Cueva del Jabalí de Piedra', 8],
-    tengu: ['kurama', 'viento', 'Pico de los Cuervos Sabios', 11], kappa: ['rio', 'barca', 'Estanque del Primer Kappa', 12], kodama: ['aokigahara', 'luz', 'Raíz del Árbol Madre', 22],
+    tengu: ['kurama', 'viento', 'Pico de los Cuervos Sabios', 36], kappa: ['rio', 'barca', 'Estanque del Primer Kappa', 12], kodama: ['aokigahara', 'luz', 'Raíz del Árbol Madre', 22],
     kitsune: ['inari', 'luz', 'Madriguera de las Nueve Colas', 14], geisha: ['gion', 'barca', 'Teatro de la Luna', 15], neko: ['asakusa', 'luz', 'Callejón de los Mil Gatos', 16],
     raijin: ['zojoji', 'viento', 'Tambores sobre las Nubes', 20], ryu: ['ryugu', 'buceo', 'Abismo del Dragón', 19], komaa: ['inari', 'roca', 'Puerta de Piedra A', 15],
     komaun: ['zojoji', 'roca', 'Puerta de Piedra Un', 20], fenix: ['fuji', 'luz', 'Nido del Sol', 24]
