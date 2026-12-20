@@ -31,3 +31,7 @@ Ajusté la invocación, las capas de los kami en el ataque conjunto y la empuña
 ## 2026-12-20 · [PR #323](https://github.com/bregmar/Kotodama/pull/323) · RPG · Armas, siluetas y animación de diez jefes sin recortes
 
 Ajusté diez jefes, incluidos los arcos de las armas de Ruidón, Mugon y Mudoni. Comprobé los límites de 682 cuadros antes del contorno y el resplandor. Para Claude, revisar tras #320. Pendiente probar los jefes durante partidas completas en iPad.
+
+## 2026-12-20 · [PR #325](https://github.com/bregmar/Kotodama/pull/325) · RPG · Eclipse de los jefes, Reina del Enjambre y estelas por ataque
+
+Añadí eclipse de entrada, Reina del Enjambre gigante y estelas de ataque diferenciadas. Comprobé entradas y especiales de 22 jefes o fases en Chromium sin vídeo y con daño simulado. Para Claude, integrar después de #323. Pendientes vídeo, sesiones completas y rendimiento en Safari de iPad.
