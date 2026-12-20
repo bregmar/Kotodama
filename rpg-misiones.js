@@ -470,5 +470,6 @@
         const out = await fight(foes, { place, lv: (L[place].ch + 1) * 2, boss }); if (out.win) toast(`¡Victoria! +${out.xp} exp · +${out.ryo} ryō`); await flush(); draw(); }; };
     visit(place); draw(); });
 
-  K.rpgM = { cofre, can, temples, santuarios, world, npcs, talk, dungeons, enter, track, pickups, pick, bonus, onWin, visit, hasDef, journal, gear, shop, forge, town, close, icon, iconOf, npcFace, state: S, save, _accept: (id) => accept(qById(id)) };
+  // addCofre: el mapa registra cofres de los secretos de la vista giratoria (rpg-mapa.js SECRETS)
+  K.rpgM = { addCofre: (id, r) => { if (!COFRES[id]) COFRES[id] = r; }, cofre, can, temples, santuarios, world, npcs, talk, dungeons, enter, track, pickups, pick, bonus, onWin, visit, hasDef, journal, gear, shop, forge, town, close, icon, iconOf, npcFace, state: S, save, _accept: (id) => accept(qById(id)) };
 })();
