@@ -11,7 +11,7 @@
 const G = (window.K = window.K || {}).games = K.games || {}; const T = () => window.THREE;
 const R = G.FZ_TKRIG = { on: localStorage.kTkRig !== '0' };
 // puntos del esqueleto en el espacio del cuerpo, en altos de Tanuki (0 = pies, 1 = punta del sombrero); +x = su izquierda (farol), +z = al frente
-const ARM_UP = .95; // brazos arriba como máximo (rad)
+const ARM_UP = .82; // brazos arriba como máximo (rad)
 const J = { hip: [0, .17, 0], neck: [0, .48, .02], shL: [.22, .47, .05], shR: [-.22, .47, .05], tail: [0, .24, -.19] };
 // ojos (centro y radio) para el parpadeo: medidos en la vista de frente (tools: /home/user/t/view.js)
 // 2026-12-19 (Mario: «el parpadeo de Tanuki está mal»): medidos otra vez de frente; antes el centro estaba corrido .026 hacia su
@@ -22,7 +22,7 @@ varying vec3 vKR;
 mat4 kRig(vec3 p) { vec3 q = (uKA * vec4(p, 1.0)).xyz;
   float up = smoothstep(.09, .21, q.y), ax = abs(q.x);
   // brazo: solo lo que sale del cuerpo (ax > .19-.25); nunca los lados de la cabeza (y > .49 junto a la cara) ni la punta de la cola (atrás)
-  float arm = smoothstep(.19, .25, ax) * smoothstep(.35, .41, q.y) * (1.0 - smoothstep(.535, .57, q.y))
+  float arm = smoothstep(.19, .25, ax) * smoothstep(.315, .375, q.y) * (1.0 - smoothstep(.535, .57, q.y))
     * (1.0 - smoothstep(.49, .53, q.y) * (1.0 - smoothstep(.23, .27, ax))) * (1.0 - smoothstep(.12, .18, -q.z));
   float tr = smoothstep(.19, .25, -q.z) * (1.0 - smoothstep(.6, .66, q.y));
   float hd = smoothstep(.455, .50, q.y) * (1.0 - arm) * (1.0 - tr);
@@ -53,7 +53,13 @@ const patch = (mt, U, kind) => { const prev = mt.onBeforeCompile; mt.onBeforeCom
 
 // ---------- resortes ----------
 const spring = (k = 120, d = 2 * Math.sqrt(120) * .8) => ({ x: 0, v: 0, t: 0, k, d });
-const stepS = (s, dt) => { const a = s.k * (s.t - s.x) - s.d * s.v; s.v += a * dt; s.x += s.v * dt; };
+const stepS = (s, dt) => {
+  const steps = Math.max(1, Math.ceil(dt * 120 - 1e-6)), sub = dt / steps;
+  for (let i = 0; i < steps; i++) {
+    s.v += (s.k * (s.t - s.x) - s.d * s.v) * sub;
+    s.x += s.v * sub;
+  }
+};
 const rnd = (a, b) => a + Math.random() * (b - a);
 const ease = (k) => k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k);
 const bump = (k, a, b) => ease((k - a) / Math.max(1e-3, b - a)); // 0→1 entre a y b
@@ -72,8 +78,13 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
   const ch = {}; const mk = (n, k, z) => { ch[n] = spring(k, 2 * Math.sqrt(k) * (z || .75)); };
   ['tx', 'ty', 'tz'].forEach(n => mk(n, 70, .7)); ['hx', 'hy', 'hz'].forEach(n => mk(n, 150, .62)); ['lx', 'ly', 'lz', 'rx', 'ry', 'rz'].forEach(n => mk(n, 95, .6)); ['cy', 'cz'].forEach(n => mk(n, 40, .35));
   mk('py', 160, .55); mk('pr', 60, .8); mk('ps', 220, .42); ch.ps.x = ch.ps.t = 1;
-  const lanP = props && props[0], btP = props && props[1]; const swing = { lx: spring(30, 2), lz: spring(30, 2) };
+  const lanP = props && props[0], btP = props && props[1]; const swing = { lx: spring(39, 7), lz: spring(39, 7) };
   const rest = (props || []).map(o => o.matrix.clone()); (props || []).forEach(o => { o.matrixAutoUpdate = false; });
+  // El asa cuelga del puño y la botella se sujeta por el cuello. Medidas
+  // normalizadas de las dos manos, independientes del tamaño del anfitrión.
+  const grip = new TH.Vector3(.391 * h, .442 * h, .084 * h);
+  if (lanP) rest[0].setPosition(grip.x, grip.y - .36, grip.z);
+  if (btP) rest[1].setPosition(-.375 * h, .448 * h - .17, .085 * h);
   const C = { ch, U, look: null, lookW: null, gest: null, g0: 0, talk: 0, talkT: 0, blinkAt: performance.now() / 1000 + rnd(1.5, 3), blink: 0, yaw0: 0, hop: 0, last: 0, imp: [] };
   const v3 = new TH.Vector3(), q = new TH.Quaternion(), M = new TH.Matrix4(), Mt = new TH.Matrix4(), P = new TH.Matrix4(), Pi = new TH.Matrix4(), S1 = new TH.Matrix4(), S2 = new TH.Matrix4();
   // rotación XYZ alrededor del punto j (en altos)
@@ -86,27 +97,59 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
   const H = new TH.Matrix4().makeScale(h, h, h), Hi = new TH.Matrix4().makeScale(1 / h, 1 / h, 1 / h);
   const propM = (o, k, Mb, sw) => { if (!o) return; // botella: va en la mano y gira con el brazo; farol: la mano lo lleva pero cuelga derecho y se mece
     if (!sw) { M.copy(H).multiply(Mb).multiply(Hi); o.matrix.copy(M).multiply(rest[k]); o.matrixWorldNeedsUpdate = true; return; }
-    const rp = v3.setFromMatrixPosition(rest[k]), hp = rp.clone().multiplyScalar(1 / h).applyMatrix4(Mb).multiplyScalar(h);
-    const top = rp.clone().add(new TH.Vector3(0, .2, 0)); const c1 = Math.cos(sw[0]), s1 = Math.sin(sw[0]), c2 = Math.cos(sw[1]), s2 = Math.sin(sw[1]);
-    M.makeTranslation(hp.x - rp.x, hp.y - rp.y, hp.z - rp.z).multiply(Mt.makeTranslation(top.x, top.y, top.z)); S1.set(c2, -s2, 0, 0, s2, c2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1); S2.set(1, 0, 0, 0, 0, c1, -s1, 0, 0, s1, c1, 0, 0, 0, 0, 1);
-    M.multiply(S2).multiply(S1).multiply(Mt.makeTranslation(-top.x, -top.y, -top.z)); o.matrix.copy(M).multiply(rest[k]); o.matrixWorldNeedsUpdate = true; };
+    const hp = v3.copy(grip).multiplyScalar(1 / h).applyMatrix4(Mb).multiplyScalar(h);
+    const c1 = Math.cos(sw.lx.x), s1 = Math.sin(sw.lx.x), c2 = Math.cos(sw.lz.x), s2 = Math.sin(sw.lz.x);
+    M.makeTranslation(hp.x, hp.y, hp.z); S1.set(c2, -s2, 0, 0, s2, c2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1); S2.set(1, 0, 0, 0, 0, c1, -s1, 0, 0, s1, c1, 0, 0, 0, 0, 1);
+    M.multiply(S2).multiply(S1).multiply(Mt.makeTranslation(-grip.x, -grip.y, -grip.z)); o.matrix.copy(M).multiply(rest[k]); o.matrixWorldNeedsUpdate = true; };
   // ---------- gestos ----------
   // cada gesto: (k segundos, tgt) → pone metas encima de la pose base; devuelve false al terminar
   const GEST = {
-    wave: (k, t, o) => { const side = o.side || 1, a = side > 0 ? 'l' : 'r'; t[a + 'z'] = .68 + Math.sin(k * 11) * .24 * bump(k, .15, .35); t[a + 'y'] = -.25; t.hz += side * .12; t.tz += -side * .05; t.hx += -.05; return k < (o.secs || 2); },
-    cheer: (k, t, o) => { const n = Math.floor(k / .62), u = k - n * .62; if (n > 1) return false;
-      if (u < .16) { t.tx += .16; t.lz = -.25; t.rz = -.25; t.py = -.05; } else if (u < .45) { t.py = .3; t.lz = .95; t.rz = .95; t.tx += -.12; t.hx += -.15; } else { t.py = 0; t.lz = .8; t.rz = .8; t.tx += .05; }
-      return true; },
+    wave: (k, t, o) => {
+      const side = o.side || 1, a = side > 0 ? 'l' : 'r', p = k / (o.secs || 2);
+      const w = bump(p, 0, .2) * (1 - bump(p, .73, 1));
+      const beat = Math.sin((p - .2) * Math.PI * 5);
+      t[a + 'z'] += (.51 + .14 * beat) * w;
+      t[a + 'y'] -= side * (.18 + .08 * beat) * w;
+      t.hz += side * .105 * w; t.tz -= side * .038 * w;
+      t.hx += (.06 * beat - .03) * w;
+      return p < 1;
+    },
+    cheer: (k, t, o) => {
+      const p = k / (o.secs || 1.5);
+      const dip = bump(p, 0, .11) * (1 - bump(p, .11, .24));
+      const rise = bump(p, .12, .32) * (1 - bump(p, .57, .93));
+      const nod = bump(p, .47, .63) * (1 - bump(p, .63, .88));
+      t.tx += .11 * dip - .07 * rise + .05 * nod;
+      t.hx += .06 * dip - .1 * rise + .13 * nod;
+      t.lz += .64 * rise - .1 * dip; t.rz += .53 * rise + .12 * nod;
+      t.cy += .15 * (rise - nod);
+      t.py += .09 * bump(p, .13, .28) * (1 - bump(p, .28, .52));
+      return p < 1;
+    },
     bow: (k, t, o) => { const w = bump(k, 0, .35) * (1 - bump(k, (o.secs || 1.6) - .45, (o.secs || 1.6))); t.tx += .48 * w; t.hx += .22 * w; t.lz -= .35 * w; t.rz -= .35 * w; t.ly += -.35 * w; t.ry += .35 * w; return k < (o.secs || 1.6); },
     point: (k, t, o) => { const side = o.side || 1, a = side > 0 ? 'l' : 'r', w = bump(k, 0, .25) * (1 - bump(k, (o.secs || 2.2) - .4, o.secs || 2.2));
       t[a + 'z'] += .55 * w; t[a + 'y'] += (side > 0 ? -1 : 1) * .95 * w; t.tz += -side * .04 * w; t.hz += side * .08 * w; return k < (o.secs || 2.2); },
     present: (k, t, o) => { const w = bump(k, 0, .3) * (1 - bump(k, (o.secs || 1.6) - .4, o.secs || 1.6)); t.lz += .75 * w; t.rz += .75 * w; t.ly += .3 * w; t.ry -= .3 * w; t.tx -= .1 * w; t.hx -= .12 * w; return k < (o.secs || 1.6); },
-    dance: (k, t, o) => { const s = Math.sin(k * 7); t.tz += s * .16; t.hz += -s * .14; t.lz = .9 + s * .5; t.rz = .9 - s * .5; t.py = Math.abs(Math.sin(k * 7)) * .12; return k < (o.secs || 2); },
+    dance: (k, t, o) => {
+      const p = k / (o.secs || 2), s = Math.sin(k * 5.4);
+      const w = bump(p, 0, .15) * (1 - bump(p, .78, 1));
+      t.tz += s * .11 * w; t.hz -= s * .09 * w;
+      t.lz += (.43 + s * .19) * w; t.rz += (.43 - s * .19) * w;
+      t.cy -= .23 * s * w; t.hx += .05 * (1 - s * s) * w;
+      return p < 1;
+    },
     fall: (k, t, o) => { const w = Math.sin(Math.min(1, k / (o.secs || 1.2)) * Math.PI); t.tz += .45 * w; t.hz += .25 * w; t.lz += .9 * w; t.rz -= .2 * w; return k < (o.secs || 1.2); },
     nod: (k, t) => { t.hx += Math.sin(Math.min(1, k / .5) * Math.PI * 2) * .18; return k < .5; },
     spin: (k, t, o) => { return k < .01; },
   };
-  GEST.jump = GEST.cheer;
+  GEST.jump = (k, t, o) => {
+    const p = k / (o.secs || .94);
+    const air = bump(p, .12, .38) * (1 - bump(p, .38, .71));
+    const land = bump(p, .58, .73) * (1 - bump(p, .73, .98));
+    t.py = .135 * air; t.tx += .1 * land; t.hx += .09 * land - .08 * air;
+    t.lz += .45 * air; t.rz += .45 * air;
+    return p < 1;
+  };
   const ctl = {
     act(n, secs) { if (n === 'jump' || n === 'cheer' || n === 'dance' || n === 'wave' || n === 'bow' || n === 'fall' || n === 'present' || n === 'nod') { C.gest = { n, f: GEST[n], o: { secs, side: n === 'wave' ? (Math.random() < .5 ? 1 : -1) : 1 } }; C.g0 = performance.now() / 1000; } },
     point(side, secs) { C.gest = { n: 'point', f: GEST.point, o: { side, secs } }; C.g0 = performance.now() / 1000; },
@@ -141,13 +184,14 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
     B.tail.copy(B.tor).multiply(rotAt(M, J.tail, 0, c.cy.x, c.cz.x));
     const UB = U.uKB.value; UB[0].identity(); toMesh(UB[1], B.tor); toMesh(UB[2], B.head); toMesh(UB[3], B.aL); toMesh(UB[4], B.aR); toMesh(UB[5], B.tail);
     // farol: se mece como péndulo según cómo se mueve el brazo
-    swing.lx.t = c.ly.v * .12 - c.tx.v * .12 - c.tx.x; swing.lz.t = c.lz.v * .14 + c.tz.x * 0 - c.lz.x * 0; stepS(swing.lx, dt); stepS(swing.lz, dt);
-    propM(lanP, 0, B.aL, [swing.lx.x + Math.sin(now * 2.6) * .06, swing.lz.x]); propM(btP, 1, B.aR);
+    swing.lx.t = .042 * (c.ly.v - c.tx.v) + .025 * Math.sin(now * 2.6);
+    swing.lz.t = .065 * c.lz.v; stepS(swing.lx, dt); stepS(swing.lz, dt);
+    propM(lanP, 0, B.aL, swing); propM(btP, 1, B.aR);
     // raíz rígida: salto, giro de aparición, escala con rebote (sin deformar)
-    body.position.y = c.py.x * h; body.rotation.set(0, c.pr.x, 0); body.scale.setScalar(Math.max(.01, c.ps.x));
+    body.position.y = Math.max(0, c.py.x) * h; body.rotation.set(0, c.pr.x, 0); body.scale.setScalar(Math.max(.01, c.ps.x));
     // parpadeo (a veces doble)
     if (now > C.blinkAt) { C.blink = now; C.blinkAt = now + (Math.random() < .2 ? .28 : rnd(2.2, 4.8)); }
-    const bk = now - C.blink; U.uKBl.value = C.blinkV != null ? C.blinkV : bk < .07 ? bk / .07 : bk < .16 ? 1 : bk < .26 ? 1 - (bk - .16) / .1 : 0; }
+    const bk = now - C.blink; U.uKBl.value = C.blinkV != null ? C.blinkV : bump(bk, 0, .07) - bump(bk, .115, .235); }
   g.userData.rig = ctl; g.userData.soft = null;
   g.userData.act = (n, secs) => ctl.act(n, secs);
   const FW = new TH.Vector3(); main.onBeforeRender = (r0, s0, cam) => { tick(); // frente de la cara en la vista (párpado liso)
