@@ -20,12 +20,14 @@
         ${h ? `<button class="fz-ready ${ready[k] ? 'on' : ''}" data-rd="${k}">${ready[k] ? '¡Listo!' : '¿Listo?'}</button>` : '<span class="fz-mp-cpu">CPU</span>'}
         ${ay ? `<button class="fz-ayu fz-mp-ayu ${R.on(p.pid) ? 'on' : ''}" data-ay="${esc(p.pid)}" title="La compu juega un poco más suave">Ayuda: ${R.on(p.pid) ? 'Sí' : 'No'}</button>` : ''}</div>`; }).join('');
     const o = document.createElement('div'); o.className = 'ar-ov fz-anim fz-mpov';
+    const instructions = () => `<b class="fz-mp-tt">Cómo se juega</b>${G.FZ_COMO_HTML ? G.FZ_COMO_HTML(M) : `<p>${M.d}</p>`}<p class="fz-mp-pad">Sin control: tus botones están en la pantalla, en el mismo orden (el primero es A).</p>`;
+    const refresh = () => { o.querySelector('.fz-mp-how').innerHTML = instructions(); };
     o.innerHTML = `<div class="modal fz-mi fz-mp">
       <small class="fz-mp-tag">${test ? 'Prueba · ' : ''}${kind(tag)}</small>
       <h2 class="fz-mp-h">${head} <span>${esc(M.n)}</span></h2>
       <div class="fz-mp-body">
         <div class="fz-mp-clip">${clip ? `<video src="${clip}" muted loop autoplay playsinline webkit-playsinline preload="auto" disablepictureinpicture disableremoteplayback></video>` : ''}<div class="fz-mp-noclip">${head}</div><i class="fz-mp-cl">Miniclip</i></div>
-        <div class="fz-mp-how"><b class="fz-mp-tt">Cómo se juega</b>${G.FZ_COMO_HTML ? G.FZ_COMO_HTML(M) : `<p>${M.d}</p>`}<p class="fz-mp-pad">Sin control: tus botones están en la pantalla, en el mismo orden (el primero es A).</p></div>
+        <div class="fz-mp-how">${instructions()}</div>
       </div>
       <div class="fz-mp-foot">
         <div class="fz-ctl fz-mp-pl">${players}</div>
@@ -34,13 +36,14 @@
       ${allCpu ? '<button class="btn ghost fz-skipcpu fz-mp-sk" id="sk">Saltar <small>(solo juega la compu)</small></button>' : ''}
     </div>`;
     document.body.appendChild(o);
+    addEventListener('kotodama-pad', refresh);
     const v = o.querySelector('video'), cl = o.querySelector('.fz-mp-clip');
     if (v) { cl.classList.add('wait'); v.addEventListener('playing', () => cl.classList.remove('wait', 'none')); v.addEventListener('error', () => cl.classList.add('none'));
       const t = setTimeout(() => { if (v.readyState < 2) cl.classList.add('none'); }, 6000); v.addEventListener('loadeddata', () => clearTimeout(t));
       try { const pr = v.play(); if (pr && pr.catch) pr.catch(() => { }); } catch (e) { } }
     else cl.classList.add('none');
     // al quitar la pantalla se suelta el video (memoria del iPad)
-    new MutationObserver((_, ob) => { if (!document.body.contains(o)) { ob.disconnect(); if (v) { try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) { } } } }).observe(document.body, { childList: true });
+    new MutationObserver((_, ob) => { if (!document.body.contains(o)) { ob.disconnect(); removeEventListener('kotodama-pad', refresh); if (v) { try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) { } } } }).observe(document.body, { childList: true });
     return o;
   };
   P.ready = (b, on) => { b.textContent = on ? '¡Listo!' : '¿Listo?'; const c = b.closest('.fz-mp-p'); if (c) { c.classList.toggle('rd', on); if (on) { c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); } } };

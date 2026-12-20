@@ -32,7 +32,7 @@
   // «En el que se le pega al oni y hay 3 ventanas: izquierda Y, centro B, derecha A. Debe seguir esa lógica siempre.»
   // Lugar de cada índice estándar según la consola: en el iPad el Switch llega POR LETRA (0 = A derecha, 1 = B abajo, 2 = X arriba, 3 = Y izquierda);
   // PS5 y Xbox llegan por posición (0 abajo ✕/A, 1 derecha ○/B, 2 izquierda □/X, 3 arriba △/Y).
-  const POS = { ns: ['R', 'D', 'U', 'L'], ps: ['D', 'R', 'L', 'U'], xb: ['D', 'R', 'L', 'U'] };
+  const POS = { ns: ['R', 'D', 'U', 'L'], ps: ['D', 'R', 'L', 'U'], xb: ['D', 'R', 'L', 'U'], gen: ['D', 'R', 'L', 'U'] };
   const posOf = (gp, j) => (POS[famOf(gp)] || POS.xb)[j];
   // centro del botón en el marco de quien juega: offsetLeft/Top no ven el giro de fiesta-edges (arriba, a los lados), así su izquierda es su izquierda
   const lc = (el) => { let x = el.offsetWidth / 2, y = el.offsetHeight / 2; for (let p = el; p; p = p.offsetParent) { x += p.offsetLeft; y += p.offsetTop; } return [x, y]; };
@@ -123,7 +123,38 @@
   // Probado por Mario en el iPad (v316 y v327, portada de juego): el Switch llega POR LETRA (0 = A, 1 = B, 2 = X, 3 = Y),
   // igual que Xbox (0 = A, 1 = B) y PS5 (0 = ✕, 1 = ○). Por eso volver es siempre el índice 1 y seguir el 0.
   // (La queja de v323 era otra cosa: en «¿Quién va a jugar hoy?» A abría «Enlazar este aparato»; arreglado en v327.)
-  const famOf = (gp) => { const id = String((gp && gp.id) || ''); return /054c|dualsense|dualshock|playstation|ps[345]/i.test(id) ? 'ps' : /045e|xbox|xinput/i.test(id) ? 'xb' : 'ns'; }; /* el Switch de Mario no se reconocía por su nombre: lo que no dice PlayStation ni Xbox se trata como Switch */
+  // Los fabricantes pueden aparecer por nombre o por el identificador USB.
+  const famOf = gp => {
+    const id = String(gp && gp.id || '');
+    if (/054c|dualsense|dualshock|playstation|ps[345]/i.test(id)) return 'ps';
+    if (/045e|xbox|xinput/i.test(id)) return 'xb';
+    if (/057e|nintendo|switch|joy[ -]?con|pro controller/i.test(id)) return 'ns';
+    return 'gen';
+  };
+  const familyName = { ns: 'Nintendo', ps: 'PlayStation', xb: 'Xbox', gen: 'Genérico' };
+  // Dos mandos del mismo modelo comparten id. El índice distingue los puertos.
+  // Solo un nuevo gesto cambia las ayudas, nunca una palanca mantenida.
+  const gestures = new Map();
+  let activeIndex = -1, activeFamily = '', padCount = 0;
+  const updatePads = gps => {
+    let selected = null;
+    for (const gp of gps) {
+      let mask = 0;
+      for (let j = 0; j < Math.min(gp.buttons.length, 20); j++) if (pressed(gp.buttons[j])) mask |= 1 << j;
+      for (let j = 0; j < Math.min(gp.axes.length, 4); j++) {
+        if (Math.abs(gp.axes[j]) > .6) mask |= 1 << (20 + 2 * j + (gp.axes[j] > 0 ? 1 : 0));
+      }
+      if ((mask & ~gestures.get(gp.index)) || !gestures.has(gp.index)) selected = gp;
+      gestures.set(gp.index, mask);
+    }
+    for (const i of gestures.keys()) if (!gps.some(p => p.index === i)) gestures.delete(i);
+    const active = selected || gps.find(p => p.index === activeIndex) || gps[0];
+    const index = active ? active.index : -1, family = active ? famOf(active) : '';
+    if (activeIndex === index && activeFamily === family && padCount === gps.length) return;
+    activeIndex = index; activeFamily = family; padCount = gps.length;
+    window.dispatchEvent(new Event('kotodama-pad'));
+  };
+  const activePad = gps => gps.find(p => p.index === activeIndex) || gps[gps.length - 1];
   const backIdx = () => 1;
   // salidas «seguras» (nunca abandonan una partida a medias): de la más concreta a la más general
   const BACK = ['.rj-pause [data-k=back]', '.fz-peekbk', '#no', '#out', '#fzbk', '#fzsx', '#fztx', '#ftb', '.fz-el-bk', '.fz-cs-x', '.ar-ov #bk', '.kx-home'];
@@ -146,7 +177,7 @@
   const backHint = (gps) => { const t = performance.now(); if (t - hT < 150) return; hT = t;
     const V = G.FZ_GPSVG, busy = !gps.length || !V || $$('#fzov .fz-pads > *').some(visible) || (G.GP_SELON && G.GP_SELON()); /* en pleno minijuego A y B son botones del juego */
     if (busy) return hideHints();
-    const act = V.actId ? V.actId() : null, gp = gps.find(p => p.id === act) || gps[0], f = famOf(gp);
+    const gp = activePad(gps), f = famOf(gp);
     const bk = topLayer() ? backTarget() : null; putHint('b', bk, backIdx(gp), f, V, 0); /* sin sello «A»: Mario lo veía flotando en todas partes */ };
 
   // ---------- un control ----------
@@ -204,7 +235,7 @@
     const ry = document.querySelector('#fzov') ? 0 : A[3] || 0; if (Math.abs(ry) > .3) { const sc = scrollerOf(focus); const v = Math.sign(ry) * (Math.abs(ry) - .3) * 34; if (sc) sc.scrollTop += v; else scrollBy(0, v); }
     if (a === 1 || plus === 1) { const sg = reachable().find(b => b.matches('.fzb-go, .kc-go')); if (sg) { setFocus(sg); return press(); } /* avisos con «Seguir»: A siempre sigue (Mario: «aquí no me deja seguir apretando A») */ if (!focus || !reachable().includes(focus)) { const pm = primary(); if (pm) setFocus(pm); else { move(0, 0); if (plus !== 1) return; } } press(); } };
 
-  const loop = (now) => { raf = 0; const gps = (navigator.getGamepads ? [...navigator.getGamepads()] : []).filter(Boolean); if (!gps.length) { setFocus(null); hideHints(); return; }
+  const loop = (now) => { raf = 0; const gps = (navigator.getGamepads ? [...navigator.getGamepads()] : []).filter(Boolean); updatePads(gps); if (!gps.length) { setFocus(null); hideHints(); bT = -Infinity; badges(0); return; }
     if (window.K && gps.some(g => g.buttons.some(pressed))) K._lastIn = Date.now(); /* app.js no se recarga sola (versión nueva) justo cuando alguien está usando el control */
     gps.forEach((gp, k) => { try { run(gp, k, gps.length, now); } catch (e) { console.error(e); } });
     if (focus && !reachable().includes(focus)) setFocus(null);
@@ -214,9 +245,9 @@
   // en la selección de personaje se ve qué control es de cada jugador (1º control = 1er jugador de este aparato, etc.)
   let bT = 0; const badges = (n) => { const t = performance.now(); if (t - bT < 400) return; bT = t; let k = 0;
     $$('.fz-cs-sl').forEach(el => { const loc = el.classList.contains('human') && !el.dataset.dev && !/📱/.test(el.textContent); const v = loc && k < n ? String(++k) : ''; if (el.dataset.gp !== v) { if (v) el.dataset.gp = v; else delete el.dataset.gp; } }); };
-  addEventListener('gamepadconnected', (e) => { const k = [...navigator.getGamepads()].filter(Boolean).indexOf(e.gamepad), s = S(), i = s && k >= 0 ? playerOf(k) : null; toast(`🎮 Control ${k + 1} conectado${i != null ? ' · ' + s.pl[i].name : ''}`); start(); });
-  addEventListener('gamepaddisconnected', (e) => { toast('🎮 Se desconectó un control'); st.forEach(c => { if (c && c.stick && document.body.contains(c.stick.el)) { const [x, y] = mid(c.stick.el); ptr(c.stick.el, 'pointerup', x, y, 70 + st.indexOf(c)); } }); st.length = 0; });
+  addEventListener('gamepadconnected', (e) => { const k = [...navigator.getGamepads()].filter(Boolean).findIndex(p => p.index === e.gamepad.index), s = S(), i = s && k >= 0 ? playerOf(k) : null; toast(`Control${k >= 0 ? ' ' + (k + 1) : ''} conectado · ${familyName[famOf(e.gamepad)]}${i != null ? ' · ' + s.pl[i].name : ''}`); start(); });
+  addEventListener('gamepaddisconnected', (e) => { gestures.delete(e.gamepad.index); toast('Se desconectó un control'); st.forEach(c => { if (c && c.stick && document.body.contains(c.stick.el)) { const [x, y] = mid(c.stick.el); ptr(c.stick.el, 'pointerup', x, y, 70 + st.indexOf(c)); } }); st.length = 0; });
   // Safari solo muestra los controles después de tocar un botón: revisar de vez en cuando
   setInterval(() => { if (!raf && navigator.getGamepads && [...navigator.getGamepads()].some(Boolean)) start(); }, 1500);
-  G.GP = { POS, posOf, slots, btnFor, playerOf, targetsOf, move, press, reachable, backTarget, goBack, backIdx, famOf, focus: () => focus };
+  G.GP = { POS, posOf, slots, btnFor, playerOf, targetsOf, move, press, reachable, backTarget, goBack, backIdx, famOf, familyName, activePad, focus: () => focus };
 })();

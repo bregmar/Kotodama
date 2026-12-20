@@ -26,6 +26,8 @@
   const txt = (x, t, c = '#fff', sz = 15) => `<text x="${x}" y="25" text-anchor="middle" font-family="'Arial Rounded MT Bold','Arial Black',system-ui,sans-serif" font-weight="900" font-size="${sz}" fill="${c}">${t}</text>`;
   const lines = (cx) => [13, 19, 25].map(y => `<rect x="${cx - 8}" y="${y - 1.4}" width="16" height="2.8" rx="1.4" fill="#fff"/>`).join('');
   const GL = {
+    'map-gen': () => pill(40, txt(20, '9')), 'pz-gen': () => pill(40, txt(20, '10')),
+    'zl-gen': () => pill(46, txt(23, '7')), 'zr-gen': () => pill(46, txt(23, '8')),
     // botón del mapa
     'map-ns': () => pill(40, `<rect x="11" y="17" width="18" height="4.6" rx="2.3" fill="#fff"/>`),
     'map-ps': () => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 74 40">${D}<rect x="3" y="6" width="68" height="31" rx="9" fill="#05060a"/><rect x="3" y="3" width="68" height="31" rx="9" fill="url(#d)" stroke="url(#s)" stroke-width="2"/><path d="M10 10h54" stroke="#fff" stroke-opacity=".25" stroke-width="2" stroke-linecap="round"/>${txt(37, 'PANEL', '#cfe4ff', 12)}</svg>`,
@@ -38,17 +40,19 @@
   };
   const C = {}; const gImg = (k) => C[k] || (C[k] = url(GL[k]()));
   const g = (k, cls = '') => `<i class="kmd-g ${cls}" style='background-image:${gImg(k)}'></i>`;
-  const f3 = () => { const f = fam(); return f === 'ns' || f === 'ps' ? f : 'xb'; };
+  const f3 = () => fam() || 'gen';
   GL['create-ps'] = () => pill(66, txt(33, 'CREATE', '#fff', 11));
   const mapG = () => f3() === 'ps' ? g('map-ps', 'wide') + g('create-ps', 'wide') : g('map-' + f3());
   const pzG = () => g('pz-' + f3());
   const SVf = () => G.FZ_GPSVG; const svgI = (fn, k) => `<i class="kmd-g" style='background-image:${C[k] || (C[k] = url(fn()))}'></i>`;
   const stickG = () => SVf() ? svgI(SVf().stickSvg, 'st') : '';
   const oneG = (j) => { const f = fam(); return SVf() && f ? svgI(() => SVf().one(j, f), 'o' + f + j) : ''; };
-  // aceptar / volver como en cada consola (igual que gamepad.js): Switch A = derecha (1), B = abajo (0); PS5 ✕ / ○ y Xbox A / B = abajo (0) / derecha (1)
-  const famP = (gp) => (G.FZ_GPSVG && G.FZ_GPSVG.famOf ? G.FZ_GPSVG.famOf(gp) : '');
   const OK = () => 0, BK = () => 1, okG = () => oneG(0), bkG = () => oneG(1); /* el iPad entrega el Switch por letra (Mario, v327): 0 = A/✕ aceptar, 1 = B/○ volver en todos */
-  const NAME = { ns: ['−', '+'], ps: ['Create o el panel táctil', 'Options'], xb: ['Vista', 'Menú'] };
+  const padList = () => {
+    if (!G.GP) return '';
+    const all = pads(), active = G.GP.activePad(all);
+    return all.map((gp, i) => `<span class="${gp === active ? 'active' : ''}">J${i + 1} · ${G.GP.familyName[G.GP.famOf(gp)]}</span>`).join('');
+  };
 
   // ---------- estilos ----------
   const css = `
@@ -74,7 +78,10 @@
 #kmdmap .kmd-tag em{font-style:normal;font-size:.78em;background:#0006;border-radius:999px;padding:.12em .5em}
 #kmdpz{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#0a0604b0,#000d);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);animation:kmdIn .22s ease-out}
 @keyframes kmdIn{from{opacity:0}to{opacity:1}}
-#kmdpz .kmd-box{width:min(92vw,460px);padding:1.3em 1.3em 1.1em;border-radius:26px;background:linear-gradient(#2c1b10,#140b06);border:3px solid #e4ab3c;box-shadow:0 20px 60px #000c,inset 0 2px #fff2,inset 0 0 0 6px #0000,0 0 0 2px #2a1506;color:#fff;text-align:center;animation:kmdUp .28s cubic-bezier(.2,1.4,.4,1)}
+#kmdpz .kmd-pads{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;font:700 12px/1.3 system-ui;color:#f3e2bd}
+#kmdpz .kmd-pads span{border-radius:20px;padding:4px 10px;background:#ffffff14}
+#kmdpz .kmd-pads .active{background:#ffe399;color:#311609}
+#kmdpz .kmd-box{box-sizing:border-box;max-height:94vh;overflow:auto;width:min(92vw,460px);padding:1.3em 1.3em 1.1em;border-radius:26px;background:linear-gradient(#2c1b10,#140b06);border:3px solid #e4ab3c;box-shadow:0 20px 60px #000c,inset 0 2px #fff2,inset 0 0 0 6px #0000,0 0 0 2px #2a1506;color:#fff;text-align:center;animation:kmdUp .28s cubic-bezier(.2,1.4,.4,1)}
 @keyframes kmdUp{from{transform:translateY(24px) scale(.94)}to{transform:none}}
 #kmdpz h2{margin:0;font:900 2.1em/1 'Baloo 2',system-ui,sans-serif;letter-spacing:.2em;color:#fff3bd;text-shadow:0 3px 0 #7c4c0f,0 0 18px #e4ab3c88}
 #kmdpz .kmd-sub{margin:.3em 0 .9em;font:800 .95em/1.3 system-ui,sans-serif;color:#f3e2bd;opacity:.85}
@@ -172,17 +179,26 @@
 
   // ---------- pausa ----------
   let PB = null, pzSel = 0, askExit = false;
-  const pzItems = () => { const s = S(), out = [{ k: 'go', t: 'Seguir jugando', g: pzG() }];
-    if (board(s)) out.push({ k: 'map', t: 'Ver el mapa', g: mapG() });
+  const pzItems = () => { const s = S(), out = [{ k: 'go', t: 'Seguir jugando', g: fam() ? pzG() : '' }];
+    if (board(s)) out.push({ k: 'map', t: 'Ver el mapa', g: fam() ? mapG() : '' });
     if (K.MUS) out.push({ k: 'mus', t: 'Música: ' + (K.MUS.on ? 'Sí' : 'No') });
     out.push(askExit ? { k: 'no', t: 'No, seguir en la Fiesta' } : { k: 'exit', t: 'Salir de la Fiesta', bad: 1 }); if (askExit) out.push({ k: 'yes', t: 'Sí, salir (queda guardada)', bad: 1 });
     return out; };
-  const drawPause = () => { if (!PB) return; const s = S(), f = fam(), nm = NAME[f3()], it = pzItems(); pzSel = Math.max(0, Math.min(it.length - 1, pzSel));
+  const drawPause = () => { if (!PB) return; const s = S(), f = fam(), it = pzItems(); pzSel = Math.max(0, Math.min(it.length - 1, pzSel));
     const rd = ($('#fzround') || {}).textContent || '';
     PB.innerHTML = `<div class="kmd-box" role="dialog" aria-label="Pausa"><h2>PAUSA</h2><div class="kmd-sub">${askExit ? 'La partida queda guardada en «Continuar».' : esc(rd || 'Fiesta Kotodama')}</div>
+      <div class="kmd-pads">${padList()}</div>
       ${it.map((x, j) => `<button class="kmd-b${j === pzSel ? ' on' : ''}${x.bad ? ' bad' : ''}" data-k="${x.k}"><span>${esc(x.t)}</span>${x.g || ''}</button>`).join('')}
-      ${f ? `<div class="kmd-help"><span>${mapG()} Mapa</span><span>${pzG()} Pausa</span><span>${okG()} Elegir</span><span>${bkG()} Seguir</span></div>` : `<div class="kmd-help"><span>Con control: ${esc(nm[0])} = mapa · ${esc(nm[1])} = pausa</span></div>`}</div>`;
+      ${f ? `<div class="kmd-help"><span>${mapG()} Mapa</span><span>${pzG()} Pausa</span><span>${okG()} Elegir</span><span>${bkG()} Seguir</span></div>` : `<div class="kmd-help"><span>Toca una opción para continuar</span></div>`}</div>`;
     $$('.kmd-b', PB).forEach((b, j) => { b.onclick = (e) => { e.stopPropagation(); pzSel = j; pick(b.dataset.k); }; }); };
+  addEventListener('kotodama-pad', () => {
+    navK = '';
+    if (mode === 'pause') drawPause();
+    if (mode === 'map' && MP.box) {
+      $('.kmd-leg', MP.box).innerHTML = legend();
+      $('.kmd-top small', MP.box).textContent = fam() ? 'El juego está en pausa' : 'El juego está en pausa · toca Volver al terminar';
+    }
+  });
   const openPause = () => { if (!inGame()) return false; if (!PZ.paused) snd('in'); PZ.on(); mode = 'pause'; askExit = false; pzSel = 0;
     if (!PB) { PB = document.createElement('div'); PB.id = 'kmdpz'; document.body.appendChild(PB); PB.addEventListener('pointerdown', (e) => e.stopPropagation()); }
     drawPause(); kick(); return true; };
@@ -203,8 +219,9 @@
   const kick = () => { if (loopOn) return; loopOn = true; MP.last = PZ.rawNow(); PZ.raf(tick); };
   const tick = () => { if (!mode) { loopOn = false; return; } const now = PZ.rawNow(), dt = Math.min(.05, (now - MP.last) / 1000); MP.last = now;
     if (!inGame()) { if (mode === 'map') { if (MP.box) MP.box.remove(); MP.box = null; } closePause(false); mode = null; PZ.off(); loopOn = false; return; }
-    pads().forEach((gp, k) => { const h = held[k] || (held[k] = {}); const e = (j) => { const p = pr(gp.buttons[j]), was = h[j]; h[j] = p; return p && !was; };
-      try { if (mode === 'map') mapPad(gp, e, dt); else if (mode === 'pause') pausePad(gp, e); } catch (er) { console.error(er); }
+    const controllers = pads(), leader = G.GP && G.GP.activePad(controllers);
+    controllers.forEach((gp, k) => { const h = held[k] || (held[k] = {}); const e = (j) => { const p = pr(gp.buttons[j]), was = h[j]; h[j] = p; return p && !was; };
+      try { if (mode === 'map') mapPad(gp, e, dt); else if (mode === 'pause' && (!leader || gp === leader)) pausePad(gp, e); } catch (er) { console.error(er); }
       for (let j = 0; j < gp.buttons.length; j++) h[j] = pr(gp.buttons[j]); });
     if (mode === 'map') mapFrame(dt);
     if (mode) PZ.raf(tick); else loopOn = false; };
@@ -224,9 +241,11 @@
   };
 
   // botón de pausa en la barra de arriba (para jugar con el dedo) y recordatorio «− Mapa · + Pausa» si hay control
-  setInterval(() => { const tr = $('#fzov .fz-top .fz-tr'); if (tr && !$('.kmd-pzb', tr) && S()) { const b = document.createElement('button'); b.className = 'pz-x kmd-pzb'; b.id = 'kmdpzb'; b.title = 'Pausa'; b.innerHTML = '<i></i>'; b.onclick = (e) => { e.stopPropagation(); openPause(); }; tr.appendChild(b); }
+  const boardHint = () => { const tr = $('#fzov .fz-top .fz-tr'); if (tr && !$('.kmd-pzb', tr) && S()) { const b = document.createElement('button'); b.className = 'pz-x kmd-pzb'; b.id = 'kmdpzb'; b.title = 'Pausa'; b.innerHTML = '<i></i>'; b.onclick = (e) => { e.stopPropagation(); openPause(); }; tr.appendChild(b); }
     const ov = $('#fzov'), hasPad = !!(G.FZ_GPON && G.FZ_GPON()), h = ov && $('.kmd-hint', ov);
     if (ov && hasPad && inGame() && !h) { const d = document.createElement('div'); d.className = 'kmd-hint'; ov.appendChild(d); }
     if (h && (!hasPad || !inGame())) h.remove();
-    const h2 = ov && $('.kmd-hint', ov); if (h2) { const f = f3(); if (h2.dataset.f !== f) { h2.dataset.f = f; h2.innerHTML = `<span>${mapG()} Mapa</span><span>${pzG()} Pausa</span>`; } } }, 700);
+    const h2 = ov && $('.kmd-hint', ov); if (h2) { const f = f3(); if (h2.dataset.f !== f) { h2.dataset.f = f; h2.innerHTML = `<span>${mapG()} Mapa</span><span>${pzG()} Pausa</span>`; } } };
+  addEventListener('kotodama-pad', boardHint);
+  setInterval(boardHint, 700);
 })();
