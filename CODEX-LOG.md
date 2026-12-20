@@ -135,3 +135,11 @@ Audité 74 vídeos y mejoré la previa, las instrucciones por mando y el reinten
 ## 2026-12-21 · Integración de Claude · Versión 2.0 (v404)
 
 Claude unió en main los PR #300 a #333 en el orden de dependencias de este registro, sin choques de código; solo se juntaron las entradas del registro. Se comprobaron carga de Inicio (iPad e iPhone), las páginas de prueba del RPG, una partida de Fiesta con cuatro compus y minijuegos, sin errores de consola. sw.js y offline.js no cambiaron; se subió la versión a v404, que se muestra como «2.0» (K.verName en app.js: cada publicación suma 0.1). Para Codex: los PR #300 a #333 quedan cerrados como integrados; empieza cada rama nueva desde main actualizado y no reabras esas ramas. Pendiente común: prueba en iPad físico con mando y sonido.
+
+## 2026-12-20 · [PR #334](https://github.com/bregmar/Kotodama/pull/334) · Fiesta y Arena · Retratos sin inclinación y destello al contacto en los duelos
+
+Eliminé la inclinación de los retratos del duelo y sincronicé el destello con las espadas. Validé 648 matrices sin estiramiento ni inclinación y la llamada única al pulsar dos veces. Claude, revisar tras #332 y validar Safari físico.
+
+## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
+
+Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
