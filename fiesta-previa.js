@@ -9,11 +9,12 @@
   const BUSTO = 'buda fenix geisha grulla hakuryu inoshishi kappa kitsune kodama komaa komaun monje neko raijin ryu samurai tengu zumian'.split(' ');
   const face = (c, img) => c && c.pj ? (G.FZ_SEL && G.FZ_SEL.bust ? G.FZ_SEL.bust(c.pj) : BUSTO.includes(c.pj) ? 'img/fiesta/pj-busto/' + c.pj + '.webp' : img(c)) : img(c);
   const zoomed = (c) => !!(c && c.pj && BUSTO.includes(c.pj)); // el busto se acerca a la cara; las criaturas de la Arena van completas
-  const kind = (tag) => /DUELO/i.test(tag) ? 'Duelo' : /PREMIO/i.test(tag) ? 'Premio' : 'Minijuego';
+  const kind = (tag) => /EQUIPOS/i.test(tag) ? 'Equipos · ' + (tag.match(/\d CONTRA \d/i) || [''])[0].toLowerCase() : /DUELO/i.test(tag) ? 'Duelo' : /PREMIO/i.test(tag) ? 'Premio' : 'Minijuego';
   const P = G.FZ_PREVIA = (M, pl, tag, x) => {
     const { ready, allCpu, head, col, img, esc } = x, R = G.FZ_RITMO, clip = G.FZ_CLIP ? G.FZ_CLIP(M) : '', test = /PRUEBA/i.test(tag);
-    const players = pl.map((p, k) => { const h = p.kind === 'human', ay = R && R.can && R.can(p);
-      return `<div class="fz-mp-p ${h ? 'hum' : 'cpu'} ${ready[k] ? 'rd' : ''}" style="--c:${col(p)}" title="${esc(p.name)}">
+    const tp = x.tp, EQ = G.FZ_EQ, tOf = (k) => tp ? (tp.teams[0].includes(k) ? 0 : 1) : -1, ordK = tp ? tp.teams[0].concat(tp.teams[1]) : pl.map((p, k) => k);
+    const players = ordK.map((k) => { const p = pl[k]; const h = p.kind === 'human', ay = R && R.can && R.can(p), tt = tOf(k), tq = tt >= 0 && EQ ? ` fq-t" data-tk="${tp.teams[tt].length === 1 ? '独' : EQ.SIDE[tp.cols[tt]].kj}" style="--tc:${EQ.SIDE[tp.cols[tt]].c};--c:${col(p)}` : '';
+      return (tp && k === tp.teams[1][0] ? '<i class="fq-vsdiv">VS</i>' : '') + `<div class="fz-mp-p ${h ? 'hum' : 'cpu'} ${ready[k] ? 'rd' : ''}${tq ? tq : `" style="--c:${col(p)}`}" title="${esc(p.name)}">
         <img class="fz-mp-key" src="${img(p.c)}" alt="" hidden>
         <div class="fz-mp-face ${zoomed(p.c) ? 'zoom' : ''}"><img src="${face(p.c, img)}" alt="${esc(p.name)}" draggable="false"><i class="fz-mp-ok" aria-hidden="true"></i></div>
         ${h ? `<button class="fz-ready ${ready[k] ? 'on' : ''}" data-rd="${k}">${ready[k] ? '¡Listo!' : '¿Listo?'}</button>` : '<span class="fz-mp-cpu">CPU</span>'}

@@ -1,0 +1,98 @@
+// Kotodama: «El Gigante del Kanabō» — minijuego 3 contra 1 (y 2 contra 1) de la Fiesta (pedido de Mario, 2026-12-20). Diseño original.
+// El solitario se vuelve gigante y golpea la plaza del templo con su kanabō (mazo de madera con clavos de hierro).
+// Mueve la mira con la palanca y pulsa GOLPE: el círculo se pone rojo y, un instante después, cae el mazo.
+// Los demás corren por la plaza; con SALTO esquivan la onda del golpe (pero no el golpe directo en el centro).
+// Quien recibe el golpe sale volando de la plaza. Si alguien sigue en pie a los 30 segundos, gana el equipo; si no, el gigante.
+(function () {
+const G = K.games = K.games || {}, TEAM = G.FZ_TEAM = G.FZ_TEAM || {};
+const X = () => G.FZK, Z = () => G.FZM, EQ = () => G.FZ_EQ, T = () => window.THREE;
+const rnd = (a, b) => a + Math.random() * (b - a), sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const act = (o, n, s) => o && o.userData && o.userData.act && o.userData.act(n, s);
+const V3 = (x = 0, y = 0, z = 0) => new (T().Vector3)(x, y, z);
+const TAU = Math.PI * 2, JF = '"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif';
+const cvT = (w, h, f, rep) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new (T().CanvasTexture)(c); t.colorSpace = 'srgb'; t.anisotropy = 4; if (rep) { t.wrapS = t.wrapT = T().RepeatWrapping; t.repeat.set(rep[0], rep[1]); } return t; };
+
+// kanabō: mazo de roble negro que se ensancha, anillos de hierro y clavos; mango con cuerda roja
+const kanabo = () => { const TH = T(), E = EQ(), g = new TH.Group(), wood = E.M(0x2a1a12, { roughness: .55, metalness: .1, envMap: E.env(), envMapIntensity: .5 }), iron = E.M(0x5a5a62, { metalness: .8, roughness: .35, envMap: E.env() });
+  g.add(E.mesh(new TH.CylinderGeometry(.42, .2, 3.2, 12), wood, 0, 1.9, 0)); g.add(E.mesh(new TH.CylinderGeometry(.14, .16, 1.1, 10), wood, 0, -.2, 0));
+  const grip = E.M(0xb0201a, { roughness: .7 }); for (let k = 0; k < 6; k++) g.add(E.mesh(new TH.TorusGeometry(.16, .035, 6, 16), grip, 0, -.6 + k * .15, 0)).rotation.x = Math.PI / 2;
+  [.5, 3.45].forEach(y => { const r = E.mesh(new TH.CylinderGeometry(y > 2 ? .44 : .23, y > 2 ? .44 : .23, .12, 14), iron, 0, y, 0); g.add(r); });
+  for (let ry = 0; ry < 6; ry++) for (let k = 0; k < 9; k++) { const a = k / 9 * TAU + ry * .35, y = 1 + ry * .45, rr = .22 + (y - .3) / 3.2 * .2; const sp = E.mesh(new TH.ConeGeometry(.06, .2, 6), iron, Math.cos(a) * (rr + .06), y, Math.sin(a) * (rr + .06)); sp.rotation.set(0, 0, 0); sp.lookAt(Math.cos(a) * 3, y, Math.sin(a) * 3); sp.rotateX(Math.PI / 2); g.add(sp); }
+  return g; };
+// plaza de piedra redonda con anillos y kanji 祭 en el centro
+const plaza = (R) => { const TH = T(), E = EQ(), g = new TH.Group();
+  const tx = cvT(1024, 1024, (c, W) => { const C0 = W / 2; c.fillStyle = '#8f8678'; c.fillRect(0, 0, W, W);
+    for (let r = 40; r < C0; r += 56) { const n = Math.max(6, Math.floor(r * TAU / 70)); for (let k = 0; k < n; k++) { const a0 = k / n * TAU + r * .01, a1 = (k + 1) / n * TAU + r * .01, s = rnd(-10, 10); c.fillStyle = `hsl(32,${rnd(5, 10)}%,${54 + s}%)`; c.beginPath(); c.arc(C0, C0, r + 52, a0 + .01, a1 - .01); c.arc(C0, C0, r + 4, a1 - .01, a0 + .01, true); c.fill(); } }
+    c.fillStyle = 'rgba(120,30,20,.55)'; c.font = `900 220px ${JF}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('祭', C0, C0 + 10);
+    c.strokeStyle = 'rgba(70,50,30,.5)'; c.lineWidth = 10; c.beginPath(); c.arc(C0, C0, C0 - 8, 0, TAU); c.stroke(); });
+  const f = E.mesh(new TH.CircleGeometry(R, 72), E.M(0xffffff, { map: tx, roughness: .9 }), 0, .02, 0, false); f.rotation.x = -Math.PI / 2; g.add(f);
+  const rim = E.mesh(new TH.TorusGeometry(R + .1, .16, 8, 80), E.M(0x6a6258, { roughness: .9 }), 0, .05, 0); rim.rotation.x = Math.PI / 2; rim.scale.z = .5; g.add(rim); return g; };
+
+TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '🏮', sz: ['3v1', '2v1'], noFace: false, noFit: true, noDress: true,
+  d: 'Uno se vuelve gigante y golpea la plaza con su kanabō: mueve la mira y pulsa GOLPE. Los demás corren y saltan para esquivar la onda. Quien recibe el golpe sale volando. Si alguien queda en pie a los 30 segundos, gana el equipo.',
+  how: (k, pl, S0) => S0 && S0.teams && S0.teams[1].includes(k) ? 'Gigante: mueve la mira · Golpe' : 'Corre con la palanca · Salto esquiva la onda',
+  run: async (S0) => { const C = X(), F = Z(), E = EQ(), TH = T(), st = S0.st, sc = st.newScene('#4c7fd0', '#f8d2b0', '#fff0e0'); st.setScene(sc);
+    const kt = E.kit(S0), D = 30, asp = (st.cam && st.cam.aspect) || 1.4, tall = asp < .9, R = tall ? 4.7 : 5.6, gI = S0.teams[1][0], run = S0.teams[0];
+    const fv = (st.cam.fov || 45) * Math.PI / 360, tf = Math.tan(fv), pitch = tall ? .98 : .82, halfW = R + 1, halfH = R + 3.2 + (asp > 1.7 ? 1.8 : 0);
+    const d0 = Math.max(halfW / (tf * asp), halfH * Math.sin(pitch) / tf + 1.5); const at = V3(0, 1, asp > 1.7 ? -2.2 : -1.2); st.camAt.copy(at); st.camT.set(0, 1 + d0 * Math.sin(pitch), at.z + d0 * Math.cos(pitch)); st.camP.copy(st.camT);
+    const gr = E.mesh(new TH.PlaneGeometry(60, 60), E.M(0xb8a888, { roughness: 1 }), 0, 0, 0, false); gr.rotation.x = -Math.PI / 2; sc.add(gr);
+    const LJ = G.FZ_LUJO; if (LJ && LJ.on) LJ.world(st, sc, 'aki', { c: V3(0, 0, -8), back: V3(0, 0, -1), floorCol: '#b8a888', floorKind: 2 });
+    sc.add(plaza(R));
+    const FX2 = G.FZ_FX2, PT = G.FZ_PARTS; if (FX2) { const h = FX2.hall({ w: 10, d: 6, post: 0xc8231c, roof: 0x30323a }); h.position.set(0, 0, -R - 9); h.scale.setScalar(1.2); sc.add(h);
+      [[-R - 2.4, -R + .5], [R + 2.4, -R + .5], [-R - 2.8, R - 1], [R + 2.8, R - 1]].forEach(([x, z], k) => { const tr = FX2.maple(); tr.position.set(x, 0, z); tr.scale.setScalar(1.2); sc.add(tr); }); }
+    if (PT && PT.lanternStone) [[-R - .9, -1], [R + .9, -1], [-R - .9, 2.4], [R + .9, 2.4]].forEach(([x, z]) => { const l = PT.lanternStone(1); l.position.set(x, 0, z); sc.add(l); });
+    // el gigante: el personaje del solitario en grande, detrás de la plaza, con su kanabō
+    const giant = await C.makeMon(S0.pl[gI].c, 4.4); giant.position.set(0, 0, -R - 2.6); giant.userData.noFace = true; giant.userData.tagY = 4.9; sc.add(giant);
+    const club = kanabo(); club.scale.setScalar(.95); sc.add(club); const pivot = V3(1.5, 3.4, -R - 2.2); club.position.copy(pivot); club.rotation.set(-.4, 0, .5);
+    // mira en el suelo (color del solitario), aviso rojo que se cierra y onda de choque
+    const ret = new TH.Group(); sc.add(ret); const rm = new TH.MeshBasicMaterial({ color: kt.hex(1), transparent: true, opacity: .9, depthWrite: false });
+    const r1 = new TH.Mesh(new TH.RingGeometry(1.3, 1.45, 56), rm); r1.rotation.x = -Math.PI / 2; ret.add(r1); for (let k = 0; k < 4; k++) { const tk = new TH.Mesh(new TH.PlaneGeometry(.1, .45), rm); tk.rotation.x = -Math.PI / 2; tk.rotation.z = k * Math.PI / 2; tk.position.set(Math.sin(k * Math.PI / 2) * 1.05, .01, Math.cos(k * Math.PI / 2) * 1.05); ret.add(tk); }
+    const warn = new TH.Mesh(new TH.CircleGeometry(1.45, 48), new TH.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0, depthWrite: false })); warn.rotation.x = -Math.PI / 2; warn.position.y = .03; ret.add(warn);
+    const core = new TH.Mesh(new TH.CircleGeometry(.6, 32), new TH.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false })); core.rotation.x = -Math.PI / 2; core.position.y = .035; ret.add(core);
+    const wave = new TH.Mesh(new TH.RingGeometry(.9, 1, 64), new TH.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0, depthWrite: false, side: TH.DoubleSide })); wave.rotation.x = -Math.PI / 2; sc.add(wave);
+    const crack = new TH.Mesh(new TH.CircleGeometry(1.2, 24), new TH.MeshBasicMaterial({ color: 0x2a2018, transparent: true, opacity: 0, depthWrite: false })); crack.rotation.x = -Math.PI / 2; crack.position.y = .04; sc.add(crack);
+    const O = { i: gI, x: 0, z: 0, ix: 0, iz: 0, st: 'aim', k: 0, cd: 0, cpu: G.FZ_CPU(S0.pl[gI]), hits: 0 };
+    // corredores
+    const P = []; for (let k = 0; k < run.length; k++) { const i = run[k], mon = await C.makeMon(S0.pl[i].c, 1.15), a = (k - (run.length - 1) / 2) * 1.1 + Math.PI; const x = Math.sin(a) * R * .6, z = Math.cos(a) * R * .6 * -1 + R * .2; mon.position.set(x, 0, z); sc.add(mon); mon.userData.tagY = 1.7;
+      const c = G.FZ_CPU(S0.pl[i]); P.push({ i, mon, x, z, ix: 0, iz: 0, y: 0, vy: 0, out: false, cpu: c, spd: c ? G.FZ_K(c, 'f', 3.4) : 3.7, plan: rnd(0, 6), jcd: 0, fly: null }); }
+    const byI = {}; P.forEach(p => byI[p.i] = p);
+    const scb = E.score(S0, { lbl: (t) => t ? 'Golpes' : 'En pie' }); scb.set(0, run.length); scb.set(1, 0);
+    const WIND = () => O.tt > 15 ? .52 : .62;
+    const slam = () => { if (!st._fzGo || O.st !== 'aim' || O.cd > 0) return; O.st = 'wind'; O.k = 0; O.ax = O.x; O.az = O.z; act(giant, 'punch', 1); C.tone(160, 0, .5, 'sawtooth', .04, 320); };
+    const jump = (p) => { if (!st._fzGo || p.out || p.y > .02 || p.jcd > 0) return; p.vy = 6.4; p.jcd = .2; C.sfx.jump && C.sfx.jump(); };
+    const pads = E.stickPads(S0.pl, (i, x, y) => { if (i === gI) { O.ix = x; O.iz = y; } else if (byI[i]) { byI[i].ix = x; byI[i].iz = y; } }, (i, d) => { if (!d) return; if (i === gI) slam(); else if (byI[i]) jump(byI[i]); }, (i) => i === gI ? 'GOLPE' : 'SALTO');
+    window._kbD = { O, P };
+    await C.countdown(); st._fzGo = true; const ck = F.clock(D); let shake = 0;
+    await F.runLoop(st, (t, dt) => { ck.set(t); O.tt = t; O.cd = Math.max(0, O.cd - dt); pads.cd(gI, O.st === 'aim' ? 1 - O.cd / 1 : 0); const alive = P.filter(p => !p.out);
+      // compu gigante: apunta adelantándose al corredor más cercano a la mira
+      if (O.cpu && O.st === 'aim') { let tg = null, bs = 1e9; alive.forEach(p => { const s = Math.hypot(p.x - O.x, p.z - O.z) + rnd(0, .4); if (s < bs) { bs = s; tg = p; } });
+        if (tg) { const lead = G.FZ_K(O.cpu, 'g', .55) * WIND(); const tx = tg.x + tg.ix * tg.spd * lead, tz = tg.z + tg.iz * tg.spd * lead, dx = tx - O.x, dz = tz - O.z, l = Math.hypot(dx, dz); O.ix = l > .15 ? dx / l * Math.min(1, l * 1.5) : 0; O.iz = l > .15 ? dz / l * Math.min(1, l * 1.5) : 0; if (l < [.9, .7, .5][O.cpu - 1] && O.cd <= 0 && Math.random() < dt * 6) slam(); } }
+      if (O.st === 'aim' && st._fzGo) { const l = Math.hypot(O.ix, O.iz), sp = 6; if (l > .08) { O.x += O.ix / Math.max(1, l) * sp * dt; O.z += O.iz / Math.max(1, l) * sp * dt; const d = Math.hypot(O.x, O.z); if (d > R - .4) { O.x *= (R - .4) / d; O.z *= (R - .4) / d; } } }
+      ret.position.set(O.st === 'aim' ? O.x : O.ax, .03, O.st === 'aim' ? O.z : O.az); r1.rotation.z = t * 1.5;
+      // golpe: aviso rojo que se cierra, el mazo sube y cae
+      if (O.st === 'wind') { O.k += dt / WIND(); warn.material.opacity = .15 + O.k * .45; core.material.opacity = .25 + O.k * .4; warn.scale.setScalar(1.25 - O.k * .25); const k3 = Math.min(1, O.k * 2.2); club.position.lerpVectors(pivot, V3(O.ax, .55, O.az - 2.35), k3); club.rotation.set(-.4 + (-.35 + .4) * k3 - O.k * .5, 0, .5 * (1 - k3));
+        if (O.k >= 1) { O.st = 'hit'; O.k = 0; O.hits++; scb.set(1, O.hits); shake = .35; C.tone(70, 0, .5, 'sine', .35, 35); if (K.noise) K.noise(0, .3, .25, 260); C.sfx.bump && C.sfx.bump();
+          st.burst(V3(O.ax, .3, O.az), ['#c8b89a', '#8a7a62', '#fff0c8'], 36, { spd: 4.2, up: 1.2, size: .55 }); wave.position.set(O.ax, .06, O.az); wave.material.opacity = .9; wave.scale.setScalar(.6); crack.position.set(O.ax, .04, O.az); crack.material.opacity = .45;
+          alive.forEach(p => { const d = Math.hypot(p.x - O.ax, p.z - O.az); if (d < .62 || (d < 1.5 && p.y < .22)) { p.out = true; const dx = (p.x - O.ax) || rnd(-1, 1), dz = (p.z - O.az) || 1, l = Math.hypot(dx, dz) || 1; p.fly = { vx: dx / l * 6.5, vz: dz / l * 6.5, vy: 7.5, sp: rnd(6, 10) }; act(p.mon, 'fall', 2); E.pop(st, V3(p.x, 2.2, p.z), '¡Fuera!', kt.col(1), 'big'); C.tone(600, 0, .3, 'square', .05, 120); }
+            else if (d < 1.9 && p.y >= .22) E.pop(st, V3(p.x, 2.4, p.z), '¡Esquivó!', kt.col(0)); });
+          scb.set(0, P.filter(p => !p.out).length); } }
+      else if (O.st === 'hit') { O.k += dt; const kb = Math.max(0, (O.k - .4) / .35); club.position.lerpVectors(V3(O.ax, .55, O.az - 2.35), pivot, kb); club.rotation.set(1.5 + (-.4 - 1.5) * kb, 0, .5 * kb); warn.material.opacity = Math.max(0, .5 - O.k * 2); core.material.opacity = Math.max(0, .5 - O.k * 2);
+        if (O.k > .75) { O.st = 'aim'; O.cd = .45; club.position.copy(pivot); club.rotation.set(-.4, 0, .5); warn.scale.setScalar(1); } }
+      if (wave.material.opacity > 0) { wave.scale.multiplyScalar(1 + dt * 4.5); wave.material.opacity = Math.max(0, wave.material.opacity - dt * 2.2); }
+      if (crack.material.opacity > 0) crack.material.opacity = Math.max(0, crack.material.opacity - dt * .25);
+      giant.rotation.y = Math.atan2(ret.position.x - giant.position.x, ret.position.z - giant.position.z) * .6;
+      // corredores
+      P.forEach(p => { p.jcd = Math.max(0, p.jcd - dt); if (p.out) { if (p.fly) { p.x += p.fly.vx * dt; p.z += p.fly.vz * dt; p.fly.vy -= 14 * dt; p.y = Math.max(0, p.y + p.fly.vy * dt); p.mon.rotation.x += p.fly.sp * dt; if (p.y <= 0 && p.fly.vy < 0) { p.fly = null; p.mon.rotation.x = 0; const d = Math.hypot(p.x, p.z), k2 = (R + 1.4) / Math.max(1, d); p.x *= k2; p.z *= k2; } } p.mon.position.set(p.x, p.y, p.z); return; }
+        if (p.cpu && st._fzGo) { // compu: huye del aviso rojo y salta a tiempo si está en la onda
+          let vx = 0, vz = 0; const dx = p.x - ret.position.x, dz = p.z - ret.position.z, d = Math.hypot(dx, dz) || 1; const danger = O.st === 'wind' ? 2.6 : 1.8, react = G.FZ_K(p.cpu, 'g', .75);
+          if (d < danger) { vx += dx / d * 1.6 * react; vz += dz / d * 1.6 * react; } p.plan += dt * .7; vx += Math.sin(p.plan) * .5; vz += Math.cos(p.plan * 1.3) * .5; const rc = Math.hypot(p.x, p.z); if (rc > R - 1.2) { vx -= p.x / rc * .9; vz -= p.z / rc * .9; }
+          const l = Math.hypot(vx, vz) || 1; p.ix = vx / l * Math.min(1, l); p.iz = vz / l * Math.min(1, l);
+          if (O.st === 'wind' && O.k > .7 && d > .7 && d < 1.8 && Math.random() < G.FZ_K(p.cpu, 'g', .6) * dt * 12) jump(p); }
+        const l = Math.hypot(p.ix, p.iz); if (l > .12 && st._fzGo) { const s = Math.min(1, l) * p.spd; p.x += p.ix / l * s * dt; p.z += p.iz / l * s * dt; const d = Math.hypot(p.x, p.z); if (d > R - .35) { p.x *= (R - .35) / d; p.z *= (R - .35) / d; } X().turnTo(p.mon, Math.atan2(p.ix, p.iz), dt); p.mon.userData.lean = .18; } else p.mon.userData.lean = 0;
+        p.vy -= 18 * dt; p.y = Math.max(0, p.y + p.vy * dt); if (p.y <= 0) p.vy = 0; p.mon.position.set(p.x, p.y, p.z); });
+      if (shake > 0) { shake -= dt; st.camP.x += rnd(-.12, .12) * shake * 3; st.camP.y += rnd(-.12, .12) * shake * 3; }
+      return t >= D || !P.some(p => !p.out); });
+    st._fzGo = false; pads.off(); ck.rm(); const left = P.filter(p => !p.out); const win = left.length ? 0 : 1;
+    if (win === 0) left.forEach(p => act(p.mon, 'cheer', 3)); else act(giant, 'cheer', 3);
+    await sleep(900); scb.rm(); return { win, sc: [left.length, O.hits] }; } };
+})();

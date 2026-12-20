@@ -1,0 +1,131 @@
+// Kotodama: «¡Wasshoi! Carrera de Mikoshi» — minijuego 2 contra 2 de la Fiesta (pedido de Mario, 2026-12-20). Diseño original.
+// Cada pareja carga su mikoshi (santuario portátil de laca negra y oro con su fénix) por la calle del festival hasta el gran
+// torii. Se avanza tocando POR TURNOS: primero uno, luego el compañero («¡Wa-sshoi!»). Si el mismo toca dos veces seguidas,
+// el mikoshi se tambalea y pierde impulso. Gana la pareja que cruce primero el torii (o la que vaya más lejos al acabar el tiempo).
+(function () {
+const G = K.games = K.games || {}, TEAM = G.FZ_TEAM = G.FZ_TEAM || {};
+const X = () => G.FZK, Z = () => G.FZM, EQ = () => G.FZ_EQ, T = () => window.THREE;
+const rnd = (a, b) => a + Math.random() * (b - a), sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const act = (o, n, s) => o && o.userData && o.userData.act && o.userData.act(n, s);
+const V3 = (x = 0, y = 0, z = 0) => new (T().Vector3)(x, y, z);
+const TAU = Math.PI * 2, JF = '"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif';
+const cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new (T().CanvasTexture)(c); t.colorSpace = 'srgb'; t.anisotropy = 4; return t; };
+
+// ---------- el mikoshi: base de laca, cuerpo con puertas doradas, techo curvo, fénix (hōō), borlas y varas ----------
+const mikoshi = (teamCol, kj) => { const TH = T(), E = EQ(), g = new TH.Group(), gold = E.gold(), lq = E.lacq(), red = E.lacq(0x9a1a18), mesh = E.mesh;
+  const cloth = E.M(teamCol, { roughness: .75 }), rope = E.M(0xf4efe2, { roughness: .85 }), wood = E.M(0x6a4528, { roughness: .7 });
+  // varas (2 a lo largo, 2 cortas) en madera clara con puntas doradas
+  [-.62, .62].forEach(z => { const p = mesh(new TH.CylinderGeometry(.075, .075, 5.4, 10), E.M(0xd6b68a, { roughness: .55 }), 0, 1.36, z); p.rotation.z = Math.PI / 2; g.add(p); [-2.72, 2.72].forEach(x => { const c = mesh(new TH.CylinderGeometry(.09, .09, .16, 10), gold, x, 1.36, z); c.rotation.z = Math.PI / 2; g.add(c); }); });
+  [-1.25, 1.25].forEach(x => { const p = mesh(new TH.CylinderGeometry(.06, .06, 1.5, 8), E.M(0xd6b68a, { roughness: .55 }), x, 1.36, 0); p.rotation.x = Math.PI / 2; g.add(p); });
+  // base (dai) escalonada con cuerda blanca y faldón del color del equipo
+  g.add(mesh(new TH.BoxGeometry(1.7, .14, 1.7), lq, 0, 1.52, 0)); g.add(mesh(new TH.BoxGeometry(1.86, .05, 1.86), gold, 0, 1.6, 0)); g.add(mesh(new TH.BoxGeometry(1.5, .16, 1.5), lq, 0, 1.7, 0));
+  const skirt = mesh(new TH.BoxGeometry(1.74, .26, 1.74), cloth, 0, 1.36, 0); g.add(skirt);
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; const fr = mesh(new TH.BoxGeometry(1.74, .05, .02), gold, Math.sin(a) * .88, 1.24, Math.cos(a) * .88); fr.rotation.y = a; g.add(fr); }
+  // barandal dorado con postes
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, r = mesh(new TH.BoxGeometry(1.46, .04, .04), gold, Math.sin(a) * .72, 1.98, Math.cos(a) * .72); r.rotation.y = a; g.add(r); }
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([x, z]) => { g.add(mesh(new TH.CylinderGeometry(.03, .03, .22, 6), gold, x * .72, 1.88, z * .72)); g.add(mesh(new TH.SphereGeometry(.05, 10, 8), gold, x * .72, 2.0, z * .72)); });
+  // cuerpo: santuario con columnas doradas y puertas con marco
+  g.add(mesh(new TH.BoxGeometry(1.0, .9, 1.0), lq, 0, 2.25, 0));
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([x, z]) => g.add(mesh(new TH.CylinderGeometry(.06, .06, .96, 10), gold, x * .5, 2.25, z * .5)));
+  const door = cv(256, 256, (c, W, H) => { c.fillStyle = '#9a1a18'; c.fillRect(0, 0, W, H); c.strokeStyle = '#e8b840'; c.lineWidth = 14; c.strokeRect(10, 10, W - 20, H - 20); c.lineWidth = 6; c.beginPath(); c.moveTo(W / 2, 14); c.lineTo(W / 2, H - 14); c.stroke();
+    c.fillStyle = '#e8b840'; [[W * .32, H * .5], [W * .68, H * .5]].forEach(([x, y]) => { c.beginPath(); c.arc(x, y, 18, 0, TAU); c.fill(); }); for (let k = 0; k < 6; k++) { c.beginPath(); c.arc(W * .25 + (k % 3) * W * .25, k < 3 ? 40 : H - 40, 8, 0, TAU); c.fill(); } });
+  const dm = E.M(0xffffff, { map: door, roughness: .35, metalness: .2, envMap: E.env(), envMapIntensity: .6 });
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, d = mesh(new TH.PlaneGeometry(.78, .74), dm, Math.sin(a) * .505, 2.25, Math.cos(a) * .505, false); d.rotation.y = a; g.add(d); }
+  // cuerda sagrada (shimenawa) con papeles shide
+  const sh = mesh(new TH.TorusGeometry(.6, .045, 6, 28), rope, 0, 2.62, 0); sh.rotation.x = Math.PI / 2; sh.scale.set(1, 1, 1); g.add(sh);
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4, p = mesh(new TH.PlaneGeometry(.09, .26), E.M(0xffffff, { side: TH.DoubleSide, roughness: .9 }), Math.sin(a) * .6, 2.48, Math.cos(a) * .6, false); p.rotation.y = a; g.add(p); }
+  // techo: dos capas de pirámide de laca con canto dorado y puntas curvas (warabite)
+  const roof = mesh(new TH.ConeGeometry(1.2, .56, 4, 1), lq, 0, 2.98, 0); roof.rotation.y = Math.PI / 4; roof.scale.set(1, 1, 1); g.add(roof);
+  const roofT = mesh(new TH.ConeGeometry(1.24, .1, 4, 1, true), gold, 0, 2.72, 0); roofT.rotation.y = Math.PI / 4; g.add(roofT);
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4, x = Math.sin(a) * .9, z = Math.cos(a) * .9; const w = mesh(new TH.TorusGeometry(.12, .035, 6, 12, Math.PI * 1.3), gold, x, 2.78, z); w.rotation.set(0, a + Math.PI / 2, 0); g.add(w);
+    // borla roja con campanita dorada colgando de cada esquina
+    const c = mesh(new TH.CylinderGeometry(.018, .018, .55, 5), red, x * 1.03, 2.46, z * 1.03); g.add(c); const t = mesh(new TH.ConeGeometry(.08, .22, 8), red, x * 1.03, 2.12, z * 1.03); g.add(t); g.add(mesh(new TH.SphereGeometry(.06, 10, 8), gold, x * 1.03, 2.0, z * 1.03)); }
+  g.add(mesh(new TH.ConeGeometry(.5, .32, 4, 1), lq, 0, 3.36, 0)).rotation.y = Math.PI / 4;
+  g.add(mesh(new TH.CylinderGeometry(.16, .2, .14, 12), gold, 0, 3.56, 0));
+  // fénix dorado (hōō) con alas abiertas y cola larga
+  const ph = new TH.Group(); ph.position.set(0, 3.66, 0); g.add(ph);
+  const body = mesh(new TH.SphereGeometry(.13, 14, 10), gold, 0, .14, 0); body.scale.set(1.5, 1, 1); ph.add(body); ph.add(mesh(new TH.SphereGeometry(.08, 12, 8), gold, .2, .26, 0)); const bk = mesh(new TH.ConeGeometry(.03, .1, 6), gold, .3, .25, 0); bk.rotation.z = -Math.PI / 2; ph.add(bk);
+  ph.add(mesh(new TH.ConeGeometry(.025, .12, 5), red, .2, .36, 0));
+  [-1, 1].forEach(s => { for (let k = 0; k < 3; k++) { const w = mesh(new TH.BoxGeometry(.34 - k * .06, .02, .1), gold, -.02 - k * .04, .26 + k * .08, s * (.16 + k * .03)); w.rotation.set(s * (.7 + k * .15), 0, .25 + k * .12); ph.add(w); } });
+  for (let k = 0; k < 3; k++) { const tl = mesh(new TH.ConeGeometry(.04, .5, 6), gold, -.36, .26 + k * .04, (k - 1) * .07); tl.rotation.z = Math.PI / 2 + .5 - k * .12; ph.add(tl); }
+  // banderín del equipo con su kanji colgado al frente
+  const ban = cv(128, 256, (c, W, H) => { c.fillStyle = '#' + teamCol.toString(16).padStart(6, '0'); c.fillRect(0, 0, W, H); c.strokeStyle = '#f2d27a'; c.lineWidth = 8; c.strokeRect(6, 6, W - 12, H - 12); c.fillStyle = '#fff'; c.font = `900 96px ${JF}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(kj, W / 2, H * .45); c.font = `900 40px ${JF}`; c.fillText('祭', W / 2, H * .82); });
+  [-1, 1].forEach(s => { const b = mesh(new TH.PlaneGeometry(.34, .68), E.M(0xffffff, { map: ban, side: TH.DoubleSide, roughness: .8 }), 0, 1.04, s * .9, false); b.rotation.y = s > 0 ? 0 : Math.PI; g.add(b); });
+  g.userData.ph = ph; return g; };
+
+// ---------- la calle del festival ----------
+const street = (st, sc, L) => { const TH = T(), E = EQ(), FX2 = G.FZ_FX2, mesh = E.mesh;
+  const pave = cv(512, 512, (c, W, H) => { c.fillStyle = '#7d7368'; c.fillRect(0, 0, W, H); for (let y = 0; y < H; y += 64) for (let x = -(y / 64 % 2) * 48; x < W; x += 96) { const s = rnd(-10, 10); c.fillStyle = `hsl(28,${rnd(6, 12)}%,${50 + s}%)`; c.fillRect(x + 3, y + 3, 90, 58); c.fillStyle = 'rgba(255,255,255,.08)'; c.fillRect(x + 6, y + 6, 84, 6); } });
+  pave.wrapS = pave.wrapT = TH.RepeatWrapping; pave.repeat.set((L + 60) / 4, 14 / 4);
+  const road = mesh(new TH.PlaneGeometry(L + 60, 14), E.M(0xffffff, { map: pave, roughness: .92 }), L / 2, .01, -2.5, false); road.rotation.x = -Math.PI / 2; sc.add(road);
+  // cordón de piedra a los lados
+  [4.6, -9.6].forEach(z => sc.add(mesh(new TH.BoxGeometry(L + 60, .16, .4), E.M(0x9a948a, { roughness: .9 }), L / 2, .08, z)));
+  // puestos del festival y farolitos a lo largo (atrás de la calle)
+  if (FX2) { const cols = [0xe0392b, 0x2b8ad6, 0xf0a020, 0x3aa65a, 0xd94f9a, 0x8a5ad6]; for (let x = -12, k = 0; x < L + 26; x += 7.5, k++) { const s = FX2.stall(cols[k % cols.length]); s.scale.setScalar(1.55); s.position.set(x + rnd(-.6, .6), 0, -12.2); sc.add(s); }
+    for (let x = -8, k = 0; x < L + 24; x += 9, k++) { const p = mesh(new TH.CylinderGeometry(.07, .09, 4.2, 8), E.M(0x4a3020, { roughness: .8 }), x, 2.1, -9.9); sc.add(p); const l = FX2.chochin(.34); l.position.set(x + .4, 3.6, -9.9); sc.add(l); const sw = rnd(0, 6); st.upd.push(t => { l.rotation.z = Math.sin(t * 1.8 + sw) * .08; }); } }
+  // gran torii de la meta (cruza toda la calle) y santuario detrás
+  const PT = G.FZ_PARTS; if (PT && PT.torii) { const t = PT.torii(3.2, 0xe23a2a); t.position.set(L + 1.2, 0, -2.5); t.rotation.y = Math.PI / 2; sc.add(t); }
+  if (FX2 && FX2.hall) { const h = FX2.hall({ w: 9, d: 6, post: 0xc8231c, roof: 0x34343c }); h.position.set(L + 16, 0, -2.5); h.rotation.y = -Math.PI / 2; h.scale.setScalar(1.3); sc.add(h); }
+  // línea de meta pintada y cuerda con shide sobre el torii
+  const fin = mesh(new TH.PlaneGeometry(.6, 13), E.M(0xffffff, { roughness: .6, emissive: 0xffe9a8, emissiveIntensity: .25 }), L, .02, -2.5, false); fin.rotation.x = -Math.PI / 2; sc.add(fin);
+  // marcas de distancia (piedras con número) cada 20 m
+  for (let x = 20; x < L; x += 20) { const s = mesh(new TH.BoxGeometry(.35, .7, .35), E.M(0x8f8a80, { roughness: .95 }), x, .35, 4.2); sc.add(s); }
+};
+
+TEAM.mikoshi = { n: '¡Wasshoi! Carrera de Mikoshi', e: '⛩️', sz: ['2v2'], noFace: true, noFit: true, noDress: true,
+  d: 'Cada pareja carga su mikoshi por la calle del festival. Toquen POR TURNOS, uno y luego el otro: ¡Wa-sshoi! Si tocas dos veces seguidas, el mikoshi se tambalea. Gana la pareja que cruce primero el gran torii.',
+  how: (k, pl, S0) => 'Toca cuando brille tu botón · alterna con tu compañero',
+  run: async (S0) => { const C = X(), F = Z(), E = EQ(), TH = T(), st = S0.st, sc = st.newScene('#ffb36b', '#ffd9b0', '#fff2e0'); st.setScene(sc);
+    const kt = E.kit(S0), L = 140, D = 42, LZ = [0, -6], n = S0.pl.length;
+    const asp = (st.cam && st.cam.aspect) || 1.4, tall = asp < .9;
+    // cámara inicial (antes del paisaje, que la usa para saber dónde es «atrás»)
+    st.camAt.set(4, 1.5, -2.5); st.camT.set(4, 9, 16); st.camP.copy(st.camT);
+    street(st, sc, L);
+    const LJ = G.FZ_LUJO; if (LJ && LJ.on) LJ.world(st, sc, 'yuyake', { c: V3(L / 2, 0, -6), back: V3(0, 0, -1), follow: true, floorKind: 4, floorCol: '#7a7064', groundCol: 0x6f7a52, retex: false });
+    // equipos: mikoshi + dos cargadores (adelante en la vara de este lado, atrás en la del otro lado)
+    const MS = .74, TM = [0, 1].map(t => { const m = mikoshi(kt.hex(t), kt.kj(t)); m.scale.setScalar(MS); m.position.set(0, 0, LZ[t]); sc.add(m);
+      const ring = new TH.Mesh(new TH.RingGeometry(.42, .62, 40), new TH.MeshBasicMaterial({ color: kt.hex(t), transparent: true, opacity: .9, depthWrite: false })); ring.rotation.x = -Math.PI / 2; sc.add(ring);
+      return { t, m, ring, x: 0, v: 0, yv: 0, y: 0, wob: 0, turn: 0, last: -1, steps: 0, done: false, tFin: 0, mem: S0.teams[t].slice(0, 2) }; });
+    const P = []; for (const tm of TM) for (let j = 0; j < tm.mem.length; j++) { const i = tm.mem[j], mon = await C.makeMon(S0.pl[i].c, 1.22); mon.userData.noFace = true; sc.add(mon); const c = G.FZ_CPU(S0.pl[i]);
+      P[i] = { i, mon, tm, slot: j, cpu: c, wait: 0, rate: c ? [4.4, 5.4, 6.4][c - 1] * rnd(.94, 1.06) : 0 }; }
+    const place = (tm) => tm.mem.forEach((i, j) => { const p = P[i], fx = (j === 0 ? 1.42 : -1.42), fz = (j === 0 ? .47 : -.47); p.mon.position.set(tm.x + fx, 0, LZ[tm.t] + fz); p.mon.rotation.y = Math.PI / 2 - (j === 0 ? .45 : .2); });
+    TM.forEach(place);
+    // marcador: barra de avance con los dos mikoshi y el torii al final
+    const bar = document.createElement('div'); bar.className = 'fq-race'; bar.innerHTML = `<div class="fq-rtrack"><i class="fq-rgoal">鳥居</i>${[0, 1].map(t => `<b class="fq-rm t${t}" style="--c:${kt.col(t)}">${kt.kj(t)}</b>`).join('')}</div>`; document.getElementById('fzov').appendChild(bar); const mk = bar.querySelectorAll('.fq-rm');
+    // controles: un botón por persona; brilla el de quien le toca
+    const pads = E.tapPads(S0.pl, (i) => tap(i), 'WASSHOI');
+    const setTurn = () => TM.forEach(tm => tm.mem.forEach((i, j) => { const e = pads.el[i]; if (e) e.classList.toggle('fq-turn', tm.turn === j && st._fzGo && !tm.done); }));
+    const tap = (i) => { const p = P[i]; if (!p || !st._fzGo) return; const tm = p.tm; if (tm.done) return;
+      if (tm.mem.length < 2 || tm.turn === p.slot) { // ¡bien! empuja y le toca al compañero
+        tm.v = Math.min(7.2, tm.v + .78 + (tm.v < 2 ? .25 : 0)); tm.jt = 0; tm.steps++; tm.turn = tm.mem.length < 2 ? 0 : 1 - tm.turn; p.mon.userData.hitK = .6;
+        C.tone(tm.t ? 120 : 140, 0, .14, 'sine', .22, 60); if (K.noise) K.noise(0, .05, .05, 900); if (tm.steps % 2 === 0) E.pop(st, tm.m.position.clone().add(V3(0, 4.3, 0)), tm.steps % 4 === 0 ? 'Wa-sshoi!' : 'Sshoi!', kt.col(tm.t)); }
+      else { tm.v *= .6; tm.wob = 1; C.tone(180, 0, .16, 'square', .04, 90); E.pop(st, p.mon.position.clone().add(V3(0, 2.2, 0)), '¡Por turnos!', '#ffffff'); act(p.mon, 'hurt', .5); }
+      setTurn(); };
+    window._mkD = { TM, P, tap };
+    await C.countdown(); st._fzGo = true; setTurn(); const ck = F.clock(D); let winT = -1, endAt = 0; const camX = { v: 0 };
+    const tgt = V3(), at = V3();
+    await F.runLoop(st, (t, dt) => { ck.set(t);
+      TM.forEach(tm => { if (!tm.done) { tm.x += tm.v * dt; tm.v = Math.max(0, tm.v - (tm.v * .62 + .35) * dt); }
+        else tm.v *= Math.exp(-3 * dt), tm.x += tm.v * dt;
+        tm.jt = (tm.jt ?? 1) + dt; tm.y = tm.jt < .26 ? Math.sin(tm.jt / .26 * Math.PI) * .32 : 0; tm.wob = Math.max(0, tm.wob - dt * 1.6);
+        tm.m.position.set(tm.x, tm.y + .04, LZ[tm.t]); tm.m.rotation.x = Math.sin(t * 22) * .09 * tm.wob; tm.m.rotation.z = Math.sin(t * 9 + tm.t) * .02 * Math.min(1, tm.v / 4) - tm.y * .08;
+        if (tm.m.userData.ph) tm.m.userData.ph.rotation.y = Math.sin(t * 2 + tm.t) * .15;
+        place(tm); const on = tm.mem[tm.turn]; if (on != null && P[on]) { tm.ring.visible = !!st._fzGo && !tm.done && tm.mem.length > 1; tm.ring.position.set(P[on].mon.position.x, .03, P[on].mon.position.z); tm.ring.scale.setScalar(1 + Math.sin(t * 10) * .08); }
+        if (!tm.done && tm.x >= L) { tm.done = true; tm.tFin = t; if (winT < 0) { winT = tm.t; C.sfx.fan(); st.confetti(V3(L, 5, LZ[tm.t]), 70); E.pop(st, V3(L, 5, LZ[tm.t]), '¡META!', kt.col(tm.t), 'big'); endAt = t + 1.4; } setTurn(); } });
+      // compu: toca cuando le toca, a su ritmo (y a veces se adelanta y se equivoca)
+      P.forEach(p => { if (!p || !p.cpu || p.tm.done) return; const tm = p.tm; if (tm.mem.length > 1 && tm.turn !== p.slot) { p.wait = 0; return; } p.wait += dt;
+        const per = 1 / p.rate; if (p.wait >= per * rnd(.85, 1.2)) { p.wait = 0; if (Math.random() < [.06, .03, .012][p.cpu - 1] && tm.mem.length > 1) { tm.turn = 1 - tm.turn; tap(p.i); tm.turn = 1 - tm.turn; } else tap(p.i); } });
+      // cámara: de lado en horizontal (se ven las dos calles); en vertical, desde atrás siguiendo la carrera
+      const xs = TM.map(tm => tm.x), lo = Math.min(...xs), hi = Math.max(...xs), mid = (lo + hi) / 2; camX.v += ((tall ? lo + 2 : mid + 1.8) - camX.v) * Math.min(1, dt * 3);
+      const fv = (st.cam.fov || 45) * Math.PI / 360, tf = Math.tan(fv);
+      if (!tall) { const halfW = Math.max(7.5, (hi - lo) / 2 + 6.5), d = Math.max(halfW / (tf * asp), 5.2 / tf); at.set(camX.v, 1.2, -3.1); tgt.set(camX.v - d * .04, 1.2 + d * .42, -3.1 + d * .9); }
+      else { const halfW = 7.4, d = halfW / (tf * asp) * .78; at.set(camX.v + 5 + (hi - lo) * .5, 1.4, -3); tgt.set(camX.v - d * .74, 1.6 + d * .44, -3); }
+      st.camAt.lerp(at, Math.min(1, dt * 4)); st.camT.copy(tgt); st.camP.lerp(tgt, Math.min(1, dt * 3.2));
+      TM.forEach((tm, j) => { mk[j].style.left = (Math.min(1, tm.x / L) * 92) + '%'; });
+      return (endAt && t >= endAt && TM.every(tm => tm.done || t >= endAt)) || t >= D; });
+    st._fzGo = false; setTurn(); pads.off(); ck.rm();
+    if (winT < 0) winT = TM[0].x === TM[1].x ? -1 : TM[0].x > TM[1].x ? 0 : 1;
+    if (winT < 0) { bar.remove(); return { win: -1 }; }
+    TM[winT].mem.forEach(i => act(P[i].mon, 'cheer', 3)); TM[1 - winT].mem.forEach(i => act(P[i].mon, 'fall', 1.2));
+    await sleep(500); bar.remove(); return { win: winT, sc: TM.map(tm => Math.round(tm.x)) }; } };
+})();
