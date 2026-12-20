@@ -29,9 +29,9 @@
   const base = E.sprite; const SPR = {};
   const tintPx = (p, col, k) => { const c = HX(col), d = p.d; for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; const l = (d[i] * .3 + d[i + 1] * .55 + d[i + 2] * .15) / 255; const t = mix([d[i], d[i + 1], d[i + 2]], mix(c, [255, 255, 255], Math.max(0, l - .55)), k); d[i] = t[0]; d[i + 1] = t[1]; d[i + 2] = t[2]; } };
   const build = (id, opts = {}) => { const key = id + (opts.glow ? 'g' : ''); if (SPR[key]) return SPR[key]; const m = META[id]; const out = {}; const glow = m.glow === undefined ? opts.glow : m.glow;
-    for (const [an, n] of Object.entries(ANIMS)) { out[an] = []; for (let i = 0; i < n; i++) { const p = new Px(m.w, m.h); const q = Object.assign({ bob: 0, step: 0, lean: 0, face: 0, an, i, sq: 0 }, POSES[an](i));
+    for (const [an, n] of Object.entries(ANIMS)) { out[an] = []; for (let i = 0; i < n; i++) { const p = new Px(m.w, m.h); p.dith = 0; const q = Object.assign({ bob: 0, step: 0, lean: 0, face: 0, an, i, sq: 0 }, POSES[an](i));
         if (an === 'idle' || an === 'blink') q.sq = q.bob; if (an === 'wind') q.sq = 2; if (an === 'strike') q.sq = -1;
-        PAINT[id](p, q, m.gx, m.gy, m); if (m.tint) tintPx(p, m.tint[0], m.tint[1]); p.outline(m.dark || [22, 12, 34], .86, glow); const cv = p.canvas();
+        PAINT[id](p, q, m.gx, m.gy, m); if (m.tint) tintPx(p, m.tint[0], m.tint[1]); p.polish(); p.outline(m.dark || [22, 12, 34], .86, glow); const cv = p.canvas();
         const w = document.createElement('canvas'); w.width = m.w; w.height = m.h; const g = w.getContext('2d'); g.drawImage(cv, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, m.w, m.h); out[an].push({ cv, white: w }); } }
     // los pétalos del sello y la flecha van justo encima de la cabeza: se mide el primer renglón con pixeles
     if (!m.headAuto) { const c = out.idle[0].cv, d = c.getContext('2d').getImageData(0, 0, m.w, m.h).data; let top = 0; find: for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) if (d[(y * m.w + x) * 4 + 3] > 200) { top = y; break find; } m.head = Math.min(m.gy + 6, Math.max(30, m.gy - top + 12)); m.headAuto = 1; }
@@ -139,20 +139,40 @@
     seal: { w: ['dist', 'magia'], s: ['golpe'], nombre: 'Bunbun, abeja del templo' }, paint: (p, q, X, G) => bee(p, q, X, G, 1) });
 
   // cuadrúpedo felino (jaguar, lince, zorro): cuerpo, manchas, orejas y cola
-  const cat4 = (p, q, X, G, o) => { const R = o.R; const b = q.bob, l = q.lean || 0, s = q.step || 0, S = o.S || 1;
-    const tw = Math.sin(q.sway || 0) * 2;
-    if (o.tails) o.tails(p, q, X, G, b, tw); else { p.cap(X - 14 * S, G - 18 * S + b, X - 20 * S, G - 25 * S + b + tw, 2.2 * S, R.fur); p.cap(X - 20 * S, G - 25 * S + b + tw, X - 17 * S, G - 31 * S + b + tw, 2 * S, R.fur, { r1: 1.4 * S }); }
-    p.cap(X - 9 * S, G - 15 * S + b, X - 11 * S - s * 4, G - 3, 3 * S, R.fur, { b: -.2 }); p.cap(X + 9 * S + l * .5, G - 15 * S + b, X + 8 * S + l * .5 + s * 4, G - 3, 3 * S, R.fur, { b: -.2 });
-    p.ell(X + l * .3, G - 18 * S + b, 15 * S, 8 * S, R.fur); p.ell(X + 1 + l * .3, G - 13 * S + b, 11 * S, 3.5 * S, R.belly, { clip: (x, y) => y > G - 15 * S + b });
-    if (o.spots) o.spots.forEach(([dx, dy]) => { p.ell(X + dx * S + l * .3, G + dy * S + b, 1.6, 1.3, R.spot[1], { flat: 1 }); p.set(X + dx * S + l * .3, G + dy * S + b, R.fur[2]); });
-    p.cap(X - 6 * S, G - 13 * S + b, X - 7 * S + s * 4, G - 3, 3 * S, R.fur); p.cap(X + 12 * S + l, G - 15 * S + b, X + 13 * S + l - s * 4, G - 3, 3 * S, R.fur); p.ell(X + 13 * S + l - s * 4, G - 2, 3.4 * S, 2, R.fur);
-    const hx = X + 17 * S + l, hy = G - 25 * S + b;
-    p.poly([[hx - 6 * S, hy - 4 * S], [hx - 4 * S, hy - (o.ear || 10) * S], [hx - 1 * S, hy - 5 * S]], R.fur); p.poly([[hx + 1 * S, hy - 6 * S], [hx + 4 * S, hy - (o.ear || 11) * S], [hx + 6 * S, hy - 5 * S]], R.fur);
-    if (o.tuft) { p.line(hx - 4 * S, hy - 10 * S, hx - 4 * S, hy - 13 * S, R.spot[2]); p.line(hx + 4 * S, hy - 11 * S, hx + 4 * S, hy - 14 * S, R.spot[2]); }
-    p.ell(hx, hy, 7.5 * S, 7 * S, R.fur); p.ell(hx + 5 * S, hy + 3 * S, (o.snout || 3.6) * S, 3 * S, R.belly); p.rr(hx + 6 * S + (o.snout ? o.snout - 3.6 : 0) * S, hy + 1 * S, 3, 2, 1, R.nose);
+  // felino de cuatro patas (rehecho 2026-12-20, Mario: «los villanos siguen burdos»): pecho hondo, cintura recogida, cadera redonda,
+  // patas que se afinan hasta la pata con dedos, cuello que baja a una cabeza con hocico, mejillas, orejas redondeadas y ojos almendrados.
+  // Mismas opciones que antes: R {fur, belly, spot, nose}, tails, ear, tuft, snout, eye, mask, spots, extra, S (escala).
+  const cat4 = (p, q, X, G, o) => { const R = o.R; const b = q.bob, l = q.lean || 0, s = q.step || 0, S = o.S || 1; const tw = Math.sin(q.sway || 0) * 2;
+    const D = R.furD || R.fur.map(c => mix(c, [30, 18, 50], .28)); const atk = q.an === 'strike' || q.an === 'follow', wnd = q.an === 'wind';
+    const crouch = wnd ? 2 : 0, reach = atk ? 3 : 0;
+    // cola: curva en S que sube, más fina en la punta
+    if (o.tails) o.tails(p, q, X, G, b, tw); else { let px = X - 13 * S, py = G - 19 * S + b + crouch; for (let i = 1; i <= 7; i++) { const t = i / 7; const nx = X - 13 * S - t * 10 * S, ny = G - 19 * S + b + crouch - Math.sin(t * 2.6) * 9 * S - t * 4 * S + tw * t; p.cap(px, py, nx, ny, (2.4 - t * 1) * S, i > 5 ? R.spot : R.fur); px = nx; py = ny; } }
+    // patas del lado lejano (más oscuras)
+    p.cap(X - 9 * S, G - 16 * S + b + crouch, X - 12 * S - s * 3, G - 8 * S, 3.4 * S, D, { r1: 2.6 * S }); p.cap(X - 12 * S - s * 3, G - 8 * S, X - 10 * S - s * 3, G - 2, 2.2 * S, D, { r1: 1.8 * S }); p.ell(X - 9 * S - s * 3, G - 1.5, 2.8 * S, 1.6, D);
+    p.cap(X + 9 * S + l * .5 + reach, G - 14 * S + b + crouch, X + 10 * S + l * .5 + s * 3 + reach, G - 2, 2.4 * S, D, { r1: 1.9 * S }); p.ell(X + 11 * S + l * .5 + s * 3 + reach, G - 1.5, 2.8 * S, 1.6, D);
+    // cuerpo: cadera, cintura recogida y pecho hondo
+    const by = G - 17 * S + b + crouch;
+    p.ell(X - 8 * S + l * .2, by, 8 * S, 7 * S, R.fur); p.ell(X + l * .3, by + .5 * S, 11 * S, 6 * S, R.fur); p.ell(X + 8 * S + l * .4, by + 1 * S, 8 * S, 7.5 * S, R.fur);
+    p.ell(X + 2 * S + l * .3, by + 5 * S, 10 * S, 3 * S, R.belly, { clip: (x, y) => y > by + 3 * S }); p.ell(X + 10 * S + l * .4, by + 4 * S, 4.5 * S, 4 * S, R.belly, { clip: (x, y) => y > by + 1 * S });
+    // manchas (rosetas) solo dentro del cuerpo
+    if (o.spots) o.spots.forEach(([dx, dy]) => { const cx = X + dx * S + l * .3, cy = G + dy * S + b + crouch; for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1]]) if (p.a(cx + ox, cy + oy)) p.set(cx + ox, cy + oy, R.spot[1]); if (p.a(cx, cy)) p.set(cx, cy, R.fur[2]); });
+    // patas del lado cercano: muslo grande atrás, pata delantera recta
+    p.cap(X - 7 * S, G - 16 * S + b + crouch, X - 9 * S + s * 3, G - 8 * S, 4 * S, R.fur, { r1: 3 * S }); p.cap(X - 9 * S + s * 3, G - 8 * S, X - 7 * S + s * 3, G - 2, 2.4 * S, R.fur, { r1: 2 * S }); p.ell(X - 6 * S + s * 3, G - 1.6, 3.2 * S, 1.8, R.fur);
+    const fx = X + 12 * S + l + reach * 1.5 - s * 3; p.cap(X + 11 * S + l, G - 15 * S + b + crouch, fx, G - 2, 2.8 * S, R.fur, { r1: 2.1 * S }); p.ell(fx + 1.5 * S, G - 1.6, 3.4 * S, 1.8, R.fur); p.set(fx + 3 * S, G - 1, R.fur[1]); p.set(fx + 1 * S, G - 1, R.fur[1]);
+    // cabeza: cuello que baja, cráneo, mejillas con pelo, hocico claro, nariz y orejas redondeadas
+    const hx = X + 18 * S + l + reach, hy = G - 24 * S + b + crouch * 1.5;
+    p.cap(X + 12 * S + l, by - 3 * S, hx - 3 * S, hy + 1 * S, 4.5 * S, R.fur);
+    const eh = (o.ear || 10) * .95; p.poly([[hx - 6 * S, hy - 3 * S], [hx - 5 * S, hy - eh * S], [hx - 1 * S, hy - 5 * S]], R.fur); p.poly([[hx - 5 * S, hy - 4 * S], [hx - 4.5 * S, hy - (eh - 2) * S], [hx - 2.5 * S, hy - 5 * S]], R.nose, { flat: 0 });
+    p.poly([[hx, hy - 5 * S], [hx + 2 * S, hy - (eh + .5) * S], [hx + 5 * S, hy - 4 * S]], R.fur); p.poly([[hx + 1 * S, hy - 5 * S], [hx + 2 * S, hy - (eh - 1.5) * S], [hx + 3.5 * S, hy - 4.5 * S]], R.nose, { flat: 0 });
+    if (o.tuft) { p.line(hx - 5 * S, hy - eh * S, hx - 5 * S, hy - (eh + 3) * S, R.spot[2]); p.line(hx + 2 * S, hy - (eh + .5) * S, hx + 2 * S, hy - (eh + 3.5) * S, R.spot[2]); }
+    p.ell(hx, hy, 8 * S, 7 * S, R.fur); p.ell(hx - 4.5 * S, hy + 3.5 * S, 4 * S, 3.2 * S, R.belly); // mejilla con pelo claro
+    const sn = o.snout || 3.6; p.ell(hx + 5 * S, hy + 2.5 * S, sn * S, 2.8 * S, R.belly); p.poly([[hx + (4 + sn) * S, hy + .5 * S], [hx + (6.5 + sn * .5) * S, hy + .5 * S], [hx + (5.5 + sn * .5) * S, hy + 2 * S]], R.nose, { flat: 0 });
+    p.line(hx + 6 * S, hy + 3 * S, hx + 6 * S, hy + 4 * S, R.spot[0]);
     if (o.mask) o.mask(p, hx, hy);
-    if (q.face === 1) { p.line(hx + 1, hy - 1, hx + 3, hy, o.eye || GLOW); } else { p.rr(hx + 1, hy - 2, 3, 2, 1, o.eye || GLOW, { flat: 1 }); p.set(hx + 2, hy - 2, [255, 255, 255]); }
-    if (q.arm != null && q.arm < 0 || q.an === 'strike') { p.line(hx + 3, hy + 5 * S, hx + 8 * S, hy + 5 * S, [60, 20, 40]); p.set(hx + 4, hy + 6 * S, [250, 250, 240]); p.set(hx + 7 * S, hy + 6 * S, [250, 250, 240]); }
+    // ojo almendrado con pupila de rendija y ceja
+    const EC = o.eye || GLOW; if (q.face === 1) { p.line(hx + 1, hy - 2, hx + 4, hy - 1, EC); } else { p.line(hx + 1, hy - 2, hx + 4, hy - 2, EC); p.line(hx + 1, hy - 1, hx + 4, hy - 1, EC); p.set(hx + 3, hy - 2, [20, 10, 20]); p.set(hx + 3, hy - 1, [20, 10, 20]); p.set(hx + 1, hy - 2, [255, 255, 255]); p.line(hx, hy - 3, hx + 4, hy - 4, R.spot[0]); }
+    // boca: abierta con colmillos al morder/rugir
+    if (q.arm != null && q.arm < 0 || atk || wnd) { p.poly([[hx + 3 * S, hy + 4 * S], [hx + (6 + sn) * S, hy + 4 * S], [hx + 5 * S, hy + 7 * S]], [60, 16, 34], { flat: 1 }); p.set(hx + 4 * S, hy + 5 * S, [250, 250, 240]); p.set(hx + (5 + sn) * S, hy + 4 * S + 1, [250, 250, 240]); }
     if (o.extra) o.extra(p, q, X, G, hx, hy, b, l); };
   E.paintCat4 = cat4;
   foe('linci', { meta: { head: 40, half: 26, shw: 14 }, stat: { n: 'Lince sin nombre', hp: 120, atk: 18, def: 8, spd: 17, sk: [['Zarpazo', 1.05, 'leap'], ['Mordisco', .9, 'claw']] },
