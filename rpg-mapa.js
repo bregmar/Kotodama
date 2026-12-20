@@ -298,7 +298,9 @@
     const L = PLACES;
     const mini = (k, x, y, foot, o) => { const s = MINI[k](); keep.push([x, y - 10, foot]); return place(s, x, y, Object.assign({ foot: [x - foot, y - 26, x + foot, y + 2], label: o && o.label }, o || {})); };
     mini('gion', L.gion.x, L.gion.y + 4, 84, { place: 'gion', gate: [L.gion.x, L.gion.y + 8] });
-    mini('hoshimura', L.hoshimura.x, L.hoshimura.y - 6, 86, { place: 'hoshimura' });
+    { const hp = MINI.hoshimuraPartes && MINI.hoshimuraPartes(); const ob = mini('hoshimura', L.hoshimura.x, L.hoshimura.y - 6, 86, { place: 'hoshimura' });
+      // aldea partida en casas sueltas: cada casa gira como su propia caja al girar la vista (rpg-mapa-caras.js)
+      if (hp) { ob.spr = hp.fondo; ob.y += hp.fondoDy; hp.casas.forEach(c => place(c.spr, ob.x + c.dx, L.hoshimura.y - 6 + c.dy, c.o || {})); } }
     mini('asakusa', L.asakusa.x, L.asakusa.y - 4, 74, { place: 'asakusa' });
     mini('kurama', L.kurama.x, L.kurama.y, 42, { place: 'kurama' });
     mini('zojoji', L.zojoji.x, L.zojoji.y, 48, { place: 'zojoji' });
