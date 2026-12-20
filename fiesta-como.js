@@ -79,7 +79,7 @@
     's:bandeja': ['Lleva el té sin derramarlo.', 'Mantén {LR} para enderezar la bandeja.', 'Que la burbuja se quede en lo verde. Las hojas te avisan del viento.'],
   }, G.FZ_COMO || {});
 
-  const keyOf = (M) => { for (const [t, R] of [['g', G.FZ_MINI], ['d', G.FZ_DUEL], ['s', G.FZ_SOLO]]) { const k = R && Object.keys(R).find(q => R[q] === M); if (k) return t + ':' + k; } return ''; };
+  const keyOf = (M) => { for (const [t, R] of [['g', G.FZ_MINI], ['e', G.FZ_TEAM], ['d', G.FZ_DUEL], ['s', G.FZ_SOLO]]) { const k = R && Object.keys(R).find(q => R[q] === M); if (k) return t + ':' + k; } return ''; };
   const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   // dibujo de cada marca (usa los dibujos de gamepad-ayuda.js; si no está, una pastilla de texto)
   const svgUrl = (s) => `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(s).replace(/'/g, '%27')}")`;

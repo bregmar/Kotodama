@@ -1,0 +1,102 @@
+// Kotodama: «Arrozal en Equipo» (taue) — minijuego 2 contra 2 de la Fiesta (pedido de Mario, 2026-12-20). Diseño original.
+// En el arrozal inundado del pueblo, cada pareja planta arroz del color de su equipo: donde pisas, el agua se tiñe y brotan
+// las plantitas. Si pisas lo del otro equipo, lo replantas tuyo. «Salpicar» planta todo alrededor (se recarga).
+// Gana la pareja con más cuadros plantados al acabar los 35 segundos.
+(function () {
+const G = K.games = K.games || {}, TEAM = G.FZ_TEAM = G.FZ_TEAM || {};
+const X = () => G.FZK, Z = () => G.FZM, EQ = () => G.FZ_EQ, T = () => window.THREE;
+const rnd = (a, b) => a + Math.random() * (b - a), sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const act = (o, n, s) => o && o.userData && o.userData.act && o.userData.act(n, s);
+const V3 = (x = 0, y = 0, z = 0) => new (T().Vector3)(x, y, z);
+const TAU = Math.PI * 2;
+const cvT = (w, h, f, rep) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new (T().CanvasTexture)(c); t.colorSpace = 'srgb'; t.anisotropy = 4; if (rep) { t.wrapS = t.wrapT = T().RepeatWrapping; t.repeat.set(rep[0], rep[1]); } return t; };
+// une geometrías (una sola llamada de dibujo)
+const merge = (list) => { const TH = T(); const P = [], N = [], U = [], I = []; let off = 0;
+  list.forEach(([g, m]) => { const p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, v = new TH.Vector3();
+    for (let k = 0; k < p.count; k++) { v.fromBufferAttribute(p, k).applyMatrix4(m); P.push(v.x, v.y, v.z); v.fromBufferAttribute(n, k).transformDirection(m); N.push(v.x, v.y, v.z); U.push(u ? u.getX(k) : 0, u ? u.getY(k) : 0); }
+    if (g.index) for (let k = 0; k < g.index.count; k++) I.push(g.index.getX(k) + off); else for (let k = 0; k < p.count; k++) I.push(k + off); off += p.count; g.dispose(); });
+  const o = new TH.BufferGeometry(); o.setAttribute('position', new TH.Float32BufferAttribute(P, 3)); o.setAttribute('normal', new TH.Float32BufferAttribute(N, 3)); o.setAttribute('uv', new TH.Float32BufferAttribute(U, 2)); o.setIndex(I); return o; };
+const M4 = (x, y, z, rx = 0, ry = 0, rz = 0, s = 1) => { const o = new (T().Object3D)(); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.scale.setScalar(s); o.updateMatrix(); return o.matrix; };
+
+// mata de arroz: hojas largas que se abren (conos muy delgados inclinados)
+const tuftGeo = () => { const TH = T(), L = []; for (let k = 0; k < 7; k++) { const a = k / 7 * TAU + rnd(-.2, .2), lean = rnd(.25, .5), h = rnd(.42, .6); L.push([new TH.ConeGeometry(.022, h, 4, 1), M4(Math.sin(a) * .04, h / 2, Math.cos(a) * .04, Math.cos(a) * lean, 0, -Math.sin(a) * lean)]); } return merge(L); };
+// espantapájaros (kakashi) con sombrero de paja y capa de hojas
+const kakashi = () => { const TH = T(), E = EQ(), g = new TH.Group(), wood = E.M(0x7a5230, { roughness: .8 }), straw = E.M(0xd9b866, { roughness: .9 }), cloth = E.M(0x3a5a8a, { roughness: .8 });
+  g.add(E.mesh(new TH.CylinderGeometry(.05, .06, 2, 6), wood, 0, 1, 0)); const arm = E.mesh(new TH.CylinderGeometry(.04, .04, 1.5, 6), wood, 0, 1.4, 0); arm.rotation.z = Math.PI / 2; g.add(arm);
+  g.add(E.mesh(new TH.ConeGeometry(.42, .7, 10, 1, true), cloth, 0, 1.15, 0)); g.add(E.mesh(new TH.SphereGeometry(.2, 14, 10), E.M(0xf4ecd8, { roughness: .9 }), 0, 1.75, 0));
+  const hat = E.mesh(new TH.ConeGeometry(.42, .22, 16), straw, 0, 1.98, 0); g.add(hat); const face = E.mesh(new TH.CircleGeometry(.12, 16), E.M(0x2a2018), 0, 1.76, .19, false); face.scale.set(1, .3, 1); g.add(face);
+  [-.75, .75].forEach(x => g.add(E.mesh(new TH.ConeGeometry(.12, .3, 6), straw, x, 1.32, 0))); return g; };
+
+TEAM.taue = { n: 'Arrozal en Equipo', e: '🌾', sz: ['2v2'], noFace: false, noFit: true, noDress: true,
+  d: 'Planten arroz del color de su equipo en el arrozal: donde pisas, brotan plantitas tuyas. Si pisas lo del otro equipo, lo vuelves tuyo. Salpicar planta todo alrededor. Gana la pareja con más cuadros plantados en 35 segundos.',
+  how: () => 'Camina con la palanca · Salpicar planta alrededor',
+  run: async (S0) => { const C = X(), F = Z(), E = EQ(), TH = T(), st = S0.st, sc = st.newScene('#5fb4ff', '#d4efff', '#fff6e6'); st.setScene(sc);
+    const kt = E.kit(S0), D = 35, asp = (st.cam && st.cam.aspect) || 1.4, tall = asp < .9, n = S0.pl.length;
+    const NX = tall ? 7 : 11, NZ = tall ? 10 : 7, CS = 1.22, W = NX * CS, Dp = NZ * CS, x0 = -W / 2, z0 = -Dp / 2;
+    const cx = (ix) => x0 + (ix + .5) * CS, cz = (iz) => z0 + (iz + .5) * CS;
+    // cámara (antes del paisaje)
+    const fv = (st.cam.fov || 45) * Math.PI / 360, tf = Math.tan(fv), halfW = W / 2 + 1, halfH = Dp / 2 + 1.6, pitch = tall ? .95 : .8;
+    const d0 = Math.max(halfW / (tf * asp), halfH * Math.sin(pitch) / tf + 1) * (tall ? 1.02 : 1.06), at = V3(0, 0, tall ? .4 : .6); st.camAt.copy(at); st.camT.set(0, d0 * Math.sin(pitch), at.z + d0 * Math.cos(pitch)); st.camP.copy(st.camT);
+    // dique de tierra (aze) alrededor y agua del arrozal con reflejo
+    const mud = cvT(256, 256, (g, w, h) => { g.fillStyle = '#6a5236'; g.fillRect(0, 0, w, h); for (let k = 0; k < 1600; k++) { g.fillStyle = ['#5a4430', '#7a6040', '#4e3a28', '#8a6e4a'][k % 4]; g.fillRect(rnd(0, w), rnd(0, h), rnd(1, 4), rnd(1, 3)); } }, [W / 3, Dp / 3]);
+    const bed = E.mesh(new TH.PlaneGeometry(W, Dp), E.M(0xffffff, { map: mud, roughness: 1 }), 0, -.02, 0, false); bed.rotation.x = -Math.PI / 2; sc.add(bed);
+    const water = E.mesh(new TH.PlaneGeometry(W, Dp), E.M(0x3f6f76, { transparent: true, opacity: .5, roughness: .08, metalness: .25, envMap: E.env(), envMapIntensity: .55 }), 0, .04, 0, false); water.rotation.x = -Math.PI / 2; sc.add(water);
+    const azeM = E.M(0x8a6a44, { roughness: .95 }), grassM = E.M(0x6fae44, { roughness: 1 });
+    [[0, Dp / 2 + .35, W + 1.4, .7], [0, -Dp / 2 - .35, W + 1.4, .7], [W / 2 + .35, 0, .7, Dp], [-W / 2 - .35, 0, .7, Dp]].forEach(([x, z, a, b]) => { sc.add(E.mesh(new TH.BoxGeometry(a, .3, b), azeM, x, .1, z)); sc.add(E.mesh(new TH.BoxGeometry(a, .04, b), grassM, x, .27, z)); });
+    // líneas de guía (cuerda tensada que se usa para plantar derecho)
+    for (let ix = 1; ix < NX; ix++) { const r = E.mesh(new TH.BoxGeometry(.015, .015, Dp), E.M(0xe8dcc0, { roughness: .9, transparent: true, opacity: .55 }), x0 + ix * CS, .07, 0, false); sc.add(r); }
+    for (let iz = 1; iz < NZ; iz++) { const r = E.mesh(new TH.BoxGeometry(W, .015, .015), E.M(0xe8dcc0, { roughness: .9, transparent: true, opacity: .55 }), 0, .07, z0 + iz * CS, false); sc.add(r); }
+    // suelo y paisaje del pueblo (verano, montañas, Fuji)
+    const gr = E.mesh(new TH.PlaneGeometry(80, 80), E.M(0x7fb850, { roughness: 1 }), 0, -.05, -10, false); gr.rotation.x = -Math.PI / 2; sc.add(gr);
+    const LJ = G.FZ_LUJO; if (LJ && LJ.on) LJ.world(st, sc, 'natsu', { c: V3(0, 0, -8), back: V3(0, 0, -1), floorCol: '#7fb850', floorKind: 0 });
+    const FX2 = G.FZ_FX2; if (FX2) { const h = FX2.house ? FX2.house({}) : null; if (h) { h.position.set(-W / 2 - 4.5, 0, z0 - 3.5); h.rotation.y = .5; h.scale.setScalar(1.2); sc.add(h); }
+      const kk = kakashi(); kk.position.set(W / 2 + 1.6, .25, z0 - 1.2); kk.rotation.y = -.4; sc.add(kk); const k2 = kakashi(); k2.position.set(-W / 2 - 1.4, .25, Dp / 2 - .4); k2.rotation.y = .6; k2.scale.setScalar(.9); sc.add(k2);
+      [[W / 2 + 3.5, -Dp / 2 - 3], [-W / 2 - 2.5, -Dp / 2 - 5], [W / 2 + 5, 1]].forEach(([x, z], k) => { const tr = FX2[k % 2 ? 'pine' : 'cedar'](); tr.position.set(x, 0, z); sc.add(tr); }); }
+    // cuadros: agua teñida del equipo (instancias) + matas de arroz (instancias, 5 por cuadro)
+    const NC = NX * NZ, own = new Array(NC).fill(-1), grow = new Float32Array(NC), PER = 5;
+    const tint = [0, 1].map(t => { const m = new TH.InstancedMesh(new TH.PlaneGeometry(CS * .96, CS * .96), new TH.MeshStandardMaterial({ color: kt.hex(t), transparent: true, opacity: .5, roughness: .2, metalness: .1, depthWrite: false }), NC); m.renderOrder = 2; m.frustumCulled = false; sc.add(m); return m; });
+    const tufts = [0, 1].map(t => { const m = new TH.InstancedMesh(tuftGeo(), new TH.MeshStandardMaterial({ color: t ? 0x7ad05a : 0x8ad85a, roughness: .7 }), NC * PER); m.castShadow = true; m.frustumCulled = false; sc.add(m); return m; });
+    const flags = [0, 1].map(t => { const m = new TH.InstancedMesh(new TH.BoxGeometry(.05, .3, .03), new TH.MeshStandardMaterial({ color: kt.hex(t), roughness: .6 }), NC); m.frustumCulled = false; sc.add(m); return m; });
+    const tp = []; for (let c = 0; c < NC; c++) { const a = []; for (let k = 0; k < PER; k++) a.push([rnd(-.38, .38) * CS, rnd(-.38, .38) * CS, rnd(0, TAU), rnd(.85, 1.15)]); tp.push(a); }
+    const O = new TH.Object3D(), hide = (m, k) => { O.position.set(0, -50, 0); O.scale.setScalar(.0001); O.updateMatrix(); m.setMatrixAt(k, O.matrix); };
+    const setCell = (c) => { const ix = c % NX, iz = Math.floor(c / NX), x = cx(ix), z = cz(iz), g = Math.min(1, grow[c]);
+      [0, 1].forEach(t => { if (own[c] === t) { O.position.set(x, .06, z); O.rotation.set(-Math.PI / 2, 0, 0); O.scale.setScalar(.6 + .4 * Math.min(1, g * 2)); O.updateMatrix(); tint[t].setMatrixAt(c, O.matrix);
+          tp[c].forEach(([dx, dz, r, s], k) => { O.position.set(x + dx, .02, z + dz); O.rotation.set(0, r, 0); O.scale.set(s * (.3 + .7 * g), s * (.15 + .85 * g), s * (.3 + .7 * g)); O.updateMatrix(); tufts[t].setMatrixAt(c * PER + k, O.matrix); });
+          O.position.set(x + CS * .38, .15, z - CS * .38); O.rotation.set(0, 0, 0); O.scale.setScalar(g); O.updateMatrix(); flags[t].setMatrixAt(c, O.matrix); }
+        else { hide(tint[t], c); for (let k = 0; k < PER; k++) hide(tufts[t], c * PER + k); hide(flags[t], c); } }); };
+    for (let c = 0; c < NC; c++) setCell(c); const dirty = new Set(); const flush = () => { if (!dirty.size) return; dirty.forEach(setCell); dirty.clear(); [tint, tufts, flags].forEach(a => a.forEach(m => m.instanceMatrix.needsUpdate = true)); };
+    const cnt = [0, 0]; const scb = E.score(S0, { lbl: (t) => kt.nm(t) });
+    const plant = (c, t) => { if (c < 0 || c >= NC || own[c] === t) return false; if (own[c] >= 0) cnt[own[c]]--; own[c] = t; cnt[t]++; grow[c] = 0; dirty.add(c); return true; };
+    const cellAt = (x, z) => { const ix = Math.floor((x - x0) / CS), iz = Math.floor((z - z0) / CS); return ix < 0 || iz < 0 || ix >= NX || iz >= NZ ? -1 : iz * NX + ix; };
+    // jugadores: cada equipo empieza de su lado
+    const P = []; let sl = [0, 0];
+    for (let i = 0; i < n; i++) { const t = S0.teams[0].includes(i) ? 0 : 1, k = sl[t]++, mon = await C.makeMon(S0.pl[i].c, 1.15); const x = (t ? 1 : -1) * (W / 2 - 1.1), z = (k ? 1 : -1) * Dp * .25; mon.position.set(x, 0, z); mon.rotation.y = t ? -Math.PI / 2 : Math.PI / 2; mon.userData.tagY = 1.7; sc.add(mon);
+      const c = G.FZ_CPU(S0.pl[i]); P.push({ i, t, mon, ix: 0, iz: 0, x, z, cd: 0, cpu: c, spd: c ? G.FZ_K(c, 'f', 2.75) : 3.1, goal: null, think: 0, wake: 0 }); }
+    const splash = (p) => { if (!st._fzGo || p.cd > 0) return; p.cd = 3.2; const c0 = cellAt(p.x, p.z); if (c0 < 0) return; const ix = c0 % NX, iz = Math.floor(c0 / NX); let k = 0;
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const jx = ix + dx, jz = iz + dz; if (jx < 0 || jz < 0 || jx >= NX || jz >= NZ) continue; if (plant(jz * NX + jx, p.t)) k++; }
+      act(p.mon, 'jump', .6); st.burst(V3(p.x, .3, p.z), ['#bfe8ff', '#ffffff', kt.col(p.t)], 26, { spd: 3.4, up: 1.4, size: .32 }); C.tone(300, 0, .2, 'sine', .08, 120); if (K.noise) K.noise(0, .18, .12, 700);
+      if (k) E.pop(st, V3(p.x, 2.2, p.z), '+' + k, kt.col(p.t)); };
+    const byI = {}; P.forEach(p => byI[p.i] = p);
+    const pads = E.stickPads(S0.pl, (i, x, y) => { const p = byI[i]; if (p) { p.ix = x; p.iz = y; } }, (i, down) => { if (down && byI[i]) splash(byI[i]); }, 'SALPICAR');
+    window._tuD = { P, own, cnt };
+    await C.countdown(); st._fzGo = true; const ck = F.clock(D); let lastS = [-1, -1];
+    await F.runLoop(st, (t, dt) => { ck.set(t);
+      P.forEach(p => { p.cd = Math.max(0, p.cd - dt); pads.cd(p.i, 1 - p.cd / 3.2);
+        if (p.cpu) { p.think -= dt; if (p.think <= 0 || !p.goal || own[p.goal] === p.t) { p.think = rnd(.35, .7) * (p.cpu === 1 ? 1.5 : 1);
+            // compu: busca el cuadro más cercano que no sea de su equipo (prefiere los del rival, lejos de su compañero)
+            const mate = P.find(q => q !== p && q.t === p.t); let best = -1, bs = 1e9; for (let c = 0; c < NC; c++) { if (own[c] === p.t) continue; const x = cx(c % NX), z = cz(Math.floor(c / NX)); let s = Math.hypot(x - p.x, z - p.z) - (own[c] >= 0 ? .9 : 0) + rnd(0, 1.2); if (mate) s += Math.max(0, 2.5 - Math.hypot(x - mate.x, z - mate.z)) * 1.2; if (s < bs) { bs = s; best = c; } } p.goal = best; }
+          if (p.goal >= 0) { const gx = cx(p.goal % NX), gz = cz(Math.floor(p.goal / NX)), dx = gx - p.x, dz = gz - p.z, l = Math.hypot(dx, dz) || 1; p.ix = dx / l * Math.min(1, l * 2); p.iz = dz / l * Math.min(1, l * 2); }
+          if (p.cd <= 0 && Math.random() < dt * 1.5) { const c0 = cellAt(p.x, p.z); if (c0 >= 0) { let k = 0; const ix = c0 % NX, iz = Math.floor(c0 / NX); for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const jx = ix + dx, jz = iz + dz; if (jx >= 0 && jz >= 0 && jx < NX && jz < NZ && own[jz * NX + jx] !== p.t) k++; } if (k >= [6, 5, 4][p.cpu - 1]) splash(p); } } }
+        const l = Math.hypot(p.ix, p.iz); if (l > .12 && st._fzGo) { const s = Math.min(1, l) * p.spd; p.x = Math.max(x0 + .3, Math.min(-x0 - .3, p.x + p.ix / l * s * dt)); p.z = Math.max(z0 + .3, Math.min(-z0 - .3, p.z + p.iz / l * s * dt)); X().turnTo(p.mon, Math.atan2(p.ix, p.iz), dt); p.mon.userData.lean = .15;
+          p.wake -= dt; if (p.wake <= 0) { p.wake = .18; st.burst(V3(p.x, .12, p.z), ['#cfefff', '#ffffff'], 3, { spd: 1.2, up: .8, size: .22, life: 400 }); } }
+        else p.mon.userData.lean = 0;
+        p.mon.position.set(p.x, -.08, p.z); const c = cellAt(p.x, p.z); if (st._fzGo && plant(c, p.t)) { if (Math.random() < .5) C.tone(700 + rnd(0, 200), 0, .04, 'sine', .025); } });
+      for (let c = 0; c < NC; c++) if (own[c] >= 0 && grow[c] < 1) { grow[c] = Math.min(1, grow[c] + dt * 2.4); dirty.add(c); }
+      flush(); [0, 1].forEach(tt => { if (cnt[tt] !== lastS[tt]) { lastS[tt] = cnt[tt]; scb.set(tt, cnt[tt]); } });
+      water.material.envMapIntensity = .55 + Math.sin(t * 1.3) * .06;
+      return t >= D; });
+    st._fzGo = false; pads.off(); ck.rm(); P.forEach(p => p.mon.userData.lean = 0);
+    const win = cnt[0] === cnt[1] ? -1 : cnt[0] > cnt[1] ? 0 : 1;
+    if (win >= 0) P.filter(p => p.t === win).forEach(p => act(p.mon, 'cheer', 3)); P.filter(p => p.t !== win).forEach(p => act(p.mon, 'fall', 1.2));
+    await sleep(900); scb.rm(); return { win, sc: cnt.slice() }; } };
+})();

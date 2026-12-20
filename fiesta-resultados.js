@@ -28,10 +28,10 @@ const num = (n, k) => { const id = 'fzrg' + (++uid), m = MED[Math.min(3, k)];
 const CROWN = `<svg class="fzr-crown" viewBox="0 0 64 40"><defs><linearGradient id="fzrcw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6c8"/><stop offset=".5" stop-color="#ffcf33"/><stop offset="1" stop-color="#c07a0a"/></linearGradient></defs><path d="M6 34 L3 10 L18 22 L32 4 L46 22 L61 10 L58 34 Z" fill="url(#fzrcw)" stroke="#5a3200" stroke-width="2.5" stroke-linejoin="round"/><rect x="6" y="31" width="52" height="6" rx="2" fill="url(#fzrcw)" stroke="#5a3200" stroke-width="2.5"/><circle cx="32" cy="22" r="4" fill="#ff3d5a" stroke="#5a3200" stroke-width="1.5"/><circle cx="17" cy="27" r="2.6" fill="#3dbcff" stroke="#5a3200" stroke-width="1.2"/><circle cx="47" cy="27" r="2.6" fill="#3dbcff" stroke="#5a3200" stroke-width="1.2"/></svg>`;
 const SPARK = `<svg viewBox="0 0 20 20"><path d="M10 0 C11 7 13 9 20 10 C13 11 11 13 10 20 C9 13 7 11 0 10 C7 9 9 7 10 0Z" fill="#fff8d0"/></svg>`;
 const off = () => { try { return localStorage.kFzRes === '0'; } catch (e) { return false; } };
-const show = ({ rows, skip, dbl }) => {
+const show = ({ rows, skip, dbl, head }) => {
   const o = document.createElement('div'); o.className = 'ar-ov fzr-ov';
   const n = rows.length, ord = rows.map((r, k) => k), delay = (k) => .25 + (n - 1 - k) * .32; // del último al primero
-  o.innerHTML = `<div class="modal fzr n${n}"><div class="fzr-hd"><i class="fzr-ln"></i><span class="fzr-kj">結果</span><h2>RESULTADOS</h2><i class="fzr-ln r"></i></div>${skip ? '<div class="fzr-skip">Minijuego saltado</div>' : ''}
+  o.innerHTML = `<div class="modal fzr n${n}"><div class="fzr-hd"><i class="fzr-ln"></i><span class="fzr-kj">結果</span><h2>RESULTADOS</h2><i class="fzr-ln r"></i></div>${skip ? '<div class="fzr-skip">Minijuego saltado</div>' : ''}${head ? `<div class="fzr-team" style="--c:${esc(head.c)}">${esc(head.t)}</div>` : ''}
     <div class="fzr-row">${ord.map(k => { const r = rows[k], ct = cut(r.c), rk = Math.min(3, r.rank);
       return `<div class="fzr-p r${r.rank + 1}${ct ? '' : ' flat'}" style="--c:${r.color};--d:${delay(k).toFixed(2)}s">
         ${r.rank === 0 ? `<div class="fzr-rays"></div>` : ''}

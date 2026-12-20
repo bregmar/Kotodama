@@ -73,4 +73,5 @@ const free = () => { if (!ren || performance.now() - lastUse < 3500) return; try
 // HTML listo para poner en vez del emoji (cae al emoji si no se pudo dibujar)
 G.FZ_ICONH = (key, M, cls = 'fz-i3d') => { const u = G.FZ_ICON3D(key); return u ? `<img class="${cls}" src="${u}" alt="" draggable="false">` : (M && M.e) || ''; };
 G.FZ_ICON_KEYS = () => Object.keys(R).filter(k => k !== 'zz');
+G.FZ_ICON_ADD = (key, fn, o) => { R[key] = () => mk(fn, o); delete CACHE[key]; }; // otros archivos agregan su ícono (receta con FX2.B)
 })();

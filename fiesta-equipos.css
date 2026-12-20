@@ -1,0 +1,81 @@
+/* fiesta-equipos.css — anuncio «2 contra 2 / 3 contra 1» y marcador de equipos de los minijuegos por equipos */
+.fq-ov{position:fixed;inset:0;z-index:650;overflow:hidden;font-family:'Baloo 2',system-ui,sans-serif;-webkit-user-select:none;user-select:none;pointer-events:all;--sl:12deg}
+.fq-bg{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,#2a1830,#07040c 75%);animation:fqIn .18s both}
+.fq-bg::after{content:'';position:absolute;left:50%;top:50%;width:240vmax;height:240vmax;margin:-120vmax 0 0 -120vmax;background:repeating-conic-gradient(from 0deg,#fff0 0deg 3deg,#ffffff10 3deg 3.6deg,#fff0 3.6deg 7deg);animation:fqSpin 10s linear infinite}
+.fq-side{position:absolute;top:0;bottom:0;width:58%;overflow:hidden;background:linear-gradient(160deg,color-mix(in srgb,var(--c) 92%,#fff) 0%,var(--c) 38%,color-mix(in srgb,var(--c) 55%,#000) 100%);box-shadow:inset 0 0 12vmin #0007}
+.fq-s0{left:0;clip-path:polygon(0 0,100% 0,82% 100%,0 100%);animation:fqL .5s cubic-bezier(.2,1.1,.3,1) both}
+.fq-s1{right:0;clip-path:polygon(18% 0,100% 0,100% 100%,0 100%);animation:fqR .5s cubic-bezier(.2,1.1,.3,1) .08s both}
+.fq-side::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(115deg,#fff0 0 22px,#ffffff14 22px 26px);mix-blend-mode:overlay}
+.fq-kj{position:absolute;top:50%;transform:translateY(-50%);font:900 min(62vmin,520px)/1 "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;color:#fff;opacity:.13;pointer-events:none}
+.fq-s0 .fq-kj{left:2%}.fq-s1 .fq-kj{right:2%}
+.fq-strk i{position:absolute;height:2px;background:linear-gradient(90deg,#fff0,#fffa,#fff0);animation:fqStk .7s linear infinite;animation-delay:var(--d)}
+.fq-s0 .fq-strk i{left:-40%}.fq-s1 .fq-strk i{right:-40%;animation-name:fqStkR}
+.fq-pics{position:absolute;bottom:17%;display:flex;align-items:flex-end;justify-content:center;gap:0}
+.fq-s0 .fq-pics{left:3%;right:20%}.fq-s1 .fq-pics{left:20%;right:3%}
+.fq-pic{position:relative;display:flex;flex-direction:column;align-items:center;margin:0 -2.5vmin;animation:fqPop .45s cubic-bezier(.2,1.5,.4,1) both;animation-delay:calc(.35s + var(--j) * .12s)}
+.fq-pic img{height:min(46vh,40vw,360px);max-width:min(30vw,320px);object-fit:contain;filter:drop-shadow(0 1.2vmin 0 #0006) drop-shadow(0 0 2vmin #fff5)}
+.fq-pics.n3 .fq-pic img{height:min(36vh,26vw,300px)}
+.fq-pics.n1 .fq-pic img{height:min(54vh,44vw,420px)}
+.fq-pic b{margin-top:-1.4em;padding:.05em .7em;border-radius:99px;background:#140a18e6;border:2px solid var(--pc);color:#fff;font-size:clamp(12px,2.2vmin,20px);white-space:nowrap;box-shadow:0 .4vmin 0 #0006}
+.fq-nm{position:absolute;bottom:5%;display:flex;flex-direction:column;align-items:center;color:#fff;text-shadow:0 .5vmin 0 #0008;animation:fqIn .3s .55s both}
+.fq-s0 .fq-nm{left:4%;right:22%}.fq-s1 .fq-nm{left:22%;right:4%}
+.fq-nm b{font-size:clamp(20px,5.4vmin,46px);font-weight:800;font-style:italic;letter-spacing:.02em;line-height:1}
+.fq-nm small{font-size:clamp(12px,2.4vmin,20px);opacity:.92}
+.fq-slash{position:absolute;left:50%;top:-10%;bottom:-10%;width:1.4vmin;margin-left:-.7vmin;transform:rotate(var(--sl));background:linear-gradient(#fff0,#fff,#fff0);box-shadow:0 0 4vmin #fff,0 0 9vmin #ffd25a;animation:fqSlash .35s .3s both}
+.fq-vs{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:.08em;font:800 min(22vmin,190px)/.85 'Baloo 2',system-ui;font-style:italic;filter:drop-shadow(0 1.1vmin 0 #000) drop-shadow(0 0 4vmin #ff9a00)}
+.fq-vs span,.fq-vs em{display:block;background:linear-gradient(180deg,#fffbe6 0%,#ffe08a 38%,#e09a1e 52%,#7a3c00 58%,#ffd35a 80%,#fff2b8 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:.45vmin #2a0e00;animation:fqV .42s cubic-bezier(.2,1.4,.4,1) both}
+.fq-vs span:first-child{animation-delay:.5s}.fq-vs em{font-style:italic;font-size:.62em;animation-delay:.62s}.fq-vs span:last-child{animation-delay:.74s}
+.fq-title{position:absolute;left:50%;top:6%;transform:translateX(-50%);text-align:center;color:#fff;white-space:nowrap;animation:fqDrop .45s .2s cubic-bezier(.2,1.3,.4,1) both}
+.fq-title b{display:block;padding:.1em .9em;border-radius:.4em;background:linear-gradient(#2a1a3a,#120a1c);border:.35vmin solid #ffd25a;box-shadow:0 .6vmin 0 #0008,0 0 3vmin #ffd25a66;font-size:clamp(18px,4.4vmin,38px);font-weight:800;letter-spacing:.03em}
+.fq-title small{display:block;margin-top:.4em;font-size:clamp(12px,2.4vmin,19px);text-shadow:0 .3vmin 0 #000c}
+.fq-go{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 3%);transform:translateX(-50%);z-index:3;animation:fqIn .3s both}
+.fq-ov.out .fq-s0{animation:fqOutL .45s cubic-bezier(.7,0,.3,1) forwards}.fq-ov.out .fq-s1{animation:fqOutR .45s cubic-bezier(.7,0,.3,1) forwards}
+.fq-ov.out .fq-bg,.fq-ov.out .fq-vs,.fq-ov.out .fq-title,.fq-ov.out .fq-slash,.fq-ov.out .fq-go{animation:fqOut .3s forwards}.fq-ov.out{pointer-events:none}
+/* vertical (iPhone): equipos arriba y abajo */
+.fq-ov.port .fq-side{left:0;right:0;width:auto;height:56%}
+.fq-ov.port .fq-s0{top:0;bottom:auto;clip-path:polygon(0 0,100% 0,100% 80%,0 100%);animation-name:fqT}
+.fq-ov.port .fq-s1{top:auto;bottom:0;clip-path:polygon(0 20%,100% 0,100% 100%,0 100%);animation-name:fqB}
+.fq-ov.port .fq-pics{left:2%;right:2%}.fq-ov.port .fq-s0 .fq-pics{bottom:22%}.fq-ov.port .fq-s1 .fq-pics{bottom:12%}
+.fq-ov.port .fq-pic img{height:min(26vh,36vw,280px)}.fq-ov.port .fq-pics.n1 .fq-pic img{height:min(32vh,50vw)}
+.fq-ov.port .fq-s0 .fq-nm{left:0;right:0;bottom:auto;top:15%}.fq-ov.port .fq-s1 .fq-nm{left:0;right:0;bottom:3%}
+.fq-ov.port .fq-s1 .fq-pics{bottom:13%}
+.fq-ov.port .fq-slash{left:-10%;right:-10%;top:50%;bottom:auto;width:auto;height:1.2vmin;margin:-.6vmin 0 0;transform:rotate(-6deg);background:linear-gradient(90deg,#fff0,#fff,#fff0)}
+.fq-ov.port .fq-vs{top:50%}.fq-ov.port .fq-title{top:calc(env(safe-area-inset-top) + 1.5%)}.fq-ov.port .fq-title b{font-size:clamp(16px,5.2vw,30px)}
+.fq-ov.port .fq-go{bottom:auto;top:57%}
+@keyframes fqIn{from{opacity:0}}@keyframes fqOut{to{opacity:0}}@keyframes fqSpin{to{transform:rotate(360deg)}}
+@keyframes fqL{from{transform:translateX(-100%)}}@keyframes fqR{from{transform:translateX(100%)}}@keyframes fqT{from{transform:translateY(-100%)}}@keyframes fqB{from{transform:translateY(100%)}}
+@keyframes fqOutL{to{transform:translateX(-105%)}}@keyframes fqOutR{to{transform:translateX(105%)}}
+@keyframes fqPop{from{opacity:0;transform:translateY(30%) scale(.6)}}@keyframes fqV{from{opacity:0;transform:scale(2.6) rotate(-8deg)}}
+@keyframes fqDrop{from{opacity:0;transform:translate(-50%,-60%)}}@keyframes fqSlash{from{opacity:0;transform:rotate(var(--sl)) scaleY(0)}}
+@keyframes fqStk{from{transform:translateX(0)}to{transform:translateX(260%)}}@keyframes fqStkR{from{transform:translateX(0)}to{transform:translateX(-260%)}}
+.fq-ov.port .fq-slash{animation:none}
+/* marcador de equipos (arriba al centro, chico, para no tapar el juego) */
+.fq-score{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 54px);transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:6px;pointer-events:none;font-family:'Baloo 2',system-ui,sans-serif}
+.fq-score>em{font:800 italic 15px/1 'Baloo 2',system-ui;color:#ffe08a;-webkit-text-stroke:1px #3a1a00;text-shadow:0 2px 0 #0008}
+.fq-sc{position:relative;display:flex;align-items:center;gap:6px;min-width:84px;padding:3px 12px 3px 4px;border-radius:99px;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 75%,#fff) 0%,var(--c) 45%,color-mix(in srgb,var(--c) 60%,#000) 100%);border:2px solid #ffe7a0;box-shadow:0 3px 0 #0007,inset 0 1px 0 #fff8;color:#fff}
+.fq-sc.t1{flex-direction:row-reverse;padding:3px 4px 3px 12px}
+.fq-sc i{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#160b1c;border:2px solid #ffd25a;font:900 17px/1 "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;font-style:normal;color:#fff}
+.fq-sc b{font:800 22px/1 'Baloo 2',system-ui;text-shadow:0 2px 0 #0009;min-width:1.2em;text-align:center}
+.fq-sc b.pop{animation:fqNum .35s cubic-bezier(.2,1.6,.4,1)}
+.fq-sc small{position:absolute;top:100%;left:0;right:0;margin-top:2px;text-align:center;font-size:11px;font-weight:700;color:#fff;text-shadow:0 1px 2px #000;white-space:nowrap}
+@keyframes fqNum{from{transform:scale(1.7)}}
+@media (max-width:500px){.fq-sc{min-width:64px}.fq-sc b{font-size:18px}.fq-sc i{width:24px;height:24px;font-size:14px}}
+/* pantalla previa: los equipos separados */
+.fz-mp-pl .fq-vsdiv{align-self:center;font:800 italic 22px/1 'Baloo 2',system-ui;color:#ffe08a;-webkit-text-stroke:1px #3a1a00;text-shadow:0 2px 0 #0008;padding:0 4px}
+.fz-mp-p.fq-t{position:relative}
+.fz-mp-p.fq-t::after{content:attr(data-tk);position:absolute;top:-6px;left:-4px;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--tc);border:2px solid #ffe7a0;color:#fff;font:900 12px/1 "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;box-shadow:0 2px 0 #0007;z-index:2}
+.fzr-team{margin:-4px auto 8px;padding:4px 18px;width:max-content;max-width:92%;border-radius:99px;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 75%,#fff),var(--c) 50%,color-mix(in srgb,var(--c) 60%,#000));border:2px solid #ffe7a0;color:#fff;font:800 clamp(15px,3vmin,22px)/1.2 'Baloo 2',system-ui;text-shadow:0 2px 0 #0008;box-shadow:0 3px 0 #0006;animation:fqDrop2 .45s .2s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes fqDrop2{from{opacity:0;transform:translateY(-12px) scale(.8)}}
+.fq-pop{position:fixed;z-index:6;transform:translate(-50%,-50%);pointer-events:none;font:800 italic clamp(16px,3.2vmin,28px)/1 'Baloo 2',system-ui;color:#fff;-webkit-text-stroke:1.5px color-mix(in srgb,var(--c) 55%,#000);text-shadow:0 3px 0 #0008,0 0 10px var(--c);white-space:nowrap;animation:fqUp .9s ease-out forwards}
+.fq-pop.big{font-size:clamp(22px,5vmin,44px)}
+@keyframes fqUp{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}15%{opacity:1;transform:translate(-50%,-60%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-180%) scale(1)}}
+.fz-pad.tap.fq-turn{box-shadow:0 0 0 6px #fff,0 0 26px 8px var(--c)!important;animation:fqTurn .5s ease-in-out infinite alternate}
+@keyframes fqTurn{to{filter:brightness(1.25)}}
+/* barra de carrera (mikoshi): dos marcadores del color del equipo y el torii al final */
+.fq-race{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);width:min(56vw,520px);z-index:5;pointer-events:none}
+.fq-rtrack{position:relative;height:14px;border-radius:99px;background:linear-gradient(#2a1a10,#4a3020);border:2px solid #ffd25a;box-shadow:0 3px 0 #0007,inset 0 2px 4px #0008}
+.fq-rgoal{position:absolute;right:-8px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:radial-gradient(#ff5a4a,#b0161a);border:2px solid #ffe7a0;color:#fff;font:900 11px/1 "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;font-style:normal;box-shadow:0 2px 0 #0007}
+.fq-rm{position:absolute;top:50%;left:0;display:grid;place-items:center;width:28px;height:28px;margin-left:-6px;transform:translateY(-50%);border-radius:50%;background:var(--c);border:2px solid #fff;color:#fff;font:900 14px/1 "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;box-shadow:0 2px 0 #0007,0 0 10px var(--c);transition:left .12s linear}
+.fq-rm.t1{top:calc(50% + 16px)}.fq-rm.t0{top:calc(50% - 16px)}
+@media (max-height:500px) and (min-aspect-ratio:3/2){.fq-score{left:auto;right:10px;transform:none}}
+@media (max-width:600px){.fq-race{width:74vw;top:calc(env(safe-area-inset-top) + 116px)}.fq-score{left:auto;right:10px;transform:none}}
