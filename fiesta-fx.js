@@ -12,18 +12,91 @@ FX.tex = tex;
 
 // ---------- luz, cielo y ambiente ----------
 // o = { sky:[arriba, medio, horizonte], sun:color, sunI, hemi:[cielo, suelo], hemiI, fill:color, fillI, fog:[color, cerca, lejos], exp, sunPos:[x,y,z], glow:[x,y] (posición del sol en el cielo 0..1) }
+// Cielo diurno pintado una sola vez sobre la textura de la cúpula. Las nubes
+// cercanas de fiesta-lindo siguen en 3D y se mueven a un ritmo distinto.
+const paintSky = (g, w, h, o, board) => {
+  const top = o.sky[0], mid = o.sky[1], horizon = o.sky[2];
+  const warm = parseInt(mid.slice(1, 3), 16) > parseInt(mid.slice(5, 7), 16);
+  const sky = g.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, top); sky.addColorStop(.355, top); sky.addColorStop(.47, mid);
+  sky.addColorStop(.535, horizon); sky.addColorStop(1, horizon);
+  g.fillStyle = sky; g.fillRect(0, 0, w, h);
+  const sx = (o.glow || [.7])[0] * w, sy = h * (warm ? .457 : .37);
+  const glow = g.createRadialGradient(sx, sy, 0, sx, sy, h * .34);
+  glow.addColorStop(0, o.sunGlow || '#fff9de'); glow.addColorStop(.18, 'rgba(255,235,184,.44)');
+  glow.addColorStop(1, 'rgba(255,229,199,0)'); g.fillStyle = glow; g.fillRect(0, 0, w, h);
+  let seed = 207 + board;
+  const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+  const rim = warm ? '#fff2ce' : '#fffef8', body = warm ? '#ffd8b4' : '#edf7ff', base = warm ? '#d69ca0' : '#b7d5ef';
+  // Bancos bajos, cúmulos y jirones altos. Repetir los bordes evita la costura al orbitar.
+  for (const [count, band, width, height, alpha] of [[15,.488,99,15,.52], [9,.422,80,29,.88], [6,.318,112,8,.38]]) {
+    for (let i = 0; i < count; i++) {
+      const x = (i + random() * .7) * w / count, y = (band - random() * .043) * h;
+      const span = width * (.62 + .58 * random()), tall = height * (.63 + .52 * random());
+      const peak = .32 + random() * .36;
+      const puffs = [];
+      for (let j = 0; j < 9; j++) {
+        const u = j / 8, k = .15 + .85 * Math.exp(-14 * (u - peak) ** 2);
+        puffs.push([(u - .5) * span, -k * tall * .33, span * (.095 + .09 * random()), tall * k * (.38 + .36 * random())]);
+      }
+      for (const cx of [x - w, x, x + w]) {
+        if (cx + span < 0 || cx - span > w) continue;
+        g.save(); g.translate(cx, y); g.globalAlpha = alpha;
+        const shade = g.createLinearGradient(0, -tall, 0, tall * .22);
+        shade.addColorStop(0, rim); shade.addColorStop(.55, body); shade.addColorStop(1, base);
+        g.fillStyle = shade; g.beginPath();
+        for (const [px, py, rx, ry] of puffs) {
+          g.moveTo(px + rx, py); g.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2);
+        }
+        g.fill(); g.clip(); g.strokeStyle = rim; g.lineWidth = 2;
+        for (const [px, py, rx, ry] of puffs) {
+          g.beginPath(); g.ellipse(px, py, rx, ry, 0, Math.PI * 1.1, Math.PI * 1.7); g.stroke();
+        }
+        g.restore();
+      }
+    }
+  }
+};
+// Alinear el foco a los texeles de sombra con la dirección propia de cada templo.
+// Mantener constante la dirección al subir escaleras o montarse en una nube.
+const boardShadow = (st, sun, sp) => {
+  const TH = T(), light = new TH.Vector3(...sp), z = light.clone().normalize();
+  const x = new TH.Vector3(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x);
+  const sh = sun.shadow, pitch = (sh.camera.right - sh.camera.left) / sh.mapSize.x;
+  sh.radius = 2.25; sh.intensity = .88;
+  const scroll = () => {
+    const p = sun.target.position.copy(st.camAt), u = p.dot(x), v = p.dot(y);
+    p.addScaledVector(x, Math.round(u / pitch) * pitch - u);
+    p.addScaledVector(y, Math.round(v / pitch) * pitch - v);
+    sun.position.copy(p).add(light);
+  };
+  scroll(); st.upd.push(scroll);
+};
 FX.mood = (st, S, o) => { const TH = T(), s = st.s; tick(st);
+  const air = localStorage.kFzCielo !== '0', day = air && (o.sunI || 2.4) > 1.5;
   s.traverse(l => { if (l.isHemisphereLight) { l.color.set(o.hemi[0]); l.groundColor.set(o.hemi[1]); l.intensity = o.hemiI || 1.1; } });
-  const sun = s.userData.sun; if (sun) { s.userData.sun = null; sun.color.set(o.sun); sun.intensity = o.sunI || 2.4; sun.shadow.bias = -.0004; sun.shadow.normalBias = .02; const sp = o.sunPos || [12, 24, 10]; st.upd.push(() => { sun.position.set(st.camAt.x + sp[0], sp[1], st.camAt.z + sp[2]); sun.target.position.copy(st.camAt); }); }
+  const sun = s.userData.sun; if (sun) { s.userData.sun = null; sun.color.set(o.sun); sun.intensity = o.sunI || 2.4; sun.shadow.bias = -.0004; sun.shadow.normalBias = .02; const sp = o.sunPos || [12, 24, 10]; if (air) boardShadow(st, sun, sp); else st.upd.push(() => { sun.position.set(st.camAt.x + sp[0], sp[1], st.camAt.z + sp[2]); sun.target.position.copy(st.camAt); }); }
   const fill = new TH.DirectionalLight(o.fill || 0x9fc8ff, o.fillI || .55); fill.position.set(-20, 14, -18); s.add(fill);
   if (o.fog) { s.fog.color.set(o.fog[0]); s.fog.near = o.fog[1]; s.fog.far = o.fog[2]; }
+  if (day && o.fog) {
+    // Bruma detrás del foco. La vista general conserva la legibilidad de las casillas.
+    const start = o.fog[1], end = o.fog[2];
+    st.upd.push(() => {
+      const d = st.cam.position.distanceTo(st.camAt);
+      s.fog.near = Math.min(start, d + 6);
+      s.fog.far = end + (start - s.fog.near) * .42;
+    });
+  }
   if (st.r.toneMappingExposure != null) st.r.toneMappingExposure = o.exp || 1.08;
   // cúpula de cielo con degradado, resplandor del sol y nubes pintadas
   const sk = o.sky, gl = o.glow || [.7, .62];
-  const t = tex(1024, 512, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, sk[0]); gr.addColorStop(.5, sk[1]); gr.addColorStop(.62, sk[2]); gr.addColorStop(1, sk[2]); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  const t = tex(1024, 512, (g, w, h) => {
+    if (day) { paintSky(g, w, h, o, S.bi); return; }
+    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, sk[0]); gr.addColorStop(.5, sk[1]); gr.addColorStop(.62, sk[2]); gr.addColorStop(1, sk[2]); g.fillStyle = gr; g.fillRect(0, 0, w, h);
     const rg = g.createRadialGradient(gl[0] * w, gl[1] * h, 0, gl[0] * w, gl[1] * h, h * .55); rg.addColorStop(0, o.sunGlow || 'rgba(255,244,214,.95)'); rg.addColorStop(.12, 'rgba(255,236,200,.45)'); rg.addColorStop(1, 'rgba(255,236,200,0)'); g.fillStyle = rg; g.fillRect(0, 0, w, h);
     for (let k = 0; k < 26; k++) { const x = Math.random() * w, y = h * rnd(.18, .55), r = rnd(30, 90); for (let j = 0; j < 6; j++) { const cg = g.createRadialGradient(x + j * r * .5, y + Math.sin(j) * r * .15, 0, x + j * r * .5, y, r * rnd(.5, .9)); cg.addColorStop(0, o.cloud || 'rgba(255,255,255,.55)'); cg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = cg; g.fillRect(x - r * 2, y - r, r * 6, r * 2); } } });
   const dome = new TH.Mesh(new TH.SphereGeometry(320, 32, 16), new TH.MeshBasicMaterial({ map: t, side: TH.BackSide, fog: false, depthWrite: false })); dome.rotation.y = -Math.PI / 2; s.add(dome); s.background = null; st.upd.push((tt) => { dome.position.copy(st.cam.position); dome.rotation.y = -Math.PI / 2 + tt * .002; });
+  s.userData.boardSky = air;
   FX.vignette(st, o.grade);
 };
 // viñeta y tono de cine (una capa CSS barata encima del lienzo)

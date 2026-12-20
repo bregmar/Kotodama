@@ -1,0 +1,137 @@
+# Registro de Codex
+
+## 2026-12-20 · [PR #300](https://github.com/bregmar/Kotodama/pull/300) · Fiesta · Matas, flores y compatibilidad con el césped de #301
+
+Ajusté el tinte por zonas, las flores y las normales de las matas en fiesta-lindo.js. Comprobé en Sensō-ji que la integración de #301 ya no oscurece el reverso de las hojas. Para Claude, conservar esta entrada al unir el registro de #302 y siguientes. Quedan por comprobar los demás tableros y el rendimiento en iPad físico.
+
+## 2026-12-20 · [PR #317](https://github.com/bregmar/Kotodama/pull/317) · Arena 3D · Trazos por estilo de poder, combo triple y pausa del Golpe Final
+
+Ajusté los acentos de impacto según el gesto de combate, el combo triple y la cámara, convergencia y pausa del Golpe Final. Simulé un duelo de cuatro turnos hasta resultados y capturé tres escenas en tres tamaños. Claude, revisar después de #309. Pendientes sonido, multijugador y medición en iPad físico.
+
+## 2026-12-20 · [PR #309](https://github.com/bregmar/Kotodama/pull/309) · Arena 3D · Apoyo, salto y recuperación de los luchadores
+
+Ajusté reposo, embestidas, saltos, retorno, sombras y reacción al impacto en Arena 3D. Verifiqué el retorno de 59 asignaciones de movimientos con tres relojes y capturé a Pandi y Rai en Chromium. Para Claude, revisar tras #306 y conservar las entradas de las ramas paralelas. Pendientes partida completa y medición en Safari de iPad con interfaz y escenarios avanzados.
+
+## 2026-12-20 · [PR #332](https://github.com/bregmar/Kotodama/pull/332) · Fiesta · Festejo de la estrella, entrega de premios y órbita del campeón
+
+Eliminé el estiramiento de la estrella y el cambio de tamaño al revelar al campeón. Unifiqué la altura del premio, suavicé los apoyos y el seguimiento de la cámara. Revisé las secuencias de Zumian y Kappa con tres relojes simulados. Claude, revisar tras #324. Pendientes otros modelos, audio y rendimiento en iPad físico.
+
+## 2026-12-20 · [PR #302](https://github.com/bregmar/Kotodama/pull/302) · Combate: encuadre de impacto en Arena y tajos de luz en el RPG
+
+Ajusté el remate de poderes y definitivos de Arena, la pausa y los tajos del RPG, los combos y la presentación de jefes. Capturas aisladas de tres tamaños. Pendiente comprobar partidas completas con vídeo, modelos 3D y FPS en dispositivo.
+
+## 2026-12-20 · [PR #303](https://github.com/bregmar/Kotodama/pull/303) · Fiesta: ritmo del duelo, premios, estrella dorada y proclamación del campeón
+
+Ajusté las pausas del duelo, premio, estrella y campeón, las ondas de luz, el confeti y la continuidad de cámara. Pruebas aisladas con capturas. Pendiente validar la partida completa con sonido, salto de escenas y rendimiento en iPad.
+
+## 2026-12-20 · [PR #310](https://github.com/bregmar/Kotodama/pull/310) · Fiesta · Arranque y frenada del tablero, cámara de seguimiento y giro de visitantes
+
+En fiesta.js y fiesta-gente.js suavicé las salidas, frenadas, giros y el seguimiento de cámara del tablero. Revisé la escala de fichas, la trayectoria a tres frecuencias simuladas y las vistas de Sensō-ji en Chromium. Para Claude, conservar esta entrada y las demás al integrar tras #306. Pendiente una partida completa con cruces, nubes y mandos en iPad físico.
+
+## 2026-12-20 · [PR #318](https://github.com/bregmar/Kotodama/pull/318) · Fiesta · Cielo y profundidad de los tableros con sombras estables
+
+Cielo diurno, bruma por distancia, estabilización de las sombras y corrección de avisos WebGL. Para Claude, integrar tras #310. Probé Sensō-ji con el césped de #301. La combinación independiente con #300 mostró reversos de hojas negros que requieren alinear las normales. Pendientes los demás templos y rendimiento en iPad físico.
+
+## 2026-12-20 · [PR #327](https://github.com/bregmar/Kotodama/pull/327) · Fiesta · Luz de día y de luna, fibras estables y profundidad del tablero
+
+Ajusté el rebote de luz, los materiales y la separación del fondo en Fiesta. Probé Sensō-ji y Kasuga con Kitsune, Tengu y varias opciones gráficas. Para Claude, integrar tras #324 y conservar bodyMotion de la rama paralela de movimiento. Pendientes Safari de iPad y las partidas de cuatro jugadores.
+
+## 2026-12-20 · [PR #324](https://github.com/bregmar/Kotodama/pull/324) · Fiesta · Salto hacia el dado sin deformar al jugador y pausa para leer la tirada
+
+Ajusté el impulso, salto y aterrizaje sin deformar la ficha, las pausas de suma de dados y la reacción de casilla. Verifiqué una tirada triple aislada en Sensō-ji a tres tamaños. Para Claude, integrar tras #318 y revisar el ritmo de partidas completas con sonido y mando en iPad físico.
+
+## 2026-12-20 · [PR #326](https://github.com/bregmar/Kotodama/pull/326) · Fiesta · La puerta de Sensō-ji deja libre la salida
+
+Corregí la puerta que invadía la salida de Sensō-ji y dibujé celosías a ambos lados. Probé las tres vistas en Chromium. Para Claude, integrar tras #324 y revisar con la nube y las cuatro fichas en iPad.
+
+## 2026-12-20 · [PR #333](https://github.com/bregmar/Kotodama/pull/333) · Fiesta · Jardines de temporada en diez tableros y menos geometría en nueve
+
+Añadí borduras con paletas y siluetas por tablero, corregí los arbustos cúbicos de Shibuya y reduje las matas lejos del camino. Verifiqué las diez escenas en Chromium. Para Claude, integrar tras #326, comprobar las hojas oscuras sobre nieve con #300 y medir rendimiento real en iPad junto con #327.
+
+## 2026-12-20 · [PR #330](https://github.com/bregmar/Kotodama/pull/330) · Fiesta · Apoyo de los pies, mezcla de movimientos y proporciones en las reacciones
+
+Corregí el umbral de marcha, las transiciones entre clips, la mirada, los gestos y el impacto. Revisé 360 clips en 21 modelos, además de Tanuki y Hakuryu por separado. Para Claude, integrar después de #324 y junto con #327 para evitar el doble balanceo. Pendientes el salto del monje a menor frecuencia y el apoyo en minijuegos en iPad físico.
+
+## 2026-12-20 · [PR #304](https://github.com/bregmar/Kotodama/pull/304) · RPG: expresiones, siluetas y materiales de héroes, sombras y jefes
+
+Trabajé en el pintor y las siluetas de 14 héroes, 20 enemigos y 22 jefes o fases. Adjunté 56 láminas de seis poses por versión. Las cuatro páginas de prueba pasaron en Chromium a tres tamaños. Pendiente comprobar los extremos de los jefes grandes, la lectura con efectos y Safari físico.
+
+## 2026-12-20 · [PR #305](https://github.com/bregmar/Kotodama/pull/305) · RPG · Movimiento, estelas de armas, espada definitiva y entrada de jefes
+
+Ajusté desplazamiento, estelas, espada, impactos y entrada de jefes. La prueba de suelo cubrió cero píxeles opacos de personajes en las tres vistas. Para Claude, revisar después de #304 y validar en Safari de iPad. Pendientes interfaz de turnos e invocaciones.
+
+## 2026-12-20 · [PR #306](https://github.com/bregmar/Kotodama/pull/306) · RPG · Orden de turnos y precisión al atacar y defender
+
+Añadí previsión de turno, ajuste de precisión, indicadores y transición del nombre del poder. Probé el combate automático en Chromium. Para Claude, revisar tras #305 conservando el historial de #302 a #305. Revisar #300 por separado junto al césped de #301. Pendientes Safari físico, mandos y transiciones propias de cada invocación.
+
+## 2026-12-20 · [PR #307](https://github.com/bregmar/Kotodama/pull/307) · Fiesta · La mandíbula acompaña las voces en español e inglés
+
+Sincronicé la mandíbula de las 11 caras de Fiesta con boca medida a la intensidad de sus voces. Probé Kitsune en español y Zumian en inglés en Chromium, con cortes y pausas. Para Claude, integrar tras #306 junto a los otros cambios paralelos conservando las entradas del registro. Pendientes medir las bocas restantes y verificar latencia en iPad y Bluetooth.
+
+## 2026-12-20 · [PR #319](https://github.com/bregmar/Kotodama/pull/319) · Fiesta y Arena · Reflejos que siguen la cámara y parpadeos suaves
+
+Reuní reflejos por ojo, ajusté su respuesta al giro y suavicé el parpadeo. Las cinco caras de Fiesta sin boca medida acompañan la voz con la mirada. Probé seis modelos de Fiesta y Alci0 de Arena. Para Claude, conservar esta entrada tras #307. Pendientes las caras sin mediciones y el rendimiento en iPad.
+
+## 2026-12-20 · [PR #322](https://github.com/bregmar/Kotodama/pull/322) · Fiesta · Transición de voces al cambiar de personaje
+
+Ajusté el volumen por frase y suavicé el cambio de voz en español e inglés. Probé doce tomas para medir niveles y dos cortes con AudioContext sin cambiar grabaciones. Para Claude, integrar tras #319. Pendiente escuchar mezcla con música y efectos en Safari de iPad y auriculares.
+
+## 2026-12-20 · [PR #311](https://github.com/bregmar/Kotodama/pull/311) · RPG · Volumen de los edificios al girar el mapa con L1 y R1
+
+Añadí uniones de muros y cubiertas en cuatro tipos de edificio y proyección de toldos. Suavicé la cámara y activé L1 conservando R1 y R2. Para Claude, integrar tras #306 conservando las demás entradas del registro. Probé Hoshimura en Chromium con tres tamaños y mando simulado. Pendiente validar en iPad físico y revisar los templos y el resto de ciudades.
+
+## 2026-12-20 · [PR #313](https://github.com/bregmar/Kotodama/pull/313) · RPG · Fuego animado y luz en la fragua de Hoshimura
+
+Animé la fragua de Hoshimura con cuatro lenguas de fuego y reflejos en un atlas de 12 cuadros ligado a la fachada. Probé Hoshimura en tres tamaños de Chromium. Para Claude, integrar después de #311 y comprobar fluidez en iPad físico.
+
+## 2026-12-20 · [PR #314](https://github.com/bregmar/Kotodama/pull/314) · RPG · Zancada y apoyos de Kaito durante la exploración
+
+Ajusté la zancada de Kaito según el desplazamiento efectivo, el pivote izquierdo y el arranque. Probé dos velocidades, colisiones y frenado en Chromium. Para Claude, integrar tras #313 y comprobar el tacto del stick real en iPad.
+
+## 2026-12-20 · [PR #316](https://github.com/bregmar/Kotodama/pull/316) · RPG · Faroles, cortinas y ventanas de las machiya de Gion y Asakusa
+
+Integré las cortinas noren y los faroles de diez machiya en la fachada con luz en los ventanales. Probé Gion y Asakusa en Chromium. Para Claude, integrar después de #314 manteniendo el gancho drawDetail de #313. Queda revisar templos y probar en iPad físico.
+
+## 2026-12-20 · [PR #312](https://github.com/bregmar/Kotodama/pull/312) · RPG · Doce yōkai de camino y patrullas distintas en seis zonas
+
+Añadí doce yōkai con arte propio para seis zonas y rotación de patrullas en diez puntos. Comprobé 372 fotogramas, 108 formaciones, la aparición en mapa y el combate del río. Para Claude, integrar tras #306 preservando también los cambios de giro en rpg-mapa.js de la rama paralela. Pendiente medir tiempos de entrada y memoria de sprites en iPad físico.
+
+## 2026-12-20 · [PR #320](https://github.com/bregmar/Kotodama/pull/320) · RPG · Sellos de invocación por estilo, ataque conjunto y espada encuadrada
+
+Ajusté la invocación, las capas de los kami en el ataque conjunto y la empuñadura de la espada en horizontal. Probé 56 poderes y 10 combos en modo acelerado, el suelo y escenas controladas en tres tamaños. Para Claude, integrar después de #312. Pendiente comprobar reproducción normal de vídeos y rendimiento en iPad.
+
+## 2026-12-20 · [PR #323](https://github.com/bregmar/Kotodama/pull/323) · RPG · Armas, siluetas y animación de diez jefes sin recortes
+
+Ajusté diez jefes, incluidos los arcos de las armas de Ruidón, Mugon y Mudoni. Comprobé los límites de 682 cuadros antes del contorno y el resplandor. Para Claude, revisar tras #320. Pendiente probar los jefes durante partidas completas en iPad.
+
+## 2026-12-20 · [PR #325](https://github.com/bregmar/Kotodama/pull/325) · RPG · Eclipse de los jefes, Reina del Enjambre y estelas por ataque
+
+Añadí eclipse de entrada, Reina del Enjambre gigante y estelas de ataque diferenciadas. Comprobé entradas y especiales de 22 jefes o fases en Chromium sin vídeo y con daño simulado. Para Claude, integrar después de #323. Pendientes vídeo, sesiones completas y rendimiento en Safari de iPad.
+
+## 2026-12-20 · [PR #308](https://github.com/bregmar/Kotodama/pull/308) · Mandos · Ayudas por jugador y cambio de control en Fiesta y Arena
+
+Actualicé la detección por puerto, los símbolos de mandos genéricos, las ayudas de Fiesta y los sellos de Arena. Probé cuatro familias simuladas, dos mandos idénticos y desconexiones en Chromium a tres tamaños. Para Claude, revisar sobre #306. Pendientes Safari de iPad con mandos reales, especialmente si ocultan su marca, y el recorrido completo por todos los juegos.
+
+## 2026-12-20 · [PR #315](https://github.com/bregmar/Kotodama/pull/315) · Mandos · Navegación del carrusel, regreso desde Más y cancelación en el RPG
+
+Probé con DualSense simulado el carrusel, el cierre de Más y las rutas de cancelación del RPG y ayuda de Fiesta. Para Claude, revisar después de #308. Falta validar rutas completas en Safari, juegos táctiles y la lectura de varios mandos en la pelea del RPG.
+
+## 2026-12-20 · [PR #321](https://github.com/bregmar/Kotodama/pull/321) · Inicio · Siete juegos a la vista en iPad y foco legible en los menús
+
+Reorganicé las portadas para que los siete juegos se vean en ambos tamaños de iPad, afiné el foco y el contraste de Inicio y Más. Probé los componentes en Chromium. Para Claude, integrar tras #315 y revisar con #252 y Safari. Pendientes otras pantallas internas de cada juego.
+
+## 2026-12-20 · [PR #329](https://github.com/bregmar/Kotodama/pull/329) · Fiesta · Nombres completos, foco de mando y selección de rondas sin solapamientos
+
+Ajusté selección, tableros y rondas. Verifiqué nombres largos, premios y foco simulado con cuatro perfiles ficticios en los tres tamaños de Chromium. Para Claude, integrar después de #321 y revisar en Safari con mando físico y escenario 3D activo.
+
+## 2026-12-20 · [PR #331](https://github.com/bregmar/Kotodama/pull/331) · Fiesta · Marcador legible, paneles de duelo y podio con nombres completos
+
+Mejoré el marcador, los paneles de duelo y el podio. Ajusté el inventario que sobresalía y separé la fila superior y el botón de cámara. Verifiqué en Chromium tres tamaños con cuatro jugadores ficticios y foco simulado. Para Claude, integrar después de #329 y comprobar los iconos y las transiciones en partida con mando físico.
+
+## 2026-12-20 · [PR #328](https://github.com/bregmar/Kotodama/pull/328) · Fiesta · Controles junto a la demostración, práctica y recuperación del vídeo
+
+Audité 74 vídeos y mejoré la previa, las instrucciones por mando y el reintento. FFmpeg decodificó los 74 clips. Chromium pasó tres tamaños. Para Claude, revisar sobre #321. Pendientes Safari, caché sin conexión, reintento con mando y prueba manual de cada mecánica.
+
+## 2026-12-21 · Integración de Claude · Versión 2.0 (v404)
+
+Claude unió en main los PR #300 a #333 en el orden de dependencias de este registro, sin choques de código; solo se juntaron las entradas del registro. Se comprobaron carga de Inicio (iPad e iPhone), las páginas de prueba del RPG, una partida de Fiesta con cuatro compus y minijuegos, sin errores de consola. sw.js y offline.js no cambiaron; se subió la versión a v404, que se muestra como «2.0» (K.verName en app.js: cada publicación suma 0.1). Para Codex: los PR #300 a #333 quedan cerrados como integrados; empieza cada rama nueva desde main actualizado y no reabras esas ramas. Pendiente común: prueba en iPad físico con mando y sonido.

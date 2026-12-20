@@ -8,7 +8,7 @@ const sfx = K.sfx;
 const PJ = 'img/titulo/'; // personajes 3D de la Fiesta renderizados sin fondo ni base (desde img/fiesta/pj3d)
 // elenco: los tres niños al centro (Daniel samurái, Ian Zumian, Mario hijo jabalí), Tanuki y amigos a los lados
 const CAST = [['kitsune-v2', -3, .72], ['tanuki', -2, .74], ['inoshishi', -1, .92], ['samurai', 0, 1], ['zumian', 1, .9], ['geisha', 2, .86], ['ryu', 3, .76]];
-const VER = () => (K.VER ? 'v' + K.VER : '');
+const VER = () => (K.VER ? 'v' + (K.verName ? K.verName(K.VER) : K.VER) : '');
 
 // nubes japonesas (kumo) con borde dorado
 const kumo = (flip) => `<svg viewBox="0 0 260 110" ${flip ? 'style="transform:scaleX(-1)"' : ''}><defs><linearGradient id="ktk${flip ? 1 : 0}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6d8"/><stop offset="1" stop-color="#f3cf7a"/></linearGradient></defs>

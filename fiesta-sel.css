@@ -174,3 +174,42 @@ body:has(.fz-cs-sl[data-gp]) .fz-cs .fz-cs3d::after{content:"↻ Gira con el ded
 .fz-cs .fz-card.azar.gp-focus::before,.fz-cs .fz-card.lock.gp-focus::before{box-shadow:0 0 0 4px #ffd400,0 0 18px #ffd400}
 .fz-cs .fz-cs-sl.gp-focus{outline:4px solid #ffd400!important;outline-offset:3px;border-radius:20px}
 .fz-cs .fz-cs-sl.off.gp-focus{filter:none;opacity:.85}
+
+/* Las placas reservan dos líneas al nombre y dejan libre la pestaña 1P. */
+.fz-cs .fz-cs-pl{grid-template-columns:repeat(4,minmax(0,1fr))}
+.fz-cs .fz-cs-who{
+  min-height:42px;width:100%;white-space:normal;overflow-wrap:anywhere;text-align:start;
+  font-size:clamp(14px,1.55vw,18px);line-height:1.08;text-shadow:0 1px 2px #0c0b28;
+}
+.fz-cs .fz-cs-car{margin-left:auto}
+.fz-cs .fz-cs-chip,.fz-cs .fz-cs-tabs button{min-height:44px;font-family:'Baloo 2',system-ui,sans-serif}
+.fz-cs .fz-cs-tabs button:not(.on){color:#fff}
+.fz-cs .fz-cs-bot .btn{
+  min-height:50px;min-width:min(355px,90vw);font:800 clamp(17px,2.3vw,22px)/1.15 'Baloo 2',system-ui,sans-serif;
+  color:#432100;background:linear-gradient(#fff3b3,#ffcb4b 55%,#ffac32);animation:none;
+  box-shadow:inset 0 2px 0 #fff9,0 4px 0 #ad501a,0 6px 0 #4e1736,0 8px 14px #18083355;
+}
+.fz-cs :is(.fz-cs-tabs,.fz-cs-bot,.fz-cs-top,.fz-cs-inf) button:is(.gp-focus,:focus-visible){
+  outline:3px solid #ffed86!important;outline-offset:2px;box-shadow:0 0 0 6px #291c50!important;
+}
+.fz-cs :is(.fz-cs-tabs,.fz-cs-bot,.fz-cs-top,.fz-cs-inf) button:enabled:active{transform:translateY(2px);filter:brightness(.94)}
+@media(min-width:761px) and (max-width:1000px){
+  .fz-cs .fz-cs-sl{padding-left:72px;padding-right:7px}
+  .fz-cs .fz-cs-med{width:66px;height:88px}
+  .fz-cs .fz-cs-sl::before{left:74px}
+  .fz-cs .fz-cs-who{font-size:15px;gap:3px}
+  .fz-cs .fz-cs-top h2{font-size:clamp(23px,3.1vw,28px);letter-spacing:0}
+}
+@media(max-width:760px) and (min-height:501px){
+  .fz-cs .fz-cs-who{font-size:13px;text-align:center;position:relative;display:block;padding:4px 2px 9px}
+  .fz-cs .fz-cs-car{position:absolute;bottom:2px;left:calc(50% - 4px);border-width:4px 4px 0}
+  .fz-cs .fz-cs-sl{padding-top:38px}
+  .fz-cs .fz-cs-inf{justify-content:start}
+  .fz-cs .fz-cs-top{padding-inline:8px}
+  .fz-cs .fz-cs-top h2{font-size:clamp(16px,4.8vw,21px);letter-spacing:0;white-space:normal;line-height:1.04}
+  .fz-cs .fz-live-b{min-width:44px;justify-content:center}
+  .fz-cs .fz-cs-chip{gap:3px}
+  .fz-cs .fz-cs-right{height:35vh;min-height:172px}
+  .fz-cs .fz-cs3d{min-height:132px}
+  .fz-cs .fz-name span{max-width:84vw;overflow:hidden;text-overflow:ellipsis}
+}

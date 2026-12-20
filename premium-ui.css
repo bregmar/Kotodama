@@ -215,3 +215,60 @@ border:1.5px solid #ffffff22;box-shadow:0 12px 34px #1a103a55,inset 0 1px 0 #fff
 @media (max-width:420px){.ch-hand span{display:none}.ch-hand{padding:2px}.ch-dzb{width:76px}.ch-dmini{width:92px}}
 .ch-hd>span.ch-dgi+span{display:flex;flex-direction:column;line-height:1.1}
 .ch-g .pl{fill:#d6a542;stroke:#6b4a12;stroke-width:.8}
+
+/* Inicio y submenús. Separar las leyendas del paisaje también al mediodía. */
+.kx-hub.kh .kh-plan{
+  padding:7px 12px 5px;border-radius:16px;
+  background:linear-gradient(165deg,#241e49ed,#302853df);
+  box-shadow:inset 0 1px 1px #fff5,0 3px 0 #17153166;
+}
+.kx-hub.kh .kh-bar{height:11px;background:#14132b;box-shadow:0 1px #ffffff47,inset 0 2px #0004}
+.kx-hub.kh .kh-bar i{min-width:0;background:linear-gradient(#b5ffcf,#4ce4a7 48%,#21b780 50%)}
+.kx-hub.kh .kh-plan small{font-size:13px;letter-spacing:.025em}
+.kx-hub.kh .kh-sec span{font-size:clamp(16px,2.2vw,21px);padding:6px 22px 4px;border-radius:24px;color:#fff5d6;background:#211a42e8;box-shadow:inset 0 0 0 1px #ffda8477}
+.kx-hub.kh .kh-games{align-items:stretch;gap:clamp(10px,1.4vw,20px);padding-block:14px}
+.kx-hub.kh .kh-g{
+  position:relative;justify-content:space-between;border-radius:24px;padding:4px 5px 7px;
+  background:linear-gradient(165deg,#fffffe22 2%,#342b6455 48%,#201a41d9);
+  box-shadow:inset 0 0 0 1px #ffffff52,0 4px 0 #1a143b88;
+}
+.kx-hub.kh .kh-gi{height:calc(var(--w) * .79)}
+.kx-hub.kh .kh-g b{display:grid;place-items:center;padding:5px 6px 3px;min-height:2.55em;width:100%;border-radius:17px;line-height:1.1;background:#161637db}
+.kx-hub.kh .kh-g.on b{background:linear-gradient(#fff2ac,#ffc845);color:#31192e}
+.kx-hub.kh .kh-g.on .kh-gi img{transform:translateY(-3px) scale(1.04)}
+body.kd-on .kd-dock,.kd-sheet .kd-card{
+  background:linear-gradient(175deg,#3f3869,#241a44 54%,#16132d);
+  border-color:#ebc886;box-shadow:inset 0 2px 0 #ffffff2e,0 4px 0 #191536,0 9px 22px #120e3277;
+}
+.kd-sheet .kd-sb,.kx-title .kx-more{box-shadow:inset 0 1px 0 #ffffff36,0 3px 0 #16132c88}
+.kd-sheet .kd-sb{background:linear-gradient(#ffffff17,#ffffff0a);font-family:system-ui,sans-serif}
+.kd-sheet .kd-sb.hot{background:#a670332e;box-shadow:inset 0 0 0 2px #ffd374}
+.kd-sheet .kd-sbg{background:#110d30a6}
+.kd-dock .kd-b small{color:#fff;letter-spacing:0}
+:is(.kx-hub,.kd-dock,.kd-sheet,.kx-title) button:is(.gp-focus,:focus-visible){
+  outline:3px solid #fff9cf!important;outline-offset:1px;
+  box-shadow:0 0 0 7px #ffa72c,0 0 0 9px #271d4d,0 8px 14px #10092388!important;
+}
+.kx-hub.kh :is(.kh-go,.kh-lang,.kx-me).gp-focus{border-radius:999px}
+.kx-hub.kh .kh-go.gp-focus::after{display:none}
+.kd-sheet .kd-sb.gp-focus{border-radius:20px;background:#665190}
+.kd-dock .kd-b.gp-focus{outline-offset:-2px;box-shadow:inset 0 0 0 2px #ffc043!important}
+@media(max-width:600px){
+  .kx-hub.kh .kh-info{gap:7px}
+  .kx-hub.kh .kh-art{width:min(54vw,25svh)}
+  .kx-hub.kh .kh-sec{margin-top:13px}
+  .kx-hub.kh .kh-g{--w:clamp(122px,35vw,166px)}
+}
+@media(prefers-reduced-motion:reduce){
+  :is(.kx-hub,.kd-dock,.kd-sheet,.kx-title) button{transition:none;animation:none}
+}
+/* En tablet se ven los siete juegos. En vertical quedan cuatro y tres centrados. */
+@media(min-width:740px) and (min-height:1020px) and (orientation:portrait){
+  .kx-hub.kh .kh-games{flex-wrap:wrap;justify-content:center;padding-inline:16px;gap:22px 16px}
+  .kx-hub.kh .kh-g{--w:min(21vw,18svh)}
+}
+@media(min-width:1100px) and (min-height:720px) and (orientation:landscape){
+  .kx-hub.kh .kh-games{justify-content:safe center;padding-inline:16px;gap:14px}
+  .kx-hub.kh .kh-g{--w:min(calc((100vw - 120px) / 7),22svh)}
+  .kx-hub.kh .kh-g b{font-size:clamp(16px,1.55vw,20px)}
+}

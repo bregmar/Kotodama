@@ -203,7 +203,7 @@
   const ISLAND = { x: 1712, y: 1296, rx: 64, ry: 40 }, LISLE = { x: 768, y: 430, rx: 36, ry: 20 };
   const CRACK = [[0, 800], [180, 880], [360, 962], [520, 1040], [700, 1140], [860, 1230], [930, 1330]];
   const ENEMIES = [[250, 560, 'hongo', 'bosque'], [330, 790, 'jagu', 'bosque'], [150, 430, 'hongo', 'bosque'], [1330, 240, 'jagu', 'inari'], [1440, 330, 'hongo', 'inari'], [980, 1040, 'hongo', 'llanura'], [760, 1120, 'jagu', 'llanura'], [140, 900, 'hongo', 'bambu'], [1660, 520, 'jagu', 'aokigahara'], [1180, 1000, 'hongo', 'rio']];
-  // ---- secretos que solo se ven desde otra cara (vista giratoria con R1/R2). cara: 0 norte (normal), 1 y 3 los lados, 2 desde atrás.
+  // ---- secretos que solo se ven desde otra cara (vista giratoria con L1/R1). cara: 0 norte (normal), 1 y 3 los lados, 2 desde atrás.
   // Cada secreto: { id, x, y, cara, spr(), name, label, talk(say, hero, hecho, API) | act(API) }. Se guardan en ST.secretos (1 visto, 2 hecho).
   // tapado: true = el secreto se dibuja siempre como un objeto más (lo tapan de verdad los edificios de delante); solo se puede usar y anunciar desde su cara.
   const SECRETS = {
@@ -386,6 +386,19 @@
   // ------------------------------------------------------------------ héroe y sombras (sprites propios, katana envainada al caminar)
   const HERO = {}; const heroFrames = (id = 'kaito') => { if (HERO[id]) return HERO[id]; const C = (RP().C || RP()._C); const FW = 72, FH = 72; const mk = (q, glow) => { const p = new (RP().Px)(FW, FH); C[id](p, Object.assign({ bob: 0, step: 0, lean: 0, face: 0, sheath: 1 }, q)); p.outline([22, 12, 34], .72, glow); const cv = p.canvas(); const fl = document.createElement('canvas'); fl.width = FW; fl.height = FH; const g = fl.getContext('2d'); g.translate(FW, 0); g.scale(-1, 1); g.drawImage(cv, 0, 0); return { r: cv, l: fl }; };
     const glow = id === 'kaito' || id === 'zumian' || id === 'ino' ? null : [170, 90, 255];
+    // Marcha de Kaito. El peso baja al apoyar el pie y el brazo acompaña
+    // la pierna contraria. Los fotogramas se preparan una sola vez.
+    if (id === 'kaito') {
+      const walk = Array.from({ length: 12 }, (_, i) => {
+        const ph = i * Math.PI / 6, step = Math.sin(ph);
+        return mk({ bob: -Math.round(1.5 * Math.cos(ph) ** 2), step, lean: 1,
+          arm: .95 + step * .42, sway: ph - .35 }, glow);
+      });
+      const idle = Array.from({ length: 8 }, (_, i) => mk({
+        bob: i >= 3 && i <= 5 ? 1 : 0, sway: i * Math.PI / 4, arm: .95
+      }, glow));
+      return (HERO[id] = { walk, idle });
+    }
     const out = { walk: Array.from({ length: 8 }, (_, i) => { const ph = i / 8 * Math.PI * 2; return mk({ bob: Math.abs(Math.sin(ph)) > .7 ? -1 : 0, step: Math.sin(ph) * .9, lean: 1, arm: .9 + Math.sin(ph) * .4, sway: ph }, glow); }), idle: Array.from({ length: 4 }, (_, i) => mk({ bob: [0, 0, 1, 1][i], sway: i * 1.57 }, glow)) };
     return (HERO[id] = out); };
 
@@ -410,7 +423,7 @@
     root.insertAdjacentHTML('beforeend', `<div class="pm-load"><b>Kotodama</b><small>Pintando el mundo…</small><i></i></div>
       <div class="pm-hud"><div class="pm-zone"><small></small><b></b></div>
       <div class="pm-mini"><canvas></canvas><div class="pm-ring"><span class="n">N</span><span class="e">E</span><span class="s">S</span><span class="o">O</span><i class="pm-needle"></i><i class="pm-needle pm-n2"></i></div><div class="pm-goal"><div class="pm-g1"><small>Objetivo principal</small><b></b><p></p><em></em></div><div class="pm-g2"><small>Encargo elegido</small><b></b><p></p><em></em></div></div></div><div class="pm-obj"><small>Objetivo</small><b></b><p></p></div>
-      <div class="pm-stick"><i></i></div><button class="pm-a" aria-label="A"><b>A</b><small></small></button><div class="pm-rot"><button class="pm-rl" aria-label="Girar a la izquierda"><svg viewBox="0 0 40 40"><path d="M30 25 A12 9 0 1 1 25 12" fill="none" stroke="currentColor" stroke-width="4"/><path d="M19 6 L28 11 L21 18 Z" fill="currentColor"/></svg><b>R2</b></button><button class="pm-rr" aria-label="Girar a la derecha"><svg viewBox="0 0 40 40"><path d="M10 25 A12 9 0 1 0 15 12" fill="none" stroke="currentColor" stroke-width="4"/><path d="M21 6 L12 11 L19 18 Z" fill="currentColor"/></svg><b>R1</b></button></div><div class="pm-secret"><small>Secreto</small><b></b></div><button class="pm-exit" aria-label="Salir"><svg viewBox="0 0 20 20"><path d="M5 5 L15 15 M15 5 L5 15" stroke="currentColor" stroke-width="3" stroke-linecap="square"/></svg></button>
+      <div class="pm-stick"><i></i></div><button class="pm-a" aria-label="A"><b>A</b><small></small></button><div class="pm-rot"><button class="pm-rl" aria-label="Girar a la izquierda"><svg viewBox="0 0 40 40"><path d="M30 25 A12 9 0 1 1 25 12" fill="none" stroke="currentColor" stroke-width="4"/><path d="M19 6 L28 11 L21 18 Z" fill="currentColor"/></svg><b>L1</b></button><button class="pm-rr" aria-label="Girar a la derecha"><svg viewBox="0 0 40 40"><path d="M10 25 A12 9 0 1 0 15 12" fill="none" stroke="currentColor" stroke-width="4"/><path d="M21 6 L12 11 L19 18 Z" fill="currentColor"/></svg><b>R1</b></button></div><div class="pm-secret"><small>Secreto</small><b></b></div><button class="pm-exit" aria-label="Salir"><svg viewBox="0 0 20 20"><path d="M5 5 L15 15 M15 5 L5 15" stroke="currentColor" stroke-width="3" stroke-linecap="square"/></svg></button>
       <div class="pm-say"><b></b><p></p><i></i></div><div class="pm-title"><small></small><b></b><em></em></div><div class="pm-kanji"><b></b><small></small></div></div>`);
     const $ = (s) => root.querySelector(s);
     const mcv = $('.pm-mini canvas'), mgc = mcv.getContext('2d'); mcv.width = 120; mcv.height = 120;
@@ -418,9 +431,9 @@
     const fit = () => { const dpr = Math.min(3, window.devicePixelRatio || 1), sw = innerWidth, sh = innerHeight; const portrait = sh > sw * 1.1; const target = (portrait ? 250 : 300) * ((scene && scene.zoom ? scene.zoom : 300) / 300); const dev = Math.max(1, Math.round(Math.min(sw, sh) * dpr / target)); W = Math.ceil(sw * dpr / dev); Hh = Math.ceil(sh * dpr / dev); SC = dev / dpr; [cv, fxc].forEach(c => { c.width = W; c.height = Hh; c.style.width = (W * SC) + 'px'; c.style.height = (Hh * SC) + 'px'; }); g.imageSmoothingEnabled = false; fg.imageSmoothingEnabled = false; root.classList.toggle('pm-port', portrait); };
     fit(); addEventListener('resize', fit);
     // ---- estado
-    const hero = { x: PLACES.hoshimura.x + 10, y: PLACES.hoshimura.y + 30, face: 1, t: 0, moving: 0, fr: heroFrames('kaito'), stepT: 0 };
+    const hero = { x: PLACES.hoshimura.x + 10, y: PLACES.hoshimura.y + 30, face: 1, t: 0, moving: 0, fr: heroFrames('kaito'), stride: 0, pace: 0 };
     const cam = { x: 0, y: 0 };
-    // ---- vista giratoria (R1/R2): el suelo gira en 3D alrededor del héroe y todo lo que está de pie
+    // ---- vista giratoria (L1/R1): el suelo gira en 3D alrededor del héroe y todo lo que está de pie
     // (árboles, templos, gente) sigue de frente. Lo que estaba escondido detrás aparece al girar.
     // k = cara 0..3 (0 = mirando al norte, como siempre; 2 = desde el otro lado). Secretos: scene.secrets.
     const view = { k: 0, a: 0, from: 0, to: 0, t: 1, tilt: 1, z: 1 };
@@ -433,7 +446,7 @@
         if (!ST.secretos[q.id] && d < 230) { ST.secretos[q.id] = 1; save(); secretFound(q); }
         if (ST.secretos[q.id] === 2 && q.once) continue; out.push({ x: q.x, y: q.y + (q.dy || 8), r: q.r || 20, label: q.label || 'Mirar', talk: q.talk ? (sayF, h) => q.talk(sayF, h, () => { ST.secretos[q.id] = 2; save(); }, API) : null, act: q.act ? async () => { const ok = await q.act(API); if (ok !== false) { ST.secretos[q.id] = 2; save(); } } : null }); } return out; };
     const turn = (d) => { if (turning() && !closed) { view.q = d; return; } if (busy || sayOpen || closed) return; ac(); view.from = view.a; view.to = view.a + d * Math.PI / 2; view.k = (view.k + d + 4) % 4; view.t = 0; hero.moving = 0; SX.turn(d); };
-    const stepView = (dt) => { if (view.t >= 1) return; view.t = Math.min(1, view.t + dt / .78); const k = view.t, e = k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; view.a = view.from + (view.to - view.from) * e; const b = Math.sin(Math.PI * k); view.tilt = 1 - .38 * b; view.z = 1 - .14 * b; if (view.t >= 1) { view.a = view.k * Math.PI / 2; view.tilt = 1; view.z = 1; if (view.q) { const d = view.q; view.q = 0; turn(d); } } };
+    const stepView = (dt) => { if (view.t >= 1) return; view.t = Math.min(1, view.t + dt / .78); const k = view.t, e = k * k * (3 - 2 * k); view.a = view.from + (view.to - view.from) * e; const b = Math.sin(Math.PI * k) ** 2; view.tilt = 1 - .38 * b; view.z = 1 - .10 * b; if (view.t >= 1) { view.a = view.k * Math.PI / 2; view.tilt = 1; view.z = 1; if (view.q) { const d = view.q; view.q = 0; turn(d); } } };
     let worldScene = null, worldPos = null; const towns = {}; const tStack = []; // pila: ciudad → templo por dentro → volver a la ciudad
     const ENS = []; let busy = 1, inv = 0, T = 0, last = performance.now();
     const PT = [], STREAK = [], BIRDS = [];
@@ -448,7 +461,7 @@
     $('.pm-a').addEventListener('pointerdown', (e) => { e.stopPropagation(); ac(); windStart(); aPress = 1; });
     $('.pm-exit').addEventListener('click', () => close());
     $('.pm-rr').addEventListener('pointerdown', (e) => { e.stopPropagation(); windStart(); turn(1); }); $('.pm-rl').addEventListener('pointerdown', (e) => { e.stopPropagation(); windStart(); turn(-1); });
-    let padA = 0, padR1 = 0, padR2 = 0; const input = () => { let x = 0, y = 0; if (keys.arrowleft || keys.a) x -= 1; if (keys.arrowright || keys.d) x += 1; if (keys.arrowup || keys.w) y -= 1; if (keys.arrowdown || keys.s) y += 1;
+    let padA = 0, padR1 = 0, padLeft = 0; const input = () => { let x = 0, y = 0; if (keys.arrowleft || keys.a) x -= 1; if (keys.arrowright || keys.d) x += 1; if (keys.arrowup || keys.w) y -= 1; if (keys.arrowdown || keys.s) y += 1;
       const gps = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; for (const gp of gps) { const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0; if (Math.hypot(ax, ay) > .25) { x += ax; y += ay; } const b = (i) => gp.buttons[i] && gp.buttons[i].pressed; if (b(14)) x -= 1; if (b(15)) x += 1; if (b(12)) y -= 1; if (b(13)) y += 1; }
       if (stick) { x += stick.dx; y += stick.dy; } const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } return { x, y, m: Math.min(1, m) }; };
     // ---- progreso del mundo: dones, rocas rotas, cofres y lugares visitados (se guarda en el aparato)
@@ -481,7 +494,22 @@
     const zoneShow = (name, sub) => { if (name === zoneName) return; zoneName = name; if (opts.onZone) try { opts.onZone({ nombre: name, escena: mode === 'world' ? 'mundo' : scene.id, region: sub || '' }); } catch (e) { } const e = $('.pm-zone'); e.querySelector('b').textContent = name; e.querySelector('small').textContent = sub || ''; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); };
     const titleCard = (kan, name, sub) => { const e = $('.pm-title'); e.querySelector('small').textContent = kan; e.querySelector('b').textContent = name; e.querySelector('em').textContent = sub || ''; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); };
     // ---- enemigos del mapa (sombras)
-    const spawnEnemies = () => { ENS.length = 0; ENS.push(...ENEMIES.map(([x, y, id, zone], i) => ({ x, y, hx: x, hy: y, id, zone, fr: heroFrames(id), face: -1, t: rnd(0, 4), wx: 0, wy: 0, wt: 0, alive: 1, i, alert: 0 }))); };
+    const setPatrol = en => {
+      en.pack = RP().patrol ? RP().patrol(en.zone, en.base, en.cycle++) : [en.base];
+      en.id = en.pack[0];
+      en.fr = heroFrames(en.id);
+    };
+    const spawnEnemies = () => {
+      ENS.length = 0;
+      const cycles = {};
+      ENEMIES.forEach(([x, y, base, zone], i) => {
+        const key = zone + '-' + base;
+        if (cycles[key] == null) cycles[key] = Math.floor(rnd(0, 12));
+        const en = { x, y, hx: x, hy: y, base, zone, cycle: cycles[key]++, face: -1, t: rnd(0, 4), wx: 0, wy: 0, wt: 0, alive: 1, i, alert: 0 };
+        setPatrol(en);
+        ENS.push(en);
+      });
+    };
     // ---- mundo de cámara
     const camTo = (snap) => { const s = scene; let tx = Math.round(hero.x - W / 2), ty = Math.round(hero.y - 30 - (hero.alt || 0) * .7 - Hh / 2); // con la vista de lado (cara 1 o 3) la pantalla cubre Hh de ancho y W de alto en el mundo
       const side = view.k % 2 === 1, ex = (side ? Hh : W) / 2, ey = (side ? W : Hh) / 2; let ccx = tx + W / 2, ccy = ty + Hh / 2; const pu = view.k ? (s.padUp || 0) : 0; const xl = ex - (view.k === 1 ? pu : 0), xh = s.w - ex + (view.k === 3 ? pu : 0), yh = s.h - ey + (view.k === 2 ? pu : 0); ccx = xh - xl < 0 ? (xl + xh) / 2 : clamp(ccx, xl, xh); ccy = yh - ey < 0 ? (ey + yh) / 2 : clamp(ccy, ey, yh); tx = Math.round(ccx - W / 2); ty = Math.round(ccy - Hh / 2); if (snap) { cam.x = tx; cam.y = ty; } else { cam.fx = (cam.fx == null ? tx : cam.fx) + (tx - cam.fx) * .14; cam.fy = (cam.fy == null ? ty : cam.fy) + (ty - cam.fy) * .14; cam.x = Math.round(cam.fx); cam.y = Math.round(cam.fy); } if (snap) { cam.fx = tx; cam.fy = ty; } };
@@ -490,24 +518,50 @@
     // ---- dibujar objeto con copa que se mece
     const drawObj = (o, sx, sy) => { const s = o.spr, x0 = Math.round(sx - s.ax), y0 = Math.round(sy - s.ay);
       if (o.refl) { g.save(); g.globalAlpha = .32; for (let r = 0; r < s.h; r += 2) { const off = Math.round(Math.sin(T * 2.4 + r * .4) * 1.5); g.drawImage(s.cv, 0, s.h - r - 2, s.w, 2, x0 + off, y0 + s.h + r - 2, s.w, 2); } g.restore(); }
-      if (o.k !== 'tree' || !s.cb) { g.drawImage(s.cv, x0, y0); return; }
+      if (o.k !== 'tree' || !s.cb) { g.drawImage(s.cv, x0, y0); if (s.drawDetail) s.drawDetail(g, x0, y0, T); return; }
       const off = (wind * 1.25 + Math.sin(T * 2.1 + o.x * .045 + o.y * .03) * (.45 + wind * .5)) * o.amp; const cb = s.cb;
       if (cb < s.h) g.drawImage(s.cv, 0, cb, s.w, s.h - cb, x0, y0 + cb, s.w, s.h - cb);
       for (let r = 0; r < cb; r += 3) { const k = (cb - r) / cb; const dx = Math.round(off * k * k * 1.3); const hh = Math.min(3, cb - r); g.drawImage(s.cv, 0, r, s.w, hh, x0 + dx, y0 + r, s.w, hh); } };
-    const drawActor = (a, sx, sy, alpha = 1) => { if (a === hero && hero.jump) sy -= hero.jump; if (a === hero && scene.lift) sy -= scene.lift(hero.x, hero.y); if (a === hero && hero.ride) { const rs = hero.ride === 'nube' ? RIDE.nube : RIDE.barca; const bob = hero.ride === 'nube' ? Math.round(Math.sin(T * 3) * 2) - (hero.alt || 0) : Math.round(Math.sin(T * 2.2)); if (hero.ride === 'nube' && alpha === 1) { shadowAt(sx, sy + (hero.alt || 0) * .0, 14); for (let k = 0; k < 2; k++) { g.fillStyle = 'rgba(255,246,220,.7)'; g.fillRect(Math.round(sx - 30 - k * 8 - (T * 40 % 8)), Math.round(sy - 4 + bob + k * 3), 6, 2); } } g.globalAlpha = alpha; g.drawImage(rs.cv, Math.round(sx - rs.ax), Math.round(sy + bob - rs.ay + 6)); g.globalAlpha = 1; sy += bob - (hero.ride === 'nube' ? 10 : 6); } const set = a.moving ? a.fr.walk : a.fr.idle; const f = set[Math.floor(a.t * (a.moving ? 11 : 4)) % set.length]; const fc = a === hero ? a.face : a.face * (Math.cos(view.a) < -.3 ? -1 : 1); const img = fc < 0 ? f.l : f.r; g.globalAlpha = alpha; g.drawImage(img, Math.round(sx - 34), Math.round(sy - 66)); g.globalAlpha = 1; };
+    const drawActor = (a, sx, sy, alpha = 1) => { if (a === hero && hero.jump) sy -= hero.jump; if (a === hero && scene.lift) sy -= scene.lift(hero.x, hero.y); if (a === hero && hero.ride) { const rs = hero.ride === 'nube' ? RIDE.nube : RIDE.barca; const bob = hero.ride === 'nube' ? Math.round(Math.sin(T * 3) * 2) - (hero.alt || 0) : Math.round(Math.sin(T * 2.2)); if (hero.ride === 'nube' && alpha === 1) { shadowAt(sx, sy + (hero.alt || 0) * .0, 14); for (let k = 0; k < 2; k++) { g.fillStyle = 'rgba(255,246,220,.7)'; g.fillRect(Math.round(sx - 30 - k * 8 - (T * 40 % 8)), Math.round(sy - 4 + bob + k * 3), 6, 2); } } g.globalAlpha = alpha; g.drawImage(rs.cv, Math.round(sx - rs.ax), Math.round(sy + bob - rs.ay + 6)); g.globalAlpha = 1; sy += bob - (hero.ride === 'nube' ? 10 : 6); }
+      const walking = a.moving && !(a === hero && a.ride);
+      const set = walking ? a.fr.walk : a.fr.idle;
+      const phase = a === hero && walking ? a.stride * set.length : a.t * (walking ? 11 : 4);
+      const f = set[Math.floor(phase) % set.length]; const fc = a === hero ? a.face : a.face * (Math.cos(view.a) < -.3 ? -1 : 1); const img = fc < 0 ? f.l : f.r; g.globalAlpha = alpha; g.drawImage(img, Math.round(sx - (a === hero && fc < 0 ? 38 : 34)), Math.round(sy - 66)); g.globalAlpha = 1; };
     const shadowAt = (sx, sy, w) => { g.fillStyle = 'rgba(20,16,40,.32)'; for (let j = -2; j <= 2; j++) { const ww = Math.round(w * Math.sqrt(1 - (j / 2.6) ** 2)); g.fillRect(Math.round(sx - ww + 2), Math.round(sy + j), ww * 2, 1); } };
     // ---- bucle
     const frame = (now) => { if (closed) return; requestAnimationFrame(frame); let dt = Math.min(.05, (now - last) / 1000); last = now; if (!scene || hold) { if (hold) drawHold(); return; } T += dt; wind = windAt(T); if ((T * 10 | 0) % 5 === 0) windSet(wind);
       stepView(dt); padPoll(); if (!busy) update(dt); render(dt); };
     // botón A del control: se lee en cada cuadro, también con un diálogo abierto (Mario: «presionar A no avanza la conversación con Taro»).
     // Con el mapa ocupado en otra pantalla (tienda, encargos, pausa) no cuenta, para que al volver no se repita la acción.
-    const padPoll = () => { const gps = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; let a = false; for (const gp of gps) if (gp.buttons[0] && gp.buttons[0].pressed) a = true; if (a && !padA && (sayOpen || !busy) && !overlayOpen()) aPress = 1; padA = a; let r1 = false, r2 = false; for (const gp of gps) { if (gp.buttons[5] && gp.buttons[5].pressed) r1 = true; if (gp.buttons[7] && gp.buttons[7].pressed) r2 = true; } if (!overlayOpen()) { if (r1 && !padR1) turn(1); if (r2 && !padR2) turn(-1); } padR1 = r1; padR2 = r2; };
+    const padPoll = () => { const gps = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; let a = false; for (const gp of gps) if (gp.buttons[0] && gp.buttons[0].pressed) a = true; if (a && !padA && (sayOpen || !busy) && !overlayOpen()) aPress = 1; padA = a;
+      // Los dos hombros giran en sentidos opuestos. R2 conserva su función anterior.
+      const right = gps.some(gp => gp.buttons[5]?.pressed);
+      const left = gps.some(gp => gp.buttons[4]?.pressed || gp.buttons[7]?.pressed);
+      if (right !== left && !overlayOpen()) {
+        if (right && !padR1) turn(1);
+        if (left && !padLeft) turn(-1);
+      }
+      padR1 = right; padLeft = left;
+    };
     const overlayOpen = () => !!document.querySelector('.rj-pause') || [...document.querySelectorAll('.pm-root')].some(r => r !== root && r.getClientRects().length);
     let hold = null; const drawHold = () => { };
-    const update = (dt) => { let inp = sayOpen || turning() ? { x: 0, y: 0, m: 0 } : input(); if (inp.m && view.a) { const c = Math.cos(view.a), sn = Math.sin(view.a); inp = { x: c * inp.x + sn * inp.y, y: -sn * inp.x + c * inp.y, m: inp.m, sx: inp.x }; } const sp = (mode === 'world' ? 88 : 96) * inp.m; hero.moving = inp.m > .15; hero.t += dt;
+    const update = (dt) => { let inp = sayOpen || turning() ? { x: 0, y: 0, m: 0 } : input(); if (inp.m && view.a) { const c = Math.cos(view.a), sn = Math.sin(view.a); inp = { x: c * inp.x + sn * inp.y, y: -sn * inp.x + c * inp.y, m: inp.m, sx: inp.x }; }
+      // Entrada breve sin deriva al soltar ni al abrir un diálogo.
+      const target = inp.m > .15 ? inp.m : 0;
+      if (!hero.moving) hero.pace = 0;
+      hero.pace = Math.min(target, hero.pace + dt * 9);
+      const sp = (mode === 'world' ? 88 : 96) * hero.pace;
+      hero.moving = target > 0; hero.t += dt;
       if (hero.moving) { const fx = inp.sx != null ? inp.sx : inp.x; if (Math.abs(fx) > .1) hero.face = fx > 0 ? 1 : -1; const vx = inp.x / (inp.m || 1) * sp * dt, vy = inp.y / (inp.m || 1) * sp * dt * .92; const ox = hero.x, oy = hero.y;
         const ok = (x, y) => !scene.blocked(x - 6, y, ox, oy) && !scene.blocked(x + 6, y, ox, oy) && !scene.blocked(x, y - 3, ox, oy);
-        if (ok(hero.x + vx, hero.y)) hero.x += vx; if (ok(hero.x, hero.y + vy)) hero.y += vy; hero.stepT += dt; if (hero.stepT > .26) { hero.stepT = 0; SX.step(mode !== 'world'); for (let i = 0; i < 3; i++) PT.push({ x: hero.x + rnd(-5, 5), y: hero.y - 1, vx: -inp.x * rnd(5, 15) + rnd(-6, 6), vy: -rnd(4, 12), life: rnd(.3, .5), c: mode === 'world' ? '#d8c4a0' : '#d0ccc4', s: 2, fade: 1 }); } }
+        if (ok(hero.x + vx, hero.y)) hero.x += vx; if (ok(hero.x, hero.y + vy)) hero.y += vy;
+        // La fase de la zancada depende del avance después de colisiones.
+        // Hay dos apoyos por ciclo, en los extremos de la oscilación.
+        const distance = Math.hypot(hero.x - ox, hero.y - oy);
+        hero.moving = distance > .001;
+        const from = hero.stride, to = from + (hero.ride ? 0 : distance / 44);
+        hero.stride = to % 1;
+        if (Math.floor(2 * from + .5) !== Math.floor(2 * to + .5)) { SX.step(mode !== 'world'); for (let i = 0; i < 3; i++) PT.push({ x: hero.x + rnd(-5, 5), y: hero.y - 1, vx: -inp.x * rnd(5, 15) + rnd(-6, 6), vy: -rnd(4, 12), life: rnd(.3, .5), c: mode === 'world' ? '#d8c4a0' : '#d0ccc4', s: 2, fade: 1 }); } }
       camTo(false);
       // zona
       const rg = scene.regionAt(hero.x, hero.y); if (mode === 'world') { for (const [k, p] of Object.entries(PLACES)) if (!ST.visto[k] && Math.hypot(p.x - hero.x, p.y - hero.y) < 80) { ST.visto[k] = 1; save(); } } else if (!ST.visto[scene.id]) { ST.visto[scene.id] = 1; save(); } if (rg && rg.name !== zoneName) { zoneT += dt; if (zoneT > .7) { zoneShow(rg.name, mode === 'world' ? 'Región' : scene.name); zoneT = 0; } } else zoneT = 0;
@@ -548,6 +602,47 @@
       const autoFace = (s0, k, fd) => { s0._af = s0._af || {}; if (s0._af[k]) return s0._af[k]; const side = k % 2 === 1, w = side ? Math.max(8, Math.round(fd)) : s0.w, h = s0.h; const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
         if (side) { const cw = Math.round(s0.w * .38); x.drawImage(s0.cv, k === 1 ? s0.w - cw : 0, 0, cw, h, 0, 0, w, h); } else { x.translate(w, 0); x.scale(-1, 1); x.drawImage(s0.cv, 0, 0); x.setTransform(1, 0, 0, 1, 0, 0); }
         x.globalCompositeOperation = 'source-atop'; x.fillStyle = side ? 'rgba(24,14,48,.2)' : 'rgba(24,14,48,.12)'; x.fillRect(0, 0, w, h); return (s0._af[k] = { cv: c, w, h, ax: w / 2, ay: s0.ay }); };
+      // En las casas con alero, las caras incluyen márgenes transparentes.
+      // Prolongamos las vigas hasta la esquina y tendemos una franja del mismo
+      // tejado entre las dos cumbreras para cerrar el hueco de las vistas oblicuas.
+      const joinFaces = (s, left, right) => {
+        const x = left.B[0], y = left.B[1];
+        const z = view.z, h = s.ay - s.alero;
+        const span = Math.min(left.ny, right.ny);
+        g.save();
+        g.globalAlpha = Math.min(1, span * 7);
+        for (const end of [left.A, right.B]) {
+          g.setTransform(end[0] - x, end[1] - y, 0, z, x, y);
+          g.fillStyle = '#492e30';
+          g.fillRect(0, -h - 6, .25, h + 3);
+          g.fillStyle = '#271728';
+          g.fillRect(0, -h - 3, .25, 7);
+          g.fillRect(0, -9, .25, 6);
+        }
+        // Los extremos siguen la profundidad proyectada de cada hastial.
+        const x1 = (left.A[0] + x) / 2, y1 = (left.A[1] + y) / 2;
+        const x2 = (right.B[0] + x) / 2, y2 = (right.B[1] + y) / 2;
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.beginPath();
+        g.moveTo(x1, y1 - s.ay * z);
+        g.lineTo(x2, y2 - s.ay * z);
+        g.lineTo(x2, y2 - h * z);
+        g.lineTo(x, y - h * z);
+        g.lineTo(x1, y1 - h * z);
+        g.closePath();
+        g.clip();
+        const top = 13, w = Math.floor(s.w * .29);
+        g.setTransform((x2 - x1) / w, (y2 - y1) / w, 0, z, x1, y1 - (s.ay - top) * z);
+        // Usar la zona lisa del faldón, sin duplicar las ventanas del desván.
+        const row = Math.round(s.alero * .4);
+        const drop = Math.max(y - y1, y - y2) / z;
+        g.drawImage(s.cv, Math.floor((s.w - w) / 2), row, w, s.alero - row - 4, 0, 0, w, s.alero - top + drop + 2);
+        g.fillStyle = '#41263c';
+        g.fillRect(0, 0, w, 3);
+        g.fillStyle = '#ffffff50';
+        g.fillRect(0, 0, w, 1);
+        g.restore();
+      };
       // caja con volumen: la planta (fw × fd) gira con el suelo y cada pared visible se dibuja sobre su borde girado (bordes inclinados,
       // dos paredes a la vez en las esquinas), así el edificio conserva su volumen 3D mientras la cámara le da la vuelta
       const drawBox = (o, sx, sy) => { const G = boxGeo(o), s0 = o.spr; const x0w = o.x - cam.x, yS = o.y - cam.y, hw = G.fw / 2, fd = G.fd;
@@ -556,6 +651,34 @@
         // [cara, esquina izquierda, esquina derecha, normal del mundo]
         const F4 = [[0, SW, SE, 0, 1], [1, SE, NE, 1, 0], [2, NE, NW, 0, -1], [3, NW, SW, -1, 0]];
         const vis = F4.map(([k, A, B, nx, ny]) => ({ k, A, B, ny: sn * nx + c * ny })).filter(f => f.ny > .02).sort((p, q) => (p.A[1] + p.B[1]) - (q.A[1] + q.B[1]));
+        // Los toldos de los puestos tienen cubierta plana. La tela gira con
+        // la planta, usando las mismas franjas ya pintadas en la fachada.
+        if (s0.toldo && vis.length === 2) {
+          g.save();
+          g.globalAlpha = Math.min(1, Math.abs(c * sn) * 5);
+          // Cerrar solo el mostrador para conservar abierto el hueco de atención.
+          const [p, q] = vis;
+          const joint = p.B === q.A ? p.B : q.B;
+          for (const face of vis) {
+            const end = face.A === joint ? face.B : face.A;
+            g.setTransform(end[0] - joint[0], end[1] - joint[1], 0, view.z, joint[0], joint[1]);
+            g.fillStyle = '#452638';
+            g.fillRect(0, -40, .22, 36);
+            g.fillStyle = '#95604b';
+            g.fillRect(0, -40, .22, 4);
+          }
+          g.setTransform((NE[0] - NW[0]) / s0.w, (NE[1] - NW[1]) / s0.w,
+            (SW[0] - NW[0]) / fd, (SW[1] - NW[1]) / fd, NW[0], NW[1] - (s0.ay - 12) * view.z);
+          g.drawImage(s0.cv, 4, 12, 102, 20, 4, 1, s0.w - 8, fd - 2);
+          g.fillStyle = '#ffde9840';
+          g.fillRect(4, 1, s0.w - 8, fd - 2);
+          g.restore();
+        }
+        if (s0.alero && vis.length === 2) {
+          const [p, q] = vis;
+          if (p.B === q.A) joinFaces(s0, p, q);
+          else joinFaces(s0, q, p);
+        }
         for (const f of vis) { const q = f.k === 0 ? s0 : G.F[f.k] || autoFace(s0, f.k, fd); const lx0 = sx - q.ax; const a = (f.B[0] - f.A[0]) / q.w, b = (f.B[1] - f.A[1]) / q.w;
           g.setTransform(a, b, 0, view.z, f.A[0] - a * lx0, f.A[1] - b * lx0 - view.z * sy); o.spr = q; drawObj(o, sx, sy); }
         o.spr = s0; };
@@ -582,7 +705,7 @@
         if (fa < .3 && secOn(q) && !ST.secretos[q.id] && Math.hypot(q.x - hero.x, q.y - hero.y) < 150 && Math.random() < dt * 5) PT.push({ x: q.x + rnd(-14, 14), y: q.y - rnd(6, 40), vx: 0, vy: -rnd(6, 14), life: rnd(.5, 1), c: Math.random() < .5 ? '#ffe9a0' : '#c8a0ff', s: 1, fade: 1 }); }
       const act = [{ y: hero.ride === 'nube' && hero.alt > 20 ? 1e7 : hero.y, hero: 1 }]; if (mode === 'world') ENS.forEach(e => { if (e.alive && e.x > cam.x - 40 && e.x < cam.x + W + 40 && e.y > cam.y - 10 && e.y < cam.y + Hh + 70) act.push({ y: e.y, en: e }); }); if (s.actors) s.actors().forEach(a => act.push({ y: a.y, npc: a }));
       const all = vis.concat(act); if (VM) { all.forEach(a => { const it = a.hero ? hero : a.en ? a.en : a.npc ? a.npc : a; a.sk = a.y >= 1e7 ? 1e7 : !a.hero && !a.en && !a.npc && isBox(a) ? boxGeo(a).Y - .5 : Vy(it.x - cam.x, it.y - cam.y); }); all.sort((a, b) => a.sk - b.sk); } else all.sort((a, b) => a.y - b.y);
-      shadowAt(hero.x - cam.x, hero.y - cam.y, 11); act.forEach(a => { if (a.en) shadowAt(a.en.x - cam.x, a.en.y - cam.y, a.en.id === 'jagu' ? 14 : 10); if (a.npc && a.npc.shadow !== false) shadowAt(a.npc.x - cam.x, a.npc.y - cam.y, a.npc.sw || 8); });
+      shadowAt(hero.x - cam.x, hero.y - cam.y, 11); act.forEach(a => { if (a.en) shadowAt(a.en.x - cam.x, a.en.y - cam.y, a.en.base === 'jagu' ? 14 : 10); if (a.npc && a.npc.shadow !== false) shadowAt(a.npc.x - cam.x, a.npc.y - cam.y, a.npc.sw || 8); });
       for (const o of all) { if (VM) { const it = o.hero ? hero : o.en ? o.en : o.npc ? o.npc : o; upT(it.x - cam.x, it.y - cam.y, o.hero || o.en || o.npc ? null : o); }
         if (o.hero) { drawActor(hero, hero.x - cam.x, hero.y - cam.y, inv > 0 && (T * 12 | 0) % 2 ? .5 : 1); continue; }
         if (VM && !o.hero && !o.en && !o.npc && o.spr && isLoose(o)) { drawLoose(o, o.x - cam.x, o.y - cam.y); continue; }
@@ -703,8 +826,8 @@
     const exitTown = async () => { hero.moving = 0; await shoji(true); const back = tStack.pop(); if (back) { scene = back.s; mode = 'town'; fit(); hero.x = back.x; hero.y = back.y; hero.face = 1; camTo(true); zoneName = ''; await new Promise(r => setTimeout(r, 160)); await shoji(false); fg.clearRect(0, 0, W, Hh); return; } scene = worldScene; mode = 'world'; fit(); hero.x = worldPos.x; hero.y = worldPos.y; hero.face = 1; camTo(true); zoneName = ''; inv = 2; await new Promise(r => setTimeout(r, 160)); await shoji(false); fg.clearRect(0, 0, W, Hh); };
     // ---- pelea
     const fight = async (en) => { hero.moving = 0; await transBattle(en); windSet(0); root.style.visibility = 'hidden'; fg.clearRect(0, 0, W, Hh); let res = { win: true }; const place = en.zone || 'llanura';
-      try { if (opts.battle) res = await opts.battle({ place, foes: [en.id], from: 'mapa' }); else if (RP().battle) res = await RP().battle({ place, foes: [en.id], from: 'mapa' }); else { res = await RP().demo({ auto: !!opts.autoBattle }); RP()._close && RP()._close(); } } catch (e) { console.warn(e); }
-      root.style.visibility = ''; if (res && res.win === false) { hero.x = PLACES.hoshimura.x + 10; hero.y = PLACES.hoshimura.y + 30; } else { en.alive = 0; setTimeout(() => { en.alive = 1; en.x = en.hx; en.y = en.hy; }, 90000); } inv = 2.5; camTo(true); await iris(true); };
+      try { if (opts.battle) res = await opts.battle({ place, foes: [en.id], patrol: en.pack, from: 'mapa' }); else if (RP().battle) res = await RP().battle({ place, foes: [en.id], patrol: en.pack, from: 'mapa' }); else { res = await RP().demo({ auto: !!opts.autoBattle }); RP()._close && RP()._close(); } } catch (e) { console.warn(e); }
+      root.style.visibility = ''; if (res && res.win === false) { hero.x = PLACES.hoshimura.x + 10; hero.y = PLACES.hoshimura.y + 30; } else { en.alive = 0; setTimeout(() => { setPatrol(en); en.alive = 1; en.x = en.hx; en.y = en.hy; }, 90000); } inv = 2.5; camTo(true); await iris(true); };
     // ---- secretos de la vista giratoria: cartel, peleas y cofres (los datos viven en SECRETS)
     let secT = 0; const secretFound = (q) => { SX.secret(); const e = $('.pm-secret'); e.querySelector('b').textContent = q.name || 'Algo escondido'; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); clearTimeout(secT); secT = setTimeout(() => e.classList.remove('on'), 3200);
       for (let i = 0; i < 46; i++) { const a = rnd(0, 6.28), v = rnd(30, 110); PT.push({ x: q.x, y: q.y - 20, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .6 - 30, gr: 60, life: rnd(.6, 1.3), c: ['#fff3b0', '#ffd27a', '#c8a0ff', '#ffffff'][i % 4], s: i % 3 ? 1 : 2, fade: 1 }); } };

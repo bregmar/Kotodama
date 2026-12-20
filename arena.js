@@ -729,7 +729,8 @@ const doFinisher = async (si, ok) => {
   msg(`${esc(me.name)} desata el <b>Golpe Final Kotodama</b>`);
   bt.classList.add('cine', 'fin'); const kj = document.createElement('div'); kj.className = 'ar-kanji'; kj.textContent = '言霊'; bt.appendChild(kj); K.announce && K.announce('Final strike!');
   await sleep(700);
-  if (SC.finisher && B.setup.kind !== 'villain') { setTimeout(() => bt.classList.add('wflash'), 3400); await SC.finisher(si, me.t); } else { await SC.attack(si, me.t, 4); if (B.setup.kind === 'villain') { await SC.hitMon(1 - si, true); await SC.camHome(500); } }
+  // El propio impacto 3D ilumina la escena sin tapar el combate con una pantalla blanca.
+  if (SC.finisher && B.setup.kind !== 'villain') await SC.finisher(si, me.t); else { await SC.attack(si, me.t, 4); if (B.setup.kind === 'villain') { await SC.hitMon(1 - si, true); await SC.camHome(500); } }
   const vd = B.setup.kind === 'villain' ? Math.min(op.hp, Math.round(B.setup.unit * A.RAID_FIN)) : 0;
   op.hp = vd ? op.hp - vd : 0; hud(); kj.remove(); bt.classList.remove('cine', 'fin', 'wflash');
   call('fin'); floatTxt(1 - si, vd ? '-' + Math.round(vd / B.setup.unit * 100) + ' ❤️' : 'K.O.', 'super'); if (vd) faceIn(1 - si, op, 'hurt', 1600); await sleep(1500);
@@ -766,7 +767,7 @@ const doMove = async (si, id) => {
       const tm = B.tm = B.tm || { p: 0, g: 0, n: 0 }; if (si === 0) { tm.n++; if (tq === 'p') tm.p++; else if (tq === 'g') tm.g++; } else { tm.n++; if (gq === 'p') tm.p++; else if (gq === 'g') tm.g++; }
       if (tq === 'p' && !dodge) hit = true;
     }
-    await SC.attack(si, mv.t, tier, () => banner(mv, si, tier), mv.id);
+    await SC.attack(si, mv.t, tier, () => banner(mv, si, tier), mv.id, { hit, combo: (S.combo || 0) + 1 });
     if (!hit) { S.combo = 0; call('miss'); if (dodge) setTimeout(() => msg(`🌀 ¡${esc(op.name)} se escurrió!`), 300); floatTxt(1 - si, '¡Falló!', 'miss'); await SC.miss(1 - si); msg(`¡${esc(op.name)} lo esquivó!`); await sleep(500); await SC.camHome(); return; }
     const r = calc(S, O, mv); me.first = false;
     if (mv.hits) { const nh = mv.hits[0] + Math.floor(RR(S) * (mv.hits[1] - mv.hits[0] + 1)); r.n = Math.round(r.n * nh); r.hits = nh; }

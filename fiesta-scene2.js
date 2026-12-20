@@ -48,7 +48,11 @@ const finalize = (id, g, w, starts) => { const N = g.N; W[id] = w; const lv = w.
 
 // ---------- utilidades 3D ----------
 const MS = (c, o = {}) => new (T().MeshStandardMaterial)(Object.assign({ color: c, roughness: .7 }, o));
-const GEO = {}; const geo = (k) => GEO[k] || (GEO[k] = ({ box: () => new (T().BoxGeometry)(1, 1, 1), cyl: () => new (T().CylinderGeometry)(.5, .5, 1, 9), cyl6: () => new (T().CylinderGeometry)(.5, .5, 1, 6), ico: () => new (T().IcosahedronGeometry)(.5, 0), ico1: () => new (T().IcosahedronGeometry)(.5, 2), rk: () => new (T().IcosahedronGeometry)(.5, 1), cone: () => new (T().ConeGeometry)(.5, 1, 10), sph: () => new (T().SphereGeometry)(.5, 10, 8) })[k]().toNonIndexed());
+const GEO = {}; const geo = (k) => {
+  if (GEO[k]) return GEO[k];
+  const g = ({ box: () => new (T().BoxGeometry)(1, 1, 1), cyl: () => new (T().CylinderGeometry)(.5, .5, 1, 9), cyl6: () => new (T().CylinderGeometry)(.5, .5, 1, 6), ico: () => new (T().IcosahedronGeometry)(.5, 0), ico1: () => new (T().IcosahedronGeometry)(.5, 2), rk: () => new (T().IcosahedronGeometry)(.5, 1), cone: () => new (T().ConeGeometry)(.5, 1, 10), sph: () => new (T().SphereGeometry)(.5, 10, 8) })[k]();
+  return GEO[k] = g.index ? g.toNonIndexed() : g;
+};
 // junta muchas piezas en una sola malla con colores por vértice (rápido en iPad)
 const Merge = () => { const parts = []; const o = new (T().Object3D)(), c = new (T().Color)(), v = new (T().Vector3)();
   return { add(k, x, y, z, sx, sy, sz, col, ry = 0, rx = 0, rz = 0) { o.position.set(x, y, z); o.rotation.set(rx, ry, rz, 'YXZ'); o.scale.set(sx, sy, sz); o.updateMatrix(); parts.push([geo(k), o.matrix.clone(), col]); },

@@ -121,10 +121,10 @@
     v.innerHTML = `<div class="kc-shk"><div class="kc-bg"></div>${side(L, 'l', 0, kan[0])}${side(R, 'r', 1, kan[1] || kan[0])}<div class="kc-slash"></div>
       <div class="kc-sw kc-sw1">${sword}</div><div class="kc-sw kc-sw2">${sword}</div>
       <div class="kc-sparks">${Array.from({ length: 22 }, (_, k) => `<i style="--a:${(k / 22 * 360 + rnd(-6, 6)).toFixed(0)}deg;--d:${rnd(18, 46).toFixed(0)}vmin;--w:${rnd(.4, 1).toFixed(2)}"></i>`).join('')}</div>
-      <div class="kc-vstx"><span>V</span><span>S</span></div>${o.title ? `<div class="kc-title"><b>${esc(noEmo(o.title))}</b>${o.sub ? `<small>${esc(noEmo(o.sub))}</small>` : ''}</div>` : ''}<div class="kc-flash"></div></div>`;
+      <div class="kc-vstx"><span>V</span><span>S</span></div><div class="kc-flash"></div></div>${o.title ? `<div class="kc-title"><b>${esc(noEmo(o.title))}</b>${o.sub ? `<small>${esc(noEmo(o.sub))}</small>` : ''}</div>` : ''}`;
     document.body.appendChild(v);
     try { SND.whoosh(0, .4, .22); SND.whoosh(.12, .4, .18); SND.rise(.05, .5); SND.shing(.3); SND.clash(.62); SND.taiko(.62, .55); SND.taiko(1.05, .3); } catch (er) {}
-    const t0 = performance.now(), ms = o.ms || 2300; let done = false;
+    const t0 = performance.now(), ms = o.ms || 2750; let done = false;
     const go = () => { if (done) return; done = true; let out; try { out = fn && fn(); } catch (er) { console.error(er); } v.classList.add('out'); try { SND.back(0); } catch (er) {}
       setTimeout(() => v.remove(), 700); if (fn) Promise.resolve(out).then(res, (er) => { console.error('cine', er && er.stack || er); res(undefined); }); else setTimeout(res, 480); };
     v.addEventListener('pointerdown', () => { if (performance.now() - t0 > 900) go(); }); setTimeout(go, ms); });

@@ -39,8 +39,21 @@
 
 /* ---------- cara a cara ---------- */
 .kc-vs{position:fixed;inset:0;z-index:650;overflow:hidden;pointer-events:all;font-family:'Baloo 2',system-ui;-webkit-user-select:none;user-select:none}
-.kc-shk{position:absolute;inset:0;animation:kcShake .42s .62s linear both}
-@keyframes kcShake{0%,100%{transform:none}15%{transform:translate(-1.6vmin,1vmin)}30%{transform:translate(1.4vmin,-1.2vmin)}45%{transform:translate(-1vmin,-.6vmin)}60%{transform:translate(.8vmin,.8vmin)}80%{transform:translate(-.4vmin,.3vmin)}}
+.kc-shk{position:absolute;inset:0;animation:kcChoque 1.85s .32s both}
+/* Anticipación, cruce de espadas a 620 ms, breve suspensión y salida. */
+@keyframes kcChoque{
+  0%,100%{transform:scale(1)}
+  16%{transform:scale(1.025)}
+  22%,29%{transform:scale(1.095)}
+  48%{transform:scale(1.045)}
+}
+.kc-sparks::before,.kc-sparks::after{content:"";position:absolute;left:0;top:0;width:52vmin;height:52vmin;
+ border:2px solid #ffefb8;border-radius:50%;box-shadow:0 0 2vmin #ffb342,inset 0 0 1.4vmin #fff9;
+ animation:kcOnda .85s .62s ease-out both}
+.kc-sparks::after{animation-delay:.75s;border-style:dashed}
+@keyframes kcOnda{from{opacity:0;transform:translate(-50%,-50%) scale(.15)}
+  18%{opacity:.92}to{opacity:0;transform:translate(-50%,-50%) scale(2.15)}}
+@media(prefers-reduced-motion:reduce){.kc-sparks::before,.kc-sparks::after{display:none}}
 .kc-vs .kc-bg{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,#2c1424,#06030a 72%);animation:kcFadeIn .16s both}
 .kc-vs .kc-bg::after{content:'';position:absolute;left:50%;top:50%;width:240vmax;height:240vmax;margin:-120vmax 0 0 -120vmax;background:repeating-conic-gradient(from 0deg,#fff0 0deg 3deg,#ffffff12 3deg 3.7deg,#fff0 3.7deg 7deg);animation:kcSpin 9s linear infinite}
 .kc-side{position:absolute;inset:0;overflow:hidden}

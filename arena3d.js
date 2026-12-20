@@ -21,6 +21,31 @@ const ease = { out: t => 1 - Math.pow(1 - t, 3), in: t => t * t * t, io: t => t 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const canvasTex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new (T().CanvasTexture)(c); t.colorSpace = T().SRGBColorSpace; return t; };
 let DOT, RING, GLOW, LEAF, SHADOW;
+// Tres trazos originales con el centro abierto para mantener legible la silueta.
+// El mapa se comparte entre peleas. Cada instancia sólo cambia giro, escala y opacidad.
+const accents = {};
+const strokeMap = style => accents[style] || (accents[style] = canvasTex(256, 256, g => {
+  g.translate(128, 128);
+  g.fillStyle = '#fff';
+  g.shadowColor = '#fff'; g.shadowBlur = 5;
+  const count = style === 'cut' ? 2 : style === 'seal' ? 6 : 10;
+  for (let i = 0; i < count; i++) {
+    g.rotate(2 * Math.PI / count);
+    g.beginPath();
+    if (style === 'cut') {
+      g.moveTo(-94, 23); g.bezierCurveTo(-97, -62, -8, -122, 83, -54);
+      g.bezierCurveTo(-4, -96, -76, -56, -94, 23);
+    } else if (style === 'seal') {
+      g.moveTo(0, -116); g.lineTo(7, -94); g.lineTo(0, -82); g.lineTo(-7, -94);
+      g.moveTo(9, -82); g.quadraticCurveTo(42, -83, 65, -48);
+      g.quadraticCurveTo(42, -74, 9, -82);
+    } else {
+      g.moveTo(-3, -78); g.lineTo(i % 2 ? -9 : 1, i % 2 ? -99 : -124);
+      g.lineTo(5, -80); g.lineTo(0, -70);
+    }
+    g.closePath(); g.fill();
+  }
+}));
 const texInit = () => {
   if (DOT) return;
   DOT = canvasTex(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.25, 'rgba(255,255,255,.85)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
@@ -73,7 +98,7 @@ A.Scene = class {
       for (let i = 0; i < 2600; i++) { const a = Math.random() * Math.PI * 2, d = Math.random() * 500; g.fillStyle = `rgba(${Math.random() < .5 ? '255,255,255' : '0,0,0'},${Math.random() * .06})`; g.beginPath(); g.arc(512 + Math.cos(a) * d, 512 + Math.sin(a) * d, 2 + Math.random() * 7, 0, 7); g.fill(); }
     });
     const ground = new TH.Mesh(new TH.CircleGeometry(70, 64), new TH.MeshStandardMaterial({ map: gtex, roughness: .95 }));
-    ground.rotation.x = -Math.PI / 2; s.add(ground);
+    ground.rotation.x = -Math.PI / 2; ground.position.y = -.025; s.add(ground); // separa el plano de la plataforma al mover la cámara
     // plataforma de piedra con el emblema 言霊
     const ptex = canvasTex(1024, 1024, (g) => {
       g.fillStyle = th.night ? '#5c5470' : '#d9cdb8'; g.fillRect(0, 0, 1024, 1024);
@@ -107,28 +132,73 @@ A.Scene = class {
   loop(now) {
     if (this.dead) return; requestAnimationFrame(this.loop);
     const t = (now - this.t0) / 1000;
-    this.tweens = this.tweens.filter(tw => { const k = Math.min(1, (now - tw.t0) / tw.ms); tw.fn(tw.e(k), k); if (k >= 1) { tw.res(); return false; } return true; });
+    const dt = Math.max(0, (now - (this.lastFrame ?? this.t0)) / 1000); this.lastFrame = now;
+    this.tweens = this.tweens.filter(tw => { const k = Math.max(0, Math.min(1, (now - tw.t0) / tw.ms)); tw.fn(tw.e(k), k); if (k >= 1) { tw.res(); return false; } return true; });
     this.fx = this.fx.filter(f => { const alive = f.update(now); if (!alive) { this.s.remove(f.obj); f.obj.traverse && f.obj.traverse(o => { o.geometry && o.geometry.dispose(); o.material && o.material.dispose && o.material.dispose(); }); } return alive; });
-    this.mons.forEach((m, i) => { if (!m || m.gone) return; const b = Math.sin(t * 2.2 + i * 1.7); m.spr.position.y = m.baseY + b * .06; if (m.cara) m.cara.tick(0, m.mood != null && m.mood < .3 ? 'sad' : null); if (m.glb) { // reposo natural: respiración, balanceo de peso, mirada que va y viene y un pequeño rebote de vez en cuando
-        const ph = m.ph || (m.ph = Math.random() * 10), br = Math.sin(t * 2.3 + ph), sw = Math.sin(t * .9 + ph), lk = Math.sin(t * .37 + ph) * .7 + Math.sin(t * 1.3 + ph * 2) * .3, hop = Math.max(0, Math.sin(t * .8 + ph * 3)) ** 24;
-        m.spr.scale.set(m.sx * (1 - br * .004), m.h * (1 + br * .008), m.sz * (1 - br * .004));
-        m.spr.position.y = m.baseY + hop * .35 + Math.abs(sw) * .03; m.spr.rotation.z = sw * .045 * (i ? -1 : 1); m.spr.rotation.x = br * .02;
-        m.spr.rotation.y = m.face + lk * .12;
-        if (m.mood != null && m.mood < .3) { m.spr.rotation.x += .1 + Math.sin(t * 7 + ph) * .025; m.spr.scale.y *= 1 + Math.sin(t * 7 + ph) * .008; }
-      } else { m.spr.scale.set(m.w * (1 + b * .02), m.h * (1 - b * .02), 1); m.spr.material.rotation = Math.sin(t * .9 + i * 2) * .03; } if (m.lean || m.sq || m.dy || m.spin) { const u = this.awayOf(i), L = m.lean || 0, q = (m.sq || 0) * (m.glb ? .3 : 1); /* modelos 3D: estirar/aplastar apenas, que no parezcan de gelatina */ if (m.glb) { m.spr.rotation.x += L * u.z; m.spr.rotation.z += -L * u.x; m.spr.rotation.y += m.spin || 0; m.spr.scale.x *= 1 - q * .5; m.spr.scale.z *= 1 - q * .5; } else { m.spr.material.rotation += -L * u.x * .6; m.spr.scale.x *= 1 - q * .5; } m.spr.scale.y *= 1 + q; m.spr.position.y += m.dy || 0; }
-      m.ring.material.opacity = .45 + Math.sin(t * 3 + i) * .2; m.ring.rotation.z = t * .4; if (m.aura) { m.aura.forEach((a, k) => { a.material.rotation = t * (k ? -.35 : .5); const sc = m.h * (1.25 + .06 * Math.sin(t * 2.5 + k)); a.scale.set(sc, sc, 1); }); } if (m.orbit) { const p = m.orbit.geometry.attributes.position; for (let k = 0; k < p.count; k++) { const a = t * (0.8 + (k % 5) * .15) + k * 2.4, rr = m.w * .55 + (k % 3) * .25; p.setXYZ(k, Math.cos(a) * rr, ((k * 37) % 100) / 100 * m.h + Math.sin(t * 2 + k) * .2, Math.sin(a) * rr); } p.needsUpdate = true; } });
+    this.mons.forEach((m, i) => {
+      if (!m || m.gone) return;
+      const tired = m.mood != null && m.mood < .3;
+      m.fatigue += ((tired ? 1 : 0) - m.fatigue) * (1 - Math.exp(-6 * dt));
+      if (m.cara) m.cara.tick(dt, tired ? 'sad' : null);
+      // El peso se apoya en el suelo. Al iniciar una acción cede el movimiento de reposo.
+      const lift = m.baseY + (m.dy || 0);
+      const idle = 1 / (1 + 8 * Math.abs(m.lean || 0) + 4 * Math.abs(m.sq || 0) + Math.abs(lift));
+      const breath = Math.sin(t * 2.3 + m.ph) * idle;
+      const lean = (m.lean || 0) * .78, compression = (m.sq || 0) * .15;
+      const scale = compression + breath * (.005 + .003 * m.fatigue);
+      const u = m.away;
+      m.spr.position.y = lift;
+      if (m.glb) {
+        const weight = Math.sin(t * .92 + m.ph) * .016 * idle;
+        const tilt = lean - .045 * m.fatigue * idle;
+        m.spr.scale.set(m.sx * (1 - scale * .5), m.h * (1 + scale), m.sz * (1 - scale * .5));
+        m.spr.rotation.x = tilt * u.z + weight * u.x;
+        m.spr.rotation.z = -tilt * u.x + weight * u.z;
+        m.spr.rotation.y = m.face + .045 * Math.sin(t * .92 + m.ph - .4) * idle + (m.spin || 0);
+        if (m.soft && this.syncBody) this.syncBody(m, t);
+      } else {
+        m.spr.scale.set(m.w * (1 - scale * .5), m.h * (1 + scale), 1);
+        m.spr.material.rotation = Math.sin(t * .9 + m.ph) * .016 * idle - lean * u.x * .6;
+      }
+      const altitude = Math.min(1, Math.max(0, lift / m.h));
+      m.shadow.scale.setScalar(1 - .32 * altitude);
+      m.shadow.material.opacity = (1 - .72 * altitude) * (m.fade ?? 1);
+      m.ring.material.opacity = (.45 + Math.sin(t * 3 + i) * .2) * (m.fade ?? 1); m.ring.rotation.z = t * .4; if (m.aura) { m.aura.forEach((a, k) => { a.material.rotation = t * (k ? -.35 : .5); const sc = m.h * (1.25 + .06 * Math.sin(t * 2.5 + k)); a.scale.set(sc, sc, 1); }); } if (m.orbit) { const p = m.orbit.geometry.attributes.position; for (let k = 0; k < p.count; k++) { const a = t * (0.8 + (k % 5) * .15) + k * 2.4, rr = m.w * .55 + (k % 3) * .25; p.setXYZ(k, Math.cos(a) * rr, ((k * 37) % 100) / 100 * m.h + Math.sin(t * 2 + k) * .2, Math.sin(a) * rr); } p.needsUpdate = true; } });
     if (this.amb) { const p = this.amb.pts.geometry.attributes.position; for (let i = 0; i < p.count; i++) { let y = p.getY(i) - (this.th.part === 'bubble' || this.th.part === 'firefly' ? -.01 : .012) * (.5 + this.amb.v[i]); if (y < 0) y = 18; if (y > 18) y = 0; p.setY(i, y); p.setX(i, p.getX(i) + Math.sin(t + i) * .006); } p.needsUpdate = true; }
     if (this.flames) this.flames.forEach((f, i) => { const k = 1 + Math.sin(t * 9 + i * 2) * .08 + Math.sin(t * 23 + i) * .05; f.scale.set(1.5 * k, 1.9 * k, 1); });
     // cámara con balanceo suave
-    const sw = Math.sin(t * .25) * .35, sh = this.shake > 0 ? this.shake : 0; this.shake *= .88; if (this.shake < .01) this.shake = 0;
-    const portraitBack = this.portrait ? 1.35 : 1;
-    this.cam.position.set(this.camPos.x * portraitBack + sw + (Math.random() - .5) * sh, this.camPos.y * (this.portrait ? 1.15 : 1) + (Math.random() - .5) * sh, this.camPos.z * portraitBack + (Math.random() - .5) * sh);
-    this.cam.lookAt(this.camLook);
+    const sw = Math.sin(t * .25) * .35, sh = this.shake > 0 ? this.shake : 0; this.shake *= Math.pow(.88, dt * 60); if (this.shake < .01) this.shake = 0;
+    const portraitBack = this.portrait ? Math.min(1.75, Math.max(1.35, .76 / this.cam.aspect)) : 1;
+    this.cam.position.set(this.camPos.x * portraitBack + sw + Math.sin(t * 39) * .23 * sh, this.camPos.y * (this.portrait ? 1.15 : 1) + Math.sin(t * 48) * .23 * sh, this.camPos.z * portraitBack + Math.sin(t * 31) * .23 * sh);
+    // Impulso sobre la toma en curso. No altera el destino de camTo ni camHome.
+    const golpe = this.golpe;
+    if (golpe && now < golpe.fin) {
+      const k = Math.max(0, 1 - (golpe.fin - now) / golpe.ms);
+      const subida = Math.min(1, k / .14), salida = Math.max(0, (k - .32) / .68);
+      const peso = subida * (2 - subida) * (1 - salida * salida * (3 - 2 * salida));
+      const avance = peso * golpe.fuerza * (this.portrait ? .7 : 1);
+      this.cam.position.lerp(golpe.foco, avance);
+      this.cam.lookAt(golpe.mira.copy(this.camLook).lerp(golpe.foco, avance * 1.35));
+      // Conserva ambas siluetas durante el acercamiento, también en vertical.
+      const tanX = Math.tan(this.cam.fov * Math.PI / 360) * this.cam.aspect;
+      const inv = golpe.rot.copy(this.cam.quaternion).invert();
+      let back = 0;
+      for (const m of this.mons) {
+        if (!m || m.gone) continue;
+        const p = golpe.local.copy(m.g.position).sub(this.cam.position);
+        p.y += m.h * .5; p.applyQuaternion(inv);
+        back = Math.max(back, (Math.abs(p.x) + m.w * .54) / tanX + p.z);
+      }
+      this.cam.translateZ(Math.min(4, back) * peso);
+    } else {
+      this.golpe = null;
+      this.cam.lookAt(this.camLook);
+    }
     this.r.render(this.s, this.cam);
   }
   // pantalla: coordenadas de un punto 3D
   screenOf(v) { const p = v.clone().project(this.cam); const r = this.r.domElement.getBoundingClientRect(); return { x: (p.x + 1) / 2 * r.width + r.left, y: (1 - p.y) / 2 * r.height + r.top }; }
-  monTop(i) { const m = this.mons[i]; return this.screenOf(new (T().Vector3)(m.spr.position.x, m.baseY + m.h * .9, m.spr.position.z)); }
+  monTop(i) { const m = this.mons[i], p = m.g.position.clone().add(m.spr.position); p.y += m.h * .9; return this.screenOf(p); }
   // ángulo para que la figura 3D mire al rival (de frente, uno contra otro), girada apenas hacia la cámara para que se le vea la cara
   faceTo(i) {
     const me = this.P[i], op = this.P[1 - i], cp = this.home.pos;
@@ -164,7 +234,7 @@ A.Scene = class {
     const col = typeColor(A.sp(c.sp).t);
     const ring = new TH.Mesh(new TH.PlaneGeometry(w * 1.3, w * 1.3), new TH.MeshBasicMaterial({ map: RING, color: col, transparent: true, blending: TH.AdditiveBlending, depthWrite: false }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = .05; g.add(ring);
-    const m = { g, spr, ring, w, h, baseY: 0, c, col }; if (gl) { m.glb = true; Object.assign(m, gl); }
+    const m = { g, spr, ring, w, h, baseY: 0, c, col, shadow: sh, away: this.awayOf(i), ph: i * 2.4 + c.f * .47, fatigue: 0 }; if (gl) { m.glb = true; Object.assign(m, gl); }
     if (c.f === 5) { // aura legendaria: oro metálico + color del tipo, chispas en órbita y pilar de luz
       m.aura = [col, '#ffd86b'].map((cc, k) => { const a = new TH.Sprite(new TH.SpriteMaterial({ map: k ? RING : GLOW, color: cc, transparent: true, blending: TH.AdditiveBlending, depthWrite: false, opacity: k ? .55 : .75 })); a.center.set(.5, .38); a.renderOrder = -1; g.add(a); return a; });
       const n = 40, pp = new Float32Array(n * 3), geo = new TH.BufferGeometry(); geo.setAttribute('position', new TH.Float32BufferAttribute(pp, 3));
@@ -227,7 +297,7 @@ A.Scene = class {
       shots.forEach((s, j) => { const kk = Math.max(0, Math.min(1, k * 1.25 - j * .12)); const off = (j - (n - 1) / 2) * .6; s.position.set(from.x + (to.x - from.x) * kk + off * (1 - kk), from.y + (to.y - from.y) * kk + Math.sin(kk * Math.PI) * arc, from.z + (to.z - from.z) * kk); });
       const now = performance.now(); if (now - lastTrail > 30) { lastTrail = now; shots.forEach(s => this.burst(s.position.clone(), color, 4, { spd: .6, grav: 0, life: 380, size: size * .5 })); }
     }, 'lin');
-    shots.forEach(s => this.s.remove(s));
+    shots.forEach(s => { this.s.remove(s); s.traverse(o => o.material?.dispose()); });
   }
   lightning(at, color) {
     const TH = T();
@@ -270,18 +340,68 @@ A.Scene = class {
     this.glowAt(c, color, m.h * 2.2, ms);
   }
   async hitMon(i, crit) {
-    const m = this.mons[i]; const x0 = m.spr.position.x; this.shake = crit ? .55 : .3;
-    await this.tween(360, (k) => { m.spr.position.x = x0 + Math.sin(k * Math.PI * 7) * .18 * (1 - k); const on = Math.floor(k * 8) % 2 === 0; m.spr.material.color.setRGB(1, on ? .45 : 1, on ? .45 : 1); }, 'lin');
-    m.spr.position.x = x0; m.spr.material.color.setRGB(1, 1, 1);
+    const m = this.mons[i], start = m.spr.position.clone();
+    this.shake = crit ? .55 : .3;
+    await this.tween(360, k => {
+      const recoil = k < .2 ? ease.out(k / .2) : 1 - ease.io((k - .2) / .8);
+      const d = recoil * (crit ? .21 : .12);
+      m.spr.position.x = start.x + m.away.x * d;
+      m.spr.position.z = start.z + m.away.z * d;
+      m.spr.material.color.setRGB(1, 1 - .5 * recoil, 1 - .5 * recoil);
+    }, 'lin');
   }
   async lunge(i) {
-    const m = this.mons[i], dir = i === 0 ? 1 : -1, p0 = m.g.position.clone();
-    await this.tween(160, (k) => { m.g.position.x = p0.x - dir * .3 * k; m.g.position.z = p0.z + dir * .25 * k; }, 'out');
-    await this.tween(140, (k) => { m.g.position.x = p0.x - dir * .3 + dir * 1.1 * k; m.g.position.z = p0.z + dir * .25 - dir * .9 * k; }, 'in');
-    this.tween(300, (k) => { m.g.position.lerpVectors(m.g.position.clone(), p0, k); }, 'out').then(() => m.g.position.copy(p0));
+    const m = this.mons[i]; if (!m || m.gone) return;
+    const origin = m.g.position.clone(), u = m.away;
+    const move = d => m.g.position.set(origin.x + u.x * d, origin.y, origin.z + u.z * d);
+    this.emote(i, 'angry', 900);
+    await this.tween(250, k => { move(.33 * k); m.sq = -.15 * k; m.lean = .12 * k; }, 'io');
+    await this.tween(240, (x, k) => {
+      move(.33 - 1.36 * x); m.dy = .25 * Math.sin(k * Math.PI);
+      m.sq = -.15 + .22 * x; m.lean = .12 - .32 * x;
+    }, 'io');
+    this.tween(300, (x, k) => {
+      move(-1.03 * (1 - x)); m.dy = .64 * k * (1 - k);
+      m.sq = .07 * (1 - x); m.lean = -.2 * (1 - x);
+    }, 'io');
   }
   // un ataque completo según el tipo y la fuerza
-  async attack(i, type, tier, banner, id) {
+  remate(to, col, tier) {
+    if (this.dead || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const ult = tier >= 4, ms = ult ? 640 : tier >= 3 ? 480 : 340;
+    this.golpe = { fin: performance.now() + ms, ms, foco: to.clone(), mira: to.clone(),
+      rot: this.cam.quaternion.clone(), local: to.clone(), fuerza: ult ? .13 : tier >= 3 ? .095 : .07 };
+    if (tier >= 2) {
+      this.glowAt(to, col, ult ? 6 : 3.5, ms);
+      this.burst(to, '#fff5cf', ult ? 18 : 9, { spd: 5, up: 2, size: .24, life: ms });
+    }
+  }
+  accent(at, height, col, body, tier, combo, final = false) {
+    if (this.dead || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const style = ['spin', 'whip', 'dash', 'pounce'].includes(body) ? 'cut'
+      : ['cast', 'float', 'meditate', 'dance', 'breath'].includes(body) ? 'seal' : 'strike';
+    const TH = T(), start = performance.now(), triple = combo === 3;
+    const ms = final ? 760 : tier >= 3 ? 510 : 340;
+    const count = triple ? 3 : final || tier >= 4 ? 2 : 1;
+    for (let j = 0; j < count; j++) {
+      const mat = new TH.SpriteMaterial({ map: strokeMap(j ? 'seal' : style), depthWrite: false,
+        color: j ? '#ffdf83' : col, transparent: true, opacity: 0 });
+      const obj = new TH.Sprite(mat);
+      obj.position.copy(at); this.s.add(obj);
+      this.fx.push({ obj, update: now => {
+        const k = (now - start - j * 90) / ms;
+        if (k < 0) return true;
+        if (k >= 1) return false;
+        const grow = ease.out(Math.min(1, k / .7));
+        const d = height * (1.25 + grow * .69 + j * .17);
+        obj.scale.set(d, d, 1);
+        mat.rotation = (j % 2 ? -1 : 1) * (.3 + grow * (style === 'cut' ? 1.35 : .38));
+        mat.opacity = Math.min(1, k * 14) * (1 - ease.io(k));
+        return true;
+      } });
+    }
+  }
+  async attack(i, type, tier, banner, id, cue) {
     const TH = T(); const j = 1 - i; const me = this.mons[i], tg = this.mons[j]; if (!me || !tg) return;
     const col = typeColor(type === 'neutro' ? null : type) || '#ffd45a';
     const from = me.g.position.clone().setY(me.h * .55), to = tg.g.position.clone().setY(tg.h * .5), ground = tg.g.position.clone();
@@ -311,6 +431,8 @@ A.Scene = class {
       await this.camTo(over, to, 420); banner && banner();
     } else { banner && banner(); }
     await this.lunge(i);
+    // Una embestida cambia la posición del emisor durante la preparación.
+    from.copy(me.g.position).setY(me.h * .55 + (me.dy || 0));
     const big = tier >= 3, n = ult ? 3 : 1, sz = ult ? 2 : big ? 1.4 : .9;
     const own = id && FX[id];
     if (own) await own(this, from, to, ground, me, tg, big);
@@ -323,7 +445,11 @@ A.Scene = class {
       case 'espiritu': this.snd('ghost'); this.orbs(to, col, 850); await sleep(700); this.glowAt(to, '#b48cff', big ? 9 : 5, 700); this.burst(to, '#c7a6ff', big ? 90 : 45, { spd: 5, grav: -1.5, life: 1200, size: .55 }); break;
       default: this.snd('gold'); await this.projectile(from, to, '#ffd45a', sz * 1.2, 380, .8, 1); this.shockRing(ground, '#ffd45a', 10, 800); this.glowAt(to, '#fff0a0', 9, 700); this.burst(to, '#ffe28a', 100, { spd: 8, size: .5 }); this.flash('#ffe28a', 8);
     }
-    if (ult) { this.shockRing(ground, '#ffffff', 16, 900); this.flash('#ffffff', 12, 600); this.shake = 1.2; }
+    if (cue && !cue.hit) return;
+    const combo = cue && cue.combo;
+    this.accent(to, Math.max(tg.w, tg.h), col, A.MOVE_BODY && A.MOVE_BODY[id], tier, combo);
+    this.remate(to, col, combo === 3 ? Math.max(3, tier) : tier);
+    if (ult) { this.shockRing(ground, '#ffffff', 16, 900); this.flash(col, 5, 460); this.shake = .82; }
   }
   async heal(i, color = '#8dff9c', id) { const m = this.mons[i]; this.snd('heal'); if (id && await this.selfFx(i, id)) return; this.spiral(m.g.position, color, 70, m.h * 1.2, 1000); this.glowAt(m.g.position.clone().setY(m.h * .5), color, m.h * 2, 900); await sleep(700); }
   async buff(i, color = '#ffd45a', id) { const m = this.mons[i]; this.snd('buff'); if (id && await this.selfFx(i, id)) return; this.shockRing(m.g.position, color, 5, 700); this.burst(m.g.position.clone().setY(.2), color, 40, { spd: 1.5, grav: -5, life: 1000, size: .4 }); await sleep(600); }
@@ -338,25 +464,39 @@ A.Scene = class {
       await this.camTo(me.g.position.clone().addScaledVector(d, R).addScaledVector(sd, R * .5).setY(me.h * .3), me.g.position.clone().setY(me.h * .6), 650);
       this.camTo(me.g.position.clone().addScaledVector(d, R * .75).addScaledVector(sd, R * .35).setY(me.h * .2), me.g.position.clone().setY(me.h * .7), 1700, 'io');
     } else await this.camTo(me.g.position.clone().add(new TH.Vector3(i ? 1.6 : -1.6, me.h * .75, i ? -2.8 : 3)), me.g.position.clone().setY(me.h * .65), 650);
-    this.charge(i, col, 1700); this.charge(i, '#ffffff', 1700); this.spiral(me.g.position, col, 160, me.h * 1.8, 1700); this.spiral(me.g.position, '#fff3b0', 80, me.h * 2.2, 1700);
-    this.glowAt(me.g.position.clone().setY(me.h * .5), col, me.h * 3, 1700); this.shake = .25;
+    this.charge(i, col, 1700); this.spiral(me.g.position, col, 160, me.h * 1.8, 1700); this.spiral(me.g.position, '#fff3b0', 80, me.h * 2.2, 1700);
+    this.shake = .18;
     await sleep(1700);
-    const a0 = Math.atan2(this.camPos.x - tp.x, this.camPos.z - tp.z);
-    if (me.glb) this.tween(400, (k) => { me.spr.material.opacity = 1 - k * .8; });
-    const orbit = this.tween(2300, (k) => { const a = a0 + (i ? -1 : 1) * k * 1.9; const r = 8 - k * 2.5; this.camPos.set(tp.x + Math.sin(a) * r, 1.6 + k * 2.4, tp.z + Math.cos(a) * r); this.camLook.copy(to); }, 'io');
+    // Arranca en el encuadre real. La entrada se frena al contacto y el giro
+    // continúa más despacio mientras se disuelve el rival.
+    const start = this.camPos.clone(), look = this.camLook.clone();
+    const a0 = Math.atan2(start.x - tp.x, start.z - tp.z);
+    const radius = Math.hypot(start.x - tp.x, start.z - tp.z);
+    if (me.glb) this.tween(400, k => { me.spr.material.opacity = 1 - k * .8; });
+    const orbit = this.tween(2300, (_, k) => {
+      const focus = ease.io(Math.min(1, k / .38));
+      const exit = ease.io(Math.max(0, (k - .49) / .51));
+      const a = a0 + (i ? -1 : 1) * (focus * .52 + exit * .94);
+      const r = radius + (7.4 - radius) * focus - exit * 1.9;
+      const h = start.y + (2.45 - start.y) * focus + exit * 1.55;
+      this.camPos.set(tp.x + Math.sin(a) * r, h, tp.z + Math.cos(a) * r);
+      this.camLook.lerpVectors(look, to, focus);
+    }, 'lin');
     this.snd('whoosh');
     this.projectile(from, to, col, 2.4, 800, 1.8, 3);
-    await sleep(500); this.projectile(from, to, '#ffffff', 1.6, 700, -1.2, 3);
+    await sleep(500); this.projectile(from, to, '#ffffff', 1.25, 450, -.9, 3);
     await sleep(450); this.lightning(tp.clone().setY(0), '#ffffff'); this.lightning(tp.clone().setY(0), col);
-    this.flash('#ffffff', 14, 700); this.shake = 1.4; this.snd('slam');
+    this.flash(col, 4.5, 430); this.shake = .84; this.snd('slam');
+    const signature = type === 'agua' || type === 'planta' ? 'spin' : type === 'espiritu' || type === 'fuego' ? 'cast' : 'stomp';
+    this.accent(to, Math.max(tg.w, tg.h), col, signature, 4, 0, true);
     this.shockRing(tp, col, 18, 1100); this.shockRing(tp, '#ffffff', 12, 800);
-    this.burst(to, col, 160, { spd: 10, up: 2, size: .7 }); this.burst(to, '#ffffff', 90, { spd: 6, size: .5 });
+    this.burst(to, col, 95, { spd: 11, up: 2, size: .32 }); this.burst(to, '#fff2c4', 50, { spd: 8, size: .23 });
     if (type === 'tierra') this.rocks(tp, '#c79a5b', true); if (type === 'planta') this.spiral(tp, '#7be07f', 120, 5, 1000); if (type === 'agua') this.spiral(tp, '#bfe8ff', 120, 5, 1000);
     await orbit;
     // el rival se convierte en luz
     tg.spr.material.color.setRGB(3, 3, 3); this.glowAt(to, '#ffffff', tg.h * 4, 1200);
     this.burst(to, '#ffffff', 220, { spd: 4, grav: -3, life: 1600, size: .45, normal: 1 }); this.burst(to, col, 120, { spd: 3, grav: -4, life: 1800, size: .55 });
-    await this.tween(1100, (k) => { tg.spr.material.opacity = 1 - k; tg.spr.scale.multiplyScalar(1.012); tg.ring.material.opacity = 0; }, 'in');
+    await this.tween(1100, (k) => { tg.spr.material.opacity = 1 - k; tg.fade = 1 - k; }, 'in');
     tg.gone = true; this.s.remove(tg.g); this.shake = 0;
     if (me.glb) this.tween(500, (k) => { me.spr.material.opacity = .2 + k * .8; });
     await this.camHome(900);
@@ -402,23 +542,13 @@ SP.emote = function (i, k, ms = 1200) {
 SP.setMood = function (i, r) { const m = this.mons[i]; if (!m) return; const was = m.mood == null ? 1 : m.mood; m.mood = r; if (r < .3 && was >= .3 && r > 0) setTimeout(() => this.emote(i, 'tear', 1300), 500); };
 const _hit = SP.hitMon;
 SP.hitMon = async function (i, crit) {
-  const m = this.mons[i]; if (!m || m.gone) return _hit.call(this, i, crit);
+  const m = this.mons[i]; if (!m || m.gone) return;
   const at = m.g.position.clone().setY(m.h * .55);
   this.burst(at, '#fff3c4', crit ? 46 : 26, { spd: crit ? 9 : 6, life: 420, size: .35 });
   this.shockRing(at, crit ? '#ff6b6b' : '#ffffff', crit ? 5 : 3.2, 380);
   this.emote(i, crit ? 'dizzy' : 'sweat', 1100);
-  const p = this.tween(560, (e, k) => { const s = k < .1 ? k / .1 : 1 - ease.out((k - .1) / .9); m.lean = (crit ? .6 : .38) * s; m.sq = -.2 * s; }, 'lin').then(() => { m.lean = 0; m.sq = 0; });
+  const p = this.tween(560, (e, k) => { const s = k < .14 ? ease.out(k / .14) : 1 - ease.io((k - .14) / .86); m.lean = (crit ? .29 : .19) * s; m.sq = -.2 * s; }, 'lin').then(() => { m.lean = 0; m.sq = 0; });
   await _hit.call(this, i, crit); await p;
-};
-const _lunge = SP.lunge;
-SP.lunge = async function (i) {
-  const m = this.mons[i]; if (!m || m.gone) return _lunge.call(this, i);
-  this.emote(i, 'angry', 900);
-  await this.tween(190, (k) => { m.sq = -.17 * k; m.lean = .2 * k; }, 'out');
-  const p = _lunge.call(this, i);
-  await this.tween(170, (k) => { m.sq = -.17 + .37 * k; m.lean = .2 - .5 * k; m.dy = Math.sin(k * Math.PI) * .45; }, 'out');
-  this.tween(380, (k) => { m.sq = .2 * (1 - k); m.lean = -.3 * (1 - k); m.dy = 0; }, 'out').then(() => { m.sq = 0; m.lean = 0; m.dy = 0; });
-  return p;
 };
 const _faint = SP.faint;
 SP.faint = async function (i) {
