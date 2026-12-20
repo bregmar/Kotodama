@@ -110,6 +110,33 @@
 
   // ---------- cara a cara estilo anime (duelos y batallas) ----------
   // opts: { l:{img,name,sub,color,flip}, r:{...}, kanji:'決闘', title:'DUELO', sub:'', ms:2300 }
+  // El retrato entra como una pieza rígida. La segunda fase coincide con el
+  // choque de las espadas a los 620 ms. Conserva el reflejo de la imagen rival.
+  const encarar = (v, vertical) => {
+    const quiet = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Con relleno hacia atrás, el blanco del primer fotograma ocultaba la
+    // presentación durante toda la espera del choque.
+    const flash = v.querySelector('.kc-flash').getAnimations?.()[0]?.effect;
+    if (flash?.setKeyframes && flash.updateTiming) {
+      flash.setKeyframes([{ opacity: quiet ? 0 : .35 }, { opacity: 0 }]);
+      flash.updateTiming({ fill: 'forwards', delay: 620, duration: 280 });
+    }
+    for (const pic of v.querySelectorAll('.kc-pic')) {
+      const animation = pic.getAnimations?.().find(a => /^kcPic[LR]$/.test(a.animationName));
+      const effect = animation?.effect;
+      if (!effect?.setKeyframes || !effect.updateTiming) continue;
+      const sign = pic.closest('.kc-l') ? -1 : 1;
+      const pose = (offset, shift, zoom, opacity = 1) => ({
+        offset, opacity, easing: 'cubic-bezier(.25,.1,.25,1)',
+        transform: 'translate' + (vertical ? 'Y' : 'X') + '(' + (shift + (vertical ? 4 : 1)) * sign + '%) scale(' + zoom * .94 + ')'
+      });
+      effect.setKeyframes(quiet ? [pose(0, 0, 1, 0), pose(1, 0, 1)] : [
+        pose(0, 32, .95, 0), pose(.19, 1.2, 1), pose(.23, 1.2, 1),
+        pose(.28, -1.8, 1.025), pose(.39, .4, 1), pose(1, -1.3, 1.02)
+      ]);
+      effect.updateTiming({ delay: 0, duration: quiet ? 150 : 2700, easing: 'linear' });
+    }
+  };
   const versus = (o, fn) => new Promise(res => {
     const W = innerWidth, H = innerHeight, port = H > W * 1.05, L = o.l || {}, R = o.r || {}, kan = (o.kanji || '決闘').split('');
     const sl = port ? 90 - Math.atan(.12 * H / W) * 180 / Math.PI : Math.atan(.14 * W / H) * 180 / Math.PI;
@@ -123,6 +150,8 @@
       <div class="kc-sparks">${Array.from({ length: 22 }, (_, k) => `<i style="--a:${(k / 22 * 360 + rnd(-6, 6)).toFixed(0)}deg;--d:${rnd(18, 46).toFixed(0)}vmin;--w:${rnd(.4, 1).toFixed(2)}"></i>`).join('')}</div>
       <div class="kc-vstx"><span>V</span><span>S</span></div><div class="kc-flash"></div></div>${o.title ? `<div class="kc-title"><b>${esc(noEmo(o.title))}</b>${o.sub ? `<small>${esc(noEmo(o.sub))}</small>` : ''}</div>` : ''}`;
     document.body.appendChild(v);
+    // Un navegador sin edición de fotogramas conserva su animación original.
+    try { encarar(v, port); } catch (e) { }
     try { SND.whoosh(0, .4, .22); SND.whoosh(.12, .4, .18); SND.rise(.05, .5); SND.shing(.3); SND.clash(.62); SND.taiko(.62, .55); SND.taiko(1.05, .3); } catch (er) {}
     const t0 = performance.now(), ms = o.ms || 2750; let done = false;
     const go = () => { if (done) return; done = true; let out; try { out = fn && fn(); } catch (er) { console.error(er); } v.classList.add('out'); try { SND.back(0); } catch (er) {}
