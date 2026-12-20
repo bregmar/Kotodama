@@ -529,6 +529,14 @@ const cloudOff = async (i) => { const TH = T(), p = S.pl[i], o = p.obj, cl = o &
   const y1 = o.position.y, y0 = y1 - LIFT; S.st.tween(420, (k) => { cl.scale.setScalar(1 + k * .8); cl.userData.mats.forEach(m => { m.opacity = 1 - k; }); cl.position.y -= .004; }).then(() => S.st.s.remove(cl));
   await sleep(120); await S.st.tween(300, (k) => { o.position.y = y1 - LIFT * k * k; });
   o.position.y = y0; sfx.land(); o.userData.hitK = .6; S.st.burst(o.position.clone().setY(y0 + .1), '#fff3d6', 8, { spd: 2.5, size: .35, life: 400, g: 2 }); act(o, 'jump', .6); await sleep(200); };
+// Integral de una aceleración suave. El 25% de tiempo extra se usa al salir
+// de la primera casilla o al frenar en la última. Entre casillas, velocidad de crucero.
+const walkStart = t => {
+  if (t >= .4) return 1.25 * t - .25;
+  const u = t / .4;
+  return .5 * u * u * u * (1 - .5 * u);
+};
+const walkStop = t => 1 - walkStart(1 - t);
 const pjStep = async (i, to, last) => { const TH = T(), p = S.pl[i], o = p.obj, a = o.position.clone().setY(o.position.y - (o.userData.ride ? LIFT : 0)), q = S.pts[to], [dx, dz] = last ? spot(i, to) : [0, 0], b = new TH.Vector3(q.x + dx, .3 + tileY(to), q.z + dz);
   const others = S.pl.filter((r, j) => j !== i && r.pos === to && r.obj && !r.out), dir = b.clone().sub(a).setY(0), len = dir.length() || 1; dir.divideScalar(len); const side = new TH.Vector3(dir.z, 0, -dir.x);
   if (!last && others.length) others.forEach(r => { const ro = r.obj; faceTo(ro, a.x, a.z, 250); act(ro, Math.random() < .5 ? 'wave' : 'cheer', 1.4); const r0 = ro.position.clone(); S.st.tween(700, (k) => { ro.position.copy(r0).addScaledVector(side, -.45 * Math.sin(k * Math.PI)); }); });
@@ -537,11 +545,38 @@ const pjStep = async (i, to, last) => { const TH = T(), p = S.pl[i], o = p.obj, 
   const pv = S._wPrev || a.clone().sub(b.clone().sub(a)), nn = !last ? (S._wNx != null ? S._wNx : nexts(to)[0]) : null, nq = nn != null ? S.pts[nn] : null;
   const c3 = nq ? new TH.Vector3(nq.x, .3 + tileY(nn), nq.z) : b.clone().add(b.clone().sub(a)); S._wPrev = a.clone();
   const cr = (p0, p1, p2, p3, t, out) => { const t2 = t * t, t3 = t2 * t; ['x', 'y', 'z'].forEach(c => { out[c] = .5 * (2 * p1[c] + (-p0[c] + p2[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t2 + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * t3); }); return out; };
-  const SPD = S.walkSpd || 3.6, ms = Math.max(420, len / SPD * 1000) * (first || last ? 1.25 : 1), ease = first && last ? (t) => t * t * (3 - 2 * t) : first ? (t) => t * t * (2 - t) * .5 + t * .5 * t : last ? (t) => 1 - (1 - t) * (1 - t) * .5 - (1 - t) * .5 * (1 - t) : (t) => t;
+  const SPD = S.walkSpd || 3.6, ms = Math.max(420, len / SPD * 1000) * (first || last ? 1.25 : 1);
+  const pace = first && last ? t => t * t * (3 - 2 * t) : first ? walkStart : last ? walkStop : t => t;
   const tmp = new TH.Vector3(), tan = new TH.Vector3(), cam = walkCam();
-  await S.st.tween(ms, (k) => { cr(pv, a, b, c3, k, tmp); o.position.copy(tmp); o.position.addScaledVector(side, swerve * Math.sin(k * Math.PI)); o.position.y = a.y + (b.y - a.y) * k + (o.userData.ride ? LIFT : 0);
-    cr(pv, a, b, c3, Math.min(1, k + .04), tan); tan.sub(tmp); if (tan.lengthSq() > 1e-6) { const want = angTo(o.rotation.y, Math.atan2(tan.x, tan.z)); o.rotation.y += (want - o.rotation.y) * .18; }
-    S.st.look(o.position.clone(), ...cam); }, ease);
+  // La tangente recoge también el rodeo. Sin impulso lateral al entrar o salir.
+  const path = (k, v) => {
+    cr(pv, a, b, c3, k, v);
+    if (swerve) v.addScaledVector(side, swerve * Math.sin(k * Math.PI) ** 2);
+  };
+  let prev = 0;
+  const track = localStorage.kFzCam !== '0';
+  const height = track ? (o.userData.h || 1.3) * .32 : 0;
+  const seconds = ms * RIT() / 1000;
+  await S.st.tween(ms, (k, t) => {
+    path(k, o.position);
+    o.position.y = a.y + (b.y - a.y) * k + (o.userData.ride ? LIFT : 0);
+    path(Math.max(0, k - .02), tmp);
+    path(Math.min(1, k + .02), tan);
+    tan.sub(tmp).setY(0);
+    const dt = Math.min(.08, Math.max(0, t - prev) * seconds);
+    prev = t;
+    if (tan.lengthSq() > 1e-6) {
+      const delta = angTo(o.rotation.y, Math.atan2(tan.x, tan.z)) - o.rotation.y;
+      const turn = delta * (1 - Math.exp(-dt * 12));
+      o.rotation.y += Math.max(-8 * dt, Math.min(8 * dt, turn));
+      tan.normalize();
+    }
+    // Enfoque adelantado, acotado en curvas y centrado al pararse.
+    const lead = (track ? .38 : 0) * Math.min(1, first ? t * 3 : 1, last ? (1 - t) * 3 : 1);
+    tmp.copy(o.position).addScaledVector(tan, lead);
+    tmp.y += height;
+    S.st.look(tmp, ...cam);
+  }, pace);
   if (last) S._wPrev = null;
   if (last && o.userData.ride) await cloudOff(i);
   if (last) { sfx.land(); S.st.burst(b.clone().setY(b.y + .1), '#fff3d6', 6, { spd: 2, size: .3, life: 350, g: 2 });
@@ -550,14 +585,24 @@ const pjStep = async (i, to, last) => { const TH = T(), p = S.pl[i], o = p.obj, 
       const bump = Math.random() < .5; act(o, bump ? 'jump' : 'wave', 1.6); others.forEach(r2 => act(r2.obj, bump ? 'fall' : 'wave', bump ? 1.4 : 1.6));
       if (bump) { sfx.hit && sfx.hit(); others.forEach(r2 => { const r0 = r2.obj.position.clone(), v = r0.clone().sub(b).setY(0).normalize(); S.st.tween(500, (k) => r2.obj.position.copy(r0).addScaledVector(v, .35 * Math.sin(k * Math.PI))); }); }
       await sleep(900); } }
-  S.st.look(o.position.clone(), ...walkCam()); };
+  if (last) { tmp.copy(o.position); tmp.y += height; S.st.look(tmp, ...cam); } };
 const hopTo = async (i, to, last) => { S.pl[i].out = 0; if (S.pl[i].obj && S.pl[i].obj.userData.act) return pjStep(i, to, last); const p = S.pl[i], o = p.obj, a = o.position.clone(), q = S.pts[to], b = new (T().Vector3)(q.x, .3 + tileY(to), q.z);
-  o.rotation.y = Math.atan2(b.x - a.x, b.z - a.z); sfx.hop();
-  await S.st.tween(110, (k) => { o.scale.set(1 + .15 * k, 1 - .22 * k, 1 + .15 * k); });
-  await S.st.tween(520, (k) => { o.position.lerpVectors(a, b, k); o.position.y = a.y + (b.y - a.y) * k + Math.sin(k * Math.PI) * 1.2; o.scale.set(1 - .08 * Math.sin(k * Math.PI), 1 + .15 * Math.sin(k * Math.PI), 1 - .08 * Math.sin(k * Math.PI)); o.userData.lean = -.25 * Math.sin(k * Math.PI); }, (t) => t);
-  sfx.land(); o.userData.hitK = .6; S.st.burst(b.clone().setY(b.y + .1), '#fff3d6', 8, { spd: 2.5, size: .35, life: 400, g: 2 });
-  await S.st.tween(160, (k) => { const s2 = Math.sin(k * Math.PI); o.scale.set(1 + .12 * s2, 1 - .16 * s2, 1 + .12 * s2); o.userData.lean = 0; });
-  o.scale.set(1, 1, 1); S.st.look(o.position.clone(), ...(S.st.portrait ? [7.2, 5.9] : [9.2, 7.6])); };
+  const start = o.rotation.y, turn = angTo(start, Math.atan2(b.x - a.x, b.z - a.z)) - start;
+  const cam = walkCam();
+  sfx.hop();
+  // Las fichas sin esqueleto conservan su escala y aterrizan sin aplastarse.
+  await S.st.tween(110, k => { o.rotation.y = start + turn * .3 * k; o.userData.lean = -.06 * k; });
+  await S.st.tween(520, k => {
+    const u = Math.min(1, k * 2);
+    o.rotation.y = start + turn * (.3 + .7 * u * u * (3 - 2 * u));
+    o.position.lerpVectors(a, b, k);
+    o.position.y += .68 * Math.sin(k * Math.PI);
+    o.userData.lean = -.06 * (1 - k) - .06 * Math.sin(k * Math.PI);
+    S.st.look(o.position, ...cam);
+  }, k => k * k * (3 - 2 * k));
+  sfx.land(); o.userData.hitK = .25; S.st.burst(b.clone().setY(b.y + .1), '#fff3d6', 8, { spd: 2.5, size: .35, life: 400, g: 2 });
+  await S.st.tween(160, k => { o.userData.lean = .035 * Math.sin(k * Math.PI); });
+  o.userData.lean = 0; };
 const ask = (html, btns, dis = [], cls = '') => new Promise(res => { const o = ovl(`<div class="modal center fz-ask">${html}<div class="fz-btns">${btns.map((b, k) => `<button class="btn ${k ? '' : 'ghost'}" data-k="${k}" ${dis[k] ? 'disabled' : ''}>${b}</button>`).join('')}</div></div>`, cls); G.FZ_CUADRO && G.FZ_CUADRO.ask(o); $$('[data-k]', o).forEach(b => b.onclick = () => { o.remove(); res(+b.dataset.k); }); });
 const human = (i) => S.pl[i].kind === 'human', cpuLv = (i) => S.pl[i].lvl ?? 1; // 0 fácil · 1 normal · 2 difícil
 const teleport = async (i, to) => { const p = S.pl[i]; p.out = 0; if (G.FZ_PORTAL) { try { return await G.FZ_PORTAL.warp({ S, placeAll, focus, sfx, act }, [{ i, to }]); } catch (e) { console.warn('portal', e); p.obj.visible = true; p.obj.scale.setScalar(1); p.pos = to; p.hist = []; placeAll(); focus(i); return; } } S.st.burst(p.obj.position.clone().setY(1), ['#9b6bff', '#fff', '#3dd6ff'], 34, { spd: 5, size: .5 }); sfx.event(); await S.st.tween(250, (k) => p.obj.scale.setScalar(1 - k * .95)); p.pos = to; p.hist = []; placeAll(); focus(i); await sleep(300); await S.st.tween(300, (k) => p.obj.scale.setScalar(.05 + eBack(k) * .95)); p.obj.scale.setScalar(1); S.st.burst(p.obj.position.clone().setY(1), ['#9b6bff', '#fff', '#3dd6ff'], 34, { spd: 5, size: .5 }); };

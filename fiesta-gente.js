@@ -39,10 +39,28 @@ const wagasa = (col) => { const TH = T(), g = new TH.Group(), paper = MS(col, { 
 const visitor = (st, x, y, z, ry, col) => { const TH = T(), g = new TH.Group(); g.position.set(x, y, z); g.rotation.y = ry; st.s.add(g); const girl = Math.random() < .6;
   load(girl ? 'yukata' : 'abuelo', girl ? 1.35 : 1.5).then(m => { if (!m) { st.s.remove(g); const o = G.FZ_FX.npc.old; o && o(st, 'v', x, y, z, ry, col); return; } g.add(m); let hand = null; m.traverse(o => { if (!hand && o.isBone && o.name === 'RightHand') hand = o; });
     let um = null; if (girl) { um = wagasa([0xd7261e, 0x2a5ab8, 0xf0a020, 0x8a3ab8][Math.floor(Math.random() * 4)]); g.add(um); }
-    const v = new TH.Vector3(); let t = rnd(0, 9), next = rnd(2, 5), from = 0, to = 0, k = 1, R = .7;
-    m.userData.post = (dt) => { t += dt; next -= dt; // pasea entre dos puntos cercanos y a veces saluda
-      if (next <= 0) { next = rnd(3, 6); if (Math.random() < .3) m.userData.act('wave', 2); else { from = to; to = rnd(-R, R); k = 0; } }
-      if (k < 1) { k = Math.min(1, k + dt * .45); const e = k * k * (3 - 2 * k), px = from + (to - from) * e; m.position.x = px; m.rotation.y = to > from ? Math.PI / 2 : -Math.PI / 2; } else m.rotation.y *= (1 - Math.min(1, dt * 3));
+    const v = new TH.Vector3();
+    let next = rnd(2, 5), from = 0, to = 0, k = 1, duration = 1;
+    m.userData.post = dt => {
+      next -= dt;
+      if (next <= 0) {
+        next = rnd(3, 6);
+        if (Math.random() < .3) m.userData.act('wave', 2);
+        else {
+          from = m.position.x;
+          to = rnd(-.7, .7);
+          // Evita que el visitante se deslice unos centímetros sin dar un paso.
+          if (Math.abs(to - from) > .32) { k = 0; duration = .62 + Math.abs(to - from) * 1.1; }
+        }
+      }
+      if (k < 1) {
+        k = Math.min(1, k + dt / duration);
+        const u = Math.max(0, (k - .12) / .88);
+        m.position.x = from + (to - from) * u * u * (3 - 2 * u);
+      }
+      // El giro anticipa el primer paso. La sombrilla sigue la mano tras girar.
+      const yaw = k < 1 ? Math.sign(to - from) * Math.PI / 2 : 0;
+      m.rotation.y += (yaw - m.rotation.y) * (1 - Math.exp(-dt * (k < 1 ? 8 : 4)));
       if (um) { if (hand) { hand.getWorldPosition(v); g.worldToLocal(v); um.position.copy(v); } um.rotation.set(-.25, 0, -.35); } }; }).catch(() => { });
   return g; };
 // conductor del jinrikisha: personaje 3D; run(t, k) cambia entre correr (k>0) y esperar
