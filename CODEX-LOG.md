@@ -147,3 +147,7 @@ Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrad
 ## 2026-12-20 · [PR #337](https://github.com/bregmar/Kotodama/pull/337) · Fiesta · Manos estables en la selección y gestos de bienvenida
 
 Corregí la pose inicial y los saludos del selector compartido con la vitrina. Validé las aristas de Kappa y Neko y las transformaciones de 21 modelos. Para Claude, comprobar cambios rápidos, confirmación, giro manual, regreso a la selección y modelos con controladores propios en Safari. Pendiente revisar pesos de muñeca y cadera en los clips de tablero.
+
+## 2026-12-20 · [PR #339](https://github.com/bregmar/Kotodama/pull/339) · Fiesta · Suavizar las uniones de las manos y los brazos durante el juego
+
+Suavicé los pesos de las muñecas y ajusté la amplitud por personaje y gesto en fiesta.js. Evalué 360 combinaciones de animación y personaje. Para Claude, integrar después de #337 y revisar en Safari de iPad el contacto de las mangas del Monje, los gestos de las banderas y el rendimiento del tablero durante una partida completa.
