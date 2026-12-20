@@ -168,6 +168,7 @@
 .rc-cut .bg{position:absolute;inset:0;background:radial-gradient(ellipse at center,#3a1250 0,#0a0414 70%);opacity:0;animation:rcFade .3s forwards}
 .rc-pan{position:absolute;top:-10%;height:120%;width:40%;overflow:hidden;transform:skewX(-14deg) translateY(-110%);border-left:4px solid #ffe9a8;border-right:4px solid #ffe9a8;box-shadow:0 0 0 3px #1a0f22,0 0 30px #ffb84a88;animation:rcDrop .42s cubic-bezier(.2,1.4,.4,1) forwards}
 .rc-pan i{position:absolute;inset:0 -30%;background-size:cover;background-position:center;transform:skewX(14deg) scale(1.15);animation:rcZoom 3s linear forwards}
+.rc-pan i video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .rc-pan b{position:absolute;left:0;right:0;bottom:16%;text-align:center;transform:skewX(14deg);font:900 clamp(16px,3vh,26px)/1 "Trebuchet MS",system-ui;color:#fff;letter-spacing:.12em;text-shadow:2px 2px 0 #1a0f22,0 0 12px #000}
 .rc-pan:nth-child(3){top:auto;bottom:-10%;transform:skewX(-14deg) translateY(110%)}
 @keyframes rcDrop{to{transform:skewX(-14deg) translateY(0)}}
@@ -180,7 +181,7 @@
 .rc-cut.boss h2{color:#ffd0d0;text-shadow:0 0 20px #ff2a4a,0 0 50px #8a0a2a,4px 4px 0 #1a0f22}
 .rc-cut.out{transition:opacity .3s;opacity:0}`;
   const cutIn = (ctx, panels, kan, sub, cls = '', ms = 2300) => new Promise(r => { const el = document.createElement('div'); el.className = 'rc-cut ' + cls;
-    el.innerHTML = `<div class="bg"></div>` + panels.map((p, i) => `<div class="rc-pan" style="left:${-6 + i * 36}%;animation-delay:${i * .16}s"><i style="background-image:url(${p.img})"></i><b>${p.n || ''}</b></div>`).join('') + `<h2>${kan}<small>${sub}</small></h2>`;
+    el.innerHTML = `<div class="bg"></div>` + panels.map((p, i) => `<div class="rc-pan" style="left:${-6 + i * 36}%;animation-delay:${i * .16}s"><i style="background-image:url(${p.img})">${p.vid && vidOn() ? `<video muted autoplay playsinline webkit-playsinline preload="auto" src="${p.vid}.mp4#t=${p.t || 2.2}"></video>` : ''}</i><b>${p.n || ''}</b></div>`).join('') + `<h2>${kan}<small>${sub}</small></h2>`;
     const st = el.querySelectorAll('.rc-pan'); st.forEach((e, i) => { if (i === 1) { e.style.top = 'auto'; e.style.bottom = '-10%'; e.style.transform = 'skewX(-14deg) translateY(110%)'; } });
     ctx.root.appendChild(el); [0, 160, 320].forEach((d, i) => setTimeout(() => { ctx.sfx.noise(.25, .12, 1800); ctx.sfx.tone(300 + i * 150, .2, 'sawtooth', .04, 2); }, d)); setTimeout(() => { ctx.sfx.tone(110, 1.2, 'square', .06, .5); ctx.sfx.noise(.8, .14, 200); }, 950);
     setTimeout(() => { el.classList.add('out'); setTimeout(() => { el.remove(); r(); }, 300); }, ms); });
@@ -345,5 +346,56 @@
       await ctx.tween(.6, q => { bm.a = 1 - q; }); rb(); await sleep(o.q ? 200 : 500); await ctx.tween(.5, q => { k.a = 1 - q; }); k.rm(); return end(200); } };
   GAME.kami = kamiGame;
   for (const fx in KAMI) reg(fx, { vid: V + fx, kan: KAMI[fx][0], game: (ctx, a, pw) => kamiGame(ctx, a, pw, fx) });
+
+
+  // ------------------------------------------------------------------ combos épicos: 10 tríos con video propio; cualquier otro trío, corte con los videos de sus tres kami
+  const COMBO_VID = { 'ino+kaito+zumian': ['三神降臨', 'Descenso de los Tres Kami'], 'kitsune+raijin+ryu': ['天変地異', 'Cataclismo Celestial'], 'fenix+kappa+kodama': ['万物再生', 'Renacer de Todo'], 'komaa+komaun+zumian': ['金剛不壊', 'Muralla Inquebrantable'], 'geisha+kitsune+neko': ['百鬼夜行', 'Desfile de la Noche'], 'kaito+neko+tengu': ['疾風迅雷', 'Viento y Relámpago'], 'fenix+raijin+ryu': ['炎雷龍舞', 'Danza de Fuego, Trueno y Dragón'], 'geisha+kappa+kodama': ['花鳥風月', 'Flor, Ave, Viento y Luna'], 'ino+komaun+raijin': ['雷猪突進', 'Embestida del Trueno'], 'fenix+kaito+kitsune': ['暁天剣舞', 'Danza de Espadas del Alba'] };
+  const DIOS = { skysword: 'tenken-diosa', giantstomp: 'yokozuna-dios', giantboar: 'inoyama-jabali' };
+  const VIDOF = { skysword: 'tenken', giantstomp: 'yokozuna', giantboar: 'inoyama' };
+  const together = async (ctx, hs) => { const W = ctx.W, H = ctx.H; const fs = ctx.foes(); const cx = fs.length ? ctx.centerOf(fs) : W * .7 + ctx.camX; const n = hs.length; const ks = [];
+    const hole = skyHole(ctx, { x: cx - W * .1, col: [255, 226, 122] }); ctx.tween(.5, t => { hole.open = t; }); ctx.flash('#ffffff'); ctx.shake(2); ctx.sfx.tone(130, 1.6, 'sawtooth', .05, .8); ctx.sfx.noise(1.2, .12, 300);
+    for (let i = 0; i < n; i++) { const f = kamiOf(hs[i].id).fx; const name = DIOS[f] ? null : f; const x = cx - W * .1 + (i - (n - 1) / 2) * W * .27;
+      const k = name ? await showKami(ctx, name, { x, y: -H * .02, h: .88, soft: 1, alpha: .97 }) : await (async () => { const im = await img(V + DIOS[f] + '.webp'); const st = { a: 0, x, y: -H * .02, glow: .7 }; const art = im ? pixelize(im, Math.round(H * .88), { soft: 1 }) : null; st.rm = ctx.addDraw((g, dt, T) => { if (!art || st.a <= 0) return; g.imageSmoothingEnabled = false; const xx = Math.round(st.x - ctx.camX - art.width / 2), yy = Math.round(st.y + Math.sin(T * 1.6 + i) * 2); g.globalAlpha = st.a; g.drawImage(art, xx, yy); g.globalCompositeOperation = 'lighter'; g.globalAlpha = st.glow * .4 * st.a; g.drawImage(art, xx - 2, yy - 2, art.width + 4, art.height + 4); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }); return st; })();
+      k.glow = .8; ks.push(k); ctx.tween(.35, t => { k.a = t; }); ctx.sfx.tone(260 + i * 130, .5, 'triangle', .05); ctx.ring(x, ctx.gy, '#ffe27a', 40, .5); await sleep(260); }
+    ctx.call('¡Los tres kami juntos!', 'big'); await sleep(1100); ctx.flash('#fff6d0'); await ctx.tween(.4, t => ks.forEach(k => { k.a = 1 - t; })); ks.forEach(k => k.rm()); await ctx.tween(.3, t => { hole.a = 1 - t; }); hole.rm(); };
+  const comboEpic = async (ctx, trio) => { const hs = trio.filter(h => kamiOf(h.id)); const key = trio.map(h => h.id).sort().join('+'); const cv = COMBO_VID[key]; ctx.darkTo(.75, .3); hs.forEach(h => { h.anim = 'cast'; ctx.ring(h.x, h.y, '#ffe27a', 24, .6); });
+    let shown = false; if (cv && vidOn()) { await ctx.darkTo(1, .3); shown = await playVideo(ctx, { vid: V + 'combo-' + key.replace(/\+/g, '-'), kan: cv[0] }, { n: trio.map(h => h.n).join(' · ') }, { n: cv[1] }); ctx.darkTo(.75, .2); }
+    if (!shown) await cutIn(ctx, hs.map(h => { const f = kamiOf(h.id).fx; return { img: kamiOf(h.id).img, vid: V + (VIDOF[f] || f), n: h.n }; }), cv ? cv[0] : '三神降臨', cv ? cv[1] : 'Descenso de los Tres Kami', '', 2800);
+    await together(ctx, hs);
+    const rank = (h) => { const f = kamiOf(h.id).fx; const m = KAMI[f] ? KAMI[f][1] : f === 'giantboar' ? 'charge' : f === 'giantstomp' ? 'fall' : 'z'; return { charge: 0, wave: 1, sky: 2, fall: 3, pierce: 4, z: 5 }[m] ?? 5; };
+    for (const h of hs.slice().sort((x, y) => rank(x) - rank(y))) { if (!ctx.foes().length) break; const f = kamiOf(h.id).fx; const pw = { p: .75, n: '', area: 'all' }; if (KAMI[f]) await kamiGame(ctx, h, pw, f, { q: 1 }); else await GAME[f](ctx, h, pw, { q: 1 }); ctx.darkTo(.6, .15); }
+    trio.forEach(h => { h.anim = 'idle'; }); await ctx.darkTo(0, .4); };
+  E.COMBO = new Proxy({}, { get: (o, k) => o[k] || (typeof k === 'string' && k.split('+').filter(kamiOf).length >= 2 ? comboEpic : undefined) });
+
+  // ------------------------------------------------------------------ jefes: video propio la primera vez y ataque especial propio con su forma colosal
+  const BOSS_ALIAS = { komaa_f: 'aun', komaun_f: 'aun' };
+  const BOSS_VID = ['tama', 'reybrote', 'olvidra', 'enredo', 'ruidon', 'mudoni', 'aun', 'zumiank', 'mugon', 'silencio', 'tsuchigumo', 'omukade', 'namazu', 'kagami', 'nue', 'umibozu', 'yukionna', 'orochi'];
+  // [nombre del ataque, kanji, modo (rain/wave/beam/stomp), elemento, color]
+  const BSP = { tama: ['¡Mil Arañazos!', '千爪', 'rain', 'shadow', '#c080ff'], reybrote: ['¡Raíz Devoradora!', '喰根', 'wave', 'leaf', '#7ad05a'], olvidra: ['¡Marea del Olvido!', '忘潮', 'wave', 'mist', '#c8c0e8'], enredo: ['¡Gran Maraña!', '大絡', 'rain', 'fire', '#ff7a3a'],
+    ruidon: ['¡Estruendo!', '轟音', 'stomp', 'rock', '#e8b060'], mudoni: ['¡Grito Mudo!', '無声', 'beam', 'thunder', '#e8f4ff'], aun: ['¡Rugido A-Un!', '阿吽', 'stomp', 'gold', '#ffd870'], zumiank: ['¡Pisotón Sin Nombre!', '無名', 'stomp', 'shadow', '#8a9ad8'],
+    mugon: ['¡Borrar el Mundo!', '抹消', 'rain', 'ghost', '#c8a0ff'], silencio: ['Nada', '無', 'beam', 'light', '#ffffff'], tsuchigumo: ['¡Red de Tierra!', '土蜘蛛', 'rain', 'steel', '#e8e8f0'], omukade: ['¡Cien Patas!', '百足', 'wave', 'fire', '#ff5a3a'],
+    namazu: ['¡Gran Terremoto!', '大地震', 'stomp', 'water', '#8ac0e0'], kagami: ['¡Nueve Espejos!', '九鏡', 'beam', 'foxfire', '#8ad0f8'], nue: ['¡Trueno de la Quimera!', '鵺雷', 'beam', 'thunder', '#c090ff'], umibozu: ['¡Ola Negra!', '黒波', 'wave', 'water', '#4a7ac0'],
+    yukionna: ['¡Aliento de Nieve!', '雪息', 'rain', 'diamond', '#cfe8ff'], orochi: ['¡Ocho Fuegos!', '八岐', 'rain', 'fire', '#ff6a2a'] };
+  const bossKey = (b) => { const id = BOSS_ALIAS[b.id] || b.id; return BSP[id] ? id : null; };
+  const bossIntro2 = async (ctx, b) => { const id = bossKey(b); if (vidOn() && !bossSeen(b.id || b.n)) { await ctx.darkTo(1, .3); await playVideo(ctx, { vid: V + (id && BOSS_VID.includes(id) ? 'jefe-' + id : 'jefe'), kan: id ? BSP[id][1] : '強敵' }, { n: 'Se alza un enemigo colosal' }, { n: b.n }); }
+    if (!id) return bossIntroShort(ctx, b); ctx.darkTo(.85, .3); const hole = skyHole(ctx, { x: b.x, col: HX(BSP[id][4]) }); ctx.tween(1, k => { hole.open = k; }); ctx.shake(1); ctx.sfx.noise(1.4, .14, 80); ctx.sfx.tone(55, 2, 'sawtooth', .05, .6);
+    const k = await showKami(ctx, 'jefe-' + id, { x: b.x + ctx.W * .04, y: -ctx.H * .02, h: .95, soft: 1, alpha: .92 }); k.glow = .6; await ctx.tween(.5, t => { k.a = t; }); b.flash = .6;
+    await cutIn(ctx, [], '強敵', b.n, 'boss', 1900); ctx.flash(BSP[id][4]); ctx.shake(2.4); ctx.sfx.noise(.8, .2, 90); await sleep(300); await ctx.tween(.5, t => { k.a = 1 - t; hole.a = 1 - t; }); k.rm(); hole.rm(); await ctx.darkTo(0, .4); };
+  const bossIntroShort = bossIntro;
+  const bossGame = async (ctx, b) => { const id = bossKey(b); if (!id) return bossSpecial(ctx, b); const [nm, kan, mode, el, col] = BSP[id]; const C = EL[el] || EL.light; const hs = ctx.heroes.filter(h => h.hp > 0); if (!hs.length) return; const W = ctx.W, H = ctx.H, gy = ctx.gy;
+    ctx.call(nm, 'big'); ctx.darkTo(.75, .4); b.anim = 'cast'; ctx.sfx.tone(70, 1.4, 'sawtooth', .05, .5); const hole = skyHole(ctx, { x: (b.x + ctx.centerOf(hs)) / 2, col: HX(col) }); ctx.tween(.6, t => { hole.open = t; }); const wx = { k: 1, a: 1 }; const rmW = weather(ctx, el, wx);
+    const k = await showKami(ctx, 'jefe-' + id, { x: b.x + W * .05, y: -H * .02, h: mode === 'stomp' ? .9 : 1, soft: 1, alpha: .95 }); k.glow = .7; await ctx.tween(.45, t => { k.a = t; ctx.shake(.6); }); await sleep(350);
+    if (mode === 'stomp') { const x0 = k.x, y0 = k.y; const tx = ctx.centerOf(hs) + 30; await ctx.tween(.35, t => { k.y = y0 - H * .3 * Math.sin(t * Math.PI / 2); k.x = x0 + (tx - x0) * t * .5; });
+      await ctx.tween(.3, t => { k.y = y0 - H * .3 + (H * .3 + H * .12) * easeIn(t); k.x = x0 + (tx - x0) * (.5 + t * .5); }); ctx.hold(.2); ctx.flash('#fff6d0'); ctx.shake(3.6); ctx.sfx.noise(1.1, .26, 70); ctx.sfx.tone(44, 1, 'square', .1, .3); const cr = cracks(ctx, tx, gy, col, 13, 1.6); shock(ctx, tx, gy, col, W, .9); ctx.debris(tx, gy, 80);
+      for (const h of hs) { if (h.hp <= 0) continue; const d = ctx.hitHero(b, h, 1.25); burst(ctx, h.x, h.y - 12, el, 40, 4); launch(ctx, h, 30, .7); await d; } cr.fade(.6); await ctx.tween(.5, t => { k.y = y0 + H * .12 - t * H * 1.3; k.a = 1 - t * .6; }); }
+    else if (mode === 'wave') { for (const h of hs) { if (h.hp <= 0) continue; const d = ctx.hitHero(b, h, 1.2); const wv = { x: b.x }; const rm = ctx.addDraw((g, dt, T) => { const x = Math.round(wv.x - ctx.camX); g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 40; i++) { const hh = (gy + 10) * (.35 + .65 * Math.abs(Math.sin(i * .7 + T * 6))); g.globalAlpha = .5 - i * .012; g.fillStyle = C[i % 3]; g.fillRect(x + i * 2, gy + 10 - hh, 2, hh); } g.globalAlpha = 1; g.fillStyle = '#ffffff'; g.fillRect(x, 0, 2, gy + 10); });
+        ctx.sfx.noise(.9, .16, 300); await ctx.tween(.8, t => { wv.x = b.x + (h.x - b.x) * easeIn(t); ctx.shake(1); }); rm(); ctx.flash(col); ctx.shake(2.4); burst(ctx, h.x, h.y - 14, el, 50, 4); launch(ctx, h, 40, .8); await d; } }
+    else if (mode === 'beam') { for (const h of hs) { if (h.hp <= 0) continue; const d = ctx.hitHero(b, h, 1.3); const bm = { w: 0, a: 1 }; const rb = ctx.addDraw((g) => { const x = Math.round(h.x - ctx.camX); g.globalCompositeOperation = 'lighter'; for (let i = -bm.w; i <= bm.w; i++) { g.globalAlpha = bm.a * (1 - Math.abs(i) / (bm.w + 1)); g.fillStyle = Math.abs(i) < bm.w * .3 ? '#ffffff' : col; g.fillRect(x + i, 0, 1, h.y); } });
+        if (el === 'thunder') bolt(ctx, h.x, 0, h.y - 6, col, 3); ctx.sfx.tone(90, .6, 'sawtooth', .05, 3); await ctx.tween(.6, q => { bm.w = Math.round(1 + 12 * q); }); ctx.flash('#ffffff'); ctx.shake(2.8); ctx.sfx.noise(.6, .22, 120); burst(ctx, h.x, h.y - 14, el, 60, 4.5); shock(ctx, h.x, h.y, col, W * .4, .5); await ctx.tween(.4, q => { bm.a = 1 - q; }); rb(); await d; } }
+    else { for (const h of hs) { if (h.hp <= 0) continue; const m = { x: h.x + 60, y: -40, tr: [] }; const rm = ctx.addDraw((g) => { const x = Math.round(m.x - ctx.camX), y = Math.round(m.y), R = 14; m.tr.push([x, y]); if (m.tr.length > 10) m.tr.shift(); g.globalCompositeOperation = 'lighter'; m.tr.forEach(([tx, ty], i) => { g.globalAlpha = .07 * (i + 1); g.fillStyle = C[i % 3]; g.fillRect(tx - R * .5, ty - R * .5, R, R); }); g.globalAlpha = .9; g.fillStyle = C[0]; g.beginPath(); g.arc(x, y, R * .7, 0, 6.3); g.fill(); g.fillStyle = '#ffffff'; g.fillRect(x - 3, y - 3, 4, 4); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; });
+        const d = ctx.hitHero(b, h, 1.2); await ctx.tween(.8, t => { m.x = h.x + 60 * (1 - t); m.y = -40 + (h.y - 14 + 40) * easeIn(t); }); rm(); ctx.flash(col); ctx.shake(2.4); ctx.hold(.06); burst(ctx, h.x, h.y - 12, el, 50, 4); shock(ctx, h.x, h.y, col, 60, .5); ctx.debris(h.x, h.y, 24); ctx.sfx.noise(.4, .16, 150); await d; } }
+    b.anim = 'idle'; wx.k = 0; await ctx.tween(.5, t => { k.a = Math.min(k.a, 1 - t); hole.a = 1 - t; wx.a = 1 - t; }); k.rm(); hole.rm(); rmW(); await ctx.darkTo(0, .4); };
+  E.BOSS.onIntro = bossIntro2; E.BOSS.special = new Proxy({}, { get: (o, k) => o[k] || bossGame });
+  Object.assign(K.rpgCine, { comboEpic, bossIntro: bossIntro2, bossGame, COMBO_VID, BSP, BOSS_ALIAS });
 
 })();
