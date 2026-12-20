@@ -415,8 +415,8 @@
       const gps = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; for (const gp of gps) { const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0; if (Math.hypot(ax, ay) > .25) { x += ax; y += ay; } const b = (i) => gp.buttons[i] && gp.buttons[i].pressed; if (b(14)) x -= 1; if (b(15)) x += 1; if (b(12)) y -= 1; if (b(13)) y += 1; const a = b(0); if (a && !padA) aPress = 1; padA = a; }
       if (stick) { x += stick.dx; y += stick.dy; } const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } return { x, y, m: Math.min(1, m) }; };
     // ---- progreso del mundo: dones, rocas rotas, cofres y lugares visitados (se guarda en el aparato)
-    const LS = 'kRpgMapa'; const ST = (() => { try { return Object.assign({ rotas: {}, cofres: {}, visto: {} }, JSON.parse(localStorage.getItem(LS) || '{}')); } catch (e) { return { rotas: {}, cofres: {}, visto: {} }; } })();
-    const save = () => { try { localStorage.setItem(LS, JSON.stringify(ST)); } catch (e) { } if (opts.onSave) opts.onSave(ST); };
+    const LS = 'kRpgMapa'; const ST = opts.state ? Object.assign(opts.state, { rotas: opts.state.rotas || {}, cofres: opts.state.cofres || {}, visto: opts.state.visto || {} }) : (() => { try { return Object.assign({ rotas: {}, cofres: {}, visto: {} }, JSON.parse(localStorage.getItem(LS) || '{}')); } catch (e) { return { rotas: {}, cofres: {}, visto: {} }; } })();
+    const save = () => { if (!opts.state) try { localStorage.setItem(LS, JSON.stringify(ST)); } catch (e) { } if (opts.onSave) opts.onSave(ST); };
     const habsQ = (opts.habs || '').split(',').filter(Boolean);
     const can = (h) => { try { if (K.rpgM && K.rpgM.can) return !!K.rpgM.can(h); } catch (e) { } return habsQ.includes(h) || habsQ.includes('todo'); };
     const RIDE = { barca: ART.barca(), nube: ART.nube() };
@@ -441,7 +441,7 @@
     // ---- diálogos
     let sayOpen = false; const say = (name, text) => new Promise(res => { const box = $('.pm-say'); box.querySelector('b').textContent = name || ''; const pEl = box.querySelector('p'); pEl.textContent = ''; box.classList.add('on'); sayOpen = true; let i = 0; aPress = 0; const tick = () => { if (closed) return; if (aPress && i < text.length) { aPress = 0; i = text.length; } if (i < text.length) { i++; pEl.textContent = text.slice(0, i); if (i % 3 === 0) SX.talk(); setTimeout(tick, 22); return; } pEl.textContent = text; box.classList.add('done'); const wait = () => { if (closed) return; if (aPress) { aPress = 0; box.classList.remove('on', 'done'); sayOpen = false; SX.sel(); res(); return; } requestAnimationFrame(wait); }; wait(); }; tick(); });
     // ---- cartel de zona y título de ciudad
-    const zoneShow = (name, sub) => { if (name === zoneName) return; zoneName = name; const e = $('.pm-zone'); e.querySelector('b').textContent = name; e.querySelector('small').textContent = sub || ''; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); };
+    const zoneShow = (name, sub) => { if (name === zoneName) return; zoneName = name; if (opts.onZone) try { opts.onZone({ nombre: name, escena: mode === 'world' ? 'mundo' : scene.id, region: sub || '' }); } catch (e) { } const e = $('.pm-zone'); e.querySelector('b').textContent = name; e.querySelector('small').textContent = sub || ''; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); };
     const titleCard = (kan, name, sub) => { const e = $('.pm-title'); e.querySelector('small').textContent = kan; e.querySelector('b').textContent = name; e.querySelector('em').textContent = sub || ''; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); };
     // ---- enemigos del mapa (sombras)
     const spawnEnemies = () => { ENS.length = 0; ENS.push(...ENEMIES.map(([x, y, id, zone], i) => ({ x, y, hx: x, hy: y, id, zone, fr: heroFrames(id), face: -1, t: rnd(0, 4), wx: 0, wy: 0, wt: 0, alive: 1, i, alert: 0 }))); };
@@ -470,10 +470,12 @@
       // zona
       const rg = scene.regionAt(hero.x, hero.y); if (mode === 'world') { for (const [k, p] of Object.entries(PLACES)) if (!ST.visto[k] && Math.hypot(p.x - hero.x, p.y - hero.y) < 80) { ST.visto[k] = 1; save(); } } else if (!ST.visto[scene.id]) { ST.visto[scene.id] = 1; save(); } if (rg && rg.name !== zoneName) { zoneT += dt; if (zoneT > .7) { zoneShow(rg.name, mode === 'world' ? 'Región' : scene.name); zoneT = 0; } } else zoneT = 0;
       // disparadores (entrar a ciudad, salir, hablar)
-      let near = null; for (const tr of scene.triggers || []) { const d = Math.hypot(tr.x - hero.x, (tr.y - hero.y) * 1.4); if (d < (tr.r || 18) + (tr.talk ? 22 : 0)) { near = tr; break; } }
-      const aBtn = $('.pm-a'); aBtn.classList.toggle('hint', !!(near && (near.talk || near.town || near.dungeon || near.gateT))); aBtn.querySelector('small').textContent = near ? near.label || '' : '';
+      // opts.triggers(id): disparadores extra del juego unido (rpg-juego.js), p. ej. «Capítulo N» en el templo; act() corre con el mapa oculto
+      let extraTr = []; try { if (opts.triggers) extraTr = opts.triggers(mode === 'world' ? 'mundo' : scene.id) || []; } catch (e) { }
+      let near = null; for (const tr of (scene.triggers || []).concat(extraTr)) { const d = Math.hypot(tr.x - hero.x, (tr.y - hero.y) * 1.4); if (d < (tr.r || 18) + (tr.talk ? 22 : 0)) { near = tr; break; } }
+      const aBtn = $('.pm-a'); aBtn.classList.toggle('hint', !!(near && (near.talk || near.act || near.town || near.dungeon || near.gateT))); aBtn.querySelector('small').textContent = near ? near.label || '' : '';
       if (near && !near.talk && !near.dungeon && (near.town || near.exit) && Math.hypot(near.x - hero.x, near.y - hero.y) < (near.r || 16)) { busy = 1; (near.town ? enterTown(near.town) : exitTown()).then(() => { busy = 0; }); return; }
-      if (aPress) { aPress = 0; if (near && near.gateT) { busy = 1; gateAct(near.gateT).then(() => { busy = 0; }); return; } if (near && near.talk) { busy = 1; hero.moving = 0; Promise.resolve(near.talk(say, hero)).then(() => { busy = 0; }); return; } if (near && near.dungeon) { busy = 1; enterDungeon(near).then(() => { busy = 0; }); return; } }
+      if (aPress) { aPress = 0; if (near && near.act) { busy = 1; hero.moving = 0; const run = async () => { await transBattle(near); root.style.visibility = 'hidden'; fg.clearRect(0, 0, W, Hh); try { await near.act(); } catch (e) { console.warn(e); } if (closed) return; root.style.visibility = ''; refreshGoal(); await iris(true); }; run().then(() => { busy = 0; }); return; } if (near && near.gateT) { busy = 1; gateAct(near.gateT).then(() => { busy = 0; }); return; } if (near && near.talk) { busy = 1; hero.moving = 0; Promise.resolve(near.talk(say, hero)).then(() => { busy = 0; }); return; } if (near && near.dungeon) { busy = 1; enterDungeon(near).then(() => { busy = 0; }); return; } }
       // enemigos
       if (mode === 'world') { inv = Math.max(0, inv - dt); for (const e of ENS) { if (!e.alive) continue; e.t += dt; const dx = hero.x - e.x, dy = hero.y - e.y, d = Math.hypot(dx, dy); let vx = 0, vy = 0;
           if (d < 92 && !inv) { if (!e.alert) { e.alert = 1; e.alT = .6; SX.alert(); } const sp2 = 62; vx = dx / d * sp2; vy = dy / d * sp2; }

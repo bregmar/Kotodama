@@ -2,6 +2,6 @@
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Kotodama RPG · pelea en pixel art (muestra)</title><link rel="stylesheet" href="rpg-pixel.css"></head>
 <body style="margin:0;background:#120a1c">
-<script src="rpg-clases.js"></script><script src="rpg-balance.js"></script><script src="rpg-pixel.js"></script><script src="rpg-pixel-pelea.js"></script><script src="rpg-cine.js"></script>
-<script>const q=new URLSearchParams(location.search);const go=()=>K.rpgPx.demo({auto:q.has('auto'),show:q.has('show'),boss:q.has('boss')}).then(()=>setTimeout(()=>{K.rpgPx._close();go();},2500));go();</script>
+<script src="rpg-clases.js"></script><script src="rpg-balance.js"></script><script src="rpg-pixel.js"></script><script src="rpg-heroes-px.js"></script><script src="rpg-pixel-pelea.js"></script><script src="rpg-cine.js"></script><script src="rpg-musica.js"></script>
+<script>const q=new URLSearchParams(location.search);const go=()=>K.rpgPx.demo({auto:q.has('auto'),show:q.has('show'),boss:q.has('boss'),team:q.get('team')?q.get('team').split(','):null}).then(()=>setTimeout(()=>{K.rpgPx._close();go();},2500));go();</script>
 </body></html>

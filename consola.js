@@ -65,7 +65,7 @@
   const ART = (k) => `img/inicio/${k}-v1.webp`;
   const GLIST = [
     { k: 'arena', n: 'Arena', art: 'arena', c: '#3523a8' },
-    { k: 'rpg', n: 'El Nombre del Silencio', art: 'rpg', c: '#3a0a2a', need: () => !!K.rpg },
+    { k: 'rpg', n: 'El Nombre del Silencio', art: 'rpg', c: '#3a0a2a', need: () => !!(K.rpgJ || K.rpg) },
     { k: 'fiesta', n: 'Fiesta Kotodama', art: 'fiesta', c: '#8f3bff' },
     { k: 'parchis', n: 'Parchís', art: 'parchis', c: '#c4232f' },
     { k: 'domino', n: 'Dominó', art: 'domino', c: '#5a3317' },
@@ -113,7 +113,7 @@
       const g = GLIST.find(q => q.k === k);
       setTimeout(() => { el.classList.remove('kx-go');
         if (GM[k]) return T.iris(x, y, GM[k].c[1], () => openTitle(k, P));
-        if (k === 'rpg' && K.rpg) return T.iris(x, y, '#3a0a2a', () => K.rpg.open(P));
+        if (k === 'rpg' && (K.rpgJ || K.rpg)) return T.iris(x, y, '#3a0a2a', () => (K.rpgJ ? K.rpgJ.open(P) : K.rpg.open(P)));
         T.iris(x, y, g ? g.c : '#13814a', () => tab(k)); }, 260); };
     root.querySelectorAll('[data-kx]').forEach(b => b.addEventListener('click', (e) => { e.preventDefault(); const i = items.indexOf(b); if (i >= 0 && i !== at) sel(i, true); launch(b); }));
     const key = (e) => { if (!document.body.contains(root)) return window.removeEventListener('keydown', key);
