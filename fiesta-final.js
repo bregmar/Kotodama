@@ -157,6 +157,15 @@ const css = `
 .fzq-coin{display:inline-block;width:1em;height:1em;margin:0 .15em 0 .3em;vertical-align:-.12em;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff6c0,#f0c040 45%,#a87010);box-shadow:inset 0 0 0 2px #8a5a0855}
 .fzq-champ{position:absolute;left:50%;top:13vh;transform:translateX(-50%);text-align:center;width:96vw;opacity:0;transition:opacity .4s}.fzq-champ.on{opacity:1}
 .fzq-champ .s{display:inline-grid;place-items:center;width:clamp(96px,18vw,150px);height:clamp(96px,18vw,150px);border-radius:14px;background:radial-gradient(circle at 40% 35%,#f0403a,#a80e14);color:#fff6e4;font:900 clamp(40px,8vw,64px)/1.02 ${MIN};grid-auto-flow:row;align-content:center;gap:2px;box-shadow:inset 0 0 0 5px #fff4,inset 0 0 0 9px #a80e14,0 12px 30px #000a;transform:rotate(-6deg) scale(3);opacity:0}
+/* Abanico de luz tras el sello de campeón. */
+.fzq-champ.on::before{content:"";position:absolute;z-index:-1;left:50%;top:clamp(48px,9vw,75px);
+ width:68vmin;height:68vmin;border-radius:50%;pointer-events:none;
+ background:repeating-conic-gradient(#ffd56e70 0deg,transparent 5deg 15deg);
+ -webkit-mask-image:radial-gradient(black,transparent 69%);mask-image:radial-gradient(black,transparent 69%);
+ animation:fzqAmanecer 4.6s ease-out both}
+@keyframes fzqAmanecer{from{opacity:0;transform:translate(-50%,-50%) scale(.3)}
+ 18%{opacity:1}to{opacity:0;transform:translate(-50%,-50%) rotate(38deg) scale(1.55)}}
+@media(prefers-reduced-motion:reduce){.fzq-champ.on::before{display:none}}
 .fzq-champ.on .s{animation:fzqStamp .5s cubic-bezier(.5,0,.6,1.6) forwards}
 @keyframes fzqStamp{0%{transform:rotate(-14deg) scale(3.2);opacity:0}60%{opacity:1}75%{transform:rotate(-6deg) scale(.9)}100%{transform:rotate(-6deg) scale(1);opacity:1}}
 .fzq-champ small{display:block;margin-top:14px;font:700 clamp(12px,2.2vw,17px)/1 'Baloo 2',sans-serif;letter-spacing:.42em;color:#ffd98a;opacity:0;animation:fzqUp .6s .45s forwards}
@@ -208,7 +217,18 @@ const camTo = (st, pos, at, ms, e = ease) => { const a0 = st.camAt.clone(), p0 =
   return st.tween(ms, (k) => { st.camAt.lerpVectors(a0, at, k); st.camP.lerpVectors(p0, pos, k); st.camT.copy(st.camP); }, e); };
 // distancia para que quepa un ancho w (y un alto h) con la cámara actual (iPhone vertical incluido)
 const fit = (st, w, h) => { const c = st.cam, vf = c.fov * Math.PI / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * c.aspect); return Math.max(w / 2 / Math.tan(hf / 2), h / 2 / Math.tan(vf / 2)); };
-const orbit = (st, c, R, y, a0, a1, ms) => st.tween(ms, (k) => { const a = a0 + (a1 - a0) * k; st.camP.set(c.x + Math.sin(a) * R, c.y + y, c.z + Math.cos(a) * R); st.camT.copy(st.camP); st.camAt.copy(c); }, (k) => k);
+// Partir de la posición real del plano anterior, sin salto de altura ni de radio.
+const orbit = (st, c, R, y, destino, ms) => {
+  const dx = st.camP.x - c.x, dz = st.camP.z - c.z;
+  const radio = Math.hypot(dx, dz), inicio = Math.atan2(dx, dz);
+  const altura = st.camP.y, mira = st.camAt.clone();
+  return st.tween(ms, (k) => {
+    const a = inicio + (destino - inicio) * k, r = radio + (R - radio) * k;
+    st.camP.set(c.x + Math.sin(a) * r, altura + (c.y + y - altura) * k, c.z + Math.cos(a) * r);
+    st.camT.copy(st.camP);
+    st.camAt.lerpVectors(mira, c, k);
+  }, k => k * k * (3 - 2 * k));
+};
 
 const FK = () => G.FZK || {};
 const act = (o, n, s) => { const f = FK().act; if (f && o) f(o, n, s); };
@@ -297,6 +317,7 @@ F.winner = async (S, order) => { const st = S.st, TH = T(), FZ = FK(); let ctx =
     SND.roll(3.2); const fly = []; ctx.spots.forEach((s, k) => { s.set(wp.clone().add(new TH.Vector3(rnd(-4, 4), 0, rnd(-1, 2))), STAGE_Y); fly.push(st.tween(250, (e) => { s.on = e; })); });
     const t0 = performance.now(); while (performance.now() - t0 < 2900 && !U.skip) { const fr = ctx.spots.map(s => s.at.clone()), to = ctx.spots.map(() => new TH.Vector3(rnd(-6, 6), STAGE_Y, rnd(-2, 3))); await st.tween(380, (e) => ctx.spots.forEach((s, k) => s.at.lerpVectors(fr[k], to[k], e))); }
     { const fr = ctx.spots.map(s => s.at.clone()); await st.tween(U.skip ? 50 : 350, (e) => ctx.spots.forEach((s, k) => { s.at.lerpVectors(fr[k], wp, e); s._y = wp.y; s.r = 1.2 - .25 * e; }), eOut); }
+    if (!U.skip) await U.wait(340);
     U.title(null); SND.gong(0, 1.2); SND.stamp(.05); U.flash(); U.shake();
     const pil = pillar(ctx, wp); st.tween(1400, (e) => { pil.m.uniforms.uI.value = 2.2 * (1 - e) + .4; }); wm.position.copy(wp); wm.rotation.y = 0; wm.visible = true; wm.scale.setScalar(.05);
     st.burst(wp.clone().setY(wp.y + .8), ['#ffd45a', '#ffffff', '#ff9a3a', '#ff4d8a'], LOW() ? 50 : 90, { spd: 7, size: .55, g: 4, life: 1200 });
@@ -309,7 +330,7 @@ F.winner = async (S, order) => { const st = S.st, TH = T(), FZ = FK(); let ctx =
     await camTo(st, wp.clone().add(new TH.Vector3(1.2, -.2, 3.8)), wp.clone().setY(wp.y + 1.3), U.skip ? 50 : 1100, eOut);
     const cf = () => { st.confetti && st.confetti(wp.clone().setY(wp.y + 4.5), LOW() ? 50 : 90); }; cf(); const cfI = setInterval(() => { if (S.finCtx === ctx && st.s === ctx.sc) cf(); }, 1500);
     act(wm, 'dance', 8); await U.wait(1600);
-    const c = wp.clone().setY(wp.y + 1.0), R = 5.4; await orbit(st, c, R, 1.4, Math.atan2(1.2, 3.8), -1.05, U.skip ? 60 : 3200); await orbit(st, c, R, 1.4, -1.05, 1.05, U.skip ? 60 : 4200); // vuelta por delante (atrás está el biombo)
+    const c = wp.clone().setY(wp.y + 1.0), R = 5.4; await orbit(st, c, R, 1.4, -1.05, U.skip ? 60 : 3200); await orbit(st, c, R, 1.4, 1.05, U.skip ? 60 : 4200); // vuelta por delante (atrás está el biombo)
     clearInterval(cfI); U.champ(null); pil.c.visible = false;
     // para la tabla: plano general con todo el podio y vuelta lenta
     await camTo(st, new TH.Vector3(0, 4, wide + 1), new TH.Vector3(0, 2.4, 0), U.skip ? 60 : 1200); U.tagsOn(true); mons.forEach(m => act(m, 'cheer', 2));
