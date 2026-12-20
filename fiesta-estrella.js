@@ -358,6 +358,7 @@ let busy = false;
 const play = async (i, A, n, id) => {
   const s = A && A.S || S(); if (!s || !s.st || busy || off()) return; const st = s.st, TH = T(), p = s.pl[i], o = p && p.obj; if (!o) return;
   const B0 = (G.FZ_BOARDS || [])[s.bi] || {}; id = id || B0.id; const inf = INFO[id] || INFO.sensoji, J = G.FZ_JUICE || {};
+  const baseY = o.position.y, gaze = o.userData && o.userData.gaze;
   busy = true; css(); const ov = document.getElementById('fzov');
   const made = [], dimmed = []; let mapFx = null, star = null, sky = null, dome = null, upd = null, el = null, oldOrb = st.orbOn, oldPace = st.pace, B = null;
   try {
@@ -397,7 +398,7 @@ const play = async (i, A, n, id) => {
     let mood = 0; const fwd = new TH.Vector3(); const setMood = (k) => { mood = k; if (shade) { st.cam.getWorldDirection(fwd); shade.position.copy(st.cam.position).addScaledVector(fwd, .3); shade.quaternion.copy(st.cam.quaternion); shade.material.opacity = k * md.tintA; if (k > .01) st.s.children.forEach(c => { if (!old0.has(c) && c !== shade && c !== dome) top(c); }); } /* lo nuevo (estrella, efectos del mapa, chispas) va encima de la sombra */ const dm = 1 - (1 - (md.dim == null ? 1 : md.dim)) * k, b = 1 + (C.boost || 0) * 1.8; dimmed.forEach(([lt, v]) => lt.intensity = v * dm * b); if (dome) { dome.material.opacity = k * (md.skyA || 1); dome.position.copy(st.camP); } if (fog0 && fogN) st.s.fog.color.copy(fog0).lerp(fogN, k * (md.skyA || 1) * .8); };
 
     // ---- línea de tiempo ----
-    const D = { hero: 1.32, shoot: 1.75, wide: 4.35, dive: 5.2, end: 6.55 }; let estela = 0;
+    const D = { hero: 1.32, shoot: 1.75, wide: 4.35, dive: 5.2, end: 6.55 }; let estela = 0, ascenso = 0, festejo = false;
     let t = 0, f0 = 0, titled = 0, untitled = 0, whip = 0, dived = 0, hit = 0, glinted = 0;
     const heroA = P0.clone().setY(P0.y + 1.7), camHero = (k) => { const a = -.55 + k * .75, r = (6.4 - k * .8) * far; return P0.clone().addScaledVector(dir, Math.cos(a) * r).addScaledVector(side, Math.sin(a) * r).setY(P0.y + 1.05); };
     const starUp = P0.clone().setY(P0.y + 3.4), bez = (a, c, b, k) => { const u = 1 - k; return new TH.Vector3(u * u * a.x + 2 * u * k * c.x + k * k * b.x, u * u * a.y + 2 * u * k * c.y + k * k * b.y, u * u * a.z + 2 * u * k * c.z + k * k * b.z); };
@@ -417,9 +418,12 @@ const play = async (i, A, n, id) => {
         if (Math.random() < .6) spark(st, sk.g.position.clone().add(new TH.Vector3(rnd(-.5, .5), -.6, rnd(-.5, .5))), Math.random() < .5 ? '#ffd45a' : '#fff', { spd: 1.2, g: 2, life: 600 }); }
       // 2) sale disparada hacia el templo: barrido de cámara
       else if (t < D.shoot) { if (!whip) { whip = 1; sfx.whip(); el.querySelector('.fze-whip').classList.add('go'); J.shock && J.shock(sk.g.position.clone(), '#ffd45a', 3, 300); f0 = 0; }
-        const k = seg(t, D.hero, D.shoot), e = eIn(k); sk.g.position.copy(bez(starUp, upMid, skyAt, eIO(k))); sk.g.scale.setScalar(1.05 + k * 1.2); sk.core.rotation.z += dt * 20;
-        for (let j = 0; j < 3; j++) spark(st, sk.g.position, j ? '#ffd45a' : '#ffffff', { spd: .6, life: 700, s: .7 });
-        st.camAt.lerpVectors(shotA, sk.g.position, e); st.camP.lerpVectors(shotP, wideP(0), e); setMood(eIO(k)); }
+        const k = seg(t, D.hero, D.shoot), e = eIO(k); sk.g.position.copy(bez(starUp, upMid, skyAt, eIO(k))); sk.g.scale.setScalar(1.05 + k * 1.2); sk.core.rotation.z += dt * 20;
+        ascenso += Math.min(3, dt * 100);
+        for (let j = 0; ascenso >= 1; ascenso--, j++) spark(st, sk.g.position, j ? '#ffd45a' : '#ffffff', { spd: .6, life: 700, s: .7 });
+        st.camAt.lerpVectors(shotA, wideAt, e);
+        st.camAt.y += 2 * Math.sin(Math.PI * e);
+        st.camP.lerpVectors(shotP, wideP(0), e); setMood(eIO(k)); }
       // 3) toma abierta con el efecto del mapa y el título
       else if (t < D.wide) { const k = seg(t, D.shoot, D.wide), tc = t - D.shoot; mapFx.upd(tc, dt); setMood(1);
         sk.g.position.copy(skyAt).setY(skyAt.y + Math.sin(tc * 2.4) * .3); sk.g.scale.setScalar(2.25 + Math.sin(tc * 5) * .06); sk.core.rotation.z = Math.sin(tc * 2) * .25; sk.rays.material.opacity = .5; sk.rays.scale.setScalar(9);
@@ -440,16 +444,24 @@ const play = async (i, A, n, id) => {
         const cantidad = Math.floor(estela);
         estela -= cantidad;
         for (let j = 0; j < cantidad; j++) spark(st, pos, j % 2 ? '#ffd45a' : '#ffffff', { spd: .5, life: 650, s: .8 });
-        const want = pos.clone().addScaledVector(dir, 6.5 * far).add(new TH.Vector3(0, 3.2 * far, 0)); st.camAt.lerpVectors(shotA, pos, Math.min(1, e * 1.5)); st.camP.lerpVectors(shotP, want, Math.min(1, e * 1.3)); }
+        const want = pos.clone().addScaledVector(dir, 6.5 * far).add(new TH.Vector3(0, 3.2 * far, 0)); st.camAt.lerpVectors(shotA, pos, e); st.camP.lerpVectors(shotP, want, e); }
       // 5) golpe: onda dorada, el personaje festeja
       else { if (!hit) { hit = 1; finale(id); sk.g.visible = false; const at2 = P0.clone().setY(P0.y + 1);
           J.flash && J.flash(220, '#fff2b8'); J.shake && J.shake(.3, 380); J.shock && J.shock(at2, '#ffffff', 6, 520); J.shock && J.shock(at2, '#ffd45a', 4.2, 460); J.ground && J.ground(P0.clone().setY(P0.y + .12), '#ffd45a', 5, 700);
-          J.stars && J.stars(at2.clone().setY(at2.y + .6), 16, ['#ffd45a', '#ffffff', inf.c]); st.burst(at2, ['#ffd45a', '#fff', inf.c], 40, { spd: 7, size: .5, up: 1.6, g: 6 }); A.act && A.act(o, 'jump', 1.4); setTimeout(() => { A.act && A.act(o, 'cheer', 1.6); J.voice && J.voice(i, 'yay'); }, 380);
+          J.stars && J.stars(at2.clone().setY(at2.y + .6), 16, ['#ffd45a', '#ffffff', inf.c]); st.burst(at2, ['#ffd45a', '#fff', inf.c], 40, { spd: 7, size: .5, up: 1.6, g: 6 }); A.act && A.act(o, 'jump', .8);
           el.classList.remove('in'); ov && ov.classList.remove('fze-on'); }
         const k = seg(t, D.dive, D.end), want = P0.clone().addScaledVector(dir, 6.2 * far).add(new TH.Vector3(0, 3.4 * far, 0)); const paso = dt * 60 * eIO(seg(k, .04, .25));
         st.camAt.lerp(P0.clone().setY(P0.y + 1.2), 1 - .88 ** paso);
         st.camP.lerp(want, 1 - .9 ** paso); setMood(0);
-        o.scale.set(1 + Math.sin(k * Math.PI * 3) * (1 - k) * .14, 1 - Math.sin(k * Math.PI * 3) * (1 - k) * .14, 1 + Math.sin(k * Math.PI * 3) * (1 - k) * .14);
+        // El salto mueve la ficha completa, aunque el tablero use una escala propia.
+        // El festejo sigue el reloj de la estrella, incluso al saltar la secuencia.
+        const salto = seg(t, D.dive + .06, D.dive + .55);
+        o.position.y = baseY + .38 * 4 * salto * (1 - salto);
+        if (!festejo && salto >= 1) {
+          festejo = true;
+          A.act && A.act(o, 'cheer', 1.6);
+          if (speed === 1 && J.voice) J.voice(i, 'yay');
+        }
         if (t >= D.end) done(); }
       st.camT.copy(st.camP); if (dome) dome.position.copy(st.camP); };
     st.upd.push(upd);
@@ -461,7 +473,7 @@ const play = async (i, A, n, id) => {
     try { dimmed.forEach(([lt, v]) => lt.intensity = v); } catch (e) { }
     try { if (st.s.fog && mapFx) { /* la niebla vuelve a su color */ } } catch (e) { }
     try { mapFx && mapFx.dispose(); } catch (e) { } made.forEach(m => { try { free(st, m); } catch (e) { } }); try { sky && sky.dispose(); } catch (e) { }
-    if (o) { o.scale.setScalar(1); if (o.userData) o.userData.gaze = 0; }
+    o.position.y = baseY; if (o.userData) o.userData.gaze = gaze;
     st.orbOn = oldOrb; st.pace = oldPace || 1; if (el) { el.classList.remove('in'); const e2 = el; setTimeout(() => e2.remove(), 450); } ov && ov.classList.remove('fze-on'); busy = false;
     try { A.focus && A.focus(i); } catch (e) { }
   }

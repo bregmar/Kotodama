@@ -89,7 +89,8 @@ const stage = (host, items) => {
     }
     const pulso = Math.sin(Math.PI * Math.max(0, fase)) ** 2;
     peds.forEach((p, k) => { p.pop = p.t0 == null ? 1 : Math.max(-1, Math.min(1, (now - p.t0) / 480)); const e = p.pop <= 0 ? 0 : ease.back(Math.min(1, p.pop)); p.g.position.y = -2.2 * (1 - (p.pop <= 0 ? 0 : Math.min(1, ease.out(Math.min(1, p.pop * 1.4))))); p.piv.scale.setScalar(Math.max(.001, e * (1 + p.focus * .55)));
-      p.piv.position.y = 1.45 + Math.sin(t * 2 + k) * .07 + p.focus * .55; p.piv.rotation.y += dt * (.7 + p.focus * 1.8 + p.spin); p.spin = (p.spin || 0) * Math.pow(.25, dt);
+      p.piv.position.y = 1.45 + Math.sin(t * 2 + k) * .07 + p.focus * .55 + (p.lift || 0);
+      p.piv.rotation.y += dt * (.7 + p.focus * .7 + p.spin); p.spin = (p.spin || 0) * Math.pow(.25, dt);
       const brillo = revelacion && revelacion.k === k ? pulso : 0;
       const L = p.lit * (1 + .23 * brillo); p.halo.material.opacity = L * (.55 + Math.sin(t * 5) * .08); p.halo.scale.setScalar(2.4 + L * 1 + p.focus * 1.4); p.rays.material.opacity = L * (.35 + p.focus * .4); p.rays.material.rotation = t * .5; p.rays.scale.setScalar(2.6 + p.focus * 2.6 + brillo * .7);
       p.sh.material.opacity = L * .32; p.rimM.emissiveIntensity = L * .9; const it = p.piv.children[0]; if (it && it.userData.fit) it.userData.fit(); if (it && it.userData.tick) { try { it.userData.tick(t, dt); } catch (e) { it.userData.tick = null; } } });
@@ -99,7 +100,7 @@ const stage = (host, items) => {
   api.focus = (k) => { if (k) revelacion = { k, inicio: performance.now() }; const p = peds[k]; if (lw > 500) { tgX = p.x * .2; tgZ = CD * .88; tgY = 1.9; } /* en el celular no se mueve: no se corta ningún pedestal */ peds.forEach((q, j) => { q.focusT = j === k ? 1 : 0; }); const t0 = performance.now(); const f = () => { if (dead) return; const e = ease.io(Math.min(1, (performance.now() - t0) / 900)); peds.forEach(q => q.focus = q.focusT ? e : 0); if (e < 1) requestAnimationFrame(f); }; f(); p.spin = 5; };
   api.unfocus = () => { tgX = 0; tgZ = CD; tgY = 2.0; peds.forEach(q => q.focus = 0); };
   api.light = (k, v = 1) => { const p = peds[k]; const t0 = performance.now(), a = p.lit; const f = () => { if (dead) return; const e = Math.min(1, (performance.now() - t0) / 260); p.lit = a + (v - a) * e; if (e < 1) requestAnimationFrame(f); }; f(); if (v > a) p.spin = 6; };
-  api.fly = (k) => new Promise(res => { const p = peds[k], t0 = performance.now(); const y0 = p.piv.position.y; const f = () => { if (dead) return res(); const e = Math.min(1, (performance.now() - t0) / 650); p.focus = 1 + e * 1.4; p.piv.position.y = y0 + ease.io(e) * 4; p.spin = 14; if (e < 1) requestAnimationFrame(f); else res(); }; f(); });
+  api.fly = (k) => new Promise(res => { const p = peds[k], t0 = performance.now(); const focus = p.focus; const f = () => { if (dead) return res(); const e = Math.min(1, (performance.now() - t0) / 650); p.focus = focus + e * .55; p.lift = ease.io(e) * 4; p.spin = 4 + 2 * e; if (e < 1) requestAnimationFrame(f); else res(); }; f(); });
   api.rise = (ms = 0) => { const n = performance.now(); peds.forEach((p, k) => { p.t0 = n + ms + k * 200; }); };
   api.free = () => { dead = true; peds.forEach(p => { if (p.piv.children[0] && p.piv.children[0].userData.fzpOwn) p.piv.children[0].userData.fzpOwn(); }); own.forEach(o => { try { o.dispose && o.dispose(); } catch (e) { } }); conf.dispose && conf.dispose();
     try { r.dispose(); r.forceContextLoss && r.forceContextLoss(); } catch (e) { } r.domElement.remove(); };
