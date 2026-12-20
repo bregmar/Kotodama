@@ -10,12 +10,24 @@
   const K = window.K || (window.K = {}); const E = K.rpgPx; if (!E) return;
   const { Px, ramp, HX, mix, clamp, hash, C, POSES, ANIMS, GX, GY } = E;
   const KAGE = '#2a1f55';
-  const kr = (h, k = .55) => ramp(h, [KAGE, k]); // rampa teñida de sombra (violeta)
+  const kr = (h, k = .55) => ramp(h, [KAGE, k * .65]); // rampa teñida de sombra (violeta)
   const GLOW = [255, 214, 120], GLOW2 = [255, 255, 230], MOUTH = [24, 12, 30];
   const META = {}, FOES = {}, PAINT = {}, SEALS = {};
   E.FOES = FOES; E.FMETA = META;
   // ojos de sombra: brillan; face 1 = dolor (rayitas)
-  const geye = (p, x, y, q, w = 3, h = 2, col = GLOW) => { if (q.face === 1) { p.line(x, y, x + w - 1, y + 1, col); return; } p.rr(x, y, w, h, 1, col, { flat: 1 }); p.set(x + (w > 2 ? 1 : 0), y, GLOW2); };
+  const geye = (p, x, y, q, w = 3, h = 2, col = GLOW) => {
+    x = Math.round(x); y = Math.round(y);
+    if (q.face === 1 || q.face === 3) {
+      p.line(x, y, x + w - 1, y + (q.face === 1 ? 1 : 0), col);
+      return;
+    }
+    p.rr(x - 1, y - 1, w + 2, h + 2, 1, [43, 16, 64], { flat: 1 });
+    p.rr(x, y, w, h, 0, col, { flat: 1 });
+    p.line(x, y + h, x + w - 1, y + h, [152, 72, 210]);
+    p.set(x, y, GLOW2);
+    if (w >= 3) p.set(x + w - 2, y + h - 1, MOUTH);
+    if (q.face === 4) p.line(x - 1, y - 1, x + w - 1, y, MOUTH);
+  };
   const fangs = (p, x, y, w, open = 0) => { p.rr(x, y, w, 2 + open, 1, MOUTH, { flat: 1 }); for (let i = 0; i < w; i += 2) p.set(x + i, y, [250, 246, 236]); if (open) for (let i = 1; i < w; i += 3) p.set(x + i, y + 1 + open, [250, 246, 236]); };
 
   E.kr = kr; E.geye = geye; E.fangs = fangs; E.KAGE = KAGE;
@@ -29,7 +41,7 @@
   const base = E.sprite; const SPR = {};
   const tintPx = (p, col, k) => { const c = HX(col), d = p.d; for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; const l = (d[i] * .3 + d[i + 1] * .55 + d[i + 2] * .15) / 255; const t = mix([d[i], d[i + 1], d[i + 2]], mix(c, [255, 255, 255], Math.max(0, l - .55)), k); d[i] = t[0]; d[i + 1] = t[1]; d[i + 2] = t[2]; } };
   const build = (id, opts = {}) => { const key = id + (opts.glow ? 'g' : ''); if (SPR[key]) return SPR[key]; const m = META[id]; const out = {}; const glow = m.glow === undefined ? opts.glow : m.glow;
-    for (const [an, n] of Object.entries(ANIMS)) { out[an] = []; for (let i = 0; i < n; i++) { const p = new Px(m.w, m.h); p.dith = 0; const q = Object.assign({ bob: 0, step: 0, lean: 0, face: 0, an, i, sq: 0 }, POSES[an](i));
+    for (const [an, n] of Object.entries(ANIMS)) { out[an] = []; for (let i = 0; i < n; i++) { const p = new Px(m.w, m.h); p.personaje(true); const q = Object.assign({ bob: 0, step: 0, lean: 0, face: 0, an, i, sq: 0 }, POSES[an](i));
         if (an === 'idle' || an === 'blink') q.sq = q.bob; if (an === 'wind') q.sq = 2; if (an === 'strike') q.sq = -1;
         PAINT[id](p, q, m.gx, m.gy, m); if (m.tint) tintPx(p, m.tint[0], m.tint[1]); p.polish(); p.outline(m.dark || [22, 12, 34], .86, glow); const cv = p.canvas();
         const w = document.createElement('canvas'); w.width = m.w; w.height = m.h; const g = w.getContext('2d'); g.drawImage(cv, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, m.w, m.h); out[an].push({ cv, white: w }); } }
@@ -66,6 +78,12 @@
       p.line(X + l - 2, G - 30 + b, X + l - 11 + sw, G - 34 + b, R.leaf[1]); p.line(X + l + 1, G - 30 + b, X + l + 10 - sw, G - 36 + b, R.leaf[1]);
       p.ell(X + l + 1, G - 31 + b, 2, 2, R.pink);
       // cara
+      // Nervios curvos y capullo a un lado del bulbo.
+      for (let i = 0; i < 3; i++) {
+        p.line(X - 8 + l + 2 * i, G - 21 + b - i, X - 6 + l + 2 * i, G - 24 + b - i, R.leaf[4]);
+      }
+      p.ell(X - 8 + l, G - 26 + b, 3, 3, R.pink);
+      p.line(X - 9 + l, G - 27 + b, X - 8 + l, G - 25 + b, R.pink[0]);
       geye(p, X + 2 + l, G - 19 + b, q); geye(p, X + 8 + l, G - 19 + b, q);
       fangs(p, X + 3 + l, G - 13 + b, 7, q.an === 'strike' || q.an === 'wind' ? 2 : 0);
       // brazo-hoja
@@ -84,6 +102,8 @@
       // ojos grandes
       const ey = G - h * 1.25 + b; if (q.face === 1) { p.line(X + l, ey, X + 3 + l, ey + 2, GLOW); p.line(X + 6 + l, ey, X + 9 + l, ey + 2, GLOW); }
       else { p.ell(X + 2 + l, ey, 3, 3.2, [240, 230, 200], { flat: 1 }); p.ell(X + 9 + l, ey, 3, 3.2, [240, 230, 200], { flat: 1 }); p.rr(X + 2 + l, ey - 1, 2, 3, 0, MOUTH, { flat: 1 }); p.rr(X + 9 + l, ey - 1, 2, 3, 0, MOUTH, { flat: 1 }); p.set(X + 2 + l, ey - 1, GLOW2); p.set(X + 9 + l, ey - 1, GLOW2); }
+      p.line(X - 10 + l, ey + 2, X - 6 + l, ey + 4, R.wet);
+      if (!q.face) for (const dx of [2, 9]) p.set(X + dx + l, ey - 1, GLOW2);
       p.line(X + 3 + l, ey + 5, X + 8 + l, ey + 5 + (q.an === 'strike' ? 2 : 0), MOUTH);
       // burbuja
       if (q.i % 2 === 0) p.ell(X + 8 + l, G - h * 1.8, 1.6, 1.6, R.wet, { flat: 1 }); } });
@@ -96,6 +116,7 @@
       for (let k = 0; k < 9; k++) { const a = k / 9 * 6.283 + (q.i || 0) * .35, r0 = 9, r1 = 15 + (k % 2) * 3; const mx = X + l + Math.cos(a + .2) * (r0 + 3), my = fy + Math.sin(a + .2) * (r0 + 3); p.poly([[X + l + Math.cos(a - .25) * r0, fy + Math.sin(a - .25) * r0], [mx, my], [X + l + Math.cos(a) * r1, fy + Math.sin(a) * r1], [X + l + Math.cos(a + .3) * r0, fy + Math.sin(a + .3) * r0]], R.core); }
       p.ell(X + l, fy, 10, 10, R.core); p.ell(X + l - 2, fy - 2, 5, 5, R.hot);
       // cara traviesa
+      p.poly([[X - 7 + l, fy - 6], [X - 3 + l, fy - 12], [X - 4 + l, fy - 6], [X + l, fy - 7], [X - 6 + l, fy]], R.hot);
       geye(p, X + l + 1, fy - 2, q, 2, 3, MOUTH); geye(p, X + l + 6, fy - 2, q, 2, 3, MOUTH);
       p.line(X + l + 2, fy + 4, X + l + 7, fy + 4, MOUTH); if (q.an === 'strike' || q.an === 'wind') p.rr(X + l + 3, fy + 4, 4, 3, 1, MOUTH, { flat: 1 });
       // rayitos sueltos
@@ -114,6 +135,9 @@
       for (let i = 0; i < 5; i++) p.set(X - 7 + i * 4 + l, G - 30 + b + (i % 2), R.moss[1]);
       // grietas que brillan
       p.line(X - 6 + l, G - 14 + b, X - 2 + l, G - 19 + b, R.crack); p.line(X - 2 + l, G - 19 + b, X - 4 + l, G - 23 + b, R.crack); p.line(X + 8 + l, G - 12 + b, X + 10 + l, G - 17 + b, R.crack);
+      p.line(X - 9 + l, G - 30 + b, X - 5 + l, G - 26 + b, R.crack);
+      p.line(X - 5 + l, G - 26 + b, X - 7 + l, G - 22 + b, R.crack);
+      p.line(X - 7 + l, G - 22 + b, X - 3 + l, G - 20 + b, R.crack);
       geye(p, X + 2 + l, G - 27 + b, q, 3, 2, R.crack); geye(p, X + 8 + l, G - 27 + b, q, 3, 2, R.crack); p.line(X + 1 + l, G - 29 + b, X + 5 + l, G - 28 + b, R.dk[0]); p.line(X + 7 + l, G - 28 + b, X + 11 + l, G - 29 + b, R.dk[0]);
       p.line(X + 4 + l, G - 22 + b, X + 9 + l, G - 22 + b, MOUTH);
       const a = q.arm == null ? .9 : q.arm; p.cap(X + 12 + l, G - 22 + b, X + 12 + l + Math.cos(a) * 9, G - 22 + b + Math.sin(a) * 9, 4, R.st); p.ell(X + 12 + l + Math.cos(a) * 10, G - 22 + b + Math.sin(a) * 10, 4.5, 4.5, R.dk); } });
@@ -129,6 +153,8 @@
     p.ell(x + 1 * S, fy, 6 * S, 5.5 * S, R.k); p.ell(x + 8 * S, fy - 1 * S, 6 * S, 5.5 * S, R.y);
     p.line(x + 10 * S, fy - 6 * S, x + 13 * S, fy - 11 * S, R.k[2]); p.line(x + 6 * S, fy - 6 * S, x + 7 * S, fy - 11 * S, R.k[2]); p.set(x + 13 * S, fy - 12 * S, R.ink[4]); p.set(x + 7 * S, fy - 12 * S, R.ink[4]);
     if (S > 1.5) { if (q.face === 1) p.line(x + 8 * S, fy - 2 * S, x + 11 * S, fy - 1 * S, [255, 240, 140]); else { p.ell(x + 10 * S, fy - 2 * S, 2.2 * S, 2.6 * S, [255, 240, 140], { flat: 1 }); p.ell(x + 10.6 * S, fy - 2 * S, 1 * S, 1.8 * S, MOUTH, { flat: 1 }); p.set(x + 9.4 * S, fy - 3.4 * S, GLOW2); } } else geye(p, x + 9 * S, fy - 3 * S, q, Math.round(3 * S), Math.round(3 * S), [255, 240, 140]); p.line(x + 9 * S, fy + 2 * S, x + 12 * S, fy + 2 * S, MOUTH);
+    p.line(x + 4 * S, fy + S, x + 6 * S, fy + 2 * S, [238, 111, 66]);
+    p.line(x - 3 * S, fy - 4 * S, x - 2 * S, fy, R.y[4]);
     // gotas de tinta que caen
     for (let k = 0; k < 2; k++) p.ell(x - 10 * S + k * 5 * S, fy + 10 * S + ((q.i || 0) + k) % 3 * 2, 1.3 * S, 1.8 * S, R.ink);
     // patitas
@@ -165,12 +191,17 @@
     const eh = (o.ear || 10) * .95; p.poly([[hx - 6 * S, hy - 3 * S], [hx - 5 * S, hy - eh * S], [hx - 1 * S, hy - 5 * S]], R.fur); p.poly([[hx - 5 * S, hy - 4 * S], [hx - 4.5 * S, hy - (eh - 2) * S], [hx - 2.5 * S, hy - 5 * S]], R.nose, { flat: 0 });
     p.poly([[hx, hy - 5 * S], [hx + 2 * S, hy - (eh + .5) * S], [hx + 5 * S, hy - 4 * S]], R.fur); p.poly([[hx + 1 * S, hy - 5 * S], [hx + 2 * S, hy - (eh - 1.5) * S], [hx + 3.5 * S, hy - 4.5 * S]], R.nose, { flat: 0 });
     if (o.tuft) { p.line(hx - 5 * S, hy - eh * S, hx - 5 * S, hy - (eh + 3) * S, R.spot[2]); p.line(hx + 2 * S, hy - (eh + .5) * S, hx + 2 * S, hy - (eh + 3.5) * S, R.spot[2]); }
-    p.ell(hx, hy, 8 * S, 7 * S, R.fur); p.ell(hx - 4.5 * S, hy + 3.5 * S, 4 * S, 3.2 * S, R.belly); // mejilla con pelo claro
+    p.ell(hx, hy, 8.6 * S, 7.8 * S, R.fur); p.ell(hx - 4.5 * S, hy + 3.5 * S, 4 * S, 3.2 * S, R.belly); // mejilla con pelo claro
     const sn = o.snout || 3.6; p.ell(hx + 5 * S, hy + 2.5 * S, sn * S, 2.8 * S, R.belly); p.poly([[hx + (4 + sn) * S, hy + .5 * S], [hx + (6.5 + sn * .5) * S, hy + .5 * S], [hx + (5.5 + sn * .5) * S, hy + 2 * S]], R.nose, { flat: 0 });
     p.line(hx + 6 * S, hy + 3 * S, hx + 6 * S, hy + 4 * S, R.spot[0]);
     if (o.mask) o.mask(p, hx, hy);
     // ojo almendrado con pupila de rendija y ceja
     const EC = o.eye || GLOW; if (q.face === 1) { p.line(hx + 1, hy - 2, hx + 4, hy - 1, EC); } else { p.line(hx + 1, hy - 2, hx + 4, hy - 2, EC); p.line(hx + 1, hy - 1, hx + 4, hy - 1, EC); p.set(hx + 3, hy - 2, [20, 10, 20]); p.set(hx + 3, hy - 1, [20, 10, 20]); p.set(hx + 1, hy - 2, [255, 255, 255]); p.line(hx, hy - 3, hx + 4, hy - 4, R.spot[0]); }
+    for (const lado of [-1, 1]) {
+      p.line(hx - 3 * S, hy + 3 * S, hx - 9 * S, hy + (3 + lado * 2) * S, R.belly[4]);
+    }
+    p.line(hx - 5 * S, hy - 5 * S, hx - 3 * S, hy - 2 * S, R.spot[1]);
+    if (!q.face) p.set(hx + 2, hy - 2, GLOW2);
     // boca: abierta con colmillos al morder/rugir
     if (q.arm != null && q.arm < 0 || atk || wnd) { p.poly([[hx + 3 * S, hy + 4 * S], [hx + (6 + sn) * S, hy + 4 * S], [hx + 5 * S, hy + 7 * S]], [60, 16, 34], { flat: 1 }); p.set(hx + 4 * S, hy + 5 * S, [250, 250, 240]); p.set(hx + (5 + sn) * S, hy + 4 * S + 1, [250, 250, 240]); }
     if (o.extra) o.extra(p, q, X, G, hx, hy, b, l); };
@@ -291,7 +322,7 @@
     seal: { w: ['corte', 'golpe'], s: ['magia'], nombre: 'Kagami-gitsune, reflejo de Hoshi' },
     paint: (p, q, X, G) => { const T = ['#ff9ad8', .15]; const R = { fur: ramp('#f4eef0', T), belly: ramp('#ffffff', T), spot: ramp('#e03a4a'), nose: ramp('#3a2a3a'), tail: ramp('#fff6f8', T) };
       cat4(p, q, X - 2, G, { R, ear: 12, snout: 4.4, eye: [255, 120, 160],
-        tails: (p, q, X, G, b, tw) => { for (let k = 0; k < 3; k++) { const a = -2.2 - k * .35 + tw * .05; const tx = X - 14 + Math.cos(a) * 12, ty = G - 18 + b + Math.sin(a) * 12; p.cap(X - 13, G - 18 + b, tx, ty, 3.4, R.tail, { r1: 4 }); p.ell(tx + Math.cos(a) * 2, ty + Math.sin(a) * 2, 3, 3, ramp('#ffd0e8')); } },
+        tails: (p, q, X, G, b, tw) => { for (let k = 0; k < 3; k++) { const a = -2.2 - k * .35 + tw * .05; const tx = X - 13 + Math.cos(a) * 10, ty = G - 18 + b + Math.sin(a) * 12; p.cap(X - 13, G - 18 + b, tx, ty, 3.4, R.tail, { r1: 4 }); p.ell(tx + Math.cos(a) * 2, ty + Math.sin(a) * 2, 3, 3, ramp('#ffd0e8')); } },
         mask: (p, hx, hy) => { p.line(hx - 2, hy - 4, hx + 2, hy - 6, R.spot[3]); p.line(hx + 4, hy - 4, hx + 6, hy - 1, R.spot[3]); p.set(hx + 3, hy + 2, R.spot[3]); },
         extra: (p, q, X, G, hx, hy, b) => { // espejito redondo al cuello con destello
           p.ell(hx - 6, hy + 8, 3, 3, ramp('#e0c060')); p.ell(hx - 6, hy + 8, 2, 2, [200, 240, 255], { flat: 1 }); p.set(hx - 7, hy + 7, [255, 255, 255]); } }); } });
@@ -345,6 +376,8 @@
       // constelación interior: puntos y líneas
       const dots = [[-6, -8], [0, -3], [5, -6], [3, 4], [-4, 5]]; for (let k = 0; k < dots.length - 1; k++) p.line(x + dots[k][0], fy + dots[k][1], x + dots[k + 1][0], fy + dots[k + 1][1], [110, 140, 230]);
       dots.forEach(([dx, dy], k) => { p.set(x + dx, fy + dy, R.st); if (k % 2 === 0) { p.set(x + dx + 1, fy + dy, R.lt); p.set(x + dx, fy + dy + 1, R.lt); } });
+      p.line(x - 6, fy - 4, x - 1, fy - 12, [125, 227, 255]);
+      p.line(x + 1, fy - 10, x + 3, fy - 6, [243, 238, 255]);
       // cara
       if (q.face === 1) { p.line(x - 3, fy - 1, x - 1, fy, R.st); p.line(x + 2, fy - 1, x + 4, fy, R.st); } else { p.rr(x - 3, fy - 2, 2, 3, 1, R.st, { flat: 1 }); p.rr(x + 2, fy - 2, 2, 3, 1, R.st, { flat: 1 }); }
       if (q.an === 'strike' || q.an === 'wind') p.ell(x + .5, fy + 3, 1.6, 1.4, MOUTH, { flat: 1 });
@@ -365,6 +398,8 @@
       const hx = X + 2 + l, hy = G - 37 + b; p.poly([[hx - 6, hy - 3], [hx - 5, hy - 10], [hx - 1, hy - 5]], R.fur); p.poly([[hx + 2, hy - 5], [hx + 5, hy - 11], [hx + 7, hy - 3]], R.fur);
       p.ell(hx, hy, 7.5, 6.5, R.fur); p.ell(hx + 3, hy + 3, 4, 2.6, R.sk);
       p.rr(hx - 6, hy - 3, 14, 4, 2, R.mask); // antifaz
+      p.line(hx - 6, hy + 1, hx - 9, hy + 4, [230, 60, 83]);
+      p.line(hx - 6, hy, hx - 12, hy + 1, [255, 141, 73]);
       geye(p, hx + 1, hy - 2, q, 2, 2); geye(p, hx + 5, hy - 2, q, 2, 2);
       p.line(hx + 6, hy + 3, hx + 10, hy + 2, R.sk[1]); p.line(hx + 6, hy + 4, hx + 10, hy + 5, R.sk[1]);
       // tenugui en la cabeza anudado bajo la nariz (clásico ladrón)

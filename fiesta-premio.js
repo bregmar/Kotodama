@@ -78,16 +78,25 @@ const stage = (host, items) => {
     // ancho visible en z = 0 para que cada pedestal quede sobre su tramo de la barra
     const vis = 2 * Math.tan(cam.fov * Math.PI / 360) * CD * cam.aspect; W.w = vis; peds.forEach((p, k) => { p.x = (MID[k] - .5) * vis; p.g.position.x = p.x; });
     const sz = Math.min(1, vis / 8.4); peds.forEach(p => p.g.scale.setScalar(sz)); W.sz = sz; };
+  let revelacion = null;
   const api = { cam, sc, peds, burst, W, alive: () => !dead, pace: 1 };
   const loop = (now) => { if (dead) return; requestAnimationFrame(loop); layout(); const dt = Math.min(.05, (now - last) / 1000); last = now; const t = now / 1000;
+    // El pulso y el confeti siguen el reloj de esta escena y terminan con ella.
+    const fase = revelacion ? Math.min(1, (now - revelacion.inicio) / 1150) : 1;
+    if (revelacion && !revelacion.lanzado && fase >= .34) {
+      revelacion.lanzado = true;
+      burst(revelacion.k);
+    }
+    const pulso = Math.sin(Math.PI * Math.max(0, fase)) ** 2;
     peds.forEach((p, k) => { p.pop = p.t0 == null ? 1 : Math.max(-1, Math.min(1, (now - p.t0) / 480)); const e = p.pop <= 0 ? 0 : ease.back(Math.min(1, p.pop)); p.g.position.y = -2.2 * (1 - (p.pop <= 0 ? 0 : Math.min(1, ease.out(Math.min(1, p.pop * 1.4))))); p.piv.scale.setScalar(Math.max(.001, e * (1 + p.focus * .55)));
       p.piv.position.y = 1.45 + Math.sin(t * 2 + k) * .07 + p.focus * .55; p.piv.rotation.y += dt * (.7 + p.focus * 1.8 + p.spin); p.spin = (p.spin || 0) * Math.pow(.25, dt);
-      const L = p.lit; p.halo.material.opacity = L * (.55 + Math.sin(t * 5) * .08); p.halo.scale.setScalar(2.4 + L * 1 + p.focus * 1.4); p.rays.material.opacity = L * (.35 + p.focus * .4); p.rays.material.rotation = t * .5; p.rays.scale.setScalar(2.6 + p.focus * 2.6);
+      const brillo = revelacion && revelacion.k === k ? pulso : 0;
+      const L = p.lit * (1 + .23 * brillo); p.halo.material.opacity = L * (.55 + Math.sin(t * 5) * .08); p.halo.scale.setScalar(2.4 + L * 1 + p.focus * 1.4); p.rays.material.opacity = L * (.35 + p.focus * .4); p.rays.material.rotation = t * .5; p.rays.scale.setScalar(2.6 + p.focus * 2.6 + brillo * .7);
       p.sh.material.opacity = L * .32; p.rimM.emissiveIntensity = L * .9; const it = p.piv.children[0]; if (it && it.userData.fit) it.userData.fit(); if (it && it.userData.tick) { try { it.userData.tick(t, dt); } catch (e) { it.userData.tick = null; } } });
     if (conf.visible) { let any = false; CP.forEach((c, j) => { c.v.y -= 7 * dt; c.v.multiplyScalar(Math.pow(.6, dt)); c.p.addScaledVector(c.v, dt); c.r.x += c.w * dt; c.r.y += c.w * .7 * dt; if (c.p.y > -1) any = true; Mx.position.copy(c.p); Mx.rotation.set(c.r.x, c.r.y, c.r.z); Mx.updateMatrix(); conf.setMatrixAt(j, Mx.matrix); }); conf.instanceMatrix.needsUpdate = true; if (!any) conf.visible = false; }
-    const kk = 1 - Math.pow(.02, dt); camX += (tgX - camX) * kk; camZ += (tgZ - camZ) * kk; camY += (tgY - camY) * kk; cam.position.set(camX, camY, camZ); cam.lookAt(camX * .9, 1.2, 0);
+    const kk = 1 - Math.pow(.02, dt); camX += (tgX - camX) * kk; camZ += (tgZ - camZ) * kk; camY += (tgY - camY) * kk; cam.position.set(camX, camY - .16 * pulso, camZ); cam.lookAt(camX * .9, 1.2, 0);
     r.render(sc, cam); };
-  api.focus = (k) => { const p = peds[k]; if (lw > 500) { tgX = p.x * .2; tgZ = CD * .88; tgY = 1.9; } /* en el celular no se mueve: no se corta ningún pedestal */ peds.forEach((q, j) => { q.focusT = j === k ? 1 : 0; }); const t0 = performance.now(); const f = () => { if (dead) return; const e = ease.io(Math.min(1, (performance.now() - t0) / 900)); peds.forEach(q => q.focus = q.focusT ? e : 0); if (e < 1) requestAnimationFrame(f); }; f(); p.spin = 9; };
+  api.focus = (k) => { if (k) revelacion = { k, inicio: performance.now() }; const p = peds[k]; if (lw > 500) { tgX = p.x * .2; tgZ = CD * .88; tgY = 1.9; } /* en el celular no se mueve: no se corta ningún pedestal */ peds.forEach((q, j) => { q.focusT = j === k ? 1 : 0; }); const t0 = performance.now(); const f = () => { if (dead) return; const e = ease.io(Math.min(1, (performance.now() - t0) / 900)); peds.forEach(q => q.focus = q.focusT ? e : 0); if (e < 1) requestAnimationFrame(f); }; f(); p.spin = 5; };
   api.unfocus = () => { tgX = 0; tgZ = CD; tgY = 2.0; peds.forEach(q => q.focus = 0); };
   api.light = (k, v = 1) => { const p = peds[k]; const t0 = performance.now(), a = p.lit; const f = () => { if (dead) return; const e = Math.min(1, (performance.now() - t0) / 260); p.lit = a + (v - a) * e; if (e < 1) requestAnimationFrame(f); }; f(); if (v > a) p.spin = 6; };
   api.fly = (k) => new Promise(res => { const p = peds[k], t0 = performance.now(); const y0 = p.piv.position.y; const f = () => { if (dead) return res(); const e = Math.min(1, (performance.now() - t0) / 650); p.focus = 1 + e * 1.4; p.piv.position.y = y0 + ease.io(e) * 4; p.spin = 14; if (e < 1) requestAnimationFrame(f); else res(); }; f(); });
@@ -163,8 +172,8 @@ const result = async (i, r, top, low) => { const s = S(); if (!s) return null; c
   await new Promise(res => { const f = () => { if (!o.isConnected) return res(); const q = Math.min(1, (performance.now() - t0) / D), e = 1 - Math.pow(1 - q, 2.4), v = goal * e; setMeter(o, v); const n = Math.floor(v * 24); if (n !== last) { last = n; tone(380 + n * 34, 0, .05, 'square', .022); }
       const z = v >= ZONES[2] ? 2 : v >= ZONES[1] ? 1 : 0; if (z !== lastZ) { if (lastZ >= 0) { st && st.light(lastZ, .25); litLbl(o, lastZ, false); } lastZ = z; st && st.light(z, 1); litLbl(o, z); if (z) { bell([659, 988][z - 1], 0, .7, .07); J && J.flash && J.flash(90, z === 2 ? '#fff3b0' : '#ffffff'); o.classList.remove('bump'); void o.offsetWidth; o.classList.add('bump'); } }
       if (q < 1) requestAnimationFrame(f); else res(); }; f(); });
-  stop(); o.querySelector('.fzpc-meter').classList.add('done'); await sleep(450); const z = k ? (k === top ? 2 : 1) : 0;
-  [0, 1, 2].forEach(j => { if (j !== z) { st && st.light(j, 0); litLbl(o, j, false); } }); st && st.focus(z); st && setTimeout(() => st.burst(z), z ? 250 : 99999);
+  stop(); o.querySelector('.fzpc-meter').classList.add('done'); await sleep(690); const z = k ? (k === top ? 2 : 1) : 0;
+  [0, 1, 2].forEach(j => { if (j !== z) { st && st.light(j, 0); litLbl(o, j, false); } }); st && st.focus(z);
   if (k) { const gold = z === 2; o.classList.add(gold ? 'fzpc-gold' : 'fzpc-silver'); J && J.flash && J.flash(160, gold ? '#fff3b0' : '#ffffff'); stamp(o, gold ? '見事' : '良', gold ? 'fzpc-sg' : 'fzpc-ss');
     [523, 659, 784, 1047, 1319].forEach((f, j) => tone(f, j * .08, .35, 'triangle', .07)); J && J.sparkle && J.sparkle(); say(gold ? 'mayor' : 'bien');
     try { J.voice(i, 'yay'); G.FZK.act(p.obj, 'cheer', 2); s.st.confetti && s.st.confetti(p.obj.position.clone().add(new (T().Vector3)(0, 3, 0)), gold ? 80 : 40); } catch (e) { }

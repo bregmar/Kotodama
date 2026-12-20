@@ -3,3 +3,34 @@
 ## 2026-12-20 · [PR #300](https://github.com/bregmar/Kotodama/pull/300) · Fiesta · Matas, flores y compatibilidad con el césped de #301
 
 Ajusté el tinte por zonas, las flores y las normales de las matas en fiesta-lindo.js. Comprobé en Sensō-ji que la integración de #301 ya no oscurece el reverso de las hojas. Para Claude, conservar esta entrada al unir el registro de #302 y siguientes. Quedan por comprobar los demás tableros y el rendimiento en iPad físico.
+## 2026-12-20 · [PR #302](https://github.com/bregmar/Kotodama/pull/302) · Combate: encuadre de impacto en Arena y tajos de luz en el RPG
+
+Ajusté el remate de poderes y definitivos de Arena, la pausa y los tajos del RPG, los combos y la presentación de jefes. Capturas aisladas de tres tamaños. Pendiente comprobar partidas completas con vídeo, modelos 3D y FPS en dispositivo.
+
+## 2026-12-20 · [PR #303](https://github.com/bregmar/Kotodama/pull/303) · Fiesta: ritmo del duelo, premios, estrella dorada y proclamación del campeón
+
+Ajusté las pausas del duelo, premio, estrella y campeón, las ondas de luz, el confeti y la continuidad de cámara. Pruebas aisladas con capturas. Pendiente validar la partida completa con sonido, salto de escenas y rendimiento en iPad.
+
+## 2026-12-20 · [PR #304](https://github.com/bregmar/Kotodama/pull/304) · RPG: expresiones, siluetas y materiales de héroes, sombras y jefes
+
+Trabajé en el pintor y las siluetas de 14 héroes, 20 enemigos y 22 jefes o fases. Adjunté 56 láminas de seis poses por versión. Las cuatro páginas de prueba pasaron en Chromium a tres tamaños. Pendiente comprobar los extremos de los jefes grandes, la lectura con efectos y Safari físico.
+
+## 2026-12-20 · [PR #305](https://github.com/bregmar/Kotodama/pull/305) · RPG · Movimiento, estelas de armas, espada definitiva y entrada de jefes
+
+Ajusté desplazamiento, estelas, espada, impactos y entrada de jefes. La prueba de suelo cubrió cero píxeles opacos de personajes en las tres vistas. Para Claude, revisar después de #304 y validar en Safari de iPad. Pendientes interfaz de turnos e invocaciones.
+
+## 2026-12-20 · [PR #306](https://github.com/bregmar/Kotodama/pull/306) · RPG · Orden de turnos y precisión al atacar y defender
+
+Añadí previsión de turno, ajuste de precisión, indicadores y transición del nombre del poder. Probé el combate automático en Chromium. Para Claude, revisar tras #305 conservando el historial de #302 a #305. Revisar #300 por separado junto al césped de #301. Pendientes Safari físico, mandos y transiciones propias de cada invocación.
+
+## 2026-12-20 · [PR #307](https://github.com/bregmar/Kotodama/pull/307) · Fiesta · La mandíbula acompaña las voces en español e inglés
+
+Sincronicé la mandíbula de las 11 caras de Fiesta con boca medida a la intensidad de sus voces. Probé Kitsune en español y Zumian en inglés en Chromium, con cortes y pausas. Para Claude, integrar tras #306 junto a los otros cambios paralelos conservando las entradas del registro. Pendientes medir las bocas restantes y verificar latencia en iPad y Bluetooth.
+
+## 2026-12-20 · [PR #319](https://github.com/bregmar/Kotodama/pull/319) · Fiesta y Arena · Reflejos que siguen la cámara y parpadeos suaves
+
+Reuní reflejos por ojo, ajusté su respuesta al giro y suavicé el parpadeo. Las cinco caras de Fiesta sin boca medida acompañan la voz con la mirada. Probé seis modelos de Fiesta y Alci0 de Arena. Para Claude, conservar esta entrada tras #307. Pendientes las caras sin mediciones y el rendimiento en iPad.
+
+## 2026-12-20 · [PR #322](https://github.com/bregmar/Kotodama/pull/322) · Fiesta · Transición de voces al cambiar de personaje
+
+Ajusté el volumen por frase y suavicé el cambio de voz en español e inglés. Probé doce tomas para medir niveles y dos cortes con AudioContext sin cambiar grabaciones. Para Claude, integrar tras #319. Pendiente escuchar mezcla con música y efectos en Safari de iPad y auriculares.

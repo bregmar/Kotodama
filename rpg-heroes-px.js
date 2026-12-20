@@ -10,12 +10,29 @@
   const K = window.K || (window.K = {}); const E = K.rpgPx; if (!E) return;
   const { ramp, HX, mix, GX, GY, C } = E;
   const EYE = [30, 20, 38], WH = [252, 250, 244], BLUSH = [246, 150, 160];
-  // ojos grandes de chibi: 2 px de ancho, brillo arriba; face 1 = dolor (> <), 2 = feliz (^ ^)
+  // ojos grandes de chibi: iris de tres píxeles, brillo arriba; face 1 = dolor (> <), 2 = feliz (^ ^)
   const eye = (p, x, y, face, h = 4, col = EYE) => { x = Math.round(x); y = Math.round(y);
     if (E.eyeX && E.eyeX(p, x, y, face, h, col, WH)) return;
     if (face === 1) { p.line(x - 1, y, x + 1, y + 1, col); p.line(x - 1, y + 2, x + 1, y + 1, col); return; }
     if (face === 2) { p.set(x - 1, y + 2, col); p.set(x, y + 1, col); p.set(x + 1, y + 1, col); p.set(x + 2, y + 2, col); return; }
     for (let j = 0; j < h; j++) { p.set(x, y + j, col); p.set(x + 1, y + j, col); } p.set(x, y, WH); p.set(x + 1, y + h - 1, mix(col, [120, 120, 170], .5)); };
+  // El ribete se dibuja en el eje del antebrazo y gira con el puño.
+  const manga = (p, x, y, A, radio, tela) => {
+    const dx = Math.cos(A.a), dy = Math.sin(A.a);
+    p.cap(x, y + 1, A.hx, A.hy + 1, radio + .35, [56, 31, 69], { flat: 1 });
+    p.cap(x, y, A.hx, A.hy, radio, tela);
+    for (const d of [4, 3]) {
+      const u = A.hx - dx * d, v = A.hy - dy * d, r = radio - .5;
+      p.line(u - dy * r, v + dx * r, u + dy * r, v - dx * r, d === 4 ? tela[0] : [255, 205, 111]);
+    }
+  };
+  // Tres pliegues en abanico, sobre la tela o las plumas de la sien.
+  const mechon = (p, x, y, c) => {
+    for (let i = 0; i < 3; i++) {
+      p.line(x - 8, y + i * 2, x - 5 + i, y + i * 2 + 2, c[1]);
+      p.line(x - 9, y + i * 2, x - 6, y + i * 2 + 1, c[4]);
+    }
+  };
   const blush = (p, x, y) => { p.set(x, y, BLUSH); p.set(x + 1, y, BLUSH); };
   // brazo de adelante: devuelve la mano y el ángulo del objeto que sostiene (como la katana de Kaito)
   const armOf = (q, sx, sy, len = 8, def = .9) => { const a = (q.arm == null ? def : q.arm) + (q.armD || 0); return { a, hx: sx + Math.cos(a) * len, hy: sy + Math.sin(a) * len, ba: a + (q.blade == null ? -1.25 : q.blade) }; };
@@ -53,7 +70,9 @@
     if (casting(q)) shaku();
     // cabeza de cuervo
     const hx = X + 2 + l, hy = G - 38 + b;
-    p.ell(hx, hy, 10.5, 9.8, R.blk);
+    p.ell(hx, hy + 1, 11.5, 10.5, [59, 27, 63], { flat: 1 });
+    p.ell(hx, hy, 11.5, 10.5, R.blk);
+    mechon(p, hx, hy, R.blk);
     for (let i = 0; i < 3; i++) p.cap(hx - 3 + i * 2, hy - 9, hx - 6 + i * 3, hy - 14 - i, 1.3, R.blk, { r1: .7 }); // copete
     p.cap(hx - 10, hy - 1, hx - 13, hy + 3, 1.6, R.blk, { r1: .8 });
     // tokin (gorrito de yamabushi)
@@ -65,6 +84,10 @@
     else if (q.face === 1) { eye(p, hx + 1, hy - 3, 1); eye(p, hx + 7, hy - 3, 1); }
     else if (q.face === 2) { eye(p, hx + 0, hy - 3, 2); eye(p, hx + 7, hy - 3, 2); }
     else { p.rr(hx + 2, hy - 3, 2, 3, 0, EYE, { flat: 1 }); p.rr(hx + 8, hy - 3, 2, 3, 0, EYE, { flat: 1 }); p.set(hx + 2, hy - 3, WH); p.set(hx + 8, hy - 3, WH); p.line(hx - 2, hy - 7, hx + 3, hy - 6, R.dk[0]); p.line(hx + 6, hy - 6, hx + 10, hy - 7, R.dk[0]); }
+    if (!q.face || q.face === 4) {
+      eye(p, hx + 2, hy - 3, q.face, 4);
+      eye(p, hx + 8, hy - 3, q.face, 4);
+    }
     // pico
     p.poly([[hx + 2, hy + 2], [hx + 9, hy + 1], [hx + 15, hy + 5], [hx + 8, hy + 7], [hx + 3, hy + 6]], R.beak); p.line(hx + 4, hy + 5, hx + 13, hy + 5, R.beak[0]); p.set(hx + 7, hy + 2, R.beak[1]);
     if (q.face === 2) p.poly([[hx + 5, hy + 6], [hx + 12, hy + 6], [hx + 8, hy + 8]], [200, 70, 80], { flat: 1 });
@@ -72,12 +95,13 @@
   // (bastón de Kurogane, se dibuja antes o después de la cabeza)
   function shakuOf(p, q, R, X, G, b, l) { return () => {
     const sx = X + 2 + l, sy = G - 25 + b, A = armOf(q, sx, sy, 8, .9); const ba = A.ba - .15;
-    const [ux, uy] = dirp(ba, 1); const tx = A.hx + ux * 22, ty = A.hy + uy * 22, bx2 = A.hx - ux * 14, by2 = A.hy - uy * 14;
+    const [ux, uy] = dirp(ba, 1); const alcance = Math.min(22, (62 - A.hx) / Math.max(.1, ux), (61 - A.hy) / Math.max(.1, uy));
+    const tx = A.hx + ux * alcance, ty = A.hy + uy * alcance, bx2 = A.hx - ux * 14, by2 = A.hy - uy * 14;
     p.line(bx2, by2, tx, ty, R.wood[2], 2); p.line(bx2 + 1, by2, tx + 1, ty, R.wood[3]);
     p.ell(tx + ux * 4, ty + uy * 4, 4.2, 4.2, R.gold, { clip: (x, y) => Math.hypot(x + .5 - tx - ux * 4, y + .5 - ty - uy * 4) > 2.6 });
     p.set(tx + ux * 8, ty + uy * 8, R.gold[4]);
     for (const k of [-1, 1]) { const rx = tx + ux * 3 - uy * 4.5 * k, ry = ty + uy * 3 + ux * 4.5 * k; p.ell(rx, ry, 1.6, 1.6, R.gold, { clip: (x, y) => Math.hypot(x + .5 - rx, y + .5 - ry) > .8 }); }
-    p.cap(sx, sy, A.hx, A.hy, 2.6, R.red); p.ell(A.hx, A.hy, 2.2, 2.2, R.dk);
+    manga(p, sx, sy, A, 2.6, R.red); p.ell(A.hx, A.hy, 2.2, 2.2, R.dk);
     if (casting(q)) orb(p, tx + ux * 4, ty + uy * 4, ramp('#a8c4ff'), 1.6); }; }
 
   // ------------------------------------------------------------------ KAWATARŌ: kappa sanador, caparazón, plato de agua en la cabeza, cuenco de agua y pepino
@@ -100,7 +124,9 @@
     p.cap(X + 3 + l * .3, G - 12 + b, X + 4 + s * 4, G - 4, 3, R.grn); p.ell(X + 5 + s * 4, G - 2, 4.5, 2, R.dgr); p.set(X + 8 + s * 4, G - 1, R.dgr[4]);
     // cabeza
     const hx = X + 3 + l, hy = G - 38 + b;
-    p.ell(hx, hy, 10.5, 9.5, R.grn);
+    p.ell(hx, hy + 1, 11.5, 10.2, [59, 27, 63], { flat: 1 });
+    p.ell(hx, hy, 11.5, 10.2, R.grn);
+    mechon(p, hx, hy, R.grn);
     // pelo corto en flecos alrededor del plato
     for (let i = 0; i < 7; i++) { const an = Math.PI + .25 + i * .44; p.cap(hx + Math.cos(an) * 8, hy - 5 + Math.sin(an) * 3.6, hx + Math.cos(an) * 10.5, hy - 2 + Math.sin(an) * 4, 1.3, R.dgr, { r1: .7 }); }
     // plato (sara) con agua
@@ -113,7 +139,7 @@
     if (q.face === 2 || casting(q)) { p.rr(hx + 4, hy + 5, 6, 2, 1, [200, 70, 80], { flat: 1 }); p.line(hx + 6, hy + 6, hx + 8, hy + 6, [250, 140, 150]); }
     // brazo de adelante con cuenco de agua
     const sx = X + 4 + l, sy = G - 25 + b, A = armOf(q, sx, sy, 8, .8);
-    p.cap(sx, sy, A.hx, A.hy, 2.8, R.grn);
+    manga(p, sx, sy, A, 2.8, R.grn);
     const cx = A.hx + 3, cy = A.hy - 1;
     p.ell(cx, cy, 5, 3, R.wood, { clip: (x, y) => y >= cy - .5 }); p.ell(cx, cy - .3, 4, 1.2, R.wtr, { flat: 0 }); p.line(cx - 2, cy - 1, cx, cy - 1, R.wtr[4]);
     if (casting(q) || Math.sin(sw) > .9) { p.set(cx + 1, cy - 3, R.wtr[4]); p.set(cx - 1, cy - 4, R.wtr[3]); }
@@ -142,7 +168,9 @@
     // orejas
     p.poly([[hx - 8, hy - 3], [hx - 8, hy - 17], [hx - 1, hy - 7]], R.fur); p.poly([[hx - 6.5, hy - 5], [hx - 7, hy - 14], [hx - 3, hy - 7]], R.ear);
     p.poly([[hx + 1, hy - 7], [hx + 6, hy - 18], [hx + 9, hy - 4]], R.fur); p.poly([[hx + 3, hy - 7], [hx + 6, hy - 15], [hx + 7, hy - 6]], R.ear);
-    p.ell(hx, hy, 10, 8.6, R.fur);
+    p.ell(hx, hy + 1, 11.0, 9.3, [59, 27, 63], { flat: 1 });
+    p.ell(hx, hy, 11.0, 9.3, R.fur);
+    mechon(p, hx, hy, R.fur);
     // hocico
     p.poly([[hx + 4, hy - 1], [hx + 14, hy + 3], [hx + 12, hy + 6], [hx + 3, hy + 6]], R.fur); p.ell(hx + 13.5, hy + 3.5, 1.4, 1.2, [40, 30, 40], { flat: 1 });
     // mejillas esponjosas
@@ -161,7 +189,7 @@
     p.line(A.hx - ux * 3, A.hy - uy * 3, tx, ty, R.red[2], 2); p.line(A.hx - ux * 3, A.hy - uy * 3 - 1, tx, ty - 1, R.red[4], 1);
     p.line(A.hx + ux * 3 - uy * 2, A.hy + uy * 3 + ux * 2, A.hx + ux * 3 + uy * 2, A.hy + uy * 3 - ux * 2, R.gold[3]);
     const jx = tx + ux * 3, jy = ty + uy * 3; p.ell(jx, jy, 3.4, 3.2, ramp('#fbf6e6')); p.poly([[jx - 2.2, jy - 1.5], [jx + 2.2, jy - 1.5], [jx + 1, jy - 6]], ramp('#fbf6e6')); p.set(jx - 1, jy - 1, [255, 255, 255]); p.line(jx - 2, jy + 1, jx + 2, jy + 1, R.gold[3]);
-    p.cap(sx, sy, A.hx, A.hy, 2.4, R.fur); p.ell(A.hx, A.hy, 2.2, 2, R.sh);
+    manga(p, sx, sy, A, 2.4, R.fur); p.ell(A.hx, A.hy, 2.2, 2, R.sh);
     // kitsunebi: llamita que flota a su lado (azul en reposo, naranja al lanzar)
     const fr = casting(q) ? R.fire : R.blue, fx = casting(q) ? tx : X + 14 + l, fy = casting(q) ? ty - 6 : G - 34 + b + Math.sin(sw) * 2;
     p.ell(fx, fy + 1, 2.6, 2.6, fr); p.poly([[fx - 2.4, fy], [fx + 2.4, fy], [fx + Math.sin(sw) * 1.5, fy - 6]], fr); p.set(fx, fy, fr[4]); p.set(fx - 1, fy + 1, [255, 255, 255]); };
@@ -191,7 +219,9 @@
     // peinado: moño grande y lados
     p.ell(hx - 1, hy - 9, 7.5, 5, R.hair); p.ell(hx - 1, hy - 13, 4, 3.2, R.hair); p.line(hx - 4, hy - 11, hx + 2, hy - 11, R.rib[3]);
     p.ell(hx - 8, hy - 1, 4.5, 6, R.hair);
-    p.ell(hx, hy, 9.5, 8.8, R.skin);
+    p.ell(hx, hy + 1, 10.5, 9.5, [59, 27, 63], { flat: 1 });
+    p.ell(hx, hy, 10.5, 9.5, R.skin);
+    mechon(p, hx, hy, R.skin);
     p.poly([[hx - 9, hy - 2], [hx - 6, hy - 9], [hx + 2, hy - 9], [hx + 9, hy - 5], [hx + 9, hy - 2], [hx + 4, hy - 5], [hx - 2, hy - 4], [hx - 6, hy]], R.hair); // flequillo
     // kanzashi: flores rosadas y colgantes dorados
     flower(hx - 6, hy - 10, 2); flower(hx + 4, hy - 11, 2); flower(hx + 7, hy - 8, 1.5);
@@ -230,7 +260,9 @@
     const hx = X + 2 + l, hy = G - 39 + b;
     p.poly([[hx - 9, hy - 2], [hx - 8, hy - 14], [hx - 1, hy - 8]], R.org); p.poly([[hx - 7.5, hy - 5], [hx - 7, hy - 11], [hx - 3, hy - 7]], R.pink);
     p.poly([[hx + 1, hy - 8], [hx + 8, hy - 14], [hx + 9, hy - 2]], R.blk); p.poly([[hx + 3, hy - 7], [hx + 7.5, hy - 11], [hx + 7.5, hy - 5]], R.pink);
-    p.ell(hx, hy, 10.5, 9, R.wht);
+    p.ell(hx, hy + 1, 11.5, 9.7, [59, 27, 63], { flat: 1 });
+    p.ell(hx, hy, 11.5, 9.7, R.wht);
+    mechon(p, hx, hy, R.wht);
     p.ell(hx - 6, hy - 4, 5.5, 5, R.org, { clip: (x, y) => Math.hypot((x + .5 - hx) / 10.5, (y + .5 - hy) / 9) < 1 });
     p.ell(hx + 7, hy - 5, 5, 4.6, R.blk, { clip: (x, y) => Math.hypot((x + .5 - hx) / 10.5, (y + .5 - hy) / 9) < 1 });
     eye(p, hx - 1, hy - 2, q.face); eye(p, hx + 5, hy - 2, q.face);
@@ -244,7 +276,7 @@
     const [ux, uy] = dirp(ba, 1);
     p.line(A.hx - ux * 3, A.hy - uy * 3, A.hx, A.hy, R.blk[2], 2); p.ell(A.hx - ux * 5, A.hy - uy * 5, 1.4, 1.4, R.gold, { clip: (x, y) => Math.hypot(x + .5 - A.hx + ux * 5, y + .5 - A.hy + uy * 5) > .7 });
     p.poly([[A.hx + ux * 1 - uy * 2.2, A.hy + uy * 1 + ux * 2.2], [A.hx + ux * 1 + uy * 2.2, A.hy + uy * 1 - ux * 2.2], [A.hx + ux * 11, A.hy + uy * 11]], R.steel); p.line(A.hx + ux * 2, A.hy + uy * 2, A.hx + ux * 10, A.hy + uy * 10, R.steel[4]);
-    p.cap(sx, sy, A.hx, A.hy, 2.4, R.wht); p.ell(A.hx, A.hy, 2.3, 2.1, R.wht); };
+    manga(p, sx, sy, A, 2.4, R.wht); p.ell(A.hx, A.hy, 2.3, 2.1, R.wht); };
 
   // ------------------------------------------------------------------ RAIJIN: dios del trueno, oni celeste con cuernos, taparrabo de tigre, aro de tambores y baqueta
   C.raijin = (p, q) => { const R = { skin: ramp('#7cc4ec'), dsk: ramp('#4a90c4'), horn: ramp('#c87a3a'), hair: ramp('#3a6ab8'), tig: ramp('#f2a23a'), blk: ramp('#2a2230'), drum: ramp('#c83a32'), head: ramp('#f2e6c8'), gold: ramp('#f2c43a'), wood: ramp('#b07a44'), bolt: ramp('#fff27a'), wht: ramp('#f8f6f0') };
@@ -270,7 +302,9 @@
     // cuernos
     p.cap(hx - 6, hy - 6, hx - 11, hy - 14, 2.2, R.horn, { r1: 1 }); p.cap(hx - 11, hy - 14, hx - 8, hy - 18, 1, R.horn[4], { flat: 1 });
     p.cap(hx + 6, hy - 6, hx + 10, hy - 14, 2.2, R.horn, { r1: 1 }); p.cap(hx + 10, hy - 14, hx + 8, hy - 18, 1, R.horn[4], { flat: 1 });
-    p.ell(hx, hy, 10, 9, R.skin);
+    p.ell(hx, hy + 1, 11.0, 9.7, [59, 27, 63], { flat: 1 });
+    p.ell(hx, hy, 11.0, 9.7, R.skin);
+    mechon(p, hx, hy, R.skin);
     // pelo de nube eléctrica
     for (let i = 0; i < 5; i++) p.poly([[hx - 7 + i * 3, hy - 6], [hx - 6 + i * 3 + (i % 2), hy - 12 - (i % 2) * 2], [hx - 3 + i * 3, hy - 6]], R.hair);
     p.ell(hx - 9, hy - 3, 3, 2.4, R.hair); // patilla de atrás
@@ -284,7 +318,7 @@
     // brazo de adelante con baqueta (bachi)
     const sx = X + 3 + l, sy = G - 25 + b, A = armOf(q, sx, sy, 8, .9); const [ux, uy] = dirp(A.ba, 1);
     p.line(A.hx - ux * 2, A.hy - uy * 2, A.hx + ux * 13, A.hy + uy * 13, R.wood[3], 2); p.ell(A.hx + ux * 14, A.hy + uy * 14, 2.2, 2.2, R.wood);
-    p.cap(sx, sy, A.hx, A.hy, 3, R.skin); p.ell(A.hx, A.hy, 2.6, 2.4, R.skin); p.rr(A.hx - 3, A.hy - 4, 4, 2, 0, R.gold[3], { flat: 1 });
+    manga(p, sx, sy, A, 3, R.skin); p.ell(A.hx, A.hy, 2.6, 2.4, R.skin); p.rr(A.hx - 3, A.hy - 4, 4, 2, 0, R.gold[3], { flat: 1 });
     if (casting(q) || q.arm === .2) { const x0 = A.hx + ux * 15, y0 = A.hy + uy * 15; p.line(x0, y0, x0 + 3, y0 + 4, R.bolt[4]); p.line(x0 + 3, y0 + 4, x0 + 1, y0 + 6, R.bolt[4]); p.line(x0 + 1, y0 + 6, x0 + 5, y0 + 11, R.bolt[3]); } };
 
   // ------------------------------------------------------------------ RYŪJIN: dios dragón del mar, verde con astas, barriga en placas, cola y perla del mar
@@ -311,7 +345,9 @@
     p.poly([[hx - 1.5, hy - 8], [hx + 1.5, hy - 8], [hx, hy - 14]], R.gold); // cuerno del centro
     // aletas de oreja
     p.poly([[hx - 9, hy - 2], [hx - 16, hy - 6], [hx - 14, hy - 1], [hx - 16, hy + 3], [hx - 9, hy + 2]], R.fin);
-    p.ell(hx, hy, 10, 9, R.grn);
+    p.ell(hx, hy + 1, 11.0, 9.7, [59, 27, 63], { flat: 1 });
+    p.ell(hx, hy, 11.0, 9.7, R.grn);
+    mechon(p, hx, hy, R.grn);
     // hocico
     p.ell(hx + 8, hy + 3, 6, 4.4, R.grn); p.set(hx + 11, hy + 1, R.dgr[0]); p.set(hx + 13, hy + 2, R.dgr[0]);
     // bigotes largos de dragón
@@ -322,7 +358,7 @@
     // brazo de adelante con la perla del mar
     const sx = X + 3 + l, sy = G - 25 + b, A = armOf(q, sx, sy, 8, .6); const [ux, uy] = dirp(A.a - .8, 1);
     const px = A.hx + ux * 3 + 2, py = A.hy + uy * 3 - 3;
-    p.cap(sx, sy, A.hx, A.hy, 2.8, R.grn);
+    manga(p, sx, sy, A, 2.8, R.grn);
     if (casting(q) || Math.sin(sw) > .95) p.ell(px, py, 5, 5, R.pearl[4], { flat: 1 });
     p.ell(px, py, 3.6, 3.6, R.pearl); p.set(px - 1, py - 1, [255, 255, 255]); p.set(px - 2, py - 1, [255, 255, 255]);
     p.ell(A.hx, A.hy, 2.5, 2.3, R.grn); p.set(A.hx + 2, A.hy - 2, R.wht[3]); };
@@ -343,14 +379,18 @@
     p.cap(X + 3 + l * .3, G - 11 + b, X + 4 + s * 4, G - 3, 3, R.wht);
     // cabeza ovalada, algo ladeada
     const hx = X + 2 + l, hy = G - 39 + b;
-    p.ell(hx, hy, 10.5, 9.5, R.wht);
+    p.ell(hx, hy + 1, 11.5, 10.2, [59, 27, 63], { flat: 1 });
+    p.ell(hx, hy, 11.5, 10.2, R.wht);
+    mechon(p, hx, hy, R.wht);
     // brote (dos hojas) que se mece
     const lx = hx - 1 + Math.sin(sw) * .8; p.cap(hx - 1, hy - 9, lx, hy - 14, .9, R.grn); p.ell(lx + 3.5, hy - 15, 4, 2, R.leaf); p.ell(lx - 3, hy - 14, 3, 1.6, R.leaf); p.line(lx, hy - 15, lx + 6, hy - 15, R.leaf[4]);
+    p.line(hx - 6, hy - 5, hx - 4, hy - 6, [141, 185, 102]);
+    p.line(hx - 4, hy - 6, hx - 3, hy - 4, [94, 145, 75]);
     // cara simple: ojitos y boca pequeña (kodama clásico, más tierno)
     if (q.face === 1) { eye(p, hx + 1, hy - 1, 1, 3, R.dark); eye(p, hx + 6, hy - 1, 1, 3, R.dark); }
     else if (q.face === 2) { eye(p, hx + 1, hy - 2, 2, 3, R.dark); eye(p, hx + 6, hy - 2, 2, 3, R.dark); }
     else if (q.face >= 3) { eye(p, hx, hy - 1, q.face, 3, R.dark); eye(p, hx + 6, hy - 1, q.face, 3, R.dark); }
-    else { p.rr(hx, hy - 1, 2, 3, 1, R.dark, { flat: 1 }); p.rr(hx + 6, hy - 1, 2, 3, 1, R.dark, { flat: 1 }); p.set(hx, hy - 1, WH); p.set(hx + 6, hy - 1, WH); }
+    else { eye(p, hx, hy - 1, 0, 4, R.dark); eye(p, hx + 6, hy - 1, 0, 4, R.dark); }
     blush(p, hx - 2, hy + 3); blush(p, hx + 8, hy + 3);
     if (q.face === 2) p.rr(hx + 3, hy + 4, 3, 2, 1, [200, 80, 90], { flat: 1 }); else p.line(hx + 3, hy + 5, hx + 5, hy + 5, R.dark);
     // brazo de adelante con rama de sakaki y cascabel
@@ -360,7 +400,7 @@
     for (let i = 0; i < 3; i++) { const lx2 = A.hx + ux * (7 + i * 3.5), ly2 = A.hy + uy * (7 + i * 3.5); const side = i % 2 ? 1 : -1; p.ell(lx2 - uy * 2.6 * side, ly2 + ux * 2.6 * side, 2.4, 1.4, R.leaf); }
     p.ell(tx, ty, 2.6, 2.6, R.leaf);
     p.line(A.hx + ux * 9, A.hy + uy * 9, A.hx + ux * 9, A.hy + uy * 9 + 3, R.red[3]); p.ell(A.hx + ux * 9, A.hy + uy * 9 + 5, 1.8, 1.8, R.gold); p.set(A.hx + ux * 9, A.hy + uy * 9 + 6, R.gold[0]);
-    p.cap(sx, sy, A.hx, A.hy, 2.6, R.wht); p.ell(A.hx, A.hy, 2.4, 2.2, R.wht);
+    manga(p, sx, sy, A, 2.6, R.wht); p.ell(A.hx, A.hy, 2.4, 2.2, R.wht);
     if (casting(q)) for (let k = 0; k < 4; k++) { const an = sw + k * 1.57; p.set(tx + Math.cos(an) * 5, ty + Math.sin(an) * 5, [200, 255, 170]); } };
 
   // ------------------------------------------------------------------ A y UN: leones guardianes (komainu) — A con boca abierta (verde jade), Un con boca cerrada y cuerno (gris piedra)
@@ -383,7 +423,11 @@
     // cabeza con melena rizada
     const hx = X + 2 + l, hy = G - 37 + b;
     for (let i = 0; i < 12; i++) { const an = Math.PI * .35 + i * .43; const mx = hx - 1 + Math.cos(an) * 11, my = hy + Math.sin(an) * 10.5; p.ell(mx, my, 3.6, 3.4, R.mane); p.set(mx - 1, my - 1, R.mane[4]); p.set(mx + 1, my + 1, R.mane[1]); }
-    p.ell(hx + 1, hy, 9.5, 9, R.body);
+    p.ell(hx + 1, hy, 10, 9.5, R.body);
+    mechon(p, hx, hy, R.mane);
+    // Media luna de Un y sol de A.
+    p.ell(hx + 3, hy - 7, 2, 2, R.gold);
+    if (un) p.ell(hx + 4, hy - 8, 1.5, 1.5, R.body);
     // orejas
     p.poly([[hx - 7, hy - 6], [hx - 9, hy - 13], [hx - 2, hy - 8]], R.body); p.poly([[hx + 4, hy - 8], [hx + 9, hy - 13], [hx + 9, hy - 5]], R.body);
     if (un) { p.poly([[hx - 1, hy - 8], [hx + 2, hy - 8], [hx + .5, hy - 16]], R.gold); p.line(hx + .5, hy - 15, hx + .5, hy - 9, R.gold[4]); } // cuerno de Un
@@ -400,7 +444,7 @@
     p.rr(hx - 6, hy + 8, 14, 3, 1, R.red); if (un) { p.ell(hx + 2, hy + 12, 2.6, 2.6, R.gold); p.line(hx + 1, hy + 12, hx + 3, hy + 12, R.gold[0]); } else { p.ell(hx + 2, hy + 12, 2.4, 2.4, R.red); p.set(hx + 1, hy + 11, R.red[4]); }
     // brazo de adelante: zarpa de piedra
     const sx = X + 4 + l, sy = G - 25 + b, A = armOf(q, sx, sy, 8.5, .8);
-    p.cap(sx, sy, A.hx, A.hy, 3.4, R.body); p.ell(A.hx + 1, A.hy, 3.6, 3.4, R.body);
+    manga(p, sx, sy, A, 3.4, R.body); p.ell(A.hx + 1, A.hy, 3.6, 3.4, R.body);
     for (let k = -1; k <= 1; k++) p.set(A.hx + 3, A.hy + k * 1.5, R.dk[1]);
     p.cap(A.hx - 3, A.hy - 4, A.hx - 1, A.hy - 4, 1.2, R.mane); // mechón en la muñeca
     if (casting(q)) orb(p, A.hx + 4, A.hy - 5, un ? ramp('#c8b8ff') : ramp('#a8ffd0'), 2); };
@@ -427,7 +471,9 @@
     const hx = X + 2 + l, hy = G - 38 + b;
     // cresta de fuego (se mece)
     for (let k = 0; k < 6; k++) { const an = -2.5 + k * .28 + Math.sin(sw + k * .6) * .06; const ln = 9 + (k % 3) * 3; p.cap(hx - 1, hy - 5, hx - 1 + Math.cos(an) * ln, hy - 5 + Math.sin(an) * ln, 1.8, k % 2 ? R.yel : R.org, { r1: .7 }); }
-    p.ell(hx, hy, 9.5, 8.8, R.red);
+    p.ell(hx, hy + 1, 10.5, 9.5, [59, 27, 63], { flat: 1 });
+    p.ell(hx, hy, 10.5, 9.5, R.red);
+    mechon(p, hx, hy, R.red);
     // plumas de mejilla
     p.poly([[hx - 8, hy], [hx - 14, hy + 2], [hx - 8, hy + 5]], R.org); p.poly([[hx - 8, hy - 4], [hx - 13, hy - 4], [hx - 8, hy]], R.yel);
     // ojos con pestañas
@@ -441,7 +487,7 @@
     const sx = X + 3 + l, sy = G - 25 + b, A = armOf(q, sx, sy, 8, .9); const [ux, uy] = dirp(A.ba, 1);
     const tx = A.hx + ux * 13, ty = A.hy + uy * 13;
     p.cap(A.hx, A.hy, tx, ty, .9, R.yel, { r1: 2.6 }); p.cap(A.hx + ux * 5, A.hy + uy * 5, tx, ty, .6, R.org, { r1: 1.6 }); p.set(tx, ty, R.wht[4]);
-    p.cap(sx, sy, A.hx, A.hy, 3, R.red); for (let k = 0; k < 3; k++) p.cap(A.hx, A.hy, A.hx - 3 - k * 2, A.hy + 4 + k, 1.4, k % 2 ? R.yel : R.org, { r1: .6 });
+    manga(p, sx, sy, A, 3, R.red); for (let k = 0; k < 3; k++) p.cap(A.hx, A.hy, A.hx - 3 - k * 2, A.hy + 4 + k, 1.4, k % 2 ? R.yel : R.org, { r1: .6 });
     p.ell(A.hx, A.hy, 2.4, 2.2, R.org);
     if (casting(q)) orb(p, tx, ty, R.fire, 2.2); };
 
