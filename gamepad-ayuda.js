@@ -1,7 +1,8 @@
 // gamepad-ayuda.js — qué botón del control hace qué, en las instrucciones y durante cada minijuego (pedido de Mario 2026-12-18).
 // Cada botón se dibuja aquí mismo (SVG propio, sin logos ni emojis): el botón grande con su letra (A, B, X, Y; igual en Switch),
 // y al lado su homólogo de PS5 (✕ ○ □ △ dibujados) y de Xbox (letra de color).
-// El orden sale de gamepad.js: 1er botón en pantalla = A (✕), 2º = B (○), 3º = X (□), 4º = Y (△); palanca y cruceta mueven palanca y flechas.
+// Cada botón en pantalla va con el botón del control que está en el MISMO LUGAR (gamepad.js slots/POS, Mario 2026-12-20):
+// izquierda = Y (□ en PS5, X en Xbox), abajo/centro = B (✕, A), derecha = A (○, B), arriba = X (△, Y). Palanca y cruceta mueven palanca y flechas.
 // - Instrucciones (.fz-mi): una fila «Con control» con cada botón y lo que hace (tabla FZ_GPMAP o, si falta, lo que dice M.how).
 // - Durante el juego: un sello pequeño encima de cada botón en pantalla de quien tiene control conectado.
 (() => {
@@ -12,6 +13,9 @@
 
   // ---------- dibujos ----------
   const LET = ['A', 'B', 'X', 'Y']; // Xbox, por posición: abajo, derecha, izquierda, arriba
+  const STD = ['D', 'R', 'L', 'U']; // lugar de los índices estándar 0-3 (PS5 y Xbox)
+  const NSL = { L: 'Y', D: 'B', R: 'A', U: 'X', '*': 'A' }; // letra de Switch en cada lugar
+  const IDX = { ns: { R: 0, D: 1, U: 2, L: 3, '*': 0 }, ps: { D: 0, R: 1, L: 2, U: 3, '*': 0 }, xb: { D: 0, R: 1, L: 2, U: 3, '*': 0 } }; // índice que entrega el iPad para cada lugar
   const NIN = ['A', 'B', 'X', 'Y']; // Switch: el iPad lo entrega POR LETRA (índice 0 = A); comprobado por Mario en v316 y v327
   const PSC = ['#8cc4ff', '#ff8d9c', '#f5a8e2', '#71e3c2']; // ✕ ○ □ △ (colores propios, pastel)
   const XBC = ['#7fe07a', '#ff6f6f', '#6fb4ff', '#ffd451'];
@@ -22,9 +26,9 @@
 <linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f6fa"/><stop offset="1" stop-color="#8d93a0"/></linearGradient></defs>`;
   const FONT = `font-family="'Arial Rounded MT Bold','Arial Black',system-ui,sans-serif" font-weight="900"`;
   // botón grande: canto dorado + cara de marfil + letra
-  const bigB = (j, cx, cy, r) => `<circle cx="${cx}" cy="${cy + 3}" r="${r}" fill="#2a1506"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#r)" stroke="#2a1506" stroke-width="2.4"/>
+  const bigB = (j, cx, cy, r, L = NIN[j]) => `<circle cx="${cx}" cy="${cy + 3}" r="${r}" fill="#2a1506"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#r)" stroke="#2a1506" stroke-width="2.4"/>
 <circle cx="${cx}" cy="${cy}" r="${r * .76}" fill="url(#f)" stroke="#6b4a1a" stroke-width="1"/><ellipse cx="${cx - r * .08}" cy="${cy - r * .42}" rx="${r * .5}" ry="${r * .2}" fill="#fff" opacity=".75"/>
-<text x="${cx}" y="${cy + r * .36}" text-anchor="middle" ${FONT} font-size="${r * 1.02}" fill="#3a2410">${NIN[j]}</text>`;
+<text x="${cx}" y="${cy + r * .36}" text-anchor="middle" ${FONT} font-size="${r * 1.02}" fill="#3a2410">${L}</text>`;
   // botón oscuro pequeño (base de PS5 y Xbox)
   const darkB = (cx, cy, r, inner) => `<circle cx="${cx}" cy="${cy + 2.4}" r="${r}" fill="#05060a"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#d)" stroke="url(#s)" stroke-width="2"/>
 <ellipse cx="${cx - r * .1}" cy="${cy - r * .5}" rx="${r * .55}" ry="${r * .2}" fill="#fff" opacity=".22"/>${inner}`;
@@ -37,8 +41,9 @@
   const xbLetter = (j, cx, cy, r) => `<text x="${cx}" y="${cy + r * .38}" text-anchor="middle" ${FONT} font-size="${r * 1.08}" fill="${XBC[j]}">${LET[j]}</text>`;
   const cap = (x, y, t) => `<text x="${x}" y="${y}" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="800" font-size="9.5" fill="#fff" stroke="#2a1506" stroke-width="2.6" paint-order="stroke">${t}</text>`;
   // el trío: botón A grande + PS5 + Xbox (con nombres abajo si caps)
-  const trio = (j, caps) => { const H = caps ? 62 : 50; return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 132 ${H}">${DEF}${bigB(j, 25, 24, 21)}
-${darkB(72, 24, 15, psShape(j, 72, 24, 15))}${darkB(110, 24, 15, xbLetter(j, 110, 24, 15))}${caps ? cap(25, 57, 'Switch') + cap(72, 57, 'PS5') + cap(110, 57, 'Xbox') : ''}</svg>`; };
+  // j = lugar ('L','D','R','U','*') o índice estándar 0-3 (abajo, derecha, izquierda, arriba): los tres dibujos son del MISMO LUGAR del control
+  const trio = (j, caps) => { const H = caps ? 62 : 50, P = typeof j === 'number' ? STD[j] : j, q = P === '*' ? 0 : STD.indexOf(P); return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 132 ${H}">${DEF}${bigB(0, 25, 24, 21, NSL[P])}
+${darkB(72, 24, 15, psShape(q, 72, 24, 15))}${darkB(110, 24, 15, xbLetter(q, 110, 24, 15))}${caps ? cap(25, 57, 'Switch') + cap(72, 57, 'PS5') + cap(110, 57, 'Xbox') : ''}</svg>`; };
   // palanca vista desde arriba
   const stickSvg = () => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 62">${DEF}<circle cx="30" cy="33" r="26" fill="#05060a"/><circle cx="30" cy="30" r="26" fill="url(#d)" stroke="url(#s)" stroke-width="2.2"/>
 ${[0, 1, 2, 3].map(q => { const a = q * Math.PI / 2, x = 30 + Math.cos(a) * 20, y = 30 + Math.sin(a) * 20; return `<path d="M${x + Math.cos(a) * 3} ${y + Math.sin(a) * 3}L${x + Math.cos(a + 2.3) * 4} ${y + Math.sin(a + 2.3) * 4}L${x + Math.cos(a - 2.3) * 4} ${y + Math.sin(a - 2.3) * 4}Z" fill="#ffd451"/>`; }).join('')}
@@ -51,6 +56,8 @@ ${[['U', 30, 12, 0], ['D', 30, 48, 180], ['L', 12, 30, 270], ['R', 48, 30, 90]].
   const C = {}; const img = (k, f) => C[k] || (C[k] = url(f()));
   const span = (cls, bg) => `<span class="${cls}" style='background-image:${bg}'></span>`;
   // un solo botón del control que está conectado (Mario 2026-12-19: «que sea claro cuál es, para Nintendo, etc.»)
+  // el botón del lugar P ('L','D','R','U' o '*' = el principal) en el control de esa familia
+  const pos = (P, fam) => one(IDX[fam] ? IDX[fam][P] ?? 0 : 0, fam);
   const one = (j, fam) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 50">${DEF}${fam === 'ns' ? bigB(j, 25, 23, 21) : darkB(25, 23, 21, fam === 'ps' ? psShape(j, 25, 23, 21) : xbLetter(j, 25, 23, 21))}</svg>`;
   // familia del control por su nombre: ns (Switch), ps (PlayStation), xb (Xbox y los demás)
   const famOf = (gp) => { const id = String((gp && gp.id) || ''); return /054c|dualsense|dualshock|playstation|ps[345]/i.test(id) ? 'ps' : /045e|xbox|xinput/i.test(id) ? 'xb' : 'ns'; }; /* el Switch de Mario no se reconocía por su nombre: lo que no dice PlayStation ni Xbox se trata como Switch */
@@ -60,7 +67,7 @@ ${[['U', 30, 12, 0], ['D', 30, 48, 180], ['L', 12, 30, 270], ['R', 48, 30, 90]].
   setInterval(() => { for (const p of pads()) if (p.buttons.some(b => b && (b.pressed || b.value > .5)) || p.axes.some(a => Math.abs(a) > .6)) { actId = p.id; break; } }, 120);
   const actFam = () => { const ps = pads(); if (!ps.length) return ''; const p = ps.find(p => p.id === actId) || ps[ps.length - 1]; return famOf(p); };
   G.FZ_GPFAM = actFam;
-  G.FZ_GPSVG = { trio, stickSvg, dpadSvg, one, famOf, actFam, actId: () => actId };
+  G.FZ_GPSVG = { trio, stickSvg, dpadSvg, one, pos, famOf, actFam, actId: () => actId };
   G.FZ_GPON = () => pads().length > 0;
   // el trío como sprite 3D (p. ej. debajo de los números de los sombreros de Tanuki)
   G.FZ_GPSPRITE = (j, w = 1) => { const TH = window.THREE, c = document.createElement('canvas'); c.width = 528; c.height = 200; const tex = new TH.CanvasTexture(c);
@@ -75,17 +82,18 @@ ${[['U', 30, 12, 0], ['D', 30, 48, 180], ['L', 12, 30, 270], ['R', 48, 30, 90]].
   // s = palanca, a = flechas (palanca o cruceta), b = [A, B, X, Y], t = solo con el dedo, nav = cuadro amarillo + A
   const MAP = G.FZ_GPMAP = Object.assign({
     'g:yukigassen': { b: ['Agáchate detrás del muro', 'Mantén para apuntar, suelta para lanzar'] },
-    'g:kasa': { b: ['Sombrero 2 (centro)', 'Sombrero 3 (derecha)', 'Sombrero 1 (izquierda)'], o: [2, 0, 1] },
+    'g:kasa': { b: ['Sombrero 2 (centro)', 'Sombrero 3 (derecha)', 'Sombrero 1 (izquierda)'], p: ['D', 'R', 'L'], o: [2, 0, 1] },
     'g:gomi': { b: ['Bote rojo (se quema)', 'Bote azul (se recicla)'] },
     'g:hanabi': { a: 'Elige cuántos contaste (menos / más; mantén para ir rápido)', b: ['Listo'] },
     'g:caballitos': { a: 'Alterna izquierda y derecha (o L y R) para galopar', b: ['Salta las vallas'] },
-    'g:incienso': { s: 'Sigue el humo', b: ['Salta (en el aire: aplasta)', 'Pega'] },
+    'g:incienso': { s: 'Sigue el humo', b: ['Salta (en el aire: aplasta)', 'Pega'], p: ['U', 'D'] },
+    'g:sumo': { s: 'Muévete', b: ['Embiste (mantén = carga)', 'Esquiva'], p: ['U', 'D'] },
     'g:matcha': { b: ['Toca'], a: 'Bate' },
     'g:omikuji': { b: ['Atrapa solo el 大吉'] },
     'g:ojos': { s: 'Mueve el pincel (también la cruceta)', b: ['Mantén para pintar'] },
     'd:hata': { b: ['Bandera roja', 'Bandera blanca'], a: 'Izquierda = bandera roja · derecha = bandera blanca' },
-    'd:mame': { b: ['Ventana del centro', 'Ventana de la derecha', 'Ventana de la izquierda'], o: [2, 0, 1] },
-    'd:karuta': { b: ['1.ª carta', '2.ª carta', '3.ª carta', '4.ª carta'] },
+    'd:mame': { b: ['Ventana del centro', 'Ventana de la derecha', 'Ventana de la izquierda'], p: ['D', 'R', 'L'], o: [2, 0, 1] },
+    'd:karuta': { b: ['Carta de arriba a la izquierda', 'Carta de arriba a la derecha', 'Carta de abajo a la izquierda', 'Carta de abajo a la derecha'], p: ['L', 'U', 'D', 'R'] },
     'd:maneki': { t: 'Toca el distinto' },
     's:omikuji': { nav: 'Abre el cajón' },
     's:bonsai': { t: 'Toca los brotes' },
@@ -104,16 +112,19 @@ ${[['U', 30, 12, 0], ['D', 30, 48, 180], ['L', 12, 30, 270], ['R', 48, 30, 90]].
   const keyOf = (M) => { for (const [t, R] of [['g', G.FZ_MINI], ['d', G.FZ_DUEL], ['s', G.FZ_SOLO]]) { const k = R && Object.keys(R).find(q => R[q] === M); if (k) return t + ':' + k; } return ''; };
   const model = (M) => { const k = keyOf(M), o = MAP[k]; if (o) return Object.assign({ b: [] }, o); return guess(M); };
   G.FZ_GPMODEL = model;
+  // lugar del control de cada botón de model(M).b (mismo orden): p escrito a mano o, si no, en fila de izquierda a derecha (1 = cualquiera, 2 = Y A, 3 = Y B A)
+  const posList = (m) => { const n = (m.b || []).length; return m.p || (n === 1 ? ['*'] : n === 2 ? ['L', 'R'] : n === 3 ? ['L', 'D', 'R'] : n === 4 ? ['L', 'D', 'U', 'R'] : (m.b || []).map((t, q) => STD[q])); };
+  G.FZ_GPPOS = (M) => posList(model(M));
 
   // ---------- instrucciones ----------
   const item = (g, t) => `<span class="gph-it">${g}<em>${esc(t)}</em></span>`;
-  const btnG = (j) => { const f = actFam(); return f ? span('gph gph-tr gph-one', img('o' + f + j, () => one(j, f))) : span('gph gph-tr', img('t' + j + 'c', () => trio(j, true))); };
+  const btnG = (P) => { const f = actFam(); return f ? span('gph gph-tr gph-one', img('p' + f + P, () => pos(P, f))) : span('gph gph-tr', img('t' + P + 'c', () => trio(P, true))); };
   const legend = (M) => { const m = model(M), out = [];
     if (m.s) out.push(item(span('gph gph-st', img('st', stickSvg)), m.s));
     if (m.a) out.push(item(span('gph gph-st', img('dp', () => dpadSvg('LR'))), m.a + (m.s ? '' : ' (palanca o cruceta)')));
-    (m.o || (m.b || []).slice(0, 4).map((t, j) => j)).forEach(j => { const t = (m.b || [])[j]; if (t) out.push(item(btnG(j), t)); });
-    if (m.p4) out.push(`<span class="gph-it gph-p4">${[3, 1, 0, 2].map(j => btnG(j)).join('')}<em>${esc(m.p4)}: cada farol es el botón en el mismo lugar</em></span>`);
-    if (m.nav) out.push(item(span('gph gph-st', img('dp0', () => dpadSvg(''))), 'Mueve el cuadro amarillo'), item(btnG(0), m.nav));
+    const P = posList(m); (m.o || (m.b || []).slice(0, 4).map((t, j) => j)).forEach(j => { const t = (m.b || [])[j]; if (t) out.push(item(btnG(P[j] || '*'), t)); });
+    if (m.p4) out.push(`<span class="gph-it gph-p4">${['U', 'R', 'D', 'L'].map(P => btnG(P)).join('')}<em>${esc(m.p4)}: cada farol es el botón en el mismo lugar</em></span>`);
+    if (m.nav) out.push(item(span('gph gph-st', img('dp0', () => dpadSvg(''))), 'Mueve el cuadro amarillo'), item(btnG('*'), m.nav));
     if (m.t && !out.length) out.push(`<span class="gph-it gph-touch"><em>${esc(m.t)}: este se juega tocando la pantalla</em></span>`);
     if (!out.length) return '';
     return `<div class="gph-leg"><b class="gph-tt">Con control</b><div class="gph-row">${out.join('')}</div></div>`; };
@@ -131,10 +142,11 @@ ${[['U', 30, 12, 0], ['D', 30, 48, 180], ['L', 12, 30, 270], ['R', 48, 30, 90]].
     if (getComputedStyle(el).position === 'static') el.style.position = 'relative'; el.appendChild(t); return t; };
   const live = () => { const M = G.FZ_CURM, n = M && G.GP ? pads().length : 0; const keep = new Set();
     if (n) for (let k = 0; k < n; k++) { let i = null, T = null; try { i = G.GP.playerOf(k); T = i != null ? G.GP.targetsOf(i) : null; } catch (e) { } if (!T) continue;
-      const bs = T.btns.filter((b, q, a) => a.indexOf(b) === q && !b.matches('[data-rd]')); if (T.btns.row3) bs.row3 = 1; // «¿Listo?» no lleva sello
+      const bs = T.btns.filter((b, q, a) => a.indexOf(b) === q && !b.matches('[data-rd]')); if (T.pos && T.pos.length === 3 && T.pos.includes('D') && !T.pos.includes('U')) bs.row3 = 1; // «¿Listo?» no lleva sello
+      const PO = (b) => T.pos ? T.pos[T.btns.indexOf(b)] : null; // lugar del control de ese botón (gamepad.js)
       // si hay otro botón justo encima o debajo (cuadrícula de cartas, botones apilados), el sello va por dentro del botón para no tapar al vecino
       const R = bs.map(b => b.getBoundingClientRect()), stacked = (q) => !bs.row3 && R.some((r, w) => w !== q && Math.abs((r.top + r.bottom) / 2 - (R[q].top + R[q].bottom) / 2) > R[q].height * .5 && Math.min(r.right, R[q].right) - Math.max(r.left, R[q].left) > R[q].width * .3);
-      const f = famOf(pads()[k]); if (bs.length <= 4) bs.slice(0, 4).forEach((b, j) => keep.add(tag(b, 'b' + j + f + (stacked(j) ? 'i' : ''), img('o' + f + j, () => one(j, f)), (stacked(j) ? 'gph-b gph-in' : 'gph-b') + ' gph-one')));
+      const f = famOf(pads()[k]); if (bs.length <= 4) bs.slice(0, 4).forEach((b, j) => { const P = PO(b), key = P ? 'p' + f + P : 'o' + f + j; keep.add(tag(b, 'b' + key + (stacked(j) ? 'i' : ''), img(key, () => P ? pos(P, f) : one(j, f)), (stacked(j) ? 'gph-b gph-in' : 'gph-b') + ' gph-one')); });
       if (T.stick) keep.add(tag(T.stick, 'st', img('st', stickSvg), 'gph-s'));
       Object.keys(T.arw).forEach(d => keep.add(tag(T.arw[d], 'a' + d, img('dp' + d, () => dpadSvg(d)), 'gph-a'))); }
     $$('.gph-on').forEach(t => { if (!keep.has(t)) t.remove(); }); };
