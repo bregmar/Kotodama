@@ -494,7 +494,22 @@
     const zoneShow = (name, sub) => { if (name === zoneName) return; zoneName = name; if (opts.onZone) try { opts.onZone({ nombre: name, escena: mode === 'world' ? 'mundo' : scene.id, region: sub || '' }); } catch (e) { } const e = $('.pm-zone'); e.querySelector('b').textContent = name; e.querySelector('small').textContent = sub || ''; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); };
     const titleCard = (kan, name, sub) => { const e = $('.pm-title'); e.querySelector('small').textContent = kan; e.querySelector('b').textContent = name; e.querySelector('em').textContent = sub || ''; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); };
     // ---- enemigos del mapa (sombras)
-    const spawnEnemies = () => { ENS.length = 0; ENS.push(...ENEMIES.map(([x, y, id, zone], i) => ({ x, y, hx: x, hy: y, id, zone, fr: heroFrames(id), face: -1, t: rnd(0, 4), wx: 0, wy: 0, wt: 0, alive: 1, i, alert: 0 }))); };
+    const setPatrol = en => {
+      en.pack = RP().patrol ? RP().patrol(en.zone, en.base, en.cycle++) : [en.base];
+      en.id = en.pack[0];
+      en.fr = heroFrames(en.id);
+    };
+    const spawnEnemies = () => {
+      ENS.length = 0;
+      const cycles = {};
+      ENEMIES.forEach(([x, y, base, zone], i) => {
+        const key = zone + '-' + base;
+        if (cycles[key] == null) cycles[key] = Math.floor(rnd(0, 12));
+        const en = { x, y, hx: x, hy: y, base, zone, cycle: cycles[key]++, face: -1, t: rnd(0, 4), wx: 0, wy: 0, wt: 0, alive: 1, i, alert: 0 };
+        setPatrol(en);
+        ENS.push(en);
+      });
+    };
     // ---- mundo de cámara
     const camTo = (snap) => { const s = scene; let tx = Math.round(hero.x - W / 2), ty = Math.round(hero.y - 30 - (hero.alt || 0) * .7 - Hh / 2); // con la vista de lado (cara 1 o 3) la pantalla cubre Hh de ancho y W de alto en el mundo
       const side = view.k % 2 === 1, ex = (side ? Hh : W) / 2, ey = (side ? W : Hh) / 2; let ccx = tx + W / 2, ccy = ty + Hh / 2; const pu = view.k ? (s.padUp || 0) : 0; const xl = ex - (view.k === 1 ? pu : 0), xh = s.w - ex + (view.k === 3 ? pu : 0), yh = s.h - ey + (view.k === 2 ? pu : 0); ccx = xh - xl < 0 ? (xl + xh) / 2 : clamp(ccx, xl, xh); ccy = yh - ey < 0 ? (ey + yh) / 2 : clamp(ccy, ey, yh); tx = Math.round(ccx - W / 2); ty = Math.round(ccy - Hh / 2); if (snap) { cam.x = tx; cam.y = ty; } else { cam.fx = (cam.fx == null ? tx : cam.fx) + (tx - cam.fx) * .14; cam.fy = (cam.fy == null ? ty : cam.fy) + (ty - cam.fy) * .14; cam.x = Math.round(cam.fx); cam.y = Math.round(cam.fy); } if (snap) { cam.fx = tx; cam.fy = ty; } };
@@ -690,7 +705,7 @@
         if (fa < .3 && secOn(q) && !ST.secretos[q.id] && Math.hypot(q.x - hero.x, q.y - hero.y) < 150 && Math.random() < dt * 5) PT.push({ x: q.x + rnd(-14, 14), y: q.y - rnd(6, 40), vx: 0, vy: -rnd(6, 14), life: rnd(.5, 1), c: Math.random() < .5 ? '#ffe9a0' : '#c8a0ff', s: 1, fade: 1 }); }
       const act = [{ y: hero.ride === 'nube' && hero.alt > 20 ? 1e7 : hero.y, hero: 1 }]; if (mode === 'world') ENS.forEach(e => { if (e.alive && e.x > cam.x - 40 && e.x < cam.x + W + 40 && e.y > cam.y - 10 && e.y < cam.y + Hh + 70) act.push({ y: e.y, en: e }); }); if (s.actors) s.actors().forEach(a => act.push({ y: a.y, npc: a }));
       const all = vis.concat(act); if (VM) { all.forEach(a => { const it = a.hero ? hero : a.en ? a.en : a.npc ? a.npc : a; a.sk = a.y >= 1e7 ? 1e7 : !a.hero && !a.en && !a.npc && isBox(a) ? boxGeo(a).Y - .5 : Vy(it.x - cam.x, it.y - cam.y); }); all.sort((a, b) => a.sk - b.sk); } else all.sort((a, b) => a.y - b.y);
-      shadowAt(hero.x - cam.x, hero.y - cam.y, 11); act.forEach(a => { if (a.en) shadowAt(a.en.x - cam.x, a.en.y - cam.y, a.en.id === 'jagu' ? 14 : 10); if (a.npc && a.npc.shadow !== false) shadowAt(a.npc.x - cam.x, a.npc.y - cam.y, a.npc.sw || 8); });
+      shadowAt(hero.x - cam.x, hero.y - cam.y, 11); act.forEach(a => { if (a.en) shadowAt(a.en.x - cam.x, a.en.y - cam.y, a.en.base === 'jagu' ? 14 : 10); if (a.npc && a.npc.shadow !== false) shadowAt(a.npc.x - cam.x, a.npc.y - cam.y, a.npc.sw || 8); });
       for (const o of all) { if (VM) { const it = o.hero ? hero : o.en ? o.en : o.npc ? o.npc : o; upT(it.x - cam.x, it.y - cam.y, o.hero || o.en || o.npc ? null : o); }
         if (o.hero) { drawActor(hero, hero.x - cam.x, hero.y - cam.y, inv > 0 && (T * 12 | 0) % 2 ? .5 : 1); continue; }
         if (VM && !o.hero && !o.en && !o.npc && o.spr && isLoose(o)) { drawLoose(o, o.x - cam.x, o.y - cam.y); continue; }
@@ -811,8 +826,8 @@
     const exitTown = async () => { hero.moving = 0; await shoji(true); const back = tStack.pop(); if (back) { scene = back.s; mode = 'town'; fit(); hero.x = back.x; hero.y = back.y; hero.face = 1; camTo(true); zoneName = ''; await new Promise(r => setTimeout(r, 160)); await shoji(false); fg.clearRect(0, 0, W, Hh); return; } scene = worldScene; mode = 'world'; fit(); hero.x = worldPos.x; hero.y = worldPos.y; hero.face = 1; camTo(true); zoneName = ''; inv = 2; await new Promise(r => setTimeout(r, 160)); await shoji(false); fg.clearRect(0, 0, W, Hh); };
     // ---- pelea
     const fight = async (en) => { hero.moving = 0; await transBattle(en); windSet(0); root.style.visibility = 'hidden'; fg.clearRect(0, 0, W, Hh); let res = { win: true }; const place = en.zone || 'llanura';
-      try { if (opts.battle) res = await opts.battle({ place, foes: [en.id], from: 'mapa' }); else if (RP().battle) res = await RP().battle({ place, foes: [en.id], from: 'mapa' }); else { res = await RP().demo({ auto: !!opts.autoBattle }); RP()._close && RP()._close(); } } catch (e) { console.warn(e); }
-      root.style.visibility = ''; if (res && res.win === false) { hero.x = PLACES.hoshimura.x + 10; hero.y = PLACES.hoshimura.y + 30; } else { en.alive = 0; setTimeout(() => { en.alive = 1; en.x = en.hx; en.y = en.hy; }, 90000); } inv = 2.5; camTo(true); await iris(true); };
+      try { if (opts.battle) res = await opts.battle({ place, foes: [en.id], patrol: en.pack, from: 'mapa' }); else if (RP().battle) res = await RP().battle({ place, foes: [en.id], patrol: en.pack, from: 'mapa' }); else { res = await RP().demo({ auto: !!opts.autoBattle }); RP()._close && RP()._close(); } } catch (e) { console.warn(e); }
+      root.style.visibility = ''; if (res && res.win === false) { hero.x = PLACES.hoshimura.x + 10; hero.y = PLACES.hoshimura.y + 30; } else { en.alive = 0; setTimeout(() => { setPatrol(en); en.alive = 1; en.x = en.hx; en.y = en.hy; }, 90000); } inv = 2.5; camTo(true); await iris(true); };
     // ---- secretos de la vista giratoria: cartel, peleas y cofres (los datos viven en SECRETS)
     let secT = 0; const secretFound = (q) => { SX.secret(); const e = $('.pm-secret'); e.querySelector('b').textContent = q.name || 'Algo escondido'; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); clearTimeout(secT); secT = setTimeout(() => e.classList.remove('on'), 3200);
       for (let i = 0; i < 46; i++) { const a = rnd(0, 6.28), v = rnd(30, 110); PT.push({ x: q.x, y: q.y - 20, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .6 - 30, gr: 60, life: rnd(.6, 1.3), c: ['#fff3b0', '#ffd27a', '#c8a0ff', '#ffffff'][i % 4], s: i % 3 ? 1 : 2, fade: 1 }); } };

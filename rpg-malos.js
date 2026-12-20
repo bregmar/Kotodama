@@ -406,5 +406,226 @@
       p.poly([[hx - 7, hy - 4], [hx + 7, hy - 6], [hx + 6, hy - 8], [hx - 6, hy - 8]], kr('#4a6a8a', .3)); for (let k = 0; k < 5; k++) p.set(hx - 5 + k * 3, hy - 7, kr('#c8d8e8', .3)[3]);
       const a = q.arm == null ? .9 : q.arm; const ex = X + 5 + l + Math.cos(a) * 8, ey = G - 25 + b + Math.sin(a) * 8; p.cap(X + 5 + l, G - 25 + b, ex, ey, 2.4, R.cloth); p.ell(ex, ey, 2, 2, R.fur); p.line(ex, ey, ex + 6, ey - 5, ramp('#c8d0dc')[3]); } });
 
+  // Yōkai de camino. Recetas originales sobre los dos perfiles del mapa:
+  // se conservan las estadísticas, el tipo de ataque y la potencia de cada plaza.
+  const ink = kr('#40335f'), brass = kr('#ffd063', .18), ivory = kr('#fff0be', .18);
+  const lacquer = kr('#f44249', .28), jade = kr('#6bd5a2', .25), lilac = kr('#b275ff', .3);
+  const eyeYokai = (p, x, y, q, w = 5) => {
+    geye(p, x, y, q, w, 5);
+    if (q.face === 1 || q.face === 3) return;
+    p.ell(x + w - 2, y + 2, 1.4, 2, ink);
+    p.set(x + w - 3, y + 1, GLOW2);
+    p.set(x + w - 2, y + 3, lilac[3]);
+    p.line(x - 1, y - 1, x + w - 1, y + (q.face === 4 ? 1 : -1), MOUTH);
+  };
+  const yokai = (id, n, nombre, color, strong, skills, draw) => {
+    const fur = kr(color, .35), shade = kr(color, .97);
+    const stats = strong
+      ? { hp: 140, atk: 19, def: 9, spd: 15, sk: [[skills[0], 1.1, 'leap']] }
+      : { hp: 110, atk: 13, def: 8, spd: 10, sk: [[skills[0], .55, 'spore'], [skills[1], 1, 'claw']] };
+    const seal = strong ? { w: ['dist', 'palabra'], s: ['corte'] } : { w: ['magia', 'corte'], s: ['golpe'] };
+    foe(id, { meta: { shw: strong ? 14 : 10 }, stat: { n, ...stats, fcol: [color, '#c374ff'] }, seal: { ...seal, nombre },
+      paint(p, q, X, G) {
+        const wave = Math.round(Math.sin(q.sway || 0) * 2), step = Math.round((q.step || 0) * 4);
+        const x = Math.round(X + (q.lean || 0)), y = Math.round(G - 23 + (q.bob || 0) + (q.an === 'wind' ? 2 : 0));
+        const reach = q.an === 'strike' ? 5 : q.an === 'wind' ? -3 : 0;
+        const eyes = (dy = 0) => {
+          eyeYokai(p, x - 4, y + dy, q);
+          eyeYokai(p, x + 7, y + dy, q, 4);
+          fangs(p, x + 2, y + dy + 6, 5, q.an === 'strike' ? 3 : q.face === 2 ? 1 : 0);
+        };
+        draw({ p, q, x, y, G, X, fur, shade, wave, step, reach, eyes });
+      }
+    });
+  };
+
+  // Animales de santuario. La cola doble, la máscara y las franjas se leen de perfil.
+  const beast = kind => ({ p, x, y, G, X, fur, shade, wave, step, reach, eyes }) => {
+    const cat = kind === 'cat', fox = kind === 'fox';
+    for (const i of cat ? [0, 1] : [0]) {
+      const tx = x - 22 + wave + i * 9, ty = y - (cat ? 6 + i * 8 : 0);
+      p.cap(x - 5, y + 13, tx, y + 8, cat ? 3 : 7, shade);
+      p.cap(tx, y + 8, tx, ty, cat ? 3 : 7, fur, { r1: fox ? 3 : 4 });
+      p.cap(tx, ty, tx + 3, ty - 4, cat ? 3 : 4, fox || cat ? ivory : ink, { r1: 1 });
+      if (!cat && !fox) p.ell(tx, y + 7, 7, 2, ink);
+    }
+    for (const s of [-1, 1]) p.ell(X + s * (7 + step), G - 3, 5, 3, shade);
+    p.ell(x - 2, y + 12, 12, 9, fur);
+    p.ell(x + 2, y + 13, 8, 7, ivory);
+    p.cap(x - 9, y + 9, x - 8 - step, y + 15, 3, shade);
+    p.cap(x + 9, y + 9, x + 13 + reach, y + 13 - wave - reach, 3, fur);
+    p.ell(x, y + 8, 11, 3, lacquer);
+    p.ell(x + 3, y + 11, 3, 3, brass);
+    p.line(x + 2, y + 12, x + 4, y + 12, MOUTH);
+    for (const s of [-1, 1]) {
+      const a = x + s * 12, b = y - (fox ? 21 : 17);
+      if (fox || cat) {
+        p.poly([[a, b], [a - s * 10, y - 9], [a + s * 2, y - 4]], fur);
+        p.poly([[a, b + 4], [a - s * 5, y - 8], [a, y - 5]], lacquer);
+      } else p.ell(a - s * 2, y - 11, 5, 5, shade);
+    }
+    p.ell(x, y - 2, 14, 12, fur);
+    p.ell(x + 3, y + 2, 10, 6, fox ? ivory : ink);
+    if (fox) {
+      for (const s of [-1, 1]) p.cap(x + 3 + s * 4, y - 3, x + 3 + s * 9, y - 7, 1.3, lacquer);
+      p.poly([[x + 3, y - 12], [x + 5, y - 9], [x + 3, y - 5], [x + 1, y - 9]], brass);
+    } else if (cat) {
+      for (const i of [-6, -2, 2]) p.cap(x + i, y - 12, x + i + 2, y - 7, 1.7, shade, { r1: .6 });
+    } else {
+      p.ell(x - 1, y - 14 + wave, 7, 3, jade);
+      p.line(x - 7, y - 14 + wave, x, y - 14 + wave, ink[1]);
+    }
+    eyes(-1);
+  };
+  yokai('nekomata', 'Nekomata', 'Suzu, las dos colas', '#aa75ee', true, ['Salto gemelo'], beast('cat'));
+  yokai('yako', 'Yako', 'Akane, guardiana del torii', '#ff9947', true, ['Salto del zorro'], beast('fox'));
+  yokai('baketanuki', 'Bake-danuki', 'Don, tambor del camino', '#bd7358', true, ['Panza de tambor'], beast('tanuki'));
+
+  // Objetos que cobran vida. El papel se abre en pliegues y la lengua sigue al golpe.
+  const paper = parasol => ({ p, q, x, y, X, G, fur, shade, wave, step, reach }) => {
+    if (parasol) {
+      p.cap(x, y + 3, X + step, G - 5, 2, brass);
+      p.rr(X + step - 5, G - 5, 13, 4, 1, ink);
+      p.rr(X + step - 3, G - 6, 10, 2, 1, lacquer);
+      p.cap(x + wave, y - 22, x, y - 12, 2, brass);
+      for (let i = -3; i < 3; i++) {
+        const a = x + i * 7;
+        p.poly([[x + wave, y - 19], [a, y + 3], [a + 3, y + 6], [a + 7, y + 3]], i % 2 ? shade : fur);
+        p.line(a, y + 2, a + 3, y + 4, ivory[3]);
+      }
+    } else {
+      p.ell(x, y - 16, 6, 7, brass);
+      p.ell(x, y - 16, 4, 5, ink);
+      for (const s of [-1, 1]) p.cap(x + s * 4, y + 11, x + s * 6 + wave, y + 17 - s * wave, 2, lacquer);
+      p.rr(x - 9, y - 17, 19, 30, 3, ink);
+      p.rr(x - 13, y - 13, 27, 23, 7, fur);
+      for (let j = -9; j < 10; j += 4) p.line(x - 11, y + j, x + 11, y + j, shade[1]);
+    }
+    p.ell(x + 2, y - 4, 8, 7, ink);
+    p.ell(x + 2, y - 4, 7, 6, ivory);
+    eyeYokai(p, x + 1, y - 6, q);
+    fangs(p, x - 2, y + 3, 10);
+    p.cap(x + 3, y + 6, x + 6, y + 12, 2.5, lacquer);
+    p.cap(x + 6, y + 12, x + 12 + reach, y + 10 + wave - reach, 2, lacquer);
+  };
+  yokai('karakasa', 'Karakasa', 'Shigure, paraguas de lluvia', '#5caeea', false, ['Chaparrón', 'Lengüetazo'], paper(true));
+  yokai('chochin', 'Chōchin', 'Akari, farol del santuario', '#ff6240', false, ['Brasas de papel', 'Mordisco de luz'], paper(false));
+
+  // Espíritus de agua y de los cedros.
+  const sprite = kind => ({ p, x, y, X, G, fur, shade, wave, step, reach, eyes }) => {
+    for (const s of [-1, 1]) {
+      p.ell(X + s * (6 + step), G - 3, 5, 3, shade);
+      if (kind === 'tree') {
+        const a = x + s * 10;
+        p.cap(a, y - 5, a + s * 4, y - 17, 2, shade);
+        p.cap(a + s * 2, y - 12, a + s * 9, y - 15, 1.6, shade);
+        p.ell(a + s * 5 + wave, y - 18, 6, 3, jade);
+        p.ell(a + s * 8, y - 15, 3, 2, lacquer);
+      }
+      if (kind === 'sea') {
+        const a = x + s * (17 + wave);
+        p.cap(x + s * 7, y + 12, a, y + 15, 4, shade);
+        p.cap(a, y + 15, a + s * 3, y + 8 + wave, 3, lilac, { r1: 1 });
+      }
+    }
+    if (kind === 'pond') p.ell(x - 9, y + 9, 8, 11, jade);
+    p.ell(x, y + 10, 12, 10, shade);
+    p.ell(x + 3, y + 11, 8, 8, kind === 'sea' ? lilac : brass);
+    for (let j = 10; j <= 16; j += 3) p.line(x - 2, y + j, x + 8, y + j, shade[1]);
+    p.cap(x - 9, y + 7, x - 12 - step, y + 14, 3, fur);
+    p.cap(x + 9, y + 8, x + 13 + reach, y + 11 - reach, 3, fur);
+    p.ell(x, y - 2, 14, 12, fur);
+    if (kind === 'pond') {
+      p.ell(x, y - 12, 12, 4, ivory);
+      p.ell(x, y - 13, 9, 2, jade);
+      p.ell(x + wave, y - 14, 4, 1, ivory);
+      p.ell(x + 5, y + 5, 7, 3, brass);
+    } else if (kind === 'tree') {
+      p.ell(x + 2, y, 11, 9, ivory);
+      p.poly([[x - 5, y - 12], [x + wave, y - 23], [x + 8, y - 20], [x + 3, y - 12]], jade);
+    } else {
+      for (let i = 0; i < 3; i++) p.ell(x - 8 + i * 6, y - 12 - wave, 4, 4 - i, lilac);
+      p.ell(x - 6, y - 9, 4, 1, ivory);
+    }
+    eyes(-2);
+  };
+  yokai('kijimu', 'Kijimunā', 'Beni, duende del árbol', '#f66c3c', false, ['Bayas de cedro', 'Raíz traviesa'], sprite('tree'));
+  yokai('kawataro', 'Kawatarō', 'Sui, niño del arroyo', '#42bca0', false, ['Remolino', 'Pico de oro'], sprite('pond'));
+  yokai('namikozo', 'Nami-kozō', 'Nami, aprendiz de las olas', '#4565c9', false, ['Espuma violeta', 'Oleaje'], sprite('sea'));
+
+  // La tela viva y el bambú hueco ondulan en direcciones opuestas.
+  const scroll = flute => ({ p, x, y, fur, wave, reach, eyes }) => {
+    const w = flute ? 10 : 13;
+    if (flute) {
+      p.cap(x - 7, y - 6, x - 16 + wave, y - 18, 3, jade);
+      p.cap(x - 12, y - 13, x - 19, y - 13, 2, jade, { r1: .5 });
+    } else {
+      p.poly([[x - w, y - 10], [x - 19, y + wave], [x - 26, y - 6 + wave], [x - 21, y + 9], [x - 8, y + 5]], lilac);
+    }
+    p.rr(x - w, y - 13, w * 2 + 1, 27, 3, fur);
+    for (const i of [-12, 10]) {
+      p.rr(x - w - 1, y + i, 2 * w + 3, 4, 1, flute ? brass : lacquer);
+      p.line(x - w, y + i, x + w, y + i, ivory[3]);
+    }
+    if (flute) {
+      p.ell(x, y - 13, 10, 4, brass);
+      p.ell(x, y - 13, 8, 2, ink);
+      p.cap(x - 13, y + 8, x + 17 + reach, y + 4 - wave, 2, jade);
+      for (let i = 0; i < 4; i++) p.ell(x + i * 4, y + 6 - Math.round(i * (4 + wave) / 8), 1, 1, ink);
+    } else {
+      for (const i of [-9, 0, 9]) p.cap(x + i, y + 14, x + i + wave, y + 18, 2, brass);
+      p.poly([[x + w, y + 8], [x + 20 + reach, y + wave], [x + 17, y - 8], [x + w, y - 2]], fur);
+    }
+    eyes(-4);
+  };
+  yokai('fue', 'Flauta viva', 'Fue, canción del bambú', '#67bc58', false, ['Eco de caña', 'Silbido'], scroll(true));
+  yokai('momen', 'Ittan-momen', 'Aya, rollo de seda', '#d6d2ff', false, ['Hilos de luna', 'Pliegue'], scroll(false));
+
+  const crawler = bull => ({ p, x, y, G, X, fur, shade, wave, step, reach, eyes }) => {
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) {
+      const foot = X + s * (i * 5 + 8) + (i % 2 ? step : -step);
+      const joint = x + s * (i * 4 + 11);
+      p.cap(x + s * 5, y + 10, joint, y + i * 3, 2, shade);
+      p.cap(joint, y + i * 3, foot, G - 2, 2.5, i % 2 ? fur : shade, { r1: .9 });
+      p.ell(joint, y + i * 3, 2.5, 2.5, brass);
+    }
+    p.ell(x - 6, y + 3, 14, 13, shade);
+    p.ell(x + 2, y + 3, 14, 12, fur);
+    for (const s of [-1, 1]) {
+      const a = x + 2 + s * 9;
+      if (bull) {
+        p.cap(a, y - 5, a + s * 6, y - 11, 3, brass);
+        p.cap(a + s * 6, y - 11, a + s * 7, y - 18, 2, ivory, { r1: .5 });
+      } else {
+        for (let j = 0; j < 2; j++) p.ell(a - s * j * 4, y - 4 - j * 2, 1.5, 1.5, lacquer);
+      }
+      p.cap(x + 4 + s * (5 + wave), y + 10, x + 4 + s * (3 + reach), y + 16, 2.5, ivory, { r1: .5 });
+    }
+    if (bull) p.ell(x + 4, y + 8, 8, 4, ink);
+    eyes(1);
+  };
+  yokai('ushioni', 'Ushi-oni', 'Kiba, toro de la bruma', '#b6476c', true, ['Cuernos de niebla'], crawler(true));
+  yokai('kogumo', 'Kogumo', 'Kumo, cría de la araña de tierra', '#8559c3', true, ['Salto de seda'], crawler(false));
+
+  // En cada visita y al reaparecer cambia el guía. Conservamos el perfil de cada
+  // plaza del encuentro antiguo [guía, guía, hongo] sin repetir especies.
+  const routes = {
+    bosque: { hongo: ['kijimu', 'hongo', 'fue'], jagu: ['nekomata', 'jagu', 'baketanuki'] },
+    inari: { hongo: ['chochin', 'hongo', 'fue', 'momen'], jagu: ['yako', 'jagu', 'nekomata'] },
+    llanura: { hongo: ['karakasa', 'hongo', 'chochin'], jagu: ['baketanuki', 'jagu', 'yako'] },
+    bambu: { hongo: ['fue', 'momen', 'hongo', 'kijimu'] },
+    aokigahara: { jagu: ['ushioni', 'kogumo', 'jagu'] },
+    rio: { hongo: ['kawataro', 'namikozo', 'hongo', 'karakasa'] }
+  };
+  E.patrol = (zone, base, cycle) => {
+    const ids = routes[zone] && routes[zone][base];
+    if (!ids) return [base];
+    const at = i => ids[(cycle + i) % ids.length];
+    const pack = [at(0), at(1)];
+    if (base === 'jagu') pack.push('hongo');
+    else if (ids.length > 2) pack.push(at(2));
+    return pack;
+  };
+
   // hongo y jaguar ya existen en rpg-pixel.js; sus datos siguen en rpg-pixel-pelea.js (STAT)
 })();
