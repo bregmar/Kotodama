@@ -386,6 +386,19 @@
   // ------------------------------------------------------------------ héroe y sombras (sprites propios, katana envainada al caminar)
   const HERO = {}; const heroFrames = (id = 'kaito') => { if (HERO[id]) return HERO[id]; const C = (RP().C || RP()._C); const FW = 72, FH = 72; const mk = (q, glow) => { const p = new (RP().Px)(FW, FH); C[id](p, Object.assign({ bob: 0, step: 0, lean: 0, face: 0, sheath: 1 }, q)); p.outline([22, 12, 34], .72, glow); const cv = p.canvas(); const fl = document.createElement('canvas'); fl.width = FW; fl.height = FH; const g = fl.getContext('2d'); g.translate(FW, 0); g.scale(-1, 1); g.drawImage(cv, 0, 0); return { r: cv, l: fl }; };
     const glow = id === 'kaito' || id === 'zumian' || id === 'ino' ? null : [170, 90, 255];
+    // Marcha de Kaito. El peso baja al apoyar el pie y el brazo acompaña
+    // la pierna contraria. Los fotogramas se preparan una sola vez.
+    if (id === 'kaito') {
+      const walk = Array.from({ length: 12 }, (_, i) => {
+        const ph = i * Math.PI / 6, step = Math.sin(ph);
+        return mk({ bob: -Math.round(1.5 * Math.cos(ph) ** 2), step, lean: 1,
+          arm: .95 + step * .42, sway: ph - .35 }, glow);
+      });
+      const idle = Array.from({ length: 8 }, (_, i) => mk({
+        bob: i >= 3 && i <= 5 ? 1 : 0, sway: i * Math.PI / 4, arm: .95
+      }, glow));
+      return (HERO[id] = { walk, idle });
+    }
     const out = { walk: Array.from({ length: 8 }, (_, i) => { const ph = i / 8 * Math.PI * 2; return mk({ bob: Math.abs(Math.sin(ph)) > .7 ? -1 : 0, step: Math.sin(ph) * .9, lean: 1, arm: .9 + Math.sin(ph) * .4, sway: ph }, glow); }), idle: Array.from({ length: 4 }, (_, i) => mk({ bob: [0, 0, 1, 1][i], sway: i * 1.57 }, glow)) };
     return (HERO[id] = out); };
 
@@ -418,7 +431,7 @@
     const fit = () => { const dpr = Math.min(3, window.devicePixelRatio || 1), sw = innerWidth, sh = innerHeight; const portrait = sh > sw * 1.1; const target = (portrait ? 250 : 300) * ((scene && scene.zoom ? scene.zoom : 300) / 300); const dev = Math.max(1, Math.round(Math.min(sw, sh) * dpr / target)); W = Math.ceil(sw * dpr / dev); Hh = Math.ceil(sh * dpr / dev); SC = dev / dpr; [cv, fxc].forEach(c => { c.width = W; c.height = Hh; c.style.width = (W * SC) + 'px'; c.style.height = (Hh * SC) + 'px'; }); g.imageSmoothingEnabled = false; fg.imageSmoothingEnabled = false; root.classList.toggle('pm-port', portrait); };
     fit(); addEventListener('resize', fit);
     // ---- estado
-    const hero = { x: PLACES.hoshimura.x + 10, y: PLACES.hoshimura.y + 30, face: 1, t: 0, moving: 0, fr: heroFrames('kaito'), stepT: 0 };
+    const hero = { x: PLACES.hoshimura.x + 10, y: PLACES.hoshimura.y + 30, face: 1, t: 0, moving: 0, fr: heroFrames('kaito'), stride: 0, pace: 0 };
     const cam = { x: 0, y: 0 };
     // ---- vista giratoria (L1/R1): el suelo gira en 3D alrededor del héroe y todo lo que está de pie
     // (árboles, templos, gente) sigue de frente. Lo que estaba escondido detrás aparece al girar.
@@ -494,7 +507,11 @@
       const off = (wind * 1.25 + Math.sin(T * 2.1 + o.x * .045 + o.y * .03) * (.45 + wind * .5)) * o.amp; const cb = s.cb;
       if (cb < s.h) g.drawImage(s.cv, 0, cb, s.w, s.h - cb, x0, y0 + cb, s.w, s.h - cb);
       for (let r = 0; r < cb; r += 3) { const k = (cb - r) / cb; const dx = Math.round(off * k * k * 1.3); const hh = Math.min(3, cb - r); g.drawImage(s.cv, 0, r, s.w, hh, x0 + dx, y0 + r, s.w, hh); } };
-    const drawActor = (a, sx, sy, alpha = 1) => { if (a === hero && hero.jump) sy -= hero.jump; if (a === hero && scene.lift) sy -= scene.lift(hero.x, hero.y); if (a === hero && hero.ride) { const rs = hero.ride === 'nube' ? RIDE.nube : RIDE.barca; const bob = hero.ride === 'nube' ? Math.round(Math.sin(T * 3) * 2) - (hero.alt || 0) : Math.round(Math.sin(T * 2.2)); if (hero.ride === 'nube' && alpha === 1) { shadowAt(sx, sy + (hero.alt || 0) * .0, 14); for (let k = 0; k < 2; k++) { g.fillStyle = 'rgba(255,246,220,.7)'; g.fillRect(Math.round(sx - 30 - k * 8 - (T * 40 % 8)), Math.round(sy - 4 + bob + k * 3), 6, 2); } } g.globalAlpha = alpha; g.drawImage(rs.cv, Math.round(sx - rs.ax), Math.round(sy + bob - rs.ay + 6)); g.globalAlpha = 1; sy += bob - (hero.ride === 'nube' ? 10 : 6); } const set = a.moving ? a.fr.walk : a.fr.idle; const f = set[Math.floor(a.t * (a.moving ? 11 : 4)) % set.length]; const fc = a === hero ? a.face : a.face * (Math.cos(view.a) < -.3 ? -1 : 1); const img = fc < 0 ? f.l : f.r; g.globalAlpha = alpha; g.drawImage(img, Math.round(sx - 34), Math.round(sy - 66)); g.globalAlpha = 1; };
+    const drawActor = (a, sx, sy, alpha = 1) => { if (a === hero && hero.jump) sy -= hero.jump; if (a === hero && scene.lift) sy -= scene.lift(hero.x, hero.y); if (a === hero && hero.ride) { const rs = hero.ride === 'nube' ? RIDE.nube : RIDE.barca; const bob = hero.ride === 'nube' ? Math.round(Math.sin(T * 3) * 2) - (hero.alt || 0) : Math.round(Math.sin(T * 2.2)); if (hero.ride === 'nube' && alpha === 1) { shadowAt(sx, sy + (hero.alt || 0) * .0, 14); for (let k = 0; k < 2; k++) { g.fillStyle = 'rgba(255,246,220,.7)'; g.fillRect(Math.round(sx - 30 - k * 8 - (T * 40 % 8)), Math.round(sy - 4 + bob + k * 3), 6, 2); } } g.globalAlpha = alpha; g.drawImage(rs.cv, Math.round(sx - rs.ax), Math.round(sy + bob - rs.ay + 6)); g.globalAlpha = 1; sy += bob - (hero.ride === 'nube' ? 10 : 6); }
+      const walking = a.moving && !(a === hero && a.ride);
+      const set = walking ? a.fr.walk : a.fr.idle;
+      const phase = a === hero && walking ? a.stride * set.length : a.t * (walking ? 11 : 4);
+      const f = set[Math.floor(phase) % set.length]; const fc = a === hero ? a.face : a.face * (Math.cos(view.a) < -.3 ? -1 : 1); const img = fc < 0 ? f.l : f.r; g.globalAlpha = alpha; g.drawImage(img, Math.round(sx - (a === hero && fc < 0 ? 38 : 34)), Math.round(sy - 66)); g.globalAlpha = 1; };
     const shadowAt = (sx, sy, w) => { g.fillStyle = 'rgba(20,16,40,.32)'; for (let j = -2; j <= 2; j++) { const ww = Math.round(w * Math.sqrt(1 - (j / 2.6) ** 2)); g.fillRect(Math.round(sx - ww + 2), Math.round(sy + j), ww * 2, 1); } };
     // ---- bucle
     const frame = (now) => { if (closed) return; requestAnimationFrame(frame); let dt = Math.min(.05, (now - last) / 1000); last = now; if (!scene || hold) { if (hold) drawHold(); return; } T += dt; wind = windAt(T); if ((T * 10 | 0) % 5 === 0) windSet(wind);
@@ -513,10 +530,23 @@
     };
     const overlayOpen = () => !!document.querySelector('.rj-pause') || [...document.querySelectorAll('.pm-root')].some(r => r !== root && r.getClientRects().length);
     let hold = null; const drawHold = () => { };
-    const update = (dt) => { let inp = sayOpen || turning() ? { x: 0, y: 0, m: 0 } : input(); if (inp.m && view.a) { const c = Math.cos(view.a), sn = Math.sin(view.a); inp = { x: c * inp.x + sn * inp.y, y: -sn * inp.x + c * inp.y, m: inp.m, sx: inp.x }; } const sp = (mode === 'world' ? 88 : 96) * inp.m; hero.moving = inp.m > .15; hero.t += dt;
+    const update = (dt) => { let inp = sayOpen || turning() ? { x: 0, y: 0, m: 0 } : input(); if (inp.m && view.a) { const c = Math.cos(view.a), sn = Math.sin(view.a); inp = { x: c * inp.x + sn * inp.y, y: -sn * inp.x + c * inp.y, m: inp.m, sx: inp.x }; }
+      // Entrada breve sin deriva al soltar ni al abrir un diálogo.
+      const target = inp.m > .15 ? inp.m : 0;
+      if (!hero.moving) hero.pace = 0;
+      hero.pace = Math.min(target, hero.pace + dt * 9);
+      const sp = (mode === 'world' ? 88 : 96) * hero.pace;
+      hero.moving = target > 0; hero.t += dt;
       if (hero.moving) { const fx = inp.sx != null ? inp.sx : inp.x; if (Math.abs(fx) > .1) hero.face = fx > 0 ? 1 : -1; const vx = inp.x / (inp.m || 1) * sp * dt, vy = inp.y / (inp.m || 1) * sp * dt * .92; const ox = hero.x, oy = hero.y;
         const ok = (x, y) => !scene.blocked(x - 6, y, ox, oy) && !scene.blocked(x + 6, y, ox, oy) && !scene.blocked(x, y - 3, ox, oy);
-        if (ok(hero.x + vx, hero.y)) hero.x += vx; if (ok(hero.x, hero.y + vy)) hero.y += vy; hero.stepT += dt; if (hero.stepT > .26) { hero.stepT = 0; SX.step(mode !== 'world'); for (let i = 0; i < 3; i++) PT.push({ x: hero.x + rnd(-5, 5), y: hero.y - 1, vx: -inp.x * rnd(5, 15) + rnd(-6, 6), vy: -rnd(4, 12), life: rnd(.3, .5), c: mode === 'world' ? '#d8c4a0' : '#d0ccc4', s: 2, fade: 1 }); } }
+        if (ok(hero.x + vx, hero.y)) hero.x += vx; if (ok(hero.x, hero.y + vy)) hero.y += vy;
+        // La fase de la zancada depende del avance después de colisiones.
+        // Hay dos apoyos por ciclo, en los extremos de la oscilación.
+        const distance = Math.hypot(hero.x - ox, hero.y - oy);
+        hero.moving = distance > .001;
+        const from = hero.stride, to = from + (hero.ride ? 0 : distance / 44);
+        hero.stride = to % 1;
+        if (Math.floor(2 * from + .5) !== Math.floor(2 * to + .5)) { SX.step(mode !== 'world'); for (let i = 0; i < 3; i++) PT.push({ x: hero.x + rnd(-5, 5), y: hero.y - 1, vx: -inp.x * rnd(5, 15) + rnd(-6, 6), vy: -rnd(4, 12), life: rnd(.3, .5), c: mode === 'world' ? '#d8c4a0' : '#d0ccc4', s: 2, fade: 1 }); } }
       camTo(false);
       // zona
       const rg = scene.regionAt(hero.x, hero.y); if (mode === 'world') { for (const [k, p] of Object.entries(PLACES)) if (!ST.visto[k] && Math.hypot(p.x - hero.x, p.y - hero.y) < 80) { ST.visto[k] = 1; save(); } } else if (!ST.visto[scene.id]) { ST.visto[scene.id] = 1; save(); } if (rg && rg.name !== zoneName) { zoneT += dt; if (zoneT > .7) { zoneShow(rg.name, mode === 'world' ? 'Región' : scene.name); zoneT = 0; } } else zoneT = 0;
