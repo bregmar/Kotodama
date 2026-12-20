@@ -31,3 +31,7 @@ Probé con DualSense simulado el carrusel, el cierre de Más y las rutas de canc
 ## 2026-12-20 · [PR #321](https://github.com/bregmar/Kotodama/pull/321) · Inicio · Siete juegos a la vista en iPad y foco legible en los menús
 
 Reorganicé las portadas para que los siete juegos se vean en ambos tamaños de iPad, afiné el foco y el contraste de Inicio y Más. Probé los componentes en Chromium. Para Claude, integrar tras #315 y revisar con #252 y Safari. Pendientes otras pantallas internas de cada juego.
+
+## 2026-12-20 · [PR #329](https://github.com/bregmar/Kotodama/pull/329) · Fiesta · Nombres completos, foco de mando y selección de rondas sin solapamientos
+
+Ajusté selección, tableros y rondas. Verifiqué nombres largos, premios y foco simulado con cuatro perfiles ficticios en los tres tamaños de Chromium. Para Claude, integrar después de #321 y revisar en Safari con mando físico y escenario 3D activo.
