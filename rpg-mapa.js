@@ -490,7 +490,7 @@
     // ---- dibujar objeto con copa que se mece
     const drawObj = (o, sx, sy) => { const s = o.spr, x0 = Math.round(sx - s.ax), y0 = Math.round(sy - s.ay);
       if (o.refl) { g.save(); g.globalAlpha = .32; for (let r = 0; r < s.h; r += 2) { const off = Math.round(Math.sin(T * 2.4 + r * .4) * 1.5); g.drawImage(s.cv, 0, s.h - r - 2, s.w, 2, x0 + off, y0 + s.h + r - 2, s.w, 2); } g.restore(); }
-      if (o.k !== 'tree' || !s.cb) { g.drawImage(s.cv, x0, y0); return; }
+      if (o.k !== 'tree' || !s.cb) { g.drawImage(s.cv, x0, y0); if (s.drawDetail) s.drawDetail(g, x0, y0, T); return; }
       const off = (wind * 1.25 + Math.sin(T * 2.1 + o.x * .045 + o.y * .03) * (.45 + wind * .5)) * o.amp; const cb = s.cb;
       if (cb < s.h) g.drawImage(s.cv, 0, cb, s.w, s.h - cb, x0, y0 + cb, s.w, s.h - cb);
       for (let r = 0; r < cb; r += 3) { const k = (cb - r) / cb; const dx = Math.round(off * k * k * 1.3); const hh = Math.min(3, cb - r); g.drawImage(s.cv, 0, r, s.w, hh, x0 + dx, y0 + r, s.w, hh); } };

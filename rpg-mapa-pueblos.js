@@ -140,6 +140,46 @@
     incense: async (say) => { await say('', 'Kaito abanica el humo del incienso hacia su cabeza. Dicen que así se aclaran las ideas.'); }
   };
 
+  // Atlas de doce fotogramas. La fachada lleva su propio fuego, así la llama
+  // sigue el plano de la fragua al girar y desaparece al mirar la pared trasera.
+  const fuegoFragua = () => {
+    const atlas = document.createElement('canvas'), w = 128, h = 83, n = 12;
+    atlas.width = w * n; atlas.height = h;
+    const g = atlas.getContext('2d');
+    if (!g) return null;
+    const shapes = [[-12, 21, 7, 2], [12, 24, 7, 4], [4, 32, 8, 1], [-4, 40, 9, 0]];
+    const palette = ['#ce3327', '#ff7921', '#ffca47', '#fff6bc'];
+    for (let i = 0; i < n; i++) {
+      const t = 2 * Math.PI * i / n, x = i * w + 64, y = 53;
+      const glow = g.createRadialGradient(x, y - 6, 3, x, y - 6, 50 + 5 * Math.sin(t));
+      glow.addColorStop(0, '#ffb337cc'); glow.addColorStop(.56, '#ff612755'); glow.addColorStop(1, '#ff441500');
+      g.fillStyle = glow; g.fillRect(x - 64, 0, w, h);
+      // Cada lengua nace de las brasas y desplaza su punta a un ritmo propio.
+      palette.forEach((color, band) => {
+        g.fillStyle = color;
+        for (const [dx, size, rad, phase] of shapes) {
+          const a = t + phase, height = Math.round(size + 4 * Math.sin(a) + 2 * Math.sin(2 * a));
+          const limit = height * (1 - band * .22);
+          for (let j = 0; j < limit; j++) {
+            const f = j / height, r = Math.round((rad - band * 1.5) * (1 - j / limit) ** .68);
+            const bend = Math.round(6 * f * Math.sin(a - f * 5) + 2 * Math.sin(a + f * 2));
+            g.fillRect(x + dx + bend - r, y - j, 2 * r + 1, 1);
+          }
+        }
+      });
+      for (let j = 0; j < 6; j++) {
+        const age = (i + j * 5) % n;
+        g.fillStyle = age < 6 ? '#ffed88' : '#f77530';
+        g.fillRect(x - 22 + 9 * j + Math.round(Math.sin(t + j) * 3), y - age * 3 - 8, 1, 2);
+      }
+      // Ribete de luz en el hierro y el ladrillo refractario.
+      g.fillStyle = i < 6 ? '#ffcd73' : '#f59550';
+      g.fillRect(x - 34, y - 29, 1, 24);
+      g.fillRect(x + 33, y - 24, 1, 21);
+      for (let j = -20; j <= 18; j += 7) g.fillRect(x + j, y + 7, 5, 1);
+    }
+    return (ctx, x, y, time) => ctx.drawImage(atlas, Math.floor(time * 12) % n * w, 0, w, h, x + 51, y + 97, w, h);
+  };
   // ------------------------------------------------------------------ arte propio de pueblos (casas de paja, forja, molino, puestos…)
   K.rpgMapa.kit2 = (E) => { if (K.rpgMapa._kit2) return K.rpgMapa._kit2; const { H, mkSpr, ramp } = E; const { HX, mix, clamp, hash, sr, inPoly } = H; const KT = K.rpgMapa.kit(E); const { bigRoof, brackets, TILE, RED, DRED, WOOD, DK, GOLD, WALL, STONE, PAPER, BRZ } = KT;
     const THATCH = ramp('#c8a060'), THD = ramp('#8a6a3a'), PLAST = ramp('#e8dcc0'), EARTH = ramp('#b89a74');
@@ -330,7 +370,9 @@
         const houses = [[420, 640, { lamp: 1, kaki: 1 }], [230, 640, { noren: '#3a5a9a' }], [790, 680, { lamp: 1 }], [400, 1066, { kaki: 1 }], [790, 1040, { lamp: 1, noren: '#8a3a2a' }], [200, 1170, {}]];
         houses.forEach(([x, y, o], i) => { place(KS.minka(i, o), x, y); block(x - 96, y - 76, x + 96, y - 2); });
         // forja del padre de Kaito
-        place(KS.forja(), 320, 870, { smoke: { dx: 52, dy: -176, n: 9, c: '120,110,120', a: .55, big: 1.6 }, glow: { dy: -26, r: 16, c: '255,140,60', a: .14 }, sparks: { dx: 0, dy: -30, n: 6 } }); block(212, 790, 428, 868);
+        const fragua = KS.forja();
+        fragua.drawDetail = fuegoFragua();
+        place(fragua, 320, 870, { smoke: { dx: 52, dy: -176, n: 9, c: '120,110,120', a: .55, big: 1.6 } }); block(212, 790, 428, 868);
         place(KS.yunque(), 450, 880); blockC(450, 876, 12); place(KS.lena(), 190, 900); blockC(190, 896, 22);
         // molino de agua junto al río
         place(KS.molino(), 1010, 760); block(960, 700, 1070, 758); const fr = Array.from({ length: 4 }, (_, i) => KS.rueda(i * Math.PI / 24)); place(fr[0], RIVX(730) + 34, 760, { frames: fr, fps: 5 });
