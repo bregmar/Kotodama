@@ -106,7 +106,27 @@
       <div class="px-call"></div><div class="px-ban"></div><div class="px-sum"></div><div class="px-flash"></div>`;
     hud.querySelectorAll('.px-pc').forEach(e => { const u = U[+e.dataset.i]; const pc = portraitOf(u.id), c = e.querySelector('canvas'); c.width = pc.width; c.height = pc.height; c.getContext('2d').drawImage(pc, 0, 0); });
     let kizuna = opts.show ? 100 : 20, comboUsed = false; if (opts.show) heroes.forEach(u => u.ki = KCOST); if (opts.show) U.filter(u => u.side).forEach(u => { u.max *= 3; u.hp = u.max; });
-    const upd = () => { hud.querySelectorAll('.px-pc').forEach(e => { const u = U[+e.dataset.i]; e.querySelector('.px-hpb i').style.width = (u.hp / u.max * 100) + '%'; e.querySelector('.px-kib i').style.width = Math.min(100, u.ki) + '%'; e.querySelector('em').textContent = u.hp + ' / ' + u.max; e.classList.toggle('ko', u.hp <= 0); e.classList.toggle('low', u.hp > 0 && u.hp < u.max * .3); e.classList.toggle('kifull', u.ki >= KCOST); });
+    const turn = document.createElement('div');
+    turn.className = 'px-turn';
+    turn.setAttribute('aria-live', 'polite');
+    hud.appendChild(turn);
+    let upcoming = [];
+    const showTurn = (a, order) => {
+      hud.querySelector('.px-title').hidden = true;
+      upcoming = order.slice(order.indexOf(a) + 1);
+      turn.innerHTML = '<div><small>Ahora</small><strong></strong></div><div><small>Después</small><strong></strong></div>';
+      turn.firstChild.lastChild.textContent = a.n;
+      turn.firstChild.classList.toggle('enemy', !!a.side);
+      hud.querySelectorAll('.px-pc').forEach(e => e.classList.toggle('acting', U[+e.dataset.i] === a));
+      nextTurn();
+    };
+    const nextTurn = () => {
+      if (!turn.lastChild) return;
+      const next = upcoming.find(u => u.hp > 0 && !u.stun);
+      turn.lastChild.lastChild.textContent = next ? next.n : 'Nueva ronda';
+      turn.lastChild.classList.toggle('enemy', !!next?.side);
+    };
+    const upd = () => { nextTurn(); hud.querySelectorAll('.px-pc').forEach(e => { const u = U[+e.dataset.i]; e.querySelector('.px-hpb i').style.width = (u.hp / u.max * 100) + '%'; e.querySelector('.px-kib i').style.width = Math.min(100, u.ki) + '%'; e.querySelector('em').textContent = u.hp + ' / ' + u.max; e.classList.toggle('ko', u.hp <= 0); e.classList.toggle('low', u.hp > 0 && u.hp < u.max * .3); e.classList.toggle('kifull', u.ki >= KCOST); });
       const kz = hud.querySelector('.px-kiz'); kz.querySelector('i').style.width = kizuna + '%'; kz.classList.toggle('full', kizuna >= 100); };
     upd();
     SAVE.tut = SAVE.tut || {}; let tipOn = null; const tipQ = [];
@@ -254,15 +274,32 @@
     const GLY = { A: ['01110', '10001', '10001', '11111', '10001', '10001', '10001'], B: ['11110', '10001', '10001', '11110', '10001', '10001', '11110'], X: ['10001', '10001', '01010', '00100', '01010', '10001', '10001'], Y: ['10001', '10001', '01010', '00100', '00100', '00100', '00100'] };
     let curBtn = null, lastOut = null; // botón del poder elegido: el golpe a tiempo se da con ese mismo botón (para defender sirve cualquiera)
     const circ = (x, y, r, col, w = 1) => { const st = Math.max(.02, .6 / r); for (let a = 0; a < 6.283; a += st) { g.fillStyle = col; g.fillRect(Math.round(x + Math.cos(a) * r - (w >> 1)), Math.round(y + Math.sin(a) * r - (w >> 1)), w, w); } };
-    const drawRing = (now) => { const k = clamp((now - ring.t0) / ring.ms, 0, 1); const r = ring.R0 * (1 - k); ring.r = r; const RA = ring.RA, x = Math.round(ring.x - camX), y = Math.round(ring.y);
+    const radiusAt = now => ring.R0 * (1 - clamp((now - ring.t0) / ring.ms, 0, 1));
+    const drawRing = (now) => { const r = radiusAt(now); ring.r = r; const RA = ring.RA, x = Math.round(ring.x - camX), y = Math.round(ring.y);
       // botón A
       const inWin = r <= RA + 4 && r >= RA - 3, past = r < RA - 3; const pulse = inWin ? 1 : 0;
       g.fillStyle = '#1a0f22'; for (let j = -RA - 1; j <= RA + 1; j++) { const w = Math.round(Math.sqrt(Math.max(0, (RA + 1) ** 2 - j * j))); g.fillRect(x - w, y + j, w * 2 + 1, 1); }
       const face = ring.kind === 'def' ? ['#8fe0ff', '#3a9ad8'] : ['#ffe27a', '#e0902a']; for (let j = -RA; j <= RA; j++) { const w = Math.round(Math.sqrt(Math.max(0, RA * RA - j * j))); g.fillStyle = j < -RA * .3 ? '#ffffff' : j < RA * .35 ? face[0] : face[1]; g.fillRect(x - w, y + j, w * 2 + 1, 1); }
       g.fillStyle = '#2a1640'; GLY[ring.btn || 'A'].forEach((row, j) => { for (let i = 0; i < 5; i++) if (row[i] === '1') g.fillRect(x - 2 + i, y - 3 + j, 1, 1); });
-      if (pulse) circ(x, y, RA + 2 + (Math.floor(now / 60) % 2), '#ffffff', 1);
-      // aro que se cierra: blanco → amarillo → verde (¡ahora!) → rojo (tarde)
-      if (r > 1) { const col = past ? '#ff4a5a' : inWin ? '#5cff7a' : r < RA + 14 ? '#ffe04a' : '#ffffff'; circ(x, y, r + 1, '#1a0f22', 3); circ(x, y, r, col, 2); } };
+      const accent = past ? '#ff7281' : pulse ? '#84ffbc' : face[0];
+      // Cuatro marcas fijas delimitan la zona de entrada.
+      circ(x, y, RA + 3, '#281835', 2);
+      circ(x, y, RA + 3, pulse ? '#fffde2' : face[1], 1);
+      if (r > RA) {
+        circ(x, y, r + 1, '#1a0f22', 3);
+        circ(x, y, r, accent, 2);
+        circ(x, y, r - 1, '#fffbe9', 1);
+      }
+      for (const sign of [-1, 1]) {
+        const d = sign * (RA + 5);
+        g.fillStyle = '#211331';
+        g.fillRect(x + d - 2, y - 3, 5, 7);
+        g.fillRect(x - 3, y + d - 2, 7, 5);
+        g.fillStyle = accent;
+        g.fillRect(x + d - 1, y - 2, 3, 5);
+        g.fillRect(x - 2, y + d - 1, 5, 3);
+      }
+    };
     // Reloj real para que el encuadre siga respirando durante la pausa del golpe.
     const movimiento = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let acento = null;
@@ -378,7 +415,7 @@
       if (!closed) requestAnimationFrame(draw); };
     requestAnimationFrame(draw);
     // ---------------- entrada: tocar, teclado y control
-    let tapAt = 0; const tap = (b) => { tapAt = performance.now(); if (ring && !ring.tap) ring.tap = { t: tapAt, r: b && ring.btn && b !== ring.btn ? 999 : ring.r }; }; // otro botón = falla (el primero decide)
+    let tapAt = 0; const tap = (b) => { tapAt = performance.now(); if (ring && !ring.tap) ring.tap = { t: tapAt, r: b && ring.btn && b !== ring.btn ? 999 : radiusAt(tapAt) }; }; // otro botón = falla (el primero decide)
     root.addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('button')) return; E.ac(); tap(); });
     let resGo = null; let pick = null; // función que espera la elección de poder
     const key = (e) => { const k = e.key.toLowerCase(); if (resGo && (k === ' ' || k === 'enter' || k === 'a')) return resGo(); if (tipOn && (k === ' ' || k === 'enter' || k === 'a')) return tipOn(); if (ring && (k === ' ' || k === 'enter')) return tap(); if (ring && 'xyab'.includes(k) && k.length === 1) return tap(k.toUpperCase()); if (pick) { const i = { x: 0, y: 1, a: 2, b: 3 }[k]; if (i != null) pick(i); if (k === 'c' || k === 'k') pick('combo'); } }; addEventListener('keydown', key);
@@ -577,7 +614,8 @@
     // ---------------- bucle
     (async () => { await sleep(300); await encounter(); const boss = U.find(u => u.boss); const BH = K.rpgPx.BOSS; if (boss && BH && BH.onIntro) { try { await BH.onIntro(ctx, boss); } catch (e) { console.warn(e); } BIG.length = 0; DRAW.length = 0; suelo.clear(); dark = 0; } call('¡A pelear!', 'big'); await sleep(1300);
       let round = 0; while (alive(0).length && alive(1).length && round < 40) { round++; if (SEV.length) await storyRound(round); const order = U.filter(u => u.hp > 0).sort((a, b) => b.spd - a.spd);
-        for (const a of order) { if (a.hp <= 0 || !alive(0).length || !alive(1).length) continue; a.kiDone = 0; a.ultOn = false; await tickU(a); if (a.hp <= 0) continue; if (a.guard) a.guard--; if (a.shield) a.shield--; a.sel = 1; if (a.stun) { a.stun = 0; a.sel = 0; call(a.n + ' está aturdido', 'miss'); await sleep(700); continue; } let ch = null; if (!a.side) ch = await showPad(a); else await sleep(350); a.sel = 0; if (a.boss) { a.turns = (a.turns || 0) + 1; const sp = K.rpgPx.BOSS && K.rpgPx.BOSS.special && K.rpgPx.BOSS.special[a.id]; if (sp && a.turns % 3 === 0) { try { await sp(ctx, a); } catch (e) { console.warn(e); } BIG.length = 0; DRAW.length = 0; suelo.clear(); dark = 0; upd(); continue; } } await act(a, ch); if (closed) return; } }
+        for (const a of order) { if (a.hp <= 0 || !alive(0).length || !alive(1).length) continue; a.kiDone = 0; a.ultOn = false; await tickU(a); if (a.hp <= 0) continue; if (a.guard) a.guard--; if (a.shield) a.shield--; a.sel = 1; if (a.stun) { a.stun = 0; a.sel = 0; call(a.n + ' está aturdido', 'miss'); await sleep(700); continue; } showTurn(a, order); let ch = null; if (!a.side) ch = await showPad(a); else await sleep(350); a.sel = 0; if (a.boss) { a.turns = (a.turns || 0) + 1; const sp = K.rpgPx.BOSS && K.rpgPx.BOSS.special && K.rpgPx.BOSS.special[a.id]; if (sp && a.turns % 3 === 0) { try { await sp(ctx, a); } catch (e) { console.warn(e); } BIG.length = 0; DRAW.length = 0; suelo.clear(); dark = 0; upd(); continue; } } await act(a, ch); if (closed) return; } }
+      turn.remove(); hud.querySelectorAll(".acting").forEach(e => e.classList.remove("acting"));
       const win = alive(0).length > 0; if (win) { heroes.filter(u => u.hp > 0).forEach(u => { u.anim = 'win'; }); SX.win(); await banner('¡Victoria!', ''); await results(); try { K.rpgM && K.rpgM.onWin && K.rpgM.onWin(U.filter(u => u.side).map(u => u.id)); } catch (e) { } } else await banner('Retirada', '');
       if (opts.selfClose) { await sleep(400); K.rpgPx._close(); } resolveBattle({ win }); })();
     K.rpgPx._dbg = { get ring() { return ring; }, get last() { return lastOut; }, ctx, slash: (x, y, d, c, b) => slashFx(x, y, d, c, b) }; // para pruebas

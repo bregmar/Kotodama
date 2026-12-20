@@ -109,3 +109,23 @@
 .px-enc.out b{transform:translate(-50%,-50%) scale(0);transition-delay:0s}
 @keyframes pxEncF{0%{opacity:.95}100%{opacity:0}}
 .px-res button em{display:inline-block;margin-left:8px;width:22px;height:22px;line-height:22px;border-radius:50%;background:#e0303a;color:#fff;font-style:normal;text-align:center;font-size:13px}
+
+/* El orden ocupa el espacio del título de zona durante la ronda. */
+.px-turn:not(:empty){position:absolute;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;width:min(320px,78vw);background:linear-gradient(#37234c,#19122e);border:2px solid #edc880;box-shadow:0 0 0 2px #190f25,0 4px #130d2288}
+.px-turn div{width:50%;text-align:center;padding:5px 0}
+.px-turn div+div{border-left:1px solid #956785;background:#120c2366}
+.px-turn small{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.15em;color:#ffdf90}
+.px-turn strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;color:#c1f7ff}
+.px-turn .enemy strong{color:#ffb5ad}
+.px-pc.acting{border-color:#fff5af;box-shadow:0 0 0 2px #351736,inset 0 0 0 2px #c17b42,0 0 14px #ffc15099}
+.px-hpb i,.px-kib i,.px-xpb i{box-shadow:inset 0 1px #fff9,inset -2px 0 #fff9;transition:width .32s ease-out}
+.px-kib,.px-xpb{position:relative}
+.px-kib:after,.px-xpb:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),#190f2566 calc(25% - 1px) 25%)}
+.px-pc.kifull .px-kib i{animation:none;box-shadow:0 0 6px #ffc448,inset 0 1px white}
+.px-res .px-rr{background:linear-gradient(90deg,#72478344,transparent);border-left:3px solid #efbf78;padding-left:6px}
+.px-sum.on{animation:pxInvoke 2.6s ease-out forwards}
+.px-sum.on b{border-block:1px solid #ffd57e99}
+@keyframes pxInvoke{0%{opacity:0;transform:translateY(10px) scale(.94)}13%,70%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-6px)}}
+@media(prefers-reduced-motion:reduce){.px-sum.on{animation:pxFadeName 2.6s forwards}@keyframes pxFadeName{10%,75%{opacity:1}}}
+@media(max-width:480px){.px-turn strong{font-size:13px}}
+.px-hud .px-res{box-sizing:border-box;max-height:90vh;overflow-y:auto}
