@@ -1,0 +1,127 @@
+// Kotodama: acabado «mundo de juguete» de los tableros de la Fiesta (pedido de Mario 2026-12-20 con una foto de Kirby y la tierra olvidada:
+// «que todos los mapas se vean así de bien, mira el nivel de detalle y belleza»).
+// Lo que hace, en todos los tableros sin tocar cada mapa:
+//  - pasto en matas mullidas (hojas anchas que se curvan, raíz oscura y punta clara) en vez de picos sueltos;
+//  - el suelo verde con pelito de alfombra y franjas suaves de pasto cortado;
+//  - flores de cinco pétalos con centro amarillo, con tallito;
+//  - nubes de algodón en 3D alrededor del mapa que se mueven despacio (solo de día).
+// El desenfoque del fondo va en fiesta-look.js y la cámara suave en fiesta.js.  Apagar: localStorage.kFzLindo = '0'.
+(function () {
+const G = K.games = K.games || {}; const T = () => window.THREE;
+const off = () => { try { return localStorage.kFzLindo === '0'; } catch (e) { return false; } };
+const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Math.random() * a.length)];
+const LI = G.FZ_LINDO = { on: () => !off() };
+
+// ---------- pasto en matas mullidas ----------
+// cada mata: 8 hojas anchas en dos tramos que se curvan hacia afuera y acaban en punta redonda
+let tuftGeo = null;
+const tuft = () => { if (tuftGeo) return tuftGeo; const TH = T(), pos = [], col = [];
+  const NB = 9; for (let k = 0; k < NB; k++) { const a = k / NB * Math.PI * 2 * 2 + rnd(-.4, .4), r0 = rnd(0, .2), h = rnd(.17, .33), out = rnd(.04, .1), w = rnd(.03, .045);
+    const dx = Math.cos(a), dz = Math.sin(a), px = -dz, pz = dx; // dirección hacia afuera y de lado
+    const P = (t, s) => { const bend = out * t * t, wd = w * (t < .62 ? 1 - t * .25 : (1 - t) * 2.9) * s; return [dx * (r0 + bend) + px * wd, h * t * (1 - .12 * t), dz * (r0 + bend) + pz * wd]; };
+    const C = (t) => { const v = t < .5 ? .66 + t * .5 : .91 + (t - .5) * .5; return [v, v * 1.02, t > .7 ? v * .86 : v]; }; // raíz oscura, punta clara y amarillenta
+    const T0 = 0, T2 = .72, T3 = 1;
+    const quad = (ta, tb) => { const a0 = P(ta, -1), a1 = P(ta, 1), b0 = P(tb, -1), b1 = P(tb, 1), ca = C(ta), cb = C(tb); pos.push(...a0, ...a1, ...b1, ...a0, ...b1, ...b0); col.push(...ca, ...ca, ...cb, ...ca, ...cb, ...cb); };
+    quad(T0, T2); { const a0 = P(T2, -1), a1 = P(T2, 1), tp = P(T3, 0), ca = C(T2), ct = C(T3); pos.push(...a0, ...a1, ...tp); col.push(...ca, ...ca, ...ct); } }
+  const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new TH.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+  // normales hacia arriba: con luz de arriba la mata se ve suave, como felpa, y no con caras que parpadean
+  const N = g.attributes.normal; for (let i = 0; i < N.count; i++) { const x = N.getX(i) * .35, y = .94, z = N.getZ(i) * .35, l = Math.hypot(x, y, z); N.setXYZ(i, x / l, y / l, z / l); }
+  return tuftGeo = g; };
+// colores más vivos y alegres, como de juguete (se mezclan con los del mapa para que cada uno conserve su tono)
+const vivid = (c) => { const TH = T(), o = new TH.Color(c), hsl = {}; o.getHSL(hsl); return o.setHSL(hsl.h, Math.min(1, hsl.s * 1.12 + .04), Math.min(.62, hsl.l * 1.04)); };
+
+const grass0 = (FX) => FX._grass0 || (FX._grass0 = FX.grass);
+LI.patch = () => { const FX = G.FZ_FX; if (!FX || FX._lindo) return; FX._lindo = 1; const g0 = grass0(FX), f0 = FX.flowers;
+  FX.grass = (st, n, spot, cols, scale = 1) => { if (off()) return g0(st, n, spot, cols, scale); const TH = T(); if (!TH.InstancedMesh) return null; FX.T && st.upd && !st._fxT && (st._fxT = 1, st.upd.push((t) => { FX.T.value = t; }));
+    const m = new TH.MeshStandardMaterial({ vertexColors: true, roughness: .95, side: TH.DoubleSide }); FX.wind(m, .3, 'lindo');
+    const N = Math.round(n * 1.5), im = new TH.InstancedMesh(tuft(), m, N), o = new TH.Object3D(), c = new TH.Color(); let k = 0; const cs = cols.map(vivid);
+    for (let i = 0; i < N * 3 && k < N; i++) { const p = spot(i % (n * 3)); if (!p) continue; o.position.set(p[0] + rnd(-.12, .12), p[1] - .03, p[2] + rnd(-.12, .12)); o.rotation.set(0, rnd(0, 6.28), 0); const s = rnd(.75, 1.25) * scale; o.scale.set(s * 1.3, s * rnd(.85, 1.2), s * 1.3); o.updateMatrix(); im.setMatrixAt(k, o.matrix);
+      c.copy(pick(cs)).offsetHSL(rnd(-.015, .015), 0, rnd(-.04, .04)); im.setColorAt(k, c); k++; }
+    im.count = k; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.receiveShadow = true; im.frustumCulled = false; st.s.add(im); return im; };
+  FX.flowers = (st, n, spot, cols) => { if (off()) return f0(st, n, spot, cols); const TH = T(); if (!TH.InstancedMesh) return;
+    const N = Math.round(n * 2.2), pet = petals(), cen = center(), mp = new TH.MeshStandardMaterial({ vertexColors: true, roughness: .7, side: TH.DoubleSide }), mc = new TH.MeshStandardMaterial({ vertexColors: true, roughness: .6 });
+    FX.wind(mp, .5, 'flor'); FX.wind(mc, .5, 'florc');
+    const A = new TH.InstancedMesh(pet, mp, N), B = new TH.InstancedMesh(cen, mc, N), o = new TH.Object3D(), c = new TH.Color(); let k = 0;
+    // más rosas y blancas, como en la foto; el resto de colores del mapa en menor cantidad
+    const pal = cols.concat([0xff9ec8, 0xff9ec8, 0xffffff, 0xffb3d4]);
+    for (let i = 0; i < N * 3 && k < N; i++) { const p = spot(i % (n * 3)); if (!p) continue; o.position.set(p[0], p[1] - .02, p[2]); o.rotation.set(rnd(-.15, .15), rnd(0, 6.28), rnd(-.15, .15)); o.scale.setScalar(rnd(.8, 1.25)); o.updateMatrix();
+      A.setMatrixAt(k, o.matrix); B.setMatrixAt(k, o.matrix); A.setColorAt(k, c.set(pick(pal))); k++; }
+    [A, B].forEach(im => { im.count = k; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = true; st.s.add(im); }); };
+};
+// flor: pétalos (llevan el color de cada instancia) + centro amarillo con tallo y dos hojitas (malla aparte, sin tinte)
+let petGeo = null, cenGeo = null; const FH = .2;
+const petals = () => { if (petGeo) return petGeo; const TH = T(), pos = [], col = [];
+  const P = 5, R = .13; for (let k = 0; k < P; k++) { const a = k / P * Math.PI * 2, a2 = a + Math.PI / P * .9, a1 = a - Math.PI / P * .9; // pétalo redondo: abanico de 4 triángulos
+    const tip = (t) => [Math.cos(t) * R, FH + .012 + Math.sin((t - a) * 2.4) * .0, Math.sin(t) * R];
+    for (let j = 0; j < 4; j++) { const t0 = a1 + (a2 - a1) * j / 4, t1 = a1 + (a2 - a1) * (j + 1) / 4, r0 = R * (.75 + .25 * Math.sin(Math.PI * j / 4)), r1 = R * (.75 + .25 * Math.sin(Math.PI * (j + 1) / 4));
+      pos.push(0, FH, 0, Math.cos(t1) * r1, FH + .02, Math.sin(t1) * r1, Math.cos(t0) * r0, FH + .02, Math.sin(t0) * r0); col.push(.82, .78, .8, 1.05, 1.05, 1.05, 1.05, 1.05, 1.05); } }
+  const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new TH.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+  const N = g.attributes.normal; for (let i = 0; i < N.count; i++) N.setXYZ(i, 0, 1, 0); return petGeo = g; };
+const center = () => { if (cenGeo) return cenGeo; const TH = T(), g = new TH.SphereGeometry(.034, 8, 5); g.scale(1, .55, 1); g.translate(0, FH + .03, 0); const n = g.attributes.position.count, col = [];
+  for (let i = 0; i < n; i++) col.push(1, .78, .18); g.setAttribute('color', new TH.Float32BufferAttribute(col, 3));
+  // tallo verde con hojitas, en la misma malla del centro (no lleva color por instancia)
+  const pos = Array.from(g.attributes.position.array), nor = Array.from(g.attributes.normal.array), idx = g.index ? Array.from(g.index.array) : null;
+  const ng = new TH.BufferGeometry(); const P2 = [], N2 = [], C2 = []; const push = (i) => { P2.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); N2.push(nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2]); C2.push(1, .78, .18); };
+  if (idx) idx.forEach(push); else for (let i = 0; i < n; i++) push(i);
+  const leaf = (a) => { const c = Math.cos(a), s = Math.sin(a), y = FH * .35; const pts = [[0, y, 0], [c * .07 - s * .025, y + .035, s * .07 + c * .025], [c * .11, y + .06, s * .11], [0, y, 0], [c * .11, y + .06, s * .11], [c * .07 + s * .025, y + .02, s * .07 - c * .025]];
+    pts.forEach(p => { P2.push(...p); N2.push(0, 1, 0); C2.push(.3, .66, .2); }); };
+  leaf(.4); leaf(3.4);
+  const st = (ax, az) => { const w = .011; [[-ax * w, 0, -az * w], [ax * w, 0, az * w], [ax * w * .6, FH, az * w * .6], [-ax * w, 0, -az * w], [ax * w * .6, FH, az * w * .6], [-ax * w * .6, FH, -az * w * .6]].forEach(p => { P2.push(...p); N2.push(0, 1, 0); C2.push(.28, .6, .2); }); };
+  st(1, 0); st(0, 1);
+  ng.setAttribute('position', new TH.Float32BufferAttribute(P2, 3)); ng.setAttribute('normal', new TH.Float32BufferAttribute(N2, 3)); ng.setAttribute('color', new TH.Float32BufferAttribute(C2, 3)); g.dispose(); return cenGeo = ng; };
+
+// ---------- suelo verde con pelito de alfombra ----------
+const FUR = `
+float lnH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float lnN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(lnH(i), lnH(i + vec2(1., 0.)), f.x), mix(lnH(i + vec2(0., 1.)), lnH(i + vec2(1., 1.)), f.x), f.y); }`;
+LI.fur = (mesh) => { const m = mesh.material; if (!m || m.userData.lindo) return; m.userData.lindo = 1; const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => { prev && prev.call(m, sh, r);
+    sh.vertexShader = 'varying vec3 vLW;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vLW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = 'varying vec3 vLW;\n' + FUR + '\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+ { vec3 c0 = diffuseColor.rgb; float gm = smoothstep(.015, .09, c0.g - max(c0.r, c0.b) * .92); // solo lo verde (el pasto); tierra, piedra y arena quedan igual
+   vec2 p = vLW.xz; float fib = lnN(p * 38.) * .55 + lnN(p * 13.) * .45; // pelito fino
+   float wav = lnN(p * .35) * 2.6; float band = .5 + .5 * sin(p.x * .55 + p.y * .32 + wav); // franjas suaves de pasto cortado
+   float big = lnN(p * .12);
+   vec3 g = c0 * (.84 + .26 * fib) * (.94 + .1 * band) * (.93 + .14 * big);
+   g = mix(g, g * vec3(1.06, 1.08, .86), smoothstep(.55, 1., fib) * .5); // puntas al sol, amarillentas
+   diffuseColor.rgb = mix(c0, g, gm); }`); };
+  const k0 = m.customProgramCacheKey; m.customProgramCacheKey = () => (k0 ? k0.call(m) : '') + 'lindoFur'; m.needsUpdate = true; };
+
+// ---------- nubes de algodón ----------
+const cloudGeo = (seed) => { const TH = T(), P = [], N = [], C = []; const n = 6 + (seed % 4);
+  for (let k = 0; k < n; k++) { const t = k / (n - 1) - .5, r = (1.1 - Math.abs(t) * 1.1) * rnd(2.4, 3.4) + 1.2, g = new TH.IcosahedronGeometry(r, 2), ox = t * 10 + rnd(-.8, .8), oy = r * .35 + rnd(-.3, .4), oz = rnd(-1.6, 1.6);
+    const pa = g.attributes.position, na = g.attributes.normal; for (let i = 0; i < pa.count; i++) { const y = pa.getY(i); if (y < -r * .25) pa.setY(i, -r * .25 + (y + r * .25) * .25); // base plana
+      P.push(pa.getX(i) + ox, pa.getY(i) + oy, pa.getZ(i) + oz); N.push(na.getX(i), na.getY(i), na.getZ(i)); const sh = .78 + .22 * Math.max(0, Math.min(1, (pa.getY(i) + r * .3) / (r * 1.1))); C.push(sh * .96, sh * .98, sh * 1.04); } g.dispose(); }
+  const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new TH.Float32BufferAttribute(N, 3)); g.setAttribute('color', new TH.Float32BufferAttribute(C, 3)); return g; };
+LI.clouds = (st, S) => { const TH = T(), s = st.s, grp = new TH.Group(); grp.name = 'fz-nubes';
+  const mat = new TH.MeshStandardMaterial({ vertexColors: true, roughness: 1, emissive: 0xffffff, emissiveIntensity: .42, fog: false });
+  const pts = S.pts || [], cx = pts.length ? pts.reduce((a, p) => a + p.x, 0) / pts.length : 0, cz = pts.length ? pts.reduce((a, p) => a + p.z, 0) / pts.length : 0;
+  const n = 11; for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + rnd(-.2, .2), R = rnd(78, 120), m = new TH.Mesh(cloudGeo(k), mat); m.position.set(Math.cos(a) * R, rnd(16, 34), Math.sin(a) * R); m.rotation.y = -a + Math.PI / 2 + rnd(-.4, .4); m.scale.setScalar(rnd(1, 1.6)); m.castShadow = false; m.receiveShadow = false; grp.add(m); }
+  grp.position.set(cx, 0, cz); s.add(grp); st.upd.push((t) => { grp.rotation.y = t * .004; }); return grp; };
+
+
+// ---------- lo que tapa la cámara se esconde (árboles, puestos, techos chicos) ----------
+// Antes, en el viaje de la cámara al empezar, se veía el interior de un techo o la panza de un personaje, y un cerezo tapaba a Tanuki.
+// Se miran solo piezas sueltas de tamaño mediano del tablero (no el terreno juntado, no personajes ni casillas).
+LI.occ = (st, S) => { const TH = T(), s = st.s, L = [], bx = new TH.Box3(), sp = new TH.Sphere(), skip = new Set((S.pl || []).map(p => p.obj).concat((S.tiles || []).map(t => t && t.g), [S.monk, S.lobby && S.lobby.g]).filter(Boolean));
+  const bad = (o) => { let b = false; o.traverse(c => { if (c.isSkinnedMesh || c.isInstancedMesh || c.isLight || c.isSprite || c.isPoints || (c.userData && (c.userData.tile || c.userData.cara))) b = true; }); return b; };
+  s.updateMatrixWorld(true);
+  s.children.forEach(o => { if (!o.visible || skip.has(o) || o === S.templeObj || o.isLight || o.isCamera || o.name === 'fz-nubes' || bad(o)) return; bx.setFromObject(o); if (bx.isEmpty()) return; bx.getBoundingSphere(sp); if (sp.radius < .7 || sp.radius > 7.5) return;
+    L.push({ o, off: sp.center.clone().sub(o.position), r: sp.radius, hid: false }); });
+  if (!L.length) return; let fr = 0; const C = new TH.Vector3(), Q = new TH.Vector3(), AB = new TH.Vector3();
+  st.upd.push(() => { if ((fr++ & 3) !== 0) return; const on = st.s === S.board && !G.FZ_CURM && localStorage.kFzOcc !== '0';
+    C.copy(st.cam.position); const A = st._la || st.camAt; AB.copy(A).sub(C); const L2 = AB.lengthSq() || 1;
+    for (const q of L) { let h = false; if (on && q.o.parent === s) { Q.copy(q.o.position).add(q.off); const t = Math.max(0, Math.min(1, Q.clone().sub(C).dot(AB) / L2)); const d2 = Q.distanceToSquared(C.clone().addScaledVector(AB, t)), rr = q.r * .8;
+        h = (t < .82 && d2 < rr * rr) || Q.distanceTo(C) < q.r * 1.1; }
+      if (h !== q.hid) { q.hid = h; q.o.visible = !h; } } }); };
+
+// ---------- después de armar cada tablero ----------
+const lum = (c) => .2126 * c.r + .7152 * c.g + .0722 * c.b;
+LI.board = (st, S) => { if (off()) return; const TH = T(), s = st.s;
+  try { s.traverse(o => { if (!o.isMesh || o.isInstancedMesh || !o.material || o.material.map || !o.material.vertexColors || !o.geometry) return; o.geometry.computeBoundingSphere && o.geometry.computeBoundingSphere(); const bs = o.geometry.boundingSphere; if (bs && bs.radius * (o.scale.x || 1) > 22) LI.fur(o); }); } catch (e) { console.warn('lindo fur', e); }
+  const night = s.fog && s.fog.color && lum(s.fog.color) < .28; S.lindoNight = night;
+  try { if (!night) LI.clouds(st, S); } catch (e) { console.warn('lindo nubes', e); }
+  setTimeout(() => { try { if (S.st === st) LI.occ(st, S); } catch (e) { console.warn('lindo occ', e); } }, 1200); };
+LI.patch();
+const P0 = G.FZ_PULIDO; G.FZ_PULIDO = (st, S) => { const r = P0 ? P0(st, S) : undefined; try { LI.board(st, S); } catch (e) { console.warn('lindo', e); } return r; };
+})();
