@@ -416,8 +416,8 @@ SP.bodyEnd = async function () { const cb = this.curBody; this.curBody = null; i
 const _lunge = SP.lunge;
 SP.lunge = async function (i) { if (this._mvPlay && this.mons[i] && this.mons[i].glb) { const id = this._mvPlay; this._mvPlay = null; if (await this.bodyPlay(i, id)) return; } return _lunge.call(this, i); };
 const _attack = SP.attack;
-SP.attack = async function (i, type, tier, banner, id) { this.warmPoderes(); this._mvPlay = id || null; this._mvT = type;
-  try { await _attack.call(this, i, type, tier, banner, id); } finally { this._mvPlay = null; this.bodyEnd(); } };
+SP.attack = async function (i, type, tier, banner, id, cue) { this.warmPoderes(); this._mvPlay = id || null; this._mvT = type;
+  try { await _attack.call(this, i, type, tier, banner, id, cue); } finally { this._mvPlay = null; this.bodyEnd(); } };
 const _set = SP.setMon;
 SP.setMon = async function (i, c, opt) { const r = await _set.call(this, i, c, opt); const m = this.mons[i]; if (m) { m.home = this.P[i].clone(); } setTimeout(() => this.warmPoderes(), 50); return r; };
 // curas, mejoras y estados (sin daño): animación propia + efecto propio

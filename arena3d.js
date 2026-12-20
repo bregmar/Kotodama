@@ -21,6 +21,31 @@ const ease = { out: t => 1 - Math.pow(1 - t, 3), in: t => t * t * t, io: t => t 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const canvasTex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new (T().CanvasTexture)(c); t.colorSpace = T().SRGBColorSpace; return t; };
 let DOT, RING, GLOW, LEAF, SHADOW;
+// Tres trazos originales con el centro abierto para mantener legible la silueta.
+// El mapa se comparte entre peleas. Cada instancia sólo cambia giro, escala y opacidad.
+const accents = {};
+const strokeMap = style => accents[style] || (accents[style] = canvasTex(256, 256, g => {
+  g.translate(128, 128);
+  g.fillStyle = '#fff';
+  g.shadowColor = '#fff'; g.shadowBlur = 5;
+  const count = style === 'cut' ? 2 : style === 'seal' ? 6 : 10;
+  for (let i = 0; i < count; i++) {
+    g.rotate(2 * Math.PI / count);
+    g.beginPath();
+    if (style === 'cut') {
+      g.moveTo(-94, 23); g.bezierCurveTo(-97, -62, -8, -122, 83, -54);
+      g.bezierCurveTo(-4, -96, -76, -56, -94, 23);
+    } else if (style === 'seal') {
+      g.moveTo(0, -116); g.lineTo(7, -94); g.lineTo(0, -82); g.lineTo(-7, -94);
+      g.moveTo(9, -82); g.quadraticCurveTo(42, -83, 65, -48);
+      g.quadraticCurveTo(42, -74, 9, -82);
+    } else {
+      g.moveTo(-3, -78); g.lineTo(i % 2 ? -9 : 1, i % 2 ? -99 : -124);
+      g.lineTo(5, -80); g.lineTo(0, -70);
+    }
+    g.closePath(); g.fill();
+  }
+}));
 const texInit = () => {
   if (DOT) return;
   DOT = canvasTex(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.25, 'rgba(255,255,255,.85)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
@@ -137,8 +162,8 @@ A.Scene = class {
       }
       const altitude = Math.min(1, Math.max(0, lift / m.h));
       m.shadow.scale.setScalar(1 - .32 * altitude);
-      m.shadow.material.opacity = 1 - .72 * altitude;
-      m.ring.material.opacity = .45 + Math.sin(t * 3 + i) * .2; m.ring.rotation.z = t * .4; if (m.aura) { m.aura.forEach((a, k) => { a.material.rotation = t * (k ? -.35 : .5); const sc = m.h * (1.25 + .06 * Math.sin(t * 2.5 + k)); a.scale.set(sc, sc, 1); }); } if (m.orbit) { const p = m.orbit.geometry.attributes.position; for (let k = 0; k < p.count; k++) { const a = t * (0.8 + (k % 5) * .15) + k * 2.4, rr = m.w * .55 + (k % 3) * .25; p.setXYZ(k, Math.cos(a) * rr, ((k * 37) % 100) / 100 * m.h + Math.sin(t * 2 + k) * .2, Math.sin(a) * rr); } p.needsUpdate = true; } });
+      m.shadow.material.opacity = (1 - .72 * altitude) * (m.fade ?? 1);
+      m.ring.material.opacity = (.45 + Math.sin(t * 3 + i) * .2) * (m.fade ?? 1); m.ring.rotation.z = t * .4; if (m.aura) { m.aura.forEach((a, k) => { a.material.rotation = t * (k ? -.35 : .5); const sc = m.h * (1.25 + .06 * Math.sin(t * 2.5 + k)); a.scale.set(sc, sc, 1); }); } if (m.orbit) { const p = m.orbit.geometry.attributes.position; for (let k = 0; k < p.count; k++) { const a = t * (0.8 + (k % 5) * .15) + k * 2.4, rr = m.w * .55 + (k % 3) * .25; p.setXYZ(k, Math.cos(a) * rr, ((k * 37) % 100) / 100 * m.h + Math.sin(t * 2 + k) * .2, Math.sin(a) * rr); } p.needsUpdate = true; } });
     if (this.amb) { const p = this.amb.pts.geometry.attributes.position; for (let i = 0; i < p.count; i++) { let y = p.getY(i) - (this.th.part === 'bubble' || this.th.part === 'firefly' ? -.01 : .012) * (.5 + this.amb.v[i]); if (y < 0) y = 18; if (y > 18) y = 0; p.setY(i, y); p.setX(i, p.getX(i) + Math.sin(t + i) * .006); } p.needsUpdate = true; }
     if (this.flames) this.flames.forEach((f, i) => { const k = 1 + Math.sin(t * 9 + i * 2) * .08 + Math.sin(t * 23 + i) * .05; f.scale.set(1.5 * k, 1.9 * k, 1); });
     // cámara con balanceo suave
@@ -153,7 +178,18 @@ A.Scene = class {
       const peso = subida * (2 - subida) * (1 - salida * salida * (3 - 2 * salida));
       const avance = peso * golpe.fuerza * (this.portrait ? .7 : 1);
       this.cam.position.lerp(golpe.foco, avance);
-      this.cam.lookAt(golpe.mira.copy(this.camLook).lerp(golpe.foco, avance * 1.6));
+      this.cam.lookAt(golpe.mira.copy(this.camLook).lerp(golpe.foco, avance * 1.35));
+      // Conserva ambas siluetas durante el acercamiento, también en vertical.
+      const tanX = Math.tan(this.cam.fov * Math.PI / 360) * this.cam.aspect;
+      const inv = golpe.rot.copy(this.cam.quaternion).invert();
+      let back = 0;
+      for (const m of this.mons) {
+        if (!m || m.gone) continue;
+        const p = golpe.local.copy(m.g.position).sub(this.cam.position);
+        p.y += m.h * .5; p.applyQuaternion(inv);
+        back = Math.max(back, (Math.abs(p.x) + m.w * .54) / tanX + p.z);
+      }
+      this.cam.translateZ(Math.min(4, back) * peso);
     } else {
       this.golpe = null;
       this.cam.lookAt(this.camLook);
@@ -261,7 +297,7 @@ A.Scene = class {
       shots.forEach((s, j) => { const kk = Math.max(0, Math.min(1, k * 1.25 - j * .12)); const off = (j - (n - 1) / 2) * .6; s.position.set(from.x + (to.x - from.x) * kk + off * (1 - kk), from.y + (to.y - from.y) * kk + Math.sin(kk * Math.PI) * arc, from.z + (to.z - from.z) * kk); });
       const now = performance.now(); if (now - lastTrail > 30) { lastTrail = now; shots.forEach(s => this.burst(s.position.clone(), color, 4, { spd: .6, grav: 0, life: 380, size: size * .5 })); }
     }, 'lin');
-    shots.forEach(s => this.s.remove(s));
+    shots.forEach(s => { this.s.remove(s); s.traverse(o => o.material?.dispose()); });
   }
   lightning(at, color) {
     const TH = T();
@@ -334,13 +370,38 @@ A.Scene = class {
     if (this.dead || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const ult = tier >= 4, ms = ult ? 640 : tier >= 3 ? 480 : 340;
     this.golpe = { fin: performance.now() + ms, ms, foco: to.clone(), mira: to.clone(),
-      fuerza: ult ? .22 : tier >= 3 ? .15 : .09 };
+      rot: this.cam.quaternion.clone(), local: to.clone(), fuerza: ult ? .13 : tier >= 3 ? .095 : .07 };
     if (tier >= 2) {
       this.glowAt(to, col, ult ? 6 : 3.5, ms);
       this.burst(to, '#fff5cf', ult ? 18 : 9, { spd: 5, up: 2, size: .24, life: ms });
     }
   }
-  async attack(i, type, tier, banner, id) {
+  accent(at, height, col, body, tier, combo, final = false) {
+    if (this.dead || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const style = ['spin', 'whip', 'dash', 'pounce'].includes(body) ? 'cut'
+      : ['cast', 'float', 'meditate', 'dance', 'breath'].includes(body) ? 'seal' : 'strike';
+    const TH = T(), start = performance.now(), triple = combo === 3;
+    const ms = final ? 760 : tier >= 3 ? 510 : 340;
+    const count = triple ? 3 : final || tier >= 4 ? 2 : 1;
+    for (let j = 0; j < count; j++) {
+      const mat = new TH.SpriteMaterial({ map: strokeMap(j ? 'seal' : style), depthWrite: false,
+        color: j ? '#ffdf83' : col, transparent: true, opacity: 0 });
+      const obj = new TH.Sprite(mat);
+      obj.position.copy(at); this.s.add(obj);
+      this.fx.push({ obj, update: now => {
+        const k = (now - start - j * 90) / ms;
+        if (k < 0) return true;
+        if (k >= 1) return false;
+        const grow = ease.out(Math.min(1, k / .7));
+        const d = height * (1.25 + grow * .69 + j * .17);
+        obj.scale.set(d, d, 1);
+        mat.rotation = (j % 2 ? -1 : 1) * (.3 + grow * (style === 'cut' ? 1.35 : .38));
+        mat.opacity = Math.min(1, k * 14) * (1 - ease.io(k));
+        return true;
+      } });
+    }
+  }
+  async attack(i, type, tier, banner, id, cue) {
     const TH = T(); const j = 1 - i; const me = this.mons[i], tg = this.mons[j]; if (!me || !tg) return;
     const col = typeColor(type === 'neutro' ? null : type) || '#ffd45a';
     const from = me.g.position.clone().setY(me.h * .55), to = tg.g.position.clone().setY(tg.h * .5), ground = tg.g.position.clone();
@@ -370,6 +431,8 @@ A.Scene = class {
       await this.camTo(over, to, 420); banner && banner();
     } else { banner && banner(); }
     await this.lunge(i);
+    // Una embestida cambia la posición del emisor durante la preparación.
+    from.copy(me.g.position).setY(me.h * .55 + (me.dy || 0));
     const big = tier >= 3, n = ult ? 3 : 1, sz = ult ? 2 : big ? 1.4 : .9;
     const own = id && FX[id];
     if (own) await own(this, from, to, ground, me, tg, big);
@@ -382,8 +445,11 @@ A.Scene = class {
       case 'espiritu': this.snd('ghost'); this.orbs(to, col, 850); await sleep(700); this.glowAt(to, '#b48cff', big ? 9 : 5, 700); this.burst(to, '#c7a6ff', big ? 90 : 45, { spd: 5, grav: -1.5, life: 1200, size: .55 }); break;
       default: this.snd('gold'); await this.projectile(from, to, '#ffd45a', sz * 1.2, 380, .8, 1); this.shockRing(ground, '#ffd45a', 10, 800); this.glowAt(to, '#fff0a0', 9, 700); this.burst(to, '#ffe28a', 100, { spd: 8, size: .5 }); this.flash('#ffe28a', 8);
     }
-    this.remate(to, col, tier);
-    if (ult) { this.shockRing(ground, '#ffffff', 16, 900); this.flash('#ffffff', 12, 600); this.shake = 1.2; }
+    if (cue && !cue.hit) return;
+    const combo = cue && cue.combo;
+    this.accent(to, Math.max(tg.w, tg.h), col, A.MOVE_BODY && A.MOVE_BODY[id], tier, combo);
+    this.remate(to, col, combo === 3 ? Math.max(3, tier) : tier);
+    if (ult) { this.shockRing(ground, '#ffffff', 16, 900); this.flash(col, 5, 460); this.shake = .82; }
   }
   async heal(i, color = '#8dff9c', id) { const m = this.mons[i]; this.snd('heal'); if (id && await this.selfFx(i, id)) return; this.spiral(m.g.position, color, 70, m.h * 1.2, 1000); this.glowAt(m.g.position.clone().setY(m.h * .5), color, m.h * 2, 900); await sleep(700); }
   async buff(i, color = '#ffd45a', id) { const m = this.mons[i]; this.snd('buff'); if (id && await this.selfFx(i, id)) return; this.shockRing(m.g.position, color, 5, 700); this.burst(m.g.position.clone().setY(.2), color, 40, { spd: 1.5, grav: -5, life: 1000, size: .4 }); await sleep(600); }
@@ -398,25 +464,39 @@ A.Scene = class {
       await this.camTo(me.g.position.clone().addScaledVector(d, R).addScaledVector(sd, R * .5).setY(me.h * .3), me.g.position.clone().setY(me.h * .6), 650);
       this.camTo(me.g.position.clone().addScaledVector(d, R * .75).addScaledVector(sd, R * .35).setY(me.h * .2), me.g.position.clone().setY(me.h * .7), 1700, 'io');
     } else await this.camTo(me.g.position.clone().add(new TH.Vector3(i ? 1.6 : -1.6, me.h * .75, i ? -2.8 : 3)), me.g.position.clone().setY(me.h * .65), 650);
-    this.charge(i, col, 1700); this.charge(i, '#ffffff', 1700); this.spiral(me.g.position, col, 160, me.h * 1.8, 1700); this.spiral(me.g.position, '#fff3b0', 80, me.h * 2.2, 1700);
-    this.glowAt(me.g.position.clone().setY(me.h * .5), col, me.h * 3, 1700); this.shake = .25;
+    this.charge(i, col, 1700); this.spiral(me.g.position, col, 160, me.h * 1.8, 1700); this.spiral(me.g.position, '#fff3b0', 80, me.h * 2.2, 1700);
+    this.shake = .18;
     await sleep(1700);
-    const a0 = Math.atan2(this.camPos.x - tp.x, this.camPos.z - tp.z);
-    if (me.glb) this.tween(400, (k) => { me.spr.material.opacity = 1 - k * .8; });
-    const orbit = this.tween(2300, (k) => { const a = a0 + (i ? -1 : 1) * k * 1.9; const r = 8 - k * 2.5; this.camPos.set(tp.x + Math.sin(a) * r, 1.6 + k * 2.4, tp.z + Math.cos(a) * r); this.camLook.copy(to); }, 'io');
+    // Arranca en el encuadre real. La entrada se frena al contacto y el giro
+    // continúa más despacio mientras se disuelve el rival.
+    const start = this.camPos.clone(), look = this.camLook.clone();
+    const a0 = Math.atan2(start.x - tp.x, start.z - tp.z);
+    const radius = Math.hypot(start.x - tp.x, start.z - tp.z);
+    if (me.glb) this.tween(400, k => { me.spr.material.opacity = 1 - k * .8; });
+    const orbit = this.tween(2300, (_, k) => {
+      const focus = ease.io(Math.min(1, k / .38));
+      const exit = ease.io(Math.max(0, (k - .49) / .51));
+      const a = a0 + (i ? -1 : 1) * (focus * .52 + exit * .94);
+      const r = radius + (7.4 - radius) * focus - exit * 1.9;
+      const h = start.y + (2.45 - start.y) * focus + exit * 1.55;
+      this.camPos.set(tp.x + Math.sin(a) * r, h, tp.z + Math.cos(a) * r);
+      this.camLook.lerpVectors(look, to, focus);
+    }, 'lin');
     this.snd('whoosh');
     this.projectile(from, to, col, 2.4, 800, 1.8, 3);
-    await sleep(500); this.projectile(from, to, '#ffffff', 1.6, 700, -1.2, 3);
+    await sleep(500); this.projectile(from, to, '#ffffff', 1.25, 450, -.9, 3);
     await sleep(450); this.lightning(tp.clone().setY(0), '#ffffff'); this.lightning(tp.clone().setY(0), col);
-    this.flash('#ffffff', 14, 700); this.shake = 1.4; this.snd('slam');
+    this.flash(col, 4.5, 430); this.shake = .84; this.snd('slam');
+    const signature = type === 'agua' || type === 'planta' ? 'spin' : type === 'espiritu' || type === 'fuego' ? 'cast' : 'stomp';
+    this.accent(to, Math.max(tg.w, tg.h), col, signature, 4, 0, true);
     this.shockRing(tp, col, 18, 1100); this.shockRing(tp, '#ffffff', 12, 800);
-    this.burst(to, col, 160, { spd: 10, up: 2, size: .7 }); this.burst(to, '#ffffff', 90, { spd: 6, size: .5 });
+    this.burst(to, col, 95, { spd: 11, up: 2, size: .32 }); this.burst(to, '#fff2c4', 50, { spd: 8, size: .23 });
     if (type === 'tierra') this.rocks(tp, '#c79a5b', true); if (type === 'planta') this.spiral(tp, '#7be07f', 120, 5, 1000); if (type === 'agua') this.spiral(tp, '#bfe8ff', 120, 5, 1000);
     await orbit;
     // el rival se convierte en luz
     tg.spr.material.color.setRGB(3, 3, 3); this.glowAt(to, '#ffffff', tg.h * 4, 1200);
     this.burst(to, '#ffffff', 220, { spd: 4, grav: -3, life: 1600, size: .45, normal: 1 }); this.burst(to, col, 120, { spd: 3, grav: -4, life: 1800, size: .55 });
-    await this.tween(1100, (k) => { tg.spr.material.opacity = 1 - k; tg.spr.scale.multiplyScalar(1.012); tg.ring.material.opacity = 0; }, 'in');
+    await this.tween(1100, (k) => { tg.spr.material.opacity = 1 - k; tg.fade = 1 - k; }, 'in');
     tg.gone = true; this.s.remove(tg.g); this.shake = 0;
     if (me.glb) this.tween(500, (k) => { me.spr.material.opacity = .2 + k * .8; });
     await this.camHome(900);
