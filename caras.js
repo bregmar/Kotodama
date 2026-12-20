@@ -240,6 +240,8 @@
       // brillo en los ojos (Mario 2026-12-20, referencia Kirby: «los detalles de los ojos»): reflejo grande arriba, puntito abajo
       // y un degradado claro en la parte baja del iris. Va pegado al hueso de la cara y se apaga al parpadear o con ojos cerrados.
       const SP = CL || localStorage.kFzBrillo === '0' ? [] : d.eyes.map((e, i) => { try { return sparkle(e, d.eyes, parOf(e)); } catch (er) { return null; } }).filter(Boolean);
+      const voice = d.mouth && opt.key && opt.key.startsWith('fz:') ? opt.key.slice(3) : null;
+      const jaw = MT.indexOf('open');
       const W = new Float32Array(MT.length), WT = new Float32Array(MT.length);
       let mood = 'idle', until = 0, hold = 'idle', blinkAt = performance.now() + 1500 + Math.random() * 3000, blinkT = -1, dbl = 0, es = -1, last = performance.now();
       const show = (e) => { if (e === es) return; es = e; eyes.forEach(me => { me.visible = e > 0; me.material.map.offset.set((e % EC) / EC, 1 - (Math.floor(e / EC) + 1) / ER); }); };
@@ -253,7 +255,15 @@
           const f = MO[cur] || MO.idle; WT.fill(0); for (const k in f.w) WT[MT.indexOf(k)] = f.w[k];
           // parpadeo natural: baja rápido, sube un poco más lento (solo con los ojos abiertos y sin gesto que ya los cierre)
           let bl = 0; if (!CL && WT[0] < .5 && WT[1] < .5) { if (blinkT < 0 && now > blinkAt) blinkT = now; if (blinkT >= 0) { const t = now - blinkT; bl = t < 70 ? t / 70 : t < 110 ? 1 : t < 210 ? 1 - (t - 110) / 100 : 0; if (t >= 210) { blinkT = -1; if (!dbl && Math.random() < .18) { dbl = 1; blinkAt = now + 140; } else { dbl = 0; blinkAt = now + 2200 + Math.random() * 3800; } } } }
-          const k = C.SNAP ? 1 : 1 - Math.exp(-dt * 11); for (let i = 0; i < MT.length; i++) W[i] += (WT[i] - W[i]) * k;
+          // Articular la mandíbula sin borrar la sonrisa, las cejas ni los parpadeos.
+          const opening = voice && MW && K.VOZ?.mouth ? K.VOZ.mouth(voice) : null;
+          const k = C.SNAP ? 1 : 1 - Math.exp(-dt * 11);
+          for (let i = 0; i < MT.length; i++) {
+            if (i === jaw && opening != null) {
+              const speed = opening > W[i] ? 40 : 24;
+              W[i] += (opening - W[i]) * (C.SNAP ? 1 : 1 - Math.exp(-dt * speed));
+            } else W[i] += (WT[i] - W[i]) * k;
+          }
           if (MW) for (const it of MW) { const inf = it.mesh.morphTargetInfluences; if (!inf) continue; for (let i = 0; i < MT.length; i++) inf[it.idx + i] = i === 0 ? Math.min(1, Math.max(W[0], bl)) : W[i]; }
           show(MW ? f.o : f.o0 != null ? f.o0 : f.o); FX.tick(dt, f.fx);
           if (SP.length) { const cl = Math.max(W[0], bl, W[1] * 1.1, W[4] * 0), op = es > 0 ? 0 : 1 - Math.min(1, Math.max(0, (cl - .12) / .25)); SP.forEach(q => q.set(op, now)); } },
