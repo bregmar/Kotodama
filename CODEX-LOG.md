@@ -23,3 +23,7 @@ Añadí previsión de turno, ajuste de precisión, indicadores y transición del
 ## 2026-12-20 · [PR #312](https://github.com/bregmar/Kotodama/pull/312) · RPG · Doce yōkai de camino y patrullas distintas en seis zonas
 
 Añadí doce yōkai con arte propio para seis zonas y rotación de patrullas en diez puntos. Comprobé 372 fotogramas, 108 formaciones, la aparición en mapa y el combate del río. Para Claude, integrar tras #306 preservando también los cambios de giro en rpg-mapa.js de la rama paralela. Pendiente medir tiempos de entrada y memoria de sprites en iPad físico.
+
+## 2026-12-20 · [PR #320](https://github.com/bregmar/Kotodama/pull/320) · RPG · Sellos de invocación por estilo, ataque conjunto y espada encuadrada
+
+Ajusté la invocación, las capas de los kami en el ataque conjunto y la empuñadura de la espada en horizontal. Probé 56 poderes y 10 combos en modo acelerado, el suelo y escenas controladas en tres tamaños. Para Claude, integrar después de #312. Pendiente comprobar reproducción normal de vídeos y rendimiento en iPad.
