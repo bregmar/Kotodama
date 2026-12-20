@@ -114,7 +114,7 @@
     seal: { w: ['corte', 'dist'], s: ['magia'], nombre: 'Kotoito, el hilo que unía las palabras' },
     paint: (p, q, X, G) => { const R = { body: ramp('#c83a3a', [KAGE, .2]), th: ramp('#ff7a6a'), bel: ramp('#f0d090', [KAGE, .2]), horn: ramp('#f0c04a'), paper: ramp('#f4ecd8'), ink: [40, 24, 40], wh: ramp('#f6f0e8') }; const b = q.bob * 1.6, l = (q.lean || 0) * 1.5;
       // cuerpo serpenteante: curva paramétrica
-      const ph = (q.sway || 0) * .5; const P = []; for (let k = 0; k <= 30; k++) { const t = k / 30; P.push([X - 52 + t * 92 + l * t, G - 14 - Math.sin(t * 6.6 + ph) * 14 * (1 - t * .3) - t * 52 - b * t]); }
+      const ph = sw(q, .7); const P = []; for (let k = 0; k <= 30; k++) { const t = k / 30; P.push([X - 51 + t * 81 + l * t, G - 14 - Math.sin(t * 6.6 + ph) * 14 * (1 - t * .3) - t * 52 - b * t]); }
       for (let k = 0; k < P.length - 1; k++) { const r = 9 - k * .17; p.cap(P[k][0], P[k][1], P[k + 1][0], P[k + 1][1], Math.max(3.5, r), R.body); }
       for (let k = 1; k < P.length - 1; k++) { const r = Math.max(3.5, 9 - k * .17); p.ell(P[k][0], P[k][1] + r * .55, r * .5, r * .32, R.bel); }
       // hilos enredados alrededor del cuerpo
@@ -129,10 +129,10 @@
       p.cap(hx - 6, hy - 8, hx - 16, hy - 22, 2.2, R.horn, { r1: 1.2 }); p.cap(hx - 12, hy - 16, hx - 6, hy - 22, 1.4, R.horn); p.cap(hx + 0, hy - 9, hx - 6, hy - 24, 2.2, R.horn, { r1: 1.2 });
       joya(p, hx - 2, hy - 6, oro);
       // bigotes de hilo
-      for (const d of [-1, 1]) { let x = hx + 16, y = hy + 5; for (let j = 0; j < 8; j++) { const nx = x + 3, ny = y + Math.sin(j * .9 + (q.sway || 0) + d) * 2 + d * 1.2; p.line(x, y, nx, ny, R.th[4]); x = nx; y = ny; } }
+      for (const d of [-1, 1]) { let x = hx + 16, y = hy + 5; for (let j = 0; j < 8; j++) { const nx = x + (j < 5 ? 2.2 : -.5), ny = y + Math.sin(j * .9 + (q.sway || 0) + d) * 2 + d * 1.2; p.line(x, y, nx, ny, R.th[4]); x = nx; y = ny; } }
       geye(p, hx + 3, hy - 4, q, 4, 3, [255, 240, 120]); p.line(hx + 1, hy - 6, hx + 8, hy - 7, R.body[0]);
       const op = atk(q) || q.an === 'wind' ? 6 : 2; p.rr(hx + 8, hy + 5, 12, op, 1, MOUTH, { flat: 1 }); for (let k = 0; k < 4; k++) p.set(hx + 9 + k * 3, hy + 5, WHITE);
-      if (op > 2) { for (let k = 0; k < 3; k++) p.rr(hx + 20 + k * 5, hy + 4 + k * 2, 4, 2, 0, R.paper, { flat: 1 }); } // escupe papelitos
+      if (op > 2) { for (let k = 0; k < 3; k++) p.rr(hx + 18 + k * 4, hy + 4 + k * 2, 4, 2, 0, R.paper, { flat: 1 }); } // escupe papelitos
       // perla
       p.ell(hx + 6, hy + 18, 4.4, 4.4, ramp('#ffe8a0')); p.set(hx + 5, hy + 16, [255, 255, 255]); } });
 
@@ -153,14 +153,15 @@
       // hombreras de gong y trompetas de las que sale ruido
       for (const sx of [-1, 1]) { const cx = X + sx * 30 + l * .5, cy = G - 84 + b; p.ell(cx, cy, 11, 11, R.br); p.ell(cx, cy, 6, 6, R.br, { b: -.3 }); p.ell(cx, cy, 2, 2, R.br[4], { flat: 1 }); }
       p.cap(X + 36 + l * .5, G - 92 + b, X + 46 + l * .5, G - 104 + b, 3, R.br, { r1: 7 }); p.ell(X + 47 + l * .5, G - 105 + b, 7, 4, R.br[0], { flat: 1 });
-      if (q.i % 2 === 0 || atk(q) || q.an === 'wind') for (let k = 1; k <= 3; k++) for (let a = -1.2; a < .3; a += .12) p.set(X + 48 + l * .5 + Math.cos(a) * (6 + k * 5), G - 106 + b + Math.sin(a) * (6 + k * 5), [255, 230, 150]);
+      for (let k = 1; k <= (atk(q) ? 3 : 2); k++) for (let a = -1.2; a < .3; a += .12) p.set(X + 46 + l * .5 + Math.cos(a) * (5 + k * 2 + sw(q)), G - 101 + b + Math.sin(a) * (5 + k * 2 + sw(q)), [255, 230, 150]);
       // cabeza: máscara de piedra con rejilla y ojos que arden
       const hx = X + 4 + l, hy = G - 96 + b; p.rr(hx - 14, hy - 12, 28, 22, 6, R.dk); p.rr(hx - 16, hy - 14, 32, 6, 2, R.br);
       if (q.face === 1) { p.line(hx - 9, hy - 3, hx - 3, hy - 1, R.glow); p.line(hx + 4, hy - 1, hx + 10, hy - 3, R.glow); } else { p.rr(hx - 9, hy - 4, 7, 4, 1, R.glow, { flat: 1 }); p.rr(hx + 4, hy - 4, 7, 4, 1, R.glow, { flat: 1 }); p.set(hx - 7, hy - 4, GLOW2); p.set(hx + 6, hy - 4, GLOW2); }
       const op = atk(q) || q.an === 'wind' ? 6 : 3; p.rr(hx - 8, hy + 3, 17, op, 1, MOUTH, { flat: 1 }); for (let k = 0; k < 5; k++) p.line(hx - 6 + k * 3, hy + 3, hx - 6 + k * 3, hy + 2 + op, R.br[2]);
       // brazo de adelante: mazo de taiko
-      const a = q.arm == null ? .9 : q.arm; const ex = X + 34 + l + Math.cos(a) * 18, ey = G - 72 + b + Math.sin(a) * 18; p.cap(X + 32 + l, G - 74 + b, ex, ey, 8, R.st); p.ell(ex, ey, 9, 8, R.br);
-      const ba = a - 1.2; p.cap(ex, ey, ex + Math.cos(ba) * 26, ey + Math.sin(ba) * 26, 2.2, R.rope); p.ell(ex + Math.cos(ba) * 27, ey + Math.sin(ba) * 27, 5, 5, R.drum); } });
+      const a = q.arm == null ? .9 + sw(q, .12) : q.arm;
+      const ex = X + 23 + l + Math.cos(a) * 12, ey = G - 72 + b + Math.sin(a) * 15; p.cap(X + 32 + l, G - 74 + b, ex, ey, 8, R.st); p.ell(ex, ey, 9, 8, R.br);
+      const ba = atk(q) ? 1.08 : -1.6 + a * .55; p.cap(ex, ey, ex + Math.cos(ba) * 26, ey + Math.sin(ba) * 26, 2.2, R.rope); p.ell(ex + Math.cos(ba) * 27, ey + Math.sin(ba) * 27, 5, 5, R.drum); } });
 
   // ------------------------------------------------------------------ CAP 7 y 11 · MUGON, el Sin Nombre (antes Ren)
   foe('mugon', { meta: B({ w: 100, h: 110, gx: 48, gy: 104, head: 78, half: 26, shw: 13, glow: [140, 70, 255] }), stat: { n: 'Mugon, el Sin Nombre', hp: 165, atk: 22, def: 14, spd: 13, sk: [['Borrar', 1.2, 'claw'], ['Tinta del Olvido', .7, 'spore'], ['Paso Mudo', 1.15, 'leap']], fcol: ['#3a1a5a', '#b080ff'] },
@@ -181,8 +182,8 @@
       p.ell(hx + 3, hy + 2, 7, 8, R.ink, { flat: 1 }); p.ell(hx + 4, hy + 7, 4, 3, R.sk, { clip: (x, y) => y > hy + 6 }); // barbilla
       if (q.face === 1) { p.line(hx, hy, hx + 3, hy + 1, R.aura); p.line(hx + 5, hy + 1, hx + 8, hy, R.aura); } else { p.rr(hx, hy - 1, 3, 2, 1, R.aura, { flat: 1 }); p.rr(hx + 5, hy - 1, 3, 2, 1, R.aura, { flat: 1 }); p.set(hx + 1, hy - 1, [235, 220, 255]); p.set(hx + 6, hy - 1, [235, 220, 255]); }
       // pincel gigante (fude) como bastón, gotea tinta
-      const a = q.arm == null ? .9 : q.arm; const ex = X + 8 + l + Math.cos(a) * 12, ey = G - 52 + b + Math.sin(a) * 12; p.cap(X + 8 + l, G - 52 + b, ex, ey, 3.4, R.robe);
-      const ba = a - 1.55 + (q.blade || 0) * .4, L = 46; const tx = ex + Math.cos(ba) * L, ty = ey + Math.sin(ba) * L, bx = ex - Math.cos(ba) * 14, by = ey - Math.sin(ba) * 14;
+      const a = q.arm == null ? .9 + sw(q, .12) : q.arm; const ex = X + 8 + l + Math.cos(a) * 12, ey = G - 52 + b + Math.sin(a) * 12; p.cap(X + 8 + l, G - 52 + b, ex, ey, 3.4, R.robe);
+      const ba = -1.55 + a * .46 + (q.blade || 0) * .25, L = 39; const tx = ex + Math.cos(ba) * L, ty = ey + Math.sin(ba) * L, bx = ex - Math.cos(ba) * 14, by = ey - Math.sin(ba) * 14;
       p.cap(bx, by, tx, ty, 1.6, R.brush); for (let k = 0; k < 3; k++) p.set(ex + Math.cos(ba) * (10 + k * 12), ey + Math.sin(ba) * (10 + k * 12), R.gold[3]);
       p.cap(bx, by, bx - Math.cos(ba) * 9, by - Math.sin(ba) * 9, 3.6, R.ink, { r1: .8 }); p.cap(bx + Math.cos(ba) * 1, by + Math.sin(ba) * 1, bx - Math.cos(ba) * 2, by - Math.sin(ba) * 2, 3.8, ramp('#e8e0d0'));
       p.ell(ex, ey, 3, 3, R.sk); } });
@@ -201,7 +202,7 @@
       p.poly([[X - 22 + l * .4, G - 42 + b], [X + 22 + l * .4, G - 42 + b], [X + 20, G - 24 + b], [X + 4, G - 20 + b], [X - 20, G - 24 + b]], R.tig); for (let k = 0; k < 6; k++) p.poly([[X - 18 + k * 7, G - 41 + b], [X - 15 + k * 7, G - 41 + b], [X - 17 + k * 7, G - 30 + b]], R.str, { flat: 1 });
       p.cap(X + 10, G - 30 + b, X + 13 + s * 5, G - 4, 7, R.sk); p.ell(X + 14 + s * 5, G - 3, 8, 3.4, R.sk);
       // cabeza: melena blanca, dos cuernos, boca atada con cuerda y sello (no puede hablar)
-      const hx = X + 4 + l * 1.2, hy = G - 90 + b; for (let k = 0; k < 9; k++) { const a = -3.4 + k * .42; p.ell(hx + Math.cos(a) * 15 - 3, hy + Math.sin(a) * 13, 6, 5, R.hair); }
+      const hx = X + 4 + l * 1.2, hy = G - 86 + b; for (let k = 0; k < 9; k++) { const a = -3.4 + k * .42; p.ell(hx + Math.cos(a) * 15 - 3, hy + Math.sin(a) * 13, 6, 5, R.hair); }
       p.ell(hx, hy, 15, 14, R.sk); p.cap(hx - 8, hy - 10, hx - 14, hy - 24, 3, R.horn, { r1: 1 }); p.cap(hx + 6, hy - 11, hx + 9, hy - 26, 3, R.horn, { r1: 1 });
       p.line(hx - 9, hy - 5, hx - 2, hy - 3, R.str[1]); p.line(hx + 3, hy - 3, hx + 11, hy - 6, R.str[1]); // cejas
       geye(p, hx - 7, hy - 3, q, 5, 3, [255, 236, 120]); geye(p, hx + 4, hy - 3, q, 5, 3, [255, 236, 120]);
@@ -209,9 +210,13 @@
       p.rr(hx - 3, hy + 2, 8, 10, 0, ramp('#f6ecd0'), { flat: 1 }); p.line(hx - 1, hy + 4, hx + 3, hy + 4, [200, 40, 40]); p.line(hx + 1, hy + 4, hx + 1, hy + 10, [200, 40, 40]); p.line(hx - 1, hy + 7, hx + 3, hy + 8, [200, 40, 40]); // sello 黙
       for (const tx of [hx - 12, hx + 13]) p.poly([[tx - 1, hy + 4], [tx + 1, hy + 4], [tx, hy + 9]], WHITE, { flat: 1 });
       // kanabō con púas
-      const a = q.arm == null ? .9 : q.arm; const ex = X + 22 + l + Math.cos(a) * 16, ey = G - 70 + b + Math.sin(a) * 16; p.cap(X + 20 + l, G - 72 + b, ex, ey, 6, R.sk);
-      const ba = a - 1.35 + (q.blade || 0) * .3; const tx = ex + Math.cos(ba) * 42, ty = ey + Math.sin(ba) * 42; p.cap(ex - Math.cos(ba) * 6, ey - Math.sin(ba) * 6, tx, ty, 3, R.cl, { r1: 6.5 });
-      for (let k = 2; k < 8; k++) for (const sd of [-1, 1]) { const t = k / 8, r = 3 + 3.5 * t; const px = ex + Math.cos(ba) * 42 * t + Math.cos(ba + 1.57) * r * sd, py = ey + Math.sin(ba) * 42 * t + Math.sin(ba + 1.57) * r * sd; p.ell(px, py, 1.4, 1.4, R.sp); }
+      const prepara = q.an === 'wind' || q.an === 'cast' || q.an === 'win';
+      const a = prepara ? -.3 : atk(q) ? .85 : q.arm == null ? 1 + sw(q, .12) : q.arm;
+      const ex = X + 22 + l + Math.cos(a) * 16, ey = G - 70 + b + Math.sin(a) * 16; p.cap(X + 20 + l, G - 72 + b, ex, ey, 6, R.sk);
+      // El kanabō pivota en la mano. El arco pasa por delante del hombro
+      // y termina dentro del cuadro, incluso con el cuerpo inclinado.
+      const ba = atk(q) ? 1.1 : prepara ? -1.4 : -1.55 + a * .24; const tx = ex + Math.cos(ba) * 34, ty = ey + Math.sin(ba) * 34; p.cap(ex - Math.cos(ba) * 6, ey - Math.sin(ba) * 6, tx, ty, 3, R.cl, { r1: 6.5 });
+      for (let k = 2; k < 8; k++) for (const sd of [-1, 1]) { const t = k / 8, r = 3 + 3.5 * t; const px = ex + Math.cos(ba) * 34 * t + Math.cos(ba + 1.57) * r * sd, py = ey + Math.sin(ba) * 34 * t + Math.sin(ba + 1.57) * r * sd; p.ell(px, py, 1.4, 1.4, R.sp); }
       p.ell(ex, ey, 6, 6, R.sk); } });
 
   // ------------------------------------------------------------------ CAP 10 · A y UN, los leones guardianes (komainu)
@@ -293,7 +298,10 @@
     seal: { w: ['magia', 'corte'], s: ['golpe'], nombre: 'Kumo-no-ue, tejedora del techo de la cueva' },
     paint: (p, q, X, G) => { const R = { b: kr('#6a4a3a', .4), dk: kr('#3a2a24', .45), str: ramp('#d8a040', [KAGE, .2]), face: ramp('#c84a3a', [KAGE, .2]), horn: ramp('#f0e6c8'), web: [230, 226, 240] }; const b = q.bob, l = (q.lean || 0) * 1.2, ph = (q.i || 0) * .6 + (q.step || 0);
       // hilo que cuelga
-      p.line(X - 6, 0, X - 6, G - 58 + b, R.web);
+      const hilo = X - 6 + sw(q, 2);
+      p.line(hilo - 7, G - 89, hilo + 6, G - 94, R.web);
+      p.line(hilo - 6, G - 94, hilo, G - 91, R.web);
+      p.line(hilo, G - 91, X - 6, G - 58 + b, R.web);
       // 8 patas (4 de atrás oscuras, 4 de adelante)
       const leg = (sx, k, R0) => { const kx = X + (sx > 0 ? 6 : -8) + k * 3 * sx + l * .3, ky = G - 42 + b; const jx = X + sx * (14 + k * 8) + (sx < 0 ? -8 : 0), jy = G - 66 + b + k * 5 + Math.sin(ph + k) * 2; const fx = X + sx * (20 + k * 9) + (sx < 0 ? -8 : 0), fy = G - 1; p.cap(kx, ky, jx, jy, 3, R0, { r1: 2.4 }); p.cap(jx, jy, fx, fy, 2.2, R0, { r1: .8 }); p.set(jx, jy - 2, R.str[3]); p.set(jx + 1, jy - 2, R.str[4]); };
       for (let k = 0; k < 4; k++) leg(-1, k, R.dk);
@@ -310,7 +318,7 @@
   foe('omukade', { meta: B({ w: 136, h: 120, gx: 64, gy: 114, head: 96, half: 40, shw: 30 }), stat: { n: 'Ōmukade, el Ciempiés Gigante', hp: 160, atk: 20, def: 15, spd: 12, sk: [['Cien Patas', .45, 'claw'], ['Veneno', .65, 'spore'], ['Embestida', 1.2, 'leap']], fcol: ['#a8ff7a', '#4a8a2a'] },
     seal: { w: ['palabra', 'golpe'], s: ['corte', 'dist'], nombre: 'Mukade-maru, el que temía a la saliva del héroe' },
     paint: (p, q, X, G) => { const R = { seg: ramp('#b83a2a', [KAGE, .18]), dk: ramp('#3a2028'), leg: ramp('#f0b040'), head: ramp('#2a2a3a'), gold: ramp('#f0c04a') }; const b = q.bob * 1.5, l = (q.lean || 0) * 1.4, ph = (q.sway || 0) + (q.i || 0) * .8;
-      const P = []; for (let k = 0; k <= 13; k++) { const t = k / 13; P.push([X - 54 + t * 76 + l * t, G - 10 - Math.pow(t, 1.6) * 74 - b * t + Math.sin(t * 9 + ph) * 3]); }
+      const P = []; for (let k = 0; k <= 13; k++) { const t = k / 13; P.push([X - 54 + t * 76 + l * t, G - 10 - Math.pow(t, 1.6) * 70 - b * t + Math.sin(t * 9 + ph) * 3]); }
       for (let k = 0; k < P.length; k++) { const [x, y] = P[k]; const r = 7 + Math.sin(k / 13 * 3.1) * 2; for (const sd of [-1, 1]) { const la = (k + (sd > 0 ? 0 : 1)) % 2 ? .4 : -.4; p.cap(x, y, x + sd * 4 + Math.cos(1.57 + la) * 9, y + 10, 1.2, R.leg, { r1: .6 }); } }
       for (let k = 0; k < P.length; k++) { const [x, y] = P[k]; const r = 7 + Math.sin(k / 13 * 3.1) * 2; p.ell(x, y, r + 1, r * .8, R.dk); p.ell(x, y - 1, r, r * .72, R.seg); p.line(x - r + 2, y - 2, x + r - 2, y - 2, R.seg[4]); }
       const [hx, hy] = P[13]; p.ell(hx + 4, hy, 11, 9, R.head); p.ell(hx + 2, hy - 3, 6, 3, R.head, { b: .3 });
@@ -335,15 +343,15 @@
       // cabeza ancha y bigotes largos
       const hx = X + 32 + l, hy = G - 22 + b; p.ell(hx, hy, 16, 14, R.sk); geye(p, hx + 2, hy - 8, q, 3, 3, [255, 236, 150]);
       const op = atk(q) || q.an === 'wind' ? 6 : 2; p.rr(hx + 2, hy + 2, 15, op, 3, MOUTH, { flat: 1 }); p.line(hx + 2, hy + 2, hx + 16, hy + 2, R.wh[1]);
-      for (const [sd, L] of [[-1, 30], [1, 26]]) { let x = hx + 12, y = hy + (sd > 0 ? 4 : 0); for (let j = 0; j < 10; j++) { const nx = x + 3, ny = y + Math.sin(j * .7 + (q.sway || 0) + sd) * 2.2 + sd * (j * .6); p.line(x, y, nx, ny, R.dk[3]); p.line(x, y + 1, nx, ny + 1, R.dk[1]); x = nx; y = ny; } } } });
+      for (const [sd, L] of [[-1, 30], [1, 26]]) { let x = hx + 12, y = hy + (sd > 0 ? 4 : 0); for (let j = 0; j < 10; j++) { const nx = x + (j < 6 ? 2.2 : -1), ny = y + Math.sin(j * .7 + (q.sway || 0) + sd) * 2.2 + sd * (j * .26); p.line(x, y, nx, ny, R.dk[3]); p.line(x, y + 1, nx, ny + 1, R.dk[1]); x = nx; y = ny; } } } });
 
   // KAGAMI, el Zorro de Nueve Espejos
   foe('kagami', { meta: B({ w: 124, h: 110, gx: 56, gy: 104, head: 78, half: 36, shw: 26, glow: [160, 230, 255] }), stat: { n: 'Kagami, el Zorro de Nueve Espejos', hp: 145, atk: 17, def: 12, spd: 16, sk: [['Nueve Reflejos', .6, 'spore'], ['Fuego Azul', 1.05, 'spore'], ['Mordisco', 1.15, 'leap']], fcol: ['#a8e8ff', '#ffffff'] },
     seal: { w: ['golpe', 'palabra'], s: ['magia', 'dist'], nombre: 'Kagami, el que guardaba el espejo de la novia' },
-    paint: (p, q, X, G) => { const T = ['#9ae0ff', .2]; const R = { fur: ramp('#f2f4fa', T), belly: ramp('#ffffff', T), spot: ramp('#3a8ad8'), nose: ramp('#2a3050'), tail: ramp('#e8f4ff', T), gold: ramp('#f0c04a'), mir: [190, 235, 255] }; const ph = (q.sway || 0) * .3 + (q.i || 0) * .2;
+    paint: (p, q, X, G) => { const T = ['#9ae0ff', .2]; const R = { fur: ramp('#f2f4fa', T), belly: ramp('#ffffff', T), spot: ramp('#3a8ad8'), nose: ramp('#2a3050'), tail: ramp('#e8f4ff', T), gold: ramp('#f0c04a'), mir: [190, 235, 255] }; const ph = sw(q, 1.4);
       // nueve espejos en abanico detrás
       for (let k = 0; k < 9; k++) { const a = -2.9 + k * .29 + ph * .1; const mx = X - 2 + Math.cos(a) * 44, my = G - 48 + Math.sin(a) * 38; p.ell(mx, my, 6, 6, R.gold); p.ell(mx, my, 4.2, 4.2, R.mir, { flat: 1 }); p.line(mx - 2, my - 2, mx, my - 3, [255, 255, 255]); }
-      E.paintCat4(p, q, X - 4, G, { R, S: 1.7, ear: 12, snout: 4.4, eye: [120, 220, 255],
+      E.paintCat4(p, q, X + 1, G, { R, S: 1.7, ear: 12, snout: 4.4, eye: [120, 220, 255],
         tails: (p, q, X, G, b, tw) => { for (let k = 0; k < 9; k++) { const a = -1.9 - k * .2 + Math.sin((q.sway || 0) + k) * .05; const tx = X - 22 + Math.cos(a) * 26, ty = G - 32 + b + Math.sin(a) * 26; p.cap(X - 20, G - 30 + b, tx, ty, 4, R.tail, { r1: 5 }); p.ell(tx + Math.cos(a) * 3, ty + Math.sin(a) * 3, 3.6, 3.6, ramp('#9ad8ff')); } },
         mask: (p, hx, hy) => { p.line(hx - 4, hy - 7, hx + 1, hy - 10, R.spot[3]); p.line(hx + 7, hy - 6, hx + 9, hy - 1, R.spot[3]); p.ell(hx - 2, hy - 2, 1.4, 1.4, ramp('#e04a8a')[3], { flat: 1 }); },
         extra: (p, q, X, G, hx, hy) => { // fuego zorro azul flotando
@@ -355,9 +363,9 @@
     paint: (p, q, X, G) => { const R = { cloud: ramp('#3a3050', [KAGE, .2]), fur: ramp('#8a6a4a', [KAGE, .3]), tig: ramp('#e8a030', [KAGE, .25]), str: ramp('#2a1a20'), mon: ramp('#c86a5a', [KAGE, .15]), monf: ramp('#6a4a3a'), snk: ramp('#4a8a4a', [KAGE, .3]), bolt: [255, 245, 150] }; const b = q.bob * 1.4, l = (q.lean || 0) * 1.3, s = q.step || 0;
       // nube negra con rayos bajo los pies
       for (let k = 0; k < 7; k++) p.ell(X - 30 + k * 10, G - 8 + Math.sin(k + (q.sway || 0)) * 2, 10, 6, R.cloud);
-      if ((q.i || 0) % 2 === 0 || atk(q)) { let x = X - 20, y = G - 4; for (let k = 0; k < 4; k++) { const nx = x + (k % 2 ? 4 : -3), ny = y + 5; p.line(x, y, nx, ny, R.bolt); x = nx; y = ny; } }
+      if ((q.i || 0) % 2 === 0 || atk(q)) { let x = X - 20, y = G - 4; for (let k = 0; k < 4; k++) { const nx = x + (k % 2 ? 4 : -3), ny = y + 1.8; p.line(x, y, nx, ny, R.bolt); x = nx; y = ny; } }
       // cola de serpiente
-      let tx = X - 26, ty = G - 40 + b; for (let k = 0; k < 8; k++) { const a = -2.6 + Math.sin(k * .8 + (q.sway || 0)) * .5; const nx = tx + Math.cos(a) * 5, ny = ty + Math.sin(a) * 5; p.cap(tx, ty, nx, ny, 3 - k * .15, R.snk); tx = nx; ty = ny; } p.ell(tx - 2, ty - 2, 4.5, 3.4, R.snk); geye(p, tx - 5, ty - 4, q, 2, 1, [255, 80, 80]); p.line(tx - 8, ty - 1, tx - 11, ty - 1, [230, 60, 80]);
+      let tx = X - 21, ty = G - 40 + b; for (let k = 0; k < 8; k++) { const a = -2.6 + Math.sin(k * .8 + (q.sway || 0)) * .5; const nx = tx + Math.cos(a) * 3.8, ny = ty + Math.sin(a) * 4; p.cap(tx, ty, nx, ny, 3 - k * .15, R.snk); tx = nx; ty = ny; } p.ell(tx - 2, ty - 2, 4.5, 3.4, R.snk); geye(p, tx - 5, ty - 4, q, 2, 1, [255, 80, 80]); p.line(tx - 8, ty - 1, tx - 11, ty - 1, [230, 60, 80]);
       // patas de tigre
       const legT = (x0, x1) => { p.cap(x0, G - 30 + b, x1, G - 12, 5, R.tig); for (let k = 0; k < 3; k++) p.line(x0 + (x1 - x0) * (k + 1) / 4 - 4, G - 26 + b + k * 5, x0 + (x1 - x0) * (k + 1) / 4 + 4, G - 25 + b + k * 5, R.str[2]); p.ell(x1, G - 11, 5.5, 3.4, R.tig); };
       legT(X - 16, X - 18 - s * 4);
@@ -378,7 +386,7 @@
       p.ell(X + l * .5, G - 58 + b, 40, 58, R.sk, { clip: (x, y) => y < G - 14 });
       for (let k = 0; k < 7; k++) p.line(X - 30 + k * 10 + l * .5, G - 14, X - 24 + k * 8 + l * .3, G - 86 + b + Math.abs(k - 3) * 6, R.sk[1]);
       // brazos que salen del agua
-      const a = q.arm == null ? .8 : q.arm; for (const [sd, aa] of [[-1, 2.3], [1, a]]) { const sx = X + sd * 32 + l * .5, sy = G - 44 + b; const ex = sx + Math.cos(aa) * 26, ey = sy + Math.sin(aa) * 20; p.cap(sx, sy, ex, ey, 7, R.sk, { r1: 5 }); for (let k = -1; k <= 2; k++) p.cap(ex, ey, ex + Math.cos(aa + k * .35) * 8, ey + Math.sin(aa + k * .35) * 8, 2.2, R.sk, { r1: 1.2 }); }
+      const a = q.arm == null ? .8 : q.arm; for (const [sd, aa] of [[-1, 2.3], [1, a]]) { const sx = X + sd * 32 + l * .5, sy = G - 44 + b; const ex = sx + Math.cos(aa) * 24, ey = sy + Math.sin(aa) * 20; p.cap(sx, sy, ex, ey, 7, R.sk, { r1: 5 }); for (let k = -1; k <= 2; k++) p.cap(ex, ey, ex + Math.cos(aa + k * .35) * 8, ey + Math.sin(aa + k * .35) * 8, 2.2, R.sk, { r1: 1.2 }); }
       // ojos enormes y boca
       const hx = X + 8 + l, hy = G - 84 + b; if (q.face === 1) { p.line(hx - 12, hy, hx - 4, hy + 2, R.eye); p.line(hx + 4, hy + 2, hx + 12, hy, R.eye); } else { p.ell(hx - 8, hy, 6, 7, R.eye, { flat: 1 }); p.ell(hx + 8, hy, 6, 7, R.eye, { flat: 1 }); p.ell(hx - 6, hy + 1, 2.6, 3.4, MOUTH, { flat: 1 }); p.ell(hx + 10, hy + 1, 2.6, 3.4, MOUTH, { flat: 1 }); p.set(hx - 9, hy - 3, [255, 255, 255]); p.set(hx + 7, hy - 3, [255, 255, 255]); }
       if (atk(q) || q.an === 'wind') p.ell(hx, hy + 18, 7, 5, MOUTH, { flat: 1 }); else p.line(hx - 4, hy + 16, hx + 4, hy + 16, R.lt[1]);
