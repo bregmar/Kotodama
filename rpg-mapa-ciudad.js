@@ -178,7 +178,7 @@
     const fen = ART.fence(120); [[250, 700], [250, 900], [1030, 900], [1030, 1010]].forEach(([x, y]) => { place(fen, x, y); block(x - 60, y - 6, x + 60, y); });
     place(ART.romon(), 640, TH + 6); block(480, TH - 40, 600, TH); block(680, TH - 40, 800, TH);
     // ---------------------------------------------------------------- personajes de la ciudad
-    const C = K.rpgPx._C; const PX = K.rpgPx.Px;
+    const C = K.rpgPx.C || K.rpgPx._C; const PX = K.rpgPx.Px;
     const LOOK = { monje: { ki: '#2a2632', obi: '#2a2632', skin: '#f0c49c', hair: 'bald', kesa: '#e08a2a' }, nina: { ki: '#f08aa8', obi: '#f6d24a', skin: '#f6cca8', hair: 'kid', col: '#2a2232' }, herrero: { ki: '#4a5a7a', obi: '#2a2232', skin: '#d8a078', hair: 'man', apron: '#3a2a28', band: '#f2f0ea' }, abuela: { ki: '#7a6a9a', obi: '#d8c070', skin: '#eec0a0', hair: 'old', lean: -2, cane: 1 }, sachi: { ki: '#3a8a7a', obi: '#e8503a', skin: '#f6cca8', hair: 'bun' }, nino: { ki: '#5a8ac8', obi: '#2a2232', skin: '#f2c49c', hair: 'kid', col: '#3a2a22' } };
     const person = (p, q, L) => { const X = 34, G = 66, b = q.bob || 0, s = q.step || 0, l = (q.lean || 0) + (L.lean || 0); const KI = ramp(L.ki), OB = ramp(L.obi), SK = ramp(L.skin), HR = ramp(L.hair === 'old' ? '#d8d4dc' : L.col || '#2a2232'), WH = ramp('#f2f0ea'), GE = ramp('#7a5a3a');
       p.rr(X - 6 - s * 3, G - 4, 7, 3, 1, GE); p.rr(X + 1 + s * 3, G - 4, 7, 3, 1, GE); p.rr(X - 5 - s * 3, G - 6, 5, 3, 1, WH);

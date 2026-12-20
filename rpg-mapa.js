@@ -361,7 +361,7 @@
   };
 
   // ------------------------------------------------------------------ héroe y sombras (sprites propios, katana envainada al caminar)
-  const HERO = {}; const heroFrames = (id = 'kaito') => { if (HERO[id]) return HERO[id]; const C = RP()._C; const FW = 72, FH = 72; const mk = (q, glow) => { const p = new (RP().Px)(FW, FH); C[id](p, Object.assign({ bob: 0, step: 0, lean: 0, face: 0, sheath: 1 }, q)); p.outline([22, 12, 34], .72, glow); const cv = p.canvas(); const fl = document.createElement('canvas'); fl.width = FW; fl.height = FH; const g = fl.getContext('2d'); g.translate(FW, 0); g.scale(-1, 1); g.drawImage(cv, 0, 0); return { r: cv, l: fl }; };
+  const HERO = {}; const heroFrames = (id = 'kaito') => { if (HERO[id]) return HERO[id]; const C = (RP().C || RP()._C); const FW = 72, FH = 72; const mk = (q, glow) => { const p = new (RP().Px)(FW, FH); C[id](p, Object.assign({ bob: 0, step: 0, lean: 0, face: 0, sheath: 1 }, q)); p.outline([22, 12, 34], .72, glow); const cv = p.canvas(); const fl = document.createElement('canvas'); fl.width = FW; fl.height = FH; const g = fl.getContext('2d'); g.translate(FW, 0); g.scale(-1, 1); g.drawImage(cv, 0, 0); return { r: cv, l: fl }; };
     const glow = id === 'kaito' || id === 'zumian' || id === 'ino' ? null : [170, 90, 255];
     const out = { walk: Array.from({ length: 8 }, (_, i) => { const ph = i / 8 * Math.PI * 2; return mk({ bob: Math.abs(Math.sin(ph)) > .7 ? -1 : 0, step: Math.sin(ph) * .9, lean: 1, arm: .9 + Math.sin(ph) * .4, sway: ph }, glow); }), idle: Array.from({ length: 4 }, (_, i) => mk({ bob: [0, 0, 1, 1][i], sway: i * 1.57 }, glow)) };
     return (HERO[id] = out); };
