@@ -401,7 +401,7 @@
       story: { events: b.events || [], play: (steps) => playOver(steps) } };
     for (;;) { S.root.style.visibility = 'hidden'; let r = { win: true };
       try { if (!S.opts.noBattle && K.rpgPx && K.rpgPx.battle) r = (await K.rpgPx.battle(Object.assign({ auto: S.opts.auto }, fo))) || { win: true }; } catch (e) { console.warn('pelea de historia', e); r = { win: true }; }
-      S.root.style.visibility = ''; if (r.win || b.lose) { if (!r.storyDone) for (const ev of (b.events || [])) { if (ev.steps) await play(ev.steps); if (ev.join) await doJoin(ev.join); } if (b.after) await play(b.after); return true; }
+      S.root.style.visibility = ''; if (r.win || b.lose) { if (!r.storyDone) for (const ev of (b.events || [])) { if (ev.steps && !ev._shown) await play(ev.steps); delete ev._shown; if (ev.join) await doJoin(ev.join); } if (b.after) await play(b.after); return true; }
       const v = await choice('Perdiste la pelea. ¿Qué hacemos?', [['Reintentar', 'otra'], ['Volver al mapa', 'salir']]); if (v === 'salir') return false; } };
   // pasos dentro de una pelea (la pelea puede pedir que se muestren encima)
   const playOver = async (steps) => { if (!S) return; const vis = S.root.style.visibility; S.root.style.visibility = ''; S.root.style.background = 'transparent'; S.cv.style.display = 'none'; try { await play(steps); } finally { hideBox(); S.cv.style.display = ''; S.root.style.background = ''; S.root.style.visibility = vis; } };
