@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kotodama RPG · malos, jefes y fondos (prueba)</title><link rel="stylesheet" href="rpg-pixel.css">
+<style>body{margin:0;background:#120a1c;color:#efe0b8;font:14px system-ui}#gal{display:flex;flex-wrap:wrap;gap:10px;padding:12px}#gal div{background:#2a1a3a;border-radius:8px;padding:6px;text-align:center}#gal canvas{image-rendering:pixelated;display:block}#gal b{display:block;font-size:12px}#gal small{opacity:.7}</style></head>
+<body><script>if (location.search.includes("sinvideo")) localStorage.kRpgCine = "0";</script>
+<script src="rpg-clases.js"></script><script src="rpg-balance.js"></script><script src="rpg-historia.js"></script><script src="rpg-pixel.js"></script><script src="rpg-heroes-px.js"></script><script src="rpg-malos.js"></script><script src="rpg-jefes.js"></script><script src="rpg-fondos.js"></script><script src="rpg-pixel-pelea.js"></script><script src="rpg-cine.js"></script>
+<script>
+// ?galeria (todos los malos), ?galeria=jefes, ?fondos (todos los fondos), ?foes=a,b&place=x&boss=1&fase=2&auto (pelea)
+const q = new URLSearchParams(location.search); const E = K.rpgPx; E.syncSeals && E.syncSeals();
+if (q.has('galeria')) { const d = document.createElement('div'); d.id = 'gal'; document.body.appendChild(d); const S = +(q.get('s') || 3);
+  const ids = (q.get('ids') || '').split(',').filter(Boolean); const list = ids.length ? ids : Object.keys(E.FMETA).filter(id => q.get('galeria') === 'jefes' ? (E.FMETA[id].w > 72) : (E.FMETA[id].w <= 72 && id.indexOf('sombra:') < 0));
+  for (const id of list) { const sp = E.sprite(id, { glow: [170, 90, 255] }); const box = document.createElement('div'); const st = E.foeStat(id) || {}; box.innerHTML = `<b>${st.n || id}</b><small>${id}</small>`;
+    ['idle', 'wind', 'strike', 'hurt'].forEach(an => { const f = sp[an][0].cv; const c = document.createElement('canvas'); c.width = f.width * S; c.height = f.height * S; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.scale(-S, S); g.drawImage(f, -f.width, 0); box.appendChild(c); c.style.display = an === 'idle' || q.has('todo') ? 'inline-block' : 'none'; });
+    d.appendChild(box); } }
+else if (q.has('fondos')) { const d = document.createElement('div'); d.id = 'gal'; document.body.appendChild(d); const W = 400, H = 225, gy = Math.round(H * .62);
+  for (const id of (q.get('ids') ? q.get('ids').split(',') : Object.keys(E.SCENES))) { const B = E.sceneFor(id, W, H, gy); const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); B.L.forEach(l => g.drawImage(l.c, -B.PAD, 0)); if (B.amb) for (let t = 0; t < 3; t++) B.amb(g, 2 + t * .3, W, H, 0, .016);
+    c.style.width = W * 2 + 'px'; const box = document.createElement('div'); const nm = E.placeName(id); box.innerHTML = `<b>${nm.n}</b><small>${id} · ${nm.sub}</small>`; box.appendChild(c); d.appendChild(box); } }
+else { const go = () => E.battle({ auto: q.has('auto'), show: q.has('show'), boss: q.get('boss') || null, foes: (q.get('foes') || 'brote,hongo,brote').split(','), place: q.get('place') || 'bosque', fase: +(q.get('fase') || 1), title: q.get('title') || undefined }).then(() => setTimeout(go, 2500)); go(); }
+</script>
+</body></html>
