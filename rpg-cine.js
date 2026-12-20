@@ -6,7 +6,7 @@
 // Sin video (o si falla) se ve solo el remate. localStorage.kRpgCine='0' quita los videos.
 (function () {
   const K = window.K || (window.K = {}); const E = K.rpgPx; if (!E) return;
-  const { clamp, rnd, GX, GY, FW, FH, ramp, Px } = E;
+  const { clamp, rnd, GX, GY, FW, FH, ramp, Px, HX } = E;
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   const ease = (k) => 1 - Math.pow(1 - k, 3), easeIn = (k) => k * k * k;
   const LIB = {}; const AUD = {};
@@ -42,12 +42,12 @@
     ctx.root.appendChild(el); let fin = false, snd = null;
     const end = async () => { if (fin) return; fin = true; clearTimeout(guard); snd && snd.stop(); el.querySelector('.rc-wh').classList.add('on'); await sleep(230); done(true); setTimeout(() => { el.style.transition = 'opacity .35s'; el.style.opacity = '0'; setTimeout(() => el.remove(), 400); }, 60); };
     const fail = () => { if (fin) return; fin = true; clearTimeout(guard); snd && snd.stop(); el.remove(); done(false); };
-    let guard = setTimeout(fail, 6000); // si no carga en 6 s, solo el remate en el juego
+    let guard = setTimeout(fail, 9000); // si no carga en 9 s, solo el remate en el juego
     v.addEventListener('ended', end); v.addEventListener('error', fail);
     v.addEventListener('timeupdate', () => { if (v.duration && v.currentTime > v.duration - .28) end(); });
     el.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (el.classList.contains('sk')) end(); });
     const ready = () => new Promise(r => { if (v.readyState >= 3) return r(); v.addEventListener('canplay', r, { once: true }); v.addEventListener('canplaythrough', r, { once: true }); });
-    await Promise.race([ready(), sleep(5500)]); if (fin) return;
+    await Promise.race([ready(), sleep(8500)]); if (fin) return;
     const buf = await Promise.race([audP, sleep(1200).then(() => null)]); if (fin) return;
     try { await v.play(); } catch (e) { return fail(); }
     clearTimeout(guard); guard = setTimeout(end, (v.duration || 14) * 1000 + 1500);
@@ -77,7 +77,7 @@
   // se reduce con suavizado al tamaño en pixeles internos y se cuantiza (colores, alfa duro, contorno), así se ve nítido y no en bloques
   const IMG = {}; const img = (src) => IMG[src] || (IMG[src] = new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; }));
   const PXC = new Map(); const pixelize = (im, h, o = {}) => { const key = im.src + h + (o.soft ? 's' : ''); if (PXC.has(key)) return PXC.get(key); const w = Math.max(1, Math.round(im.width * h / im.height)); const c = document.createElement('canvas'); c.width = w + 2; c.height = h + 2; const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(im, 1, 1, w, h);
-    const d = g.getImageData(0, 0, w + 2, h + 2), a = d.data, q = 14, A = new Uint8Array((w + 2) * (h + 2));
+    let d; try { d = g.getImageData(0, 0, w + 2, h + 2); } catch (e) { PXC.set(key, c); return c; } const a = d.data, q = 14, A = new Uint8Array((w + 2) * (h + 2));
     for (let i = 0; i < A.length; i++) { const al = a[i * 4 + 3]; if (o.soft) { A[i] = al > 30 ? 1 : 0; a[i * 4 + 3] = al < 30 ? 0 : Math.min(255, Math.round(al / 64) * 64 + 63); } else { A[i] = al > 110 ? 1 : 0; a[i * 4 + 3] = A[i] ? 255 : 0; } for (let k = 0; k < 3; k++) a[i * 4 + k] = Math.round(a[i * 4 + k] / q) * q; }
     if (!o.soft) for (let y = 0; y < h + 2; y++) for (let x = 0; x < w + 2; x++) { const i = y * (w + 2) + x; if (A[i]) continue; if ((x > 0 && A[i - 1]) || (x < w + 1 && A[i + 1]) || (y > 0 && A[i - w - 2]) || (y < h + 1 && A[i + w + 2])) { a[i * 4] = 26; a[i * 4 + 1] = 15; a[i * 4 + 2] = 34; a[i * 4 + 3] = 255; } }
     g.putImageData(d, 0, 0); PXC.set(key, c); return c; };
@@ -158,7 +158,7 @@
       let shown = false; if (spec.vid && vidOn()) shown = await playVideo(ctx, spec, a, pw);
       if (!shown) ctx.title(spec.kan || '', pw.n, a.n);
       a.anim = 'idle'; await (spec.game || GAME[fx])(ctx, a, pw); };
-    if (window.requestIdleCallback) requestIdleCallback(() => prefetch(fx)); else setTimeout(() => prefetch(fx), 3000); };
+    if (spec.pre) { if (window.requestIdleCallback) requestIdleCallback(() => prefetch(fx)); else setTimeout(() => prefetch(fx), 3000); } };
   K.rpgCine = { reg, LIB, GAME, prefetch, playVideo, tools: { skyHole, cracks, shock, launch, rise, tint, swordSpr } };
 
 
@@ -186,15 +186,19 @@
     setTimeout(() => { el.classList.add('out'); setTimeout(() => { el.remove(); r(); }, 300); }, ms); });
 
   // ------------------------------------------------------------------ combo del trío: los tres kami bajan juntos
-  const HERO_KAMI = { kaito: { img: V + 'tenken-k.webp', fx: 'skysword', kami: 'Amaterasu' }, zumian: { img: V + 'yokozuna-k.webp', fx: 'giantstomp', kami: 'Dios del Sumo' }, ino: { img: V + 'inoyama-k.webp', fx: 'giantboar', kami: 'Marishiten' } };
-  const comboKami = async (ctx, trio) => { const hs = trio.filter(h => HERO_KAMI[h.id]); ctx.darkTo(.75, .3); hs.forEach(h => { h.anim = 'cast'; ctx.ring(h.x, h.y, '#ffe27a', 24, .6); });
-    await cutIn(ctx, hs.map(h => ({ img: HERO_KAMI[h.id].img, n: h.n })), '三神降臨', 'Descenso de los Tres Kami', '', 2500);
-    // orden: el jabalí arrasa, el yokozuna aplasta, la espada remata
-    const ord = ['ino', 'zumian', 'kaito']; for (const id of ord) { const h = hs.find(u => u.id === id); if (!h || !ctx.foes().length) continue; await GAME[HERO_KAMI[id].fx](ctx, h, { p: .75, n: '' }, { q: 1 }); ctx.darkTo(.6, .15); }
+  const HERO_KAMI = { kaito: { img: V + 'tenken-k.webp', fx: 'skysword' }, zumian: { img: V + 'yokozuna-k.webp', fx: 'giantstomp' }, ino: { img: V + 'inoyama-k.webp', fx: 'giantboar' } };
+  // el kami de cada héroe = su primer definitivo (KRPGX)
+  const kamiOf = (id) => { if (HERO_KAMI[id]) return HERO_KAMI[id]; const X = window.KRPGX, h = X && X.HEROES[id]; if (!h) return null; for (const k in h.pw) if (h.pw[k].k === 'summon' && KAMI[h.pw[k].fx] && KAMI[h.pw[k].fx][1] !== 'heal') return { img: V + h.pw[k].fx + '-k.webp', fx: h.pw[k].fx }; return null; };
+  const comboKami = async (ctx, trio) => { const hs = trio.filter(h => kamiOf(h.id)); ctx.darkTo(.75, .3); hs.forEach(h => { h.anim = 'cast'; ctx.ring(h.x, h.y, '#ffe27a', 24, .6); });
+    await cutIn(ctx, hs.map(h => ({ img: kamiOf(h.id).img, n: h.n })), '三神降臨', 'Descenso de los Tres Kami', '', 2500);
+    // el que embiste primero, luego el que aplasta, al final el que cae del cielo
+    const rank = (h) => { const f = kamiOf(h.id).fx; const m = KAMI[f] ? KAMI[f][1] : f === 'giantboar' ? 'charge' : f === 'giantstomp' ? 'fall' : 'z'; return { charge: 0, wave: 1, sky: 2, fall: 3, pierce: 4, z: 5 }[m] ?? 5; };
+    for (const h of hs.slice().sort((x, y) => rank(x) - rank(y))) { if (!ctx.foes().length) break; const f = kamiOf(h.id).fx; const pw = { p: .75, n: '', area: 'all' }; if (KAMI[f]) await kamiGame(ctx, h, pw, f, { q: 1 }); else await GAME[f](ctx, h, pw, { q: 1 }); ctx.darkTo(.6, .15); }
     trio.forEach(h => { h.anim = 'idle'; }); await ctx.darkTo(0, .4); };
 
   // ------------------------------------------------------------------ jefes: entrada épica y ataque especial cada 3 turnos
-  const bossIntro = async (ctx, b) => { ctx.darkTo(.85, .4); ctx.sfx.noise(1.6, .14, 80); ctx.sfx.tone(55, 2, 'sawtooth', .05, .6); const hole = skyHole(ctx, { x: b.x, col: [255, 60, 90] }); ctx.tween(1.2, k => { hole.open = k; }); ctx.shake(1);
+  const bossSeen = id => { try { const o = JSON.parse(localStorage.kRpgJefe || '{}'); if (o[id]) return 1; o[id] = 1; localStorage.kRpgJefe = JSON.stringify(o); } catch (e) {} return 0; };
+  const bossIntro = async (ctx, b) => { if (vidOn() && !bossSeen(b.id || b.n)) { await ctx.darkTo(1, .3); await playVideo(ctx, { vid: V + 'jefe', kan: '強敵' }, { n: 'Se alza un enemigo colosal' }, { n: b.n }); } ctx.darkTo(.85, .4); ctx.sfx.noise(1.6, .14, 80); ctx.sfx.tone(55, 2, 'sawtooth', .05, .6); const hole = skyHole(ctx, { x: b.x, col: [255, 60, 90] }); ctx.tween(1.2, k => { hole.open = k; }); ctx.shake(1);
     const aura = ctx.addDraw((g, dt, T) => { const x = Math.round(b.x - ctx.camX), y = b.y; g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 6; i++) { const r = 18 + i * 7 + Math.sin(T * 4 + i) * 3; g.globalAlpha = .12; g.fillStyle = i % 2 ? '#ff2a5a' : '#8a2aff'; g.beginPath(); g.ellipse(x, y - 20, r, r * 1.2, 0, 0, 6.3); g.fill(); } if (Math.random() < .8) ctx.sparks(b.x + rnd(-14, 14), y - rnd(0, 40), '#ff4a7a', 1, 1); });
     b.flash = .6; await sleep(700);
     await cutIn(ctx, [], '強敵', b.n, 'boss', 2000);
@@ -210,11 +214,136 @@
       const dmg = ctx.hitHero(b, h, 1.15); await fall; m.on = 0; rm(); ctx.flash('#8a3aff'); ctx.shake(2.4); ctx.hold(.08); ctx.sparks(h.x, h.y - 12, '#c080ff', 50, 4); shock(ctx, h.x, h.y, '#c080ff', 60, .5); ctx.debris(h.x, h.y, 30); ctx.sfx.noise(.4, .16, 150); await dmg; await sleep(200); }
     b.anim = 'idle'; await ctx.tween(.4, k => { hole.a = 1 - k; }); hole.rm(); await ctx.darkTo(0, .4); };
 
-  E.COMBO = E.COMBO || {}; E.COMBO['ino+kaito+zumian'] = comboKami;
+  { const own = E.COMBO || {}; E.COMBO = new Proxy(own, { get: (o, k) => o[k] || (typeof k === 'string' && k.split('+').filter(kamiOf).length >= 2 ? comboKami : undefined) }); }
   E.BOSS = E.BOSS || { special: {} }; E.BOSS.onIntro = bossIntro; { const own = E.BOSS.special || {}; E.BOSS.special = new Proxy(own, { get: (o, k) => o[k] || bossSpecial }); }
-  Object.assign(K.rpgCine, { cutIn, comboKami, bossIntro, bossSpecial, HERO_KAMI });
+  Object.assign(K.rpgCine, { cutIn, comboKami, bossIntro, bossSpecial, HERO_KAMI, kamiOf });
 
-  reg('skysword', { vid: V + 'tenken', kan: '天剣' });
-  reg('giantstomp', { vid: V + 'yokozuna', kan: '横綱' });
-  reg('giantboar', { vid: V + 'inoyama', kan: '猪山' });
+  reg('skysword', { vid: V + 'tenken', kan: '天剣', pre: 1 });
+  reg('giantstomp', { vid: V + 'yokozuna', kan: '横綱', pre: 1 });
+  reg('giantboar', { vid: V + 'inoyama', kan: '猪山', pre: 1 });
+
+  // ------------------------------------------------------------------ los otros 53 definitivos: un remate por tipo, con el arte de su kami
+  // [kanji, modo, elemento, color]. modo: fall (cae y aplasta), charge (crece desde el horizonte), sky (lluvia desde el cielo),
+  // wave (barrida de lado a lado), pierce (golpe enorme a uno), heal (cura o protege).
+  const KAMI = {
+    petals: ['千花', 'sky', 'petal', '#ff9ac8'],
+    dragonslash: ['龍斬', 'pierce', 'steel', '#bfe8ff'],
+    words: ['言葉', 'fall', 'light', '#fff6c0'],
+    mountain: ['山押', 'charge', 'rock', '#c8a070'],
+    starhug: ['星抱', 'pierce', 'star', '#a8c8ff'],
+    diamond: ['金剛', 'heal', 'diamond', '#bff4ff'],
+    dragonfly: ['蜻蛉', 'wave', 'wind', '#9af0c8'],
+    earthspikes: ['地槍', 'sky', 'rock', '#d0a060'],
+    boarwarrior: ['猪武者', 'charge', 'fire', '#ff9a4a'],
+    storm: ['天狗嵐', 'wave', 'wind', '#9ab0d8'],
+    crows: ['千鴉', 'sky', 'feather', '#3a3050'],
+    skydive: ['天落', 'pierce', 'wind', '#c8e0ff'],
+    daitengu: ['大天狗', 'fall', 'wind', '#d03040'],
+    river: ['大河', 'wave', 'water', '#5ac0ff'],
+    spring: ['永泉', 'heal', 'water', '#9af0ff'],
+    riverking: ['河王', 'pierce', 'water', '#3aa0e0'],
+    healmist: ['癒霧', 'heal', 'mist', '#c0fff0'],
+    kyubi: ['九尾', 'fall', 'foxfire', '#7ab8ff'],
+    foxwedding: ['狐の嫁入り', 'charge', 'foxfire', '#ffb04a'],
+    foxmoon: ['狐月', 'pierce', 'moon', '#ffe9a8'],
+    torii: ['千本鳥居', 'sky', 'torii', '#ff4a3a'],
+    cherrydance: ['桜舞', 'sky', 'petal', '#ffb0d8'],
+    kabuki: ['歌舞伎', 'fall', 'curtain', '#e0303a'],
+    moondance: ['月舞', 'pierce', 'moon', '#d8d0ff'],
+    hanami: ['花見', 'heal', 'petal', '#ffc8e0'],
+    nekomata: ['猫又', 'fall', 'ghost', '#b080ff'],
+    newmoon: ['新月', 'pierce', 'shadow', '#6a4aa0'],
+    cats: ['百猫', 'charge', 'ghost', '#ffd27a'],
+    maneki: ['招き猫', 'fall', 'gold', '#ffd24a'],
+    drums: ['雷太鼓', 'sky', 'thunder', '#ffe04a'],
+    fujin: ['風神雷神', 'wave', 'thunder', '#a8ffb8'],
+    boltspear: ['雷槍', 'pierce', 'thunder', '#fff27a'],
+    eternal: ['永雷', 'sky', 'thunder', '#c8a8ff'],
+    palace: ['竜宮', 'fall', 'water', '#5ae0ff'],
+    tsunami: ['大波', 'wave', 'water', '#3a8ad8'],
+    bluedragon: ['青龍', 'pierce', 'water', '#4ab0ff'],
+    box: ['玉手箱', 'sky', 'smoke', '#e0e0ff'],
+    forest: ['古森', 'heal', 'leaf', '#7ae07a'],
+    spirits: ['千木霊', 'sky', 'spirit', '#f0fff0'],
+    cedar: ['千年杉', 'fall', 'leaf', '#5aa05a'],
+    spring2: ['春', 'heal', 'petal', '#ffe0a0'],
+    aun: ['阿吽', 'wave', 'gold', '#ffd27a'],
+    gate: ['山門', 'heal', 'gold', '#ffe9a8'],
+    goldlion: ['金獅子', 'pierce', 'gold', '#ffcc33'],
+    liondance: ['獅子舞', 'charge', 'gold', '#ff5a3a'],
+    lastbreath: ['吽', 'wave', 'shadow', '#9a8aff'],
+    stonewall: ['石垣', 'heal', 'rock', '#c0b8a8'],
+    lionquake: ['獅子地震', 'fall', 'rock', '#b89a70'],
+    nightlion: ['夜獅子', 'pierce', 'shadow', '#7a5aff'],
+    phoenix: ['鳳凰', 'wave', 'fire', '#ff8a3a'],
+    dawn: ['暁', 'heal', 'fire', '#ffd890'],
+    noon: ['正午の日', 'pierce', 'fire', '#fff0a0'],
+    eternalfire: ['永炎', 'sky', 'fire', '#ff6a2a'],
+  };
+  const EL = { petal: ['#ffb0d8', '#ff7ab0', '#fff0f6'], feather: ['#2a2040', '#4a3a6a', '#8a7aa0'], water: ['#9ae0ff', '#3aa0e0', '#ffffff'], fire: ['#ffe07a', '#ff8a2a', '#c83a1a'],
+    thunder: ['#fff27a', '#ffffff', '#a8c8ff'], foxfire: ['#9ad0ff', '#4a8aff', '#ffffff'], rock: ['#8a6644', '#b08658', '#5a4030'], leaf: ['#7ae07a', '#3a9a4a', '#c8ffb0'],
+    gold: ['#ffe27a', '#f0b030', '#fff6d0'], shadow: ['#a070ff', '#5a2a9a', '#1a0f22'], wind: ['#ffffff', '#c8e0ff', '#9ab0d8'], star: ['#ffffff', '#a8c8ff', '#ffe9a8'],
+    moon: ['#fff6d0', '#ffe9a8', '#d8d0ff'], diamond: ['#ffffff', '#bff4ff', '#ffd0ff'], mist: ['#c0fff0', '#9af0d0', '#ffffff'], ghost: ['#c080ff', '#7a3ad8', '#ffe07a'],
+    smoke: ['#ffffff', '#e0e0ff', '#b0b0d0'], steel: ['#ffffff', '#bfe8ff', '#8aa0c0'], light: ['#ffffff', '#fff6c0', '#ffd27a'], curtain: ['#e0303a', '#2a8a4a', '#f08a2a'],
+    torii: ['#ff4a3a', '#ffffff', '#ffd27a'], spirit: ['#ffffff', '#e0ffe0', '#a0ffa0'] };
+  const HEAL = { diamond: { guard: 2 }, spring: { rev: .5, heal: .5 }, healmist: { heal: .2, dot: .15 }, hanami: { heal: .35, buff: 1.3 }, forest: { heal: .3, dmg: 1 },
+    spring2: { rev: .6, heal: .3 }, gate: { guard: 2 }, stonewall: { guard: 2 }, dawn: { rev: .6, heal: .6 } };
+  const DOT = { eternal: .08, eternalfire: .08 };
+  // partículas del elemento
+  const burst = (ctx, x, y, el, n = 40, sp = 3) => { const c = EL[el] || EL.light; for (let i = 0; i < n; i++) ctx.sparks(x + rnd(-6, 6), y + rnd(-6, 6), c[i % 3], 1, sp * rnd(.5, 1.2)); };
+  const weather = (ctx, el, st) => { const c = EL[el] || EL.light, P = []; const rm = ctx.addDraw((g, dt, T) => { const W = ctx.W, H = ctx.H; for (let i = 0; i < 3 * st.k; i++) P.push({ x: rnd(-20, W + 20) + ctx.camX, y: -6, vx: el === 'wind' || el === 'feather' ? rnd(1.5, 3) : rnd(-.4, .4), vy: rnd(1, 2.6) * (el === 'petal' || el === 'mist' || el === 'spirit' ? .5 : 1), l: rnd(1, 2.4), c: c[i % 3], r: Math.random() });
+      g.globalAlpha = 1; for (const p of P) { p.l -= dt; p.x += p.vx + Math.sin(T * 3 + p.r * 9) * .3; p.y += p.vy; if (p.l <= 0) continue; g.globalAlpha = clamp(p.l, 0, 1) * st.a; g.fillStyle = p.c; const x = Math.round(p.x - ctx.camX), y = Math.round(p.y);
+        if (el === 'wind') g.fillRect(x, y, 6, 1); else if (el === 'feather') { g.fillRect(x, y, 3, 1); g.fillRect(x + 1, y + 1, 2, 1); } else if (el === 'water' || el === 'thunder') g.fillRect(x, y, 1, 3); else g.fillRect(x, y, 2, 2); }
+      for (let i = P.length - 1; i >= 0; i--) if (P[i].l <= 0 || P[i].y > H) P.splice(i, 1); }); return rm; };
+  // un rayo quebrado de pixeles
+  const bolt = (ctx, x, y0, y1, col, w = 2) => { const pts = []; let px = x; for (let y = y0; y < y1; y += 6) { px += rnd(-5, 5); pts.push([px, y]); } pts.push([x, y1]); const st = { a: 1 }; const rm = ctx.addDraw((g) => { g.globalCompositeOperation = 'lighter'; g.globalAlpha = st.a; for (let i = 1; i < pts.length; i++) { const [ax, ay] = pts[i - 1], [bx, by] = pts[i]; const s = Math.max(1, Math.hypot(bx - ax, by - ay)); for (let t = 0; t <= s; t++) { const X = Math.round(ax + (bx - ax) * t / s - ctx.camX), Y = Math.round(ay + (by - ay) * t / s); g.fillStyle = col; g.fillRect(X - w, Y, w * 2 + 1, 1); g.fillStyle = '#fff'; g.fillRect(X, Y, 1, 1); } } }); ctx.tween(.35, k => { st.a = 1 - k; }).then(rm); };
+  // el kami en el cielo (o detrás del campo), pixelado al tamaño del juego
+  const showKami = async (ctx, fx, o) => { const im = await img(V + fx + '-dios.webp'); const h = Math.round(ctx.H * (o.h || .7)), art = im ? pixelize(im, h, { soft: o.soft }) : null; const st = { a: 0, x: o.x, y: o.y, s: 1, glow: 0 };
+    const rm = ctx.addDraw((g, dt, T) => { if (!art || st.a <= 0) return; g.imageSmoothingEnabled = false; const w = art.width * st.s, hh = art.height * st.s, x = Math.round(st.x - ctx.camX - w / 2), y = Math.round(st.y + Math.sin(T * 1.6) * 2 * (o.bob == null ? 1 : o.bob));
+      if (o.add) g.globalCompositeOperation = 'lighter'; g.globalAlpha = st.a * (o.alpha || 1); g.drawImage(art, x, y, Math.round(w), Math.round(hh));
+      if (st.glow > 0) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = st.glow * .4 * st.a; g.drawImage(art, x - 2, y - 2, Math.round(w) + 4, Math.round(hh) + 4); } }); st.rm = rm; st.art = art; return st; };
+  const targetsOf = (ctx, pw) => { const fs = ctx.foes(); if (!fs.length) return fs; if (pw.area === 'one') { const f = fs.slice().sort((a, b) => a.col - b.col)[0]; return [f]; } if (pw.area === 'row' || pw.area === 'lane') { const r = fs[0].row; const l = fs.filter(u => u.row === r); return l.length ? l : fs; } return fs; };
+
+  const kamiGame = async (ctx, a, pw, fx, o = {}) => { const [kan, mode, el, col] = KAMI[fx]; const tg = targetsOf(ctx, pw); const W = ctx.W, H = ctx.H, gy = ctx.gy; const cx = tg.length ? ctx.centerOf(tg) : W * .7 + ctx.camX; const C = EL[el] || EL.light; const p = pw.p || 1;
+    ctx.darkTo(.55, .01); const hole = skyHole(ctx, { x: mode === 'heal' ? ctx.centerOf(ctx.heroes) : cx, col: HX(col) }); hole.open = 1; ctx.flash('#ffffff'); const wx = { k: 1, a: 1 }; const rmW = weather(ctx, el, wx);
+    const end = async (k) => { await sleep(o.q ? 250 : k); wx.k = 0; await ctx.tween(.5, t => { hole.a = 1 - t; wx.a = 1 - t; }); hole.rm(); rmW(); await ctx.darkTo(0, .4); };
+    const dmgAll = (m = 1, up = 28) => { for (const t of tg) { if (t.hp <= 0) continue; ctx.hit(a, t, p * m, { big: 1 }); launch(ctx, t, up, .7); burst(ctx, t.x, t.y - 14, el, 24, 3); } if (DOT[fx] && ctx.dot) for (const t of tg) if (t.hp > 0) ctx.dot(t, { frac: DOT[fx], turns: 3, col }); if (fx === 'box' && ctx.buff) for (const t of tg) if (t.hp > 0) { ctx.buff(t, 'atk', .7, 3); ctx.buff(t, 'def', .7, 3); } };
+    if (mode === 'fall') { const k = await showKami(ctx, fx, { x: cx, y: -H, h: .85, bob: 0 }); k.a = 1; const landY = gy - (k.art ? k.art.height : H * .85) * .92;
+      await ctx.tween(.45, t => { k.y = -H + (landY + H) * easeIn(t); ctx.shake(.3 + t); }); ctx.hold(.25); ctx.flash('#fff6d0'); ctx.shake(3.4); ctx.sfx.noise(1.1, .26, 70); ctx.sfx.tone(44, 1, 'square', .1, .3); k.glow = 1;
+      const cr = cracks(ctx, cx, gy, col, 13, 1.6); shock(ctx, cx, gy, '#ffffff', W * .6, .5); shock(ctx, cx, gy, col, W, .9); ctx.debris(cx, gy, 80); burst(ctx, cx, gy - 10, el, 70, 4.5); dmgAll(1, 34);
+      await sleep(o.q ? 400 : 900); cr.fade(.6); await ctx.tween(.6, t => { k.y = landY - t * H * 1.4; k.a = 1 - t * .7; }); k.rm(); return end(200); }
+    if (mode === 'charge') { const im = await img(V + fx + '-dios.webp'); const sizes = [.25, .4, .6, .85, 1.15, 1.5, 2, 2.7].map(f => Math.round(H * f)); const arts = im ? sizes.map(h => pixelize(im, h)) : null; const b = { s: .2, x: cx + W * .25 }; const FL = [];
+      const rm = ctx.addDraw((g, dt, T) => { if (!arts) return; const hh = H * b.s; let i = 0; while (i < sizes.length - 1 && sizes[i] < hh) i++; const art = arts[i]; const sc = hh / art.height; const w = art.width * sc, x = b.x - ctx.camX - w / 2, y = gy + 6 - hh + Math.sin(T * 26) * 2 * b.s; g.imageSmoothingEnabled = false;
+        for (let j = 0; j < 4; j++) FL.push({ x: b.x + rnd(-w * .45, w * .45), y: y + rnd(0, hh * .8), l: rnd(.3, .7), v: rnd(.5, 1.6), c: C[j % 3] }); g.globalCompositeOperation = 'lighter';
+        for (const q of FL) { q.l -= dt; q.y -= q.v; if (q.l <= 0) continue; g.globalAlpha = clamp(q.l * 1.6, 0, 1); g.fillStyle = q.c; g.fillRect(Math.round(q.x - ctx.camX), Math.round(q.y), 2, 2); } for (let j = FL.length - 1; j >= 0; j--) if (FL[j].l <= 0) FL.splice(j, 1);
+        g.globalAlpha = .35; g.drawImage(art, Math.round(x - 3), Math.round(y - 2), Math.round(w + 6), Math.round(hh + 4)); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.drawImage(art, Math.round(x), Math.round(y), Math.round(w), Math.round(hh)); });
+      const hit = new Set(); let ls = 0; ctx.sfx.noise(1.5, .1, 200);
+      await ctx.tween(1.1, t => { b.s = .2 + 2.4 * easeIn(t); b.x = cx + W * .25 * (1 - t) - W * .05 * t; ctx.shake(.4 + t * 1.6); if (t - ls > .08) { ls = t; ctx.debris(b.x + rnd(-20, 20), gy, 4 + Math.round(t * 10)); ctx.sfx.noise(.08, .08 + t * .1, 90); }
+        if (b.s > .7) for (const f of tg) if (!hit.has(f)) { hit.add(f); ctx.hit(a, f, p, { big: 1 }); ctx.hold(.06); burst(ctx, f.x, f.y - 16, el, 30, 4); launch(ctx, f, 70, 1.1); } });
+      ctx.flash(col); ctx.shake(3); rm(); rise(ctx, cx, gy, W * .6, col, 140); return end(1000); }
+    if (mode === 'sky' || mode === 'heal') { const k = await showKami(ctx, fx, { x: mode === 'heal' ? ctx.centerOf(ctx.heroes) : cx, y: -H * .02, h: .9, soft: 1, alpha: .96 }); k.glow = .7; await ctx.tween(.4, t => { k.a = t; });
+      if (mode === 'sky') { for (let r = 0; r < 3; r++) { for (const t of tg) { if (t.hp <= 0) continue; const x0 = t.x + rnd(-10, 10); if (el === 'thunder') { bolt(ctx, x0, 0, t.y - 6, col, 2); ctx.flash('#fff8c0'); ctx.sfx.noise(.3, .2, 400); } else { const m = { y: -10 }; const r2 = ctx.addDraw((g) => { g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 6; i++) { g.globalAlpha = .5 - i * .07; g.fillStyle = C[i % 3]; g.fillRect(Math.round(x0 - ctx.camX - 3 + i * .3), Math.round(m.y - i * 7), 7 - i, 7 - i); } }); ctx.tween(.3, kk => { m.y = -10 + (t.y - 4) * easeIn(kk); }).then(r2); ctx.sfx.noise(.12, .1, 1200); }
+          setTimeout(() => { if (t.hp > 0) { ctx.hit(a, t, p / 3, { big: 1 }); burst(ctx, t.x, t.y - 10, el, 16, 2.6); ctx.shake(1.2); } }, el === 'thunder' ? 0 : 300); await sleep(110); } await sleep(380); }
+        for (const t of tg) if (t.hp > 0) launch(ctx, t, 24, .6); if (DOT[fx] && ctx.dot) for (const t of tg) if (t.hp > 0) ctx.dot(t, { frac: DOT[fx], turns: 3, col }); if (fx === 'box' && ctx.buff) for (const t of tg) if (t.hp > 0) { ctx.buff(t, 'atk', .7, 3); ctx.buff(t, 'def', .7, 3); } }
+      else { const hv = HEAL[fx] || { heal: .4 }; const team = ctx.all ? ctx.all() : ctx.heroes; ctx.sfx.tone(523, .6, 'triangle', .05); setTimeout(() => ctx.sfx.tone(784, .8, 'triangle', .05), 160); setTimeout(() => ctx.sfx.tone(1046, 1, 'triangle', .04), 320);
+        const pil = team.map(h => ({ h, a: 0 })); const rp = ctx.addDraw((g, dt, T) => { g.globalCompositeOperation = 'lighter'; for (const q of pil) { const x = Math.round(q.h.x - ctx.camX); for (let i = -9; i <= 9; i++) { g.globalAlpha = q.a * .22 * (1 - Math.abs(i) / 10); g.fillStyle = col; g.fillRect(x + i, 0, 1, q.h.y); } if (Math.random() < .6) ctx.sparks(q.h.x + rnd(-8, 8), q.h.y - rnd(0, 30), C[0], 1, .8); } });
+        await ctx.tween(.6, t => pil.forEach(q => { q.a = t; }));
+        for (const h of team) { if (h.hp <= 0 && hv.rev && ctx.revive) ctx.revive(h, hv.rev); else if (h.hp > 0) { if (hv.heal && ctx.heal) ctx.heal(h, hv.heal); if (hv.guard && ctx.guard) ctx.guard(h, hv.guard); if (hv.buff && ctx.buff) ctx.buff(h, 'atk', hv.buff, 3); if (hv.dot && ctx.dot) ctx.dot(h, { frac: hv.dot, turns: 3, heal: true, col }); } burst(ctx, h.x, h.y - 16, el, 24, 2); await sleep(160); }
+        if (hv.dmg) { for (const t of tg) { ctx.hit(a, t, p * hv.dmg, { big: 1 }); burst(ctx, t.x, t.y - 14, el, 20, 3); } }
+        if (hv.guard) { const dome = { a: 0 }; const rd = ctx.addDraw((g, dt, T) => { const cxh = ctx.centerOf(ctx.heroes) - ctx.camX; g.globalAlpha = dome.a; g.fillStyle = col; for (let an = Math.PI; an < 6.283; an += .02) { const R = 56 + Math.sin(T * 4) * 1; g.fillRect(Math.round(cxh + Math.cos(an) * R), Math.round(gy + 6 + Math.sin(an) * R * .8), 2, 2); } }); await ctx.tween(.3, t => { dome.a = t; }); await sleep(600); await ctx.tween(.3, t => { dome.a = 1 - t; }); rd(); }
+        await sleep(500); await ctx.tween(.4, t => pil.forEach(q => { q.a = 1 - t; })); rp(); }
+      await ctx.tween(.4, t => { k.a = 1 - t; }); k.rm(); return end(300); }
+    if (mode === 'wave') { const k = await showKami(ctx, fx, { x: ctx.centerOf(ctx.heroes) - W * .1, y: -H * .02, h: .92, soft: 1, alpha: .96 }); k.glow = .7; await ctx.tween(.35, t => { k.a = t; }); const wv = { x: ctx.centerOf(ctx.heroes) - 20 + 0, a: 1 }; const hit = new Set();
+      const rm = ctx.addDraw((g, dt, T) => { const x = Math.round(wv.x - ctx.camX); g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 46; i++) { const hh = (gy + 10) * (.35 + .65 * Math.abs(Math.sin(i * .7 + T * 6))); g.globalAlpha = wv.a * (.5 - i * .01); g.fillStyle = C[i % 3]; g.fillRect(x - i * 2, gy + 10 - hh, 2, hh); } g.globalAlpha = wv.a; g.fillStyle = '#ffffff'; g.fillRect(x, 0, 2, gy + 10); });
+      ctx.sfx.noise(1.4, .16, 300); await ctx.tween(1, t => { wv.x = ctx.centerOf(ctx.heroes) + (W + 80) * t; ctx.shake(1.2); for (const f of tg) if (!hit.has(f) && wv.x > f.x) { hit.add(f); ctx.hit(a, f, p, { big: 1 }); ctx.hold(.05); burst(ctx, f.x, f.y - 14, el, 30, 4); launch(ctx, f, 46, .9); } });
+      rm(); if (DOT[fx] && ctx.dot) for (const t of tg) if (t.hp > 0) ctx.dot(t, { frac: DOT[fx], turns: 3, col }); await ctx.tween(.4, t => { k.a = 1 - t; }); k.rm(); return end(600); }
+    // pierce: el kami aparece enorme detrás del objetivo y un golpe de luz lo atraviesa
+    { const t = tg[0]; const k = await showKami(ctx, fx, { x: t ? t.x : cx, y: -H * .05, h: 1.02, soft: 1, alpha: .96 }); k.glow = .7; await ctx.tween(.35, q => { k.a = q; }); ctx.sfx.tone(90, .8, 'sawtooth', .04, 3);
+      const bm = { w: 0, a: 1 }; const rb = ctx.addDraw((g) => { if (!t) return; const x = Math.round(t.x - ctx.camX); g.globalCompositeOperation = 'lighter'; for (let i = -bm.w; i <= bm.w; i++) { g.globalAlpha = bm.a * (1 - Math.abs(i) / (bm.w + 1)); g.fillStyle = Math.abs(i) < bm.w * .3 ? '#ffffff' : col; g.fillRect(x + i, 0, 1, t.y); } });
+      await ctx.tween(.25, q => { bm.w = Math.round(2 + 16 * q); }); ctx.hold(.3); ctx.flash('#ffffff'); ctx.shake(3); ctx.sfx.noise(.9, .24, 80); ctx.sfx.tone(50, .9, 'square', .1, .3); k.glow = 1;
+      if (t) { ctx.hit(a, t, p, { big: 1 }); launch(ctx, t, 60, 1); burst(ctx, t.x, t.y - 14, el, 80, 5); shock(ctx, t.x, t.y, col, W * .6, .7); cracks(ctx, t.x, t.y, col, 9, 1.2).fade(1.6); }
+      await ctx.tween(.6, q => { bm.a = 1 - q; }); rb(); await sleep(o.q ? 200 : 500); await ctx.tween(.5, q => { k.a = 1 - q; }); k.rm(); return end(200); } };
+  GAME.kami = kamiGame;
+  for (const fx in KAMI) reg(fx, { vid: V + fx, kan: KAMI[fx][0], game: (ctx, a, pw) => kamiGame(ctx, a, pw, fx) });
+
 })();
