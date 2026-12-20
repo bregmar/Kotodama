@@ -50,11 +50,17 @@
         peak = Math.max(peak, levels[j]);
       }
     }
+    let energy = 0, active = 0;
     for (let j = 0; j < levels.length; j++) {
+      if (levels[j] > peak * .05) { energy += levels[j] ** 2; active++; }
       const power = Math.max(0, (levels[j] / peak - .05) / .95);
       levels[j] = .86 * Math.sqrt(power);
     }
-    const env = { levels, hz: b.sampleRate / step };
+    // Ajuste fijo por frase. Se excluyen pausas y se atenúan hasta 2,5 dB las
+    // tomas fuertes sin amplificar el ruido ni comprimir el fraseo.
+    const rms = active ? Math.sqrt(energy / active) : 0;
+    const trim = rms > .145 ? Math.max(.75, .145 / rms) : 1;
+    const env = { levels, hz: b.sampleRate / step, trim };
     envelopes.set(b, env);
     return env;
   };
@@ -71,25 +77,46 @@
     }
     return null;
   };
-  const play = async (k, e, o) => { const b = await get(pick(k, e)), a = ac(); if (!b || !a || off()) return;
+  const ATTACK = .008, RELEASE = .024;
+  let selection = 0;
+  const fade = ({ src, gain, start, level }) => {
+    const t = src.context.currentTime;
+    if (t <= start) { src.stop(); return; }
+    // Safari también admite la rampa básica sin cancelAndHoldAtTime.
+    const current = level * Math.min(1, (t - start) / ATTACK);
+    gain.cancelScheduledValues(t);
+    gain.setValueAtTime(current, t);
+    gain.linearRampToValueAtTime(0, t + RELEASE);
+    src.stop(t + RELEASE);
+  };
+  const play = async (k, e, o, token) => {
+    if (token !== selection) return;
+    const b = await get(pick(k, e)), a = ac();
+    if (!b || !a || off() || token !== selection) return;
     const t = now();
-    if (o.cut) live.forEach(v => { try { v.src.stop(); } catch (x) { } }), live = [];
+    if (o.cut) { live.forEach(fade); live = []; }
     // dos voces a la vez como mucho (si hay más, solo pasan las importantes) y un poquito escalonadas
     if (live.length >= 2 && PRI[e] < 5) return; if (live.length >= 3) return;
-    const mine = live.find(v => v.k === k); if (mine) { if (PRI[mine.e] >= PRI[e]) return; live = live.filter(v => v !== mine); try { mine.src.stop(); } catch (x) { } }
-    const lag = Math.max(0, lastStart + .22 - t); lastStart = t + lag;
+    const mine = live.find(v => v.k === k); if (mine) { if (PRI[mine.e] >= PRI[e]) return; live = live.filter(v => v !== mine); fade(mine); }
+    const lag = o.cut ? 0 : Math.max(0, lastStart + .22 - t); lastStart = t + lag;
     const src = a.createBufferSource(), g = a.createGain(); src.buffer = b; src.playbackRate.value = o.rate || (.98 + Math.random() * .04);
-    g.gain.value = (o.vol || .95) * (live.length ? .7 : 1); src.connect(g).connect(a.destination);
+    src.connect(g).connect(a.destination);
     const env = envelope(b), start = a.currentTime + lag;
+    const level = (o.vol ?? .95) * (live.length ? .7 : 1) * env.trim;
+    g.gain.setValueAtTime(0, start);
+    g.gain.linearRampToValueAtTime(level, start + ATTACK);
     src.onended = () => { live = live.filter(v => v.src !== src); };
     src.start(start);
-    live.push({ k, e, src, start, env }); last[k + e] = t; last[k] = { e, t }; };
+    live.push({ k, e, src, start, env, gain: g.gain, level }); last[k + e] = t; last[k] = { e, t }; };
   const say = (k, e, o = {}) => { if (!k || off() || !PJS.includes(k) || !PRI[e]) return; const t = now();
     if (last[k + e] && t - last[k + e] < (CD[e] || .9)) return;
     const lk = last[k]; if (lk && t - lk.t < 1.1 && PRI[lk.e] >= PRI[e] && !o.cut) return;
     // lo pequeño espera un instante: si en el mismo momento llega algo más importante (ganar, objeto…), gana eso
     const p = pend[k]; if (p) { if (PRI[p.e] >= PRI[e]) return; clearTimeout(p.id); }
-    const d = PRI[e] >= 4 ? 0 : 140; pend[k] = { e, id: setTimeout(() => { delete pend[k]; play(k, e, o); }, d) }; };
+    // Una descarga anterior no debe volver a hablar tras cambiar la selección.
+    if (o.cut) selection++;
+    const token = selection;
+    const d = PRI[e] >= 4 ? 0 : 140; pend[k] = { e, id: setTimeout(() => { delete pend[k]; play(k, e, o, token); }, d) }; };
   const onScene = (g) => { if (!g) return true; let o = g; while (o.parent) o = o.parent; return o.isScene && g.visible !== false; };
   K.VOZ = {
     PJS, EV, say, lang, mouth,
