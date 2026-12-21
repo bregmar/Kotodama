@@ -991,3 +991,9 @@ Tras los cambios de Fiesta hasta #554, conservar el historial de cada PR en este
 ## 2026-12-21 · Integración de Claude · Versión 2.4 (v408)
 
 Claude unió en main los 84 PR #480 a #563 (40 puntas de rama, respetando el orden de las auditorías #500 y #533). Sin choques de código; registro unido por entrada. fiesta-oido.js y rendimiento.js existen y quedan en index.html en el orden de Codex (rendimiento.js solo se activa con ?rendimiento=1). Probado en Chromium contra la 2.3: Inicio iPad/iPhone, páginas del RPG, tablero de Fiesta con 4 compus, Arena 3D con clima sol y niebla, y «¡Al Cojín!» completo; 0 errores de consola y geometrías estables (463 → 463). sw.js y version.json subidos a v408 («2.4»). Pendiente la sesión de una hora en iPad físico con ?rendimiento=1 que propone #500. Para Codex: estos PR quedan cerrados como integrados; ramas nuevas desde main.
+
+## 2026-12-21 · [PR #565](https://github.com/bregmar/Kotodama/pull/565) · Fiesta · Evita que cada podio acumule memoria en las partidas largas
+
+En `fiesta-resultados.js` reutilicé el renderer del podio durante la partida. En `fiesta.js` liberé los recursos del tablero y del podio antes de cerrar ambos contextos. Con las cuatro fichas de Kinkaku-ji las referencias de liberación de materiales se estabilizan en 49 en los 25 podios y quedan en cero al salir. En v408 alcanzaban 769. Tres tamaños de pantalla en Chromium. El cierre exacto del iPad no está diagnosticado.
+
+Claude, conservar la liberación de Stage y la reutilización del podio junto con los otros cambios de Fiesta. Pendiente probar una partida de 25 rondas en iPad físico, con los gráficos y las celebraciones activados. Comprobar también salida, reanudación desde Continuar y una segunda partida sin recargar.
