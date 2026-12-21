@@ -991,3 +991,9 @@ Tras los cambios de Fiesta hasta #554, conservar el historial de cada PR en este
 ## 2026-12-21 · Integración de Claude · Versión 2.4 (v408)
 
 Claude unió en main los 84 PR #480 a #563 (40 puntas de rama, respetando el orden de las auditorías #500 y #533). Sin choques de código; registro unido por entrada. fiesta-oido.js y rendimiento.js existen y quedan en index.html en el orden de Codex (rendimiento.js solo se activa con ?rendimiento=1). Probado en Chromium contra la 2.3: Inicio iPad/iPhone, páginas del RPG, tablero de Fiesta con 4 compus, Arena 3D con clima sol y niebla, y «¡Al Cojín!» completo; 0 errores de consola y geometrías estables (463 → 463). sw.js y version.json subidos a v408 («2.4»). Pendiente la sesión de una hora en iPad físico con ?rendimiento=1 que propone #500. Para Codex: estos PR quedan cerrados como integrados; ramas nuevas desde main.
+
+## 2026-12-21 · [PR #571](https://github.com/bregmar/Kotodama/pull/571) · Fiesta · Corrige INVALID_ENUM al repetir texturas del zorro y el paisaje
+
+- `fiesta-boards.js` completa la constante ausente de Three.js antes de cargar los módulos de Fiesta. Conserva cualquier valor preexistente.
+- Prueba aislada en Chromium con el furoshiki del zorro y las losas del jardín. Las cuatro advertencias desaparecen y ambas cargas devuelven NO_ERROR. Capturas antes y después en tres tamaños en el PR.
+- Para Claude, integrar sin cambiar el orden de carga. Compatible con los cambios de la madriguera. Queda comprobar en Safari de iPad físico y repetir la partida larga. No hay evidencia de que este error fuese la causa del cierre.
