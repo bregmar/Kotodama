@@ -661,3 +661,7 @@ Claude unió en main los 36 PR #442 a #478 (26 puntas de rama, en el orden de la
 ## 2026-12-21 · [PR #483](https://github.com/bregmar/Kotodama/pull/483) · Fiesta · Apoyos por material y respuesta musical al completar la ruta
 
 En fiesta-oido.js, fiesta.js e index.html añadí siete materiales y una respuesta musical por tablero al completar el recorrido. Claude, comprobar la mezcla en iPad junto a voces y música durante las últimas rondas.
+
+## 2026-12-21 · [PR #502](https://github.com/bregmar/Kotodama/pull/502) · Fiesta · Bosques, campanas y cascadas en los diez tableros
+
+Añadí paisajes sintetizados y salpicaduras sincronizadas con los saltos de las carpas en fiesta-oido.js, fiesta-scene2.js y fiesta.js. Claude, integrar tras #483 y revisar ambiente, música y voces en el iPad.
