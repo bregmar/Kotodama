@@ -200,3 +200,53 @@
 .px-rr.up>canvas{background:radial-gradient(#ffd360,#9a5431);border-color:#ffe6ae}
 .px-rr:not(.px-listo) :is(p,.px-aprendizaje){visibility:hidden}
 .px-rr .np{display:table}
+
+/* Cruceta en combate. El eje iluminado corresponde al gesto en el mando. */
+.px-selector:not([hidden]){position:absolute;display:flex;gap:8px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 88px);left:max(12px,env(safe-area-inset-left))}
+.px-selector button:not([hidden]){--tinta:#ffe297;display:flex;align-items:center;gap:10px;min-height:48px;padding:4px 12px;border:2px solid var(--tinta);border-radius:3px;color:var(--tinta);background:linear-gradient(#402957,#1c132f);box-shadow:0 0 0 2px #170e25,inset 0 0 0 2px #78538b,0 4px 0 2px #170e25aa;text-align:left;font:800 10px/1.2 system-ui;text-transform:uppercase;letter-spacing:.09em}
+.px-selector button+button:not([hidden]){--tinta:#ffadcb}
+.px-selector b{display:block;color:#fff7e7;font-size:15px;letter-spacing:0;text-transform:none;min-width:6em;max-width:26vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.px-selector i{position:relative;width:26px;height:10px;background:var(--tinta);box-shadow:0 2px #110c22}
+.px-selector i::before,.px-selector i::after{content:"";position:absolute;left:8px;bottom:0;width:10px;height:18px;background:linear-gradient(#afa2c9 0 8px,#706184 8px)}
+.px-selector i::after{top:9px;height:9px;background:#afa2c9}
+.px-selector button+button i{transform:rotate(90deg)}
+.px-selector button:active,.px-pc.disponible:active{filter:brightness(1.3)}
+.px-pc.disponible{pointer-events:auto;cursor:pointer}
+.px-pc.disponible.acting{transform:translateY(-5px)}
+.px-pc.disponible:not(.acting){border-color:#c7a7e0}
+@media(orientation:portrait){
+  .px-selector:not([hidden]){left:50%;transform:translateX(-50%);bottom:auto;top:calc(max(14px,env(safe-area-inset-top)) + 98px)}
+}
+@media(max-width:760px){
+  .px-selector button:not([hidden]){padding:4px 7px;gap:6px}
+  .px-selector b{font-size:13px}
+}
+@media(orientation:landscape) and (max-height:500px){
+  .px-selector:not([hidden]){top:max(12px,env(safe-area-inset-top));bottom:auto;flex-direction:column}
+  .px-selector button:not([hidden]){min-height:44px}
+}
+.px-selector[hidden],.px-selector button[hidden]{display:none}
+.px-pc.espera{border-color:#a594b9}
+.px-pc.espera canvas{filter:saturate(.45)}
+.px-pc.espera b small{color:#d8cce7;letter-spacing:0}
+@media(orientation:portrait) and (max-width:500px){
+  .px-party .px-pc b small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;letter-spacing:0}
+  .px-party .px-pc b{min-width:0}
+  .px-party .px-pc div{min-width:0}
+}
+/* En un teléfono apaisado la X del rombo caía encima del enemigo de abajo. */
+@media(orientation:landscape) and (max-height:540px){
+  .px-hud{--ancho-equipo:clamp(184px,29vw,268px)}
+  .px-party{width:var(--ancho-equipo);max-width:none}
+  .px-party .px-pc{flex:1 1 0;min-width:0;padding:4px}
+  .px-party .px-pc canvas,.px-party .px-pc b small{display:none}
+  .px-party .px-pc div{min-width:0}
+  .px-party .px-pc b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+  .px-party .px-pc em{font-size:10px}
+  .px-pad{display:flex;align-items:center;justify-content:flex-end;gap:9px;height:54px;left:calc(max(12px,env(safe-area-inset-left)) + var(--ancho-equipo) + 16px);width:auto}
+  .px-pad .px-pb{position:relative;inset:auto;transform:none;flex:1;min-width:0;max-width:152px;padding:3px 2px 3px 16px}
+  .px-pad .px-pb small{font-size:clamp(9px,1.2vw,10px)}
+  .px-pad .px-pb.off,.px-pad .px-pb canvas{display:none}
+  .px-pad .px-name{overflow:hidden;max-height:2.13em;overflow-wrap:anywhere}
+  .px-pad .px-combo{position:static;flex:none;margin:0 4px;width:44px;height:44px}
+}

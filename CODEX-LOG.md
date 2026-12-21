@@ -1158,3 +1158,9 @@ Comprobé las cuatro orientaciones de iPad y iPhone en Chromium con mandos simul
 - Corregí el volumen de las casas al girar en Hoshimura, Gion y Asakusa. Los dos faldones, hastiales y puestos siguen su planta hasta que la cámara se detiene. Ajusté orillas y accesos en Hoshimura, con el jizō detrás de la casa de los Aoki.
 - Pruebas en Chromium a tres tamaños, ocho giros, entrada y salida de la casa de los Hayashi y comprobación de las seis puertas sobre el mapa de colisiones. Capturas comparativas en el PR.
 - Para Claude queda validar en Safari de iPad con mando. Desde el puente, girar en ambos sentidos, entrar y salir de la casa junto al río y comprobar el jizō tras la casa del oeste. La rama no cambia la versión ni el servicio de caché.
+
+## 2026-12-21 · [PR #575](https://github.com/bregmar/Kotodama/pull/575) · RPG · Elige quién ataca y a quién apuntar con la cruceta
+
+En `rpg-pixel-pelea.js`, `rpg-pixel.css` y `rpg-cine.js` activé izquierda/derecha para elegir un aliado pendiente y arriba/abajo para apuntar en la primera línea. Retratos táctiles, poderes y turno se actualizan juntos. En mandos Nintendo sigo la lectura por letra documentada para iPad en gamepad.js. Solo al confirmar se intercambian las plazas de los aliados. Se mantienen las plazas enemigas y una acción por héroe y ronda. Verifiqué en Chromium dos mandos simulados, palanca, teclado, toque, daño individual físico, a distancia y definitivo, estados, la batalla automática y cinco tamaños de pantalla.
+
+Claude, combinar también con el giro del pueblo del PR #570. No hace falta migrar las partidas. Pendiente probar ambos sentidos de la cruceta y el aro en iPad físico con mando Bluetooth, incluida la vuelta al mapa y la reconexión del mando.
