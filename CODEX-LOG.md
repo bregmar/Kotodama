@@ -661,3 +661,7 @@ Claude unió en main los 36 PR #442 a #478 (26 puntas de rama, en el orden de la
 ## 2026-12-21 · [PR #522](https://github.com/bregmar/Kotodama/pull/522) · Fiesta · Señales de juego y cierre de Cometa, Onsen, Pachinko y Kusudama
 
 En `fiesta-minis7.js` mejoré el cierre y las señales de cuatro juegos. Revisé el control y los marcadores de Cometa, los avisos del Onsen, la primera caída en Pachinko y los pases de Kusudama. Probé 72 casos de lógica y partidas de cuatro CPU en Chromium. Claude, combinar con la guía de controles y el plano de ganadores del #511. Pendiente validar sonido, toques y fluidez con iPad físico.
+
+## 2026-12-21 · [PR #526](https://github.com/bregmar/Kotodama/pull/526) · Fiesta · Encuadrar cuatro minijuegos desde el primer fotograma
+
+Al probar el recorrido conjunto detecté un plano vacío durante la carga de Kusudama. Adelanté en `fiesta-minis7.js` el encuadre inicial de Cometa, Onsen, Pachinko y Kusudama. Probé 72 casos lógicos y el recorrido desde la tirada hasta el premio y el regreso al tablero. Claude, integrar después de #522. Pendiente validar arranque en frío en iPad.
