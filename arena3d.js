@@ -46,6 +46,34 @@ const strokeMap = style => accents[style] || (accents[style] = canvasTex(256, 25
     g.closePath(); g.fill();
   }
 }));
+// Motivos dibujados sobre un anillo abierto para que no cubra la cara.
+// Un lienzo pequeño por elemento, compartido entre la carga y el impacto.
+const emblems = {
+  agua: 'M-24 0 Q-5 -17 6 -11 C20 -5 8 7 5 -2 Q-5 -3 -24 0 M13 -11 Q20 -21 23 -15 Q24 -10 13 -11',
+  fuego: 'M-19 2 C-2 -5 -9 -16 8 -22 Q2 -14 8 -10 L18 -16 Q14 1 -1 3 Q8 -1 2 -6 Q0 3 -19 2',
+  planta: 'M-17 2 Q-14 -18 18 -19 Q14 2 -9 2 L8 -12 Z',
+  tierra: 'M-18 0 L-12 -12 L0 -19 L13 -12 L18 0 L2 -6 L0 -15 L-2 -6 Z',
+  rayo: 'M-21 2 L0 -13 L-2 -6 L19 -19 L-5 4 L-3 -4 Z',
+  espiritu: 'M-21 -20 C5 -13 18 -15 15 -3 C12 8 -5 3 -1 -5 Q2 -9 7 -5 Q7 -12 -1 -10 Q-12 -9 -21 -20',
+  neutro: 'M-15 -6 Q-2 -8 0 -23 Q2 -8 15 -6 Q2 -4 0 6 Q-2 -4 -15 -6'
+};
+const crest = type => {
+  const id = Object.prototype.hasOwnProperty.call(emblems, type) ? type : 'neutro';
+  return accents[id] || (accents[id] = canvasTex(256, 256, g => {
+    g.translate(128, 128); g.lineJoin = 'round';
+    const motif = new Path2D(emblems[id]);
+    for (let i = 0; i < 8; i++) {
+      g.rotate(Math.PI / 4);
+      g.save(); g.translate(0, -99);
+      g.strokeStyle = '#452447'; g.lineWidth = 3; g.stroke(motif);
+      g.fillStyle = typeColor(id); g.fill(motif);
+      g.lineWidth = 1; g.strokeStyle = '#fff5cf'; g.stroke(motif);
+      g.restore();
+      g.beginPath(); g.arc(0, 0, 90, .03, .73); g.strokeStyle = '#ffe396'; g.lineWidth = 2; g.stroke();
+      g.beginPath(); g.arc(85, 35, 2.5, 0, Math.PI * 2); g.fillStyle = '#fff8da'; g.fill();
+    }
+  }));
+};
 const texInit = () => {
   if (DOT) return;
   DOT = canvasTex(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.25, 'rgba(255,255,255,.85)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
@@ -235,6 +263,18 @@ A.Scene = class {
     // El ajuste no modifica la trayectoria guardada por camTo.
     this.frameBack = back + Math.max(0, this.frameBack - back) * Math.exp(-dt * 8);
     cam.translateZ(this.frameBack);
+    // Ajustar sólo los sellos al margen visible del plano. La escala de
+    // cada uno se reconstruye en update, por lo que también admite giros.
+    for (const f of this.fx) {
+      const badge = f.obj;
+      if (!badge?.userData?.insignia) continue;
+      p.copy(badge.position).applyMatrix4(cam.matrixWorldInverse);
+      const depth = this.frameBack - p.z;
+      const radius = Math.max(0, Math.min(depth * tan * cam.aspect * .947 - Math.abs(p.x),
+        depth * tan * .92 - Math.abs(p.y)));
+      const diameter = Math.min(badge.scale.x, radius * 2);
+      badge.scale.set(diameter, diameter, 1);
+    }
   }
   // pantalla: coordenadas de un punto 3D
   screenOf(v) { const p = v.clone().project(this.cam); const r = this.r.domElement.getBoundingClientRect(); return { x: (p.x + 1) / 2 * r.width + r.left, y: (1 - p.y) / 2 * r.height + r.top }; }
@@ -315,7 +355,7 @@ A.Scene = class {
     const geo = new TH.BufferGeometry(); geo.setAttribute('position', new TH.Float32BufferAttribute(pos, 3));
     const pts = new TH.Points(geo, new TH.PointsMaterial({ map: o.tex || DOT, color, size: o.size || .45, transparent: true, depthWrite: false, blending: o.normal ? TH.NormalBlending : TH.AdditiveBlending }));
     this.s.add(pts); const t0 = performance.now(), life = o.life || 800; let last = t0;
-    this.fx.push({ obj: pts, update: (now) => { const dt = Math.min(.05, (now - last) / 1000); last = now; const k = (now - t0) / life; const p = geo.attributes.position; for (let i = 0; i < n; i++) { const v = vel[i]; v[1] -= (o.grav ?? 4) * dt; v[0] *= .97; v[2] *= .97; p.setXYZ(i, p.getX(i) + v[0] * dt, Math.max(.05, p.getY(i) + v[1] * dt), p.getZ(i) + v[2] * dt); } p.needsUpdate = true; pts.material.opacity = 1 - k * k; return k < 1; } });
+    this.fx.push({ obj: pts, update: (now) => { const dt = Math.min(.05, (now - last) / 1000); last = now; const k = (now - t0) / life, drag = Math.pow(.97, dt * 60); const p = geo.attributes.position; for (let i = 0; i < n; i++) { const v = vel[i]; v[1] -= (o.grav ?? 4) * dt; v[0] *= drag; v[2] *= drag; p.setXYZ(i, p.getX(i) + v[0] * dt, Math.max(.05, p.getY(i) + v[1] * dt), p.getZ(i) + v[2] * dt); } p.needsUpdate = true; pts.material.opacity = 1 - k * k; return k < 1; } });
   }
   flash(color, power = 6, ms = 400) { const L = this.flashLight; L.color.set(color); L.intensity = power * 10; this.tween(ms, (k) => { L.intensity = power * 10 * (1 - k); }); }
   glowAt(at, color, size, ms) {
@@ -397,13 +437,16 @@ A.Scene = class {
     // Una sola curva para la traslación y la postura. La pausa pertenece al
     // contacto, sin detener partículas, cámara ni el reloj de los controles.
     const attack = 85, release = 390, total = attack + hold + release;
+    const quiet = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     await this.tween(total, k => {
       const ms = k * total;
       const recoil = ms < attack ? ease.out(ms / attack)
         : ms < attack + hold ? 1 : 1 - ease.io((ms - attack - hold) / release);
       // Si se cubre, apoya el peso hacia el golpe y recupera el equilibrio.
-      m.lean = (guard ? -.12 : crit ? .29 : .19) * recoil;
-      m.sq = -.2 * recoil;
+      const settle = Math.max(0, (ms - attack - hold) / release);
+      const support = quiet ? 0 : Math.sin(Math.PI * settle) ** 2 * settle * power;
+      m.lean = (guard ? -.12 : crit ? .29 : .19) * recoil + (guard ? .09 : -.14) * support;
+      m.sq = -.2 * recoil - .08 * support;
       const d = recoil * (crit ? .21 : .12) * power;
       m.spr.position.x = start.x + m.away.x * d;
       m.spr.position.z = start.z + m.away.z * d;
@@ -437,7 +480,7 @@ A.Scene = class {
       this.burst(to, '#fff5cf', ult ? 18 : 9, { spd: 5, up: 2, size: .24, life: ms });
     }
   }
-  accent(at, height, col, body, tier, combo, final = false) {
+  accent(at, height, col, body, tier, combo, final = false, element) {
     if (this.dead || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const style = ['spin', 'whip', 'dash', 'pounce'].includes(body) ? 'cut'
       : ['cast', 'float', 'meditate', 'dance', 'breath'].includes(body) ? 'seal' : 'strike';
@@ -445,9 +488,11 @@ A.Scene = class {
     const ms = final ? 760 : tier >= 3 ? 510 : 340;
     const count = triple ? 3 : final || tier >= 4 ? 2 : 1;
     for (let j = 0; j < count; j++) {
-      const mat = new TH.SpriteMaterial({ map: strokeMap(j ? 'seal' : style), depthWrite: false,
-        color: j ? '#ffdf83' : col, transparent: true, opacity: 0 });
+      const badge = j === 1 && element && tier >= 4;
+      const mat = new TH.SpriteMaterial({ map: badge ? crest(element) : strokeMap(j ? 'seal' : style), depthWrite: false,
+        color: badge ? '#ffffff' : j ? '#ffdf83' : col, transparent: true, opacity: 0 });
       const obj = new TH.Sprite(mat);
+      obj.userData.insignia = !!badge;
       obj.position.copy(at); this.s.add(obj);
       this.fx.push({ obj, update: now => {
         const k = (now - start - j * 90) / ms;
@@ -533,7 +578,7 @@ A.Scene = class {
     // el destello, los trazos de daño y el zoom propios de un golpe directo.
     if (cue && cue.guard) return;
     const combo = cue && cue.combo;
-    this.accent(to, Math.max(tg.w, tg.h), col, A.MOVE_BODY && A.MOVE_BODY[id], tier, combo);
+    this.accent(to, Math.max(tg.w, tg.h), col, A.MOVE_BODY && A.MOVE_BODY[id], tier, combo, false, type);
     this.remate(to, col, combo === 3 ? Math.max(3, tier) : tier);
     if (ult) { this.shockRing(ground, '#ffffff', 16, 900); this.flash(col, 5, 460); this.shake = .82; }
   }
@@ -543,7 +588,7 @@ A.Scene = class {
     const m = this.mons[i]; if (!m || m.gone) return;
     const TH = T(), origin = m.g.position.clone(), u = m.away;
     const quiet = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const dy = m.dy || 0, lean = m.lean || 0, spin = m.spin || 0;
+    const sq = m.sq || 0, dy = m.dy || 0, lean = m.lean || 0, spin = m.spin || 0;
     // La sombra sigue anclada al suelo. El rival desvía el cuerpo mientras
     // el poder cruza por debajo, sin estirar extremidades ni cambiar pesos.
     const arc = shot ? Math.min(1.05, .42 * m.h) : .26;
@@ -567,10 +612,14 @@ A.Scene = class {
         const jump = quiet ? 0 : 16 * launch * launch * (1 - launch) * (1 - launch);
         const shift = fade((k - .1) / .35) - fade((k - .55) / .45);
         const land = quiet ? 0 : fade((k - .59) / .13) - fade((k - .72) / .28);
-        const dist = shift * (quiet ? .12 : .55);
+        // Flexión previa y frenada al apoyar, con velocidad nula en los extremos.
+        const crouch = quiet ? 0 : fade(k / .115) - fade((k - .115) / .14);
+        const dist = shift * (quiet ? .12 : .55) - .085 * crouch;
+        m.sq = sq - .12 * crouch - .15 * land;
+
         m.g.position.set(origin.x + u.x * dist, origin.y, origin.z + u.z * dist);
         m.dy = dy + arc * jump;
-        m.lean = lean + (quiet ? 0 : .16 * jump - .09 * land);
+        m.lean = lean + (quiet ? 0 : .16 * jump - .09 * land - .075 * crouch);
         m.spin = spin + (i ? -1 : 1) * .24 * jump;
         if (!streaks.length) return;
         const travel = Math.min(1, k / .46);
@@ -587,7 +636,7 @@ A.Scene = class {
         }
       }, 'lin');
     } finally {
-      m.g.position.copy(origin); m.dy = dy; m.lean = lean; m.spin = spin;
+      m.g.position.copy(origin); m.sq = sq; m.dy = dy; m.lean = lean; m.spin = spin;
       for (const sp of streaks) { this.s.remove(sp); sp.material.dispose(); }
     }
   }
@@ -596,6 +645,8 @@ A.Scene = class {
     const TH = T(), j = 1 - i, me = this.mons[i], tg = this.mons[j]; if (!me || !tg) return;
     const col = typeColor(type === 'neutro' ? null : type) || '#ffd45a';
     const tp = tg.g.position.clone(), to = tp.clone().setY(tg.h * .5), from = me.g.position.clone().setY(me.h * .55);
+    const quiet = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const element = type || 'neutro';
     let approach;
     this.snd('fin');
     if (me.glb) { const d = new TH.Vector3(tp.x - me.g.position.x, 0, tp.z - me.g.position.z).normalize(); let sd = new TH.Vector3(-d.z, 0, d.x); if (sd.dot(this.home.pos.clone().sub(me.g.position)) < 0) sd.negate(); const R = Math.max(me.h, me.w) * 1.3;
@@ -603,8 +654,29 @@ A.Scene = class {
       approach = this.camTo(me.g.position.clone().addScaledVector(d, R * .75).addScaledVector(sd, R * .35).setY(me.h * .43), me.g.position.clone().setY(me.h * .51), 1700, 'io', i);
     } else await this.camTo(me.g.position.clone().add(new TH.Vector3(i ? 1.6 : -1.6, me.h * .75, i ? -2.8 : 3)), me.g.position.clone().setY(me.h * .55), 650, 'io', i);
     this.charge(i, col, 1700); this.spiral(me.g.position, col, 160, me.h * 1.8, 1700); this.spiral(me.g.position, '#fff3b0', 80, me.h * 2.2, 1700);
-    this.shake = .18;
+    if (!quiet) {
+      // Reunir energía, cargar sobre el pie trasero y cruzar el eje al lanzar.
+      // La animación discurre dentro de la órbita y no añade espera al turno.
+      const size = Math.max(me.h, me.w);
+      const badge = new TH.Sprite(new TH.SpriteMaterial({ map: crest(element), transparent: true, depthWrite: false }));
+      badge.userData.insignia = true;
+      badge.position.copy(from);
+      addFx(this, badge, 1700, k => {
+        const ready = ease.io(Math.min(1, k / .84));
+        const d = size * (2.24 - .52 * ready);
+        badge.scale.set(d, d, 1);
+        badge.material.rotation = (i ? -1 : 1) * (1 - ready) * 1.25;
+        badge.material.opacity = Math.min(1, k * 4) * (1 - ease.io(Math.max(0, (k - .85) / .15)));
+      });
+      this.tween(1700, k => {
+        const wind = ease.io(Math.min(1, k / .8));
+        const thrust = ease.io(Math.max(0, (k - .8) / .2));
+        me.lean = .115 * wind - .27 * thrust;
+        me.sq = -.13 * (wind - thrust);
+      }, 'lin');
+    }
     await (approach || sleep(1700));
+    if (!quiet) this.tween(480, k => { me.lean = -.155 * (1 - k); }, 'io');
     // Arranca en el encuadre real. La entrada se frena al contacto y el giro
     // continúa más despacio mientras se disuelve el rival.
     const start = this.camPos.clone(), look = this.camLook.clone();
@@ -614,7 +686,7 @@ A.Scene = class {
     const orbit = this.tween(2300, (_, k) => {
       const focus = ease.io(Math.min(1, k / .38));
       const exit = ease.io(Math.max(0, (k - .49) / .51));
-      const a = a0 + (i ? -1 : 1) * (focus * .52 + exit * .94);
+      const a = a0 + (quiet ? 0 : i ? -1 : 1) * (focus * .52 + exit * .94);
       const r = radius + (7.4 - radius) * focus - exit * 1.9;
       const h = start.y + (2.45 - start.y) * focus + exit * 1.55;
       this.camPos.set(tp.x + Math.sin(a) * r, h, tp.z + Math.cos(a) * r);
@@ -627,10 +699,19 @@ A.Scene = class {
     const volley = this.projectile(from, to, col, 1.75, 950, 1.8, 3);
     await sleep(500);
     await Promise.all([volley, this.projectile(from, to, '#ffffff', .92, 450, -.9, 3)]);
-    this.lightning(tp.clone().setY(0), '#ffffff'); this.lightning(tp.clone().setY(0), col);
-    this.flash(col, 4.5, 430); this.shake = .84; this.snd('slam');
+    if (!quiet) {
+      if (type === 'rayo') this.lightning(tp.clone().setY(0), col);
+      this.shake = .52;
+      this.tween(880, k => {
+        const push = ease.out(Math.min(1, k / .14));
+        const settle = ease.io(Math.max(0, (k - .29) / .71));
+        tg.lean = .24 * (push - settle);
+        tg.sq = -.14 * (push - settle);
+      }, 'lin');
+    }
+    this.flash(col, quiet ? 1 : 3.6, 430); this.snd('slam');
     const signature = type === 'agua' || type === 'planta' ? 'spin' : type === 'espiritu' || type === 'fuego' ? 'cast' : 'stomp';
-    this.accent(to, Math.max(tg.w, tg.h), col, signature, 4, 0, true);
+    this.accent(to, Math.max(tg.w, tg.h), col, signature, 4, 0, true, element);
     this.shockRing(tp, col, 18, 1100); this.shockRing(tp, '#ffffff', 12, 800);
     this.burst(to, col, 95, { spd: 11, up: 2, size: .32 }); this.burst(to, '#fff2c4', 50, { spd: 8, size: .23 });
     if (type === 'tierra') this.rocks(tp, '#c79a5b', true); if (type === 'planta') this.spiral(tp, '#7be07f', 120, 5, 1000); if (type === 'agua') this.spiral(tp, '#bfe8ff', 120, 5, 1000);
