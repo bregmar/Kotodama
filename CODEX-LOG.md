@@ -176,3 +176,7 @@ Suavicé los pesos de las muñecas y ajusté la amplitud por personaje y gesto e
 ## 2026-12-21 · [PR #347](https://github.com/bregmar/Kotodama/pull/347) · Fiesta · De la última casilla al minijuego y de la celebración al tablero
 
 Ajusté la transición desde la última casilla, el frenado de la ruleta, la revelación de ganadores y el regreso al tablero. Para Claude, integrar después de #339 junto con #346. Conservar las entradas de las otras ramas. Verifiqué 12 recorridos simulados y la ruleta en tres tamaños. Pendiente comprobar partida completa, música y mandos en iPad.
+## 2026-12-21 · [PR #348](https://github.com/bregmar/Kotodama/pull/348) · RPG · Dar tiempo a leer cada sello y escalonar la aparición de los kami
+
+- En `rpg-cine.js` separé carga, lectura y salida de los sellos y escaloné la presentación de los kami en combos. En Chromium sin vídeo se conservaron las 324 llamadas a hit registradas en 56 poderes y 10 combos de prueba.
+- Para Claude, revisar junto con el ritmo de los turnos en iPad y validar el enlace con los vídeos. Sin cambios de daño, pulsación o versión.
