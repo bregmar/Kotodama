@@ -1134,3 +1134,8 @@ Comprobé las cuatro orientaciones de iPad y iPhone en Chromium con mandos simul
 
 - Se corrigieron bloqueos en animaciones, carga y lectura del mando en Arena. Verificados 96 turnos simulados y recuperación ante fallos inducidos, incluidas Bola Sombra y Velo Astral.
 - Pendiente para integración y QA en iPad físico. Comprobar el enfrentamiento con Eulo y consultar el registro local si se repite. La causa concreta del incidente original sigue sin confirmarse.
+
+## 2026-12-21 · [PR #604](https://github.com/bregmar/Kotodama/pull/604) · Fiesta · Liberar memoria gráfica al pasar del tablero a los premios
+
+- Liberación del tablero, las sombras, el contexto de retratos y los efectos desactivados. En la clasificación de Kinkaku-ji a 1180 × 820 se pasó de 651 geometrías y 102 texturas a 104 y 50. Salida a cero en tres tamaños.
+- Pendiente para Claude. Integrar junto con #601 y #602 y mantener sus tres entradas del registro. Validar partidas de 10 y 25 rondas en iPad físico, incluido el retorno tras los premios. El origen del cierre en iOS sigue sin confirmarse.

@@ -809,6 +809,13 @@ const juice = (o, dt, t, on) => { const U = o.userData;
 // activo = interruptor encendido y la escena actual es el tablero (marcada con userData.look)
 L.attach = (st) => { if (st.lk) return st.lk; const TH = T(); let P = null;
   let anterior = 0, suma = 0, n = 0, lentas = 0, buenas = 0, espera = performance.now() + 4000;
+  // El posproceso retiene cinco superficies aunque se deje de dibujar.
+  // Conservarlas en pantalla dividida, que solo lo interrumpe temporalmente.
+  const soltarPost = () => {
+    const anterior = P;
+    P = null;
+    try { anterior?.dispose(); } catch (e) { window.kLogErr?.(e, 'fiesta-posproceso'); }
+  };
   const ajustar = on => {
     // dt incluye cámara lenta y aceleración del juego. Medir tiempo real.
     const ahora = performance.now(), paso = ahora - anterior;
@@ -847,9 +854,10 @@ L.attach = (st) => { if (st.lk) return st.lk; const TH = T(); let P = null;
       const sun = st.s.userData.sun; if (sun && sun.shadow) { const sc = sun.shadow.camera, d = st.cam.position.distanceTo(st.camAt), hw = on ? Math.ceil(Math.max(9, Math.min(26, d * .85)) / 2.5) * 2.5 : 26; /* en pasos: si cambia cada cuadro, la sombra «tiembla» */
         if (Math.abs(sc.right - hw) > .5) { sc.left = sc.bottom = -hw; sc.right = sc.top = hw; sc.updateProjectionMatrix(); } sun.shadow.normalBias = on ? .02 : 0; sun.shadow.radius = on ? 3 : 1; }
       if (!A.failed) ajustar(on && !st.noLk);
+      if (P && (A.failed || st.noLk || !L.on)) soltarPost();
     },
-    render: (r, s, cam) => { if (!A.active() || A.failed) return false; try { L.focus = cam.position.distanceTo(st.camAt); L.dofK = () => st.dofOff || st.render2 ? 0 : (st.dofK != null ? st.dofK : G.FZ_CURM ? .55 : 1); if (!P) P = post(r); if (!P) { A.failed = true; return false; } P.render(s, cam); return true; } catch (e) { console.warn('FZ_LOOK', e); A.failed = true; try { r.setRenderTarget(null); } catch (_) { } return false; } },
+    render: (r, s, cam) => { if (!A.active() || A.failed) return false; try { L.focus = cam.position.distanceTo(st.camAt); L.dofK = () => st.dofOff || st.render2 ? 0 : (st.dofK != null ? st.dofK : G.FZ_CURM ? .55 : 1); if (!P) P = post(r); if (!P) { A.failed = true; return false; } P.render(s, cam); return true; } catch (e) { console.warn('FZ_LOOK', e); A.failed = true; try { r.setRenderTarget(null); } catch (_) { } soltarPost(); return false; } },
     track: (o) => { L.dress(o); (A.objs = A.objs || []).push(o); },
-    dispose: () => { try { sombra.dispose(); P && P.dispose(); } catch (e) { } } };
+    dispose: () => { soltarPost(); try { sombra.dispose(); } catch (e) { } } };
   return A; };
 })();
