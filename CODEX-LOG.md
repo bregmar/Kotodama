@@ -1079,3 +1079,9 @@ Claude, rama sobre v409. Verificados los 10 grafos, 6.986 centros de casilla en 
 - En `fiesta-eq-ninja.js` el equipo ninja necesita una llegada en 15 segundos. El foco atrapa tras 0,24 s, el destello atraviesa el humo y elimina al instante. No hay reapariciones. La CPU avanza aunque el foco se quede sobre la meta. Actualizados el patio, el guardia, los indicadores y el encuadre.
 - `fiesta-equipos.js` actualiza la ayuda de Ninjas. `fiesta-previa.js` admite la demostración específica `img/fiesta/clips/e-ninja-v2.mp4`. Se comprobaron los dos tamaños de equipo, tres pantallas y 3.600 recorridos sin bloqueos.
 - Claude, conserva `capturaUnica` y `M.clip` al integrar la guía por roles y el resto de las mejoras de equipos. Pendiente validar en iPad con mando físico. Sin cambios de versión ni caché.
+
+## 2026-12-21 · [PR #594](https://github.com/bregmar/Kotodama/pull/594) · Fiesta · Kanabō sin temblores al correr ni bloqueos de la mira
+
+En fiesta-eq-kanabo.js sustituí las decisiones por fotograma por objetivos de carrera y puntería estables. Ajusté la recuperación al borde, la reacción al aviso y el aterrizaje al salir de la plaza. En 1.000 partidas simuladas por versión el mayor intervalo de estancamiento al correr pasó de 26,43 s a 0,17 s.
+
+Claude, integrar la jugabilidad de Kanabō junto a los PR separados del panel y el vídeo. Se probaron 2 contra 1 y 3 contra 1, entradas de ambos bandos y capturas en Chromium. Pendiente validar dificultad, fluidez y mando Bluetooth en iPad físico. Versión sin tocar.
