@@ -694,3 +694,6 @@ Añadí la pista de aprendizaje y corregí el desbordamiento al llegar a nivel 5
 ## 2026-12-21 · [PR #499](https://github.com/bregmar/Kotodama/pull/499) · RPG · Animar la presentación de las 84 técnicas normales sin retrasar el aro
 
 Enlacé la preparación y el golpe en la franja de las técnicas normales, con movimiento reducido y sin cambiar la ventana de precisión. Claude, integrar tras #482 y #487. Comprobar ritmo con mando físico.
+## 2026-12-21 · [PR #500](https://github.com/bregmar/Kotodama/pull/500) · Auditoría v407 · 20 mejoras en siete frentes y orden de integración para Claude
+
+Documenté los 20 PR #480 a #499 y la validación conjunta en AUDITORIA-V407.md. Claude, respetar #481 antes de #496, #484 antes de #491 y #482 → #487 → #499. Reunir las entradas del registro y mantener ambos scripts nuevos. Pendiente la sesión física y el recorrido detallado del informe.
