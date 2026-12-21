@@ -119,7 +119,7 @@ const contactos = st => {
     }
     return false;
   };
-  const apoyar = (o, suelo, aire) => {
+  const apoyar = (o, suelo) => {
     if (!o?.isObject3D || !visible(o)) return;
     const u = o.userData;
     o.getWorldPosition(centro); o.getWorldScale(escala);
@@ -129,7 +129,7 @@ const contactos = st => {
     const y = (suelo ?? centro.y) + .021;
     const salto = Math.max(0, centro.y - y) / alto;
     if (salto > 1.45 || centro.y < y - .12) return;
-    const difusa = aire || u.flyer || u.ride;
+    const difusa = u.flyer || u.ride;
     const radio = Math.min(1.48, ancho * (.81 + salto * .42));
     marcar(centro.x, y, centro.z, radio, radio * .87, (difusa ? .28 : .52) / (1 + 3 * salto));
     if (difusa || salto > .24) return;
@@ -180,7 +180,7 @@ const contactos = st => {
         else if (u.gaze && S.tiles?.[p.pos]) suelo = S.tiles[p.pos].g.position.y + .3;
         apoyar(o, suelo);
       }
-      apoyar(S.monk?.userData?.pj);
+      apoyar(S.monk?.userData?.pj || S.monk);
       apoyar(S.tanuki);
     } else {
       if (performance.now() >= revisar) {
