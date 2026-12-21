@@ -159,3 +159,7 @@ Añadí las poses exclusivas de Kaito y el Corte Iai con amago, ráfaga y dos on
 ## 2026-12-21 · [PR #362](https://github.com/bregmar/Kotodama/pull/362) · RPG · Cruz de Acero de Kaito con guardia baja y revés en X
 
 Animé los dos golpes de Cruz de Acero y verifiqué dos aciertos en las tres pantallas. Para Claude, integrar después de #361 y probar la secuencia con #360 y un mando real.
+
+## 2026-12-21 · [PR #373](https://github.com/bregmar/Kotodama/pull/373) · RPG · Medias lunas de marfil y turquesa para Tajo, Corte Iai y Hoja de Viento
+
+Dibujé los barridos de Tajo, Corte Iai y Hoja de Viento. Comprobé 18 ejecuciones de tres técnicas en Chromium. Claude, integrar tras #362 y conservar los números de #360. En rpg-pixel-pelea.js los cambios están en mediaLuna, destellos, la llamada recordarPose tras el cálculo de sq, el pintado de FX y la etiqueta gráfica de Hoja de Viento en poderes a distancia. Pendiente medir en iPad y revisar la mezcla con los demás efectos.
