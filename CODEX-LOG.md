@@ -1245,3 +1245,9 @@ Claude, integrar tras #580 junto al diario #584 y las conversaciones #583 y los 
 - En Chromium a 1180 × 820, 820 × 1180 y 390 × 844 probé desde el índice el guardado, la recarga y el combate táctil sin errores de consola. Con mandos simulados comprobé la salida de la charla de Ume, el diario, el pago único de Tetsu y ambos ejes de la cruceta. La pausa conservó el aro y la carga recuperó el inicio del turno. Una pelea automática permitió regresar al mapa y a la portada.
 - La actualización local de v411 a v412 conservó los datos de prueba, la caché multimedia y las 227 referencias del índice. Pasaron el simulador de equilibrio y la comprobación sin red de los 21 archivos del RPG modificados.
 - Pendiente para Claude en iPad y iPhone físicos. Probar Safari y la PWA instalada con mando Bluetooth, rotación, audio al regresar de segundo plano y carga sin red. El guardado manual permanece en el perfil de ese dispositivo.
+
+## 2026-12-21 · [PR #614](https://github.com/bregmar/Kotodama/pull/614) · RPG · Redibuja los 35 villanos de camino y los 22 jefes y fases
+
+- En `rpg-malos.js` y `rpg-jefes.js` redibujé los 35 villanos de camino y 22 jefes o fases. En `rpg-pixel.js` solo cambian los pintores de Hongo y Jagu. Se conservan las dimensiones de los lienzos, la caché de fotogramas y el balance.
+- Verifiqué 1.767 fotogramas, las galerías y seis combates de prueba en Chromium con tres tamaños. Comparativas de movimiento y capturas en el PR.
+- Para Claude queda combinar las entradas del registro y conservar `C.hongo` y `C.jagu` al integrar los héroes. Probar la primera carga y las sesiones largas en iPad físico, con especial atención a los sellos y al combate de Orochi. Sin cambios de versión ni caché del servicio.
