@@ -202,8 +202,101 @@ const placeTemple = (S, w, x, z, ry, y) => { S.groundAt = (gx, gz) => H(w, gx, g
 
 // ---------- eventos del tablero (casilla ⭐) ----------
 const nodeNear = (S, x, z, filt) => { let b = -1, bd = 1e9; S.nodes.forEach((n, i) => { if (filt && !filt(n, i)) return; const d = Math.hypot(n.x - x, n.z - z); if (d < bd) { bd = d; b = i; } }); return b; };
-const flyTo = async (A, i, to, arc = 6) => { const S = A.S, p = S.pl[i], o = p.obj, a = o.position.clone(), q = S.pts[to], TH = T(); A.act(o, 'jump', 1.5); A.sfx.event && A.sfx.event();
-  await S.st.tween(1400, (k) => { o.position.set(lerp(a.x, q.x, k), lerp(a.y, q.y + .3, k) + Math.sin(k * Math.PI) * arc, lerp(a.z, q.z, k)); S.st.look(o.position.clone(), 12, 8); o.rotation.y += .12; });
+// Grabados del viaje. Un lienzo por salto y un único lote de partículas.
+const travelArt = (st, kind) => {
+  const TH = T(), fish = kind === 'koi', wind = kind === 'wind';
+  const paper = document.createElement('canvas'); paper.width = 384; paper.height = 192;
+  const g = paper.getContext('2d');
+  if (!g) return null;
+  const draw = (path, paint, edge = '#fff7cd', w = 4) => {
+    const p = new Path2D(path);
+    g.lineJoin = 'round'; g.fillStyle = paint; g.fill(p);
+    if (w) { g.lineWidth = w; g.strokeStyle = edge; g.stroke(p); }
+  };
+  if (fish) {
+    draw('M107 93 Q42 25 5 33 Q46 54 46 88 Q44 118 8 145 Q76 138 107 93 M123 70 Q153 13 232 23 L264 61', '#ef6522');
+    const gold = g.createLinearGradient(0,43,0,145);
+    for (const [k,c] of [[0,'#fff293'],[.34,'#ffb925'],[.7,'#f27915'],[1,'#fff6b4']]) gold.addColorStop(k,c);
+    draw('M78 92 C164 67 177 16 316 57 Q363 69 371 94 Q340 153 235 145 Q168 139 78 92Z',gold);
+    draw('M239 52 Q209 88 156 86 Q184 52 239 52 M339 73 Q309 63 295 75 L271 49 Q310 50 339 73','#e94723','',0);
+    draw('M266 103 Q225 131 187 116 Q177 147 161 167 Q248 172 266 103','#ffc036');
+    draw('M292 77 Q259 107 300 128 M340 116 Q361 166 376 138','transparent');
+    for (let x=124; x<246; x+=25) draw('M'+x+' 87 q19 10 0 19','transparent','#fff7bd',3);
+    for (const [x,y,r,col] of [[321,90,15,'#fffcdf'],[323,90,11,'#392542'],[327,85,4,'white']]) {
+      g.fillStyle=col; g.beginPath(); g.arc(x,y,r,0,7); g.fill();
+    }
+  } else if (wind) {
+    // Abanico de plumas del tengu.
+    g.translate(192,177);
+    for (let j=-4; j<=4; j++) {
+      g.save(); g.rotate(j*.34);
+      draw('M0 0 Q-52 -93 0 -171 Q54 -88 0 0', j%2 ? '#ed4734' : '#b31938','#ffcf64');
+      draw('M0 -13 L-4 -101 L0 -155 L5 -105Z','#ffcb45','',0);
+      draw('M-19 -108 L0 -129 L20 -108 L0 -117Z','#fff0b1','',0);
+      g.restore();
+    }
+    draw('M-50 -32 Q0 -78 50 -32 L14 5 L-14 5Z','#493361','#ffda71',7);
+  } else {
+    draw('M8 120 Q59 132 125 54 Q166 5 221 25 Q182 30 184 63 Q221 106 264 50 Q328 -13 363 72 Q312 40 311 83 Q306 161 198 177 Q83 191 8 120','#186db6','#ccfbff',7);
+    draw('M18 127 Q74 165 170 76 Q234 8 298 59 C216 34 243 166 94 158Z','#3ddbdd');
+    draw('M96 163 Q195 174 246 103 Q316 6 376 90 Q330 63 335 117 Q307 183 96 163','#4ebfff');
+    draw('M211 167 Q289 148 294 92 Q303 50 351 72 Q304 63 325 99 Q315 167 211 167','#fff6ce');
+  }
+  const tex = new TH.CanvasTexture(paper); tex.colorSpace = TH.SRGBColorSpace;
+  const mount = new TH.Sprite(new TH.SpriteMaterial({map:tex, transparent:true, depthWrite:false}));
+  mount.scale.set(4.6,2.3,1);
+  const palette = (wind ? [0xff4623,0xffad25,0xffeee8] : fish ? [0xffb224,0xffef82,0xffffff] : [0x32aeff,0x9bffff,0xffffff]).map(c=>new TH.Color(c));
+  const geo = new TH.IcosahedronGeometry(1,0), mat = new TH.MeshBasicMaterial({transparent:true, depthWrite:false});
+  const flecks = new TH.InstancedMesh(geo,mat,30), pen = new TH.Object3D();
+  flecks.frustumCulled = false;
+  // Después del agua transparente, manteniendo la profundidad de los personajes.
+  mount.renderOrder = flecks.renderOrder = 12;
+  for (let i=0; i<30; i++) flecks.setColorAt(i,palette[i%3]);
+  st.s.add(mount,flecks);
+  return {
+    tick(p,k) {
+      const pulse = Math.sin(Math.PI*k), spin = k*Math.PI*2;
+      mount.position.copy(p); mount.position.y -= wind ? .28 : .75;
+      mount.material.rotation = fish ? .45*Math.cos(k*Math.PI) : Math.sin(spin)*(wind ? .38 : .12);
+      mat.opacity = mount.material.opacity = sstep(0,.16,k)*(1-sstep(.8,1,k));
+      flecks.position.copy(p);
+      for (let i=0; i<30; i++) {
+        const u = (i*.618+k*1.5)%1, a = i*2.4+spin*(wind?1.2:.4);
+        const r = wind ? 1.15+u*1.65 : 2.1+u*.72;
+        const h = wind ? 5*u-2 : fish ? 3*u-1.5 : 3.2*Math.sin(u*Math.PI)-2;
+        pen.position.set(Math.cos(a)*r,h,Math.sin(a)*r);
+        pen.rotation.set(a,spin,wind ? a : .45*Math.cos(a));
+        const size = .12*Math.sin(u*Math.PI)*pulse;
+        pen.scale.set(size, size*(wind?2.6:1.7), size*(wind ? .32 : 1));
+        pen.updateMatrix(); flecks.setMatrixAt(i,pen.matrix);
+      }
+      flecks.instanceMatrix.needsUpdate = true;
+    },
+    dispose() {
+      st.s.remove(mount,flecks); mount.material.dispose(); tex.dispose();
+      flecks.dispose(); geo.dispose(); mat.dispose();
+    }
+  };
+};
+const flyTo = async (A, i, to, arc = 6, kind) => {
+  const S = A.S, p = S.pl[i], o = p.obj, a = o.position.clone(), q = S.pts[to], yaw = o.rotation.y;
+  const at = a.clone(), turn = Math.atan2(Math.sin(-yaw),Math.cos(-yaw));
+  let art;
+  try {
+    if (kind && !window.matchMedia('(prefers-reduced-motion: reduce)').matches && localStorage.kFzLook !== '0') art = travelArt(S.st,kind);
+  } catch (e) { console.warn('Fiesta: vuelo sin adornos',e); }
+  A.act(o, 'jump', 1.5); A.sfx.event && A.sfx.event();
+  try {
+    await S.st.tween(1400, k => {
+      const lift = Math.sin(k*Math.PI);
+      o.position.set(lerp(a.x,q.x,k),lerp(a.y,q.y+.3,k)+lift*arc,lerp(a.z,q.z,k));
+      o.rotation.y = yaw + turn*sstep(0,.42,k);
+      if (art) art.tick(o.position,k);
+      const close = art ? lift*lift : 0;
+      at.copy(o.position); at.y += .35*close;
+      S.st.look(at,12-2.4*close,8-1.6*close,close*Math.cos(Math.PI*k));
+    });
+  } finally { if (art) art.dispose(); }
   p.pos = to; p.hist = []; A.placeAll(); S.st.burst(o.position.clone().setY(q.y + 1), ['#ffd45a', '#fff'], 30, { spd: 4 }); };
 
 // vida y vegetación densa común: pasto que se mece, flores, mariposas, pájaros y libélulas
@@ -312,8 +405,8 @@ G.FZ_SCENE.kinkakuji = {
   },
   event: async (i, A, n) => { const S = A.S, p = S.pl[i];
     const w = W.kinkakuji; if (n.ev !== 'dragon') { // la carpa dorada te cruza el estanque hasta el pabellón
-      await A.banner('🐟✨ <b>¡La carpa dorada!</b><small>Salta del estanque y te lleva al Pabellón Dorado</small>', 1800, 'gold');
-      await flyTo(A, i, w.koiTo, 7); A.addF(i, 2); }
+      await A.banner('<b>¡La carpa dorada!</b><small>Salta del estanque y te lleva al Pabellón Dorado</small>', 1800, 'gold');
+      await flyTo(A, i, w.koiTo, 7, 'koi'); A.addF(i, 2); }
     else { // la cascada del Dragón: subes como la carpa que se vuelve dragón
       await A.banner('🐉 <b>¡Cascada del Dragón!</b><small>Como la carpa que sube la cascada… ¡subes a la cima y ganas 6 fichas!</small>', 2000, 'gold');
       await flyTo(A, i, w.top, 6); A.addF(i, 6); }
@@ -462,7 +555,7 @@ G.FZ_SCENE.ginkakuji = {
   event: async (i, A, n) => { const S = A.S, w = W.ginkakuji;
     if (n.ev === 'moon') { await A.banner('🌕 <b>¡Mirador de la Luna!</b><small>El cono de arena brilla: +5 fichas para ti y +5 para quien va último</small>', 2200, 'gold'); const c = S.moonCone; if (c) { c.material.emissive = new (T().Color)(0xfff1b0); S.st.tween(1500, (k) => { c.material.emissiveIntensity = Math.sin(k * Math.PI) * .9; }); S.st.burst(c.position.clone().setY(2), ['#fff6c8', '#ffffff'], 40, { spd: 4 }); }
       A.addF(i, 5); const last = S.pl.map((q, j) => j).sort((a, b) => S.pl[a].f - S.pl[b].f)[0]; if (last !== i) A.addF(last, 5); }
-    else if (n.ev === 'fall') { await A.banner('💦 <b>¡Cascada Sengetsu-sen!</b><small>El agua te lleva corriendo hasta la salida… ¡y te da 4 fichas!</small>', 2000, 'gold'); await flyTo(A, i, w.fallTo, 4); A.addF(i, 4); }
+    else if (n.ev === 'fall') { await A.banner('<b>¡Cascada Sengetsu-sen!</b><small>El agua te lleva corriendo hasta la salida… ¡y te da 4 fichas!</small>', 2000, 'gold'); await flyTo(A, i, w.fallTo, 4, 'fall'); A.addF(i, 4); }
     else { S.tideLow = !S.tideLow; await A.banner(`🚰 <b>¡Compuerta del estanque!</b><small>${S.tideLow ? 'Abres la compuerta: el agua baja y aparece el puente de piedras 🪨' : 'Cierras la compuerta: el agua sube y tapa el puente de piedras 💧'}</small>`, 2200, 'gold'); G.FZ_TIDE(S, S.tideLow); await A.sleep(1500); A.addF(i, 2); }
     A.hud(); }
 };
@@ -544,7 +637,7 @@ G.FZ_SCENE.yasaka = {
     if (n.ev === 'roar') { await A.banner('🦁 <b>¡RUGIDO DEL GRAN LEÓN!</b><small>Su boca se traga la mala suerte… ¡y el viento empuja a todos los demás 3 casillas hacia atrás!</small>', 2400, 'gold');
       const tg = S.templeObj; if (tg) { const s0 = tg.scale.x; await S.st.tween(500, (k) => tg.scale.setScalar(s0 * (1 + Math.sin(k * Math.PI) * .12))); S.st.burst(tg.position.clone().add(new (T().Vector3)(0, 2, 2)), ['#ffd45a', '#ffffff', '#ff8a3a'], 50, { spd: 7 }); }
       for (const [j, q] of S.pl.entries()) { if (j === i) continue; const back = Math.min(3, q.hist.length); for (let k = 0; k < back; k++) { q.pos = q.hist.pop(); await A.hopTo(j, q.pos); } } A.placeAll(); A.addF(i, 3); }
-    else { await A.banner('🌪️ <b>¡Viento del tengu!</b><small>Un remolino de hojas te sube por la montaña hasta la cima</small>', 2200, 'gold'); const pre = S.nodes.findIndex(m => m.nx.includes(w.top) && !m.cost); await flyTo(A, i, pre >= 0 ? pre : w.top, 9); }
+    else { await A.banner('<b>¡Viento del tengu!</b><small>Un remolino de hojas te sube por la montaña hasta la cima</small>', 2200, 'gold'); const pre = S.nodes.findIndex(m => m.nx.includes(w.top) && !m.cost); await flyTo(A, i, pre >= 0 ? pre : w.top, 9, 'wind'); }
     A.hud(); }
 };
 Object.assign(G.FZ_BOARDS.find(b => b.id === 'yasaka') || {}, {
