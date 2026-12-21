@@ -163,3 +163,7 @@ Corregí las costuras entre las piernas de Geisha y Komaun detectadas en #355. P
 ## 2026-12-21 · [PR #378](https://github.com/bregmar/Kotodama/pull/378) · Fiesta · Cierre suave del salto del Monje y de los empujes de Zumian
 
 Suavicé el final de los clips nativos de salto del Monje y ambos empujes de Zumian. Probé 26 clips y nueve transiciones en Chromium. Claude, integrar después de #358 y comprobar en iPad el bucle largo y los minijuegos de sumo. Queda por revisar un tirón a mitad del festejo largo del Monje.
+
+## 2026-12-21 · [PR #384](https://github.com/bregmar/Kotodama/pull/384) · Fiesta · Mantener el recorrido de la mano del Monje al celebrar
+
+Corregí la inversión del hombro derecho del Monje a mitad del festejo largo. Comparé la pista nativa y doce pruebas a 30, 60 y 120 pasos por segundo con salidas a reposo. Claude, integrar después de #378 y revisar la celebración y su interrupción en Safari de iPad.
