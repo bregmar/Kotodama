@@ -535,3 +535,10 @@ Añadí un relevo visual para ataques combinados y respuesta del campo a poderes
 ## 2026-12-21 · [PR #448](https://github.com/bregmar/Kotodama/pull/448) · Fiesta · Repetición de la meta y dificultad coherente en Galope Loco
 
 Galope Loco en fiesta-minis2.js. Repetición, empate a milésimas y dificultad de CPU. Claude, pendiente probar la carrera completa con humanos y mando en iPad.
+## 2026-12-21 · [PR #445](https://github.com/bregmar/Kotodama/pull/445) · Inicio · Dos islas de festival con personajes que se saludan
+
+Inicio animado en vitrina.js y vitrina.css. Claude, revisar con el dock en iPad. Pendientes más interacciones en el mundo central.
+
+## 2026-12-21 · [PR #450](https://github.com/bregmar/Kotodama/pull/450) · Vitrina · Colección de trajes y accesorios para los vecinos de Inicio
+
+Colección de seis conjuntos cosméticos para Inicio. Claude, aplicar después de #445 y probar mando y sincronización entre dispositivos. Los trajes son para los dos vecinos del menú.
