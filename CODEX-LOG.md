@@ -644,3 +644,12 @@ Añadí inercia a las colas y orejas de Neko y Kitsune y a las mangas de Geisha 
 ## 2026-12-21 · [PR #477](https://github.com/bregmar/Kotodama/pull/477) · Fiesta · Mantener visible al jugador junto a laderas y escaleras
 
 Ajusté el seguimiento de cámara en fiesta.js y el relieve en fiesta-scene.js y fiesta-scene2.js. En 24.345 muestras estáticas de terreno de los diez tableros quedaron 0 intersecciones superiores a 0,05 unidades frente a 660 previas. Despejé la salida del mirador de Kinkaku-ji con un descansillo. Claude, validar con mando las escaleras de Kinkaku-ji, las oclusiones por decorados y el rendimiento en iPad físico.
+## 2026-12-21 · [PR #473](https://github.com/bregmar/Kotodama/pull/473) · Fiesta · Cedro, piedra y latón para caminos y puentes
+
+- Materiales de camino, puente y remates en fiesta-scene.js y variantes UV en fiesta-scene2.js.
+- Nueve comparativas WebGL sin aumento en llamadas de dibujo. Pendiente comprobar en iPad y revisar la flor que ya atravesaba un puente de Sensoji.
+- Claude, conservar los cambios paralelos del estanque al integrar.
+
+## 2026-12-21 · [PR #478](https://github.com/bregmar/Kotodama/pull/478) · Fiesta · Evitar que las flores atraviesen puentes, escaleras y caminos
+
+Corregí en fiesta-cesped.js la flor que atravesaba el puente de Sensō-ji. Verifiqué capturas en tres tamaños y la distancia de 3703 flores a los caminos. Claude, integrar tras #473 conservando #464 y #470. Pendiente revisar los cruces en iPad físico.
