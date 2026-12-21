@@ -645,7 +645,7 @@
             }
           }
           const voiced = voice && MW && K.VOZ?.mouth;
-          const opening = voiced ? K.VOZ.mouth(voice) : null;
+          const opening = voiced ? K.VOZ.mouth(root.userData.vozFiesta || voice) : null;
           const neutral = cur === 'idle' || cur === 'smile';
           if (risa && MW && !C.SNAP && now < until && (cur === 'win' || cur === 'happy')) {
             const [arranque, fin, fuerza, base] = risa;

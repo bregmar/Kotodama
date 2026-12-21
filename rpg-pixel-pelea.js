@@ -1108,7 +1108,10 @@
         if (!nuevo) continue;
         // Posición física de abajo hacia arriba en la API estándar.
         const b = [0, 1, 2, 3, 4, 5].find(j => nuevo & (1 << j));
-        const pos = 3 - b;
+        // En iPad los mandos Nintendo llegan por letra, igual que en
+        // gamepad.js. El aro usa el mismo botón que abrió el ataque.
+        const nintendo = /057e|nintendo|switch|joy[ -]?con|pro controller/i.test(gp.id || '');
+        const pos = nintendo ? [2, 3, 0, 1][b] : 3 - b;
         if (resGo && b < 4) resGo();
         else if (tipOn) { if (b < 4) tipOn(); }
         else if (ring) tap(b < 4 ? 'XYAB'[pos] : null);

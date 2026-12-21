@@ -14,9 +14,11 @@ const ac = () => Z() && Z().ac();
 const tone = (...a) => { if (ac()) Z().tone(...a); };
 const noise = (t0, d, v, f) => G.FZK?.fxNoise?.(t0, d, v, f);
 const bell = (f, t0 = 0, d = .4, v = .07) => { tone(f, t0, d, 'sine', v); tone(f * 2, t0, d * .6, 'sine', v * .35); tone(f * 3.01, t0, d * .3, 'sine', v * .12); };
-// vocecita de cada personaje: sílabas cortas con su propio tono (no imita a nadie)
+// Dejar los tonos de respaldo para las criaturas sin tomas de voz.
 const VOX = { kitsune: 1.25, komaa: .95, komaun: .9, kappa: 1.12, tengu: 1, raijin: 1.16, neko: 1.32, ryu: .86, inoshishi: .78, zumian: .9, samurai: 1.05, geisha: 1.3, grulla: 1.38, fenix: 1.22, kodama: 1.46, buda: .94 };
-J.voice = (i, mood) => { const s = S(); if (!s || !ac()) return; const p = s.pl[i], b = 330 * (VOX[p && p.c && p.c.pj] || 1 + (i % 4) * .08);
+J.voice = (i, mood) => { const s = S(); if (!s || !ac()) return; const p = s.pl[i];
+  if (K.VOZ?.reaccion?.(p?.c?.pj, mood)) return;
+  const b = 330 * (VOX[p && p.c && p.c.pj] || 1 + (i % 4) * .08);
   const syl = (t, f0, f1, d, v = .085) => { tone(f0, t, d, 'triangle', v, f1); tone(f0 * 2.01, t, d * .8, 'sine', v * .3, f1 * 2.01); tone(f0 * 3, t, d * .4, 'sine', v * .08, f1 * 3); };
   if (mood === 'hup') syl(0, b * 1.1, b * 1.75, .13, .1);
   else if (mood === 'yay') { syl(0, b, b * 1.22, .09); syl(.1, b * 1.22, b * 1.5, .09); syl(.2, b * 1.5, b * 2.2, .26, .095); }
