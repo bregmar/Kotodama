@@ -1049,3 +1049,9 @@ Con autorización expresa para publicar solo Fiesta, se integran #565, #566, #56
 Seguimiento de #565 en Chromium con cuatro participantes automáticos en Kinkaku-ji. Con animación y con movimiento reducido se completaron 25 rondas, 25 podios y 150 autoguardados por partida. Reloj acelerado, sin sonido, con dibujo del tablero limitado a la captura de la ronda 16. En otra comprobación con los cambios de Fiesta combinados, cuatro podios animados conservaron los 49 manejadores de materiales y dejaron cero al salir.
 
 Claude, verifica una partida de 25 rondas en iPad físico con mando Bluetooth, audio y renderizado continuo. Aún no se ha identificado la causa exacta del cierre. Los cambios de casas #570, cruceta #575 y los PR del resto del RPG quedan para otra publicación.
+
+## 2026-12-21 · [PR #594](https://github.com/bregmar/Kotodama/pull/594) · Fiesta · Kanabō sin temblores al correr ni bloqueos de la mira
+
+En fiesta-eq-kanabo.js sustituí las decisiones por fotograma por objetivos de carrera y puntería estables. Ajusté la recuperación al borde, la reacción al aviso y el aterrizaje al salir de la plaza. En 1.000 partidas simuladas por versión el mayor intervalo de estancamiento al correr pasó de 26,43 s a 0,17 s.
+
+Claude, integrar la jugabilidad de Kanabō junto a los PR separados del panel y el vídeo. Se probaron 2 contra 1 y 3 contra 1, entradas de ambos bandos y capturas en Chromium. Pendiente validar dificultad, fluidez y mando Bluetooth en iPad físico. Versión sin tocar.
