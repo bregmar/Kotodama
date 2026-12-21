@@ -15,7 +15,42 @@ const clock = (secs) => { const el = document.createElement('div'); el.className
 const tags = (st, objs, cls = '') => { const box = document.createElement('div'); box.className = 'fz-tags'; document.getElementById('fzov').appendChild(box);
   const els = objs.map((o, i) => { const e = document.createElement('div'); e.className = 'fz-tag ' + cls; e.style.setProperty('--c', X().COLS[i]); box.appendChild(e); return e; });
   const v = new (T().Vector3)(), v2 = new (T().Vector3)();
-  return { set: (i, html) => { els[i].innerHTML = html; }, place: (cam, vp) => { objs.forEach((o, i) => { if (!o) return; o.getWorldPosition(v); v.y += o.userData.tagY || 2.4; v.project(Array.isArray(cam) ? cam[i] : (cam || st.cam)); const r = st.r.domElement.getBoundingClientRect(); const W = vp ? vp[i] : [0, 0, 1, 1];
+  // Los porcentajes, tiempos, alturas y conteos de turnos no son puntos.
+  const juego = G.FZ_CURM;
+  const tipo = juego && Object.keys(MINI).find(k => MINI[k] === juego);
+  const duelo = juego && Object.keys(G.FZ_DUEL || {}).find(k => G.FZ_DUEL[k] === juego);
+  const acumula = ['pesca', 'taiko', 'memoria', 'linternas', 'sumo', 'gomi', 'somen', 'yukigassen', 'bola', 'kasa', 'omikuji', 'kane', 'nubes', 'shinkansen', 'sensu', 'incienso', 'cucharon', 'farolhumo', 'kendama', 'onsen', 'pachinko', 'taru'].includes(tipo)
+    || ['mochi', 'mame', 'sushi', 'hata', 'karuta', 'hane', 'maneki', 'avion', 'kendo', 'kaze', 'otoshi'].includes(duelo);
+  const anterior = [], puntos = [], avisos = [];
+  const set = (i, html) => {
+    if (anterior[i] === html && html != null) return;
+    anterior[i] = html;
+    const el = els[i];
+    el.innerHTML = html;
+    if (!acumula || cls === 'big') return;
+    const texto = el.textContent.trim();
+    const total = texto.match(/^[^0-9+−-]*(\d{1,5})(?:\s*(?:pts?|puntos?))?$/i);
+    const principal = duelo === 'mochi' && el.querySelector('b');
+    const valor = principal ? Number(principal.textContent) : total ? Number(total[1]) : NaN;
+    if (!Number.isFinite(valor)) {
+      el.classList.remove('fz-total');
+      if (avisos[i]) avisos[i].remove();
+      return;
+    }
+    el.classList.add('fz-total');
+    const cambio = valor - (puntos[i] ?? valor);
+    puntos[i] = valor;
+    if (cambio) {
+      if (avisos[i]) avisos[i].remove();
+      const extra = document.createElement('span');
+      extra.className = 'fz-suma' + (cambio < 0 ? ' baja' : '');
+      extra.textContent = (cambio > 0 ? '+' : '−') + Math.abs(cambio);
+      avisos[i] = extra;
+      el.appendChild(extra);
+      extra.addEventListener('animationend', () => extra.remove(), { once: true });
+    }
+  };
+  return { set, place: (cam, vp) => { objs.forEach((o, i) => { if (!o) return; o.getWorldPosition(v); v.y += o.userData.tagY || 2.4; v.project(Array.isArray(cam) ? cam[i] : (cam || st.cam)); const r = st.r.domElement.getBoundingClientRect(); const W = vp ? vp[i] : [0, 0, 1, 1];
       const hw = (els[i].offsetWidth || 0) / 2 + 3, L = r.left + (W[0] + (v.x + 1) / 2 * W[2]) * r.width; els[i].style.left = Math.max(hw, Math.min(innerWidth - hw, L)) + 'px'; /* que el letrero no se salga de la pantalla */ els[i].style.top = (r.top + (1 - (W[1] + (v.y + 1) / 2 * W[3])) * r.height) + 'px'; els[i]._x = Math.max(hw, Math.min(innerWidth - hw, L)); els[i]._y = parseFloat(els[i].style.top); els[i]._w = hw * 2;
         // silueta del jugador en pantalla (de la cabeza a los pies) para que ningún letrero tape a otro
         els[i]._b = null; if (!vp && (o.userData.tagY == null || o.userData.tagY > .5) && !/fz-tfoot|fz-tmid/.test(cls)) { o.getWorldPosition(v2); v2.project(Array.isArray(cam) ? cam[i] : (cam || st.cam)); const fy = r.top + (1 - (v2.y + 1) / 2) * r.height, ty = els[i]._y; if (fy > ty) els[i]._b = { x: L, top: ty, bot: fy, w: Math.max(26, (fy - ty) * .6) }; } });
