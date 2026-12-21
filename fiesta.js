@@ -1011,7 +1011,34 @@ class Stage {
     c.y += mem.subida;
   }
   orbit(dx, dz, dt = 0) { const o = this.orb = this.orb || { yaw: 0, zoom: 1, tilt: 1 }; o.yaw += dx; o.zoom = Math.max(.5, Math.min(1.8, o.zoom * dz)); o.tilt = Math.max(.45, Math.min(1.6, o.tilt + dt)); if (this._last) this.look(...this._last); }
-  dispose() { this.dead = true; upTrack = null; this.lk && this.lk.dispose(); removeEventListener('resize', this.resize); try { this.r.dispose(); this.r.forceContextLoss && this.r.forceContextLoss(); } catch (e) { } this.r.domElement.remove(); }
+  dispose() {
+    if (this.dead) return;
+    this.dead = true;
+    upTrack = null;
+    removeEventListener('resize', this.resize);
+    this.lk?.dispose();
+    // Las fichas y sus mapas pueden sobrevivir en la caché del personaje.
+    // Desvincular ambos contextos mientras sus callbacks de Three siguen activos.
+    const recursos = new Set([this.glow]);
+    for (const sc of new Set([...this.keep, this.s])) {
+      resOf(sc, recursos);
+      sc.traverse(o => {
+        if (o.isSkinnedMesh && o.skeleton?.boneTexture) recursos.add(o.skeleton);
+        if (o.isLight && o.shadow?.map) recursos.add(o.shadow);
+        if (o.isInstancedMesh) recursos.add(o);
+      });
+    }
+    for (const obj of recursos) {
+      if (!obj || obj.isRenderTargetTexture) continue;
+      try { obj.dispose?.(); } catch (e) { loopErr(e); }
+    }
+    for (const r of [this.podio?.r, this.r]) {
+      if (!r) continue;
+      try { r.dispose(); r.forceContextLoss?.(); } catch (_) {}
+      r.domElement.remove();
+    }
+    this.podio = null;
+  }
 }
 
 // ---------- tablero (grafo con cruces, atajos y templo) ----------
