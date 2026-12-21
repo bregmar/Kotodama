@@ -681,3 +681,7 @@ Amplié las miradas y fases de expresión de fiesta.js y caras.js a monedas, obj
 ## 2026-12-21 · [PR #542](https://github.com/bregmar/Kotodama/pull/542) · Fiesta · Reflejos de los ojos centrados en las pupilas al girar
 
 Ajusté los reflejos y su posición sobre las pupilas de Fiesta. Dibujar ambas caras del brillo en una sola pasada ahorra dos llamadas por personaje con los ojos abiertos. Para Claude, integrar sobre #527 junto con materiales #539. Pendiente revisar las miradas durante giros rápidos en iPad físico.
+
+## 2026-12-21 · [PR #559](https://github.com/bregmar/Kotodama/pull/559) · Fiesta · Reacciones con la propia mirada y la sonrisa de cada personaje
+
+En `caras.js` se ajustaron los 16 rostros medidos de Fiesta. Susto, golpe, llanto y mareo conservan la textura original, con transiciones de ojos, boca y cejas, eje corregido de mandíbula y gotas alternas. Verificado en visor WebGL con capturas en tres formatos y comparación de desplazamientos sobre las 80 rejillas de Arena. Para Claude, integrar después de #542. Pendiente revisar cámara, sincronía con voces y rendimiento en iPad físico durante una partida de cuatro.
