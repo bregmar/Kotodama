@@ -80,6 +80,9 @@
   const clipped = (el) => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { const cs = getComputedStyle(p); if (cs.overflowY === 'hidden' && cs.overflowX === 'hidden') { const r = el.getBoundingClientRect(), q = p.getBoundingClientRect(); if (r.bottom < q.top || r.top > q.bottom || r.right < q.left || r.left > q.right) return true; } } return false; };
   const reachable = () => { let top;
     const sheet = document.querySelector('.kd-sheet');
+    // La sala es desplazable. Las tarjetas fuera del recorte siguen siendo elegibles.
+    const sala = document.querySelector('.fz-testov .fz-test');
+    if (!sheet && sala && topLayer() === sala) return $$('button:not(:disabled):not(#fztx)', sala).filter(visible);
     return $$(SEL).filter(el => {
       if (sheet && !sheet.contains(el)) return false;
       if (el.closest('[inert]') || el.matches('.kh-art, [aria-disabled="true"]')) return false;
@@ -91,7 +94,7 @@
   // botones fijos en la pantalla (Inicio abajo a la izquierda): no le ganan a lo que sigue al bajar
   const fixedEl = (el) => { for (let p = el; p && p !== document.body; p = p.parentElement) { const ps = getComputedStyle(p).position; if (ps === 'fixed' || ps === 'sticky') return !p.matches(LAYER); } return false; };
   // lo principal de la pantalla: dado / golpe, diálogo del Tanuki, «¡A jugar!», «Seguir», etc.
-  const MAIN = ['.pm-opt.a', '.rj-ok', '.rj-big', '#gsgo', '.fzb-go', '.kc-go', '.fz-roll.fz-hit', '.fz-hb', '.fz-el-rc.on', '.fz-el-th.on', '#go', '#ok', '#yes', '#si', '.fz-peekbk', '.pl.gp-last', '.pl', '.kh-g.on', '.kh-go', '.kx-cart.on', '.kx-big.hot', '.kx-big', '.btn:not(.ghost)']; /* «¿Quién va a jugar hoy?»: A entra con el último jugador (Mario), no «Enlazar este aparato» */
+  const MAIN = ['.fz-test [data-ft].on', '.pm-opt.a', '.rj-ok', '.rj-big', '#gsgo', '.fzb-go', '.kc-go', '.fz-roll.fz-hit', '.fz-hb', '.fz-el-rc.on', '.fz-el-th.on', '#go', '#ok', '#yes', '#si', '.fz-peekbk', '.pl.gp-last', '.pl', '.kh-g.on', '.kh-go', '.kx-cart.on', '.kx-big.hot', '.kx-big', '.btn:not(.ghost)']; /* «¿Quién va a jugar hoy?»: A entra con el último jugador (Mario), no «Enlazar este aparato» */
   const primary = () => { const all = reachable(); const cur = window.K && K.state && K.state.current; all.forEach(b => { if (b.classList.contains('pl')) b.classList.toggle('gp-last', b.dataset.who === cur); }); for (const q of MAIN) { const el = all.find(b => b.matches(q)); if (el) return el; } return null; };
   // dentro de la selección (.fz-cs, overflow oculto) scrollIntoView corre toda la pantalla: ahí solo se desplaza la lista que lo contiene
   const reveal = (el) => { if (!el.closest('.fz-cs')) { const r = el.getBoundingClientRect(), far = !el.closest('#fzov') && (r.top < 70 || r.bottom > innerHeight - 70); /* al bajar por una pantalla larga se centra, para ver lo que sigue */ try { el.scrollIntoView({ block: far ? 'center' : 'nearest', inline: 'nearest' }); } catch (e) { } return; }
@@ -109,6 +112,25 @@
       reveal(el);
     } };
   const move = (dx, dy, pool) => { const all = pool || reachable(); if (!all.length) return setFocus(null); if (!focus || !all.includes(focus)) return setFocus(primary() || all[0]);
+    if (focus.closest('.fz-test')) {
+      const tabs = all.filter(el => el.hasAttribute('data-ft'));
+      const cards = all.filter(el => el.hasAttribute('data-tk'));
+      const dice = all.find(el => el.id === 'fz-surprise');
+      const current = tabs.find(el => el.classList.contains('on'));
+      const first = cards[0] || all.find(el => el.closest('.fz-empty'));
+      if (focus === dice) return setFocus(current);
+      if (tabs.includes(focus)) {
+        const next = dy > 0 ? first : dy < 0 ? dice : tabs[tabs.indexOf(focus) + dx];
+        return setFocus(next || focus);
+      }
+      if (!cards.length) return setFocus(current);
+      const i = cards.indexOf(focus);
+      const cols = getComputedStyle(focus.parentElement).gridTemplateColumns.split(' ').length;
+      if (dy < 0 && i < cols) return setFocus(current);
+      const j = i + dx + dy * cols;
+      if (j >= 0 && j < cards.length) return setFocus(cards[j]);
+      return;
+    }
     // El alto de las carátulas depende de su texto y no debe cambiar el orden.
     if (focus.matches('.kh-g') && dx) {
       const games = all.filter(el => el.matches('.kh-g'));

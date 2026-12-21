@@ -1606,18 +1606,55 @@ const testM = (x) => x && testReg(x.t)[x.k];
 const noAcc = (x) => String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const miniList = () => ['g', 'e', 'd', 's'].flatMap(t => Object.entries(testReg(t)).filter(([, M]) => M && M.run).map(([k, M]) => ({ t, k, M }))).sort((a, b) => String(a.M.n).localeCompare(String(b.M.n), 'es'));
 // lista para elegir: pestañas por tipo y buscador. cb(null) = volver
-const miniPick = (cb, inGame) => { let ft = localStorage.kFzTestT || 'all', q = ''; const L = miniList();
-  const o = ovl(`<div class="modal fz-test"><div class="fz-test-h"><h2>🧪 Probar minijuegos</h2><small>${L.length} minijuegos · elige uno y se juega directo, sin tablero</small></div>
-    <div class="fz-test-f"><div class="fz-test-tabs">${[['all', '✨', 'Todos']].concat(Object.entries(TTYPE).map(([t, v]) => [t, v[0], v[1]])).map(([t, e, n]) => `<button data-ft="${t}">${e} ${n} <i>${t === 'all' ? L.length : L.filter(x => x.t === t).length}</i></button>`).join('')}</div>
-    <input type="search" id="fztq" placeholder="🔍 Buscar por nombre" autocomplete="off"></div><div class="fz-test-l"></div><button class="btn wide ghost" id="fztx">${inGame ? '🚪 Salir de las pruebas' : '← Volver'}</button></div>`, 'dark fz-testov');
-  const draw = () => { $$('[data-ft]', o).forEach(b => b.classList.toggle('on', b.dataset.ft === ft)); const qq = noAcc(q.trim());
-    const xs = L.filter(x => (ft === 'all' || x.t === ft) && (!qq || noAcc(x.M.n + ' ' + x.k).includes(qq)));
-    $('.fz-test-l', o).innerHTML = xs.length ? xs.map(x => `<button class="fz-test-c t${x.t}" data-tk="${x.t}:${x.k}"><b>${x.M.e || '🎮'}</b><span><strong>${esc(x.M.n)}</strong><em>${TTYPE[x.t][0]} ${TTYPE[x.t][1]}</em><small>${esc(x.M.d || '')}</small></span></button>`).join('') : '<p class="muted center">No hay minijuegos con ese nombre.</p>';
-    $$('[data-tk]', o).forEach(b => b.onclick = () => { const [t, k] = b.dataset.tk.split(':'); o.remove(); cb({ t, k }); }); };
-  $$('[data-ft]', o).forEach(b => b.onclick = () => { ft = b.dataset.ft; localStorage.kFzTestT = ft; draw(); });
-  $('#fztq', o).oninput = (e) => { q = e.target.value; draw(); }; $('#fztx', o).onclick = () => { o.remove(); cb(null); }; draw(); };
+const miniPick = (cb, inGame) => {
+  const L = miniList(), key = x => x.t + ':' + x.k;
+  let ft = 'all', last = '';
+  try {
+    if (Object.keys(TTYPE).includes(localStorage.kFzTestT)) ft = localStorage.kFzTestT;
+    last = localStorage.kFzLastPick || '';
+  } catch (_) { /* Se puede jugar sin almacenamiento. */ }
+  const tabs = [['all', 'Todos'], ...Object.entries(TTYPE).map(([t,v]) => [t,v[1]])];
+  const o = ovl(`<div class="modal fz-test">
+    <div class="fz-test-h"><h2>Minijuegos</h2><button id="fz-surprise">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-12 12 12)" fill="currentColor"><rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="7.5" cy="7.5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/></g></svg>Al azar</button></div>
+    <div class="fz-test-tabs">${tabs.map(([t,n]) => `<button data-ft="${t}">${n}<i>${t === 'all' ? L.length : L.filter(x => x.t === t).length}</i></button>`).join('')}</div>
+    <div class="fz-test-f"><input type="search" id="fztq" aria-label="Buscar minijuegos" placeholder="Buscar por nombre o acción" autocomplete="off"><output aria-live="polite"></output></div>
+    <div class="fz-test-l"></div><button class="btn wide ghost" id="fztx">${inGame ? 'Salir de las pruebas' : 'Volver'}</button></div>`, 'dark fz-testov');
+  const list = $('.fz-test-l', o), input = $('#fztq', o), random = $('#fz-surprise', o);
+  const choose = x => {
+    if (x) try { localStorage.kFzLastPick = key(x); } catch (_) {}
+    o.remove(); cb(x ? { t:x.t, k:x.k } : null);
+  };
+  const mando = '<svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><path d="M13 10h14q6 0 8 11l2 8q-1 7-8 2l-5-5h-8l-5 5q-7 5-8-2l2-8q2-11 8-11Z" fill="#fff" stroke="#232647" stroke-width="2"/><path d="M8 19h10m-5-5v10" stroke="#252747" stroke-width="3"/><circle cx="26" cy="21" r="2.6" fill="#266def"/><circle cx="30" cy="16" r="2.6" fill="#e12a56"/></svg>';
+  const draw = () => {
+    $$('[data-ft]', o).forEach(b => {
+      b.classList.toggle('on', b.dataset.ft === ft);
+      b.setAttribute('aria-pressed', String(b.dataset.ft === ft));
+    });
+    const q = noAcc(input.value.trim());
+    const xs = L.filter(x => (ft === 'all' || x.t === ft) && (!q || noAcc([x.M.n, x.k, x.M.d].join(' ')).includes(q)));
+    $('output', o).textContent = xs.length + (xs.length === 1 ? ' juego' : ' juegos');
+    random.disabled = !xs.length;
+    random.onclick = () => {
+      const pool = xs.length > 1 ? xs.filter(x => key(x) !== last) : xs;
+      if (pool.length) choose(pool[Math.floor(Math.random() * pool.length)]);
+    };
+    list.innerHTML = xs.length ? xs.map(x => {
+      const glyph = G.FZ_GLYPHOF && G.FZ_GLYPHOF(x.M.e || '');
+      const art = glyph && G.FZ_GLYPHH && G.FZ_GLYPHH(glyph);
+      return `<button class="fz-test-c t${x.t}" data-tk="${esc(key(x))}"><b aria-hidden="true">${art || mando}</b><span><em>${TTYPE[x.t][1]}</em><strong>${esc(x.M.n)}</strong><small>${esc(x.M.d || '')}</small></span></button>`;
+    }).join('') : '<div class="fz-empty">No hay coincidencias.<button>Mostrar todos</button></div>';
+    $$('[data-tk]', o).forEach((b,i) => b.onclick = () => choose(xs[i]));
+    if (!xs.length) $('button', list).onclick = () => { input.value = ''; $('[data-ft="all"]', o).click(); };
+    list.scrollTop = 0;
+  };
+  $$('[data-ft]', o).forEach(b => b.onclick = () => { ft = b.dataset.ft; try { localStorage.kFzTestT = ft; } catch (_) {} draw(); });
+  input.oninput = draw;
+  $('#fztx', o).onclick = () => choose(null);
+  draw();
+};
 G.fiestaTest = (P) => miniPick((x) => { if (!x) return G.fiestaMenu(P); const M = testM(x);
-  const o = ovl(`<div class="modal center fz-start"><small class="muted">🧪 PRUEBA · ${TTYPE[x.t][0]} ${TTYPE[x.t][1]} (${TTYPE[x.t][2]})</small><h2>${M.e || '🎮'} ${esc(M.n)}</h2><p class="small">${esc(M.d || '')}</p>
+  const o = ovl(`<div class="modal center fz-start"><small class="muted">${TTYPE[x.t][1]} (${TTYPE[x.t][2]})</small><h2>${esc(M.n)}</h2><p class="small">${esc(M.d || '')}</p>
     <div class="k-modes"><button class="k-mode" id="ft1"><i>📱</i><b>En este aparato</b><small>Todos en este iPad (o tú contra la compu)</small></button><button class="k-mode" id="ft2"><i>📡</i><b>Sala en vivo</b><small>Este aparato es la pantalla grande y cada quien se une desde el suyo</small></button></div>
     <p class="small muted">En la pantalla de personajes elige cuántos juegan (1P a 4P: persona, 🤖 compu o nadie). ${x.t === 'd' ? 'El duelo es entre 1P y 2P.' : x.t === 's' ? 'Cada persona lo juega por turno (la compu no juega este).' : 'Si juegas solo, la compu completa el grupo.'}</p>
     <button class="btn wide ghost" id="ftb">← Otro minijuego</button></div>`, 'dark');
@@ -1754,7 +1791,7 @@ G.fiestaMenu = (P) => {
       <button class="k-mode" id="fzsj"><i>🎮</i><b>Unirme con código</b><small>Este aparato será mi control</small></button></div>
       <ol class="fz-steps"><li>En el iPad que se ve mejor toca <b>Crear sala</b>: sale un código de 4 letras.</li><li>Cada quien abre en su aparato <b>Juegos de mesa › Fiesta › Cada quien en su aparato › Unirme</b> y escribe el código.</li><li>Cada quien elige su personaje <b>en su propio aparato</b> y toca «¡Listo!».</li><li>La pantalla grande elige el tablero y ¡a jugar! 🎲</li></ol></div>
     ${has ? '' : '<p class="small muted">En este aparato todavía no hay criaturas, pero sí puedes unirte a la fiesta de otro aparato.</p>'}
-    <button class="btn wide ghost fz-testb" id="fzst" ${has ? '' : 'disabled'}>🧪 Probar minijuegos <small>(uno por uno, sin tablero)</small></button>
+    <button class="btn wide ghost fz-testb" id="fzst" ${has ? '' : 'disabled'}>Minijuegos <small>Elige y juega sin tablero</small></button>
     <button class="btn wide ghost" id="fzsx">← Volver</button></div>`, 'dark');
   $('#fzst', o).onclick = () => { o.remove(); G.fiestaTest(P); };
   $('#fzs1', o).onclick = () => { o.remove(); fiestaMain(P); };
