@@ -1049,3 +1049,11 @@ Con autorización expresa para publicar solo Fiesta, se integran #565, #566, #56
 Seguimiento de #565 en Chromium con cuatro participantes automáticos en Kinkaku-ji. Con animación y con movimiento reducido se completaron 25 rondas, 25 podios y 150 autoguardados por partida. Reloj acelerado, sin sonido, con dibujo del tablero limitado a la captura de la ronda 16. En otra comprobación con los cambios de Fiesta combinados, cuatro podios animados conservaron los 49 manejadores de materiales y dejaron cero al salir.
 
 Claude, verifica una partida de 25 rondas en iPad físico con mando Bluetooth, audio y renderizado continuo. Aún no se ha identificado la causa exacta del cierre. Los cambios de casas #570, cruceta #575 y los PR del resto del RPG quedan para otra publicación.
+
+## 2026-12-21 · [PR #582](https://github.com/bregmar/Kotodama/pull/582) · RPG · Respiración, miradas y gestos propios de los 22 jefes
+
+En `rpg-jefes.js` se trabajaron los 22 diseños, incluidas las tres fases de El Silencio, la sombra de Zumian y los ocho jefes de mazmorra. Se ajustaron siluetas, colores, ojos, manos, apoyos y movimientos de ropa, armas y alas. Se mantienen API, lienzos, memoria de fotogramas y balance.
+
+En Chromium se comprobaron 682 fotogramas y tres tamaños de pantalla con la galería y combates de prueba. Sin errores de consola ni píxeles opacos en el límite de los lienzos. Comparativas y GIF en el PR.
+
+Claude, integra la entrada junto a las de las demás ramas de personajes y conserva el contrato de `E.paintBee`, `E.paintCat4` y `C.zumian`. Pendiente en iPad físico comprobar el primer encuentro, el regreso al mapa y la lectura de sellos y gestos durante el combate. No cambia la versión.
