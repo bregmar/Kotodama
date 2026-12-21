@@ -17,6 +17,7 @@ const seeded = (s) => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4
 
 // estilos propios (sin tocar games.css)
 if (!document.getElementById('fzvs-css')) { const s = document.createElement('style'); s.id = 'fzvs-css'; s.textContent = `
+.fzv-gliding .fzv-pad,.fzv-gliding .fzv-bar,.fzv-gliding .fz-tags{visibility:hidden!important}
 .fzv-pad{position:absolute;pointer-events:auto;touch-action:none;display:flex;align-items:center;gap:8px;background:#0004;border-radius:30px;padding:8px;border:3px solid var(--c);bottom:calc(env(safe-area-inset-bottom) + 12px)}
 .fzv-pad.l{left:calc(env(safe-area-inset-left) + 10px)}.fzv-pad.r{right:calc(env(safe-area-inset-right) + 10px)}
 .fzv-pad button{min-width:78px;height:92px;border-radius:24px;border:4px solid #fff;background:var(--c);color:#fff;font:900 32px system-ui;box-shadow:0 6px 0 #0005;touch-action:none;user-select:none;-webkit-user-select:none;padding:0 6px}
@@ -35,6 +36,15 @@ if (!document.getElementById('fzvs-css')) { const s = document.createElement('st
 .fz-has-top .fz-meters{top:50%;transform:translateY(-50%)}
 .fz-has-top .fzv-order.l{left:10px;transform:none}.fz-has-top .fzv-order.r{left:auto;right:10px;transform:rotate(180deg)}
 .fz-has-top .fzs-seq.l{bottom:calc(env(safe-area-inset-bottom) + 230px)}.fz-has-top .fzs-seq.r{top:calc(env(safe-area-inset-top) + 282px)!important}
+.fz-tag.fzv-balance{background:#172247;border-color:var(--c);padding:5px 7px;box-shadow:0 3px 0 #090f26;color:#fff;font:800 13px/1.2 system-ui}
+.fzv-track{position:relative;display:block;width:clamp(66px,10vw,104px);height:9px;border:1px solid #050c27;border-radius:8px;background:linear-gradient(90deg,#fc7669 15%,#ffd56c 28%,#69eabf 42% 58%,#ffd56c 72%,#fc7669 85%)}
+.fzv-track:before{content:'';position:absolute;left:49%;width:2%;height:100%;background:#0d354f}
+.fzv-track i{position:absolute;left:var(--tilt);top:50%;transform:translate(-50%,-50%);width:6px;height:14px;background:white;border-radius:4px;box-shadow:0 0 0 2px #15213c}
+.fzv-wind.fzv-gust{pointer-events:none;display:flex;align-items:center;gap:8px;top:calc(env(safe-area-inset-top) + 78px);font:900 clamp(14px,2.2vw,20px) system-ui;background:#172247ef;color:#fff3c4;border:2px solid #ffcf68;border-radius:24px;padding:5px 12px;white-space:nowrap}
+.fzv-gust svg{width:38px;height:24px}
+.fzv-gust.live{background:#932935;color:white}
+.fzv-gust.left{flex-direction:row-reverse}
+.fzv-gust.left svg{transform:scaleX(-1)}
 .fzv-wind{position:absolute;left:50%;top:150px;transform:translateX(-50%);font:900 30px system-ui;color:#fff;text-shadow:0 2px 6px #0008;background:#0003;padding:4px 16px;border-radius:16px}
 `; document.head.appendChild(s); }
 
@@ -67,7 +77,116 @@ const VP = () => G.FZ_VSP, ICO = (k) => (G.FZ_VSP && G.FZ_VSP.svg[k]) || '';
 const winFx = async (st, P, w) => { const C = X(); act(P[w].mon, 'cheer', 2.2); act(P[1 - w].mon, 'fall', 1.6); C.sfx.fan(); st.confetti(P[w].mon.getWorldPosition(new (T().Vector3)()).setY(3), 50); await sleep(1700); };
 
 // ===================== VS 1) Avioncitos de papel (mantener y soltar) =====================
-DUEL.avion = { n: 'Avioncitos de Papel', e: '✈️', noDress: true, d: 'Mantén presionado tu botón para cargar la fuerza y suéltalo cuando la barra llegue a la marca verde. Tu avión de papel volará hasta el blanco. Cuanto más cerca caiga, más puntos. Son 3 tiros y el viento mueve la marca cada vez.', how: () => '✋ Mantén y suelta',
+// Dos hojas de chiyogami con pliegue central en relieve, ribete y sello de sol.
+const paperFold = pl => {
+  const TH = T(), ink = pl.children[0].material.map;
+  if (!ink) return;
+  const g = ink.image.getContext('2d');
+  g.save(); g.translate(128, 16);
+  for (const side of [-1, 1]) {
+    g.save(); g.scale(side, 1);
+    g.beginPath(); g.moveTo(0, 246); g.lineTo(69, 0); g.lineTo(92, 0); g.closePath();
+    g.fillStyle = '#ffe6ac'; g.fill(); g.strokeStyle = '#af6224'; g.lineWidth = 3; g.stroke();
+    g.fillStyle = '#ffefba'; g.fillRect(0, 7, 80, 4);
+    for (const [radius, color] of [[17, '#fff9dd'], [11, '#e83232']]) {
+      g.fillStyle = color; g.beginPath(); g.arc(31, 48, radius, 0, Math.PI * 2); g.fill();
+    }
+    g.restore();
+  }
+  g.restore(); ink.needsUpdate = true;
+  const geo = new TH.BufferGeometry();
+  geo.setAttribute('position', new TH.Float32BufferAttribute([
+    0,.022,-.615, -.064,.022,.34, 0,.092,.34,
+    0,.022,-.615, 0,.092,.34, .064,.022,.34
+  ], 3));
+  geo.computeVertexNormals();
+  const m = new TH.MeshStandardMaterial({ color: 0xfff0cb, roughness: .8, side: 2 });
+  pl.add(new TH.Mesh(geo, m));
+  const free = pl.userData.dispose;
+  pl.userData.dispose = () => { geo.dispose(); m.dispose(); free(); };
+};
+
+// Viento filtrado con semilla propia. El redoble sigue la fase real del vuelo, también al pausar.
+const flightSound = C => {
+  const ac = C.ac && C.ac();
+  if (!ac) return () => {};
+  const buffer = ac.createBuffer(1, Math.floor(ac.sampleRate * .4), ac.sampleRate);
+  const samples = buffer.getChannelData(0), rand = seeded(846);
+  for (let j = 0; j < samples.length; j++) samples[j] = 2 * rand() - 1;
+  const air = ac.createBufferSource(), filter = ac.createBiquadFilter(), gain = ac.createGain();
+  air.buffer = buffer; air.loop = true; filter.type = 'bandpass'; filter.Q.value = .85;
+  gain.gain.value = 0; air.connect(filter).connect(gain).connect(ac.destination); air.start();
+  let beat = 0;
+  return k => {
+    const now = ac.currentTime;
+    if (k >= 1) { gain.gain.setTargetAtTime(0, now, .02); air.stop(now + .1); return; }
+    filter.frequency.setTargetAtTime(440 + 970 * Math.sin(Math.PI * k), now, .06);
+    gain.gain.cancelScheduledValues(now);
+    gain.gain.setTargetAtTime(K.sfx && K.sfx.on ? .14 * Math.sin(Math.PI * k) : 0, now, .04);
+    gain.gain.setTargetAtTime(0, now + .09, .05);
+    const b = Math.floor(15 * k * k);
+    if (b > beat) { beat = b; C.tone(b % 2 ? 171 : 195, 0, .12, 'sine', .035 + k * .06, 66); }
+  };
+};
+
+// El vuelo no decide puntos. Los dos destinos están fijados antes del primer fotograma.
+const glidePaper = async (st, P, lanes, lz, onLand) => {
+  const TH = T(), C = X(), post = st.post, root = ov();
+  const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || localStorage.kFzCam === '0';
+  const from = st.cam.position.clone(), at = st.camAt.clone(), home = st.camT.clone();
+  const eye = new TH.Vector3(), focus = new TH.Vector3(), tail = new TH.Vector3();
+  const smooth = u => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
+  const track = (center, pos, u) => {
+    st.camAt.lerpVectors(at, center, u); st.camP.lerpVectors(from, pos, u); st.camT.copy(st.camP);
+  };
+  const sound = flightSound(C);
+  root.classList.add('fzv-gliding');
+  if (!still) st.post = null;
+  try {
+    C.sfx.jump && C.sfx.jump(); P.forEach(p => act(p.mon, 'jump', .8));
+    try {
+      await st.tween(still ? 1700 : 2520, k => {
+        const wing = Math.sin(Math.PI * k), land = smooth((k - .76) / .24);
+        const u = k + .12 * Math.sin(Math.PI * k), zoom = still ? 0 : smooth(k / .33);
+        P.forEach((p, i) => {
+          const bank = still ? 0 : Math.sin(k * 7 + i * 1.6) * wing;
+          const x = lanes[i] + (i ? -.3 : .3) * (1 - smooth(k / .25)) + bank * .22;
+          const y = 1.1 - .77 * k + wing * (1.6 + p.pow * 1.5);
+          p.pl.position.set(x, y, -.9 + (lz[i] + .9) * u);
+          p.pl.rotation.set((.28 - .7 * k) * (1 - land) * smooth(k / .11), -.08 * bank, .31 * bank);
+          p.pl.scale.setScalar(1.05 + .56 * zoom * (1 - land * .58));
+          if (p.trail) {
+            p.trail.visible = !still && k < .97;
+            if (p.trail.visible) {
+              tail.set(0, .025, .34).multiplyScalar(p.pl.scale.x).applyQuaternion(p.pl.quaternion).add(p.pl.position);
+              p.trail.userData.push(tail); p.trail.material.opacity = .55 * wing;
+            }
+          }
+        });
+        if (!still) {
+          const a = P[0].pl.position, b = P[1].pl.position;
+          focus.lerpVectors(a, b, .5);
+          // Reservar campo lateral para ambas alas y profundidad para dos tiros muy desiguales.
+          const split = Math.abs(a.z - b.z) * .5, tilt = .45 + .43 * smooth((k - .55) / .45);
+          const f = Math.tan(st.cam.fov * Math.PI / 360);
+          const d = split * Math.cos(tilt) + Math.max(5.6, 3.65 / (f * st.cam.aspect), (split * Math.sin(tilt) + 1.6) / f);
+          eye.set(0, Math.sin(tilt) * d, Math.cos(tilt) * d).add(focus);
+          track(focus, eye, zoom);
+        }
+        if (k < 1) sound(k);
+      }, x => x);
+    } finally { sound(1); }
+    onLand();
+    if (!still) {
+      await sleep(460);
+      await st.tween(790, k => track(focus, eye, 1 - k));
+    }
+  } finally {
+    if (!still) { st.post = post; st.camAt.copy(at); st.camP.copy(home); st.camT.copy(home); }
+    root.classList.remove('fzv-gliding');
+  }
+};
+DUEL.avion = { n: 'Avioncitos de Papel', e: '✈️', noDress: true, d: 'Mantén presionado tu botón para cargar la fuerza y suéltalo cuando la barra llegue a la marca verde. Tu avión de papel volará hasta el blanco. Cuanto más cerca caiga, más puntos. Son 3 tiros y el viento mueve la marca cada vez.', how: () => 'Mantén y suelta',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const sc = st.newScene('#7cc8ff', '#d4efff', '#fff6e0'); st.setScene(sc); F.floor(sc, 0x9fd36a, 120); backdrop(sc, -9);
     const LX = [-2.2, 2.2], P = [];
     const washi = LU() ? C.canvasTex(256, 1024, (g, W, H) => { g.fillStyle = '#f6efdf'; g.fillRect(0, 0, W, H); for (let k = 0; k < 900; k++) { g.strokeStyle = `rgba(${150 + Math.random() * 60},${130 + Math.random() * 50},${100 + Math.random() * 40},.18)`; g.lineWidth = 1; const x = Math.random() * W, y = Math.random() * H, a = Math.random() * 6.3, l = 6 + Math.random() * 18; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
@@ -75,13 +194,13 @@ DUEL.avion = { n: 'Avioncitos de Papel', e: '✈️', noDress: true, d: 'Mantén
     for (let i = 0; i < 2; i++) { const lane = mesh(new TH.BoxGeometry(3, .03, 26), washi ? new TH.MeshStandardMaterial({ map: washi, roughness: .9 }) : Mt(i ? 0xe8f3d8 : 0xf3ead8)); lane.position.set(LX[i], .02, -11); sc.add(lane);
       let tg; if (VP()) { tg = VP().target(); sc.add(tg); } else { tg = new TH.Group(); sc.add(tg); [[1.5, 0xffffff], [1.05, 0x3d8bff], [.6, 0xffd45a], [.25, 0xe0262e]].forEach(([r, c], k) => { const d = mesh(new TH.CylinderGeometry(r, r, .04, 32), Mt(c)); d.position.y = .05 + k * .012; tg.add(d); }); }
       const mon = await C.makeMon(S0.pl[i].c, 1.3); mon.position.set(LX[i] + (i ? .55 : -.55), 0, -.6); mon.rotation.y = Math.PI; mon.userData.noFace = true; sc.add(mon); // mira a la diana, no a la pantalla
-      let pl, trail = null; if (VP()) { pl = VP().plane(colOf(S0, i), i); pl.scale.setScalar(1.05); trail = VP().trail(0xffffff); sc.add(trail); }
+      let pl, trail = null; if (VP()) { pl = VP().plane(colOf(S0, i), i); paperFold(pl); pl.scale.setScalar(1.05); trail = VP().trail(0xffffff); sc.add(trail); }
       else { pl = new TH.Group(); const wing = new TH.BufferGeometry(); wing.setAttribute('position', new TH.Float32BufferAttribute([0, 0, -.5, -.35, 0, .3, 0, .06, .3, 0, 0, -.5, .35, 0, .3, 0, .06, .3], 3)); wing.computeVertexNormals();
       const pm = new TH.Mesh(wing, new TH.MeshStandardMaterial({ color: [0xff8aa8, 0x8ab4ff][i], side: 2, roughness: .7 })); pm.castShadow = true; pl.add(pm); pl.scale.setScalar(.9); } sc.add(pl);
       P.push({ mon, tg, pl, trail, pts: 0, pow: 0, hold: false, done: false, land: null, cpu: cpu(S0, i), lane }); }
     const FAR = 16, z0 = -1.2; // poder 1 = 16 m
     P.forEach(p => { if (!p.mon.userData.tagY) p.mon.userData.tagY = 1.75; }); const tags = F.tags(st, P.map(p => p.mon), 'sm'); const bars = P.map((p, i) => { const b = el('fzv-bar ' + (i ? 'r' : 'l'), '<i></i><em style="width:6px;margin-left:-3px"></em>', colOf(S0, i)); return b; }); // Mario: marca verde más delgada
-    const off = vsPads(S0, [{ t: ICO('plane') || '✈️' }], (i) => { const p = P[i]; if (p.done || p.hold || !p.open) return; p.hold = true; p.pow = 0; C.tone(330, 0, .08, 'sine', .04); }, (i) => { const p = P[i]; if (!p.hold) return; p.hold = false; p.done = true; });
+    const off = vsPads(S0, [{ t: ICO('plane') || 'Lanzar' }], (i) => { const p = P[i]; if (p.done || p.hold || !p.open) return; p.hold = true; p.pow = 0; C.tone(330, 0, .08, 'sine', .04); }, (i) => { const p = P[i]; if (!p.hold) return; p.hold = false; p.done = true; });
     vlook(st, new TH.Vector3(0, .8, -7), 13, 4.5); st.camP.copy(st.camT);
     // escenario: mañana de verano del Día del Niño, koinobori al viento, arrozales que reflejan el cielo y el Fuji
     const lx = LJ(st, sc, 'natsu', { c: new TH.Vector3(0, 0, -9), fujiTh: .3 }); if (lx) { const L = LU();
@@ -92,7 +211,7 @@ DUEL.avion = { n: 'Avioncitos de Papel', e: '✈️', noDress: true, d: 'Mantén
       L.village(lx, 9, -1, 1, 46, 72); }
     await C.countdown();
     for (let r = 0; r < 3; r++) { const tgt = [.45, .65, .82, .55, .75][ri(5)] - (r === 0 ? .05 : 0) + rnd(-.04, .04); const tz = z0 - tgt * FAR;
-      P.forEach((p, i) => { p.tg.position.set(LX[i], 0, tz); p.pow = 0; p.done = false; p.hold = false; p.open = true; p.pl.position.set(LX[i] + (i ? -.3 : .3), 1.1, -.9); p.pl.rotation.set(0, 0, 0); p.pl.visible = true; if (p.trail) { p.trail.userData.reset(p.pl.position); p.trail.visible = false; } bars[i].querySelector('em').style.left = (tgt * 100) + '%'; tags.set(i, ICO('star') + ' ' + p.pts); p.cpuT = rnd(.9, 1.6); });
+      P.forEach((p, i) => { p.tg.position.set(LX[i], 0, tz); p.pow = 0; p.done = false; p.hold = false; p.open = true; p.pl.position.set(LX[i] + (i ? -.3 : .3), 1.1, -.9); p.pl.rotation.set(0, 0, 0); p.pl.scale.setScalar(1.05); p.pl.visible = true; if (p.trail) { p.trail.userData.reset(p.pl.position); p.trail.visible = false; } bars[i].querySelector('em').style.left = (tgt * 100) + '%'; tags.set(i, ICO('star') + ' ' + p.pts); p.cpuT = rnd(.9, 1.6); });
       C.banner(`Tiro ${r + 1} de 3 · el blanco está a ${Math.round(tgt * 20)} m`, 1300); tags.place();
       // fase de carga: la barra sube mientras mantienes; si te pasas de 1 vuelve a bajar
       await F.runLoop(st, (t, dt) => { P.forEach((p, i) => { if (p.hold) { p.ph = (p.ph || 0) + dt * .75; /* Mario: se llena un poco más rápido */ const k = p.ph % 2; p.pow = k < 1 ? k : 2 - k;}
@@ -101,13 +220,14 @@ DUEL.avion = { n: 'Avioncitos de Papel', e: '✈️', noDress: true, d: 'Mantén
         if (t > 9) P.forEach(p => { p.hold = false; p.done = true; }); return P.every(p => p.done); });
       P.forEach(p => p.open = false);
       // vuelo: los dos a la vez
-      await sleep(250); C.sfx.jump && C.sfx.jump(); P.forEach(p => { act(p.mon, 'jump', .8); });
-      const lz = P.map(p => z0 - p.pow * FAR), dur = 1700;
-      await st.tween(dur, (k) => { P.forEach((p, i) => { const z = -.9 + (lz[i] + .9) * k; p.pl.position.set(LX[i] + Math.sin(k * 6 + i) * .15, 1.1 + Math.sin(k * Math.PI) * (1.6 + p.pow * 1.5) - k * 1.0, z); p.pl.rotation.set(-.25 + k * .4, 0, Math.sin(k * 6 + i) * .3); if (p.trail) { p.trail.visible = k < .97; p.trail.userData.push(p.pl.position.clone().add(new TH.Vector3(0, 0, .3))); } }); if (k >= 1) P.forEach(p => { if (p.trail) p.trail.visible = false; });
-      }, (x) => x);
-      P.forEach((p, i) => { const d = Math.abs(lz[i] - (z0 - tgt * FAR)); const s = d < .3 ? 5 : d < .7 ? 3 : d < 1.1 ? 2 : d < 1.6 ? 1 : 0; p.pts += s; tags.set(i, (s === 5 ? '¡Centro! ' : s ? '+' + s + ' ' : 'Lejos · ') + ICO('star') + ' ' + p.pts);
-        st.burst(p.pl.position.clone().setY(.4), s >= 3 ? ['#ffd45a', '#fff', colOf(S0, i)] : ['#fff'], s >= 3 ? 26 : 8, { spd: 3 }); if (s >= 3) act(p.mon, 'cheer', 1.4); });
-      C.sfx.coin(Math.max(1, Math.max(...P.map(p => p.pts)) % 5)); tags.place(); await sleep(1600);
+      await sleep(250);
+      const lz = P.map(p => z0 - p.pow * FAR);
+      await glidePaper(st, P, LX, lz, () => {
+        P.forEach((p, i) => { const d = Math.abs(lz[i] - (z0 - tgt * FAR)); const s = d < .3 ? 5 : d < .7 ? 3 : d < 1.1 ? 2 : d < 1.6 ? 1 : 0; p.pts += s; tags.set(i, (s === 5 ? '¡Centro! ' : s ? '+' + s + ' ' : 'Lejos · ') + ICO('star') + ' ' + p.pts);
+          st.burst(p.pl.position.clone().setY(.4), s >= 3 ? ['#ffd45a', '#fff', colOf(S0, i)] : ['#fff'], s >= 3 ? 26 : 8, { spd: 3 }); if (s >= 3) act(p.mon, 'cheer', 1.4); });
+        C.sfx.coin(Math.max(1, Math.max(...P.map(p => p.pts)) % 5));
+      });
+      tags.place(); await sleep(1600);
     }
     off(); bars.forEach(b => b.remove()); if (P[0].pts === P[1].pts) P[ri(2)].pts += .5; const w = P[0].pts > P[1].pts ? 0 : 1; await winFx(st, P, w); tags.rm(); P.forEach(p => { p.pl.userData.dispose && p.pl.userData.dispose(); if (p.trail) { p.trail.geometry.dispose(); p.trail.material.dispose(); } }); return end(P); } };
 
@@ -115,16 +235,54 @@ DUEL.avion = { n: 'Avioncitos de Papel', e: '✈️', noDress: true, d: 'Mantén
 DUEL.mame = { n: '¡Fuera, Oni!', e: '👹', noDress: true, d: 'Es Setsubun: los oni rojos y azules se asoman por las 3 ventanas de tu casa. Toca el botón de esa ventana (◀ ● ▶) para lanzarles frijoles. ¡Pero a la Otafuku, la máscara blanca de la buena suerte, no le tires! Cada vez salen más rápido: unos solo se asoman y se esconden, otros se mueven o se dan la vuelta. Los dos ven exactamente lo mismo. Gana quien saque más oni en 20 segundos.', how: () => '◀ ● ▶ La ventana del oni',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const sc = st.newScene('#ffb36b', '#ffe0c0', '#fff4e4'); st.setScene(sc); F.floor(sc, 0xc9a06a, 80); backdrop(sc, -9);
     const HX = [-2.6, 2.6], P = [], rand = seeded(ri(1e9));
+    // Paneles shōji y friso de olas seigaiha compartidos por las dos casas.
+    const paper = Mt(0xffffff, { roughness: .92, map: C.canvasTex(128, 256, c => {
+      const grad = c.createLinearGradient(0, 0, 0, 256);
+      grad.addColorStop(0, '#ffe2ae'); grad.addColorStop(.4, '#fff4d3'); grad.addColorStop(1, '#ffc087');
+      c.fillStyle = grad; c.fillRect(0, 0, 128, 256);
+      c.fillStyle = '#93462a';
+      for (let y = 0; y <= 256; y += 64) c.fillRect(0, y - 3, 128, 6);
+      for (const x of [0, 64, 128]) c.fillRect(x - 3, 0, 6, 256);
+      c.strokeStyle = '#562339'; c.lineWidth = 14; c.strokeRect(0, 0, 128, 256);
+    }) });
+    const waves = Mt(0xffffff, { map: C.canvasTex(512, 96, c => {
+      c.fillStyle = '#263357'; c.fillRect(0, 0, 512, 96); c.lineWidth = 2;
+      for (let j = 0; j < 5; j++) for (let x = -32 + (j % 2) * 32; x <= 544; x += 64) {
+        for (let r = 32; r > 0; r -= 8) {
+          c.beginPath(); c.arc(x, j * 24 + 32, r, Math.PI, 2 * Math.PI);
+          c.fill(); c.strokeStyle = r === 32 ? '#d49c57' : '#5a799b'; c.stroke();
+        }
+      }
+    }) });
+    const beam = Mt(0x862d29), trim = Mt(0xffbd53), hoop = new TH.RingGeometry(.85, 1, 32);
     for (let i = 0; i < 2; i++) { const h = new TH.Group(); h.position.set(HX[i], 0, -2.4); sc.add(h);
-      h.add(mesh(new TH.BoxGeometry(4.2, 2.3, .6), Mt(0x8a5a2b), 0, 1.15, 0)); const roof = mesh(new TH.ConeGeometry(3.3, 1.3, 4), Mt(0x37474f, { flatShading: true }), 0, 2.9, 0); roof.rotation.y = Math.PI / 4; roof.scale.z = .45; h.add(roof);
-      const wins = [-1.3, 0, 1.3].map(x => { const g = new TH.Group(); g.position.set(x, 1.25, .31); h.add(g); g.add(mesh(new TH.BoxGeometry(1.05, 1.05, .05), Mt(0x2b1a10))); const sh = mesh(new TH.BoxGeometry(.48, 1, .06), Mt(0xfdf6e3), -.27, 0, .03); const sh2 = mesh(new TH.BoxGeometry(.48, 1, .06), Mt(0xfdf6e3), .27, 0, .03); g.add(sh, sh2);
+      h.add(mesh(new TH.BoxGeometry(4.2, 2.3, .6), Mt(0x71362b), 0, 1.15, 0));
+      // Girar la geometría antes de estrecharla evita un alero diagonal.
+      const tiles = Mt(0x344366, { flatShading: true });
+      const roof = mesh(new TH.ConeGeometry(3.3, 1.16, 4).rotateY(Math.PI/4), tiles, 0, 2.92, 0);
+      roof.scale.z = .36; h.add(roof);
+      h.add(mesh(new TH.BoxGeometry(4.68, .13, 1.7), tiles, 0, 2.34, 0));
+      h.add(mesh(new TH.BoxGeometry(4.57, .042, 1.72), trim, 0, 2.27, 0));
+      h.add(mesh(new TH.SphereGeometry(.115, 12, 8), trim, 0, 3.46, 0));
+      h.add(mesh(new TH.PlaneGeometry(4.18, .71), waves, 0, .36, .303));
+      for (const y of [.67, 1.89, 2.24]) {
+        h.add(mesh(new TH.BoxGeometry(4.36, .13, .16), beam, 0, y, .33));
+        h.add(mesh(new TH.BoxGeometry(4.38, .026, .17), trim, 0, y+.055, .33));
+      }
+      const wins = [-1.3, 0, 1.3].map(x => {
+        const g = new TH.Group(); g.position.set(x, 1.25, .31); h.add(g);
+        g.add(mesh(new TH.BoxGeometry(1.19, 1.14, .05), Mt(0x261731)));
+        const sh = mesh(new TH.BoxGeometry(.56, 1.09, .06), paper, -.28, 0, .065);
+        const sh2 = mesh(sh.geometry, paper, .28, 0, .065);
+        const flash = new TH.Mesh(hoop, new TH.MeshBasicMaterial({ color: 0xffec8b, transparent: true, depthWrite: false }));
+        flash.visible = false; flash.position.set(0, .04, .43); g.add(sh, sh2, flash);
         // máscaras 3D propias (fiesta-mascaras.js): oni rojo, oni azul y Otafuku; se muestra una a la vez
         const face = new TH.Group(); face.visible = false; g.add(face); const mk = {}; ['aka', 'ao', 'okame'].forEach(k => { mk[k] = G.FZ_MASK(k); mk[k].visible = false; face.add(mk[k]); }); face.userData.mk = mk;
-        return { g, sh, sh2, face, open: 0, kind: null }; });
+        return { g, sh, sh2, flash, face, open: 0, kind: null }; });
       h.add(lantern(-2.3, 2.2, .4, .7), lantern(2.3, 2.2, .4, .7));
-      const mon = await C.makeMon(S0.pl[i].c, 1.3); mon.position.set(HX[i], 0, 1.4); mon.rotation.y = Math.PI; mon.userData.tagY = -.02; sc.add(mon); // marcador a los pies: arriba tapaba las ventanas (Mario)
+      const mon = await C.makeMon(S0.pl[i].c, 1.3); mon.position.set(HX[i], 0, 1.4); mon.rotation.y = Math.PI; mon.userData.tagY = st.portrait ? -.02 : .2; sc.add(mon); // marcador a los pies: arriba tapaba las ventanas (Mario)
       P.push({ h, wins, mon, pts: 0, stun: 0, cpu: cpu(S0, i), cool: 0 }); }
-    const tags = F.tags(st, P.map(p => p.mon), 'fz-tfoot'); P.forEach((p, i) => tags.set(i, '👹 0'));
+    const tags = F.tags(st, P.map(p => p.mon), 'fz-tfoot'); P.forEach((p, i) => tags.set(i, 'Oni · 0'));
     // misma secuencia para los dos: [tiempo, ventana, tipo, vida, modo, color, vuelta]. Cada vez más rápido y errático (pedido de Mario).
     // modo 0 normal, 1 amago (se asoma a medias, se esconde y luego sale), 2 se mueve de lado a lado, 3 se da la vuelta (oni ⇄ Otafuku).
     // Cada ventana queda apartada hasta que su máscara termina: nunca se encima nada, así los dos reciben exactamente lo mismo.
@@ -134,12 +292,44 @@ DUEL.mame = { n: '¡Fuera, Oni!', e: '👹', noDress: true, d: 'Es Setsubun: los
         const mode = tt < 3 ? 0 : r < .2 ? 1 : r < .5 ? 2 : r < .64 && tt > 7 ? 3 : 0; let life = Math.max(.42, .85 - q * .4 + rand() * .25); if (mode === 1) life += .5; if (mode === 3) life = Math.max(life, .85);
         seq.push([tt, w, good ? 'good' : 'oni', life, mode, rand() < .5 ? 'aka' : 'ao', life * (.4 + rand() * .2)]); busy[w] = tt + life + .5; }
       tt += Math.max(.2, .5 - q * .28 + rand() * .28); }
-    const throwBean = (i, w) => { const p = P[i], from = p.mon.position.clone().setY(1.2), to = p.h.position.clone().add(new TH.Vector3([-1.3, 0, 1.3][w], 1.25, .4)); for (let k = 0; k < 3; k++) { const b = mesh(new TH.SphereGeometry(.07, 8, 6), Mt(0xd9b45a)); sc.add(b); const o = new TH.Vector3(rnd(-.15, .15), rnd(-.1, .1), 0);
-        st.tween(220 + k * 30, (q) => { b.position.lerpVectors(from, to, q).add(o.clone().multiplyScalar(q)); b.position.y += Math.sin(q * Math.PI) * .6; }).then(() => sc.remove(b)); } };
-    const hit = (i, w) => { const p = P[i]; if (p.stun > 0 || p.cool > 0 || !run) return; p.cool = .18; throwBean(i, w); p.mon.userData.lean = .3; const W = p.wins[w];
-      setTimeout(() => { if (W.kind === 'oni' && W.open > .5) { W.kind = 'hit'; W.hitT = 0; p.pts++; C.sfx.hit(); st.burst(W.g.getWorldPosition(new TH.Vector3()), ['#ffd45a', '#ff4d6d', '#fff'], 14, { spd: 3 }); tags.set(i, '👹 ' + p.pts); }
-        else if (W.kind === 'good' && W.open > .5) { W.kind = 'sad'; W.hitT = 0; p.pts = Math.max(0, p.pts - 2); p.stun = .8; C.sfx.lose(); act(p.mon, 'fall', .9); tags.set(i, '😢 −2 · 👹 ' + p.pts); } else C.tone(200, 0, .05, 'sine', .03); tags.place(); }, 220); };
-    let run = false; const off = vsPads(S0, [{ t: '◀' }, { t: '●' }, { t: '▶' }], hit);
+    // El primer frijol resuelve la jugada. Los otros dos son la estela del lanzamiento.
+    const flights = new Set();
+    const hit = (i, w) => {
+      const p = P[i]; if (!run || p.stun > 0 || p.cool > 0) return;
+      p.cool = .18; p.mon.userData.lean = .3;
+      const W = p.wins[w], from = p.mon.position.clone().setY(1.2);
+      const to = p.h.position.clone().add(new TH.Vector3([-1.3, 0, 1.3][w], 1.25, .4));
+      for (let k = 0; k < 3; k++) {
+        const b = mesh(new TH.SphereGeometry(.07, 8, 6), Mt(0xd9b45a)); sc.add(b);
+        const offset = new TH.Vector3(rnd(-.15, .15), rnd(-.1, .1), 0);
+        const shot = st.tween(220 + k * 30, q => {
+          b.position.lerpVectors(from, to, q).addScaledVector(offset, q); b.position.y += Math.sin(q * Math.PI) * .6;
+        }).then(() => {
+          sc.remove(b); b.geometry.dispose(); b.material.dispose(); flights.delete(shot);
+          if (k !== 0) return;
+          if (W.kind === 'oni' && W.open > .5) {
+            W.kind = 'hit'; W.hitT = 0; p.pts++;
+            // Golpe de madera y dos notas cortas en la escala pentatónica.
+            const note = W.col === 'ao' ? 587 : 784;
+            C.tone(234, 0, .09, 'triangle', .08, 92);
+            C.tone(note, .02, .15, 'sine', .075);
+            C.tone(note * 1.5, .085, .18, 'sine', .045);
+            st.burst(W.face.getWorldPosition(new TH.Vector3()), ['#ffd45a', W.col === 'ao' ? '#83efff' : '#ff8364', '#fff'], 12, { spd: 2.4, size: .2, life: 340 });
+            tags.set(i, 'Oni · ' + p.pts);
+          } else if (W.kind === 'good' && W.open > .5) {
+            W.kind = 'sad'; W.hitT = 0; const loss = Math.min(2, p.pts);
+            p.pts -= loss; p.stun = .8; C.sfx.lose(); act(p.mon, 'fall', .9);
+            tags.set(i, (loss ? '−' + loss : 'Bloqueo') + ' · ' + p.pts);
+          } else C.tone(200, 0, .05, 'sine', .03);
+          tags.place();
+        });
+        flights.add(shot);
+      }
+    };
+    const windows = ['Izquierda', 'Centro', 'Derecha'].map((label, i) => ({
+      t: `<svg role="img" aria-label="${label}" viewBox="0 0 32 32" width="28" height="28" style="vertical-align:middle;pointer-events:none" fill="currentColor">${i === 1 ? '<circle cx="16" cy="16" r="9"/>' : '<path d="M22 4L8 16L22 28Z" transform="rotate(' + (i ? 180 : 0) + ' 16 16)"/>'}</svg>`
+    }));
+    let run = false; const off = vsPads(S0, windows, hit);
     if (st.portrait || (st.cam.aspect || 1.5) < 1.25) G.FZ_FIT(st, new TH.Vector3(0, 1.1, -.8), 8.6, 3.2, 5.1, -2.1); else vlook(st, new TH.Vector3(0, 1.2, -.8), 8.6, 3.2); st.camP.copy(st.camT);
      { const lx = LJ(st, sc, 'yuyake', { c: new TH.Vector3(0, 0, -3), fujiTh: -.35, floorCol: '#bdb6a4', floorKind: 2, groundCol: '#9a9a78' }); if (lx) { const L = LU(), ume = [0xff5c8a, 0xffffff, 0xff8fb0, 0xffd0e0];
        L.forest(lx, 'sakura', [[-6.6, -5, 1.1], [6.8, -6.5, 1.15], [-9, 1, 1], [9.2, 0, 1.05], [-11, -9, 1.2], [11.5, -10, 1.25]], { cols: ume });
@@ -147,22 +337,50 @@ DUEL.mame = { n: '¡Fuera, Oni!', e: '👹', noDress: true, d: 'Es Setsubun: los
        L.string(lx, new TH.Vector3(-6.2, 3.6, -1.2), new TH.Vector3(6.2, 3.6, -1.2), 13, { sag: .7, glow: 1, gs: 1.2 }); } }
     st.camP.copy(st.camT); const placer = () => tags.place(); st.upd.push(placer); await C.countdown(); run = true; const ck = F.clock(20); let si = 0; const show = (W, k) => { const mk = W.face.userData.mk; for (const n in mk) mk[n].visible = n === k; };
     await F.runLoop(st, (t, dt) => { ck.set(t);
-      while (si < seq.length && seq[si][0] <= t) { const [, w, kind, life, mode, col, swapAt] = seq[si++]; P.forEach(p => { const W = p.wins[w]; Object.assign(W, { kind, life, mode, col, swapAt, age: 0, sw: 0, spin: 0, hitT: 0, seen: 0, ph: w * 1.7 }); show(W, kind === 'good' ? 'okame' : col); W.face.visible = true; }); }
+      while (si < seq.length && seq[si][0] <= t) { const [, w, kind, life, mode, col, swapAt] = seq[si++];
+        if (si === 1 || seq[si - 2][0] !== seq[si - 1][0]) C.tone(330, 0, .075, 'triangle', .029, 495);
+        P.forEach(p => { const W = p.wins[w]; Object.assign(W, { kind, life, mode, col, swapAt, age: 0, sw: 0, spin: 0, hitT: 0, seen: 0, ph: w * 1.7 }); show(W, kind === 'good' ? 'okame' : col); W.face.visible = true; }); }
       P.forEach((p, i) => { p.stun -= dt; p.cool -= dt; p.mon.userData.lean = (p.mon.userData.lean || 0) * Math.pow(.02, dt);
         p.wins.forEach((W, w) => { const fc = W.face; if (W.kind) { W.age += dt; const done = W.kind === 'hit' || W.kind === 'sad';
             // amago: se asoma a medias (no cuenta), se esconde y luego sale de verdad
             const tgt = done ? 0 : W.mode === 1 && W.age < .5 ? (W.age < .26 ? .42 : 0) : W.age < W.life ? 1 : 0;
             W.open += (tgt - W.open) * Math.min(1, dt * (done ? 5 : 16));
-            if (W.mode === 3 && !W.sw && !done && W.age > W.swapAt) { W.sw = 1; W.spin = 1e-3; C.tone(520, 0, .06, 'triangle', .03); } // se da la vuelta
+            if (W.mode === 3 && !W.sw && !done && W.age > W.swapAt) { W.sw = 1; W.spin = 1e-3; if (!i) C.tone(520, 0, .06, 'triangle', .03); } // se da la vuelta
+            if (done) W.spin = 0;
             if (W.spin > 0) { W.spin += dt * 4; if (W.spin >= .5 && W.sw === 1) { W.sw = 2; W.kind = W.kind === 'oni' ? 'good' : W.kind === 'good' ? 'oni' : W.kind; W.seen = 0; show(W, W.kind === 'good' ? 'okame' : W.kind === 'oni' ? W.col : null); } if (W.spin >= 1) W.spin = 0; }
-            fc.rotation.y = W.spin * Math.PI * 2; fc.position.set(0, 0, 0); fc.rotation.x = 0; fc.rotation.z = Math.sin(W.age * 9 + W.ph) * .06;
-            if (W.mode === 2 && !done) fc.position.set(Math.sin(W.age * 11 + W.ph) * .13, Math.sin(W.age * 7.3 + W.ph) * .07, 0); // se mueve de lado a lado
-            if (done) { W.hitT += dt; if (W.kind === 'hit') { fc.rotation.x = -Math.min(1, W.hitT * 6) * 1.1; fc.position.z = -W.hitT * .6; fc.rotation.z = Math.sin(W.hitT * 40) * .25 * Math.max(0, 1 - W.hitT * 2); } else fc.rotation.z = Math.sin(W.hitT * 30) * .3; } // golpe: se va de espaldas / la Otafuku tiembla
-            if (W.age > W.life + .45 || (done && W.open < .05)) { W.kind = null; fc.visible = false; W.open = 0; } }
-          W.sh.position.x = -.27 - W.open * .42; W.sh2.position.x = .27 + W.open * .42; fc.scale.setScalar(.9 * Math.max(.01, W.open)); fc.position.z += .06 * W.open;
+            // El cambio de máscara pasa de perfil, sin mostrar el interior de la cáscara.
+            const turn = W.spin - (W.spin >= .5 ? 1 : 0);
+            const tilt = W.col === 'ao' ? 1 : -1;
+            const entry = Math.min(1, Math.max(0, W.age - (W.mode === 1 ? .5 : 0)) / .24);
+            const rise = Math.sin(entry * Math.PI);
+            fc.rotation.set(-.16 + (1-W.open)*.24, turn * Math.PI, tilt * (.14*rise + Math.sin(W.age*6 + W.ph)*.045));
+            fc.position.set(0, -.18*(1-W.open) + .065*rise, .12 + .09*W.open);
+            if (W.mode === 2 && !done) {
+              fc.position.x = Math.sin(W.age * 11 + W.ph) * .095;
+              fc.position.y += Math.sin(W.age * 7.3 + W.ph) * .05;
+            }
+            if (done) {
+              W.hitT += dt;
+              const k = Math.min(1, W.hitT / .28);
+              if (W.kind === 'hit') {
+                fc.rotation.x -= k*.75; fc.rotation.z += tilt*k*.44;
+                fc.position.y += .23*Math.sin(k*Math.PI); fc.position.z += .16*Math.sin(k*Math.PI);
+                W.flash.visible = k < 1;
+                W.flash.scale.setScalar(.22 + .41*k*(2-k)); W.flash.material.opacity = (1-k)*.95;
+              } else fc.rotation.z = Math.sin(k*10)*.17*(1-k);
+            }
+            if (W.age > W.life + .45 || (done && W.open < .05)) { W.flash.visible = false; W.kind = null; fc.visible = false; W.open = 0; } }
+          // Las hojas se recogen en su propio marco, sin atravesar la ventana contigua.
+          const width = 1 - .91*W.open;
+          W.sh.scale.x = W.sh2.scale.x = width;
+          W.sh.position.x = -.56 + .28*width; W.sh2.position.x = -W.sh.position.x;
+          fc.scale.setScalar(Math.max(.01, W.open*(1.1-.1*W.open)));
           if (p.cpu && W.kind && W.open > .6 && !W.seen) { W.seen = 1; const ok = W.kind === 'oni' ? Math.random() < G.FZ_P(p.cpu, .78) : Math.random() < .1; if (ok) setTimeout(() => hit(i, w), G.FZ_T(p.cpu, rnd(260, 520))); } if (!W.kind) W.seen = 0; }); });
       return t >= 20; });
-    run = false; ck.rm(); off(); if (P[0].pts === P[1].pts) P[ri(2)].pts += .5; const w = P[0].pts > P[1].pts ? 0 : 1; await winFx(st, P, w); ((_i) => _i >= 0 && st.upd.splice(_i, 1))(st.upd.indexOf(placer)); tags.rm(); return end(P); } };
+    run = false; ck.rm(); off(); await Promise.all(flights);
+    const tied = P[0].pts === P[1].pts, w = tied ? ri(2) : P[0].pts > P[1].pts ? 0 : 1;
+    if (tied) await C.banner('Mismos puntos · Sorteo de desempate', 1000);
+    await winFx(st, P, w); ((_i) => _i >= 0 && st.upd.splice(_i, 1))(st.upd.indexOf(placer)); tags.rm(); return [w, 1 - w]; } };
 
 // ===================== VS 3) El tronco del estanque (equilibrio) =====================
 // carpa koi estilo anime: cuerpo redondito, aletas de velo, ojos grandes y manchas (kohaku, sanke, showa, ogon…). Mira hacia +z
@@ -187,7 +405,14 @@ const leafTex = (kind) => X().canvasTex(128, 128, (c) => { c.translate(64, 64);
   else { const col = kind === 1 ? '#e8331c' : '#ff8a1f'; c.fillStyle = col; c.beginPath();
     const pts = []; for (let k = 0; k < 7; k++) { const a = -Math.PI / 2 + (k - 3) * .62; pts.push([Math.cos(a) * 58, Math.sin(a) * 58 + 8], [Math.cos(a + .31) * 24, Math.sin(a + .31) * 24 + 8]); }
     c.moveTo(0, 14); pts.forEach(([x, y]) => c.lineTo(x, y)); c.closePath(); c.fill(); c.strokeStyle = '#7a1a0a'; c.lineWidth = 2.5; for (let k = 0; k < 7; k++) { const a = -Math.PI / 2 + (k - 3) * .62; c.beginPath(); c.moveTo(0, 14); c.lineTo(Math.cos(a) * 50, Math.sin(a) * 50 + 8); c.stroke(); } c.beginPath(); c.moveTo(0, 14); c.lineTo(0, 56); c.lineWidth = 4; c.stroke(); } });
-DUEL.tronco = { n: 'El Tronco del Estanque', e: '🪵', noDress: true, d: 'Cada quien camina sobre un tronco encima del estanque de los koi. El viento te empuja: usa ◀ ▶ para no caerte al agua. Mira la flecha del viento, ¡avisa antes de soplar! Si los dos aguantan 25 segundos, gana quien se tambaleó menos.', how: () => '◀ ▶ No te caigas',
+// Misma decisión para caída, celebración y premio. Un empate real abre otra ráfaga.
+const pondOrder = (P, limit) => {
+  if (P[0].cross !== P[1].cross) return P[0].cross > P[1].cross ? [0, 1] : [1, 0];
+  if (!limit && !Number.isFinite(P[0].cross)) return null;
+  const wob = P[0].wob - P[1].wob;
+  return Math.abs(wob) < 1e-8 ? [] : wob < 0 ? [0, 1] : [1, 0];
+};
+DUEL.tronco = { n: 'El Tronco del Estanque', e: '🪵', noDress: true, d: 'Cada quien camina sobre un tronco encima del estanque de los koi. El viento te empuja: usa ◀ ▶ para no caerte al agua. Mira la flecha del viento, ¡avisa antes de soplar! Si los dos aguantan 25 segundos, gana quien se tambaleó menos. Si empatan, hay una ráfaga extra.', how: () => '◀ ▶ No te caigas',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const sc = st.newScene('#4ab4ff', '#c8ecff', '#f2fff0'); st.setScene(sc); F.floor(sc, 0x6cc23a, 120); backdrop(sc, -10);
     const FX2 = G.FZ_FX2; if (FX2 && FX2.sakura) { for (const [x, z] of [[-9, -5], [9, -6], [-11, 2], [11, 1], [-6, -10], [7, -11]]) { const tr = Math.abs(x) > 10 ? FX2.maple() : FX2.sakura(); tr.position.set(x, 0, z); tr.scale.setScalar(rnd(1.3, 1.7)); sc.add(tr); } }
     // estanque: fondo oscuro, agua transparente arriba y orilla de piedras; los koi nadan entre los dos
@@ -208,11 +433,12 @@ DUEL.tronco = { n: 'El Tronco del Estanque', e: '🪵', noDress: true, d: 'Cada 
       let lh = null, rh = null; mon.traverse(o => { if (o.isBone) { if (!lh && /LeftHand$/i.test(o.name)) lh = o; if (!rh && /RightHand$/i.test(o.name)) rh = o; } });
       const pole = new TH.Group(), pm = Mt(0xd9b77a, { roughness: .6 }); pole.add(mesh(new TH.CylinderGeometry(.035, .035, 2.8, 8), pm)); for (const sy of [-1.4, 1.4]) pole.add(mesh(new TH.SphereGeometry(.07, 10, 8), Mt(parseInt(colOf(S0, i).slice(1), 16)), 0, sy, 0));
       if (lh && rh) sc.add(pole); else { pole.rotation.z = Math.PI / 2; pole.position.y = .8; piv.add(pole); }
-      P.push({ piv, mon, pole, lh, rh, dir: new TH.Vector3(1, 0, 0), a: 0, v: 0, pts: 0, wob: 0, out: false, cpu: cpu(S0, i), skill: G.FZ_K(cpu(S0, i), 'g', rnd(.76, .9)), cd: 0 }); }
+      P.push({ piv, mon, pole, lh, rh, dir: new TH.Vector3(1, 0, 0), a: 0, v: 0, pts: 0, wob: 0, cpu: cpu(S0, i), skill: G.FZ_K(cpu(S0, i), 'g', rnd(.76, .9)), cd: 0 }); }
     // ráfagas iguales para los dos: aviso 0.8 s antes
     const gusts = []; let tt = 1.6; while (tt < 25) { const dir = rand() < .5 ? -1 : 1, str = .9 + rand() * .9 + tt * .03, len = .6 + rand() * .8; gusts.push({ t: tt, dir, str, len }); tt += len + 1 + rand() * 1.4; }
-    const wind = el('fzv-wind', ''); P.forEach(p => { if (!p.mon.userData.tagY) p.mon.userData.tagY = 1.75; }); const tags = F.tags(st, P.map(p => p.mon), 'sm');
-    const off = vsPads(S0, [{ t: '◀' }, { t: '▶' }], (i, s) => { const p = P[i]; if (p.out || !run) return; p.v += (s ? 1 : -1) * .55; C.tone(s ? 520 : 440, 0, .05, 'sine', .03); });
+    const wind = el('fzv-wind fzv-gust', '<b></b><svg viewBox="0 0 48 28" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="4" d="M3 14h41M33 4l11 10-11 10M9 6h14M15 22h10"/></svg>');
+    wind.style.opacity = 0; let phase = ''; P.forEach(p => { if (!p.mon.userData.tagY) p.mon.userData.tagY = 1.75; }); const tags = F.tags(st, P.map(p => p.mon), 'sm fzv-balance');
+    const off = vsPads(S0, [{ t: '◀' }, { t: '▶' }], (i, s) => { const p = P[i]; if (!run) return; p.v += (s ? 1 : -1) * .55; C.tone(s ? 520 : 440, 0, .05, 'sine', .03); });
     const A = V(), B = V(), M = V(), LA = V(), UP = new TH.Vector3(0, 1, 0), XA = V();
     const grip = (p, dt) => { if (!p.lh || !p.rh) return; p.lh.getWorldPosition(A); p.rh.getWorldPosition(B); M.addVectors(A, B).multiplyScalar(.5); XA.subVectors(B, A); XA.y *= .4; const L = XA.length(), rz = p.piv.rotation.z; LA.set(Math.cos(rz), Math.sin(rz), 0); if (L > .3) { XA.normalize(); if (XA.dot(LA) < 0) XA.negate(); LA.lerp(XA, .7).normalize(); } p.dir.lerp(LA, Math.min(1, (dt || .016) * 12)).normalize(); // siempre atravesada (de lado a lado) y pasando por las manos
       p.pole.position.copy(M); p.pole.quaternion.setFromUnitVectors(UP, p.dir); };
@@ -220,22 +446,70 @@ DUEL.tronco = { n: 'El Tronco del Estanque', e: '🪵', noDress: true, d: 'Cada 
        L.forest(lx, 'sakura', L.scatter(lx, 10, -1.2, 1.2, 14, 22, 1.2, 1.6)); L.forest(lx, 'cedar', L.scatter(lx, 28, -1.1, 1.1, 30, 60, 1.3, 2)); L.forest(lx, 'maple', L.scatter(lx, 5, -1.3, 1.3, 12, 18, 1.1, 1.4), { cols: L.MOMIJI });
        if (X2 && X2.pagoda) { const pg = X2.pagoda(5, { body: 0xc8202a, roof: 0x34343c, s: 2.2 }); pg.position.copy(lx.at(-.38, 24)); pg.scale.setScalar(1.25); sc.add(pg); }
        L.torii(lx, ...[lx.at(.42, 19)].map(v => [v.x, v.z])[0], 2.2, Math.atan2(-lx.b.x, -lx.b.z)); } }
-     P.forEach(p => grip(p, 1)); await C.countdown(); run = true; const ck = F.clock(25); const done = [];
-    await F.runLoop(st, (t, dt) => { ck.set(t); const g = gusts.find(g => t >= g.t - .8 && t < g.t + g.len), on = g && t >= g.t;
-      wind.textContent = g ? (on ? (g.dir > 0 ? '🌸🍁 ➡️ ¡VIENTO!' : '⬅️ 🍁🌸 ¡VIENTO!') : (g.dir > 0 ? '🌸 ➡️' : '⬅️ 🌸')) : ''; wind.style.opacity = g ? 1 : 0;
+    P.forEach(p => grip(p, 1)); await C.countdown();
+    let order = null, seconds = 25;
+    const clock = el('fz-clock', '');
+    const play = (t, dt) => {
+      const remaining = String(Math.max(0, Math.ceil(seconds - t)));
+      if (clock.textContent !== remaining) clock.textContent = remaining;
+      const g = gusts.find(g => t >= g.t - .8 && t < g.t + g.len), on = g && t >= g.t;
+      const state = g ? (on ? 'live' : 'ready') + g.dir : '';
+      if (state !== phase) {
+        phase = state; wind.style.opacity = g ? 1 : 0;
+        wind.classList.toggle('left', !!g && g.dir < 0); wind.classList.toggle('live', !!on);
+        wind.firstChild.textContent = on ? '¡Viento!' : 'Se acerca';
+      }
       kois.forEach(k => { k.a += k.w * dt; const x = Math.cos(k.a) * k.R, z = k.cz + Math.sin(k.a) * k.R * .8, vx = -Math.sin(k.a) * k.R * k.w, vz = Math.cos(k.a) * k.R * .8 * k.w; k.f.position.set(x, k.y + Math.sin(t * 2 + k.R) * .02, z); k.f.rotation.y = Math.atan2(vx, vz); k.f.userData.wag(t, k.sp); }); // siempre de frente hacia donde nadan
       const wx = on ? g.dir * (2.5 + g.str * 2) : .5; leaves.forEach(l => { const u = l.userData; l.position.x += (wx + Math.sin(t + u.s) * .4) * dt; l.position.y -= u.fall * dt * (on ? .4 : 1); l.position.z += Math.cos(t * .7 + u.s) * .3 * dt; l.rotation.set(t * u.r[0] + u.s, t * u.r[1], t * u.r[2]);
         if (l.position.y < .35 || l.position.x > 13 || l.position.x < -13) { l.position.set(wx > 0 ? rnd(-13, -6) : rnd(6, 13), rnd(3, 6.5), rnd(-8, 5)); } });
-      P.forEach((p, i) => { grip(p, dt); if (p.out) return; const f = on ? g.dir * g.str : 0; p.v += (p.a * 1.6 + f + Math.sin(t * 2.3 + i) * .25) * dt; p.v *= Math.pow(.55, dt); p.a += p.v * dt; p.wob += Math.abs(p.a) * dt;
+      P.forEach((p, i) => { grip(p, dt); const prev = p.a, f = on ? g.dir * g.str : 0; p.v += (p.a * 1.6 + f + Math.sin(t * 2.3 + i) * .25) * dt; p.v *= Math.pow(.55, dt); p.a += p.v * dt; p.wob += Math.abs(p.a) * dt;
         // la compu juega de verdad: ve tarde, se equivoca a veces y puede caerse
         if (p.cpu) { p.cd -= dt; if (p.cd <= 0) { const sk = p.skill, see = p.a + p.v * (.2 + sk * .25) + (on ? g.dir * .08 * sk : 0) + rnd(-.18, .18) * (1.2 - sk); if (Math.abs(see) > rnd(.1, .28) && Math.random() >= (1 - sk) * .25) { const k = Math.random() < (1 - sk) * .12 ? -1 : 1; p.v -= k * Math.sign(see) * .55; C.tone(k > 0 ? 480 : 300, 0, .04, 'sine', .02); } p.cd = rnd(.2, .4) * (1.55 - sk); } }
         p.piv.rotation.z = -p.a * .9; p.mon.userData.lean = p.a * .3;
-        if (Math.abs(p.a) > 1) { p.out = true; done.push(i); C.sfx.fall(); const s = Math.sign(p.a); st.tween(600, (k) => { p.piv.position.x = LX[i] + s * k * 1; p.piv.position.y = .8 - k * 1.4; p.piv.rotation.z = -s * (.9 + k * 1.2); }).then(() => { st.burst(p.piv.position.clone().setY(.4), ['#3dd6ff', '#fff'], 34, { spd: 5, g: 6 }); C.tone(180, 0, .4, 'triangle', .12, 60); });
-          C.banner(`💦 ¡${C.esc(S0.pl[i].name)} cayó al estanque!`, 900, 'bad'); } tags.set(i, p.out ? '💦' : Math.abs(p.a) > .6 ? '😱' : '🙂'); });
-      tags.place(); return t >= 25 || done.length; });
-    run = false; wind.remove(); ck.rm(); off(); await sleep(800);
-    if (done.length) { P[1 - done[0]].pts = 1; } else { P.forEach(p => p.pts = -p.wob); await C.banner('¡Los dos aguantaron! Gana quien se tambaleó menos', 1500); }
-    const w = P[0].pts > P[1].pts ? 0 : 1; await winFx(st, P, w); tags.rm(); return end(P); } };
+        // Fracción del fotograma en la que se cruzó el borde. No gana por turno de iteración.
+        p.cross = Math.abs(p.a) > 1 ? (Math.sign(p.a) - prev) / (p.a - prev) : Infinity;
+        const tilt = Math.round(50 + Math.max(-1, Math.min(1, p.a)) * 50);
+        if (p.tilt !== tilt) { p.tilt = tilt; p.track.style.setProperty('--tilt', tilt + '%'); }
+      });
+      tags.place(); order = pondOrder(P, t >= seconds); return !!order;
+    };
+    do {
+      P.forEach((p, i) => {
+        tags.set(i, `<span class="fzv-track" id="fzv-tilt-${i}" style="--tilt:50%"><i></i></span>`);
+        p.track = document.getElementById('fzv-tilt-' + i);
+      });
+      run = true; await F.runLoop(st, play); run = false; wind.style.opacity = 0; phase = '';
+      if (order && !order.length) {
+        seconds = 3; clock.textContent = '3';
+        gusts.splice(0, gusts.length, { t: 1, len: 1, dir: rand() < .5 ? -1 : 1, str: 1.6 });
+        P.forEach((p, i) => {
+          p.a = p.v = p.wob = p.cd = p.piv.rotation.z = p.mon.userData.lean = 0;
+          p.tilt = null; grip(p, 1); tags.set(i, 'Empate');
+        });
+        tags.place(); await C.banner('¡Empate!<small>Otra ráfaga · 3 segundos</small>', 1300);
+      }
+    } while (order && !order.length);
+    wind.remove(); clock.remove(); off();
+    if (!order) { tags.rm(); throw new Error('Duelo del estanque interrumpido'); }
+    const [w, l] = order, loser = P[l], fallen = Number.isFinite(loser.cross);
+    P.forEach(p => { p.pole.visible = false; });
+    tags.set(w, ''); tags.set(l, '');
+    const tilt = P[w].piv.rotation.z;
+    const settle = st.tween(420, k => { P[w].piv.rotation.z = tilt * (1 - k) ** 2; P[w].mon.userData.lean = -P[w].piv.rotation.z / 3; });
+    if (fallen) {
+      C.sfx.fall(); const side = Math.sign(loser.a);
+      await st.tween(600, k => {
+        loser.piv.position.x = LX[l] + side * k;
+        loser.piv.position.y = .8 - k * 1.4;
+        loser.piv.rotation.z = -side * (.9 + k * 1.2);
+      });
+      st.burst(loser.piv.position.clone().setY(.4), ['#3dd6ff', '#fff'], 34, { spd: 5, g: 6 });
+      C.tone(180, 0, .4, 'triangle', .12, 60);
+      await C.banner(`¡${C.esc(S0.pl[l].name)} cayó al estanque!`, 900, 'bad');
+    } else {
+      await C.banner(`¡Los dos aguantaron!<small>${C.esc(S0.pl[w].name)} se tambaleó menos</small>`, 1500);
+    }
+    await settle; tags.set(w, '¡Victoria!'); tags.place(); await winFx(st, P, w); tags.rm(); return order; } };
 
 // ===================== VS 4) Kaiten sushi (armar la tabla en orden y entregarla) =====================
 // Cada quien arma su tabla de sushi EN ORDEN: atrapa con 🥢 el sushi que sigue cuando pasa por su círculo.
@@ -259,7 +533,7 @@ if (!document.getElementById('fzsushi-css')) { const s = document.createElement(
 .fzv-order.su span.ok{opacity:.35;text-decoration:line-through}.fzv-order.su span.nx{transform:scale(1.15);background:#fff;border-color:var(--k);box-shadow:0 0 10px var(--k)}
 .fzsu-pen{position:absolute;font:900 30px system-ui;color:#fff;background:#e0262e;border:3px solid #fff;border-radius:16px;padding:4px 12px;transform:translate(-50%,-50%);pointer-events:none;animation:fzsuPen 1.2s ease-out forwards;z-index:8}
 @keyframes fzsuPen{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-140%) scale(1)}}`; document.head.appendChild(s); }
-DUEL.sushi = { n: 'Kaiten Sushi', e: '🍣', noDress: true, d: 'Arma tu <b>tabla de sushi en orden</b>. Arriba ves tu pedido (1, 2, 3…) y en tu tabla los lugares vacíos. Cuando el sushi que <b>sigue</b> pase por tu círculo, toca 🥢. Tabla completa: Tanuki se la lleva y empiezas otra. Si agarras uno equivocado pierdes <b>2 segundos</b>. ¡Gana quien entregue más tablas en 50 s!', how: () => '🥢 Atrapa el que sigue',
+DUEL.sushi = { n: 'Kaiten Sushi', e: '🍣', noDress: true, d: 'Arma tu <b>tabla de sushi en orden</b>. Arriba ves tu pedido (1, 2, 3…) y en tu tabla los lugares vacíos. Cuando el sushi que <b>sigue</b> pase por tu círculo, toca los palillos. Tabla completa: Tanuki se la lleva y empiezas otra. Si agarras uno equivocado pierdes <b>2 segundos</b>. ¡Gana quien entregue más tablas en 50 s!', how: () => 'Atrapa el que sigue',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, FX2 = G.FZ_FX2; const sc = st.newScene('#ffcf8a', '#ffe6c4', '#fff7ea'); st.setScene(sc);
     // restaurante de sushi: piso de madera, pared con noren, faroles chōchin, cortina y barra
     const fl = mesh(new TH.PlaneGeometry(80, 80), Mt(0xa8763e, { roughness: .8 })); fl.rotation.x = -Math.PI / 2; sc.add(fl); for (let x = -20; x <= 20; x += 1.2) { const ln = mesh(new TH.BoxGeometry(.03, .01, 80), Mt(0x7a5228)); ln.position.set(x, .005, 0); sc.add(ln); }
@@ -293,26 +567,34 @@ DUEL.sushi = { n: 'Kaiten Sushi', e: '🍣', noDress: true, d: 'Arma tu <b>tabla
       g.position.set(p.sx, .9, -.9); g.rotation.y = (p.sx < 0 ? 1 : -1) * .35; g.scale.setScalar(.01); sc.add(g); st.tween(320, (k) => g.scale.setScalar(Math.max(.01, k * 1.3))); p.board = { g, slots, o }; p.got = 0; };
     const mkPlate = (v) => { const g = new TH.Group(); if (VP()) { const pp = VP().plate(NETA[v].c); pp.position.y = -.04; g.add(pp); g.add(new TH.Group()); } else { const pl = mesh(new TH.CylinderGeometry(.44, .32, .08, 28), Mt(0xffffff, { roughness: .4 })); g.add(pl); const rim = mesh(new TH.TorusGeometry(.42, .04, 6, 28), Mt(NETA[v].c)); rim.rotation.x = Math.PI / 2; rim.position.y = .04; g.add(rim); } const s = sushi3d(v); s.position.y = .05; s.scale.setScalar(1.25); g.add(s); g.userData.v = v; return g; };
     const ords = P.map((p, i) => el('fzv-order su ' + (i ? 'r' : 'l'), '', colOf(S0, i)));
-    const showOrd = () => P.forEach((p, i) => { const o = p.board.o; ords[i].innerHTML = `<b>${ICO('geta') || '🍱'} ${p.done}</b>` + o.map((v, k) => `<span class="${k < p.got ? 'ok' : k === p.got ? 'nx' : ''}" style="--k:${NETA[v].c}"><i></i>${k + 1} ${NETA[v].n}</span>`).join(''); });
+    const showOrd = () => P.forEach((p, i) => { if (!p.board) return; const o = p.board.o; ords[i].innerHTML = `<b>${ICO('geta') || 'Tablas'} ${p.done}</b>` + o.map((v, k) => `<span class="${k < p.got ? 'ok' : k === p.got ? 'nx' : ''}" style="--k:${NETA[v].c}"><i></i>${k + 1} ${NETA[v].n}</span>`).join(''); });
     P.forEach(p => newBoard(p)); showOrd(); P.forEach(p => { if (!p.mon.userData.tagY) p.mon.userData.tagY = 1.75; }); const tags = F.tags(st, P.map(p => p.mon), 'sm');
     const pen = (i) => { const v = P[i].mon.getWorldPosition(new TH.Vector3()).setY(2.4).project(st.cam), r = st.r.domElement.getBoundingClientRect(); const d = document.createElement('div'); d.className = 'fzsu-pen'; d.textContent = '−2 s'; d.style.left = (r.left + (v.x + 1) / 2 * r.width) + 'px'; d.style.top = (r.top + (1 - v.y) / 2 * r.height) + 'px'; ov().appendChild(d); setTimeout(() => d.remove(), 1300); };
-    let run = false, spawnT = 0, tb = 0;
-    const deliver = async (i) => { const p = P[i], b = p.board; p.board = null; p.done++; p.pts = p.done; C.sfx.fan && C.sfx.fan(); st.confetti && st.confetti(b.g.position.clone().setY(2), 24);
+    let run = false, spawnT = 0, tb = 0, extra = null;
+    const deliver = async (i) => { const p = P[i], b = p.board; p.board = null; p.got = 0; p.done++; p.pts = p.done; C.sfx.fan && C.sfx.fan(); st.confetti && st.confetti(b.g.position.clone().setY(2), 24);
       const a = b.g.position.clone(), z = new TH.Vector3((i ? 1 : -1) * .9, 1.75, -6.2); tags.set(i, `${ICO('geta')} ¡Tabla ${p.done}!`); tags.place();
       await st.tween(650, (k) => { b.g.position.lerpVectors(a, z, k); b.g.position.y += Math.sin(k * Math.PI) * 2.2; b.g.rotation.y = k * Math.PI * 2; });
       tb = 1; act(p.mon, 'cheer', 1.2); C.sfx.coin(5); st.burst(z.clone().setY(1.6), ['#ffd45a', colOf(S0, i), '#fff'], 22, { spd: 3 }); sc.remove(b.g);
       const sp = mesh(new TH.CylinderGeometry(.3, .24, .07, 20), Mt(colOf(S0, i))); sp.position.set((i ? 1 : -1) * 1.45, 1.74 + p.stack.length * .08, -5.9); sc.add(sp); p.stack.push(sp);
       if (run) { p.oi++; newBoard(p); showOrd(); tags.set(i, `${ICO('geta')} ${p.done}`); tags.place(); } };
-    const grab = (i) => { const p = P[i]; if (!run || p.stun > 0 || p.cool > 0 || !p.board) return; p.cool = .3; const pl = p.plates.find(o => Math.abs(o.position.z - ZR) < .5 && !o.userData.taken); act(p.mon, 'jump', .5);
+    const grab = (i) => {
+      if (extra) {
+        if (extra.open && extra.error[i] === Infinity) {
+          extra.error[i] = Math.abs(extra.z - ZR); C.sfx.hit();
+          tags.set(i, extra.error[i] < .5 ? '¡Dentro!' : 'Fuera del aro'); tags.place();
+        }
+        return;
+      }
+      const p = P[i]; if (!run || p.stun > 0 || p.cool > 0 || !p.board) return; p.cool = .3; const pl = p.plates.find(o => Math.abs(o.position.z - ZR) < .5 && !o.userData.taken); act(p.mon, 'jump', .5);
       if (!pl) { C.tone(220, 0, .06, 'sine', .03); return; } pl.userData.taken = true; const v = pl.userData.v, b = p.board;
       if (v === b.o[p.got]) { const k = p.got++, s = b.slots[k], piece = pl.children[2]; C.sfx.coin(p.got); st.burst(pl.position.clone().setY(1.4), ['#ffd45a', '#fff'], 14, { spd: 3 });
         const from = pl.position.clone().setY(1.1), to = new TH.Vector3(); s.sl.getWorldPosition(to); pl.remove(piece); sc.add(piece); piece.position.copy(from); piece.scale.setScalar(1.25);
         st.tween(140, (q) => pl.scale.setScalar(1 - q)).then(() => { sc.remove(pl); ((_i) => _i >= 0 && p.plates.splice(_i, 1))(p.plates.indexOf(pl)); });
         st.tween(380, (q) => { piece.position.lerpVectors(from, to, q); piece.position.y += Math.sin(q * Math.PI) * 1.1; piece.scale.setScalar(1.25 - q * .25); }).then(() => { if (p.board !== b) { sc.remove(piece); return; } sc.remove(piece); s.sl.remove(s.gh); piece.position.set(0, 0, 0); piece.scale.setScalar(1); s.sl.add(piece); });
-        showOrd(); if (p.got >= b.o.length) deliver(i); }
+        showOrd(); if (p.got >= b.o.length) p.delivery = deliver(i); }
       else { p.stun = 2; C.sfx.lose(); act(p.mon, 'fall', 1.4); pen(i); tags.set(i, `¡Ese no! Sigue: ${NETA[b.o[p.got]].n}`); tags.place(); st.shake && st.shake(.25);
         const v0 = pl.position.clone(); st.tween(700, (q) => { pl.position.set(v0.x + (i ? 1 : -1) * q * 1.6, v0.y + Math.sin(q * Math.PI) * 1.2 - q * q * 1.1, v0.z + q * .4); pl.rotation.z = q * 6; }).then(() => { sc.remove(pl); const k = p.plates.indexOf(pl); if (k >= 0) p.plates.splice(k, 1); }); } };
-    const off = vsPads(S0, [{ t: ICO('hashi') || '🥢' }], grab);
+    const off = vsPads(S0, [{ t: ICO('hashi') || 'Atrapar' }], grab);
     if (VP()) P.forEach((p, i) => { const r = p.ring; r.material = new TH.MeshBasicMaterial({ color: colOf(S0, i), transparent: true, opacity: .85 }); r.geometry = new TH.TorusGeometry(.6, .035, 8, 48); const gl = mesh(new TH.RingGeometry(.4, .62, 48), new TH.MeshBasicMaterial({ color: colOf(S0, i), transparent: true, opacity: .18, depthWrite: false, side: 2 })); gl.rotation.x = -Math.PI / 2; gl.position.set(p.x, .9, ZR); sc.add(gl); });
     if ((st.cam.aspect || 1.5) >= 1.25) vlook(st, new TH.Vector3(0, 1.6, -3.9), 11.2, 5.2); else vlook(st, new TH.Vector3(0, .9, -3.2), 9.5, 4.6); st.camP.copy(st.camT); tags.place();
     // explicación paso a paso antes de empezar
@@ -327,11 +609,49 @@ DUEL.sushi = { n: 'Kaiten Sushi', e: '🍣', noDress: true, d: 'Arma tu <b>tabla
         if (p.cpu && p.stun <= 0 && p.board) { const pl = p.plates.find(o => !o.userData.taken && Math.abs(o.position.z - ZR) < .25); if (pl && pl !== p.seen) { p.seen = pl; const ok = pl.userData.v === p.board.o[p.got]; if (ok ? Math.random() < G.FZ_P(p.cpu, .72) : Math.random() < G.FZ_P(p.cpu, .07)) setTimeout(() => grab(i), G.FZ_T(p.cpu, rnd(60, 160))); } }
         if (p.stun <= 0 && p.stun > -dt * 1.5 && p.board) { tags.set(i, `${ICO('geta')} ${p.done}`); } if (p.conv) p.conv.userData.tick(SPD * dt); });
       tags.place(); return t > TL; });
-    run = false; ck.rm(); off(); await sleep(800); ords.forEach(o => o.remove());
-    let win = P[0].done === P[1].done ? (P[0].got === P[1].got ? ri(2) : P[0].got > P[1].got ? 0 : 1) : P[0].done > P[1].done ? 0 : 1; P[win].pts = 100;
-    C.banner(`¡${C.esc(S0.pl[win].name)} entregó ${P[win].done} tablas!`, 1400); await winFx(st, P, win); tags.rm(); P.forEach(p => p.conv && p.conv.userData.dispose()); return end(P); } };
+    run = false; ck.rm(); await Promise.all(P.map(p => p.delivery)); ords.forEach(o => o.remove());
+    const tables = P[0].done - P[1].done, pieces = P[0].got - P[1].got;
+    let advantage = tables || pieces;
+    P.forEach((p, i) => tags.set(i, `${ICO('geta')} ${p.done} · ${p.got} en curso`)); tags.place();
+    let reason = tables ? 'por tablas entregadas' : 'por piezas en curso';
+    if (!advantage) {
+      // Una pieza idéntica en cada cinta. Ambos tienen una pulsación para acertar al centro.
+      const v = ri(NETA.length), plates = P.map(p => {
+        p.plates.forEach(o => sc.remove(o)); p.ring.material.color.set(0xffcb37);
+        const plate = mkPlate(v); plate.position.set(p.x, .95, ZR - 4); sc.add(plate); return plate;
+      });
+      extra = { open: false, error: [Infinity, Infinity], z: ZR - 4 };
+      await C.banner('Desempate · Toca una vez al centro del aro', 1700);
+      extra.open = true;
+      const aim = P.map(p => p.cpu ? G.FZ_T(p.cpu, rnd(-180, 180)) / 1000 : 0);
+      await F.runLoop(st, t => {
+        extra.z = ZR - 4 + t * 2;
+        plates.forEach((o, i) => {
+          if (extra.error[i] !== Infinity) return;
+          o.position.z = extra.z;
+          if (P[i].cpu && t >= 2 + aim[i]) grab(i);
+        });
+        return t >= 3 || extra.error.every(Number.isFinite);
+      });
+      extra.open = false;
+      const [x, y] = extra.error;
+      advantage = x === y ? 0 : y - x;
+      reason = advantage ? 'por precisión' : 'por sorteo tras empatar';
+    }
+    off();
+    const win = advantage ? (advantage > 0 ? 0 : 1) : ri(2);
+    await C.banner(`${C.esc(S0.pl[win].name)} gana ${reason}`, 1400);
+    await winFx(st, P, win); tags.rm(); P.forEach(p => p.conv && p.conv.userData.dispose()); return [win, 1 - win]; } };
 
 // ===================== VS 5) Trompos de festival (palanca, empujar fuera) =====================
+// Fracción exacta del paso en que el centro cruza la circunferencia o se agota el giro.
+const topExit = (p, R) => {
+  const dx = p.x - p.x0, dz = p.z - p.z0, a = dx * dx + dz * dz;
+  const b = p.x0 * dx + p.z0 * dz, c = p.x0 ** 2 + p.z0 ** 2 - R * R;
+  const edge = a > 0 && p.x ** 2 + p.z ** 2 > R * R ? (-b + Math.sqrt(Math.max(0, b * b - a * c))) / a : Infinity;
+  const stop = p.spin <= 0 ? p.spin0 / (p.spin0 - p.spin) : Infinity;
+  p.exit = Math.min(edge, stop); p.fell = edge < stop;
+};
 DUEL.koma = { n: 'Trompos de Festival', e: '🌀', noDress: true, d: 'Primero lanza tu trompo: toca cuando la barra esté en lo verde para que gire con más fuerza. Luego muévelo con ◀ ▶ y choca al otro para sacarlo del plato. Pierde quien salga del plato o se quede sin vueltas.', how: () => '◀ ▶ Empuja al otro',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const sc = st.newScene('#2a1a4a', '#6b4aa8', '#ffcf8a'); st.setScene(sc); F.floor(sc, 0x5a3a2a, 80);
     if (!VP()) { for (let k = -5; k <= 5; k++) sc.add(lantern(k * 1.6, 3.8 + Math.cos(k * .5) * .4, -4, .9)); for (let k = 0; k < 14; k++) sc.add(sprite('✨', .4, rnd(-10, 10), rnd(5, 9), rnd(-12, -6))); }
@@ -357,20 +677,45 @@ DUEL.koma = { n: 'Trompos de Festival', e: '🌀', noDress: true, d: 'Primero la
     bars.forEach(b => b.remove()); P.forEach(p => act(p.mon, 'cheer', 1)); await C.banner('<b class="big">¡Go-shoot!</b>', 700, 'cd'); C.sfx.go && C.sfx.go(); phase = 'go'; const ck = F.clock(30);
     P.forEach((p, i) => { p.vx = (i ? -1 : 1) * .8; p.vz = rnd(-.4, .4); });
     let loser = -1; await F.runLoop(st, (t, dt) => { ck.set(t);
-      P.forEach((p, i) => { if (p.out) return; const q = P[1 - i];
+      P.forEach((p, i) => { p.x0 = p.x; p.z0 = p.z; p.spin0 = p.spin; const q = P[1 - i];
         if (p.cpu) { p.cd = (p.cd || 0) - dt; if (p.cd <= 0) { p.cd = rnd(.25, .5); const dx = q.x - p.x, r = Math.hypot(p.x, p.z); p.inp = r > R * .72 ? -Math.sign(p.x) : (Math.random() < G.FZ_P(p.cpu, .8) ? Math.sign(dx) : 0); } }
         // control: ◀ ▶ mueve en el eje de la pantalla; un poco de atracción al centro (plato cóncavo)
         p.vx += p.inp * 3 * dt - p.x * .8 * dt; p.vz += -p.z * 1.1 * dt + Math.sin(t * 2.2 + i * 2) * .5 * dt; p.vx *= Math.pow(.6, dt); p.vz *= Math.pow(.6, dt);
         p.x += p.vx * dt; p.z += p.vz * dt; p.spin -= dt * (.022 + Math.hypot(p.vx, p.vz) * .004); });
       const a = P[0], b = P[1], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
-      if (d < 1.0 && !a.out && !b.out) { const nx = dx / d, nz = dz / d, rel = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz; if (rel > 0) { const ka = .55 + b.spin * .6, kb = .55 + a.spin * .6; a.vx -= rel * nx * ka; a.vz -= rel * nz * ka; b.vx += rel * nx * kb; b.vz += rel * nz * kb; a.spin -= .03; b.spin -= .03; C.sfx.bump(); st.burst(new TH.Vector3((a.x + b.x) / 2, .9, (a.z + b.z) / 2), ['#fff', '#ffd45a'], 12, { spd: 4 }); a.mon.userData.hitK = .6; b.mon.userData.hitK = .6; }
+      if (d < 1.0 && !a.out && !b.out) { const nx = d ? dx / d : 1, nz = d ? dz / d : 0, rel = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz; if (rel > 0) { const ka = .55 + b.spin * .6, kb = .55 + a.spin * .6; a.vx -= rel * nx * ka; a.vz -= rel * nz * ka; b.vx += rel * nx * kb; b.vz += rel * nz * kb; a.spin -= .03; b.spin -= .03; C.sfx.bump(); st.burst(new TH.Vector3((a.x + b.x) / 2, .9, (a.z + b.z) / 2), ['#fff', '#ffd45a'], 12, { spd: 4 }); a.mon.userData.hitK = .6; b.mon.userData.hitK = .6; }
         const push = (1.0 - d) / 2; a.x -= nx * push; a.z -= nz * push; b.x += nx * push; b.z += nz * push; }
-      P.forEach((p, i) => { p.g.rotation.y += dt * (8 + p.spin * 30); const wob = Math.max(0, .35 - p.spin) * 1.6; p.g.rotation.z = Math.sin(t * 9) * wob; p.g.rotation.x = Math.cos(t * 9) * wob; p.g.position.set(p.x, .52, p.z);
-        tags.set(i, `${ICO('koma')} ${Math.max(0, Math.round(p.spin * 100))}%`); p.g.userData.fx && p.g.userData.fx(p.out ? 0 : p.spin, t);
-        if (loser < 0 && Math.hypot(p.x, p.z) > R) { loser = i; p.out = true; C.sfx.fall(); const s = new TH.Vector3(p.x, 0, p.z).normalize(); st.tween(500, (k) => { p.g.position.addScaledVector(s, .06); p.g.position.y = .52 - k * .5; p.g.rotation.z += .1; }); C.banner(`¡El trompo de ${C.esc(S0.pl[i].name)} salió del plato!`, 1000, 'bad'); }
-        if (loser < 0 && p.spin <= 0) { loser = i; p.out = true; C.tone(300, 0, .5, 'triangle', .08, 90); st.tween(500, (k) => { p.g.rotation.z = k * 1.3; p.g.position.y = .52 - k * .1; }); C.banner(`¡El trompo de ${C.esc(S0.pl[i].name)} dejó de girar!`, 1000, 'bad'); } });
-      tags.place(); return loser >= 0 || t > 30; });
-    ck.rm(); off(); phase = 'end'; if (loser < 0) loser = P[0].spin < P[1].spin ? 0 : 1; P[1 - loser].pts = 1; P.forEach(p => p.g.userData.fx && p.g.userData.fx(0, 0)); await sleep(600); await winFx(st, P, 1 - loser); tags.rm(); P.forEach(p => p.g.userData.dispose && p.g.userData.dispose()); dishG && dishG.userData.dispose(); return end(P); } };
+      P.forEach((p, i) => {
+        topExit(p, R);
+        p.g.rotation.y += dt * (8 + p.spin * 30); const wob = Math.max(0, .35 - p.spin) * 1.6;
+        p.g.rotation.z = Math.sin(t * 9) * wob; p.g.rotation.x = Math.cos(t * 9) * wob; p.g.position.set(p.x, .52, p.z);
+        const pct = Math.max(0, p.spin * 100).toFixed(1);
+        tags.set(i, `${ICO('koma')} ${pct}%${Math.hypot(p.x, p.z) > R * .86 ? ' · Borde' : ''}`);
+        p.g.userData.fx && p.g.userData.fx(p.spin, t);
+      });
+      tags.place();
+      const crossing = Number.isFinite(Math.min(a.exit, b.exit));
+      if (!crossing && t < 30) return false;
+      const simultaneous = !crossing || Math.abs(a.exit - b.exit) < 1e-7;
+      const diff = simultaneous ? a.spin - b.spin : a.exit - b.exit;
+      loser = diff ? (diff < 0 ? 0 : 1) : ri(2);
+      if (simultaneous) {
+        C.banner(diff ? 'Decide el giro restante' : 'Giro idéntico · Sorteo de desempate', 1000);
+      } else {
+        const p = P[loser], name = C.esc(S0.pl[loser].name);
+        if (p.fell) {
+          C.sfx.fall(); const start = p.g.position.clone(), dir = new TH.Vector3(p.x, 0, p.z).normalize(), rot = p.g.rotation.z;
+          st.tween(500, k => { p.g.position.copy(start).addScaledVector(dir, 1.8 * k); p.g.position.y = .52 - k * .5; p.g.rotation.z = rot + 3 * k; });
+          C.banner(`¡El trompo de ${name} salió del plato!`, 1000, 'bad');
+        } else {
+          C.tone(300, 0, .5, 'triangle', .08, 90);
+          st.tween(500, k => { p.g.rotation.z = k * 1.3; p.g.position.y = .52 - k * .1; });
+          C.banner(`¡El trompo de ${name} dejó de girar!`, 1000, 'bad');
+        }
+      }
+      return true;
+    });
+    ck.rm(); off(); phase = 'end'; P[1 - loser].pts = 1; P.forEach(p => p.g.userData.fx && p.g.userData.fx(0, 0)); await sleep(600); await winFx(st, P, 1 - loser); tags.rm(); P.forEach(p => p.g.userData.dispose && p.g.userData.dispose()); dishG && dishG.userData.dispose(); return end(P); } };
 
 // ===================== VS 6) Hata-age: sube la bandera correcta =====================
 DUEL.hata = { n: '¡Arriba la Roja!', e: '🚩', noDress: true, d: 'Juego clásico japonés de banderas. Tanuki sube la bandera ROJA o la BLANCA: toca rápido tu botón del mismo color. ¡Ojo! A veces Tanuki solo amaga y la baja: si tocas, pierdes el punto. Gana quien llegue a 5.', how: () => '🟥 ⬜ El mismo color',

@@ -432,3 +432,19 @@ En fiesta-cesped.js redibujé las flores con pétalos y hojas de distintas forma
 ## 2026-12-21 · [PR #432](https://github.com/bregmar/Kotodama/pull/432) · Fiesta · Nubes con volumen y cielo continuo en los diez tableros
 
 Fiesta. Revisé los diez paisajes de #420 y actualicé la textura compartida en fiesta-fx.js. Kasuga recupera un cielo continuo y el resto gana nubes con volumen. Claude, integrar tras #420 y comprobar la rotación y el rendimiento en iPad, sobre todo en Kinkaku-ji y Katsuō-ji. Faltaron recursos de ciervo, kitsune y senbei en el barrido aislado.
+## 2026-12-21 · [PR #405](https://github.com/bregmar/Kotodama/pull/405) · Fiesta · Desempate justo y equilibrio visible en El Tronco del Estanque
+
+Unifiqué el resultado de El Tronco del Estanque con la celebración y el premio. Añadí desempate de tres segundos, indicador de equilibrio y dirección del viento. Probé 288 combinaciones de decisión y un empate seguido de caída simultánea en Chromium. Claude, falta probar en iPad con dos controles y verificar la vuelta al tablero.
+
+## 2026-12-21 · [PR #408](https://github.com/bregmar/Kotodama/pull/408) · Fiesta · Vuelo cercano y aterrizaje de los aviones de papel
+
+En fiesta-minis-vs.js el duelo avion acerca ambos aviones tras soltar, añade relieve y sellos al papel, viento y redoble sincronizados y vuelta al encuadre inicial. Tres tamaños en Chromium con darumas, potencia mínima frente a máxima y movimiento reducido. Misma puntuación que antes. Claude, integrar después de #405, con el cambio de estilo fzv-gliding y los auxiliares junto a DUEL.avion. Pendiente probar audio, mandos y rendimiento en iPad.
+
+## 2026-12-21 · [PR #415](https://github.com/bregmar/Kotodama/pull/415) · Fiesta · Resolver el último golpe y los desempates de cuatro duelos
+
+Cuatro duelos en fiesta-minis-vs.js y fiesta-minis-hata.js. El último frijol cuenta, sushi distingue piezas parciales y desempata por precisión, trompos interpola las salidas, banderas añade una señal sin amago y corrige el bloqueo a cero. Probado en Chromium con tiempos y posiciones controlados. Claude, integrar después de #405 y #408. El núcleo exige ganador, por eso se anuncia sorteo ante igualdad total. Pendientes mandos y rendimiento en iPad físico.
+
+## 2026-12-21 · [PR #434](https://github.com/bregmar/Kotodama/pull/434) · Fiesta · Dos oni de Setsubun más amables para el duelo de las ventanas
+
+- Redibujé los dos oni de Setsubun en `fiesta-mascaras.js` y mejoré las casas, señales, entrada, giro, impacto y sonidos de ¡Fuera, Oni! en `fiesta-minis-vs.js`. Pruebas de acierto, bloqueo y último lanzamiento con capturas en tres formatos.
+- Para Claude, integrar después de #415. Conservar el modelo rojo compartido con Onigokko y revisar allí el encaje. Pendientes en iPad físico la escucha, el mando y el rendimiento.
