@@ -737,7 +737,6 @@ const pjStep = async (i, to, last) => { const TH = T(), p = S.pl[i], o = p.obj, 
   const pv = S._wPrev || a.clone().sub(b.clone().sub(a)), nn = !last ? (S._wNx != null ? S._wNx : nexts(to)[0]) : null, nq = nn != null ? S.pts[nn] : null;
   const c3 = nq ? new TH.Vector3(nq.x, .3 + tileY(nn), nq.z) : b.clone().add(b.clone().sub(a)); S._wPrev = a.clone();
   const cr = (p0, p1, p2, p3, t, out) => { const t2 = t * t, t3 = t2 * t; ['x', 'y', 'z'].forEach(c => { out[c] = .5 * (2 * p1[c] + (-p0[c] + p2[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t2 + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * t3); }); return out; };
-  const SPD = S.walkSpd || 3.6, ms = Math.max(420, len / SPD * 1000) * (first || last ? 1.25 : 1);
   const pace = first && last ? t => t * t * (3 - 2 * t) : first ? walkStart : last ? walkStop : t => t;
   const tmp = new TH.Vector3(), tan = new TH.Vector3(), cam = walkCam();
   // La tangente recoge también el rodeo. Sin impulso lateral al entrar o salir.
@@ -745,15 +744,37 @@ const pjStep = async (i, to, last) => { const TH = T(), p = S.pl[i], o = p.obj, 
     cr(pv, a, b, c3, k, v);
     if (swerve) v.addScaledVector(side, swerve * Math.sin(k * Math.PI) ** 2);
   };
+  // La curva no se recorre a velocidad constante si se usa el tiempo
+  // directamente. Medir el trayecto horizontal una sola vez por casilla,
+  // incluido el rodeo, y aplicar el arranque y la frenada sobre esa distancia.
+  const segments = 32, distance = new Float32Array(segments + 1);
+  tmp.copy(a);
+  for (let j = 1; j <= segments; j++) {
+    path(j / segments, tan);
+    distance[j] = distance[j - 1] + Math.hypot(tan.x - tmp.x, tan.z - tmp.z);
+    tmp.copy(tan);
+  }
+  const length = distance[segments];
+  const SPD = S.walkSpd || 3.6, ms = Math.max(420, length / SPD * 1000) * (first || last ? 1.25 : 1);
+  let cursor = 1;
+  const atDistance = k => {
+    if (k <= 0 || k >= 1 || length < .001) return k;
+    const d = length * k;
+    while (cursor < segments && distance[cursor] < d) cursor++;
+    while (cursor > 1 && distance[cursor - 1] > d) cursor--;
+    const d0 = distance[cursor - 1], span = distance[cursor] - d0;
+    return (cursor - 1 + (span > 0 ? (d - d0) / span : 0)) / segments;
+  };
   let prev = 0;
   const track = localStorage.kFzCam !== '0';
   const height = track ? (o.userData.h || 1.3) * .32 : 0;
   const seconds = ms * RIT() / 1000;
   await S.st.tween(ms, (k, t) => {
-    path(k, o.position);
+    const u = atDistance(k);
+    path(u, o.position);
     o.position.y = a.y + (b.y - a.y) * k + (o.userData.ride ? LIFT : 0);
-    path(Math.max(0, k - .02), tmp);
-    path(Math.min(1, k + .02), tan);
+    path(Math.max(0, u - .02), tmp);
+    path(Math.min(1, u + .02), tan);
     tan.sub(tmp).setY(0);
     const dt = Math.min(.08, Math.max(0, t - prev) * seconds);
     prev = t;
