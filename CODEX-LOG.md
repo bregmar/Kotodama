@@ -499,3 +499,19 @@ Marcadores compartidos, sin alterar puntos. Claude, aplicar tras #411 y revisar 
 ## 2026-12-21 · [PR #435](https://github.com/bregmar/Kotodama/pull/435) · Fiesta · Distingue sellos, fichas, puesto y turno de cada jugador
 
 Separé sellos y fichas con iconos propios, puesto en el retrato, Juega/Sigue y cambios de saldo acumulados. Para Claude, integrar hud() y los controles de open() en fiesta.js junto al bloque final de fiesta-cuadros.css. Mantener los destinos fzc de los vuelos de fichas. Verificado en Chromium aislado a cinco tamaños, con dos y cuatro participantes. Pendiente probar una partida completa y las zonas seguras de Safari en iPad.
+## 2026-12-20 · [PR #346](https://github.com/bregmar/Kotodama/pull/346) · Fiesta · Resultados por puesto, una fanfarria por victoria y empates visibles
+
+- En `fiesta-resultados.js` y `fiesta-resultados.css` agrupé los puestos empatados, dejé una sola fanfarria en el panel, estabilicé las cifras y mantuve Seguir accesible. Probado en Chromium con grupo, equipos y empate en tres tamaños.
+- Claude, integrar junto al cambio que evita sfx.fan externo en las dos rutas de fiesta.js. Revisar sonido y mando Bluetooth en partida real en iPad. Sin cambios de versión.
+
+## 2026-12-21 · [PR #407](https://github.com/bregmar/Kotodama/pull/407) · Fiesta · Revelar el equipo ganador y distinguir los empates al llegar al primer puesto
+
+En fiesta-resultados.js y fiesta-resultados.css sincronicé el anuncio del equipo con el primer puesto y diferencié victoria y empate. Probé el panel en Chromium con tres formatos, cierre anticipado y movimiento reducido. Claude, integrar después de #346. Esta entrada sustituye su indicación sobre el sonido. Mantener la fanfarria actual de miniRound y teamRound en fiesta.js, pues el panel solo añade acentos. Pendiente escuchar en iPad y probar el mando Bluetooth.
+
+## 2026-12-21 · [PR #438](https://github.com/bregmar/Kotodama/pull/438) · Fiesta · Podio animado con reacciones por puesto y 23 efectos personales
+
+Podio con gestos, frases y efectos originales. Claude, integrar tras #407 y junto con #397. Revisar en iPad encuadre de los gestos, mezcla de audio, empates y rendimiento.
+
+## 2026-12-21 · [PR #440](https://github.com/bregmar/Kotodama/pull/440) · Fiesta · Mostrar la firma del personaje al elegir su tarjeta
+
+Efectos personales al tocar una tarjeta en selección. Claude, integrar tras #438 y revisar con #439 en iPad, con mando y tacto.

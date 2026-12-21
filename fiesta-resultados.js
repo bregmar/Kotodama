@@ -10,8 +10,8 @@
 const G = K.games = K.games || {};
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const tone = (...a) => { try { G.FZK?.tone(...a); } catch (e) { } };
-const thump = (k) => { tone(110 - k * 8, 0, .3, 'sine', .16, 60); tone(660 + k * 90, 0, .09, 'triangle', .05); };
-const fanfare = () => [0, 4, 7, 12].forEach((s, j) => setTimeout(() => tone(523 * Math.pow(2, s / 12), 0, .35, 'triangle', .07), j * 85));
+// miniRound y teamRound ya tocan la fanfarria. Solo un acento corto por puesto.
+const accent = rank => tone([784, 523, 392, 330][rank] || 330, 0, rank ? .11 : .19, 'sine', rank ? .036 : .052);
 const img = (c) => G._fzImg ? G._fzImg(c) : '';
 const cut = (c) => c && c.pj ? 'img/fiesta/pj-cut/' + c.pj + '.webp' : null;
 // colores del número: oro, plata, bronce, acero
@@ -28,21 +28,319 @@ const num = (n, k) => { const id = 'fzrg' + (++uid), m = MED[Math.min(3, k)];
 const CROWN = `<svg class="fzr-crown" viewBox="0 0 64 40"><defs><linearGradient id="fzrcw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6c8"/><stop offset=".5" stop-color="#ffcf33"/><stop offset="1" stop-color="#c07a0a"/></linearGradient></defs><path d="M6 34 L3 10 L18 22 L32 4 L46 22 L61 10 L58 34 Z" fill="url(#fzrcw)" stroke="#5a3200" stroke-width="2.5" stroke-linejoin="round"/><rect x="6" y="31" width="52" height="6" rx="2" fill="url(#fzrcw)" stroke="#5a3200" stroke-width="2.5"/><circle cx="32" cy="22" r="4" fill="#ff3d5a" stroke="#5a3200" stroke-width="1.5"/><circle cx="17" cy="27" r="2.6" fill="#3dbcff" stroke="#5a3200" stroke-width="1.2"/><circle cx="47" cy="27" r="2.6" fill="#3dbcff" stroke="#5a3200" stroke-width="1.2"/></svg>`;
 const SPARK = `<svg viewBox="0 0 20 20"><path d="M10 0 C11 7 13 9 20 10 C13 11 11 13 10 20 C9 13 7 11 0 10 C7 9 9 7 10 0Z" fill="#fff8d0"/></svg>`;
 const off = () => { try { return localStorage.kFzRes === '0'; } catch (e) { return false; } };
+// Motivos dibujados en unidades de retrato. El tono comparte el interruptor de efectos.
+const firmas = {
+  hakuryu: ['llama','#ff8441',392], inoshishi: ['vapor','#fff5df',294],
+  neko: ['huella','#ffc1da',880], samurai: ['corte','#fff1af',659],
+  kitsune: ['llama','#85efff',784], kappa: ['burbuja','#77eaff',523],
+  abuelo: ['hoja','#ffb961',392], fenix: ['pluma','#ff8d38',988],
+  geisha: ['sakura','#ff9dca',932], grulla: ['papel','#fff8ef',698],
+  kodama: ['hoja','#b9ff72',740], komaa: ['llama','#ffb439',440],
+  komaun: ['llama','#b8a6ff',494], mono: ['fruta','#ff7751',587],
+  raijin: ['rayo','#ffe750',330], ryu: ['ola','#53e5ed',554],
+  shafu: ['rueda','#f9c581',370], tengu: ['pluma','#aca4ff',466],
+  yukata: ['sakura','#86d9ff',830], zumian: ['onda','#fff2cb',262],
+  tanuki: ['hoja','#f3da59',622], monje: ['onda','#a7f8fb',349],
+  buda: ['loto','#ffdc51',1046]
+};
+const trazos = {
+  corte:'M-12 8 Q-4 -4 12 -9 Q-1 0 -12 8',
+  llama:'M0 9 Q-11 6 -4 -5 L-3 0 Q2 -4 1 -11 Q14 4 0 9',
+  hoja:'M-7 8 Q-10 -6 8 -9 Q9 9 -7 8 M-7 8 L4 -5',
+  pluma:'M-6 9 Q-9 -7 8 -10 L6 -2 L2 0 L5 1 Q3 6 -6 9 M-8 11 L3 -4',
+  papel:'M-11 -6 L0 -1 L11 -8 L5 5 L-3 7 Z M0 -1 L-3 7',
+  rayo:'M1 -11 L-8 2 H-1 L-4 11 L8 -3 H2 L6 -11Z',
+  ola:'M-12 6 Q-1 -15 9 -5 Q3 -5 5 0 Q7 5 12 2 Q8 10 -12 6',
+  fruta:'M0 -5 C-13 -10 -8 11 0 8 C8 11 13 -10 0 -5 M0 -5 Q1 -11 6 -9Z'
+};
+const dibujos = {};
+const firma = (ctx, lado, p, id) => {
+  const [tipo, color] = firmas[id];
+  ctx.save();
+  ctx.scale(lado / 240, lado / 240);
+  for (let j = 0; j < 6; j++) {
+    const t = (p - .052 * j) / .74;
+    if (t <= 0 || t >= 1) continue;
+    ctx.save();
+    const k = Math.sin(Math.PI * t), dir = j % 2 ? -1 : 1;
+    ctx.translate(120 + dir * (61 + 18 * k + 6 * Math.sin(j)), 148 - 95 * t - (j % 3) * 10);
+    ctx.scale(k, k);
+    ctx.rotate(dir * (.32 - .7 * t));
+    ctx.fillStyle = color;
+    ctx.strokeStyle = '#fffbe4';
+    ctx.lineWidth = 1.25;
+    ctx.shadowColor = color; ctx.shadowBlur = 4;
+    const oval = (x,y,w,h,fill=true) => {
+      ctx.beginPath(); ctx.ellipse(x,y,w,h,0,0,Math.PI*2);
+      if (fill) ctx.fill();
+      ctx.stroke();
+    };
+    if (trazos[tipo]) {
+      const path = dibujos[tipo] || (dibujos[tipo] = new Path2D(trazos[tipo]));
+      ctx.fill(path); ctx.stroke(path);
+    } else if (tipo === 'huella') {
+      oval(0,3,6,4);
+      for (let i=-1;i<=1;i++) oval(i*6,-6+i*i*2,2,2.6);
+    } else if (tipo === 'vapor') {
+      ctx.globalAlpha = .75 * (1 - t);
+      oval(-5,2,5,5); oval(4,2,6,5); oval(0,-3,6,6);
+    } else if (tipo === 'burbuja') {
+      ctx.fillStyle = color + '66'; oval(0,0,8,8);
+      ctx.fillStyle = '#fff'; oval(-3,-3,1.4,1.4);
+    } else if (tipo === 'onda' || tipo === 'rueda') {
+      ctx.strokeStyle = color; ctx.lineWidth = 2;
+      oval(0,0,10,tipo === 'onda' ? 4 : 10,false); oval(0,0,4,3,false);
+    } else {
+      for (let i=0;i<5;i++) {
+        ctx.save(); ctx.rotate((i-2)*(tipo === 'loto' ? .62 : Math.PI*.4));
+        oval(0,-5,3,5); ctx.restore();
+      }
+      ctx.fillStyle = '#fff6aa'; oval(0,0,2,2);
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+};
+// Efectos originales sobre el retrato, sin texturas ni emisores en el tablero.
+const aliento = (ctx, lado, p, boca) => {
+  ctx.save();
+  ctx.scale(lado, lado);
+  if (boca) {
+    ctx.translate((1 + boca.x) / 2 + .052, (1 - boca.y) / 2 + .027);
+    const k = Math.sin(Math.PI * p);
+    ctx.globalAlpha = Math.min(1, k * 3);
+    ctx.rotate(-.24 + .09 * Math.sin(16 * p));
+    ctx.scale(k, k);
+    for (const [s, color] of [[1, '#ff6534'], [.76, '#ffc234'], [.43, '#fffbd2']]) {
+      ctx.save();
+      ctx.scale(s, s);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(-.06, -.005, -.08, -.08, -.16, -.045);
+      ctx.lineTo(-.13, -.026);
+      ctx.quadraticCurveTo(-.18, -.03, -.22, .018 * Math.sin(23 * p));
+      ctx.bezierCurveTo(-.16, .02, -.14, .09, -.06, .038);
+      ctx.fill();
+      ctx.restore();
+    }
+  } else {
+    for (const dir of [-1, 1]) for (let i = 0; i < 5; i++) {
+      const t = (p - .06 * i) / .76;
+      if (t <= 0 || t >= 1) continue;
+      ctx.fillStyle = '#fff8ed';
+      ctx.globalAlpha = .78 * (1 - t);
+      ctx.beginPath();
+      ctx.arc(.5 + dir * (.038 + .19 * t), .53 + .075 * Math.sin(4 * t) - t * t * .11, .014 + .055 * t, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+};
+// Retratos de los jugadores del tablero. Una sola superficie pequeña para los
+// cuatro puestos. No se vuelve a descargar, clonar ni reparentar el esqueleto.
+const retratos = (panel, rows, delay, inicio, equipos) => {
+  const TH = window.THREE, partida = G._fz && G._fz();
+  if (!TH || !partida || !partida.pl) return;
+  const usados = new Set(), cuadros = panel.querySelectorAll('.fzr-pop');
+  const lista = [];
+  rows.forEach(({ c, rank, name }, i) => {
+    const p = partida.pl.find(j => !usados.has(j) && j.c === c && j.name === name);
+    if (!p || !p.obj || !p.obj.visible) return;
+    usados.add(p);
+    const modelo = p.obj, u = modelo.userData, caja = cuadros[i];
+    const canvas = document.createElement('canvas');
+    canvas.setAttribute('aria-hidden', 'true');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const gesto = rank === 0 ? 'gana' : rank === 1 && !equipos ? 'saluda' : 'animo';
+    lista.push({ modelo, u, caja, canvas, ctx, gesto, espera: delay(rank), mirada: u.gaze, postura: u.hold });
+  });
+  if (!lista.length) return;
+  const lado = innerWidth < 600 ? 160 : 224;
+  let r;
+  try {
+    r = new TH.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
+    r.setSize(lado, lado, false);
+    r.setClearColor(0, 0);
+  } catch (e) { if (r) r.dispose(); return; }
+  const escena = new TH.Scene(), cam = new TH.PerspectiveCamera(31, 1, .01, 200);
+  const boca = new TH.Vector3();
+  const sol = new TH.DirectionalLight(0xffeed3, 2.1), centro = new TH.Vector3(), frente = new TH.Vector3();
+  escena.add(sol, new TH.HemisphereLight(0xfff9ed, 0xe2cbff, 1.75));
+  const curva = x => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
+  const limpiar = () => {
+    lista.forEach(f => { if (f.activo && !f.fin) { f.u.gaze = f.mirada; if (f.u.flyer) f.u.hold = f.postura; } });
+    r.dispose();
+    if (r.forceContextLoss) r.forceContextLoss();
+  };
+  let ultimo = -100;
+  const pintar = ahora => {
+    if (!panel.isConnected || G._fz() !== partida) { limpiar(); return; }
+    if (ahora - ultimo < 32) { requestAnimationFrame(pintar); return; }
+    ultimo = ahora;
+    let seguir = false;
+    try {
+      for (const f of lista) {
+        const t = (ahora - inicio - f.espera) / 1000;
+        if (t < 0) { seguir = true; continue; }
+        if (f.fin) continue;
+        const { u, modelo, gesto, caja, canvas, ctx } = f;
+        const gana = gesto === 'gana', saluda = gesto === 'saluda';
+        if (!f.activo) {
+          f.activo = true;
+          canvas.width = canvas.height = lado;
+          // Hakuryū orbita y sale del círculo al celebrar. Usa su vuelo frontal.
+          if (u.flyer) u.hold = true;
+          else if (u.act) {
+            if (gana) u.act(u.has && u.has('triunfoR') ? 'triunfoR' : u.has && u.has('fist') ? 'fist' : 'cheer', 1.6);
+            else if (saluda && u.has && u.has('wave')) u.act('wave', 1.1);
+            else if (!saluda && u.has && u.has('hurt')) u.act('hurt', .48);
+          }
+          if (u.mood) u.mood(gana ? 'win' : saluda ? 'smile' : 'sad', gana ? 1.8 : 1.25);
+        }
+        const entrada = curva(t / .48), vuelve = curva((t - .65) / .75);
+        const saludo = Math.sin(Math.PI * curva(t / .92));
+        u.gaze = gana ? .38 * saludo : saluda ? -.45 * saludo : -.9 * (entrada - .42 * vuelve);
+        const h = u.h || 1.4;
+        modelo.getWorldPosition(centro);
+        centro.y += h * (u.flyer ? .92 - (gana ? .1 : saluda ? -.04 : -.13) * saludo : .64 + (gana ? .085 * saludo : saluda ? 0 : .045 * entrada));
+        frente.set(0, 0, 1).transformDirection(modelo.matrixWorld);
+        if (u.flyer && u.retrato) {
+          u.retrato(centro, frente, boca);
+          centro.y += h * (-.075 - (gana ? .045 : saluda ? -.025 : -.05) * saludo);
+        }
+        const angulo = Math.atan2(frente.x, frente.z) + (u.flyer ? .38 : 0) + .14 * (1 - entrada);
+        const distancia = h * (u.flyer ? 2.4 - .28 * entrada + .16 * vuelve : 2.16 - (gana ? .21 : .14) * entrada + (gana ? .1 : .05) * vuelve);
+        cam.position.set(centro.x + Math.sin(angulo) * distancia, centro.y + h * .1 + (u.flyer ? frente.y * distancia : 0), centro.z + Math.cos(angulo) * distancia);
+        cam.lookAt(centro);
+        sol.position.set(Math.sin(angulo - .8), 1.25, Math.cos(angulo - .8));
+        escena.children.push(modelo);
+        try { r.render(escena, cam); } finally { escena.children.pop(); }
+        ctx.clearRect(0, 0, lado, lado);
+        ctx.drawImage(r.domElement, 0, 0);
+        if (gana && !u.flyer && u.pj !== 'inoshishi' && firmas[u.pj] && t >= .32 && t < 1.24) {
+          if (!f.sono) {
+            f.sono = true;
+            tone(firmas[u.pj][2], 0, .18, 'sine', .028, firmas[u.pj][2] * 1.5);
+          }
+          firma(ctx, lado, (t - .32) / .92, u.pj);
+        }
+        if (gana && (u.flyer || u.pj === 'inoshishi') && t >= .32 && t < 1.24) {
+          if (!f.sono) {
+            f.sono = true;
+            try {
+              if (K.sfx && K.sfx.on && K.noise) {
+                K.noise(0, u.flyer ? .32 : .13, .042, u.flyer ? 1450 : 680);
+                if (!u.flyer) K.noise(.17, .12, .032, 540);
+              }
+            } catch (e) { /* audio opcional */ }
+          }
+          if (u.flyer) boca.project(cam);
+          aliento(ctx, lado, (t - .32) / .92, u.flyer ? boca : null);
+        }
+        if (!canvas.parentNode) {
+          caja.appendChild(canvas);
+          caja.classList.add('fzr-vivo');
+        }
+        f.fin = t >= (gana ? 1.64 : 1.35);
+        if (f.fin) { u.gaze = f.mirada; if (u.flyer) u.hold = f.postura; }
+        else seguir = true;
+      }
+    } catch (e) {
+      lista.forEach(f => f.caja.classList.remove('fzr-vivo'));
+      limpiar(); return;
+    }
+    if (seguir) requestAnimationFrame(pintar);
+    else limpiar();
+  };
+  requestAnimationFrame(pintar);
+};
+
 const show = ({ rows, skip, dbl, head }) => {
   const o = document.createElement('div'); o.className = 'ar-ov fzr-ov';
-  const n = rows.length, ord = rows.map((r, k) => k), delay = (k) => .25 + (n - 1 - k) * .32; // del último al primero
-  o.innerHTML = `<div class="modal fzr n${n}"><div class="fzr-hd"><i class="fzr-ln"></i><span class="fzr-kj">結果</span><h2>RESULTADOS</h2><i class="fzr-ln r"></i></div>${skip ? '<div class="fzr-skip">Minijuego saltado</div>' : ''}${head ? `<div class="fzr-team" style="--c:${esc(head.c)}">${esc(head.t)}</div>` : ''}
+  const n = rows.length, ord = rows.map((r, k) => k);
+  const places = [...new Set(rows.map(r => r.rank))].sort((a, b) => b - a);
+  const reduced = skip || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const delay = rank => reduced ? 0 : 200 + 380 * places.indexOf(rank) + (rank === 0 && places.length > 1 ? 240 : 0);
+  const shared = rows.filter(r => r.rank === 0).length > 1;
+  const tied = shared && (!head || rows.every(r => r.rank === 0));
+  const title = tied ? '¡EMPATE!' : '¡VICTORIA!';
+  const stamp = tied ? '同点' : '勝利';
+  const frases = [['¡Lo logré!', '¡Vamos!', '¡Qué bien!', '¡Sí!'], ['¡Casi!', '¡Muy cerca!', '¡Qué ronda!', '¡Bien!'], ['¡Oh, no!', '¡Uy!', '¡Otra vez!', '¡A la próxima!']];
+  const decir = rank => {
+    const grupo = frases[rank === 0 ? 0 : rank === 1 && !head ? 1 : 2];
+    return grupo.splice(Math.floor(Math.random() * grupo.length), 1)[0];
+  };
+  const reveal = () => {
+    o.querySelector('.fzr-kj').textContent = stamp;
+    o.querySelector('h2').textContent = title;
+    o.classList.add('fzr-final');
+  };
+  o.innerHTML = `<div style="--result:${delay(0)}ms" class="modal fzr n${n}${shared ? ' shared' : ''}"><div class="fzr-hd"><i class="fzr-ln"></i><span class="fzr-kj">結果</span><h2 aria-live="polite">RESULTADOS</h2><i class="fzr-ln r"></i></div>${skip ? '<div class="fzr-skip">Minijuego saltado</div>' : ''}${head ? `<div class="fzr-team" style="--c:${esc(head.c)}">${esc(head.t)}</div>` : ''}
     <div class="fzr-row">${ord.map(k => { const r = rows[k], ct = cut(r.c), rk = Math.min(3, r.rank);
-      return `<div class="fzr-p r${r.rank + 1}${ct ? '' : ' flat'}" style="--c:${r.color};--d:${delay(k).toFixed(2)}s">
+      return `<div class="fzr-p r${r.rank + 1}${ct ? '' : ' flat'}" style="--c:${r.color};--d:${delay(r.rank)}ms">
         ${r.rank === 0 ? `<div class="fzr-rays"></div>` : ''}
         <div class="fzr-med m${rk}"><div class="fzr-disc"></div><div class="fzr-pop"><img src="${esc(ct || img(r.c))}" alt=""></div>${r.rank === 0 ? CROWN + `<i class="fzr-sp s1">${SPARK}</i><i class="fzr-sp s2">${SPARK}</i><i class="fzr-sp s3">${SPARK}</i>` : ''}${num(r.rank + 1, rk)}</div>
-        <div class="fzr-nm">${esc(r.name)}</div>
-        <div class="fzr-pt"><i class="fzr-coin"></i><b data-v="${r.pts}">+${r.pts}</b>${dbl ? '<small>×2</small>' : ''}</div></div>`; }).join('')}</div>
+        ${skip ? '' : `<span class="fzr-voz">${decir(r.rank)}</span>`}<div class="fzr-nm">${esc(r.name)}</div>
+        <div class="fzr-pt"><i class="fzr-coin"></i><b data-v="${r.pts}" aria-label="+${r.pts}">+${reduced ? r.pts : 0}</b>${dbl ? '<small>×2</small>' : ''}</div></div>`; }).join('')}</div>
     <button class="fzr-ok" id="ok">Seguir</button></div>`;
   document.body.appendChild(o);
-  // sonido y números que cuentan cuando aparece cada medallón
-  ord.forEach(k => setTimeout(() => { if (!o.isConnected) return; thump(n - 1 - k); const b = o.querySelectorAll('.fzr-pt b')[k]; if (b && K.countUp && rows[k].pts > 0) { try { b.textContent = '+0'; K.countUp(b, 0, rows[k].pts); } catch (e) { b.textContent = '+' + rows[k].pts; } } if (rows[k].rank === 0) setTimeout(fanfare, 180); }, delay(k) * 1000 + 220));
+  // Una sola línea de tiempo para todos los contadores. Al volver de otra
+  // pestaña se muestran los totales sin reproducir de golpe los sonidos atrasados.
+  const labels = o.querySelectorAll('.fzr-pt b'), start = performance.now();
+  const beats = places.map(rank => delay(rank) + 220);
+  const showTitle = !skip && places.includes(0);
+  let next = 0, pending = showTitle;
+  if (reduced && pending) reveal();
+  const tick = now => {
+    if (!o.isConnected) return;
+    const elapsed = now - start;
+    if (pending && elapsed >= delay(0)) { reveal(); pending = false; }
+    while (next < beats.length && elapsed >= beats[next]) {
+      if (!document.hidden && elapsed - beats[next] < 150) accent(places[next]);
+      next++;
+    }
+    let counting = false;
+    rows.forEach(({ rank, pts }, i) => {
+      const age = elapsed - delay(rank) - 220;
+      if (age < 0) { counting = true; return; }
+      const t = Math.min(1, age / 360);
+      const amount = '+' + Math.round(pts * t * (2 - t));
+      if (labels[i].textContent !== amount) labels[i].textContent = amount;
+      if (t < 1) counting = true;
+    });
+    if (counting) requestAnimationFrame(tick);
+  };
+  if (!reduced) { requestAnimationFrame(tick); retratos(o, rows, delay, start, !!head); }
   return o;
 };
-G.FZ_RES = { show, off };
+// En el pedestal se puede rotar el modelo. Los motivos flotan a los lados
+// en lugar de anclarse al rostro, que puede estar de espaldas.
+const elegir = (host, id) => {
+  if (!host) return;
+  const previo = host.querySelector('.fz-firma');
+  if (previo) previo.remove();
+  if (!firmas[id] || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const cv = document.createElement('canvas'), ctx = cv.getContext('2d');
+  if (!ctx) return;
+  const lado = 320;
+  cv.height = cv.width = lado;
+  cv.className = 'fz-firma';
+  cv.setAttribute('aria-hidden', 'true');
+  const ancho = Math.min(host.clientHeight, host.clientWidth);
+  cv.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;width:' + ancho + 'px;height:' + ancho + 'px';
+  host.appendChild(cv);
+  const inicio = performance.now();
+  const pintar = ahora => {
+    if (!cv.isConnected) return;
+    const t = (ahora - inicio) / 860;
+    if (t >= 1) { cv.remove(); return; }
+    ctx.clearRect(0,0,lado,lado);
+    firma(ctx,lado,Math.max(0,t),id);
+    requestAnimationFrame(pintar);
+  };
+  requestAnimationFrame(pintar);
+};
+G.FZ_RES = { show, off, elegir };
 })();
