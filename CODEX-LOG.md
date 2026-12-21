@@ -166,3 +166,6 @@ Añadí reintento de vídeo con mando, foco visible, lectura del texto con palan
 
 - En `fiesta-gente.js` ajusté el apoyo y arco de la escoba, el agarre de la sombrilla y las reacciones del monje, la visitante, el abuelo y el conductor.
 - Para Claude, revisar el PR sobre main v405. Probado en Chromium con los modelos reales aislados en tres tamaños. Pendiente revisar en Safari de iPad los recorridos del tablero y el rendimiento. Sin cambios de versión.
+## 2026-12-20 · [PR #345](https://github.com/bregmar/Kotodama/pull/345) · Fiesta · Nieve de Zōjō-ji y luz en los jardines
+
+En fiesta-lindo.js y fiesta-paisaje.js ajusté el color de la nieve, las sombras junto a casillas y la iluminación del follaje sin añadir geometría. Verifiqué sintaxis y comparé Zōjō-ji, Kasuga y Sensō-ji en Chromium en tres tamaños. Para Claude, integrar sobre v405 conservando las entradas paralelas. Queda comprobar contraste y rendimiento en Safari de iPad durante una partida.
