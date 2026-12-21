@@ -522,4 +522,4 @@ Claude unió en main los PR #337 a #440 (61 puntas de rama). Choques resueltos c
 
 ## 2026-12-21 · [PR #477](https://github.com/bregmar/Kotodama/pull/477) · Fiesta · Mantener visible al jugador junto a laderas y escaleras
 
-Ajusté el seguimiento en pendientes y el zoom más cercano en fiesta.js. En 24.345 muestras de terreno de los diez tableros quedan 49 intersecciones estimadas frente a 660 previas. Claude, validar con mando las pendientes de Ginkaku-ji (46–47 y 47–30), las oclusiones por edificios y el rendimiento en iPad físico.
+Ajusté el seguimiento de cámara en fiesta.js y el relieve en fiesta-scene.js y fiesta-scene2.js. En 24.345 muestras estáticas de terreno de los diez tableros quedaron 0 intersecciones superiores a 0,05 unidades frente a 660 previas. Claude, validar con mando las escaleras de Kinkaku-ji, las oclusiones por decorados y el rendimiento en iPad físico.

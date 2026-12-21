@@ -359,10 +359,12 @@ const kinkakuji = () => { const g = graph(); SEED = 41;
   const L = g.loop([[19, 1], [17, 9], [8, 14.5], [-4, 15], [-13, 12.5], [-19.5, 5], [-21, -3], [-18.5, -12.5], [-10, -15.5], [0, -15], [9, -14], [15.5, -10], [18, -5]], 32, pat('bbfbrxbbsbrbbefbbibrbbebfbbrbibb'));
   const nr = (x, z) => g.near(L, x, z);
   g.N[L[0]].k = 'start'; const sh = nr(-6, -15.2); g.N[sh].k = 'shrine';
+  // Descansillo sobre la cascada para que la cornisa no oculte al jugador.
+  g.N[nr(-18.3, -12.75)].y = 3.2;
   // A: atajo del puente rojo sobre el estanque (peaje 6)
   const jA = nr(9, 14.2); const a = g.branch(jA, nr(-12.5, 12.6), [[6.5, 9.8], [2.6, 4.6, { br: 'arch', y: 1.05 }], [-2.6, 4.4, { br: 'arch', y: 1.05 }], [-7.2, 8.8]], pat('exib')); g.N[a[0]].cost = 6;
   // B: sube a la cima de la colina junto a la cascada (peaje 8)
-  const jB = nr(-20.4, 2.5); const b = g.branch(jB, nr(-13.5, -14.2), [[-24, -3.5], [-24.2, -8.5], [-21, -12], [-17, -12.2]], pat('ibxr')); g.N[b[0]].cost = 8;
+  const jB = nr(-20.4, 2.5); const b = g.branch(jB, nr(-13.5, -14.2), [[-24, -3.5], [-24.2, -8.5], [-22, -14.8, { y: 4.2 }], [-18.4, -16.7, { y: 2.1 }]], pat('ibxr')); g.N[b[0]].cost = 8;
   // C: mirador del este por la loma de los arces
   const jC = nr(16.5, -9.5); const c = g.branch(jC, nr(18.8, 4), [[21, -9], [22.5, -5.5], [22.3, -1.8]], pat('rxv'));
   // E: orilla norte del estanque, entre arces (vuelve a la salida)
@@ -549,7 +551,7 @@ const ginkakuji = () => { const g = graph(); SEED = 53;
   // C: jardín de musgo
   const jC = nr(-15.5, 12.5); g.branch(jC, nr(-15, -14.5), [[-12.5, 7.5], [-13.8, 1.5], [-12.6, -4.8], [-11.6, -10.6]], pat('frxb'));
   // D: cima del monte Tsukimachi (peaje 8)
-  const jD = nr(4, -16.6); const d = g.branch(jD, nr(21.5, -6), [[10.5, -18.5], [15.5, -17.4], [20, -15.8]], pat('ixb')); g.N[d[0]].cost = 8;
+  const jD = nr(4, -16.6); const d = g.branch(jD, nr(21.5, -6), [[10.5, -18.5], [15.5, -17.4], [20, -15.8, { y: 2.6 }]], pat('ixb')); g.N[d[0]].cost = 8;
   // E: bajada por la cascada Sengetsu-sen
   const jE = nr(17.5, -11.8); g.branch(jE, L[0], [[13.6, -7.4], [9.8, -4.6], [10.8, -.8], [15.5, -1.2]], pat('vebr'));
   // F: sendero de la costa oeste (peaje 5)
