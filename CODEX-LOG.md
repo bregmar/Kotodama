@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-21 · [PR #456](https://github.com/bregmar/Kotodama/pull/456) · Arena · Limitar la carga de píxeles en iPad grande y al rotar
+
+Limité los píxeles de Arena con un solo cambio de búfer y ajusté la escala de las partículas. Claude, compatible en la prueba temporal con #443 y #452. Pendiente validar FPS reales y nitidez en iPad grande.
+
 ## 2026-12-20 · [PR #342](https://github.com/bregmar/Kotodama/pull/342) · Fiesta · Mirada, parpadeo y sonrisa al hablar y escuchar
 
 Ajusté la expresión de Fiesta en caras.js al hablar, parpadear y escuchar. Comprobé 16 modelos con 16 800 muestras y comparé capturas en tres tamaños. Para Claude, conservar la envolvente individual de voces.js y comprobar el diálogo en ambos idiomas y la fluidez en Safari de iPad físico antes de integrar.

@@ -64,7 +64,6 @@ A.Scene = class {
     this.host = host; this.th = THEMES[themeIdx] || THEMES[0]; this.themeIdx = themeIdx;
     this.tweens = []; this.fx = []; this.mons = [null, null]; this.t0 = performance.now(); this.shake = 0; this.dead = false;
     const r = this.r = new TH.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
     r.outputColorSpace = TH.SRGBColorSpace; r.toneMapping = TH.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
     host.appendChild(r.domElement);
     const s = this.s = new TH.Scene();
@@ -127,7 +126,20 @@ A.Scene = class {
     const pts = new TH.Points(geo, new TH.PointsMaterial({ map: tx, color: th.pc, size: th.part === 'snow' ? .18 : th.part === 'bubble' ? .3 : .26, transparent: true, depthWrite: false, opacity: .9, blending: th.part === 'firefly' ? TH.AdditiveBlending : TH.NormalBlending }));
     s.add(pts); this.amb.pts = pts;
   }
-  resize() { const w = this.host.clientWidth || innerWidth, h = this.host.clientHeight || innerHeight; this.r.setSize(w, h, false); this.r.domElement.style.width = '100%'; this.r.domElement.style.height = '100%'; this.cam.aspect = w / h; this.cam.fov = w / h < .8 ? 62 : 48; this.cam.updateProjectionMatrix(); this.portrait = w / h < .8; }
+  resize() {
+    const w = this.host.clientWidth || innerWidth, h = this.host.clientHeight || innerHeight;
+    if (!(w > 0 && h > 0)) return;
+    // Limitar también la pantalla grande y el monitor externo. Redimensionar
+    // el búfer una sola vez evita reservar el tamaño anterior con el DPR nuevo.
+    const ratio = Math.min(window.devicePixelRatio || 1, 1.75, Math.sqrt(3200000 / (w * h)));
+    if (this.viewW === w && this.viewH === h && this.r.getPixelRatio() === ratio) return;
+    this.viewW = w; this.viewH = h;
+    this.r.setDrawingBufferSize(w, h, ratio);
+    this.r.domElement.style.width = '100%'; this.r.domElement.style.height = '100%';
+    this.cam.aspect = w / h; this.portrait = this.cam.aspect < .8;
+    this.cam.fov = this.portrait ? 62 : 48;
+    this.cam.updateProjectionMatrix();
+  }
   tween(ms, fn, e = 'out') { return new Promise(res => this.tweens.push({ t0: performance.now(), ms, fn, e: ease[e], res })); }
   loop(now) {
     if (this.dead) return; requestAnimationFrame(this.loop);
