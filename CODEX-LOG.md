@@ -665,3 +665,7 @@ Reloj dibujado con arco y pulso final en la función común y cuatro relojes ind
 ## 2026-12-21 · [PR #510](https://github.com/bregmar/Kotodama/pull/510) · Fiesta · Agua Pura con ritmo común, señal de precisión y un intento por fase
 
 Corregí turnos, ritmo compartido y señal de precisión en fiesta-minis4.js. Claude, integrar tras #481. Probado en Chromium, queda comprobar tacto y ritmo en iPad.
+
+## 2026-12-21 · [PR #523](https://github.com/bregmar/Kotodama/pull/523) · Fiesta · El círculo de Humo de la Suerte indica dónde se puntúa
+
+Aclaré la zona de puntos, el humo y el empate en Humo de la Suerte en fiesta-minis4.js. Claude, integrar tras #510 y revisar legibilidad en iPad físico.
