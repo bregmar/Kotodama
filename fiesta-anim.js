@@ -301,4 +301,110 @@ A.apoyo = (g, pivote, actos, h, id) => {
     pivote.position.y = altura = Math.max(meta - h * .002, altura);
   };
 };
+// Caída del hombro, recogida del codo y duración de la respiración.
+// Las unidades son radianes y segundos. Las mangas largas y las alas
+// llevan menos recorrido que las patas cortas.
+const porte = {
+  neko: [.23, .11, 3.5], kitsune: [.07, .05, 3.9], inoshishi: [.14, .12, 2.8],
+  komaa: [.18, .12, 3.6], komaun: [.16, .09, 4.2], ryu: [.20, .15, 4.6],
+  grulla: [.045, .04, 5.4], fenix: [.055, .05, 3.2], tengu: [.10, .08, 3.8],
+  kappa: [.20, .18, 3.1], kodama: [.115, .09, 4.8], raijin: [.095, .13, 3.0],
+  zumian: [.11, .14, 4.3], geisha: [.038, .07, 4.9], samurai: [.06, .08, 3.7],
+  monje: [.03, .04, 5.7], buda: [.05, .035, 6.3], mono: [.036, .065, 2.7],
+  shafu: [.063, .08, 3.3], yukata: [.042, .055, 4.4], abuelo: [.034, .06, 5.2]
+};
+A.porte = (m, id, actos) => {
+  const perfil = porte[id];
+  if (!perfil || localStorage.kFzVida === '0' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const TH = window.THREE, q = new TH.Quaternion(), brazos = [];
+  const [caida, codo, periodo] = perfil;
+  const abanico = m.userData.fan, inicio = abanico?.quaternion.clone(), detalles = [];
+  m.updateWorldMatrix(true, true);
+  m.traverse(b => {
+    // Utilizar sólo las piezas articuladas del modelo. No añadir canales
+    // de deformación ni tocar los gestos de ojos o boca.
+    if (b.morphTargetDictionary && localStorage.kFzInercia !== '0') {
+      for (const nombre of ['earL', 'earR', 'cola', 'mangas']) {
+        const i = b.morphTargetDictionary['cara_' + nombre];
+        if (i != null) detalles.push({ b, nombre, i, previo: 0, final: 0 });
+      }
+    }
+    if (!b.isBone || !/^(Left|Right)(ForeArm|Arm)$/.test(b.name)) return;
+    // Ejes en reposo. La orientación del GLB cambia de un personaje a otro.
+    const inv = b.parent.getWorldQuaternion(new TH.Quaternion()).invert();
+    const lado = b.getWorldPosition(new TH.Vector3()).x > 0 ? 1 : -1;
+    const eje = b.name.includes('Fore') ? new TH.Vector3(0, 1, 0) : new TH.Vector3(0, 0, 1);
+    brazos.push({ b, lado, eje: eje.applyQuaternion(inv), antes: b.quaternion.clone(),
+      despues: b.quaternion.clone(), flexion: b.name.includes('Fore'), giro: 0 });
+  });
+  let aplicado = false, tiempo = 0, compas = 0, abanicar = 0;
+  const undo = () => {
+    if (!aplicado) return;
+    for (const pieza of brazos) {
+      const { b, antes, despues } = pieza;
+      if (b.quaternion.equals(despues)) b.quaternion.copy(antes);
+    }
+    for (const d of detalles) {
+      const w = d.b.morphTargetInfluences;
+      if (w[d.i] === d.final) w[d.i] = d.previo;
+    }
+    if (abanico) abanico.quaternion.copy(inicio);
+    aplicado = false;
+  };
+  // Los dedos conservan su postura de agarre y nunca se escalan. La manga
+  // acompaña al antebrazo con un leve retraso al cambiar de ritmo.
+  const tick = (dt, activos) => {
+    tiempo += dt;
+    let pausa = 0, paso = 0, balance = 0;
+    for (const a of activos) {
+      const w = a.getEffectiveWeight();
+      if (a === actos.idle) pausa = w;
+      else if (a === actos.walk || a === actos.run) {
+        paso += w;
+        balance += w * Math.sin(a.time * 2 * Math.PI / a.getClip().duration) * (a === actos.run ? 1 : .54);
+      }
+    }
+    compas += (balance - compas) * (1 - Math.exp(-dt * 15));
+    const fase = tiempo * Math.PI * 2 / periodo;
+    for (const pieza of brazos) {
+      const { b, lado, flexion, eje, antes, despues } = pieza;
+      const aire = Math.sin(fase + lado * .44 - (flexion ? .48 : 0));
+      const quieto = flexion ? codo * (1 + aire * .27) : caida * (.94 + aire * .19);
+      const andando = flexion ? codo * (.8 - lado * compas * .72) : caida * (.55 + lado * compas * .28);
+      const meta = quieto * pausa + andando * paso;
+      pieza.giro += (meta - pieza.giro) * (1 - Math.exp(-dt * (flexion ? 11 : 17)));
+      antes.copy(b.quaternion);
+      b.quaternion.premultiply(q.setFromAxisAngle(eje, -lado * pieza.giro)).normalize();
+      despues.copy(b.quaternion);
+    }
+    if (abanico) {
+      // Dos golpes de abanico y descanso. El pivote sigue en el mango.
+      const p = Math.max(0, Math.min(1, (tiempo % 5.6 - .55) / 1.85));
+      const rafaga = Math.sin(p * 4 * Math.PI) * Math.sin(p * Math.PI) ** 2;
+      abanicar += (pausa * rafaga * .47 + compas * paso * .12 - abanicar) * (1 - Math.exp(-dt * 17));
+      abanico.quaternion.copy(inicio);
+      abanico.rotateX(abanicar);
+    }
+    aplicado = true;
+  };
+  // La punta sigue a la pisada con retraso y cada oreja amortigua el
+  // apoyo de su lado. Si escucha o habla se conserva su expresión.
+  let punta = 0;
+  const seguir = dt => {
+    punta += (compas - punta) * (1 - Math.exp(-dt * (id === 'kitsune' ? 7 : 11)));
+    for (const d of detalles) {
+      const w = d.b.morphTargetInfluences;
+      const base = d.previo = w[d.i];
+      if (d.nombre === 'cola' || d.nombre === 'mangas') {
+        const impulso = d.nombre === 'cola' ? .55 * punta : .54 * compas;
+        w[d.i] = base + (1 - Math.abs(base)) * impulso;
+      } else {
+        const impulso = Math.max(0, d.nombre === 'earL' ? compas : -compas);
+        w[d.i] = base + (1 - base) * impulso * (id === 'neko' ? .52 : .38);
+      }
+      d.final = w[d.i];
+    }
+  };
+  return { undo, tick, seguir };
+};
 })();
