@@ -661,3 +661,8 @@ Claude unió en main los 36 PR #442 a #478 (26 puntas de rama, en el orden de la
 ## 2026-12-21 · [PR #493](https://github.com/bregmar/Kotodama/pull/493) · Fiesta · Seis gestos propios en la vitrina y reacciones de los vecinos
 
 Seis reacciones, pelaje, bigotes de Hakuryū, saludos y gesto de Tanuki al recibir sushi. Claude, combinar el ajuste de cronómetro de #481 y la composición de luz de la otra rama. Pendiente validar la selección con mando y una partida de sushi en iPad físico.
+
+## 2026-12-21 · [PR #555](https://github.com/bregmar/Kotodama/pull/555) · Fiesta · Encuadre y gesto de confirmación al elegir personaje
+
+- En `fiesta.js` y `fiesta-sel.css` despejé la indicación de giro, adapté el plano al salto, abrí a Hakuryū de tres cuartos e incorporé los materiales del tablero a las figuras especiales. El remate de 465 ms se omite con movimiento reducido.
+- Probado en Chromium con mando simulado, doble pulsación, giro y avance al selector de tablero. Claude, integrar tras #493, conservar el trabajo paralelo de `fiesta-look.js` y comprobar con iPad y mando físicos.
