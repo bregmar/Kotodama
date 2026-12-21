@@ -40,7 +40,9 @@ const mikoshi = (teamCol, kj) => { const TH = T(), E = EQ(), g = new TH.Group(),
   for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4, x = Math.sin(a) * .9, z = Math.cos(a) * .9; const w = mesh(new TH.TorusGeometry(.12, .035, 6, 12, Math.PI * 1.3), gold, x, 2.78, z); w.rotation.set(0, a + Math.PI / 2, 0); g.add(w);
     // borla roja con campanita dorada colgando de cada esquina
     const c = mesh(new TH.CylinderGeometry(.018, .018, .55, 5), red, x * 1.03, 2.46, z * 1.03); g.add(c); const t = mesh(new TH.ConeGeometry(.08, .22, 8), red, x * 1.03, 2.12, z * 1.03); g.add(t); g.add(mesh(new TH.SphereGeometry(.06, 10, 8), gold, x * 1.03, 2.0, z * 1.03)); }
-  g.add(mesh(new TH.ConeGeometry(.5, .32, 4, 1), lq, 0, 3.36, 0)).rotation.y = Math.PI / 4;
+  // add() devuelve el grupo. Girar solo el remate, no las varas de los cargadores.
+  const remate = mesh(new TH.ConeGeometry(.5, .32, 4, 1), lq, 0, 3.36, 0);
+  remate.rotation.y = Math.PI / 4; g.add(remate);
   g.add(mesh(new TH.CylinderGeometry(.16, .2, .14, 12), gold, 0, 3.56, 0));
   // fénix dorado (hōō) con alas abiertas y cola larga
   const ph = new TH.Group(); ph.position.set(0, 3.66, 0); g.add(ph);
@@ -52,6 +54,69 @@ const mikoshi = (teamCol, kj) => { const TH = T(), E = EQ(), g = new TH.Group(),
   const ban = cv(128, 256, (c, W, H) => { c.fillStyle = '#' + teamCol.toString(16).padStart(6, '0'); c.fillRect(0, 0, W, H); c.strokeStyle = '#f2d27a'; c.lineWidth = 8; c.strokeRect(6, 6, W - 12, H - 12); c.fillStyle = '#fff'; c.font = `900 96px ${JF}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(kj, W / 2, H * .45); c.font = `900 40px ${JF}`; c.fillText('祭', W / 2, H * .82); });
   [-1, 1].forEach(s => { const b = mesh(new TH.PlaneGeometry(.34, .68), E.M(0xffffff, { map: ban, side: TH.DoubleSide, roughness: .8 }), 0, 1.04, s * .9, false); b.rotation.y = s > 0 ? 0 : Math.PI; g.add(b); });
   g.userData.ph = ph; return g; };
+
+// Dos planos a distinta distancia dan paralaje cuando la pareja avanza.
+// Fachadas de machiya, celosías de madera, noren y ventanas al atardecer.
+// Los patrones no consumen el generador aleatorio de la carrera.
+const barrio = (sc, L, tall) => {
+  const TH = T();
+  for (const lejos of [true, false]) {
+    const map = cv(1024, 256, (c, w, h) => {
+      const rect = (col, x, y, a, b) => { c.fillStyle = col; c.fillRect(x, y, a, b); };
+      if (lejos) {
+        const cielo = c.createLinearGradient(0, 0, 0, h);
+        cielo.addColorStop(0, '#d88ab2'); cielo.addColorStop(.48, '#ffb474'); cielo.addColorStop(1, '#ffde96');
+        rect(cielo, 0, 0, w, h);
+        for (let j = 0; j < 3; j++) {
+          const col = ['#c18392', '#995e78', '#684d6e'][j];
+          c.fillStyle = col; c.beginPath(); c.moveTo(0, h);
+          for (let x = 0; x <= w; x += 4) {
+            const a = TAU * x / w;
+            c.lineTo(x, 70 + 37 * j + 28 * Math.sin(2 * a + j) + 8 * Math.sin(7 * a - j));
+          }
+          c.lineTo(w, h); c.fill();
+        }
+        for (let k = 0; k < 22; k++) {
+          const x = k * 47, y = 161 + 19 * Math.sin(4.1 * k);
+          rect('#564362', x, y, 47, h);
+          for (let j = 0; j < 4; j++) rect(j === k % 4 ? '#ffd296' : '#a16a72', x + j * 11, y + 6, 7, 8);
+        }
+        return;
+      }
+      for (let j = 0; j < 4; j++) {
+        const x = j * 256, y = [42, 12, 60, 26][j];
+        const madera = '#613847';
+        rect('#533349', x, y + 23, 256, h);
+        rect(['#f1b985', '#d58d71', '#e99e75', '#ffd8ac'][j], x + 6, y + 30, 244, 91);
+        rect('#514264', x, y, 256, 32);
+        for (let k = 0; k < 22; k++) rect('#766084', x + 12 * k, y, 3, 32);
+        rect('#382940', x, y + 30, 256, 6); rect('#f1b693', x, y + 36, 256, 3);
+        for (let k = 0; k < 4; k++) {
+          const a = x + 18 + k * 56;
+          rect(madera, a, y + 48, 51, 60);
+          rect(k === j ? '#a25446' : '#ffcb75', a + 4, y + 52, 43, 52);
+          for (let r = 1; r <= 3; r++) rect(madera, a + r * 11, y + 52, 2, 53);
+          rect(madera, a, y + 74, 50, 4);
+        }
+        rect('#33243c', x, y + 115, 256, 16);
+        for (let k = 0; k < 28; k++) rect('#93514b', x + 9 * k, y + 131, 5, 124);
+        for (let k = 0; k < 7; k++) rect(['#a83144', '#34617c', '#c74e3a', '#43665b'][j], x + 3 + k * 36, y + 131, 33, 27);
+        rect('#483546', x, 237, 256, 19);
+      }
+    });
+    const ancho = L + 72, alto = lejos ? 19 : 7;
+    map.wrapS = TH.RepeatWrapping || 1000; map.repeat.x = ancho / (alto * 4);
+    const m = new TH.MeshBasicMaterial({ map, alphaTest: .45 });
+    const telon = new TH.Mesh(new TH.PlaneGeometry(ancho, alto), m);
+    telon.position.set(L / 2, alto / 2 - .04, lejos ? -38 : -16.8); sc.add(telon);
+    if (tall) {
+      const otraOrilla = new TH.Mesh(telon.geometry, m);
+      otraOrilla.rotation.y = Math.PI;
+      otraOrilla.position.set(L / 2, alto / 2 - .04, lejos ? 32 : 10.8);
+      sc.add(otraOrilla);
+    }
+  }
+};
 
 // ---------- la calle del festival ----------
 const street = (st, sc, L) => { const TH = T(), E = EQ(), FX2 = G.FZ_FX2, mesh = E.mesh;
@@ -81,14 +146,20 @@ TEAM.mikoshi = { n: '¡Wasshoi! Carrera de Mikoshi', e: '⛩️', sz: ['2v2'], n
     // cámara inicial (antes del paisaje, que la usa para saber dónde es «atrás»)
     st.camAt.set(4, 1.5, -2.5); st.camT.set(4, 9, 16); st.camP.copy(st.camT);
     street(st, sc, L);
+    barrio(sc, L, tall);
     const LJ = G.FZ_LUJO; if (LJ && LJ.on) LJ.world(st, sc, 'yuyake', { c: V3(L / 2, 0, -6), back: V3(0, 0, -1), follow: true, floorKind: 4, floorCol: '#7a7064', groundCol: 0x6f7a52, retex: false });
     // equipos: mikoshi + dos cargadores (adelante en la vara de este lado, atrás en la del otro lado)
-    const MS = .74, TM = [0, 1].map(t => { const m = mikoshi(kt.hex(t), kt.kj(t)); m.scale.setScalar(MS); m.position.set(0, 0, LZ[t]); sc.add(m);
+    const MS = .74, TM = [0, 1].map(t => { const m = mikoshi(kt.hex(t), kt.kj(t)); m.scale.setScalar(MS); m.position.set(0, -.38, LZ[t]); sc.add(m);
       const ring = new TH.Mesh(new TH.RingGeometry(.42, .62, 40), new TH.MeshBasicMaterial({ color: kt.hex(t), transparent: true, opacity: .9, depthWrite: false })); ring.rotation.x = -Math.PI / 2; sc.add(ring);
       return { t, m, ring, x: 0, v: 0, yv: 0, y: 0, wob: 0, turn: 0, last: -1, steps: 0, done: false, tFin: 0, mem: S0.teams[t].slice(0, 2) }; });
     const P = []; for (const tm of TM) for (let j = 0; j < tm.mem.length; j++) { const i = tm.mem[j], mon = await C.makeMon(S0.pl[i].c, 1.22); mon.userData.noFace = true; sc.add(mon); const c = G.FZ_CPU(S0.pl[i]);
       P[i] = { i, mon, tm, slot: j, cpu: c, wait: 0, rate: c ? [4.4, 5.4, 6.4][c - 1] * rnd(.94, 1.06) : 0 }; }
-    const place = (tm) => tm.mem.forEach((i, j) => { const p = P[i], fx = (j === 0 ? 1.42 : -1.42), fz = (j === 0 ? .47 : -.47); p.mon.position.set(tm.x + fx, 0, LZ[tm.t] + fz); p.mon.rotation.y = Math.PI / 2 - (j === 0 ? .45 : .2); });
+    const place = (tm) => tm.mem.forEach((i, j) => {
+      // El hombro interior queda bajo la vara. Dejar sitio a la cabeza.
+      const p = P[i], dir = j === 0 ? 1 : -1;
+      p.mon.position.set(tm.x + dir * 1.48, 0, LZ[tm.t] + dir * .90);
+      p.mon.rotation.y = Math.PI / 2 - .14;
+    });
     TM.forEach(place);
     // marcador: barra de avance con los dos mikoshi y el torii al final
     const bar = document.createElement('div'); bar.className = 'fq-race'; bar.innerHTML = `<div class="fq-rtrack"><i class="fq-rgoal">鳥居</i>${[0, 1].map(t => `<b class="fq-rm t${t}" style="--c:${kt.col(t)}">${kt.kj(t)}</b>`).join('')}</div>`; document.getElementById('fzov').appendChild(bar); const mk = bar.querySelectorAll('.fq-rm');
@@ -120,8 +191,8 @@ TEAM.mikoshi = { n: '¡Wasshoi! Carrera de Mikoshi', e: '⛩️', sz: ['2v2'], n
           }
           tm.v = Math.max(0, tm.v - (tm.v * .62 + .35) * dt); }
         else tm.v *= Math.exp(-3 * dt), tm.x += tm.v * dt;
-        tm.jt = (tm.jt ?? 1) + dt; tm.y = tm.jt < .26 ? Math.sin(tm.jt / .26 * Math.PI) * .32 : 0; tm.wob = Math.max(0, tm.wob - dt * 1.6);
-        tm.m.position.set(tm.x, tm.y + .04, LZ[tm.t]); tm.m.rotation.x = Math.sin(t * 22) * .09 * tm.wob; tm.m.rotation.z = Math.sin(t * 9 + tm.t) * .02 * Math.min(1, tm.v / 4) - tm.y * .08;
+        tm.jt = (tm.jt ?? 1) + dt; tm.y = tm.jt < .26 ? Math.sin(tm.jt / .26 * Math.PI) * .125 : 0; tm.wob = Math.max(0, tm.wob - dt * 1.6);
+        tm.m.position.set(tm.x, tm.y - .38, LZ[tm.t]); tm.m.rotation.x = Math.sin(t * 22) * .09 * tm.wob; tm.m.rotation.z = Math.sin(t * 9 + tm.t) * .02 * Math.min(1, tm.v / 4) - tm.y * .08;
         if (tm.m.userData.ph) tm.m.userData.ph.rotation.y = Math.sin(t * 2 + tm.t) * .15;
         place(tm); const on = tm.mem[tm.turn]; if (on != null && P[on]) { tm.ring.visible = !!st._fzGo && !tm.done && tm.mem.length > 1; tm.ring.position.set(P[on].mon.position.x, .03, P[on].mon.position.z); tm.ring.scale.setScalar(1 + Math.sin(t * 10) * .08); }
       });
