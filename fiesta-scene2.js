@@ -373,6 +373,114 @@ const kinkakuji = () => { const g = graph(); SEED = 41;
   return finalize('kinkakuji', g, w, { start: L[0], shrine: sh }); };
 
 G.FZ_SCENE = G.FZ_SCENE || {};
+// Cruce junto a la orilla sur del estanque. Las dos vías conservan sus propias
+// conexiones y peajes. Cada sello gira el tablero del puente, nunca el grafo.
+const sealBridge = (st, S) => {
+  const TH = T(), N = S.nodes;
+  const road = (x, z, x1, z1) => {
+    const i = nodeNear(S, x, z), j = nodeNear(S, x1, z1), a = N[i], b = N[j];
+    const dx = b.x - a.x, dz = b.z - a.z;
+    return { i, j, a, b, dx, dz, yaw: Math.atan2(dx, dz) };
+  };
+  const A = road(-7.2, 8.8, -12.35, 12.89), B = road(-10.5, 9, -9.21, 14.15);
+  if (!A.a.nx.includes(A.j) || !B.b.nx.includes(B.i)) return;
+  const det = A.dx * B.dz - A.dz * B.dx;
+  if (Math.abs(det) < .01) return;
+  const t = ((B.a.x - A.a.x) * B.dz - (B.a.z - A.a.z) * B.dx) / det;
+  const x = A.a.x + A.dx * t, z = A.a.z + A.dz * t;
+  const roads = [A, B], crown = 2.48, height = u => crown * (1 - u * u);
+  for (const r of roads) {
+    r.length = Math.hypot(r.dx, r.dz);
+    r.half = [r.a, r.b].map(p => Math.hypot(p.x - x, p.z - z) - .83);
+    if (Math.min(...r.half) < 1.15) return;
+  }
+  // Dos mitades independientes, ajustadas a las distancias desiguales entre casillas.
+  const pivot = new TH.Group(); pivot.position.set(x, .24, z); st.s.add(pivot);
+  const halves = [-1, 1].map(dir => {
+    const m = Merge(), span = 2.3, red = 0xd3321d, gold = 0xffbf39;
+    const beam = (x0, y, dz, w, h, len, color, pitch) =>
+      m.add('box', x0, y, dir * dz, w, h, len, color, 0, dir * pitch);
+    for (let k = 0; k < 12; k++) {
+      const a = k / 12, b = (k + 1) / 12, mid = (a + b) / 2, y = height(mid);
+      const fall = height(a) - height(b), len = Math.hypot(span / 12, fall), pitch = Math.atan2(fall, span / 12);
+      beam(0, y - .065, mid * span, 1.54, .115, len * 1.03, k % 2 ? 0xf3bc71 : 0xe9a05a, pitch);
+      for (const edge of [-.74, .74]) {
+        beam(edge, y - .12, mid * span, .13, .19, len * 1.09, 0x99261f, pitch);
+        beam(edge, y + .44, mid * span, .105, .105, len * 1.08, red, pitch);
+        beam(edge, y + .2, mid * span, .05, .05, len * 1.05, gold, pitch);
+        if (k % 3 === 0 && (k || dir > 0)) {
+          m.add('box', edge, height(a) + .22, dir * a * span, .105, .62, .105, red);
+          m.add('rk', edge, height(a) + .56, dir * a * span, .15, .15, .15, gold);
+        }
+      }
+    }
+    for (const edge of [-.74, .74]) {
+      m.add('box', edge, .3, dir * span, .15, .94, .15, red);
+      m.add('cyl', edge, .75, dir * span, .21, .085, .21, 0x382421);
+      m.add('rk', edge, .86, dir * span, .18, .2, .18, gold);
+    }
+    const obj = m.mesh(); pivot.add(obj); return obj;
+  });
+  const pose = mix => {
+    pivot.rotation.y = lerp(A.yaw, B.yaw, mix);
+    halves.forEach((m, i) => { m.scale.z = lerp(A.half[i], B.half[i], mix) / 2.3; });
+  };
+  let upper = 0; pose(upper);
+  S.bridge = {
+    // En ambos sentidos, centrar al viajero entre las barandas durante el cruce.
+    // En las casillas se conservan los desplazamientos de las fichas y la altura de la nube.
+    place(from, to, k, pos, lift) {
+      if (k <= 0 || k >= 1) return;
+      for (const r of roads) {
+        if (to !== r.i && to !== r.j) continue;
+        const start = to === r.i ? r.b : r.a;
+        if (Math.hypot(from.x - start.x, from.z - start.z) > 1.5) continue;
+        const q = to === r.i ? 1 - k : k, weight = sstep(0, .18, Math.min(k, 1 - k));
+        const cx = r.a.x + q * r.dx, cz = r.a.z + q * r.dz;
+        pos.x = lerp(pos.x, cx, weight); pos.z = lerp(pos.z, cz, weight);
+        const ground = lerp(r.a.y, r.b.y, q) + .3;
+        if (r === roads[upper]) {
+          const offset = q * r.length - r.half[0] - .83;
+          const span = r.half[offset < 0 ? 0 : 1];
+          pos.y = lerp(pos.y, Math.max(ground, pivot.position.y + height(Math.min(1, Math.abs(offset) / span))) + lift, weight);
+        } else {
+          const under = sstep(0, .32, Math.min(k, 1 - k));
+          pos.y = lerp(pos.y, ground + Math.min(lift, .14), under);
+        }
+        return;
+      }
+    },
+    async turn() {
+      const old = upper; upper = 1 - old;
+      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || localStorage.kFzCam === '0') {
+        pose(upper); return;
+      }
+      const start = st.camP.clone(), end = st.camT.clone(), at = st.camAt.clone();
+      const center = new TH.Vector3(x, 1.5, z), eye = new TH.Vector3(x + 4.8, 6.4, z + (st.portrait ? 12 : 7));
+      const move = (p, q, target, k) => {
+        st.camP.lerpVectors(p, q, k); st.camP.y += Math.sin(k * Math.PI) * 8;
+        st.camT.copy(st.camP); st.camAt.lerpVectors(at, center, target);
+      };
+      try {
+        await st.tween(1080, k => move(start, eye, k, k));
+        G.FZK.tone(392, 0, .48, 'sine', .065, 784);
+        await st.tween(1300, k => {
+          const wave = Math.sin(k * Math.PI);
+          pivot.position.y = .24 + wave * 1.32;
+          pose(lerp(old, upper, sstep(.08, .92, k)));
+        });
+        st.burst(center.clone().setY(2.9), ['#ffde73', '#fff3b6', '#ed4831'], 30, { spd: 3.6, life: 700 });
+        G.FZK.sfx.coin(3);
+        await st.tween(460, () => {});
+        await st.tween(1080, k => move(eye, end, 1 - k, k));
+      } finally {
+        pose(upper); pivot.position.y = .24;
+        st.camP.copy(end); st.camT.copy(end); st.camAt.copy(at);
+      }
+    }
+  };
+};
+
 G.FZ_SCENE.kinkakuji = {
   ground: buildGround, leaves: [0xe8532a, 0xf09a2a, 0xd7261e, 0xffc21a],
   decor: (st, S, B) => { const TH = T(), s = st.s, w = W[B.id]; SEED = 401;
@@ -400,6 +508,7 @@ G.FZ_SCENE.kinkakuji = {
     const fx = P().fox(1.2); fx.position.set(-25.3, H(w, -25.3, -9), -9); fx.rotation.y = 1.2; s.add(fx);
     // pabellón de té Sekka-tei en la colina
     const tea = P().hall(2.4, 1.6, 0x7a4a2a, 0x5a4a3a); tea.scale.setScalar(.7); tea.position.set(-23.6, H(w, -23.6, 3), 3); tea.rotation.y = Math.PI / 2; s.add(tea);
+    sealBridge(st, S);
     // montañas de Kioto al fondo
     mountains(s, [0x5f8f6a, 0x7fa4a0, 0x9fb8c0]);
   },
@@ -414,7 +523,7 @@ G.FZ_SCENE.kinkakuji = {
 };
 Object.assign(G.FZ_BOARDS.find(b => b.id === 'kinkakuji') || {}, {
   d: 'El Pabellón Dorado sobre el estanque del espejo, con la colina de la cascada del Dragón. Cinco cruces, puente rojo y senderos de grava.',
-  rules: ['Atajo del puente rojo sobre el estanque (peaje 6)', 'Subida a la cima por la cascada (peaje 8)', 'Cinco cruces y caminos de grava con borde de bambú', 'Zorros 🦊 que roban fichas', 'Casillas ⭐: la carpa dorada y la cascada del Dragón'],
+  rules: ['Cada goshuin gira el puente del cruce sur. Un camino pasa por arriba y el otro por debajo', 'Atajo del puente rojo sobre el estanque (peaje 6)', 'Subida a la cima por la cascada (peaje 8)', 'Cinco cruces y caminos de grava con borde de bambú', 'Zorros 🦊 que roban fichas', 'Casillas ⭐: la carpa dorada y la cascada del Dragón'],
   bevTxt: 'Casilla ⭐ del Kinkaku-ji: la carpa dorada te cruza el estanque hasta el pabellón, o la cascada del Dragón te sube a la cima.' });
 
 // =====================================================================

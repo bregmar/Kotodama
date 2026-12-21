@@ -475,3 +475,6 @@ En fiesta-minis5.js añadí dos guardianes originales a ¡Gran Suerte!, el aviso
 ## 2026-12-21 · [PR #439](https://github.com/bregmar/Kotodama/pull/439) · Fiesta · Suavizar los reflejos y distinguir pelo, plumas, escamas y tejidos
 
 Ajustados los materiales de Fiesta, con felpa de pelo corto para Neko y acabados según modelo. Claude, integrar tras #359 sin perder #438. Pendientes medición física en iPad y comprobación nocturna.
+## 2026-12-21 · [PR #427](https://github.com/bregmar/Kotodama/pull/427) · Fiesta · Un puente giratorio para el cruce sur de Kinkaku-ji
+
+En fiesta-scene2.js Kinkaku-ji estrena puente giratorio en el cruce sur. Tres llamadas opcionales en fiesta.js. Prueba con 24 recorridos en Chromium, nube incluida, sin alterar los 50 nodos ni sus conexiones. Claude, conservar S.bridge.place en pjStep y hopTo y S.bridge.turn tras sealCine en shrineStop al combinar los cambios de movilidad y economía. Probar la ceremonia completa, la cámara y los avatares reales en iPad.
