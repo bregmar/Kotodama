@@ -175,17 +175,17 @@
     ov.innerHTML = `<div class="vt-bg"></div>
       <div class="vt-top"><button class="vt-home" aria-label="Volver">${ICO.back}<small>Inicio</small></button>
         <div class="vt-title"><b>Vitrina de ${esc(P.name)}</b><small>${got} de ${max} niveles de trofeo</small></div>
-        <div class="vt-tabs"><button data-tab="tr">Trofeos</button><button data-tab="pj">Personajes</button><button data-tab="gf">Regalo diario${giftReady(P) ? '<i class="vt-dot"></i>' : ''}</button></div></div>
+        <div class="vt-tabs"><button data-tab="tr">Trofeos</button><button data-tab="pj">Personajes</button><button data-tab="rp">Trajes</button><button data-tab="gf">Regalo diario${giftReady(P) ? '<i class="vt-dot"></i>' : ''}</button></div></div>
       <div class="vt-body"></div>`;
     document.body.appendChild(ov); S('start');
     cur = { ov, P, st: null, pj: null, key: null };
     const body = ov.querySelector('.vt-body');
-    const go = (t) => { if (!cur) return; S('move'); cur.st && cur.st.dispose(); cur.st = null; cur.pj && cur.pj.dispose && cur.pj.dispose(); cur.pj = null; ov.querySelectorAll('.vt-tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t)); cur.tab = t;
-      body.innerHTML = ''; if (t === 'tr') shelf(body, P, focus); else if (t === 'pj') chars(body, P); else giftTab(body, P); focus = null; };
+    const go = (t) => { if (!cur) return; S('move'); cur.st && cur.st.dispose(); cur.st = null; cur.pj && cur.pj.dispose && cur.pj.dispose(); cur.pj = null; ov.querySelectorAll('.vt-tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t)); cur.tab = t; cur.nav = null;
+      body.innerHTML = ''; if (t === 'tr') shelf(body, P, focus); else if (t === 'pj') chars(body, P); else if (t === 'rp') ropero(body,P); else giftTab(body, P); focus = null; };
     ov.querySelectorAll('.vt-tabs button').forEach(b => b.onclick = () => { pressFx(b); go(b.dataset.tab); });
     ov.querySelector('.vt-home').onclick = (e) => { pressFx(e.currentTarget); S('back'); close(); };
     cur.key = (e) => { if (!cur || document.querySelector('.vt-gift,.vt-pjv')) return; if (e.key === 'Escape' || e.key === 'Backspace') { e.preventDefault(); S('back'); close(); }
-      else if (e.key === 'Tab') { e.preventDefault(); const L = ['tr', 'pj', 'gf']; go(L[(L.indexOf(cur.tab) + 1) % 3]); } else if (cur.nav) cur.nav(e); };
+      else if (e.key === 'Tab') { e.preventDefault(); const L = ['tr', 'pj', 'rp', 'gf']; go(L[(L.indexOf(cur.tab) + 1) % 3]); } else if (cur.nav) cur.nav(e); };
     window.addEventListener('keydown', cur.key);
     go(tab);
   };
@@ -337,8 +337,8 @@
   const busy = () => document.querySelector('.ov,.ar-ov,.kx-title,.modal,.vt,.vt-gift,.vt-rev,.fz,#fzov,.les');
   const shown = {}; // por sesión: no insistir si eligen «Después»
   // El paseo vive en Inicio. No captura pulsaciones ni añade un bucle de render.
-  const vecinos = (zorro, tela, accesorio) => {
-    const id = zorro ? 'vtKitsu' : 'vtNeko';
+  const vecinos = (zorro, tela, accesorio, prefijo = '') => {
+    const id = prefijo + (zorro ? 'vtKitsu' : 'vtNeko');
     const par = fn => [-1,1].map(fn).join('');
     return `<svg viewBox="-80 -96 160 165" aria-hidden="true" focusable="false">
       <defs>
@@ -368,14 +368,61 @@
       ${par(d=>`<g transform="translate(${d*49} 30)"><path d="M0 3Q-16 4 -12 -8Q0 -7 0 3Q0 -9 12 -8Q12 4 0 3" fill="#288260"/>${[0,72,144,216,288].map(a=>`<circle transform="rotate(${a})" cy="-5" r="4" fill="#fff4fb"/>`).join('')}<circle r="3" fill="#ff9a21"/></g>`)}
     </svg>`;
   };
+  // Los niveles de trofeo ya ganados desbloquean el vestuario de los dos vecinos.
+  const conjuntos = [
+    ['Fiesta',0,'#e83956','#3c80c8',''],
+    ['Sakura',1,'#b44083','#794bbc','<g transform="translate(23 -55)">' +
+      [0,72,144,216,288].map(a => `<ellipse transform="rotate(${a})" cy="-7" rx="5" ry="7" fill="#ff9ac4" stroke="#fff"/>`).join('') +
+      '<circle r="4" fill="#ffe262"/></g>'],
+    ['Olas',3,'#237cbe','#15a39e','<path d="M-34 -47Q0 -58 34 -47" stroke="#143661" stroke-width="10" fill="none"/><path d="M-34 -47Q0 -58 34 -47" stroke="#7ae7fc" stroke-width="4" fill="none"/><circle cy="-52" r="7" fill="#fff"/><circle cy="-52" r="4" fill="#f4514b"/>'],
+    ['Hoja de arce',6,'#c24224','#cb7030','<path transform="translate(-21 -51)" fill="#f3561c" stroke="#ffcc42" stroke-width="1.5" d="M0 6L-14 0L-8 -3L-11 -12L-4 -8L0 -19L4 -8L11 -12L8 -3L14 0Z"/>'],
+    ['Luna',10,'#45318b','#202757','<path d="M-33 -47Q0 -60 33 -47" stroke="#6353ab" stroke-width="8" fill="none"/><path fill="#ffe587" d="M-13 -67Q-1 -47 13 -67Q8 -40 -13 -67"/>'],
+    ['Festival de oro',16,'#d48619','#bb264b','<path d="M-16 -54L-21 -72L-8 -65L0 -79L8 -65L21 -72L16 -54Z" fill="#ffd146" stroke="#a4542f" stroke-width="2"/><circle cy="-63" r="4" fill="#e93950"/>']
+  ];
+  const totalGanado = P => Object.values(V(P).tr).reduce((s,n) => s + (Number(n) || 0), 0);
+  const conjunto = P => {
+    const item = conjuntos[V(P).atuendo];
+    return item && item[1] <= totalGanado(P) ? item : conjuntos[0];
+  };
+  const ropero = (body,P) => {
+    const total = totalGanado(P);
+    body.innerHTML = `<div class="vt-ropa"><h2>Trajes para tus amigos de Inicio</h2>
+      <p>Gana niveles de trofeo para conseguir más trajes.</p>
+      <div class="vt-prendas">${conjuntos.map(([nombre, meta, color, otro, adorno], i) =>
+        `<button type="button" ${total < meta ? 'disabled' : ''} data-prenda="${i}">
+          ${vecinos(i%2, i%2 ? otro : color, adorno, 'prenda'+i)}
+          <b>${nombre}</b><small>${total < meta ? total + ' / ' + meta + ' niveles' : 'Usar'}</small>
+        </button>`).join('')}</div></div>`;
+    const libres = [...body.querySelectorAll('[data-prenda]:enabled')];
+    const marca = () => libres.forEach(b => {
+      const activo = conjuntos[b.dataset.prenda] === conjunto(P);
+      b.setAttribute('aria-pressed',String(activo));
+      b.querySelector('small').textContent = activo ? 'En uso' : 'Usar';
+    });
+    marca();
+    libres.forEach(b => b.onclick = () => {
+      V(P).atuendo = Number(b.dataset.prenda);
+      marca(); paseo(P); S('select'); if (K.save) K.save(P.id);
+    });
+    cur.nav = e => {
+      if (!/^Arrow/.test(e.key)) return;
+      e.preventDefault();
+      const i = Math.max(0,libres.indexOf(document.activeElement));
+      const n = getComputedStyle(body.querySelector('.vt-prendas')).gridTemplateColumns.split(' ').length;
+      const salto = { ArrowLeft:-1, ArrowRight:1, ArrowDown:n, ArrowUp:-n }[e.key];
+      libres[Math.max(0,Math.min(libres.length-1,i+salto))].focus();
+    };
+  };
   const paseo = P => {
     const plaza = document.querySelector('.kh-sec');
-    if (!plaza || plaza.querySelector('.vt-isla')) return;
+    if (!plaza) return;
+    plaza.querySelectorAll('.vt-isla').forEach(el => el.remove());
+    const traje = conjunto(P);
     for (const zorro of [false,true]) {
       const isla = document.createElement('div');
       isla.className = 'vt-isla ' + (zorro ? 'vt-kitsu' : 'vt-neko');
       isla.setAttribute('aria-hidden','true');
-      isla.innerHTML = vecinos(zorro, zorro ? '#3c80c8' : '#e83956', '');
+      isla.innerHTML = vecinos(zorro, traje[zorro ? 3 : 2], traje[4]);
       plaza.appendChild(isla);
     }
   };

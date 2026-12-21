@@ -153,3 +153,14 @@
 @keyframes vtAsiente{0%,15%,42%,100%{transform:rotate(0)}25%,32%{transform:rotate(-7deg)}}
 @keyframes vtParpado{0%,43%,47%,100%{transform:scaleY(1)}45%{transform:scaleY(.07)}}
 @keyframes vtCola{50%{transform:rotate(12deg)}}
+.vt-ropa{overflow:auto;height:100%;text-align:center;color:white;padding:6px 12px 96px;box-sizing:border-box}
+.vt-ropa h2,.vt-ropa p{margin:5px 0;line-height:1.2}
+.vt-ropa h2{font-size:clamp(19px,3vw,30px)}
+.vt-prendas{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;max-width:780px;margin:18px auto}
+.vt-prendas button{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:44px;padding:10px 4px;border-radius:22px;border:3px solid #ffffff4a;background:radial-gradient(ellipse at top,#8157bb,#322363);color:white;font:bold clamp(14px,2vw,20px)/1.25 system-ui;box-shadow:0 5px 0 #1d124b}
+.vt-prendas button[aria-pressed=true]{background:linear-gradient(#19766f,#205467);border-color:#ffdc6d}
+.vt-prendas button:focus-visible{outline:3px solid white;outline-offset:3px}
+.vt-prendas button:disabled svg{filter:grayscale(.75);opacity:.68}
+.vt-prendas svg{width:min(100%,17vh,155px)}
+.vt-prendas small{color:#ffdf83}
+@media(max-width:600px){.vt-prendas{grid-template-columns:repeat(2,1fr);gap:10px}.vt-tabs button{font-size:12px;line-height:1.1;min-height:44px}}
