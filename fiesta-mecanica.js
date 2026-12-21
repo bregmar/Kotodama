@@ -223,14 +223,101 @@ const FOX = MEC.fox0 = {
     await st.tween(420, (k) => fox.scale.setScalar(.01 + (1 - Math.pow(1 - k, 3)) * .99)); fox.rotation.y = Math.atan2(at.x - fox.position.x, at.z - fox.position.z); kon(); A.act(fox, 'wave', 1.4); mood('happy', 1.6); A.act(o, 'fall', 1.2);
     await card(A, '狐', '¡El zorro travieso!', p.f > 0 ? `Se lleva ${Math.min(FOX_TAKE, p.f)} fichas de ${p.name} a su bote` : `${p.name} no tiene fichas… ¡el zorro se ríe y se va!`, '#ff7a1a', 1500, 'zorro');
     // corre en círculo alrededor del jugador
-    run = true; const r = 1.5; await st.tween(1100, (k) => { const a = a0 + k * Math.PI * 2.2; const nx = at.x + Math.cos(a) * r, nz = at.z + Math.sin(a) * r; fox.rotation.y = Math.atan2(nx - fox.position.x, nz - fox.position.z); fox.position.set(nx, at.y, nz); }, (t) => t);
+    run = true; const r = 1.5; await st.tween(1100, (k) => { const a = a0 + k * Math.PI * 2.2, radio = lerp(2.4, r, ease(Math.min(1, k * 3))); const nx = at.x + Math.cos(a) * radio, nz = at.z + Math.sin(a) * radio; fox.rotation.y = Math.atan2(nx - fox.position.x, nz - fox.position.z); fox.position.set(nx, at.y, nz); }, (t) => t);
     const got = p.f > 0 ? await A.flowF(i, null, FOX_TAKE, { dst: fox, cam: false }) : 0; S.mec.zorro += got; run = false;
     if (fox.userData.head) fox.userData.head.rotation.x = -.3; kon(); mood(got ? 'win' : 'happy', 1.8); A.act(fox, got && fox.userData.has && fox.userData.has('spin') ? 'spin' : 'jump', 1.1); await A.sleep(fox.userData.fox3d ? 900 : 350);
-    // salta y sale corriendo hacia su santuario (vuela en arco si está lejos)
-    run = true; const dst = X.den ? X.den.position.clone() : at.clone().add(V3(12, 0, -8)); const f0 = fox.position.clone(); fox.rotation.y = Math.atan2(dst.x - f0.x, dst.z - f0.z);
-    const far = f0.distanceTo(dst); await st.tween(Math.min(2200, 700 + far * 60), (k) => { fox.position.lerpVectors(f0, dst, k); fox.position.y = lerp(f0.y, dst.y, k) + Math.sin(k * Math.PI) * Math.min(9, 1.5 + far * .25); st.look(fox.position.clone(), 9, 5); }, (t) => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+    // Regresa por una madriguera junto al camino. El santuario puede quedar
+    // en el otro extremo del tablero, nunca se recorre esa distancia por el aire.
+    run = true;
+    const inicio = fox.position.clone(), ang = a0 + Math.PI * 2.2;
+    const rumbo = V3(-Math.sin(ang), 0, Math.cos(ang)), lado = V3(Math.cos(ang), 0, Math.sin(ang));
+    const dst = inicio.clone().addScaledVector(rumbo, 2.45);
+    const suave = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const cueva = new TH.Group();
+    cueva.position.copy(dst);
+    cueva.position.y += .075;
+    st.s.add(cueva);
+    const disco = new TH.CircleGeometry(.87, 40), piedra = new TH.IcosahedronGeometry(1, 0);
+    // Una textura para la espiral y los reflejos, sin luces dinámicas.
+    const lienzo = document.createElement('canvas');
+    lienzo.width = lienzo.height = 256;
+    const ctx = lienzo.getContext('2d');
+    ctx.translate(128, 128);
+    const sombra = ctx.createRadialGradient(0, 0, 12, 0, 0, 128);
+    sombra.addColorStop(0, '#110c25');
+    sombra.addColorStop(.62, '#242055');
+    sombra.addColorStop(.9, '#176c89');
+    sombra.addColorStop(1, '#a7ffff');
+    ctx.fillStyle = sombra;
+    ctx.fillRect(-128, -128, 256, 256);
+    for (let j = 0; j < 5; j++) {
+      ctx.rotate(Math.PI * .4);
+      ctx.fillStyle = j % 2 ? '#90f4ed' : '#4598c8';
+      ctx.beginPath();
+      ctx.moveTo(114, 0);
+      ctx.bezierCurveTo(116, 52, 36, 87, 8, 55);
+      ctx.bezierCurveTo(41, 78, 98, 45, 114, 0);
+      ctx.fill();
+      ctx.fillStyle = '#ffe594';
+      ctx.fillRect(87, -35, 6, 6);
+    }
+    const fondo = new TH.MeshBasicMaterial({ map: new TH.CanvasTexture(lienzo) });
+    const tierra = MS(0xad7246), musgo = MS(0x83bf48);
+    const luz = new TH.MeshBasicMaterial({ color: 0x80efff });
+    const hueco = new TH.Mesh(disco, fondo);
+    hueco.rotation.x = -Math.PI / 2;
+    cueva.add(hueco);
+    const borde = new TH.Mesh(new TH.RingGeometry(.81, .86, 40), luz);
+    borde.rotation.x = -Math.PI / 2;
+    borde.position.y = .012;
+    cueva.add(borde);
+    for (let j = 0; j < 14; j++) {
+      const a = j * Math.PI / 7;
+      const bloque = new TH.Mesh(piedra, j % 3 ? tierra : musgo);
+      bloque.position.set(.95 * Math.sin(a), 0, .95 * Math.cos(a));
+      bloque.rotation.y = a;
+      bloque.scale.set(.31, .09 + .06 * (j % 2), .16);
+      cueva.add(bloque);
+    }
+    const mirada = st.camAt.clone(), cam = st.camP.clone(), centro = inicio.clone();
+    const perfil = cam.clone().sub(inicio).dot(lado) < 0 ? -1 : 1;
+    const ojo = inicio.clone().addScaledVector(rumbo, 1.22).addScaledVector(lado, perfil * (st.portrait ? 7.4 : 5.2)).setY(at.y + 3.5);
+    const giro = Math.atan2(rumbo.x, rumbo.z);
+    fox.rotation.y = giro;
+    cueva.scale.setScalar(.001);
+    A.act(fox, 'run', 1.35);
+    tone(320, 0, .28, 'sine', .05, 640);
+    try {
+      await st.tween(suave ? 850 : 1560, k => {
+        const avance = Math.min(1, k / .88);
+        if (!suave) hueco.rotation.z = -k * 2.6;
+        const baja = ease(Math.max(0, (k - .68) / .32));
+        const curva = .28 * Math.sin(Math.PI * avance) ** 2;
+        cueva.scale.setScalar(.001 + .999 * ease(Math.min(1, k / .32)));
+        fox.position.lerpVectors(inicio, dst, avance).addScaledVector(lado, curva);
+        fox.rotation.y = giro + Math.atan(.36 * Math.sin(2 * Math.PI * avance));
+        fox.position.y += (suave ? 0 : .34 * Math.sin(Math.max(0, avance - .6) * Math.PI / .4)) - 1.75 * baja;
+        fox.rotation.x = suave ? 0 : baja * .65;
+        if (!suave) {
+          const t = ease(Math.min(1, k / .62));
+          centro.lerpVectors(inicio, dst, .38 + .46 * avance).y += .72 - .44 * baja;
+          st.camAt.lerpVectors(mirada, centro, t);
+          st.camP.lerpVectors(cam, ojo, t);
+          st.camT.copy(st.camP);
+        }
+      }, t => t);
+      fox.visible = false;
+      st.burst(cueva.position.clone(), ['#80efff', '#ffd670', '#a5db65'], suave ? 5 : 18, { spd: 2, life: 440 });
+      tone(530, 0, .24, 'triangle', .06, 145);
+      await st.tween(310, k => cueva.scale.setScalar(1 - .999 * k));
+    } finally {
+      st.s.remove(cueva);
+      fondo.map.dispose();
+      for (const recurso of [disco, piedra, borde.geometry, tierra, musgo, fondo, luz]) recurso.dispose();
+      fox.rotation.x = 0;
+    }
     if (X.fsign) { X.fsign.material.map = potSign(S.mec.zorro); st.burst(X.fsign.position.clone(), ['#ffd23a', '#fff'], 20, { spd: 3 }); bell(1175, 0, .4, .06); }
-    await st.tween(350, (k) => fox.scale.setScalar(1 - k * .99)); st.burst(dst.clone().setY(dst.y + 1), ['#3a8cff', '#7ad8ff'], 24, { spd: 2, g: -1 }); killF(); const j = st.upd.indexOf(tk); if (j >= 0) st.upd.splice(j, 1); st.s.remove(fox); fox.visible = false; fox.scale.setScalar(1); X.thiefOut = 0;
+    killF(); const j = st.upd.indexOf(tk); if (j >= 0) st.upd.splice(j, 1); st.s.remove(fox); fox.visible = false; fox.scale.setScalar(1); X.thiefOut = 0;
     if (own && fox !== X.thief) fox.traverse(o => { if (o.isMesh) { o.geometry && o.geometry.dispose(); } });
     if (X.kf) { X.kf.visible = true; X.kf.scale.setScalar(.01); st.tween(380, (k) => X.kf.scale.setScalar(.01 + (1 - Math.pow(1 - k, 3)) * .99)); A.act(X.kf, 'jump', 1); }
     if (X.den) { st.look(X.den.position.clone().setY(X.den.position.y + 1.5), 7.5, 4); await A.banner(`<b>Bote del zorro: ${S.mec.zorro} fichas</b><small>Quien caiga en la joya del zorro se lo lleva todo</small>`, 1600); }
