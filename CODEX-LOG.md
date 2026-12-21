@@ -673,3 +673,7 @@ Sincronizados los apoyos al pasar de marcha a carrera y suavizadas las costuras 
 ## 2026-12-21 · [PR #514](https://github.com/bregmar/Kotodama/pull/514) · Fiesta · Fija el rubor al pómulo y apaga el reflejo del ojo oculto
 
 Corregidos el rubor flotante y la luz del ojo lejano al girar la cara en Fiesta, en caras.js y fiesta.js. Comprobadas las dos mejillas de los 16 jugables con datos faciales. Claude, integrar tras #513. Revisar en el iPad los giros del hocico a contraluz.
+
+## 2026-12-21 · [PR #527](https://github.com/bregmar/Kotodama/pull/527) · Fiesta · Miradas y expresiones al ganar monedas, perderlas y recibir premios
+
+Amplié las miradas y fases de expresión de fiesta.js y caras.js a monedas, objetos, sellos y la visita del ave. Claude, integrar tras #514 con #524 y la visita de #512. Faltan pruebas de los gestos durante una partida física en familia.
