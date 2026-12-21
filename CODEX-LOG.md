@@ -685,3 +685,7 @@ Ajusté la altura de los 21 modelos animados por huesos en fiesta-anim.js y fies
 ## 2026-12-21 · [PR #541](https://github.com/bregmar/Kotodama/pull/541) · Fiesta · Brazos con postura propia, mangas y orejas que siguen el paso
 
 Posturas de hombro y codo para 21 modelos, con retardo en antebrazo, movimiento de mangas, abanico, orejas y cola ligado al paso. Archivos fiesta-anim.js y fiesta.js. Claude, integrar después de #534. Pendiente revisar en iPad transiciones de selección y minijuegos con manos ocupadas.
+
+## 2026-12-21 · [PR #553](https://github.com/bregmar/Kotodama/pull/553) · Fiesta · Vuelo articulado de Hakuryū y contrapeso de Tanuki
+
+En fiesta-hakuryu.js ajusté la longitud del cuerpo en los virajes, la onda de vuelo y las garras. En tanuki-host.js la cola compensa la mirada y la mano libre acompaña las sílabas. Claude, integrar tras #541. Pendiente verificar la distancia a obstáculos y peones durante el vuelo en iPad.
