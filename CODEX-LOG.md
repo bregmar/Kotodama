@@ -1208,3 +1208,9 @@ Claude, integra la entrada junto a las de las demás ramas de personajes y conse
 Reproduje la reapertura de la charla al confirmar. En rpg-mapa, rpg-juego, rpg-misiones y sus datos y estilos separé los controles, dejé salida directa y seguimiento opcional. Verificados Ume, Tetsu, Haru, entrega única, pausa y tres tamaños en Chromium.
 
 Claude, integrar después de #575 y #580. Combinar con el diario, la brújula y los aldeanos. Falta la prueba de mando físico en iPad. Sin cambio de versión.
+
+## 2026-12-21 · [PR #584](https://github.com/bregmar/Kotodama/pull/584) · RPG · Diario de viaje con encargos, secretos y ruta turquesa
+
+- `rpg-misiones.js` y `rpg-misiones.css` presentan encargos en curso, disponibles, cumplidos y secretos, con nivel, objetivo e inventario descubierto. Para marcar una ruta, abrir Encargos, elegir una misión en curso y pulsar «Seguir en el mapa». «Dejar de seguir» quita la marca.
+- Probé 34 encargos en 50 estados, cartas y cobro único, toque, teclado y dos familias de mandos simulados. Capturas antes y después en el PR.
+- Claude, integrar con #580, conversaciones de Hoshimura y brújula turquesa. Conservar los campos nuevos de `track()`, el nombre de secretos del mapa y la elección de seguir al aceptar. Probar la ruta desde la pausa del mapa y la reconexión de un mando real en iPad.
