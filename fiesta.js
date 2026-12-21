@@ -294,6 +294,28 @@ const pjCloseMotion = (clip, secs, TH) => {
     }
   }
 };
+// En el festejo del Monje, el hombro derecho pasa de 180° y vuelve.
+// Al reducir el gesto, slerp elegiría de pronto el camino opuesto. Seguir
+// la rama continua y redondear solo el extremo antes de mezclar las poses.
+const pjMonkCheer = (clips, model, TH) => {
+  const clip = clips.find(c => c.name === 'cheer');
+  const tr = clip && clip.tracks.find(t => t.name === 'RightArm.quaternion');
+  const shoulder = model.getObjectByName('RightArm');
+  if (!tr || !shoulder || tr.values.length !== tr.times.length * 4) return;
+  const base = shoulder.quaternion, inv = base.clone().invert();
+  const prev = new TH.Quaternion(), q = new TH.Quaternion();
+  const limit = 70 * Math.PI / 180, span = 15 * Math.PI / 180; // medio ángulo
+  for (let i = 0; i < tr.values.length; i += 4) {
+    q.fromArray(tr.values, i).premultiply(inv).normalize();
+    if (prev.dot(q) < 0) q.set(-q.x, -q.y, -q.z, -q.w);
+    prev.copy(q);
+    const a = Math.acos(Math.max(-1, Math.min(1, q.w)));
+    if (a <= limit) continue;
+    const b = limit + span * Math.tanh((a - limit) / span);
+    const f = Math.sin(b) / Math.max(1e-8, Math.sin(a));
+    q.set(q.x * f, q.y * f, q.z * f, Math.cos(b)).premultiply(base).normalize().toArray(tr.values, i);
+  }
+};
 const pjMon = async (k, h) => {
   if (k === 'hakuryu' && G.FZ_HAKU) { const d = await G.FZ_HAKU.mon(h); if (d) return d; } // dragón divino: vuela y serpentea (fiesta-hakuryu.js)
   const TH = T(), gl = await pjParse(k); if (!gl) return null; await pjYield(); if (G.FZ_RIG) try { G.FZ_RIG(gl, k); } catch (e) { console.warn('FZ_RIG', e); } await pjYield(); /* pausas cortas: la pantalla sigue viva mientras se arma */ /* esqueleto girado de Meshy: se re-arma (fiesta-rig.js) */ const CA = K.CARA ? await K.CARA.fiesta(k, gl.scene).catch(() => null) : null; /* caras: parpadeo y gestos (caras.js), se pegan antes de mover huesos */ await pjYield(); const cc0 = G.FZ_ANIM ? await G.FZ_ANIM.apply(gl, k) : false; await pjYield(); const g = new TH.Group(), m = gl.scene;
@@ -306,6 +328,7 @@ const pjMon = async (k, h) => {
   // y la malla se pinta por los dos lados: si un pliegue de dentro asoma al moverse, se ve tela y no un hueco
   if (gl.rigFixed || k === 'geisha') { m.userData.noCut = 1; m.traverse(o => { if (o.isSkinnedMesh && o.material) { o.material = o.material.clone(); o.material.side = TH.DoubleSide; } }); }
   PJW = cc0; PJK = k; const rest = pjFix(m); PJW = false; PJK = null; if (CA) CA.morph(); /* la cara se mueve con morphs calculados sobre la malla ya arreglada */ /* rest.cc0 ya no se activa: con las animaciones CC0 casi completas las piernas tiraban de la malla (medido: el doble de triángulos estirados); RELAX las suaviza */ // animaciones CC0 retargeteadas: se respetan casi completas // el monje conserva los pesos originales de la espalda (humano sin cola: la reverencia necesita la espalda)
+  if (k === 'monje') pjMonkCheer(gl.animations, m, TH);
   if (k === 'monje' || k === 'zumian') for (const clip of gl.animations) {
     if (k === 'monje' && clip.name === 'jump') pjCloseMotion(clip, .42, TH);
     if (k === 'zumian' && (clip.name === 'push' || clip.name === 'push2'))
