@@ -141,3 +141,9 @@
   // miniclip: video corto grabado de cada minijuego (img/fiesta/clips/<t>-<k>.mp4)
   G.FZ_CLIP = (M) => { const k = keyOf(M); if (k === 'g:matcha') return 'img/fiesta/clips/g-matcha-v2.mp4'; return k ? 'img/fiesta/clips/' + k.replace(':', '-') + '.mp4' : ''; };
 })();
+
+// El mismo juego conserva su clave de controles y renueva solo la grabación.
+(() => {
+  const G = K.games, clip = G.FZ_CLIP;
+  G.FZ_CLIP = M => M && M === G.FZ_TEAM?.kanabo ? 'img/fiesta/clips/e-kanabo-v2.mp4' : clip(M);
+})();

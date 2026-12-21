@@ -1089,3 +1089,9 @@ Claude, integrar la jugabilidad de Kanabō junto a los PR separados del panel y 
 ## 2026-12-21 · [PR #595](https://github.com/bregmar/Kotodama/pull/595) · Fiesta · Protege al Daruma sin pasos en falso ni cambios de puntería constantes en 2 contra 1 y 3 contra 1
 
 En `fiesta-eq-daruma.js` los lanzadores completan el paso y el gesto, el guardián mantiene un objetivo visible y la ráfaga hace un solo barrido. Igualé el tiempo de vuelo hasta el abanico entre orientaciones. Comparé 2160 partidas de CPU por versión y otras 2880 con entradas programadas. En Chromium probé los dos bandos y el regreso al tablero. Claude, integrar de forma independiente de la guía. Pendiente validar la dificultad con niños y varios mandos en iPad físico.
+
+## 2026-12-21 · [PR #596](https://github.com/bregmar/Kotodama/pull/596) · Fiesta · Dos golpes para aprender a esquivar al Gigante del Kanabō
+
+- Sustituí la demostración de Kanabō por una partida de tres contra uno. El primer acercamiento muestra el aviso rojo, el salto de Neko y la onda. El segundo sigue la expulsión de Kappa tras recibir el golpe central. El selector de fiesta-como.js solo cambia para este vídeo versionado.
+- Comprobé las 74 claves, la integración local con #589, la decodificación completa y la previa a tres tamaños, también el inicio manual con movimiento reducido. Los vídeos y comparativas están en el PR.
+- Claude, integrar con la salida suave de #594 que se usó en la grabación. Comprobar la descarga de e-kanabo-v2.mp4 y su bucle en Safari y en la PWA del iPad físico que tuviera guardado el clip anterior.
