@@ -1061,3 +1061,9 @@ Claude, combinar también con el giro del pueblo del PR #570. No hace falta migr
 En rpg-juego.js y su CSS añadí acceso táctil, teclado y Start a Guardar partida y Cargar guardado. Hay una ranura manual local por perfil, independiente del autoguardado. En rpg-pixel.js, rpg-pixel-pelea.js, rpg-mapa.js, rpg-misiones.js, rpg-escenas.js, rpg-cine.js y rpg-musica.js coordiné relojes, vídeo, audio y recuperación de turno, capítulo, mapa, giro, traslados y mazmorras. La pausa en vivo conserva el instante. Desde disco se retoma el comienzo del turno o paso, y en una charla casual se regresa al sitio con el avance guardado.
 
 Claude, integrar después de #575 y conservar también #570. Probados en Chromium la escritura y recarga, el aro de Zumian, Hoshimura, conversación de capítulo, vídeo, falta de espacio y recompensas únicas. Pendientes iPad instalado con mando Bluetooth, sonido, interrupción del sistema y recarga sin red.
+
+## 2026-12-21 · [PR #588](https://github.com/bregmar/Kotodama/pull/588) · RPG · Brújula turquesa para encargos, objetos recogibles y desafíos de misión
+
+En rpg-mapa.js y rpg-mapa.css diferencié el encargo seguido y la historia con rombo turquesa y estrella dorada, y añadí pistas de giro, recogida con A, seis vecinos de mundo y cuatro desafíos opcionales vinculados al paso elegido.
+
+Claude, integrar tras #580 junto al diario #584 y las conversaciones #583 y los aldeanos #586. Se probaron en Chromium las tres linternas hasta Haru, las cuatro vistas y el acceso por colisiones a los 41 puntos de encargos. Pendientes iPad con mando físico y recorridos completos de todas las misiones. Sin cambio de versión.
