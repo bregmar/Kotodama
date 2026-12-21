@@ -115,13 +115,14 @@
   const done = (st, c) => st.p[c].every(s => s === GOAL);
   const ctrl = (st, seat) => { const c = st.seats[seat].c; if (!st.team || !done(st, c)) return c; return active(st).find(x => isMate(st, c, x) && !done(st, x)) || c; };
   const occ = (st, n) => { const r = []; for (const c of active(st)) st.p[c].forEach((s, i) => { if (s >= 0 && s <= LAST_RING && ringNo(c, s) === n) r.push({ c, i }); }); return r; };
-  // puente = 2 fichas en la misma casilla. De un color (en cualquier casilla): solo pasa el dueño y, por parejas, su compañero.
-  // De dos colores (solo posible en estrella): solo pasan esos dos colores.
+  // En una estrella el permiso pertenece a los colores de las fichas,
+  // incluso por equipos. En el resto del anillo se comparte con el compañero.
   const bridge = (st, n) => occ(st, n).length === 2;
-  const blocks = (st, n, c) => { const o = occ(st, n); if (o.length < 2) return false;
-    if (o[0].c === o[1].c) return !(o[0].c === c || isMate(st, o[0].c, c)); return !o.some(x => x.c === c); };
-  // fichas del jugador que forman puente (para que un doble lo obligue a romperlo)
-  const ownBridges = (st, c) => { const r = []; st.p[c].forEach((s, i) => { if (s < 0 || s > LAST_RING) return; const j = st.p[c].findIndex((t, k) => k !== i && t === s); if (j >= 0) r.push(i); }); return r; };
+  const blocks = (st, n, c) => {
+    const o = occ(st, n);
+    if (o.length < 2 || o.some(x => x.c === c)) return false;
+    return SAFE.has(n) || !isMate(st, o[0].c, c);
+  };
   // ¿puede la ficha (c, i) avanzar n? → {to, cap} o null
   const canGo = (st, c, i, n) => {
     const s = st.p[c][i]; if (s < 0 || s === GOAL) return null; const t = s + n; if (t > GOAL) return null;
@@ -138,30 +139,54 @@
     const foe = o.slice().reverse().find(x => x.c !== c); if (!foe) return null;
     return { i, to: 0, cap: foe };
   };
+  // Un puente mixto también pertenece al color que tiene una ficha en él.
+  // Solo se exige abrir uno si al menos una de esas fichas puede avanzar.
+  const ownBridges = (st, c) => {
+    const available = [];
+    st.p[c].forEach((s, i) => {
+      if (s >= 0 && s <= LAST_RING && bridge(st, ringNo(c, s)) && canGo(st, c, i, st.d[0])) available.push(i);
+    });
+    return available;
+  };
   // opciones de jugada del turno actual
   const options = (st) => {
     useN(st.n); if (st.ph !== 'move') return [];
     const c = ctrl(st, st.turn), out = [];
     if (st.bon.length) { const n = st.bon[0]; st.p[c].forEach((s, i) => { const g = canGo(st, c, i, n); if (g) out.push({ c, i, n, use: 'b', to: g.to, cap: g.cap }); }); return out; }
-    const [a, b] = st.d, fa = !st.u[0], fb = !st.u[1], ex = canExit(st, c);
+    const [a, b] = st.d, fa = !st.u[0], fb = !st.u[1];
+    // El doble, incluido el 5+5, abre primero el puente elegido. Ambos dados
+    // son equivalentes y la elección de ficha sigue siendo del jugador.
+    if (st.must && fa && fb) {
+      for (const i of st.must) {
+        const g = canGo(st, c, i, a);
+        if (g) for (const j of [0, 1]) out.push({ c, i, n: a, use: [j], to: g.to, cap: g.cap });
+      }
+      if (out.length) return out;
+    }
+    // No volver a ocupar la casilla que quedó con una ficha, ni siquiera
+    // sacando una de casa. Los premios de 10 y 20 no consumen el otro dado.
+    const opened = st.opened;
+    const ex = opened === EXIT[c] ? null : canExit(st, c);
     if (ex && fa && fb && a !== 5 && b !== 5 && a + b === 5) return [{ c, i: ex.i, n: 5, use: [0, 1], exit: true, to: 0, cap: ex.cap }];
     [[0, a, fa], [1, b, fb]].forEach(([j, v, free]) => {
       if (!free) return;
       if (v === 5 && ex) { if (!out.some(o => o.exit)) out.push({ c, i: ex.i, n: 5, use: [j], exit: true, to: 0, cap: ex.cap }); else out.push({ c, i: ex.i, n: 5, use: [j], exit: true, to: 0, cap: ex.cap, alt: true }); return; }
-      st.p[c].forEach((s, i) => { const g = canGo(st, c, i, v); if (g) out.push({ c, i, n: v, use: [j], to: g.to, cap: g.cap }); });
+      st.p[c].forEach((s, i) => {
+        if (i === st.ban) return;
+        const g = canGo(st, c, i, v);
+        if (!g || (g.to <= LAST_RING && opened === ringNo(c, g.to))) return;
+        out.push({ c, i, n: v, use: [j], to: g.to, cap: g.cap });
+      });
     });
     // con un 5 y fichas en casa, sacar es obligatorio para ese dado
     const ex5 = out.filter(o => o.exit && !o.alt); if (ex5.length) { const j = ex5[0].use[0]; return out.filter(o => !(o.use[0] === j && !o.exit) && !o.alt).concat(out.filter(o => o.alt && o.use[0] !== j)); }
-    // doble: hay que romper el puente propio; con el otro dado no se puede mover la otra ficha de ese puente
-    if (st.must && st.must.length && fa && fb) { const m = out.filter(o => st.must.includes(o.i)); if (m.length) return m; }
-    if (st.ban != null) return out.filter(o => o.i !== st.ban);
     return out;
   };
   const winner = (st) => {
     if (st.team) { for (const t of [0, 1]) { const g = active(st).filter(c => tm(c) === t); if (g.length && g.every(c => done(st, c))) return g; } return null; }
     for (const c of active(st)) if (done(st, c)) return [c]; return null;
   };
-  const nextTurn = (st, ev) => { st.turn = (st.turn + 1) % st.seats.length; st.ph = 'roll'; st.dbl = 0; st.must = null; st.ban = null; st.u = [true, true]; st.bon = []; ev.push({ e: 'turn', seat: st.turn }); };
+  const nextTurn = (st, ev) => { st.turn = (st.turn + 1) % st.seats.length; st.ph = 'roll'; st.dbl = 0; st.must = null; st.ban = null; st.opened = null; st.u = [true, true]; st.bon = []; ev.push({ e: 'turn', seat: st.turn }); };
   const settle = (st, ev) => {
     for (;;) {
       const w = winner(st); if (w) { st.ph = 'over'; st.win = w; ev.push({ e: 'win', w }); return; }
@@ -180,7 +205,7 @@
     if (a.t === 'back') { const s = st.seats.find(x => x.c === a.c); if (s) { s.kind = 'human'; s.dev = a.dev; s.away = null; ev.push({ e: 'back', c: a.c }); } return ev; }
     if (a.t === 'roll') {
       if (st.ph !== 'roll') return ev;
-      st.d = a.d.slice(); st.u = [false, false]; st.bon = []; st.must = null; st.ban = null; ev.push({ e: 'roll', d: st.d, seat: st.turn });
+      st.d = a.d.slice(); st.u = [false, false]; st.bon = []; st.must = null; st.ban = null; st.opened = null; ev.push({ e: 'roll', d: st.d, seat: st.turn });
       if (st.d[0] === st.d[1]) { st.dbl++; if (st.dbl >= 3) {
         const c = ctrl(st, st.turn); let best = -1, bi = -1; st.p[c].forEach((s, i) => { if (s >= 0 && s <= LAST_RING && !SAFE.has(ringNo(c, s)) && s > best) { best = s; bi = i; } });
         ev.push({ e: 'triple', c, i: bi, from: best }); if (bi >= 0) st.p[c][bi] = -1; st.u = [true, true]; nextTurn(st, ev); return ev; } }
@@ -192,11 +217,18 @@
       const o = options(st).find(x => x.c === a.c && x.i === a.i && JSON.stringify(x.use) === JSON.stringify(a.use) && !!x.exit === !!a.exit); if (!o) return ev;
       const from = st.p[o.c][o.i];
       if (o.use === 'b') st.bon.shift(); else o.use.forEach(j => { st.u[j] = true; });
-      if (st.must && o.use !== 'b') { if (st.must.includes(o.i)) st.ban = st.p[o.c].findIndex((t, k) => k !== o.i && t === from); st.must = null; }
+      if (st.must && o.use !== 'b') {
+        if (st.must.includes(o.i)) {
+          st.opened = ringNo(o.c, from);
+          const other = occ(st, st.opened).find(x => x.c === o.c && x.i !== o.i);
+          if (other) st.ban = other.i;
+        }
+        st.must = null;
+      }
       if (o.cap) { ev.push({ e: 'move', c: o.c, i: o.i, from, to: o.to, exit: !!o.exit, cap: o.cap }); st.p[o.cap.c][o.cap.i] = -1; ev.push({ e: 'eat', c: o.cap.c, i: o.cap.i, by: o.c, byI: o.i }); st.p[o.c][o.i] = o.to; st.bon.push(20); }
       else { st.p[o.c][o.i] = o.to; ev.push({ e: 'move', c: o.c, i: o.i, from, to: o.to, exit: !!o.exit }); }
       if (o.to === GOAL) { ev.push({ e: 'goal', c: o.c, i: o.i }); if (!done(st, o.c) || !winner(st)) st.bon.push(10); }
-      if (o.to <= LAST_RING && bridge(st, ringNo(o.c, o.to))) { const bo = occ(st, ringNo(o.c, o.to)); ev.push({ e: 'bridge', mix: bo[0].c !== bo[1].c, cs: bo.map(x => x.c) }); }
+      if (o.to <= LAST_RING && bridge(st, ringNo(o.c, o.to))) { const bo = occ(st, ringNo(o.c, o.to)); ev.push({ e: 'bridge', star: SAFE.has(ringNo(o.c, o.to)), mix: bo[0].c !== bo[1].c, cs: bo.map(x => x.c) }); }
       settle(st, ev); return ev;
     }
     return ev;
@@ -395,8 +427,8 @@
           el.classList.add('ko'); await wait(380); await bounceHome(el, spot(e.c, -1, e.i)); el.classList.remove('ko'); }
         say(`${I.boom} ¡${esc(nameC(e.by))} se comió una ficha de ${esc(nameC(e.c))}! <b>+20</b>`, 'red'); await wait(250); }
       else if (e.e === 'goal') { snd.home(); floatAt(e.c, e.i, '+10'); say(`${I.goal} ¡Ficha en la meta! <b>+10</b>`, 'gold'); await wait(300); }
-      else if (e.e === 'bridge') { snd.bridge(); say(e.mix ? `${I.bridge} ¡Puente de ${e.cs.map(x => CN[x]).join(' y ')}! Solo pasan esos colores` : `${I.bridge} ¡Puente de ${CN[e.cs[0]]}! Solo pasa ${S && S.st.team ? 'su equipo' : 'su dueño'}`); }
-      else if (e.e === 'mustbreak') say(`${I.dice} ¡Doble! Tienes que abrir tu puente`);
+      else if (e.e === 'bridge') { snd.bridge(); say(e.mix ? `${I.bridge} ¡Puente de ${e.cs.map(x => CN[x]).join(' y ')}! Solo pasan esos colores` : `${I.bridge} ¡Puente de ${CN[e.cs[0]]}! Solo pasa ${!e.star && S && S.st.team ? 'su equipo' : 'su dueño'}`); }
+      else if (e.e === 'mustbreak') say(`${I.dice} ¡Doble! Elige qué puente abrir`);
       else if (e.e === 'triple') { snd.bad(); say(`${I.boom} ¡Tres dobles! La ficha más adelantada vuelve a casa`, 'red'); if (e.i >= 0) { const el = $('#pc-' + e.c + e.i); if (el) { const [x, y] = spot(e.c, -1, e.i); await el.animate([{ left: el.style.left, top: el.style.top, transform: 'translate(-50%,-50%) scale(1)' }, { left: px(x), top: px(y), transform: 'translate(-50%,-50%) rotate(540deg) scale(1)' }], { duration: 700 }).finished.catch(() => { }); } } await wait(600); }
       else if (e.e === 'none') { say('No hay jugada posible con esos dados'); await wait(700); }
       else if (e.e === 'lost') { say(`No se pueden contar ${e.n}: ninguna ficha puede moverse`); await wait(500); }
@@ -431,7 +463,8 @@
     if (seat.kind === 'bot') { if (hint) hint.innerHTML = `${I.bot}Turno de <b>${esc(seat.name)}</b>`; if (boss()) { clearTimeout(S.bt); S.bt = setTimeout(() => { if (S.dead || S.busy) return; if (st.ph === 'roll') act(roll()); else { const m = botPick(st); if (m) act(m); } }, st.ph === 'roll' ? 650 : 750); } return; }
     if (!myTurn()) { if (hint) hint.textContent = `Turno de ${seat.name}…`; return; }
     if (st.ph === 'roll') { if (hint) hint.innerHTML = `${S.mode === 'local' && S.humans > 1 ? `<b>${esc(seat.name)}</b>: ` : ''}Toca los dados para tirar`; if (dz) dz.classList.add('tap'); return; }
-    const ops = options(st); if (hint) hint.innerHTML = st.bon.length ? `${I.gift}Cuenta <b>${st.bon[0]}</b> con la ficha que elijas` : 'Toca una ficha que brilla para moverla';
+    const ops = options(st); if (hint) hint.innerHTML = st.bon.length ? `${I.gift}Cuenta <b>${st.bon[0]}</b> con la ficha que elijas` : st.must ? 'Doble · Elige una ficha para abrir un puente'
+      : st.opened ? 'Elige otra jugada sin rehacer el puente' : 'Toca una ficha que brilla para moverla';
     const seen = new Set(); ops.forEach(o => { const k = o.c + o.i; if (seen.has(k)) return; seen.add(k); const el = $('#pc-' + k); if (el) el.classList.add('can'); });
     ringSizes();
   };
@@ -540,7 +573,7 @@
   const nselUI = (ov, set, minN = 4) => ov.querySelectorAll('.pz-nsel [data-n]').forEach(b => { const n = +b.dataset.n; b.className = 'btn sm ' + (n === NARM ? '' : 'ghost'); b.disabled = n < minN; b.onclick = () => set(n); });
   const BOTN = { am: 'Compu Sol', az: 'Compu Mar', ro: 'Compu Fuego', ve: 'Compu Hoja', mo: 'Compu Uva', na: 'Compu Mandarina', rs: 'Compu Flor', ci: 'Compu Ola' };
   G.parchisMenu = (P) => {
-    const ov = ovl(`<div class="modal pz-menu"><h3>${I.dice}Parchís</h3><p class="muted small">Reglas de la casa: un 5 o una suma de 5 saca ficha · puentes en cualquier casilla (solo pasa su dueño o su equipo; en estrella, solo esos colores) · un doble obliga a abrir puente · tres dobles: a casa la más adelantada que no esté en estrella ni en su carril final · por parejas también se pueden comer · comer cuenta 20 · meter cuenta 10.</p>
+    const ov = ovl(`<div class="modal pz-menu"><h3>${I.dice}Parchís</h3><p class="muted small">Reglas de la casa: un 5 o una suma de 5 saca ficha · en estrella solo pasan los colores del puente, fuera también sus compañeros · con dobles elige un puente y ábrelo. El otro dado no puede mover la ficha que quedó ni rehacer el puente · tres dobles: a casa la más adelantada que no esté en estrella ni en su carril final · por parejas también se pueden comer · comer cuenta 20 · meter cuenta 10.</p>
       <button class="btn wide" id="vsc">${I.bot}Contra la compu</button>
       <button class="btn wide blue" id="loc" style="margin-top:10px">${I.fam}En este aparato (pasando el turno)</button>
       <button class="btn wide gold" id="liv" style="margin-top:10px">${I.live}En vivo: cada quien en su aparato</button>

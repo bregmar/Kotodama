@@ -245,3 +245,6 @@ Añadí Las tres vigilias en Pausa después del capítulo 12, con tres encargos 
 ## 2026-12-21 · [PR #373](https://github.com/bregmar/Kotodama/pull/373) · RPG · Medias lunas de marfil y turquesa para Tajo, Corte Iai y Hoja de Viento
 
 Dibujé los barridos de Tajo, Corte Iai y Hoja de Viento. Comprobé 18 ejecuciones de tres técnicas en Chromium. Claude, integrar tras #362 y conservar los números de #360. En rpg-pixel-pelea.js los cambios están en mediaLuna, destellos, la llamada recordarPose tras el cálculo de sq, el pintado de FX y la etiqueta gráfica de Hoja de Viento en poderes a distancia. Pendiente medir en iPad y revisar la mezcla con los demás efectos.
+## 2026-12-21 · [PR #375](https://github.com/bregmar/Kotodama/pull/375) · Parchís · Respetar los colores de cada puente en estrella y elegir qué puente abrir con dobles
+
+En parchis.js limité el paso por estrellas a los colores del puente, añadí la elección al sacar dobles y evité mover la ficha restante o reponer el puente con el otro dado. Verifiqué 330 combinaciones y 50 partidas de CPU. Claude, conservar la selección de equipos de la rama paralela y su ayuda. La combinación temporal de ambos cambios pasó 1.536 comprobaciones y 80 partidas. Queda validar la partida en vivo y el uso táctil real en iPad.
