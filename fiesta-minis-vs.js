@@ -17,6 +17,7 @@ const seeded = (s) => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4
 
 // estilos propios (sin tocar games.css)
 if (!document.getElementById('fzvs-css')) { const s = document.createElement('style'); s.id = 'fzvs-css'; s.textContent = `
+.fzv-gliding .fzv-pad,.fzv-gliding .fzv-bar,.fzv-gliding .fz-tags{visibility:hidden!important}
 .fzv-pad{position:absolute;pointer-events:auto;touch-action:none;display:flex;align-items:center;gap:8px;background:#0004;border-radius:30px;padding:8px;border:3px solid var(--c);bottom:calc(env(safe-area-inset-bottom) + 12px)}
 .fzv-pad.l{left:calc(env(safe-area-inset-left) + 10px)}.fzv-pad.r{right:calc(env(safe-area-inset-right) + 10px)}
 .fzv-pad button{min-width:78px;height:92px;border-radius:24px;border:4px solid #fff;background:var(--c);color:#fff;font:900 32px system-ui;box-shadow:0 6px 0 #0005;touch-action:none;user-select:none;-webkit-user-select:none;padding:0 6px}
@@ -76,7 +77,116 @@ const VP = () => G.FZ_VSP, ICO = (k) => (G.FZ_VSP && G.FZ_VSP.svg[k]) || '';
 const winFx = async (st, P, w) => { const C = X(); act(P[w].mon, 'cheer', 2.2); act(P[1 - w].mon, 'fall', 1.6); C.sfx.fan(); st.confetti(P[w].mon.getWorldPosition(new (T().Vector3)()).setY(3), 50); await sleep(1700); };
 
 // ===================== VS 1) Avioncitos de papel (mantener y soltar) =====================
-DUEL.avion = { n: 'Avioncitos de Papel', e: '✈️', noDress: true, d: 'Mantén presionado tu botón para cargar la fuerza y suéltalo cuando la barra llegue a la marca verde. Tu avión de papel volará hasta el blanco. Cuanto más cerca caiga, más puntos. Son 3 tiros y el viento mueve la marca cada vez.', how: () => '✋ Mantén y suelta',
+// Dos hojas de chiyogami con pliegue central en relieve, ribete y sello de sol.
+const paperFold = pl => {
+  const TH = T(), ink = pl.children[0].material.map;
+  if (!ink) return;
+  const g = ink.image.getContext('2d');
+  g.save(); g.translate(128, 16);
+  for (const side of [-1, 1]) {
+    g.save(); g.scale(side, 1);
+    g.beginPath(); g.moveTo(0, 246); g.lineTo(69, 0); g.lineTo(92, 0); g.closePath();
+    g.fillStyle = '#ffe6ac'; g.fill(); g.strokeStyle = '#af6224'; g.lineWidth = 3; g.stroke();
+    g.fillStyle = '#ffefba'; g.fillRect(0, 7, 80, 4);
+    for (const [radius, color] of [[17, '#fff9dd'], [11, '#e83232']]) {
+      g.fillStyle = color; g.beginPath(); g.arc(31, 48, radius, 0, Math.PI * 2); g.fill();
+    }
+    g.restore();
+  }
+  g.restore(); ink.needsUpdate = true;
+  const geo = new TH.BufferGeometry();
+  geo.setAttribute('position', new TH.Float32BufferAttribute([
+    0,.022,-.615, -.064,.022,.34, 0,.092,.34,
+    0,.022,-.615, 0,.092,.34, .064,.022,.34
+  ], 3));
+  geo.computeVertexNormals();
+  const m = new TH.MeshStandardMaterial({ color: 0xfff0cb, roughness: .8, side: 2 });
+  pl.add(new TH.Mesh(geo, m));
+  const free = pl.userData.dispose;
+  pl.userData.dispose = () => { geo.dispose(); m.dispose(); free(); };
+};
+
+// Viento filtrado con semilla propia. El redoble sigue la fase real del vuelo, también al pausar.
+const flightSound = C => {
+  const ac = C.ac && C.ac();
+  if (!ac) return () => {};
+  const buffer = ac.createBuffer(1, Math.floor(ac.sampleRate * .4), ac.sampleRate);
+  const samples = buffer.getChannelData(0), rand = seeded(846);
+  for (let j = 0; j < samples.length; j++) samples[j] = 2 * rand() - 1;
+  const air = ac.createBufferSource(), filter = ac.createBiquadFilter(), gain = ac.createGain();
+  air.buffer = buffer; air.loop = true; filter.type = 'bandpass'; filter.Q.value = .85;
+  gain.gain.value = 0; air.connect(filter).connect(gain).connect(ac.destination); air.start();
+  let beat = 0;
+  return k => {
+    const now = ac.currentTime;
+    if (k >= 1) { gain.gain.setTargetAtTime(0, now, .02); air.stop(now + .1); return; }
+    filter.frequency.setTargetAtTime(440 + 970 * Math.sin(Math.PI * k), now, .06);
+    gain.gain.cancelScheduledValues(now);
+    gain.gain.setTargetAtTime(K.sfx && K.sfx.on ? .14 * Math.sin(Math.PI * k) : 0, now, .04);
+    gain.gain.setTargetAtTime(0, now + .09, .05);
+    const b = Math.floor(15 * k * k);
+    if (b > beat) { beat = b; C.tone(b % 2 ? 171 : 195, 0, .12, 'sine', .035 + k * .06, 66); }
+  };
+};
+
+// El vuelo no decide puntos. Los dos destinos están fijados antes del primer fotograma.
+const glidePaper = async (st, P, lanes, lz, onLand) => {
+  const TH = T(), C = X(), post = st.post, root = ov();
+  const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || localStorage.kFzCam === '0';
+  const from = st.cam.position.clone(), at = st.camAt.clone(), home = st.camT.clone();
+  const eye = new TH.Vector3(), focus = new TH.Vector3(), tail = new TH.Vector3();
+  const smooth = u => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
+  const track = (center, pos, u) => {
+    st.camAt.lerpVectors(at, center, u); st.camP.lerpVectors(from, pos, u); st.camT.copy(st.camP);
+  };
+  const sound = flightSound(C);
+  root.classList.add('fzv-gliding');
+  if (!still) st.post = null;
+  try {
+    C.sfx.jump && C.sfx.jump(); P.forEach(p => act(p.mon, 'jump', .8));
+    try {
+      await st.tween(still ? 1700 : 2520, k => {
+        const wing = Math.sin(Math.PI * k), land = smooth((k - .76) / .24);
+        const u = k + .12 * Math.sin(Math.PI * k), zoom = still ? 0 : smooth(k / .33);
+        P.forEach((p, i) => {
+          const bank = still ? 0 : Math.sin(k * 7 + i * 1.6) * wing;
+          const x = lanes[i] + (i ? -.3 : .3) * (1 - smooth(k / .25)) + bank * .22;
+          const y = 1.1 - .77 * k + wing * (1.6 + p.pow * 1.5);
+          p.pl.position.set(x, y, -.9 + (lz[i] + .9) * u);
+          p.pl.rotation.set((.28 - .7 * k) * (1 - land) * smooth(k / .11), -.08 * bank, .31 * bank);
+          p.pl.scale.setScalar(1.05 + .56 * zoom * (1 - land * .58));
+          if (p.trail) {
+            p.trail.visible = !still && k < .97;
+            if (p.trail.visible) {
+              tail.set(0, .025, .34).multiplyScalar(p.pl.scale.x).applyQuaternion(p.pl.quaternion).add(p.pl.position);
+              p.trail.userData.push(tail); p.trail.material.opacity = .55 * wing;
+            }
+          }
+        });
+        if (!still) {
+          const a = P[0].pl.position, b = P[1].pl.position;
+          focus.lerpVectors(a, b, .5);
+          // Reservar campo lateral para ambas alas y profundidad para dos tiros muy desiguales.
+          const split = Math.abs(a.z - b.z) * .5, tilt = .45 + .43 * smooth((k - .55) / .45);
+          const f = Math.tan(st.cam.fov * Math.PI / 360);
+          const d = split * Math.cos(tilt) + Math.max(5.6, 3.65 / (f * st.cam.aspect), (split * Math.sin(tilt) + 1.6) / f);
+          eye.set(0, Math.sin(tilt) * d, Math.cos(tilt) * d).add(focus);
+          track(focus, eye, zoom);
+        }
+        if (k < 1) sound(k);
+      }, x => x);
+    } finally { sound(1); }
+    onLand();
+    if (!still) {
+      await sleep(460);
+      await st.tween(790, k => track(focus, eye, 1 - k));
+    }
+  } finally {
+    if (!still) { st.post = post; st.camAt.copy(at); st.camP.copy(home); st.camT.copy(home); }
+    root.classList.remove('fzv-gliding');
+  }
+};
+DUEL.avion = { n: 'Avioncitos de Papel', e: '✈️', noDress: true, d: 'Mantén presionado tu botón para cargar la fuerza y suéltalo cuando la barra llegue a la marca verde. Tu avión de papel volará hasta el blanco. Cuanto más cerca caiga, más puntos. Son 3 tiros y el viento mueve la marca cada vez.', how: () => 'Mantén y suelta',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const sc = st.newScene('#7cc8ff', '#d4efff', '#fff6e0'); st.setScene(sc); F.floor(sc, 0x9fd36a, 120); backdrop(sc, -9);
     const LX = [-2.2, 2.2], P = [];
     const washi = LU() ? C.canvasTex(256, 1024, (g, W, H) => { g.fillStyle = '#f6efdf'; g.fillRect(0, 0, W, H); for (let k = 0; k < 900; k++) { g.strokeStyle = `rgba(${150 + Math.random() * 60},${130 + Math.random() * 50},${100 + Math.random() * 40},.18)`; g.lineWidth = 1; const x = Math.random() * W, y = Math.random() * H, a = Math.random() * 6.3, l = 6 + Math.random() * 18; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
@@ -84,13 +194,13 @@ DUEL.avion = { n: 'Avioncitos de Papel', e: '✈️', noDress: true, d: 'Mantén
     for (let i = 0; i < 2; i++) { const lane = mesh(new TH.BoxGeometry(3, .03, 26), washi ? new TH.MeshStandardMaterial({ map: washi, roughness: .9 }) : Mt(i ? 0xe8f3d8 : 0xf3ead8)); lane.position.set(LX[i], .02, -11); sc.add(lane);
       let tg; if (VP()) { tg = VP().target(); sc.add(tg); } else { tg = new TH.Group(); sc.add(tg); [[1.5, 0xffffff], [1.05, 0x3d8bff], [.6, 0xffd45a], [.25, 0xe0262e]].forEach(([r, c], k) => { const d = mesh(new TH.CylinderGeometry(r, r, .04, 32), Mt(c)); d.position.y = .05 + k * .012; tg.add(d); }); }
       const mon = await C.makeMon(S0.pl[i].c, 1.3); mon.position.set(LX[i] + (i ? .55 : -.55), 0, -.6); mon.rotation.y = Math.PI; mon.userData.noFace = true; sc.add(mon); // mira a la diana, no a la pantalla
-      let pl, trail = null; if (VP()) { pl = VP().plane(colOf(S0, i), i); pl.scale.setScalar(1.05); trail = VP().trail(0xffffff); sc.add(trail); }
+      let pl, trail = null; if (VP()) { pl = VP().plane(colOf(S0, i), i); paperFold(pl); pl.scale.setScalar(1.05); trail = VP().trail(0xffffff); sc.add(trail); }
       else { pl = new TH.Group(); const wing = new TH.BufferGeometry(); wing.setAttribute('position', new TH.Float32BufferAttribute([0, 0, -.5, -.35, 0, .3, 0, .06, .3, 0, 0, -.5, .35, 0, .3, 0, .06, .3], 3)); wing.computeVertexNormals();
       const pm = new TH.Mesh(wing, new TH.MeshStandardMaterial({ color: [0xff8aa8, 0x8ab4ff][i], side: 2, roughness: .7 })); pm.castShadow = true; pl.add(pm); pl.scale.setScalar(.9); } sc.add(pl);
       P.push({ mon, tg, pl, trail, pts: 0, pow: 0, hold: false, done: false, land: null, cpu: cpu(S0, i), lane }); }
     const FAR = 16, z0 = -1.2; // poder 1 = 16 m
     P.forEach(p => { if (!p.mon.userData.tagY) p.mon.userData.tagY = 1.75; }); const tags = F.tags(st, P.map(p => p.mon), 'sm'); const bars = P.map((p, i) => { const b = el('fzv-bar ' + (i ? 'r' : 'l'), '<i></i><em style="width:6px;margin-left:-3px"></em>', colOf(S0, i)); return b; }); // Mario: marca verde más delgada
-    const off = vsPads(S0, [{ t: ICO('plane') || '✈️' }], (i) => { const p = P[i]; if (p.done || p.hold || !p.open) return; p.hold = true; p.pow = 0; C.tone(330, 0, .08, 'sine', .04); }, (i) => { const p = P[i]; if (!p.hold) return; p.hold = false; p.done = true; });
+    const off = vsPads(S0, [{ t: ICO('plane') || 'Lanzar' }], (i) => { const p = P[i]; if (p.done || p.hold || !p.open) return; p.hold = true; p.pow = 0; C.tone(330, 0, .08, 'sine', .04); }, (i) => { const p = P[i]; if (!p.hold) return; p.hold = false; p.done = true; });
     vlook(st, new TH.Vector3(0, .8, -7), 13, 4.5); st.camP.copy(st.camT);
     // escenario: mañana de verano del Día del Niño, koinobori al viento, arrozales que reflejan el cielo y el Fuji
     const lx = LJ(st, sc, 'natsu', { c: new TH.Vector3(0, 0, -9), fujiTh: .3 }); if (lx) { const L = LU();
@@ -101,7 +211,7 @@ DUEL.avion = { n: 'Avioncitos de Papel', e: '✈️', noDress: true, d: 'Mantén
       L.village(lx, 9, -1, 1, 46, 72); }
     await C.countdown();
     for (let r = 0; r < 3; r++) { const tgt = [.45, .65, .82, .55, .75][ri(5)] - (r === 0 ? .05 : 0) + rnd(-.04, .04); const tz = z0 - tgt * FAR;
-      P.forEach((p, i) => { p.tg.position.set(LX[i], 0, tz); p.pow = 0; p.done = false; p.hold = false; p.open = true; p.pl.position.set(LX[i] + (i ? -.3 : .3), 1.1, -.9); p.pl.rotation.set(0, 0, 0); p.pl.visible = true; if (p.trail) { p.trail.userData.reset(p.pl.position); p.trail.visible = false; } bars[i].querySelector('em').style.left = (tgt * 100) + '%'; tags.set(i, ICO('star') + ' ' + p.pts); p.cpuT = rnd(.9, 1.6); });
+      P.forEach((p, i) => { p.tg.position.set(LX[i], 0, tz); p.pow = 0; p.done = false; p.hold = false; p.open = true; p.pl.position.set(LX[i] + (i ? -.3 : .3), 1.1, -.9); p.pl.rotation.set(0, 0, 0); p.pl.scale.setScalar(1.05); p.pl.visible = true; if (p.trail) { p.trail.userData.reset(p.pl.position); p.trail.visible = false; } bars[i].querySelector('em').style.left = (tgt * 100) + '%'; tags.set(i, ICO('star') + ' ' + p.pts); p.cpuT = rnd(.9, 1.6); });
       C.banner(`Tiro ${r + 1} de 3 · el blanco está a ${Math.round(tgt * 20)} m`, 1300); tags.place();
       // fase de carga: la barra sube mientras mantienes; si te pasas de 1 vuelve a bajar
       await F.runLoop(st, (t, dt) => { P.forEach((p, i) => { if (p.hold) { p.ph = (p.ph || 0) + dt * .75; /* Mario: se llena un poco más rápido */ const k = p.ph % 2; p.pow = k < 1 ? k : 2 - k;}
@@ -110,13 +220,14 @@ DUEL.avion = { n: 'Avioncitos de Papel', e: '✈️', noDress: true, d: 'Mantén
         if (t > 9) P.forEach(p => { p.hold = false; p.done = true; }); return P.every(p => p.done); });
       P.forEach(p => p.open = false);
       // vuelo: los dos a la vez
-      await sleep(250); C.sfx.jump && C.sfx.jump(); P.forEach(p => { act(p.mon, 'jump', .8); });
-      const lz = P.map(p => z0 - p.pow * FAR), dur = 1700;
-      await st.tween(dur, (k) => { P.forEach((p, i) => { const z = -.9 + (lz[i] + .9) * k; p.pl.position.set(LX[i] + Math.sin(k * 6 + i) * .15, 1.1 + Math.sin(k * Math.PI) * (1.6 + p.pow * 1.5) - k * 1.0, z); p.pl.rotation.set(-.25 + k * .4, 0, Math.sin(k * 6 + i) * .3); if (p.trail) { p.trail.visible = k < .97; p.trail.userData.push(p.pl.position.clone().add(new TH.Vector3(0, 0, .3))); } }); if (k >= 1) P.forEach(p => { if (p.trail) p.trail.visible = false; });
-      }, (x) => x);
-      P.forEach((p, i) => { const d = Math.abs(lz[i] - (z0 - tgt * FAR)); const s = d < .3 ? 5 : d < .7 ? 3 : d < 1.1 ? 2 : d < 1.6 ? 1 : 0; p.pts += s; tags.set(i, (s === 5 ? '¡Centro! ' : s ? '+' + s + ' ' : 'Lejos · ') + ICO('star') + ' ' + p.pts);
-        st.burst(p.pl.position.clone().setY(.4), s >= 3 ? ['#ffd45a', '#fff', colOf(S0, i)] : ['#fff'], s >= 3 ? 26 : 8, { spd: 3 }); if (s >= 3) act(p.mon, 'cheer', 1.4); });
-      C.sfx.coin(Math.max(1, Math.max(...P.map(p => p.pts)) % 5)); tags.place(); await sleep(1600);
+      await sleep(250);
+      const lz = P.map(p => z0 - p.pow * FAR);
+      await glidePaper(st, P, LX, lz, () => {
+        P.forEach((p, i) => { const d = Math.abs(lz[i] - (z0 - tgt * FAR)); const s = d < .3 ? 5 : d < .7 ? 3 : d < 1.1 ? 2 : d < 1.6 ? 1 : 0; p.pts += s; tags.set(i, (s === 5 ? '¡Centro! ' : s ? '+' + s + ' ' : 'Lejos · ') + ICO('star') + ' ' + p.pts);
+          st.burst(p.pl.position.clone().setY(.4), s >= 3 ? ['#ffd45a', '#fff', colOf(S0, i)] : ['#fff'], s >= 3 ? 26 : 8, { spd: 3 }); if (s >= 3) act(p.mon, 'cheer', 1.4); });
+        C.sfx.coin(Math.max(1, Math.max(...P.map(p => p.pts)) % 5));
+      });
+      tags.place(); await sleep(1600);
     }
     off(); bars.forEach(b => b.remove()); if (P[0].pts === P[1].pts) P[ri(2)].pts += .5; const w = P[0].pts > P[1].pts ? 0 : 1; await winFx(st, P, w); tags.rm(); P.forEach(p => { p.pl.userData.dispose && p.pl.userData.dispose(); if (p.trail) { p.trail.geometry.dispose(); p.trail.material.dispose(); } }); return end(P); } };
 
