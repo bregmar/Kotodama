@@ -859,3 +859,6 @@ Revisé los seis juegos de equipos. Mejora del relevo y la foto de meta en Mikos
 ## 2026-12-21 · [PR #550](https://github.com/bregmar/Kotodama/pull/550) · Fiesta · Mikoshi sobre los hombros y calle de casas de madera al atardecer
 
 En Carrera de Mikoshi corregí la rotación de la cubierta que desviaba las varas y añadí fachadas japonesas con dos planos de profundidad. Tres pruebas con cuatro participantes en Chromium. Para Claude, integrar junto con #507 y #538. Revisar el contacto del hombro de cada modelo y el rendimiento en iPad físico.
+## 2026-12-21 · [PR #551](https://github.com/bregmar/Kotodama/pull/551) · Fiesta · Encuadre del gigante y recorrido del mazo en Kanabō
+
+Corregí la superposición del marcador sobre la cara del gigante, di más margen a la plaza y suavicé el recorrido del mazo en Kanabō. Completadas tres partidas en Chromium. Para Claude, integrar tras #507 con #538. Validar en iPad físico con controles táctiles y mando.
