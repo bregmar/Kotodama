@@ -893,3 +893,7 @@ Tras los PR anteriores de Fiesta hasta #533, integrar las siguientes cadenas por
 - Cuerda y tiro a caballo — #552, #549 y este PR.
 
 Antes de publicar, comprobar los planos de transición, las fichas entregadas y el retorno al tablero. Repetir una sesión larga con cuatro jugadores en el iPad. Las mediciones con Chromium no acreditan 60 FPS en el dispositivo.
+## 2026-12-21 · [PR #555](https://github.com/bregmar/Kotodama/pull/555) · Fiesta · Encuadre y gesto de confirmación al elegir personaje
+
+- En `fiesta.js` y `fiesta-sel.css` despejé la indicación de giro, adapté el plano al salto, abrí a Hakuryū de tres cuartos e incorporé los materiales del tablero a las figuras especiales. El remate de 465 ms se omite con movimiento reducido.
+- Probado en Chromium con mando simulado, doble pulsación, giro y avance al selector de tablero. Claude, integrar tras #493, conservar el trabajo paralelo de `fiesta-look.js` y comprobar con iPad y mando físicos.
