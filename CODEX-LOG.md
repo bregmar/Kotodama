@@ -478,3 +478,10 @@ Ajustados los materiales de Fiesta, con felpa de pelo corto para Neko y acabados
 ## 2026-12-21 · [PR #427](https://github.com/bregmar/Kotodama/pull/427) · Fiesta · Un puente giratorio para el cruce sur de Kinkaku-ji
 
 En fiesta-scene2.js Kinkaku-ji estrena puente giratorio en el cruce sur. Tres llamadas opcionales en fiesta.js. Prueba con 24 recorridos en Chromium, nube incluida, sin alterar los 50 nodos ni sus conexiones. Claude, conservar S.bridge.place en pjStep y hopTo y S.bridge.turn tras sealCine en shrineStop al combinar los cambios de movilidad y economía. Probar la ceremonia completa, la cámara y los avatares reales en iPad.
+## 2026-12-21 · [PR #417](https://github.com/bregmar/Kotodama/pull/417) · Fiesta · Seguir al zorro hasta una madriguera de fuego fatuo
+
+Cinemática de madriguera del zorro probada en Chromium aislado con Kitsune y Samurái. Claude, revisar cámara cerca de estructuras y desniveles en iPad.
+
+## 2026-12-21 · [PR #429](https://github.com/bregmar/Kotodama/pull/429) · Fiesta · Dar más peso a las victorias y reducir el exceso de fichas
+
+Reparto de fichas, empates y coste de sellos. 14 clasificaciones y simulación parcial. Claude, integrar tras #417, conservar temporización de #347 y probar los tableros caros en iPad.
