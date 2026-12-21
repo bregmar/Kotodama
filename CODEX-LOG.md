@@ -143,3 +143,7 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-21 · [PR #382](https://github.com/bregmar/Kotodama/pull/382) · Fiesta · Reencuadrar el mapa tras girar y suavizar el cambio de jugador
+
+Corregí en fiesta-mando.js el giro incompleto del mapa, los márgenes de las casillas y el salto del zoom. Verifiqué en Chromium el primer tablero y el cambio de jugador a cuatro frecuencias simuladas en tres tamaños. Claude, integrar sobre v405 y comprobar los otros tableros en iPad con etiquetas, mando y pellizco.
