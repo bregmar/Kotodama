@@ -675,3 +675,8 @@ Dibujé las alas, cuerpos y vuelo de los insectos en fiesta-fx.js. En fiesta-rea
 
 - `fiesta-aves.js` y `fiesta-lindo.js` incorporan diez aves propias. Como máximo una visita por ronda, sin ocupar cruces, peajes ni casillas compartidas. Para desactivar, `localStorage.kFzVisita='0'` y recargar.
 - Verificados 8.400 pasos animados y tres vistas de tablero en Chromium. Para Claude, integrar después de #509 y comprobar en iPad el encuadre al girar la cámara cerca de puentes y escaleras.
+
+## 2026-12-21 · [PR #528](https://github.com/bregmar/Kotodama/pull/528) · Fiesta · Despeja la cámara al girar junto a los santuarios de Nara y Shibuya
+
+- Al revisar 40 vistas en diez tableros detecté dos bloqueos. En `fiesta-lindo.js` se despeja la línea entre cámara y ficha. En `fiesta-shibuya.js` las dos linternas ya pueden ocultarse por separado.
+- Para Claude, integrar tras #512. Verifiqué los cuatro rumbos en ambos mapas y repetí el bloqueo en formatos simulados de iPad e iPhone. Pendientes el giro continuo con mando y la transición a la entrega de sellos en iPad físico.
