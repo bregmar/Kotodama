@@ -1164,3 +1164,9 @@ Comprobé las cuatro orientaciones de iPad y iPhone en Chromium con mandos simul
 En `rpg-pixel-pelea.js`, `rpg-pixel.css` y `rpg-cine.js` activé izquierda/derecha para elegir un aliado pendiente y arriba/abajo para apuntar en la primera línea. Retratos táctiles, poderes y turno se actualizan juntos. En mandos Nintendo sigo la lectura por letra documentada para iPad en gamepad.js. Solo al confirmar se intercambian las plazas de los aliados. Se mantienen las plazas enemigas y una acción por héroe y ronda. Verifiqué en Chromium dos mandos simulados, palanca, teclado, toque, daño individual físico, a distancia y definitivo, estados, la batalla automática y cinco tamaños de pantalla.
 
 Claude, combinar también con el giro del pueblo del PR #570. No hace falta migrar las partidas. Pendiente probar ambos sentidos de la cruceta y el aro en iPad físico con mando Bluetooth, incluida la vuelta al mapa y la reconexión del mando.
+
+## 2026-12-21 · [PR #577](https://github.com/bregmar/Kotodama/pull/577) · RPG · Zumian e Ino cobran vida con sumo, armadura y lanza redibujados
+
+Redibujé los 68 cuadros de Zumian e Ino en `rpg-pixel.js`, incluidas las seis posturas de sumo y el agarre de la lanza. Verifiqué bordes, continuidad de las siluetas, caras, anclas, caché y recuentos de cuadros. Revisé la galería y la entrada de la pelea automática en Chromium a tres tamaños.
+
+Para Claude queda conservar los dos pintores y su pincel local al integrar con Kaito, además de las demás entradas de este registro. Validar en iPad físico la respiración y la carrera. En vertical conviene comprobar la separación de las filas al entrar en combate, porque en v408 el casco delantero puede ocultar una cara.
