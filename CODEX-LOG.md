@@ -1061,3 +1061,9 @@ Claude, combinar también con el giro del pueblo del PR #570. No hace falta migr
 En rpg-juego.js y su CSS añadí acceso táctil, teclado y Start a Guardar partida y Cargar guardado. Hay una ranura manual local por perfil, independiente del autoguardado. En rpg-pixel.js, rpg-pixel-pelea.js, rpg-mapa.js, rpg-misiones.js, rpg-escenas.js, rpg-cine.js y rpg-musica.js coordiné relojes, vídeo, audio y recuperación de turno, capítulo, mapa, giro, traslados y mazmorras. La pausa en vivo conserva el instante. Desde disco se retoma el comienzo del turno o paso, y en una charla casual se regresa al sitio con el avance guardado.
 
 Claude, integrar después de #575 y conservar también #570. Probados en Chromium la escritura y recarga, el aro de Zumian, Hoshimura, conversación de capítulo, vídeo, falta de espacio y recompensas únicas. Pendientes iPad instalado con mando Bluetooth, sonido, interrupción del sistema y recarga sin red.
+
+## 2026-12-21 · [PR #583](https://github.com/bregmar/Kotodama/pull/583) · RPG · Salir de la conversación con Ume y elegir si seguir el encargo
+
+Reproduje la reapertura de la charla al confirmar. En rpg-mapa, rpg-juego, rpg-misiones y sus datos y estilos separé los controles, dejé salida directa y seguimiento opcional. Verificados Ume, Tetsu, Haru, entrega única, pausa y tres tamaños en Chromium.
+
+Claude, integrar después de #575 y #580. Combinar con el diario, la brújula y los aldeanos. Falta la prueba de mando físico en iPad. Sin cambio de versión.
