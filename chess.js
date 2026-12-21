@@ -553,7 +553,12 @@
     $('#mk', ov).onclick = () => { ov.remove(); hostLobby(P); };
     $('#jn', ov).onclick = async () => { const code = $('#cd', ov).value.trim(); if (code.length < 4) return; $('#st', ov).textContent = 'Conectando…';
       try { const link = await K.live.enter(code); ov.remove(); guestLobby(P, link); } catch (e) { $('#st', ov).textContent = K.live.errText(e); } };
+    return ov;
   };
+  // invitaciones a la familia (invitar.js): abrir la mesa directo y entrar con el código de una invitación
+  G.chHost = (P) => { VAR = null; hostLobby(P); };
+  G.chJoin = (P, code) => { VAR = null; const ov = liveMenu(P); $('#cd', ov).value = code; $('#jn', ov).click(); };
+
   const hostLobby = async (P) => { let room = null, guest = null, link = null, color = 'w', clock = pref(P).clock;
     const ov = ovl(`<div class="modal center pz-menu"><h3>${ic('envivo')} Sala de ajedrez</h3>${varTag()}<div class="ar-code" id="code">····</div><p class="muted small">Dile este código a tu rival. Toca «Entrar» en su aparato.</p>
       <div class="ch-chips" style="margin:8px 0"><button data-co="w">Juego con ${dot('w')}</button><button data-co="b">Juego con ${dot('b')}</button><button data-co="r">${ic('dado')} Al azar</button></div>${clockPick(clock)}
@@ -565,7 +570,7 @@
     try { room = await K.live.room((p) => { if (started) { p.on((m) => { if (m.t === 'hi') resumeRival(p, m); }); return; }
         p.on((m) => { if (m.t !== 'hi') return; if (link && link !== p) { if (m.dev && guest && guest.dev === m.dev) { link.onclose = null; try { link.close(); } catch (e) { } } else { p.send({ t: 'full' }); return; } } link = p; guest = { name: m.name, kind: 'human', skin: m.skin || '', dev: m.dev }; $('#who', ov).innerHTML = `${ic('listo')} ${esc(m.name)} está en la sala`; $('#go', ov).disabled = false; sfx.coin(); });
         p.onclose = () => { if (p === link && document.body.contains(ov)) { link = null; guest = null; $('#who', ov).textContent = 'Esperando rival…'; $('#go', ov).disabled = true; } }; });
-      $('#code', ov).textContent = room.code; $('#st', ov).textContent = 'Sala abierta';
+      $('#code', ov).textContent = room.code; K.inv && K.inv.lobby(ov, 'ch', room.code, P); $('#st', ov).textContent = 'Sala abierta';
     } catch (e) { $('#st', ov).textContent = K.live.errText(e); }
     $('#go', ov).onclick = () => { if (!link) return; pref(P).clock = clock; const c = color === 'r' ? (Math.random() < .5 ? 'w' : 'b') : color, mine = me(P);
       const cfg = Object.assign({ white: c === 'w' ? mine : guest, black: c === 'w' ? guest : mine, clock }, varCfg()); link.send({ t: 'go', cfg, me: c === 'w' ? 'b' : 'w' }); ov.remove(); started = true; K.live.remember('ch', room.code);
