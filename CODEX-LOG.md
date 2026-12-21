@@ -618,3 +618,6 @@ Césped con raíz fría y puntas cálidas, pétalos de relieve en el perfil exis
 ## 2026-12-21 · [PR #470](https://github.com/bregmar/Kotodama/pull/470) · Fiesta · Abrir el césped al paso del personaje y dejar que se recupere
 
 En fiesta-cesped.js añadí una estela que aparta hierba y tréboles al caminar. Comparé Sensō-ji en tres tamaños en Chromium y probé la recuperación y los reinicios. Claude, integrar tras #464. Queda verificar turnos y fluidez en un iPad físico.
+## 2026-12-21 · [PR #471](https://github.com/bregmar/Kotodama/pull/471) · Fiesta · Un compañero cercano saluda al jugador que empieza su turno
+
+Saludo entre vecinos en fiesta.js durante el rótulo del turno, sin alterar las reglas. Claude, comprobar la escena completa con cámara de juego y turnos rápidos en iPad. Se excluyen vuelos y personajes sin animación de reposo.
