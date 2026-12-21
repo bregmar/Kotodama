@@ -123,7 +123,7 @@ const kitsune = (s = 1) => { const TH = T(), g = new TH.Group(), body = new TH.G
 // fuego fatuo azul del zorro (kitsunebi)
 const foxfire = (st, o, n = 5) => { const TH = T(), fs = []; for (let k = 0; k < n; k++) { const f = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: k % 2 ? 0x7ad8ff : 0x3a8cff, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); f.scale.set(.7, .9, 1); o.add(f); fs.push(f); }
   const fn = (t) => fs.forEach((f, k) => { const a = t * 2 + k / n * 6.28; f.position.set(Math.cos(a) * .9, 1.2 + Math.sin(t * 3 + k) * .25, Math.sin(a) * .9); f.material.opacity = .6 + Math.sin(t * 7 + k) * .3; }); st.upd.push(fn); return () => { const j = st.upd.indexOf(fn); if (j >= 0) st.upd.splice(j, 1); fs.forEach(f => { o.remove(f); f.material.dispose(); }); }; };
-const kon = () => { tone(900, 0, .12, 'triangle', .07, 1300); tone(1300, .12, .1, 'triangle', .06, 900); tone(900, .32, .12, 'triangle', .07, 1300); tone(1300, .44, .1, 'triangle', .06, 900); };
+const kon = gesto => K.VOZ?.zorro?.(gesto);
 // ---------- Kitsune travieso 3D (pedido de Mario 2026-12-19: «que no sea bolitas, que sea un personaje memorable 3D») ----------
 // Es el mismo esqueleto y animaciones del personaje Kitsune de la Fiesta (caminar, correr, saltar, festejar, caras), pero pintado
 // de zorro rojo de verdad: pelaje naranja, hocico/pecho/punta de la cola crema, calcetines y puntas de orejas cafés. Y lleva su
@@ -171,6 +171,8 @@ const foxBundle = (m) => { const TH = T(); let sk = null; m.traverse(o => { if (
 const kitsune3d = MEC.kitsune3d = async (h = 1.3) => { let g = null; try { g = G._fzPjMon ? await G._fzPjMon('kitsune', h) : null; } catch (e) { console.warn('zorro 3D', e); }
   if (!g) { const k = kitsune(h / 1.3); k.userData.old = 1; return k; }
   const m = g.children[0] && g.children[0].children[0]; if (m) { foxPaint(m); try { g.userData.bundle = foxBundle(m); } catch (e) { console.warn('furoshiki', e); } }
+  // Mismo modelo que Kitsune jugable, pero con locución y labios independientes.
+  if (m) m.userData.vozFiesta = 'zorro';
   g.userData.fox3d = 1; return g; };
 const jewelTile = () => emblem('mec-hoju', '#7a4a00', (g, emb) => { emb(() => { g.beginPath(); g.moveTo(128, 30); g.bezierCurveTo(150, 70, 214, 96, 210, 154); g.bezierCurveTo(206, 206, 166, 226, 128, 226); g.bezierCurveTo(90, 226, 50, 206, 46, 154); g.bezierCurveTo(42, 96, 106, 70, 128, 30); g.closePath(); }, '#fff7c0', '#ffb21a', 16);
   g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(100, 120, 16, 30, -.5, 0, 7); g.fill(); g.strokeStyle = '#c87a10'; g.lineWidth = 6; [0, 1, 2].forEach(k => { g.beginPath(); g.arc(128, 150 + k * 8, 40 - k * 12, Math.PI * .15, Math.PI * .85); g.stroke(); }); });
@@ -203,6 +205,7 @@ const FOX = MEC.fox0 = {
     const p = besideTile(S, jt, 2.4, 2, 1.6); if (!p) return; const d = den(); d.position.copy(p); const n = N[jt]; d.rotation.y = Math.atan2(n.x - p.x, n.z - p.z); d.scale.setScalar(1.05); st.s.add(d); X.den = d;
     const sign = new (T().Sprite)(new (T().SpriteMaterial)({ map: potSign(S.mec.zorro), transparent: true, depthWrite: false })); sign.scale.set(2.2, 2.2, 1); sign.position.set(p.x, p.y + 3.6, p.z); st.s.add(sign); X.fsign = sign;
     const keeper = new (T().Group)(); keeper.position.set(0, .02, .55); d.add(keeper); X.keeper = keeper;
+    K.VOZ?.preZorro?.();
     kitsune3d(1.15).then(f => { if (S.mecX !== X) return; keeper.add(f); X.kf = f; }); // el guardián del santuario
     kitsune3d(1.3).then(f => { if (S.mecX !== X) return; f.visible = false; X.thief = f; }); // el que sale a robar (listo de antemano)
     st.upd.push((t, dt) => { const jw = d.userData.jw; jw.rotation.y = t * 1.2; jw.position.y = 2.5 + Math.sin(t * 2) * .12; jw.material.emissiveIntensity = .5 + Math.min(1.2, S.mec.zorro * .04) + Math.sin(t * 4) * .15; if (X.kf && !X.keeperBusy && X.kf.userData.tick) X.kf.userData.tick(t, dt, false); sign.position.y = p.y + 3.6 + Math.sin(t * 1.5) * .08; }); },
@@ -220,12 +223,12 @@ const FOX = MEC.fox0 = {
     st.look(at.clone().setY(at.y + .6), 9.5, 5.5, 2); await A.sleep(250);
     // ¡puf! fuegos fatuos y aparece
     st.burst(fox.position.clone().setY(at.y + 1), ['#3a8cff', '#7ad8ff', '#ffffff'], 40, { spd: 3, size: .6, life: 900, g: -1 }); tone(300, 0, .5, 'sine', .06, 1200);
-    await st.tween(420, (k) => fox.scale.setScalar(.01 + (1 - Math.pow(1 - k, 3)) * .99)); fox.rotation.y = Math.atan2(at.x - fox.position.x, at.z - fox.position.z); kon(); A.act(fox, 'wave', 1.4); mood('happy', 1.6); A.act(o, 'fall', 1.2);
+    await st.tween(420, (k) => fox.scale.setScalar(.01 + (1 - Math.pow(1 - k, 3)) * .99)); fox.rotation.y = Math.atan2(at.x - fox.position.x, at.z - fox.position.z); kon('entrada'); A.act(fox, 'wave', 1.4); mood('happy', 1.6); A.act(o, 'fall', 1.2);
     await card(A, '狐', '¡El zorro travieso!', p.f > 0 ? `Se lleva ${Math.min(FOX_TAKE, p.f)} fichas de ${p.name} a su bote` : `${p.name} no tiene fichas… ¡el zorro se ríe y se va!`, '#ff7a1a', 1500, 'zorro');
     // corre en círculo alrededor del jugador
     run = true; const r = 1.5; await st.tween(1100, (k) => { const a = a0 + k * Math.PI * 2.2, radio = lerp(2.4, r, ease(Math.min(1, k * 3))); const nx = at.x + Math.cos(a) * radio, nz = at.z + Math.sin(a) * radio; fox.rotation.y = Math.atan2(nx - fox.position.x, nz - fox.position.z); fox.position.set(nx, at.y, nz); }, (t) => t);
     const got = p.f > 0 ? await A.flowF(i, null, FOX_TAKE, { dst: fox, cam: false }) : 0; S.mec.zorro += got; run = false;
-    if (fox.userData.head) fox.userData.head.rotation.x = -.3; kon(); mood(got ? 'win' : 'happy', 1.8); A.act(fox, got && fox.userData.has && fox.userData.has('spin') ? 'spin' : 'jump', 1.1); await A.sleep(fox.userData.fox3d ? 900 : 350);
+    if (fox.userData.head) fox.userData.head.rotation.x = -.3; kon(got ? 'botin' : 'vacio'); mood(got ? 'win' : 'happy', 1.8); A.act(fox, got && fox.userData.has && fox.userData.has('spin') ? 'spin' : 'jump', 1.1); await A.sleep(fox.userData.fox3d ? 900 : 350);
     // Regresa por una madriguera junto al camino. El santuario puede quedar
     // en el otro extremo del tablero, nunca se recorre esa distancia por el aire.
     run = true;
@@ -324,7 +327,7 @@ const FOX = MEC.fox0 = {
     A.focus(i); },
   // la joya: el zorro guardián le entrega el bote al jugador
   async jewel(i, A) { const S = A.S, st = S.st, X = S.mecX, p = S.pl[i]; if (!X.den) { A.addF(i, 3); return; } const pot = S.mec.zorro; X.keeperBusy = 1;
-    st.look(X.den.position.clone().setY(X.den.position.y + 1.4), 9, 5, 1.5); await A.sleep(300); kon(); const kf = X.kf || X.keeper; A.act(kf, 'jump', 1); try { kf.userData.mood && kf.userData.mood('happy', 3); } catch (e) { }
+    st.look(X.den.position.clone().setY(X.den.position.y + 1.4), 9, 5, 1.5); await A.sleep(300); kon('premio'); const kf = X.kf || X.keeper; A.act(kf, 'jump', 1); try { kf.userData.mood && kf.userData.mood('happy', 3); } catch (e) { }
     st.burst(X.den.userData.jw.getWorldPosition(V3(0, 0, 0)), ['#ffe27a', '#ffffff', '#ffb21a'], 50, { spd: 5, size: .6 }); bell(1047, 0, .5, .07); bell(1319, .1, .5, .06); bell(1568, .2, .7, .06);
     await card(A, '宝珠', '¡La joya del zorro!', pot > 0 ? `${p.name} se lleva todo el bote: ${pot} fichas` : 'El bote está vacío… ¡pero el zorro te regala 2!', '#ffb21a', 1700, 'premio');
     const keep = kf; let t0 = 0; if (keep.userData.has && keep.userData.has('dance')) A.act(keep, 'dance', 3); const dance = (t, dt) => { t0 += dt; if (keep.userData.fox3d) return; keep.rotation.y = Math.sin(t0 * 6) * .6; keep.userData.tick && keep.userData.tick(t, dt, true); }; st.upd.push(dance);
