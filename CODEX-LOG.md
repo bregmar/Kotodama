@@ -661,3 +661,7 @@ Claude unió en main los 36 PR #442 a #478 (26 puntas de rama, en el orden de la
 ## 2026-12-21 · [PR #493](https://github.com/bregmar/Kotodama/pull/493) · Fiesta · Seis gestos propios en la vitrina y reacciones de los vecinos
 
 Seis reacciones, pelaje, bigotes de Hakuryū, saludos y gesto de Tanuki al recibir sushi. Claude, combinar el ajuste de cronómetro de #481 y la composición de luz de la otra rama. Pendiente validar la selección con mando y una partida de sushi en iPad físico.
+
+## 2026-12-21 · [PR #539](https://github.com/bregmar/Kotodama/pull/539) · Fiesta · Pelaje peinado, plumaje y tejido sin franjas en las caras
+
+Añadí una muestra original compartida para pelaje, plumas, escamas y tela. Se probaron 22 modelos en WebGL. Para Claude, integrar sobre #493, manteniendo la luz de #484 y los cambios paralelos de sombras. Pendiente revisar en iPad físico el coste en partida y los contraluces de cada mapa.
