@@ -665,3 +665,7 @@ Ajusté el alcance, la cámara vertical, el ritmo de tiro y la puntería de la C
 ## 2026-12-21 · [PR #515](https://github.com/bregmar/Kotodama/pull/515) · Fiesta · Señales de acción, cámara y progreso del premio en los 14 individuales
 
 Añadí el medidor de premio y señales específicas en los 14 individuales. Ajusté cámaras, reacciones, relojes de pesca y apilado, control durante la salida y gestos cancelados. Para Claude, integrar después del #506. Pendientes la dificultad con niños y el rendimiento en iPad físico.
+
+## 2026-12-21 · [PR #549](https://github.com/bregmar/Kotodama/pull/549) · Fiesta · Flecha Veloz por el valle de los cerezos
+
+Valle, gradas, arboleda, sombras y estandartes originales para Flecha Veloz en fiesta-solo-yabusame.js. Claude, integrar después de #515. Pendientes la postura del jinete y la prueba térmica del circuito en iPad.
