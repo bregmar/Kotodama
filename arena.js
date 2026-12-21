@@ -31,7 +31,8 @@ const faceIn = (i, m, e, ms = 1500) => {
   const host = $('.ar-bt'); if (!host || !m || !m.c) return; const old = host.querySelector('.ar-face.s' + i); if (old) old.remove();
   const col = TY[A.sp(m.c.sp).t].c, f = document.createElement('div'); f.className = `ar-face s${i} ${e}`; f.style.setProperty('--c', col);
   f.innerHTML = `<img src="${A.face(m.c, e)}" alt="">`; const im = f.querySelector('img'); im.onerror = () => f.remove();
-  host.appendChild(f); setTimeout(() => f.classList.add('out'), ms); setTimeout(() => f.remove(), ms + 400);
+  const slot = host.querySelector('#pl' + i + ' .ar-owner');
+  (slot || host).appendChild(f); setTimeout(() => f.classList.add('out'), ms); setTimeout(() => f.remove(), ms + 400);
 };
 const kdxHTML = (P) => {
   const d = dexOf(P), got = Object.keys(d).length, forms = Object.values(d).reduce((x, y) => x + y + 1, 0);
@@ -644,7 +645,7 @@ const startBattle = async (P, setup) => {
   B.wx = setup.kind === 'villain' ? A.WEATHER[A.WEATHER.length - 1] : (window.KOTO_WX && A.WEATHER.find(w => w.id === window.KOTO_WX)) || A.weatherFor(B.wxr != null ? B.wxr : Math.random());
   K.inLesson = true;
   const ov = overlay(`<div class="ar-bt"><div id="ar3d" class="ar-3d"></div><div class="ar-vig"></div>
-    <div class="ar-plate foe" id="pl1"></div><div class="ar-plate me" id="pl0"></div>
+    <div class="ar-head"><div class="ar-plate me" id="pl0"></div><div class="ar-plate foe" id="pl1"></div></div>
     <div class="ar-msg" id="msg"></div><div class="ar-ban" id="ban"></div><div class="ar-lbox"><i></i><i></i></div>
     <div class="ar-ctrl" id="ctrl"></div><button class="ar-x" id="flee" aria-label="Rendirse">✕</button></div>`, 'bt');
   const host = $('#ar3d', ov);
@@ -670,15 +671,27 @@ const confirmFlee = () => { const o = overlay(`<div class="modal center"><h3>¿R
 const msg = (t) => { const m = $('#msg'); if (m) { m.innerHTML = t; m.classList.remove('in'); void m.offsetWidth; m.classList.add('in'); } };
 const plate = (S, i) => {
   const m = act(S); const pct = Math.max(0, m.hp / m.max * 100); const col = pct > 50 ? '#3ddc84' : pct > 20 ? '#ffc21a' : '#ff4d4d';
-  return `<div class="ar-pn"><b>${esc(m.name)}</b> <small>Nv ${m.c.lv}</small> ${tyBadge(m.t)} ${m.st ? `<span class="ar-stt" title="${A.STATUS[m.st].d}">${A.STATUS[m.st].e} ${A.STATUS[m.st].n}</span>` : ''}${m.buf.atk ? ' <span class="ar-stt">⚔️+' + m.buf.atk + '</span>' : ''}${m.buf.def ? ' <span class="ar-stt">🛡️+' + m.buf.def + '</span>' : ''}</div>
-  <div class="ar-hp"><i style="width:${pct}%;background:${col}"></i></div><div class="ar-pf"><span>${S.mons.map((x, k) => `<em class="${x.hp <= 0 ? 'ko' : k === S.act ? 'on' : ''}"></em>`).join('')}</span><span>${i === 0 ? `${Math.ceil(m.hp)}/${m.max}` : B.setup.kind === 'villain' ? `⏳ Turno ${Math.min(B.turn, B.setup.turns)} de ${B.setup.turns}` : esc(S.name)}</span></div>
-  <div class="ar-ki">${Array.from({ length: 10 }, (_, k) => `<i class="${k < S.ki ? 'on' : ''}"></i>`).join('')}<small>Ki ${S.ki}</small></div>`;
+  return `<div class="ar-owner"><img src="${A.img(m.c)}" alt=""><strong>${B.setup.hot ? esc(S.name) : i ? 'Rival' : 'Tú'}</strong></div>
+  <div class="ar-info"><div class="ar-pn"><b>${esc(m.name)}</b> <small>Nv ${m.c.lv}</small> ${tyBadge(m.t)} ${m.st ? `<span class="ar-stt" title="${A.STATUS[m.st].d}">${A.STATUS[m.st].n}</span>` : ''}${m.buf.atk ? ' <span class="ar-stt">Atq +' + m.buf.atk + '</span>' : ''}${m.buf.def ? ' <span class="ar-stt">Def +' + m.buf.def + '</span>' : ''}</div>
+  <div class="ar-hp"><i style="width:${pct}%;background:${col}"></i></div><div class="ar-pf"><span>${S.mons.map((x, k) => `<em class="${x.hp <= 0 ? 'ko' : k === S.act ? 'on' : ''}"></em>`).join('')}</span><span>${i === 0 ? `${Math.ceil(m.hp)}/${m.max}` : B.setup.kind === 'villain' ? `Turno ${Math.min(B.turn, B.setup.turns)} de ${B.setup.turns}` : esc(S.name)}</span></div>
+  <div class="ar-ki">${Array.from({ length: 10 }, (_, k) => `<i class="${k < S.ki ? 'on' : ''}"></i>`).join('')}<small>Ki ${S.ki}</small></div></div>`;
 };
-const hud = () => { if (!B) return; const a = $('#pl0'), b = $('#pl1'); if (a) a.innerHTML = plate(B.sides[0], 0); if (b) b.innerHTML = plate(B.sides[1], 1); if (SC && SC.setMood) [0, 1].forEach(i => { const s = B.sides[i], m = s && s.mons[s.act]; if (m) SC.setMood(i, m.hp / m.max); }); [0, 1].forEach(i => { const s = B.sides[i], m = s && s.mons[s.act]; if (m && m.c && !m._pre) { m._pre = ['atk', 'hurt', 'joy', 'tired'].map(e => { const im = new Image(); im.src = A.face(m.c, e); return im; }); } }); };
+const hud = () => {
+  if (!B) return;
+  for (let i = 0; i < 2; i++) {
+    const card = $('#pl' + i), side = B.sides[i];
+    if (!card) continue;
+    const expression = card.querySelector('.ar-face');
+    const same = card.dataset.slot === String(side.act);
+    card.dataset.slot = side.act;
+    card.innerHTML = plate(side, i);
+    if (expression && same) card.querySelector('.ar-owner').appendChild(expression);
+  }
+  if (SC && SC.setMood) [0, 1].forEach(i => { const s = B.sides[i], m = s && s.mons[s.act]; if (m) SC.setMood(i, m.hp / m.max); }); [0, 1].forEach(i => { const s = B.sides[i], m = s && s.mons[s.act]; if (m && m.c && !m._pre) { m._pre = ['atk', 'hurt', 'joy', 'tired'].map(e => { const im = new Image(); im.src = A.face(m.c, e); return im; }); } }); };
 const loop = async () => {
   while (B && !B.over) {
     if (B.setup.live) { const LV = B.setup.live, n = B.turn; if (window.KOTO_PEER) (K._liveLog = K._liveLog || []).push(JSON.stringify([n, B.sides.map(S => [S.act, S.ki, S.mons.map(m => [m.name, m.hp, m.st])])])); const a0 = await controls(0); if (!B || B.over) return;
-      LV.send({ t: 'act', n, a: a0 }); const c = $('#ctrl'); if (c) { c.classList.add('wait'); } msg(`📡 Esperando a que ${esc(B.setup.foeName)} elija…`);
+      actor(-1); LV.send({ t: 'act', n, a: a0 }); const c = $('#ctrl'); if (c) { c.classList.add('wait'); } msg(`📡 Esperando a que ${esc(B.setup.foeName)} elija…`);
       const r = await LV.recv('act'); if (!B || B.over) return; if (r.gone) { await endBattle(true, false, 'gone'); return; }
       if (r.a && r.a.kind === 'flee') { msg(`🏳️ ${esc(B.setup.foeName)} se rindió`); await sleep(1200); await endBattle(true, false, 'flee'); return; }
       await turn(a0, r.a); continue; }
@@ -689,18 +702,32 @@ const loop = async () => {
   }
 };
 const cover = (si) => new Promise(res => { const c = $('#ctrl'); if (c) c.innerHTML = ''; const o = overlay(`<div class="modal center"><h3>Turno de ${esc(B.sides[si].name)}</h3><p class="muted">Pásale el aparato. Que ${si ? 'el otro jugador' : 'tu rival'} no vea tu ataque.</p><button class="btn" id="go">¡Listo, elijo yo!</button></div>`); $('#go', o).onclick = () => { o.remove(); res(); }; });
+// Se marca al jugador que elige y, al resolver, al que realmente actúa
+// tras aplicar prioridad y velocidad. Los retratos se renuevan con hud().
+const actor = (side, label = '') => {
+  for (let i = 0; i < 2; i++) {
+    const plate = $('#pl' + i);
+    if (!plate) continue;
+    plate.classList.toggle('acting', i === side);
+    if (i === side) plate.dataset.action = label;
+    else delete plate.dataset.action;
+  }
+};
 const controls = (si = 0) => new Promise(res => {
   const c = $('#ctrl'); if (!c || !B || B.over) return res(null);
-  c.classList.remove('wait');
+  c.classList.remove('wait'); actor(si, 'Elige');
   const S = B.sides[si], O = B.sides[1 - si], me = act(S), op = act(O), fin = canFinish(si);
   if (fin && !S.finCalled) { S.finCalled = true; call('ready'); }
-  c.innerHTML = `${fin ? (B.setup.kind === 'villain' ? '<button class="ar-fin" data-fin>⚡ GOLPE KOTODAMA<small>Una vez por ataque: responde bien y le quitas mucha vida</small></button>' : '<button class="ar-fin" data-fin>⚡ GOLPE FINAL KOTODAMA<small>Responde bien en inglés para rematar</small></button>') : ''}<div class="ar-moves">${me.moves.map(id => { const m = A.MOVES[id], ok = m.ki <= S.ki; const e = m.pow ? (m.t === 'neutro' ? 1 : m.sure ? Math.max(1, A.mult(m.t, op.t)) : A.mult(m.t, op.t)) : 0; const r = (me.c.ranks || {})[id] || 0;
-    if (A.moveBtn) return A.moveBtn(m, id, { ok, e, r });
+  c.innerHTML = `${fin ? (B.setup.kind === 'villain' ? '<button class="ar-fin" data-fin>GOLPE KOTODAMA<small>Una vez por ataque: responde bien y le quitas mucha vida</small></button>' : '<button class="ar-fin" data-fin>GOLPE FINAL KOTODAMA<small>Responde bien en inglés para rematar</small></button>') : ''}<div class="ar-moves">${me.moves.map(id => { const m = A.MOVES[id], ok = m.ki <= S.ki; const e = m.pow ? (m.t === 'neutro' ? 1 : m.sure ? Math.max(1, A.mult(m.t, op.t)) : A.mult(m.t, op.t)) : 0; const r = (me.c.ranks || {})[id] || 0;
+    if (A.moveBtn) return A.moveBtn(m, id, { ok, e, r, ki: S.ki });
     return `<button class="ar-mb ${ok ? '' : 'no'} ${m.ki >= 7 ? 'ult' : ''}" data-mv="${id}" style="--c:${m.t === 'neutro' ? '#d9a400' : TY[m.t].c}" ${ok ? '' : 'disabled'}><b>${esc(m.n)}${r ? ' ' + A.RANKS[r] : ''}</b><small>💎${m.ki} · ${m.pow ? 'Poder ' + Math.round(m.pow * A.rankPow(r)) : m.heal ? 'Cura' : 'Mejora'}</small>${e === 2 ? '<em class="good">¡Súper eficaz!</em>' : e === .5 ? '<em class="bad">Poco eficaz</em>' : ''}</button>`; }).join('')}</div>
-    <div class="ar-sw">${B.setup.hot ? `<small class="ar-who">${esc(S.name)} · ${esc(me.name)}</small>` : ''}${S.mons.map((m, k) => k === S.act ? '' : `<button data-sw="${k}" ${m.hp > 0 ? '' : 'disabled'} title="Cambiar"><img src="${A.img(m.c)}" alt=""><i style="width:${m.hp / m.max * 100}%"></i></button>`).join('')}${S.mons.length > 1 ? '<small>Cambiar</small>' : ''}</div>`;
+    <div class="ar-sw">${S.mons.map((m, k) => k === S.act ? '' : `<button data-sw="${k}" ${m.hp > 0 ? '' : 'disabled'} aria-label="Cambiar a ${esc(m.name)}"><img src="${A.img(m.c)}" alt=""><i style="width:${m.hp / m.max * 100}%"></i></button>`).join('')}${S.mons.length > 1 ? '<small>Cambiar</small>' : ''}</div>`;
   $$('[data-mv]', c).forEach(b => b.onclick = () => { if (busy) return; sfx.tap(); c.classList.add('wait'); res({ kind: 'move', id: b.dataset.mv }); });
   $$('[data-sw]', c).forEach(b => b.onclick = () => { if (busy) return; sfx.tap(); c.classList.add('wait'); res({ kind: 'switch', to: +b.dataset.sw }); });
-  const fb = $('[data-fin]', c); if (fb) fb.onclick = () => { if (busy) return; sfx.tap(); c.classList.add('wait'); quiz(si).then(ok => res({ kind: 'fin', ok })); };
+  const fb = $('[data-fin]', c);
+  // Con siete técnicas el remate ocupa la última celda sin añadir otra fila.
+  if (fb && me.moves.length === 7) $('.ar-moves', c).appendChild(fb);
+  if (fb) fb.onclick = () => { if (busy) return; sfx.tap(); c.classList.add('wait'); quiz(si).then(ok => res({ kind: 'fin', ok })); };
 });
 const canFinish = (si) => { if (B.setup.kind === 'villain') { const S = B.sides[si]; return si === 0 && !S.vfin && B.turn >= 3 && act(S).hp > 0 && act(B.sides[1]).hp > 0; } const O = B.sides[1 - si], op = act(O); return op.hp > 0 && op.hp <= op.max * .22 && O.mons.filter(m => m.hp > 0).length === 1 && act(B.sides[si]).hp > 0; };
 // reto de idioma para el Golpe Final: una palabra que ya practicaste
@@ -738,7 +765,7 @@ const doFinisher = async (si, ok) => {
 const floatTxt = (i, t, cls) => { if (!SC || !SC.monTop) return; const p = SC.monTop(i); const e = document.createElement('div'); e.className = 'ar-float kp ' + (cls || ''); e.innerHTML = t; e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; document.body.appendChild(e); setTimeout(() => e.remove(), 1500); };
 const banner = (mv, si, tier) => {
   const b = $('#ban'); if (!b) return; const col = mv.t === 'neutro' ? '#ffd45a' : TY[mv.t].c;
-  b.className = 'ar-ban ' + (tier >= 4 ? 'ult' : 'on') + (si ? ' foe' : ''); b.style.setProperty('--c', col); b.innerHTML = `<span>${tier >= 4 ? '¡ATAQUE DEFINITIVO!' : si ? esc(B.sides[1].name) : ''}</span><b>${esc(mv.n)}</b>`;
+  b.className = 'ar-ban ' + (tier >= 4 ? 'ult' : 'on') + (si ? ' foe' : ''); b.style.setProperty('--c', col); b.innerHTML = `<span>${esc(act(B.sides[si]).name)}${tier >= 4 ? ' · Definitivo' : ''}</span><b>${esc(mv.n)}</b>`;
   if (tier >= 4) { $('.ar-bt').classList.add('cine'); K.announce && K.announce('Ultimate power!'); }
   setTimeout(() => { b.className = 'ar-ban'; $('.ar-bt') && $('.ar-bt').classList.remove('cine'); }, tier >= 4 ? 2300 : 1200);
 };
@@ -865,10 +892,12 @@ const turn = async (pAct, eAct) => {
   acts.sort((x, y) => pri(y[1]) - pri(x[1]) || spdOf(B.sides[y[0]]) - spdOf(B.sides[x[0]]) || (LV ? (x[0] === first ? -1 : 1) : Math.random() - .5));
   for (const [si, ac] of acts) {
     if (B.over) break; const S = B.sides[si];
-    if (S.replaced) continue;
+    if (S.replaced || (ac.kind !== 'switch' && act(S).hp <= 0)) continue;
+    actor(si, ac.kind === 'switch' ? 'Cambio' : 'Actúa');
     if (ac.kind === 'switch') await doSwitch(si, ac.to);
-    else if (ac.kind === 'fin') { if (act(S).hp <= 0) continue; await doFinisher(si, ac.ok); }
-    else { if (act(S).hp <= 0) continue; await doMove(si, ac.id); }
+    else if (ac.kind === 'fin') await doFinisher(si, ac.ok);
+    else await doMove(si, ac.id);
+    actor(-1);
     if (await checkFaints()) return;
   }
   if (B.over) return;
