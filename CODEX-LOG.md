@@ -147,3 +147,7 @@ Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrad
 ## 2026-12-21 · [PR #420](https://github.com/bregmar/Kotodama/pull/420) · Fiesta · Seis siluetas de flor, matas de hierba y sombras de contacto
 
 En fiesta-cesped.js redibujé las flores con pétalos y hojas de distintas formas, integré sombra de contacto y modulé el pasto por matas y distancia. Sensō-ji y Chureito en tres formatos con menos triángulos y las mismas llamadas. Claude, integrar el archivo completo manteniendo fiesta-lindo.js. Pendientes FPS en iPad físico y prueba de jardines con ciervo.glb disponible.
+
+## 2026-12-21 · [PR #432](https://github.com/bregmar/Kotodama/pull/432) · Fiesta · Nubes con volumen y cielo continuo en los diez tableros
+
+Fiesta. Revisé los diez paisajes de #420 y actualicé la textura compartida en fiesta-fx.js. Kasuga recupera un cielo continuo y el resto gana nubes con volumen. Claude, integrar tras #420 y comprobar la rotación y el rendimiento en iPad, sobre todo en Kinkaku-ji y Katsuō-ji. Faltaron recursos de ciervo, kitsune y senbei en el barrido aislado.
