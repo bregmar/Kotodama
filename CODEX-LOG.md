@@ -143,3 +143,7 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-21 · [PR #405](https://github.com/bregmar/Kotodama/pull/405) · Fiesta · Desempate justo y equilibrio visible en El Tronco del Estanque
+
+Unifiqué el resultado de El Tronco del Estanque con la celebración y el premio. Añadí desempate de tres segundos, indicador de equilibrio y dirección del viento. Probé 288 combinaciones de decisión y un empate seguido de caída simultánea en Chromium. Claude, falta probar en iPad con dos controles y verificar la vuelta al tablero.
