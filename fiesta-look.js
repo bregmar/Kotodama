@@ -39,9 +39,36 @@ void main() {
   c += pairAt(7.382089) * .035082;
   gl_FragColor = vec4(c, 1.);
 }`;
+// Bruma de fondo y sol filtrado por nubes sobre cada paisaje. Los rayos
+// se calculan en las cuatro esquinas del pase final, sin cámaras adicionales.
+// Color lineal de la bruma, densidad y fuerza de la sombra de las nubes.
+const aire = {
+  sensoji:   [.49, .75, 1., .21, .26],
+  chureito:  [.95, .61, .81, .24, .21],
+  katsuoji:  [1., .56, .32, .22, .20],
+  kinkakuji: [.94, .74, .46, .19, .27],
+  ginkakuji: [.48, .74, .86, .28, .19],
+  yasaka:    [.79, .33, .28, .23, .14],
+  nara:      [.69, .88, .47, .18, .26],
+  shibuya:   [.16, .12, .34, .17, 0],
+  kasuga:    [.13, .08, .21, .19, 0],
+  zojoji:    [.16, .23, .40, .24, 0]
+};
+const RAYOS = `uniform mat4 uProyInv, uCam;
+varying vec3 vRayo;
+varying vec2 vUv;
+void main(){
+  vUv = uv;
+  vec4 r = uProyInv * vec4(position.xy, 0., 1.);
+  vRayo = mat3(uCam) * (r.xyz / -r.z);
+  gl_Position = vec4(position.xy, 0., 1.);
+}`;
 const COMP = `uniform sampler2D tC, tB, tD, tF;
 uniform float uBloom, uSat, uVig, uDof, uNight;
-uniform vec3 uFoc;
+uniform vec3 uFoc, uOrigen;
+uniform vec4 uBruma;
+uniform float uSombra, uFase;
+varying vec3 vRayo;
 varying vec2 vUv;
 void main(){
   vec3 c = texture2D(tC, vUv).rgb;
@@ -51,6 +78,20 @@ void main(){
     // Plano de juego nítido. Conservar los bordes de templos y faroles al fondo.
     float k = smoothstep(uFoc.x * 1.42, uFoc.x * 3.8, z) * uDof;
     c = mix(c, texture2D(tF, vUv).rgb, k * mix(.75, .67, uNight));
+    if (uBruma.a > 0.) {
+      // Proteger el primer plano y dejar intacto el cielo lejano.
+      float distancia = z / max(uFoc.x, .1);
+      float fondo = smoothstep(1.12, 2.74, distancia) * (1. - smoothstep(56., 112., z));
+      if (uSombra > 0. && z < 80.) {
+        vec3 mundo = uOrigen + vRayo * z;
+        vec2 p = mundo.xz + vec2(uFase, .37 * uFase);
+        float onda = sin(dot(p, vec2(.22,.10))) + .62 * cos(dot(p, vec2(.13,-.31)))
+                   + .31 * sin(dot(p, vec2(.52,.33)));
+        float penumbra = smoothstep(-.15, 1.28, onda) * (1. - smoothstep(7., 18., mundo.y));
+        c *= 1. - uSombra * penumbra * (1. - smoothstep(38., 80., z)) * vec3(1., .77, .39);
+      }
+      c = mix(c, uBruma.rgb, fondo * uBruma.a * .54);
+    }
   }
   c += texture2D(tB, vUv).rgb * uBloom;
   float l = dot(c, vec3(.2126, .7152, .0722));
@@ -96,7 +137,12 @@ const post = (r) => { const TH = T(); if (!TH.WebGLRenderTarget || !TH.ShaderMat
   const sh = (fs, u, tm) => new TH.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false, toneMapped: !!tm });
   P.bright = sh(BRIGHT, { tC: { value: null }, uTh: { value: .9 } }); P.blur = sh(BLUR, { tC: { value: null }, uD: { value: new TH.Vector2() } });
   P.halo = sh(HALO, { tC: { value: null }, uD: { value: new TH.Vector2() } });
-  P.comp = sh(COMP, { tC: { value: null }, tB: { value: null }, uNight: night, uBloom: { value: .36 }, uSat: { value: 1.12 }, uVig: { value: .4 }, tD: { value: null }, tF: { value: null }, uDof: { value: 0 }, uFoc: { value: new TH.Vector3(10, .1, 400) } }, true);
+  const quieto = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  P.comp = sh(COMP, {
+    uCam: { value: new TH.Matrix4() }, uProyInv: { value: new TH.Matrix4() },
+    uOrigen: { value: new TH.Vector3() }, uBruma: { value: new Float32Array(4) },
+    uFase: { value: 0 }, uSombra: { value: 0 }, tC: { value: null }, tB: { value: null }, uNight: night, uBloom: { value: .36 }, uSat: { value: 1.12 }, uVig: { value: .4 }, tD: { value: null }, tF: { value: null }, uDof: { value: 0 }, uFoc: { value: new TH.Vector3(10, .1, 400) } }, true);
+  P.comp.vertexShader = RAYOS;
   const pass = (m, to, cam) => { quad.material = m; r.setRenderTarget(to); r.render(sc, cam); };
   const filtrar = (cam, material, src, dst, x, y) => {
     const U = material.uniforms;
@@ -126,6 +172,16 @@ const post = (r) => { const TH = T(); if (!TH.WebGLRenderTarget || !TH.ShaderMat
     const U = P.comp.uniforms, dof = P.dofOK && L.dofK ? L.dofK(cam) : 0; U.uDof.value = dof;
     if (dof > 0) {
       filtrar(cam, P.blur, P.main, P.fb, 1.62, 0); filtrar(cam, P.blur, P.fb, P.fa, 0, 1.62);
+      const pal = s.userData.look && aire[s.userData.paisaje];
+      U.uBruma.value[3] = 0;
+      if (pal) {
+        for (let j = 0; j < 4; j++) U.uBruma.value[j] = pal[j];
+        U.uCam.value.copy(cam.matrixWorld);
+        U.uProyInv.value.copy(cam.projectionMatrixInverse);
+        U.uOrigen.value.setFromMatrixPosition(cam.matrixWorld);
+        U.uSombra.value = pal[4] * (1 - night.value);
+        U.uFase.value = quieto ? 0 : (G.FZ_FX?.T?.value || 0) * .42;
+      }
       U.tD.value = P.main.depthTexture; U.tF.value = P.fa.texture; U.uFoc.value.set(L.focus || 10, cam.near, cam.far); }
     P.comp.uniforms.tC.value = P.main.texture; P.comp.uniforms.tB.value = P.a.texture; r.toneMapping = tm; pass(P.comp, null, cam); };
   P.dispose = () => { [P.main, P.a, P.b, P.fa, P.fb].forEach(t => t.dispose()); [P.bright, P.blur, P.halo, P.comp].forEach(m => m.dispose()); quad.geometry.dispose(); };
