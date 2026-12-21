@@ -257,6 +257,126 @@ const crane = (st, x, y, z, ry = 0, opt = {}) => { const TH = T(), g = craneGeo(
   });
   return api; };
 
+// ---------- una visita al borde de la casilla por ronda ----------
+// Plumaje inspirado en aves de Japón. Cabeza, ala, vientre, mejilla,
+// pico, longitud de cola, longitud de pico, frecuencia de aleteo y escala.
+const vecinos = {
+  sensoji:   ['Gorrión molinero', 0xb95b28,0x6d392c,0xffeac9,0xfff4db,0x453244,.34,.105,6,.89],
+  chureito:  ['Ojiblanco japonés', 0xabcd39,0x76932e,0xfff8cf,0xfcd745,0x463241,.35,.105,6.5,.82],
+  katsuoji:  ['Petirrojo japonés', 0xf07021,0x874139,0xffba58,0xffac45,0x57303a,.29,.104,6,.90],
+  kinkakuji: ['Martín pescador', 0x1694b7,0x184a85,0xff9535,0xfff4d4,0x42344b,.21,.25,5,.95],
+  ginkakuji: ['Lavandera japonesa', 0x363555,0x575f8b,0xf4f6ff,0xffffec,0x362641,.55,.123,5.4,.88],
+  yasaka:    ['Papamoscas narciso', 0x3c3050,0x372641,0xffc738,0xff8f30,0x48344b,.38,.11,6.3,.87],
+  nara:      ['Carbonero variado', 0x524356,0x597091,0xe67535,0xfff4cf,0x4a3843,.41,.09,5.6,.94],
+  shibuya:   ['Paloma urbana', 0x65649f,0x665fa7,0xd8c5f1,0x47c5c6,0xffaa72,.38,.122,4,1.08],
+  kasuga:    ['Autillo japonés', 0x996153,0x5c3c51,0xffd399,0xffedc3,0xffb842,.26,.085,3.7,1.04],
+  zojoji:    ['Mito de Hokkaidō', 0xfff9ef,0x403b50,0xfff7e7,0xffd5bf,0x29283f,.54,.066,6.7,.85]
+};
+const vecino = (id, perfil) => {
+  const TH = T(), [nombre, corona, ala, pecho, cara, pico, cola, largo, hz, tam] = perfil;
+  const buho = id === 'kasuga', nieve = id === 'zojoji';
+  const pluma = MAT([0xffe5b1, .15], { roughness: .82 });
+  const root = new TH.Group();
+  root.name = nombre; root.scale.setScalar(tam);
+  const pieza = (b,x,y,z) => {
+    const m = new TH.Mesh(b.build(), pluma);
+    m.position.set(x,y,z); root.add(m); return m;
+  };
+  const cuerpo = GB();
+  cuerpo.sph(0,.212,0,.417,.407,.476,ala);
+  cuerpo.sph(0,.19,.065,.391,.357,.405,pecho);
+  for (const d of [-1,1]) {
+    cuerpo.sph(.07*d,.022,.082,.098,.042,.143,0xdd823d,0,0,0,8);
+    cuerpo.seg([.07*d,.016,.051],[.07*d,.092,.044],.014,.021,0x773e36,false);
+    cuerpo.feather(0,.188,-.115,.28,.16*d,0,cola,.108,ala,corona);
+  }
+  pieza(cuerpo,0,0,0);
+  const rostro = GB(), ojos = GB();
+  rostro.sph(0,0,0,.455,.41,.426,corona);
+  rostro.cone(0,-.025,.182,.05,largo,pico,PI*.51);
+  for (const d of [-1,1]) {
+    const ox = .108*d, oy = .01, oz = .185;
+    rostro.sph(.138*d,-.063,.129,.142,.102,.088,cara,0,.37*d);
+    if (buho || id === 'chureito') rostro.sph(ox,oy,oz,.123,.133,.038,buho ? 0xffcd5c : 0xffffff,0,.44*d);
+    if (buho) rostro.cone(.145*d,.112,-.023,.066,.14,ala,-.3,0,-.38*d);
+    if (id === 'yasaka' || id === 'ginkakuji' || id === 'kinkakuji')
+      rostro.sph(.128*d,.082,.139,.146,.037,.05,id === 'yasaka' ? pecho : cara,0,.63*d,.12*d);
+    if (id === 'sensoji') rostro.sph(.176*d,-.066,.145,.059,.048,.045,0x3a2937);
+    ojos.sph(ox,oy,.199,.081,.097,.058,0x231933,0,.47*d,0,12);
+    ojos.sph(ox-.008,.031,.224,.025,.026,.021,0xffffff,0,0,0,8);
+  }
+  const cabeza = pieza(rostro,0,.412,.102);
+  const mirada = pieza(ojos,0,0,0); cabeza.add(mirada);
+  const alas = [-1,1].map(d => {
+    const b = GB();
+    b.sph(.093*d,0,0,.271,.097,.26,ala,0,0,0,10);
+    for (let j=0;j<5;j++) {
+      b.feather(.08*d,0,.067-j*.038,-.08,-d*(1.47-j*.197),0,
+        .39-j*.026,.119,ala,j===2 ? (nieve ? 0xeaaa91 : cara) : corona,{ bend:.08 });
+    }
+    return pieza(b,.14*d,.254,.006);
+  });
+  return {root, posar(t,vuelo,giro) {
+    const paso = Math.sin(2*PI*hz*t);
+    cabeza.rotation.set(.09*Math.sin(t*7),giro,.145*Math.sin(4*t));
+    const cerrar = (t*1.05)%1;
+    mirada.visible = cerrar > .063;
+    for(let j=0;j<2;j++){
+      const lado = j ? 1 : -1;
+      alas[j].rotation.set(.18, lado*(1-vuelo)*1.01, lado*mix(-.41,.94*paso,vuelo),'YXZ');
+    }
+  }};
+};
+
+// Sin temporizadores ni referencias globales. En una casilla compartida se
+// aplaza la visita para no atravesar a otro jugador. Las demás piezas de
+// tablero y los controles siguen funcionando durante todo el recorrido.
+const visita = (st, S, id) => {
+  const perfil = vecinos[id], s = st.s;
+  if (!perfil || off() || localStorage.kFzVisita === '0' ||
+      window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
+  const ave = vecino(id, perfil), TH = T(), o = ave.root;
+  s.add(o); o.visible = false;
+  const centro = new TH.Vector3(), radial = new TH.Vector3(), lado = new TH.Vector3();
+  let ronda, t = 0, indice, casilla;
+  st.upd.push((_,dt) => {
+    if (!dt) return;
+    if (s !== st.s || G.FZ_CURM || st.free || st.render2) { o.visible = false; return; }
+    const p = S.pl[S.cur], suelo = p && S.tiles?.[p.pos]?.g;
+    if (!o.visible) {
+      if (S.who !== S.cur || S.round === ronda || S.test || !p?.obj || p.out || !suelo ||
+          !suelo.visible || suelo.scale.x < .99 || st.camAt.distanceToSquared(p.obj.position)>1.1) return;
+      // Dejar libres los peajes y las flechas donde se bifurcan los caminos.
+      const nodo = S.nodes?.[p.pos];
+      if (nodo?.cost || nodo?.k === 'jct' || nodo?.nx?.length > 1 ||
+          S.pl.some(q => q !== p && !q.out && q.pos === p.pos)) return;
+      centro.copy(p.obj.position);
+      if (Math.hypot(centro.x-suelo.position.x,centro.z-suelo.position.z) > .25) return;
+      radial.subVectors(st.cam.position,centro); radial.y = 0;
+      if (radial.lengthSq() < .1) return;
+      radial.normalize();
+      lado.set(radial.z,0,-radial.x).multiplyScalar(S.round%2 ? 1 : -1);
+      ronda = S.round; indice = S.cur; casilla = p.pos; t = 0; o.visible = true;
+    }
+    // Si el jugador sale antes, acortar solo la pausa. Conservar la
+    // trayectoria y el batido de las alas aunque el dado sea inmediato.
+    const salio = !p?.obj || S.cur !== indice || p.pos !== casilla ||
+      p.obj.position.distanceToSquared(centro) > .04;
+    t += Math.min(.05,dt) * (salio && t > .92 && t < 2.05 ? 1.8 : 1);
+    if (t > 3.35) { o.visible = false; return; }
+    const entra = 1-ss(0,.82,t), sale = ss(2.2,3.35,t), viaje = entra + sale;
+    const vuelo = 1-ss(.64,.92,t) + ss(2.11,2.47,t);
+    const mirar = ss(.88,1.22,t) - ss(1.85,2.17,t);
+    o.position.copy(centro).addScaledVector(lado,.82 + 4.35*viaje)
+      .addScaledVector(radial,.03 - 1.7*viaje);
+    o.position.y += viaje*(2.45 + 1.6*viaje) + .052*Math.sin(t*perfil[7]*PI*2)*viaje;
+    o.rotation.y = Math.atan2(radial.x,radial.z) + (ronda%2 ? 1 : -1) *
+      (-.6-.65*entra + 2.33*ss(1.91,2.54,t));
+    o.rotation.x = .23*entra - .23*sale;
+    ave.posar(t,vuelo,mirar*(ronda%2 ? -.46 : .46));
+  });
+};
+
 // ---------- reemplazos en G.FZ_FX ----------
 const install = () => { const FX = G.FZ_FX; if (!FX || FX._aves || off()) return; FX._aves = 1; const oldBirds = FX.birds, oldHeron = FX.heron;
   FX.birds = (st, n, cx, cz, R, y, col) => { try { return crows(st, n, cx, cz, R, y); } catch (e) { console.warn('aves', e); return oldBirds && oldBirds(st, n, cx, cz, R, y, col); } };
@@ -265,5 +385,5 @@ const install = () => { const FX = G.FZ_FX; if (!FX || FX._aves || off()) return
   // grullas que vuelan alto en círculos lentos
   FX.cranesSky = (st, n, cx, cz, R, y) => { const sp = rnd(.05, .07) * (Math.random() < .5 ? 1 : -1), ph = rnd(0, 6.28); for (let k = 0; k < n; k++) crane(st, 0, 0, 0, 0, { mode: 'sky', cx, cz, R: R + k * 1.2, y: y + k * .7, sp, ph: ph - k * .09 * Math.sign(sp) * 3, s: .85 }); };
   FX.crane = crane; FX.crows = crows; };
-install(); G.FZ_AVES = { crane, crows, POSE, install };
+install(); G.FZ_AVES = { crane, crows, POSE, install, visita };
 })();

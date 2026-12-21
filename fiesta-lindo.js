@@ -230,6 +230,7 @@ const lum = (c) => .2126 * c.r + .7152 * c.g + .0722 * c.b;
 LI.board = (st, S) => { if (off()) return; const TH = T(), s = st.s;
   const id = G.FZ_BOARDS?.[S.bi]?.id;
   if (localStorage.kFzAire !== '0') s.userData.paisaje = id;
+  try { G.FZ_AVES?.visita?.(st, S, id); } catch (e) { console.warn('Visita del tablero', e); }
   if (id === 'zojoji') snowFinish(st, S);
   try { s.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.name === 'fz-borduras' || !o.material || o.material.map || !o.material.vertexColors || !o.geometry) return; o.geometry.computeBoundingSphere && o.geometry.computeBoundingSphere(); const bs = o.geometry.boundingSphere; if (bs && bs.radius * (o.scale.x || 1) > 22) LI.fur(o); }); } catch (e) { console.warn('lindo fur', e); }
   const night = s.fog && s.fog.color && lum(s.fog.color) < .28; S.lindoNight = night;
