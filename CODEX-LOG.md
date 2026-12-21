@@ -217,3 +217,18 @@ En rpg-mapa.js corregí la pérdida del tercer toque rápido, el cambio de senti
 ## 2026-12-21 · [PR #369](https://github.com/bregmar/Kotodama/pull/369) · RPG · Dos grutas opcionales que se descubren al girar la vista
 
 Añadí en rpg-secretos.js y rpg-mapa.js la Gruta de las estrellas y la Gruta del fuego de verano. Verifiqué la entrada con L1/R1, el giro interior, la recompensa única y la salida exacta en Chromium con mando simulado y teclado. Claude, integrar después de #351 conservando las entradas paralelas, los otros secretos y los cambios de mando para recompensas. Validar las condiciones de capítulo con partida guardada y mando en iPad.
+## 2026-12-21 · [PR #354](https://github.com/bregmar/Kotodama/pull/354) · RPG · Distinguir al personaje activo y el alcance de cada poder
+
+Marqué al actor con flecha y silueta y añadí alcance y carga a las tarjetas. Revisé a Kaito y Zumian en tres tamaños y el inicio de una pelea automática. Para Claude, integrar después de #350 y validar combo, tacto y mando en Safari.
+
+## 2026-12-21 · [PR #361](https://github.com/bregmar/Kotodama/pull/361) · RPG · Corte Iai de Kaito con amago, estocada y dos ondas de viento
+
+Añadí las poses exclusivas de Kaito y el Corte Iai con amago, ráfaga y dos ondas. Probado con reloj simulado y tres tamaños. Para Claude, integrar tras #354, conservar la mejora paralela de daño y validar en iPad el ritmo del desenvaine y el mando.
+
+## 2026-12-21 · [PR #362](https://github.com/bregmar/Kotodama/pull/362) · RPG · Cruz de Acero de Kaito con guardia baja y revés en X
+
+Animé los dos golpes de Cruz de Acero y verifiqué dos aciertos en las tres pantallas. Para Claude, integrar después de #361 y probar la secuencia con #360 y un mando real.
+
+## 2026-12-21 · [PR #370](https://github.com/bregmar/Kotodama/pull/370) · RPG · Once estilos propios para preparar, golpear y conjurar
+
+Diferencié las cuatro poses de combate de los once héroes extendidos y sus armas en rpg-heroes-px.js. Comprobé los 341 cuadros y los límites de las 44 poses modificadas. Claude, integrar después de #362 y verificar el paso de la postura al poder en combate real con mando e iPad.

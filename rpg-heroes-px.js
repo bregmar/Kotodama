@@ -39,13 +39,41 @@
   const dirp = (ang, d) => [Math.cos(ang) * d, Math.sin(ang) * d];
   // brillo mágico en la mano (cast / win)
   const orb = (p, x, y, R, r = 2.6) => { p.ell(x, y, r + 1.4, r + 1.4, R[4], { flat: 1 }); p.ell(x, y, r, r, R); p.set(x - 1, y - 1, [255, 255, 255]); };
-  const casting = (q) => q.face === 2 && q.arm != null && q.arm < -1.3;
+  // Anticipación, contacto, salida y conjuro. El brazo y el arma giran
+  // por separado respecto a hombro y puño. La suela conserva la línea GY.
+  // Cada fila fija inclinación, altura, apertura del paso, ángulo del brazo,
+  // ángulo absoluto del arma y fase de la ropa, plumas o cola.
+  const stance = {
+    tengu:   [[-2,1,.4,-.48,-.94,-1], [3,0,.8,.12,-.26,.4], [2,1,.6,.64,.42,1], [0,0,.3,-.65,-.81,1.4]],
+    kappa:   [[-2,2,.4,1.55,0,-1], [3,0,.6,-.24,0,.3], [2,1,.5,.41,0,1], [0,0,.2,-.57,0,1.3]],
+    kitsune: [[-2,1,.2,.9,-.77,.7], [2,0,.5,.14,-.24,-1], [1,0,.4,.42,-.54,-.5], [0,-1,.2,-.32,-.79,1.3]],
+    geisha:  [[-1,1,.1,.93,-1.15,.6], [2,0,.5,-.24,-.62,-1], [2,1,.4,.56,.08,-.4], [0,0,.2,-.37,-.96,1]],
+    neko:    [[-2,2,.5,1.63,-.21,.8], [4,1,.9,-.18,-.13,-1], [2,1,.7,.3,.52,-.5], [0,1,.4,.09,-.85,1.2]],
+    raijin:  [[-2,1,.5,-.76,-1.06,-1], [3,1,.7,.31,.16,.5], [2,2,.6,.91,.68,1], [0,0,.4,-.53,-.88,1.4]],
+    ryu:     [[-1,1,.4,1.33,0,-1], [3,0,.7,-.08,0,.4], [2,0,.5,-.43,0,1], [0,-1,.3,-.62,0,1.3]],
+    kodama:  [[-1,1,.2,.75,-.91,-1], [2,0,.4,.26,-.42,.2], [1,1,.3,.61,-.13,1], [0,-1,.2,-.29,-.88,1.5]],
+    komaa:   [[-2,2,.6,-.8,0,.9], [4,0,.8,-.1,0,-1], [3,1,.7,.71,0,-.5], [0,0,.3,-.56,0,1.2]],
+    komaun:  [[-1,2,.7,1.27,0,-1], [2,1,.8,.19,0,.4], [1,1,.6,-.27,0,1], [0,1,.5,-.13,0,-1]],
+    fenix:   [[-2,1,.4,.79,.16,-1], [3,0,.7,-.32,-.41,.4], [1,0,.4,-.68,-.86,1], [0,-1,.3,-.45,-.85,1.4]]
+  };
+  const poseFight = (q, id) => {
+    const i = ['wind', 'strike', 'follow', 'cast'].indexOf(q.an);
+    if (i < 0) return q;
+    const [lean, bob, step, arm, angle, sway] = stance[id][i];
+    return { ...q, lean, bob, step, arm, blade: angle - arm, sway, face: 4 };
+  };
+  const spark = (p, x, y, color) => {
+    p.line(x - 1, y, x + 1, y, color); p.line(x, y - 2, x, y + 2, color);
+    p.set(x, y, [255, 252, 215]);
+  };
+  const casting = (q) => q.an === 'cast' || q.face === 2 && q.arm != null && q.arm < -1.3;
 
   // ------------------------------------------------------------------ KUROGANE: maestro tengu (cuervo), haori rojo, alas negras, shakujō y abanico de plumas
   C.tengu = (p, q) => { const R = { blk: ramp('#34364c'), dk: ramp('#22222e'), red: ramp('#c83038'), wht: ramp('#f0ece4'), beak: ramp('#7c8094'), gold: ramp('#e6b444'), wood: ramp('#7a4e2c'), fan: ramp('#d8c8a8'), geta: ramp('#8a5634') };
+    q = poseFight(q, 'tengu');
     const X = GX, G = GY, b = q.bob, l = q.lean || 0, s = q.step || 0, sw = q.sway || 0, fl = Math.sin(sw) * 1.5; const shaku = shakuOf(p, q, R, X, G, b, l);
     // ala de atrás (se abre un poco al correr y al lanzar)
-    const op = (q.arm != null && q.arm < -1) ? 4 : 0;
+    const op = q.an === 'wind' ? 3 : q.an === 'strike' ? 2 : casting(q) ? 4 : 0;
     p.poly([[X - 4 + l, G - 28 + b], [X - 22 + l - op, G - 36 + b - fl - op], [X - 24 + l - op, G - 28 + b - fl], [X - 20 + l - op, G - 20 + b], [X - 14 + l, G - 14 + b], [X - 5 + l, G - 16 + b]], R.blk);
     for (let i = 0; i < 4; i++) p.line(X - 8 + l - i * 3, G - 26 + b - i, X - 12 + l - i * 3 - op * .5, G - 17 + b + i * .5, R.blk[1]);
     p.line(X - 22 + l - op, G - 35 + b - fl, X - 6 + l, G - 27 + b, R.blk[4]);
@@ -67,7 +95,7 @@
     // pierna de adelante
     p.cap(X + 2 + l * .3, G - 12 + b, X + 3 + s * 4, G - 5, 2.6, R.dk); p.rr(X - 1 + s * 4, G - 5, 9, 2, 1, R.geta); p.rr(X + 3 + s * 4, G - 3, 2, 3, 0, R.geta[1], { flat: 1 });
     // al lanzar, el bastón va detrás de la cabeza
-    if (casting(q)) shaku();
+    if (casting(q) && q.an !== 'cast') shaku();
     // cabeza de cuervo
     const hx = X + 2 + l, hy = G - 38 + b;
     p.ell(hx, hy + 1, 11.5, 10.5, [59, 27, 63], { flat: 1 });
@@ -91,21 +119,23 @@
     // pico
     p.poly([[hx + 2, hy + 2], [hx + 9, hy + 1], [hx + 15, hy + 5], [hx + 8, hy + 7], [hx + 3, hy + 6]], R.beak); p.line(hx + 4, hy + 5, hx + 13, hy + 5, R.beak[0]); p.set(hx + 7, hy + 2, R.beak[1]);
     if (q.face === 2) p.poly([[hx + 5, hy + 6], [hx + 12, hy + 6], [hx + 8, hy + 8]], [200, 70, 80], { flat: 1 });
-    if (!casting(q)) shaku(); };
+    if (!casting(q) || q.an === 'cast') shaku(); };
   // (bastón de Kurogane, se dibuja antes o después de la cabeza)
   function shakuOf(p, q, R, X, G, b, l) { return () => {
     const sx = X + 2 + l, sy = G - 25 + b, A = armOf(q, sx, sy, 8, .9); const ba = A.ba - .15;
-    const [ux, uy] = dirp(ba, 1); const alcance = Math.min(22, (62 - A.hx) / Math.max(.1, ux), (61 - A.hy) / Math.max(.1, uy));
+    const [ux, uy] = dirp(ba, 1); const alcance = Math.min(['wind', 'strike', 'follow', 'cast'].includes(q.an) ? 16 : 22, (62 - A.hx) / Math.max(.1, ux), (61 - A.hy) / Math.max(.1, uy));
     const tx = A.hx + ux * alcance, ty = A.hy + uy * alcance, bx2 = A.hx - ux * 14, by2 = A.hy - uy * 14;
     p.line(bx2, by2, tx, ty, R.wood[2], 2); p.line(bx2 + 1, by2, tx + 1, ty, R.wood[3]);
     p.ell(tx + ux * 4, ty + uy * 4, 4.2, 4.2, R.gold, { clip: (x, y) => Math.hypot(x + .5 - tx - ux * 4, y + .5 - ty - uy * 4) > 2.6 });
     p.set(tx + ux * 8, ty + uy * 8, R.gold[4]);
     for (const k of [-1, 1]) { const rx = tx + ux * 3 - uy * 4.5 * k, ry = ty + uy * 3 + ux * 4.5 * k; p.ell(rx, ry, 1.6, 1.6, R.gold, { clip: (x, y) => Math.hypot(x + .5 - rx, y + .5 - ry) > .8 }); }
     manga(p, sx, sy, A, 2.6, R.red); p.ell(A.hx, A.hy, 2.2, 2.2, R.dk);
+    if (q.an === 'strike') spark(p, tx + ux * 4, ty + uy * 4, R.gold[4]);
     if (casting(q)) orb(p, tx + ux * 4, ty + uy * 4, ramp('#a8c4ff'), 1.6); }; }
 
   // ------------------------------------------------------------------ KAWATARŌ: kappa sanador, caparazón, plato de agua en la cabeza, cuenco de agua y pepino
   C.kappa = (p, q) => { const R = { grn: ramp('#5cb84a'), dgr: ramp('#3c8a3a'), bel: ramp('#e8e07a'), shell: ramp('#8a6034'), beak: ramp('#f2c43a'), dish: ramp('#8fd8f0'), wood: ramp('#b07a44'), cuc: ramp('#3f8f3a'), wtr: ramp('#5ab8f0') };
+    q = poseFight(q, 'kappa');
     const X = GX, G = GY, b = q.bob, l = q.lean || 0, s = q.step || 0, sw = q.sway || 0;
     // caparazón
     p.ell(X - 6 + l * .6, G - 20 + b, 9.5, 12, R.shell);
@@ -144,10 +174,16 @@
     p.ell(cx, cy, 5, 3, R.wood, { clip: (x, y) => y >= cy - .5 }); p.ell(cx, cy - .3, 4, 1.2, R.wtr, { flat: 0 }); p.line(cx - 2, cy - 1, cx, cy - 1, R.wtr[4]);
     if (casting(q) || Math.sin(sw) > .9) { p.set(cx + 1, cy - 3, R.wtr[4]); p.set(cx - 1, cy - 4, R.wtr[3]); }
     if (casting(q)) { p.ell(cx, cy - 7, 1.8, 2.6, R.wtr); p.set(cx - 1, cy - 8, [255, 255, 255]); }
+    if (q.an === 'strike' || q.an === 'follow') {
+      const d = q.an === 'strike' ? 0 : 4;
+      p.cap(cx + 2 + d, cy - 3, cx + 7 + d, cy - 6 + d, 1, R.wtr, { r1: 2 });
+      p.ell(cx + 10 + d, cy - 9 + d, 1.1, 1.6, R.wtr);
+    }
     p.ell(A.hx, A.hy, 2.4, 2.2, R.grn); };
 
   // ------------------------------------------------------------------ HOSHI: kitsune blanca hechicera, collar rojo con cascabel, cola enorme, varita gohei y kitsunebi
   C.kitsune = (p, q) => { const R = { fur: ramp('#f4efe6'), sh: ramp('#d8cfc4'), ear: ramp('#f08a8a'), red: ramp('#d63a3a'), gold: ramp('#f0c04a'), tip: ramp('#fff4e8'), wood: ramp('#9a6a3c'), paper: ramp('#fbfaf4'), fire: ramp('#ff9a3a'), blue: ramp('#6ab8ff') };
+    q = poseFight(q, 'kitsune');
     const X = GX, G = GY, b = q.bob, l = q.lean || 0, s = q.step || 0, sw = q.sway || 0, ts = Math.sin(sw) * 2;
     // cola grande y esponjosa que se mece (curva suave, gruesa en el medio y con punta crema)
     for (let i = 0; i <= 22; i++) { const t = i / 22, u = 1 - t; const x = u * u * (X - 6) + 2 * u * t * (X - 24) + t * t * (X - 14 + ts), y = u * u * (G - 13) + 2 * u * t * (G - 22) + t * t * (G - 44);
@@ -191,11 +227,13 @@
     const jx = tx + ux * 3, jy = ty + uy * 3; p.ell(jx, jy, 3.4, 3.2, ramp('#fbf6e6')); p.poly([[jx - 2.2, jy - 1.5], [jx + 2.2, jy - 1.5], [jx + 1, jy - 6]], ramp('#fbf6e6')); p.set(jx - 1, jy - 1, [255, 255, 255]); p.line(jx - 2, jy + 1, jx + 2, jy + 1, R.gold[3]);
     manga(p, sx, sy, A, 2.4, R.fur); p.ell(A.hx, A.hy, 2.2, 2, R.sh);
     // kitsunebi: llamita que flota a su lado (azul en reposo, naranja al lanzar)
-    const fr = casting(q) ? R.fire : R.blue, fx = casting(q) ? tx : X + 14 + l, fy = casting(q) ? ty - 6 : G - 34 + b + Math.sin(sw) * 2;
+    const lit = casting(q) || q.an === 'strike';
+    const fr = lit ? R.fire : R.blue, fx = lit ? tx : X + 14 + l, fy = lit ? ty - 6 : G - 34 + b + Math.sin(sw) * 2;
     p.ell(fx, fy + 1, 2.6, 2.6, fr); p.poly([[fx - 2.4, fy], [fx + 2.4, fy], [fx + Math.sin(sw) * 1.5, fy - 6]], fr); p.set(fx, fy, fr[4]); p.set(fx - 1, fy + 1, [255, 255, 255]); };
 
   // ------------------------------------------------------------------ KIYO: maiko bailarina, kimono rojo con flores, obi dorado, flores en el peinado, dos abanicos
   C.geisha = (p, q) => { const R = { red: ramp('#d8303e'), dred: ramp('#9a1f30'), gold: ramp('#e8b848'), skin: ramp('#fbe4d8'), hair: ramp('#1e1a28'), pink: ramp('#ff9ab8'), wht: ramp('#f6f2ea'), fan: ramp('#f0d28a'), blk: ramp('#2a2230'), rib: ramp('#7a2a8a') };
+    q = poseFight(q, 'geisha');
     const X = GX, G = GY, b = q.bob, l = q.lean || 0, s = q.step || 0, sw = q.sway || 0;
     const flower = (x, y, r = 1.6) => { for (let k = 0; k < 5; k++) { const an = k * 1.256 - 1.57; p.ell(x + Math.cos(an) * r, y + Math.sin(an) * r, r * .9, r * .9, R.pink); } p.set(x, y, R.gold[4]); };
     // pies (okobo)
@@ -233,13 +271,18 @@
     // brazo de adelante con manga y abanico dorado abierto
     const sx = X + 3 + l, sy = G - 25 + b, A = armOf(q, sx, sy, 8, .7);
     p.poly([[sx - 2, sy - 2], [sx + 2, sy + 1], [A.hx + 1, A.hy + 4], [A.hx - 3, A.hy + 9 + Math.sin(sw) * .6], [A.hx - 5, A.hy + 4]], R.red); p.line(A.hx - 3, A.hy + 9, A.hx - 5, A.hy + 4, R.dred[1]);
-    const ba = A.ba + .3;
-    for (let k = 0; k < 8; k++) { const an = ba - .9 + k * .26; p.line(A.hx, A.hy, A.hx + Math.cos(an) * 10, A.hy + Math.sin(an) * 10, k % 2 ? R.fan[3] : R.fan[2], 2); }
-    for (let k = 0; k < 8; k++) { const an = ba - .9 + k * .26; p.set(A.hx + Math.cos(an) * 9, A.hy + Math.sin(an) * 9, R.red[3]); }
+    const ba = A.ba + .3, spread = q.an === 'wind' ? .35 : q.an === 'follow' ? .68 : 1;
+    if (q.an === 'strike' || casting(q)) {
+      p.ell(A.hx + 11, A.hy - 8, 2, 1, R.red);
+      p.ell(A.hx + 15, A.hy - 4, 1, 2, R.fan);
+    }
+    for (let k = 0; k < 8; k++) { const an = ba + (k * .26 - .9) * spread; p.line(A.hx, A.hy, A.hx + Math.cos(an) * 10, A.hy + Math.sin(an) * 10, k % 2 ? R.fan[3] : R.fan[2], 2); }
+    for (let k = 0; k < 8; k++) { const an = ba + (k * .26 - .9) * spread; p.set(A.hx + Math.cos(an) * 9, A.hy + Math.sin(an) * 9, R.red[3]); }
     p.ell(A.hx, A.hy, 1.8, 1.8, R.skin); };
 
   // ------------------------------------------------------------------ TAMA: nekomata calicó ladrona, dos colas, pañuelo morado, kunai y llama azul
   C.neko = (p, q) => { const R = { wht: ramp('#f6f1e8'), sh: ramp('#ddd3c6'), org: ramp('#f0943a'), blk: ramp('#3a3440'), pink: ramp('#f4a0a8'), pur: ramp('#8a5cc8'), steel: ramp('#cfd8e6'), blue: ramp('#5ab0ff'), gold: ramp('#e6b444') };
+    q = poseFight(q, 'neko');
     const X = GX, G = GY, b = q.bob, l = q.lean || 0, s = q.step || 0, sw = q.sway || 0;
     // dos colas (nekomata)
     for (const [k, c] of [[1, R.blk], [0, R.org]]) { let x = X - 5 + l * .3, y = G - 14 + b; for (let i = 1; i <= 9; i++) { const t = i / 9; const nx = X - 5 - t * (9 + k * 4) - Math.sin(t * 3.2 + sw * .5 + k) * 2.4 + l * .3, ny = G - 14 - t * (17 - k * 3) + b; p.cap(x, y, nx, ny, 2.7 - t * .5, c); x = nx; y = ny; } p.ell(x, y, 2.2, 2.2, k ? R.blk : R.wht); if (!k) p.set(x - 1, y - 1, R.wht[4]); }
@@ -276,10 +319,15 @@
     const [ux, uy] = dirp(ba, 1);
     p.line(A.hx - ux * 3, A.hy - uy * 3, A.hx, A.hy, R.blk[2], 2); p.ell(A.hx - ux * 5, A.hy - uy * 5, 1.4, 1.4, R.gold, { clip: (x, y) => Math.hypot(x + .5 - A.hx + ux * 5, y + .5 - A.hy + uy * 5) > .7 });
     p.poly([[A.hx + ux * 1 - uy * 2.2, A.hy + uy * 1 + ux * 2.2], [A.hx + ux * 1 + uy * 2.2, A.hy + uy * 1 - ux * 2.2], [A.hx + ux * 11, A.hy + uy * 11]], R.steel); p.line(A.hx + ux * 2, A.hy + uy * 2, A.hx + ux * 10, A.hy + uy * 10, R.steel[4]);
+    if (q.an === 'strike') {
+      p.line(A.hx - 2, A.hy + 5, A.hx + 8, A.hy + 3, R.steel[3]);
+      spark(p, A.hx + ux * 11, A.hy + uy * 11, R.steel[4]);
+    }
     manga(p, sx, sy, A, 2.4, R.wht); p.ell(A.hx, A.hy, 2.3, 2.1, R.wht); };
 
   // ------------------------------------------------------------------ RAIJIN: dios del trueno, oni celeste con cuernos, taparrabo de tigre, aro de tambores y baqueta
   C.raijin = (p, q) => { const R = { skin: ramp('#7cc4ec'), dsk: ramp('#4a90c4'), horn: ramp('#c87a3a'), hair: ramp('#3a6ab8'), tig: ramp('#f2a23a'), blk: ramp('#2a2230'), drum: ramp('#c83a32'), head: ramp('#f2e6c8'), gold: ramp('#f2c43a'), wood: ramp('#b07a44'), bolt: ramp('#fff27a'), wht: ramp('#f8f6f0') };
+    q = poseFight(q, 'raijin');
     const X = GX, G = GY, b = q.bob, l = q.lean || 0, s = q.step || 0, sw = q.sway || 0;
     // aro de tambores detrás (renko)
     const rx = X + 1 + l * .7, ry = G - 36 + b; const rr2 = 20;
@@ -319,10 +367,11 @@
     const sx = X + 3 + l, sy = G - 25 + b, A = armOf(q, sx, sy, 8, .9); const [ux, uy] = dirp(A.ba, 1);
     p.line(A.hx - ux * 2, A.hy - uy * 2, A.hx + ux * 13, A.hy + uy * 13, R.wood[3], 2); p.ell(A.hx + ux * 14, A.hy + uy * 14, 2.2, 2.2, R.wood);
     manga(p, sx, sy, A, 3, R.skin); p.ell(A.hx, A.hy, 2.6, 2.4, R.skin); p.rr(A.hx - 3, A.hy - 4, 4, 2, 0, R.gold[3], { flat: 1 });
-    if (casting(q) || q.arm === .2) { const x0 = A.hx + ux * 15, y0 = A.hy + uy * 15; p.line(x0, y0, x0 + 3, y0 + 4, R.bolt[4]); p.line(x0 + 3, y0 + 4, x0 + 1, y0 + 6, R.bolt[4]); p.line(x0 + 1, y0 + 6, x0 + 5, y0 + 11, R.bolt[3]); } };
+    if (casting(q) || q.an === 'strike') { const x0 = A.hx + ux * 15, y0 = A.hy + uy * 15; p.line(x0, y0, x0 + 3, y0 + 4, R.bolt[4]); p.line(x0 + 3, y0 + 4, x0 + 1, y0 + 6, R.bolt[4]); p.line(x0 + 1, y0 + 6, x0 + 5, y0 + 11, R.bolt[3]); } };
 
   // ------------------------------------------------------------------ RYŪJIN: dios dragón del mar, verde con astas, barriga en placas, cola y perla del mar
   C.ryu = (p, q) => { const R = { grn: ramp('#4cb860'), dgr: ramp('#2e8a4a'), bel: ramp('#f2e0a0'), horn: ramp('#f0a83a'), gold: ramp('#f2c43a'), fin: ramp('#f08a3a'), pearl: ramp('#bfe8ff'), wht: ramp('#f8f6f0') };
+    q = poseFight(q, 'ryu');
     const X = GX, G = GY, b = q.bob, l = q.lean || 0, s = q.step || 0, sw = q.sway || 0;
     // cola con púas
     let x = X - 6 + l * .3, y = G - 10 + b; for (let i = 0; i < 6; i++) { const nx = X - 10 - i * 2.6, ny = G - 8 - i * 1.6 + Math.sin(sw + i * .7) * 1.4 - (i > 3 ? (i - 3) * 2 : 0); p.cap(x, y, nx, ny, 3.4 - i * .45, R.grn); if (i % 2) p.poly([[nx - 1, ny - 2], [nx + 1.5, ny - 2.5], [nx, ny - 5]], R.horn); x = nx; y = ny; }
@@ -360,11 +409,15 @@
     const px = A.hx + ux * 3 + 2, py = A.hy + uy * 3 - 3;
     manga(p, sx, sy, A, 2.8, R.grn);
     if (casting(q) || Math.sin(sw) > .95) p.ell(px, py, 5, 5, R.pearl[4], { flat: 1 });
+    if (q.an === 'strike' || casting(q)) {
+      spark(p, px + 7, py - 4, R.pearl[4]); p.line(px + 5, py + 3, px + 10, py, R.pearl[3]);
+    }
     p.ell(px, py, 3.6, 3.6, R.pearl); p.set(px - 1, py - 1, [255, 255, 255]); p.set(px - 2, py - 1, [255, 255, 255]);
     p.ell(A.hx, A.hy, 2.5, 2.3, R.grn); p.set(A.hx + 2, A.hy - 2, R.wht[3]); };
 
   // ------------------------------------------------------------------ KODAMA: espíritu del bosque, blanco y redondo, brote en la cabeza, bufanda verde, rama con cascabel
   C.kodama = (p, q) => { const R = { wht: ramp('#f4f1e2'), sh: ramp('#d6d2bc'), grn: ramp('#5c9a4a'), leaf: ramp('#7cc45a'), wood: ramp('#8a6034'), gold: ramp('#f2c43a'), red: ramp('#d63a3a'), dark: [58, 52, 64] };
+    q = poseFight(q, 'kodama');
     const X = GX, G = GY, b = q.bob, l = q.lean || 0, s = q.step || 0, sw = q.sway || 0;
     // pierna de atrás
     p.cap(X - 2 + l * .3, G - 11 + b, X - 3 - s * 4, G - 3, 3, R.wht);
@@ -399,13 +452,18 @@
     p.line(A.hx - ux * 2, A.hy - uy * 2, tx, ty, R.wood[3], 1); p.line(A.hx - ux * 2 + 1, A.hy - uy * 2, tx + 1, ty, R.wood[2], 1);
     for (let i = 0; i < 3; i++) { const lx2 = A.hx + ux * (7 + i * 3.5), ly2 = A.hy + uy * (7 + i * 3.5); const side = i % 2 ? 1 : -1; p.ell(lx2 - uy * 2.6 * side, ly2 + ux * 2.6 * side, 2.4, 1.4, R.leaf); }
     p.ell(tx, ty, 2.6, 2.6, R.leaf);
-    p.line(A.hx + ux * 9, A.hy + uy * 9, A.hx + ux * 9, A.hy + uy * 9 + 3, R.red[3]); p.ell(A.hx + ux * 9, A.hy + uy * 9 + 5, 1.8, 1.8, R.gold); p.set(A.hx + ux * 9, A.hy + uy * 9 + 6, R.gold[0]);
+    const cx = A.hx + ux * 9, cy = A.hy + uy * 9;
+    const swing = q.an === 'strike' ? -3 : q.an === 'follow' ? 2 : 0;
+    p.line(cx, cy, cx + swing, cy + 4, R.red[3]);
+    p.ell(cx + swing, cy + 5, 1.8, 1.8, R.gold); p.set(cx + swing, cy + 6, R.gold[0]);
+    if (q.an === 'strike') spark(p, tx, ty - 5, R.leaf[4]);
     manga(p, sx, sy, A, 2.6, R.wht); p.ell(A.hx, A.hy, 2.4, 2.2, R.wht);
     if (casting(q)) for (let k = 0; k < 4; k++) { const an = sw + k * 1.57; p.set(tx + Math.cos(an) * 5, ty + Math.sin(an) * 5, [200, 255, 170]); } };
 
   // ------------------------------------------------------------------ A y UN: leones guardianes (komainu) — A con boca abierta (verde jade), Un con boca cerrada y cuerno (gris piedra)
   const koma = (p, q, un) => { const R = un ? { body: ramp('#c9c6c0'), mane: ramp('#a9a6a4'), dk: ramp('#8a8684'), red: ramp('#d63a3a'), gold: ramp('#f0c04a'), wht: ramp('#f8f6f0'), ball: ramp('#9a9690') }
       : { body: ramp('#7fb39a'), mane: ramp('#5c9a80'), dk: ramp('#467a64'), red: ramp('#d63a3a'), gold: ramp('#f0c04a'), wht: ramp('#f8f6f0'), ball: ramp('#b8c4be') };
+    q = poseFight(q, un ? 'komaun' : 'komaa');
     const X = GX, G = GY, b = q.bob, l = q.lean || 0, s = q.step || 0, sw = q.sway || 0;
     // cola en remolinos
     for (let i = 0; i < 4; i++) { const tx = X - 9 - i * 2 + l * .3, ty = G - 16 - i * 4 + b + Math.sin(sw + i) * .8; p.ell(tx, ty, 3.4 - i * .3, 3, R.mane); p.set(tx - 1, ty - 1, R.mane[4]); }
@@ -447,18 +505,25 @@
     manga(p, sx, sy, A, 3.4, R.body); p.ell(A.hx + 1, A.hy, 3.6, 3.4, R.body);
     for (let k = -1; k <= 1; k++) p.set(A.hx + 3, A.hy + k * 1.5, R.dk[1]);
     p.cap(A.hx - 3, A.hy - 4, A.hx - 1, A.hy - 4, 1.2, R.mane); // mechón en la muñeca
+    if (q.an === 'strike') {
+      if (un) {
+        p.line(A.hx + 6, A.hy - 7, A.hx + 10, A.hy, R.mane[4]);
+        p.line(A.hx + 10, A.hy, A.hx + 6, A.hy + 7, R.mane[4]);
+      } else for (let k = -1; k <= 1; k++) p.line(A.hx + 5, A.hy + k * 2, A.hx + 12, A.hy + k * 3 - 2, R.mane[4]);
+    }
     if (casting(q)) orb(p, A.hx + 4, A.hy - 5, un ? ramp('#c8b8ff') : ramp('#a8ffd0'), 2); };
   C.komaa = (p, q) => koma(p, q, false);
   C.komaun = (p, q) => koma(p, q, true);
 
   // ------------------------------------------------------------------ HŌŌ: fénix rojo con cresta de fuego, alas doradas, plumas de cola y la Pluma del Sol
   C.fenix = (p, q) => { const R = { red: ramp('#e8483a'), dred: ramp('#b02a2e'), org: ramp('#f6922e'), yel: ramp('#ffd04a'), bel: ramp('#ffd27a'), beak: ramp('#f2b030'), leg: ramp('#f08a2a'), wht: ramp('#fff8e8'), fire: ramp('#ffe27a') };
+    q = poseFight(q, 'fenix');
     const X = GX, G = GY, b = q.bob, l = q.lean || 0, s = q.step || 0, sw = q.sway || 0, fl = Math.sin(sw) * 1.5;
     // plumas de la cola (abanico)
     for (let k = 0; k < 5; k++) { const an = Math.PI * .72 + k * .2 + Math.sin(sw + k) * .04; const ln = 15 + (k % 2) * 4; const ex = X - 5 + l * .3 + Math.cos(an) * ln, ey = G - 12 + b + Math.sin(an) * ln * .6 - k * 2.5;
       p.cap(X - 5 + l * .3, G - 12 + b, ex, ey, 1.4, k % 2 ? R.org : R.red, { r1: 2.6 }); p.ell(ex, ey, 2.4, 2.4, R.yel); p.set(ex, ey, R.red[3]); }
     // ala de atrás
-    const op = (q.arm != null && q.arm < -1) ? 5 : 0;
+    const op = q.an === 'strike' ? 5 : q.an === 'follow' ? 3 : casting(q) ? 5 : 0;
     for (let k = 0; k < 4; k++) p.cap(X - 3 + l, G - 26 + b, X - 18 + l - op + k * 2, G - 34 + b - fl - op + k * 5, 2.4 - k * .2, k % 2 ? R.yel : R.org, { r1: 1 });
     // pierna de atrás
     p.line(X - 2 + l * .3, G - 12 + b, X - 3 - s * 4, G - 3, R.leg[3], 2); p.line(X - 6 - s * 4, G - 1, X - 0 - s * 4, G - 1, R.leg[2], 1); p.line(X - 3 - s * 4, G - 3, X - 6 - s * 4, G - 1, R.leg[2]); p.line(X - 3 - s * 4, G - 3, X - 0 - s * 4, G - 1, R.leg[2]);
@@ -489,6 +554,10 @@
     p.cap(A.hx, A.hy, tx, ty, .9, R.yel, { r1: 2.6 }); p.cap(A.hx + ux * 5, A.hy + uy * 5, tx, ty, .6, R.org, { r1: 1.6 }); p.set(tx, ty, R.wht[4]);
     manga(p, sx, sy, A, 3, R.red); for (let k = 0; k < 3; k++) p.cap(A.hx, A.hy, A.hx - 3 - k * 2, A.hy + 4 + k, 1.4, k % 2 ? R.yel : R.org, { r1: .6 });
     p.ell(A.hx, A.hy, 2.4, 2.2, R.org);
+    if (q.an === 'strike' || q.an === 'follow') {
+      p.cap(tx - 7, ty + 7, tx + 4, ty + 3, 1.3, R.org, { r1: .45 });
+      spark(p, tx + 3, ty - 3, R.yel[4]);
+    }
     if (casting(q)) orb(p, tx, ty, R.fire, 2.2); };
 
   // ------------------------------------------------------------------ datos para la pelea
