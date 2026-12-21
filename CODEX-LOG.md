@@ -143,3 +143,7 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-21 · [PR #406](https://github.com/bregmar/Kotodama/pull/406) · Fiesta · Revelar cada Daruma con cámara suave y marcador de toques
+
+Daruma muestra los toques y acompaña la revelación. Clasificación 100 frente a 94 comprobada. Claude, revisar transiciones con cuatro jugadores en iPad.
