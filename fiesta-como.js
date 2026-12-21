@@ -11,7 +11,7 @@
     'g:carritos': ['Llega primero a la meta con tu carrito.', 'Pulsa {A} muy rápido, una y otra vez, para acelerar.', 'Si llegas rápido a una rampa, ¡vuelas!'],
     'g:daruma': ['Infla tu daruma más que los demás.', 'Pulsa {A} lo más rápido que puedas hasta que se acabe el tiempo.', 'Al final se revelan uno por uno.'],
     'g:arbol': ['Trepa el árbol más alto que todos.', 'Pulsa {LR} para saltar a la rama de ese lado.', 'Solo aguantan las ramas con daruma: si te equivocas, caes mareado.'],
-    'g:matcha': ['Prepara el mejor té matcha en cuatro pasos.', 'Pulsa {A} para calentar el agua y otra vez para parar.', 'Pulsa {A} para verter el agua y suéltalo en la línea.', 'Pulsa {A} para echar dos cucharadas de matcha.', 'Alterna {LR} muy rápido para batir.'],
+    'g:matcha': ['Prepara el mejor té matcha en cuatro pasos.', 'Pulsa {A} 10 veces para calentar el agua a 80°.', 'El agua cae sola. Pulsa {A} en verde para pararla.', 'Pulsa {A} con la cuchara sobre la taza. Acierta dos veces.', 'Bate 12 veces siguiendo la flecha {LR} que se ilumina.'],
     'g:buda': ['Cruza el torii sin que el Buda te vea avanzar.', 'Pulsa {A} varias veces mientras tenga los ojos cerrados.', 'Al oír la campana, deja de avanzar y pulsa {B} para frenar. Repite si vas rápido.', 'Quédate quieto hasta que vuelva a cerrar los ojos.'],
     'g:pesca': ['Pesca más koi en cinco rondas.', 'Espera a ver «¡PICA!». El flotador puede moverse antes.', 'Pulsa {A} enseguida. Si te adelantas, pierdes esa ronda.', 'Si reaccionan al mismo tiempo, ambos suman. En el empate final cuenta la rapidez.'],
     'g:taiko': ['Toca al ritmo de los darumas.', 'Pulsa {A} cuando cada daruma toque el centro del aro dorado.', 'Si lees «Antes», espera un poco más. Si lees «Tarde», adelántate.', 'Encadena cuatro «Casi» o «Perfecto» para que tu próximo perfecto valga más.'],
@@ -139,5 +139,5 @@
     const step = p => fill(G.FZ_GPFAM && G.FZ_GPFAM() ? p : p.replace(/\{[ABXY]\} (?=izquierda|derecha|arriba|abajo|centro)/g, ''), M);
     return `<div class="fzm-meta"><i>Meta</i><span>${fill(meta, M)}</span></div><ol class="fzm-steps">${pasos.map((p, n) => `<li><b class="fzm-n">${n + 1}</b><span>${step(p)}</span></li>`).join('')}</ol>`; };
   // miniclip: video corto grabado de cada minijuego (img/fiesta/clips/<t>-<k>.mp4)
-  G.FZ_CLIP = (M) => { const k = keyOf(M); return k ? 'img/fiesta/clips/' + k.replace(':', '-') + '.mp4' : ''; };
+  G.FZ_CLIP = (M) => { const k = keyOf(M); if (k === 'g:matcha') return 'img/fiesta/clips/g-matcha-v2.mp4'; return k ? 'img/fiesta/clips/' + k.replace(':', '-') + '.mp4' : ''; };
 })();
