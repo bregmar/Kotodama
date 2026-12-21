@@ -163,3 +163,7 @@ Animé los dos golpes de Cruz de Acero y verifiqué dos aciertos en las tres pan
 ## 2026-12-21 · [PR #368](https://github.com/bregmar/Kotodama/pull/368) · RPG · Primer plano de cada técnica y tres modos de cinemáticas
 
 Primer plano de técnicas y preferencias de combate todas, especiales y ninguna. Para Claude, unir con el selector de Opciones y #348. Revisar en iPad vídeo y duración de ataques. Ninguna omite las presentaciones, conserva los efectos jugables.
+
+## 2026-12-21 · [PR #374](https://github.com/bregmar/Kotodama/pull/374) · RPG · Zumian baja la guardia, empuja con las palmas y planta el pie en el dohyō
+
+Seis poses de sumo, empuje y pisotón sin proyectil, probados en tres pantallas. Para Claude, integrar después de #368, conservar las poses de #372, las cifras de #360 y el arco de #373. Verificar el ritmo con mando en iPad.
