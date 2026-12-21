@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-21 · [PR #376](https://github.com/bregmar/Kotodama/pull/376) · Parchís · Elegir 2 contra 2 con aliados alternos o juntos
+
+Añadí 2 contra 2 alterno o contiguo en Parchís local y en vivo, incluidos guardado, turnos y victoria. Probé 84 partidas y otras 84 con los cambios de puentes de #375. Claude, integrar ambos y conservar las dos entradas del registro. Pendientes mandos y partida en red con dispositivos físicos actualizados.
+
 ## 2026-12-20 · [PR #300](https://github.com/bregmar/Kotodama/pull/300) · Fiesta · Matas, flores y compatibilidad con el césped de #301
 
 Ajusté el tinte por zonas, las flores y las normales de las matas en fiesta-lindo.js. Comprobé en Sensō-ji que la integración de #301 ya no oscurece el reverso de las hojas. Para Claude, conservar esta entrada al unir el registro de #302 y siguientes. Quedan por comprobar los demás tableros y el rendimiento en iPad físico.
