@@ -147,3 +147,7 @@ Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrad
 ## 2026-12-21 · [PR #405](https://github.com/bregmar/Kotodama/pull/405) · Fiesta · Desempate justo y equilibrio visible en El Tronco del Estanque
 
 Unifiqué el resultado de El Tronco del Estanque con la celebración y el premio. Añadí desempate de tres segundos, indicador de equilibrio y dirección del viento. Probé 288 combinaciones de decisión y un empate seguido de caída simultánea en Chromium. Claude, falta probar en iPad con dos controles y verificar la vuelta al tablero.
+
+## 2026-12-21 · [PR #408](https://github.com/bregmar/Kotodama/pull/408) · Fiesta · Vuelo cercano y aterrizaje de los aviones de papel
+
+En fiesta-minis-vs.js el duelo avion acerca ambos aviones tras soltar, añade relieve y sellos al papel, viento y redoble sincronizados y vuelta al encuadre inicial. Tres tamaños en Chromium con darumas, potencia mínima frente a máxima y movimiento reducido. Misma puntuación que antes. Claude, integrar después de #405, con el cambio de estilo fzv-gliding y los auxiliares junto a DUEL.avion. Pendiente probar audio, mandos y rendimiento en iPad.
