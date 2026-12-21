@@ -1827,8 +1827,10 @@ const endCine = async (pl, wi, gain, lbl, segundos = []) => { const ws = (Array.
   }
   if (!S || S.st !== st) return;
   mons.forEach(m => {
-    const u = m.userData, gesto = u.pj === 'neko' ? 'triunfoL' : 'triunfoR';
-    act(m, u.has && u.has(gesto) ? gesto : 'cheer', 2.4);
+    const u = m.userData;
+    const gesto = u.festejo?.(1) || (quiet ? 'orgullo' : u.pj === 'neko' ? 'triunfoL' : 'triunfoR');
+    if (u.has?.(gesto)) act(m, gesto, 1.6);
+    else if (!quiet) act(m, 'cheer', 2.4);
   });
   jingle('gana');
   // Dejar ver el inicio del gesto antes de presentar el nombre.

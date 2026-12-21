@@ -174,3 +174,77 @@
   28%{transform:translateY(var(--salto)) rotate(100deg);opacity:1}
   to{transform:translate(-14px,42px) rotate(350deg);opacity:0}
 }
+
+/* Escenario de los resultados. Los faroles y el paisaje quedan detrás de
+   los retratos y de los botones incluso al girar durante la entrega. */
+.ar-ov.fzr-ov{
+  isolation:isolate;
+  background:radial-gradient(ellipse 85% 70% at 50% 37%,#543483f7,#291d58fa 45%,#130e35 95%);
+  backdrop-filter:none;-webkit-backdrop-filter:none;
+}
+.fzr-plaza{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:-1}
+.fzr-plaza svg{position:absolute;left:0;top:0;width:100%;overflow:visible}
+.fzr-plaza .fzr-telones{height:100%}
+.fzr-hanabi{opacity:.33}
+.fzr .fzr-ln{position:relative}
+.fzr .fzr-ln::after{
+  content:"";position:absolute;right:-2px;top:-2px;width:7px;height:7px;
+  background:#ffefa1;box-shadow:0 0 10px #ffbc48;transform:rotate(45deg);
+}
+.fzr .fzr-voz{position:relative;box-shadow:0 3px 0 #b4754a,0 5px 7px #130b32aa}
+.fzr .fzr-voz::before{
+  content:"";position:absolute;left:58%;top:-.23em;width:.56em;height:.56em;
+  transform:rotate(45deg);background:inherit;
+}
+.fzr .fzr-nm{
+  width:80%;min-height:2.15em;
+  background:linear-gradient(168deg,color-mix(in srgb,var(--c) 65%,#291952),#281843 87%);
+}
+.fzr .fzr-voz + .fzr-nm{margin-top:.56em}
+.fzr .fzr-med .fzr-pop.fzr-vivo canvas{bottom:2%}
+.fzr .fzr-p.flat .fzr-pop.fzr-vivo canvas{bottom:0}
+.fzr .fzr-p.r1 .fzr-crown{top:calc(var(--s) * -.62)}
+.fzr .fzr-p.r1 .fzr-voz{background:linear-gradient(#fffbe0,#ffdb78)}
+.fzr .fzr-pt{margin-top:.38em}
+.fzr .fzr-p.r1 .fzr-pt{filter:drop-shadow(0 1px 7px #ffc23955)}
+@media(prefers-reduced-motion:no-preference){
+  .fzr-ov:not(.fzr-calma) .fzr-hanabi{
+    animation:fzrBloom 1.48s ease-out calc(var(--result) + .23s) backwards;
+  }
+  .fzr-ov:not(.fzr-calma) .fzr-hanabi[stroke="#ff85b1"]{animation-delay:calc(var(--result) + .55s)}
+  .fzr-ov:not(.fzr-calma) .fzr-p .fzr-coin{
+    animation:fzrDorado .58s ease-out calc(var(--d) + .28s) backwards;
+  }
+  .fzr-ov:not(.fzr-calma) .fzr-p.r1 .fzr-coin{animation-delay:calc(var(--d) + .585s)}
+  .fzr-ov:not(.fzr-calma) .fzr-crown{
+    animation:fzrCrown .64s cubic-bezier(.24,.86,.35,1.19) calc(var(--d) + .34s) both;
+  }
+}
+@keyframes fzrBloom{
+  0%{opacity:0;transform:scale(.12)}
+  30%{opacity:.85}
+  100%{opacity:.33;transform:scale(1)}
+}
+@keyframes fzrDorado{
+  from{transform:rotateY(0)}
+  58%{transform:translateY(-.12em) rotateY(300deg)}
+  to{transform:rotateY(360deg)}
+}
+@media(max-aspect-ratio:3/4){
+  .fzr:not(.shared) .fzr-p.r1 .fzr-nm{width:auto;min-width:calc(var(--m) * 1.4)}
+  .fzr .fzr-row{row-gap:calc(var(--m) * .61)}
+}
+@media(max-height:520px){
+  .fzr .fzr-row{padding-top:calc(var(--m) * .62)}
+  .fzr-ov .modal.fzr{--m:min(16vw,21vh)}
+  .fzr .fzr-ok{min-height:44px}
+}
+.fzr-ov.fzr-calma,.fzr-calma *,.fzr-calma *::before{animation:none!important}
+/* Una zona ovalada deja pasar las dos manos por delante del oro. A partir
+   de la cintura el disco recupera su recorte circular. */
+.fzr .fzr-p:not(.flat) .fzr-pop.fzr-vivo{
+  --busto:linear-gradient(#000,#000) 0 0/100% 57% no-repeat,
+    radial-gradient(ellipse calc(var(--s) * .65) calc(var(--s) * .52) at 50% 53%,#000 98%,#0000 100%),
+    radial-gradient(circle calc(var(--s) * .436) at 50% 68.75%,#000 98%,#0000 100%);
+  -webkit-mask:var(--busto);mask:var(--busto);
+}
