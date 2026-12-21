@@ -194,7 +194,7 @@
     upd();
     SAVE.tut = SAVE.tut || {}; let tipOn = null; const tipQ = [];
     const TIPS = {
-      pad: ['Tu turno', 'Cada botón es un poder, con la misma forma que los botones del control: X arriba, Y a la izquierda, A a la derecha y B abajo. Toca uno o presiónalo en el control.'],
+      pad: ['Tu turno', 'Con la cruceta, cambia de héroe a izquierda o derecha y de objetivo arriba o abajo. También puedes tocar los retratos. Pulsa o toca un poder para actuar. Cada héroe tiene un turno por ronda.'],
       atk: ['Golpe a tiempo', 'Al atacar aparece un aro dorado que se cierra sobre el botón del poder que elegiste. Presiona ese mismo botón (o toca la pantalla) justo cuando el aro llegue a su tamaño: golpe perfecto ×1.5. Si te adelantas, te pasas o presionas otro botón, el golpe es normal.'],
       def: ['Bloqueo a tiempo', 'Cuando una sombra te ataque, aparece un aro azul. Presiona cualquier botón (o toca la pantalla) justo cuando se cierre y el golpe casi no te hará daño.'],
       sello: ['Los sellos', 'Cada sombra tiene un sello de 5 pétalos: 刃 corte, 拳 golpe, 矢 distancia, 術 magia y 言 palabra. Al usar un tipo de ataque, su pétalo se descubre: rojo si es su debilidad (×1.5), azul si lo resiste.'],
@@ -937,7 +937,7 @@
           if (u.petal) { u.petal.t += dt; if (u.petal.t > .6) u.petal = null; } }
       }
       // El indicador se pinta después de la fila delantera para que siempre sea visible.
-      for (const u of U) if (u.sel && u.hp > 0) {
+      for (const u of U) if ((u.sel || u === objetivo) && u.hp > 0) {
         const dir = u.side ? -1 : 1;
         const pulse = movimiento ? Math.round(1.5 * Math.sin(T * 4)) : 0;
         const x = clamp(Math.round(u.x + u.dx) - dir * (META(u).half + 6 - pulse), 2, W - 3);
@@ -993,9 +993,49 @@
     }; // otro botón = falla (el primero decide)
     root.addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('button')) return; E.ac(); tap(); });
     let resGo = null; let pick = null; // función que espera la elección de poder
-    const key = (e) => { const k = e.key.toLowerCase(); if (resGo && (k === ' ' || k === 'enter' || k === 'a')) return resGo(); if (tipOn && (k === ' ' || k === 'enter' || k === 'a')) return tipOn(); if (ring && (k === ' ' || k === 'enter')) return tap(); if (ring && 'xyab'.includes(k) && k.length === 1) return tap(k.toUpperCase()); if (pick) { const i = { x: 0, y: 1, a: 2, b: 3 }[k]; if (i != null) pick(i); if (k === 'c' || k === 'k') pick('combo'); } }; addEventListener('keydown', key);
-    const prevPad = {}; const pollPad = () => { const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(x => x) : null; if (!gp) return; // posición del botón: 0 abajo, 1 derecha, 2 izquierda, 3 arriba
-      const POS = { 3: 0, 2: 1, 1: 2, 0: 3 }; for (const b of [0, 1, 2, 3, 4, 5]) { const on = gp.buttons[b] && gp.buttons[b].pressed; if (on && !prevPad[b]) { if (resGo && b < 4) resGo(); else if (tipOn) { if (b < 4) tipOn(); } else if (ring) tap(b < 4 ? 'XYAB'[POS[b]] : null); else if (pick) { if (b < 4) pick(POS[b]); else pick('combo'); } } prevPad[b] = on; } };
+    let navegar = null, objetivo = null;
+    const flechas = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    const key = (e) => {
+      if (navegar && flechas[e.key]) {
+        e.preventDefault();
+        if (!e.repeat) navegar(...flechas[e.key]);
+        return;
+      }
+      if (e.repeat) return;
+      const k = e.key.toLowerCase();
+      if (resGo && (k === ' ' || k === 'enter' || k === 'a')) return resGo(); if (tipOn && (k === ' ' || k === 'enter' || k === 'a')) return tipOn(); if (ring && (k === ' ' || k === 'enter')) return tap(); if (ring && 'xyab'.includes(k) && k.length === 1) return tap(k.toUpperCase()); if (pick) { const i = { x: 0, y: 1, a: 2, b: 3 }[k]; if (i != null) pick(i); if (k === 'c' || k === 'k') pick('combo'); } }; addEventListener('keydown', key);
+    // Leer por flanco también durante la entrada, los avisos y el aro. La
+    // dirección sostenida nunca confirma un golpe ni se repite al cambiar de turno.
+    const prevPad = new Map();
+    const pollPad = () => {
+      const pads = navigator.getGamepads?.() || [];
+      for (const i of prevPad.keys()) if (!pads[i]) prevPad.delete(i);
+      for (const gp of pads) {
+        if (!gp) continue;
+        const down = j => gp.buttons[j]?.pressed || gp.buttons[j]?.value > .5;
+        const antes = prevPad.get(gp.index);
+        const eje = (i, neg, pos) => {
+          if (down(neg) || down(pos)) return Number(down(pos)) - Number(down(neg));
+          const x = gp.axes?.[i] || 0;
+          return Math.abs(x) > (antes?.dir ? .35 : .6) ? Math.sign(x) : 0;
+        };
+        const dx = eje(0, 14, 15), dy = eje(1, 12, 13);
+        let mask = 0;
+        for (let j = 0; j < 6; j++) if (down(j)) mask |= 1 << j;
+        prevPad.set(gp.index, { mask, dir: !!(dx || dy) });
+        if (!antes) continue;
+        if (navegar && !antes.dir && (dx || dy)) navegar(dx, dx ? 0 : dy);
+        const nuevo = mask & ~antes.mask;
+        if (!nuevo) continue;
+        // Posición física de abajo hacia arriba en la API estándar.
+        const b = [0, 1, 2, 3, 4, 5].find(j => nuevo & (1 << j));
+        const pos = 3 - b;
+        if (resGo && b < 4) resGo();
+        else if (tipOn) { if (b < 4) tipOn(); }
+        else if (ring) tap(b < 4 ? 'XYAB'[pos] : null);
+        else if (pick) pick(b < 4 ? pos : 'combo');
+      }
+    };
     const tween = (d, fn) => new Promise(r => { const t0 = performance.now(); const st = () => { const k = Math.min(1, (performance.now() - t0) / (d * 1000)); fn(k); if (k < 1) requestAnimationFrame(st); else r(); }; st(); });
     const runTo = async (u, x, y, spd = 150) => { u.anim = 'run'; u.busy = 1; const x0 = u.x, y0 = u.y, d = Math.hypot(x - x0, y - y0); u.flip = (x < x0) !== !!u.side && Math.abs(x - x0) > 4;
       // Si se gira el dispositivo durante la entrada o el regreso, el destino
@@ -1299,13 +1339,13 @@
       }
       g.restore();
     };
-    const act = async (a, choice) => { curBtn = typeof choice === 'number' ? 'XYAB'[choice] : null; const foe = 1 - a.side; if (!alive(foe).length) return;
+    const act = async (a, choice, blanco) => { curBtn = typeof choice === 'number' ? 'XYAB'[choice] : null; const foe = 1 - a.side; if (!alive(foe).length) return;
       if (!a.side && choice === 'combo') { const ext = K.rpgPx.COMBO && K.rpgPx.COMBO[comboKey()]; const C = COMBOS[comboKey()]; if (ext || C) { kizuna = 0; comboUsed = true; upd(); if (ext) { await ext(ctx, heroes.filter(u => u.hp > 0)); BIG.length = 0; beam = null; dark = 0; DRAW.length = 0; suelo.clear(); } else await C.run(); } return; }
       let pw, kind, p; if (a.side) { const sk = tecnica(a) || a.sk[Math.floor(Math.random() * a.sk.length)];
         if (a.boss) a.siguiente = (a.sk.indexOf(sk) + 1) % a.sk.length;
         pw = { n: sk[0], fx: sk[2], k: sk[2] === 'spore' ? 'r' : 'm', area: sk[2] === 'spore' ? 'row' : 'one' }; p = sk[1]; } else { pw = PW(a.id, a.slots[choice]); p = pw.p; }
       kind = pw.fx; curCat = !a.side && B ? B.catOf(pw.fx) : null; await presentar(a, pw);
-      if (pw.k === 'summon') { a.ki = 0; a.ultOn = true; upd(); { const ext = K.rpgPx.ULT && K.rpgPx.ULT[pw.fx]; if (ext) { await ext(ctx, a, pw); BIG.length = 0; beam = null; dark = 0; DRAW.length = 0; suelo.clear(); return; } const f = ULT[pw.fx]; if (f) await f(a, pw); } return; }
+      if (pw.k === 'summon') { a.ki = 0; a.ultOn = true; upd(); { const ext = K.rpgPx.ULT && K.rpgPx.ULT[pw.fx]; if (ext) { await ext(ctx, a, blanco ? { ...pw, objetivo: blanco } : pw); BIG.length = 0; beam = null; dark = 0; DRAW.length = 0; suelo.clear(); return; } const f = ULT[pw.fx]; if (f) await f(a, pw); } return; }
       const sumo = a.id === 'zumian' && !!a.spr.sonkyo;
       // Da un paso fuera de la fila para que se vea el apoyo de la otra pierna.
       const shiko = sumo && (kind === 'quake' || kind === 'stomp');
@@ -1369,7 +1409,7 @@
         a.ki = Math.min(KCOST, a.ki + KI.act);
         upd(); await sleep(dead ? 820 : 610); a.anim = 'idle'; return;
       }
-      if (!a.side && pw.k === 'r' && !(sumo && kind === 'quake')) { const fr = front(foe), r0 = (fr[0] || alive(foe)[0]); let tg = [fr.sort((x, y) => x.hp - y.hp + rnd(-20, 20))[0]];
+      if (!a.side && pw.k === 'r' && !(sumo && kind === 'quake')) { const fr = front(foe), r0 = (fr[0] || alive(foe)[0]); let tg = [blanco || fr.sort((x, y) => x.hp - y.hp + rnd(-20, 20))[0]];
         if (pw.area === 'all') tg = alive(foe); else if (pw.area === 'row') tg = alive(foe).filter(u => u.row === r0.row); else if (pw.area === 'lane') tg = alive(foe).filter(u => u.col === tg[0].col);
         const t0 = tg[0]; const col = CLS(a.id).col; const el = EL_OF[kind]; a.anim = 'wind'; if (el) charge(el, a.x + 10, a.y - 28); await sleep(200); const tm = await timing(t0, 'atk'); a.anim = 'cast'; SX.slash();
         if (kind !== 'windblade' && el && rangedArc[kind] != null) {
@@ -1412,7 +1452,7 @@
         if (shiko && acento) acento.sumo = true;
         await sleep(300); if (shiko) await pasoSumo(true); a.anim = 'idle'; return; }
       // cuerpo a cuerpo
-      let tg = [front(foe).sort((x, y) => x.hp - y.hp + rnd(-20, 20))[0]]; if (pw.area === 'lane') tg = alive(foe).filter(u => u.col === tg[0].col); if (a.side) { const tz = alive(foe).find(u => u.guard > 0); if (tz) tg = [tz]; }
+      let tg = [blanco || front(foe).sort((x, y) => x.hp - y.hp + rnd(-20, 20))[0]]; if (pw.area === 'lane') tg = alive(foe).filter(u => u.col === tg[0].col); if (a.side) { const tz = alive(foe).find(u => u.guard > 0); if (tz) tg = [tz]; }
       const t0 = tg[0]; const dir = a.side ? -1 : 1; camGoal = (t0.x - W / 2) * .3;
       a.sel = 0; const gx = t0.x - dir * META(t0).half, gyy = t0.y;
       const bestia = !a.side && ['neko', 'tengu', 'komaa', 'komaun'].includes(a.id);
@@ -1611,21 +1651,107 @@
       g.restore();
     };
     FX2.selloApoyo = selloApoyo;
-    const showPad = async (a) => { await tipFlush(); await tip('pad'); if (a.slots.some(x => PW(a.id, x).k === 'summon') && a.ki >= KCOST) await tip('ki'); if (kizuna >= 100 && !comboUsed) await tip('combo'); return showPad0(a); };
-    const showPad0 = (a) => new Promise(res => { const kz = kizuna >= 100 && !comboUsed && (COMBOS[comboKey()] || (K.rpgPx.COMBO && K.rpgPx.COMBO[comboKey()]));
+    const selector = document.createElement('div');
+    selector.className = 'px-selector';
+    selector.innerHTML = '<button type="button"><i></i><span>Héroe<b></b></span></button><button type="button"><i></i><span>Objetivo<b></b></span></button>';
+    selector.hidden = true;
+    selector.setAttribute('aria-live', 'polite');
+    hud.appendChild(selector);
+    const [cambio, mira] = selector.children;
+    cambio.onclick = () => navegar?.(1, 0);
+    mira.onclick = () => navegar?.(0, 1);
+    const party = hud.querySelector('.px-party');
+    party.onclick = e => {
+      const el = e.target.closest('.px-pc.disponible');
+      if (el) navegar?.(0, 0, U[+el.dataset.i]);
+    };
+    // Intercambiar solo las plazas de dos aliados pendientes en esta ronda.
+    // Al recorrer retratos no se modifica la cola real ni se consumen estados.
+    const pendientes = (order, i) => heroes.filter(h => h.hp > 0 && !h.stun && order.indexOf(h) >= i);
+    const showPad = async (order, i, opciones) => {
+      await tipFlush(); await tip('pad');
+      if (opciones.some(h => h.ki >= KCOST && h.slots.some(x => PW(h.id, x).k === 'summon'))) await tip('ki');
+      if (kizuna >= 100 && !comboUsed) await tip('combo');
+      return showPad0(order, i, opciones);
+    };
+    const showPad0 = (order, indice, opciones) => new Promise(res => {
+      const inicial = order[indice];
+      let a = inicial;
+      const blancos = auto ? [] : front(1).sort((u, v) => u.col - v.col);
+      const kz = kizuna >= 100 && !comboUsed && (COMBOS[comboKey()] || (K.rpgPx.COMBO && K.rpgPx.COMBO[comboKey()]));
       const alcance = { one: 'Uno', row: 'Fila', lane: 'Columna', all: 'Todos', self: 'Propio' };
       const tipo = { m: 'Golpe', r: 'Ataque', heal: 'Cura', buff: 'Apoyo', summon: 'Máximo' };
-      pad.querySelectorAll('.px-pb').forEach((b, i) => { b.classList.toggle('off', a.slots[i] == null); if (a.slots[i] == null) return; const pw = PW(a.id, a.slots[i]); const ult = pw.k === 'summon'; const ok = !ult || a.ki >= KCOST; b.classList.toggle('ult', ult); b.classList.toggle('lock', !ok); b.style.setProperty('--c', CLS(a.id).col); b.style.setProperty('--ki', (ult ? Math.min(100, a.ki) : 100) + '%');
-        const c = b.querySelector('canvas'), cx = c.getContext('2d'); cx.clearRect(0, 0, 20, 20); cx.drawImage(icon(pw.fx, ult ? '#f0c04a' : CLS(a.id).col), 0, 0);
-        b.querySelector('.px-name').textContent = pw.n;
-        b.querySelector('small').textContent = ok
-          ? [tipo[pw.k], alcance[pw.area]].filter(Boolean).join(' · ')
-          : 'Ki ' + Math.floor(a.ki) + '/' + KCOST;
-        b.setAttribute('aria-disabled', String(!ok));
-      });
-      pad.querySelector('.px-combo').classList.toggle('on', !!kz); pad.classList.add('on'); SX.sel();
-      const done = (v) => { if (tipOn) return; if (v !== 'combo' && a.slots[v] == null) return; if (v !== 'combo') { const pw = PW(a.id, a.slots[v]); if (pw.k === 'summon' && a.ki < KCOST) { tone(180, .1, 'square', .03); call('Falta Ki', 'miss'); return; } } else if (!kz) return; pick = null; pad.classList.remove('on'); SX.sel(); res(v); };
-      pick = done; pad.querySelectorAll('[data-s]').forEach(b => b.onclick = () => done(b.dataset.s === 'combo' ? 'combo' : +b.dataset.s));
+      const intercambiar = lista => {
+        const j = lista.indexOf(a);
+        lista[j] = inicial;
+        lista[indice] = a;
+        return lista;
+      };
+      const pintar = () => {
+        cambio.querySelector('b').textContent = a.n;
+        pad.querySelectorAll('.px-pb').forEach((b, i) => { b.classList.toggle('off', a.slots[i] == null); if (a.slots[i] == null) return; const pw = PW(a.id, a.slots[i]); const ult = pw.k === 'summon'; const ok = !ult || a.ki >= KCOST; b.classList.toggle('ult', ult); b.classList.toggle('lock', !ok); b.style.setProperty('--c', CLS(a.id).col); b.style.setProperty('--ki', (ult ? Math.min(100, a.ki) : 100) + '%');
+          const c = b.querySelector('canvas'), cx = c.getContext('2d'); cx.clearRect(0, 0, 20, 20); cx.drawImage(icon(pw.fx, ult ? '#f0c04a' : CLS(a.id).col), 0, 0);
+          b.querySelector('.px-name').textContent = pw.n;
+          b.querySelector('small').textContent = ok
+            ? [tipo[pw.k], alcance[pw.area]].filter(Boolean).join(' · ')
+            : 'Ki ' + Math.floor(a.ki) + '/' + KCOST;
+          b.setAttribute('aria-disabled', String(!ok));
+        });
+        pad.querySelector('.px-combo').classList.toggle('on', !!kz); pad.classList.add('on'); SX.sel();
+      };
+      const apuntar = u => {
+        objetivo = u;
+        mira.querySelector('b').textContent = u.n;
+      };
+      const mover = (lista, actual, delta) => lista[(lista.indexOf(actual) + delta + lista.length) % lista.length];
+      if (!auto) {
+        cambio.hidden = opciones.length < 2;
+        mira.hidden = blancos.length < 2;
+        selector.hidden = cambio.hidden && mira.hidden;
+        if (!mira.hidden) apuntar(blancos.reduce((x, y) => x.hp <= y.hp ? x : y));
+        party.querySelectorAll('.px-pc').forEach(el => {
+          const h = U[+el.dataset.i];
+          el.classList.toggle('disponible', !cambio.hidden && opciones.includes(h));
+          if (h.hp > 0 && !opciones.includes(h)) {
+            el.classList.add('espera');
+            el.querySelector('small').textContent = h.stun ? 'Aturdido' : 'Ya actuó';
+          }
+        });
+        navegar = (dx, dy, elegido) => {
+          if (dy && !mira.hidden) {
+            apuntar(mover(blancos, objetivo, dy)); SX.sel();
+          } else if ((dx || elegido) && !cambio.hidden) {
+            const h = elegido || mover(opciones, a, dx);
+            if (a === h) return;
+            a.sel = 0; a = h; a.sel = 1;
+            showTurn(a, intercambiar(order.slice()));
+            pintar();
+          }
+        };
+      }
+      pintar();
+      const done = v => {
+        if (tipOn || pick !== done) return;
+        if (v === 'combo') { if (!kz) return; }
+        else {
+          if (a.slots[v] == null) return;
+          if (PW(a.id, a.slots[v]).k === 'summon' && a.ki < KCOST) {
+            tone(180, .1, 'square', .03); call('Falta Ki', 'miss'); return;
+          }
+        }
+        intercambiar(order);
+        pick = navegar = null;
+        pad.classList.remove('on'); selector.hidden = true;
+        party.querySelectorAll('.disponible, .espera').forEach(el => {
+          el.classList.remove('disponible', 'espera');
+          el.querySelector('small').textContent = CLS(U[+el.dataset.i].id).n;
+        });
+        SX.sel();
+        res({ v, blanco: objetivo });
+        objetivo = null;
+      };
+      pick = done;
+      pad.querySelectorAll('[data-s]').forEach(b => b.onclick = () => done(b.dataset.s === 'combo' ? 'combo' : +b.dataset.s));
       if (auto) setTimeout(() => { const ui = a.slots.findIndex(x => PW(a.id, x).k === 'summon'), nn = a.slots.map((x, i) => i).filter(i => i !== ui); if (ui >= 0 && a.ki >= KCOST && (opts.show || Math.random() < .7)) return done(ui); if (kz && Math.random() < .8) return done('combo'); done(nn[Math.floor(Math.random() * nn.length)]); }, 900); });
 
     // ---------------- entrada de las sombras (pedido de Mario: como cuando aparece un enemigo al azar)
@@ -1642,10 +1768,38 @@
       if (ev.join && STAT[ev.join] && SLOTS[ev.join] && !heroes.some(h => h.id === ev.join) && heroes.length < 3) { const col = [1, 0, 2].find(c => !heroes.some(h => h.col === c)); mk(ev.join, 0, 0, col, heroLv(ev.join)); const u = U[U.length - 1]; heroes.push(u); place(); u.busy = 1; u.x = u.hx - W * .5;
         const pe = document.createElement('div'); pe.className = 'px-pc'; pe.dataset.i = U.indexOf(u); pe.innerHTML = `<canvas></canvas><div><b>${u.n}<small>${CLS(u.id).n}</small></b><span class="px-hpb"><i></i></span><span class="px-kib"><i></i></span><em></em></div>`; hud.querySelector('.px-party').appendChild(pe); const pc = portraitOf(u.id), c = pe.querySelector('canvas'); c.width = pc.width; c.height = pc.height; c.getContext('2d').drawImage(pc, 0, 0);
         await runTo(u, u.hx, u.hy, 260); u.busy = 0; u.anim = 'win'; SX.win(); sparks(u.x, u.y - 20, '#ffe9a8', 26, 2); upd(); await banner('¡' + u.n + ' se une!', 'Ahora pelean juntos'); u.anim = 'idle'; } } };
+    const iniciarTurno = async u => {
+      u.kiDone = 0; u.ultOn = false;
+      await tickU(u);
+      if (u.hp <= 0) return;
+      if (u.guard) u.guard--;
+      if (u.shield) u.shield--;
+    };
     // ---------------- bucle
     (async () => { await sleep(300); await encounter(); const boss = U.find(u => u.boss); const BH = K.rpgPx.BOSS; if (boss && BH && BH.onIntro) { try { await BH.onIntro(ctx, boss); } catch (e) { console.warn(e); } BIG.length = 0; DRAW.length = 0; suelo.clear(); dark = 0; } call('¡A pelear!', 'big'); await sleep(1300);
       let round = 0; while (alive(0).length && alive(1).length && round < 40) { round++; if (SEV.length) await storyRound(round); const order = U.filter(u => u.hp > 0).sort((a, b) => b.spd - a.spd);
-        for (const a of order) { if (a.hp <= 0 || !alive(0).length || !alive(1).length) continue; a.kiDone = 0; a.ultOn = false; await tickU(a); if (a.hp <= 0) continue; if (a.guard) a.guard--; if (a.shield) a.shield--; showTurn(a, order); a.sel = 1; if (a.stun) { a.stun = 0; a.sel = 0; call(a.n + ' está aturdido', 'miss'); await sleep(700); continue; } let ch = null; if (!a.side) ch = await showPad(a); else await sleep(a.boss ? 590 : 440); a.sel = 0; if (a.boss) { a.turns = (a.turns || 0) + 1; const sp = K.rpgPx.BOSS && K.rpgPx.BOSS.special && K.rpgPx.BOSS.special[a.id]; if (sp && a.turns % cicloJefe === 0) { try { await sp(ctx, a); } catch (e) { console.warn(e); } BIG.length = 0; DRAW.length = 0; suelo.clear(); dark = 0; upd(); continue; } } await act(a, ch); if (closed) return; } }
+        for (let i = 0; i < order.length; i++) {
+          let a = order[i];
+          if (a.hp <= 0 || !alive(0).length || !alive(1).length) continue;
+          const opciones = a.side || a.stun || auto ? [a] : pendientes(order, i);
+          if (opciones.length === 1) await iniciarTurno(a);
+          if (a.hp <= 0) continue;
+          showTurn(a, order); a.sel = 1;
+          if (a.stun) { a.stun = 0; a.sel = 0; call(a.n + ' está aturdido', 'miss'); await sleep(700); continue; }
+          let ch = null, blanco;
+          if (!a.side) {
+            ({ v: ch, blanco } = await showPad(order, i, opciones));
+            if (closed) return;
+            a = order[i];
+            if (opciones.length > 1) await iniciarTurno(a);
+          } else await sleep(a.boss ? 590 : 440);
+          a.sel = 0;
+          if (a.hp <= 0) continue;
+          if (a.boss) { a.turns = (a.turns || 0) + 1; const sp = K.rpgPx.BOSS && K.rpgPx.BOSS.special && K.rpgPx.BOSS.special[a.id]; if (sp && a.turns % cicloJefe === 0) { try { await sp(ctx, a); } catch (e) { console.warn(e); } BIG.length = 0; DRAW.length = 0; suelo.clear(); dark = 0; upd(); continue; } }
+          await act(a, ch, blanco);
+          if (closed) return;
+        }
+      }
       turn.remove(); hud.querySelectorAll(".acting").forEach(e => e.classList.remove("acting"));
       const win = alive(0).length > 0; if (win) { await sleep(360); if (closed) return; heroes.filter(u => u.hp > 0).forEach(u => { u.anim = 'win'; }); SX.win(); await banner('¡Victoria!', ''); await results(); try { K.rpgM && K.rpgM.onWin && K.rpgM.onWin(U.filter(u => u.side).map(u => u.id)); } catch (e) { } } else await banner('Retirada', '');
       if (opts.selfClose) { await sleep(400); K.rpgPx._close(); } resolveBattle({ win }); })();

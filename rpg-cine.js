@@ -616,7 +616,15 @@
     const rm = fondo(ctx, (g, dt, T) => { if (!art || st.a <= 0) return; g.imageSmoothingEnabled = false; const w = art.width * st.s, hh = art.height * st.s, x = Math.round(st.x - ctx.camX - w / 2), y = Math.round(st.y + Math.sin(T * 1.6) * 2 * (o.bob == null ? 1 : o.bob));
       if (o.add) g.globalCompositeOperation = 'lighter'; g.globalAlpha = st.a * (o.alpha || 1); g.drawImage(art, x, y, Math.round(w), Math.round(hh));
       if (st.glow > 0) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = st.glow * .4 * st.a; g.drawImage(art, x - 2, y - 2, Math.round(w) + 4, Math.round(hh) + 4); } }); st.rm = rm; st.art = art; return st; };
-  const targetsOf = (ctx, pw) => { const fs = ctx.foes(); if (!fs.length) return fs; if (pw.area === 'one') { const f = fs.slice().sort((a, b) => a.col - b.col)[0]; return [f]; } if (pw.area === 'row' || pw.area === 'lane') { const r = fs[0].row; const l = fs.filter(u => u.row === r); return l.length ? l : fs; } return fs; };
+  const targetsOf = (ctx, pw) => {
+    const fs = ctx.foes();
+    if (!fs.length) return fs;
+    const blanco = fs.includes(pw.objetivo) ? pw.objetivo : null;
+    if (pw.area === 'one') return [blanco || fs.slice().sort((a, b) => a.col - b.col)[0]];
+    if (pw.area === 'lane' && blanco) return fs.filter(u => u.col === blanco.col);
+    if (pw.area === 'row' || pw.area === 'lane') return fs.filter(u => u.row === (blanco || fs[0]).row);
+    return fs;
+  };
 
   const kamiGame = async (ctx, a, pw, fx, o = {}) => { const [kan, mode, el, col] = KAMI[fx]; const tg = targetsOf(ctx, pw); const W = ctx.W, H = ctx.H, gy = ctx.gy; const cx = tg.length ? ctx.centerOf(tg) : W * .7 + ctx.camX; const C = EL[el] || EL.light; const p = pw.p || 1;
     ctx.darkTo(.55, .01); const hole = skyHole(ctx, { x: mode === 'heal' ? ctx.centerOf(ctx.heroes) : cx, col: HX(col) }); hole.open = 1; ctx.flash('#ffffff'); const wx = { k: 1, a: 1 }; const rmW = weather(ctx, el, wx);
