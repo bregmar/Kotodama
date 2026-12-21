@@ -1,5 +1,5 @@
 // Resonancias sintetizadas para Fiesta. La animación manda el instante del apoyo.
-// Sin archivos, bucles ni temporizadores. Las fuentes breves comparten una muestra.
+// Sin archivos ni temporizadores. Las fuentes breves comparten una muestra.
 (() => {
 const G = K.games = K.games || {}, muestras = new WeakMap(), espera = new WeakMap();
 const mapas = {
@@ -80,5 +80,172 @@ function casilla(S, i, at, n, ultima, musica) {
   tono(f * intervalo, final ? .16 : .255, .49, 'sine', .018);
   if (final) tono(142, .16, .18, 'sine', .044, 70);
 }
-G.FZ_OIDO = { paso, casilla };
+
+// Paisajes. Viento, tipo de follaje, resonancia y pie de la cascada principal.
+// Coordenadas en el espacio del tablero de fiesta-scene.js y fiesta-scene2.js.
+const paisajes = {
+  sensoji:   { aire: 320, bronce: 174, agua: [-14.4,-3.6] },
+  chureito:  { aire: 480, canto: 1550, hojas: 2800, agua: [-10.6,-5.2] },
+  katsuoji:  { aire: 390, canto: 1340, hojas: 1900, bronce: 196, agua: [15.6,-7.6] },
+  kinkakuji: { aire: 270, bronce: 220, agua: [-16.5,-6] },
+  ginkakuji: { aire: 340, canto: 1190, hojas: 2310, agua: [10.5,-9] },
+  yasaka:    { aire: 430, bronce: 147, agua: [16.5,-7.8] },
+  nara:      { aire: 360, canto: 1660, hojas: 1550 },
+  shibuya:   { aire: 210, ciudad: true },
+  kasuga:    { aire: 370, hojas: 2110, grillos: true, bronce: 165 },
+  zojoji:    { aire: 545, bronce: 131 }
+};
+// Se comparte un fragmento de ruido. Las fuentes tienen distinta velocidad,
+// paneo y envolvente, y su azar nunca avanza el generador de la partida.
+const soplos = new WeakMap();
+function soplo(a) {
+  if (soplos.has(a)) return soplos.get(a);
+  let seed = 7197;
+  const b = a.createBuffer(1, Math.round(a.sampleRate * .77), a.sampleRate), v = b.getChannelData(0);
+  for (let i=0; i<v.length; i++) {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    v[i] = seed / 2147483648 - 1;
+  }
+  soplos.set(a, b);
+  return b;
+}
+function mezcla(a) {
+  const bus = a.createGain(), fuentes = new Set();
+  bus.gain.value = 0;
+  bus.connect(G.FZK.fxOut(a));
+  function emitir(src, salida, dt, dur, ataque, volumen, lado) {
+    const t = a.currentTime + dt, g = a.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(volumen, t + ataque);
+    g.gain.exponentialRampToValueAtTime(.00001, t + dur);
+    salida.connect(g);
+    if (lado && a.createStereoPanner) {
+      const pan = a.createStereoPanner();
+      pan.pan.value = lado;
+      g.connect(pan).connect(bus);
+    } else g.connect(bus);
+    fuentes.add(src);
+    src.onended = () => fuentes.delete(src);
+    src.start(t); src.stop(t + dur);
+  }
+  function silbo(f, fin, dt, dur, vol, lado, ataque=.012) {
+    const o = a.createOscillator(), t = a.currentTime + dt;
+    o.frequency.setValueAtTime(f, t);
+    o.frequency.exponentialRampToValueAtTime(fin, t + dur * .67);
+    emitir(o, o, dt, dur, ataque, vol, lado);
+  }
+  function roce(hz, dt, dur, vol, lado, ataque, tasa=1) {
+    const src = a.createBufferSource(), filtro = a.createBiquadFilter();
+    src.buffer = soplo(a); src.loop = true; src.playbackRate.value = tasa;
+    filtro.type = 'bandpass'; filtro.Q.value = .75; filtro.frequency.value = hz;
+    src.connect(filtro);
+    emitir(src, filtro, dt, dur, ataque, vol, lado);
+  }
+  function cerrar() {
+    const t = a.currentTime;
+    bus.gain.cancelScheduledValues(t);
+    bus.gain.setTargetAtTime(0, t, .018);
+    for (const src of fuentes) src.stop(t + .12);
+    fuentes.clear();
+  }
+  return { a, bus, silbo, roce, cerrar };
+}
+let sesion;
+function salir() {
+  if (!sesion) return;
+  sesion.cerrar();
+  sesion = null;
+}
+function paisaje(S) {
+  salir();
+  const id = G.FZ_BOARDS?.[S.bi]?.id, perfil = paisajes[id], st = S.st;
+  if (!perfil || S.test || localStorage.kFzAmbiente === '0') return;
+  let m, proximo = 0, aire = 0, agua = 0, detalle = 0, compas = 0, nivel = 0;
+  let seed = performance.now() | 1;
+  const azar = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
+  const audible = () => !document.hidden && !window.kPause?.paused && K.sfx?.on &&
+    !st.dead && st.s === S.board && !G.FZ_CURM;
+  function silencio() {
+    if (m) m.cerrar();
+    m = null; nivel = 0; aire = agua = detalle = 0;
+  }
+  function actualizar(t) {
+    if (t < proximo) return;
+    proximo = t + .14;
+    if (!audible()) return silencio();
+    const a = G.FZK.ac();
+    if (!a || a.state === 'closed') return silencio();
+    if (!m || m.a !== a) {
+      silencio();
+      m = mezcla(a);
+      detalle = t + 1.4;
+    }
+    const voz = document.querySelector('#fzov .fz-host, #fzov .fz-recuerdo');
+    const objetivo = voz ? .19 : 1;
+    if (objetivo !== nivel) {
+      m.bus.gain.setTargetAtTime(objetivo, a.currentTime, objetivo < nivel ? .04 : .26);
+      nivel = objetivo;
+    }
+    if (t >= aire) {
+      aire = t + 1.8 + azar();
+      const lado = azar() - .5;
+      m.roce(perfil.aire, 0, 6, .079, lado, 1.9, .8 + azar() * .35);
+      if (perfil.hojas) {
+        m.roce(perfil.hojas, 1.28, 1.35, .013, -lado, .36, .92 + azar() * .28);
+        m.roce(perfil.hojas * .76, 1.7, 1, .009, -lado, .26, .75);
+      }
+    }
+    if (perfil.agua && t >= agua) {
+      agua = t + 1.35;
+      const [x,z] = perfil.agua, foco = st.camAt;
+      const cerca = 1 / (1 + Math.hypot(x - foco.x, z - foco.z) / 9);
+      const lado = Math.tanh((x - foco.x) / 8) * .45;
+      m.roce(970, 0, 5.6, .089 * cerca, lado, 1.54, .8 + azar() * .4);
+      m.roce(2630, .12, 4.6, .037 * cerca, lado, 1.2, .7 + azar() * .4);
+    }
+    if (t < detalle || voz) return;
+    const lado = (azar() - .5) * 1.4;
+    detalle = t + 6 + 7 * azar();
+    const p = perfil;
+    if (p.bronce && (!(p.grillos || p.canto) || compas++ % 3 === 0)) {
+      // Bronce lejano, con parciales inarmónicos y una reflexión corta.
+      for (const [k, nivel, dur] of [[1,.021,4.8],[1.008,.011,4],[2.48,.006,3],[4.12,.003,1.7]]) {
+        m.silbo(p.bronce * k, p.bronce * k * .998, 0, dur, nivel, lado, .032);
+      }
+      m.silbo(p.bronce, p.bronce, .22, 3.2, .006, -lado, .11);
+      detalle += 9;
+    } else if (p.canto) {
+      const f = p.canto * (.91 + .19 * azar());
+      m.silbo(f * .82, f * 1.1, 0, .25, .011, lado, .09);
+      m.silbo(f * 1.21, f, .18, .16, .009, lado, .03);
+      if (azar() < .67) m.silbo(f, f * 1.4, .42, .29, .007, lado, .054);
+    } else if (p.grillos) {
+      for (let k = 0; k < 5; k++) m.silbo(3210, 3160, k * .108, .094, .003, lado, .026);
+    } else if (p.ciudad) {
+      m.roce(120, 0, 3, .072, lado, .88, .56);
+      m.roce(380, .5, 2.5, .041, -lado, .74, .63);
+    }
+  }
+  st.upd.push(actualizar);
+  document.addEventListener('visibilitychange', silencio);
+  sesion = {
+    cerrar() {
+      document.removeEventListener('visibilitychange', silencio);
+      const i = st.upd.indexOf(actualizar);
+      if (i >= 0) st.upd.splice(i, 1);
+      silencio();
+    },
+    salto(stage, pos) {
+      if (!m || stage !== st || !audible()) return;
+      const x = pos.x - st.camAt.x, z = pos.z - st.camAt.z;
+      const v = Math.max(0, 1 - Math.hypot(x,z) / 16);
+      if (!v) return;
+      const lado = .48 * Math.tanh(x / 6);
+      m.roce(1450, 0, .37, .085 * v, lado, .022);
+      m.silbo(260, 710, .025, .18, .025 * v, lado);
+      m.silbo(530, 940, .105, .14, .013 * v, lado);
+    }
+  };
+}
+G.FZ_OIDO = { paso, casilla, paisaje, salir, salto: (st, pos) => sesion?.salto(st, pos) };
 })();

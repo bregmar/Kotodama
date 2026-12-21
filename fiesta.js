@@ -2373,7 +2373,7 @@ const final = async () => {
 };
 // al terminar la partida: cerrar el tablero y volver a la pantalla inicial de la Fiesta (no quedarse en el mapa)
 const toMenu = () => { if (!S) return; const h = S.pl.find(p => p.kind === 'human' && p.pid && K.state.profiles[p.pid]), P = h ? K.state.profiles[h.pid] : (K.cur && K.cur()); leave(); if (P) setTimeout(() => { try { G.fiestaMenu(P); } catch (e) { console.error(e); } }, 60); };
-const leave = () => { if (!S) return; fullOff(); G.FZ_NET && G.FZ_NET.end(S); music.stop(); try { S.st.dispose(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const o = $('#fzov'); if (o) o.remove(); (K.toHome ? K.toHome() : K._tab && K._tab('arena')); };
+const leave = () => { if (!S) return; G.FZ_OIDO?.salir?.(); fullOff(); G.FZ_NET && G.FZ_NET.end(S); music.stop(); try { S.st.dispose(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const o = $('#fzov'); if (o) o.remove(); (K.toHome ? K.toHome() : K._tab && K._tab('arena')); };
 
 const fullOn = () => { const d = document.documentElement, f = d.requestFullscreen || d.webkitRequestFullscreen; if (!f || document.fullscreenElement || document.webkitFullscreenElement) return; try { const r = f.call(d, { navigationUI: 'hide' }); r && r.catch && r.catch(() => {}); } catch (e) {} };
 const fullOff = () => { const f = document.exitFullscreen || document.webkitExitFullscreen; if (f && (document.fullscreenElement || document.webkitFullscreenElement)) { try { const r = f.call(document); r && r.catch && r.catch(() => {}); } catch (e) {} } };
@@ -2405,6 +2405,7 @@ const open = async (players, rounds, bi = 0, test = null, res = null) => { fullO
   };
   if (G._fzShot) { st.orbOn = false; ov.querySelectorAll('.fz-top,.fz-hud,.fz-rc').forEach(e => e.style.display = 'none'); const c = S.pts.reduce((a, v) => a.add(v), new (T().Vector3)()).divideScalar(S.pts.length); st.look(c, G._fzShot.d || 30, G._fzShot.h || 24); return; }
   if (K.VOZ) S.pl.forEach(p => p.c && p.c.pj && K.VOZ.pre(p.c.pj)); /* voces de cada personaje listas antes de que hablen */
+  G.FZ_OIDO?.paisaje?.(S);
   music.start(); musicButton.setAttribute('aria-pressed', String(!!music.on)); (test ? testPlay() : play()).catch(e => { console.error(e); });
 };
 

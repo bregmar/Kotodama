@@ -300,11 +300,13 @@ const koi = (st, cx, cz, r, agua, n = 5) => {
           const fase = Math.min(1, Math.max(0, 1 + edad / .68));
           salto = Math.sin(fase * Math.PI);
           f.rotation.x = -.46 * Math.sin(fase * Math.PI * 2);
+          const aterriza = !ondas.visible && edad >= 0 && edad < .12;
           ondas.visible = edad >= 0 && edad < 1.34;
           if (ondas.visible) {
             const ang = ph + impacto * sp;
             ondas.position.set(cx + Math.cos(ang) * rr, y + .025, cz + Math.sin(ang) * rr * .7);
             ondas.material.uniforms.edad.value = edad;
+            if (aterriza) G.FZ_OIDO?.salto?.(st, ondas.position);
           }
         } else f.rotation.x = 0;
       }
