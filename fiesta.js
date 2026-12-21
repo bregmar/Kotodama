@@ -417,8 +417,12 @@ const armRange = (model, clip) => {
   const tight = /^(neko|tengu|geisha|grulla)$/.test(model);
   return quiet ? (tight ? .87 : 1) : broad ? (tight ? .49 : .61) : (tight ? .68 : .83);
 };
-const relax = (rest, range = 1, victoria = 0) => { for (const r of rest) { const [b, q, gr, p0, s0] = r; const k = r[5] != null ? r[5] : (r[5] = rest.cc0 ? RELAX0(b, gr) : RELAX(b, gr, rest.auto));
-    if (!r[6]) { r[6] = b.quaternion.clone(); r[7] = b.quaternion.clone().set(9, 9, 9, 9); } if (b.quaternion.equals(r[7])) b.quaternion.copy(r[6]); else r[6].copy(b.quaternion); const normal = gr === 'arm' ? 1 - (1 - k) * range : k;
+const relax = (rest, range = 1, victoria = 0) => {
+  const salto = rest.salto?.isScheduled() ? rest.salto.getEffectiveWeight() : 0;
+  for (const r of rest) { const [b, q, gr, p0, s0] = r; const k = r[5] != null ? r[5] : (r[5] = rest.cc0 ? RELAX0(b, gr) : RELAX(b, gr, rest.auto));
+    if (!r[6]) { r[6] = b.quaternion.clone(); r[7] = b.quaternion.clone().set(9, 9, 9, 9); } if (b.quaternion.equals(r[7])) b.quaternion.copy(r[6]); else r[6].copy(b.quaternion);
+    const normal = gr === 'arm' ? 1 - (1 - k) * range
+      : salto && r.pesoSalto != null ? k + (r.pesoSalto - k) * salto : k;
     const propio = victoria > 0 && /^(Left|Right)(ForeArm|Arm|UpLeg|Leg|Foot)$/.test(b.name);
     const reposo = propio ? (gr === 'arm' ? 1 - rest.amplitud : 0) : normal;
     b.quaternion.slerp(q, normal + (reposo - normal) * victoria); r[7].copy(b.quaternion); if (k === 1 || !rest.cc0 && (gr === 'head' || /^Spine/.test(b.name))) { b.position.copy(p0); b.scale.copy(s0); } else if (gr !== 'torso') b.scale.copy(s0); } };
@@ -553,13 +557,18 @@ const pjMon = async (k, h) => {
   }
   const mixer = new TH.AnimationMixer(m), acts = {}; gl.animations.forEach(c => { const a = mixer.clipAction(c); acts[c.name] = a; });
   // El monje conserva la reverencia completa de columna y cabeza.
+  if (k === 'monje') rest.salto = acts.jump;
   if (k === 'monje') m.traverse(b => {
     if (b.isBone && /Arm|Hand|Shoulder/.test(b.name))
       rest.push([b, b.quaternion.clone(), 'arm', b.position.clone(), b.scale.clone(), /Hand/.test(b.name) ? 1 : .35]);
     // Las piernas siguen el faldón, las sandalias no se doblan con él.
     if (b.isBone && /Leg|Foot|Toe/.test(b.name)) {
       const k = /UpLeg/.test(b.name) ? 0.22 : /Leg/.test(b.name) ? 0.42 : 1;
-      rest.push([b, b.quaternion.clone(), 'leg', b.position.clone(), b.scale.clone(), k]);
+      const pierna = [b, b.quaternion.clone(), 'leg', b.position.clone(), b.scale.clone(), k];
+      // En el aire recoger más la rodilla y abrir menos los muslos, sin
+      // separar las dos mitades del bajo ni cambiar la carrera.
+      if (/Leg/.test(b.name)) pierna.pesoSalto = /UpLeg/.test(b.name) ? .40 : .30;
+      rest.push(pierna);
     }
   });
   // Una caída debe terminar en el suelo. Repetir el clip devolvía los pies
