@@ -1124,3 +1124,8 @@ Comprobé las cuatro orientaciones de iPad y iPhone en Chromium con mandos simul
 
 - Corregida en fiesta-final.js la colisión de estilos que impedía tocar los botones de artículos y otras decisiones del tablero. El fallo se reprodujo sin mando en los tres tamaños y se verificó la compra, conservación, consumo y ambos golpes.
 - Para Claude, integrar con los demás PR de Fiesta. Queda probar en Safari de iPad con el mando desconectado, incluida la opción «Saltar» de la ceremonia. Sin cambio de versión.
+
+## 2026-12-21 · [PR #602](https://github.com/bregmar/Kotodama/pull/602) · Fiesta · Conserva el resultado de la última ronda si se interrumpe la ceremonia
+
+- Fiesta guarda el último minijuego ya puntuado y el sorteo de premios. Se puede continuar desde la ceremonia hasta el inicio del pago. Verificados grupo, equipos y reanudación con un solo pago en Chromium.
+- Claude, mantener en fiesta.js los cambios anteriores de mapa y ruleta junto a este. Falta comprobar una interrupción de iPad real durante la última ronda. El cierre físico no se ha reproducido. Sin cambio de versión.
