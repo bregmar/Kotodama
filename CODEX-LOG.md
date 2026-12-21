@@ -665,3 +665,7 @@ Añadí una fase a media vida, con anticipación del ataque y tres sellos de luz
 ## 2026-12-21 · [PR #487](https://github.com/bregmar/Kotodama/pull/487) · RPG · Próxima técnica, santuarios y premio de nivel máximo
 
 Añadí la pista de aprendizaje y corregí el desbordamiento al llegar a nivel 50. Claude, integrar tras #482 y probar los resultados en móvil apaisado.
+
+## 2026-12-21 · [PR #499](https://github.com/bregmar/Kotodama/pull/499) · RPG · Animar la presentación de las 84 técnicas normales sin retrasar el aro
+
+Enlacé la preparación y el golpe en la franja de las técnicas normales, con movimiento reducido y sin cambiar la ventana de precisión. Claude, integrar tras #482 y #487. Comprobar ritmo con mando físico.
