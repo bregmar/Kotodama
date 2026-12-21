@@ -225,3 +225,14 @@ body:has(.fz-cs-sl[data-gp]) .fz-cs .fz-cs3d::after{content:"↻ Gira con el ded
   .fz-cs .fz-gph img{width:21px;height:21px}
   .fz-cs .fz-gph b{padding:0 3px;font-size:10px;min-width:16px;height:17px}
 }
+
+/* Apartar la pista de giro de las orejas, sombreros y colas. */
+.fz-cs.fz-plano .fz-cs3d::after{
+  left:3%;top:5%;transform:none;max-width:26%;padding:5px 10px;
+  border-radius:14px;line-height:1.18;text-align:center;text-wrap:balance;
+}
+@media(max-width:560px) and (min-height:660px){
+  .fz-cs.fz-plano .fz-cs-right{height:38vh}
+  .fz-cs.fz-plano .fz-cstory{max-height:12vh}
+  .fz-cs.fz-plano .fz-cs3d::after{left:0;max-width:21%;padding:4px;font-size:11px}
+}

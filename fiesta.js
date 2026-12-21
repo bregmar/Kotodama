@@ -2449,6 +2449,13 @@ const csStage = (host) => {
   s.add(new TH.HemisphereLight(0xfff4e6, 0x6a5a8a, 1.25)); const d = new TH.DirectionalLight(0xffffff, 1.7); d.position.set(2.5, 5, 4); s.add(d); const rim = new TH.DirectionalLight(0xffc0e0, 1.1); rim.position.set(-3, 2.5, -3); s.add(rim);
   // Mario (2026-12-18): pedestal de festival, haz de luz, dado de oro del Azar y personaje más grande (fiesta-sel.js)
   const PX = G.FZ_SEL && G.FZ_SEL.stage ? G.FZ_SEL.stage(TH, s, cam) : null;
+  const panel = host.closest('.fz-cs');
+  const retrato = !!PX && localStorage.kFzRetrato !== '0';
+  if (panel) panel.classList.toggle('fz-plano', retrato);
+  if (retrato) {
+    d.position.set(-3.2, 4.8, 4.1); d.color.set(0xfff2dc); d.intensity = 1.55;
+    rim.position.set(3.4, 3.2, -2.7); rim.color.set(0xffe2c9);
+  }
   const disc = new TH.Mesh(new TH.CylinderGeometry(1.15, 1.25, .16, 48), new TH.MeshStandardMaterial({ color: 0xfff0dc, roughness: .5 })); disc.position.y = -.08; if (!PX) s.add(disc);
   const ring = new TH.Mesh(new TH.TorusGeometry(1.2, .05, 10, 64), new TH.MeshStandardMaterial({ color: 0xff4d6d, emissive: 0xff4d6d, emissiveIntensity: .5 })); ring.rotation.x = Math.PI / 2; if (!PX) s.add(ring);
   // La mano de algunos modelos comparte vértices con la cadera. En primer
@@ -2458,11 +2465,24 @@ const csStage = (host) => {
   let cur = null, t0 = performance.now(), prev = t0, dead = false;
   let start = 0, greetAt = 0, style = '', yaw = 0, tilt = 0, lift = 0, turn = 0;
   const visits = new Map();
-  let firma = null;
+  let firma = null, entrada = 0, victoria = null, cancelar = null;
+  const suave = t => { t = Math.max(0, Math.min(1, t)); return t*t*(3-2*t); };
+  // En la selección no hay un Stage de tablero que prepare la luz de contorno.
+  // La iluminación del retrato no debe cambiar la de una partida en pausa.
+  const render = () => r.render(s, cam);
+  const dibujar = () => {
+    const L = G.FZ_LOOK;
+    if (!retrato || !L) return render();
+    if (L.retrato) return L.retrato(render);
+    if (!L.rim) return render();
+    const antes = L.rim.value;
+    try { L.rim.value = L.on ? 1 : 0; render(); } finally { L.rim.value = antes; }
+  };
   const greet = (n, confirm) => {
     greetAt = 0;
     if (!cur) return;
     const u = cur.userData;
+    if (confirm && retrato && !reduce) victoria = performance.now();
     firma = PX?.firma ? performance.now() : null;
     if (firma != null && (u.pj === 'neko' || u.pj === 'inoshishi') && !confirm) {
       u.acentoSel ||= G.FZ_SEL.acento?.(TH, cur);
@@ -2485,7 +2505,8 @@ const csStage = (host) => {
     }
   };
   const clearModel = () => {
-    greetAt = 0; style = ''; firma = null;
+    greetAt = 0; style = ''; firma = victoria = null;
+    if (retrato && lw) encuadrar(zoomBase, .74);
     if (cur) {
       cur.userData.acentoSel?.undo();
       delete cur.userData.acentoSel; delete cur.userData.inicioSel;
@@ -2505,11 +2526,19 @@ const csStage = (host) => {
     const bow = style === 'bow', jump = style === 'jump', win = style === 'win';
     const nod = pulse(age, 0, bow ? 1.35 : .72), echo = pulse(age, .64, .55);
     const weight = 1 - Math.exp(-dt * 19);
+    const final = victoria == null ? -1 : (now - victoria) / 1000;
+    const toma = pulse(final, 0, .235), impulso = pulse(final, .12, .36);
+    const sonrisa = suave((final-.11)/.28) * (1-suave((final-.61)/.48));
     const target = style === 'curious' ? -.21 * pulse(age, 0, 1.1) : style === 'wave' ? .19 * nod - .11 * echo
       : style === 'cheer' ? -.14 * nod : win ? .095 * echo : 0;
     turn += (target - turn) * weight;
-    tilt += ((bow ? .09 * nod : jump || win ? .04 * nod : 0) - tilt) * weight;
-    lift += (((jump || win) ? pulse(age, .28, .55) * (jump ? .14 : .085) : 0) - lift) * weight;
+    // La anticipación gira el soporte rígido. No escalar dedos, pies ni huesos.
+    const festejo = final >= 0 && !u.flyer;
+    const giro = festejo ? .058*toma - .032*impulso + .016*pulse(final,.41,.24)
+      : bow ? .09*nod : jump || win ? .04*nod : 0;
+    const salto = festejo ? .093*impulso : (jump || win) ? pulse(age,.28,.55)*(jump ? .14 : .085) : 0;
+    tilt += (giro - tilt) * weight;
+    lift += (salto - lift) * weight;
     if (style) u.gaze = style === 'curious' ? .22 * echo : style === 'nod' ? -.23 * nod - .13 * echo : bow ? -.34 * nod : jump || win ? .25 * echo - .09 * nod : -.15 * nod + .09 * echo;
     if (firma != null && !win) {
       const t = (now - firma) / 1000;
@@ -2523,10 +2552,19 @@ const csStage = (host) => {
     yaw += ((auto ? Math.sin((now - t0) * .0006) * .28 : 0) - yaw) * (1 - Math.exp(-dt * 7));
     pose.rotation.set(tilt, yaw + turn, 0, 'YXZ');
     pose.position.y = lift;
+    if (retrato) {
+      // Reservar aire para las orejas y las alas. Mover el punto de mira
+      // acompaña el salto sin hacer que el pedestal suba y baje con los pies.
+      const llegada = reduce ? 1 : suave((now - entrada) / 390);
+      const vuelo = u.pedestal;
+      const abrir = 1 - .066*(1-llegada) - .022*toma + (vuelo ? .03 : .055)*sonrisa;
+      const altura = (vuelo ? .888 : .851) + .53*lift + .052*sonrisa;
+      encuadrar(zoomBase * abrir * (vuelo ? 1.055 : 1), altura);
+    }
     if (u.pedestal) {
       // El perfil es más largo que la vista frontal. Reservar el espacio
       // antes de que la cola alcance el borde, incluso al girar muy rápido.
-      const ancho = cam.aspect / cam.zoom;
+      const ancho = cam.aspect / (retrato ? zoomBase*1.08 : cam.zoom);
       const lateral = Math.abs(Math.sin(root.rotation.y + yaw + turn));
       const escala = Math.min(1, ancho * .65 / (.58 + .42 * lateral * lateral));
       pose.scale.setScalar(escala);
@@ -2534,10 +2572,16 @@ const csStage = (host) => {
     }
     if (greetAt && now >= greetAt) greet(SIG[u.pj]?.[0] || 'cheer', false);
   };
+  let zoomBase = 1, mirada = .74;
+  const encuadrar = (zoom, altura) => {
+    if (Math.abs(cam.zoom - zoom) > .0001) { cam.zoom = zoom; cam.updateProjectionMatrix(); }
+    if (Math.abs(mirada - altura) > .0001) { mirada = altura; cam.lookAt(0, altura, 0); }
+  };
   let lw = 0, lh = 0; const size = () => { const w = host.clientWidth || 300, h = host.clientHeight || 300; if (w === lw && h === lh) return; lw = w; lh = h; r.setSize(w, h, false); cam.aspect = w / h;
     // Dejar aire bajo la indicación de giro y a los lados del pedestal.
     const pista = host.closest('.fz-cs') ? Math.min(.22, 38 / h) : 0;
-    cam.zoom = Math.min(1 - pista, cam.aspect / .86);
+    zoomBase = retrato ? Math.min(h < 224 ? .89 : .944, cam.aspect / 1.02) : Math.min(1 - pista, cam.aspect / .86);
+    cam.zoom = zoomBase;
     cam.updateProjectionMatrix();
   };
   const loop = () => {
@@ -2547,7 +2591,7 @@ const csStage = (host) => {
     prev = now; tickU(dt);
     if (cur) present(now, dt);
     if (PX?.firma) PX.firma(cur, firma == null ? 0 : (now - firma) / 1000);
-    disc.rotation.y = t * .2; PX && PX.tick(t, cur); r.render(s, cam);
+    disc.rotation.y = t * .2; PX && PX.tick(t, cur); dibujar();
   };
   let uy = 0, drag = null, vel = 0; const el = host; el.addEventListener('pointerdown', e => { drag = e.clientX; vel = 0; try { el.setPointerCapture(e.pointerId); } catch (_) { } });
   el.addEventListener('pointermove', e => { if (drag == null) return; const d = (e.clientX - drag) * .012; drag = e.clientX; uy += d; vel = d; });
@@ -2563,6 +2607,16 @@ const csStage = (host) => {
     burst: () => PX && PX.burst(),
     pre: (m) => { if (dead || !m || m.userData.csPre === r) return; try { m.updateMatrixWorld(true); r.compile(m, cam, s); m.userData.csPre = r; } catch (e) { } }, // compila sus sombreadores antes de tocarlo
     show: async (c) => { const my = {}; root.userData.want = my; const m = await csBuild(c); if (root.userData.want !== my || dead || !m) return; clearModel(); PX && PX.dice(false); cur = m; pose.add(m);
+      entrada = performance.now();
+      if (retrato) {
+        if (!m.userData.lookDressed && m.userData.pj) G.FZ_LOOK?.dress?.(m, false);
+        // No heredar la espalda de la figura anterior. Hakuryū abre a
+        // tres cuartos para leer cabeza, bigotes y cola en el primer plano.
+        if (drag == null && !pt0) {
+          root.rotation.y = uy = m.userData.flyer ? .84 : .135;
+          vel = 0;
+        }
+      }
       if (m.userData.flyer) {
         // Centrar el vuelo en el pedestal, también cuando se gira con el mando.
         m.userData.cap = 1;
@@ -2573,7 +2627,20 @@ const csStage = (host) => {
       if (K.VOZ && c && c.pj) K.VOZ.say(c.pj, 'elige', { cut: true });
       greetAt = performance.now() + 300; return m; },
     act: n => n === 'cheer' ? greet(n, true) : cur && act(cur, n, 3),
-    dispose: () => { dead = true; clearModel(); try { PX && PX.dispose(); } catch (e) {} try { r.dispose(); r.forceContextLoss && r.forceContextLoss(); } catch (e) {} r.domElement.remove(); if (host._sel === api) host._sel = null; } };
+    // La cortinilla antes tapaba el gesto en su primer cuadro. Bloquear sólo
+    // la doble confirmación y otros cambios de ficha durante el remate.
+    rematar: (seguir) => {
+      if (!retrato || reduce || !panel || !cur || !cur.userData.pj) return seguir();
+      if (cancelar || dead) return;
+      const bloquear = e => { if (!e.target.closest('#bk')) e.stopImmediatePropagation(); };
+      const timer = setTimeout(() => {
+        cancelar();
+        if (!dead && host.isConnected && host._sel === api) seguir();
+      }, 465);
+      panel.addEventListener('click', bloquear, true);
+      cancelar = () => { clearTimeout(timer); panel.removeEventListener('click', bloquear, true); cancelar = null; };
+    },
+    dispose: () => { dead = true; cancelar?.(); clearModel(); try { PX && PX.dispose(); } catch (e) {} try { r.dispose(); r.forceContextLoss && r.forceContextLoss(); } catch (e) {} r.domElement.remove(); if (host._sel === api) host._sel = null; } };
   host._sel = api; return api;
 };
 G.FZ_CS = csStage; // vitrina.js: ver un personaje en 3D
@@ -2672,7 +2739,17 @@ const fiestaMain = async (P, how, test = null) => {
       for (let n = 0; n < opts.length; n++) { k = (k + 1) % opts.length; const v = opts[k]; if (v === 'off' || v === 'cpu' || !slots.some((s, j) => j !== i && s.pid === v)) break; }
       const v = opts[k]; slots[i] = v === 'off' ? { kind: 'off' } : v === 'cpu' ? { kind: 'cpu', lvl: lvAt(i) } : { kind: 'human', pid: v }; if (!humans().length) slots[i] = { kind: 'human', pid: P.id }; if (slots[i].kind === 'human') { act0 = i; ready[slots[i].pid] = false; } else if (act0 === i) act0 = humans()[0][1]; tone(700, 0, .06, 'square', .03); charScreen(); });
     $('#ok', ov).onclick = () => { if (isR(Q)) { if (ov._rolling) return; ov._rolling = 1; roll(Q); const c3 = myC(Q), dz = $('.fz-cs-dice', ov); if (dz) dz.style.display = 'none'; const rl = !!(st3 && st3.roll && G.FZ_SEL); if (rl) { tone(300, 0, .9, 'sawtooth', .025, 1400); st3.roll(c3, () => { if (!ov.isConnected) return; pickFx(c3); const nb = $('.fz-name b', ov); if (nb) nb.textContent = cName(c3); tone(880, 0, .12, 'triangle', .07, 1320); tone(1320, .1, .3, 'sine', .06); }); } else { st3 && st3.show(c3); pickFx(c3); $('.fz-name b', ov).textContent = cName(c3); } const sl = $(`[data-sl="${act0}"] .fz-cs-em`, ov); if (sl) sl.outerHTML = `<img src="${SB(c3)}" alt="">`; $$('.fz-card', ov).forEach(x => x.classList.toggle('on', x.dataset.u === chosen[Q.id])); setTimeout(() => { ov._rolling = 0; const ok = $('#ok', ov); if (ok) ok.onclick(); }, rl ? 2300 : 1300); return; } const mu = String(chosen[Q.id] || ''); if (takenBy(mu)) { delete chosen[Q.id]; K.toast('Ese personaje ya lo eligió otro jugador. Elige otro.'); charScreen(); return; } if (mu.startsWith('pj:') && resv(mu.slice(3), Q.id)) { delete chosen[Q.id]; K.toast(`Ese personaje es de ${(K.state.profiles[PJ_OWNER[mu.slice(3)]] || {}).name || 'otro jugador'}. Elige otro.`); charScreen(); return; } ready[Q.id] = true; st3 && st3.act('cheer'); sfx.coin && sfx.coin(1); G.FZ_NET && G.FZ_NET.sync(); const nx = humans().find(([s]) => !ready[s.pid] && !s.dev), rm = humans().filter(([s]) => !ready[s.pid] && s.dev);
-      if (nx) { wipe(() => { act0 = nx[1]; charScreen(); }, '人'); } else if (rm.length) { net.wait = true; K.toast(`Esperando a que ${rm.map(([s]) => (K.state.profiles[s.pid] || {}).name).join(' y ')} elija en su aparato 📱`); charScreen(); } else wipe(() => mapScreen(), '図'); };
+      const seguir = () => {
+        if (nx) wipe(() => { act0 = nx[1]; charScreen(); }, '人');
+        else if (rm.length) {
+          net.wait = true;
+          const faltan = rm.map(([s]) => (K.state.profiles[s.pid] || {}).name).join(' y ');
+          K.toast(`Esperando a que ${faltan} elija en su aparato`);
+          charScreen();
+        } else wipe(() => mapScreen(), '図');
+      };
+      if (st3?.rematar) st3.rematar(seguir); else seguir();
+    };
   };
   // Mario (2026-12-18): paso a paso, cada elección con su propia pantalla: 1 Jugadores › 2 Tablero › 3 Rondas (fiesta-elegir.css)
   const ks = (k) => { try { K.sfx && K.sfx[k] && K.sfx[k](); } catch (e) {} };
