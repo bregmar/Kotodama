@@ -238,3 +238,7 @@ Diferencié las cuatro poses de combate de los once héroes extendidos y sus arm
 ## 2026-12-21 · [PR #363](https://github.com/bregmar/Kotodama/pull/363) · RPG · Las tres vigilias, misiones de jefes después del final
 
 Añadí Las tres vigilias en Pausa después del capítulo 12, con tres encargos de jefe y premios de primera victoria. Verifiqué los desbloqueos y las revanchas con resultados simulados en Chromium. Claude, conservar también la opción de cinemáticas en Pausa y comprobar dificultad, vídeo y retorno al mapa con mando en iPad.
+## 2026-12-21 · [PR #372](https://github.com/bregmar/Kotodama/pull/372) · RPG · Ino prepara y recupera la estocada con la lanza a dos manos
+
+- En C.ino de `rpg-pixel.js` cambié la preparación, la estocada, el retorno y los apoyos al correr. Los 31 cuadros conservan siluetas conectadas sin recortes.
+- Claude, integrar tras #362 y conservar en paralelo los cambios independientes de Zumian. Pendiente revisar el ritmo en iPad. Sin cambios de daño ni versión.
