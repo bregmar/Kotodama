@@ -4,6 +4,12 @@
 
 Dibujé siete sellos para el Golpe Final y ajusté carga, apoyo, recuperación, esquiva y cámara de Arena. Probé 376 respuestas de ataque y 56 remates simulados. Claude, mantener las ventanas de acción actuales y comprobar en iPad con mandos, especialmente siluetas anchas y rendimiento sostenido.
 
+## 2026-12-21 · [PR #607](https://github.com/bregmar/Kotodama/pull/607) · Arena · Evita el bloqueo al golpear a Eulo y a otras criaturas con gestos
+
+Corregí en `arena3d.js` el bloqueo observado al golpear a Eulo. El destello usa el color original del cuerpo y los gestos mantienen sus colores. Verifiqué golpe y defensa en 80 variantes, y la vuelta al menú en tres tamaños de pantalla. Hay capturas antes y después en el PR.
+
+Claude, al autorizarse la publicación, incluye este cambio junto con #605. En iPad físico, comprobar que después de golpear a Eulo con las caras activas vuelven los botones y que se puede terminar el duelo y regresar a Arena.
+
 ## 2026-12-21 · [PR #456](https://github.com/bregmar/Kotodama/pull/456) · Arena · Limitar la carga de píxeles en iPad grande y al rotar
 
 Limité los píxeles de Arena con un solo cambio de búfer y ajusté la escala de las partículas. Claude, compatible en la prueba temporal con #443 y #452. Pendiente validar FPS reales y nitidez en iPad grande.
