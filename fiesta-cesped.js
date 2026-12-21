@@ -60,6 +60,7 @@ vec2 cspAbrir(vec3 base){
 `;
 
 // ---------- ruido y color compartidos (sombreador) ----------
+const prado = localStorage.kFzPrado !== '0';
 const jardin = localStorage.kFzJardin !== '0';
 const brisa = jardin && localStorage.kFzAire !== '0' && !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
 const NOISE = `
@@ -152,6 +153,41 @@ const groundPatch = (mesh, M) => { const m0 = mesh.material, m = m0.clone(); con
     sh.uniforms.uCsL = { value: 1 }; };
   m.customProgramCacheKey = () => 'csp-g|' + pk; mesh.material = m; mesh.userData.cspG = 1; };
 
+// Altura y reflejo de la hierba corta. Una textura repetible por tablero
+// elimina el patrón de puntos de las capas vistas a ras del suelo.
+// Rojo = altura, verde = matiz, azul = luz del filo.
+const fibras = () => {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 256;
+  const g = cv.getContext('2d');
+  if (!g) return null;
+  let seed = 431;
+  const azar = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296;
+  g.fillStyle = '#483a24'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 1500; i++) {
+    const x = 256 * azar(), y = 256 * azar();
+    const t = Math.sin(x * Math.PI / 64) * .88 + Math.cos(y * Math.PI / 128) * .74;
+    const a = t + (azar() - .5) * 1.34;
+    const h = 8 + azar() * 11, w = 1 + azar() * 1.72, d = (azar() - .5) * 7;
+    const alto = Math.floor(123 + 132 * azar()), tono = Math.floor(78 + 133 * azar());
+    for (const dx of [-256, 0, 256]) for (const dy of [-256, 0, 256]) {
+      if (x+dx < -23 || x+dx > 279 || y+dy < -23 || y+dy > 279) continue;
+      g.save(); g.translate(x+dx, y+dy); g.rotate(a);
+      const v = g.createLinearGradient(0, 0, 0, h);
+      v.addColorStop(0, '#584411');
+      v.addColorStop(.6, 'rgb(' + alto + ',' + tono + ',112)');
+      v.addColorStop(1, 'rgb(' + alto + ',' + tono + ',250)');
+      g.fillStyle = v; g.beginPath(); g.moveTo(-w, 0);
+      g.quadraticCurveTo(-w, h*.68, d, h);
+      g.quadraticCurveTo(w*1.1, h*.43, w, 0);
+      g.fill(); g.restore();
+    }
+  }
+  const tx = new (T().CanvasTexture)(cv);
+  tx.wrapS = tx.wrapT = 1000;
+  return tx;
+};
+
 // ---------- pelo del pasto: capas instanciadas sobre el mismo suelo (una llamada por malla) ----------
 const shells = (st, mesh, M, L, H) => { const TH = T(); const g0 = mesh.geometry;
   // solo los triángulos de pasto (verdes y mirando arriba): misma memoria de vértices, índice propio
@@ -161,6 +197,7 @@ const shells = (st, mesh, M, L, H) => { const TH = T(); const g0 = mesh.geometry
   if (keep.length < 30) return null;
   const g = new TH.BufferGeometry(); for (const k in g0.attributes) g.setAttribute(k, g0.attributes[k]); g.setIndex(keep);
   const m = new TH.MeshStandardMaterial({ vertexColors: !!mesh.material.vertexColors, color: mesh.material.color ? mesh.material.color.clone() : 0xffffff, map: mesh.material.map || null, roughness: 1, metalness: 0 });
+  if (M.fibras) m.kFibras = M.fibras; // Stage libera la textura al cerrar el tablero.
   m.onBeforeCompile = (sh) => { sh.uniforms.uCsM = { value: M.tx }; sh.uniforms.uCsB = { value: M.B4 }; sh.uniforms.uT = U.t; sh.uniforms.uL = M.L; sh.uniforms.uH = { value: H };
     const VAR = 'varying vec3 vWpC;\nvarying float vNyC;\nvarying float vLay;\nvarying vec3 vTn;\nvarying vec4 vZn;\n';
     // lo que cambia despacio (tinte, zonas de trébol y de pasto alto, dirección del peinado, lejanía) se calcula por vértice: barato en el iPad
@@ -178,7 +215,8 @@ const shells = (st, mesh, M, L, H) => { const TH = T(); const g0 = mesh.geometry
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
       vWpC = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz;`);
     sh.uniforms.uCspPaso = M.paso;
-    sh.fragmentShader = PASO + VAR + MASKU + NOISE + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    if (M.fibras) sh.uniforms.uFibras = { value: M.fibras };
+    sh.fragmentShader = (M.fibras ? 'uniform sampler2D uFibras;\n' : '') + PASO + VAR + MASKU + NOISE + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       { if (vLay > vZn.w) discard; float gm = cspGreen(diffuseColor.rgb, vNyC); if (gm < .5) discard;
         vec4 mk = texture2D(uCsM, ${muv}); if (mk.r > .35) discard;
         // La base queda anclada. Desplazar las coordenadas de muestreo
@@ -186,7 +224,15 @@ const shells = (st, mesh, M, L, H) => { const TH = T(); const g0 = mesh.geometry
         vec2 paso = cspAbrir(vWpC);
         vec2 raiz = vWpC.xz - paso * (.24 * vLay * vLay);
         vec3 tn = vTn * (1. - .29 * dot(paso,paso));
-        if (vZn.x > .5) {
+        ${M.fibras ? `{
+          vec2 rumbo = vec2(cos(vZn.z), sin(vZn.z));
+          vec2 uv = (raiz + rumbo * (.041*vLay*vLay)) * .32;
+          vec3 f = texture2D(uFibras, uv).rgb;
+          float hh = f.r * vZn.y * (1. - 1.4*mk.r) * (1. - .65*dot(paso,paso));
+          if (vLay > hh) discard;
+          tn *= mix(vec3(.48,.71,1.15), vec3(1.28,1.16,.81), f.g);
+          tn *= 1. + vec3(.21,.15,.09) * f.b * vLay;
+        }` : `if (vZn.x > .5) {
           // manchas de trébol: hojitas redondas de tres lóbulos (otra textura, otro verde)
           vec2 q2 = raiz * 4.2; vec2 i2 = floor(q2); vec2 f2 = fract(q2) - .5 - (vec2(cspH(i2 + 1.7), cspH(i2 + 4.9)) - .5) * .3; float a0 = cspH(i2 + 8.2) * 6.283;
           float top = .45 + .2 * cspH(i2 + 2.2); if (vLay > top) discard;
@@ -201,7 +247,7 @@ const shells = (st, mesh, M, L, H) => { const TH = T(); const g0 = mesh.geometry
           vec2 jt = (vec2(cspH(id + 3.1), cspH(id + 7.7)) - .5) * .55; float rad = .52 * (1. - vLay / max(hh, .01)); vec2 blade = f - jt;
           blade -= dir * dot(blade, dir) * .32;
           if (dot(blade, blade) > rad * rad) discard;
-          tn *= .92 + .16 * cspH(id + 11.3); }
+          tn *= .92 + .16 * cspH(id + 11.3); }`}
         // Antes de retirar capas, fundir el contraste de las puntas con el suelo.
         float detail = smoothstep(vLay, vLay + .26, vZn.w + .12);
         // Raíz fría y densa, filo cálido. Reutilizar la altura interpolada
@@ -210,7 +256,7 @@ const shells = (st, mesh, M, L, H) => { const TH = T(); const g0 = mesh.geometry
         diffuseColor.rgb = (diffuseColor.rgb * tn * lit + vec3(.06, .044, .005) * vLay * vLay * detail)
           * mix(1., .67, mk.g * (1. - vLay * .5)) * (1. - .42 * mk.b); }`);
   };
-  m.customProgramCacheKey = () => 'csp-s2';
+  m.customProgramCacheKey = () => M.fibras ? 'csp-fibras' : 'csp-s2';
   const im = new TH.InstancedMesh(g, m, L); mesh.updateMatrixWorld(true); for (let i = 0; i < L; i++) im.setMatrixAt(i, mesh.matrixWorld); im.instanceMatrix.needsUpdate = true;
   im.matrixAutoUpdate = false; im.frustumCulled = false; im.receiveShadow = true; im.castShadow = false; im.userData.csp = 1; im.renderOrder = 1;
   st.s.add(im); return im; };
@@ -246,7 +292,7 @@ const flowerGeo = ([pet, cen, count, len, width, lift], h) => {
     part(geo, o.matrix, lin(color), P, C, I); geo.dispose();
   };
   put(new TH.CylinderGeometry(.008, .012, h, 4, 1, true), h / 2, [1, 1, 1], 0x438121);
-  put(new TH.SphereGeometry(1, 6, 3), h + .014, [.032, .021, .032], cen);
+  put(new TH.SphereGeometry(1, 6, 3), h + .014, prado ? [.035, .026, .035] : [.032, .021, .032], cen);
   const vertex = (angle, x, y, z, col) => {
     const c = Math.cos(angle), s = Math.sin(angle);
     P.push(c * x - s * z, y, s * x + c * z); C.push(...col);
@@ -270,7 +316,22 @@ const flowerGeo = ([pet, cen, count, len, width, lift], h) => {
   const rim = pc.map(c => c + (1 - c) * .52);
   for (let j = 0; j < count; j++) {
     const a = j * 2 * Math.PI / count, n = P.length / 3, v = lift * (j % 2 ? 1 : .89);
-    const petal = (x, z, up, col) => vertex(a, x * len, h + v * up, z * width, col);
+    const l = prado ? len * (1.08 + .07 * Math.sin(4*j)) : len;
+    const petal = (x, z, up, col) => vertex(a, x * l, h + v * up, z * width, col);
+    if (prado) {
+      // Cuatro pétalos redondos, cinco con escotadura, siete en estrella
+      // y ocho estrechos con la punta doblada hacia el exterior.
+      const muesca = count === 5, largo = count === 7;
+      petal(.52, 0, .22, vein); petal(.05, 0, 0, base);
+      for (const lado of [1,-1]) {
+        const p = [[.37, .68, .25, base],[.62, 1, .73, shoulder],
+          [.85, largo ? .55 : .94, 1, rim],[.99, muesca ? .48 : .41, .91, rim]];
+        for (const [r,d,y,c] of lado > 0 ? p : p.reverse()) petal(r, lado*d, y, c);
+        if (lado > 0) petal(muesca ? .87 : largo ? 1.22 : 1.06, 0, count === 8 ? .45 : .86, shoulder);
+      }
+      for (let k = 0; k < 10; k++) I.push(n, n+k+1, n+(k+1)%10+1);
+      continue;
+    }
     petal(.55, 0, .32, vein);
     petal(.06, 0, 0, base); petal(.35, .63, .28, base); petal(.69, 1, 1.05, shoulder);
     petal(.94, .68, 1.18, rim);
@@ -285,7 +346,50 @@ const flowerGeo = ([pet, cen, count, len, width, lift], h) => {
   g.setIndex(I); g.computeVertexNormals(); return g;
 };
 
-const flowers = (st, S, M, grounds, B, n) => { const TH = T(); const FX = G.FZ_FX;
+// El césped y las corolas pequeñas se preparan antes de generar la máscara
+// de contacto. Mantener el mismo margen de 1,32 también junto a los puentes.
+const pasillo = (S) => {
+  const tramos = [];
+  (S.nodes || []).forEach(a => (a.nx || []).forEach(i => {
+    const b = S.nodes[i], dx = b.x - a.x, dz = b.z - a.z;
+    const inv = 1 / (dx * dx + dz * dz || 1);
+    tramos.push({ x: a.x, z: a.z, dx, dz, inv });
+  }));
+  const X = G.FZ_S2, estanques = X?.W?.[G.FZ_BOARDS?.[S.bi]?.id]?.ponds || [];
+  return (x, z, y) => {
+    if (prado) {
+      // El lecho musgoso también pasa el filtro de color verde. Reservar
+      // el perímetro del agua sin retirar las islas o terrazas elevadas.
+      if (y < S.scn?.def?.wl) return true;
+      for (const p of estanques) if (y < p.lvl + .07 && X.bD(p.b, x, z) > -.7) return true;
+    }
+    for (const e of tramos) {
+      const u = x - e.x, v = z - e.z;
+      const t = Math.max(0, Math.min(1, (u * e.dx + v * e.dz) * e.inv));
+      const dx = u - t * e.dx, dz = v - t * e.dz;
+      if (dx * dx + dz * dz < 1.32 * 1.32) return true;
+    }
+    return false;
+  };
+};
+const despejar = (im, ocupado) => {
+  const pos = im.instanceMatrix.array, col = im.instanceColor?.array;
+  let n = 0;
+  for (let i = 0; i < im.count; i++) {
+    const k = i * 16;
+    if (ocupado(pos[k+12], pos[k+14], pos[k+13])) continue;
+    if (i !== n) {
+      pos.copyWithin(16*n, k, k + 16);
+      if (col) col.copyWithin(3*n, 3*i, 3*i + 3);
+    }
+    n++;
+  }
+  if (im.count === n) return;
+  im.count = n;
+  im.instanceMatrix.needsUpdate = true;
+  if (im.instanceColor) im.instanceColor.needsUpdate = true;
+};
+const flowers = (st, S, M, grounds, B, n, enCamino) => { const TH = T(); const FX = G.FZ_FX;
   // puntos al azar sobre el pasto (por área), lejos de lo que tapa; en matas de la misma flor
   const tris = []; let area = 0; const va = new TH.Vector3(), vb = new TH.Vector3(), vc = new TH.Vector3(), e1 = new TH.Vector3(), e2 = new TH.Vector3(), cc = [0, 0, 0];
   grounds.forEach(gm => { const g = gm.geometry, p = g.attributes.position, c = g.attributes.color, ix = g.index, nT = (ix ? ix.count : p.count) / 3, mw = gm.matrixWorld, mc = baseCol(gm.material);
@@ -300,23 +404,6 @@ const flowers = (st, S, M, grounds, B, n) => { const TH = T(); const FX = G.FZ_F
     return [tris[k + 1] + (tris[k + 4] - tris[k + 1]) * u + (tris[k + 7] - tris[k + 1]) * v, tris[k + 2] + (tris[k + 5] - tris[k + 2]) * u + (tris[k + 8] - tris[k + 2]) * v, tris[k + 3] + (tris[k + 6] - tris[k + 3]) * u + (tris[k + 9] - tris[k + 3]) * v]; };
   const free = (x, y, z) => { const i = M.at(x, z); if (i < 0) return false; if (M.cov[i] > 0 || Math.abs(M.gy[i] - y) > .4) return false; // tapado o bajo otra cosa
     const d = Math.round(.35 / (B.z / N)); for (const [dx, dz] of [[d, 0], [-d, 0], [0, d], [0, -d]]) { const j = i + dz * N + dx; if (j >= 0 && j < N * N && M.cov[j] > 0) return false; } return true; };
-  // La máscara de contacto no alcanza los puentes elevados. Reservar el
-  // corredor de cada conexión, incluido el margen de pétalos y barandillas.
-  const tramos = [];
-  (S.nodes || []).forEach(a => (a.nx || []).forEach(i => {
-    const b = S.nodes[i], dx = b.x - a.x, dz = b.z - a.z;
-    const inv = 1 / (dx * dx + dz * dz || 1);
-    tramos.push({ x: a.x, z: a.z, dx, dz, inv });
-  }));
-  const enCamino = (x, z) => {
-    for (const e of tramos) {
-      const u = x - e.x, v = z - e.z;
-      const t = Math.max(0, Math.min(1, (u * e.dx + v * e.dz) * e.inv));
-      const dx = u - t * e.dx, dz = v - t * e.dz;
-      if (dx * dx + dz * dz < 1.32 * 1.32) return true;
-    }
-    return false;
-  };
   // las casillas no llevan flores encima ni pegadas
   const tiles = (S.pts || []).map(v => [v.x, v.z]); const nearTile = (x, z) => tiles.some(([a, b]) => (a - x) * (a - x) + (b - z) * (b - z) < 1.3);
   const per = KINDS.map(() => []); let made = 0, tries = 0;
@@ -340,11 +427,12 @@ const flowers = (st, S, M, grounds, B, n) => { const TH = T(); const FX = G.FZ_F
     L.forEach(([x, y, z]) => {
       o.position.set(x, y - .01, z);
       o.rotation.set(rnd(-.12, .12), rnd(0, 6.28), rnd(-.12, .12));
+      if (prado) o.rotation.z += .12 * Math.sin(x * 2.6 + z * 3.1);
       const s = rnd(1.45, 2.05);
       o.scale.set(s, s * rnd(.8, 1.05), s);
       const brillo = rnd(.9, 1.05);
       // Conservar la secuencia aleatoria para las flores fuera del paso.
-      if (enCamino(x, z)) return;
+      if (enCamino(x, z, y)) return;
       const i = im.count++;
       o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, col.setRGB(1, 1, 1).multiplyScalar(brillo));
       const r = .235 * s * N / B.z;
@@ -373,6 +461,10 @@ const bladePatch = (im, M) => { const m = im.material; if (m.userData.cspB) retu
 
 G.FZ_CESPED = (st, S) => { if (off() || !st || !st.r || !T()) return; const TH = T(), t0 = performance.now();
   const r = st.r; if (r.capabilities && r.capabilities.isWebGL2 === false) return;
+  const enCamino = pasillo(S);
+  if (prado) st.s.traverse(o => {
+    if (o.isInstancedMesh && (o.userData.tuft || o.userData.corola)) despejar(o, enCamino);
+  });
   // suelos: mallas grandes, con buena parte verde y mirando hacia arriba
   const grounds = []; st.s.updateMatrixWorld(true);
   st.s.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.userData.csp) return; const m = o.material; if (!m || Array.isArray(m) || !(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial) || m.transparent) return;
@@ -397,12 +489,13 @@ G.FZ_CESPED = (st, S) => { if (off() || !st || !st.r || !T()) return; const TH =
   M.B4 = { x: B.x, y: B.y, z: B.z, w: B.w, isVector4: true }; M.L = { value: 8 };
   let L = 8; try { const q = +localStorage.kFzCapas; if (q >= 0 && q <= 16) L = q; } catch (e) {}
   M.L.value = Math.max(1, L);
+  if (prado && L > 0) M.fibras = fibras();
   pisada(st, S, M);
   const sh = [];
-  grounds.forEach(o => { try { groundPatch(o, M); if (L > 0) { const x = shells(st, o, M, L, .18); if (x) sh.push(x); } } catch (e) { console.warn('cesped suelo', e); } });
+  grounds.forEach(o => { try { groundPatch(o, M); if (L > 0) { const x = shells(st, o, M, L, prado ? .14 : .18); if (x) sh.push(x); } } catch (e) { console.warn('cesped suelo', e); } });
   // las bolitas de flor que ya había se cambian por flores de verdad; el pasto de hojitas toma el tinte del lugar
   st.s.traverse(o => { if (!o.isInstancedMesh || o.userData.csp) return; const g = o.geometry; if (g && g.type === 'IcosahedronGeometry' && g.parameters && Math.abs(g.parameters.radius - .11) < 1e-3) o.visible = false; else if (o.material && o.material.vertexColors && !Array.isArray(o.material) && ((g && g.attributes.position && g.attributes.position.count === 15) || (o.material.customProgramCacheKey && /lindo/.test(o.material.customProgramCacheKey())))) bladePatch(o, M); });
-  let fl = []; try { const gArea = Math.min(4200, B.z * B.w * .5); const LI = G.FZ_LINDO && G.FZ_LINDO.on && G.FZ_LINDO.on() ? .55 : 1; /* con las flores de fiesta-lindo.js ya hay muchas rosas y blancas: aquí van menos, en matas de otros colores */ fl = flowers(st, S, M, grounds, B, Math.round(Math.max(150, Math.min(900, gArea / 3.2)) * LI)); } catch (e) { console.warn('cesped flores', e); }
+  let fl = []; try { const gArea = Math.min(4200, B.z * B.w * .5); const LI = G.FZ_LINDO && G.FZ_LINDO.on && G.FZ_LINDO.on() ? .55 : 1; /* con las flores de fiesta-lindo.js ya hay muchas rosas y blancas: aquí van menos, en matas de otros colores */ fl = flowers(st, S, M, grounds, B, Math.round(Math.max(150, Math.min(900, gArea / 3.2)) * LI), enCamino); } catch (e) { console.warn('cesped flores', e); }
   st.upd.push((t) => { U.t.value = t; });
   // si el aparato va lento, menos capas (nunca se agregan ni quitan luces)
   let fr = 0, acc = 0, last = performance.now(), cut = 0;

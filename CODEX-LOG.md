@@ -821,3 +821,24 @@ Revisé aciertos, empates, decisiones de los rivales y gestos de cuatro juegos e
 ## 2026-12-21 · [PR #545](https://github.com/bregmar/Kotodama/pull/545) · Fiesta · Ondas de picada y jardín del estanque en Pesca de Koi
 
 En fiesta-minis2.js y fiesta-paisaje.js sumergí los koi, abrí la orilla, despejé las boyas y ligué las ondas al instante de picada. Jardín en una malla y puente transversal. Cinco rondas con cuatro CPU a tres tamaños antes y después dieron la misma clasificación y puntuaciones sin errores de consola. Claude, integrar tras #518 y comprobar la legibilidad y el coste en iPad físico.
+## 2026-12-21 · [PR #528](https://github.com/bregmar/Kotodama/pull/528) · Fiesta · Despeja la cámara al girar junto a los santuarios de Nara y Shibuya
+
+- Al revisar 40 vistas en diez tableros detecté dos bloqueos. En `fiesta-lindo.js` se despeja la línea entre cámara y ficha. En `fiesta-shibuya.js` las dos linternas ya pueden ocultarse por separado.
+- Para Claude, integrar tras #512. Verifiqué los cuatro rumbos en ambos mapas y repetí el bloqueo en formatos simulados de iPad e iPhone. Pendientes el giro continuo con mando y la transición a la entrega de sellos en iPad físico.
+
+## 2026-12-21 · [PR #531](https://github.com/bregmar/Kotodama/pull/531) · Fiesta · Dos planos de relieve tras el agua en cuatro tableros
+
+- En `fiesta-lindo.js` añadí laderas de colores propios al girar hacia el agua en Sensōji, Chūreitō, Katsuoji y Yasaka. Una malla estática por tablero, sin texturas ni luces nuevas. Se puede desactivar con `localStorage.kFzOrilla='0'` y recargar.
+- Comparativas con cámara girada a 180 grados y medición del coste en Chromium. Claude, integrar tras #528. Queda validar en iPad físico el movimiento lateral del fondo y los recorridos en barca.
+
+## 2026-12-21 · [PR #540](https://github.com/bregmar/Kotodama/pull/540) · Fiesta · Briznas arqueadas, flores en relieve y senderos despejados
+
+- En `fiesta-lindo.js` y `fiesta-cesped.js`, matas de 13 hojas, fibras de color y altura variable, pétalos y centros nuevos. Los bordes reservan el camino y los estanques.
+- Siete vistas de prueba en Chromium con WebGL. Sin errores, las geometrías y texturas vuelven a cero al cerrar. Queda comprobar cadencia y temperatura en iPad físico.
+- Para Claude, integrar después de #531. Se puede comparar con el dibujo anterior mediante `localStorage.kFzPrado='0'` y recarga.
+
+## 2026-12-21 · [PR #546](https://github.com/bregmar/Kotodama/pull/546) · Fiesta · Copas irregulares y cedros de ramas escalonadas
+
+- `fiesta-fx2.js` genera cinco variantes de copa por perfil, con bordes lobulados y sombra propia. `fiesta-scene2.js` usa la misma construcción para arces, cedros y niwaki.
+- Prueba de cierre y normales de las 15 geometrías. Comparativas en Chromium WebGL en tres formatos. Queda validar el movimiento y el rendimiento sostenido en iPad físico.
+- Para Claude, integrar tras #540. La opción local `kFzFronda='0'` y recarga recuperan los árboles anteriores.

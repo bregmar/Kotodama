@@ -13,9 +13,47 @@ const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Ma
 const LI = G.FZ_LINDO = { on: () => !off() };
 
 // ---------- pasto en matas mullidas ----------
-// cada mata: 9 hojas anchas en dos tramos que se curvan hacia afuera y acaban en punta redonda
+// Siete hojas arqueadas y seis brotes. Índices compartidos en el pliegue:
+// 27 triángulos como antes y 53 vértices en lugar de 81 por mata.
+const prado = localStorage.kFzPrado !== '0';
+const matita = () => {
+  const TH = T(), P = [], C = [], N = [], I = [];
+  const hoja = (a, r, h, arco, ancho, corta) => {
+    const i = P.length / 3, dx = Math.cos(a), dz = Math.sin(a);
+    const k = .5 + .5 * Math.cos(a * 3.7);
+    const vert = (t, lado) => {
+      const d = r + arco * t * t;
+      const w = lado * ancho * (1 - t * .72) + (k - .5) * .053 * t;
+      P.push(dx * d - dz * w, h * t * (1 - .11 * t), dz * d + dx * w);
+      const luz = .85 + k * .25 - .14 * lado;
+      C.push((.14 + 1.41 * t * t) * luz, (.28 + .93 * t) * luz, (1.6 - .81 * t) * luz);
+      N.push(dx * .24 - dz * lado * .17, .96, dz * .24 + dx * lado * .17);
+    };
+    vert(0, -1); vert(0, 1);
+    if (corta) I.push(i, i + 1, i + 2);
+    else {
+      vert(.59, -1); vert(.59, 1);
+      I.push(i, i+1, i+3, i, i+3, i+2, i+2, i+3, i+4);
+    }
+    vert(1, 0);
+  };
+  // Conservar las cinco muestras por hoja del modelo de nueve hojas.
+  // Así el cambio de detalle no desplaza las plantas ni los decorados.
+  for (let j = 0; j < 9; j++) {
+    const a = 2.4 * j + rnd(-.19, .19), r = rnd(.01, .144);
+    const h = rnd(.227, .385), arco = rnd(.068, .133), ancho = rnd(.016, .03);
+    hoja(a, r, h, arco, ancho, j >= 7);
+    if (j < 4) hoja(a + .84, .19 - .42*r, h * .77, arco * .72, ancho * .83, true);
+  }
+  const g = new TH.BufferGeometry();
+  g.setAttribute('position', new TH.Float32BufferAttribute(P, 3));
+  g.setAttribute('color', new TH.Float32BufferAttribute(C, 3));
+  g.setAttribute('normal', new TH.Float32BufferAttribute(N, 3));
+  g.setIndex(I);
+  return g;
+};
 let tuftGeo = null;
-const tuft = () => { if (tuftGeo) return tuftGeo; const TH = T(), pos = [], col = [];
+const tuft = () => { if (tuftGeo) return tuftGeo; if (prado) return tuftGeo = matita(); const TH = T(), pos = [], col = [];
   const NB = 9; for (let k = 0; k < NB; k++) { const a = k / NB * Math.PI * 2 * 2 + rnd(-.4, .4), r0 = rnd(0, .2), h = rnd(.17, .33), out = rnd(.04, .1), w = rnd(.035, .05);
     const dx = Math.cos(a), dz = Math.sin(a), px = -dz, pz = dx; // dirección hacia afuera y de lado
     const P = (t, s) => { const bend = out * t * t, wd = w * (t < .62 ? 1 - t * .25 : (1 - t) * 2.9) * s; return [dx * (r0 + bend) + px * wd, h * t * (1 - .12 * t), dz * (r0 + bend) + pz * wd]; };
@@ -57,7 +95,7 @@ LI.patch = () => { const FX = G.FZ_FX; if (!FX || FX._lindo) return; FX._lindo =
       vientoFlor(sh, renderer);
       sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
         #ifdef USE_INSTANCING_COLOR
-          vColor.rgb = mix(vColor.rgb, vec3(1.0), .36 * smoothstep(.10, .16, length(position.xz)));
+          vColor.rgb = mix(vColor.rgb, vec3(1.0), ${prado ? '.69 * smoothstep(.115, .177, length(position.xz))' : '.36 * smoothstep(.10, .16, length(position.xz))'});
         #endif`);
     };
     // Dos siluetas, un único lote de tallos y centros.
@@ -75,13 +113,46 @@ LI.patch = () => { const FX = G.FZ_FX; if (!FX || FX._lindo) return; FX._lindo =
       lote.setColorAt(j, c.set(pick(pal)));
       B.setMatrixAt(k++, o.matrix); }
     B.count = k;
+    if (prado) [...flores, B].forEach(im => { im.userData.corola = true; });
     [...flores, B].forEach(im => { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = true; st.s.add(im); }); };
 };
 // flor: pétalos (llevan el color de cada instancia) + centro amarillo con tallo y dos hojitas (malla aparte, sin tinte)
 let cenGeo = null;
 const FH = .26, petGeo = {};
+// Copa de cinco pétalos con escotadura y margarita de ocho láminas.
+// El centro acompaña la curva del borde, sin abrir grietas en las puntas.
+const corola = (count) => {
+  const TH = T(), P = [], C = [], I = [], copa = count === 5;
+  const perfil = copa
+    ? [[.06,0], [.34,.62], [.66,1], [.94,.83], [1,.36], [.91,0], [1,-.36], [.94,-.83], [.66,-1], [.34,-.62]]
+    : [[.05,0], [.34,.78], [.75,.94], [.98,.54], [1.04,0], [.98,-.54], [.75,-.94], [.34,-.78]];
+  for (let j = 0; j < count; j++) {
+    const a = j * Math.PI * 2 / count;
+    const len = (copa ? .18 : .20) * (1 + .06 * Math.cos(4*j));
+    const alza = (copa ? .071 : .032) * (1 + .16 * Math.sin(2*j));
+    const n = P.length / 3;
+    const vert = (u, w, centro) => {
+      const r = u * len, d = w * (copa ? .084 : .05);
+      const y = FH + alza * (u*u + .39*w*w) + .008;
+      P.push(Math.cos(a)*r - Math.sin(a)*d, y, Math.sin(a)*r + Math.cos(a)*d);
+      if (centro) C.push(.95, .54, .53);
+      else C.push(.75 + .47*u, .28 + .86*u, .39 + .85*u);
+    };
+    vert(.52, 0, true);
+    perfil.forEach(([r, d], k) => {
+      vert(r, d, false);
+      I.push(n, n + k + 1, n + (k+1) % perfil.length + 1);
+    });
+  }
+  const g = new TH.BufferGeometry();
+  g.setAttribute('position', new TH.Float32BufferAttribute(P, 3));
+  g.setAttribute('color', new TH.Float32BufferAttribute(C, 3));
+  g.setIndex(I); g.computeVertexNormals();
+  return g;
+};
 const petals = (count) => {
   if (petGeo[count]) return petGeo[count];
+  if (prado) return petGeo[count] = corola(count);
   const TH = T(), pos = [], col = [], copa = count === 5;
   // Perfil radial de cada pétalo. La copa tiene una muesca y bordes elevados.
   const radios = copa ? [.45, .9, 1, .85, 1, .9, .45] : [.42, .89, 1, .89, .42];
@@ -112,6 +183,15 @@ const center = () => { if (cenGeo) return cenGeo; const TH = T(), g = new TH.Sph
   const leaf = (a) => { const c = Math.cos(a), s = Math.sin(a), y = FH * .35; const pts = [[0, y, 0], [c * .07 - s * .025, y + .035, s * .07 + c * .025], [c * .11, y + .06, s * .11], [0, y, 0], [c * .11, y + .06, s * .11], [c * .07 + s * .025, y + .02, s * .07 - c * .025]];
     pts.forEach(p => { P2.push(...p); N2.push(0, 1, 0); C2.push(.3, .66, .2); }); };
   leaf(.4); leaf(3.4);
+  if (prado) {
+    // Estambres iluminados por encima del disco de polen.
+    for (let j = 0; j < 6; j++) {
+      const a = j * Math.PI / 3, x = Math.cos(a)*.029, z = Math.sin(a)*.029, y = FH + .049;
+      P2.push(x-.006,y,z-.004, x,y+.009,z+.007, x+.006,y,z-.004);
+      N2.push(0,1,0, 0,1,0, 0,1,0);
+      C2.push(1,.55,.05, 1,.98,.47, 1,.69,.15);
+    }
+  }
   const st = (ax, az) => { const w = .011; [[-ax * w, 0, -az * w], [ax * w, 0, az * w], [ax * w * .6, FH, az * w * .6], [-ax * w, 0, -az * w], [ax * w * .6, FH, az * w * .6], [-ax * w * .6, FH, -az * w * .6]].forEach(p => { P2.push(...p); N2.push(0, 1, 0); C2.push(.28, .6, .2); }); };
   st(1, 0); st(0, 1);
   ng.setAttribute('position', new TH.Float32BufferAttribute(P2, 3)); ng.setAttribute('normal', new TH.Float32BufferAttribute(N2, 3)); ng.setAttribute('color', new TH.Float32BufferAttribute(C2, 3)); g.dispose(); return cenGeo = ng; };
@@ -162,7 +242,7 @@ LI.clouds = (st, S) => { const TH = T(), s = st.s, grp = new TH.Group(); grp.nam
 LI.occ = (st, S) => { const TH = T(), s = st.s, L = [], bx = new TH.Box3(), sp = new TH.Sphere(), skip = new Set((S.pl || []).map(p => p.obj).concat((S.tiles || []).map(t => t && t.g), [S.monk, S.lobby && S.lobby.g]).filter(Boolean));
   const bad = (o) => { let b = false; o.traverse(c => { if (c.isSkinnedMesh || c.isInstancedMesh || c.isLight || c.isSprite || c.isPoints || (c.userData && (c.userData.tile || c.userData.cara))) b = true; }); return b; };
   s.updateMatrixWorld(true);
-  s.children.forEach(o => { if (!o.visible || skip.has(o) || o === S.templeObj || o.isLight || o.isCamera || o.name === 'fz-nubes' || bad(o)) return; bx.setFromObject(o); if (bx.isEmpty()) return; bx.getBoundingSphere(sp); if (sp.radius < .7 || sp.radius > 7.5) return;
+  s.children.forEach(o => { if (!o.visible || skip.has(o) || o === S.templeObj || S.sby?.faroles?.includes(o) || o.isLight || o.isCamera || o.name === 'fz-nubes' || bad(o)) return; bx.setFromObject(o); if (bx.isEmpty()) return; bx.getBoundingSphere(sp); if (sp.radius < .7 || sp.radius > 7.5) return;
     L.push({ o, off: sp.center.clone().sub(o.position), r: sp.radius, hid: false }); });
   if (!L.length) return; let fr = 0; const C = new TH.Vector3(), Q = new TH.Vector3(), AB = new TH.Vector3();
   st.upd.push(() => { if ((fr++ & 3) !== 0) return; const on = st.s === S.board && !G.FZ_CURM && localStorage.kFzOcc !== '0';
@@ -225,6 +305,96 @@ const snowFinish = (st, S) => {
   });
 };
 
+// El gran salón de Nara queda fuera del filtro de piezas pequeñas.
+// En Shibuya el salón y las linternas quedan justo detrás de la salida.
+// Comprobar únicamente esos volúmenes fijos al orbitar alrededor de la ficha.
+const vistaSantuario = (st, S, id) => {
+  if ((id !== 'nara' && id !== 'shibuya') || localStorage.kFzOcc === '0') return;
+  const TH = T(), s = st.s, templo = S.templeObj?.children[0];
+  s.updateMatrixWorld(true);
+  const piezas = [templo, ...(S.sby?.faroles || [])].filter(Boolean).map(o =>
+    ({o, caja: new TH.Box3().setFromObject(o), oculta: false}));
+  // Rayo finito de la cámara al rostro. Un margen de salida evita que las
+  // piezas parpadeen en la esquina de una fachada. Sin vectores por cuadro.
+  const ejes = ['x', 'y', 'z'];
+  const cruza = (b, ojo, foco, margen) => {
+    let entrada = 0, salida = 1;
+    for (const eje of ejes) {
+      const p = ojo[eje], d = foco[eje] + (eje === 'y' ? 1 : 0) - p;
+      const min = b.min[eje] - margen, max = b.max[eje] + margen;
+      if (Math.abs(d) < .00001) {
+        if (p < min || p > max) return false;
+      } else {
+        const a = (min - p) / d, z = (max - p) / d;
+        entrada = Math.max(entrada, Math.min(a, z));
+        salida = Math.min(salida, Math.max(a, z));
+        if (salida < entrada) return false;
+      }
+    }
+    return salida < .99;
+  };
+  st.upd.push(() => {
+    const activo = st.s === s && !G.FZ_CURM && !st._noOcc && (st.orbOn || st.free);
+    const foco = st.free ? st.camAt : st._la || st.camAt;
+    for (const q of piezas) {
+      const tapa = activo && cruza(q.caja, st.cam.position, foco, q.oculta ? .38 : .22);
+      if (tapa && q.o.visible) { q.o.visible = false; q.oculta = true; }
+      else if (!tapa && q.oculta) { q.o.visible = true; q.oculta = false; }
+    }
+  });
+};
+
+// Al mirar hacia el sur desde la salida se veía únicamente el plano
+// del agua. Dos laderas a distinta distancia dejan leer la profundidad
+// al girar, sin rodear la ciudad ni interferir con el Fuji al norte.
+// Base, copa, acento de luz, cordillera y fase del perfil por paisaje.
+const riberas = {
+  sensoji:  [0x264465, 0x3c8766, 0xffc8b1, 0x506f95, 1.4],
+  chureito: [0x223565, 0x496c88, 0xff9fca, 0x535991, 3.9],
+  katsuoji: [0x522f50, 0xb64425, 0xffc04c, 0x805691, 5.5],
+  yasaka:   [0x492255, 0x734475, 0xffa06e, 0x734678, 2.3]
+};
+const otraOrilla = (s, id) => {
+  const paleta = riberas[id];
+  if (!paleta || localStorage.kFzOrilla === '0' || localStorage.kFzJardin === '0') return;
+  const TH = T(), P = [], C = [], I = [], [base, copa, luz, monte, fase] = paleta;
+  const bruma = s.fog?.color || new TH.Color(0xc7d4eb);
+  const color = new TH.Color(), sol = new TH.Color(luz);
+  // Una sola malla estática, con color en los vértices. El arco se
+  // hunde por los extremos para que no se vea un corte al girar.
+  for (const cerca of [false, true]) {
+    const n = cerca ? 320 : 160;
+    for (let j = 0; j <= n; j++) {
+      const a = (j / n - .5) * 3.75, x = Math.sin(a), z = Math.cos(a);
+      const u = a + fase + (cerca ? 0 : .53);
+      const borde = Math.min(1, (1.875 - Math.abs(a)) * 4);
+      const loma = Math.cos(u * 3) * .4 + Math.sin(u * 7) * .36 + Math.sin(u * 15) * .17;
+      const pino = Math.abs(Math.sin(53*u) * Math.cos(35*u));
+      const h = borde * (cerca ? 1.54 + loma * 1.55 + pino * .91 : 3.55 + loma * 2.9 + pino * .36);
+      const r = (cerca ? 30 : 46) + 2.6 * Math.sin(4*u) + 1.2 * Math.cos(9*u);
+      const acento = Math.max(0, Math.sin(17*u) * .52 + Math.cos(32*u) * .32);
+      for (let k = 0; k < 4; k++) {
+        const i = P.length / 3;
+        const d = r + (k < 2 ? 0 : k === 2 ? 1.4 : 3.8);
+        const y = k === 0 ? -3.5 : k === 1 ? 0 : k === 2 ? h * .59 : h;
+        P.push(x * d * 1.12, y - .35, z * d);
+        color.set(cerca ? (k < 2 ? base : copa) : monte);
+        if (cerca && k >= 2) color.lerp(sol, acento * (k === 2 ? .48 : 1));
+        color.lerp(bruma, (cerca ? .018 : .19) + (3 - k) * .03);
+        C.push(color.r, color.g, color.b);
+        if (j && k) I.push(i - 5, i - 1, i, i - 5, i, i - 4);
+      }
+    }
+  }
+  const geo = new TH.BufferGeometry();
+  geo.setAttribute('position', new TH.Float32BufferAttribute(P, 3));
+  geo.setAttribute('color', new TH.Float32BufferAttribute(C, 3));
+  geo.setIndex(I);
+  const orilla = new TH.Mesh(geo, new TH.MeshBasicMaterial({vertexColors: true, side: TH.DoubleSide, fog: false}));
+  orilla.name = 'fz-ribera';
+  s.add(orilla);
+};
+
 // ---------- después de armar cada tablero ----------
 const lum = (c) => .2126 * c.r + .7152 * c.g + .0722 * c.b;
 LI.board = (st, S) => { if (off()) return; const TH = T(), s = st.s;
@@ -232,7 +402,9 @@ LI.board = (st, S) => { if (off()) return; const TH = T(), s = st.s;
   if (localStorage.kFzAire !== '0') s.userData.paisaje = id;
   try { G.FZ_AVES?.visita?.(st, S, id); } catch (e) { console.warn('Visita del tablero', e); }
   if (id === 'zojoji') snowFinish(st, S);
+  vistaSantuario(st, S, id);
   try { s.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.name === 'fz-borduras' || !o.material || o.material.map || !o.material.vertexColors || !o.geometry) return; o.geometry.computeBoundingSphere && o.geometry.computeBoundingSphere(); const bs = o.geometry.boundingSphere; if (bs && bs.radius * (o.scale.x || 1) > 22) LI.fur(o); }); } catch (e) { console.warn('lindo fur', e); }
+  otraOrilla(s, id);
   const night = s.fog && s.fog.color && lum(s.fog.color) < .28; S.lindoNight = night;
   try { if (!night) LI.clouds(st, S); } catch (e) { console.warn('lindo nubes', e); }
   setTimeout(() => { try { if (S.st === st) LI.occ(st, S); } catch (e) { console.warn('lindo occ', e); } }, 1200); };
