@@ -30,7 +30,7 @@ mat4 kRig(vec3 p) { vec3 q = (uKA * vec4(p, 1.0)).xyz;
   float aL = arm * step(0.0, q.x), aR = arm - aL, to = max(0.0, 1.0 - hd - arm - tl);
   return uKB[0] * (1.0 - up) + (uKB[1] * to + uKB[2] * hd + uKB[3] * aL + uKB[4] * aR + uKB[5] * tl) * up; }
 `;
-const BLINK = `float kLidV = 0.0; uniform float uKBl; uniform vec4 uKE; uniform vec3 uKE2; uniform vec3 uKFw;
+const BLINK = `float kChin = 0.0; float kLidV = 0.0; uniform float uKBl; uniform float uKJaw; uniform vec4 uKE; uniform vec3 uKE2; uniform vec3 uKFw;
 vec2 kEd(vec2 c) { return (vKR.xy - c) / uKE2.xy; }
 float kCov(vec2 c) { vec2 d = kEd(c); float r = length(d); if (r > 1.4 || vKR.z < uKE2.z) return 0.0;
   float edge = 1.0 - 2.3 * uKBl; // borde del párpado: baja de arriba (1) hasta abajo (-1.3), curvo como un párpado de verdad
@@ -44,10 +44,23 @@ const patch = (mt, U, kind) => { const prev = mt.onBeforeCompile; mt.onBeforeCom
     sh.vertexShader = RIG + sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n { mat4 kM0 = kRig(position); objectNormal = normalize(mat3(kM0) * objectNormal); }')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vKR = (uKA * vec4(position, 1.0)).xyz; transformed = (kRig(position) * vec4(transformed, 1.0)).xyz;');
     if (kind === 'c') sh.fragmentShader = 'varying vec3 vKR;\n' + BLINK + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+ // Sólo el interior pintado. El borde superior y los hoyuelos no se mueven.
+ if (uKJaw > .001 && vKR.z > .24 && vKR.y < .554 && vKR.y > .478) {
+   vec2 uv = (vKR.xy - vec2(.012, .541)) / vec2(.039, .036);
+   float ax = abs(uv.x);
+   float top = .21 - .34 * smoothstep(.0, .77, ax);
+   float lip = top - .13 - (1.04 - .91 * uKJaw) * (1. - smoothstep(.12, .94, ax));
+   float cover = (1. - smoothstep(lip - .07, lip + .02, uv.y))
+      * (1. - smoothstep(.94, 1.54, length(vec2(uv.x, uv.y * .90))));
+   vec3 chin = vec3(.65, .444, .26) * (.73 + .27 * smoothstep(-1.3, -.3, uv.y));
+   kChin = cover; diffuseColor.rgb = mix(diffuseColor.rgb, chin, cover);
+   float rim = (1. - smoothstep(.02, .10, abs(uv.y - lip))) * (1. - smoothstep(.73, 1., ax));
+   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.083,.015,.01), rim);
+ }
  if (uKBl > .01) { float kl = max(kCov(uKE.xy), kCov(uKE.zw)), ka = max(kArc(uKE.xy), kArc(uKE.zw));
-   kLidV = kl; diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.018, .014, .013), vec3(.55, .38, .26), ka), kl); }`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 1.0, kLidV);')
+   kLidV = kl; diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.018, .014, .013), vec3(.55, .38, .26), ka), kl); }`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 1.0, max(kLidV,kChin));')
       // párpado liso: la luz no dibuja el bulto del ojo debajo (si no, se ve el aro del ojo «cerrado»)
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if (kLidV > .001) normal = normalize(mix(normal, uKFw, kLidV * .92 * max(kCore(uKE.xy), kCore(uKE.zw))));');
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if (kChin > .001) normal = normalize(mix(normal, uKFw, kChin * .87)); if (kLidV > .001) normal = normalize(mix(normal, uKFw, kLidV * .92 * max(kCore(uKE.xy), kCore(uKE.zw))));');
     else sh.fragmentShader = 'varying vec3 vKR;\n' + sh.fragmentShader; };
   const k0 = mt.customProgramCacheKey ? mt.customProgramCacheKey.bind(mt) : () => ''; mt.customProgramCacheKey = () => k0() + '|tkRig' + kind; mt.needsUpdate = true; };
 
@@ -70,7 +83,7 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
   g.updateMatrixWorld(true);
   const A = new TH.Matrix4().copy(body.matrixWorld).invert().multiply(main.matrixWorld); // malla → cuerpo
   const An = new TH.Matrix4().makeScale(1 / h, 1 / h, 1 / h).multiply(A), Ai = new TH.Matrix4().copy(An).invert();
-  const U = { uKA: { value: An }, uKB: { value: Array.from({ length: 6 }, () => new TH.Matrix4()) }, uKBl: { value: 0 },
+  const U = { uKA: { value: An }, uKB: { value: Array.from({ length: 6 }, () => new TH.Matrix4()) }, uKBl: { value: 0 }, uKJaw: { value: 0 },
     uKE: { value: { x: R.EYE.ox + R.EYE.x, y: R.EYE.y, z: R.EYE.ox - R.EYE.x, w: R.EYE.y } }, uKE2: { value: new TH.Vector3(R.EYE.rx, R.EYE.ry, R.EYE.z) }, uKFw: { value: new TH.Vector3(0, 0, 1) } };
   m.traverse(o => { if (!o.isMesh || !o.material) return; (Array.isArray(o.material) ? o.material : [o.material]).forEach(mt => { if (!mats.has(mt)) { mats.set(mt, 1); patch(mt, U, 'c'); } });
     if (TH.MeshDepthMaterial) { try { const dm = new TH.MeshDepthMaterial({ depthPacking: TH.RGBADepthPacking }); patch(dm, U, 'd'); o.customDepthMaterial = dm; } catch (e) { } } });
@@ -85,7 +98,7 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
   const grip = new TH.Vector3(.391 * h, .442 * h, .084 * h);
   if (lanP) rest[0].setPosition(grip.x, grip.y - .36, grip.z);
   if (btP) rest[1].setPosition(-.375 * h, .448 * h - .17, .085 * h);
-  const C = { ch, U, look: null, lookW: null, gest: null, g0: 0, talk: 0, talkT: 0, blinkAt: performance.now() / 1000 + rnd(1.5, 3), blink: 0, yaw0: 0, hop: 0, last: 0, imp: [] };
+  const C = { ch, U, look: null, lookW: null, gest: null, g0: 0, talk: 0, talkT: 0, vowel: 0, blinkAt: performance.now() / 1000 + rnd(1.5, 3), blink: 0, yaw0: 0, hop: 0, last: 0, imp: [] };
   const v3 = new TH.Vector3(), q = new TH.Quaternion(), M = new TH.Matrix4(), Mt = new TH.Matrix4(), P = new TH.Matrix4(), Pi = new TH.Matrix4(), S1 = new TH.Matrix4(), S2 = new TH.Matrix4();
   // rotación XYZ alrededor del punto j (en altos)
   const rotAt = (out, j, rx, ry, rz) => { const cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry), cz = Math.cos(rz), sz = Math.sin(rz);
@@ -158,7 +171,11 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
     look(p) { C.look = p ? p.clone() : null; },
     talk(on) { C.talk = on ? 1 : 0; },
     // una sílaba: asiente un poquito; «!» abre los brazos; «?» ladea la cabeza
-    syl(chr) { if (!C.talk) return; const s = ch; s.hx.v += rnd(.9, 1.6); s.hy.v += rnd(-.5, .5); if (Math.random() < .25) { s.lz.v += rnd(1, 2.5); s.rz.v += rnd(1, 2.5); } s.tx.v += rnd(.1, .3); },
+    syl(chr) {
+      if (!C.talk) return;
+      C.talkT = performance.now() / 1000;
+      C.vowel = /[aá]/i.test(chr) ? 1 : /[oóeé]/i.test(chr) ? .74 : .43;
+      const s = ch; s.hx.v += rnd(.55, 1.05); s.hy.v += rnd(-.5, .5); if (Math.random() < .25) { s.lz.v += rnd(1, 2.5); s.rz.v += rnd(1, 2.5); } s.tx.v += rnd(.1, .3); },
     accent(kind) { const s = ch; if (kind === '!') { s.lz.v += 4; s.rz.v += 4; s.hx.v -= 1.5; s.py.v += .9; } else if (kind === '?') { s.hz.v += (Math.random() < .5 ? -1 : 1) * 2.2; } else if (kind === '.') { s.hx.v += 1.2; } },
     blink() { C.blinkAt = 0; },
     pop() { ch.ps.x = .02; ch.ps.v = 0; ch.ps.t = 1; ch.pr.x = -Math.PI * 2; ch.pr.v = 0; ch.pr.t = 0; },
@@ -189,13 +206,19 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
     propM(lanP, 0, B.aL, swing); propM(btP, 1, B.aR);
     // raíz rígida: salto, giro de aparición, escala con rebote (sin deformar)
     body.position.y = Math.max(0, c.py.x) * h; body.rotation.set(0, c.pr.x, 0); body.scale.setScalar(Math.max(.01, c.ps.x));
+    // Ataque dentro de la nota de 55–85 ms y retorno amortiguado al sonreír.
+    const age = now - C.talkT;
+    const nota = bump(age, 0, .024) * (1 - bump(age, .031, .079));
+    const jaw = C.talk ? 1 - nota * C.vowel * .82 : 0;
+    U.uKJaw.value += (jaw - U.uKJaw.value) * (1 - Math.exp(-dt * (C.talk ? 63 : 22)));
+    if (!C.talk && U.uKJaw.value < .001) U.uKJaw.value = 0;
     // parpadeo (a veces doble)
     if (now > C.blinkAt) { C.blink = now; C.blinkAt = now + (Math.random() < .2 ? .28 : rnd(2.2, 4.8)); }
     const bk = now - C.blink; U.uKBl.value = C.blinkV != null ? C.blinkV : bump(bk, 0, .07) - bump(bk, .115, .235); }
   g.userData.rig = ctl; g.userData.soft = null;
   g.userData.act = (n, secs) => ctl.act(n, secs);
   const FW = new TH.Vector3(); main.onBeforeRender = (r0, s0, cam) => { tick(); // frente de la cara en la vista (párpado liso)
-    if (cam && !cam.isOrthographicCamera && U.uKBl.value > .01) { body.updateMatrixWorld(); FW.set(0, 0, 1).transformDirection(B.head).transformDirection(body.matrixWorld).transformDirection(cam.matrixWorldInverse); U.uKFw.value.copy(FW); } }; m.traverse(o => { if (o.isMesh && o !== main) o.onBeforeRender = () => { }; });
+    if (cam && !cam.isOrthographicCamera && (U.uKBl.value > .01 || U.uKJaw.value > .001)) { body.updateMatrixWorld(); FW.set(0, 0, 1).transformDirection(B.head).transformDirection(body.matrixWorld).transformDirection(cam.matrixWorldInverse); U.uKFw.value.copy(FW); } }; m.traverse(o => { if (o.isMesh && o !== main) o.onBeforeRender = () => { }; });
   return ctl; };
 
 // ---------- «¡dorón!»: hoja que cae girando, humo de caricatura y anillo ----------

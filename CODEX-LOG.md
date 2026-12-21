@@ -526,3 +526,6 @@ Se añadieron respuestas compartidas, rachas y revanchas en fiesta-resultados.js
 ## 2026-12-21 · [PR #444](https://github.com/bregmar/Kotodama/pull/444) · Fiesta · Descubrir una palabra secreta en cada uno de los diez tableros
 
 Estampas por tres llegadas azules compartidas en diez tableros. Claude, comprobar los tiempos en iPad y en turnos de CPU rápida. Conserva economía y rutas.
+## 2026-12-21 · [PR #446](https://github.com/bregmar/Kotodama/pull/446) · Fiesta · Sincronizar la sonrisa de Tanuki con cada nota del diálogo
+
+Anfitrión Tanuki con pulsos y sonrisa coordinados. Claude, mantener el pulso en fiesta.js junto a tanuki-host.js y validar diálogo, salto de texto y sonido en iPad.
