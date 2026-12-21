@@ -495,7 +495,26 @@ MINI.incienso = { noDress: true, noFace: true, n: 'Humo de la Suerte', e: '🪔'
     if (FX2) { const B = FX2.B(), L = FX2.B(); for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; ishidoro(B, L, Math.cos(a) * (R + 1.4), Math.sin(a) * (R + 1.4), 1.05, Math.atan2(Math.cos(a), Math.sin(a))); } sc.add(ishiMesh(B, L)); }
     const bu = burner(st); bu.scale.setScalar(.8); sc.add(bu); paisIncienso(st, sc, R);
     const cloud = new TH.Group(); sc.add(cloud); const puffs = []; for (let k = 0; k < 16; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: smokeTex(), color: 0xf6f3ec, transparent: true, opacity: .55, depthWrite: false })); s.userData = { a: rnd(0, 6.28), r: rnd(0, 1), y: rnd(.4, 2.6), sp: rnd(.4, 1) }; cloud.add(s); puffs.push(s); }
-    const ring = mesh(new TH.RingGeometry(.95, 1, 40), new TH.MeshBasicMaterial({ color: 0xffd45a, transparent: true, opacity: .8 })); ring.rotation.x = -Math.PI / 2; ring.position.y = .33; cloud.add(ring);
+    // El trazo dorado coincide con el radio que puntúa. Todo el sello
+    // se pinta una vez en una textura, sin añadir geometrías ni luces por cuadro.
+    const seal = C.canvasTex(256, 256, g => {
+      g.translate(128, 128);
+      const grad = g.createRadialGradient(0, 0, 5, 0, 0, 117);
+      grad.addColorStop(0, 'rgba(56,201,158,.05)');
+      grad.addColorStop(.83, 'rgba(0,146,128,.24)');
+      grad.addColorStop(1, 'rgba(0,98,95,.65)');
+      g.beginPath(); g.arc(0, 0, 117, 0, Math.PI * 2); g.fillStyle = grad; g.fill();
+      g.lineWidth = 13; g.strokeStyle = '#084846'; g.stroke();
+      g.lineWidth = 7; g.strokeStyle = '#ffd359'; g.stroke();
+      for (let j = 0; j < 12; j++) {
+        g.rotate(Math.PI / 6);
+        g.beginPath(); g.moveTo(0, -90); g.lineTo(6, -103); g.lineTo(0, -112); g.lineTo(-6, -103);
+        g.closePath(); g.fillStyle = '#fff7cf'; g.fill();
+      }
+    });
+    const ring = mesh(new TH.PlaneGeometry(256 / 117, 256 / 117),
+      new TH.MeshBasicMaterial({ map: seal, transparent: true, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = Y0 + .012; ring.renderOrder = -1; cloud.add(ring);
     const stx = starTex(), P = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + .4; const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(Math.cos(a) * 5, Y0, Math.sin(a) * 5); sc.add(mon);
       const rg = mesh(new TH.RingGeometry(.5, .66, 24), new TH.MeshBasicMaterial({ color: col(i), transparent: true })); rg.rotation.x = -Math.PI / 2; rg.position.set(mon.position.x, Y0 + .02, mon.position.z); sc.add(rg); // sombra de color en el piso (se queda abajo al saltar)
       const stars = new TH.Group(); for (let k = 0; k < 3; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: stx, transparent: true, depthWrite: false })); s.scale.setScalar(.32); stars.add(s); } stars.visible = false; sc.add(stars);
@@ -513,11 +532,12 @@ MINI.incienso = { noDress: true, noFace: true, n: 'Humo de la Suerte', e: '🪔'
       act(p.mon, p.mon.userData.has && p.mon.userData.has('punch') ? 'punch' : 'cheer', .6); C.tone(260, 0, .1, 'square', .05, 120);
       if (best) { knock(best, fx, fz, 9, .6); const at = best.mon.position.clone().setY(best.mon.position.y + 1); st.burst(at, ['#ffd23a', '#ffffff', '#ff7a3a'], 16, { spd: 4, size: .35 }); FM5 && FM5.pop ? FM5.pop(st, at.clone().setY(at.y + .6), '¡PAF!', '#ffd23a') : 0; C.sfx.bump && C.sfx.bump(); } };
     const FM5 = G.FZM5; const pads = smokePads(S0.pl, (i, x, y) => { P[i].in = [x, y]; }, jump, hit);
+    const points = p => Math.floor(p.luck * 10 + 1e-7);
     let ca = rnd(0, 6.28), cr = 3.5, cv = 1, turn = 0; const cpos = new TH.Vector3(Math.cos(ca) * cr, 0, Math.sin(ca) * cr); cloud.position.copy(cpos);
     await C.countdown(); go = true; const D = 30, ck = F.clock(D); let chimeT = 0;
     await F.runLoop(st, (t, dt) => { ck.set(t); bu.userData.tick(t); const rad = 2.1 - t / D * .9; turn -= dt; if (turn <= 0) { turn = rnd(1.5, 3.2); cv = (Math.random() < .5 ? -1 : 1) * rnd(.35, .6) * (1 + t / D * .5); }
-      ca += cv * dt / Math.max(1.5, cr) * 2.2; cr += (Math.sin(t * .7) * 1.6 + 3.8 - cr) * dt * .5; cpos.set(Math.cos(ca) * cr, 0, Math.sin(ca) * cr); cloud.position.copy(cpos); ring.scale.setScalar(rad);
-      puffs.forEach(s => { const u = s.userData; u.a += dt * u.sp; u.y += dt * .5; if (u.y > 2.8) u.y = .4; s.position.set(Math.cos(u.a) * u.r * rad * .8, u.y, Math.sin(u.a) * u.r * rad * .8); s.scale.setScalar(rad * (1 + u.y * .25)); s.material.opacity = .55 * (1 - (u.y - .4) / 2.6) + .1; });
+      ca += cv * dt / Math.max(1.5, cr) * 2.2; cr += (Math.sin(t * .7) * 1.6 + 3.8 - cr) * dt * .5; cpos.set(Math.cos(ca) * cr, 0, Math.sin(ca) * cr); cloud.position.copy(cpos); ring.scale.setScalar(rad); ring.rotation.z = t * .32;
+      puffs.forEach(s => { const u = s.userData; u.a += dt * u.sp; u.y += dt * .5; if (u.y > 2.8) u.y = .4; s.position.set(Math.cos(u.a) * u.r * rad * .8, u.y, Math.sin(u.a) * u.r * rad * .8); s.scale.setScalar(rad * (1 + u.y * .25)); s.material.opacity = .25 * Math.sin((u.y - .4) / 2.4 * Math.PI); });
       const inC = (p) => Math.hypot(p.mon.position.x - cpos.x, p.mon.position.z - cpos.z) < rad;
       P.forEach((p, i) => { p.cd = Math.max(0, p.cd - dt); pads.cd(i, 1 - p.cd / .9); if (p.stun > 0) p.stun -= dt;
         if (p.cpu && p.stun <= 0) { p.seen.lerp(cpos, Math.min(1, dt / p.lag)); const d = p.seen.clone().sub(p.mon.position); d.y = 0; const l = d.length(); p.in = l > .4 ? [d.x / l * .85, d.z / l * .85] : [0, 0];
@@ -534,7 +554,11 @@ MINI.incienso = { noDress: true, noFace: true, n: 'Humo de la Suerte', e: '🪔'
             else C.tone(200, 0, .06, 'sine', .03); } }
         p.mon.position.y = Y0 + p.y;
         P.forEach((q, j) => { if (j === i || Math.abs(p.y - q.y) > .8) return; const dx = p.mon.position.x - q.mon.position.x, dz = p.mon.position.z - q.mon.position.z, d = Math.hypot(dx, dz); if (d < .9 && d > 0) { p.mon.position.x += dx / d * (.9 - d) * .5; p.mon.position.z += dz / d * (.9 - d) * .5; } });
-        const r = Math.hypot(p.mon.position.x, p.mon.position.z); if (r > R - .4) { p.mon.position.x *= (R - .4) / r; p.mon.position.z *= (R - .4) / r; } if (r < 1.3) { p.mon.position.x *= 1.3 / r; p.mon.position.z *= 1.3 / r; }
+        const r = Math.hypot(p.mon.position.x, p.mon.position.z); if (r > R - .4) { p.mon.position.x *= (R - .4) / r; p.mon.position.z *= (R - .4) / r; } if (r < 1.3) {
+          // Al caer exactamente sobre el incensario, salir hacia el carril propio.
+          const a = r > .0001 ? Math.atan2(p.mon.position.z, p.mon.position.x) : i / n * Math.PI * 2 + .4;
+          p.mon.position.x = 1.3 * Math.cos(a); p.mon.position.z = 1.3 * Math.sin(a);
+        }
         if (p.stun <= 0 && Math.hypot(p.v.x, p.v.z) > .5) C.turnTo(p.mon, Math.atan2(p.v.x, p.v.z), dt);
         // El retroceso y las estrellas comunican el golpe sin aplastar la malla.
         p.rg.position.set(p.mon.position.x, Y0 + .02, p.mon.position.z); p.rg.scale.setScalar(1 - Math.min(.5, p.y * .15)); p.rg.material.opacity = 1 - Math.min(.6, p.y * .2);
@@ -545,12 +569,23 @@ MINI.incienso = { noDress: true, noFace: true, n: 'Humo de la Suerte', e: '🪔'
           p.rg.scale.setScalar(1.8 / .66);
           p.rg.material.opacity = .65;
         } else if (inside) p.rg.scale.setScalar(1.12 + .08 * Math.sin(t * 6));
-        const aviso = (inside ? 'Sumando ' : '') + Math.floor(p.luck * 10) + (p.stun > 0 ? ' · Pausa' : '');
+        const pts = points(p);
+        const aviso = (inside ? '<b style="color:#006058">' + pts + ' · Sube</b>' : String(pts)) + (p.stun > 0 ? ' · Pausa' : '');
         if (aviso !== p.aviso) { p.aviso = aviso; tg.set(i, aviso); }
       });
       chimeT -= dt; if (chimeT <= 0) { chimeT = .5; if (P.some(p => inC(p))) C.tone(1200 + ri(4) * 200, 0, .25, 'sine', .025); }
       tg.place(); return t >= D; });
-    go = false; pads.off(); ck.rm(); P.forEach((p, i) => { p.stars.visible = false; p.mon.scale.setScalar(p.s0); p.mon.position.y = Y0; tg.set(i, `✨ ${Math.floor(p.luck * 10)}`); }); tg.place(); await sleep(1300); tg.rm(); return F.rankBy(n, i => P[i].luck);
+    go = false; pads.off(); ck.rm();
+    // La clasificación usa las mismas décimas que se enseñan, incluidos los empates.
+    const order = F.rankBy(n, i => points(P[i]));
+    P.forEach((p, i) => {
+      p.stars.visible = false; p.mon.scale.setScalar(p.s0); p.mon.position.y = Y0;
+      p.rg.scale.setScalar(1); p.rg.material.opacity = 1;
+      tg.set(i, points(p) + ' pts');
+    });
+    tg.place();
+    if (order.sc[0] > 0) F.celebrar(st, P, order, 'cheer', 1.8);
+    await sleep(1300); tg.rm(); return order;
   } };
 
 const NM = { kane: '¡Gooong!', temizu: 'Agua Pura', incienso: 'Humo de la Suerte' }; Object.keys(NM).forEach(k => { if (MINI[k]) MINI[k].n = NM[k]; });
