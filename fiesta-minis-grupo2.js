@@ -272,8 +272,10 @@ MINI.gomi = { n: '¡A Separar la Basura!', e: '♻️', get noDress() { return S
         }
         if (p.cpu && t >= p.cpuAt) sort(i, Math.random() < G.FZ_P(p.cpu, .86) ? (q.it.r ? 1 : 0) : (q.it.r ? 0 : 1)); });
       return t >= D; });
-    run = false; ck.rm(); off(); P.forEach(p => { if (p.item) sc.remove(p.item.s); }); const ord = rank(P); P.forEach((p, i) => tags.set(i, `♻️ ${p.pts}`)); tags.place();
-    await C.banner(`♻️ ¡${C.esc(S0.pl[ord[0]].name)} separó mejor!`, 1300); st.confetti(P[ord[0]].mon.position.clone().setY(3), 60); C.sfx.fan(); act(P[ord[0]].mon, 'cheer', 2); await sleep(1400); tags.rm(); return ord; } };
+    run = false; ck.rm(); off(); P.forEach(p => { if (p.item) sc.remove(p.item.s); }); const ord = rank(P); const oro = F.primeros(ord);
+    P.forEach((p, i) => tags.set(i, `${oro.includes(i) ? '<b>1.º</b> · ' : ''}${p.pts} pts`)); tags.place();
+    await C.banner(oro.length > 1 ? '¡Empate en primer lugar!' : `¡${C.esc(S0.pl[ord[0]].name)} separó mejor!`, 1300);
+    F.celebrar(st, P, ord, 'cheer', 3); C.sfx.fan(); await sleep(1400); tags.rm(); return ord; } };
 
 // ===================== 2) Zabuton: sillas musicales con cojines =====================
 // Primera entrada del segmento de carrera en el radio del cojín.

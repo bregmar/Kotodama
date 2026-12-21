@@ -220,5 +220,5 @@ MINI.toriicielo = { n: 'Nube Saltarina', e: '⛩️', noFace: true, noDress: tru
     st._fzGo = false; off(); ck.rm(); hint.remove(); cue.forEach(cu => { cu.win.visible = false; cu.chev.visible = false; cu.beads.forEach(b => { b.visible = false; }); });
     await C.banner('¡Aterrizamos!', 1000);
     const order = F.rankBy(n, i => ((P[i].pts * 100 + P[i].centered) * 100 + P[i].best) * 100 + P[i].gold); P.forEach((p, i) => tg.set(i, `<b>${p.pts}</b> · Centros ${p.centered}`)); tg.place();
-    const w = P[order[0]]; act(w.mon, 'cheer', 3); st.confetti(w.g.position.clone().add(new TH.Vector3(0, 2.4, 0)), 60); C.sfx.fan(); await sleep(1600); tg.rm(); return order; } };
+    F.celebrar(st, P, order, 'cheer', 2.4, p => p.g); C.sfx.fan(); await sleep(1600); tg.rm(); return order; } };
 })();
