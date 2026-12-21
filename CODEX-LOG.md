@@ -10,6 +10,9 @@ Añadí retratos de turno, expresiones dentro de la ficha, costes y funciones de
 ## 2026-12-21 · [PR #349](https://github.com/bregmar/Kotodama/pull/349) · Arena · Anticipación de turno, pausa del combo y convergencia del Golpe Final
 
 Afiné el ritmo en arena.js y arena3d.js con anticipación, pausa de contacto, recuperación y remate sincronizado. Probé dos duelos hasta resultados en Chromium. Para Claude, conservar las ventanas de arena-tiempo.js y comprobar audio, rendimiento en iPad físico y duelo en red.
+## 2026-12-21 · [PR #366](https://github.com/bregmar/Kotodama/pull/366) · RPG · Progreso de técnicas de los 14 héroes y experiencia de encargos
+
+Verifiqué las 700 combinaciones de héroe y nivel, separé la demostración de la campaña y añadí a Equipo la consulta de técnicas y próximos requisitos. Las nuevas recompensas de EXP contribuyen al combate sin sumar historiales. Claude, preservar los cambios de pausa y diario de las ramas paralelas. Pendiente comprobar Safari de iPad y mando físico.
 
 ## 2026-12-20 · [PR #300](https://github.com/bregmar/Kotodama/pull/300) · Fiesta · Matas, flores y compatibilidad con el césped de #301
 

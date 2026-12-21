@@ -143,7 +143,17 @@
   // ------------------------------------------------------------------ recompensas
   const give = (rew, why) => { const s = S(); const out = []; if (!rew) return out;
     if (rew.ryo) { s.ryo += rew.ryo; out.push({ ic: icon('ryo', 3), n: `${rew.ryo} ryō` }); }
-    if (rew.xp) { (s.join || []).forEach(h => s.xp[h] = (s.xp[h] || 0) + rew.xp); out.push({ ic: icon('xp', 2), n: `${rew.xp} de experiencia para cada uno` }); }
+    if (rew.xp) {
+      // Los encargos dan experiencia para las técnicas del RPG pixel. La
+      // forja conserva su progreso anterior. No se suman historiales ni se
+      // vuelve a acreditar la experiencia de las batallas de fight().
+      const px = s.px && (s.px.xp = s.px.xp || {});
+      for (const h of new Set(s.join)) {
+        s.xp[h] = (s.xp[h] || 0) + rew.xp;
+        if (px && px !== s.xp) px[h] = (px[h] || 0) + rew.xp;
+      }
+      out.push({ ic: icon('xp', 2), n: `${rew.xp} de experiencia para cada uno` });
+    }
     if (rew.om) { s.inv[rew.om] = (s.inv[rew.om] || 0) + 1; const O = window.KRPG && window.KRPG.OMAMORI && window.KRPG.OMAMORI[rew.om]; out.push({ ic: icon('om', 1), n: O ? O.n : 'Omamori' }); }
     (rew.it || []).forEach(id => { if (D().EQUIPO[id]) { if (!s.own[id]) { s.own[id] = 1; autoEquip(id); } out.push({ id, ic: iconOf(id), n: itemN(id), gear: 1 }); } else { s.bag[id] = (s.bag[id] || 0) + 1; out.push({ id, ic: iconOf(id), n: itemN(id) }); } });
     save(); return out; };

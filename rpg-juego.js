@@ -43,10 +43,11 @@
   // ---------------------------------------------------------------- música de respaldo (el hilo de música se cuelga de on('zona'))
   const musica = (id) => { if (ev.zona && ev.zona.length) return; };
 
+  // La muestra con todos los poderes solo se admite fuera de la campaña.
   // ---------------------------------------------------------------- la pelea siempre guarda en P.rpg.px y usa el equipo elegido
   let rawBattle = null;
   const wrapBattle = () => { if (!K.rpgPx || !K.rpgPx.battle || K.rpgPx.battle._rpgJ) return; rawBattle = K.rpgPx.battle;
-    const w = async (o = {}) => { if (!open_) return rawBattle(o); const cfg = Object.assign({ team: team3(), lv: 0 }, o, { save: S.px, onSave: save }); if (!o.team || !o.team.length) cfg.team = team3(); padMode = 'pelea'; emit('pelea', { place: cfg.place, boss: cfg.boss }); let r; try { r = await rawBattle(cfg); } finally { padMode = 'mapa'; } save(); emit('fin-pelea', r || {}); return r; };
+    const w = async (o = {}) => { if (!open_) return rawBattle(o); const cfg = Object.assign({ team: team3(), lv: 0 }, o, { save: S.px, onSave: save, show: false }); if (!o.team || !o.team.length) cfg.team = team3(); padMode = 'pelea'; emit('pelea', { place: cfg.place, boss: cfg.boss }); let r; try { r = await rawBattle(cfg); } finally { padMode = 'mapa'; } save(); emit('fin-pelea', r || {}); return r; };
     w._rpgJ = 1; K.rpgPx.battle = w; };
 
   // ---------------------------------------------------------------- capítulos
@@ -107,12 +108,83 @@
     if (ov.isConnected) { ov.remove(); if (mb) mb.style.display = ''; if (dbg) dbg.busy = 0; padMode = 'mapa'; } };
 
   // elegir los 3 que pelean (solo los que ya tienen pelea pixel)
-  const teamPick = () => new Promise(res => { const ov = document.createElement('div'); ov.className = 'rj-root rj-pause rj-team'; document.body.appendChild(ov); let t = team3();
-    const draw = () => { const all = S.join.filter(h => !S.gone.includes(h)); ov.innerHTML = `<div class="rj-panel"><h3>Equipo de pelea</h3><p class="rj-sub">Toca para entrar o salir. Máximo 3.</p><div class="rj-heroes">${all.map(h => { const ok = teamOk(h), inT = t.includes(h); return `<button class="rj-hero ${inT ? 'on' : ''} ${ok ? '' : 'off'}" data-h="${h}" ${ok ? '' : 'disabled'}><canvas data-p="${h}" width="26" height="24"></canvas><b>${esc(HERO_N[h] || h)}</b><small>${ok ? (inT ? 'En el equipo' : 'En la banca') : 'Pronto'}</small></button>`; }).join('')}</div><button class="rj-item rj-ok" data-h="ok"><b>Listo</b></button></div>`;
-      ov.querySelectorAll('canvas[data-p]').forEach(c => { try { if (teamOk(c.dataset.p)) c.getContext('2d').drawImage(K.rpgPx.portraitOf(c.dataset.p), 0, 0); } catch (e) { } }); };
-    // al tocar un héroe solo cambian sus marcas (sin redibujar), así el control no pierde el botón enfocado y «Listo» responde a la primera
-    const refresh = () => ov.querySelectorAll('.rj-hero[data-h]').forEach(b => { const inT = t.includes(b.dataset.h); b.classList.toggle('on', inT); const sm = b.querySelector('small'); if (sm && !b.disabled) sm.textContent = inT ? 'En el equipo' : 'En la banca'; });
-    draw(); ov.onclick = (e) => { const b = e.target.closest('[data-h]'); if (!b || b.disabled) return; sfx(); const h = b.dataset.h; if (h === 'ok') { if (t.length) { S.team3 = t; save(); } ov.remove(); return res(); } if (t.includes(h)) { if (t.length > 1) t = t.filter(x => x !== h); } else if (t.length < 3) t.push(h); else { t.pop(); t.push(h); } refresh(); }; });
+  // Los niveles salen de la experiencia individual que usa la pelea. No
+  // persistimos una segunda lista de técnicas que pueda quedarse anticuada.
+  const lessons = (h) => {
+    const B = window.KRPGB, X = window.KRPGX, hero = X && X.HEROES[h];
+    if (!B || !hero) return null;
+    const xp = (S.px.xp || {})[h] || 0;
+    const { lv, rest, need } = B.lvOf(xp);
+    const moves = Object.values(hero.pw).filter(p => p.k !== 'summon').sort((a, b) => a.lv - b.lv);
+    const next = moves.find(p => p.lv > lv);
+    let left = need - rest;
+    if (next) for (let n = lv + 1; n < next.lv; n++) left += B.need(n);
+    const earned = new Set([...((S.pwDef || {})[h] || []), ...((S.px.pwDef || {})[h] || [])]);
+    const final = Object.entries(hero.pw).filter(([, p]) => p.k === 'summon');
+    return { lv, moves, next, left, col: X.CLASES[hero.clase].col,
+      won: final.filter(([id]) => earned.has(id)).length, total: final.length };
+  };
+  const teamPick = () => new Promise(res => {
+    const ov = document.createElement('div'); ov.className = 'rj-root rj-pause rj-team'; document.body.appendChild(ov);
+    let t = team3(), reading = false;
+    const all = S.join.filter(h => !S.gone.includes(h));
+    const info = new Map(all.map(h => [h, lessons(h)]));
+    ov.innerHTML = `<div class="rj-panel"><h3>Equipo de pelea</h3>
+      <p class="rj-sub">Elige hasta tres héroes.</p>
+      <div class="rj-heroes">${all.map(h => {
+        const ok = teamOk(h), data = info.get(h);
+        return `<button class="rj-hero ${ok ? '' : 'off'}" data-h="${esc(h)}" ${ok ? '' : 'disabled'}>
+          <canvas data-p="${esc(h)}" width="26" height="24"></canvas>
+          <b>${esc(HERO_N[h] || h)}</b>${data ? `<span>Nv. ${data.lv}</span>` : ''}
+          <small>${ok ? '' : 'Pronto'}</small></button>`;
+      }).join('')}</div>
+      <section class="rj-lessons" aria-live="polite"></section>
+      <div class="rj-row">${info.get(t[0]) ? '<button class="rj-item" data-h="read" aria-pressed="false"><b>Ver poderes</b></button>' : ''}
+      <button class="rj-item rj-ok" data-h="ok"><b>Listo</b></button></div></div>`;
+    const cards = [...ov.querySelectorAll('.rj-hero')], panel = ov.querySelector('.rj-lessons');
+    for (const c of ov.querySelectorAll('canvas[data-p]')) {
+      try { if (teamOk(c.dataset.p)) c.getContext('2d').drawImage(K.rpgPx.portraitOf(c.dataset.p), 0, 0); } catch (e) { }
+    }
+    const preview = h => {
+      const d = info.get(h);
+      panel.hidden = !d;
+      if (!d) return;
+      panel.innerHTML = `<header><b>${esc(HERO_N[h] || h)} · Nv. ${d.lv}</b><span>Definitivos ${d.won}/${d.total}</span></header>
+        <div class="rj-unlock">${d.next ? `Próximo · <b>${esc(d.next.n)}</b> · ${d.left} EXP restantes` : 'Todas las técnicas aprendidas'}</div>
+        <div class="rj-path">${d.moves.map(p => `<div class="${p.lv <= d.lv ? 'known' : p === d.next ? 'next' : ''}">
+          <canvas width="20" height="20" aria-hidden="true"></canvas><span><small>Nv. ${p.lv}${p.lv <= d.lv ? ' · Aprendida' : ''}</small>${esc(p.n)}</span></div>`).join('')}</div>
+        ${reading ? '<p>Hasta cuatro poderes a la vez. Los definitivos se ganan en la aventura y requieren Ki.</p>' : ''}`;
+      if (K.rpgPx.icon) panel.querySelectorAll('canvas').forEach((c, i) => c.getContext('2d').drawImage(K.rpgPx.icon(d.moves[i].fx, d.col), 0, 0));
+    };
+    // Conservar los botones y el foco al consultar o alternar compañeros.
+    const refresh = () => cards.forEach(b => {
+      if (b.disabled) return;
+      const active = t.includes(b.dataset.h);
+      b.classList.toggle('on', active);
+      b.querySelector('small').textContent = active ? 'En el equipo' : 'En la banca';
+    });
+    let selected = t[0];
+    const inspect = h => { if (selected !== h) { selected = h; preview(h); } };
+    ov.onfocusin = e => { const b = e.target.closest('.rj-hero'); if (b) inspect(b.dataset.h); };
+    refresh(); preview(selected);
+    ov.onclick = e => {
+      const b = e.target.closest('[data-h]'); if (!b || b.disabled) return;
+      sfx(); const h = b.dataset.h;
+      if (h === 'ok') { if (t.length) { S.team3 = t; save(); } ov.remove(); return res(); }
+      if (h === 'read') {
+        reading = !reading;
+        b.setAttribute('aria-pressed', String(reading));
+        b.querySelector('b').textContent = reading ? 'Editar equipo' : 'Ver poderes';
+        ov.querySelector('.rj-sub').textContent = reading ? 'Consulta un héroe sin cambiar el equipo.' : 'Elige hasta tres héroes.';
+        return preview(selected);
+      }
+      inspect(h);
+      if (reading) return;
+      if (t.includes(h)) { if (t.length > 1) t = t.filter(x => x !== h); }
+      else { if (t.length === 3) t.pop(); t.push(h); }
+      refresh();
+    };
+  });
 
   // ---------------------------------------------------------------- portada
   let cv = null, raf = 0;
