@@ -37,6 +37,69 @@
   const D = () => window.KRPG; // rpg-historia.js
   const st = () => { const s = P.rpg = P.rpg || {}; s.ch = s.ch || 0; s.join = s.join && s.join.length ? s.join : ['kaito']; s.gone = s.gone || []; s.px = s.px || {}; s.mapa = s.mapa || {}; s.cap = s.cap || {}; s.mode = s.mode || 'jugar'; return s; };
   const save = () => { try { S.t = Date.now(); K.save && K.save(); } catch (e) { console.warn('rpgJ save', e); } };
+  // El guardado elegido por el jugador es independiente del autoguardado.
+  // Guardar solo la aventura, sin claves, datos del perfil ni objetos de dibujo.
+  const reloj = K.rpgPausa;
+  let combate = null, pendiente = null;
+  const claveManual = () => 'koto.rpg.manual.1.' + P.id;
+  const leerManual = () => {
+    try {
+      if (!P?.id) return null;
+      const m = JSON.parse(localStorage.getItem(claveManual()));
+      if (m?.v !== 1 || !m.datos?.px || !m.datos.mapa || !m.datos.cap ||
+          !Array.isArray(m.datos.join) || m.datos.reset !== S.reset) return null;
+      return m;
+    } catch (_) { return null; }
+  };
+  const tituloManual = m => {
+    const fecha = new Date(m.t).toLocaleString('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    const zona = m.pelea ? 'Combate' : m.mision ? 'Mazmorra' : m.cap != null ? 'Historia' : 'Mapa';
+    return zona + ' · Cap. ' + Math.min(12, m.datos.ch + 1) + ' · ' + fecha;
+  };
+  const guardarManual = () => {
+    try {
+      if (!P?.id) return null;
+      const cap = K.rpgEsc?.puntoGuardado?.() ?? null;
+      const pos = document.querySelector('.pm-exit') && K.rpgMapa?._dbg?.posicion?.();
+      const mision = K.rpgM?.puntoGuardado?.();
+      if (combate?.ganada && pos?.encuentro) {
+        if (pos.encuentro.tipo === 'secreto') pos.encuentro.sala++;
+        else delete pos.encuentro;
+      }
+      const turno = combate && !combate.ganada && !S.cap.at?.fight?.ganada && K.rpgPx?._dbg?.puntoGuardado?.();
+      const pelea = turno ? { cfg: combate, turno } : null;
+      const t = Date.now();
+      const datos = { ...S, pos: pos || S.pos, t };
+      const m = { v: 1, t, datos, cap, mision, pelea };
+      const texto = JSON.stringify(m);
+      localStorage.setItem(claveManual(), texto);
+      if (localStorage.getItem(claveManual()) !== texto) return null;
+      if (pos) S.pos = pos;
+      S.t = t;
+      try { K.save?.(); } catch (_) { /* la ranura local ya se verificó */ }
+      return m;
+    } catch (_) { return null; }
+  };
+  const continuarManual = async m => {
+    const pos = S.pos;
+    pendiente = m.pelea;
+    try {
+      if (m.cap != null) {
+        const r = await playChapter(m.cap);
+        if (r?.done && S.ch >= 12) await ending();
+        return r;
+      }
+      if (m.mision && K.rpgM?.reanudar) return await K.rpgM.reanudar(m.mision);
+      if (pos?.encuentro && await K.rpgMapa._dbg.reanudarEncuentro(pos)) return;
+      if (!m.pelea) return;
+      const cfg = m.pelea.cfg;
+      const resultado = await K.rpgPx.battle(cfg);
+      if (cfg.from === 'epilogo' && resultado?.win) {
+        const q = vigils.find(v => v.boss === cfg.boss);
+        if (q) premiarVigilia(q);
+      }
+    } finally { pendiente = null; }
+  };
   const teamOk = (h) => K.rpgJ.TEAM_OK ? K.rpgJ.TEAM_OK(h) : !!(K.rpgPx && K.rpgPx.STAT && K.rpgPx.STAT[h] && K.rpgPx.SLOTS && K.rpgPx.SLOTS[h]);
   const team3 = () => { const s = S, ok = s.join.filter(h => !s.gone.includes(h) && teamOk(h)); const t = (s.team3 || []).filter(h => ok.includes(h)); for (const h of ok) if (t.length < 3 && !t.includes(h)) t.push(h); return t.slice(0, 3); };
 
@@ -47,7 +110,36 @@
   // ---------------------------------------------------------------- la pelea siempre guarda en P.rpg.px y usa el equipo elegido
   let rawBattle = null;
   const wrapBattle = () => { if (!K.rpgPx || !K.rpgPx.battle || K.rpgPx.battle._rpgJ) return; rawBattle = K.rpgPx.battle;
-    const w = async (o = {}) => { if (!open_) return rawBattle(o); const cfg = Object.assign({ team: team3(), lv: 0 }, o, { save: S.px, onSave: save, show: false }); if (!o.team || !o.team.length) cfg.team = team3(); padMode = 'pelea'; emit('pelea', { place: cfg.place, boss: cfg.boss }); let r; try { r = await rawBattle(cfg); } finally { padMode = 'mapa'; } save(); emit('fin-pelea', r || {}); return r; };
+    const w = async (o = {}) => {
+      if (!open_) return rawBattle(o);
+      const cfg = { lv: 0, ...o, save: S.px, onSave: save, show: false };
+      if (!o.team?.length) cfg.team = team3();
+      const anterior = padMode;
+      const oculto = mb?.hidden;
+      if (mb) mb.hidden = false;
+      padMode = 'pelea';
+      combate = {};
+      for (const k of ['from','place','bg','foes','team','patrol','boss','fase','lv','ch','title','sub']) {
+        if (cfg[k] != null) combate[k] = cfg[k];
+      }
+      cfg.alGanar = () => {
+        combate.ganada = true;
+        const vigilia = cfg.from === 'epilogo' && vigils.find(q => q.boss === cfg.boss);
+        if (vigilia) premiarVigilia(vigilia);
+        o.alGanar?.();
+      };
+      if (pendiente && pendiente.cfg.from === cfg.from && pendiente.cfg.boss === cfg.boss) cfg.retomar = pendiente.turno;
+      pendiente = null;
+      emit('pelea', { place: cfg.place, boss: cfg.boss });
+      let r;
+      try { r = await rawBattle(cfg); }
+      finally {
+        combate = null;
+        padMode = anterior;
+        if (mb) mb.hidden = !!oculto;
+      }
+      save(); emit('fin-pelea', r || {}); return r;
+    };
     w._rpgJ = 1; K.rpgPx.battle = w; };
 
   // ---------------------------------------------------------------- capítulos
@@ -57,9 +149,9 @@
     await card(`<div class="rj-cap" style="--c:${c.c || '#e8c15a'}"><small>Capítulo ${i + 1}</small><b class="rj-kan">${esc(c.kan || '')}</b><h2>${esc(c.t)}</h2><p>${esc(c.sum || '')}</p></div>`, 'Seguir');
     const bt = (c.beats || []).find(b => b.battle); if (bt && K.rpgPx && K.rpgPx.battle) { const foes = (bt.battle.foes || []).map(f => Array.isArray(f) ? f[0] : f); hide(); for (;;) { const r = await K.rpgPx.battle({ place: CAP_PLACE[i], foes, boss: bt.battle.boss || null, title: bt.t || c.t, lv: c.lv, from: 'historia' }); if (!r || r.win !== false) break; show(); const again = await card('<div class="rj-cap"><h2>Retirada</h2><p>¿Lo intentan otra vez?</p></div>', 'Otra vez', 'Más tarde'); if (!again) return { done: false }; hide(); } show(); }
     return { done: true }; };
-  const playChapter = async (i) => { emit('capitulo', { i }); const pm0 = padMode, vis0 = root && root.style.visibility; padMode = 'escena'; let r = null; hide(); if (mb) mb.style.display = 'none'; const mn = root && root.querySelector('.rj-menu'); if (mn) mn.style.visibility = 'hidden';
+  const playChapter = async (i) => { emit('capitulo', { i }); const pm0 = padMode, vis0 = root && root.style.visibility; padMode = 'escena'; let r = null; hide(); const mn = root && root.querySelector('.rj-menu'); if (mn) mn.style.visibility = 'hidden';
     try { if (K.rpgEsc && K.rpgEsc.chapter) r = await K.rpgEsc.chapter(i, { mode: S.mode, state: S.cap, save, team: team3(), P }); else { show(); r = await capFallback(i); } } catch (e) { console.warn('capítulo', i, e); r = { done: false }; }
-    if (root) root.style.visibility = vis0 || ''; if (mn) mn.style.visibility = ''; if (mb) mb.style.display = ''; padMode = pm0;
+    if (root) root.style.visibility = vis0 || ''; if (mn) mn.style.visibility = ''; padMode = pm0;
     if (r && r.done) { if (K.rpgEsc && K.rpgEsc.chapter) { // rpg-escenas.js sigue la historia ampliada: su join/gone/hab es la verdad
         if (S.cap.join) S.join = S.cap.join.slice(); if (S.cap.gone) S.gone = S.cap.gone.slice(); if (S.cap.hab) { S.hab = S.hab || {}; [].concat(Array.isArray(S.cap.hab) ? S.cap.hab : Object.keys(S.cap.hab).filter(k => S.cap.hab[k])).forEach(h => { S.hab[h] = 1; }); } }
       else { const j = joinFromHist(i); j.join.forEach(h => { if (!S.join.includes(h)) S.join.push(h); }); j.leave.forEach(h => { if (!S.gone.includes(h)) S.gone.push(h); }); if (i === 9) S.gone = S.gone.filter(h => h !== 'zumian'); }
@@ -85,13 +177,15 @@
   const onMapChapter = async (id) => { const i = CAP_PLACE.indexOf(id); if (i >= 0 && i === S.ch) { await playChapter(i); if (S.ch >= 12) await ending(); } };
 
   // ---------------------------------------------------------------- mapa
-  const goMap = async () => { if (!K.rpgMapa || !K.rpgMapa.open) { await card('<div class="rj-cap"><h2>El mapa no cargó</h2></div>', 'Volver'); return; }
+  const goMap = async manual => { if (!K.rpgMapa || !K.rpgMapa.open) { await card('<div class="rj-cap"><h2>El mapa no cargó</h2></div>', 'Volver'); return; }
     padMode = 'mapa'; const pos = S.pos || {}; hide(); menuBtn(true);
     const opts = { state: S.mapa, onSave: save, lugar: pos.x == null ? (S.ch <= 1 ? 'hoshimura' : '') : '', x: pos.x, y: pos.y, triggers: capTriggers, onChapter: onMapChapter, onZone: (z) => emit('zona', z) };
+    opts.posicion = S.pos;
+    if (manual) opts.alRetomar = () => continuarManual(manual);
     Object.defineProperty(opts, 'goal', { get: () => { const p = CAP_PLACE[S.ch]; return p === 'cielo' ? 'fuji' : p; } });
     opts.mainGoal = mainGoal;
     emit('mapa', { lugar: opts.lugar }); let r = null; try { r = await K.rpgMapa.open(opts); } catch (e) { console.warn(e); }
-    menuBtn(false); if (r && r.mode === 'world') S.pos = { x: Math.round(r.x), y: Math.round(r.y) }; save(); padMode = 'menu'; show(); };
+    menuBtn(false); if (r?.posicion) S.pos = r.posicion; else if (r && r.mode === 'world') S.pos = { x: Math.round(r.x), y: Math.round(r.y) }; save(); padMode = 'menu'; show(); };
 
   // Ecos de los jefes tras el epílogo. No se consumen encargos ni llaves de mazmorra.
   const vigils = [
@@ -103,6 +197,13 @@
       goal: 'Ocho ríos de Izumo han olvidado el camino al mar. Vence a Orochi antes de que se sequen los arrozales.', hint: 'Corte y Palabra', end: 'Los ocho cauces cantan al unísono. En el primer surco asoma un brote verde.' }
   ];
   const vigilDone = q => !!(S.vigils && S.vigils[q.boss]);
+  const premiarVigilia = q => {
+    if (vigilDone(q)) return;
+    S.vigils = S.vigils || {};
+    S.vigils[q.boss] = 1;
+    S.ryo = (S.ryo || 0) + q.ryo;
+    save();
+  };
   const vigilMenu = async () => {
     const ov = document.createElement('div');
     ov.className = 'rj-root rj-pause rj-vigils';
@@ -152,13 +253,12 @@
         if (!(await prompt)) continue;
         let result;
         try {
+          const primera = !vigilDone(q);
           result = await E.battle({ from: 'epilogo', place: q.place, boss: q.boss, foes: [q.boss], lv: q.lv });
+          if (!primera) continue;
         } finally { padMode = 'menu'; eatPad = performance.now() + 300; }
-        if (!result || !result.win || vigilDone(q)) continue;
-        S.vigils = S.vigils || {};
-        S.vigils[q.boss] = 1;
-        S.ryo = (S.ryo || 0) + q.ryo;
-        save();
+        if (!result || !result.win) continue;
+        premiarVigilia(q);
         await card(`<div class="rj-cap"><small>Vigilia cumplida</small><b class="rj-kan">${q.seal}</b><h3>${q.title}</h3>
           <p>${q.end}</p><b>+${q.ryo} ryō</b>${vigils.every(vigilDone) ? '<p>Título obtenido · Guardián del alba</p>' : ''}</div>`, 'Continuar');
       }
@@ -167,7 +267,7 @@
 
   // botón de menú sobre el mapa: equipo, encargos, equipo/armas, mundo, salir
   let mb = null, eatPad = 0;
-  const menuBtn = (v) => { if (!v) { if (mb) mb.remove(); mb = null; return; } mb = document.createElement('button'); mb.className = 'rj-mbtn'; mb.setAttribute('aria-label', 'Menú'); mb.innerHTML = '<i></i><i></i><i></i><small>Menú</small>'; document.body.appendChild(mb); mb.onclick = () => pause(); };
+  const menuBtn = (v) => { if (!v) { if (mb) mb.remove(); mb = null; return; } if (mb) return; mb = document.createElement('button'); mb.className = 'rj-mbtn'; mb.setAttribute('aria-label', 'Pausar y guardar'); mb.innerHTML = '<i></i><i></i><i></i><small>Pausa</small>'; document.body.appendChild(mb); mb.onclick = () => pause(); };
   // Preferencia del dispositivo. No se guarda en el perfil ni se reinicia
   // al comenzar una partida. La historia sigue con sus propias escenas.
   const cineKey = 'koto.rpg.cine';
@@ -227,24 +327,118 @@
     };
   };
 
-  const pause = async () => { eatPad = performance.now() + 300; /* el + que abrió la pausa no debe tocar también «Equipo de pelea» */ const dbg = K.rpgMapa && K.rpgMapa._dbg; if (dbg) dbg.busy = 1; if (mb) mb.style.display = 'none'; padMode = 'menu';
-    const ov = document.createElement('div'); ov.className = 'rj-root rj-pause'; document.body.appendChild(ov);
-    const M = K.rpgM; const items = [['team', 'Equipo de pelea', 'Elige a los 3 que pelean'], M && M.gear && ['gear', 'Armas y armaduras', 'Equipa a cada héroe'], M && M.journal && ['journal', 'Encargos', 'Misiones que tienes'], M && M.world && ['world', 'Mundo', 'Lo que falta por completar'], ['modo', 'Modo: ' + (S.mode === 'idioma' ? 'Idioma' : 'Solo jugar'), 'Cambia entre aprender y solo jugar'], ['back', 'Seguir jugando', 'Vuelve al mapa'], ['exit', 'Guardar y salir', 'Vuelve a la portada']].filter(Boolean);
-    items.splice(items.length - 2, 0, ['options', 'Opciones', '']);
-    if (S.ch >= 12) items.splice(1, 0, ['vigils', 'Las tres vigilias', 'Epílogo · Retos de jefes · Nv. 41 a 49']);
-    const draw = () => { ov.innerHTML = `<div class="rj-panel"><h3>Pausa</h3><p class="rj-sub">Capítulo ${Math.min(12, S.ch + 1)} de 12</p>${items.map(([k, n, d]) => `<button class="rj-item" data-k="${k}"><b>${esc(k === 'modo' ? 'Modo: ' + (S.mode === 'idioma' ? 'Idioma' : 'Solo jugar') : n)}</b><small>${esc(k === 'options' ? cineLabel() : d)}</small></button>`).join('')}</div>`; sfx(); const f = ov.querySelector('.rj-item'); f && f.focus(); };
+  let panel = null, devolver = null;
+  const enPausa = () => panel?.isConnected && panel.style.visibility !== 'hidden' && !document.querySelector('.rj-options');
+  const pausaMedia = () => {
+    const videos = [...document.querySelectorAll('.ce-root video,.px-root video,.pm-root video')].filter(v => !v.paused && !v.ended);
+    const anims = (document.getAnimations?.() || []).filter(a => a.playState === 'running' && a.effect?.target?.closest?.('.px-root,.ce-root,.pm-root'));
+    const audio = reloj.audio?.state === 'running' && reloj.audio;
+    videos.forEach(v => v.pause());
+    anims.forEach(a => a.pause());
+    audio && audio.suspend().catch(() => {});
+    K.rpgMus?.volumenPausa?.();
+    return () => {
+      audio && audio.resume().catch(() => {});
+      videos.forEach(v => { if (v.isConnected && !v.ended) v.play().catch(() => {}); });
+      anims.forEach(a => { if (a.playState === 'paused' && a.effect?.target?.isConnected) a.play(); });
+      K.rpgMus?.volumenPausa?.();
+    };
+  };
+  const seleccionar = d => {
+    const botones = [...panel.querySelectorAll('button:not(:disabled)')];
+    const i = botones.indexOf(document.activeElement);
+    const b = botones[(i + d + botones.length) % botones.length];
+    b?.focus(); b?.scrollIntoView({ block: 'nearest' });
+  };
+  const reanudar = () => {
+    if (!panel) return;
+    const actual = panel;
+    panel = null;
+    actual.remove();
+    K.rpgPx?._dbg?.resetPad?.();
+    eatPad = performance.now() + 300;
+    reloj.seguir();
+    devolver?.(); devolver = null;
+  };
+  const pause = () => {
+    if (enPausa()) return panel.querySelector('[data-k="back"]')?.click();
+    if (!open_ || !mb || mb.hidden || panel || document.querySelector('.rj-options')) return;
+    const dbg = document.querySelector('.pm-exit') && K.rpgMapa?._dbg;
+    const mapa = padMode === 'mapa' && dbg && !dbg.busy && !dbg.sayOpen && !overMap();
+    const previo = padMode;
+    const origen = document.activeElement;
+    eatPad = performance.now() + 280;
+    reloj.detener();
+    const media = pausaMedia();
+    padMode = 'menu';
+    mb.hidden = true;
+    const ov = panel = document.createElement('div');
+    ov.className = 'rj-root rj-pause rj-guardar';
+    ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+    ov.setAttribute('aria-label', 'Pausa');
+    document.body.appendChild(ov);
+    devolver = () => {
+      padMode = previo;
+      if (mb) mb.hidden = false;
+      media();
+      if (origen && origen !== mb && origen.isConnected) origen.focus?.({ preventScroll: true });
+    };
+    const M = K.rpgM;
+    const items = [
+      ['back', 'Seguir jugando', 'Vuelve al instante en que pausaste'],
+      ['save', 'Guardar partida', 'En este dispositivo · Cargar desde la portada'],
+      mapa && ['team', 'Equipo de pelea', 'Elige a los 3 que pelean'],
+      mapa && S.ch >= 12 && ['vigils', 'Las tres vigilias', 'Epílogo · Nv. 41 a 49'],
+      mapa && M?.gear && ['gear', 'Armas y armaduras', 'Equipa a cada héroe'],
+      mapa && M?.journal && ['journal', 'Encargos', 'Misiones que tienes'],
+      mapa && M?.world && ['world', 'Mundo', 'Lo que falta por completar'],
+      mapa && ['modo', 'Modo', 'Cambia entre aprender y solo jugar'],
+      ['options', 'Opciones', ''],
+      mapa && ['exit', 'Guardar y salir', 'Vuelve a la portada']
+    ].filter(Boolean);
+    const draw = (foco = 'back') => {
+      const zona = combate ? 'Combate' : previo === 'escena' ? 'Historia' : 'Aventura';
+      ov.innerHTML = '<div class="rj-panel"><h3>Pausa</h3><p class="rj-sub">' + zona + ' · Capítulo ' + Math.min(12, S.ch + 1) + ' de 12</p>' +
+        items.map(([k, n, d]) => '<button class="rj-item" data-k="' + k + '"><b>' +
+          esc(k === 'modo' ? 'Modo ' + (S.mode === 'idioma' ? 'Idioma' : 'Solo jugar') : n) +
+          '</b><small>' + esc(k === 'options' ? cineLabel() : d) + '</small></button>').join('') + '</div>';
+      ov.querySelector('[data-k="' + foco + '"]').focus();
+    };
     draw();
-    await new Promise(res => { ov.onclick = async (e) => { const b = e.target.closest('[data-k]'); if (!b) return; sfx(); const k = b.dataset.k;
-      if (k === 'back') return res(); if (k === 'exit') { res(); ov.remove(); if (mb) mb.style.display = ''; if (dbg) dbg.busy = 0; const x = document.querySelector('.pm-exit'); x && x.click(); return; }
-      if (k === 'options') return options(b);
-      if (k === 'vigils') {
-        ov.style.visibility = 'hidden';
-        try { await vigilMenu(); } catch (x) { console.warn('Vigilias', x); }
-        ov.style.visibility = ''; draw(); return;
+    ov.onclick = async e => {
+      const b = e.target.closest('[data-k]');
+      if (!b || !enPausa()) return;
+      const k = b.dataset.k;
+      if (k === 'save' || k === 'exit') {
+        const m = guardarManual();
+        const info = b.querySelector('small');
+        info.setAttribute('role', 'status');
+        b.classList.toggle('rj-error', !m);
+        b.classList.toggle('rj-listo', !!m);
+        info.textContent = m ? 'Guardado · ' + tituloManual(m) : 'No se pudo guardar. Revisa el espacio disponible.';
+        if (!m || k === 'save') return;
+        reanudar();
+        document.querySelector('.pm-exit')?.click();
+        return;
       }
-      if (k === 'modo') { S.mode = S.mode === 'idioma' ? 'jugar' : 'idioma'; save(); return draw(); }
-      ov.style.visibility = 'hidden'; try { if (k === 'team') await teamPick(); else if (k === 'gear') await M.gear(); else if (k === 'journal') await M.journal(); else if (k === 'world') await M.world(); } catch (x) { console.warn(x); } try { M && M.close && M.close(); } catch (x) { } ov.style.visibility = ''; draw(); }; });
-    if (ov.isConnected) { ov.remove(); if (mb) mb.style.display = ''; if (dbg) dbg.busy = 0; padMode = 'mapa'; } };
+      if (k === 'back') return reanudar();
+      if (k === 'options') return options(b);
+      if (k === 'modo') { S.mode = S.mode === 'idioma' ? 'jugar' : 'idioma'; save(); return draw(k); }
+      // Los submenús y las vigilias tienen sus propios relojes de interacción.
+      // El mapa permanece bloqueado hasta volver al menú.
+      reanudar();
+      dbg.busy = 1; padMode = 'menu'; mb.hidden = true;
+      try {
+        if (k === 'vigils') await vigilMenu();
+        else if (k === 'team') await teamPick();
+        else await M[k]();
+      } finally {
+        if (k !== 'team' && k !== 'vigils') M?.close?.();
+        dbg.busy = 0; padMode = previo;
+        if (mb) { mb.hidden = false; pause(); if (panel) panel.querySelector('[data-k="' + k + '"]')?.focus(); }
+      }
+    };
+  };
 
   // elegir los 3 que pelean (solo los que ya tienen pelea pixel)
   // Los niveles salen de la experiencia individual que usa la pelea. No
@@ -329,7 +523,7 @@
   let cv = null, raf = 0;
   const hide = () => { if (root) root.style.visibility = 'hidden'; };
   const show = () => { if (root) root.style.visibility = ''; };
-  const sfx = () => { try { K.rpgPx && K.rpgPx.SX && K.rpgPx.SX.sel && K.rpgPx.SX.sel(); } catch (e) { } };
+  const sfx = () => { if (reloj?.pausada) return; try { K.rpgPx && K.rpgPx.SX && K.rpgPx.SX.sel && K.rpgPx.SX.sel(); } catch (e) { } };
   const titleArt = () => { const E = K.rpgPx; if (!E) return; const g = cv.getContext('2d'); let W, H, gy, BG = null, T = 0, last = performance.now(); const HER = ['zumian', 'kaito', 'ino'];
     const fit = () => { const sw = innerWidth, sh = innerHeight, por = sh > sw * 1.1; const SC = Math.max(2, Math.round(Math.min(sw, sh) / (por ? 200 : 260))); W = Math.ceil(sw / SC); H = Math.ceil(sh / SC); cv.width = W; cv.height = H; cv.style.width = W * SC + 'px'; cv.style.height = H * SC + 'px'; gy = Math.round(H * (por ? .56 : .8)); cv._por = por; try { const SCN = E.SCENES && (E.SCENES.hoshimura || E.SCENES.fest); BG = (SCN || E.sceneBosque)(W, H, gy); } catch (e) { BG = E.sceneBosque(W, H, gy); } g.imageSmoothingEnabled = false; };
     fit(); addEventListener('resize', fit); cv._fit = fit;
@@ -341,10 +535,11 @@
     raf = requestAnimationFrame(frame); };
   const card = (html, ok, no) => new Promise(res => { const ov = document.createElement('div'); ov.className = 'rj-root rj-pause'; document.body.appendChild(ov); ov.innerHTML = `<div class="rj-panel rj-card">${html}<div class="rj-row"><button class="rj-item rj-ok" data-v="1"><b>${esc(ok)}</b></button>${no ? `<button class="rj-item" data-v="0"><b>${esc(no)}</b></button>` : ''}</div></div>`; const f = ov.querySelector('.rj-ok'); f && f.focus(); ov.onclick = (e) => { const b = e.target.closest('[data-v]'); if (!b) return; sfx(); ov.remove(); res(b.dataset.v === '1'); }; });
 
-  const portada = () => { emit('portada', {}); musica('portada'); padMode = 'menu'; const s = S; const nuevo = !s.pxv || (!s.ch && !s.mapa.visto);
+  const portada = () => { menuBtn(false); emit('portada', {}); musica('portada'); padMode = 'menu'; const s = S; const manual = leerManual(); const nuevo = !s.pxv || (!s.ch && !s.mapa.visto && !s.cap.at);
     const c = D() && D().CHAPTERS[Math.min(11, s.ch)]; const lugar = s.ch >= 12 ? 'Final completado' : `Capítulo ${s.ch + 1}${c ? ' · ' + c.t : ''}`;
     const box = root.querySelector('.rj-menu'); box.innerHTML = `<div class="rj-logo"><b>言霊</b><h1>El Nombre del Silencio</h1><small>Kotodama · RPG</small></div>
       <div class="rj-btns">${nuevo ? '' : `<button class="rj-item rj-big" data-k="seguir"><b>Continuar</b><small>${esc(lugar)}</small></button>`}
+      ${manual ? `<button class="rj-item rj-manual" data-k="cargar"><b>Cargar guardado</b><small>${esc(tituloManual(manual))}</small></button>` : ''}
       <button class="rj-item ${nuevo ? 'rj-big' : ''}" data-k="nueva"><b>${nuevo ? 'Empezar la aventura' : 'Partida nueva'}</b><small>${nuevo ? 'El monje empieza a contar' : 'Borra esta partida'}</small></button>
       <button class="rj-item" data-k="modo"><b>Modo: ${s.mode === 'idioma' ? 'Idioma' : 'Solo jugar'}</b><small>${s.mode === 'idioma' ? 'Preguntas de idioma para cargar el poder' : 'Sin preguntas, solo aventura'}</small></button>
       <button class="rj-item" data-k="options"><b>Opciones</b><small>${cineLabel()}</small></button>
@@ -355,10 +550,23 @@
     if (k === 'salir') return close();
     if (k === 'options') return options(root.querySelector('[data-k="options"]'));
     if (k === 'modo') { S.mode = S.mode === 'idioma' ? 'jugar' : 'idioma'; save(); return portada(); }
-    if (k === 'nueva') { const nuevo = !S.pxv || (!S.ch && !S.mapa.visto); if (!nuevo && !(await card('<div class="rj-cap"><h2>¿Partida nueva?</h2><p>Se borra la aventura de este perfil: capítulos, héroes, equipo y mapa.</p></div>', 'Sí, empezar de nuevo', 'No'))) return;
-      const mode = S.mode; P.rpg = { mode, pxv: 1, reset: Date.now() }; S = st(); /* reset: la sincronización respeta la partida nueva (mergeP0 en core2.js) */ save(); await playChapter(0); }
-    if (k === 'seguir' && S.ch === 0) await playChapter(0);
-    if (S.ch >= 1) { S.pxv = 1; save(); await goMap(); }
+    let manual = null;
+    if (k === 'cargar') {
+      manual = leerManual();
+      if (!manual) { K.toast?.('El guardado ya no está disponible.'); return portada(); }
+      if (S.t > manual.t && !(await card('<div class="rj-cap"><h2>¿Cargar guardado?</h2><p>' +
+          esc(tituloManual(manual)) + '</p><p>Reemplazará el avance automático de este perfil.</p></div>', 'Cargar', 'Volver'))) return;
+      P.rpg = manual.datos; S = st();
+    }
+    if (k === 'nueva') { const nuevo = !S.pxv || (!S.ch && !S.mapa.visto && !S.cap.at); if (!nuevo && !(await card('<div class="rj-cap"><h2>¿Partida nueva?</h2><p>Se borra la aventura de este perfil: capítulos, héroes, equipo y mapa.</p></div>', 'Sí, empezar de nuevo', 'No'))) return;
+      const mode = S.mode; P.rpg = { mode, pxv: 1, reset: Date.now() }; S = st(); /* reset: la sincronización respeta la partida nueva (mergeP0 en core2.js) */ save(); }
+    menuBtn(true);
+    if (S.ch === 0) {
+      if (manual?.cap === 0) await continuarManual(manual);
+      else await playChapter(0);
+      manual = null;
+    }
+    if (S.ch >= 1) { S.pxv = 1; save(); await goMap(manual); }
     if (open_) portada(); };
 
   // ---------------------------------------------------------------- abrir / cerrar
@@ -368,17 +576,50 @@
     root = document.createElement('div'); root.className = 'rj-root rj-title'; root.innerHTML = '<canvas class="rj-cv"></canvas><div class="rj-menu"></div>'; document.body.appendChild(root); cv = root.querySelector('canvas');
     titleArt(); portada(); root.onclick = (e) => { const b = e.target.closest('.rj-menu [data-k]'); if (b) act(b.dataset.k); };
     addEventListener('keydown', key); emit('abrir', {}); };
-  const close = () => { if (!open_) return; document.querySelector('.rj-options')?.remove(); open_ = false; cancelAnimationFrame(raf); if (cv && cv._fit) removeEventListener('resize', cv._fit); removeEventListener('keydown', key); if (root) root.remove(); root = null; menuBtn(false); document.body.classList.remove('kx-game', 'rj-on'); K.rpgOn = false; K.inLesson = false; save(); emit('cerrar', {}); try { K.MUS && K.MUS.zona(null); } catch (e) { } if (K.toHome) K.toHome(); };
+  const close = () => { if (!open_) return; reanudar(); document.querySelector('.rj-options')?.remove(); open_ = false; cancelAnimationFrame(raf); if (cv && cv._fit) removeEventListener('resize', cv._fit); removeEventListener('keydown', key); if (root) root.remove(); root = null; menuBtn(false); document.body.classList.remove('kx-game', 'rj-on'); K.rpgOn = false; K.inLesson = false; save(); emit('cerrar', {}); try { K.MUS && K.MUS.zona(null); } catch (e) { } if (K.toHome) K.toHome(); };
   const key = (e) => { if (padMode !== 'menu') return; const items = [...document.querySelectorAll('.rj-root:last-of-type .rj-item, .rj-root:last-of-type .rj-hero:not([disabled])')].filter(b => b.offsetParent); if (!items.length) return; const i = items.indexOf(document.activeElement);
     if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { (items[(i + 1) % items.length]).focus(); e.preventDefault(); } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { (items[(i - 1 + items.length) % items.length]).focus(); e.preventDefault(); } };
 
   // control de consola: en el mapa, la pelea y las escenas el control lo leen ellos; en los menús gamepad.js mueve el foco
   (() => { const G = K.games = K.games || {}; const prev = G.GP_HOOK;
-    G.GP_HOOK = (gp, k) => { if (!open_) return prev ? prev(gp, k) : false; if (performance.now() < eatPad) return true; if (padMode === 'mapa' && overMap()) return prev ? prev(gp, k) : false; if (padMode === 'mapa' || padMode === 'pelea' || padMode === 'escena') return true; return prev ? prev(gp, k) : false; }; })();
+    G.GP_HOOK = (gp, k) => { if (!open_) return prev ? prev(gp, k) : false; if (enPausa() || performance.now() < eatPad) return true; if (padMode === 'mapa' && overMap()) return prev ? prev(gp, k) : false; if (padMode === 'mapa' || padMode === 'pelea' || padMode === 'escena') return true; return prev ? prev(gp, k) : false; }; })();
   // pantallas de K.rpgM (diálogo con botones, tienda, encargos, equipo) abiertas sobre el mapa: tienen su propio .pm-root, sin la ✕ del mapa
   function overMap() { return [...document.querySelectorAll('.pm-root')].some(r => !r.querySelector('.pm-exit') && r.getClientRects().length && r.querySelector('button')); }
-  // Start (+) abre la pausa en el mapa (el mapa lee su propio control; esto mira solo el botón 9)
-  (() => { let h9 = 0; const tick = () => { requestAnimationFrame(tick); if (!open_ || padMode !== 'mapa' || !mb || mb.style.display === 'none' || overMap()) { h9 = 0; return; } const gps = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; const p9 = gps.some(gp => gp.buttons[9] && gp.buttons[9].pressed); if (p9 && !h9) pause(); h9 = p9; }; requestAnimationFrame(tick); })();
+  // Navegación fuera del reloj pausado. Un solo flanco por pulsación.
+  let botones = 0;
+  const leerPausa = () => {
+    requestAnimationFrame(leerPausa);
+    if (!open_) { botones = 0; return; }
+    let ahora = 0;
+    for (const gp of navigator.getGamepads?.() || []) {
+      if (!gp) continue;
+      for (const i of [0, 1, 9, 12, 13, 14, 15]) if (gp.buttons[i]?.pressed || gp.buttons[i]?.value > .5) ahora |= 1 << i;
+      if (gp.axes?.[1] < -.6) ahora |= 1 << 12;
+      if (gp.axes?.[1] > .6) ahora |= 1 << 13;
+    }
+    const nuevo = ahora & ~botones; botones = ahora;
+    if (nuevo & (1 << 9)) return pause();
+    if (!nuevo || !enPausa() || performance.now() < eatPad) return;
+    if (nuevo & ((1 << 12) | (1 << 14))) seleccionar(-1);
+    else if (nuevo & ((1 << 13) | (1 << 15))) seleccionar(1);
+    else if (nuevo & 3) {
+      if (nuevo & 1) panel.querySelector('button:focus')?.click();
+      else reanudar();
+    }
+  };
+  requestAnimationFrame(leerPausa);
+  const teclaPausa = e => {
+    if (!open_ || document.querySelector('.rj-options')) return;
+    const abrir = e.key === 'Escape' || e.key.toLowerCase() === 'p';
+    if (!enPausa() && !(abrir && mb && !mb.hidden)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (e.repeat) return;
+    if (abrir) return pause();
+    if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') seleccionar(-1);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') seleccionar(1);
+    if (e.key === 'Enter' || e.key === ' ') panel.querySelector('button:focus')?.click();
+  };
+  addEventListener('keydown', teclaPausa, true);
 
   K.rpgJ = Object.assign(K.rpgJ || {}, { open, close, on, emit, musica, CAP_EN: (K.rpgJ && K.rpgJ.CAP_EN) || {}, CAP_PLACE, playChapter, team3, state: () => S, get padMode() { return padMode; }, set padMode(v) { padMode = v; } });
 })();

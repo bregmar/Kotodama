@@ -4,6 +4,71 @@
 // K.rpgPx.demo(opts) abre una pelea de muestra («Bosque de cedros»: Kaito, Zumian e Ino contra sombras).
 (function () {
   const K = window.K || (window.K = {});
+  // Un solo reloj para el campo, las escenas y los menús de aventura. El
+  // navegador, la interfaz de pausa y los otros juegos conservan su reloj.
+  K.rpgPausa = (() => {
+    let inicio = null, excluido = 0, id = 0;
+    const alarmas = new Map(), cuadros = new Map(), alVolver = new Set();
+    const ahora = () => (inicio ?? performance.now()) - excluido;
+    const armar = (n, t) => {
+      t.ref = window.setTimeout(() => {
+        if (inicio != null || !alarmas.delete(n)) return;
+        t.fn(...t.args);
+      }, Math.max(0, t.fin - ahora()));
+    };
+    const pintar = (n, t) => {
+      t.ref = window.requestAnimationFrame(ms => {
+        if (inicio != null || !cuadros.delete(n)) return;
+        t.fn(ms - excluido);
+      });
+    };
+    const detener = () => {
+      if (inicio != null) return;
+      inicio = performance.now();
+      alarmas.forEach(t => window.clearTimeout(t.ref));
+      cuadros.forEach(t => window.cancelAnimationFrame(t.ref));
+    };
+    const seguir = () => {
+      if (inicio == null) return;
+      excluido += performance.now() - inicio;
+      inicio = null;
+      alarmas.forEach((t, n) => armar(n, t));
+      cuadros.forEach((t, n) => pintar(n, t));
+      for (const fn of alVolver) fn();
+    };
+    return {
+      detener, seguir, get audio() { return AC; }, get pausada() { return inicio != null; },
+      alVolver(fn) { alVolver.add(fn); return () => alVolver.delete(fn); },
+      esperar() {
+        if (inicio == null) return Promise.resolve();
+        return new Promise(resolve => {
+          const listo = () => { alVolver.delete(listo); resolve(); };
+          alVolver.add(listo);
+        });
+      },
+      performance: { now: ahora },
+      requestAnimationFrame(fn) {
+        const n = ++id, t = { fn };
+        cuadros.set(n, t);
+        if (inicio == null) pintar(n, t);
+        return n;
+      },
+      cancelAnimationFrame(n) {
+        window.cancelAnimationFrame(cuadros.get(n)?.ref);
+        cuadros.delete(n);
+      },
+      setTimeout(fn, ms = 0, ...args) {
+        const n = ++id, t = { fn, args, fin: ahora() + ms };
+        alarmas.set(n, t);
+        if (inicio == null) armar(n, t);
+        return n;
+      },
+      clearTimeout(n) {
+        window.clearTimeout(alarmas.get(n)?.ref);
+        alarmas.delete(n);
+      }
+    };
+  })();
   // ------------------------------------------------------------------ color
   const HX = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
   const mix = (a, b, t) => [Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t), Math.round(a[2] + (b[2] - a[2]) * t)];
@@ -482,6 +547,7 @@
   let AC = null; const ac = () => { if (!AC) try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } return AC; };
   const tone = (f, d, type = 'square', v = .06, slide = 0) => { const a = ac(); if (!a) return; const o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.setValueAtTime(f, a.currentTime); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f * slide), a.currentTime + d); g.gain.setValueAtTime(v, a.currentTime); g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + d); o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + d); };
   const noise = (d, v = .08, hp = 800) => { const a = ac(); if (!a) return; const n = a.createBufferSource(), b = a.createBuffer(1, a.sampleRate * d, a.sampleRate), ch = b.getChannelData(0); for (let i = 0; i < ch.length; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / ch.length); n.buffer = b; const f = a.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp; const g = a.createGain(); g.gain.value = v; n.connect(f); f.connect(g); g.connect(a.destination); n.start(); };
+  const { setTimeout } = K.rpgPausa;
   const SX = { slash: () => { noise(.12, .09, 2500); tone(900, .08, 'triangle', .04, .5); }, hit: (big) => { noise(.15, big ? .16 : .1, 300); tone(big ? 110 : 160, .14, 'square', .07, .4); }, step: () => noise(.03, .025, 1500), sel: () => { tone(660, .05, 'square', .035); setTimeout(() => tone(990, .06, 'square', .03), 45); }, ok: () => { tone(784, .07, 'square', .04); setTimeout(() => tone(1175, .1, 'square', .04), 70); }, ko: () => tone(300, .5, 'sawtooth', .05, .2), win: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, .18, 'square', .045), i * 110)), guard: () => { tone(1400, .12, 'triangle', .05, .7); }, spore: () => noise(.3, .05, 1200) };
 
   K.rpgPx = { sprite, Px, ramp, HX, mix, clamp, rnd, hash, sr, BAYER, C, POSES, ANIMS, FW, FH, GX, GY, eyeX, portraitOf, sceneBosque, drawNum, SX, tone, noise, ac };
