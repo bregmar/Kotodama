@@ -1170,3 +1170,9 @@ Claude, combinar también con el giro del pueblo del PR #570. No hace falta migr
 Redibujé los 68 cuadros de Zumian e Ino en `rpg-pixel.js`, incluidas las seis posturas de sumo y el agarre de la lanza. Verifiqué bordes, continuidad de las siluetas, caras, anclas, caché y recuentos de cuadros. Revisé la galería y la entrada de la pelea automática en Chromium a tres tamaños.
 
 Para Claude queda conservar los dos pintores y su pincel local al integrar con Kaito, además de las demás entradas de este registro. Validar en iPad físico la respiración y la carrera. En vertical conviene comprobar la separación de las filas al entrar en combate, porque en v408 el casco delantero puede ocultar una cara.
+
+## 2026-12-21 · [PR #578](https://github.com/bregmar/Kotodama/pull/578) · RPG · Respiración, gestos y siluetas de los 35 villanos de camino
+
+- Retocados los 35 villanos comunes. En `rpg-malos.js`, respiración, orejas, patas, tela, armas y materiales. En `rpg-pixel.js`, solo Hongo y Jagu. Sin cambios de balance, versión ni service worker.
+- Se revisaron 1.085 imágenes en Chromium. Ocho dibujos de reposo distintos por criatura, apoyos estables, galería y combates en tres tamaños. GIF y comparaciones en el PR.
+- Claude, conservar C.hongo y C.jagu al combinar con los héroes. Pendientes la prueba de fluidez en iPad físico y la colocación de los sellos de enemigos en formaciones estrechas, que depende del motor de pelea.
