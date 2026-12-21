@@ -27,9 +27,10 @@ float cspN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(cspH(i), cspH(i + vec2(1., 0.)), f.x), mix(cspH(i + vec2(0., 1.)), cspH(i + vec2(1., 1.)), f.x), f.y); }
 // tinte del pasto según el lugar: verde hondo ↔ verde amarillo soleado, manchas de trébol verde azulado y matitas claras
 vec3 cspTint(vec2 p){ float a = cspN(p * .055) * .55 + cspN(p * .17 + 3.7) * .45; float c = cspN(p * .11 - 9.1); float b = cspN(p * .6 + 1.3);
-  vec3 t = mix(vec3(.46, .72, .64), vec3(1.18, 1.13, .52), smoothstep(.28, .74, a));
+  vec3 t = mix(vec3(.36, .73, 1.18), vec3(1.08, 1.14, .58), smoothstep(.32, .77, a));
   t = mix(t, vec3(.48, .92, 1.13), smoothstep(.64, .86, c) * .8);
-  return t * (.83 + .34 * b); }
+  // Las matas más húmedas conservan un verde frío en las hondonadas.
+  return t * mix(vec3(.61, .79, 1.08), vec3(1.16, 1.16, .87), b); }
 // cuánto es pasto: verde y mirando hacia arriba
 float cspGreen(vec3 c, float ny){ float g = max(c.g, .02); return smoothstep(.2, .3, (c.g - c.b) / g) * smoothstep(-.14, -.06, (c.g - c.r) / g) * smoothstep(.5, .78, ny); }
 `;
@@ -153,8 +154,10 @@ const shells = (st, mesh, M, L, H) => { const TH = T(); const g0 = mesh.geometry
           tn *= .92 + .16 * cspH(id + 11.3); }
         // Antes de retirar capas, fundir el contraste de las puntas con el suelo.
         float detail = smoothstep(vLay, vLay + .26, vZn.w + .12);
-        float lit = mix(.89, mix(.60, 1.13, vLay), detail);
-        diffuseColor.rgb = (diffuseColor.rgb * tn * lit + vec3(.04, .033, 0.) * vLay * vLay * detail)
+        // Raíz fría y densa, filo cálido. Reutilizar la altura interpolada
+        // mantiene el degradado incluso si baja el número de capas.
+        vec3 lit = mix(vec3(.89), mix(vec3(.37,.56,.82), vec3(1.5,1.28,.88), vLay), detail);
+        diffuseColor.rgb = (diffuseColor.rgb * tn * lit + vec3(.06, .044, .005) * vLay * vLay * detail)
           * mix(1., .67, mk.g * (1. - vLay * .5)) * (1. - .42 * mk.b); }`);
   };
   m.customProgramCacheKey = () => 'csp-s2';
@@ -197,15 +200,21 @@ const flowerGeo = ([pet, cen, count, len, width, lift], h) => {
     vertex(a, l, y + v, 0, tip);
     I.push(n,n+1,n+2, n,n+2,n+3, n+1,n+4,n+2, n+2,n+4,n+3);
   }
-  const pc = lin(pet), base = pc.map((c, j) => c * (j === 1 ? .38 : .59));
+  // Nervio oscuro, hombro iluminado y borde translúcido simulados en los
+  // nueve vértices originales. Las flores de cinco pétalos tienen muesca.
+  const pc = lin(pet), base = pc.map((c, j) => c * [.48, .29, .71][j]);
+  const vein = pc.map((c, j) => c * [.76, .52, .85][j]);
+  const shoulder = pc.map(c => c + (1 - c) * .19);
   const rim = pc.map(c => c + (1 - c) * .52);
   for (let j = 0; j < count; j++) {
     const a = j * 2 * Math.PI / count, n = P.length / 3, v = lift * (j % 2 ? 1 : .89);
     const petal = (x, z, up, col) => vertex(a, x * len, h + v * up, z * width, col);
-    petal(.55, 0, .21, pc);
-    petal(.06, 0, 0, base); petal(.35, .63, .28, base); petal(.69, 1, .92, pc);
-    petal(.94, .68, 1, rim); petal(1, 0, .93, rim); petal(.94, -.68, 1, rim);
-    petal(.69, -1, .92, pc); petal(.35, -.63, .28, base);
+    petal(.55, 0, .32, vein);
+    petal(.06, 0, 0, base); petal(.35, .63, .28, base); petal(.69, 1, 1.05, shoulder);
+    petal(.94, .68, 1.18, rim);
+    petal(count === 5 ? .84 : 1.04, 0, .96, shoulder);
+    petal(.94, -.68, 1.18, rim);
+    petal(.69, -1, 1.05, shoulder); petal(.35, -.63, .28, base);
     for (let k = 0; k < 8; k++) I.push(n, n + k + 1, n + (k + 1) % 8 + 1);
   }
   const g = new TH.BufferGeometry();
