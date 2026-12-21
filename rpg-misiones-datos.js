@@ -171,12 +171,12 @@
   // rew: ryo, xp, it (equipo o cosas), om (omamori de rpg-historia.js)
   const ENCARGOS = [
     // ---------- Hoshimura (cap. 1)
-    { id: 'farol', de: 'haru', ch: 0, t: 'Las linternas que se volaron', d: 'El viento del festival se llevó tres linternas de papel. Haru llora porque eran de su abuelo.',
+    { id: 'farol', de: 'haru', ch: 0, t: 'Las linternas que se volaron', d: '¡El viento se llevó mis tres linternas! Las hice con el abuelo. ¿Me ayudas a encontrarlas antes del festival?',
       pasos: [{ k: 'buscar', it: 'farol', n: 3, p: 'hoshimura' }, { k: 'hablar', a: 'haru' }], rew: { ryo: 60, xp: 30, om: 'fuerza1' },
       fin: '¡Están todas! El abuelo dice que cada linterna lleva un deseo. El mío es que ganes.' },
-    { id: 'dango', de: 'ume', ch: 0, t: 'Dango para el herrero', d: 'La señora Ume hizo dango de tres colores para Tetsu, que no ha comido nada por trabajar en la fragua.',
+    { id: 'dango', de: 'ume', ch: 0, t: 'Dango para el herrero', d: '¿Le llevas estos dango a Tetsu? Cuando se pone a trabajar en la fragua, ¡se le olvida hasta comer!',
       pasos: [{ k: 'llevar', it: 'dango', a: 'tetsu' }], dar: ['dango'], rew: { ryo: 50, xp: 20, it: ['kaito_a1'] },
-      fin: 'Tetsu: «Gracias, hijo. Toma: es el dō que hice para mí cuando tenía tu edad».' },
+      fin: '¡Todavía están calientes! Toma, este dō me protegía el pecho cuando tenía tu edad. Ahora te cuidará a ti.' },
     // ---------- Bosque de cedros (cap. 2)
     { id: 'lena', de: 'sabu', ch: 1, t: 'Leña antes de la nieve', d: 'Los brotes de sombra no dejan a Sabu cortar leña. Vence a cuatro y tráele leña.',
       pasos: [{ k: 'vencer', f: 'brote', n: 4, p: 'bosque' }, { k: 'buscar', it: 'lena', n: 2, p: 'bosque' }, { k: 'hablar', a: 'sabu' }], rew: { ryo: 140, xp: 80, it: ['zumian_w2'] },
