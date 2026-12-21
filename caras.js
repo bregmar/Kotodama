@@ -20,6 +20,7 @@
   const FACE = { idle: { w: {}, o: 0 }, happy: { w: { happyE: 1, smile: 1, open: .8 }, o: 0, o0: 3, fx: ['blush'] }, win: { w: { happyE: 1, smile: 1, open: 1 }, o: 0, o0: 3, fx: ['blush', 'spark'] }, smile: { w: { happyE: .45, smile: .9, open: .2 }, o: 0, fx: ['blush'] },
     sad: { w: { sadE: 1, frown: 1 }, o: 0, o0: 6, fx: ['gloom'] }, cry: { w: { blink: 1, sadE: .4, frown: .6, open: 1 }, o: 13, o0: 11, fx: ['tears', 'gloom'] }, angry: { w: { angryE: 1, frown: .4, open: .6 }, o: 0, o0: 7, fx: ['vein'] },
     hurt: { w: { blink: 1, angryE: .6, frown: .4, open: .7 }, o: 4, fx: ['sweat'] }, dizzy: { w: { blink: 1, open: .5, frown: .35 }, o: 5, fx: ['stars'] }, wow: { w: { wowE: 1, open: 1 }, o: 0, o0: 8, fx: ['sweat'] },
+    ilusion: { w: { wowE: .82, smile: .68, open: .43 }, o: 0, o0: 8, fx: ['blush'] },
     shock: { w: { open: 1, frown: .5 }, o: 14, fx: ['gloom', 'sweat'] },
     focus: { w: { angryE: .45, blink: .25 }, o: 0, o0: 9 }, effort: { w: { angryE: .8, blink: .4, frown: .3, open: .45 }, o: 0, o0: 9, fx: ['sweat'] }, sleep: { w: { blink: 1 }, o: 0, o0: 2 } };
   const FACE_CLOSED = Object.assign({}, FACE, { happy: { w: { smile: 1, open: .8 }, o: 0, fx: ['blush'] }, win: { w: { smile: 1, open: 1 }, o: 0, fx: ['blush', 'spark'] }, wow: { w: { wowE: .6, open: 1 }, o: 0, fx: ['sweat'] }, cry: { w: { sadE: .8, frown: .6, open: 1 }, o: 13, fx: ['tears', 'gloom'] }, focus: { w: {}, o: 0 }, sleep: { w: {}, o: 0 }, shock: { w: { wowE: .45, open: 1, frown: .4 }, o: 0, fx: ['gloom', 'sweat'] } });
