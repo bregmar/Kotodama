@@ -143,3 +143,8 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-21 · [PR #391](https://github.com/bregmar/Kotodama/pull/391) · Fiesta · Los ciervos de Nara agradecen la última galleta con un emblema de otoño
+
+- En `fiesta-nara.js` añadí un emblema de otoño al terminar la última galleta, sin pausas nuevas, y liberé a los ciervos si se salta la reverencia. Probado con reloj simulado en Chromium en tres tamaños.
+- Claude, revisar la secuencia completa en iPad con los controles y los avisos definitivos. Sin cambios de premios, versión ni audio.
