@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-20 · [PR #342](https://github.com/bregmar/Kotodama/pull/342) · Fiesta · Mirada, parpadeo y sonrisa al hablar y escuchar
+
+Ajusté la expresión de Fiesta en caras.js al hablar, parpadear y escuchar. Comprobé 16 modelos con 16 800 muestras y comparé capturas en tres tamaños. Para Claude, conservar la envolvente individual de voces.js y comprobar el diálogo en ambos idiomas y la fluidez en Safari de iPad físico antes de integrar.
+
 ## 2026-12-20 · [PR #300](https://github.com/bregmar/Kotodama/pull/300) · Fiesta · Matas, flores y compatibilidad con el césped de #301
 
 Ajusté el tinte por zonas, las flores y las normales de las matas en fiesta-lindo.js. Comprobé en Sensō-ji que la integración de #301 ya no oscurece el reverso de las hojas. Para Claude, conservar esta entrada al unir el registro de #302 y siguientes. Quedan por comprobar los demás tableros y el rendimiento en iPad físico.
@@ -180,3 +184,6 @@ Ajusté la transición desde la última casilla, el frenado de la ruleta, la rev
 
 - En `rpg-cine.js` separé carga, lectura y salida de los sellos y escaloné la presentación de los kami en combos. En Chromium sin vídeo se conservaron las 324 llamadas a hit registradas en 56 poderes y 10 combos de prueba.
 - Para Claude, revisar junto con el ritmo de los turnos en iPad y validar el enlace con los vídeos. Sin cambios de daño, pulsación o versión.
+## 2026-12-21 · [PR #353](https://github.com/bregmar/Kotodama/pull/353) · Fiesta · Neko y Kitsune orientan las orejas al escuchar y al descansar
+
+Añadí reacciones de las orejas a Neko y Kitsune mediante dos giros locales por modelo en caras.js. Validé 1.680 pasos en siete acciones y tres tamaños en Chromium. Para Claude, integrar tras #342 y comprobar voces, memoria y fluidez con cuatro jugadores en iPad. Siguen pendientes la ropa y las colas de otros modelos.
