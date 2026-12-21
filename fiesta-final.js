@@ -22,8 +22,8 @@ F.strip = stripEmoji;
 // ---------- sonido propio (taiko, gong, redoble, fanfarria de shō y trompetas) ----------
 const AC = () => K.sfx && K.sfx.on && K.ac && K.ac();
 const osc = (f, t0, d, ty, v, f2, lp) => { const a = AC(); if (!a) return; const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + t0; o.type = ty; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + Math.min(.03, d * .2)); g.gain.exponentialRampToValueAtTime(.0005, t + d); let n = o.connect(g); if (lp) { const fl = a.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = lp; n = n.connect(fl); } n.connect(a.destination); o.start(t); o.stop(t + d + .05); };
-const nz = (t0, d, v, f) => { if (AC() && K.noise) K.noise(t0, d, v, f); };
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + Math.min(.03, d * .2)); g.gain.exponentialRampToValueAtTime(.0005, t + d); let n = o.connect(g); if (lp) { const fl = a.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = lp; n = n.connect(fl); } n.connect(G.FZK?.fxOut?.(a) || a.destination); o.start(t); o.stop(t + d + .05); };
+const nz = (t0, d, v, f) => G.FZK?.fxNoise?.(t0, d, v, f);
 const SND = F.snd = {
   taiko: (t0 = 0, v = 1) => { osc(120, t0, .7, 'sine', .5 * v, 48); osc(240, t0, .12, 'triangle', .12 * v, 90); nz(t0, .18, .35 * v, 500); },
   ka: (t0 = 0) => { osc(1400, t0, .05, 'square', .04, 900, 3000); nz(t0, .04, .12, 4000); },

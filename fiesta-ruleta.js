@@ -11,10 +11,9 @@
 const G = K.games = K.games || {};
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const ac = () => K.sfx && K.sfx.on && K.ac && K.ac();
-const tone = (f, t0, d, ty = 'sine', v = .1, f2) => { const a = ac(); if (!a) return; const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + t0; o.type = ty; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .01); g.gain.exponentialRampToValueAtTime(.0005, t + d); o.connect(g).connect(a.destination); o.start(t); o.stop(t + d + .05); };
+const tone = (f, t0, d, ty = 'sine', v = .1, f2) => G.FZK?.tone(f, t0, d, ty, v, f2);
 const bell = (f, t0 = 0, d = .5, v = .07) => { tone(f, t0, d, 'sine', v); tone(f * 2, t0, d * .6, 'sine', v * .35); tone(f * 3.01, t0, d * .3, 'sine', v * .12); };
-const noise = (t0, d, v, f) => { try { K.noise && ac() && K.noise(t0, d, v, f); } catch (e) { } };
+const noise = (t0, d, v, f) => G.FZK?.fxNoise?.(t0, d, v, f);
 const taiko = (t0, v = .22) => { tone(95, t0, .45, 'sine', v, 55); tone(180, t0, .12, 'triangle', v * .4, 90); noise(t0, .08, v * .5, 500); };
 const marimba = (f, t0, v = .1) => { tone(f, t0, .35, 'sine', v); tone(f * 4, t0, .08, 'sine', v * .25); };
 const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];

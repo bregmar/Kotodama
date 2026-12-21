@@ -12,7 +12,7 @@
 const G = K.games = K.games || {};
 const TEAM = G.FZ_TEAM = G.FZ_TEAM || {};
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const tone = (...a) => { try { K.sfx && K.sfx.on && K.tone && K.tone(...a); } catch (e) { } };
+const tone = (...a) => { try { G.FZK?.tone(...a); } catch (e) { } };
 const RED = '#ff4d6d', BLUE = '#3d8bff';
 const SIDE = [{ c: RED, kj: '赤', nm: 'Rojo' }, { c: BLUE, kj: '青', nm: 'Azul' }];
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };

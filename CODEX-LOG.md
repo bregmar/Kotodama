@@ -448,3 +448,6 @@ Cuatro duelos en fiesta-minis-vs.js y fiesta-minis-hata.js. El último frijol cu
 
 - Redibujé los dos oni de Setsubun en `fiesta-mascaras.js` y mejoré las casas, señales, entrada, giro, impacto y sonidos de ¡Fuera, Oni! en `fiesta-minis-vs.js`. Pruebas de acierto, bloqueo y último lanzamiento con capturas en tres formatos.
 - Para Claude, integrar después de #415. Conservar el modelo rojo compartido con Onigokko y revisar allí el encaje. Pendientes en iPad físico la escucha, el mando y el rendimiento.
+## 2026-12-21 · [PR #436](https://github.com/bregmar/Kotodama/pull/436) · Fiesta · Suaviza los efectos y respeta el silencio al cerrar diálogos
+
+Suavicé los efectos de Fiesta y corregí el diálogo que sonaba en silencio. Muestras antes y después en el PR. Chromium verificó silencio, música y picos simultáneos con Web Audio en tres formatos. Para Claude queda escuchar en iPad con música y revisar los minijuegos que usan K.noise directamente al integrar sus ramas. No integrar la rama de muestras.

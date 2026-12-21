@@ -9,7 +9,7 @@
 (() => {
 const G = K.games = K.games || {};
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const tone = (...a) => { try { K.sfx && K.sfx.on && K.tone && K.tone(...a); } catch (e) { } };
+const tone = (...a) => { try { G.FZK?.tone(...a); } catch (e) { } };
 const thump = (k) => { tone(110 - k * 8, 0, .3, 'sine', .16, 60); tone(660 + k * 90, 0, .09, 'triangle', .05); };
 const fanfare = () => [0, 4, 7, 12].forEach((s, j) => setTimeout(() => tone(523 * Math.pow(2, s / 12), 0, .35, 'triangle', .07), j * 85));
 const img = (c) => G._fzImg ? G._fzImg(c) : '';

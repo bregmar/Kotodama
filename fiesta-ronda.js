@@ -6,7 +6,7 @@ const G = K.games = K.games || {};
 const Z = () => G.FZK;
 const ac = () => K.sfx && K.sfx.on && K.ac && K.ac();
 const tone = (...a) => { if (ac() && Z()) Z().tone(...a); };
-const noise = (t0, d, v, f) => { if (ac() && K.noise) K.noise(t0, d, v, f); };
+const noise = (t0, d, v, f) => G.FZK?.fxNoise?.(t0, d, v, f);
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const KN = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
 const kan = (n) => n <= 0 ? '〇' : n < 10 ? KN[n] : (n >= 20 ? KN[Math.floor(n / 10)] : '') + '十' + KN[n % 10];

@@ -14,7 +14,7 @@ const eBack = (t) => { const c = 1.7; return 1 + (c + 1) * Math.pow(t - 1, 3) + 
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ac = () => Z() && Z().ac && Z().ac();
 const tone = (...a) => { if (!MUTE && ac()) Z().tone(...a); };
-const noise = (t0, d, v, f) => { if (!MUTE && ac() && K.noise) K.noise(t0, d, v, f); };
+const noise = (t0, d, v, f) => !MUTE && G.FZK?.fxNoise?.(t0, d, v, f);
 const bell = (f, t0 = 0, d = .5, v = .06) => { tone(f, t0, d, 'sine', v); tone(f * 2, t0, d * .6, 'sine', v * .35); tone(f * 3.01, t0, d * .3, 'sine', v * .12); };
 const SND = {
   whoosh: (t0 = 0, up = 1) => { noise(t0, .45, .18, up ? 1800 : 900); tone(up ? 220 : 660, t0, .4, 'sine', .04, up ? 660 : 200); },
