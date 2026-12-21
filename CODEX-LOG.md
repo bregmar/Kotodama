@@ -931,3 +931,14 @@ En tanuki-host.js y fiesta-hakuryu.js dibujé pelo corto, cinta de paja, escamas
 ## 2026-12-21 · [PR #557](https://github.com/bregmar/Kotodama/pull/557) · Fiesta · Celebraciones personales con anticipo, salto y apoyo de pies
 
 Personalicé victoria para 21 figuras en `fiesta-anim.js` y su selección en `fiesta.js`. El apoyo de las plantas se calcula aparte del salto. Las 63 tomas volvieron al reposo y las 63 peticiones con reducción usaron la postura sin salto. Tanuki y Hakuryū mantienen sus animadores, comprobados por separado. Integrar tras #553, conservar la llamada del podio y verificar en iPad físico las costuras, el encuadre y la fluidez de cuatro fichas.
+## 2026-12-21 · [PR #504](https://github.com/bregmar/Kotodama/pull/504) · Fiesta · Cámara de la tirada con dados separados y apertura hacia la ruta
+
+Ajusté la tirada y la apertura al camino en fiesta.js y fiesta-dados.js. Claude, comprobar dados junto a decorados altos, el dragón de los dobles y la cámara manual en iPad.
+
+## 2026-12-21 · [PR #511](https://github.com/bregmar/Kotodama/pull/511) · Fiesta · Celebración conjunta, aplauso al premio y regreso al tablero
+
+En `fiesta.js` ajusté el plano a los ganadores visibles y los gestos por puesto. El regreso al tablero de grupos y equipos descarta la inercia de la escena anterior. En `fiesta-resultados.js` añadí el aviso de primer premio positivo al audio. Probé 72 casos de cámara y 12 de premios en Chromium. Para Claude, integrar después del #504 y comprobar el aplauso con #505. Pendiente probar en iPad físico el ritmo, la mezcla y las posibles oclusiones por decorado.
+
+## 2026-12-21 · [PR #558](https://github.com/bregmar/Kotodama/pull/558) · Fiesta · Cámara del saludo a la recompensa y mandos fuera del marcador
+
+En `fiesta.js` acerqué la cámara al saludo y al cobro o pérdida de fichas. En `fiesta-cuadros.css` separé los controles y el cartel de turno del marcador inferior. Probé tres formatos en Chromium y 192 trayectorias de cámara con controles manuales y movimiento reducido. Claude, integrar tras #511 y conservar los registros paralelos. Queda comprobar con mando en iPad, las zonas seguras del iPhone y las oclusiones en otras casillas.

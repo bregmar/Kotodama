@@ -1360,6 +1360,76 @@ const stepBadge = (i, n, from) => {
 const DIE_Q = { 3: [0, 1, 0, 0], 4: [0, 1, 0, Math.PI], 1: [0, 1, 0, -Math.PI / 2], 6: [0, 1, 0, Math.PI / 2], 2: [1, 0, 0, Math.PI / 2], 5: [1, 0, 0, -Math.PI / 2] };
 const frontFace = (die) => { const v = S.st.cam.position.clone().sub(die.position).applyQuaternion(die.quaternion.clone().invert()), a = [Math.abs(v.x), Math.abs(v.y), Math.abs(v.z)], k = a.indexOf(Math.max(...a)); return [[1, 6], [2, 5], [3, 4]][k][[v.x, v.y, v.z][k] >= 0 ? 0 : 1]; }; // cara que mira a la cámara (orden de caras: +x 1, −x 6, +y 2, −y 5, +z 3, −z 4)
 const dieFace = (die, n) => { const TH = T(), d = new TH.Object3D(); d.position.copy(die.position); d.lookAt(S.st.cam.position); const [x, y, z, a] = DIE_Q[n]; return d.quaternion.clone().multiply(new TH.Quaternion().setFromAxisAngle(new TH.Vector3(x, y, z), a)); };
+// Una trayectoria para el objetivo y el ojo. Interpolar la distancia y el
+// ángulo evita atravesar al personaje al venir de la cara opuesta del mapa.
+const enlaceCamara = (st, ms, acompana, arco = 0) => {
+  const destino = st._last, fin = st.camAt.clone(), inicio = (st._la || st.camAt).clone();
+  const ojo = st.camP.clone().sub(inicio), nuevo = st.camT.clone().sub(fin);
+  ojo.y += st._lift || 0;
+  const a = Math.atan2(ojo.x, ojo.z), giro = angTo(a, Math.atan2(nuevo.x, nuevo.z)) - a;
+  const r0 = Math.hypot(ojo.x, ojo.z), r1 = Math.hypot(nuevo.x, nuevo.z);
+  const cuadro = k => {
+    // Ceder el control al girar la cámara con la mano o al consultar el mapa.
+    if (st._last !== destino || st.dead) return;
+    const angulo = a + giro * k, r = r0 + (r1 - r0) * k;
+    st.camAt.lerpVectors(inicio, fin, k);
+    st.camT.set(Math.sin(angulo) * r, ojo.y + (nuevo.y - ojo.y) * k + arco * 4 * k * (1 - k), Math.cos(angulo) * r).add(st.camAt);
+    st.camP.copy(st.camT);
+    if (st._la) st._la.copy(st.camAt);
+    st._lift = 0;
+    if (acompana) acompana(k);
+  };
+  if (calmMini() || localStorage.kFzCam === '0') { cuadro(1); return Promise.resolve(); }
+  cuadro(0);
+  return st.tween(ms, cuadro, miniEase);
+};
+// Durante el saludo compartimos el encuadre con quien responde. Al aterrizar
+// queda aire sobre la cabeza para la moneda antes de que llegue al marcador.
+const planoFicha = (i, vecino, premio = false) => {
+  const st = S.st, o = S.pl[i].obj, orb = st.orb;
+  const manual = orb && (orb.yaw || orb.zoom !== 1 || orb.tilt !== 1);
+  if (!st.orbOn || manual || calmMini() || localStorage.kFzCam === '0' || st.s !== S.board) {
+    if (!premio) focus(i);
+    return;
+  }
+  const alto = o.userData.h || 1.5, centro = o.position.clone();
+  const recorrido = centro.distanceTo(st._la || st.camAt);
+  if (vecino) {
+    const d = centro.distanceTo(vecino.position);
+    centro.lerp(vecino.position, Math.min(.34, .66 / d));
+  }
+  centro.y = o.position.y + alto * (premio ? 1.21 : .64);
+  // El campo vertical cambia entre tableta y teléfono. Reservar espacio
+  // para los dos rostros en vertical y conservar la comprobación de laderas.
+  const tan = Math.tan(st.cam.fov * Math.PI / 360);
+  const ancho = vecino ? centro.distanceTo(vecino.position) + .55 : 1.18;
+  const fondo = Math.max((premio ? 2.65 : 2.37) / tan, ancho / (tan * st.cam.aspect * .91));
+  const lado = premio ? 1.35 : vecino ? Math.sign(vecino.position.x - o.position.x) * .64 : -.8;
+  st.look(centro, fondo / (st.portrait ? 1.3 : 1), (premio ? 3.25 : 1.74) / (st.portrait ? 1.25 : 1), lado, true);
+  const inicio = o.rotation.y;
+  const frente = angTo(inicio, Math.atan2(st.camT.x - o.position.x, st.camT.z - o.position.z));
+  const ms = premio ? 740 : 760 + Math.min(300, recorrido * 11);
+  const arco = Math.min(9, Math.max(0, recorrido - 5) * .29);
+  enlaceCamara(st, ms, k => {
+    if (!vecino) o.rotation.y = inicio + (frente - inicio) * k;
+  }, arco);
+};
+const separacionDado = 1.78;
+const planoDado = (i, nd, lento) => {
+  const st = S.st, obj = S.pl[i].obj;
+  const centro = obj.position.clone();
+  centro.y += lento ? 2.48 : 2.22;
+  // Reserva espacio para las esquinas del cubo en giro y el número elevado.
+  const tan = Math.tan(st.cam.fov * Math.PI / 360);
+  const ancho = separacionDado * (nd - 1) / 2 + 1.14;
+  const fondo = Math.max(6.6, .65 + ancho / (.88 * tan * st.cam.aspect),
+    .55 + (lento ? 2.91 : 2.39) / (.87 * tan));
+  // Los dados están alineados con el eje X. Una vista lateral los solaparía.
+  st.look(centro, fondo, 1.3);
+  st.camT.copy(centro); st.camT.y += 1.3; st.camT.z += fondo;
+  const desde = obj.rotation.y, hasta = angTo(desde, 0);
+  enlaceCamara(st, 620, k => { obj.rotation.y = desde + (hasta - desde) * k; });
+};
 const rollDice = async (i, nd0) => { // Mario: al golpear el dado solo se ve ese personaje
   const hid = S.pl.filter((q, j) => j !== i && q.obj && q.obj.visible).map(q => q.obj); hid.forEach(o => { o.visible = false; });
   try { return await rollDice0(i, nd0); } finally { hid.forEach(o => { o.visible = true; }); } };
@@ -1367,25 +1437,31 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
   const slow = nd0 < 0, nd = slow ? 1 : nd0, TH = T(), p = S.pl[i], dice = [], vals = [], J = G.FZ_JUICE, o0 = p.obj;
   await dieFontLoad(); const dcol = DIE_COL[String(nd0)] || DIE_COL[1], DZ = G.FZ_DADOS, dth = DZ ? DZ.theme() : null; // Mario 2026-12-18: cada tablero tiene su dado (fiesta-dados.js)
   // cámara baja y de frente: el dado gira arriba de su cabeza y el personaje lo mira
-  S.st.look(o0.position.clone().add(new TH.Vector3(0, 2, 0)), 7.2, 1.3); faceTo(o0, S.st.camT.x, S.st.camT.z, 350); o0.userData.gaze = 1; o0.userData.lean = .1; { const c0 = S.st.camP.clone(); S.st.tween(650, (k) => S.st.camP.lerpVectors(c0, S.st.camT, k)); } // la cámara llega rápido y suave, así el dado no se sale de la pantalla al golpearlo
+  planoDado(i, nd, slow);
+  o0.userData.gaze = 1; o0.userData.lean = .1;
   for (let d = 0; d < nd; d++) { const die = DZ ? DZ.make(dth) : new TH.Mesh(roundBox(1.2), [1, 6, 2, 5, 3, 4].map(n => new TH.MeshStandardMaterial({ map: dieTex(n, dcol), roughness: .32, metalness: .02 }))); die.castShadow = true; S.st.s.add(die); dice.push(die);
     const halo = new TH.Sprite(new TH.SpriteMaterial({ map: S.st.glow, color: dth ? dth.glow : dcol, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); halo.scale.setScalar(3.4); halo.material.opacity = .55; S.st.s.add(halo); die.userData.halo = halo; }
   const bx = o0.position.x, by = o0.position.y, bz = o0.position.z; // el dado se queda fijo en el aire: no sigue al personaje cuando brinca (Mario: parecía que el dado también saltaba)
   // Brenda 2026-12-18: «dado lento»: gira despacio (antes 9-11 rad/s) para poder atinarle al número
   // Mario 2026-12-18: al golpearlo rebota con física (sube, cae y se asienta como resorte) y se inclina un poco; los otros dados también se mueven (DZ.kickOff)
-  let spin = true; const f = (t, dt) => { dice.forEach((die, d) => { if (!die.parent) return; const px = bx + (d - (nd - 1) / 2) * 1.4 + (die.userData.gx || 0), py = by + 3.6, pz = bz, hl = die.userData.halo, ko = DZ ? DZ.kickOff(die) : null, ky = ko ? ko.y : 0;
+  let espacio = separacionDado;
+  let spin = true; const f = (t, dt) => { dice.forEach((die, d) => { if (!die.parent) return; const px = bx + (d - (nd - 1) / 2) * espacio + (die.userData.gx || 0), py = by + 3.6, pz = bz, hl = die.userData.halo, ko = DZ ? DZ.kickOff(die) : null, ky = ko ? ko.y : 0;
     if (hl) { hl.position.set(px, py + ky, pz - .2); hl.scale.setScalar(3.2 + Math.sin(t * 7 + d) * .35 + (die.userData.n ? 1.2 : 0)); }
     if (die.userData.n) { die.position.set(px, py + ky + Math.sin(t * 2 + d) * .08, pz); const qb = die.userData.qb || (die.userData.qb = die.quaternion.clone()); qb.slerp(dieFace(die, die.userData.n), Math.min(1, dt * 9)); die.quaternion.copy(qb); if (ko) die.quaternion.premultiply(ko.q); return; } if (die.userData.sq) { die.position.set(px, py + ky, pz); return; } if (!spin) return; /* Mario 2026-12-19: solo el dado lento gira despacio; los demás, rápido como antes (9-11 rad/s) */ die.rotation.x += dt * (slow ? 1.7 + d * .3 : 9 + d * .6); die.rotation.y += dt * (slow ? 2.3 - d * .3 : 11 - d * .6); die.position.set(px, py + ky + Math.sin(t * 3 + d) * .12, pz); }); }; S.st.upd.push(f);
   for (let d = 0; d < nd; d++) {
     let face = 1, fs = null, ft = null; if (slow) { fs = emojiSprite('1', 1.2, COLS[i]); S.st.s.add(fs); ft = setInterval(() => { face = face % 6 + 1; { const ns = emojiSprite(String(face), 1.2, COLS[i]), old = fs.material.map; fs.material.map = ns.material.map; ns.material.dispose(); old && old.dispose(); } sfx.beep && C0.tone(500 + face * 60, 0, .05, 'sine', .05); }, 700); S.st.upd.push(fsF = () => { if (fs.parent) fs.position.copy(dice[0].position).add(new TH.Vector3(0, 1.1, 0)); }); }
     const stopDrum = slow ? () => {} : J.drum();
-    if (human(i)) await J.waitHit(slow ? 'Salta en tu número' : nd > 1 ? `¡Golpea! ${d + 1}/${nd}` : '¡Golpea!', d === 0 ? () => mapPeek(i) : null);
+    if (human(i)) await J.waitHit(slow ? 'Salta en tu número' : nd > 1 ? `¡Golpea! ${d + 1}/${nd}` : '¡Golpea!', d === 0 ? async () => {
+      const st = S.st;
+      await mapPeek(i);
+      if (S && S.st === st) planoDado(i, nd, slow);
+    } : null);
     else await sleep(slow ? 700 + ri(2800) : 900 + ri(500));
     stopDrum(); if (slow) { clearInterval(ft); }
     const die = dice[d], o = p.obj, x0 = o.position.x, y0 = o.position.y, tilt = o.rotation.x;
     // El dado mide 1,2 y gira a 3,6 del suelo. El salto llega a la cara inferior.
     // El apoyo permanece fijo hasta el despegue, también con dos y tres dados.
-    const dx = bx + (d - (nd - 1) / 2) * 1.4 - x0;
+    const dx = bx + (d - (nd - 1) / 2) * espacio - x0;
     // Reserva tres décimas para el giro de las esquinas y la elevación del propio clip.
     const rise = Math.max(.6, 2.7 - (o.userData.h || 1.4));
     o.userData.gaze = .4;
@@ -1410,7 +1486,7 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
     o.userData.gaze = 1;
   }
   const tot = vals.reduce((a, b) => a + b, 0), avg = tot / nd, tri = nd === 3 && new Set(vals).size === 1, dbl = !!(nd > 1 && !slow && new Set(vals).size < nd && DZ && DZ.dragon), bonus = tri ? 10 : 5;
-  if (nd > 1 && DZ && !dbl) { await sleep(260); await DZ.clack(dice); } // varios dados: chocan entre sí antes de sumar
+  if (nd > 1 && DZ && !dbl) { await S.st.tween(260, k => { espacio = separacionDado + (1.4 - separacionDado) * k; }, miniEase); await DZ.clack(dice); } // varios dados: chocan entre sí antes de sumar
   await sleep(nd > 1 ? 750 : 720);
   // el dado revienta en pedacitos y el número baja a la cabeza del personaje; con dobles (o triples) sale el Dragón (Mario 2026-12-18)
   let at0 = dice[0].position.clone(); dice.forEach(die => { const hl = die.userData.halo; if (hl) S.st.s.remove(hl), hl.material.dispose(); }); { const j = S.st.upd.indexOf(f); if (j >= 0) S.st.upd.splice(j, 1); }
@@ -1422,7 +1498,11 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
   else if (avg <= 2) { o0.userData.gaze = -.8; J.emote(o0, '💦'); J.voice(i, 'aw'); J.sad(); setTimeout(() => { if (o0.userData) o0.userData.gaze = 0; }, 1100); }
   else { act(o0, 'jump', 1); J.emote(o0, '🎵', 1000); J.voice(i, 'ok'); }
   if (dbl) addF(i, bonus); // bendición del dragón
-  await sleep(700);
+  // Aprovechar la reacción para abrir hacia el recorrido, sin añadir esperas.
+  const pos = o0.position.clone();
+  pos.y += (o0.userData.h || 1.3) * .32;
+  S.st.look(pos, ...walkCam());
+  await Promise.all([enlaceCamara(S.st, 700), sleep(700)]);
   if (nd > 1) await banner(`${vals.join(' + ')} = <b>${tot}</b>`, nd === 3 ? 1450 : 1200, 'nb');
   return { n: tot, num };
 };
@@ -1896,7 +1976,51 @@ const sayEnd = () => { try { const a = ac(); if (!a) return; if (!endBuf) { load
 // Los tiempos de presentación no alteran el reloj del minijuego.
 const calmMini = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const miniEase = t => t * t * t * (10 + t * (-15 + 6 * t));
-const endCine = async (pl, wi, gain, lbl) => { const ws = (Array.isArray(wi) ? wi : [wi]).filter(i => pl[i]), st = S.st, TH = T(), p = pl[ws[0]]; if (!p || !st || !st.s) return; st.post = null; st.render2 = null; $$('#fzov .fz-pads, #fzov .fz-tags, #fzov .fz-eyes').forEach(e => { e.style.transition = 'opacity .4s'; e.style.opacity = 0; });
+// Encuadrar las siluetas al terminar. Si hay dos o más ganadores, elegir el
+// ángulo más cercano que deje ver a cada uno, incluso en un teléfono vertical.
+const planoPodio = (st, mons) => {
+  const TH = T(), centro = new TH.Vector3(), escala = new TH.Vector3();
+  const grupo = mons.map(m => {
+    m.getWorldScale(escala);
+    const h = (m.userData.h || 1.5) * Math.abs(escala.y);
+    const w = (m.userData.w || (m.userData.h || 1.5) * .8) * Math.max(Math.abs(escala.x), Math.abs(escala.z));
+    const pos = m.getWorldPosition(new TH.Vector3());
+    pos.y += h * .55; centro.add(pos);
+    return { pos, h, r: Math.max(.4, w * (m.userData.flyer ? .85 : .64)) };
+  });
+  centro.divideScalar(grupo.length);
+  const inicio = st.camP.clone().sub(centro);
+  const base = Math.atan2(inicio.x, inicio.z);
+  let angulo = base, mejor = -Infinity;
+  for (let paso = -6; paso <= 6 && grupo.length > 1; paso++) {
+    const a = base + paso * Math.PI / 12;
+    const x = Math.cos(a), z = -Math.sin(a);
+    let margen = 1.12;
+    for (let i = 0; i < grupo.length; i++) for (let j = 0; j < i; j++) {
+      const p = grupo[i], q = grupo[j];
+      const distancia = Math.abs((p.pos.x - q.pos.x) * x + (p.pos.z - q.pos.z) * z);
+      margen = Math.min(margen, distancia / (p.r + q.r));
+    }
+    const valor = margen - .034 * Math.abs(paso);
+    if (valor > mejor) { angulo = a; mejor = valor; }
+  }
+  const frente = new TH.Vector3(Math.sin(angulo), 0, Math.cos(angulo));
+  const eje = new TH.Vector3(frente.z, 0, -frente.x);
+  const tan = Math.tan(st.cam.fov * Math.PI / 360);
+  let distancia = 3, alto = 0;
+  for (const { pos, h, r } of grupo) {
+    const delta = pos.sub(centro), lateral = Math.abs(delta.dot(eje)), cerca = delta.dot(frente);
+    const horizontal = (lateral + r) / (.86 * tan * st.cam.aspect);
+    const vertical = (Math.abs(delta.y) + h * .8 + .13 * Math.abs(cerca)) / (.89 * tan);
+    distancia = Math.max(distancia, cerca + Math.max(horizontal, vertical) + r * .4);
+    alto = Math.max(alto, h);
+  }
+  st.camAt.copy(centro);
+  st.camT.copy(centro).addScaledVector(frente, distancia);
+  st.camT.y += alto * .34 + distancia * .07;
+  return frente;
+};
+const endCine = async (pl, wi, gain, lbl, segundos = []) => { const ws = (Array.isArray(wi) ? wi : [wi]).filter(i => pl[i]), st = S.st, TH = T(), p = pl[ws[0]]; if (!p || !st || !st.s) return; st.post = null; st.render2 = null; $$('#fzov .fz-pads, #fzov .fz-tags, #fzov .fz-eyes').forEach(e => { e.style.transition = 'opacity .4s'; e.style.opacity = 0; });
   const quiet = calmMini(), pace = st.pace;
   st.pace = quiet ? 1 : .32;
   try {
@@ -1908,31 +2032,50 @@ const endCine = async (pl, wi, gain, lbl) => { const ws = (Array.isArray(wi) ? w
   const who = nm.length > 1 ? nm.slice(0, -1).join(', ') + ' y ' + nm[nm.length - 1] : nm[0];
   const title = lbl || (ws.length > 1 ? `¡Empate! ¡${who} ganan!` : `¡${who} gana!`);
   const reward = gain ? `<small>+${gain} fichas de fiesta${ws.length > 1 ? ' para cada quien' : ''}</small>` : '';
-  const mons = ws.map(i => { let m = null; st.s.traverse(o => { if (!m && o.userData && o.userData.pc === pl[i].c && o !== pl[i].obj && o.visible) m = o; }); return m; }).filter(Boolean); if (!mons.length) {
-    // Los juegos 2D no siempre exponen una ficha que la cámara pueda seguir.
+  const mons = [];
+  for (const i of ws) {
+    let m = null;
+    st.s.traverseVisible(o => {
+      if (!m && o.userData.pc && o.userData.pc === pl[i].c && o !== pl[i].obj && !mons.includes(o)) m = o;
+    });
+    if (m) mons.push(m);
+  }
+  if (mons.length !== ws.length) {
+    // Si una ficha ya salió de escena, dar el resultado completo en el cartel.
     jingle('gana');
     await banner(title + reward, 1800);
     return;
   }
-  // caras: los ganadores con estrellitas en los ojos; los demás se ponen tristes un momento
-  { const wc = ws.map(i => pl[i].c); st.s.traverse(o => { const u = o.userData; if (u && u.mood && u.pc) u.mood(wc.includes(u.pc) ? 'win' : 'sad', 4.5); }); }
-  const at = mons.reduce((v, m) => v.add(m.getWorldPosition(new TH.Vector3())), new TH.Vector3()).multiplyScalar(1 / mons.length), spread = mons.reduce((d, m) => Math.max(d, m.getWorldPosition(new TH.Vector3()).distanceTo(at)), 0), a0 = st.camAt.clone(), tgt = at.clone().setY(at.y + .75), sideV = st.camP.clone().sub(at).setY(0); if (sideV.lengthSq() < .01) sideV.set(0, 0, 1); sideV.normalize();
-  const p0 = st.camP.clone(), p1 = at.clone().addScaledVector(sideV, 3.6 + spread * 1.6).setY(at.y + 1.6 + spread * .4);
-  const facing = mons.map(m => {
-    const q = new TH.Quaternion(); m.parent.getWorldQuaternion(q);
-    const f = new TH.Vector3(0, 0, 1).applyQuaternion(q);
-    const from = m.rotation.y;
-    m.userData.noFace = true;
-    return [from, angTo(from, Math.atan2(sideV.x, sideV.z) - Math.atan2(f.x, f.z))];
+  const plata = segundos.map(i => pl[i].c);
+  st.s.traverseVisible(o => {
+    const u = o.userData;
+    if (u.mood && u.pc) u.mood(mons.includes(o) ? 'win' : plata.includes(u.pc) ? 'smile' : 'sad', 3.5);
   });
-  await st.tween(quiet ? 320 : 1050, k => {
-    if (!quiet) {
-      st.camAt.lerpVectors(a0, tgt, k); st.camT.lerpVectors(p0, p1, k); st.camP.copy(st.camT);
+  {
+    const lado = planoPodio(st, mons);
+    const giros = mons.map(m => {
+      const q = new TH.Quaternion();
+      m.parent.getWorldQuaternion(q).invert();
+      const eje = lado.clone().applyQuaternion(q);
+      const desde = m.rotation.y;
+      return { desde, hasta: angTo(desde, Math.atan2(eje.x, eje.z)), libre: m.userData.noFace };
+    });
+    mons.forEach(m => { m.userData.noFace = true; });
+    try {
+      await enlaceCamara(st, 860, k => mons.forEach((m, i) => {
+        const { desde, hasta } = giros[i];
+        m.rotation.y = desde + (hasta - desde) * k;
+      }));
+    } finally {
+      mons.forEach((m, i) => { m.userData.noFace = giros[i].libre; });
     }
-    mons.forEach((m, i) => { const [a,b] = facing[i]; m.rotation.y = a + (b - a) * k; });
-  }, miniEase);
+  }
   if (!S || S.st !== st) return;
-  mons.forEach(m => act(m, 'cheer', 3)); jingle('gana');
+  mons.forEach(m => {
+    const u = m.userData, gesto = u.pj === 'neko' ? 'triunfoL' : 'triunfoR';
+    act(m, u.has && u.has(gesto) ? gesto : 'cheer', 2.4);
+  });
+  jingle('gana');
   // Dejar ver el inicio del gesto antes de presentar el nombre.
   await sleep(260);
   if (!S || S.st !== st) return;
@@ -1947,7 +2090,7 @@ const boardBack = async (winners, skip, panel) => {
   const game = S, st = S.st, quiet = calmMini();
   const players = winners.map(i => game.pl[i]).filter(p => p && p.obj);
   const reveal = async () => {
-    panel.remove();
+    panel?.remove();
     if (S !== game) return;
     if (!skip) { st.render2 = null; st.setScene(game.board); }
     if (!players.length) { focus(0, 18, 22); return; }
@@ -1955,24 +2098,32 @@ const boardBack = async (winners, skip, panel) => {
     for (const p of players.slice(1)) at.add(p.obj.position);
     at.multiplyScalar(1 / players.length);
     const radius = Math.max(...players.map(p => p.obj.position.distanceTo(at)));
+    // La cortinilla cubre el cambio de escena. Descartar la inercia del
+    // minijuego para no arrastrar el punto de mira desde el campo anterior.
     const zoom = st.portrait ? .78 : 1;
-    const look = d => st.look(at, (9.2 + d) * zoom + radius * 2, (7.6 + d) * zoom + radius * 1.6);
-    look(0);
-    if (!skip && !quiet) {
-      const dest = st.camT.clone();
-      look(7); const start = st.camT.clone(); st.camP.copy(start);
-      look(0);
-      await st.tween(1120, k => {
-        st.camT.lerpVectors(start, dest, k); st.camP.copy(st.camT);
-      }, miniEase);
-    } else if (!skip) st.camP.copy(st.camT);
+    st.look(at, 9.2 * zoom + radius, 7.6 * zoom + radius * .8);
+    const tan = Math.tan(st.cam.fov * Math.PI / 360) * Math.min(1, st.cam.aspect);
+    const margen = (radius + 1.45) / (.86 * tan) + radius;
+    const eje = st.camT.clone().sub(at);
+    const distancia = Math.max(eje.length(), margen);
+    eje.normalize();
+    st.camT.copy(at).addScaledVector(eje, distancia);
+    if (!skip) {
+      st._lift = 0;
+      if (st._la) st._la.copy(at);
+      st.camP.copy(st.camT);
+      if (!quiet) {
+        st.camP.addScaledVector(eje, 6.2);
+        await enlaceCamara(st, 920);
+      }
+    }
     if (S !== game) return;
     players.forEach(p => {
-      act(p.obj, 'jump', 1.1);
-      st.burst(p.obj.position.clone().setY(p.obj.position.y + 2), ['#ffd45a', '#fff'], 12, { spd: 3 });
+      act(p.obj, players.length > 1 ? 'cheer' : 'jump', 1.1);
+      if (!quiet) st.burst(p.obj.position.clone().setY(p.obj.position.y + 2), ['#ffd45a', '#fff'], 12, { spd: 3 });
     });
     sfx.coin(3);
-    await sleep(skip ? 420 : 980);
+    await sleep(skip || quiet ? 420 : 740);
   };
   if (skip) return reveal();
   await wipe(reveal, window.KCINE && !window.KCINE.off() ? 'tablero' : 'Fiesta');
@@ -2085,19 +2236,22 @@ const saludoVecino = i => {
     if (t === 1 || S !== partida || S.cur !== i || jugador.parent !== st.s || vecino.parent !== st.s) return termina();
     anima(t); responde(t);
   });
-  return termina;
+  return { termina, vecino };
 };
 const turnOf = async (i) => {
-  S.cur = i; S.who = i; S.miInfo = null; hud(); const p = S.pl[i]; focus(i); S.fastCpu = p.kind !== 'human' && !S.test && !(G.FZ_RITMO && G.FZ_RITMO.off());
+  S.cur = i; S.who = i; S.miInfo = null; hud(); const p = S.pl[i]; S.fastCpu = p.kind !== 'human' && !S.test && !(G.FZ_RITMO && G.FZ_RITMO.off());
   if (K.VOZ) setTimeout(() => S && K.VOZ.pl(p, 'turno'), 250); /* «My turn!», «Okay!»… con su voz (voces.js) */
-  const finSaludo = saludoVecino(i);
-  try { await banner(`<span class="dot" style="background:${COLS[i]}"></span> Turno de <b>${esc(p.name)}</b>`, 1000, 'nb'); } finally { if (finSaludo) finSaludo(); }
+  const saludo = saludoVecino(i);
+  planoFicha(i, saludo?.vecino);
+  try { await banner(`<span class="dot" style="background:${COLS[i]}"></span> Turno de <b>${esc(p.name)}</b>`, 1000, 'nb turno'); } finally { saludo?.termina(); }
   const nd = await useItem(i); if (!S) return;
   const { n, num } = await rollDice(i, nd);
   if (!S || !num) return; await walk(i, n, num); if (!S) return; if (num.userData.dice) { const dd = num.userData.dice; num.userData.dice = null; await diceAway(dd); } if (n <= 0) num.userData.off(); placeAll();
   await sealToll(i); if (!S) return;
   if (G.FZ_MECA && !S.forceTile) { await G.FZ_MECA.land(i, mecA()); if (!S) return; } // mecánica única del tablero (fiesta-mecanica.js)
-  const t = S.forceTile || S.nodes[p.pos].k; await sleep(250); if (G.FZ_JUICE) { G.FZ_JUICE.label(t); await sleep(590); } // nombre de la casilla con brillo
+  const t = S.forceTile || S.nodes[p.pos].k;
+  if (t === 'blue' || t === 'jct' || t === 'start' || t === 'red') planoFicha(i, null, true);
+  await sleep(250); if (G.FZ_JUICE) { G.FZ_JUICE.label(t); await sleep(590); } // nombre de la casilla con brillo
   const F5 = S.fin5 || {}; if (t === 'blue' || t === 'jct' || t === 'start') { p.sx.blue++; addF(i, 1); act(p.obj, Math.random() < .5 ? 'cheer' : 'jump', 1.6); } else if (t === 'red') { p.sx.bad++; addF(i, F5.red ? -2 : -3); p.obj.userData.amp = 1.8; act(p.obj, 'fall'); setTimeout(() => p.obj.userData.amp = 1, 1500); }
   else if (t === 'flip') { S.rev = !S.rev; sfx.event(); S.st.burst(p.obj.position.clone().setY(1.5), ['#7c4dff', '#fff', '#3dd6ff'], 40, { spd: 5 }); await banner(`🔄 <b>¡REVERSA!</b><small>${S.rev ? 'Ahora todos avanzan hacia el otro lado' : 'Todos vuelven a avanzar como al principio'}</small>`, 1800); S.pl.forEach(q => act(q.obj, 'jump', 1)); hud(); }
   else if (t === 'vs') await vsSpace(i);
@@ -2371,7 +2525,7 @@ const miniRound = async () => {
   { const EQ = G.FZ_EQ, tp = EQ ? (S.forceTeam ? EQ.force(S, S.forceTeam) : !S.forceMini && !S.test ? EQ.plan(S) : null) : null; if (tp) return teamRound(tp); }
   if (!S.bag || !S.bag.length) { S.bag = Object.keys(MINI).filter(k => k !== S.lastMini).sort(() => Math.random() - .5); } const k = S.forceMini || S.bag.pop(), M = MINI[k]; S.lastMini = k;
   if (!S.test) await miniTime(k, M); const skip = await miniIntro(M, S.pl, S.test ? '🧪 PRUEBA · GRUPO' : 'MINIJUEGO') === 'skip';
-  let order; const pts = premiosGrupo(S.pl.length); let rk = []; if (skip) { order = simOrder(S.pl); rk = order.map((i, k) => k); S.miInfo = null; } else { S.st.orbOn = false; $('#fzrc').hidden = true; minOn(1, M); try { order = (await wipe(() => M.run(S), '🎮')) || S.pl.map((p, i) => i); const sc = Array.isArray(order.sc) && order.sc.length === order.length ? order.sc : null; rk = order.map((i, k) => k); if (sc) for (let k = 1; k < order.length; k++) if (sc[k] === sc[k - 1]) rk[k] = rk[k - 1]; repartirEmpates(pts, rk); try { await endCine(S.pl, order.filter((i, k) => rk[k] === 0), pts[0] * (S.fin5 && S.fin5.dbl ? 2 : 1)); } catch (e) { console.error(e); } } finally { minOn(0); } S.st.orbOn = true; S.miInfo = null; }
+  let order; const pts = premiosGrupo(S.pl.length); let rk = []; if (skip) { order = simOrder(S.pl); rk = order.map((i, k) => k); S.miInfo = null; } else { S.st.orbOn = false; $('#fzrc').hidden = true; minOn(1, M); try { order = (await wipe(() => M.run(S), '🎮')) || S.pl.map((p, i) => i); const sc = Array.isArray(order.sc) && order.sc.length === order.length ? order.sc : null; rk = order.map((i, k) => k); if (sc) for (let k = 1; k < order.length; k++) if (sc[k] === sc[k - 1]) rk[k] = rk[k - 1]; repartirEmpates(pts, rk); try { await endCine(S.pl, order.filter((i, k) => rk[k] === 0), pts[0] * (S.fin5 && S.fin5.dbl ? 2 : 1), null, order.filter((i, k) => rk[k] === 1)); } catch (e) { console.error(e); } } finally { minOn(0); } S.st.orbOn = true; S.miInfo = null; }
   const mulR = S.fin5 && S.fin5.dbl ? 2 : 1; const res = G.FZ_RES && !G.FZ_RES.off() ? G.FZ_RES.show({ skip, dbl: mulR > 1, rows: order.map((i, k) => ({ name: S.pl[i].name, c: S.pl[i].c, color: COLS[i], rank: rk[k] ?? k, pts: (pts[rk[k] ?? k] || 0) * mulR })) }) : ovl(`<div class="modal center fz-mi"><h2>🏁 Resultados${skip ? ' <small>⏭ saltado</small>' : ''}</h2>${order.map((i, k) => `<div class="fz-rk" style="--c:${COLS[i]}"><em>${(rk[k] ?? k) + 1}°</em><img src="${img(S.pl[i].c)}" alt=""><b>${esc(S.pl[i].name)}</b><span>+${(pts[rk[k] ?? k] || 0) * (S.fin5 && S.fin5.dbl ? 2 : 1)} 🎉</span></div>`).join('')}<button class="btn wide" id="ok">Seguir</button></div>`);
   if (!G.FZ_RES || G.FZ_RES.off()) sfx.fan();
   const mul = S.fin5 && S.fin5.dbl ? 2 : 1; order.forEach((i, k0) => { const k = rk[k0] ?? k0, g = (pts[k] || 0) * mul; S.pl[i].f += g; S.pl[i].sx.miniF += g; if (k === 0) { S.pl[i].sx.mini1++; } if (k0 === order.length - 1 && k !== 0) S.pl[i].sx.miniL++; }); hud();
