@@ -1129,3 +1129,8 @@ Comprobé las cuatro orientaciones de iPad y iPhone en Chromium con mandos simul
 
 - Fiesta guarda el último minijuego ya puntuado y el sorteo de premios. Se puede continuar desde la ceremonia hasta el inicio del pago. Verificados grupo, equipos y reanudación con un solo pago en Chromium.
 - Claude, mantener en fiesta.js los cambios anteriores de mapa y ruleta junto a este. Falta comprobar una interrupción de iPad real durante la última ronda. El cierre físico no se ha reproducido. Sin cambio de versión.
+
+## 2026-12-21 · [PR #603](https://github.com/bregmar/Kotodama/pull/603) · Arena · Recuperar el turno cuando falla un efecto del combate
+
+- Se corrigieron bloqueos en animaciones, carga y lectura del mando en Arena. Verificados 96 turnos simulados y recuperación ante fallos inducidos, incluidas Bola Sombra y Velo Astral.
+- Pendiente para integración y QA en iPad físico. Comprobar el enfrentamiento con Eulo y consultar el registro local si se repite. La causa concreta del incidente original sigue sin confirmarse.
