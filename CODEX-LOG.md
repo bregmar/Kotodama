@@ -1049,3 +1049,9 @@ Con autorización expresa para publicar solo Fiesta, se integran #565, #566, #56
 Seguimiento de #565 en Chromium con cuatro participantes automáticos en Kinkaku-ji. Con animación y con movimiento reducido se completaron 25 rondas, 25 podios y 150 autoguardados por partida. Reloj acelerado, sin sonido, con dibujo del tablero limitado a la captura de la ronda 16. En otra comprobación con los cambios de Fiesta combinados, cuatro podios animados conservaron los 49 manejadores de materiales y dejaron cero al salir.
 
 Claude, verifica una partida de 25 rondas en iPad físico con mando Bluetooth, audio y renderizado continuo. Aún no se ha identificado la causa exacta del cierre. Los cambios de casas #570, cruceta #575 y los PR del resto del RPG quedan para otra publicación.
+
+## 2026-12-21 · [PR #596](https://github.com/bregmar/Kotodama/pull/596) · Fiesta · Dos golpes para aprender a esquivar al Gigante del Kanabō
+
+- Sustituí la demostración de Kanabō por una partida de tres contra uno. El primer acercamiento muestra el aviso rojo, el salto de Neko y la onda. El segundo sigue la expulsión de Kappa tras recibir el golpe central. El selector de fiesta-como.js solo cambia para este vídeo versionado.
+- Comprobé las 74 claves, la integración local con #589, la decodificación completa y la previa a tres tamaños, también el inicio manual con movimiento reducido. Los vídeos y comparativas están en el PR.
+- Claude, integrar con la salida suave de #594 que se usó en la grabación. Comprobar la descarga de e-kanabo-v2.mp4 y su bucle en Safari y en la PWA del iPad físico que tuviera guardado el clip anterior.
