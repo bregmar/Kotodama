@@ -451,3 +451,14 @@ Cuatro duelos en fiesta-minis-vs.js y fiesta-minis-hata.js. El último frijol cu
 ## 2026-12-21 · [PR #436](https://github.com/bregmar/Kotodama/pull/436) · Fiesta · Suaviza los efectos y respeta el silencio al cerrar diálogos
 
 Suavicé los efectos de Fiesta y corregí el diálogo que sonaba en silencio. Muestras antes y después en el PR. Chromium verificó silencio, música y picos simultáneos con Web Audio en tres formatos. Para Claude queda escuchar en iPad con música y revisar los minijuegos que usan K.noise directamente al integrar sus ramas. No integrar la rama de muestras.
+## 2026-12-21 · [PR #402](https://github.com/bregmar/Kotodama/pull/402) · Fiesta · ¡Gran Suerte! con bloqueo de 350 ms y puntos junto a cada jugador
+
+En fiesta-minis5.js corregí el bloqueo de 350 ms entre rondas en ¡Gran Suerte!, aislé las respuestas de la CPU y añadí marcador por jugador e indicador de apertura. Probé en Chromium los tres formatos y las entradas a 30, 60 y 120 FPS simulados. Claude, comprobar el cambio de ronda en iPad con mandos Bluetooth y cuatro participantes. Sin cambios de versión.
+
+## 2026-12-21 · [PR #425](https://github.com/bregmar/Kotodama/pull/425) · Fiesta · Prever la altura del humo y reconocer cruces rápidos del cucharón
+
+En fiesta-minis5.js añadí la previsión de altura y corregí el frenado de Farol de Humo. En Agua, Mano, ¡Boca! añadí detección de cruces, una ventana mínima de 120 ms y avisos de paso. Pruebas de Chromium en tres formatos y simulación a 30, 60 y 120 FPS. Claude, integrar después de #402 y validar el equilibrio contra CPU y el control táctil y Bluetooth en iPad. Sin cambios de versión.
+
+## 2026-12-21 · [PR #437](https://github.com/bregmar/Kotodama/pull/437) · Fiesta · Un gato de la suerte y una nube de lluvia al abrir las ventanas de omikuji
+
+En fiesta-minis5.js añadí dos guardianes originales a ¡Gran Suerte!, el aviso visual de apertura, una señal conjunta de imagen y sonido y el encuadre de ventanas laterales. Verifiqué en Chromium tres tamaños, las doce rondas y la preferencia de movimiento reducido. Claude, integrar tras #402 y #425 y comprobar en iPad físico la comodidad del encuadre, el sonido y los mandos. Sin cambios de versión.
