@@ -26,6 +26,10 @@ if (!document.getElementById('fzpr-css')) { const s = document.createElement('st
 .fzp-track-omikuji{top:calc(env(safe-area-inset-top) + 166px)}
 }
 @media(prefers-reduced-motion:no-preference){.fzp-track i{transition:transform .18s ease-out}}
+.fzp-snip,.fzp-controller{position:absolute;pointer-events:none;z-index:7}
+.fzp-snip{height:clamp(52px,7vmin,90px);aspect-ratio:1;border:4px solid #ffdc48;box-shadow:inset 0 0 0 2px #63370f,0 0 0 2px #63370f,0 0 0 5px #fff;border-radius:50%;transform:translate(-50%,-50%)}
+.fzp-controller{bottom:calc(env(safe-area-inset-bottom) + 14px);right:calc(env(safe-area-inset-right) + 14px);padding:4px 8px;border:2px solid #ffe6a9;border-radius:20px;background:#172341ef;line-height:0}
+.fzp-controller svg{height:clamp(32px,5vmin,48px);width:auto}
 .fzp-box{position:absolute;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:10px;flex-wrap:wrap;padding:0 10px;z-index:6;pointer-events:none}
 .fzp-box button{pointer-events:auto;min-width:74px;height:74px;border-radius:20px;border:4px solid #fff;background:linear-gradient(#fff8ec,#ffe2b8);font:800 30px/1 'Baloo 2',system-ui;color:#5a2a12;box-shadow:0 6px 0 #c98a4a,0 10px 18px #0004;touch-action:manipulation}
 .fzp-box button:active,.fzp-box button.hit{transform:translateY(4px);box-shadow:0 2px 0 #c98a4a}
@@ -347,9 +351,65 @@ SOLO.grulla = { n: 'Grulla Express', e: '🕊️', noDress: true, d: 'En Japón 
       upd(); await sleep(300); }
     pad.off(); big.remove(); tg.rm(); if (CT) setTimeout(() => CT.forEach(t => t.dispose()), 3000); return finish(C, mon, good / (TOT - 2), `${cranes}/5 grullas · ${good}/${TOT} pliegues`); } };
 
+// Como en el juego de los ojos, el control se asigna a su puesto del
+// tablero. En un premio ese puesto no tiene por qué ser el primero.
+G.FZ_GPMAP = Object.assign(G.FZ_GPMAP || {}, {
+  's:bonsai': { a: 'Elige el brote', b: ['Corta'] },
+  's:shodo': { s: 'Guía el pincel', b: ['Mantén para pintar'] }
+});
+const mandoDe = S0 => {
+  const player = S0.pl[0], tablero = G._fz && G._fz();
+  const i = (tablero || S0).pl.indexOf(player);
+  if (i < 0 || bot(S0) || player.dev || !navigator.getGamepads || !G.GP) return null;
+  const previous = G._gpOwn;
+  const owns = j => i === j;
+  const on = b => !!b && (b.pressed || b.value > .5);
+  G._gpOwn = owns;
+  let used = true, lastIndex, badge, family;
+  return {
+    read() {
+      const list = navigator.getGamepads();
+      let gp, k = 0;
+      for (const p of list) if (p && G.GP.playerOf(k++) === i) { gp = p; break; }
+      if (!gp) {
+        lastIndex = undefined;
+        if (badge) badge.hidden = true;
+        return null;
+      }
+      if (gp.index !== lastIndex) { lastIndex = gp.index; used = true; }
+      const b = gp.buttons, ax = gp.axes;
+      let x = ax[0] || 0, y = ax[1] || 0;
+      if (on(b[14])) x = -1;
+      if (on(b[15])) x = 1;
+      if (on(b[12])) y = -1;
+      if (on(b[13])) y = 1;
+      const len = Math.hypot(x, y);
+      if (len < .22) x = y = 0;
+      else if (len > 1) { x /= len; y /= len; }
+      const held = on(b[0]) || on(b[1]) || on(b[2]) || on(b[3]);
+      const press = held && !used;
+      used = held;
+      if (G.FZ_GPSVG && G.GP.famOf) {
+        const f = G.GP.famOf(gp);
+        if (!badge) badge = div('fzp-controller');
+        if (family !== f) {
+          family = f;
+          badge.innerHTML = G.FZ_GPSVG.dpadSvg('UDLR') + G.FZ_GPSVG.one(0, f);
+        }
+        badge.hidden = false;
+      }
+      return { x, y, held, press };
+    },
+    close() {
+      if (G._gpOwn === owns) G._gpOwn = previous;
+      if (badge) badge.remove();
+    }
+  };
+};
+
 // ================= 7) Tijeras de Bonsái — tocar los brotes =================
 SOLO.bonsai = { n: 'Tijeras de Bonsái', e: '🌳', noDress: true, d: 'El maestro de bonsái necesita ayuda. Le salen <b>brotes locos</b> verdes al arbolito: <b>tócalos</b> para cortarlos antes de que crezcan. ¡Pero no cortes las <b>flores</b>! Cada flor resta un punto y medio. Tienes 22 segundos.', how: () => '👆 Toca los brotes',
-  run: async (S0, premio = () => {}) => { const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#dff3e0', '#eef9ee', '#fffaf0'], 0xcfc6b4, false, 'haru', { fujiTh: -.25, parts: false }); dojo(sc, lx); const PA = G.FZ_PRA, PB = PA ? PA.bag() : null; if (PA) PA.lacTable(PB, sc, 3, 1.6, 0, -.3); else table(sc, 3, 1.6, 0, -.3);
+  run: async (S0, premio = () => {}, mando) => { const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#dff3e0', '#eef9ee', '#fffaf0'], 0xcfc6b4, false, 'haru', { fujiTh: -.25, parts: false }); dojo(sc, lx); const PA = G.FZ_PRA, PB = PA ? PA.bag() : null; if (PA) PA.lacTable(PB, sc, 3, 1.6, 0, -.3); else table(sc, 3, 1.6, 0, -.3);
     const PADS = [[-.7, 2.05, -.3], [.75, 1.9, -.3], [0, 2.45, -.3], [-.35, 1.65, -.1], [.4, 2.25, -.15], [.95, 2.3, -.3], [-.9, 2.5, -.3]];
     if (PA) PA.bonsai(PB, sc, PADS); else { const pot = mesh(new TH.BoxGeometry(1.8, .35, .9), Mt(0x2b4a7a, { roughness: .3 })); pot.position.set(0, .86, -.3); sc.add(pot); const soil = mesh(new TH.BoxGeometry(1.7, .04, .8), Mt(0x5a3a20)); soil.position.set(0, 1.04, -.3); sc.add(soil);
     const trunk = [[0, 1.05, -.3, .12, .9, .3], [.18, 1.75, -.3, .09, .7, -.9], [-.1, 1.85, -.3, .08, .6, 1.1]]; trunk.forEach(([x, y, z, r, h, rz]) => { const c = mesh(new TH.CylinderGeometry(r * .7, r, h, 8), Mt(0x6b4423)); c.position.set(x, y + h / 2 - .1, z); c.rotation.z = rz * .5; sc.add(c); });
@@ -381,6 +441,40 @@ SOLO.bonsai = { n: 'Tijeras de Bonsái', e: '🌳', noDress: true, d: 'El maestr
     const snip = (it) => { it.dead = true; if (it.flower) { oops++; C.sfx.lose(); act(mon, 'fall', 1); st.burst(it.o.position.clone(), ['#ffb3c8', '#fff'], 14, { spd: 2 }); sc.remove(it.o); }
       else { cut++; C.tone(1400, 0, .05, 'square', .04); C.tone(900, .05, .06, 'square', .04); st.burst(it.o.position.clone(), ['#9be37a', '#fff'], 10, { spd: 2.5, size: .3 }); if (cut % 4 === 0) act(mon, 'cheer', .8); const o = it.o, p0 = o.position.clone(), sx = rnd(-1, 1);
         st.tween(600, e => { o.position.set(p0.x + sx * e, p0.y + Math.sin(e * Math.PI) * .4 - e * 1.2, p0.z + e * .5); o.rotation.z = e * 6; }).then(() => sc.remove(o)); if (SC) { SC.g.visible = true; SC.g.position.copy(p0).add(new TH.Vector3(.12, -.05, .45)); SC.g.rotation.set(-.2, 0, .5); scT = .3; } else { const sc2 = C.emojiSprite('✂️', .5); sc2.position.copy(p0); sc.add(sc2); setTimeout(() => sc.remove(sc2), 250); } } upd(); };
+    // El aro salta al brote más cercano en la dirección elegida. Incluye las
+    // flores. El tamaño y la caducidad son iguales al apuntar con el dedo.
+    let focus = null, repeat = 0, direction = '';
+    const ring = mando && div('fzp-snip');
+    if (ring) ring.hidden = true;
+    const cursor = dt => {
+      const pad = mando.read();
+      if (!pad) { ring.hidden = true; focus = null; return; }
+      const available = it => !it.dead && it.t >= .15;
+      if (!focus || !available(focus)) focus = items.find(available);
+      if (!focus) { ring.hidden = true; return; }
+      const dx = Math.round(pad.x), dy = Math.round(pad.y);
+      const key = dx + ',' + dy;
+      repeat -= dt;
+      if ((dx || dy) && (direction !== key || repeat <= 0)) {
+        let next = focus, best = Infinity;
+        for (const it of items) {
+          if (!available(it) || it === focus) continue;
+          const x = it.o.position.x - focus.o.position.x, y = focus.o.position.y - it.o.position.y;
+          if (dx * x + dy * y <= 0) continue;
+          const cost = Math.hypot(x, y) + Math.abs(dx * y - dy * x);
+          if (cost < best) { best = cost; next = it; }
+        }
+        if (next !== focus) C.tone(560, 0, .05, 'sine', .035);
+        focus = next;
+        repeat = .28;
+      }
+      direction = key;
+      if (pad.press) { snip(focus); ring.hidden = true; return; }
+      v.copy(focus.o.position).project(st.cam);
+      ring.style.left = (v.x + 1) * 50 + '%';
+      ring.style.top = (1 - v.y) * 50 + '%';
+      ring.hidden = false;
+    };
     const onTap = (e) => { if (done || e.target.closest && e.target.closest('button')) return; const r = st.r.domElement.getBoundingClientRect(); let best = null, bd = 64;
       items.forEach(it => { if (it.dead || it.t < .15) return; it.o.getWorldPosition(v); v.project(st.cam); const sx = r.left + (v.x + 1) / 2 * r.width, sy = r.top + (1 - v.y) / 2 * r.height, d = Math.hypot(sx - e.clientX, sy - e.clientY); if (d < bd) { bd = d; best = it; } });
       if (best) snip(best); else C.tone(300, 0, .05, 'sine', .03); };
@@ -390,17 +484,18 @@ SOLO.bonsai = { n: 'Tijeras de Bonsái', e: '🌳', noDress: true, d: 'El maestr
         if (it.t > it.life) { it.dead = true; sc.remove(it.o); if (!it.flower) { missed++; C.tone(200, 0, .1, 'sine', .04); } } });
       for (let k = items.length - 1; k >= 0; k--) if (items[k].dead) items.splice(k, 1);
       if (SC && scT > 0) { scT -= dt; SC.open(Math.max(0, Math.min(1, (scT - .1) / .2))); if (scT <= 0) SC.g.visible = false; }
+      if (mando) cursor(dt);
       const green = items.some(it => !it.flower && it.t >= .15);
       premio((cut - oops * 1.5) / 18, green ? '¡Corta verde!' : items.length ? 'Cuida la flor' : 'Mira el árbol', green);
       if (bot(S0) && Math.random() < dt * 1.1) { const it = items.find(i => !i.dead && i.t > .3 && (!i.flower || Math.random() < .05)); if (it) snip(it); } return t > 22; });
-    done = true; removeEventListener('pointerdown', onTap, true); ck.rm(); items.forEach(it => sc.remove(it.o)); tg.rm(); return finish(C, mon, (cut - oops * 1.5) / 18, `¡Cortaste ${count(cut, 'brote')}${oops ? ` (y ${oops} flor${oops === 1 ? '' : 'es'})` : ''}!`); } };
+    done = true; if (ring) ring.remove(); removeEventListener('pointerdown', onTap, true); ck.rm(); items.forEach(it => sc.remove(it.o)); tg.rm(); return finish(C, mon, (cut - oops * 1.5) / 18, `¡Cortaste ${count(cut, 'brote')}${oops ? ` (y ${oops} flor${oops === 1 ? '' : 'es'})` : ''}!`); } };
 
 // ================= 8) Pincel Maestro — caligrafía shodō =================
 const KJ = [['一', 'ichi', 'uno', [[[.14, .5], [.86, .5]]]], ['十', 'jū', 'diez', [[[.14, .45], [.86, .45]], [[.5, .12], [.5, .9]]]], ['人', 'hito', 'persona', [[[.52, .12], [.46, .48], [.14, .88]], [[.48, .46], [.86, .88]]]],
   ['川', 'kawa', 'río', [[[.27, .18], [.25, .55], [.13, .86]], [[.5, .26], [.5, .74]], [[.78, .14], [.8, .9]]]], ['山', 'yama', 'montaña', [[[.5, .1], [.5, .82]], [[.18, .36], [.18, .82], [.82, .82]], [[.82, .36], [.82, .82]]]]];
 const samp = (pl, st = .02) => { const o = []; for (let i = 0; i < pl.length - 1; i++) { const [a, b] = [pl[i], pl[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / st)); for (let k = 0; k <= n; k++) o.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } return o; };
 SOLO.shodo = { n: 'Pincel Maestro', e: '🖌️', noDress: true, d: 'Esto es <b>shodō</b>, la caligrafía japonesa. Con el dedo, <b>pinta encima de la guía gris</b> cada trazo, empezando en el punto rojo. Mientras más parejo, más tinta dorada. ¡Son 5 kanji fáciles y aprendes qué significan!', how: () => '✍️ Pinta sobre la guía',
-  run: async (S0, premio = () => {}) => { const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#f4ead2', '#faf3e4', '#fffaf2'], 0xd9cb8e, false, 'yuki', { fujiTh: .2, parts: 'snow', area: [10, 7, 10], c: new (T().Vector3)(0, 0, -12), floorCol: '#eef1f6', groundCol: '#f2f4f8' }); dojo(sc, lx); const PA = G.FZ_PRA, PB = PA ? PA.bag() : null; if (PA) PA.shodoDesk(PB, sc, 0, .3); else table(sc, 2.4, 1.2, 0, .3);
+  run: async (S0, premio = () => {}, mando) => { const { sc, mon, C, F, TH, st, lx } = await scene(S0, ['#f4ead2', '#faf3e4', '#fffaf2'], 0xd9cb8e, false, 'yuki', { fujiTh: .2, parts: 'snow', area: [10, 7, 10], c: new (T().Vector3)(0, 0, -12), floorCol: '#eef1f6', groundCol: '#f2f4f8' }); dojo(sc, lx); const PA = G.FZ_PRA, PB = PA ? PA.bag() : null; if (PA) PA.shodoDesk(PB, sc, 0, .3); else table(sc, 2.4, 1.2, 0, .3);
     mon.position.set(-1.9, 0, 1); mon.rotation.y = Math.PI * .8; st.look(new TH.Vector3(0, 1.2, 0), 5, 2); st.camP.copy(st.camT);
     const wrap = div(PA ? 'fzpa-sheet' : 'fzp-paper', ''); if (!PA) wrap.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-40%);z-index:6;background:#fffdf5;border-radius:10px;box-shadow:0 10px 30px #0004;border:8px solid #6b4423;touch-action:none';
     const S = Math.round(Math.min(innerWidth * .82, innerHeight * .58, 460)), cv = document.createElement('canvas'), dpr = Math.min(2, devicePixelRatio || 1); cv.width = cv.height = S * dpr; cv.style.cssText = `width:${S}px;height:${S}px;display:block;touch-action:none`; let felt = wrap; if (PA) { felt = document.createElement('div'); felt.className = 'felt'; wrap.appendChild(felt); } felt.appendChild(cv); const g = cv.getContext('2d'); g.scale(dpr, dpr);
@@ -411,6 +506,33 @@ SOLO.shodo = { n: 'Pincel Maestro', e: '🖌️', noDress: true, d: 'Esto es <b>
     // Una sola punta de pincel. Si iOS cancela el gesto, permite repetir
     // sin consumir el trazo ni mezclar coordenadas de otra mano.
     let pts = null, pointer = null, res = null;
+    // Cada trazo arranca en el punto rojo. El jugador decide la forma,
+    // la longitud y el momento de levantar la punta, igual que con el dedo.
+    let fromPad = false;
+    const pen = dt => {
+      const pad = mando.read();
+      if (pointer !== null || res || !guide) return;
+      if (!pad) {
+        if (fromPad) { fromPad = false; pts = null; tip(null); paint(); }
+        return;
+      }
+      if (pad.press) { fromPad = true; pts = [guide[0].slice()]; ink(); }
+      if (!fromPad) return;
+      if (!pad.held) {
+        fromPad = false;
+        tip(null);
+        if (pts.length > 2) res = pts;
+        else { pts = null; paint(); }
+        return;
+      }
+      if (pad.x || pad.y) {
+        const p = pts[pts.length - 1], step = .52 * Math.min(.07, dt);
+        const axis = x => Math.max(0, Math.min(1, x));
+        const x = axis(p[0] + pad.x * step), y = axis(p[1] + pad.y * step);
+        if (Math.hypot(x - p[0], y - p[1]) >= .001) { pts.push([x, y]); ink(); }
+      }
+    };
+
     const mv = e => {
       if (e.pointerId !== pointer) return;
       const r = cv.getBoundingClientRect();
@@ -418,7 +540,7 @@ SOLO.shodo = { n: 'Pincel Maestro', e: '🖌️', noDress: true, d: 'Esto es <b>
       ink();
     };
     cv.addEventListener('pointerdown', e => {
-      if (!guide || res || pointer !== null || bot(S0)) return;
+      if (!guide || res || fromPad || pointer !== null || bot(S0)) return;
       pointer = e.pointerId;
       if (cv.setPointerCapture) cv.setPointerCapture(pointer);
       pts = [];
@@ -446,7 +568,7 @@ SOLO.shodo = { n: 'Pincel Maestro', e: '🖌️', noDress: true, d: 'Esto es <b>
       for (let j = 0; j < strokes.length && !timeUp; j++) { premio((qs.reduce((a, b) => a + b, 0) / KJ.length - .35) / .5, 'Trazo ' + (j + 1) + '/' + strokes.length);
         guide = strokes[j]; num = j + 1; pts = null; res = null; paint();
         if (bot(S0)) { await sleep(rnd(400, 900)); const sp = samp(guide, .03), nz = rnd(.01, .03), ox = rnd(-.06, .06), oy = rnd(-.06, .06); pts = []; for (const [x, y] of sp) { pts.push([x + ox + rnd(-nz, nz), y + oy + rnd(-nz, nz)]); ink(); await sleep(25); } res = pts; tip(null); }
-        await F.runLoop(st, () => res || timeUp); if (!res) break; const q = grade(guide, res); sum += q; done.push([res, q]); guide = null; paint(); C.tone(q > .7 ? 880 : 520, 0, .15, 'sine', .07); if (q > .7) st.burst(mon.position.clone().setY(1.8), ['#ffd45a', '#fff'], 8, { spd: 2 }); }
+        await F.runLoop(st, (t, dt) => { if (mando) pen(dt); return res || timeUp; }); if (!res) break; const q = grade(guide, res); sum += q; done.push([res, q]); guide = null; paint(); C.tone(q > .7 ? 880 : 520, 0, .15, 'sine', .07); if (q > .7) st.burst(mon.position.clone().setY(1.8), ['#ffd45a', '#fff'], 8, { spd: 2 }); }
       const q = sum / strokes.length; qs.push(q);
       premio((qs.reduce((a, b) => a + b, 0) / KJ.length - .35) / .5, 'Signo ' + (k + 1) + '/' + KJ.length, q > .7);
       if (done.length !== strokes.length) { partial = done.length; break; }
@@ -513,8 +635,12 @@ for (const id of ['shateki', 'kingyo', 'takoyaki', 'kakigori', 'yabusame', 'suzu
       rail.style.transform = 'scaleX(' + value / 100 + ')';
       tier.textContent = score >= .7 ? 'Premio mayor' : score >= .35 ? 'Premio menor' : 'Busca el premio';
     };
-    try { return await run.call(this, S0, update); }
-    finally { if (hud) hud.remove(); }
+    const mando = id === 'bonsai' || id === 'shodo' ? mandoDe(S0) : null;
+    try { return await run.call(this, S0, update, mando); }
+    finally {
+      if (hud) hud.remove();
+      if (mando) mando.close();
+    }
   };
 }
 
