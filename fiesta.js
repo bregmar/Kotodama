@@ -182,9 +182,9 @@ const seam = (g, si, sw, H, B, xHip, noCut, armsOnly = false) => { const side = 
   const nb = Array.from({ length: m }, () => new Set()), ix = g.index; const tri = ix ? ix.count : n;
   for (let t = 0; t + 2 < tri; t += 3) { const a = wid[ix ? ix.getX(t) : t], b = wid[ix ? ix.getX(t + 1) : t + 1], c = wid[ix ? ix.getX(t + 2) : t + 2]; nb[a].add(b).add(c); nb[b].add(a).add(c); nb[c].add(a).add(b); }
   const top = (M) => { let d = -1, dw = -1; M.forEach((w, b) => { if (w > dw) { dw = w; d = b; } }); return d; }; const rigidHead = (M) => top(M) === H && (M.get(H) || 0) >= .999 * [...M.values()].reduce((a, b) => a + b, 0);
-  // El bajo del kimono y la base de Komaun comparten triángulos entre
+  // Los bajos de los kimonos y las bases de Komaun y Fénix comparten triángulos entre
   // ambos pies. Permitir que el fundido atraviese solo esas uniones.
-  const joined = noCut && (PJK === 'geisha' || PJK === 'komaun');
+  const joined = noCut && (PJK === 'geisha' || PJK === 'komaun' || PJK === 'monje' || PJK === 'fenix');
   const lower = joined && B.map(b => /Leg|Foot|Toe/.test(b.name));
   let cur = W; for (let it = 0; it < 8; it++) { const nx = cur.map((M, v) => { if (rigidHead(M) || !nb[v].size) return M; const d = top(M); const sd = side(d), leg = joined && lower[d];
       const ok = [...nb[v]].filter(u => {
@@ -193,7 +193,7 @@ const seam = (g, si, sw, H, B, xHip, noCut, armsOnly = false) => { const side = 
       }); let edge = false; ok.forEach(u => { if (top(cur[u]) !== d) edge = true; }); // Una muñeca puede tener el mismo hueso dominante a ambos lados de una
       // arista pero pasar de 100% antebrazo a 50% cadera en un solo triángulo.
       // Difundir también esa transición sin cruzar de un lado al otro.
-      if (armsOnly && !/Arm|Hand/.test(B[d]?.name) && !ok.some(u => /Arm|Hand/.test(B[top(cur[u])]?.name))) return M;
+      if (armsOnly && !leg && !/Arm|Hand/.test(B[d]?.name) && !ok.some(u => /Arm|Hand/.test(B[top(cur[u])]?.name))) return M;
       if (!edge && (!ok.length || (!leg && !/Arm|Hand/.test(B[d]?.name)) || (M.size === 1 && !ok.some(u => cur[u].size > 1)))) return M;
       const sum = new Map(), tot = [...M.values()].reduce((a, b) => a + b, 0) || 1; const mix = leg ? .72 : .5;
       M.forEach((w, b) => sum.set(b, w / tot * (1 - mix)));
