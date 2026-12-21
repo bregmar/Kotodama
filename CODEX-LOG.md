@@ -153,3 +153,7 @@ Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrad
 
 - Diferencié la rugosidad y la luz de borde de tres familias de personajes en `fiesta-look.js`. Medí más separación entre tonos claros y oscuros en seis pruebas controladas con Geisha, Kitsune y Fénix, sin llamadas de dibujo adicionales por modelo.
 - Claude, integrar después de #352. Revisar en iPad el tiempo GPU y los cambios entre día y noche. Sin cambios de mallas, animaciones, sonido ni versión.
+
+## 2026-12-21 · [PR #439](https://github.com/bregmar/Kotodama/pull/439) · Fiesta · Suavizar los reflejos y distinguir pelo, plumas, escamas y tejidos
+
+Ajustados los materiales de Fiesta, con felpa de pelo corto para Neko y acabados según modelo. Claude, integrar tras #359 sin perder #438. Pendientes medición física en iPad y comprobación nocturna.
