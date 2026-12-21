@@ -92,57 +92,249 @@
     return false; };
   const eye = (p, x, y, face, h = 3, col = EYE, shine = WH) => { if (eyeX(p, x, y, face, h, col, shine)) return; if (face === 1) { p.line(x - 1, y, x + 1, y + 1, col); p.line(x - 1, y + 2, x + 1, y + 1, col); return; } if (face === 2) { p.set(x - 1, y + 1, col); p.set(x, y, col); p.set(x + 1, y + 1, col); return; } for (let j = 0; j < h; j++) { p.set(x, y + j, col); p.set(x + 1, y + j, col); } p.set(x, y, shine); };
 
-  // KAITO: niño samurái, kabuto rojo con kuwagata dorado, armadura roja lacada, katana
-  C.kaito = (p, q) => { const R = { red: ramp('#c8303c'), dred: ramp('#8e1f2e'), gold: ramp('#e6b444'), skin: ramp('#f3c49c'), hair: ramp('#2b2232'), blk: ramp('#2a2a3a'), steel: ramp('#d4dceb'), boot: ramp('#a8243a'), cord: ramp('#3a3c66') };
-    const X = GX, G = GY, b = q.bob, l = q.lean || 0, s = q.step || 0;
-    // pierna de atrás
-    p.cap(X - 2 + l * .3, G - 13 + b, X - 3 - s * 4, G - 4, 3, R.blk); p.rr(X - 7 - s * 4, G - 5, 7, 5, 2, R.boot);
-    // brazo de atrás
-    p.cap(X - 3 + l, G - 24 + b, X - 7 + l, G - 15 + b, 2.6, R.dred);
-    // faldón de placas (kusazuri)
-    p.poly([[X - 9 + l * .6, G - 17 + b], [X + 8 + l * .6, G - 17 + b], [X + 10 + l * .4, G - 8 + b], [X - 11 + l * .4, G - 8 + b]], R.red);
-    for (let i = 0; i < 4; i++) p.line(X - 10 + i * 6 + l * .5, G - 14 + b, X - 10 + i * 6 + l * .5, G - 9 + b, R.dred[1]);
-    p.line(X - 10 + l * .5, G - 12 + b, X + 9 + l * .5, G - 12 + b, R.gold[3]);
-    // torso (dō)
-    p.rr(X - 8 + l, G - 29 + b, 16, 14, 4, R.red);
-    for (let j = 0; j < 3; j++) p.line(X - 6 + l, G - 25 + j * 3 + b, X + 6 + l, G - 25 + j * 3 + b, R.dred[1]);
-    p.rr(X - 7 + l, G - 18 + b, 14, 3, 1, R.gold); p.ell(X + 1 + l, G - 23 + b, 2.2, 2.2, R.gold);
-    // sode (hombrera)
-    p.rr(X - 11 + l, G - 29 + b, 7, 9, 2, R.red); p.line(X - 11 + l, G - 22 + b, X - 5 + l, G - 22 + b, R.gold[3]);
-    // pierna de adelante
-    p.cap(X + 2 + l * .3, G - 13 + b, X + 3 + s * 4, G - 4, 3, R.blk); p.rr(X + s * 4, G - 5, 8, 5, 2, R.boot);
-    // cabeza
-    const hx = X + 2 + l, hy = G - 38 + b;
-    p.ell(hx, hy + 2, 10.5, 9.5, R.hair);
-    p.ell(hx, hy + 1, 10.5, 9.5, R.skin);
-    // pelo que asoma
-    p.poly([[hx - 9, hy - 3], [hx + 6, hy - 4], [hx + 8, hy - 1], [hx + 3, hy - 2], [hx + 1, hy + 1], [hx - 2, hy - 1], [hx - 9, hy + 4]], R.hair);
-    // kabuto (casco)
-    p.ell(hx - 1, hy - 4, 11, 7.5, R.red, { clip: (x, y) => y <= hy - 2 });
-    p.poly([[hx - 13, hy - 3], [hx + 9, hy - 3], [hx + 11, hy - 1], [hx - 14, hy + 2]], R.dred); // visera
-    p.rr(hx - 12, hy + 1, 6, 8, 2, R.red); // fukigaeshi / protección de cuello
-    p.line(hx - 12, hy + 4, hx - 7, hy + 4, R.gold[3]);
-    // kuwagata (cuernos dorados) y medallón
-    p.cap(hx + 1, hy - 9, hx + 6, hy - 18, 1.4, R.gold, { r1: 1 }); p.cap(hx - 2, hy - 9, hx - 7, hy - 18, 1.4, R.gold, { r1: 1 });
-    p.cap(hx + 6, hy - 18, hx + 4, hy - 21, 1, R.gold); p.cap(hx - 7, hy - 18, hx - 5, hy - 21, 1, R.gold);
-    p.ell(hx, hy - 9, 3, 3, R.gold);
-    for (let i = 0; i < 3; i++) {
-      p.line(hx - 10 + i * 2, hy - 5, hx - 8 + i * 2, hy - 8, R.dred[1]);
-      p.set(hx - 10 + i * 2, hy - 6, R.gold[4]);
+  // KAITO: kabuto con media luna de oro y lacas escarlata sobre índigo.
+  // Dibujos por capas. Los colores y las piezas rígidas se comparten entre
+  // los cuadros de exploración (espada envainada) y los de combate.
+  const laca = {
+    k: '#141228', n: '#24203e', i: '#3c3c65', v: '#656b97', a: '#9fbce1', w: '#fffae5',
+    d: '#531634', r: '#9d203c', R: '#e9383c', L: '#ff7955', P: '#ffb37d',
+    b: '#894037', o: '#cb7937', g: '#f2b643', G: '#ffe991',
+    t: '#a7504b', s: '#de8965', f: '#ffbd85', h: '#ffe1ab', c: '#f67760'
+  };
+  for (const k in laca) laca[k] = HX(laca[k]);
+  const kabuto = [
+    '.....G',
+    '.....Gg',
+    '.....Gg.................g',
+    '.....Ggo................g',
+    '.....Ggb....ggg........og',
+    '.....GgokkkbGGgbkk.....go',
+    '.....GGgLRRRRRRrrdkk..ogo',
+    '.....kGggRrrdRLLRRrrdkGg',
+    '....LLkGgorrdRRLPRRrrggb',
+    '...RLPkGGgordRRLRRrrogob',
+    '..rRLrkGgggorrRRRroggob',
+    '..RLrddkGgggogGGgggobkr',
+    '.rRrdirrkoggGGwwGgobkrRd',
+    '.rRdnrrrdkbbGoRrgobrrRRrk',
+    '.rddkkkddkkkoggGgbkkkdddrk',
+    '.nkkGGggggggoooooggGGGgggg',
+    '.kddddrrRLLLPPPLLRRRRRrrrdk',
+    '.rRRRrkknkkdddrdddrrddkkkkr',
+    '.RLLRdkivnkknntsnsssnsts',
+    '.grrrdknivnktssfsfffsfsss',
+    '.kkdddknkinksfhhfffhhfhhs',
+    '.RLLRdkkikksfhhhhhffhhhhs',
+    'grrrrdkktkkfhhhhhhffhhhf',
+    'kkdddknsftksfhfhhhfshhff',
+    'RLLRrdnstfkfsfffhhfhhffs',
+    'grrrddknttkfsccffhffffcs',
+    'kkddkkkknkktssfhhhhfffst',
+    '..knniknkngttssfffffsst',
+    '....knkknkngttsssssstt',
+    '.......knnkkbkkkkkkkk'
+  ];
+  const coraza = [
+    '..knnnnkkknnnnk.',
+    '.knvaivkggiivink',
+    'knnivvaikGGvinkk',
+    'kgrdikivaavinrrk',
+    'kRLLRddikvkkLLRk',
+    'krRLLLRrgggRrrdk',
+    'kddrrrrgGogodddk',
+    'krRLLLRroggrRRrk',
+    'krrRrrrrdddddddk',
+    '.kdddddrrrrrrrk.',
+    '.krRLLRRRRRrrdk.',
+    '.kddrrrrrrdddk..',
+    '..knnikkknnink..',
+    '..kvoogGgggoik..',
+    '..kkkkkbgokkkk..'
+  ];
+  const sode = [
+    '..kkkkkk..',
+    '.kgGGgook.',
+    'kRLLRRRrdk',
+    'krRrrrdrdk',
+    'kdbbggbbdk',
+    'kRLgGGgrdk',
+    'krrrgorrdk',
+    'kddddddddk',
+    'kRLRRRrrdk',
+    '.ggoooobb.',
+    '..kkkkkk..'
+  ];
+  const guante = ['.kkkk.', 'khffsk', 'kssftk', 'ktttbk', '.kkdk.'];
+  C.kaito = (p, q) => {
+    const { an, i = 0, step = 0, lean = 0, face = 0, sway = 0 } = q;
+    const { k, n, i: indigo, v, a, w, d, r, R, L, b, o, g, G } = laca;
+    const pieza = (x, y, rows) => rows.forEach((row, j) => {
+      for (let col = 0; col < row.length; col++) if (row[col] !== '.') p.set(x + col, y + j, laca[row[col]]);
+    });
+    const linea = (x, y, u, z, c, ancho = 1) => p.line(x, y, u, z, c, ancho);
+    const trazo = (x, y, u, z, radio, c, fin = radio) => p.cap(x, y, u, z, radio, c, { flat: true, r1: fin });
+    const { round, sin, cos, abs } = Math;
+    const reposo = an === 'idle' || an === 'blink', marcha = an === 'walk', carrera = an === 'run';
+    const camina = marcha || carrera, caido = an === 'ko';
+    // Al inspirar sube primero el peto, después el casco y por último la muñeca.
+    // El cinturón no arrastra las piernas durante el ciclo de respiración.
+    const pecho = reposo ? [0, -1, -1, -1, 0, 1, 1, 0][i] : (q.bob || 0);
+    const cabeza = reposo ? [0, 0, -1, -1, -1, 0, 1, 1][i] : pecho;
+    const cadera = reposo ? 0 : pecho;
+    const x = GX + round(lean), y = GY - 34 + pecho + (caido ? 7 : 0);
+    const cx = GX + round(lean * .45), cy = GY - 19 + cadera + (caido ? 7 : 0);
+    const hx = x - 12 + (caido ? 3 : 0), hy = GY - 62 + cabeza + (caido ? 10 : 0);
+    // Cintas de seda, con desfase entre el nudo y las puntas libres.
+    const vuelo = camina || an === 'strike' || an === 'estoca' || an === 'revés';
+    for (let j = 1; j >= 0; j--) {
+      const len = (vuelo ? 24 : 20) - j * 5;
+      for (let h = 0; h < len; h++) {
+        const u = h / len, dx = x - 5 - h;
+        const dy = y + round(u * ((vuelo ? -3 : 7) + j * 10) + sin(u * 6 - sway - j) * (1 + u * 1.5));
+        const alto = round(4 - u ** 4 * 3);
+        linea(dx, dy, dx, dy + alto, j ? d : r);
+        linea(dx, dy, dx, dy + round(alto * .6), j ? r : R);
+        if (!j && u < .85) p.set(dx, dy, L);
+        if (h === len - 5) linea(dx, dy, dx, dy + alto, j ? o : g);
+      }
     }
-    p.line(hx - 12, hy - 2, hx + 9, hy - 3, R.gold[3]);
-    eye(p, hx + 4, hy - 0, q.face); if (!q.face) p.line(hx + 3, hy - 2, hx + 6, hy - 2, R.hair[1]);
-    p.set(hx + 8, hy + 3, R.skin[1]); p.set(hx + 2, hy + 3, [240, 140, 140]); p.set(hx + 3, hy + 3, [240, 150, 150]);
-    if (q.face === 2) p.line(hx + 5, hy + 5, hx + 7, hy + 5, [150, 60, 70]); else p.set(hx + 6, hy + 5, [150, 70, 70]);
-    p.cap(hx - 2, hy + 7, hx + 4, hy + 7, 1, R.cord); // cordón del casco
-    // brazo de adelante y katana
-    const sx = X + 2 + l, sy = G - 25 + b, a = (q.arm == null ? .9 : q.arm) + (q.armD || 0); const hx2 = sx + Math.cos(a) * 8, hy2 = sy + Math.sin(a) * 8;
-    if (!q.sheath) { const ba = q.arm < -1.3 ? (q.face === 4 ? -3.08 : -.54) : a + (q.blade == null ? -1.25 : q.blade); const ex = hx2 + Math.cos(ba) * 21, ey = hy2 + Math.sin(ba) * 21;
-      p.line(hx2 - Math.cos(ba) * 4, hy2 - Math.sin(ba) * 4, hx2, hy2, R.blk[2], 2);
-      p.line(hx2 + Math.cos(ba) * 2, hy2 + Math.sin(ba) * 2, ex, ey, R.steel[3], 2); p.line(hx2 + Math.cos(ba) * 3, hy2 + Math.sin(ba) * 3, ex, ey, R.steel[4], 1);
-      p.line(hx2 + Math.cos(ba + 1.57) * 2, hy2 + Math.sin(ba + 1.57) * 2, hx2 - Math.cos(ba + 1.57) * 2, hy2 - Math.sin(ba + 1.57) * 2, R.gold[3]); }
-    else { p.cap(X - 12 + l, G - 12 + b, X + 10 + l, G - 18 + b, 1.3, R.blk); p.set(X + 4 + l, G - 17 + b, R.gold[3]); }
-    p.cap(sx, sy, hx2, hy2, 2.8, R.red); p.ell(hx2, hy2, 2.2, 2.2, R.skin); };
+
+    // Piernas. Una zancada completa de mapa mide 44 px. Durante el apoyo el
+    // pie retrocede exactamente 22 px, luego el talón se recoge y sale la rodilla.
+    const pierna = (cerca) => {
+      const s = cerca ? -1 : 1, fase = (i / (marcha ? 12 : 6) + (cerca ? 0 : .5)) % 1;
+      const u = fase * 2, alza = camina && u > 1 ? sin((u - 1) * Math.PI) : 0;
+      const dist = carrera ? 13 : 11;
+      const pie = camina ? dist * (u < 1 ? 1 - 2 * u : cos(u * Math.PI)) : s * (7 + step * 5);
+      const fx = GX + round(pie), fy = GY - round(alza * (carrera ? 9 : 6));
+      const kx = round((cx + s * 5 + fx) / 2 + (!camina && cerca ? 0 : 2) + alza * 6 + Math.max(0, cadera));
+      const ky = round((cy + fy) / 2 - alza * 2), izq = !camina && cerca;
+      trazo(cx + s * 4, cy + 2, kx, ky, 5, k, 4.4);
+      trazo(cx + s * 4, cy + 2, kx, ky - 1, 4, cerca ? indigo : n, 3.6);
+      linea(kx - 3, ky - 3, kx, ky - 1, cerca ? v : indigo);
+      trazo(kx, ky, fx, fy - 3, 3.6, k, 3);
+      trazo(kx, ky + 1, fx, fy - 3, 2.6, cerca ? indigo : n, 2);
+      linea(kx - 2, ky + 1, fx - 1, fy - 4, cerca ? R : r, 2);
+      linea(kx, ky + 1, fx + 1, fy - 4, r);
+      linea(kx - 2, ky, kx + 1, ky, cerca ? g : o);
+      pieza(fx - (izq ? 5 : 3), fy - 5, izq
+        ? ['..kniivk.', '..kggook.', '.kivnnnk.', 'kinnnnnk.', 'kkkkkkkk.']
+        : ['knivnk...', 'kgoobk...', 'kinnnnk..', 'knnniivnk', 'kkkkkkkkk']);
+    };
+    pierna(false);
+    pierna(true);
+    pieza(cx - 12, cy - 3, [
+      '....kkkkkkkkkkkkkkkk....',
+      '...knvaaaaiviiiviiiik...',
+      '...kknnnnnkkgGbnnnnkk...',
+      '...ggoooobkgGwggoooob...',
+      '..krRLLRrrdkogkRLRrrdk..',
+      '..kddrrrrrknnkkddddddk..',
+      '.kRLLRRrrdkknkkRLRRrrdk.',
+      '.kddrrrrddkninkdddddddk.',
+      'kRLLRRRrrdkniinkRLRrrrdk',
+      'kggooobbbknnkkikgoooobbk',
+      '.kkkkkkkkkk...kkkkkkkkk.'
+    ]);
+    // Brazo lejano y peto.
+    const brazo = (x0, y0, mano, alto, frente = false) => {
+      trazo(x0, y0, mano, alto, 3.6, k, 2.9);
+      trazo(x0, y0, mano, alto, 2.6, frente ? indigo : n, 1.8);
+      if (frente) {
+        const px = round(mano * .60 + x0 * .40), py = round(alto * .60 + y0 * .40);
+        trazo(px, py, mano, alto, 2.9, d, 2.5);
+        trazo(px, py - 1, mano, alto - 1, 1.7, R, 1);
+        linea(x0, y0 - 2, px, py - 2, v);
+        if (abs(mano - x0) > abs(alto - y0)) linea(px, py - 2, px, py + 1, g);
+        else linea(px - 2, py, px + 1, py, g);
+      }
+      pieza(mano - 3, alto - 2, guante);
+    };
+    const pulsoFondo = reposo ? round(sin(sway + .4)) : 0;
+    const fondoX = x + (an === 'cast' ? 16 : camina ? round(10 + 6 * cos(sway)) : 12);
+    const fondoY = y + (an === 'cast' ? 2 : an === 'win' ? 8 : 12 + pulsoFondo);
+    brazo(x + 5, y + 4, fondoX, fondoY);
+    pieza(x + 3, y + 1, sode);
+    pieza(x - 7, y - 1, coraza);
+
+    // Rostro en tres cuartos. Cejas, párpados y boca se animan sin mover el casco.
+    pieza(hx, hy, kabuto);
+    const rostro = [
+      ['tnn....nt', '...t..t..', 'kkkk..kkk', 'wnwk..kwk', 'wkkk..nkk', '.nok..nok'],
+      ['..kn..nk.', 'kn.....nk', '.kn....nk', '..kk..kk.', 'kk.....kk'],
+      ['.nn....nn', '.........', '.........', '.kk....kk', 'k..k..k.k'],
+      ['kkn....nk', '.........', '.........', '.........', 'kkkn..kkk'],
+      ['kk.....kk', '.kkk..kk.', '..kk..kk.', '.kwk..kwk', '.kkk..nkk', '.nok..nok'],
+      ['nnn....nn', '.........', 'kkk...kkk', 'hkw...hkw', 'www...www', 'kkk...kkk']
+    ];
+    pieza(hx + 14, hy + 18, rostro[face] || rostro[0]);
+    pieza(hx + 18, hy + 25, [['bb.'], ['kkk', 'twt'], ['kkkk', 'tLLt', '.tt.'], ['bb.'], ['bkk'], ['.k.', '.t.']][face] || ['bb']);
+    // El puño fija la posición de la guarda, la empuñadura y la hoja. Los
+    // ángulos del golpe y el regreso se eligen para que la punta no se recorte.
+    const pulso = reposo ? [0, 0, 0, -1, -1, -1, 0, 1][i] : 0;
+    const posturas = {
+      wind: [-13, -1, -2.04], strike: [9, 8, .57], follow: [8, 15, .77],
+      guardiaBaja: [5, 15, .87], revés: [11, 6, -.88], estoca: [8, 9, -.1],
+      hurt: [-2, 14, .42], cast: [-14, 0, -1.82], win: [15, 2, -1.2],
+      ko: [3, 13, .19], amaga: [4, 13, -.22], envaina: [4, 13, -.22],
+      run: [-8 - round(cos(sway) * 3), 12, 2.87], walk: [-7 - round(cos(sway) * 6), 13 - round(abs(cos(sway)) * 2), -.22]
+    };
+    const [mx, my, ang] = posturas[an] || [6 + round(abs(q.armD || 0) * 4), 14 + pulso + round((q.armD || 0) * 4),
+      -.41 + (q.armD || 0) * .55 + sin(sway - 1) * .045];
+    const wx = x + mx, wy = reposo && q.sheath ? cy - 2 : y + my;
+    // Vaina (saya) atada a la cintura. En reposo mantiene la mano en la empuñadura.
+    if (q.sheath) {
+      const guardX = camina ? cx : wx - 4, guardY = camina ? cy - 1 : wy + 1;
+      trazo(guardX, guardY, guardX - 22, guardY + 6, 2.3, k, 1.8);
+      linea(guardX, guardY - 1, guardX - 22, guardY + 5, indigo);
+      linea(guardX - 21, guardY + 4, guardX - 20, guardY + 6, g);
+      linea(guardX, guardY, guardX + 9, guardY - 2, k, 3);
+      linea(guardX, guardY, guardX + 9, guardY - 2, o);
+      if (camina) linea(guardX, guardY - 3, guardX + 1, guardY + 2, g);
+      linea(guardX + 9, guardY - 3, guardX + 9, guardY - 1, g);
+      for (let h = 2; h <= 8; h += 2) p.set(guardX + h, guardY - round(h / 4), a);
+    }
+    const ex = x - 8 + round((mx + 7) * .38), ey = y + (my < 6 ? 6 : 12);
+    trazo(x - 6, y + 4, ex, ey, 3.4, k, 3.2);
+    trazo(x - 6, y + 4, ex, ey, 2.7, indigo, 2);
+    pieza(x - 11, y + (my < 6 ? 0 : 2), sode);
+    brazo(ex, ey, wx, wy, true);
+    if (q.sheath && !camina) {
+      linea(wx - 5, wy - 2, wx - 4, wy + 3, b, 2);
+      linea(wx - 5, wy - 2, wx - 4, wy + 3, g);
+      p.set(wx - 5, wy - 2, G);
+    }
+    if (!q.sheath) {
+      const dx = cos(ang), dy = sin(ang);
+      const pos = (u, h) => [wx + round(dx * u - dy * h), wy + round(dy * u + dx * h)];
+      const filo = (u, h, v, j, c, ancho) => linea(...pos(u, h), ...pos(v, j), c, ancho);
+      filo(-9, 0, 4, 0, k, 3);
+      filo(-8, 0, 2, 0, indigo);
+      for (const u of [-7, -5, 2]) p.set(...pos(u, 0), a);
+      filo(-9, -1, -9, 1, o);
+      filo(-9, -1, -9, 0, g);
+      // Corte transversal de la katana. El filo se estrecha y curva en
+      // los últimos píxeles. El reflejo cruza el lomo al cambiar la guardia.
+      const largo = 24;
+      const luz = 12 + round(sin(sway) * 4);
+      const x1 = round(dx * largo), y1 = round(dy * largo);
+      const enX = Math.max(x1, 0) + 3, enY = Math.max(y1, 0) + 3;
+      for (let iy = Math.min(y1, 0) - 3; iy <= enY; iy++) for (let ix = Math.min(x1, 0) - 3; ix <= enX; ix++) {
+        const u = dx * ix + dy * iy;
+        if (u < 4 || u > largo) continue;
+        const h = dx * iy - dy * ix + 1.55 * (u / largo) ** 3;
+        if (h < -1.3 || h > 1.5 - Math.max(0, u - largo + 3) * .88) continue;
+        const brillo = abs(u - luz + h * .5) < 1 || u > largo - 3;
+        p.set(wx + ix, wy + iy, h > .35 || brillo ? w : h < -.65 ? v : a);
+      }
+      filo(5, -4, 5, 4, k, 2);
+      filo(5, -4, 5, 3, b, 2);
+      filo(5, -4, 5, 3, g);
+      filo(5, -4, 5, -2, G);
+      p.set(...pos(6, 0), g);
+      pieza(wx - 3, wy - 2, guante);
+    }
+  };
 
   // ZUMIAN (rehecho 2026-12-20, Mario: «la estética sigue siendo burda»): niño de sumo chibi como su figura de la Fiesta.
   // Cabeza grande con casco de pelo negro y chonmage, ojos grandes con brillo, cachetes rosados, sonrisa abierta;
