@@ -13,9 +13,47 @@ const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Ma
 const LI = G.FZ_LINDO = { on: () => !off() };
 
 // ---------- pasto en matas mullidas ----------
-// cada mata: 9 hojas anchas en dos tramos que se curvan hacia afuera y acaban en punta redonda
+// Siete hojas arqueadas y seis brotes. Índices compartidos en el pliegue:
+// 27 triángulos como antes y 53 vértices en lugar de 81 por mata.
+const prado = localStorage.kFzPrado !== '0';
+const matita = () => {
+  const TH = T(), P = [], C = [], N = [], I = [];
+  const hoja = (a, r, h, arco, ancho, corta) => {
+    const i = P.length / 3, dx = Math.cos(a), dz = Math.sin(a);
+    const k = .5 + .5 * Math.cos(a * 3.7);
+    const vert = (t, lado) => {
+      const d = r + arco * t * t;
+      const w = lado * ancho * (1 - t * .72) + (k - .5) * .053 * t;
+      P.push(dx * d - dz * w, h * t * (1 - .11 * t), dz * d + dx * w);
+      const luz = .85 + k * .25 - .14 * lado;
+      C.push((.14 + 1.41 * t * t) * luz, (.28 + .93 * t) * luz, (1.6 - .81 * t) * luz);
+      N.push(dx * .24 - dz * lado * .17, .96, dz * .24 + dx * lado * .17);
+    };
+    vert(0, -1); vert(0, 1);
+    if (corta) I.push(i, i + 1, i + 2);
+    else {
+      vert(.59, -1); vert(.59, 1);
+      I.push(i, i+1, i+3, i, i+3, i+2, i+2, i+3, i+4);
+    }
+    vert(1, 0);
+  };
+  // Conservar las cinco muestras por hoja del modelo de nueve hojas.
+  // Así el cambio de detalle no desplaza las plantas ni los decorados.
+  for (let j = 0; j < 9; j++) {
+    const a = 2.4 * j + rnd(-.19, .19), r = rnd(.01, .144);
+    const h = rnd(.227, .385), arco = rnd(.068, .133), ancho = rnd(.016, .03);
+    hoja(a, r, h, arco, ancho, j >= 7);
+    if (j < 4) hoja(a + .84, .19 - .42*r, h * .77, arco * .72, ancho * .83, true);
+  }
+  const g = new TH.BufferGeometry();
+  g.setAttribute('position', new TH.Float32BufferAttribute(P, 3));
+  g.setAttribute('color', new TH.Float32BufferAttribute(C, 3));
+  g.setAttribute('normal', new TH.Float32BufferAttribute(N, 3));
+  g.setIndex(I);
+  return g;
+};
 let tuftGeo = null;
-const tuft = () => { if (tuftGeo) return tuftGeo; const TH = T(), pos = [], col = [];
+const tuft = () => { if (tuftGeo) return tuftGeo; if (prado) return tuftGeo = matita(); const TH = T(), pos = [], col = [];
   const NB = 9; for (let k = 0; k < NB; k++) { const a = k / NB * Math.PI * 2 * 2 + rnd(-.4, .4), r0 = rnd(0, .2), h = rnd(.17, .33), out = rnd(.04, .1), w = rnd(.035, .05);
     const dx = Math.cos(a), dz = Math.sin(a), px = -dz, pz = dx; // dirección hacia afuera y de lado
     const P = (t, s) => { const bend = out * t * t, wd = w * (t < .62 ? 1 - t * .25 : (1 - t) * 2.9) * s; return [dx * (r0 + bend) + px * wd, h * t * (1 - .12 * t), dz * (r0 + bend) + pz * wd]; };
@@ -57,7 +95,7 @@ LI.patch = () => { const FX = G.FZ_FX; if (!FX || FX._lindo) return; FX._lindo =
       vientoFlor(sh, renderer);
       sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
         #ifdef USE_INSTANCING_COLOR
-          vColor.rgb = mix(vColor.rgb, vec3(1.0), .36 * smoothstep(.10, .16, length(position.xz)));
+          vColor.rgb = mix(vColor.rgb, vec3(1.0), ${prado ? '.69 * smoothstep(.115, .177, length(position.xz))' : '.36 * smoothstep(.10, .16, length(position.xz))'});
         #endif`);
     };
     // Dos siluetas, un único lote de tallos y centros.
@@ -75,13 +113,46 @@ LI.patch = () => { const FX = G.FZ_FX; if (!FX || FX._lindo) return; FX._lindo =
       lote.setColorAt(j, c.set(pick(pal)));
       B.setMatrixAt(k++, o.matrix); }
     B.count = k;
+    if (prado) [...flores, B].forEach(im => { im.userData.corola = true; });
     [...flores, B].forEach(im => { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = true; st.s.add(im); }); };
 };
 // flor: pétalos (llevan el color de cada instancia) + centro amarillo con tallo y dos hojitas (malla aparte, sin tinte)
 let cenGeo = null;
 const FH = .26, petGeo = {};
+// Copa de cinco pétalos con escotadura y margarita de ocho láminas.
+// El centro acompaña la curva del borde, sin abrir grietas en las puntas.
+const corola = (count) => {
+  const TH = T(), P = [], C = [], I = [], copa = count === 5;
+  const perfil = copa
+    ? [[.06,0], [.34,.62], [.66,1], [.94,.83], [1,.36], [.91,0], [1,-.36], [.94,-.83], [.66,-1], [.34,-.62]]
+    : [[.05,0], [.34,.78], [.75,.94], [.98,.54], [1.04,0], [.98,-.54], [.75,-.94], [.34,-.78]];
+  for (let j = 0; j < count; j++) {
+    const a = j * Math.PI * 2 / count;
+    const len = (copa ? .18 : .20) * (1 + .06 * Math.cos(4*j));
+    const alza = (copa ? .071 : .032) * (1 + .16 * Math.sin(2*j));
+    const n = P.length / 3;
+    const vert = (u, w, centro) => {
+      const r = u * len, d = w * (copa ? .084 : .05);
+      const y = FH + alza * (u*u + .39*w*w) + .008;
+      P.push(Math.cos(a)*r - Math.sin(a)*d, y, Math.sin(a)*r + Math.cos(a)*d);
+      if (centro) C.push(.95, .54, .53);
+      else C.push(.75 + .47*u, .28 + .86*u, .39 + .85*u);
+    };
+    vert(.52, 0, true);
+    perfil.forEach(([r, d], k) => {
+      vert(r, d, false);
+      I.push(n, n + k + 1, n + (k+1) % perfil.length + 1);
+    });
+  }
+  const g = new TH.BufferGeometry();
+  g.setAttribute('position', new TH.Float32BufferAttribute(P, 3));
+  g.setAttribute('color', new TH.Float32BufferAttribute(C, 3));
+  g.setIndex(I); g.computeVertexNormals();
+  return g;
+};
 const petals = (count) => {
   if (petGeo[count]) return petGeo[count];
+  if (prado) return petGeo[count] = corola(count);
   const TH = T(), pos = [], col = [], copa = count === 5;
   // Perfil radial de cada pétalo. La copa tiene una muesca y bordes elevados.
   const radios = copa ? [.45, .9, 1, .85, 1, .9, .45] : [.42, .89, 1, .89, .42];
@@ -112,6 +183,15 @@ const center = () => { if (cenGeo) return cenGeo; const TH = T(), g = new TH.Sph
   const leaf = (a) => { const c = Math.cos(a), s = Math.sin(a), y = FH * .35; const pts = [[0, y, 0], [c * .07 - s * .025, y + .035, s * .07 + c * .025], [c * .11, y + .06, s * .11], [0, y, 0], [c * .11, y + .06, s * .11], [c * .07 + s * .025, y + .02, s * .07 - c * .025]];
     pts.forEach(p => { P2.push(...p); N2.push(0, 1, 0); C2.push(.3, .66, .2); }); };
   leaf(.4); leaf(3.4);
+  if (prado) {
+    // Estambres iluminados por encima del disco de polen.
+    for (let j = 0; j < 6; j++) {
+      const a = j * Math.PI / 3, x = Math.cos(a)*.029, z = Math.sin(a)*.029, y = FH + .049;
+      P2.push(x-.006,y,z-.004, x,y+.009,z+.007, x+.006,y,z-.004);
+      N2.push(0,1,0, 0,1,0, 0,1,0);
+      C2.push(1,.55,.05, 1,.98,.47, 1,.69,.15);
+    }
+  }
   const st = (ax, az) => { const w = .011; [[-ax * w, 0, -az * w], [ax * w, 0, az * w], [ax * w * .6, FH, az * w * .6], [-ax * w, 0, -az * w], [ax * w * .6, FH, az * w * .6], [-ax * w * .6, FH, -az * w * .6]].forEach(p => { P2.push(...p); N2.push(0, 1, 0); C2.push(.28, .6, .2); }); };
   st(1, 0); st(0, 1);
   ng.setAttribute('position', new TH.Float32BufferAttribute(P2, 3)); ng.setAttribute('normal', new TH.Float32BufferAttribute(N2, 3)); ng.setAttribute('color', new TH.Float32BufferAttribute(C2, 3)); g.dispose(); return cenGeo = ng; };
