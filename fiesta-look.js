@@ -21,6 +21,24 @@ const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position
 const BRIGHT = 'uniform sampler2D tC; uniform float uTh; varying vec2 vUv; void main(){ vec3 c = texture2D(tC, vUv).rgb; float l = mix(dot(c, vec3(.2126,.7152,.0722)), max(c.r, max(c.g, c.b)), .42); gl_FragColor = vec4(c * smoothstep(uTh, uTh + .6, l), 1.); }';
 const BLUR = 'uniform sampler2D tC; uniform vec2 uD; varying vec2 vUv; void main(){ vec3 s = texture2D(tC, vUv).rgb * .227;' +
   's += (texture2D(tC, vUv + uD * 1.385).rgb + texture2D(tC, vUv - uD * 1.385).rgb) * .316; s += (texture2D(tC, vUv + uD * 3.231).rgb + texture2D(tC, vUv - uD * 3.231).rgb) * .070; gl_FragColor = vec4(s, 1.); }';
+// Halo del tablero: un gaussiano de 17 posiciones por eje. Cada lectura
+// bilineal recoge dos vecinos con su peso relativo. La suma de pesos es 1
+// para no blanquear el cielo al suavizar los puntos de luz.
+const HALO = `uniform sampler2D tC;
+uniform vec2 uD;
+varying vec2 vUv;
+vec3 pairAt(float k) {
+  vec2 d = uD * k;
+  return texture2D(tC, vUv + d).rgb + texture2D(tC, vUv - d).rgb;
+}
+void main() {
+  vec3 c = texture2D(tC, vUv).rgb * .104224;
+  c += pairAt(1.475984) * .192622;
+  c += pairAt(3.444153) * .140526;
+  c += pairAt(5.412774) * .079658;
+  c += pairAt(7.382089) * .035082;
+  gl_FragColor = vec4(c, 1.);
+}`;
 const COMP = `uniform sampler2D tC, tB, tD, tF;
 uniform float uBloom, uSat, uVig, uDof, uNight;
 uniform vec3 uFoc;
@@ -50,25 +68,38 @@ const blobTex = () => { const cv = document.createElement('canvas'); cv.width = 
 // ---------- posproceso ----------
 const post = (r) => { const TH = T(); if (!TH.WebGLRenderTarget || !TH.ShaderMaterial) return null;
   const sz = new TH.Vector2(); r.getDrawingBufferSize(sz);
-  const mk = (w, h, ms) => new TH.WebGLRenderTarget(w, h, { type: TH.HalfFloatType, samples: ms || 0 });
+  const mk = (w, h, ms) => new TH.WebGLRenderTarget(w, h, { type: TH.HalfFloatType, samples: ms || 0, depthBuffer: !!ms });
   const P = { main: mk(sz.x, sz.y, 4), a: mk(1, 1), b: mk(1, 1), fa: mk(1, 1), fb: mk(1, 1), w: 0, h: 0 };
   if (TH.DepthTexture && L.dof !== false && localStorage.kFzDof !== '0') { try { P.main.depthTexture = new TH.DepthTexture(sz.x, sz.y); P.dofOK = 1; } catch (e) { P.dofOK = 0; } }
   const quad = new TH.Mesh(new TH.PlaneGeometry(2, 2)); quad.frustumCulled = false; const sc = new TH.Scene(); sc.add(quad);
   const sh = (fs, u, tm) => new TH.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false, toneMapped: !!tm });
   P.bright = sh(BRIGHT, { tC: { value: null }, uTh: { value: .9 } }); P.blur = sh(BLUR, { tC: { value: null }, uD: { value: new TH.Vector2() } });
+  P.halo = sh(HALO, { tC: { value: null }, uD: { value: new TH.Vector2() } });
   P.comp = sh(COMP, { tC: { value: null }, tB: { value: null }, uNight: night, uBloom: { value: .36 }, uSat: { value: 1.12 }, uVig: { value: .4 }, tD: { value: null }, tF: { value: null }, uDof: { value: 0 }, uFoc: { value: new TH.Vector3(10, .1, 400) } }, true);
   const pass = (m, to, cam) => { quad.material = m; r.setRenderTarget(to); r.render(sc, cam); };
+  const filtrar = (cam, material, src, dst, x, y) => {
+    const U = material.uniforms;
+    U.tC.value = src.texture;
+    U.uD.value.set(x / dst.width, y / dst.height);
+    pass(material, dst, cam);
+  };
   P.size = () => { r.getDrawingBufferSize(sz); if (sz.x === P.w && sz.y === P.h) return; P.w = sz.x; P.h = sz.y; P.main.setSize(sz.x, sz.y); const bw = Math.max(1, sz.x >> 2), bh = Math.max(1, sz.y >> 2); P.a.setSize(bw, bh); P.b.setSize(bw, bh); const fw = Math.max(1, sz.x >> 1), fh = Math.max(1, sz.y >> 1); P.fa.setSize(fw, fh); P.fb.setSize(fw, fh); };
   P.render = (s, cam) => { P.size(); const tm = r.toneMapping; r.setRenderTarget(P.main); r.render(s, cam);
     P.bright.uniforms.tC.value = P.main.texture; pass(P.bright, P.a, cam);
-    for (let k = 0; k < 2; k++) { P.blur.uniforms.tC.value = P.a.texture; P.blur.uniforms.uD.value.set((k + 1) / P.a.width, 0); pass(P.blur, P.b, cam); P.blur.uniforms.tC.value = P.b.texture; P.blur.uniforms.uD.value.set(0, (k + 1) / P.a.height); pass(P.blur, P.a, cam); }
-    // desenfoque del fondo: copia a media resolución, dos pasadas de blur (solo si hay textura de profundidad)
+    const filtro = s.userData.look ? P.halo : P.blur;
+    filtrar(cam, filtro, P.a, P.b, 1, 0);
+    filtrar(cam, filtro, P.b, P.a, 0, 1);
+    if (filtro === P.blur) {
+      filtrar(cam, filtro, P.a, P.b, 2, 0);
+      filtrar(cam, filtro, P.b, P.a, 0, 2);
+    }
+    // Desenfoque del fondo independiente del halo de las luces.
     const U = P.comp.uniforms, dof = P.dofOK && L.dofK ? L.dofK(cam) : 0; U.uDof.value = dof;
-    if (dof > 0) { const B = P.blur.uniforms, bl = (src, dst, x, y) => { B.tC.value = src.texture; B.uD.value.set(x / dst.width, y / dst.height); pass(P.blur, dst, cam); };
-      bl(P.main, P.fb, 1.62, 0); bl(P.fb, P.fa, 0, 1.62);
+    if (dof > 0) {
+      filtrar(cam, P.blur, P.main, P.fb, 1.62, 0); filtrar(cam, P.blur, P.fb, P.fa, 0, 1.62);
       U.tD.value = P.main.depthTexture; U.tF.value = P.fa.texture; U.uFoc.value.set(L.focus || 10, cam.near, cam.far); }
     P.comp.uniforms.tC.value = P.main.texture; P.comp.uniforms.tB.value = P.a.texture; r.toneMapping = tm; pass(P.comp, null, cam); };
-  P.dispose = () => { [P.main, P.a, P.b, P.fa, P.fb].forEach(t => t.dispose()); [P.bright, P.blur, P.comp].forEach(m => m.dispose()); quad.geometry.dispose(); };
+  P.dispose = () => { [P.main, P.a, P.b, P.fa, P.fb].forEach(t => t.dispose()); [P.bright, P.blur, P.halo, P.comp].forEach(m => m.dispose()); quad.geometry.dispose(); };
   return P; };
 
 // ---------- personajes: luz de contorno (rim) cálida, como figuras de juguete ----------
