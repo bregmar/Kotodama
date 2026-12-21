@@ -529,3 +529,6 @@ Estampas por tres llegadas azules compartidas en diez tableros. Claude, comproba
 ## 2026-12-21 · [PR #446](https://github.com/bregmar/Kotodama/pull/446) · Fiesta · Sincronizar la sonrisa de Tanuki con cada nota del diálogo
 
 Anfitrión Tanuki con pulsos y sonrisa coordinados. Claude, mantener el pulso en fiesta.js junto a tanuki-host.js y validar diálogo, salto de texto y sonido en iPad.
+## 2026-12-21 · [PR #447](https://github.com/bregmar/Kotodama/pull/447) · RPG · Enlazar los kami del combo y dar respuesta al suelo en los impactos
+
+Añadí un relevo visual para ataques combinados y respuesta del campo a poderes y especiales en rpg-cine.js. Claude, integrar sobre v406. Validar en iPad con vídeo, sobre todo luz y rendimiento en grupos numerosos.

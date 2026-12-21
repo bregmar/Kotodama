@@ -353,7 +353,114 @@
     } finally { borrar(); }
   };
 
+  // El piso conserva el color del impacto aunque la criatura esté en el aire.
+  // Cada técnica presta su propio contexto. Ninguna cambia el hit de la siguiente.
+  const resonancia = (ctx, color, equipo, foco) => {
+    if (!ctx.addGround || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return ctx;
+    const c = Object.create(ctx), zonas = new Map();
+    let quitar, edad = 0;
+    const aliados = equipo && !sinCine() ? equipo.filter(h => h !== foco && h.hp > 0) : [];
+    const hilos = aliados.map(h => ({ h, col: estilo(kamiOf(h.id).fx)[1] }));
+    const pintar = (g, dt) => {
+      edad += dt;
+      g.globalCompositeOperation = 'lighter';
+      // Trenzar las dos afinidades de los compañeros hacia el héroe que toma el relevo.
+      if (edad < 1.05 && hilos.length) {
+        const x = foco.x - ctx.camX, y = foco.y - 6;
+        for (let j = 0; j < hilos.length; j++) {
+          const { h, col } = hilos[j], t = (edad - j * .09) / .86;
+          if (t <= 0 || t >= 1) continue;
+          const desde = h.x - ctx.camX, alto = h.y - 8;
+          const vuelo = Math.min(79 + j * 10, Math.min(alto, y) - 9);
+          const arco = (j % 2 ? 1 : -1) * Math.min(49, ctx.W * .21, j % 2 ? ctx.W - Math.max(x, desde) - 7 : Math.min(x, desde) - 7);
+          const pasos = Math.ceil(Math.abs(x - desde)) + 176;
+          for (let i = Math.max(0, Math.ceil((t - .45) * pasos)); i <= t * pasos; i++) {
+            const k = i / pasos, p = 1 - (t - k) / .45;
+            const curva = 4 * k * (1 - k);
+            const px = Math.round(desde + (x - desde) * k + arco * curva);
+            const py = Math.round(alto + (y - alto) * k - vuelo * curva);
+            g.globalAlpha = p * .42 * Math.min(1, (1 - t) * 8);
+            g.fillStyle = col;
+            g.fillRect(px - 1, py - 1, 3, 3);
+            g.fillStyle = p > .83 ? '#fff3c4' : color;
+            g.fillRect(px, py, 1, 1);
+            if (i % 17 === 0) {
+              g.fillStyle = '#fff4b8';
+              const lado = i % 2 ? 1 : -1;
+              const brillo = 5 + Math.round((1 - p) * 6);
+              g.fillRect(px + lado * brillo, py - 1, 1, 3);
+              g.fillRect(px + lado * brillo - 1, py, 3, 1);
+            }
+            if (i === Math.floor(t * pasos)) {
+              g.fillStyle = '#fff4b8';
+              g.globalAlpha = .9;
+              g.fillRect(px - 1, py - 3, 3, 7);
+              g.fillRect(px, py - 6, 1, 13);
+              g.fillRect(px - 4, py, 9, 1);
+            }
+          }
+        }
+      }
+      // Destello en perspectiva y fragmentos que se desprenden de la cresta.
+      for (const [u, inicio] of zonas) {
+        const p = (edad - inicio) / .88;
+        if (p >= 1) { zonas.delete(u); continue; }
+        const x = Math.round(u.x - ctx.camX), y = Math.round(u.y + 2);
+        const r = (u.boss ? 62 : 39) * (1 - (1 - p) ** 2);
+        const luz = Math.min(1, p * 9) * (1 - p);
+        g.fillStyle = color;
+        for (let j = -7; j <= 7; j++) {
+          const ancho = Math.round(r * Math.sqrt(1 - j * j / 50));
+          g.globalAlpha = luz * .28;
+          g.fillRect(x - ancho, y + j, ancho * 2, 1);
+          g.globalAlpha = luz;
+          for (let lado = -1; lado <= 1; lado += 2) g.fillRect(x + lado * ancho - 1, y + j, 3, 1);
+        }
+        for (let j = 0; j < 12; j++) {
+          const a = j * Math.PI / 6, z = (12 + (j * 11 % 23)) * 4 * p * (1 - p);
+          const px = x + Math.round(r * Math.cos(a)), py = y + Math.round(7 * Math.sin(a) - z);
+          g.fillStyle = color;
+          g.globalAlpha = luz;
+          g.fillRect(px - 1, py, 3, Math.round(2 + z * .17));
+          g.fillStyle = '#fff3be';
+          g.fillRect(px, py - 1, 1, 3);
+        }
+      }
+      if (!zonas.size && (!hilos.length || edad >= 1.05)) { quitar(); quitar = null; }
+    };
+    const pulso = u => {
+      zonas.set(u, edad);
+      if (!quitar) quitar = ctx.addGround(pintar);
+    };
+    if (hilos.length) {
+      // Esperar la carga del kami y colocar el relevo delante de su lámina,
+      // pero debajo de todos los personajes. No sumar tiempo al ataque.
+      c.tween = (...args) => {
+        if (!quitar) quitar = ctx.addGround(pintar);
+        delete c.tween;
+        return ctx.tween(...args);
+      };
+    }
+    c.hit = (a, t, ...args) => {
+      const d = ctx.hit(a, t, ...args);
+      if (d > 0) pulso(t);
+      return d;
+    };
+    c.hitHero = async (b, h, ...args) => {
+      const d = await ctx.hitHero(b, h, ...args);
+      if (d > 0) pulso(h);
+      return d;
+    };
+    for (const key of ['heal', 'revive', 'guard']) if (ctx[key]) c[key] = (h, ...args) => {
+      const valor = ctx[key](h, ...args);
+      if (h.hp > 0) pulso(h);
+      return valor;
+    };
+    return c;
+  };
+
   const reg = (fx, spec) => { LIB[fx] = spec; E.ULT = E.ULT || {}; E.ULT[fx] = async (ctx, a, pw) => {
+      ctx = resonancia(ctx, estilo(fx)[1]);
       // Se conserva la acción en el campo, con todos los impactos y curaciones.
       if (sinCine()) { a.anim = 'idle'; return (spec.game || GAME[fx])(ctx, a, pw); }
       // El sello prepara tanto el vídeo como la versión dibujada.
@@ -580,7 +687,14 @@
       await together(ctx, hs);
     }
     const rank = (h) => { const f = kamiOf(h.id).fx; const m = KAMI[f] ? KAMI[f][1] : f === 'giantboar' ? 'charge' : f === 'giantstomp' ? 'fall' : 'z'; return { charge: 0, wave: 1, sky: 2, fall: 3, pierce: 4, z: 5 }[m] ?? 5; };
-    for (const h of hs.slice().sort((x, y) => rank(x) - rank(y))) { if (!ctx.foes().length) break; const f = kamiOf(h.id).fx; const pw = { p: .75, n: '', area: 'all' }; if (KAMI[f]) await kamiGame(ctx, h, pw, f, { q: 1 }); else await GAME[f](ctx, h, pw, { q: 1 }); ctx.darkTo(.6, .15); }
+    for (const h of hs.slice().sort((x, y) => rank(x) - rank(y))) {
+      if (!ctx.foes().length) break;
+      const f = kamiOf(h.id).fx, pw = { p: .75, n: '', area: 'all' };
+      const relevo = resonancia(ctx, estilo(f)[1], hs, h);
+      if (KAMI[f]) await kamiGame(relevo, h, pw, f, { q: 1 });
+      else await GAME[f](relevo, h, pw, { q: 1 });
+      ctx.darkTo(.6, .15);
+    }
     trio.forEach(h => { h.anim = 'idle'; }); await ctx.darkTo(0, .4); };
   E.COMBO = new Proxy({}, { get: (o, k) => o[k] || (typeof k === 'string' && k.split('+').filter(kamiOf).length >= 2 ? comboEpic : undefined) });
 
@@ -682,7 +796,8 @@
     b.flash = .6;
     await cutIn(ctx, [], '強敵', b.n, 'boss', 1900); ctx.enfocar && ctx.enfocar(b, true); ctx.flash(BSP[id][4]); ctx.shake(1.6); ctx.sfx.noise(.8, .2, 90); await sleep(300); await ctx.tween(.5, t => { k.a = 1 - t; halo.a = hole.a = 1 - t; }); k.rm(); halo.rm(); hole.rm(); await ctx.darkTo(0, .4); };
   const bossIntroShort = bossIntro;
-  const bossGame = async (ctx, b) => { const id = bossKey(b); if (!id) return bossSpecial(ctx, b); const [nm, kan, mode, el, col] = BSP[id]; const C = EL[el] || EL.light; const hs = ctx.heroes.filter(h => h.hp > 0); if (!hs.length) return; const W = ctx.W, H = ctx.H, gy = ctx.gy;
+  const bossGame = async (ctx, b) => { const id = bossKey(b); if (!id) return bossSpecial(resonancia(ctx, '#c080ff'), b); const [nm, kan, mode, el, col] = BSP[id]; const C = EL[el] || EL.light; const hs = ctx.heroes.filter(h => h.hp > 0); if (!hs.length) return; const W = ctx.W, H = ctx.H, gy = ctx.gy;
+    ctx = resonancia(ctx, col);
     ctx.call(nm, 'big'); ctx.darkTo(.75, .4); b.anim = 'cast'; ctx.sfx.tone(70, 1.4, 'sawtooth', .05, .5); const hole = skyHole(ctx, { x: (b.x + ctx.centerOf(hs)) / 2, col: HX(col) }); ctx.tween(.6, t => { hole.open = t; }); const wx = { k: 1, a: 1 }; const rmW = weather(ctx, el, wx);
     const k = await jefeGigante(ctx, id, { x: Math.min(b.x, ctx.camX + W * .64), y: -H * .02, h: mode === 'stomp' ? .9 : 1, soft: 1, alpha: .95 }); k.glow = .7; await ctx.tween(.45, t => { k.a = t; ctx.shake(.6); }); await sleep(350);
     if (mode === 'stomp') { const x0 = k.x, y0 = k.y; const tx = ctx.centerOf(hs) + 30; await ctx.tween(.35, t => { k.y = y0 - H * .3 * Math.sin(t * Math.PI / 2); k.x = x0 + (tx - x0) * t * .5; });
