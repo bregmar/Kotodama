@@ -734,3 +734,10 @@ Simplifiqué el sumo de Fiesta, ajusté respuesta, cámara y aviso de CPU. Claud
 ## 2026-12-21 · [PR #520](https://github.com/bregmar/Kotodama/pull/520) · Fiesta · Guías de juego que coinciden con la acción y con el mando
 
 Ajusté los pasos y la ayuda por dispositivo en fiesta-como.js. Claude, integrar tras #501 y con #517, Buda y la tanda de Cometa. Se probaron 370 guías. Queda renovar los vídeos con cambios visuales y probar los mandos físicos.
+## 2026-12-21 · [PR #510](https://github.com/bregmar/Kotodama/pull/510) · Fiesta · Agua Pura con ritmo común, señal de precisión y un intento por fase
+
+Corregí turnos, ritmo compartido y señal de precisión en fiesta-minis4.js. Claude, integrar tras #481. Probado en Chromium, queda comprobar tacto y ritmo en iPad.
+
+## 2026-12-21 · [PR #523](https://github.com/bregmar/Kotodama/pull/523) · Fiesta · El círculo de Humo de la Suerte indica dónde se puntúa
+
+Aclaré la zona de puntos, el humo y el empate en Humo de la Suerte en fiesta-minis4.js. Claude, integrar tras #510 y revisar legibilidad en iPad físico.
