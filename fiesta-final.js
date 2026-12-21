@@ -134,9 +134,10 @@ const buildStage = (st) => { const TH = T(); const sc = st.newScene(); st.setSce
   return ctx; };
 
 // ---------- capa de pantalla (barras de cine, tarjetas, flash) ----------
+// Solo el cine es transparente al tacto. Los cuadros interactivos del tablero usan .fzq.
 const css = `
 #fzov.fzq-on .fz-hud,#fzov.fzq-on .fz-rc,#fzov.fzq-on .fz-top .fz-tr,#fzov.fzq-on #fzround{opacity:0;pointer-events:none;transition:opacity .4s}
-.fzq{position:absolute;inset:0;z-index:30;pointer-events:none;font-family:'Baloo 2',system-ui,sans-serif;color:#fff;overflow:hidden}
+.fzq-cine{position:absolute;inset:0;z-index:30;pointer-events:none;font-family:'Baloo 2',system-ui,sans-serif;color:#fff;overflow:hidden}
 .fzq-bar{position:absolute;left:0;right:0;height:11vh;background:#000;transition:transform .7s cubic-bezier(.6,0,.2,1)}.fzq-bar.t{top:0;transform:translateY(-100%)}.fzq-bar.b{bottom:0;transform:translateY(100%)}.fzq.bars .fzq-bar{transform:none}
 .fzq-skip{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:calc(11vh + 12px);pointer-events:auto;background:rgba(10,8,20,.55);color:#f6e6c0;border:1px solid rgba(255,212,90,.55);border-radius:999px;padding:6px 16px;font:600 14px 'Baloo 2',system-ui,sans-serif;letter-spacing:.08em;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .fzq-flash{position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,#fff,#fff8 40%,#fff0 75%);opacity:0}.fzq-flash.go{animation:fzqFl .9s ease-out}
@@ -193,7 +194,7 @@ const css = `
 `;
 const addCss = () => { if (!document.head) return; if (document.getElementById('fzq-css')) return; const s = document.createElement('style'); s.id = 'fzq-css'; s.textContent = css; document.head.appendChild(s); };
 
-const layer = (S, ctx) => { addCss(); const ov = document.getElementById('fzov'); ov.classList.add('fzq-on'); const el = document.createElement('div'); el.className = 'fzq';
+const layer = (S, ctx) => { addCss(); const ov = document.getElementById('fzov'); ov.classList.add('fzq-on'); const el = document.createElement('div'); el.className = 'fzq-cine';
   el.innerHTML = '<div class="fzq-flash"></div><div class="fzq-title"></div><div class="fzq-lt"></div><div class="fzq-champ"></div><div class="fzq-bar t"></div><div class="fzq-bar b"></div><button class="fzq-skip">Saltar</button>'; ov.appendChild(el);
   const U = { el, skip: false, tags: [] }; const $ = (q) => el.querySelector(q);
   $('.fzq-skip').onclick = () => { U.skip = true; $('.fzq-skip').remove(); };
