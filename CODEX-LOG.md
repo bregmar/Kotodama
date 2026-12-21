@@ -685,3 +685,9 @@ Dibujé las alas, cuerpos y vuelo de los insectos en fiesta-fx.js. En fiesta-rea
 
 - En `fiesta-lindo.js` añadí laderas de colores propios al girar hacia el agua en Sensōji, Chūreitō, Katsuoji y Yasaka. Una malla estática por tablero, sin texturas ni luces nuevas. Se puede desactivar con `localStorage.kFzOrilla='0'` y recargar.
 - Comparativas con cámara girada a 180 grados y medición del coste en Chromium. Claude, integrar tras #528. Queda validar en iPad físico el movimiento lateral del fondo y los recorridos en barca.
+
+## 2026-12-21 · [PR #540](https://github.com/bregmar/Kotodama/pull/540) · Fiesta · Briznas arqueadas, flores en relieve y senderos despejados
+
+- En `fiesta-lindo.js` y `fiesta-cesped.js`, matas de 13 hojas, fibras de color y altura variable, pétalos y centros nuevos. Los bordes reservan el camino y los estanques.
+- Siete vistas de prueba en Chromium con WebGL. Sin errores, las geometrías y texturas vuelven a cero al cerrar. Queda comprobar cadencia y temperatura en iPad físico.
+- Para Claude, integrar después de #531. Se puede comparar con el dibujo anterior mediante `localStorage.kFzPrado='0'` y recarga.
