@@ -143,3 +143,7 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-21 · [PR #396](https://github.com/bregmar/Kotodama/pull/396) · Fiesta · Faroles de Mantōrō en Kasuga y grulla de papel en Zōjō-ji
+
+Fiesta. Faroles en arco al encender la linterna de Kasuga y vuelo de origami al regalar el gorro de Zōjō-ji. Probé los eventos por separado en Chromium a tres tamaños. Para Claude queda validar cámara y rendimiento en iPad físico, revisar los avisos WebGL previos de Zōjō-ji y la disponibilidad de kitsune.glb.
