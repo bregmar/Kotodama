@@ -186,9 +186,47 @@ DUEL.cuerda = { n: 'Tsunahiki', e: '🪢', d: 'Jalen la cuerda del festival. Toc
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, P } = await duelScene(S0, ['#9fd3ff', '#d7efff', '#fff4d6'], 0x8fbf6a, 2.6, { d: 9.2, h: 1.9, y: 1.1 });
     // tsuna de paja torcida y moño kōhaku al centro (antes un cilindro liso y una caja roja)
     const rope = tsunaP(8); rope.position.y = .9; sc.add(rope); const rib = kohakuP(); rib.position.y = .9; sc.add(rib);
-    // cancha: línea de cal al centro, líneas de victoria y estandartes de bambú con el color de cada equipo
-    { const chalk = Mt(0xfbfaf4, { roughness: 1 }), ln = (x, w = .08, d = 2.6) => { const l = mesh(new TH.BoxGeometry(w, .012, d), chalk, x, .008, 0); l.castShadow = false; sc.add(l); };
-      ln(0, .1); [-2, 2].forEach(x => ln(x, .07, 2.2)); const pad = mesh(new TH.BoxGeometry(7.4, .02, 2.8), new TH.MeshStandardMaterial({ map: rep(X().canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#b89a62'; g.fillRect(0, 0, w, h); for (let k = 0; k < 900; k++) { g.fillStyle = `rgba(${k % 2 ? '255,240,200' : '90,60,25'},${rnd(.08, .25)})`; g.fillRect(rnd(0, w), rnd(0, h), rnd(1, 3), rnd(1, 3)); } }), 4, 2), roughness: 1 }), 0, .005, 0); pad.castShadow = false; sc.add(pad);
+    // Las marcas de cal se hundían en la lona. Estampar el campo y las dos metas
+    // en la misma superficie evita depender de la precisión del búfer de profundidad.
+    const yard = 80, width = 9.6;
+    const mat = C.canvasTex(768,224,(g,w,h) => {
+      const bg = g.createLinearGradient(0,0,0,h);
+      bg.addColorStop(0,'#bb773d'); bg.addColorStop(.4,'#edbe7d'); bg.addColorStop(1,'#c18147');
+      g.fillStyle = bg; g.fillRect(0,0,w,h);
+      g.fillStyle = '#fff5c529';
+      for (let v=0;v<h;v+=4) g.fillRect(0,v,w,1);
+      g.fillStyle = '#6c402f'; g.fillRect(0,0,w,12); g.fillRect(0,h-12,w,12);
+      g.strokeStyle = '#fff0ad'; g.lineWidth = 2; g.strokeRect(4,6,w-8,h-12);
+      for (const s of [-1,1]) {
+        const paint = C.COLS[s===1 ? 1 : 0];
+        g.save(); g.translate(w/2,h/2); g.scale(s,1);
+        g.fillStyle = paint; g.fillRect(2*yard,12-h/2,9,h-24);
+        g.fillRect(0,h/2-27,2*yard,19);
+        g.fillStyle = '#fff3ce'; g.fillRect(2*yard-5,12-h/2,5,h-24);
+        g.beginPath(); g.moveTo(2*yard-17,82); g.lineTo(2*yard+12,82);
+        g.lineTo(2*yard,60); g.fill();
+        for (let i=0;i<10;i++) g.fillRect(i*16,86,2,i%5===0 ? 13 : 7);
+        // Los dos galones apuntan a la meta de cada equipo.
+        g.lineWidth = 9; g.lineJoin = 'round'; g.strokeStyle = paint;
+        for (const k of [3.9,4.18]) {
+          g.beginPath(); g.moveTo(k*yard,-28); g.lineTo(k*yard+18,0); g.lineTo(k*yard,28); g.stroke();
+        }
+        g.restore();
+      }
+      g.fillStyle = '#fff8de'; g.fillRect(w/2-3,10,6,h-20);
+    });
+    mat.anisotropy = 4;
+    const pad = mesh(new TH.BoxGeometry(width,.02,2.8), Mt(0xffffff,{map:mat,roughness:1}),0,.005,0);
+    pad.castShadow = false; sc.add(pad);
+    const markerMap = C.canvasTex(96,96,g => {
+      g.lineWidth = 8; g.strokeStyle = '#4f2432'; g.fillStyle = '#ffdb55';
+      g.beginPath(); g.moveTo(48,5); g.lineTo(89,79); g.lineTo(7,79); g.closePath(); g.fill(); g.stroke();
+    });
+    const marker = mesh(new TH.PlaneGeometry(.39,.44), new TH.MeshBasicMaterial({
+      map:markerMap,alphaTest:.5
+    }),0,.023,1.16);
+    marker.rotation.x = -Math.PI/2; marker.castShadow = false; sc.add(marker);
+    {
       [[-1, 0], [1, 1]].forEach(([sd, i]) => { const c = col(i), pole = new TH.Group(); pole.position.set(sd * 2, 0, -1.6); sc.add(pole); const bam = Mt(0x7d9a3a, { roughness: .5 });
         pole.add(mesh(new TH.CylinderGeometry(.04, .05, 2.6, 8), bam, 0, 1.3, 0)); for (let k = 1; k < 5; k++) pole.add(mesh(new TH.CylinderGeometry(.055, .055, .04, 8), Mt(0x5f7a2a), 0, k * .55, 0));
         const fl = mesh(new TH.BoxGeometry(.55, 1.3, .03), Mt(c, { roughness: .6 }), -sd * .33, 1.75, 0); pole.add(fl); pole.add(mesh(new TH.BoxGeometry(.06, 1.3, .035), Mt(0xffffff), -sd * .07, 1.75, 0)); { const bar = mesh(new TH.CylinderGeometry(.015, .015, .66, 5), bam, -sd * .33, 2.42, 0); bar.rotation.z = Math.PI / 2; pole.add(bar); }
@@ -196,12 +234,13 @@ DUEL.cuerda = { n: 'Tsunahiki', e: '🪢', d: 'Jalen la cuerda del festival. Toc
     let x = 0, pulls = 0, done = true;
     const tap = (i) => { if (done) return; pulls += i ? 1 : -1; P[i].pull = .19; P[i].mon.userData.hitK = .3; C.tone(220 + ri(40), 0, .05, 'sine', .04); };
     const off = C.pads(S0.pl, 'tap', tap); const ck = F.clock(12); await C.countdown(); done = false; const rate = P.map(p => rnd(6.2, 8.6));
-    await F.runLoop(st, (t, dt) => { ck.set(t); P.forEach((p, i) => { if (p.cpu && Math.random() < rate[i] * dt) tap(i); }); x = Math.max(-1, Math.min(1, pulls * .045)); rib.position.x = x * 2; rope.position.x = x * 2;
+    await F.runLoop(st, (t, dt) => { ck.set(t); P.forEach((p, i) => { if (p.cpu && Math.random() < rate[i] * dt) tap(i); }); x = Math.max(-1, Math.min(1, pulls * .045)); marker.position.x = rib.position.x = rope.position.x = x * 2;
       P.forEach((p, i) => { p.mon.position.x = (i ? 2.6 : -2.6) + x * 2; p.pull = Math.max(0,(p.pull || 0) - dt);
         const lean = Math.sin(Math.PI * p.pull / .19);
         p.mon.rotation.z = (i ? -1 : 1) * (.10 + lean * .12);
-        p.mon.position.y = -.045 * lean; }); return t > 12 || Math.abs(x) >= 1; });
+        p.mon.position.y = .015; }); return t > 12 || Math.abs(x) >= 1; });
     done = true; ck.rm(); off();
+    for (const p of P) p.mon.rotation.z = 0;
     const w = pulls === 0 ? await precision(S0,P) : pulls > 0 ? 1 : 0;
     if (w < 0) { P.forEach(p => act(p.mon, 'wave', 1)); await sleep(950); return end(F, P); }
     P[w].pts = 1; act(P[w].mon, 'cheer', 2); act(P[1 - w].mon, 'fall', 2); C.sfx.fan(); await sleep(1600); return end(F, P); } };
