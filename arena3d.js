@@ -339,9 +339,10 @@ A.Scene = class {
     this.fx.push({ obj: pts, update: (now) => { const k = (now - t0) / ms; const p = geo.attributes.position; for (let j = 0; j < n; j++) { const q = Math.max(0, Math.min(1, (k - st[j][3]) / .6)), f = 1 - ease.in(q); p.setXYZ(j, c.x + st[j][0] * f, c.y + st[j][1] * f, c.z + st[j][2] * f); } p.needsUpdate = true; return k < 1; } });
     this.glowAt(c, color, m.h * 2.2, ms);
   }
-  async hitMon(i, crit, hold = 50) {
+  async hitMon(i, crit, hold = 50, guard) {
     const m = this.mons[i], start = m.spr.position.clone();
-    this.shake = Math.max(this.shake, crit ? .55 : .3);
+    const power = guard === 'p' ? .32 : guard ? .6 : 1;
+    this.shake = Math.max(this.shake, crit ? .55 : .3) * power;
     // Una sola curva para la traslación y la postura. La pausa pertenece al
     // contacto, sin detener partículas, cámara ni el reloj de los controles.
     const attack = 85, release = 390, total = attack + hold + release;
@@ -349,12 +350,14 @@ A.Scene = class {
       const ms = k * total;
       const recoil = ms < attack ? ease.out(ms / attack)
         : ms < attack + hold ? 1 : 1 - ease.io((ms - attack - hold) / release);
-      m.lean = (crit ? .29 : .19) * recoil;
+      // Si se cubre, apoya el peso hacia el golpe y recupera el equilibrio.
+      m.lean = (guard ? -.12 : crit ? .29 : .19) * recoil;
       m.sq = -.2 * recoil;
-      const d = recoil * (crit ? .21 : .12);
+      const d = recoil * (crit ? .21 : .12) * power;
       m.spr.position.x = start.x + m.away.x * d;
       m.spr.position.z = start.z + m.away.z * d;
-      m.spr.material.color.setRGB(1, 1 - .5 * recoil, 1 - .5 * recoil);
+      if (guard) m.spr.material.color.setRGB(1 - .18 * recoil, 1, 1);
+      else m.spr.material.color.setRGB(1, 1 - .5 * recoil, 1 - .5 * recoil);
     }, 'lin');
   }
   async lunge(i) {
@@ -423,7 +426,7 @@ A.Scene = class {
       this.charge(i, col, 1300); K.tone && K.tone(180, 0, 1.3, 'sawtooth', .05, 900);
       const dolly = this.camTo(hero(R * .85, me.h * .22), look.clone().setY(me.h * .62), 1300, 'io'); banner && banner(); await dolly;
       this.flash(col, 6, 250); this.shake = .35;
-      await this.camTo(mid.clone().addScaledVector(side, cue && !cue.hit ? 17 : 13).setY(3.2), mid, 300, 'out');
+      await this.camTo(mid.clone().addScaledVector(side, cue && (cue.guard || !cue.hit) ? 17 : 13).setY(3.2), mid, 300, 'out');
     } else if (ult) {
       const back = me.g.position.clone().add(new TH.Vector3(i ? 2.5 : -2.5, me.h * .6, i ? -4 : 4.5));
       await this.camTo(back, me.g.position.clone().setY(me.h * .6), 500);
@@ -432,7 +435,7 @@ A.Scene = class {
       await this.camTo(new TH.Vector3(i ? 6 : -6, 4.5, i ? -3 : 8), new TH.Vector3((from.x + to.x) / 2, 1.4, (from.z + to.z) / 2), 380);
     } else if (tier >= 2 && me.glb) {
       await this.camTo(hero(R * 1.15, me.h * .4), look, 380, 'out'); banner && banner(); this.charge(i, col, 500); await sleep(450);
-      await this.camTo(mid.clone().addScaledVector(side, cue && !cue.hit ? 17 : 11).setY(2.8), mid, 260, 'out');
+      await this.camTo(mid.clone().addScaledVector(side, cue && (cue.guard || !cue.hit) ? 17 : 11).setY(2.8), mid, 260, 'out');
     } else if (tier >= 2) {
       const over = me.g.position.clone().add(new TH.Vector3(i ? 3 : -3.2, 2.4, i ? -3.6 : 4.2));
       await this.camTo(over, to, 420); banner && banner();
@@ -457,6 +460,13 @@ A.Scene = class {
       cue.evaded = true;
       return;
     }
+    if (cue && cue.guard) {
+      // El escudo se levanta antes de la llegada. Todos los poderes que
+      // emplean el punto de destino estallan en su cara externa.
+      guardFx(this, tg, cue.guard === 'p');
+      to.copy(tg.shield.obj.position);
+      ground.copy(to).setY(0);
+    }
     const own = id && FX[id];
     if (own) await own(this, from, to, ground, me, tg, big);
     else switch (type) {
@@ -468,6 +478,9 @@ A.Scene = class {
       case 'espiritu': this.snd('ghost'); this.orbs(to, col, 850); await sleep(700); this.glowAt(to, '#b48cff', big ? 9 : 5, 700); this.burst(to, '#c7a6ff', big ? 90 : 45, { spd: 5, grav: -1.5, life: 1200, size: .55 }); break;
       default: this.snd('gold'); await this.projectile(from, to, '#ffd45a', sz * 1.2, 380, .8, 1); this.shockRing(ground, '#ffd45a', 10, 800); this.glowAt(to, '#fff0a0', 9, 700); this.burst(to, '#ffe28a', 100, { spd: 8, size: .5 }); this.flash('#ffe28a', 8);
     }
+    // Al cubrirse el sello recibe el golpe en hitMon. Evitar apilar
+    // el destello, los trazos de daño y el zoom propios de un golpe directo.
+    if (cue && cue.guard) return;
     const combo = cue && cue.combo;
     this.accent(to, Math.max(tg.w, tg.h), col, A.MOVE_BODY && A.MOVE_BODY[id], tier, combo);
     this.remate(to, col, combo === 3 ? Math.max(3, tier) : tier);
@@ -617,9 +630,68 @@ SP.emote = function (i, k, ms = 1200) {
   document.body.appendChild(e); setTimeout(() => e.remove(), ms + 60);
 };
 SP.setMood = function (i, r) { const m = this.mons[i]; if (!m) return; const was = m.mood == null ? 1 : m.mood; m.mood = r; if (r < .3 && was >= .3 && r > 0) setTimeout(() => this.emote(i, 'tear', 1300), 500); };
+// Emblema de guardia con un motivo de tres hojas. Dos mapas compartidos
+// entre peleas, sin luces adicionales ni geometrías generadas por cuadro.
+const guards = {};
+const guardMap = perfect => guards[perfect] || (guards[perfect] = canvasTex(256, 256, g => {
+  const hi = perfect ? '#fffbb8' : '#c0fbff', edge = perfect ? '#ffac30' : '#35e4ff';
+  const paint = g.createLinearGradient(0, 40, 0, 218);
+  paint.addColorStop(0, perfect ? '#fff68a' : '#7dfbff');
+  paint.addColorStop(.6, perfect ? '#eb7720' : '#2270de');
+  paint.addColorStop(1, perfect ? '#a83229' : '#273486');
+  g.translate(128, 128); g.lineJoin = 'round';
+  const shield = new Path2D('M0 -92 Q37 -69 80 -68 Q80 53 0 96 Q-80 53 -80 -68 Q-37 -69 0 -92Z');
+  g.shadowColor = edge; g.shadowBlur = 14;
+  g.fillStyle = paint; g.fill(shield);
+  g.shadowBlur = 0; g.strokeStyle = '#152f57'; g.lineWidth = 12; g.stroke(shield);
+  g.strokeStyle = hi; g.lineWidth = 7; g.stroke(shield);
+  g.save(); g.scale(.85,.85); g.strokeStyle = '#ffffffc0'; g.lineWidth = 3; g.stroke(shield); g.restore();
+  g.fillStyle = '#fff'; g.translate(0,-4);
+  for (let j = 0; j < 3; j++) {
+    g.beginPath(); g.moveTo(0,-9);
+    g.bezierCurveTo(-26,-32, -4,-44, 0,-54);
+    g.bezierCurveTo(4,-44, 26,-32, 0,-9); g.fill();
+    g.rotate(Math.PI * 2 / 3);
+  }
+  if (perfect) {
+    for (let j = 0; j < 6; j++) {
+      g.beginPath(); g.moveTo(0,-122); g.lineTo(6,-108);
+      g.lineTo(0,-98); g.lineTo(-6,-108); g.fill();
+      g.rotate(Math.PI / 3);
+    }
+  }
+}));
+const guardFx = (sc, m, perfect) => {
+  const TH = T(), start = performance.now(), quiet = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const mat = new TH.SpriteMaterial({ map: guardMap(perfect), transparent: true,
+    depthWrite: false, depthTest: false, toneMapped: false });
+  const obj = new TH.Sprite(mat);
+  obj.renderOrder = 80;
+  const at = m.g.position, h = m.h;
+  const offset = .47 * m.w + .24 * h;
+  obj.position.set(at.x - m.away.x * offset, at.y + h * .48, at.z - m.away.z * offset);
+  const shield = m.shield = { obj, impact: null };
+  sc.s.add(obj);
+  sc.fx.push({ obj, update: now => {
+    const t = shield.impact == null ? 0 : Math.max(0, (now - shield.impact) / (perfect ? 710 : 590));
+    if (m.shield !== shield) return false;
+    if (t >= 1 || now - start > 8000 || m.gone) { m.shield = null; return false; }
+    const pulse = Math.sin(Math.PI * Math.min(1, t * 2));
+    const grow = quiet ? 1 : ease.out(Math.min(1, Math.max(0, (now - start) / 160))) * (.92 + .12 * pulse);
+    const size = h * (perfect ? .89 : .78) * grow;
+    obj.scale.set(size, size, 1);
+    mat.opacity = 1 - ease.io(Math.max(0, (t - .55) / .45));
+    return true;
+  } });
+};
 const _hit = SP.hitMon;
-SP.hitMon = async function (i, crit, hold) {
+SP.hitMon = async function (i, crit, hold, guard) {
   const m = this.mons[i]; if (!m || m.gone) return;
+  if (guard) {
+    if (!m.shield) guardFx(this, m, guard === 'p');
+    m.shield.impact = performance.now();
+    return _hit.call(this, i, crit, hold, guard);
+  }
   const at = m.g.position.clone().setY(m.h * .55);
   this.burst(at, '#fff3c4', crit ? 46 : 26, { spd: crit ? 9 : 6, life: 420, size: .35 });
   this.shockRing(at, crit ? '#ff6b6b' : '#ffffff', crit ? 5 : 3.2, 380);
