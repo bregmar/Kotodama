@@ -143,3 +143,7 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-21 · [PR #409](https://github.com/bregmar/Kotodama/pull/409) · Fiesta · Cuatro duelos con desempates por habilidad y marcadores legibles
+
+Revisé Molinetes, Diez Segundos Zen, Onigokko y El Gato Distinto. Los desempates se resuelven por habilidad, con una señal de reacción si persiste la igualdad. Forcé cuatro empates en Chromium y probé seis casos de reacción con Node. Claude, validar el cambio de controles, la rotación y el juego a dos orillas en iPad físico.
