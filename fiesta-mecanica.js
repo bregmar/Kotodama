@@ -335,11 +335,59 @@ MEC.fox = (i, A) => FOX.steal(i, A);
 MEC.foxTour = (S, P) => off() ? null : FOX.tour(S, P);
 MEC.kitsune = kitsune;
 
+// Un recuerdo compartido por partida. Las tres primeras llegadas a azul
+// encienden una estampa que presenta una palabra del lugar, sin alterar premios.
+const recuerdos = {
+  sensoji: ['Chōchin', 'Farol de papel', '#ff6957', '<path fill="#ffe3ad" d="M37 8h26v10H37zM37 80h26v10H37z"/><rect x="22" y="17" width="56" height="64" rx="24" fill="#ff483e"/><path d="M25 34h50M22 47h56M24 61h52" stroke="#842237"/><ellipse cx="50" cy="49" rx="14" ry="25" fill="#fff6db"/><path d="M53 29 40 52h9l-3 16 14-24h-9Z" fill="#fd5240"/>'],
+  chureito: ['Sakura', 'Flor de cerezo', '#fa9acb', Array.from({length:5}, (_,i) => `<path transform="rotate(${72*i} 50 50)" fill="#ffa8c8" stroke="#fff0e5" d="M50 53Q21 27 43 11L50 19 57 11Q79 27 50 53Z"/>`).join('') + '<circle cx="50" cy="50" r="10" fill="#ffbb3e"/>'],
+  katsuoji: ['Daruma', 'Muñeco de los deseos', '#ff6742', '<path d="M13 65Q14 12 50 12T87 65Q87 89 50 89T13 65Z" fill="#f54734"/><rect x="22" y="23" width="56" height="38" rx="18" fill="#fff2d0"/><path d="m29 32 14 4m28-4-14 4M44 53q6 5 12 0" fill="none"/><circle cx="37" cy="44" r="4"/><circle cx="63" cy="44" r="4"/><path stroke="#ffcf48" d="m35 69 2 7m13-7v10m15-10-2 7"/>'],
+  kinkakuji: ['Koi', 'Carpa', '#ffd055', '<path d="M67 53Q76 32 90 32L85 53 91 72Q75 69 67 53" fill="#ffc052"/><path d="M9 53Q27 9 70 50Q45 92 9 53Z" fill="#fff6e1"/><path d="M37 34Q52 32 59 42L45 59 35 46Z" fill="#ff6138" stroke="none"/><circle cx="25" cy="49" r="4"/><path d="M47 56 58 72Q36 72 37 60" fill="#ffb43a"/>'],
+  ginkakuji: ['Tsuki', 'Luna', '#93d8ed', '<path d="M63 14A37 37 0 1 0 85 63 31 31 0 0 1 63 14Z" fill="#fff2a7"/><path d="m69 17 4 13 12 4-12 4-4 12-4-12-12-4 12-4Z" fill="#fff"/><path d="M26 69h41M20 77h24" stroke="#ade6ff"/>'],
+  nara: ['Shika', 'Ciervo', '#ffbf72', '<path d="M37 36Q22 24 29 10M28 25 16 19M63 36Q78 24 71 10M72 25 84 19" stroke="#fff1b2" stroke-width="6" fill="none"/><path d="M32 38Q6 22 9 41Q11 53 27 53H73Q89 53 91 41Q94 22 68 38" fill="#ffe4ae"/><ellipse cx="50" cy="57" rx="28" ry="31" fill="#ee9858"/><ellipse cx="50" cy="71" rx="17" ry="13" fill="#fff2d7" stroke="none"/><circle cx="37" cy="55" r="4"/><circle cx="63" cy="55" r="4"/><path d="M45 67h10q-5 9-10 0Z"/>'],
+  yasaka: ['Shishi', 'León guardián', '#70e0a8', '<path d="M20 38Q-1 11 32 23Q50-2 68 23Q101 11 80 38Q102 60 78 69Q78 94 50 82Q22 94 22 69Q-2 60 20 38Z" fill="#36bb89"/><rect x="23" y="29" width="54" height="45" rx="16" fill="#ff6553"/><path d="m29 34 13 5m29-5-13 5"/><circle cx="37" cy="46" r="3"/><circle cx="63" cy="46" r="3"/><path d="M30 55h40q-20 24-40 0Z" fill="#fff1ba"/>'],
+  shibuya: ['Densha', 'Tren eléctrico', '#92dfff', '<path d="M29 69 18 91M71 69 82 91M29 82h42" stroke="#face64" stroke-width="6"/><rect x="18" y="13" width="64" height="63" rx="13" fill="#fffcdf"/><path d="M20 51h60v9H20Z" fill="#78c72e" stroke="none"/><rect x="25" y="23" width="50" height="24" rx="6" fill="#4675a8"/><path d="M50 24v22"/><circle cx="31" cy="67" r="4" fill="#ffd63b"/><circle cx="69" cy="67" r="4" fill="#ffd63b"/>'],
+  kasuga: ['Hotaru', 'Luciérnaga', '#c0fb74', '<ellipse cx="50" cy="66" rx="16" ry="21" fill="#e8ff70"/><path d="M50 45Q22 10 14 44T50 45Q78 10 86 44T50 45Z" fill="#baf6ff"/><path d="M43 30 32 13M57 30 68 13"/><circle cx="50" cy="35" r="15"/><path stroke="#fff" d="M44 33v3m12-3v3"/>'],
+  zojoji: ['Kazaguruma', 'Molinillo', '#ff9a97', '<path d="M50 46v46" stroke="#ffdba1" stroke-width="6"/>' + ['#fc6661','#5fd6e6','#ffd45a','#81df8f'].map((c,i)=>`<path transform="rotate(${90*i} 50 46)" d="M50 46Q24 35 43 7L60 27Z" fill="${c}"/>`).join('') + '<circle cx="50" cy="46" r="7" fill="#fff2be"/>']
+};
+const pista = '<path d="M32 48V33a18 18 0 0 1 36 0v15" fill="none" stroke-width="10"/><rect x="20" y="40" width="60" height="43" rx="12" fill="#ffcb4a"/><circle cx="50" cy="58" r="6"/><path d="M50 62v8" stroke-width="6"/>';
+const descubrir = async (A, n) => {
+  const S = A.S, m = S.mec, zona = recuerdos[G.FZ_BOARDS[S.bi]?.id];
+  if (S.test || !zona || !m || n.k !== 'blue' || m.azules >= 3) return;
+  const ov = document.getElementById('fzov');
+  if (!ov) return;
+  m.azules = (m.azules || 0) + 1;
+  const [palabra, significado, color, dibujo] = zona;
+  const premio = m.azules === 3, d = document.createElement('div');
+  d.className = 'fz-recuerdo' + (premio ? ' abierto' : '');
+  d.style.setProperty('--sello',color);
+  d.setAttribute('role','status');
+  d.innerHTML = `<svg aria-hidden="true" viewBox="0 0 100 100" stroke="#3a1e3c" fill="#3a1e3c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${premio ? dibujo : pista}</svg><div><small>${premio ? 'Secreto descubierto' : 'Secreto de las azules'}</small>${premio ? `<strong>${palabra}</strong><span>${significado}</span>` : `<strong>${m.azules} de 3</strong>`}</div>`;
+  ov.appendChild(d);
+  try {
+    const suave = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!suave) {
+      d.animate([{opacity:0,transform:'translateY(18px) scale(.88)'},{opacity:1,transform:'translateY(-3px) scale(1.04)',offset:.72},{transform:'none'}],{duration:320,easing:'ease-out'});
+      if (premio) d.querySelector('svg').animate([{transform:'rotate(-12deg)'},{transform:'rotate(8deg) scale(1.12)'},{transform:'none'}],{duration:750,easing:'ease-in-out'});
+    }
+    bell([523,659,784][m.azules-1],0,.42,.038);
+    if (premio) { bell(988,.15,.48,.033); bell(1047,.3,.7,.032); }
+    await A.sleep(premio ? 2450 : 950);
+    if (!suave && d.isConnected) {
+      d.animate([{opacity:1},{opacity:0}],{duration:160,fill:'forwards'});
+      await A.sleep(160);
+    }
+  } finally { d.remove(); }
+};
+
 // ---------- ganchos que llama fiesta.js ----------
 MEC.setup = (st, S) => { S.mec = S.mec || {}; S.mecX = {}; if (off()) return; try { FOX.setup(st, S); } catch (e) { console.warn('zorro', e); } const d = D(S); if (!d) return; try { d.setup && d.setup(st, S); } catch (e) { console.warn('mecánica', e); } };
 MEC.refresh = (S) => { if (off() || !S.mecX) return; FOX.refresh(S); const d = D(S); if (!d) return; try { d.refresh && d.refresh(S); } catch (e) { console.warn('mecánica', e); } };
 MEC.round = async (A) => { const S = A.S, d = D(S); if (!d || off() || !d.round || S.test) return; try { await d.round(A); } catch (e) { console.warn('mecánica', e); } };
-MEC.land = async (i, A) => { const S = A.S, d = D(S); if (off()) return; const n = S.nodes[S.pl[i].pos]; if (n.mec === 'tesoro') { try { await FOX.jewel(i, A); } catch (e) { console.warn('joya', e); } return; } if (!d || !d.land) return; if (!d.landAny && n.k !== 'mec') return; try { await d.land(i, A, n); } catch (e) { console.warn('mecánica', e); } };
+MEC.land = async (i, A) => { const S = A.S, d = D(S); if (off()) return; const n = S.nodes[S.pl[i].pos]; if (n.k === 'blue') {
+    try { await descubrir(A, n); } catch (e) { console.warn('recuerdo', e); }
+    if (G._fz && G._fz() !== S) return;
+  }
+  if (n.mec === 'tesoro') { try { await FOX.jewel(i, A); } catch (e) { console.warn('joya', e); } return; } if (!d || !d.land) return; if (!d.landAny && n.k !== 'mec') return; try { await d.land(i, A, n); } catch (e) { console.warn('mecánica', e); } };
 MEC.passes = (S, at) => { const d = D(S); return !!(d && !off() && d.pass && S.nodes[at] && S.nodes[at].k === 'mec' && S.nodes[at].mec !== 'tesoro'); };
 MEC.pass = async (i, A, at) => { const d = D(A.S); try { await d.pass(i, A, at); } catch (e) { console.warn('mecánica', e); } };
 MEC.tour = (S, P) => { const d = D(S); if (!d || off() || !d.tour) return null; try { return d.tour(S, P); } catch (e) { console.warn('mecánica', e); return null; } };
