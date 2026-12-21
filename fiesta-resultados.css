@@ -132,3 +132,25 @@
 @media(min-aspect-ratio:3/4) and (min-height:620px){
   .fzr .fzr-row{padding-top:calc(var(--m) * .78)}
 }
+
+.fzr-pop.fzr-vivo img {visibility:hidden}
+.fzr-pop canvas {display:none}
+.fzr-pop.fzr-vivo canvas {
+  display:block;position:absolute;width:100%;height:auto;
+  left:0;bottom:-10%;filter:drop-shadow(0 4px 4px #130e2955);
+  animation:fzr-salir .46s cubic-bezier(.2,.8,.27,1) both;
+}
+.fzr-p.flat .fzr-pop.fzr-vivo canvas {bottom:0}
+@keyframes fzr-salir {
+  from {transform:translateY(23%);opacity:.25}
+  to {transform:translateY(0);opacity:1}
+}
+.fzr-voz {
+  margin-top:.45em;padding:.07em .52em;border-radius:1em;
+  font:800 clamp(11px,min(1.6vw,2.2vh),18px)/1.35 'Baloo 2',system-ui,sans-serif;
+  background:#fff7de;color:#302044;white-space:nowrap;
+}
+.fzr .fzr-voz + .fzr-nm {margin-top:.42em}
+@media (prefers-reduced-motion:no-preference) {
+  .fzr-voz {animation:fzr-salir .3s ease-out calc(var(--d) + .3s) backwards}
+}

@@ -123,6 +123,14 @@
     g.userData.h = h; g.userData.w = h * .95; g.userData.pj = 'hakuryu'; g.userData.flyer = 1; g.userData.noFace = 1;
     // columna en el mundo (sigue a la cabeza) y en local (para doblar)
     const W = [], Lc = []; for (let j = 0; j <= NB; j++) { W.push(new TH.Vector3()); Lc.push(new TH.Vector3()); }
+    // El podio encuadra la cabeza real aunque esté en mitad de una curva.
+    g.userData.retrato = (centro, frente, boca) => {
+      frente.subVectors(W[0], W[1]).normalize();
+      boca.copy(W[0]).addScaledVector(frente, R.snA * sc * ws.x);
+      boca.y += R.snY * sc * ws.x;
+      centro.copy(W[0]).addScaledVector(frente, R.snA * sc * .74 * ws.x);
+      centro.y += (R.snY + .05 * R.Lm) * sc * ws.x;
+    };
     const vel = new TH.Vector3(), head = new TH.Vector3(), tgt = new TH.Vector3(), tmp = new TH.Vector3(), inv = new TH.Matrix4(), wq = new TH.Quaternion(), ws = new TH.Vector3(), wp = new TH.Vector3();
     let init = false, t = 0, act = null, forced = null, frame = 0, lastP = null, spd = 0;
     const roll = new Float32Array(NB + 1);
