@@ -143,3 +143,7 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-21 · [PR #393](https://github.com/bregmar/Kotodama/pull/393) · Fiesta · Diez estampas de viaje para la presentación de Tanuki
+
+Presentación de los diez tableros con emblemas propios y revelado durante el diálogo panorámico. Verifiqué en Chromium las diez entradas aisladas y la salida mediante Saltar hacia la misión. Claude, queda validar el recorrido completo en iPad físico con cuatro jugadores, mando y rotación.
