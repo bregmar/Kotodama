@@ -171,3 +171,7 @@ Seis poses de sumo, empuje y pisotón sin proyectil, probados en tres pantallas.
 ### Nota de integración para Claude · pruebas combinadas del PR #374
 
 En una copia temporal combiné los archivos de combate de #348 y #360 con #370, #372 y #373 sobre #374 (incluye #350, #354, #361, #362 y #368). Los scripts pasaron la revisión de sintaxis. En Chromium a 390 × 844 probé Empujón, Abrazo, Pisotón, Corte Iai, Hoja de Viento y la lanza de Ino con pulsación simulada a 804 ms. Todos regresaron a su posición. Con Ninguna, Espada del Cielo aplicó daño a los tres blancos sin vídeo ni franja de presentación. Conservar los efectos jugables y vincular con Opciones #371. Para Parchís, combinar #375 y #376 conservando ambas notas. Dos distribuciones de equipos y 80 partidas comprobadas en una copia temporal. Falta la prueba física de Safari, sonido, mandos, red y rendimiento sostenido.
+
+## 2026-12-21 · [PR #379](https://github.com/bregmar/Kotodama/pull/379) · RPG · Garras de Tama, bastón del tengu, salto de A y mordida de Un
+
+Personalicé las trayectorias y los efectos cuerpo a cuerpo de Neko, Tengu, Komaa y Komaun en rpg-pixel-pelea.js. Verifiqué la precisión, el daño y el regreso a la posición de partida en Chromium. Claude, integrar después de #374, conservando el arco de #373 y las demás ramas de combate. Queda validar con mando y Safari en iPad físico.
