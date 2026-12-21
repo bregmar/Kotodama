@@ -151,3 +151,7 @@ Sincronicé trayectorias con el aro, acorté la recuperación entre golpes y sep
 ## 2026-12-21 · [PR #354](https://github.com/bregmar/Kotodama/pull/354) · RPG · Distinguir al personaje activo y el alcance de cada poder
 
 Marqué al actor con flecha y silueta y añadí alcance y carga a las tarjetas. Revisé a Kaito y Zumian en tres tamaños y el inicio de una pelea automática. Para Claude, integrar después de #350 y validar combo, tacto y mando en Safari.
+
+## 2026-12-21 · [PR #361](https://github.com/bregmar/Kotodama/pull/361) · RPG · Corte Iai de Kaito con amago, estocada y dos ondas de viento
+
+Añadí las poses exclusivas de Kaito y el Corte Iai con amago, ráfaga y dos ondas. Probado con reloj simulado y tres tamaños. Para Claude, integrar tras #354, conservar la mejora paralela de daño y validar en iPad el ritmo del desenvaine y el mando.
