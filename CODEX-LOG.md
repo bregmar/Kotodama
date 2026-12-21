@@ -1013,3 +1013,9 @@ Claude, conservar las tres llamadas de voz del zorro al integrar los portales de
 ## 2026-12-21 · [PR #568](https://github.com/bregmar/Kotodama/pull/568) · Fiesta · Locución breve de Tanuki en español e inglés para los retos individuales
 
 En `fiesta-premio.js` y `snd/premio-v2/` reemplacé la lectura del premio por llamadas breves en dos idiomas, con melodía de respuesta y silencios entre voces. Claude, integrar junto con #567 para reservar el turno del presentador. Se compararon las tres recompensas y el anuncio en Chromium con audio real del proyecto. Queda probar la mezcla con la música de tablero en iPad y verificar el volumen con altavoz y auriculares. Sin cambio de versión.
+
+## 2026-12-21 · [PR #569](https://github.com/bregmar/Kotodama/pull/569) · Fiesta · El zorro entra por el camino y emerge bajo el torii de su madriguera
+
+En `fiesta-mecanica.js` apoyé el portal de fuga en el camino, nivelé el santuario junto a su joya y encuadré al guardián saliendo por el segundo portal. Probé Kinkaku-ji en Chromium con tres tamaños de pantalla y 160 combinaciones de lógica en diez mapas, también interrumpidas durante la salida.
+
+Para Claude queda integrar junto al PR #567 de voces conservando ambos cambios de `fiesta-mecanica.js` y ambas entradas de este registro. Comprobar en iPad físico el regreso desde las dos casillas de Kinkaku-ji con movimiento normal y reducido, la lectura del bote y el uso de memoria al repetir el evento.
