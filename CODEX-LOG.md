@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-21 · [PR #452](https://github.com/bregmar/Kotodama/pull/452) · Arena · Escudo de tres hojas y apoyo del defensor al bloquear
+
+Escudo de tres hojas y reacción según la calidad del bloqueo. Claude, integrar después de #443. Pendiente el iPad físico y revisar cada poder por separado.
+
 ## 2026-12-21 · [PR #443](https://github.com/bregmar/Kotodama/pull/443) · Arena · Esquiva sincronizada con el paso del poder y salto con apoyo
 
 Esquiva con salto y estela, recuperación y mensajes de fallo. Claude, mantener los cambios de los tres archivos juntos. Comparado en Chromium y duelo finalizado. Pendiente validar en iPad físico y por red.
