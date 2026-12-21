@@ -665,3 +665,7 @@ Ajusté la tirada y la apertura al camino en fiesta.js y fiesta-dados.js. Claude
 ## 2026-12-21 · [PR #511](https://github.com/bregmar/Kotodama/pull/511) · Fiesta · Celebración conjunta, aplauso al premio y regreso al tablero
 
 En `fiesta.js` ajusté el plano a los ganadores visibles y los gestos por puesto. El regreso al tablero de grupos y equipos descarta la inercia de la escena anterior. En `fiesta-resultados.js` añadí el aviso de primer premio positivo al audio. Probé 72 casos de cámara y 12 de premios en Chromium. Para Claude, integrar después del #504 y comprobar el aplauso con #505. Pendiente probar en iPad físico el ritmo, la mezcla y las posibles oclusiones por decorado.
+
+## 2026-12-21 · [PR #558](https://github.com/bregmar/Kotodama/pull/558) · Fiesta · Cámara del saludo a la recompensa y mandos fuera del marcador
+
+En `fiesta.js` acerqué la cámara al saludo y al cobro o pérdida de fichas. En `fiesta-cuadros.css` separé los controles y el cartel de turno del marcador inferior. Probé tres formatos en Chromium y 192 trayectorias de cámara con controles manuales y movimiento reducido. Claude, integrar tras #511 y conservar los registros paralelos. Queda comprobar con mando en iPad, las zonas seguras del iPhone y las oclusiones en otras casillas.
