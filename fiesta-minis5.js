@@ -470,7 +470,7 @@ const omiKit = () => { const TH = T();
     g.add(B.mesh({ noise: .05, m: { roughness: .7 } })); return g; };
   return K; };
 // ===================== 5) Omikuji: atrapa la gran suerte =====================
-MINI.omikuji = { noDress: true, n: '¡Gran Suerte!', e: '🎋', d: 'Por las puertas del templo salen papelitos de la fortuna (omikuji). Si sale 大吉, ¡la gran suerte!, tócalo rápido para atraparlo: el más rápido gana 2 puntos y los demás que atinen, 1. Pero si sale 凶, mala suerte, ¡no lo toques! Eso resta.', how: () => 'Toca solo el 大吉',
+MINI.omikuji = { noDress: true, n: '¡Gran Suerte!', e: '🎋', d: 'Por las puertas del templo salen papelitos de la fortuna (omikuji). Si sale 大吉, ¡la gran suerte!, tócalo rápido para atraparlo: el más rápido gana 2 puntos y los demás que atinen, 1. Pero si sale 凶, mala suerte, ¡no lo toques! Pierdes 2 puntos por tocar 凶 y 1 por adelantarte.', how: () => 'Toca solo el 大吉',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#9ad0ff', '#d6eeff', '#fff4e0'); st.setScene(sc); const n = S0.pl.length;
     stoneFloor(sc); const PV = paisOmikuji(st, sc); templeBack(sc, -10, { pais: !!PV });
     // puesto de omikuji del santuario (juyosho): zócalo de piedra, columnas de laca roja, puertas shōji, techo de tejas con shachi dorados
@@ -497,26 +497,70 @@ MINI.omikuji = { noDress: true, n: '¡Gran Suerte!', e: '🎋', d: 'Por las puer
     // papelito de omikuji: 大吉 (gran suerte) o 凶 (mala suerte), papel washi curvado con sellos y renglones
     const mkFace = (good) => { const TH = T(), g = new TH.Group(); g.add(new TH.Mesh(OK.paperG, good ? OK.goodM : OK.badM)); if (good) { const gl = new TH.Sprite(OK.glowM || (OK.glowM = new TH.SpriteMaterial({ map: st.glow, color: 0xffd23a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending }))); gl.scale.setScalar(2.6); gl.position.z = -.15; g.add(gl); }
       g.scale.setScalar(.01); return g; };
-    const P = []; for (let i = 0; i < n; i++) { const x = F.laneX(i, n, 2.4); const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(x, 0, 2.6); mon.rotation.y = Math.PI; sc.add(mon);  P.push({ mon, pts: 0, cpu: cpu(S0, i), rt: G.FZ_K(cpu(S0, i), 'b', rnd(.42, .7)), cool: 0 }); }
+    const P = []; for (let i = 0; i < n; i++) { const x = F.laneX(i, n, 2.4); const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(x, 0, 2.6); mon.rotation.y = Math.PI; mon.userData.tagY = 1.55; sc.add(mon); P.push({ mon, pts: 0, cpu: cpu(S0, i), rt: G.FZ_K(cpu(S0, i), 'b', rnd(.42, .7)), readyAt: 0 }); }
     G.FZ_FIT(st, new TH.Vector3(0, 1.6, -.5), 9.5, 2.6, (n - 1) / 2 * 2.4 + 1, 2.6); st.camP.copy(st.camT); const tg = F.tags(st, P.map(p => p.mon), 'sm'); P.forEach((p, i) => tg.set(i, tagH('clover', 0))); tg.place();
     let cur = null; const throwBean = (i, d) => { const p = P[i], TH2 = T(), b = new TH2.Sprite(new TH2.SpriteMaterial({ map: st.glow, color: X().COLS[i], transparent: true, depthWrite: false, blending: TH2.AdditiveBlending })); b.scale.setScalar(.6); const a = p.mon.position.clone().setY(1.3), to = new TH2.Vector3(d.x, 1.7, -4.2); st.s.add(b); const t0 = performance.now();
       st.fx.push({ obj: b, upd: (now) => { const k = Math.min(1, (now - t0) / 280); b.position.lerpVectors(a, to, k); b.position.y += Math.sin(k * Math.PI) * 1.2; return k < 1; } }); act(p.mon, 'jump', .8); };
-    const tap = (i) => { const p = P[i]; if (p.cool > 0 || !st._fzGo) return; p.cool = .35;
-      if (!cur || cur.open < .6) { p.pts = Math.max(0, p.pts - 1); C.sfx.lose(); tg.set(i, tagH('clover', p.pts, ' ' + ICO.no)); tg.place(); return; }
-      if (cur.hit.includes(i)) return; cur.hit.push(i); throwBean(i, cur.d);
-      if (cur.oni) { const g = cur.hit.length === 1 ? 2 : 1; p.pts += g; C.sfx.hit(); setTimeout(() => { st.burst(new (T().Vector3)(cur ? cur.d.x : 0, 1.7, -4), ['#ffd23a', '#fff'], 12, { spd: 3, size: .3 }); }, 280); pop(st, p.mon.position.clone().setY(2.8), '+' + g, g === 2 ? '#ffd23a' : '#fff'); }
-      else { p.pts = Math.max(0, p.pts - 2); C.sfx.lose(); act(p.mon, 'fall', 1.2); pop(st, p.mon.position.clone().setY(2.8), '¡Ay! −2', '#ff8a8a'); }
-      tg.set(i, tagH('clover', p.pts)); tg.place(); };
+    // El bloqueo sigue corriendo durante las transiciones, incluso con las puertas cerradas.
+    const cooldown = 350;
+    const mark = (i, text = '', good = false) => {
+      const badge = text ? ` <span style="display:inline-block;padding:0 .38em;border-radius:8px;background:${good ? '#136348' : '#a62638'};color:white">${text}</span>` : '';
+      tg.set(i, tagH('clover', P[i].pts, badge)); tg.place();
+    };
+    const tap = (i) => {
+      const p = P[i], now = performance.now(), round = cur;
+      if (!st._fzGo || now < p.readyAt || round?.hit.includes(i)) return;
+      p.readyAt = now + cooldown;
+      if (!round || round.open < .6) {
+        const loss = Math.min(1, p.pts);
+        p.pts -= loss; C.sfx.lose(); mark(i, loss ? 'Antes −1' : 'Antes');
+        const until = p.readyAt;
+        setTimeout(() => { if (st._fzGo && p.readyAt === until) mark(i); }, cooldown);
+        return;
+      }
+      round.hit.push(i); throwBean(i, round.d);
+      if (round.oni) {
+        const g = round.hit.length === 1 ? 2 : 1;
+        p.pts += g; C.sfx.hit(); mark(i, '+' + g, true);
+        setTimeout(() => { if (st._fzGo) st.burst(new TH.Vector3(round.d.x, 1.7, -4), ['#ffd23a', '#fff'], 12, { spd: 3, size: .3 }); }, 280);
+      } else {
+        const loss = Math.min(2, p.pts);
+        p.pts -= loss; C.sfx.lose(); act(p.mon, 'fall', 1.2); mark(i, loss ? '−' + loss : 'Fallo');
+      }
+    };
     const off = C.pads(S0.pl, 'tap', tap); await C.countdown(); st._fzGo = true; const N = 12;
-    for (let r = 0; r < N; r++) { await sleep(rnd(600, 1500)); const d = doors[ri(3)], oni = r < 2 ? true : Math.random() < .68, face = mkFace(oni); d.face.add(face); cur = { d, oni, hit: [], open: 0, face }; const show = rnd(1.1, 1.6) - r * .03;
+    const hud = document.createElement('div');
+    hud.style.cssText = 'position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);left:50%;transform:translateX(-50%);pointer-events:none;z-index:6;white-space:nowrap;color:white;background:#211933ed;border:2px solid #ffda82;box-shadow:0 3px 8px #220f2c55;border-radius:24px;padding:5px 14px;font:900 clamp(14px,2vw,19px) system-ui';
+    $ov().appendChild(hud);
+    for (let r = 0; r < N; r++) {
+      const prompt = text => { hud.innerHTML = `<span style="color:#ffdc87">Ronda ${r+1}/${N}</span> · ${text}`; };
+      prompt('Espera');
+      await sleep(rnd(600, 1500));
+      const d = doors[ri(3)], oni = r < 2 || Math.random() < .68, face = mkFace(oni);
+      d.face.add(face); cur = { d, oni, hit: [], open: 0 };
+      const show = rnd(1.1, 1.6) - r * .03;
+      const slide = k => {
+        if (k >= .6 && cur.open < .6) prompt('Solo 大吉');
+        if (k < .6 && cur.open >= .6) prompt('Espera');
+        cur.open = k;
+        d.L.position.x = d.x - .63 - k * .95; d.R.position.x = d.x + .63 + k * .95;
+        face.scale.setScalar(Math.max(.01, k));
+      };
       C.tone(oni ? 880 : 200, 0, .15, oni ? 'sine' : 'triangle', .05);
-      P.forEach((p, i) => { if (!p.cpu) return; const ok = oni ? Math.random() < G.FZ_P(p.cpu, .9) : Math.random() < .12; if (ok) setTimeout(() => tap(i), (p.rt + rnd(0, .35)) * 1000 + 200); });
-      await st.tween(200, k => { cur.open = k; d.L.position.x = d.x - .63 - k * .95; d.R.position.x = d.x + .63 + k * .95; face.scale.setScalar(Math.max(.01, k)); });
-      await F.runLoop(st, (t) => { face.rotation.y = Math.sin(t * 6) * .15; face.position.y = Math.sin(t * 8) * .05; P.forEach(p => p.cool -= 1 / 60); return t > show; });
+      const round = cur;
+      P.forEach((p, i) => {
+        if (!p.cpu) return;
+        const ok = oni ? Math.random() < G.FZ_P(p.cpu, .9) : Math.random() < .12;
+        if (ok) setTimeout(() => { if (cur === round && round.open >= .6) tap(i); }, (p.rt + rnd(0, .35)) * 1000 + 200);
+      });
+      await st.tween(200, slide);
+      await F.runLoop(st, t => { face.rotation.y = Math.sin(t * 6) * .15; face.position.y = Math.sin(t * 8) * .05; return t > show; });
       if (oni && cur.hit.length) await st.tween(220, k => { face.position.y = k * -.8; face.rotation.z = k * .8; });
-      await st.tween(180, k => { cur.open = 1 - k; d.L.position.x = d.x - .63 - (1 - k) * .95; d.R.position.x = d.x + .63 + (1 - k) * .95; face.scale.setScalar(Math.max(.01, 1 - k)); });
-      d.face.remove(face); cur = null; }
-    st._fzGo = false; off(); await C.banner('¡Qué suerte!', 1100);
+      await st.tween(180, k => slide(1 - k));
+      d.face.remove(face); cur = null;
+      round.hit.forEach(i => mark(i));
+    }
+    st._fzGo = false; off(); hud.remove(); await C.banner('¡Qué suerte!', 1100);
     const order = F.rankBy(n, i => P[i].pts); act(P[order[0]].mon, 'dance', 3); st.confetti(P[order[0]].mon.position.clone().setY(3), 60); C.sfx.fan(); await sleep(1500); tg.rm(); return order; } };
 
 // ===================== 6) Torii en el cielo: vuela en tu nube y cruza las puertas =====================
