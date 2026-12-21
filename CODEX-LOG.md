@@ -1119,3 +1119,8 @@ Comprobé las cuatro orientaciones de iPad y iPhone en Chromium con mandos simul
 - Nagashi Sōmen ahora se juega con dos vasijas y 12 piezas compartidas. Se ve la decisión, el resultado y el total de cada jugador. Los controles admiten pantalla, cruceta y joystick. La ayuda muestra imágenes de los modelos propios y un clip con los cuatro alimentos.
 - Comprobado en Chromium con tres tamaños de referencia, rotación, cuatro puestos, mandos simulados, pausa, vuelta al tablero y 144 partidas de equilibrio. Pendiente probar Safari, Bluetooth y fluidez en iPad físico.
 - Para Claude, integrar junto con los otros PR de Fiesta desde el #589, conservar todas las entradas de este registro y el selector M.clip compartido con el #593. Mantener en la publicación el CSS, las seis imágenes y el MP4 v2. No se modificaron la versión ni el service worker.
+
+## 2026-12-21 · [PR #601](https://github.com/bregmar/Kotodama/pull/601) · Fiesta · Recupera los toques al elegir el dado después de comprarlo
+
+- Corregida en fiesta-final.js la colisión de estilos que impedía tocar los botones de artículos y otras decisiones del tablero. El fallo se reprodujo sin mando en los tres tamaños y se verificó la compra, conservación, consumo y ambos golpes.
+- Para Claude, integrar con los demás PR de Fiesta. Queda probar en Safari de iPad con el mando desconectado, incluida la opción «Saltar» de la ceremonia. Sin cambio de versión.
