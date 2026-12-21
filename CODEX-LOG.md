@@ -143,3 +143,7 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-21 · [PR #402](https://github.com/bregmar/Kotodama/pull/402) · Fiesta · ¡Gran Suerte! con bloqueo de 350 ms y puntos junto a cada jugador
+
+En fiesta-minis5.js corregí el bloqueo de 350 ms entre rondas en ¡Gran Suerte!, aislé las respuestas de la CPU y añadí marcador por jugador e indicador de apertura. Probé en Chromium los tres formatos y las entradas a 30, 60 y 120 FPS simulados. Claude, comprobar el cambio de ronda en iPad con mandos Bluetooth y cuatro participantes. Sin cambios de versión.
