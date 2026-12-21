@@ -1468,7 +1468,15 @@ const routeLayer = (at, routes, goals, goal, panel, wide, overview) => {
     layer.remove(); root.classList.remove('fz-routing');
   };
 };
+// El mismo plano se abre desde el dado, el cruce y el botón de mapa del mando.
+const explorar = async opt => {
+  if (!G.FZ_MAPA || !G.FZ_MANDO) return false;
+  return new Promise(res => {
+    if (!G.FZ_MANDO.map(false,{ ...opt, done: () => res(true) })) res(false);
+  });
+};
 const mapPeek = async i => {
+  if (await explorar({i})) return;
   const p = S.pl[i], vis = S.pl.map(q => q.obj?.visible);
   S.pl.forEach(q => { if (q.obj) q.obj.visible = true; });
   const seen = new Map([[p.pos,0]]), q = [p.pos];
@@ -1953,17 +1961,18 @@ const eventSpace = async (i) => {
 // elegir camino en un cruce
 const KNM = { senbei: 'Puesto de galletas', evt: 'Evento', shop: 'Tienda', item: 'Artículo', jct: 'Cruce', rev: 'Remolino', fox: 'Zorro', start: 'Salida', vs: 'Duelo VS', prz: 'Premio', flip: 'Reversa', bev: 'Especial', shrine: 'Templo' };
 const payToll = async (i, at, cost) => { if (G.FZ_MECA && G.FZ_MECA.toll && await G.FZ_MECA.toll(i, mecA(), at, cost)) return; addF(i, -cost); await banner(`<b>Pagas el peaje: ${cost} fichas</b><small>al ${(G.FZ_MECA && G.FZ_MECA.tollWho ? G.FZ_MECA.tollWho(S) : 'el zorro del peaje').replace(/^el /, '')}</small>`, 1100); };
+const puenteCerrado = k => G.FZ_MAPA ? G.FZ_MAPA.cerrado(S,k) : S.nodes[k].tide && !S.tideLow;
 const choose = async (i, at, rem = 1) => {
-  const p = S.pl[i], opts = nexts(at).map(b => { const m = S.nodes[b]; const blocked = (m.tide && !S.tideLow) || (!S.rev && m.cost && p.f < m.cost); return { b, m, blocked, d: feedB() ? Math.min(...G.FZ_NARA.goals(S, p).map(g => distTo(b, g))) : distTo(b, S.shrineAt) }; });
+  const p = S.pl[i], opts = nexts(at).map(b => { const m = S.nodes[b]; const blocked = puenteCerrado(b) || (!S.rev && m.cost && p.f < m.cost); return { b, m, blocked, d: feedB() ? Math.min(...G.FZ_NARA.goals(S, p).map(g => distTo(b, g))) : distTo(b, S.shrineAt) }; });
   if (opts.length === 1) return opts[0].b; const ok = opts.filter(o => !o.blocked); if (!human(i) && ok.length === 1) return ok[0].b;
   if (!human(i)) { const L = cpuLv(i), free = ok.filter(o => !o.m.cost), want = L === 0 ? ok[ri(ok.length)] : (feedB() || p.f >= sello() - (L === 2 ? 10 : 0)) && !S.rev ? ok.sort((a, b) => a.d - b.d)[0] : L === 2 && free.length ? free.sort((a, b) => a.d - b.d)[0] : ok[ri(ok.length)]; if (want !== opts[0]) p.sx.short++; if (want.m.cost && !S.rev) await payToll(i, want.b, want.m.cost); return want.b; }
-  const LC = ['#ffd21a', '#3dd6ff', '#ff83d2'];
+  const LC = ['#8af4c4', '#70dbff', '#cbacff'];
   // No decidir por la familia el siguiente cruce. La previsión termina donde toca elegir de nuevo.
   const nara = feedB(), goals = nara ? G.FZ_NARA.goals(S, p) : [S.shrineAt];
   const goal = nara ? (p.senbei ? 'Venado' : 'Galletas') : 'Templo';
   const pasos = n => n + (n === 1 ? ' paso' : ' pasos');
   const price = b => S.rev ? 0 : S.nodes[b].cost || 0;
-  const open = (b, cash) => (!S.nodes[b].tide || S.tideLow) && price(b) <= cash;
+  const open = (b, cash) => !puenteCerrado(b) && price(b) <= cash;
   // La distancia orientativa respeta el sentido actual y evita rutas cerradas.
   const nearest = (start, cash) => {
     const queue = [[start, cash, 0]], seen = new Map([[start, cash]]);
@@ -1997,8 +2006,8 @@ const choose = async (i, at, rem = 1) => {
     o.land = path[path.length-1];
     o.cost = cost;
     o.letter = String.fromCharCode(65 + k);
-    o.col = o.blocked ? '#c2cada' : LC[k % LC.length];
-    const tide = o.m.tide && !S.tideLow, another = path.length < rem;
+    o.col = o.blocked ? '#ff7e91' : cost ? '#ffca51' : LC[k % LC.length];
+    const tide = puenteCerrado(o.b), another = path.length < rem;
     const step = path.findIndex(b => goals.includes(b)) + 1;
     const near = step || o.blocked ? null : nearest(o.land, cash);
     o.title = o.blocked ? (tide ? 'Marea alta' : cash === -1 ? 'Falta 1 ficha' : 'Faltan ' + (-cash) + ' fichas')
@@ -2023,8 +2032,15 @@ const choose = async (i, at, rem = 1) => {
     if (wide) $('.fz-btns button:last-child',panel).classList.add('fz-peekbk');
     const clear = routeLayer(at,opts,goals,goal,panel,wide);
     let k;
-    try { k = await result; } finally { clear(); }
-    if (k === opts.length) { wide = !wide; continue; }
+    const consulta = { i, at, opts, rem };
+    S.consultaMapa = consulta;
+    try { k = await result; } finally { clear(); if (S) delete S.consultaMapa; }
+    if (!S) return at;
+    if (k === opts.length) {
+      if (!await explorar(consulta)) wide = !wide;
+      if (!S) return at;
+      continue;
+    }
     const o = opts[k];
     if (o.cost) {
       const who = G.FZ_MECA?.tollWho?.(S) || 'el zorro del peaje';

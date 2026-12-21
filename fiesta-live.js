@@ -86,6 +86,8 @@
   const hasImg = (el, src) => $$('img', el).some(im => im.getAttribute('src') === src);
   const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 4 && r.height > 4 && getComputedStyle(el).visibility !== 'hidden' && !el.closest('[hidden]'); };
   const view = (i) => { const s = S(); if (!s) return []; const src = srcOf(i), col = G._fzCOLS[i], out = [];
+    // Mientras se examina el tablero, no enviar las opciones del cruce oculto.
+    if ($('#kmdmap')) return s.who === i ? $$('#kmdmap .fm-volver,#kmdbk').filter(visible) : [];
     // palancas y botones de minijuegos (cada control tiene la imagen de su personaje o su color)
     // fiesta-edges envuelve cada control en .fz-ew (girado hacia su lado del iPad): al teléfono va el control de adentro, derecho.
     // Los símbolos dibujados (img.fz-gl de fiesta-glifos) no son la cara del jugador: si no hay cara, se reconoce por su color.
