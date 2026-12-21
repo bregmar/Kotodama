@@ -382,7 +382,7 @@
       g.globalAlpha = (1 - k) * .85;
       // Destello diagonal con núcleo blanco. Al entrar un jefe, el arco sube desde el suelo.
       const radio = foco.jefe ? 42 : 34;
-      for (let i = -radio; i <= radio; i++) {
+      for (let i = -radio; !foco.sumo && i <= radio; i++) {
         const u = i / radio, ancho = Math.ceil((1 - Math.abs(u)) * 4 * (1 - k));
         if (!ancho) continue;
         const py = y + Math.round(foco.jefe ? 31 - 60 * k + 16 * u * u : -i * .58 + 6 * u * u);
@@ -677,7 +677,7 @@
       const tira = document.createElement('div');
       tira.className = 'px-corte';
       tira.style.setProperty('--tinta', CLS(a.id).col);
-      const postura = pw.fx === 'iai' ? 'amaga' : pw.k === 'm' ? 'wind' : 'cast';
+      const postura = a.id === 'zumian' ? 'tachiai' : pw.fx === 'iai' ? 'amaga' : pw.k === 'm' ? 'wind' : 'cast';
       const foto = (a.spr[postura] || a.spr.idle)[0].cv;
       const lienzo = document.createElement('canvas');
       lienzo.width = 52; lienzo.height = 40;
@@ -697,14 +697,38 @@
       let pw, kind, p; if (a.side) { const sk = a.sk[Math.floor(Math.random() * a.sk.length)]; pw = { n: sk[0], fx: sk[2], k: sk[2] === 'spore' ? 'r' : 'm', area: sk[2] === 'spore' ? 'row' : 'one' }; p = sk[1]; } else { pw = PW(a.id, a.slots[choice]); p = pw.p; }
       kind = pw.fx; curCat = !a.side && B ? B.catOf(pw.fx) : null; await presentar(a, pw);
       if (pw.k === 'summon') { a.ki = 0; a.ultOn = true; upd(); { const ext = K.rpgPx.ULT && K.rpgPx.ULT[pw.fx]; if (ext) { await ext(ctx, a, pw); BIG.length = 0; beam = null; dark = 0; DRAW.length = 0; suelo.clear(); return; } const f = ULT[pw.fx]; if (f) await f(a, pw); } return; }
-      if (pw.k === 'buff') { a.anim = 'cast'; a.dy = -6; await sleep(180); a.dy = 0; a.anim = 'idle'; shake = .6; SX.hit(true); ringFx(a.x, a.y, '#8fc0ff', 24); dust(a.x - 6, a.y, 1); dust(a.x + 6, a.y, -1);
-        if (kind === 'stomp') { a.guard = 2; call('¡Atácame a mí!', 'name'); } else { heroes.forEach(u => u.shield = 2); } a.ki = Math.min(KCOST, a.ki + KI.perf); upd(); await sleep(700); return; }
+      const sumo = a.id === 'zumian' && !!a.spr.sonkyo;
+      // Da un paso fuera de la fila para que se vea el apoyo de la otra pierna.
+      const shiko = sumo && (kind === 'quake' || kind === 'stomp');
+      const pasoSumo = async vuelta => {
+        const desde = a.x, hasta = vuelta ? a.hx : Math.min(W / 2 - 5, a.x + (portrait ? 42 : 56));
+        a.anim = 'run';
+        await tween(.21, k => {
+          a.x = desde + (hasta - desde) * k;
+          a.paso = Math.abs(a.x - desde) / 28;
+        });
+        a.paso = null;
+        a.anim = 'idle';
+      };
+      if (shiko) await pasoSumo(false);
+      if (pw.k === 'buff') {
+        if (sumo) {
+          a.anim = 'sonkyo'; await sleep(150);
+          if (kind === 'stomp') {
+            a.anim = 'alza'; await sleep(110);
+            a.anim = 'shiko'; await sleep(230);
+            a.anim = 'alza'; await sleep(75);
+          } else { a.anim = kind === 'wall' ? 'oshi' : 'cast'; await sleep(160); }
+          a.anim = 'sonkyo';
+        } else { a.anim = 'cast'; a.dy = -6; await sleep(180); a.dy = 0; a.anim = 'idle'; }
+        shake = .6; SX.hit(true); ringFx(a.x, a.y, '#8fc0ff', 24); dust(a.x - 6, a.y, 1); dust(a.x + 6, a.y, -1);
+        if (kind === 'stomp') { a.guard = 2; call('¡Atácame a mí!', 'name'); } else { heroes.forEach(u => u.shield = 2); } a.ki = Math.min(KCOST, a.ki + KI.perf); upd(); await sleep(180); if (shiko) await pasoSumo(true); a.anim = 'idle'; await sleep(shiko ? 310 : 520); return; }
       // curas y poderes a distancia de los héroes nuevos (rpg-heroes-px.js): curan al aliado más herido / lanzan un proyectil sin correr
       if (!a.side && pw.k === 'heal') { a.anim = 'cast'; a.dy = -4; await sleep(220); a.dy = 0; const hs = heroes.filter(u => u.hp > 0);
         if (kind === 'revive') { const dead = heroes.find(u => u.hp <= 0); if (dead) { reviveU(dead, .35 + p * .2); sparks(dead.x, dead.y - 16, '#ffd27a', 20, 1.8); } else { const t = hs.sort((x, y) => x.hp / x.max - y.hp / y.max)[0]; healU(t, .2 * p); } }
         else { const tg = pw.area === 'all' ? hs : [hs.sort((x, y) => x.hp / x.max - y.hp / y.max)[0]]; for (const t of tg) { ringFx(t.x, t.y - 8, '#7dffa0', 18, .4); healU(t, (pw.area === 'all' ? .14 : .26) * p); await sleep(90); } }
         a.ki = Math.min(KCOST, a.ki + KI.act); upd(); await sleep(500); a.anim = 'idle'; return; }
-      if (!a.side && pw.k === 'r') { const fr = front(foe), r0 = (fr[0] || alive(foe)[0]); let tg = [fr.sort((x, y) => x.hp - y.hp + rnd(-20, 20))[0]];
+      if (!a.side && pw.k === 'r' && !(sumo && kind === 'quake')) { const fr = front(foe), r0 = (fr[0] || alive(foe)[0]); let tg = [fr.sort((x, y) => x.hp - y.hp + rnd(-20, 20))[0]];
         if (pw.area === 'all') tg = alive(foe); else if (pw.area === 'row') tg = alive(foe).filter(u => u.row === r0.row); else if (pw.area === 'lane') tg = alive(foe).filter(u => u.col === tg[0].col);
         const t0 = tg[0]; const col = CLS(a.id).col; const el = EL_OF[kind]; a.anim = 'wind'; if (el) charge(el, a.x + 10, a.y - 28); await sleep(200); const tm = await timing(t0, 'atk'); a.anim = 'cast'; SX.slash();
         if (el === 'thunder') { await sleep(120); for (const t of tg) { boltFx(t.x, t.y - 6); SX.hit(true); await sleep(60); } shake = Math.max(shake, .9); await sleep(160); }
@@ -723,17 +747,35 @@
         });
         for (const t of tg) { hit(a, t, p, { bl: t === t0 && bl }); await sleep(80); } a.anim = 'idle'; await sleep(400); return; }
       if (kind === 'quake' || kind === 'windblade') { const tg = kind === 'quake' ? alive(foe) : alive(foe).filter(u => u.row === front(foe)[0].row); const t0 = tg[0];
-        a.anim = 'wind'; await sleep(220); const tm = await timing(t0, 'atk'); a.anim = 'strike';
-        if (kind === 'quake') { a.dy = -8; await sleep(120); a.dy = 0; shake = 1.2; noise(.4, .15, 100); ringFx(a.x, a.y, '#d8c0a0', 40, .5); for (const t of tg) { debris(t.x, t.y, 8); hit(a, t, p, { tm }); } }
+        a.anim = sumo ? 'sonkyo' : 'wind'; await sleep(220);
+        const tm = await timing(t0, 'atk', sumo ? (elapsed, contact) => {
+          const left = contact - elapsed;
+          a.anim = left > 560 ? 'sonkyo' : left > 410 ? 'alza' : left > 95 ? 'shiko' : 'alza';
+        } : null);
+        a.anim = sumo ? 'sonkyo' : 'strike';
+        if (kind === 'quake') { shake = 1.2; noise(.4, .15, 100); ringFx(a.x, a.y, '#d8c0a0', 40, .5); for (const t of tg) { debris(t.x, t.y, 8); hit(a, t, p, { tm }); } }
         else { SX.slash(); FX.push({ k: 'blade', x0: a.x + 10, x1: t0.x + 30, y: t0.y - 18, dir: 1, t: 0, d: .3 }); await sleep(280); for (const t of tg) { hit(a, t, p, { tm }); await sleep(60); } }
-        await sleep(300); a.anim = 'idle'; return; }
+        if (shiko && acento) acento.sumo = true;
+        await sleep(300); if (shiko) await pasoSumo(true); a.anim = 'idle'; return; }
       // cuerpo a cuerpo
       let tg = [front(foe).sort((x, y) => x.hp - y.hp + rnd(-20, 20))[0]]; if (pw.area === 'lane') tg = alive(foe).filter(u => u.col === tg[0].col); if (a.side) { const tz = alive(foe).find(u => u.guard > 0); if (tz) tg = [tz]; }
       const t0 = tg[0]; const dir = a.side ? -1 : 1; camGoal = (t0.x - W / 2) * .3;
       a.sel = 0; const gx = t0.x - dir * META(t0).half, gyy = t0.y;
       let travel;
       const iaido = !!a.spr.amaga && kind === 'iai' && a.id === 'kaito';
-      if (iaido) {
+      if (sumo) {
+        const x0 = a.x, y0 = a.y;
+        a.busy = 1;
+        a.anim = 'sonkyo';
+        travel = (elapsed, contact) => {
+          const k = clamp(1 - (contact - elapsed) / 430, 0, 1);
+          if (!k) return;
+          a.anim = k < .78 ? 'run' : 'tachiai';
+          a.x = x0 + (gx - x0) * k;
+          a.y = y0 + (gyy - y0) * k;
+          a.paso = Math.abs(a.x - x0) / 28;
+        };
+      } else if (iaido) {
         const x0 = a.x, y0 = a.y;
         a.busy = 1;
         a.anim = 'envaina';
@@ -779,19 +821,21 @@
         if (!travel) { a.anim = cruz && h ? 'guardiaBaja' : 'wind'; await sleep(h ? 90 : 150); }
         const precise = await timing(t0, a.side ? 'def' : 'atk', travel);
         const tm = !a.side && precise, bl = !!a.side && precise;
-        a.anim = iaido ? 'estoca' : cruz && h ? 'revés' : 'strike'; SX.slash();
+        a.anim = sumo ? (kind === 'grab' ? 'yotsu' : 'oshi') : iaido ? 'estoca' : cruz && h ? 'revés' : 'strike';
+        if (sumo) { a.paso = null; noise(.13, .07, 190); } else SX.slash();
         if (['charge', 'spear', 'rush', 'push', 'grab', 'bash', 'staff', 'claw', 'claws', 'stonepaw', 'fang', 'bite'].includes(kind)) {
           FX.push({ k: 'aire', tipo: kind, x: t0.x, y: t0.y - 18, dir, t: 0, d: .31 });
         }
         if (cruz) {
           if (movimiento) a.dx = h ? 4 : 2;
         } else if (iaido && movimiento) FX.push({ k: 'iai', x: t0.x, y: t0.y - 20, dir, t: 0, d: .36 });
-        else if (kind === 'charge' || kind === 'spear' || kind === 'push' || kind === 'fang') { a.dx = dir * 6; ringFx(t0.x, t0.y - 12, kind === 'push' ? '#8fc0ff' : '#ffb070', 18); } else slashFx(t0.x - dir * 2, t0.y - 18, dir, a.side ? '#b080ff' : kind === 'iai' ? '#ffffff' : '#ffe9a0', tm);
+        else if (kind === 'charge' || kind === 'spear' || kind === 'push' || kind === 'fang') { a.dx = dir * 6; ringFx(t0.x, t0.y - 12, kind === 'push' ? '#8fc0ff' : '#ffb070', 18); } else if (!sumo) slashFx(t0.x - dir * 2, t0.y - 18, dir, a.side ? '#b080ff' : kind === 'iai' ? '#ffffff' : '#ffe9a0', tm);
         for (const t of tg) { hit(a, t, p * (h ? .8 : 1), { tm, bl: t === t0 && bl }); if (tg.length > 1) await sleep(90); }
+        if (sumo && acento) acento.sumo = true;
         if (cruz) FX.push({ k: "cruz", x: t0.x, y: t0.y - 18, r: clamp(META(t0).half, 14, 24), h, t: 0, d: h ? .4 : .31 });
         const chain = h + 1 < hits && t0.hp > 0;
         await sleep(chain ? 95 : tm || bl ? 165 : 125);
-        a.anim = cruz ? (h ? 'estoca' : 'guardiaBaja') : 'follow'; a.trail = null;
+        a.anim = sumo ? 'sonkyo' : cruz ? (h ? 'estoca' : 'guardiaBaja') : 'follow'; a.trail = null;
         const avance = a.dx || 0;
         await tween(chain ? .13 : .24, k => { a.dx = avance * (1 - k) ** 3; });
         if (!tg.some(t => t.hp > 0)) break;

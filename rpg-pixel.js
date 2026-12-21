@@ -163,9 +163,14 @@
     // mawashi: banda que abraza la barriga, panel de adelante, nudo blanco y sagari
     p.ell(bx, by, 13.2, 11.7, R.navy, { clip: (x, y) => y >= by + 2 && y <= by + 9 });
     p.line(bx - 12, by + 2, bx + 12, by + 2, R.navy[4]); p.line(bx - 10, by + 9, bx + 10, by + 9, R.navy2[0]);
-    // pierna y pie de adelante
-    const fk = X + 5 + s * 3; p.cap(X + 4 + l * .3, G - 10 + b, fk + 1, G - 6, 4.2, R.skin); p.cap(fk + 1, G - 6, fk + 1, G - 2.5, 3.6, R.skin);
-    p.ell(fk + 3, G - 1.6, 4.8, 2, R.skin); p.line(fk + 5, G - 1, fk + 7, G - 1, R.skin[1]); p.set(fk + 7, G - 2, R.skin[1]);
+    // Shiko: la rodilla abre hacia fuera antes del apoyo de la planta.
+    const lift = q.lift || 0, fk = X + 5 + s * 3 + lift * .6, suelo = G - lift;
+    const rodilla = G - 6 - lift * .8;
+    p.cap(X + 4 + l * .3, G - 10 + b, fk + 1, rodilla, 4.2, R.skin);
+    p.cap(fk + 1, rodilla, fk + 1, suelo - 2.5, 3.6, R.skin);
+    p.ell(fk + 3, suelo - 1.6, 4.8, 2, R.skin);
+    p.line(fk + 5, suelo - 1, fk + 7, suelo - 1, R.skin[1]);
+    p.set(fk + 7, suelo - 2, R.skin[1]);
     p.poly([[bx + 5, by + 7], [bx + 11, by + 7], [bx + 10, by + 15], [bx + 6, by + 15]], R.navy2);
     for (let i = 0; i < 2; i++) p.line(bx + 7 + i * 2, by + 10, bx + 7 + i * 2 + Math.sin(sw + i) * .6, by + 15, R.navy2[1]);
     p.ell(bx + 8, by + 5, 3.4, 2.8, R.wht); p.set(bx + 7, by + 4, R.wht[4]); p.line(bx + 7, by + 6, bx + 9, by + 6, R.wht[1]);
@@ -214,6 +219,13 @@
     p.cap(sx, sy + 1.5, ex, ey + 1.5, 3.8, R.skin[0], { flat: 1, r1: 3.2 }); p.ell(ex + Math.cos(a) * 1.5, ey + Math.sin(a) * 1.5 + 1.5, 3.4, 3.2, R.skin[0], { flat: 1 }); // sombra del brazo sobre la barriga
     p.cap(sx, sy, ex, ey, 3.6, R.skin2, { r1: 3 });
     const mx = ex + Math.cos(a) * 2, my = ey + Math.sin(a) * 2;
+    if (q.palma) {
+      p.ell(mx, my - 1, 3.1, 4.5, R.skin);
+      p.cap(mx - 2, my, mx - 3, my - 2, 1.5, R.skin2);
+      p.line(mx - 1, my - 2, mx + 2, my - 2, R.skin2[2]);
+      p.line(mx, my - 4, mx + 1, my - 4, R.skin[4]);
+      return;
+    }
     p.ell(mx, my, 3.8, 3.6, R.skin);
     p.cap(mx - 2, my - 1, mx, my, 1.5, R.skin2);
     p.line(mx + 1, my, mx + 3, my, R.skin2[1]);
@@ -321,6 +333,12 @@
     // gesto de vida (como los personajes de taberna que comen, platican y se acomodan): sube la mano o el arma, se inclina y sonríe
     fidget: (i) => ({ bob: [0, 0, -1, -1, -1, -1, 0, 0][i], step: 0, lean: [0, -1, -1, 0, 1, 1, .5, 0][i], armD: [0, -.5, -1, -1.15, -1, -1.15, -.6, 0][i], face: [0, 0, 2, 2, 2, 2, 0, 0][i], sway: i * .785 }),
     run: (i) => { const ph = i / 6 * Math.PI * 2; return { bob: Math.abs(Math.sin(ph)) > .6 ? -1 : 0, step: Math.sin(ph), lean: 2, arm: .4 + Math.sin(ph) * .4, sway: ph }; },
+    sonkyo: () => ({ bob: 3, lean: 2, arm: 1.25, step: 1, face: 4 }),
+    tachiai: () => ({ bob: 2, lean: 4, arm: .48, step: .8, face: 4, palma: true }),
+    oshi: () => ({ bob: 0, lean: 4, arm: -.12, step: 1, face: 4, palma: true }),
+    yotsu: () => ({ bob: 2, lean: 3, arm: .68, step: 1, face: 4 }),
+    alza: () => ({ bob: 0, lean: -2, arm: .32, step: .7, face: 4, lift: 5 }),
+    shiko: () => ({ bob: -2, lean: -4, arm: -.32, step: .6, face: 4, lift: 12 }),
     envaina: () => ({ bob: 1, lean: -1, arm: .94, face: 4, sheath: true }),
     amaga: () => ({ bob: 3, lean: -3, arm: .82, step: .4, face: 4, sheath: true }),
     guardiaBaja: () => ({ bob: 2, lean: 1, arm: 1.15, blade: -.38, step: .6, face: 4 }),
@@ -337,7 +355,9 @@
   const ANIMS = { idle: 8, blink: 1, fidget: 8, run: 6, wind: 1, strike: 1, follow: 1, hurt: 1, cast: 1, win: 2, ko: 1 };
   const SPR = {};
   const sprite = (id, opts = {}) => { if (SPR[id]) return SPR[id]; const fn = C[id]; const out = {}; const glow = opts.glow;
-    const anims = id === 'kaito' ? { ...ANIMS, envaina: 1, amaga: 1, estoca: 1, guardiaBaja: 1, revés: 1 } : ANIMS;
+    const anims = id === 'zumian'
+      ? { ...ANIMS, sonkyo: 1, tachiai: 1, oshi: 1, yotsu: 1, alza: 1, shiko: 1 }
+      : id === 'kaito' ? { ...ANIMS, envaina: 1, amaga: 1, estoca: 1, guardiaBaja: 1, revés: 1 } : ANIMS;
     for (const [an, n] of Object.entries(anims)) { out[an] = []; for (let i = 0; i < n; i++) { const p = new Px(FW, FH); p.personaje(id === 'jagu' || id === 'hongo'); const q = Object.assign({ an, i, bob: 0, step: 0, lean: 0, face: 0 }, POSES[an](i)); if (id === 'hongo' && an === 'idle') q.squash = q.bob; if (id === 'hongo' && an === 'wind') q.squash = 2; fn(p, q); p.polish(); p.outline([22, 12, 34], .86, glow); const cv = p.canvas();
       // silueta blanca para el destello del golpe
       const w = document.createElement('canvas'); w.width = FW; w.height = FH; const g = w.getContext('2d'); g.drawImage(cv, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, FW, FH); out[an].push({ cv, white: w }); } }
