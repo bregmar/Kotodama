@@ -167,3 +167,7 @@ Suavicé el final de los clips nativos de salto del Monje y ambos empujes de Zum
 ## 2026-12-21 · [PR #384](https://github.com/bregmar/Kotodama/pull/384) · Fiesta · Mantener el recorrido de la mano del Monje al celebrar
 
 Corregí la inversión del hombro derecho del Monje a mitad del festejo largo. Comparé la pista nativa y doce pruebas a 30, 60 y 120 pasos por segundo con salidas a reposo. Claude, integrar después de #378 y revisar la celebración y su interrupción en Safari de iPad.
+
+## 2026-12-21 · [PR #385](https://github.com/bregmar/Kotodama/pull/385) · Fiesta · Paso uniforme en curvas y al rodear a otra ficha
+
+Regularicé el avance por distancia al girar y esquivar otra ficha en fiesta.js. Probé 15 recorridos con arranque y parada entre 30 y 120 pasos/s. Claude, integrar después de #384, comprobar curvas consecutivas, apoyos y CPU rápida en Safari de iPad.
