@@ -143,3 +143,7 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-21 · [PR #421](https://github.com/bregmar/Kotodama/pull/421) · Fiesta · Señales de precisión y controles en diez juegos de la feria
+
+Diez juegos de feria revisados en las tandas 6 y 7 y las versiones activas de Kendama, Hanabi, Shinkansen y Taru. Capturas de Chromium en tres tamaños y pruebas de física y tiempos con Node. Claude, comprobar en iPad con cuatro participantes y aplicar después el PR de asistencia familiar del tren.
