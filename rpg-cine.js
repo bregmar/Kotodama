@@ -7,6 +7,7 @@
 (function () {
   const K = window.K || (window.K = {}); const E = K.rpgPx; if (!E) return;
   const { clamp, rnd, GX, GY, FW, FH, ramp, Px, HX } = E;
+  const { setTimeout, clearTimeout } = K.rpgPausa || window;
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   const ease = (k) => 1 - Math.pow(1 - k, 3), easeIn = (k) => k * k * k;
   const LIB = {}; const AUD = {};
@@ -50,7 +51,15 @@
     const ready = () => new Promise(r => { if (v.readyState >= 3) return r(); v.addEventListener('canplay', r, { once: true }); v.addEventListener('canplaythrough', r, { once: true }); });
     await Promise.race([ready(), sleep(8500)]); if (fin) return;
     const buf = await Promise.race([audP, sleep(1200).then(() => null)]); if (fin) return;
-    try { await v.play(); } catch (e) { return fail(); }
+    if (K.rpgPausa?.pausada) await K.rpgPausa.esperar();
+    if (fin) return;
+    try { await v.play(); } catch (e) { if (!K.rpgPausa?.pausada) return fail(); }
+    if (K.rpgPausa?.pausada) {
+      v.pause();
+      await K.rpgPausa.esperar();
+      if (fin) return;
+      try { await v.play(); } catch (e) { return fail(); }
+    }
     clearTimeout(guard); guard = setTimeout(end, (v.duration || 14) * 1000 + 1500);
     snd = playAud(buf, v.currentTime); el.classList.add('on'); setTimeout(() => el.classList.add('sk'), 1200);
   });

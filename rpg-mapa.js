@@ -5,6 +5,8 @@
 // abren a escala normal para recorrerlas (rpg-mapa-ciudad.js). Usa el pintor K.rpgPx (rpg-pixel.js).
 // K.rpgMapa.open(opts) → promesa que se cumple al salir. opts: { lugar:'hoshimura'|'gion'..., battle(o)→promesa{win} }
 (function () {
+  const { requestAnimationFrame, cancelAnimationFrame, performance, setTimeout, clearTimeout } = window.K?.rpgPausa || window;
+  const pausada = () => !!window.K?.rpgPausa?.pausada;
   const K = window.K || (window.K = {});
   const RP = () => K.rpgPx;
   // ------------------------------------------------------------------ utilidades
@@ -454,9 +456,9 @@
         }
         const d = Math.hypot(q.x - hero.x, q.y - hero.y);
         if (!ST.secretos[q.id] && d < 230) { ST.secretos[q.id] = 1; save(); secretFound(q); }
-        if (ST.secretos[q.id] === 2 && q.once) continue; out.push({ x: q.x, y: q.y + (q.dy || 8), r: q.r || 20, label: q.label || 'Mirar', talk: q.talk ? (sayF, h) => q.talk(sayF, h, () => { ST.secretos[q.id] = 2; save(); }, API) : null, act: q.act ? async () => { const ok = await q.act(API); if (ok !== false) { ST.secretos[q.id] = 2; save(); } } : null }); } return out; };
+        if (ST.secretos[q.id] === 2 && q.once) continue; out.push({ x: q.x, y: q.y + (q.dy || 8), r: q.r || 20, label: q.label || 'Mirar', talk: q.talk ? (sayF, h) => q.talk(sayF, h, () => { ST.secretos[q.id] = 2; save(); }, API) : null, act: q.act ? () => jugarSecreto(q) : null }); } return out; };
     const turn = (d) => {
-      if (busy || sayOpen || closed) return;
+      if (busy || sayOpen || closed || pausada()) return;
       // Hasta una vuelta completa contando el tramo actual. Un toque inverso
       // anula un paso pendiente sin cortar en seco la animación en curso.
       if (turning()) { view.q = clamp(view.q + d, -3, 3); return; }
@@ -485,7 +487,10 @@
     let wind = 1, zoneName = '', zoneT = 0; const goals = { main: null, side: null }; let aims = { main: null, side: null }, objKey = '';
     // ---- entrada: palanca táctil, teclado y control
     const keys = {}; let stick = null, aPress = 0; const stickEl = $('.pm-stick');
-    const kd = (e) => { keys[e.key.toLowerCase()] = 1; if (e.key === ' ' || e.key === 'Enter' || e.key.toLowerCase() === 'z') { aPress = 1; e.preventDefault(); } if (e.key === 'Escape') close(); if (!e.repeat && (e.key.toLowerCase() === 'e' || e.key === 'PageDown')) turn(1); if (!e.repeat && (e.key.toLowerCase() === 'q' || e.key === 'PageUp')) turn(-1); }; const ku = (e) => { keys[e.key.toLowerCase()] = 0; };
+    const kd = (e) => { if (pausada()) return; keys[e.key.toLowerCase()] = 1; if (e.key === ' ' || e.key === 'Enter' || e.key.toLowerCase() === 'z') { aPress = 1; e.preventDefault(); } if (e.key === 'Escape') close(); if (!e.repeat && (e.key.toLowerCase() === 'e' || e.key === 'PageDown')) turn(1); if (!e.repeat && (e.key.toLowerCase() === 'q' || e.key === 'PageUp')) turn(-1); }; const ku = (e) => { keys[e.key.toLowerCase()] = 0; };
+    // El menú puede cerrar el mapa por código sin dejar pasar toques al juego.
+    const bloquear = e => { if (pausada() && (e.type !== 'click' || e.isTrusted)) e.stopImmediatePropagation(); };
+    for (const t of ['pointerdown', 'pointermove', 'click']) root.addEventListener(t, bloquear, true);
     addEventListener('keydown', kd); addEventListener('keyup', ku);
     cv.addEventListener('pointerdown', (e) => { ac(); windStart(); if (sayOpen) { aPress = 1; return; } stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0 }; stickEl.style.left = e.clientX + 'px'; stickEl.style.top = e.clientY + 'px'; stickEl.classList.add('on'); cv.setPointerCapture(e.pointerId); });
     cv.addEventListener('pointermove', (e) => { if (!stick || e.pointerId !== stick.id) return; let dx = e.clientX - stick.x0, dy = e.clientY - stick.y0; const m = Math.hypot(dx, dy), R = 46; if (m > R) { stick.x0 += dx * (1 - R / m); stick.y0 += dy * (1 - R / m); dx = e.clientX - stick.x0; dy = e.clientY - stick.y0; stickEl.style.left = stick.x0 + 'px'; stickEl.style.top = stick.y0 + 'px'; } stick.dx = dx / R; stick.dy = dy / R; stickEl.firstElementChild.style.transform = `translate(${dx}px,${dy}px)`; });
@@ -496,6 +501,13 @@
     let padA = 0, padR1 = 0, padLeft = 0; const input = () => { let x = 0, y = 0; if (keys.arrowleft || keys.a) x -= 1; if (keys.arrowright || keys.d) x += 1; if (keys.arrowup || keys.w) y -= 1; if (keys.arrowdown || keys.s) y += 1;
       const gps = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; for (const gp of gps) { const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0; if (Math.hypot(ax, ay) > .25) { x += ax; y += ay; } const b = (i) => gp.buttons[i] && gp.buttons[i].pressed; if (b(14)) x -= 1; if (b(15)) x += 1; if (b(12)) y -= 1; if (b(13)) y += 1; }
       if (stick) { x += stick.dx; y += stick.dy; } const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } return { x, y, m: Math.min(1, m) }; };
+    const soltarEntrada = () => {
+      aPress = 0; padA = padR1 = padLeft = 1;
+      for (const k in keys) keys[k] = 0;
+      if (stick) up({ pointerId: stick.id });
+    };
+    // Consumir el botón que cerró la pausa, también al volver a un diálogo.
+    const dejarPausa = K.rpgPausa?.alVolver?.(soltarEntrada);
     // ---- progreso del mundo: dones, rocas rotas, cofres y lugares visitados (se guarda en el aparato)
     const LS = 'kRpgMapa'; const ST = opts.state ? Object.assign(opts.state, { rotas: opts.state.rotas || {}, cofres: opts.state.cofres || {}, visto: opts.state.visto || {}, secretos: opts.state.secretos || {} }) : (() => { try { return Object.assign({ rotas: {}, cofres: {}, visto: {}, secretos: {} }, JSON.parse(localStorage.getItem(LS) || '{}')); } catch (e) { return { rotas: {}, cofres: {}, visto: {}, secretos: {} }; } })();
     const save = () => { if (!opts.state) try { localStorage.setItem(LS, JSON.stringify(ST)); } catch (e) { } if (opts.onSave) opts.onSave(ST); };
@@ -505,11 +517,53 @@
     const HAB = { roca: 'Fuerza de Zumian', luz: 'Fuego zorro de Hoshi', barca: 'Barca de Kōji', viento: 'Salto del tengu', buceo: 'Burbuja de Ryūjin', nube: 'Nube Shiun' };
     const HINT = { roca: 'Una roca enorme tapa el camino. Haría falta alguien con la fuerza de un luchador de sumo.', luz: 'Una oscuridad espesa se traga el camino. Sin una luz mágica no se ve nada.', barca: 'Un embarcadero viejo. Con una barca se podría llegar a la isla del lago.', viento: 'La grieta es demasiado ancha para saltarla. Quizás con la ayuda del viento…', buceo: 'Un remolino gira en el mar. Algo brilla muy al fondo, pero no se puede respirar ahí abajo.', nube: 'La cima del Fuji. Las nubes pasan muy cerca… si tan solo pudieras subirte a una.' };
     const gateLabel = (g) => can(g.need) ? { roca: 'Romper la roca', luz: 'Encender el fuego zorro', barca: 'Subir a la barca', viento: 'Saltar con el viento', buceo: 'Bucear', nube: 'Llamar a la nube' }[g.need] : 'Mirar';
+    // El origen siempre queda en tierra. Un guardado a mitad de trayecto
+    // incluye el progreso para terminarlo al cargar, sin dejar al héroe en agua.
+    let viaje = null;
+    const trayecto = (tipo, x1, y1, x0 = hero.x, y0 = hero.y, ajuste = 0) =>
+      ({ tipo, x0, y0, x1, y1, ajuste, x: hero.x, y: hero.y, t: 0 });
+    const recorrer = async (v, reanudar = false) => {
+      viaje = v;
+      const nube = v.tipo === 'nube', salto = v.tipo === 'viento';
+      const dx = v.x1 - v.x0, dy = v.y1 - v.y0;
+      const tramo = nube ? Math.min(3200, 600 + Math.hypot(dx, dy) * 1.6) : salto ? 800 : 1800;
+      const total = tramo + (nube ? 1400 : 0), inicio = v.t;
+      hero.ride = salto ? null : v.tipo;
+      const colocar = t => {
+        v.t = t;
+        const ms = t * total, k = nube ? clamp((ms - 700) / tramo, 0, 1) : t;
+        const e = salto ? k : k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        hero.x = v.x0 + dx * e;
+        hero.y = v.y0 + dy * e;
+        if (nube) {
+          hero.alt = 90 * Math.min(1, ms / 700, (total - ms) / 700);
+          if (ms >= 700) hero.face = dx > 0 ? 1 : -1;
+        } else if (salto) hero.jump = Math.sin(t * Math.PI) * 46;
+        else {
+          hero.x += Math.sin(e * Math.PI) * 46;
+          if (Math.random() < .3) PT.push({ x: hero.x + rnd(-20, 20), y: hero.y + 4, vx: rnd(-6, 6), vy: 0, life: .6, c: '#e8f8ff', s: 1, fade: 1 });
+        }
+      };
+      colocar(inicio);
+      if (reanudar) { camTo(true); await iris(true); if (closed) return; }
+      await anim(total * (1 - inicio), k => { colocar(inicio + k * (1 - inicio)); camTo(false); });
+      hero.ride = null; hero.alt = hero.jump = 0; hero.y += v.ajuste;
+      viaje = null;
+    };
     const gateAct = async (g) => { if (!can(g.need)) { await say('', HINT[g.need]); return; } hero.moving = 0;
       if (g.need === 'roca') { await say('Zumian', '¡Déjamelo a mí! ¡Dosukoi!'); SX.battle && noise(.4, .2, 200, 'lowpass'); for (let k = 0; k < 40; k++) PT.push({ x: g.x + rnd(-18, 18), y: g.y - rnd(4, 30), vx: rnd(-90, 90), vy: rnd(-140, -40), gr: 380, life: rnd(.6, 1.1), c: ['#9a8e84', '#6a5e58', '#c8bcae'][k % 3], s: k % 3 ? 2 : 3 }); shakeT = .5; g.done = 1; ST.rotas[g.id] = 1; save(); return; }
       if (g.need === 'luz') { await say('Hoshi', 'Fuego zorro, ¡muéstranos el camino!'); for (let k = 0; k < 30; k++) PT.push({ x: hero.x + rnd(-10, 10), y: hero.y - 40, vx: (g.x - hero.x) * rnd(.8, 1.4), vy: (g.y - hero.y - 20) * rnd(.8, 1.4), life: 1, c: k % 2 ? '#7fd8ff' : '#c8f4ff', s: 2, fade: 1 }); await new Promise(r => setTimeout(r, 700)); g.done = 1; ST.rotas[g.id] = 1; save(); return; }
-      if (g.need === 'barca') { const there = Math.hypot(hero.x - g.to[0], hero.y - g.to[1]) < 60; const from = there ? g.to : [g.x, g.y], to = there ? [g.x, g.y] : g.to; busy = 1; hero.ride = 'barca'; await anim(1800, (k) => { const e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; hero.x = from[0] + (to[0] - from[0]) * e + Math.sin(e * Math.PI) * 46; hero.y = from[1] + (to[1] - from[1]) * e; camTo(false); if (Math.random() < .3) PT.push({ x: hero.x + rnd(-20, 20), y: hero.y + 4, vx: rnd(-6, 6), vy: 0, life: .6, c: '#e8f8ff', s: 1, fade: 1 }); }); hero.ride = null; hero.y += there ? 8 : -6; return; }
-      if (g.need === 'viento') { const d1 = Math.hypot(hero.x - g.a[0], hero.y - g.a[1]), d2 = Math.hypot(hero.x - g.b[0], hero.y - g.b[1]); const to = d1 < d2 ? g.b : g.a, from = [hero.x, hero.y]; hero.face = to[0] > from[0] ? 1 : -1; tone(500, .4, 'triangle', .04, 2.2); noise(.5, .07, 1500); for (let k = 0; k < 4; k++) STREAK.push({ x: hero.x - 60, y: hero.y - 20 - k * 8, t: 0, len: 40, d: 1, cu: true }); await anim(800, (k) => { hero.x = from[0] + (to[0] - from[0]) * k; hero.y = from[1] + (to[1] - from[1]) * k; hero.jump = Math.sin(k * Math.PI) * 46; camTo(false); }); hero.jump = 0; shakeT = .2; return; }
+      if (g.need === 'barca') {
+        const there = Math.hypot(hero.x - g.to[0], hero.y - g.to[1]) < 60;
+        const from = there ? g.to : [g.x, g.y], to = there ? [g.x, g.y] : g.to;
+        return recorrer(trayecto('barca', to[0], to[1], from[0], from[1], there ? 8 : -6));
+      }
+      if (g.need === 'viento') {
+        const to = Math.hypot(hero.x - g.a[0], hero.y - g.a[1]) < Math.hypot(hero.x - g.b[0], hero.y - g.b[1]) ? g.b : g.a;
+        hero.face = to[0] > hero.x ? 1 : -1; tone(500, .4, 'triangle', .04, 2.2); noise(.5, .07, 1500);
+        for (let k = 0; k < 4; k++) STREAK.push({ x: hero.x - 60, y: hero.y - 20 - k * 8, t: 0, len: 40, d: 1, cu: true });
+        await recorrer(trayecto('viento', to[0], to[1])); shakeT = .2; return;
+      }
       if (g.need === 'buceo') { await say('', 'La burbuja de Ryūjin envuelve a Kaito. ¡Al fondo del mar!'); await dive(); await chapter('ryugu'); await iris(true); return; }
       if (g.need === 'nube') { await say('', 'Kaito silba hacia el cielo… ¡la Nube Shiun baja girando!'); hero.ride = 'nube'; await anim(1600, (k) => { hero.alt = k * k * 260; camTo(false); }); await anim(500, (k) => { fg.fillStyle = `rgba(255,250,240,${k})`; fg.fillRect(0, 0, W, Hh); }); await chapter('cielo'); hero.ride = null; hero.alt = 0; await iris(true); return; } };
     const chapter = async (id) => { root.style.visibility = 'hidden'; fg.clearRect(0, 0, W, Hh); try { if (K.rpgM && K.rpgM.enter) await K.rpgM.enter(id); if (opts.onChapter) await opts.onChapter(id); } catch (e) { } root.style.visibility = ''; };
@@ -518,7 +572,10 @@
     // ---- viajar en la nube (después del final): elegir un lugar visitado y volar
     const flyBtn = document.createElement('button'); flyBtn.className = 'pm-fly'; flyBtn.textContent = 'Nube'; root.querySelector('.pm-hud').appendChild(flyBtn);
     const flyList = document.createElement('div'); flyList.className = 'pm-list'; root.querySelector('.pm-hud').appendChild(flyList);
-    const flyTo = async (id) => { const p = PLACES[id]; if (!p) return; busy = 1; hero.ride = 'nube'; SX.enter(); await anim(700, (k) => { hero.alt = k * 90; camTo(false); }); const fx = hero.x, fy = hero.y, tx = p.x + 10, ty = p.y + 36; const d = Math.hypot(tx - fx, ty - fy); hero.face = tx > fx ? 1 : -1; await anim(Math.min(3200, 600 + d * 1.6), (k) => { const e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; hero.x = fx + (tx - fx) * e; hero.y = fy + (ty - fy) * e; camTo(false); }); await anim(700, (k) => { hero.alt = (1 - k) * 90; camTo(false); }); hero.ride = null; hero.alt = 0; busy = 0; };
+    const flyTo = async id => {
+      const p = PLACES[id]; if (!p || pausada()) return;
+      busy = 1; SX.enter(); await recorrer(trayecto('nube', p.x + 10, p.y + 36)); busy = 0;
+    };
     flyBtn.onclick = () => { if (busy && !flyList.classList.contains('on')) return; SX.sel(); const ids = Object.keys(PLACES).filter(k => ST.visto[k]); flyList.innerHTML = '<h3>Viajar en la nube</h3>' + ids.map(k => `<button data-k="${k}">${PLACES[k].name}</button>`).join('') + '<button data-k="">Cancelar</button>'; flyList.classList.add('on'); busy = 1; flyList.querySelectorAll('button').forEach(b => b.onclick = () => { flyList.classList.remove('on'); busy = 0; if (b.dataset.k) flyTo(b.dataset.k); }); };
     // ---- diálogos
     let sayOpen = false; const say = (name, text) => new Promise(res => { const box = $('.pm-say'); box.querySelector('b').textContent = name || ''; const pEl = box.querySelector('p'); pEl.textContent = ''; box.classList.add('on'); sayOpen = true; let i = 0; aPress = 0; const tick = () => { if (closed) return; if (aPress && i < text.length) { aPress = 0; i = text.length; } if (i < text.length) { i++; pEl.textContent = text.slice(0, i); if (i % 3 === 0) SX.talk(); setTimeout(tick, 22); return; } pEl.textContent = text; box.classList.add('done'); const wait = () => { if (closed) return; if (aPress) { aPress = 0; box.classList.remove('on', 'done'); sayOpen = false; SX.sel(); res(); return; } requestAnimationFrame(wait); }; wait(); }; tick(); });
@@ -598,11 +655,20 @@
       const f = set[Math.floor(phase) % set.length]; const fc = a === hero ? a.face : a.face * (Math.cos(view.a) < -.3 ? -1 : 1); const img = fc < 0 ? f.l : f.r; g.globalAlpha = alpha; g.drawImage(img, Math.round(sx - (a === hero && fc < 0 ? 38 : 34)), Math.round(sy - 66)); g.globalAlpha = 1; };
     const shadowAt = (sx, sy, w) => { g.fillStyle = 'rgba(20,16,40,.32)'; for (let j = -2; j <= 2; j++) { const ww = Math.round(w * Math.sqrt(1 - (j / 2.6) ** 2)); g.fillRect(Math.round(sx - ww + 2), Math.round(sy + j), ww * 2, 1); } };
     // ---- bucle
-    const frame = (now) => { if (closed) return; requestAnimationFrame(frame); let dt = Math.min(.05, (now - last) / 1000); last = now; if (!scene || hold) { if (hold) drawHold(); return; } T += dt; wind = windAt(T); if ((T * 10 | 0) % 5 === 0) windSet(wind);
+    let raf = 0, metaT = 0, vueloT = 0;
+    const frame = (now) => { if (closed) return; raf = requestAnimationFrame(frame); let dt = Math.min(.05, (now - last) / 1000); last = now; if (!scene || hold) { if (hold) drawHold(); return; } if (pausada()) return;
+      T += dt;
+      // Sin intervalos fuera del reloj del mapa ni tras cerrar una partida.
+      if (T >= metaT) { metaT = T + .5; refreshGoal(); }
+      if (T >= vueloT) {
+        vueloT = T + .8; worldScene.W.dark = !can('luz');
+        flyBtn.classList.toggle('on', mode === 'world' && can('volar'));
+      }
+      wind = windAt(T); if ((T * 10 | 0) % 5 === 0) windSet(wind);
       stepView(dt); padPoll(); if (!busy) update(dt); render(dt); };
     // botón A del control: se lee en cada cuadro, también con un diálogo abierto (Mario: «presionar A no avanza la conversación con Taro»).
     // Con el mapa ocupado en otra pantalla (tienda, encargos, pausa) no cuenta, para que al volver no se repita la acción.
-    const padPoll = () => { const gps = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; let a = false; for (const gp of gps) if (gp.buttons[0] && gp.buttons[0].pressed) a = true; if (a && !padA && (sayOpen || !busy) && !overlayOpen()) aPress = 1; padA = a;
+    const padPoll = () => { if (pausada()) return; const gps = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; let a = false; for (const gp of gps) if (gp.buttons[0] && gp.buttons[0].pressed) a = true; if (a && !padA && (sayOpen || !busy) && !overlayOpen()) aPress = 1; padA = a;
       // Los dos hombros giran en sentidos opuestos. R2 conserva su función anterior.
       const right = gps.some(gp => gp.buttons[5]?.pressed);
       const left = gps.some(gp => gp.buttons[4]?.pressed || gp.buttons[7]?.pressed);
@@ -639,14 +705,15 @@
       let extraTr = []; try { if (opts.triggers) extraTr = opts.triggers(mode === 'world' ? 'mundo' : scene.id) || []; } catch (e) { } extraTr = secTriggers().concat(extraTr);
       let near = null; for (const tr of (scene.triggers || []).concat(extraTr)) { const d = Math.hypot(tr.x - hero.x, (tr.y - hero.y) * 1.4); if (d < (tr.r || 18) + (tr.talk ? 22 : 0)) { near = tr; break; } }
       const aBtn = $('.pm-a'); aBtn.classList.toggle('hint', !!(near && (near.talk || near.act || near.town || near.dungeon || near.gateT))); aBtn.querySelector('small').textContent = near ? near.label || '' : '';
-      if (near && !near.talk && !near.dungeon && (near.town || near.exit) && Math.hypot(near.x - hero.x, near.y - hero.y) < (near.r || 16)) { busy = 1; (near.town ? enterTown(near.town) : exitTown()).then(() => { busy = 0; }); return; }
+      if (protegerInicio && hero.moving) protegerInicio = false;
+      if (!protegerInicio && near && !near.talk && !near.dungeon && (near.town || near.exit) && Math.hypot(near.x - hero.x, near.y - hero.y) < (near.r || 16)) { busy = 1; (near.town ? enterTown(near.town) : exitTown()).then(() => { busy = 0; }); return; }
       if (aPress) { aPress = 0; if (near && near.act) { busy = 1; hero.moving = 0; const run = async () => { await transBattle(near); root.style.visibility = 'hidden'; fg.clearRect(0, 0, W, Hh); try { await near.act(); } catch (e) { console.warn(e); } if (closed) return; root.style.visibility = ''; refreshGoal(); await iris(true); }; run().then(() => { busy = 0; }); return; } if (near && near.gateT) { busy = 1; gateAct(near.gateT).then(() => { busy = 0; }); return; } if (near && near.talk) { busy = 1; hero.moving = 0; Promise.resolve(near.talk(say, hero)).then(() => { busy = 0; }); return; } if (near && near.dungeon) { busy = 1; enterDungeon(near).then(() => { busy = 0; }); return; } }
       // enemigos
       if (mode === 'world') { inv = Math.max(0, inv - dt); for (const e of ENS) { if (!e.alive) continue; e.t += dt; const dx = hero.x - e.x, dy = hero.y - e.y, d = Math.hypot(dx, dy); let vx = 0, vy = 0;
-          if (d < 92 && !inv) { if (!e.alert) { e.alert = 1; e.alT = .6; SX.alert(); } const sp2 = 62; vx = dx / d * sp2; vy = dy / d * sp2; }
+          if (d < 92 && !inv && !protegerInicio) { if (!e.alert) { e.alert = 1; e.alT = .6; SX.alert(); } const sp2 = 62; vx = dx / Math.max(1, d) * sp2; vy = dy / Math.max(1, d) * sp2; }
           else { e.alert = 0; e.wt -= dt; if (e.wt <= 0) { e.wt = rnd(1.2, 3); const a = rnd(0, 6.28); e.wx = Math.cos(a) * 22; e.wy = Math.sin(a) * 14; if (Math.hypot(e.x - e.hx, e.y - e.hy) > 60) { e.wx = (e.hx - e.x) * .5; e.wy = (e.hy - e.y) * .5; } if (Math.random() < .35) { e.wx = 0; e.wy = 0; } } vx = e.wx; vy = e.wy; }
           const nx = e.x + vx * dt, ny = e.y + vy * dt; if (!scene.blocked(nx, ny, e.x, e.y)) { e.x = nx; e.y = ny; } e.moving = Math.hypot(vx, vy) > 2; if (Math.abs(vx) > 1) e.face = vx > 0 ? 1 : -1; e.alT = Math.max(0, (e.alT || 0) - dt);
-          if (d < 22 && !inv) { busy = 1; fight(e).then(() => { busy = 0; }); return; } } }
+          if (d < 22 && !inv && !protegerInicio) { busy = 1; fight(e).then(() => { busy = 0; }); return; } } }
       // npcs de la ciudad
       if (scene.update) scene.update(dt, T, hero, PT); };
     const render = (dt) => { const s = scene; shakeT = Math.max(0, shakeT - dt); g.setTransform(1, 0, 0, 1, 0, 0); let shX = 0, shY = 0; if (shakeT > 0) { shX = Math.round(rnd(-3, 3) * shakeT * 4); shY = Math.round(rnd(-2, 2) * shakeT * 4); } g.fillStyle = '#10141e'; g.fillRect(0, 0, W, Hh);
@@ -868,7 +935,6 @@
         if (on) { g.fillStyle = '#1a0f22'; g.beginPath(); g.moveTo(sx - 8, sy - 10); g.lineTo(sx + 8, sy - 10); g.lineTo(sx, sy + 2); g.closePath(); g.fill(); g.fillStyle = col; g.beginPath(); g.moveTo(sx - 6, sy - 9); g.lineTo(sx + 6, sy - 9); g.lineTo(sx, sy - 1); g.closePath(); g.fill(); g.fillStyle = dk; g.fillRect(Math.round(sx - 1), Math.round(sy - 8), 2, 3); return; }
         const cx = W / 2, cy = Hh / 2, dx = P0[0] - cx, dy = P0[1] - cy, an = Math.atan2(dy, dx); const kx = (cx - m) / Math.max(1e-3, Math.abs(Math.cos(an))), ky = (cy - m) / Math.max(1e-3, Math.abs(Math.sin(an))), r = Math.min(kx, ky); const ex = cx + Math.cos(an) * r, ey = cy + Math.sin(an) * r; const pu = 1 + Math.sin(T * 6) * .12;
         g.save(); g.translate(Math.round(ex), Math.round(ey)); g.rotate(an); g.scale(pu, pu); g.fillStyle = '#1a0f22'; g.beginPath(); g.moveTo(11, 0); g.lineTo(-7, -9); g.lineTo(-3, 0); g.lineTo(-7, 9); g.closePath(); g.fill(); g.fillStyle = col; g.beginPath(); g.moveTo(8, 0); g.lineTo(-5, -6.5); g.lineTo(-1.5, 0); g.lineTo(-5, 6.5); g.closePath(); g.fill(); g.restore(); }); };
-    setInterval(() => { if (!closed) refreshGoal(); }, 500);
     // ---- transición épica de pelea: tajo de katana, la pantalla se parte y estalla en pixeles
     const snap = () => { const c = document.createElement('canvas'); c.width = W; c.height = Hh; c.getContext('2d').drawImage(cv, 0, 0); return c; };
     const anim = (ms, fn) => new Promise(res => { const t0 = performance.now(); const st = (now) => { const k = Math.min(1, (now - t0) / ms); fn(k, now - t0); if (k < 1 && !closed) requestAnimationFrame(st); else res(); }; requestAnimationFrame(st); });
@@ -895,11 +961,73 @@
     // ---- puertas de shōji que se cierran y se abren (entrar y salir de ciudades)
     const shojiTex = (() => { const p = new (RP().Px)(64, 96); const WD = ramp('#7a4e34'), PA = HX('#f6efe0'), PA2 = HX('#e6dcc6'); for (let y = 0; y < 96; y++) for (let x = 0; x < 64; x++) { let c = (x + y) % 7 === 0 ? PA2 : PA; if (x < 3 || x > 60 || y < 3 || y > 92) c = WD[x < 2 || y < 2 ? 4 : 2]; else if ((x - 3) % 15 < 2 || (y - 3) % 18 < 2) c = WD[(x - 3) % 15 === 0 || (y - 3) % 18 === 0 ? 3 : 1]; p.set(x, y, c); } p.ell(54, 48, 3, 6, WD, {}); p.ell(54, 48, 1.5, 4, WD[0], { flat: 1 }); return p.canvas(); })();
     const shoji = async (close, mid) => { SX.shoji(); root.classList.toggle('pm-trans', close); await anim(close ? 520 : 600, (k) => { const e = close ? 1 - Math.pow(1 - k, 3) : 1 - (k < .15 ? 0 : Math.pow((k - .15) / .85, 2)); fg.setTransform(1, 0, 0, 1, 0, 0); fg.clearRect(0, 0, W, Hh); const half = Math.ceil(W / 2); const off = Math.round((1 - e) * half); const ph = Math.ceil(Hh / 96) + 1, pw = Math.ceil(half / 64) + 1; for (let side = 0; side < 2; side++) { const x0 = side ? half + off : -off; for (let i = 0; i < pw; i++) for (let j = 0; j < ph; j++) fg.drawImage(shojiTex, side ? x0 + i * 64 : x0 + half - (i + 1) * 64, j * 96); fg.fillStyle = 'rgba(30,14,10,.35)'; fg.fillRect(side ? x0 : x0 + half - 3, 0, 3, Hh); } }); if (mid) await mid(); };
-    const enterTown = async (id, returnOffset = 24) => { const mk = K.rpgMapa.towns[id]; if (!mk) return; SX.enter(); hero.moving = 0; if (mode === 'town' && scene) tStack.push({ s: scene, x: hero.x, y: hero.y + returnOffset }); else { tStack.length = 0; worldPos = { x: hero.x, y: hero.y + 26 }; } await shoji(true); if (!towns[id]) { towns[id] = mk({ H, ART, MINI, mkSpr, ramp, roof, RP, SX, say, PLACES }); const sq = mkSecrets(id); if (sq.length) towns[id].secrets = (towns[id].secrets || []).concat(sq); } scene = towns[id]; mode = 'town'; fit(); hero.x = scene.start.x; hero.y = scene.start.y; hero.face = 1; camTo(true); zoneName = ''; await new Promise(r => setTimeout(r, 180)); if (scene.onEnter) scene.onEnter(); await shoji(false); fg.clearRect(0, 0, W, Hh); titleCard(scene.kanji || '', scene.name, scene.sub || ''); };
+    // Guardar solo datos. x/y siguen siendo la salida al mundo de las partidas antiguas.
+    // Cada elemento de la ruta representa un pueblo, un interior o una gruta.
+    let encuentro = null, protegerInicio = false;
+    const punto = (s, p) => ({ id: s.id, x: p.x, y: p.y });
+    const posicion = () => {
+      if (!scene && opts.posicion) return opts.posicion;
+      const mundo = mode === 'town' ? worldPos : viaje || hero;
+      const p = { x: mundo.x, y: mundo.y, giro: view.k, cara: hero.face };
+      if (mode === 'town') {
+        p.ruta = tStack.map(r => punto(r.s, r));
+        p.ruta.push(punto(scene, hero));
+      }
+      if (viaje) p.viaje = { ...viaje };
+      if (encuentro) p.encuentro = { ...encuentro };
+      return p;
+    };
+    const obtenerEscena = id => {
+      if (typeof id !== 'string' || !Object.prototype.hasOwnProperty.call(K.rpgMapa.towns, id)) return null;
+      if (!towns[id]) {
+        const s = K.rpgMapa.towns[id]({ H, ART, MINI, mkSpr, ramp, roof, RP, SX, say, PLACES });
+        const sq = mkSecrets(id);
+        if (sq.length) s.secrets = (s.secrets || []).concat(sq);
+        towns[id] = s;
+      }
+      return towns[id];
+    };
+    const dentro = (s, x, y) => Number.isFinite(x) && Number.isFinite(y) && x >= 0 && y >= 0 && x < s.w && y < s.h;
+    const restaurar = p => {
+      if (!p || !dentro(worldScene, p.x, p.y)) return false;
+      hero.x = p.x; hero.y = p.y;
+      hero.face = p.cara === -1 ? -1 : 1;
+      view.k = Number.isInteger(p.giro) ? clamp(p.giro, 0, 3) : 0;
+      view.a = view.from = view.to = view.k * Math.PI / 2;
+      // Si falta un interior se conserva el último retorno válido.
+      if (Array.isArray(p.ruta)) for (const r of p.ruta) {
+        const s = obtenerEscena(r?.id);
+        if (!s || !dentro(s, r.x, r.y)) break;
+        if (mode === 'world') worldPos = { x: hero.x, y: hero.y };
+        else tStack.push({ s: scene, x: hero.x, y: hero.y });
+        scene = s; mode = 'town'; hero.x = r.x; hero.y = r.y;
+      }
+      protegerInicio = true; inv = 2.5;
+      return true;
+    };
+    const enterTown = async (id, returnOffset = 24) => {
+      if (!K.rpgMapa.towns[id]) return;
+      SX.enter(); hero.moving = 0;
+      // Cambiar la pila y la escena juntas tras cerrar el shōji.
+      await shoji(true);
+      if (closed) return;
+      const destino = obtenerEscena(id);
+      if (mode === 'town') tStack.push({ s: scene, x: hero.x, y: hero.y + returnOffset });
+      else { tStack.length = 0; worldPos = { x: hero.x, y: hero.y + 26 }; }
+      scene = destino; mode = 'town'; fit(); hero.x = scene.start.x; hero.y = scene.start.y; hero.face = 1; camTo(true); zoneName = '';
+      await new Promise(r => setTimeout(r, 180)); if (scene.onEnter) scene.onEnter(); await shoji(false);
+      fg.clearRect(0, 0, W, Hh); titleCard(scene.kanji || '', scene.name, scene.sub || '');
+    };
     const exitTown = async () => { hero.moving = 0; await shoji(true); const back = tStack.pop(); if (back) { scene = back.s; mode = 'town'; fit(); hero.x = back.x; hero.y = back.y; hero.face = 1; camTo(true); zoneName = ''; await new Promise(r => setTimeout(r, 160)); await shoji(false); fg.clearRect(0, 0, W, Hh); return; } scene = worldScene; mode = 'world'; fit(); hero.x = worldPos.x; hero.y = worldPos.y; hero.face = 1; camTo(true); zoneName = ''; inv = 2; await new Promise(r => setTimeout(r, 160)); await shoji(false); fg.clearRect(0, 0, W, Hh); };
     // ---- pelea
-    const fight = async (en) => { hero.moving = 0; await transBattle(en); windSet(0); root.style.visibility = 'hidden'; fg.clearRect(0, 0, W, Hh); let res = { win: true }; const place = en.zone || 'llanura';
+    const fight = async (en) => {
+      encuentro = { tipo: 'mapa', i: en.i, pack: (en.pack || [en.id]).slice(), x: en.x, y: en.y };
+      hero.moving = 0; await transBattle(en);
+      if (closed) return;
+      windSet(0); root.style.visibility = 'hidden'; fg.clearRect(0, 0, W, Hh); let res = { win: true }; const place = en.zone || 'llanura';
       try { if (opts.battle) res = await opts.battle({ place, foes: [en.id], patrol: en.pack, from: 'mapa' }); else if (RP().battle) res = await RP().battle({ place, foes: [en.id], patrol: en.pack, from: 'mapa' }); else { res = await RP().demo({ auto: !!opts.autoBattle }); RP()._close && RP()._close(); } } catch (e) { console.warn(e); }
+      if (closed) return;
+      encuentro = null;
       root.style.visibility = ''; if (res && res.win === false) { hero.x = PLACES.hoshimura.x + 10; hero.y = PLACES.hoshimura.y + 30; } else { en.alive = 0; setTimeout(() => { setPatrol(en); en.alive = 1; en.x = en.hx; en.y = en.hy; }, 90000); } inv = 2.5; camTo(true); await iris(true); };
     // ---- secretos de la vista giratoria: cartel, peleas y cofres (los datos viven en SECRETS)
     let secT = 0; const secretFound = (q) => { SX.secret(); const e = $('.pm-secret'); e.querySelector('b').textContent = q.name || 'Algo escondido'; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); clearTimeout(secT); secT = setTimeout(() => e.classList.remove('on'), 3200);
@@ -907,22 +1035,77 @@
     const API = { gruta: id => enterTown(id, 0), say: (n, t) => say(n, t), get view() { return view.k; },
       battle: async (cfg) => { windSet(0); let res = { win: true }; try { const o = Object.assign({ from: 'secreto' }, cfg); if (opts.battle) res = await opts.battle(o); else if (RP().battle) res = await RP().battle(o); else { res = await RP().demo({ auto: !!opts.autoBattle }); RP()._close && RP()._close(); } } catch (e) { console.warn(e); } return res || { win: true }; },
       cofre: async (id, rew, txt) => { try { if (K.rpgM && K.rpgM.addCofre) { K.rpgM.addCofre(id, rew); const r = await K.rpgM.cofre(id); return r; } } catch (e) { console.warn(e); } await say('', txt || '¡Cofre abierto!'); return null; } };
+    // Las salas anteriores de una mazmorra de giro ya se ganaron. Reutilizar
+    // el guion original desde la sala indicada y dejar que entregue el cofre una vez.
+    const jugarSecreto = async (q, desde = 0) => {
+      let sala = 0;
+      const ok = await q.act({ ...API, battle: async cfg => {
+        if (closed) return { win: false };
+        const i = sala++;
+        if (i < desde) return { win: true };
+        encuentro = { tipo: 'secreto', id: q.id, sala: i };
+        try { return await API.battle(cfg); } finally { encuentro = null; }
+      } });
+      if (!closed && ok !== false) { ST.secretos[q.id] = 2; save(); }
+    };
+    const reanudarEncuentro = async p => {
+      const e = p?.encuentro;
+      if (!e || closed || encuentro) return false;
+      if (e.tipo === 'mapa' && mode === 'world') {
+        const en = ENS[e.i];
+        if (!en || !Array.isArray(e.pack) || !e.pack.length || !(RP().C || RP()._C)[e.pack[0]]) return false;
+        if (dentro(scene, e.x, e.y)) { en.x = e.x; en.y = e.y; }
+        en.pack = e.pack.slice(); en.id = en.pack[0]; en.fr = heroFrames(en.id);
+        await fight(en);
+        return true;
+      }
+      if (e.tipo === 'secreto') {
+        const q = scene.secrets?.find(q => q.id === e.id);
+        if (!q?.act || !secOn(q) || ST.secretos[q.id] === 2 || !Number.isInteger(e.sala) || e.sala < 0) return false;
+        root.style.visibility = 'hidden';
+        try { await jugarSecreto(q, e.sala); } finally { root.style.visibility = ''; }
+        return true;
+      }
+      return false;
+    };
     // ---- cerrar
-    const close = () => { if (closed) return; closed = true; windStop(); removeEventListener('resize', fit); removeEventListener('keydown', kd); removeEventListener('keyup', ku); root.remove(); resolveOpen({ x: hero.x, y: hero.y, mode }); };
+    const close = () => { if (closed) return; closed = true; dejarPausa?.(); cancelAnimationFrame(raf); clearTimeout(secT); windStop(); removeEventListener('resize', fit); removeEventListener('keydown', kd); removeEventListener('keyup', ku); root.remove(); resolveOpen({ x: hero.x, y: hero.y, mode, posicion: posicion() }); };
     K.rpgMapa._close = close;
     // ---- arranque (pintar el mundo lleva un momento)
-    K.rpgMapa._dbg = { view, turn, ST, can, gateAct, flyTo, hero, cam, ENS, get scene() { return scene; }, enterTown, exitTown, fight, transBattle, iris, shoji, say, set busy(v) { busy = v; }, keys, get T() { return T; } };
-    setTimeout(() => { const t0 = performance.now(); worldScene = buildWorld(); worldScene.secrets = mkSecrets('mundo'); scene = worldScene; mode = 'world';
+    K.rpgMapa._dbg = { view, turn, ST, can, gateAct, flyTo, hero, cam, ENS, get scene() { return scene; }, enterTown, exitTown, fight, transBattle, iris, shoji, say, posicion, reanudarEncuentro,
+      get busy() { return busy; }, get sayOpen() { return sayOpen; },
+      set busy(v) { busy = v; soltarEntrada(); }, keys, get T() { return T; } };
+    setTimeout(() => { if (closed) return; const t0 = performance.now(); worldScene = buildWorld(); worldScene.secrets = mkSecrets('mundo'); scene = worldScene; mode = 'world';
       worldScene.G.forEach(q => { if (ST.rotas[q.id]) q.done = 1; });
       const cofresT = () => worldScene.O.filter(o => o.cofre && !ST.cofres[o.cofre]).map(o => ({ x: o.x, y: o.y + 4, r: 14, label: 'Abrir', talk: (sayF) => { ST.cofres[o.cofre] = 1; save(); SX.sel && SX.sel(); const pr = K.rpgM && K.rpgM.cofre ? K.rpgM.cofre(o.cofre) : null; return pr ? Promise.resolve(pr).catch(() => { }) : sayF('Cofre', 'Dentro había 200 ryō.'); } }));
       const extEntr = () => { const out = []; try { (K.rpgM && K.rpgM.dungeons ? K.rpgM.dungeons() : []).forEach(d => out.push({ x: d.x, y: d.y + 8, r: 16, dungeon: d.id, need: d.req, label: d.recommended ? `${d.done ? 'Revancha' : 'Entrar'} · Nv. ${d.recommended}` : d.name || 'Entrar' })); } catch (e) { } try { (K.rpgM && K.rpgM.santuarios ? K.rpgM.santuarios() : []).forEach(d => out.push({ x: d.x, y: d.y + 8, r: 16, dungeon: d.id, need: d.req, label: d.recommended ? `Santuario · Nv. ${d.recommended}` : d.name || 'Santuario' })); } catch (e) { } return out; };
       Object.defineProperty(worldScene, 'triggers', { get: () => worldScene.baseTriggers.concat(worldScene.G.filter(q => !q.done).map(q => q.kind === 'grieta' ? [{ x: q.a[0], y: q.a[1], r: 18, gateT: q }, { x: q.b[0], y: q.b[1], r: 18, gateT: q }] : q.kind === 'muelle' ? [{ x: q.x, y: q.y, r: 18, gateT: q }, { x: q.to[0], y: q.to[1], r: 18, gateT: q }] : [{ x: q.x, y: q.y + (q.kind === 'roca' || q.kind === 'sombra' ? 12 : 0), r: q.kind === 'remolino' ? 26 : 22, gateT: q }]).flat().map(t => Object.assign(t, { label: gateLabel(t.gateT) })), extEntr(), cofresT(), [{ x: 1730, y: 1320, r: 0 }].filter(() => 0)) });
       const ENT = { barca: ART.santuario('#3a8ac8'), def: ART.santuario() }; worldScene.actors = () => { const out = []; try { (K.rpgM && K.rpgM.santuarios ? K.rpgM.santuarios() : []).concat(K.rpgM && K.rpgM.dungeons ? K.rpgM.dungeons() : []).forEach(d => { if (d.x == null) return; out.push({ x: d.x, y: d.y, sw: 16, draw: (g2, sx, sy) => { const sp = d.kind === 'cueva' ? MINI.cave() : ENT.def; g2.drawImage(sp.cv, Math.round(sx - sp.ax), Math.round(sy - sp.ay)); } }); }); } catch (e) { } return out; };
-      worldScene.dark = !can('luz'); setInterval(() => { if (worldScene) worldScene.W.dark = !can('luz'); flyBtn.classList.toggle('on', mode === 'world' && can('volar')); }, 800); worldScene.W.dark = !can('luz'); fit(); spawnEnemies(); const st = PLACES[opts.lugar] || PLACES.hoshimura; hero.x = st.x + 10; hero.y = st.y + 34; if (opts.x != null) { hero.x = opts.x; hero.y = opts.y; } camTo(true); refreshGoal();
-      // ciudad desde el inicio
+      worldScene.dark = worldScene.W.dark = !can('luz');
+      spawnEnemies();
+      const st = PLACES[opts.lugar] || PLACES.hoshimura;
+      hero.x = st.x + 10; hero.y = st.y + 34;
+      const retomado = restaurar(opts.posicion?.x != null ? opts.posicion : opts);
+      const v = mode === 'world' && retomado && opts.posicion?.viaje;
+      if (v && ['nube', 'barca', 'viento'].includes(v.tipo) && dentro(scene, v.x0, v.y0) &&
+          dentro(scene, v.x1, v.y1) && Number.isFinite(v.t) && v.t >= 0 && v.t < 1 && [0, -6, 8].includes(v.ajuste)) {
+        viaje = { ...v };
+      }
+      fit(); camTo(true); refreshGoal();
       console.log('mundo listo en', Math.round(performance.now() - t0), 'ms');
-      $('.pm-load').classList.add('off'); requestAnimationFrame(frame);
-      (async () => { await iris(true); busy = 0; if (opts.lugar && PLACES[opts.lugar] && PLACES[opts.lugar].town) { busy = 1; await enterTown(PLACES[opts.lugar].town); busy = 0; } })(); }, 60);
+      $('.pm-load').classList.add('off'); raf = requestAnimationFrame(frame);
+      (async () => {
+        if (viaje) await recorrer(viaje, true);
+        else await iris(true);
+        if (closed) return;
+        if (!retomado && PLACES[opts.lugar]?.town) await enterTown(PLACES[opts.lugar].town);
+        busy = 0;
+        if (!closed && opts.alRetomar) {
+          busy = 1;
+          try { await opts.alRetomar(); } finally { busy = 0; inv = 2.5; }
+        }
+      })();
+    }, 60);
   });
 
   K.rpgMapa = Object.assign(K.rpgMapa || {}, { open, PLACES, ROADS, H, ART, MINI, mkSpr, roof, towns: (K.rpgMapa && K.rpgMapa.towns) || {} });

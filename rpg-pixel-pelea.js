@@ -6,6 +6,7 @@
 // - Medidor Kizuna (絆) del equipo: se llena con golpes y bloqueos perfectos y abre un combo con cinemática del trío.
 // Usa el motor de rpg-pixel.js (K.rpgPx) y los poderes de rpg-clases.js (KRPGX).
 (function () {
+  const { requestAnimationFrame, cancelAnimationFrame, performance, setTimeout, clearTimeout } = window.K?.rpgPausa || window;
   const K = window.K || (window.K = {}); const E = K.rpgPx; if (!E) return;
   const { Px, sprite, ramp, HX, clamp, rnd, GX, GY, FW, FH, portraitOf, sceneBosque, drawNum, SX, tone, noise } = E;
   E.modoCine = () => {
@@ -113,6 +114,78 @@
     }
     const FP = [[0, 0], [0, 2], [1, 1], [0, 1], [1, 0]];
     FOES.forEach((f, i) => mk(ST(f) ? f : (i % 2 ? 'jagu' : 'hongo'), 1, FP[i][0], FP[i][1], Math.max(1, foeLv + (i && !opts.lv && opts.from !== 'historia' ? Math.floor(Math.random() * 3) - 1 : 0))));
+    // Solo datos de juego. Las posiciones, retratos y efectos se reconstruyen para
+    // el tamaño actual. El índice distingue enemigos con el mismo identificador.
+    const SEV = opts.story?.events || [];
+    SEV.forEach(ev => { delete ev._shown; });
+    const encuentro = JSON.stringify([opts.from, opts.place, opts.ch, opts.fase, opts.phase, opts.lv || 0,
+      !!opts.boss, !!opts.show, TEAM, FOES, SEV.map(e => [e.round,e.join])]);
+    const campos = ['lv','max','hp','atk','def','spd','ki','grieta','stun','guard','shield','immune','turns','siguiente'];
+    const datos = u => Object.fromEntries(campos.map(k => [k, u[k] ?? 0]));
+    const efectos = u => ({
+      buf: Object.fromEntries(Object.entries(u.buf || {}).map(([k,{m,n}]) => [k,{m,n}])),
+      dots: (u.dots || []).map(({amt,frac,turns,col,heal}) => ({amt,frac,turns,col,heal}))
+    });
+    let punto = null;
+    const registrar = (ronda, orden = [], indice = 0) => {
+      // Una copia al entrar al turno, nunca durante el dibujo ni al aplicar
+      // cada impacto. Guardar en mitad de un ataque vuelve a su inicio.
+      punto = JSON.stringify({
+        v: 1, encuentro, ronda, indice, orden: orden.map(u => U.indexOf(u)),
+        kizuna, comboUsado: comboUsed, vistos: SEV.map(ev => !!ev._shown),
+        unidades: U.map(u => ({ id:u.id, side:u.side, named:!!u.named, ...datos(u), ...efectos(u) }))
+      });
+    };
+    const entero = (n, max) => Number.isInteger(n) && n >= 0 && n <= max;
+    const positivo = n => Number.isFinite(n) && n > 0 && n < 1e7;
+    const unidadValida = (u, id, side) => u?.id === id && u.side === side &&
+      typeof u.named === 'boolean' && (!u.named || side) &&
+      campos.every(k => Number.isFinite(u[k]) && u[k] >= 0) &&
+      entero(u.lv, 100) && u.lv > 0 && positivo(u.max) && entero(u.hp,u.max) &&
+      positivo(u.atk) && positivo(u.def) && positivo(u.spd) && u.ki <= KCOST &&
+      entero(u.grieta,2) && entero(u.stun,1) && entero(u.siguiente, (ST(id).sk?.length || 1)-1) &&
+      ['guard','shield','immune','turns'].every(k => entero(u[k],40)) &&
+      u.buf && typeof u.buf === 'object' && !Array.isArray(u.buf) &&
+      Object.entries(u.buf).every(([k,b]) => ['atk','def'].includes(k) && positivo(b?.m) && entero(b.n,40) && b.n) &&
+      Array.isArray(u.dots) && u.dots.length <= 40 && u.dots.every(d =>
+        entero(d?.turns,40) && d.turns && entero(d.amt,1e7) && Number.isFinite(d.frac) && d.frac >= 0 &&
+        d.frac <= 1 && typeof d.heal === 'boolean' && typeof d.col === 'string' && d.col.length <= 32);
+    const retomarPunto = p => {
+      // Validar el conjunto antes de tocar el reparto, el guion o las barras.
+      if (p?.v !== 1 || p.encuentro !== encuentro || !entero(p.ronda,40) ||
+          !Array.isArray(p.orden) || !entero(p.indice,p.orden.length) ||
+          (!p.ronda && p.orden.length) || new Set(p.orden).size !== p.orden.length ||
+          !entero(p.kizuna,100) || typeof p.comboUsado !== 'boolean' ||
+          !Array.isArray(p.vistos) || p.vistos.length !== SEV.length ||
+          !p.vistos.every((v,i) => typeof v === 'boolean' && (!v || (SEV[i].round > 0 && SEV[i].round <= p.ronda))) ||
+          !Array.isArray(p.unidades) || p.unidades.length > 8) return null;
+      const extra = [];
+      for (const ev of SEV.filter((_,k) => p.vistos[k]).sort((a,b) => a.round-b.round)) {
+        if (ev.join && STAT[ev.join] && SLOTS[ev.join] && !TEAM.includes(ev.join) &&
+            !extra.includes(ev.join) && TEAM.length + extra.length < 3) extra.push(ev.join);
+      }
+      const lista = p.unidades;
+      if (lista.length !== U.length + extra.length ||
+          !U.every((u,i) => unidadValida(lista[i],u.id,u.side)) ||
+          !extra.every((id,i) => unidadValida(lista[U.length+i],id,0)) ||
+          !p.orden.every(i => entero(i,lista.length-1))) return null;
+      const acabada = !lista.some(u => u.side && u.hp) || !lista.some(u => !u.side && u.hp);
+      if (!p.orden.length) {
+        if (acabada || (p.ronda && !SEV.length)) return null;
+      } else if (p.indice === p.orden.length) {
+        if (!acabada && p.ronda !== 40) return null;
+      } else if (acabada || !lista[p.orden[p.indice]].hp) return null;
+      for (const id of extra) mk(id, 0, 0, [1,0,2][U.filter(u => !u.side).length], heroLv(id));
+      U.forEach((u,i) => {
+        const s = lista[i];
+        Object.assign(u, datos(s), efectos(s));
+        if (s.named) { u.named = true; u.kage = false; u.n = B?.SEAL?.[u.id]?.nombre || u.n; }
+        if (u.hp <= 0) { u.anim = 'ko'; u.koT = 2; }
+      });
+      SEV.forEach((ev,i) => { if (p.vistos[i]) ev._shown = 1; });
+      return { ronda:p.ronda, indice:p.indice, orden:p.orden.map(i => U[i]), kizuna:p.kizuna, comboUsado:p.comboUsado };
+    };
+    const retomada = retomarPunto(opts.retomar);
     // formación: los dos bandos bien separados, carriles en diagonal
     const gigante = U.reduce((mayor, u) => u.side && META(u).w > (mayor ? META(mayor).w : FW) ? u : mayor, null);
     const place = () => {
@@ -146,7 +219,11 @@
       <div class="px-pad">${['X', 'Y', 'A', 'B'].map((L, i) => `<button class="px-pb p${L}" data-s="${i}"><span class="px-ki"></span><canvas width="20" height="20"></canvas><em>${L}</em><span class="px-name"></span><small></small></button>`).join('')}<button class="px-combo" data-s="combo"><b>絆</b><small>Combo</small></button></div>
       <div class="px-call"></div><div class="px-ban"></div><div class="px-sum"></div><div class="px-flash"></div>`;
     hud.querySelectorAll('.px-pc').forEach(e => { const u = U[+e.dataset.i]; const pc = portraitOf(u.id), c = e.querySelector('canvas'); c.width = pc.width; c.height = pc.height; c.getContext('2d').drawImage(pc, 0, 0); });
-    let kizuna = opts.show ? 100 : 20, comboUsed = false; if (opts.show) heroes.forEach(u => u.ki = KCOST); if (opts.show) U.filter(u => u.side).forEach(u => { u.max *= 3; u.hp = u.max; });
+    let kizuna = retomada?.kizuna ?? (opts.show ? 100 : 20), comboUsed = retomada?.comboUsado ?? false;
+    if (opts.show && !retomada) {
+      heroes.forEach(u => u.ki = KCOST);
+      U.filter(u => u.side).forEach(u => { u.max *= 3; u.hp = u.max; });
+    }
     const turn = document.createElement('div');
     turn.className = 'px-turn';
     turn.setAttribute('aria-live', 'polite');
@@ -996,6 +1073,7 @@
     let navegar = null, objetivo = null;
     const flechas = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     const key = (e) => {
+      if (closed || K.rpgPausa?.pausada) return;
       if (navegar && flechas[e.key]) {
         e.preventDefault();
         if (!e.repeat) navegar(...flechas[e.key]);
@@ -1008,6 +1086,7 @@
     // dirección sostenida nunca confirma un golpe ni se repite al cambiar de turno.
     const prevPad = new Map();
     const pollPad = () => {
+      if (closed || K.rpgPausa?.pausada) { prevPad.clear(); return; }
       const pads = navigator.getGamepads?.() || [];
       for (const i of prevPad.keys()) if (!pads[i]) prevPad.delete(i);
       for (const gp of pads) {
@@ -1139,7 +1218,14 @@
       banda.append(dibujo, nombre);
       row.querySelector('p').after(banda);
     };
-    const results = () => new Promise(async (done) => { if (!B) return done(); const foes = U.filter(u => u.side); const rows = [];
+    const results = () => new Promise(async (done) => {
+      if (closed) return done();
+      punto = null;
+      if (opts.story?.ganada) opts.story.ganada();
+      else opts.alGanar?.();
+      try { K.rpgM?.onWin?.(U.filter(u => u.side).map(u => u.id)); } catch (e) { }
+      if (!B) return done();
+      const foes = U.filter(u => u.side); const rows = [];
       for (const h of heroes) { const L0 = B.lvOf(SAVE.xp[h.id]).lv; let gain = 0; for (const f of foes) gain += B.xpFoe(f.lv) * B.xpMult(L0, f.lv) * (f.boss ? (B.BOSS_XP || 5) : 1); gain = Math.round(gain * (h.hp > 0 ? 1 : .5)); const x0 = SAVE.xp[h.id]; SAVE.xp[h.id] += gain; const o0 = B.lvOf(x0), o1 = B.lvOf(SAVE.xp[h.id]);
         const cl = KRPGX.HEROES[h.id].clase, s0 = B.stats(STAT[h.id], cl, o0.lv), s1 = B.stats(STAT[h.id], cl, o1.lv); const nuevos = Object.values(KRPGX.HEROES[h.id].pw).filter(p => p.lv && p.lv > o0.lv && p.lv <= o1.lv).map(p => p.n);
         rows.push({ h, gain, o0, o1, s0, s1, nuevos }); } if (!opts.show) { SAVE.ki = SAVE.ki || {}; for (const h of heroes) SAVE.ki[h.id] = Math.round(h.ki); } store();
@@ -1196,9 +1282,9 @@
       sumTitle('土俵旋風', 'Torbellino del Dohyō', 'Kaito · Zumian · Ino'); await darkTo(.5, .4);
       await Promise.all([runTo(z, W / 2 - 40, gy, 180), runTo(i, W / 2 - 56, gy, 180)]); z.anim = 'cast'; i.anim = 'wind'; SX.sel(); await sleep(300);
       // Zumian lanza a Ino girando como bala de cañón
-      const x0 = i.x, y0 = i.y; const fl = setInterval(() => { i.flip = !i.flip; }, 70); i.anim = 'strike'; noise(.4, .08, 1500);
-      for (const t of fs) { const sx = i.x, sy = i.y; await tween(.28, kk => { i.x = sx + (t.x - 8 - sx) * kk; i.y = sy + (t.y - sy) * kk; i.dy = -Math.sin(kk * Math.PI) * 30; }); hit(i, t, .9, { big: 1, cat: 'golpe' }); ringFx(t.x, t.y - 12, '#ffb070', 20); }
-      clearInterval(fl); i.flip = false; i.dy = 0;
+      const x0 = i.x, y0 = i.y; const giro = performance.now(); i.anim = 'strike'; noise(.4, .08, 1500);
+      for (const t of fs) { const sx = i.x, sy = i.y; await tween(.28, kk => { i.flip = Math.floor((performance.now() - giro) / 70) % 2 === 1; i.x = sx + (t.x - 8 - sx) * kk; i.y = sy + (t.y - sy) * kk; i.dy = -Math.sin(kk * Math.PI) * 30; }); hit(i, t, .9, { big: 1, cat: 'golpe' }); ringFx(t.x, t.y - 12, '#ffb070', 20); }
+      i.flip = false; i.dy = 0;
       // Kaito cruza a todos con el Iai y un corte en X
       k.anim = 'wind'; await sleep(200); k.trail = []; k.busy = 1; const kx = k.x; await tween(.3, kk => { k.x = kx + (W - kx + 30 + camX) * kk; k.trail.push(k.x); if (k.trail.length > 6) k.trail.shift(); }); SX.slash();
       FX.push({ k: 'xslash', x: centerOf(fs), y: gy - 20, L: 50, t: 0, d: .7 }); hold = .25; await sleep(350); flashScreen(); shake = 2; for (const t of fs) hit(k, t, 1.4, { big: 1, cat: 'corte' });
@@ -1762,12 +1848,13 @@
       foes.forEach((f, i) => setTimeout(() => runTo(f, f.hx, f.hy, 300).then(() => { f.busy = 0; f.anim = 'idle'; }), i * 170)); await sleep(500 + foes.length * 170);
       const names = [...new Set(foes.map(f => f.n))]; const bo = foes.find(f => f.boss); call(''); await banner(bo ? '¡' + bo.n + '!' : foes.length === 1 ? '¡Aparece ' + foes[0].n + '!' : '¡Aparecen sombras!', bo ? 'Jefe' : names.join(' · ')); };
     // pasos de historia dentro de la pelea (opts.story.events: {round, steps, join}); los que se muestran aquí no se repiten al final
-    const SEV = (opts.story && opts.story.events) || []; SEV.forEach(ev => { delete ev._shown; });
     const storyRound = async (round) => { for (const ev of SEV) { if (ev.round !== round || ev._shown) continue; ev._shown = 1;
       if (ev.steps && opts.story.play && !auto) { root.style.visibility = 'hidden'; try { await opts.story.play(ev.steps); } catch (e) { console.warn(e); } root.style.visibility = ''; }
       if (ev.join && STAT[ev.join] && SLOTS[ev.join] && !heroes.some(h => h.id === ev.join) && heroes.length < 3) { const col = [1, 0, 2].find(c => !heroes.some(h => h.col === c)); mk(ev.join, 0, 0, col, heroLv(ev.join)); const u = U[U.length - 1]; heroes.push(u); place(); u.busy = 1; u.x = u.hx - W * .5;
         const pe = document.createElement('div'); pe.className = 'px-pc'; pe.dataset.i = U.indexOf(u); pe.innerHTML = `<canvas></canvas><div><b>${u.n}<small>${CLS(u.id).n}</small></b><span class="px-hpb"><i></i></span><span class="px-kib"><i></i></span><em></em></div>`; hud.querySelector('.px-party').appendChild(pe); const pc = portraitOf(u.id), c = pe.querySelector('canvas'); c.width = pc.width; c.height = pc.height; c.getContext('2d').drawImage(pc, 0, 0);
-        await runTo(u, u.hx, u.hy, 260); u.busy = 0; u.anim = 'win'; SX.win(); sparks(u.x, u.y - 20, '#ffe9a8', 26, 2); upd(); await banner('¡' + u.n + ' se une!', 'Ahora pelean juntos'); u.anim = 'idle'; } } };
+        await runTo(u, u.hx, u.hy, 260); u.busy = 0; u.anim = 'win'; SX.win(); sparks(u.x, u.y - 20, '#ffe9a8', 26, 2); upd(); await banner('¡' + u.n + ' se une!', 'Ahora pelean juntos'); u.anim = 'idle'; }
+      registrar(round);
+    } };
     const iniciarTurno = async u => {
       u.kiDone = 0; u.ultOn = false;
       await tickU(u);
@@ -1776,11 +1863,37 @@
       if (u.shield) u.shield--;
     };
     // ---------------- bucle
-    (async () => { await sleep(300); await encounter(); const boss = U.find(u => u.boss); const BH = K.rpgPx.BOSS; if (boss && BH && BH.onIntro) { try { await BH.onIntro(ctx, boss); } catch (e) { console.warn(e); } BIG.length = 0; DRAW.length = 0; suelo.clear(); dark = 0; } call('¡A pelear!', 'big'); await sleep(1300);
-      let round = 0; while (alive(0).length && alive(1).length && round < 40) { round++; if (SEV.length) await storyRound(round); const order = U.filter(u => u.hp > 0).sort((a, b) => b.spd - a.spd);
-        for (let i = 0; i < order.length; i++) {
+    (async () => {
+      let round = (retomada?.ronda || 1) - 1;
+      let inicio = retomada?.ronda ? retomada : null;
+      if (!inicio) {
+        registrar(0);
+        await sleep(300);
+        if (closed) return;
+        await encounter();
+        const boss = U.find(u => u.boss), BH = K.rpgPx.BOSS;
+        if (boss && BH?.onIntro) {
+          try { await BH.onIntro(ctx, boss); } catch (e) { console.warn(e); }
+          BIG.length = 0; DRAW.length = 0; suelo.clear(); dark = 0;
+        }
+        call('¡A pelear!', 'big'); await sleep(1300);
+      } else registrar(inicio.ronda, inicio.orden, inicio.indice);
+      while (!closed && alive(0).length && alive(1).length && round < 40) {
+        round++;
+        if (!inicio?.orden.length && SEV.length) {
+          registrar(round);
+          await storyRound(round);
+          if (closed) return;
+        }
+        const order = inicio?.orden.length ? inicio.orden : U.filter(u => u.hp > 0).sort((a,b) => b.spd - a.spd);
+        const primero = inicio?.indice || 0;
+        inicio = null;
+        for (let i = primero; i < order.length; i++) {
           let a = order[i];
           if (a.hp <= 0 || !alive(0).length || !alive(1).length) continue;
+          // Antes de tickU: el daño, la curación y la duración de los estados
+          // se descuentan una sola vez aunque se vuelva a cargar este turno.
+          registrar(round, order, i);
           const opciones = a.side || a.stun || auto ? [a] : pendientes(order, i);
           if (opciones.length === 1) await iniciarTurno(a);
           if (a.hp <= 0) continue;
@@ -1791,7 +1904,7 @@
             ({ v: ch, blanco } = await showPad(order, i, opciones));
             if (closed) return;
             a = order[i];
-            if (opciones.length > 1) await iniciarTurno(a);
+            if (opciones.length > 1) { registrar(round, order, i); await iniciarTurno(a); }
           } else await sleep(a.boss ? 590 : 440);
           a.sel = 0;
           if (a.hp <= 0) continue;
@@ -1799,11 +1912,30 @@
           await act(a, ch, blanco);
           if (closed) return;
         }
+        if (!alive(0).length || !alive(1).length || round === 40) registrar(round,order,order.length);
       }
+      if (closed) return;
       turn.remove(); hud.querySelectorAll(".acting").forEach(e => e.classList.remove("acting"));
-      const win = alive(0).length > 0; if (win) { await sleep(360); if (closed) return; heroes.filter(u => u.hp > 0).forEach(u => { u.anim = 'win'; }); SX.win(); await banner('¡Victoria!', ''); await results(); try { K.rpgM && K.rpgM.onWin && K.rpgM.onWin(U.filter(u => u.side).map(u => u.id)); } catch (e) { } } else await banner('Retirada', '');
-      if (opts.selfClose) { await sleep(400); K.rpgPx._close(); } resolveBattle({ win }); })();
-    K.rpgPx._dbg = { get ring() { return ring; }, get last() { return lastOut; }, ctx, slash: (x, y, d, c, b) => slashFx(x, y, d, c, b) }; // para pruebas
+      const win = alive(0).length > 0;
+      if (win) {
+        await sleep(360);
+        if (closed) return;
+        heroes.filter(u => u.hp > 0).forEach(u => { u.anim = 'win'; });
+        SX.win();
+        await banner('¡Victoria!', '');
+        if (closed) return;
+        await results();
+        if (closed) return;
+      } else await banner('Retirada', '');
+      if (opts.selfClose) { await sleep(400); if (!closed) K.rpgPx._close(); }
+      resolveBattle({ win });
+    })();
+    K.rpgPx._dbg = {
+      puntoGuardado: () => !closed && punto ? JSON.parse(punto) : null,
+      resetPad: () => prevPad.clear(),
+      get ring() { return ring; }, get last() { return lastOut; }, ctx,
+      slash: (x, y, d, c, b) => slashFx(x, y, d, c, b)
+    };
     K.rpgPx._close = () => { closed = true; root.remove(); removeEventListener('resize', fit); removeEventListener('keydown', key); };
   });
   // la llama el mapa (rpg-mapa.js): {place, foes:['hongo','jagu',...]} → promesa {win}; quita su propia capa al terminar
