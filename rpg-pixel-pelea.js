@@ -154,13 +154,19 @@
     let upcoming = [];
     // Un aturdimiento consume el turno, pero no adelanta la técnica del jefe.
     const cicloJefe = 3;
+    // A media vida pasa de elegir al azar a alternar el repertorio de su ficha.
+    // Los especiales mantienen su propio reloj y no consumen una técnica normal.
+    const despierto = u => u?.boss && u.hp > 0 && u.hp * 2 <= u.max;
+    const tecnica = u => despierto(u) && u.sk?.length ? u.sk[(u.siguiente || 0) % u.sk.length] : null;
     const fichaTurno = (celda, u, etiqueta) => {
       const jefe = u?.boss && !u.stun && E.BOSS?.special?.[u.id];
       const carga = jefe ? 1 + (u.turns || 0) % cicloJefe : 0;
       const aviso = u?.stun ? 'Aturdido' : carga === cicloJefe ? 'Especial'
         : carga ? 'Carga ' + carga + '/' + cicloJefe : '';
       const titulo = aviso ? etiqueta + ' · ' + aviso : etiqueta;
-      const nombre = u ? u.n : 'Nueva ronda';
+      const ataque = jefe && carga !== cicloJefe && tecnica(u);
+      const nombre = ataque ? (ataque[2] === 'spore' ? 'Ataque en fila' : ataque[2] === 'leap' ? 'Salto individual' : 'Golpe individual') : u ? u.n : 'Nueva ronda';
+      celda.title = ataque ? u.n + ' · ' + ataque[0] : nombre;
       // Las actualizaciones de vida también llaman a nextTurn. No repetir avisos
       // al lector de pantalla ni reiniciar la animación si el turno sigue igual.
       if (celda.firstChild.textContent !== titulo) celda.firstChild.textContent = titulo;
@@ -762,6 +768,58 @@
     };
     // Reloj real para que el encuadre siga respirando durante la pausa del golpe.
     const movimiento = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // El halo nace detrás del equipo, de modo que nunca tapa la defensa
+    // ni los aliados que cruzan frente al jefe. Un lienzo por combate y fase.
+    const aureola = (u, dt) => {
+      if (!despierto(u) || u.fuga || u.stun || dark > .24) return;
+      if (!u.halo) {
+        const m = META(u), r = Math.ceil(Math.max(m.half + 8, m.head * .55));
+        const cine = K.rpgCine, id = cine?.BOSS_ALIAS?.[u.id] || u.id;
+        const col = cine?.BSP?.[id]?.[4] || '#ff8dc5';
+        const cv = document.createElement('canvas');
+        const c = r + 14;
+        cv.width = cv.height = 2 * c + 1;
+        const z = cv.getContext('2d');
+        const luz = z.createRadialGradient(c, c, r * .55, c, c, c);
+        luz.addColorStop(0, '#21092dbb'); luz.addColorStop(.55, col + '88'); luz.addColorStop(1, col + '00');
+        z.fillStyle = luz; z.fillRect(0, 0, cv.width, cv.height);
+        // Doce tramos de laca y pan de oro, separados por ranuras.
+        for (let i = 0; i < 12; i++) {
+          for (let j = 0; j < r; j++) {
+            const a = Math.PI / 6 * (i + .06 + .88 * j / r);
+            for (const dr of [0, -3]) {
+              z.fillStyle = dr ? col : '#ffedb0';
+              z.fillRect(c + Math.round((r + dr) * Math.cos(a)), c + Math.round((r + dr) * Math.sin(a)), 1, 1);
+            }
+          }
+        }
+        u.halo = { cv, col, c, r, t: 0 };
+      }
+      const h = u.halo; h.t += dt;
+      const t = movimiento ? h.t : 0, abrir = movimiento && E.modoCine() !== 'ninguna' ? ease(Math.min(1, t * 1.9)) : 1;
+      const x = Math.round(u.x + u.dx), y = Math.round(u.y + u.dy - META(u).head * .49);
+      g.save(); g.globalAlpha = abrir * .85;
+      g.drawImage(h.cv, x - h.c, y - h.c);
+      const carga = (u.turns || 0) % cicloJefe;
+      // Sellos de fuego fatuo. Una llama encendida por cada paso de la carga.
+      for (let i = 0; i < 3; i++) {
+        const a = -Math.PI / 2 - .86 - i * .91 + .07 * Math.sin(t * 2.1);
+        const r = (h.r + 4 + Math.sin(t * 3 + i)) * abrir;
+        const cx = x + Math.round(Math.cos(a) * r), cy = y + Math.round(Math.sin(a) * r);
+        for (let j = -5; j <= 5; j++) {
+          const w = 5 - Math.abs(j);
+          g.fillStyle = '#281134'; g.fillRect(cx - w, cy + j, 2 * w + 1, 1);
+          if (w) { g.fillStyle = w > 1 ? h.col : '#ffefb4'; g.fillRect(cx - w + 1, cy + j, w * 2 - 1, 1); }
+          if (w > 2) { g.fillStyle = i <= carga ? '#fff7ca' : '#512f62'; g.fillRect(cx - w + 2, cy + j, w * 2 - 3, 1); }
+        }
+        if (i <= carga) for (let j = 1; j <= 9; j++) {
+          const w = Math.ceil((10 - j) / 4), dx = Math.round(j * .27 * Math.sin(j * .38 + i + t * 6));
+          g.fillStyle = j < 4 ? '#fff7ca' : h.col;
+          g.fillRect(cx + dx - w, cy - 1 - j, 2 * w - 1, 1);
+        }
+      }
+      g.restore();
+    };
     let acento = null;
     const enfocar = (u, jefe = false) => {
       if (!movimiento) return;
@@ -828,6 +886,7 @@
       g.save(); g.translate(Math.round(-camX + sx), sy);
       const list = U.filter(u => u.hp > 0 || (u.koT || 0) < 1.2).sort((a, b) => a.y - b.y);
       for (const u of list) { if (u.fuga) continue; const shw = META(u).shw; g.fillStyle = 'rgba(30,14,40,.35)'; const sw = Math.max(.4, 1 - Math.max(0, -u.dy) / 40); for (let j = -2; j <= 2; j++) { const w = Math.round(shw * sw * Math.sqrt(1 - (j / 2.6) ** 2)); g.fillRect(Math.round(u.x - w + (u.side ? -3 : 3)), Math.round(u.y + j), w * 2, 1); } }
+      for (const u of list) if (u.boss) aureola(u, dt);
       for (const u of list) { u.t += dt; let an = u.anim;
         // parpadeo al azar (a veces doble) mientras espera
         if (an === 'idle' && u.spr.blink && u.hp > 0) { u.bk = (u.bk == null ? rnd(.4, 3) : u.bk) - dt; if (u.bk < 0) { an = 'blink'; if (u.bk < -.13) u.bk = Math.random() < .25 ? .16 : rnd(2.2, 4.8); } }
@@ -1182,7 +1241,9 @@
     };
     const act = async (a, choice) => { curBtn = typeof choice === 'number' ? 'XYAB'[choice] : null; const foe = 1 - a.side; if (!alive(foe).length) return;
       if (!a.side && choice === 'combo') { const ext = K.rpgPx.COMBO && K.rpgPx.COMBO[comboKey()]; const C = COMBOS[comboKey()]; if (ext || C) { kizuna = 0; comboUsed = true; upd(); if (ext) { await ext(ctx, heroes.filter(u => u.hp > 0)); BIG.length = 0; beam = null; dark = 0; DRAW.length = 0; suelo.clear(); } else await C.run(); } return; }
-      let pw, kind, p; if (a.side) { const sk = a.sk[Math.floor(Math.random() * a.sk.length)]; pw = { n: sk[0], fx: sk[2], k: sk[2] === 'spore' ? 'r' : 'm', area: sk[2] === 'spore' ? 'row' : 'one' }; p = sk[1]; } else { pw = PW(a.id, a.slots[choice]); p = pw.p; }
+      let pw, kind, p; if (a.side) { const sk = tecnica(a) || a.sk[Math.floor(Math.random() * a.sk.length)];
+        if (a.boss) a.siguiente = (a.sk.indexOf(sk) + 1) % a.sk.length;
+        pw = { n: sk[0], fx: sk[2], k: sk[2] === 'spore' ? 'r' : 'm', area: sk[2] === 'spore' ? 'row' : 'one' }; p = sk[1]; } else { pw = PW(a.id, a.slots[choice]); p = pw.p; }
       kind = pw.fx; curCat = !a.side && B ? B.catOf(pw.fx) : null; await presentar(a, pw);
       if (pw.k === 'summon') { a.ki = 0; a.ultOn = true; upd(); { const ext = K.rpgPx.ULT && K.rpgPx.ULT[pw.fx]; if (ext) { await ext(ctx, a, pw); BIG.length = 0; beam = null; dark = 0; DRAW.length = 0; suelo.clear(); return; } const f = ULT[pw.fx]; if (f) await f(a, pw); } return; }
       const sumo = a.id === 'zumian' && !!a.spr.sonkyo;
