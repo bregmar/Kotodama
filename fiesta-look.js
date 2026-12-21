@@ -235,6 +235,123 @@ const detalle = `#include <map_fragment>
    }
    diffuseColor.rgb *= 1. + relieve;
  }`;
+// Oclusión de la propia figura en reposo. Nueve pares de proyecciones
+// dan profundidad a los pliegues, orejas y barbilla sin proyectores extra.
+// Sólo se conserva un escalar por vértice, compartido entre las copias.
+function calcularHuecos({p,normals,n,min,max}) {
+  const diagonal = Math.hypot(max.x-min.x,max.y-min.y,max.z-min.z);
+  const c = {x:(min.x+max.x)/2,y:(min.y+max.y)/2,z:(min.z+max.z)/2};
+  const w = 80, steps = 9, depth = new Float32Array(w*w);
+  const back = new Float32Array(w*w), cell = new Uint16Array(n);
+  const z = new Float32Array(n), weights = new Float32Array(n);
+  const data = new Float32Array(n), scale = (w-2)/diagonal;
+
+  for (let j=0; j<steps; j++) {
+    // Sobre una semiesfera. El mismo plano sirve para el lado contrario.
+    const t = 2.399963*j, a = Math.cos(t), b = Math.sin(t);
+    const y = (j+.5)/steps, r = Math.sqrt(1-y*y);
+    const dx = a*r, dz = b*r;
+    depth.fill(-w); back.fill(w);
+    for (let i=0; i<n; i++) {
+      const X = (p[3*i+0]-c.x)*scale, Y = (p[3*i+1]-c.y)*scale, Z = (p[3*i+2]-c.z)*scale;
+      const u = (w/2+b*X-a*Z)|0, v = (w/2+r*Y-y*(a*X+b*Z))|0;
+      const d = dx*X+y*Y+dz*Z, h = v*w+u;
+      cell[i] = h; z[i] = d;
+      if (d>depth[h]) depth[h] = d;
+      if (d<back[h]) back[h] = d;
+    }
+    for (let i=0; i<n; i++) {
+      const dot = dx*normals[3*i+0]+y*normals[3*i+1]+dz*normals[3*i+2];
+      const h = cell[i], gap = dot>0 ? depth[h]-z[i] : z[i]-back[h];
+      // Tolerancia proporcional a la pendiente para evitar bandas en las mejillas.
+      const facing = Math.abs(dot);
+      weights[i] += facing;
+      data[i] += facing*Math.max(0,Math.min(1,(gap*facing-1)*.69));
+    }
+  }
+  for (let i=0; i<n; i++) data[i] = Math.min(.82, data[i]/(weights[i] || 1));
+  // Suavizado espacial en coordenadas de reposo. Incluye los duplicados
+  // a ambos lados de una costura UV, aunque no compartan triángulos.
+  const side = 44, step = (side-4)/diagonal;
+  const sums = new Float32Array(side**3), counts = new Uint16Array(side**3);
+  const ids = new Uint32Array(n);
+  for (let i=0; i<n; i++) {
+    const a = ((p[3*i+0]-min.x)*step)|0, b = ((p[3*i+1]-min.y)*step)|0;
+    const d = ((p[3*i+2]-min.z)*step)|0;
+    const id = 1+a+side*(1+b+side*(1+d));
+    ids[i] = id; sums[id] += data[i]; counts[id]++;
+  }
+  for (let i=0; i<n; i++) {
+    const id = ids[i];
+    let s = sums[id]*2, m = counts[id]*2;
+    for (let f=1; f<=side*side; f*=side) {
+      s += sums[id-f]+sums[id+f]; m += counts[id-f]+counts[id+f];
+    }
+    data[i] = .12*data[i]+.88*s/m;
+  }
+  return data;
+}
+const relieves = new Map(), pendientes = new Map();
+let taller, cerrar, sinTaller = false;
+const detener = () => { taller?.terminate(); taller = null; };
+function relieveDe(g,k) {
+  const pos = g.attributes.position, nor = g.attributes.normal;
+  if (sinTaller || !window.Worker || !pos || !nor || pos.count<1000 || nor.count!==pos.count) return;
+  const box = g.boundingBox, n = pos.count;
+  const key = k+'/'+n+'/'+box.min.y+'/'+box.max.x;
+  const attr = new (T().Float32BufferAttribute)(relieves.get(key) || n,1);
+  g.setAttribute('fzHueco',attr);
+  const level = {value:relieves.has(key) ? 1 : 0};
+  if (level.value) return level;
+  const ready = data => {
+    attr.array.set(data); attr.needsUpdate = true;
+    // Entrada breve para evitar un cambio de color brusco si se ve el
+    // personaje mientras se termina de calcular su primer retrato.
+    const t = performance.now();
+    function fade() {
+      level.value = Math.min(1,(performance.now()-t)/160);
+      if (level.value < 1) requestAnimationFrame(fade);
+    }
+    requestAnimationFrame(fade);
+  };
+  if (pendientes.has(key)) { pendientes.get(key).push(ready); return level; }
+  function fallback() {
+    sinTaller = true; pendientes.clear(); detener();
+  }
+  try {
+    clearTimeout(cerrar);
+    if (!taller) {
+      const src = 'onmessage=({data})=>{const r=('+calcularHuecos+')(data);postMessage([data.key,r],[r.buffer])}';
+      const url = URL.createObjectURL(new Blob([src],{type:'text/javascript'}));
+      try { taller = new Worker(url); } finally { URL.revokeObjectURL(url); }
+      taller.onerror = fallback;
+      taller.onmessage = ({data:[id,result]}) => {
+        if (relieves.size>=24) relieves.delete(relieves.keys().next().value);
+        relieves.set(id,result);
+        const batch = pendientes.get(id);
+        pendientes.delete(id);
+        if (batch) for (const notify of batch) notify(result);
+        if (!pendientes.size) cerrar = setTimeout(detener,1800);
+      };
+    }
+    // Sólo datos geométricos. Nunca transferir los búferes de la figura.
+    const p = new Float32Array(n*3), normals = new Float32Array(n*3);
+    for (let i=0; i<n; i++) {
+      p[3*i] = pos.getX(i); p[3*i+1] = pos.getY(i); p[3*i+2] = pos.getZ(i);
+      normals[3*i] = nor.getX(i); normals[3*i+1] = nor.getY(i); normals[3*i+2] = nor.getZ(i);
+    }
+    pendientes.set(key,[ready]);
+    taller.postMessage({key,p,normals,n,min:box.min,max:box.max},[p.buffer,normals.buffer]);
+  } catch (_) { fallback(); }
+  return level;
+}
+// La selección y los retratos comparten materiales con el tablero. Restaurar
+// las uniformes incluso si el navegador interrumpe el render del retrato.
+L.retrato = fn => {
+  const r = L.rim.value, n = night.value;
+  try { L.rim.value = L.on ? 1 : 0; night.value = 0; return fn(); }
+  finally { L.rim.value = r; night.value = n; }
+};
 L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.userData.lookDressed) { const k = obj.userData.pj || '', kind = localStorage.kFzPlush === '0' || L.PLUSH.none.includes(k) ? 0 : L.PLUSH.feather.includes(k) ? 2 : L.PLUSH.fur.includes(k) ? 3 : L.PLUSH.scale.includes(k) ? 4 : L.PLUSH.silk.includes(k) ? 5 : 1;
   obj.traverse(o => { if (!o.isMesh || !o.material?.isMeshStandardMaterial || o.userData.cara || o.material.userData.rim) return; const m = o.material; m.userData.rim = 1;
     let sc = 1, base = 0; try { o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox; sc = 1 / Math.max(1e-4, b.max.y - b.min.y); base = -b.min.y * sc; } catch (e) { }
@@ -243,6 +360,8 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
     const densidad = [0, 5.1, 4.25, 4.10, 6.8, 6.4][kind];
     const piel = kind === 2 ? (k === 'tengu' ? 1 : 0) : k === 'geisha' || k === 'yukata' ? .52 : k === 'zumian' ? .27 : .45;
     if (kind) { m.roughness = [0, .85, .87, .98, .74, .78][kind]; m.metalness = 0; if ('specularIntensity' in m) m.specularIntensity = 0; m.envMapIntensity = 0; }
+    const volumen = k && k !== 'tanuki' && k !== 'hakuryu' && o.isSkinnedMesh &&
+      localStorage.kFzVolumen !== '0' && localStorage.kFzPlush !== '0' && relieveDe(o.geometry,k);
     const fill = kind === 1 ? '(.074 + .08 * uNight)' :
       kind === 3 ? '(.024 + .066 * uNight) * shadow' : '(.024 + .14 * uNight) * shadow';
     m.onBeforeCompile = (sh) => {
@@ -262,6 +381,12 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
           .replace('#include <map_fragment>', detalle)
           .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = roughness;')
           .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = 0.0;'); }
+      if (volumen) {
+        sh.uniforms.uLabrado = volumen;
+        sh.vertexShader = 'uniform float uLabrado; attribute float fzHueco; varying float vHueco;\n' +
+          sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vHueco = fzHueco*uLabrado;');
+        sh.fragmentShader = 'varying float vHueco;\n'+sh.fragmentShader;
+      }
       sh.fragmentShader = 'uniform float uRim, uNight;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
         {
           ${kind ? `// Difundir el reflejo de la superficie sin atenuar el color pintado.
@@ -290,9 +415,22 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
           ${kind ? `outgoingLight += uRim * rim * edge * edge * (.055 + ${kind === 3 ? '.57' : '.72'} * sky) * (.085 + .915 * sqrt(base));
           outgoingLight += base * ${fill};` :
           'outgoingLight += uRim * rim * edge * edge * (.12 + .62 * sky) * (.27 + .73 * base);'}
+          ${volumen ? `          // Rebote frío en los huecos, luz de estudio arriba a la izquierda.
+          // El tinte conserva la lectura de los tonos oscuros al anochecer.
+          float oc = smoothstep(.018,.76,vHueco);
+          vec3 key = normalize(vec3(-.58,.74,.43));
+          float giro = dot(normal,key);
+          float luz = smoothstep(-.54,.96,giro);
+          vec3 penumbra = mix(vec3(.68,.68,.83),vec3(.64,.71,.92),uNight);
+          vec3 foco = mix(vec3(1.27,1.17,1.07),vec3(1.01,1.09,1.26),uNight);
+          outgoingLight *= mix(penumbra,foco,luz);
+          outgoingLight *= mix(vec3(1.),vec3(.43,.40,.53),oc);
+          float filo = smoothstep(.30,.98,edge)*(.28+.72*sky)*(1.-oc);
+          outgoingLight += (vec3(.075)+base*.30)*filo*mix(vec3(.73,.88,1.),rim,luz);
+` : ''}
         }
         #include <opaque_fragment>`); };
-    m.customProgramCacheKey = () => 'fzfibra' + kind; m.needsUpdate = true; }); obj.userData.lookDressed = 1; }
+    m.customProgramCacheKey = () => 'fzfibra' + kind + (volumen ? 's' : ''); m.needsUpdate = true; }); obj.userData.lookDressed = 1; }
   if (!blob || obj.userData.blob) return;
   // sombra de contacto suave (oscurece el piso justo debajo, como oclusión ambiental)
   const bl = new TH.Mesh(new TH.PlaneGeometry(1.7, 1.7), new TH.MeshBasicMaterial({ map: L.blob || (L.blob = blobTex()), transparent: true, depthWrite: false, toneMapped: false }));
