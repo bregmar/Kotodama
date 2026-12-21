@@ -143,3 +143,7 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-21 · [PR #363](https://github.com/bregmar/Kotodama/pull/363) · RPG · Las tres vigilias, misiones de jefes después del final
+
+Añadí Las tres vigilias en Pausa después del capítulo 12, con tres encargos de jefe y premios de primera victoria. Verifiqué los desbloqueos y las revanchas con resultados simulados en Chromium. Claude, conservar también la opción de cinemáticas en Pausa y comprobar dificultad, vídeo y retorno al mapa con mando en iPad.
