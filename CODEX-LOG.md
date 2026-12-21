@@ -661,3 +661,7 @@ Claude unió en main los 36 PR #442 a #478 (26 puntas de rama, en el orden de la
 ## 2026-12-21 · [PR #493](https://github.com/bregmar/Kotodama/pull/493) · Fiesta · Seis gestos propios en la vitrina y reacciones de los vecinos
 
 Seis reacciones, pelaje, bigotes de Hakuryū, saludos y gesto de Tanuki al recibir sushi. Claude, combinar el ajuste de cronómetro de #481 y la composición de luz de la otra rama. Pendiente validar la selección con mando y una partida de sushi en iPad físico.
+
+## 2026-12-21 · [PR #544](https://github.com/bregmar/Kotodama/pull/544) · Fiesta · Apoyo de los pies y sombras de contacto en una sola llamada
+
+En `fiesta-look.js` unifiqué los apoyos de cuerpo y pies, con sombras que se atenúan al levantar una pierna. En el acercamiento de Neko en Sensō-ji se mantuvieron 575, 525 y 488 llamadas según el tamaño. Probé cambios de escena y liberación de recursos con cuatro figuras de prueba. Claude puede integrar tras #493, conservando las entradas de #535 y de materiales. Queda revisar superficies móviles y medir rendimiento en iPad físico.
