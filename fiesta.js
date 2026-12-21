@@ -1945,7 +1945,13 @@ const evApply = async (i, k, x = 1) => { const p = S.pl[i], others = S.pl.map((q
   hud(); };
 const eventSpace = async (i) => {
   const RU = G.FZ_RULETA && G.FZ_RULETA.on() ? G.FZ_RULETA : null;
-  if (RU) { let r = null; try { r = await RU.spin(i, { S, human }); } catch (e) { console.warn('ruleta', e); } if (r && r.k) return evApply(i, r.k, r.x || 1); }
+  if (RU) {
+    const partida = S;
+    let r = null;
+    try { r = await RU.spin(i, { S, human }); } catch (e) { console.warn('ruleta', e); }
+    if (partida !== S) return; // Salió durante la ruleta. El premio pertenece a la partida anterior.
+    if (r && r.k) return evApply(i, r.k, r.x || 1);
+  }
   const ev = ri(8), p = S.pl[i], others = S.pl.map((q, k) => k).filter(k => k !== i);
   sfx.event();
   if (ev === 0) { await banner('🌧️ <b>¡Lluvia de fichas!</b><small>+6 fichas</small>'); addF(i, 6); }

@@ -5,7 +5,7 @@
 // Momento: el «?» sale girando de la casilla, estalla en luz, cae la rueda de laca con canto de oro y focos que se encienden uno a uno,
 // la rueda gira y el jugador toca «¡ALTO!» (o cualquier parte, Espacio/Enter o el botón del control). Frena con tic-tac de la lengüeta,
 // redoble y latido en los últimos gajos; si queda pegada junto al Gran Premio, tiembla en la orilla y a veces cae («¡¡CASI!!»).
-// Sello de tinta según el resultado (大当たり / 当たり / 残念 / もう一回), lluvia de koban en el Gran Premio y tarjeta que espera «Seguir».
+// Sello de tinta según el resultado (大当たり / 当たり / 残念 / もう一回), lluvia de koban en el Gran Premio y tarjeta que se cierra sola.
 // Sin emojis: símbolos dibujados de fiesta-glifos. localStorage.kFzRuleta = '0' la apaga (vuelven los avisos de antes).
 (() => {
 const G = K.games = K.games || {};
@@ -92,53 +92,104 @@ const coinRain = (root, n) => { const box = document.createElement('div'); box.c
 
 const STAMP = { 2: ['大当たり', 'gold'], 1: ['当たり', 'red'], 0: ['運命', 'ind'], '-1': ['残念', 'ink'], 3: ['もう一回', 'red'] };
 
+let current = null;
 const spin = async (i, ctx = {}) => {
   const S = ctx.S || (G._fz && G._fz()); if (!S) return null;
   const p = S.pl[i], human = ctx.human ? ctx.human(i) : p.kind === 'human', img = G._fzImg, col = (G._fzCOLS && G._fzCOLS[i]) || '#ffd45a';
-  const NB = 24, root = document.createElement('div'); root.className = 'ru-ov'; root.style.setProperty('--pc', col);
+  const NB = 24, root = document.createElement('div'); root.className = 'ru-ov';
+  root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', 'Ruleta del Destino'); root.style.setProperty('--pc', col);
   root.innerHTML = `<div class="ru-bg"><i class="ru-rays"></i><i class="ru-vig"></i></div>
     <div class="ru-q">${G.FZ_GLYPH && G.FZ_GLYPH('question') ? `<img src="${G.FZ_GLYPH('question')}" alt="">` : '<b>?</b>'}</div><i class="ru-flash"></i>
     <div class="ru-top"><div class="ru-kan">運命のルーレット</div><div class="ru-tit">¡RULETA DEL DESTINO!</div></div>
     <div class="ru-stage"><div class="ru-wheel"><div class="ru-rot">${wheelSVG()}</div>${frameSVG(NB)}
       <div class="ru-hub"><b>運</b><span class="ru-mult"></span></div><div class="ru-pin">${flapSVG()}</div></div></div>
     <div class="ru-bot"><div class="ru-who">${img && p.c ? `<img src="${img(p.c)}" alt="">` : ''}<span>${esc(p.name)}</span></div>
-      <button class="ru-alto" type="button" disabled><span>¡ALTO!</span></button><div class="ru-hint">${human ? 'Toca para parar la ruleta' : 'La compu va a parar la ruleta'}</div></div>
+      <button class="ru-alto" type="button" disabled><i class="ru-input" hidden aria-hidden="true"></i><span>${human ? '¡Listos!' : 'CPU'}</span></button><div class="ru-hint">${human ? 'Toca para parar la ruleta' : 'La compu va a parar la ruleta'}</div></div>
     <div class="ru-stamp"></div><div class="ru-card"></div>`;
-  document.body.appendChild(root);
-  const $ = (s) => root.querySelector(s), rot = $('.ru-rot'), flap = $('.ru-flap'), btn = $('.ru-alto'), wheel = $('.ru-wheel');
+  // Viaja con el tablero al pausar o salir de la partida.
+  (document.getElementById('fzov') || document.body).appendChild(root);
+  const $ = (s) => root.querySelector(s), rot = $('.ru-rot'), flap = $('.ru-flap'), btn = $('.ru-alto'), label = $('.ru-alto span'), wheel = $('.ru-wheel');
   G.FZ_NET && G.FZ_NET.msg && G.FZ_NET.msg(`${p.name}: ¡Ruleta del Destino!`);
-  // ---- entrada ----
-  SND.intro(); await sleep(30); root.classList.add('in'); await sleep(650);
-  SND.burst(); root.classList.add('burst'); await sleep(260);
-  SND.slam(); root.classList.add('title'); await sleep(420);
-  root.classList.add('drop'); await sleep(640); root.classList.replace('drop', 'dropped'); taiko(0, .2);
-  for (let k = 0; k < NB; k += 2) { SND.bulb(k / 2); await sleep(26); } root.classList.add('lit');
+  // El mando de quien juega tiene prioridad si hay varios conectados.
+  const showPad = () => {
+    if (!human || !root.isConnected || !G.FZ_GPSVG) return;
+    const pads = [...(navigator.getGamepads?.() || [])].filter(Boolean);
+    const own = pads.find((gp, k) => G.GP?.playerOf(k) === i);
+    const family = own ? G.FZ_GPSVG.famOf(own) : G.FZ_GPFAM?.();
+    const svg = family && G.FZ_GPSVG.one(0, family);
+    root.querySelectorAll('.ru-input').forEach(el => {
+      el.hidden = !svg;
+      el.style.backgroundImage = svg ? 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")' : '';
+    });
+    $('.ru-hint').textContent = svg ? 'Pulsa una vez para frenar' : 'Toca para parar la ruleta';
+  };
 
-  let th = Math.random() * 360, w = 0, x = 1, raf = 0, last = 0, fa = 0, fv = 0, lastSeg = segAt(-th), stopReq = null, alive = true, free = true;
+  // Una espera por fase. Tocar, pulsar y agotar el tiempo resuelven la
+  // misma promesa y desactivan la acción antes de pasar a la siguiente.
+  let active = null;
+  const accept = () => { if (!window.kPause?.paused) active?.click(); };
+  const waitAction = (button, ms) => new Promise(resolve => {
+    const finish = () => {
+      clearTimeout(timer);
+      if (active) { active.onclick = null; active.disabled = true; active = null; }
+      resolve();
+    };
+    const timer = setTimeout(finish, ms);
+    if (!human) return;
+    active = button; button.disabled = false;
+    button.onclick = e => { e.stopPropagation(); if (!window.kPause?.paused) finish(); };
+  });
+  const onKey = e => {
+    if (!human || !root.isConnected || window.kPause?.paused || (e.key !== ' ' && e.key !== 'Enter')) return;
+    e.preventDefault();
+    if (!e.repeat) accept();
+  };
+  root.addEventListener('pointerdown', e => { if (active === btn) { e.preventDefault(); accept(); } });
+  document.addEventListener('keydown', onKey, true);
+  window.addEventListener('kotodama-pad', showPad);
+  let th = Math.random() * 360, w = 0, x = 1, raf = 0, last = 0, fa = 0, fv = 0, lastSeg = segAt(-th), alive = true, free = true, spinning = false;
   const W0 = human ? 520 : 470, draw = () => { rot.style.transform = `rotate(${th.toFixed(3)}deg)`; flap.style.transform = `rotate(${fa.toFixed(2)}deg)`; };
   // lengüeta: muelle que la devuelve al centro; cada perno que pasa la empuja hacia atrás y suena «tic»
   const step = (dt) => { fv += (-fa * 340 - fv * 16) * dt; fa += fv * dt; const s = segAt(-th); if (s !== lastSeg) { lastSeg = s; const sp = Math.min(1, w / W0); fa = Math.max(-34, Math.min(fa, -(8 + 26 * sp))); fv = 0; SND.tick(sp); wheel.classList.remove('pk'); void wheel.offsetWidth; wheel.classList.add('pk'); } draw(); };
-  const loop = (now) => { if (!alive) return; const dt = Math.min(.05, (now - (last || now)) / 1000); last = now; if (free) { th += w * dt; step(dt); } raf = requestAnimationFrame(loop); };
+  const loop = now => {
+    if (!alive || !root.isConnected) return;
+    const dt = Math.min(.05, (now - (last || now)) / 1000);
+    last = now;
+    if (free) {
+      if (spinning) w = W0 * (1 + .06 * Math.sin(now / 260));
+      th += w * dt; step(dt);
+    }
+    raf = requestAnimationFrame(loop);
+  };
   const frame = () => new Promise(r => requestAnimationFrame(r));
-  root.addEventListener('pointerdown', (e) => { if (human && stopReq && !btn.disabled) { e.preventDefault(); stopReq(); } });
-  const onKey = (e) => { if ((e.key === ' ' || e.key === 'Enter') && human && stopReq && !btn.disabled) { e.preventDefault(); stopReq(); } }; document.addEventListener('keydown', onKey, true);
-  btn.onclick = (e) => { e.stopPropagation(); stopReq && stopReq(); };
-  raf = requestAnimationFrame(loop);
   let res = null;
   try {
+    current = { root, accept };
+    showPad();
+    // ---- entrada ----
+    SND.intro(); await sleep(30); root.classList.add('in'); await sleep(650);
+    SND.burst(); root.classList.add('burst'); await sleep(260);
+    SND.slam(); root.classList.add('title'); await sleep(420);
+    root.classList.add('drop'); await sleep(640); root.classList.replace('drop', 'dropped'); taiko(0, .2);
+    for (let k = 0; k < NB; k += 2) { SND.bulb(k / 2); await sleep(26); } root.classList.add('lit');
+    raf = requestAnimationFrame(loop);
     for (let round = 0; round < 4; round++) {
       // ---- arranque ----
       root.classList.remove('done', 'tense', 'win', 'jack', 'bad', 'stamped', 'card'); root.querySelectorAll('.ru-seg.win').forEach(s => s.classList.remove('win'));
+      if (human) label.textContent = '¡Listos!';
       free = true; root.classList.add('spin'); const t0 = performance.now(); while (true) { const k = Math.min(1, (performance.now() - t0) / 900); w = W0 * (k * k * (3 - 2 * k)) * (1 + .06 * Math.sin(performance.now() / 260)); if (k >= 1) break; await frame(); }
       // ---- esperar «¡ALTO!» ----
-      btn.disabled = false; root.classList.add('ask'); const waitMs = human ? 9000 : 900 + Math.random() * 1500;
-      await new Promise(r => { let done = false; const go = () => { if (done) return; done = true; stopReq = null; r(); }; stopReq = go; setTimeout(go, waitMs);
-        (async () => { while (!done) { w = W0 * (1 + .06 * Math.sin(performance.now() / 260)); await frame(); } })(); });
-      btn.disabled = true; root.classList.remove('ask'); root.classList.add('braked'); SND.stop(); setTimeout(() => root.classList.remove('braked'), 400);
+      if (!root.isConnected) return null;
+      if (human) label.textContent = '¡ALTO!';
+      spinning = true; root.classList.add('ask');
+      await waitAction(btn, human ? 9000 : 900 + Math.random() * 1500);
+      if (!root.isConnected) return null;
+      if (human) label.textContent = 'Frenando…';
+      spinning = false; root.classList.remove('ask'); root.classList.add('braked'); SND.stop(); setTimeout(() => root.classList.remove('braked'), 400);
       // ---- frenado: curva fija (1 − u)^3.6 → quien está atento puede aprender a apuntar, pero el gajo dorado es angosto ----
       const PW = 3.6; let D = (human ? 560 : 430) + (Math.random() * 16 - 8); const fk = ctx.force && ctx.force[round] != null ? SEG.findIndex(q => q.k === ctx.force[round]) : -1; if (fk >= 0) { const tgt = -(SEG[fk].am + (ctx.off || 0)); D = tgt - th; while (D < 480) D += 360; } const T = PW * D / w, a0 = th, tb = performance.now(); let rolled = false, beatAt = 0;
       free = false; last = 0;
-      while (true) { const u = Math.min(1, (performance.now() - tb) / 1000 / T); const e = 1 - Math.pow(1 - u, PW); const thN = a0 + D * e; const dt = Math.min(.05, (performance.now() - (last || performance.now())) / 1000); last = performance.now(); w = (thN - th) / Math.max(dt, 1e-3); th = thN; step(dt || .016);
+      while (true) { if (!root.isConnected) return null; const u = Math.min(1, (performance.now() - tb) / 1000 / T); const e = 1 - Math.pow(1 - u, PW); const thN = a0 + D * e; const dt = Math.min(.05, (performance.now() - (last || performance.now())) / 1000); last = performance.now(); w = (thN - th) / Math.max(dt, 1e-3); th = thN; step(dt || .016);
         const left = D * (1 - e); if (left < 70 && !root.classList.contains('tense')) { root.classList.add('tense'); if (!rolled) { rolled = true; SND.roll(1.4); } }
         if (left < 70 && performance.now() - beatAt > 520) { beatAt = performance.now(); SND.beat(); }
         if (u >= 1) break; await frame(); }
@@ -154,6 +205,7 @@ const spin = async (i, ctx = {}) => {
       for (let t = 0; t < 400; t += 16) { step(.016); await frame(); }
       root.classList.remove('tense', 'spin');
       // ---- resultado ----
+      if (!root.isConnected) return null;
       const s = SEG[si]; root.querySelector(`.ru-seg[data-k="${si}"]`).classList.add('win'); root.classList.add('done', s.v === 2 ? 'jack' : s.v < 0 ? 'bad' : 'win');
       const [kan, sc] = STAMP[s.v] || STAMP[1]; const st = $('.ru-stamp'); st.className = 'ru-stamp ' + sc; st.innerHTML = `<b>${kan}</b>`;
       await sleep(320); root.classList.add('stamped'); SND.slam();
@@ -163,24 +215,36 @@ const spin = async (i, ctx = {}) => {
       await sleep(s.v === 2 ? 1300 : 900);
       if (s.k === 'doble' && round < 3) { x = Math.min(8, x * 2); const m = $('.ru-mult'); m.textContent = '×' + x; root.classList.add('mx'); await sleep(700); root.classList.remove('stamped'); continue; }
       // ---- tarjeta del premio ----
-      const card = $('.ru-card'), gl = G.FZ_GLYPH ? G.FZ_GLYPH(s.g) : '';
+      // En el cuarto ×2 el tablero concede una lluvia sencilla. La tarjeta
+      // debe mostrar ese premio en vez de prometer otro giro.
+      const reward = s.k === 'doble' ? SEG.find(seg => seg.k === 'lluvia') : s;
+      res = { k: reward.k, x: s.k === 'doble' ? 1 : x };
+      const card = $('.ru-card'), gl = G.FZ_GLYPH ? G.FZ_GLYPH(reward.g) : '';
       card.className = 'ru-card ' + (s.v === 2 ? 'gold' : s.v < 0 ? 'bad' : '');
-      card.innerHTML = `<div class="ru-emb">${gl ? `<img src="${gl}" alt="">` : ''}</div>${x > 1 ? `<div class="ru-xb">×${x}</div>` : ''}<h3>${esc(s.n)}</h3><p>${s.d(x)}</p>${human ? '<button class="ru-go" type="button">Seguir</button>' : ''}`;
+      const next = human ? '<button class="ru-go" type="button" disabled><i class="ru-input" hidden aria-hidden="true"></i>Seguir</button><small class="ru-auto">Seguimos en <b>3</b> s</small>' : '';
+      card.innerHTML = `<div class="ru-emb">${gl ? `<img src="${gl}" alt="">` : ''}</div>${res.x > 1 ? `<div class="ru-xb">×${res.x}</div>` : ''}<h3>${esc(reward.n)}</h3><p>${reward.d(res.x)}</p>${next}`;
+      showPad();
       root.classList.add('card'); await sleep(350);
-      if (human) await new Promise(r => { const go = $('.ru-go'); go.onclick = (e) => { e.stopPropagation(); r(); }; setTimeout(() => { try { go.focus({ preventScroll: true }); } catch (e) { } }, 50); });
-      else await sleep(2300);
-      res = { k: s.k, x: s.k === 'doble' ? 1 : x }; if (s.k === 'doble') res.k = 'lluvia'; // 4 vueltas seguidas en ×2 (casi imposible): se queda con la lluvia
+      if (human) {
+        const left = $('.ru-auto b');
+        const two = setTimeout(() => left.textContent = '2', 1000);
+        const one = setTimeout(() => left.textContent = '1', 2000);
+        await waitAction($('.ru-go'), 3000);
+        clearTimeout(two); clearTimeout(one);
+      } else await sleep(2300);
       break;
     }
   } finally {
     alive = false; cancelAnimationFrame(raf); document.removeEventListener('keydown', onKey, true);
-    root.classList.add('out'); setTimeout(() => root.remove(), 450); await sleep(300);
+    window.removeEventListener('kotodama-pad', showPad);
+    if (root.isConnected) { root.classList.add('out'); await sleep(400); root.remove(); }
+    if (current?.root === root) current = null;
   }
   return res;
 };
 const flt = (root, t) => { const d = document.createElement('div'); d.className = 'ru-flt'; d.textContent = t; root.appendChild(d); setTimeout(() => d.remove(), 1600); };
 
-G.FZ_RULETA = { spin, on: () => { try { return localStorage.kFzRuleta !== '0'; } catch (e) { return true; } }, SEG };
+G.FZ_RULETA = { spin, get control() { return current?.root.isConnected ? current.accept : null; }, on: () => { try { return localStorage.kFzRuleta !== '0'; } catch (e) { return true; } }, SEG };
 // prueba: G._fzRuleta(i) con el tablero abierto
 G._fzRuleta = (i = 0) => spin(i);
 })();

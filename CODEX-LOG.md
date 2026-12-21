@@ -1101,3 +1101,9 @@ En `fiesta-eq-daruma.js` los lanzadores completan el paso y el gesto, el guardi�
 - Separé las fotos, los objetivos y los botones de los dos bandos en Kanabō, Daruma y Ninjas, tanto en 3 contra 1 como en 2 contra 1. Cada teléfono recibe su propia guía. Los roles salen de las plazas de la partida.
 - Revisé 168 combinaciones y 600 vistas para teléfono en Chromium, cuatro familias de mando simuladas, botones de práctica y salida, casos de CPU, personajes repetidos y Kemari 2 contra 2. Sin errores de consola.
 - Para Claude, combinar con #589 a #596. Conservar los dos selectores de clips en fiesta-como.js, M.clip en fiesta-previa.js, capturaUnica de #593 y la selección de casillas de #590 en fiesta-live.js. Los cambios de código se combinaron en una prueba local. Conservar todas las entradas de este registro. Faltan Safari, Bluetooth y teléfonos reales. Sin cambio de versión.
+
+## 2026-12-21 · [PR #598](https://github.com/bregmar/Kotodama/pull/598) · Fiesta · Frena la Ruleta del Destino con una pulsación y continúa al recibir el premio
+
+Corregí el freno de la casilla «?» con una pulsación. La ruleta muestra el botón del mando, deja tres segundos para leer el premio y vuelve sola al tablero sin cobrar dos veces. El cierre anticipado y la pausa respetan el turno. Se descarta un premio pendiente si se ha salido de la partida.
+
+Comprobé las cuatro orientaciones de iPad y iPhone en Chromium con mandos simulados y 26 comprobaciones adicionales, sin errores de consola. Pendiente para Claude tras integrar la rama, probar una casilla «?» con Bluetooth en iPad físico, dejar que cierre sola y verificar el saldo. No cambié la versión.
