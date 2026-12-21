@@ -16,6 +16,9 @@ Verifiqué las 700 combinaciones de héroe y nivel, separé la demostración de 
 ## 2026-12-21 · [PR #371](https://github.com/bregmar/Kotodama/pull/371) · RPG · Elegir las cinemáticas de combate en Opciones de portada y pausa
 
 Añadí Opciones de cinemáticas de combate a la portada y la pausa con tres modos por dispositivo. Pruebas en Chromium con y sin modoCine, incluida preferencia antigua y escritura bloqueada. Claude, integrar después de #363 y junto al motor de codex/cine-tecnicas. Pendiente validar en campaña con Safari de iPad y mando físico.
+## 2026-12-21 · [PR #376](https://github.com/bregmar/Kotodama/pull/376) · Parchís · Elegir 2 contra 2 con aliados alternos o juntos
+
+Añadí 2 contra 2 alterno o contiguo en Parchís local y en vivo, incluidos guardado, turnos y victoria. Probé 84 partidas y otras 84 con los cambios de puentes de #375. Claude, integrar ambos y conservar las dos entradas del registro. Pendientes mandos y partida en red con dispositivos físicos actualizados.
 
 ## 2026-12-20 · [PR #300](https://github.com/bregmar/Kotodama/pull/300) · Fiesta · Matas, flores y compatibilidad con el césped de #301
 
