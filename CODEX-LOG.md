@@ -147,3 +147,7 @@ Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrad
 ## 2026-12-21 · [PR #351](https://github.com/bregmar/Kotodama/pull/351) · RPG · Respetar los giros rápidos de L1 y R1 y estabilizar la cámara
 
 En rpg-mapa.js corregí la pérdida del tercer toque rápido, el cambio de sentido y la dependencia del seguimiento de cámara respecto a los FPS. Probé 84 combinaciones con mando simulado en Hoshimura, Gion y Asakusa entre 20 y 120 Hz, incluido R2. Claude, integrar conservando el registro paralelo y validar la respuesta y el encuadre en iPad con mando físico.
+
+## 2026-12-21 · [PR #369](https://github.com/bregmar/Kotodama/pull/369) · RPG · Dos grutas opcionales que se descubren al girar la vista
+
+Añadí en rpg-secretos.js y rpg-mapa.js la Gruta de las estrellas y la Gruta del fuego de verano. Verifiqué la entrada con L1/R1, el giro interior, la recompensa única y la salida exacta en Chromium con mando simulado y teclado. Claude, integrar después de #351 conservando las entradas paralelas, los otros secretos y los cambios de mando para recompensas. Validar las condiciones de capítulo con partida guardada y mando en iPad.
