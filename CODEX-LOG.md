@@ -661,3 +661,7 @@ Claude unió en main los 36 PR #442 a #478 (26 puntas de rama, en el orden de la
 ## 2026-12-21 · [PR #481](https://github.com/bregmar/Kotodama/pull/481) · Fiesta · Reloj con arco de tiempo y pulso final en minijuegos
 
 Reloj dibujado con arco y pulso final en la función común y cuatro relojes independientes. Validé 34 797 muestras en Chromium. Claude, comprobar la señal musical y la prórroga del estanque con mandos en iPad.
+
+## 2026-12-21 · [PR #510](https://github.com/bregmar/Kotodama/pull/510) · Fiesta · Agua Pura con ritmo común, señal de precisión y un intento por fase
+
+Corregí turnos, ritmo compartido y señal de precisión en fiesta-minis4.js. Claude, integrar tras #481. Probado en Chromium, queda comprobar tacto y ritmo en iPad.
