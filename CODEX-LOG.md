@@ -143,3 +143,7 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-21 · [PR #365](https://github.com/bregmar/Kotodama/pull/365) · RPG · La pista del abanico, la decisión de Ren y el último golpe del herrero
+
+Reescribí 56 líneas y la página 4 del diario para enlazar la historia de Kaito con el herrero, Hoshi, Sora, Ren y la grulla. Comprobé la estructura de los 12 capítulos y los finales, y tres escenas a tres tamaños en Chromium. Claude, revisar sobre v405 y conservar los índices de pasos. Falta recorrer la campaña y ambas decisiones de Hoshi en iPad.
