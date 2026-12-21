@@ -30,6 +30,7 @@ const SPARK = `<svg viewBox="0 0 20 20"><path d="M10 0 C11 7 13 9 20 10 C13 11 1
 const off = () => { try { return localStorage.kFzRes === '0'; } catch (e) { return false; } };
 // Motivos dibujados en unidades de retrato. El tono comparte el interruptor de efectos.
 const firmas = {
+  hakuryu: ['llama','#ff8441',392], inoshishi: ['vapor','#fff5df',294],
   neko: ['huella','#ffc1da',880], samurai: ['corte','#fff1af',659],
   kitsune: ['llama','#85efff',784], kappa: ['burbuja','#77eaff',523],
   abuelo: ['hoja','#ffb961',392], fenix: ['pluma','#ff8d38',988],
@@ -80,6 +81,9 @@ const firma = (ctx, lado, p, id) => {
     } else if (tipo === 'huella') {
       oval(0,3,6,4);
       for (let i=-1;i<=1;i++) oval(i*6,-6+i*i*2,2,2.6);
+    } else if (tipo === 'vapor') {
+      ctx.globalAlpha = .75 * (1 - t);
+      oval(-5,2,5,5); oval(4,2,6,5); oval(0,-3,6,6);
     } else if (tipo === 'burbuja') {
       ctx.fillStyle = color + '66'; oval(0,0,8,8);
       ctx.fillStyle = '#fff'; oval(-3,-3,1.4,1.4);
@@ -215,7 +219,7 @@ const retratos = (panel, rows, delay, inicio, equipos) => {
         try { r.render(escena, cam); } finally { escena.children.pop(); }
         ctx.clearRect(0, 0, lado, lado);
         ctx.drawImage(r.domElement, 0, 0);
-        if (gana && firmas[u.pj] && t >= .32 && t < 1.24) {
+        if (gana && !u.flyer && u.pj !== 'inoshishi' && firmas[u.pj] && t >= .32 && t < 1.24) {
           if (!f.sono) {
             f.sono = true;
             tone(firmas[u.pj][2], 0, .18, 'sine', .028, firmas[u.pj][2] * 1.5);
@@ -311,5 +315,32 @@ const show = ({ rows, skip, dbl, head }) => {
   if (!reduced) { requestAnimationFrame(tick); retratos(o, rows, delay, start, !!head); }
   return o;
 };
-G.FZ_RES = { show, off };
+// En el pedestal se puede rotar el modelo. Los motivos flotan a los lados
+// en lugar de anclarse al rostro, que puede estar de espaldas.
+const elegir = (host, id) => {
+  if (!host) return;
+  const previo = host.querySelector('.fz-firma');
+  if (previo) previo.remove();
+  if (!firmas[id] || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const cv = document.createElement('canvas'), ctx = cv.getContext('2d');
+  if (!ctx) return;
+  const lado = 320;
+  cv.height = cv.width = lado;
+  cv.className = 'fz-firma';
+  cv.setAttribute('aria-hidden', 'true');
+  const ancho = Math.min(host.clientHeight, host.clientWidth);
+  cv.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;width:' + ancho + 'px;height:' + ancho + 'px';
+  host.appendChild(cv);
+  const inicio = performance.now();
+  const pintar = ahora => {
+    if (!cv.isConnected) return;
+    const t = (ahora - inicio) / 860;
+    if (t >= 1) { cv.remove(); return; }
+    ctx.clearRect(0,0,lado,lado);
+    firma(ctx,lado,Math.max(0,t),id);
+    requestAnimationFrame(pintar);
+  };
+  requestAnimationFrame(pintar);
+};
+G.FZ_RES = { show, off, elegir };
 })();

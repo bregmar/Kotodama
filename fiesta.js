@@ -1823,7 +1823,15 @@ const fiestaMain = async (P, how, test = null) => {
     $$('[data-tab]', ov).forEach(b => b.onclick = () => { tab = b.dataset.tab; charScreen(); });
     $$('[data-u]', ov).forEach(b => b.onclick = () => { const u = b.dataset.u; if (u.startsWith('pj:') && resv(u.slice(3), Q.id)) { K.toast(`Es el personaje de ${(K.state.profiles[PJ_OWNER[u.slice(3)]] || {}).name || 'otro jugador'}: solo se libera si elige otro`); return; } if (takenBy(u)) { K.toast('Ese personaje ya lo eligió otro jugador'); return; } chosen[Q.id] = u; ready[Q.id] = false; const c2 = myC(Q); if (isR(Q)) { rz[Q.id] = false; /* de Azar a un personaje sin rehacer la pantalla (antes se volvía a crear todo el 3D y tardaba) */ const dz = $('.fz-cs-dice', ov); if (dz) dz.remove(); const em = $(`[data-sl="${act0}"] .fz-cs-em`, ov); if (em) em.outerHTML = `<img src="${SB(c2)}" alt="">`; if (!st3) { charScreen(); pickFx(c2); return; } }
       $$('.fz-card', ov).forEach(x => x.classList.toggle('on', x === b)); $('.fz-name b', ov).textContent = cName(c2); const sl = $(`[data-sl="${act0}"] img`, ov); if (sl) sl.src = SB(c2);
-      st3 && st3.show(c2); pickFx(c2); if (c2.pj) say(c2.pj); else { const bb = $('.fz-cstory', ov); bb.hidden = true; try { K.hush && K.hush(); } catch (e) {} } });
+      if (st3) {
+        const host = $('.fz-cs3d', ov);
+        const res = G.FZ_RES;
+        if (res && res.elegir) res.elegir(host, null);
+        st3.show(c2).then(modelo => {
+          if (modelo && host.isConnected && res && res.elegir) res.elegir(host, c2.pj);
+        });
+      }
+      pickFx(c2); if (c2.pj) say(c2.pj); else { const bb = $('.fz-cstory', ov); bb.hidden = true; try { K.hush && K.hush(); } catch (e) {} } });
     $$('[data-sl]', ov).forEach(d => d.onclick = (e) => { if (e.target.closest('[data-who]')) return; const i = +d.dataset.sl; if (slots[i].kind !== 'human') return; act0 = i; charScreen(); });
     $$('[data-lv]', ov).forEach(b => b.onclick = (e) => { e.stopPropagation(); const i = +b.dataset.lv; slots[i].lvl = ((slots[i].lvl ?? 1) + 1) % 3; LV0[i] = slots[i].lvl; saveLv(); tone([520, 700, 900][slots[i].lvl], 0, .07, 'triangle', .04); charScreen(); });
     $$('[data-who]', ov).forEach(b => b.onclick = () => { const i = +b.dataset.who, opts = (i ? ['off'] : []).concat(['cpu'], profs.map(Q2 => Q2.id)); const cur = slots[i].kind === 'human' ? slots[i].pid : slots[i].kind; let k = opts.indexOf(cur);
