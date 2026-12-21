@@ -1238,3 +1238,10 @@ Claude, integrar después de #575 y #580. Combinar con el diario, la brújula y 
 En rpg-mapa.js y rpg-mapa.css diferencié el encargo seguido y la historia con rombo turquesa y estrella dorada, y añadí pistas de giro, recogida con A, seis vecinos de mundo y cuatro desafíos opcionales vinculados al paso elegido.
 
 Claude, integrar tras #580 junto al diario #584 y las conversaciones #583 y los aldeanos #586. Se probaron en Chromium las tres linternas hasta Haru, las cuatro vistas y el acceso por colisiones a los 41 puntos de encargos. Pendientes iPad con mando físico y recorridos completos de todas las misiones. Sin cambio de versión.
+
+## 2026-12-21 · [PR #609](https://github.com/bregmar/Kotodama/pull/609) · Publicación v412 del RPG
+
+- Integré #570, #575 y #577 a #588 sobre v411. Se conservaron los 14 historiales, las entradas del registro y el código de Fiesta, Arena e invitaciones. Actualicé juntos `version.json` y la caché de `sw.js`. Los premios de #606 siguen en su rama.
+- En Chromium a 1180 × 820, 820 × 1180 y 390 × 844 probé desde el índice el guardado, la recarga y el combate táctil sin errores de consola. Con mandos simulados comprobé la salida de la charla de Ume, el diario, el pago único de Tetsu y ambos ejes de la cruceta. La pausa conservó el aro y la carga recuperó el inicio del turno. Una pelea automática permitió regresar al mapa y a la portada.
+- La actualización local de v411 a v412 conservó los datos de prueba, la caché multimedia y las 227 referencias del índice. Pasaron el simulador de equilibrio y la comprobación sin red de los 21 archivos del RPG modificados.
+- Pendiente para Claude en iPad y iPhone físicos. Probar Safari y la PWA instalada con mando Bluetooth, rotación, audio al regresar de segundo plano y carga sin red. El guardado manual permanece en el perfil de ese dispositivo.
