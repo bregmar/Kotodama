@@ -229,6 +229,23 @@ const flowers = (st, S, M, grounds, B, n) => { const TH = T(); const FX = G.FZ_F
     return [tris[k + 1] + (tris[k + 4] - tris[k + 1]) * u + (tris[k + 7] - tris[k + 1]) * v, tris[k + 2] + (tris[k + 5] - tris[k + 2]) * u + (tris[k + 8] - tris[k + 2]) * v, tris[k + 3] + (tris[k + 6] - tris[k + 3]) * u + (tris[k + 9] - tris[k + 3]) * v]; };
   const free = (x, y, z) => { const i = M.at(x, z); if (i < 0) return false; if (M.cov[i] > 0 || Math.abs(M.gy[i] - y) > .4) return false; // tapado o bajo otra cosa
     const d = Math.round(.35 / (B.z / N)); for (const [dx, dz] of [[d, 0], [-d, 0], [0, d], [0, -d]]) { const j = i + dz * N + dx; if (j >= 0 && j < N * N && M.cov[j] > 0) return false; } return true; };
+  // La máscara de contacto no alcanza los puentes elevados. Reservar el
+  // corredor de cada conexión, incluido el margen de pétalos y barandillas.
+  const tramos = [];
+  (S.nodes || []).forEach(a => (a.nx || []).forEach(i => {
+    const b = S.nodes[i], dx = b.x - a.x, dz = b.z - a.z;
+    const inv = 1 / (dx * dx + dz * dz || 1);
+    tramos.push({ x: a.x, z: a.z, dx, dz, inv });
+  }));
+  const enCamino = (x, z) => {
+    for (const e of tramos) {
+      const u = x - e.x, v = z - e.z;
+      const t = Math.max(0, Math.min(1, (u * e.dx + v * e.dz) * e.inv));
+      const dx = u - t * e.dx, dz = v - t * e.dz;
+      if (dx * dx + dz * dz < 1.32 * 1.32) return true;
+    }
+    return false;
+  };
   // las casillas no llevan flores encima ni pegadas
   const tiles = (S.pts || []).map(v => [v.x, v.z]); const nearTile = (x, z) => tiles.some(([a, b]) => (a - x) * (a - x) + (b - z) * (b - z) < 1.3);
   const per = KINDS.map(() => []); let made = 0, tries = 0;
@@ -247,7 +264,17 @@ const flowers = (st, S, M, grounds, B, n) => { const TH = T(); const FX = G.FZ_F
     const geo = flowerGeo(kind, .238 + k % 3 * .026);
     const m = new TH.MeshStandardMaterial({ vertexColors: true, roughness: .75, side: TH.DoubleSide }); if (FX && FX.wind) FX.wind(m, .3, 'csp-flor');
     const im = new TH.InstancedMesh(geo, m, L.length), o = new TH.Object3D(), col = new TH.Color();
-    L.forEach(([x, y, z], i) => { o.position.set(x, y - .01, z); o.rotation.set(rnd(-.12, .12), rnd(0, 6.28), rnd(-.12, .12)); const s = rnd(1.45, 2.05); o.scale.set(s, s * rnd(.8, 1.05), s); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, col.setRGB(1, 1, 1).multiplyScalar(rnd(.9, 1.05)));
+    im.count = 0;
+    L.forEach(([x, y, z]) => {
+      o.position.set(x, y - .01, z);
+      o.rotation.set(rnd(-.12, .12), rnd(0, 6.28), rnd(-.12, .12));
+      const s = rnd(1.45, 2.05);
+      o.scale.set(s, s * rnd(.8, 1.05), s);
+      const brillo = rnd(.9, 1.05);
+      // Conservar la secuencia aleatoria para las flores fuera del paso.
+      if (enCamino(x, z)) return;
+      const i = im.count++;
+      o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, col.setRGB(1, 1, 1).multiplyScalar(brillo));
       const r = .235 * s * N / B.z;
       ctx.drawImage(stamp, (x - B.x) * N / B.z - r, N - (z - B.y) * N / B.w - r, 2 * r, 2 * r);
     });
