@@ -296,8 +296,7 @@
         // reflejos que brillan en el estanque
         for (let i = 0; i < 26; i++) { const a = hash(i, 3) * 6.28, d = Math.sqrt(hash(i, 4)) * .9; const x = POND.x + Math.cos(a) * POND.rx * d, y = POND.y + Math.sin(a) * POND.ry * d; if (Math.sin(T2 * 1.7 + i) < .6 || (y > DECK[1] - 4 && y < DECK[3] + 4)) continue; g.fillStyle = 'rgba(235,250,255,.8)'; g.fillRect(Math.round(x - cam.x) - 1, Math.round(y - cam.y), 3, 1); } },
       drawOver(g, cam, T2, W, Hh, wind) { for (const s of smoke) { const k = s.t / (s.t + s.life); const x = s.x + Math.sin(s.t * 1.4 + s.x) * 4 + s.t * wind * 6, y = s.y + s.vy * s.t; g.fillStyle = `rgba(236,232,240,${(1 - k) * .55})`; const r2 = Math.round(1 + k * 4); g.fillRect(Math.round(x - cam.x - r2 / 2), Math.round(y - cam.y), r2, r2); }
-        // luz de faroles de piedra (parpadeo suave)
-        O.forEach(o => { if (!o.lamp) return; const sx = o.x - cam.x, sy = o.y - 62 - cam.y; if (sx < -20 || sx > W + 20 || sy < -20 || sy > Hh + 20) return; const f = .1 + Math.sin(T2 * 7 + o.x) * .03 + Math.sin(T2 * 13 + o.y) * .02; g.fillStyle = `rgba(255,210,120,${f})`; g.fillRect(Math.round(sx - 8), Math.round(sy - 4), 16, 10); g.fillRect(Math.round(sx - 5), Math.round(sy - 7), 10, 16); }); },
+      },
       extraLeaves(PT, cam, W, Hh, dt, wind) { if (Math.random() < dt * 5) PT.push({ leaf: 1, x: cam.x + rnd(-40, W), y: cam.y - 4, gy: cam.y + rnd(Hh * .3, Hh), vx: 0, vy: rnd(10, 18), ph: rnd(0, 6), life: 14, c: Math.random() < .7 ? '#ffc8dc' : '#ffffff', s: 1 }); },
       onEnter() { SX.enter(); }
     };
