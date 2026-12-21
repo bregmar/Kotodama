@@ -208,11 +208,17 @@
     // gira en seco al invertir una curva o pasar al diálogo.
     const front = new TH.Vector3(), aim = new TH.Vector3(), behind = new TH.Vector3();
     let yaw = 0, pitch = 0;
-    const tick = (dt) => { if (!g.parent) return; t += dt; g.updateWorldMatrix(true, false); g.matrixWorld.decompose(wp, wq, ws); const S = ws.x || 1; inv.copy(g.matrixWorld).invert();
+    const tick = (dt) => { if (!g.parent) return; t += dt; g.updateWorldMatrix(true, false);
+      // En selección el usuario gira el pedestal, no la trayectoria del dragón.
+      // Simular en local evita que la cola tenga que alcanzar al hocico.
+      const local = g.userData.pedestal;
+      if (local) { wp.set(0,0,0); ws.setScalar(1); inv.identity(); }
+      else { g.matrixWorld.decompose(wp, wq, ws); inv.copy(g.matrixWorld).invert(); }
+      const S = ws.x || 1;
       if (lastP) { const d = Math.hypot(wp.x - lastP.x, wp.z - lastP.z); spd += ((dt ? d / dt : 0) - spd) * Math.min(1, dt * 6); } lastP = (lastP || new TH.Vector3()).copy(wp);
-      path(tgt, t); const mv = Math.min(1, spd / (h * S * 1.5)); tgt.y += mv * h * .25; tgt.z -= mv * h * .2; tgt.x *= 1 - mv * .7; g.localToWorld(tgt); const SOL = solids(g), mS = h * S * .3; if (SOL) pushOut(SOL, tgt, mS * 1.3);
+      path(tgt, t); const mv = Math.min(1, spd / (h * S * 1.5)); tgt.y += mv * h * .25; tgt.z -= mv * h * .2; tgt.x *= 1 - mv * .7; if (!local) g.localToWorld(tgt); const SOL = local ? null : solids(g), mS = h * S * .3; if (SOL) pushOut(SOL, tgt, mS * 1.3);
       if (!init) { init = true; head.copy(tgt);
-        front.set(0, 0, 1).transformDirection(g.matrixWorld);
+        front.set(0, 0, 1); if (!local) front.transformDirection(g.matrixWorld);
         yaw = Math.atan2(front.x, front.z); pitch = 0; vel.set(0, 0, 0); const r = h * .45 * S, st = segL * S / r; for (let j = 0; j <= NB; j++) { const a = -j * st; W[j].set(wp.x + Math.sin(a) * r, tgt.y - j * .012 * h * S, wp.z + Math.cos(a) * r); } W[0].copy(head); }
       // la cabeza va hacia su ruta con resorte (sin tirones al brincar de casilla)
       const steps = Math.max(1, Math.ceil(dt * 60 - 1e-6)), sub = dt / steps;
@@ -222,7 +228,7 @@
       }
       W[0].copy(head); if (SOL && pushOut(SOL, W[0], mS)) head.copy(W[0]);
       const hold = g.userData.hold, follow = hold ? .06 : g.userData.cap ? .18 : .83;
-      front.set(0, 0, 1).transformDirection(g.matrixWorld);
+      front.set(0, 0, 1); if (!local) front.transformDirection(g.matrixWorld);
       aim.copy(vel).multiplyScalar(1 / (h * S)).clampLength(0, 1);
       aim.multiplyScalar(follow).addScaledVector(front, 1 - follow);
       const turn = Math.atan2(aim.x, aim.z) - yaw;
