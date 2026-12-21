@@ -143,3 +143,8 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-21 · [PR #413](https://github.com/bregmar/Kotodama/pull/413) · Fiesta · Precisión, ayudas y resultados de los nueve juegos de premio
+
+- En `fiesta-minis-premio.js` ajusté los nueve juegos individuales de #398. Corregí dobles impulsos, ayudas, cruces, separación de objetivos, bonificaciones y textos de cierre. Verificado en Chromium en tres tamaños con CPU y prueba de doble toque.
+- Para Claude, conservar los umbrales de `prizeSpace` al integrar y revisar la dificultad con controles reales en iPad. Pendientes la repetición voluntaria de Grulla, la práctica del trazo incompleto y comparar cruces a distintas frecuencias.
