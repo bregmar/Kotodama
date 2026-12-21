@@ -628,3 +628,6 @@ Resolución intermedia adaptativa en Fiesta. Claude, medir en iPad los FPS, la n
 ## 2026-12-21 · [PR #472](https://github.com/bregmar/Kotodama/pull/472) · Fiesta · Sombras de contacto y rebote de luz según el cielo y el suelo
 
 Contactos y rebote ambiental de Fiesta. Claude, integrar tras #454 y comprobar con escenas nocturnas reales y dispositivos físicos.
+## 2026-12-21 · [PR #474](https://github.com/bregmar/Kotodama/pull/474) · Fiesta · Dejar de retener animaciones invisibles al cambiar de personaje
+
+Controladores fuera de pantalla retirados de la lista tras 300 ms. Claude, comprobar selección repetida, vuelta de minijuego y reanudación tras bloquear el iPad.
