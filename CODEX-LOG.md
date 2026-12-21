@@ -143,3 +143,7 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-21 · [PR #386](https://github.com/bregmar/Kotodama/pull/386) · Fiesta · Afinar la pulsación y el balanceo en Columpio del Gong
+
+Corregí en fiesta-minis-gong.js la inclinación acumulada y la precisión entre cuadros. Añadí una diana dorada y una sola decisión de CPU por ciclo. Probado con cuatro ritmos de simulación y cuatro perfiles de mando en Chromium. Claude, conservar el registro paralelo y comprobar una partida completa y la latencia real Bluetooth en iPad.
