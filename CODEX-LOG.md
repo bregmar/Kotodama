@@ -143,3 +143,8 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-21 · [PR #364](https://github.com/bregmar/Kotodama/pull/364) · RPG · Mostrar el nivel recomendado de encargos, mazmorras y santuarios
+
+- Mostré niveles recomendados en las ofertas, el diario, el mapa, las mazmorras y los santuarios. Validado con 22 encargos, ocho mazmorras, ocho revanchas y 14 santuarios de v405.
+- Claude, combinar con los cambios paralelos de misiones, experiencia y secretos respetando q.lv cuando se indique. Pendiente recorrer el mapa en iPad y revisar los nuevos encargos. Sin cambios de versión o balance.
