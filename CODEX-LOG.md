@@ -1095,3 +1095,9 @@ En `fiesta-eq-daruma.js` los lanzadores completan el paso y el gesto, el guardi�
 - Sustituí la demostración de Kanabō por una partida de tres contra uno. El primer acercamiento muestra el aviso rojo, el salto de Neko y la onda. El segundo sigue la expulsión de Kappa tras recibir el golpe central. El selector de fiesta-como.js solo cambia para este vídeo versionado.
 - Comprobé las 74 claves, la integración local con #589, la decodificación completa y la previa a tres tamaños, también el inicio manual con movimiento reducido. Los vídeos y comparativas están en el PR.
 - Claude, integrar con la salida suave de #594 que se usó en la grabación. Comprobar la descarga de e-kanabo-v2.mp4 y su bucle en Safari y en la PWA del iPad físico que tuviera guardado el clip anterior.
+
+## 2026-12-21 · [PR #597](https://github.com/bregmar/Kotodama/pull/597) · Fiesta · Fotos e instrucciones por bando en los tres minijuegos de 3 contra 1
+
+- Separé las fotos, los objetivos y los botones de los dos bandos en Kanabō, Daruma y Ninjas, tanto en 3 contra 1 como en 2 contra 1. Cada teléfono recibe su propia guía. Los roles salen de las plazas de la partida.
+- Revisé 168 combinaciones y 600 vistas para teléfono en Chromium, cuatro familias de mando simuladas, botones de práctica y salida, casos de CPU, personajes repetidos y Kemari 2 contra 2. Sin errores de consola.
+- Para Claude, combinar con #589 a #596. Conservar los dos selectores de clips en fiesta-como.js, M.clip en fiesta-previa.js, capturaUnica de #593 y la selección de casillas de #590 en fiesta-live.js. Los cambios de código se combinaron en una prueba local. Conservar todas las entradas de este registro. Faltan Safari, Bluetooth y teléfonos reales. Sin cambio de versión.
