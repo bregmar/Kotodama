@@ -147,3 +147,11 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-20 · [PR #337](https://github.com/bregmar/Kotodama/pull/337) · Fiesta · Manos estables en la selección y gestos de bienvenida
+
+Corregí la pose inicial y los saludos del selector compartido con la vitrina. Validé las aristas de Kappa y Neko y las transformaciones de 21 modelos. Para Claude, comprobar cambios rápidos, confirmación, giro manual, regreso a la selección y modelos con controladores propios en Safari. Pendiente revisar pesos de muñeca y cadera en los clips de tablero.
+
+## 2026-12-20 · [PR #340](https://github.com/bregmar/Kotodama/pull/340) · Fiesta · Motivos de festival y sombra de salto en la selección
+
+Añadí motivos de festival, ajusté la sombra del salto y limité las partículas de selección. Para Claude, aplicar después de #337. Revisar en Safari físico con selección rápida y movimiento reducido. Probé 23 identificadores y capturé tres modelos en Chromium.
