@@ -339,3 +339,6 @@ Regularicé el avance por distancia al girar y esquivar otra ficha en fiesta.js.
 ## 2026-12-21 · [PR #397](https://github.com/bregmar/Kotodama/pull/397) · Fiesta · Alternar saltos de victoria y festejos con las rodillas flexionadas
 
 Festejos sin repetición inmediata, dos saltos y flexión doble. Chromium con 21 modelos y tres tamaños. Claude, integrar tras #385 y revisar mangas, brazos cortos y fluidez en iPad.
+## 2026-12-21 · [PR #398](https://github.com/bregmar/Kotodama/pull/398) · Fiesta · Revisar estética y mecánicas de los 67 minijuegos
+
+Auditoría de 67 juegos en FIESTA-AUDITORIA.md. Registro contrastado en Chromium. Claude, priorizar igualdad de condiciones y continuidad de movimiento. Pendientes pruebas jugables, correcciones y comparativas en dispositivo.
