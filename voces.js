@@ -48,9 +48,20 @@
     samurai: 1, geisha: .992, grulla: .993, fenix: 1.004, kodama: .994,
     buda: .99, monje: .983, hakuryu: .981
   };
-  const accent = { festeja: .009, gana: .006, feliz: .005, pierde: -.011, wow: .005 };
+  // El tempo sigue la intención, con un único valor por frase. La boca,
+  // la cola de respuestas y el final de la toma leen esa misma velocidad.
+  const accent = {
+    elige: 0, turno: .006, gana: .014, festeja: .022, feliz: .009,
+    pierde: -.019, enojo: -.007, auch: .016, wow: .011, objeto: .005, goshuin: -.01
+  };
   const last = {}, pend = {};
   let live = [];
+  // El inicio y el final de una frase se mezclan en el reloj de render.
+  // La corrección de latencia de salida solo corresponde a la imagen.
+  const hablando = () => live.some(v => {
+    const a = v.src.context;
+    return a.state === 'running' && v.start <= a.currentTime + .08 && a.currentTime < v.end;
+  });
   const now = () => performance.now() / 1000;
   // Envolvente RMS de 25 ms por toma. Se calcula una vez, sin analizar la mezcla
   // (la música o el turno de otra figura nunca deben mover esta boca).
@@ -167,7 +178,10 @@
     const level = (o.vol ?? .95) * env.trim;
     g.gain.setValueAtTime(0, start);
     g.gain.linearRampToValueAtTime(level, start + ATTACK);
-    src.onended = () => { live = live.filter(v => v.src !== src); };
+    src.onended = () => {
+      live = live.filter(v => v.src !== src);
+      K.MUS?.frase?.();
+    };
     src.start(start);
     const heard = audible(a);
     if (o.cut) labios = [];
@@ -182,6 +196,7 @@
       if (last[k]?.t === t) delete last[k];
     };
     live.push({ k, e, src, start, end: start + b.duration / src.playbackRate.value, env, gain: g.gain, level, undo });
+    K.MUS?.frase?.();
     bag.left = bag.left.filter(i => i !== take);
     bag.last = take;
     last[k + e] = t;
@@ -202,7 +217,7 @@
     const d = PRI[e] >= 4 ? 0 : 140; pend[k] = { e, id: setTimeout(() => { delete pend[k]; play(k, e, o, token); }, d) }; };
   const onScene = (g) => { if (!g) return true; let o = g; while (o.parent) o = o.parent; return o.isScene && g.visible !== false; };
   K.VOZ = {
-    PJS, EV, say, lang, mouth,
+    PJS, EV, say, lang, mouth, hablando,
     setLang: (l) => {
       const next = l === 'es' ? 'es' : 'en';
       if (next === lang()) return;
@@ -210,6 +225,7 @@
       resetPending();
       for (const key in last) delete last[key];
       live.forEach(fade); live = []; labios = [];
+      K.MUS?.frase?.();
     },
     mood: (k, n, g) => { const e = MOOD[n]; if (e && onScene(g)) say(k, e); },
     act: (k, n, g) => { const e = ACT[n]; if (e && onScene(g)) say(k, e); },
