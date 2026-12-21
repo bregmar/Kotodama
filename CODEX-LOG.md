@@ -814,3 +814,10 @@ Seis reacciones, pelaje, bigotes de Hakuryū, saludos y gesto de Tanuki al recib
 ## 2026-12-21 · [PR #544](https://github.com/bregmar/Kotodama/pull/544) · Fiesta · Apoyo de los pies y sombras de contacto en una sola llamada
 
 En `fiesta-look.js` unifiqué los apoyos de cuerpo y pies, con sombras que se atenúan al levantar una pierna. En el acercamiento de Neko en Sensō-ji se mantuvieron 575, 525 y 488 llamadas según el tamaño. Probé cambios de escena y liberación de recursos con cuatro figuras de prueba. Claude puede integrar tras #493, conservando las entradas de #535 y de materiales. Queda revisar superficies móviles y medir rendimiento en iPad físico.
+## 2026-12-21 · [PR #518](https://github.com/bregmar/Kotodama/pull/518) · Fiesta · Aciertos, empates y cierres en Koi, Taiko y los dos juegos de faroles
+
+Revisé aciertos, empates, decisiones de los rivales y gestos de cuatro juegos en fiesta-minis2.js. Claude, integrar junto con las guías y comprobar Taiko en móvil con cuatro mandos táctiles y Pesca de Koi en iPad.
+
+## 2026-12-21 · [PR #545](https://github.com/bregmar/Kotodama/pull/545) · Fiesta · Ondas de picada y jardín del estanque en Pesca de Koi
+
+En fiesta-minis2.js y fiesta-paisaje.js sumergí los koi, abrí la orilla, despejé las boyas y ligué las ondas al instante de picada. Jardín en una malla y puente transversal. Cinco rondas con cuatro CPU a tres tamaños antes y después dieron la misma clasificación y puntuaciones sin errores de consola. Claude, integrar tras #518 y comprobar la legibilidad y el coste en iPad físico.
