@@ -53,9 +53,69 @@
     const idle = cat ? pulse(t) : .70 * pulse(t) + .32 * pulse(t - 335);
     return Math.max(idle, .9 * pulse(heard - lag));
   };
+  // Un solo canal extra por modelo. El peso cae hasta cero antes de la
+  // costura. Neko y Kitsune miran hacia +X y Geisha hacia +Z.
+  let conInercia = !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  try { if (localStorage.kFzInercia === '0') conInercia = false; } catch (_) {}
+  const flexion = {
+    'fz:neko': (v,q) => {
+      if (v.z < .06 || v.y > .363 || v.x > -.128 + .14*sm(.167,.21,v.z)) return false;
+      const w = sm(.06,.21,v.z);
+      const a = .115 * w, z = v.z - .088, y = v.y - .215;
+      q.y = .215 + Math.cos(a)*y + Math.sin(a)*z;
+      q.z = .088 + Math.cos(a)*z - Math.sin(a)*y;
+      return true;
+    },
+    'fz:kitsune': (v,q) => {
+      if (v.x >= -.085 || v.y >= .46) return false;
+      const a = .108 * sm(.085,.33,-v.x), x = v.x + .16, z = v.z + .06;
+      q.z = Math.cos(a)*z + Math.sin(a)*x - .06;
+      q.x = Math.cos(a)*x - Math.sin(a)*z - .16;
+      return true;
+    },
+    'fz:geisha': (v,q) => {
+      const x = Math.abs(v.x);
+      if (v.y > .34 || v.y < .17 || x < .115 || x > .26) return false;
+      // Bajo de las dos mangas. No estirar la cintura, el abanico ni las manos.
+      const a = .09 * sm(.115,.181,x) * (1-sm(.224,.26,x)) * sm(.17,.215,v.y) * sm(0,.108,.34-v.y);
+      const y = v.y - .34, z = v.z - .082;
+      q.y = .34 + Math.cos(a)*y - Math.sin(a)*z;
+      q.z = .082 + Math.sin(a)*y + Math.cos(a)*z;
+      return true;
+    }
+  };
+  const inercia = (root, key) => {
+    const TH = T(), anterior = new TH.Vector3(), delta = new TH.Vector3(), frente = new TH.Vector3();
+    const tela = key === 'fz:geisha', gato = key === 'fz:neko';
+    let inicio = true, angulo = 0, arrastre = 0, balance = 0;
+    return (dt,t) => {
+      // Tomar desplazamientos del portador, sin modificar su posición ni sus huesos.
+      const actor = root.parent?.parent;
+      if (!actor || dt <= 0) return balance;
+      actor.getWorldPosition(delta);
+      frente.set(0,0,1).transformDirection(actor.matrixWorld);
+      const yaw = Math.atan2(frente.x,frente.z);
+      delta.sub(anterior);
+      anterior.setFromMatrixPosition(actor.matrixWorld);
+      const giro = Math.sin(yaw-angulo);
+      angulo = yaw;
+      const talla = actor.userData.h || 1;
+      if (inicio || dt >= .1 || delta.lengthSq() > .36*talla*talla || C.SNAP) {
+        inicio = false; arrastre = balance = 0; return 0;
+      }
+      const avance = (delta.x*frente.x + delta.z*frente.z) / (dt*talla);
+      const empuje = gato ? -.27*delta.y/(dt*talla) + .18*avance : tela ? .33*avance : -.24*giro/dt;
+      const reposo = tela ? .14*Math.sin(2.1*t) : gato ? .47*Math.sin(2.8*t) : .53*Math.sin(2.2*t+.65);
+      arrastre += (cl(empuje+reposo,-1,1)-arrastre) * (1-Math.exp(-dt*15));
+      balance += (arrastre-balance) * (1-Math.exp(-dt*(tela ? 13 : 9)));
+      return balance;
+    };
+  };
   C.morph = (root, d, opt) => { const TH = T(), out = []; root.updateMatrixWorld(true); const mk0 = opt && /^fz:/.test(opt.key || '') ? opt.key : null; let mI = 0; const RI = new TH.Matrix4().copy(root.matrixWorld).invert(), up = new TH.Vector3(0, 1, 0);
     const ear = ears[mk0];
-    const targets = ear ? MT.concat('earL', 'earR') : MT;
+    const doblar = conInercia && flexion[mk0];
+    const targets = ear ? MT.concat('earL', 'earR') : MT.slice();
+    if (doblar) targets.push(ear ? 'cola' : 'mangas');
     const frame = (c, n, other) => { const N = n.clone().normalize(), U = up.clone().addScaledVector(N, -up.dot(N)).normalize(), R = new TH.Vector3().crossVectors(U, N).normalize(); const sg = other ? Math.sign(R.dot(other.clone().sub(c))) || 1 : 1; return { c, N, U, R, sg }; };
     const E = d.eyes.map((e, i) => Object.assign(frame(new TH.Vector3(...e.c), new TH.Vector3(...e.n), new TH.Vector3(...d.eyes[1 - i].c)), { rx: e.r[0], ry: e.r[1] }));
     const Mo = d.mouth ? Object.assign(frame(new TH.Vector3(...d.mouth.c), new TH.Vector3(...d.mouth.n), null), { r: d.mouth.r, w0: Math.max(.45, d.mouth.w[0]), w1: Math.max(.3, d.mouth.w[1]), up: d.mouth.up || 0 }) : null; // up: hasta dónde sube la sonrisa (el hocico del dragoncito no se mueve)
@@ -68,6 +128,10 @@
       const put = (ti, i, du, dw, f) => { if (!du && !dw) return; Q.copy(V).addScaledVector(f.R, du * f.sg).addScaledVector(f.U, dw); L0.copy(V).applyMatrix4(MI); L1.copy(Q).applyMatrix4(MI); const A = D[ti]; A[i * 3] += L1.x - L0.x; A[i * 3 + 1] += L1.y - L0.y; A[i * 3 + 2] += L1.z - L0.z; any = true; };
       let mi = -1; const need = (i) => { if (mi === i) return; mi = i; vMat(o, i, M, TM).premultiply(RI); MI.copy(M).invert(); };
       for (let i = 0; i < n; i++) { if (o.isSkinnedMesh) need(i); else if (mi < 0) { mi = 0; M.copy(M0); MI.copy(M).invert(); } V.fromBufferAttribute(P, i).applyMatrix4(M);
+        if (doblar && doblar(V,Q.copy(V))) {
+          L1.copy(Q).applyMatrix4(MI).sub(L0.copy(V).applyMatrix4(MI));
+          L1.toArray(D[targets.length-1],i*3);
+        }
         if (ear && V.y > ear.y && Math.abs(V.z) > .06) {
           const side = Math.sign(V.z), z = Math.abs(V.z) - ear.z, y = V.y - ear.y;
           // Giro hacia fuera con raíz fija. Atenuar antes de alcanzar la frente.
@@ -293,6 +357,18 @@
   };
   // Sólo la reacción de escucha comparte este muestreo lento. La boca conserva
   // la lectura individual del reloj de audio en cada cuadro.
+  // Ataque, duración, intensidad de la risa y apertura en reposo. No se
+  // altera la mandíbula cuando el personaje está pronunciando una frase.
+  const risas = {
+    neko: [95,380,.7,.26], kitsune: [130,485,.76,.31],
+    samurai: [200,620,.42,.12], zumian: [165,540,.92,.42],
+    inoshishi: [95,420,.88,.4], geisha: [210,610,.53,.19],
+    monje: [270,630,.38,.15], tengu: [140,400,.66,.23],
+    kappa: [155,465,.8,.32], kodama: [190,510,.56,.21],
+    komaa: [90,490,.94,.4], komaun: [180,580,.46,.12],
+    raijin: [100,410,.96,.45], ryu: [250,650,.62,.28],
+    fenix: [130,530,.9,.39], grulla: [215,560,.52,.2]
+  };
   let heard = null, heardAt = -Infinity;
   const speaker = now => {
     if (now < heardAt || now - heardAt >= 50) {
@@ -332,9 +408,12 @@
       const SP = CL || localStorage.kFzBrillo === '0' ? [] : d.eyes.map((e, i) => { try { return sparkle(e, d.eyes, parOf(e)); } catch (er) { return null; } }).filter(Boolean);
       const voice = opt.key && opt.key.startsWith('fz:') ? opt.key.slice(3) : null;
       const jaw = MT.indexOf('open');
+      const risa = voice && risas[voice];
+      let inicioRisa = 0;
       let lastSound = -Infinity, listenUntil = -Infinity;
       const listenDelay = voice ? 80 + (voice.charCodeAt(0) % 6) * 16 : 0;
       let listenAt = Infinity;
+      const mover = conInercia && flexion[opt.key] ? inercia(root, opt.key) : null;
       const ear = ears[opt.key], born = performance.now();
       const W = new Float32Array(MT.length), WT = new Float32Array(MT.length);
       let mood = 'idle', until = 0, hold = 'idle', blinkAt = performance.now() + 1500 + Math.random() * 3000, blinkT = -1, dbl = 0, es = -1, last = performance.now();
@@ -343,13 +422,21 @@
         // mover la cara: se llama cuando la malla ya está lista (después de pjFix en la Fiesta)
         morph: () => { try { MW = C.morph(root, d, opt); } catch (e) { console.warn('caras morph', e); MW = null; } return !!MW; },
         // gesto por un rato (secs) o fijo (secs = 0 → se queda hasta otro gesto fijo)
-        set: (n, secs) => { if (!MO[n]) n = 'idle'; if (secs === 0) { hold = n; if (performance.now() > until) mood = n; } else { mood = n; until = performance.now() + 1000 * (secs || 1.6); } },
+        set: (n, secs) => { if (!MO[n]) n = 'idle'; if (secs === 0) { hold = n; if (performance.now() > until) mood = n; } else { inicioRisa = performance.now(); mood = n; until = performance.now() + 1000 * (secs || 1.6); } },
         act: (n, secs) => { const m = C.ACT[n]; if (m) ctl.set(m, secs || (n === 'jump' ? .7 : n === 'fall' ? 2.2 : n === 'dizzy' ? 2.2 : 1.8)); },
         tick: (dt, auto) => { const now = performance.now(); dt = Math.min(.1, (now - last) / 1000); last = now; if (now > until && mood !== hold) mood = hold; let cur = mood; if (auto && now > until) cur = auto;
           const f = MO[cur] || MO.idle; WT.fill(0); for (const k in f.w) WT[MT.indexOf(k)] = f.w[k];
           const voiced = voice && MW && K.VOZ?.mouth;
           const opening = voiced ? K.VOZ.mouth(voice) : null;
           const neutral = cur === 'idle' || cur === 'smile';
+          if (risa && MW && !C.SNAP && now < until && (cur === 'win' || cur === 'happy')) {
+            const [arranque, fin, fuerza, base] = risa;
+            const t = now - inicioRisa;
+            const pulso = sm(0,arranque,t) - sm(arranque,fin,t);
+            const eco = (sm(fin,fin+120,t) - sm(fin+120,fin+345,t)) * fuerza * .55;
+            if (!CL) WT[1] *= .12 + .88 * (pulso + eco);
+            if (opening == null && d.mouth) WT[jaw] *= base + (fuerza - base) * (pulso + eco);
+          }
           if (opening != null) {
             lastSound = now;
             listenUntil = -Infinity;
@@ -406,15 +493,18 @@
           // progresivamente el párpado a blink sin modificar los pesos en memoria.
           const lid = Math.min(1, Math.max(W[0], bl));
           const room = voice ? 1 - lid : 1;
+          const balance = mover && MW ? mover(dt,(now-born)/1000) : 0;
           if (MW) for (const it of MW) {
             const inf = it.mesh.morphTargetInfluences; if (!inf) continue;
             for (let i = 0; i < MT.length; i++) {
               inf[it.idx + i] = i === 0 ? lid : i >= 1 && i <= 4 ? W[i] * room : W[i];
             }
+            if (mover) inf[it.idx + MT.length + (ear ? 2 : 0)] = balance;
             if (ear) {
               for (let side = 0; side < 2; side++) {
                 const j = it.idx + MT.length + side;
-                const target = earGain(ear, side, cur, now - born, now - listenAt);
+                const impulso = Math.max(0,side ? balance : -balance) * .33;
+                const target = Math.max(impulso, earGain(ear, side, cur, now - born, now - listenAt));
                 inf[j] += (target - inf[j]) * (C.SNAP ? 1 : 1 - Math.exp(-dt * 18));
               }
             }
