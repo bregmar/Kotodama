@@ -75,11 +75,15 @@ const obakeTex = (c = OB_C) => canvasTex(512, 256, (g, w, h) => { const gr = g.c
   g.strokeStyle = 'rgba(120,60,20,.55)'; g.lineWidth = 5; for (let y = 14; y < h; y += 22) { g.beginPath(); g.moveTo(0, y); for (let x = 0; x <= w; x += 16) g.lineTo(x, y + Math.sin(x * .05 + y) * 1.5); g.stroke(); }
   // papel rasgado y remendado
   g.fillStyle = 'rgba(90,40,10,.35)'; g.beginPath(); g.moveTo(380, 40); g.lineTo(420, 70); g.lineTo(400, 110); g.lineTo(436, 150); g.lineTo(410, 156); g.lineTo(378, 112); g.lineTo(396, 74); g.closePath(); g.fill();
+  g.strokeStyle = '#66251f'; g.lineWidth = 2.5;
+  for (const [x, y] of [[395, 64], [393, 90], [391, 112], [411, 137]]) {
+    g.beginPath(); g.moveTo(x - 16, y + 5); g.lineTo(x + 16, y - 5); g.stroke();
+  }
   g.fillStyle = c.ink; g.font = '900 110px "Hiragino Mincho ProN","Yu Mincho",serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(c.kanji, 120, 130); });
 // lengua de una pieza (tubo aplanado sobre una curva que se rehace cada cuadro): raíz oscura, punta rosada, surco central y brillo
 let SHT = null; const shineTex = (TH) => SHT || (SHT = canvasTex(32, 128, (g, w, h) => { const gr = g.createRadialGradient(16, 64, 0, 16, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.45, 'rgba(255,255,255,.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.setTransform(1, 0, 0, 1, 0, 0); g.scale(.25, 1); g.translate(48, 0); g.fillStyle = gr; g.fillRect(-64, 0, 128, 128); }));
-const mkTongue = (TH) => { const NS = 26, NR = 20, L = .6, n = (NS + 1) * NR, idx = [];
-  for (let i = 0; i < NS; i++) for (let j = 0; j < NR; j++) { const a = i * NR + j, b = i * NR + (j + 1) % NR, c = a + NR, d = b + NR; idx.push(a, c, b, b, c, d); }
+const mkTongue = (TH) => { const NS = 23, NR = 16, L = .65, n = (NS + 1) * NR, idx = [];
+  for (let i = 0; i < NS; i++) for (let j = 0; j < NR; j++) { const a = i * NR + j, b = i * NR + (j + 1) % NR, c = a + NR, d = b + NR; idx.push(a, b, c, b, d, c); }
   // tapa de la punta (abanico al último anillo)
   const tip = n; const pos2 = new Float32Array((n + 1) * 3), col2 = new Float32Array((n + 1) * 3);
   for (let j = 0; j < NR; j++) idx.push(NS * NR + j, NS * NR + (j + 1) % NR, tip);
@@ -87,7 +91,12 @@ const mkTongue = (TH) => { const NS = 26, NR = 20, L = .6, n = (NS + 1) * NR, id
   const cR = new TH.Color(0xa8102c), cT = new TH.Color(0xff6a86), cG = new TH.Color(0x9a0a26), cU = new TH.Color(0x8a1024), tmp = new TH.Color();
   // ancho y grosor a lo largo (s de 0 a 1): sale angosta de la boca, se ensancha y termina en punta redonda
   const W = (s) => .075 + .06 * Math.sin(Math.min(1, s / .72) * Math.PI * .5), H = (s) => .03 + .006 * s, cap = (s) => s > .78 ? Math.sqrt(Math.max(0, 1 - ((s - .78) / .22) ** 2)) : 1;
+  // Sección fija. En cada cuadro solo giran los anillos sobre la espina.
+  const widths = new Float64Array(n), heights = new Float64Array(n);
   for (let i = 0; i <= NS; i++) { const s = i / NS; for (let j = 0; j < NR; j++) { const a = j / NR * Math.PI * 2, up = Math.sin(a), k = (i * NR + j) * 3;
+    const u = i / (NS + .36), cx = Math.cos(a);
+    widths[i * NR + j] = cx * (W(u) * cap(u));
+    heights[i * NR + j] = up * (H(u) * cap(u)) * (up > 0 ? 1 - .9 * Math.exp(-((cx / .3) ** 2)) : 1);
     tmp.copy(cR).lerp(cT, Math.min(1, s * 1.25)); if (up < 0) tmp.lerp(cU, -up * .45); else tmp.lerp(cG, Math.exp(-((Math.cos(a) / .3) ** 2)) * up * .9);
     col2[k] = tmp.r; col2[k + 1] = tmp.g; col2[k + 2] = tmp.b; } }
   tmp.copy(cT).offsetHSL(0, 0, .04); col2[tip * 3] = tmp.r; col2[tip * 3 + 1] = tmp.g; col2[tip * 3 + 2] = tmp.b; geo.setAttribute('color', new TH.Float32BufferAttribute(col2, 3));
@@ -97,48 +106,141 @@ const mkTongue = (TH) => { const NS = 26, NR = 20, L = .6, n = (NS + 1) * NR, id
   const shine = new TH.Mesh(new TH.PlaneGeometry(1, 1), new TH.MeshBasicMaterial({ map: shineTex(TH), color: 0xffffff, transparent: true, opacity: .8, depthWrite: false })); g.add(shine);
   const P = [], T3 = [], tv = new TH.Vector3(), side = new TH.Vector3(), nrm = new TH.Vector3(), X = new TH.Vector3(1, 0, 0), e = new TH.Vector3(), sn = new TH.Vector3(), ss = new TH.Vector3(), mx = new TH.Matrix4();
   for (let i = 0; i <= NS; i++) { P.push(new TH.Vector3()); T3.push(new TH.Vector3()); }
-  g.userData.tick = (t, mood) => { const sc = mood === 'scared' ? .6 : 1, wag = Math.sin(t * 3.1) * .32, lol = Math.sin(t * 5.2);
+  g.userData.tick = (t, fear = 0, bite = 0, fly = 0, sleep = 0) => {
+    const wag = Math.sin(t * 2.7) * (.19 + .09 * fly), lol = Math.sin(t * 4.8);
     // espina: sale hacia delante, cae colgando y la punta se enrosca hacia fuera; se mece a los lados y ondula
-    let p = P[0].set(0, 0, 0); for (let i = 0; i <= NS; i++) { const s = i / NS;
-      let al = .45 + 1.25 * Math.min(1, s / .55) - (s > .62 ? ((s - .62) / .38) ** 1.5 * 1.6 : 0) + Math.sin(t * 5 - s * 5) * .14 * s; al += lol * .06;
+    P[0].set(0, 0, 0); for (let i = 0; i <= NS; i++) { const s = i / NS;
+      let al = .45 + 1.25 * Math.min(1, s / .55) - (s > .62 ? ((s - .62) / .38) ** 1.5 * 1.6 : 0) + Math.sin(t * 5 - s * 5) * .14 * s; al += lol * .055 + fly * .31 * s + sleep * .25 - fear * .75 * s
+        - bite * (.62 + .13 * Math.sin(t * 14 - s * 3)) * s;
       const be = wag * s + Math.sin(t * 4.3 - s * 4) * .12 * s;
       T3[i].set(Math.sin(be), -Math.sin(al) * Math.cos(be), Math.cos(al) * Math.cos(be)).normalize();
-      if (i) P[i].copy(P[i - 1]).addScaledVector(T3[i - 1], L * sc / NS); }
-    for (let i = 0; i <= NS; i++) { const s = i / NS, w = W(s) * cap(s), h = H(s) * Math.max(.25, cap(s)); tv.copy(T3[i]);
+      if (i) P[i].copy(P[i - 1]).addScaledVector(T3[i - 1], L / NS); }
+    for (let i = 0; i <= NS; i++) {
+      tv.copy(T3[i]);
       nrm.crossVectors(tv, X).normalize(); side.crossVectors(nrm, tv).normalize();
-      for (let j = 0; j < NR; j++) { const a = j / NR * Math.PI * 2, cx = Math.cos(a), up = Math.sin(a), k = (i * NR + j) * 3;
-        const hy = up * h * (up > 0 ? 1 - .9 * Math.exp(-((cx / .3) ** 2)) : 1); // surco del centro, arriba
-        P2[k] = P[i].x + side.x * cx * w + nrm.x * hy; P2[k + 1] = P[i].y + side.y * cx * w + nrm.y * hy; P2[k + 2] = P[i].z + side.z * cx * w + nrm.z * hy; } }
-    e.copy(P[NS]).addScaledVector(T3[NS], .012); P2[tip * 3] = e.x; P2[tip * 3 + 1] = e.y; P2[tip * 3 + 2] = e.z;
+      for (let j = 0; j < NR; j++) {
+        const v = i * NR + j, k = v * 3, dx = widths[v], hy = heights[v];
+        P2[k] = P[i].x + side.x * dx + nrm.x * hy;
+        P2[k + 1] = P[i].y + side.y * dx + nrm.y * hy;
+        P2[k + 2] = P[i].z + side.z * dx + nrm.z * hy;
+      }
+    }
+    e.copy(P[NS]).addScaledVector(T3[NS], .009); P2[tip * 3] = e.x; P2[tip * 3 + 1] = e.y; P2[tip * 3 + 2] = e.z;
     geo.attributes.position.needsUpdate = true; geo.computeVertexNormals();
     // brillo: sobre el lomo, a media lengua, mirando hacia fuera
     const si = Math.round(NS * .5); sn.crossVectors(T3[si], X).normalize(); ss.crossVectors(sn, T3[si]).normalize();
     shine.position.copy(P[si]).addScaledVector(sn, H(.5) * .8 + .004).addScaledVector(ss, W(.5) * .42);
-    tv.copy(T3[si]).negate(); shine.quaternion.setFromRotationMatrix(mx.makeBasis(ss, tv, sn)); shine.scale.set(.05, .2 * sc, 1); };
-  g.userData.tick(0, ''); return g; };
-const obake = (c = OB_C) => { const TH = T(), g = new TH.Group(), body = new TH.Group(); g.add(body); const tex = obakeTex(c);
-  // cuerpo: linterna de papel (perfil torneado), con luz que late por dentro
-  const prof = []; for (let k = 0; k <= 16; k++) { const t = k / 16, y = -.75 + t * 1.5; prof.push(new TH.Vector2(.25 + Math.sin(t * Math.PI) * .52, y)); }
-  const lan = new TH.Mesh(G.FZ_MECA.util.lathe(prof, 32), new TH.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: c.em, emissiveIntensity: 1.1, roughness: .8, side: 2 })); lan.rotation.y = Math.PI; body.add(lan); g.userData.mat = lan.material;
-  [-.78, .78].forEach(y => { const c = new TH.Mesh(new TH.CylinderGeometry(.3, .3, .1, 20), new TH.MeshStandardMaterial({ color: 0x1a1412, roughness: .5 })); c.position.y = y; body.add(c); });
-  const hook = new TH.Mesh(new TH.TorusGeometry(.1, .025, 6, 14), new TH.MeshStandardMaterial({ color: 0x1a1412 })); hook.position.y = .95; body.add(hook);
-  // un ojo enorme, cejas, boca rasgada y lengua larga roja
-  const eyeW = new TH.Mesh(new TH.SphereGeometry(.24, 22, 16), new TH.MeshStandardMaterial({ color: 0xffffff, roughness: .3 })); eyeW.scale.set(1, 1, .5); eyeW.position.set(0, .28, .7); body.add(eyeW);
-  const pup = new TH.Mesh(new TH.SphereGeometry(.11, 16, 12), new TH.MeshStandardMaterial({ color: 0x120a08, roughness: .2 })); pup.position.set(0, .26, .8); body.add(pup); g.userData.pup = pup;
-  const hl = new TH.Mesh(new TH.SphereGeometry(.035, 8, 6), new TH.MeshBasicMaterial({ color: 0xffffff })); hl.position.set(.04, .3, .9); body.add(hl);
-  const mouth = new TH.Mesh(new TH.SphereGeometry(.34, 20, 12, 0, Math.PI * 2, 0, Math.PI * .5), new TH.MeshStandardMaterial({ color: 0x3a0a08, roughness: .8, side: 2 })); mouth.rotation.x = Math.PI; mouth.scale.set(1, .55, .4); mouth.position.set(0, -.22, .62); body.add(mouth);
-  [-1, 1].forEach(x => { const t = new TH.Mesh(new TH.ConeGeometry(.05, .12, 6), new TH.MeshStandardMaterial({ color: 0xffffff })); t.rotation.x = Math.PI; t.position.set(x * .14, -.24, .74); body.add(t); });
-  // lengua anime: una sola pieza lisa, ancha y plana, con surco al centro, punta redonda que se enrosca y brillo húmedo
-  const tongue = mkTongue(TH); tongue.position.set(0, -.3, .66); body.add(tongue);
-  // brazos de humo y fuego fatuo alrededor
-  const fs = []; for (let k = 0; k < 4; k++) { const f = new TH.Sprite(new TH.SpriteMaterial({ map: GL(), color: k % 2 ? c.fire[0] : c.fire[1], transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); f.scale.set(.5, .7, 1); g.add(f); fs.push(f); }
-  const glow = new TH.Sprite(new TH.SpriteMaterial({ map: GL(), color: c.em, transparent: true, depthWrite: false, blending: TH.AdditiveBlending, opacity: .55 })); glow.scale.set(4.5, 4.5, 1); g.add(glow); g.userData.glow = glow; g.userData.fs = fs;
-  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
-  g.userData.tick = (t, mood) => { body.position.y = 1.6 + Math.sin(t * 2.1) * .18; body.rotation.z = Math.sin(t * 1.3) * .08; body.rotation.y = Math.sin(t * .7) * .25;
-    tongue.userData.tick(t, mood);
-    pup.position.x = Math.sin(t * .9) * .07; lan.material.emissiveIntensity = (mood === 'scared' ? .5 : 1) + Math.sin(t * 9) * .12 + Math.sin(t * 23) * .06;
-    fs.forEach((f, k) => { const a = t * 1.7 + k / 4 * 6.28; f.position.set(Math.cos(a) * 1.1, 1.6 + Math.sin(t * 3 + k) * .3, Math.sin(a) * 1.1); f.material.opacity = .5 + Math.sin(t * 6 + k) * .3; }); glow.position.y = 1.6; glow.material.opacity = .45 + Math.sin(t * 9) * .08; };
-  return g; };
+    tv.copy(T3[si]).negate(); shine.quaternion.setFromRotationMatrix(mx.makeBasis(ss, tv, sn)); shine.scale.set(.04, .12, 1); };
+  g.userData.tick(0); return g; };
+// La llama y el iris llevan sus reflejos pintados, sin luces adicionales.
+const fuegoFatuo = () => canvasTex(96, 128, g => {
+  const halo = g.createRadialGradient(48, 80, 2, 48, 80, 48);
+  halo.addColorStop(0, '#fff'); halo.addColorStop(1, '#ffffff00');
+  g.fillStyle = halo; g.fillRect(0, 0, 96, 128);
+  g.fillStyle = '#ffffffb0'; g.beginPath(); g.moveTo(50, 107);
+  g.bezierCurveTo(7, 105, 22, 66, 37, 52); g.lineTo(38, 70);
+  g.bezierCurveTo(63, 47, 26, 45, 58, 7); g.bezierCurveTo(40, 51, 103, 82, 58, 105); g.fill();
+  g.fillStyle = '#fff'; g.beginPath(); g.ellipse(48, 86, 13, 17, .18, 0, 2 * Math.PI); g.fill();
+});
+const irisTex = purple => canvasTex(128, 128, g => {
+  const iris = g.createLinearGradient(0, 0, 0, 128);
+  iris.addColorStop(0, '#110b24'); iris.addColorStop(.53, purple ? '#6535aa' : '#084f88');
+  iris.addColorStop(1, purple ? '#ffaef1' : '#7ffff2');
+  const spot = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 2 * Math.PI); g.fill(); };
+  spot(64, 64, 64, '#1a1023'); spot(64, 64, 57, iris); spot(65, 57, 40, '#120d21');
+  spot(38, 33, 16, '#fff'); spot(87, 85, 7, '#eaffff'); spot(62, 104, 4, '#fff');
+});
+const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+const obake = (c = OB_C) => {
+  const TH = T(), toll = c === OB_TOLL, g = new TH.Group(), body = new TH.Group();
+  g.add(body);
+  const part = (shape, mat, x, y, z, parent = body) => {
+    const o = new TH.Mesh(shape, mat); o.position.set(x, y, z); parent.add(o); return o;
+  };
+  const tex = obakeTex(c), prof = [];
+  // Pliegues de papel y casquillos lacados con filete de latón.
+  for (let k = 0; k <= 32; k++) {
+    const u = k / 32;
+    prof.push(new TH.Vector2(.285 + .48 * Math.sin(u * Math.PI) ** .76 + (k % 2) * .012, 1.48 * u - .74));
+  }
+  const lan = part(G.FZ_MECA.util.lathe(prof, 36), new TH.MeshStandardMaterial({
+    map: tex, emissiveMap: tex, emissive: c.em, roughness: .78
+  }), 0, 0, 0);
+  lan.rotation.y = Math.PI; g.userData.mat = lan.material;
+  const lacquer = new TH.MeshStandardMaterial({ color: toll ? 0x42155f : 0x782115, roughness: .33, emissive: 0x29091a });
+  const gold = new TH.MeshStandardMaterial({ color: 0xffbe54, emissive: 0x804009, roughness: .35 });
+  for (const s of [-1, 1]) {
+    part(new TH.CylinderGeometry(.34, .34, .135, 28), lacquer, 0, s * .77, 0);
+    part(new TH.CylinderGeometry(.353, .353, .031, 28), gold, 0, s * .79, 0);
+  }
+  part(new TH.TorusGeometry(.125, .03, 8, 20), gold, 0, .93, 0);
+  // El iris gira alrededor del centro del globo. El párpado es una cáscara
+  // rígida que se cierra de arriba abajo sin comprimir la pupila.
+  const eye = new TH.Group(); eye.position.set(0, .225, .701); body.add(eye);
+  const ivory = new TH.MeshStandardMaterial({ color: 0xfffcdf, emissive: 0xd3c8bb, roughness: .28 });
+  part(new TH.TorusGeometry(.274, .042, 8, 32), lacquer, 0, 0, .056, eye);
+  part(new TH.SphereGeometry(.272, 24, 16), ivory, 0, 0, 0, eye);
+  const gaze = new TH.Group(); eye.add(gaze);
+  const lens = new TH.SphereGeometry(.276, 28, 10, 0, 2 * Math.PI, 0, .66);
+  lens.rotateX(Math.PI / 2);
+  const { position, uv } = lens.attributes;
+  for (let i = 0; i < position.count; i++) {
+    uv.setXY(i, .5 + position.getX(i) / .34, .5 + position.getY(i) / .34);
+  }
+  const pup = part(lens, new TH.MeshBasicMaterial({ map: irisTex(toll), toneMapped: false }), 0, 0, 0, gaze);
+  g.userData.pup = pup;
+  const lid = part(new TH.SphereGeometry(.325, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), lacquer, 0, 0, 0, eye);
+  const jaw = part(new TH.SphereGeometry(.355, 24, 12), new TH.MeshBasicMaterial({ color: 0x390d25 }), 0, -.21, .688);
+  jaw.scale.set(1, .45, .4);
+  for (const x of [-1, 1]) {
+    const fang = part(new TH.ConeGeometry(.049, .115, 10), ivory, x * .206, -.18, .81);
+    fang.rotation.z = Math.PI + x * .22;
+  }
+  const tongue = mkTongue(TH); tongue.position.set(0, -.251, .792); body.add(tongue);
+  // Las fichas del peaje y de la persecución aterrizan en la boca. El
+  // animador de monedas suma 0,9 veces la altura declarada al punto de destino.
+  const target = new TH.Group(); target.userData.h = .01;
+  target.position.set(0, -.21, .84); body.add(target); g.userData.target = target;
+  const flame = fuegoFatuo(), fs = [];
+  for (let k = 0; k < 4; k++) {
+    const f = new TH.Sprite(new TH.SpriteMaterial({ map: flame, color: c.fire[k % 2], transparent: true, depthWrite: false, toneMapped: false }));
+    f.scale.set(.48, .64, 1); g.add(f); fs.push(f);
+  }
+  const glow = new TH.Sprite(new TH.SpriteMaterial({ map: GL(), color: c.em, transparent: true, depthWrite: false, blending: TH.AdditiveBlending }));
+  glow.scale.set(3.6, 3.6, 1); g.add(glow); g.userData.glow = glow; g.userData.fs = fs;
+  lan.castShadow = true;
+  let sleep = 0, fear = 0, bite = 0, fly = 0, puzzled = 0, pleased = 0, wake = 0;
+  g.userData.tick = (t, mood, dt = 1 / 60) => {
+    const k = 1 - Math.exp(-10 * dt);
+    sleep += (Number(mood === 'sleep') - sleep) * k;
+    fear += (Number(mood === 'scared') - fear) * k;
+    bite += (Number(mood === 'eat') - bite) * k;
+    fly += (Number(mood === 'chase') - fly) * k;
+    puzzled += (Number(mood === 'lost') - puzzled) * k;
+    pleased += (Number(mood === 'thanks') - pleased) * k;
+    wake += (Number(mood === 'wake') - wake) * k;
+    const chew = bite * Math.sin(t * 14), bob = Math.sin(t * 2.1);
+    body.position.y = 1.62 + bob * .112 + fear * .24 + wake * .13 + .046 * chew - sleep * .17;
+    body.rotation.set(.16 * fly - fear * .21 + sleep * .19 + .11 * pleased * Math.sin(t * 6),
+      Math.sin(t * .73) * .1 + puzzled * Math.sin(t * 4) * .32,
+      Math.sin(t * 1.6) * .054 + fear * .12 * Math.sin(t * 6) + puzzled * .25);
+    const blink = Math.max(0, 1 - Math.abs((t + (toll ? .9 : 0)) % 4.3 - 3.7) / .115);
+    lid.rotation.x = -.95 + 2.56 * Math.max(sleep, blink, .32 * fly);
+    gaze.rotation.set(.055 + bite * .18 - fear * .27, Math.sin(t * 1.3) * .24 + puzzled * .22, 0);
+    jaw.position.y = -.21 - .027 * chew;
+    tongue.position.y = jaw.position.y - .041; target.position.y = jaw.position.y;
+    tongue.userData.tick(t, fear, bite, fly, sleep);
+    const glowK = .84 - .46 * sleep + .16 * wake + .1 * chew + .06 * Math.sin(t * 5);
+    lan.material.emissiveIntensity = glowK; glow.position.y = body.position.y; glow.material.opacity = glowK * .48;
+    fs.forEach((f, i) => {
+      const a = t * .85 + i * Math.PI / 2;
+      f.position.set(Math.cos(a) * 1.05, body.position.y + Math.sin(t * 2.8 + i) * .36, Math.sin(a) * .81 - .28 - fly * .33);
+      f.material.rotation = Math.sin(t * 3 + i) * .19;
+      f.material.opacity = (.68 + Math.sin(t * 4 + i) * .19) * (1 - .65 * sleep);
+    });
+  };
+  return g;
+};
 
 // ---------- gran linterna de la casilla (se enciende con el color del jugador) ----------
 const bigLantern = () => { const TH = T(), FX2 = G.FZ_FX2, B = FX2.B(), st = 0x8f897c;
@@ -198,27 +300,91 @@ const lanTile = () => MEC.emblem('mec-toro', '#5a2a00', (g, emb) => { emb(() => 
 const bfs = (S, from, blocked) => { const N = S.nodes, adj = N.map(() => []); N.forEach((n, a) => n.nx.forEach(b => { adj[a].push(b); adj[b].push(a); })); const prev = new Map([[from, -1]]), q = [from]; while (q.length) { const a = q.shift(); for (const b of adj[a]) if (!prev.has(b) && !blocked(b)) { prev.set(b, a); q.push(b); } } return prev; };
 const pathTo = (prev, to) => { if (!prev.has(to)) return null; const out = []; let a = to; while (a !== -1 && a != null) { out.unshift(a); a = prev.get(a); } return out; };
 const leader = (S) => { const o = S.pl.map((p, i) => i).sort((a, b) => S.pl[b].lan - S.pl[a].lan || S.pl[b].f - S.pl[a].f); if (o.length > 1 && S.pl[o[0]].lan === S.pl[o[1]].lan && S.pl[o[0]].f === S.pl[o[1]].f) return null; return o[0]; }; // null = empate arriba: nadie va ganando
+// Mantōrō. Dos hileras escalonadas rodean la lámpara sin tapar su color.
+const mantoro = st => {
+  const TH = T(), pose = new TH.Object3D();
+  const map = canvasTex(128, 128, c => {
+    const halo = c.createRadialGradient(64, 60, 10, 64, 60, 60);
+    halo.addColorStop(0, '#fff5ac'); halo.addColorStop(.48, '#ff92287a'); halo.addColorStop(1, '#ff781400');
+    c.fillStyle = halo; c.fillRect(0, 0, 128, 128);
+    c.fillStyle = '#ffd25b'; c.fillRect(62, 82, 4, 21);
+    c.fillStyle = '#b82e18'; c.fillRect(50, 29, 28, 62); c.fillRect(60, 96, 8, 10);
+    c.beginPath(); c.ellipse(64, 60, 23, 27, 0, 0, 2 * Math.PI); c.clip();
+    const silk = c.createRadialGradient(61, 58, 4, 64, 60, 27);
+    silk.addColorStop(0, '#ffffdf'); silk.addColorStop(.65, '#ffe171'); silk.addColorStop(1, '#ff5624');
+    c.fillStyle = silk; c.fillRect(38, 32, 52, 56);
+    c.fillStyle = '#be47164a';
+    for (let y = 36; y < 88; y += 6) c.fillRect(38, y, 52, 1.5);
+  });
+  const lights = new TH.InstancedMesh(new TH.PlaneGeometry(), new TH.MeshBasicMaterial({
+    map, transparent: true, depthWrite: false, toneMapped: false
+  }), 8);
+  lights.renderOrder = 4; // después del mar y de los reflejos, respetando la profundidad de la escena
+  lights.visible = lights.frustumCulled = false;
+  st.s.add(lights);
+  let age;
+  st.upd.push((t, dt) => {
+    if (!lights.visible) return;
+    age += dt;
+    if (age >= 1.6) { lights.visible = false; return; }
+    for (let i = 0; i < lights.count; i++) {
+      const row = i >> 1, side = i % 2 ? 1 : -1;
+      const u = Math.max(0, Math.min(1, (age - row * .11 - (i % 2) * .06) / 1.21));
+      const drift = Math.sin(u * Math.PI);
+      pose.position.set(side * (.48 + (.9 + row * .52) * drift), 1.6 + 3 * u, .35 * Math.sin(i + u * 4));
+      pose.quaternion.copy(st.cam.quaternion);
+      pose.rotateZ(side * .13 * Math.sin(i + u * 6));
+      pose.scale.setScalar((1.35 - row * .13) * drift);
+      pose.updateMatrix();
+      lights.setMatrixAt(i, pose.matrix);
+    }
+    lights.instanceMatrix.needsUpdate = true;
+  });
+  return origin => {
+    if ((window.KCINE && window.KCINE.off()) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    age = 0; lights.position.copy(origin); lights.visible = true;
+  };
+};
+
 const DEF = {
   names: { toro: 'Gran linterna' },
-  setup(st, S) { const X = S.mecX, N = S.nodes; S.mec.lit = S.mec.lit || {}; X.L = {};
+  setup(st, S) { const X = S.mecX, N = S.nodes; S.mec.lit = S.mec.lit || {}; X.L = {}; X.mantoro = mantoro(st);
     U.spread(S, 3).forEach(at => { MEC.markTile(S, at, 'toro', 0xff9a3a, lanTile()); const p = U.besideTile(S, at, 2.3, 1.9, 1.5); if (!p) return; const g = bigLantern(); g.position.copy(p); g.scale.setScalar(.82); st.s.add(g); X.L[at] = g; });
     // el fantasma empieza en el punto más lejano de la salida
     if (S.mec.ob == null) { const prev = bfs(S, S.startAt, () => false); let far = S.startAt, fd = -1; N.forEach((n, k) => { const pth = pathTo(prev, k); if (pth && pth.length > fd && n.k !== 'shrine' && n.k !== 'mec') { fd = pth.length; far = k; } }); S.mec.ob = far; }
     const ob = obake(); st.s.add(ob); X.ob = ob; X.mood = ''; const P = U.tilePos(S, S.mec.ob); ob.position.copy(P);
-    st.upd.push((t) => { ob.userData.tick(t, X.mood); if (!X.busy) { const li = leader(S), L = li == null ? null : S.pl[li]; if (L && L.obj) ob.rotation.y += (Math.atan2(L.obj.position.x - ob.position.x, L.obj.position.z - ob.position.z) - ob.rotation.y) * .04; }
+    st.upd.push((t, dt) => {
+      const asleep = (S.round || 1) < 2;
+      ob.userData.tick(t, X.mood || (asleep ? 'sleep' : ''), dt);
+      if (!X.busy && !asleep) {
+        const li = leader(S), L = li == null ? null : S.pl[li];
+        if (L && L.obj) {
+          const dx = L.obj.position.x - ob.position.x, dz = L.obj.position.z - ob.position.z;
+          if (dx * dx + dz * dz > .01) ob.rotation.y += turn(ob.rotation.y, Math.atan2(dx, dz)) * (1 - Math.exp(-3 * dt));
+        }
+      }
       Object.entries(X.L).forEach(([at, g], k) => { const who = S.mec.lit[at]; const u = g.userData; if (who == null) { u.fl.material.opacity = 0; u.fire.material.emissive.setHex(0x000000); return; } u.fire.material.emissive.set(COLS[who] || '#ffb050'); u.fire.material.emissiveIntensity = 1.2 + Math.sin(t * 8 + k) * .15; u.fl.material.color.set(COLS[who] || '#ffb050'); u.fl.material.opacity = .75 + Math.sin(t * 9 + k) * .1; }); });
     // el cobrador del peaje: otro farol fantasma flota junto a la puerta de cada atajo con peaje
-    X.T = {}; N.forEach((n, at) => { if (!n.cost) return; const p = U.besideTile(S, at, 2.1, 1.7, 1.3) || U.tilePos(S, at); const c = obake(OB_TOLL); c.position.copy(p); c.scale.setScalar(.8); c.rotation.y = Math.atan2(n.x - p.x, n.z - p.z); st.s.add(c); X.T[at] = c; });
-    st.upd.push((t) => Object.values(X.T).forEach((c, k) => c.userData.tick(t + k * 1.7, X.tMood)));
+    X.T = {}; N.forEach((n, at) => { if (!n.cost) return; const p = U.besideTile(S, at, 2.1, 1.7, 1.3) || U.tilePos(S, at); const c = obake(OB_TOLL); c.position.copy(p); c.scale.setScalar(.8); c.rotation.y = Math.atan2(n.x - p.x, n.z - p.z); c.userData.home = c.rotation.y; st.s.add(c); X.T[at] = c; });
+    const collectors = Object.values(X.T);
+    st.upd.push((t, dt) => collectors.forEach((c, k) => {
+      const cp = st.camT || st.cam.position, active = X.collector === c;
+      const yaw = active ? Math.atan2(cp.x - c.position.x, cp.z - c.position.z) : c.userData.home;
+      c.rotation.y += turn(c.rotation.y, yaw) * (1 - Math.exp(-7 * dt));
+      c.userData.tick(t + k * 1.7, active ? X.tMood : '', dt);
+    }));
     this.refresh(S); },
   tollWho: 'el farol fantasma del peaje',
   // cobra el peaje: la cámara va al cobrador, despierta y las fichas vuelan a su boca
   async toll(i, A, at, cost) { const S = A.S, st = S.st, X = S.mecX, c = X.T && X.T[at], p = S.pl[i]; if (!c) return false; 
-    st.look(c.position.clone().setY(c.position.y + 1.2), 7, 3.5); { const cp = st.camT || st.cam.position; c.rotation.y = Math.atan2(cp.x - c.position.x, cp.z - c.position.z); } await A.sleep(400); // de frente a la cámara: se le ve el ojo y la lengua U.tone(300, 0, .5, 'sine', .05, 450); U.bell(740, .25, .4, .05);
+    X.collector = c; X.tMood = 'wake';
+    st.look(c.position.clone().setY(c.position.y + 1.2), 7, 3.5);
+    await A.sleep(400);
+    U.tone(300, 0, .5, 'sine', .05, 450); U.bell(740, .25, .4, .05);
     await MEC.card(A, '関所', 'El farol del peaje', `Cobra ${cost} fichas a ${p.name} por pasar por el atajo`, '#b070ff', 1500, 'torii');
-    X.tMood = ''; await A.flowF(i, null, cost, { dst: c }); U.tone(520, 0, .25, 'sine', .05, 780); U.tone(780, .15, .3, 'sine', .04, 1040);
+    X.tMood = 'eat'; await A.flowF(i, null, cost, { dst: c.userData.target }); X.tMood = 'thanks'; U.tone(520, 0, .25, 'sine', .05, 780); U.tone(780, .15, .3, 'sine', .04, 1040);
     st.burst(c.position.clone().setY(c.position.y + 1.6), ['#d08aff', '#ffffff', '#ffd76a'], 24, { spd: 2, size: .5, g: -1 });
-    await A.banner(`<b>¡Pase usted!</b><small>${p.name} pagó ${cost} fichas al farol del peaje</small>`, 1100); A.focus(i); return true; },
+    await A.banner(`<b>¡Pase usted!</b><small>${p.name} pagó ${cost} fichas al farol del peaje</small>`, 1100); X.collector = null; X.tMood = ''; A.focus(i); return true; },
   refresh(S) { const X = S.mecX; if (X.ob) X.ob.position.copy(U.tilePos(S, S.mec.ob)); },
   tour(S, P) { const X = S.mecX, k = Object.keys(X.L)[0]; return [
     { t: `Shhh… ¿la ven? Es el <b>chōchin-obake</b>, una linterna fantasma con un solo ojo. Ahora duerme, pero <b>al terminar la primera ronda despierta</b> y persigue a <b>quien va ganando</b>.`, at: X.ob ? X.ob.position.clone().setY(X.ob.position.y + 1.5) : P(S.startAt), d: 7, h: 3.5, act: 'wave' },
@@ -227,34 +393,40 @@ const DEF = {
     { t: `Para protegerse están las <b>grandes linternas</b>. Si caes en una, la enciendes con tu color y ganas ${LIT_F} fichas. El fantasma le tiene miedo a la luz: <b>no puede pasar por linternas encendidas</b> y sale huyendo.`, at: k != null ? P(+k) : P(S.startAt), d: 8, h: 5 },
     { t: `Y si te atreves a caer <b>justo donde está el fantasma</b>… ¡le das un susto tú! Te regala ${BOO_F} fichas y se va volando.`, at: X.ob ? X.ob.position.clone() : P(S.startAt), d: 9, h: 5, act: 'cheer' }]; },
   // flota casilla por casilla (en arco, con estela de fuego fatuo)
-  async float(S, A, path, ms = 420) { const st = S.st, X = S.mecX, ob = X.ob; for (let k = 1; k < path.length; k++) { const a = ob.position.clone(), b = U.tilePos(S, path[k]); ob.rotation.y = Math.atan2(b.x - a.x, b.z - a.z); U.tone(420 + k * 40, 0, .18, 'sine', .04, 260);
-      await st.tween(ms, (q) => { ob.position.lerpVectors(a, b, q); ob.position.y = lerp(a.y, b.y, q) + Math.sin(q * Math.PI) * .9; st.look(ob.position.clone(), 11, 7); }, (t) => t); st.burst(b.clone().setY(b.y + 1.5), ['#4a8cff', '#9ad8ff'], 10, { spd: 1.5, size: .45, life: 700, g: -1 }); S.mec.ob = path[k]; } },
+  async float(S, A, path, ms = 420) { const st = S.st, X = S.mecX, ob = X.ob; for (let k = 1; k < path.length; k++) { const a = ob.position.clone(), b = U.tilePos(S, path[k]); const start = ob.rotation.y, yaw = turn(start, Math.atan2(b.x - a.x, b.z - a.z)); U.tone(420 + k * 40, 0, .18, 'sine', .04, 260);
+      await st.tween(ms, (q) => {
+        const u = q * q * (3 - 2 * q);
+        ob.rotation.y = start + yaw * u;
+        ob.position.lerpVectors(a, b, u);
+        ob.position.y += Math.sin(q * Math.PI) ** 2 * .64; st.look(ob.position.clone(), 11, 7); }, (t) => t); st.burst(b.clone().setY(b.y + 1.5), ['#4a8cff', '#9ad8ff'], 10, { spd: 1.5, size: .45, life: 700, g: -1 }); S.mec.ob = path[k]; } },
   async round(A) { const S = A.S, st = S.st, X = S.mecX;
     if ((S.round || 1) < 2) { if (S.rounds > 1) await A.banner(`<b>La linterna fantasma duerme…</b><small>Despierta al terminar esta ronda y avanza ${OB_STEPS} casillas por ronda hacia quien vaya ganando</small>`, 1700); return; }
-    const li = leader(S); if (li == null) { X.mood = 'scared'; await A.banner(`<b>La linterna fantasma no sabe a quién perseguir</b><small>Van empatados: se queda quieta esta ronda</small>`, 1600); X.mood = ''; return; }
-    X.busy = 1; const tgt = S.pl[li];
+    const li = leader(S); if (li == null) { X.mood = 'lost'; await A.banner(`<b>La linterna fantasma no sabe a quién perseguir</b><small>Van empatados: se queda quieta esta ronda</small>`, 1600); X.mood = ''; return; }
+    X.busy = 1; X.mood = 'wake'; const tgt = S.pl[li];
     st.look(X.ob.position.clone().setY(X.ob.position.y + 1.2), 8, 4); await A.sleep(500); U.tone(220, 0, .9, 'sine', .06, 330); U.tone(330, .4, .9, 'sine', .05, 220);
     await MEC.card(A, '提灯お化け', '¡La linterna fantasma despierta!', `Persigue a ${tgt.name}, que va ganando · avanza ${OB_STEPS} casillas`, '#ff9a3a', 1600, 'evento');
     const prev = bfs(S, S.mec.ob, (k) => S.mec.lit[k] != null && k !== S.mec.ob), pth = pathTo(prev, tgt.pos);
     if (!pth || pth.length < 2) { X.mood = 'scared'; await A.banner(`<b>El fantasma no encuentra el camino</b><small>Las linternas encendidas le cierran el paso</small>`, 1600); X.mood = ''; X.busy = 0; return; }
+    X.mood = 'chase';
     await this.float(S, A, pth.slice(0, OB_STEPS + 1));
+    X.mood = '';
     const hit = S.pl.map((p, i) => i).filter(i => S.pl[i].pos === S.mec.ob);
     if (!hit.length) { await A.banner(`<b>El fantasma se acerca…</b><small>Está a ${Math.max(0, pth.length - 1 - OB_STEPS)} casillas de ${tgt.name}</small>`, 1400); X.busy = 0; return; }
     // ¡te atrapó! saca la lengua, se ríe y se come fichas
-    U.noise(0, .5, .08, 1800); U.tone(180, 0, .5, 'sawtooth', .05, 520); for (const i of hit) { A.act(S.pl[i].obj, 'fall', 1.6); await A.flowF(i, null, OB_EAT, { dst: X.ob }); }
-    await A.banner(`<b>¡Ñam! El fantasma se comió ${OB_EAT} fichas</b><small>${hit.map(i => S.pl[i].name).join(' y ')}</small>`, 1600, 'bad'); X.busy = 0; },
+    X.mood = 'eat'; U.noise(0, .5, .08, 1800); U.tone(180, 0, .5, 'sawtooth', .05, 520); for (const i of hit) { A.act(S.pl[i].obj, 'fall', 1.6); await A.flowF(i, null, OB_EAT, { dst: X.ob.userData.target }); }
+    await A.banner(`<b>¡Ñam! El fantasma se comió ${OB_EAT} fichas</b><small>${hit.map(i => S.pl[i].name).join(' y ')}</small>`, 1600, 'bad'); X.mood = ''; X.busy = 0; },
   landAny: 1,
   async land(i, A, n) { const S = A.S, st = S.st, X = S.mecX, p = S.pl[i], at = p.pos;
     if (at === S.mec.ob) { // ¡bu! el jugador asusta al fantasma
       X.busy = 1; X.mood = 'scared'; A.act(p.obj, 'cheer', 1.4); U.bell(880, 0, .3, .07); await MEC.card(A, 'ばあ', '¡Le diste un susto!', `El fantasma le regala ${BOO_F} fichas a ${p.name} y sale volando`, '#3d8bff', 1500, 'estrella');
       await A.flowF(null, i, BOO_F, { src: X.ob }); await this.flee(S, A, i); X.mood = ''; X.busy = 0; return; }
     if (n.mec !== 'toro') return;
-    const g = X.L[at]; S.mec.lit[at] = i; if (g) { st.look(g.position.clone().setY(g.position.y + 2.5), 7, 3.5); await A.sleep(300); st.burst(g.position.clone().setY(g.position.y + 2.4), [COLS[i], '#ffffff', '#ffd08a'], 40, { spd: 3, size: .6 }); U.bell(659, 0, .5, .07); U.bell(988, .12, .6, .06); }
+    const g = X.L[at]; S.mec.lit[at] = i; if (g) { st.look(g.position.clone().setY(g.position.y + 2.5), 7, 3.5); await A.sleep(300); X.mantoro(g.position); st.burst(g.position.clone().setY(g.position.y + 2.4), [COLS[i], '#ffffff', '#ffd08a'], 40, { spd: 3, size: .6 }); U.bell(659, 0, .5, .07); U.bell(988, .12, .6, .06); }
     await A.banner(`<b>¡${p.name} encendió la gran linterna!</b><small>+${LIT_F} fichas · el fantasma no podrá pasar por aquí</small>`, 1600, 'gold'); A.addF(i, LIT_F);
     if (S.mec.ob !== at) { const d = pathTo(bfs(S, at, () => false), S.mec.ob); if (d && d.length <= 7) { X.busy = 1; X.mood = 'scared'; await A.banner(`<b>¡El fantasma le tiene miedo a la luz!</b><small>Sale huyendo lejos</small>`, 1300); await this.flee(S, A, i); X.mood = ''; X.busy = 0; } } A.focus(i); },
   // huye volando a la casilla más lejana del jugador
   async flee(S, A, i) { const st = S.st, X = S.mecX, ob = X.ob, prev = bfs(S, S.pl[i].pos, () => false); let far = S.mec.ob, fd = -1; S.nodes.forEach((n, k) => { const pth = pathTo(prev, k); if (pth && pth.length > fd && S.mec.lit[k] == null && !S.pl.some(q => q.pos === k)) { fd = pth.length; far = k; } });
-    const a = ob.position.clone(), b = U.tilePos(S, far); U.tone(600, 0, .6, 'sine', .05, 1400); await st.tween(1500, (q) => { ob.position.lerpVectors(a, b, q); ob.position.y = lerp(a.y, b.y, q) + Math.sin(q * Math.PI) * 9; ob.rotation.y += .2; st.look(ob.position.clone(), 14, 8); }); S.mec.ob = far; st.burst(b.clone().setY(b.y + 1.5), ['#4a8cff', '#9ad8ff', '#fff'], 24, { spd: 2.5, g: -1 }); }
+    const a = ob.position.clone(), b = U.tilePos(S, far), start = ob.rotation.y; U.tone(600, 0, .6, 'sine', .05, 1400); await st.tween(1500, (q) => { ob.position.lerpVectors(a, b, q); ob.position.y = lerp(a.y, b.y, q) + Math.sin(q * Math.PI) * 9; ob.rotation.y = start + q * 2 * Math.PI; st.look(ob.position.clone(), 14, 8); }); S.mec.ob = far; st.burst(b.clone().setY(b.y + 1.5), ['#4a8cff', '#9ad8ff', '#fff'], 24, { spd: 2.5, g: -1 }); }
 };
 
 // registrar el tablero (después de fiesta-scene2.js y de fiesta-mecanica.js)
