@@ -2,6 +2,28 @@
 
 Base e186111, PR [#441](https://github.com/bregmar/Kotodama/pull/441) integrado. La primera revisión evaluó los 21 PR posteriores, del [#442](https://github.com/bregmar/Kotodama/pull/442) al [#462](https://github.com/bregmar/Kotodama/pull/462). Están pendientes de integración y prueba en dispositivo. El criterio visual incluye silueta limpia, materiales reconocibles, encuadre, iluminación y continuidad del movimiento. La revisión de escenas aisladas no permite certificar paridad con un juego comercial completo.
 
+## Tercera revisión de Fiesta
+
+### Integración para Claude
+
+- #470 tras #464. La hierba y los tréboles se apartan al paso y recuperan su forma en 1,1 s. En dos vistas verticales se mantuvieron las llamadas de dibujo. En horizontal subieron de 181 a 182.
+- #471. Al inicio del turno los vecinos libres se miran y saludan sin alargar el turno. Revisar también con movimiento reducido.
+- #472 tras #454. Sombras de contacto según anchura y altura, luz del cielo y rebote del suelo. Neko, Geisha y Kitsune mantienen 21 llamadas de dibujo y 240 658 triángulos en la escena aislada.
+- #473. Madera, latón y piedra en los escenarios. Comparar Sensō-ji, Chūreito y Katsuo-ji.
+- #474. Se liberan antes las referencias a animadores ocultos. Tras 200 cambios simulados entre ocho modelos, a los 400 ms de ocultarlos quedaron cero en la lista frente a ocho antes. Al reaparecer Neko se reactivó uno.
+- #475. Saltos de carpas, reflejos y ondas. Se probaron 5 000 actualizaciones por modo. Cada salpicadura activa añade una llamada y 248 triángulos.
+- #476 tras #459. Inercia de orejas, colas y mangas en Neko, Kitsune y Geisha. Se comprobaron 378 muestras en 63 clips. Revisar visualmente las transiciones rápidas y los giros.
+- #477. Seguimiento de cámara, pendientes y escaleras. De 660 intersecciones estimadas con terreno de más de 0,05 unidades a cero sobre 24 345 muestras en diez tableros. El cálculo no incluye edificios ni toda la decoración. En la revisión visual se detectó además que la escalera del mirador de Kinkaku-ji ocultaba los pies de Neko. Se desplazó el descansillo y se comprobó que el personaje queda visible tras aparecer las casillas.
+- #478 tras #473. Ninguna de las 3 703 flores de la capa revisada invadió el camino en una generación de los diez tableros.
+
+### Alcance de la comprobación
+
+Combinación temporal de 36 PR de código y esta auditoría. Los 43 archivos de código y estilos se combinaron sin conflictos y los 37 JavaScript pasaron la comprobación de sintaxis. Al integrar, reunir las entradas de CODEX-LOG.md. Las capturas del PR comparan la base con la combinación temporal en Chromium a 900 × 580, con Neko en la casilla 0, cámara de marcha horizontal y sin interfaz. No reproducen una partida completa.
+
+En 120 cambios entre escenas de prueba con geometría simplificada a 192 × 128, los 13 controles mantuvieron cuatro geometrías, diez texturas y seis programas gráficos. Al cerrar quedaron cero lienzos. Estas cifras no miden toda la memoria del proceso. En iPad, repetir el ciclo tablero, minijuego, resultados y regreso con cuatro jugadores durante 20 minutos. Medir tiempos de fotograma, comprobar si empeoran al calentarse y revisar las uniones entre caminos y escaleras en ambos sentidos.
+
+En las capturas tras aparecer las casillas, las llamadas de dibujo pasaron de 313 a 313 en Sensō-ji, de 381 a 380 en Kinkaku-ji y de 257 a 257 en Yasaka. Estas vistas rondan entre 0,88 y 1,28 millones de triángulos por fotograma contando todas las pasadas. Priorizar Sensō-ji para la prueba de carga en iPad.
+
 ## Segunda revisión de pliegues y encuadres
 
 A los 21 PR iniciales se añaden seis de corrección. El total es de 27 PR de código y este informe. La combinación temporal de los cambios en 40 archivos de código y estilos pasó sin conflictos tras separar la regla del medallón de los pétalos. Los 34 archivos JavaScript pasaron la comprobación de sintaxis. Unificar por separado las entradas de CODEX-LOG.md.

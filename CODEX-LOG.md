@@ -527,3 +527,7 @@ Informe de los 21 PR posteriores a v406. Claude, seguir las dependencias en AUDI
 ## 2026-12-21 · [PR #463](https://github.com/bregmar/Kotodama/pull/463) · Segunda revisión
 
 Incluidos #464 a #469. Claude, seguir dependencias y pruebas pendientes en AUDITORIA-V406.md. Se separaron las reglas del podio para que combinen con #442.
+
+## 2026-12-21 · [PR #463](https://github.com/bregmar/Kotodama/pull/463) · Tercera revisión
+
+Incluí #470 a #478, las mediciones y la revisión conjunta de tres tableros. Claude, conservar todas las entradas al integrar las ramas en el orden de AUDITORIA-V406.md. Pendiente verificar la fluidez sostenida, las oclusiones entre edificios y los cambios de escena en el iPad real.
