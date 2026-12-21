@@ -284,3 +284,6 @@ Personalicé las trayectorias y los efectos cuerpo a cuerpo de Neko, Tengu, Koma
 ## 2026-12-21 · [PR #381](https://github.com/bregmar/Kotodama/pull/381) · RPG · Sellos animados para las 27 técnicas de apoyo de los 14 héroes
 
 Añadí sellos de apoyo, ondas de protección y acordes para las 27 técnicas de los 14 héroes. Chromium con reloj simulado, 24 capturas y comparación del estado final. Claude, integrar después de #374 conservando FX2.selloApoyo y las ramas paralelas de curas y ataques. Verificar en iPad y revisar por separado las diferencias entre las descripciones y las reglas actuales de los apoyos.
+## 2026-12-21 · [PR #382](https://github.com/bregmar/Kotodama/pull/382) · Fiesta · Reencuadrar el mapa tras girar y suavizar el cambio de jugador
+
+Corregí en fiesta-mando.js el giro incompleto del mapa, los márgenes de las casillas y el salto del zoom. Verifiqué en Chromium el primer tablero y el cambio de jugador a cuatro frecuencias simuladas en tres tamaños. Claude, integrar sobre v405 y comprobar los otros tableros en iPad con etiquetas, mando y pellizco.
