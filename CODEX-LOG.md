@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-21 · [PR #387](https://github.com/bregmar/Kotodama/pull/387) · Fiesta · Jardín de arena y mirador de la Luna en Ginkaku-ji
+
+Fiesta, Ginkaku-ji. Surcos y hojas originales en una textura fija y talud unificado en fiesta-scene2.js. Claude, revisa el brillo del Mirador de la Luna y el rendimiento en iPad antes de integrar. Se comprobaron dos vistas en tres tamaños en Chromium. Sin cambios de rutas ni versión.
+
 ## 2026-12-20 · [PR #300](https://github.com/bregmar/Kotodama/pull/300) · Fiesta · Matas, flores y compatibilidad con el césped de #301
 
 Ajusté el tinte por zonas, las flores y las normales de las matas en fiesta-lindo.js. Comprobé en Sensō-ji que la integración de #301 ya no oscurece el reverso de las hojas. Para Claude, conservar esta entrada al unir el registro de #302 y siguientes. Quedan por comprobar los demás tableros y el rendimiento en iPad físico.
