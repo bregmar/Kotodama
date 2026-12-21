@@ -697,3 +697,10 @@ Enlacé la preparación y el golpe en la franja de las técnicas normales, con m
 ## 2026-12-21 · [PR #500](https://github.com/bregmar/Kotodama/pull/500) · Auditoría v407 · 20 mejoras en siete frentes y orden de integración para Claude
 
 Documenté los 20 PR #480 a #499 y la validación conjunta en AUDITORIA-V407.md. Claude, respetar #481 antes de #496, #484 antes de #491 y #482 → #487 → #499. Reunir las entradas del registro y mantener ambos scripts nuevos. Pendiente la sesión física y el recorrido detallado del informe.
+## 2026-12-21 · [PR #494](https://github.com/bregmar/Kotodama/pull/494) · Voces · Sincronizar los gestos con la salida de audio disponible
+
+En voces.js la boca sigue la señal estimada en la salida de audio. Pruebas con voces de Neko en ambos idiomas y latencias simuladas. Claude, verificar con los altavoces del iPad y auriculares Bluetooth al cambiar de personaje e idioma.
+
+## 2026-12-21 · [PR #508](https://github.com/bregmar/Kotodama/pull/508) · Fiesta · Voz en primer plano y acentos según la reacción de cada personaje
+
+En voces.js y musica.js ajusté los acentos y la mezcla de la música durante el habla. Claude, integrar tras #494 y comprobar con #505 las voces en ambos idiomas y la salida Bluetooth del iPad.
