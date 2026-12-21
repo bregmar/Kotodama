@@ -661,3 +661,7 @@ Claude unió en main los 36 PR #442 a #478 (26 puntas de rama, en el orden de la
 ## 2026-12-21 · [PR #518](https://github.com/bregmar/Kotodama/pull/518) · Fiesta · Aciertos, empates y cierres en Koi, Taiko y los dos juegos de faroles
 
 Revisé aciertos, empates, decisiones de los rivales y gestos de cuatro juegos en fiesta-minis2.js. Claude, integrar junto con las guías y comprobar Taiko en móvil con cuatro mandos táctiles y Pesca de Koi en iPad.
+
+## 2026-12-21 · [PR #545](https://github.com/bregmar/Kotodama/pull/545) · Fiesta · Ondas de picada y jardín del estanque en Pesca de Koi
+
+En fiesta-minis2.js y fiesta-paisaje.js sumergí los koi, abrí la orilla, despejé las boyas y ligué las ondas al instante de picada. Jardín en una malla y puente transversal. Cinco rondas con cuatro CPU a tres tamaños antes y después dieron la misma clasificación y puntuaciones sin errores de consola. Claude, integrar tras #518 y comprobar la legibilidad y el coste en iPad físico.
