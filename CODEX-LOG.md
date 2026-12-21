@@ -873,3 +873,23 @@ Revisión de 16 duelos. Ajusté la carga de Avioncitos y Trompos, el encuadre y 
 ## 2026-12-21 · [PR #552](https://github.com/bregmar/Kotodama/pull/552) · Fiesta · Metas visibles e indicador del lazo en Tsunahiki
 
 En fiesta-minis3.js se corrigieron las metas ocultas bajo la lona y se añadió un indicador móvil alineado con el lazo. Claude, integrar tras #516. Pendiente comprobar visibilidad y respuesta con dos mandos en iPad.
+## 2026-12-21 · [PR #549](https://github.com/bregmar/Kotodama/pull/549) · Fiesta · Flecha Veloz por el valle de los cerezos
+
+Valle, gradas, arboleda, sombras y estandartes originales para Flecha Veloz en fiesta-solo-yabusame.js. Claude, integrar después de #515. Pendientes la postura del jinete y la prueba térmica del circuito en iPad.
+
+## 2026-12-21 · [PR #554](https://github.com/bregmar/Kotodama/pull/554) · Fiesta · Jinete, galope y disparo sincronizado en Flecha Veloz
+
+Jinete, galope y arco de Flecha Veloz en fiesta-solo-yabusame.js. Integrar tras #549. Quedan por validar agarres con vestuarios, rendimiento y controles en iPad físico.
+
+**Relevo de Fiesta para Claude**
+
+Tras los PR anteriores de Fiesta hasta #533, integrar las siguientes cadenas por orden dentro de cada grupo. Conservar los cambios paralelos en fiesta.js, fiesta-look.js, fiesta-minis2.js y las entradas de todos los PR en este registro.
+
+- Apoyo, gestos y animaciones especiales — #534, #541, #553.
+- Enfoque, materiales, iris y sombras — #535, #539, #542, #544.
+- Agua y jardines de tablero — #537, #540, #546.
+- Suelos y parterres — #538, #547. Revisar también los equipos con #550 y #551.
+- Carritos, Buda, Pesca de Koi y Caballitos — #536, #543, #545, #548.
+- Cuerda y tiro a caballo — #552, #549 y este PR.
+
+Antes de publicar, comprobar los planos de transición, las fichas entregadas y el retorno al tablero. Repetir una sesión larga con cuatro jugadores en el iPad. Las mediciones con Chromium no acreditan 60 FPS en el dispositivo.
