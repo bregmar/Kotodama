@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-21 · [PR #426](https://github.com/bregmar/Kotodama/pull/426) · Galope Loco · Zancadas continuas, salto por altura y pista de festival
+
+Galope Loco. Mejoré el caballo, el galope y la silla, el cálculo del salto y la meta, el seguimiento y las señales sobre la pista. Chromium con Monje y Kappa y pruebas de cruce de 24 a 120 fps. Claude, integrar después de #410 y validar rendimiento de cuatro corredores con mando en iPad.
+
 ## 2026-12-21 · [PR #410](https://github.com/bregmar/Kotodama/pull/410) · Fiesta · Señales de precisión y desempates en cinco minijuegos
 
 Fiesta, segunda tanda de cinco minijuegos. Ajusté avisos, impactos y desempates de pesca, taiko, caballitos, linternas y memoria en fiesta-minis2.js según #398. Escenas probadas en Chromium a tres tamaños y saltos simulados a 30, 60 y 120 fps. Claude, revisar en iPad con cuatro mandos las etiquetas de salto y los desempates en partidas completas.
