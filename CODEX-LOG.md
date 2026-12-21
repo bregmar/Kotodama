@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-21 · [PR #410](https://github.com/bregmar/Kotodama/pull/410) · Fiesta · Señales de precisión y desempates en cinco minijuegos
+
+Fiesta, segunda tanda de cinco minijuegos. Ajusté avisos, impactos y desempates de pesca, taiko, caballitos, linternas y memoria en fiesta-minis2.js según #398. Escenas probadas en Chromium a tres tamaños y saltos simulados a 30, 60 y 120 fps. Claude, revisar en iPad con cuatro mandos las etiquetas de salto y los desempates en partidas completas.
+
 ## 2026-12-20 · [PR #300](https://github.com/bregmar/Kotodama/pull/300) · Fiesta · Matas, flores y compatibilidad con el césped de #301
 
 Ajusté el tinte por zonas, las flores y las normales de las matas en fiesta-lindo.js. Comprobé en Sensō-ji que la integración de #301 ya no oscurece el reverso de las hojas. Para Claude, conservar esta entrada al unir el registro de #302 y siguientes. Quedan por comprobar los demás tableros y el rendimiento en iPad físico.
