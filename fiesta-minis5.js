@@ -191,7 +191,7 @@ MINI.farolhumo = { noDress: true, n: 'Farol de Humo', e: '🪔', d: 'Frente al t
         tg.place(); return P.every(p => p.done) || (performance.now() - t0) > 9000; });
       P.forEach((p,i) => { if (!p.done) { p.done = true; p.guide.visible = false; p.mon.userData.lean = 0; tg.set(i,tagH('star',p.pts)); } }); await sleep(1300); }
     off(); clearInterval(bigSmoke); alive = false; st._fzGo = false;
-    const order = F.rankBy(n, i => P[i].pts + P[i].lvl * .001); const w = P[order[0]]; act(w.mon, 'dance', 3); st.confetti(w.g.position.clone().setY(3), 60); C.sfx.fan(); await sleep(1600); tg.rm(); return order; } };
+    const order = F.rankBy(n, i => P[i].pts + P[i].lvl * .001); F.celebrar(st, P, order, 'dance', 3, p => p.g); C.sfx.fan(); await sleep(1600); tg.rm(); return order; } };
 
 // fondo vivo y saturado para la fuente: salón rojo, pagoda, cerezos, arces, hortensias, torii y el Fuji
 const temizuBack = (sc, pais) => { const TH = T(), FX2 = G.FZ_FX2, PT = G.FZ_PARTS, pick = (a) => a[ri(a.length)];
@@ -393,7 +393,7 @@ MINI.cucharon = { noDress: true, n: 'Agua, Mano, ¡Boca!', e: '🎐', d: 'En la 
         if (p.cpu && p.stun <= 0) { const sx = p.st4[p.step].position.x; if (Math.abs(p.x - sx) < .14 && Math.random() < dt * 12 * p.skill) tap(i); else if (Math.random() < dt * .25 * (1 - p.skill) * 6) tap(i); } });
       tg.place(); return t >= D; });
     st._fzGo = false; off(); ck.rm(); await C.banner('¡Tiempo!', 1000);
-    const order = F.rankBy(n, i => P[i].pts * 10 + P[i].step); const w = P[order[0]]; act(w.mon, 'dance', 3); st.confetti(w.g.position.clone().setY(w.g.position.y + 3), 60); C.sfx.fan(); await sleep(1600); tg.rm(); return order; } };
+    const order = F.rankBy(n, i => P[i].pts * 10 + P[i].step); F.celebrar(st, P, order, 'dance', 3, p => p.g); C.sfx.fan(); await sleep(1600); tg.rm(); return order; } };
 
 // ===================== 3) La campana del templo: impulsa el tronco en el momento justo =====================
 MINI.campana = { n: 'Columpio del Gong', e: '🔔', d: 'El tronco que cuelga de cuerdas se mece solo. Toca cuando llegue atrás del todo (cuando brille ✨) para darle impulso. Cada buen empujón lo mece más fuerte… ¡hasta que golpea la gran campana! Gana quien haga sonar más gongs en 25 segundos.', how: () => '👆 Toca cuando brille atrás',
@@ -740,7 +740,7 @@ MINI.omikuji = { noDress: true, n: '¡Gran Suerte!', e: '🎋', d: 'Por las puer
       round.hit.forEach(i => mark(i));
     }
     st._fzGo = false; off(); hud.remove(); await C.banner('¡Qué suerte!', 1100);
-    const order = F.rankBy(n, i => P[i].pts); act(P[order[0]].mon, 'dance', 3); st.confetti(P[order[0]].mon.position.clone().setY(3), 60); C.sfx.fan(); await sleep(1500); tg.rm(); return order; } };
+    const order = F.rankBy(n, i => P[i].pts); F.celebrar(st, P, order, 'dance', 3); C.sfx.fan(); await sleep(1500); tg.rm(); return order; } };
 
 // ===================== 6) Torii en el cielo: vuela en tu nube y cruza las puertas =====================
 MINI.toriicielo = { n: 'Nube Saltarina', e: '⛩️', d: 'Cada quien va en su nube mágica por el cielo. Mantén apretado para subir y suelta para bajar suavecito. Cruza por dentro de los torii flotantes: cada torii da 1 punto, ¡y los dorados dan 3! 25 segundos.', how: () => '✋ Mantén para subir',

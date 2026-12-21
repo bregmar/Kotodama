@@ -320,7 +320,23 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '🤼', d: 'Combates 
     }
     off.off();
     // ---------- campeón: Yokozuna, lluvia de cojines ----------
-    const fin = F.rankBy(n, i => P[i].pts * 10 + P[i].wins); const champ = P[fin[0]]; reset(); { let q = 0; P.forEach((p, i) => { if (i === fin[0]) return; const x = (q++ - (n - 2) / 2) * 1.6; p.mon.position.set(x, TOP, -1.9); p.mon.rotation.y = 0; C.act(p.mon, 'wave', 3); }); }
+    const fin = F.rankBy(n, i => P[i].pts * 10 + P[i].wins); const oro = F.primeros(fin);
+    if (oro.length > 1) {
+      reset();
+      const otros = fin.filter(i => !oro.includes(i));
+      for (const fila of [oro, otros]) fila.forEach((i, k) => {
+        P[i].mon.position.set((k - (fila.length - 1)/2)*1.8, TOP, fila === oro ? 0 : -1.9);
+        P[i].mon.rotation.y = 0;
+        if (fila === otros) C.act(P[i].mon, 'wave', 3);
+      });
+      st.look(new TH.Vector3(0, TOP+1, 0), Math.max(5.5, oro.length*2.2/Math.max(.4,st.cam.aspect)), 2.2);
+      st.camP.copy(st.camT);
+      F.celebrar(st, P, fin, 'cheer', 2.5);
+      C.sfx.fan(); A2.applause && A2.applause(); hall.cheer(1.4);
+      await C.banner('¡Empate en el torneo!', 2200, 'cd');
+      tg.rm(); return fin;
+    }
+    const champ = P[fin[0]]; reset(); { let q = 0; P.forEach((p, i) => { if (i === fin[0]) return; const x = (q++ - (n - 2) / 2) * 1.6; p.mon.position.set(x, TOP, -1.9); p.mon.rotation.y = 0; C.act(p.mon, 'wave', 3); }); }
     champ.mon.position.set(0, TOP, 0); champ.mon.rotation.y = 0; st.look(new TH.Vector3(0, TOP + 1, 0), 5.5, 2.2); st.camP.copy(st.camT);
     const belt = new TH.Mesh(new TH.TorusGeometry(.62, .1, 8, 28), new TH.MeshStandardMaterial({ color: 0xffffff, emissive: 0x666655, roughness: .5 })); belt.rotation.x = Math.PI / 2; belt.position.y = .62; champ.mon.add(belt); // cuerda blanca de yokozuna (tsuna)
     C.act(champ.mon, has(champ, 'dance') ? 'dance' : 'cheer', 4); C.sfx.fan(); A2.applause && A2.applause(); hall.cheer(1.4); st.confetti(new TH.Vector3(0, TOP + 4, 0), 70);

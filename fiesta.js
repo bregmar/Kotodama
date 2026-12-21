@@ -83,20 +83,50 @@ const koto = (f, t0, v = .07) => { const a2 = ac(); if (!a2) return; musicTone(f
 const flute = (f, t0, d, v = .035) => { const a2 = ac(); if (!a2) return; const o = a2.createOscillator(), g = a2.createGain(), lf = a2.createOscillator(), lg = a2.createGain(), t = a2.currentTime + t0; o.type = 'sine'; o.frequency.setValueAtTime(f * .985, t); o.frequency.linearRampToValueAtTime(f, t + .12);
   lf.frequency.value = 5.2; lg.gain.value = f * .012; lf.connect(lg).connect(o.frequency); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .15); g.gain.setValueAtTime(v, t + d * .7); g.gain.exponentialRampToValueAtTime(.0005, t + d); o.connect(g).connect(a2.destination); o.start(t); lf.start(t); o.stop(t + d + .05); lf.stop(t + d + .05); };
 const YO = [0, 2, 5, 7, 9]; // escala yo (alegre, típica de canciones japonesas)
+// Frases propias en la escala yo. En Kasuga las campanas contestan al koto.
+// En Zōjō-ji la flauta sigue el giro de los molinillos.
+const frasesNoche = {
+  kasuga: [[5, null, 7, 6, null, 4, null, null], [3, null, 5, null, 7, null, 6, null], [4, 5, null, 7, null, 8, null, null], [6, null, 4, null, 5, null, null, null]],
+  zojoji: [[4, 5, null, 6, 8, null, 7, null], [6, null, 4, 3, 5, null, null, null], [5, 7, null, 8, 9, null, 7, null], [6, null, 3, 4, 5, null, null, null]]
+};
 const music = { on: false, t: null, step: 0, mel: [],
   note: (deg, base = 293.66) => base * Math.pow(2, (YO[((deg % 5) + 5) % 5] + 12 * Math.floor(deg / 5)) / 12),
   // música propia de cada tablero (musica.js, K.MUS); si no hay archivo, queda la melodía sintetizada de siempre
   ext: false, bk: () => { const B = S && G.FZ_BOARDS[S.bi]; return B && B.id; },
-  zona(k) { if (this.on && this.ext && K.MUS) K.MUS.zona(k || this.bk()); },
-  start() { if (this.on) return; if (K.MUS && K.MUS.on && K.MUS.zona(this.bk())) { this.on = true; this.ext = true; return; } this.ext = false; this.on = true; const bpm = 96, sp = 60 / bpm / 2; let deg = 5;
-    this.t = setInterval(() => { if (!ac()) return; const s2 = this.step++, bar = Math.floor(s2 / 8) % 8, beat = s2 % 8;
+  zona(k) {
+    if (!this.on || !K.MUS) return;
+    this.enMini = !!k;
+    K.MUS.zona(k || (this.ext ? this.bk() : null));
+  },
+  start() { if (this.on) return; if (K.MUS && K.MUS.zona(this.bk())) { this.on = true; this.ext = true; return; } this.ext = false; this.on = true;
+    const id = this.bk(), melodia = frasesNoche[id];
+    this.step = 0; this.enMini = false;
+    const bpm = id === 'kasuga' ? 82 : id === 'zojoji' ? 102 : 96, sp = 60 / bpm / 2; let deg = 5;
+    this.t = setInterval(() => { if (!S || document.hidden || this.enMini || G.FZ_CURM || (K.MUS && !K.MUS.on) || !ac()) return; const s2 = this.step++, bar = Math.floor(s2 / 8) % 8, beat = s2 % 8;
+      if (melodia) {
+        if (document.querySelector('#fzov .fz-host, #fzov .fz-recuerdo')) return;
+        const deg = melodia[bar % 4][beat], final = S.rounds - S.round < 3;
+        if (beat === 0 || beat === 4) {
+          const bajo = [0, -2, -1, 0][bar % 4];
+          koto(this.note(bajo + (beat ? 2 : 0)), 0, .042);
+          musicTone(86, 0, .26, 'sine', .073, 53);
+        }
+        if (deg != null) {
+          if (id === 'kasuga' && bar % 2) bell(this.note(deg), 0, sp * 2.5, .044, musicTone);
+          else if (id === 'zojoji' && bar >= 4 && beat % 2 === 0) flute(this.note(deg), 0, sp * 1.75, .047);
+          else koto(this.note(deg), 0, .052);
+        }
+        if (final && (beat === 3 || beat === 6)) musicTone(125, 0, .16, 'sine', .065, 82);
+        if (final && beat === 7) bell(this.note(8 + bar % 3), 0, .29, .028, musicTone);
+        return;
+      }
       if (beat === 0 || beat === 4) { musicTone(73.4, 0, .35, 'sine', .14, 55); } if (beat === 6 && bar % 2) musicTone(110, 0, .2, 'sine', .07, 80); // taiko suave
       if (beat % 2 === 0) koto(this.note([0, 2, 3, 1, 0, 3, 2, 4][bar] - 5 + (beat === 4 ? 2 : 0)), 0, .05); // bajo del koto
       if (bar < 4) { if (Math.random() < .62) { deg = Math.max(3, Math.min(11, deg + [-2, -1, -1, 1, 1, 2, 0][ri(7)])); koto(this.note(deg), 0, .06); } }
       else if (beat === 0 || beat === 3 || beat === 6) { deg = Math.max(4, Math.min(10, deg + [-1, 1, 2, -2][ri(4)])); flute(this.note(deg) * 2, 0, sp * (beat === 6 ? 2 : 3) * .95); }
       if (beat === 7 && bar === 7) bell(1175, 0, .8, .03, musicTone);
     }, sp * 1000); },
-  stop() { if (this.ext && K.MUS) K.MUS.zona(null); this.ext = false; this.on = false; clearInterval(this.t); } };
+  stop() { if (K.MUS) K.MUS.zona(null); this.ext = false; this.on = false; clearInterval(this.t); } };
 const jingle = (k) => { try { K.MUS && K.MUS.jingle(k); } catch (e) { } };
 
 // ---------- piezas 3D: la criatura (GLB con cuerpo flexible) o su dibujo ----------
@@ -170,7 +200,18 @@ const sunFollow = (sun, at) => { const TH = T(); if (!SUN_B) { const z = new TH.
 // los huesos sobre el resultado anterior y el cuadro dibujado dependía de en qué orden corrían. Ahora hay un solo paso por cuadro
 // (mixStep), el tablero lo llama justo antes de dibujar (pose y dibujo del mismo instante) y el bucle propio solo cubre otras pantallas.
 const MIX = new Set(); let mixT = 0, mixRun = false;
-const mixStep = (t) => { if (t === mixT) return; const dt = Math.max(0, Math.min(.05, mixT ? (t - mixT) / 1000 : 0)); mixT = t; const now = performance.now(); MIX.forEach(a => { if (now - a.seen < 300) a.tick(dt); else if (a.seen && now - a.seen > 60000) MIX.delete(a); }); };
+const mixStep = t => {
+  if (t === mixT) return;
+  const dt = Math.max(0, Math.min(.05, mixT ? (t - mixT) / 1000 : 0));
+  mixT = t;
+  const now = performance.now();
+  MIX.forEach(a => {
+    // onBeforeRender lo registra de nuevo cuando vuelve a verse. Retirarlo
+    // al dejar de animarlo evita retener durante un minuto toda su malla.
+    if (now - a.seen < 300) a.tick(dt);
+    else MIX.delete(a);
+  });
+};
 const mixLoop = (t) => { mixStep(t); if (MIX.size) requestAnimationFrame(mixLoop); else { mixRun = false; mixT = 0; } };
 const mixOn = (A) => { if (!MIX.has(A)) MIX.add(A); if (!mixRun) { mixRun = true; requestAnimationFrame(mixLoop); } };
 // Costuras: los vértices repetidos en la misma posición (bordes de la textura) reciben el mismo peso, y en la frontera entre
@@ -182,9 +223,9 @@ const seam = (g, si, sw, H, B, xHip, noCut, armsOnly = false) => { const side = 
   const nb = Array.from({ length: m }, () => new Set()), ix = g.index; const tri = ix ? ix.count : n;
   for (let t = 0; t + 2 < tri; t += 3) { const a = wid[ix ? ix.getX(t) : t], b = wid[ix ? ix.getX(t + 1) : t + 1], c = wid[ix ? ix.getX(t + 2) : t + 2]; nb[a].add(b).add(c); nb[b].add(a).add(c); nb[c].add(a).add(b); }
   const top = (M) => { let d = -1, dw = -1; M.forEach((w, b) => { if (w > dw) { dw = w; d = b; } }); return d; }; const rigidHead = (M) => top(M) === H && (M.get(H) || 0) >= .999 * [...M.values()].reduce((a, b) => a + b, 0);
-  // El bajo del kimono y la base de Komaun comparten triángulos entre
+  // Los bajos de los kimonos y las bases de Komaun y Fénix comparten triángulos entre
   // ambos pies. Permitir que el fundido atraviese solo esas uniones.
-  const joined = noCut && (PJK === 'geisha' || PJK === 'komaun');
+  const joined = noCut && (PJK === 'geisha' || PJK === 'komaun' || PJK === 'monje' || PJK === 'fenix');
   const lower = joined && B.map(b => /Leg|Foot|Toe/.test(b.name));
   let cur = W; for (let it = 0; it < 8; it++) { const nx = cur.map((M, v) => { if (rigidHead(M) || !nb[v].size) return M; const d = top(M); const sd = side(d), leg = joined && lower[d];
       const ok = [...nb[v]].filter(u => {
@@ -193,12 +234,40 @@ const seam = (g, si, sw, H, B, xHip, noCut, armsOnly = false) => { const side = 
       }); let edge = false; ok.forEach(u => { if (top(cur[u]) !== d) edge = true; }); // Una muñeca puede tener el mismo hueso dominante a ambos lados de una
       // arista pero pasar de 100% antebrazo a 50% cadera en un solo triángulo.
       // Difundir también esa transición sin cruzar de un lado al otro.
-      if (armsOnly && !/Arm|Hand/.test(B[d]?.name) && !ok.some(u => /Arm|Hand/.test(B[top(cur[u])]?.name))) return M;
+      if (armsOnly && !leg && !/Arm|Hand/.test(B[d]?.name) && !ok.some(u => /Arm|Hand/.test(B[top(cur[u])]?.name))) return M;
       if (!edge && (!ok.length || (!leg && !/Arm|Hand/.test(B[d]?.name)) || (M.size === 1 && !ok.some(u => cur[u].size > 1)))) return M;
       const sum = new Map(), tot = [...M.values()].reduce((a, b) => a + b, 0) || 1; const mix = leg ? .72 : .5;
       M.forEach((w, b) => sum.set(b, w / tot * (1 - mix)));
       const k = mix / ok.length;
       ok.forEach(u => { const U = cur[u], tu = [...U.values()].reduce((a, b) => a + b, 0) || 1; U.forEach((w, b) => sum.set(b, (sum.get(b) || 0) + w / tu * k)); }); return sum; }); cur = nx; }
+  // La túnica de Monje llega a los tobillos. En el centro del bajo
+  // quedaban vértices gobernados por una puntera y otros por la rodilla
+  // contraria. Repartir la tela de forma continua sobre las dos piernas.
+  if (PJK === 'monje') {
+    const ids = ['RightLeg', 'LeftLeg', 'RightFoot', 'LeftFoot'].map(name => B.findIndex(b => b.name === name));
+    if (ids.every(i => i >= 0)) {
+      const listo = new Uint8Array(m);
+      const curva = u => { const t = Math.max(0, Math.min(1, u)); return t * t * (3 - 2 * t); };
+      for (let i = 0; i < n; i++) {
+        const v = wid[i];
+        if (listo[v]) continue;
+        listo[v] = 1;
+        const y = pos.getY(i), x = pos.getX(i);
+        const tela = curva((-.58 - y) / .24) * curva((y + 1.01) / .11) * curva((.39 - Math.abs(x)) / .22);
+        if (!tela) continue;
+        const izq = curva((x + .35) / .70), pie = .16 * curva((-.78 - y) / .13);
+        const M = cur[v], suma = [...M.values()].reduce((a, b) => a + b, 0) || 1;
+        let total = 0;
+        M.forEach((w, b) => {
+          if (lower[b]) total += w / suma;
+          M.set(b, (lower[b] ? 1 - tela : 1) * w / suma);
+        });
+        if (!total) continue;
+        const partes = [(1 - izq) * (1 - pie), izq * (1 - pie), (1 - izq) * pie, izq * pie];
+        ids.forEach((b, j) => M.set(b, (M.get(b) || 0) + partes[j] * tela * total));
+      }
+    }
+  }
   for (let i = 0; i < n; i++) { const M = cur[wid[i]], arr = [...M.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4), tot = arr.reduce((a, e) => a + e[1], 0) || 1; while (arr.length < 4) arr.push([0, 0]);
     si.setXYZW(i, arr[0][0], arr[1][0], arr[2][0], arr[3][0]); sw.setXYZW(i, arr[0][1] / tot, arr[1][1] / tot, arr[2][1] / tot, arr[3][1] / tot); }
   // triángulos que unen el pie izquierdo con el derecho (piezas pegadas en el modelo): se quitan para que no se estire una «membrana» al caminar
@@ -247,6 +316,10 @@ const pjFix = (m) => { const TH = T(), rest = []; let mi = 0; const ckBase = PJK
     if (o.userData.keepW) { pjMemo(ck, o.geometry, () => armW(o)); B.forEach((b, i) => rest.push([b, b.quaternion.clone(), grp[i], b.position.clone(), b.scale.clone()])); return; } // el GLB ya viene re-pesado a mano (samurái): solo se guarda la pose de reposo
     const g = o.geometry, pos = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, v = new TH.Vector3();
     pjMemo(ck, g, () => {
+    // En estas manos los dedos llegan más lejos del último hueso de lo
+    // que supone la tolerancia general. Si pasan los límites de hombro,
+    // cabeza y espalda, conservar sus pesos en lugar de pegarlos al torso.
+    const radioMano = /^(mono|yukata|abuelo|geisha|neko|shafu|kodama|raijin|kappa|buda)$/.test(PJK) ? .5 : .06;
     const yN = bp[N >= 0 ? N : H].y, yH = bp[H].y, cut = (yN + yH) / 2, yHip = bp[HP].y, zHip = bp[HP].z, span = Math.max(.05, yN - yHip);
     const segD = (p, a, b) => { const ab = b.clone().sub(a), t = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / (ab.lengthSq() || 1))); return p.distanceTo(a.clone().addScaledVector(ab, t)); };
     const chain = (i) => { const out = []; let b = B[i]; while (b && b.parent && b.parent.isBone && /Arm|Hand|Shoulder|Leg|Foot|Toe/.test(b.parent.name)) b = b.parent; const walk = (x) => { const ix = B.indexOf(x); x.children.filter(c => c.isBone).forEach(c => { const jc = B.indexOf(c); if (ix >= 0 && jc >= 0 && bp[jc].z > zHip - .2) out.push([bp[ix], bp[jc]]); walk(c); }); }; walk(b); return out; };
@@ -260,7 +333,7 @@ const pjFix = (m) => { const TH = T(), rest = []; let mi = 0; const ckBase = PJK
       const gr = grp[d];
       if (LOW.length && v.y < lowY) { let bj = -1, bd = 9; const vs = v.x - xHip; for (const j of LOW) { if (v.z < backZ(j) - .2) continue; if (Math.abs(vs) > .03 && Math.sign(bp[j].x - xHip) !== Math.sign(vs) && Math.abs(bp[j].x - xHip) > .02) continue; /* pie del otro lado nunca: el auto-esqueleto a veces deja un hueso de pie fuera de lugar y la pezuña se partía */ const dd = v.distanceTo(bp[j]); if (dd < bd) { bd = dd; bj = j; } } if (bj >= 0 && bd < .32 && (grp[d] !== 'arm' || v.distanceTo(bp[d]) > bd + .05)) { set(i, bj, 1); continue; } } // pie que el esqueleto automático pegó a la cadera: va con el hueso de pierna más cercano
       if (gr === 'leg' && v.y < kneeY(d) + .03 && v.z > backZ(d) - .2 && near(v, d) < .2) continue; // de la rodilla para abajo (espinilla, pie, dedos) siempre con su pierna: antes el pie se quedaba pegado a la cadera y se aplastaba
-      if ((gr === 'arm' || gr === 'leg') && (gr === 'leg' || armOut(v, d)) && v.y < cut + .02 && near(v, d) < (gr === 'arm' ? (/Hand/.test(B[d].name) ? .06 : PJW ? .2 : .13) : .15) && v.z > zHip - .2 && (gr === 'arm' || v.z > backZ(d) - .07)) continue; // brazos y piernas: solo cerca de su hueso
+      if ((gr === 'arm' || gr === 'leg') && (gr === 'leg' || armOut(v, d)) && v.y < cut + .02 && near(v, d) < (gr === 'arm' ? (/Hand/.test(B[d].name) ? radioMano : PJW ? .2 : .13) : .15) && v.z > zHip - .2 && (gr === 'arm' || v.z > backZ(d) - .07)) continue; // brazos y piernas: solo cerca de su hueso
       if (v.y >= cut + .03) { set(i, H, 1); continue; } // cabeza rígida (orejas, cuernos, pelo); cuello, columna y cabeza quedan en reposo: el cuerpo entero es un bloque que sigue la cadera, y la cola no se rompe
       if (v.y >= cut - .05) { const t = (v.y - (cut - .05)) / .08; set(i, H, t, SP, 1 - t); continue; } // cuello suave
       const t = Math.max(0, Math.min(1, (v.y - yHip) / span)); set(i, SP, t, HP, 1 - t); } // torso y cola
@@ -295,7 +368,8 @@ const armRange = (model, clip) => {
 const relax = (rest, range = 1, victoria = 0) => { for (const r of rest) { const [b, q, gr, p0, s0] = r; const k = r[5] != null ? r[5] : (r[5] = rest.cc0 ? RELAX0(b, gr) : RELAX(b, gr, rest.auto));
     if (!r[6]) { r[6] = b.quaternion.clone(); r[7] = b.quaternion.clone().set(9, 9, 9, 9); } if (b.quaternion.equals(r[7])) b.quaternion.copy(r[6]); else r[6].copy(b.quaternion); const normal = gr === 'arm' ? 1 - (1 - k) * range : k;
     const propio = victoria > 0 && /^(Left|Right)(ForeArm|Arm|UpLeg|Leg|Foot)$/.test(b.name);
-    b.quaternion.slerp(q, propio ? normal * (1 - victoria) : normal); r[7].copy(b.quaternion); if (k === 1 || !rest.cc0 && (gr === 'head' || /^Spine/.test(b.name))) { b.position.copy(p0); b.scale.copy(s0); } else if (gr !== 'torso') b.scale.copy(s0); } };
+    const reposo = propio ? (gr === 'arm' ? 1 - rest.amplitud : 0) : normal;
+    b.quaternion.slerp(q, normal + (reposo - normal) * victoria); r[7].copy(b.quaternion); if (k === 1 || !rest.cc0 && (gr === 'head' || /^Spine/.test(b.name))) { b.position.copy(p0); b.scale.copy(s0); } else if (gr !== 'torso') b.scale.copy(s0); } };
 const FAN = G.FZ_FAN = { s: .16, p: [.06, .02, .05], r: [0, 0, -1.8] }; // tamaño, posición y giro en la mano (medidos con fotos de prueba)
 // abanico sensu de la geisha (el modelo 3D salió sin él): papel rojo con varillas doradas y flores de cerezo, en su mano derecha
 const pjFan = (m, h) => { const TH = T(); let hb = null; m.traverse(o => { if (!hb && o.isBone && /RightHand$/.test(o.name)) hb = o; }); if (!hb) return;
@@ -408,6 +482,10 @@ const pjMon = async (k, h) => {
     pv.rotation.y = yaw0 + yaw;
   };
   const victorias = new Set([acts.triunfoL, acts.triunfoR, acts.orgullo].filter(Boolean));
+  // Mangas y muñecas con vértices compartidos con el torso. Al subir el
+  // puño preservamos la flexión de piernas, pero moderamos el brazo.
+  rest.amplitud = ({ mono: .71, yukata: .77, abuelo: .72, shafu: .75, buda: .78,
+    monje: .76, fenix: .71, geisha: .67, neko: .83, kodama: .77, raijin: .80, kappa: .82 })[k] || 1;
   const ranges = new Map();
   for (const n in acts) ranges.set(acts[n], armRange(k, n));
   const ONCE = { jump: 2.2, cheer: 2.4, wave: 2.4, bow: 2.6, fall: 2.3, dance: 4, banzai: 2.4, fist: 2.4, spin: 1.9, dizzy: 2, throw: 1.3, punch: .9, hurt: .9, push: 1.5 };
@@ -647,8 +725,46 @@ class Stage {
       const lt = rem > 4 ? Math.min((rem - 4) * .3, 8) : 0; this._lift += (lt - this._lift) * (1 - Math.exp(-dt * (lt > this._lift ? 3 : 1.6)));
       if (this._la.distanceToSquared(A) > 900) this._la.copy(A); else this._la.lerp(A, 1 - Math.exp(-dt * 6.5)); }
     (this._cp || (this._cp = new TH.Vector3())).copy(P); this.cam.position.copy(P); this.cam.position.y += this._lift; this.cam.lookAt(this._la); }
-  look(at, dist = 12, h = 10, side = 0) { this.camAt.lerp(at, 1); const o = this.orb && this.orbOn ? this.orb : null, z = o ? o.zoom : 1, y = o ? o.yaw : 0, dd = dist * (this.portrait ? 1.3 : 1) * z, hh = h * (this.portrait ? 1.25 : 1) * z * (o ? o.tilt : 1);
-    this.camT.set(at.x + side * Math.cos(y) + Math.sin(y) * dd, at.y + hh, at.z + Math.cos(y) * dd - side * Math.sin(y)); this._last = [at.clone(), dist, h, side]; }
+  look(at, dist = 12, h = 10, side = 0, ruta = false) { this.camAt.lerp(at, 1); const o = this.orb && this.orbOn ? this.orb : null, z = o ? o.zoom : 1, y = o ? o.yaw : 0, dd = dist * (this.portrait ? 1.3 : 1) * z, hh = h * (this.portrait ? 1.25 : 1) * z * (o ? o.tilt : 1);
+    this.camT.set(at.x + side * Math.cos(y) + Math.sin(y) * dd, at.y + hh, at.z + Math.cos(y) * dd - side * Math.sin(y)); this._last = [at.clone(), dist, h, side, ruta];
+    if (ruta && this.calm && this.calm() && localStorage.kFzCam !== '0') this.despejarRuta();
+  }
+  despejarRuta() {
+    const a = this.camAt, c = this.camT;
+    // En el zoom más próximo dejar espacio sobre la cabeza, bajo las tarjetas.
+    // Mantener el ángulo elegido y la distancia habitual cuando ya hay margen.
+    const largo = c.distanceTo(a), minimo = this.portrait ? 5.3 : 6.8;
+    if (largo < minimo && largo > .01) c.sub(a).multiplyScalar(minimo / largo).add(a);
+    const suelo = S?.scn?.ground || S?.groundAt;
+    if (!suelo || !Number.isFinite(c.y)) return;
+    // Las decoraciones ya se apartan. En una ladera subir el destino de la
+    // cámara (no el jugador) y dejar que camStep suavice la subida y la salida.
+    // Reutilizar el sondeo mientras la línea de visión apenas se desplaza.
+    const ant = this._relieve;
+    if (ant && ant.suelo === suelo && ant.a.distanceToSquared(a) < .04 && ant.c.distanceToSquared(c) < .04) {
+      c.lerp(a, ant.retraer); c.y += ant.subida;
+      return;
+    }
+    const dx = c.x - a.x, dz = c.z - a.z;
+    const alcance = Math.hypot(dx, dz);
+    const n = Math.max(8, Math.min(18, Math.ceil(alcance / .65)));
+    let alto = c.y;
+    for (let i = 1; i <= n; i++) {
+      const k = i / n, y = suelo(a.x + dx * k, a.z + dz * k);
+      // Reservar margen para las casillas y barandillas sobre la ladera.
+      const margen = Math.min(1.1, .36 * alcance * k);
+      if (Number.isFinite(y)) alto = Math.max(alto, a.y + (y + margen - a.y) / k);
+    }
+    const mem = this._relieve || (this._relieve = { a: a.clone(), c: c.clone() });
+    mem.a.copy(a); mem.c.copy(c); mem.suelo = suelo;
+    // En una pared muy empinada acercar el eje al jugador para no
+    // alejarlo de la pantalla al intentar rebasar la cima.
+    mem.retraer = alto > c.y + 7 ? 1 - (c.y + 7 - a.y) / (alto - a.y) : 0;
+    const destino = Math.min(c.y + 7, alto);
+    c.lerp(a, mem.retraer);
+    mem.subida = destino - c.y;
+    c.y += mem.subida;
+  }
   orbit(dx, dz, dt = 0) { const o = this.orb = this.orb || { yaw: 0, zoom: 1, tilt: 1 }; o.yaw += dx; o.zoom = Math.max(.5, Math.min(1.8, o.zoom * dz)); o.tilt = Math.max(.45, Math.min(1.6, o.tilt + dt)); if (this._last) this.look(...this._last); }
   dispose() { this.dead = true; upTrack = null; this.lk && this.lk.dispose(); removeEventListener('resize', this.resize); try { this.r.dispose(); this.r.forceContextLoss && this.r.forceContextLoss(); } catch (e) { } this.r.domElement.remove(); }
 }
@@ -796,11 +912,11 @@ const spot = (i, at) => { const n = S.pl.filter((p) => p.pos === at && !p.out).l
 const tileY = (at) => S.tiles[at] ? S.tiles[at].g.position.y : 0;
 // plataforma de salida (fiesta-salida.js): quien no ha tirado su primer dado espera en su círculo, fuera del tablero
 const placeAll = () => S.pl.forEach((p, i) => { if (p.out && (!S.lobby || p.pos !== S.startAt || !S.lobby.slots[i])) p.out = 0; if (p.out) { p.obj.position.copy(S.lobby.slots[i]); return; } const q = S.pts[p.pos], [dx, dz] = spot(i, p.pos); p.obj.position.set(q.x + dx, .3 + tileY(p.pos), q.z + dz); });
-const focus = (i, h = 7.6, d = 9.2) => { const p = S.pl[i], k = S.st.portrait ? .78 : 1; S.st.look(p.obj.position.clone(), d * k, h * k); };
+const focus = (i, h = 7.6, d = 9.2) => { const p = S.pl[i], k = S.st.portrait ? .78 : 1; S.st.look(p.obj.position.clone(), d * k, h * k, 0, true); };
 const angTo = (a, b) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d; };
 const faceTo = (o, x, z, ms = 280) => { const a0 = o.rotation.y, a1 = angTo(a0, Math.atan2(x - o.position.x, z - o.position.z)); return S.st.tween(ms, (k) => { o.rotation.y = a0 + (a1 - a0) * k; }); };
 // personaje con esqueleto: camina/corre de casilla en casilla, rodea a quien está en el camino
-const walkCam = () => S.st.portrait ? [6.6, 5.4, 2.2] : [8.4, 6.2, 3.4];
+const walkCam = () => S.st.portrait ? [6.6, 5.4, 2.2, true] : [8.4, 6.2, 3.4, true];
 // ---------- nubecita para viajar por el tablero (pedido de Mario: sin caminar) ----------
 // nube propia estilo kintoun: bolitas color crema con remolino dorado y carita; al llegar se esfuma y el personaje cae en su casilla
 const LIFT = 1.15;
@@ -1679,10 +1795,69 @@ const revBack = async (i) => { const p = S.pl[i]; const back = Math.min(3, p.his
     if (k+1 < back) badge.userData.set(back-k-1);
   }
   badge?.userData.off(); S._wNx = null; if (S && p.obj && p.obj.userData.ride) await cloudOff(i); placeAll(); };
+// Al pasar el turno, un vecino mira a quien va a tirar y recibe una
+// reverencia. Sucede dentro del rótulo, sin consumir azar de la partida.
+const ultimoSaludo = new WeakMap();
+const saludoVecino = i => {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const partida = S, st = S.st, jugador = S.pl[i].obj;
+  const libre = o => o && o.visible && o.parent === st.s && !o.userData.ride &&
+    !o.userData.flyer && !o.userData.gaze && o.userData.anim && o.userData.anim()[0] === 'idle';
+  if (!libre(jugador)) return;
+  const a = jugador.position;
+  const anterior = ultimoSaludo.get(partida);
+  ultimoSaludo.delete(partida);
+  let vecino, dist = 3.6;
+  for (const { obj } of partida.pl) {
+    if (obj === jugador || !libre(obj) || Math.abs(obj.position.y - a.y) > .6) continue;
+    if (anterior && anterior.includes(jugador) && anterior.includes(obj)) continue;
+    const dx = obj.position.x - a.x, dz = obj.position.z - a.z;
+    const d = Math.hypot(dx, dz);
+    // Si uno quedaría de espaldas incluso después de girarse, esperar a otro encuentro.
+    const frente = (o, x, z) => x * Math.sin(o.rotation.y) + z * Math.cos(o.rotation.y);
+    if (frente(jugador, dx, dz) < -.48 * d || frente(obj, -dx, -dz) < -.48 * d) continue;
+    if (d > .85 && d < dist) { vecino = obj; dist = d; }
+  }
+  if (!vecino) return;
+  ultimoSaludo.set(partida, [jugador, vecino]);
+  const gesto = (o, otro, demora) => {
+    const u = o.userData, inicio = o.rotation.y, mirada = u.gaze;
+    const rumbo = Math.atan2(otro.position.x - o.position.x, otro.position.z - o.position.z);
+    const limite = partida.fastCpu ? .53 : .78;
+    const giro = Math.max(-limite, Math.min(limite, angTo(inicio, rumbo) - inicio));
+    const formal = ['samurai', 'monje', 'geisha'].includes(u.pj);
+    let angulo = inicio, ojos = mirada, sonrisa = false;
+    return t => {
+      const k = Math.max(0, (t - demora) / (1 - demora));
+      const vuelta = ease(Math.min(1, k / .31, (1 - k) / .33));
+      if (!sonrisa && k > .14 && k < .5) {
+        sonrisa = true;
+        if (u.mood) u.mood('smile', .48 * RIT());
+      }
+      // Si otra acción toma el control, respetar sus valores.
+      if (o.rotation.y === angulo) o.rotation.y = angulo = inicio + giro * vuelta;
+      if (u.gaze === ojos) {
+        const fase = Math.max(0, Math.min(1, (k - .19) / .55));
+        const cabeceo = Math.sin(Math.PI * fase) ** 2;
+        u.gaze = ojos = t === 1 ? mirada : (formal ? -.48 : -.32) * cabeceo;
+      }
+    };
+  };
+  const anima = gesto(vecino, jugador, 0), responde = gesto(jugador, vecino, .21);
+  let activo = true;
+  const termina = () => { if (activo) { activo = false; anima(1); responde(1); } };
+  st.tween(1060, (_, t) => {
+    if (!activo) return;
+    if (t === 1 || S !== partida || S.cur !== i || jugador.parent !== st.s || vecino.parent !== st.s) return termina();
+    anima(t); responde(t);
+  });
+  return termina;
+};
 const turnOf = async (i) => {
   S.cur = i; S.who = i; S.miInfo = null; hud(); const p = S.pl[i]; focus(i); S.fastCpu = p.kind !== 'human' && !S.test && !(G.FZ_RITMO && G.FZ_RITMO.off());
   if (K.VOZ) setTimeout(() => S && K.VOZ.pl(p, 'turno'), 250); /* «My turn!», «Okay!»… con su voz (voces.js) */
-  await banner(`<span class="dot" style="background:${COLS[i]}"></span> Turno de <b>${esc(p.name)}</b>`, 1000, 'nb');
+  const finSaludo = saludoVecino(i);
+  try { await banner(`<span class="dot" style="background:${COLS[i]}"></span> Turno de <b>${esc(p.name)}</b>`, 1000, 'nb'); } finally { if (finSaludo) finSaludo(); }
   const nd = await useItem(i); if (!S) return;
   const { n, num } = await rollDice(i, nd);
   if (!S || !num) return; await walk(i, n, num); if (!S) return; if (num.userData.dice) { const dd = num.userData.dice; num.userData.dice = null; await diceAway(dd); } if (n <= 0) num.userData.off(); placeAll();
@@ -1825,8 +2000,13 @@ const host = async (lines, at) => {
     if (lines[li]?.stamp) box.insertAdjacentHTML('beforeend', tourStamp(lines[li].stamp));
     // Mario (2026-12-17): Tanuki «habla» con sonidos de animalito mientras el texto aparece letra por letra; tocar completa el texto y la explicación se puede saltar
     const pe = box.querySelector('.fz-hb p'), tn = [], wk = document.createTreeWalker(pe, NodeFilter.SHOW_TEXT); while (wk.nextNode()) { tn.push([wk.currentNode, wk.currentNode.textContent]); wk.currentNode.textContent = ''; }
-    const V = G.FZ_JUICE && G.FZ_JUICE.tanuki; let typing = true, ci = 0, si = 0; V && V.hi(); RG && RG.talk(true);
-    (async () => { for (const [nd, tx] of tn) { for (let k = 0; k < tx.length && typing; k++) { nd.textContent = tx.slice(0, k + 1); const ch = tx[k]; if (V && /[\p{L}]/u.test(ch) && ci++ % 3 === 0 && ci < 60) V.syl(tx.slice(k, k + 12)); if (RG) { if (/[\p{L}]/u.test(ch) && si++ % 4 === 0) RG.syl(ch); else if (/[!?.]/.test(ch)) RG.accent(ch); } await sleep(/[.,!?…]/.test(ch) ? 110 : 24); } nd.textContent = tx; } typing = false; RG && RG.talk(false); })();
+    const V = G.FZ_JUICE && G.FZ_JUICE.tanuki; let typing = true, ci = 0; V && V.hi(); RG && RG.talk(true);
+    (async () => { for (const [nd, tx] of tn) { for (let k = 0; k < tx.length && typing; k++) { nd.textContent = tx.slice(0, k + 1); const ch = tx[k];
+      if (/[\p{L}]/u.test(ch) && ci++ % 3 === 0 && ci < 60) {
+        if (V) V.syl(tx.slice(k, k + 12));
+        if (RG) RG.syl(tx.slice(k, k + 3));
+      } else if (RG && /[!?.]/.test(ch)) RG.accent(ch);
+      await sleep(/[.,!?…]/.test(ch) ? 110 : 24); } nd.textContent = tx; } typing = false; RG && RG.talk(false); })();
     const res = await new Promise(r => { const go = () => { if (Date.now() - t0 < 250) return; if (typing) { typing = false; tn.forEach(([nd, tx]) => { nd.textContent = tx; }); return; } r(0); }, t0 = Date.now(); box.querySelector('.fz-hb button').onclick = (e) => { e.stopPropagation(); go(); }; box.querySelector('.fz-hb').onclick = go; const sk = box.querySelector('.fz-hskip'); if (sk) sk.onclick = (e) => { e.stopPropagation(); typing = false; r(1); }; });
     typing = false; if (res === 1) { tone(700, 0, .1, 'sine', .06, 400); if (gi > li && !lastOne) { lastOne = true; li = gi - 1; talk = 0; continue; } break; } if (lastOne) break; talk = 0; }
   box.remove(); if (RG && TR) { RG.talk(false); RG.look(null); RG.act('bow', 1.1); await sleep(650); TR.sfx('out'); TR.puff(st, pos.clone(), 1.1); await sleep(120); tk.scale.setScalar(.01); TR.leaf(st, pos.clone().add(new TH.Vector3(0, 1.3, 0)), pos.clone().add(new TH.Vector3(-.8, 5, 0)), 600); await sleep(200); }
@@ -2276,7 +2456,11 @@ const csStage = (host) => {
   };
   const clearModel = () => {
     greetAt = 0; style = '';
-    if (cur) { cur.userData.gaze = 0; pose.remove(cur); cur = null; }
+    if (cur) {
+      cur.userData.gaze = 0;
+      if (cur.userData.flyer) { cur.userData.hold = cur.userData.pedestal = false; cur.position.set(0,0,0); pose.scale.setScalar(1); }
+      pose.remove(cur); cur = null;
+    }
     pose.rotation.set(0,0,0); pose.position.y = yaw = tilt = lift = turn = 0;
   };
   const pulse = (age, delay, duration) => {
@@ -2299,9 +2483,23 @@ const csStage = (host) => {
     yaw += ((auto ? Math.sin((now - t0) * .0006) * .28 : 0) - yaw) * (1 - Math.exp(-dt * 7));
     pose.rotation.set(tilt, yaw + turn, 0, 'YXZ');
     pose.position.y = lift;
+    if (u.pedestal) {
+      // El perfil es más largo que la vista frontal. Reservar el espacio
+      // antes de que la cola alcance el borde, incluso al girar muy rápido.
+      const ancho = cam.aspect / cam.zoom;
+      const lateral = Math.abs(Math.sin(root.rotation.y + yaw + turn));
+      const escala = Math.min(1, ancho * .65 / (.58 + .42 * lateral * lateral));
+      pose.scale.setScalar(escala);
+      pose.position.y += .72 * (1 - escala);
+    }
     if (greetAt && now >= greetAt) greet(SIG[u.pj]?.[0] || 'cheer', false);
   };
-  let lw = 0, lh = 0; const size = () => { const w = host.clientWidth || 300, h = host.clientHeight || 300; if (w === lw && h === lh) return; lw = w; lh = h; r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
+  let lw = 0, lh = 0; const size = () => { const w = host.clientWidth || 300, h = host.clientHeight || 300; if (w === lw && h === lh) return; lw = w; lh = h; r.setSize(w, h, false); cam.aspect = w / h;
+    // Dejar aire bajo la indicación de giro y a los lados del pedestal.
+    const pista = host.closest('.fz-cs') ? Math.min(.22, 38 / h) : 0;
+    cam.zoom = Math.min(1 - pista, cam.aspect / .86);
+    cam.updateProjectionMatrix();
+  };
   const loop = () => {
     if (dead) return;
     requestAnimationFrame(loop); size();
@@ -2323,7 +2521,14 @@ const csStage = (host) => {
     roll: async (c, boom) => { if (PX) { root.userData.want = {}; clearModel(); await PX.roll(); } if (dead) return; boom && boom(); return api.show(c); },
     burst: () => PX && PX.burst(),
     pre: (m) => { if (dead || !m || m.userData.csPre === r) return; try { m.updateMatrixWorld(true); r.compile(m, cam, s); m.userData.csPre = r; } catch (e) { } }, // compila sus sombreadores antes de tocarlo
-    show: async (c) => { const my = {}; root.userData.want = my; const m = await csBuild(c); if (root.userData.want !== my || dead || !m) return; if (m.userData.flyer) m.userData.cap = 1; /* el dragón vuela bajo sobre el pedestal */ clearModel(); PX && PX.dice(false); cur = m; pose.add(m);
+    show: async (c) => { const my = {}; root.userData.want = my; const m = await csBuild(c); if (root.userData.want !== my || dead || !m) return; clearModel(); PX && PX.dice(false); cur = m; pose.add(m);
+      if (m.userData.flyer) {
+        // Centrar el vuelo en el pedestal, también cuando se gira con el mando.
+        m.userData.cap = 1;
+        m.userData.hold = m.userData.pedestal = true;
+        m.position.set(0,.22,-.02);
+        m.userData.snap(1 / 60);
+      }
       if (K.VOZ && c && c.pj) K.VOZ.say(c.pj, 'elige', { cut: true });
       greetAt = performance.now() + 300; return m; },
     act: n => n === 'cheer' ? greet(n, true) : cur && act(cur, n, 3),

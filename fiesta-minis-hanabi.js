@@ -250,6 +250,13 @@ MINI.hanabi = Object.assign({}, old, { noDress: true, n: 'Cuenta Hanabi', e: old
       tg.place(); await sleep(750); }
     // gana quien se acerque más; con «Ayuda» encendida un niño tiene un poco de margen
     const order = F.rankBy(n, i => -Math.max(0, Math.abs(P[i].guess - total[i]) - P[i].ay * .5) - (P[i].guess > total[i] ? .1 : 0)); await sleep(1100);
-    const w = P[order[0]]; act(w.mon, 'dance', 3); HB.shell('kiku', VIVID[order[0]], new TH.Vector3(-xMax * .5, yTop, ZB), { up: .8, big: 1.1 }); HB.shell('botan', VIVID[order[0]], new TH.Vector3(xMax * .5, yTop - 1, ZB), { up: 1, big: 1.1 }); C.sfx.fan && C.sfx.fan(); await sleep(2200);
+    const oro = F.primeros(order);
+    oro.forEach(i => act(P[i].mon, 'dance', 3));
+    const salvas = Math.max(2, oro.length);
+    for (let k = 0; k < salvas; k++) {
+      const x = xMax * ((2*k+1)/salvas-1);
+      HB.shell(k%2 ? 'botan' : 'kiku', VIVID[oro[k%oro.length]], new TH.Vector3(x, yTop-k%2, ZB), { up: k%2 ? 1 : .8, big: 1.1*Math.sqrt(2/salvas) });
+    }
+    C.sfx.fan && C.sfx.fan(); await sleep(2200);
     tg.rm(); return order; } });
 })();

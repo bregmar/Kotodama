@@ -49,7 +49,7 @@ const hn = (x, z) => Math.sin(x * .11 + Math.sin(z * .07) * 2) * .5 + Math.sin(z
 const gpuParts = (n, o) => { const TH = T(), pos = new Float32Array(n * 3), sd = new Float32Array(n);
   for (let k = 0; k < n; k++) { pos[k * 3] = rnd(o.box[0], o.box[1]); pos[k * 3 + 1] = rnd(0, o.h); pos[k * 3 + 2] = rnd(o.box[2], o.box[3]); sd[k] = Math.random(); }
   const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); g.setAttribute('seed', new TH.Float32BufferAttribute(sd, 1));
-  const U = { uT: { value: 0 }, uC: { value: new TH.Color(o.col || 0xffffff) }, uS: { value: o.size || 6 }, uV: { value: o.fall || 1 }, uW: { value: new TH.Vector2(o.wind ? o.wind[0] : 0, o.wind ? o.wind[1] : 0) }, uH: { value: o.h }, uY0: { value: o.y0 || 0 }, uO: { value: o.op || .9 }, uM: { value: o.mode || 0 }, uPR: { value: Math.min(window.devicePixelRatio || 1, 1.75) } };
+  const U = { uT: { value: 0 }, uC: { value: new TH.Color(o.col || 0xffffff) }, uS: { value: o.size || 6 }, uV: { value: o.fall || 1 }, uW: { value: new TH.Vector2(o.wind ? o.wind[0] : 0, o.wind ? o.wind[1] : 0) }, uH: { value: o.h }, uY0: { value: o.y0 || 0 }, uO: { value: o.op || .9 }, uM: { value: o.mode || 0 }, uPR: { value: 1 } };
   const m = new TH.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: o.add ? TH.AdditiveBlending : TH.NormalBlending,
     vertexShader: `attribute float seed; uniform float uT, uS, uV, uH, uY0, uPR; uniform vec2 uW; varying float vA, vR, vSd;
       void main(){ vec3 p = position; float t = uT * (0.6 + seed * 0.8);
@@ -159,7 +159,7 @@ P.buildWorld = async function () {
   const E = this.esc = { upd: [], U: { uT: { value: 0 }, uWk: { value: wx === 'viento' ? 1 : wx === 'tormenta' ? .7 : .15 } }, parts: [], wx, t: 0 };
   const st = { s, upd: { push: (f) => E.upd.push(f) }, cam: this.cam, camAt: new TH.Vector3(), r: this.r, host: this.host, glow: null };
   // sombras: solo la luz del sol, mapa chico, encuadre justo sobre la plataforma
-  const r = this.r; r.shadowMap.enabled = true; r.shadowMap.type = TH.PCFSoftShadowMap;
+  const r = this.r; r.shadowMap.enabled = true; // El renderer usa PCF por defecto.
   let sun = null, hemi = null; s.traverse(o => { if (o.isDirectionalLight && !sun) sun = o; if (o.isHemisphereLight) hemi = o; });
   if (sun) { sun.position.set(-9, 16, 8); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); const c = sun.shadow.camera; c.left = -11; c.right = 11; c.top = 11; c.bottom = -11; c.near = 2; c.far = 45; c.updateProjectionMatrix(); sun.shadow.bias = -.0005; sun.shadow.normalBias = .03; this.sun = sun; }
   // luz de contorno desde atrás con el color del lugar: separa a las criaturas del fondo
@@ -315,7 +315,12 @@ P.buildWeather = function (wx, o) { const TH = T(), s = this.s, E = this.esc;
 
 P.loop = function (now) {
   const E = this.esc; if (E && E.ready && !this.dead) { const t = (now - this.t0) / 1000, dt = Math.min(.1, Math.max(0, t - E.t)); E.t = t; E.U.uT.value = t; const FX = G().FZ_FX; if (FX) FX.T.value = t;
-    for (const p of E.parts) p.userData.U.uT.value = t; for (const f of E.upd) f(t, dt);
+    const ratio = this.r.getPixelRatio();
+    for (const p of E.parts) {
+      p.userData.U.uT.value = t;
+      p.userData.U.uPR.value = ratio;
+    }
+    for (const f of E.upd) f(t, dt);
     if (E.topM) E.topM.emissiveIntensity = (this.th.night ? .45 : .18) * (.85 + .15 * Math.sin(t * 1.3)); }
   return oldLoop.call(this, now);
 };

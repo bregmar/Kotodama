@@ -95,13 +95,14 @@ T.ICON = ICON;
 T.COLS = ['#e8453c', '#ff6fa5', '#ff9b2e', '#3d8bff', '#2fb86a', '#8e6cff', '#00b3b3'];
 
 // «Toca para empezar»: solo al abrir la app (además desbloquea el audio en iOS con el primer toque)
+const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 let started = false;
 T.needsStart = () => !started;
 T.press = (host, go) => {
   const ov = document.createElement('div'); ov.className = 'ti-press'; ov.innerHTML = `<div class="ti-pressbox"><span class="ti-tri"></span>Toca para empezar<span class="ti-tri r"></span></div>`;
   host.appendChild(ov);
   let done = false; const fire = (e) => { if (done) return; done = true; if (e) { e.preventDefault(); e.stopPropagation(); } started = true; try { K.ac() && K.ac().resume(); } catch (x) { }
-    sfx.start(); ov.classList.add('out'); host.classList.add('ti-go'); setTimeout(() => { ov.remove(); go && go(); }, 420); window.removeEventListener('keydown', key); };
+    sfx.start(); ov.classList.add('out'); host.classList.add('ti-go'); setTimeout(() => { ov.remove(); go && go(); }, reduceMotion() ? 0 : 420); window.removeEventListener('keydown', key); };
   const key = (e) => { if (e.key === 'Enter' || e.key === ' ') fire(e); };
   ov.addEventListener('click', fire); window.addEventListener('keydown', key);
 };
@@ -116,8 +117,8 @@ T.bindCards = (root, sel, onPick) => {
     c.addEventListener('pointerdown', () => { ptrDown = true; if (!lock) place(i); setTimeout(() => ptrDown = false, 400); });
     c.addEventListener('focus', () => { if (!lock && !ptrDown) place(i); });
     c.addEventListener('click', (e) => { e.preventDefault(); if (lock) return; lock = true; place(i, true); sfx.select(); c.classList.add('picked');
-      const r = c.getBoundingClientRect(); K.burst && K.burst(r.left + r.width / 2, r.top + r.height * .35, 18);
-      setTimeout(() => { lock = false; c.classList.remove('picked'); onPick(c, i); }, 360); });
+      const r = c.getBoundingClientRect(); !reduceMotion() && K.burst && K.burst(r.left + r.width / 2, r.top + r.height * .35, 18);
+      setTimeout(() => { lock = false; c.classList.remove('picked'); if (c.isConnected) onPick(c, i); }, reduceMotion() ? 0 : 360); });
   });
   const key = (e) => { if (!document.body.contains(root)) return window.removeEventListener('keydown', key); if (document.querySelector('.ov,.modal')) return;
     const cols = Math.max(1, Math.round(root.querySelector(sel).parentElement.clientWidth / (cards[0].offsetWidth + 12)));
@@ -128,16 +129,67 @@ T.bindCards = (root, sel, onPick) => {
 };
 
 // ---------- transición: círculo del color del jugador que cubre y luego descubre ----------
+// Un cambio de pantalla a la vez. El escudo completo impide que un segundo
+// toque atraviese el círculo o confirme una opción que aún no se ve.
+let changing = false;
+const guard = e => {
+  if (e.type === 'keydown' && !['Enter', ' ', 'Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+  if (!changing && !document.querySelector('.kx-hub [data-kx].kx-go')) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+};
+for (const type of ['pointerdown', 'click', 'keydown']) window.addEventListener(type, guard, true);
+const crest = '<svg viewBox="-56 -56 112 112" fill="none" stroke="currentColor">' +
+  '<circle r="51" stroke-width="2"/><circle r="46" opacity=".7"/>' +
+  Array.from({length:5}, (_, i) => `<g transform="rotate(${72*i})"><path fill="currentColor" d="M0 -8 Q-23 -25 -6 -40 L0 -33 L6 -40 Q23 -25 0 -8Z"/><path d="M0 -6V-23" stroke="#9e411c" opacity=".5" stroke-width="2"/><circle cx="17" cy="-23" r="2" fill="currentColor"/></g>`).join('') +
+  '<circle r="5" fill="currentColor"/></svg>';
 T.iris = (x, y, col, mid) => {
-  const R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 20;
-  const ov = document.createElement('div'); ov.className = 'ti-iris'; ov.style.background = col; document.body.appendChild(ov);
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (reduce) { mid(); ov.remove(); return; }
-  sfx.whoosh();
-  ov.animate([{ clipPath: `circle(0px at ${x}px ${y}px)` }, { clipPath: `circle(${R}px at ${x}px ${y}px)` }], { duration: 380, easing: 'cubic-bezier(.6,0,.4,1)', fill: 'forwards' }).onfinish = () => {
-    mid(); const cx = innerWidth / 2, cy = innerHeight / 2, R2 = Math.hypot(cx, cy) + 20;
-    ov.animate([{ clipPath: `circle(${R2}px at ${cx}px ${cy}px)` }, { clipPath: `circle(0px at ${cx}px ${cy}px)` }], { duration: 420, delay: 60, easing: 'cubic-bezier(.6,0,.4,1)', fill: 'forwards' }).onfinish = () => ov.remove();
+  if (changing) return;
+  changing = true;
+  const cover = document.createElement('div');
+  cover.className = 'ti-iris';
+  cover.setAttribute('aria-hidden', 'true');
+  const face = document.createElement('div');
+  face.style.backgroundColor = col || '#342347';
+  let closed = false;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    cover.remove();
+    changing = false;
   };
+  // Si se cancela antes de presentar el primer fotograma, el evento
+  // cancel puede no llegar. La promesa también cubre ese caso.
+  const settle = (a, fn) => {
+    if (a.finished) a.finished.then(fn, fn);
+    else a.onfinish = a.oncancel = fn;
+  };
+  if (reduceMotion() || !face.animate || document.hidden) {
+    try { mid(); } finally { setTimeout(close, 100); }
+    return;
+  }
+  face.innerHTML = crest;
+  cover.appendChild(face);
+  document.body.appendChild(cover);
+  const point = (radius, a, b) => ({ clipPath: `circle(${radius}px at ${a}px ${b}px)` });
+  const full = () => point(Math.hypot(innerWidth, innerHeight) / 2 + 8, innerWidth / 2, innerHeight / 2);
+  const easing = 'cubic-bezier(.45,0,.25,1)';
+  let entered = false;
+  const enter = () => {
+    if (entered) return;
+    entered = true;
+    try { mid(); } catch (e) { close(); throw e; }
+    if (!cover.isConnected || document.hidden) return close();
+    try {
+      const open = face.animate([full(), point(0, innerWidth / 2, innerHeight / 2)], { duration: 290, delay: 48, easing, fill: 'both' });
+      settle(open, close);
+    } catch (e) { close(); }
+  };
+  try {
+    sfx.whoosh();
+    const shut = face.animate([point(0, x, y), full()], { duration: 315, easing, fill: 'both' });
+    settle(shut, enter);
+  } catch (e) { enter(); }
 };
 T.bindMute = () => { const b = document.getElementById('tiMute'); if (!b) return; b.onclick = () => { sfx.on = !sfx.on; try { localStorage.setItem('kotodama_snd', sfx.on ? '1' : '0'); } catch (e) { } b.outerHTML = T.speakerBtn(); T.bindMute(); if (sfx.on) sfx.select(); }; };
 })();

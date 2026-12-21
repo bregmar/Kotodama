@@ -168,19 +168,46 @@ FX.flowers = (st, n, spot, cols) => { const TH = T(); if (!TH.InstancedMesh) ret
 
 // ---------- agua con olas, fresnel, brillo del sol y espuma en la orilla ----------
 // la geometría trae el atributo 'edge' (0 = centro/hondo, 1 = orilla)
-FX.water = (o = {}) => { const TH = T(); const U = { uT: FX.T, uDeep: { value: new TH.Color(o.deep || 0x0f5f8a) }, uShallow: { value: new TH.Color(o.shallow || 0x3fc2d8) }, uSky: { value: new TH.Color(o.sky || 0xcfeaff) }, uSun: { value: new TH.Vector3(.45, .75, .35).normalize() }, uOp: { value: o.op || .86 }, uFoam: { value: o.foam == null ? 1 : o.foam } };
+FX.water = (o = {}, cielo = o.cielo) => { const TH = T(); const U = { uT: FX.T, uDeep: { value: new TH.Color(o.deep || 0x0f5f8a) }, uShallow: { value: new TH.Color(o.shallow || 0x3fc2d8) }, uSky: { value: new TH.Color(o.sky || 0xcfeaff) }, uSun: { value: new TH.Vector3(.45, .75, .35).normalize() }, uOp: { value: o.op || .86 }, uFoam: { value: o.foam == null ? 1 : o.foam } };
+  // Reflejo analítico del cielo del tablero, sin cámara ni textura extra.
+  const reflejo = cielo && cielo.sky && localStorage.kFzAgua !== '0';
+  if (reflejo) {
+    U.uCenit = {value:new TH.Color(cielo.sky[0])};
+    U.uMedio = {value:new TH.Color(cielo.sky[1])};
+    U.uHorizonte = {value:new TH.Color(cielo.sky[2])};
+    U.uLuz = {value:new TH.Color(cielo.sun || 0xfff1db)};
+    if (cielo.sunPos) U.uSun.value.set(...cielo.sunPos).normalize();
+  }
   return new TH.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false,
+    defines: reflejo ? { CIELO_ESTANQUE: 1 } : {},
     vertexShader: `attribute float edge; varying vec3 vP; varying float vE; uniform float uT;
       void main(){ vec4 w = modelMatrix * vec4(position,1.0); w.y += (sin(w.x*.9+uT*1.3)+cos(w.z*1.1+uT*1.1))*.018; vP = w.xyz; vE = edge; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `uniform vec3 uDeep, uShallow, uSky, uSun; uniform float uT, uOp, uFoam; varying vec3 vP; varying float vE;
+      #ifdef CIELO_ESTANQUE
+        uniform vec3 uCenit, uMedio, uHorizonte, uLuz;
+      #endif
       void main(){ vec2 p = vP.xz;
         float a1 = p.x*1.3+uT*.9, a2 = p.y*1.7-uT*1.1, a3 = (p.x+p.y)*2.6+uT*1.7, a4 = (p.x-p.y)*3.4-uT*2.1;
         vec3 n = normalize(vec3(cos(a1)*.16+cos(a3)*.12+cos(a4)*.07, 1.0, cos(a2)*.16+cos(a3)*.12-cos(a4)*.07));
         vec3 V = normalize(cameraPosition - vP); float fr = pow(1.0 - max(dot(n, V), 0.0), 2.5);
         vec3 col = mix(uDeep, uShallow, smoothstep(.35, .95, vE));
         float cau = sin(a1*2.0+sin(a2*1.7))*sin(a2*2.1+sin(a1*1.3)); col += smoothstep(.55, .95, cau) * .10 * (1.0 - vE*.5);
-        col = mix(col, uSky, fr * .55);
-        vec3 H = normalize(V + uSun); float sp = pow(max(dot(n, H), 0.0), 240.0) * 2.2 + pow(max(dot(n, H), 0.0), 40.0) * .12; col += vec3(1.0, .96, .85) * sp;
+        #ifdef CIELO_ESTANQUE
+          vec3 r = reflect(-V, n);
+          vec3 cielo = mix(uHorizonte, uMedio, smoothstep(.02, .43, r.y));
+          cielo = mix(cielo, uCenit, smoothstep(.43, 1., r.y));
+          float velo = smoothstep(.54, .96, dot(r, uSun));
+          col = mix(col, cielo, (.13 + fr * .58) * (1. - .43 * vE));
+          col += uLuz * (.13 * velo * velo);
+        #else
+          col = mix(col, uSky, fr * .55);
+        #endif
+        vec3 H = normalize(V + uSun); float sp = pow(max(dot(n, H), 0.0), 240.0) * 2.2 + pow(max(dot(n, H), 0.0), 40.0) * .12;
+        #ifdef CIELO_ESTANQUE
+          col += uLuz * sp;
+        #else
+          col += vec3(1.0, .96, .85) * sp;
+        #endif
         float f = uFoam * smoothstep(.885, .915, vE) * (1.0 - smoothstep(.935, .97, vE)) * (.5 + .5 * sin(uT*2.2 + p.x*2.7 + p.y*1.9));
         col = mix(col, vec3(1.0), f * .55);
         gl_FragColor = vec4(pow(col, vec3(1.0/2.2)), uOp + f * .2 + fr * .1); }` }); };

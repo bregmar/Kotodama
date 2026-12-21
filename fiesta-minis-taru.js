@@ -208,5 +208,5 @@ MINI.taru = { n: 'Salta los Barriles', e: '🛢️', noFace: true,
       tg.place(); return t >= D; });
     st._fzGo = false; off(); ck.rm(); bars.forEach(o => sc.remove(o.b)); P.forEach(p => { p.stars.visible = false; p.mon.visible = true; }); await C.banner('¡Se acabaron los barriles!', 1000);
     const order = F.rankBy(n, i => P[i].pts * 10000 + P[i].centers * 100 + P[i].best); P.forEach((p, i) => tg.set(i, `<b>${p.pts}</b> · centros ${p.centers}`)); tg.place();
-    const w = P[order[0]]; act(w.mon, 'dance', 3); st.confetti(w.mon.getWorldPosition(V3()).add(V3(0, 2.5, 0)), 60); C.sfx.fan(); await sleep(1600); tg.rm(); return order; } };
+    F.celebrar(st, P, order, 'dance', 2.5); C.sfx.fan(); await sleep(1600); tg.rm(); return order; } };
 })();

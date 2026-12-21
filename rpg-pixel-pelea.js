@@ -78,7 +78,15 @@
     const auto = !!opts.auto; const root = document.createElement('div'); root.className = 'px-root'; document.body.appendChild(root);
     const cv = document.createElement('canvas'); cv.className = 'px-cv'; root.appendChild(cv); const g = cv.getContext('2d');
     let W, H, SC, gy, portrait, BG;
-    const fit = () => { const sw = innerWidth, sh = innerHeight; portrait = sh > sw * 1.1; SC = Math.max(2, Math.round(Math.min(sw, sh) / (portrait ? 200 : 270))); W = Math.ceil(sw / SC); H = Math.ceil(sh / SC); cv.width = W; cv.height = H; cv.style.width = W * SC + 'px'; cv.style.height = H * SC + 'px'; gy = Math.round(portrait ? H * .6 : H * .62); BG = (E.SCENES && E.sceneFor && E.sceneFor(opts.bg || opts.place, W, H, gy)) || sceneBosque(W, H, gy); g.imageSmoothingEnabled = false; place(); };
+    const fit = () => { const sw = innerWidth, sh = innerHeight; portrait = sh > sw * 1.1; SC = Math.max(2, Math.round(Math.min(sw, sh) / (portrait ? 200 : 270)));
+      // En tablet vertical, un jefe de 170 px necesita otro escalón de zoom.
+      // Reservar también alto para su sello y la franja de turnos en horizontal.
+      if (gigante) {
+        const m = META(gigante);
+        const limite = Math.floor(Math.min(sw / (m.w + 100), sh / (m.gy + 128)));
+        SC = Math.min(SC, Math.max(portrait ? 2 : 1, limite), Math.max(1, Math.floor(sw / (m.w + 18))));
+      }
+      W = Math.ceil(sw / SC); H = Math.ceil(sh / SC); cv.width = W; cv.height = H; cv.style.width = W * SC + 'px'; cv.style.height = H * SC + 'px'; gy = Math.round(portrait ? H * .6 : H * .62); BG = (E.SCENES && E.sceneFor && E.sceneFor(opts.bg || opts.place, W, H, gy)) || sceneBosque(W, H, gy); g.imageSmoothingEnabled = false; place(); };
     const B = window.KRPGB; // opts.save: guardado del juego unido (P.rpg.px, rpg-juego.js) y opts.onSave(); sin él, localStorage de la muestra
     const SAVE = opts.save || (() => { try { return JSON.parse(localStorage.kRpgPx || '{}'); } catch (e) { return {}; } })(); SAVE.xp = SAVE.xp || {}; SAVE.seen = SAVE.seen || {}; const store = () => { if (opts.save) { try { opts.onSave && opts.onSave(SAVE); } catch (e) { } return; } try { localStorage.kRpgPx = JSON.stringify(SAVE); } catch (e) { } };
     const FG = { hp: .13, atk: .115, def: .1 }; let foeLv = opts.lv || 0;
@@ -106,7 +114,28 @@
     const FP = [[0, 0], [0, 2], [1, 1], [0, 1], [1, 0]];
     FOES.forEach((f, i) => mk(ST(f) ? f : (i % 2 ? 'jagu' : 'hongo'), 1, FP[i][0], FP[i][1], Math.max(1, foeLv + (i && !opts.lv && opts.from !== 'historia' ? Math.floor(Math.random() * 3) - 1 : 0))));
     // formación: los dos bandos bien separados, carriles en diagonal
-    const place = () => { const cx = W / 2; U.forEach(u => { const dir = u.side ? 1 : -1; const front = portrait ? W * .2 : W * .22, back = portrait ? 24 : 40, st = portrait ? 10 : 22; u.hx = Math.round(cx + dir * (front + u.row * back - (u.col - 1) * st + Math.max(0, ((u.spr && u.spr.meta && u.spr.meta.w) || 72) - 72) * (portrait ? .35 : .15))); u.hy = Math.round(gy + (u.col - 1) * (portrait ? 20 : 25)); if (!u.busy) { u.x = u.hx; u.y = u.hy; } }); };
+    const gigante = U.reduce((mayor, u) => u.side && META(u).w > (mayor ? META(mayor).w : FW) ? u : mayor, null);
+    const place = () => {
+      const cx = W / 2, front = W * (portrait ? .2 : .22);
+      const back = portrait ? 24 : 40, st = portrait ? 10 : 22;
+      const estrecho = gigante && portrait && W < META(gigante).w + 95;
+      U.forEach(u => {
+        const dir = u.side ? 1 : -1, m = META(u);
+        const ancho = Math.max(0, (m.w || FW) - FW);
+        const destino = cx + dir * (front + u.row * back - (u.col - 1) * st + ancho * (portrait ? .35 : .15));
+        // El enemigo mira a la izquierda. Su ancla gx mide el espacio que
+        // requiere a la derecha, incluso si la figura no es simétrica.
+        const izq = u.side ? (m.w || FW) - m.gx : m.gx;
+        const der = u.side ? m.gx : (m.w || FW) - m.gx;
+        u.hx = Math.round(clamp(destino, izq + 5, W - der - 6));
+        u.hy = Math.round(gy + (u.col - 1) * (portrait ? 20 : 25));
+        if (u.side && ancho) {
+          const techo = Math.ceil(98 / SC) + Math.max(m.gy, m.head + 18);
+          u.hy = Math.max(techo, u.hy - (estrecho ? 18 : 0));
+        } else if (!u.side && estrecho) u.hy += 18;
+        if (!u.busy) { u.x = u.hx; u.y = u.hy; }
+      });
+    };
     fit(); addEventListener('resize', fit);
     const heroes = U.filter(u => !u.side);
     // ---------------- HUD
@@ -123,20 +152,36 @@
     turn.setAttribute('aria-live', 'polite');
     hud.appendChild(turn);
     let upcoming = [];
+    // Un aturdimiento consume el turno, pero no adelanta la técnica del jefe.
+    const cicloJefe = 3;
+    const fichaTurno = (celda, u, etiqueta) => {
+      const jefe = u?.boss && !u.stun && E.BOSS?.special?.[u.id];
+      const carga = jefe ? 1 + (u.turns || 0) % cicloJefe : 0;
+      const aviso = u?.stun ? 'Aturdido' : carga === cicloJefe ? 'Especial'
+        : carga ? 'Carga ' + carga + '/' + cicloJefe : '';
+      const titulo = aviso ? etiqueta + ' · ' + aviso : etiqueta;
+      const nombre = u ? u.n : 'Nueva ronda';
+      // Las actualizaciones de vida también llaman a nextTurn. No repetir avisos
+      // al lector de pantalla ni reiniciar la animación si el turno sigue igual.
+      if (celda.firstChild.textContent !== titulo) celda.firstChild.textContent = titulo;
+      if (celda.lastChild.textContent !== nombre) celda.lastChild.textContent = nombre;
+      celda.classList.toggle('enemy', !!u?.side);
+      celda.classList.toggle('px-carga', carga > 0);
+      celda.classList.toggle('px-peligro', carga === cicloJefe);
+      celda.classList.toggle('px-aturdido', !!u?.stun);
+    };
     const showTurn = (a, order) => {
       hud.querySelector('.px-title').hidden = true;
       upcoming = order.slice(order.indexOf(a) + 1);
       turn.innerHTML = '<div><small>Ahora</small><strong></strong></div><div><small>Después</small><strong></strong></div>';
-      turn.firstChild.lastChild.textContent = a.n;
-      turn.firstChild.classList.toggle('enemy', !!a.side);
+      fichaTurno(turn.firstChild, a, 'Ahora');
       hud.querySelectorAll('.px-pc').forEach(e => e.classList.toggle('acting', U[+e.dataset.i] === a));
       nextTurn();
     };
     const nextTurn = () => {
       if (!turn.lastChild) return;
       const next = upcoming.find(u => u.hp > 0 && !u.stun);
-      turn.lastChild.lastChild.textContent = next ? next.n : 'Nueva ronda';
-      turn.lastChild.classList.toggle('enemy', !!next?.side);
+      fichaTurno(turn.lastChild, next, 'Después');
     };
     const upd = () => { nextTurn(); hud.querySelectorAll('.px-pc').forEach(e => { const u = U[+e.dataset.i]; e.querySelector('.px-hpb i').style.width = (u.hp / u.max * 100) + '%'; e.querySelector('.px-kib i').style.width = Math.min(100, u.ki) + '%'; e.querySelector('em').textContent = u.hp + ' / ' + u.max; e.classList.toggle('ko', u.hp <= 0); e.classList.toggle('low', u.hp > 0 && u.hp < u.max * .3); e.classList.toggle('kifull', u.ki >= KCOST); });
       const kz = hud.querySelector('.px-kiz'); kz.querySelector('i').style.width = kizuna + '%'; kz.classList.toggle('full', kizuna >= 100); };
@@ -763,7 +808,13 @@
       if (fase >= 1) acento = null;
       const avance = acento ? Math.min(1, fase * 6) * (1 - fase) ** 2 : 0;
       const focoX = acento ? Math.max(-26, Math.min(26, (acento.x - W / 2) * .28)) : 0;
-      camX += (camGoal + avance * focoX - camX) * Math.min(1, dt * 5); const sx = shake > 0 ? Math.round(rnd(-1, 1) * shake * 3) : 0, sy = shake > 0 ? Math.round(rnd(-1, 1) * shake * 2) : 0; shake = Math.max(0, shake - dt * 2.5);
+      let destinoCam = camGoal + avance * focoX;
+      if (gigante && gigante.hp > 0 && !gigante.busy) {
+        const m = META(gigante);
+        destinoCam = clamp(destinoCam, gigante.x + m.gx + 4 - W, gigante.x - (m.w - m.gx) - 4);
+      }
+      camX += (destinoCam - camX) * Math.min(1, dt * 5);
+      const sx = shake > 0 ? Math.round(rnd(-1, 1) * shake * 3) : 0, sy = shake > 0 ? Math.round(rnd(-1, 1) * shake * 2) : 0; shake = Math.max(0, shake - dt * 2.5);
       g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
       const LAY = BG.L; for (let i = 0; i < LAY.length - 1; i++) { const l = LAY[i]; g.drawImage(l.c, Math.round(-BG.PAD - camX * l.f + sx * l.f), Math.round(sy * l.f)); }
       if (BG.rays !== null) { g.save(); g.globalCompositeOperation = 'lighter'; const sxp = BG.sunX - BG.PAD - camX * .1; for (let i = 0; i < 5; i++) { const a = -.2 + i * .28 + Math.sin(T * .3 + i) * .04; const al = .035 + Math.sin(T * .7 + i * 2) * .015; g.fillStyle = `rgba(${BG.rays || '255,190,120'},${al})`; g.beginPath(); g.moveTo(sxp, BG.sunY); g.lineTo(sxp + Math.cos(a) * H * 2, BG.sunY + Math.sin(a + .9) * H * 2); g.lineTo(sxp + Math.cos(a + .07) * H * 2, BG.sunY + Math.sin(a + .97) * H * 2); g.fill(); } g.restore(); }
@@ -888,14 +939,17 @@
       const POS = { 3: 0, 2: 1, 1: 2, 0: 3 }; for (const b of [0, 1, 2, 3, 4, 5]) { const on = gp.buttons[b] && gp.buttons[b].pressed; if (on && !prevPad[b]) { if (resGo && b < 4) resGo(); else if (tipOn) { if (b < 4) tipOn(); } else if (ring) tap(b < 4 ? 'XYAB'[POS[b]] : null); else if (pick) { if (b < 4) pick(POS[b]); else pick('combo'); } } prevPad[b] = on; } };
     const tween = (d, fn) => new Promise(r => { const t0 = performance.now(); const st = () => { const k = Math.min(1, (performance.now() - t0) / (d * 1000)); fn(k); if (k < 1) requestAnimationFrame(st); else r(); }; st(); });
     const runTo = async (u, x, y, spd = 150) => { u.anim = 'run'; u.busy = 1; const x0 = u.x, y0 = u.y, d = Math.hypot(x - x0, y - y0); u.flip = (x < x0) !== !!u.side && Math.abs(x - x0) > 4;
+      // Si se gira el dispositivo durante la entrada o el regreso, el destino
+      // sigue a la formación que acaba de calcular place().
+      const aCasa = x === u.hx && y === u.hy;
       const zancada = u.boss ? 48 : u.id === 'zumian' ? 28 : 34;
       let apoyo = 0;
       u.paso = 0;
       await tween(Math.max(.15, d / spd), k => {
         // Acelerar y frenar en los extremos sin deslizar los pies en el centro.
         const t = k - Math.sin(k * Math.PI * 2) * .65 / (Math.PI * 2);
-        u.x = x0 + (x - x0) * t;
-        u.y = y0 + (y - y0) * t;
+        u.x = x0 + ((aCasa ? u.hx : x) - x0) * t;
+        u.y = y0 + ((aCasa ? u.hy : y) - y0) * t;
         u.paso = d * t / zancada;
         if (Math.floor(u.paso * 2) > apoyo) {
           apoyo = Math.floor(u.paso * 2);
@@ -1470,7 +1524,7 @@
     // ---------------- bucle
     (async () => { await sleep(300); await encounter(); const boss = U.find(u => u.boss); const BH = K.rpgPx.BOSS; if (boss && BH && BH.onIntro) { try { await BH.onIntro(ctx, boss); } catch (e) { console.warn(e); } BIG.length = 0; DRAW.length = 0; suelo.clear(); dark = 0; } call('¡A pelear!', 'big'); await sleep(1300);
       let round = 0; while (alive(0).length && alive(1).length && round < 40) { round++; if (SEV.length) await storyRound(round); const order = U.filter(u => u.hp > 0).sort((a, b) => b.spd - a.spd);
-        for (const a of order) { if (a.hp <= 0 || !alive(0).length || !alive(1).length) continue; a.kiDone = 0; a.ultOn = false; await tickU(a); if (a.hp <= 0) continue; if (a.guard) a.guard--; if (a.shield) a.shield--; showTurn(a, order); a.sel = 1; if (a.stun) { a.stun = 0; a.sel = 0; call(a.n + ' está aturdido', 'miss'); await sleep(700); continue; } let ch = null; if (!a.side) ch = await showPad(a); else await sleep(a.boss ? 590 : 440); a.sel = 0; if (a.boss) { a.turns = (a.turns || 0) + 1; const sp = K.rpgPx.BOSS && K.rpgPx.BOSS.special && K.rpgPx.BOSS.special[a.id]; if (sp && a.turns % 3 === 0) { try { await sp(ctx, a); } catch (e) { console.warn(e); } BIG.length = 0; DRAW.length = 0; suelo.clear(); dark = 0; upd(); continue; } } await act(a, ch); if (closed) return; } }
+        for (const a of order) { if (a.hp <= 0 || !alive(0).length || !alive(1).length) continue; a.kiDone = 0; a.ultOn = false; await tickU(a); if (a.hp <= 0) continue; if (a.guard) a.guard--; if (a.shield) a.shield--; showTurn(a, order); a.sel = 1; if (a.stun) { a.stun = 0; a.sel = 0; call(a.n + ' está aturdido', 'miss'); await sleep(700); continue; } let ch = null; if (!a.side) ch = await showPad(a); else await sleep(a.boss ? 590 : 440); a.sel = 0; if (a.boss) { a.turns = (a.turns || 0) + 1; const sp = K.rpgPx.BOSS && K.rpgPx.BOSS.special && K.rpgPx.BOSS.special[a.id]; if (sp && a.turns % cicloJefe === 0) { try { await sp(ctx, a); } catch (e) { console.warn(e); } BIG.length = 0; DRAW.length = 0; suelo.clear(); dark = 0; upd(); continue; } } await act(a, ch); if (closed) return; } }
       turn.remove(); hud.querySelectorAll(".acting").forEach(e => e.classList.remove("acting"));
       const win = alive(0).length > 0; if (win) { await sleep(360); if (closed) return; heroes.filter(u => u.hp > 0).forEach(u => { u.anim = 'win'; }); SX.win(); await banner('¡Victoria!', ''); await results(); try { K.rpgM && K.rpgM.onWin && K.rpgM.onWin(U.filter(u => u.side).map(u => u.id)); } catch (e) { } } else await banner('Retirada', '');
       if (opts.selfClose) { await sleep(400); K.rpgPx._close(); } resolveBattle({ win }); })();

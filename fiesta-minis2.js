@@ -214,6 +214,62 @@ const hipGoal = (sc, ar, w, L) => { const FX2 = G.FZ_FX2, C = X(), TH = T(); if 
   const bw = w + 1.8; B.add('box', 0, 4.15, -L, bw, .32, .3, 0xd8262a).add('box', 0, 4.36, -L, bw + .3, .1, .4, 0x2a2a30).add('box', 0, 3.75, -L, bw, .14, .2, 0xfbf8f0);
   for (let k = 0; k < 14; k++) { const x = -bw / 2 + .4 + k * (bw - .8) / 13; B.add('cyl', x, 3.55, -L + .05, .02, .3, .02, 0x3a2a1e).add('sph', x, 3.28, -L + .05, .3, .38, .3, k % 2 ? 0xd42a1e : 0xffd23a).add('cyl12', x, 3.48, -L + .05, .2, .05, .2, 0x2a2a30).add('cyl12', x, 3.08, -L + .05, .2, .05, .2, 0x2a2a30); } // farolitos colgando
   sc.add(B.mesh({ m: { flatShading: false } })); };
+// Fotofinish de Galope Loco. Solo guardamos los últimos instantes de movimiento
+// en la pista, sin vídeo, texturas ni otra escena. El orden ya está decidido.
+const llegada = async (st, P, order, cinta, L) => {
+  const primero = P[order[0]], fin = primero.done;
+  if (fin == null || cinta.length < 2) { await sleep(1200); return; }
+  const C = X(), F = Z(), ganan = order.filter((i,k) => P[i].done != null && order.sc[k] === order.sc[0]);
+  const inicio = Math.max(cinta[0].t, fin - .48);
+  if (inicio >= fin) { await sleep(1200); return; }
+  const placa = document.createElement('div');
+  placa.className = 'fz-repeticion-meta';
+  placa.style.cssText = 'position:absolute;left:50%;top:9%;transform:translateX(-50%);display:flex;align-items:center;gap:.7em;padding:.28em .8em;border-radius:2em;background:linear-gradient(#292454,#141632);border:2px solid #ffe9a7;box-shadow:0 4px 9px #12072977;color:white;font:800 clamp(15px,3vmin,25px)/1.2 "Baloo 2",system-ui;white-space:nowrap;font-variant-numeric:tabular-nums;pointer-events:none';
+  placa.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 1 3 6M1 7l3 5 5-3" fill="none" stroke="#ffcb49" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path fill="#fff" d="M10 8l6 4-6 4z"/></svg><b style="color:#ffda70">Repetición</b><span></span>';
+  const reloj = placa.lastElementChild;
+  document.getElementById('fzov').appendChild(placa);
+  P.forEach(p => { p.zone.visible = false; });
+  const xs = ganan.map(i => P[i].g.position.x);
+  const ancho = Math.max(...xs) - Math.min(...xs), centro = (Math.min(...xs) + Math.max(...xs)) / 2;
+  const lado = centro > 0 ? -1 : 1;
+  const relleno = st.s.children.find(o => o.isHemisphereLight), luz = relleno && relleno.intensity;
+  if (relleno) relleno.intensity = luz * 1.55;
+  let k = 1, anterior = inicio, foto = false;
+  try {
+    await F.runLoop(st, t => {
+      const u = Math.min(1,t / 1.08), ahora = inicio + (fin-inicio) * u * (1.6 - .6*u);
+      while (k + 1 < cinta.length && cinta[k].t < ahora) k++;
+      const a = cinta[k-1], b = cinta[k], peso = Math.min(1, (ahora-a.t)/(b.t-a.t));
+      for (let i=0; i<P.length; i++) {
+        const p = P[i], de = a.pos[i], hasta = b.pos[i], rig = p.h.userData;
+        p.g.position.lerpVectors(de, hasta, peso);
+        if (u === 1 && ganan.includes(i)) p.g.position.z = -L;
+        if (rig.run && ahora > anterior) {
+          rig.air(Math.min(1,p.g.position.y*1.4),(hasta.y-de.y)/(b.t-a.t));
+          rig.run(ahora, Math.max(0,(de.z-hasta.z)/(b.t-a.t)), ahora-anterior);
+          p.mon.position.y = p.mon.userData.seat + (rig.bob || 0);
+          p.mon.position.z = .05 + .24*Math.sin(rig.body.rotation.x);
+          p.mon.rotation.x = rig.riderPitch || 0;
+        }
+      }
+      anterior = ahora;
+      const aspect = st.cam.aspect || 1;
+      const d = Math.max(3.55, (2.8 + ancho * 1.35) / aspect);
+      const z = primero.g.position.z;
+      st.camAt.set(centro,1.21,z-.15);
+      st.camT.set(centro + lado * (3.85 - .54*u), 2.5 + ancho*.22, z-d+.45*u);
+      st.camP.copy(st.camT);
+      if (!foto) reloj.textContent = ahora.toFixed(3).replace('.',',') + ' s';
+      if (u === 1 && !foto) {
+        foto = true;
+        placa.querySelector('b').textContent = ganan.length > 1 ? 'Empate' : '¡Meta!';
+        C.tone(740,0,.15,'sine',.055);
+        C.tone(988,.09,.18,'sine',.05);
+      }
+      return t >= 1.55;
+    });
+  } finally { if (relleno) relleno.intensity = luz; placa.remove(); }
+};
 MINI.caballitos = { n: 'Carrera de Caballitos', e: '🐴', d: 'Cada quien monta un caballito de juguete. Alterna ◀ ▶ para galopar: arranca despacio y va tomando vuelo poco a poco. Cuando se acerque una valla, verás «Prepárate» y luego «¡Salta!». Pulsa entonces el botón central. Si chocas, te tambaleas un momento y la brincas con Saltar. ¡Gana quien cruce primero la meta!', how: () => '◀ ▶ alterna para galopar · Saltar salta las vallas',
   run: async (S0) => {
     const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#8fd3ff', '#e2f6ff', '#fff6dc'); st.setScene(sc); const n = S0.pl.length, LW = 2.8, L = 90;
@@ -241,7 +297,7 @@ MINI.caballitos = { n: 'Carrera de Caballitos', e: '🐴', d: 'Cada quien monta 
       const mane = mesh(new TH.BoxGeometry(.12, .5, .5), Mt(0x3a2618), 0, 1.5, -.55); g.add(mane); [-.3, .3].forEach(x => [-.5, .5].forEach(z => g.add(mesh(new TH.CylinderGeometry(.06, .06, .6, 6), Mt(0x6b4423), x, .45, z)))); const rk = mesh(new TH.TorusGeometry(1.2, .06, 6, 24, Math.PI * .5), Mt(0x6b4423)); rk.rotation.set(0, Math.PI / 2, Math.PI * 1.25); rk.position.y = 1.3; g.add(rk);
       const st2 = mesh(new TH.ConeGeometry(.1, .4, 6), Mt(0xffffff), 0, 1.9, -.8); g.add(st2); return g; };
     // caballo 3D nuevo (fiesta-caballo.js): pelaje por carril y arreos del color del jugador; el viejo de cajas queda de respaldo
-    const P = []; for (let i = 0; i < n; i++) { const g = new TH.Group(); const h = G.FZ_HORSE ? G.FZ_HORSE(col(i), i) : horse(col(i)); g.add(h); const mon = await C.makeMon(S0.pl[i].c, 1); const seat = h.userData.seatY ? h.userData.seatY - .2 : 1.1; mon.position.set(0, seat, .05); mon.userData.seat = seat; mon.rotation.y = Math.PI; g.add(mon); g.position.set(lx(i), 0, 0); sc.add(g); P.push({ g, h, mon, z: 0, v: 0, y: 0, vy: 0, last: -1, done: null, cpu: G.FZ_CPU(S0.pl[i]), rate: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'f', rnd(7, 10)), acc: 0, ph: 0 }); }
+    const P = []; for (let i = 0; i < n; i++) { const g = new TH.Group(); const h = G.FZ_HORSE ? G.FZ_HORSE(col(i), i) : horse(col(i)); g.add(h); const mon = await C.makeMon(S0.pl[i].c, 1); const seat = h.userData.seatY ? h.userData.seatY - .2 : 1.1; mon.position.set(0, seat, .05); mon.userData.seat = seat; mon.rotation.y = Math.PI; g.add(mon); g.position.set(lx(i), 0, 0); sc.add(g); P.push({ g, h, mon, z: 0, v: 0, y: 0, vy: 0, last: -1, done: null, cpu: G.FZ_CPU(S0.pl[i]), rate: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'f', rnd(5.5, 7.5)), acc: 0, ph: 0 }); }
     st.look(new TH.Vector3(0, PA ? 1 : 0, -4), 8 + n * 1.2, PA ? 3.6 : 5.5); st.camP.copy(st.camT);
     // controles: ◀ Saltar ▶ (alternar para galopar, botón del centro para saltar)
     const box = document.createElement('div'); box.className = 'fz-pads'; const hs = S0.pl.map((p, i) => i).filter(i => S0.pl[i].kind === 'human'), btnJ = {};
@@ -278,10 +334,12 @@ MINI.caballitos = { n: 'Carrera de Caballitos', e: '🐴', d: 'Cada quien monta 
     let follow = null, spread = 0;
     const hints = F.tags(st, P.map(p => p.mon), 'sm');
     await C.countdown(); go = true; let order = [];
-    P.forEach(p => { p.stun = 0; p.skill = rnd(.75, .95); p.jAt = null; p.rate = rnd(5.5, 7.5); });
+    P.forEach(p => { p.stun = 0; p.skill = G.FZ_K(p.cpu, 'g', rnd(.75, .95)); p.jAt = null; p.anticipa = rnd(.18, .4); });
+    const repetir = PREM && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const cinta = [];
     await F.runLoop(st, (t, dt) => { T0 = t; P.forEach((p, i) => { const nf = nextF(p), dist = nf == null ? 99 : nf - .6 - p.z;
         if (p.cpu && p.done == null) { p.acc += dt * p.rate; while (p.acc > 1) { p.acc -= 1; press(i, 1 - Math.max(0, p.last)); }
-          if (nf != null && p.jAt !== nf && p.y <= 0) { const want = Math.max(.6, p.v * rnd(.18, .4)); if (dist < want) { p.jAt = nf; if (Math.random() < p.skill || p.stun > 0) jump(i); } } }
+          if (nf != null && p.jAt !== nf && p.y <= 0) { const want = Math.max(.6, p.v * p.anticipa); if (dist < want) { p.jAt = nf; p.anticipa = rnd(.18,.4); if (Math.random() < p.skill || p.stun > 0) jump(i); } } }
         if (!p.cpu) {
           // Distancia a la altura segura del salto, con la misma fricción y velocidad mínima.
           const near = range(p.v,.1), far = range(p.v,.62);
@@ -334,6 +392,14 @@ MINI.caballitos = { n: 'Carrera de Caballitos', e: '🐴', d: 'Cada quien monta 
           if (p.v > 3.5 && p.y <= 0 && Math.random() < dt * p.v * .9) st.burst(new TH.Vector3(lx(i) + rnd(-.25, .25), .1, -p.z + .6), ['#e6c793', '#fff6e0'], 3, { spd: 1.2, size: .3, life: 450, g: -1 }); } // polvito de los cascos
         else p.h.rotation.x = p.y > 0 ? -.18 : Math.sin(p.ph) * .14 * Math.min(1, p.v / 6);
         if (p.done == null && p.z >= L) { p.done = t-dt-Math.log1p(-drag*(L-z0)/v0)/drag; order.push(i); order.sort((a,b) => P[a].done-P[b].done); C.sfx.fan(); st.confetti(p.g.position.clone().setY(2), 40); } });
+      // Muestras espaciadas por tiempo. Incluir siempre el fotograma de llegada.
+      if (repetir && (order.length ? P[order[0]].done >= t-dt : P.some(p => p.z > L-8))) {
+        const ultima = cinta[cinta.length-1];
+        if (!ultima || (t > ultima.t && (order.length || t - ultima.t >= .032))) {
+          cinta.push({ t, pos:P.map(p => p.g.position.clone()) });
+          if (cinta.length > 20) cinta.shift();
+        }
+      }
       if (P.some(p => p.cue)) hints.place();
       // la cámara encuadra a todos los caballitos (no solo al de adelante)
       const zs = P.filter(p => p.done == null).map(p => p.z), Z2 = zs.length ? zs : P.map(p => p.z), lo = Math.min(...Z2), hi = Math.max(...Z2), sp = Math.min(30, hi - lo);
@@ -344,7 +410,12 @@ MINI.caballitos = { n: 'Carrera de Caballitos', e: '🐴', d: 'Cada quien monta 
       spread += (sp-spread)*(sp>spread ? 1-Math.exp(-12*dt) : ease);
       st.look(new TH.Vector3(0, PA ? 1 : 0, -follow-2), 9+n+spread*1.05, PA ? 4+spread*.45 : 6+spread*.6);
       if (order.length === n || t > 55) { P.map((p, i) => i).filter(i => !order.includes(i)).sort((a, b) => P[b].z - P[a].z).forEach(i => order.push(i)); return true; } });
-    hints.rm(); off(); await sleep(1200); return order;
+    go = false; hints.rm(); off();
+    // Compartir puesto si el crono coincide a la milésima. En el límite
+    // de tiempo se ordena a los que faltan por distancia, detrás de la meta.
+    order.sc = order.map(i => P[i].done != null ? -Math.round(1000*P[i].done) : -60000-Math.round(1000*(L-P[i].z)));
+    await llegada(st, P, order, cinta, L);
+    return order;
   } };
 
 // ===================== 8) Lluvia de linternas (recolectar) =====================

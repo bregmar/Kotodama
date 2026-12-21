@@ -34,22 +34,47 @@
   const stopCur = (t = FADE) => {
     const c = cur; cur = null; if (!c) { trim(); return; } c.dead = true; clearTimeout(c.tm); const a = ac();
     try { const now = a.currentTime; c.g.gain.cancelScheduledValues(now); c.g.gain.setValueAtTime(c.g.gain.value, now); c.g.gain.linearRampToValueAtTime(0, now + t); } catch (e) { }
-    setTimeout(() => { c.srcs.forEach(s => { try { s.stop(); } catch (e) { } }); try { c.g.disconnect(); } catch (e) { } }, t * 1000 + 120); trim();
+    setTimeout(() => { c.srcs.forEach(s => { try { s.stop(); } catch (e) { } }); try { c.g.disconnect(); if (c.eq) { c.eq.disconnect(); c.ambiente.disconnect(); } } catch (e) { } }, t * 1000 + 120); trim();
   };
   // una vuelta: arranca un BufferSource con su propio volumen y programa la siguiente antes de que termine
   const lap = (c, off, fadeIn) => {
-    if (c.dead) return; const a = ac(), b = c.b, now = a.currentTime, s = a.createBufferSource(), g = a.createGain(); s.buffer = b; s.connect(g).connect(c.g);
+    if (c.dead) return; const a = ac(), b = c.b, now = a.currentTime, s = a.createBufferSource(), g = a.createGain(); s.buffer = b; s.connect(g).connect(c.entrada);
     g.gain.setValueAtTime(fadeIn ? 0 : 1, now); if (fadeIn) g.gain.linearRampToValueAtTime(1, now + fadeIn);
     const len = b.duration - off; s.start(now, off); c.srcs = c.srcs.filter(x => x.alive).concat(s); s.alive = true; s.onended = () => { s.alive = false; };
     // cruce: al final esta vuelta se apaga mientras la siguiente entra
     const tEnd = now + len; g.gain.setValueAtTime(1, Math.max(now + .05, tEnd - XF)); g.gain.linearRampToValueAtTime(0, tEnd);
     c.tm = setTimeout(() => lap(c, TR[c.k].ls || 0, XF), Math.max(500, (len - XF) * 1000));
   };
+  // La automatización vive antes del control de volumen: una fanfarria,
+  // una voz o el silencio de la aplicación siguen teniendo prioridad.
+  const mezclar = c => {
+    if (!c || !c.eq) return;
+    const S = G_fz(), ov = document.getElementById('fzov');
+    const voz = ov && ov.querySelector('.fz-host, .fz-recuerdo');
+    const prisa = ov && ov.querySelector('.fz-clock.hurry');
+    const tabla = c.k !== 'duelo' && c.k !== 'minijuego';
+    const modo = voz ? 'dialogo' : prisa ? 'reloj' :
+      tabla && S && S.rounds - S.round < 3 ? 'final' : 'paseo';
+    if (modo === c.modo) return;
+    c.modo = modo;
+    const t = c.g.context.currentTime;
+    const realce = modo === 'final' ? 1.6 : modo === 'reloj' ? 1 : modo === 'dialogo' ? -4 : 0;
+    c.eq.gain.setTargetAtTime(realce, t, .18);
+    c.ambiente.gain.setTargetAtTime(voz ? .42 : prisa ? .83 : 1, t, .12);
+  };
   const start = async (k) => {
     const my = ++gen; const b = await load(k); if (my !== gen || want !== k || !b || !allowed()) return;
     const a = ac(); if (!a || a.state !== 'running') { if (my === gen) setTimeout(() => { if (my === gen && want === k && (!cur || cur.k !== k)) start(k); }, 900); return; }
     stopCur(); const g = a.createGain(), vol = VOL[k] || .46; g.gain.setValueAtTime(0, a.currentTime); g.gain.linearRampToValueAtTime(vol * level(), a.currentTime + FADE); g.connect(a.destination);
-    cur = { k, b, g, vol, srcs: [], dead: false }; lap(cur, 0, 0);
+    cur = { k, b, g, vol, srcs: [], dead: false, entrada: g };
+    if (k !== 'inicio' && a.createBiquadFilter) {
+      const eq = a.createBiquadFilter(), ambiente = a.createGain();
+      eq.type = 'highshelf'; eq.frequency.value = 1800;
+      eq.connect(ambiente).connect(g);
+      Object.assign(cur, { entrada: eq, eq, ambiente });
+      mezclar(cur);
+    }
+    lap(cur, 0, 0);
   };
   const apply = () => { const a = ac(); if (!cur || !a) return; const now = a.currentTime; cur.g.gain.cancelScheduledValues(now); cur.g.gain.setValueAtTime(cur.g.gain.value, now); cur.g.gain.linearRampToValueAtTime(cur.vol * level(), now + .35); };
   const M = K.MUS = {
@@ -62,7 +87,7 @@
       want = k; if (!k) { gen++; stopCur(); return false; } if (allowed()) start(k); return true;
     },
     actual: () => want,
-    estado: () => ({ want, suena: cur && cur.k, vueltas: cur ? cur.srcs.length : 0, ac: (ac() || {}).state, buffers: [...bufs.keys()] }),
+    estado: () => ({ want, mezcla: cur && cur.modo, suena: cur && cur.k, vueltas: cur ? cur.srcs.length : 0, ac: (ac() || {}).state, buffers: [...bufs.keys()] }),
     // jingle corto encima de todo: baja la música un momento y la vuelve a subir
     async jingle(k, vol = .85) {
       if (!allowed()) return; const a = ac(); if (!a) return; const b = await load('j-' + k); if (!b) return;
@@ -86,7 +111,7 @@
     const k = menu ? 'inicio' : null; if (k !== want) M.zona(k);
   };
   const G_fz = () => { try { const G = K.games; return G && G._fz && G._fz(); } catch (e) { return null; } };
-  setInterval(() => { try { zonaMenu(); if (cur && !allowed()) stopCur(.4); else if (want && !cur && allowed() && !loading.has(want)) start(want); } catch (e) { } }, 700);
+  setInterval(() => { try { zonaMenu(); mezclar(cur); if (cur && !allowed()) stopCur(.4); else if (want && !cur && allowed() && !loading.has(want)) start(want); } catch (e) { } }, 700);
   // el primer toque desbloquea el audio en iPhone/iPad: arranca la zona que estaba pendiente
   ['touchend', 'click'].forEach(ev => document.addEventListener(ev, () => { if (want && !cur && allowed()) setTimeout(() => start(want), 60); }, { passive: true }));
 })();

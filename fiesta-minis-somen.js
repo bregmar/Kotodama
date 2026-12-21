@@ -271,7 +271,7 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
     await sleep(500); S0.lastScores = P.map(p => p.sc);
     // La clasificación conserva los empates completos. Ninguna cantidad de
     // capturas perfectas puede superar un punto de diferencia.
-    const order = F.rankBy(n, i => P[i].sc * (items.length + 1) + P[i].perfect); const w = P[order[0]]; act(w.mon, 'jump', 2); st.confetti(w.mon.position.clone().setY(2.5), 60); C.sfx.fan(); await sleep(1400); return order; } };
+    const order = F.rankBy(n, i => P[i].sc * (items.length + 1) + P[i].perfect); F.celebrar(st, P, order, 'jump', 2.5); C.sfx.fan(); await sleep(1400); return order; } };
 
 // ===================== Yukigassen: guerra de bolas de nieve =====================
 // Yukigassen: aldea de Shirakawa-gō en la hora azul, con ventanas encendidas, cedros nevados y montañas blancas
@@ -460,5 +460,8 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress()
         if (u >= 1) { const to = b.to; sc.remove(b.ball); balls.splice(k, 1); st.burst(to, ['#ffffff', '#cfe0ff'], 26, { spd: 4, size: .4 }); P[b.by].sc++; q.got++; q.stun = .9; act(q.mon, 'fall', .9); q.mon.userData.hitK = 1; C.sfx.bump && C.sfx.bump(); pop(st, sc, to.clone().setY(2.6), '+1', X().COLS[b.by]); } }
       tg.place(); return tt >= D; });
     off(); ck.rm(); tg.rm(); balls.forEach(b => sc.remove(b.ball)); P.forEach(p => { p.mon.position.y = 0; p.mon.rotation.x = 0; p.shield.visible = false; sc.remove(p.ret); p.dots.forEach(d => sc.remove(d)); sc.remove(p.arrow); }); await sleep(400);
-    S0.lastScores = P.map(p => p.sc + '/' + p.got); const order = [...Array(n).keys()].sort((a, b) => (P[b].sc - P[a].sc) || (P[a].got - P[b].got)); const w = P[order[0]]; act(w.mon, 'cheer', 2); st.confetti(w.mon.position.clone().setY(2.5), 70); C.sfx.fan(); st.look(w.mon.position.clone(), 6, 4); await sleep(1600); return order; } };
+    S0.lastScores = P.map(p => p.sc + '/' + p.got); const base = 1 + Math.max(...P.map(p => p.got));
+    const order = F.rankBy(n, i => P[i].sc * base - P[i].got);
+    const oro = F.celebrar(st, P, order, 'cheer', 2.5);
+    C.sfx.fan(); if (oro.length === 1) st.look(P[oro[0]].mon.position.clone(), 6, 4); await sleep(1600); return order; } };
 })();

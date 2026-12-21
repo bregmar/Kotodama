@@ -431,5 +431,5 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '🚄', d: 'Mira la aguja. C
         else if (ad < 1.2) { C.sfx.coin(1); act(p.mon, 'cheer', 1); } }
       if (anyP) hop(); tg.place(); await sleep(2000); }
     rain.visible = false; off(); const order = F.rankBy(n, i => P[i].pts * 100 - P[i].err); await sleep(200);
-    const C2 = X(), w = P[order[0]]; act(w.mon, 'dance', 3); st.confetti(w.tr.getWorldPosition(V3()).add(V3(0, 3, 0)), 60); C2.sfx.fan(); await sleep(1600); tg.rm(); return order; } };
+    const C2 = X(); F.celebrar(st, P, order, 'dance', 3, p => p.tr); C2.sfx.fan(); await sleep(1600); tg.rm(); return order; } };
 })();

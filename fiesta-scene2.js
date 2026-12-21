@@ -60,7 +60,23 @@ const Merge = () => { const parts = []; const o = new (T().Object3D)(), c = new 
       parts.forEach(([g, m, col]) => { const a = g.attributes.position; c.set(col); for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(m); pos[j * 3] = v.x; pos[j * 3 + 1] = v.y; pos[j * 3 + 2] = v.z; cl[j * 3] = c.r; cl[j * 3 + 1] = c.g; cl[j * 3 + 2] = c.b; j++; } });
       if (opt.ao) { let y0 = 1e9, y1 = -1e9; for (let i = 0; i < n; i++) { y0 = Math.min(y0, pos[i * 3 + 1]); y1 = Math.max(y1, pos[i * 3 + 1]); } for (let i = 0; i < n; i++) { const k = .55 + .6 * Math.pow((pos[i * 3 + 1] - y0) / ((y1 - y0) || 1), .8); cl[i * 3] *= k; cl[i * 3 + 1] *= k; cl[i * 3 + 2] *= k; } }
       const bg = new TH.BufferGeometry(); bg.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); bg.setAttribute('color', new TH.Float32BufferAttribute(cl, 3)); bg.computeVertexNormals();
-      const o2 = Object.assign({}, opt); delete o2.ao; delete o2.cast; delete o2.mat; const me = new TH.Mesh(bg, opt.mat || MS(0xffffff, Object.assign({ vertexColors: true, roughness: .8, flatShading: true }, o2))); me.castShadow = opt.cast !== false; me.receiveShadow = true; return me; }, get n() { return parts.length; } }; };
+      const o2 = Object.assign({}, opt);
+      if (opt.talla) {
+        // Una de cuatro franjas por pieza en el camino. Solo estas mallas necesitan UV.
+        const uv = new Float32Array(n * 2);
+        let at = 0;
+        for (const [g, m] of parts) {
+          const a = g.attributes.uv, x = m.elements[12], z = m.elements[14];
+          const fila = Math.floor(x * 8 + z * 13) & 3;
+          for (let i = 0; i < a.count; i++) {
+            uv[at++] = a.getX(i);
+            uv[at++] = (fila + a.getY(i)) / 4;
+          }
+        }
+        bg.setAttribute('uv', new TH.Float32BufferAttribute(uv, 2));
+        o2.map = opt.talla; delete o2.talla;
+      }
+      delete o2.ao; delete o2.cast; delete o2.mat; const me = new TH.Mesh(bg, opt.mat || MS(0xffffff, Object.assign({ vertexColors: true, roughness: .8, flatShading: true }, o2))); me.castShadow = opt.cast !== false; me.receiveShadow = true; return me; }, get n() { return parts.length; } }; };
 const shade = (hex, k) => { const c = new (T().Color)(hex); c.offsetHSL(0, 0, k); return c.getHex(); };
 const pick = (arr) => arr[Math.floor(sr() * arr.length)];
 // texturas animadas
@@ -94,7 +110,7 @@ const buildGround = (st, S, B) => { const TH = T(), s = st.s, w = W[B.id], N = S
   const sea = new TH.Mesh(new TH.CircleGeometry(170, 64), MS(w.sea || 0x29b4e8, { roughness: .15, metalness: .15, map: waterTex(w.seaTex || '#29b4e8', .28) })); sea.material.map.repeat.set(30, 30); sea.rotation.x = -Math.PI / 2; sea.position.y = -.9; sea.receiveShadow = true; s.add(sea);
   st.upd.push((t) => { sea.material.map.offset.set(t * .004, t * .006); });
   // mar de consola (mismo sombreador que los tableros 1-3: olas, reflejo del cielo, orilla clara y espuma que late en la arena)
-  const FX2 = G.FZ_FX2; let seaFx = null; if (FX && FX2 && !(window.localStorage && localStorage.kFzPul === '0')) { const wm = FX2.waterMat(st, Object.assign({ deep: 0x0a5fb4, shallow: 0x3fd8ea, sky: 0x5ab4ee, op: .92 }, w.seaFx || {}));
+  const FX2 = G.FZ_FX2; let seaFx = null; if (FX && FX2 && !(window.localStorage && localStorage.kFzPul === '0')) { const wm = FX2.waterMat(st, Object.assign({ cielo: w.mood, deep: 0x0a5fb4, shallow: 0x3fd8ea, sky: 0x5ab4ee, op: .92 }, w.seaFx || {}));
     seaFx = new TH.Mesh(FX2.waterGrid(-(w.gw || 72) / 2, (w.gw || 72) / 2, -(w.gd || 58) / 2, (w.gd || 58) / 2, .5, (x, z) => -.9 - H(w, x, z), 150), wm); seaFx.position.y = -.9; seaFx.renderOrder = 1; s.add(seaFx); sea.position.y = -3.5; }
   // terreno por alturas con color por pendiente (pasto, roca, arena)
   const gw = w.gw || 72, gd = w.gd || 58, gx = Math.round(gw * 2.5), gz = Math.round(gd * 2.5), pg = new TH.PlaneGeometry(gw, gd, gx, gz); pg.rotateX(-Math.PI / 2); const pa = pg.attributes.position;
@@ -118,7 +134,7 @@ const buildGround = (st, S, B) => { const TH = T(), s = st.s, w = W[B.id], N = S
     if (CR.n) s.add(CR.mesh({ flatShading: true, roughness: .95 })); }
   // estanques
   S.waters = w.ponds.map(p => { const b = p.b, rim = []; for (let k = 0; k < 72; k++) { const a = k / 72 * Math.PI * 2, r = bR(b, a); rim.push([b.cx + Math.cos(a) * (b.rx * r + .9), b.cz + Math.sin(a) * (b.rz * r + .9)]); }
-    const m = new TH.Mesh(FX.pondGeo(b.cx, b.cz, rim), FX.water(w.wcol || {})); m.position.y = p.lvl; m.renderOrder = 2; s.add(m); return m; });
+    const m = new TH.Mesh(FX.pondGeo(b.cx, b.cz, rim), FX.water(w.wcol || {}, w.mood)); m.position.y = p.lvl; m.renderOrder = 2; s.add(m); return m; });
   // ríos y cascadas
   const ft = fallTex(); (w.rivers || []).forEach(r => { const pts = []; const lv = w.ponds.reduce((m, p) => Math.max(m, p.lvl), -.9);
     for (let i = 0; i < r.pts.length - 1; i++) { const a = r.pts[i], b = r.pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / .25)); for (let k = 0; k < n; k++) { const x = lerp(a[0], b[0], k / n), z = lerp(a[1], b[1], k / n); pts.push([x, Math.max(r.min != null ? r.min : lv, rawH(w, x, z, true) - .16), z]); } }
@@ -194,8 +210,112 @@ const bamboo = (n = 7) => one(M => { for (let k = 0; k < n; k++) { const h = sR(
 const rocks = (M, x, y, z, s = 1, col = 0x8a8f8c) => { for (let k = 0; k < 3; k++) M.add('ico', x + sR(-.5, .5) * s, y + .15 * s, z + sR(-.5, .5) * s, sR(.5, 1) * s, sR(.4, .8) * s, sR(.5, 1) * s, shade(col, sR(-.06, .06)), sR(0, 6)); };
 const bush = (M, x, y, z, s = 1, col = 0x3f9a3a, flw) => { for (let k = 0; k < 3; k++) { const ox = sR(-.4, .4) * s, oz = sR(-.4, .4) * s; M.add('ico', x + ox, y + .3 * s, z + oz, sR(.6, .9) * s, sR(.5, .7) * s, sR(.6, .9) * s, shade(col, sR(-.05, .05)), sR(0, 6)); if (flw) M.add('ico', x + ox, y + .55 * s, z + oz, .5 * s, .3 * s, .5 * s, flw, sR(0, 6)); } };
 const tufts = (M, x, y, z, col) => { for (let k = 0; k < 4; k++) M.add('cone', x + sR(-.3, .3), y + .15, z + sR(-.3, .3), .12, sR(.3, .5), .12, shade(col, sR(-.05, .08)), 0, sR(-.3, .3), sR(-.3, .3)); };
-const koi = (st, cx, cz, r, y, n = 5) => { const TH = T(); for (let k = 0; k < n; k++) { const f = new TH.Group(), col = pick([0xff7a1a, 0xffffff, 0xff4d2a, 0xffc21a]); const b = new TH.Mesh(new TH.SphereGeometry(.22, 10, 8), MS(col, { roughness: .4 })); b.scale.set(.6, .45, 1.6); f.add(b); const tl = new TH.Mesh(new TH.ConeGeometry(.15, .3, 4), MS(col)); tl.rotation.x = -Math.PI / 2; tl.position.z = -.42; f.add(tl); if (col === 0xffffff) { const sp = new TH.Mesh(new TH.SphereGeometry(.12, 8, 6), MS(0xff4d2a)); sp.position.set(0, .06, .1); f.add(sp); }
-  st.s.add(f); const ph = sR(0, 6.28), rr = r * sR(.5, 1), sp = sR(.2, .4) * (k % 2 ? 1 : -1); st.upd.push((t) => { const a = ph + t * sp; f.position.set(cx + Math.cos(a) * rr, y - .12, cz + Math.sin(a) * rr * .7); f.rotation.y = Math.atan2(-Math.sin(a) * sp, Math.cos(a) * sp * .7) + Math.sin(t * 6 + k) * .2; tl.rotation.y = Math.sin(t * 8 + k) * .4; }); } };
+// Dos crestas y siete gotas en una malla reutilizable por estanque.
+// El salto y el centro de las ondas usan el mismo instante de amerizaje.
+const estelaKoi = st => {
+  const TH = T(), pos = [], paso = [], indices = [];
+  for (let aro = 0; aro < 2; aro++) {
+    for (let i = 0; i <= 48; i++) {
+      const a = Math.PI * i / 24, k = pos.length / 3;
+      for (const lado of [-1, 1]) {
+        pos.push(Math.cos(a), lado, Math.sin(a));
+        paso.push(aro);
+      }
+      if (i) indices.push(k-2,k-1,k,k,k-1,k+1);
+    }
+  }
+  // Gotas facetadas. Cada una cae con una velocidad y alcance propios.
+  for (let i = 0; i < 7; i++) {
+    const k = pos.length / 3;
+    pos.push(0,1.55,0, 1,0,0, 0,0,1, -1,0,0, 0,0,-1, 0,-1,0);
+    for (let j = 0; j < 6; j++) paso.push(2 + i);
+    for (let j = 1; j <= 4; j++) {
+      const a = k+j, b = k+j%4+1;
+      indices.push(k,a,b,k+5,b,a);
+    }
+  }
+  const g = new TH.BufferGeometry();
+  g.setAttribute('position', new TH.Float32BufferAttribute(pos, 3));
+  g.setAttribute('paso', new TH.Float32BufferAttribute(paso, 1));
+  g.setIndex(indices);
+  const edad = {value:0};
+  const m = new TH.ShaderMaterial({
+    transparent:true, depthWrite:false, side:TH.DoubleSide, uniforms:{edad},
+    vertexShader:`
+      attribute float paso;
+      uniform float edad;
+      varying float brillo;
+      varying float borde;
+      void main() {
+        vec3 p;
+        if (paso < 2.) {
+          float t = clamp((edad - .16 * paso) / 1.18, 0., 1.);
+          float r = .1 + t * (1.65 - .28 * t) + .024 * position.y;
+          p = vec3(position.x * r, .018, position.z * r);
+          borde = position.y;
+          brillo = (1. - t*t) * smoothstep(0., .09, t) * (.75 - .22 * paso)
+                 * (.83 + .17 * sin(position.z * 12. + position.x * 5.));
+        } else {
+          float phi = (paso - 2.) * .897598;
+          float k = fract(paso * .618);
+          float t = clamp(edad / (.39 + k * .24), 0., 1.);
+          float h = 4. * t * (1. - t);
+          p = vec3(cos(phi), 0., sin(phi)) * (.13 + t * (.96 - .38 * k));
+          p.y = (.19 + k * .33) * h;
+          p += position * (.035 + .025 * k) * h;
+          brillo = h;
+          borde = 0.;
+        }
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p,1.);
+      }`,
+    fragmentShader:`
+      varying float brillo;
+      varying float borde;
+      void main() {
+        float a = brillo * (1. - smoothstep(.2,1.,abs(borde)));
+        gl_FragColor = vec4(.55 + .45 * brillo, .96, 1., a);
+      }`
+  });
+  const ondas = new TH.Mesh(g,m);
+  ondas.visible = false;
+  ondas.renderOrder = 3;
+  st.s.add(ondas);
+  return ondas;
+};
+const koi = (st, cx, cz, r, agua, n = 5) => {
+  const TH = T();
+  const ondas = localStorage.kFzAgua !== '0' && !matchMedia('(prefers-reduced-motion: reduce)').matches ? estelaKoi(st) : null;
+  for (let k = 0; k < n; k++) { const f = new TH.Group(), col = pick([0xff7a1a, 0xffffff, 0xff4d2a, 0xffc21a]); const b = new TH.Mesh(new TH.SphereGeometry(.22, 10, 8), MS(col, { roughness: .4 })); b.scale.set(.6, .45, 1.6); f.add(b); const tl = new TH.Mesh(new TH.ConeGeometry(.15, .3, 4), MS(col)); tl.rotation.x = Math.PI / 2; tl.position.z = -.42; f.add(tl); if (col === 0xffffff) { const sp = new TH.Mesh(new TH.SphereGeometry(.12, 8, 6), MS(0xff4d2a)); sp.position.set(0, .06, .1); f.add(sp); }
+    // Inclinar sobre el rumbo local y girar la cola desde su unión con el cuerpo.
+    f.rotation.order = tl.rotation.order = 'YXZ';
+    st.s.add(f); const ph = sR(0, 6.28), rr = r * sR(.5, 1), sp = sR(.2, .4) * (k % 2 ? 1 : -1);
+    st.upd.push(t => {
+      const a = ph + t * sp, y = typeof agua === 'number' ? agua : agua.position.y;
+      let salto = 0;
+      if (ondas) {
+        const turno = Math.floor(t / 4.8);
+        if (turno % n === k) {
+          const impacto = turno * 4.8 + .95;
+          const edad = t - impacto;
+          const fase = Math.min(1, Math.max(0, 1 + edad / .68));
+          salto = Math.sin(fase * Math.PI);
+          f.rotation.x = -.46 * Math.sin(fase * Math.PI * 2);
+          ondas.visible = edad >= 0 && edad < 1.34;
+          if (ondas.visible) {
+            const ang = ph + impacto * sp;
+            ondas.position.set(cx + Math.cos(ang) * rr, y + .025, cz + Math.sin(ang) * rr * .7);
+            ondas.material.uniforms.edad.value = edad;
+          }
+        } else f.rotation.x = 0;
+      }
+      f.position.set(cx + Math.cos(a) * rr, y - .12 + salto * .49, cz + Math.sin(a) * rr * .7);
+      f.rotation.y = Math.atan2(-Math.sin(a) * sp, Math.cos(a) * sp * .7) + Math.sin(t * 6 + k) * .2;
+      const giro = Math.sin(t * 8 + k) * .4;
+      tl.rotation.y = giro;
+      tl.position.set(-.15 * Math.sin(giro), 0, -.27 - .15 * Math.cos(giro));
+    });
+  }
+};
 const lilies = (M, cx, cz, r, y, n = 10) => { for (let k = 0; k < n; k++) { const a = sR(0, 6.28), d = sR(.4, 1) * r; M.add('cyl', cx + Math.cos(a) * d, y + .02, cz + Math.sin(a) * d * .7, sR(.5, .8), .03, sR(.5, .8), pick([0x4f9a3a, 0x5fae45, 0x3f8a32])); if (sr() < .3) M.add('sph', cx + Math.cos(a) * d, y + .1, cz + Math.sin(a) * d * .7, .18, .12, .18, 0xffb7d0); } };
 const placeTemple = (S, w, x, z, ry, y) => { S.groundAt = (gx, gz) => H(w, gx, gz); const tg = S.templeObj; tg.position.set(x, y != null ? y : H(w, x, z), z); tg.rotation.y = ry; const sh = S.nodes[S.shrineAt]; const m = S.monk; const dx = x - sh.x, dz = z - sh.z, L = Math.hypot(dx, dz) || 1;
   m.position.set(sh.x + dx / L * 1.6, sh.y, sh.z + dz / L * 1.6); m.rotation.y = Math.atan2(-dx, -dz); };
@@ -359,12 +479,14 @@ const kinkakuji = () => { const g = graph(); SEED = 41;
   const L = g.loop([[19, 1], [17, 9], [8, 14.5], [-4, 15], [-13, 12.5], [-19.5, 5], [-21, -3], [-18.5, -12.5], [-10, -15.5], [0, -15], [9, -14], [15.5, -10], [18, -5]], 32, pat('bbfbrxbbsbrbbefbbibrbbebfbbrbibb'));
   const nr = (x, z) => g.near(L, x, z);
   g.N[L[0]].k = 'start'; const sh = nr(-6, -15.2); g.N[sh].k = 'shrine';
+  // Descansillo sobre la cascada para que la cornisa no oculte al jugador.
+  g.N[nr(-18.3, -12.75)].y = 3.2;
   // A: atajo del puente rojo sobre el estanque (peaje 6)
   const jA = nr(9, 14.2); const a = g.branch(jA, nr(-12.5, 12.6), [[6.5, 9.8], [2.6, 4.6, { br: 'arch', y: 1.05 }], [-2.6, 4.4, { br: 'arch', y: 1.05 }], [-7.2, 8.8]], pat('exib')); g.N[a[0]].cost = 6;
   // B: sube a la cima de la colina junto a la cascada (peaje 8)
-  const jB = nr(-20.4, 2.5); const b = g.branch(jB, nr(-13.5, -14.2), [[-24, -3.5], [-24.2, -8.5], [-21, -12], [-17, -12.2]], pat('ibxr')); g.N[b[0]].cost = 8;
+  const jB = nr(-20.4, 2.5); const b = g.branch(jB, nr(-13.5, -14.2), [[-24, -3.5], [-24.2, -8.5], [-22, -14.8, { y: 4.2 }], [-18.4, -16.7, { y: 2.1 }]], pat('ibxr')); g.N[b[0]].cost = 8;
   // C: mirador del este por la loma de los arces
-  const jC = nr(16.5, -9.5); const c = g.branch(jC, nr(18.8, 4), [[21, -9], [22.5, -5.5], [22.3, -1.8]], pat('rxv'));
+  const jC = nr(16.5, -9.5); const c = g.branch(jC, nr(18.8, 4), [[21, -9], [22.5, -5.5], [23.4, .6, { y: .72 }]], pat('rxv'));
   // E: orilla norte del estanque, entre arces (vuelve a la salida)
   const jE = nr(2, -15); g.branch(jE, nr(18.2, -3), [[5, -10.6], [9.5, -9.4], [13.6, -7]], pat('bxe'));
   g.N.forEach(n => { if (n.k === 'bev') n.ev = 'koi'; }); g.N[c[1]].ev = 'dragon'; g.N[b[2]].ev = 'dragon'; w.top = b[1]; w.koiTo = nr(-9.5, -15);
@@ -490,7 +612,7 @@ G.FZ_SCENE.kinkakuji = {
     const R = Merge();
     // islas de pinos en el estanque (como en el jardín real)
     [[4, -3, 1.2], [-1, 1.2, .9], [6, 1.8, .7]].forEach(([x, z, r]) => { R.add('ico1', x, -.45, z, r * 2.2, .9, r * 1.8, 0x8a8f8c); R.add('cyl', x, -.05, z, r * 1.9, .18, r * 1.5, 0x4f9a3a); const p = pine2(r * .9); p.position.set(x, .05, z); s.add(p); });
-    lilies(R, -1, -1.5, 8, w.ponds[0].lvl, 18); koi(st, -.5, -1.5, 7.5, w.ponds[0].lvl, 7);
+    lilies(R, -1, -1.5, 8, w.ponds[0].lvl, 18); koi(st, -.5, -1.5, 7.5, S.waters[0], 7);
     // rocas a la orilla y en la cascada
     for (let k = 0; k < 40; k++) { const a = k / 40 * 6.28, r = bR(w.ponds[0].b, a); const x = -.5 + Math.cos(a) * 10.5 * r * 1.02, z = -1.5 + Math.sin(a) * 6.6 * r * 1.02; if (clear(w, S.nodes, x, z, 1.6, 1.3) || sr() < .5) rocks(R, x, H(w, x, z) - .1, z, sR(.5, .9)); }
     [[-14.6, -4.6], [-13.8, -3.6], [-19.6, -9.6], [-18.6, -8], [-22, -11.6]].forEach(([x, z]) => rocks(R, x, H(w, x, z), z, 1.1, 0x7a6e60));
@@ -549,7 +671,7 @@ const ginkakuji = () => { const g = graph(); SEED = 53;
   // C: jardín de musgo
   const jC = nr(-15.5, 12.5); g.branch(jC, nr(-15, -14.5), [[-12.5, 7.5], [-13.8, 1.5], [-12.6, -4.8], [-11.6, -10.6]], pat('frxb'));
   // D: cima del monte Tsukimachi (peaje 8)
-  const jD = nr(4, -16.6); const d = g.branch(jD, nr(21.5, -6), [[10.5, -18.5], [15.5, -17.4], [20, -15.8]], pat('ixb')); g.N[d[0]].cost = 8;
+  const jD = nr(4, -16.6); const d = g.branch(jD, nr(21.5, -6), [[10.5, -18.5], [15.5, -17.4], [20, -15.8, { y: 2.6 }]], pat('ixb')); g.N[d[0]].cost = 8;
   // E: bajada por la cascada Sengetsu-sen
   const jE = nr(17.5, -11.8); g.branch(jE, L[0], [[13.6, -7.4], [9.8, -4.6], [10.8, -.8], [15.5, -1.2]], pat('vebr'));
   // F: sendero de la costa oeste (peaje 5)
@@ -648,7 +770,7 @@ G.FZ_SCENE.ginkakuji = {
     for (let k = 0; k < 44; k++) { const a = k / 44 * 6.28, r = bR(w.ponds[0].b, a), b = w.ponds[0].b; const x = b.cx + Math.cos(a) * b.rx * r * 1.03, z = b.cz + Math.sin(a) * b.rz * r * 1.03; if (clear(w, S.nodes, x, z, 1.5, 1.2) || sr() < .4) rocks(R, x, H(w, x, z) - .15, z, sR(.5, .9), 0x8a8f8c); }
     [[8.8, -8.4], [7.4, -6.6], [11.6, -10.4], [6, -4.4]].forEach(([x, z]) => rocks(R, x, H(w, x, z), z, 1.2, 0x76746c));
     s.add(R.mesh()); const LM = Merge(); lilies(LM, -6, 0, 5, 0, 8); S.lily = LM.mesh({ cast: false }); S.lily.position.y = TIDE.high; s.add(S.lily);
-    koi(st, -3, -2, 6.5, TIDE.low + .1, 6);
+    koi(st, -3, -2, 6.5, S.waters[0], 6);
     // árboles: pinos podados, arces, camelias, bambú y cedros del monte
     scatter(st, S, w, () => niwaki(sR(.9, 1.3)), 12, [-24, 24, -18, 18], { tr: 6, test: (x, z) => bD(w.sand, x, z) < -1.5 });
     scatter(st, S, w, () => maple(sR(.9, 1.3), [0xe04a1f, 0x7cc243, 0xf09a2a, 0x5fae45]), 14, [-26, 26, -19, 19], { tr: 6, test: (x, z) => bD(w.sand, x, z) < -1.5 });
@@ -733,7 +855,7 @@ G.FZ_SCENE.yasaka = {
     scatter(st, S, w, (x, z) => { rocks(R, x, H(w, x, z), z, sR(.6, 1.2), 0x8a7a6a); return 1; }, 34, [-26, 26, -20, 20], { tr: 5 });
     scatter(st, S, w, (x, z) => { tufts(R, x, H(w, x, z), z, 0x56a83a); return 1; }, 140, [-26, 26, -20, 20], { rn: 1.4, re: 1.1, tr: 4 });
     scatter(st, S, w, (x, z) => { bush(R, x, H(w, x, z), z, sR(.8, 1.2), 0x3f8f3a, sr() < .5 ? 0xff4d6d : null); return 1; }, 30, [-26, 26, -20, 20], { tr: 5 });
-    lilies(R, -15, 4.5, 2.6, -.3, 6); s.add(R.mesh()); koi(st, -15, 4.5, 2.2, -.3, 3);
+    lilies(R, -15, 4.5, 2.6, -.3, 6); s.add(R.mesh()); koi(st, -15, 4.5, 2.2, S.waters[0], 3);
     scatter(st, S, w, () => pine2(sR(1, 1.6)), 34, [-27, 27, -20, 20], { tr: 7 });
     scatter(st, S, w, () => maple(sR(.9, 1.3), [0xff9cc0, 0xffb7d0, 0xffc8dc, 0xff8ab0]), 14, [-26, 26, -20, 20], { tr: 6 });
     scatter(st, S, w, () => P().lanternStone(1.1), 10, [-24, 24, -18, 18], { rn: 1.5, re: 1.3, occ: false });

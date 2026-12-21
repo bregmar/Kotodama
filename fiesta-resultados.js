@@ -102,7 +102,7 @@ const firma = (ctx, lado, p, id) => {
   ctx.restore();
 };
 // Efectos originales sobre el retrato, sin texturas ni emisores en el tablero.
-const aliento = (ctx, lado, p, boca) => {
+const aliento = (ctx, lado, p, boca, arco, saludo) => {
   ctx.save();
   ctx.scale(lado, lado);
   if (boca) {
@@ -131,7 +131,7 @@ const aliento = (ctx, lado, p, boca) => {
       ctx.fillStyle = '#fff8ed';
       ctx.globalAlpha = .78 * (1 - t);
       ctx.beginPath();
-      ctx.arc(.5 + dir * (.038 + .19 * t), .53 + .075 * Math.sin(4 * t) - t * t * .11, .014 + .055 * t, 0, Math.PI * 2);
+      ctx.arc(.5 + .032 * arco + dir * (.034 + .18 * t), .447 - .047 * saludo + .075 * Math.sin(4 * t) - t * t * .11, .014 + .055 * t, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -193,7 +193,9 @@ const retratos = (panel, rows, delay, inicio, equipos) => {
           // Hakuryū orbita y sale del círculo al celebrar. Usa su vuelo frontal.
           if (u.flyer) u.hold = true;
           else if (u.act) {
-            if (gana) u.act(u.has && u.has('triunfoR') ? 'triunfoR' : u.has && u.has('fist') ? 'fist' : 'cheer', 1.6);
+            // Neko despeja la mano de su cola al celebrar por la izquierda.
+            const triunfo = u.pj === 'neko' ? 'triunfoL' : 'triunfoR';
+            if (gana) u.act(u.has && u.has(triunfo) ? triunfo : u.has && u.has('fist') ? 'fist' : 'cheer', 1.6);
             else if (saluda && u.has && u.has('wave')) u.act('wave', 1.1);
             else if (!saluda && u.has && u.has('hurt')) u.act('hurt', .48);
           }
@@ -202,16 +204,27 @@ const retratos = (panel, rows, delay, inicio, equipos) => {
         const entrada = curva(t / .48), vuelve = curva((t - .65) / .75);
         const saludo = Math.sin(Math.PI * curva(t / .92));
         u.gaze = gana ? .38 * saludo : saluda ? -.45 * saludo : -.9 * (entrada - .42 * vuelve);
-        const h = u.h || 1.4;
+        // La mano dibuja un arco fuera del torso. Darle espacio durante el
+        // saludo y acercar la cámara al rostro al recoger el brazo.
+        const arco = entrada - vuelve;
+        const h = (u.h || 1.4) * modelo.scale.y;
         modelo.getWorldPosition(centro);
-        centro.y += h * (u.flyer ? .92 - (gana ? .1 : saluda ? -.04 : -.13) * saludo : .64 + (gana ? .085 * saludo : saluda ? 0 : .045 * entrada));
+        centro.y += h * (u.flyer ? .92 - (gana ? .1 : saluda ? -.04 : -.13) * saludo : gana ? .56 + .04 * saludo : saluda ? .58 : .63 + .035 * entrada);
         frente.set(0, 0, 1).transformDirection(modelo.matrixWorld);
         if (u.flyer && u.retrato) {
           u.retrato(centro, frente, boca);
-          centro.y += h * (-.075 - (gana ? .045 : saluda ? -.025 : -.05) * saludo);
+          centro.y += h * (-.112 - (gana ? .03 : saluda ? -.018 : -.038) * saludo);
         }
         const angulo = Math.atan2(frente.x, frente.z) + (u.flyer ? .38 : 0) + .14 * (1 - entrada);
-        const distancia = h * (u.flyer ? 2.4 - .28 * entrada + .16 * vuelve : 2.16 - (gana ? .21 : .14) * entrada + (gana ? .1 : .05) * vuelve);
+        if (gana && !u.flyer) {
+          // Neko celebra con el brazo opuesto para esquivar su cola.
+          const margen = h * (u.pj === 'neko' ? .044 : -.044) * arco;
+          centro.x += Math.cos(angulo) * margen;
+          centro.z -= Math.sin(angulo) * margen;
+        }
+        const distancia = h * (u.flyer ? 2.58 - .24 * entrada + .1 * vuelve :
+          gana ? 2.67 - .23 * entrada - .22 * vuelve :
+          saluda ? 2.5 - .15 * entrada - .1 * vuelve : 2.24 - .14 * entrada + .05 * vuelve);
         cam.position.set(centro.x + Math.sin(angulo) * distancia, centro.y + h * .1 + (u.flyer ? frente.y * distancia : 0), centro.z + Math.cos(angulo) * distancia);
         cam.lookAt(centro);
         sol.position.set(Math.sin(angulo - .8), 1.25, Math.cos(angulo - .8));
@@ -237,7 +250,7 @@ const retratos = (panel, rows, delay, inicio, equipos) => {
             } catch (e) { /* audio opcional */ }
           }
           if (u.flyer) boca.project(cam);
-          aliento(ctx, lado, (t - .32) / .92, u.flyer ? boca : null);
+          aliento(ctx, lado, (t - .32) / .92, u.flyer ? boca : null, arco, saludo);
         }
         if (!canvas.parentNode) {
           caja.appendChild(canvas);
@@ -257,6 +270,30 @@ const retratos = (panel, rows, delay, inicio, equipos) => {
   requestAnimationFrame(pintar);
 };
 
+// Solo durante esta Fiesta. El color identifica el puesto del mando incluso
+// si dos personas usan el mismo nombre o cambian de personaje.
+const podios = new WeakMap();
+const historia = (rows, skip, equipo, empate) => {
+  const partida = G._fz && G._fz();
+  const previo = partida && podios.get(partida);
+  if (partida) podios.delete(partida);
+  if (skip) return null;
+  if (empate) return { titulo: '¡EMPATE!', sello: '同点', voces: ['¡Juntos!', '¡Qué final!', '¡A la par!', '¡Bien!'] };
+  if (equipo && rows.filter(r => r.rank === 0).length === 1) return null;
+  if (equipo) return { titulo: '¡EN EQUIPO!', sello: '仲間', voces: ['¡Lo hicimos!', '¡Juntos!', '¡Equipo!'] };
+  if (!partida) return null;
+  const oro = rows.find(r => r.rank === 0);
+  if (!oro || !oro.color) return null;
+  const plata = rows.filter(r => r.rank === 1);
+  const segundo = plata.length === 1 ? plata[0].color : null;
+  const racha = previo && previo.oro === oro.color ? previo.racha + 1 : 1;
+  podios.set(partida, { oro: oro.color, segundo, racha });
+  if (racha > 1) return { titulo: '¡' + racha + ' SEGUIDAS!', sello: '連勝', voces: ['¡Sigo!'], rival: '¡Te alcanzo!' };
+  if (previo && segundo && previo.oro === segundo && previo.segundo === oro.color) {
+    return { titulo: '¡REVANCHA!', sello: '逆転', voces: ['¡Esta sí!'], rival: '¡Buen juego!' };
+  }
+  return null;
+};
 const show = ({ rows, skip, dbl, head }) => {
   const o = document.createElement('div'); o.className = 'ar-ov fzr-ov';
   const n = rows.length, ord = rows.map((r, k) => k);
@@ -265,10 +302,13 @@ const show = ({ rows, skip, dbl, head }) => {
   const delay = rank => reduced ? 0 : 200 + 380 * places.indexOf(rank) + (rank === 0 && places.length > 1 ? 240 : 0);
   const shared = rows.filter(r => r.rank === 0).length > 1;
   const tied = shared && (!head || rows.every(r => r.rank === 0));
-  const title = tied ? '¡EMPATE!' : '¡VICTORIA!';
-  const stamp = tied ? '同点' : '勝利';
+  const momento = historia(rows, skip, head, tied);
+  const title = momento ? momento.titulo : '¡VICTORIA!';
+  const stamp = momento ? momento.sello : '勝利';
   const frases = [['¡Lo logré!', '¡Vamos!', '¡Qué bien!', '¡Sí!'], ['¡Casi!', '¡Muy cerca!', '¡Qué ronda!', '¡Bien!'], ['¡Oh, no!', '¡Uy!', '¡Otra vez!', '¡A la próxima!']];
   const decir = rank => {
+    if (momento && rank === 0 && momento.voces.length) return momento.voces.shift();
+    if (momento && rank === 1 && momento.rival && rows.filter(r => r.rank === 1).length === 1) return momento.rival;
     const grupo = frases[rank === 0 ? 0 : rank === 1 && !head ? 1 : 2];
     return grupo.splice(Math.floor(Math.random() * grupo.length), 1)[0];
   };
@@ -276,6 +316,19 @@ const show = ({ rows, skip, dbl, head }) => {
     o.querySelector('.fzr-kj').textContent = stamp;
     o.querySelector('h2').textContent = title;
     o.classList.add('fzr-final');
+    if (momento) {
+      o.classList.add('fzr-fiesta');
+      // Dos pequeñas ráfagas de pétalos dibujadas en CSS. Se retiran con el panel.
+      if (!reduced) o.querySelectorAll('.fzr-ln').forEach(linea => {
+        for (let i = 0; i < 7; i++) {
+          const petalo = document.createElement('i');
+          petalo.style.setProperty('--x', (6 + i * 14) + '%');
+          petalo.style.setProperty('--salto', (-11 - 7 * (i * 3 % 5)) + 'px');
+          petalo.style.animationDelay = (i * 38) + 'ms';
+          linea.appendChild(petalo);
+        }
+      });
+    }
   };
   o.innerHTML = `<div style="--result:${delay(0)}ms" class="modal fzr n${n}${shared ? ' shared' : ''}"><div class="fzr-hd"><i class="fzr-ln"></i><span class="fzr-kj">結果</span><h2 aria-live="polite">RESULTADOS</h2><i class="fzr-ln r"></i></div>${skip ? '<div class="fzr-skip">Minijuego saltado</div>' : ''}${head ? `<div class="fzr-team" style="--c:${esc(head.c)}">${esc(head.t)}</div>` : ''}
     <div class="fzr-row">${ord.map(k => { const r = rows[k], ct = cut(r.c), rk = Math.min(3, r.rank);

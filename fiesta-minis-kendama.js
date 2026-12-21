@@ -178,7 +178,7 @@ MINI.kendama = { get noDress() { return !!(G.FZ_PAIS2 && G.FZ_PAIS2.on()); }, n:
     await F.runLoop(st, (t, dt) => { ck.set(t); step(t, Math.min(dt, .05)); return t >= D; });
     st._fzGo = false; off(); ck.rm(); P.forEach(p => { p.dots.forEach(d => d.visible = false); p.end.visible = false; }); await C.banner('¡Tiempo!', 900);
     const order = F.rankBy(n, i => P[i].pts * 1000 + (P[i].series || 0) * 3 + P[i].lv); tg.place();
-    const w = P[order[0]]; act(w.mon, 'dance', 3); st.confetti(w.mon.getWorldPosition(V3()).add(V3(0, 2.5, 0)), 60); C.sfx.fan(); await sleep(1600); tg.rm(); return order; } };
+    F.celebrar(st, P, order, 'dance', 2.5); C.sfx.fan(); await sleep(1600); tg.rm(); return order; } };
 
 // estilo del marcador: puntos + 3 lucecitas (copa grande, chica, punta)
 const css = document.createElement('style'); css.textContent = `.fz-tag.fz-kdt{background:#182443;color:#fff5cd;display:flex;align-items:center;gap:6px;padding:2px 8px;font-size:15px}.fz-tag.fz-kdt span{display:flex;gap:3px}.fz-tag.fz-kdt i{width:8px;height:8px;border-radius:50%;background:#ffffff44;display:block}.fz-tag.fz-kdt i.ok{background:#ffda60;box-shadow:0 0 5px #ffd36e}.fz-tag.fz-kdt i.on{background:#3dff6a;box-shadow:0 0 0 2px #1a9a3a}`;
