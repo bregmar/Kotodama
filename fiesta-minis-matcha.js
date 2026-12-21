@@ -134,7 +134,7 @@ const teaRoom = (st, sc, DR) => { const TH = T(), FX2 = G.FZ_FX2, S3 = G.FZ_SCN3
     S3.motes(st, sc, { kind: 'glow', n: 70, box: [0, 2.6, 0, 22, 4.5, 7], size: .05, cols: ['#fff0c0', '#ffd890'], a: .7, sway: .5 });
     S3.motes(st, sc, { kind: 'leaf', n: 90, box: [0, 5, -11, 34, 10, 12], size: .32, cols: ['#e8501c', '#f08a1c', '#d8331e', '#f3b02a'], fall: .5, wind: .25 }); } };
 
-MINI.matcha = { n: 'Ceremonia del Matcha', e: '🍵', d: 'Cuatro pasos: calienta el agua, viértela hasta la línea, echa dos cucharadas de matcha y bátelo muy rápido. El maestro del té prueba cada taza y elige al ganador.', how: (i, pl) => 'Toca · ◀ ▶ para batir', noDress: true,
+MINI.matcha = { n: 'Ceremonia del Matcha', e: '🍵', d: 'Cuatro pasos: calienta el agua, viértela hasta la línea, echa dos cucharadas de matcha y bate alternando los lados al compás o a toda velocidad. El maestro del té prueba cada taza y elige al ganador.', how: (i, pl) => 'Toca · ◀ ▶ para batir', noDress: true,
   run: async (S0) => {
     const C = X(), TH = T(), Fm = F(), { runLoop, clock, tags, pads2, rankBy, floor, slot, camFor, grid2, drum } = Fm; const st = S0.st, sc = st.newScene('#f3e2c0', '#f7ecd6', '#fff4e0'); st.setScene(sc); const n = S0.pl.length, W = 3.2;
     const TS = G._mtFast || 1; /* pruebas: G._mtFast acorta los pasos */ const DR = G.FZ_DRESS, fl = floor(sc, 0xc9b78a); if (DR) fl.material = DR.tatami(60, 60);
@@ -160,7 +160,7 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '🍵', d: 'Cuatro pasos: calienta
       const gz = mk(new TH.BoxGeometry(.3, .16, .1), std(0xf3c24e, { emissive: 0x7a5010, metalness: .6, roughness: .3, transparent: true, opacity: .75 }), 0, .1 + 1.5 * .8, .05); gauge.add(gz);
       const fill = mk(new TH.BoxGeometry(.05, 1, .05), std(0xff3a2a, { emissive: 0xaa1408 }), 0, .1, .08); fill.scale.y = .01; gauge.add(fill); gauge.visible = false;
       const mon = await C.makeMon(S0.pl[i].c, 1.32); mon.position.set(-.16, .07, -.8); mon.rotation.y = 0; g.add(mon);
-      P.push({ g, fu, flame, kettle, steam, ladle, bowl, tea, foam, line, stream, whisk, wRest, spoon, heap, rest, gauge, fill, mon, sc: [0, 0, 0, 0], cpu: G.FZ_CPU(S0.pl[i]), heat: 0, water: 0, stop: false, scoops: 0, tries: 0, strokes: 0, last: -1, acc: 0, f: 0 }); }
+      P.push({ g, fu, flame, kettle, steam, ladle, bowl, tea, foam, line, stream, whisk, wRest, spoon, heap, rest, gauge, fill, mon, sc: [0, 0, 0, 0], cpu: G.FZ_CPU(S0.pl[i]), heat: 0, water: 0, stop: false, scoops: 0, tries: 0, strokes: 0, pulses: 0, beatHit: -1, last: -1, acc: 0, f: 0 }); }
     // el maestro del té: el monje 3D animado del tablero (si no carga, el de piezas)
     const jz = grid2(st, n) ? -3.35 : -2.9; let judge = null;
     try { const m = await C.makeMon({ pj: 'monje', nick: 'Monje' }, 2.15); if (m && m.userData.pj === 'monje') judge = m; } catch (e) { }
@@ -171,12 +171,20 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '🍵', d: 'Cuatro pasos: calienta
     // superficie del líquido según qué tan llena está la taza
     const level = (p, f) => { p.f = f; const r = liqR(f), y = liqY(f); p.tea.scale.setScalar(r); p.tea.position.y = y; p.foam.scale.setScalar(r * .995); p.foam.position.y = y + .006; };
     P.forEach(p => level(p, .02));
-    let phase = 0; const tg = tags(st, P.map(p => p.bowl), 'sm'); P.forEach(p => p.bowl.userData.tagY = 1.35);
+    // Dos caminos a la misma espuma. Doce pulsos de catorce o la velocidad original.
+    let phase = 0, beat = 0;
+    const foamLevel = p => Math.min(1, Math.max(p.strokes / 80, p.pulses / 12));
+    const tg = tags(st, P.map(p => p.bowl), 'sm'); P.forEach(p => p.bowl.userData.tagY = 1.35);
     const input = (i, s) => { const p = P[i];
       if (phase === 1) { p.heat = Math.min(1.15, p.heat + .045); p.flame.scale.setScalar(.5 + p.heat * .6); p.mon.userData.hitK = .3; }
       else if (phase === 2 && !p.stop) { p.stop = true; C.sfx.hit(); }
       else if (phase === 3 && p.tries < 2 && !p.cool) { p.tries++; p.cool = .35; const off = Math.abs(p.spoon.position.x - .62); const good = off < .28; if (good) { p.scoops++; C.sfx.coin(1); } else C.sfx.lose(); st.burst(p.g.position.clone().add(new TH.Vector3(p.spoon.position.x - .44, .75, .45)), good ? ['#7fc24a', '#c8f09a'] : ['#7fc24a'], 16, { spd: 1.5, size: .22, g: 3 }); p.sc[2] = p.scoops * 50; }
-      else if (phase === 4 && s != null && s !== p.last) { p.last = s; p.strokes++; p.whisk.position.x = s ? .14 : -.14; p.whisk.rotation.z = s ? -.3 : .3; p.mon.userData.hitK = .3; if (Math.random() < .25) K.noise && C.ac() && K.noise(0, .05, .06, 3000); } };
+      else if (phase === 4 && s != null && s !== p.last) { p.last = s; p.strokes++;
+        if (p.attempt !== beat) {
+          p.attempt = beat;
+          if (s === beat % 2) { p.beatHit = beat; p.pulses++; }
+        }
+        p.whisk.position.x = s ? .14 : -.14; p.whisk.rotation.z = s ? -.3 : .3; p.mon.userData.hitK = .3; if (Math.random() < .25) K.noise && C.ac() && K.noise(0, .05, .06, 3000); } };
     const offT = C.pads(S0.pl, 'tap', (i) => input(i)); let offL = null;
     const fire = (p, t) => { const h = p.heat, u = p.fu.userData; u.coal.emissiveIntensity = .35 + h * 2.2 + Math.sin(t * 9 + p.g.position.x) * .15; u.gl.material.opacity = .25 + h * .7; u.gl.scale.setScalar(.4 + h * .5); };
     // 1. calentar el agua
@@ -202,10 +210,17 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '🍵', d: 'Cuatro pasos: calienta
     phase = 0; P.forEach(p => { p.spoon.visible = false; p.rest.visible = true; }); await sleep(600);
     // 4. batir con el chasen
     offT(); offL = pads2(S0.pl, (i, s) => input(i, s), ['◀', '▶']); P.forEach(p => { p.whisk.position.set(0, liqY(p.f) + .2, 0); p.whisk.rotation.set(0, 0, 0); });
-    await C.banner('<b>4. ¡Bate el matcha!</b><small>Alterna los dos botones lo más rápido que puedas</small>', 1700); await (G.FZ_RITMO ? G.FZ_RITMO.go() : C.countdown()); phase = 4; ck = clock(7);
-    await runLoop(st, (t, dt) => { ck.set(t); P.forEach((p, i) => { if (p.cpu) { p.acc += dt * rnd(8, 12); while (p.acc > 1) { p.acc -= 1; input(i, 1 - Math.max(0, p.last)); } } p.whisk.position.x *= Math.pow(.05, dt); p.whisk.rotation.z *= Math.pow(.05, dt); p.whisk.rotation.y += dt * 4;
-        const f = Math.min(1, p.strokes / 80); p.foam.material.opacity = f; p.foam.material.map.rotation = t * .3; p.foam.position.y = p.tea.position.y + .006 + f * .03; tg.set(i, `Espuma <b>${Math.round(f * 100)}</b>`); }); tg.place(); return t >= 7 * TS; });
-    ck.rm(); offL(); phase = 0; P.forEach(p => { p.sc[3] = Math.min(100, Math.round(p.strokes / 80 * 100)); p.whisk.position.copy(p.wRest); p.whisk.rotation.set(0, 0, 0); });
+    await C.banner('<b>4. ¡Bate el matcha!</b><small>Sigue las flechas a ritmo o alterna muy rápido</small>', 1700); await (G.FZ_RITMO ? G.FZ_RITMO.go() : C.countdown()); phase = 4; ck = clock(7);
+    await runLoop(st, (t, dt) => { ck.set(t);
+      beat = Math.min(13, Math.floor(t * 2 / TS));
+      P.forEach((p, i) => { if (p.cpu && p.tried !== beat) {
+          p.tried = beat;
+          if (Math.random() >= G.FZ_P(p.cpu, .12)) input(i, beat % 2);
+        }
+        p.whisk.position.x *= Math.pow(.05, dt); p.whisk.rotation.z *= Math.pow(.05, dt); p.whisk.rotation.y += dt * 4;
+        const f = foamLevel(p); p.foam.material.opacity = f; p.foam.material.map.rotation = t * .3; p.foam.position.y = p.tea.position.y + .006 + f * .03; const lit = p.beatHit === beat;
+        tg.set(i, `<b style="display:inline-block;color:#382118;background:${lit ? '#aeeba1' : '#ffdc77'};padding:0 .45em;border-radius:8px">${beat % 2 ? '▶' : '◀'}</b> ${Math.round(f * 100)}%`); }); tg.place(); return t >= 7 * TS; });
+    ck.rm(); offL(); phase = 0; P.forEach(p => { p.sc[3] = Math.round(foamLevel(p) * 100); p.whisk.position.copy(p.wRest); p.whisk.rotation.set(0, 0, 0); });
     // el maestro camina a cada puesto, levanta la taza, la prueba con una reverencia y da su calificación
     tg.rm(); await C.banner('<b>El maestro del té prueba cada taza…</b>', 1200); const tot = P.map(p => p.sc[0] * .2 + p.sc[1] * .2 + p.sc[2] * .25 + p.sc[3] * .35);
     const walk = async (to, ms) => { const from = judge.position.clone(), a = Math.atan2(to.x - from.x, to.z - from.z); if (from.distanceTo(to) > .2) { const r0 = judge.rotation.y; await st.tween(250, (k) => { judge.rotation.y = r0 + Math.atan2(Math.sin(a - r0), Math.cos(a - r0)) * k; }); }
