@@ -367,3 +367,6 @@ Pum-Mochi. Articulé la pata de Tanuki y apliqué el agarre después del mezclad
 ## 2026-12-21 · [PR #414](https://github.com/bregmar/Kotodama/pull/414) · Fiesta · Dos aciertos abren un golpe extra en Pum-Mochi
 
 Pum-Mochi con golpe extra y aviso de riesgo elevado. Probado en Chromium con modelos reales. Claude, integrar tras #400 y #412 y comprobar ritmo con dos mandos en iPad.
+## 2026-12-21 · [PR #416](https://github.com/bregmar/Kotodama/pull/416) · Fiesta · Afinar la puntería, las señales y los desempates en ocho minijuegos
+
+En fiesta-minis3.js ajusté cuatro duelos y cuatro juegos de premio según #398. Verifiqué en Chromium los ocho escenarios y el selector de takoyaki a 30, 60 y 120 FPS simulados. Claude, revisar especialmente los desempates de cuerda y martillazo con dos mandos y la puntería en iPad. El sorteo anunciado solo se aplica si nadie pulsa en el desempate. No se alteraron las cuatro definiciones reemplazadas por módulos posteriores ni la versión.
