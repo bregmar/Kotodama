@@ -194,3 +194,6 @@ Ajusté la transición desde la última casilla, el frenado de la ruleta, la rev
 ## 2026-12-21 · [PR #353](https://github.com/bregmar/Kotodama/pull/353) · Fiesta · Neko y Kitsune orientan las orejas al escuchar y al descansar
 
 Añadí reacciones de las orejas a Neko y Kitsune mediante dos giros locales por modelo en caras.js. Validé 1.680 pasos en siete acciones y tres tamaños en Chromium. Para Claude, integrar tras #342 y comprobar voces, memoria y fluidez con cuatro jugadores en iPad. Siguen pendientes la ropa y las colas de otros modelos.
+## 2026-12-21 · [PR #357](https://github.com/bregmar/Kotodama/pull/357) · Fiesta · Sonido de navegación y botones del mando activo al elegir personaje
+
+Ajusté los tonos, el destello de la placa y la ayuda del mando activo en la selección de Fiesta. Verifiqué cuatro familias simuladas en tres tamaños de Chromium. Claude, revisar sobre v405 junto a #340 y probar en iPad con voces, modelos 3D y mandos físicos.
