@@ -169,8 +169,11 @@ MINI.daruma = { n: 'Infla el Daruma', e: '🔴', d: 'Toca tu botón lo más ráp
       P.push({ g, dar, cloth, rod, pump, mon, taps: 0, acc: 0, cpu: G.FZ_CPU(S0.pl[i]), rate: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'f', rnd(6.3, 8.6)) }); }
     if (grid2(st, n)) G.FZ_TERRACE(sc, G.FZ_TERRACE.back(P.map(p => p.g)), { yb: 2.2 }); const cv = camFor(st, n, W, 3.2); const view0 = () => grid2(st, n) ? st.look(new TH.Vector3(0, 2.3, .2), cv.d, cv.h + 2.6) : PA ? st.look(new TH.Vector3(0, 1.9, 0), cv.d + .6, cv.h * .5) : st.look(new TH.Vector3(0, 1, 0), cv.d, cv.h); view0(); st.camP.copy(st.camT);
     const tap = (i) => { const p = P[i]; if (p.lock) return; p.taps++; p.rod.position.y = .75; p.mon.userData.hitK = .5; p.mon.userData.lean = .25; p.cloth.scale.y = .35 + Math.min(.4, p.taps * .006); if (Math.random() < .4) C.tone(220 + rnd(0, 60), 0, .08, 'triangle', .03, 140); };
-    const off = C.pads(S0.pl, 'tap', tap); await C.countdown(); const D = 10, ck = clock(D); // ritmo: antes 8
-    await runLoop(st, (t, dt) => { ck.set(t); P.forEach((p, i) => { if (p.cpu) { p.acc += dt * p.rate; while (p.acc > 1) { p.acc -= 1; tap(i); } } p.rod.position.y += (1.1 - p.rod.position.y) * Math.min(1, dt * 14); p.mon.userData.lean *= Math.pow(.02, dt); p.cloth.rotation.y += dt * p.taps * .01; }); return t >= D; });
+    let activo = false;
+    // El último fotograma solo cuenta hasta el límite. La tolerancia evita perder un toque por redondeo.
+    const off = C.pads(S0.pl, 'tap', i => activo && tap(i));
+    await C.countdown(); activo = true; const D = 10, ck = clock(D); // ritmo: antes 8
+    await runLoop(st, (t, dt) => { ck.set(t); P.forEach((p, i) => { if (p.cpu) { p.acc += Math.min(dt, Math.max(0, D - t + dt)) * p.rate; while (p.acc + 1e-9 >= 1) { p.acc -= 1; tap(i); } } p.rod.position.y += (1.1 - p.rod.position.y) * Math.min(1, dt * 14); p.mon.userData.lean *= Math.pow(.02, dt); p.cloth.rotation.y += dt * p.taps * .01; }); return t >= D; });
     P.forEach(p => p.lock = true); off(); ck.rm(); await C.banner('¡Alto! Veamos los darumas…', 1300);
     const order = rankBy(n, i => P[i].taps), tg = tags(st, P.map(p => p.dar), 'big');
     // La talla se limita para que el daruma quepa en cámara. La puntuación no.
@@ -298,10 +301,12 @@ MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol sal
     const tg = tags(st, P.map(p => p.mon), 'sm'); const hop = (i, s) => { const p = P[i]; if (p.busy > 0 || p.stun > 0 || p.lv >= LV) return; const nl = p.lv + 1, b = p.br[nl - 1][s];
       if (safe[nl] === s) { p.lv = nl; p.side = s; p.busy = .13; C.sfx.hop(); p.mon.userData.hitK = .4; if (p.lv > p.best) { p.best = p.lv; p.bestT = p.t; } }
       else { p.busy = .5; p.stun = 1; C.sfx.bump(); C.tone(500, .05, .5, 'triangle', .05, 120); const b0 = b; b0.userData.fall = 1; p.side = s; p.lv = Math.max(0, p.lv - 1); p.mon.userData.hitK = 1; st.burst(p.g.position.clone().add(new TH.Vector3(s ? 1 : -1, nl * H, 0)), ['#8a5a2b', '#3fae4a'], 14, { spd: 3 }); } };
-    const off = pads2(S0.pl, (i, s) => hop(i, P[i].flip ? 1 - s : s)); /* arriba la vista va girada */ await C.countdown(); const ck = clock(D);
+    let activo = false;
+    const off = pads2(S0.pl, (i, s) => activo && hop(i, P[i].flip ? 1 - s : s)); /* arriba la vista va girada */
+    await C.countdown(); activo = true; const ck = clock(D);
     await runLoop(st, (t, dt) => { ck.set(t);
       P.forEach((p, i) => { p.t = t; p.busy -= dt; if (p.stun > 0) { p.stun -= dt; p.mon.rotation.y += dt * 14; } else p.mon.rotation.y += ((p.side ? -.5 : .5) - p.mon.rotation.y) * Math.min(1, dt * 10);
-        if (p.cpu && p.stun <= 0) { p.acc += dt * p.rate; if (p.acc > 1) { p.acc = 0; const s = Math.random() < G.FZ_P(p.cpu, .86) ? safe[p.lv + 1] : 1 - safe[p.lv + 1]; hop(i, s); } }
+        if (p.cpu && p.stun <= 0) { p.acc += dt * p.rate; if (p.acc + 1e-9 >= 1) { p.acc -= 1; const s = Math.random() < G.FZ_P(p.cpu, .86) ? safe[p.lv + 1] : 1 - safe[p.lv + 1]; hop(i, s); } }
         const ty = p.lv * H + .1, tx = p.lv ? (p.side ? 1.15 : -1.15) : 0; p.y += (ty - p.y) * Math.min(1, dt * 16); p.mon.position.set(p.mon.position.x + (tx - p.mon.position.x) * Math.min(1, dt * 16), p.y + Math.max(0, Math.sin(Math.min(1, (.13 - p.busy) / .13) * Math.PI)) * .3 * (p.busy > 0 ? 1 : 0), .35);
         p.br.forEach(row => row.forEach(b => { if (b.userData.fall) { b.userData.fall += dt; b.position.y -= dt * 9 * b.userData.fall; b.rotation.z += dt * 3; if (b.position.y < -5) { b.visible = false; b.userData.fall = 0; } } }));
         if (p.g.userData.dpool) { const L0 = Math.max(1, p.lv - 2); p.g.userData.dpool.forEach((d, j) => { const k = L0 + j; if (k > LV) { d.visible = false; return; } const sd = safe[k]; d.visible = true; d.position.set(sd ? 1.5 : -1.5, k * H + .26, .05); d.rotation.y = sd ? -.35 : .35; }); }
@@ -494,7 +499,9 @@ MINI.buda = { n: 'Los Ojos del Gran Buda', e: '🦊', d: 'Este es el Gran Buda (
     };
     indicar('closed');
     const setEyes = (o) => { eyes.forEach(e => { e.material.map = o ? tOpen : tClosed; e.material.needsUpdate = true; e.scale.setScalar(o ? (DB ? 1.15 : 1.5) : 1); if (DB) e.visible = o; }); indicar(o ? 'open' : 'closed'); };
-    const off = pads2(S0.pl, (i, s) => s ? tap(i) : brake(i), ['✋', '🏃']); await C.countdown(); const D = 50, ck = clock(D);
+    let activo = false;
+    const off = pads2(S0.pl, (i, s) => activo && (s ? tap(i) : brake(i)), ['✋', '🏃']);
+    await C.countdown(); activo = true; const D = 50, ck = clock(D);
     await runLoop(st, (t, dt) => { ck.set(t); stT += dt;
       if (state === 'closed' && stT > dur) { state = 'warn'; stT = 0; warnD = [1.2, .8, .45, .28][ri(4)]; indicar('warn'); chime(.12); foxes.forEach(f => f.eg.material.opacity = .4); }
       else if (state === 'warn') { const restante = Math.max(0, 1 - stT / warnD); barra.style.transform = `scaleX(${restante})`; glow.material.opacity = .5 - .3 * restante; if (stT > warnD) { state = 'open'; stT = 0; setEyes(true); glow.material.opacity = .7; C.tone(110, 0, 1.2, 'sine', .25); C.tone(165, 0, 1, 'sine', .1); foxes.forEach(f => f.eg.material.opacity = 1); } }
