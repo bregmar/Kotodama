@@ -78,16 +78,35 @@
   const demo = (opts = {}) => new Promise((resolveBattle) => {
     const auto = !!opts.auto; const root = document.createElement('div'); root.className = 'px-root'; document.body.appendChild(root);
     const cv = document.createElement('canvas'); cv.className = 'px-cv'; root.appendChild(cv); const g = cv.getContext('2d');
-    let W, H, SC, gy, portrait, BG;
-    const fit = () => { const sw = innerWidth, sh = innerHeight; portrait = sh > sw * 1.1; SC = Math.max(2, Math.round(Math.min(sw, sh) / (portrait ? 200 : 270)));
-      // En tablet vertical, un jefe de 170 px necesita otro escalón de zoom.
-      // Reservar también alto para su sello y la franja de turnos en horizontal.
-      if (gigante) {
-        const m = META(gigante);
-        const limite = Math.floor(Math.min(sw / (m.w + 100), sh / (m.gy + 128)));
-        SC = Math.min(SC, Math.max(portrait ? 2 : 1, limite), Math.max(1, Math.floor(sw / (m.w + 18))));
-      }
-      W = Math.ceil(sw / SC); H = Math.ceil(sh / SC); cv.width = W; cv.height = H; cv.style.width = W * SC + 'px'; cv.style.height = H * SC + 'px'; gy = Math.round(portrait ? H * .6 : H * .62); BG = (E.SCENES && E.sceneFor && E.sceneFor(opts.bg || opts.place, W, H, gy)) || sceneBosque(W, H, gy); g.imageSmoothingEnabled = false; place(); };
+    let W, H, SC, gy, portrait, BG, techo, sueloHUD;
+    const fit = () => {
+      const sw = innerWidth, sh = innerHeight;
+      portrait = sh > sw;
+      // El selector de mando ocupa la franja superior en vertical y en
+      // teléfonos apaisados. Medir la cruceta sin su transformación de entrada.
+      const kiz = hud.querySelector('.px-kiz'), pad = hud.querySelector('.px-pad');
+      const arriba = kiz.offsetTop + (portrait ? 101 : kiz.offsetHeight + 5);
+      const abajo = pad.offsetTop - 10;
+      const jefes = U.filter(esGrande), extras = FOES.length - jefes.length;
+      const espacio = jefes.reduce((s,u) => portrait ? Math.max(s, META(u).w) : s + META(u).w, 0);
+      const alto = jefes.reduce((s,u) => portrait ? s + META(u).gy + 12 : Math.max(s,META(u).gy), 0);
+      // Mantener píxeles enteros. Reservar una o dos columnas de escoltas si
+      // hay varios jefes, sin encoger todos los combates por el caso más ancho.
+      const minW = jefes.length ? espacio + 98 + Math.ceil(extras / 2) * 55
+        : extras > 3 ? 244 : 185;
+      const minH = Math.max(alto + 9, sw > sh * 1.6 && extras <= 3 ? 72 : 140);
+      SC = Math.max(1, Math.min(Math.round(Math.min(sw, sh) / (portrait ? 240 : 230)),
+        Math.floor(sw / minW), Math.floor((abajo - arriba) / minH)));
+      W = Math.ceil(sw / SC); H = Math.ceil(sh / SC);
+      techo = Math.ceil(arriba / SC); sueloHUD = Math.floor(abajo / SC);
+      cv.width = W; cv.height = H;
+      cv.style.width = W * SC + 'px'; cv.style.height = H * SC + 'px';
+      place();
+      // Llevar el horizonte detrás de los pies más lejanos.
+      const fondo = Math.min(gy, Math.min(...U.map(u => u.hy)) + Math.floor(H * .1) - 14);
+      BG = (E.SCENES && E.sceneFor && E.sceneFor(opts.bg || opts.place, W, H, fondo)) || sceneBosque(W, H, fondo);
+      g.imageSmoothingEnabled = false;
+    };
     const B = window.KRPGB; // opts.save: guardado del juego unido (P.rpg.px, rpg-juego.js) y opts.onSave(); sin él, localStorage de la muestra
     const SAVE = opts.save || (() => { try { return JSON.parse(localStorage.kRpgPx || '{}'); } catch (e) { return {}; } })(); SAVE.xp = SAVE.xp || {}; SAVE.seen = SAVE.seen || {}; const store = () => { if (opts.save) { try { opts.onSave && opts.onSave(SAVE); } catch (e) { } return; } try { localStorage.kRpgPx = JSON.stringify(SAVE); } catch (e) { } };
     const FG = { hp: .13, atk: .115, def: .1 }; let foeLv = opts.lv || 0;
@@ -186,30 +205,100 @@
       return { ronda:p.ronda, indice:p.indice, orden:p.orden.map(i => U[i]), kizuna:p.kizuna, comboUsado:p.comboUsado };
     };
     const retomada = retomarPunto(opts.retomar);
-    // formación: los dos bandos bien separados, carriles en diagonal
-    const gigante = U.reduce((mayor, u) => u.side && META(u).w > (mayor ? META(mayor).w : FW) ? u : mayor, null);
+    // Separar las siluetas sin cambiar el orden táctico (row/col) ni los
+    // destinatarios del ataque. Sólo se calcula al entrar, rotar o reclutar.
+    const esGrande = u => u.side && META(u).w > FW;
+    const gigante = U.reduce((mayor, u) => esGrande(u) && (!mayor || META(u).w > META(mayor).w) ? u : mayor, null);
     const place = () => {
-      const cx = W / 2, front = W * (portrait ? .2 : .22);
-      const back = portrait ? 24 : 40, st = portrait ? 10 : 22;
-      const estrecho = gigante && portrait && W < META(gigante).w + 95;
-      U.forEach(u => {
-        const dir = u.side ? 1 : -1, m = META(u);
-        const ancho = Math.max(0, (m.w || FW) - FW);
-        const destino = cx + dir * (front + u.row * back - (u.col - 1) * st + ancho * (portrait ? .35 : .15));
-        // El enemigo mira a la izquierda. Su ancla gx mide el espacio que
-        // requiere a la derecha, incluso si la figura no es simétrica.
-        const izq = u.side ? (m.w || FW) - m.gx : m.gx;
-        const der = u.side ? m.gx : (m.w || FW) - m.gx;
-        u.hx = Math.round(clamp(destino, izq + 5, W - der - 6));
-        u.hy = Math.round(gy + (u.col - 1) * (portrait ? 20 : 25));
-        if (u.side && ancho) {
-          const techo = Math.ceil(98 / SC) + Math.max(m.gy, m.head + 18);
-          u.hy = Math.max(techo, u.hy - (estrecho ? 18 : 0));
-        } else if (!u.side && estrecho) u.hy += 18;
+      const aliados = U.filter(u => !u.side);
+      const grandes = U.filter(esGrande), malos = U.filter(u => u.side && !esGrande(u));
+      const alto = sueloHUD - techo;
+      const paso = Math.min(42, Math.max(0, Math.floor((alto - 76) / 2)));
+      gy = Math.round(clamp(H * .6, techo + 66 + paso, sueloHUD - 5 - paso));
+      const enPareja = portrait && grandes.length === 2;
+      const anchoJefes = grandes.reduce((s,u) => enPareja ? Math.max(s, META(u).w) : s + META(u).w, 0);
+      const columnas = Math.ceil(malos.length / 2);
+      const borde = Math.min(W * .5, W - anchoJefes - (gigante ? columnas * 55 : 0) - 5);
+      const poner = (u, x, y) => {
+        u.hx = Math.round(x); u.hy = Math.round(y);
         if (!u.busy) { u.x = u.hx; u.y = u.hy; }
-      });
+      };
+      // Triángulo en la pantalla estrecha. Con ancho suficiente, abrir la
+      // diagonal para que tampoco se crucen el casco y las caras al atacar.
+      const grupo = (bando, inicio, ancho, sentido) => {
+        const diagonal = ancho >= 170 || alto < 124;
+        const centro = ancho * .55;
+        const anchoPaso = Math.min(59, (ancho - 66) * .5);
+        const frente = Math.min(ancho - 25, centro + 22), fondo = Math.max(32, frente - 46);
+        for (const u of bando) {
+          let dx = centro, dy = 0;
+          if (bando.length > 1) {
+            const fila = bando.length === 2 ? (u.col === 0 ? -1 : 1) : u.col - 1;
+            dy = fila * (diagonal ? Math.min(paso, 28) : paso);
+            dx = diagonal ? ancho * .5 + anchoPaso * fila : u.col === 1 ? frente : fondo;
+          }
+          poner(u, inicio + sentido * dx, gy + dy);
+        }
+      };
+      grupo(aliados, 0, borde, 1);
+      if (!gigante && malos.length <= 3) grupo(malos, W, W - borde, -1);
+      else {
+        // Cada jefe conserva el ancho completo de su cuadro y un suelo
+        // común con sus escoltas. Dos jefes no comparten un mismo centro.
+        let derecha = W - 5;
+        const libre = W - borde - anchoJefes - columnas * 55 - 5;
+        derecha -= Math.max(0, libre * .25);
+        // En vertical caben dos jefes grandes uno detrás de otro. Dejar un
+        // pasillo para que el sello del segundo no caiga sobre el primero.
+        if (enPareja) {
+          const [a,b] = grandes, x = derecha - anchoJefes * .5;
+          const base = Math.min(sueloHUD - 4, gy + META(b).gy * .6);
+          poner(a, x, base - Math.max(META(b).gy, META(b).head) - 16);
+          poner(b, x, base);
+          derecha -= anchoJefes;
+        } else for (const u of grandes) {
+          const m = META(u);
+          poner(u, derecha - m.gx, clamp(gy + 8, techo + Math.max(m.gy, m.head + 12), sueloHUD - 5));
+          derecha -= m.w;
+        }
+        const pasoX = (derecha - borde) / Math.max(1, columnas);
+        malos.forEach((u,i) => {
+          const fila = i === malos.length - 1 && i % 2 === 0 ? 0 : i % 2 ? 1 : -1;
+          poner(u, borde + (Math.floor(i / 2) + .5) * pasoX, gy + fila * paso);
+        });
+      }
+      // Si la flecha lateral señalaría otra cara, apuntar a la planta del pie.
+      for (const u of U) {
+        const x = u.hx + (u.side ? 1 : -1) * (META(u).half + 6), y = u.hy - META(u).head * .29;
+        u.flechaAbajo = u.hy + 14 < sueloHUD && U.some(v => v !== u &&
+          Math.abs(v.hx - x) < META(v).half + 6 && y > v.hy - META(v).gy && y < v.hy + 6);
+      }
+      // Buscar un hueco para cada sello. headAuto ya incluye los 12 píxeles
+      // de margen de rpg-malos.js. El sello sigue al actor al recibir el golpe.
+      const sellos = [];
+      for (const u of U) if (u.side) {
+        const m = META(u), cima = m.head + (m.headAuto ? 1 : 4);
+        let mejor = Infinity;
+        for (const dx of [0, -15, 15, -m.half - 10, m.half + 10]) {
+          const dy = Math.abs(dx) > 15 ? -m.head * .7 : -cima;
+          const x = u.hx + dx, y = u.hy + Math.round(dy);
+          let coste = Math.abs(dx);
+          if (x < 10 || x > W - 10 || y < techo + 9) coste += 500;
+          for (const v of U) {
+            if (v === u) continue;
+            const a = META(v);
+            if (Math.abs(v.hx - x) < a.half + 10 && y < v.hy + 11 &&
+                y > v.hy - (esGrande(v) ? a.gy : a.head + 12)) coste += 200;
+          }
+          if (sellos.some(v => Math.abs(v.x - x) < 21 && Math.abs(v.y - y) < 22)) coste += 300;
+          if (coste < mejor) {
+            mejor = coste;
+            u.selloX = dx; u.selloY = y - u.hy;
+          }
+        }
+        sellos.push({x:u.hx + u.selloX, y:u.hy + u.selloY});
+      }
     };
-    fit(); addEventListener('resize', fit);
     const heroes = U.filter(u => !u.side);
     // ---------------- HUD
     const hud = document.createElement('div'); hud.className = 'px-hud'; root.appendChild(hud);
@@ -219,6 +308,7 @@
       <div class="px-pad">${['X', 'Y', 'A', 'B'].map((L, i) => `<button class="px-pb p${L}" data-s="${i}"><span class="px-ki"></span><canvas width="20" height="20"></canvas><em>${L}</em><span class="px-name"></span><small></small></button>`).join('')}<button class="px-combo" data-s="combo"><b>絆</b><small>Combo</small></button></div>
       <div class="px-call"></div><div class="px-ban"></div><div class="px-sum"></div><div class="px-flash"></div>`;
     hud.querySelectorAll('.px-pc').forEach(e => { const u = U[+e.dataset.i]; const pc = portraitOf(u.id), c = e.querySelector('canvas'); c.width = pc.width; c.height = pc.height; c.getContext('2d').drawImage(pc, 0, 0); });
+    fit(); addEventListener('resize', fit);
     let kizuna = retomada?.kizuna ?? (opts.show ? 100 : 20), comboUsed = retomada?.comboUsado ?? false;
     if (opts.show && !retomada) {
       heroes.forEach(u => u.ki = KCOST);
@@ -938,7 +1028,8 @@
       }
       g.restore();
     };
-    const draw = (now) => { let dt = Math.min(.05, (now - last) / 1000); last = now; if (hold > 0) { hold -= dt; dt *= .06; } T += dt; pollPad();
+    // El primer RAF puede venir fechado antes de la preparación de los sprites.
+    const draw = (now) => { let dt = clamp((now - last) / 1000, 0, .05); last = now; if (hold > 0) { hold -= dt; dt *= .06; } T += dt; pollPad();
       const fase = acento ? Math.max(0, (now - acento.inicio) / acento.ms) : 1;
       if (fase >= 1) acento = null;
       const avance = acento ? Math.min(1, fase * 6) * (1 - fase) ** 2 : 0;
@@ -1007,7 +1098,7 @@
         if (u.dots && u.dots.length && u.hp > 0 && u.dots.some(d => !d.heal) && Math.random() < .3 * dt * 60) flame(u.x + rnd(-8, 8), u.y - rnd(6, 26), 'fire', 1, .7);
         if (u.kage && u.hp > 0 && Math.random() < .35) PT.push({ x: u.x + rnd(-10, 10), y: u.y - rnd(2, 24), vx: 0, vy: -rnd(.2, .5), life: rnd(.4, .8), c: Math.random() < .5 ? '#a070ff' : '#5a2a9a', s: 1, gr: 0, fade: 1 });
         // kamon de 5 pétalos: los sellos de la sombra (? oculto, rojo débil, hierro duro, crema normal)
-        if (u.side && u.hp > 0 && B) { const S = B.SEAL[u.id] || { w: [], s: [] }, seen = SAVE.seen[u.id] || [], cy = y - META(u).head, cxx = x;
+        if (u.side && u.hp > 0 && B) { const S = B.SEAL[u.id] || { w: [], s: [] }, seen = SAVE.seen[u.id] || [], cy = y + u.selloY, cxx = x + u.selloX;
           g.fillStyle = '#1a0f22'; for (let j = -1; j <= 1; j++) g.fillRect(cxx - 1, cy + j, 3, 1); B.CAT_ORDER.forEach((c, i) => { const an = -Math.PI / 2 + i * 1.2566; const px = Math.round(cxx + Math.cos(an) * 6), py = Math.round(cy + Math.sin(an) * 6); const pop = u.petal && u.petal.cat === c && u.petal.t < .6 ? 1 : 0;
             const col = u.named ? '#ffd27a' : !seen.includes(c) ? '#6a5a7a' : S.w.includes(c) ? '#ff4a5a' : S.s.includes(c) ? '#a8bccf' : '#efe0b8'; const r = 1 + pop; g.fillStyle = '#1a0f22'; g.fillRect(px - r - 1, py - r - 1, r * 2 + 3, r * 2 + 3); g.fillStyle = col; g.fillRect(px - r, py - r, r * 2 + 1, r * 2 + 1); if (!seen.includes(c) && !u.named) { g.fillStyle = '#b8a8c8'; g.fillRect(px, py, 1, 1); } });
           g.fillStyle = u.named ? '#ffd27a' : '#c080ff'; g.fillRect(cxx, cy, 1, 1); for (let k = 0; k < u.grieta; k++) { g.fillStyle = '#1a0f22'; g.fillRect(cxx - 5 + k * 4, cy + 9, 3, 3); g.fillStyle = '#ff6a7a'; g.fillRect(cxx - 4 + k * 4, cy + 10, 1, 1); }
@@ -1020,8 +1111,10 @@
         const x = clamp(Math.round(u.x + u.dx) - dir * (META(u).half + 6 - pulse), 2, W - 3);
         const y = Math.round(u.y + u.dy - META(u).head * .29);
         g.save();
-        g.translate(x, y);
-        g.scale(dir, 1);
+        if (u.flechaAbajo && !u.busy) {
+          g.translate(Math.round(u.x), Math.round(u.y + u.dy + 13 - pulse));
+          g.rotate(-Math.PI / 2);
+        } else { g.translate(x, y); g.scale(dir, 1); }
         for (let j = 0; j < 10; j++) {
           const r = Math.min(6, 9 - j);
           g.fillStyle = '#21142e';
