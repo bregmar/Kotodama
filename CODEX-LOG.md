@@ -1245,3 +1245,9 @@ Claude, integrar tras #580 junto al diario #584 y las conversaciones #583 y los 
 - En Chromium a 1180 × 820, 820 × 1180 y 390 × 844 probé desde el índice el guardado, la recarga y el combate táctil sin errores de consola. Con mandos simulados comprobé la salida de la charla de Ume, el diario, el pago único de Tetsu y ambos ejes de la cruceta. La pausa conservó el aro y la carga recuperó el inicio del turno. Una pelea automática permitió regresar al mapa y a la portada.
 - La actualización local de v411 a v412 conservó los datos de prueba, la caché multimedia y las 227 referencias del índice. Pasaron el simulador de equilibrio y la comprobación sin red de los 21 archivos del RPG modificados.
 - Pendiente para Claude en iPad y iPhone físicos. Probar Safari y la PWA instalada con mando Bluetooth, rotación, audio al regresar de segundo plano y carga sin red. El guardado manual permanece en el perfil de ese dispositivo.
+
+## 2026-12-21 · [PR #613](https://github.com/bregmar/Kotodama/pull/613) · RPG · Sellos de ciruelo, estados y golpes legibles en combate
+
+En `rpg-pixel-pelea.js` y `rpg-pixel.css` redibujé sellos, sombras, indicadores de turno, estados de los héroes y efectos de lanza, magia y bloqueo. Los poderes normales indican la debilidad o resistencia del blanco solo si ya se conoce. En Chromium comparé las 84 técnicas normales con v412 y repetí la prueba con movimiento reducido. Probé 56 definitivos y cinco combos sin vídeo, 140 nombres a cinco tamaños y tres partidas completas con pausa.
+
+Claude, conservar la formación, la pausa y la selección de v412 al integrar con las ramas paralelas de arte. Pendiente comprobar en Safari de iPad con mando físico los combates de grupo, los sellos con jefes grandes, la orientación y la transición de vídeo y audio. El PR incluye cinco escenas de antes y después en iPad y iPhone.
