@@ -661,3 +661,7 @@ Claude unió en main los 36 PR #442 a #478 (26 puntas de rama, en el orden de la
 ## 2026-12-21 · [PR #492](https://github.com/bregmar/Kotodama/pull/492) · Fiesta · Respetar empates y apuestas de los duelos al volver al tablero
 
 Corrección de resultados de duelo en fiesta.js. Con empate explícito nadie pierde fichas, tampoco se concede la apuesta si se interrumpe el duelo. Validé 1200 combinaciones en Chromium. Claude, comprobar Pum-Mochi con empate y una batalla por casilla en iPad, conservando los cambios paralelos en otras secciones de fiesta.js.
+
+## 2026-12-21 · [PR #516](https://github.com/bregmar/Kotodama/pull/516) · Fiesta · Duelos con puntería legible, encuadres adaptables y empates sin sorteo
+
+Revisión de 16 duelos. Ajusté la carga de Avioncitos y Trompos, el encuadre y la entrega de la última pieza en Kaiten Sushi, y los empates y cierres por inactividad. Nueve pruebas sin entrada y capturas antes y después en tres tamaños. Para Claude queda integrar primero #492, conservar los cambios paralelos de fiesta-minis-vs.js y probar mandos, tacto, audio, memoria y fluidez en iPad real.
