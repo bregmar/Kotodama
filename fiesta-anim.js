@@ -215,4 +215,87 @@ A.apply = async (gl, k) => { if (!A.on || !gl || !gl.animations.length) return f
     try { Object.assign(R, convert(src, BONES[n], want, gl.scene, { QT: qt.constructor, VT: vt.constructor, Clip: any.constructor }) || {}); } catch (e) { console.warn('FZ_ANIM', e); } }
   if (R.idle) try { Object.assign(R, procs(gl.scene, { QT: qt.constructor, VT: vt.constructor, Clip: any.constructor })); } catch (e) { console.warn('FZ_ANIM proc', e); }
   if (!R.idle) return false; RM.set(MK, Object.assign({}, R)); gl.animations = gl.animations.filter(c => !R[c.name]).concat(Object.values(R)); gl.cc0 = true; console.log('FZ_ANIM ok', k, Object.keys(R).join()); return true; };
+// Medir el apoyo en la malla real. En las patas cortas el hueso del tobillo
+// puede quedar por debajo de la baldosa aunque el clip esté bien sincronizado.
+// Se guarda únicamente la huella en reposo, nunca una malla por fotograma.
+const huellas = new Map();
+A.apoyo = (g, pivote, actos, h, id) => {
+  if (!A.on || localStorage.kFzApoyo === '0' || !actos.idle) return;
+  const TH = window.THREE, p = new TH.Vector3(), inv = new TH.Matrix4();
+  const huella = [], cadena = new Set();
+  let indice = 0;
+  g.updateMatrixWorld(true);
+  g.traverse(m => {
+    if (!m.isSkinnedMesh) return;
+    const { position, skinIndex, skinWeight } = m.geometry.attributes;
+    if (!position || !skinIndex || !skinWeight) return;
+    const clave = id + '|' + indice++ + '|' + position.count;
+    let indices = huellas.get(clave);
+    if (!indices) {
+      const celdas = new Map();
+      // Guardar sólo índices, nunca los huesos de la primera copia. La
+      // planta, los dedos y la sandalia pueden ocupar la misma celda.
+      for (let i = 0; i < position.count; i++) {
+        m.applyBoneTransform(i, p.fromBufferAttribute(position, i));
+        p.applyMatrix4(m.matrixWorld);
+        if (p.y > h * .1) continue;
+        const col = Math.round(p.x * 18 / h), fila = Math.round(p.z * 18 / h);
+        const n = (col * 128 + fila) * 128 + skinIndex.getX(i);
+        const actual = celdas.get(n);
+        if (!actual || p.y < actual.y) celdas.set(n, { i, y: p.y });
+      }
+      indices = Array.from(celdas.values(), c => c.i);
+      huellas.set(clave, indices);
+    }
+    for (const i of indices) {
+      const partes = [];
+      for (let k = 0; k < 4; k++) {
+        const w = skinWeight.getComponent(i, k);
+        if (!w) continue;
+        const j = skinIndex.getComponent(i, k), b = m.skeleton.bones[j];
+        p.fromBufferAttribute(position, i).applyMatrix4(m.bindMatrix).applyMatrix4(m.skeleton.boneInverses[j]);
+        partes.push({ b, w, x: p.x * w, y: p.y * w, z: p.z * w });
+        for (let n = b; n && n !== g; n = n.parent) cadena.add(n);
+      }
+      if (partes.length) huella.push(partes);
+    }
+  });
+  if (!huella.length) return;
+  const orden = [];
+  g.traverse(n => { if (cadena.has(n)) orden.push(n); });
+  let altura = 0;
+  return (dt, activos) => {
+    let peso = 0, carrera = 0;
+    for (const a of activos) {
+      if (a === actos.run) carrera = a.getEffectiveWeight();
+      else if (a === actos.walk || a === actos.idle) peso += a.getEffectiveWeight();
+    }
+    // Sin desplazar el centro lógico del jugador ni interferir con un salto.
+    if (g.userData.ride || peso + carrera < .001 || !dt) { pivote.position.y = altura = 0; return; }
+    pivote.position.y = 0;
+    g.updateWorldMatrix(true, false);
+    if (!g.matrixWorld.determinant()) { altura = 0; return; }
+    inv.copy(g.matrixWorld).invert();
+    for (const n of orden) n.updateWorldMatrix(false, false);
+    const f = inv.elements;
+    let suelo = Infinity;
+    // Sólo la componente vertical de skinning, en coordenadas de la ficha.
+    for (const muestra of huella) {
+      let y = 0;
+      for (const { b, w, x, y: py, z } of muestra) {
+        const e = b.matrixWorld.elements;
+        y += f[1] * (e[0]*x + e[4]*py + e[8]*z + e[12]*w)
+          + f[5] * (e[1]*x + e[5]*py + e[9]*z + e[13]*w)
+          + f[9] * (e[2]*x + e[6]*py + e[10]*z + e[14]*w) + f[13]*w;
+      }
+      suelo = Math.min(suelo, y);
+    }
+    if (!Number.isFinite(suelo)) return;
+    const correccion = Math.min(h * .22, Math.max(-h * .05, -suelo));
+    const meta = peso * correccion + carrera * Math.max(0, correccion);
+    altura += (meta - altura) * (1 - Math.exp(-dt * 52));
+    // En el apoyo prima el contacto. La salida puede conservar inercia.
+    pivote.position.y = altura = Math.max(meta - h * .002, altura);
+  };
+};
 })();
