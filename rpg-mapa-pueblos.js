@@ -70,7 +70,7 @@
     const LOOK = KT.LOOK; const AC2 = (S.npcs || []).map(n => Object.assign({ fr: KT.npcFrames(n.look in LOOK ? n.look : 'nino'), face: -1, t: rnd(0, 3), tx: n.x, ty: n.y, hx: n.x, hy: n.y, wt: rnd(1, 4), talking: 0 }, n));
     const extra = (() => { try { return K.rpgM && K.rpgM.npcs ? K.rpgM.npcs(S.id) || [] : []; } catch (e) { return []; } })();
     const SP = S.spots || {}; const spotList = Object.values(SP);
-    extra.forEach((n, i) => { const sp = SP[n.spot] || (n.x != null ? [n.x, n.y] : spotList[i % Math.max(1, spotList.length)] || [S.start.x, S.start.y - 60]); AC2.push({ id: n.id, name: n.name, look: n.look, x: sp[0], y: sp[1], mark: n.mark, ext: 1, fr: KT.npcFrames(n.look in LOOK ? n.look : ['nino', 'sachi', 'abuela', 'herrero'][i % 4]), face: -1, t: rnd(0, 3), tx: sp[0], ty: sp[1], wt: 2, talking: 0 }); });
+    extra.forEach((n, i) => { const sp = S.puestosNPC?.[n.id] || SP[n.spot] || (n.x != null ? [n.x, n.y] : spotList[i % Math.max(1, spotList.length)] || [S.start.x, S.start.y - 60]); AC2.push({ id: n.id, name: n.name, look: n.look, x: sp[0], y: sp[1], mark: n.mark, ext: 1, fr: KT.npcFrames(n.look in LOOK ? n.look : ['nino', 'sachi', 'abuela', 'herrero'][i % 4]), face: -1, t: rnd(0, 3), tx: sp[0], ty: sp[1], wt: 2, talking: 0 }); });
     const drawNpc = function (g, sx, sy, T2) { const a = this; const set = a.talking ? a.fr.talk : a.moving ? a.fr.walk : a.fr.idle; const f = set[Math.floor(a.t * (a.moving ? 9 : a.talking ? 6 : 1.5)) % set.length]; g.drawImage(a.face < 0 ? f.l : f.r, Math.round(sx - 34), Math.round(sy - 66));
       let mk = a.mark; try { if (a.ext && K.rpgM && K.rpgM.npcs) { const m = (K.rpgM.npcs(S.id) || []).find(q => q.id === a.id); if (m) mk = m.mark; } } catch (e) { }
       if (mk) { const bx = Math.round(sx), by = Math.round(sy - 82 - Math.abs(Math.sin(T2 * 3)) * 3); g.fillStyle = '#1a0f22'; g.fillRect(bx - 3, by - 1, 7, 13); g.fillStyle = mk === '?' ? '#8ad0ff' : '#ffd84a'; if (mk === '?') { g.fillRect(bx - 1, by, 3, 2); g.fillRect(bx + 1, by + 2, 2, 3); g.fillRect(bx, by + 5, 2, 2); g.fillRect(bx, by + 9, 2, 2); } else { g.fillRect(bx - 1, by, 3, 7); g.fillRect(bx - 1, by + 9, 3, 2); } } };
@@ -104,7 +104,7 @@
       update(dt, T2, hero, PT) { AC2.forEach(a => { a.t += dt; if (a.talking) { a.moving = 0; return; } if (a.wander) { a.wt -= dt; if (a.wt <= 0) { const w = a.wander[Math.floor(Math.random() * a.wander.length)]; a.tx = w[0]; a.ty = w[1]; a.wt = rnd(3, 6); } const dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy); if (d > 2 && Math.hypot(hero.x - a.x, hero.y - a.y) > 26) { a.x += dx / d * 26 * dt; a.y += dy / d * 26 * dt; a.moving = 1; a.face = dx > 0 ? 1 : -1; } else a.moving = 0; } else if (Math.hypot(hero.x - a.x, hero.y - a.y) < 70) a.face = hero.x > a.x ? 1 : -1; });
         DOVES.forEach(d => { d.t += dt; const dh = Math.hypot(hero.x - d.x, hero.y - d.y); if (!d.fly && dh < 46) { d.fly = 1; const a = Math.atan2(d.y - hero.y, d.x - hero.x) + rnd(-.5, .5); d.vx = Math.cos(a) * rnd(60, 90); d.vy = Math.sin(a) * 30; if (Math.random() < .4) SX.bird(); }
           if (d.fly === 1) { d.x += d.vx * dt; d.y += d.vy * dt; d.z += 70 * dt; if (d.z > 260) { d.fly = 2; d.ret = rnd(4, 8); } } else if (d.fly === 2) { d.ret -= dt; if (d.ret <= 0 && Math.hypot(hero.x - d.hx, hero.y - d.hy) > 120) { d.x = d.hx; d.y = d.hy; d.z = 160; d.fly = 3; } } else if (d.fly === 3) { d.z = Math.max(0, d.z - 90 * dt); if (!d.z) d.fly = 0; } });
-        O.forEach(q => { if (q.smoke && Math.random() < dt * (q.smoke.n || 10)) smoke.push({ x: q.x + (q.smoke.dx || 0) + rnd(-q.smoke.w || -6, q.smoke.w || 6), y: q.y + q.smoke.dy, vy: -rnd(10, 18), life: rnd(2.2, 4), t: 0, c: q.smoke.c || '236,232,240', a: q.smoke.a || .5, big: q.smoke.big || 1 });
+        O.forEach(q => { if (q.smoke && Math.random() < dt * (q.smoke.n || 10)) smoke.push({ x: q.x + (q.smoke.dx || 0) + rnd(-q.smoke.w || -6, q.smoke.w || 6), y: q.y + q.smoke.dy, altura: q.smoke.altura, vy: -rnd(10, 18), life: rnd(2.2, 4), t: 0, c: q.smoke.c || '236,232,240', a: q.smoke.a || .5, big: q.smoke.big || 1 });
           if (q.sparks && Math.random() < dt * q.sparks.n) sparks.push({ x: q.x + q.sparks.dx + rnd(-4, 4), y: q.y + q.sparks.dy, vx: rnd(-20, 20), vy: -rnd(20, 50), life: rnd(.4, 1), c: Math.random() < .5 ? '#ffd27a' : '#ff8a3a' }); });
         for (let i = smoke.length - 1; i >= 0; i--) { const s = smoke[i]; s.t += dt; s.life -= dt; if (s.life <= 0) smoke.splice(i, 1); }
         for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.life -= dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 60 * dt; if (s.life <= 0) sparks.splice(i, 1); }
@@ -112,18 +112,32 @@
         if (S.update) S.update(dt, T2, hero, PT, scene); },
       drawUnder(g, cam, T2, W, Hh) { KOI.forEach(k => { k.a += k.s * .016; const x = k.x + Math.cos(k.a) * k.rx * k.r * .85, y = k.y + Math.sin(k.a * 1.3) * k.ry * k.r * .75; if (!WM[(y | 0) * TW + (x | 0)]) return; const sx = Math.round(x - cam.x), sy = Math.round(y - cam.y); const dir = Math.sign(-Math.sin(k.a) * k.s) || 1; const w = Math.round(Math.sin(T2 * 9 + k.r * 10)); g.globalAlpha = .85; g.fillStyle = k.c[0]; g.fillRect(sx - 3, sy, 7, 2); g.fillRect(sx - 1, sy - 1, 4, 1); g.fillStyle = k.c[1]; g.fillRect(sx + (dir > 0 ? 1 : -2), sy, 2, 1); g.fillStyle = k.c[0]; g.fillRect(sx - dir * 5, sy + w, 2, 2); g.globalAlpha = 1; });
         if (S.under) S.under(g, cam, T2, W, Hh, scene); },
-      drawOver(g, cam, T2, W, Hh, wind) { for (const s of smoke) { const k = s.t / (s.t + s.life); const x = s.x + Math.sin(s.t * 1.4 + s.x) * 4 + s.t * wind * 6, y = s.y + s.vy * s.t; g.fillStyle = `rgba(${s.c},${(1 - k) * s.a})`; const r2 = Math.round((1 + k * 4) * s.big); g.fillRect(Math.round(x - cam.x - r2 / 2), Math.round(y - cam.y), r2, r2); }
+      drawOver(g, cam, T2, W, Hh, wind, Vx, Vy, z) { for (const s of smoke) { const k = s.t / (s.t + s.life); const x = s.x + Math.sin(s.t * 1.4 + s.x) * 4 + s.t * wind * 6, y = s.y + s.vy * s.t; g.fillStyle = `rgba(${s.c},${(1 - k) * s.a})`; const r2 = Math.round((1 + k * 4) * s.big); if (!s.altura) g.fillRect(Math.round(x - cam.x - r2 / 2), Math.round(y - cam.y), r2, r2);
+          else {
+            // El humo de la forja sube en vertical desde la cumbrera, incluso de perfil.
+            g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+            const dx = s.x - cam.x, dy = s.y - cam.y;
+            g.fillRect(Math.round(Vx(dx, dy) + x - s.x - r2 / 2), Math.round(Vy(dx, dy) - z * s.altura + s.vy * s.t), r2, r2);
+            g.restore();
+          }
+        }
         for (const s of sparks) { g.fillStyle = s.c; g.fillRect(Math.round(s.x - cam.x), Math.round(s.y - cam.y), 1, 1); }
-        if (S.strings) S.strings.forEach(st => drawString(g, cam, T2, wind, st, W, Hh));
+        if (S.strings) {
+          g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+          S.strings.forEach(st => drawString(g, cam, T2, wind, st, W, Hh, Vx, Vy, z));
+          g.restore();
+        }
         if (S.over) S.over(g, cam, T2, W, Hh, wind, scene); },
       extraLeaves(PT, cam, W, Hh, dt, wind) { const f = S.fall; if (!f) return; const rate = S.fallRate || 5; if (Math.random() < dt * rate) { const cols = fallCol[f]; PT.push({ leaf: 1, x: cam.x + rnd(-40, W), y: cam.y - 4, gy: cam.y + rnd(Hh * .3, Hh), vx: 0, vy: f === 'snow' ? rnd(14, 24) : rnd(10, 18), ph: rnd(0, 6), life: 16, c: cols[Math.floor(Math.random() * cols.length)], s: f === 'snow' && Math.random() < .3 ? 2 : f === 'momiji' ? 2 : 1 }); } },
       onEnter() { SX.enter(); if (S.onEnter) S.onEnter(scene); }, scare
     };
     // cuerdas con farolitos (chōchin) que cuelgan sobre la calle y se mecen
-    const drawString = (g, cam, T2, wind, st, W, Hh) => { const [x0, y0, x1, y1, h = 68, n = 7, cols] = st; if (Math.max(x0, x1) < cam.x - 20 || Math.min(x0, x1) > cam.x + W + 20 || Math.min(y0, y1) - h - 30 > cam.y + Hh || Math.max(y0, y1) - h + 30 < cam.y) return;
-      const sag = 14 + Math.sin(T2 * 1.3 + x0) * 1.5; const pt = (t) => [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t - h + Math.sin(t * Math.PI) * sag];
-      g.fillStyle = '#2a2030'; for (let i = 0; i <= 60; i++) { const [x, y] = pt(i / 60); g.fillRect(Math.round(x - cam.x), Math.round(y - cam.y), 1, 1); }
-      for (let k = 1; k < n; k++) { const t = k / n; const [x, y] = pt(t); const sw = Math.round(Math.sin(T2 * 2 + k + x0 * .1) * (wind * .8)); const X = Math.round(x - cam.x + sw), Y = Math.round(y - cam.y); const c = (cols || ['#e8402e', '#f6e8c8'])[k % (cols || [0, 0]).length];
+    const drawString = (g, cam, T2, wind, st, W, Hh, Vx, Vy, z) => { const [x0, y0, x1, y1, h = 68, n = 7, cols] = st; if (Math.max(x0, x1) < cam.x - 20 || Math.min(x0, x1) > cam.x + W + 20 || Math.min(y0, y1) - h - 30 > cam.y + Hh || Math.max(y0, y1) + h + 30 < cam.y) return;
+      const sag = 14 + Math.sin(T2 * 1.3 + x0) * 1.5; const ax = Vx(x0 - cam.x, y0 - cam.y), ay = Vy(x0 - cam.x, y0 - cam.y);
+      const bx = Vx(x1 - cam.x, y1 - cam.y), by = Vy(x1 - cam.x, y1 - cam.y);
+      const pt = t => [ax + (bx - ax) * t, ay + (by - ay) * t - (h - Math.sin(t * Math.PI) * sag) * z];
+      g.fillStyle = '#2a2030'; for (let i = 0; i <= 60; i++) { const [x, y] = pt(i / 60); g.fillRect(Math.round(x), Math.round(y), 1, 1); }
+      for (let k = 1; k < n; k++) { const t = k / n; const [x, y] = pt(t); const sw = Math.round(Math.sin(T2 * 2 + k + x0 * .1) * (wind * .8)); const X = Math.round(x + sw), Y = Math.round(y); const c = (cols || ['#e8402e', '#f6e8c8'])[k % (cols || [0, 0]).length];
         g.fillStyle = 'rgba(255,200,120,.16)'; g.fillRect(X - 5, Y - 1, 11, 11); g.fillStyle = '#2a2030'; g.fillRect(X - 2, Y, 5, 1); g.fillRect(X - 2, Y + 9, 5, 1); g.fillStyle = c; g.fillRect(X - 3, Y + 1, 7, 8); g.fillStyle = 'rgba(255,255,230,.55)'; g.fillRect(X - 2, Y + 2, 2, 5); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(X + 2, Y + 2, 1, 6); g.fillRect(X - 3, Y + 4, 7, 1); } };
     return scene;
   };
@@ -333,16 +347,28 @@
   // Río con puente de madera, arrozales, casas de paja, la forja del padre de Kaito, molino que gira,
   // templo del maestro Hōzan con su campanario, y el festival de linternas del capítulo 1.
   K.rpgMapa.towns.hoshimura = (E) => { const { H, ramp } = E; const { clamp, hash, fbm, sr, mix, HX } = H;
-    const W = 1240, Hh = 1180; const RIVX = (y) => 880 + Math.sin(y * .006) * 34 + Math.sin(y * .017) * 12; const RW = 46;
+    const W = 1240, Hh = 1180;
+    // Las dos casas del este llegan hasta x=886. El cauce rodea sus cimientos
+    // y conserva el paso del puente. Agua, orillas y colisiones usan el mismo eje.
+    const cauce = new Float32Array(Hh), ancho = new Float32Array(Hh);
+    for (let y = 0; y < Hh; y++) {
+      const t = clamp(Math.min((y - 480) / 115, (762 - y) / 80), 0, 1);
+      const u = clamp(Math.min((y - 882) / 78, (1170 - y) / 120), 0, 1);
+      const f = Math.max(t, u), k = f * f * (3 - 2 * f);
+      const rio = 880 + Math.sin(y * .006) * 34 + Math.sin(y * .017) * 12;
+      cauce[y] = rio + k * (924 + 2 * Math.sin(y * .06) - rio);
+      ancho[y] = 46 - 16 * k;
+    }
+    const RIVX = y => cauce[clamp(Math.round(y), 0, Hh - 1)];
     const BY = 780, BRIDGE = [RIVX(BY) - 66, BY - 18, RIVX(BY) + 66, BY + 20];
     const MAIN = [560, 460, 640, 1180], CROSS = [120, 740, 1180, 820], TEMPLE = [380, 90, 820, 520];
-    const PAD = [[960, 160, 1190, 520], [970, 880, 1190, 1110], [120, 900, 400, 1120]];
+    const PAD = [[960, 160, 1190, 520], [970, 880, 1190, 1110], [120, 900, 400, 980], [120, 980, 294, 1082]];
     const inR = (x, y, r) => x >= r[0] && x < r[2] && y >= r[1] && y < r[3];
     const KS = K.rpgMapa.kit2(E);
     return K.rpgMapa.buildTown(E, { id: 'hoshimura', name: 'Hoshimura', kanji: '星村', sub: 'Aldea de las linternas', w: W, h: Hh, zoom: 360,
       start: { x: 600, y: Hh - 70 }, exitTo: { x: 600, y: Hh }, exits: [{ x: 600, y: Hh - 12, r: 30 }], light: 'rgba(255,200,140,.14)', fall: 'momiji', fallRate: 2,
       looks: { hozan: { ki: '#3a3038', obi: '#3a3038', skin: '#eec0a0', hair: 'old', kesa: '#c86a2a', cane: 1 }, granjero: { ki: '#6a7a5a', obi: '#c8b070', skin: '#d8a078', hair: 'man', band: '#3a5a9a' }, ume: { ki: '#e05a6a', obi: '#f6e070', skin: '#f6cca8', hair: 'kid', col: '#3a2420' } },
-      ground(x, y, o, TX) { const rx = RIVX(y), dr = Math.abs(x - rx); if (inR(x, y, BRIDGE)) return TX.wood(x, y); if (dr < RW) { o.w = 1; o.b = 1; return dr > RW - 4 ? mix(TX.WATER[3], [230, 240, 250], .4) : TX.water(x, y, 1 - dr / RW); }
+      ground(x, y, o, TX) { const rx = RIVX(y), dr = Math.abs(x - rx), RW = ancho[y]; if (inR(x, y, BRIDGE)) return TX.wood(x, y); if (dr < RW) { o.w = 1; o.b = 1; return dr > RW - 4 ? mix(TX.WATER[3], [230, 240, 250], .4) : TX.water(x, y, 1 - dr / RW); }
         if (dr < RW + 10) { const r = fbm(x * .1, y * .1, 5); o.b = r > .55 ? 1 : 0; return TX.STN[clamp(Math.floor(r * 4), 0, 3)]; }
         for (const P of PAD) if (inR(x, y, P)) { const e = x - P[0] < 5 || P[2] - x < 5 || y - P[1] < 5 || P[3] - y < 5 || ((x - P[0]) % 76 < 4 && x - P[0] > 20); if (e) return TX.dirt(x, y); o.b = 1; o.w = hash(x >> 3, y >> 3) > .7 ? 1 : 0; return TX.paddy(x, y); }
         if (x < 70 || x > W - 40 || y < 70) { o.b = 1; return mix(TX.GRASS[0], [20, 40, 30], .3); }
@@ -371,26 +397,28 @@
         // forja del padre de Kaito
         const fragua = KS.forja();
         fragua.drawDetail = fuegoFragua();
-        place(fragua, 320, 870, { smoke: { dx: 52, dy: -176, n: 9, c: '120,110,120', a: .55, big: 1.6 } }); block(212, 790, 428, 868);
+        place(fragua, 320, 870, { smoke: { dx: 52, dy: -40, altura: 152, n: 9, c: '120,110,120', a: .55, big: 1.6 } }); block(212, 790, 428, 868);
         place(KS.yunque(), 450, 880); blockC(450, 876, 12); place(KS.lena(), 190, 900); blockC(190, 896, 22);
         // molino de agua junto al río
-        place(KS.molino(), 1010, 760); block(960, 700, 1070, 758); const fr = Array.from({ length: 4 }, (_, i) => KS.rueda(i * Math.PI / 24)); place(fr[0], RIVX(730) + 34, 760, { frames: fr, fps: 5 });
+        place(KS.molino(), 1015, 760); block(960, 700, 1070, 758); const fr = Array.from({ length: 4 }, (_, i) => KS.rueda(i * Math.PI / 24)); place(fr[0], RIVX(730) + 46, 760, { frames: fr, fps: 5 });
         // puentecito: barandales
         const rail = ART.fence(130); place(rail, RIVX(BY), BY - 18); place(rail, RIVX(BY), BY + 22); block(BRIDGE[0], BRIDGE[1] - 4, BRIDGE[2], BRIDGE[1]); block(BRIDGE[0], BRIDGE[3], BRIDGE[2], BRIDGE[3] + 4);
         // puestos del festival en la calle principal
         const goods = [['dango', '#d8402e'], ['masks', '#3a6ad8'], ['goldfish', '#e88a2a'], ['fish', '#2a8a6a'], ['fans', '#c83a8a'], ['ningyo', '#8a4ac8']];
-        goods.forEach(([g, c], i) => { const left = i % 2 === 0, y = [620, 720, 920][Math.floor(i / 2)]; const x = left ? 515 : 685; place(KS.yatai(i, c, g), x, y, { glow: { dy: -60, r: 12, c: '255,190,110', a: .1 } }); block(x - 46, y - 40, x + 46, y - 2); });
+        goods.forEach(([g, c], i) => { const left = i % 2 === 0, y = [562, 720, 920][Math.floor(i / 2)]; const x = left ? 515 : 685; place(KS.yatai(i, c, g), x, y, { glow: { dy: -60, r: 12, c: '255,190,110', a: .1 } }); block(x - 46, y - 40, x + 46, y - 2); });
         // huertos, espantapájaros, cercas, arbustos y caquis
         place(KS.huerto(), 170, 500); block(125, 452, 215, 500); place(KS.kakashi(), 236, 510); blockC(236, 506, 8); place(KS.kakashi(), 1060, 1120); blockC(1060, 1116, 8);
         const fen = ART.fence(110); [[170, 720], [1020, 860], [1020, 620]].forEach(([x, y]) => { place(fen, x, y); block(x - 55, y - 6, x + 55, y); });
         place(ART.ido(), 700, 860); blockC(700, 848, 28);
         [[880, 1150, 'broad'], [140, 800, 'momiji'], [1130, 790, 'momiji']].forEach(([x, y, k], i) => { place(KT.bigTree(30 + i, k, 140, 160), x, y, { k: 'tree', kind: k, amp: .8 }); blockC(x, y - 4, 11); });
-        const SHR = Array.from({ length: 5 }, (_, i) => ART.shrub(i)); scatter(SHR, 30, [90, 540, W - 60, Hh - 40], { br: 10 }, (x, y) => !inR(x, y, MAIN) && !inR(x, y, CROSS) && Math.abs(x - RIVX(y)) > RW + 20 && !(Math.abs(x - 290) < 30 && y > 520 && y < 740), 31);
+        const SHR = Array.from({ length: 5 }, (_, i) => ART.shrub(i)); scatter(SHR, 30, [90, 540, W - 60, Hh - 40], { br: 10 }, (x, y) => !inR(x, y, MAIN) && !inR(x, y, CROSS) && !houses.some(([hx, hy]) => Math.abs(x - hx + 21) < 48 && y > hy - 114 && y < hy + 68) && Math.abs(x - RIVX(y)) > ancho[y | 0] + 20 && !(Math.abs(x - 290) < 30 && y > 520 && y < 740), 31);
         [[480, 1150], [506, 1154], [700, 1150]].forEach(([x, y]) => { place(ART.barrel(), x, y); blockC(x, y - 4, 10); });
         place(ART.cat(), 470, 960, {}); place(ART.bench(), 700, 1120); },
       miniBlocks: [[390, 210, 810, 320], [220, 370, 360, 400], [212, 790, 428, 868], [960, 700, 1070, 758]],
       strings: [[530, 600, 670, 600, 76, 8], [530, 760, 670, 760, 76, 8], [530, 900, 670, 900, 76, 8], [530, 600, 530, 900, 76, 12, ['#ffd27a', '#e8402e']], [670, 600, 670, 900, 76, 12, ['#ffd27a', '#e8402e']], [470, 540, 730, 540, 96, 10, ['#f6e8c8']]],
       marks: [{ x: 600, y: 300, k: 'templo' }, { x: 320, y: 860, k: 'ciudad' }, { x: 600, y: Hh - 20, k: 'aldea' }],
+      // Las coordenadas genéricas de misiones dejaban a Tetsu en el río y a Haru en el mostrador.
+      puestosNPC: { tetsu: [286, 892], haru: [632, 744] },
       spots: { templo: [650, 460], plaza: [600, 800], forja: [400, 900], rio: [790, 800], campo: [290, 700] },
       doves: [[600, 560, 6, 50]],
       regionAt: (x, y) => ({ name: y < 530 ? 'Templo de Hōzan' : Math.abs(x - RIVX(y)) < 90 ? 'Río de las estrellas' : x < 460 && y > 780 && y < 940 ? 'Forja de la familia de Kaito' : x > 470 && x < 740 && y > 560 && y < 940 ? 'Calle del festival' : 'Arrozales de Hoshimura' }),

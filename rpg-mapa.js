@@ -671,45 +671,70 @@
       const autoFace = (s0, k, fd) => { s0._af = s0._af || {}; if (s0._af[k]) return s0._af[k]; const side = k % 2 === 1, w = side ? Math.max(8, Math.round(fd)) : s0.w, h = s0.h; const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
         if (side) { const cw = Math.round(s0.w * .38); x.drawImage(s0.cv, k === 1 ? s0.w - cw : 0, 0, cw, h, 0, 0, w, h); } else { x.translate(w, 0); x.scale(-1, 1); x.drawImage(s0.cv, 0, 0); x.setTransform(1, 0, 0, 1, 0, 0); }
         x.globalCompositeOperation = 'source-atop'; x.fillStyle = side ? 'rgba(24,14,48,.2)' : 'rgba(24,14,48,.12)'; x.fillRect(0, 0, w, h); return (s0._af[k] = { cv: c, w, h, ax: w / 2, ay: s0.ay }); };
-      // En las casas con alero, las caras incluyen márgenes transparentes.
-      // Prolongamos las vigas hasta la esquina y tendemos una franja del mismo
-      // tejado entre las dos cumbreras para cerrar el hueco de las vistas oblicuas.
-      const joinFaces = (s, left, right) => {
-        const x = left.B[0], y = left.B[1];
-        const z = view.z, h = s.ay - s.alero;
-        const span = Math.min(left.ny, right.ny);
+      // La altura se proyecta en vertical; ambas dimensiones de la planta giran
+      // con el suelo. También en las cuatro paradas, sin sustituir el volumen
+      // por una lámina cuando queda un solo muro de frente.
+      const drawBuilding = (s, G, vis, SW, SE, NW) => {
+        const { fw, fd } = G, z = view.z, roof = s.tejado;
+        const wall = roof ? s.ay - s.alero : 96;
+        const ux = (SE[0] - SW[0]) / fw, uy = (SE[1] - SW[1]) / fw;
+        const vx = (SW[0] - NW[0]) / fd, vy = (SW[1] - NW[1]) / fd;
         g.save();
-        g.globalAlpha = Math.min(1, span * 7);
-        for (const end of [left.A, right.B]) {
-          g.setTransform(end[0] - x, end[1] - y, 0, z, x, y);
-          g.fillStyle = '#492e30';
-          g.fillRect(0, -h - 6, .25, h + 3);
-          g.fillStyle = '#271728';
-          g.fillRect(0, -h - 3, .25, 7);
-          g.fillRect(0, -9, .25, 6);
+        if (s.toldo) {
+          // El mostrador tiene fondo, pero se conserva abierto el hueco de atención.
+          g.setTransform(ux, uy, vx, vy, NW[0], NW[1] - 46 * z);
+          g.fillStyle = '#462839'; g.fillRect(0, 0, fw, fd);
+          g.fillStyle = '#ad7650'; g.fillRect(2, 2, fw - 4, fd - 4);
+          g.fillStyle = '#855039';
+          for (let y = 9; y < fd; y += 8) g.fillRect(2, y, fw - 4, 1);
         }
-        // Los extremos siguen la profundidad proyectada de cada hastial.
-        const x1 = (left.A[0] + x) / 2, y1 = (left.A[1] + y) / 2;
-        const x2 = (right.B[0] + x) / 2, y2 = (right.B[1] + y) / 2;
-        g.setTransform(1, 0, 0, 1, 0, 0);
-        g.beginPath();
-        g.moveTo(x1, y1 - s.ay * z);
-        g.lineTo(x2, y2 - s.ay * z);
-        g.lineTo(x2, y2 - h * z);
-        g.lineTo(x, y - h * z);
-        g.lineTo(x1, y1 - h * z);
-        g.closePath();
-        g.clip();
-        const top = 13, w = Math.floor(s.w * .29);
-        g.setTransform((x2 - x1) / w, (y2 - y1) / w, 0, z, x1, y1 - (s.ay - top) * z);
-        // Usar la zona lisa del faldón, sin duplicar las ventanas del desván.
-        const row = Math.round(s.alero * .4);
-        const drop = Math.max(y - y1, y - y2) / z;
-        g.drawImage(s.cv, Math.floor((s.w - w) / 2), row, w, s.alero - row - 4, 0, 0, w, s.alero - top + drop + 2);
-        g.fillStyle = '#41263c';
-        g.fillRect(0, 0, w, 3);
-        g.fillStyle = '#ffffff50';
-        g.fillRect(0, 0, w, 1);
+        for (const { k, A, B } of vis) {
+          const q = k === 0 ? s : G.F[k], side = k % 2, w = side ? fd : fw;
+          if (!q) continue;
+          g.setTransform((B[0] - A[0]) / w, (B[1] - A[1]) / w, 0, z, A[0], A[1]);
+          if (s.toldo) {
+            g.fillStyle = '#462839'; g.fillRect(0, -46, w, 46);
+            const m = side ? 3 : 4;
+            g.drawImage(q.cv, m, 12, q.w - m * 2, q.ay - 12, 0, -wall, w, wall);
+          } else {
+            // Recortar los márgenes transparentes y el tejado dibujado de perfil.
+            // La base de madera y los postes cierran las juntas de las cuatro caras.
+            const m = side ? roof.lateral : roof.margen;
+            const sw = side ? q.w - 2 * m : roof.ancho;
+            g.fillStyle = '#442438'; g.fillRect(0, -wall - 1, w, wall + 1);
+            g.drawImage(q.cv, m, q.ay - wall, sw, wall, 0, -wall, w, wall);
+            if (q.drawDetail) {
+              g.scale(w / sw, 1);
+              q.drawDetail(g, -m, -q.ay, T);
+              g.scale(sw / w, 1);
+            }
+            g.fillStyle = '#33203677'; g.fillRect(0, -wall, w, 5);
+            if (side) g.drawImage(roof.hastial, 0, -wall - roof.alto);
+          }
+        }
+        if (s.toldo) {
+          g.setTransform(ux, uy, vx, vy, NW[0], NW[1] - wall * z);
+          g.fillStyle = '#462839'; g.fillRect(-1, -1, fw + 2, fd + 2);
+          g.drawImage(s.cv, 4, 12, 102, 19, 0, 0, fw, fd);
+          g.fillStyle = '#ffdfaf55'; g.fillRect(0, 1, fw, 3);
+          g.fillStyle = '#29173833'; g.fillRect(0, fd - 6, fw, 6);
+        } else {
+          const x = (SW[0] + NW[0]) / 2, y = (SW[1] + NW[1]) / 2 - (wall + roof.alto) * z;
+          for (const sign of [-1, 1]) {
+            const dx = sign * vx * fd / 2, dy = sign * vy * fd / 2 + roof.alto * z;
+            // Producto vectorial: omitir solo el faldón que mira hacia abajo.
+            if (sign * (ux * dy - uy * dx) <= 0) continue;
+            const h = roof.faldon.height;
+            g.setTransform(ux, uy, dx / h, dy / h, x, y);
+            g.drawImage(roof.faldon, -1, -1, fw + 2, h + 2);
+            if (sign < 0) { g.fillStyle = '#341f4460'; g.fillRect(-1, -1, fw + 2, h + 2); }
+          }
+          if (s.chimenea) {
+            const t = fw / 2 + s.chimenea.dx;
+            g.setTransform(z, 0, 0, z, x + ux * t, y + uy * t);
+            g.drawImage(s.cv, 164, 2, 28, 22, -14, -18, 28, 22);
+          }
+        }
         g.restore();
       };
       // caja con volumen: la planta (fw × fd) gira con el suelo y cada pared visible se dibuja sobre su borde girado (bordes inclinados,
@@ -719,35 +744,8 @@
         const c = Math.cos(view.a), sn = Math.sin(view.a);
         // [cara, esquina izquierda, esquina derecha, normal del mundo]
         const F4 = [[0, SW, SE, 0, 1], [1, SE, NE, 1, 0], [2, NE, NW, 0, -1], [3, NW, SW, -1, 0]];
-        const vis = F4.map(([k, A, B, nx, ny]) => ({ k, A, B, ny: sn * nx + c * ny })).filter(f => f.ny > .02).sort((p, q) => (p.A[1] + p.B[1]) - (q.A[1] + q.B[1]));
-        // Los toldos de los puestos tienen cubierta plana. La tela gira con
-        // la planta, usando las mismas franjas ya pintadas en la fachada.
-        if (s0.toldo && vis.length === 2) {
-          g.save();
-          g.globalAlpha = Math.min(1, Math.abs(c * sn) * 5);
-          // Cerrar solo el mostrador para conservar abierto el hueco de atención.
-          const [p, q] = vis;
-          const joint = p.B === q.A ? p.B : q.B;
-          for (const face of vis) {
-            const end = face.A === joint ? face.B : face.A;
-            g.setTransform(end[0] - joint[0], end[1] - joint[1], 0, view.z, joint[0], joint[1]);
-            g.fillStyle = '#452638';
-            g.fillRect(0, -40, .22, 36);
-            g.fillStyle = '#95604b';
-            g.fillRect(0, -40, .22, 4);
-          }
-          g.setTransform((NE[0] - NW[0]) / s0.w, (NE[1] - NW[1]) / s0.w,
-            (SW[0] - NW[0]) / fd, (SW[1] - NW[1]) / fd, NW[0], NW[1] - (s0.ay - 12) * view.z);
-          g.drawImage(s0.cv, 4, 12, 102, 20, 4, 1, s0.w - 8, fd - 2);
-          g.fillStyle = '#ffde9840';
-          g.fillRect(4, 1, s0.w - 8, fd - 2);
-          g.restore();
-        }
-        if (s0.alero && vis.length === 2) {
-          const [p, q] = vis;
-          if (p.B === q.A) joinFaces(s0, p, q);
-          else joinFaces(s0, q, p);
-        }
+        const vis = F4.map(([k, A, B, nx, ny]) => ({ k, A, B, ny: sn * nx + c * ny })).filter(f => f.ny > (s0.tejado || s0.toldo ? .0001 : .02)).sort((p, q) => (p.A[1] + p.B[1]) - (q.A[1] + q.B[1]));
+        if (s0.tejado || s0.toldo) { drawBuilding(s0, G, vis, SW, SE, NW); return; }
         for (const f of vis) { const q = f.k === 0 ? s0 : G.F[f.k] || autoFace(s0, f.k, fd); const lx0 = sx - q.ax; const a = (f.B[0] - f.A[0]) / q.w, b = (f.B[1] - f.A[1]) / q.w;
           g.setTransform(a, b, 0, view.z, f.A[0] - a * lx0, f.A[1] - b * lx0 - view.z * sy); o.spr = q; drawObj(o, sx, sy); }
         o.spr = s0; };
@@ -758,7 +756,9 @@
         [[k0, 1 - f], [k1, f]].forEach(([k, w]) => { if (w < .02) return; const q = faceOf(k); const sc = Math.max(.08, w) * q.m; g.setTransform(sc, 0, 0, 1, X - sc * sx, Y - sy); o.spr = q.s; drawObj(o, sx, sy); }); o.spr = s0; };
       const upT = (sx, sy, o) => { if (!VM) return; let sc = 1; if (o && o.spr && !o.k2 && o.k !== 'tree' && !isLoose(o) && o.spr.w > 72) sc = 1 - (1 - clamp(o.spr.h * .62 / o.spr.w, .42, 1)) * Math.abs(Math.sin(view.a)); const X = Vx(sx, sy), Y = Vy(sx, sy); g.setTransform(sc, 0, 0, 1, X - sc * sx, Y - sy); };
       { const sx0 = Math.max(0, cam.x), sy0 = Math.max(0, cam.y), sw0 = Math.min(s.w, cam.x + W) - sx0, sh0 = Math.min(s.h, cam.y + Hh) - sy0; /* escenas más chicas que la pantalla (casas, salas): recorte exacto, si no Safari/Chrome estiran el suelo */ g.imageSmoothingEnabled = turning(); if (sw0 > 0 && sh0 > 0) g.drawImage(s.ground, sx0, sy0, sw0, sh0, sx0 - cam.x, sy0 - cam.y, sw0, sh0);  g.imageSmoothingEnabled = false; }
-      const r0 = Math.max(0, Math.floor((cam.y - 4) / s.BK)), r1 = Math.min(s.buckets.length - 1, Math.floor((cam.y + Hh + s.maxH) / s.BK));
+      // Al mirar al norte las cubiertas entran en pantalla antes que sus cimientos.
+      const margenTecho = VM && VM[3] < 0 ? Math.ceil(-VM[3] * s.maxH) : 0;
+      const r0 = Math.max(0, Math.floor((cam.y - 4 - margenTecho) / s.BK)), r1 = Math.min(s.buckets.length - 1, Math.floor((cam.y + Hh + s.maxH) / s.BK));
       // agua animada
       if (s.gB) for (let r = Math.max(0, Math.floor(cam.y / s.BK)); r <= Math.min(s.gB.length - 1, Math.floor((cam.y + Hh) / s.BK)); r++) for (const [x, y, ph, d] of s.gB[r]) { if (x < cam.x || x > cam.x + W) continue; const v = Math.sin(T * 1.6 + ph + x * .02); if (v < .55) continue; const sx = x - cam.x, sy = y - cam.y; g.fillStyle = d < 3 ? 'rgba(255,255,255,.9)' : v > .85 ? 'rgba(235,250,255,.85)' : 'rgba(190,235,255,.6)'; const L = d < 3 ? 3 : v > .85 ? 4 : 2; g.fillRect(sx - (L >> 1), sy, L, 1); }
       if (s.falls) for (const [x, y] of s.falls) { if (x < cam.x || x > cam.x + W || y < cam.y || y > cam.y + Hh) continue; const v = ((y - T * 60 + hash(x, 3) * 40) % 9 + 9) % 9; if (v < 3) { g.fillStyle = v < 1.5 ? '#ffffff' : '#d8f2ff'; g.fillRect(x - cam.x, y - cam.y, 1, 2); } }
@@ -769,7 +769,7 @@
         const hy = Math.round(hero.y - cam.y), hx = Math.round(hero.x - cam.x); const push = Math.abs(sx - hx) < 10 && Math.abs(sy - hy) < 5 ? (sx < hx ? -2 : 2) : 0;
         g.fillStyle = dk; g.fillRect(sx, sy - 1, 1, 2); g.fillRect(sx + 2, sy - 1, 1, 2); g.fillStyle = lt; g.fillRect(sx + Math.round(bend * .5) + push, sy - 3, 1, 2); g.fillRect(sx + 2 + bend + push, sy - 4, 1, 3); g.fillRect(sx - 1 + Math.round(bend * .7) + push, sy - 2, 1, 1); }
       // objetos ordenados por profundidad junto con héroe, enemigos y npcs
-      const vis = []; for (let r = r0; r <= r1; r++) for (const o of s.buckets[r]) { if (o.gate && o.gate.done) continue; if (o.cofre && ST.cofres[o.cofre]) continue; if (o.x + o.spr.w < cam.x || o.x - o.spr.w > cam.x + W || o.y - o.spr.h > cam.y + Hh || o.y < cam.y - 2) continue; vis.push(o); }
+      const vis = []; for (let r = r0; r <= r1; r++) for (const o of s.buckets[r]) { if (o.gate && o.gate.done) continue; if (o.cofre && ST.cofres[o.cofre]) continue; if (o.x + o.spr.w < cam.x || o.x - o.spr.w > cam.x + W || o.y - o.spr.h > cam.y + Hh || o.y < cam.y - 2 - (o.spr.tejado || o.spr.toldo ? margenTecho : 0)) continue; vis.push(o); }
       if (s.secrets) for (const q of s.secrets) { if (q.x < cam.x - 60 || q.x > cam.x + W + 60 || q.y < cam.y - 10 || q.y > cam.y + Hh + 120) continue; const fa = secAlpha(q), al = q.tapado ? (secOn(q) ? 1 : 0) : fa; if (q.clue && fa < .98 && secOn(q)) vis.push({ x: q.x, y: q.y, spr: q.clue, k: 'static', sec: 1 - fa, fa: 0 });
         if (al > .02 && q.spr) vis.push({ x: q.x, y: q.y, spr: q.spr, glow: q.glow, k: 'static', sec: al, fa, q });
         if (fa < .3 && secOn(q) && !ST.secretos[q.id] && Math.hypot(q.x - hero.x, q.y - hero.y) < 150 && Math.random() < dt * 5) PT.push({ x: q.x + rnd(-14, 14), y: q.y - rnd(6, 40), vx: 0, vy: -rnd(6, 14), life: rnd(.5, 1), c: Math.random() < .5 ? '#ffe9a0' : '#c8a0ff', s: 1, fade: 1 }); }
@@ -782,7 +782,7 @@
       for (const o of all) { if (VM) { const it = o.hero ? hero : o.en ? o.en : o.npc ? o.npc : o; upT(it.x - cam.x, it.y - cam.y, o.hero || o.en || o.npc ? null : o); }
         if (o.hero) { drawActor(hero, hero.x - cam.x, hero.y - cam.y, inv > 0 && (T * 12 | 0) % 2 ? .5 : 1); continue; }
         if (VM && !o.hero && !o.en && !o.npc && o.spr && isLoose(o)) { drawLoose(o, o.x - cam.x, o.y - cam.y); iluminar(o); continue; }
-        if (VM && !o.hero && !o.en && !o.npc && isBox(o)) { drawBox(o, o.x - cam.x, o.y - cam.y); iluminar(o); continue; }
+        if ((VM || o.spr?.tejado || o.spr?.toldo) && !o.hero && !o.en && !o.npc && isBox(o)) { drawBox(o, o.x - cam.x, o.y - cam.y); iluminar(o); continue; }
         if (o.sec != null) { g.globalAlpha = o.sec; drawObj(o, o.x - cam.x, o.y - cam.y); iluminar(o); g.globalAlpha = 1; if ((o.fa == null ? o.sec : o.fa) > .5 && Math.random() < dt * 3) PT.push({ x: o.x + rnd(-o.spr.w * .4, o.spr.w * .4), y: o.y - rnd(4, o.spr.h * .8), vx: 0, vy: -rnd(4, 10), life: rnd(.4, .9), c: '#fff3b0', s: 1, fade: 1 }); continue; }
         if (o.en) { const e = o.en; if (Math.random() < .3) PT.push({ x: e.x + rnd(-10, 10), y: e.y - rnd(4, 30), vx: 0, vy: -rnd(8, 18), life: rnd(.4, .8), c: Math.random() < .5 ? '#a070ff' : '#5a2a9a', s: 1, fade: 1 }); drawActor(e, e.x - cam.x, e.y - cam.y); if (e.alT > 0) { const ax = Math.round(e.x - cam.x), ay = Math.round(e.y - cam.y - (e.id === 'jagu' ? 44 : 62) - Math.sin(e.alT * 12) * 2); g.fillStyle = '#1a0f22'; g.fillRect(ax - 2, ay - 1, 5, 11); g.fillStyle = '#ff5a6a'; g.fillRect(ax - 1, ay, 3, 6); g.fillRect(ax - 1, ay + 7, 3, 2); } continue; }
         if (o.npc) { o.npc.draw(g, o.npc.x - cam.x, o.npc.y - cam.y, T, wind); continue; }
@@ -802,7 +802,7 @@
       // pájaros
       if (mode === 'world') { if (Math.random() < dt * .12 && BIRDS.length < 2) { const n = 3 + (Math.random() * 3 | 0); const y0 = cam.y + rnd(20, Hh * .6); for (let i = 0; i < n; i++) BIRDS.push({ x: cam.x - 20 - i * 9, y: y0 + Math.abs(i - n / 2) * 6, ph: i, t: 0 }); if (Math.random() < .7) SX.bird(); }
         for (let i = BIRDS.length - 1; i >= 0; i--) { const b = BIRDS[i]; b.t += dt; b.x += 46 * dt; b.y -= 4 * dt; if (b.x > cam.x + W + 30) { BIRDS.splice(i, 1); continue; } const sx = Math.round(b.x - cam.x), sy = Math.round(b.y - cam.y), fl = Math.sin(b.t * 12 + b.ph) > 0; g.fillStyle = 'rgba(20,20,40,.2)'; g.fillRect(sx + 18, sy + 38, 4, 1); g.fillStyle = '#2a2436'; g.fillRect(sx, sy, 1, 1); g.fillRect(sx - 2, sy + (fl ? -1 : 1), 2, 1); g.fillRect(sx + 1, sy + (fl ? -1 : 1), 2, 1); g.fillStyle = '#f4f0ea'; g.fillRect(sx, sy + 1, 1, 1); } }
-      if (s.drawOver) s.drawOver(g, cam, T, W, Hh, wind);
+      if (s.drawOver) s.drawOver(g, cam, T, W, Hh, wind, Vx, Vy, view.z);
       // sombras de nubes (solo en el mundo)
       if (mode === 'world') { g.fillStyle = 'rgba(30,40,80,.16)'; for (let i = 0; i < 6; i++) { const cx = ((hash(i, 4) * WW + T * (10 + wind * 6)) % (WW + 400)) - 200, cy = hash(i, 5) * WH; const sx = cx - cam.x, sy = cy - cam.y; if (sx < -140 || sx > W + 140 || sy < -90 || sy > Hh + 90) continue; for (let k = 0; k < 4; k++) { const ex = sx + (k - 1.5) * 34, ey = sy + Math.sin(k * 2.1 + i) * 10, rx = 40 + hash(i, k) * 20, ry = 20 + hash(k, i) * 10; for (let y = -ry; y <= ry; y += 1) { const w2 = Math.round(rx * Math.sqrt(1 - (y / ry) ** 2)); const yy = Math.round(ey + y); if ((yy & 1) === 0) g.fillRect(Math.round(ex - w2), yy, w2 * 2, 1); else g.fillRect(Math.round(ex - w2 + 1), yy, w2 * 2 - 2, 1); } } } }
       // luz cálida y viñeta (de vuelta a la pantalla normal)

@@ -1152,3 +1152,9 @@ Comprobé las cuatro orientaciones de iPad y iPhone en Chromium con mandos simul
 - Los archivos de invitaciones, consola, Parchís, Dominó y Ajedrez son idénticos a los de #608. En Chromium probé la aceptación de invitaciones en los tres juegos y el rechazo en Parchís con dos perfiles y transporte simulado. La actualización v410 a v411 conservó los datos locales de prueba, la caché multimedia y las 227 referencias del índice.
 - Repetí la compra y el uso táctil del dado, el paso de ronda 10 a premios y salida, tres combates completos contra el búho y el impacto en las 80 variantes con gestos.
 - Para Claude queda validar en iPad físico una partida larga de 10 y 25 rondas, la batalla con Eulo y las invitaciones entre dos dispositivos reales. El origen de los cierres de iOS sigue sin confirmarse. El RPG y los premios de #606 quedan en sus ramas.
+
+## 2026-12-21 · [PR #570](https://github.com/bregmar/Kotodama/pull/570) · RPG · Mantener el volumen de las casas al girar con L1 y R1
+
+- Corregí el volumen de las casas al girar en Hoshimura, Gion y Asakusa. Los dos faldones, hastiales y puestos siguen su planta hasta que la cámara se detiene. Ajusté orillas y accesos en Hoshimura, con el jizō detrás de la casa de los Aoki.
+- Pruebas en Chromium a tres tamaños, ocho giros, entrada y salida de la casa de los Hayashi y comprobación de las seis puertas sobre el mapa de colisiones. Capturas comparativas en el PR.
+- Para Claude queda validar en Safari de iPad con mando. Desde el puente, girar en ambos sentidos, entrar y salir de la casa junto al río y comprobar el jizō tras la casa del oeste. La rama no cambia la versión ni el servicio de caché.
