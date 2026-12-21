@@ -143,3 +143,7 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-21 · [PR #436](https://github.com/bregmar/Kotodama/pull/436) · Fiesta · Suaviza los efectos y respeta el silencio al cerrar diálogos
+
+Suavicé los efectos de Fiesta y corregí el diálogo que sonaba en silencio. Muestras antes y después en el PR. Chromium verificó silencio, música y picos simultáneos con Web Audio en tres formatos. Para Claude queda escuchar en iPad con música y revisar los minijuegos que usan K.noise directamente al integrar sus ramas. No integrar la rama de muestras.
