@@ -460,8 +460,8 @@ MEC.defs.chureito = {
     else { noise(0, 1.4, .05, 500); await A.banner(`<b>El Fuji se puso su sombrero de nube</b><small>Llueve: las casillas rojas quitan el doble</small>`, 1900, 'bad'); }
     await A.sleep(200); },
   landAny: 1,
-  async land(i, A, n) { const S = A.S; if (n.k === 'blue' && S.mec.fuji) { A.addF(i, (S.fin5 && S.fin5.blue) ? 6 : 3); await A.banner(`<b>¡Bonus del Fuji!</b><small>Fuji despejado: la casilla azul da el doble</small>`, 1100, 'gold'); }
-    else if (n.k === 'red' && !S.mec.fuji) { A.addF(i, (S.fin5 && S.fin5.red) ? -1 : -3); await A.banner(`<b>Lluvia del Fuji</b><small>La casilla roja quita el doble</small>`, 1100, 'bad'); } }
+  async land(i, A, n) { const S = A.S; if (n.k === 'blue' && S.mec.fuji) { A.addF(i, 1); await A.banner(`<b>¡Bonus del Fuji!</b><small>Fuji despejado: la casilla azul da el doble</small>`, 1100, 'gold'); }
+    else if (n.k === 'red' && !S.mec.fuji) { A.addF(i, (S.fin5 && S.fin5.red) ? -2 : -3); await A.banner(`<b>Lluvia del Fuji</b><small>La casilla roja quita el doble</small>`, 1100, 'bad'); } }
 };
 
 // =====================================================================

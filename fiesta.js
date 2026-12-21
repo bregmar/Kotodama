@@ -467,7 +467,7 @@ class Stage {
 // ---------- tablero (grafo con cruces, atajos y templo) ----------
 const SELLO = 20; // fichas que cuesta el sello del templo
 const SELLOS = [20, 25, 30, 35, 40, 45]; // sube con la dificultad del tablero
-const sello = () => S ? (feedB() ? G.FZ_NARA.price : (SELLOS[S.bi] || 20) - (S.fin5 && S.fin5.cheap ? 5 : 0)) : SELLO;
+const sello = () => S ? (feedB() ? G.FZ_NARA.price : Math.min(SELLOS[S.bi] || 20, S.rounds <= 10 ? 30 : S.rounds <= 15 ? 35 : 45) - (S.fin5 && S.fin5.cheap ? 5 : 0)) : SELLO;
 // tablero donde el sello se gana llevando comida a los venados (Nara): el «precio» es lo que cuestan las galletas
 const feedB = () => !!(S && G.FZ_BOARDS[S.bi] && G.FZ_BOARDS[S.bi].feed && G.FZ_NARA);
 const canSeal = (i) => feedB() ? !!S.pl[i].senbei : S.pl[i].f >= sello();
@@ -1011,9 +1011,9 @@ const eventSpace = async (i) => {
   else { await banner('🕳️ <b>¡Bache!</b><small>Pierdes 4 fichas</small>', 1500, 'bad'); addF(i, -4); }
 };
 // elegir camino en un cruce
-const KLBL = { blue: 'azul (+3 🎉)', red: 'roja (−3 🎉)', evt: 'de evento ❓', shop: 'tienda 🏪', item: 'de artículo 🎁', jct: 'cruce', rev: 'remolino 🌀', fox: 'del zorro 🦊', start: 'salida', vs: 'VS ⚔️', prz: 'de premio 🏆', flip: 'reversa 🔄', bev: 'especial ⭐', shrine: 'del templo ⛩️' };
+const KLBL = { blue: 'azul (+1)', red: 'roja (−3 🎉)', evt: 'de evento ❓', shop: 'tienda 🏪', item: 'de artículo 🎁', jct: 'cruce', rev: 'remolino 🌀', fox: 'del zorro 🦊', start: 'salida', vs: 'VS ⚔️', prz: 'de premio 🏆', flip: 'reversa 🔄', bev: 'especial ⭐', shrine: 'del templo ⛩️' };
 // letrero del mapa (sin emoji): placa índigo con canto dorado, insignia de color con letra y dos líneas de texto
-const KNM = { blue: 'Azul: +3 fichas', red: 'Roja: −3 fichas', evt: 'Evento', shop: 'Tienda', item: 'Artículo', jct: 'Cruce', rev: 'Remolino', fox: 'Zorro', start: 'Salida', vs: 'Duelo VS', prz: 'Premio', flip: 'Reversa', bev: 'Especial', shrine: 'Templo' };
+const KNM = { blue: 'Azul: +1 ficha', red: 'Roja: −3 fichas', evt: 'Evento', shop: 'Tienda', item: 'Artículo', jct: 'Cruce', rev: 'Remolino', fox: 'Zorro', start: 'Salida', vs: 'Duelo VS', prz: 'Premio', flip: 'Reversa', bev: 'Especial', shrine: 'Templo' };
 const mapTag = (badge, col, t1, t2) => { const TH = T(); const tx = canvasTex(1024, 300, (g, w, h) => { const r = 70, x0 = 14, y0 = 14, W = w - 28, H = h - 28; const rr = () => { g.beginPath(); g.moveTo(x0 + r, y0); g.arcTo(x0 + W, y0, x0 + W, y0 + H, r); g.arcTo(x0 + W, y0 + H, x0, y0 + H, r); g.arcTo(x0, y0 + H, x0, y0, r); g.arcTo(x0, y0, x0 + W, y0, r); g.closePath(); };
     rr(); const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#3b4fb8'); gr.addColorStop(.55, '#1f2a78'); gr.addColorStop(1, '#141b52'); g.fillStyle = gr; g.fill(); g.lineWidth = 14; const gd = g.createLinearGradient(0, 0, w, h); gd.addColorStop(0, '#fff4bf'); gd.addColorStop(.3, '#d4972a'); gd.addColorStop(.6, '#fff7d0'); gd.addColorStop(1, '#8f5d14'); g.strokeStyle = gd; g.stroke();
     const cx = 150, cy = h / 2; g.beginPath(); g.arc(cx, cy, 98, 0, 7); g.fillStyle = col; g.fill(); g.lineWidth = 10; g.strokeStyle = '#fff'; g.stroke();
@@ -1254,7 +1254,7 @@ const turnOf = async (i) => {
   await sealToll(i); if (!S) return;
   if (G.FZ_MECA && !S.forceTile) { await G.FZ_MECA.land(i, mecA()); if (!S) return; } // mecánica única del tablero (fiesta-mecanica.js)
   const t = S.forceTile || S.nodes[p.pos].k; await sleep(250); if (G.FZ_JUICE) { G.FZ_JUICE.label(t); await sleep(590); } // nombre de la casilla con brillo
-  const F5 = S.fin5 || {}; if (t === 'blue' || t === 'jct' || t === 'start') { p.sx.blue++; addF(i, F5.blue ? 6 : 3); act(p.obj, Math.random() < .5 ? 'cheer' : 'jump', 1.6); } else if (t === 'red') { p.sx.bad++; addF(i, F5.red ? -1 : -3); p.obj.userData.amp = 1.8; act(p.obj, 'fall'); setTimeout(() => p.obj.userData.amp = 1, 1500); }
+  const F5 = S.fin5 || {}; if (t === 'blue' || t === 'jct' || t === 'start') { p.sx.blue++; addF(i, 1); act(p.obj, Math.random() < .5 ? 'cheer' : 'jump', 1.6); } else if (t === 'red') { p.sx.bad++; addF(i, F5.red ? -2 : -3); p.obj.userData.amp = 1.8; act(p.obj, 'fall'); setTimeout(() => p.obj.userData.amp = 1, 1500); }
   else if (t === 'flip') { S.rev = !S.rev; sfx.event(); S.st.burst(p.obj.position.clone().setY(1.5), ['#7c4dff', '#fff', '#3dd6ff'], 40, { spd: 5 }); await banner(`🔄 <b>¡REVERSA!</b><small>${S.rev ? 'Ahora todos avanzan hacia el otro lado' : 'Todos vuelven a avanzar como al principio'}</small>`, 1800); S.pl.forEach(q => act(q.obj, 'jump', 1)); hud(); }
   else if (t === 'vs') await vsSpace(i);
   else if (t === 'prz') await prizeSpace(i);
@@ -1280,8 +1280,8 @@ const clashSpace = async (i) => { const p = S.pl[i]; if (!p || !G.FZ_DUEL) retur
 const lastIdx = () => S.pl.map((p, i) => i).sort((a, b) => S.pl[a].lan - S.pl[b].lan || S.pl[a].f - S.pl[b].f)[0];
 const behind = (l) => { const a = S.pl[l], top = Math.max(...S.pl.map(p => p.lan)); return a.lan < top || Math.max(...S.pl.map(p => p.f)) - a.f >= 10; };
 const finalStretch = async () => {
-  S.fin5 = { blue: true, red: true, dbl: true, cheap: true }; sfx.fan(); S.st.confetti(S.pts[S.shrineAt].clone().setY(4), 80);
-  await host([`¡Atención! Soy Tanuki otra vez… ¡empieza la <b>RECTA FINAL</b>! 🔥`, `Desde ahora las casillas azules dan el doble, las rojas casi no quitan, los minijuegos dan el doble de fichas… ¡y el sello cuesta solo 15!`, `Y de vez en cuando habrá una <b>sorpresa</b>. ¡Todavía cualquiera puede ganar!`], S.pts[S.shrineAt].clone());
+  S.fin5 = { red: true, cheap: true }; sfx.fan(); S.st.confetti(S.pts[S.shrineAt].clone().setY(4), 80);
+  await host([`¡Atención! Soy Tanuki otra vez… ¡empieza la <b>RECTA FINAL</b>! 🔥`, `Las casillas rojas quitan solo 2 fichas. ${feedB() ? '¡Lleva galletas a los ciervos!' : 'El sello baja a ' + sello() + ' fichas.'} Sigue ganando minijuegos para llegar al templo.`, `Y de vez en cuando habrá una <b>sorpresa</b>. ¡Todavía cualquiera puede ganar!`], S.pts[S.shrineAt].clone());
   const l = lastIdx(), p = S.pl[l]; if (!behind(l)) return; focus(l, 6, 9); await banner(`🎁 Un empujoncito para <b>${esc(p.name)}</b> (último lugar): <b>+5 fichas</b>`, 2000); addF(l, 5); hud();
 };
 const surprise = async () => {
@@ -1385,7 +1385,7 @@ const boardTour = (B) => { const TH = T(), N = S.nodes, P = (k) => S.pts[k] ? S.
   if (MQ) MQ.forEach(x => L.push(Object.assign({ key: 'mec' }, x))); else B.rules.forEach((r, k) => L.push({ t: `📜 ${esc(r)}`, at: ctr.clone().add(new TH.Vector3(Math.cos(k * 2) * 8, 0, Math.sin(k * 2) * 8)), d: 22, h: 18, side: k % 2 ? 1 : -1 }));
   if (S.lobby) L.push({ key: 'salida', t: `Todos esperan aquí, en la <b>plataforma de salida</b>. En tu turno <b>salta y golpea el dado</b>: tu nube te lleva a la casilla de salida y ¡entras al tablero! Antes de tirar puedes tocar <b>🗺️ Ver mapa</b> para ver cuántos pasos hay a cada casilla.`, at: new (T().Vector3)(S.lobby.at.x * .7 + S.pts[S.startAt].x * .3, S.lobby.at.top, S.lobby.at.z * .7 + S.pts[S.startAt].z * .3), d: 15, h: 11 });
   else L.push({ t: `Todos empiezan aquí 🏁. En tu turno <b>salta y golpea el dado</b>. Antes de tirar puedes tocar <b>🗺️ Ver mapa</b> para ver cuántos pasos hay a cada casilla.`, at: P(S.startAt), d: 9, h: 6 });
-  L.push({ t: `Las casillas <b style="color:#3d8bff">azules</b> dan 3 fichas 🎉 y las <b style="color:#ff4d6d">rojas</b> quitan 3. ¡Junta muchas!`, at: P(S.startAt + 2), d: 8, h: 5 });
+  L.push({ t: `Las casillas <b style="color:#3d8bff">azules</b> dan 1 ficha y las <b style="color:#ff4d6d">rojas</b> quitan 3. ¡Ganar en todos contra todos da 9 fichas!`, at: P(S.startAt + 2), d: 8, h: 5 });
   const sh = find('shop'); if (sh != null) L.push({ t: `Esta es la <b>Tienda de Tanuki</b>. Cada vez que pasas compras <b>un artículo</b>: dados dobles y triples, el <b>dado lento</b> que va en orden para elegir tu número, o portales.`, at: P(sh), d: 8, h: 5 });
   const j = find('jct'); if (j != null) L.push({ t: `En los <b>cruces</b> eliges camino A, B o C. Algunos atajos cobran peaje, ¡pero llegan más rápido!`, at: P(j), d: 10, h: 8 });
   const e = find('evt'); if (e != null) L.push({ t: `Las casillas <b>❓</b> traen sorpresas: buenas… o no tanto. ¡Hasta postales de recuerdo!`, at: P(e), d: 8, h: 5 });
@@ -1463,11 +1463,25 @@ const miniTime = async (pick, M, RG = MINI) => { // ruleta tipo tragamonedas: ta
     cards.forEach((el, j) => { const d = Math.abs(j * CW + CW / 2 - (x + W / 2)) / CW; el.style.transform = `scale(${Math.max(.72, 1.22 - d * .32)})`; el.style.opacity = Math.max(.35, 1 - d * .3); });
     if (k < 1) requestAnimationFrame(f); else res(); }; f(); });
   sfx.go(); o.classList.add('done'); cards[at].classList.add('win'); $('.fz-rname', o).innerHTML = `${G.FZ_ICONH ? G.FZ_ICONH(pick, M, 'fz-i3d big') : M.e} ${esc(M.n)}`; await sleep(1300); o.remove(); };
+// La bolsa depende del número de jugadores. Quienes empatan comparten
+// el importe de las plazas ocupadas, sin crear fichas por cada ganador.
+const premiosGrupo = n => n === 2 ? [9, 2] : [9, 3, 1, 0].slice(0, n);
+const repartirEmpates = (pts, rk) => {
+  for (let i = 0; i < rk.length;) {
+    let fin = i + 1;
+    while (fin < rk.length && rk[fin] === rk[i]) fin++;
+    if (fin > i + 1) {
+      const total = pts.slice(i, fin).reduce((a, b) => a + b, 0);
+      pts.fill(Math.floor(total / (fin - i)), i, fin);
+    }
+    i = fin;
+  }
+};
 const miniRound = async () => {
   { const EQ = G.FZ_EQ, tp = EQ ? (S.forceTeam ? EQ.force(S, S.forceTeam) : !S.forceMini && !S.test ? EQ.plan(S) : null) : null; if (tp) return teamRound(tp); }
   if (!S.bag || !S.bag.length) { S.bag = Object.keys(MINI).filter(k => k !== S.lastMini).sort(() => Math.random() - .5); } const k = S.forceMini || S.bag.pop(), M = MINI[k]; S.lastMini = k;
   if (!S.test) await miniTime(k, M); const skip = await miniIntro(M, S.pl, S.test ? '🧪 PRUEBA · GRUPO' : 'MINIJUEGO') === 'skip';
-  let order; const pts = [10, 6, 3, 1]; let rk = []; if (skip) { order = simOrder(S.pl); rk = order.map((i, k) => k); S.miInfo = null; } else { S.st.orbOn = false; $('#fzrc').hidden = true; minOn(1, M); try { order = (await wipe(() => M.run(S), '🎮')) || S.pl.map((p, i) => i); const sc = Array.isArray(order.sc) && order.sc.length === order.length ? order.sc : null; rk = order.map((i, k) => k); if (sc) for (let k = 1; k < order.length; k++) if (sc[k] === sc[k - 1]) rk[k] = rk[k - 1]; try { await endCine(S.pl, order.filter((i, k) => rk[k] === 0), pts[0] * (S.fin5 && S.fin5.dbl ? 2 : 1)); } catch (e) { console.error(e); } } finally { minOn(0); } S.st.orbOn = true; S.miInfo = null; }
+  let order; const pts = premiosGrupo(S.pl.length); let rk = []; if (skip) { order = simOrder(S.pl); rk = order.map((i, k) => k); S.miInfo = null; } else { S.st.orbOn = false; $('#fzrc').hidden = true; minOn(1, M); try { order = (await wipe(() => M.run(S), '🎮')) || S.pl.map((p, i) => i); const sc = Array.isArray(order.sc) && order.sc.length === order.length ? order.sc : null; rk = order.map((i, k) => k); if (sc) for (let k = 1; k < order.length; k++) if (sc[k] === sc[k - 1]) rk[k] = rk[k - 1]; repartirEmpates(pts, rk); try { await endCine(S.pl, order.filter((i, k) => rk[k] === 0), pts[0] * (S.fin5 && S.fin5.dbl ? 2 : 1)); } catch (e) { console.error(e); } } finally { minOn(0); } S.st.orbOn = true; S.miInfo = null; }
   const mulR = S.fin5 && S.fin5.dbl ? 2 : 1; const res = G.FZ_RES && !G.FZ_RES.off() ? G.FZ_RES.show({ skip, dbl: mulR > 1, rows: order.map((i, k) => ({ name: S.pl[i].name, c: S.pl[i].c, color: COLS[i], rank: rk[k] ?? k, pts: (pts[rk[k] ?? k] || 0) * mulR })) }) : ovl(`<div class="modal center fz-mi"><h2>🏁 Resultados${skip ? ' <small>⏭ saltado</small>' : ''}</h2>${order.map((i, k) => `<div class="fz-rk" style="--c:${COLS[i]}"><em>${(rk[k] ?? k) + 1}°</em><img src="${img(S.pl[i].c)}" alt=""><b>${esc(S.pl[i].name)}</b><span>+${(pts[rk[k] ?? k] || 0) * (S.fin5 && S.fin5.dbl ? 2 : 1)} 🎉</span></div>`).join('')}<button class="btn wide" id="ok">Seguir</button></div>`);
   sfx.fan(); const mul = S.fin5 && S.fin5.dbl ? 2 : 1; order.forEach((i, k0) => { const k = rk[k0] ?? k0, g = (pts[k] || 0) * mul; S.pl[i].f += g; S.pl[i].sx.miniF += g; if (k === 0) { S.pl[i].sx.mini1++; act(S.pl[i].obj, 'jump', 2.4); } if (k0 === order.length - 1 && k !== 0) S.pl[i].sx.miniL++; }); hud();
   await new Promise(r => $('#ok', res).onclick = r); res.remove();
@@ -1477,7 +1491,7 @@ const miniRound = async () => {
 const teamRound = async (tp) => { const EQ = G.FZ_EQ, M = (G.FZ_TEAM || {})[tp.k]; S.lastTeam = tp.k; if (!M) return;
   if (!S.test) { try { await EQ.announce(S, tp, { img, cutImg, COLS }); } catch (e) { console.error(e); } if (!S) return; await miniTime(tp.k, M, G.FZ_TEAM); }
   const skip = await miniIntro(M, S.pl, (S.test ? '🧪 PRUEBA · ' : '') + 'EQUIPOS · ' + EQ.label(tp.mode), tp) === 'skip'; if (!S) return;
-  const mul = S.fin5 && S.fin5.dbl ? 2 : 1, WIN = 10 * mul, TIE = 3 * mul; let win = -1;
+  const mul = S.fin5 && S.fin5.dbl ? 2 : 1, WIN = 7 * mul, TIE = 2 * mul; let win = -1;
   if (skip) { win = EQ.sim(S.pl, tp.teams); S.miInfo = null; }
   else { S.st.orbOn = false; $('#fzrc').hidden = true; minOn(1, M); try { const S0 = Object.create(S); S0.teams = tp.teams; S0.tcols = tp.cols; S0.mode = tp.mode; const r = await wipe(() => M.run(S0), '🎮'); win = r && (r.win === 0 || r.win === 1) ? r.win : -1;
       const ws = win >= 0 ? tp.teams[win] : S.pl.map((p, i) => i); try { await endCine(S.pl, ws, win >= 0 ? WIN : TIE, win < 0 ? '¡Empate entre equipos!' : tp.teams[win].length === 1 ? `¡${esc(S.pl[ws[0]].name)} gana solo contra todos!` : `¡Gana el ${esc(EQ.name(S, tp, win))}!`); } catch (e) { console.error(e); } } catch (e) { console.error(e); } finally { minOn(0); } S.st.orbOn = true; S.miInfo = null; }
@@ -1676,7 +1690,7 @@ G.FZ_FULL = fullOn;
 const fzPlain = (k, v) => (typeof v === 'function' || (v && typeof v === 'object' && (v.isObject3D || v.isTexture || v.isMaterial || v.nodeType))) ? undefined : v;
 const fzSnap = (s, x) => ({ bi: s.bi, rounds: s.rounds, round: s.round, ph: (x && x.ph) || 'r', i: (x && x.i) || 0, pl: s.pl.map(p => { const o = JSON.parse(JSON.stringify(Object.assign({}, p, { obj: null, book: null, dev: null }), fzPlain)); delete o.obj; delete o.book; delete o.dev; return o; }),
   bag: s.bag || null, lastMini: s.lastMini || null, fin5: s.fin5 || null, rev: !!s.rev, marks: Object.fromEntries(Object.entries(s.marks || {}).map(([at, m]) => [at, m.i])), ord: s.ord || null, mec: G.FZ_MECA && G.FZ_MECA.snap ? G.FZ_MECA.snap(s) : null });
-const fzRestore = (r) => { S.round = r.round; S.bag = r.bag; S.lastMini = r.lastMini; S.fin5 = r.fin5; S.rev = r.rev; S.marks0 = r.marks || null; S.res = r; S.ord = Array.isArray(r.ord) ? r.ord : null; if (r.mec) { S.mec = r.mec; G.FZ_MECA && G.FZ_MECA.refresh(S); }
+const fzRestore = (r) => { S.round = r.round; S.bag = r.bag; S.lastMini = r.lastMini; S.fin5 = r.fin5 ? { red: true, cheap: true } : null; S.rev = r.rev; S.marks0 = r.marks || null; S.res = r; S.ord = Array.isArray(r.ord) ? r.ord : null; if (r.mec) { S.mec = r.mec; G.FZ_MECA && G.FZ_MECA.refresh(S); }
   S.pl.forEach((p, i) => { const q = r.pl[i]; if (q && S.nodes[q.pos]) p.pos = q.pos; }); };
 G.FZ_RESUME = (r) => { const pl = r.pl.map(p => Object.assign({}, p)); return open(pl, r.rounds, r.bi, null, r); };
 G.FZ_SNAP = (x) => S && fzSnap(S, x);
