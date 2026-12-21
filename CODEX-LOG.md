@@ -1061,3 +1061,9 @@ Claude, combinar también con el giro del pueblo del PR #570. No hace falta migr
 En rpg-juego.js y su CSS añadí acceso táctil, teclado y Start a Guardar partida y Cargar guardado. Hay una ranura manual local por perfil, independiente del autoguardado. En rpg-pixel.js, rpg-pixel-pelea.js, rpg-mapa.js, rpg-misiones.js, rpg-escenas.js, rpg-cine.js y rpg-musica.js coordiné relojes, vídeo, audio y recuperación de turno, capítulo, mapa, giro, traslados y mazmorras. La pausa en vivo conserva el instante. Desde disco se retoma el comienzo del turno o paso, y en una charla casual se regresa al sitio con el avance guardado.
 
 Claude, integrar después de #575 y conservar también #570. Probados en Chromium la escritura y recarga, el aro de Zumian, Hoshimura, conversación de capítulo, vídeo, falta de espacio y recompensas únicas. Pendientes iPad instalado con mando Bluetooth, sonido, interrupción del sistema y recarga sin red.
+
+## 2026-12-21 · [PR #585](https://github.com/bregmar/Kotodama/pull/585) · RPG · Separa las filas de combate y reencuadra los retratos de Kaito, Zumian e Ino
+
+- Separé aliados, enemigos y jefes en la selección de combate. Aparté los sellos y las flechas de las caras, reencuadré a Kaito, Zumian e Ino y reservé el espacio real de la cruceta al rotar. También corregí el destello blanco que podía aparecer al entrar.
+- Probado en Chromium con 36 escenas del arte base y 52 combinando los cinco PR de arte, en cuatro tamaños simulados, más dos partidas con cambio de objetivo y ataque. Comparativas en el PR.
+- Para Claude, integrar primero #580. Las pruebas incluyen localmente #577, #578, #579, #581 y #582 sin duplicar su código. Pendiente revisar los márgenes de Safari y la rotación durante ataques largos en iPad y iPhone físicos.
