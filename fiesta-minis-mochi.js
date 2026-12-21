@@ -180,8 +180,8 @@ const ICON = '<svg viewBox="0 0 64 64" width="1.15em" height="1.15em" style="ver
 
 // ---------- el duelo ----------
 DUEL.mochi = { n: 'Pum-Mochi', get e() { return ICON; }, ownEnd: true, get noDress() { return S3on(); }, noFace: true,
-  d: 'Mochitsuki de Año Nuevo: tú golpeas con el kine (el mazo de madera) y Tanuki voltea el mochi con la mano. Toca cuando el círculo se cierre sobre el mochi para ganar un punto. Si golpeas cuando la mano de Tanuki está dentro (círculo rojo), pierdes un punto. ¡Ojo: a veces la mano regresa de sorpresa! Gana quien tenga más puntos en 20 segundos.',
-  how: () => 'Toca cuando el círculo se cierre. Nunca con la mano dentro',
+  d: 'Golpea el mochi al coincidir los aros. Dos aciertos seguidos abren un golpe extra con aro dorado. Cada acierto suma un punto. Si aparece la señal de peligro, espera a que Tanuki retire la pata o perderás un punto. Gana quien sume más en 20 segundos.',
+  how: () => 'Haz coincidir los aros. Tras dos aciertos, golpea de nuevo al cerrarse el aro dorado.',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#9cc6f0', '#e4effa', '#fff8ee'); st.setScene(sc); F.floor(sc, 0xb9a184, 80); const fancy = S3on(); if (fancy) premiumDeco(st, sc); yard(st, sc);
     const seed = Math.random() * 1000, rng = (n, s) => { const x = Math.sin((n + 1) * 127.1 + s * 311.7 + seed) * 43758.5453; return x - Math.floor(x); }; // azar igual para los dos (por número de vuelta)
     const UX = 1.75, US = .8, MT = US * (.55 + .31 * .44), P = [], soft = softTex(); // US: tamaño del usu (a la medida de los personajes); MT: altura de la cara de arriba del mochi
@@ -212,7 +212,7 @@ DUEL.mochi = { n: 'Pum-Mochi', get e() { return ICON; }, ownEnd: true, get noDre
       const glow = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffd45a, transparent: true, depthWrite: false, depthTest: false, blending: TH.AdditiveBlending, opacity: 0 })); glow.renderOrder = 19; glow.position.copy(tgt.position); glow.scale.setScalar(.85); sc.add(glow);
       // vapor del mochi recién hecho
       const steam = []; for (let k = 0; k < 7; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: soft, color: 0xffffff, transparent: true, depthWrite: false, opacity: 0 })); s.userData = { t: k / 7, x: rnd(-.1, .1), z: rnd(-.08, .08) }; sc.add(s); steam.push(s); }
-      const cpu = G.FZ_CPU(S0.pl[i]); P.push({ i, f, ux, uz, usu, mo, mon, tan, tp, td, oke, arm, paw, pm, tgt, ring, red, glow, steam, pts: 0, cpu, skill: G.FZ_K(cpu, 'g', rnd(.72, .86)), n: 0, ph: 'fold', t: 0, fd: .8, rd: 1, rt: 0, fAt: -1, feinted: false, hin: 0, hv: 0, wet: 0, sw: -1, cool: 0, sq: 0, ay: 0, lean: 0, k: 0, cpuAt: -1, cpuFake: -1 }); }
+      const cpu = G.FZ_CPU(S0.pl[i]); P.push({ i, f, ux, uz, usu, mo, mon, tan, tp, td, oke, arm, paw, pm, tgt, ring, red, glow, steam, pts: 0, racha: 0, extra: false, cpu, skill: G.FZ_K(cpu, 'g', rnd(.72, .86)), n: 0, ph: 'fold', t: 0, fd: .8, rd: 1, rt: 0, fAt: -1, feinted: false, hin: 0, hv: 0, wet: 0, sw: -1, cool: 0, sq: 0, ay: 0, lean: 0, k: 0, cpuAt: -1, cpuFake: -1 }); }
     // Un mango en T permite que también los jugadores de hombros anchos
     // sujeten el kine sin alargar los brazos ni cruzarlos por el pecho.
     const V3 = () => new TH.Vector3(); sc.updateMatrixWorld(true);
@@ -291,7 +291,13 @@ DUEL.mochi = { n: 'Pum-Mochi', get e() { return ICON; }, ownEnd: true, get noDre
     };
     // camara: los dos usus de frente, un poco arriba para ver adentro del mortero
     if (VERT) { const at = new TH.Vector3(-.42, .45, -.1); if (G.FZ_FIT) G.FZ_FIT(st, at, 4.6, 3.3, 1.4, 1.7); else st.look(at, 7, 5.5); } else { const at = new TH.Vector3(0, .6, -.15); if (G.FZ_FIT) G.FZ_FIT(st, at, 4.2, 1.4, 3.0, .4); else st.look(at, 4.8, 1.6); } st.camP.copy(st.camT);
-    const tg = F.tags(st, P.map(p => p.usu), 'sm'); P.forEach(p => { p.usu.userData.tagY = 1.6; }); const show = () => { P.forEach((p, i) => tg.set(i, `<b>${p.pts}</b>`)); tg.place(); }; show();
+    const tg = F.tags(st, P.map(p => p.usu), 'sm'); P.forEach(p => { p.usu.userData.tagY = 1.6; }); const show = () => {
+      P.forEach((p, i) => {
+        const marca = p.extra ? 'Extra' : p.racha + '/2';
+        tg.set(i, `<b>${p.pts}</b> <span style="display:inline-block;border-radius:1em;padding:1px 6px;background:#382440;color:${p.extra ? '#ffda62' : '#fff'};font-size:.8em">${marca}</span>`);
+      });
+      tg.place();
+    }; show();
     const pop = (p, txt, c) => { const t = cv(1024, 200, (g) => { let fs = 120; g.font = `900 ${fs}px system-ui, sans-serif`; const w = g.measureText(txt).width; if (w > 960) { fs = Math.floor(fs * 960 / w); g.font = `900 ${fs}px system-ui, sans-serif`; } g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 20; g.strokeStyle = '#3b2412'; g.strokeText(txt, 512, 104); g.fillStyle = c; g.fillText(txt, 512, 104); });
       const sp = new TH.Sprite(new TH.SpriteMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false })); sp.renderOrder = 30; sp.scale.set(2.3, .45, 1); sp.position.set(p.ux, 1.05, p.uz + .35); sc.add(sp); const t0 = performance.now();
       st.fx.push({ obj: sp, upd: (now, dt) => { const k = (now - t0) / 1000; sp.position.y += dt * .5; const s2 = k < .12 ? .6 + k / .12 * .4 : 1; sp.scale.set(2.3 * s2, .45 * s2, 1); sp.material.opacity = k < .7 ? 1 : 1 - (k - .7) / .3; if (k >= 1) t.dispose(); return k < 1; } }); };
@@ -299,13 +305,49 @@ DUEL.mochi = { n: 'Pum-Mochi', get e() { return ICON; }, ownEnd: true, get noDre
     // reglas de cada vuelta (las dos estaciones usan la misma secuencia)
     const newRing = (p, tt) => { const k = clamp(tt / DUR, 0, 1); p.ph = 'ring'; p.rt = 0; p.rd = (1.05 - .4 * k) * (.85 + rng(p.n, 1) * .3); p.feinted = false; p.fAt = rng(p.n, 2) < .2 + .3 * k && p.n > 1 ? p.rd * (.3 + rng(p.n, 3) * .4) : -1; p.win = .17 - .05 * k;
       if (p.cpu) { const e = (1 - p.skill) * .42; p.cpuAt = p.rd + (rng(p.n, 7 + p.i) - .5) * 2 * e; p.cpuFake = p.fAt > 0 && Math.random() < (1 - p.skill) * .9 ? p.fAt + .12 : -1; } };
-    const newFold = (p, tt, wait = 0) => { const k = clamp(tt / DUR, 0, 1); p.ph = 'fold'; p.t = -wait; p.n++; p.fd = (.85 - .35 * k) * (.85 + rng(p.n, 4) * .3); p.dipK = rng(p.n, 5) < .35 ? .001 : 0; };
+    const newFold = (p, tt, wait = 0) => { const k = clamp(tt / DUR, 0, 1); p.extra = false;
+      if (p.normalMap) p.ring.material.map = p.normalMap;
+      p.ring.material.color.setHex(0xffffff);
+      p.ph = 'fold'; p.t = -wait; p.n++; p.fd = (.85 - .35 * k) * (.85 + rng(p.n, 4) * .3); p.dipK = rng(p.n, 5) < .35 ? .001 : 0; };
+    // El segundo golpe no adelanta la secuencia ni vuelve a meter la pata.
+    const rebote = p => {
+      p.extra = true;
+      p.ph = 'ring';
+      p.rt = 0;
+      p.rd = .94;
+      p.win = .155;
+      p.fAt = -1;
+      p.normalMap = p.ring.material.map;
+      p.ring.material.map = p.tgt.material.map;
+      p.ring.material.color.setHex(0xffc730);
+      if (p.cpu) p.cpuAt = p.rd + (rng(p.n, 10 + p.i) - .5) * (1 - p.skill) * .84;
+    };
     let T0 = 0, run = false;
-    const swing = (p) => { p.sw = 0; p.cool = .34; };
+    const swing = (p) => { p.sw = 0; p.hitDone = false; p.cool = .64; };
     const tap = (i) => { const p = P[i]; if (!run || p.cool > 0) return; swing(p); const handIn = riesgo(p);
-      if (handIn) { const pierde = p.pts > 0; if (pierde) p.pts--; p.ay = .5; C.sfx.lose(); C.tone(880, .02, .12, 'square', .05, 1320); pop(p, pierde ? '¡AY! −1' : '¡Cuidado!', '#ff7a7a'); if (p.tan) act(p.tan, 'hurt', .9); act(p.mon, 'hurt', .8); p.hit = 'mal'; newFold(p, T0, .45); p.hin = 0; }
-      else if (p.ph === 'ring' && Math.abs(p.rt - p.rd) <= p.win) { const perf = Math.abs(p.rt - p.rd) <= p.win * .4; p.pts++; p.hit = perf ? 'perf' : 'bien'; pop(p, perf ? '¡PETTAN! +1' : '¡YOISHO! +1', perf ? '#ffd23a' : '#ffffff'); p.glow.material.opacity = perf ? .8 : .5; newFold(p, T0, .32); }
-      else { p.hit = 'fuera'; pop(p, p.ph === 'ring' && p.rt < p.rd ? 'Muy pronto' : 'Fuera de ritmo', '#c8d8ff'); newFold(p, T0, .32); }
+      if (handIn) { p.racha = 0; const pierde = p.pts > 0; if (pierde) p.pts--; p.ay = .5; C.sfx.lose(); C.tone(880, .02, .12, 'square', .05, 1320); pop(p, pierde ? '¡AY! −1' : '¡Cuidado!', '#ff7a7a'); if (p.tan) act(p.tan, 'hurt', .9); act(p.mon, 'hurt', .8); p.hit = 'mal'; newFold(p, T0, .45); p.hin = 0; }
+      else if (p.ph === 'ring' && Math.abs(p.rt - p.rd) <= p.win) {
+        const perf = Math.abs(p.rt - p.rd) <= p.win * .4;
+        p.pts++;
+        p.hit = perf ? 'perf' : 'bien';
+        p.glow.material.opacity = perf ? .8 : .5;
+        const doble = p.extra;
+        p.racha = doble ? 0 : p.racha + 1;
+        if (p.racha === 2 && DUR - T0 > 1.15) {
+          rebote(p);
+          C.tone(660, .15, .09, 'sine', .07);
+          C.tone(990, .27, .13, 'sine', .07);
+        } else {
+          if (p.racha >= 2) p.racha = 0;
+          newFold(p, T0, .32);
+        }
+        pop(p, doble ? '¡Extra! +1' : p.extra ? '¡Otra vez! +1' : perf ? '¡Perfecto! +1' : '¡Bien! +1', perf || p.extra || doble ? '#ffda62' : '#ffffff');
+      } else {
+        p.hit = 'fuera';
+        p.racha = 0;
+        pop(p, p.ph === 'ring' && p.rt < p.rd ? 'Muy pronto' : 'Fuera de ritmo', '#c8d8ff');
+        newFold(p, T0, .32);
+      }
       show(); };
     const impact = (p) => { const w = p.mo.getWorldPosition(V3()).setY(MT + .04); p.sq = 1; const good = p.hit === 'bien' || p.hit === 'perf'; thump(good);
       st.burst(w, good ? [0xffffff, 0xfff4d0, p.hit === 'perf' ? 0xffd23a : 0xffffff] : [0xffffff], good ? 16 : 6, { spd: good ? 3 : 1.6, size: .22, life: 420 }); p.steamK = 1.6; };
@@ -333,17 +375,17 @@ DUEL.mochi = { n: 'Pum-Mochi', get e() { return ICON; }, ownEnd: true, get noDre
       P.forEach(p => { if (p.ph === 'fold') { p.t += dt; const k = Math.max(0, p.t) / p.fd; if (p.dipK > 0 && p.t >= 0) { p.dipK = Math.min(1, p.dipK + dt / .45); if (p.dipK >= 1) { p.dipK = 0; p.wet = 1; C.tone(1400, 0, .05, 'sine', .02, 900); } p.hin = 0; p.t = 0; } else p.hin = k < .3 ? k / .3 : k < .72 ? 1 : Math.max(0, 1 - (k - .72) / .28); if (k >= 1 && !p.dipK) { p.hin = 0; newRing(p, tt); } }
         else if (p.ph === 'feint') { p.t += dt; const k = p.t / .5; p.hin = k < .35 ? k / .35 : k < .6 ? 1 : Math.max(0, 1 - (k - .6) / .4); if (k >= 1) { p.hin = 0; p.ph = 'ring'; p.rt = 0; p.rd *= .8; if (p.cpu) p.cpuAt = p.rd + (Math.random() - .5) * (1 - p.skill) * .8; } }
         else if (p.ph === 'ring') { p.rt += dt; if (p.fAt > 0 && !p.feinted && p.rt >= p.fAt) { p.feinted = true; p.ph = 'feint'; p.t = 0; C.tone(330, 0, .12, 'triangle', .05, 520); }
-          else if (p.rt > p.rd + p.win) { pop(p, 'Se pasó', '#c8d8ff'); newFold(p, tt); } }
+          else if (p.rt > p.rd + p.win) { p.racha = 0; pop(p, 'Se pasó', '#c8d8ff'); newFold(p, tt); show(); } }
         // anillos: rojo grande cuando la mano está dentro; el de color se cierra hasta la meta
         const u = p.ph === 'ring' ? Math.max(-.25, 1 - p.rt / p.rd) : 1, inWin = p.ph === 'ring' && Math.abs(p.rt - p.rd) <= p.win;
         p.ring.visible = p.ph === 'ring'; p.ring.scale.setScalar(diametroMeta * (1 + u * 1.5)); p.ring.material.opacity = p.ph === 'ring' ? Math.min(1, (1 - u) * 3 + .25) : 0;
-        p.red.material.opacity = riesgo(p) ? 1 : 0; p.red.scale.setScalar(diametroMeta * (1.05 + p.hin * .15));
-        p.tgt.material.opacity = inWin ? 1 : .5; p.tgt.material.color.setHex(inWin ? 0xffe27a : 0xffffff); if (inWin) p.glow.material.opacity = Math.max(p.glow.material.opacity, .35);
+        p.red.material.opacity = riesgo(p) ? 1 : 0; p.red.scale.setScalar(.44 + p.hin * .04); p.red.position.y = MT + .54;
+        p.tgt.material.opacity = inWin ? 1 : .5; p.tgt.material.color.setHex(inWin || p.extra ? 0xffcf37 : 0xffffff); if (inWin) p.glow.material.opacity = Math.max(p.glow.material.opacity, .35);
         // compu: toca a su tiempo (con error según dificultad); a veces cae en la trampa de la mano
         if (p.cpu) { if (p.ph === 'feint' && p.cpuFake > 0 && p.t > .12) { p.cpuFake = -1; tap(p.i); } else if (p.ph === 'ring' && p.cpuAt > 0 && p.rt >= p.cpuAt) { p.cpuAt = -1; tap(p.i); } } });
       return tt >= DUR; };
     P.forEach(p => newFold(p, 0)); await C.countdown(); run = true; await F.runLoop(st, loop); run = false; off();
-    P.forEach(p => { p.ring.visible = false; p.red.material.opacity = 0; p.tgt.visible = false; }); ck.remove(); await sleep(450);
+    P.forEach(p => { if (p.normalMap) p.ring.material.map = p.normalMap; p.ring.visible = false; p.red.material.opacity = 0; p.tgt.visible = false; }); ck.remove(); await sleep(450);
     const order = F.rankBy(2, i => P[i].pts); try { await finale(S0, st, sc, P, order, tg); } catch (e) { console.error('mochi final', e); } tg.rm(); return order; } };
 
 // ---------- cinemática del ganador: mesa de mochis tradicionales bajo la sombrilla roja ----------
