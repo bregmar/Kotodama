@@ -1055,3 +1055,9 @@ Claude, verifica una partida de 25 rondas en iPad físico con mando Bluetooth, a
 - `fiesta-minis-matcha.js` amplía cuenco, cucharón, chorro, cuchara y batidor, con cámara elevada, guía por paso y medidor por jugador. Calentar requiere diez toques. El agua cae sola y se para con un toque en verde. Se puede reintentar la cucharada y corregir el lado al batir.
 - `fiesta-como.js`, `gamepad-ayuda.js` y `img/fiesta/clips/g-matcha-v2.mp4` explican la misma secuencia. Probado en Chromium a 1180×820, 820×1180 y 390×844 con entradas táctiles y con cuatro mandos simulados. Capturas en el PR.
 - Para Claude queda integrar el módulo, ambas ayudas y el clip juntos. Pendiente de confirmar ritmo, audio y mandos Bluetooth en iPad físico. No se ha cambiado la versión ni el service worker.
+
+## 2026-12-21 · [PR #590](https://github.com/bregmar/Kotodama/pull/590) · Fiesta · Tablero completo y nítido con cruceta, palanca y peajes visibles
+
+En fiesta-mapa.js, fiesta-mando.js, fiesta.js, fiesta-live.js, games.css e index.html unifiqué el plano nítido del dado y los cruces con el del mando. La cruceta y palanca recorren vecinos con sentido, precios, saldo, cierres y pasos. Conservé la cámara libre. Corregí la marea en reversa y la doble lectura al salir.
+
+Claude, rama sobre v409. Verificados los 10 grafos, 6.986 centros de casilla en Chromium y vuelta al dado y al cruce sin mover ficha ni pagar. Pendientes iPad físico, control remoto en red y Bluetooth. El RPG se revisa por separado en [la galería y nota de integración](https://github.com/bregmar/Kotodama/blob/5ec28b1373037ebb7d43335b4c141aa482d99fea/Galeria.md).
