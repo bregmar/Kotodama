@@ -1049,3 +1049,9 @@ Con autorización expresa para publicar solo Fiesta, se integran #565, #566, #56
 Seguimiento de #565 en Chromium con cuatro participantes automáticos en Kinkaku-ji. Con animación y con movimiento reducido se completaron 25 rondas, 25 podios y 150 autoguardados por partida. Reloj acelerado, sin sonido, con dibujo del tablero limitado a la captura de la ronda 16. En otra comprobación con los cambios de Fiesta combinados, cuatro podios animados conservaron los 49 manejadores de materiales y dejaron cero al salir.
 
 Claude, verifica una partida de 25 rondas en iPad físico con mando Bluetooth, audio y renderizado continuo. Aún no se ha identificado la causa exacta del cierre. Los cambios de casas #570, cruceta #575 y los PR del resto del RPG quedan para otra publicación.
+
+## 2026-12-21 · [PR #586](https://github.com/bregmar/Kotodama/pull/586) · RPG · Redibuja 24 aldeanos y despeja el camino para hablar con ellos
+
+- Redibujé 24 diseños de aldeanos en el pintor del mapa. Añadí respiración, manos y pies articulados por fotogramas, gestos de oficio y orientación durante el diálogo. Separé la identidad de Mio y la señora Ume y reubiqué personajes ocultos o inaccesibles.
+- Verifiqué los 34 personajes de seis exteriores por rutas de conversación, tres tamaños de pantalla, 1.920 celdas de animación y los tres encargos de Hoshimura con movimiento desde la entrada.
+- Claude, al integrar con #570 conserva los campos `encargos` y la lectura de los actores reales por el compás. En Hoshimura tienen prioridad sobre las posiciones generales del mapa. Mantén las entradas de registro de ambas ramas. Queda comprobar Safari y el mando en el iPad físico.
