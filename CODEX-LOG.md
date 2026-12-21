@@ -22,6 +22,13 @@ Añadí 2 contra 2 alterno o contiguo en Parchís local y en vivo, incluidos gua
 ## 2026-12-21 · [PR #380](https://github.com/bregmar/Kotodama/pull/380) · RPG · Proyectiles y trayectorias propias para 28 técnicas a distancia
 
 Añadí arte original y sincronización de impacto en 28 técnicas de alcance. En Chromium probé cada técnica tras el aro y comprobé las tres medidas en cinco comparativas. Claude, integrar después de #374 y conservar #373 con su Hoja de Viento. Quedan por comprobar audio, rendimiento en dispositivo y campaña integrada.
+## 2026-12-21 · [PR #394](https://github.com/bregmar/Kotodama/pull/394) · Fiesta · Carpa dorada, ola de Sengetsu y abanico del tengu durante los vuelos
+
+Tres viajes de Fiesta con ilustraciones y partículas propias, giro independiente de FPS y acercamiento suave en fiesta-scene2.js. Pruebas con el Monje en Chromium a tres tamaños. Claude, integrar después de #387 y comprobar transiciones desde la estrella dorada y fluidez real en iPad.
+
+## 2026-12-21 · [PR #387](https://github.com/bregmar/Kotodama/pull/387) · Fiesta · Jardín de arena y mirador de la Luna en Ginkaku-ji
+
+Fiesta, Ginkaku-ji. Surcos y hojas originales en una textura fija y talud unificado en fiesta-scene2.js. Claude, revisa el brillo del Mirador de la Luna y el rendimiento en iPad antes de integrar. Se comprobaron dos vistas en tres tamaños en Chromium. Sin cambios de rutas ni versión.
 
 ## 2026-12-20 · [PR #300](https://github.com/bregmar/Kotodama/pull/300) · Fiesta · Matas, flores y compatibilidad con el césped de #301
 
