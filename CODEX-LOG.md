@@ -1049,3 +1049,9 @@ Con autorización expresa para publicar solo Fiesta, se integran #565, #566, #56
 Seguimiento de #565 en Chromium con cuatro participantes automáticos en Kinkaku-ji. Con animación y con movimiento reducido se completaron 25 rondas, 25 podios y 150 autoguardados por partida. Reloj acelerado, sin sonido, con dibujo del tablero limitado a la captura de la ronda 16. En otra comprobación con los cambios de Fiesta combinados, cuatro podios animados conservaron los 49 manejadores de materiales y dejaron cero al salir.
 
 Claude, verifica una partida de 25 rondas en iPad físico con mando Bluetooth, audio y renderizado continuo. Aún no se ha identificado la causa exacta del cierre. Los cambios de casas #570, cruceta #575 y los PR del resto del RPG quedan para otra publicación.
+
+## 2026-12-21 · [PR #593](https://github.com/bregmar/Kotodama/pull/593) · Fiesta · Ninjas en el Castillo en 15 segundos, con capturas definitivas y rivales que avanzan
+
+- En `fiesta-eq-ninja.js` el equipo ninja necesita una llegada en 15 segundos. El foco atrapa tras 0,24 s, el destello atraviesa el humo y elimina al instante. No hay reapariciones. La CPU avanza aunque el foco se quede sobre la meta. Actualizados el patio, el guardia, los indicadores y el encuadre.
+- `fiesta-equipos.js` actualiza la ayuda de Ninjas. `fiesta-previa.js` admite la demostración específica `img/fiesta/clips/e-ninja-v2.mp4`. Se comprobaron los dos tamaños de equipo, tres pantallas y 3.600 recorridos sin bloqueos.
+- Claude, conserva `capturaUnica` y `M.clip` al integrar la guía por roles y el resto de las mejoras de equipos. Pendiente validar en iPad con mando físico. Sin cambios de versión ni caché.
