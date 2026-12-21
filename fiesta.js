@@ -1307,10 +1307,158 @@ const fitBoard = (pad = 1.5, tilt = .98) => { const st = S.st, P = S.pts, TH = T
   const dist = Math.max(ex / Math.tan(h) + ez * Math.cos(tilt) * .9, (ez * Math.sin(tilt) + 2) / (Math.tan(v) * use) * 1.12), dx = rot ? 1 : 0, dz = rot ? 0 : 1, sh = ez * (1 - use) * .9;
   c.x -= dx * sh; c.z -= dz * sh; st.camAt.copy(c); st.camT.set(c.x + dx * dist * Math.cos(tilt), c.y + dist * Math.sin(tilt), c.z + dz * dist * Math.cos(tilt)); st._last = null; };
 G.FZ_FIT = () => S && fitBoard(); G._fzFitBoard = (pad, tilt) => S && fitBoard(pad, tilt); // (fiesta-vista.js reemplaza G.FZ_FIT: el mapa libre usa este)
-const mapPeek = async (i) => { const TH = T(), p = S.pl[i], marks = []; const vis = S.pl.map(q => q.obj && q.obj.visible); S.pl.forEach(q => { if (q.obj) q.obj.visible = true; }); const seen = new Map([[p.pos, 0]]), q = [p.pos]; while (q.length) { const a = q.shift(), d = seen.get(a); if (d >= 18) continue; nexts(a).forEach(b => { if (!seen.has(b)) { seen.set(b, d + 1); q.push(b); } }); }
-  seen.forEach((d, k) => { if (!d) return; const sp = emojiSprite(String(d), d <= 6 ? .9 : .7, d <= 6 ? COLS[i] : '#888'); const v = S.pts[k]; sp.position.set(v.x, v.y + 1.4, v.z); S.st.s.add(sp); marks.push(sp); });
-  const c = S.pts.reduce((a, v) => a.add(v), new TH.Vector3()).divideScalar(S.pts.length); fitBoard(); const b = document.createElement('button'); b.className = 'fz-roll fz-peekbk'; b.innerHTML = G.FZ_JUICE && G.FZ_JUICE.backBtn ? G.FZ_JUICE.backBtn('Volver a mi turno', 'Mueve el mapa con el dedo') : 'Volver a mi turno<small>Mueve el mapa con el dedo</small>'; $('#fzov').appendChild(b);
-  await new Promise(r => b.onclick = r); b.remove(); marks.forEach(m => S.st.s.remove(m)); S.pl.forEach((q, j) => { if (q.obj) q.obj.visible = vis[j]; }); focus(i); };
+// La vista y el mapa leen los mismos nodos que walk, también al recorrerlos al revés.
+// Los indicadores se dibujan en píxeles de pantalla. No se crean texturas por paso.
+const routeLayer = (at, routes, goals, goal, panel, wide, overview) => {
+  const { st, pts } = S, TH = T(), root = $('#fzov'), layer = document.createElement('div');
+  layer.className = 'fz-trace';
+  layer.setAttribute('aria-hidden', 'true');
+  root.appendChild(layer); root.classList.add('fz-routing');
+  const points = new Map(), pins = [], lines = [], signs = [];
+  const point = k => {
+    if (!points.has(k)) points.set(k, { world: pts[k].clone().setY(tileY(k) + .48) });
+    return points.get(k);
+  };
+  const pin = (k, text, cls, col) => {
+    const el = document.createElement('span');
+    el.className = cls; el.textContent = text;
+    el.style.setProperty('--route', col);
+    layer.appendChild(el);
+    const q = point(k);
+    if (cls !== 'fz-sign') { pins.push({ el, q }); return; }
+    const line = document.createElementNS(svg.namespaceURI, 'line');
+    line.setAttribute('stroke','#221442'); svg.appendChild(line);
+    signs.push({ el, q, line });
+  };
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  layer.appendChild(svg);
+  if (overview) {
+    overview.forEach((d, k) => {
+      if (d) pin(k, d, 'fz-dot', d <= 6 ? '#ffdc63' : '#fff');
+    });
+    S.nodes.forEach((n, k) => {
+      if (!S.rev && n.cost) pin(k, 'Peaje ' + n.cost, 'fz-sign', '#ffe483');
+      else if (n.tide && !S.tideLow) pin(k, 'Marea alta', 'fz-sign', '#cfe5ff');
+    });
+  } else {
+    // Al unirse dos caminos se conserva una sola marca de llegada con ambas letras.
+    const ends = new Map();
+    for (const r of routes) {
+      const nodes = [at,...r.path].map(point);
+      const line = document.createElementNS(svg.namespaceURI, 'polyline');
+      line.setAttribute('stroke', r.col);
+      const border = line.cloneNode(); border.setAttribute('stroke', '#171342'); border.setAttribute('stroke-width', '11');
+      svg.append(border, line); lines.push({ nodes, border, line });
+      r.path.slice(0,-1).forEach((k,j) => pin(k, j + 1, 'fz-dot', r.col));
+      if (!ends.has(r.land)) ends.set(r.land, []);
+      ends.get(r.land).push(r);
+    }
+    ends.forEach((rs, k) => pin(k, rs.map(r => r.letter).join('·'), 'fz-stop', rs.length > 1 ? '#fff' : rs[0].col));
+    if (wide) goals.forEach(k => { if (!ends.has(k) && k !== at) pin(k, goal, 'fz-stop', '#fff1bb'); });
+  }
+  const origin = point(at);
+  if (overview) pin(at, 'Tú', 'fz-stop', '#fff');
+  // Encuadrar el recorrido entero en el hueco sobre los botones. Proyectar el
+  // relieve en los ejes de la cámara evita que una ladera o un puente recorten la meta.
+  const frame = () => {
+    const W = layer.clientWidth, H = layer.clientHeight, f = H / (2 * Math.tan(st.cam.fov * Math.PI / 360));
+    const pad = W < 540 ? 38 : 56, top = Math.min(120,H*.23), bottom = Math.max(top + 90, H - panel.offsetHeight - pad - 16);
+    const tilt = wide ? 1.18 : 1, yaw = st.orb?.yaw || 0;
+    const right = new TH.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+    const axis = new TH.Vector3(Math.sin(yaw) * Math.cos(tilt), Math.sin(tilt), Math.cos(yaw) * Math.cos(tilt));
+    const up = new TH.Vector3().crossVectors(axis, right);
+    const sample = [...points.values()].map(({world:v}) => [v.dot(right),v.dot(up),v.dot(axis)]);
+    // Rectángulo permitido para el centro óptico a una distancia dada.
+    let cx, cy, near = Math.max(...sample.map(v => v[2])) + (wide ? 12 : 9), far = near + 150;
+    for (let j = 0; j < 12; j++) {
+      const depth = (near + far) / 2;
+      let x0 = -Infinity, x1 = Infinity, y0 = -Infinity, y1 = Infinity;
+      for (const [x,y,z] of sample) {
+        const d = (depth - z) / f, dx = (W/2 - pad) * d;
+        x0 = Math.max(x0, x - dx); x1 = Math.min(x1, x + dx);
+        y0 = Math.max(y0, y + (top - H/2) * d); y1 = Math.min(y1, y + (bottom - H/2) * d);
+      }
+      if (x0 <= x1 && y0 <= y1) { far = depth; cx = (x0 + x1)/2; cy = (y0 + y1)/2; }
+      else near = depth;
+    }
+    if (cx == null) { fitBoard(); return; }
+    const target = right.multiplyScalar(cx).addScaledVector(up,cy);
+    const depth = origin.world.dot(axis), dist = far - depth;
+    target.addScaledVector(axis,depth);
+    // Se conserva la orientación manual. Se reajusta el zoom solo para esta vista.
+    const z = st.orbOn && st.orb ? st.orb.zoom : 1, t = st.orbOn && st.orb ? st.orb.tilt : 1;
+    st.look(target,dist*Math.cos(tilt)/(st.portrait ? 1.3 : 1)/z,dist*Math.sin(tilt)/(st.portrait ? 1.25 : 1)/z/t);
+  };
+  const v = new TH.Vector3();
+  let w, h, footer;
+  // Un peaje se señala con una línea para dejar legible el número de esa casilla.
+  const placeSigns = () => {
+    const avoid = pins.map(({q}) => ({x:q.x,y:q.y,r:q===origin?28:17,u:q===origin?28:17}));
+    for (const {el,q,line} of signs) {
+      const r = el.offsetWidth/2 + 5, u = el.offsetHeight/2 + 6;
+      let x = q.x, y = q.y, best = Infinity;
+      for (let step=1; step<=5 && best>=250; step+=.55) for (let j=0; j<16; j++) {
+        const dx = Math.sin(j*Math.PI/8), dy = Math.cos(j*Math.PI/8);
+        const a = Math.max(r, Math.min(w-r, q.x + dx*(r+20)*step));
+        const b = Math.max(u+58, Math.min(h-u-footer-24, q.y + dy*(u+20)*step));
+        let score = Math.hypot(a-q.x,b-q.y);
+        for (const m of avoid) if (Math.abs(m.x-a)<m.r+r && Math.abs(m.y-b)<m.u+u) score += 250;
+        if (score < best) { best = score; x = a; y = b; }
+      }
+      avoid.push({x,y,r,u});
+      line.setAttribute('x1',q.x); line.setAttribute('y1',q.y);
+      line.setAttribute('x2',x); line.setAttribute('y2',y);
+      el.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`;
+    }
+  };
+  const draw = () => {
+    const W = layer.clientWidth, H = layer.clientHeight;
+    if (W !== w || H !== h || footer !== panel.offsetHeight) {
+      w = W; h = H; footer = panel.offsetHeight;
+      if (overview) fitBoard(); else frame();
+    }
+    let changed = false;
+    points.forEach(q => {
+      v.copy(q.world).project(st.cam);
+      const x = Math.round((v.x+1)*w/2), y = Math.round((1-v.y)*h/2);
+      if (q.x !== x || q.y !== y) changed = true;
+      q.x = x; q.y = y;
+    });
+    if (!changed) return;
+    if (signs.length) placeSigns();
+    for (const {nodes,line,border} of lines) {
+      const xy = nodes.map(q => q.x + ',' + q.y).join(' ');
+      line.setAttribute('points',xy); border.setAttribute('points',xy);
+    }
+    for (const {q,el} of pins) el.style.transform = `translate(${q.x}px,${q.y}px) translate(-50%,-50%)`;
+  };
+  draw(); st.upd.push(draw);
+  return () => {
+    const k = st.upd.indexOf(draw); if (k >= 0) st.upd.splice(k,1);
+    layer.remove(); root.classList.remove('fz-routing');
+  };
+};
+const mapPeek = async i => {
+  const p = S.pl[i], vis = S.pl.map(q => q.obj?.visible);
+  S.pl.forEach(q => { if (q.obj) q.obj.visible = true; });
+  const seen = new Map([[p.pos,0]]), q = [p.pos];
+  for (const at of q) {
+    const d = seen.get(at); if (d >= 18) continue;
+    for (const k of nexts(at)) {
+      if (seen.has(k) || (S.nodes[k].tide && !S.tideLow)) continue;
+      seen.set(k,d+1); q.push(k);
+    }
+  }
+  const b = document.createElement('button'); b.className = 'fz-roll fz-peekbk';
+  b.innerHTML = G.FZ_JUICE?.backBtn?.('Volver a mi turno','Números de paso') || 'Volver a mi turno';
+  $('#fzov').appendChild(b);
+  const clear = routeLayer(p.pos, [], [], '', b, true, seen);
+  try { await new Promise(r => b.onclick = r); }
+  finally {
+    clear(); b.remove();
+    if (S) { S.pl.forEach((q,j) => { if (q.obj) q.obj.visible = vis[j]; }); focus(i); }
+  }
+};
 const roundBox = (s) => { const TH = T(), g = new TH.BoxGeometry(s, s, s, 6, 6, 6), P = g.attributes.position, v = new TH.Vector3(); for (let k = 0; k < P.count; k++) { v.fromBufferAttribute(P, k); const n = v.clone().normalize().multiplyScalar(s * .72); v.lerp(n, .42); P.setXYZ(k, v.x, v.y, v.z); } g.computeVertexNormals(); return g; };
 let fsF = null; const C0 = { tone: (...a) => tone(...a) };
 const KNUM = (n) => { const d = '〇一二三四五六七八九'; if (n <= 10) return n === 10 ? '十' : d[n]; return (n >= 20 ? d[Math.floor(n / 10)] : '') + '十' + (n % 10 ? d[n % 10] : ''); };
@@ -1773,21 +1921,13 @@ const eventSpace = async (i) => {
   else { await banner('🕳️ <b>¡Bache!</b><small>Pierdes 4 fichas</small>', 1500, 'bad'); addF(i, -4); }
 };
 // elegir camino en un cruce
-// letrero del mapa (sin emoji): placa índigo con canto dorado, insignia de color con letra y dos líneas de texto
 const KNM = { senbei: 'Puesto de galletas', evt: 'Evento', shop: 'Tienda', item: 'Artículo', jct: 'Cruce', rev: 'Remolino', fox: 'Zorro', start: 'Salida', vs: 'Duelo VS', prz: 'Premio', flip: 'Reversa', bev: 'Especial', shrine: 'Templo' };
-const mapTag = (badge, col, t1, t2) => { const TH = T(); const tx = canvasTex(1024, 300, (g, w, h) => { const r = 70, x0 = 14, y0 = 14, W = w - 28, H = h - 28; const rr = () => { g.beginPath(); g.moveTo(x0 + r, y0); g.arcTo(x0 + W, y0, x0 + W, y0 + H, r); g.arcTo(x0 + W, y0 + H, x0, y0 + H, r); g.arcTo(x0, y0 + H, x0, y0, r); g.arcTo(x0, y0, x0 + W, y0, r); g.closePath(); };
-    rr(); const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#3b4fb8'); gr.addColorStop(.55, '#1f2a78'); gr.addColorStop(1, '#141b52'); g.fillStyle = gr; g.fill(); g.lineWidth = 14; const gd = g.createLinearGradient(0, 0, w, h); gd.addColorStop(0, '#fff4bf'); gd.addColorStop(.3, '#d4972a'); gd.addColorStop(.6, '#fff7d0'); gd.addColorStop(1, '#8f5d14'); g.strokeStyle = gd; g.stroke();
-    const cx = 150, cy = h / 2; g.beginPath(); g.arc(cx, cy, 98, 0, 7); g.fillStyle = col; g.fill(); g.lineWidth = 10; g.strokeStyle = '#fff'; g.stroke();
-    if (badge === '*') { g.fillStyle = '#7a1a10'; g.beginPath(); g.moveTo(cx - 62, cy - 34); g.lineTo(cx + 62, cy - 34); g.lineTo(cx + 54, cy - 18); g.lineTo(cx - 54, cy - 18); g.closePath(); g.fill(); g.fillRect(cx - 44, cy - 10, 88, 12); g.fillRect(cx - 38, cy - 34, 14, 96); g.fillRect(cx + 24, cy - 34, 14, 96); }
-    else { g.font = '900 120px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#1a1206'; g.fillText(badge, cx, cy + 8); }
-    g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillStyle = '#fff'; g.font = '900 96px system-ui'; g.shadowColor = '#0b0f33'; g.shadowOffsetY = 6; g.fillText(t1, 280, 142, 700); g.shadowOffsetY = 3; g.fillStyle = '#ffe39a'; g.font = '800 62px system-ui'; g.fillText(t2, 282, 226, 700); });
-  const sp = new TH.Sprite(new TH.SpriteMaterial({ map: tx, transparent: true, depthTest: false, depthWrite: false })); sp.renderOrder = 999; sp.userData.ar = 300 / 1024; sp.visible = false; return sp; };
 const payToll = async (i, at, cost) => { if (G.FZ_MECA && G.FZ_MECA.toll && await G.FZ_MECA.toll(i, mecA(), at, cost)) return; addF(i, -cost); await banner(`<b>Pagas el peaje: ${cost} fichas</b><small>al ${(G.FZ_MECA && G.FZ_MECA.tollWho ? G.FZ_MECA.tollWho(S) : 'el zorro del peaje').replace(/^el /, '')}</small>`, 1100); };
 const choose = async (i, at, rem = 1) => {
   const p = S.pl[i], opts = nexts(at).map(b => { const m = S.nodes[b]; const blocked = (m.tide && !S.tideLow) || (!S.rev && m.cost && p.f < m.cost); return { b, m, blocked, d: feedB() ? Math.min(...G.FZ_NARA.goals(S, p).map(g => distTo(b, g))) : distTo(b, S.shrineAt) }; });
-  if (opts.length === 1) return opts[0].b; const ok = opts.filter(o => !o.blocked); if (ok.length === 1) return ok[0].b;
+  if (opts.length === 1) return opts[0].b; const ok = opts.filter(o => !o.blocked); if (!human(i) && ok.length === 1) return ok[0].b;
   if (!human(i)) { const L = cpuLv(i), free = ok.filter(o => !o.m.cost), want = L === 0 ? ok[ri(ok.length)] : (feedB() || p.f >= sello() - (L === 2 ? 10 : 0)) && !S.rev ? ok.sort((a, b) => a.d - b.d)[0] : L === 2 && free.length ? free.sort((a, b) => a.d - b.d)[0] : ok[ri(ok.length)]; if (want !== opts[0]) p.sx.short++; if (want.m.cost && !S.rev) await payToll(i, want.b, want.m.cost); return want.b; }
-  const TH = T(), n = S.pts[at], marks = [], LC = ['#ffd21a', '#3dd6ff', '#ff6bd5'], LL = ['A', 'B', 'C'];
+  const LC = ['#ffd21a', '#3dd6ff', '#ff83d2'];
   // No decidir por la familia el siguiente cruce. La previsión termina donde toca elegir de nuevo.
   const nara = feedB(), goals = nara ? G.FZ_NARA.goals(S, p) : [S.shrineAt];
   const goal = nara ? (p.senbei ? 'Venado' : 'Galletas') : 'Templo';
@@ -1807,78 +1947,65 @@ const choose = async (i, at, rem = 1) => {
       }
     }
   };
-  const tile = kind => {
-    if (kind === 'red') return 'Roja · −' + (S.fin5?.red ? 2 : 3) + ' fichas';
-    if (['blue', 'start', 'jct'].includes(kind)) return 'Azul · +1 ficha';
-    return kind === 'shrine' && nara ? 'Venado' : KNM[kind] || 'Casilla';
+  const tile = at => {
+    const { k } = S.nodes[at];
+    if (S.mec?.gold?.includes(at)) return 'Casilla dorada';
+    if (k === 'mec') return G.FZ_MECA?.name?.(S,at) || 'Especial';
+    const fuji = S.mec?.fuji;
+    if (k === 'red') return 'Roja · −' + (S.fin5?.red ? 2 : 3) * (fuji === 0 ? 2 : 1);
+    if (['blue', 'start', 'jct'].includes(k)) return 'Azul · +' + (k === 'blue' && fuji ? 2 : 1);
+    return k === 'shrine' && nara ? 'Venado' : KNM[k] || 'Casilla';
   };
-  opts.forEach((o, k) => {
+  opts.forEach((o,k) => {
     const path = o.path = [o.b], cost = price(o.b), cash = p.f - cost;
+    // Incluso si solo hay una salida abierta, la siguiente elección se explica allí.
     while (!o.blocked && path.length < rem) {
-      const nx = nexts(path[path.length - 1]);
-      const valid = nx.length === 1 ? nx : nx.filter(b => open(b, cash));
-      if (valid.length !== 1) break;
-      path.push(valid[0]);
+      const nx = nexts(path[path.length-1]);
+      if (nx.length !== 1) break;
+      path.push(nx[0]);
     }
-    o.land = path[path.length - 1];
+    o.land = path[path.length-1];
+    o.cost = cost;
+    o.letter = String.fromCharCode(65 + k);
+    o.col = o.blocked ? '#c2cada' : LC[k % LC.length];
+    const tide = o.m.tide && !S.tideLow, another = path.length < rem;
     const step = path.findIndex(b => goals.includes(b)) + 1;
     const near = step || o.blocked ? null : nearest(o.land, cash);
-    const fee = cost ? 'Peaje ' + cost + ' · quedan ' + cash : 'Sin peaje';
-    o.title = o.blocked ? 'Ruta cerrada' : path.length < rem ? 'Otro cruce en ' + pasos(path.length) : tile(S.nodes[o.land].k);
-    o.note = o.blocked ? (o.m.tide && !S.tideLow ? 'Marea alta' : 'Necesitas ' + cost + ' fichas')
-      : fee + (step ? ' · ' + goal + ' en ' + step : near == null ? '' : ' · ' + goal + ' ≈ ' + (near + path.length));
-    const col = o.blocked ? '#888' : LC[k];
-    path.forEach((c, s2) => { const q = S.pts[c], last = s2 === path.length - 1; const m = new TH.Mesh(new TH.RingGeometry(last ? 1.05 : .95, last ? 1.6 : 1.25, 32), new TH.MeshBasicMaterial({ color: col, transparent: true, opacity: last ? 1 : .85, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(q.x, .45 + tileY(c), q.z); S.st.s.add(m); marks.push(m);
-      if (s2 > 0 && !last) { const nn = emojiSprite(String(s2 + 1), 1.1, col); nn.position.set(q.x, 1.3 + tileY(c), q.z); nn.userData.fix = 1; S.st.s.add(nn); marks.push(nn); }
-      if (last && s2) { const pin = emojiSprite(LL[k], 2.4, col); pin.position.set(q.x, 2.4 + tileY(c), q.z); pin.userData.base = 2.4 + tileY(c); S.st.s.add(pin); marks.push(pin); } });
-    const q = S.pts[o.b]; const sp = emojiSprite(LL[k], 2, col); sp.position.set(q.x, 2.6, q.z); sp.userData.base = 2.6; S.st.s.add(sp); marks.push(sp);
-    const ar = new TH.Mesh(new TH.ConeGeometry(.45, 1, 4), new TH.MeshBasicMaterial({ color: col })); const a = Math.atan2(q.x - n.x, q.z - n.z); ar.rotation.order = 'YXZ'; ar.rotation.set(Math.PI / 2, a, 0); ar.position.set((q.x + n.x) / 2, 1, (q.z + n.z) / 2); if (!G.FZ_JUICE) { S.st.s.add(ar); marks.push(ar); } });
-  const pulse = (t) => marks.forEach((m, k) => { if (m.isSprite && m.userData.base != null) m.position.y = m.userData.base + Math.sin(t * 4 + k) * .25; }); S.st.upd.push(pulse);
-  const mid = new TH.Vector3(n.x, 0, n.z); opts.forEach(o => { const q = S.pts[o.b]; mid.x += (q.x - n.x) * 1.2; mid.z += (q.z - n.z) * 1.2; }); S.st.look(G.FZ_JUICE ? new TH.Vector3(n.x, n.y || 0, n.z) : mid, ...(G.FZ_JUICE ? [7.5, 9] : [6, 15])); // de cerca: las flechas del cruce y los caminos
-  let k; while (true) {
-    const buttons = opts.map((o, j) => `<span class="fz-ab" style="--c:${LC[j]}">${LL[j]}</span><span class="fz-fo">${o.title}<small>${o.note}</small></span>`);
-    buttons.push(G.FZ_JUICE?.mapBtn?.('') || 'Mapa');
-    k = await ask(`<b class="fz-fq">${S.rev ? 'En reversa' : 'Elige ruta'} · ${pasos(rem)} · ${p.f} fichas</b>`, buttons, opts.map(o => o.blocked), 'fz-low fz-fork');
-    if (k < opts.length) { const o = opts[k]; if (!o.m.cost || S.rev) break; // atajo con peaje: primero se pregunta si quieres pagar y quién cobra
-      const who = G.FZ_MECA && G.FZ_MECA.tollWho ? G.FZ_MECA.tollWho(S) : 'el zorro del peaje';
-      const yes = await ask(`<b class="fz-fq">¿Pagas el peaje?</b><p style="margin:.4em 0 0">El atajo ${LL[k]} tiene peaje: <b>${who}</b> te cobra <b>${o.m.cost} fichas</b> para dejarte pasar.<br><small>Tienes ${p.f} fichas · te quedarían ${p.f - o.m.cost}</small></p>`, [`Sí, pago ${o.m.cost} fichas`, 'No, elijo otro camino']);
-      if (yes === 0) break; continue; }
-    // 🗺️ ver todo el tablero con los caminos marcados y volver a elegir
-    const ps = [S.pts[at], S.pts[S.shrineAt]].concat(...opts.map(o => o.path.map(c => S.pts[c]))).filter(Boolean), c0 = ps.reduce((a, v) => a.add(v), new TH.Vector3()).divideScalar(ps.length), ex = Math.max(...ps.map(v => Math.hypot(v.x - c0.x, v.z - c0.z))); const kp = S.st.portrait ? 1.12 : 1, LA = [c0.setY(0).add(new TH.Vector3(0, 0, -ex * .22)), (ex * 1.15 + 5) * kp, (ex * 2.1 + 12) * kp]; S.st.look(...LA); let zt = 0, fr = 0; // la meta y los caminos un poco más abajo: arriba va el panel
-    const tags = [], mv = (n) => `${n === 1 ? 'Falta' : 'Faltan'} ${n} ${n === 1 ? 'movimiento' : 'movimientos'}`, tw = Math.max(7, ex * .5) * (S.st.portrait ? 1.75 : 1);
-    // carteles en la pantalla (no en 3D): se acomodan solos para no taparse entre ellos ni tapar las casillas del camino, con una línea a su casilla
-    const items = []; opts.forEach((o, k) => { if (o.blocked) return; const q = S.pts[o.land]; items.push({ at: o.land, c: LC[k], b: LL[k], t1: o.title, t2: o.note });
-      const rg = new TH.Mesh(new TH.TorusGeometry(1.22, .13, 8, 40), new TH.MeshBasicMaterial({ color: LC[k] })); rg.rotation.x = -Math.PI / 2; rg.position.set(q.x, tileY(o.land) + .42, q.z); tags.push(rg); });
-    { const q = S.pts[S.shrineAt]; if (q) { items.push({ at: S.shrineAt, c: '#ffd21a', b: '*', t1: nara ? 'Venado' : 'Templo', t2: nara ? 'Dale una galleta' : 'Aquí consigues el sello', goal: 1 });
-      const bm = new TH.Mesh(new TH.CylinderGeometry(.9, 1.3, 40, 24, 1, true), new TH.MeshBasicMaterial({ color: 0xffd76a, transparent: true, opacity: .28, depthWrite: false, side: 2 })); bm.position.set(q.x, tileY(S.shrineAt) + 20, q.z); tags.push(bm); } }
-    const busy = [...new Set([at].concat(...opts.map(o => o.path || [])))];
-    tags.forEach(t => { if (t.isSprite) t.scale.set(tw, tw * t.userData.ar, 1); t.visible = true; S.st.s.add(t); });
-    const hd = document.createElement('div'); hd.className = 'fz-maphud'; hd.innerHTML = `<div class="fz-mh-t">${mv(rem)}</div>${opts.map((o, k) => `<div class="fz-mh-r${o.blocked ? ' off' : ''}"><i style="--c:${o.blocked ? '#888' : LC[k]}">${LL[k]}</i><span>${o.title}</span><em>${o.note}</em></div>`).join('')}<div class="fz-mh-r goal"><i style="--c:#ffd21a"><svg viewBox="0 0 40 40"><path d="M4 9h32l-2 5H6z M9 17h22v3H9z M11 9h4v27h-4z M25 9h4v27h-4z" fill="#7a1a10"/></svg></i><span>Objetivo · <b>${goal}</b></span></div>`; $('#fzov').appendChild(hd);
-    const bk = document.createElement('button'); bk.className = 'fz-roll fz-peekbk'; { const sub = mv(rem); bk.innerHTML = G.FZ_JUICE && G.FZ_JUICE.backBtn ? G.FZ_JUICE.backBtn('Volver a elegir camino', sub) : `Volver a elegir camino<small>${sub}</small>`; } $('#fzov').appendChild(bk);
-    const lab = document.createElement('div'); lab.className = 'fz-mtags'; lab.innerHTML = '<svg class="fz-mt-ln"></svg>'; const svg = lab.firstChild, TOR = '<svg viewBox="0 0 40 40"><path d="M4 9h32l-2 5H6z M9 17h22v3H9z M11 9h4v27h-4z M25 9h4v27h-4z" fill="#7a1a10"/></svg>';
-    items.forEach(it => { const d = document.createElement('div'); d.className = 'fz-mt' + (it.goal ? ' goal' : ''); d.style.setProperty('--c', it.c); d.innerHTML = `<i>${it.b === '*' ? TOR : it.b}</i><span><b>${esc(it.t1)}</b><small>${esc(it.t2)}</small></span>`; lab.appendChild(d); it.el = d; });
-    $('#fzov').appendChild(lab);
-    const v3 = new TH.Vector3(), scr = (c) => { const q = S.pts[c], r = S.st.r.domElement.getBoundingClientRect(); v3.set(q.x, tileY(c) + .4, q.z).project(S.st.cam); const x = r.left + (v3.x + 1) / 2 * r.width, y = r.top + (1 - v3.y) / 2 * r.height; v3.set(q.x + 1.15, tileY(c) + .4, q.z).project(S.st.cam); return [x, y, Math.max(22, Math.hypot(r.left + (v3.x + 1) / 2 * r.width - x, r.top + (1 - v3.y) / 2 * r.height - y))]; };
-    const place = () => { const VW = innerWidth, VH = innerHeight, av = [], hit = (R) => { let o = 0; av.forEach(([a0, a1, a2, a3, w]) => { o += w * Math.max(0, Math.min(R[2], a2) - Math.max(R[0], a0)) * Math.max(0, Math.min(R[3], a3) - Math.max(R[1], a1)); }); return o; };
-      [hd, bk].forEach(e => { if (e && e.isConnected) { const b = e.getBoundingClientRect(); av.push([b.left - 8, b.top - 8, b.right + 8, b.bottom + 8, 30]); } });
-      busy.forEach(c => { const [x, y, rd] = scr(c); av.push([x - rd, y - rd, x + rd, y + rd, 3]); });
-      const an = items.map(it => scr(it.at)); an.forEach(([x, y, rd]) => av.push([x - rd * 1.15, y - rd * 1.15, x + rd * 1.15, y + rd * 1.15, 20]));
-      // si una casilla de llegada queda fuera de la pantalla, la cámara se aleja un poco hasta que todas se vean
-      // si una casilla de llegada queda fuera de la pantalla (vista con la cámara ya en su lugar), la cámara se aleja hasta que todas se vean
-      if (zt < 14 && (fr++ % 6) === 0) { const tc = S.st.cam.clone(); tc.position.copy(S.st.camT); tc.lookAt(S.st.camAt); tc.updateMatrixWorld(); const r = S.st.r.domElement.getBoundingClientRect();
-        if (items.some(it => { const q = S.pts[it.at]; v3.set(q.x, tileY(it.at) + .4, q.z).project(tc); const x = r.left + (v3.x + 1) / 2 * r.width, y = r.top + (1 - v3.y) / 2 * r.height; return x < 40 || y < 40 || x > VW - 40 || y > VH - 40; })) { zt++; LA[1] *= 1.1; LA[2] *= 1.1; S.st.look(...LA); } }
-      let ln = ''; items.forEach((it, k) => { const [ax, ay, rd] = an[k], w = it.el.offsetWidth, h = it.el.offsetHeight; let best = null, bs = 1e18;
-        for (const [dx, dy] of [[0, -1], [0, 1], [1, 0], [-1, 0], [1, -1], [-1, -1], [1, 1], [-1, 1]]) for (const m of [1, 1.9, 2.9]) {
-          const g0 = rd + 26 * m, cx = ax + dx * (g0 + w / 2), cy = ay + dy * (g0 + h / 2); let x0 = Math.max(8, Math.min(VW - w - 8, cx - w / 2)), y0 = Math.max(8, Math.min(VH - h - 8, cy - h / 2)); const R = [x0, y0, x0 + w, y0 + h];
-          const sc = hit(R) + m * 900 + (dy > 0 ? 300 : 0); if (sc < bs) { bs = sc; best = R; } }
-        av.push([best[0] - 8, best[1] - 8, best[2] + 8, best[3] + 8, 40]); it.el.style.transform = `translate(${best[0] | 0}px,${best[1] | 0}px)`;
-        const lx = Math.max(best[0] + 14, Math.min(best[2] - 14, ax)), ly = Math.max(best[1] + 10, Math.min(best[3] - 10, ay)), ang = Math.atan2(ly - ay, lx - ax), ex = ax + Math.cos(ang) * rd * .9, ey = ay + Math.sin(ang) * rd * .9;
-        ln += `<line x1="${ex}" y1="${ey}" x2="${lx}" y2="${ly}" stroke="#0b1240" stroke-width="7" stroke-linecap="round"/><line x1="${ex}" y1="${ey}" x2="${lx}" y2="${ly}" stroke="${it.c}" stroke-width="4" stroke-linecap="round"/><circle cx="${ex}" cy="${ey}" r="6" fill="${it.c}" stroke="#fff" stroke-width="2.5"/>`; });
-      svg.innerHTML = ln; };
-    S.st.upd.push(place);
-    await new Promise(r => bk.onclick = r); bk.remove(); hd.remove(); ((_i) => _i >= 0 && S.st.upd.splice(_i, 1))(S.st.upd.indexOf(place)); lab.remove(); tags.forEach(t => { S.st.s.remove(t); if (t.material) { if (t.material.map) t.material.map.dispose(); t.material.dispose(); } if (t.geometry) t.geometry.dispose(); }); S.st.look(G.FZ_JUICE ? new TH.Vector3(n.x, n.y || 0, n.z) : mid, ...(G.FZ_JUICE ? [7.5, 9] : [6, 15])); }
-  ((_i) => _i >= 0 && S.st.upd.splice(_i, 1))(S.st.upd.indexOf(pulse)); marks.forEach(m => S.st.s.remove(m)); focus(i);
-  const o = opts[k]; if (k > 0) p.sx.short++; if (o.m.cost && !S.rev) await payToll(i, o.b, o.m.cost); return o.b;
+    o.title = o.blocked ? (tide ? 'Marea alta' : cash === -1 ? 'Falta 1 ficha' : 'Faltan ' + (-cash) + ' fichas')
+      : another ? 'Cruce en ' + pasos(path.length) : tile(o.land);
+    const mark = !another && S.marks?.[o.land];
+    const sealed = mark && mark.i !== i;
+    o.fee = tide ? 'Cerrado' : cost ? 'Peaje ' + cost : sealed ? 'Sin peaje' : 'Gratis';
+    o.note = o.blocked ? 'Ruta cerrada' : another ? 'Vuelves a elegir' : sealed ? 'Sello · hasta 10 fichas' :
+      step ? goal + ' en ' + pasos(step) : near == null ? '' : goal + ' a unos ' + pasos(near + path.length);
+  });
+  // En ambas escalas se puede elegir directamente. El peaje requiere otra confirmación.
+  const cards = opts.map(o => `<span class="fz-route" style="--route:${o.col}">
+    <span class="fz-letter">${o.letter}</span>
+    <span class="fz-landing"><b>${o.title}</b><small>${o.note}</small></span>
+    <span class="fz-fee${o.cost ? ' pay' : ''}">${o.cost ? hudIcon('coin') : ''}${o.fee}</span></span>`);
+  const heading = `<div class="fz-dest"><b>${S.rev ? 'En reversa' : 'Elige ruta'}</b><span>${pasos(rem)}</span><span>${hudIcon('coin')}${p.f} fichas</span></div>`;
+  let wide = false;
+  while (true) {
+    const toggle = wide ? G.FZ_JUICE?.backBtn?.('Acercar') || 'Acercar' : G.FZ_JUICE?.mapBtn?.('') || 'Ver mapa';
+    const result = ask(heading, [...cards,toggle], opts.map(o => o.blocked), 'fz-low fz-fork');
+    const panel = $('.fz-fork .fz-ask');
+    if (wide) $('.fz-btns button:last-child',panel).classList.add('fz-peekbk');
+    const clear = routeLayer(at,opts,goals,goal,panel,wide);
+    let k;
+    try { k = await result; } finally { clear(); }
+    if (k === opts.length) { wide = !wide; continue; }
+    const o = opts[k];
+    if (o.cost) {
+      const who = G.FZ_MECA?.tollWho?.(S) || 'el zorro del peaje';
+      const yes = await ask(`<h3>Ruta ${o.letter} · ¿Pagas el peaje?</h3><p>Pagas <b>${o.cost} fichas</b> al ${who.replace(/^el /,'')}.<br>Tienes ${p.f}. Te quedan <b>${p.f - o.cost}</b>.</p>`, [`Pagar ${o.cost} fichas`, 'Volver al cruce']);
+      if (yes !== 0) continue;
+    }
+    focus(i);
+    if (k > 0) p.sx.short++;
+    if (o.cost) await payToll(i,o.b,o.cost);
+    return o.b;
+  }
 };
 // ---------- casillas que brillan al pasar y sellos de goshuin del jugador (artículo «Sello de goshuin») ----------
 const PENT = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
