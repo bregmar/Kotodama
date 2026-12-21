@@ -243,6 +243,7 @@ const llegada = async (st, P, order, cinta, L) => {
       for (let i=0; i<P.length; i++) {
         const p = P[i], de = a.pos[i], hasta = b.pos[i], rig = p.h.userData;
         p.g.position.lerpVectors(de, hasta, peso);
+        p.ajustaSombra?.();
         if (u === 1 && ganan.includes(i)) p.g.position.z = -L;
         if (rig.run && ahora > anterior) {
           rig.air(Math.min(1,p.g.position.y*1.4),(hasta.y-de.y)/(b.t-a.t));
@@ -270,7 +271,7 @@ const llegada = async (st, P, order, cinta, L) => {
     });
   } finally { if (relleno) relleno.intensity = luz; placa.remove(); }
 };
-MINI.caballitos = { n: 'Carrera de Caballitos', e: '🐴', d: 'Cada quien monta un caballito de juguete. Alterna ◀ ▶ para galopar: arranca despacio y va tomando vuelo poco a poco. Cuando se acerque una valla, verás «Prepárate» y luego «¡Salta!». Pulsa entonces el botón central. Si chocas, te tambaleas un momento y la brincas con Saltar. ¡Gana quien cruce primero la meta!', how: () => '◀ ▶ alterna para galopar · Saltar salta las vallas',
+MINI.caballitos = { get noDress() { return PREM && !!G.FZ_FX2; }, n: 'Carrera de Caballitos', e: '🐴', d: 'Cada quien monta un caballito de juguete. Alterna ◀ ▶ para galopar: arranca despacio y va tomando vuelo poco a poco. Cuando se acerque una valla, verás «Prepárate» y luego «¡Salta!». Pulsa entonces el botón central. Si chocas, te tambaleas un momento y la brincas con Saltar. ¡Gana quien cruce primero la meta!', how: () => '◀ ▶ alterna para galopar · Saltar salta las vallas',
   run: async (S0) => {
     const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#8fd3ff', '#e2f6ff', '#fff6dc'); st.setScene(sc); const n = S0.pl.length, LW = 2.8, L = 90;
     const PA = G.FZ_PAIS && G.FZ_PAIS(st, sc, 'dia', { c: [0, -50], birds: true, r: 220, land: [{ k: 'castillo', a: 26, r: 120 }, { k: 'pagoda', a: -30, r: 100 }] });
@@ -289,8 +290,84 @@ MINI.caballitos = { n: 'Carrera de Caballitos', e: '🐴', d: 'Cada quien monta 
       sc.add(B.mesh({noise:.04}));
     }
     const fences = [20, 42, 64, 80]; const lx = (i) => F.laneX(i, n, LW);
-    if (PREM) { const hg = hipHurdleGeo(LW), hm = new TH.MeshStandardMaterial({ vertexColors: true, roughness: .6 }); fences.forEach(z => { for (let i = 0; i < n; i++) { const f = new TH.Mesh(hg, hm); f.castShadow = f.receiveShadow = true; f.position.set(lx(i), 0, -z); sc.add(f); } }); } else
+    if (PREM && G.FZ_FX2) {
+      // Un lote por salto. Se descarta la fila completa al dejarla atrás.
+      const hg = hipHurdleGeo(LW), hm = new TH.MeshStandardMaterial({ vertexColors:true, roughness:.6 });
+      const matriz = new TH.Matrix4();
+      for (const z of fences) {
+        const fila = new TH.InstancedMesh(hg,hm,n);
+        for (let i=0; i<n; i++) fila.setMatrixAt(i,matriz.makeTranslation(lx(i),0,-z));
+        fila.castShadow = fila.receiveShadow = true;
+        sc.add(fila); sc.userData.kUp?.add(fila);
+      }
+    } else
     fences.forEach(z => { for (let i = 0; i < n; i++) { const f = new TH.Group(); [-.9, .9].forEach(x => f.add(mesh(new TH.BoxGeometry(.12, .8, .12), Mt(0xffffff), x, .4, 0))); f.add(mesh(new TH.BoxGeometry(1.9, .14, .1), Mt(0xff4d6d), 0, .6, 0)); f.position.set(lx(i), 0, -z); sc.add(f); } });
+    // Paseo de cerezos. Pequeñas gradas con toldos de tela delimitan cada tramo.
+    if (PREM && G.FZ_FX2) {
+      const madera = 0x673b35, rosa = [0xf7889c,0xffabba,0xffced4,0xffe3d6];
+      const bola = new TH.IcosahedronGeometry(.5,1);
+      for (let tramo=0; tramo<4; tramo++) {
+        const B = G.FZ_FX2.B();
+        for (const lado of [-1,1]) {
+          const borde = n*LW/2, base = 4-tramo*27;
+          for (let j=0; j<5; j++) {
+            const k = 5*tramo+j, z = base-5.4*j+.6*Math.cos(3*k+lado);
+            const x = lado*(borde+(j===2||j===3 ? 10 : 5.8)+.8*Math.sin(k*3.7));
+            const h = 2.8+.5*Math.sin(k*1.7+lado);
+            B.add(bola,x,.02,z,6.8,1.1,6.4,0x619838);
+            B.seg([x,0,z],[x+.35,h*.76,z],.29,0,madera);
+            for (const d of [-1,1]) {
+              B.seg([x+.2,h*.49,z],[x+d*1.32,h+.14,z+d*.63],.17,0,madera);
+              B.add(bola,x+d*1.27,h+.18,z+d*.72,3.3,1.82,3.1,rosa[k%2]);
+              B.add(bola,x+d*1.1,h+.77,z+d*.68,2.95,1.48,2.6,rosa[2]);
+              B.add(bola,x+d*1.65,.65,z-d,2.4,1.44,2.9,d===1?0x72af35:0x417d38);
+            }
+            B.add(bola,x,h+1.15,z,3.45,2.25,3.7,rosa[1]);
+            B.add(bola,x+.66*Math.sin(k+lado),h+1.7,z-.73,2.85,1.76,2.56,rosa[2]);
+            for (let t=0; t<5; t++) {
+              const a = t*2.51+k;
+              B.add('ico',x+1.65*Math.sin(a),h+1.03+.43*Math.cos(3*a),z+1.72*Math.cos(a),1.24,1.13,1.35,rosa[2+t%2],a);
+            }
+            // Pétalos sueltos en la hierba junto a las macetas.
+            for (let t=0; t<14; t++) B.add('box',lado*(borde+1.42+1.54*Math.sin(t*4+k)**2),.025,z-2.6+.37*t,.15,.024,.08,rosa[t%4],t*5);
+          }
+          const x = lado*(borde+5), z = base-13;
+          const tela = tramo%2 ? 0x218e92 : 0xd63642;
+          for (const d of [-1,1]) {
+            B.add('cyl',x+lado,1.38,z+3.9*d,.15,2.76,.15,madera);
+            B.add('box',x,2.54,z+3.9*d,3,.15,.15,madera);
+          }
+          for (let j=0; j<11; j++) {
+            const tono = j%2 ? 0xffefce : tela, zz=z+(j-5)*.78;
+            B.add('box',x,2.75,zz,3.4,.09,.782,tono,0,0,-lado*.12);
+            B.add('box',x-lado*1.65,2.76,zz,.09,.42,.782,tono);
+          }
+          for (let r=0; r<2; r++) {
+            const xx=x+lado*(r-.5), y=.47+.55*r;
+            B.add('box',xx,y*.5,z,.98,y,8.25,madera);
+            B.add('box',xx,y,z,1.06,.12,8.35,0xc58544);
+            for (let j=0; j<10; j++) {
+              const zz=z+(j-4.5)*.79+.07*r;
+              const pelaje = [0xf8d8a1,0xae5a39,0xfff1de,0xd18c40][(j+2*r+tramo)%4];
+              B.add('ico',xx,y+.26,zz,.59,.6,.59,(j+r)%2?tela:0xe8a434);
+              B.add(bola,xx-lado*.08,y+.65,zz,.56,.53,.6,pelaje);
+              for (const d of [-1,1]) {
+                B.add('cone4',xx-lado*.08,y+.9,zz+d*.18,.22,.29,.23,pelaje);
+                B.add('box',xx-lado*.34,y+.66,zz+d*.11,.047,.076,.047,0x382344);
+              }
+            }
+          }
+        }
+        // Las colinas cierran la vista tras la línea de llegada.
+        if (tramo===3) {
+          for (let k=-4; k<=4; k++) {
+            B.add(bola,k*6,-1,-L-34+4*Math.sin(k),18,10+5*Math.sin(k*2),17,k%2?0x699c73:0x548b63);
+            B.add(bola,k*5,-.8,-L-23+3*Math.cos(k),12,6+2*Math.cos(k*3),10,k%2?0x80b347:0x669837);
+          }
+        }
+        sc.add(B.mesh({cast:false,ao:true}));
+      }
+    } else
     for (let k = 0; k < 40; k++) { const t2 = G.FZ_PARTS.tree(k % 3 === 0, rnd(1, 1.5)); t2.position.set((k % 2 ? 1 : -1) * (n * LW / 2 + rnd(2, 14)), 0, -rnd(-6, L + 10)); sc.add(t2); }
     const finM = mesh(new TH.PlaneGeometry(n * LW, 1.2), PREM ? new TH.MeshStandardMaterial({ map: X().canvasTex(256, 32, (c, w, h) => { for (let x = 0; x < 32; x++) for (let y = 0; y < 4; y++) { c.fillStyle = (x + y) % 2 ? '#1c1c22' : '#fbf7ee'; c.fillRect(x * 8, y * 8, 8, 8); } }), roughness: .8 }) : new TH.MeshBasicMaterial({ color: 0xffffff })); finM.rotation.x = -Math.PI / 2; finM.position.set(0, .03, -L); sc.add(finM); const ar = G.FZ_PARTS.torii(1.6, 0xffc21a); ar.position.set(0, 0, -L); sc.add(ar); if (PREM) hipGoal(sc, ar, n * LW, L);
     const horse = (c) => { const g = new TH.Group(), wood = Mt(c, { roughness: .5 }); const b = mesh(new TH.BoxGeometry(.6, .5, 1.4), wood, 0, .9, 0); g.add(b); const nk = mesh(new TH.BoxGeometry(.35, .7, .35), wood, 0, 1.3, -.6); nk.rotation.x = -.4; g.add(nk); const hd = mesh(new TH.BoxGeometry(.4, .35, .65), wood, 0, 1.6, -.9); g.add(hd);
@@ -298,7 +375,34 @@ MINI.caballitos = { n: 'Carrera de Caballitos', e: '🐴', d: 'Cada quien monta 
       const st2 = mesh(new TH.ConeGeometry(.1, .4, 6), Mt(0xffffff), 0, 1.9, -.8); g.add(st2); return g; };
     // caballo 3D nuevo (fiesta-caballo.js): pelaje por carril y arreos del color del jugador; el viejo de cajas queda de respaldo
     const P = []; for (let i = 0; i < n; i++) { const g = new TH.Group(); const h = G.FZ_HORSE ? G.FZ_HORSE(col(i), i) : horse(col(i)); g.add(h); const mon = await C.makeMon(S0.pl[i].c, 1); const seat = h.userData.seatY ? h.userData.seatY - .2 : 1.1; mon.position.set(0, seat, .05); mon.userData.seat = seat; mon.rotation.y = Math.PI; g.add(mon); g.position.set(lx(i), 0, 0); sc.add(g); P.push({ g, h, mon, z: 0, v: 0, y: 0, vy: 0, last: -1, done: null, cpu: G.FZ_CPU(S0.pl[i]), rate: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'f', rnd(5.5, 7.5)), acc: 0, ph: 0 }); }
-    st.look(new TH.Vector3(0, PA ? 1 : 0, -4), 8 + n * 1.2, PA ? 3.6 : 5.5); st.camP.copy(st.camT);
+    // La sombra de contacto se queda sobre la tierra durante el salto.
+    if (PREM) {
+      const mapa = C.canvasTex(64,64,ctx => {
+        const g = ctx.createRadialGradient(32,32,0,32,32,32);
+        g.addColorStop(0,'#451b24'); g.addColorStop(.54,'rgba(81,37,34,.75)'); g.addColorStop(1,'rgba(81,37,34,0)');
+        ctx.fillStyle=g; ctx.fillRect(0,0,64,64);
+      });
+      const plano = new TH.PlaneGeometry(1.88,2.9);
+      for (const p of P) {
+        const m = new TH.MeshBasicMaterial({map:mapa,transparent:true,opacity:.55,depthWrite:false});
+        p.sombra = new TH.Mesh(plano,m); p.sombra.rotation.x = -Math.PI/2;
+        p.sombra.position.y = .04; p.g.add(p.sombra);
+        p.ajustaSombra = () => {
+          const alto = p.g.position.y;
+          p.sombra.position.y = .04-alto;
+          m.opacity = .55/(1+alto);
+        };
+      }
+    }
+    // En pantallas estrechas mantener las dos barandas dentro del cuadro.
+    // Stage.look ya amplía la distancia vertical. Descontar ese factor una vez.
+    const encuadre = (z, distancia, alto, adelanto) => {
+      const campo = st.cam.aspect*Math.tan(st.cam.fov*Math.PI/360);
+      const minimo = ((n*LW*.5+.52)/campo+adelanto)/(st.portrait ? 1.3 : 1);
+      const extra = Math.max(0,minimo-(9+n));
+      st.look(new TH.Vector3(0, PA ? 1 : 0,z),distancia+extra,alto+.3*extra);
+    };
+    encuadre(-4,9+n,PA ? 3.6 : 5.5,4); st.camP.copy(st.camT);
     // controles: ◀ Saltar ▶ (alternar para galopar, botón del centro para saltar)
     const box = document.createElement('div'); box.className = 'fz-pads'; const hs = S0.pl.map((p, i) => i).filter(i => S0.pl[i].kind === 'human'), btnJ = {};
     const cs = [['l', 'b'], ['r', 'b'], ['l', 't'], ['r', 't']];
@@ -382,6 +486,7 @@ MINI.caballitos = { n: 'Carrera de Caballitos', e: '🐴', d: 'Cada quien monta 
           }
         }
         p.g.position.set(lx(i),p.y,-p.z-p.recoil);
+        p.ajustaSombra?.();
         if (p.h.userData.run) {
           const rig = p.h.userData;
           rig.air(Math.min(1,p.y*1.4), p.vy);
@@ -408,7 +513,7 @@ MINI.caballitos = { n: 'Carrera de Caballitos', e: '🐴', d: 'Cada quien monta 
       if (follow == null) follow = lo;
       follow += (Math.min(L,lo*.35+hi*.65)-follow)*ease;
       spread += (sp-spread)*(sp>spread ? 1-Math.exp(-12*dt) : ease);
-      st.look(new TH.Vector3(0, PA ? 1 : 0, -follow-2), 9+n+spread*1.05, PA ? 4+spread*.45 : 6+spread*.6);
+      encuadre(-follow-2,9+n+spread*1.05,PA ? 4+spread*.45 : 6+spread*.6,2);
       if (order.length === n || t > 55) { P.map((p, i) => i).filter(i => !order.includes(i)).sort((a, b) => P[b].z - P[a].z).forEach(i => order.push(i)); return true; } });
     go = false; hints.rm(); off();
     // Compartir puesto si el crono coincide a la milésima. En el límite
