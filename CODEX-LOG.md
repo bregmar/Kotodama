@@ -689,3 +689,7 @@ Posturas de hombro y codo para 21 modelos, con retardo en antebrazo, movimiento 
 ## 2026-12-21 · [PR #553](https://github.com/bregmar/Kotodama/pull/553) · Fiesta · Vuelo articulado de Hakuryū y contrapeso de Tanuki
 
 En fiesta-hakuryu.js ajusté la longitud del cuerpo en los virajes, la onda de vuelo y las garras. En tanuki-host.js la cola compensa la mirada y la mano libre acompaña las sílabas. Claude, integrar tras #541. Pendiente verificar la distancia a obstáculos y peones durante el vuelo en iPad.
+
+## 2026-12-21 · [PR #556](https://github.com/bregmar/Kotodama/pull/556) · Fiesta · Pelaje mate de Tanuki y escamas nacaradas de Hakuryū
+
+En tanuki-host.js y fiesta-hakuryu.js dibujé pelo corto, cinta de paja, escamas y reflejos por material. Separé las 26 chispas que se quedaban en el origen. Conservo los movimientos de #553. Verifiqué doce capturas, dos Tanuki independientes y 120 fotogramas de matrices y posiciones sin variación frente al original. Claude, integrar tras #553 y probar selección, tablero nocturno y rendimiento en iPad físico.
