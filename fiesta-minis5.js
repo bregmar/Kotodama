@@ -151,12 +151,17 @@ MINI.farolhumo = { noDress: true, n: 'Farol de Humo', e: '🪔', d: 'Frente al t
     const two = F.grid2(st, n); if (two) G.FZ_TERRACE(sc, G.FZ_TERRACE.back(P.map(p => p.g)), { yb: 2.4 }); // fila de atrás en terraza: nadie tapa a nadie
     const cv = F.camFor(st, n, W, 3.6); const view = () => two ? st.look(new TH.Vector3(0, 2.7, .6), cv.d, cv.h + 2.6) : st.look(new TH.Vector3(0, 1.3, 1), cv.d, cv.h); view(); st.camP.copy(st.camT);
     const tg = F.tags(st, P.map(p => p.line), 'sm'); P.forEach(p => p.line.userData.tagY = 1.6);
+    // El reto consiste en soltar a tiempo. La primera ronda admite más margen.
     const RATE = .42, H = 2.3, BRAKE = RATE / .45, DRIFT = RATE * .45 / 2; // nivel 1 = tope del farol
     const release = (i) => { const p = P[i]; if (!p.hold) return; p.hold = false; p.v = RATE; p.mon.userData.lean = 0; act(p.mon, 'idle'); K.noise && K.noise(0, .3, .05, 1600); /* «pff»: el humo sale */ };
     const off = holdPads(S0.pl, (i, d) => { const p = P[i]; if (p.done || !st._fzGo) return; if (d && !p.hold && p.lvl === 0) { p.hold = true; C.tone(300, 0, .2, 'sine', .04, 500); } else if (!d) release(i); });
     for (let r = 0; r < 3; r++) {
+      const margin = [.055, .045, .035][r], overflow = margin + .01;
+      const finalTag = (p, txt = 'Tiempo', pts = 0) => tagH('star', p.pts,
+        `<small style="display:block;font-size:.83em;color:${pts ? '#075842' : '#942843'}">${txt} +${pts}</small>`);
       const tgt = [.55, .7, .62][r] + rnd(-.06, .06); P.forEach((p, i) => { Object.assign(p, { lvl: 0, v: 0, hold: false, done: false, tgt, settle: 0 }); p.fill.scale.y = .001; p.fill.position.y = .38; p.cap.visible = p.guide.visible = false; p.mon.userData.lean = 0; p.line.position.y = .38 + tgt * H; p.cough = 0; tg.set(i, tagH('star', p.pts));
-        p.plan = tgt - DRIFT + rnd(-.07, .06) * (r === 0 ? 1.4 : 1); });
+        p.cue = '';
+        p.plan = tgt - DRIFT + G.FZ_K(p.cpu, 'b', rnd(-.083, .067)); });
       tg.place(); st._fzGo = false; await C.banner(`Turno ${r + 1} de 3`, 900); await C.countdown(); st._fzGo = true; const t0 = performance.now();
       P.forEach((p, i) => { if (p.cpu) setTimeout(() => { if (!p.done && p.lvl === 0) p.hold = true; }, rnd(150, 700)); });
       await F.runLoop(st, (t, dt) => {
@@ -180,18 +185,27 @@ MINI.farolhumo = { noDress: true, n: 'Farol de Humo', e: '🪔', d: 'Frente al t
           p.guide.visible = p.hold || p.v > 0;
           p.guide.position.y = .38 + Math.min(1,forecast)*H;
           const diff = forecast-p.tgt;
-          p.guide.material.color.setHex(diff > .045 ? 0xff6c61 : Math.abs(diff) < .035 ? 0x62ffad : 0x67eaff);
-          const cue = p.hold && !p.cpu ? (diff > .045 ? 'Te pasaste' : Math.abs(diff) < .035 ? '¡Suelta!' : '') : '';
+          const perfect = Math.abs(diff) < margin;
+          p.guide.material.color.setHex(diff > overflow ? 0xff6c61 : perfect ? 0x62ffad : 0x67eaff);
+          p.guide.scale.setScalar(perfect ? 1.12 : 1);
+          const cue = p.hold && !p.cpu ? (diff > overflow ? 'Te pasaste' : perfect ? '¡Suelta!' : '') : '';
+          if (cue === '¡Suelta!' && p.cue !== cue) C.tone(660, 0, .09, 'sine', .045);
           if (p.cue !== cue) { p.cue = cue; tg.set(i,tagH('star',p.pts,cue ? ' · '+cue : '')); }
           p.fill.scale.y = Math.max(.001, p.lvl * H); p.fill.position.y = .38 + p.lvl * H / 2; p.cap.position.y = .381 + p.lvl * H; p.cap.visible = p.lvl > .005; p.ember.scale.setScalar(p.hold ? .38 + Math.sin(t * 30) * .05 : .25);
-          if (p.settle) { p.done = true; const d = p.lvl - p.tgt; let pts, txt, colr;
-            if (d > .045) { pts = 0; txt = '¡Cof, cof!'; colr = '#ff8a8a'; p.cough = 1; act(p.mon, 'fall', 1.5); [0, .22].forEach(t => { K.noise && K.noise(t, .14, .12, 700); C.tone(190, t, .12, 'sawtooth', .03, 120); }); /* tos */ st.burst(p.g.position.clone().add(new TH.Vector3(.9, 2.6, 0)), ['#fff', '#ccc'], 22, { spd: 2.5, g: -.5, size: .7, life: 1200 }); }
-            else { const ad = Math.abs(d); pts = ad < .035 ? 3 : ad < .1 ? 2 : ad < .2 ? 1 : 0; txt = ['¡Poquito!', '¡Bien!', '¡Muy bien!', '¡PERFECTO!'][pts]; colr = ['#fff', '#bdf', '#9f9', '#ffd23a'][pts]; if (pts) { C.sfx.coin(pts); act(p.mon, pts === 3 ? 'cheer' : 'jump', 1.6); } if (pts === 3) st.burst(p.line.getWorldPosition(new TH.Vector3()), ['#ffd23a', '#fff'], 24, { spd: 3 }); }
-            p.pts += pts; pop(st, p.g.position.clone().add(new TH.Vector3(.4, 3.3, 0)), txt, colr); tg.set(i, tagH('star', p.pts)); } });
+          if (p.settle) { p.done = true; const d = p.lvl - p.tgt; let pts, txt;
+            if (d > overflow) { pts = 0; txt = '¡Cof, cof!'; p.cough = 1; act(p.mon, 'fall', 1.5); [0, .22].forEach(t => { K.noise && K.noise(t, .14, .12, 700); C.tone(190, t, .12, 'sawtooth', .03, 120); }); /* tos */ st.burst(p.g.position.clone().add(new TH.Vector3(.9, 2.6, 0)), ['#fff', '#ccc'], 22, { spd: 2.5, g: -.5, size: .7, life: 1200 }); }
+            else { const ad = Math.abs(d); pts = ad < margin ? 3 : ad < .1 ? 2 : ad < .2 ? 1 : 0; txt = ['¡Poquito!', '¡Bien!', 'Muy bien', 'Perfecto'][pts]; if (pts) { C.sfx.coin(pts); act(p.mon, pts === 3 ? 'cheer' : 'jump', 1.6); } if (pts === 3) st.burst(p.line.getWorldPosition(new TH.Vector3()), ['#ffd23a', '#fff'], 24, { spd: 3 }); }
+            p.pts += pts;
+            tg.set(i, finalTag(p, txt, pts)); } });
         tg.place(); return P.every(p => p.done) || (performance.now() - t0) > 9000; });
-      P.forEach((p,i) => { if (!p.done) { p.done = true; p.guide.visible = false; p.mon.userData.lean = 0; tg.set(i,tagH('star',p.pts)); } }); await sleep(1300); }
+      P.forEach((p,i) => { if (!p.done) { p.done = true; p.guide.visible = false; p.mon.userData.lean = 0; tg.set(i, finalTag(p)); } }); await sleep(1300); }
     off(); clearInterval(bigSmoke); alive = false; st._fzGo = false;
-    const order = F.rankBy(n, i => P[i].pts + P[i].lvl * .001); F.celebrar(st, P, order, 'dance', 3, p => p.g); C.sfx.fan(); await sleep(1600); tg.rm(); return order; } };
+    // Un desborde en el último farol no puede decidir un empate.
+    const order = F.rankBy(n, i => P[i].pts);
+    P.forEach((p,i) => tg.set(i, tagH('star', p.pts, ' pts')));
+    tg.place();
+    if (order.sc[0] > 0) { F.celebrar(st, P, order, 'dance', 3, p => p.g); C.sfx.fan(); }
+    await sleep(1600); tg.rm(); return order; } };
 
 // fondo vivo y saturado para la fuente: salón rojo, pagoda, cerezos, arces, hortensias, torii y el Fuji
 const temizuBack = (sc, pais) => { const TH = T(), FX2 = G.FZ_FX2, PT = G.FZ_PARTS, pick = (a) => a[ri(a.length)];

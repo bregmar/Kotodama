@@ -1,0 +1,356 @@
+// Resonancias sintetizadas para Fiesta. La animación manda el instante del apoyo.
+// Sin archivos ni temporizadores. Las fuentes breves comparten una muestra.
+(() => {
+const G = K.games = K.games || {}, muestras = new WeakMap(), espera = new WeakMap();
+const mapas = {
+  sensoji:   ['piedra', 698, .75], chureito: ['madera', 784, 1.5],
+  katsuoji:  ['piedra', 523, 1.2], kinkakuji: ['grava', 660, 1.5],
+  ginkakuji: ['piedra', 880, .75], yasaka: ['piedra', 392, 1.5],
+  nara:      ['hierba', 740, 1.33], shibuya: ['piedra', 587, 1.25],
+  kasuga:    ['grava', 440, 1.5], zojoji: ['nieve', 988, .75]
+};
+// Duración, frecuencia del cuerpo, caída de tono, brillo del roce y mezcla.
+const materiales = {
+  madera: [.14, 254, .12, .28, .17], piedra: [.085, 182, .37, .54, .33],
+  grava: [.14, 128, .3, .67, .84], hierba: [.105, 97, .35, .29, .78],
+  nieve: [.16, 113, .26, .19, .85], agua: [.165, 335, -.65, .48, .56],
+  aire: [.16, 385, -.28, .065, .75]
+};
+function muestra(a, tipo) {
+  let banco = muestras.get(a);
+  if (!banco) muestras.set(a, banco = new Map());
+  if (banco.has(tipo)) return banco.get(tipo);
+  const [d, hz, caida, corte, mezcla] = materiales[tipo];
+  const b = a.createBuffer(1, Math.ceil(a.sampleRate * d), a.sampleRate), y = b.getChannelData(0);
+  let semilla = 471, ruido = 0;
+  for (let i = 0; i < y.length; i++) {
+    const t = i / a.sampleRate, u = t / d;
+    semilla = Math.imul(semilla, 16807) >>> 0;
+    ruido += (semilla / 2147483648 - 1 - ruido) * corte;
+    const fase = t * 2 * Math.PI * hz * (1 - caida * u / 2);
+    const caja = Math.sin(fase) + (tipo === 'madera' ? .31 * Math.sin(fase * 2.64) : 0);
+    const roce = tipo === 'grava' ? .65 + .35 * Math.cos(146 * t) : 1;
+    const ataque = Math.min(1, t / (tipo === 'aire' ? .048 : .003));
+    y[i] = ataque * (1 - u) ** 3 * (caja * (1 - mezcla) + ruido * roce * 2 * mezcla);
+  }
+  banco.set(tipo, b);
+  return b;
+}
+function apoyo(tipo, volumen, alterno) {
+  const a = G.FZK.ac();
+  if (!a || document.hidden) return;
+  const voz = a.createBufferSource(), nivel = a.createGain();
+  voz.buffer = muestra(a, tipo);
+  voz.playbackRate.value = alterno ? .958 : 1.034;
+  nivel.gain.value = volumen;
+  voz.connect(nivel).connect(G.FZK.fxOut(a)); voz.start();
+}
+let anterior, suelo, izquierdo;
+function paso(M, corre) {
+  if (!M) return false;
+  if (anterior !== M) {
+    anterior = M;
+    const m = G.FZ_MINI || {}, d = G.FZ_DUEL || {};
+    suelo = [m.yukigassen, m.yukidaruma].includes(M) ? 'nieve' :
+      [m.nubes, m.toriicielo].includes(M) ? 'aire' :
+      [m.temizu, m.onsen].includes(M) ? 'agua' :
+      [m.sumo, m.bola, d.cuerda].includes(M) ? 'grava' :
+      [m.arbol, m.tako, m.gomi, m.caballitos].includes(M) ? 'hierba' :
+      [m.zabuton, m.taru, d.kendo, d.tronco].includes(M) ? 'madera' : 'piedra';
+  }
+  apoyo(suelo, corre ? .052 : .038, izquierdo = !izquierdo);
+  return true;
+}
+function casilla(S, i, at, n, ultima, musica) {
+  if (document.hidden || !K.sfx?.on || G.FZ_CURM) return;
+  const perfil = mapas[G.FZ_BOARDS[S.bi]?.id];
+  if (!perfil) return;
+  const [base, f, intervalo] = perfil, nodo = S.nodes[at], pj = S.pl[i].obj?.userData;
+  // En vuelo se oye aire. Solo al posarse suena el suelo.
+  const tipo = pj?.ride || pj?.flyer ? 'aire' :
+    (nodo.sea && !S.tideLow) ? 'agua' : nodo.br === 'stones' ? 'piedra' : nodo.br ? 'madera' : base;
+  apoyo(tipo, ultima ? .056 : .037, n % 2);
+  if (!musica || K.MUS?.on === false) return;
+  const ahora = performance.now(), final = S.rounds - S.round < 3;
+  if (!ultima || ahora < (espera.get(S) || 0)) return;
+  espera.set(S, ahora + (final ? 5500 : 9500));
+  // Una respuesta al cascabel de la última casilla. Más corta y con tambor en la recta final.
+  const tono = G.FZK.tone;
+  tono(f, .065, .42, 'sine', .024);
+  tono(f * intervalo, final ? .16 : .255, .49, 'sine', .018);
+  if (final) tono(142, .16, .18, 'sine', .044, 70);
+}
+
+// Paisajes. Viento, tipo de follaje, resonancia y pie de la cascada principal.
+// Coordenadas en el espacio del tablero de fiesta-scene.js y fiesta-scene2.js.
+const paisajes = {
+  sensoji:   { aire: 320, bronce: 174, agua: [-14.4,-3.6] },
+  chureito:  { aire: 480, canto: 1550, hojas: 2800, agua: [-10.6,-5.2] },
+  katsuoji:  { aire: 390, canto: 1340, hojas: 1900, bronce: 196, agua: [15.6,-7.6] },
+  kinkakuji: { aire: 270, bronce: 220, agua: [-16.5,-6] },
+  ginkakuji: { aire: 340, canto: 1190, hojas: 2310, agua: [10.5,-9] },
+  yasaka:    { aire: 430, bronce: 147, agua: [16.5,-7.8] },
+  nara:      { aire: 360, canto: 1660, hojas: 1550 },
+  shibuya:   { aire: 210, ciudad: true },
+  kasuga:    { aire: 370, hojas: 2110, grillos: true, bronce: 165 },
+  zojoji:    { aire: 545, bronce: 131 }
+};
+// Se comparte un fragmento de ruido. Las fuentes tienen distinta velocidad,
+// paneo y envolvente, y su azar nunca avanza el generador de la partida.
+const soplos = new WeakMap();
+function soplo(a) {
+  if (soplos.has(a)) return soplos.get(a);
+  let seed = 7197;
+  const b = a.createBuffer(1, Math.round(a.sampleRate * .77), a.sampleRate), v = b.getChannelData(0);
+  for (let i=0; i<v.length; i++) {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    v[i] = seed / 2147483648 - 1;
+  }
+  soplos.set(a, b);
+  return b;
+}
+function mezcla(a) {
+  const bus = a.createGain(), fuentes = new Set();
+  bus.gain.value = 0;
+  bus.connect(G.FZK.fxOut(a));
+  function emitir(src, salida, dt, dur, ataque, volumen, lado) {
+    const t = a.currentTime + dt, g = a.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(volumen, t + ataque);
+    g.gain.exponentialRampToValueAtTime(.00001, t + dur);
+    salida.connect(g);
+    if (lado && a.createStereoPanner) {
+      const pan = a.createStereoPanner();
+      pan.pan.value = lado;
+      g.connect(pan).connect(bus);
+    } else g.connect(bus);
+    fuentes.add(src);
+    src.onended = () => fuentes.delete(src);
+    src.start(t); src.stop(t + dur);
+  }
+  function silbo(f, fin, dt, dur, vol, lado, ataque=.012) {
+    const o = a.createOscillator(), t = a.currentTime + dt;
+    o.frequency.setValueAtTime(f, t);
+    o.frequency.exponentialRampToValueAtTime(fin, t + dur * .67);
+    emitir(o, o, dt, dur, ataque, vol, lado);
+  }
+  function roce(hz, dt, dur, vol, lado, ataque, tasa=1) {
+    const src = a.createBufferSource(), filtro = a.createBiquadFilter();
+    src.buffer = soplo(a); src.loop = true; src.playbackRate.value = tasa;
+    filtro.type = 'bandpass'; filtro.Q.value = .75; filtro.frequency.value = hz;
+    src.connect(filtro);
+    emitir(src, filtro, dt, dur, ataque, vol, lado);
+  }
+  function cerrar() {
+    const t = a.currentTime;
+    bus.gain.cancelScheduledValues(t);
+    bus.gain.setTargetAtTime(0, t, .018);
+    for (const src of fuentes) src.stop(t + .12);
+    fuentes.clear();
+  }
+  return { a, bus, silbo, roce, cerrar };
+}
+// La grada sigue al reloj real del juego, sin temporizadores propios.
+// Las palmadas se escalonan para que no compitan con la primera sílaba.
+function grada(m, intensidad, premio) {
+  const v = intensidad;
+  m.roce(680, 0, 1.23, .076 * v, -.36, .16, 1.04);
+  m.roce(955, .08, 1.46, .047 * v, .42, .19, .77);
+  for (const [i,f] of [349, 440, 523].entries()) {
+    m.silbo(f * .83, f, .045 * i, .62, .008 * v, .32 * (i-1), .16);
+  }
+  if (premio) {
+    [.18, .24, .36, .49, .54, .69, .79, .95].forEach((dt,i) =>
+      m.roce(1120 + i%3 * 230, dt, .122, (.084 - i*.006)*v, i%2 ? .53 : -.5, .006, .9 + i*.047));
+  }
+}
+function pulso(m, segundos) {
+  const nivel = .016 + .005 * (5 - segundos);
+  m.silbo(148, 74, 0, .24, nivel, 0);
+  m.roce(510, 0, .08, nivel, .15, .007);
+  if (segundos <= 3) m.silbo(184, 92, .23, .19, nivel * .72, -.15);
+}
+// Proyectar el foco sobre cada tramo. En una curva o al cruzar un puente
+// solo se mezcla el cauce más cercano. Los dos motores usan p y pts.
+function corriente(rios, foco) {
+  let r, min = 100;
+  for (const rio of rios) {
+    const pts = rio.p || rio.pts;
+    if (!pts?.length) continue;
+    for (let i = 1; i < pts.length; i++) {
+      const [x,z] = pts[i-1], dx = pts[i][0] - x, dz = pts[i][1] - z;
+      const u = ((foco.x-x) * dx + (foco.z-z) * dz) / (dx*dx + dz*dz || 1);
+      const k = Math.max(0, Math.min(1, u));
+      const rx = x + k*dx - foco.x, rz = z + k*dz - foco.z;
+      const d = rx*rx + rz*rz;
+      if (d < min) {
+        min = d;
+        r = { x: rx, z: rz, ancho: rio.w, fuerza: (1 - Math.sqrt(d) / 10) ** 2 };
+      }
+    }
+  }
+  return r;
+}
+// El eje derecho de la cámara gira con la vista del tablero.
+function paneo(st, x, z) {
+  const e = st.cam?.matrixWorld?.elements;
+  return .48 * Math.tanh((e ? x * e[0] + z * e[2] : x) / 6);
+}
+let sesion;
+function salir() {
+  if (!sesion) return;
+  sesion.cerrar();
+  sesion = null;
+}
+function paisaje(S, musica = {}) {
+  salir();
+  const id = G.FZ_BOARDS?.[S.bi]?.id, perfil = paisajes[id], st = S.st;
+  if (!perfil || localStorage.kFzAmbiente === '0') return;
+  const rios = S.scn?.def?.rivers || G.FZ_W?.[id]?.rivers || [];
+  let m, proximo = 0, aire = 0, agua = 0, detalle = 0, compas = 0, nivel = 0;
+  let seed = performance.now() | 1;
+  const azar = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
+  let publico, ultimo = -10, queda = 0, fuerza = 0;
+  const puedeSonar = () => !document.hidden && !window.kPause?.paused && K.sfx?.on && !st.dead;
+  function acento(tipo) {
+    if (!puedeSonar()) return;
+    const premio = tipo === 'premio' || tipo === 'victoria';
+    if (!premio && !G.FZ_CURM) return;
+    const a = G.FZK.ac();
+    if (!a || a.state === 'closed') return;
+    if (!publico || publico.a !== a) {
+      publico?.cerrar();
+      publico = mezcla(a);
+      ultimo = -10;
+      fuerza = 0;
+    }
+    if (tipo === 'pulso') {
+      if (musica.on && K.MUS?.on !== false) pulso(publico, queda);
+    } else {
+      // Varios choques en un mismo cuadro producen una sola respuesta.
+      if (a.currentTime - ultimo < (premio ? .87 : 2.4)) return;
+      ultimo = a.currentTime;
+      grada(publico, premio ? .9 : queda ? .73 : .46, premio);
+    }
+    ajustarGrada();
+  }
+  function ajustarGrada() {
+    if (!publico) return;
+    const k = K.VOZ?.hablando?.() ? .25 : 1;
+    if (fuerza === k) return;
+    publico.bus.gain.setTargetAtTime(k, publico.a.currentTime, k < fuerza ? .03 : .07);
+    fuerza = k;
+  }
+  function apagar() {
+    silencio();
+    publico?.cerrar();
+    publico = null; queda = 0;
+  }
+  const audible = () => puedeSonar() && !S.test && st.s === S.board && !G.FZ_CURM;
+  function silencio() {
+    if (m) m.cerrar();
+    m = null; nivel = 0; aire = agua = detalle = 0;
+  }
+  function actualizar(t) {
+    if (t < proximo) return;
+    proximo = t + .14;
+    if (!puedeSonar()) return apagar();
+    ajustarGrada();
+    const reloj = G.FZ_CURM && document.querySelector('#fzov .fz-clock.hurry');
+    const segundos = reloj ? Number(reloj.textContent.replace(/\D/g,'')) : 0;
+    if (segundos !== queda) {
+      queda = segundos;
+      if (segundos >= 1 && segundos <= 5) acento('pulso');
+    }
+    if (!audible()) return silencio();
+    const a = G.FZK.ac();
+    if (!a || a.state === 'closed') return silencio();
+    if (!m || m.a !== a) {
+      silencio();
+      m = mezcla(a);
+      detalle = t + 1.4;
+    }
+    const voz = K.VOZ?.hablando?.() || document.querySelector('#fzov .fz-host, #fzov .fz-recuerdo');
+    const objetivo = voz ? .19 : 1;
+    if (objetivo !== nivel) {
+      m.bus.gain.setTargetAtTime(objetivo, a.currentTime, objetivo < nivel ? .04 : .26);
+      nivel = objetivo;
+    }
+    if (t >= aire) {
+      aire = t + 1.8 + azar();
+      const lado = azar() - .5;
+      m.roce(perfil.aire, 0, 6, .079, lado, 1.9, .8 + azar() * .35);
+      if (perfil.hojas) {
+        m.roce(perfil.hojas, 1.28, 1.35, .013, -lado, .36, .92 + azar() * .28);
+        m.roce(perfil.hojas * .76, 1.7, 1, .009, -lado, .26, .75);
+      }
+    }
+    if (perfil.agua && t >= agua) {
+      agua = t + 1.35;
+      const [x,z] = perfil.agua, foco = st.camAt;
+      const cerca = 1 / (1 + Math.hypot(x - foco.x, z - foco.z) / 9);
+      const lado = paneo(st, x - foco.x, z - foco.z);
+      m.roce(970, 0, 5.6, .089 * cerca, lado, 1.54, .8 + azar() * .4);
+      m.roce(2630, .12, 4.6, .037 * cerca, lado, 1.2, .7 + azar() * .4);
+      const rio = corriente(rios, foco);
+      if (rio) {
+        // Al pie de la cascada predomina la espuma. Cerca de un puente
+        // suena la corriente grave del río y una cresta breve de burbujas.
+        const v = rio.fuerza * (1 - cerca * .7);
+        const orilla = paneo(st, rio.x, rio.z), fase = Math.sin(t * 3.27);
+        const hz = 910 - Math.min(4, rio.ancho || 1.5) * 140;
+        m.roce(hz, 0, 3.6, .092 * v, orilla, .88, .76 + .11 * fase);
+        m.roce(hz * 2.1, .55, 2.3, .041 * v, orilla, .48, 1.26 - .12 * fase);
+        if (v > .21) {
+          m.silbo(hz * .74, hz * 1.58, .58 + .17 * fase, .14, .012 * v, orilla);
+          m.silbo(hz * .93, hz * 1.74, .73 + .23 * fase, .11, .009 * v, orilla);
+        }
+      }
+    }
+    if (t < detalle || voz) return;
+    const lado = (azar() - .5) * 1.4;
+    detalle = t + 6 + 7 * azar();
+    const p = perfil;
+    if (p.bronce && (!(p.grillos || p.canto) || compas++ % 3 === 0)) {
+      // Bronce lejano, con parciales inarmónicos y una reflexión corta.
+      for (const [k, nivel, dur] of [[1,.021,4.8],[1.008,.011,4],[2.48,.006,3],[4.12,.003,1.7]]) {
+        m.silbo(p.bronce * k, p.bronce * k * .998, 0, dur, nivel, lado, .032);
+      }
+      m.silbo(p.bronce, p.bronce, .22, 3.2, .006, -lado, .11);
+      detalle += 9;
+    } else if (p.canto) {
+      const f = p.canto * (.91 + .19 * azar());
+      m.silbo(f * .82, f * 1.1, 0, .25, .011, lado, .09);
+      m.silbo(f * 1.21, f, .18, .16, .009, lado, .03);
+      if (azar() < .67) m.silbo(f, f * 1.4, .42, .29, .007, lado, .054);
+    } else if (p.grillos) {
+      for (let k = 0; k < 5; k++) m.silbo(3210, 3160, k * .108, .094, .003, lado, .026);
+    } else if (p.ciudad) {
+      m.roce(120, 0, 3, .072, lado, .88, .56);
+      m.roce(380, .5, 2.5, .041, -lado, .74, .63);
+    }
+  }
+  st.upd.push(actualizar);
+  document.addEventListener('visibilitychange', apagar);
+  sesion = {
+    cerrar() {
+      document.removeEventListener('visibilitychange', apagar);
+      const i = st.upd.indexOf(actualizar);
+      if (i >= 0) st.upd.splice(i, 1);
+      apagar();
+    },
+    acento,
+    salto(stage, pos) {
+      if (!m || stage !== st || !audible()) return;
+      const x = pos.x - st.camAt.x, z = pos.z - st.camAt.z;
+      const v = Math.max(0, 1 - Math.hypot(x,z) / 16);
+      if (!v) return;
+      const lado = paneo(st, x, z);
+      m.roce(1450, 0, .37, .085 * v, lado, .022);
+      m.silbo(260, 710, .025, .18, .025 * v, lado);
+      m.silbo(530, 940, .105, .14, .013 * v, lado);
+    }
+  };
+}
+G.FZ_OIDO = { paso, casilla, paisaje, salir, evento: tipo => sesion?.acento(tipo), salto: (st, pos) => sesion?.salto(st, pos) };
+})();

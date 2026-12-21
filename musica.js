@@ -53,14 +53,17 @@
     const voz = ov && ov.querySelector('.fz-host, .fz-recuerdo');
     const prisa = ov && ov.querySelector('.fz-clock.hurry');
     const tabla = c.k !== 'duelo' && c.k !== 'minijuego';
-    const modo = voz ? 'dialogo' : prisa ? 'reloj' :
+    const modo = voz ? 'dialogo' : K.VOZ?.hablando?.() ? 'frase' : prisa ? 'reloj' :
       tabla && S && S.rounds - S.round < 3 ? 'final' : 'paseo';
     if (modo === c.modo) return;
     c.modo = modo;
     const t = c.g.context.currentTime;
-    const realce = modo === 'final' ? 1.6 : modo === 'reloj' ? 1 : modo === 'dialogo' ? -4 : 0;
+    const realce = modo === 'final' ? 1.6 : modo === 'reloj' ? 1 : modo === 'dialogo' ? -4 : modo === 'frase' ? -2.5 : 0;
     c.eq.gain.setTargetAtTime(realce, t, .18);
-    c.ambiente.gain.setTargetAtTime(voz ? .42 : prisa ? .83 : 1, t, .12);
+    // Hacer sitio a la consonante inicial y recuperar el fondo gradualmente.
+    // Esta ganancia es independiente de silencios y fundidos de las fanfarrias.
+    const frase = modo === 'frase';
+    c.ambiente.gain.setTargetAtTime(voz ? .42 : frase ? .58 : prisa ? .83 : 1, t, frase ? .025 : .12);
   };
   const start = async (k) => {
     const my = ++gen; const b = await load(k); if (my !== gen || want !== k || !b || !allowed()) return;
@@ -79,6 +82,7 @@
   const apply = () => { const a = ac(); if (!cur || !a) return; const now = a.currentTime; cur.g.gain.cancelScheduledValues(now); cur.g.gain.setValueAtTime(cur.g.gain.value, now); cur.g.gain.linearRampToValueAtTime(cur.vol * level(), now + .35); };
   const M = K.MUS = {
     TR,
+    frase: () => mezclar(cur),
     get on() { return on; },
     set(v) { on = !!v; try { localStorage.setItem('kotodama_mus', on ? '1' : '0'); } catch (e) { } if (!on) { stopCur(.4); } else if (want) start(want); },
     // zona(k): cambia a ese tema con fundido (o lo apaga con null). Devuelve true si hay tema para esa zona.

@@ -202,7 +202,7 @@ const occl = (st, S, o) => { if (!S.occ) { S.occ = []; const TH = T(), v = new T
     S.occ.forEach(q0 => { const q = q0.position, k = Math.max(0, Math.min(1, ((q.x - c.x) * ab.x + (q.y + 2 - c.y) * ab.y + (q.z - c.z) * ab.z) / L2)); const px = c.x + ab.x * k - q.x, py = c.y + ab.y * k - q.y - 2, pz = c.z + ab.z * k - q.z; q0.visible = !(k < .92 && px * px + py * py + pz * pz < 7) && c.distanceTo(q) > 4; }); }); }
   S.occ.push(o); };
 const shadowAll = (g) => { g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return g; };
-const one = (fn, wind = .045) => { const M = Merge(); fn(M); const m = M.mesh({ ao: true, mat: G.FZ_FX ? G.FZ_FX.vmat('tree', { flatShading: true, roughness: .85 }, wind) : null }); const g = new (T().Group)(); g.add(m); return g; };
+const one = (fn, wind = .045) => { const M = G.FZ_FX2?.follaje?.() || Merge(); fn(M); const m = M.mesh({ ao: true, mat: G.FZ_FX ? G.FZ_FX.vmat('tree', { flatShading: true, roughness: .85 }, wind) : null }); const g = new (T().Group)(); g.add(m); return g; };
 const maple = (s = 1, cols = [0xe0401f, 0xf07a1e, 0xd42a1a, 0xf5a623]) => one(M => { M.add('cyl', 0, .7 * s, 0, .32 * s, 1.4 * s, .32 * s, 0x5e3a22); for (let k = 0; k < 6; k++) { const r = sR(1.1, 1.6) * s; M.add('ico1', sR(-.6, .6) * s, (1.5 + sR(0, .8)) * s, sR(-.6, .6) * s, r, r * .75, r, pick(cols), sR(0, 6)); } });
 const pine2 = (s = 1) => one(M => { M.add('cyl', 0, .5 * s, 0, .3 * s, 1 * s, .3 * s, 0x6b4423); for (let k = 0; k < 3; k++) M.add('cone', 0, (1.3 + k * .6) * s, 0, (2.2 - k * .56) * s, 1.3 * s, (2.2 - k * .56) * s, shade(0x2f7d4a, k * .03), sR(0, 6)); });
 const niwaki = (s = 1) => one(M => { M.add('cyl', 0, 1.1 * s, 0, .28 * s, 2.2 * s, .28 * s, 0x5a3d26, 0, 0, .12); [[0, 2.4, 0, .9], [.8, 1.7, .2, .65], [-.7, 1.3, -.2, .6], [.3, 1, .7, .5]].forEach(([x, y, z, r]) => { M.add('sph', x * s, y * s, z * s, r * 2 * s, r * .9 * s, r * 2 * s, shade(0x2f7a3e, sR(-.03, .03))); if (x) M.add('cyl', x / 2 * s, y * s - .05, z / 2 * s, .1 * s, Math.hypot(x, z) * s, .1 * s, 0x5a3d26, -Math.atan2(z, x), 0, Math.PI / 2); }); });
@@ -300,11 +300,13 @@ const koi = (st, cx, cz, r, agua, n = 5) => {
           const fase = Math.min(1, Math.max(0, 1 + edad / .68));
           salto = Math.sin(fase * Math.PI);
           f.rotation.x = -.46 * Math.sin(fase * Math.PI * 2);
+          const aterriza = !ondas.visible && edad >= 0 && edad < .12;
           ondas.visible = edad >= 0 && edad < 1.34;
           if (ondas.visible) {
             const ang = ph + impacto * sp;
             ondas.position.set(cx + Math.cos(ang) * rr, y + .025, cz + Math.sin(ang) * rr * .7);
             ondas.material.uniforms.edad.value = edad;
+            if (aterriza) G.FZ_OIDO?.salto?.(st, ondas.position);
           }
         } else f.rotation.x = 0;
       }

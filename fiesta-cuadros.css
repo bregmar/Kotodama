@@ -376,3 +376,31 @@
 .fz-recuerdo small{display:block;font-size:.74em;color:#ffe88b;letter-spacing:.055em;text-transform:uppercase}
 .fz-recuerdo strong{display:block;font-size:1.5em;margin:.05em 0;text-shadow:0 .09em #0f0927}
 .fz-recuerdo span{display:block;color:#fff6e9}
+
+/* El dado comparte pantalla con las cuatro tarjetas del tablero.
+   Cuando no caben en el hueco central, subir los controles una fila. */
+@media (max-width:1060px) and (min-height:541px){
+  #fzov .fz-hitbox,#fzov .fz-ban.turno{bottom:calc(env(safe-area-inset-bottom) + 122px)}
+}
+@media (max-width:540px),(max-height:540px){
+  #fzov .fz-ban.turno,#fzov .fz-hitbox{bottom:calc(env(safe-area-inset-bottom) + 105px)}
+  #fzov .fz-ban.turno{width:max-content;max-width:90vw}
+  #fzov .fz-hitbox{flex-wrap:nowrap;gap:14px;padding:0 12px}
+  #fzov .fz-hitbox .fz-hit{min-width:0;gap:7px;padding:6px 12px 6px 6px;font-size:17px;white-space:normal}
+  #fzov .fz-hitbox .fz-key{flex:none;width:32px;height:32px}
+  #fzov .fz-hitbox .fz-peek.fz-peek-s{min-height:48px}
+  #fzov .fz-hitbox .fz-mapb{gap:7px;padding:5px 12px 5px 5px}
+  #fzov .fz-hitbox .fz-mapi{width:34px;height:34px}
+  #fzov .fz-hitbox .fz-mapi svg{width:27px;height:27px}
+  #fzov .fz-hitbox .fz-mapt{font-size:17px}
+  #fzov .fz-hitbox .fz-mapt small{display:none}
+}
+@media (min-width:740px) and (max-height:540px){
+  #fzov .fz-ban.turno,#fzov .fz-hitbox{bottom:calc(env(safe-area-inset-bottom) + 16px)}
+  #fzov .fz-ban.turno{max-width:46vw}
+  #fzov .fz-hitbox .fz-hit{max-width:200px}
+}
+@media (max-width:739px) and (max-height:540px) and (orientation:landscape){
+  #fzov .fz-hitbox{justify-content:space-between}
+  #fzov .fz-hitbox .fz-hit{max-width:36vw}
+}

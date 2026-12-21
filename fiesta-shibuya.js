@@ -650,7 +650,15 @@ const temple = (st, S, R) => { const TH = T(), s = st.s, X = G.FZ_S2, FX2 = G.FZ
   X.swapTemple(S, g); X.placeTemple(S, w, 34.4, -15.6, -Math.PI / 2, 0);
   // torii grande a la entrada del bosque, linternas de piedra y cuerda sagrada en el árbol grande
   const tor = G.FZ_PARTS && G.FZ_PARTS.torii ? G.FZ_PARTS.torii(1.1, 0xd8301e) : null; if (tor) { tor.position.set(30.8, 0, -8.2); tor.rotation.y = 0; s.add(tor); }
-  [[29.8, -19.8], [29.8, -11.4]].forEach(([x, z]) => { R.add('cyl6', x, .2, z, .7, .4, .7, 0x9a958a).add('cyl', x, .9, z, .24, 1.2, .24, 0x9a958a).add('cyl6', x, 1.7, z, .6, .5, .6, 0xffe0a0).add('cone', x, 2.15, z, 1, .45, 1, 0x8c877c); });
+  // Dos piezas separadas para despejar la vista al girar frente al santuario.
+  S.sby.faroles = [[29.8, -19.8], [29.8, -11.4]].map(([x, z]) => {
+    const farol = FX2.B();
+    farol.add('cyl6', x, .2, z, .7, .4, .7, 0x9a958a).add('cyl', x, .9, z, .24, 1.2, .24, 0x9a958a).add('cyl6', x, 1.7, z, .6, .5, .6, 0xffe0a0).add('cone', x, 2.15, z, 1, .45, 1, 0x8c877c);
+    const pieza = farol.mesh();
+    pieza.castShadow = pieza.receiveShadow = true;
+    s.add(pieza);
+    return pieza;
+  });
   R.add('cyl', 40.6, 2.2, -9.6, 1.5, 4.4, 1.5, 0x5a3d26).add('cyl', 40.6, 2.6, -9.6, 1.6, .25, 1.6, 0xe8dcc0);
   // árboles altos del bosque (cedros, alcanforero y arces) que rodean al templo
   const trees = [[31, -23, 'c'], [35, -23.4, 'k'], [39.6, -22.4, 'c'], [43.4, -19, 'c'], [41.2, -15, 'm'], [44, -11.4, 'c'], [40.6, -9.6, 'k'], [36.4, -8.4, 'm'], [33.6, -8.2, 'k'], [43.4, -23.6, 'm'], [46.4, -16, 'c'], [38, -25.6, 'c']];

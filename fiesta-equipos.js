@@ -76,7 +76,17 @@ EQ.kit = (S0) => { const tp = { teams: S0.teams, cols: S0.tcols || [0, 1] }; con
 EQ.score = (S0, opt = {}) => { const k = EQ.kit(S0), el = document.createElement('div'); el.className = 'fq-score' + (opt.cls ? ' ' + opt.cls : '');
   el.innerHTML = [0, 1].map(t => `<div class="fq-sc t${t}" style="--c:${k.col(t)}"><i>${k.kj(t)}</i><b>0</b><small>${esc(opt.lbl ? opt.lbl(t) : '')}</small></div>`).join('<em>VS</em>');
   (document.getElementById('fzov') || document.body).appendChild(el); const bs = el.querySelectorAll('.fq-sc b'), sm = el.querySelectorAll('.fq-sc small');
-  return { set: (t, v, sub) => { const s = String(v); if (bs[t].textContent !== s) { bs[t].textContent = s; bs[t].classList.remove('pop'); void bs[t].offsetWidth; bs[t].classList.add('pop'); } if (sub != null) sm[t].textContent = sub; }, el, rm: () => el.remove() }; };
+  // En tres contra uno los contadores miden cosas distintas.
+  // La condición del juego decide quién gana, nunca el número mayor.
+  const cards = el.querySelectorAll('.fq-sc');
+  const finish = (win, reason) => {
+    cards.forEach((card,t) => {
+      card.classList.toggle('fq-champ', win === t);
+      if (win < 0) sm[t].textContent = 'Empate';
+      else if (win === t) sm[t].textContent = reason;
+    });
+  };
+  return { finish, set: (t, v, sub) => { const s = String(v); if (bs[t].textContent !== s) { bs[t].textContent = s; bs[t].classList.remove('pop'); void bs[t].offsetWidth; bs[t].classList.add('pop'); } if (sub != null && sm[t].textContent !== sub) sm[t].textContent = sub; }, el, rm: () => el.remove() }; };
 // controles: un botón grande por persona (label sin emojis); devuelve { off, el: {i: elemento} }
 EQ.tapPads = (pl, onTap, label = '¡TOCA!') => { const C = G.FZK, box = document.createElement('div'); box.className = 'fz-pads'; const hs = pl.map((p, i) => i).filter(i => pl[i].kind === 'human'); const cs = [['l', 'b'], ['r', 'b'], ['l', 't'], ['r', 't']], el = {};
   hs.forEach((i, k) => { const [x, y] = cs[k]; const d = document.createElement('div'); d.className = `fz-pad tap ${x} ${y}`; d.style.setProperty('--c', C.COLS[i]); d.innerHTML = `<b>${esc(typeof label === 'function' ? label(i) : label)}</b><img src="${C.img(pl[i].c)}" alt="">`; box.appendChild(d); el[i] = d;
@@ -124,8 +134,8 @@ if (G.FZ_ICON_ADD) { const PI = Math.PI, gold = 0xf2b632, red = 0xd7261e, dark =
     B.add('cyl12', 1.3, 1.4, .6, 1.5, .08, 1.5, 0x3d8bff, 0, PI / 2 - .3, 0).add('tor', 1.3, 1.4, .6, 1.5, 1.5, .4, gold, .3, 0, 0).add('cyl6', 1.3, .4, .6, .1, 1, .1, wood);
     B.add('sph', -1.3, .4, .9, .35, .28, .35, 0xffc21a).add('sph', -1.6, .9, .3, .3, .24, .3, 0x5ad1ff); }); }
 G.FZ_COMO = Object.assign(G.FZ_COMO || {}, {
-  'e:mikoshi': ['Carguen su mikoshi hasta el gran torii antes que la otra pareja.', 'Pulsa {A} cuando brille tu botón: le toca al que tiene el aro a sus pies.', 'Después le toca a tu compañero: tóquenlo por turnos, uno y otro, «¡Wa-sshoi!».', 'Si pulsas dos veces seguidas, el mikoshi se tambalea y frena.'],
-  'e:kemari': ['Mantengan su pelota en el aire más veces que la otra pareja.', 'Cuando la pelota viene hacia ti, un aro de tu color se cierra a tus pies.', 'Pulsa {A} justo cuando el aro llegue al círculo blanco: perfecto vale 2.', 'Si pulsas muy pronto, tropiezas; si no pulsas, se cae y se pierde la racha.'],
+  'e:mikoshi': ['Lleguen primero al torii. Si se acaba el tiempo, gana la pareja que avanzó más.', 'Pulsa {A} cuando tu botón diga «¡Ahora!». Busca el aro a tus pies.', 'Después le toca a tu compañero: tóquenlo por turnos, uno y otro, «¡Wa-sshoi!».', 'Si pulsas dos veces seguidas, el mikoshi se tambalea y frena.'],
+  'e:kemari': ['Sumen más puntos que la otra pareja. Si empatan, gana la mejor racha.', 'Cuando la pelota viene hacia ti, un aro de tu color se cierra a tus pies.', 'Pulsa {A} justo cuando el aro llegue al círculo blanco: perfecto vale 2.', 'Si pulsas muy pronto, tropiezas; si no pulsas, se cae y se pierde la racha.'],
   'e:taue': ['Planten más cuadros del arrozal que la otra pareja.', 'Camina con {P}: donde pisas, brota arroz de tu color.', 'Pisa lo del otro equipo para volverlo tuyo.', 'Pulsa {A} para salpicar y plantar todo a tu alrededor (se recarga).'],
   'e:ninja': ['Ninjas: lleven los pergaminos. Guardia: descubre a los ninjas con tu luz.', 'Todos se mueven con {P}.', 'Ninja: pulsa {A} para lanzar humo y ser invisible un momento.', 'Guardia: pulsa {A} para un destello (la luz se hace grande).', 'Si la luz ilumina a un ninja un momento, regresa al inicio.'],
   'e:kanabo': ['Gigante: saca a todos de la plaza. Equipo: que alguien siga en pie a los 30 segundos.', 'Todos se mueven con {P} (el gigante mueve la mira).', 'Gigante: pulsa {A} para golpear; el círculo se pone rojo y luego cae el mazo.', 'Equipo: pulsa {A} para saltar justo antes del golpe y esquivar la onda. En el centro no se salva nadie.'],

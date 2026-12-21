@@ -1,4 +1,4 @@
-// Kotodama: «Gráficas consola» (piloto, pedido de Mario 2026-12-17). En el tablero y en los minijuegos de la Fiesta (personajes con luz de contorno en todos; sombra de contacto y «vida» solo en las fichas del tablero).
+// Kotodama: «Gráficas consola» (piloto, pedido de Mario 2026-12-17). En el tablero y en los minijuegos de la Fiesta (personajes con luz de contorno en todos; apoyos en tierra y «vida» en las fichas del tablero).
 // G.FZ_LOOK: posproceso (brillo/bloom suave, color más vivo y cálido, viñeta), luz de contorno en los personajes,
 // sombra de contacto bajo cada uno, sombras del sol más nítidas cerca de la cámara y un poco de «vida» procedural
 // (se inclinan al moverse, respiran quietos y se aplastan al caer). Botón ✨ en la barra de arriba para comparar.
@@ -39,18 +39,89 @@ void main() {
   c += pairAt(7.382089) * .035082;
   gl_FragColor = vec4(c, 1.);
 }`;
+// Bruma de fondo y sol filtrado por nubes sobre cada paisaje. Los rayos
+// se calculan en las cuatro esquinas del pase final, sin cámaras adicionales.
+// Color lineal de la bruma, densidad y fuerza de la sombra de las nubes.
+const aire = {
+  sensoji:   [.49, .75, 1., .21, .26],
+  chureito:  [.95, .61, .81, .24, .21],
+  katsuoji:  [1., .56, .32, .22, .20],
+  kinkakuji: [.94, .74, .46, .19, .27],
+  ginkakuji: [.48, .74, .86, .28, .19],
+  yasaka:    [.79, .33, .28, .23, .14],
+  nara:      [.69, .88, .47, .18, .26],
+  shibuya:   [.16, .12, .34, .17, 0],
+  kasuga:    [.13, .08, .21, .19, 0],
+  zojoji:    [.16, .23, .40, .24, 0]
+};
+const RAYOS = `uniform mat4 uProyInv, uCam;
+varying vec3 vRayo;
+varying vec2 vUv;
+void main(){
+  vUv = uv;
+  vec4 r = uProyInv * vec4(position.xy, 0., 1.);
+  vRayo = mat3(uCam) * (r.xyz / -r.z);
+  gl_Position = vec4(position.xy, 0., 1.);
+}`;
+// El filtro horizontal descarta las muestras del sujeto antes de difuminar.
+// El vertical conserva el peso en alfa. Así el pelo o los faroles delante de
+// la cámara no se extienden sobre el paisaje como un segundo contorno.
+const FONDO = `uniform sampler2D tC, tD;
+uniform vec2 uD, uRango;
+varying vec2 vUv;
+vec4 muestra(float paso) {
+  vec2 p = vUv + uD * paso;
+  float peso = smoothstep(uRango.x, uRango.y, texture2D(tD, p).x);
+  return vec4(texture2D(tC, p).rgb, 1.) * peso;
+}
+void main() {
+  gl_FragColor = muestra(0.) * .270 +
+    (muestra(-1.) + muestra(1.)) * .217 +
+    (muestra(-2.) + muestra(2.)) * .112 +
+    (muestra(-3.) + muestra(3.)) * .036;
+}`;
+const VERTICAL = `uniform sampler2D tC;
+uniform vec2 uD;
+varying vec2 vUv;
+void main() {
+  gl_FragColor = texture2D(tC, vUv) * .228 +
+    (texture2D(tC, vUv + uD * 1.385) + texture2D(tC, vUv - uD * 1.385)) * .316 +
+    (texture2D(tC, vUv + uD * 3.231) + texture2D(tC, vUv - uD * 3.231)) * .070;
+}`;
 const COMP = `uniform sampler2D tC, tB, tD, tF;
-uniform float uBloom, uSat, uVig, uDof, uNight;
-uniform vec3 uFoc;
+uniform float uBloom, uSat, uVig, uDof, uNight, uCerca;
+uniform vec3 uFoc, uOrigen;
+uniform vec4 uBruma;
+uniform float uSombra, uFase;
+varying vec3 vRayo;
 varying vec2 vUv;
 void main(){
   vec3 c = texture2D(tC, vUv).rgb;
   if (uDof > 0.) {
     float d = texture2D(tD, vUv).x;
     float z = uFoc.y * uFoc.z / (uFoc.z - d * (uFoc.z - uFoc.y));
-    // Plano de juego nítido. Conservar los bordes de templos y faroles al fondo.
-    float k = smoothstep(uFoc.x * 1.42, uFoc.x * 3.8, z) * uDof;
-    c = mix(c, texture2D(tF, vUv).rgb, k * mix(.75, .67, uNight));
+    if (uCerca > 0.) {
+      // Margen de foco para el gesto, las manos, el dado y el borde de la casilla.
+      float margen = max(.85, uFoc.x * .22);
+      float k = smoothstep(margen, margen + uFoc.x * mix(2., .92, uCerca), z - uFoc.x);
+      vec4 fondo = texture2D(tF, vUv);
+      float peso = smoothstep(.025, .23, fondo.a) * k * uCerca * uDof;
+      c = mix(c, fondo.rgb / max(fondo.a, .001), peso);
+    }
+    if (uBruma.a > 0.) {
+      // Proteger el primer plano y dejar intacto el cielo lejano.
+      float distancia = z / max(uFoc.x, .1);
+      float fondo = smoothstep(1.12, 2.74, distancia) * (1. - smoothstep(56., 112., z));
+      if (uSombra > 0. && z < 80.) {
+        vec3 mundo = uOrigen + vRayo * z;
+        vec2 p = mundo.xz + vec2(uFase, .37 * uFase);
+        float onda = sin(dot(p, vec2(.22,.10))) + .62 * cos(dot(p, vec2(.13,-.31)))
+                   + .31 * sin(dot(p, vec2(.52,.33)));
+        float penumbra = smoothstep(-.15, 1.28, onda) * (1. - smoothstep(7., 18., mundo.y));
+        c *= 1. - uSombra * penumbra * (1. - smoothstep(38., 80., z)) * vec3(1., .77, .39);
+      }
+      c = mix(c, uBruma.rgb, fondo * uBruma.a * .54);
+    }
   }
   c += texture2D(tB, vUv).rgb * uBloom;
   float l = dot(c, vec3(.2126, .7152, .0722));
@@ -63,27 +134,145 @@ void main(){
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
-// Dos radios en la misma textura compartida. La penumbra cae pronto y
-// el núcleo más corto conserva el contacto con la casilla bajo los pies.
-const blobTex = () => {
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = 128;
-  const g = cv.getContext('2d');
-  for (const [x,y,rx,ry,op] of [[64,64,64,61,.48],[64,65,39,24,.65]]) {
-    g.save();
-    g.translate(x,y);
-    g.scale(rx,ry);
-    const gr = g.createRadialGradient(0,0,0,0,0,1);
-    gr.addColorStop(0, `rgba(33,18,43,${op})`);
-    gr.addColorStop(.48, `rgba(38,20,48,${op*.57})`);
-    gr.addColorStop(1,'rgba(44,27,50,0)');
-    g.fillStyle = gr;
-    g.fillRect(-1,-1,2,2);
-    g.restore();
+// Se dibujan juntos la penumbra del cuerpo y los dos apoyos de cada figura.
+// El plano pertenece al suelo, para que no gire ni suba con el esqueleto.
+const apoyos = new WeakMap();
+const piesDe = o => {
+  if (!apoyos.has(o)) {
+    const par = [];
+    o.traverse(b => { if (b.isBone && /^(Left|Right)Foot$/.test(b.name)) par.push(b); });
+    apoyos.set(o, par);
   }
-  const tex = new (T().CanvasTexture)(cv);
-  tex.colorSpace = 'srgb';
-  return tex;
+  return apoyos.get(o);
+};
+const contactos = st => {
+  const TH = T(), pose = new TH.Object3D(), tinta = new TH.Color();
+  const centro = new TH.Vector3(), punto = new TH.Vector3(), escala = new TH.Vector3();
+  const capacidad = 36;
+  let escena = null, lote, n, revisar = 0, intentos = 0;
+  const figuras = new Map();
+  const crear = () => {
+    const geo = new TH.PlaneGeometry(2, 2);
+    geo.rotateX(-Math.PI / 2);
+    const mat = new TH.ShaderMaterial({
+      transparent: true, depthWrite: false, toneMapped: false,
+      vertexShader: `varying vec2 vP;
+        varying float vTinta;
+        void main(){
+          vP = uv * 2. - 1.;
+          vTinta = instanceColor.r;
+          gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.);
+        }`,
+      fragmentShader: `varying vec2 vP;
+        varying float vTinta;
+        void main(){
+          float d = max(0., 1. - dot(vP,vP));
+          gl_FragColor = vec4(.019, .009, .042, d*d*d * vTinta);
+          #include <colorspace_fragment>
+        }`
+    });
+    const m = new TH.InstancedMesh(geo, mat, capacidad);
+    m.renderOrder = -1; m.frustumCulled = false;
+    m.name = 'fz-contacto'; m.userData.lookBlob = true;
+    return m;
+  };
+  const marcar = (x, y, z, rx, rz, fuerza) => {
+    if (n >= capacidad || fuerza < .01) return;
+    pose.position.set(x, y, z); pose.scale.set(rx, 1, rz);
+    pose.updateMatrix();
+    lote.setMatrixAt(n, pose.matrix);
+    lote.setColorAt(n++, tinta.setRGB(fuerza, 0, 0));
+  };
+  const visible = o => {
+    for (let a = o; a; a = a.parent) {
+      if (!a.visible) return false;
+      if (a === escena) return true;
+    }
+    return false;
+  };
+  const apoyar = (o, suelo) => {
+    if (!o?.isObject3D || !visible(o)) return;
+    const u = o.userData;
+    o.getWorldPosition(centro); o.getWorldScale(escala);
+    const alto = (u.h || 1.3) * Math.abs(escala.y);
+    const ancho = (u.w || (u.h || 1.3) * .8) * Math.max(Math.abs(escala.x), Math.abs(escala.z));
+    if (alto < .1 || ancho < .1 || centro.y < -3) return;
+    const y = (suelo ?? centro.y) + .021;
+    const salto = Math.max(0, centro.y - y) / alto;
+    if (salto > 1.45 || centro.y < y - .12) return;
+    const difusa = u.flyer || u.ride;
+    const radio = Math.min(1.48, ancho * (.81 + salto * .42));
+    marcar(centro.x, y, centro.z, radio, radio * .87, (difusa ? .28 : .52) / (1 + 3 * salto));
+    if (difusa || salto > .24) return;
+    // Seguir solo los tobillos apoyados. Un pie levantado pierde peso de
+    // forma continua. Si el modelo no tiene esos huesos, queda la penumbra.
+    for (const pie of piesDe(o)) {
+      pie.getWorldPosition(punto);
+      const k = Math.max(0, Math.min(1, 1.6 - (punto.y - y) * 7 / alto));
+      if (k > 0) marcar(punto.x, y, punto.z, ancho * .29, ancho * .31, .65 * k);
+    }
+  };
+  // Una pasada al terminar la carga inicial reconoce también modelos
+  // anidados. Solo los personajes con altura y raíz de figura son candidatos.
+  const registrar = o => {
+    const u = o.userData;
+    if (!u.h || typeof u.pj !== 'string' || figuras.has(o)) return;
+    // Conservar el plano de salida de cada participante en los saltos.
+    const y = o.getWorldPosition(punto).y;
+    figuras.set(o, o.parent === escena && Math.abs(y) < .12 ? 0 : y);
+  };
+  const frame = activo => {
+    if (lote) lote.visible = false;
+    const S = G._fz?.();
+    if (escena !== st.s) {
+      escena = st.s; figuras.clear(); revisar = intentos = 0;
+      if (lote && escena) escena.add(lote);
+    }
+    if (!activo || !S || S.st !== st || st.render2) return;
+    const tablero = S.board === st.s;
+    // No inventar un suelo para nadadores, vehículos o vuelos libres.
+    const M = G.FZ_CURM, min = G.FZ_MINI;
+    if (M && min && (M === min.onsen || M === min.caballitos || M === min.nubes ||
+        M === min.carritos || M === min.toriicielo)) return;
+    if (!lote) {
+      lote = crear();
+      escena.add(lote);
+    }
+    n = 0;
+    if (tablero) {
+      for (let i = 0; i < S.pl.length; i++) {
+        const p = S.pl[i], o = p.obj;
+        if (!o) continue;
+        // En los recorridos la raíz ya tiene la altura del camino y los
+        // puentes. Al golpear el dado, mantener fija la casilla de salida.
+        const u = o.userData;
+        let suelo = o.position.y - (u.ride ? 1.15 : 0);
+        if (p.out && S.lobby?.slots?.[i]) suelo = S.lobby.slots[i].y;
+        else if (u.gaze && S.tiles?.[p.pos]) suelo = S.tiles[p.pos].g.position.y + .3;
+        apoyar(o, suelo);
+      }
+      apoyar(S.monk?.userData?.pj || S.monk);
+      apoyar(S.tanuki);
+    } else {
+      if (performance.now() >= revisar) {
+        escena.traverseVisible(registrar);
+        revisar = figuras.size >= S.pl.length || ++intentos >= 12 ? Infinity : performance.now() + 300;
+      }
+      for (const [o, suelo] of figuras) {
+        apoyar(o, M && M === min?.kusudama ? .069 : suelo);
+      }
+    }
+    lote.count = n;
+    if (n) {
+      lote.instanceMatrix.needsUpdate = true;
+      lote.instanceColor.needsUpdate = true;
+      lote.visible = true;
+    }
+  };
+  return { frame, dispose() {
+    if (!lote) return;
+    lote.removeFromParent(); lote.geometry.dispose(); lote.material.dispose(); lote.dispose();
+  } };
 };
 
 // ---------- posproceso ----------
@@ -96,7 +285,15 @@ const post = (r) => { const TH = T(); if (!TH.WebGLRenderTarget || !TH.ShaderMat
   const sh = (fs, u, tm) => new TH.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false, toneMapped: !!tm });
   P.bright = sh(BRIGHT, { tC: { value: null }, uTh: { value: .9 } }); P.blur = sh(BLUR, { tC: { value: null }, uD: { value: new TH.Vector2() } });
   P.halo = sh(HALO, { tC: { value: null }, uD: { value: new TH.Vector2() } });
-  P.comp = sh(COMP, { tC: { value: null }, tB: { value: null }, uNight: night, uBloom: { value: .36 }, uSat: { value: 1.12 }, uVig: { value: .4 }, tD: { value: null }, tF: { value: null }, uDof: { value: 0 }, uFoc: { value: new TH.Vector3(10, .1, 400) } }, true);
+  const quieto = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  P.comp = sh(COMP, {
+    uCam: { value: new TH.Matrix4() }, uProyInv: { value: new TH.Matrix4() },
+    uOrigen: { value: new TH.Vector3() }, uBruma: { value: new Float32Array(4) },
+    uFase: { value: 0 }, uSombra: { value: 0 }, tC: { value: null }, tB: { value: null }, uNight: night, uBloom: { value: .36 }, uSat: { value: 1.12 }, uVig: { value: .4 }, tD: { value: null }, tF: { value: null }, uDof: { value: 0 }, uFoc: { value: new TH.Vector3(10, .1, 400) } }, true);
+  P.comp.vertexShader = RAYOS;
+  P.comp.uniforms.uCerca = { value: 0 };
+  P.fondo = sh(FONDO, { tC: { value: null }, tD: { value: null }, uRango: { value: new TH.Vector2() }, uD: { value: new TH.Vector2() } });
+  P.vertical = sh(VERTICAL, { tC: { value: null }, uD: { value: new TH.Vector2() } });
   const pass = (m, to, cam) => { quad.material = m; r.setRenderTarget(to); r.render(sc, cam); };
   const filtrar = (cam, material, src, dst, x, y) => {
     const U = material.uniforms;
@@ -112,7 +309,11 @@ const post = (r) => { const TH = T(); if (!TH.WebGLRenderTarget || !TH.ShaderMat
       sz.x = Math.round(sz.x * P.escala);
       sz.y = Math.round(sz.y * P.escala);
     }
-    if (sz.x === P.w && sz.y === P.h) return; P.w = sz.x; P.h = sz.y; P.main.setSize(sz.x, sz.y); const bw = Math.max(1, sz.x >> 2), bh = Math.max(1, sz.y >> 2); P.a.setSize(bw, bh); P.b.setSize(bw, bh); const fw = Math.max(1, sz.x >> 1), fh = Math.max(1, sz.y >> 1); P.fa.setSize(fw, fh); P.fb.setSize(fw, fh); };
+    if (sz.x === P.w && sz.y === P.h) return; P.w = sz.x; P.h = sz.y; P.main.setSize(sz.x, sz.y); const bw = Math.max(1, sz.x >> 2), bh = Math.max(1, sz.y >> 2); P.a.setSize(bw, bh); P.b.setSize(bw, bh);
+    // Un tercio por eje para el fondo. Reducirlo solo con la escala adaptativa.
+    const fw = Math.max(1, Math.round(sz.x / 3)), fh = Math.max(1, Math.round(sz.y / 3));
+    P.fa.setSize(fw, fh); P.fb.setSize(fw, fh);
+  };
   P.render = (s, cam) => { P.size(); const tm = r.toneMapping; r.setRenderTarget(P.main); r.render(s, cam);
     P.bright.uniforms.tC.value = P.main.texture; pass(P.bright, P.a, cam);
     const filtro = s.userData.look ? P.halo : P.blur;
@@ -125,65 +326,409 @@ const post = (r) => { const TH = T(); if (!TH.WebGLRenderTarget || !TH.ShaderMat
     // Desenfoque del fondo independiente del halo de las luces.
     const U = P.comp.uniforms, dof = P.dofOK && L.dofK ? L.dofK(cam) : 0; U.uDof.value = dof;
     if (dof > 0) {
-      filtrar(cam, P.blur, P.main, P.fb, 1.62, 0); filtrar(cam, P.blur, P.fb, P.fa, 0, 1.62);
-      U.tD.value = P.main.depthTexture; U.tF.value = P.fa.texture; U.uFoc.value.set(L.focus || 10, cam.near, cam.far); }
+      const foco = L.focus || 10, t = Math.min(1, Math.max(0, (16 - foco) / 10));
+      const cerca = t * t * (3 - 2 * t);
+      U.uCerca.value = cerca;
+      // En la vista general se conservan la niebla y las nubes de cada mapa,
+      // pero no se filtran las rutas ni se ejecutan los dos pases de fondo.
+      if (cerca > 0) {
+        const { near, far } = cam, escala = far / (far - near);
+        const desde = foco + Math.max(.46, foco * .12);
+        const hasta = foco + Math.max(.85, foco * .22);
+        P.fondo.uniforms.uRango.value.set(escala * (1 - near / desde), escala * (1 - near / hasta));
+        P.fondo.uniforms.tD.value = P.main.depthTexture;
+        const radio = Math.max(.72, Math.min(1.34, Math.min(P.w, P.h) / 740));
+        filtrar(cam, P.fondo, P.main, P.fb, radio, 0);
+        filtrar(cam, P.vertical, P.fb, P.fa, 0, radio);
+      }
+      const pal = s.userData.look && aire[s.userData.paisaje];
+      U.uBruma.value[3] = 0;
+      if (pal) {
+        for (let j = 0; j < 4; j++) U.uBruma.value[j] = pal[j];
+        U.uCam.value.copy(cam.matrixWorld);
+        U.uProyInv.value.copy(cam.projectionMatrixInverse);
+        U.uOrigen.value.setFromMatrixPosition(cam.matrixWorld);
+        U.uSombra.value = pal[4] * (1 - night.value);
+        U.uFase.value = quieto ? 0 : (G.FZ_FX?.T?.value || 0) * .42;
+      }
+      U.tD.value = P.main.depthTexture; U.tF.value = cerca > 0 ? P.fa.texture : null; U.uFoc.value.set(L.focus || 10, cam.near, cam.far); }
     P.comp.uniforms.tC.value = P.main.texture; P.comp.uniforms.tB.value = P.a.texture; r.toneMapping = tm; pass(P.comp, null, cam); };
-  P.dispose = () => { [P.main, P.a, P.b, P.fa, P.fb].forEach(t => t.dispose()); [P.bright, P.blur, P.halo, P.comp].forEach(m => m.dispose()); quad.geometry.dispose(); };
+  P.dispose = () => { [P.main, P.a, P.b, P.fa, P.fb].forEach(t => t.dispose()); [P.bright, P.blur, P.halo, P.fondo, P.vertical, P.comp].forEach(m => m.dispose()); quad.geometry.dispose(); };
   return P; };
 
 // ---------- personajes: luz de contorno (rim) cálida, como figuras de juguete ----------
 // Aspecto de peluche (pedido de Mario 2026-12-17): mate, sin brillo, felpa suave con borde aterciopelado;
 // los pájaros con plumitas en escamas y los animales con pelito. Va siempre (no depende del botón ✨).
 L.PLUSH = { feather: ['tengu', 'grulla', 'fenix'], fur: ['kitsune', 'neko', 'inoshishi', 'komaa', 'komaun', 'tanuki', 'mono'], none: ['buda'], silk: ['geisha', 'yukata'], scale: ['ryu', 'kappa'] };
-const PLUSH_V = 'varying vec3 vPO;\n', PLUSH_F = `varying vec3 vPO; uniform float uPS;
-float h3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
-  return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
-// plumitas: filas de escamas redondas que bajan como plumas
-float feath(vec3 p){ vec2 q = vec2(atan(p.x, p.z) * 3.4, p.y * 11.0); float row = floor(q.y); q.x += mod(row, 2.) * .5; vec2 c = fract(q) - vec2(.5, .15); return 1. - smoothstep(.25, .62, length(c * vec2(1., 1.25))); }
+// Una muestra de 256 px para todo el reparto. Rojo = mechones, verde =
+// plumas solapadas, azul = urdimbre. Son datos lineales, no una foto.
+// La semilla propia evita cambiar la secuencia aleatoria de la partida.
+let muestra;
+const tejido = () => {
+  if (muestra) return muestra;
+  const TH = T(), cv = document.createElement('canvas'), N = 256;
+  cv.width = cv.height = N;
+  const g = cv.getContext('2d', { willReadFrequently: true });
+  let seed = 9173;
+  const rnd = () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296);
+  g.fillStyle = '#808080'; g.fillRect(0, 0, N, N);
+  // Una mecha se abre en varios pelos con una punta común. Repetir
+  // los que atraviesan el borde permite envolver hasta las orejas.
+  for (let i = 0; i < 470; i++) {
+    const x = rnd() * N, y = rnd() * N;
+    const largo = 11 + 30 * rnd(), dx = 3 * Math.sin(x * Math.PI / 32) + rnd() * 7 - 3.5;
+    const claro = rnd() > .48;
+    for (let j = -2; j <= 2; j++) {
+      const ancho = 1 + rnd() * 2.6, fin = largo * (.7 + rnd() * .4);
+      g.fillStyle = (j === -2 ? !claro : claro) ? '#ffffff63' : '#00000052';
+      for (const u of [x, x + (x < 16 ? N : -N)]) {
+        if (u < -16 || u > N + 16) continue;
+        for (let v = y; v > -fin; v -= N) {
+          g.beginPath(); g.moveTo(u + j * 3, v);
+          g.quadraticCurveTo(u + j * 2 + dx, v + fin * .42, u + dx + j, v + fin);
+          g.quadraticCurveTo(u + j * 2 + dx + ancho, v + fin * .50, u + j * 3, v);
+          g.fill();
+        }
+      }
+    }
+  }
+  const pixels = g.getImageData(0, 0, N, N), data = pixels.data;
+  const wave = new Float32Array(16);
+  for (let i = 0; i < 16; i++) wave[i] = Math.cos(Math.PI * i / 8);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = (y * N + x) * 4;
+    // Dos hileras alternadas. Curva de la punta, cañón, barbas y
+    // sombra de la hilera anterior. La escama usa la misma forma, más fina.
+    let v = y / 32, row = Math.floor(v);
+    let u = (x + 32 * (row & 1)) % 64 / 32 - 1;
+    if (v - row > 1 - u * u * .4) { row++; u += u < 0 ? 1 : -1; }
+    const punta = 1 - u * u * .4 - (v - row);
+    const barbas = wave[(y * 2 + Math.round(Math.abs(u) * 18)) & 15];
+    data[i + 1] = 144 - 46 * Math.abs(u) + (Math.abs(u) < .055 ? 26 : 0)
+      + 12 * barbas - 67 * Math.max(0, 1 - punta * 8) + 12 * Math.max(0, 1 - Math.abs(punta - .21) * 6);
+    // Una pasada por arriba y otra por debajo.
+    const a = wave[x & 15], b = wave[y & 15];
+    data[i + 2] = 128 + 49 * Math.max(a, b) + 27 * Math.min(a, b)
+      + 17 * wave[(x + y) & 15] + (rnd() - .5) * 22;
+  }
+  g.putImageData(pixels, 0, 0);
+  muestra = new TH.CanvasTexture(cv);
+  muestra.wrapS = muestra.wrapT = TH.RepeatWrapping || 1000;
+  return muestra;
+};
+// Proyectar desde tres lados en la pose de reposo. La fibra permanece en
+// el mismo sitio al hablar o saltar, también donde se unen las islas UV.
+const PLUSH_V = `varying vec3 vPO, vFibra;
+uniform float uPS, uBase;
 `;
+const PLUSH_F = `varying vec3 vPO, vFibra;
+uniform sampler2D uTejido;
+uniform float uDensidad, uPiel;
+`;
+const detalle = `#include <map_fragment>
+ {
+   vec3 P = vPO * uDensidad;
+   // Los mipmaps de la muestra filtran la trama fina al alejar la cámara.
+   // No hay atan ni cortes en los polos ni al dar la vuelta a la figura.
+   vec3 hilo = texture2D(uTejido, P.zy).rgb * vFibra.x
+             + texture2D(uTejido, P.xz).rgb * vFibra.y
+             + texture2D(uTejido, P.xy).rgb * vFibra.z - .5;
+   float luz = dot(diffuseColor.rgb, vec3(.25, .62, .13));
+   float claro = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
+   float oscuro = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
+   float tejido = hilo.b;
+   float relieve = 0.;
+   if (uPK == 3.) {
+     // Mechones cortos y mates. Reducir el relieve en la nariz y los ojos.
+     float pelo = smoothstep(.008, .085, luz);
+     relieve = hilo.r * (.24 + .39 * pelo);
+   } else if (uPK == 2.) {
+     float pluma = 1. - .47 * smoothstep(.30, .64, claro - oscuro);
+     if (uPiel > .5) pluma *= 1. - smoothstep(.14, .48, luz);
+     else pluma *= 1. - .75 * smoothstep(.15, .45, diffuseColor.g - diffuseColor.b);
+     relieve = mix(.19 * tejido, .88 * hilo.g + .26 * hilo.r, pluma);
+   } else if (uPK == 4.) {
+     float escama = smoothstep(.04, .22, diffuseColor.g - diffuseColor.r);
+     relieve = mix(.09 * hilo.r, .46 * hilo.g, escama);
+   } else {
+     // No proyectar costuras sobre las caras o las manos. La transición
+     // se calcula con la altura del modelo y con los tonos de piel.
+     float piel = smoothstep(.06, .24, diffuseColor.r - diffuseColor.b)
+       * smoothstep(.17, .42, diffuseColor.g) * smoothstep(.10, .30, diffuseColor.r);
+     float tela = (1. - smoothstep(uPiel - .08, uPiel + .09, vPO.y)) * (1. - piel);
+     relieve = mix(.065 * hilo.r, tejido * (uPK == 5. ? .50 : .37), tela);
+   }
+   diffuseColor.rgb *= 1. + relieve;
+ }`;
+// Oclusión de la propia figura en reposo. Nueve pares de proyecciones
+// dan profundidad a los pliegues, orejas y barbilla sin proyectores extra.
+// Sólo se conserva un escalar por vértice, compartido entre las copias.
+function calcularHuecos({p,normals,n,min,max}) {
+  const diagonal = Math.hypot(max.x-min.x,max.y-min.y,max.z-min.z);
+  const c = {x:(min.x+max.x)/2,y:(min.y+max.y)/2,z:(min.z+max.z)/2};
+  const w = 80, steps = 9, depth = new Float32Array(w*w);
+  const back = new Float32Array(w*w), cell = new Uint16Array(n);
+  const z = new Float32Array(n), weights = new Float32Array(n);
+  const data = new Float32Array(n), scale = (w-2)/diagonal;
+
+  for (let j=0; j<steps; j++) {
+    // Sobre una semiesfera. El mismo plano sirve para el lado contrario.
+    const t = 2.399963*j, a = Math.cos(t), b = Math.sin(t);
+    const y = (j+.5)/steps, r = Math.sqrt(1-y*y);
+    const dx = a*r, dz = b*r;
+    depth.fill(-w); back.fill(w);
+    for (let i=0; i<n; i++) {
+      const X = (p[3*i+0]-c.x)*scale, Y = (p[3*i+1]-c.y)*scale, Z = (p[3*i+2]-c.z)*scale;
+      const u = (w/2+b*X-a*Z)|0, v = (w/2+r*Y-y*(a*X+b*Z))|0;
+      const d = dx*X+y*Y+dz*Z, h = v*w+u;
+      cell[i] = h; z[i] = d;
+      if (d>depth[h]) depth[h] = d;
+      if (d<back[h]) back[h] = d;
+    }
+    for (let i=0; i<n; i++) {
+      const dot = dx*normals[3*i+0]+y*normals[3*i+1]+dz*normals[3*i+2];
+      const h = cell[i], gap = dot>0 ? depth[h]-z[i] : z[i]-back[h];
+      // Tolerancia proporcional a la pendiente para evitar bandas en las mejillas.
+      const facing = Math.abs(dot);
+      weights[i] += facing;
+      data[i] += facing*Math.max(0,Math.min(1,(gap*facing-1)*.69));
+    }
+  }
+  for (let i=0; i<n; i++) data[i] = Math.min(.82, data[i]/(weights[i] || 1));
+  // Suavizado espacial en coordenadas de reposo. Incluye los duplicados
+  // a ambos lados de una costura UV, aunque no compartan triángulos.
+  const side = 44, step = (side-4)/diagonal;
+  const sums = new Float32Array(side**3), counts = new Uint16Array(side**3);
+  const ids = new Uint32Array(n);
+  for (let i=0; i<n; i++) {
+    const a = ((p[3*i+0]-min.x)*step)|0, b = ((p[3*i+1]-min.y)*step)|0;
+    const d = ((p[3*i+2]-min.z)*step)|0;
+    const id = 1+a+side*(1+b+side*(1+d));
+    ids[i] = id; sums[id] += data[i]; counts[id]++;
+  }
+  for (let i=0; i<n; i++) {
+    const id = ids[i];
+    let s = sums[id]*2, m = counts[id]*2;
+    for (let f=1; f<=side*side; f*=side) {
+      s += sums[id-f]+sums[id+f]; m += counts[id-f]+counts[id+f];
+    }
+    data[i] = .12*data[i]+.88*s/m;
+  }
+  return data;
+}
+const relieves = new Map(), pendientes = new Map();
+let taller, cerrar, sinTaller = false;
+const detener = () => { taller?.terminate(); taller = null; };
+function relieveDe(g,k) {
+  const pos = g.attributes.position, nor = g.attributes.normal;
+  if (sinTaller || !window.Worker || !pos || !nor || pos.count<1000 || nor.count!==pos.count) return;
+  const box = g.boundingBox, n = pos.count;
+  const key = k+'/'+n+'/'+box.min.y+'/'+box.max.x;
+  const attr = new (T().Float32BufferAttribute)(relieves.get(key) || n,1);
+  g.setAttribute('fzHueco',attr);
+  const level = {value:relieves.has(key) ? 1 : 0};
+  if (level.value) return level;
+  const ready = data => {
+    attr.array.set(data); attr.needsUpdate = true;
+    // Entrada breve para evitar un cambio de color brusco si se ve el
+    // personaje mientras se termina de calcular su primer retrato.
+    const t = performance.now();
+    function fade() {
+      level.value = Math.min(1,(performance.now()-t)/160);
+      if (level.value < 1) requestAnimationFrame(fade);
+    }
+    requestAnimationFrame(fade);
+  };
+  if (pendientes.has(key)) { pendientes.get(key).push(ready); return level; }
+  function fallback() {
+    sinTaller = true; pendientes.clear(); detener();
+  }
+  try {
+    clearTimeout(cerrar);
+    if (!taller) {
+      const src = 'onmessage=({data})=>{const r=('+calcularHuecos+')(data);postMessage([data.key,r],[r.buffer])}';
+      const url = URL.createObjectURL(new Blob([src],{type:'text/javascript'}));
+      try { taller = new Worker(url); } finally { URL.revokeObjectURL(url); }
+      taller.onerror = fallback;
+      taller.onmessage = ({data:[id,result]}) => {
+        if (relieves.size>=24) relieves.delete(relieves.keys().next().value);
+        relieves.set(id,result);
+        const batch = pendientes.get(id);
+        pendientes.delete(id);
+        if (batch) for (const notify of batch) notify(result);
+        if (!pendientes.size) cerrar = setTimeout(detener,1800);
+      };
+    }
+    // Sólo datos geométricos. Nunca transferir los búferes de la figura.
+    const p = new Float32Array(n*3), normals = new Float32Array(n*3);
+    for (let i=0; i<n; i++) {
+      p[3*i] = pos.getX(i); p[3*i+1] = pos.getY(i); p[3*i+2] = pos.getZ(i);
+      normals[3*i] = nor.getX(i); normals[3*i+1] = nor.getY(i); normals[3*i+2] = nor.getZ(i);
+    }
+    pendientes.set(key,[ready]);
+    taller.postMessage({key,p,normals,n,min:box.min,max:box.max},[p.buffer,normals.buffer]);
+  } catch (_) { fallback(); }
+  return level;
+}
+// La selección y los retratos comparten materiales con el tablero. Restaurar
+// las uniformes incluso si el navegador interrumpe el render del retrato.
+L.retrato = fn => {
+  const r = L.rim.value, n = night.value;
+  try { L.rim.value = L.on ? 1 : 0; night.value = 0; return fn(); }
+  finally { L.rim.value = r; night.value = n; }
+};
+// Enseñas propias. Coordenadas en la malla de reposo de cada traje
+// (lateral, altura, fondo y tamaño, en milésimas de la altura total).
+const insignias = {
+  neko: [376,447,131,1], kodama: [355,419,39,.8],
+  komaa: [345,418,77,.62], komaun: [348,340,82,.65], kitsune: [246,394,104,.63]
+};
+function broche(k, m) {
+  const TH = T(), g = m.geometry, sk = m.skeleton;
+  const box = new TH.Box3().setFromBufferAttribute(g.attributes.position);
+  if (!sk || !box || !g.attributes.skinWeight || !g.attributes.skinIndex) return;
+  const [x,y,z,size] = insignias[k], unit = (box.max.y-box.min.y)/1000;
+  const anchor = new TH.Vector3(box.min.x+x*unit,box.min.y+y*unit,box.max.z-z*unit);
+  // Usar el hueso dominante justo bajo la insignia. Evita duplicar el
+  // esqueleto o buscar la posición de la tela en cada fotograma.
+  const {position,skinIndex,skinWeight} = g.attributes;
+  const v = new TH.Vector3(), N = new TH.Vector3();
+  let nearest = Infinity, at = 0;
+  for (let i=0;i<position.count;i++) {
+    const d = v.fromBufferAttribute(position,i).distanceToSquared(anchor);
+    if (d < nearest) { nearest = d; at = i; }
+  }
+  if (nearest > (unit*36)**2) return;
+  let idx = 0, weight = 0;
+  for (let i=0;i<4;i++) {
+    const w = skinWeight.getComponent(at,i);
+    if (w>weight) { weight = w; idx = skinIndex.getComponent(at,i); }
+  }
+  const bone = sk.bones[idx];
+  if (!bone || !weight) return;
+  const pos = [], normals = [], colors = [], indices = [];
+  const rgb = new TH.Color(), shape = new TH.Object3D();
+  // Conservar normales suaves y unir todas las piezas, incluidos los
+  // bordes esmaltados, para emitir una sola llamada por personaje.
+  const part = (geo,color,px,py,pz,sx,sy,sz,angle=0,tilt=0) => {
+    const a = geo.attributes.position, n = geo.attributes.normal, first = pos.length/3;
+    shape.position.set(px,py,pz); shape.rotation.set(tilt,0,angle,'ZXY'); shape.scale.set(sx,sy,sz);
+    shape.updateMatrix(); rgb.setHex(color);
+    for (let i=0;i<a.count;i++) {
+      v.fromBufferAttribute(a,i).applyMatrix4(shape.matrix);
+      N.fromBufferAttribute(n,i).divide(shape.scale).normalize().applyQuaternion(shape.quaternion);
+      pos.push(v.x,v.y,v.z); normals.push(N.x,N.y,N.z);
+      const f = .87+.15*N.y+.09*N.z;
+      colors.push(rgb.r*f,rgb.g*f,rgb.b*f);
+    }
+    for (let i=0;i<geo.index.count;i++) indices.push(first+geo.index.getX(i));
+  };
+  const pearl = new TH.SphereGeometry(1,12,8), bud = new TH.SphereGeometry(1,8,5);
+  const ring = new TH.TorusGeometry(1,.104,6,24);
+  const brass = 0xd36b22, gold = 0xffbd39, shine = 0xffed8a, silk = 0xdb1a3f;
+  if (k==='neko') {
+    // Lazo de festival con dos vueltas, nudo y cascabel de latón.
+    for (const s of [-1,1]) {
+      part(bud,0xa81136,s*59,-14,2,47,17,9,-s*.44);
+      part(pearl,silk,s*56,7,4,48,28,15,s*.23);
+      part(bud,0x9b1337,s*51,9,17,33,11,5,s*.30);
+      part(bud,0xff4a49,s*54,20,13,43,10,6,s*.23);
+      part(bud,gold,s*76,18,18,3,20,3,s*.24);
+    }
+    part(pearl,silk,0,5,22,24,23,19);
+    part(ring,gold,0,-19,35,16,18,14);
+    part(pearl,gold,0,-62,38,40,39,40);
+    part(ring,brass,0,-60,38,41,41,34,0,Math.PI/2);
+    part(ring,shine,0,-58,38,40,40,30,0,Math.PI/2);
+    part(bud,0x582129,0,-78,74,6,6,3);
+    part(bud,0x582129,0,-86,68,2.3,11,2,0,.84);
+    part(bud,shine,-14,-44,70,8,5,2,.54);
+  } else if (k==='kodama') {
+    // Una flor de ciruelo con dos hojas, una lavada por el sol.
+    for (const s of [-1,1]) {
+      part(pearl,s===1 ? 0x48a639 : 0x23734c,s*44,17,14,44,19,9,s*.42);
+      part(bud,0xb9e454,s*46,18,23,31,2.5,2,s*.42);
+    }
+    for (let i=0;i<5;i++) {
+      const a=i*Math.PI*.4;
+      part(pearl,0xfff3d8,28*Math.sin(a),28*Math.cos(a),26,20,25,12,-a);
+      part(bud,0xff9693,17*Math.sin(a),17*Math.cos(a),37,9,15,4,-a);
+    }
+    part(pearl,gold,0,0,43,14,14,11);
+  } else {
+    // Pareja de guardianes, sol y luna. El zorro lleva una flor de arroz.
+    const sun = k==='komaa', moon = k==='komaun';
+    part(pearl,brass,0,0,-18,69,69,32);
+    part(pearl,sun ? 0xb91936 : moon ? 0x304086 : 0x087572,0,0,1,58,58,19);
+    part(ring,gold,0,0,6,60,60,60);
+    if (sun) {
+      for (let i=0;i<8;i++) {
+        const a=i*Math.PI/4;
+        part(bud,gold,37*Math.cos(a),37*Math.sin(a),18,11,5,5,a);
+      }
+      part(pearl,shine,0,0,22,22,22,8);
+    } else if (moon) {
+      part(pearl,shine,-7,0,19,36,36,7);
+      part(pearl,0x304086,8,8,23,30,30,6);
+      part(bud,shine,17,7,30,5,11,3);
+      part(bud,shine,17,7,30,11,5,3);
+    } else {
+      for (let i=0;i<3;i++) {
+        const a=i*Math.PI*2/3;
+        part(pearl,shine,22*Math.sin(a),22*Math.cos(a),20,14,24,6,-a);
+      }
+      part(bud,0xf57826,0,0,26,10,10,6);
+    }
+  }
+  const art = new TH.BufferGeometry();
+  art.setAttribute('position',new TH.Float32BufferAttribute(pos,3));
+  art.setAttribute('normal',new TH.Float32BufferAttribute(normals,3));
+  art.setAttribute('color',new TH.Float32BufferAttribute(colors,3));
+  art.setIndex(indices);
+  const transform = new TH.Matrix4();
+  transform.scale(v.setScalar(size*unit)); transform.setPosition(anchor);
+  transform.premultiply(m.bindMatrix).premultiply(sk.boneInverses[idx]);
+  art.applyMatrix4(transform);
+  const pin = new TH.Mesh(art,new TH.MeshStandardMaterial({vertexColors:true,roughness:.55,metalness:.06}));
+  pin.name = 'broche-'+k; pin.material.userData.rim=1; pin.frustumCulled=false;
+  bone.add(pin);
+}
+
 L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.userData.lookDressed) { const k = obj.userData.pj || '', kind = localStorage.kFzPlush === '0' || L.PLUSH.none.includes(k) ? 0 : L.PLUSH.feather.includes(k) ? 2 : L.PLUSH.fur.includes(k) ? 3 : L.PLUSH.scale.includes(k) ? 4 : L.PLUSH.silk.includes(k) ? 5 : 1;
   obj.traverse(o => { if (!o.isMesh || !o.material?.isMeshStandardMaterial || o.userData.cara || o.material.userData.rim) return; const m = o.material; m.userData.rim = 1;
-    let sc = 1; try { o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox; sc = 1 / Math.max(1e-4, b.max.y - b.min.y); } catch (e) { }
+    let sc = 1, base = 0; try { o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox; sc = 1 / Math.max(1e-4, b.max.y - b.min.y); base = -b.min.y * sc; } catch (e) { }
     // Cada modelo comparte un acabado dominante. El tejido admite un reflejo
     // más definido, las plumas uno intermedio y el pelo dispersa más la luz.
+    const densidad = [0, 5.1, 4.25, 4.10, 6.8, 6.4][kind];
+    const piel = kind === 2 ? (k === 'tengu' ? 1 : 0) : k === 'geisha' || k === 'yukata' ? .52 : k === 'zumian' ? .27 : .45;
     if (kind) { m.roughness = [0, .85, .87, .98, .74, .78][kind]; m.metalness = 0; if ('specularIntensity' in m) m.specularIntensity = 0; m.envMapIntensity = 0; }
+    const volumen = k && k !== 'tanuki' && k !== 'hakuryu' && o.isSkinnedMesh &&
+      localStorage.kFzVolumen !== '0' && localStorage.kFzPlush !== '0' && relieveDe(o.geometry,k);
     const fill = kind === 1 ? '(.074 + .08 * uNight)' :
       kind === 3 ? '(.024 + .066 * uNight) * shadow' : '(.024 + .14 * uNight) * shadow';
-    m.onBeforeCompile = (sh) => { sh.uniforms.uRim = L.rim; sh.uniforms.uNight = night; sh.uniforms.uPS = { value: sc };
-      if (kind) { sh.vertexShader = PLUSH_V + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vPO = position;');
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uRim = L.rim; sh.uniforms.uNight = night;
+      if (kind) {
+        sh.uniforms.uPS = { value: sc }; sh.uniforms.uBase = { value: base };
+        sh.uniforms.uDensidad = { value: densidad }; sh.uniforms.uPiel = { value: piel };
+        sh.uniforms.uTejido = { value: tejido() };
+        sh.vertexShader = PLUSH_V + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        vPO = position * uPS;
+        vPO.y += uBase;
+        ${kind === 3 ? 'vPO.xz *= 1. + .21 * vPO.y;' : ''}
+        vFibra = normal * normal;`);
         // La clave del programa ya distingue estos materiales. Con una
         // constante GLSL se descartan las ramas de los otros acabados.
         sh.fragmentShader = `const float uPK = ${kind}.0;\n` + PLUSH_F + sh.fragmentShader
-          .replace('#include <map_fragment>', `#include <map_fragment>
- { vec3 P = vPO * uPS;
-   // Promediar las fibras menores que un píxel evita que centelleen al alejarse.
-   float footprint = max(length(dFdx(P)), length(dFdy(P)));
-   float detail = 1. - smoothstep(.002, .009, footprint);
-   float fib = .5;
-   if (footprint < .025) fib = mix(.5, n3(P * 82.), 1. - smoothstep(.008, .025, footprint));
-   if (detail > .01) fib = mix(fib, n3(P * 205.), .57 * detail);
-   float tone = .91 + .18 * fib;
-   // Pelo corto agrupado en mechones, anclado a la posición de reposo.
-   if (uPK == 3.) {
-     vec3 pelo = P * vec3(105., 38., 105.);
-     pelo.xz += (fib - .5) * .65;
-     float hebra = n3(pelo);
-     tone = 1. + (.225 * (hebra - .5) + .18 * (fib - .5)) * (1. - smoothstep(.006, .022, footprint));
-   }
-   if (uPK == 4.) tone *= mix(.975 + .05 * feath(P * 2.4), 1., smoothstep(.009, .035, footprint));
-   if ((uPK == 1. || uPK == 5.) && detail > .01) {
-     vec2 trama = sin(P.xy * (uPK == 5. ? 490. : 340.));
-     tone += .055 * trama.x * trama.y * detail;
-   }
-   if (uPK > 1.5 && uPK < 2.5) {
-     float f = mix(feath(P), .5, smoothstep(.015, .06, footprint));
-     tone *= .79 + .21 * f; diffuseColor.rgb += .025 * f;
-   }
-
-   diffuseColor.rgb *= tone; }`)
+          .replace('#include <map_fragment>', detalle)
           .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = roughness;')
           .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = 0.0;'); }
+      if (volumen) {
+        sh.uniforms.uLabrado = volumen;
+        sh.vertexShader = 'uniform float uLabrado; attribute float fzHueco; varying float vHueco;\n' +
+          sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vHueco = fzHueco*uLabrado;');
+        sh.fragmentShader = 'varying float vHueco;\n'+sh.fragmentShader;
+      }
       sh.fragmentShader = 'uniform float uRim, uNight;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
         {
           ${kind ? `// Difundir el reflejo de la superficie sin atenuar el color pintado.
@@ -202,28 +747,41 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
           vec3 bounce = mix(suelo, cielo, sky);
           vec3 rim = mix(vec3(1., .88, .67), vec3(.58, .78, 1.), uNight);
           float shadow = 1. - smoothstep(.06, .72, lo);
-          outgoingLight += uRim * base * bounce * (.17 + .21 * uNight) * shadow;
+          outgoingLight += uRim * base * bounce * (.22 + .22 * uNight) * shadow;
           // Pelusa a contraluz o ribete de seda. Se atenúa sobre colores
           // oscuros para conservar el dibujo de ojos y costuras.
           ${kind === 3 || kind === 5 ? `float borde = edge * edge;
-          outgoingLight += uRim * rim * base * borde * ${kind === 3 ? '(.20 + .17 * sky)' : '(.08 + .13 * sky)'};` : ''}
+          outgoingLight += uRim * rim * base * borde * ${kind === 3 ? '(.21 + .20 * sky)' : '(.08 + .15 * sky)'};` : ''}
           // La luz de borde se concentra arriba. Evitar el velo uniforme
           // sobre la tela oscura y recuperar los medios tonos de noche.
-          ${kind ? `outgoingLight += uRim * rim * edge * edge * (.055 + ${kind === 3 ? '.65' : '.72'} * sky) * (.22 + .78 * base);
+          ${kind ? `outgoingLight += uRim * rim * edge * edge * (.055 + ${kind === 3 ? '.57' : '.72'} * sky) * (.085 + .915 * sqrt(base));
           outgoingLight += base * ${fill};` :
           'outgoingLight += uRim * rim * edge * edge * (.12 + .62 * sky) * (.27 + .73 * base);'}
+          ${volumen ? `          // Rebote frío en los huecos, luz de estudio arriba a la izquierda.
+          // El tinte conserva la lectura de los tonos oscuros al anochecer.
+          float oc = smoothstep(.018,.76,vHueco);
+          vec3 key = normalize(vec3(-.58,.74,.43));
+          float giro = dot(normal,key);
+          float luz = smoothstep(-.54,.96,giro);
+          vec3 penumbra = mix(vec3(.68,.68,.83),vec3(.64,.71,.92),uNight);
+          vec3 foco = mix(vec3(1.27,1.17,1.07),vec3(1.01,1.09,1.26),uNight);
+          outgoingLight *= mix(penumbra,foco,luz);
+          outgoingLight *= mix(vec3(1.),vec3(.43,.40,.53),oc);
+          float filo = smoothstep(.30,.98,edge)*(.28+.72*sky)*(1.-oc);
+          outgoingLight += (vec3(.075)+base*.30)*filo*mix(vec3(.73,.88,1.),rim,luz);
+` : ''}
         }
         #include <opaque_fragment>`); };
-    m.customProgramCacheKey = () => 'fzrebote' + kind; m.needsUpdate = true; }); obj.userData.lookDressed = 1; }
+    m.customProgramCacheKey = () => 'fzfibra' + kind + (volumen ? 's' : ''); m.needsUpdate = true; });
+  if (insignias[k] && localStorage.kFzBroche !== '0') {
+    let model;
+    obj.traverse(o => { if (!model && o.isSkinnedMesh) model = o; });
+    if (model) broche(k,model);
+  }
+  obj.userData.lookDressed = 1; }
   if (!blob || obj.userData.blob) return;
-  // sombra de contacto suave (oscurece el piso justo debajo, como oclusión ambiental)
-  const bl = new TH.Mesh(new TH.PlaneGeometry(1.7, 1.7), new TH.MeshBasicMaterial({ map: L.blob || (L.blob = blobTex()), transparent: true, depthWrite: false, toneMapped: false }));
-  // Una sombra más difusa para el vuelo. Los personajes en tierra
-  // comparten el mismo plano, ajustado al ancho del cuerpo.
-  const ancho = Math.min(1.18, Math.max(.72, (obj.userData.w || 1.16) / 1.16));
-  bl.scale.set(ancho, ancho * .89, 1);
-  if (obj.userData.flyer) bl.material.opacity = .48;
-  bl.rotation.x = -Math.PI / 2; bl.position.y = .035; bl.renderOrder = -1; bl.userData.lookBlob = 1; obj.add(bl); obj.userData.blob = bl; };
+  piesDe(obj);
+};
 
 // ---------- vida procedural: inclinarse al moverse, respirar quieto, aplastarse al caer ----------
 const juice = (o, dt, t, on) => { const U = o.userData;
@@ -280,16 +838,18 @@ L.attach = (st) => { if (st.lk) return st.lk; const TH = T(); let P = null;
       buenas = 0;
     }
   };
+  const sombra = contactos(st);
   const A = st.lk = { failed: false,
     active: () => L.on && st.s && !st.render2, // tablero y minijuegos (pedido de Mario); la pantalla dividida queda sin posproceso
     frame: (dt, t) => { const on = A.active(); night.value = nightWeight(st.s); L.rim.value += ((L.on ? 1 : 0) - L.rim.value) * Math.min(1, dt * 6);
-      (A.objs || []).forEach(o => { if (o.userData.blob) o.userData.blob.visible = on && st.s === o.parent; if (o.parent) juice(o, dt, t, on && st.s === o.parent); });
+      (A.objs || []).forEach(o => { if (o.parent) juice(o, dt, t, on && st.s === o.parent); });
+      sombra.frame(on);
       const sun = st.s.userData.sun; if (sun && sun.shadow) { const sc = sun.shadow.camera, d = st.cam.position.distanceTo(st.camAt), hw = on ? Math.ceil(Math.max(9, Math.min(26, d * .85)) / 2.5) * 2.5 : 26; /* en pasos: si cambia cada cuadro, la sombra «tiembla» */
         if (Math.abs(sc.right - hw) > .5) { sc.left = sc.bottom = -hw; sc.right = sc.top = hw; sc.updateProjectionMatrix(); } sun.shadow.normalBias = on ? .02 : 0; sun.shadow.radius = on ? 3 : 1; }
       if (!A.failed) ajustar(on && !st.noLk);
     },
     render: (r, s, cam) => { if (!A.active() || A.failed) return false; try { L.focus = cam.position.distanceTo(st.camAt); L.dofK = () => st.dofOff || st.render2 ? 0 : (st.dofK != null ? st.dofK : G.FZ_CURM ? .55 : 1); if (!P) P = post(r); if (!P) { A.failed = true; return false; } P.render(s, cam); return true; } catch (e) { console.warn('FZ_LOOK', e); A.failed = true; try { r.setRenderTarget(null); } catch (_) { } return false; } },
     track: (o) => { L.dress(o); (A.objs = A.objs || []).push(o); },
-    dispose: () => { try { P && P.dispose(); } catch (e) { } } };
+    dispose: () => { try { sombra.dispose(); P && P.dispose(); } catch (e) { } } };
   return A; };
 })();

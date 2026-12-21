@@ -113,6 +113,83 @@
       const d = [p.x - (b[0] - m), (b[1] + m) - p.x, p.z - (b[2] - m), (b[3] + m) - p.z, (top - p.y) * 1.6], k = d.indexOf(Math.min(...d)); // subir cuesta un poco más: prefiere rodear
       if (k === 0) p.x = b[0] - m; else if (k === 1) p.x = b[1] + m; else if (k === 2) p.z = b[2] - m; else if (k === 3) p.z = b[3] + m; else p.y = top; moved = true; } return moved; };
 
+  // El dibujo sigue al dragón incluso cuando el cuerpo cambia de dirección.
+  // Coordenadas del centro del lomo (y,z) medidas en la pose de reposo.
+  // Acumular el recorrido evita estirar las escamas en la curva del cuello.
+  function escamas(R) {
+    const eje = [[.029,.606],[-.042,.617],[-.112,.642],[-.15,.628],[-.167,.582],
+      [-.165,.47],[-.14,.34],[-.15,.26],[-.173,.17],[-.194,.1],[-.22,.01],
+      [-.232,-.09],[-.247,-.18],[-.277,-.31],[-.296,-.4],[-.303,-.5],[-.29,-.62],[-.26,-.73]];
+    let largo = 0;
+    const tramos = eje.slice(1).map(([y,z],j) => {
+      const [a,b] = eje[j], dy = y-a, dz = z-b, d = Math.hypot(dy,dz);
+      largo += d;
+      return { a, b, dy: dy/d, dz: dz/d, d, inicio: largo-d };
+    });
+    const uv = new Float32Array(R.n*4);
+    for (let i=0; i<R.n; i++) {
+      const x = Math.abs(R.pos[3*i]), y = R.pos[3*i+1], z = R.pos[3*i+2];
+      let dist = Infinity, s = 0, alto = 0;
+      for (let j=0; j<tramos.length; j++) {
+        const t = tramos[j], a = y-t.a, b = z-t.b;
+        const l = Math.max(0, Math.min(t.d, a*t.dy + b*t.dz));
+        const da = a-l*t.dy, db = b-l*t.dz, r = da*da + db*db;
+        if (r < dist) {
+          dist = r; alto = -da*t.dz + db*t.dy; s = t.inicio+l;
+        }
+      }
+      const ang = Math.atan2(x, alto);
+      uv[i*4] = s * (16 + 3*s);
+      uv[i*4+1] = ang * 2.45;
+      uv[i*4+2] = smooth(s/.08) * smooth((largo-s)/.17) * smooth((2.66-ang)/.63)
+        * smooth((.109-Math.sqrt(dist+x*x))/.046);
+      uv[i*4+3] = smooth((.055-Math.hypot(z-.739,y-.101,x-.047))/.028);
+    }
+    const L = R.legs;
+    if (L) for (let j=0; j<L.idx.length; j++) uv[4*L.idx[j]+2] *= 1 - smooth(L.w[j]*2.8);
+    return new (T().Float32BufferAttribute)(uv, 4);
+  }
+  const nacar = mat => {
+    mat.userData.rim = 1;
+    mat.customProgramCacheKey = () => 'hakuNacar1';
+    mat.onBeforeCompile = sh => {
+      sh.vertexShader = 'attribute vec4 placa; varying vec4 vPlaca;\n' + sh.vertexShader
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n vPlaca = placa;');
+      sh.fragmentShader = 'varying vec4 vPlaca;\n' + sh.fragmentShader
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          vec3 tinta = diffuseColor.rgb;
+          float oro = smoothstep(.06,.26,tinta.r-tinta.b);
+          float marfil = (1.-oro) * smoothstep(.18,.69,tinta.g);
+          float placaViva = vPlaca.z * marfil;
+          // Bordes de media luna, filtrados antes de que se vuelvan subpíxel.
+          vec2 ancho = fwidth(vPlaca.xy);
+          float detalle = placaViva * (1.-smoothstep(.15,.47,max(ancho.x,ancho.y)));
+          // Dos filas intercaladas. Cada escama termina en el centro de la
+          // anterior, dejando un borde dorado sobre la sombra azul.
+          float y0 = fract(vPlaca.y) - .5;
+          float y1 = abs(y0) - .5;
+          vec2 lado = vec2(y0,y1);
+          vec2 arco = vPlaca.x + vec2(.0,.5) + 2. * lado * lado;
+          vec2 juntaD = abs(fract(arco)-.5);
+          vec2 filoD = abs(fract(arco+.084)-.5);
+          float aa = .022 + .35 * min(.5, ancho.x + ancho.y);
+          float junta = 1.-smoothstep(.006,.04+aa,min(juntaD.x,juntaD.y));
+          float filo = 1.-smoothstep(.006,.065+aa,min(filoD.x,filoD.y));
+          tinta *= mix(vec3(1.),vec3(.72,.93,1.09),placaViva);
+          tinta *= 1. - vec3(.44,.31,.18) * junta * detalle;
+          tinta += vec3(.27,.18,.09) * filo * detalle;
+          float amber = oro * (1.-vPlaca.w);
+          tinta *= mix(vec3(1.),vec3(1.22,.82,.60),amber);
+          tinta += vec3(.08,.032,.009)*amber;
+          diffuseColor.rgb = tinta;`)
+        .replace('#include <opaque_fragment>', `
+          float halo = 1.-saturate(dot(normal,geometryViewDir));
+          outgoingLight += halo * halo * mix(vec3(.085,.16,.23),vec3(.25,.092,.012),oro);
+          outgoingLight += vPlaca.w * (vec3(.29,.18,.05)*smoothstep(.22,.65,tinta.r));
+          #include <opaque_fragment>`);
+    };
+  };
+
   // ---------- el personaje ----------
   const ACT = { jump: 1.3, cheer: 2.6, banzai: 2.6, fist: 2.2, dance: 4, spin: 2, wave: 2, bow: 2.4, fall: 2.2, hurt: 1, dizzy: 2, throw: 1.2, punch: .9, push: 1.4, skip: 2 };
   const mon = async (h = 1.4) => {
@@ -122,8 +199,12 @@
     if (localStorage.kFzPlush !== '0') {
       if (!R.satin) {
         R.satin = R.mat.clone(); R.satin.roughnessMap = null;
-        R.satin.roughness = .78; R.satin.metalness = .04;
+        R.satin.roughness = .86; R.satin.metalness = 0;
+        R.satin.metalnessMap = null;
+        R.placas = escamas(R);
+        nacar(R.satin);
       }
+      mesh.geometry.setAttribute('placa', R.placas);
       mesh.material = R.satin;
     }
     const LEN = h * 2.7, sc = LEN / R.Lm, segL = LEN * (1 - U0) / NB; // largo del dragón (local) y separación de eslabones
@@ -147,11 +228,30 @@
     // El modelo llega sin morphs de mandíbula. Aislar el mentón por
     // coordenadas de reposo, con el mismo peso en ambos lados de las costuras.
     const menton = [];
+    // Filamentos delanteros del GLB, lejos de las cejas y las garras.
+    // Dos giros rígidos con una transición corta en el nacimiento.
+    const bigotes = [[], []];
+    const ondular = localStorage.kFzFirmas !== '0' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (D) for (let i = 0; i < R.n; i++) {
       const x = R.pos[3*i], y = R.pos[3*i+1], z = R.pos[3*i+2];
       const w = smooth((y + .025) / .045) * smooth((z - .64) / .2) * smooth((.10 - y) / .085) * smooth((.135 - Math.abs(x)) / .065);
       if (w > 0) menton.push(i, w);
+      if (ondular && z > .846 && y > .084 && Math.abs(x) > .05)
+        bigotes[x > 0 ? 1 : 0].push(i, smooth((Math.abs(x) - .05) / .034));
     }
+    const ondula = (l, lado) => {
+      if (!l.length) return;
+      const a = lado * (.058 + .028 * activity) * Math.sin(t * 3.8 + lado * .43);
+      const c = Math.cos(a) - 1, s = Math.sin(a);
+      for (let j = 0; j < l.length; j += 2) {
+        const i = l[j], w = l[j+1], ix = i*3;
+        const x = R.pos[ix] - lado*.05, y = R.pos[ix+1] - .09;
+        D.OX[i] = R.OX[i] + w*(c*x-s*y);
+        D.OY[i] = R.OY[i] + w*(s*x+c*y);
+        D.nor[ix] = R.nor[ix] + w*(c*R.nor[ix]-s*R.nor[ix+1]);
+        D.nor[ix+1] = R.nor[ix+1] + w*(s*R.nor[ix]+c*R.nor[ix+1]);
+      }
+    };
     let voz = 0;
     const hablar = dt => {
       const volumen = K.VOZ?.mouth?.('hakuryu') || 0;
@@ -171,9 +271,15 @@
         if (a1) { const c = Math.cos(a1), s = Math.sin(a1), dz = z - pv.hz, dy = y - pv.hy; z = pv.hz + dz * c - dy * s; y = pv.hy + dz * s + dy * c; } // hombro/cadera
         R.dec(x, y, z, i, D); const at = a1 + a2, c = Math.cos(at), s = Math.sin(at), nz = Q0[j3 + 2], ny = Q0[j3 + 1]; D.nor[j3 + 1] = nz * s + ny * c; D.nor[j3 + 2] = nz * c - ny * s; } };
     // chispitas
-    const NS = 26, sp = new Float32Array(NS * 3), sl = new Float32Array(NS), sv = []; for (let i = 0; i < NS; i++) { sl[i] = Math.random(); sv.push(new TH.Vector3()); }
-    const sg = new TH.BufferGeometry(); sg.setAttribute('position', new TH.Float32BufferAttribute(sp, 3));
-    const pts = new TH.Points(sg, new TH.PointsMaterial({ size: h * .09, map: glowTex(), color: 0xffe7a0, transparent: true, depthWrite: false, blending: TH.AdditiveBlending, sizeAttenuation: true })); pts.frustumCulled = false; g.add(pts);
+    const NS = 26, sl = new Float32Array(NS), sv = [];
+    for (let i = 0; i < NS; i++) { sl[i] = Math.random(); sv.push(new TH.Vector3()); }
+    const sg = new TH.BufferGeometry();
+    // Float32BufferAttribute copia los datos. Escribir en el array de entrada
+    // acumulaba todas las chispas en un punto blanco bajo el dragón.
+    sg.setAttribute('position', new TH.Float32BufferAttribute(NS*3, 3));
+    sg.setAttribute('color', new TH.Float32BufferAttribute(NS*3, 3));
+    const sp = sg.attributes.position.array, luz = sg.attributes.color.array, cara = new TH.Vector3();
+    const pts = new TH.Points(sg, new TH.PointsMaterial({ size: h * .082, map: glowTex(), vertexColors: true, color: 0xffcc64, transparent: true, depthWrite: false, blending: TH.AdditiveBlending, sizeAttenuation: true })); pts.frustumCulled = false; pts.visible = ondular; g.add(pts);
     // Cada gesto tiene su propia entrada y salida. Al hablar o estar sobre
     // el pedestal se conservan los acentos con menor amplitud.
     let effort = 0, trailTarget = 0, trail = 0, activity = 0;
@@ -226,7 +332,9 @@
     // Orientación independiente de la velocidad instantánea. El hocico no
     // gira en seco al invertir una curva o pasar al diálogo.
     const front = new TH.Vector3(), aim = new TH.Vector3(), behind = new TH.Vector3();
-    let yaw = 0, pitch = 0;
+    let yaw = 0, pitch = 0, fase = 0, banqueo = 0;
+    const rumbo = new TH.Vector3(), tramo = new TH.Vector3();
+    const vuelo = ondular && localStorage.kFzVida !== '0';
     const tick = (dt) => { if (!g.parent) return; t += dt; g.updateWorldMatrix(true, false);
       // En selección el usuario gira el pedestal, no la trayectoria del dragón.
       // Simular en local evita que la cola tenga que alcanzar al hocico.
@@ -250,11 +358,13 @@
       front.set(0, 0, 1); if (!local) front.transformDirection(g.matrixWorld);
       aim.copy(vel).multiplyScalar(1 / (h * S)).clampLength(0, 1);
       aim.multiplyScalar(follow).addScaledVector(front, 1 - follow);
-      const turn = Math.atan2(aim.x, aim.z) - yaw;
+      // Orientar el morro y dejar que la cadena siga al cuello sin escalar la malla.
+      const mirada = g.userData.observar?.(dt, !local && !hold && !act && mv < .15);
+      const turn = Math.atan2(aim.x, aim.z) + (mirada?.giro || 0) - yaw;
       const delta = Math.atan2(Math.sin(turn), Math.cos(turn));
       yaw += Math.max(-2.75 * dt, Math.min(2.75 * dt, delta * (1 - Math.exp(-dt * 6))));
       const tilt = Math.max(-.26, Math.min(.26, vel.y / (h * S) * .29));
-      pitch += (tilt + .07 * voz - pitch) * (1 - Math.exp(-dt * 6));
+      pitch += (tilt + .07 * voz + (mirada?.alto || 0) - pitch) * (1 - Math.exp(-dt * 6));
       behind.set(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
       // el cuerpo sigue a la cabeza: cada eslabón a su distancia del anterior, con un poco de rigidez para curvas suaves
       const seg = segL * S, gy = wp.y + h * S * .5; // el cuerpo nunca baja tanto que las patas toquen el suelo
@@ -278,25 +388,70 @@
         if (b.y < gy) b.y = gy; if (SOL) pushOut(SOL, b, mS); }
       // a local + onda de serpiente (de lado y arriba/abajo), más fuerte hacia la cola
       for (let j = 0; j <= NB; j++) Lc[j].copy(W[j]).applyMatrix4(inv);
-      const fr = frames(Lc), ph = t * 4.2;
-      for (let j = 1; j <= NB; j++) { const s = j / NB, e = smooth(s / .25) * (.75 + .25 * s), a = Math.sin(s * 9.5 - ph) * h * .12 * e, b = Math.cos(s * 9.5 - ph * 1.1) * h * .05 * e; Lc[j].addScaledVector(fr.Xn[j], a).addScaledVector(fr.Nn[j], b); roll[j] = Math.sin(s * 9.5 - ph - .8) * .18 * e; }
+      // El cuello inicia el viraje y el lomo lo sigue. La inclinación
+      // no se transmite a la cola de golpe. El cambio de velocidad conserva
+      // la fase de la onda, también al pasar a la vitrina.
+      const fr = frames(Lc);
+      const alabeo = vuelo && !hold ? Math.max(-.20, Math.min(.20, -.54 * delta)) : 0;
+      banqueo += (alabeo - banqueo) * (1 - Math.exp(-dt * 6));
+      fase += dt * (vuelo ? 3.45 + .94 * mv + .62 * activity : 4.2);
+      const ph = fase;
+      rumbo.set(0, 0, -1);
+      for (let j = 1; j <= NB; j++) {
+        const s = j / NB, e = smooth(s / .25) * (.75 + .25 * s);
+        const a = Math.sin(s * 9.5 - ph) * h * .064 * e;
+        const b = Math.cos(s * 9.5 - ph * 1.1) * h * .032 * e;
+        Lc[j].addScaledVector(fr.Xn[j], a).addScaledVector(fr.Nn[j], b);
+        roll[j] = (Math.sin(s * 9.5 - ph - .8) * .18 + banqueo * (1 - .7 * s)) * e;
+        // La onda añadida después de resolver la cadena cambiaba la
+        // longitud de los tramos. Proyectar cada punto sobre su arco de
+        // radio fijo y limitar la curvatura antes de mover piel y garras.
+        tramo.subVectors(Lc[j], Lc[j - 1]);
+        if (tramo.lengthSq() < 1e-12) tramo.copy(rumbo);
+        else tramo.normalize();
+        if (j > 1) {
+          const c = tramo.dot(rumbo);
+          if (c < .94) tramo.lerp(rumbo, .73 * (1 - smooth((c - .48) / .46))).normalize();
+        }
+        Lc[j].copy(Lc[j - 1]).addScaledVector(tramo, segL);
+        rumbo.copy(tramo);
+      }
       if (LG) { // patas: reman despacio al flotar, más rápido al festejar y se pegan hacia atrás cuando vuela rápido
         activity += (effort - activity) * (1 - Math.exp(-dt * 8));
         const tgtA = g.userData.hold ? .7 : 1; lAmp += (tgtA - lAmp) * Math.min(1, dt * 2); lp += dt * (2.4 + activity * 1.6 + mv * 1.5);
         trail += (Math.min(.34, mv * .32 + trailTarget) - trail) * (1 - Math.exp(-dt * 9));
-        for (let l = 0; l < 4; l++) { const ph = lp + LPH[l], hind = l > 1; ang[l][0] = (Math.sin(ph) * (hind ? .3 : .38) + (hind ? -.05 : .05)) * lAmp - trail; ang[l][1] = Math.sin(ph - 1.3) * (hind ? .32 : .42) * lAmp; }
+        for (let l = 0; l < 4; l++) {
+          const u = lp + LPH[l], hind = l > 1;
+          // Recoger las cuatro garras al planear y extender la exterior
+          // ligeramente antes que la interior al salir de la curva.
+          const giro = banqueo * (l % 2 ? 1 : -1);
+          const a = lAmp * (vuelo ? 1 - .31 * mv : 1);
+          ang[l][0] = (Math.sin(u) * (hind ? .3 : .38) + (hind ? -.05 : .05)) * a - trail + giro * .42;
+          ang[l][1] = Math.sin(u - 1.3 + giro) * (hind ? .32 : .42) * a;
+        }
         legPose(); }
       hablar(dt);
+      ondula(bigotes[0], -1); ondula(bigotes[1], 1);
       bend(R, mesh, Lc, sc, roll, D); if (++frame % 20 === 1) { mesh.geometry.computeBoundingBox(); mesh.geometry.computeBoundingSphere(); }
-      // chispitas: nacen en el lomo y suben despacio
+      // Las chispas nacen en el lomo y se apagan al acercarse a la cara.
+      if (!pts.visible) return;
+      cara.subVectors(Lc[0], Lc[1]).normalize().multiplyScalar(R.snA * sc * .74).add(Lc[0]);
+      cara.y += (R.snY + .05 * R.Lm) * sc;
       for (let i = 0; i < NS; i++) { sl[i] += dt * .7; if (sl[i] >= 1) { sl[i] -= 1; const j = 2 + Math.floor(Math.random() * (NB - 4)); sv[i].copy(Lc[j]).add(tmp.set((Math.random() - .5) * h * .3, h * .15, (Math.random() - .5) * h * .3)); }
-        sp[i * 3] = sv[i].x; sp[i * 3 + 1] = sv[i].y + sl[i] * h * .5; sp[i * 3 + 2] = sv[i].z; }
-      sg.attributes.position.needsUpdate = true; pts.material.opacity = .55 + .3 * Math.sin(t * 3); };
+        tmp.copy(sv[i]); tmp.y += sl[i]*h*.5;
+        const lejos = smooth((tmp.distanceToSquared(cara)/(h*h) - .15)/.22);
+        const brillo = lejos * 4 * sl[i] * (1-sl[i]);
+        luz[i*3] = luz[i*3+1] = luz[i*3+2] = brillo;
+        tmp.toArray(sp, i*3);
+      }
+      sg.attributes.color.needsUpdate = sg.attributes.position.needsUpdate = true;
+      pts.material.opacity = .46 + .18 * Math.sin(t * 3);
+    };
     // reloj propio: corre mientras se dibuja (como los demás personajes)
     let seen = 0, last = 0, run = false; const loop = (now) => { if (now - seen > 400 || !g.parent) { run = false; last = 0; return; } const dt = last ? Math.min(.05, (now - last) / 1000) : 1 / 60; last = now; try { tick(dt); } catch (e) { console.warn('hakuryu', e); } requestAnimationFrame(loop); };
     mesh.onBeforeRender = () => { seen = performance.now(); if (!run) { run = true; requestAnimationFrame(loop); } };
     const startAct = (n, secs) => { if (n === 'idle' || n === 'walk' || n === 'run') { act = null; return; } act = { n, t0: t, d: secs || ACT[n] || 2 }; if (K.VOZ) try { K.VOZ.act('hakuryu', n, g); } catch (e) { } };
-    g.userData.onTop = (ro = 60) => { [mesh, pts].forEach(o => { o.renderOrder = ro; }); mesh.material = mesh.material.clone(); mesh.material.transparent = true; mesh.material.depthWrite = true; };
+    g.userData.onTop = (ro = 60) => { [mesh, pts].forEach(o => { o.renderOrder = ro; }); mesh.material = mesh.material.clone(); if (mesh.geometry.attributes.placa) nacar(mesh.material); mesh.material.transparent = true; mesh.material.depthWrite = true; };
     Object.assign(g.userData, {
       act: (n, secs) => startAct(n, secs), mood: () => null, has: (n) => n === 'idle' || n === 'walk' || n === 'run' || !!ACT[n],
       force: (n) => { forced = ACT[n] ? n : null; startAct(n); }, pose: () => 0, anim: () => [act ? act.n : 'idle', 1], dispose: () => { mesh.geometry.dispose(); sg.dispose(); pts.material.dispose(); },

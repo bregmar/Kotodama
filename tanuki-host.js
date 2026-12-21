@@ -39,11 +39,73 @@ float kCore(vec2 c) { return 1.0 - smoothstep(.7, 1.15, length(kEd(c))); }
 float kArc(vec2 c) { vec2 d = kEd(c); if (vKR.z < uKE2.z) return 0.0; // ojo cerrado: rayita curva ︶
   return (1.0 - smoothstep(.04, .11, abs(d.y + .2 - .42 * d.x * d.x))) * (1.0 - smoothstep(.7, .9, abs(d.x))) * smoothstep(.85, 1.0, uKBl); }
 `;
-const mats = new WeakMap();
-const patch = (mt, U, kind) => { const prev = mt.onBeforeCompile; mt.onBeforeCompile = (sh, r) => { if (prev) prev.call(mt, sh, r); Object.assign(sh.uniforms, U);
+// Fibra de pelo corto. Una sola muestra de grano filtrada por la GPU,
+// anclada al modelo en reposo igual que los párpados y la boca.
+let fibra;
+function pelo() {
+  if (fibra) return fibra;
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  if (!g) return null;
+  g.fillStyle = '#808080'; g.fillRect(0,0,128,128);
+  let seed = 37;
+  const rnd = () => ((seed = Math.imul(seed,1664525) + 1013904223 >>> 0)/4294967296);
+  for (let j=0; j<3900; j++) {
+    const x = rnd()*128, y = rnd()*128, dx = rnd()*2-1, dy = 2+4*rnd();
+    g.strokeStyle = rnd()<.5 ? '#242424aa' : '#edededaa';
+    g.beginPath();
+    for (let v=0;v<=1;v++) {
+      const b = y-128*v;
+      g.moveTo(x,b); g.lineTo(x+dx,b+dy);
+    }
+    g.stroke();
+  }
+  fibra = new (T().CanvasTexture)(c);
+  fibra.wrapS = fibra.wrapT = T().RepeatWrapping || 1000;
+  return fibra;
+}
+const TRAJE = `
+  vec3 tinta = diffuseColor.rgb;
+  float y = vKR.y, z = vKR.z;
+  float ojo = max(kCore(uKE.xy), kCore(uKE.zw)) * smoothstep(.12,.18,z);
+  float nariz = (1.-smoothstep(.025,.048,length(vKR.xy-vec2(.013,.58)))) * smoothstep(.23,.26,z);
+  float brillo = max(ojo,nariz);
+  float mimbre = smoothstep(.05,.13,tinta.g-tinta.b);
+  float bordeSombrero = smoothstep(.299,.329,length(vKR.xz-vec2(.012,-.041)));
+  float copa = smoothstep(.736,.756,y) * max(mimbre,bordeSombrero);
+  float soga = mimbre * smoothstep(.34,.46,y) * (1.-smoothstep(.475,.5,y));
+  float pelo = (1.-max(copa,soga))*(1.-brillo);
+  float fibra = texture2D(uPelo,vec2(vKR.x+.78*z, y+.17*vKR.x*vKR.x)*4.25).r - .5;
+  vec3 avellana = tinta * vec3(1.06,1.11,1.12) + vec3(.016,.009,.012);
+  // La punta de la cola traía un reflejo blanco pintado en la textura.
+  float punta = smoothstep(.22,.305,-z) * (1.-smoothstep(.08,.14,tinta.r-tinta.b));
+  avellana = mix(avellana, vec3(.034,.017,.019) + .14 * avellana, punta*.82);
+  float crema = smoothstep(.24,.61,tinta.g);
+  avellana = mix(avellana, tinta * vec3(1.12,1.16,1.25),crema);
+  tinta = mix(tinta, avellana * (1.+fibra*.49), pelo);
+  // Faja bermellón con dos hilos de paja dorada, por debajo de las orejas.
+  float faja = 1.-smoothstep(.007,.010,abs(y-.787));
+  float hilo = 1.-smoothstep(.001,.003,abs(abs(y-.787)-.011));
+  vec3 paja = tinta * vec3(1.17,1.22,1.27) + vec3(.035,.018,.006);
+  paja = mix(paja, vec3(.42,.023,.016) + paja * vec3(.43,.047,.09), faja);
+  paja += hilo * vec3(.45,.22,.06);
+  tinta = mix(tinta,paja,copa);
+  tinta *= mix(vec3(1.),vec3(1.28,.76,.56),soga);
+  diffuseColor.rgb = tinta;
+`;
+
+const patch = (mt, U, kind) => {
+  const traje = kind === 'c' && U.uPelo;
+  if (kind === 'c') mt.userData.rim = 1;
+  if (traje) {
+    mt.roughnessMap = mt.metalnessMap = null;
+    mt.roughness = .96; mt.metalness = 0; mt.envMapIntensity = .09;
+  }
+  const prev = mt.onBeforeCompile; mt.onBeforeCompile = (sh, r) => { if (prev) prev.call(mt, sh, r); Object.assign(sh.uniforms, U);
     sh.vertexShader = RIG + sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n { mat4 kM0 = kRig(position); objectNormal = normalize(mat3(kM0) * objectNormal); }')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vKR = (uKA * vec4(position, 1.0)).xyz; transformed = (kRig(position) * vec4(transformed, 1.0)).xyz;');
     if (kind === 'c') sh.fragmentShader = 'varying vec3 vKR;\n' + BLINK + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+ ${traje ? TRAJE : ''}
  // Sólo el interior pintado. El borde superior y los hoyuelos no se mueven.
  if (uKJaw > .001 && vKR.z > .24 && vKR.y < .554 && vKR.y > .478) {
    vec2 uv = (vKR.xy - vec2(.012, .541)) / vec2(.039, .036);
@@ -61,8 +123,16 @@ const patch = (mt, U, kind) => { const prev = mt.onBeforeCompile; mt.onBeforeCom
    kLidV = kl; diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.018, .014, .013), vec3(.55, .38, .26), ka), kl); }`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 1.0, max(kLidV,kChin));')
       // párpado liso: la luz no dibuja el bulto del ojo debajo (si no, se ve el aro del ojo «cerrado»)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if (kChin > .001) normal = normalize(mix(normal, uKFw, kChin * .87)); if (kLidV > .001) normal = normalize(mix(normal, uKFw, kLidV * .92 * max(kCore(uKE.xy), kCore(uKE.zw))));');
-    else sh.fragmentShader = 'varying vec3 vKR;\n' + sh.fragmentShader; };
-  const k0 = mt.customProgramCacheKey ? mt.customProgramCacheKey.bind(mt) : () => ''; mt.customProgramCacheKey = () => k0() + '|tkRig' + kind; mt.needsUpdate = true; };
+    else sh.fragmentShader = 'varying vec3 vKR;\n' + sh.fragmentShader;
+    if (traje) sh.fragmentShader = 'uniform sampler2D uPelo;\n' + sh.fragmentShader
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(.94,.34,brillo);')
+      .replace('#include <opaque_fragment>', `
+        float borde = 1. - saturate(dot(normal,geometryViewDir));
+        outgoingLight += vec3(.063,.033,.018)*borde*borde*pelo;
+        outgoingLight += tinta * ojo * .36 * (1.-kLidV);
+        #include <opaque_fragment>`);
+  };
+  const k0 = mt.customProgramCacheKey ? mt.customProgramCacheKey.bind(mt) : () => ''; mt.customProgramCacheKey = () => k0() + '|tkRig' + kind + (traje ? '|pelo' : ''); mt.needsUpdate = true; };
 
 // ---------- resortes ----------
 const spring = (k = 120, d = 2 * Math.sqrt(120) * .8) => ({ x: 0, v: 0, t: 0, k, d });
@@ -85,11 +155,22 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
   const An = new TH.Matrix4().makeScale(1 / h, 1 / h, 1 / h).multiply(A), Ai = new TH.Matrix4().copy(An).invert();
   const U = { uKA: { value: An }, uKB: { value: Array.from({ length: 6 }, () => new TH.Matrix4()) }, uKBl: { value: 0 }, uKJaw: { value: 0 },
     uKE: { value: { x: R.EYE.ox + R.EYE.x, y: R.EYE.y, z: R.EYE.ox - R.EYE.x, w: R.EYE.y } }, uKE2: { value: new TH.Vector3(R.EYE.rx, R.EYE.ry, R.EYE.z) }, uKFw: { value: new TH.Vector3(0, 0, 1) } };
-  m.traverse(o => { if (!o.isMesh || !o.material) return; (Array.isArray(o.material) ? o.material : [o.material]).forEach(mt => { if (!mats.has(mt)) { mats.set(mt, 1); patch(mt, U, 'c'); } });
+  if (localStorage.kFzPlush !== '0' && pelo()) U.uPelo = { value: fibra };
+  // Cada instancia maneja su boca y sus párpados. El original del memo
+  // queda intacto cuando el anfitrión y la vitrina coinciden en pantalla.
+  const mats = new Map();
+  const propio = original => {
+    if (mats.has(original)) return mats.get(original);
+    const mt = original.clone(); patch(mt, U, 'c'); mats.set(original, mt);
+    return mt;
+  };
+  m.traverse(o => { if (!o.isMesh || !o.material) return;
+    o.material = Array.isArray(o.material) ? o.material.map(propio) : propio(o.material);
     if (TH.MeshDepthMaterial) { try { const dm = new TH.MeshDepthMaterial({ depthPacking: TH.RGBADepthPacking }); patch(dm, U, 'd'); o.customDepthMaterial = dm; } catch (e) { } } });
   // canales (radianes): torso, cabeza, brazos (z = subir, y = hacia delante), cola; y la raíz (salto, giro)
   const ch = {}; const mk = (n, k, z) => { ch[n] = spring(k, 2 * Math.sqrt(k) * (z || .75)); };
   ['tx', 'ty', 'tz'].forEach(n => mk(n, 70, .7)); ['hx', 'hy', 'hz'].forEach(n => mk(n, 150, .62)); ['lx', 'ly', 'lz', 'rx', 'ry', 'rz'].forEach(n => mk(n, 95, .6)); ['cy', 'cz'].forEach(n => mk(n, 40, .35));
+  mk('cx', 64, .72);
   mk('py', 160, .55); mk('pr', 60, .8); mk('ps', 220, .42); ch.ps.x = ch.ps.t = 1;
   const lanP = props && props[0], btP = props && props[1]; const swing = { lx: spring(39, 7), lz: spring(39, 7) };
   const rest = (props || []).map(o => o.matrix.clone()); (props || []).forEach(o => { o.matrixAutoUpdate = false; });
@@ -114,9 +195,22 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
     const c1 = Math.cos(sw.lx.x), s1 = Math.sin(sw.lx.x), c2 = Math.cos(sw.lz.x), s2 = Math.sin(sw.lz.x);
     M.makeTranslation(hp.x, hp.y, hp.z); S1.set(c2, -s2, 0, 0, s2, c2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1); S2.set(1, 0, 0, 0, 0, c1, -s1, 0, 0, s1, c1, 0, 0, 0, 0, 1);
     M.multiply(S2).multiply(S1).multiply(Mt.makeTranslation(-grip.x, -grip.y, -grip.z)); o.matrix.copy(M).multiply(rest[k]); o.matrixWorldNeedsUpdate = true; };
+  const expresivo = localStorage.kFzVida !== '0';
   // ---------- gestos ----------
   // cada gesto: (k segundos, tgt) → pone metas encima de la pose base; devuelve false al terminar
+  const firma = localStorage.kFzFirmas !== '0' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const GEST = {
+    // Dos palmadas tímidas hacia la barriga, con el sombrero rígido.
+    barriga: (k, t) => {
+      const mira = bump(k, 0, .42) - bump(k, 1.02, 1.55);
+      const mano = bump(k, .08, .54) - bump(k, 1.06, 1.61);
+      const toca = Math.sin((k - .28) * 14) * mano;
+      t.hx += .21 * mira; t.hy += .28 * mira - .37 * (bump(k, 1, 1.53) - bump(k, 1.55, 2.1));
+      t.hz += .12 * mira;
+      t.ly -= 1.48 * mano + .1 * toca; t.lz -= .88 * mano + .09 * toca;
+      t.rz -= .34 * mano; t.cy += .27 * mira;
+      return k < 2.1;
+    },
     wave: (k, t, o) => {
       const side = o.side || 1, a = side > 0 ? 'l' : 'r', p = k / (o.secs || 2);
       const w = bump(p, 0, .2) * (1 - bump(p, .73, 1));
@@ -164,7 +258,7 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
     return p < 1;
   };
   const ctl = {
-    act(n, secs) { if (n === 'jump' || n === 'cheer' || n === 'dance' || n === 'wave' || n === 'bow' || n === 'fall' || n === 'present' || n === 'nod') { C.gest = { n, f: GEST[n], o: { secs, side: n === 'wave' ? (Math.random() < .5 ? 1 : -1) : 1 } }; C.g0 = performance.now() / 1000; } },
+    act(n, secs) { if ((n === 'barriga' && firma && !lanP?.visible && !btP?.visible) || n === 'jump' || n === 'cheer' || n === 'dance' || n === 'wave' || n === 'bow' || n === 'fall' || n === 'present' || n === 'nod') { C.gest = { n, f: GEST[n], o: { secs, side: n === 'wave' ? (Math.random() < .5 ? 1 : -1) : 1 } }; C.g0 = performance.now() / 1000; } },
     point(side, secs) { C.gest = { n: 'point', f: GEST.point, o: { side, secs } }; C.g0 = performance.now() / 1000; },
     wave(side, secs) { C.gest = { n: 'wave', f: GEST.wave, o: { side, secs } }; C.g0 = performance.now() / 1000; },
     // mirar hacia un punto del mundo (o null): voltea cabeza y un poco el torso
@@ -192,13 +286,34 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
     if (C.look) { g.updateMatrixWorld(); const inv = M.copy(g.matrixWorld).invert(); v3.copy(C.look).applyMatrix4(inv); const yaw = Math.max(-1.1, Math.min(1.1, Math.atan2(v3.x, v3.z))), pit = Math.max(-.35, Math.min(.3, -Math.atan2(v3.y - h * .65, Math.hypot(v3.x, v3.z)) * .5));
       t.hy = yaw * .62; t.ty = yaw * .3; t.hx += pit; }
     if (C.gest) { const k = now - C.g0; if (!C.gest.f(k, t, C.gest.o)) C.gest = null; }
+    if (firma && expresivo) {
+      // Contrapeso con retraso. El sombrero sigue unido a la cabeza,
+      // las patas al suelo y el farol sigue colgando del mismo punto.
+      const alza = Math.max(0, t.lz, t.rz);
+      const giro = Math.tanh(ch.hy.v * .42 + ch.ty.v * .75);
+      const golpe = Math.tanh(ch.py.v * 1.8);
+      t.cy += -.21 * giro + .12 * (ch.rz.x - ch.lz.x);
+      t.cx = .06 + .043 * Math.sin(now * 2.5) + .12 * alza - .085 * golpe;
+      t.cz += .045 * giro;
+      const ofrece = C.gest?.n === 'point' || C.gest?.n === 'present';
+      if (ofrece) {
+        t.tx += .067 * alza;
+        t.hz += .084 * (t.lz - t.rz);
+      }
+      // La mano libre acompaña el acento de la voz, sin girar los dedos.
+      if (C.talk && !C.gest) {
+        const pulso = Math.max(0, 1 - (now - C.talkT) / .21);
+        t.rz += .109 * pulso;
+        t.ry += .082 * pulso;
+      }
+    }
     t.lz = Math.min(t.lz, ARM_UP); t.rz = Math.min(t.rz, ARM_UP); // la cabeza es grande: más arriba, las manos se meten en ella
     if (!C.freeze) for (const n in ch) { ch[n].t = t[n]; stepS(ch[n], dt); }
     ['lz', 'rz'].forEach(n => { const s = ch[n]; if (s.x > ARM_UP + .08) { s.x = ARM_UP + .08; if (s.v > 0) s.v = 0; } });
     const c = ch; rotAt(B.tor, J.hip, c.tx.x, c.ty.x, c.tz.x);
     B.head.copy(B.tor).multiply(rotAt(M, J.neck, c.hx.x, c.hy.x, c.hz.x));
     B.aL.copy(B.tor).multiply(rotAt(M, J.shL, c.lx.x, c.ly.x, c.lz.x)); B.aR.copy(B.tor).multiply(rotAt(M, J.shR, c.rx.x, c.ry.x, -c.rz.x));
-    B.tail.copy(B.tor).multiply(rotAt(M, J.tail, 0, c.cy.x, c.cz.x));
+    B.tail.copy(B.tor).multiply(rotAt(M, J.tail, c.cx.x, c.cy.x, c.cz.x));
     const UB = U.uKB.value; UB[0].identity(); toMesh(UB[1], B.tor); toMesh(UB[2], B.head); toMesh(UB[3], B.aL); toMesh(UB[4], B.aR); toMesh(UB[5], B.tail);
     // farol: se mece como péndulo según cómo se mueve el brazo
     swing.lx.t = .042 * (c.ly.v - c.tx.v) + .025 * Math.sin(now * 2.6);

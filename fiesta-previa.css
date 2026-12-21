@@ -145,3 +145,19 @@
 @media(prefers-reduced-motion:reduce){
   .ar-ov .modal.fz-mp.fz-mp-out{animation:none}
 }
+
+/* Demostración. La barra queda fuera del vídeo para no tapar las manos. */
+.fz-mp-tools{display:flex;align-items:center;justify-content:space-evenly;flex-wrap:wrap;gap:6px;margin-top:8px}
+.fz-mp-tools .fz-mp-keys{margin:0}
+.fz-mp-player:not([hidden]){display:flex;align-items:center;gap:4px}
+.fz-mp-player button{
+  display:grid;place-items:center;box-sizing:border-box;width:44px;height:44px;
+  padding:0;border-radius:16px;border:1.5px solid #ffdb86;color:#ffe9af;
+  background:linear-gradient(#50497d,#27234c);box-shadow:inset 0 2px #fff2,0 3px #0c092a;
+  font:900 17px/1 system-ui,sans-serif;touch-action:manipulation
+}
+.fz-mp-player button[aria-pressed=true]{color:#371f0c;background:linear-gradient(#ffefb4,#ffa736)}
+.fz-mp-player svg{width:23px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.fz-mp-player [data-film=pausa] path:first-child{stroke-width:4}
+.fz-mp-player [data-film=pausa] path:last-child{fill:currentColor}
+.fz-mp-player .reanudar path:first-child,.fz-mp-player :not(.reanudar)>svg>path+path{display:none}

@@ -25,9 +25,67 @@ const num = (n, k) => { const id = 'fzrg' + (++uid), m = MED[Math.min(3, k)];
       <text x="62" y="46" font-size="34" fill="none" stroke="#1a1030" stroke-width="10" stroke-linejoin="round">º</text>
       <text x="62" y="46" font-size="34" fill="url(#${id})" stroke="#fff" stroke-width="5" stroke-linejoin="round" paint-order="stroke">º</text>
     </g></svg>`; };
-const CROWN = `<svg class="fzr-crown" viewBox="0 0 64 40"><defs><linearGradient id="fzrcw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6c8"/><stop offset=".5" stop-color="#ffcf33"/><stop offset="1" stop-color="#c07a0a"/></linearGradient></defs><path d="M6 34 L3 10 L18 22 L32 4 L46 22 L61 10 L58 34 Z" fill="url(#fzrcw)" stroke="#5a3200" stroke-width="2.5" stroke-linejoin="round"/><rect x="6" y="31" width="52" height="6" rx="2" fill="url(#fzrcw)" stroke="#5a3200" stroke-width="2.5"/><circle cx="32" cy="22" r="4" fill="#ff3d5a" stroke="#5a3200" stroke-width="1.5"/><circle cx="17" cy="27" r="2.6" fill="#3dbcff" stroke="#5a3200" stroke-width="1.2"/><circle cx="47" cy="27" r="2.6" fill="#3dbcff" stroke="#5a3200" stroke-width="1.2"/></svg>`;
+const corona = () => { const id = "fzrcw"+ ++uid; return `<svg class="fzr-crown" viewBox="0 0 64 40"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6c8"/><stop offset=".5" stop-color="#ffcf33"/><stop offset="1" stop-color="#c07a0a"/></linearGradient></defs><path d="M6 34 L3 10 L18 22 L32 4 L46 22 L61 10 L58 34 Z" fill="url(#${id})" stroke="#5a3200" stroke-width="2.5" stroke-linejoin="round"/><rect x="6" y="31" width="52" height="6" rx="2" fill="url(#${id})" stroke="#5a3200" stroke-width="2.5"/><circle cx="32" cy="22" r="4" fill="#ff3d5a" stroke="#5a3200" stroke-width="1.5"/><circle cx="17" cy="27" r="2.6" fill="#3dbcff" stroke="#5a3200" stroke-width="1.2"/><circle cx="47" cy="27" r="2.6" fill="#3dbcff" stroke="#5a3200" stroke-width="1.2"/></svg>`; };
 const SPARK = `<svg viewBox="0 0 20 20"><path d="M10 0 C11 7 13 9 20 10 C13 11 11 13 10 20 C9 13 7 11 0 10 C7 9 9 7 10 0Z" fill="#fff8d0"/></svg>`;
 const off = () => { try { return localStorage.kFzRes === '0'; } catch (e) { return false; } };
+// Faroles de papel, bengalas y lomas vistas desde el escenario del festival.
+// Las piezas de los dos extremos se reutilizan, sin luces ni geometrías 3D.
+const escenario = () => {
+  const id = 'plaza' + ++uid;
+  const destellos = Array.from({ length:30 }, (_,j) => {
+    const x = (j*713)%1200, y = 26+(j*229)%472;
+    return `<circle cx="${x}" cy="${y}" r="${1+j%3}" opacity="${.23+(j%4)*.13}"/>`;
+  }).join('');
+  const petalos = Array.from({ length:18 }, (_,j) =>
+    `<path transform="rotate(${j*20})" d="M0 17Q-3 34 0 ${j%2 ? 64 : 47}" stroke-width="2.6" stroke-linecap="round" fill="none"/>`).join('');
+  return `<div aria-hidden="true" class="fzr-plaza">
+    <svg class="fzr-telones" viewBox="0 0 1200 800" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="${id}m" x2="0" y2="1">
+          <stop stop-color="#714785"/><stop offset=".6" stop-color="#30214f"/><stop offset="1" stop-color="#151334"/>
+        </linearGradient>
+        <pattern id="${id}mar" width="56" height="26" patternUnits="userSpaceOnUse">
+          <path d="M-28 26a28 28 0 0 1 56 0a28 28 0 0 1 56 0M-20 26a20 20 0 0 1 40 0M36 26a20 20 0 0 1 40 0M-12 26a12 12 0 0 1 24 0M44 26a12 12 0 0 1 24 0" fill="none" stroke="#9181cb" stroke-width="2"/>
+        </pattern>
+      </defs>
+      <g fill="#ffe49e">${destellos}</g>
+      <path d="M0 454Q48 406 118 445T276 498Q321 482 342 454T390 458Q478 497 554 448T692 442Q804 544 937 463T1100 426L1200 367V800H0Z" fill="url(#${id}m)" opacity=".46"/>
+      <path d="M0 515Q96 459 186 520T484 514Q666 465 906 521T1200 478V800H0Z" fill="#171432" opacity=".69"/>
+      <path d="M0 632Q390 789 1200 649V800H0Z" fill="#100e2e"/>
+      <path d="M0 632Q390 789 1200 649V800H0Z" fill="url(#${id}mar)" opacity=".11"/>
+      <path d="M0 632Q390 789 1200 649M0 642Q390 799 1200 659" stroke="#cf9059" stroke-width="2" opacity=".38" fill="none"/>
+    </svg>
+    <svg class="fzr-cordel" viewBox="0 0 1200 240" preserveAspectRatio="xMidYMin meet">
+      <defs>
+        <radialGradient id="${id}papel">
+          <stop stop-color="#fff5b0"/><stop offset=".46" stop-color="#ffb45e"/><stop offset="1" stop-color="#d13351"/>
+        </radialGradient>
+        <radialGradient id="${id}aura">
+          <stop stop-color="#ff8140" stop-opacity=".55"/><stop offset="1" stop-color="#ff7637" stop-opacity="0"/>
+        </radialGradient>
+        <g id="${id}l">
+          <circle r="92" fill="url(#${id}aura)"/>
+          <path d="M0-123V-30M0 35V51" fill="none" stroke="#dd9d64" stroke-width="3"/>
+          <rect x="-17" y="-40" width="34" height="80" rx="4" fill="#1d1536" stroke="#ffc269"/>
+          <rect x="-26" y="-34" width="52" height="68" rx="19" fill="url(#${id}papel)"/>
+          <path d="M-22-26Q0-22 22-26M-25-17Q0-12 25-17M-26-7Q0-3 26-7M-26 4Q0 8 26 4M-26 15Q0 19 26 15M-22 26Q0 30 22 26" fill="none" stroke="#d53b46" stroke-width="2" opacity=".55"/>
+          <path fill="#fff5be" d="M0-17Q1-2 14 0Q1 2 0 17Q-1 2-14 0Q-1-2 0-17"/>
+          <path fill="#ee4c50" d="M-3 50H3L6 68H-6Z"/>
+        </g>
+        <g id="${id}b">${petalos}</g>
+        <g id="${id}r">
+          <use href="#${id}l" transform="translate(54 101) rotate(6)"/>
+          <use href="#${id}l" transform="translate(121 53) rotate(-4) scale(.72)"/>
+          <use href="#${id}l" transform="translate(178 13) rotate(-7) scale(.56)"/>
+          <g transform="translate(228 141)"><use class="fzr-hanabi" href="#${id}b" stroke="#ffca63"/></g>
+          <g transform="translate(118 183) scale(.55)"><use class="fzr-hanabi" href="#${id}b" stroke="#ff85b1"/></g>
+        </g>
+      </defs>
+      <use href="#${id}r"/><use href="#${id}r" transform="translate(1200) scale(-1,1)"/>
+    </svg>
+  </div>`;
+};
+
 // Motivos dibujados en unidades de retrato. El tono comparte el interruptor de efectos.
 const firmas = {
   hakuryu: ['llama','#ff8441',392], inoshishi: ['vapor','#fff5df',294],
@@ -102,14 +160,26 @@ const firma = (ctx, lado, p, id) => {
   ctx.restore();
 };
 // Efectos originales sobre el retrato, sin texturas ni emisores en el tablero.
-const aliento = (ctx, lado, p, boca, arco, saludo) => {
+const aliento = (ctx, lado, p, boca, hocico) => {
   ctx.save();
   ctx.scale(lado, lado);
   if (boca) {
-    ctx.translate((1 + boca.x) / 2 + .052, (1 - boca.y) / 2 + .027);
+    ctx.translate((1 + boca.x) / 2 + .032, (1 - boca.y) / 2 + .012);
     const k = Math.sin(Math.PI * p);
     ctx.globalAlpha = Math.min(1, k * 3);
-    ctx.rotate(-.24 + .09 * Math.sin(16 * p));
+    ctx.rotate(-.19 + .065 * Math.sin(16 * p));
+    // Chispas del soplido. El extremo de cada lengua cambia de altura
+    // sin desplazar el origen, que viaja con el hocico.
+    const llama = .026*Math.sin(24*p);
+    for (let j=0; j<6; j++) {
+      const t = (p*1.5+j/6)%1;
+      ctx.globalAlpha = Math.sin(Math.PI*t)*k;
+      ctx.fillStyle = j%2 ? '#ffb743' : '#fff8b3';
+      ctx.beginPath();
+      ctx.arc(-.12-.16*t, .02*Math.sin(35*t)-.08*t*t-.012*j, .008*(1-.4*t), 0, Math.PI*2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = Math.min(1,k*3);
     ctx.scale(k, k);
     for (const [s, color] of [[1, '#ff6534'], [.76, '#ffc234'], [.43, '#fffbd2']]) {
       ctx.save();
@@ -117,10 +187,12 @@ const aliento = (ctx, lado, p, boca, arco, saludo) => {
       ctx.fillStyle = color;
       ctx.beginPath();
       ctx.moveTo(0, 0);
-      ctx.bezierCurveTo(-.06, -.005, -.08, -.08, -.16, -.045);
+      ctx.bezierCurveTo(-.048, .002, -.1, -.10, -.176, -.048-llama);
       ctx.lineTo(-.13, -.026);
-      ctx.quadraticCurveTo(-.18, -.03, -.22, .018 * Math.sin(23 * p));
-      ctx.bezierCurveTo(-.16, .02, -.14, .09, -.06, .038);
+      ctx.quadraticCurveTo(-.186, -.041, -.244, llama);
+      ctx.quadraticCurveTo(-.215, llama, -.18, .025);
+      ctx.lineTo(-.2, .039-llama*.55);
+      ctx.bezierCurveTo(-.13, .022, -.12, .081, -.06, .031);
       ctx.fill();
       ctx.restore();
     }
@@ -131,7 +203,7 @@ const aliento = (ctx, lado, p, boca, arco, saludo) => {
       ctx.fillStyle = '#fff8ed';
       ctx.globalAlpha = .78 * (1 - t);
       ctx.beginPath();
-      ctx.arc(.5 + .032 * arco + dir * (.034 + .18 * t), .447 - .047 * saludo + .075 * Math.sin(4 * t) - t * t * .11, .014 + .055 * t, 0, Math.PI * 2);
+      ctx.arc((1+hocico.x)/2 + dir * (.034 + .18 * t), (1-hocico.y)/2 + .068 * Math.sin(4 * t) - t * t * .11, .014 + .055 * t, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -157,7 +229,8 @@ const retratos = (panel, rows, delay, inicio, equipos) => {
     lista.push({ modelo, u, caja, canvas, ctx, gesto, espera: delay(rank), mirada: u.gaze, postura: u.hold });
   });
   if (!lista.length) return;
-  const lado = innerWidth < 600 ? 160 : 224;
+  const lado = innerWidth < 600 ? 176 : 240;
+  const volumen = 1 / Math.sqrt(Math.max(1, lista.filter(f => f.gesto === 'gana').length));
   let r;
   try {
     r = new TH.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
@@ -165,7 +238,7 @@ const retratos = (panel, rows, delay, inicio, equipos) => {
     r.setClearColor(0, 0);
   } catch (e) { if (r) r.dispose(); return; }
   const escena = new TH.Scene(), cam = new TH.PerspectiveCamera(31, 1, .01, 200);
-  const boca = new TH.Vector3();
+  const boca = new TH.Vector3(), hocico = new TH.Vector3();
   const sol = new TH.DirectionalLight(0xffeed3, 2.1), centro = new TH.Vector3(), frente = new TH.Vector3();
   escena.add(sol, new TH.HemisphereLight(0xfff9ed, 0xe2cbff, 1.75));
   const curva = x => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
@@ -190,41 +263,58 @@ const retratos = (panel, rows, delay, inicio, equipos) => {
         if (!f.activo) {
           f.activo = true;
           canvas.width = canvas.height = lado;
+          // Punto central del hocico de Inoshishi en su GLB actual.
+          // Si cambia la malla, usar una posición aproximada en el retrato.
+          if (gana && u.pj === 'inoshishi') modelo.traverse(o => {
+            if (o.isSkinnedMesh && !o.userData.cara && o.geometry.attributes.position.count === 12100) {
+              f.piel = o;
+              f.nariz = 9641;
+            }
+          });
           // Hakuryū orbita y sale del círculo al celebrar. Usa su vuelo frontal.
-          if (u.flyer) u.hold = true;
+          if (u.flyer) {
+            u.hold = true;
+            u.act?.(gana ? 'fist' : saluda ? 'wave' : 'bow', 1.48);
+          }
           else if (u.act) {
             // Neko despeja la mano de su cola al celebrar por la izquierda.
-            const triunfo = u.pj === 'neko' ? 'triunfoL' : 'triunfoR';
+            const triunfo = (gana && u.festejo?.(0)) || (u.pj === 'neko' ? 'triunfoL' : 'triunfoR');
+            f.sentido = triunfo === 'triunfoL' ? 1 : -1;
             if (gana) u.act(u.has && u.has(triunfo) ? triunfo : u.has && u.has('fist') ? 'fist' : 'cheer', 1.6);
             else if (saluda && u.has && u.has('wave')) u.act('wave', 1.1);
-            else if (!saluda && u.has && u.has('hurt')) u.act('hurt', .48);
+            else if (!saluda && u.has?.('bow') && ['samurai','monje','geisha'].includes(u.pj)) u.act('bow', 1.12);
           }
-          if (u.mood) u.mood(gana ? 'win' : saluda ? 'smile' : 'sad', gana ? 1.8 : 1.25);
+          if (u.mood) u.mood(gana ? 'win' : saluda ? 'smile' : 'sad', gana ? 1.86 : saluda ? 1.5 : .76);
         }
-        const entrada = curva(t / .48), vuelve = curva((t - .65) / .75);
-        const saludo = Math.sin(Math.PI * curva(t / .92));
-        u.gaze = gana ? .38 * saludo : saluda ? -.45 * saludo : -.9 * (entrada - .42 * vuelve);
-        // La mano dibuja un arco fuera del torso. Darle espacio durante el
-        // saludo y acercar la cámara al rostro al recoger el brazo.
-        const arco = entrada - vuelve;
+        // Anticipación, impulso a los 590 ms y reposo. El encuadre
+        // acompaña al brazo hasta que pasa el acento del clip de 1,6 s.
+        const prep = curva(t/.21)*(1-curva((t-.21)/.26));
+        const entrada = curva((t-.14)/.46), vuelve = curva((t-.8)/.78);
+        const saludo = Math.sin(Math.PI*curva(t/1.15));
+        const arco = entrada-vuelve;
+        if (!gana && !saluda && !f.animo && t >= .82) {
+          f.animo = true;
+          u.mood?.('smile',.9);
+        }
+        u.gaze = gana ? -.13*prep+.4*saludo : saluda ? -.38*saludo : -.74*arco;
         const h = (u.h || 1.4) * modelo.scale.y;
         modelo.getWorldPosition(centro);
-        centro.y += h * (u.flyer ? .92 - (gana ? .1 : saluda ? -.04 : -.13) * saludo : gana ? .56 + .04 * saludo : saluda ? .58 : .63 + .035 * entrada);
+        centro.y += h * (u.flyer ? .92 - (gana ? .1 : saluda ? -.04 : -.13) * saludo : gana ? .65 + .043 * saludo : saluda ? .62 : .62 - .026 * arco);
         frente.set(0, 0, 1).transformDirection(modelo.matrixWorld);
         if (u.flyer && u.retrato) {
           u.retrato(centro, frente, boca);
-          centro.y += h * (-.112 - (gana ? .03 : saluda ? -.018 : -.038) * saludo);
+          centro.y += h * (-.038 - (gana ? .017 : saluda ? -.012 : -.044) * saludo);
         }
-        const angulo = Math.atan2(frente.x, frente.z) + (u.flyer ? .38 : 0) + .14 * (1 - entrada);
+        const giro = (f.sentido || 1)*(.18*(1-entrada)-.045*arco);
+        const angulo = Math.atan2(frente.x, frente.z) + (u.flyer ? .30+.042*arco : giro);
         if (gana && !u.flyer) {
-          // Neko celebra con el brazo opuesto para esquivar su cola.
-          const margen = h * (u.pj === 'neko' ? .044 : -.044) * arco;
+          const margen = h * .045 * (f.sentido || 1) * arco;
           centro.x += Math.cos(angulo) * margen;
           centro.z -= Math.sin(angulo) * margen;
         }
-        const distancia = h * (u.flyer ? 2.58 - .24 * entrada + .1 * vuelve :
-          gana ? 2.67 - .23 * entrada - .22 * vuelve :
-          saluda ? 2.5 - .15 * entrada - .1 * vuelve : 2.24 - .14 * entrada + .05 * vuelve);
+        const distancia = h * (.055*prep + (u.flyer ? 2.23-.36*entrada-.08*vuelve :
+          gana ? 2.44-.20*entrada-.21*vuelve :
+          saluda ? 2.52-.20*entrada-.23*vuelve : 2.49-.15*entrada-.19*vuelve));
         cam.position.set(centro.x + Math.sin(angulo) * distancia, centro.y + h * .1 + (u.flyer ? frente.y * distancia : 0), centro.z + Math.cos(angulo) * distancia);
         cam.lookAt(centro);
         sol.position.set(Math.sin(angulo - .8), 1.25, Math.cos(angulo - .8));
@@ -235,7 +325,7 @@ const retratos = (panel, rows, delay, inicio, equipos) => {
         if (gana && !u.flyer && u.pj !== 'inoshishi' && firmas[u.pj] && t >= .32 && t < 1.24) {
           if (!f.sono) {
             f.sono = true;
-            tone(firmas[u.pj][2], 0, .18, 'sine', .028, firmas[u.pj][2] * 1.5);
+            tone(firmas[u.pj][2], 0, .18, 'sine', .028*volumen, firmas[u.pj][2] * 1.5);
           }
           firma(ctx, lado, (t - .32) / .92, u.pj);
         }
@@ -244,19 +334,23 @@ const retratos = (panel, rows, delay, inicio, equipos) => {
             f.sono = true;
             try {
               if (K.sfx && K.sfx.on && K.noise) {
-                K.noise(0, u.flyer ? .32 : .13, .042, u.flyer ? 1450 : 680);
-                if (!u.flyer) K.noise(.17, .12, .032, 540);
+                K.noise(0, u.flyer ? .32 : .13, .042*volumen, u.flyer ? 1450 : 680);
+                if (!u.flyer) K.noise(.17, .12, .032*volumen, 540);
               }
             } catch (e) { /* audio opcional */ }
           }
           if (u.flyer) boca.project(cam);
-          aliento(ctx, lado, (t - .32) / .92, u.flyer ? boca : null, arco, saludo);
+          else if (f.piel) {
+            f.piel.getVertexPosition(f.nariz,hocico);
+            hocico.applyMatrix4(f.piel.matrixWorld).project(cam);
+          } else hocico.set(-.06,-.15,0);
+          aliento(ctx, lado, (t - .32) / .92, u.flyer ? boca : null, hocico);
         }
         if (!canvas.parentNode) {
           caja.appendChild(canvas);
           caja.classList.add('fzr-vivo');
         }
-        f.fin = t >= (gana ? 1.64 : 1.35);
+        f.fin = t >= (gana ? 1.78 : 1.58);
         if (f.fin) { u.gaze = f.mirada; if (u.flyer) u.hold = f.postura; }
         else seguir = true;
       }
@@ -299,7 +393,7 @@ const show = ({ rows, skip, dbl, head }) => {
   const n = rows.length, ord = rows.map((r, k) => k);
   const places = [...new Set(rows.map(r => r.rank))].sort((a, b) => b - a);
   const reduced = skip || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const delay = rank => reduced ? 0 : 200 + 380 * places.indexOf(rank) + (rank === 0 && places.length > 1 ? 240 : 0);
+  const delay = rank => reduced ? 0 : 230 + 420 * places.indexOf(rank) + (rank === 0 && places.length > 1 ? 290 : 0);
   const shared = rows.filter(r => r.rank === 0).length > 1;
   const tied = shared && (!head || rows.every(r => r.rank === 0));
   const momento = historia(rows, skip, head, tied);
@@ -313,6 +407,9 @@ const show = ({ rows, skip, dbl, head }) => {
     return grupo.splice(Math.floor(Math.random() * grupo.length), 1)[0];
   };
   const reveal = () => {
+    if (!skip && !document.hidden && rows.some(r => r.rank === 0 && r.pts > 0)) {
+      try { G.FZ_OIDO?.evento?.('premio'); } catch (_) { /* audio opcional */ }
+    }
     o.querySelector('.fzr-kj').textContent = stamp;
     o.querySelector('h2').textContent = title;
     o.classList.add('fzr-final');
@@ -330,11 +427,13 @@ const show = ({ rows, skip, dbl, head }) => {
       });
     }
   };
-  o.innerHTML = `<div style="--result:${delay(0)}ms" class="modal fzr n${n}${shared ? ' shared' : ''}"><div class="fzr-hd"><i class="fzr-ln"></i><span class="fzr-kj">結果</span><h2 aria-live="polite">RESULTADOS</h2><i class="fzr-ln r"></i></div>${skip ? '<div class="fzr-skip">Minijuego saltado</div>' : ''}${head ? `<div class="fzr-team" style="--c:${esc(head.c)}">${esc(head.t)}</div>` : ''}
+  if (reduced) o.classList.add('fzr-calma');
+  o.style.setProperty('--result',delay(0)+'ms');
+  o.innerHTML = escenario() + `<div class="modal fzr n${n}${shared ? ' shared' : ''}"><div class="fzr-hd"><i class="fzr-ln"></i><span class="fzr-kj">結果</span><h2 aria-live="polite">RESULTADOS</h2><i class="fzr-ln r"></i></div>${skip ? '<div class="fzr-skip">Minijuego saltado</div>' : ''}${head ? `<div class="fzr-team" style="--c:${esc(head.c)}">${esc(head.t)}</div>` : ''}
     <div class="fzr-row">${ord.map(k => { const r = rows[k], ct = cut(r.c), rk = Math.min(3, r.rank);
       return `<div class="fzr-p r${r.rank + 1}${ct ? '' : ' flat'}" style="--c:${r.color};--d:${delay(r.rank)}ms">
         ${r.rank === 0 ? `<div class="fzr-rays"></div>` : ''}
-        <div class="fzr-med m${rk}"><div class="fzr-disc"></div><div class="fzr-pop"><img src="${esc(ct || img(r.c))}" alt=""></div>${r.rank === 0 ? CROWN + `<i class="fzr-sp s1">${SPARK}</i><i class="fzr-sp s2">${SPARK}</i><i class="fzr-sp s3">${SPARK}</i>` : ''}${num(r.rank + 1, rk)}</div>
+        <div class="fzr-med m${rk}"><div class="fzr-disc"></div><div class="fzr-pop"><img src="${esc(ct || img(r.c))}" alt=""></div>${r.rank === 0 ? corona() + `<i class="fzr-sp s1">${SPARK}</i><i class="fzr-sp s2">${SPARK}</i><i class="fzr-sp s3">${SPARK}</i>` : ''}${num(r.rank + 1, rk)}</div>
         ${skip ? '' : `<span class="fzr-voz">${decir(r.rank)}</span>`}<div class="fzr-nm">${esc(r.name)}</div>
         <div class="fzr-pt"><i class="fzr-coin"></i><b data-v="${r.pts}" aria-label="+${r.pts}">+${reduced ? r.pts : 0}</b>${dbl ? '<small>×2</small>' : ''}</div></div>`; }).join('')}</div>
     <button class="fzr-ok" id="ok">Seguir</button></div>`;
@@ -342,7 +441,9 @@ const show = ({ rows, skip, dbl, head }) => {
   // Una sola línea de tiempo para todos los contadores. Al volver de otra
   // pestaña se muestran los totales sin reproducir de golpe los sonidos atrasados.
   const labels = o.querySelectorAll('.fzr-pt b'), start = performance.now();
-  const beats = places.map(rank => delay(rank) + 220);
+  // Un único acento por puesto, también al empatar.
+  const golpe = rank => delay(rank) + (rank === 0 ? 585 : 280);
+  const beats = places.map(golpe);
   const showTitle = !skip && places.includes(0);
   let next = 0, pending = showTitle;
   if (reduced && pending) reveal();
@@ -356,9 +457,9 @@ const show = ({ rows, skip, dbl, head }) => {
     }
     let counting = false;
     rows.forEach(({ rank, pts }, i) => {
-      const age = elapsed - delay(rank) - 220;
+      const age = elapsed - delay(rank) - 165;
       if (age < 0) { counting = true; return; }
-      const t = Math.min(1, age / 360);
+      const t = Math.min(1, age / (rank === 0 ? 420 : 300));
       const amount = '+' + Math.round(pts * t * (2 - t));
       if (labels[i].textContent !== amount) labels[i].textContent = amount;
       if (t < 1) counting = true;

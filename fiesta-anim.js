@@ -65,34 +65,95 @@ const convert = (src, BONE, want, tgt, tracksOf, fps = 30) => { const TH = T(); 
 // Cada uno es una función del tiempo que da, en ejes del personaje (x = su izquierda, y = arriba, z = al frente),
 // cuánto gira cada hueso respecto a su pose en T, y cuánto sube la cadera (en alturas de cadera).
 const DEG = Math.PI / 180;
-// El gesto arranca y termina con los pies apoyados. Cada rotación está en
-// ejes del personaje, sin modificar escalas ni pistas de manos y dedos.
-const victoria = lado => [1.6, (t, q, piernas) => {
+// Gesto, brazo conductor, altura de salto relativa al personaje, giro de
+// cabeza en grados y retraso del segundo brazo. Incluso en los grupos se
+// reconocen siluetas distintas. El abanico siempre va en la mano derecha.
+const festejos = {
+  neko:     ['patita',     1, .111,  6, .095],
+  kitsune:  ['saludo',    -1, .082,  9, .12],
+  komaa:    ['guardia',    1, .070,  8, .06],
+  komaun:   ['guardia',   -1, .053,  4, .15],
+  kappa:    ['patita',    -1, .092,  5, .16],
+  inoshishi:['fuerza',     1, .064,  7, .09],
+  ryu:      ['vuelo',     -1, .105,  6, .16],
+  grulla:   ['vuelo',      1, .084,  8, .08],
+  fenix:    ['vuelo',      1, .122,  5, .02],
+  tengu:    ['saludo',     1, .081,  4, .09],
+  raijin:   ['fuerza',    -1, .096,  8, .14],
+  geisha:   ['abanico',   -1, .032,  7, .16],
+  zumian:   ['fuerza',    -1, .045,  5, .04],
+  samurai:  ['guardia',   -1, .066,  6, .10],
+  monje:    ['reverencia', 1, 0,     3, .04],
+  buda:     ['reverencia',-1, 0,     5, .13],
+  kodama:   ['patita',     1, .075,  9, .18],
+  abuelo:   ['reverencia', 1, 0,     4, .10],
+  shafu:    ['fuerza',     1, .052,  4, .08],
+  mono:     ['saludo',    -1, .117,  8, .06],
+  yukata:   ['saludo',     1, .047,  6, .13]
+};
+const perfilVictoria = id => festejos[id] || festejos.samurai;
+A.festejo = (id, variante = 0) => {
+  if (variante === 2 || localStorage.kFzVida === '0' || matchMedia('(prefers-reduced-motion: reduce)').matches) return 'orgullo';
+  const lado = perfilVictoria(id)[1];
+  return (variante === 1 ? -lado : lado) > 0 ? 'triunfoL' : 'triunfoR';
+};
+const vuelo = (t, altura) => {
+  const u = Math.min(1, Math.max(0, (t - .34) / .5));
+  return altura * 4 * u * (1 - u);
+};
+// Anticipación, acento en 0,59 s, pose sostenida y salida. El puño
+// acompaña al codo con retraso, sin pistas propias de muñeca ni dedos.
+const victoria = lado => [1.6, (t, q, piernas, id) => {
+  const [tipo, , alto, giro, demora] = perfilVictoria(id);
   const curva = (a, b) => {
     const x = Math.min(1, Math.max(0, (t - a) / (b - a)));
     return x * x * (3 - 2 * x);
   };
   const pulso = (a, b, c) => curva(a, b) - curva(b, c);
-  const u = curva(.12, .46) - curva(.81, 1.23);
-  const carga = lado ? pulso(.02, .22, .34) + .82 * pulso(.79, .92, 1.16)
-    : pulso(.05, .35, .64) + .64 * pulso(.66, .89, 1.2);
-  const vuelo = lado ? Math.min(1, Math.max(0, (t - .34) / .45)) : 0;
-  const arco = 4 * vuelo * (1 - vuelo);
-  const pose = { hip: .32 * arco, Head: q('x', (.08 * carga - .1 * u)) };
+  const fuerte = tipo === 'fuerza', alas = tipo === 'vuelo', saludo = tipo === 'saludo';
+  const sobrio = !lado || tipo === 'reverencia';
+  const carga = sobrio ? .53 * pulso(.03, .32, .7) + .28 * pulso(.9, 1.1, 1.42)
+    : (fuerte ? 1 : .78) * (pulso(.03, .205, .34) + .8 * pulso(.84, .96, 1.23));
+  const arco = lado && alto ? vuelo(t, 1) : 0;
+  const alza = curva(.23, .57) - curva(.91, 1.38);
+  const eco = pulso(.69, .8, 1.04);
+  const inclinacion = sobrio ? .14 * carga - .045 * alza : .10 * carga - .09 * alza + .026 * eco;
+  const pose = {
+    hip: .32 * arco,
+    Head: q('y', lado * giro * DEG * (alza - .34 * eco))
+      .multiply(q('x', inclinacion)).multiply(q('z', -lado * .05 * alza))
+  };
   for (const [signo, prefijo] of [[1, 'Left'], [-1, 'Right']]) {
-    const arriba = lado === signo;
-    const gesto = arriba ? curva(.2, .52) - curva(.71, 1.13) : u;
-    const hombro = -63 + (arriba ? 92 : 13) * gesto;
-    const codo = -56 + (arriba ? 134 : 84) * gesto;
-    pose[prefijo + 'Arm'] = q('y', -signo * (12 + 16 * gesto) * DEG).multiply(q('z', signo * hombro * DEG));
-    pose[prefijo + 'ForeArm'] = q('y', -signo * (27 + (arriba ? 2 : 81) * gesto) * DEG).multiply(q('z', signo * codo * DEG));
+    const lider = lado === signo;
+    const d = lider || !lado ? 0 : demora;
+    const brazo = curva(.14 + d, .49 + d) - curva(.87 + d, 1.36 + d);
+    const mano = curva(.20 + d, .56 + d) - curva(.94 + d, 1.4 + d);
+    // Objetivos en ejes del personaje, desde la horizontal de la pose T.
+    let hombro = -49, codo = 22, frente = 102;
+    if (sobrio) {
+      hombro = -53; codo = lado ? 28 : 12; frente = 94;
+    } else if (alas) {
+      hombro = lider ? 22 : 7; codo = (lider ? 47 : 26) - 12 * eco; frente = 22;
+    } else if (tipo === 'abanico') {
+      hombro = signo < 0 ? 9 : -39; codo = signo < 0 ? 60 - 17 * eco : 4; frente = signo < 0 ? 21 : 66;
+    } else if (tipo === 'patita') {
+      hombro = lider ? 20 : -22; codo = (lider ? 77 : 58) - (lider ? 8 : 20) * eco; frente = lider ? 35 : 65;
+    } else if (fuerte) {
+      hombro = lider ? 11 : -13; codo = (lider ? 75 : 53) + 8 * eco; frente = lider ? 37 : 56;
+    } else if (lider) {
+      hombro = saludo ? 16 + 9 * eco : 23; codo = saludo ? 76 - 21 * eco : 71; frente = saludo ? 29 : 42;
+    }
+    const elev = -63 + (hombro + 63) * brazo - 4 * carga;
+    const flexion = -56 + (codo + 56) * mano + 14 * carga;
+    pose[prefijo + 'Arm'] = q('y', -signo * (12 + (alas ? 5 : 16) * brazo) * DEG).multiply(q('z', signo * elev * DEG));
+    pose[prefijo + 'ForeArm'] = q('y', -signo * (27 + (frente - 27) * mano) * DEG).multiply(q('z', signo * flexion * DEG));
     const pierna = piernas[prefijo];
     if (!pierna) continue;
-    const flex = (.45 * carga + arco * (arriba ? .26 : .13));
+    const flex = .42 * carga + arco * (lider ? .25 : .13);
     const tibia = Math.asin(Math.min(.72, Math.sin(flex) * pierna.muslo / pierna.tibia));
     pose[prefijo + 'UpLeg'] = q('x', -flex);
     pose[prefijo + 'Leg'] = q('x', tibia);
-    pose[prefijo + 'Foot'] = q('x', .15 * arco);
+    pose[prefijo + 'Foot'] = q('x', (lider ? .15 : .09) * arco);
     pose.hip -= .5 * (pierna.muslo * (1 - Math.cos(flex)) + pierna.tibia * (1 - Math.cos(tibia)));
   }
   return pose;
@@ -110,7 +171,7 @@ const PROC = {
   }],
   dizzy: [2.4, (t, q) => { const w = Math.PI * 2 * t / 1.2, b = q('z', .1 * Math.sin(w)).multiply(q('x', .08 * Math.cos(w))); return { Hips: b, Head: b.clone().multiply(q('z', .28 * Math.sin(w + 1))).multiply(q('x', .15)), LeftArm: b.clone().multiply(q('z', (-66 + 10 * Math.sin(w * 2)) * DEG)), RightArm: b.clone().multiply(q('z', (66 + 10 * Math.sin(w * 2 + 1)) * DEG)), hip: -.03 }; }] };
 A.CHEERS = ['triunfoL', 'triunfoR', 'orgullo', 'spin'];
-const procs = (tgt, K3, fps = 30, soloVictoria = false) => { const TH = T(), tB = {}; tgt.traverse(o => { if (o.isBone) tB[o.name] = o; }); if (!tB.Hips || !tB.LeftUpLeg || !tB.LeftArm) return {};
+const procs = (tgt, K3, fps = 30, soloVictoria = false, id) => { const TH = T(), tB = {}; tgt.traverse(o => { if (o.isBone) tB[o.name] = o; }); if (!tB.Hips || !tB.LeftUpLeg || !tB.LeftArm) return {};
   tgt.updateMatrixWorld(true); const Rt = {}, order = []; tgt.traverse(o => { if (o.isBone) { order.push(o); Rt[o.name] = o.getWorldQuaternion(new TH.Quaternion()); } });
   const wp = (o) => o.getWorldPosition(new TH.Vector3()), Pt = wp(tB.Hips), hipH = Math.max(.01, Pt.y - tgt.getWorldPosition(new TH.Vector3()).y);
   const left = wp(tB.LeftUpLeg).sub(wp(tB.RightUpLeg)); left.y = 0; left.normalize(); const up = new TH.Vector3(0, 1, 0), fwd = left.clone().cross(up).normalize();
@@ -130,7 +191,7 @@ const procs = (tgt, K3, fps = 30, soloVictoria = false) => { const TH = T(), tB 
   for (const [name, [dur, fn]] of Object.entries(PROC)) {
     if (soloVictoria && (name === "spin" || !A.CHEERS.includes(name))) continue;
     const n = Math.round(dur * fps), times = [], Q = {}, H = []; order.forEach(b => Q[b.name] = []);
-    for (let i = 0; i <= n; i++) { const t = dur * i / n; times.push(t); const P = fn(t, q, piernas), W = new Map(); for (const k in fix) if (P[k]) P[k] = P[k].clone().multiply(fix[k]);
+    for (let i = 0; i <= n; i++) { const t = dur * i / n; times.push(t); const P = fn(t, q, piernas, id), W = new Map(); for (const k in fix) if (P[k]) P[k] = P[k].clone().multiply(fix[k]);
       for (const b of order) { const pw = b.parent && W.get(b.parent) || rootW; let g; const d = P[b.name];
         if (d) g = F.clone().multiply(d).multiply(Fi).multiply(Rt[b.name]); else g = pw.clone().multiply(b.quaternion);
         W.set(b, g); const l = pw.clone().invert().multiply(g); Q[b.name].push(l.x, l.y, l.z, l.w); }
@@ -203,7 +264,7 @@ A.apply = async (gl, k) => { if (!A.on || !gl || !gl.animations.length) return f
   if (A.skip.includes(k)) {
     if (k === 'monje' || k === 'buda') {
       const cache = A._victorias || (A._victorias = new Map());
-      if (!cache.has(k)) cache.set(k, Object.values(procs(gl.scene, { QT: qt.constructor, VT: vt.constructor, Clip: any.constructor }, 30, true)));
+      if (!cache.has(k)) cache.set(k, Object.values(procs(gl.scene, { QT: qt.constructor, VT: vt.constructor, Clip: any.constructor }, 30, true, k)));
       gl.animations = gl.animations.concat(cache.get(k));
     }
     return false;
@@ -213,6 +274,206 @@ A.apply = async (gl, k) => { if (!A.on || !gl || !gl.animations.length) return f
   if (hit) { gl.animations = gl.animations.filter(c => !hit[c.name]).concat(Object.values(hit)); gl.cc0 = true; return true; }
   const R = {}; for (const n of [1, 2]) { const src = await A.load(n); if (!src) continue; const want = Object.entries(A.MAP).filter(([nm, v]) => v[0] === n && !(v[2] && v[2].keep && gl.animations.some(c => c.name === nm)));
     try { Object.assign(R, convert(src, BONES[n], want, gl.scene, { QT: qt.constructor, VT: vt.constructor, Clip: any.constructor }) || {}); } catch (e) { console.warn('FZ_ANIM', e); } }
-  if (R.idle) try { Object.assign(R, procs(gl.scene, { QT: qt.constructor, VT: vt.constructor, Clip: any.constructor })); } catch (e) { console.warn('FZ_ANIM proc', e); }
+  if (R.idle) try { Object.assign(R, procs(gl.scene, { QT: qt.constructor, VT: vt.constructor, Clip: any.constructor }, 30, false, k)); } catch (e) { console.warn('FZ_ANIM proc', e); }
   if (!R.idle) return false; RM.set(MK, Object.assign({}, R)); gl.animations = gl.animations.filter(c => !R[c.name]).concat(Object.values(R)); gl.cc0 = true; console.log('FZ_ANIM ok', k, Object.keys(R).join()); return true; };
+// Medir el apoyo en la malla real. En las patas cortas el hueso del tobillo
+// puede quedar por debajo de la baldosa aunque el clip esté bien sincronizado.
+// Se guarda únicamente la huella en reposo, nunca una malla por fotograma.
+const huellas = new Map();
+A.apoyo = (g, pivote, actos, h, id) => {
+  if (!A.on || localStorage.kFzApoyo === '0' || !actos.idle) return;
+  const TH = window.THREE, p = new TH.Vector3(), inv = new TH.Matrix4();
+  const huella = [], cadena = new Set();
+  let indice = 0;
+  g.updateMatrixWorld(true);
+  g.traverse(m => {
+    if (!m.isSkinnedMesh) return;
+    const { position, skinIndex, skinWeight } = m.geometry.attributes;
+    if (!position || !skinIndex || !skinWeight) return;
+    const clave = id + '|' + indice++ + '|' + position.count;
+    let indices = huellas.get(clave);
+    if (!indices) {
+      const celdas = new Map();
+      // En una pezuña o una garra corta el extremo que apoya al correr
+      // puede compartir celda con la almohadilla que apoya al estar quieto.
+      const paso = /^(inoshishi|komaa|komaun)$/.test(id) ? 32 : 18;
+      // Guardar sólo índices, nunca los huesos de la primera copia. La
+      // planta, los dedos y la sandalia pueden ocupar la misma celda.
+      for (let i = 0; i < position.count; i++) {
+        m.applyBoneTransform(i, p.fromBufferAttribute(position, i));
+        p.applyMatrix4(m.matrixWorld);
+        if (p.y > h * .1) continue;
+        const col = Math.round(p.x * paso / h), fila = Math.round(p.z * paso / h);
+        const n = (col * 128 + fila) * 128 + skinIndex.getX(i);
+        const actual = celdas.get(n);
+        if (!actual || p.y < actual.y) celdas.set(n, { i, y: p.y });
+      }
+      indices = Array.from(celdas.values(), c => c.i);
+      huellas.set(clave, indices);
+    }
+    for (const i of indices) {
+      const partes = [];
+      for (let k = 0; k < 4; k++) {
+        const w = skinWeight.getComponent(i, k);
+        if (!w) continue;
+        const j = skinIndex.getComponent(i, k), b = m.skeleton.bones[j];
+        p.fromBufferAttribute(position, i).applyMatrix4(m.bindMatrix).applyMatrix4(m.skeleton.boneInverses[j]);
+        partes.push({ b, w, x: p.x * w, y: p.y * w, z: p.z * w });
+        for (let n = b; n && n !== g; n = n.parent) cadena.add(n);
+      }
+      if (partes.length) huella.push(partes);
+    }
+  });
+  if (!huella.length) return;
+  const orden = [];
+  g.traverse(n => { if (cadena.has(n)) orden.push(n); });
+  let altura = 0;
+  return (dt, activos) => {
+    let peso = 0, carrera = 0, victoria = 0, salto = 0;
+    for (const a of activos) {
+      if (a === actos.run) carrera = a.getEffectiveWeight();
+      else if (a === actos.walk || a === actos.idle) peso += a.getEffectiveWeight();
+      else if (a === actos.triunfoL || a === actos.triunfoR || a === actos.orgullo) {
+        const w = a.getEffectiveWeight();
+        victoria += w;
+        if (a !== actos.orgullo) salto += w * vuelo(a.time, perfilVictoria(id)[2]) * h;
+      }
+    }
+    // Sin desplazar el centro lógico del jugador ni interferir con un salto.
+    if (g.userData.ride || peso + carrera + victoria < .001 || !dt) { pivote.position.y = altura = 0; return; }
+    pivote.position.y = 0;
+    g.updateWorldMatrix(true, false);
+    if (!g.matrixWorld.determinant()) { altura = 0; return; }
+    inv.copy(g.matrixWorld).invert();
+    for (const n of orden) n.updateWorldMatrix(false, false);
+    const f = inv.elements;
+    let suelo = Infinity;
+    // Sólo la componente vertical de skinning, en coordenadas de la ficha.
+    for (const muestra of huella) {
+      let y = 0;
+      for (const { b, w, x, y: py, z } of muestra) {
+        const e = b.matrixWorld.elements;
+        y += f[1] * (e[0]*x + e[4]*py + e[8]*z + e[12]*w)
+          + f[5] * (e[1]*x + e[5]*py + e[9]*z + e[13]*w)
+          + f[9] * (e[2]*x + e[6]*py + e[10]*z + e[14]*w) + f[13]*w;
+      }
+      suelo = Math.min(suelo, y);
+    }
+    if (!Number.isFinite(suelo)) return;
+    const correccion = Math.min(h * .22, Math.max(-h * .05, -suelo));
+    // Durante la celebración separar el descenso real de las plantas de la
+    // parábola del salto. Así ni la túnica ni las patitas cortan la baldosa.
+    const apoyoVictoria = Math.max(-h * .24, Math.min(h * .22, -suelo));
+    const meta = peso * correccion + carrera * Math.max(0, correccion) + victoria * apoyoVictoria + salto;
+    altura += (meta - altura) * (1 - Math.exp(-dt * 52));
+    // En el apoyo prima el contacto. La salida puede conservar inercia.
+    pivote.position.y = altura = Math.max(meta - h * .002, altura);
+  };
+};
+// Caída del hombro, recogida del codo y duración de la respiración.
+// Las unidades son radianes y segundos. Las mangas largas y las alas
+// llevan menos recorrido que las patas cortas.
+const porte = {
+  neko: [.23, .11, 3.5], kitsune: [.07, .05, 3.9], inoshishi: [.14, .12, 2.8],
+  komaa: [.18, .12, 3.6], komaun: [.16, .09, 4.2], ryu: [.20, .15, 4.6],
+  grulla: [.045, .04, 5.4], fenix: [.055, .05, 3.2], tengu: [.10, .08, 3.8],
+  kappa: [.20, .18, 3.1], kodama: [.115, .09, 4.8], raijin: [.095, .13, 3.0],
+  zumian: [.11, .14, 4.3], geisha: [.038, .07, 4.9], samurai: [.06, .08, 3.7],
+  monje: [.03, .04, 5.7], buda: [.05, .035, 6.3], mono: [.036, .065, 2.7],
+  shafu: [.063, .08, 3.3], yukata: [.042, .055, 4.4], abuelo: [.034, .06, 5.2]
+};
+A.porte = (m, id, actos) => {
+  const perfil = porte[id];
+  if (!perfil || localStorage.kFzVida === '0' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const TH = window.THREE, q = new TH.Quaternion(), brazos = [];
+  const [caida, codo, periodo] = perfil;
+  const abanico = m.userData.fan, inicio = abanico?.quaternion.clone(), detalles = [];
+  m.updateWorldMatrix(true, true);
+  m.traverse(b => {
+    // Utilizar sólo las piezas articuladas del modelo. No añadir canales
+    // de deformación ni tocar los gestos de ojos o boca.
+    if (b.morphTargetDictionary && localStorage.kFzInercia !== '0') {
+      for (const nombre of ['earL', 'earR', 'cola', 'mangas']) {
+        const i = b.morphTargetDictionary['cara_' + nombre];
+        if (i != null) detalles.push({ b, nombre, i, previo: 0, final: 0 });
+      }
+    }
+    if (!b.isBone || !/^(Left|Right)(ForeArm|Arm)$/.test(b.name)) return;
+    // Ejes en reposo. La orientación del GLB cambia de un personaje a otro.
+    const inv = b.parent.getWorldQuaternion(new TH.Quaternion()).invert();
+    const lado = b.getWorldPosition(new TH.Vector3()).x > 0 ? 1 : -1;
+    const eje = b.name.includes('Fore') ? new TH.Vector3(0, 1, 0) : new TH.Vector3(0, 0, 1);
+    brazos.push({ b, lado, eje: eje.applyQuaternion(inv), antes: b.quaternion.clone(),
+      despues: b.quaternion.clone(), flexion: b.name.includes('Fore'), giro: 0 });
+  });
+  let aplicado = false, tiempo = 0, compas = 0, abanicar = 0;
+  const undo = () => {
+    if (!aplicado) return;
+    for (const pieza of brazos) {
+      const { b, antes, despues } = pieza;
+      if (b.quaternion.equals(despues)) b.quaternion.copy(antes);
+    }
+    for (const d of detalles) {
+      const w = d.b.morphTargetInfluences;
+      if (w[d.i] === d.final) w[d.i] = d.previo;
+    }
+    if (abanico) abanico.quaternion.copy(inicio);
+    aplicado = false;
+  };
+  // Los dedos conservan su postura de agarre y nunca se escalan. La manga
+  // acompaña al antebrazo con un leve retraso al cambiar de ritmo.
+  const tick = (dt, activos) => {
+    tiempo += dt;
+    let pausa = 0, paso = 0, balance = 0;
+    for (const a of activos) {
+      const w = a.getEffectiveWeight();
+      if (a === actos.idle) pausa = w;
+      else if (a === actos.walk || a === actos.run) {
+        paso += w;
+        balance += w * Math.sin(a.time * 2 * Math.PI / a.getClip().duration) * (a === actos.run ? 1 : .54);
+      }
+    }
+    compas += (balance - compas) * (1 - Math.exp(-dt * 15));
+    const fase = tiempo * Math.PI * 2 / periodo;
+    for (const pieza of brazos) {
+      const { b, lado, flexion, eje, antes, despues } = pieza;
+      const aire = Math.sin(fase + lado * .44 - (flexion ? .48 : 0));
+      const quieto = flexion ? codo * (1 + aire * .27) : caida * (.94 + aire * .19);
+      const andando = flexion ? codo * (.8 - lado * compas * .72) : caida * (.55 + lado * compas * .28);
+      const meta = quieto * pausa + andando * paso;
+      pieza.giro += (meta - pieza.giro) * (1 - Math.exp(-dt * (flexion ? 11 : 17)));
+      antes.copy(b.quaternion);
+      b.quaternion.premultiply(q.setFromAxisAngle(eje, -lado * pieza.giro)).normalize();
+      despues.copy(b.quaternion);
+    }
+    if (abanico) {
+      // Dos golpes de abanico y descanso. El pivote sigue en el mango.
+      const p = Math.max(0, Math.min(1, (tiempo % 5.6 - .55) / 1.85));
+      const rafaga = Math.sin(p * 4 * Math.PI) * Math.sin(p * Math.PI) ** 2;
+      abanicar += (pausa * rafaga * .47 + compas * paso * .12 - abanicar) * (1 - Math.exp(-dt * 17));
+      abanico.quaternion.copy(inicio);
+      abanico.rotateX(abanicar);
+    }
+    aplicado = true;
+  };
+  // La punta sigue a la pisada con retraso y cada oreja amortigua el
+  // apoyo de su lado. Si escucha o habla se conserva su expresión.
+  let punta = 0;
+  const seguir = dt => {
+    punta += (compas - punta) * (1 - Math.exp(-dt * (id === 'kitsune' ? 7 : 11)));
+    for (const d of detalles) {
+      const w = d.b.morphTargetInfluences;
+      const base = d.previo = w[d.i];
+      if (d.nombre === 'cola' || d.nombre === 'mangas') {
+        const impulso = d.nombre === 'cola' ? .55 * punta : .54 * compas;
+        w[d.i] = base + (1 - Math.abs(base)) * impulso;
+      } else {
+        const impulso = Math.max(0, d.nombre === 'earL' ? compas : -compas);
+        w[d.i] = base + (1 - base) * impulso * (id === 'neko' ? .52 : .38);
+      }
+      d.final = w[d.i];
+    }
+  };
+  return { undo, tick, seguir };
+};
 })();
