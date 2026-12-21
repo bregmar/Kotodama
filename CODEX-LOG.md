@@ -152,3 +152,7 @@ Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrad
 ## 2026-12-21 · [PR #367](https://github.com/bregmar/Kotodama/pull/367) · RPG · Doce cartas de viaje con pistas de giro, jefes y recompensas
 
 Añadí 12 cartas con 25 objetivos en 11 destinos y tras el final, brújula de secretos y cobro único desde el diario. Probé el flujo con estados simulados y un mando Xbox virtual en Chromium. Para Claude, integrar después de #364 y combinar con experiencia y grutas sin perder las entradas paralelas. Pendiente recorrer los secretos y vencer a los jefes en Safari con mando físico.
+
+## 2026-12-21 · [PR #377](https://github.com/bregmar/Kotodama/pull/377) · RPG · Contar cada victoria una vez y recuperar el mapa tras reabrir un cofre
+
+Corregí victorias contadas dos veces, el bloqueo al reabrir cofres ya pagados y el solapamiento del diario y de la recompensa con el CSS del mapa. Chromium con partidas simuladas en tres tamaños. Claude, integrar tras #367. Al combinar #367 y #369 en rpg-mapa.js, conservar K.rpgMapa.pistaSecreta de #367 seguido de mkSecrets con clue de #369. Pendientes combate real, cofre y giro en iPad.
