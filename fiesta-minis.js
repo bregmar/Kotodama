@@ -217,6 +217,11 @@ MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol sal
     const VP = P.map((p, i) => { const [r0, c] = cell[i]; return [c / cols, 1 - (r0 + 1) / rows, 1 / cols, 1 / rows]; });
     st.vpFor = (c) => { const i = S0.pl.findIndex(q => q.c === c); if (i < 0 || !P[i]) return null; const [vx, vy, vw, vh] = VP[i]; return { x: vx, y: 1 - vy - vh, w: vw, h: vh, cam: P[i].cam }; }; const lines = document.createElement('div'); lines.className = 'fz-split'; lines.style.setProperty('--cols', cols); lines.style.setProperty('--rows', rows); lines.innerHTML = P.map((p, i) => `<div style="--c:${C.COLS[i]};grid-row:${cell[i][0] + 1};grid-column:${cell[i][1] + 1}"></div>`).join(''); document.getElementById('fzov').appendChild(lines);
     st.render2 = (r) => { r.getSize(size); r.setScissorTest(true); P.forEach((p, i) => { const [vx, vy, vw, vh] = VP[i], x = vx * size.x, y = vy * size.y, w = vw * size.x, h = vh * size.y; r.setViewport(x, y, w, h); r.setScissor(x, y, w, h); p.cam.aspect = w / h; p.cam.fov = w / h < .8 ? 62 : 50; p.cam.updateProjectionMatrix(); r.render(sc, p.cam); }); r.setScissorTest(false); r.setViewport(0, 0, size.x, size.y); };
+    const marcaRama = p => {
+      const pausa = p.stun > 0 ? 'Pausa · ' : '';
+      const record = p.lv < p.best ? ` · Máx. ${p.best}` : '';
+      return `<b>${pausa}${p.lv}</b><span style="color:#593978">${record}</span>`;
+    };
     const tg = tags(st, P.map(p => p.mon), 'sm'); const hop = (i, s) => { const p = P[i]; if (p.busy > 0 || p.stun > 0 || p.lv >= LV) return; const nl = p.lv + 1, b = p.br[nl - 1][s];
       if (safe[nl] === s) { p.lv = nl; p.side = s; p.busy = .13; C.sfx.hop(); p.mon.userData.hitK = .4; if (p.lv > p.best) { p.best = p.lv; p.bestT = p.t; } }
       else { p.busy = .5; p.stun = 1; C.sfx.bump(); C.tone(500, .05, .5, 'triangle', .05, 120); const b0 = b; b0.userData.fall = 1; p.side = s; p.lv = Math.max(0, p.lv - 1); p.mon.userData.hitK = 1; st.burst(p.g.position.clone().add(new TH.Vector3(s ? 1 : -1, nl * H, 0)), ['#8a5a2b', '#3fae4a'], 14, { spd: 3 }); } };
@@ -227,9 +232,17 @@ MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol sal
         const ty = p.lv * H + .1, tx = p.lv ? (p.side ? 1.15 : -1.15) : 0; p.y += (ty - p.y) * Math.min(1, dt * 16); p.mon.position.set(p.mon.position.x + (tx - p.mon.position.x) * Math.min(1, dt * 16), p.y + Math.max(0, Math.sin(Math.min(1, (.13 - p.busy) / .13) * Math.PI)) * .3 * (p.busy > 0 ? 1 : 0), .35);
         p.br.forEach(row => row.forEach(b => { if (b.userData.fall) { b.userData.fall += dt; b.position.y -= dt * 9 * b.userData.fall; b.rotation.z += dt * 3; if (b.position.y < -5) { b.visible = false; b.userData.fall = 0; } } }));
         if (p.g.userData.dpool) { const L0 = Math.max(1, p.lv - 2); p.g.userData.dpool.forEach((d, j) => { const k = L0 + j; if (k > LV) { d.visible = false; return; } const sd = safe[k]; d.visible = true; d.position.set(sd ? 1.5 : -1.5, k * H + .26, .05); d.rotation.y = sd ? -.35 : .35; }); }
-        p.cam.position.set(p.g.position.x + (p.side ? .6 : -.6), p.y + 2.4, 8.5); p.cam.lookAt(p.g.position.x, p.y + 2.3, 0); if (p.flip) p.cam.rotateZ(Math.PI); tg.set(i, `${p.stun > 0 ? '💫 ' : ''}<b>${p.lv}</b>`); });
+        p.cam.position.set(p.g.position.x + (p.side ? .6 : -.6), p.y + 2.4, 8.5); p.cam.lookAt(p.g.position.x, p.y + 2.3, 0); if (p.flip) p.cam.rotateZ(Math.PI); const marca = marcaRama(p);
+        if (marca !== p.ultimaMarca) { tg.set(i, marca); p.ultimaMarca = marca; } });
       tg.place(P.map(p => p.cam), VP); return t >= D || P.every(p => p.lv >= LV); });
-    off(); ck.rm(); tg.rm(); lines.remove(); await C.banner('⏱ ¡Tiempo!', 1100); st.render2 = null; st.vpFor = null;
+    off(); ck.rm();
+    P.forEach((p, i) => {
+      const empate = p.best > 0 && P.some(q => q !== p && q.best === p.best);
+      tg.set(i, `<b>Máx. ${p.best}</b>${empate ? ' · ' + p.bestT.toFixed(2).replace('.', ',') + ' s' : ''}`);
+    });
+    tg.place(P.map(p => p.cam), VP);
+    await sleep(1100);
+    tg.rm(); lines.remove(); st.render2 = null; st.vpFor = null;
     const order = [...P.keys()].sort((a, b) => P[b].best - P[a].best || P[a].bestT - P[b].bestT);
     const top = P[order[0]]; st.camAt.copy(top.mon.getWorldPosition(new TH.Vector3())); st.camP.copy(st.camAt).add(new TH.Vector3(0, 1.5, 7)); st.camT.copy(st.camP); st.confetti(st.camAt.clone().setY(st.camAt.y + 2), 60); C.sfx.fan(); await sleep(1500);
     return order;
@@ -389,12 +402,26 @@ MINI.buda = { n: 'Los Ojos del Gran Buda', e: '🦊', d: 'Este es el Gran Buda (
     const brake = (i) => { const p = P[i]; if (p.out || p.stone > 0 || p.done != null) return; const v0 = p.v; p.v *= .42; if (p.v < .3) p.v = 0; p.brk = .4;
       if (v0 > .3) { C.tone(260 + v0 * 30, 0, .07, 'triangle', .07); if (v0 > 1.2) st.burst(p.mon.position.clone().setY(.2), ['#d9c9a8', '#ffffff'], 8, { spd: 1.5 }); } };
     // ciclo del Buda: cerrado → aviso (campana) → abierto
-    let state = 'closed', stT = 0, dur = rnd(2.2, 3.5), warnD = 1; const eyeBox = document.createElement('div'); eyeBox.className = 'fz-eyes'; eyeBox.innerHTML = '<b>😌</b><span>Ojos cerrados: ¡avanza!</span>'; document.getElementById('fzov').appendChild(eyeBox);
-    const setEyes = (o) => { eyes.forEach(e => { e.material.map = o ? tOpen : tClosed; e.material.needsUpdate = true; e.scale.setScalar(o ? (DB ? 1.15 : 1.5) : 1); if (DB) e.visible = o; }); eyeBox.className = 'fz-eyes' + (o ? ' open' : ''); eyeBox.innerHTML = o ? '<b>👁️👁️</b><span>¡OJOS ABIERTOS! ¡Quieto!</span>' : '<b>😌</b><span>Ojos cerrados: ¡avanza!</span>'; };
+    let state = 'closed', stT = 0, dur = rnd(2.2, 3.5), warnD = 1; const eyeBox = document.createElement('div'); eyeBox.className = 'fz-eyes';
+    document.getElementById('fzov').appendChild(eyeBox);
+    // Señal visible incluso en silencio. La barra indica cuánto queda para frenar.
+    eyeBox.style.cssText = 'top:18%;overflow:hidden;animation:none;white-space:nowrap;max-width:90vw;font:900 clamp(14px,2vw,20px) system-ui;padding:9px 18px 12px';
+    const aviso = document.createElement('span'), barra = document.createElement('i');
+    barra.style.cssText = 'position:absolute;bottom:0;left:0;width:100%;height:5px;background:#ffe692;transform-origin:left';
+    eyeBox.append(aviso, barra);
+    const indicar = fase => {
+      eyeBox.className = 'fz-eyes ' + fase;
+      eyeBox.style.background = fase === 'warn' ? '#84390c' : fase === 'open' ? '#92213d' : '#10634e';
+      aviso.textContent = fase === 'warn' ? '¡Frena ahora!' : fase === 'open' ? '¡Quieto!' : '¡Avanza!';
+      barra.hidden = fase !== 'warn';
+      barra.style.transform = 'scaleX(1)';
+    };
+    indicar('closed');
+    const setEyes = (o) => { eyes.forEach(e => { e.material.map = o ? tOpen : tClosed; e.material.needsUpdate = true; e.scale.setScalar(o ? (DB ? 1.15 : 1.5) : 1); if (DB) e.visible = o; }); indicar(o ? 'open' : 'closed'); };
     const off = pads2(S0.pl, (i, s) => s ? tap(i) : brake(i), ['✋', '🏃']); await C.countdown(); const D = 50, ck = clock(D); const order = [];
     await runLoop(st, (t, dt) => { ck.set(t); stT += dt;
-      if (state === 'closed' && stT > dur) { state = 'warn'; stT = 0; warnD = [1.2, .8, .45, .28][ri(4)]; chime(.12); foxes.forEach(f => f.eg.material.opacity = .4); }
-      else if (state === 'warn') { if (!eyeBox.classList.contains('warn')) { eyeBox.className = 'fz-eyes warn'; eyeBox.innerHTML = '<b>😳</b><span>¡Se va a despertar!</span>'; } glow.material.opacity = .25 + .25 * Math.sin(t * 30); if (stT > warnD) { state = 'open'; stT = 0; setEyes(true); glow.material.opacity = .7; C.tone(110, 0, 1.2, 'sine', .25); C.tone(165, 0, 1, 'sine', .1); foxes.forEach(f => f.eg.material.opacity = 1); } }
+      if (state === 'closed' && stT > dur) { state = 'warn'; stT = 0; warnD = [1.2, .8, .45, .28][ri(4)]; indicar('warn'); chime(.12); foxes.forEach(f => f.eg.material.opacity = .4); }
+      else if (state === 'warn') { const restante = Math.max(0, 1 - stT / warnD); barra.style.transform = `scaleX(${restante})`; glow.material.opacity = .5 - .3 * restante; if (stT > warnD) { state = 'open'; stT = 0; setEyes(true); glow.material.opacity = .7; C.tone(110, 0, 1.2, 'sine', .25); C.tone(165, 0, 1, 'sine', .1); foxes.forEach(f => f.eg.material.opacity = 1); } }
       else if (state === 'open') { if (stT > .18 && stT < .3) P.forEach((p, i) => { if (!(p.stone > 0) && p.done == null && p.v > .55) catchP(i); }); if (stT > 1.7) { state = 'closed'; stT = 0; dur = rnd(1.6, 3.6); setEyes(false); glow.material.opacity = 0; foxes.forEach(f => f.eg.material.opacity = 0); } }
       P.forEach((p, i) => { if (p.stone > 0) { p.stone -= dt; if (p.stone <= 0 && p.stoned) { p.stoned = false; unStone(i); } return; } if (p.cpu && !p.out && p.done == null) { const danger = state === 'open' || (state === 'warn' && stT > p.react * (1 - p.greed)); if (!danger) { p.acc += dt * rnd(5, 7.5); while (p.acc > 1) { p.acc -= 1; tap(i); } } else if (p.v > .4) { p.bk = (p.bk || 0) + dt * rnd(4, 7); while (p.bk > 1) { p.bk -= 1; brake(i); } } }
         if (p.out) return; p.v *= Math.pow(.3, dt); if (p.v < .05) p.v = 0; p.z -= p.v * dt; p.ph += p.v * dt * 3.2; p.mon.position.set(laneX(i, n, W), Math.abs(Math.sin(p.ph)) * .25 * Math.min(1, p.v / 3), p.z); p.mon.userData.lean = p.brk > 0 ? -.3 : Math.min(.35, p.v * .05); if (p.brk > 0) p.brk -= dt;
