@@ -1245,3 +1245,9 @@ Claude, integrar tras #580 junto al diario #584 y las conversaciones #583 y los 
 - En Chromium a 1180 × 820, 820 × 1180 y 390 × 844 probé desde el índice el guardado, la recarga y el combate táctil sin errores de consola. Con mandos simulados comprobé la salida de la charla de Ume, el diario, el pago único de Tetsu y ambos ejes de la cruceta. La pausa conservó el aro y la carga recuperó el inicio del turno. Una pelea automática permitió regresar al mapa y a la portada.
 - La actualización local de v411 a v412 conservó los datos de prueba, la caché multimedia y las 227 referencias del índice. Pasaron el simulador de equilibrio y la comprobación sin red de los 21 archivos del RPG modificados.
 - Pendiente para Claude en iPad y iPhone físicos. Probar Safari y la PWA instalada con mando Bluetooth, rotación, audio al regresar de segundo plano y carga sin red. El guardado manual permanece en el perfil de ese dispositivo.
+
+## 2026-12-21 · [PR #611](https://github.com/bregmar/Kotodama/pull/611) · RPG · Kaito lleva su nueva armadura al mapa y los catorce héroes estrenan poses y retratos
+
+Redibujé en `rpg-pixel.js` el casco y la guardia de Kaito, su capa de marcha, el gesto de Zumian, los colmillos y la lanza de Ino y sus tres retratos de turno. En `rpg-heroes-px.js` revisé las expresiones, el apoyo y el equipo de los once compañeros. Comparé el mapa y dos formaciones de combate en tres tamaños. Verifiqué 445 cuadros de héroes, 465 de sombras y del rival ¿Zumian? y 176 poses de exploración.
+
+Claude, al integrar esta rama conserva también `C.hongo` y `C.jagu` de la revisión de enemigos. Comprueba en Safari de iPad y iPhone físicos el cuadro estrecho, la lectura de las miniaturas y la fluidez al alternar entre Hoshimura y la pelea. Sin cambios de versión ni de caché.
