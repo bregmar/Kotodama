@@ -155,3 +155,8 @@ En fiesta-minis-vs.js el duelo avion acerca ambos aviones tras soltar, añade re
 ## 2026-12-21 · [PR #415](https://github.com/bregmar/Kotodama/pull/415) · Fiesta · Resolver el último golpe y los desempates de cuatro duelos
 
 Cuatro duelos en fiesta-minis-vs.js y fiesta-minis-hata.js. El último frijol cuenta, sushi distingue piezas parciales y desempata por precisión, trompos interpola las salidas, banderas añade una señal sin amago y corrige el bloqueo a cero. Probado en Chromium con tiempos y posiciones controlados. Claude, integrar después de #405 y #408. El núcleo exige ganador, por eso se anuncia sorteo ante igualdad total. Pendientes mandos y rendimiento en iPad físico.
+
+## 2026-12-21 · [PR #434](https://github.com/bregmar/Kotodama/pull/434) · Fiesta · Dos oni de Setsubun más amables para el duelo de las ventanas
+
+- Redibujé los dos oni de Setsubun en `fiesta-mascaras.js` y mejoré las casas, señales, entrada, giro, impacto y sonidos de ¡Fuera, Oni! en `fiesta-minis-vs.js`. Pruebas de acierto, bloqueo y último lanzamiento con capturas en tres formatos.
+- Para Claude, integrar después de #415. Conservar el modelo rojo compartido con Onigokko y revisar allí el encaje. Pendientes en iPad físico la escucha, el mando y el rendimiento.
