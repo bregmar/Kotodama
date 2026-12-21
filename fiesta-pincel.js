@@ -17,13 +17,13 @@ const nbuf = (a) => { if (a._kNz) return a._kNz; const n = a.sampleRate * 2, b =
   for (let i = 0; i < n; i++) { l = l * .86 + (Math.random() * 2 - 1) * .14; d[i] = l * 2.2 + (Math.random() * 2 - 1) * .08; } return (a._kNz = b); }; // ruido rosado suave (sin siseo)
 const burst = (a, t0, dur, vol, type, freq, q = .7, att = .01) => { const s = a.createBufferSource(); s.buffer = nbuf(a); s.loop = true; const f = a.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
   const g = a.createGain(), t = a.currentTime + t0; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + att); g.gain.exponentialRampToValueAtTime(.0003, t + dur);
-  s.connect(f).connect(g).connect(a.destination); s.start(t, Math.random()); s.stop(t + dur + .05); };
+  s.connect(f).connect(g).connect(G.FZK?.fxOut?.(a) || a.destination); s.start(t, Math.random()); s.stop(t + dur + .05); };
 const ping = (a, t0, f0, f1, dur, vol, type = 'sine') => { const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + t0; o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .006); g.gain.exponentialRampToValueAtTime(.0003, t + dur); o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + .05); };
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .006); g.gain.exponentialRampToValueAtTime(.0003, t + dur); o.connect(g).connect(G.FZK?.fxOut?.(a) || a.destination); o.start(t); o.stop(t + dur + .05); };
 const snd = {
   // roce continuo del pelo sobre el washi: volumen según la velocidad (muy bajo), sin cortes entre letras
   brushOn() { const a = ac(); if (!a || this._b) return; const s = a.createBufferSource(); s.buffer = nbuf(a); s.loop = true; const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1500; bp.Q.value = .6;
-    const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200; const g = a.createGain(); g.gain.value = 0; s.connect(bp).connect(lp).connect(g).connect(a.destination); s.start(); this._b = { a, s, g, bp }; },
+    const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200; const g = a.createGain(); g.gain.value = 0; s.connect(bp).connect(lp).connect(g).connect(G.FZK?.fxOut?.(a) || a.destination); s.start(); this._b = { a, s, g, bp }; },
   brush(sp) { const b = this._b; if (!b) return; const t = b.a.currentTime, v = Math.min(.022, sp * .02); b.g.gain.setTargetAtTime(v, t, .035); b.bp.frequency.setTargetAtTime(1100 + Math.min(1, sp) * 900, t, .05); },
   brushOff() { const b = this._b; if (!b) return; this._b = null; const t = b.a.currentTime; b.g.gain.setTargetAtTime(0, t, .05); try { b.s.stop(t + .4); } catch (e) {} },
   touch() { const a = ac(); if (!a) return; burst(a, 0, .09, .012, 'lowpass', 900); }, // el pelo toca el papel

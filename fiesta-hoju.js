@@ -10,7 +10,7 @@
   const G = K.games || (K.games = {});
   const T = () => window.THREE;
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const tone = (...a) => { try { K.sfx && K.sfx.on !== false && K.tone && K.tone(...a); } catch (e) { } };
+  const tone = (...a) => { try { G.FZK?.tone(...a); } catch (e) { } };
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   const off = () => localStorage.kFzHoju === '0';
   const PRICE = 20;

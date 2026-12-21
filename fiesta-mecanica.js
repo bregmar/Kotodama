@@ -19,7 +19,7 @@ const MS = (c, o = {}) => new (T().MeshStandardMaterial)(Object.assign({ color: 
 const shadow = (g) => { g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return g; };
 const tone = (...a) => G.FZK && G.FZK.tone && G.FZK.tone(...a);
 const bell = (f, t0 = 0, d = .5, v = .08) => { tone(f, t0, d, 'sine', v); tone(f * 2, t0, d * .6, 'sine', v * .35); tone(f * 3.01, t0, d * .3, 'sine', v * .12); };
-const noise = (t0, d, v, f) => { try { K.noise && K.noise(t0, d, v, f); } catch (e) { } };
+const noise = (t0, d, v, f) => G.FZK?.fxNoise?.(t0, d, v, f);
 // torno (el three.js recortado no trae LatheGeometry): gira un perfil [Vector2(r, y)] alrededor del eje Y
 const lathe = (pts, seg = 32) => { const TH = T(), pos = [], uv = [], idx = [], np = pts.length;
   for (let i = 0; i <= seg; i++) { const a = Math.PI * 2 * i / seg, s = Math.sin(a), c = Math.cos(a); for (let j = 0; j < np; j++) { pos.push(pts[j].x * s, pts[j].y, pts[j].x * c); uv.push(i / seg, j / (np - 1)); } }

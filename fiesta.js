@@ -13,7 +13,42 @@ const ovl = (html, cls = '') => { const o = document.createElement('div'); o.cla
 
 // ---------- sonido ----------
 const ac = () => K.sfx && K.sfx.on && K.ac && K.ac();
-const tone = (f, t0, d, ty = 'sine', v = .12, f2) => { const a = ac(); if (!a) return; const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + t0; o.type = ty; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .01); g.gain.exponentialRampToValueAtTime(.0005, t + d); o.connect(g).connect(a.destination); o.start(t); o.stop(t + d + .05); };
+// Una única salida de efectos por contexto. Conserva el centro de las notas y
+// redondea los agudos y las sumas de varios jugadores sin retrasar los golpes.
+const fxOutputs = new WeakMap();
+const fxOut = a => {
+  if (fxOutputs.has(a)) return fxOutputs.get(a);
+  const eq = a.createBiquadFilter(), level = a.createGain(), soft = a.createWaveShaper();
+  eq.type = 'highshelf'; eq.frequency.value = 1800; eq.gain.value = -6;
+  level.gain.value = .76;
+  soft.curve = Float32Array.from({ length: 1025 }, (_, i) => .42 * Math.tanh((i / 512 - 1) / .42));
+  eq.connect(level).connect(soft).connect(a.destination);
+  fxOutputs.set(a, eq);
+  return eq;
+};
+const fxNoise = (t0, d, v = .3, freq = 120) => {
+  const a = ac(); if (!a) return;
+  const b = a.createBuffer(1, Math.max(1, Math.floor(a.sampleRate * d)), a.sampleRate);
+  const samples = b.getChannelData(0), rise = Math.min(samples.length / 6, a.sampleRate * .004);
+  for (let i = 0; i < samples.length; i++) samples[i] = (Math.random() * 2 - 1) * Math.min(1, i / rise) * Math.pow(1 - i / samples.length, 3);
+  const s = a.createBufferSource(), lp = a.createBiquadFilter(), g = a.createGain();
+  s.buffer = b; lp.type = 'lowpass'; lp.frequency.value = Math.min(2100, freq); g.gain.value = v;
+  s.connect(lp).connect(g).connect(fxOut(a)); s.start(a.currentTime + t0);
+};
+// Mantener la música sintetizada en su salida y con su envolvente originales.
+const synth = musicNote => (f, t0, d, ty = 'sine', v = .12, f2) => {
+  const a = ac(); if (!a) return;
+  const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + t0;
+  o.type = !musicNote && (ty === 'square' || ty === 'sawtooth') ? 'triangle' : ty;
+  o.frequency.setValueAtTime(f, t);
+  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(musicNote ? v : Math.min(v, .2), t + (musicNote ? .01 : Math.min(.014, d * .3)));
+  g.gain.exponentialRampToValueAtTime(.0005, t + d);
+  if (!musicNote) g.gain.linearRampToValueAtTime(0, t + d + .008);
+  o.connect(g).connect(musicNote ? a.destination : fxOut(a)); o.start(t); o.stop(t + d + .05);
+};
+const tone = synth(false), musicTone = synth(true);
 // transición tipo videojuego: bandas diagonales con pétalos que tapan y destapan la pantalla
 const wipe = (fn, emb = '⛩️') => window.KCINE && !window.KCINE.off() ? window.KCINE.wipe(fn, emb) : wipe0(fn, emb);
 const wipe0 = (fn, emb = '⛩️') => new Promise(res => {
@@ -22,10 +57,10 @@ const wipe0 = (fn, emb = '⛩️') => new Promise(res => {
   setTimeout(() => { let out; try { out = fn && fn(); } catch (e) { console.error(e); } w.classList.add('out'); setTimeout(() => w.remove(), 700);
     Promise.resolve(out).then(res, (e) => { console.error('mini', e && e.stack || e); res(undefined); }); }, 520); });
 const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
-const bell = (f, t0 = 0, d = .5, v = .08) => { tone(f, t0, d, 'sine', v); tone(f * 2, t0, d * .6, 'sine', v * .35); tone(f * 3.01, t0, d * .3, 'sine', v * .12); };
+const bell = (f, t0 = 0, d = .5, v = .08, play = tone) => { play(f, t0, d, 'sine', v); play(f * 2, t0, d * .6, 'sine', v * .35); play(f * 3.01, t0, d * .3, 'sine', v * .12); };
 const sfx = {
   hop: () => { const p = rnd(.95, 1.1); tone(420 * p, 0, .12, 'sine', .12, 760 * p); },
-  land: () => { tone(150, 0, .12, 'sine', .16, 80); K.noise && ac() && K.noise(0, .06, .08, 600); },
+  land: () => { tone(150, 0, .12, 'sine', .16, 80); fxNoise(0, .06, .08, 600); },
   coin: (n = 1) => { const CN = G.FZ_JUICE && G.FZ_JUICE.coin; for (let k = 0; k < Math.min(6, n); k++) { if (CN) setTimeout(() => CN.ding(k), k * 75); else bell(1047 * Math.pow(2, PENTA[k % 5] / 12), k * .07, .35, .06); } }, // «ka-ching» propio (fiesta-dado.js)
   lose: () => { tone(523, 0, .22, 'triangle', .08, 392); tone(392, .16, .3, 'triangle', .08, 330); },
   roll: () => { for (let k = 0; k < 6; k++) bell(660 * Math.pow(2, PENTA[ri(6)] / 12), k * .05, .12, .03); },
@@ -34,17 +69,17 @@ const sfx = {
   fan: () => { [0, 4, 7, 12, 16, 19, 24].forEach((s2, k) => bell(523 * Math.pow(2, s2 / 12), k * .09, .5, .06)); },
   go: () => { bell(1047, 0, .6, .09); bell(1568, .05, .6, .06); },
   beep: () => bell(784, 0, .2, .06),
-  bump: () => { tone(200, 0, .14, 'sine', .2, 110); K.noise && ac() && K.noise(0, .06, .1, 900); },
+  bump: () => { tone(200, 0, .14, 'sine', .2, 110); fxNoise(0, .06, .1, 900); },
   fall: () => tone(800, 0, .8, 'sine', .08, 200),
   boost: () => { tone(500, 0, .1, 'sine', .05, 900); },
   jump: () => tone(400, 0, .3, 'sine', .07, 1000),
   // pasitos suaves (en los minijuegos, al ritmo de las piernas) y un «fiu» al brincar
-  step: (run) => { if (!ac()) return; K.noise && K.noise(0, .045, run ? .05 : .035, rnd(900, 1400)); tone(rnd(110, 140), 0, .05, 'sine', run ? .035 : .025, 80); },
-  whoosh: () => { if (!ac()) return; K.noise && K.noise(0, .18, .05, 2400); tone(300, 0, .22, 'sine', .035, 620); }
+  step: (run) => { if (!ac()) return; fxNoise(0, .045, run ? .05 : .035, rnd(900, 1400)); tone(rnd(110, 140), 0, .05, 'sine', run ? .035 : .025, 80); },
+  whoosh: () => { if (!ac()) return; fxNoise(0, .18, .05, 2400); tone(300, 0, .22, 'sine', .035, 620); }
 };
 let STEPT = 0;
 // música alegre sencilla (se puede apagar)
-const koto = (f, t0, v = .07) => { const a2 = ac(); if (!a2) return; tone(f, t0, 1.1, 'triangle', v); tone(f * 1.003, t0, .9, 'sine', v * .6); tone(f * 2, t0, .25, 'sine', v * .25); K.noise && K.noise(t0, .02, v * .4, 3000); };
+const koto = (f, t0, v = .07) => { const a2 = ac(); if (!a2) return; musicTone(f, t0, 1.1, 'triangle', v); musicTone(f * 1.003, t0, .9, 'sine', v * .6); musicTone(f * 2, t0, .25, 'sine', v * .25); K.noise && K.noise(t0, .02, v * .4, 3000); };
 const flute = (f, t0, d, v = .035) => { const a2 = ac(); if (!a2) return; const o = a2.createOscillator(), g = a2.createGain(), lf = a2.createOscillator(), lg = a2.createGain(), t = a2.currentTime + t0; o.type = 'sine'; o.frequency.setValueAtTime(f * .985, t); o.frequency.linearRampToValueAtTime(f, t + .12);
   lf.frequency.value = 5.2; lg.gain.value = f * .012; lf.connect(lg).connect(o.frequency); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .15); g.gain.setValueAtTime(v, t + d * .7); g.gain.exponentialRampToValueAtTime(.0005, t + d); o.connect(g).connect(a2.destination); o.start(t); lf.start(t); o.stop(t + d + .05); lf.stop(t + d + .05); };
 const YO = [0, 2, 5, 7, 9]; // escala yo (alegre, típica de canciones japonesas)
@@ -55,11 +90,11 @@ const music = { on: false, t: null, step: 0, mel: [],
   zona(k) { if (this.on && this.ext && K.MUS) K.MUS.zona(k || this.bk()); },
   start() { if (this.on) return; if (K.MUS && K.MUS.on && K.MUS.zona(this.bk())) { this.on = true; this.ext = true; return; } this.ext = false; this.on = true; const bpm = 96, sp = 60 / bpm / 2; let deg = 5;
     this.t = setInterval(() => { if (!ac()) return; const s2 = this.step++, bar = Math.floor(s2 / 8) % 8, beat = s2 % 8;
-      if (beat === 0 || beat === 4) { tone(73.4, 0, .35, 'sine', .14, 55); } if (beat === 6 && bar % 2) tone(110, 0, .2, 'sine', .07, 80); // taiko suave
+      if (beat === 0 || beat === 4) { musicTone(73.4, 0, .35, 'sine', .14, 55); } if (beat === 6 && bar % 2) musicTone(110, 0, .2, 'sine', .07, 80); // taiko suave
       if (beat % 2 === 0) koto(this.note([0, 2, 3, 1, 0, 3, 2, 4][bar] - 5 + (beat === 4 ? 2 : 0)), 0, .05); // bajo del koto
       if (bar < 4) { if (Math.random() < .62) { deg = Math.max(3, Math.min(11, deg + [-2, -1, -1, 1, 1, 2, 0][ri(7)])); koto(this.note(deg), 0, .06); } }
       else if (beat === 0 || beat === 3 || beat === 6) { deg = Math.max(4, Math.min(10, deg + [-1, 1, 2, -2][ri(4)])); flute(this.note(deg) * 2, 0, sp * (beat === 6 ? 2 : 3) * .95); }
-      if (beat === 7 && bar === 7) bell(1175, 0, .8, .03);
+      if (beat === 7 && bar === 7) bell(1175, 0, .8, .03, musicTone);
     }, sp * 1000); },
   stop() { if (this.ext && K.MUS) K.MUS.zona(null); this.ext = false; this.on = false; clearInterval(this.t); } };
 const jingle = (k) => { try { K.MUS && K.MUS.jingle(k); } catch (e) { } };
@@ -472,7 +507,7 @@ const sello = () => S ? (feedB() ? G.FZ_NARA.price : (SELLOS[S.bi] || 20) - (S.f
 const feedB = () => !!(S && G.FZ_BOARDS[S.bi] && G.FZ_BOARDS[S.bi].feed && G.FZ_NARA);
 const canSeal = (i) => feedB() ? !!S.pl[i].senbei : S.pl[i].f >= sello();
 const mecA = () => ({ S, banner, hopTo, teleport, addF, flowF, focus, placeAll, act, sleep, ask, human, hud, sfx, tileY, host, shrineStop, cloudOn, cloudOff, cpuLv, esc, itemFx, float, stepFx, jingle });
-const naA = () => ({ S, banner, ask, human, addF, hud, act, sleep, ovl, esc, tone, hopTo, placeAll, tileY, focus, sfx, crunch: () => { K.noise && ac() && K.noise(0, .09, .35, 1800); tone(1400, 0, .05, 'square', .03); } });
+const naA = () => ({ S, banner, ask, human, addF, hud, act, sleep, ovl, esc, tone, hopTo, placeAll, tileY, focus, sfx, crunch: () => { fxNoise(0, .09, .35, 1800); tone(1400, 0, .05, 'square', .03); } });
 const KC = { senbei: 0xc98a4a, vs: 0xe0325a, flip: 0x7c4dff, prz: 0xffb31a, blue: 0x3d8bff, red: 0xff4d6d, evt: 0x3cc47c, start: 0xffffff, shop: 0xffb000, item: 0xb36bff, jct: 0x3d8bff, rev: 0x22c3c9, fox: 0xff7a1a, shrine: 0xffd45a, bev: 0xffb21a };
 const KI = { senbei: '鹿', vs: 'VS', flip: '🔄', prz: '🏆', blue: '＋', red: '－', evt: '❓', start: '🏁', shop: '🏪', item: '🎁', jct: '＋', rev: '🌀', fox: '🦊', shrine: '⛩️', bev: '⭐' };
 const buildBoard = (st, S) => {
@@ -967,8 +1002,8 @@ const sealCine = async (i) => { if (K.VOZ && S.pl[i]) K.VOZ.pl(S.pl[i], 'goshuin
   await st.tween(500, (k) => o.position.lerpVectors(to, from, k)); placeAll(); focus(i);
 };
 const gong = () => { tone(110, 0, 3, 'sine', .25); tone(220.5, 0, 2.5, 'sine', .1); tone(331, 0, 2, 'sine', .05); };
-const brushSnd = () => { K.noise && ac() && K.noise(0, .35, .12, 2500); };
-const stampSnd = () => { tone(90, 0, .3, 'sine', .4, 40); K.noise && ac() && K.noise(0, .12, .4, 700); };
+const brushSnd = () => { fxNoise(0, .35, .12, 2500); };
+const stampSnd = () => { tone(90, 0, .3, 'sine', .4, 40); fxNoise(0, .12, .4, 700); };
 const shrineStop = async (i) => {
   const p = S.pl[i]; focus(i, 6, 9);
   if (feedB()) { // Nara: el sello no se paga; se gana llevando galletas a los venados
@@ -1130,7 +1165,7 @@ const stampCine = async (i, at) => { if (K.VOZ && S.pl[i]) K.VOZ.pl(S.pl[i], 'go
   await sleep(450);
   await st.tween(200, (k) => { hk.position.y = rest + 1.3 - 1.3 * k * k; });
   // ¡golpe!: sonido seco, tinta, polvo y la cámara tiembla
-  tone(110, 0, .25, 'sine', .25, 55); K.noise && ac() && K.noise(0, .08, .14, 500); bell(1568, .08, .5, .05);
+  tone(110, 0, .25, 'sine', .25, 55); fxNoise(0, .08, .14, 500); bell(1568, .08, .5, .05);
   hk.scale.set(1.12, .82, 1.12); const sealM = await putSeal(i, at); sealM.dec.material.opacity = 0; sealM.tag.visible = false; sealM.ring.scale.setScalar(.01);
   S.st.burst(c.clone().setY(c.y + .4), ['#c8201a', '#e8453c', '#ff8a7a'], 34, { spd: 4.5, size: .3, life: 700, g: 6, up: .6 }); S.st.burst(c.clone().setY(c.y + .3), '#fff3d6', 14, { spd: 3, size: .45, life: 600, g: 1 });
   const c0 = st.camP.clone(); await st.tween(380, (k) => { const a = (1 - k) * .18; st.camP.set(c0.x + (Math.random() - .5) * a, c0.y + (Math.random() - .5) * a, c0.z + (Math.random() - .5) * a); hk.scale.set(1.12 - .12 * k, .82 + .18 * k, 1.12 - .12 * k); });
@@ -1307,7 +1342,7 @@ const awards = async () => {
   for (const [i, title, why] of got) { focus(i, 6, 8); drumRoll(); await banner(`<b>${title}</b><small>${esc(S.pl[i].name)} ${why}: +1 ⛩️</small>`, 2600, 'gold'); S.pl[i].lan++; S.pl[i].prize = (S.pl[i].prize || []).concat(title); S.st.confetti(S.pl[i].obj.position.clone().setY(3), 50); sfx.fan(); hud(); await sleep(400); }
 };
 function drumRoll() { return drumRoll0(); }
-const drumRoll0 = () => { if (!ac() || !K.noise) return; for (let k = 0; k < 22; k++) K.noise(k * .05, .05, .05 + k * .006, 300); tone(90, 1.1, .5, 'sine', .3, 50); };
+const drumRoll0 = () => { if (!ac()) return; for (let k = 0; k < 22; k++) fxNoise(k * .05, .05, .05 + k * .006, 300); tone(90, 1.1, .5, 'sine', .3, 50); };
 // Tanuki, el anfitrión: aparece con un ¡puf! de hoja, habla y se va
 const tanukiProps = (g) => { const TH = T(); let L = null, R = null; g.traverse(o => { if (o.isBone && /lefthand$/i.test(o.name)) L = o; if (o.isBone && /righthand$/i.test(o.name)) R = o; }); g.updateMatrixWorld(true); const ws = new TH.Vector3();
   if (L) { const lan = new TH.Group(); const body = new TH.Mesh(new TH.CylinderGeometry(.16, .16, .34, 16), new TH.MeshStandardMaterial({ map: canvasTex(256, 128, (c, w, h) => { c.fillStyle = '#ffd23a'; c.fillRect(0, 0, w, h); c.strokeStyle = '#d9a400'; c.lineWidth = 3; for (let y = 8; y < h; y += 14) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); } c.fillStyle = '#1a1a1a'; c.font = 'bold 74px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('狸', w / 4, h / 2); c.fillText('狸', w * 3 / 4, h / 2); }), emissive: 0x553300, emissiveIntensity: .6, roughness: .5 }));
@@ -1905,7 +1940,7 @@ G.FZ_LVL = LVL; G.FZ_CPU = (p) => !p || p.kind === 'human' ? 0 : 1 + (p.lvl ?? 1
 G.FZ_P = (c, x) => { if (!c) return x; const l = lvOf(c); if (l === 1) return x; return x >= .5 ? (l ? 1 - (1 - x) * .4 : x * .74) : (l ? x * .4 : Math.min(.9, x * 1.9)); }; // probabilidad de acertar (≥.5) o de equivocarse (<.5)
 G.FZ_T = (c, ms) => { const l = c ? lvOf(c) : 1; return ms * [1.45, 1, .72][l]; }; // tiempo de reacción
 G.FZ_K = (c, t, v) => { const l = c ? lvOf(c) : 1; if (l === 1) return v; return t === 'g' ? (l ? Math.min(.99, v + (1 - v) * .55) : v * .72) : t === 'f' ? v * (l ? 1.15 : .78) : v * (l ? .6 : 1.5); }; // habilidad, rapidez o error
-G.FZK = { wipe, host, img, PJ, act, turnTo, sep, sepR, T, AR, $, $$, esc, sleep, rnd, ri, ease, eOut, eBack, COLS, ovl, tone, sfx, ac, makeMon, canvasTex, emojiSprite, glowTex, pads, countdown, banner, dieTex, roundBox, faceTo, human: (i) => S.pl[i].kind === 'human' };
+G.FZK = { wipe, host, img, PJ, act, turnTo, sep, sepR, T, AR, $, $$, esc, sleep, rnd, ri, ease, eOut, eBack, COLS, ovl, tone, fxNoise, fxOut, sfx, ac, makeMon, canvasTex, emojiSprite, glowTex, pads, countdown, banner, dieTex, roundBox, faceTo, human: (i) => S.pl[i].kind === 'human' };
 K.partidas && K.partidas.reg('fz', { n: 'Fiesta Kotodama', ico: 'fiesta', keep: true, ov: 'fzov', bar: '.fz-top', barIn: '.fz-tr', menu: 'fiestaMenu', cur: () => S, skip: (s) => !!s.test, over: () => false,
   snap: (s, x) => fzSnap(s, x || (s.res ? s.res : { ph: 't', i: s.cur || 0 })),
   meta: (s) => { const B = G.FZ_BOARDS[s.bi] || {}; return { t: B.n || 'Fiesta Kotodama', sub: `Ronda ${s.round} de ${s.rounds}`, map: `img/fiesta/maps/${s.bi}.webp`, pl: s.pl.map((p, i) => ({ n: p.name, c: COLS[i], s: `${p.lan} ${p.lan === 1 ? 'sello' : 'sellos'}` })) }; },
