@@ -70,6 +70,11 @@ A.Scene = class {
     s.background = new TH.Color(this.th.sky);
     s.fog = new TH.Fog(this.th.fog, 30, 95);
     const cam = this.cam = new TH.PerspectiveCamera(48, 1, .1, 300);
+    // Pesos del plano de cada criatura. La carga aísla al atacante,
+    // el contacto reúne a ambos y la órbita final sigue al rival.
+    this.frame = [1, 1];
+    this.framePoint = new TH.Vector3(); this.frameMatrix = new TH.Matrix4();
+    this.frameBack = 0;
     this.P = [new TH.Vector3(-3.3, 0, 2.4), new TH.Vector3(3.1, 0, -2.6)];
     this.home = { pos: new TH.Vector3(-1.6, 3.6, 12.5), look: new TH.Vector3(1.2, 1.8, -1.4) };
     this.camPos = this.home.pos.clone(); this.camLook = this.home.look.clone();
@@ -180,8 +185,9 @@ A.Scene = class {
     if (this.flames) this.flames.forEach((f, i) => { const k = 1 + Math.sin(t * 9 + i * 2) * .08 + Math.sin(t * 23 + i) * .05; f.scale.set(1.5 * k, 1.9 * k, 1); });
     // cámara con balanceo suave
     const sw = Math.sin(t * .25) * .35, sh = this.shake > 0 ? this.shake : 0; this.shake *= Math.pow(.88, dt * 60); if (this.shake < .01) this.shake = 0;
-    const portraitBack = this.portrait ? Math.min(1.75, Math.max(1.35, .76 / this.cam.aspect)) : 1;
-    this.cam.position.set(this.camPos.x * portraitBack + sw + Math.sin(t * 39) * .23 * sh, this.camPos.y * (this.portrait ? 1.15 : 1) + Math.sin(t * 48) * .23 * sh, this.camPos.z * portraitBack + Math.sin(t * 31) * .23 * sh);
+    const wide = Math.min(this.frame[0], this.frame[1]);
+    const portraitBack = this.portrait ? 1 + wide * .25 : 1;
+    this.cam.position.set(this.camPos.x * portraitBack + sw + Math.sin(t * 39) * .23 * sh, this.camPos.y * (this.portrait ? 1 + wide * .15 : 1) + Math.sin(t * 48) * .23 * sh, this.camPos.z * portraitBack + Math.sin(t * 31) * .23 * sh);
     // Impulso sobre la toma en curso. No altera el destino de camTo ni camHome.
     const golpe = this.golpe;
     if (golpe && now < golpe.fin) {
@@ -191,22 +197,44 @@ A.Scene = class {
       const avance = peso * golpe.fuerza * (this.portrait ? .7 : 1);
       this.cam.position.lerp(golpe.foco, avance);
       this.cam.lookAt(golpe.mira.copy(this.camLook).lerp(golpe.foco, avance * 1.35));
-      // Conserva ambas siluetas durante el acercamiento, también en vertical.
-      const tanX = Math.tan(this.cam.fov * Math.PI / 360) * this.cam.aspect;
-      const inv = golpe.rot.copy(this.cam.quaternion).invert();
-      let back = 0;
-      for (const m of this.mons) {
-        if (!m || m.gone) continue;
-        const p = golpe.local.copy(m.g.position).sub(this.cam.position);
-        p.y += m.h * .5; p.applyQuaternion(inv);
-        back = Math.max(back, (Math.abs(p.x) + m.w * .54) / tanX + p.z);
-      }
-      this.cam.translateZ(Math.min(4, back) * peso);
     } else {
       this.golpe = null;
       this.cam.lookAt(this.camLook);
     }
+    this.fitActors(dt);
     this.r.render(this.s, this.cam);
+  }
+  // Distancia mínima del encuadre desde las cajas orientadas de los modelos,
+  // contando giro, salto y retroceso. Los márgenes dejan aire para el HUD y
+  // el zoom de crítico. Solo se transforma la caja, nunca la malla por cuadro.
+  fitActors(dt) {
+    const cam = this.cam, tan = Math.tan(cam.fov * Math.PI / 360);
+    const horizontal = tan * cam.aspect * .88, vertical = tan * .72;
+    cam.updateMatrixWorld();
+    const p = this.framePoint, matrix = this.frameMatrix;
+    let back = 0;
+    for (let i = 0; i < this.mons.length; i++) {
+      const m = this.mons[i], weight = this.frame[i];
+      if (!m || m.gone || !weight || m.baseY) continue;
+      if (m.frameBox) {
+        m.pivot.updateWorldMatrix(true, false);
+        matrix.multiplyMatrices(cam.matrixWorldInverse, m.pivot.matrixWorld);
+        for (const corner of m.frameBox) {
+          p.copy(corner).applyMatrix4(matrix);
+          const gap = Math.max(Math.abs(p.x) / horizontal, Math.abs(p.y) / vertical) + p.z;
+          back = Math.max(back, weight * gap);
+        }
+      } else {
+        p.copy(m.g.position).add(m.spr.position);
+        p.y += m.h * .5; p.applyMatrix4(cam.matrixWorldInverse);
+        const gap = Math.max((Math.abs(p.x) + m.w * .54) / horizontal, (Math.abs(p.y) + m.h * .54) / vertical) + p.z;
+        back = Math.max(back, weight * gap);
+      }
+    }
+    // Abrir lo necesario de inmediato y recuperar la distancia con suavidad.
+    // El ajuste no modifica la trayectoria guardada por camTo.
+    this.frameBack = back + Math.max(0, this.frameBack - back) * Math.exp(-dt * 8);
+    cam.translateZ(this.frameBack);
   }
   // pantalla: coordenadas de un punto 3D
   screenOf(v) { const p = v.clone().project(this.cam); const r = this.r.domElement.getBoundingClientRect(); return { x: (p.x + 1) / 2 * r.width + r.left, y: (1 - p.y) / 2 * r.height + r.top }; }
@@ -235,6 +263,11 @@ A.Scene = class {
       const mats = []; mdl.traverse(o => { if (o.isMesh) mats.push(o); });
       let op = 1; spr.material = { get opacity() { return op; }, set opacity(v) { op = v; mats.forEach(o => { o.material.opacity = v; }); }, color: { setRGB: (r, gg, b) => mats.forEach(o => o.material.color.setRGB(o._c0.r * r, o._c0.g * gg, o._c0.b * b)) } };
       w = h * Math.max(.6, Math.min(1.4, Math.max(sz.x, sz.z) / (sz.y || 1))); gl = { sx: h, sz: h, face: this.faceTo(i), cara };
+      gl.pivot = pv;
+      gl.frameBox = [];
+      for (const x of [-.5, .5]) for (const y of [0, 1]) for (const z of [-.5, .5]) {
+        gl.frameBox.push(new TH.Vector3(sz.x * k * x, y, sz.z * k * z));
+      }
       spr.scale.set(h, h, h);
     } else {
       const ar = tex ? tex.image.width / tex.image.height : 1; w = h * ar;
@@ -293,7 +326,13 @@ A.Scene = class {
     const TH = T(); const r = new TH.Mesh(new TH.PlaneGeometry(1, 1), new TH.MeshBasicMaterial({ map: RING, color, transparent: true, blending: TH.AdditiveBlending, depthWrite: false })); r.rotation.x = -Math.PI / 2; r.position.set(at.x, .15, at.z); this.s.add(r); const t0 = performance.now();
     this.fx.push({ obj: r, update: (now) => { const k = (now - t0) / ms; const sc = .5 + size * ease.out(k); r.scale.set(sc, sc, 1); r.material.opacity = 1 - k; return k < 1; } });
   }
-  async camTo(pos, look, ms = 450, e = 'io') { const p0 = this.camPos.clone(), l0 = this.camLook.clone(); await this.tween(ms, (k) => { this.camPos.lerpVectors(p0, pos, k); this.camLook.lerpVectors(l0, look, k); }, e); }
+  async camTo(pos, look, ms = 450, e = 'io', solo = -1) {
+    const p0 = this.camPos.clone(), l0 = this.camLook.clone(), weights = this.frame.slice();
+    await this.tween(ms, k => {
+      this.camPos.lerpVectors(p0, pos, k); this.camLook.lerpVectors(l0, look, k);
+      for (let i = 0; i < 2; i++) this.frame[i] = weights[i] * (1 - k) + (solo < 0 || solo === i ? k : 0);
+    }, e);
+  }
   camHome(ms = 600) { return this.camTo(this.home.pos, this.home.look, ms); }
   // proyectil con estela
   async projectile(from, to, color, size = .9, ms = 450, arc = 1.2, n = 1) {
@@ -351,9 +390,10 @@ A.Scene = class {
     this.fx.push({ obj: pts, update: (now) => { const k = (now - t0) / ms; const p = geo.attributes.position; for (let j = 0; j < n; j++) { const q = Math.max(0, Math.min(1, (k - st[j][3]) / .6)), f = 1 - ease.in(q); p.setXYZ(j, c.x + st[j][0] * f, c.y + st[j][1] * f, c.z + st[j][2] * f); } p.needsUpdate = true; return k < 1; } });
     this.glowAt(c, color, m.h * 2.2, ms);
   }
-  async hitMon(i, crit, hold = 50) {
+  async hitMon(i, crit, hold = 50, guard) {
     const m = this.mons[i], start = m.spr.position.clone();
-    this.shake = Math.max(this.shake, crit ? .55 : .3);
+    const power = guard === 'p' ? .32 : guard ? .6 : 1;
+    this.shake = Math.max(this.shake, crit ? .55 : .3) * power;
     // Una sola curva para la traslación y la postura. La pausa pertenece al
     // contacto, sin detener partículas, cámara ni el reloj de los controles.
     const attack = 85, release = 390, total = attack + hold + release;
@@ -361,12 +401,14 @@ A.Scene = class {
       const ms = k * total;
       const recoil = ms < attack ? ease.out(ms / attack)
         : ms < attack + hold ? 1 : 1 - ease.io((ms - attack - hold) / release);
-      m.lean = (crit ? .29 : .19) * recoil;
+      // Si se cubre, apoya el peso hacia el golpe y recupera el equilibrio.
+      m.lean = (guard ? -.12 : crit ? .29 : .19) * recoil;
       m.sq = -.2 * recoil;
-      const d = recoil * (crit ? .21 : .12);
+      const d = recoil * (crit ? .21 : .12) * power;
       m.spr.position.x = start.x + m.away.x * d;
       m.spr.position.z = start.z + m.away.z * d;
-      m.spr.material.color.setRGB(1, 1 - .5 * recoil, 1 - .5 * recoil);
+      if (guard) m.spr.material.color.setRGB(1 - .18 * recoil, 1, 1);
+      else m.spr.material.color.setRGB(1, 1 - .5 * recoil, 1 - .5 * recoil);
     }, 'lin');
   }
   async lunge(i) {
@@ -389,7 +431,7 @@ A.Scene = class {
     if (this.dead || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const ult = tier >= 4, ms = ult ? 640 : tier >= 3 ? 480 : 340;
     this.golpe = { fin: performance.now() + ms, ms, foco: to.clone(), mira: to.clone(),
-      rot: this.cam.quaternion.clone(), local: to.clone(), fuerza: ult ? .13 : tier >= 3 ? .095 : .07 };
+      fuerza: ult ? .13 : tier >= 3 ? .095 : .07 };
     if (tier >= 2) {
       this.glowAt(to, col, ult ? 6 : 3.5, ms);
       this.burst(to, '#fff5cf', ult ? 18 : 9, { spd: 5, up: 2, size: .24, life: ms });
@@ -431,23 +473,23 @@ A.Scene = class {
     const R = Math.max(me.h, me.w) * 1.25, look = me.g.position.clone().setY(me.h * .55), mid = me.g.position.clone().lerp(tg.g.position, .5).setY(1.4);
     const hero = (r, y) => me.g.position.clone().addScaledVector(d, r * .85).addScaledVector(side, r * .62).setY(y);
     if (ult && me.glb) {
-      await this.camTo(hero(R * 1.35, me.h * .35), look, 420, 'out');
+      await this.camTo(hero(R * 1.35, me.h * .46), look, 420, 'out', i);
       this.charge(i, col, 1300); K.tone && K.tone(180, 0, 1.3, 'sawtooth', .05, 900);
-      const dolly = this.camTo(hero(R * .85, me.h * .22), look.clone().setY(me.h * .62), 1300, 'io'); banner && banner(); await dolly;
+      const dolly = this.camTo(hero(R * .85, me.h * .43), look.clone().setY(me.h * .51), 1300, 'io', i); banner && banner(); await dolly;
       this.flash(col, 6, 250); this.shake = .35;
-      await this.camTo(mid.clone().addScaledVector(side, 13).setY(3.2), mid, 300, 'out');
+      await this.camTo(mid.clone().addScaledVector(side, cue && (cue.guard || !cue.hit) ? 17 : 13).setY(3.2), mid, 300, 'out');
     } else if (ult) {
       const back = me.g.position.clone().add(new TH.Vector3(i ? 2.5 : -2.5, me.h * .6, i ? -4 : 4.5));
-      await this.camTo(back, me.g.position.clone().setY(me.h * .6), 500);
+      await this.camTo(back, me.g.position.clone().setY(me.h * .55), 500, 'io', i);
       this.charge(i, col, 1100); K.tone && K.tone(180, 0, 1.1, 'sawtooth', .05, 900);
       banner && banner(); await sleep(1100);
       await this.camTo(new TH.Vector3(i ? 6 : -6, 4.5, i ? -3 : 8), new TH.Vector3((from.x + to.x) / 2, 1.4, (from.z + to.z) / 2), 380);
     } else if (tier >= 2 && me.glb) {
-      await this.camTo(hero(R * 1.15, me.h * .4), look, 380, 'out'); banner && banner(); this.charge(i, col, 500); await sleep(450);
-      await this.camTo(mid.clone().addScaledVector(side, 11).setY(2.8), mid, 260, 'out');
+      await this.camTo(hero(R * 1.15, me.h * .46), look, 380, 'out', i); banner && banner(); this.charge(i, col, 500); await sleep(450);
+      await this.camTo(mid.clone().addScaledVector(side, cue && (cue.guard || !cue.hit) ? 17 : 11).setY(2.8), mid, 260, 'out');
     } else if (tier >= 2) {
       const over = me.g.position.clone().add(new TH.Vector3(i ? 3 : -3.2, 2.4, i ? -3.6 : 4.2));
-      await this.camTo(over, to, 420); banner && banner();
+      await this.camTo(over, to, 420, 'io', j); banner && banner();
     } else {
       banner && banner();
       // El plano corto de los poderes ya anticipa al atacante. En un golpe
@@ -462,6 +504,20 @@ A.Scene = class {
     // Una embestida cambia la posición del emisor durante la preparación.
     from.copy(me.g.position).setY(me.h * .55 + (me.dy || 0));
     const big = tier >= 3, n = ult ? 3 : 1, sz = ult ? 2 : big ? 1.4 : .9;
+    // Un ataque fallido no debe explotar en el blanco. La postura y el
+    // encuadre del emisor se conservan hasta que pase la estela.
+    if (cue && !cue.hit) {
+      await this.miss(j, { from, col, big });
+      cue.evaded = true;
+      return;
+    }
+    if (cue && cue.guard) {
+      // El escudo se levanta antes de la llegada. Todos los poderes que
+      // emplean el punto de destino estallan en su cara externa.
+      guardFx(this, tg, cue.guard === 'p');
+      to.copy(tg.shield.obj.position);
+      ground.copy(to).setY(0);
+    }
     const own = id && FX[id];
     if (own) await own(this, from, to, ground, me, tg, big);
     else switch (type) {
@@ -473,7 +529,9 @@ A.Scene = class {
       case 'espiritu': this.snd('ghost'); this.orbs(to, col, 850); await sleep(700); this.glowAt(to, '#b48cff', big ? 9 : 5, 700); this.burst(to, '#c7a6ff', big ? 90 : 45, { spd: 5, grav: -1.5, life: 1200, size: .55 }); break;
       default: this.snd('gold'); await this.projectile(from, to, '#ffd45a', sz * 1.2, 380, .8, 1); this.shockRing(ground, '#ffd45a', 10, 800); this.glowAt(to, '#fff0a0', 9, 700); this.burst(to, '#ffe28a', 100, { spd: 8, size: .5 }); this.flash('#ffe28a', 8);
     }
-    if (cue && !cue.hit) return;
+    // Al cubrirse el sello recibe el golpe en hitMon. Evitar apilar
+    // el destello, los trazos de daño y el zoom propios de un golpe directo.
+    if (cue && cue.guard) return;
     const combo = cue && cue.combo;
     this.accent(to, Math.max(tg.w, tg.h), col, A.MOVE_BODY && A.MOVE_BODY[id], tier, combo);
     this.remate(to, col, combo === 3 ? Math.max(3, tier) : tier);
@@ -481,7 +539,58 @@ A.Scene = class {
   }
   async heal(i, color = '#8dff9c', id) { const m = this.mons[i]; this.snd('heal'); if (id && await this.selfFx(i, id)) return; this.spiral(m.g.position, color, 70, m.h * 1.2, 1000); this.glowAt(m.g.position.clone().setY(m.h * .5), color, m.h * 2, 900); await sleep(700); }
   async buff(i, color = '#ffd45a', id) { const m = this.mons[i]; this.snd('buff'); if (id && await this.selfFx(i, id)) return; this.shockRing(m.g.position, color, 5, 700); this.burst(m.g.position.clone().setY(.2), color, 40, { spd: 1.5, grav: -5, life: 1000, size: .4 }); await sleep(600); }
-  async miss(i) { const m = this.mons[i]; const x0 = m.g.position.x; await this.tween(380, (k) => { m.g.position.x = x0 + Math.sin(k * Math.PI) * (i ? .9 : -.9); }); m.g.position.x = x0; }
+  async miss(i, shot) {
+    const m = this.mons[i]; if (!m || m.gone) return;
+    const TH = T(), origin = m.g.position.clone(), u = m.away;
+    const quiet = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const dy = m.dy || 0, lean = m.lean || 0, spin = m.spin || 0;
+    // La sombra sigue anclada al suelo. El rival desvía el cuerpo mientras
+    // el poder cruza por debajo, sin estirar extremidades ni cambiar pesos.
+    const arc = shot ? Math.min(1.05, .42 * m.h) : .26;
+    const streaks = [], dir = new TH.Vector3(), pos = new TH.Vector3();
+    if (shot && !quiet) {
+      dir.subVectors(origin, shot.from).setY(0).normalize();
+      // Una estela de tres capas, sin ráfagas de partículas por fotograma.
+      for (const [map, color, length, height] of [[GLOW, shot.col, 3, .94], [DOT, shot.col, 1.9, .31], [DOT, '#ffffff', 1.3, .14]]) {
+        const sp = new TH.Sprite(new TH.SpriteMaterial({ map, color, transparent: true, depthWrite: false, opacity: 0 }));
+        const size = shot.big ? 1.18 : 1;
+        sp.scale.set(length * size, height * size, 1);
+        sp.center.x = .8;
+        streaks.push(sp);
+        this.s.add(sp);
+      }
+    }
+    try {
+      const fade = t => ease.io(Math.max(0, Math.min(1, t)));
+      await this.tween(quiet ? 340 : shot ? 770 : 480, k => {
+        const launch = Math.min(1, Math.max(0, (k - .12) / .6));
+        const jump = quiet ? 0 : 16 * launch * launch * (1 - launch) * (1 - launch);
+        const shift = fade((k - .1) / .35) - fade((k - .55) / .45);
+        const land = quiet ? 0 : fade((k - .59) / .13) - fade((k - .72) / .28);
+        const dist = shift * (quiet ? .12 : .55);
+        m.g.position.set(origin.x + u.x * dist, origin.y, origin.z + u.z * dist);
+        m.dy = dy + arc * jump;
+        m.lean = lean + (quiet ? 0 : .16 * jump - .09 * land);
+        m.spin = spin + (i ? -1 : 1) * .24 * jump;
+        if (!streaks.length) return;
+        const travel = Math.min(1, k / .46);
+        pos.lerpVectors(shot.from, origin, travel);
+        pos.y = .25 + (shot.from.y - .25) * (1 - travel) ** 2;
+        pos.addScaledVector(dir, Math.max(0, k - .46) * 16);
+        // Dirección en el plano de la cámara, incluso tras girar el iPad.
+        const e = this.cam.matrixWorld.elements;
+        const angle = Math.atan2(e[4] * dir.x + e[6] * dir.z, e[0] * dir.x + e[2] * dir.z);
+        for (const sp of streaks) {
+          sp.position.copy(pos);
+          sp.material.rotation = angle;
+          sp.material.opacity = fade(k / .16) - fade((k - .54) / .23);
+        }
+      }, 'lin');
+    } finally {
+      m.g.position.copy(origin); m.dy = dy; m.lean = lean; m.spin = spin;
+      for (const sp of streaks) { this.s.remove(sp); sp.material.dispose(); }
+    }
+  }
   // Golpe Final Kotodama: cámara lenta, órbita, ráfaga y el rival se deshace en luz
   async finisher(i, type) {
     const TH = T(), j = 1 - i, me = this.mons[i], tg = this.mons[j]; if (!me || !tg) return;
@@ -490,9 +599,9 @@ A.Scene = class {
     let approach;
     this.snd('fin');
     if (me.glb) { const d = new TH.Vector3(tp.x - me.g.position.x, 0, tp.z - me.g.position.z).normalize(); let sd = new TH.Vector3(-d.z, 0, d.x); if (sd.dot(this.home.pos.clone().sub(me.g.position)) < 0) sd.negate(); const R = Math.max(me.h, me.w) * 1.3;
-      await this.camTo(me.g.position.clone().addScaledVector(d, R).addScaledVector(sd, R * .5).setY(me.h * .3), me.g.position.clone().setY(me.h * .6), 650);
-      approach = this.camTo(me.g.position.clone().addScaledVector(d, R * .75).addScaledVector(sd, R * .35).setY(me.h * .2), me.g.position.clone().setY(me.h * .7), 1700, 'io');
-    } else await this.camTo(me.g.position.clone().add(new TH.Vector3(i ? 1.6 : -1.6, me.h * .75, i ? -2.8 : 3)), me.g.position.clone().setY(me.h * .65), 650);
+      await this.camTo(me.g.position.clone().addScaledVector(d, R).addScaledVector(sd, R * .5).setY(me.h * .46), me.g.position.clone().setY(me.h * .52), 650, 'io', i);
+      approach = this.camTo(me.g.position.clone().addScaledVector(d, R * .75).addScaledVector(sd, R * .35).setY(me.h * .43), me.g.position.clone().setY(me.h * .51), 1700, 'io', i);
+    } else await this.camTo(me.g.position.clone().add(new TH.Vector3(i ? 1.6 : -1.6, me.h * .75, i ? -2.8 : 3)), me.g.position.clone().setY(me.h * .55), 650, 'io', i);
     this.charge(i, col, 1700); this.spiral(me.g.position, col, 160, me.h * 1.8, 1700); this.spiral(me.g.position, '#fff3b0', 80, me.h * 2.2, 1700);
     this.shake = .18;
     await (approach || sleep(1700));
@@ -510,6 +619,7 @@ A.Scene = class {
       const h = start.y + (2.45 - start.y) * focus + exit * 1.55;
       this.camPos.set(tp.x + Math.sin(a) * r, h, tp.z + Math.cos(a) * r);
       this.camLook.lerpVectors(look, to, focus);
+      this.frame[i] = 1 - focus; this.frame[j] = focus;
     }, 'lin');
     this.snd('whoosh');
     // Dos trayectorias, un contacto. Esperar ambas evita disparar el
@@ -572,9 +682,68 @@ SP.emote = function (i, k, ms = 1200) {
   document.body.appendChild(e); setTimeout(() => e.remove(), ms + 60);
 };
 SP.setMood = function (i, r) { const m = this.mons[i]; if (!m) return; const was = m.mood == null ? 1 : m.mood; m.mood = r; if (r < .3 && was >= .3 && r > 0) setTimeout(() => this.emote(i, 'tear', 1300), 500); };
+// Emblema de guardia con un motivo de tres hojas. Dos mapas compartidos
+// entre peleas, sin luces adicionales ni geometrías generadas por cuadro.
+const guards = {};
+const guardMap = perfect => guards[perfect] || (guards[perfect] = canvasTex(256, 256, g => {
+  const hi = perfect ? '#fffbb8' : '#c0fbff', edge = perfect ? '#ffac30' : '#35e4ff';
+  const paint = g.createLinearGradient(0, 40, 0, 218);
+  paint.addColorStop(0, perfect ? '#fff68a' : '#7dfbff');
+  paint.addColorStop(.6, perfect ? '#eb7720' : '#2270de');
+  paint.addColorStop(1, perfect ? '#a83229' : '#273486');
+  g.translate(128, 128); g.lineJoin = 'round';
+  const shield = new Path2D('M0 -92 Q37 -69 80 -68 Q80 53 0 96 Q-80 53 -80 -68 Q-37 -69 0 -92Z');
+  g.shadowColor = edge; g.shadowBlur = 14;
+  g.fillStyle = paint; g.fill(shield);
+  g.shadowBlur = 0; g.strokeStyle = '#152f57'; g.lineWidth = 12; g.stroke(shield);
+  g.strokeStyle = hi; g.lineWidth = 7; g.stroke(shield);
+  g.save(); g.scale(.85,.85); g.strokeStyle = '#ffffffc0'; g.lineWidth = 3; g.stroke(shield); g.restore();
+  g.fillStyle = '#fff'; g.translate(0,-4);
+  for (let j = 0; j < 3; j++) {
+    g.beginPath(); g.moveTo(0,-9);
+    g.bezierCurveTo(-26,-32, -4,-44, 0,-54);
+    g.bezierCurveTo(4,-44, 26,-32, 0,-9); g.fill();
+    g.rotate(Math.PI * 2 / 3);
+  }
+  if (perfect) {
+    for (let j = 0; j < 6; j++) {
+      g.beginPath(); g.moveTo(0,-122); g.lineTo(6,-108);
+      g.lineTo(0,-98); g.lineTo(-6,-108); g.fill();
+      g.rotate(Math.PI / 3);
+    }
+  }
+}));
+const guardFx = (sc, m, perfect) => {
+  const TH = T(), start = performance.now(), quiet = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const mat = new TH.SpriteMaterial({ map: guardMap(perfect), transparent: true,
+    depthWrite: false, depthTest: false, toneMapped: false });
+  const obj = new TH.Sprite(mat);
+  obj.renderOrder = 80;
+  const at = m.g.position, h = m.h;
+  const offset = .47 * m.w + .24 * h;
+  obj.position.set(at.x - m.away.x * offset, at.y + h * .48, at.z - m.away.z * offset);
+  const shield = m.shield = { obj, impact: null };
+  sc.s.add(obj);
+  sc.fx.push({ obj, update: now => {
+    const t = shield.impact == null ? 0 : Math.max(0, (now - shield.impact) / (perfect ? 710 : 590));
+    if (m.shield !== shield) return false;
+    if (t >= 1 || now - start > 8000 || m.gone) { m.shield = null; return false; }
+    const pulse = Math.sin(Math.PI * Math.min(1, t * 2));
+    const grow = quiet ? 1 : ease.out(Math.min(1, Math.max(0, (now - start) / 160))) * (.92 + .12 * pulse);
+    const size = h * (perfect ? .89 : .78) * grow;
+    obj.scale.set(size, size, 1);
+    mat.opacity = 1 - ease.io(Math.max(0, (t - .55) / .45));
+    return true;
+  } });
+};
 const _hit = SP.hitMon;
-SP.hitMon = async function (i, crit, hold) {
+SP.hitMon = async function (i, crit, hold, guard) {
   const m = this.mons[i]; if (!m || m.gone) return;
+  if (guard) {
+    if (!m.shield) guardFx(this, m, guard === 'p');
+    m.shield.impact = performance.now();
+    return _hit.call(this, i, crit, hold, guard);
+  }
   const at = m.g.position.clone().setY(m.h * .55);
   this.burst(at, '#fff3c4', crit ? 46 : 26, { spd: crit ? 9 : 6, life: 420, size: .35 });
   this.shockRing(at, crit ? '#ff6b6b' : '#ffffff', crit ? 5 : 3.2, 380);

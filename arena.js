@@ -794,14 +794,22 @@ const doMove = async (si, id) => {
       const tm = B.tm = B.tm || { p: 0, g: 0, n: 0 }; if (si === 0) { tm.n++; if (tq === 'p') tm.p++; else if (tq === 'g') tm.g++; } else { tm.n++; if (gq === 'p') tm.p++; else if (gq === 'g') tm.g++; }
       if (tq === 'p' && !dodge) hit = true;
     }
-    await SC.attack(si, mv.t, tier, () => banner(mv, si, tier), mv.id, { hit, combo: (S.combo || 0) + 1 });
-    if (!hit) { S.combo = 0; call('miss'); if (dodge) setTimeout(() => msg(`🌀 ¡${esc(op.name)} se escurrió!`), 300); floatTxt(1 - si, '¡Falló!', 'miss'); await SC.miss(1 - si); msg(`¡${esc(op.name)} lo esquivó!`); await sleep(500); await SC.camHome(); return; }
+    const guard = gq === 'p' || gq === 'g' ? gq : null;
+    const cue = { hit, guard, combo: (S.combo || 0) + 1 };
+    await SC.attack(si, mv.t, tier, () => banner(mv, si, tier), mv.id, cue);
+    if (!hit) {
+      S.combo = 0; call('miss');
+      floatTxt(1 - si, dodge ? '¡Esquiva!' : '¡Falló!', 'miss');
+      if (!cue.evaded) await SC.miss(1 - si); // escena plana o sin animación
+      msg(dodge ? '¡' + esc(op.name) + ' lo esquivó!' : '¡El ataque de ' + esc(me.name) + ' pasó de largo!');
+      await sleep(500); await SC.camHome(); return;
+    }
     const r = calc(S, O, mv); me.first = false;
     if (mv.hits) { const nh = mv.hits[0] + Math.floor(RR(S) * (mv.hits[1] - mv.hits[0] + 1)); r.n = Math.round(r.n * nh); r.hits = nh; }
     { const k = (tq === 'p' ? 1.25 : tq === 'g' ? 1.1 : 1) * (gq === 'p' ? .55 : gq === 'g' ? .8 : 1) * (foeP ? 1.2 : 1); if (k !== 1) r.n = Math.max(1, Math.round(r.n * k)); }
     if (tq === 'p') { S.ki = Math.min(10, S.ki + 1); setTimeout(() => floatTxt(si, '+1 Ki', 'heal'), 500); }
     if (foeP) setTimeout(() => floatTxt(si, '¡Golpe perfecto!', 'crit'), 150);
-    if (gq === 'p' || gq === 'g') setTimeout(() => floatTxt(1 - si, gq === 'p' ? '¡Bloqueo perfecto!' : '¡Cubierto!', 'heal'), 700);
+    if (guard) setTimeout(() => floatTxt(1 - si, guard === 'p' ? '¡Bloqueo perfecto!' : '¡Cubierto!', 'heal'), 700);
     if (op.hp - r.n <= 0 && op.tr === 'tenaz' && !op.tenazUsed && op.hp > 1) { op.tenazUsed = true; r.n = op.hp - 1; setTimeout(() => { floatTxt(1 - si, '🛡️ ¡Aguantó!', 'crit'); msg(`🛡️ ¡${esc(op.name)} aguantó con su rasgo Tenaz!`); }, 500); }
     op.hp = Math.max(0, op.hp - r.n);
     floatTxt(1 - si, '-' + r.n + (r.hits ? ' <small>×' + r.hits + '</small>' : ''), r.type === 2 ? 'super' : r.type < 1 ? 'weak' : ''); hud();
@@ -816,7 +824,7 @@ const doMove = async (si, id) => {
     if (tq === 'p' && SC) SC.shake = Math.max(SC.shake || 0, .8);
     const emphatic = S.combo === 3 || tier >= 4 || op.hp === 0;
     const strong = r.crit || tq === 'p';
-    await SC.hitMon(1 - si, strong, emphatic ? 155 : strong ? 105 : 50);
+    await SC.hitMon(1 - si, strong, emphatic ? 155 : strong ? 105 : 50, guard);
     if (r.type === 2) msg(`¡Es <b>súper eficaz</b>! ${TY[mv.t].e} gana a ${TY[op.t].e}`); else if (r.type < 1) msg(`No es muy eficaz…`);
     if (mv.drain) { const h = Math.round(r.n * mv.drain); me.hp = Math.min(me.max, me.hp + h); floatTxt(si, '+' + h, 'heal'); }
     if (op.hp > 0) {

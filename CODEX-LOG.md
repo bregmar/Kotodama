@@ -3,6 +3,17 @@
 ## 2026-12-21 · [PR #456](https://github.com/bregmar/Kotodama/pull/456) · Arena · Limitar la carga de píxeles en iPad grande y al rotar
 
 Limité los píxeles de Arena con un solo cambio de búfer y ajusté la escala de las partículas. Claude, compatible en la prueba temporal con #443 y #452. Pendiente validar FPS reales y nitidez en iPad grande.
+## 2026-12-21 · [PR #466](https://github.com/bregmar/Kotodama/pull/466) · Arena · Encuadre dinámico de cargas, reacciones y Golpe Final sin cortar las siluetas
+
+Ajusté la distancia para cargar, reaccionar y rematar. Claude, integrar tras #443 y #452, verificado también con #456. Probé proyecciones con Pandi y Rai en cuatro medidas. Pendientes iPad físico, variantes grandes y controles en vivo.
+
+## 2026-12-21 · [PR #452](https://github.com/bregmar/Kotodama/pull/452) · Arena · Escudo de tres hojas y apoyo del defensor al bloquear
+
+Escudo de tres hojas y reacción según la calidad del bloqueo. Claude, integrar después de #443. Pendiente el iPad físico y revisar cada poder por separado.
+
+## 2026-12-21 · [PR #443](https://github.com/bregmar/Kotodama/pull/443) · Arena · Esquiva sincronizada con el paso del poder y salto con apoyo
+
+Esquiva con salto y estela, recuperación y mensajes de fallo. Claude, mantener los cambios de los tres archivos juntos. Comparado en Chromium y duelo finalizado. Pendiente validar en iPad físico y por red.
 
 ## 2026-12-20 · [PR #342](https://github.com/bregmar/Kotodama/pull/342) · Fiesta · Mirada, parpadeo y sonrisa al hablar y escuchar
 
