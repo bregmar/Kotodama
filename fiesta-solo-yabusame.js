@@ -22,10 +22,28 @@ const horse = () => { const TH = T(), g = new TH.Group(), coat = Mt(0x7a4a2a, { 
   // silla y adornos (yabusame: silla roja y borlas)
   g.add(mesh(new TH.BoxGeometry(.72, .14, .75), Mt(0xc8202a, { roughness: .5 }), 0, 1.68, .05)); g.add(mesh(new TH.BoxGeometry(.74, .06, .78), Mt(0xd4af37, { metalness: .6, roughness: .3 }), 0, 1.62, .05));
   for (const s of [-1, 1]) { g.add(mesh(new TH.BoxGeometry(.04, .55, .45), Mt(0x1f3b8a), s * .44, 1.35, .05)); for (let k = 0; k < 3; k++) g.add(mesh(new TH.SphereGeometry(.07, 8, 6), Mt(0xe8453c), s * .3, 1.15, -.55 + k * .55)); }
-  const legs = []; for (const [x, z, ph] of [[-.24, -.62, 0], [.24, -.62, .5], [-.24, .62, .25], [.24, .62, .75]]) { const hip = new TH.Group(); hip.position.set(x, 1.05, z); g.add(hip);
+  const upper = g.children.map(p => [p,p.position.y]);
+  const legs = []; for (const [x, z, ph] of [[-.24, -.62, 0], [.24, -.62, .5], [-.24, .62, .25], [.24, .62, .75]]) { const hip = new TH.Group(); hip.position.set(x, 1.1, z); g.add(hip);
     hip.add(mesh(new TH.CylinderGeometry(.11, .09, .55, 8), coat, 0, -.27, 0)); const knee = new TH.Group(); knee.position.y = -.55; hip.add(knee); knee.add(mesh(new TH.CylinderGeometry(.075, .07, .48, 8), coat, 0, -.24, 0)); knee.add(mesh(new TH.CylinderGeometry(.09, .1, .1, 8), hoofM, 0, -.5, 0)); legs.push({ hip, knee, ph }); }
-  g.userData.run = (t, v) => { const f = 2.6 * Math.max(.4, v / 9), s = Math.min(1, v / 6); legs.forEach(l => { const a = (t * f + l.ph) * Math.PI * 2; l.hip.rotation.x = Math.sin(a) * .65 * s; l.knee.rotation.x = Math.max(0, -Math.cos(a)) * .9 * s; });
-    const b = Math.abs(Math.sin(t * f * Math.PI)) * .14 * s; body.position.y = 1.25 + b; neck.rotation.x = Math.sin(t * f * Math.PI * 2) * .12 * s; tail.rotation.x = .3 + Math.sin(t * f * Math.PI * 2 + 1) * .25 * s; g.userData.bob = b; };
+  // El cuerpo entero, la silla y las borlas comparten fase. Integrar la
+  // frecuencia evita que la animación salte al acelerar o entrar en cámara lenta.
+  let phase = 0, last = 0;
+  g.userData.run = (t,v) => {
+    const s = Math.min(1,v/6);
+    phase = (phase+Math.max(0,t-last)*(2.25+.4*s))%1;
+    last = t;
+    for (const l of legs) {
+      const a = (phase+l.ph)*Math.PI*2;
+      l.hip.rotation.x = Math.sin(a)*.52*s;
+      l.knee.rotation.x = Math.max(0,-Math.cos(a))*.67*s;
+    }
+    const beat = phase*2*Math.PI;
+    const b = (1-Math.cos(beat))*.042*s;
+    for (const [part,rest] of upper) part.position.y = rest+b;
+    neck.rotation.x = Math.sin(beat)*.095*s;
+    tail.rotation.x = .3+Math.sin(beat+1)*.19*s;
+    g.userData.bob = b;
+  };
   return g; };
 
 // tabla de blanco con anillos (canvas); en 4 pedazos para que se rompa
@@ -178,6 +196,61 @@ function valley(st, sc, start, end) {
   return flags;
 }
 
+// Los huesos tienen ejes distintos entre personajes. Trabajar en el espacio
+// del caballo, sin cambiar longitudes ni sobrescribir las pistas compartidas.
+function seat(mon, rider) {
+  const TH = T(), u = mon.userData, previous = u.post, ride = u.ride;
+  const links = [], bones = {}, world = new TH.Quaternion(), parent = new TH.Quaternion();
+  const turn = new TH.Quaternion(), dir = new TH.Vector3(), from = new TH.Vector3();
+  mon.traverse(o => { if (o.isBone) bones[o.name] = o; });
+  const pair = (side, name, child, limit, target) => {
+    const bone = bones[side+name], end = bones[side+child];
+    if (!bone || !end || end.parent !== bone || end.position.lengthSq()<1e-9) return;
+    links.push({bone,end,limit,target,base:bone.quaternion.clone(),last:bone.quaternion.clone()});
+  };
+  // El arquero se abre hacia el blanco. No imponer el esqueleto humano a los voladores.
+  if (!u.flyer && bones.LeftUpLeg && bones.RightUpLeg) {
+    mon.updateWorldMatrix(true,true);
+    const sign = bones.LeftUpLeg.matrixWorld.elements[12] > bones.RightUpLeg.matrixWorld.elements[12] ? 1 : -1;
+    for (const side of ['Left','Right']) {
+      const s = side==='Left' ? sign : -sign;
+      pair(side,'UpLeg','Leg',.76,v => v.set(s*.92,-1,-.83));
+      pair(side,'Leg','Foot',.92,v => v.set(s*.36,-1,.27));
+      pair(side,'Arm','ForeArm',.78,(v,k) => v.set(s*.55+.34*k,-.55,-.7));
+      pair(side,'ForeArm','Hand',.94,(v,k) => v.set(.44+.48*k,-.15,-.65));
+    }
+  }
+  let tension = 0;
+  const undo = l => {
+    if (l.bone.quaternion.angleTo(l.last) < .0001) l.bone.quaternion.copy(l.base);
+  };
+  u.ride = true;
+  u.post = dt => {
+    if (previous) previous(dt);
+    rider.getWorldQuaternion(world);
+    for (const l of links) {
+      const {bone,end,base,last} = l;
+      undo(l); base.copy(bone.quaternion);
+      bone.parent.getWorldQuaternion(parent).invert();
+      l.target(dir,tension).normalize().applyQuaternion(world).applyQuaternion(parent);
+      from.copy(end.position).normalize().applyQuaternion(base);
+      turn.setFromUnitVectors(from,dir).multiply(base);
+      bone.quaternion.rotateTowards(turn,l.limit);
+      last.copy(bone.quaternion);
+    }
+  };
+  return {
+    aim(k) { tension = k; },
+    hands(left,right) {
+      if (!bones.LeftHand || !bones.RightHand || u.flyer) return false;
+      rider.worldToLocal(bones.LeftHand.getWorldPosition(left));
+      rider.worldToLocal(bones.RightHand.getWorldPosition(right));
+      return right.x > .13 && right.x < .65 && right.y > 1.8 && right.y < 2.42;
+    },
+    stop() { links.forEach(undo); u.post = previous; u.ride = ride; }
+  };
+}
+
 SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
   d: 'Yabusame: galopas a caballo junto a 8 tablas de madera. De tu arco sale una línea de puntería hacia la derecha. Toca cuando la línea pase por la tabla (se pone dorada) y la flecha volará en cámara lenta. ¡Al centro rojo es PERFECTO y la tabla se rompe! Las últimas tablas son más chicas y el caballo va más rápido.',
   how: () => 'Toca cuando la línea pase por la tabla',
@@ -227,12 +300,61 @@ SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
       }),0,.031,0);
       contact.rotation.x = -Math.PI/2; rider.add(contact);
     }
-    const mon = await C.makeMon(S0.pl[0].c, 1.05); mon.position.set(0, 1.74, .05); mon.rotation.y = Math.PI; rider.add(mon);
-    const bow = new TH.Group(); bow.position.set(.42, 2.25, -.1); rider.add(bow); const arc = mesh(new TH.TorusGeometry(.46, .025, 6, 24, Math.PI * .9), Mt(0x2a1a12)); arc.rotation.set(0, Math.PI / 2, Math.PI / 2 + Math.PI * .05); bow.add(arc);
-    const str = mesh(new TH.CylinderGeometry(.006, .006, .9, 4), Mt(0xffffff)); bow.add(str); bow.rotation.y = .2;
-    // línea de puntería: de tu arco hacia la derecha
-    const aimM = new TH.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .55, depthWrite: false }); const aim = plain(new TH.PlaneGeometry(2.6, .07), aimM, 1.75, 2.0, -.1); rider.add(aim);
-    const aimTip = plain(new TH.RingGeometry(.12, .18, 20), new TH.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8, side: 2, depthWrite: false }), TX - .1, 2.0, -.1); aimTip.rotation.y = Math.PI / 2; rider.add(aimTip);
+    const mon = await C.makeMon(S0.pl[0].c, 1.05);
+    const seatY = mon.userData.flyer ? 1.79 : 1.66;
+    mon.position.set(0,seatY,.05); mon.rotation.y = Math.PI; rider.add(mon);
+    const posture = seat(mon,rider);
+    // Las dos mitades de la cuerda se tensan entre las puntas y el culatín.
+    const bow = new TH.Group(); rider.add(bow);
+    const arc = mesh(new TH.TorusGeometry(.46,.026,6,24,Math.PI),Mt(0x753119));
+    arc.rotation.z = -Math.PI/2; arc.scale.y = .65; bow.add(arc);
+    const grip = mesh(new TH.CylinderGeometry(.036,.036,.17,8),Mt(0xe9a837),.293,0,0);
+    bow.add(grip);
+    const cords = [-1,1].map(s => {
+      const line = mesh(new TH.CylinderGeometry(.008,.008,1,4),Mt(0xffefcc));
+      line.position.y = .23*s; bow.add(line); return line;
+    });
+    const aimM = new TH.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:.55, depthWrite:false, side:TH.DoubleSide });
+    const aim = plain(new TH.PlaneGeometry(1,.06),aimM); rider.add(aim);
+    const aimTip = plain(new TH.RingGeometry(.12,.18,20),new TH.MeshBasicMaterial({
+      color:0xffffff,transparent:true,opacity:.8,side:TH.DoubleSide,depthWrite:false
+    }),TX-.1,1.78,-.1);
+    aimTip.rotation.y = Math.PI/2; rider.add(aimTip);
+    const left = new TH.Vector3(), right = new TH.Vector3(), gripAt = new TH.Vector3();
+    const fans = [];
+    mon.traverse(o => { if (o.userData.fan?.isObject3D && o.userData.fan.visible) fans.push(o.userData.fan); });
+    for (const item of fans) item.visible = false;
+    let taut = 0, release = 0;
+    const drawBow = (dt,focus) => {
+      const lift = hs.userData.bob || 0;
+      release = Math.max(0,release-dt);
+      taut += ((release ? 0 : focus)-taut)*(1-Math.exp(-dt*12));
+      posture.aim(taut);
+      mon.position.y = seatY+lift;
+      mon.rotation.y = Math.PI-.22-.44*taut;
+      mon.rotation.x = -.075-.06*taut;
+      // El agarre sigue la muñeca real. Los modelos sin manos reciben un
+      // anclaje estable. La línea y la flecha nacen en la misma empuñadura.
+      const tracked = posture.hands(left,right);
+      if (tracked) {
+        gripAt.copy(right); gripAt.x += .046; gripAt.z -= .03;
+      } else gripAt.set(.36,2.02+lift+.07*taut,-.1);
+      const yaw = tracked ? Math.atan2(left.z-gripAt.z,Math.max(.16,gripAt.x-left.x)) : -.58;
+      bow.rotation.y = yaw;
+      bow.position.set(gripAt.x-.293*Math.cos(yaw),gripAt.y,gripAt.z+.293*Math.sin(yaw));
+      const pull = taut*.19;
+      for (let i=0;i<2;i++) {
+        const line = cords[i];
+        line.position.x = -pull/2; line.scale.y = Math.hypot(.46,pull);
+        line.rotation.z = (i ? -1 : 1)*Math.atan2(pull,.46);
+      }
+      const dx = aimTip.position.x-gripAt.x, dz = aimTip.position.z-gripAt.z;
+      const dy = aimTip.position.y-gripAt.y;
+      aim.position.lerpVectors(gripAt,aimTip.position,.5);
+      aim.scale.x = Math.hypot(dx,dy,dz);
+      aim.rotation.set(0,-Math.atan2(dz,dx),Math.atan2(dy,Math.hypot(dx,dz)),'YXZ');
+    };
+    drawBow(0,0);
     // marcador
     const hud = document.createElement('div'); hud.style.cssText = 'position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);display:flex;gap:6px;padding:6px 10px;border-radius:16px;background:#fff8eae6;box-shadow:0 4px 12px #0003;z-index:6;pointer-events:none';
     const dots = tgs.map(() => { const d = document.createElement('i'); d.style.cssText = 'width:22px;height:22px;border-radius:50%;border:3px solid #6b4423;background:#f2e2bf;display:block;transition:.2s'; hud.appendChild(d); return d; }); document.getElementById('fzov').appendChild(hud);
@@ -270,13 +392,13 @@ SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
       const o = ready && apuntar();
       if (!o) return;
       o.shot = true;
-      const t0z = zr, dz = t0z - o.z, from = rider.localToWorld(new TH.Vector3(.45, 2.0, -.1));
+      const t0z = zr, dz = t0z - o.z, from = grip.getWorldPosition(new TH.Vector3());
       const hit = Math.abs(dz) <= radio(o), pf = hit && Math.abs(dz) <= .2 * o.s + .06;
       C.tone(520, 0, .05, 'triangle', .07, 180);
       K.noise && K.noise(0, .18, .08, 2400);
-      str.position.z = .12; setTimeout(() => str.position.z = 0, 120); mon.userData.hitK = .4;
+      release = .22; taut = 0; mon.userData.hitK = .4;
       const ar = arrowMesh(); ar.position.copy(from); sc.add(ar); const end = new TH.Vector3(hit ? TX - .05 : TX + 5, hit ? 1.75 + rnd(-.08, .08) : 1.4, t0z); const len = end.x - from.x; slow = hit ? .65 : .28;
-      let a = 0; const step = (dt) => { a += dt * 16 / len; const k = Math.min(1, a); ar.position.lerpVectors(from, end, k); ar.position.y += Math.sin(k * Math.PI) * .18; if (Math.random() < dt * 42) st.burst(ar.position.clone(), ['#ffffff', '#ffe9a0'], 1, { spd: .1, g: 0, size: .18, life: 300 });
+      let a = 0; const step = (dt) => { a += dt * 16 / len; const k = Math.min(1, a); ar.position.lerpVectors(from, end, k); ar.position.y += Math.sin(k * Math.PI) * .18; ar.rotation.z = Math.atan2(end.y-from.y+Math.cos(k*Math.PI)*.18*Math.PI,len); if (Math.random() < dt * 42) st.burst(ar.position.clone(), ['#ffffff', '#ffe9a0'], 1, { spd: .1, g: 0, size: .18, life: 300 });
         if (k < 1) return true;
         if (hit) { o.done = true; hits++; if (pf) perf++; mark(tgs.indexOf(o), pf ? '#ffd23a' : '#3cc47c', dz); C.sfx.hit(); C.tone(pf ? 1046 : 784, 0, .25, 'triangle', .08); if (pf) C.tone(1568, .08, .35, 'sine', .06); breakBoard(o, 0); ar.removeFromParent(); pop(pf ? '¡Perfecto!' : '¡Le diste!'); if (pf) st.burst(o.g.position.clone().setY(1.75), ['#ffd23a', '#fff'], 30, { spd: 5 }); }
         else { ar.position.set(TX + 3.5 + rnd(0, 2), .25, t0z); ar.rotation.z = -.9; o.done = true; mark(tgs.indexOf(o), '#ff8a8a', dz); pop(dz > 0 ? '¡Muy pronto!' : '¡Muy tarde!'); C.tone(180, 0, .2, 'sine', .07, 120); }
@@ -307,7 +429,7 @@ SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
       tt += dt;
       const zoom = reduced ? 0 : slow > 0 ? .83 : .43 * foco;
       camK += (zoom - camK) * (1 - Math.exp(-dtR * (zoom > camK ? 8 : 4)));
-      const vmax = 8.2 + Math.min(2.2, hits * .25 + Math.max(0, (6 - zr) / 120)); v += (vmax - v) * Math.min(1, dt * 1.5); zr -= v * dt; rider.position.set(0, 0, zr); hs.userData.run(tt, v); mon.position.y = 1.74 + (hs.userData.bob || 0);
+      const vmax = 8.2 + Math.min(2.2, hits * .25 + Math.max(0, (6 - zr) / 120)); v += (vmax - v) * Math.min(1, dt * 1.5); zr -= v * dt; rider.position.set(0, 0, zr); hs.userData.run(tt, v); drawBow(dtR,foco);
       if (Math.random() < dt * 14) st.burst(new TH.Vector3(rnd(-.3, .3), .1, zr + .7), ['#d9b98a', '#c9a676'], 1, { spd: .8, up: .8, g: 3, size: .3, life: 500 });
       const o = apuntar(), inW = o && Math.abs(zr - o.z) <= radio(o);
       lectura -= dtR;
@@ -324,6 +446,9 @@ SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
       fly = fly.filter(f => { if (f.step) return f.step(dt); f.life -= dt; f.vel.y -= 9.8 * dt; f.m.position.addScaledVector(f.vel, dt); f.m.rotation.x += f.spin.x * dt; f.m.rotation.y += f.spin.y * dt; if (f.m.position.y < .05) { f.m.position.y = .05; f.vel.set(0, 0, 0); f.spin.set(0, 0, 0); } return f.life > 0; });
       if (!reduced) for (const c of flags) c.rotation.x = Math.sin(t * 3 + c.position.z) * .08;
       cam(dtR); return zr < ZEND; });
-    ready = false; off(); await sleep(300);
+    ready = false; off(); posture.stop();
+    for (const item of fans) item.visible = true;
+    bow.visible = aimTip.visible = aim.visible = false;
+    await sleep(300);
     const r = Math.min(1, (hits + perf * .25) / 7); await C.banner(`${hits} de ${N} tablas${perf ? ` · ${perf} ¡perfectas!` : ''}`, 1600); act(mon, hits >= 5 ? 'cheer' : 'idle', 1.5); await sleep(400); hud.remove(); return r; } };
 })();
