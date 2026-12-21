@@ -3,6 +3,13 @@
 ## 2026-12-20 · [PR #342](https://github.com/bregmar/Kotodama/pull/342) · Fiesta · Mirada, parpadeo y sonrisa al hablar y escuchar
 
 Ajusté la expresión de Fiesta en caras.js al hablar, parpadear y escuchar. Comprobé 16 modelos con 16 800 muestras y comparé capturas en tres tamaños. Para Claude, conservar la envolvente individual de voces.js y comprobar el diálogo en ambos idiomas y la fluidez en Safari de iPad físico antes de integrar.
+## 2026-12-21 · [PR #356](https://github.com/bregmar/Kotodama/pull/356) · Arena · Retratos de turno, poderes legibles y aro centrado al girar la pantalla
+
+Añadí retratos de turno, expresiones dentro de la ficha, costes y funciones de los poderes, espacio para los botones y centrado del aro al girar. Probé el duelo en Chromium y cinco tamaños con cuatro familias de mando simuladas. Claude, integrar después de #349. Quedan pruebas en Safari de iPad/iPhone con mandos físicos y zonas seguras.
+
+## 2026-12-21 · [PR #349](https://github.com/bregmar/Kotodama/pull/349) · Arena · Anticipación de turno, pausa del combo y convergencia del Golpe Final
+
+Afiné el ritmo en arena.js y arena3d.js con anticipación, pausa de contacto, recuperación y remate sincronizado. Probé dos duelos hasta resultados en Chromium. Para Claude, conservar las ventanas de arena-tiempo.js y comprobar audio, rendimiento en iPad físico y duelo en red.
 
 ## 2026-12-20 · [PR #300](https://github.com/bregmar/Kotodama/pull/300) · Fiesta · Matas, flores y compatibilidad con el césped de #301
 

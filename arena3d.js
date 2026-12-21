@@ -339,11 +339,18 @@ A.Scene = class {
     this.fx.push({ obj: pts, update: (now) => { const k = (now - t0) / ms; const p = geo.attributes.position; for (let j = 0; j < n; j++) { const q = Math.max(0, Math.min(1, (k - st[j][3]) / .6)), f = 1 - ease.in(q); p.setXYZ(j, c.x + st[j][0] * f, c.y + st[j][1] * f, c.z + st[j][2] * f); } p.needsUpdate = true; return k < 1; } });
     this.glowAt(c, color, m.h * 2.2, ms);
   }
-  async hitMon(i, crit) {
+  async hitMon(i, crit, hold = 50) {
     const m = this.mons[i], start = m.spr.position.clone();
-    this.shake = crit ? .55 : .3;
-    await this.tween(360, k => {
-      const recoil = k < .2 ? ease.out(k / .2) : 1 - ease.io((k - .2) / .8);
+    this.shake = Math.max(this.shake, crit ? .55 : .3);
+    // Una sola curva para la traslación y la postura. La pausa pertenece al
+    // contacto, sin detener partículas, cámara ni el reloj de los controles.
+    const attack = 85, release = 390, total = attack + hold + release;
+    await this.tween(total, k => {
+      const ms = k * total;
+      const recoil = ms < attack ? ease.out(ms / attack)
+        : ms < attack + hold ? 1 : 1 - ease.io((ms - attack - hold) / release);
+      m.lean = (crit ? .29 : .19) * recoil;
+      m.sq = -.2 * recoil;
       const d = recoil * (crit ? .21 : .12);
       m.spr.position.x = start.x + m.away.x * d;
       m.spr.position.z = start.z + m.away.z * d;
@@ -429,7 +436,16 @@ A.Scene = class {
     } else if (tier >= 2) {
       const over = me.g.position.clone().add(new TH.Vector3(i ? 3 : -3.2, 2.4, i ? -3.6 : 4.2));
       await this.camTo(over, to, 420); banner && banner();
-    } else { banner && banner(); }
+    } else {
+      banner && banner();
+      // El plano corto de los poderes ya anticipa al atacante. En un golpe
+      // básico marcamos su lado sin interrumpir la lectura del tablero.
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const triple = cue && cue.combo === 3;
+        await this.camTo(this.camPos.clone().lerp(mid, triple ? .085 : .045),
+          this.camLook.clone().lerp(look, triple ? .17 : .1), triple ? 260 : 180);
+      }
+    }
     await this.lunge(i);
     // Una embestida cambia la posición del emisor durante la preparación.
     from.copy(me.g.position).setY(me.h * .55 + (me.dy || 0));
@@ -459,14 +475,15 @@ A.Scene = class {
     const TH = T(), j = 1 - i, me = this.mons[i], tg = this.mons[j]; if (!me || !tg) return;
     const col = typeColor(type === 'neutro' ? null : type) || '#ffd45a';
     const tp = tg.g.position.clone(), to = tp.clone().setY(tg.h * .5), from = me.g.position.clone().setY(me.h * .55);
+    let approach;
     this.snd('fin');
     if (me.glb) { const d = new TH.Vector3(tp.x - me.g.position.x, 0, tp.z - me.g.position.z).normalize(); let sd = new TH.Vector3(-d.z, 0, d.x); if (sd.dot(this.home.pos.clone().sub(me.g.position)) < 0) sd.negate(); const R = Math.max(me.h, me.w) * 1.3;
       await this.camTo(me.g.position.clone().addScaledVector(d, R).addScaledVector(sd, R * .5).setY(me.h * .3), me.g.position.clone().setY(me.h * .6), 650);
-      this.camTo(me.g.position.clone().addScaledVector(d, R * .75).addScaledVector(sd, R * .35).setY(me.h * .2), me.g.position.clone().setY(me.h * .7), 1700, 'io');
+      approach = this.camTo(me.g.position.clone().addScaledVector(d, R * .75).addScaledVector(sd, R * .35).setY(me.h * .2), me.g.position.clone().setY(me.h * .7), 1700, 'io');
     } else await this.camTo(me.g.position.clone().add(new TH.Vector3(i ? 1.6 : -1.6, me.h * .75, i ? -2.8 : 3)), me.g.position.clone().setY(me.h * .65), 650);
     this.charge(i, col, 1700); this.spiral(me.g.position, col, 160, me.h * 1.8, 1700); this.spiral(me.g.position, '#fff3b0', 80, me.h * 2.2, 1700);
     this.shake = .18;
-    await sleep(1700);
+    await (approach || sleep(1700));
     // Arranca en el encuadre real. La entrada se frena al contacto y el giro
     // continúa más despacio mientras se disuelve el rival.
     const start = this.camPos.clone(), look = this.camLook.clone();
@@ -483,9 +500,12 @@ A.Scene = class {
       this.camLook.lerpVectors(look, to, focus);
     }, 'lin');
     this.snd('whoosh');
-    this.projectile(from, to, col, 2.4, 800, 1.8, 3);
-    await sleep(500); this.projectile(from, to, '#ffffff', 1.25, 450, -.9, 3);
-    await sleep(450); this.lightning(tp.clone().setY(0), '#ffffff'); this.lightning(tp.clone().setY(0), col);
+    // Dos trayectorias, un contacto. Esperar ambas evita disparar el
+    // destello por temporizador antes de que se dibuje el último proyectil.
+    const volley = this.projectile(from, to, col, 1.75, 950, 1.8, 3);
+    await sleep(500);
+    await Promise.all([volley, this.projectile(from, to, '#ffffff', .92, 450, -.9, 3)]);
+    this.lightning(tp.clone().setY(0), '#ffffff'); this.lightning(tp.clone().setY(0), col);
     this.flash(col, 4.5, 430); this.shake = .84; this.snd('slam');
     const signature = type === 'agua' || type === 'planta' ? 'spin' : type === 'espiritu' || type === 'fuego' ? 'cast' : 'stomp';
     this.accent(to, Math.max(tg.w, tg.h), col, signature, 4, 0, true);
@@ -541,14 +561,13 @@ SP.emote = function (i, k, ms = 1200) {
 };
 SP.setMood = function (i, r) { const m = this.mons[i]; if (!m) return; const was = m.mood == null ? 1 : m.mood; m.mood = r; if (r < .3 && was >= .3 && r > 0) setTimeout(() => this.emote(i, 'tear', 1300), 500); };
 const _hit = SP.hitMon;
-SP.hitMon = async function (i, crit) {
+SP.hitMon = async function (i, crit, hold) {
   const m = this.mons[i]; if (!m || m.gone) return;
   const at = m.g.position.clone().setY(m.h * .55);
   this.burst(at, '#fff3c4', crit ? 46 : 26, { spd: crit ? 9 : 6, life: 420, size: .35 });
   this.shockRing(at, crit ? '#ff6b6b' : '#ffffff', crit ? 5 : 3.2, 380);
   this.emote(i, crit ? 'dizzy' : 'sweat', 1100);
-  const p = this.tween(560, (e, k) => { const s = k < .14 ? ease.out(k / .14) : 1 - ease.io((k - .14) / .86); m.lean = (crit ? .29 : .19) * s; m.sq = -.2 * s; }, 'lin').then(() => { m.lean = 0; m.sq = 0; });
-  await _hit.call(this, i, crit); await p;
+  await _hit.call(this, i, crit, hold);
 };
 const _faint = SP.faint;
 SP.faint = async function (i) {
