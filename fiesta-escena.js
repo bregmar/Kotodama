@@ -14,7 +14,7 @@ const D = G.FZ_DRESS = { on: localStorage.kFzDress !== '0' };
 const SKIP = { g: ['shinkansen', 'pachinko', 'cucharon', 'tako', 'campana', 'bola', 'memoria', 'incienso', 'hanabi', 'pesca', 'sumo', 'kane'], d: ['zen', 'tronco', 'sushi'], s: ['yabusame'] };
 // ajustes por minijuego: sky = solo cielo (juegos en las nubes), noLife = sin partículas, far = solo bosque lejano
 const CFG = { 'g:matcha': { noLife: 1 }, 'g:zabuton': { noLife: 1 }, 'g:nubes': { sky: 1 }, 'g:toriicielo': { sky: 1, noFuji: 1 }, 'g:arbol': { far: 1 }, 'g:ojos': { sky: 1 }, 'g:shinkansen': { far: 1, noFuji: 1, fog: [90, 300] }, 'g:taiko': { sky: 1 } };
-const keyOf = (M) => { if (!M) return null; for (const [t, O] of [['g', G.FZ_MINI], ['d', G.FZ_DUEL], ['s', G.FZ_SOLO]]) for (const k in (O || {})) if (O[k] === M) return t + ':' + k; return null; };
+const keyOf = (M) => { if (!M) return null; for (const [t, O] of [['g', G.FZ_MINI], ['e', G.FZ_TEAM], ['d', G.FZ_DUEL], ['s', G.FZ_SOLO]]) for (const k in (O || {})) if (O[k] === M) return t + ':' + k; return null; };
 D.key = () => keyOf(G.FZ_CURM);
 D.skip = () => { const k = D.key(); if (!k) return false; const [t, n] = k.split(':'); return (SKIP[t] || []).includes(n) || (G.FZ_CURM && G.FZ_CURM.noDress); };
 
@@ -89,27 +89,129 @@ const sky = (sc, cols, th) => { const TH = T(), g = new TH.Group(); g.name = 'fz
 
 // ---------- suelo con textura (color real pintado, no teñido) ----------
 const kindOf = (c) => { const h = {}; col(c).getHSL(h, 'srgb'); if (h.l > .8 && h.s < .35) return 'snow'; if (h.s < .16 && h.l > .25) return 'stone'; if (h.h > .16 && h.h < .45 && h.s > .2) return 'grass'; if (h.l < .3) return 'wood'; return 'sand'; };
-const TEX = {};
-const groundTex = (c) => { const id = c + ''; if (TEX[id]) return TEX[id]; const k = kindOf(c), S = 512, cv = canvas(S, S), g = cv.getContext('2d'), base = col(c), hsl = {}; base.getHSL(hsl, 'srgb');
-  const v = (dl, ds = 0, dh = 0) => { const q = new (T().Color)(); q.setHSL((hsl.h + dh + 1) % 1, Math.max(0, Math.min(1, hsl.s + ds)), Math.max(0, Math.min(1, hsl.l + dl)), 'srgb'); return q; };
-  const blob = (x, y, r, cc, a) => { const f = (dx, dy) => { const gr = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r); gr.addColorStop(0, css(cc, a)); gr.addColorStop(1, css(cc, 0)); g.fillStyle = gr; g.fillRect(x + dx - r, y + dy - r, r * 2, r * 2); }; [-S, 0, S].forEach(dx => [-S, 0, S].forEach(dy => { if (x + dx + r > 0 && x + dx - r < S && y + dy + r > 0 && y + dy - r < S) f(dx, dy); })); };
-  g.fillStyle = css(base); g.fillRect(0, 0, S, S);
-  for (let i = 0; i < 26; i++) blob(rnd(0, S), rnd(0, S), rnd(50, 140), v(rnd(-.07, .06), rnd(-.05, .05), k === 'grass' ? rnd(-.03, .03) : 0), .35);
-  if (k === 'grass') { for (let i = 0; i < 5200; i++) { const x = rnd(0, S), y = rnd(0, S), L = rnd(4, 10), a = rnd(-.5, .5); g.strokeStyle = css(v(rnd(-.14, .12), rnd(-.05, .1), rnd(-.03, .02)), rnd(.45, .9)); g.lineWidth = rnd(1, 2); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.sin(a) * L, y - Math.cos(a) * L); g.stroke(); }
-    for (let i = 0; i < 26; i++) { const x = rnd(0, S), y = rnd(0, S), cc = pick(['#ffffff', '#fff27a', '#ffb3d1', '#ffffff', '#c9a8ff']); for (let j = 0; j < 5; j++) { g.fillStyle = cc; g.beginPath(); g.arc(x + Math.cos(j * 1.26) * 2.4, y + Math.sin(j * 1.26) * 2.4, 1.9, 0, 7); g.fill(); } g.fillStyle = '#ffcf3a'; g.beginPath(); g.arc(x, y, 1.4, 0, 7); g.fill(); }
-    for (let i = 0; i < 18; i++) { const x = rnd(0, S), y = rnd(0, S); g.fillStyle = css(v(-.1, 0, .01), .7); for (let j = 0; j < 3; j++) { g.beginPath(); g.arc(x + Math.cos(j * 2.1) * 3, y + Math.sin(j * 2.1) * 3, 3, 0, 7); g.fill(); } } }
-  else if (k === 'sand') { for (let i = 0; i < 9000; i++) { g.fillStyle = css(v(rnd(-.12, .1), rnd(-.05, .05)), rnd(.3, .8)); const r = rnd(.6, 1.6); g.fillRect(rnd(0, S), rnd(0, S), r, r); }
-    for (let i = 0; i < 70; i++) { const x = rnd(0, S), y = rnd(0, S), r = rnd(2, 5.5); g.fillStyle = css(v(-.18, -.1), .45); g.beginPath(); g.ellipse(x + 1, y + 1.5, r, r * .75, 0, 0, 7); g.fill(); g.fillStyle = css(v(rnd(-.05, .12), -.12), 1); g.beginPath(); g.ellipse(x, y, r, r * .72, rnd(0, 3), 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.ellipse(x - r * .3, y - r * .3, r * .35, r * .22, 0, 0, 7); g.fill(); }
-    for (let i = 0; i < 10; i++) { const x = rnd(0, S), y = rnd(0, S); g.strokeStyle = css(v(-.08), .1); g.lineWidth = 2; g.beginPath(); g.arc(x, y, rnd(30, 70), rnd(0, 3), rnd(3, 6)); g.stroke(); } }
-  else if (k === 'snow') { for (let i = 0; i < 30; i++) blob(rnd(0, S), rnd(0, S), rnd(40, 110), col('#b9cbe8'), .28); for (let i = 0; i < 1400; i++) { g.fillStyle = `rgba(255,255,255,${rnd(.5, 1)})`; g.fillRect(rnd(0, S), rnd(0, S), 1.4, 1.4); } for (let i = 0; i < 60; i++) { g.fillStyle = 'rgba(215,240,255,.95)'; g.fillRect(rnd(0, S), rnd(0, S), 2.2, 2.2); } }
-  else if (k === 'stone') { const n = 4, w = S / n; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const ox = (y % 2) * w / 2, px = x * w + ox, py = y * w, cc = v(rnd(-.08, .07), rnd(0, .03), rnd(-.02, .02));
-      [-S, 0].forEach(dx => { g.fillStyle = css(cc); g.fillRect(px + dx + 3, py + 3, w - 6, w - 6); for (let j = 0; j < 140; j++) { g.fillStyle = css(v(rnd(-.12, .1)), .35); g.fillRect(px + dx + rnd(4, w - 4), py + rnd(4, w - 4), 2, 2); } g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(px + dx + 3, py + 3, w - 6, 4); g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(px + dx + 3, py + w - 7, w - 6, 4); }); }
-    g.strokeStyle = 'rgba(70,110,50,.55)'; g.lineWidth = 3; for (let i = 0; i < 26; i++) { const y = Math.floor(rnd(0, n)) * w, x = rnd(0, S); g.beginPath(); g.moveTo(x, y); g.lineTo(x + rnd(10, 40), y + rnd(-2, 2)); g.stroke(); }
-    for (let i = 0; i < 12; i++) blob(rnd(0, S), rnd(0, S), rnd(20, 50), col('#6f8f4a'), .22); }
-  else { const n = 6, h = S / n; for (let y = 0; y < n; y++) { const cc = v(rnd(-.06, .06)); g.fillStyle = css(cc); g.fillRect(0, y * h + 1, S, h - 2); for (let j = 0; j < 40; j++) { g.strokeStyle = css(v(rnd(-.1, .08)), .4); g.lineWidth = rnd(.6, 1.6); const yy = y * h + rnd(3, h - 3); g.beginPath(); g.moveTo(0, yy); for (let x = 0; x <= S; x += 32) g.lineTo(x, yy + Math.sin(x * .02 + j) * 1.5); g.stroke(); }
-      g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, y * h, S, 2); const jx = rnd(0, S); g.fillRect(jx, y * h, 2, h); g.fillStyle = 'rgba(255,255,255,.1)'; g.fillRect(0, y * h + 2, S, 2); } }
-  return TEX[id] = ctex(cv, 1); };
-// tatami (esteras con borde de tela) y shōji (papel con celosía de madera) para cuartos japoneses
+// Una baldosa continua por color. El muestreo no depende del orden de los minijuegos
+// ni consume el generador que reparte objetivos y premios.
+const TEX = new Map();
+const groundTex = (c) => {
+  const base = col(c), id = base.getHex(), k = kindOf(c);
+  if (TEX.has(id)) return TEX.get(id);
+  const S = 512, cv = canvas(S, S), g = cv.getContext('2d'), hsl = {};
+  base.getHSL(hsl, 'srgb');
+  let seed = id ^ 0x278d45;
+  const rand = (a, b) => a + (b - a) * ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+  const tone = (l, s = 0, h = 0) => {
+    const q = base.clone();
+    q.setHSL((hsl.h + h + 1) % 1, Math.max(0, Math.min(1, hsl.s + s)), Math.max(0, Math.min(1, hsl.l + l)), 'srgb');
+    return hex(q);
+  };
+  const wrap = (x, y, r, paint) => {
+    paint(x, y);
+    const dx = x < r ? S : x > S - r ? -S : 0, dy = y < r ? S : y > S - r ? -S : 0;
+    if (dx) paint(x + dx, y);
+    if (dy) paint(x, y + dy);
+    if (dx && dy) paint(x + dx, y + dy);
+  };
+  const oval = (x, y, a, b, rot, fill) => {
+    g.fillStyle = fill; g.beginPath(); g.ellipse(x, y, a, b, rot, 0, 6.284); g.fill();
+  };
+  const wash = (x, y, r, color, alpha) => wrap(x, y, r, (u, v) => {
+    const grad = g.createRadialGradient(u, v, 0, u, v, r);
+    grad.addColorStop(0, css(col(color), alpha)); grad.addColorStop(1, css(col(color), 0));
+    g.fillStyle = grad; g.fillRect(u - r, v - r, 2*r, 2*r);
+  });
+  g.fillStyle = hex(base); g.fillRect(0, 0, S, S);
+  if (k === 'stone') {
+    // Granito con cantos cortados, junta en sombra y reflejo en el bisel de arriba.
+    g.fillStyle = tone(-.17, -.05, .025); g.fillRect(0, 0, S, S);
+    for (let j = 0; j < 5; j++) for (let i = 0; i < 4; i++) {
+      const w = S / 4, h = S / 5, x = i*w + (j % 2)*w*.5, y = j*h;
+      const tint = rand(-.055, .035), cut = rand(3, 9);
+      for (const u of x+w > S ? [x, x-S] : [x]) {
+        const slab = (dx, dy, f) => {
+          g.fillStyle = f; g.beginPath();
+          g.moveTo(u+cut, y+dy); g.lineTo(u+w-5, y+dy); g.lineTo(u+w-dx, y+6);
+          g.lineTo(u+w-dx, y+h-cut); g.lineTo(u+w-cut, y+h-4); g.lineTo(u+5, y+h-4);
+          g.lineTo(u+dx, y+h-10); g.lineTo(u+dx, y+cut); g.fill();
+        };
+        slab(1, 1, tone(.095)); slab(2, 3.5, tone(tint));
+      }
+    }
+  } else if (k === 'wood') {
+    for (let j = 0; j < 7; j++) {
+      const h = S/7, y = h*j, join = rand(24, S-24);
+      g.fillStyle = tone(rand(-.035,.045)); g.fillRect(0, y, S, h);
+      g.fillStyle = 'rgba(25,11,34,.55)'; g.fillRect(0, y, S, 3); g.fillRect(join, y, 2, h);
+      g.fillStyle = 'rgba(255,205,141,.24)'; g.fillRect(0, y+3, S, 2);
+      for (let i = 0; i < 32; i++) {
+        const v = y+rand(8,h-5), amp = rand(1,4);
+        g.strokeStyle = i%3 ? 'rgba(27,12,32,.18)' : 'rgba(255,199,133,.1)';
+        g.beginPath();
+        for (let x = 0; x <= S; x+=8) g.lineTo(x, v+amp*Math.sin(x*Math.PI/128+j));
+        g.stroke();
+      }
+      for (const x of [join-7,join+9]) for (const v of [y+13,y+h-10]) oval(x,v,1.7,1.7,0,'#2e1c1b');
+    }
+  }
+  const meadow = k === 'grass', snow = k === 'snow';
+  for (let i = 0; i < 26; i++) {
+    const cool = i%2;
+    const color = meadow ? tone(cool ? -.14 : .12, .09, cool ? .064 : -.05) :
+      snow ? (cool ? '#97b7e9' : '#fffdf1') : tone(cool ? -.12 : .08, 0, cool ? -.015 : .015);
+    wash(rand(0,S),rand(0,S),rand(50,145),color,meadow ? .54 : .29);
+  }
+  if (meadow) {
+    // Matas en pequeños mechones curvados, con envés frío y puntas iluminadas.
+    const leaves = [tone(-.115, .08, .05), tone(-.045,.08,.018), tone(.07,.09,-.03), tone(.135,.1,-.05)];
+    for (let i = 0; i < 1450; i++) {
+      const x = rand(0,S), y = rand(0,S), size = rand(3,11), wind = Math.sin((x+2*y)*Math.PI/128)*.36;
+      const tint = rand(0,1) < .52 ? 0 : 1;
+      wrap(x,y,16,(u,v) => {
+        g.globalAlpha = .56;
+        for (let j = -1; j <= 1; j++) {
+          const ax = (j*.7 + wind)*size, ay = size*(1-.35*Math.abs(j));
+          g.fillStyle = leaves[tint+j+1]; g.beginPath(); g.moveTo(u-2,v);
+          g.quadraticCurveTo(u-3+ax*.25,v-ay*.55,u+ax,v-ay);
+          g.quadraticCurveTo(u+ax*.6+2,v-ay*.4,u+2,v); g.fill();
+        }
+      });
+    }
+    g.globalAlpha = 1;
+    for (let i = 0; i < 8; i++) {
+      const x = rand(0,S), y = rand(0,S), color = ['#fff6ba','#fffdf2','#ffbdba'][i%3];
+      for (let j = 0; j < (i%3)+1; j++) {
+        const u = (S+x+rand(-18,18))%S, v = (S+y+rand(-15,15))%S, r = rand(2,3.5);
+        wrap(u,v,12,(a,b) => {
+          oval(a,b+3,r*2,r*1.5,0,'rgba(22,78,48,.42)');
+          for (let t = 0; t < 5; t++) {
+            const angle = t*1.25664;
+            oval(a+Math.cos(angle)*r,b+Math.sin(angle)*r,r,r*.65,angle,color);
+          }
+          oval(a,b,r*.7,r*.7,0,'#ffae31');
+        });
+      }
+    }
+  } else if (snow || k === 'sand') {
+    // Huellas de viento y crestas redondeadas. Contraste menor que las marcas jugables.
+    for (let i = 0; i < 78; i++) {
+      const w = rand(6,32), a = rand(-.45,.12);
+      wrap(rand(0,S),rand(0,S),36,(x,y) => {
+        oval(x,y+2,w,2.2,a,snow ? 'rgba(85,132,185,.13)' : 'rgba(149,69,49,.13)');
+        oval(x,y,w*.88,1.5,a,'rgba(255,252,212,.22)');
+      });
+    }
+  }
+  if (!meadow && k !== 'wood') {
+    for (let i = 0; i < 2850; i++) {
+      g.fillStyle = i%2 ? 'rgba(255,252,224,.24)' : 'rgba(72,52,76,.11)';
+      g.fillRect(rand(0,S-3),rand(0,S-2),rand(.9,3),rand(.8,2));
+    }
+  }
+  const tex = ctex(cv, 1);
+  // Las escenas se encargan de liberar cada clon. Acotar el número de lienzos retenidos.
+  if (TEX.size >= 8) TEX.delete(TEX.keys().next().value);
+  TEX.set(id,tex); return tex;
+};
+// Tatami y shōji para los cuartos japoneses.
 D.tatami = (w, d) => { const TH = T(), S = 512, cv = canvas(S, S), g = cv.getContext('2d'); g.fillStyle = '#cfc58a'; g.fillRect(0, 0, S, S);
   const mat = (x, y, mw, mh, vert) => { g.fillStyle = '#d2c98e'; g.fillRect(x, y, mw, mh); g.strokeStyle = 'rgba(120,120,50,.28)'; g.lineWidth = 1.5; if (vert) for (let xx = x + 2; xx < x + mw; xx += 4) { g.beginPath(); g.moveTo(xx, y); g.lineTo(xx, y + mh); g.stroke(); } else for (let yy = y + 2; yy < y + mh; yy += 4) { g.beginPath(); g.moveTo(x, yy); g.lineTo(x + mw, yy); g.stroke(); }
     const gr = g.createLinearGradient(x, y, x + mw, y + mh); gr.addColorStop(0, 'rgba(255,255,220,.12)'); gr.addColorStop(1, 'rgba(90,110,40,.12)'); g.fillStyle = gr; g.fillRect(x, y, mw, mh); g.fillStyle = '#2b2a28'; if (vert) { g.fillRect(x, y, 7, mh); g.fillRect(x + mw - 7, y, 7, mh); } else { g.fillRect(x, y, mw, 7); g.fillRect(x, y + mh - 7, mw, 7); } };
@@ -130,6 +232,67 @@ const treeGeo = (kind, th) => { const FX2 = G.FZ_FX2; if (!FX2) return null; let
   if (!o) return null; const m = o.children[0]; return m && m.geometry; };
 const SETS = { day: [['sakura', 3], ['cedar', 3], ['pine', 2], ['bush', 3], ['rocks', 1], ['maple', 1]], sunset: [['maple', 4], ['pine', 2], ['cedar', 2], ['bush', 2], ['rocks', 1]], snow: [['cedar', 5], ['pine', 3], ['rocks', 1]], night: [['cedar', 4], ['pine', 2], ['bush', 2], ['sakura', 1]] };
 const wpick = (L) => { const s = L.reduce((a, b) => a + b[1], 0); let r = Math.random() * s; for (const [k, w] of L) { if ((r -= w) <= 0) return k; } return L[0][0]; };
+// Parterres bajos fuera de la zona jugable. Tamaños en unidades del escenario,
+// calculados para dejar libre la cuerda, las cartas y la plataforma de hielo.
+const GARDEN = {
+  'd:cuerda':   { edge: 4.9, back: -3.7, front: 2.6, hue: [0xff7280,0xffd44d,0xfff6db] },
+  'd:karuta':   { edge: 3.9, back: -3.6, front: 2.7, hue: [0xea85c8,0xffb6d4,0xfffbef] },
+  's:kakigori': { edge: 3.3, back: -4.3, front: 2.9, hue: [0x94bbff,0xc799ff,0xfffcf8] }
+};
+function garden(sc, spec, FX2) {
+  const TH = T(), B = FX2.B(), {edge,back,front,hue} = spec;
+  const sky = new TH.SphereGeometry(.5,7,5).toNonIndexed();
+  const shade = canvas(512,512), ink = shade.getContext('2d');
+  let seed = hue[0];
+  const roll = () => ((seed = (Math.imul(1664525,seed)+1013904223) >>> 0)/4294967296);
+  const shadow = (x,z,r) => {
+    const u = 256+(x+.08)*32, v = 256+(z+.07)*32, d = r*32;
+    const a = ink.createRadialGradient(u,v,0,u,v,d);
+    a.addColorStop(0,'#26341f9e'); a.addColorStop(.57,'#36543158'); a.addColorStop(1,'#17321a00');
+    ink.fillStyle = a; ink.fillRect(u-d,v-d,d*2,d*2);
+  };
+  const sprig = (x,z,y,h,i) => {
+    const a = roll()*6.28, color = hue[i%3];
+    B.add('ico',x,y+h*.33,z,.21,h*.55,.076,0x398347,a,0,.48);
+    B.add('ico',x,y+h*.45,z,.24,h*.44,.086,0x89c440,a+1,0,-.49);
+    const r = .061+roll()*.03;
+    for (let q=0;q<5;q++) {
+      const u = a+q*1.25664;
+      B.add('ico',x+Math.cos(u)*r,y+h,z+Math.sin(u)*r,r*1.8,r,r*1.45,color,-u,0,.22);
+    }
+    B.add('ico',x,y+h+.024,z,r*1.25,r,r*1.25,0xffbc23);
+  };
+  for (const side of [-1,1]) {
+    for (let j=0;j<12;j++) {
+      const x = side*(1.7+j*.53), z = back-roll()*1.2, h = .45+roll()*.64;
+      shadow(x,z,1.23);
+      B.add(sky,x,.06,z,1.74,h*1.67,1.56,0x307836);
+      B.add(sky,x+.12,h*.48,z+.1,1.26,h*1.1,1.18,j%2 ? 0x65ab34 : 0x91c631);
+      for (let i=0;i<4;i++) sprig(x+roll()-.5,z+.58,h*.48,.12+roll()*.16,j);
+    }
+    for (let i=0;i<32;i++) {
+      const x = side*(edge+.08+roll()*1.1), z = back+roll()*(front-back);
+      shadow(x,z,.46); sprig(x,z,0,.14+roll()*.2,i);
+    }
+    for (let i=0;i<24;i++) {
+      const x = side*(.6+roll()*3.8), z = front+.75*roll()+.8/(.5+x*x);
+      const h = .14+roll()*.15;
+      shadow(x,z,.35);
+      if (i%4===0) sprig(x,z,0,h,i);
+      for (let j=0;j<5;j++) {
+        B.add('ico',x+roll()*.25,0,z+roll()*.17,.067,h*(.72+roll()),.095,
+          [0x409833,0x71bc39,0xb4d947][j%3],0,.12,j*.32-.65);
+      }
+    }
+  }
+  const mesh = B.mesh({cast:false, m:{flatShading:false}});
+  const contact = new TH.Mesh(new TH.PlaneGeometry(16,16),new TH.MeshBasicMaterial({
+    transparent:true,depthWrite:false,map:ctex(shade)
+  }));
+  contact.rotation.x = -Math.PI/2; contact.position.y = .008;
+  contact.userData.dz = mesh.userData.dz = 1;
+  sc.add(contact,mesh);
+}
 const around = (st, sc, th, cfg) => { const TH = T(), FX = G.FZ_FX, FX2 = G.FZ_FX2; if (!FX2) return; sc.updateMatrixWorld(true);
   const box = new TH.Box3(), b = new TH.Box3(); let floor = null, floorBox = null, any = 0; const roads = [];
   sc.traverse(o => { if (o.userData && o.userData.dz) return; if (!o.isMesh || !o.visible) return; let p = o, skip = false; while (p) { if (p.userData && p.userData.dz) { skip = true; break; } p = p.parent; } if (skip) return;
@@ -144,6 +307,8 @@ const around = (st, sc, th, cfg) => { const TH = T(), FX = G.FZ_FX, FX2 = G.FZ_F
   const fc = floor && floor.material && (floor.material.userData.fzCol != null ? floor.material.userData.fzCol : floor.material.color && floor.material.color.getHex());
   const grounded = !!floor && !cfg.sky; if (!grounded) return { c, hx, hz };
   const y0 = floorBox.max.y;
+  const flowers = GARDEN[D.key()];
+  if (flowers && Math.abs(y0) < .01 && localStorage.kFzGarden !== '0') garden(sc,flowers,FX2);
   // suelo hasta el horizonte (pasto si el patio es de piedra o madera)
   const ok = fc != null ? kindOf(fc) : 'grass', oc = ok === 'stone' || ok === 'wood' ? (th === 'snow' ? 0xeef3f8 : th === 'sunset' ? 0x8fae4a : 0x79b04a) : fc;
   { const m = D.floorMat(oc, 600) || new TH.MeshStandardMaterial({ color: oc }); const g = new TH.Mesh(new TH.CircleGeometry(300, 48), m); g.rotation.x = -Math.PI / 2; g.position.set(c.x, y0 - .06, c.z); g.receiveShadow = true; g.userData.dz = 1; sc.add(g); }
@@ -179,16 +344,25 @@ const life = (st, sc, th, A) => { const TH = T(), N = th === 'snow' ? 260 : th =
       a.setXYZ(i, x, y, z); }
     a.needsUpdate = true; if (th === 'night') p.material.opacity = .75 + Math.sin(t * 3) * .25; }); };
 
+let pendingDress = null;
 // ---------- entrada: Stage.newScene la llama en cada minijuego ----------
-D.scene = (st, sc, cols) => { wrapEmoji(); if (!D.on || D.skip()) return; try { const k = D.key(), cfg = CFG[k] || {}; const th0 = theme(cols); sky(sc, cols, th0); sc.userData.dress = 1;
+D.scene = (st, sc, cols) => { pendingDress = null; wrapEmoji(); if (!D.on || D.skip()) return; try { const k = D.key(), cfg = CFG[k] || {}; const th0 = theme(cols); sky(sc, cols, th0); sc.userData.dress = 1;
     // se viste cuando la escena ya está armada: al empezar la cuenta regresiva (o a los 5 s si el juego no la usa)
-    let done = 0; const dress = () => { if (done || st.s !== sc) return; done = 1;
+    let done = 0; const dress = () => { if (pendingDress === dress) pendingDress = null; if (done || st.s !== sc) return; done = 1;
       try { if (cfg.noFuji) sc.traverse(o => { const P = o.isMesh && o.geometry && o.geometry.type === 'ConeGeometry' && o.geometry.parameters; if (P && P.radius >= 9) o.visible = false; }); // su Fuji de cono: ya está el pintado
         if (cfg.fog && sc.fog) { sc.fog.near = cfg.fog[0]; sc.fog.far = cfg.fog[1]; }
         let fc = null; sc.traverse(o => { if (fc == null && o.isMesh && o.material && o.material.userData && o.material.userData.fzCol != null) fc = o.material.userData.fzCol; }); const th = theme(cols, fc);
         const A = around(st, sc, th, cfg); if (A && !cfg.noLife) life(st, sc, th, A); } catch (e) { console.error('FZ_DRESS', e); } };
-    sc.userData.dressNow = dress; const C = G.FZK; if (C && !C._dz) { const cd = C.countdown; C.countdown = function () { const s2 = st.s; if (s2 && s2.userData.dressNow) s2.userData.dressNow(); return cd.apply(this, arguments); }; C._dz = 1; }
-    let tt = 0; const go = (t, dt) => { if (st.s !== sc) { const i = st.upd.indexOf(go); if (i >= 0) st.upd.splice(i, 1); return; } if (G.FZ_FX) G.FZ_FX.T.value = t; tt += dt; if (!done && tt > 5) dress(); };
+    // Una nueva partida crea otro Stage. El contador tiene que vestir la escena actual
+    // sin conservar el primer renderer en su cierre durante toda la sesión.
+    pendingDress = sc.userData.dressNow = dress;
+    const C = G.FZK;
+    if (C && !C._dz) {
+      const cd = C.countdown;
+      C.countdown = function () { if (pendingDress) pendingDress(); return cd.apply(this, arguments); };
+      C._dz = 1;
+    }
+    let tt = 0; const go = (t, dt) => { if (st.s !== sc) { if (pendingDress === dress) pendingDress = null; const i = st.upd.indexOf(go); if (i >= 0) st.upd.splice(i, 1); return; } if (G.FZ_FX) G.FZ_FX.T.value = t; tt += dt; if (!done && tt > 5) dress(); };
     st.upd.push(go); } catch (e) { console.error('FZ_DRESS', e); } };
 
 // ---------- farolitos de papel 3D en vez del emoji 🏮 (todos los minijuegos que lo usan) ----------

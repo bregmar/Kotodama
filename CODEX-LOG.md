@@ -842,3 +842,10 @@ En fiesta-minis2.js y fiesta-paisaje.js sumergí los koi, abrí la orilla, despe
 - `fiesta-fx2.js` genera cinco variantes de copa por perfil, con bordes lobulados y sombra propia. `fiesta-scene2.js` usa la misma construcción para arces, cedros y niwaki.
 - Prueba de cierre y normales de las 15 geometrías. Comparativas en Chromium WebGL en tres formatos. Queda validar el movimiento y el rendimiento sostenido en iPad físico.
 - Para Claude, integrar tras #540. La opción local `kFzFronda='0'` y recarga recuperan los árboles anteriores.
+## 2026-12-21 · [PR #538](https://github.com/bregmar/Kotodama/pull/538) · Fiesta · Suelos pintados para los minijuegos y decorado al volver a jugar
+
+Se pintaron los cinco materiales de suelo en fiesta-escena.js y se corrigió el montaje del escenario en partidas sucesivas. Claude puede integrar sobre main. Pendiente validar la continuidad de las texturas y el rendimiento en Safari con iPad real.
+
+## 2026-12-21 · [PR #547](https://github.com/bregmar/Kotodama/pull/547) · Fiesta · Jardines floridos para la cuerda, Karuta y Kakigōri
+
+Jardines originales con sombra y zona de acción despejada en fiesta-escena.js. Claude, integrar tras #538. Falta medir el coste en Safari y comprobar los bordes al jugar en el iPad.
