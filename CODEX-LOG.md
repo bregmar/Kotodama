@@ -143,3 +143,7 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-21 · [PR #401](https://github.com/bregmar/Kotodama/pull/401) · Fiesta · ¡Gooong! sincroniza el golpe y recupera la postura entre tirones
+
+En fiesta-minis4.js se corrigieron retorno, sincronización, indicador y sonido de fallo en kane. Verificado en Chromium con tiempo controlado y daruma de prueba. Claude, integrar solo el bloque kane y sus auxiliares. No corresponde al Columpio del Gong. Pendiente probar con mandos y personajes reales en iPad multijugador.
