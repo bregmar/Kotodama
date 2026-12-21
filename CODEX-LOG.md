@@ -1152,3 +1152,96 @@ Comprobé las cuatro orientaciones de iPad y iPhone en Chromium con mandos simul
 - Los archivos de invitaciones, consola, Parchís, Dominó y Ajedrez son idénticos a los de #608. En Chromium probé la aceptación de invitaciones en los tres juegos y el rechazo en Parchís con dos perfiles y transporte simulado. La actualización v410 a v411 conservó los datos locales de prueba, la caché multimedia y las 227 referencias del índice.
 - Repetí la compra y el uso táctil del dado, el paso de ronda 10 a premios y salida, tres combates completos contra el búho y el impacto en las 80 variantes con gestos.
 - Para Claude queda validar en iPad físico una partida larga de 10 y 25 rondas, la batalla con Eulo y las invitaciones entre dos dispositivos reales. El origen de los cierres de iOS sigue sin confirmarse. El RPG y los premios de #606 quedan en sus ramas.
+
+## 2026-12-21 · [PR #570](https://github.com/bregmar/Kotodama/pull/570) · RPG · Mantener el volumen de las casas al girar con L1 y R1
+
+- Corregí el volumen de las casas al girar en Hoshimura, Gion y Asakusa. Los dos faldones, hastiales y puestos siguen su planta hasta que la cámara se detiene. Ajusté orillas y accesos en Hoshimura, con el jizō detrás de la casa de los Aoki.
+- Pruebas en Chromium a tres tamaños, ocho giros, entrada y salida de la casa de los Hayashi y comprobación de las seis puertas sobre el mapa de colisiones. Capturas comparativas en el PR.
+- Para Claude queda validar en Safari de iPad con mando. Desde el puente, girar en ambos sentidos, entrar y salir de la casa junto al río y comprobar el jizō tras la casa del oeste. La rama no cambia la versión ni el servicio de caché.
+
+## 2026-12-21 · [PR #575](https://github.com/bregmar/Kotodama/pull/575) · RPG · Elige quién ataca y a quién apuntar con la cruceta
+
+En `rpg-pixel-pelea.js`, `rpg-pixel.css` y `rpg-cine.js` activé izquierda/derecha para elegir un aliado pendiente y arriba/abajo para apuntar en la primera línea. Retratos táctiles, poderes y turno se actualizan juntos. En mandos Nintendo sigo la lectura por letra documentada para iPad en gamepad.js. Solo al confirmar se intercambian las plazas de los aliados. Se mantienen las plazas enemigas y una acción por héroe y ronda. Verifiqué en Chromium dos mandos simulados, palanca, teclado, toque, daño individual físico, a distancia y definitivo, estados, la batalla automática y cinco tamaños de pantalla.
+
+Claude, combinar también con el giro del pueblo del PR #570. No hace falta migrar las partidas. Pendiente probar ambos sentidos de la cruceta y el aro en iPad físico con mando Bluetooth, incluida la vuelta al mapa y la reconexión del mando.
+
+## 2026-12-21 · [PR #577](https://github.com/bregmar/Kotodama/pull/577) · RPG · Zumian e Ino cobran vida con sumo, armadura y lanza redibujados
+
+Redibujé los 68 cuadros de Zumian e Ino en `rpg-pixel.js`, incluidas las seis posturas de sumo y el agarre de la lanza. Verifiqué bordes, continuidad de las siluetas, caras, anclas, caché y recuentos de cuadros. Revisé la galería y la entrada de la pelea automática en Chromium a tres tamaños.
+
+Para Claude queda conservar los dos pintores y su pincel local al integrar con Kaito, además de las demás entradas de este registro. Validar en iPad físico la respiración y la carrera. En vertical conviene comprobar la separación de las filas al entrar en combate, porque en v408 el casco delantero puede ocultar una cara.
+
+## 2026-12-21 · [PR #578](https://github.com/bregmar/Kotodama/pull/578) · RPG · Respiración, gestos y siluetas de los 35 villanos de camino
+
+- Retocados los 35 villanos comunes. En `rpg-malos.js`, respiración, orejas, patas, tela, armas y materiales. En `rpg-pixel.js`, solo Hongo y Jagu. Sin cambios de balance, versión ni service worker.
+- Se revisaron 1.085 imágenes en Chromium. Ocho dibujos de reposo distintos por criatura, apoyos estables, galería y combates en tres tamaños. GIF y comparaciones en el PR.
+- Claude, conservar C.hongo y C.jagu al combinar con los héroes. Pendientes la prueba de fluidez en iPad físico y la colocación de los sellos de enemigos en formaciones estrechas, que depende del motor de pelea.
+
+## 2026-12-21 · [PR #579](https://github.com/bregmar/Kotodama/pull/579) · RPG · Kaito, armadura escarlata y respiración en el mapa y en combate
+
+- Redibujé a Kaito en `rpg-pixel.js` y ajusté sus ciclos de `heroFrames` en `rpg-mapa.js`. Armadura de placas, media luna, gestos, respiración por capas, cintas, apoyo de los pies y katana trazada desde el puño.
+- Comprobados los 36 cuadros de combate y los ciclos del mapa con margen y sin piezas sueltas en 72 × 72. Capturas a tres tamaños y comparación animada en el PR.
+- Claude, conservar el bloque de Kaito junto a los redibujos de Zumian e Ino y los cambios de pausa y cámara. Validar en iPad físico la legibilidad al caminar y los cruces de sprites en combate. La separación entre aliados y el recorte del retrato se revisan aparte.
+
+## 2026-12-21 · [PR #580](https://github.com/bregmar/Kotodama/pull/580) · RPG · Pausa con el mando y guarda en cualquier turno, escena o recorrido
+
+En rpg-juego.js y su CSS añadí acceso táctil, teclado y Start a Guardar partida y Cargar guardado. Hay una ranura manual local por perfil, independiente del autoguardado. En rpg-pixel.js, rpg-pixel-pelea.js, rpg-mapa.js, rpg-misiones.js, rpg-escenas.js, rpg-cine.js y rpg-musica.js coordiné relojes, vídeo, audio y recuperación de turno, capítulo, mapa, giro, traslados y mazmorras. La pausa en vivo conserva el instante. Desde disco se retoma el comienzo del turno o paso, y en una charla casual se regresa al sitio con el avance guardado.
+
+Claude, integrar después de #575 y conservar también #570. Probados en Chromium la escritura y recarga, el aro de Zumian, Hoshimura, conversación de capítulo, vídeo, falta de espacio y recompensas únicas. Pendientes iPad instalado con mando Bluetooth, sonido, interrupción del sistema y recarga sin red.
+
+## 2026-12-21 · [PR #581](https://github.com/bregmar/Kotodama/pull/581) · RPG · Respiración, vestuario y retratos de los once héroes del equipo
+
+En `rpg-heroes-px.js` separé pecho, hombros, mirada y accesorios durante la respiración de los once héroes. Revisé pasos, combate y victoria, dibujé el equipo y los retratos del HUD en su tamaño nativo. Verificados 341 cuadros, la estabilidad de las suelas en reposo y 132 poses de mapa. Chromium, galería y entrada al combate en tres tamaños, sin errores de consola.
+
+Claude, integrar sobre v409 junto a los pintores de Kaito, Zumian e Ino. Mantener el delegado de `portraitOf` para sus tres retratos y las entradas de registro de las ramas paralelas. Pendiente revisar en iPad físico la lectura de los retratos y la cadencia en una pelea larga. Sin cambios de versión ni de reglas.
+
+## 2026-12-21 · [PR #582](https://github.com/bregmar/Kotodama/pull/582) · RPG · Respiración, miradas y gestos propios de los 22 jefes
+
+En `rpg-jefes.js` se trabajaron los 22 diseños, incluidas las tres fases de El Silencio, la sombra de Zumian y los ocho jefes de mazmorra. Se ajustaron siluetas, colores, ojos, manos, apoyos y movimientos de ropa, armas y alas. Se mantienen API, lienzos, memoria de fotogramas y balance.
+
+En Chromium se comprobaron 682 fotogramas y tres tamaños de pantalla con la galería y combates de prueba. Sin errores de consola ni píxeles opacos en el límite de los lienzos. Comparativas y GIF en el PR.
+
+Claude, integra la entrada junto a las de las demás ramas de personajes y conserva el contrato de `E.paintBee`, `E.paintCat4` y `C.zumian`. Pendiente en iPad físico comprobar el primer encuentro, el regreso al mapa y la lectura de sellos y gestos durante el combate. No cambia la versión.
+
+## 2026-12-21 · [PR #583](https://github.com/bregmar/Kotodama/pull/583) · RPG · Salir de la conversación con Ume y elegir si seguir el encargo
+
+Reproduje la reapertura de la charla al confirmar. En rpg-mapa, rpg-juego, rpg-misiones y sus datos y estilos separé los controles, dejé salida directa y seguimiento opcional. Verificados Ume, Tetsu, Haru, entrega única, pausa y tres tamaños en Chromium.
+
+Claude, integrar después de #575 y #580. Combinar con el diario, la brújula y los aldeanos. Falta la prueba de mando físico en iPad. Sin cambio de versión.
+
+## 2026-12-21 · [PR #584](https://github.com/bregmar/Kotodama/pull/584) · RPG · Diario de viaje con encargos, secretos y ruta turquesa
+
+- `rpg-misiones.js` y `rpg-misiones.css` presentan encargos en curso, disponibles, cumplidos y secretos, con nivel, objetivo e inventario descubierto. Para marcar una ruta, abrir Encargos, elegir una misión en curso y pulsar «Seguir en el mapa». «Dejar de seguir» quita la marca.
+- Probé 34 encargos en 50 estados, cartas y cobro único, toque, teclado y dos familias de mandos simulados. Capturas antes y después en el PR.
+- Claude, integrar con #580, conversaciones de Hoshimura y brújula turquesa. Conservar los campos nuevos de `track()`, el nombre de secretos del mapa y la elección de seguir al aceptar. Probar la ruta desde la pausa del mapa y la reconexión de un mando real en iPad.
+
+## 2026-12-21 · [PR #585](https://github.com/bregmar/Kotodama/pull/585) · RPG · Separa las filas de combate y reencuadra los retratos de Kaito, Zumian e Ino
+
+- Separé aliados, enemigos y jefes en la selección de combate. Aparté los sellos y las flechas de las caras, reencuadré a Kaito, Zumian e Ino y reservé el espacio real de la cruceta al rotar. También corregí el destello blanco que podía aparecer al entrar.
+- Probado en Chromium con 36 escenas del arte base y 52 combinando los cinco PR de arte, en cuatro tamaños simulados, más dos partidas con cambio de objetivo y ataque. Comparativas en el PR.
+- Para Claude, integrar primero #580. Las pruebas incluyen localmente #577, #578, #579, #581 y #582 sin duplicar su código. Pendiente revisar los márgenes de Safari y la rotación durante ataques largos en iPad y iPhone físicos.
+
+## 2026-12-21 · [PR #586](https://github.com/bregmar/Kotodama/pull/586) · RPG · Redibuja 24 aldeanos y despeja el camino para hablar con ellos
+
+- Redibujé 24 diseños de aldeanos en el pintor del mapa. Añadí respiración, manos y pies articulados por fotogramas, gestos de oficio y orientación durante el diálogo. Separé la identidad de Mio y la señora Ume y reubiqué personajes ocultos o inaccesibles.
+- Verifiqué los 34 personajes de seis exteriores por rutas de conversación, tres tamaños de pantalla, 1.920 celdas de animación y los tres encargos de Hoshimura con movimiento desde la entrada.
+- Claude, al integrar con #570 conserva los campos `encargos` y la lectura de los actores reales por el compás. En Hoshimura tienen prioridad sobre las posiciones generales del mapa. Mantén las entradas de registro de ambas ramas. Queda comprobar Safari y el mando en el iPad físico.
+
+## 2026-12-21 · [PR #587](https://github.com/bregmar/Kotodama/pull/587) · RPG · Hoshimura entre arces centenarios, azules de río y luz de faroles
+
+- Redibujé en `rpg-mapa-pueblos.js` los árboles viejos, arbustos, camino, arrozales y río de Hoshimura. Añadí sombras de copa, luz de la fragua y faroles que aprovechan colisiones existentes.
+- Revisado en Chromium en tres tamaños con ocho giros y capturas comparadas. Se mantienen los 152 objetos, las máscaras de agua y de colisión, los personajes y las interacciones de v409.
+- Pendiente para Claude — conservar los ajustes de casas y aldeanos de sus PR, y comprobar luz y fluidez en iPad físico. Sin cambio de versión.
+
+## 2026-12-21 · [PR #588](https://github.com/bregmar/Kotodama/pull/588) · RPG · Brújula turquesa para encargos, objetos recogibles y desafíos de misión
+
+En rpg-mapa.js y rpg-mapa.css diferencié el encargo seguido y la historia con rombo turquesa y estrella dorada, y añadí pistas de giro, recogida con A, seis vecinos de mundo y cuatro desafíos opcionales vinculados al paso elegido.
+
+Claude, integrar tras #580 junto al diario #584 y las conversaciones #583 y los aldeanos #586. Se probaron en Chromium las tres linternas hasta Haru, las cuatro vistas y el acceso por colisiones a los 41 puntos de encargos. Pendientes iPad con mando físico y recorridos completos de todas las misiones. Sin cambio de versión.
+
+## 2026-12-21 · [PR #609](https://github.com/bregmar/Kotodama/pull/609) · Publicación v412 del RPG
+
+- Integré #570, #575 y #577 a #588 sobre v411. Se conservaron los 14 historiales, las entradas del registro y el código de Fiesta, Arena e invitaciones. Actualicé juntos `version.json` y la caché de `sw.js`. Los premios de #606 siguen en su rama.
+- En Chromium a 1180 × 820, 820 × 1180 y 390 × 844 probé desde el índice el guardado, la recarga y el combate táctil sin errores de consola. Con mandos simulados comprobé la salida de la charla de Ume, el diario, el pago único de Tetsu y ambos ejes de la cruceta. La pausa conservó el aro y la carga recuperó el inicio del turno. Una pelea automática permitió regresar al mapa y a la portada.
+- La actualización local de v411 a v412 conservó los datos de prueba, la caché multimedia y las 227 referencias del índice. Pasaron el simulador de equilibrio y la comprobación sin red de los 21 archivos del RPG modificados.
+- Pendiente para Claude en iPad y iPhone físicos. Probar Safari y la PWA instalada con mando Bluetooth, rotación, audio al regresar de segundo plano y carga sin red. El guardado manual permanece en el perfil de ese dispositivo.

@@ -4,6 +4,71 @@
 // K.rpgPx.demo(opts) abre una pelea de muestra («Bosque de cedros»: Kaito, Zumian e Ino contra sombras).
 (function () {
   const K = window.K || (window.K = {});
+  // Un solo reloj para el campo, las escenas y los menús de aventura. El
+  // navegador, la interfaz de pausa y los otros juegos conservan su reloj.
+  K.rpgPausa = (() => {
+    let inicio = null, excluido = 0, id = 0;
+    const alarmas = new Map(), cuadros = new Map(), alVolver = new Set();
+    const ahora = () => (inicio ?? performance.now()) - excluido;
+    const armar = (n, t) => {
+      t.ref = window.setTimeout(() => {
+        if (inicio != null || !alarmas.delete(n)) return;
+        t.fn(...t.args);
+      }, Math.max(0, t.fin - ahora()));
+    };
+    const pintar = (n, t) => {
+      t.ref = window.requestAnimationFrame(ms => {
+        if (inicio != null || !cuadros.delete(n)) return;
+        t.fn(ms - excluido);
+      });
+    };
+    const detener = () => {
+      if (inicio != null) return;
+      inicio = performance.now();
+      alarmas.forEach(t => window.clearTimeout(t.ref));
+      cuadros.forEach(t => window.cancelAnimationFrame(t.ref));
+    };
+    const seguir = () => {
+      if (inicio == null) return;
+      excluido += performance.now() - inicio;
+      inicio = null;
+      alarmas.forEach((t, n) => armar(n, t));
+      cuadros.forEach((t, n) => pintar(n, t));
+      for (const fn of alVolver) fn();
+    };
+    return {
+      detener, seguir, get audio() { return AC; }, get pausada() { return inicio != null; },
+      alVolver(fn) { alVolver.add(fn); return () => alVolver.delete(fn); },
+      esperar() {
+        if (inicio == null) return Promise.resolve();
+        return new Promise(resolve => {
+          const listo = () => { alVolver.delete(listo); resolve(); };
+          alVolver.add(listo);
+        });
+      },
+      performance: { now: ahora },
+      requestAnimationFrame(fn) {
+        const n = ++id, t = { fn };
+        cuadros.set(n, t);
+        if (inicio == null) pintar(n, t);
+        return n;
+      },
+      cancelAnimationFrame(n) {
+        window.cancelAnimationFrame(cuadros.get(n)?.ref);
+        cuadros.delete(n);
+      },
+      setTimeout(fn, ms = 0, ...args) {
+        const n = ++id, t = { fn, args, fin: ahora() + ms };
+        alarmas.set(n, t);
+        if (inicio == null) armar(n, t);
+        return n;
+      },
+      clearTimeout(n) {
+        window.clearTimeout(alarmas.get(n)?.ref);
+        alarmas.delete(n);
+      }
+    };
+  })();
   // ------------------------------------------------------------------ color
   const HX = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
   const mix = (a, b, t) => [Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t), Math.round(a[2] + (b[2] - a[2]) * t)];
@@ -92,266 +157,655 @@
     return false; };
   const eye = (p, x, y, face, h = 3, col = EYE, shine = WH) => { if (eyeX(p, x, y, face, h, col, shine)) return; if (face === 1) { p.line(x - 1, y, x + 1, y + 1, col); p.line(x - 1, y + 2, x + 1, y + 1, col); return; } if (face === 2) { p.set(x - 1, y + 1, col); p.set(x, y, col); p.set(x + 1, y + 1, col); return; } for (let j = 0; j < h; j++) { p.set(x, y + j, col); p.set(x + 1, y + j, col); } p.set(x, y, shine); };
 
-  // KAITO: niño samurái, kabuto rojo con kuwagata dorado, armadura roja lacada, katana
-  C.kaito = (p, q) => { const R = { red: ramp('#c8303c'), dred: ramp('#8e1f2e'), gold: ramp('#e6b444'), skin: ramp('#f3c49c'), hair: ramp('#2b2232'), blk: ramp('#2a2a3a'), steel: ramp('#d4dceb'), boot: ramp('#a8243a'), cord: ramp('#3a3c66') };
-    const X = GX, G = GY, b = q.bob, l = q.lean || 0, s = q.step || 0;
-    // pierna de atrás
-    p.cap(X - 2 + l * .3, G - 13 + b, X - 3 - s * 4, G - 4, 3, R.blk); p.rr(X - 7 - s * 4, G - 5, 7, 5, 2, R.boot);
-    // brazo de atrás
-    p.cap(X - 3 + l, G - 24 + b, X - 7 + l, G - 15 + b, 2.6, R.dred);
-    // faldón de placas (kusazuri)
-    p.poly([[X - 9 + l * .6, G - 17 + b], [X + 8 + l * .6, G - 17 + b], [X + 10 + l * .4, G - 8 + b], [X - 11 + l * .4, G - 8 + b]], R.red);
-    for (let i = 0; i < 4; i++) p.line(X - 10 + i * 6 + l * .5, G - 14 + b, X - 10 + i * 6 + l * .5, G - 9 + b, R.dred[1]);
-    p.line(X - 10 + l * .5, G - 12 + b, X + 9 + l * .5, G - 12 + b, R.gold[3]);
-    // torso (dō)
-    p.rr(X - 8 + l, G - 29 + b, 16, 14, 4, R.red);
-    for (let j = 0; j < 3; j++) p.line(X - 6 + l, G - 25 + j * 3 + b, X + 6 + l, G - 25 + j * 3 + b, R.dred[1]);
-    p.rr(X - 7 + l, G - 18 + b, 14, 3, 1, R.gold); p.ell(X + 1 + l, G - 23 + b, 2.2, 2.2, R.gold);
-    // sode (hombrera)
-    p.rr(X - 11 + l, G - 29 + b, 7, 9, 2, R.red); p.line(X - 11 + l, G - 22 + b, X - 5 + l, G - 22 + b, R.gold[3]);
-    // pierna de adelante
-    p.cap(X + 2 + l * .3, G - 13 + b, X + 3 + s * 4, G - 4, 3, R.blk); p.rr(X + s * 4, G - 5, 8, 5, 2, R.boot);
-    // cabeza
-    const hx = X + 2 + l, hy = G - 38 + b;
-    p.ell(hx, hy + 2, 10.5, 9.5, R.hair);
-    p.ell(hx, hy + 1, 10.5, 9.5, R.skin);
-    // pelo que asoma
-    p.poly([[hx - 9, hy - 3], [hx + 6, hy - 4], [hx + 8, hy - 1], [hx + 3, hy - 2], [hx + 1, hy + 1], [hx - 2, hy - 1], [hx - 9, hy + 4]], R.hair);
-    // kabuto (casco)
-    p.ell(hx - 1, hy - 4, 11, 7.5, R.red, { clip: (x, y) => y <= hy - 2 });
-    p.poly([[hx - 13, hy - 3], [hx + 9, hy - 3], [hx + 11, hy - 1], [hx - 14, hy + 2]], R.dred); // visera
-    p.rr(hx - 12, hy + 1, 6, 8, 2, R.red); // fukigaeshi / protección de cuello
-    p.line(hx - 12, hy + 4, hx - 7, hy + 4, R.gold[3]);
-    // kuwagata (cuernos dorados) y medallón
-    p.cap(hx + 1, hy - 9, hx + 6, hy - 18, 1.4, R.gold, { r1: 1 }); p.cap(hx - 2, hy - 9, hx - 7, hy - 18, 1.4, R.gold, { r1: 1 });
-    p.cap(hx + 6, hy - 18, hx + 4, hy - 21, 1, R.gold); p.cap(hx - 7, hy - 18, hx - 5, hy - 21, 1, R.gold);
-    p.ell(hx, hy - 9, 3, 3, R.gold);
-    for (let i = 0; i < 3; i++) {
-      p.line(hx - 10 + i * 2, hy - 5, hx - 8 + i * 2, hy - 8, R.dred[1]);
-      p.set(hx - 10 + i * 2, hy - 6, R.gold[4]);
+  // KAITO: kabuto con media luna de oro y lacas escarlata sobre índigo.
+  // Dibujos por capas. Los colores y las piezas rígidas se comparten entre
+  // los cuadros de exploración (espada envainada) y los de combate.
+  const laca = {
+    k: '#141228', n: '#24203e', i: '#3c3c65', v: '#656b97', a: '#9fbce1', w: '#fffae5',
+    d: '#531634', r: '#9d203c', R: '#e9383c', L: '#ff7955', P: '#ffb37d',
+    b: '#894037', o: '#cb7937', g: '#f2b643', G: '#ffe991',
+    t: '#a7504b', s: '#de8965', f: '#ffbd85', h: '#ffe1ab', c: '#f67760'
+  };
+  for (const k in laca) laca[k] = HX(laca[k]);
+  const kabuto = [
+    '.....G',
+    '.....Gg',
+    '.....Gg.................g',
+    '.....Ggo................g',
+    '.....Ggb....ggg........og',
+    '.....GgokkkbGGgbkk.....go',
+    '.....GGgLRRRRRRrrdkk..ogo',
+    '.....kGggRrrdRLLRRrrdkGg',
+    '....LLkGgorrdRRLPRRrrggb',
+    '...RLPkGGgordRRLRRrrogob',
+    '..rRLrkGgggorrRRRroggob',
+    '..RLrddkGgggogGGgggobkr',
+    '.rRrdirrkoggGGwwGgobkrRd',
+    '.rRdnrrrdkbbGoRrgobrrRRrk',
+    '.rddkkkddkkkoggGgbkkkdddrk',
+    '.nkkGGggggggoooooggGGGgggg',
+    '.kddddrrRLLLPPPLLRRRRRrrrdk',
+    '.rRRRrkknkkdddrdddrrddkkkkr',
+    '.RLLRdkivnkknntsnsssnsts',
+    '.grrrdknivnktssfsfffsfsss',
+    '.kkdddknkinksfhhfffhhfhhs',
+    '.RLLRdkkikksfhhhhhffhhhhs',
+    'grrrrdkktkkfhhhhhhffhhhf',
+    'kkdddknsftksfhfhhhfshhff',
+    'RLLRrdnstfkfsfffhhfhhffs',
+    'grrrddknttkfsccffhffffcs',
+    'kkddkkkknkktssfhhhhfffst',
+    '..knniknkngttssfffffsst',
+    '....knkknkngttsssssstt',
+    '.......knnkkbkkkkkkkk'
+  ];
+  const coraza = [
+    '..knnnnkkknnnnk.',
+    '.knvaivkggiivink',
+    'knnivvaikGGvinkk',
+    'kgrdikivaavinrrk',
+    'kRLLRddikvkkLLRk',
+    'krRLLLRrgggRrrdk',
+    'kddrrrrgGogodddk',
+    'krRLLLRroggrRRrk',
+    'krrRrrrrdddddddk',
+    '.kdddddrrrrrrrk.',
+    '.krRLLRRRRRrrdk.',
+    '.kddrrrrrrdddk..',
+    '..knnikkknnink..',
+    '..kvoogGgggoik..',
+    '..kkkkkbgokkkk..'
+  ];
+  const sode = [
+    '..kkkkkk..',
+    '.kgGGgook.',
+    'kRLLRRRrdk',
+    'krRrrrdrdk',
+    'kdbbggbbdk',
+    'kRLgGGgrdk',
+    'krrrgorrdk',
+    'kddddddddk',
+    'kRLRRRrrdk',
+    '.ggoooobb.',
+    '..kkkkkk..'
+  ];
+  const guante = ['.kkkk.', 'khffsk', 'kssftk', 'ktttbk', '.kkdk.'];
+  C.kaito = (p, q) => {
+    const { an, i = 0, step = 0, lean = 0, face = 0, sway = 0 } = q;
+    const { k, n, i: indigo, v, a, w, d, r, R, L, b, o, g, G } = laca;
+    const pieza = (x, y, rows) => rows.forEach((row, j) => {
+      for (let col = 0; col < row.length; col++) if (row[col] !== '.') p.set(x + col, y + j, laca[row[col]]);
+    });
+    const linea = (x, y, u, z, c, ancho = 1) => p.line(x, y, u, z, c, ancho);
+    const trazo = (x, y, u, z, radio, c, fin = radio) => p.cap(x, y, u, z, radio, c, { flat: true, r1: fin });
+    const { round, sin, cos, abs } = Math;
+    const reposo = an === 'idle' || an === 'blink', marcha = an === 'walk', carrera = an === 'run';
+    const camina = marcha || carrera, caido = an === 'ko';
+    // Al inspirar sube primero el peto, después el casco y por último la muñeca.
+    // El cinturón no arrastra las piernas durante el ciclo de respiración.
+    const pecho = reposo ? [0, -1, -1, -1, 0, 1, 1, 0][i] : (q.bob || 0);
+    const cabeza = reposo ? [0, 0, -1, -1, -1, 0, 1, 1][i] : pecho;
+    const cadera = reposo ? 0 : pecho;
+    const x = GX + round(lean), y = GY - 34 + pecho + (caido ? 7 : 0);
+    const cx = GX + round(lean * .45), cy = GY - 19 + cadera + (caido ? 7 : 0);
+    const hx = x - 12 + (caido ? 3 : 0), hy = GY - 62 + cabeza + (caido ? 10 : 0);
+    // Cintas de seda, con desfase entre el nudo y las puntas libres.
+    const vuelo = camina || an === 'strike' || an === 'estoca' || an === 'revés';
+    for (let j = 1; j >= 0; j--) {
+      const len = (vuelo ? 24 : 20) - j * 5;
+      for (let h = 0; h < len; h++) {
+        const u = h / len, dx = x - 5 - h;
+        const dy = y + round(u * ((vuelo ? -3 : 7) + j * 10) + sin(u * 6 - sway - j) * (1 + u * 1.5));
+        const alto = round(4 - u ** 4 * 3);
+        linea(dx, dy, dx, dy + alto, j ? d : r);
+        linea(dx, dy, dx, dy + round(alto * .6), j ? r : R);
+        if (!j && u < .85) p.set(dx, dy, L);
+        if (h === len - 5) linea(dx, dy, dx, dy + alto, j ? o : g);
+      }
     }
-    p.line(hx - 12, hy - 2, hx + 9, hy - 3, R.gold[3]);
-    eye(p, hx + 4, hy - 0, q.face); if (!q.face) p.line(hx + 3, hy - 2, hx + 6, hy - 2, R.hair[1]);
-    p.set(hx + 8, hy + 3, R.skin[1]); p.set(hx + 2, hy + 3, [240, 140, 140]); p.set(hx + 3, hy + 3, [240, 150, 150]);
-    if (q.face === 2) p.line(hx + 5, hy + 5, hx + 7, hy + 5, [150, 60, 70]); else p.set(hx + 6, hy + 5, [150, 70, 70]);
-    p.cap(hx - 2, hy + 7, hx + 4, hy + 7, 1, R.cord); // cordón del casco
-    // brazo de adelante y katana
-    const sx = X + 2 + l, sy = G - 25 + b, a = (q.arm == null ? .9 : q.arm) + (q.armD || 0); const hx2 = sx + Math.cos(a) * 8, hy2 = sy + Math.sin(a) * 8;
-    if (!q.sheath) { const ba = q.arm < -1.3 ? (q.face === 4 ? -3.08 : -.54) : a + (q.blade == null ? -1.25 : q.blade); const ex = hx2 + Math.cos(ba) * 21, ey = hy2 + Math.sin(ba) * 21;
-      p.line(hx2 - Math.cos(ba) * 4, hy2 - Math.sin(ba) * 4, hx2, hy2, R.blk[2], 2);
-      p.line(hx2 + Math.cos(ba) * 2, hy2 + Math.sin(ba) * 2, ex, ey, R.steel[3], 2); p.line(hx2 + Math.cos(ba) * 3, hy2 + Math.sin(ba) * 3, ex, ey, R.steel[4], 1);
-      p.line(hx2 + Math.cos(ba + 1.57) * 2, hy2 + Math.sin(ba + 1.57) * 2, hx2 - Math.cos(ba + 1.57) * 2, hy2 - Math.sin(ba + 1.57) * 2, R.gold[3]); }
-    else { p.cap(X - 12 + l, G - 12 + b, X + 10 + l, G - 18 + b, 1.3, R.blk); p.set(X + 4 + l, G - 17 + b, R.gold[3]); }
-    p.cap(sx, sy, hx2, hy2, 2.8, R.red); p.ell(hx2, hy2, 2.2, 2.2, R.skin); };
+
+    // Piernas. Una zancada completa de mapa mide 44 px. Durante el apoyo el
+    // pie retrocede exactamente 22 px, luego el talón se recoge y sale la rodilla.
+    const pierna = (cerca) => {
+      const s = cerca ? -1 : 1, fase = (i / (marcha ? 12 : 6) + (cerca ? 0 : .5)) % 1;
+      const u = fase * 2, alza = camina && u > 1 ? sin((u - 1) * Math.PI) : 0;
+      const dist = carrera ? 13 : 11;
+      const pie = camina ? dist * (u < 1 ? 1 - 2 * u : cos(u * Math.PI)) : s * (7 + step * 5);
+      const fx = GX + round(pie), fy = GY - round(alza * (carrera ? 9 : 6));
+      const kx = round((cx + s * 5 + fx) / 2 + (!camina && cerca ? 0 : 2) + alza * 6 + Math.max(0, cadera));
+      const ky = round((cy + fy) / 2 - alza * 2), izq = !camina && cerca;
+      trazo(cx + s * 4, cy + 2, kx, ky, 5, k, 4.4);
+      trazo(cx + s * 4, cy + 2, kx, ky - 1, 4, cerca ? indigo : n, 3.6);
+      linea(kx - 3, ky - 3, kx, ky - 1, cerca ? v : indigo);
+      trazo(kx, ky, fx, fy - 3, 3.6, k, 3);
+      trazo(kx, ky + 1, fx, fy - 3, 2.6, cerca ? indigo : n, 2);
+      linea(kx - 2, ky + 1, fx - 1, fy - 4, cerca ? R : r, 2);
+      linea(kx, ky + 1, fx + 1, fy - 4, r);
+      linea(kx - 2, ky, kx + 1, ky, cerca ? g : o);
+      pieza(fx - (izq ? 5 : 3), fy - 5, izq
+        ? ['..kniivk.', '..kggook.', '.kivnnnk.', 'kinnnnnk.', 'kkkkkkkk.']
+        : ['knivnk...', 'kgoobk...', 'kinnnnk..', 'knnniivnk', 'kkkkkkkkk']);
+    };
+    pierna(false);
+    pierna(true);
+    pieza(cx - 12, cy - 3, [
+      '....kkkkkkkkkkkkkkkk....',
+      '...knvaaaaiviiiviiiik...',
+      '...kknnnnnkkgGbnnnnkk...',
+      '...ggoooobkgGwggoooob...',
+      '..krRLLRrrdkogkRLRrrdk..',
+      '..kddrrrrrknnkkddddddk..',
+      '.kRLLRRrrdkknkkRLRRrrdk.',
+      '.kddrrrrddkninkdddddddk.',
+      'kRLLRRRrrdkniinkRLRrrrdk',
+      'kggooobbbknnkkikgoooobbk',
+      '.kkkkkkkkkk...kkkkkkkkk.'
+    ]);
+    // Brazo lejano y peto.
+    const brazo = (x0, y0, mano, alto, frente = false) => {
+      trazo(x0, y0, mano, alto, 3.6, k, 2.9);
+      trazo(x0, y0, mano, alto, 2.6, frente ? indigo : n, 1.8);
+      if (frente) {
+        const px = round(mano * .60 + x0 * .40), py = round(alto * .60 + y0 * .40);
+        trazo(px, py, mano, alto, 2.9, d, 2.5);
+        trazo(px, py - 1, mano, alto - 1, 1.7, R, 1);
+        linea(x0, y0 - 2, px, py - 2, v);
+        if (abs(mano - x0) > abs(alto - y0)) linea(px, py - 2, px, py + 1, g);
+        else linea(px - 2, py, px + 1, py, g);
+      }
+      pieza(mano - 3, alto - 2, guante);
+    };
+    const pulsoFondo = reposo ? round(sin(sway + .4)) : 0;
+    const fondoX = x + (an === 'cast' ? 16 : camina ? round(10 + 6 * cos(sway)) : 12);
+    const fondoY = y + (an === 'cast' ? 2 : an === 'win' ? 8 : 12 + pulsoFondo);
+    brazo(x + 5, y + 4, fondoX, fondoY);
+    pieza(x + 3, y + 1, sode);
+    pieza(x - 7, y - 1, coraza);
+
+    // Rostro en tres cuartos. Cejas, párpados y boca se animan sin mover el casco.
+    pieza(hx, hy, kabuto);
+    const rostro = [
+      ['tnn....nt', '...t..t..', 'kkkk..kkk', 'wnwk..kwk', 'wkkk..nkk', '.nok..nok'],
+      ['..kn..nk.', 'kn.....nk', '.kn....nk', '..kk..kk.', 'kk.....kk'],
+      ['.nn....nn', '.........', '.........', '.kk....kk', 'k..k..k.k'],
+      ['kkn....nk', '.........', '.........', '.........', 'kkkn..kkk'],
+      ['kk.....kk', '.kkk..kk.', '..kk..kk.', '.kwk..kwk', '.kkk..nkk', '.nok..nok'],
+      ['nnn....nn', '.........', 'kkk...kkk', 'hkw...hkw', 'www...www', 'kkk...kkk']
+    ];
+    pieza(hx + 14, hy + 18, rostro[face] || rostro[0]);
+    pieza(hx + 18, hy + 25, [['bb.'], ['kkk', 'twt'], ['kkkk', 'tLLt', '.tt.'], ['bb.'], ['bkk'], ['.k.', '.t.']][face] || ['bb']);
+    // El puño fija la posición de la guarda, la empuñadura y la hoja. Los
+    // ángulos del golpe y el regreso se eligen para que la punta no se recorte.
+    const pulso = reposo ? [0, 0, 0, -1, -1, -1, 0, 1][i] : 0;
+    const posturas = {
+      wind: [-13, -1, -2.04], strike: [9, 8, .57], follow: [8, 15, .77],
+      guardiaBaja: [5, 15, .87], revés: [11, 6, -.88], estoca: [8, 9, -.1],
+      hurt: [-2, 14, .42], cast: [-14, 0, -1.82], win: [15, 2, -1.2],
+      ko: [3, 13, .19], amaga: [4, 13, -.22], envaina: [4, 13, -.22],
+      run: [-8 - round(cos(sway) * 3), 12, 2.87], walk: [-7 - round(cos(sway) * 6), 13 - round(abs(cos(sway)) * 2), -.22]
+    };
+    const [mx, my, ang] = posturas[an] || [6 + round(abs(q.armD || 0) * 4), 14 + pulso + round((q.armD || 0) * 4),
+      -.41 + (q.armD || 0) * .55 + sin(sway - 1) * .045];
+    const wx = x + mx, wy = reposo && q.sheath ? cy - 2 : y + my;
+    // Vaina (saya) atada a la cintura. En reposo mantiene la mano en la empuñadura.
+    if (q.sheath) {
+      const guardX = camina ? cx : wx - 4, guardY = camina ? cy - 1 : wy + 1;
+      trazo(guardX, guardY, guardX - 22, guardY + 6, 2.3, k, 1.8);
+      linea(guardX, guardY - 1, guardX - 22, guardY + 5, indigo);
+      linea(guardX - 21, guardY + 4, guardX - 20, guardY + 6, g);
+      linea(guardX, guardY, guardX + 9, guardY - 2, k, 3);
+      linea(guardX, guardY, guardX + 9, guardY - 2, o);
+      if (camina) linea(guardX, guardY - 3, guardX + 1, guardY + 2, g);
+      linea(guardX + 9, guardY - 3, guardX + 9, guardY - 1, g);
+      for (let h = 2; h <= 8; h += 2) p.set(guardX + h, guardY - round(h / 4), a);
+    }
+    const ex = x - 8 + round((mx + 7) * .38), ey = y + (my < 6 ? 6 : 12);
+    trazo(x - 6, y + 4, ex, ey, 3.4, k, 3.2);
+    trazo(x - 6, y + 4, ex, ey, 2.7, indigo, 2);
+    pieza(x - 11, y + (my < 6 ? 0 : 2), sode);
+    brazo(ex, ey, wx, wy, true);
+    if (q.sheath && !camina) {
+      linea(wx - 5, wy - 2, wx - 4, wy + 3, b, 2);
+      linea(wx - 5, wy - 2, wx - 4, wy + 3, g);
+      p.set(wx - 5, wy - 2, G);
+    }
+    if (!q.sheath) {
+      const dx = cos(ang), dy = sin(ang);
+      const pos = (u, h) => [wx + round(dx * u - dy * h), wy + round(dy * u + dx * h)];
+      const filo = (u, h, v, j, c, ancho) => linea(...pos(u, h), ...pos(v, j), c, ancho);
+      filo(-9, 0, 4, 0, k, 3);
+      filo(-8, 0, 2, 0, indigo);
+      for (const u of [-7, -5, 2]) p.set(...pos(u, 0), a);
+      filo(-9, -1, -9, 1, o);
+      filo(-9, -1, -9, 0, g);
+      // Corte transversal de la katana. El filo se estrecha y curva en
+      // los últimos píxeles. El reflejo cruza el lomo al cambiar la guardia.
+      const largo = 24;
+      const luz = 12 + round(sin(sway) * 4);
+      const x1 = round(dx * largo), y1 = round(dy * largo);
+      const enX = Math.max(x1, 0) + 3, enY = Math.max(y1, 0) + 3;
+      for (let iy = Math.min(y1, 0) - 3; iy <= enY; iy++) for (let ix = Math.min(x1, 0) - 3; ix <= enX; ix++) {
+        const u = dx * ix + dy * iy;
+        if (u < 4 || u > largo) continue;
+        const h = dx * iy - dy * ix + 1.55 * (u / largo) ** 3;
+        if (h < -1.3 || h > 1.5 - Math.max(0, u - largo + 3) * .88) continue;
+        const brillo = abs(u - luz + h * .5) < 1 || u > largo - 3;
+        p.set(wx + ix, wy + iy, h > .35 || brillo ? w : h < -.65 ? v : a);
+      }
+      filo(5, -4, 5, 4, k, 2);
+      filo(5, -4, 5, 3, b, 2);
+      filo(5, -4, 5, 3, g);
+      filo(5, -4, 5, -2, G);
+      p.set(...pos(6, 0), g);
+      pieza(wx - 3, wy - 2, guante);
+    }
+  };
 
   // ZUMIAN (rehecho 2026-12-20, Mario: «la estética sigue siendo burda»): niño de sumo chibi como su figura de la Fiesta.
   // Cabeza grande con casco de pelo negro y chonmage, ojos grandes con brillo, cachetes rosados, sonrisa abierta;
   // barriga redonda con pecho marcado, mawashi azul marino con nudo blanco y sagari, piernas cortas en postura de sumo.
-  C.zumian = (p, q) => { const R = { skin: ramp('#f7cfae', ['#ff9a7a', .12]), skin2: ramp('#f0b894'), navy: ramp('#2f4fa8'), navy2: ramp('#22397e'), wht: ramp('#f6f3ec'), hair: ramp('#2a2433', ['#4a3a8a', .15]), tie: ramp('#e8e2d6') };
-    const X = GX, G = GY, b = q.bob, l = q.lean || 0, s = q.step || 0, sw = q.sway || 0;
-    const MOUTH = [120, 36, 52], TONG = [236, 110, 120], BL = [244, 136, 140], EYEC = [30, 22, 40];
-    // pierna y pie de atrás (postura abierta, rodilla doblada)
-    const bk = X - 6 - s * 3; p.cap(X - 4 + l * .3, G - 12 + b, bk - 1, G - 6, 4.2, R.skin); p.cap(bk - 1, G - 6, bk, G - 2.5, 3.6, R.skin);
-    p.ell(bk + 1, G - 1.6, 4.6, 2, R.skin); p.line(bk + 3, G - 1, bk + 5, G - 1, R.skin[1]);
-    // brazo de atrás (abierto hacia atrás)
-    p.cap(X - 6 + l, G - 25 + b, X - 13 + l, G - 20 + b, 3.4, R.skin, { r1: 2.8 }); p.ell(X - 14 + l, G - 19 + b, 2.8, 2.6, R.skin);
-    // barriga y pecho
-    const bx = X + 1 + l * .7, by = G - 18 + b;
-    p.ell(bx, by, 13, 11.5, R.skin);
-    p.line(bx + 3, by - 5, bx + 6, by - 4, R.skin[2]); p.line(bx + 9, by - 4, bx + 11, by - 5, R.skin[2]); // pecho
-    p.line(bx + 8, by - 6, bx + 10, by - 5, R.skin[1]); p.set(bx + 6, by - 1, R.skin[1]); p.set(bx + 6, by, R.skin[0]); // ombligo
-    // mawashi: banda que abraza la barriga, panel de adelante, nudo blanco y sagari
-    p.ell(bx, by, 13.2, 11.7, R.navy, { clip: (x, y) => y >= by + 2 && y <= by + 9 });
-    p.line(bx - 12, by + 2, bx + 12, by + 2, R.navy[4]); p.line(bx - 10, by + 9, bx + 10, by + 9, R.navy2[0]);
-    // Shiko: la rodilla abre hacia fuera antes del apoyo de la planta.
-    const lift = q.lift || 0, fk = X + 5 + s * 3 + lift * .6, suelo = G - lift;
-    const rodilla = G - 6 - lift * .8;
-    p.cap(X + 4 + l * .3, G - 10 + b, fk + 1, rodilla, 4.2, R.skin);
-    p.cap(fk + 1, rodilla, fk + 1, suelo - 2.5, 3.6, R.skin);
-    p.ell(fk + 3, suelo - 1.6, 4.8, 2, R.skin);
-    p.line(fk + 5, suelo - 1, fk + 7, suelo - 1, R.skin[1]);
-    p.set(fk + 7, suelo - 2, R.skin[1]);
-    p.poly([[bx + 5, by + 7], [bx + 11, by + 7], [bx + 10, by + 15], [bx + 6, by + 15]], R.navy2);
-    for (let i = 0; i < 2; i++) p.line(bx + 7 + i * 2, by + 10, bx + 7 + i * 2 + Math.sin(sw + i) * .6, by + 15, R.navy2[1]);
-    p.ell(bx + 8, by + 5, 3.4, 2.8, R.wht); p.set(bx + 7, by + 4, R.wht[4]); p.line(bx + 7, by + 6, bx + 9, by + 6, R.wht[1]);
-    p.poly([[bx + 6, by + 7], [bx + 8, by + 7], [bx + 7, by + 12], [bx + 5, by + 11]], R.wht); p.poly([[bx + 8, by + 7], [bx + 10, by + 7], [bx + 12, by + 11], [bx + 10, by + 12]], R.wht);
-    // cabeza grande
-    const hx = X + 3 + l, hy = G - 37 + b;
-    p.ell(hx, hy + .8, 13, 11.6, [96, 43, 62], { flat: 1 });
-    p.ell(hx, hy, 13, 11.6, R.skin);
-    p.ell(hx - 10.5, hy + 1, 2.4, 3, R.skin); p.set(hx - 10, hy + 1, R.skin[1]); // oreja
-    // casco de pelo (atrás y arriba), flequillo en punta y patilla
-    p.ell(hx - 1.5, hy - 4, 13.2, 9.2, R.hair, { clip: (x, y) => y < hy - 5 + Math.max(0, (hx - x)) * .6 || (x < hx - 7 && y < hy + 4) });
-    p.poly([[hx + 1, hy - 9], [hx + 10, hy - 8], [hx + 11, hy - 6], [hx + 7, hy - 6.5], [hx + 4, hy - 5], [hx + 2, hy - 6]], R.hair);
-    p.line(hx - 6, hy - 9, hx + 2, hy - 10, R.hair[4]); p.set(hx + 4, hy - 9, R.hair[4]);
-    // chonmage (moño) con su cinta
-    const mo = hx - 2 + Math.round(Math.sin(sw));
-    p.ell(mo, hy - 14, 5.2, 3.8, R.hair);
-    p.line(mo - 3, hy - 16, mo, hy - 17, [137, 113, 156]);
-    p.line(mo - 2, hy - 12, mo + 2, hy - 12, R.tie[4]);
-    for (let i = 0; i < 3; i++) {
-      p.line(hx - 12 + i * 2, hy - 3 - i * 2, hx - 6 + i, hy - 9 - i, [79, 64, 101]);
+  // En piezas tan pequeñas un cambio de medio píxel deforma los dedos y las
+  // costuras. Mover el ancla de cada pieza entera, incluidas sus luces.
+  const pincelDojo = p => {
+    const red = Math.round, plano = { flat: true };
+    const oval = (c, x, y, a, b) => p.ell(red(x), red(y), a, b, c, plano);
+    const trazo = (c, x, y, u, v, w) => p.line(red(x), red(y), red(u), red(v), c, w);
+    const pieza = (c, ...pts) => p.poly(pts, c, plano);
+    const tramo = (c, x, y, u, v, r, r1 = r) => p.cap(red(x), red(y), red(u), red(v), r, c, { flat: true, r1 });
+    const bordado = (x, y, tintas, ...filas) => {
+      for (let j = 0; j < filas.length; j++) for (let i = 0; i < filas[j].length; i++) {
+        const c = tintas[filas[j][i]];
+        if (c) p.set(red(x) + i, red(y) + j, c);
+      }
+    };
+    return { red, oval, trazo, pieza, tramo, bordado };
+  };
+
+  C.zumian = (p, q) => {
+    const { red, oval, trazo, pieza, tramo, bordado } = pincelDojo(p);
+    // Mechones de índigo, piel terracota, seda azul y brocado dorado.
+    const [t, n, m, l, v, a, d, s, h, r, z, b, c, u, j, w, o, g] =
+      ['#171328','#20203f','#38395f','#606792','#7f91b7','#703246','#a54952','#de7c61','#ffb57f','#ffe3b2',
+       '#19234d','#2848a3','#3486de','#7ae2ff','#999ac1','#fff7dd','#c57536','#ffd369'].map(HX);
+    const X = GX, G = GY, an = q.an, f = q.face, paso = q.step || 0, giro = q.lean || 0;
+    const corre = an === 'run', festeja = an === 'win', agacha = an === 'sonkyo', cae = an === 'ko';
+    const gesto = an === 'fidget', sube = q.lift || 0, pulso = Math.sin(q.sway || 0);
+    const x = X + red(giro * .8), y = G - 21 + q.bob + (cae ? 4 : 0);
+    const aliento = an === 'idle' ? red(pulso * .8) : 0;
+    const cx = X + 2 + red(giro * 1.3), cy = y - 18 + (agacha || cae ? 2 : 0);
+    // Piernas en arco. En el shiko el talón atrasado sostiene el peso.
+    const pierna = lado => {
+      const fase = ((q.i || 0) + (lado > 0 ? 0 : 3)) % 6;
+      const eleva = corre ? [6,4,0,0,0,4][fase] : lado > 0 ? sube : 0;
+      const px = X + (corre ? [-5,8,13,3,-9,-13][fase] : lado * red(8 + 3 * paso) + red(eleva * .63));
+      const py = G - eleva, rod = px + (corre ? 3 : 2 * lado), ry = py - 8 + red(eleva * .23);
+      tramo(a, x + lado * 5, y + 9, rod, ry, 5, 4.7);
+      tramo(d, rod, ry, px, py - 3, 4.4, 3.5);
+      tramo(s, x + lado * 5, y + 9, rod, ry - 1, 4, 4.2);
+      tramo(h, rod - 1, ry - 1, px - 1, py - 3, 3, 2.3);
+      trazo(r, rod - 2, ry - 2, rod, ry - 2);
+      trazo(s, rod - 2, ry + 1, rod, ry + 1);
+      bordado(px - 4, py - 5, { a, d, s, h, r },
+        '.shhhhs....','.hrhhhss...','shhrrhsdhd.','shhhhhsdsds','addddddddda');
+      bordado(px-4,py-6,{w,j,m},'.jwwwwjm.', '.jwwwjjm.', '.mjjjmm..');
+    };
+    pierna(-1); pierna(1);
+    // El brazo lejano acompaña al impulso y la manga de venda gira con la muñeca.
+    const brazos = lado => {
+      const frente = lado === 1, levanta = festeja || an === 'cast';
+      const ang = corre ? .18 + paso * .7 * lado : frente ? (q.arm ?? .35) + (q.armD || 0) : .44;
+      const sx = x + 10 * lado, sy = y - 3 + aliento;
+      let mx = sx + red(12 * lado * Math.cos(ang)), my = sy + red(11 * Math.sin(ang));
+      if (levanta) { mx = sx + lado * 7; my = sy - 14 - (q.i || 0) * 2; }
+      else if (an === 'wind' && frente) { mx = sx + 6; my = sy - 7; }
+      else if (agacha || cae) { mx = sx + (agacha ? 5 : -3) * lado; my = G - (agacha ? 5 : 8); }
+      else if (frente && q.palma) { mx += 2; my -= 2; }
+      else if (frente && an === 'strike') { mx += 3; my -= 5; }
+      else if (!frente && !corre) { mx += q.palma ? 2 : 0; my += q.palma ? 3 : -aliento - 4; }
+      if (gesto && frente) {
+        mx -= [0,1,2,4,5,3,1,0][q.i];
+        my -= [0,1,1,2,2,2,1,0][q.i];
+      }
+      if (corre) {
+        const fase = (q.i + (frente ? 0 : 3)) % 6;
+        mx = sx + lado * [10,6,7,9,10,11][fase];
+        my += [3,1,-2,-2,0,3][fase];
+      }
+      const ex = red((sx + mx) / 2) + (frente && !levanta ? 0 : 3 * lado);
+      const ey = red((sy + my) / 2) + (q.palma ? 1 : 4);
+      tramo(a, sx, sy + 1, ex, ey, 5.2, 4.3);
+      tramo(s, sx, sy, ex, ey - 1, 4.6, 3.8);
+      tramo(h, sx - 1, sy - 1, ex, ey - 2, 3.6, 2.7);
+      trazo(r, sx - 2, sy - 3, sx, sy - 3); trazo(r,sx-3,sy-2,sx-2,sy-2);
+      trazo(s,sx-1,sy+1,sx+2,sy);
+      trazo(d, ex-2,ey+1,ex,ey+2);
+      const wx = red(mx * .63 + ex * .37), wy = red(my * .63 + ey * .37);
+      tramo(z, ex, ey, wx, wy, 4, 4.1);
+      tramo(b, ex, ey - 1, wx, wy - 1, 3, 3.4);
+      tramo(c, ex - 1, ey - 2, wx - 1, wy - 2, 1.7);
+      oval(j, wx, wy, 3.5, 3.7); oval(w, wx - 1, wy - 1, 2.5, 2.6);
+      trazo(g,ex-1,ey-2,ex+1,ey-2); trazo(o,ex,ey-1,ex+1,ey);
+      trazo(u,ex-2,ey-2,ex-2,ey-1);
+      const tonos = { a, d, s, h, r };
+      if (frente && q.palma) {
+        bordado(mx - 4, my - 7, tonos, '....dd..','..ddhhd.','.dhrhhhd','.dhrshhd','.dhrshsd',
+          '.dsrhhsd','dhshhhsd','drhhshsd','.dhhhhsd','..dsssd.','...aaa..');
+      } else {
+        bordado(mx - 4, my - 4, tonos, '..aaaa..','.ahhrhha','ahrhhsha','ahhhsssd','asrhhdha',
+          'adhhsssd','.adssdda','..aaaa..');
+      }
+    };
+    brazos(-1);
+    // Vientre, costado y luz de la clavícula. El pecho se mueve antes que el nudo.
+    oval(a, x, y + 1, 15, 13);
+    oval(d, x, y, 15, 13);
+    oval(s, x - 1, y - 1, 14, 12);
+    oval(h, x - 1, y - 2 + aliento, 13, 10);
+    oval(r, x - 5, y - 2 + aliento, 7, 5);
+    oval(h, x + 1, y + 2, 11, 5);
+    oval(r,x-6,y+1,3.4,1.6);
+    trazo(s,x-13,y-2,x-11,y+1); trazo(s,x-11,y+1,x-8,y+3);
+    trazo(s, x + 3, y - 3 + aliento, x + 8, y - 2 + aliento);
+    trazo(s,x-8,y-3+aliento,x-4,y-2+aliento);
+    trazo(s,x-4,y-2+aliento,x+1,y-3+aliento);
+    trazo(r,x-6,y-1+aliento,x-3,y-1+aliento);
+    trazo(s,x+3,y+1,x+6,y+1); trazo(d,x+4,y+1,x+5,y+1);
+    trazo(d,x-13,y+1,x-6,y+4);
+    // Mawashi añil, olas cosidas y cordón con dos cabos sueltos.
+    const k = x + 5, ky = y + 8, vuelo = red(1.5 * pulso - giro * .6);
+    pieza(z, [x-15,y+2],[x-5,y+5],[x+15,y+3],[x+12,y+12],[x+1,y+15],[x-12,y+11]);
+    pieza(b, [x-14,y+3],[x-5,y+6],[x+14,y+4],[x+12,y+9],[x-5,y+12],[x-13,y+9]);
+    trazo(c, x-14,y+3,x-5,y+6); trazo(c,x-5,y+6,x+12,y+4);
+    bordado(x-12,y+6,{u,c,g,z}, '.uu..c.........','uccuucu..uu..c.','czcczccuucuuuc.','..g..zcczzcczz.','...ggggggggggg.');
+    trazo(g,x-13,y+5,x-6,y+7);
+    trazo(o,x-6,y+7,x+4,y+6); trazo(g,x+7,y+6,x+12,y+5);
+    const largo = Math.min(G - 2, ky + 10 - (corre ? 3 : 0));
+    pieza(z, [k-4,ky],[k+4,ky],[k+3+vuelo,largo],[k-4+vuelo,largo]);
+    for (const i of [-2,0,2]) {
+      trazo(i ? c : g, k+i,ky+2,k+i+vuelo,largo-1);
+      trazo(i ? u : w, k+i+vuelo,largo-3,k+i+vuelo,largo-2);
     }
-    // Cejas opuestas y mofletes. El puño pasa delante al celebrar.
-    for (const lado of [-1, 1]) {
-      const x = hx + 4 + lado * 3.5;
-      eye(p, x, hy - 2, q.face === 4 ? 0 : q.face, 5, EYEC);
-      p.line(x - lado, hy - (q.face === 4 ? 3 : 4), x + 2 * lado, hy - 5, EYEC);
-      p.line(x + lado - 1, hy + 4, x + lado + 1, hy + 4, BL);
+    trazo(j,k,ky+1,k+5+vuelo,ky+5,2); trazo(w,k,ky,k+5+vuelo,ky+4,2);
+    trazo(j,k-1,ky+1,k-5+vuelo,ky+6,2); trazo(w,k-1,ky,k-5+vuelo,ky+5,2);
+    bordado(k-4,ky-3,{t,g,w,j,o}, '..tttt..','.tggwgt.','tgwjgwgt','tgogjgot','.tojjot.','..tttt..');
+    // Mechones peinados hacia el chonmage. Sombras de tinta y reflejos fríos.
+    oval(a, cx,cy+1,13,12); oval(d,cx,cy,13,12);
+    oval(s,cx,cy,13,11); oval(h,cx-1,cy-1,12,11); oval(r,cx-3,cy-2,10,10);
+    oval(h,cx+2,cy+6,8,4);
+    oval(t,cx-2,cy-5,13,9); oval(n,cx-3,cy-6,12,8);
+    pieza(m,[cx-15,cy-6],[cx-11,cy-12],[cx-3,cy-14],[cx+3,cy-13],[cx-3,cy-11],[cx-6,cy-7],[cx-12,cy-4]);
+    bordado(cx-14,cy-11,{t,n,m,l,v},
+      '...llvvllmmm..nmm....','..lvlllmmmnnnmmmlll..','.lllm..mnmmnlm..mmm..','m..nmmnnnm..n..tttttt',
+      '..nnnmnnttttttt......','..nnnttt.............','..nttt...............','nnttt................','nttt.................');
+    trazo(l,cx-12,cy-7,cx-9,cy-10); trazo(v,cx-10,cy-10,cx-8,cy-10);
+    trazo(n,cx-9,cy-7,cx-6,cy-10);
+    oval(h,cx+3,cy+1,9.5,8.6); oval(r,cx+1,cy,9,8.2);
+    trazo(r,cx-4,cy-6,cx+10,cy-6);
+    pieza(h,[cx-11,cy-3],[cx-6,cy-7],[cx+3,cy-8],[cx+8,cy-7],[cx-1,cy-6],[cx-6,cy-3],[cx-7,cy+4]);
+    trazo(h,cx+9,cy-5,cx+11,cy+2);
+    pieza(t,[cx-14,cy-5],[cx-7,cy-5],[cx-8,cy+3],[cx-13,cy+5]);
+    bordado(cx-13,cy-5,{t,n,m},'mnnmm','nnmnt','nmnnt','nnntt','.nntt');
+    bordado(cx-15,cy,{a,d,h,r,s}, '.aaah.','arhhsd','ahddsd','asdhdd','.dssa.','..aa..');
+    const mo = cx - 4 + red(Math.sin((q.sway || 0) - .4) - giro * .36);
+    bordado(mo-6,cy-20,{t,n,m,l,v,w,g,o,b,c},
+      '...tttttt...','.ttlvllmmtt.','tmlvmnmlmnnt','tmmmnnmnnnnt','.tnnnnmnntt.','..tccccbt...','..tboogbt...','...gwggg....');
+    // Ceja de lucha apuntando al entrecejo, gesto de esfuerzo y sonrisa de victoria.
+    const mira = f === 4 ? 1 : 0;
+    for (const lado of [-1,1]) {
+      const ex = cx + (lado < 0 ? -1 : 8), ey = cy - 2;
+      const ceja = ey - (f === 5 ? 4 : 2) - (an === 'idle' && lado < 0 && (q.i===1 || q.i===2) ? 1 : 0);
+      trazo(t,ex-lado,ceja+(f === 4 ? 1 : 0),ex+2*lado,ceja+(f===1 ? 1 : f===4 ? -1 : 0),2);
+      if (f === 1 || f === 2 || f === 3 || f === 5) eye(p, ex, ey, f, 4);
+      else bordado(ex-2+mira,ey,{t,l,w,n}, 'tttt','twwt','tntt','tnnt','.ll.');
+      oval([241,108,96], ex + lado, cy+5, 2.5, 1.3);
+      trazo([255,159,123],ex+lado-1,cy+4,ex+lado,cy+4);
     }
-    if (q.face === 1 || q.face === 4) {
-      p.line(hx + 2, hy + 7, hx + 4, hy + 6, MOUTH);
-      p.line(hx + 4, hy + 6, hx + 7, hy + 7, MOUTH);
-    } else {
-      const w = q.face === 5 ? 3 : q.face === 2 ? 7 : 5, x = hx + 5 - Math.floor(w / 2);
-      p.rr(x, hy + 5, w, 4, 1, MOUTH, { flat: 1 });
-      p.line(x + 1, hy + 8, x + w - 2, hy + 8, TONG);
-      if (q.face !== 5) p.line(x + 1, hy + 5, x + w - 2, hy + 5, WH);
-    }
-    // Bordado de olas y doble ribete del mawashi.
-    for (let i = -9; i < 4; i += 4) {
-      p.line(bx + i, by + 6, bx + i + 2, by + 4, [93, 187, 241]);
-      p.line(bx + i + 2, by + 4, bx + i + 4, by + 6, R.navy2[1]);
-    }
-    p.line(bx - 9, by + 8, bx + 5, by + 8, [248, 184, 69]);
-    // brazo de adelante
-    const sx = X + 8 + l, sy = G - 25 + b, a = (q.arm == null ? .5 : q.arm) + (q.armD || 0); const ex = sx + Math.cos(a) * 8, ey = sy + Math.sin(a) * 8;
-    p.cap(sx, sy + 1.5, ex, ey + 1.5, 3.8, R.skin[0], { flat: 1, r1: 3.2 }); p.ell(ex + Math.cos(a) * 1.5, ey + Math.sin(a) * 1.5 + 1.5, 3.4, 3.2, R.skin[0], { flat: 1 }); // sombra del brazo sobre la barriga
-    p.cap(sx, sy, ex, ey, 3.6, R.skin2, { r1: 3 });
-    const mx = ex + Math.cos(a) * 2, my = ey + Math.sin(a) * 2;
-    if (q.palma) {
-      p.ell(mx, my - 1, 3.1, 4.5, R.skin);
-      p.cap(mx - 2, my, mx - 3, my - 2, 1.5, R.skin2);
-      p.line(mx - 1, my - 2, mx + 2, my - 2, R.skin2[2]);
-      p.line(mx, my - 4, mx + 1, my - 4, R.skin[4]);
-      return;
-    }
-    p.ell(mx, my, 3.8, 3.6, R.skin);
-    p.cap(mx - 2, my - 1, mx, my, 1.5, R.skin2);
-    p.line(mx + 1, my, mx + 3, my, R.skin2[1]);
-    p.line(mx + 1, my + 2, mx + 2, my + 2, R.skin2[1]);
+    trazo(s,cx+4,cy+2,cx+5,cy+2); trazo(s,cx+1,cy+8,cx+6,cy+8);
+    const boca = { a, t, w, d, e: [255,121,113] };
+    if (f === 1 || f === 4) bordado(cx+1,cy+5,boca,'.attta.','atwwwta','..aaa..');
+    else if (f === 5) oval(a,cx+4,cy+6,2,2);
+    else if (f === 2) bordado(cx,cy+5,boca,'attttta','atwwwta','.teeea.','..aaa..');
+    else bordado(cx+1,cy+5,boca,'a....a','.aaaa.');
+    brazos(1);
   };
 
   // INO: jabalí guardián con dogi blanco, cinta roja y medalla de 土
-  C.ino = (p, q) => { const R = { fur: ramp('#8c5638'), dfur: ramp('#5e3826'), snout: ramp('#e7a39a'), tusk: ramp('#f6f0e2'), gi: ramp('#ece8df'), belt: ramp('#c8303c'), gold: ramp('#e6b444'), hoof: ramp('#3a2c30'), ear: ramp('#e7a39a') };
-    const X = GX, G = GY, l = q.lean || 0, s = q.step || 0, fase = q.sway || 0;
-    const carga = q.an === 'wind', golpe = q.an === 'strike', vuelta = q.an === 'follow';
-    const corre = q.an === 'run', vertical = q.an === 'cast' || q.an === 'win';
-    const b = q.bob + (carga ? 2 : golpe ? 1 : q.an === 'ko' ? 4 : 0);
-    // Durante la estocada el casco trasero permanece plantado. El delantero
-    // gana terreno y vuelve a recoger el peso después del golpe.
-    const talon = corre ? X - 1 - 9 * s : X - 4 - (carga || golpe || vuelta ? 3 : s * 4);
-    const apoyo = corre ? X + 1 + 9 * s : X + 3 + (golpe ? 7 : vuelta ? 5 : s * 4);
-    const pie = (x, lado) => {
-      const y = G - 4 - (corre ? Math.max(0, Math.round(lado * 3 * Math.cos(fase))) : 0);
-      p.cap(X + lado * 3 + l * .3, G - 11 + b, x, y, 3.2, R.gi);
-      p.rr(x - 4, y, 8, 4, 2, R.hoof);
-      p.line(x, y + 1, x + 2, y + 1, R.hoof[4]);
+  C.ino = (p, q) => {
+    const { red, oval, trazo, pieza, tramo, bordado } = pincelDojo(p);
+    // Marfil con pliegues malva, crin cobriza, cinabrio y latón.
+    const [t, n, m, l, v, w, h, a, d, s, r, b, c, u, o, g, e, j] =
+      ['#151327','#28213e','#524566','#9186af','#cccadd','#fff8dc','#ffe1ac',
+       '#472438','#743638','#ad5639','#de8242','#711637','#ce273c','#ff6351',
+       '#bf6f29','#ffcd57','#f0927e','#ffbb98'].map(HX);
+    const X = GX, G = GY, giro = q.lean || 0, paso = q.step || 0, fase = q.sway || 0;
+    const f = q.face, an = q.an, carga = an === 'wind', golpe = an === 'strike', vuelta = an === 'follow';
+    const corre = an === 'run', vertical = an === 'cast' || an === 'win', caido = an === 'ko';
+    const vaiven = q.bob + (carga ? 3 : golpe ? 1 : caido ? 6 : 0);
+    const pulso = Math.sin(fase), resopla = an === 'idle' ? red(pulso) : 0;
+    const x = X + red(giro * .8), y = G - 22 + vaiven;
+    const cx = X + 1 + red(giro * 1.45), cy = y - 18 + (caido || carga ? 3 : golpe ? 1 : 0);
+    // El talón atrasado no se mueve en la estocada. El otro recoge el peso
+    // en el último tiempo. Cada pezuña se abre en dos uñas sobre la suela.
+    const talon = X - 7 - (carga || golpe || vuelta ? 4 : paso * 4);
+    const apoyo = X + 6 + (golpe ? 8 : vuelta ? 6 : paso * 4);
+    const pie = (px, lado) => {
+      const zancada = ((q.i || 0) + (lado > 0 ? 0 : 3)) % 6;
+      const py = G - (corre ? [6,4,0,0,0,3][zancada] : 0);
+      px = corre ? X + [-5,7,12,2,-8,-12][zancada] : red(px);
+      const rx = px + lado, ry = py - 8;
+      tramo(n,x+4*lado,y+10,rx,ry,5,4.6);
+      tramo(l,x+4*lado,y+9,rx,ry-1,4.8,4.2);
+      tramo(v,x+4*lado-1,y+9,rx-1,ry-2,3.7,3.4);
+      trazo(w,rx-2,ry-3,rx,ry-2);
+      bordado(px-4,py-8,{t,n,m,v,l,w,b,c,g},
+        '.nvvvvln..','.ncgcbbn..','.nllllmn..','.nnnnnnn..','.nmmnnmnn.',
+        'nmvvntmmln','nmmnntnmmn','tttttttttt');
     };
-    pie(talon, -1);
-    // cuerpo con dogi
-    p.rr(X - 9 + l * .8, G - 28 + b, 19, 19, 6, R.gi);
-    p.poly([[X - 2 + l, G - 28 + b], [X + 6 + l, G - 28 + b], [X + 2 + l, G - 20 + b]], R.fur);
-    p.line(X - 2 + l, G - 28 + b, X + 3 + l, G - 19 + b, R.gi[1]);
-    p.rr(X - 9 + l * .7, G - 15 + b, 19, 3, 1, R.belt); p.ell(X + 3 + l, G - 21 + b, 3.2, 3.2, R.gold); p.line(X + 2 + l, G - 21 + b, X + 4 + l, G - 21 + b, R.gold[0]); p.line(X + 3 + l, G - 23 + b, X + 3 + l, G - 19 + b, R.gold[0]);
-    pie(apoyo, 1);
-    // cabeza de jabalí
-    const hx = X + 3 + l * 1.2, hy = G - 37 + b;
-    p.poly([[hx - 8, hy - 6], [hx - 5, hy - 15], [hx - 1, hy - 7]], R.fur); p.poly([[hx - 6, hy - 7], [hx - 5, hy - 12], [hx - 3, hy - 7]], R.ear[3], { flat: 1 });
-    p.ell(hx, hy + 1, 11.5, 10, R.dfur);
-    p.ell(hx, hy, 11.5, 10, R.fur);
-    for (let i = 0; i < 3; i++) {
-      p.line(hx - 10, hy - 2 + i * 3, hx - 5 + i, hy + i * 3, R.dfur[1]);
-      p.line(hx - 10, hy - 3 + i * 3, hx - 6 + i, hy - 1 + i * 3, R.fur[4]);
+    pie(talon,-1); pie(apoyo,1);
+    // Nudo del obi al viento. El extremo tarda en seguir a la cadera.
+    const vuelo = red(2 * Math.sin(fase - .9)) - (corre || golpe ? 6 : 0);
+    pieza(b,[x-6,y+4],[x-15,y+6],[x-25,y+10+vuelo],[x-20,y+9+vuelo],
+      [x-20,y+13+vuelo],[x-14,y+10],[x-6,y+9]);
+    trazo(c,x-8,y+6,x-16,y+8,3);
+    trazo(c,x-16,y+8,x-23,y+10+vuelo,2); trazo(u,x-9,y+5,x-15,y+6);
+    trazo(g,x-19,y+8+red(vuelo*.55),x-18,y+10+red(vuelo*.63));
+    // Dogi marfil con sombras malva, solapa cruzada, bordado y medalla de tierra.
+    const bajo = Math.min(G - 5,y + 14);
+    pieza(n,[x-9,y-7],[x+8,y-7],[x+11,y+1],[x+10,y+7],[x+13,bajo-1],[x+4,bajo],
+      [x+2,bajo-2],[x+1,bajo],[x-13,bajo-1],[x-10,y+6]);
+    pieza(l,[x-8,y-6],[x+7,y-6],[x+9,y+6],[x+11,bajo-2],[x+5,bajo-1],[x+3,y+10],
+      [x,bajo-1],[x-12,bajo-2],[x-9,y+5]);
+    pieza(v,[x-8,y-6],[x+5,y-5],[x+7,y+7],[x-8,y+7],[x-10,y]);
+    pieza(w,[x-8,y-6],[x+1,y-5],[x+4,y+4],[x-7,y+5],[x-10,y-1]);
+    pieza(v,[x-8,y+9],[x-1,y+8],[x-3,bajo-2],[x-10,bajo-2]);
+    trazo(w,x-8,y+9,x-10,bajo-2,2);
+    trazo(m,x+8,y-6,x+1,y+4,3); trazo(w,x+7,y-6,x,y+4,2);
+    trazo(l,x-4,y-7,x+3,y+4,3); trazo(w,x-3,y-6,x+4,y+4,2);
+    trazo(n,x-10,y+7,x+10,y+7,5);
+    trazo(m,x-9,y+9,x-11,bajo-2); trazo(m,x+3,y+9,x+5,bajo-2);
+    trazo(c,x-10,y+6,x+10,y+6,3); trazo(u,x-9,y+5,x+5,y+5);
+    trazo(b,x-8,y+7,x+10,y+7);
+    bordado(x-12,y+4,{t,b,c,u,g},'.tbbbt.','buucccb','bucbucb','.bcccb.','..tbt..');
+    bordado(x-5,y-3,{a,o,g,w},'..aaa..','.owggo.','owgaggo','ogaaago','oggaggo','.oaaao.','..ooo..');
+    // Fieltro oscuro en la oreja y pliegue de piel. Las orejas giran antes
+    // que el flequillo al escuchar, bajan junto con las cejas al cargar.
+    const atento = red(Math.sin(fase + .7)) - (carga || golpe ? 4 : f === 1 ? 6 : 0);
+    const oreja = lado => {
+      const ex = cx + lado * (13 - red(atento*.45)), ey = cy - 14 - atento + (lado === 1 ? 1 : 0);
+      pieza(a,[cx+lado*4,cy-8],[ex-lado*2,ey],[ex+lado,ey],[ex,ey+7],[cx+lado*11,cy],[cx+lado*5,cy-2]);
+      pieza(r,[cx+lado*6,cy-8],[ex,ey+1],[ex-lado,ey+7],[cx+lado*10,cy-2]);
+      pieza(d,[cx+lado*7,cy-7],[ex-lado,ey+3],[ex-lado*2,ey+8],[cx+lado*10,cy-3]);
+      trazo(e,ex-lado*2,ey+4,cx+lado*9,cy-6);
+      trazo(h,ex-lado*3,ey+2,ex-lado*5,ey+4);
+    };
+    // Hachimaki. Dos cintas de distinta longitud responden en tiempos distintos.
+    const cola = red(2*Math.sin(fase-.8)) + (corre || golpe ? -6 : 0);
+    pieza(b,[cx-10,cy-8],[cx-19,cy-9],[cx-28,cy-5+cola],[cx-23,cy-5+cola],
+      [cx-24,cy-2+cola],[cx-17,cy-5],[cx-10,cy-5]);
+    trazo(c,cx-12,cy-7,cx-19,cy-7,3); trazo(c,cx-19,cy-7,cx-26,cy-5+cola,2);
+    trazo(u,cx-15,cy-8,cx-20,cy-8);
+    trazo(c,cx-11,cy-8,cx-18,cy+2+red(pulso),3); trazo(u,cx-15,cy-4,cx-19,cy+1+red(pulso));
+    oreja(1);
+    oval(a,cx,cy+1,13,12); oval(d,cx,cy,13,11); oval(s,cx-1,cy-1,12,10);
+    oval(r,cx-2,cy-2,10.5,9);
+    // Crin peinada hacia atrás, con mechones en punta y bandas de luz cobre.
+    const mechon = red(Math.sin(fase - 1.2)) - (corre ? 2 : 0);
+    pieza(a,[cx-11,cy-2],[cx-16,cy-9],[cx-9,cy-8],[cx-13+mechon,cy-14],
+      [cx-3,cy-12],[cx-6+mechon,cy-16],[cx+4,cy-13],[cx+10,cy-8],[cx+7,cy-5],[cx-4,cy-5]);
+    pieza(s,[cx-10+mechon,cy-13],[cx+2,cy-10],[cx+7,cy-7],[cx-6,cy-8]);
+    pieza(r,[cx-4+mechon,cy-15],[cx+4,cy-12],[cx+8,cy-8],[cx+2,cy-11]);
+    trazo(h,cx-2+mechon,cy-14,cx+3,cy-12);
+    trazo(r,cx-9+mechon,cy-12,cx-4,cy-11);
+    pieza(b,[cx-12,cy-8],[cx+2,cy-11],[cx+10,cy-9],[cx+12,cy-5],[cx+5,cy-7],[cx-10,cy-4]);
+    trazo(c,cx-9,cy-7,cx+4,cy-9,3); trazo(c,cx+4,cy-9,cx+10,cy-7,2);
+    trazo(u,cx-8,cy-8,cx+2,cy-10); trazo(g,cx-4,cy-7,cx-2,cy-8,2);
+    oreja(-1);
+    bordado(cx-15,cy-3,{a,d,s,r,h},
+      '...dhrrs..','..ahrhhsr.','.adsrrrrs.','adssdaads.',
+      '.darhhrss.','..dsrrss..','.addaadd..','adshrrss..',
+      '..dssssa..','...aaddds.','......adsr');
+    // Cejas separadas del copete, pupilas de ámbar y bigotes crema.
+    oval(s,cx+3,cy+1,8,6);
+    oval(r,cx+3,cy,7.5,6);
+    const hy = cy + 5 + Math.max(0,resopla) - (an === 'fidget' && (q.i === 3 || q.i === 4) ? 1 : 0);
+    oval(d,cx+5,hy+1,8,6); oval(h,cx+5,hy,8,5.5);
+    for (const lado of [-1,1]) {
+      const ex = cx + (lado === -1 ? -1 : 8), ey = cy - 4;
+      const ceja = ey - 1 + (an === 'idle' && lado === -1 && resopla < 0 ? 1 : 0);
+      trazo(t,ex-lado,ceja+(f===4 ? 1 : 0),ex+lado*3,ceja+(f===1 ? 1 : 0),2);
+      trazo(r,ex+lado,ceja-2,ex+lado*2,ceja-3);
+      if (!f || f === 4) bordado(ex-2,ey,{t,n,w,g},'.ttt.','twwtt','tnntt','tnntt','.ngn.');
+      else eye(p,ex,ey,f,4);
     }
-    for (let i = 0; i < 5; i++) p.poly([[hx - 9 + i * 2, hy - 7 + i * .5], [hx - 7 + i * 2, hy - 12 + i], [hx - 5 + i * 2, hy - 7]], R.dfur); // crin
-    p.poly([[hx + 5, hy - 7], [hx + 7, hy - 14], [hx + 10, hy - 6]], R.fur); p.poly([[hx + 6, hy - 7], [hx + 7, hy - 11], [hx + 9, hy - 7]], R.ear[3], { flat: 1 });
-    p.ell(hx + 9, hy + 3, 5.2, 4.2, R.snout); p.rr(hx + 8, hy + 2, 1.5, 2, .5, R.snout[0], { flat: 1 }); p.rr(hx + 11, hy + 2, 1.5, 2, .5, R.snout[0], { flat: 1 });
-    p.cap(hx + 5, hy + 6, hx + 6, hy + 3, 1.2, R.tusk); p.cap(hx + 13, hy + 6, hx + 14, hy + 3, 1.1, R.tusk);
-    eye(p, hx + 3, hy - 3, q.face); if (!q.face) p.line(hx + 2, hy - 5, hx + 5, hy - 4, R.dfur[0]);
-    p.set(hx + 1, hy + 2, [235, 130, 130]); p.set(hx + 2, hy + 2, [235, 130, 130]);
+    trazo(e,cx-4,cy+3,cx-2,cy+3);
+    trazo(s,cx-6,cy+5,cx-4,cy+7);
+    trazo(h,cx-5,cy+3,cx-3,cy+4);
+    const hocico = {a,d,s,r,h,t,n,m,v,w,e,j};
+    if (f===2 || f===4) bordado(cx+2,hy+2,hocico,'aaaaaaa','.attea.','..aeea.');
+    else trazo(a,cx+3,hy+3,cx+8,hy+(f===1?4:2));
+    bordado(cx+4,hy-4,hocico,'..aaaaaaa..','.ajhjjjjja.','ajjjjjjjjea','ajeaajeaaea','aeeateeaeea','aeeeeeeeesa','.dsssssssd.','...aaaaa...');
+    bordado(cx-4,hy-3,hocico,'at....','awt...','awta..','awhha.','avhhva','.avvva','..aaa.');
+    bordado(cx+12,hy-3,hocico,'...a.','..awa','..awa','.awva','awhv.','ava..','aa...');
     // Yari rígida. Punta, ángulo y vuelo de la cinta en cada pose.
     // Las dos pezuñas se calculan desde el asta, nunca al revés.
-    const pulso = Math.sin(fase), alza = -(q.armD || 0);
-    let tx = X + 28, ty = G - 24 + b + pulso - alza * 7, ang = -.29 + .035 * pulso - alza * .24;
+    const alza = -(q.armD || 0);
+    let tx = X + 28, ty = G - 24 + vaiven + pulso - alza * 7, ang = -.29 + .025 * Math.sin(fase-.6) - alza * .24;
     let cinta = 4 + Math.round(1.5 * pulso);
     switch (q.an) {
       case 'wind': tx = X + 17; ty = G - 21; ang = -.1; cinta = 7; break;
       case 'strike': tx = X + 35; ty = G - 22; ang = -.035; cinta = 1; break;
       case 'follow': tx = X + 31; ty = G - 16; ang = .1; cinta = 5; break;
-      case 'run': tx = X + 30 + s * 2; ty = G - 24 + b + s * 2; ang = -.24 + s * .06; cinta = 2 + s; break;
+      case 'run': tx = X + 30 + paso * 2; ty = G - 24 + vaiven + paso * 2; ang = -.24 + paso * .06; cinta = 2 + paso; break;
       case 'cast': tx = X + 31; ty = G - 48; ang = -1.1; break;
-      case 'win': tx = X + 27 + q.i * 2; ty = G - 50 + b; ang = -1.32 + q.i * .06; break;
+      case 'win': tx = X + 27 + q.i * 2; ty = G - 50 + vaiven; ang = -1.32 + q.i * .06; break;
       case 'hurt': tx = X + 20; ty = G - 8; ang = .25; break;
-      case 'ko': tx = X + 25; ty = G - 3; ang = .23; break;
+      case 'ko': tx = X + 25; ty = G - 3; ang = .23; cinta = 2; break;
     }
     const cs = Math.cos(ang), sn = Math.sin(ang);
     const asta = (d, lado = 0) => [tx - cs * d - sn * lado, ty - sn * d + cs * lado];
-    const WD = ramp('#965537'), ST = ramp('#a0c4dd');
-    const brazo = (lado, d) => {
-      const [x, y] = asta(d), hombro = X + l + lado * 5;
-      const codo = lado < 0 ? x - 3 : (x + hombro) / 2;
-      const bajo = Math.min(G - 11, Math.max(G - 21 + b, y + (golpe ? 0 : 2)));
-      p.cap(hombro, G - 23 + b, codo, bajo, 3.1, R.gi);
-      p.cap(codo, bajo, x, y, 2.8, R.gi);
-      p.line(x - 2, y + 2, x, y + 3, R.belt[2]);
+    const mano = (px,py) => bordado(px-3,py-3,{t,n,m,v,l},'.tttt.','tmmlmt','tmvnmt','tmnnnt','tnnmnt','.tttt.');
+    const brazo = (lado,d) => {
+      const [px,py] = asta(d), sx = x + lado*7, sy = y - 1 + resopla;
+      const ex = lado < 0 ? px - 4 : (px+sx)/2, ey = Math.min(G-11, Math.max(y+4, py+(golpe?1:3)));
+      tramo(n,sx,sy,ex,ey,4.4,4); tramo(n,ex,ey,px,py,4,3.4);
+      tramo(l,sx,sy-1,ex,ey-1,3.8,3.3); tramo(v,ex,ey-1,px,py-1,3.3,3);
+      tramo(w,sx-1,sy-2,ex-1,ey-2,2.5,2);
+      trazo(l,sx-2,sy+1,sx,sy+2); trazo(v,sx-1,sy+2,sx,sy+3);
+      tramo(w,ex-1,ey-2,px,py-2,2,1.5);
+      const wx = px*.6+ex*.4, wy = py*.6+ey*.4;
+      oval(b,wx,wy,3.3,3.8); oval(c,wx,wy-1,3.3,2.7); trazo(g,wx-2,wy-2,wx,wy-2);
     };
-    // Al levantar el arma desliza la pezuña delantera hacia la base
-    // y apoya la otra en el cinturón para no cruzar la cara.
-    const agarre = vertical ? [24] : [18, 29];
-    brazo(1, agarre[0]);
+    // Al saludar sostiene la lanza con una mano y se lleva la otra a la cadera.
+    const agarre = vertical ? [24] : [18,29];
+    brazo(1,agarre[0]);
     if (vertical) {
-      p.cap(X - 5, G - 23 + b, X - 10, G - 17 + b, 3, R.gi);
-      p.cap(X - 10, G - 17 + b, X - 5, G - 14 + b, 2.7, R.gi);
-      p.ell(X - 5, G - 14 + b, 2.8, 2.5, R.hoof);
-    } else brazo(-1, 29);
-    // Madera lacada, regatón de latón y hoja de dos biseles.
-    p.line(...asta(44), ...asta(8), WD[0], 2);
-    p.line(...asta(44), ...asta(8), WD[4]);
-    for (const d of [43, 12, 10]) p.line(...asta(d, -1), ...asta(d, 2), R.gold[3]);
-    p.poly([asta(10), asta(7, -3), asta(0), asta(7, 3)], ST);
-    p.poly([asta(9), asta(7, 3), asta(0)], ST[1], { flat: 1 });
-    p.line(...asta(9), ...asta(0), WH);
-    p.line(...asta(11), ...asta(15, cinta), R.belt[1], 2);
-    p.line(...asta(11), ...asta(15, cinta), R.belt[4]);
-    for (const d of agarre) {
-      const [x, y] = asta(d);
-      p.ell(x, y, 2.8, 2.7, R.hoof);
-      p.line(x - 1, y - 1, x, y - 1, R.hoof[4]);
+      tramo(n,x-7,y-1,x-13,y+4,4.6,3.9); tramo(n,x-13,y+4,x-8,y+7,4);
+      tramo(v,x-7,y-2,x-13,y+3,3.6); tramo(w,x-8,y-3,x-13,y+2,2.7);
+      tramo(c,x-12,y+4,x-10,y+6,2.9); mano(x-7,y+6);
+    } else brazo(-1,agarre[1]);
+    // Sode de tres placas y cordón dorado en el hombro que queda a la vista.
+    bordado(x-13,y-5+resopla,{t,b,u,c,g,o,w},
+      '..tttttt.', '.tcguwucb','tucucccbb','tcgggggot','tbbbbbbtt',
+      'tucucucbt','tcgggggot','.tbbbbbt.');
+    // Regatón de latón y bisel de acero frío. El cordón rojo cae desde la virola.
+    trazo(t,...asta(44),...asta(7),3);
+    trazo(s,...asta(44),...asta(8),2); trazo(a,...asta(44),...asta(8));
+    trazo(r,...asta(40,-.6),...asta(33,-.6)); trazo(o,...asta(25,-.6),...asta(20,-.6));
+    for (const i of [43,13,10]) {
+      trazo(o,...asta(i,-1),...asta(i,1),2); trazo(g,...asta(i,-1),...asta(i));
     }
+    pieza(n,asta(11),asta(8,-3.6),asta(0),asta(8,3.6));
+    pieza(HX('#85d4ee'),asta(10),asta(8,-2.6),asta(0));
+    pieza(HX('#5371a6'),asta(10),asta(8,2.6),asta(0));
+    trazo(w,...asta(9),...asta(0));
+    trazo(w,...asta(8,-1),...asta(7,-1));
+    pieza(b,asta(11),asta(15,cinta),asta(16,cinta+4),asta(14,cinta+2),asta(12,cinta+3),asta(12,cinta));
+    trazo(c,...asta(11),...asta(14,cinta+1),2); trazo(u,...asta(11),...asta(13,cinta));
+    trazo(g,...asta(11,-1),...asta(11,1));
+    for (const i of agarre) mano(...asta(i));
   };
 
   // HONGO SOMBRA: sombrero morado con lunares rosados, cuerpo oscuro y ojos que brillan
-  C.hongo = (p, q) => { const R = { cap: ramp('#9a52d8'), spot: ramp('#ff9ae0'), body: ramp('#8a7aa8', ['#2a1f55', .2]), gill: ramp('#e8d8f0', ['#2a1f55', .25]), glow: [255, 214, 120] };
-    const X = GX, G = GY, b = q.bob, l = q.lean || 0, s = q.step || 0, sq = q.squash || 0;
-    p.ell(X - 4 - s * 3, G - 2, 4, 2.6, R.body); p.cap(X - 7 + l, G - 15 + b, X - 11 + l, G - 10 + b, 2, R.body);
-    p.rr(X - 7 + l * .5, G - 23 + b + sq, 14, 21 - sq, 6, R.body);
-    p.ell(X + 4 + s * 3, G - 2, 4, 2.6, R.body);
-    // ojos que brillan y boca
-    const ey = G - 16 + b; if (q.face === 1) { p.line(X - 3 + l, ey, X - 1 + l, ey + 1, R.glow); p.line(X + 2 + l, ey, X + 4 + l, ey + 1, R.glow); }
-    else { const D = [34, 18, 46]; p.rr(X - 4 + l, ey - 2, 4, 5, 1, D, { flat: 1 }); p.rr(X + 1 + l, ey - 2, 4, 5, 1, D, { flat: 1 }); p.rr(X - 3 + l, ey - 1, 2, 3, 0, R.glow, { flat: 1 }); p.rr(X + 2 + l, ey - 1, 2, 3, 0, R.glow, { flat: 1 }); p.set(X - 3 + l, ey - 1, [255, 255, 230]); p.set(X + 2 + l, ey - 1, [255, 255, 230]); p.line(X - 5 + l, ey - 4, X - 1 + l, ey - 3, D); p.line(X + 1 + l, ey - 3, X + 5 + l, ey - 4, D); }
-    p.rr(X - 2 + l, ey + 4, 5, 2, 1, [34, 12, 30], { flat: 1 }); p.set(X - 1 + l, ey + 4, [250, 246, 236]); p.set(X + 1 + l, ey + 4, [250, 246, 236]);
-    p.cap(X + 6 + l, G - 15 + b, X + 10 + l + Math.cos(q.arm || 1) * 3, G - 10 + b + Math.sin(q.arm || 1) * 2, 2, R.body);
-    if (q.face === 3) {
-      for (const dx of [-4, 1]) p.rr(X + dx + l, ey - 2, 4, 5, 1, R.body);
-      p.line(X - 4 + l, ey, X - 1 + l, ey, R.glow);
-      p.line(X + 1 + l, ey, X + 4 + l, ey, R.glow);
+  C.hongo = (p, q) => {
+    const capa = ramp('#9242dd'), lunar = ramp('#ffadcd'), pie = ramp('#6d529e');
+    const piel = ramp('#aa83cc'), laminas = ramp('#ffaca8'), oro = ramp('#ffae42');
+    const X = GX, G = GY, l = q.lean || 0, s = q.step || 0;
+    const quieto = q.an === 'idle' || q.an === 'fidget';
+    const b = quieto ? [0,-1,-1,-1,0,1,1,0][q.i || 0] : q.bob;
+    const eco = quieto ? Math.round(Math.sin(q.sway || 0) * 1.6) : 0;
+    const saluda = q.an === 'fidget' ? Math.round(-(q.armD || 0) * 5) : 0;
+    const x = X + l, y = G - 17 + b;
+    for (const k of [-1,1]) {
+      const fx = X + k * (5 + s * 3);
+      p.cap(X + k * 4, y + 7, fx, G - 3, 3, pie);
+      p.ell(fx, G - 2.5, 4, 2.5, pie);
+      p.line(fx - 2, G - 4, fx, G - 4, piel[4]);
     }
-    // sombrero
-    const cy = G - 27 + b + sq * 1.5, cw = 16.5 + sq * .7;
-    p.ell(X + l * 1.2, cy + 2, cw - 2, 3.5, R.gill, { flat: 0 });
-    p.ell(X + l * 1.2, cy, cw, 10 - sq * .5, R.cap, { clip: (x, y) => y < cy + 2 });
-    for (let i = -2; i <= 2; i++) p.line(X + l * 1.2 + i * 5, cy + 2, X + l * 1.2 + i * 4, cy + 4, R.gill[0]);
-    [[-8, -3, 2.6], [-1, -7, 3], [6, -4, 2.6], [11, 0, 1.8], [-12, 0, 1.6], [2, -1, 1.6]].forEach(([dx, dy, r]) => p.ell(X + l * 1.2 + dx, cy + dy, r, r * .8, R.spot));
-    p.line(X - 12 + l, cy, X - 7 + l, cy - 5, [255, 214, 213]);
-    for (let i = -1; i <= 1; i++) p.ell(X + i * 10 + l, cy + 3, 1.5, 1.5, R.spot);
+    p.cap(x - 6, y, x - 11, y + 4 - eco, 2.7, pie);
+    p.rr(x - 8, y - 9, 17, 21, 7, piel);
+    p.ell(x, y + 7, 7, 3, pie, { b: -.22 });
+    p.line(x - 4, y + 8, x + 5, y + 8, laminas[4]);
+    p.ell(x + 2, y + 8, 2, 2, oro);
+    // Máscara de sombra y dos pequeños colmillos.
+    p.rr(x - 6, y - 4, 14, 8, 3, [44,21,73], { flat:1 });
+    for (const dx of [-4,3]) {
+      if (q.face === 1 || q.face === 3) p.line(x + dx, y, x + dx + 2, y + (q.face === 1 ? 1 : 0), WH);
+      else {
+        p.rr(x + dx, y - 2, 3, 5, 1, oro);
+        p.line(x + dx, y - 1, x + dx + 1, y - 1, WH);
+        p.set(x + dx + 1, y, EYE);
+        if (q.face === 4) p.line(x + dx - 1, y - 3, x + dx + 2, y - 1, EYE);
+      }
+    }
+    p.rr(x - 2, y + 3, 6, q.face === 2 ? 4 : 3, 1, EYE, {flat:1});
+    p.set(x - 1, y + 3, WH); p.set(x + 2, y + 3, WH);
+    const ax = x + 12 + (q.an === 'strike' ? 4 : 0), ay = y + 3 + eco - saluda;
+    p.cap(x + 7, y + 1, ax, ay, 2.5, pie); p.ell(ax, ay, 2.5, 2.5, piel);
+    // Sombrero firme, inclinado por el tallo. La borla sigue el movimiento un cuadro después.
+    const cx = x + eco, cy = y - 12 + (q.an === 'wind' ? 2 : 0);
+    p.ell(cx, cy + 3, 17, 4, laminas);
+    for (let k = -3; k <= 3; k++) p.line(cx + k * 5, cy + 2, cx + k * 4, cy + 5, laminas[0]);
+    p.ell(cx, cy, 18, 12, capa, {clip: (xx,yy) => yy < cy + 3});
+    p.line(cx - 15, cy + 2, cx + 15, cy + 2, capa[0]);
+    p.line(cx - 14, cy + 1, cx + 4, cy + 1, lunar[4]);
+    for (const [dx,dy,r] of [[-10,-4,3.2],[-2,-8,3],[7,-5,3.4],[13,-1,2],[-3,-2,1.6]]) {
+      p.ell(cx + dx, cy + dy, r, r * .8, lunar);
+      p.set(cx + dx - 1, cy + dy - 1, WH);
+    }
+    p.line(cx - 13, cy - 5, cx - 8, cy - 9, WH);
+    const borla = cx - 14 + (quieto ? Math.round(Math.cos(q.sway || 0)*2) : 0);
+    p.line(cx - 14, cy + 2, borla, cy + 7, oro[3]);
+    p.ell(borla, cy + 8, 2, 2.5, oro);
   };
 
   // JAGUAR SIN NOMBRE: jaguar con lianas y flores; las sombras lo tiñen de violeta
-  C.jagu = (p, q) => { const E2 = K.rpgPx; if (E2.paintCat4) { const T = ['#2a1f55', .5]; const R = { fur: ramp('#e0a83a', T), belly: ramp('#f6e2b4', T), spot: ramp('#3a2418', T), nose: ramp('#d87a7a', T) }; const V = ramp('#3fa04a', T), FL = ramp('#f8d84a');
-      return E2.paintCat4(p, q, GX - 2, GY, { R, ear: 9, snout: 3.8, eye: [255, 226, 110], spots: [[-12, -20], [-7, -22], [-2, -21], [3, -22], [8, -21], [-9, -16], [0, -17], [6, -17], [12, -19]],
+  C.jagu = (p, q) => { const E2 = K.rpgPx; if (E2.paintCat4) { const T = ['#2a1f55', .19]; const R = { fur: ramp('#e0a83a', T), belly: ramp('#f6e2b4', T), spot: ramp('#3a2418', T), nose: ramp('#d87a7a', T) }; const V = ramp('#4cba82', T), FL = ramp('#f8d84a');
+      return E2.paintCat4(p, q, GX - 2, GY, { R, jaguar: true, ear: 9, snout: 3.8, eye: [255, 226, 110], spots: [[-12, -20], [-7, -22], [-2, -21], [3, -22], [8, -21], [-9, -16], [0, -17], [6, -17], [12, -19]],
         extra: (p, q, X, G, hx, hy, b) => { for (let i = 0; i < 12; i++) { const x = X - 12 + i * 2.2, y = G - 24 + b + Math.sin(i * .9) * 1.6; if (p.a(x, y + 1)) p.set(x, y, V[i % 2 ? 2 : 3]); } p.cap(X + 6, G - 24 + b, X + 12, G - 19 + b, 1.1, V);
-          [[X - 10, G - 25 + b], [X + 13, G - 20 + b], [hx - 6, hy - 6]].forEach(([fx, fy]) => { for (let k = 0; k < 5; k++) { const a = k * 1.256; p.set(fx + Math.round(Math.cos(a) * 1.6), fy + Math.round(Math.sin(a) * 1.6), FL[3]); } p.set(fx, fy, [255, 150, 60]); }); } }); }
+          p.line(X - 11, G - 24 + b, X + 4, G - 23 + b, V[1]);
+          p.cap(X + 10, G - 22 + b, X + 14, G - 16 + b, 1.4, V);
+          p.ell(X - 5, G - 26 + b, 3, 1.5, V);
+          [[X - 10, G - 25 + b], [X + 13, G - 18 + b], [hx - 6, hy - 5]].forEach(([fx, fy]) => { for (let k = 0; k < 5; k++) { const a = k * 1.256; p.set(fx + Math.round(Math.cos(a) * 1.6), fy + Math.round(Math.sin(a) * 1.6), FL[3]); } p.set(fx, fy, [255, 150, 60]); }); } }); }
     const T = ['#2a1f55', .58]; const R = { fur: ramp('#d9a23a', T), belly: ramp('#f2dcae', T), spot: ramp('#4a2a20', T), vine: ramp('#3f9a4a', T), flower: ramp('#f5d24a', ['#3a2a70', .35]), glow: [255, 236, 120], nose: ramp('#e7a39a', T) };
     const X = GX - 2, G = GY, b = q.bob, l = q.lean || 0, s = q.step || 0;
     // cola
@@ -413,7 +867,19 @@
       const w = document.createElement('canvas'); w.width = FW; w.height = FH; const g = w.getContext('2d'); g.drawImage(cv, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, FW, FH); out[an].push({ cv, white: w }); } }
     return (SPR[id] = out); };
   // retrato (cabeza) para el HUD
-  const portraitOf = (id) => { const s = sprite(id).idle[0].cv; const c = document.createElement('canvas'); c.width = 26; c.height = 24; const g = c.getContext('2d'); const off = { kaito: [GX - 11, GY - 52], zumian: [GX - 9, GY - 50], ino: [GX - 9, GY - 52] }[id] || [GX - 13, GY - 40]; g.drawImage(s, off[0], off[1], 26, 24, 0, 0, 26, 24); return c; };
+  const portraitOf = id => {
+    const s = sprite(id).idle[0].cv, c = document.createElement('canvas');
+    c.width = 26; c.height = 24;
+    const g = c.getContext('2d');
+    // Dejar aire para el kabuto, el chonmage y las orejas, sin deformar la cara.
+    const cabeza = { kaito: [18, 0, 36], zumian: [18, 5, 36], ino: [19, 8, 34] }[id];
+    if (cabeza) {
+      const [x, y, lado] = cabeza;
+      g.imageSmoothingEnabled = false;
+      g.drawImage(s, x, y, lado, lado, 1, 0, 24, 24);
+    } else g.drawImage(s, GX - 13, GY - 40, 26, 24, 0, 0, 26, 24);
+    return c;
+  };
 
   // ------------------------------------------------------------------ fondo: Bosque de cedros al atardecer
   const sceneBosque = (W, H, gy) => { const PAD = 90, WW = W + PAD * 2; const L = [];
@@ -482,6 +948,7 @@
   let AC = null; const ac = () => { if (!AC) try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } return AC; };
   const tone = (f, d, type = 'square', v = .06, slide = 0) => { const a = ac(); if (!a) return; const o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.setValueAtTime(f, a.currentTime); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f * slide), a.currentTime + d); g.gain.setValueAtTime(v, a.currentTime); g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + d); o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + d); };
   const noise = (d, v = .08, hp = 800) => { const a = ac(); if (!a) return; const n = a.createBufferSource(), b = a.createBuffer(1, a.sampleRate * d, a.sampleRate), ch = b.getChannelData(0); for (let i = 0; i < ch.length; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / ch.length); n.buffer = b; const f = a.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp; const g = a.createGain(); g.gain.value = v; n.connect(f); f.connect(g); g.connect(a.destination); n.start(); };
+  const { setTimeout } = K.rpgPausa;
   const SX = { slash: () => { noise(.12, .09, 2500); tone(900, .08, 'triangle', .04, .5); }, hit: (big) => { noise(.15, big ? .16 : .1, 300); tone(big ? 110 : 160, .14, 'square', .07, .4); }, step: () => noise(.03, .025, 1500), sel: () => { tone(660, .05, 'square', .035); setTimeout(() => tone(990, .06, 'square', .03), 45); }, ok: () => { tone(784, .07, 'square', .04); setTimeout(() => tone(1175, .1, 'square', .04), 70); }, ko: () => tone(300, .5, 'sawtooth', .05, .2), win: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, .18, 'square', .045), i * 110)), guard: () => { tone(1400, .12, 'triangle', .05, .7); }, spore: () => noise(.3, .05, 1200) };
 
   K.rpgPx = { sprite, Px, ramp, HX, mix, clamp, rnd, hash, sr, BAYER, C, POSES, ANIMS, FW, FH, GX, GY, eyeX, portraitOf, sceneBosque, drawNum, SX, tone, noise, ac };

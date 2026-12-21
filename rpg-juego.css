@@ -122,3 +122,34 @@
  .rj-menu{flex-direction:row;align-items:center;gap:15px;padding-block:12px}
  .rj-menu .rj-btns{max-height:90vh;align-self:center}
 }
+
+/* Un acceso siempre disponible. En escenas deja libre el botón Saltar. */
+.rj-mbtn[hidden]{display:none}
+.rj-mbtn{z-index:9550;touch-action:manipulation}
+body:has(.px-root,.ce-root,.pm-talk,.pm-rew,.pm-say.on) .rj-mbtn{bottom:auto;top:max(9px,env(safe-area-inset-top));width:50px;height:48px;gap:3px;left:max(9px,env(safe-area-inset-left))}
+body:has(.px-root) .rj-mbtn{left:auto;right:max(9px,env(safe-area-inset-right))}
+body:has(.px-root,.ce-root,.pm-talk,.pm-rew,.pm-say.on) .rj-mbtn i{width:18px;height:2px}
+.rj-guardar{z-index:9580;background:rgba(11,7,26,.74)}
+.rj-guardar .rj-panel{box-sizing:border-box;width:min(438px,94vw);max-height:91vh;padding:20px 22px 24px;overscroll-behavior:contain}
+.rj-guardar .rj-sub{font-weight:700;margin:0 0 5px;color:#ffdeb2}
+.rj-guardar .rj-item{min-height:56px;flex-shrink:0;padding:8px 14px}
+.rj-guardar .rj-item small{opacity:.96;color:#e6d8ff}
+.rj-guardar .rj-item b{font-size:17px}
+.rj-guardar [data-k="save"],.rj-manual{background:linear-gradient(#20505c,#152845);color:#bdfff4;box-shadow:inset 0 0 0 2px #52afa4,0 4px #100920}
+.rj-guardar .rj-listo small{color:#86ffcb}
+.rj-guardar .rj-error small{color:#ffb399}
+.rj-guardar [data-k="back"]{background:linear-gradient(#fcdf94,#e5a832);color:#291223}
+.rj-guardar [data-k="back"] small{color:#4b2632}
+.rj-guardar .rj-item:focus{outline:3px solid #fff4c1;outline-offset:1px}
+.rj-guardar ~ .rj-options{z-index:9590}
+.rj-menu:has(.rj-manual) .rj-btns{overflow:auto;min-height:130px;padding:6px 10px 12px;box-sizing:border-box}
+@media(max-width:485px){
+ body:has(.px-root) .rj-mbtn{width:44px;height:44px;right:max(5px,env(safe-area-inset-right))}
+ body:has(.rj-mbtn) .px-turn:not(:empty){width:min(320px,100vw - 110px)}
+ .rj-guardar .rj-panel{padding:16px}
+}
+@media(max-height:510px){
+ .rj-guardar .rj-panel{padding:13px 18px 18px;gap:7px}
+ .rj-guardar .rj-sub{margin:0;font-size:12px}
+ .rj-guardar .rj-item{min-height:46px;padding:4px 12px}
+}

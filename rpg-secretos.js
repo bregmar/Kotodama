@@ -129,7 +129,8 @@
   // ------------------------------------------------------------------ ciudades y templos por dentro
   reg('hoshimura', [
     cofre('cofre-casa-hoshi', 834, 560, [1, 2, 3], 'hoshimura', 'Cofre detrás de la casa', { ryo: 250, xp: 30 }, 'Detrás de la casa, donde nadie mira, alguien escondió un cofre.'),
-    { id: 'jizo-hoshi', tapado: true, x: 186, y: 632, cara: 1, spr: () => M().MINI.hokora(), name: 'Jizō olvidado', label: 'Rezar', once: true, when: () => !done('jizo-hoshi'),
+    // Tras la casa de los Aoki, fuera de sus cimientos y bajo la silueta del tejado de frente.
+    { id: 'jizo-hoshi', tapado: true, x: 260, y: 531, cara: 1, spr: () => M().MINI.hokora(), name: 'Jizō olvidado', label: 'Rezar', once: true, when: () => !done('jizo-hoshi'),
       talk: async (sayF, h, hecho, A) => { await say(A, '', 'Un jizō cubierto de musgo. Nadie lo veía porque la casa lo tapaba.'); await say(A, 'Kaito', 'Gracias por cuidar el camino, jizō-sama.'); await A.cofre('sec-jizo-hoshi', { xp: 80, om: 'inochi2' }, 'El jizō te regala un omamori de vida.'); hecho(); } },
     pagina(3, 180, 292, [1, 2, 3], 'hoshimura'),
     pagina(7, 692, 312, [1, 3], 'hoshimura'),

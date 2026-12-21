@@ -5,6 +5,8 @@
 // abren a escala normal para recorrerlas (rpg-mapa-ciudad.js). Usa el pintor K.rpgPx (rpg-pixel.js).
 // K.rpgMapa.open(opts) → promesa que se cumple al salir. opts: { lugar:'hoshimura'|'gion'..., battle(o)→promesa{win} }
 (function () {
+  const { requestAnimationFrame, cancelAnimationFrame, performance, setTimeout, clearTimeout } = window.K?.rpgPausa || window;
+  const pausada = () => !!window.K?.rpgPausa?.pausada;
   const K = window.K || (window.K = {});
   const RP = () => K.rpgPx;
   // ------------------------------------------------------------------ utilidades
@@ -232,6 +234,14 @@
     return q && { x: q.x, y: q.y + (q.dy || 8) };
   };
 
+  K.rpgMapa.nombreSecreto = id => {
+    for (const [scene, list] of Object.entries(SECRETS)) {
+      const q = list.find(q => q.id === id);
+      if (q) return { name: q.name, scene, label: q.label };
+    }
+    return null;
+  };
+
   const genWorld = (onStep) => {
     const N = WW * WH; const T = new Uint8Array(N), RD = new Uint8Array(N);
     // campo de deformación (bordes orgánicos) a cada 8 px
@@ -396,13 +406,14 @@
     // la pierna contraria. Los fotogramas se preparan una sola vez.
     if (id === 'kaito') {
       const walk = Array.from({ length: 12 }, (_, i) => {
-        const ph = i * Math.PI / 6, step = Math.sin(ph);
-        return mk({ bob: -Math.round(1.5 * Math.cos(ph) ** 2), step, lean: 1,
-          arm: .95 + step * .42, sway: ph - .35 }, glow);
+        const ph = i * Math.PI / 6;
+        return mk({ an: 'walk', i, bob: -Math.round(1.5 * Math.sin(ph) ** 2), lean: 1, sway: ph - .35 }, glow);
       });
-      const idle = Array.from({ length: 8 }, (_, i) => mk({
-        bob: i >= 3 && i <= 5 ? 1 : 0, sway: i * Math.PI / 4, arm: .95
-      }, glow));
+      const respira = (i, face = 0) => mk({ an: 'idle', i, face, sway: i * Math.PI / 4 }, glow);
+      const ciclo = Array.from({ length: 8 }, (_, i) => respira(i));
+      // Dos respiraciones y un parpadeo. Solo hace falta pintar un cuadro más.
+      const idle = ciclo.concat(ciclo);
+      idle[13] = respira(5, 3);
       return (HERO[id] = { walk, idle });
     }
     const out = { walk: Array.from({ length: 8 }, (_, i) => { const ph = i / 8 * Math.PI * 2; return mk({ bob: Math.abs(Math.sin(ph)) > .7 ? -1 : 0, step: Math.sin(ph) * .9, lean: 1, arm: .9 + Math.sin(ph) * .4, sway: ph }, glow); }), idle: Array.from({ length: 4 }, (_, i) => mk({ bob: [0, 0, 1, 1][i], sway: i * 1.57 }, glow)) };
@@ -428,13 +439,15 @@
     const fxc = document.createElement('canvas'); fxc.className = 'pm-cv pm-fx'; root.appendChild(fxc); const fg = fxc.getContext('2d');
     root.insertAdjacentHTML('beforeend', `<div class="pm-load"><b>Kotodama</b><small>Pintando el mundo…</small><i></i></div>
       <div class="pm-hud"><div class="pm-zone"><small></small><b></b></div>
-      <div class="pm-mini"><canvas></canvas><div class="pm-ring"><span class="n">N</span><span class="e">E</span><span class="s">S</span><span class="o">O</span><i class="pm-needle"></i><i class="pm-needle pm-n2"></i></div><div class="pm-goal"><div class="pm-g1"><small>Objetivo principal</small><b></b><p></p><em></em></div><div class="pm-g2"><small>Encargo elegido</small><b></b><p></p><em></em></div></div></div><div class="pm-obj"><small>Objetivo</small><b></b><p></p></div>
+      <div class="pm-mini"><canvas></canvas><div class="pm-ring"><span class="n">N</span><span class="e">E</span><span class="s">S</span><span class="o">O</span><i class="pm-needle"></i><i class="pm-needle pm-n2"></i></div></div>
+      <div class="pm-goal"><div class="pm-g2"><small>Encargo</small><em></em><b></b><p></p></div><div class="pm-g1"><small>Historia</small><em></em><b></b><p></p></div></div><div class="pm-obj"><small>Objetivo</small><b></b><p></p></div>
       <div class="pm-stick"><i></i></div><button class="pm-a" aria-label="A"><b>A</b><small></small></button><div class="pm-rot"><button class="pm-rl" aria-label="Girar a la izquierda"><svg viewBox="0 0 40 40"><path d="M30 25 A12 9 0 1 1 25 12" fill="none" stroke="currentColor" stroke-width="4"/><path d="M19 6 L28 11 L21 18 Z" fill="currentColor"/></svg><b>L1</b></button><button class="pm-rr" aria-label="Girar a la derecha"><svg viewBox="0 0 40 40"><path d="M10 25 A12 9 0 1 0 15 12" fill="none" stroke="currentColor" stroke-width="4"/><path d="M21 6 L12 11 L19 18 Z" fill="currentColor"/></svg><b>R1</b></button></div><div class="pm-secret"><small>Secreto</small><b></b></div><button class="pm-exit" aria-label="Salir"><svg viewBox="0 0 20 20"><path d="M5 5 L15 15 M15 5 L5 15" stroke="currentColor" stroke-width="3" stroke-linecap="square"/></svg></button>
       <div class="pm-say"><b></b><p></p><i></i></div><div class="pm-title"><small></small><b></b><em></em></div><div class="pm-kanji"><b></b><small></small></div></div>`);
     const $ = (s) => root.querySelector(s);
     const mcv = $('.pm-mini canvas'), mgc = mcv.getContext('2d'); mcv.width = 120; mcv.height = 120;
     let W = 0, Hh = 0, SC = 1, closed = false, scene = null, mode = 'world';
-    const fit = () => { const dpr = Math.min(3, window.devicePixelRatio || 1), sw = innerWidth, sh = innerHeight; const portrait = sh > sw * 1.1; const target = (portrait ? 250 : 300) * ((scene && scene.zoom ? scene.zoom : 300) / 300); const dev = Math.max(1, Math.round(Math.min(sw, sh) * dpr / target)); W = Math.ceil(sw * dpr / dev); Hh = Math.ceil(sh * dpr / dev); SC = dev / dpr; [cv, fxc].forEach(c => { c.width = W; c.height = Hh; c.style.width = (W * SC) + 'px'; c.style.height = (Hh * SC) + 'px'; }); g.imageSmoothingEnabled = false; fg.imageSmoothingEnabled = false; root.classList.toggle('pm-port', portrait); };
+    let resguardo = null;
+    const fit = () => { resguardo = null; const dpr = Math.min(3, window.devicePixelRatio || 1), sw = innerWidth, sh = innerHeight; const portrait = sh > sw * 1.1; const target = (portrait ? 250 : 300) * ((scene && scene.zoom ? scene.zoom : 300) / 300); const dev = Math.max(1, Math.round(Math.min(sw, sh) * dpr / target)); W = Math.ceil(sw * dpr / dev); Hh = Math.ceil(sh * dpr / dev); SC = dev / dpr; [cv, fxc].forEach(c => { c.width = W; c.height = Hh; c.style.width = (W * SC) + 'px'; c.style.height = (Hh * SC) + 'px'; }); g.imageSmoothingEnabled = false; fg.imageSmoothingEnabled = false; root.classList.toggle('pm-port', portrait); };
     fit(); addEventListener('resize', fit);
     // ---- estado
     const hero = { x: PLACES.hoshimura.x + 10, y: PLACES.hoshimura.y + 30, face: 1, t: 0, moving: 0, fr: heroFrames('kaito'), stride: 0, pace: 0 };
@@ -454,9 +467,9 @@
         }
         const d = Math.hypot(q.x - hero.x, q.y - hero.y);
         if (!ST.secretos[q.id] && d < 230) { ST.secretos[q.id] = 1; save(); secretFound(q); }
-        if (ST.secretos[q.id] === 2 && q.once) continue; out.push({ x: q.x, y: q.y + (q.dy || 8), r: q.r || 20, label: q.label || 'Mirar', talk: q.talk ? (sayF, h) => q.talk(sayF, h, () => { ST.secretos[q.id] = 2; save(); }, API) : null, act: q.act ? async () => { const ok = await q.act(API); if (ok !== false) { ST.secretos[q.id] = 2; save(); } } : null }); } return out; };
+        if (ST.secretos[q.id] === 2 && q.once) continue; out.push({ x: q.x, y: q.y + (q.dy || 8), r: q.r || 20, label: q.label || 'Mirar', talk: q.talk ? (sayF, h) => q.talk(sayF, h, () => { ST.secretos[q.id] = 2; save(); }, API) : null, act: q.act ? () => jugarSecreto(q) : null }); } return out; };
     const turn = (d) => {
-      if (busy || sayOpen || closed) return;
+      if (busy || sayOpen || closed || pausada()) return;
       // Hasta una vuelta completa contando el tramo actual. Un toque inverso
       // anula un paso pendiente sin cortar en seco la animación en curso.
       if (turning()) { view.q = clamp(view.q + d, -3, 3); return; }
@@ -485,7 +498,10 @@
     let wind = 1, zoneName = '', zoneT = 0; const goals = { main: null, side: null }; let aims = { main: null, side: null }, objKey = '';
     // ---- entrada: palanca táctil, teclado y control
     const keys = {}; let stick = null, aPress = 0; const stickEl = $('.pm-stick');
-    const kd = (e) => { keys[e.key.toLowerCase()] = 1; if (e.key === ' ' || e.key === 'Enter' || e.key.toLowerCase() === 'z') { aPress = 1; e.preventDefault(); } if (e.key === 'Escape') close(); if (!e.repeat && (e.key.toLowerCase() === 'e' || e.key === 'PageDown')) turn(1); if (!e.repeat && (e.key.toLowerCase() === 'q' || e.key === 'PageUp')) turn(-1); }; const ku = (e) => { keys[e.key.toLowerCase()] = 0; };
+    const kd = (e) => { if (pausada()) return; keys[e.key.toLowerCase()] = 1; if (e.key === ' ' || e.key === 'Enter' || e.key.toLowerCase() === 'z') { if (!e.repeat && (sayOpen || !busy) && !overlayOpen()) aPress = 1; e.preventDefault(); } if (e.key === 'Escape') close(); if (!e.repeat && (e.key.toLowerCase() === 'e' || e.key === 'PageDown')) turn(1); if (!e.repeat && (e.key.toLowerCase() === 'q' || e.key === 'PageUp')) turn(-1); }; const ku = (e) => { keys[e.key.toLowerCase()] = 0; };
+    // El menú puede cerrar el mapa por código sin dejar pasar toques al juego.
+    const bloquear = e => { if (pausada() && (e.type !== 'click' || e.isTrusted)) e.stopImmediatePropagation(); };
+    for (const t of ['pointerdown', 'pointermove', 'click']) root.addEventListener(t, bloquear, true);
     addEventListener('keydown', kd); addEventListener('keyup', ku);
     cv.addEventListener('pointerdown', (e) => { ac(); windStart(); if (sayOpen) { aPress = 1; return; } stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0 }; stickEl.style.left = e.clientX + 'px'; stickEl.style.top = e.clientY + 'px'; stickEl.classList.add('on'); cv.setPointerCapture(e.pointerId); });
     cv.addEventListener('pointermove', (e) => { if (!stick || e.pointerId !== stick.id) return; let dx = e.clientX - stick.x0, dy = e.clientY - stick.y0; const m = Math.hypot(dx, dy), R = 46; if (m > R) { stick.x0 += dx * (1 - R / m); stick.y0 += dy * (1 - R / m); dx = e.clientX - stick.x0; dy = e.clientY - stick.y0; stickEl.style.left = stick.x0 + 'px'; stickEl.style.top = stick.y0 + 'px'; } stick.dx = dx / R; stick.dy = dy / R; stickEl.firstElementChild.style.transform = `translate(${dx}px,${dy}px)`; });
@@ -496,6 +512,13 @@
     let padA = 0, padR1 = 0, padLeft = 0; const input = () => { let x = 0, y = 0; if (keys.arrowleft || keys.a) x -= 1; if (keys.arrowright || keys.d) x += 1; if (keys.arrowup || keys.w) y -= 1; if (keys.arrowdown || keys.s) y += 1;
       const gps = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; for (const gp of gps) { const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0; if (Math.hypot(ax, ay) > .25) { x += ax; y += ay; } const b = (i) => gp.buttons[i] && gp.buttons[i].pressed; if (b(14)) x -= 1; if (b(15)) x += 1; if (b(12)) y -= 1; if (b(13)) y += 1; }
       if (stick) { x += stick.dx; y += stick.dy; } const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } return { x, y, m: Math.min(1, m) }; };
+    const soltarEntrada = () => {
+      aPress = 0; padA = padR1 = padLeft = 1;
+      for (const k in keys) keys[k] = 0;
+      if (stick) up({ pointerId: stick.id });
+    };
+    // Consumir el botón que cerró la pausa, también al volver a un diálogo.
+    const dejarPausa = K.rpgPausa?.alVolver?.(soltarEntrada);
     // ---- progreso del mundo: dones, rocas rotas, cofres y lugares visitados (se guarda en el aparato)
     const LS = 'kRpgMapa'; const ST = opts.state ? Object.assign(opts.state, { rotas: opts.state.rotas || {}, cofres: opts.state.cofres || {}, visto: opts.state.visto || {}, secretos: opts.state.secretos || {} }) : (() => { try { return Object.assign({ rotas: {}, cofres: {}, visto: {}, secretos: {} }, JSON.parse(localStorage.getItem(LS) || '{}')); } catch (e) { return { rotas: {}, cofres: {}, visto: {}, secretos: {} }; } })();
     const save = () => { if (!opts.state) try { localStorage.setItem(LS, JSON.stringify(ST)); } catch (e) { } if (opts.onSave) opts.onSave(ST); };
@@ -505,11 +528,53 @@
     const HAB = { roca: 'Fuerza de Zumian', luz: 'Fuego zorro de Hoshi', barca: 'Barca de Kōji', viento: 'Salto del tengu', buceo: 'Burbuja de Ryūjin', nube: 'Nube Shiun' };
     const HINT = { roca: 'Una roca enorme tapa el camino. Haría falta alguien con la fuerza de un luchador de sumo.', luz: 'Una oscuridad espesa se traga el camino. Sin una luz mágica no se ve nada.', barca: 'Un embarcadero viejo. Con una barca se podría llegar a la isla del lago.', viento: 'La grieta es demasiado ancha para saltarla. Quizás con la ayuda del viento…', buceo: 'Un remolino gira en el mar. Algo brilla muy al fondo, pero no se puede respirar ahí abajo.', nube: 'La cima del Fuji. Las nubes pasan muy cerca… si tan solo pudieras subirte a una.' };
     const gateLabel = (g) => can(g.need) ? { roca: 'Romper la roca', luz: 'Encender el fuego zorro', barca: 'Subir a la barca', viento: 'Saltar con el viento', buceo: 'Bucear', nube: 'Llamar a la nube' }[g.need] : 'Mirar';
+    // El origen siempre queda en tierra. Un guardado a mitad de trayecto
+    // incluye el progreso para terminarlo al cargar, sin dejar al héroe en agua.
+    let viaje = null;
+    const trayecto = (tipo, x1, y1, x0 = hero.x, y0 = hero.y, ajuste = 0) =>
+      ({ tipo, x0, y0, x1, y1, ajuste, x: hero.x, y: hero.y, t: 0 });
+    const recorrer = async (v, reanudar = false) => {
+      viaje = v;
+      const nube = v.tipo === 'nube', salto = v.tipo === 'viento';
+      const dx = v.x1 - v.x0, dy = v.y1 - v.y0;
+      const tramo = nube ? Math.min(3200, 600 + Math.hypot(dx, dy) * 1.6) : salto ? 800 : 1800;
+      const total = tramo + (nube ? 1400 : 0), inicio = v.t;
+      hero.ride = salto ? null : v.tipo;
+      const colocar = t => {
+        v.t = t;
+        const ms = t * total, k = nube ? clamp((ms - 700) / tramo, 0, 1) : t;
+        const e = salto ? k : k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        hero.x = v.x0 + dx * e;
+        hero.y = v.y0 + dy * e;
+        if (nube) {
+          hero.alt = 90 * Math.min(1, ms / 700, (total - ms) / 700);
+          if (ms >= 700) hero.face = dx > 0 ? 1 : -1;
+        } else if (salto) hero.jump = Math.sin(t * Math.PI) * 46;
+        else {
+          hero.x += Math.sin(e * Math.PI) * 46;
+          if (Math.random() < .3) PT.push({ x: hero.x + rnd(-20, 20), y: hero.y + 4, vx: rnd(-6, 6), vy: 0, life: .6, c: '#e8f8ff', s: 1, fade: 1 });
+        }
+      };
+      colocar(inicio);
+      if (reanudar) { camTo(true); await iris(true); if (closed) return; }
+      await anim(total * (1 - inicio), k => { colocar(inicio + k * (1 - inicio)); camTo(false); });
+      hero.ride = null; hero.alt = hero.jump = 0; hero.y += v.ajuste;
+      viaje = null;
+    };
     const gateAct = async (g) => { if (!can(g.need)) { await say('', HINT[g.need]); return; } hero.moving = 0;
       if (g.need === 'roca') { await say('Zumian', '¡Déjamelo a mí! ¡Dosukoi!'); SX.battle && noise(.4, .2, 200, 'lowpass'); for (let k = 0; k < 40; k++) PT.push({ x: g.x + rnd(-18, 18), y: g.y - rnd(4, 30), vx: rnd(-90, 90), vy: rnd(-140, -40), gr: 380, life: rnd(.6, 1.1), c: ['#9a8e84', '#6a5e58', '#c8bcae'][k % 3], s: k % 3 ? 2 : 3 }); shakeT = .5; g.done = 1; ST.rotas[g.id] = 1; save(); return; }
       if (g.need === 'luz') { await say('Hoshi', 'Fuego zorro, ¡muéstranos el camino!'); for (let k = 0; k < 30; k++) PT.push({ x: hero.x + rnd(-10, 10), y: hero.y - 40, vx: (g.x - hero.x) * rnd(.8, 1.4), vy: (g.y - hero.y - 20) * rnd(.8, 1.4), life: 1, c: k % 2 ? '#7fd8ff' : '#c8f4ff', s: 2, fade: 1 }); await new Promise(r => setTimeout(r, 700)); g.done = 1; ST.rotas[g.id] = 1; save(); return; }
-      if (g.need === 'barca') { const there = Math.hypot(hero.x - g.to[0], hero.y - g.to[1]) < 60; const from = there ? g.to : [g.x, g.y], to = there ? [g.x, g.y] : g.to; busy = 1; hero.ride = 'barca'; await anim(1800, (k) => { const e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; hero.x = from[0] + (to[0] - from[0]) * e + Math.sin(e * Math.PI) * 46; hero.y = from[1] + (to[1] - from[1]) * e; camTo(false); if (Math.random() < .3) PT.push({ x: hero.x + rnd(-20, 20), y: hero.y + 4, vx: rnd(-6, 6), vy: 0, life: .6, c: '#e8f8ff', s: 1, fade: 1 }); }); hero.ride = null; hero.y += there ? 8 : -6; return; }
-      if (g.need === 'viento') { const d1 = Math.hypot(hero.x - g.a[0], hero.y - g.a[1]), d2 = Math.hypot(hero.x - g.b[0], hero.y - g.b[1]); const to = d1 < d2 ? g.b : g.a, from = [hero.x, hero.y]; hero.face = to[0] > from[0] ? 1 : -1; tone(500, .4, 'triangle', .04, 2.2); noise(.5, .07, 1500); for (let k = 0; k < 4; k++) STREAK.push({ x: hero.x - 60, y: hero.y - 20 - k * 8, t: 0, len: 40, d: 1, cu: true }); await anim(800, (k) => { hero.x = from[0] + (to[0] - from[0]) * k; hero.y = from[1] + (to[1] - from[1]) * k; hero.jump = Math.sin(k * Math.PI) * 46; camTo(false); }); hero.jump = 0; shakeT = .2; return; }
+      if (g.need === 'barca') {
+        const there = Math.hypot(hero.x - g.to[0], hero.y - g.to[1]) < 60;
+        const from = there ? g.to : [g.x, g.y], to = there ? [g.x, g.y] : g.to;
+        return recorrer(trayecto('barca', to[0], to[1], from[0], from[1], there ? 8 : -6));
+      }
+      if (g.need === 'viento') {
+        const to = Math.hypot(hero.x - g.a[0], hero.y - g.a[1]) < Math.hypot(hero.x - g.b[0], hero.y - g.b[1]) ? g.b : g.a;
+        hero.face = to[0] > hero.x ? 1 : -1; tone(500, .4, 'triangle', .04, 2.2); noise(.5, .07, 1500);
+        for (let k = 0; k < 4; k++) STREAK.push({ x: hero.x - 60, y: hero.y - 20 - k * 8, t: 0, len: 40, d: 1, cu: true });
+        await recorrer(trayecto('viento', to[0], to[1])); shakeT = .2; return;
+      }
       if (g.need === 'buceo') { await say('', 'La burbuja de Ryūjin envuelve a Kaito. ¡Al fondo del mar!'); await dive(); await chapter('ryugu'); await iris(true); return; }
       if (g.need === 'nube') { await say('', 'Kaito silba hacia el cielo… ¡la Nube Shiun baja girando!'); hero.ride = 'nube'; await anim(1600, (k) => { hero.alt = k * k * 260; camTo(false); }); await anim(500, (k) => { fg.fillStyle = `rgba(255,250,240,${k})`; fg.fillRect(0, 0, W, Hh); }); await chapter('cielo'); hero.ride = null; hero.alt = 0; await iris(true); return; } };
     const chapter = async (id) => { root.style.visibility = 'hidden'; fg.clearRect(0, 0, W, Hh); try { if (K.rpgM && K.rpgM.enter) await K.rpgM.enter(id); if (opts.onChapter) await opts.onChapter(id); } catch (e) { } root.style.visibility = ''; };
@@ -518,7 +583,10 @@
     // ---- viajar en la nube (después del final): elegir un lugar visitado y volar
     const flyBtn = document.createElement('button'); flyBtn.className = 'pm-fly'; flyBtn.textContent = 'Nube'; root.querySelector('.pm-hud').appendChild(flyBtn);
     const flyList = document.createElement('div'); flyList.className = 'pm-list'; root.querySelector('.pm-hud').appendChild(flyList);
-    const flyTo = async (id) => { const p = PLACES[id]; if (!p) return; busy = 1; hero.ride = 'nube'; SX.enter(); await anim(700, (k) => { hero.alt = k * 90; camTo(false); }); const fx = hero.x, fy = hero.y, tx = p.x + 10, ty = p.y + 36; const d = Math.hypot(tx - fx, ty - fy); hero.face = tx > fx ? 1 : -1; await anim(Math.min(3200, 600 + d * 1.6), (k) => { const e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; hero.x = fx + (tx - fx) * e; hero.y = fy + (ty - fy) * e; camTo(false); }); await anim(700, (k) => { hero.alt = (1 - k) * 90; camTo(false); }); hero.ride = null; hero.alt = 0; busy = 0; };
+    const flyTo = async id => {
+      const p = PLACES[id]; if (!p || pausada()) return;
+      busy = 1; SX.enter(); await recorrer(trayecto('nube', p.x + 10, p.y + 36)); busy = 0;
+    };
     flyBtn.onclick = () => { if (busy && !flyList.classList.contains('on')) return; SX.sel(); const ids = Object.keys(PLACES).filter(k => ST.visto[k]); flyList.innerHTML = '<h3>Viajar en la nube</h3>' + ids.map(k => `<button data-k="${k}">${PLACES[k].name}</button>`).join('') + '<button data-k="">Cancelar</button>'; flyList.classList.add('on'); busy = 1; flyList.querySelectorAll('button').forEach(b => b.onclick = () => { flyList.classList.remove('on'); busy = 0; if (b.dataset.k) flyTo(b.dataset.k); }); };
     // ---- diálogos
     let sayOpen = false; const say = (name, text) => new Promise(res => { const box = $('.pm-say'); box.querySelector('b').textContent = name || ''; const pEl = box.querySelector('p'); pEl.textContent = ''; box.classList.add('on'); sayOpen = true; let i = 0; aPress = 0; const tick = () => { if (closed) return; if (aPress && i < text.length) { aPress = 0; i = text.length; } if (i < text.length) { i++; pEl.textContent = text.slice(0, i); if (i % 3 === 0) SX.talk(); setTimeout(tick, 22); return; } pEl.textContent = text; box.classList.add('done'); const wait = () => { if (closed) return; if (aPress) { aPress = 0; box.classList.remove('on', 'done'); sayOpen = false; SX.sel(); res(); return; } requestAnimationFrame(wait); }; wait(); }; tick(); });
@@ -598,11 +666,20 @@
       const f = set[Math.floor(phase) % set.length]; const fc = a === hero ? a.face : a.face * (Math.cos(view.a) < -.3 ? -1 : 1); const img = fc < 0 ? f.l : f.r; g.globalAlpha = alpha; g.drawImage(img, Math.round(sx - (a === hero && fc < 0 ? 38 : 34)), Math.round(sy - 66)); g.globalAlpha = 1; };
     const shadowAt = (sx, sy, w) => { g.fillStyle = 'rgba(20,16,40,.32)'; for (let j = -2; j <= 2; j++) { const ww = Math.round(w * Math.sqrt(1 - (j / 2.6) ** 2)); g.fillRect(Math.round(sx - ww + 2), Math.round(sy + j), ww * 2, 1); } };
     // ---- bucle
-    const frame = (now) => { if (closed) return; requestAnimationFrame(frame); let dt = Math.min(.05, (now - last) / 1000); last = now; if (!scene || hold) { if (hold) drawHold(); return; } T += dt; wind = windAt(T); if ((T * 10 | 0) % 5 === 0) windSet(wind);
+    let raf = 0, metaT = 0, vueloT = 0, miniT = 0, escenaMeta;
+    const frame = (now) => { if (closed) return; raf = requestAnimationFrame(frame); let dt = Math.min(.05, (now - last) / 1000); last = now; if (!scene || hold) { if (hold) drawHold(); return; } if (pausada()) return;
+      T += dt;
+      // Sin intervalos fuera del reloj del mapa ni tras cerrar una partida.
+      if (T >= metaT || escenaMeta !== scene) { metaT = T + .4; refreshGoal(); }
+      if (T >= vueloT) {
+        vueloT = T + .8; worldScene.W.dark = !can('luz');
+        flyBtn.classList.toggle('on', mode === 'world' && can('volar'));
+      }
+      wind = windAt(T); if ((T * 10 | 0) % 5 === 0) windSet(wind);
       stepView(dt); padPoll(); if (!busy) update(dt); render(dt); };
     // botón A del control: se lee en cada cuadro, también con un diálogo abierto (Mario: «presionar A no avanza la conversación con Taro»).
     // Con el mapa ocupado en otra pantalla (tienda, encargos, pausa) no cuenta, para que al volver no se repita la acción.
-    const padPoll = () => { const gps = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; let a = false; for (const gp of gps) if (gp.buttons[0] && gp.buttons[0].pressed) a = true; if (a && !padA && (sayOpen || !busy) && !overlayOpen()) aPress = 1; padA = a;
+    const padPoll = () => { if (pausada()) return; const gps = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; let a = false; for (const gp of gps) if (gp.buttons[0] && gp.buttons[0].pressed) a = true; if (a && !padA && (sayOpen || !busy) && !overlayOpen()) aPress = 1; padA = a;
       // Los dos hombros giran en sentidos opuestos. R2 conserva su función anterior.
       const right = gps.some(gp => gp.buttons[5]?.pressed);
       const left = gps.some(gp => gp.buttons[4]?.pressed || gp.buttons[7]?.pressed);
@@ -636,17 +713,20 @@
       const rg = scene.regionAt(hero.x, hero.y); if (mode === 'world') { for (const [k, p] of Object.entries(PLACES)) if (!ST.visto[k] && Math.hypot(p.x - hero.x, p.y - hero.y) < 80) { ST.visto[k] = 1; save(); } } else if (!ST.visto[scene.id]) { ST.visto[scene.id] = 1; save(); } if (rg && rg.name !== zoneName) { zoneT += dt; if (zoneT > .7) { zoneShow(rg.name, mode === 'world' ? 'Región' : scene.name); zoneT = 0; } } else zoneT = 0;
       // disparadores (entrar a ciudad, salir, hablar)
       // opts.triggers(id): disparadores extra del juego unido (rpg-juego.js), p. ej. «Capítulo N» en el templo; act() corre con el mapa oculto
-      let extraTr = []; try { if (opts.triggers) extraTr = opts.triggers(mode === 'world' ? 'mundo' : scene.id) || []; } catch (e) { } extraTr = secTriggers().concat(extraTr);
+      let extraTr = []; try { if (opts.triggers) extraTr = opts.triggers(mode === 'world' ? 'mundo' : scene.id) || []; } catch (e) { } extraTr = secTriggers().concat(extraTr, errands);
       let near = null; for (const tr of (scene.triggers || []).concat(extraTr)) { const d = Math.hypot(tr.x - hero.x, (tr.y - hero.y) * 1.4); if (d < (tr.r || 18) + (tr.talk ? 22 : 0)) { near = tr; break; } }
       const aBtn = $('.pm-a'); aBtn.classList.toggle('hint', !!(near && (near.talk || near.act || near.town || near.dungeon || near.gateT))); aBtn.querySelector('small').textContent = near ? near.label || '' : '';
-      if (near && !near.talk && !near.dungeon && (near.town || near.exit) && Math.hypot(near.x - hero.x, near.y - hero.y) < (near.r || 16)) { busy = 1; (near.town ? enterTown(near.town) : exitTown()).then(() => { busy = 0; }); return; }
-      if (aPress) { aPress = 0; if (near && near.act) { busy = 1; hero.moving = 0; const run = async () => { await transBattle(near); root.style.visibility = 'hidden'; fg.clearRect(0, 0, W, Hh); try { await near.act(); } catch (e) { console.warn(e); } if (closed) return; root.style.visibility = ''; refreshGoal(); await iris(true); }; run().then(() => { busy = 0; }); return; } if (near && near.gateT) { busy = 1; gateAct(near.gateT).then(() => { busy = 0; }); return; } if (near && near.talk) { busy = 1; hero.moving = 0; Promise.resolve(near.talk(say, hero)).then(() => { busy = 0; }); return; } if (near && near.dungeon) { busy = 1; enterDungeon(near).then(() => { busy = 0; }); return; } }
+      if (protegerInicio && hero.moving) protegerInicio = false;
+      if (!protegerInicio && near && !near.talk && !near.dungeon && (near.town || near.exit) && Math.hypot(near.x - hero.x, near.y - hero.y) < (near.r || 16)) { busy = 1; (near.town ? enterTown(near.town) : exitTown()).then(() => { busy = 0; }); return; }
+      if (aPress) { aPress = 0; if (near && near.act) { busy = 1; hero.moving = 0; const run = async () => { await transBattle(near); root.style.visibility = 'hidden'; fg.clearRect(0, 0, W, Hh); try { await near.act(); } catch (e) { console.warn(e); } if (closed) return; root.style.visibility = ''; refreshGoal(); await iris(true); }; run().then(() => { busy = 0; }); return; } if (near && near.gateT) { busy = 1; gateAct(near.gateT).then(() => { busy = 0; }); return; } if (near && near.talk) { busy = 1; hero.moving = 0; Promise.resolve().then(() => near.talk(say, hero))
+        .catch(e => console.warn('Conversación interrumpida', e))
+        .finally(() => { soltarEntrada(); busy = 0; if (!closed) refreshGoal(); }); return; } if (near && near.dungeon) { busy = 1; enterDungeon(near).then(() => { busy = 0; }); return; } }
       // enemigos
       if (mode === 'world') { inv = Math.max(0, inv - dt); for (const e of ENS) { if (!e.alive) continue; e.t += dt; const dx = hero.x - e.x, dy = hero.y - e.y, d = Math.hypot(dx, dy); let vx = 0, vy = 0;
-          if (d < 92 && !inv) { if (!e.alert) { e.alert = 1; e.alT = .6; SX.alert(); } const sp2 = 62; vx = dx / d * sp2; vy = dy / d * sp2; }
+          if (d < 92 && !inv && !protegerInicio) { if (!e.alert) { e.alert = 1; e.alT = .6; SX.alert(); } const sp2 = 62; vx = dx / Math.max(1, d) * sp2; vy = dy / Math.max(1, d) * sp2; }
           else { e.alert = 0; e.wt -= dt; if (e.wt <= 0) { e.wt = rnd(1.2, 3); const a = rnd(0, 6.28); e.wx = Math.cos(a) * 22; e.wy = Math.sin(a) * 14; if (Math.hypot(e.x - e.hx, e.y - e.hy) > 60) { e.wx = (e.hx - e.x) * .5; e.wy = (e.hy - e.y) * .5; } if (Math.random() < .35) { e.wx = 0; e.wy = 0; } } vx = e.wx; vy = e.wy; }
           const nx = e.x + vx * dt, ny = e.y + vy * dt; if (!scene.blocked(nx, ny, e.x, e.y)) { e.x = nx; e.y = ny; } e.moving = Math.hypot(vx, vy) > 2; if (Math.abs(vx) > 1) e.face = vx > 0 ? 1 : -1; e.alT = Math.max(0, (e.alT || 0) - dt);
-          if (d < 22 && !inv) { busy = 1; fight(e).then(() => { busy = 0; }); return; } } }
+          if (d < 22 && !inv && !protegerInicio) { busy = 1; fight(e).then(() => { busy = 0; }); return; } } }
       // npcs de la ciudad
       if (scene.update) scene.update(dt, T, hero, PT); };
     const render = (dt) => { const s = scene; shakeT = Math.max(0, shakeT - dt); g.setTransform(1, 0, 0, 1, 0, 0); let shX = 0, shY = 0; if (shakeT > 0) { shX = Math.round(rnd(-3, 3) * shakeT * 4); shY = Math.round(rnd(-2, 2) * shakeT * 4); } g.fillStyle = '#10141e'; g.fillRect(0, 0, W, Hh);
@@ -671,45 +751,70 @@
       const autoFace = (s0, k, fd) => { s0._af = s0._af || {}; if (s0._af[k]) return s0._af[k]; const side = k % 2 === 1, w = side ? Math.max(8, Math.round(fd)) : s0.w, h = s0.h; const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
         if (side) { const cw = Math.round(s0.w * .38); x.drawImage(s0.cv, k === 1 ? s0.w - cw : 0, 0, cw, h, 0, 0, w, h); } else { x.translate(w, 0); x.scale(-1, 1); x.drawImage(s0.cv, 0, 0); x.setTransform(1, 0, 0, 1, 0, 0); }
         x.globalCompositeOperation = 'source-atop'; x.fillStyle = side ? 'rgba(24,14,48,.2)' : 'rgba(24,14,48,.12)'; x.fillRect(0, 0, w, h); return (s0._af[k] = { cv: c, w, h, ax: w / 2, ay: s0.ay }); };
-      // En las casas con alero, las caras incluyen márgenes transparentes.
-      // Prolongamos las vigas hasta la esquina y tendemos una franja del mismo
-      // tejado entre las dos cumbreras para cerrar el hueco de las vistas oblicuas.
-      const joinFaces = (s, left, right) => {
-        const x = left.B[0], y = left.B[1];
-        const z = view.z, h = s.ay - s.alero;
-        const span = Math.min(left.ny, right.ny);
+      // La altura se proyecta en vertical; ambas dimensiones de la planta giran
+      // con el suelo. También en las cuatro paradas, sin sustituir el volumen
+      // por una lámina cuando queda un solo muro de frente.
+      const drawBuilding = (s, G, vis, SW, SE, NW) => {
+        const { fw, fd } = G, z = view.z, roof = s.tejado;
+        const wall = roof ? s.ay - s.alero : 96;
+        const ux = (SE[0] - SW[0]) / fw, uy = (SE[1] - SW[1]) / fw;
+        const vx = (SW[0] - NW[0]) / fd, vy = (SW[1] - NW[1]) / fd;
         g.save();
-        g.globalAlpha = Math.min(1, span * 7);
-        for (const end of [left.A, right.B]) {
-          g.setTransform(end[0] - x, end[1] - y, 0, z, x, y);
-          g.fillStyle = '#492e30';
-          g.fillRect(0, -h - 6, .25, h + 3);
-          g.fillStyle = '#271728';
-          g.fillRect(0, -h - 3, .25, 7);
-          g.fillRect(0, -9, .25, 6);
+        if (s.toldo) {
+          // El mostrador tiene fondo, pero se conserva abierto el hueco de atención.
+          g.setTransform(ux, uy, vx, vy, NW[0], NW[1] - 46 * z);
+          g.fillStyle = '#462839'; g.fillRect(0, 0, fw, fd);
+          g.fillStyle = '#ad7650'; g.fillRect(2, 2, fw - 4, fd - 4);
+          g.fillStyle = '#855039';
+          for (let y = 9; y < fd; y += 8) g.fillRect(2, y, fw - 4, 1);
         }
-        // Los extremos siguen la profundidad proyectada de cada hastial.
-        const x1 = (left.A[0] + x) / 2, y1 = (left.A[1] + y) / 2;
-        const x2 = (right.B[0] + x) / 2, y2 = (right.B[1] + y) / 2;
-        g.setTransform(1, 0, 0, 1, 0, 0);
-        g.beginPath();
-        g.moveTo(x1, y1 - s.ay * z);
-        g.lineTo(x2, y2 - s.ay * z);
-        g.lineTo(x2, y2 - h * z);
-        g.lineTo(x, y - h * z);
-        g.lineTo(x1, y1 - h * z);
-        g.closePath();
-        g.clip();
-        const top = 13, w = Math.floor(s.w * .29);
-        g.setTransform((x2 - x1) / w, (y2 - y1) / w, 0, z, x1, y1 - (s.ay - top) * z);
-        // Usar la zona lisa del faldón, sin duplicar las ventanas del desván.
-        const row = Math.round(s.alero * .4);
-        const drop = Math.max(y - y1, y - y2) / z;
-        g.drawImage(s.cv, Math.floor((s.w - w) / 2), row, w, s.alero - row - 4, 0, 0, w, s.alero - top + drop + 2);
-        g.fillStyle = '#41263c';
-        g.fillRect(0, 0, w, 3);
-        g.fillStyle = '#ffffff50';
-        g.fillRect(0, 0, w, 1);
+        for (const { k, A, B } of vis) {
+          const q = k === 0 ? s : G.F[k], side = k % 2, w = side ? fd : fw;
+          if (!q) continue;
+          g.setTransform((B[0] - A[0]) / w, (B[1] - A[1]) / w, 0, z, A[0], A[1]);
+          if (s.toldo) {
+            g.fillStyle = '#462839'; g.fillRect(0, -46, w, 46);
+            const m = side ? 3 : 4;
+            g.drawImage(q.cv, m, 12, q.w - m * 2, q.ay - 12, 0, -wall, w, wall);
+          } else {
+            // Recortar los márgenes transparentes y el tejado dibujado de perfil.
+            // La base de madera y los postes cierran las juntas de las cuatro caras.
+            const m = side ? roof.lateral : roof.margen;
+            const sw = side ? q.w - 2 * m : roof.ancho;
+            g.fillStyle = '#442438'; g.fillRect(0, -wall - 1, w, wall + 1);
+            g.drawImage(q.cv, m, q.ay - wall, sw, wall, 0, -wall, w, wall);
+            if (q.drawDetail) {
+              g.scale(w / sw, 1);
+              q.drawDetail(g, -m, -q.ay, T);
+              g.scale(sw / w, 1);
+            }
+            g.fillStyle = '#33203677'; g.fillRect(0, -wall, w, 5);
+            if (side) g.drawImage(roof.hastial, 0, -wall - roof.alto);
+          }
+        }
+        if (s.toldo) {
+          g.setTransform(ux, uy, vx, vy, NW[0], NW[1] - wall * z);
+          g.fillStyle = '#462839'; g.fillRect(-1, -1, fw + 2, fd + 2);
+          g.drawImage(s.cv, 4, 12, 102, 19, 0, 0, fw, fd);
+          g.fillStyle = '#ffdfaf55'; g.fillRect(0, 1, fw, 3);
+          g.fillStyle = '#29173833'; g.fillRect(0, fd - 6, fw, 6);
+        } else {
+          const x = (SW[0] + NW[0]) / 2, y = (SW[1] + NW[1]) / 2 - (wall + roof.alto) * z;
+          for (const sign of [-1, 1]) {
+            const dx = sign * vx * fd / 2, dy = sign * vy * fd / 2 + roof.alto * z;
+            // Producto vectorial: omitir solo el faldón que mira hacia abajo.
+            if (sign * (ux * dy - uy * dx) <= 0) continue;
+            const h = roof.faldon.height;
+            g.setTransform(ux, uy, dx / h, dy / h, x, y);
+            g.drawImage(roof.faldon, -1, -1, fw + 2, h + 2);
+            if (sign < 0) { g.fillStyle = '#341f4460'; g.fillRect(-1, -1, fw + 2, h + 2); }
+          }
+          if (s.chimenea) {
+            const t = fw / 2 + s.chimenea.dx;
+            g.setTransform(z, 0, 0, z, x + ux * t, y + uy * t);
+            g.drawImage(s.cv, 164, 2, 28, 22, -14, -18, 28, 22);
+          }
+        }
         g.restore();
       };
       // caja con volumen: la planta (fw × fd) gira con el suelo y cada pared visible se dibuja sobre su borde girado (bordes inclinados,
@@ -719,35 +824,8 @@
         const c = Math.cos(view.a), sn = Math.sin(view.a);
         // [cara, esquina izquierda, esquina derecha, normal del mundo]
         const F4 = [[0, SW, SE, 0, 1], [1, SE, NE, 1, 0], [2, NE, NW, 0, -1], [3, NW, SW, -1, 0]];
-        const vis = F4.map(([k, A, B, nx, ny]) => ({ k, A, B, ny: sn * nx + c * ny })).filter(f => f.ny > .02).sort((p, q) => (p.A[1] + p.B[1]) - (q.A[1] + q.B[1]));
-        // Los toldos de los puestos tienen cubierta plana. La tela gira con
-        // la planta, usando las mismas franjas ya pintadas en la fachada.
-        if (s0.toldo && vis.length === 2) {
-          g.save();
-          g.globalAlpha = Math.min(1, Math.abs(c * sn) * 5);
-          // Cerrar solo el mostrador para conservar abierto el hueco de atención.
-          const [p, q] = vis;
-          const joint = p.B === q.A ? p.B : q.B;
-          for (const face of vis) {
-            const end = face.A === joint ? face.B : face.A;
-            g.setTransform(end[0] - joint[0], end[1] - joint[1], 0, view.z, joint[0], joint[1]);
-            g.fillStyle = '#452638';
-            g.fillRect(0, -40, .22, 36);
-            g.fillStyle = '#95604b';
-            g.fillRect(0, -40, .22, 4);
-          }
-          g.setTransform((NE[0] - NW[0]) / s0.w, (NE[1] - NW[1]) / s0.w,
-            (SW[0] - NW[0]) / fd, (SW[1] - NW[1]) / fd, NW[0], NW[1] - (s0.ay - 12) * view.z);
-          g.drawImage(s0.cv, 4, 12, 102, 20, 4, 1, s0.w - 8, fd - 2);
-          g.fillStyle = '#ffde9840';
-          g.fillRect(4, 1, s0.w - 8, fd - 2);
-          g.restore();
-        }
-        if (s0.alero && vis.length === 2) {
-          const [p, q] = vis;
-          if (p.B === q.A) joinFaces(s0, p, q);
-          else joinFaces(s0, q, p);
-        }
+        const vis = F4.map(([k, A, B, nx, ny]) => ({ k, A, B, ny: sn * nx + c * ny })).filter(f => f.ny > (s0.tejado || s0.toldo ? .0001 : .02)).sort((p, q) => (p.A[1] + p.B[1]) - (q.A[1] + q.B[1]));
+        if (s0.tejado || s0.toldo) { drawBuilding(s0, G, vis, SW, SE, NW); return; }
         for (const f of vis) { const q = f.k === 0 ? s0 : G.F[f.k] || autoFace(s0, f.k, fd); const lx0 = sx - q.ax; const a = (f.B[0] - f.A[0]) / q.w, b = (f.B[1] - f.A[1]) / q.w;
           g.setTransform(a, b, 0, view.z, f.A[0] - a * lx0, f.A[1] - b * lx0 - view.z * sy); o.spr = q; drawObj(o, sx, sy); }
         o.spr = s0; };
@@ -758,7 +836,9 @@
         [[k0, 1 - f], [k1, f]].forEach(([k, w]) => { if (w < .02) return; const q = faceOf(k); const sc = Math.max(.08, w) * q.m; g.setTransform(sc, 0, 0, 1, X - sc * sx, Y - sy); o.spr = q.s; drawObj(o, sx, sy); }); o.spr = s0; };
       const upT = (sx, sy, o) => { if (!VM) return; let sc = 1; if (o && o.spr && !o.k2 && o.k !== 'tree' && !isLoose(o) && o.spr.w > 72) sc = 1 - (1 - clamp(o.spr.h * .62 / o.spr.w, .42, 1)) * Math.abs(Math.sin(view.a)); const X = Vx(sx, sy), Y = Vy(sx, sy); g.setTransform(sc, 0, 0, 1, X - sc * sx, Y - sy); };
       { const sx0 = Math.max(0, cam.x), sy0 = Math.max(0, cam.y), sw0 = Math.min(s.w, cam.x + W) - sx0, sh0 = Math.min(s.h, cam.y + Hh) - sy0; /* escenas más chicas que la pantalla (casas, salas): recorte exacto, si no Safari/Chrome estiran el suelo */ g.imageSmoothingEnabled = turning(); if (sw0 > 0 && sh0 > 0) g.drawImage(s.ground, sx0, sy0, sw0, sh0, sx0 - cam.x, sy0 - cam.y, sw0, sh0);  g.imageSmoothingEnabled = false; }
-      const r0 = Math.max(0, Math.floor((cam.y - 4) / s.BK)), r1 = Math.min(s.buckets.length - 1, Math.floor((cam.y + Hh + s.maxH) / s.BK));
+      // Al mirar al norte las cubiertas entran en pantalla antes que sus cimientos.
+      const margenTecho = VM && VM[3] < 0 ? Math.ceil(-VM[3] * s.maxH) : 0;
+      const r0 = Math.max(0, Math.floor((cam.y - 4 - margenTecho) / s.BK)), r1 = Math.min(s.buckets.length - 1, Math.floor((cam.y + Hh + s.maxH) / s.BK));
       // agua animada
       if (s.gB) for (let r = Math.max(0, Math.floor(cam.y / s.BK)); r <= Math.min(s.gB.length - 1, Math.floor((cam.y + Hh) / s.BK)); r++) for (const [x, y, ph, d] of s.gB[r]) { if (x < cam.x || x > cam.x + W) continue; const v = Math.sin(T * 1.6 + ph + x * .02); if (v < .55) continue; const sx = x - cam.x, sy = y - cam.y; g.fillStyle = d < 3 ? 'rgba(255,255,255,.9)' : v > .85 ? 'rgba(235,250,255,.85)' : 'rgba(190,235,255,.6)'; const L = d < 3 ? 3 : v > .85 ? 4 : 2; g.fillRect(sx - (L >> 1), sy, L, 1); }
       if (s.falls) for (const [x, y] of s.falls) { if (x < cam.x || x > cam.x + W || y < cam.y || y > cam.y + Hh) continue; const v = ((y - T * 60 + hash(x, 3) * 40) % 9 + 9) % 9; if (v < 3) { g.fillStyle = v < 1.5 ? '#ffffff' : '#d8f2ff'; g.fillRect(x - cam.x, y - cam.y, 1, 2); } }
@@ -769,11 +849,12 @@
         const hy = Math.round(hero.y - cam.y), hx = Math.round(hero.x - cam.x); const push = Math.abs(sx - hx) < 10 && Math.abs(sy - hy) < 5 ? (sx < hx ? -2 : 2) : 0;
         g.fillStyle = dk; g.fillRect(sx, sy - 1, 1, 2); g.fillRect(sx + 2, sy - 1, 1, 2); g.fillStyle = lt; g.fillRect(sx + Math.round(bend * .5) + push, sy - 3, 1, 2); g.fillRect(sx + 2 + bend + push, sy - 4, 1, 3); g.fillRect(sx - 1 + Math.round(bend * .7) + push, sy - 2, 1, 1); }
       // objetos ordenados por profundidad junto con héroe, enemigos y npcs
-      const vis = []; for (let r = r0; r <= r1; r++) for (const o of s.buckets[r]) { if (o.gate && o.gate.done) continue; if (o.cofre && ST.cofres[o.cofre]) continue; if (o.x + o.spr.w < cam.x || o.x - o.spr.w > cam.x + W || o.y - o.spr.h > cam.y + Hh || o.y < cam.y - 2) continue; vis.push(o); }
+      const vis = []; for (let r = r0; r <= r1; r++) for (const o of s.buckets[r]) { if (o.gate && o.gate.done) continue; if (o.cofre && ST.cofres[o.cofre]) continue; if (o.x + o.spr.w < cam.x || o.x - o.spr.w > cam.x + W || o.y - o.spr.h > cam.y + Hh || o.y < cam.y - 2 - (o.spr.tejado || o.spr.toldo ? margenTecho : 0)) continue; vis.push(o); }
       if (s.secrets) for (const q of s.secrets) { if (q.x < cam.x - 60 || q.x > cam.x + W + 60 || q.y < cam.y - 10 || q.y > cam.y + Hh + 120) continue; const fa = secAlpha(q), al = q.tapado ? (secOn(q) ? 1 : 0) : fa; if (q.clue && fa < .98 && secOn(q)) vis.push({ x: q.x, y: q.y, spr: q.clue, k: 'static', sec: 1 - fa, fa: 0 });
         if (al > .02 && q.spr) vis.push({ x: q.x, y: q.y, spr: q.spr, glow: q.glow, k: 'static', sec: al, fa, q });
         if (fa < .3 && secOn(q) && !ST.secretos[q.id] && Math.hypot(q.x - hero.x, q.y - hero.y) < 150 && Math.random() < dt * 5) PT.push({ x: q.x + rnd(-14, 14), y: q.y - rnd(6, 40), vx: 0, vy: -rnd(6, 14), life: rnd(.5, 1), c: Math.random() < .5 ? '#ffe9a0' : '#c8a0ff', s: 1, fade: 1 }); }
       const act = [{ y: hero.ride === 'nube' && hero.alt > 20 ? 1e7 : hero.y, hero: 1 }]; if (mode === 'world') ENS.forEach(e => { if (e.alive && e.x > cam.x - 40 && e.x < cam.x + W + 40 && e.y > cam.y - 10 && e.y < cam.y + Hh + 70) act.push({ y: e.y, en: e }); }); if (s.actors) s.actors().forEach(a => act.push({ y: a.y, npc: a }));
+      for (const a of errands) if (a.x >= cam.x - 40 && a.x < cam.x + W + 40 && a.y >= cam.y - 12 && a.y < cam.y + Hh + 72) act.push({ y: a.y, npc: a });
       const all = vis.concat(act); if (VM) { all.forEach(a => { const it = a.hero ? hero : a.en ? a.en : a.npc ? a.npc : a; a.sk = a.y >= 1e7 ? 1e7 : !a.hero && !a.en && !a.npc && isBox(a) ? boxGeo(a).Y - .5 : Vy(it.x - cam.x, it.y - cam.y); }); all.sort((a, b) => a.sk - b.sk); } else all.sort((a, b) => a.y - b.y);
       shadowAt(hero.x - cam.x, hero.y - cam.y, 11); act.forEach(a => { if (a.en) shadowAt(a.en.x - cam.x, a.en.y - cam.y, a.en.base === 'jagu' ? 14 : 10); if (a.npc && a.npc.shadow !== false) shadowAt(a.npc.x - cam.x, a.npc.y - cam.y, a.npc.sw || 8); });
       const iluminar = o => {
@@ -782,7 +863,7 @@
       for (const o of all) { if (VM) { const it = o.hero ? hero : o.en ? o.en : o.npc ? o.npc : o; upT(it.x - cam.x, it.y - cam.y, o.hero || o.en || o.npc ? null : o); }
         if (o.hero) { drawActor(hero, hero.x - cam.x, hero.y - cam.y, inv > 0 && (T * 12 | 0) % 2 ? .5 : 1); continue; }
         if (VM && !o.hero && !o.en && !o.npc && o.spr && isLoose(o)) { drawLoose(o, o.x - cam.x, o.y - cam.y); iluminar(o); continue; }
-        if (VM && !o.hero && !o.en && !o.npc && isBox(o)) { drawBox(o, o.x - cam.x, o.y - cam.y); iluminar(o); continue; }
+        if ((VM || o.spr?.tejado || o.spr?.toldo) && !o.hero && !o.en && !o.npc && isBox(o)) { drawBox(o, o.x - cam.x, o.y - cam.y); iluminar(o); continue; }
         if (o.sec != null) { g.globalAlpha = o.sec; drawObj(o, o.x - cam.x, o.y - cam.y); iluminar(o); g.globalAlpha = 1; if ((o.fa == null ? o.sec : o.fa) > .5 && Math.random() < dt * 3) PT.push({ x: o.x + rnd(-o.spr.w * .4, o.spr.w * .4), y: o.y - rnd(4, o.spr.h * .8), vx: 0, vy: -rnd(4, 10), life: rnd(.4, .9), c: '#fff3b0', s: 1, fade: 1 }); continue; }
         if (o.en) { const e = o.en; if (Math.random() < .3) PT.push({ x: e.x + rnd(-10, 10), y: e.y - rnd(4, 30), vx: 0, vy: -rnd(8, 18), life: rnd(.4, .8), c: Math.random() < .5 ? '#a070ff' : '#5a2a9a', s: 1, fade: 1 }); drawActor(e, e.x - cam.x, e.y - cam.y); if (e.alT > 0) { const ax = Math.round(e.x - cam.x), ay = Math.round(e.y - cam.y - (e.id === 'jagu' ? 44 : 62) - Math.sin(e.alT * 12) * 2); g.fillStyle = '#1a0f22'; g.fillRect(ax - 2, ay - 1, 5, 11); g.fillStyle = '#ff5a6a'; g.fillRect(ax - 1, ay, 3, 6); g.fillRect(ax - 1, ay + 7, 3, 2); } continue; }
         if (o.npc) { o.npc.draw(g, o.npc.x - cam.x, o.npc.y - cam.y, T, wind); continue; }
@@ -802,7 +883,7 @@
       // pájaros
       if (mode === 'world') { if (Math.random() < dt * .12 && BIRDS.length < 2) { const n = 3 + (Math.random() * 3 | 0); const y0 = cam.y + rnd(20, Hh * .6); for (let i = 0; i < n; i++) BIRDS.push({ x: cam.x - 20 - i * 9, y: y0 + Math.abs(i - n / 2) * 6, ph: i, t: 0 }); if (Math.random() < .7) SX.bird(); }
         for (let i = BIRDS.length - 1; i >= 0; i--) { const b = BIRDS[i]; b.t += dt; b.x += 46 * dt; b.y -= 4 * dt; if (b.x > cam.x + W + 30) { BIRDS.splice(i, 1); continue; } const sx = Math.round(b.x - cam.x), sy = Math.round(b.y - cam.y), fl = Math.sin(b.t * 12 + b.ph) > 0; g.fillStyle = 'rgba(20,20,40,.2)'; g.fillRect(sx + 18, sy + 38, 4, 1); g.fillStyle = '#2a2436'; g.fillRect(sx, sy, 1, 1); g.fillRect(sx - 2, sy + (fl ? -1 : 1), 2, 1); g.fillRect(sx + 1, sy + (fl ? -1 : 1), 2, 1); g.fillStyle = '#f4f0ea'; g.fillRect(sx, sy + 1, 1, 1); } }
-      if (s.drawOver) s.drawOver(g, cam, T, W, Hh, wind);
+      if (s.drawOver) s.drawOver(g, cam, T, W, Hh, wind, Vx, Vy, view.z);
       // sombras de nubes (solo en el mundo)
       if (mode === 'world') { g.fillStyle = 'rgba(30,40,80,.16)'; for (let i = 0; i < 6; i++) { const cx = ((hash(i, 4) * WW + T * (10 + wind * 6)) % (WW + 400)) - 200, cy = hash(i, 5) * WH; const sx = cx - cam.x, sy = cy - cam.y; if (sx < -140 || sx > W + 140 || sy < -90 || sy > Hh + 90) continue; for (let k = 0; k < 4; k++) { const ex = sx + (k - 1.5) * 34, ey = sy + Math.sin(k * 2.1 + i) * 10, rx = 40 + hash(i, k) * 20, ry = 20 + hash(k, i) * 10; for (let y = -ry; y <= ry; y += 1) { const w2 = Math.round(rx * Math.sqrt(1 - (y / ry) ** 2)); const yy = Math.round(ey + y); if ((yy & 1) === 0) g.fillRect(Math.round(ex - w2), yy, w2 * 2, 1); else g.fillRect(Math.round(ex - w2 + 1), yy, w2 * 2 - 2, 1); } } } }
       // luz cálida y viñeta (de vuelta a la pantalla normal)
@@ -810,7 +891,7 @@
       const lg = g.createLinearGradient(0, 0, W, Hh); lg.addColorStop(0, s.light || 'rgba(255,214,150,.10)'); lg.addColorStop(1, 'rgba(60,40,120,.08)'); g.fillStyle = lg; g.fillRect(0, 0, W, Hh);
       const vg = g.createRadialGradient(W / 2, Hh / 2, Hh * .45, W / 2, Hh / 2, Math.max(W, Hh) * .78); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(16,8,30,.38)'); g.fillStyle = vg; g.fillRect(0, 0, W, Hh);
       if (!busy && !sayOpen) drawGoalPins();
-      if ((T * 60 | 0) % 3 === 0) drawMini(); };
+      if (T >= miniT || turning()) { miniT = T + .048; drawMini(); } };
     // ---- minimapa con brújula
     const markCol = { ciudad: '#ffd27a', aldea: '#ffe9b0', templo: '#ff8a7a', mazmorra: '#c080ff' };
     const drawMini = () => { const s = scene; if (!s || !s.mini) return; const k = s.miniK, Z = mode === 'world' ? 1.15 : 1.6; const c = mgc; c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = mode === 'world' ? '#1d5096' : '#2a3a2a'; c.fillRect(0, 0, 120, 120); c.imageSmoothingEnabled = false;
@@ -818,9 +899,33 @@
       const vc = Math.cos(view.a), vs = Math.sin(view.a); const toM = (x, y) => { const dx = (x / k - hx) * Z, dy = (y / k - hy) * Z; return [60 + vc * dx - vs * dy, 60 + vs * dx + vc * dy]; };
       (s.marks || []).concat(dungeonMarks()).forEach(m => { const [mx, my] = toM(m.x, m.y); if (mx < -4 || my < -4 || mx > 124 || my > 124) return; c.fillStyle = '#1a0f22'; c.fillRect(mx - 3, my - 3, 6, 6); c.fillStyle = markCol[m.k] || '#fff'; if (m.k === 'templo') { c.fillRect(mx - 2, my - 2, 4, 1); c.fillRect(mx - 2, my - 1, 1, 3); c.fillRect(mx + 1, my - 1, 1, 3); } else c.fillRect(mx - 2, my - 2, 4, 4); });
       if (mode === 'world') ENS.forEach(e => { if (!e.alive) return; const [mx, my] = toM(e.x, e.y); c.fillStyle = '#b070ff'; c.fillRect(mx - 1, my - 1, 2, 2); });
-      [['side', '#7fe0ff'], ['main', '#ffd84a']].forEach(([k, col]) => { const a = aims[k]; if (!a) return; let [mx, my] = toM(a.x, a.y); const dx = mx - 60, dy = my - 60, d = Math.hypot(dx, dy); if (d > 52) { mx = 60 + dx / d * 52; my = 60 + dy / d * 52; c.save(); c.translate(mx, my); c.rotate(Math.atan2(dy, dx)); c.fillStyle = '#1a0f22'; c.beginPath(); c.moveTo(6, 0); c.lineTo(-4, -5); c.lineTo(-4, 5); c.closePath(); c.fill(); c.fillStyle = col; c.beginPath(); c.moveTo(4, 0); c.lineTo(-2.5, -3.2); c.lineTo(-2.5, 3.2); c.closePath(); c.fill(); c.restore(); return; } const pul = 3 + (T * 4 % 2); c.fillStyle = '#1a0f22'; c.fillRect(mx - pul - 1, my - 2, pul * 2 + 2, 4); c.fillRect(mx - 2, my - pul - 1, 4, pul * 2 + 2); c.fillStyle = col; c.fillRect(mx - pul, my - 1, pul * 2, 2); c.fillRect(mx - 1, my - pul, 2, pul * 2); });
+      const marks = [];
+      for (const k of destinos) {
+        const a = aims[k];
+        if (!marca(a)) continue;
+        const [tx, ty] = toM(a.x, a.y), an = Math.atan2(ty - 60, tx - 60);
+        const d = Math.hypot(tx - 60, ty - 60), radio = Math.min(50, d);
+        const x = 60 + Math.cos(an) * radio, y = 60 + Math.sin(an) * radio;
+        if (marks.some(p => Math.hypot(p.x - x, p.y - y) < 12)) continue;
+        marks.push({ x, y });
+        c.save(); c.translate(60, 60); c.rotate(an);
+        if (k === 'side') {
+          // Una línea de puntos indica el rumbo en línea recta, no un camino calculado.
+          for (let j = 10; j < radio - 7; j += 6) {
+            c.fillStyle = '#163136'; c.fillRect(j - 2, -2, 4, 4);
+            c.fillStyle = tinta[k]; c.fillRect(j - 1, -1, 2, 2);
+          }
+        }
+        c.translate(radio, 0);
+        if (d > 50) flecha(c, tinta[k], .8);
+        else {
+          c.rotate(-an);
+          sello(c, k, d < 8 ? 7 : 5);
+        }
+        c.restore();
+      }
       // flecha del héroe
-      c.save(); c.translate(60, 60); const ang = hero.face > 0 ? 0 : Math.PI; c.rotate(ang); c.fillStyle = '#1a0f22'; c.beginPath(); c.moveTo(6, 0); c.lineTo(-4, -5); c.lineTo(-2, 0); c.lineTo(-4, 5); c.closePath(); c.fill(); c.fillStyle = '#ffd27a'; c.beginPath(); c.moveTo(4.5, 0); c.lineTo(-3, -3.5); c.lineTo(-1.2, 0); c.lineTo(-3, 3.5); c.closePath(); c.fill(); c.restore();
+      c.save(); c.translate(60, 60); const ang = hero.face > 0 ? 0 : Math.PI; c.rotate(ang); c.fillStyle = '#1a0f22'; c.beginPath(); c.moveTo(6, 0); c.lineTo(-4, -5); c.lineTo(-2, 0); c.lineTo(-4, 5); c.closePath(); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(4.5, 0); c.lineTo(-3, -3.5); c.lineTo(-1.2, 0); c.lineTo(-3, 3.5); c.closePath(); c.fill(); c.restore();
       const ring = $('.pm-ring'); const rd = Math.round(view.a * 180 / Math.PI); if (ring._rd !== rd) { ring._rd = rd; ring.style.transform = rd ? `rotate(${rd}deg)` : ''; ring.style.setProperty('--rr', `${-rd}deg`); }
       // aguja de la brújula hacia el destino
       goalHud(); };
@@ -831,44 +936,290 @@
     // main = la historia (opts.mainGoal() de rpg-juego.js: {title, place, scene, x, y, trig(sceneId)}); side = el encargo que eligió seguir (K.rpgM.track()).
     const placeOfScene = (id) => { for (const [k, p] of Object.entries(PLACES)) if (p.town === id) return k; const m = /^(?:hondo|casa)-([a-z]+)/.exec(id || ''); return m && PLACES[m[1]] ? m[1] : null; };
     const sceneName = (id) => { const pl = placeOfScene(id); return (towns[id] && towns[id].name) || (pl && PLACES[pl].name) || ''; };
-    // a dónde apunta un objetivo desde aquí: al punto si está en esta escena, a la ciudad en el mundo, a la puerta o a la salida en una ciudad
-    const aimOf = (gl) => { if (!gl || !scene) return null; const sid = mode === 'world' ? 'mundo' : scene.id;
-      if (gl.trig) { let t = null; try { t = gl.trig(sid); } catch (e) { } if (t) return { x: t.x, y: t.y, how: 'here' }; }
-      if (gl.who && mode === 'town' && scene.AC) { const a = scene.AC.find(q => q.id === gl.who); if (a) return { x: a.x, y: a.y, how: 'who', name: a.name }; }
-      const inTown = gl.place && PLACES[gl.place] && PLACES[gl.place].town; // encargo en una ciudad: se entra a la ciudad, no a una marca
-      if (!inTown && (gl.scene || 'mundo') === sid && gl.x != null) return { x: gl.x, y: gl.y, how: 'here' };
-      if (mode === 'world') { const pl = gl.place && PLACES[gl.place] ? gl.place : placeOfScene(gl.scene); const p = pl && PLACES[pl]; if (p) return { x: p.x, y: p.y, how: 'go', name: p.name }; if (gl.x != null) return { x: gl.x, y: gl.y, how: 'go' }; return null; }
-      // en una ciudad: el objetivo está aquí mismo (encargo con alguien de aquí)
-      if (gl.place && placeOfScene(scene.id) === gl.place && !gl.scene && scene.id === (PLACES[gl.place] || {}).town) return { x: hero.x, y: hero.y, how: 'near' };
-      const d = (scene.triggers || []).find(t => t.town && t.town === gl.scene); if (d) return { x: d.x, y: d.y, how: 'door', name: d.label };
-      const ex = (scene.exits && scene.exits[0]) || scene.exitTo || {}; return { x: ex.x != null ? ex.x : hero.x, y: ex.y != null ? ex.y : hero.y + 100, how: 'exit' }; };
-    const stepOf = (gl, a) => { if (!a) return gl.step || ''; const dest = gl.placeName || (gl.place && PLACES[gl.place] && PLACES[gl.place].name) || sceneName(gl.scene) || '';
-      if (a.how === 'here') return gl.trig ? 'Llega a la marca dorada y aprieta A' : gl.step || 'Llega a la marca';
-      if (a.how === 'who') return gl.step || ('Habla con ' + a.name);
-      if (a.how === 'near') return gl.step || 'Está aquí, en ' + (scene.name || '');
-      if (a.how === 'door') return (a.name || 'Entra') + (gl.step ? ' · ' + gl.step : '');
-      if (a.how === 'exit') return (/^(casa|hondo)-/.test(scene.id) ? 'Sal por la puerta' : 'Sal de ' + (scene.name || 'aquí') + ' por el camino') + (dest ? '. Destino: ' + dest : '');
-      return 'Ve a ' + dest + (gl.step ? ' · ' + gl.step : ''); };
-    const pasos = (a) => { if (!a || a.how === 'near') return ''; const d = Math.round(Math.hypot(a.x - hero.x, a.y - hero.y) / 6); return d < 4 ? 'Aquí' : d + ' pasos'; };
-    const refreshGoal = () => { let tk = null; try { tk = K.rpgM && K.rpgM.track ? K.rpgM.track() : null; } catch (e) { }
-      goals.side = tk && (tk.x != null || tk.place) ? { title: tk.name || 'Encargo', step: tk.step || '', place: tk.place && PLACES[tk.place] ? tk.place : null, scene: tk.scene || null, x: tk.x, y: tk.y, who: tk.who || null } : null;
+    // El mapa de exploración tiene otras dimensiones que el plano del diario.
+    // Puntos en los caminos de cada zona, alejados de puertas, mostradores y salidas.
+    const sitios = {
+      hoshimura: [[515, 830], [675, 930], [600, 1000]],
+      gion: [[568, 668], [725, 770], [630, 890], [648, 555]],
+      kurama: [[428, 908], [505, 1090], [500, 1160], [528, 775], [470, 655]],
+      asakusa: [[528, 1318], [685, 1430], [600, 1540]],
+      zojoji: [[498, 708], [605, 850], [550, 940], [558, 615], [490, 535]],
+      bosque: [[225, 621], [304, 713]],
+      rio: [[945, 851], [1106, 815], [890, 804]],
+      aokigahara: [[1595, 481], [1776, 425], [1520, 404], [1644, 553], [1734, 529]],
+      fuji: [[1545, 351]]
+    };
+    const vecinos = {
+      bosque: { sabu: [298, 644, 'herrero'] }, rio: { koji: [1028, 844, 'monje'] },
+      aokigahara: { mori: [1678, 494, 'monje'] }, fuji: { fumiko: [1688, 284, 'sachi'] },
+      ryugu: { kame: [1538, 1128, 'nino'], otohime: [1460, 1080, 'sachi'] }
+    };
+    const retos = { brote: [374, 709], bandido: [1210, 741], trolli: [1458, 246], pegi: [1603, 254] };
+    const destinos = ['side', 'main'], tinta = { side: '#4bffdb', main: '#ffdb64' };
+    const distancia = a => Math.hypot(a.x - hero.x, a.y - hero.y);
+    const masCerca = lista => lista.reduce((p, a) => !p || distancia(a) < distancia(p) ? a : p, null);
+    const errands = [];
+    const modelos = {};
+    const addNeighbor = (place, n) => {
+      const def = vecinos[place][n.id];
+      if (!def || !K.rpgMapa.kit) return;
+      const [x, y, look] = def;
+      if (!modelos[n.id]) {
+        const kit = K.rpgMapa.kit({ H, ART, MINI, mkSpr, ramp, roof, RP, SX, say, PLACES });
+        const L = window.KRPGM?.GENTE[n.id]?.look;
+        const key = 'viajero_' + n.id;
+        if (L) kit.LOOK[key] = { ...kit.LOOK[look], ki: L.ropa, skin: L.piel, col: L.pelo || '#4a5537' };
+        modelos[n.id] = kit.npcFrames(L ? key : look);
+      }
+      const fr = modelos[n.id];
+      errands.push({ x, y, id: n.id, name: n.n, r: 14, label: 'Hablar', talk: () => K.rpgM.talk(n.id),
+        draw(c, sx, sy, t) {
+          const f = fr.idle[Math.floor(t * 2) % fr.idle.length];
+          const bx = Math.round(sx), by = Math.round(sy);
+          c.drawImage(hero.x < x ? f.l : f.r, bx - 34, by - 66);
+          if (n.face && (n.id === 'kame' || n.id === 'otohime')) {
+            c.drawImage(n.face, 0, 0, 32, 25, bx - 16, by - 55, 32, 25);
+          }
+          if (n.mark) {
+            c.save(); c.translate(Math.round(sx), Math.round(sy - 61 - Math.sin(t * 3) * 2));
+            c.save(); sello(c, 'side', 7); c.restore();
+            c.fillStyle = '#13243b'; c.fillRect(-1, -4, 2, 5); c.fillRect(-1, 2, 2, 2);
+            if (n.mark === '?') { c.fillRect(-3, -4, 6, 2); c.fillRect(1, -2, 2, 2); }
+            c.restore();
+          }
+        } });
+    };
+    // La lista de pick() se acorta al recoger cualquier pieza. Conservamos la casilla
+    // recogida, no su índice cambiante, incluso si se guarda a mitad del encargo.
+    const addItems = place => {
+      const api = K.rpgM;
+      const restan = api.pickups?.(place) || [];
+      const usados = new Set();
+      for (const p of restan) {
+        const key = p.q + '/' + p.it, quitados = ST.recogidos?.[key] || [];
+        const i = sitios[place].findIndex((_, i) => !usados.has(i) && !quitados.includes(i) &&
+          (place !== 'zojoji' || (p.it === 'lana' ? i >= 2 : i < 2)));
+        if (i < 0) continue;
+        usados.add(i);
+        const [x, y] = sitios[place][i], icon = api.iconOf?.(p.it);
+        errands.push({ x, y, q: p.q, r: 7, label: 'Recoger', sw: 6,
+          talk() {
+            const idx = api.pickups(place).findIndex(a => a.q === p.q && a.it === p.it);
+            if (idx !== -1 && api.pick(place, idx)) {
+              ST.recogidos = ST.recogidos || {};
+              ST.recogidos[key] = quitados.concat(i);
+              save();
+              refreshGoal();
+            }
+          },
+          draw(c, sx, sy, t) {
+            const bx = Math.round(sx), by = Math.round(sy - 14 - Math.sin(t * 3 + i) * 2);
+            c.fillStyle = '#113036'; c.fillRect(bx - 10, by - 10, 20, 20);
+            c.fillStyle = tinta.side; c.fillRect(bx - 9, by - 9, 18, 18);
+            c.fillStyle = '#1a4650'; c.fillRect(bx - 8, by - 8, 16, 16);
+            if (icon) c.drawImage(icon, bx - 9, by - 9, 18, 18);
+            c.fillStyle = '#fff'; c.fillRect(bx + 5, by - 9, 7, 1); c.fillRect(bx + 8, by - 12, 1, 7);
+          } });
+      }
+    };
+    // Patrulla opcional del encargo. No persigue al jugador ni sustituye enemigos.
+    const addChallenge = gl => {
+      const id = gl.foe;
+      if (!retos[id]) return;
+      const [x, y] = retos[id], en = { x, y, zone: gl.place, base: id, cycle: 0, i: -1 };
+      setPatrol(en);
+      errands.push({ x, y, foe: id, en, r: 13, label: 'Desafiar', talk: () => fight(en),
+        draw(c, sx, sy, t) { en.face = hero.x < x ? -1 : 1; en.t = t; drawActor(en, sx, sy); } });
+    };
+    const tareas = gl => {
+      errands.length = 0;
+      if (!K.rpgM) return;
+      if (mode === 'world') {
+        for (const pl of Object.keys(vecinos)) {
+          for (const n of K.rpgM.npcs?.(pl) || []) addNeighbor(pl, n);
+          if (sitios[pl]) addItems(pl);
+        }
+        if (gl?.foe) addChallenge(gl);
+      } else if (sitios[scene.id]) addItems(scene.id);
+    };
+
+    // Resolver primero la interacción en esta escena, después la puerta o salida
+    // real. Nunca se comparan coordenadas del interior con las del mundo.
+    const aimOf = gl => {
+      if (!gl || !scene) return null;
+      const sid = scene.id, pl = gl.place || placeOfScene(gl.scene), p = PLACES[pl];
+      const tr = gl.trig?.(sid);
+      if (tr) return { x: tr.x, y: tr.y, how: 'here' };
+      if (gl.who) {
+        const a = mode === 'world' ? errands.find(a => a.id === gl.who) :
+          (scene.AC || scene.actors?.() || []).find(q => q.ext && q.id === gl.who);
+        if (a) return { x: a.x, y: a.y, how: 'who', name: a.name };
+      }
+      if (gl.id) {
+        const obj = masCerca(errands.filter(o => o.q === gl.id || (gl.foe && gl.foe === o.foe)));
+        if (obj) return { x: obj.x, y: obj.y, how: obj.foe ? 'reto' : 'item' };
+      }
+      if (sid === gl.scene && gl.x != null) {
+        const q = scene.secrets?.find(o => o.id === gl.secret || (o.x === gl.x && o.y + (o.dy || 8) === gl.y));
+        return { x: gl.x, y: gl.y + (gl.dungeon ? 8 : 0), how: 'here', q };
+      }
+      if (mode === 'world') {
+        const gate = p?.town && !gl.dungeon && scene.baseTriggers.find(t => t.town === p.town);
+        if (gate) return { x: gate.x, y: gate.y, how: 'go', name: p.name };
+        if (gl.x != null && !gl.scene) return { x: gl.x, y: gl.y + (gl.dungeon ? 8 : 0), how: 'here' };
+        const acceso = gl.trig && scene.G.find(t => t.id === (pl === 'ryugu' ? 'buceo-ryugu' : pl === 'fuji' ? 'nube-cielo' : ''));
+        if (acceso) return { x: acceso.x, y: acceso.y, how: 'go', name: p.name };
+        return p ? { x: p.x, y: p.y, how: 'go', name: p.name } : null;
+      }
+      if (!gl.scene && !p) return null;
+      if (p?.town === sid && !gl.scene && !gl.dungeon && !gl.foe) return { how: 'near' };
+      const trigs = scene.triggers || [];
+      const d = trigs.find(t => t.town && t.town === gl.scene);
+      if (d) return { x: d.x, y: d.y, how: 'door', name: d.label };
+      const ex = masCerca(trigs.filter(t => t.exit)) || scene.exitTo;
+      return ex ? { x: ex.x, y: ex.y, how: 'exit' } : null;
+    };
+    const stepOf = (gl, a) => {
+      const dest = gl.placeName || PLACES[gl.place]?.name || sceneName(gl.scene);
+      if (!a || a.how === 'near') return gl.step || 'Explora ' + scene.name;
+      if (a.q && distancia(a) < 220 && secOn(a.q)) {
+        const giro = [].concat(a.q.cara).map(k => (k - view.k + 4) % 4);
+        if (giro.includes(0)) return distancia(a) < 23 ? (a.q.label || 'Mirar') + ' con A' : a.q.name || gl.step;
+        const tecla = giro.includes(1) ? 'R1' : giro.includes(3) ? 'L1' : 'R1 dos veces';
+        return 'Gira con ' + tecla + ' para descubrir el secreto';
+      }
+      if (a.how === 'here') return gl.trig ? 'Llega a la estrella y pulsa A' : gl.step || 'Llega a la marca';
+      if (a.how === 'who') return gl.step || 'Habla con ' + a.name;
+      if (a.how === 'item' || a.how === 'reto') return gl.step;
+      if (a.how === 'door') return a.name || 'Entra por la puerta';
+      if (a.how === 'exit') return 'Sal de ' + scene.name + (dest ? ' hacia ' + dest : ' por el camino');
+      return gl.trig && gl.step || 'Ve a ' + (a.name || dest);
+    };
+    const pasos = a => {
+      if (!a || a.how === 'near') return '';
+      const d = Math.round(distancia(a) / 6);
+      return d < 4 ? 'Aquí' : d + ' pasos';
+    };
+    const refreshGoal = () => {
+      let tk = null;
+      try { tk = K.rpgM?.track?.(); } catch (e) { }
+      // Compatible también con el diario anterior, que no incluía el tipo de paso.
+      if (tk && !tk.kind) {
+        const q = window.KRPGM?.ENCARGOS?.find(q => q.id === tk.id);
+        const paso = q && !q.ruta && q.pasos[K.rpgM.state?.()?.q?.[q.id]?.paso];
+        if (paso) tk = { ...tk, dungeon: paso.m, foe: paso.f };
+      }
+      goals.side = tk && (tk.x != null || tk.place) ? { ...tk, title: tk.name || 'Encargo' } : null;
+      tareas(goals.side);
+      if (scene !== escenaMeta) miniT = 0;
+      escenaMeta = scene;
       let m = null; try { m = opts.mainGoal ? opts.mainGoal() : null; } catch (e) { }
       if (!m && opts.goal && PLACES[opts.goal]) m = { title: 'Historia', place: opts.goal };
       if (!m) { const nx = ['gion', 'bosque', 'kurama', 'rio', 'inari', 'asakusa', 'zojoji', 'aokigahara', 'ryugu', 'fuji'].find(k => !ST.visto[k]); if (nx) m = { title: 'Explora', place: nx }; }
-      goals.main = m; aims = { main: aimOf(goals.main), side: aimOf(goals.side) };
-      // cartel grande cuando cambia el objetivo principal (al abrir el mapa, al terminar un capítulo)
-      const key = m ? m.title + '|' + (m.place || '') : ''; if (key && key !== objKey && scene && !busy) { objKey = key; const o = $('.pm-obj'); o.querySelector('b').textContent = m.title; o.querySelector('p').textContent = stepOf(m, aims.main); o.classList.remove('on'); void o.offsetWidth; o.classList.add('on'); try { SX.sel && SX.sel(); } catch (e) { } } };
-    const goalHud = () => { const gEl = $('.pm-goal'); [['main', '.pm-needle:not(.pm-n2)', '.pm-g1'], ['side', '.pm-n2', '.pm-g2']].forEach(([k, nq, bq]) => { const gl = goals[k], a = aims[k], nd = $(nq), box = $(bq);
-        if (!gl) { nd.style.opacity = 0; box.style.display = 'none'; return; } box.style.display = '';
-        if (a && a.how !== 'near') { const an = Math.atan2(a.y - hero.y, a.x - hero.x); nd.style.transform = `rotate(${an * 180 / Math.PI + 90}deg)`; nd.style.opacity = 1; } else nd.style.opacity = 0;
-        box.querySelector('b').textContent = gl.title; box.querySelector('p').textContent = stepOf(gl, a); box.querySelector('em').textContent = pasos(a); });
-      gEl.classList.toggle('on', !!(goals.main || goals.side)); };
-    // flecha dorada sobre el objetivo en pantalla, o en el borde apuntando hacia él (azul = encargo)
-    const drawGoalPins = () => { [['side', '#7fe0ff', '#2a6a9a'], ['main', '#ffd84a', '#a8641a']].forEach(([k, col, dk]) => { const a = aims[k]; if (!a || a.how === 'near') return; const P0 = toScr(a.x, a.y); let sx = P0[0], sy = P0[1] - 30 - Math.abs(Math.sin(T * 3)) * 5; const m = 18, on = sx > m && sx < W - m && sy > m && sy < Hh - m;
-        if (on) { g.fillStyle = '#1a0f22'; g.beginPath(); g.moveTo(sx - 8, sy - 10); g.lineTo(sx + 8, sy - 10); g.lineTo(sx, sy + 2); g.closePath(); g.fill(); g.fillStyle = col; g.beginPath(); g.moveTo(sx - 6, sy - 9); g.lineTo(sx + 6, sy - 9); g.lineTo(sx, sy - 1); g.closePath(); g.fill(); g.fillStyle = dk; g.fillRect(Math.round(sx - 1), Math.round(sy - 8), 2, 3); return; }
-        const cx = W / 2, cy = Hh / 2, dx = P0[0] - cx, dy = P0[1] - cy, an = Math.atan2(dy, dx); const kx = (cx - m) / Math.max(1e-3, Math.abs(Math.cos(an))), ky = (cy - m) / Math.max(1e-3, Math.abs(Math.sin(an))), r = Math.min(kx, ky); const ex = cx + Math.cos(an) * r, ey = cy + Math.sin(an) * r; const pu = 1 + Math.sin(T * 6) * .12;
-        g.save(); g.translate(Math.round(ex), Math.round(ey)); g.rotate(an); g.scale(pu, pu); g.fillStyle = '#1a0f22'; g.beginPath(); g.moveTo(11, 0); g.lineTo(-7, -9); g.lineTo(-3, 0); g.lineTo(-7, 9); g.closePath(); g.fill(); g.fillStyle = col; g.beginPath(); g.moveTo(8, 0); g.lineTo(-5, -6.5); g.lineTo(-1.5, 0); g.lineTo(-5, 6.5); g.closePath(); g.fill(); g.restore(); }); };
-    setInterval(() => { if (!closed) refreshGoal(); }, 500);
+      goals.main = m; aims = { main: aimOf(m), side: aimOf(goals.side) };
+      goalHud();
+      const key = m ? m.title + '|' + (m.place || '') : '';
+      const o = $('.pm-obj');
+      if (goals.side) { o.classList.remove('on'); objKey = ''; }
+      else if (key && key !== objKey && !busy) {
+        objKey = key;
+        o.querySelector('b').textContent = m.title; o.querySelector('p').textContent = stepOf(m, aims.main);
+        o.classList.remove('on'); void o.offsetWidth; o.classList.add('on');
+        try { SX.sel && SX.sel(); } catch (e) { }
+      }
+    };
+    const marker = {
+      main: { box: $('.pm-g1'), needle: $('.pm-needle') },
+      side: { box: $('.pm-g2'), needle: $('.pm-n2') }
+    };
+    const marca = a => a && a.how !== 'near';
+    const angulo = a => Math.atan2(a.y - hero.y, a.x - hero.x);
+    const goalHud = () => {
+      const gEl = $('.pm-goal');
+      const igual = marca(aims.side) && marca(aims.main) && Math.hypot(aims.side.x - aims.main.x, aims.side.y - aims.main.y) < 8;
+      for (const k of destinos) {
+        const gl = goals[k], a = aims[k], { box, needle } = marker[k];
+        const display = gl ? '' : 'none';
+        if (box.style.display !== display) { box.style.display = display; resguardo = null; }
+        const visible = marca(a) && distancia(a) > 12 && !(k === 'main' && marca(aims.side) && Math.cos(angulo(a) - angulo(aims.side)) > .96);
+        needle.style.opacity = visible ? '1' : '0';
+        if (visible) needle.style.transform = 'rotate(' + (angulo(a) + Math.PI / 2) + 'rad)';
+        if (!gl) continue;
+        const put = (sel, value) => {
+          const el = box.querySelector(sel);
+          if (el.textContent !== value) { el.textContent = value; if (sel !== 'em') resguardo = null; }
+        };
+        put('b', gl.title); put('p', stepOf(gl, a));
+        const enComun = a?.how === 'exit' ? 'Misma salida' : 'Mismo punto';
+        put('em', k === 'main' && igual ? enComun : pasos(a));
+      }
+      gEl.classList.toggle('siguiendo', !!goals.side);
+      gEl.classList.toggle('on', !!(goals.main || goals.side));
+    };
+    // Misma silueta en el terreno, los rótulos y el minimapa, incluso sin distinguir colores.
+    const sello = (c, k, r) => {
+      c.beginPath();
+      const n = k === 'side' ? 4 : 10;
+      for (let i = 0; i < n; i++) {
+        const a = i * Math.PI * 2 / n, l = n === 10 && i % 2 ? r * .53 : r;
+        c.lineTo(Math.sin(a) * l, -Math.cos(a) * l);
+      }
+      c.closePath(); c.lineJoin = 'round'; c.lineWidth = 3; c.strokeStyle = '#140f25'; c.stroke();
+      c.fillStyle = tinta[k]; c.fill();
+      if (k === 'side') { c.rotate(Math.PI / 4); c.fillStyle = '#145462'; c.fillRect(-r / 4, -r / 4, r / 2, r / 2); }
+    };
+    const flecha = (c, color, factor) => {
+      c.scale(factor, factor); c.beginPath(); c.moveTo(9, 0); c.lineTo(-6, -7);
+      c.lineTo(-3, 0); c.lineTo(-6, 7); c.closePath(); c.lineJoin = 'round';
+      c.strokeStyle = '#160e24'; c.lineWidth = 3; c.stroke(); c.fillStyle = color; c.fill();
+    };
+    // Reservar los controles táctiles y los rótulos solo al cambiar su tamaño o texto.
+    const medirHud = () => {
+      const zonas = ['.pm-mini', '.pm-goal', '.pm-rot', '.pm-a', '.pm-exit', '.pm-fly'].map(s => $(s));
+      zonas.push(document.querySelector('.rj-mbtn'));
+      return zonas.filter(Boolean).map(el => el.getBoundingClientRect()).filter(b => b.width).map(b => ({
+        x0: b.left / SC - 16, y0: b.top / SC - 16, x1: b.right / SC + 16, y1: b.bottom / SC + 16
+      }));
+    };
+    const drawGoalPins = () => {
+      if (!resguardo) resguardo = medirHud();
+      const libre = (x, y) => !resguardo.some(b => x > b.x0 && y > b.y0 && x < b.x1 && y < b.y1);
+      let pin;
+      for (const k of destinos) {
+        const a = aims[k]; if (!marca(a)) continue;
+        const [tx, ty] = toScr(a.x, a.y);
+        const alto = a.how === 'who' ? 103 : a.how === 'reto' ? 69 : a.how === 'item' ? 42 : 38;
+        let x = tx, y = ty - alto - Math.sin(T * 3) * 2;
+        const m = 17;
+        const on = x >= m && y >= m && x <= W - m && y <= Hh - m && libre(x, y);
+        let an;
+        if (!on) {
+          // En un borde del mapa la cámara se detiene, el héroe sigue andando.
+          // La dirección parte de él para no invertirla al pasar el objetivo.
+          const [hx, hy] = toScr(hero.x, hero.y);
+          an = Math.atan2(ty - hy, tx - hx);
+          const dx = Math.cos(an), dy = Math.sin(an);
+          const cx = clamp(hx, m, W - m), cy = clamp(hy, m, Hh - m);
+          const rx = (dx > 0 ? W - m - cx : cx - m) / Math.max(.001, Math.abs(dx));
+          const ry = (dy > 0 ? Hh - m - cy : cy - m) / Math.max(.001, Math.abs(dy));
+          let r = Math.min(rx, ry, Math.hypot(tx - hx, ty - hy));
+          while (!libre(cx + dx * r, cy + dy * r) && r > 36) r -= 4;
+          if (r < 30) continue;
+          x = cx + dx * r; y = cy + dy * r;
+        }
+        if (pin && Math.hypot(pin.x - x, pin.y - y) < 25) continue;
+        pin = { x, y };
+        g.save(); g.translate(Math.round(x), Math.round(y));
+        if (on) {
+          g.save(); g.rotate(Math.PI / 2); flecha(g, tinta[k], .58); g.restore();
+          g.translate(0, -9); sello(g, k, 7);
+        } else {
+          g.rotate(an); flecha(g, tinta[k], 1 + Math.sin(T * 3) * .055);
+          g.translate(-11, 0); g.rotate(-an); sello(g, k, 4.5);
+        }
+        g.restore();
+      }
+    };
     // ---- transición épica de pelea: tajo de katana, la pantalla se parte y estalla en pixeles
     const snap = () => { const c = document.createElement('canvas'); c.width = W; c.height = Hh; c.getContext('2d').drawImage(cv, 0, 0); return c; };
     const anim = (ms, fn) => new Promise(res => { const t0 = performance.now(); const st = (now) => { const k = Math.min(1, (now - t0) / ms); fn(k, now - t0); if (k < 1 && !closed) requestAnimationFrame(st); else res(); }; requestAnimationFrame(st); });
@@ -895,34 +1246,151 @@
     // ---- puertas de shōji que se cierran y se abren (entrar y salir de ciudades)
     const shojiTex = (() => { const p = new (RP().Px)(64, 96); const WD = ramp('#7a4e34'), PA = HX('#f6efe0'), PA2 = HX('#e6dcc6'); for (let y = 0; y < 96; y++) for (let x = 0; x < 64; x++) { let c = (x + y) % 7 === 0 ? PA2 : PA; if (x < 3 || x > 60 || y < 3 || y > 92) c = WD[x < 2 || y < 2 ? 4 : 2]; else if ((x - 3) % 15 < 2 || (y - 3) % 18 < 2) c = WD[(x - 3) % 15 === 0 || (y - 3) % 18 === 0 ? 3 : 1]; p.set(x, y, c); } p.ell(54, 48, 3, 6, WD, {}); p.ell(54, 48, 1.5, 4, WD[0], { flat: 1 }); return p.canvas(); })();
     const shoji = async (close, mid) => { SX.shoji(); root.classList.toggle('pm-trans', close); await anim(close ? 520 : 600, (k) => { const e = close ? 1 - Math.pow(1 - k, 3) : 1 - (k < .15 ? 0 : Math.pow((k - .15) / .85, 2)); fg.setTransform(1, 0, 0, 1, 0, 0); fg.clearRect(0, 0, W, Hh); const half = Math.ceil(W / 2); const off = Math.round((1 - e) * half); const ph = Math.ceil(Hh / 96) + 1, pw = Math.ceil(half / 64) + 1; for (let side = 0; side < 2; side++) { const x0 = side ? half + off : -off; for (let i = 0; i < pw; i++) for (let j = 0; j < ph; j++) fg.drawImage(shojiTex, side ? x0 + i * 64 : x0 + half - (i + 1) * 64, j * 96); fg.fillStyle = 'rgba(30,14,10,.35)'; fg.fillRect(side ? x0 : x0 + half - 3, 0, 3, Hh); } }); if (mid) await mid(); };
-    const enterTown = async (id, returnOffset = 24) => { const mk = K.rpgMapa.towns[id]; if (!mk) return; SX.enter(); hero.moving = 0; if (mode === 'town' && scene) tStack.push({ s: scene, x: hero.x, y: hero.y + returnOffset }); else { tStack.length = 0; worldPos = { x: hero.x, y: hero.y + 26 }; } await shoji(true); if (!towns[id]) { towns[id] = mk({ H, ART, MINI, mkSpr, ramp, roof, RP, SX, say, PLACES }); const sq = mkSecrets(id); if (sq.length) towns[id].secrets = (towns[id].secrets || []).concat(sq); } scene = towns[id]; mode = 'town'; fit(); hero.x = scene.start.x; hero.y = scene.start.y; hero.face = 1; camTo(true); zoneName = ''; await new Promise(r => setTimeout(r, 180)); if (scene.onEnter) scene.onEnter(); await shoji(false); fg.clearRect(0, 0, W, Hh); titleCard(scene.kanji || '', scene.name, scene.sub || ''); };
+    // Guardar solo datos. x/y siguen siendo la salida al mundo de las partidas antiguas.
+    // Cada elemento de la ruta representa un pueblo, un interior o una gruta.
+    let encuentro = null, protegerInicio = false;
+    const punto = (s, p) => ({ id: s.id, x: p.x, y: p.y });
+    const posicion = () => {
+      if (!scene && opts.posicion) return opts.posicion;
+      const mundo = mode === 'town' ? worldPos : viaje || hero;
+      const p = { x: mundo.x, y: mundo.y, giro: view.k, cara: hero.face };
+      if (mode === 'town') {
+        p.ruta = tStack.map(r => punto(r.s, r));
+        p.ruta.push(punto(scene, hero));
+      }
+      if (viaje) p.viaje = { ...viaje };
+      if (encuentro) p.encuentro = { ...encuentro };
+      return p;
+    };
+    const obtenerEscena = id => {
+      if (typeof id !== 'string' || !Object.prototype.hasOwnProperty.call(K.rpgMapa.towns, id)) return null;
+      if (!towns[id]) {
+        const s = K.rpgMapa.towns[id]({ H, ART, MINI, mkSpr, ramp, roof, RP, SX, say, PLACES });
+        const sq = mkSecrets(id);
+        if (sq.length) s.secrets = (s.secrets || []).concat(sq);
+        towns[id] = s;
+      }
+      return towns[id];
+    };
+    const dentro = (s, x, y) => Number.isFinite(x) && Number.isFinite(y) && x >= 0 && y >= 0 && x < s.w && y < s.h;
+    const restaurar = p => {
+      if (!p || !dentro(worldScene, p.x, p.y)) return false;
+      hero.x = p.x; hero.y = p.y;
+      hero.face = p.cara === -1 ? -1 : 1;
+      view.k = Number.isInteger(p.giro) ? clamp(p.giro, 0, 3) : 0;
+      view.a = view.from = view.to = view.k * Math.PI / 2;
+      // Si falta un interior se conserva el último retorno válido.
+      if (Array.isArray(p.ruta)) for (const r of p.ruta) {
+        const s = obtenerEscena(r?.id);
+        if (!s || !dentro(s, r.x, r.y)) break;
+        if (mode === 'world') worldPos = { x: hero.x, y: hero.y };
+        else tStack.push({ s: scene, x: hero.x, y: hero.y });
+        scene = s; mode = 'town'; hero.x = r.x; hero.y = r.y;
+      }
+      protegerInicio = true; inv = 2.5;
+      return true;
+    };
+    const enterTown = async (id, returnOffset = 24) => {
+      if (!K.rpgMapa.towns[id]) return;
+      SX.enter(); hero.moving = 0;
+      // Cambiar la pila y la escena juntas tras cerrar el shōji.
+      await shoji(true);
+      if (closed) return;
+      const destino = obtenerEscena(id);
+      if (mode === 'town') tStack.push({ s: scene, x: hero.x, y: hero.y + returnOffset });
+      else { tStack.length = 0; worldPos = { x: hero.x, y: hero.y + 26 }; }
+      scene = destino; mode = 'town'; fit(); hero.x = scene.start.x; hero.y = scene.start.y; hero.face = 1; camTo(true); zoneName = '';
+      await new Promise(r => setTimeout(r, 180)); if (scene.onEnter) scene.onEnter(); await shoji(false);
+      fg.clearRect(0, 0, W, Hh); titleCard(scene.kanji || '', scene.name, scene.sub || '');
+    };
     const exitTown = async () => { hero.moving = 0; await shoji(true); const back = tStack.pop(); if (back) { scene = back.s; mode = 'town'; fit(); hero.x = back.x; hero.y = back.y; hero.face = 1; camTo(true); zoneName = ''; await new Promise(r => setTimeout(r, 160)); await shoji(false); fg.clearRect(0, 0, W, Hh); return; } scene = worldScene; mode = 'world'; fit(); hero.x = worldPos.x; hero.y = worldPos.y; hero.face = 1; camTo(true); zoneName = ''; inv = 2; await new Promise(r => setTimeout(r, 160)); await shoji(false); fg.clearRect(0, 0, W, Hh); };
     // ---- pelea
-    const fight = async (en) => { hero.moving = 0; await transBattle(en); windSet(0); root.style.visibility = 'hidden'; fg.clearRect(0, 0, W, Hh); let res = { win: true }; const place = en.zone || 'llanura';
+    const fight = async (en) => {
+      encuentro = { tipo: 'mapa', i: en.i, pack: (en.pack || [en.id]).slice(), x: en.x, y: en.y };
+      hero.moving = 0; await transBattle(en);
+      if (closed) return;
+      windSet(0); root.style.visibility = 'hidden'; fg.clearRect(0, 0, W, Hh); let res = { win: true }; const place = en.zone || 'llanura';
       try { if (opts.battle) res = await opts.battle({ place, foes: [en.id], patrol: en.pack, from: 'mapa' }); else if (RP().battle) res = await RP().battle({ place, foes: [en.id], patrol: en.pack, from: 'mapa' }); else { res = await RP().demo({ auto: !!opts.autoBattle }); RP()._close && RP()._close(); } } catch (e) { console.warn(e); }
-      root.style.visibility = ''; if (res && res.win === false) { hero.x = PLACES.hoshimura.x + 10; hero.y = PLACES.hoshimura.y + 30; } else { en.alive = 0; setTimeout(() => { setPatrol(en); en.alive = 1; en.x = en.hx; en.y = en.hy; }, 90000); } inv = 2.5; camTo(true); await iris(true); };
+      if (closed) return;
+      encuentro = null;
+      root.style.visibility = ''; if (res && res.win === false) { hero.x = PLACES.hoshimura.x + 10; hero.y = PLACES.hoshimura.y + 30; } else if (en.i >= 0) { en.alive = 0; setTimeout(() => { setPatrol(en); en.alive = 1; en.x = en.hx; en.y = en.hy; }, 90000); } inv = 2.5; camTo(true); await iris(true); };
     // ---- secretos de la vista giratoria: cartel, peleas y cofres (los datos viven en SECRETS)
     let secT = 0; const secretFound = (q) => { SX.secret(); const e = $('.pm-secret'); e.querySelector('b').textContent = q.name || 'Algo escondido'; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); clearTimeout(secT); secT = setTimeout(() => e.classList.remove('on'), 3200);
       for (let i = 0; i < 46; i++) { const a = rnd(0, 6.28), v = rnd(30, 110); PT.push({ x: q.x, y: q.y - 20, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .6 - 30, gr: 60, life: rnd(.6, 1.3), c: ['#fff3b0', '#ffd27a', '#c8a0ff', '#ffffff'][i % 4], s: i % 3 ? 1 : 2, fade: 1 }); } };
     const API = { gruta: id => enterTown(id, 0), say: (n, t) => say(n, t), get view() { return view.k; },
       battle: async (cfg) => { windSet(0); let res = { win: true }; try { const o = Object.assign({ from: 'secreto' }, cfg); if (opts.battle) res = await opts.battle(o); else if (RP().battle) res = await RP().battle(o); else { res = await RP().demo({ auto: !!opts.autoBattle }); RP()._close && RP()._close(); } } catch (e) { console.warn(e); } return res || { win: true }; },
       cofre: async (id, rew, txt) => { try { if (K.rpgM && K.rpgM.addCofre) { K.rpgM.addCofre(id, rew); const r = await K.rpgM.cofre(id); return r; } } catch (e) { console.warn(e); } await say('', txt || '¡Cofre abierto!'); return null; } };
+    // Las salas anteriores de una mazmorra de giro ya se ganaron. Reutilizar
+    // el guion original desde la sala indicada y dejar que entregue el cofre una vez.
+    const jugarSecreto = async (q, desde = 0) => {
+      let sala = 0;
+      const ok = await q.act({ ...API, battle: async cfg => {
+        if (closed) return { win: false };
+        const i = sala++;
+        if (i < desde) return { win: true };
+        encuentro = { tipo: 'secreto', id: q.id, sala: i };
+        try { return await API.battle(cfg); } finally { encuentro = null; }
+      } });
+      if (!closed && ok !== false) { ST.secretos[q.id] = 2; save(); }
+    };
+    const reanudarEncuentro = async p => {
+      const e = p?.encuentro;
+      if (!e || closed || encuentro) return false;
+      if (e.tipo === 'mapa' && mode === 'world') {
+        const en = e.i === -1 ? errands.find(o => o.foe && o.foe === e.pack?.[0])?.en : ENS[e.i];
+        if (!en || !Array.isArray(e.pack) || !e.pack.length || !(RP().C || RP()._C)[e.pack[0]]) return false;
+        if (dentro(scene, e.x, e.y)) { en.x = e.x; en.y = e.y; }
+        en.pack = e.pack.slice(); en.id = en.pack[0]; en.fr = heroFrames(en.id);
+        await fight(en);
+        return true;
+      }
+      if (e.tipo === 'secreto') {
+        const q = scene.secrets?.find(q => q.id === e.id);
+        if (!q?.act || !secOn(q) || ST.secretos[q.id] === 2 || !Number.isInteger(e.sala) || e.sala < 0) return false;
+        root.style.visibility = 'hidden';
+        try { await jugarSecreto(q, e.sala); } finally { root.style.visibility = ''; }
+        return true;
+      }
+      return false;
+    };
     // ---- cerrar
-    const close = () => { if (closed) return; closed = true; windStop(); removeEventListener('resize', fit); removeEventListener('keydown', kd); removeEventListener('keyup', ku); root.remove(); resolveOpen({ x: hero.x, y: hero.y, mode }); };
+    const close = () => { if (closed) return; closed = true; dejarPausa?.(); cancelAnimationFrame(raf); clearTimeout(secT); windStop(); removeEventListener('resize', fit); removeEventListener('keydown', kd); removeEventListener('keyup', ku); root.remove(); resolveOpen({ x: hero.x, y: hero.y, mode, posicion: posicion() }); };
     K.rpgMapa._close = close;
     // ---- arranque (pintar el mundo lleva un momento)
-    K.rpgMapa._dbg = { view, turn, ST, can, gateAct, flyTo, hero, cam, ENS, get scene() { return scene; }, enterTown, exitTown, fight, transBattle, iris, shoji, say, set busy(v) { busy = v; }, keys, get T() { return T; } };
-    setTimeout(() => { const t0 = performance.now(); worldScene = buildWorld(); worldScene.secrets = mkSecrets('mundo'); scene = worldScene; mode = 'world';
+    K.rpgMapa._dbg = { view, turn, ST, can, gateAct, flyTo, hero, cam, ENS, get scene() { return scene; }, enterTown, exitTown, fight, transBattle, iris, shoji, say, posicion, reanudarEncuentro,
+      get busy() { return busy; }, get sayOpen() { return sayOpen; },
+      set busy(v) { busy = v; soltarEntrada(); }, keys, get T() { return T; } };
+    setTimeout(() => { if (closed) return; const t0 = performance.now(); worldScene = buildWorld(); worldScene.secrets = mkSecrets('mundo'); scene = worldScene; mode = 'world';
       worldScene.G.forEach(q => { if (ST.rotas[q.id]) q.done = 1; });
       const cofresT = () => worldScene.O.filter(o => o.cofre && !ST.cofres[o.cofre]).map(o => ({ x: o.x, y: o.y + 4, r: 14, label: 'Abrir', talk: (sayF) => { ST.cofres[o.cofre] = 1; save(); SX.sel && SX.sel(); const pr = K.rpgM && K.rpgM.cofre ? K.rpgM.cofre(o.cofre) : null; return pr ? Promise.resolve(pr).catch(() => { }) : sayF('Cofre', 'Dentro había 200 ryō.'); } }));
       const extEntr = () => { const out = []; try { (K.rpgM && K.rpgM.dungeons ? K.rpgM.dungeons() : []).forEach(d => out.push({ x: d.x, y: d.y + 8, r: 16, dungeon: d.id, need: d.req, label: d.recommended ? `${d.done ? 'Revancha' : 'Entrar'} · Nv. ${d.recommended}` : d.name || 'Entrar' })); } catch (e) { } try { (K.rpgM && K.rpgM.santuarios ? K.rpgM.santuarios() : []).forEach(d => out.push({ x: d.x, y: d.y + 8, r: 16, dungeon: d.id, need: d.req, label: d.recommended ? `Santuario · Nv. ${d.recommended}` : d.name || 'Santuario' })); } catch (e) { } return out; };
       Object.defineProperty(worldScene, 'triggers', { get: () => worldScene.baseTriggers.concat(worldScene.G.filter(q => !q.done).map(q => q.kind === 'grieta' ? [{ x: q.a[0], y: q.a[1], r: 18, gateT: q }, { x: q.b[0], y: q.b[1], r: 18, gateT: q }] : q.kind === 'muelle' ? [{ x: q.x, y: q.y, r: 18, gateT: q }, { x: q.to[0], y: q.to[1], r: 18, gateT: q }] : [{ x: q.x, y: q.y + (q.kind === 'roca' || q.kind === 'sombra' ? 12 : 0), r: q.kind === 'remolino' ? 26 : 22, gateT: q }]).flat().map(t => Object.assign(t, { label: gateLabel(t.gateT) })), extEntr(), cofresT(), [{ x: 1730, y: 1320, r: 0 }].filter(() => 0)) });
       const ENT = { barca: ART.santuario('#3a8ac8'), def: ART.santuario() }; worldScene.actors = () => { const out = []; try { (K.rpgM && K.rpgM.santuarios ? K.rpgM.santuarios() : []).concat(K.rpgM && K.rpgM.dungeons ? K.rpgM.dungeons() : []).forEach(d => { if (d.x == null) return; out.push({ x: d.x, y: d.y, sw: 16, draw: (g2, sx, sy) => { const sp = d.kind === 'cueva' ? MINI.cave() : ENT.def; g2.drawImage(sp.cv, Math.round(sx - sp.ax), Math.round(sy - sp.ay)); } }); }); } catch (e) { } return out; };
-      worldScene.dark = !can('luz'); setInterval(() => { if (worldScene) worldScene.W.dark = !can('luz'); flyBtn.classList.toggle('on', mode === 'world' && can('volar')); }, 800); worldScene.W.dark = !can('luz'); fit(); spawnEnemies(); const st = PLACES[opts.lugar] || PLACES.hoshimura; hero.x = st.x + 10; hero.y = st.y + 34; if (opts.x != null) { hero.x = opts.x; hero.y = opts.y; } camTo(true); refreshGoal();
-      // ciudad desde el inicio
+      worldScene.dark = worldScene.W.dark = !can('luz');
+      spawnEnemies();
+      const st = PLACES[opts.lugar] || PLACES.hoshimura;
+      hero.x = st.x + 10; hero.y = st.y + 34;
+      const retomado = restaurar(opts.posicion?.x != null ? opts.posicion : opts);
+      const v = mode === 'world' && retomado && opts.posicion?.viaje;
+      if (v && ['nube', 'barca', 'viento'].includes(v.tipo) && dentro(scene, v.x0, v.y0) &&
+          dentro(scene, v.x1, v.y1) && Number.isFinite(v.t) && v.t >= 0 && v.t < 1 && [0, -6, 8].includes(v.ajuste)) {
+        viaje = { ...v };
+      }
+      fit(); camTo(true); refreshGoal();
       console.log('mundo listo en', Math.round(performance.now() - t0), 'ms');
-      $('.pm-load').classList.add('off'); requestAnimationFrame(frame);
-      (async () => { await iris(true); busy = 0; if (opts.lugar && PLACES[opts.lugar] && PLACES[opts.lugar].town) { busy = 1; await enterTown(PLACES[opts.lugar].town); busy = 0; } })(); }, 60);
+      $('.pm-load').classList.add('off'); raf = requestAnimationFrame(frame);
+      (async () => {
+        if (viaje) await recorrer(viaje, true);
+        else await iris(true);
+        if (closed) return;
+        if (!retomado && PLACES[opts.lugar]?.town) await enterTown(PLACES[opts.lugar].town);
+        busy = 0;
+        if (!closed && opts.alRetomar) {
+          busy = 1;
+          try { await opts.alRetomar(); } finally { busy = 0; inv = 2.5; }
+        }
+      })();
+    }, 60);
   });
 
   K.rpgMapa = Object.assign(K.rpgMapa || {}, { open, PLACES, ROADS, H, ART, MINI, mkSpr, roof, towns: (K.rpgMapa && K.rpgMapa.towns) || {} });
