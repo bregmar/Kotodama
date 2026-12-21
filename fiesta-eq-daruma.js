@@ -91,7 +91,9 @@ TEAM.mamoru = { n: 'Protege al Daruma', e: '🔴', sz: ['3v1', '2v1'], noFace: f
       fan.scale.setScalar(1 + (fan.scale.x - 1) * Math.exp(-8 * dt));
       wob = Math.max(0, wob - dt * 1.6); DR.rotation.z = Math.sin(t * 18) * .12 * wob; DR.rotation.x = Math.cos(t * 15) * .06 * wob;
       return won || t >= D; });
+    if (window._drD?.A === A) delete window._drD;
     st._fzGo = false; pads.off(); ck.rm(); bags.forEach(q => sc.remove(q.b)); const win = won ? 0 : 1;
     if (win === 0) A.forEach(p => act(p.mon, 'cheer', 3)); else act(gm, 'cheer', 3);
-    await sleep(900); scb.rm(); return { win, sc: [hits, Gd.blocks] }; } };
+    scb.finish(win, win === 0 ? '¡Objetivo!' : '¡A salvo!');
+    await sleep(1100); scb.rm(); return { win, sc: [hits, Gd.blocks] }; } };
 })();

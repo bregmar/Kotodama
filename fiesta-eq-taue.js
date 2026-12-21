@@ -82,7 +82,7 @@ TEAM.taue = { n: 'Arrozal en Equipo', e: '🌾', sz: ['2v2'], noFace: false, noF
     await C.countdown(); st._fzGo = true; const ck = F.clock(D); let lastS = [-1, -1];
     await F.runLoop(st, (t, dt) => { ck.set(t);
       P.forEach(p => { p.cd = Math.max(0, p.cd - dt); pads.cd(p.i, 1 - p.cd / 3.2);
-        if (p.cpu) { p.think -= dt; if (p.think <= 0 || !p.goal || own[p.goal] === p.t) { p.think = rnd(.35, .7) * (p.cpu === 1 ? 1.5 : 1);
+        if (p.cpu) { p.think -= dt; if (p.think <= 0 || p.goal == null || own[p.goal] === p.t) { p.think = rnd(.35, .7) * (p.cpu === 1 ? 1.5 : 1);
             // compu: busca el cuadro más cercano que no sea de su equipo (prefiere los del rival, lejos de su compañero)
             const mate = P.find(q => q !== p && q.t === p.t); let best = -1, bs = 1e9; for (let c = 0; c < NC; c++) { if (own[c] === p.t) continue; const x = cx(c % NX), z = cz(Math.floor(c / NX)); let s = Math.hypot(x - p.x, z - p.z) - (own[c] >= 0 ? .9 : 0) + rnd(0, 1.2); if (mate) s += Math.max(0, 2.5 - Math.hypot(x - mate.x, z - mate.z)) * 1.2; if (s < bs) { bs = s; best = c; } } p.goal = best; }
           if (p.goal >= 0) { const gx = cx(p.goal % NX), gz = cz(Math.floor(p.goal / NX)), dx = gx - p.x, dz = gz - p.z, l = Math.hypot(dx, dz) || 1; p.ix = dx / l * Math.min(1, l * 2); p.iz = dz / l * Math.min(1, l * 2); }
@@ -95,8 +95,10 @@ TEAM.taue = { n: 'Arrozal en Equipo', e: '🌾', sz: ['2v2'], noFace: false, noF
       flush(); [0, 1].forEach(tt => { if (cnt[tt] !== lastS[tt]) { lastS[tt] = cnt[tt]; scb.set(tt, cnt[tt]); } });
       water.material.envMapIntensity = .55 + Math.sin(t * 1.3) * .06;
       return t >= D; });
+    if (window._tuD?.P === P) delete window._tuD;
     st._fzGo = false; pads.off(); ck.rm(); P.forEach(p => p.mon.userData.lean = 0);
     const win = cnt[0] === cnt[1] ? -1 : cnt[0] > cnt[1] ? 0 : 1;
-    if (win >= 0) P.filter(p => p.t === win).forEach(p => act(p.mon, 'cheer', 3)); P.filter(p => p.t !== win).forEach(p => act(p.mon, 'fall', 1.2));
-    await sleep(900); scb.rm(); return { win, sc: cnt.slice() }; } };
+    P.forEach(p => act(p.mon, win < 0 ? 'wave' : p.t === win ? 'cheer' : 'fall', win < 0 ? 1 : 1.8));
+    scb.finish(win, '¡Cosecha!');
+    await sleep(1100); scb.rm(); return { win, sc: cnt.slice() }; } };
 })();

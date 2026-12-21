@@ -93,8 +93,12 @@ TEAM.mikoshi = { n: '¡Wasshoi! Carrera de Mikoshi', e: '⛩️', sz: ['2v2'], n
     // marcador: barra de avance con los dos mikoshi y el torii al final
     const bar = document.createElement('div'); bar.className = 'fq-race'; bar.innerHTML = `<div class="fq-rtrack"><i class="fq-rgoal">鳥居</i>${[0, 1].map(t => `<b class="fq-rm t${t}" style="--c:${kt.col(t)}">${kt.kj(t)}</b>`).join('')}</div>`; document.getElementById('fzov').appendChild(bar); const mk = bar.querySelectorAll('.fq-rm');
     // controles: un botón por persona; brilla el de quien le toca
-    const pads = E.tapPads(S0.pl, (i) => tap(i), 'WASSHOI');
-    const setTurn = () => TM.forEach(tm => tm.mem.forEach((i, j) => { const e = pads.el[i]; if (e) e.classList.toggle('fq-turn', tm.turn === j && st._fzGo && !tm.done); }));
+    const pads = E.tapPads(S0.pl, (i) => tap(i), 'Espera');
+    const setTurn = () => TM.forEach(tm => tm.mem.forEach((i, j) => { const e = pads.el[i]; if (e) {
+      const ready = tm.turn === j && st._fzGo && !tm.done;
+      e.classList.toggle('fq-turn', ready);
+      e.querySelector('b').textContent = tm.done ? 'Meta' : ready ? '¡Ahora!' : 'Espera';
+    } }));
     const tap = (i) => { const p = P[i]; if (!p || !st._fzGo) return; const tm = p.tm; if (tm.done) return;
       if (tm.mem.length < 2 || tm.turn === p.slot) { // ¡bien! empuja y le toca al compañero
         tm.v = Math.min(7.2, tm.v + .78 + (tm.v < 2 ? .25 : 0)); tm.jt = 0; tm.steps++; tm.turn = tm.mem.length < 2 ? 0 : 1 - tm.turn; p.mon.userData.hitK = .6;
@@ -102,19 +106,52 @@ TEAM.mikoshi = { n: '¡Wasshoi! Carrera de Mikoshi', e: '⛩️', sz: ['2v2'], n
       else { tm.v *= .6; tm.wob = 1; C.tone(180, 0, .16, 'square', .04, 90); E.pop(st, p.mon.position.clone().add(V3(0, 2.2, 0)), '¡Por turnos!', '#ffffff'); act(p.mon, 'hurt', .5); }
       setTurn(); };
     window._mkD = { TM, P, tap };
-    await C.countdown(); st._fzGo = true; setTurn(); const ck = F.clock(D); let winT = -1, endAt = 0; const camX = { v: 0 };
+    setTurn(); await C.countdown(); st._fzGo = true; setTurn(); const ck = F.clock(D); let winT = -1, endAt = 0; const camX = { v: 0 };
     const tgt = V3(), at = V3();
     await F.runLoop(st, (t, dt) => { ck.set(t);
-      TM.forEach(tm => { if (!tm.done) { tm.x += tm.v * dt; tm.v = Math.max(0, tm.v - (tm.v * .62 + .35) * dt); }
+      TM.forEach(tm => {
+        if (!tm.done) {
+          // Interpolar el cruce antes de frenar. Resolver después de mover ambas calles.
+          const prev = tm.x;
+          tm.x += tm.v * Math.min(dt, Math.max(0, D - (t - dt)));
+          if (tm.x >= L) {
+            tm.done = true;
+            tm.tFin = Math.round(1000 * (t - dt + (L - prev) / tm.v));
+          }
+          tm.v = Math.max(0, tm.v - (tm.v * .62 + .35) * dt); }
         else tm.v *= Math.exp(-3 * dt), tm.x += tm.v * dt;
         tm.jt = (tm.jt ?? 1) + dt; tm.y = tm.jt < .26 ? Math.sin(tm.jt / .26 * Math.PI) * .32 : 0; tm.wob = Math.max(0, tm.wob - dt * 1.6);
         tm.m.position.set(tm.x, tm.y + .04, LZ[tm.t]); tm.m.rotation.x = Math.sin(t * 22) * .09 * tm.wob; tm.m.rotation.z = Math.sin(t * 9 + tm.t) * .02 * Math.min(1, tm.v / 4) - tm.y * .08;
         if (tm.m.userData.ph) tm.m.userData.ph.rotation.y = Math.sin(t * 2 + tm.t) * .15;
         place(tm); const on = tm.mem[tm.turn]; if (on != null && P[on]) { tm.ring.visible = !!st._fzGo && !tm.done && tm.mem.length > 1; tm.ring.position.set(P[on].mon.position.x, .03, P[on].mon.position.z); tm.ring.scale.setScalar(1 + Math.sin(t * 10) * .08); }
-        if (!tm.done && tm.x >= L) { tm.done = true; tm.tFin = t; if (winT < 0) { winT = tm.t; C.sfx.fan(); st.confetti(V3(L, 5, LZ[tm.t]), 70); E.pop(st, V3(L, 5, LZ[tm.t]), '¡META!', kt.col(tm.t), 'big'); endAt = t + 1.4; } setTurn(); } });
-      // compu: toca cuando le toca, a su ritmo (y a veces se adelanta y se equivoca)
-      P.forEach(p => { if (!p || !p.cpu || p.tm.done) return; const tm = p.tm; if (tm.mem.length > 1 && tm.turn !== p.slot) { p.wait = 0; return; } p.wait += dt;
-        const per = 1 / p.rate; if (p.wait >= per * rnd(.85, 1.2)) { p.wait = 0; if (Math.random() < [.06, .03, .012][p.cpu - 1] && tm.mem.length > 1) { tm.turn = 1 - tm.turn; tap(p.i); tm.turn = 1 - tm.turn; } else tap(p.i); } });
+      });
+      if (!endAt && TM.some(tm => tm.done)) {
+        const [a,b] = TM.map(tm => tm.done ? tm.tFin : Infinity);
+        winT = a === b ? -1 : a < b ? 0 : 1;
+        endAt = t + 1.4;
+        C.sfx.fan();
+        TM.forEach(tm => {
+          if (tm.t !== winT && winT !== -1) return;
+          st.confetti(V3(L, 5, LZ[tm.t]), winT === -1 ? 30 : 60);
+          E.pop(st, V3(L, 4.4, LZ[tm.t]), winT === -1 ? '¡Empate!' : '¡Meta!', kt.col(tm.t), 'big');
+        });
+        setTurn();
+      }
+      // Un solo intento por pareja en el cuadro. El relevo no recibe el mismo dt dos veces.
+      TM.forEach(tm => {
+        const p = P[tm.mem[tm.turn]];
+        if (!p || !p.cpu || tm.done) return;
+        if (!p.period) p.period = rnd(.85, 1.2) / p.rate;
+        p.wait += dt;
+        if (p.wait < p.period) return;
+        const rest = p.wait - p.period;
+        p.period = 0; p.wait = 0;
+        if (tm.mem.length > 1 && Math.random() < [.06,.03,.012][p.cpu - 1]) {
+          tm.v *= .6; tm.wob = 1;
+        } else tap(p.i);
+        const next = P[tm.mem[tm.turn]];
+        if (next && next.cpu) next.wait = rest;
+      });
       // cámara: de lado en horizontal (se ven las dos calles); en vertical, desde atrás siguiendo la carrera
       const xs = TM.map(tm => tm.x), lo = Math.min(...xs), hi = Math.max(...xs), mid = (lo + hi) / 2; camX.v += ((tall ? lo + 2 : mid + 1.8) - camX.v) * Math.min(1, dt * 3);
       const fv = (st.cam.fov || 45) * Math.PI / 360, tf = Math.tan(fv);
@@ -122,10 +159,17 @@ TEAM.mikoshi = { n: '¡Wasshoi! Carrera de Mikoshi', e: '⛩️', sz: ['2v2'], n
       else { const halfW = 7.4, d = halfW / (tf * asp) * .78; at.set(camX.v + 5 + (hi - lo) * .5, 1.4, -3); tgt.set(camX.v - d * .74, 1.6 + d * .44, -3); }
       st.camAt.lerp(at, Math.min(1, dt * 4)); st.camT.copy(tgt); st.camP.lerp(tgt, Math.min(1, dt * 3.2));
       TM.forEach((tm, j) => { mk[j].style.left = (Math.min(1, tm.x / L) * 92) + '%'; });
-      return (endAt && t >= endAt && TM.every(tm => tm.done || t >= endAt)) || t >= D; });
+      return endAt ? t >= endAt : t >= D; });
+    if (window._mkD?.TM === TM) delete window._mkD;
     st._fzGo = false; setTurn(); pads.off(); ck.rm();
-    if (winT < 0) winT = TM[0].x === TM[1].x ? -1 : TM[0].x > TM[1].x ? 0 : 1;
-    if (winT < 0) { bar.remove(); return { win: -1 }; }
+    if (!endAt) {
+      const [a,b] = TM.map(tm => Math.round(tm.x * 100));
+      winT = a === b ? -1 : a > b ? 0 : 1;
+    }
+    if (winT < 0) {
+      P.forEach(p => act(p.mon, 'wave', 1));
+      await sleep(500); bar.remove(); return { win: -1 };
+    }
     TM[winT].mem.forEach(i => act(P[i].mon, 'cheer', 3)); TM[1 - winT].mem.forEach(i => act(P[i].mon, 'fall', 1.2));
-    await sleep(500); bar.remove(); return { win: winT, sc: TM.map(tm => Math.round(tm.x)) }; } };
+    await sleep(500); bar.remove(); return { win: winT, sc: TM.map(tm => Math.round(Math.min(L, tm.x))) }; } };
 })();

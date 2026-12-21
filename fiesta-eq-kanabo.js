@@ -92,7 +92,9 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '🏮', sz: ['3v1', '2v1'], noFa
         p.vy -= 18 * dt; p.y = Math.max(0, p.y + p.vy * dt); if (p.y <= 0) p.vy = 0; p.mon.position.set(p.x, p.y, p.z); });
       if (shake > 0) { shake -= dt; st.camP.x += rnd(-.12, .12) * shake * 3; st.camP.y += rnd(-.12, .12) * shake * 3; }
       return t >= D || !P.some(p => !p.out); });
+    if (window._kbD?.P === P) delete window._kbD;
     st._fzGo = false; pads.off(); ck.rm(); const left = P.filter(p => !p.out); const win = left.length ? 0 : 1;
     if (win === 0) left.forEach(p => act(p.mon, 'cheer', 3)); else act(giant, 'cheer', 3);
-    await sleep(900); scb.rm(); return { win, sc: [left.length, O.hits] }; } };
+    scb.finish(win, win === 0 ? '¡En pie!' : '¡Derribo!');
+    await sleep(1100); scb.rm(); return { win, sc: [left.length, O.hits] }; } };
 })();
