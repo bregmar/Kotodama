@@ -119,6 +119,72 @@ TK.ground = (st, S, B, def) => {
 
 // ---------- camino de consola: piezas 3D sobre la cinta (losas biseladas, tablones, adoquines) y bordillo continuo ----------
 // No se pone pieza sobre una casilla ni bordillo dentro de otro camino, para que los cruces se lean claros.
+// Acabado por pieza, en la misma llamada de dibujo que el camino. La semilla
+// es privada para que la decoración no cambie al consultar la caché.
+const talla = (madera, tabla = false) => {
+  const clave = tabla ? 'tramoPuente' : madera ? 'cedro' : 'cantera';
+  if (texCache[clave]) return texCache[clave];
+  const azar = rng(491), filas = tabla ? 1 : 4;
+  return texCache[clave] = tex(256, 64 * filas, (g, w) => {
+    for (let i = 0; i < filas; i++) {
+      g.save(); g.translate(0, i * 64);
+      const luz = g.createLinearGradient(0, 0, 0, 64);
+      if (madera) {
+        luz.addColorStop(0, '#92624a'); luz.addColorStop(.06, '#ffefd4');
+        luz.addColorStop(.13, '#f7d2a7'); luz.addColorStop(.87, '#e7b688');
+        luz.addColorStop(.94, '#c5926b'); luz.addColorStop(1, '#754738');
+      } else {
+        luz.addColorStop(0, '#dbd2c6'); luz.addColorStop(.08, '#fffef5');
+        luz.addColorStop(.9, '#eee9e6'); luz.addColorStop(1, '#bbb2b5');
+      }
+      g.fillStyle = luz; g.fillRect(0, 0, w, 64);
+      g.beginPath(); g.rect(0, 4, w, 55); g.clip();
+      if (madera) {
+        const x = 67 + azar() * 120, y = 23 + azar() * 17;
+        // Vetas que bordean el nudo y vuelven a juntarse al otro lado.
+        for (let n = 0; n < 11; n++) {
+          const py = 6 + n * 5 + azar() * 2;
+          const desvio = (py < y ? -1 : 1) * Math.max(0, 10 - Math.abs(py - y) * .6);
+          g.beginPath(); g.moveTo(0, py);
+          g.bezierCurveTo(x * .7, py - 4, x - 40, py + desvio, x, py + desvio);
+          g.bezierCurveTo(x + 40, py + desvio, x + 49, py + 4, w, py);
+          g.lineWidth = 1 + azar() * 1.4;
+          g.strokeStyle = n % 3 ? '#85382244' : '#ffffc970'; g.stroke();
+        }
+        g.fillStyle = '#95492991'; g.beginPath(); g.ellipse(x, y, 11, 4, 0, 0, Math.PI * 2); g.fill();
+        if (tabla) {
+          for (const cx of [22, 234]) {
+            g.fillStyle = '#744129'; g.beginPath(); g.arc(cx, 32, 6, 0, Math.PI * 2); g.fill();
+            g.fillStyle = '#ffc471'; g.beginPath(); g.arc(cx, 31, 3.8, 0, Math.PI * 2); g.fill();
+          }
+        }
+      } else {
+        // Facetas irregulares y pequeñas inclusiones en la piedra mate.
+        for (let j = 0; j < 38; j++) {
+          const x = azar() * w, y = azar() * 64, r = j < 8 ? 18 + azar() * 22 : 2 + azar() * 5;
+          g.fillStyle = j < 8 ? '#745d7611' : j % 2 ? '#68566925' : '#fffdf4c9';
+          g.beginPath(); g.moveTo(x - r, y); g.lineTo(x - r * .4, y - r * .55);
+          g.lineTo(x + r, y - r * .2); g.lineTo(x + r * .3, y + r * .52); g.fill();
+        }
+        g.fillStyle = '#fff9e979'; g.fillRect(0, 0, 7, 64);
+        g.fillStyle = '#644e6840'; g.fillRect(w - 7, 0, 7, 64);
+      }
+      g.restore();
+    }
+  });
+};
+const remate = () => {
+  // Bandas de latón pulido y pátina, sin otra textura ni luz dinámica.
+  const TH = T(), geo = new TH.SphereGeometry(.1, 10, 8);
+  const pos = geo.attributes.position, tintas = [];
+  const tonos = [0xb55720,0x954121,0xe58b24,0xffcb53,0xffea9c,0xf4a82b,0xffdb56,0xfff7b8,0xffffff].map(rgb);
+  for (let i = 0; i < pos.count; i++) {
+    const c = tonos[Math.round(geo.attributes.uv.getY(i) * 8)];
+    tintas.push(c.r, c.g, c.b);
+  }
+  geo.setAttribute('color', new TH.Float32BufferAttribute(tintas, 3));
+  return geo;
+};
 const premPath = (st, S, def, E, ground, pw) => { const X2 = G.FZ_S2; if (!X2 || !X2.Merge) return false; try { if (localStorage.kFzCam === '0') return false; } catch (e) {}
   const N = S.nodes, PM = X2.Merge(), KB = X2.Merge(), rnd = rng(77), r2 = (a, b) => a + rnd() * (b - a), C = new (T().Color)();
   const hsl = (h, s0, l) => C.setHSL(h / 360, s0, l).getHex(), nearN = (x, z, r) => N.some(n => Math.hypot(n.x - x, n.z - z) < r);
@@ -136,7 +202,9 @@ const premPath = (st, S, def, E, ground, pw) => { const X2 = G.FZ_S2; if (!X2 ||
       if (kind !== 'planks') [-1, 1].forEach(sd => { const o = sd * (pw / 2 + .1), [px, pz] = at(o); if (nearN(px, pz, 1.2) || nearE(px, pz, pw / 2 + .12, e)) return; const gy = ground(px, pz) + .05;
         if (kind === 'slab') KB.add('box', px, gy + .04, pz, .16, .13, step - .02, hsl(r2(30, 40), .06, r2(.48, .56)), ry, -pt);
         else KB.add('rk', px, gy + .04, pz, .26, .16, .3, rnd() < .25 ? hsl(95, .3, .38) : hsl(r2(25, 38), .1, r2(.4, .5)), r2(0, 6)); }); } });
-  if (!PM.n) return false; const m = PM.mesh({ flatShading: kind === 'cobble', roughness: kind === 'planks' ? .75 : .9 }); m.castShadow = false; st.s.add(m); if (KB.n) { const kb = KB.mesh({ flatShading: kind === 'cobble', roughness: .95 }); kb.castShadow = false; st.s.add(kb); } return true; };
+  if (!PM.n) return false;
+  const madera = kind === 'planks';
+  const m = PM.mesh({ flatShading: kind === 'cobble', roughness: madera ? .63 : .92, talla: talla(madera) }); m.castShadow = false; st.s.add(m); if (KB.n) { const kb = KB.mesh({ flatShading: kind === 'cobble', roughness: .95 }); kb.castShadow = false; st.s.add(kb); } return true; };
 // ---------- camino: cinta con textura, bordillos, escaleras y puentes ----------
 const buildPaths = (st, S, def, E, ground) => {
   const TH = T(), s = st.s, pw = def.pathW || 1.05; const pos = [], uv = [], idx = []; let vi = 0;
@@ -172,11 +240,11 @@ const buildPaths = (st, S, def, E, ground) => {
   // puentes
   const bcol = def.bridgeCol || 0xd7261e, plank = pathTex('planks');
   const dk = []; decks.forEach(([p, q]) => dk.push({ x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2, z: (p[2] + q[2]) / 2, L: Math.hypot(q[0] - p[0], q[2] - p[2], q[1] - p[1]) + .03, ang: Math.atan2(q[0] - p[0], q[2] - p[2]), pitch: Math.atan2(q[1] - p[1], Math.hypot(q[0] - p[0], q[2] - p[2])) }));
-  im(new TH.BoxGeometry(1, 1, 1), M(0x9a6a3a, { map: plank, roughness: .7 }), dk, (o, p) => { o.position.set(p.x, p.y - .06, p.z); o.rotation.set(0, p.ang, 0, 'YXZ'); o.rotateX(-p.pitch); o.scale.set(pw + .35, .16, p.L); });
+  im(new TH.BoxGeometry(1, 1, 1), M(0xce935e, { map: talla(true, true), roughness: .54 }), dk, (o, p) => { o.position.set(p.x, p.y - .06, p.z); o.rotation.set(0, p.ang, 0, 'YXZ'); o.rotateX(-p.pitch); o.scale.set(pw + .35, .16, p.L); });
   const rails = []; dk.forEach(p => [-1, 1].forEach(sd => rails.push(Object.assign({}, p, { x: p.x + Math.cos(p.ang) * sd * (pw * .62), z: p.z - Math.sin(p.ang) * sd * (pw * .62), y: p.y + .62 }))));
-  im(new TH.BoxGeometry(1, 1, 1), M(bcol, { roughness: .45 }), rails, (o, p) => { o.position.set(p.x, p.y, p.z); o.rotation.set(0, p.ang, 0, 'YXZ'); o.rotateX(-p.pitch); o.scale.set(.1, .1, p.L); });
-  im(new TH.CylinderGeometry(.07, .08, 1, 8), M(bcol, { roughness: .45 }), posts, (o, p) => { o.position.set(p[0], p[1] + .3, p[2]); o.scale.set(1, .75, 1); });
-  im(new TH.SphereGeometry(.1, 10, 8), M(0xd4af37, { metalness: .6, roughness: .3 }), posts.filter((p, i) => i % 4 < 2), (o, p) => { o.position.set(p[0], p[1] + .72, p[2]); });
+  im(new TH.BoxGeometry(1, 1, 1), M(bcol, { roughness: .34 }), rails, (o, p) => { o.position.set(p.x, p.y, p.z); o.rotation.set(0, p.ang, 0, 'YXZ'); o.rotateX(-p.pitch); o.scale.set(.1, .1, p.L); });
+  im(new TH.CylinderGeometry(.07, .08, 1, 8), M(bcol, { roughness: .34 }), posts, (o, p) => { o.position.set(p[0], p[1] + .3, p[2]); o.scale.set(1, .75, 1); });
+  im(remate(), M(0xffffff, { vertexColors: true, metalness: .34, roughness: .27 }), posts.filter((p, i) => i % 4 < 2), (o, p) => { o.position.set(p[0], p[1] + .72, p[2]); });
   im(new TH.CylinderGeometry(.12, .14, 1, 8), M(0x5a3a22, { roughness: .8 }), piles, (o, p) => { const h = p[1] - (def.wl - 2.5); o.position.set(p[0], p[1] - h / 2, p[2]); o.scale.set(1, h, 1); });
   // casillas sobre el agua: plataforma de madera con pilotes
   const isl = S.nodes.filter(n => n.br); im(new TH.CylinderGeometry(1.25, 1.25, .2, 24), M(0x9a6a3a, { map: plank, roughness: .7 }), isl, (o, n) => { o.position.set(n.x, n.y - .05, n.z); });

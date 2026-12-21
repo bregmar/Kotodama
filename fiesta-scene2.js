@@ -60,7 +60,23 @@ const Merge = () => { const parts = []; const o = new (T().Object3D)(), c = new 
       parts.forEach(([g, m, col]) => { const a = g.attributes.position; c.set(col); for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(m); pos[j * 3] = v.x; pos[j * 3 + 1] = v.y; pos[j * 3 + 2] = v.z; cl[j * 3] = c.r; cl[j * 3 + 1] = c.g; cl[j * 3 + 2] = c.b; j++; } });
       if (opt.ao) { let y0 = 1e9, y1 = -1e9; for (let i = 0; i < n; i++) { y0 = Math.min(y0, pos[i * 3 + 1]); y1 = Math.max(y1, pos[i * 3 + 1]); } for (let i = 0; i < n; i++) { const k = .55 + .6 * Math.pow((pos[i * 3 + 1] - y0) / ((y1 - y0) || 1), .8); cl[i * 3] *= k; cl[i * 3 + 1] *= k; cl[i * 3 + 2] *= k; } }
       const bg = new TH.BufferGeometry(); bg.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); bg.setAttribute('color', new TH.Float32BufferAttribute(cl, 3)); bg.computeVertexNormals();
-      const o2 = Object.assign({}, opt); delete o2.ao; delete o2.cast; delete o2.mat; const me = new TH.Mesh(bg, opt.mat || MS(0xffffff, Object.assign({ vertexColors: true, roughness: .8, flatShading: true }, o2))); me.castShadow = opt.cast !== false; me.receiveShadow = true; return me; }, get n() { return parts.length; } }; };
+      const o2 = Object.assign({}, opt);
+      if (opt.talla) {
+        // Una de cuatro franjas por pieza en el camino. Solo estas mallas necesitan UV.
+        const uv = new Float32Array(n * 2);
+        let at = 0;
+        for (const [g, m] of parts) {
+          const a = g.attributes.uv, x = m.elements[12], z = m.elements[14];
+          const fila = Math.floor(x * 8 + z * 13) & 3;
+          for (let i = 0; i < a.count; i++) {
+            uv[at++] = a.getX(i);
+            uv[at++] = (fila + a.getY(i)) / 4;
+          }
+        }
+        bg.setAttribute('uv', new TH.Float32BufferAttribute(uv, 2));
+        o2.map = opt.talla; delete o2.talla;
+      }
+      delete o2.ao; delete o2.cast; delete o2.mat; const me = new TH.Mesh(bg, opt.mat || MS(0xffffff, Object.assign({ vertexColors: true, roughness: .8, flatShading: true }, o2))); me.castShadow = opt.cast !== false; me.receiveShadow = true; return me; }, get n() { return parts.length; } }; };
 const shade = (hex, k) => { const c = new (T().Color)(hex); c.offsetHSL(0, 0, k); return c.getHex(); };
 const pick = (arr) => arr[Math.floor(sr() * arr.length)];
 // texturas animadas
