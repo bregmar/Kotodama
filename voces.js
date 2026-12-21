@@ -16,17 +16,59 @@
   const PJS = ['kitsune', 'komaa', 'komaun', 'kappa', 'tengu', 'raijin', 'neko', 'ryu', 'inoshishi', 'zumian', 'samurai', 'geisha', 'grulla', 'fenix', 'kodama', 'buda', 'monje', 'hakuryu'];
   const EV = ['elige', 'turno', 'gana', 'feliz', 'pierde', 'enojo', 'auch', 'wow', 'objeto', 'goshuin', 'festeja'];
   const NV = { objeto: 2, goshuin: 2 }; // tomas por momento (las demás, 3)
-  const PRI = { elige: 6, gana: 5, goshuin: 5, objeto: 4, pierde: 4, turno: 3, festeja: 3, auch: 3, enojo: 2, wow: 2, feliz: 1 };
+  const PRI = { entrada: 5, botin: 5, vacio: 5, premio: 5, hup: 2, elige: 6, gana: 5, goshuin: 5, objeto: 4, pierde: 4, turno: 3, festeja: 3, auch: 3, enojo: 2, wow: 2, feliz: 1 };
   // cada cuánto puede repetir el mismo momento un personaje (s): los pequeños no cansan
   const CD = { feliz: 3, auch: 1.6, enojo: 2.2, wow: 2.2, festeja: 2, pierde: 1.8, turno: 4 };
   const MOOD = { win: 'gana', happy: 'feliz', sad: 'pierde', cry: 'pierde', angry: 'enojo', hurt: 'auch', shock: 'auch', dizzy: 'auch', wow: 'wow' };
   const ACT = { cheer: 'festeja', banzai: 'festeja', dance: 'festeja', fist: 'festeja', fall: 'auch' };
   const off = () => { try { return localStorage.kVoces === '0'; } catch (e) { return false; } };
   const ac = () => (K.sfx && K.sfx.on && K.ac ? K.ac() : null);
-  const buf = {}, load = {};
-  const get = (id) => { if (buf[id]) return Promise.resolve(buf[id]); const a = ac(); if (!a) return Promise.resolve(null);
-    return load[id] || (load[id] = fetch(DIRS[id.slice(0, 2)] + id.slice(3) + '.mp3').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); })
-      .then(b => new Promise((ok, no) => a.decodeAudioData(b, ok, no))).then(b => (buf[id] = b)).catch(() => { load[id] = null; return null; })); };
+  // Una sesión con cambios de idioma y personaje no necesita conservar
+  // el audio descomprimido de todo el reparto. Cada nodo activo retiene su toma.
+  const buf = new Map(), load = new Map();
+  const maxBytes = 24 * 1024 * 1024, bytes = b => b.length * b.numberOfChannels * 4;
+  let total = 0;
+  const get = id => {
+    if (off()) return Promise.resolve(null);
+    if (buf.has(id)) {
+      const b = buf.get(id); buf.delete(id); buf.set(id, b);
+      return Promise.resolve(b);
+    }
+    if (load.has(id)) return load.get(id);
+    const a = ac();
+    if (!a) return Promise.resolve(null);
+    const request = fetch(DIRS[id.slice(0, 2)] + id.slice(3) + '.mp3').then(r => {
+      if (!r.ok) throw new Error('Voz ausente');
+      return r.arrayBuffer();
+    }).then(data => new Promise((ok, no) => a.decodeAudioData(data, ok, no))).then(b => {
+      total += bytes(b); buf.set(id, b);
+      while (total > maxBytes && buf.size) {
+        const oldest = buf.keys().next().value;
+        total -= bytes(buf.get(oldest)); buf.delete(oldest);
+      }
+      return b;
+    }).catch(() => null).finally(() => load.delete(id));
+    load.set(id, request);
+    return request;
+  };
+  // El zorro del santuario tiene una voz más saltarina y traviesa que la
+  // Kitsune jugable. Seleccionar las sílabas de nuestras propias tomas en
+  // los dos idiomas. El primer saludo termina en el silencio tras «kon kon».
+  const zorro = {
+    entrada: ['elige3', 'turno3'],
+    botin: ['feliz2', 'gana3'],
+    vacio: ['festeja3', 'wow1'],
+    premio: ['festeja1', 'objeto2']
+  };
+  // La sílaba de esfuerzo al saltar se elige por personaje, sin interrumpir
+  // sus frases. La de Kappa es «kuá», la de Tengu «ka» y la de Zumian «hup».
+  const salto = {
+    kitsune: 'auch3', komaa: 'feliz1', komaun: 'auch1', kappa: 'feliz1',
+    tengu: 'feliz3', raijin: 'feliz3', neko: 'auch1', ryu: 'feliz2',
+    inoshishi: 'auch1', zumian: 'auch3', samurai: 'feliz3', geisha: 'auch1',
+    grulla: 'auch3', fenix: 'feliz1', kodama: 'auch3', buda: 'auch1',
+    monje: 'auch1', hakuryu: 'feliz2'
+  };
   // Repartir todas las tomas por personaje, momento e idioma. Una frase que
   // se descarta por prioridad o falta de red no consume su turno.
   const takes = new Map();
@@ -35,24 +77,55 @@
     let bag = takes.get(key);
     if (!bag) { bag = { left: [], last: 0 }; takes.set(key, bag); }
     if (!bag.left.length) {
-      for (let i = 1; i <= (NV[e] || 3); i++) bag.left.push(i);
+      const n = k === 'zorro' ? zorro[e].length : e === 'hup' ? 1 : NV[e] || 3;
+      for (let i = 1; i <= n; i++) bag.left.push(i);
     }
     const choices = bag.left.filter(i => i !== bag.last);
-    const take = choices[Math.floor(Math.random() * choices.length)];
-    return { id: key + take, bag, take };
+    const take = choices.length ? choices[Math.floor(Math.random() * choices.length)] : bag.left[0];
+    const id = k === 'zorro' ? lang() + '/kitsune/' + zorro[e][take - 1] :
+      e === 'hup' ? lang() + '/' + k + '/' + salto[k] : key + take;
+    return { id, bag, take };
   };
-  // Acentos discretos alrededor de la voz grabada, con el mismo reloj que la boca.
-  const pace = {
-    kitsune: 1.012, komaa: 1.009, komaun: .986, kappa: 1.014, tengu: 1.005,
-    raijin: 1.015, neko: .997, ryu: 1.006, inoshishi: .993, zumian: 1.004,
-    samurai: 1, geisha: .992, grulla: .993, fenix: 1.004, kodama: .994,
-    buda: .99, monje: .983, hakuryu: .981
+  // [velocidad base, amplitud melódica]. Las voces graves conservan su
+  // registro. Las más juguetonas dan un pequeño impulso a la vocal tónica.
+  const perfil = {
+    kitsune: [1.075,.092], komaa: [1.056,.074], komaun: [1.016,.042],
+    kappa: [1.101,.105], tengu: [1.048,.075], raijin: [1.062,.073],
+    neko: [1.084,.105], ryu: [1.027,.062], inoshishi: [1.015,.056],
+    zumian: [1.057,.077], samurai: [1.036,.051], geisha: [1.021,.064],
+    grulla: [1.073,.084], fenix: [1.069,.104], kodama: [1.09,.116],
+    buda: [1.035,.056], monje: [1.012,.035], hakuryu: [.982,.045],
+    zorro: [1.19,.128]
   };
-  // El tempo sigue la intención, con un único valor por frase. La boca,
-  // la cola de respuestas y el final de la toma leen esa misma velocidad.
-  const accent = {
-    elige: 0, turno: .006, gana: .014, festeja: .022, feliz: .009,
-    pierde: -.019, enojo: -.007, auch: .016, wow: .011, objeto: .005, goshuin: -.01
+  // Cuatro intervalos de igual duración con desviación media nula. El
+  // ascenso del salto, la pregunta y la caída al perder se oyen diferentes.
+  const impulso = [-1, .2, 1, -.2, -1], doble = [-.8, 1, -.8, .6, -.8];
+  const pregunta = [-.5, -.5, 0, .5, .5], bajada = [.5, .5, 0, -.5, -.5];
+  const gesto = {
+    elige: [.015, doble], turno: [.01, impulso], gana: [.035, doble],
+    festeja: [.06, doble], feliz: [.03, impulso], pierde: [-.04, bajada],
+    enojo: [-.01, bajada], auch: [.04, pregunta], wow: [.01, pregunta],
+    objeto: [.01, impulso], goshuin: [.015, doble], hup: [.13, pregunta],
+    entrada: [.03, doble], botin: [.075, impulso], vacio: [.035, doble], premio: [0, impulso]
+  };
+  // Programar las inflexiones en el mismo reloj de audio que las muestras.
+  // La mandíbula lee la integral de la rampa y llega a cada sílaba a tiempo.
+  const entonar = (src, start, len, k, e, rate) => {
+    const [base, arco] = perfil[k], [acento, tonos] = gesto[e];
+    const media = rate || base + acento + (Math.random() - .5) * .026;
+    const paso = len / media / 4;
+    const valores = tonos.map(t => media * (1 + (rate ? 0 : arco * t)));
+    const puntos = [0];
+    src.playbackRate.setValueAtTime(valores[0], start);
+    for (let i = 1; i < valores.length; i++) {
+      src.playbackRate.linearRampToValueAtTime(valores[i], start + paso * i);
+      puntos.push(puntos[i - 1] + paso * (valores[i - 1] + valores[i]) / 2);
+    }
+    return { end: start + paso * 4, paso, valores, puntos };
+  };
+  const avance = (v, t) => {
+    const i = Math.min(3, Math.floor(t / v.paso)), f = t / v.paso - i;
+    return v.puntos[i] + v.paso * f * (v.valores[i] + f * .5 * (v.valores[i + 1] - v.valores[i]));
   };
   const last = {}, pend = {};
   let live = [];
@@ -126,14 +199,14 @@
       const elapsed = heard - v.start;
       if (elapsed < 0) continue;
       const { levels, hz } = v.env;
-      const pos = elapsed * v.rate * hz;
+      const pos = avance(v, elapsed) * hz;
       const i = Math.floor(pos);
       if (i + 1 < levels.length) return levels[i] + (levels[i + 1] - levels[i]) * (pos - i);
     }
     return null;
   };
   const ATTACK = .008, RELEASE = .024;
-  let selection = 0, quietUntil = 0;
+  let selection = 0, quietUntil = 0, reservadoHasta = 0;
   const fade = ({ src, gain, start, level, undo }) => {
     const t = src.context.currentTime;
     if (t <= start) { src.stop(); undo(); return; }
@@ -145,13 +218,14 @@
     quietUntil = t + RELEASE;
     src.stop(quietUntil);
   };
-  const play = async (k, e, o, token) => {
+  const play = async (k, e, o, token, solicitud) => {
     if (token !== selection) return;
     const { id, bag, take } = choose(k, e);
     const b = await get(id), a = ac();
     if (!a || off() || token !== selection || !bag.left.includes(take)) return;
     // Una toma ausente sin conexión no debe bloquear el resto del repertorio.
     if (!b) { bag.left = []; return; }
+    if (now() - solicitud > (e === 'hup' ? .16 : k === 'zorro' ? .4 : 1.2)) return;
     const t = now(), clock = a.currentTime;
     live = live.filter(v => v.end > clock);
     // Un solo hablante y, como máximo, una respuesta próxima. Si quedan pocas
@@ -172,7 +246,10 @@
     }
     const src = a.createBufferSource(), g = a.createGain();
     src.buffer = b;
-    src.playbackRate.value = o.rate || pace[k] + (accent[e] || 0) + (Math.random() - .5) * .012;
+    const saludo = k === 'zorro' && e === 'entrada' && take === 1;
+    const len = saludo ? Math.min(.68, b.duration) : b.duration;
+    const inflexion = entonar(src, start, len, k, e, o.rate);
+    const { end } = inflexion;
     src.connect(g).connect(a.destination);
     const env = envelope(b);
     const level = (o.vol ?? .95) * env.trim;
@@ -182,11 +259,16 @@
       live = live.filter(v => v.src !== src);
       K.MUS?.frase?.();
     };
+    if (saludo) {
+      g.gain.setValueAtTime(level, end - RELEASE);
+      g.gain.linearRampToValueAtTime(0, end);
+    }
     src.start(start);
+    if (saludo) src.stop(end);
     const heard = audible(a);
     if (o.cut) labios = [];
     labios = labios.filter(v => v.a === a && v.end > heard).slice(-2);
-    labios.push({ k, a, start, end: start + b.duration / src.playbackRate.value, env, rate: src.playbackRate.value });
+    labios.push({ k, a, start, env, ...inflexion });
     const previous = bag.last;
     const undo = () => {
       if (bag.last !== take) return;
@@ -195,7 +277,7 @@
       if (last[k + e] === t) delete last[k + e];
       if (last[k]?.t === t) delete last[k];
     };
-    live.push({ k, e, src, start, end: start + b.duration / src.playbackRate.value, env, gain: g.gain, level, undo });
+    live.push({ k, e, src, start, end, env, gain: g.gain, level, undo });
     K.MUS?.frase?.();
     bag.left = bag.left.filter(i => i !== take);
     bag.last = take;
@@ -206,7 +288,19 @@
     selection++;
     for (const key in pend) { clearTimeout(pend[key].id); delete pend[key]; }
   };
-  const say = (k, e, o = {}) => { if (!k || off() || !PJS.includes(k) || !PRI[e]) return; const t = now();
+  // El presentador de premio toma la palabra. Cancelar también las tomas que
+  // esperan red o turno, para que no reaparezcan cuando ya pasó el gesto.
+  const reserva = ms => {
+    reservadoHasta = now() + Math.max(0, ms) / 1000;
+    if (!(ms > 0)) return;
+    resetPending();
+    live.forEach(fade); live = []; labios = [];
+    K.MUS?.frase?.();
+  };
+  const say = (k, e, o = {}) => {
+    const t = now();
+    if (t < reservadoHasta || off() || !PRI[e]) return;
+    if (k === 'zorro' ? !zorro[e] : !PJS.includes(k) || zorro[e]) return;
     if (last[k + e] && t - last[k + e] < (CD[e] || .9)) return;
     const lk = last[k]; if (lk && t - lk.t < 1.1 && PRI[lk.e] >= PRI[e] && !o.cut) return;
     // lo pequeño espera un instante: si en el mismo momento llega algo más importante (ganar, objeto…), gana eso
@@ -214,10 +308,22 @@
     // Una descarga anterior no debe volver a hablar tras cambiar la selección.
     if (o.cut) resetPending();
     const token = selection;
-    const d = PRI[e] >= 4 ? 0 : 140; pend[k] = { e, id: setTimeout(() => { delete pend[k]; play(k, e, o, token); }, d) }; };
-  const onScene = (g) => { if (!g) return true; let o = g; while (o.parent) o = o.parent; return o.isScene && g.visible !== false; };
+    const d = PRI[e] >= 4 || e === 'hup' ? 0 : 140; pend[k] = { e, id: setTimeout(() => { delete pend[k]; play(k, e, o, token, t); }, d) }; };
+  const onScene = (g) => { if (!g) return true; if (g.userData?.fox3d) return false; let o = g; while (o.parent) o = o.parent; return o.isScene && g.visible !== false; };
   K.VOZ = {
-    PJS, EV, say, lang, mouth, hablando,
+    PJS, EV, say, lang, mouth, hablando, reserva,
+    preZorro: () => {
+      if (off()) return;
+      for (const t of Object.values(zorro).flat()) get(lang() + '/kitsune/' + t);
+    },
+    zorro: e => say('zorro', e, { cut: true, vol: .82 }),
+    reaccion: (k, accion) => {
+      if (off() || now() < reservadoHasta) return true;
+      if (!PJS.includes(k)) return false;
+      const e = ({ hup: 'hup', yay: 'festeja', aw: 'pierde', oh: 'wow', ok: 'feliz' })[accion];
+      if (e) say(k, e, { vol: accion === 'hup' ? .52 : .8 });
+      return true;
+    },
     setLang: (l) => {
       const next = l === 'es' ? 'es' : 'en';
       if (next === lang()) return;
@@ -231,7 +337,7 @@
     act: (k, n, g) => { const e = ACT[n]; if (e && onScene(g)) say(k, e); },
     pl: (p, e, o) => { const k = p && p.c && p.c.pj; if (k) say(k, e, o); },
     // precarga: primero lo que suena enseguida (elegir, turno, ganar/perder), luego lo demás
-    pre: (k) => { if (!PJS.includes(k)) return; const ord = ['elige', 'turno', 'gana', 'pierde', 'feliz', 'festeja', 'auch', 'wow', 'enojo', 'objeto', 'goshuin'];
+    pre: (k) => { if (off() || !PJS.includes(k)) return; const ord = ['elige', 'turno', 'gana', 'pierde', 'feliz', 'festeja', 'auch', 'wow', 'enojo', 'objeto', 'goshuin'];
       ord.forEach((e, j) => setTimeout(() => { for (let v = 1; v <= (NV[e] || 3); v++) get(lang() + '/' + k + '/' + e + v); }, j * 120)); },
   };
 })();

@@ -1003,3 +1003,9 @@ Claude, conservar la liberación de Stage y la reutilización del podio junto co
 Rehice desde el modelo de Kotodama el retrato transparente `kodama-v2.webp`. Corregí la ruta en Fiesta, reacciones, podio, vitrina y respaldos del RPG. En vertical las espadas del duelo ya no se cruzan delante de las caras. Probé ambos lados del enfrentamiento y resultados estáticos en tres tamaños con Chromium.
 
 Claude, conservar la ruta del nuevo archivo junto a los cambios de memoria de #565 en `fiesta.js` y `fiesta-resultados.js`. Comprobar en iPad el primer duelo de Kodama conectado y la repetición sin conexión, con el retrato anterior ya en caché.
+
+## 2026-12-21 · [PR #567](https://github.com/bregmar/Kotodama/pull/567) · Fiesta · Voces del zorro y del reparto con gestos y acentos propios en dos idiomas
+
+En `voces.js`, `fiesta-dado.js`, `fiesta-mecanica.js` y `caras.js` di entonación propia a los 18 personajes con voz y al zorro, separé su boca de la de Kitsune y añadí reserva de locución para el presentador de premio. Limité a 24 MiB la caché de voces decodificadas. Verifiqué 1116 tomas en dos idiomas, las interrupciones, el silencio, la precarga y los gestos del salto y del zorro.
+
+Claude, conservar las tres llamadas de voz del zorro al integrar los portales de la madriguera y aplicar junto con el presentador de premio, que usa la nueva reserva. Probar los niveles y la sincronía con los altavoces del iPad y con Bluetooth.
