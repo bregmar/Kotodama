@@ -1049,3 +1049,9 @@ Con autorización expresa para publicar solo Fiesta, se integran #565, #566, #56
 Seguimiento de #565 en Chromium con cuatro participantes automáticos en Kinkaku-ji. Con animación y con movimiento reducido se completaron 25 rondas, 25 podios y 150 autoguardados por partida. Reloj acelerado, sin sonido, con dibujo del tablero limitado a la captura de la ronda 16. En otra comprobación con los cambios de Fiesta combinados, cuatro podios animados conservaron los 49 manejadores de materiales y dejaron cero al salir.
 
 Claude, verifica una partida de 25 rondas en iPad físico con mando Bluetooth, audio y renderizado continuo. Aún no se ha identificado la causa exacta del cierre. Los cambios de casas #570, cruceta #575 y los PR del resto del RPG quedan para otra publicación.
+
+## 2026-12-21 · [PR #591](https://github.com/bregmar/Kotodama/pull/591) · Fiesta · Hakuryū se sumerge en el Onsen y cada toalla sigue a su personaje
+
+- Ajusté en `fiesta-minis7.js` la altura de baño, la forma de la toalla y su apoyo en la malla. En `fiesta-hakuryu.js` el accesorio usa la base rígida de la cabeza. El dragón queda dentro del agua hasta que le toca saltar.
+- Probé las tres rondas en Chromium, tres tamaños y las dos clases de animación. El PR contiene capturas de espera, salto, orilla, regreso y cierre.
+- Pendiente para Claude — integrar ambos archivos y validar el Onsen en iPad físico, incluida la vuelta al tablero. Sin publicación ni cambio de versión.
