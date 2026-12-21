@@ -2267,45 +2267,415 @@ MINI.bola = { n: 'Bola Loca', e: '🔵', d: 'Todos van montados en una pelota so
   } };
 
 // 2) Carrera de carritos: cada quien en su carril, toca rápido para acelerar y salta en las rampas
-MINI.carritos = { n: 'Carrera de Carritos', e: '🏎️', d: 'Cada quien en su carril. ¡Toca tu botón muy rápido para acelerar! Si llegas rápido a una rampa vuelas; si vas lento, frenas.', how: () => '👆 Toca tu botón rápido',
+MINI.carritos = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_FX2; }, n: 'Carrera de Carritos', e: '🏎️', d: 'Cada quien en su carril. ¡Toca tu botón muy rápido para acelerar! Si llegas rápido a una rampa vuelas; si vas lento, frenas.', how: () => '👆 Toca tu botón rápido',
   run: async (S0) => {
     const TH = T(), st = S0.st, sc = st.newScene('#4aa8ff', '#cfeeff', '#fff1cc'); st.setScene(sc); const L = 140, n = S0.pl.length, LW = 2.6;
-    const ground = new TH.Mesh(new TH.PlaneGeometry(200, 400), new TH.MeshStandardMaterial({ color: 0x77cc55, roughness: .9 })); ground.rotation.x = -Math.PI / 2; ground.position.set(0, -.02, -L / 2); ground.receiveShadow = true; sc.add(ground);
-    const road = new TH.Mesh(new TH.PlaneGeometry(n * LW + 1.2, L + 30), new TH.MeshStandardMaterial({ map: canvasTex(64, 512, (g, w, h) => { g.fillStyle = '#5b5f6b'; g.fillRect(0, 0, w, h); g.fillStyle = '#6b707c'; for (let k = 0; k < 200; k++) g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }), roughness: .8 }));
+    const festival = localStorage.kFzPrem !== '0' && G.FZ_FX2;
+    const borde = n * LW / 2 + .6;
+    // El grano y la plantación usan su propia secuencia, nunca la de los rivales.
+    let semilla = 4021;
+    const azar = () => ((semilla = (Math.imul(1664525, semilla) + 1013904223) >>> 0) / 4294967296);
+    const mosaico = (ancho, alto, rx, ry, pintar) => {
+      const tex = canvasTex(ancho, alto, pintar);
+      tex.wrapS = tex.wrapT = TH.RepeatWrapping ?? 1000;
+      tex.repeat.set(rx, ry); tex.anisotropy = 2;
+      return tex;
+    };
+    // Pradera punteada de tréboles en franjas de siega.
+    const prado = festival && mosaico(256, 256, 22, 44, (c, w, h) => {
+      c.fillStyle = '#80c84c'; c.fillRect(0, 0, w, h);
+      c.fillStyle = '#8ad052'; c.fillRect(0, 0, w, h / 2);
+      for (let k = 0; k < 640; k++) {
+        const x = azar() * w, y = azar() * h;
+        c.fillStyle = ['#4d994756','#c1e95676','#61b34191'][k % 3];
+        c.beginPath(); c.ellipse(x,y,2+azar()*4,1.5,.2,0,Math.PI*2); c.fill();
+        c.fillRect(x+1,y-2,1,2);
+      }
+    });
+    const ground = new TH.Mesh(new TH.PlaneGeometry(200, 400), new TH.MeshStandardMaterial(
+      prado ? { map: prado, roughness: 1 } : { color: 0x77cc55, roughness: .9 }));
+    ground.rotation.x = -Math.PI / 2; ground.position.set(0, -.02, -L / 2); ground.receiveShadow = true; sc.add(ground);
+    const asfalto = mosaico(512, 512, 1, 14, (c, w, h) => {
+      const grad = c.createLinearGradient(0, 0, w, 0);
+      grad.addColorStop(0, '#313451'); grad.addColorStop(.5, '#727590'); grad.addColorStop(1, '#313451');
+      c.fillStyle = grad; c.fillRect(0, 0, w, h);
+      const orilla = w * .52 / (2 * borde);
+      for (let i = 0; i < n; i++) for (const e of [-1,1]) {
+        const x = w / 2 + (i - (n-1)/2 + e * .27) * LW * w / (2*borde);
+        const goma = c.createLinearGradient(x-18,0,x+18,0);
+        goma.addColorStop(0, '#24223c00'); goma.addColorStop(.5, '#24223c42'); goma.addColorStop(1, '#24223c00');
+        c.fillStyle = goma; c.fillRect(x-18,0,36,h);
+      }
+      for (let i = 0; i < 4200; i++) {
+        c.fillStyle = i % 2 ? '#f5edfa16' : '#18172d24';
+        c.fillRect(azar()*w, azar()*h, 1 + azar()*2, 1 + azar()*4);
+      }
+      for (const x of [0,w-orilla]) {
+        for (let i = 0; i < 12; i++) {
+          c.fillStyle = i % 2 ? '#ffefe0' : '#e74248';
+          c.fillRect(x,h*i/12,orilla,h/12+1);
+          c.fillStyle = '#5717375c'; c.fillRect(x,h*i/12,orilla,2);
+        }
+        c.fillStyle = '#30244277'; c.fillRect(x,0,3,h); c.fillRect(x+orilla-3,0,3,h);
+      }
+    });
+    const road = new TH.Mesh(new TH.PlaneGeometry(2 * borde, L + 30), new TH.MeshStandardMaterial({ map: asfalto, roughness: .83 }));
     road.rotation.x = -Math.PI / 2; road.position.set(0, 0, -L / 2 + 5); road.receiveShadow = true; sc.add(road);
     const laneX = (i) => (i - (n - 1) / 2) * LW;
-    for (let i = 0; i <= n; i++) for (let z = 10; z > -L - 10; z -= 4) { const m = new TH.Mesh(new TH.PlaneGeometry(.12, 2), new TH.MeshBasicMaterial({ color: i === 0 || i === n ? 0xffffff : 0xffe27a })); m.rotation.x = -Math.PI / 2; m.position.set(laneX(i) - LW / 2, .01, z); sc.add(m); }
+    // Una malla por familia para las líneas y los faroles.
+    const rayas = new TH.InstancedMesh(new TH.PlaneGeometry(.12, 2), new TH.MeshBasicMaterial(), (n + 1) * Math.ceil((L + 20) / 4));
+    const trazo = new TH.Object3D();
+    trazo.rotation.x = -Math.PI / 2;
+    let linea = 0;
+    for (let i = 0; i <= n; i++) {
+      const color = new TH.Color(i === 0 || i === n ? 0xffffff : 0xffe27a);
+      for (let z = 10; z > -L - 10; z -= 4) {
+        trazo.position.set(laneX(i) - LW / 2, .01, z);
+        trazo.updateMatrix();
+        rayas.setMatrixAt(linea, trazo.matrix);
+        rayas.setColorAt(linea++, color);
+      }
+    }
+    sc.add(rayas);
     const fin = new TH.Mesh(new TH.PlaneGeometry(n * LW, 1.6), new TH.MeshBasicMaterial({ map: canvasTex(128, 16, (g) => { for (let x = 0; x < 16; x++) for (let y = 0; y < 2; y++) { g.fillStyle = (x + y) % 2 ? '#111' : '#fff'; g.fillRect(x * 8, y * 8, 8, 8); } }) })); fin.rotation.x = -Math.PI / 2; fin.position.set(0, .02, -L); sc.add(fin);
-    const arch = new TH.Group(); [-1, 1].forEach(sx => { const c = new TH.Mesh(new TH.CylinderGeometry(.25, .25, 5, 12), new TH.MeshStandardMaterial({ color: 0xff4d6d })); c.position.set(sx * (n * LW / 2 + .6), 2.5, -L); arch.add(c); }); const ab = new TH.Mesh(new TH.BoxGeometry(n * LW + 1.8, .9, .4), new TH.MeshStandardMaterial({ map: canvasTex(512, 64, (g, w, h) => { g.fillStyle = '#ffc21a'; g.fillRect(0, 0, w, h); g.fillStyle = '#7a3b00'; g.font = 'bold 44px system-ui'; g.textAlign = 'center'; g.fillText('META 🏁', w / 2, 48); }) })); ab.position.set(0, 5, -L); arch.add(ab); sc.add(arch);
+    const arch = new TH.Group();
+    const laca = new TH.MeshStandardMaterial({ color: 0xdf3042, roughness: .46 });
+    const laton = new TH.MeshStandardMaterial({ color: 0xffc64a, roughness: .42, metalness: .18 });
+    for (const lado of [-1,1]) {
+      const pilar = new TH.Mesh(new TH.CylinderGeometry(.21,.3,5.25,12), laca);
+      pilar.position.set(lado*borde,2.6,-L); arch.add(pilar);
+      for (const h of [.32,4.35]) {
+        const anillo = new TH.Mesh(new TH.CylinderGeometry(.34,.36,.17,12), laton);
+        anillo.position.set(lado*borde,h,-L); arch.add(anillo);
+      }
+    }
+    const cartel = canvasTex(512,64,(g,w,h) => {
+      const oro = g.createLinearGradient(0,0,0,h);
+      oro.addColorStop(0,'#fffdda'); oro.addColorStop(.48,'#ffdf67'); oro.addColorStop(1,'#ff9c30');
+      g.fillStyle = '#311836'; g.fillRect(0,0,w,h);
+      g.fillStyle = oro; g.fillRect(0,4,w,h-8);
+      for (const x of [10,346]) for (let j=0; j<3; j++) for (let k=0; k<13; k++) {
+        g.fillStyle = (j+k)%2 ? '#312546' : '#fff7da'; g.fillRect(x+k*12,14+j*12,12,12);
+      }
+      g.fillStyle = '#482231'; g.font = '900 42px system-ui'; g.textAlign = 'center';
+      g.fillText('META', w/2, 47);
+    });
+    const panel = new TH.Mesh(new TH.BoxGeometry(2*borde+1,.9,.47),new TH.MeshBasicMaterial({ map: cartel }));
+    panel.position.set(0,5,-L); arch.add(panel); sc.add(arch);
     // rampas y charcos de lodo (iguales para todos)
     const ramps = [35, 72, 108], muds = [52, 90, 125];
-    ramps.forEach(z => { for (let i = 0; i < n; i++) { const r = new TH.Mesh(new TH.BoxGeometry(LW * .8, .6, 2.4), new TH.MeshStandardMaterial({ color: 0xffa21a, roughness: .5 })); r.position.set(laneX(i), .1, -z); r.rotation.x = .22; r.castShadow = r.receiveShadow = true; sc.add(r); } });
-    muds.forEach(z => { for (let i = 0; i < n; i++) { const m = new TH.Mesh(new TH.CircleGeometry(.9, 20), new TH.MeshStandardMaterial({ color: 0x6b4a2a, roughness: 1 })); m.rotation.x = -Math.PI / 2; m.scale.x = 1.2; m.position.set(laneX(i), .015, -z); sc.add(m); } });
-    for (let k = 0; k < 60; k++) { const side = k % 2 ? 1 : -1, z = -rnd(-10, L + 20), x = side * (n * LW / 2 + rnd(3, 25)); const g = new TH.Group(); const tr = new TH.Mesh(new TH.CylinderGeometry(.2, .3, 1.6, 8), new TH.MeshStandardMaterial({ color: 0x8a5a2b })); tr.position.y = .8; g.add(tr); const lf = new TH.Mesh(new TH.ConeGeometry(1.2, 2.6, 8), new TH.MeshStandardMaterial({ color: [0x2e9a5a, 0x3fae4a, 0x58c35a][k % 3], flatShading: true })); lf.position.y = 2.6; g.add(lf); g.traverse(o => o.castShadow = true); g.position.set(x, 0, z); sc.add(g); }
-    for (let k = 0; k < 30; k++) { const f = emojiSprite(['🎈', '🚩', '⭐', '🎉'][k % 4], 1.1); f.position.set((k % 2 ? 1 : -1) * (n * LW / 2 + 1.5), 1.6, -k * 5); sc.add(f); }
+    // Señales al nivel del asfalto, sin tapar los pilotos. Una sola tanda por material.
+    const serie = (geo, mat, posiciones, configurar) => {
+      const m = new TH.InstancedMesh(geo, mat, posiciones.length * n);
+      const o = new TH.Object3D();
+      posiciones.forEach((z, j) => {
+        for (let i = 0; i < n; i++) {
+          configurar(o, i); o.position.x = laneX(i); o.position.z = -z;
+          o.updateMatrix(); m.setMatrixAt(j * n + i, o.matrix);
+        }
+      });
+      sc.add(m);
+      if (sc.userData.kUp) sc.userData.kUp.add(m);
+      return m;
+    };
+    const salida = canvasTex(256, 256, c => {
+      c.strokeStyle = '#fff9db'; c.lineWidth = 9;
+      for (const x of [12, 244]) {
+        c.beginPath(); c.moveTo(x, 212); c.lineTo(x, 126); c.lineTo(x === 12 ? 58 : 198, 126); c.stroke();
+      }
+      c.fillStyle = '#fff8d2'; c.fillRect(6, 224, 244, 11);
+      c.fillStyle = '#72ffcf'; c.beginPath();
+      c.moveTo(128, 6); c.lineTo(205, 48); c.lineTo(128, 29); c.lineTo(51, 48); c.fill();
+    });
+    serie(new TH.PlaneGeometry(2.34, 7.9), new TH.MeshBasicMaterial({ map: salida, alphaTest: .5 }), [1.3],
+      o => { o.rotation.x = -Math.PI / 2; o.position.y = .015; });
+    const salto = canvasTex(256, 256, c => {
+      c.fillStyle = '#542052'; c.fillRect(0, 0, 256, 256);
+      const grad = c.createLinearGradient(0, 0, 0, 256);
+      grad.addColorStop(0, '#ffbc30'); grad.addColorStop(1, '#ed451c');
+      c.fillStyle = grad; c.fillRect(8, 6, 240, 244);
+      for (const y of [18, 115]) {
+        c.fillStyle = '#fffad2'; c.beginPath();
+        c.moveTo(32, y + 57); c.lineTo(128, y); c.lineTo(224, y + 57);
+        c.lineTo(224, y + 97); c.lineTo(128, y + 42); c.lineTo(32, y + 97);
+        c.closePath(); c.fill();
+      }
+      c.fillStyle = '#ffe584'; c.fillRect(12, 230, 232, 12);
+    });
+    const rampas = serie(new TH.BoxGeometry(LW * .8, .6, 2.4), new TH.MeshStandardMaterial({ map: salto, roughness: .6 }), ramps,
+      o => { o.rotation.x = .22; o.position.y = .1; });
+    rampas.castShadow = rampas.receiveShadow = true;
+    const barro = canvasTex(256, 256, c => {
+      const poza = (r, dy, color) => {
+        c.fillStyle = color; c.beginPath();
+        for (let i = 0; i < 80; i++) {
+          const a = i * Math.PI / 40, b = r * (1 + .065 * Math.cos(a * 5) + .04 * Math.sin(a * 9));
+          c.lineTo(128 + b * Math.cos(a), 126 + dy + b * .92 * Math.sin(a));
+        }
+        c.closePath(); c.fill();
+      };
+      poza(106, 8, '#311c35'); poza(104, 0, '#ecab53'); poza(97, 1, '#8d472a');
+      poza(87, -3, '#542736'); poza(83, 4, '#a85932'); poza(62, 6, '#733b31');
+      for (const [x, y, r] of [[78,78,15],[108,68,8],[171,149,17],[188,119,5],[45,190,9],[199,41,8]]) {
+        c.fillStyle = '#733829'; c.beginPath(); c.arc(x,y,r,0,2*Math.PI); c.fill();
+        c.strokeStyle = '#ffe0a2'; c.lineWidth = 4; c.beginPath(); c.arc(x,y,r*.7,3.4,5.1); c.stroke();
+      }
+    });
+    serie(new TH.PlaneGeometry(2.45, 2.22), new TH.MeshBasicMaterial({ map: barro, alphaTest: .45 }), muds,
+      o => { o.rotation.x = -Math.PI / 2; o.position.y = .02; });
+    serie(new TH.SphereGeometry(.37, 12, 6), new TH.MeshStandardMaterial({ color: 0x935232, roughness: .27 }), muds,
+      o => { o.scale.set(1.35, .24, .89); o.position.y = .018; });
+    // Los dos márgenes comparten geometrías, incluidas las copas a distintas alturas.
+    const lote = (geo, mat, piezas) => {
+      const m = new TH.InstancedMesh(geo, mat, piezas.length);
+      const pintar = new TH.Color(), o = new TH.Object3D();
+      piezas.forEach(([x,y,z,sx,sy,sz,tinte,angulo],i) => {
+        o.position.set(x,y,z); o.scale.set(sx,sy,sz); o.rotation.y = angulo || 0;
+        o.updateMatrix(); m.setMatrixAt(i, o.matrix);
+        if (tinte != null) m.setColorAt(i,pintar.set(tinte));
+      });
+      sc.add(m);
+      if (sc.userData.kUp) sc.userData.kUp.add(m);
+      return m;
+    };
+    const sombra = canvasTex(64,64,c => {
+      const f = c.createRadialGradient(32,32,4,32,32,32);
+      f.addColorStop(0,'#1e1035cc'); f.addColorStop(.66,'#23143b70'); f.addColorStop(1,'#29153800');
+      c.fillStyle = f; c.fillRect(0,0,64,64);
+    });
+    const plano = new TH.PlaneGeometry(1,1); plano.rotateX(-Math.PI/2);
+    const mate = new TH.MeshBasicMaterial({ map: sombra, transparent: true, depthWrite: false });
+    if (festival) {
+      const claros = [], hojas = [], tallos = [], postes = [], flores = [];
+      const arboleda = [[0x276e50,0x46ae51,0xa3d84b],[0x175c56,0x2e9663,0x71cf71],[0xbc4477,0xfd91ac,0xffcfcd]];
+      for (const lado of [-1,1]) {
+        for (let j=0; j<28; j++) {
+          const x = lado*(borde+4.5+azar()*6), z = 12-6.4*j+azar()*1.5;
+          const s = .8+azar()*.72;
+          const [base, medio, alto] = arboleda[j%3];
+          tallos.push([x,s,z,.24*s,s*2,.26*s,0x704438]);
+          claros.push([x,.005,z,5*s,1,4*s]);
+          hojas.push([x,s*1.9,z,1.52*s,.86*s,1.34*s,base]);
+          for (let a=0; a<5; a++) {
+            const ang = a*1.257+j;
+            hojas.push([x+Math.cos(ang)*.92*s,(2.34+azar()*.32)*s,z+Math.sin(ang)*.84*s,s,s*.96,s,medio]);
+          }
+          hojas.push([x,3.1*s,z,s*1.25,s*.99,s*1.33,alto]);
+        }
+        for (let j=0; j<38; j++) {
+          const x = lado*(borde+4.2+azar()*2), z = 11-j*4.8;
+          hojas.push([x,.13,z,1.75,.58+azar()*.62,2.4,j%2 ? 0x3b9a58 : 0x56bf5c]);
+          claros.push([x,.003,z,4.4,1,5]);
+        }
+        for (let j=0; j<80; j++) {
+          const z = 8-2*j, x = lado*(borde+1.08);
+          postes.push([x,.43,z,.13,.86,.13,0x963526],
+            [x,.44,z-1,.1,.16,2,0xe6482d], [x,.72,z-1,.11,.1,2,0xffcf57]);
+          if (j % 7 > 4) continue;
+          const x0 = lado*(borde+1.88);
+          claros.push([x0,.006,z,2.8,1,2.9]);
+          hojas.push([x0,.2,z,.84,.58,1.28,j%2 ? 0x3a9655 : 0x55b644]);
+          for (let k=0; k<5; k++) {
+            const xf = x0 + azar()*.72 - .36, zf = z + azar()*1.42 - .71;
+            flores.push([xf,.7,zf,.19,.16,.19,[0xffc738,0xff697c,0xfff6e9][j%3]],
+              [xf,.84,zf,.09,.06,.09,0xffdd70]);
+          }
+        }
+      }
+      // Colinas en capas a ambos lados y tras la meta, sin cerrar la recta.
+      for (let i=0; i<36; i++) {
+        const x = i<30 ? (i%2 ? 1 : -1)*(25+azar()*12) : (i-32)*10;
+        hojas.push([x,-1,i<30 ? 10-i*12 : -166-azar()*8,12+azar()*6,6+azar()*7,14,
+          [0x69b48b,0x4aa077,0x76c488][i%3]]);
+      }
+      const pintura = new TH.MeshStandardMaterial({ roughness: .9, emissive: 0x231431 });
+      const penumbra = mate.clone(); penumbra.opacity = .54;
+      lote(plano,penumbra,claros);
+      lote(new TH.CylinderGeometry(.64,1,1,7),pintura,tallos);
+      // Separar las copas por tramos para descartar las que quedan tras la cámara.
+      const copa = new TH.SphereGeometry(1,7,4);
+      for (let k=0; k<4; k++) {
+        const tramo = hojas.filter(p => Math.max(0, Math.min(3, Math.floor(-p[2]/42))) === k);
+        if (tramo.length) lote(copa,pintura,tramo);
+      }
+      lote(new TH.IcosahedronGeometry(1,0),pintura,flores);
+      lote(new TH.BoxGeometry(1,1,1),pintura,postes);
+    }
+    const faroles = new TH.InstancedMesh(new TH.SphereGeometry(.45, 12, 10), new TH.MeshStandardMaterial({
+      map: canvasTex(128, 128, (g, w, h) => {
+        g.fillStyle = '#251b36'; g.fillRect(0, 0, w, h);
+        g.fillStyle = '#fff5dd'; g.fillRect(0, 19, w, 90);
+        g.fillStyle = '#e73d36'; g.fillRect(0, 25, w, 78);
+        g.fillStyle = '#ffd475'; g.fillRect(0, 35, w, 4); g.fillRect(0, 89, w, 4);
+        for (let y = 43; y < 89; y += 7) { g.fillStyle = '#992331'; g.fillRect(0, y, w, 1); }
+      })
+    }), 30);
+    trazo.rotation.set(0, 0, 0); trazo.scale.set(1, 1.4, 1);
+    for (let k = 0; k < 30; k++) {
+      trazo.position.set((k % 2 ? 1 : -1) * (n * LW / 2 + 1.5), 1.6, -k * 5);
+      trazo.updateMatrix(); faroles.setMatrixAt(k, trazo.matrix);
+    }
+    const postes = new TH.InstancedMesh(new TH.CylinderGeometry(.066, .095, 1.08, 8), new TH.MeshStandardMaterial({ color: 0x613227 }), 30);
+    trazo.scale.setScalar(1);
+    for (let k = 0; k < 30; k++) {
+      trazo.position.set((k % 2 ? 1 : -1) * (n * LW / 2 + 1.5), .51, -k * 5);
+      trazo.updateMatrix(); postes.setMatrixAt(k, trazo.matrix);
+    }
+    sc.add(faroles, postes);
+    // Liberar también los atributos de instancia al terminar el minijuego.
+    if (sc.userData.kUp) for (const m of [rayas, faroles, postes]) sc.userData.kUp.add(m);
+    const faro = new TH.SphereGeometry(.155, 12, 8), aro = new TH.MeshStandardMaterial({ color: 0x362c46 });
+    const luz = new TH.MeshBasicMaterial({ color: 0xfff4c3 });
+    // Encajar los extremos del pelotón. El margen vertical reserva sitio para los
+    // botones y el horizontal incluye ruedas y saltos al girar el dispositivo.
+    let centro = 0, largo = 0;
+    const seguir = (cola, punta, dt) => {
+      const paso = 1 - Math.exp(-dt * 8);
+      centro += (cola + (punta - cola) * .25 - centro) * paso;
+      largo += (punta - cola - largo) * paso;
+      const campo = Math.tan(st.cam.fov * Math.PI / 360) * st.cam.aspect;
+      const d = Math.max(11.8 + largo * .56, 9.3 + largo * .72, 3.6 + n * LW / (1.78 * campo) + largo * .22);
+      // Si un corredor se queda atrás, la bruma siempre empieza pasado el primero.
+      if (festival && sc.fog) {
+        sc.fog.near = Math.max(23, d + largo + 3);
+        sc.fog.far = sc.fog.near + 71;
+      }
+      st.camAt.set(0, 1.35, -centro - .8);
+      st.camT.set(0, 1.35 + d * .5, st.camAt.z + d * Math.sqrt(.75));
+      st.camP.copy(st.camT);
+    };
+    seguir(0, 0, 0);
+    // Carrocería de juguete lacada. La superelipse conserva la caja de colisión
+    // y el punto fijo del asiento, con los cantos redondeados también en la foto.
+    const casco = new TH.SphereGeometry(1,24,16);
+    const pos = casco.attributes.position;
+    const curva = x => Math.sign(x)*Math.pow(Math.abs(x) < 1e-6 ? 0 : Math.abs(x),.49);
+    for (let k=0; k<pos.count; k++) pos.setXYZ(k,curva(pos.getX(k))*.84,curva(pos.getY(k))*.37,curva(pos.getZ(k))*1.25);
+    casco.computeVertexNormals();
+    const llanta = new TH.CylinderGeometry(.36,.36,.32,16);
+    const caucho = new TH.MeshStandardMaterial({ color:0x2b2542,roughness:.72 });
+    let acabado;
+    if (festival) {
+      const b = festival.B();
+      b.add('box',0,.27,.06,1.46,.17,2,0x282341)
+        .add('box',0,.4,1.19,1.32,.13,.18,0xe7dcd1)
+        .add('box',0,.63,1.13,1.31,.22,.12,0x35234b)
+        .add('box',0,.87,.66,.92,.34,.2,0x4e2b36)
+        .add('box',0,1.04,.66,.93,.065,.21,0xffbd59)
+        .add('box',0,.73,-.64,1.05,.1,.33,0x58394b);
+      for (const l of [-1,1]) {
+        b.add('sph',l*.39,.64,1.22,.28,.18,.075,0xff6a32)
+          .add('sph',l*.39,.67,1.25,.17,.07,.045,0xffefab)
+          .add('box',l*.57,.83,-.05,.085,.05,1.15,0xffedce);
+        for (const z of [-.7,.75]) {
+          b.add('cyl12',l*.967,.35,z,.46,.04,.46,0xffe9b4,0,0,Math.PI/2)
+            .add('cyl',l*.997,.35,z,.22,.05,.22,0xe49030,0,0,Math.PI/2);
+        }
+      }
+      acabado = b.mesh();
+    }
     const P = [];
-    for (let i = 0; i < n; i++) { const g = new TH.Group(); const body = new TH.Mesh(new TH.BoxGeometry(1.5, .5, 2.2), new TH.MeshStandardMaterial({ color: COLS[i], roughness: .3, metalness: .2 })); body.position.y = .55; body.castShadow = true; g.add(body);
+    for (let i=0; i<n; i++) {
+      const g = new TH.Group(), pintura = new TH.MeshStandardMaterial({ color:COLS[i],roughness:.4,metalness:.07 });
+      const body = new TH.Mesh(casco,pintura);
+      body.position.y = .51; body.castShadow = true; g.add(body);
+      if (acabado) g.add(acabado.clone());
+      const huella = new TH.Mesh(plano,mate);
+      huella.position.set(laneX(i),.033,0); huella.scale.set(3,1,4.2); sc.add(huella);
       const nose = new TH.Mesh(new TH.SphereGeometry(.55, 16, 12), body.material); nose.scale.set(1.3, .6, .9); nose.position.set(0, .55, -1.05); g.add(nose);
-      const wheels = []; [[-.8, -.7], [.8, -.7], [-.8, .75], [.8, .75]].forEach(([x, z]) => { const w = new TH.Mesh(new TH.CylinderGeometry(.35, .35, .3, 16), new TH.MeshStandardMaterial({ color: 0x222222, roughness: .6 })); w.rotation.z = Math.PI / 2; w.position.set(x, .35, z); w.castShadow = true; g.add(w); wheels.push(w); });
+      for (const lado of [-1, 1]) {
+        const marco = new TH.Mesh(faro, aro);
+        marco.position.set(.49 * lado, .59, -1.36);
+        const cristal = new TH.Mesh(faro, luz);
+        cristal.position.set(.49 * lado, .59, -1.411); cristal.scale.setScalar(.79);
+        g.add(marco, cristal);
+      }
+      const dorsal = new TH.Mesh(new TH.CircleGeometry(.28, 24), new TH.MeshBasicMaterial({ map: canvasTex(128, 128, ctx => {
+        ctx.fillStyle = '#231d39'; ctx.fillRect(0, 0, 128, 128);
+        ctx.fillStyle = '#fffae1'; ctx.beginPath(); ctx.arc(64, 64, 56, 0, 2 * Math.PI); ctx.fill();
+        ctx.fillStyle = '#231d39'; ctx.font = '900 83px system-ui'; ctx.textAlign = 'center'; ctx.fillText(i + 1, 64, 94);
+      }) }));
+      dorsal.rotation.set(-Math.PI / 2, 0, Math.PI); dorsal.position.set(0, .917, -.93); g.add(dorsal);
+      const wheels = []; [[-.8, -.7], [.8, -.7], [-.8, .75], [.8, .75]].forEach(([x, z]) => { const w = new TH.Mesh(llanta, caucho); w.rotation.z = Math.PI / 2; w.position.set(x, .35, z); w.castShadow = true; g.add(w); wheels.push(w); });
       const mon = await makeMon(S0.pl[i].c, 1.25); mon.position.set(0, .78, .25); mon.rotation.y = Math.PI; g.add(mon); g.position.set(laneX(i), 0, 0); g.rotation.y = 0; sc.add(g);
       const flame = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xff8a1a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); flame.position.set(0, .55, 1.3); flame.scale.setScalar(.01); g.add(flame);
-      P.push({ g, mon, wheels, flame, z: 0, v: 0, y: 0, vy: 0, done: null, cpu: G.FZ_CPU(S0.pl[i]), rate: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'f', rnd(6.2, 8.4)), acc: 0 }); }
-    const tap = (i) => { const p = P[i]; if (p.done != null) return; p.v = Math.min(26, p.v + 1.35); p.flame.scale.setScalar(1.4); if (Math.random() < .3) sfx.boost(); };
-    st.look(new TH.Vector3(0, 0, -4), 10, 6);
-    const off = pads(S0.pl, 'tap', tap); await countdown(); let t = 0, end = false; const order = [];
-    await new Promise((resolve) => { const f = (tt, dt) => { if (end) return; t += dt;
+      P.push({ g, mon, wheels, flame, huella, z: 0, v: 0, y: 0, vy: 0, done: null, cpu: G.FZ_CPU(S0.pl[i]), rate: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'f', rnd(6.2, 8.4)), acc: 0 }); }
+    // Conservar solo la aproximación a la primera llegada. Las ruedas giran
+    // según la distancia, sin recalcular entradas, azar ni premios.
+    const repetir = localStorage.kFzRepeticion !== '0' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const cinta = [];
+    let foto = null;
+    const resultado = () => {
+      // Una llegada siempre supera a quien agotó los 45 s. Empates al ms o al cm.
+      const marca = p => p.done == null ? Math.round(p.z * 100) : 100000 - Math.round(p.done * 1000);
+      const lista = P.map((p, i) => i).sort((a, b) => marca(P[b]) - marca(P[a]));
+      lista.sc = lista.map(i => marca(P[i]));
+      return lista;
+    };
+    const mostrarFoto = dt => {
+      foto.t += dt;
+      const u = Math.min(1, foto.t / 1.15), meta = foto.fin;
+      const ahora = meta - Math.min(.46, meta - cinta[0].t) * (1-u) * (1-.65*u);
+      while (foto.k < cinta.length-1 && cinta[foto.k].t < ahora) foto.k++;
+      const a = cinta[foto.k-1], b = cinta[foto.k];
+      const f = Math.max(0, Math.min(1, (ahora - a.t) / (b.t - a.t)));
+      P.forEach((p, i) => {
+        const z = a.z[i] + f * (b.z[i] - a.z[i]);
+        p.g.position.set(laneX(i), 0, -z);
+        p.huella.position.z = -z; p.huella.visible = true;
+        p.wheels.forEach(w => w.rotation.x = -z / .35);
+      });
+      const z = P[foto.ganador].g.position.z;
+      const campo = 2 * Math.tan(st.cam.fov * Math.PI / 360) * st.cam.aspect;
+      const d = Math.max(5.2, (foto.ancho + 3.4) / campo);
+      st.camAt.set(foto.x, 1, z);
+      st.camP.set(foto.x + foto.lado * (2.2 - u), 2.35 + d * .19, z - d - .7 * (1-u));
+      st.camT.copy(st.camP);
+    };
+    const tap = (i) => { const p = P[i]; if (!activo || end || p.done != null) return; p.v = Math.min(26, p.v + 1.35); p.flame.scale.setScalar(1.4); if (Math.random() < .3) sfx.boost(); };
+    seguir(0, 0, 0);
+    let t = 0, end = false, activo = false;
+    const off = pads(S0.pl, 'tap', tap); await countdown(); activo = true; const order = [];
+    const clasificacion = await new Promise((resolve) => { const f = (tt, dt) => { if (end) { if (foto && foto.t < 1.15) mostrarFoto(dt); return; }
+      const grabar = repetir && !order.length && dt > 0;
+      t += dt;
       P.forEach((p, i) => { if (p.cpu && p.done == null) { p.acc += dt * p.rate * (1 + Math.sin(tt * 1.3 + i) * .15); while (p.acc > 1) { p.acc -= 1; tap(i); } }
         p.v *= Math.pow(.42, dt); if (p.done != null) p.v *= Math.pow(.2, dt);
         const z0 = p.z; p.z += p.v * dt;
         ramps.forEach(rz => { if (z0 < rz - 1 && p.z >= rz - 1 && p.y <= 0) { if (p.v > 13) { p.vy = 5 + p.v * .18; sfx.jump(); p.mon.userData.hitK = .6; } else { p.v *= .45; sfx.bump(); } } });
         muds.forEach(mz => { if (p.y <= 0 && Math.abs(p.z - mz) < .9) { p.v *= Math.pow(.15, dt); if (Math.random() < .3) st.burst(new TH.Vector3(p.g.position.x, .3, -p.z), '#6b4a2a', 2, { spd: 2, size: .3, life: 300, g: 6 }); } });
         if (p.y > 0 || p.vy > 0) { p.vy -= 16 * dt; p.y = Math.max(0, p.y + p.vy * dt); if (p.y === 0) { p.vy = 0; sfx.land(); st.burst(new TH.Vector3(p.g.position.x, .2, -p.z), '#fff', 8, { spd: 3, size: .4, life: 400, g: 3 }); } }
+        p.huella.position.z = -p.z;
+        const suelo = 1 - Math.min(.32, p.y * .09);
+        p.huella.scale.set(3*suelo,1,4.2*suelo);
         p.g.position.set(p.g.position.x, p.y, -p.z); p.g.rotation.x = p.vy * .03; p.wheels.forEach(w => w.rotation.x -= p.v * dt / .35); p.flame.scale.multiplyScalar(Math.pow(.05, dt)); p.mon.userData.lean = Math.min(.35, p.v * .015); p.g.position.x = laneX(i) + Math.sin(tt * 18 + i) * .02 * p.v / 10;
-        if (p.done == null && p.z >= L) { p.done = t; order.push(i); sfx.fan(); st.confetti(new TH.Vector3(p.g.position.x, 2, -L), 40); } });
-      const lead = Math.max(...P.map(p => p.z)); st.look(new TH.Vector3(0, 0, -Math.min(L, lead) - 3), 9, 5.5);
-      if (order.length === n || t > 45) { end = true; P.map((p, i) => i).filter(i => !order.includes(i)).sort((a, b) => P[b].z - P[a].z).forEach(i => order.push(i)); setTimeout(() => resolve(order), 1500); } };
+        if (p.done == null && p.z >= L) { p.done = t - dt * (p.z - L) / (p.z - z0); order.push(i); sfx.fan(); st.confetti(new TH.Vector3(p.g.position.x, 2, -L), 40); } });
+      if (grabar && P.some(p => p.z >= L - 14)) {
+        cinta.push({ t, z: P.map(p => p.z) });
+        while (cinta.length > 2 && cinta[1].t < t - .55) cinta.shift();
+      }
+      let cola = Infinity, punta = 0;
+      for (const p of P) { cola = Math.min(cola, p.z); punta = Math.max(punta, p.z); }
+      seguir(cola, punta, dt);
+      if (order.length === n || t > 45) {
+        end = true;
+        const lista = resultado(), ganador = lista[0], fin = P[ganador].done;
+        const ov = document.getElementById('fzov');
+        if (ov && fin != null && cinta.length > 1 && cinta[0].t < fin) {
+          const xs = lista.filter((i,k) => lista.sc[k] === lista.sc[0]).map(laneX);
+          const x = (Math.min(...xs) + Math.max(...xs)) / 2;
+          const placa = document.createElement('div');
+          placa.style.cssText = 'position:absolute;top:10%;left:50%;transform:translateX(-50%);padding:.38em 1em;background:#181935eb;color:#fff5cf;border:2px solid #ffce67;border-radius:2em;font:800 clamp(15px,2.3vw,24px) system-ui;white-space:nowrap;pointer-events:none';
+          placa.textContent = (xs.length > 1 ? 'Empate' : 'Repetición') + ' · ' + fin.toFixed(3).replace('.', ',') + ' s';
+          ov.appendChild(placa);
+          foto = { t: 0, k: 1, fin, ganador, x, lado: x > 0 ? -1 : 1, ancho: Math.max(...xs) - Math.min(...xs), placa };
+          P.forEach(p => { p.flame.visible = false; p.g.rotation.x = 0; });
+          mostrarFoto(0);
+        }
+        setTimeout(() => { if (foto) foto.placa.remove(); resolve(lista); }, 1500);
+      } };
       st.upd.push(f); S0.miniF = f; });
-    off(); ((_i) => _i >= 0 && st.upd.splice(_i, 1))(st.upd.indexOf(S0.miniF)); return order;
+    off(); ((_i) => _i >= 0 && st.upd.splice(_i, 1))(st.upd.indexOf(S0.miniF)); return clasificacion;
   } };
 
 // ---------- 🧪 probar minijuegos (pedido de Mario 2026-12-17): elegir uno de la lista y jugarlo directo, sin tablero ----------

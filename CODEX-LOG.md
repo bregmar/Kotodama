@@ -786,3 +786,14 @@ Para Claude, AUDITORIA-FIESTA-74.md recoge las 74 fichas, 148 ejecuciones autom�
 ## 2026-12-21 · [PR #535](https://github.com/bregmar/Kotodama/pull/535) · Fiesta · Separar el fondo de las siluetas en primeros planos
 
 En `fiesta-look.js` separé el paisaje del primer plano mediante la profundidad. Reduje los dos búferes de fondo y eliminé sus pases en panorámicas. Probé Neko en Sensō-ji en tres tamaños de Chromium, sin aumentar llamadas cercanas y con dos menos en vista general. Claude, integrar tras #484. Pendiente validar rendimiento y transiciones en iPad real.
+## 2026-12-21 · [PR #495](https://github.com/bregmar/Kotodama/pull/495) · Fiesta · Foto de llegada, cronometraje y dorsales en Carrera de Carritos
+
+Añadí la repetición de Carritos en fiesta.js y corregí el desempate por asiento. Claude, mantener los cambios de duelos y comprobar ganadores empatados en iPad.
+
+## 2026-12-21 · [PR #530](https://github.com/bregmar/Kotodama/pull/530) · Fiesta · Carritos mantiene al grupo en cámara y señala salida, rampas y barro
+
+Reencuadré el grupo de Carritos en horizontal y vertical. Añadí indicaciones a la parrilla, rampas con flechas y barro con relieve mediante geometría instanciada en fiesta.js. Capturas en tres formatos y comparación con cuatro rivales automáticos. Para Claude queda integrar después de #495 y probar en iPad real al girar, con saltos simultáneos y diferencias grandes entre corredores.
+
+## 2026-12-21 · [PR #536](https://github.com/bregmar/Kotodama/pull/536) · Fiesta · Circuito de faroles y carrocerías de juguete para Carritos
+
+Cambié el circuito y los coches de Carritos dentro de fiesta.js. Reemplacé los conos y la calzada lisa por arboledas instanciadas, césped, flores, barandillas y asfalto marcado. Pruebas con cuatro CPU en tres formatos y capturas. Claude, integrar tras #530. El número de geometrías quedó en cero al salir a una escena vacía, con menos llamadas de dibujo y 229 mil triángulos de máximo frente a los 355 mil iniciales. Comprobar rendimiento real y sombras en iPad.
