@@ -641,3 +641,6 @@ Expresiones de victoria para las 16 caras de Fiesta con datos de malla. Claude, 
 ## 2026-12-21 · [PR #476](https://github.com/bregmar/Kotodama/pull/476) · Fiesta · Inercia de colas, orejas y mangas para Neko, Kitsune y Geisha
 
 Añadí inercia a las colas y orejas de Neko y Kitsune y a las mangas de Geisha en caras.js. Probé 21 clips por personaje en Chromium. Claude, integrar tras #459 y comprobar giros, saltos y rendimiento en iPad físico con cuatro jugadores.
+## 2026-12-21 · [PR #477](https://github.com/bregmar/Kotodama/pull/477) · Fiesta · Mantener visible al jugador junto a laderas y escaleras
+
+Ajusté el seguimiento de cámara en fiesta.js y el relieve en fiesta-scene.js y fiesta-scene2.js. En 24.345 muestras estáticas de terreno de los diez tableros quedaron 0 intersecciones superiores a 0,05 unidades frente a 660 previas. Despejé la salida del mirador de Kinkaku-ji con un descansillo. Claude, validar con mando las escaleras de Kinkaku-ji, las oclusiones por decorados y el rendimiento en iPad físico.

@@ -425,7 +425,7 @@ G.FZ_LAYOUT[BI('katsuoji')] = () => layout({ n: 28, pat: 'bbrbebvbbsbbrbebbibvbb
 G.FZ_SCENE.katsuoji = {
   def: { seed: 31, rx: 27, rz: 21, wl: -.35, base: .1, bump: .45, path: 'cobble', curb: true, curbCol: 0x8a7f72, stair: 0xb4aa9a, stairTex: 'cobble', stairSlope: .26, bridgeCol: 0xe0281a,
     col: { g1: 0x9cc43a, g2: 0xd2c63a, dirt: 0xc79a5a, rock: 0x7d7368, sand: 0xe8cf8a, bed: 0x2d8fb0 }, water: 0x20a8e0,
-    hills: [{ x: 0, z: -15, rx: 18, rz: 6.5, h: 1.6, e: .3, n: .06 }, { x: 0, z: -17.5, rx: 12, rz: 3.8, h: 3.2, e: .35, n: .05 }, { x: 19, z: -12, rx: 8, rz: 9, h: 6.5, e: .6, dome: 1.2 }, { x: -21, z: -9, rx: 7, rz: 6, h: 2.2, e: .7, dome: 1.5 }, { x: -10, z: 5, rx: 4, rz: 3, h: .9, e: .6 }],
+    hills: [{ x: 0, z: -15, rx: 18, rz: 6.5, h: 1.6, e: .3, n: .06 }, { x: 0, z: -17.5, rx: 12, rz: 3.8, h: 3.2, e: .35, n: .05 }, { x: 11.2, z: -11.3, rx: 2.8, rz: 2.7, h: 3, e: .8 }, { x: 19.65, z: -2.66, rx: 2.7, rz: 2.7, h: 2.05, e: .8 }, { x: 19, z: -12, rx: 8, rz: 9, h: 6.5, e: .6, dome: 1.2 }, { x: -21, z: -9, rx: 7, rz: 6, h: 2.2, e: .7, dome: 1.5 }, { x: -10, z: 5, rx: 4, rz: 3, h: .9, e: .6 }],
     rivers: [{ p: [[15.5, -7.5], [14, -2], [15.5, 4], [12, 9.5], [4, 8.5], [-2, 9.5], [-4, 12]], w: 1.7, d: .6 }],
     pools: [{ x: -2.5, z: 10.5, rx: 6.5, rz: 3.2, y: -.35 }],
     falls: [{ a: [16.4, -9.6], b: [15.6, -7.6], w: 1.8, top: 5.6, bot: -.3, speed: 1.8 }] },

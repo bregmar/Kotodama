@@ -725,8 +725,46 @@ class Stage {
       const lt = rem > 4 ? Math.min((rem - 4) * .3, 8) : 0; this._lift += (lt - this._lift) * (1 - Math.exp(-dt * (lt > this._lift ? 3 : 1.6)));
       if (this._la.distanceToSquared(A) > 900) this._la.copy(A); else this._la.lerp(A, 1 - Math.exp(-dt * 6.5)); }
     (this._cp || (this._cp = new TH.Vector3())).copy(P); this.cam.position.copy(P); this.cam.position.y += this._lift; this.cam.lookAt(this._la); }
-  look(at, dist = 12, h = 10, side = 0) { this.camAt.lerp(at, 1); const o = this.orb && this.orbOn ? this.orb : null, z = o ? o.zoom : 1, y = o ? o.yaw : 0, dd = dist * (this.portrait ? 1.3 : 1) * z, hh = h * (this.portrait ? 1.25 : 1) * z * (o ? o.tilt : 1);
-    this.camT.set(at.x + side * Math.cos(y) + Math.sin(y) * dd, at.y + hh, at.z + Math.cos(y) * dd - side * Math.sin(y)); this._last = [at.clone(), dist, h, side]; }
+  look(at, dist = 12, h = 10, side = 0, ruta = false) { this.camAt.lerp(at, 1); const o = this.orb && this.orbOn ? this.orb : null, z = o ? o.zoom : 1, y = o ? o.yaw : 0, dd = dist * (this.portrait ? 1.3 : 1) * z, hh = h * (this.portrait ? 1.25 : 1) * z * (o ? o.tilt : 1);
+    this.camT.set(at.x + side * Math.cos(y) + Math.sin(y) * dd, at.y + hh, at.z + Math.cos(y) * dd - side * Math.sin(y)); this._last = [at.clone(), dist, h, side, ruta];
+    if (ruta && this.calm && this.calm() && localStorage.kFzCam !== '0') this.despejarRuta();
+  }
+  despejarRuta() {
+    const a = this.camAt, c = this.camT;
+    // En el zoom más próximo dejar espacio sobre la cabeza, bajo las tarjetas.
+    // Mantener el ángulo elegido y la distancia habitual cuando ya hay margen.
+    const largo = c.distanceTo(a), minimo = this.portrait ? 5.3 : 6.8;
+    if (largo < minimo && largo > .01) c.sub(a).multiplyScalar(minimo / largo).add(a);
+    const suelo = S?.scn?.ground || S?.groundAt;
+    if (!suelo || !Number.isFinite(c.y)) return;
+    // Las decoraciones ya se apartan. En una ladera subir el destino de la
+    // cámara (no el jugador) y dejar que camStep suavice la subida y la salida.
+    // Reutilizar el sondeo mientras la línea de visión apenas se desplaza.
+    const ant = this._relieve;
+    if (ant && ant.suelo === suelo && ant.a.distanceToSquared(a) < .04 && ant.c.distanceToSquared(c) < .04) {
+      c.lerp(a, ant.retraer); c.y += ant.subida;
+      return;
+    }
+    const dx = c.x - a.x, dz = c.z - a.z;
+    const alcance = Math.hypot(dx, dz);
+    const n = Math.max(8, Math.min(18, Math.ceil(alcance / .65)));
+    let alto = c.y;
+    for (let i = 1; i <= n; i++) {
+      const k = i / n, y = suelo(a.x + dx * k, a.z + dz * k);
+      // Reservar margen para las casillas y barandillas sobre la ladera.
+      const margen = Math.min(1.1, .36 * alcance * k);
+      if (Number.isFinite(y)) alto = Math.max(alto, a.y + (y + margen - a.y) / k);
+    }
+    const mem = this._relieve || (this._relieve = { a: a.clone(), c: c.clone() });
+    mem.a.copy(a); mem.c.copy(c); mem.suelo = suelo;
+    // En una pared muy empinada acercar el eje al jugador para no
+    // alejarlo de la pantalla al intentar rebasar la cima.
+    mem.retraer = alto > c.y + 7 ? 1 - (c.y + 7 - a.y) / (alto - a.y) : 0;
+    const destino = Math.min(c.y + 7, alto);
+    c.lerp(a, mem.retraer);
+    mem.subida = destino - c.y;
+    c.y += mem.subida;
+  }
   orbit(dx, dz, dt = 0) { const o = this.orb = this.orb || { yaw: 0, zoom: 1, tilt: 1 }; o.yaw += dx; o.zoom = Math.max(.5, Math.min(1.8, o.zoom * dz)); o.tilt = Math.max(.45, Math.min(1.6, o.tilt + dt)); if (this._last) this.look(...this._last); }
   dispose() { this.dead = true; upTrack = null; this.lk && this.lk.dispose(); removeEventListener('resize', this.resize); try { this.r.dispose(); this.r.forceContextLoss && this.r.forceContextLoss(); } catch (e) { } this.r.domElement.remove(); }
 }
@@ -874,11 +912,11 @@ const spot = (i, at) => { const n = S.pl.filter((p) => p.pos === at && !p.out).l
 const tileY = (at) => S.tiles[at] ? S.tiles[at].g.position.y : 0;
 // plataforma de salida (fiesta-salida.js): quien no ha tirado su primer dado espera en su círculo, fuera del tablero
 const placeAll = () => S.pl.forEach((p, i) => { if (p.out && (!S.lobby || p.pos !== S.startAt || !S.lobby.slots[i])) p.out = 0; if (p.out) { p.obj.position.copy(S.lobby.slots[i]); return; } const q = S.pts[p.pos], [dx, dz] = spot(i, p.pos); p.obj.position.set(q.x + dx, .3 + tileY(p.pos), q.z + dz); });
-const focus = (i, h = 7.6, d = 9.2) => { const p = S.pl[i], k = S.st.portrait ? .78 : 1; S.st.look(p.obj.position.clone(), d * k, h * k); };
+const focus = (i, h = 7.6, d = 9.2) => { const p = S.pl[i], k = S.st.portrait ? .78 : 1; S.st.look(p.obj.position.clone(), d * k, h * k, 0, true); };
 const angTo = (a, b) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d; };
 const faceTo = (o, x, z, ms = 280) => { const a0 = o.rotation.y, a1 = angTo(a0, Math.atan2(x - o.position.x, z - o.position.z)); return S.st.tween(ms, (k) => { o.rotation.y = a0 + (a1 - a0) * k; }); };
 // personaje con esqueleto: camina/corre de casilla en casilla, rodea a quien está en el camino
-const walkCam = () => S.st.portrait ? [6.6, 5.4, 2.2] : [8.4, 6.2, 3.4];
+const walkCam = () => S.st.portrait ? [6.6, 5.4, 2.2, true] : [8.4, 6.2, 3.4, true];
 // ---------- nubecita para viajar por el tablero (pedido de Mario: sin caminar) ----------
 // nube propia estilo kintoun: bolitas color crema con remolino dorado y carita; al llegar se esfuma y el personaje cae en su casilla
 const LIFT = 1.15;
