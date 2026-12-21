@@ -199,6 +199,34 @@ const seam = (g, si, sw, H, B, xHip, noCut, armsOnly = false) => { const side = 
       M.forEach((w, b) => sum.set(b, w / tot * (1 - mix)));
       const k = mix / ok.length;
       ok.forEach(u => { const U = cur[u], tu = [...U.values()].reduce((a, b) => a + b, 0) || 1; U.forEach((w, b) => sum.set(b, (sum.get(b) || 0) + w / tu * k)); }); return sum; }); cur = nx; }
+  // La túnica de Monje llega a los tobillos. En el centro del bajo
+  // quedaban vértices gobernados por una puntera y otros por la rodilla
+  // contraria. Repartir la tela de forma continua sobre las dos piernas.
+  if (PJK === 'monje') {
+    const ids = ['RightLeg', 'LeftLeg', 'RightFoot', 'LeftFoot'].map(name => B.findIndex(b => b.name === name));
+    if (ids.every(i => i >= 0)) {
+      const listo = new Uint8Array(m);
+      const curva = u => { const t = Math.max(0, Math.min(1, u)); return t * t * (3 - 2 * t); };
+      for (let i = 0; i < n; i++) {
+        const v = wid[i];
+        if (listo[v]) continue;
+        listo[v] = 1;
+        const y = pos.getY(i), x = pos.getX(i);
+        const tela = curva((-.58 - y) / .24) * curva((y + 1.01) / .11) * curva((.39 - Math.abs(x)) / .22);
+        if (!tela) continue;
+        const izq = curva((x + .35) / .70), pie = .16 * curva((-.78 - y) / .13);
+        const M = cur[v], suma = [...M.values()].reduce((a, b) => a + b, 0) || 1;
+        let total = 0;
+        M.forEach((w, b) => {
+          if (lower[b]) total += w / suma;
+          M.set(b, (lower[b] ? 1 - tela : 1) * w / suma);
+        });
+        if (!total) continue;
+        const partes = [(1 - izq) * (1 - pie), izq * (1 - pie), (1 - izq) * pie, izq * pie];
+        ids.forEach((b, j) => M.set(b, (M.get(b) || 0) + partes[j] * tela * total));
+      }
+    }
+  }
   for (let i = 0; i < n; i++) { const M = cur[wid[i]], arr = [...M.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4), tot = arr.reduce((a, e) => a + e[1], 0) || 1; while (arr.length < 4) arr.push([0, 0]);
     si.setXYZW(i, arr[0][0], arr[1][0], arr[2][0], arr[3][0]); sw.setXYZW(i, arr[0][1] / tot, arr[1][1] / tot, arr[2][1] / tot, arr[3][1] / tot); }
   // triángulos que unen el pie izquierdo con el derecho (piezas pegadas en el modelo): se quitan para que no se estire una «membrana» al caminar
