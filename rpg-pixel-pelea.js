@@ -692,6 +692,90 @@
       hud.appendChild(tira);
       try { await sleep(750); } finally { tira.remove(); }
     };
+    // Ataques de contacto. La trayectoria termina al cerrar el aro incluso
+    // cuando se pulsa antes. El segundo arañazo parte del primer apoyo.
+    const entradaBestia = (a, kind, gx, gy) => {
+      const ave = a.id === 'tengu', gato = a.id === 'neko';
+      const salto = kind === 'leap', sigilo = kind === 'shadowstep';
+      const alto = ave ? 30 : salto ? 39 : gato ? (sigilo ? 2 : 12) : kind === 'bite' ? 6 : 4;
+      const ms = ave || salto ? 510 : sigilo ? 210 : gato ? 330 : 410;
+      const x = a.x, y = a.y;
+      a.busy = 1; a.anim = 'wind';
+      return (elapsed, contact) => {
+        const k = clamp(1 - (contact - elapsed) / ms, 0, 1);
+        if (!k) return;
+        const t = k * k * (3 - 2 * k);
+        a.x = x + (gx - x) * t; a.y = y + (gy - y) * t;
+        a.dy = movimiento ? -4 * alto * k * (1 - k) : 0;
+        a.anim = k > .86 ? 'strike' : ave || salto ? 'wind' : 'run';
+        a.paso = k < 1 ? Math.abs(a.x - x) / (gato ? 22 : 32) : null;
+        if (sigilo && movimiento) {
+          a.trail = [];
+          for (let i = 3; i > 0; i--) if (t > i * .1 && k < .95) a.trail.push(a.x - (gx - x) * i * .1);
+        }
+      };
+    };
+    FX2.bestia = (e, k) => {
+      if (!movimiento || k >= 1) return;
+      const t = Math.min(1, k * 2.8), r = e.r;
+      g.save(); g.translate(Math.round(e.x), Math.round(e.y));
+      g.globalAlpha = Math.min(1, (1 - k) * 1.7);
+      const punto = (x, y, c, s = 1) => {
+        g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), s, s);
+      };
+      if (e.id === 'neko') {
+        // Cortes de punta a punta, con el revés en dirección contraria.
+        const n = e.tipo === 'claws' ? 5 : e.tipo === 'steal' ? 1 : 3;
+        const color = e.tipo === 'steal' ? '#ffb448' : e.tipo === 'shadowstep' ? '#a892ff' : '#3eddeb';
+        for (let i = 0; i < n; i++) {
+          const offset = (i - (n - 1) / 2) * 5;
+          for (let j = 0; j <= 48; j++) {
+            const f = j / 48;
+            if (f > k * 4 - i * .14 || f < k * 1.6 - .6) continue;
+            const u = 2 * f - 1, x = u * r + offset, y = (e.h ? -1 : 1) * (u * r * .8 - 6 * (1 - u * u)) - offset * .3;
+            punto(x, y, color, 2); punto(x, y, '#fff8df');
+          }
+        }
+      } else if (e.id === 'tengu') {
+        // Los aros de latón del shakujō resuenan a distinta distancia.
+        for (let j = 0; j < 3; j++) {
+          const f = k * 1.55 - j * .2;
+          if (f <= 0 || f >= 1) continue;
+          g.globalAlpha = 1 - f * f;
+          circ(0, 0, Math.round(6 + r * f), j === 1 ? '#ff9743' : '#ffe995', j === 1 ? 2 : 1);
+        }
+        for (let j = 0; j < 6; j++) {
+          const angle = j * Math.PI / 3 + k * .36, d = r * (.7 + k * .7);
+          const x = Math.cos(angle) * d, y = Math.sin(angle) * d;
+          for (let i = -4; i < 5; i++) punto(x + i, y - i * .6, '#483a76', Math.abs(i) < 3 ? 3 : 1);
+          punto(x, y, '#fff2c3', 2);
+        }
+      } else if (e.id === 'komaa') {
+        // Fragmentos de ámbar sobre la huella, sin grietas sobre la fila.
+        const salto = e.tipo === 'leap';
+        for (let i = 0; i < 9; i++) {
+          const a = i * Math.PI / 8, d = r * (.35 + k * .9);
+          const x = Math.cos(a) * d, y = 15 - Math.sin(a) * d * (salto ? 1.5 : 1) - 26 * k * (1 - k);
+          punto(x, y, '#a05634', 4); punto(x, y, '#ffbd46', 3); punto(x, y, '#fffcd2', 2);
+        }
+        for (let j = -r; j <= r; j++) {
+          const y = 15 - (1 - (j / r) ** 2) * 6;
+          punto(j * t, y, '#ff9944', 2); punto(j * t, y, '#fff4b1');
+        }
+      } else {
+        // Dos mandíbulas de luz se cierran. El embate barre hacia delante.
+        for (const side of [-1, 1]) for (let j = -r; j <= r; j++) {
+          const u = j / r, curve = 1 - u * u;
+          const x = e.tipo === 'bite' ? j : 18 * k + curve * 10;
+          const y = e.tipo === 'bite' ? side * (4 + curve * (15 - 11 * t)) : side * (j + r) * .5;
+          punto(x, y, '#6868dc', 3); punto(x, y, '#b3f7ff', 2);
+          if (e.tipo === 'bite' && Math.abs(j) < r * .8 && j % 7 === 0) {
+            for (let i = 0; i < 5; i++) punto(x + i * .4, y - side * i, '#f7ffff', i < 3 ? 2 : 1);
+          }
+        }
+      }
+      g.restore();
+    };
     const act = async (a, choice) => { curBtn = typeof choice === 'number' ? 'XYAB'[choice] : null; const foe = 1 - a.side; if (!alive(foe).length) return;
       if (!a.side && choice === 'combo') { const ext = K.rpgPx.COMBO && K.rpgPx.COMBO[comboKey()]; const C = COMBOS[comboKey()]; if (ext || C) { kizuna = 0; comboUsed = true; upd(); if (ext) { await ext(ctx, heroes.filter(u => u.hp > 0)); BIG.length = 0; beam = null; dark = 0; DRAW.length = 0; suelo.clear(); } else await C.run(); } return; }
       let pw, kind, p; if (a.side) { const sk = a.sk[Math.floor(Math.random() * a.sk.length)]; pw = { n: sk[0], fx: sk[2], k: sk[2] === 'spore' ? 'r' : 'm', area: sk[2] === 'spore' ? 'row' : 'one' }; p = sk[1]; } else { pw = PW(a.id, a.slots[choice]); p = pw.p; }
@@ -761,6 +845,7 @@
       let tg = [front(foe).sort((x, y) => x.hp - y.hp + rnd(-20, 20))[0]]; if (pw.area === 'lane') tg = alive(foe).filter(u => u.col === tg[0].col); if (a.side) { const tz = alive(foe).find(u => u.guard > 0); if (tz) tg = [tz]; }
       const t0 = tg[0]; const dir = a.side ? -1 : 1; camGoal = (t0.x - W / 2) * .3;
       a.sel = 0; const gx = t0.x - dir * META(t0).half, gyy = t0.y;
+      const bestia = !a.side && ['neko', 'tengu', 'komaa', 'komaun'].includes(a.id);
       let travel;
       const iaido = !!a.spr.amaga && kind === 'iai' && a.id === 'kaito';
       if (sumo) {
@@ -775,6 +860,8 @@
           a.y = y0 + (gyy - y0) * k;
           a.paso = Math.abs(a.x - x0) / 28;
         };
+      } else if (bestia) {
+        travel = entradaBestia(a, kind, gx, gyy);
       } else if (iaido) {
         const x0 = a.x, y0 = a.y;
         a.busy = 1;
@@ -818,20 +905,34 @@
       const cruz = kind === 'cross' && a.id === 'kaito' && !!a.spr.revés;
       const hits = kind === 'claw' || kind === 'cross' ? 2 : 1;
       for (let h = 0; h < hits; h++) {
+        if (bestia && h) {
+          a.anim = 'wind';
+          travel = (elapsed, contact) => {
+            const k = clamp(1 - (contact - elapsed) / 260, 0, 1);
+            if (!movimiento) return;
+            a.dx = -Math.sin(k * Math.PI) * 7;
+            a.dy = -Math.sin(k * Math.PI) * 4;
+            if (k === 1) a.dx = a.dy = 0;
+          };
+        }
         if (!travel) { a.anim = cruz && h ? 'guardiaBaja' : 'wind'; await sleep(h ? 90 : 150); }
         const precise = await timing(t0, a.side ? 'def' : 'atk', travel);
         const tm = !a.side && precise, bl = !!a.side && precise;
         a.anim = sumo ? (kind === 'grab' ? 'yotsu' : 'oshi') : iaido ? 'estoca' : cruz && h ? 'revés' : 'strike';
         if (sumo) { a.paso = null; noise(.13, .07, 190); } else SX.slash();
-        if (['charge', 'spear', 'rush', 'push', 'grab', 'bash', 'staff', 'claw', 'claws', 'stonepaw', 'fang', 'bite'].includes(kind)) {
+        if (!bestia && ['charge', 'spear', 'rush', 'push', 'grab', 'bash', 'staff', 'claw', 'claws', 'stonepaw', 'fang', 'bite'].includes(kind)) {
           FX.push({ k: 'aire', tipo: kind, x: t0.x, y: t0.y - 18, dir, t: 0, d: .31 });
         }
-        if (cruz) {
+        if (bestia) {
+          a.trail = null; a.paso = null; a.dy = 0;
+          if (movimiento) a.dx = kind === 'bite' ? 5 : 2;
+          FX.push({ k: 'bestia', tipo: kind, id: a.id, h, x: t0.x, y: t0.y - 18, r: clamp(META(t0).half, 14, 22), t: 0, d: .38 });
+        } else if (cruz) {
           if (movimiento) a.dx = h ? 4 : 2;
         } else if (iaido && movimiento) FX.push({ k: 'iai', x: t0.x, y: t0.y - 20, dir, t: 0, d: .36 });
         else if (kind === 'charge' || kind === 'spear' || kind === 'push' || kind === 'fang') { a.dx = dir * 6; ringFx(t0.x, t0.y - 12, kind === 'push' ? '#8fc0ff' : '#ffb070', 18); } else if (!sumo) slashFx(t0.x - dir * 2, t0.y - 18, dir, a.side ? '#b080ff' : kind === 'iai' ? '#ffffff' : '#ffe9a0', tm);
         for (const t of tg) { hit(a, t, p * (h ? .8 : 1), { tm, bl: t === t0 && bl }); if (tg.length > 1) await sleep(90); }
-        if (sumo && acento) acento.sumo = true;
+        if ((sumo || bestia) && acento) acento.sumo = true; // Omitir el tajo genérico.
         if (cruz) FX.push({ k: "cruz", x: t0.x, y: t0.y - 18, r: clamp(META(t0).half, 14, 24), h, t: 0, d: h ? .4 : .31 });
         const chain = h + 1 < hits && t0.hp > 0;
         await sleep(chain ? 95 : tm || bl ? 165 : 125);
