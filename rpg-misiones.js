@@ -108,7 +108,12 @@
 
   // ------------------------------------------------------------------ retratos: gente del pueblo y héroes
   const POR = {};
-  const npcFace = (id) => { if (POR[id]) return POR[id]; const g = D().GENTE[id]; if (!g || !K.rpgPx) return null; const L = g.look, p = P(32, 32); const skin = R(L.piel), hair = L.pelo ? R(L.pelo) : null, ropa = R(L.ropa), cx = 16, cy = 15;
+  // El diario usa la misma persona que el mapa. La página aislada de
+  // misiones mantiene su propio pintor cuando no se carga la ciudad.
+  const npcFace = (id) => {
+    const retrato = K.rpgMapa?.retratoNpc?.(id);
+    if (retrato) return retrato;
+    if (POR[id]) return POR[id]; const g = D().GENTE[id]; if (!g || !K.rpgPx) return null; const L = g.look, p = P(32, 32); const skin = R(L.piel), hair = L.pelo ? R(L.pelo) : null, ropa = R(L.ropa), cx = 16, cy = 15;
     p.poly([[4, 32], [8, 24], [24, 24], [28, 32]], ropa); p.poly([[12, 24], [20, 24], [16, 31]], R('#f4ecdc'));
     if (L.gorro === 'maiko' || L.gorro === 'miko' || L.gorro === 'mono' || L.gorro === 'corona') hair && p.ell(cx, cy - 6, 10, 7, hair);
     if (L.gorro === 'miko') hair && p.rr(6, 10, 4, 16, 2, hair);
@@ -325,7 +330,8 @@
     box.setAttribute('role', 'dialog');
     const G = D().GENTE[who], name = G ? G.n : heroN(who);
     const CA = K.rpgCaras, cu = CA?.has(who) && CA.url(who, /gracias|lo lograste|genial|perfecto|¡bien|qué alegría|bienvenid/i.test(text) ? 'happy' : 'neutral');
-    const img = cu || (G ? npcFace(who) : heroFace(who))?.toDataURL();
+    const pixel = () => (G ? npcFace(who) : heroFace(who))?.toDataURL();
+    const img = cu || pixel();
     const opciones = opts.length ? opts : [{ t: 'Continuar', v: null }];
     const atras = opciones.length - 1;
     box.setAttribute('aria-label', name);
@@ -333,6 +339,17 @@
       <div class="pm-face${cu ? ' pm-prem' : ''}">${img ? `<img src="${img}" alt="">` : ''}</div>
       <div class="pm-tx"><header><b class="pm-nm">${esc(name)}</b>${tag ? `<strong>${esc(tag)}</strong>` : ''}</header>
       <p></p><div class="pm-op">${opciones.map(o => `<button type="button" class="pm-opt">${esc(o.t)}</button>`).join('')}</div></div></div>`;
+    if (cu) {
+      // Si la expresión aún no se ha descargado, enseñar el busto local.
+      const foto = box.querySelector('img');
+      foto.onerror = () => {
+        foto.onerror = null;
+        foto.parentElement.classList.remove('pm-prem');
+        const suplente = pixel();
+        if (suplente) foto.src = suplente;
+        else foto.remove();
+      };
+    }
     r.appendChild(box);
     const p = box.querySelector('p'), bs = [...box.querySelectorAll('button')];
     let at = 0, i = 0, done = false;

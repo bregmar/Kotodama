@@ -589,7 +589,67 @@
     };
     flyBtn.onclick = () => { if (busy && !flyList.classList.contains('on')) return; SX.sel(); const ids = Object.keys(PLACES).filter(k => ST.visto[k]); flyList.innerHTML = '<h3>Viajar en la nube</h3>' + ids.map(k => `<button data-k="${k}">${PLACES[k].name}</button>`).join('') + '<button data-k="">Cancelar</button>'; flyList.classList.add('on'); busy = 1; flyList.querySelectorAll('button').forEach(b => b.onclick = () => { flyList.classList.remove('on'); busy = 0; if (b.dataset.k) flyTo(b.dataset.k); }); };
     // ---- diálogos
-    let sayOpen = false; const say = (name, text) => new Promise(res => { const box = $('.pm-say'); box.querySelector('b').textContent = name || ''; const pEl = box.querySelector('p'); pEl.textContent = ''; box.classList.add('on'); sayOpen = true; let i = 0; aPress = 0; const tick = () => { if (closed) return; if (aPress && i < text.length) { aPress = 0; i = text.length; } if (i < text.length) { i++; pEl.textContent = text.slice(0, i); if (i % 3 === 0) SX.talk(); setTimeout(tick, 22); return; } pEl.textContent = text; box.classList.add('done'); const wait = () => { if (closed) return; if (aPress) { aPress = 0; box.classList.remove('on', 'done'); sayOpen = false; SX.sel(); res(); return; } requestAnimationFrame(wait); }; wait(); }; tick(); });
+    // Sólo los vecinos presentes tienen un retrato. La narración y los
+    // mensajes de objetos conservan todo el ancho del cuadro.
+    const caraDelVecino = (box, name) => {
+      const vecino = name && scene?.actors?.().find(a => a.talking && a.name === name);
+      const busto = vecino?.fr?.busto;
+      let cv = box.querySelector('canvas');
+      box.classList.toggle('pm-vecino', !!busto);
+      if (!busto) { cv?.remove(); return null; }
+      if (!cv) {
+        cv = document.createElement('canvas');
+        cv.width = cv.height = 36;
+        cv.setAttribute('aria-hidden', 'true');
+        box.prepend(cv);
+      }
+      const g = cv.getContext('2d');
+      g.imageSmoothingEnabled = false;
+      const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const inicio = performance.now();
+      let anterior = -1;
+      return (habla, fin) => {
+        const t = performance.now() - inicio;
+        // Los labios siguen el avance del texto. Mientras se espera la
+        // respuesta basta con respirar y pestañear, sin otro temporizador.
+        const fase = quieto ? 0 : habla ? [0, 1, 2, 1, 0, 1][Math.floor(t / 95) % 6]
+          : t % 3450 > 3280 ? 3 : fin === '!' && t < 2600 ? 4 : t % 2650 > 1780 ? 5 : 0;
+        if (anterior === fase) return;
+        anterior = fase;
+        g.clearRect(0, 0, 36, 36);
+        g.drawImage(busto(fase), 0, 0);
+      };
+    };
+    let sayOpen = false;
+    const say = (name, text) => new Promise(res => {
+      const box = $('.pm-say'), cara = caraDelVecino(box, name);
+      box.querySelector('b').textContent = name || '';
+      const pEl = box.querySelector('p');
+      pEl.textContent = ''; box.classList.add('on'); sayOpen = true;
+      let i = 0; aPress = 0;
+      const tick = () => {
+        if (closed) return;
+        if (aPress && i < text.length) { aPress = 0; i = text.length; }
+        if (i < text.length) {
+          i++; pEl.textContent = text.slice(0, i);
+          cara?.(!/[.,…!?]/.test(text[i - 1]));
+          if (i % 3 === 0) SX.talk();
+          setTimeout(tick, 22); return;
+        }
+        pEl.textContent = text; box.classList.add('done');
+        const wait = () => {
+          if (closed) return;
+          if (aPress) {
+            aPress = 0; box.classList.remove('on', 'done'); sayOpen = false;
+            SX.sel(); res(); return;
+          }
+          cara?.(false, text[text.length - 1]);
+          requestAnimationFrame(wait);
+        };
+        wait();
+      };
+      tick();
+    });
     // ---- cartel de zona y título de ciudad
     const zoneShow = (name, sub) => { if (name === zoneName) return; zoneName = name; if (opts.onZone) try { opts.onZone({ nombre: name, escena: mode === 'world' ? 'mundo' : scene.id, region: sub || '' }); } catch (e) { } const e = $('.pm-zone'); e.querySelector('b').textContent = name; e.querySelector('small').textContent = sub || ''; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); };
     const titleCard = (kan, name, sub) => { const e = $('.pm-title'); e.querySelector('small').textContent = kan; e.querySelector('b').textContent = name; e.querySelector('em').textContent = sub || ''; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); };
@@ -966,10 +1026,7 @@
       const [x, y, look] = def;
       if (!modelos[n.id]) {
         const kit = K.rpgMapa.kit({ H, ART, MINI, mkSpr, ramp, roof, RP, SX, say, PLACES });
-        const L = window.KRPGM?.GENTE[n.id]?.look;
-        const key = 'viajero_' + n.id;
-        if (L) kit.LOOK[key] = { ...kit.LOOK[look], ki: L.ropa, skin: L.piel, col: L.pelo || '#4a5537' };
-        modelos[n.id] = kit.npcFrames(L ? key : look);
+        modelos[n.id] = kit.npcFrames(kit.LOOK[n.id] ? n.id : look);
       }
       const fr = modelos[n.id];
       errands.push({ x, y, id: n.id, name: n.n, r: 14, label: 'Hablar', talk: () => K.rpgM.talk(n.id),
@@ -977,11 +1034,8 @@
           const f = fr.idle[Math.floor(t * 2) % fr.idle.length];
           const bx = Math.round(sx), by = Math.round(sy);
           c.drawImage(hero.x < x ? f.l : f.r, bx - 34, by - 66);
-          if (n.face && (n.id === 'kame' || n.id === 'otohime')) {
-            c.drawImage(n.face, 0, 0, 32, 25, bx - 16, by - 55, 32, 25);
-          }
           if (n.mark) {
-            c.save(); c.translate(Math.round(sx), Math.round(sy - 61 - Math.sin(t * 3) * 2));
+            c.save(); c.translate(Math.round(sx), Math.round(sy - 76 - Math.sin(t * 3) * 2));
             c.save(); sello(c, 'side', 7); c.restore();
             c.fillStyle = '#13243b'; c.fillRect(-1, -4, 2, 5); c.fillRect(-1, 2, 2, 2);
             if (n.mark === '?') { c.fillRect(-3, -4, 6, 2); c.fillRect(1, -2, 2, 2); }
