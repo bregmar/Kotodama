@@ -1019,3 +1019,9 @@ En `fiesta-premio.js` y `snd/premio-v2/` reemplacé la lectura del premio por ll
 En `fiesta-mecanica.js` apoyé el portal de fuga en el camino, nivelé el santuario junto a su joya y encuadré al guardián saliendo por el segundo portal. Probé Kinkaku-ji en Chromium con tres tamaños de pantalla y 160 combinaciones de lógica en diez mapas, también interrumpidas durante la salida.
 
 Para Claude queda integrar junto al PR #567 de voces conservando ambos cambios de `fiesta-mecanica.js` y ambas entradas de este registro. Comprobar en iPad físico el regreso desde las dos casillas de Kinkaku-ji con movimiento normal y reducido, la lectura del bote y el uso de memoria al repetir el evento.
+
+## 2026-12-21 · [PR #571](https://github.com/bregmar/Kotodama/pull/571) · Fiesta · Corrige INVALID_ENUM al repetir texturas del zorro y el paisaje
+
+- `fiesta-boards.js` completa la constante ausente de Three.js antes de cargar los módulos de Fiesta. Conserva cualquier valor preexistente.
+- Prueba aislada en Chromium con el furoshiki del zorro y las losas del jardín. Las cuatro advertencias desaparecen y ambas cargas devuelven NO_ERROR. Capturas antes y después en tres tamaños en el PR.
+- Para Claude, integrar sin cambiar el orden de carga. Compatible con los cambios de la madriguera. Queda comprobar en Safari de iPad físico y repetir la partida larga. No hay evidencia de que este error fuese la causa del cierre.
