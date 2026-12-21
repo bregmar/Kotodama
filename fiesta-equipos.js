@@ -15,6 +15,15 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '
 const tone = (...a) => { try { G.FZK?.tone(...a); } catch (e) { } };
 const RED = '#ff4d6d', BLUE = '#3d8bff';
 const SIDE = [{ c: RED, kj: '赤', nm: 'Rojo' }, { c: BLUE, kj: '青', nm: 'Azul' }];
+// Retratos de los modelos de Fiesta renderizados sin suelo ni fondo. Sólo
+// descargamos los de esta ronda. No se abren contextos WebGL en el anuncio.
+const retratos = new Set('buda fenix geisha grulla hakuryu inoshishi kappa kitsune kodama komaa komaun monje neko raijin ryu samurai tanuki tengu zumian'.split(' '));
+const retrato = (c, j, x) => {
+  const pj = c && c.pj, propio = retratos.has(pj);
+  const src = propio ? 'img/fiesta/equipos/' + pj + '.webp' : x.cutImg(c);
+  const respaldo = propio && pj !== 'tanuki' ? 'img/fiesta/pj-busto/' + pj + '.webp' : x.img(c);
+  return `<div class="fq-pic" style="--j:${j}"><img src="${esc(src)}" data-respaldo="${esc(respaldo)}" alt=""></div>`;
+};
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const keysFor = (mode) => Object.keys(TEAM).filter(k => TEAM[k] && TEAM[k].run && (TEAM[k].sz || []).includes(mode));
 const label = (mode) => mode === '2v2' ? '2 CONTRA 2' : mode === '3v1' ? '3 CONTRA 1' : mode === '2v1' ? '2 CONTRA 1' : 'EQUIPOS';
@@ -48,15 +57,23 @@ const EQ = G.FZ_EQ = {
   sim: (pl, teams) => { const f = (t) => t.reduce((s, i) => s + [.6, 1, 1.6][pl[i].kind === 'human' ? 1 : (pl[i].lvl ?? 1)], 0) / Math.max(1, t.length) * (t.length === 1 ? 1.05 : 1);
     const a = f(teams[0]) * (.6 + Math.random() * .8), b = f(teams[1]) * (.6 + Math.random() * .8); return a >= b ? 0 : 1; },
   // pantalla de anuncio: dos mitades del color de cada equipo, retratos y «2 VS 2» dorado
-  announce: (S, tp, x) => new Promise(res => { const o = document.createElement('div'), port = innerHeight > innerWidth * 1.05; o.className = 'fq-ov' + (port ? ' port' : '');
+  announce: (S, tp, x) => new Promise(res => { const o = document.createElement('div'); o.className = 'fq-ov';
     const sideH = (t) => { const ids = tp.teams[t], c = SIDE[tp.cols[t]], solo = ids.length === 1;
       return `<div class="fq-side fq-s${t}" style="--c:${c.c}"><div class="fq-kj">${solo ? '独' : c.kj}</div><div class="fq-strk">${Array.from({ length: 12 }, () => `<i style="top:${(Math.random() * 100).toFixed(1)}%;width:${(20 + Math.random() * 40).toFixed(0)}%;--d:${(Math.random() * .6).toFixed(2)}s"></i>`).join('')}</div>
-        <div class="fq-pics n${ids.length}">${ids.map((i, j) => `<div class="fq-pic" style="--j:${j};--pc:${x.COLS[i]}"><img src="${esc(x.cutImg(S.pl[i].c))}" alt="" onerror="this.onerror=null;this.src='${esc(x.img(S.pl[i].c))}'"></div>`).join('')}</div>
+        <div class="fq-pics n${ids.length}">${ids.map((i, j) => retrato(S.pl[i].c, j, x)).join('')}</div>
         <div class="fq-nm"><b>${esc(solo ? 'Contra todos' : 'Equipo ' + c.nm)}</b><small>${solo ? esc(S.pl[ids[0]].name) + ' va solo' : ids.map(i => esc(S.pl[i].name)).join(' y ')}</small></div></div>`; };
     const nums = tp.teams.map(t => t.length);
     o.innerHTML = `<div class="fq-bg"></div>${sideH(0)}${sideH(1)}<div class="fq-slash"></div>
       <div class="fq-vs"><span>${nums[0]}</span><em>VS</em><span>${nums[1]}</span></div>
       <div class="fq-title"><b>¡Minijuego por equipos!</b><small>${tp.mode === '2v2' ? 'Los de casilla roja contra los de casilla azul' : 'Uno solo contra todos los demás'}</small></div>`;
+    // Un dispositivo sin conexión puede tener aún sólo el busto de selección.
+    o.querySelectorAll('.fq-pic img').forEach(img => {
+      img.onerror = () => {
+        img.onerror = () => { img.hidden = true; };
+        img.parentNode.classList.add('fq-busto');
+        img.src = img.dataset.respaldo;
+      };
+    });
     document.body.appendChild(o);
     try { const C = G.KCINE && G.KCINE.SND; if (C) { C.whoosh(0, .4, .2); C.rise(.05, .5); C.clash(.55); C.taiko(.55, .5); C.taiko(.95, .3); } else { tone(196, 0, .4, 'sawtooth', .05, 392); tone(98, .5, .5, 'sine', .25, 50); } } catch (e) { }
     const human = S.pl.some(p => p.kind === 'human'); let done = false; const t0 = performance.now();

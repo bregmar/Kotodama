@@ -1067,3 +1067,9 @@ Claude, rama sobre v409. Verificados los 10 grafos, 6.986 centros de casilla en 
 - Ajusté en `fiesta-minis7.js` la altura de baño, la forma de la toalla y su apoyo en la malla. En `fiesta-hakuryu.js` el accesorio usa la base rígida de la cabeza. El dragón queda dentro del agua hasta que le toca saltar.
 - Probé las tres rondas en Chromium, tres tamaños y las dos clases de animación. El PR contiene capturas de espera, salto, orilla, regreso y cierre.
 - Pendiente para Claude — integrar ambos archivos y validar el Onsen en iPad físico, incluida la vuelta al tablero. Sin publicación ni cambio de versión.
+
+## 2026-12-21 · [PR #592](https://github.com/bregmar/Kotodama/pull/592) · Fiesta · Elimina las manchas blancas bajo los personajes al formar equipos
+
+- Sustituí los recortes de los 18 jugables y Tanuki en la formación de equipos por imágenes de sus propios modelos 3D renderizados con fondo transparente. En `fiesta-equipos.js` y `fiesta-equipos.css` ajusté la sombra, el espacio para cada figura y la adaptación al girar la pantalla.
+- Verifiqué la combinación Kitsune, Nekomata y Ryūjin frente a Hakuryū, el reparto completo, las formaciones de uno a tres por lado, la transparencia entre las patas, el cierre y el respaldo de imagen en Chromium. Capturas de iPad e iPhone en el PR.
+- Para Claude queda integrar la carpeta `img/fiesta/equipos/` junto a la previa que reutiliza estos retratos, conservar las instrucciones de Ninja en el mismo JS y probar Safari en iPad físico, también sin conexión tras descargar las imágenes. Versión sin cambios.
