@@ -64,17 +64,17 @@ const sfx = {
   coin: (n = 1) => { const CN = G.FZ_JUICE && G.FZ_JUICE.coin; for (let k = 0; k < Math.min(6, n); k++) { if (CN) setTimeout(() => CN.ding(k), k * 75); else bell(1047 * Math.pow(2, PENTA[k % 5] / 12), k * .07, .35, .06); } }, // «ka-ching» propio (fiesta-dado.js)
   lose: () => { tone(523, 0, .22, 'triangle', .08, 392); tone(392, .16, .3, 'triangle', .08, 330); },
   roll: () => { for (let k = 0; k < 6; k++) bell(660 * Math.pow(2, PENTA[ri(6)] / 12), k * .05, .12, .03); },
-  hit: () => { bell(784, 0, .25, .08); bell(1175, .06, .35, .07); },
+  hit: () => { G.FZ_OIDO?.evento?.('golpe'); bell(784, 0, .25, .08); bell(1175, .06, .35, .07); },
   event: () => { [0, 2, 4, 7].forEach((s2, k) => bell(523 * Math.pow(2, s2 / 12), k * .09, .4, .06)); },
   fan: () => { [0, 4, 7, 12, 16, 19, 24].forEach((s2, k) => bell(523 * Math.pow(2, s2 / 12), k * .09, .5, .06)); },
   go: () => { bell(1047, 0, .6, .09); bell(1568, .05, .6, .06); },
   beep: () => bell(784, 0, .2, .06),
-  bump: () => { tone(200, 0, .14, 'sine', .2, 110); fxNoise(0, .06, .1, 900); },
+  bump: () => { G.FZ_OIDO?.evento?.('golpe'); tone(200, 0, .14, 'sine', .2, 110); fxNoise(0, .06, .1, 900); },
   fall: () => tone(800, 0, .8, 'sine', .08, 200),
   boost: () => { tone(500, 0, .1, 'sine', .05, 900); },
   jump: () => tone(400, 0, .3, 'sine', .07, 1000),
   // pasitos suaves (en los minijuegos, al ritmo de las piernas) y un «fiu» al brincar
-  step: (run) => { if (!ac()) return; fxNoise(0, .045, run ? .05 : .035, rnd(900, 1400)); tone(rnd(110, 140), 0, .05, 'sine', run ? .035 : .025, 80); },
+  step: (run) => { if (!ac() || G.FZ_OIDO?.paso(G.FZ_CURM, run)) return; fxNoise(0, .045, run ? .05 : .035, rnd(900, 1400)); tone(rnd(110, 140), 0, .05, 'sine', run ? .035 : .025, 80); },
   whoosh: () => { if (!ac()) return; fxNoise(0, .18, .05, 2400); tone(300, 0, .22, 'sine', .035, 620); }
 };
 let STEPT = 0;
@@ -127,7 +127,7 @@ const music = { on: false, t: null, step: 0, mel: [],
       if (beat === 7 && bar === 7) bell(1175, 0, .8, .03, musicTone);
     }, sp * 1000); },
   stop() { if (K.MUS) K.MUS.zona(null); this.ext = false; this.on = false; clearInterval(this.t); } };
-const jingle = (k) => { try { K.MUS && K.MUS.jingle(k); } catch (e) { } };
+const jingle = (k) => { try { if (k === 'gana' || k === 'final') G.FZ_OIDO?.evento?.('victoria'); K.MUS && K.MUS.jingle(k); } catch (e) { } };
 
 // ---------- piezas 3D: la criatura (GLB con cuerpo flexible) o su dibujo ----------
 const texCache = new Map();
@@ -1598,6 +1598,7 @@ const choose = async (i, at, rem = 1) => {
 const PENT = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
 const stepFx = (i, at, n, last) => { const t = S.tiles[at]; if (!t) return; const TH = T(), g = t.g, col = new TH.Color(COLS[i]), base = new TH.Color(KC[t.k] || 0xffffff), m = t.top.material, e0 = m.emissiveIntensity;
   bell(523 * Math.pow(2, PENT[Math.min(PENT.length - 1, n)] / 12), 0, last ? .6 : .35, last ? .07 : .05);
+  G.FZ_OIDO?.casilla(S, i, at, n, last, music.on);
   const ring = new TH.Mesh(new TH.RingGeometry(.86, 1.02, 40), new TH.MeshBasicMaterial({ color: col, transparent: true, depthWrite: false, side: 2 })); ring.rotation.x = -Math.PI / 2; ring.position.y = .34; g.add(ring);
   const glow = new TH.Sprite(new TH.SpriteMaterial({ map: S.st.glow, color: col, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); glow.position.y = .5; glow.scale.set(3, 3, 1); g.add(glow);
   S.st.burst(g.position.clone().setY(g.position.y + .45), [COLS[i], '#ffffff'], last ? 18 : 8, { spd: last ? 3 : 2, size: .28, life: 600, g: 1.5, up: 1.6 });
@@ -2412,7 +2413,7 @@ const final = async () => {
 };
 // al terminar la partida: cerrar el tablero y volver a la pantalla inicial de la Fiesta (no quedarse en el mapa)
 const toMenu = () => { if (!S) return; const h = S.pl.find(p => p.kind === 'human' && p.pid && K.state.profiles[p.pid]), P = h ? K.state.profiles[h.pid] : (K.cur && K.cur()); leave(); if (P) setTimeout(() => { try { G.fiestaMenu(P); } catch (e) { console.error(e); } }, 60); };
-const leave = () => { if (!S) return; fullOff(); G.FZ_NET && G.FZ_NET.end(S); music.stop(); try { S.st.dispose(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const o = $('#fzov'); if (o) o.remove(); (K.toHome ? K.toHome() : K._tab && K._tab('arena')); };
+const leave = () => { if (!S) return; G.FZ_OIDO?.salir?.(); fullOff(); G.FZ_NET && G.FZ_NET.end(S); music.stop(); try { S.st.dispose(); } catch (e) { } S = null; document.body.classList.remove('pz-on'); const o = $('#fzov'); if (o) o.remove(); (K.toHome ? K.toHome() : K._tab && K._tab('arena')); };
 
 const fullOn = () => { const d = document.documentElement, f = d.requestFullscreen || d.webkitRequestFullscreen; if (!f || document.fullscreenElement || document.webkitFullscreenElement) return; try { const r = f.call(d, { navigationUI: 'hide' }); r && r.catch && r.catch(() => {}); } catch (e) {} };
 const fullOff = () => { const f = document.exitFullscreen || document.webkitExitFullscreen; if (f && (document.fullscreenElement || document.webkitFullscreenElement)) { try { const r = f.call(document); r && r.catch && r.catch(() => {}); } catch (e) {} } };
@@ -2444,6 +2445,7 @@ const open = async (players, rounds, bi = 0, test = null, res = null) => { fullO
   };
   if (G._fzShot) { st.orbOn = false; ov.querySelectorAll('.fz-top,.fz-hud,.fz-rc').forEach(e => e.style.display = 'none'); const c = S.pts.reduce((a, v) => a.add(v), new (T().Vector3)()).divideScalar(S.pts.length); st.look(c, G._fzShot.d || 30, G._fzShot.h || 24); return; }
   if (K.VOZ) S.pl.forEach(p => p.c && p.c.pj && K.VOZ.pre(p.c.pj)); /* voces de cada personaje listas antes de que hablen */
+  G.FZ_OIDO?.paisaje?.(S, music);
   music.start(); musicButton.setAttribute('aria-pressed', String(!!music.on)); (test ? testPlay() : play()).catch(e => { console.error(e); });
 };
 

@@ -741,3 +741,18 @@ Corregí turnos, ritmo compartido y señal de precisión en fiesta-minis4.js. Cl
 ## 2026-12-21 · [PR #523](https://github.com/bregmar/Kotodama/pull/523) · Fiesta · El círculo de Humo de la Suerte indica dónde se puntúa
 
 Aclaré la zona de puntos, el humo y el empate en Humo de la Suerte en fiesta-minis4.js. Claude, integrar tras #510 y revisar legibilidad en iPad físico.
+## 2026-12-21 · [PR #483](https://github.com/bregmar/Kotodama/pull/483) · Fiesta · Apoyos por material y respuesta musical al completar la ruta
+
+En fiesta-oido.js, fiesta.js e index.html añadí siete materiales y una respuesta musical por tablero al completar el recorrido. Claude, comprobar la mezcla en iPad junto a voces y música durante las últimas rondas.
+
+## 2026-12-21 · [PR #502](https://github.com/bregmar/Kotodama/pull/502) · Fiesta · Bosques, campanas y cascadas en los diez tableros
+
+Añadí paisajes sintetizados y salpicaduras sincronizadas con los saltos de las carpas en fiesta-oido.js, fiesta-scene2.js y fiesta.js. Claude, integrar tras #483 y revisar ambiente, música y voces en el iPad.
+
+## 2026-12-21 · [PR #505](https://github.com/bregmar/Kotodama/pull/505) · Fiesta · Grada reactiva y percusión en la recta final del minijuego
+
+En fiesta-oido.js y fiesta.js incorporé respuesta de público, aplausos y tambor en los cinco segundos finales. Claude, integrar tras #502 y verificar junto a la entrega de premios y las voces en iPad.
+
+## 2026-12-21 · [PR #525](https://github.com/bregmar/Kotodama/pull/525) · Fiesta · Corrientes y orientación del sonido junto a los ríos
+
+El cauce suena cerca de la cámara en los seis tableros con río. La orientación también afecta a la cascada y a las salpicaduras. Probé las diez mezclas en Chromium y el silencio al salir. Claude, integrar tras #505 y comprobar el balance en iPad con voces y música.
