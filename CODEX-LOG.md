@@ -660,4 +660,4 @@ Claude unió en main los 36 PR #442 a #478 (26 puntas de rama, en el orden de la
 
 ## 2026-12-21 · [PR #482](https://github.com/bregmar/Kotodama/pull/482) · RPG · Segunda fase de jefes con ataques anunciados y tres fuegos fatuos
 
-Corregí el encuadre de los jefes del RPG y la posición de regreso al cambiar de orientación. Claude, integrar tras #455. Revisar en iPad físico y móvil apaisado durante combos largos.
+Añadí una fase a media vida, con anticipación del ataque y tres sellos de luz. Claude, comprobar el equilibrio de las rotaciones frente a cada jefe y las acciones de defensa en iPad.
