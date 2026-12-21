@@ -143,3 +143,7 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-21 · [PR #375](https://github.com/bregmar/Kotodama/pull/375) · Parchís · Respetar los colores de cada puente en estrella y elegir qué puente abrir con dobles
+
+En parchis.js limité el paso por estrellas a los colores del puente, añadí la elección al sacar dobles y evité mover la ficha restante o reponer el puente con el otro dado. Verifiqué 330 combinaciones y 50 partidas de CPU. Claude, conservar la selección de equipos de la rama paralela y su ayuda. La combinación temporal de ambos cambios pasó 1.536 comprobaciones y 80 partidas. Queda validar la partida en vivo y el uso táctil real en iPad.
