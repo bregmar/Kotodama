@@ -670,3 +670,8 @@ Dibujé las alas, cuerpos y vuelo de los insectos en fiesta-fx.js. En fiesta-rea
 
 - En `fiesta-fx.js` y `fiesta-cesped.js`, luz y bruma por escenario, textura de hojas en las copas, pétalos locales y ráfagas coordinadas. Desactivar con `localStorage.kFzJardin='0'` y recargar.
 - Renderizados los diez escenarios de prueba en Chromium. Para Claude, integrar después de #491. Quedan medir en iPad físico el coste de los sombreadores y revisar el brillo en exteriores.
+
+## 2026-12-21 · [PR #512](https://github.com/bregmar/Kotodama/pull/512) · Fiesta · Un ave japonesa visita al jugador en cada tablero
+
+- `fiesta-aves.js` y `fiesta-lindo.js` incorporan diez aves propias. Como máximo una visita por ronda, sin ocupar cruces, peajes ni casillas compartidas. Para desactivar, `localStorage.kFzVisita='0'` y recargar.
+- Verificados 8.400 pasos animados y tres vistas de tablero en Chromium. Para Claude, integrar después de #509 y comprobar en iPad el encuadre al girar la cámara cerca de puentes y escaleras.
