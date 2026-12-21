@@ -3,7 +3,7 @@
 // cómo, de niño, fue el samurái Kaito; tragedia, crecimiento, punto álgido y desenlace agridulce.
 // Pasos de escena: ver rpg.js (playScene). Texto entre *asteriscos* = palabra japonesa en cursiva.
 (function () {
-  const PC = (k) => 'img/fiesta/pj-cut/' + k + '.webp';
+  const PC = window.K?.games?.FZK?.pjCut || (k => 'img/fiesta/pj-cut/' + (k === 'kodama' ? 'kodama-v2' : k) + '.webp');
   const PORT = { samurai: PC('samurai'), zumian: PC('zumian'), inoshishi: PC('inoshishi'), monje: PC('monje'), grulla: PC('grulla'), tengu: PC('tengu'), kappa: PC('kappa'), kitsune: PC('kitsune'), geisha: PC('geisha'), neko: PC('neko'), raijin: PC('raijin'), ryu: PC('ryu'), kodama: PC('kodama'), komaa: PC('komaa'), komaun: PC('komaun'), fenix: PC('fenix'), tanuki: PC('tanuki'), buda: PC('buda') };
   ['brote0', 'lodo0', 'hongo0', 'chispa0', 'roca0', 'zumbi0', 'reybrote0', 'mudoni0', 'olvidra0', 'ruidon0', 'enredo0'].forEach(k => { PORT['c:' + k] = 'img/arena/' + k + '.webp'; });
 

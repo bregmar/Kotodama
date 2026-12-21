@@ -13,7 +13,7 @@ const off = () => { try { return localStorage.kEmo === '0'; } catch (e) { return
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let U = 0; const uid = () => 'ke' + (++U);
-const portrait = (c) => c && c.pj ? 'img/fiesta/pj-cut/' + c.pj + '.webp' : (G.FZK && G.FZK.img ? G.FZK.img(c) : '');
+const portrait = (c) => c && c.pj ? G.FZK.pjCut(c.pj) : (G.FZK && G.FZK.img ? G.FZK.img(c) : '');
 
 // ---------- sonidos (sintetizados, sin archivos) ----------
 const AC = () => { try { return K.sfx && K.sfx.on && K.ac && K.ac(); } catch (e) { return null; } };

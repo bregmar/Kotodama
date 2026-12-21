@@ -481,5 +481,106 @@ const play = async (i, A, n, id) => {
 // restaura la niebla: se guarda al empezar (ver setMood); aquí un envoltorio que la devuelve siempre
 const run = async (i, A, n, id) => { const s = A && A.S || S(), fog = s && s.st && s.st.s.fog ? s.st.s.fog.color.clone() : null; try { await play(i, A, n, id); } finally { if (fog && s.st && s.st.s.fog) s.st.s.fog.color.copy(fog); } };
 
-G.FZ_ESTRELLA = { play: run, INFO, FX, score, finale };
+// La estrella que regresó a la ficha sostiene el vuelo hasta la nueva casilla.
+// El rastro se mide en unidades del mundo: mantiene el largo a 30, 60 o 120 Hz.
+const transporte = (st, origen, destino, color) => {
+  if (off()) return null;
+  const TH = T(), quiet = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const geo = starGeo(), colores = [];
+  // Las caras de la estrella original, con luz fija bajo los pies incluso de noche.
+  for (let i = 0; i < 10; i++) {
+    for (const tono of [i % 2 ? 0xffbc20 : 0xffeb73, 0xe45c15, 0xff8122, 0xf06312]) {
+      const c = new TH.Color(tono);
+      for (let j = 0; j < 3; j++) colores.push(c.r, c.g, c.b);
+    }
+  }
+  geo.setAttribute('color', new TH.Float32BufferAttribute(colores, 3));
+  const tabla = new TH.Mesh(geo, new TH.MeshBasicMaterial({vertexColors:true}));
+  tabla.name = 'fz-estrella-viaje';
+  const luz = sprite(st.glow, 0xffcc3c);
+  luz.renderOrder = 12;
+  const eje = destino.clone().sub(origen), distancia2 = eje.lengthSq();
+  const avance = new TH.Vector3(), lado = new TH.Vector3(), vista = new TH.Vector3();
+  const actual = origen.clone(), delta = origen.clone();
+  const tramos = 24, salto = .26;
+  const ruta = Array.from({length: tramos}, () => origen.clone());
+  // Dos filamentos del color del mapa flanquean la franja de luz.
+  const franjas = [-1.48,-1.32,-1.16,-.96,-.64,-.17,0,.17,.64,.96,1.16,1.32,1.48];
+  const tintas = [color, color, color, 0xff7a23, 0xffa413, 0xffeb50, 0xffffea].map(t => new TH.Color(t));
+  const alfa = [0, .9, 0, 0, .9, 1, 1];
+  const ancho = franjas.length, pos = [], rgb = [], idx = [];
+  for (let j = 0; j <= tramos; j++) {
+    for (let l = 0; l < ancho; l++) {
+      const f = Math.min(l, ancho - 1 - l), c = tintas[f];
+      pos.push(0,0,0);
+      rgb.push(c.r, c.g, c.b, alfa[f] * (1 - j/tramos) ** .7);
+      if (j && l) {
+        const b = j*ancho + l;
+        idx.push(b-ancho-1, b-1, b, b, b-ancho, b-ancho-1);
+      }
+    }
+  }
+  const banda = new TH.BufferGeometry(), vertices = new TH.Float32BufferAttribute(pos, 3);
+  banda.setAttribute('position', vertices);
+  banda.setAttribute('color', new TH.Float32BufferAttribute(rgb, 4));
+  banda.setIndex(idx);
+  const cinta = new TH.Mesh(banda, new TH.MeshBasicMaterial({vertexColors:true, transparent:true, depthWrite:false, side:TH.DoubleSide}));
+  cinta.name = 'fz-estela-viaje';
+  cinta.material.forceSinglePass = true;
+  cinta.frustumCulled = false;
+  cinta.renderOrder = 11;
+  const escena = st.s;
+  escena.add(tabla, luz, cinta);
+  tabla.visible = luz.visible = cinta.visible = false;
+  return {
+    frame(p, k) {
+      if (k == null) k = distancia2 ? cl(avance.subVectors(p, origen).dot(eje) / distancia2) : 1;
+      const s = Math.min(1, Math.sqrt(k/.048), Math.sqrt((1-k)/.048));
+      tabla.visible = luz.visible = s > 0;
+      tabla.position.copy(p);
+      tabla.position.y -= .18 * s;
+      tabla.rotation.set(-Math.PI/2 + .055, 0, quiet ? 0 : .52*Math.sin(Math.PI*k));
+      tabla.scale.set(1.33*s, 1.33*s, .49*s);
+      luz.position.copy(tabla.position);
+      luz.scale.setScalar(3.5*s);
+      luz.material.opacity = s*.64;
+      cinta.visible = !quiet && s > 0;
+      if (!cinta.visible) return;
+
+      // Reutilizar los mismos puntos y el mismo búfer durante todo el trayecto.
+      actual.copy(tabla.position);
+      const d = delta.subVectors(actual, ruta[0]).length();
+      const pasos = d / salto, n = Math.min(tramos, Math.floor(pasos));
+      if (n) {
+        delta.multiplyScalar(salto / d);
+        for (let i = tramos - 1; i >= n; i--) ruta[i].copy(ruta[i - n]);
+        const resto = pasos - Math.floor(pasos);
+        for (let i = 0; i < n; i++) ruta[i].copy(actual).addScaledVector(delta, -(resto + i));
+      }
+      lado.set(1,0,0);
+      for (let i = 0; i <= tramos; i++) {
+        const v = i ? ruta[i - 1] : actual, u = i / tramos;
+        const a = i > 1 ? ruta[i - 2] : actual, b = ruta[Math.min(i, tramos-1)];
+        avance.subVectors(a,b).cross(vista.subVectors(st.cam.position,v));
+        if (avance.lengthSq() > .00001) {
+          if (avance.dot(lado) < 0) avance.negate();
+          lado.copy(avance).normalize();
+        }
+        const radio = (.51 - .44*u) * s;
+        for (let j = 0; j < ancho; j++) {
+          const w = franjas[j]*radio;
+          vertices.setXYZ(i*ancho+j, v.x+lado.x*w, v.y+lado.y*w, v.z+lado.z*w);
+        }
+      }
+      vertices.needsUpdate = true;
+    },
+    dispose() {
+      escena.remove(tabla, luz, cinta);
+      geo.dispose(); tabla.material.dispose(); luz.material.dispose();
+      banda.dispose(); cinta.material.dispose();
+    }
+  };
+};
+
+G.FZ_ESTRELLA = { play: run, INFO, FX, score, finale, transporte };
 })();

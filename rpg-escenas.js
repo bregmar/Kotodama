@@ -199,7 +199,7 @@
     if (P.C && P.C[id] && P.sprite) key = id; else if (P.C && P.C['esc_' + id]) key = 'esc_' + id;
     if (key) { try { const s = P.sprite(key); return (SPRC[id] = { px: s, gx: P.GX, gy: P.GY, sc: 1 }); } catch (e) { } }
     // respaldo: retrato 3D de la Fiesta pixelado
-    const W = (D() && D().WHO[id]) || {}; const o = { img: null, sc: 1, fb: 1 }; SPRC[id] = o; const im = new Image(); im.onload = () => { o.img = pixelize(im, Math.round(52 * (BIG[id] || 1))); }; im.src = 'img/fiesta/pj-cut/' + (W.pj || 'tanuki') + '.webp'; return o; };
+    const W = (D() && D().WHO[id]) || {}; const o = { img: null, sc: 1, fb: 1 }; SPRC[id] = o; const im = new Image(); im.onload = () => { o.img = pixelize(im, Math.round(52 * (BIG[id] || 1))); }; const pj = W.pj || 'tanuki'; im.src = K.games?.FZK?.pjCut?.(pj) || 'img/fiesta/pj-cut/' + (pj === 'kodama' ? 'kodama-v2' : pj) + '.webp'; return o; };
   const EMO_ANIM = { happy: 'win', wow: 'win', sad: 'hurt', cry: 'hurt', shock: 'hurt', angry: 'wind', focus: 'idle' };
   // retrato para el cuadro de diálogo (cabeza recortada del cuadro idle)
   const PORT = {};
