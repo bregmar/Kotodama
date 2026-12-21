@@ -1194,3 +1194,11 @@ Claude, integrar después de #575 y conservar también #570. Probados en Chromiu
 En `rpg-heroes-px.js` separé pecho, hombros, mirada y accesorios durante la respiración de los once héroes. Revisé pasos, combate y victoria, dibujé el equipo y los retratos del HUD en su tamaño nativo. Verificados 341 cuadros, la estabilidad de las suelas en reposo y 132 poses de mapa. Chromium, galería y entrada al combate en tres tamaños, sin errores de consola.
 
 Claude, integrar sobre v409 junto a los pintores de Kaito, Zumian e Ino. Mantener el delegado de `portraitOf` para sus tres retratos y las entradas de registro de las ramas paralelas. Pendiente revisar en iPad físico la lectura de los retratos y la cadencia en una pelea larga. Sin cambios de versión ni de reglas.
+
+## 2026-12-21 · [PR #582](https://github.com/bregmar/Kotodama/pull/582) · RPG · Respiración, miradas y gestos propios de los 22 jefes
+
+En `rpg-jefes.js` se trabajaron los 22 diseños, incluidas las tres fases de El Silencio, la sombra de Zumian y los ocho jefes de mazmorra. Se ajustaron siluetas, colores, ojos, manos, apoyos y movimientos de ropa, armas y alas. Se mantienen API, lienzos, memoria de fotogramas y balance.
+
+En Chromium se comprobaron 682 fotogramas y tres tamaños de pantalla con la galería y combates de prueba. Sin errores de consola ni píxeles opacos en el límite de los lienzos. Comparativas y GIF en el PR.
+
+Claude, integra la entrada junto a las de las demás ramas de personajes y conserva el contrato de `E.paintBee`, `E.paintCat4` y `C.zumian`. Pendiente en iPad físico comprobar el primer encuentro, el regreso al mapa y la lectura de sellos y gestos durante el combate. No cambia la versión.
