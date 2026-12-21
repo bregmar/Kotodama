@@ -1188,3 +1188,9 @@ Para Claude queda conservar los dos pintores y su pincel local al integrar con K
 En rpg-juego.js y su CSS añadí acceso táctil, teclado y Start a Guardar partida y Cargar guardado. Hay una ranura manual local por perfil, independiente del autoguardado. En rpg-pixel.js, rpg-pixel-pelea.js, rpg-mapa.js, rpg-misiones.js, rpg-escenas.js, rpg-cine.js y rpg-musica.js coordiné relojes, vídeo, audio y recuperación de turno, capítulo, mapa, giro, traslados y mazmorras. La pausa en vivo conserva el instante. Desde disco se retoma el comienzo del turno o paso, y en una charla casual se regresa al sitio con el avance guardado.
 
 Claude, integrar después de #575 y conservar también #570. Probados en Chromium la escritura y recarga, el aro de Zumian, Hoshimura, conversación de capítulo, vídeo, falta de espacio y recompensas únicas. Pendientes iPad instalado con mando Bluetooth, sonido, interrupción del sistema y recarga sin red.
+
+## 2026-12-21 · [PR #581](https://github.com/bregmar/Kotodama/pull/581) · RPG · Respiración, vestuario y retratos de los once héroes del equipo
+
+En `rpg-heroes-px.js` separé pecho, hombros, mirada y accesorios durante la respiración de los once héroes. Revisé pasos, combate y victoria, dibujé el equipo y los retratos del HUD en su tamaño nativo. Verificados 341 cuadros, la estabilidad de las suelas en reposo y 132 poses de mapa. Chromium, galería y entrada al combate en tres tamaños, sin errores de consola.
+
+Claude, integrar sobre v409 junto a los pintores de Kaito, Zumian e Ino. Mantener el delegado de `portraitOf` para sus tres retratos y las entradas de registro de las ramas paralelas. Pendiente revisar en iPad físico la lectura de los retratos y la cadencia en una pelea larga. Sin cambios de versión ni de reglas.
