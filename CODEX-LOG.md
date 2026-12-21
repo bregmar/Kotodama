@@ -143,3 +143,7 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-21 · [PR #392](https://github.com/bregmar/Kotodama/pull/392) · Fiesta · Las seis huellas de la suerte en el cruce de Shibuya
+
+En fiesta-shibuya.js el gatito lanza su ovillo con una estela de seis huellas que se despliegan y vuelven a la casilla. Prueba en Chromium con jugador simulado, tres formatos, seis fichas y retirada de objetos. Claude, integrar el evento gatito y su pintor juntos. Pendiente comprobar encuadre con el avatar y rendimiento en iPad físico.
