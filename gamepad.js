@@ -330,7 +330,8 @@
     const V = G.FZ_GPSVG, busy = !gps.length || !V || $$('#fzov .fz-pads > *').some(visible) || (G.GP_SELON && G.GP_SELON()); /* en pleno minijuego A y B son botones del juego */
     if (busy) return hideHints();
     const gp = activePad(gps), f = famOf(gp);
-    const main = document.querySelector('.fzr-ok,.fz-el-go');
+    const hub = focus?.matches('.kx-hub .kh-g,.kx-hub .kh-go');
+    const main = hub ? focus : document.querySelector('.fzr-ok,.fz-el-go');
     // Solo se marca la acción real. Ventajas e idioma tienen su propio foco.
     const onMain = focus === main || (!focus && main?.matches('.fzr-ok'));
     acceptHint(main && !main.disabled && onMain && main.closest(LAYER) === topLayer() && visible(main) ? main : null, f, V);
@@ -436,7 +437,22 @@
       if (top ? top.matches('.rj-root,.pm-root,.fzr,.fzr-ov') : document.querySelector('.kx-hub')) return; }
     if (e3 === 1) { const pk = reachable().find(b => b.matches('.fz-peek, .fz-peekbk, .btn:has(.fz-mapb)')) || reachable().find(b => b.id === 'bk' && b.closest('.ar-ov')); /* Arena: Y / △ = Volver */ if (pk) { setFocus(pk); press(); } return; }
     const dir = Math.abs(ax) > .55 || Math.abs(ay) > .55 ? (Math.abs(ax) > Math.abs(ay) ? [Math.sign(ax), 0] : [0, Math.sign(ay)]) : null;
-    if (dir) { const key = dir.join(); if (c.nav !== key || now - (c.navT || 0) > 260) { if (c.nav !== key) c.navT = now + 140; else c.navT = now; c.nav = key; move(dir[0], dir[1]); lastNav = now; } } else c.nav = null;
+    if (dir) {
+      const key = dir.join();
+      if (c.nav !== key || now - (c.navT || 0) > 260) {
+        c.navT = c.nav !== key ? now + 140 : now;
+        c.nav = key;
+        const prev = focus;
+        move(dir[0], dir[1]);
+        // Un toque de madera al cambiar de opción, nunca contra el borde ni
+        // sobre las tarjetas que se pulsan automáticamente al elegirlas.
+        if (focus && prev !== focus && !a && plus !== 1 && now - lastNav > 80 &&
+            !focus.matches('.fz-el-rc,.fz-el-th') && K.sfx?.on && K.tacto?.SND?.nav) {
+          K.tacto.play('nav');
+        }
+        lastNav = now;
+      }
+    } else c.nav = null;
     // palanca derecha (arriba/abajo): desplaza la pantalla sin mover el cuadro, como en las consolas
     const ry = document.querySelector('#fzov') ? 0 : A[3] || 0; if (Math.abs(ry) > .3) { const sc = scrollerOf(focus); const v = Math.sign(ry) * (Math.abs(ry) - .3) * 34; if (sc) sc.scrollTop += v; else scrollBy(0, v); }
     if (a === 1 || plus === 1) { const sg = reachable().find(b => b.matches('.fzb-go, .kc-go')); if (sg) { setFocus(sg); return press(); } /* avisos con «Seguir»: A siempre sigue (Mario: «aquí no me deja seguir apretando A») */ if (!focus || !reachable().includes(focus)) { const pm = primary(); if (pm) setFocus(pm); else { move(0, 0); if (plus !== 1) return; } } press(); } };

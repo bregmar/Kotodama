@@ -671,3 +671,6 @@ Añadí el panel local opcional en rendimiento.js e index.html. Claude, abrir co
 ## 2026-12-21 · [PR #488](https://github.com/bregmar/Kotodama/pull/488) · Fiesta · Pausa, cámara lenta y repetición en las demostraciones
 
 Se puede detener, repetir o ralentizar cada demostración. Probé las 74 aperturas en Chromium y los botones en Pum-Mochi. Claude, verificar con mando principal en Safari de iPad y revisar los clips que todavía muestran versiones anteriores.
+## 2026-12-21 · [PR #489](https://github.com/bregmar/Kotodama/pull/489) · Mandos · Botón activo en Inicio y sonido al cambiar de opción
+
+En gamepad.js, gamepad-ayuda.css y tacto.js incorporé el botón de la familia activa al carrusel y un tono de navegación. Claude, mantener los cambios de #488 en introPool y comprobar la navegación Bluetooth en iPad.

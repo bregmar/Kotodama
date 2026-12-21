@@ -63,3 +63,22 @@
 @media (prefers-reduced-motion:reduce) {
   .gp-bkh { animation:none }
 }
+
+/* Inicio. Mostrar únicamente el control activo dentro de la opción enfocada. */
+.kx-hub .kh-go.gp-focus[data-gp-accept] .kh-goi {
+  background:var(--gp-accept) center/contain no-repeat;
+  box-shadow:none;
+}
+.kx-hub .kh-go.gp-focus[data-gp-accept] .kh-goi svg { display:none }
+.kx-hub .kh-g.gp-focus[data-gp-accept] .kh-gi::after {
+  content:"";
+  position:absolute;
+  right:0;
+  bottom:0;
+  width:clamp(30px,min(4vw,6vh),46px);
+  aspect-ratio:1;
+  border-radius:50%;
+  background:var(--gp-accept) center/contain no-repeat,#ffdb68;
+  box-shadow:0 2px 3px #1b102fa6,0 0 0 2px #fff5ca;
+  pointer-events:none;
+}

@@ -43,6 +43,8 @@ const vr = () => 1 + (Math.random() - .5) * .05;
 const SND = {
   // botón principal (verde/dorado/azul): «pi-pon» brillante que sube
   ok() { const r = vr(); T(784 * r, 0, .09, 'triangle', .11, 900 * r); T(1175 * r, .05, .16, 'triangle', .09); T(2350 * r, .06, .14, 'sine', .025); },
+  // Desplazamiento con cruceta o palanca. Menos presente que confirmar.
+  nav() { T(640, 0, .066, 'sine', .043, 480); T(950, .006, .037, 'sine', .012, 780); },
   // volver / cerrar: bajadita suave
   back() { const r = vr(); T(660 * r, 0, .08, 'triangle', .09, 520 * r); T(440 * r, .055, .13, 'sine', .1, 330 * r); },
   // opción / tarjeta / ficha: «toc» de madera
