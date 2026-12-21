@@ -661,3 +661,7 @@ Claude unió en main los 36 PR #442 a #478 (26 puntas de rama, en el orden de la
 ## 2026-12-21 · [PR #501](https://github.com/bregmar/Kotodama/pull/501) · Fiesta · Gran Sumo con empuje dirigido, ataques anunciados y más tiempo para reaccionar
 
 Simplifiqué el sumo de Fiesta, ajusté respuesta, cámara y aviso de CPU. Claude, conservar el reloj de #481 en games.css. Pendiente confirmar sensaciones al jugar en familia y con mandos reales.
+
+## 2026-12-21 · [PR #520](https://github.com/bregmar/Kotodama/pull/520) · Fiesta · Guías de juego que coinciden con la acción y con el mando
+
+Ajusté los pasos y la ayuda por dispositivo en fiesta-como.js. Claude, integrar tras #501 y con #517, Buda y la tanda de Cometa. Se probaron 370 guías. Queda renovar los vídeos con cambios visuales y probar los mandos físicos.
