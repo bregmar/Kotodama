@@ -366,7 +366,7 @@ const kinkakuji = () => { const g = graph(); SEED = 41;
   // B: sube a la cima de la colina junto a la cascada (peaje 8)
   const jB = nr(-20.4, 2.5); const b = g.branch(jB, nr(-13.5, -14.2), [[-24, -3.5], [-24.2, -8.5], [-22, -14.8, { y: 4.2 }], [-18.4, -16.7, { y: 2.1 }]], pat('ibxr')); g.N[b[0]].cost = 8;
   // C: mirador del este por la loma de los arces
-  const jC = nr(16.5, -9.5); const c = g.branch(jC, nr(18.8, 4), [[21, -9], [22.5, -5.5], [22.3, -1.8]], pat('rxv'));
+  const jC = nr(16.5, -9.5); const c = g.branch(jC, nr(18.8, 4), [[21, -9], [22.5, -5.5], [23.4, .6, { y: .72 }]], pat('rxv'));
   // E: orilla norte del estanque, entre arces (vuelve a la salida)
   const jE = nr(2, -15); g.branch(jE, nr(18.2, -3), [[5, -10.6], [9.5, -9.4], [13.6, -7]], pat('bxe'));
   g.N.forEach(n => { if (n.k === 'bev') n.ev = 'koi'; }); g.N[c[1]].ev = 'dragon'; g.N[b[2]].ev = 'dragon'; w.top = b[1]; w.koiTo = nr(-9.5, -15);
