@@ -106,7 +106,7 @@ const post = (r) => { const TH = T(); if (!TH.WebGLRenderTarget || !TH.ShaderMat
 // Aspecto de peluche (pedido de Mario 2026-12-17): mate, sin brillo, felpa suave con borde aterciopelado;
 // los pájaros con plumitas en escamas y los animales con pelito. Va siempre (no depende del botón ✨).
 L.PLUSH = { feather: ['tengu', 'grulla', 'fenix'], fur: ['kitsune', 'neko', 'inoshishi', 'komaa', 'komaun', 'tanuki'], none: ['buda'], silk: ['geisha'] }; // silk: kimono de seda = felpa fina normal (tipo 1), sin pelo ni plumas
-const PLUSH_V = 'varying vec3 vPO;\n', PLUSH_F = `varying vec3 vPO; uniform float uPS; uniform float uPK;
+const PLUSH_V = 'varying vec3 vPO;\n', PLUSH_F = `varying vec3 vPO; uniform float uPS;
 float h3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
   return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
@@ -116,16 +116,23 @@ float feath(vec3 p){ vec2 q = vec2(atan(p.x, p.z) * 3.4, p.y * 11.0); float row 
 L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.userData.lookDressed) { const k = obj.userData.pj || '', kind = localStorage.kFzPlush === '0' || L.PLUSH.none.includes(k) ? 0 : L.PLUSH.feather.includes(k) ? 2 : L.PLUSH.fur.includes(k) ? 3 : 1;
   obj.traverse(o => { if (!o.isMesh || !o.material?.isMeshStandardMaterial || o.userData.cara || o.material.userData.rim) return; const m = o.material; m.userData.rim = 1;
     let sc = 1; try { o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox; sc = 1 / Math.max(1e-4, b.max.y - b.min.y); } catch (e) { }
-    if (kind) { m.roughness = 1; m.metalness = 0; if ('specularIntensity' in m) m.specularIntensity = 0; m.envMapIntensity = 0; }
-    m.onBeforeCompile = (sh) => { sh.uniforms.uRim = L.rim; sh.uniforms.uNight = night; sh.uniforms.uPS = { value: sc }; sh.uniforms.uPK = { value: kind };
+    // Cada modelo comparte un acabado dominante. El tejido admite un reflejo
+    // más definido, las plumas uno intermedio y el pelo dispersa más la luz.
+    if (kind) { m.roughness = kind === 1 ? .59 : kind === 2 ? .76 : .94; m.metalness = 0; if ('specularIntensity' in m) m.specularIntensity = 0; m.envMapIntensity = 0; }
+    const fill = kind === 1 ? '(.074 + .08 * uNight)' :
+      kind === 3 ? '(.024 + .066 * uNight) * shadow' : '(.024 + .14 * uNight) * shadow';
+    m.onBeforeCompile = (sh) => { sh.uniforms.uRim = L.rim; sh.uniforms.uNight = night; sh.uniforms.uPS = { value: sc };
       if (kind) { sh.vertexShader = PLUSH_V + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vPO = position;');
-        sh.fragmentShader = PLUSH_F + sh.fragmentShader
+        // La clave del programa ya distingue estos tres materiales. Con una
+        // constante GLSL se descartan las ramas de los otros acabados.
+        sh.fragmentShader = `const float uPK = ${kind}.0;\n` + PLUSH_F + sh.fragmentShader
           .replace('#include <map_fragment>', `#include <map_fragment>
  { vec3 P = vPO * uPS;
    // Promediar las fibras menores que un píxel evita que centelleen al alejarse.
    float footprint = max(length(dFdx(P)), length(dFdy(P)));
    float detail = 1. - smoothstep(.002, .009, footprint);
-   float fib = mix(.5, n3(P * 82.), 1. - smoothstep(.008, .025, footprint));
+   float fib = .5;
+   if (footprint < .025) fib = mix(.5, n3(P * 82.), 1. - smoothstep(.008, .025, footprint));
    if (detail > .01) fib = mix(fib, n3(P * 205.), .57 * detail);
    float tone = uPK < 1.5 ? .93 + .1 * fib : .87 + .19 * fib;
    if (uPK > 1.5 && uPK < 2.5) {
@@ -134,7 +141,7 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
    }
    if (uPK > 2.5 && detail > .01) tone *= 1. + .15 * detail * (n3(P * vec3(52., 280., 52.)) - .5);
    diffuseColor.rgb *= tone; }`)
-          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = 1.0;')
+          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = roughness;')
           .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = 0.0;'); }
       sh.fragmentShader = 'uniform float uRim, uNight;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
         {
@@ -148,8 +155,11 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
           vec3 rim = mix(vec3(1., .88, .67), vec3(.58, .78, 1.), uNight);
           float shadow = 1. - smoothstep(.06, .72, lo);
           outgoingLight += uRim * base * bounce * (.09 + .18 * uNight) * shadow;
-          outgoingLight += uRim * rim * edge * edge * (.12 + .62 * sky) * (.27 + .73 * base);
-          ${kind ? 'outgoingLight += base * (.065 + .105 * edge * edge);' : ''}
+          // La luz de borde se concentra arriba. Evitar el velo uniforme
+          // sobre la tela oscura y recuperar los medios tonos de noche.
+          ${kind ? `outgoingLight += uRim * rim * edge * edge * (.055 + ${kind === 3 ? '1.14' : '.84'} * sky) * (.22 + .78 * base);
+          outgoingLight += base * ${fill};` :
+          'outgoingLight += uRim * rim * edge * edge * (.12 + .62 * sky) * (.27 + .73 * base);'}
         }
         #include <opaque_fragment>`); };
     m.customProgramCacheKey = () => 'fzrim' + kind; m.needsUpdate = true; }); obj.userData.lookDressed = 1; }
