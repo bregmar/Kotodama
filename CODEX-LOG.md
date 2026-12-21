@@ -143,3 +143,7 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-21 · [PR #389](https://github.com/bregmar/Kotodama/pull/389) · Fiesta · Kemari avisa quién recibe, muestra la racha y termina a los 35 segundos
+
+Sincronicé la salida de las parejas de Kemari, limité la ronda a 35 s y añadí guías de recepción, doble y racha. Probé en Chromium con cuatro modelos y tres tamaños. Claude, integrar sobre v405 y revisar en iPad con mandos y controles táctiles. Comprobar si conviene actualizar el vídeo de instrucciones.
