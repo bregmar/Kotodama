@@ -138,7 +138,14 @@
   const onX = (el, fn) => el.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { SX.back(); fn(); });
 
   // aviso corto
-  const toast = (t) => { const e = document.createElement('div'); e.className = 'pm-toast'; e.textContent = t; root().appendChild(e); setTimeout(() => e.remove(), 2200); };
+  // Un aviso suelto (p. ej. al reanudar tras abrir un cofre) no debe crear
+  // una capa de menú que capture los toques y el mando después de desaparecer.
+  const toast = (t) => {
+    const e = document.createElement('div');
+    e.className = 'pm-toast'; e.textContent = t;
+    (ROOT?.isConnected ? ROOT : document.body).appendChild(e);
+    setTimeout(() => e.remove(), 2200);
+  };
 
   // ------------------------------------------------------------------ recompensas
   const give = (rew, why) => { const s = S(); const out = []; if (!rew) return out;
@@ -227,7 +234,11 @@
   const pickups = (place) => { const s = S(), out = []; QS().forEach(q => { const p = cur(q); if (!p || p.k !== 'buscar' || p.p !== place) return; const falta = p.n - (s.bag[p.it] || 0); for (let i = 0; i < falta; i++) { const h = (q.id.length * 31 + i * 97) % 100; out.push({ it: p.it, q: q.id, i, fx: .12 + (h % 10) * .08, fy: .25 + ((h * 7) % 10) * .06, x: 0, y: 0 }); } }); out.forEach(o => { o.x = Math.round(o.fx * 1280); o.y = Math.round(o.fy * 1024); }); return out; };
   const pick = (place, i = 0) => { const pk = pickups(place)[i]; if (!pk) return null; const s = S(); s.bag[pk.it] = (s.bag[pk.it] || 0) + 1; SX.coin(); QS().forEach(check); save(); toast(`Encontraste: ${itemN(pk.it)}`); flush(); return pk.it; };
   const visit = (place) => { const s = S(); s.visto[place] = 1; QS().forEach(q => { const p = cur(q); if (p && p.k === 'ir' && p.p === place) advance(q); }); save(); flush(); };
-  const onWin = (foes, place) => { const s = S(); foes = (foes || []).map(f => typeof f === 'string' ? f : (f && (f.id || f.k))).filter(Boolean);
+  // La pelea pixel avisa por onWin antes de devolver el resultado. En las
+  // mazmorras lo tramita fight al regresar, con el lugar y los rivales reales.
+  let enEncargo = false;
+  const onWin = (foes, place) => { if (!enEncargo) registrarVictoria(foes, place); };
+  const registrarVictoria = (foes, place) => { const s = S(); foes = (foes || []).map(f => typeof f === 'string' ? f : (f && (f.id || f.k))).filter(Boolean);
     QS().forEach(q => { const p = cur(q); if (!p || p.k !== 'vencer') return; if (p.p && place && p.p !== place) return; const n = foes.filter(f => f === p.f).length; if (!n) return; const r = s.q[q.id]; r.n = (r.n || 0) + n; if (q.gana) Object.entries(q.gana).forEach(([f, it]) => { if (foes.includes(f)) s.bag[it] = (s.bag[it] || 0) + 1; }); if (r.n >= p.n) advance(q); });
     // botín: algo que se busca en este lugar cae a veces en las peleas
     QS().forEach(q => { const p = cur(q); if (p && p.k === 'buscar' && p.p === place && (s.bag[p.it] || 0) < p.n && Math.random() < .55) { s.bag[p.it] = (s.bag[p.it] || 0) + 1; toast(`Botín: ${itemN(p.it)}`); check(q); } });
@@ -393,10 +404,26 @@
   // ------------------------------------------------------------------ peleas (usa el motor de pixel si está)
   const team3 = () => { const s = S(); const t = (s.team3 && s.team3.filter(h => s.join.includes(h))) || []; return (t.length ? t : s.join).slice(0, 3); };
   const fight = async (foes, o = {}) => { const s = S(); if (!o.hero && ROOT && ROOT.dataset.hero) o.hero = ROOT.dataset.hero; const cfg = { team: o.hero ? [o.hero].concat(team3().filter(h => h !== o.hero)).slice(0, 3) : team3(), foes, boss: o.boss || null, place: o.place, bg: o.bg, title: o.title, lv: o.lv, bonus };
+    if (enEncargo) return { win: false };
     let win = true;
-    if (K.rpgPx && K.rpgPx.battle) { const r0 = ROOT; if (r0) r0.style.visibility = 'hidden'; try { const r = await K.rpgPx.battle(cfg); win = !r || r.win !== false; } finally { if (r0) r0.style.visibility = ''; } }
-    else if (K.rpgPx && K.rpgPx.demo) { const r0 = ROOT; if (r0) r0.style.visibility = 'hidden'; const r = await K.rpgPx.demo({ auto: !!o.auto }); await wait(900); K.rpgPx._close && K.rpgPx._close(); if (r0) r0.style.visibility = ''; win = !r || r.win !== false; }
-    if (win) { onWin(o.boss ? [o.boss] : foes, o.place); const gap = (o.lv || 1) - teamLv(), catchUp = Math.max(.25, Math.min(2, 1 + gap * .15)); const xp = Math.round((o.boss ? 160 : 30) * (1 + (o.lv || 1) * .25) * catchUp), ryo = Math.round((o.boss ? 120 : 20) * (1 + (o.lv || 1) * .2)); cfg.team.forEach(h => s.xp[h] = (s.xp[h] || 0) + xp); s.ryo += ryo; save(); return { win, xp, ryo }; }
+    const r0 = ROOT;
+    if (r0) r0.style.visibility = 'hidden';
+    enEncargo = true;
+    try {
+      if (K.rpgPx?.battle) {
+        const r = await K.rpgPx.battle(cfg);
+        win = !r || r.win !== false;
+      } else if (K.rpgPx?.demo) {
+        const r = await K.rpgPx.demo({ auto: !!o.auto });
+        await wait(900);
+        K.rpgPx._close && K.rpgPx._close();
+        win = !r || r.win !== false;
+      }
+    } finally {
+      enEncargo = false;
+      if (r0) r0.style.visibility = '';
+    }
+    if (win) { registrarVictoria(o.boss ? [o.boss] : foes, o.place); const gap = (o.lv || 1) - teamLv(), catchUp = Math.max(.25, Math.min(2, 1 + gap * .15)); const xp = Math.round((o.boss ? 160 : 30) * (1 + (o.lv || 1) * .25) * catchUp), ryo = Math.round((o.boss ? 120 : 20) * (1 + (o.lv || 1) * .2)); cfg.team.forEach(h => s.xp[h] = (s.xp[h] || 0) + xp); s.ryo += ryo; save(); return { win, xp, ryo }; }
     return { win }; };
 
   // ------------------------------------------------------------------ mazmorras

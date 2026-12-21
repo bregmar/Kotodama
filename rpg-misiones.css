@@ -198,3 +198,8 @@
   .pm-jr .pm-two{grid-template-rows:minmax(0,2fr) minmax(0,3fr)}
   .pm-jr .pm-hint{margin:8px 0 0}
 }
+
+/* Avisos breves del mapa sin abrir un segundo menú. */
+body > .pm-toast{position:fixed;z-index:9600;pointer-events:none;font:700 16px system-ui,sans-serif;color:#fff3dc}
+.pm-rewb{box-sizing:border-box;max-height:92vh;overflow:auto}
+.pm-rewb [data-ok]{color:#fff3dc;min-height:46px}
