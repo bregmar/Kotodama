@@ -1049,3 +1049,8 @@ Con autorización expresa para publicar solo Fiesta, se integran #565, #566, #56
 Seguimiento de #565 en Chromium con cuatro participantes automáticos en Kinkaku-ji. Con animación y con movimiento reducido se completaron 25 rondas, 25 podios y 150 autoguardados por partida. Reloj acelerado, sin sonido, con dibujo del tablero limitado a la captura de la ronda 16. En otra comprobación con los cambios de Fiesta combinados, cuatro podios animados conservaron los 49 manejadores de materiales y dejaron cero al salir.
 
 Claude, verifica una partida de 25 rondas en iPad físico con mando Bluetooth, audio y renderizado continuo. Aún no se ha identificado la causa exacta del cierre. Los cambios de casas #570, cruceta #575 y los PR del resto del RPG quedan para otra publicación.
+
+## 2026-12-21 · [PR #603](https://github.com/bregmar/Kotodama/pull/603) · Arena · Recuperar el turno cuando falla un efecto del combate
+
+- Se corrigieron bloqueos en animaciones, carga y lectura del mando en Arena. Verificados 96 turnos simulados y recuperación ante fallos inducidos, incluidas Bola Sombra y Velo Astral.
+- Pendiente para integración y QA en iPad físico. Comprobar el enfrentamiento con Eulo y consultar el registro local si se repite. La causa concreta del incidente original sigue sin confirmarse.
