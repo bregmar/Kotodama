@@ -497,6 +497,16 @@ const miradas = {
   kodama: [.31, .115, .19, 'curioso'], buda: [.20, -.045, .3, 'solemne'],
   monje: [.24, .032, .29, 'asiente'], hakuryu: [.39, 0, .205, 'solemne']
 };
+// Los premios caducan aunque cambie la escena. Cada destinatario conserva
+// su reacción si se reparte a varios jugadores en el mismo fotograma.
+const notarPremio = (i, tipo) => {
+  if (!S?.st || S.st.s !== S.board || G.FZ_CURM || !S.pl[i]?.obj) return;
+  const ahora = performance.now(), p = S.pl[i];
+  p.obj.userData.premio = { tipo, fin: ahora + (tipo === 'sello' ? 1650 : 1070) };
+  // Para los testigos, preferir al jugador del turno ante premios simultáneos.
+  const actual = S.pl[S.cur]?.obj?.userData.premio;
+  if (i === S.cur || S.focoPremio !== S.cur || !actual || ahora >= actual.fin) S.focoPremio = i;
+};
 const observar = (g, k) => {
   if (!miradas[k] || localStorage.kFzVida === '0' || matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
   const [max, ladeo, espera, estilo] = miradas[k];
@@ -506,12 +516,25 @@ const observar = (g, k) => {
     let giro = 0, alto = 0, lado = 0;
     estado.cara = null;
     const turno = S?.st && S.st.s === S.board && S.pl?.[S.cur];
-    const actor = turno && turno.obj;
-    const objetivo = libre && actor && actor !== g && actor.visible && actor.parent === S.board &&
-      g.parent === S.board && !G.FZ_CURM && !g.userData.gaze && S.pl.some(p => p.obj === g) ? actor : null;
-    const tirada = !!objetivo && objetivo.userData.gaze > .35;
-    if (objetivo !== previo || tirada !== dado) {
-      edad = 0; previo = objetivo; dado = tirada;
+    const activo = turno && turno.obj;
+    const disponible = libre && activo && g.parent === S.board && !G.FZ_CURM &&
+      !g.userData.gaze && S.pl.some(p => p.obj === g);
+    let objetivo = null, premio = null, ave = false;
+    if (disponible) {
+      const ahora = performance.now(), foco = S.pl[S.focoPremio]?.obj;
+      const propio = g.userData.premio;
+      if (activo.userData.gaze > .35) objetivo = activo;
+      else if (propio?.fin > ahora) { objetivo = g; premio = propio; }
+      else if (foco?.userData.premio?.fin > ahora) { objetivo = foco; premio = foco.userData.premio; }
+      else if (S.aveTablero?.visible && S.aveTablero.parent === S.board) {
+        objetivo = S.aveTablero; ave = true;
+      } else objetivo = activo;
+      if (!objetivo.visible || objetivo.parent !== S.board || (objetivo === g && !premio)) objetivo = null;
+    }
+    const tirada = !!objetivo && !premio && !ave && objetivo.userData.gaze > .35;
+    const clave = premio || objetivo;
+    if (clave !== previo || tirada !== dado) {
+      edad = 0; previo = clave; dado = tirada;
     }
     edad += dt;
     if (objetivo) {
@@ -519,17 +542,26 @@ const observar = (g, k) => {
       const ang = Math.atan2(dx, dz) - g.rotation.y;
       const rumbo = Math.atan2(Math.sin(ang), Math.cos(ang)), d = Math.hypot(dx, dz);
       // Fuera del campo visual, volver al reposo sin girar el peón ni forzar el cuello.
-      const peso = Math.max(0, Math.min(1, (2.1 - Math.abs(rumbo)) * 2, (10 - d) / 3, (d - .4) * 2));
+      const propio = objetivo === g;
+      const peso = propio ? 1 : Math.max(0, Math.min(1, (2.1 - Math.abs(rumbo)) * 2, (10 - d) / 3, (d - .4) * 2));
       const t = Math.max(0, edad - espera);
       const fase = Math.min(1, t / (estilo === 'solemne' ? .94 : .66));
       const pulso = Math.sin(Math.PI * fase) ** 2;
       const eco = estilo === 'doble' ? Math.sin(Math.PI * 2 * fase) ** 2 : pulso;
       const impulso = estilo === 'curioso' ? .063 : estilo === 'listo' ? -.034 : -.076;
-      giro = peso * Math.max(-max, Math.min(max, rumbo));
+      giro = propio ? 0 : peso * Math.max(-max, Math.min(max, rumbo));
       lado = peso * ladeo * eco;
-      const pendiente = (objetivo.position.y - g.position.y + (dado ? 1.65 : 0)) / Math.max(1, d);
-      alto = peso * (Math.max(-.11, Math.min(.17, pendiente)) + impulso * eco);
-      if (peso > .45 && t > .035 && fase < .88) estado.cara = estilo === 'listo' ? 'focus' : 'smile';
+      // Las monedas suben antes de caer. Un ave se posa por debajo de los ojos.
+      const perdido = premio?.tipo === 'pierde';
+      const altura = dado ? 1.65 : ave ? -.72 : premio ? (perdido ? -.4 : 1.2) : 0;
+      const pendiente = (objetivo.position.y - g.position.y + altura) / Math.max(1, d);
+      alto = peso * (Math.max(ave ? -.23 : -.11, Math.min(.17, pendiente)) + impulso * eco);
+      if (propio) alto *= pulso;
+      if (peso > .45 && t > .035 && fase < .88) {
+        if (perdido) estado.cara = propio ? 'sad' : 'focus';
+        else if (premio) estado.cara = fase < .38 ? 'ilusion' : 'smile';
+        else estado.cara = estilo === 'listo' ? 'focus' : 'smile';
+      }
     }
     const a = 1 - Math.exp(-dt * (objetivo ? 1.85 / espera : 10));
     estado.giro += (giro - estado.giro) * a;
@@ -1096,6 +1128,7 @@ const float = (i, txt, cls = '') => { if (!S) return; const p = S.pl[i]; const v
 const coinMesh = () => { const TH = T(); if (!S.coinGeo) { S.coinGeo = new TH.CylinderGeometry(.32, .32, .08, 24); S.coinMat = [new TH.MeshStandardMaterial({ color: 0xffc21a, metalness: .8, roughness: .25, emissive: 0x6a4500 }), new TH.MeshStandardMaterial({ map: canvasTex(128, 128, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, 64); g.addColorStop(0, '#fff3a6'); g.addColorStop(.7, '#ffc21a'); g.addColorStop(1, '#d48a00'); c.fillStyle = g; c.fillRect(0, 0, w, h); c.fillStyle = '#b36b00'; c.font = 'bold 70px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('福', w / 2, h / 2 + 4); }), metalness: .6, roughness: .3, emissive: 0x4a3000 })]; }
   const m = new TH.Mesh(S.coinGeo, [S.coinMat[0], S.coinMat[1], S.coinMat[1]]); m.rotation.x = Math.PI / 2; return m; };
 const coinFx = (i, d) => { if (!S || !S.pl[i].obj) return; const TH = T(), o = S.pl[i].obj, n = Math.min(10, Math.abs(d)), base = o.position.clone(), CN = G.FZ_JUICE && G.FZ_JUICE.coin;
+  notarPremio(i, d > 0 ? 'gana' : 'pierde');
   // Mario (2026-12-17): monedas 3D nuevas: brotan sobre la cabeza en fuente y un imán las lleva al personaje; al perder saltan, rebotan y se apagan
   if (CN) { if (d > 0) CN.burst(S.st, { mode: 'gain', from: base.clone().add(new TH.Vector3(0, (o.userData.h || 1.4) * 1.3 + .2, 0)), to: o, n }); else { CN.burst(S.st, { mode: 'lose', from: base.clone().add(new TH.Vector3(0, (o.userData.h || 1.4) * .8, 0)), n, ground: base.y }); CN.drop(); } }
   else for (let k = 0; k < n; k++) setTimeout(() => { if (!S) return; const c = coinMesh(); S.st.s.add(c); const from = d > 0 ? base.clone().add(new TH.Vector3(rnd(-1, 1), 5 + k * .2, rnd(-1, 1))) : base.clone().add(new TH.Vector3(0, 1.4, 0)), to = d > 0 ? base.clone().add(new TH.Vector3(0, 1.2, 0)) : base.clone().add(new TH.Vector3(rnd(-3, 3), -.5, rnd(-3, 3)));
@@ -1103,7 +1136,7 @@ const coinFx = (i, d) => { if (!S || !S.pl[i].obj) return; const TH = T(), o = S
   if (d < 0 && !(G.FZ_JUICE && G.FZ_JUICE.coin)) { tone(330, 0, .18, 'triangle', .08); tone(247, .12, .25, 'triangle', .07); }
   if (d > 0 && G.FZ_JUICE) G.FZ_JUICE.coinsTo(i, n); // y vuelan a su fichita de la esquina
   const el = document.getElementById('fzc' + i); if (el) { el.parentElement.classList.remove('bump', 'drop'); void el.offsetWidth; el.parentElement.classList.add(d > 0 ? 'bump' : 'drop'); } };
-const itemFx = async (i, k) => { const IT = G.FZ_ITEMS[k]; if (!IT) return; if (K.VOZ && S.pl[i]) K.VOZ.pl(S.pl[i], 'objeto'); if (G.FZ_OBJ && S.pl[i] && S.pl[i].obj) { try { if (await G.FZ_OBJ.show(i, k)) return; } catch (e) { console.warn('premio 3D', e); } } /* Mario: objeto 3D real con su cinemática (fiesta-objetos.js) */ [523, 659, 784, 1047].forEach((f, j) => tone(f, j * .09, .25, 'triangle', .08)); const o = ovl(`<div class="fz-got"><div class="fz-gi">${G.FZ_ICO(k)}</div><b>¡${esc(S.pl[i].name)} consiguió ${esc(IT.n)}!</b><small>${esc(IT.d)}</small></div>`, 'fz-gotov'); S.st.confetti && S.pl[i].obj && S.st.confetti(S.pl[i].obj.position.clone().setY(3), 40); await sleep(1700); o.classList.add('out'); await sleep(300); o.remove(); };
+const itemFx = async (i, k) => { const IT = G.FZ_ITEMS[k]; if (!IT) return; notarPremio(i, 'objeto'); if (K.VOZ && S.pl[i]) K.VOZ.pl(S.pl[i], 'objeto'); if (G.FZ_OBJ && S.pl[i] && S.pl[i].obj) { try { if (await G.FZ_OBJ.show(i, k)) return; } catch (e) { console.warn('premio 3D', e); } } /* Mario: objeto 3D real con su cinemática (fiesta-objetos.js) */ [523, 659, 784, 1047].forEach((f, j) => tone(f, j * .09, .25, 'triangle', .08)); const o = ovl(`<div class="fz-got"><div class="fz-gi">${G.FZ_ICO(k)}</div><b>¡${esc(S.pl[i].name)} consiguió ${esc(IT.n)}!</b><small>${esc(IT.d)}</small></div>`, 'fz-gotov'); S.st.confetti && S.pl[i].obj && S.st.confetti(S.pl[i].obj.position.clone().setY(3), 40); await sleep(1700); o.classList.add('out'); await sleep(300); o.remove(); };
 const addF = (i, n) => { const p = S.pl[i]; const before = p.f; p.f = Math.max(0, p.f + n); const d = p.f - before; if (d) coinFx(i, d); if (d < 0) p.sx.lost -= d; const CN = G.FZ_JUICE && G.FZ_JUICE.coin; const MD = p.obj && p.obj.userData.mood; if (MD && d) MD(d > 0 ? 'happy' : d <= -10 ? 'shock' : d <= -5 ? 'angry' : 'sad', 2); if (d > 0) { if (!CN) sfx.coin(Math.ceil(d / 2)); float(i, '+' + d + ' 🎉', 'good'); } else if (d < 0) { if (!CN) sfx.lose(); float(i, d + ' 🎉', 'bad'); } hud(); return d; };
 // Mario 2026-12-18: «si un jugador le gana monedas a otro, deben pasar del que las perdió al que las ganó» (todos los tableros).
 // flowF(de, a, n): cada moneda brinca de la cabeza de quien pierde y vuela en arco hasta quien gana; los contadores bajan y suben moneda por moneda.
@@ -1601,7 +1634,7 @@ const monkUp = async () => { const mk = S && S.monk; if (!mk) return; const g = 
   const bh = new TH.Mesh(new TH.CylinderGeometry(.03, .03, .5, 10), wood); brush.add(bh); const tip = new TH.Mesh(new TH.ConeGeometry(.05, .14, 10), hair); tip.position.y = -.31; tip.rotation.x = Math.PI; brush.add(tip);
   brush.visible = false; mk.userData.brush3 = brush; mk.userData.hand = hand; (hand || g).add(brush);
   if (hand) { const ws = new TH.Vector3(); hand.getWorldScale(ws); brush.scale.setScalar(1 / (ws.x || 1)); } };
-const sealCine = async (i) => { if (K.VOZ && S.pl[i]) K.VOZ.pl(S.pl[i], 'goshuin');
+const sealCine = async (i) => { notarPremio(i, 'sello'); if (K.VOZ && S.pl[i]) K.VOZ.pl(S.pl[i], 'goshuin');
   // Mario 2026-12-17: el libro atravesaba al monje. Ahora: mesita con el libro abierto delante de él, tintero y sello;
   // primer plano sobre su hombro: su mano (manga, dedos y pincel) moja el pincel, pone el sello rojo y escribe 奉拝, el nombre del templo y la fecha.
   const TH = T(), p = S.pl[i], B = G.FZ_BOARDS[S.bi], st = S.st, monk = S.monk, ov = $('#fzov'); ov.classList.add('cine');

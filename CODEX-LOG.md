@@ -942,3 +942,14 @@ En `fiesta.js` ajusté el plano a los ganadores visibles y los gestos por puesto
 ## 2026-12-21 · [PR #558](https://github.com/bregmar/Kotodama/pull/558) · Fiesta · Cámara del saludo a la recompensa y mandos fuera del marcador
 
 En `fiesta.js` acerqué la cámara al saludo y al cobro o pérdida de fichas. En `fiesta-cuadros.css` separé los controles y el cartel de turno del marcador inferior. Probé tres formatos en Chromium y 192 trayectorias de cámara con controles manuales y movimiento reducido. Claude, integrar tras #511 y conservar los registros paralelos. Queda comprobar con mando en iPad, las zonas seguras del iPhone y las oclusiones en otras casillas.
+## 2026-12-21 · [PR #527](https://github.com/bregmar/Kotodama/pull/527) · Fiesta · Miradas y expresiones al ganar monedas, perderlas y recibir premios
+
+Amplié las miradas y fases de expresión de fiesta.js y caras.js a monedas, objetos, sellos y la visita del ave. Claude, integrar tras #514 con #524 y la visita de #512. Faltan pruebas de los gestos durante una partida física en familia.
+
+## 2026-12-21 · [PR #542](https://github.com/bregmar/Kotodama/pull/542) · Fiesta · Reflejos de los ojos centrados en las pupilas al girar
+
+Ajusté los reflejos y su posición sobre las pupilas de Fiesta. Dibujar ambas caras del brillo en una sola pasada ahorra dos llamadas por personaje con los ojos abiertos. Para Claude, integrar sobre #527 junto con materiales #539. Pendiente revisar las miradas durante giros rápidos en iPad físico.
+
+## 2026-12-21 · [PR #559](https://github.com/bregmar/Kotodama/pull/559) · Fiesta · Reacciones con la propia mirada y la sonrisa de cada personaje
+
+En `caras.js` se ajustaron los 16 rostros medidos de Fiesta. Susto, golpe, llanto y mareo conservan la textura original, con transiciones de ojos, boca y cejas, eje corregido de mandíbula y gotas alternas. Verificado en visor WebGL con capturas en tres formatos y comparación de desplazamientos sobre las 80 rejillas de Arena. Para Claude, integrar después de #542. Pendiente revisar cámara, sincronía con voces y rendimiento en iPad físico durante una partida de cuatro.

@@ -1,4 +1,5 @@
-// Expresiones de la cara para los personajes 3D (Fiesta y Arena): parpadeo, cejas, ojos ^ ^, > <, espiral, lágrimas y bocas.
+// Expresiones de los personajes 3D. Fiesta mueve los rasgos pintados en la propia malla.
+// Arena conserva además el atlas de dibujos para los gestos de caricatura.
 // Los modelos traen la cara pintada en la textura. Aquí se pegan sobre ojos y boca unos «parches» que siguen la forma de la cabeza
 // (medidos con tools/caras-medir.html → img/fiesta/caras.json e img/arena3d/caras.json). Con el parche apagado se ve la cara original;
 // para cada gesto se pinta el párpado del color de la piel y encima el dibujo (estilo anime).
@@ -20,6 +21,7 @@
   const FACE = { idle: { w: {}, o: 0 }, happy: { w: { happyE: 1, smile: 1, open: .8 }, o: 0, o0: 3, fx: ['blush'] }, win: { w: { happyE: 1, smile: 1, open: 1 }, o: 0, o0: 3, fx: ['blush', 'spark'] }, smile: { w: { happyE: .45, smile: .9, open: .2 }, o: 0, fx: ['blush'] },
     sad: { w: { sadE: 1, frown: 1 }, o: 0, o0: 6, fx: ['gloom'] }, cry: { w: { blink: 1, sadE: .4, frown: .6, open: 1 }, o: 13, o0: 11, fx: ['tears', 'gloom'] }, angry: { w: { angryE: 1, frown: .4, open: .6 }, o: 0, o0: 7, fx: ['vein'] },
     hurt: { w: { blink: 1, angryE: .6, frown: .4, open: .7 }, o: 4, fx: ['sweat'] }, dizzy: { w: { blink: 1, open: .5, frown: .35 }, o: 5, fx: ['stars'] }, wow: { w: { wowE: 1, open: 1 }, o: 0, o0: 8, fx: ['sweat'] },
+    ilusion: { w: { wowE: .82, smile: .68, open: .43 }, o: 0, o0: 8, fx: ['blush'] },
     shock: { w: { open: 1, frown: .5 }, o: 14, fx: ['gloom', 'sweat'] },
     focus: { w: { angryE: .45, blink: .25 }, o: 0, o0: 9 }, effort: { w: { angryE: .8, blink: .4, frown: .3, open: .45 }, o: 0, o0: 9, fx: ['sweat'] }, sleep: { w: { blink: 1 }, o: 0, o0: 2 } };
   const FACE_CLOSED = Object.assign({}, FACE, { happy: { w: { smile: 1, open: .8 }, o: 0, fx: ['blush'] }, win: { w: { smile: 1, open: 1 }, o: 0, fx: ['blush', 'spark'] }, wow: { w: { wowE: .6, open: 1 }, o: 0, fx: ['sweat'] }, cry: { w: { sadE: .8, frown: .6, open: 1 }, o: 13, fx: ['tears', 'gloom'] }, focus: { w: {}, o: 0 }, sleep: { w: {}, o: 0 }, shock: { w: { wowE: .45, open: 1, frown: .4 }, o: 0, fx: ['gloom', 'sweat'] } });
@@ -117,8 +119,25 @@
     const targets = ear ? MT.concat('earL', 'earR') : MT.slice();
     if (doblar) targets.push(ear ? 'cola' : 'mangas');
     const frame = (c, n, other) => { const N = n.clone().normalize(), U = up.clone().addScaledVector(N, -up.dot(N)).normalize(), R = new TH.Vector3().crossVectors(U, N).normalize(); const sg = other ? Math.sign(R.dot(other.clone().sub(c))) || 1 : 1; return { c, N, U, R, sg }; };
+    // En estos ojos también hay esclerótica pintada más allá del iris.
+    const ancho = mk0 === 'fz:tengu' || mk0 === 'fz:ryu' || mk0 === 'fz:raijin' || mk0 === 'fz:fenix';
+    const hocico = mk0 === 'fz:ryu' || mk0 === 'fz:tengu';
     const E = d.eyes.map((e, i) => Object.assign(frame(new TH.Vector3(...e.c), new TH.Vector3(...e.n), new TH.Vector3(...d.eyes[1 - i].c)), { rx: e.r[0], ry: e.r[1] }));
-    const Mo = d.mouth ? Object.assign(frame(new TH.Vector3(...d.mouth.c), new TH.Vector3(...d.mouth.n), null), { r: d.mouth.r, w0: Math.max(.45, d.mouth.w[0]), w1: Math.max(.3, d.mouth.w[1]), up: d.mouth.up || 0 }) : null; // up: hasta dónde sube la sonrisa (el hocico del dragoncito no se mueve)
+    // La medida de la boca puede caer en el fondo de la sonrisa o encima del
+    // labio. En Neko y Zumian esa normal apunta al techo. Usar el eje de la
+    // cara para abrir la mandíbula hacia abajo y conservar el volumen del hocico.
+    const ejeBoca = () => {
+      const normal = new TH.Vector3(...d.mouth.n);
+      if (!mk0) return normal;
+      const frente = E[0].N.clone().add(E[1].N);
+      frente.y = 0;
+      frente.normalize().y = cl(normal.y, -.22, .09);
+      return frente;
+    };
+    // Estos tres traen una sonrisa abierta pintada incluso en reposo.
+    // Recoger la mandíbula al fruncir el gesto deja leer mejor el disgusto.
+    const sonrisaAbierta = mk0 === 'fz:zumian' || mk0 === 'fz:komaa' || mk0 === 'fz:raijin';
+    const Mo = d.mouth ? Object.assign(frame(new TH.Vector3(...d.mouth.c), ejeBoca(), null), { r: d.mouth.r, w0: Math.max(.45, d.mouth.w[0]), w1: Math.max(.3, d.mouth.w[1]), up: d.mouth.up || 0 }) : null; // up: hasta dónde sube la sonrisa (el hocico del dragoncito no se mueve)
     root.traverse(o => { if (!o.isMesh || !o.geometry || !o.geometry.attributes.position || o.userData.cara) return; let g = o.geometry; if (g.userData.caraM != null) return; // ya tiene sus morphs
       if (!o.isSkinnedMesh) { g = o.geometry = g.clone(); } // Arena: la geometría se comparte entre copias del modelo; los morphs van en una copia propia
       const P = g.attributes.position, n = P.count, M = new TH.Matrix4(), MI = new TH.Matrix4(), TM = new TH.Matrix4(), M0 = new TH.Matrix4().multiplyMatrices(RI, o.matrixWorld); o.isSkinnedMesh && o.skeleton && o.skeleton.bones.forEach(b => b.updateMatrixWorld(true));
@@ -143,21 +162,46 @@
           L1.copy(Q).applyMatrix4(MI).sub(L0.copy(V).applyMatrix4(MI));
           L1.toArray(D[MT.length + (side > 0 ? 1 : 0)], i * 3);
         }
-        for (const f of E) { const q = V.clone().sub(f.c), u = q.dot(f.R) * f.sg, w = q.dot(f.U), z = q.dot(f.N), rx = f.rx, ry = f.ry; if (z < -Math.max(rx, ry) * .9 || Math.abs(u) > 2.5 * rx || w > 3.4 * ry || w < -2.4 * ry) continue;
-          const a = u / rx, b = w / ry, e = Math.hypot(a, b), F = 1 - sm(1.05, 1.95, e), Fb = (1 - sm(.9, 1.7, Math.abs(a))) * sm(.9, 1.4, b) * (1 - sm(2.6, 3.3, b)), kin = cl((a + 1) / 2, 0, 1), kout = 1 - kin;
-          if (F > 0) { const y0 = -.38 * ry, low = b < -.38 ? .85 : 1; // párpado: arriba baja mucho, abajo sube poco
-            put(0, i, 0, (y0 + (w - y0) * .03 - w) * F * low, f);
+        for (const f of E) { const q = V.clone().sub(f.c), u = q.dot(f.R) * f.sg, w = q.dot(f.U), z = q.dot(f.N), rx = f.rx, ry = f.ry; if (z < -Math.max(rx, ry) * (ancho ? 1.3 : .9) || Math.abs(u) > 2.5 * rx || w > 3.4 * ry || w < -2.4 * ry) continue;
+          const a = u / rx, b = w / ry, e = Math.hypot(a, b);
+          // El párpado no debe arrastrar la ceja, el casco ni el pico. La
+          // influencia cae también en profundidad, sin un corte en la sien.
+          const profundidad = Math.max(rx, ry);
+          // La zona que sobresale delante del ojo pertenece al pico o al
+          // hocico. No debe plegarse al subir el borde inferior del párpado.
+          const margen = hocico ? (1 - sm(.23, .61, z / profundidad)) * (1 - sm(.74, 1.36, a)) : 1;
+          const plano = mk0 ? margen * (1 - sm(.49, .9, Math.abs(z) / profundidad)) : 1;
+          const F = plano * (mk0
+            ? (1 - sm(ancho ? 1.29 : 1.09, 1.88, Math.abs(a))) *
+              (1 - sm(ancho ? 1.34 : 1.09, ancho ? 2.01 : 1.77, Math.abs(b)))
+            : 1 - sm(1.05, 1.95, e));
+          const Fb = plano * (1 - sm(.9, 1.7, Math.abs(a))) * sm(.9, 1.4, b) * (1 - sm(2.6, 3.3, b)), kin = cl((a + 1) / 2, 0, 1), kout = 1 - kin;
+          // El cierre alcanza también el blanco exterior del ojo sin
+          // ampliar la zona que se mueve al reír ni arrastrar las mejillas.
+          const cierre = ancho ? margen * (1 - sm(.87, 1.3, Math.abs(z) / profundidad)) *
+            (1 - sm(1.55, 1.96, Math.abs(a))) * (1 - sm(1.51, 2.06, Math.abs(b))) : F;
+          const low = b < -.38 ? .85 : 1;
+          if (cierre > 0) {
+            const y0 = (mk0 ? -.32 + .16 * Math.min(1, a*a) : -.38) * ry;
+            put(0, i, 0, (y0 + (w - y0) * .03 - w) * cierre * low, f);
+          }
+          if (F > 0) {
             // ojos felices ^ ^: el párpado de arriba baja hasta la línea y1 y el de abajo sube. En ojos altos marcados con «alto» en caras.json (el dragoncito) la línea va más abajo para que el de abajo no suba de más,
             // y bajo el borde del ojo la piel sube lo mismo que el borde, no más (si no, se arma un bulto que tapa medio ojo).
             const asp = cl(ry / rx, 1, 1.8), tl = d.alto && asp > 1.15 ? Math.min(1, (asp - 1.1) * 4) : 0, y1 = -.05 * ry - .45 * tl * ry + (.42 - .17 * tl) * ry * (1 - cl(a * a, 0, 1)), rim = -ry * Math.sqrt(Math.max(.15, 1 - a * a)), wl = tl && w < y1 ? Math.min(y1, Math.max(w, rim)) : w;
             const Fl = w < y1 && tl ? F * (1 - tl + tl * (1 - sm(1, 1.45, e))) : F; put(1, i, 0, (y1 + (wl - y1) * .05 - wl) * Fl * low + (b < -.6 ? .12 * ry * Fl * (1 - tl) : 0), f);
             if (b > -.25) { put(2, i, 0, -(w + .25 * ry) * .62 * (.25 + .75 * kout) * F, f); put(3, i, 0, -(w + .25 * ry) * .66 * (.25 + .75 * kin) * F, f); }
-            const Fw = 1 - sm(1.1, 2.1, e); put(4, i, u * .24 * Fw, w * .3 * Fw, f); }
+            const Fw = plano * (1 - sm(1.1, 2.1, e)); put(4, i, u * .24 * Fw, w * .3 * Fw, f); }
           if (Fb > 0) { put(2, i, 0, (.55 * kin - .1) * ry * Fb, f); put(3, i, .14 * rx * Fb, -.6 * ry * (.25 + .75 * kin) * Fb, f); put(4, i, 0, .55 * ry * Fb * (d.alto ? .5 : 1), f); } }
         if (Mo) { const f = Mo, q = V.clone().sub(f.c), u = q.dot(f.R), w = q.dot(f.U), z = q.dot(f.N), r = f.r; if (z > -r * 1.2 && Math.abs(u) < 3 * r && Math.abs(w) < 3 * r) {
-          const a = u / (r * f.w0), b = w / (r * f.w1 * 1.2), F = (1 - sm(1.15, 2.3, Math.hypot(a * .85, b))) * (f.up ? 1 - sm(f.up * .4, f.up, b) : 1), aa = cl(a * a, 0, 1.3);
-          if (F > 0) { put(5, i, u * .07 * F, (.34 * r * f.w0 * aa - .04 * r) * F, f); put(6, i, -u * .03 * F, (-.26 * r * f.w0 * aa + .06 * r) * F, f); }
-          const Fo = (1 - sm(1, 2.4, Math.hypot(a * .8, Math.min(0, b + .15) * .55))) * (b < .15 ? 1 : 1 - sm(.15, .9, b)); if (Fo > 0) put(7, i, 0, -.75 * r * Math.max(.5, f.w1) * 1.2 * (1 - cl(Math.abs(a) * .6, 0, .6)) * Fo, f); } } }
+          const a = u / (r * f.w0), b = w / (r * f.w1 * 1.2);
+          const labio = mk0 ? (1 - sm(.7, 1.2, Math.abs(z) / r)) * (1 - sm(.24, 1.02, b)) : 1;
+          const F = labio * (1 - sm(1.15, 2.3, Math.hypot(a * .85, b))) * (f.up ? 1 - sm(f.up * .4, f.up, b) : 1), aa = cl(a * a, 0, 1.3);
+          if (F > 0) {
+            put(5, i, u * .07 * F, (.34 * r * f.w0 * aa - .04 * r) * F, f);
+            const recoge = sonrisaAbierta ? Math.max(0, -w + .36*r) * .46 : 0;
+            put(6, i, -u * (sonrisaAbierta ? .15 : .03) * F, (-.26 * r * f.w0 * aa + .06 * r + recoge) * F, f); }
+          const Fo = labio * (1 - sm(1, 2.4, Math.hypot(a * .8, Math.min(0, b + .15) * .55))) * (b < .15 ? 1 : 1 - sm(.15, .9, b)); if (Fo > 0) put(7, i, 0, -.75 * r * Math.max(.5, f.w1) * 1.2 * (1 - cl(Math.abs(a) * .6, 0, .6)) * Fo, f); } } }
       if (mck) MEMO.set(mck, { D, any }); }
       if (!any) return; const base = (g.morphAttributes.position || []).length; g.morphAttributes.position = (g.morphAttributes.position || []).concat(D.map((A, k) => { const at = new TH.Float32BufferAttribute(A, 3); at.name = 'cara_' + targets[k]; return at; }));
       g.morphTargetsRelative = true; g.userData.caraM = base; o.updateMorphTargets(); out.push({ mesh: o, idx: base }); });
@@ -306,17 +350,17 @@
       return mesh;
     };
     const rubor = rejilla ? d.eyes.map(mejilla) : [spr(X.blush, .62 * ED, .9), spr(X.blush, .62 * ED, .9)];
-    const F = { vein: spr(X.vein, .6 * ED), sweat: spr(X.sweat, .42 * ED), gloom: spr(X.gloom, 1.05 * ED, .85), blush: rubor, stars: [0, 1, 2].map(() => spr(X.star, .26 * ED)), spark: [0, 1, 2].map(() => spr(X.spark, .34 * ED)), tears: Array.from({ length: 18 }, () => spr(X.drop, .13 * ED)) };
+    const F = { vein: spr(X.vein, .6 * ED), sweat: spr(X.sweat, (rejilla ? .26 : .42) * ED), gloom: spr(X.gloom, 1.05 * ED, .85), blush: rubor, stars: [0, 1, 2].map(() => spr(X.star, .26 * ED)), spark: [0, 1, 2].map(() => spr(X.spark, .34 * ED)), tears: Array.from({ length: rejilla ? 4 : 18 }, () => spr(X.drop, .13 * ED)) };
     F.vein.position.copy(L(at(c1, .5, .3 + ry / ED * 1.3, .06))); F.gloom.position.copy(L(at(mid, 0, .12 + ry / ED * 1.5, .3)));
     if (!rejilla) { F.blush[0].position.copy(L(at(c0, -.1, -.12 - ry / ED * 1.05, .06))); F.blush[1].position.copy(L(at(c1, .1, -.12 - ry / ED * 1.05, .06))); }
     const sw0 = at(c1, .6, .35 + ry / ED, .1), P = F.tears.map((m, i) => ({ m, p: new TH.Vector3(), v: new TH.Vector3(), life: 0, side: i % 2 }));
-    let t = 0, em = 0, blush = 0; const on = (o, v) => { if (Array.isArray(o)) o.forEach(x => { x.visible = v; }); else o.visible = v; };
-    return { tick: (dt, list, fiesta) => { t += dt; const has = (k) => !!(list && list.includes(k));
+    const V = new TH.Vector3(); let siguiente = 0, t = 0, em = 0, blush = 0; const on = (o, v) => { if (Array.isArray(o)) o.forEach(x => { x.visible = v; }); else o.visible = v; };
+    return { tick: (dt, list, fiesta) => { t += dt; const has = (k) => !!(list && list.includes(k) && (!fiesta || (k !== 'gloom' && k !== 'vein')));
       on(F.vein, has('vein')); if (has('vein')) { const k = 1 + .22 * Math.abs(Math.sin(t * 9)); F.vein.scale.setScalar(F.vein.userData.s * k); }
       on(F.sweat, has('sweat')); if (has('sweat')) { const k = (t * .7) % 1; F.sweat.position.copy(L(sw0.clone().addScaledVector(U, -k * .35 * ED))); F.sweat.material.opacity = k < .8 ? 1 : (1 - k) * 5; }
       on(F.gloom, has('gloom')); if (has('gloom')) F.gloom.material.opacity = .6 + .25 * Math.sin(t * 5);
       if (fiesta) {
-        const target = has('blush') ? .34 : 0;
+        const target = has('blush') ? (fiesta === 'neko' || fiesta === 'zumian' ? .14 : .24) : 0;
         blush += (target - blush) * (C.SNAP ? 1 : 1 - Math.exp(-dt * 9));
         for (const cheek of F.blush) {
           cheek.visible = blush > .01;
@@ -325,15 +369,41 @@
       } else on(F.blush, has('blush'));
       on(F.stars, has('stars')); if (has('stars')) F.stars.forEach((m, i) => { const a = t * 4 + i * 2.094; m.position.copy(L(at(mid, Math.cos(a) * .55, .95 + ry / ED * 1.6, Math.sin(a) * .45))); });
       on(F.spark, has('spark')); if (has('spark')) F.spark.forEach((m, i) => { const ph = t * 3 + i * 2.1, k = Math.max(0, Math.sin(ph)); m.scale.setScalar(m.userData.s * (.3 + k)); m.position.copy(L(at(mid, [-.85, .9, .1][i], [.55, .7, 1.1][i], .3))); });
+      // En Fiesta las lágrimas nacen en el extremo inferior del ojo y
+      // caen por gravedad. Desfasadas, para leer la cara entre sollozos.
+      if (fiesta) {
+        const llorando = has('tears');
+        if (!llorando) em = 0;
+        else if ((em += dt) >= .19) {
+          em -= .19;
+          const q = P[siguiente++ % P.length], e = q.side ? c1 : c0;
+          q.p.copy(at(e, q.side ? .064 : -.064, -.7 * ry / ED, .085));
+          q.life = .56;
+        }
+        for (const q of P) {
+          const m = q.m;
+          q.life = Math.max(0, q.life - dt * (llorando ? 1 : 3.5));
+          m.visible = q.life > 0;
+          if (!m.visible) continue;
+          const u = 1 - q.life / .56;
+          V.copy(q.p).addScaledVector(U, -.94 * u*u * ED).addScaledVector(N, .09*u*ED);
+          m.position.copy(V.applyMatrix4(Minv));
+          m.material.opacity = .86 * (1 - sm(.5, 1, u));
+          const radio = m.userData.s * sm(0, .23, u);
+          m.scale.set(radio, radio * (1 + u*.35), radio);
+        }
+        return;
+      }
       // chorros de lágrimas a los lados (estilo anime cómico)
       const cry = has('tears'); em += dt; if (cry) while (em > .035) { em -= .035; const q = P.find(x => x.life <= 0); if (!q) break; const e = q.side ? c1 : c0, out = q.side ? 1 : -1; q.p.copy(at(e, out * .22, -.12, .12)); q.v.copy(Rr).multiplyScalar(out * ED * (2.2 + Math.random() * .8)).addScaledVector(U, ED * (1.6 + Math.random() * .7)).addScaledVector(N, ED * .4); q.life = .75; } else em = 0;
       P.forEach(q => { if (q.life <= 0) { q.m.visible = false; return; } q.life -= dt; q.v.addScaledVector(U, -ED * 9 * dt); q.p.addScaledVector(q.v, dt); q.m.position.copy(L(q.p)); q.m.visible = true; q.m.scale.setScalar(q.m.userData.s * (.7 + q.life)); }); },
       dispose: () => { G.parent && G.parent.remove(G); if (rejilla) rubor.forEach(m => m.geometry.dispose()); G.traverse(o => o.material && o.material.dispose()); } }; };
   // ---------- brillo de los ojos ----------
   // Un solo plano por ojo para el reflejo principal, el punto y la luz del iris.
-  let SPT = null;
-  const spTex = () => {
-    if (SPT) return SPT;
+  let SPT = null, SPTFiesta = null;
+  const spTex = fiesta => {
+    const prev = fiesta ? SPTFiesta : SPT;
+    if (prev) return prev;
     const TH = T(), cv = document.createElement('canvas');
     cv.width = cv.height = 128;
     const g = cv.getContext('2d');
@@ -343,6 +413,21 @@
       for (const [at, color] of colors) gr.addColorStop(at, color);
       g.fillStyle = gr; g.fillRect(-1, -1, 2, 2); g.restore();
     };
+    if (fiesta) {
+      // Cielo en la mitad inferior, reflejo de la ventana y una chispa.
+      // La zona oscura deja leer la pupila y el brillo ya pintado en el modelo.
+      light(64, 85, 41, 25, 0, [[0, '#76d6fc75'], [.59, '#4c9fd33c'], [1, '#609bdd00']]);
+      g.beginPath(); g.ellipse(64, 58, 38, 41, 0, .26 * Math.PI, .74 * Math.PI);
+      g.lineCap = 'round'; g.lineWidth = 4;
+      const reflejo = g.createLinearGradient(32, 98, 96, 98);
+      reflejo.addColorStop(0, '#9addff00'); reflejo.addColorStop(.48, '#bdedffba'); reflejo.addColorStop(1, '#99deff00');
+      g.strokeStyle = reflejo; g.stroke();
+      light(49, 47, 20, 17, -.43, [[0, '#ffffff'], [.43, '#fffff9fa'], [.61, '#fff8e6bf'], [1, '#f9eaff00']]);
+      light(75, 70, 7, 7, 0, [[0, '#ffffff'], [.49, '#eefcffff'], [1, '#dbf8ff00']]);
+      SPTFiesta = new TH.CanvasTexture(cv);
+      SPTFiesta.colorSpace = TH.SRGBColorSpace || SPTFiesta.colorSpace;
+      return SPTFiesta;
+    }
     light(66, 95, 44, 21, 0, [[0, '#99d8ff69'], [.52, '#76bcf738'], [1, '#69bfff00']]);
     light(46, 43, 23, 16, -.48, [[0, '#ffffff'], [.6, '#fffef9f8'], [.78, '#fffae9b0'], [1, '#fff9ee00']]);
     light(84, 79, 8, 8, 0, [[0, '#ffffff'], [.48, '#f6ffffdc'], [1, '#eefcff00']]);
@@ -350,26 +435,45 @@
     SPT.colorSpace = TH.SRGBColorSpace || SPT.colorSpace;
     return SPT;
   };
-  const sparkle = (e, EE, { par, inv }, fiesta) => {
+  // Medidas sobre las caras originales de Fiesta en radios del ojo.
+  // El centro de un párpado no siempre coincide con el del iris. Los
+  // valores son desplazamiento hacia la nariz, altura, ancho y alto.
+  // Tengu tiene el ojo derecho más cerca del pico y más alto que el otro.
+  const iris = {
+    tengu: [.44, -.09, .63, .68], tenguDer: [.035, -.14, .63, .67],
+    ryu: [.22, -.045, .75, .77],
+    kappa: [.14, -.035, .79, .83], kitsune: [.10, 0, .85, .83],
+    komaa: [.08, -.035, .78, .75], komaun: [.10, -.025, .80, .77],
+    neko: [.105, -.045, .85, .83], inoshishi: [.14, -.07, .81, .77],
+    grulla: [.09, -.01, .84, .83], raijin: [.08, -.05, .85, .81],
+    geisha: [.11, -.04, .86, .81], fenix: [.1, -.08, .79, .83]
+  };
+  const sparkle = (e, EE, { par, inv }, fiesta, key) => {
     const TH = T(), V = a => new TH.Vector3(...a);
     const c = V(e.c), N = V(EE[0].n).add(V(EE[1].n)).normalize();
     const U = new TH.Vector3().crossVectors(N, V(EE[1].c).sub(V(EE[0].c))).normalize();
     if (U.y < 0) U.negate();
     const R = new TH.Vector3().crossVectors(U, N).normalize();
     const [rx, ry] = e.r;
-    const center = c.clone().addScaledVector(N, Math.max(rx, ry) * .18).applyMatrix4(inv);
+    const perfil = fiesta && (key === 'fz:tengu' && e === EE[1] ? iris.tenguDer : iris[key.slice(3)]);
+    const [inset, lift, sx, sy] = fiesta ? perfil || [.07, -.02, .89, .88] : [0, 0, 1, 1];
+    const lado = fiesta ? Math.sign(V(EE[e === EE[0] ? 1 : 0].c).sub(c).dot(R)) : 0;
+    const center = c.clone().addScaledVector(N, Math.max(rx, ry) * (fiesta ? .11 : .18))
+      .addScaledVector(R, inset * lado * rx).addScaledVector(U, lift * ry).applyMatrix4(inv);
     const right = c.clone().addScaledVector(R, rx).applyMatrix4(inv).sub(c.clone().applyMatrix4(inv));
     const up = c.clone().addScaledVector(U, ry).applyMatrix4(inv).sub(c.clone().applyMatrix4(inv));
-    const corner = (x, y) => center.clone().addScaledVector(right, x).addScaledVector(up, y).toArray();
+    const corner = (x, y) => center.clone().addScaledVector(right, x * sx).addScaledVector(up, y * sy).toArray();
     const g = new TH.BufferGeometry();
     g.setAttribute('position', new TH.Float32BufferAttribute([
       ...corner(-1, -1), ...corner(1, -1), ...corner(1, 1),
       ...corner(-1, -1), ...corner(1, 1), ...corner(-1, 1)
     ], 3));
     g.setAttribute('uv', new TH.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1], 2));
-    const m = new TH.MeshBasicMaterial({ map: spTex(), transparent: true, depthWrite: false, toneMapped: false,
+    const m = new TH.MeshBasicMaterial({ map: spTex(fiesta), transparent: true, depthWrite: false, toneMapped: false,
       side: TH.DoubleSide, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
     m.userData.rim = 1;
+    // El reflejo es un plano sin espesor. Sus dos caras no necesitan pasadas separadas.
+    if (fiesta) m.forceSinglePass = true;
     const me = new TH.Mesh(g, m);
     me.renderOrder = 4; me.frustumCulled = false; me.userData.cara = 1;
     par.add(me);
@@ -382,10 +486,10 @@
     me.onBeforeRender = (renderer, scene, cam) => {
       view.setFromMatrixPosition(cam.matrixWorld).sub(pos.copy(center).applyMatrix4(par.matrixWorld)).normalize();
       const facing = view.dot(axis.copy(normal).transformDirection(par.matrixWorld));
-      m.opacity = alpha * (fiesta ? sm(.46, .74, facing) : sm(.28, .6, facing));
-      m.depthTest = facing < (fiesta ? .74 : .55);
-      x = .12 * view.dot(axis.copy(right).transformDirection(par.matrixWorld));
-      y = .09 * view.dot(axis.copy(up).transformDirection(par.matrixWorld));
+      m.opacity = alpha * (fiesta ? sm(.46, .78, facing) : sm(.28, .6, facing));
+      m.depthTest = facing < (fiesta ? .54 : .55);
+      x = (fiesta ? .057 * sx : .12) * view.dot(axis.copy(right).transformDirection(par.matrixWorld));
+      y = (fiesta ? .05 * sy : .09) * view.dot(axis.copy(up).transformDirection(par.matrixWorld));
     };
     return {
       set: (op, k) => {
@@ -410,6 +514,19 @@
     raijin: [100,410,.96,.45], ryu: [250,650,.62,.28],
     fenix: [130,530,.9,.39], grulla: [215,560,.52,.2]
   };
+  // Amplitudes en Fiesta. El cierre de risa, la ceja, la apertura por
+  // sorpresa y la mandíbula se calibran según la forma real de cada cara.
+  // En los ojos saltones conviene conservar iris incluso en la carcajada.
+  const rasgos = {
+    neko: [.54, .82, .66, .75], kitsune: [.61, .73, .61, .80],
+    tengu: [.34, .69, .52, 0], ryu: [.32, .74, .51, .65],
+    geisha: [.62, .81, .62, .76], zumian: [.47, .74, .67, .56],
+    kappa: [.43, .78, .56, 0], monje: [0, .57, .38, .72],
+    samurai: [.53, .7, .54, .83], inoshishi: [.43, .55, .48, 0],
+    kodama: [.68, .79, .7, .81], komaa: [.47, .68, .56, .49],
+    komaun: [.53, .81, .52, .7], raijin: [.41, .64, .49, .62],
+    fenix: [.46, .65, .52, 0], grulla: [.46, .72, .54, 0]
+  };
   let heard = null, heardAt = -Infinity;
   const speaker = now => {
     if (now < heardAt || now - heardAt >= 50) {
@@ -433,24 +550,26 @@
         return best || bone; };
       // sin huesos (Arena): los puntos ya están en el espacio del modelo, el parche va directo en él (sirve aunque ya esté escalado)
       const parOf = (pp) => { if (!bone) return { par: root, inv: new TH.Matrix4() }; const b = boneAt(new TH.Vector3(...pp.c)); return { par: b, inv: new TH.Matrix4().copy(b.matrixWorld).invert() }; };
-      const A = atlas(opt.key, Object.assign({}, d, { mouth: null }), box), eps = (opt.size || 1) * .0035, meshes = [];
+      const fiesta = opt.key?.startsWith('fz:');
+      const A = !fiesta && atlas(opt.key, Object.assign({}, d, { mouth: null }), box), eps = (opt.size || 1) * .0035, meshes = [];
       const mk = (pp, tex, mirror) => { const { par, inv } = parOf(pp); const t = tex.clone(); t.needsUpdate = true; const mat = new TH.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: .85, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 });
         if (pp.tint) mat.color.set(pp.tint); const me = new TH.Mesh(patch(pp.g, G, inv, new TH.Vector3(...pp.n), eps, mirror), mat); me.renderOrder = 3; me.frustumCulled = false; me.visible = false; me.userData.cara = 1; me._c0 = mat.color.clone(); par.add(me);
         // de frente el parche se dibuja encima de todo (si no, el ojo abultado lo atraviesa); de lado vuelve a respetar la profundidad
         const nL = new TH.Vector3(...pp.n).transformDirection(inv), cL = new TH.Vector3(...pp.c).applyMatrix4(inv), nW = new TH.Vector3(), cW = new TH.Vector3(), pW = new TH.Vector3();
         me.onBeforeRender = (r, sc, cam) => { nW.copy(nL).transformDirection(me.parent.matrixWorld); cW.copy(cL).applyMatrix4(me.parent.matrixWorld); const f = nW.dot(pW.setFromMatrixPosition(cam.matrixWorld).sub(cW).normalize()) > .55; if (mat.depthTest === f) { mat.depthTest = !f; } }; meshes.push(me); return me; };
       const sk0 = hex(d.eyes[0].skin), tint = (c) => { const v = hex(c); return new TH.Color(...v.map((x, i) => Math.min(1.25, (x + 4) / (sk0[i] + 4)))); };
-      // solo quedan como dibujo los efectos de caricatura (espiral, lágrimas, estrellitas, ojos dibujados del monje); lo demás mueve la cara de verdad (morphs)
-      const eyes = d.eyes.map((e, i) => mk(Object.assign({}, e, { tint: i ? tint(e.skin) : null }), A.tex, i === 1));
-      const fiesta = opt.key?.startsWith('fz:');
+      // En Fiesta las caras pintadas se conservan incluso de perfil.
+      // Tampoco hace falta reservar el atlas ni las dos rejillas de ojos.
+      const eyes = fiesta ? [] : d.eyes.map((e, i) => mk(Object.assign({}, e, { tint: i ? tint(e.skin) : null }), A.tex, i === 1));
       const FX = makeFx(root, parOf(d.eyes[0]).par, d, fiesta ? G : 0);
       const CL = d.closed || opt.closed, MO = CL ? FACE_CLOSED : FACE; let MW = null; // MW: [{mesh, idx}] por cada malla con morphs
       // brillo en los ojos (Mario 2026-12-20, referencia Kirby: «los detalles de los ojos»): reflejo grande arriba, puntito abajo
       // y un degradado claro en la parte baja del iris. Va pegado al hueso de la cara y se apaga al parpadear o con ojos cerrados.
-      const SP = CL || localStorage.kFzBrillo === '0' ? [] : d.eyes.map((e, i) => { try { return sparkle(e, d.eyes, parOf(e), fiesta); } catch (er) { return null; } }).filter(Boolean);
+      const SP = CL || localStorage.kFzBrillo === '0' ? [] : d.eyes.map((e, i) => { try { return sparkle(e, d.eyes, parOf(e), fiesta, opt.key); } catch (er) { return null; } }).filter(Boolean);
       const voice = opt.key && opt.key.startsWith('fz:') ? opt.key.slice(3) : null;
       const jaw = MT.indexOf('open');
       const risa = voice && risas[voice];
+      const perfil = voice && rasgos[voice];
       const dinamica = voice && localStorage.kFzVida !== '0' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
       let inicioRisa = 0, movimiento = null;
       let lastSound = -Infinity, listenUntil = -Infinity;
@@ -469,6 +588,14 @@
         act: (n, secs) => { const m = C.ACT[n]; if (m) { ctl.set(m, secs || (n === 'jump' ? .7 : n === 'fall' ? 2.2 : n === 'dizzy' ? 2.2 : 1.8)); movimiento = n; } },
         tick: (dt, auto) => { const now = performance.now(); dt = Math.min(.1, (now - last) / 1000); last = now; if (now > until && mood !== hold) mood = hold; let cur = mood; if (auto && now > until) cur = auto;
           const f = MO[cur] || MO.idle; WT.fill(0); for (const k in f.w) WT[MT.indexOf(k)] = f.w[k];
+          if (fiesta && CL) WT[0] = 0; // El monje ya los tiene cerrados en su textura.
+          if (fiesta && !CL) {
+            if (cur === 'shock') WT[4] = 1;
+            if (cur === 'dizzy') { WT[0] = .68; WT[2] = .6; }
+            if (cur === 'cry') { WT[0] = .78; WT[2] = .96; }
+            if (cur === 'hurt') WT[0] = .94;
+            if (cur === 'hurt' || cur === 'cry') WT[6] = .87;
+          }
           // Al preparar un salto los ojos se entornan. En vuelo se abren y
           // al aterrizar recobran el gesto neutro. El habla aún manda en la boca.
           if (dinamica && MW && !C.SNAP && now < until) {
@@ -487,9 +614,29 @@
               WT[1] *= .24 + .76 * acento;
               WT[5] *= .56 + .44 * acento;
               if (d.mouth) WT[jaw] *= acento;
+            } else if (cur === 'shock' || cur === 'wow' || cur === 'ilusion') {
+              // Los ojos reaccionan antes de que se abra la boca. El susto
+              // empieza con un pestañeo y acaba en una mirada de duda.
+              const susto = cur === 'shock';
+              const giro = sm(0, .12, u) * (1 - sm(.24, .74, u));
+              if (!CL) {
+                WT[0] = susto ? .82 * (1 - sm(.02, .12, u)) : 0;
+                WT[4] *= .36 + .64 * giro;
+                if (susto) WT[2] = .65 * sm(.38, .74, u) * salida;
+              }
+              WT[jaw] *= sm(.06, .2, u) * (.28 + .72 * (1 - sm(.29, .78, u)));
+            } else if (cur === 'dizzy') {
+              // Pestañeo desorientado, recuperación y enfoque bajo las estrellas.
+              if (!CL) WT[0] *= .35 + .65 * (1 - sm(.06, .25, u) + sm(.29, .39, u) - sm(.43, .61, u));
+              WT[jaw] *= .45 + .55 * acento;
+            } else if (cur === 'cry' || cur === 'sad' || cur === 'angry') {
+              if (!CL) WT[0] *= .23 + .77 * (1 - sm(.16, .56, u));
+              WT[2] *= .63 + .37 * acento;
+              WT[3] *= .46 + .54 * acento;
+              WT[6] *= .51 + .49 * acento;
+              WT[jaw] *= .16 + .84 * acento;
             } else if (cur === 'hurt') {
-              // Soltar la mueca tras el impacto. El ojo se vuelve a ver
-              // cuando desaparece también la marca dibujada por encima.
+              // Soltar la mueca tras el impacto.
               const relaja = sm(.18, .54, u);
               WT[0] *= 1 - relaja;
               WT[3] *= 1 - relaja;
@@ -538,6 +685,13 @@
           // apertura del gesto que sigue activo, sin un salto tras el silencio.
           const release = now - lastSound;
           if (opening == null && release < 350 && d.mouth) WT[jaw] *= sm(100, 350, release);
+          if (perfil) {
+            WT[1] *= perfil[0];
+            WT[2] *= perfil[1];
+            WT[3] *= perfil[1];
+            WT[4] *= perfil[2];
+            WT[jaw] *= perfil[3];
+          }
           // parpadeo natural: baja rápido, sube un poco más lento (solo con los ojos abiertos y sin gesto que ya los cierre)
           let bl = 0;
           if (!CL && WT[0] < .5 && WT[1] < .5) {
@@ -580,9 +734,8 @@
               }
             }
           }
-          const abre = dinamica && MW && !C.SNAP && cur === 'hurt' && now < until &&
-            now - inicioRisa > .32 * Math.min(1500, until - inicioRisa);
-          show(abre ? 0 : MW ? f.o : f.o0 != null ? f.o0 : f.o); FX.tick(dt, f.fx, voice);
+          if (!fiesta) show(MW ? f.o : f.o0 != null ? f.o0 : f.o);
+          FX.tick(dt, f.fx, voice);
           if (SP.length) {
             const closed = Math.max(W[0], bl, W[1], .5 * W[2], .55 * W[3]);
             const op = es > 0 ? 0 : 1 - sm(.12, .57, closed);
