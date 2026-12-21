@@ -274,6 +274,26 @@ const pjFan = (m, h) => { const TH = T(); let hb = null; m.traverse(o => { if (!
   F.scale.setScalar(FAN.s * h / ws); F.position.set(...FAN.p.map(v => v * h / ws)); F.rotation.set(...FAN.r); F.userData.fan = 1; m.userData.fan = F; };
 const pjYield = () => new Promise(r => setTimeout(r, 0));
 const NPC3D = ['mono', 'shafu', 'yukata', 'abuelo']; // gente y animales de los mapas (fiesta-gente.js), Meshy v6 ya de frente
+// Estos clips nativos acaban en una postura distinta de la inicial. Si la
+// acción dura más que la pista, cerrar el ciclo en los últimos fotogramas.
+// Solo se preparan las claves locales del modelo, antes de crear su mezclador.
+const pjCloseMotion = (clip, secs, TH) => {
+  const start = clip.duration - secs;
+  const target = new TH.Quaternion(), pose = new TH.Quaternion();
+  for (const tr of clip.tracks) {
+    const rot = tr.name.endsWith('.quaternion');
+    if (!rot && !tr.name.endsWith('Hips.position')) continue;
+    const { times, values } = tr, size = rot ? 4 : 3;
+    if (times.length < 3 || values.length !== times.length * size) continue;
+    if (rot) target.fromArray(values);
+    for (let i = times.length - 1; i > 0 && times[i] > start; i--) {
+      const u = Math.min(1, (times[i] - start) / secs);
+      const f = u * u * (3 - 2 * u), j = i * size;
+      if (rot) pose.fromArray(values, j).slerp(target, f).normalize().toArray(values, j);
+      else for (let k = 0; k < 3; k++) values[j + k] += (values[k] - values[j + k]) * f;
+    }
+  }
+};
 const pjMon = async (k, h) => {
   if (k === 'hakuryu' && G.FZ_HAKU) { const d = await G.FZ_HAKU.mon(h); if (d) return d; } // dragón divino: vuela y serpentea (fiesta-hakuryu.js)
   const TH = T(), gl = await pjParse(k); if (!gl) return null; await pjYield(); if (G.FZ_RIG) try { G.FZ_RIG(gl, k); } catch (e) { console.warn('FZ_RIG', e); } await pjYield(); /* pausas cortas: la pantalla sigue viva mientras se arma */ /* esqueleto girado de Meshy: se re-arma (fiesta-rig.js) */ const CA = K.CARA ? await K.CARA.fiesta(k, gl.scene).catch(() => null) : null; /* caras: parpadeo y gestos (caras.js), se pegan antes de mover huesos */ await pjYield(); const cc0 = G.FZ_ANIM ? await G.FZ_ANIM.apply(gl, k) : false; await pjYield(); const g = new TH.Group(), m = gl.scene;
@@ -286,6 +306,11 @@ const pjMon = async (k, h) => {
   // y la malla se pinta por los dos lados: si un pliegue de dentro asoma al moverse, se ve tela y no un hueco
   if (gl.rigFixed || k === 'geisha') { m.userData.noCut = 1; m.traverse(o => { if (o.isSkinnedMesh && o.material) { o.material = o.material.clone(); o.material.side = TH.DoubleSide; } }); }
   PJW = cc0; PJK = k; const rest = pjFix(m); PJW = false; PJK = null; if (CA) CA.morph(); /* la cara se mueve con morphs calculados sobre la malla ya arreglada */ /* rest.cc0 ya no se activa: con las animaciones CC0 casi completas las piernas tiraban de la malla (medido: el doble de triángulos estirados); RELAX las suaviza */ // animaciones CC0 retargeteadas: se respetan casi completas // el monje conserva los pesos originales de la espalda (humano sin cola: la reverencia necesita la espalda)
+  if (k === 'monje' || k === 'zumian') for (const clip of gl.animations) {
+    if (k === 'monje' && clip.name === 'jump') pjCloseMotion(clip, .42, TH);
+    if (k === 'zumian' && (clip.name === 'push' || clip.name === 'push2'))
+      pjCloseMotion(clip, clip.name === 'push' ? .34 : .52, TH);
+  }
   const mixer = new TH.AnimationMixer(m), acts = {}; gl.animations.forEach(c => { const a = mixer.clipAction(c); acts[c.name] = a; });
   // El monje conserva la reverencia completa de columna y cabeza.
   if (k === 'monje') m.traverse(b => {
