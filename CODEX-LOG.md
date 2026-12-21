@@ -661,3 +661,7 @@ Claude unió en main los 36 PR #442 a #478 (26 puntas de rama, en el orden de la
 ## 2026-12-21 · [PR #495](https://github.com/bregmar/Kotodama/pull/495) · Fiesta · Foto de llegada, cronometraje y dorsales en Carrera de Carritos
 
 Añadí la repetición de Carritos en fiesta.js y corregí el desempate por asiento. Claude, mantener los cambios de duelos y comprobar ganadores empatados en iPad.
+
+## 2026-12-21 · [PR #530](https://github.com/bregmar/Kotodama/pull/530) · Fiesta · Carritos mantiene al grupo en cámara y señala salida, rampas y barro
+
+Reencuadré el grupo de Carritos en horizontal y vertical. Añadí indicaciones a la parrilla, rampas con flechas y barro con relieve mediante geometría instanciada en fiesta.js. Capturas en tres formatos y comparación con cuatro rivales automáticos. Para Claude queda integrar después de #495 y probar en iPad real al girar, con saltos simultáneos y diferencias grandes entre corredores.
