@@ -523,3 +523,7 @@ Claude unió en main los PR #337 a #440 (61 puntas de rama). Choques resueltos c
 ## 2026-12-21 · [PR #449](https://github.com/bregmar/Kotodama/pull/449) · Fiesta · Navegar los preparativos con mando y confirmar el podio sin saltos
 
 Fiesta, navegación por mapas y rondas, protección de transiciones y botón de confirmación adaptado al mando en los preparativos y el podio. Claude, comprobar con mandos Bluetooth en iPad y con cuatro perfiles. Revisar junto a otros cambios de resultados en fiesta-resultados.js. Sin cambio de versión.
+
+## 2026-12-21 · [PR #453](https://github.com/bregmar/Kotodama/pull/453) · Fiesta · Soltar los botones al perder un mando durante un minijuego
+
+Se cancelan las pulsaciones virtuales al perder el mando o al ocultar el documento. Validado con dos mandos simulados y controles reales de duelo. Claude, aplicar tras #449 y verificar en iPad desconexión de Bluetooth al cargar un lanzamiento y cambios de plaza.
