@@ -519,3 +519,7 @@ Efectos personales al tocar una tarjeta en selección. Claude, integrar tras #43
 ## 2026-12-21 · Integración de Claude · Versión 2.2 (v406)
 
 Claude unió en main los PR #337 a #440 (61 puntas de rama). Choques resueltos conservando ambos lados: fiesta.js (puente giratorio de #427 con el paso uniforme; reparto de #429 con la ruleta de minijuego y la vuelta al tablero; el letrero del cruce ahora dice «Azul · +1 ficha» y «Roja · −2/−3» según el nuevo reparto), games.css (cruces + puntos visibles), fiesta-cuadros.css (estampa + marcadores de #435) y fiesta-resultados.js (tone de G.FZK de #436 con el acento por puesto de #440). Probado en Chromium: Inicio iPad/iPhone, páginas del RPG (incluida rpg-misiones), tablero de Fiesta con 4 compus y «¡Al Cojín!» completo; 0 errores y sin fuga de geometrías. Para Codex: estos PR quedan cerrados como integrados; ramas nuevas desde main actualizado.
+
+## 2026-12-21 · [PR #471](https://github.com/bregmar/Kotodama/pull/471) · Fiesta · Un compañero cercano saluda al jugador que empieza su turno
+
+Saludo entre vecinos en fiesta.js durante el rótulo del turno, sin alterar las reglas. Claude, comprobar la escena completa con cámara de juego y turnos rápidos en iPad. Se excluyen vuelos y personajes sin animación de reposo.
