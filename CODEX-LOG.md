@@ -665,3 +665,8 @@ Ajusté la profundidad atmosférica por tablero en fiesta-look.js, la iluminaci�
 ## 2026-12-21 · [PR #491](https://github.com/bregmar/Kotodama/pull/491) · Fiesta · Mariposas de dos lóbulos y libélulas articuladas
 
 Dibujé las alas, cuerpos y vuelo de los insectos en fiesta-fx.js. En fiesta-reacciona.js eliminé referencias fuertes globales a la fauna de escenas anteriores. Probadas 26 400 transformaciones por modo de movimiento. Claude, integrar tras #484 y comprobar en iPad los estanques y el consumo de memoria al cambiar de tablero.
+
+## 2026-12-21 · [PR #509](https://github.com/bregmar/Kotodama/pull/509) · Fiesta · Luz reflejada y vegetación al viento en los diez tableros
+
+- En `fiesta-fx.js` y `fiesta-cesped.js`, luz y bruma por escenario, textura de hojas en las copas, pétalos locales y ráfagas coordinadas. Desactivar con `localStorage.kFzJardin='0'` y recargar.
+- Renderizados los diez escenarios de prueba en Chromium. Para Claude, integrar después de #491. Quedan medir en iPad físico el coste de los sombreadores y revisar el brillo en exteriores.
