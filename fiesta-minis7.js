@@ -122,6 +122,38 @@ const kiteTex = (i) => X().canvasTex(256, 320, (c) => { const cc = X().COLS[i]; 
 const windTex = () => { const t = X().canvasTex(128, 512, (c) => { const gr = c.createLinearGradient(0, 0, 128, 0); gr.addColorStop(0, 'rgba(255,210,58,0)'); gr.addColorStop(.25, 'rgba(255,210,58,.35)'); gr.addColorStop(.5, 'rgba(255,240,170,.5)'); gr.addColorStop(.75, 'rgba(255,210,58,.35)'); gr.addColorStop(1, 'rgba(255,210,58,0)'); c.fillStyle = gr; c.fillRect(0, 0, 128, 512);
   c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineCap = 'round'; for (let k = 0; k < 14; k++) { const x = 18 + Math.random() * 92, y = Math.random() * 512, L = 40 + Math.random() * 70; c.lineWidth = 2 + Math.random() * 4; c.beginPath(); c.moveTo(x, y); c.bezierCurveTo(x + 14, y - L * .33, x - 14, y - L * .66, x, y - L); c.stroke(); } });
   t.wrapS = t.wrapT = T().RepeatWrapping; return t; };
+// Tapiz de Año Nuevo. La cenefa y la sombra están en el mismo disco que marca al jugador.
+const tapizTako = i => X().canvasTex(256, 256, c => {
+  c.translate(128, 128);
+  c.fillStyle = X().COLS[i]; c.fillRect(-128, -128, 256, 256);
+  const anillo = (r, w, color) => {
+    c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.lineWidth = w; c.strokeStyle = color; c.stroke();
+  };
+  anillo(116, 25, 'rgba(52,17,52,.32)');
+  anillo(124, 5, '#ffcb62'); anillo(102, 2, '#ffedac');
+  c.strokeStyle = '#ffdf93'; c.lineWidth = 1.7;
+  for (let k = 0; k < 24; k++) {
+    for (let r = 4; r <= 13; r += 4.5) {
+      c.beginPath(); c.arc(0, -105, r, Math.PI, 2 * Math.PI); c.stroke();
+    }
+    c.rotate(Math.PI / 12);
+  }
+  anillo(96, 1.5, 'rgba(255,255,240,.62)');
+  c.scale(1, .64);
+  const sombra = c.createRadialGradient(0, 0, 8, 0, 0, 76);
+  sombra.addColorStop(0, 'rgba(40,11,46,.54)'); sombra.addColorStop(1, 'rgba(40,11,46,0)');
+  c.fillStyle = sombra; c.fillRect(-76, -76, 152, 152);
+});
+// Leer la posición de la muñeca en el carril, sin heredar su escala ni modificar el esqueleto.
+// Los modelos sin esa articulación desenrollan el hilo desde una bobina en el tapiz.
+const sujetarTako = p => {
+  const a = p.spool.position;
+  if (p.mano) {
+    p.g.worldToLocal(p.mano.getWorldPosition(a));
+    a.z += .05;
+  } else a.set(.55, .117, 1.87);
+  return a;
+};
 MINI.tako = { noDress: true, n: 'Cometa en el Viento', e: '🪁', d: 'Año Nuevo: todos vuelan su cometa japonesa. La franja de viento dorado se mueve de un lado a otro: mueve tu cometa con las flechas para que se quede dentro. Dentro del viento tu cometa sube y sube sin parar (más rápido si no te sales); fuera, baja. Puntos: segundos dentro × 5 + metros de altura al final. 25 segundos.', how: () => 'Sigue el viento con las flechas',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#2f8cff', '#9fd8ff', '#ffe2b0'); st.setScene(sc); const n = S0.pl.length, D = 25;
     const bg = takoBack(st, sc);
@@ -138,11 +170,15 @@ MINI.tako = { noDress: true, n: 'Cometa en el Viento', e: '🪁', d: 'Año Nuevo
       const bam = Mt(0xc9a46a); [[0, 0, 1.85, 0], [0, 0, 1.6, Math.PI / 2]].forEach(([x, y, L, r]) => { const b = mesh(new TH.CylinderGeometry(.022, .022, L, 5), bam, x, y, .03); b.rotation.z = r; kite.add(b); });
       const tails = [-.55, .55].map(sx => { const segs = []; for (let k = 0; k < 9; k++) { const b = mesh(new TH.BoxGeometry(.14, .26, .02), Mt(k % 2 ? 0xffffff : col(i))); kite.add(b); segs.push(b); } return { sx, segs }; });
       const sline = new TH.Line(new TH.BufferGeometry().setFromPoints(Array.from({ length: 18 }, () => V3())), new TH.LineBasicMaterial({ color: 0xfafafa })); sline.frustumCulled = false; g.add(sline);
-      const spool = mesh(new TH.CylinderGeometry(.12, .12, .22, 12), Mt(0x9b5a2a), .35, 1.05, 1.75); spool.rotation.z = Math.PI / 2; g.add(spool);
+      const spool = mesh(new TH.CylinderGeometry(.087, .087, .17, 12), Mt(0xffe6ad, { roughness: .85 }));
+      spool.rotation.z = Math.PI / 2; spool.visible = false; g.add(spool);
+      sline.visible = false;
       const km = kadomatsu(); km.position.set(-1.45 * VX - .2, 0, 1.6); g.add(km);
-      const mat = mesh(new TH.CircleGeometry(.85, 24), Mt(col(i), { roughness: 1 }), 0, .03, 1.6); mat.rotation.x = -Math.PI / 2; g.add(mat);
-      const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(0, 0, 1.6); g.add(mon);
-      P.push({ g, zone, wt, sparks, kite, tails, sline, mon, x: 0, v: 0, in: 0, h: 3, alt: 10, run: 0, cpu: cpu(S0, i), skill: G.FZ_K(cpu(S0, i), 'g', rnd(.55, .9)), ix: 0, cool: 0, was: false }); }
+      const mat = mesh(new TH.CircleGeometry(.85, 64), Mt(0xffffff, { map: tapizTako(i), roughness: 1 }), 0, .03, 1.6); mat.rotation.x = -Math.PI / 2; g.add(mat);
+      const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(0, .03, 1.6); g.add(mon);
+      let mano = null;
+      mon.traverse(o => { if (!mano && o.isBone && /LeftHand$/i.test(o.name)) mano = o; });
+      P.push({ g, zone, wt, sparks, kite, tails, sline, spool, mano, mon, x: 0, v: 0, in: 0, h: 3, alt: 10, run: 0, cpu: cpu(S0, i), skill: G.FZ_K(cpu(S0, i), 'g', rnd(.55, .9)), ix: 0, cool: 0, was: false }); }
     const tg = F.tags(st, P.map(p => p.kite), 'sm fz-fair'); P.forEach((p, i) => { p.kite.userData.tagY = 1.2; tg.set(i, '10 m · 0 s'); });
     const press = (i, s) => {
       if (!st._fzGo) return;
@@ -153,7 +189,7 @@ MINI.tako = { noDress: true, n: 'Cometa en el Viento', e: '🪁', d: 'Año Nuevo
     st._fzGo = false;
     P.forEach(p => {
       p.kite.position.set(0, 3.45, -2);
-      p.sline.visible = false;
+      sujetarTako(p); p.spool.visible = true;
       p.tails.forEach(({ sx, segs }) => segs.forEach((b, k) => b.position.set(sx, -.85 - k * .27, -.02 * k)));
     });
     const off = F.pads2(S0.pl, press); await C.countdown(); st._fzGo = true;
@@ -174,12 +210,22 @@ MINI.tako = { noDress: true, n: 'Cometa en el Viento', e: '🪁', d: 'Año Nuevo
           b.position.set(sx * (1 - k * .05) + Math.sin(t * 6 - k * .7 + j) * .045 * (k + 1) + p.v * .03 * k, -.85 - k * .27, -.02 * k); b.rotation.z = Math.sin(t * 6 - k * .7 + j) * .3; }));
         p.mon.rotation.y = Math.max(-.5, Math.min(.5, kx * .25)); // mira hacia su cometa
         // hilo con curva (cuelga un poco) desde las manos hasta la cometa
-        const a = V3(.3, 1.15, 1.75), b = V3(kx, ky - .55, -2), arr = p.sline.geometry.attributes.position; for (let k = 0; k < 18; k++) { const u = k / 17; arr.setXYZ(k, a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u - Math.sin(u * Math.PI) * .45, a.z + (b.z - a.z) * u); } arr.needsUpdate = true;
+        const a = sujetarTako(p), arr = p.sline.geometry.attributes.position;
+        for (let k = 0; k < arr.count; k++) {
+          const u = k / (arr.count - 1);
+          arr.setXYZ(k, a.x + (kx - a.x) * u, a.y + (ky - .55 - a.y) * u - Math.sin(u * Math.PI) * .45, a.z + (-2 - a.z) * u);
+        }
+        arr.needsUpdate = true;
         // En vertical, mostrar metros y segundos en dos filas.
         const metros = Math.round(p.alt), tiempo = p.in.toFixed(1);
         tg.set(i, `<span style="display:block;text-align:center;color:#282349">${metros} m${a0 < 1 ? '<br>' : ' · '}<span style="color:${inside ? '#09704a' : '#7e3751'}">${tiempo} s</span></span>`); });
       tg.place(); return t >= D; });
-    st._fzGo = false; off(); ck.rm(); P.forEach(p => { p.pts = Math.round(p.in * 5 + p.alt); });
+    st._fzGo = false; off(); ck.rm();
+    P.forEach(p => {
+      p.pts = Math.round(p.in * 5 + p.alt);
+      // Dejar las cometas con sus puntos, despejar las caras antes de que suban los brazos.
+      p.sline.visible = p.spool.visible = p.zone.visible = false;
+    });
     return cierre7(st, P, F.rankBy(n, i => P[i].pts), tg, p => p.kite); } };
 
 // ---------- helpers premium (tanda 7) ----------
