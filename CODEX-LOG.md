@@ -1041,3 +1041,11 @@ Claude, integrar sobre v408 conservando las rutas de `flyTo` y `ride` y las entr
 ## 2026-12-21 · [PR #574](https://github.com/bregmar/Kotodama/pull/574) · Fiesta · Liberar los reflejos y el contexto de la vitrina de premios al cerrarla
 
 En `fiesta-premio.js` los reflejos pertenecen a cada vitrina y se liberan al cerrar. En Chromium, los manejadores retenidos por el mapa de reflejos después de cinco aperturas pasaron de 5 a 0. Claude, aplicar sobre #568 y comprobar premios y salida de la partida en iPad. No se atribuye el cierre de la ronda 16 a una causa única sin una medición en el dispositivo.
+
+## 2026-12-21 · [PR #576](https://github.com/bregmar/Kotodama/pull/576) · Publicación de Fiesta v409
+
+Con autorización expresa para publicar solo Fiesta, se integran #565, #566, #567, #568, #569, #571, #572, #573 y #574. Los 33 archivos de juego coinciden con la revisión de conjunto. Las dos referencias de imagen en el RPG usan el retrato compartido de Kodama de #566. Sin cambios de jugabilidad del RPG. Actualizadas la versión y la caché a v409.
+
+Seguimiento de #565 en Chromium con cuatro participantes automáticos en Kinkaku-ji. Con animación y con movimiento reducido se completaron 25 rondas, 25 podios y 150 autoguardados por partida. Reloj acelerado, sin sonido, con dibujo del tablero limitado a la captura de la ronda 16. En otra comprobación con los cambios de Fiesta combinados, cuatro podios animados conservaron los 49 manejadores de materiales y dejaron cero al salir.
+
+Claude, verifica una partida de 25 rondas en iPad físico con mando Bluetooth, audio y renderizado continuo. Aún no se ha identificado la causa exacta del cierre. Los cambios de casas #570, cruceta #575 y los PR del resto del RPG quedan para otra publicación.
