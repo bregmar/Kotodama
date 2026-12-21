@@ -107,7 +107,7 @@
     hud.innerHTML = `<div class="px-title"><small>${opts.sub || (E.placeName ? E.placeName(opts.bg || opts.place).sub : 'Capítulo 2')}</small><b>${opts.title || (E.placeName ? E.placeName(opts.bg || opts.place).n : 'Bosque de cedros')}</b></div>
       <div class="px-kiz"><b>絆</b><span><i></i></span><small>Kizuna</small></div>
       <div class="px-party">${heroes.map(u => `<div class="px-pc" data-i="${U.indexOf(u)}"><canvas></canvas><div><b>${u.n}<small>${CLS(u.id).n}</small></b><span class="px-hpb"><i></i></span><span class="px-kib"><i></i></span><em></em></div></div>`).join('')}</div>
-      <div class="px-pad"><div class="px-pwho"></div>${['X', 'Y', 'A', 'B'].map((L, i) => `<button class="px-pb p${L}" data-s="${i}"><span class="px-ki"></span><canvas width="20" height="20"></canvas><em>${L}</em><label></label></button>`).join('')}<button class="px-combo" data-s="combo"><b>絆</b><small>Combo</small></button></div>
+      <div class="px-pad">${['X', 'Y', 'A', 'B'].map((L, i) => `<button class="px-pb p${L}" data-s="${i}"><span class="px-ki"></span><canvas width="20" height="20"></canvas><em>${L}</em><span class="px-name"></span><small></small></button>`).join('')}<button class="px-combo" data-s="combo"><b>絆</b><small>Combo</small></button></div>
       <div class="px-call"></div><div class="px-ban"></div><div class="px-sum"></div><div class="px-flash"></div>`;
     hud.querySelectorAll('.px-pc').forEach(e => { const u = U[+e.dataset.i]; const pc = portraitOf(u.id), c = e.querySelector('canvas'); c.width = pc.width; c.height = pc.height; c.getContext('2d').drawImage(pc, 0, 0); });
     let kizuna = opts.show ? 100 : 20, comboUsed = false; if (opts.show) heroes.forEach(u => u.ki = KCOST); if (opts.show) U.filter(u => u.side).forEach(u => { u.max *= 3; u.hp = u.max; });
@@ -377,8 +377,16 @@
         const sq = movimiento ? clamp(u.sq || 0, -.09, .09) : 0; if (Math.abs(sq) > .015) { g.translate(x, y); g.scale(1 + sq * .55, 1 - sq); g.translate(-x, -y); }
         if (u.trail) u.trail.forEach((tp, i) => { g.globalAlpha = .2 * (i + 1) / u.trail.length; g.drawImage(f.cv, Math.round(tp - META(u).gx), y - META(u).gy); });
         g.globalAlpha = u.hp <= 0 ? clamp(1.2 - (u.koT || 0), 0, 1) : 1;
+        // La silueta distingue al actor incluso si se solapan dos compañeros.
+        if (u.sel && u.hp > 0) {
+          const sx = x - META(u).gx, sy = y - META(u).gy;
+          g.drawImage(f.white, sx - 1, sy);
+          g.drawImage(f.white, sx + 1, sy);
+          g.drawImage(f.white, sx, sy - 1);
+          g.drawImage(f.white, sx, sy + 1);
+        }
         g.drawImage(u.flash > 0 && Math.floor(u.flash * 30) % 2 === 0 ? f.white : f.cv, x - META(u).gx, y - META(u).gy);
-        if (u.sel) { g.globalAlpha = .35 + Math.sin(T * 8) * .25; g.drawImage(f.white, x - META(u).gx, y - META(u).gy); }
+
         g.restore(); u.flash = Math.max(0, u.flash - dt); if (u.hp <= 0) u.koT = (u.koT || 0) + dt;
         if (!u.side && u.hp > 0 && u.ki >= KCOST && !u.ultOn) { if (!u.auraP) { const c = HX(KIC(u)); const hx = (m) => '#' + m.map(v => v.toString(16).padStart(2, '0')).join(''); u.auraP = ['#ffffff', hx(E.mix(c, [255, 255, 255], .6)), hx(c), hx(E.mix(c, [40, 10, 60], .45)), hx(E.mix(c, [20, 6, 30], .75))]; }
           if (Math.random() < .55 * dt * 60) { const hw = (META(u).shw || 12) * .9; ep('aura', u.x + rnd(-hw, hw), u.y - rnd(0, 6), rnd(-.1, .1), -rnd(.4, .9), rnd(.45, .8), Math.random() < .3 ? 2 : 1, { pal: u.auraP }); } }
@@ -390,7 +398,30 @@
             const col = u.named ? '#ffd27a' : !seen.includes(c) ? '#6a5a7a' : S.w.includes(c) ? '#ff4a5a' : S.s.includes(c) ? '#a8bccf' : '#efe0b8'; const r = 1 + pop; g.fillStyle = '#1a0f22'; g.fillRect(px - r - 1, py - r - 1, r * 2 + 3, r * 2 + 3); g.fillStyle = col; g.fillRect(px - r, py - r, r * 2 + 1, r * 2 + 1); if (!seen.includes(c) && !u.named) { g.fillStyle = '#b8a8c8'; g.fillRect(px, py, 1, 1); } });
           g.fillStyle = u.named ? '#ffd27a' : '#c080ff'; g.fillRect(cxx, cy, 1, 1); for (let k = 0; k < u.grieta; k++) { g.fillStyle = '#1a0f22'; g.fillRect(cxx - 5 + k * 4, cy + 9, 3, 3); g.fillStyle = '#ff6a7a'; g.fillRect(cxx - 4 + k * 4, cy + 10, 1, 1); }
           if (u.petal) { u.petal.t += dt; if (u.petal.t > .6) u.petal = null; } }
-        if (u.sel) { const ay = y - META(u).head - 4 + Math.round(Math.sin(T * 6) * 2); g.fillStyle = '#1a0f22'; g.fillRect(x - 4, ay - 1, 9, 5); g.fillStyle = '#ffd27a'; g.fillRect(x - 3, ay, 7, 1); g.fillRect(x - 2, ay + 1, 5, 1); g.fillRect(x - 1, ay + 2, 3, 1); g.fillRect(x, ay + 3, 1, 1); } }
+      }
+      // El indicador se pinta después de la fila delantera para que siempre sea visible.
+      for (const u of U) if (u.sel && u.hp > 0) {
+        const dir = u.side ? -1 : 1;
+        const pulse = movimiento ? Math.round(1.5 * Math.sin(T * 4)) : 0;
+        const x = clamp(Math.round(u.x + u.dx) - dir * (META(u).half + 6 - pulse), 2, W - 3);
+        const y = Math.round(u.y + u.dy - META(u).head * .29);
+        g.save();
+        g.translate(x, y);
+        g.scale(dir, 1);
+        for (let j = 0; j < 10; j++) {
+          const r = Math.min(6, 9 - j);
+          g.fillStyle = '#21142e';
+          g.fillRect(j, -r, 1, 2 * r + 1);
+          if (!j || !r) continue;
+          g.fillStyle = u.side ? '#dc3980' : '#ff902e';
+          g.fillRect(j, 1 - r, 1, 2 * r - 1);
+          g.fillStyle = u.side ? '#ffa0db' : '#ffe466';
+          g.fillRect(j, 1 - r, 1, r);
+          g.fillStyle = '#fffce2';
+          g.fillRect(j, 1 - r, 1, 1);
+        }
+        g.restore();
+      }
       // objetos gigantes de las cinemáticas
       for (const b of BIG) { g.save(); if (b.k === 'sword') { const s = skySwordSpr(); g.globalAlpha = b.a == null ? 1 : b.a; g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha *= .25; g.drawImage(s, Math.round(b.x - s.width / 2) - 2, Math.round(b.y)); g.drawImage(s, Math.round(b.x - s.width / 2) + 2, Math.round(b.y)); g.restore(); g.drawImage(s, Math.round(b.x - s.width / 2), Math.round(b.y)); }
         else if (b.k === 'giant') { const fr = b.spr[b.anim]; const f = fr[Math.floor(T * (b.anim === 'run' ? 14 : 4)) % fr.length]; const img = tinted(f.cv, b.col, b.ta); const S = b.s; if (b.col === '#ff8a3a' && b.anim === 'run') { for (let i = 0; i < 3; i++) flame(b.x - (b.flip ? -1 : 1) * rnd(10, 60), b.y - rnd(4, 70), 'fire', 1, 1.6); if (Math.random() < .4) smoke(b.x - (b.flip ? -1 : 1) * 50, b.y - rnd(10, 50), 1); } g.globalAlpha = b.a == null ? .92 : b.a; const x = Math.round(b.x), y = Math.round(b.y); if (b.flip) { g.translate(x, 0); g.scale(-1, 1); g.translate(-x, 0); } g.drawImage(img, x - GX * S, y - GY * S, FW * S, FH * S); }
@@ -653,9 +684,16 @@
     const pad = hud.querySelector('.px-pad');
     const showPad = async (a) => { await tipFlush(); await tip('pad'); if (a.slots.some(x => PW(a.id, x).k === 'summon') && a.ki >= KCOST) await tip('ki'); if (kizuna >= 100 && !comboUsed) await tip('combo'); return showPad0(a); };
     const showPad0 = (a) => new Promise(res => { const kz = kizuna >= 100 && !comboUsed && (COMBOS[comboKey()] || (K.rpgPx.COMBO && K.rpgPx.COMBO[comboKey()]));
-      pad.querySelector('.px-pwho').innerHTML = `<b>${a.n}</b><small>${CLS(a.id).n}</small>`;
+      const alcance = { one: 'Uno', row: 'Fila', lane: 'Columna', all: 'Todos', self: 'Propio' };
+      const tipo = { m: 'Golpe', r: 'Ataque', heal: 'Cura', buff: 'Apoyo', summon: 'Máximo' };
       pad.querySelectorAll('.px-pb').forEach((b, i) => { b.classList.toggle('off', a.slots[i] == null); if (a.slots[i] == null) return; const pw = PW(a.id, a.slots[i]); const ult = pw.k === 'summon'; const ok = !ult || a.ki >= KCOST; b.classList.toggle('ult', ult); b.classList.toggle('lock', !ok); b.style.setProperty('--c', CLS(a.id).col); b.style.setProperty('--ki', (ult ? Math.min(100, a.ki) : 100) + '%');
-        const c = b.querySelector('canvas'), cx = c.getContext('2d'); cx.clearRect(0, 0, 20, 20); cx.drawImage(icon(pw.fx, ult ? '#f0c04a' : CLS(a.id).col), 0, 0); b.querySelector('label').textContent = pw.n; });
+        const c = b.querySelector('canvas'), cx = c.getContext('2d'); cx.clearRect(0, 0, 20, 20); cx.drawImage(icon(pw.fx, ult ? '#f0c04a' : CLS(a.id).col), 0, 0);
+        b.querySelector('.px-name').textContent = pw.n;
+        b.querySelector('small').textContent = ok
+          ? [tipo[pw.k], alcance[pw.area]].filter(Boolean).join(' · ')
+          : 'Ki ' + Math.floor(a.ki) + '/' + KCOST;
+        b.setAttribute('aria-disabled', String(!ok));
+      });
       pad.querySelector('.px-combo').classList.toggle('on', !!kz); pad.classList.add('on'); SX.sel();
       const done = (v) => { if (tipOn) return; if (v !== 'combo' && a.slots[v] == null) return; if (v !== 'combo') { const pw = PW(a.id, a.slots[v]); if (pw.k === 'summon' && a.ki < KCOST) { tone(180, .1, 'square', .03); call('Falta Ki', 'miss'); return; } } else if (!kz) return; pick = null; pad.classList.remove('on'); SX.sel(); res(v); };
       pick = done; pad.querySelectorAll('[data-s]').forEach(b => b.onclick = () => done(b.dataset.s === 'combo' ? 'combo' : +b.dataset.s));
