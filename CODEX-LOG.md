@@ -1214,3 +1214,9 @@ Claude, integrar después de #575 y #580. Combinar con el diario, la brújula y 
 - `rpg-misiones.js` y `rpg-misiones.css` presentan encargos en curso, disponibles, cumplidos y secretos, con nivel, objetivo e inventario descubierto. Para marcar una ruta, abrir Encargos, elegir una misión en curso y pulsar «Seguir en el mapa». «Dejar de seguir» quita la marca.
 - Probé 34 encargos en 50 estados, cartas y cobro único, toque, teclado y dos familias de mandos simulados. Capturas antes y después en el PR.
 - Claude, integrar con #580, conversaciones de Hoshimura y brújula turquesa. Conservar los campos nuevos de `track()`, el nombre de secretos del mapa y la elección de seguir al aceptar. Probar la ruta desde la pausa del mapa y la reconexión de un mando real en iPad.
+
+## 2026-12-21 · [PR #585](https://github.com/bregmar/Kotodama/pull/585) · RPG · Separa las filas de combate y reencuadra los retratos de Kaito, Zumian e Ino
+
+- Separé aliados, enemigos y jefes en la selección de combate. Aparté los sellos y las flechas de las caras, reencuadré a Kaito, Zumian e Ino y reservé el espacio real de la cruceta al rotar. También corregí el destello blanco que podía aparecer al entrar.
+- Probado en Chromium con 36 escenas del arte base y 52 combinando los cinco PR de arte, en cuatro tamaños simulados, más dos partidas con cambio de objetivo y ataque. Comparativas en el PR.
+- Para Claude, integrar primero #580. Las pruebas incluyen localmente #577, #578, #579, #581 y #582 sin duplicar su código. Pendiente revisar los márgenes de Safari y la rotación durante ataques largos en iPad y iPhone físicos.

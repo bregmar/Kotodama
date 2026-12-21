@@ -867,7 +867,19 @@
       const w = document.createElement('canvas'); w.width = FW; w.height = FH; const g = w.getContext('2d'); g.drawImage(cv, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, FW, FH); out[an].push({ cv, white: w }); } }
     return (SPR[id] = out); };
   // retrato (cabeza) para el HUD
-  const portraitOf = (id) => { const s = sprite(id).idle[0].cv; const c = document.createElement('canvas'); c.width = 26; c.height = 24; const g = c.getContext('2d'); const off = { kaito: [GX - 11, GY - 52], zumian: [GX - 9, GY - 50], ino: [GX - 9, GY - 52] }[id] || [GX - 13, GY - 40]; g.drawImage(s, off[0], off[1], 26, 24, 0, 0, 26, 24); return c; };
+  const portraitOf = id => {
+    const s = sprite(id).idle[0].cv, c = document.createElement('canvas');
+    c.width = 26; c.height = 24;
+    const g = c.getContext('2d');
+    // Dejar aire para el kabuto, el chonmage y las orejas, sin deformar la cara.
+    const cabeza = { kaito: [18, 0, 36], zumian: [18, 5, 36], ino: [19, 8, 34] }[id];
+    if (cabeza) {
+      const [x, y, lado] = cabeza;
+      g.imageSmoothingEnabled = false;
+      g.drawImage(s, x, y, lado, lado, 1, 0, 24, 24);
+    } else g.drawImage(s, GX - 13, GY - 40, 26, 24, 0, 0, 26, 24);
+    return c;
+  };
 
   // ------------------------------------------------------------------ fondo: Bosque de cedros al atardecer
   const sceneBosque = (W, H, gy) => { const PAD = 90, WW = W + PAD * 2; const L = [];
