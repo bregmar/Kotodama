@@ -311,6 +311,83 @@ const streamTex7 = (C) => { const t = C.canvasTex(32, 128, (c, w, h) => { c.clea
   t.wrapS = t.wrapT = T().RepeatWrapping; return t; };
 
 // ===================== 2) Onsen: aguanta en el agua caliente =====================
+// El paño cae a ambos lados de la coronilla. Se curva una vez, sin animar
+// vértices ni cambiar la forma de las toallas apiladas junto al baño.
+const toallaDobla7 = (mat, w, d, caida) => {
+  const TH = T(), g = new TH.Group();
+  const curva = (geo, rollo) => {
+    const a = geo.attributes.position;
+    for (let i = 0; i < a.count; i++) {
+      const x = rollo ? a.getY(i) : a.getX(i);
+      const baja = caida * (2 * x / w) ** 2;
+      if (rollo) a.setX(i, a.getX(i) - baja);
+      else a.setY(i, a.getY(i) - baja);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  };
+  g.add(mesh(curva(new TH.BoxGeometry(w, .043, d, 8)), mat, 0, .0215, 0));
+  g.add(mesh(curva(new TH.BoxGeometry(w * .96, .04, d * .55, 8)), mat, 0, .061, -d * .2));
+  const rollo = mesh(curva(new TH.CylinderGeometry(.03, .03, w * .96, 10, 8), true), mat, 0, .044, d * .12);
+  rollo.rotation.z = Math.PI / 2;
+  g.add(rollo);
+  return g;
+};
+
+// Zona de apoyo entre orejas, detrás del adorno de la frente o sobre el moño.
+// Avance desde el eje del modelo, ancho, fondo y desplazamiento lateral opcional.
+const pliegues7 = {
+  ryu: [.18, .25, .16], kitsune: [.15, .23, .17], neko: [.04, .25, .19],
+  kappa: [.09, .20, .15, .078], geisha: [.055, .29, .18], grulla: [.20, .21, .15],
+  fenix: [.15, .23, .16], kodama: [.022, .19, .14, -.087], samurai: [-.04, .31, .19],
+  raijin: [.14, .27, .17], monje: [.10, .33, .23], zumian: [-.06, .29, .19]
+};
+const toallaOnsen = (mon, mat) => {
+  const u = mon.userData, sesgo = rnd(-.10, .10);
+  if (u.flyer && u.pj === 'hakuryu') {
+    // Hakuryū no tiene huesos. La cabeza y la toalla usan el mismo eje que
+    // deforma el cuello, incluso en el primer cuadro y en mitad de un salto.
+    // Apoyo bajo y movimiento en local para que ni siquiera al salir
+    // de un salto se reinicie la trayectoria de vuelo del tablero.
+    u.hold = u.cap = u.pedestal = true;
+    const toalla = toallaDobla7(mat, .215, .16, .017), base = new (T().Matrix4)();
+    toalla.rotation.set(.29, sesgo, 0);
+    const giro = toalla.quaternion.clone();
+    mon.add(toalla);
+    u.enCabeza = (origen, lado, alto, frente, escala) => {
+      toalla.position.copy(origen).addScaledVector(alto, .421 * escala).addScaledVector(frente, .454 * escala);
+      toalla.quaternion.setFromRotationMatrix(base.makeBasis(lado, alto, frente)).multiply(giro);
+    };
+    u.snap(1 / 60);
+    return { y: -.36, z: -.86, orilla: .26 };
+  }
+  const [avance, ancho, fondo, x = 0] = pliegues7[u.pj] || [0, .30, .21];
+  const toalla = toallaDobla7(mat, ancho, fondo, ['ryu', 'zumian', 'komaun', 'inoshishi', 'buda'].includes(u.pj) ? .045 : .018);
+  // Una sola lectura al crear la ficha. La pose inicial puede ser distinta
+  // en cada partida. En Zumian la coronilla la mueve Spine en vez de Head.
+  let piel;
+  mon.traverse(o => {
+    if (o.isSkinnedMesh && (!piel || o.geometry.attributes.position.count > piel.geometry.attributes.position.count)) piel = o;
+  });
+  let apoyo, y = 0;
+  if (piel) {
+    mon.updateMatrixWorld(true);
+    const a = piel.geometry.attributes, punto = V3();
+    for (let i = 0; i < a.position.count; i++) {
+      piel.getVertexPosition(i, punto).applyMatrix4(piel.matrixWorld);
+      if (punto.y <= y || Math.abs(punto.x - x) > ancho * .3 || Math.abs(punto.z - avance) > fondo * .4) continue;
+      y = punto.y;
+      apoyo = piel.skeleton.bones[a.skinIndex.getX(i)];
+    }
+  }
+  y = y || u.h || 1.1;
+  toalla.position.set(x, y - .014, avance);
+  toalla.rotation.y = sesgo;
+  mon.add(toalla);
+  if (apoyo) apoyo.attach(toalla);
+  return { y: Math.min(.043, Math.max(-.06, 1.12 - y)), z: 0, orilla: .42 };
+};
+
 MINI.onsen = { noDress: true, n: 'Aguanta en el Onsen', e: '♨️', d: 'Todos en el baño termal. El agua se calienta cada vez más. Cada segundo dentro da puntos, pero en algún momento… ¡hierve! Toca para salir a tiempo. Si sigues dentro cuando hierve, no ganas nada esa ronda. Mira las burbujas y el vapor. 3 rondas.', how: () => 'Toca para salir',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#a8c7e8', '#e3eef8', '#f7f4ee'); st.setScene(sc); const n = S0.pl.length;
     F.floor(sc, 0xb9b0a0); const PV = paisOnsen(st, sc); if (!PV) for (let k = 0; k < 7; k++) { const t = G.FZ_PARTS.pine(rnd(1.4, 2)); t.position.set(-9 + k * 3, 0, -6 - rnd(0, 2)); sc.add(t); } const lan = G.FZ_PARTS.lanternStone(1.2); lan.position.set(5.5, 0, -2.5); sc.add(lan);
@@ -344,10 +421,19 @@ MINI.onsen = { noDress: true, n: 'Aguanta en el Onsen', e: '♨️', d: 'Todos e
     [0, 1, 2].forEach(k => { const tw = towel7(k % 2 ? mats.towel2 : mats.towel, .36, .26); tw.position.set(.5, k * .1, -.05); tw.rotation.y = k * .12; set2.add(tw); });
     // vapor: bocanadas que suben del agua (más con el calor)
     const ptx = puffTex7(C), puffs = []; for (let k = 0; k < 16; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: ptx, color: 0xffffff, transparent: true, depthWrite: false, opacity: 0 })); s.userData = { o: k / 16, x: rnd(-.8, .8), z: rnd(-.8, .7), sp: rnd(.16, .26) }; s.renderOrder = 3; sc.add(s); puffs.push(s); }
-    entrada7(st, V3(0, .6, .55), 6 + n * .7, 3.8);
+    // Luz de nieve en los rostros. Se reutiliza el hemisferio de la escena.
+    const cielo = sc.children.find(o => o.isHemisphereLight);
+    if (cielo) { cielo.intensity *= 1.35; cielo.groundColor.setHex(0xaba5ad); }
+    entrada7(st, V3(0, .6, .55), 5.5 + n * .58, 3.55);
     const P = []; for (let i = 0; i < n; i++) { const a = Math.PI * (1.15 + i / Math.max(1, n - 1) * .7) * (n > 1 ? 1 : 0) + (n > 1 ? 0 : Math.PI * 1.5); const hx = Math.cos(a) * R * .55, hz = -Math.sin(a) * R * .4;
-      const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(hx, -.11, hz); mon.userData.tagY = 1.76; sc.add(mon); const towel = towel7(i % 2 ? mats.towel2 : mats.towel, .38, .28); towel.position.y = 1.12; towel.rotation.y = rnd(-.3, .3); mon.add(towel);
-      const out = V3(hx * 1.38, .42, Math.sqrt(1 - (hx * 1.38 / R) ** 2) * R * EZ); /* salen cerca para que se vean completos */ P.push({ mon, home: V3(hx, -.11, hz), out, pts: 0, inW: true, cpu: cpu(S0, i), gut: G.FZ_K(cpu(S0, i), 'g', rnd(.6, 1)) }); }
+      const mon = await C.makeMon(S0.pl[i].c, 1.1);
+      sc.add(mon);
+      const asiento = toallaOnsen(mon, i % 2 ? mats.towel2 : mats.towel);
+      const home = V3(hx, asiento.y, hz + asiento.z);
+      mon.position.copy(home);
+      mon.userData.tagY = 1.76;
+      const out = V3(hx * 1.38, asiento.orilla, Math.sqrt(1 - (hx * 1.38 / R) ** 2) * R * EZ + asiento.z);
+      P.push({ mon, home, out, pts: 0, inW: true, cpu: cpu(S0, i), gut: G.FZ_K(cpu(S0, i), 'g', rnd(.6, 1)) }); }
     const tg = F.tags(st, P.map(p => p.mon), 'sm fz-fair');
     let heatV = 0; const amb = (t, dt) => { WU.uT.value = t; WU.uHeat.value = heatV; stx.offset.y += dt * 2.2; nor.userData.pans.forEach((pv, k) => { pv.rotation.x = Math.sin(t * 1.1 + k * 1.3) * .05 - .02; pv.rotation.z = Math.sin(t * .7 + k) * .015; });
       puffs.forEach((s, k) => { const u = (t * s.userData.sp + s.userData.o) % 1; if (u < .02) { s.userData.x = rnd(-.85, .85); s.userData.z = rnd(-.8, .75); } s.position.set(s.userData.x * R + Math.sin(t + k) * .2 * u, .45 + u * (1.6 + heatV * 1.4), s.userData.z * R * EZ); s.scale.setScalar(.8 + u * (1.6 + heatV)); s.material.opacity = Math.sin(u * Math.PI) * (.22 + heatV * .5); }); };
@@ -405,7 +491,7 @@ MINI.onsen = { noDress: true, n: 'Aguanta en el Onsen', e: '♨️', d: 'Todos e
         if (heat > .6 && Math.random() < dt * heat * 10) { K.noise && K.noise(0, .05, .02 * heat, 400); }
         P.forEach((p, i) => {
           if (!p.inW) return;
-          p.mon.position.y = -.11 + Math.sin(t * 3 + i) * .03;
+          p.mon.position.y = p.home.y + (quiet ? 0 : Math.sin(t * 3 + i) * .03);
           p.mon.rotation.z = quiet ? 0 : Math.sin(t * 10) * .025 * heat;
           tg.set(i, total7(p.pts + ' pts' + (st.portrait ? '<br>' : ' · ') + t.toFixed(1) + ' s'));
           if (p.cpu && t >= p.plan) leave(i);

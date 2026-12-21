@@ -88,8 +88,10 @@
       const wy = new TH.Vector3(0, 1, 0).addScaledVector(t, -t.y), pv = up.clone().addScaledVector(t, -up.dot(t)), k = smooth((Math.abs(t.y) - .75) / .2);
       const nn = wy.multiplyScalar(1 - k).addScaledVector(pv, k); if (nn.lengthSq() < 1e-6) nn.set(0, 0, 1).addScaledVector(t, -t.z); nn.normalize(); up = nn; Tn.push(t); Nn.push(nn); Xn.push(new TH.Vector3().crossVectors(nn, t)); }
     return { Tn, Nn, Xn }; };
-  const bend = (R, mesh, C, sc, roll, D) => { const { Tn, Nn, Xn } = frames(C), n = C.length - 1, P = mesh.geometry.attributes.position.array, Q = mesh.geometry.attributes.normal.array;
+  const bend = (R, mesh, C, sc, roll, D, enCabeza) => { const { Tn, Nn, Xn } = frames(C), n = C.length - 1, P = mesh.geometry.attributes.position.array, Q = mesh.geometry.attributes.normal.array;
     if (roll) for (let j = 0; j <= n; j++) { const a = roll[j] || 0; if (!a) continue; const c = Math.cos(a), s = Math.sin(a), N0 = Nn[j], X0 = Xn[j]; const nx = N0.x * c + X0.x * s, ny = N0.y * c + X0.y * s, nz = N0.z * c + X0.z * s; X0.set(X0.x * c - N0.x * s, X0.y * c - N0.y * s, X0.z * c - N0.z * s); N0.set(nx, ny, nz); }
+    // Los accesorios opcionales siguen la base rígida exacta de los vértices de la cara.
+    if (enCabeza) enCabeza(C[0], Xn[0], Nn[0], Tn[0], sc);
     const { S, A, OX, OY, nor } = D || R; // D: copia propia de cada dragón vivo (sus patas se mueven)
     for (let i = 0, L = R.n; i < L; i++) { const s = S[i]; let px, py, pz, tx, ty, tz, nx, ny, nz, xx, xy, xz;
       if (s < 0) { const c = C[0], t = Tn[0], nn = Nn[0], x = Xn[0]; px = c.x; py = c.y; pz = c.z; tx = t.x; ty = t.y; tz = t.z; nx = nn.x; ny = nn.y; nz = nn.z; xx = x.x; xy = x.y; xz = x.z; }
@@ -432,7 +434,7 @@
         legPose(); }
       hablar(dt);
       ondula(bigotes[0], -1); ondula(bigotes[1], 1);
-      bend(R, mesh, Lc, sc, roll, D); if (++frame % 20 === 1) { mesh.geometry.computeBoundingBox(); mesh.geometry.computeBoundingSphere(); }
+      bend(R, mesh, Lc, sc, roll, D, g.userData.enCabeza); if (++frame % 20 === 1) { mesh.geometry.computeBoundingBox(); mesh.geometry.computeBoundingSphere(); }
       // Las chispas nacen en el lomo y se apagan al acercarse a la cara.
       if (!pts.visible) return;
       cara.subVectors(Lc[0], Lc[1]).normalize().multiplyScalar(R.snA * sc * .74).add(Lc[0]);
