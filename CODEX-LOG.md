@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-21 · [PR #394](https://github.com/bregmar/Kotodama/pull/394) · Fiesta · Carpa dorada, ola de Sengetsu y abanico del tengu durante los vuelos
+
+Tres viajes de Fiesta con ilustraciones y partículas propias, giro independiente de FPS y acercamiento suave en fiesta-scene2.js. Pruebas con el Monje en Chromium a tres tamaños. Claude, integrar después de #387 y comprobar transiciones desde la estrella dorada y fluidez real en iPad.
+
 ## 2026-12-21 · [PR #387](https://github.com/bregmar/Kotodama/pull/387) · Fiesta · Jardín de arena y mirador de la Luna en Ginkaku-ji
 
 Fiesta, Ginkaku-ji. Surcos y hojas originales en una textura fija y talud unificado en fiesta-scene2.js. Claude, revisa el brillo del Mirador de la Luna y el rendimiento en iPad antes de integrar. Se comprobaron dos vistas en tres tamaños en Chromium. Sin cambios de rutas ni versión.
