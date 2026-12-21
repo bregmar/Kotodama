@@ -1679,10 +1679,69 @@ const revBack = async (i) => { const p = S.pl[i]; const back = Math.min(3, p.his
     if (k+1 < back) badge.userData.set(back-k-1);
   }
   badge?.userData.off(); S._wNx = null; if (S && p.obj && p.obj.userData.ride) await cloudOff(i); placeAll(); };
+// Al pasar el turno, un vecino mira a quien va a tirar y recibe una
+// reverencia. Sucede dentro del rótulo, sin consumir azar de la partida.
+const ultimoSaludo = new WeakMap();
+const saludoVecino = i => {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const partida = S, st = S.st, jugador = S.pl[i].obj;
+  const libre = o => o && o.visible && o.parent === st.s && !o.userData.ride &&
+    !o.userData.flyer && !o.userData.gaze && o.userData.anim && o.userData.anim()[0] === 'idle';
+  if (!libre(jugador)) return;
+  const a = jugador.position;
+  const anterior = ultimoSaludo.get(partida);
+  ultimoSaludo.delete(partida);
+  let vecino, dist = 3.6;
+  for (const { obj } of partida.pl) {
+    if (obj === jugador || !libre(obj) || Math.abs(obj.position.y - a.y) > .6) continue;
+    if (anterior && anterior.includes(jugador) && anterior.includes(obj)) continue;
+    const dx = obj.position.x - a.x, dz = obj.position.z - a.z;
+    const d = Math.hypot(dx, dz);
+    // Si uno quedaría de espaldas incluso después de girarse, esperar a otro encuentro.
+    const frente = (o, x, z) => x * Math.sin(o.rotation.y) + z * Math.cos(o.rotation.y);
+    if (frente(jugador, dx, dz) < -.48 * d || frente(obj, -dx, -dz) < -.48 * d) continue;
+    if (d > .85 && d < dist) { vecino = obj; dist = d; }
+  }
+  if (!vecino) return;
+  ultimoSaludo.set(partida, [jugador, vecino]);
+  const gesto = (o, otro, demora) => {
+    const u = o.userData, inicio = o.rotation.y, mirada = u.gaze;
+    const rumbo = Math.atan2(otro.position.x - o.position.x, otro.position.z - o.position.z);
+    const limite = partida.fastCpu ? .53 : .78;
+    const giro = Math.max(-limite, Math.min(limite, angTo(inicio, rumbo) - inicio));
+    const formal = ['samurai', 'monje', 'geisha'].includes(u.pj);
+    let angulo = inicio, ojos = mirada, sonrisa = false;
+    return t => {
+      const k = Math.max(0, (t - demora) / (1 - demora));
+      const vuelta = ease(Math.min(1, k / .31, (1 - k) / .33));
+      if (!sonrisa && k > .14 && k < .5) {
+        sonrisa = true;
+        if (u.mood) u.mood('smile', .48 * RIT());
+      }
+      // Si otra acción toma el control, respetar sus valores.
+      if (o.rotation.y === angulo) o.rotation.y = angulo = inicio + giro * vuelta;
+      if (u.gaze === ojos) {
+        const fase = Math.max(0, Math.min(1, (k - .19) / .55));
+        const cabeceo = Math.sin(Math.PI * fase) ** 2;
+        u.gaze = ojos = t === 1 ? mirada : (formal ? -.48 : -.32) * cabeceo;
+      }
+    };
+  };
+  const anima = gesto(vecino, jugador, 0), responde = gesto(jugador, vecino, .21);
+  let activo = true;
+  const termina = () => { if (activo) { activo = false; anima(1); responde(1); } };
+  st.tween(1060, (_, t) => {
+    if (!activo) return;
+    if (t === 1 || S !== partida || S.cur !== i || jugador.parent !== st.s || vecino.parent !== st.s) return termina();
+    anima(t); responde(t);
+  });
+  return termina;
+};
 const turnOf = async (i) => {
   S.cur = i; S.who = i; S.miInfo = null; hud(); const p = S.pl[i]; focus(i); S.fastCpu = p.kind !== 'human' && !S.test && !(G.FZ_RITMO && G.FZ_RITMO.off());
   if (K.VOZ) setTimeout(() => S && K.VOZ.pl(p, 'turno'), 250); /* «My turn!», «Okay!»… con su voz (voces.js) */
-  await banner(`<span class="dot" style="background:${COLS[i]}"></span> Turno de <b>${esc(p.name)}</b>`, 1000, 'nb');
+  const finSaludo = saludoVecino(i);
+  try { await banner(`<span class="dot" style="background:${COLS[i]}"></span> Turno de <b>${esc(p.name)}</b>`, 1000, 'nb'); } finally { if (finSaludo) finSaludo(); }
   const nd = await useItem(i); if (!S) return;
   const { n, num } = await rollDice(i, nd);
   if (!S || !num) return; await walk(i, n, num); if (!S) return; if (num.userData.dice) { const dd = num.userData.dice; num.userData.dice = null; await diceAway(dd); } if (n <= 0) num.userData.off(); placeAll();
