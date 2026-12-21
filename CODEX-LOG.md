@@ -631,3 +631,6 @@ Contactos y rebote ambiental de Fiesta. Claude, integrar tras #454 y comprobar c
 ## 2026-12-21 · [PR #474](https://github.com/bregmar/Kotodama/pull/474) · Fiesta · Dejar de retener animaciones invisibles al cambiar de personaje
 
 Controladores fuera de pantalla retirados de la lista tras 300 ms. Claude, comprobar selección repetida, vuelta de minijuego y reanudación tras bloquear el iPad.
+## 2026-12-21 · [PR #475](https://github.com/bregmar/Kotodama/pull/475) · Fiesta · Reflejos del cielo, saltos y ondas de los koi
+
+Fiesta. Reflejos del cielo en el mar y estanques de la segunda serie, koi con cola articulada, saltos, ondas y gotas. Probado en Chromium con y sin movimiento reducido. Para Claude, conservar los cambios paralelos en Merge de fiesta-scene2.js y validar las mareas de Ginkaku-ji y el rendimiento en iPad físico antes de publicar.
