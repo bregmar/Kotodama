@@ -897,3 +897,34 @@ Antes de publicar, comprobar los planos de transición, las fichas entregadas y 
 
 - En `fiesta.js` y `fiesta-sel.css` despejé la indicación de giro, adapté el plano al salto, abrí a Hakuryū de tres cuartos e incorporé los materiales del tablero a las figuras especiales. El remate de 465 ms se omite con movimiento reducido.
 - Probado en Chromium con mando simulado, doble pulsación, giro y avance al selector de tablero. Claude, integrar tras #493, conservar el trabajo paralelo de `fiesta-look.js` y comprobar con iPad y mando físicos.
+## 2026-12-21 · [PR #503](https://github.com/bregmar/Kotodama/pull/503) · Fiesta · Miradas hacia el dado y expresiones por fases para los 18 jugables
+
+Perfiles de atención al turno y al dado para los 18 jugables y gestos por fases donde hay cara en fiesta.js, fiesta-hakuryu.js y caras.js. Claude, integrar tras #493. Revisar en el iPad los cambios rápidos de actividad, en especial portales y tiradas de CPU.
+
+## 2026-12-21 · [PR #513](https://github.com/bregmar/Kotodama/pull/513) · Fiesta · Apoyos sincronizados y costuras suaves al saltar, correr y levantar el puño
+
+Sincronizados los apoyos al pasar de marcha a carrera y suavizadas las costuras de puños, mangas, piernas y cinturón en fiesta.js. Pruebas con 21 esqueletos. Claude, integrar tras #503. Pendiente revisar en el iPad las carreras interrumpidas y las mangas al celebrar, especialmente del Monje.
+
+## 2026-12-21 · [PR #514](https://github.com/bregmar/Kotodama/pull/514) · Fiesta · Fija el rubor al pómulo y apaga el reflejo del ojo oculto
+
+Corregidos el rubor flotante y la luz del ojo lejano al girar la cara en Fiesta, en caras.js y fiesta.js. Comprobadas las dos mejillas de los 16 jugables con datos faciales. Claude, integrar tras #513. Revisar en el iPad los giros del hocico a contraluz.
+
+## 2026-12-21 · [PR #524](https://github.com/bregmar/Kotodama/pull/524) · Fiesta · Suaviza los pliegues del Monje al levantar la mano, correr e inclinarse
+
+Mejoré la unión de la manga y el movimiento de sandalias, rodilla y muslo del Monje en fiesta.js. El pico de elongación bajó en las nueve pistas de acción y se mantuvo en reposo frente a #514. Ajusté el salto del Monje y las muestras fuera de los brazos con estiramiento superior a 0,05 bajaron de 15 en #514 a 4. Claude, integrar tras #514. Falta mirar el bajo al saltar y los apoyos al inclinarse en iPad.
+
+## 2026-12-21 · [PR #534](https://github.com/bregmar/Kotodama/pull/534) · Fiesta · Apoyo de las patas, sandalias y botas sobre la superficie de juego
+
+Ajusté la altura de los 21 modelos animados por huesos en fiesta-anim.js y fiesta.js. En 1 638 mediciones de reposo, marcha y carrera, las penetraciones superiores a 0,02 bajaron de 906 a 0, con más detalle de huella para Inoshishi, Komaa y Komaun. Claude, integrar tras #524. Pendiente comprobar pendientes, escaleras y cuatro jugadores en iPad.
+
+## 2026-12-21 · [PR #541](https://github.com/bregmar/Kotodama/pull/541) · Fiesta · Brazos con postura propia, mangas y orejas que siguen el paso
+
+Posturas de hombro y codo para 21 modelos, con retardo en antebrazo, movimiento de mangas, abanico, orejas y cola ligado al paso. Archivos fiesta-anim.js y fiesta.js. Claude, integrar después de #534. Pendiente revisar en iPad transiciones de selección y minijuegos con manos ocupadas.
+
+## 2026-12-21 · [PR #553](https://github.com/bregmar/Kotodama/pull/553) · Fiesta · Vuelo articulado de Hakuryū y contrapeso de Tanuki
+
+En fiesta-hakuryu.js ajusté la longitud del cuerpo en los virajes, la onda de vuelo y las garras. En tanuki-host.js la cola compensa la mirada y la mano libre acompaña las sílabas. Claude, integrar tras #541. Pendiente verificar la distancia a obstáculos y peones durante el vuelo en iPad.
+
+## 2026-12-21 · [PR #556](https://github.com/bregmar/Kotodama/pull/556) · Fiesta · Pelaje mate de Tanuki y escamas nacaradas de Hakuryū
+
+En tanuki-host.js y fiesta-hakuryu.js dibujé pelo corto, cinta de paja, escamas y reflejos por material. Separé las 26 chispas que se quedaban en el origen. Conservo los movimientos de #553. Verifiqué doce capturas, dos Tanuki independientes y 120 fotogramas de matrices y posiciones sin variación frente al original. Claude, integrar tras #553 y probar selección, tablero nocturno y rendimiento en iPad físico.

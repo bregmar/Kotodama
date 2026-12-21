@@ -215,4 +215,196 @@ A.apply = async (gl, k) => { if (!A.on || !gl || !gl.animations.length) return f
     try { Object.assign(R, convert(src, BONES[n], want, gl.scene, { QT: qt.constructor, VT: vt.constructor, Clip: any.constructor }) || {}); } catch (e) { console.warn('FZ_ANIM', e); } }
   if (R.idle) try { Object.assign(R, procs(gl.scene, { QT: qt.constructor, VT: vt.constructor, Clip: any.constructor })); } catch (e) { console.warn('FZ_ANIM proc', e); }
   if (!R.idle) return false; RM.set(MK, Object.assign({}, R)); gl.animations = gl.animations.filter(c => !R[c.name]).concat(Object.values(R)); gl.cc0 = true; console.log('FZ_ANIM ok', k, Object.keys(R).join()); return true; };
+// Medir el apoyo en la malla real. En las patas cortas el hueso del tobillo
+// puede quedar por debajo de la baldosa aunque el clip esté bien sincronizado.
+// Se guarda únicamente la huella en reposo, nunca una malla por fotograma.
+const huellas = new Map();
+A.apoyo = (g, pivote, actos, h, id) => {
+  if (!A.on || localStorage.kFzApoyo === '0' || !actos.idle) return;
+  const TH = window.THREE, p = new TH.Vector3(), inv = new TH.Matrix4();
+  const huella = [], cadena = new Set();
+  let indice = 0;
+  g.updateMatrixWorld(true);
+  g.traverse(m => {
+    if (!m.isSkinnedMesh) return;
+    const { position, skinIndex, skinWeight } = m.geometry.attributes;
+    if (!position || !skinIndex || !skinWeight) return;
+    const clave = id + '|' + indice++ + '|' + position.count;
+    let indices = huellas.get(clave);
+    if (!indices) {
+      const celdas = new Map();
+      // En una pezuña o una garra corta el extremo que apoya al correr
+      // puede compartir celda con la almohadilla que apoya al estar quieto.
+      const paso = /^(inoshishi|komaa|komaun)$/.test(id) ? 32 : 18;
+      // Guardar sólo índices, nunca los huesos de la primera copia. La
+      // planta, los dedos y la sandalia pueden ocupar la misma celda.
+      for (let i = 0; i < position.count; i++) {
+        m.applyBoneTransform(i, p.fromBufferAttribute(position, i));
+        p.applyMatrix4(m.matrixWorld);
+        if (p.y > h * .1) continue;
+        const col = Math.round(p.x * paso / h), fila = Math.round(p.z * paso / h);
+        const n = (col * 128 + fila) * 128 + skinIndex.getX(i);
+        const actual = celdas.get(n);
+        if (!actual || p.y < actual.y) celdas.set(n, { i, y: p.y });
+      }
+      indices = Array.from(celdas.values(), c => c.i);
+      huellas.set(clave, indices);
+    }
+    for (const i of indices) {
+      const partes = [];
+      for (let k = 0; k < 4; k++) {
+        const w = skinWeight.getComponent(i, k);
+        if (!w) continue;
+        const j = skinIndex.getComponent(i, k), b = m.skeleton.bones[j];
+        p.fromBufferAttribute(position, i).applyMatrix4(m.bindMatrix).applyMatrix4(m.skeleton.boneInverses[j]);
+        partes.push({ b, w, x: p.x * w, y: p.y * w, z: p.z * w });
+        for (let n = b; n && n !== g; n = n.parent) cadena.add(n);
+      }
+      if (partes.length) huella.push(partes);
+    }
+  });
+  if (!huella.length) return;
+  const orden = [];
+  g.traverse(n => { if (cadena.has(n)) orden.push(n); });
+  let altura = 0;
+  return (dt, activos) => {
+    let peso = 0, carrera = 0;
+    for (const a of activos) {
+      if (a === actos.run) carrera = a.getEffectiveWeight();
+      else if (a === actos.walk || a === actos.idle) peso += a.getEffectiveWeight();
+    }
+    // Sin desplazar el centro lógico del jugador ni interferir con un salto.
+    if (g.userData.ride || peso + carrera < .001 || !dt) { pivote.position.y = altura = 0; return; }
+    pivote.position.y = 0;
+    g.updateWorldMatrix(true, false);
+    if (!g.matrixWorld.determinant()) { altura = 0; return; }
+    inv.copy(g.matrixWorld).invert();
+    for (const n of orden) n.updateWorldMatrix(false, false);
+    const f = inv.elements;
+    let suelo = Infinity;
+    // Sólo la componente vertical de skinning, en coordenadas de la ficha.
+    for (const muestra of huella) {
+      let y = 0;
+      for (const { b, w, x, y: py, z } of muestra) {
+        const e = b.matrixWorld.elements;
+        y += f[1] * (e[0]*x + e[4]*py + e[8]*z + e[12]*w)
+          + f[5] * (e[1]*x + e[5]*py + e[9]*z + e[13]*w)
+          + f[9] * (e[2]*x + e[6]*py + e[10]*z + e[14]*w) + f[13]*w;
+      }
+      suelo = Math.min(suelo, y);
+    }
+    if (!Number.isFinite(suelo)) return;
+    const correccion = Math.min(h * .22, Math.max(-h * .05, -suelo));
+    const meta = peso * correccion + carrera * Math.max(0, correccion);
+    altura += (meta - altura) * (1 - Math.exp(-dt * 52));
+    // En el apoyo prima el contacto. La salida puede conservar inercia.
+    pivote.position.y = altura = Math.max(meta - h * .002, altura);
+  };
+};
+// Caída del hombro, recogida del codo y duración de la respiración.
+// Las unidades son radianes y segundos. Las mangas largas y las alas
+// llevan menos recorrido que las patas cortas.
+const porte = {
+  neko: [.23, .11, 3.5], kitsune: [.07, .05, 3.9], inoshishi: [.14, .12, 2.8],
+  komaa: [.18, .12, 3.6], komaun: [.16, .09, 4.2], ryu: [.20, .15, 4.6],
+  grulla: [.045, .04, 5.4], fenix: [.055, .05, 3.2], tengu: [.10, .08, 3.8],
+  kappa: [.20, .18, 3.1], kodama: [.115, .09, 4.8], raijin: [.095, .13, 3.0],
+  zumian: [.11, .14, 4.3], geisha: [.038, .07, 4.9], samurai: [.06, .08, 3.7],
+  monje: [.03, .04, 5.7], buda: [.05, .035, 6.3], mono: [.036, .065, 2.7],
+  shafu: [.063, .08, 3.3], yukata: [.042, .055, 4.4], abuelo: [.034, .06, 5.2]
+};
+A.porte = (m, id, actos) => {
+  const perfil = porte[id];
+  if (!perfil || localStorage.kFzVida === '0' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const TH = window.THREE, q = new TH.Quaternion(), brazos = [];
+  const [caida, codo, periodo] = perfil;
+  const abanico = m.userData.fan, inicio = abanico?.quaternion.clone(), detalles = [];
+  m.updateWorldMatrix(true, true);
+  m.traverse(b => {
+    // Utilizar sólo las piezas articuladas del modelo. No añadir canales
+    // de deformación ni tocar los gestos de ojos o boca.
+    if (b.morphTargetDictionary && localStorage.kFzInercia !== '0') {
+      for (const nombre of ['earL', 'earR', 'cola', 'mangas']) {
+        const i = b.morphTargetDictionary['cara_' + nombre];
+        if (i != null) detalles.push({ b, nombre, i, previo: 0, final: 0 });
+      }
+    }
+    if (!b.isBone || !/^(Left|Right)(ForeArm|Arm)$/.test(b.name)) return;
+    // Ejes en reposo. La orientación del GLB cambia de un personaje a otro.
+    const inv = b.parent.getWorldQuaternion(new TH.Quaternion()).invert();
+    const lado = b.getWorldPosition(new TH.Vector3()).x > 0 ? 1 : -1;
+    const eje = b.name.includes('Fore') ? new TH.Vector3(0, 1, 0) : new TH.Vector3(0, 0, 1);
+    brazos.push({ b, lado, eje: eje.applyQuaternion(inv), antes: b.quaternion.clone(),
+      despues: b.quaternion.clone(), flexion: b.name.includes('Fore'), giro: 0 });
+  });
+  let aplicado = false, tiempo = 0, compas = 0, abanicar = 0;
+  const undo = () => {
+    if (!aplicado) return;
+    for (const pieza of brazos) {
+      const { b, antes, despues } = pieza;
+      if (b.quaternion.equals(despues)) b.quaternion.copy(antes);
+    }
+    for (const d of detalles) {
+      const w = d.b.morphTargetInfluences;
+      if (w[d.i] === d.final) w[d.i] = d.previo;
+    }
+    if (abanico) abanico.quaternion.copy(inicio);
+    aplicado = false;
+  };
+  // Los dedos conservan su postura de agarre y nunca se escalan. La manga
+  // acompaña al antebrazo con un leve retraso al cambiar de ritmo.
+  const tick = (dt, activos) => {
+    tiempo += dt;
+    let pausa = 0, paso = 0, balance = 0;
+    for (const a of activos) {
+      const w = a.getEffectiveWeight();
+      if (a === actos.idle) pausa = w;
+      else if (a === actos.walk || a === actos.run) {
+        paso += w;
+        balance += w * Math.sin(a.time * 2 * Math.PI / a.getClip().duration) * (a === actos.run ? 1 : .54);
+      }
+    }
+    compas += (balance - compas) * (1 - Math.exp(-dt * 15));
+    const fase = tiempo * Math.PI * 2 / periodo;
+    for (const pieza of brazos) {
+      const { b, lado, flexion, eje, antes, despues } = pieza;
+      const aire = Math.sin(fase + lado * .44 - (flexion ? .48 : 0));
+      const quieto = flexion ? codo * (1 + aire * .27) : caida * (.94 + aire * .19);
+      const andando = flexion ? codo * (.8 - lado * compas * .72) : caida * (.55 + lado * compas * .28);
+      const meta = quieto * pausa + andando * paso;
+      pieza.giro += (meta - pieza.giro) * (1 - Math.exp(-dt * (flexion ? 11 : 17)));
+      antes.copy(b.quaternion);
+      b.quaternion.premultiply(q.setFromAxisAngle(eje, -lado * pieza.giro)).normalize();
+      despues.copy(b.quaternion);
+    }
+    if (abanico) {
+      // Dos golpes de abanico y descanso. El pivote sigue en el mango.
+      const p = Math.max(0, Math.min(1, (tiempo % 5.6 - .55) / 1.85));
+      const rafaga = Math.sin(p * 4 * Math.PI) * Math.sin(p * Math.PI) ** 2;
+      abanicar += (pausa * rafaga * .47 + compas * paso * .12 - abanicar) * (1 - Math.exp(-dt * 17));
+      abanico.quaternion.copy(inicio);
+      abanico.rotateX(abanicar);
+    }
+    aplicado = true;
+  };
+  // La punta sigue a la pisada con retraso y cada oreja amortigua el
+  // apoyo de su lado. Si escucha o habla se conserva su expresión.
+  let punta = 0;
+  const seguir = dt => {
+    punta += (compas - punta) * (1 - Math.exp(-dt * (id === 'kitsune' ? 7 : 11)));
+    for (const d of detalles) {
+      const w = d.b.morphTargetInfluences;
+      const base = d.previo = w[d.i];
+      if (d.nombre === 'cola' || d.nombre === 'mangas') {
+        const impulso = d.nombre === 'cola' ? .55 * punta : .54 * compas;
+        w[d.i] = base + (1 - Math.abs(base)) * impulso;
+      } else {
+        const impulso = Math.max(0, d.nombre === 'earL' ? compas : -compas);
+        w[d.i] = base + (1 - base) * impulso * (id === 'neko' ? .52 : .38);
+      }
+      d.final = w[d.i];
+    }
+  };
+  return { undo, tick, seguir };
+};
 })();

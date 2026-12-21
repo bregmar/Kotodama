@@ -254,22 +254,61 @@
       vein: mk(g => { g.lineCap = 'round'; for (let k = 0; k < 4; k++) { g.save(); g.rotate(k * Math.PI / 2 + Math.PI / 4); g.translate(0, -24); const p = () => { g.beginPath(); g.moveTo(-20, -26); g.quadraticCurveTo(-4, -4, 0, 8); g.quadraticCurveTo(4, -4, 20, -26); }; g.strokeStyle = '#5a0a12'; g.lineWidth = 19; p(); g.stroke(); g.strokeStyle = '#ff2d3c'; g.lineWidth = 11; p(); g.stroke(); g.restore(); } }),
       sweat: mk(g => { g.scale(.8, .8); g.beginPath(); g.moveTo(0, -60); g.bezierCurveTo(10, -30, 42, 0, 42, 24); g.arc(0, 24, 42, 0, Math.PI); g.bezierCurveTo(-42, 0, -10, -30, 0, -60); const gr = g.createLinearGradient(0, -60, 0, 66); gr.addColorStop(0, '#d8f1ff'); gr.addColorStop(1, '#4fb2ff'); g.fillStyle = gr; g.fill(); g.lineWidth = 6; g.strokeStyle = '#1f6fc4'; g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.ellipse(-16, 18, 7, 13, -.3, 0, 7); g.fill(); }),
       gloom: mk(g => { for (let i = 0; i < 6; i++) { const x = -50 + i * 20, gr = g.createLinearGradient(0, -60, 0, 50); gr.addColorStop(0, 'rgba(70,60,170,.95)'); gr.addColorStop(1, 'rgba(70,60,170,0)'); g.fillStyle = gr; g.fillRect(x - 4, -60, 8, 70 + (i % 2) * 30); } }),
+      mejilla: mk(g => {
+        g.scale(1, .82);
+        const gr = g.createRadialGradient(0, 0, 3, 0, 0, 61);
+        gr.addColorStop(0, 'rgba(255,103,102,.97)');
+        gr.addColorStop(.52, 'rgba(255,95,118,.6)');
+        gr.addColorStop(1, 'rgba(249,98,115,0)');
+        g.fillStyle = gr;
+        g.fillRect(-64, -64, 128, 128);
+      }),
       blush: mk(g => { const gr = g.createRadialGradient(0, 0, 4, 0, 0, 56); gr.addColorStop(0, 'rgba(255,90,120,.75)'); gr.addColorStop(1, 'rgba(255,90,120,0)'); g.fillStyle = gr; g.beginPath(); g.ellipse(0, 0, 58, 34, 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(200,30,70,.85)'; g.lineWidth = 6; g.lineCap = 'round'; for (let i = -2; i <= 2; i++) { g.beginPath(); g.moveTo(i * 17 - 8, 14); g.lineTo(i * 17 + 8, -14); g.stroke(); } }),
       drop: mk(g => { const gr = g.createRadialGradient(-14, -14, 4, 0, 0, 58); gr.addColorStop(0, '#ffffff'); gr.addColorStop(.35, '#a9dcff'); gr.addColorStop(1, '#3a9cf0'); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 54, 0, 7); g.fill(); }),
       star: mk(g => { g.fillStyle = '#ffd23a'; g.strokeStyle = '#a86a00'; g.lineWidth = 6; g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, r = i % 2 ? 22 : 54; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill(); g.stroke(); }),
       spark: mk(g => { g.fillStyle = '#fff'; g.shadowColor = '#fff6b0'; g.shadowBlur = 18; g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 - Math.PI / 2, r = i % 2 ? 10 : 56; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill(); }) };
     return FXT; };
   // efectos alrededor de la cabeza; todo se calcula en el espacio del modelo y se pasa al hueso
-  const makeFx = (root, par, d) => { const TH = T(), X = fxTex(), V3 = (a) => new TH.Vector3(...a);
+  const makeFx = (root, par, d, rejilla) => { const TH = T(), X = fxTex(), V3 = (a) => new TH.Vector3(...a);
     const RI = new TH.Matrix4().copy(root.matrixWorld).invert(), Mrel = par === root ? new TH.Matrix4() : new TH.Matrix4().multiplyMatrices(RI, par.matrixWorld), Minv = new TH.Matrix4().copy(Mrel).invert(), sc = new TH.Vector3().setFromMatrixColumn(Mrel, 0).length() || 1;
     const c0 = V3(d.eyes[0].c), c1 = V3(d.eyes[1].c), mid = c0.clone().add(c1).multiplyScalar(.5), ED = c0.distanceTo(c1) || .2, ry = (d.eyes[0].r[1] + d.eyes[1].r[1]) / 2;
     const N = V3(d.eyes[0].n).add(V3(d.eyes[1].n)).normalize(), Rr = c1.clone().sub(c0).normalize(), U = new TH.Vector3().crossVectors(N, Rr).normalize(); if (U.y < 0) U.negate();
     const G = new TH.Group(); G.userData.cara = 1; par.add(G); const L = (p) => p.clone().applyMatrix4(Minv);
     const spr = (t, size, op = 1) => { const m = new TH.Sprite(new TH.SpriteMaterial({ map: t, transparent: true, depthWrite: false, opacity: op })); m.renderOrder = 5; m.userData.s = size / sc; m.scale.setScalar(m.userData.s); m.visible = false; m.userData.cara = 1; G.add(m); return m; };
     const at = (base, r, u, n) => base.clone().addScaledVector(Rr, r * ED).addScaledVector(U, u * ED).addScaledVector(N, n * ED);
-    const F = { vein: spr(X.vein, .6 * ED), sweat: spr(X.sweat, .42 * ED), gloom: spr(X.gloom, 1.05 * ED, .85), blush: [spr(X.blush, .62 * ED, .9), spr(X.blush, .62 * ED, .9)], stars: [0, 1, 2].map(() => spr(X.star, .26 * ED)), spark: [0, 1, 2].map(() => spr(X.spark, .34 * ED)), tears: Array.from({ length: 18 }, () => spr(X.drop, .13 * ED)) };
+    // Al girar la cabeza, una imagen orientada a cámara se separaba del
+    // pómulo. La última fila medida bajo cada ojo ya sigue el hocico.
+    // Extender esa curva sobre la mejilla en el espacio del hueso.
+    const mejilla = e => {
+      const pos = [], uv = [], idx = [], paso = rejilla + 1;
+      const normal = V3(e.n), punto = new TH.Vector3();
+      for (let i = 0; i <= rejilla; i++) {
+        const p = 3 * (rejilla * paso + i);
+        for (let j = 0; j < 2; j++) {
+          punto.fromArray(e.g, p).addScaledVector(U, (.69 - j * 1.38) * e.r[1])
+            .addScaledVector(normal, e.r[0] * .085).applyMatrix4(Minv);
+          pos.push(punto.x, punto.y, punto.z);
+          uv.push(i / rejilla, 1 - j);
+        }
+        const a = i * 2;
+        if (i) idx.push(a - 2, a - 1, a, a, a - 1, a + 1);
+      }
+      const geo = new TH.BufferGeometry();
+      geo.setAttribute('position', new TH.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('uv', new TH.Float32BufferAttribute(uv, 2));
+      geo.setIndex(idx);
+      const mat = new TH.MeshBasicMaterial({ map: X.mejilla, transparent: true, depthWrite: false });
+      const mesh = new TH.Mesh(geo, mat);
+      mesh.visible = false;
+      mesh.userData.cara = 1;
+      mesh.renderOrder = 5;
+      G.add(mesh);
+      return mesh;
+    };
+    const rubor = rejilla ? d.eyes.map(mejilla) : [spr(X.blush, .62 * ED, .9), spr(X.blush, .62 * ED, .9)];
+    const F = { vein: spr(X.vein, .6 * ED), sweat: spr(X.sweat, .42 * ED), gloom: spr(X.gloom, 1.05 * ED, .85), blush: rubor, stars: [0, 1, 2].map(() => spr(X.star, .26 * ED)), spark: [0, 1, 2].map(() => spr(X.spark, .34 * ED)), tears: Array.from({ length: 18 }, () => spr(X.drop, .13 * ED)) };
     F.vein.position.copy(L(at(c1, .5, .3 + ry / ED * 1.3, .06))); F.gloom.position.copy(L(at(mid, 0, .12 + ry / ED * 1.5, .3)));
-    F.blush[0].position.copy(L(at(c0, -.1, -.12 - ry / ED * 1.05, .06))); F.blush[1].position.copy(L(at(c1, .1, -.12 - ry / ED * 1.05, .06)));
+    if (!rejilla) { F.blush[0].position.copy(L(at(c0, -.1, -.12 - ry / ED * 1.05, .06))); F.blush[1].position.copy(L(at(c1, .1, -.12 - ry / ED * 1.05, .06))); }
     const sw0 = at(c1, .6, .35 + ry / ED, .1), P = F.tears.map((m, i) => ({ m, p: new TH.Vector3(), v: new TH.Vector3(), life: 0, side: i % 2 }));
     let t = 0, em = 0, blush = 0; const on = (o, v) => { if (Array.isArray(o)) o.forEach(x => { x.visible = v; }); else o.visible = v; };
     return { tick: (dt, list, fiesta) => { t += dt; const has = (k) => !!(list && list.includes(k));
@@ -289,7 +328,7 @@
       // chorros de lágrimas a los lados (estilo anime cómico)
       const cry = has('tears'); em += dt; if (cry) while (em > .035) { em -= .035; const q = P.find(x => x.life <= 0); if (!q) break; const e = q.side ? c1 : c0, out = q.side ? 1 : -1; q.p.copy(at(e, out * .22, -.12, .12)); q.v.copy(Rr).multiplyScalar(out * ED * (2.2 + Math.random() * .8)).addScaledVector(U, ED * (1.6 + Math.random() * .7)).addScaledVector(N, ED * .4); q.life = .75; } else em = 0;
       P.forEach(q => { if (q.life <= 0) { q.m.visible = false; return; } q.life -= dt; q.v.addScaledVector(U, -ED * 9 * dt); q.p.addScaledVector(q.v, dt); q.m.position.copy(L(q.p)); q.m.visible = true; q.m.scale.setScalar(q.m.userData.s * (.7 + q.life)); }); },
-      dispose: () => { G.parent && G.parent.remove(G); G.traverse(o => o.material && o.material.dispose()); } }; };
+      dispose: () => { G.parent && G.parent.remove(G); if (rejilla) rubor.forEach(m => m.geometry.dispose()); G.traverse(o => o.material && o.material.dispose()); } }; };
   // ---------- brillo de los ojos ----------
   // Un solo plano por ojo para el reflejo principal, el punto y la luz del iris.
   let SPT = null;
@@ -311,7 +350,7 @@
     SPT.colorSpace = TH.SRGBColorSpace || SPT.colorSpace;
     return SPT;
   };
-  const sparkle = (e, EE, { par, inv }) => {
+  const sparkle = (e, EE, { par, inv }, fiesta) => {
     const TH = T(), V = a => new TH.Vector3(...a);
     const c = V(e.c), N = V(EE[0].n).add(V(EE[1].n)).normalize();
     const U = new TH.Vector3().crossVectors(N, V(EE[1].c).sub(V(EE[0].c))).normalize();
@@ -335,14 +374,16 @@
     me.renderOrder = 4; me.frustumCulled = false; me.userData.cara = 1;
     par.add(me);
     // Desplazamiento mínimo de la luz con el giro de la cabeza, sin estirar la textura de la piel.
-    const normal = N.clone().transformDirection(inv);
+    // Al ver un hocico de perfil, el ojo lejano puede estar oculto aunque
+    // el plano frontal siga visible. Atenuar según la normal de cada iris.
+    const normal = (fiesta ? V(e.n) : N.clone()).transformDirection(inv);
     const view = new TH.Vector3(), axis = new TH.Vector3(), pos = new TH.Vector3();
     let alpha = 1, x = 0, y = 0;
     me.onBeforeRender = (renderer, scene, cam) => {
       view.setFromMatrixPosition(cam.matrixWorld).sub(pos.copy(center).applyMatrix4(par.matrixWorld)).normalize();
       const facing = view.dot(axis.copy(normal).transformDirection(par.matrixWorld));
-      m.opacity = alpha * sm(.28, .6, facing);
-      m.depthTest = facing < .55;
+      m.opacity = alpha * (fiesta ? sm(.46, .74, facing) : sm(.28, .6, facing));
+      m.depthTest = facing < (fiesta ? .74 : .55);
       x = .12 * view.dot(axis.copy(right).transformDirection(par.matrixWorld));
       y = .09 * view.dot(axis.copy(up).transformDirection(par.matrixWorld));
     };
@@ -401,15 +442,17 @@
       const sk0 = hex(d.eyes[0].skin), tint = (c) => { const v = hex(c); return new TH.Color(...v.map((x, i) => Math.min(1.25, (x + 4) / (sk0[i] + 4)))); };
       // solo quedan como dibujo los efectos de caricatura (espiral, lágrimas, estrellitas, ojos dibujados del monje); lo demás mueve la cara de verdad (morphs)
       const eyes = d.eyes.map((e, i) => mk(Object.assign({}, e, { tint: i ? tint(e.skin) : null }), A.tex, i === 1));
-      const FX = makeFx(root, parOf(d.eyes[0]).par, d);
+      const fiesta = opt.key?.startsWith('fz:');
+      const FX = makeFx(root, parOf(d.eyes[0]).par, d, fiesta ? G : 0);
       const CL = d.closed || opt.closed, MO = CL ? FACE_CLOSED : FACE; let MW = null; // MW: [{mesh, idx}] por cada malla con morphs
       // brillo en los ojos (Mario 2026-12-20, referencia Kirby: «los detalles de los ojos»): reflejo grande arriba, puntito abajo
       // y un degradado claro en la parte baja del iris. Va pegado al hueso de la cara y se apaga al parpadear o con ojos cerrados.
-      const SP = CL || localStorage.kFzBrillo === '0' ? [] : d.eyes.map((e, i) => { try { return sparkle(e, d.eyes, parOf(e)); } catch (er) { return null; } }).filter(Boolean);
+      const SP = CL || localStorage.kFzBrillo === '0' ? [] : d.eyes.map((e, i) => { try { return sparkle(e, d.eyes, parOf(e), fiesta); } catch (er) { return null; } }).filter(Boolean);
       const voice = opt.key && opt.key.startsWith('fz:') ? opt.key.slice(3) : null;
       const jaw = MT.indexOf('open');
       const risa = voice && risas[voice];
-      let inicioRisa = 0;
+      const dinamica = voice && localStorage.kFzVida !== '0' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let inicioRisa = 0, movimiento = null;
       let lastSound = -Infinity, listenUntil = -Infinity;
       const listenDelay = voice ? 80 + (voice.charCodeAt(0) % 6) * 16 : 0;
       let listenAt = Infinity;
@@ -422,10 +465,38 @@
         // mover la cara: se llama cuando la malla ya está lista (después de pjFix en la Fiesta)
         morph: () => { try { MW = C.morph(root, d, opt); } catch (e) { console.warn('caras morph', e); MW = null; } return !!MW; },
         // gesto por un rato (secs) o fijo (secs = 0 → se queda hasta otro gesto fijo)
-        set: (n, secs) => { if (!MO[n]) n = 'idle'; if (secs === 0) { hold = n; if (performance.now() > until) mood = n; } else { inicioRisa = performance.now(); mood = n; until = performance.now() + 1000 * (secs || 1.6); } },
-        act: (n, secs) => { const m = C.ACT[n]; if (m) ctl.set(m, secs || (n === 'jump' ? .7 : n === 'fall' ? 2.2 : n === 'dizzy' ? 2.2 : 1.8)); },
+        set: (n, secs) => { movimiento = null; if (!MO[n]) n = 'idle'; if (secs === 0) { hold = n; if (performance.now() > until) mood = n; } else { inicioRisa = performance.now(); mood = n; until = performance.now() + 1000 * (secs || 1.6); } },
+        act: (n, secs) => { const m = C.ACT[n]; if (m) { ctl.set(m, secs || (n === 'jump' ? .7 : n === 'fall' ? 2.2 : n === 'dizzy' ? 2.2 : 1.8)); movimiento = n; } },
         tick: (dt, auto) => { const now = performance.now(); dt = Math.min(.1, (now - last) / 1000); last = now; if (now > until && mood !== hold) mood = hold; let cur = mood; if (auto && now > until) cur = auto;
           const f = MO[cur] || MO.idle; WT.fill(0); for (const k in f.w) WT[MT.indexOf(k)] = f.w[k];
+          // Al preparar un salto los ojos se entornan. En vuelo se abren y
+          // al aterrizar recobran el gesto neutro. El habla aún manda en la boca.
+          if (dinamica && MW && !C.SNAP && now < until) {
+            const tiempo = now - inicioRisa, duracion = until - inicioRisa;
+            const u = tiempo / Math.min(duracion, 1500);
+            const salida = 1 - sm(.64, 1, u);
+            const acento = sm(.06, .30, u) * (1 - sm(.39, .82, u));
+            if (cur === 'focus' || cur === 'effort') {
+              const salta = movimiento === 'jump';
+              const tension = salta ? 1 - sm(.09, .43, u) : .42 + .58 * acento;
+              WT[0] *= tension * salida;
+              WT[3] *= tension * salida;
+              if (!CL && salta) WT[4] = .43 * acento;
+              if (d.mouth) WT[jaw] = salta ? .28 * acento : WT[jaw] * (.24 + .76 * acento);
+            } else if (cur === 'smile') {
+              WT[1] *= .24 + .76 * acento;
+              WT[5] *= .56 + .44 * acento;
+              if (d.mouth) WT[jaw] *= acento;
+            } else if (cur === 'hurt') {
+              // Soltar la mueca tras el impacto. El ojo se vuelve a ver
+              // cuando desaparece también la marca dibujada por encima.
+              const relaja = sm(.18, .54, u);
+              WT[0] *= 1 - relaja;
+              WT[3] *= 1 - relaja;
+              if (!CL) WT[2] = .50 * relaja * salida;
+              if (d.mouth) WT[jaw] *= 1 - .85 * relaja;
+            }
+          }
           const voiced = voice && MW && K.VOZ?.mouth;
           const opening = voiced ? K.VOZ.mouth(voice) : null;
           const neutral = cur === 'idle' || cur === 'smile';
@@ -509,7 +580,9 @@
               }
             }
           }
-          show(MW ? f.o : f.o0 != null ? f.o0 : f.o); FX.tick(dt, f.fx, voice);
+          const abre = dinamica && MW && !C.SNAP && cur === 'hurt' && now < until &&
+            now - inicioRisa > .32 * Math.min(1500, until - inicioRisa);
+          show(abre ? 0 : MW ? f.o : f.o0 != null ? f.o0 : f.o); FX.tick(dt, f.fx, voice);
           if (SP.length) {
             const closed = Math.max(W[0], bl, W[1], .5 * W[2], .55 * W[3]);
             const op = es > 0 ? 0 : 1 - sm(.12, .57, closed);
