@@ -2226,7 +2226,7 @@ MINI.bola = { n: 'Bola Loca', e: '🔵', d: 'Todos van montados en una pelota so
   } };
 
 // 2) Carrera de carritos: cada quien en su carril, toca rápido para acelerar y salta en las rampas
-MINI.carritos = { n: 'Carrera de Carritos', e: '🏎️', d: 'Cada quien en su carril. ¡Toca tu botón muy rápido para acelerar! Si llegas rápido a una rampa vuelas; si vas lento, frenas.', how: () => '👆 Toca tu botón rápido',
+MINI.carritos = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_FX2; }, n: 'Carrera de Carritos', e: '🏎️', d: 'Cada quien en su carril. ¡Toca tu botón muy rápido para acelerar! Si llegas rápido a una rampa vuelas; si vas lento, frenas.', how: () => '👆 Toca tu botón rápido',
   run: async (S0) => {
     const TH = T(), st = S0.st, sc = st.newScene('#4aa8ff', '#cfeeff', '#fff1cc'); st.setScene(sc); const L = 140, n = S0.pl.length, LW = 2.6;
     const festival = localStorage.kFzPrem !== '0' && G.FZ_FX2;
@@ -2236,7 +2236,7 @@ MINI.carritos = { n: 'Carrera de Carritos', e: '🏎️', d: 'Cada quien en su c
     const azar = () => ((semilla = (Math.imul(1664525, semilla) + 1013904223) >>> 0) / 4294967296);
     const mosaico = (ancho, alto, rx, ry, pintar) => {
       const tex = canvasTex(ancho, alto, pintar);
-      tex.wrapS = tex.wrapT = TH.RepeatWrapping;
+      tex.wrapS = tex.wrapT = TH.RepeatWrapping ?? 1000;
       tex.repeat.set(rx, ry); tex.anisotropy = 2;
       return tex;
     };
@@ -2451,7 +2451,12 @@ MINI.carritos = { n: 'Carrera de Carritos', e: '🏎️', d: 'Cada quien en su c
       const penumbra = mate.clone(); penumbra.opacity = .54;
       lote(plano,penumbra,claros);
       lote(new TH.CylinderGeometry(.64,1,1,7),pintura,tallos);
-      lote(new TH.SphereGeometry(1,7,4),pintura,hojas);
+      // Separar las copas por tramos para descartar las que quedan tras la cámara.
+      const copa = new TH.SphereGeometry(1,7,4);
+      for (let k=0; k<4; k++) {
+        const tramo = hojas.filter(p => Math.max(0, Math.min(3, Math.floor(-p[2]/42))) === k);
+        if (tramo.length) lote(copa,pintura,tramo);
+      }
       lote(new TH.IcosahedronGeometry(1,0),pintura,flores);
       lote(new TH.BoxGeometry(1,1,1),pintura,postes);
     }

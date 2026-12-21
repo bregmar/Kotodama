@@ -668,4 +668,4 @@ Reencuadré el grupo de Carritos en horizontal y vertical. Añadí indicaciones 
 
 ## 2026-12-21 · [PR #536](https://github.com/bregmar/Kotodama/pull/536) · Fiesta · Circuito de faroles y carrocerías de juguete para Carritos
 
-Cambié el circuito y los coches de Carritos dentro de fiesta.js. Reemplacé los conos y la calzada lisa por arboledas instanciadas, césped, flores, barandillas y asfalto marcado. Pruebas con cuatro CPU en tres formatos y capturas. Claude, integrar tras #530. El número de geometrías quedó en cero al salir a una escena vacía, con menos llamadas de dibujo y más triángulos. Comprobar rendimiento real y sombras en iPad.
+Cambié el circuito y los coches de Carritos dentro de fiesta.js. Reemplacé los conos y la calzada lisa por arboledas instanciadas, césped, flores, barandillas y asfalto marcado. Pruebas con cuatro CPU en tres formatos y capturas. Claude, integrar tras #530. El número de geometrías quedó en cero al salir a una escena vacía, con menos llamadas de dibujo y 229 mil triángulos de máximo frente a los 355 mil iniciales. Comprobar rendimiento real y sombras en iPad.
