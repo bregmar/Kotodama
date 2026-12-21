@@ -42,7 +42,14 @@
             </div>
             <i class="fz-mp-progress"></i>
           </div>
-          <div class="fz-mp-keys">${controls()}</div>
+          <div class="fz-mp-tools">
+            <div class="fz-mp-keys">${controls()}</div>
+            ${clip ? `<div class="fz-mp-player" role="group" aria-label="Ver el ejemplo" hidden>
+              <button type="button" data-film="inicio" aria-label="Ver desde el principio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 2.3 8M4 4v6h6"/></svg></button>
+              <button type="button" data-film="pausa" aria-label="Pausar ejemplo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14m8-14v14"/><path d="M7 5l11 7-11 7z"/></svg></button>
+              <button type="button" data-film="lento" aria-label="Cámara lenta" aria-pressed="false">1×</button>
+            </div>` : ''}
+          </div>
         </div>
         <div class="fz-mp-how">${instructions()}</div>
       </div>
@@ -72,14 +79,22 @@
     let timer, disposed = false;
     if (v) {
       const retry = cl.querySelector('.fz-mp-retry'), bar = cl.querySelector('.fz-mp-progress');
-      let attempt = 0;
+      const player = o.querySelector('.fz-mp-player');
+      const pause = player.querySelector('[data-film="pausa"]');
+      const slow = player.querySelector('[data-film="lento"]');
+      let attempt = 0, stopped = false;
+      const state = paused => {
+        stopped = paused;
+        pause.classList.toggle('reanudar', paused);
+        pause.setAttribute('aria-label', paused ? 'Continuar ejemplo' : 'Pausar ejemplo');
+      };
       const fallback = () => {
         if (disposed) return;
         if (attempt > 1) {
           retry.textContent = 'Reintentar';
           cl.querySelector('.fz-mp-noclip span').textContent = 'Si el vídeo no arranca, toca Reintentar o elige Practicar.';
         }
-        clearTimeout(timer); retry.hidden = false; cl.classList.add('wait');
+        clearTimeout(timer); player.hidden = true; retry.hidden = false; cl.classList.add('wait');
       };
       const play = () => {
         if (disposed || document.hidden) return;
@@ -95,17 +110,34 @@
         } catch (e) { fallback(); }
       };
       v.addEventListener('playing', () => {
-        clearTimeout(timer); cl.classList.remove('wait'); retry.hidden = true;
+        if (disposed || stopped || document.hidden) { v.pause(); return; }
+        clearTimeout(timer); cl.classList.remove('wait'); retry.hidden = true; player.hidden = false;
       });
       v.addEventListener('timeupdate', () => {
         if (v.duration > 0) bar.style.transform = `scaleX(${v.currentTime / v.duration})`;
       });
       v.addEventListener('error', fallback);
+      // La velocidad solo afecta a este vídeo, nunca al tiempo de la partida.
+      pause.onclick = () => {
+        state(!stopped);
+        if (stopped) { ++attempt; clearTimeout(timer); v.pause(); }
+        else play();
+      };
+      player.querySelector('[data-film="inicio"]').onclick = () => {
+        v.currentTime = 0;
+        if (v.paused) { state(false); play(); }
+      };
+      slow.onclick = () => {
+        const rate = v.playbackRate === 1 ? .5 : 1;
+        v.playbackRate = rate;
+        slow.textContent = rate === 1 ? '1×' : '½×';
+        slow.setAttribute('aria-pressed', String(rate !== 1));
+      };
       // tacto.js trata play() como audio, aunque la película esté silenciada.
-      retry.onclick = () => { K.tacto?.play('game'); play(); };
+      retry.onclick = () => { K.tacto?.play('game'); state(false); play(); };
       const visibility = () => {
         if (document.hidden) { ++attempt; clearTimeout(timer); v.pause(); }
-        else if (v.paused && retry.hidden) play();
+        else if (!stopped && v.paused && retry.hidden) play();
       };
       document.addEventListener('visibilitychange', visibility);
       // Al cerrar se libera el decodificador y se evita que una promesa tardía lo reactive.
