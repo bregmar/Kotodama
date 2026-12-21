@@ -52,3 +52,17 @@
   .rj-logo { align-self: center; }
   .rj-btns { align-self: flex-end; width: min(380px, 40vw); margin-right: 3vw; }
 }
+
+/* Vigilias del epílogo */
+.rj-vigils .rj-panel, .rj-panel:has(.rj-vow) { box-sizing: border-box; }
+.rj-vigils .rj-vigil { display: grid; grid-template-columns: 60px 1fr; gap: 12px; align-items: center; padding: 14px; background: radial-gradient(ellipse at 0 50%, #704452, transparent 72%), #28172f; }
+.rj-vigils .rj-vigil:nth-of-type(2) { background: radial-gradient(ellipse at 0 50%, #246377, transparent 72%), #18203a; }
+.rj-vigils .rj-vigil:nth-of-type(3) { background: radial-gradient(ellipse at 0 50%, #904527, transparent 72%), #321628; }
+.rj-vigil strong { display: grid; place-items: center; aspect-ratio: 1; border-radius: 50%; border: 3px double #ffc96d; background: #140c24aa; color: #ffe7a0; font: 32px serif; }
+.rj-vigil span { display: grid; gap: 4px; }
+.rj-vigil em { font-weight: bold; font-style: normal; font-size: 13px; color: #ffdb85; }
+.rj-vigil:disabled { filter: saturate(.25); cursor: default; }
+.rj-vow canvas { width: min(100%, 41vh); image-rendering: pixelated; border-radius: 5px; background: #100925; }
+.rj-vow b { color: #ffe8a0; font-size: 14px; }
+.rj-vow small { color: #9deadc; font-size: 15px; }
+.rj-vow p { margin: 10px 0; }
