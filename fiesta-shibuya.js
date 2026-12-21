@@ -380,7 +380,7 @@ const scrambleTower = (R, Gw, B) => { const { x, z, w, d, h } = B;
 // =====================================================================
 // LA PANTALLA GIGANTE: un gatito propio jugando con su ovillo (dibujado en un canvas que se anima)
 // =====================================================================
-const CAT = { st: 0, mode: 'play', t0: 0, throwT: -9 };
+const CAT = { st: 0, mode: 'play', t0: 0, launch: 0 };
 const drawCat = (g, W, H, t) => { // fondo
   const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#ffd6e8'); gr.addColorStop(.6, '#ffeef5'); gr.addColorStop(1, '#fff6e0'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
   // lunares y estrellitas que flotan
@@ -390,14 +390,14 @@ const drawCat = (g, W, H, t) => { // fondo
   const cyc = CAT.mode === 'throw' ? 3 : (t % 9), cx = W * .46, base = H * .87, U = H / 80;
   // ovillo: rueda, el gatito lo golpea con la patita
   let bx, by, bs = 1; const tossing = CAT.mode === 'throw';
-  if (tossing) { const k = clamp((t - CAT.throwT) / 1.2, 0, 1); bx = lerp(W * .7, W * .5, k); by = lerp(base - 10 * U, H * .35, Math.sin(k * Math.PI * .6)) ; bs = 1 + k * 2.6; }
+  if (tossing) { const k = CAT.launch; bx = lerp(W * .7, W * .65, k); by = lerp(base - 10 * U, H * .43, k); bs = 1 + k * .2; }
   else if (cyc < 5) { const q = (cyc % 1.25) / 1.25; bx = W * .68 + Math.sin(cyc * 2.5) * W * .05; by = base - 9 * U - Math.abs(Math.sin(q * Math.PI)) * 16 * U; }
   else { bx = W * .74; by = base - 9 * U; }
-  const swipe = tossing ? Math.sin(clamp((t - CAT.throwT) * 6, 0, Math.PI)) : (cyc < 5 ? Math.max(0, Math.sin(cyc * 5.03)) : 0);
+  const swipe = tossing ? Math.sin(CAT.launch * Math.PI) : (cyc < 5 ? Math.max(0, Math.sin(cyc * 5.03)) : 0);
   const wave = !tossing && cyc >= 6 && cyc < 8.4 ? Math.sin((cyc - 6) * 7) : 0;
   const jump = !tossing && cyc >= 5 && cyc < 6 ? Math.sin((cyc - 5) * Math.PI) * 14 * U : 0;
   // hilo del ovillo
-  g.strokeStyle = '#ff6fa0'; g.lineWidth = 2 * U * .4; g.beginPath(); g.moveTo(bx, by); g.bezierCurveTo(bx - 10 * U, base + 2 * U, W * .3, base + 4 * U, W * .2, base); g.stroke();
+  if (CAT.mode !== 'air') { g.strokeStyle = '#ff6fa0'; g.lineWidth = 2 * U * .4; g.beginPath(); g.moveTo(bx, by); g.bezierCurveTo(bx - 10 * U, base + 2 * U, W * .3, base + 4 * U, W * .2, base); g.stroke(); }
   const cy0 = base - jump;
   // cola (se mueve)
   const tw = Math.sin(t * 3.2) * .5; g.strokeStyle = '#f39a3c'; g.lineCap = 'round'; g.lineWidth = 6 * U; g.beginPath(); g.moveTo(cx - 13 * U, cy0 - 8 * U); g.bezierCurveTo(cx - 30 * U, cy0 - 10 * U, cx - (28 + tw * 6) * U, cy0 - 36 * U, cx - (18 + tw * 12) * U, cy0 - 40 * U); g.stroke();
@@ -436,7 +436,8 @@ const drawCat = (g, W, H, t) => { // fondo
   g.fillStyle = 'rgba(255,120,150,.4)'; [[-1], [1]].forEach(([sd]) => { g.beginPath(); g.ellipse(sd * 12 * U, 4 * U, 3.4 * U, 2 * U, 0, 0, 7); g.fill(); });
   g.restore();
   // ovillo
-  g.save(); g.translate(bx, by); g.rotate(t * 3); g.scale(bs, bs); g.fillStyle = '#ff8fb5'; g.beginPath(); g.arc(0, 0, 7 * U, 0, 7); g.fill(); g.strokeStyle = '#e0587f'; g.lineWidth = 1.2 * U; for (let k = 0; k < 4; k++) { g.beginPath(); g.ellipse(0, 0, 7 * U, (2 + k * 1.4) * U, k * .8, 0, 7); g.stroke(); } g.restore();
+  if (CAT.mode !== 'air') { g.save(); g.translate(bx, by); g.rotate(t * 3); g.scale(bs, bs); g.fillStyle = '#ff8fb5'; g.beginPath(); g.arc(0, 0, 7 * U, 0, 7); g.fill(); g.strokeStyle = '#e0587f'; g.lineWidth = 1.2 * U; for (let k = 0; k < 4; k++) { g.beginPath(); g.ellipse(0, 0, 7 * U, (2 + k * 1.4) * U, k * .8, 0, 7); g.stroke(); } g.restore();
+  }
   // globito «ニャー!» al saludar
   if (wave) { const bx2 = hx + 22 * U, by2 = hy - 30 * U; g.fillStyle = '#fff'; g.strokeStyle = '#ff6fa0'; g.lineWidth = 1.4 * U; g.beginPath(); g.ellipse(bx2, by2, 18 * U, 9 * U, 0, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#ff4f86'; g.font = `900 ${10 * U}px ${JP}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ニャー!', bx2, by2 + U * .5); }
   // franja de texto que corre abajo
@@ -723,16 +724,74 @@ const decor = (st, S, B) => { const TH = T(), s = st.s, X = G.FZ_S2, FX2 = G.FZ_
 // =====================================================================
 const yarn = () => { const TH = T(), t = canvasTex(256, 128, (g) => { g.fillStyle = '#ff8fb5'; g.fillRect(0, 0, 256, 128); g.strokeStyle = '#e0587f'; g.lineWidth = 6; for (let k = 0; k < 18; k++) { g.beginPath(); g.moveTo(0, k * 9); g.bezierCurveTo(80, k * 9 - 20, 170, k * 9 + 26, 256, k * 9); g.stroke(); } });
   const m = new TH.Mesh(new TH.SphereGeometry(.55, 18, 14), new TH.MeshStandardMaterial({ map: t, roughness: .9 })); m.castShadow = true; return m; };
+// Las seis fichas se desprenden del ovillo y se abren en abanico sobre la casilla.
+const pawTrail = st => {
+  const TH = T(), map = canvasTex(128, 128, g => {
+    const disk = (x, y, r, fill) => { g.fillStyle = fill; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+    const glow = g.createRadialGradient(64, 64, 40, 64, 64, 64);
+    glow.addColorStop(0, '#ffb433'); glow.addColorStop(1, '#ff9c2200');
+    disk(64, 64, 64, glow); disk(64, 67, 45, '#cc4937'); disk(64, 62, 45, '#fffada');
+    const gold = g.createLinearGradient(40, 25, 86, 100);
+    gold.addColorStop(0, '#fff79f'); gold.addColorStop(.6, '#ffbb20'); gold.addColorStop(1, '#ff9233');
+    disk(64, 62, 39, gold);
+    for (const [x, y, r] of [[44, 55, 7], [57, 43, 7], [73, 43, 7], [85, 55, 7], [64, 68, 12], [55, 75, 10], [73, 75, 10]]) disk(x, y, r, '#aa3652');
+  });
+  const mat = new TH.SpriteMaterial({ map, transparent: true, depthWrite: false, toneMapped: false });
+  const coins = Array.from({ length: 6 }, (_, i) => {
+    const sprite = new TH.Sprite(mat); sprite.visible = false; st.s.add(sprite);
+    const angle = (i / 5 - .5) * 2.5;
+    return { sprite, dx: Math.sin(angle) * 2.6, dy: 1.1 + Math.cos(angle) * 2.6 };
+  });
+  return {
+    show(arc, b, k, collect) {
+      const u = clamp((k - .68) / .32, 0, 1), fan = u * u * (3 - 2 * u);
+      const radius = 1 - collect ** 3;
+      mat.opacity = clamp(radius * 2, 0, 1);
+      coins.forEach(({ sprite, dx, dy }, i) => {
+        const q = k - (i + 1) * .065;
+        sprite.visible = q > 0; if (!sprite.visible) return;
+        const pos = sprite.position;
+        arc(pos, q);
+        pos.set(lerp(pos.x, b.x + dx * radius, fan), lerp(pos.y, b.y + dy * radius + .5, fan), lerp(pos.z, b.z, fan));
+        sprite.scale.setScalar(Math.min(1, q * 18) * (.84 + fan * .48) * radius);
+      });
+    },
+    free() { coins.forEach(({ sprite }) => st.s.remove(sprite)); map.dispose(); mat.dispose(); }
+  };
+};
 const event = async (i, A, n) => { const S = A.S, p = S.pl[i], st = S.st, SB = S.sby || {}, TH = T(), X = G.FZ_S2;
   if (n.ev === 'gatito') { // el gatito de la pantalla lanza su ovillo fuera de la pantalla; al caer suelta fichas
     await A.banner('<b>¡El gatito de la pantalla gigante juega contigo!</b><small>Golpea su ovillo… ¡y sale volando de la pantalla hacia ti con 6 fichas!</small>', 2100, 'gold');
-    const sc = SB.screen; CAT.mode = 'throw'; CAT.throwT = st.clock ? st.clock.elapsedTime : (performance.now() / 1000); const tt = performance.now();
-    if (sc) { st.look(new TH.Vector3(sc.x * .5 + p.obj.position.x * .5, 3, sc.z * .5 + p.obj.position.z * .5), 16, 9); await A.sleep(900);
-      const y = yarn(), a = new TH.Vector3(sc.x + 1.5, sc.y, sc.z + .4), b = p.obj.position.clone().setY(.55); st.s.add(y);
-      await st.tween(1300, (k) => { y.position.lerpVectors(a, b, k); y.position.y = lerp(a.y, b.y, k) + Math.sin(k * Math.PI) * 4; y.rotation.x = k * 12; y.scale.setScalar(.6 + k * .6); });
-      for (let j = 0; j < 2; j++) await st.tween(260, (k) => { y.position.y = .55 + Math.sin(k * Math.PI) * (.9 - j * .5); });
-      st.burst(y.position.clone().setY(1), ['#ff8fb5', '#ffd21a', '#fff'], 34, { spd: 4 }); st.s.remove(y); y.geometry.dispose(); y.material.map.dispose(); y.material.dispose(); }
-    CAT.mode = 'play'; A.act(p.obj, 'cheer', 1.4); A.addF(i, 6); A.hud(); return; }
+    const sc = SB.screen;
+    if (sc) {
+      CAT.mode = 'throw'; CAT.launch = 0;
+      st.look(new TH.Vector3((sc.x + p.obj.position.x) / 2, 3, (sc.z + p.obj.position.z) / 2), 16, 9);
+      await st.tween(900, k => { CAT.launch = k; });
+      // El último centro del dibujo (65 %, 43 %) pasa al plano de la fachada.
+      CAT.mode = 'air';
+      const y = yarn(), a = new TH.Vector3(sc.x + sc.w * .15, sc.y + sc.h * .07, sc.z + .1), b = p.obj.position.clone().setY(.55);
+      const arc = (pos, k) => {
+        pos.lerpVectors(a, b, k);
+        const wave = Math.sin(Math.PI * k);
+        pos.x += wave * 2.8; pos.y += wave * 3.1;
+      };
+      y.position.copy(a); st.s.add(y);
+      const trail = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? null : pawTrail(st);
+      try {
+        await st.tween(1300, k => {
+          arc(y.position, k); y.rotation.x = k * 12; y.scale.setScalar(lerp(sc.h * 8.4 / 80 / .55, 1.2, k));
+          trail?.show(arc, b, k, 0);
+        });
+        for (let j = 0; j < 2; j++) await st.tween(260, k => {
+          y.position.y = .55 + Math.sin(k * Math.PI) * (.9 - j * .5);
+          trail?.show(arc, b, 1, (j + k) / 2);
+        });
+        st.burst(y.position.clone().setY(1), ['#ff8fb5', '#ffd21a', '#fff'], 34, { spd: 4 });
+      } finally {
+        CAT.mode = 'play'; trail?.free(); st.s.remove(y); y.geometry.dispose(); y.material.map.dispose(); y.material.dispose();
+      }
+    }
+    A.act(p.obj, 'cheer', 1.4); A.addF(i, 6); A.hud(); return; }
   if (n.ev === 'tren') { // llega el tren: te subes y te lleva junto al templo
     await A.banner('<b>¡Llega el tren!</b><small>Te subes de un salto en la estación… ¡y el tren te deja junto al templo del bosque!</small>', 2100, 'gold');
     if (SB.train) { const R = SB.train; R.wait = 0; R.dir = -1; R.z = 12; R.v = 14; R.stopAt = null; }

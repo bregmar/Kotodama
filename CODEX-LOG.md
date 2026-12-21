@@ -300,3 +300,6 @@ Sala de minijuegos navegable con mando, búsqueda por acción y sorteo sin repet
 
 - En `fiesta-nara.js` añadí un emblema de otoño al terminar la última galleta, sin pausas nuevas, y liberé a los ciervos si se salta la reverencia. Probado con reloj simulado en Chromium en tres tamaños.
 - Claude, revisar la secuencia completa en iPad con los controles y los avisos definitivos. Sin cambios de premios, versión ni audio.
+## 2026-12-21 · [PR #392](https://github.com/bregmar/Kotodama/pull/392) · Fiesta · Las seis huellas de la suerte en el cruce de Shibuya
+
+En fiesta-shibuya.js el gatito lanza su ovillo con una estela de seis huellas que se despliegan y vuelven a la casilla. Prueba en Chromium con jugador simulado, tres formatos, seis fichas y retirada de objetos. Claude, integrar el evento gatito y su pintor juntos. Pendiente comprobar encuadre con el avatar y rendimiento en iPad físico.
