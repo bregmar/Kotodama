@@ -142,12 +142,35 @@
   const legend = () => { const f = fam(), ctl = !!f; const it = (gl, t) => `<span class="kmd-it">${gl}<b>${esc(t)}</b></span>`;
     if (!ctl) return it('', 'Arrastra con el dedo para moverte') + it('', 'Pellizca para acercar o alejar');
     return [it(stickG(), 'Moverte'), it(stickG().replace('kmd-g', 'kmd-g kmd-r'), 'Girar (palanca derecha)'), it(g('zl-' + f3()) + g('zr-' + f3()), 'Alejar / Acercar'),
-      it(okG(), 'Siguiente jugador'), it(oneG(3), 'Todo el tablero'), it(bkG() + mapG(), 'Volver')].join(''); };
+      it(okG(), 'Siguiente jugador'), it(oneG(3), G.FZ_MAPA ? 'Casillas' : 'Todo el tablero'), it(bkG() + mapG(), 'Volver')].join(''); };
   const tagsHtml = (s) => s.pl.map((p, i) => `<div class="kmd-tag${i === s.cur ? ' cur' : ''}" data-i="${i}" style="--c:${(G._fzCOLS || [])[i] || '#c33'}"><img src="${G._fzImg ? G._fzImg(p.c) : ''}" alt="">${esc(p.name || '')}${i === s.cur ? '<em>su turno</em>' : ''}</div>`).join('');
 
-  const openMap = (fromPause) => { const s = S(); if (!board(s)) { if (K.toast) K.toast('El mapa se ve en el tablero', 1800); return false; }
+  // La interfaz de consulta y la cámara libre comparten la misma pausa.
+  const cambiarVista = () => {
+    MP.plano = !MP.plano;
+    MP.mapa.mostrar(MP.plano);
+    MP.box.classList.toggle('fm-activo', MP.plano);
+    MP.glide = null;
+    if (!MP.plano) goTo(overview(S()));
+  };
+  // El reloj de la pausa y gamepad.js pueden leer B en el mismo cuadro.
+  // Consumirlo hasta soltar, para que no elija una ruta ni golpee el dado.
+  const soltando = new Map();
+  const consumirCierre = () => {
+    soltando.clear();
+    pads().forEach((gp,k) => {
+      syncHeld(gp,k);
+      const activos = [0,1,2,3,8,9,17].filter(j=>pr(gp.buttons[j]));
+      if (activos.length) soltando.set(gp.index,activos);
+    });
+  };
+  const soltarMapa = () => {
+    MP.mapa?.salir(); MP.mapa = null; MP.plano = false;
+    MP.done?.(); MP.done = null;
+  };
+  const openMap = (fromPause, consulta) => { if (mode === 'map') return false; const s = S(); if (!board(s)) { if (K.toast) K.toast('El mapa se ve en el tablero', 1800); return false; }
     const st = s.st; MP.fromPause = !!fromPause; if (!PZ.paused) snd('in'); PZ.on(); mode = 'map';
-    MP.save = { at: st.camAt.clone(), t: st.camT.clone(), p: st.camP.clone() }; MP.bounds = bounds(s); MP.cur = {};
+    MP.save = { dof: st.dofOff, niebla: st.s.fog?.near, fondo: st.s.fog?.far, at: st.camAt.clone(), t: st.camT.clone(), p: st.camP.clone() }; MP.bounds = bounds(s); MP.cur = {};
     // Abrir desde la vista que se está mostrando, incluso a mitad de un cambio de turno.
     setFrom({ camAt: st._la || st.camAt, camT: st._la ? st.cam.position : st.camP }, MP.cur); MP.sel = -1;
     goTo(overview(s));
@@ -155,8 +178,23 @@
     box.innerHTML = `<div class="kmd-top">MAPA<small>${fam() ? 'El juego está en pausa' : 'El juego está en pausa · toca Volver al terminar'}</small></div><button class="kmd-bk" id="kmdbk">Volver</button><div class="kmd-leg">${legend()}</div>${tagsHtml(s)}`;
     ov.appendChild(box); ov.classList.add('kmd-map-on'); MP.box = box; MP.tags = $$('.kmd-tag', box);
     $('#kmdbk', box).onclick = (e) => { e.stopPropagation(); closeMap(); };
+    const opt = consulta || s.consultaMapa || {};
+    MP.done = opt.done;
+    MP.mapa = G.FZ_MAPA?.crear(s, box, opt, () => closeMap(), cambiarVista, oneG);
+    if (MP.mapa) {
+      const b = document.createElement('button'); b.className = 'fm-regreso';
+      b.innerHTML = oneG(3) + 'Casillas'; b.onclick = cambiarVista; box.appendChild(b);
+      cambiarVista();
+    }
+    st.dofOff = true;
+    if (st.s.fog?.isFog) { st.s.fog.near = 180; st.s.fog.far = 320; }
+    pads().forEach(syncHeld);
     touch(box); st.free = applyCam; MP.last = PZ.rawNow(); kick(); return true; };
-  const closeMap = (toPause) => { const s = S(), st = s && s.st; if (st) { st.free = null; if (MP.save) { st.camAt.copy(MP.save.at); st.camT.copy(MP.save.t); st.camP.copy(MP.save.p); } }
+  const closeMap = (toPause) => { const s = S(), st = s && s.st; if (st) { st.free = null; if (MP.save) {
+      st.dofOff = MP.save.dof;
+      if (st.s.fog?.isFog) { st.s.fog.near = MP.save.niebla; st.s.fog.far = MP.save.fondo; }
+      st.camAt.copy(MP.save.at); st.camT.copy(MP.save.t); st.camP.copy(MP.save.p); } }
+    consumirCierre(); soltarMapa();
     if (MP.box) MP.box.remove(); MP.box = null; MP.tags = []; mode = null; { const ov = $('#fzov'); if (ov) ov.classList.remove('kmd-map-on'); }
     if (toPause || MP.fromPause) { openPause(); return; } PZ.off(); snd('out'); };
 
@@ -169,6 +207,23 @@
   const turn = (dy, dt) => { const c = MP.cur; c.yaw += dy; c.tilt = Math.max(.32, Math.min(1.45, c.tilt + dt)); if (MP.glide) { MP.glide.yaw = c.yaw; MP.glide.tilt = c.tilt; } };
 
   const mapFrame = (dt) => { const s = S(); if (!s || !s.st || !MP.cur) return closeMap();
+    if (MP.plano) {
+      const objetivo = MP.mapa.actualizar();
+      if (objetivo) {
+        // El tablero está parado. Una vez asentado basta con actualizar la
+        // selección SVG, sin redibujar toda la escena con cada toque.
+        const ahora = PZ.rawNow();
+        if (MP.cur !== objetivo) MP.repintar = 3;
+        MP.cur = objetivo;
+        if (MP.repintar > 0 || ahora - MP.pintado > 1000) {
+          MP.repintar = Math.max(0, MP.repintar-1);
+          MP.pintado = ahora;
+          PZ.step(s.st.loop);
+        }
+        return;
+      }
+      cambiarVista();
+    }
     const c = MP.cur, gl = MP.glide;
     if (gl) {
       // Avanzar sobre una curva de tiempo, incluso si solo cambia el ángulo.
@@ -194,14 +249,21 @@
 
   // dedo: arrastrar mueve, pellizcar acerca; rueda del ratón también
   const touch = (el) => { const pts = new Map(); let pd = 0;
-    el.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; pts.set(e.pointerId, [e.clientX, e.clientY]); try { el.setPointerCapture(e.pointerId); } catch (_) { } if (pts.size === 2) { const [a, b] = [...pts.values()]; pd = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
+    el.addEventListener('pointerdown', (e) => { if (MP.plano || e.target.closest('button')) return; pts.set(e.pointerId, [e.clientX, e.clientY]); try { el.setPointerCapture(e.pointerId); } catch (_) { } if (pts.size === 2) { const [a, b] = [...pts.values()]; pd = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
     el.addEventListener('pointermove', (e) => { if (!pts.has(e.pointerId) || !MP.cur) return; const p0 = pts.get(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); const H = el.clientHeight || innerHeight;
       if (pts.size === 1) pan(-(e.clientX - p0[0]) / H * 1.1, (e.clientY - p0[1]) / H * 1.1 / Math.max(.35, Math.sin(MP.cur.tilt)));
       else { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pd) zoom(pd / d); pd = d; } });
     const up = (e) => { pts.delete(e.pointerId); pd = 0; }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-    el.addEventListener('wheel', (e) => { e.preventDefault(); zoom(e.deltaY > 0 ? 1.1 : .91); }, { passive: false }); };
+    el.addEventListener('wheel', (e) => { e.preventDefault(); if (MP.plano) return; zoom(e.deltaY > 0 ? 1.1 : .91); }, { passive: false }); };
 
   const mapPad = (gp, e, dt) => { const A = gp.axes, B = gp.buttons; const dz = (x) => Math.abs(x) < .16 ? 0 : (x - Math.sign(x) * .16) / .84;
+    if (MP.mapa && e(3)) { cambiarVista(); return; }
+    if (MP.plano) {
+      if (e(BK(gp)) || BTN_MAP.some(e)) return closeMap();
+      if (e(BTN_PAUSE)) return closeMap(true);
+      MP.mapa.pad(gp, e, PZ.rawNow());
+      return;
+    }
     let lx = dz(A[0] || 0), ly = dz(A[1] || 0); if (pr(B[14])) lx = -1; if (pr(B[15])) lx = 1; if (pr(B[12])) ly = -1; if (pr(B[13])) ly = 1;
     if (lx || ly) pan(lx * dt * 1.15, -ly * dt * 1.15);
     const rx = dz(A[2] || 0), ry = dz(A[3] || 0); if (rx || ry) turn(-rx * dt * 2.2, ry * dt * 1.4);
@@ -238,7 +300,7 @@
   const openPause = () => { if (!inGame()) return false; if (!PZ.paused) snd('in'); PZ.on(); mode = 'pause'; askExit = false; pzSel = 0;
     if (!PB) { PB = document.createElement('div'); PB.id = 'kmdpz'; document.body.appendChild(PB); PB.addEventListener('pointerdown', (e) => e.stopPropagation()); }
     drawPause(); kick(); return true; };
-  const closePause = (resume = true) => { if (PB) { PB.remove(); PB = null; } mode = null; if (resume) { PZ.off(); snd('out'); } };
+  const closePause = (resume = true) => { if (PB) { PB.remove(); PB = null; } mode = null; if (resume) { consumirCierre(); PZ.off(); snd('out'); } };
   const pick = (k) => { if (k === 'go') return closePause();
     if (k === 'map') { closePause(false); if (!openMap(true)) PZ.off(); return; }
     if (k === 'mus') { K.MUS.set(!K.MUS.on); drawPause(); return; }
@@ -254,10 +316,10 @@
   // ---------- bucle propio (sigue aunque el juego esté en pausa) ----------
   const kick = () => { if (loopOn) return; loopOn = true; MP.last = PZ.rawNow(); PZ.raf(tick); };
   const tick = () => { if (!mode) { loopOn = false; return; } const now = PZ.rawNow(), dt = Math.min(.05, (now - MP.last) / 1000); MP.last = now;
-    if (!inGame()) { if (mode === 'map') { if (MP.box) MP.box.remove(); MP.box = null; } closePause(false); mode = null; PZ.off(); loopOn = false; return; }
+    if (!inGame()) { if (mode === 'map') { soltarMapa(); if (MP.box) MP.box.remove(); MP.box = null; } closePause(false); mode = null; PZ.off(); loopOn = false; return; }
     const controllers = pads(), leader = G.GP && G.GP.activePad(controllers);
     controllers.forEach((gp, k) => { const h = held[k] || (held[k] = {}); const e = (j) => { const p = pr(gp.buttons[j]), was = h[j]; h[j] = p; return p && !was; };
-      try { if (mode === 'map') mapPad(gp, e, dt); else if (mode === 'pause' && (!leader || gp === leader)) pausePad(gp, e); } catch (er) { console.error(er); }
+      try { if (mode === 'map' && (!MP.plano || !leader || gp === leader)) mapPad(gp, e, dt); else if (mode === 'pause' && (!leader || gp === leader)) pausePad(gp, e); } catch (er) { console.error(er); }
       for (let j = 0; j < gp.buttons.length; j++) h[j] = pr(gp.buttons[j]); });
     if (mode === 'map') mapFrame(dt);
     if (mode) PZ.raf(tick); else loopOn = false; };
@@ -269,6 +331,11 @@
     busy: () => !!mode,
     pad(gp, k) { if (mode) return true; // bordes con su propia memoria (la de gamepad.js no sabe que aquí se cerró algo con ese mismo botón)
       const h = held[k] || (held[k] = {}), e = (j) => { const p = pr(gp.buttons[j]), was = h[j]; h[j] = p; return p && !was; };
+      const previos = soltando.get(gp.index);
+      if (previos) {
+        if (previos.some(j=>pr(gp.buttons[j]))) { syncHeld(gp,k); return true; }
+        soltando.delete(gp.index);
+      }
       const m = BTN_MAP.map(e).some(Boolean), z = e(BTN_PAUSE); if (!inGame()) return false;
       if (m && board(S())) { syncHeld(gp, k); openMap(false); return true; }
       if (z) { syncHeld(gp, k); openPause(); return true; }

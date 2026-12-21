@@ -82,6 +82,17 @@ const texInit = () => {
   LEAF = canvasTex(64, 64, (g) => { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(32, 4); g.quadraticCurveTo(62, 32, 32, 60); g.quadraticCurveTo(2, 32, 32, 4); g.fill(); });
   SHADOW = canvasTex(128, 128, (g) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(0,0,0,.55)'); r.addColorStop(.6, 'rgba(0,0,0,.22)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
 };
+// Una descarga pendiente en Safari no debe retener la entrada o el relevo.
+// El modelo pertenece a la caché compartida, incluso si llega más tarde.
+const conPlazo = async (recurso, ms) => {
+  let timer;
+  try {
+    return await Promise.race([recurso, new Promise(resolve => {
+      timer = setTimeout(() => resolve(null), ms);
+    })]);
+  } catch (_) { return null; }
+  finally { clearTimeout(timer); }
+};
 const loadTex = (url) => new Promise((res) => { new (T().TextureLoader)().load(url, (t) => { t.colorSpace = T().SRGBColorSpace; t.anisotropy = 4; res(t); }, undefined, () => res(null)); });
 const typeColor = (t) => (A.TYPES[t] || { c: '#ffd45a' }).c;
 
@@ -178,13 +189,38 @@ A.Scene = class {
     if (this.dead) return; requestAnimationFrame(this.loop);
     const t = (now - this.t0) / 1000;
     const dt = Math.max(0, (now - (this.lastFrame ?? this.t0)) / 1000); this.lastFrame = now;
-    this.tweens = this.tweens.filter(tw => { const k = Math.max(0, Math.min(1, (now - tw.t0) / tw.ms)); tw.fn(tw.e(k), k); if (k >= 1) { tw.res(); return false; } return true; });
-    this.fx = this.fx.filter(f => { const alive = f.update(now); if (!alive) { this.s.remove(f.obj); f.obj.traverse && f.obj.traverse(o => { o.geometry && o.geometry.dispose(); o.material && o.material.dispose && o.material.dispose(); }); } return alive; });
+    // Procesar solo la cola inicial. Un callback puede iniciar otra animación
+    // cuya promesa se perdía al sustituir la cola por el resultado de filter().
+    const pendientes = this.tweens, efectos = this.fx;
+    this.tweens = [];
+    for (const tw of pendientes) {
+      const k = tw.ms > 0 ? Math.max(0, Math.min(1, (now - tw.t0) / tw.ms)) : 1;
+      try {
+        tw.fn(tw.e(k), k);
+        if (k < 1) { this.tweens.push(tw); continue; }
+      } catch (err) { window.kLogErr?.(err, 'arena-animacion'); }
+      tw.res();
+    }
+    this.fx = [];
+    for (const f of efectos) {
+      try { if (f.update(now)) { this.fx.push(f); continue; } }
+      catch (err) { window.kLogErr?.(err, 'arena-efecto'); }
+      try {
+        this.s.remove(f.obj);
+        f.obj.traverse?.(o => {
+          if (!o.isSprite) o.geometry?.dispose();
+          o.material?.dispose?.();
+        });
+      } catch (err) { window.kLogErr?.(err, 'arena-retirar-efecto'); }
+    }
     this.mons.forEach((m, i) => {
       if (!m || m.gone) return;
       const tired = m.mood != null && m.mood < .3;
       m.fatigue += ((tired ? 1 : 0) - m.fatigue) * (1 - Math.exp(-6 * dt));
-      if (m.cara) m.cara.tick(dt, tired ? 'sad' : null);
+      if (m.cara) {
+        try { m.cara.tick(dt, tired ? 'sad' : null); }
+        catch (err) { m.cara = null; window.kLogErr?.(err, 'arena-gesto'); }
+      }
       // El peso se apoya en el suelo. Al iniciar una acción cede el movimiento de reposo.
       const lift = m.baseY + (m.dy || 0);
       const idle = 1 / (1 + 8 * Math.abs(m.lean || 0) + 4 * Math.abs(m.sq || 0) + Math.abs(lift));
@@ -289,19 +325,42 @@ A.Scene = class {
   async setMon(i, c, opt = {}) {
     const TH = T(), old = this.mons[i];
     if (old) { this.s.remove(old.g); }
-    const glb = K.glbFor ? await K.glbFor(A.img(c)).catch(() => null) : null;
-    const tex = glb ? null : await loadTex(A.img(c)); if (this.dead) return;
+    const glb = K.glbFor ? await conPlazo(K.glbFor(A.img(c)), 4500) : null;
+    if (this.dead) return;
+    const tex = glb ? null : await conPlazo(loadTex(A.img(c)), 2500);
+    if (this.dead) { tex?.dispose(); return; }
     const g = new TH.Group(); g.position.copy(this.P[i]);
     const h = (i === 0 ? 2.3 : 2.6) + c.f * .38 + (c.f === 5 ? .3 : 0) + (c.big ? .8 : 0);
     let spr, w, gl = null;
     if (glb) { // modelo 3D real: normalizado a altura 1, pies en el suelo, mirando hacia el rival
       const mdl = glb.clone(true); mdl.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o._c0 = o.material.color.clone(); o.castShadow = true; } });
-      const ak = (/arena\/([a-z]+\d)\.webp/.exec(A.img(c)) || [])[1], cara = ak && K.CARA ? await K.CARA.arena(ak, mdl).catch(() => null) : null; if (this.dead) return; // caras: parpadeo y gestos (caras.js)
+      const ak = (/arena\/([a-z]+\d)\.webp/.exec(A.img(c)) || [])[1];
+      const datos = ak && K.CARA?.on && await conPlazo(K.CARA.load('arena'), 1200);
+      if (this.dead) return;
+      const cara = datos ? await K.CARA.arena(ak, mdl).catch(() => null) : null;
+      if (this.dead) return;
       const bx = new TH.Box3().setFromObject(mdl), sz = new TH.Vector3(), ct = new TH.Vector3(); bx.getSize(sz); bx.getCenter(ct);
       const k = 1 / (sz.y || 1); mdl.scale.setScalar(k); mdl.position.set(-ct.x * k, -bx.min.y * k, -ct.z * k);
       const pv = new TH.Group(); pv.rotation.y = -Math.PI / 2 - (glb.userData.yaw || 0); pv.add(mdl); spr = new TH.Group(); spr.add(pv); g.add(spr);
-      const mats = []; mdl.traverse(o => { if (o.isMesh) mats.push(o); });
-      let op = 1; spr.material = { get opacity() { return op; }, set opacity(v) { op = v; mats.forEach(o => { o.material.opacity = v; }); }, color: { setRGB: (r, gg, b) => mats.forEach(o => o.material.color.setRGB(o._c0.r * r, o._c0.g * gg, o._c0.b * b)) } };
+      // La cara se añade después de clonar el cuerpo. Sus ojos y reflejos
+      // acompañan el fundido, pero solo el cuerpo tiene un color de impacto.
+      const mats = [], cuerpo = [];
+      mdl.traverse(o => {
+        if (!o.isMesh) return;
+        mats.push(o.material);
+        if (o._c0) cuerpo.push(o);
+      });
+      let op = 1;
+      spr.material = {
+        get opacity() { return op; },
+        set opacity(v) { op = v; for (const mat of mats) mat.opacity = v; },
+        color: { setRGB(r, g, b) {
+          for (const o of cuerpo) {
+            const c = o._c0;
+            o.material.color.setRGB(c.r * r, c.g * g, c.b * b);
+          }
+        } }
+      };
       w = h * Math.max(.6, Math.min(1.4, Math.max(sz.x, sz.z) / (sz.y || 1))); gl = { sx: h, sz: h, face: this.faceTo(i), cara };
       gl.pivot = pv;
       gl.frameBox = [];
@@ -311,7 +370,7 @@ A.Scene = class {
       spr.scale.set(h, h, h);
     } else {
       const ar = tex ? tex.image.width / tex.image.height : 1; w = h * ar;
-      spr = new TH.Sprite(new TH.SpriteMaterial({ map: tex, transparent: true, alphaTest: .05 }));
+      spr = new TH.Sprite(new TH.SpriteMaterial({ map: tex || crest(A.sp(c.sp).t), transparent: true, alphaTest: .05 }));
       spr.center.set(.5, .03); spr.scale.set(w, h, 1); g.add(spr);
     }
     const sh = new TH.Mesh(new TH.PlaneGeometry(w * 1.1, w * .55), new TH.MeshBasicMaterial({ map: SHADOW, transparent: true, depthWrite: false }));
@@ -564,7 +623,14 @@ A.Scene = class {
       ground.copy(to).setY(0);
     }
     const own = id && FX[id];
-    if (own) await own(this, from, to, ground, me, tg, big);
+    if (own) {
+      try { await own(this, from, to, ground, me, tg, big); }
+      catch (err) {
+        window.kLogErr?.(err, 'arena-poder-' + id);
+        // El daño lo calcula el combate una sola vez al volver de attack().
+        this.burst(to, col, 12);
+      }
+    }
     else switch (type) {
       case 'agua': this.snd('water'); await this.projectile(from, to, col, sz, 420, 1.4, n); this.spiral(ground, '#bfe8ff', big ? 120 : 60, big ? 5 : 3, 900); this.burst(to, '#9fd8ff', big ? 90 : 45, { spd: 7, up: 1, size: .5 }); this.shockRing(ground, col, big ? 9 : 5); break;
       case 'fuego': this.snd('fire'); await this.projectile(from, to, '#ff7a2e', sz, 400, 1, n); this.burst(to, '#ffb347', big ? 120 : 60, { spd: 8, up: 2, size: .6 }); this.burst(to, '#ff3d1f', big ? 60 : 30, { spd: 4, grav: -2, life: 1300, size: .5 }); this.glowAt(to, '#ff8a3d', big ? 8 : 5, 600); this.flash('#ff7a2e', big ? 8 : 5); break;

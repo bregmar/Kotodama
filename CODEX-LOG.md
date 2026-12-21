@@ -4,6 +4,12 @@
 
 Dibujé siete sellos para el Golpe Final y ajusté carga, apoyo, recuperación, esquiva y cámara de Arena. Probé 376 respuestas de ataque y 56 remates simulados. Claude, mantener las ventanas de acción actuales y comprobar en iPad con mandos, especialmente siluetas anchas y rendimiento sostenido.
 
+## 2026-12-21 · [PR #607](https://github.com/bregmar/Kotodama/pull/607) · Arena · Evita el bloqueo al golpear a Eulo y a otras criaturas con gestos
+
+Corregí en `arena3d.js` el bloqueo observado al golpear a Eulo. El destello usa el color original del cuerpo y los gestos mantienen sus colores. Verifiqué golpe y defensa en 80 variantes, y la vuelta al menú en tres tamaños de pantalla. Hay capturas antes y después en el PR.
+
+Claude, al autorizarse la publicación, incluye este cambio junto con #605. En iPad físico, comprobar que después de golpear a Eulo con las caras activas vuelven los botones y que se puede terminar el duelo y regresar a Arena.
+
 ## 2026-12-21 · [PR #456](https://github.com/bregmar/Kotodama/pull/456) · Arena · Limitar la carga de píxeles en iPad grande y al rotar
 
 Limité los píxeles de Arena con un solo cambio de búfer y ajusté la escala de las partículas. Claude, compatible en la prueba temporal con #443 y #452. Pendiente validar FPS reales y nitidez en iPad grande.
@@ -1049,3 +1055,100 @@ Con autorización expresa para publicar solo Fiesta, se integran #565, #566, #56
 Seguimiento de #565 en Chromium con cuatro participantes automáticos en Kinkaku-ji. Con animación y con movimiento reducido se completaron 25 rondas, 25 podios y 150 autoguardados por partida. Reloj acelerado, sin sonido, con dibujo del tablero limitado a la captura de la ronda 16. En otra comprobación con los cambios de Fiesta combinados, cuatro podios animados conservaron los 49 manejadores de materiales y dejaron cero al salir.
 
 Claude, verifica una partida de 25 rondas en iPad físico con mando Bluetooth, audio y renderizado continuo. Aún no se ha identificado la causa exacta del cierre. Los cambios de casas #570, cruceta #575 y los PR del resto del RPG quedan para otra publicación.
+
+## 2026-12-21 · [PR #589](https://github.com/bregmar/Kotodama/pull/589) · Fiesta · Aprende a preparar matcha con cuatro pasos visibles y utensilios grandes
+
+- `fiesta-minis-matcha.js` amplía cuenco, cucharón, chorro, cuchara y batidor, con cámara elevada, guía por paso y medidor por jugador. Calentar requiere diez toques. El agua cae sola y se para con un toque en verde. Se puede reintentar la cucharada y corregir el lado al batir.
+- `fiesta-como.js`, `gamepad-ayuda.js` y `img/fiesta/clips/g-matcha-v2.mp4` explican la misma secuencia. Probado en Chromium a 1180×820, 820×1180 y 390×844 con entradas táctiles y con cuatro mandos simulados. Capturas en el PR.
+- Para Claude queda integrar el módulo, ambas ayudas y el clip juntos. Pendiente de confirmar ritmo, audio y mandos Bluetooth en iPad físico. No se ha cambiado la versión ni el service worker.
+
+## 2026-12-21 · [PR #590](https://github.com/bregmar/Kotodama/pull/590) · Fiesta · Tablero completo y nítido con cruceta, palanca y peajes visibles
+
+En fiesta-mapa.js, fiesta-mando.js, fiesta.js, fiesta-live.js, games.css e index.html unifiqué el plano nítido del dado y los cruces con el del mando. La cruceta y palanca recorren vecinos con sentido, precios, saldo, cierres y pasos. Conservé la cámara libre. Corregí la marea en reversa y la doble lectura al salir.
+
+Claude, rama sobre v409. Verificados los 10 grafos, 6.986 centros de casilla en Chromium y vuelta al dado y al cruce sin mover ficha ni pagar. Pendientes iPad físico, control remoto en red y Bluetooth. El RPG se revisa por separado en [la galería y nota de integración](https://github.com/bregmar/Kotodama/blob/5ec28b1373037ebb7d43335b4c141aa482d99fea/Galeria.md).
+
+## 2026-12-21 · [PR #591](https://github.com/bregmar/Kotodama/pull/591) · Fiesta · Hakuryū se sumerge en el Onsen y cada toalla sigue a su personaje
+
+- Ajusté en `fiesta-minis7.js` la altura de baño, la forma de la toalla y su apoyo en la malla. En `fiesta-hakuryu.js` el accesorio usa la base rígida de la cabeza. El dragón queda dentro del agua hasta que le toca saltar.
+- Probé las tres rondas en Chromium, tres tamaños y las dos clases de animación. El PR contiene capturas de espera, salto, orilla, regreso y cierre.
+- Pendiente para Claude — integrar ambos archivos y validar el Onsen en iPad físico, incluida la vuelta al tablero. Sin publicación ni cambio de versión.
+
+## 2026-12-21 · [PR #592](https://github.com/bregmar/Kotodama/pull/592) · Fiesta · Elimina las manchas blancas bajo los personajes al formar equipos
+
+- Sustituí los recortes de los 18 jugables y Tanuki en la formación de equipos por imágenes de sus propios modelos 3D renderizados con fondo transparente. En `fiesta-equipos.js` y `fiesta-equipos.css` ajusté la sombra, el espacio para cada figura y la adaptación al girar la pantalla.
+- Verifiqué la combinación Kitsune, Nekomata y Ryūjin frente a Hakuryū, el reparto completo, las formaciones de uno a tres por lado, la transparencia entre las patas, el cierre y el respaldo de imagen en Chromium. Capturas de iPad e iPhone en el PR.
+- Para Claude queda integrar la carpeta `img/fiesta/equipos/` junto a la previa que reutiliza estos retratos, conservar las instrucciones de Ninja en el mismo JS y probar Safari en iPad físico, también sin conexión tras descargar las imágenes. Versión sin cambios.
+
+## 2026-12-21 · [PR #593](https://github.com/bregmar/Kotodama/pull/593) · Fiesta · Ninjas en el Castillo en 15 segundos, con capturas definitivas y rivales que avanzan
+
+- En `fiesta-eq-ninja.js` el equipo ninja necesita una llegada en 15 segundos. El foco atrapa tras 0,24 s, el destello atraviesa el humo y elimina al instante. No hay reapariciones. La CPU avanza aunque el foco se quede sobre la meta. Actualizados el patio, el guardia, los indicadores y el encuadre.
+- `fiesta-equipos.js` actualiza la ayuda de Ninjas. `fiesta-previa.js` admite la demostración específica `img/fiesta/clips/e-ninja-v2.mp4`. Se comprobaron los dos tamaños de equipo, tres pantallas y 3.600 recorridos sin bloqueos.
+- Claude, conserva `capturaUnica` y `M.clip` al integrar la guía por roles y el resto de las mejoras de equipos. Pendiente validar en iPad con mando físico. Sin cambios de versión ni caché.
+
+## 2026-12-21 · [PR #594](https://github.com/bregmar/Kotodama/pull/594) · Fiesta · Kanabō sin temblores al correr ni bloqueos de la mira
+
+En fiesta-eq-kanabo.js sustituí las decisiones por fotograma por objetivos de carrera y puntería estables. Ajusté la recuperación al borde, la reacción al aviso y el aterrizaje al salir de la plaza. En 1.000 partidas simuladas por versión el mayor intervalo de estancamiento al correr pasó de 26,43 s a 0,17 s.
+
+Claude, integrar la jugabilidad de Kanabō junto a los PR separados del panel y el vídeo. Se probaron 2 contra 1 y 3 contra 1, entradas de ambos bandos y capturas en Chromium. Pendiente validar dificultad, fluidez y mando Bluetooth en iPad físico. Versión sin tocar.
+
+## 2026-12-21 · [PR #595](https://github.com/bregmar/Kotodama/pull/595) · Fiesta · Protege al Daruma sin pasos en falso ni cambios de puntería constantes en 2 contra 1 y 3 contra 1
+
+En `fiesta-eq-daruma.js` los lanzadores completan el paso y el gesto, el guardián mantiene un objetivo visible y la ráfaga hace un solo barrido. Igualé el tiempo de vuelo hasta el abanico entre orientaciones. Comparé 2160 partidas de CPU por versión y otras 2880 con entradas programadas. En Chromium probé los dos bandos y el regreso al tablero. Claude, integrar de forma independiente de la guía. Pendiente validar la dificultad con niños y varios mandos en iPad físico.
+
+## 2026-12-21 · [PR #596](https://github.com/bregmar/Kotodama/pull/596) · Fiesta · Dos golpes para aprender a esquivar al Gigante del Kanabō
+
+- Sustituí la demostración de Kanabō por una partida de tres contra uno. El primer acercamiento muestra el aviso rojo, el salto de Neko y la onda. El segundo sigue la expulsión de Kappa tras recibir el golpe central. El selector de fiesta-como.js solo cambia para este vídeo versionado.
+- Comprobé las 74 claves, la integración local con #589, la decodificación completa y la previa a tres tamaños, también el inicio manual con movimiento reducido. Los vídeos y comparativas están en el PR.
+- Claude, integrar con la salida suave de #594 que se usó en la grabación. Comprobar la descarga de e-kanabo-v2.mp4 y su bucle en Safari y en la PWA del iPad físico que tuviera guardado el clip anterior.
+
+## 2026-12-21 · [PR #597](https://github.com/bregmar/Kotodama/pull/597) · Fiesta · Fotos e instrucciones por bando en los tres minijuegos de 3 contra 1
+
+- Separé las fotos, los objetivos y los botones de los dos bandos en Kanabō, Daruma y Ninjas, tanto en 3 contra 1 como en 2 contra 1. Cada teléfono recibe su propia guía. Los roles salen de las plazas de la partida.
+- Revisé 168 combinaciones y 600 vistas para teléfono en Chromium, cuatro familias de mando simuladas, botones de práctica y salida, casos de CPU, personajes repetidos y Kemari 2 contra 2. Sin errores de consola.
+- Para Claude, combinar con #589 a #596. Conservar los dos selectores de clips en fiesta-como.js, M.clip en fiesta-previa.js, capturaUnica de #593 y la selección de casillas de #590 en fiesta-live.js. Los cambios de código se combinaron en una prueba local. Conservar todas las entradas de este registro. Faltan Safari, Bluetooth y teléfonos reales. Sin cambio de versión.
+
+## 2026-12-21 · [PR #598](https://github.com/bregmar/Kotodama/pull/598) · Fiesta · Frena la Ruleta del Destino con una pulsación y continúa al recibir el premio
+
+Corregí el freno de la casilla «?» con una pulsación. La ruleta muestra el botón del mando, deja tres segundos para leer el premio y vuelve sola al tablero sin cobrar dos veces. El cierre anticipado y la pausa respetan el turno. Se descarta un premio pendiente si se ha salido de la partida.
+
+Comprobé las cuatro orientaciones de iPad y iPhone en Chromium con mandos simulados y 26 comprobaciones adicionales, sin errores de consola. Pendiente para Claude tras integrar la rama, probar una casilla «?» con Bluetooth en iPad físico, dejar que cierre sola y verificar el saldo. No cambié la versión.
+
+## 2026-12-21 · [PR #599](https://github.com/bregmar/Kotodama/pull/599) · Fiesta · El monje que barre en Nara deja de atravesar el templo
+
+- En `fiesta-nara.js` el barrendero del Tōdai-ji y la linterna pisan un descansillo unido al templo. Añadí un apoyo para las sandalias del monje del sello, aparté al cervatillo de los peldaños y despejé el barrido de la pagoda.
+- Verifiqué los tres monjes animados, la entrega de galletas y el sello en Chromium. Las 62 casillas y 66 conexiones coinciden con v409. El PR incluye capturas antes y después en tres tamaños.
+- Claude, integrar junto a los demás cambios de Fiesta conservando las entradas del registro. Queda probar en Safari de iPad físico y revisar por separado el aviso previo de `TH.FrontSide` al abrir el libro. Sin subir versión.
+
+## 2026-12-21 · [PR #600](https://github.com/bregmar/Kotodama/pull/600) · Fiesta · Dos vasijas para separar fideos y picante en Nagashi Sōmen
+
+- Nagashi Sōmen ahora se juega con dos vasijas y 12 piezas compartidas. Se ve la decisión, el resultado y el total de cada jugador. Los controles admiten pantalla, cruceta y joystick. La ayuda muestra imágenes de los modelos propios y un clip con los cuatro alimentos.
+- Comprobado en Chromium con tres tamaños de referencia, rotación, cuatro puestos, mandos simulados, pausa, vuelta al tablero y 144 partidas de equilibrio. Pendiente probar Safari, Bluetooth y fluidez en iPad físico.
+- Para Claude, integrar junto con los otros PR de Fiesta desde el #589, conservar todas las entradas de este registro y el selector M.clip compartido con el #593. Mantener en la publicación el CSS, las seis imágenes y el MP4 v2. No se modificaron la versión ni el service worker.
+
+## 2026-12-21 · [PR #601](https://github.com/bregmar/Kotodama/pull/601) · Fiesta · Recupera los toques al elegir el dado después de comprarlo
+
+- Corregida en fiesta-final.js la colisión de estilos que impedía tocar los botones de artículos y otras decisiones del tablero. El fallo se reprodujo sin mando en los tres tamaños y se verificó la compra, conservación, consumo y ambos golpes.
+- Para Claude, integrar con los demás PR de Fiesta. Queda probar en Safari de iPad con el mando desconectado, incluida la opción «Saltar» de la ceremonia. Sin cambio de versión.
+
+## 2026-12-21 · [PR #602](https://github.com/bregmar/Kotodama/pull/602) · Fiesta · Conserva el resultado de la última ronda si se interrumpe la ceremonia
+
+- Fiesta guarda el último minijuego ya puntuado y el sorteo de premios. Se puede continuar desde la ceremonia hasta el inicio del pago. Verificados grupo, equipos y reanudación con un solo pago en Chromium.
+- Claude, mantener en fiesta.js los cambios anteriores de mapa y ruleta junto a este. Falta comprobar una interrupción de iPad real durante la última ronda. El cierre físico no se ha reproducido. Sin cambio de versión.
+
+## 2026-12-21 · [PR #603](https://github.com/bregmar/Kotodama/pull/603) · Arena · Recuperar el turno cuando falla un efecto del combate
+
+- Se corrigieron bloqueos en animaciones, carga y lectura del mando en Arena. Verificados 96 turnos simulados y recuperación ante fallos inducidos, incluidas Bola Sombra y Velo Astral.
+- Pendiente para integración y QA en iPad físico. Comprobar el enfrentamiento con Eulo y consultar el registro local si se repite. La causa concreta del incidente original sigue sin confirmarse.
+
+## 2026-12-21 · [PR #604](https://github.com/bregmar/Kotodama/pull/604) · Fiesta · Liberar memoria gráfica al pasar del tablero a los premios
+
+- Liberación del tablero, las sombras, el contexto de retratos y los efectos desactivados. En la clasificación de Kinkaku-ji a 1180 × 820 se pasó de 651 geometrías y 102 texturas a 104 y 50. Salida a cero en tres tamaños.
+- Pendiente para Claude. Integrar junto con #601 y #602 y mantener sus tres entradas del registro. Validar partidas de 10 y 25 rondas en iPad físico, incluido el retorno tras los premios. El origen del cierre en iOS sigue sin confirmarse.
+
+## 2026-12-21 · [PR #605](https://github.com/bregmar/Kotodama/pull/605) · Publicación v411 de Fiesta y Arena
+
+- Integré los PR #589 a #604 y #607 sobre la v410 de #608. La v410 ya se usó para las invitaciones. Actualicé juntos `version.json` y la caché de `sw.js` a v411. El índice conserva las invitaciones y solo añade `fiesta-mapa.js` y `fiesta-somen.css`.
+- Los archivos de invitaciones, consola, Parchís, Dominó y Ajedrez son idénticos a los de #608. En Chromium probé la aceptación de invitaciones en los tres juegos y el rechazo en Parchís con dos perfiles y transporte simulado. La actualización v410 a v411 conservó los datos locales de prueba, la caché multimedia y las 227 referencias del índice.
+- Repetí la compra y el uso táctil del dado, el paso de ronda 10 a premios y salida, tres combates completos contra el búho y el impacto en las 80 variantes con gestos.
+- Para Claude queda validar en iPad físico una partida larga de 10 y 25 rondas, la batalla con Eulo y las invitaciones entre dos dispositivos reales. El origen de los cierres de iOS sigue sin confirmarse. El RPG y los premios de #606 quedan en sus ramas.

@@ -85,7 +85,7 @@ const makeSpot = (ctx, from, c = '#fff4d8') => { const TH = T(), sc = ctx.sc;
 
 // ---------- escenario ----------
 const STAGE_Y = 1.0;
-const buildStage = (st) => { const TH = T(); const sc = st.newScene(); st.setScene(sc); st.orbOn = false; st.post = null;
+const buildStage = (st) => { const TH = T(); const sc = st.newScene(); st.escenaFinal(sc); st.orbOn = false; st.post = null;
   st.camAt.set(0, 2, 0); st.camT.set(0, 4.5, 16); st.camP.copy(st.camT);
   const plaza = new TH.Mesh(new TH.PlaneGeometry(60, 60), new TH.MeshStandardMaterial({ color: 0x6a6458 })); plaza.rotation.x = -Math.PI / 2; plaza.receiveShadow = true; sc.add(plaza);
   const LJ = G.FZ_LUJO; let ctx = LJ && LJ.world(st, sc, 'matsuri', { c: new TH.Vector3(0, 0, 0), back: new TH.Vector3(0, 0, -1), floorCol: '#5c564c', floorKind: 4, parts: 'motes', fuji: 1, fujiTh: .3, pool: 30 });
@@ -134,9 +134,10 @@ const buildStage = (st) => { const TH = T(); const sc = st.newScene(); st.setSce
   return ctx; };
 
 // ---------- capa de pantalla (barras de cine, tarjetas, flash) ----------
+// Solo el cine es transparente al tacto. Los cuadros interactivos del tablero usan .fzq.
 const css = `
 #fzov.fzq-on .fz-hud,#fzov.fzq-on .fz-rc,#fzov.fzq-on .fz-top .fz-tr,#fzov.fzq-on #fzround{opacity:0;pointer-events:none;transition:opacity .4s}
-.fzq{position:absolute;inset:0;z-index:30;pointer-events:none;font-family:'Baloo 2',system-ui,sans-serif;color:#fff;overflow:hidden}
+.fzq-cine{position:absolute;inset:0;z-index:30;pointer-events:none;font-family:'Baloo 2',system-ui,sans-serif;color:#fff;overflow:hidden}
 .fzq-bar{position:absolute;left:0;right:0;height:11vh;background:#000;transition:transform .7s cubic-bezier(.6,0,.2,1)}.fzq-bar.t{top:0;transform:translateY(-100%)}.fzq-bar.b{bottom:0;transform:translateY(100%)}.fzq.bars .fzq-bar{transform:none}
 .fzq-skip{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:calc(11vh + 12px);pointer-events:auto;background:rgba(10,8,20,.55);color:#f6e6c0;border:1px solid rgba(255,212,90,.55);border-radius:999px;padding:6px 16px;font:600 14px 'Baloo 2',system-ui,sans-serif;letter-spacing:.08em;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .fzq-flash{position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,#fff,#fff8 40%,#fff0 75%);opacity:0}.fzq-flash.go{animation:fzqFl .9s ease-out}
@@ -193,7 +194,7 @@ const css = `
 `;
 const addCss = () => { if (!document.head) return; if (document.getElementById('fzq-css')) return; const s = document.createElement('style'); s.id = 'fzq-css'; s.textContent = css; document.head.appendChild(s); };
 
-const layer = (S, ctx) => { addCss(); const ov = document.getElementById('fzov'); ov.classList.add('fzq-on'); const el = document.createElement('div'); el.className = 'fzq';
+const layer = (S, ctx) => { addCss(); const ov = document.getElementById('fzov'); ov.classList.add('fzq-on'); const el = document.createElement('div'); el.className = 'fzq-cine';
   el.innerHTML = '<div class="fzq-flash"></div><div class="fzq-title"></div><div class="fzq-lt"></div><div class="fzq-champ"></div><div class="fzq-bar t"></div><div class="fzq-bar b"></div><button class="fzq-skip">Saltar</button>'; ov.appendChild(el);
   const U = { el, skip: false, tags: [] }; const $ = (q) => el.querySelector(q);
   $('.fzq-skip').onclick = () => { U.skip = true; $('.fzq-skip').remove(); };
@@ -295,7 +296,7 @@ F.awards = async (S, got, apply) => { const st = S.st, TH = T(), FZ = FK(); let 
 };
 
 // ================== GANADOR FINAL ==================
-F.winner = async (S, order) => { const st = S.st, TH = T(), FZ = FK(); let ctx = S.finCtx, U;
+F.winner = async (S, order) => { const st = S.st, TH = T(), FZ = FK(); let ctx = S.finCtx, U, cfI;
   try {
     if (!ctx || st.s !== ctx.sc) { await (FZ.wipe ? FZ.wipe(() => { ctx = buildStage(st); }, '') : null); if (!ctx || st.s !== ctx.sc) ctx = buildStage(st); ctx.st = st; S.finCtx = ctx; }
     U = layer(S, ctx); const mons = await cast(S, ctx), n = mons.length; mons.forEach(m => { m.visible = false; });
@@ -340,7 +341,11 @@ F.winner = async (S, order) => { const st = S.st, TH = T(), FZ = FK(); let ctx =
     if (K.MUS && K.MUS.on && K.sfx.on) K.MUS.jingle('final', .95); else SND.fanfare(.15); U.champ(esc(w.name), `<span class="fzq-seal">印</span>${w.lan} sellos <span class="fzq-coin"></span>${w.f} fichas · ${esc((G.FZ_BOARDS[S.bi] || {}).n || '')}`);
     // toma heroica de abajo y luego vuelta alrededor del campeón con lluvia de confeti y pétalos
     await camTo(st, wp.clone().add(new TH.Vector3(1.2, .4, 6.6)), wp.clone().setY(wp.y + 1.9), U.skip ? 50 : 1100, eOut);
-    const cf = () => { st.confetti && st.confetti(wp.clone().setY(wp.y + 4.5), LOW() ? 50 : 90); }; cf(); const cfI = setInterval(() => { if (S.finCtx === ctx && st.s === ctx.sc) cf(); }, 1500);
+    const cf = () => { st.confetti && st.confetti(wp.clone().setY(wp.y + 4.5), LOW() ? 50 : 90); }; cf();
+    cfI = setInterval(() => {
+      if (st.dead || S.finCtx !== ctx || st.s !== ctx.sc) { clearInterval(cfI); return; }
+      cf();
+    }, 1500);
     act(wm, 'dance', 11); await U.wait(1900); U.champ(null);
     const c = wp.clone().setY(wp.y + .95), R = 4.65; await orbit(st, c, R, 1.4, -.84, U.skip ? 60 : 3200, wm); await orbit(st, c, R, 1.4, .84, U.skip ? 60 : 4200, wm); // vuelta por delante (atrás está el biombo)
     clearInterval(cfI); pil.c.visible = false;
@@ -351,7 +356,7 @@ F.winner = async (S, order) => { const st = S.st, TH = T(), FZ = FK(); let ctx =
     let a = 0; ctx.upd((t, dt) => { if (ctx.idle) { a += dt * .25; const yw = Math.sin(a) * .5; st.camP.set(Math.sin(yw) * (wide + 1), 4 + Math.sin(a * 1.7) * .4, Math.cos(yw) * (wide + 1)); st.camT.copy(st.camP); st.camAt.set(0, 2.4, 0); } }); ctx.idle = true;
     U.bars(false);
   } catch (e) { console.error('final winner', e); }
-  finally { if (U) { const el = U.el; el.querySelector('.fzq-skip') && el.querySelector('.fzq-skip').remove(); F._U = U; } }
+  finally { clearInterval(cfI); if (U) { const el = U.el; el.querySelector('.fzq-skip') && el.querySelector('.fzq-skip').remove(); F._U = U; } }
 };
 addCss();
 F.end = () => { if (F._U) { F._U.done(); F._U = null; } };

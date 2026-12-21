@@ -137,8 +137,17 @@ const stall = () => { const TH = T(), FX2 = G.FZ_FX2, B = FX2.B(), w = 2.3, d = 
   const post = new TH.Mesh(new TH.BoxGeometry(.08, .5, .08), new TH.MeshStandardMaterial({ color: 0x5a3a22 })); post.position.set(-w / 2 - .35, .15, d / 2 - .1); g.add(post);
   g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return g; };
 // Daibutsuden: el salón del Gran Buda (madera oscura, paredes blancas, dos techos, karahafu dorado al frente y shibi de oro)
+// Descansillo a la altura del segundo escalón, en coordenadas del templo.
+const atrio = { x: -4.15, z: 5.55, y: .36, ancho: 4.1, fondo: 1.7 };
+const monjePagoda = { x: 14, z: 2 };
 const daibutsuden = () => { const TH = T(), FX2 = G.FZ_FX2, B = FX2.B(), W = 10.5, D = 7.4, wood = 0x4a3426, roof = 0x3b3a3e, gold = 0xe8b72e;
   FX2.podium(B, W + 2, D + 2, .9, { col: 0xb5ad9c, sw: 4.2 });
+  const { x, z, y: nivel, ancho, fondo } = atrio;
+  B.add('box', x, nivel - .36, z, ancho, .56, fondo, 0x8f8677);
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 2; j++) {
+    B.add('box', x + (i - 2) * ancho / 5, nivel - .04, z + (j - .5) * fondo / 2,
+      ancho / 5 - .012, .08, fondo / 2 - .012, (i + j) % 2 ? 0xc8bba5 : 0xb5ad9c);
+  }
   FX2.body(B, W, D, 2.5, .98, { post: wood, beam: wood, wall: 0xf3ecdc, bracket: 0x6b4a32, door: 0xd8c8a6, lattice: 0x4a3426, bay: 1.3, open: true, dark: 0x1e140e });
   let y = .98 + 2.5 + .12; FX2.roof(B, 0, y - .05, 0, W + 2.4, D + 2.4, 1.2, { col: roof, t1: .45, lift: .3 });
   FX2.body(B, W * .86, D * .8, 1.6, y + .3, { post: wood, beam: wood, wall: 0xf3ecdc, bracket: 0x6b4a32, front: false, bay: 1.3 });
@@ -172,11 +181,29 @@ const ukimido = () => { const TH = T(), FX2 = G.FZ_FX2, B = FX2.B(), wood = 0x7a
 // ---------- decoración ----------
 const decor = (st, S, B) => { const TH = T(), X = G.FZ_S2, FX2 = G.FZ_FX2, s = st.s, w = X.W.nara, H = (x, z) => X.H(w, x, z), N = S.nodes; X.seed(731); DEER.length = 0;
   // el Daibutsuden al norte, detrás de la plaza de los venados
-  X.swapTemple(S, daibutsuden()); X.placeTemple(S, w, -.6, -22.4, 0); S.templeObj.scale.setScalar(1.06);
-  { const bl = bronzeLantern(), x = -6.2, z = -18.6; bl.position.set(x, H(x, z), z); bl.scale.setScalar(.8); s.add(bl); }
-  X.life(st, S, w, { area: [-30, 30, -23, 23], grass: 6400, flowers: 300, gcols: [0x6ec24a, 0x7fcf52, 0x5aae3a, 0x96d45a, 0xa8c84e], fcols: [0xffffff, 0xffd23a, 0xffb7d0, 0xf5a623], bf: 8, birds: 8 });
-  X.extras(st, S, w, { npc: [['monk', -4.5, -19, .2], ['v', 16, -11, -2], ['v', -18, 14, 2.4], ['v', 6, 17, 3], ['monk', 14, 2, -1.2], ['v', -21, -10.5, 1]] });
+  X.swapTemple(S, daibutsuden()); X.placeTemple(S, w, -.64, -23.45, 0); S.templeObj.scale.setScalar(1.06);
+  // El templo puede retroceder al buscar sitio al monje del sello. La
+  // linterna y quien barre viajan con él y pisan la misma losa.
+  const bl = bronzeLantern();
+  bl.position.set(atrio.x - 1.3, atrio.y, atrio.z); bl.scale.setScalar(.77); S.templeObj.add(bl);
+  const sinHierba = (x, z) => x > -7.7 && x < -2.65 && z < -16.4 && z > -19 ||
+    Math.hypot(x - monjePagoda.x, z - monjePagoda.z) < .9;
+  X.life(st, S, w, { gtest: (x, z) => !sinHierba(x, z), area: [-30, 30, -23, 23], grass: 6400, flowers: 300, gcols: [0x6ec24a, 0x7fcf52, 0x5aae3a, 0x96d45a, 0xa8c84e], fcols: [0xffffff, 0xffd23a, 0xffb7d0, 0xf5a623], bf: 8, birds: 8 });
+  const barrendero = G.FZ_FX?.npc?.(st, 'monk', atrio.x + .82, atrio.y, atrio.z - .30, .32);
+  if (barrendero) { barrendero.scale.setScalar(.87); S.templeObj.add(barrendero); }
+  // Semillas de la distribución de Nara v409. Cambiar la hierba del atrio
+  // no debería mover visitantes, árboles ni la plataforma de salida.
+  X.seed(324424454);
+  X.extras(st, S, w, { npc: [['v', 16, -11, -2], ['v', -18, 14, 2.4], ['v', 6, 17, 3], ['monk', monjePagoda.x, monjePagoda.z, -1.2], ['v', -21, -10.5, 1]] });
   const R = X.Merge();
+  // La casilla pulida tiene 1,8 de radio. Sus bordes se comían las
+  // sandalias del monje del sello. Darle su propio peldaño y declarar
+  // la altura real al cálculo de apoyo del tablero.
+  const plaza = N[S.shrineAt], mx = plaza.x - .07, mz = plaza.z - 1.9, nivel = plaza.y + .37;
+  R.add('box', mx, nivel - .35, mz, 1.56, .54, 1.38, 0x8f8677);
+  R.add('box', mx, nivel - .04, mz, 1.66, .08, 1.46, 0xc8bba5);
+  S.groundAt = (x, z) => Math.abs(x - mx) <= .83 && Math.abs(z - mz) <= .73 ? nivel : H(x, z);
+  S.monk.position.set(mx, nivel, mz);
   // puestos de galletas junto a cada casilla de shika senbei (de frente al camino)
   S.nara = { stalls: [], herd: [] };
   N.forEach((n, i) => { if (n.k !== 'senbei') return; const nx = N[n.nx[0]]; let dx = nx.x - n.x, dz = nx.z - n.z; const Lh = Math.hypot(dx, dz) || 1; dx /= Lh; dz /= Lh;
@@ -202,17 +229,21 @@ const decor = (st, S, B) => { const TH = T(), X = G.FZ_S2, FX2 = G.FZ_FX2, s = s
   X.lilies(R, -10.5, 5, 4.2, -.3, 12); X.koi(st, -10.5, 5, 4, -.3, 6); X.lilies(R, 15.5, 8.2, 2.4, -.3, 6); X.koi(st, 15.5, 8.2, 2.2, -.3, 3);
   // casas de Naramachi al norte (no tapan la cámara)
   [[13, -19.6, 0], [16.4, -19.2, -.12], [19.6, -18.2, -.3], [-12.6, -19.6, 0], [-16, -19, .14], [-19.4, -17.6, .32]].forEach(([x, z, ry], k) => { const hs = FX2.house({ w: 2.8, d: 2.1, noren: [0x2b4a8a, 0xc8322a, 0x3a6a3a][k % 3] }); hs.position.set(x, H(x, z), z); hs.rotation.y = ry; s.add(hs); });
+  // Reservar también el arco de la escoba junto a la pagoda y el acceso al templo.
+  const libre = (x, z) => Math.hypot(x - monjePagoda.x, z - monjePagoda.z) > 2.2 &&
+    !(x > -8 && x < 4 && z < -16 && z > -20);
   // rocas, matas y pasto alto
-  X.scatter(st, S, w, (x, z) => { X.rocks(R, x, H(x, z), z, X.sR(.5, 1), 0x8f8a7e); return 1; }, 26, [-31, 31, -24, 24], { tr: 5 });
-  X.scatter(st, S, w, (x, z) => { X.tufts(R, x, H(x, z), z, 0x6fbf44); return 1; }, 180, [-31, 31, -24, 24], { rn: 1.4, re: 1.1, tr: 4 });
-  X.scatter(st, S, w, (x, z) => { X.bush(R, x, H(x, z), z, X.sR(.8, 1.2), 0x4a9a3a, Math.random() < .35 ? 0xff7a3a : null); return 1; }, 30, [-31, 31, -24, 24], { tr: 5 });
+  X.scatter(st, S, w, (x, z) => { X.rocks(R, x, H(x, z), z, X.sR(.5, 1), 0x8f8a7e); return 1; }, 26, [-31, 31, -24, 24], { tr: 5, test: libre });
+  X.scatter(st, S, w, (x, z) => { X.tufts(R, x, H(x, z), z, 0x6fbf44); return 1; }, 180, [-31, 31, -24, 24], { rn: 1.4, re: 1.1, tr: 4, test: libre });
+  X.scatter(st, S, w, (x, z) => { X.bush(R, x, H(x, z), z, X.sR(.8, 1.2), 0x4a9a3a, Math.random() < .35 ? 0xff7a3a : null); return 1; }, 30, [-31, 31, -24, 24], { tr: 5, test: libre });
   s.add(R.mesh());
   // árboles de otoño: arces rojos, ginkgos dorados, pinos y cedros del bosque primigenio de Kasuga
-  X.scatter(st, S, w, () => X.maple(X.sR(1, 1.5)), 26, [-31, 31, -24, 24], { tr: 7 });
-  X.scatter(st, S, w, () => X.maple(X.sR(1, 1.4), [0xffc21a, 0xf5d042, 0xe8b21a, 0xffd85a]), 18, [-31, 31, -24, 24], { tr: 7 });
-  X.scatter(st, S, w, () => X.pine2(X.sR(1.1, 1.7)), 26, [-32, 32, -25, 25], { tr: 7, test: (x, z) => X.bD(w.island, x, z) < 5 });
+  X.seed(750204135);
+  X.scatter(st, S, w, () => X.maple(X.sR(1, 1.5)), 26, [-31, 31, -24, 24], { tr: 7, test: libre });
+  X.scatter(st, S, w, () => X.maple(X.sR(1, 1.4), [0xffc21a, 0xf5d042, 0xe8b21a, 0xffd85a]), 18, [-31, 31, -24, 24], { tr: 7, test: libre });
+  X.scatter(st, S, w, () => X.pine2(X.sR(1.1, 1.7)), 26, [-32, 32, -25, 25], { tr: 7, test: (x, z) => libre(x, z) && X.bD(w.island, x, z) < 5 });
   X.scatter(st, S, w, () => X.pine2(X.sR(1.3, 1.9)), 16, [-32, -16, -8, 22], { tr: 4 });
-  X.scatter(st, S, w, () => X.niwaki(X.sR(.9, 1.2)), 8, [-16, 16, -12, 14], { tr: 6 });
+  X.scatter(st, S, w, () => X.niwaki(X.sR(.9, 1.2)), 8, [-16, 16, -12, 14], { tr: 6, test: libre });
   // montañas de Nara al fondo (Wakakusa, Kasuga y Mikasa) en tonos de otoño
   X.mountains(s, [0x6f8f4a, 0x8a9a6a, 0xa8b0a0], -120);
   G.FZ_FX && G.FZ_FX.fireflies(st, 70, [-30, 30, -22, 22], .8, 4.2, 0xffd08a);
@@ -220,10 +251,10 @@ const decor = (st, S, B) => { const TH = T(), X = G.FZ_S2, FX2 = G.FZ_FX2, s = s
   const sh = N[S.shrineAt], st0 = N[S.startAt]; let fx = st0.x - sh.x, fz = st0.z - sh.z; { const L2 = Math.hypot(fx, fz) || 1; fx /= L2; fz /= L2; }
   const home = (dx, dz, side) => { const x = sh.x + fx * dx - fz * dz, z = sh.z + fz * dx + fx * dz; return [x, H(x, z), z]; };
   const spots = []; // lugares libres cerca del camino para la manada
-  for (let k = 0; k < 500 && spots.length < 12; k++) { const n = N[Math.floor(Math.random() * N.length)]; if (n.k === 'shrine' || n.k === 'start') continue; const a = rnd(0, 6.28), r = rnd(2.2, 3.6), x = n.x + Math.cos(a) * r, z = n.z + Math.sin(a) * r; if (!X.clear(w, N, x, z, 1.7, 1.25)) continue; if (spots.some(p => Math.hypot(p[0] - x, p[2] - z) < 5)) continue; if (Math.hypot(x - S.templeObj.position.x, z - S.templeObj.position.z) < 9) continue; spots.push([x, H(x, z), z]); }
+  for (let k = 0; k < 500 && spots.length < 12; k++) { const n = N[Math.floor(Math.random() * N.length)]; if (n.k === 'shrine' || n.k === 'start') continue; const a = rnd(0, 6.28), r = rnd(2.2, 3.6), x = n.x + Math.cos(a) * r, z = n.z + Math.sin(a) * r; if (!libre(x, z) || !X.clear(w, N, x, z, 1.7, 1.25)) continue; if (spots.some(p => Math.hypot(p[0] - x, p[2] - z) < 5)) continue; if (Math.hypot(x - S.templeObj.position.x, z - S.templeObj.position.z) < 9) continue; spots.push([x, H(x, z), z]); }
   const putHerd = () => { if (!S.st || S.st.s !== s && !S.st.keep) return;
     // la familia de la plaza: mamá venada y dos cervatillos, junto a la casilla del templo (mirando hacia el camino)
-    const fam = [[-1.2, 2.6, 1.45], [-3.6, 2.4, .95], [1.4, -2.8, 1.05]]; fam.forEach(([dx, dz, sc], k) => { const D = deer({ s: sc }); if (!D) return; const p = home(dx, dz); D.g.position.set(p[0], p[1], p[2]); D.g.rotation.y = Math.atan2(sh.x - p[0], sh.z - p[2]) + (k ? rnd(-.5, .5) : 0); D.home = D.g.position.clone(); D.hry = D.g.rotation.y; s.add(D.g); if (!k) S.nara.hero = D; else S.nara.herd.push(D); });
+    const fam = [[-1.2, 2.6, 1.45], [-3.6, 2.4, .95], [2.65, -2.95, 1.05]]; fam.forEach(([dx, dz, sc], k) => { const D = deer({ s: sc }); if (!D) return; const p = home(dx, dz); D.g.position.set(p[0], p[1], p[2]); D.g.rotation.y = Math.atan2(sh.x - p[0], sh.z - p[2]) + (k ? rnd(-.5, .5) : 0); D.home = D.g.position.clone(); D.hry = D.g.rotation.y; s.add(D.g); if (!k) S.nara.hero = D; else S.nara.herd.push(D); });
     spots.forEach((p, k) => { const D = deer({ s: rnd(.95, 1.4) }); D.g.position.set(p[0], p[1], p[2]); D.g.rotation.y = rnd(0, 6.28); D.home = D.g.position.clone(); D.hry = D.g.rotation.y; s.add(D.g); S.nara.herd.push(D); });
     // y uno junto a cada puesto, esperando que alguien compre
     S.nara.stalls.forEach(({ g: sg }) => { const a = sg.rotation.y + 1.9, x = sg.position.x + Math.sin(a) * 2.1, z = sg.position.z + Math.cos(a) * 2.1; if (!X.clear(w, N, x, z, 1.3, 1)) return; const D = deer({ s: 1.05 }); D.g.position.set(x, H(x, z), z); D.g.rotation.y = Math.atan2(sg.position.x - x, sg.position.z - z) - 1.2; D.home = D.g.position.clone(); D.hry = D.g.rotation.y; s.add(D.g); S.nara.herd.push(D); }); };

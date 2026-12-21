@@ -86,14 +86,27 @@
   const hasImg = (el, src) => $$('img', el).some(im => im.getAttribute('src') === src);
   const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 4 && r.height > 4 && getComputedStyle(el).visibility !== 'hidden' && !el.closest('[hidden]'); };
   const view = (i) => { const s = S(); if (!s) return []; const src = srcOf(i), col = G._fzCOLS[i], out = [];
+    // Mientras se examina el tablero, no enviar las opciones del cruce oculto.
+    if ($('#kmdmap')) return s.who === i ? $$('#kmdmap .fm-volver,#kmdbk').filter(visible) : [];
     // palancas y botones de minijuegos (cada control tiene la imagen de su personaje o su color)
     // fiesta-edges envuelve cada control en .fz-ew (girado hacia su lado del iPad): al teléfono va el control de adentro, derecho.
     // Los símbolos dibujados (img.fz-gl de fiesta-glifos) no son la cara del jugador: si no hay cara, se reconoce por su color.
     $$('#fzov .fz-pads > *').forEach(w => { if (!visible(w)) return; const el = w.classList.contains('fz-ew') && w.firstElementChild ? w.firstElementChild : w;
       if (hasImg(el, src) || (!$('img:not(.fz-gl)', el) && [el, w].some(x => (x.style.getPropertyValue('--c') || '').trim() === col))) out.push(el); });
     // listo para el minijuego
-    $$('.fz-mi .fz-ctl > div').forEach(el => { if (!hasImg(el, src) || !$('[data-rd]', el)) return; const mi = el.closest('.fz-mi'), d = document.createElement('div'); d.className = 'fzc-intro';
-      d.innerHTML = [...mi.children].filter(x => /^(SMALL|H2|P)$/.test(x.tagName) && !x.classList.contains('muted')).concat([...mi.querySelectorAll('.fz-mp-how')]).map(x => x.outerHTML).join(''); out.push(d, el); });
+    $$('.fz-mi .fz-ctl > div').forEach(el => {
+      const ready = $('[data-rd]', el);
+      if (!ready) return;
+      const k = G.FZ_CURPL?.indexOf(s.pl[i]) ?? -1;
+      if (G.FZ_CURPL ? +ready.dataset.rd !== k : !hasImg(el, src)) return;
+      const mi = el.closest('.fz-mi'), d = document.createElement('div');
+      d.className = 'fzc-intro';
+      // En el teléfono solo se envían las instrucciones propias y un botón de listo.
+      const band = el.closest('.fz-bando');
+      const info = band ? band.querySelectorAll('.fz-bando-title,.fz-bando-copy') : mi.querySelectorAll('.fz-mp-how');
+      d.innerHTML = [...mi.children].filter(x => /^(SMALL|H2|P)$/.test(x.tagName) && !x.classList.contains('muted')).concat([...info]).map(x => x.outerHTML).join('');
+      out.push(d, el);
+    });
     if (s.who === i) {
       $$('#fzov .fzp-box').forEach(el => visible(el) && out.push(el));
       $$('#fzov .fz-rollbox, #fzov .fz-peekbk').forEach(el => !el.hidden && out.push(el));

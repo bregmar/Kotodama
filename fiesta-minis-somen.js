@@ -57,12 +57,6 @@ const bambooTex = (inner) => TEXC['bam' + inner] || (TEXC['bam' + inner] = (() =
   for (let k = 0; k < 46; k++) { const x = rnd(0, w), y = rnd(0, h), r = rnd(10, 46), q = g.createRadialGradient(x, y, 0, x, y, r); const c = inner ? (k % 2 ? '200,190,130' : '250,246,220') : (k % 3 ? '60,110,30' : '170,190,70'); q.addColorStop(0, `rgba(${c},.22)`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.save(); g.scale(1, 2.4); g.beginPath(); g.arc(x, y / 2.4, r, 0, 7); g.fill(); g.restore(); }
   for (let k = 0; k < 220; k++) { const x = rnd(0, w), y = rnd(-40, h), L = rnd(60, 320); g.strokeStyle = k % 2 ? `rgba(255,255,230,${rnd(.05, .16)})` : `rgba(20,50,10,${rnd(.04, inner ? .07 : .14)})`; g.lineWidth = rnd(.5, 1.6); g.beginPath(); g.moveTo(x, y); g.lineTo(x + rnd(-1.5, 1.5), y + L); g.stroke(); }
   if (!inner) for (let k = 0; k < 90; k++) { g.fillStyle = `rgba(235,245,215,${rnd(.08, .25)})`; g.fillRect(rnd(0, w), rnd(0, h), rnd(1, 3), rnd(2, 8)); } }); t.wrapS = t.wrapT = TH.RepeatWrapping; t.anisotropy = 4; return t; })());
-// porcelana sometsuke (blanca con azul índigo) para la tacita de tsuyu
-const chokoTex = () => TEXC.choko || (TEXC.choko = X().canvasTex(512, 128, (g, w, h) => { g.fillStyle = '#f7f6f0'; g.fillRect(0, 0, w, h); const ind = '#22408a'; g.fillStyle = ind;
-  g.fillRect(0, h * .08, w, 3); g.fillRect(0, h * .47, w, 5); g.fillRect(0, h * .54, w, 2); g.fillRect(0, h * .64, w, 2);
-  g.strokeStyle = ind; g.lineWidth = 2.2; for (let x = 0; x < w + 30; x += 28) for (let r = 12; r > 2; r -= 4) { g.beginPath(); g.arc(x, h * .3, r, 0, Math.PI); g.stroke(); }
-  for (let x = 14; x < w + 30; x += 28) for (let r = 12; r > 2; r -= 4) { g.beginPath(); g.arc(x, h * .38, r, 0, Math.PI); g.stroke(); }
-  g.globalAlpha = .5; for (let k = 0; k < 400; k++) { g.fillStyle = k % 2 ? '#ffffff' : '#dcdad0'; g.fillRect(rnd(0, w), rnd(0, h), 1, 1); } g.globalAlpha = 1; }));
 // madera clara con vetas (bandeja, palillos)
 const woodTex = () => TEXC.wood || (TEXC.wood = (() => { const t = X().canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#c99a5e'; g.fillRect(0, 0, w, h); for (let k = 0; k < 70; k++) { const y = rnd(0, h); g.strokeStyle = k % 3 ? `rgba(110,62,26,${rnd(.12, .3)})` : `rgba(255,226,170,${rnd(.15, .3)})`; g.lineWidth = rnd(.8, 3); g.beginPath(); g.moveTo(0, y); for (let x = 0; x <= w; x += 16) g.lineTo(x, y + Math.sin(x * .03 + k) * 4 + Math.sin(x * .11 + k * 2) * 1.5); g.stroke(); } }); t.wrapS = t.wrapT = T().RepeatWrapping; return t; })());
 // nieve con cristalitos (bolas de nieve)
@@ -129,11 +123,14 @@ const somenDeco = (st, sc, n, W, top) => { const TH = T(), S3 = G.FZ_SCN3, FX2 =
   S3.rays(st, sc, { n: 6, dir: [-.25, -1, .35], pts: [[-half - 3, 15, -8], [half + 3, 15, -12], [-half - 5, 15, -18], [half + 5, 16, -4], [-half - 2, 14, 0], [half + 2, 15, -20]], len: [18, 26], w: [1.2, 2.6], col: '#fff4c8', a: .14 });
   S3.motes(st, sc, { kind: 'glow', n: 50, box: [0, 2.5, -6, half * 2 + 8, 4, 20], cols: ['#fff6c8', '#d8ffd0'], size: .09, fall: 0, sway: .6, a: .8 }); };
 
-// ===================== Nagashi Sōmen: atrapa los fideos que bajan por el bambú =====================
+// Nagashi Sōmen. Clasificar los alimentos con dos vasijas por carril.
+G.FZ_GPMAP = G.FZ_GPMAP || {};
+G.FZ_GPMAP['g:somen'] = { a: 'Izquierda para fideos · Derecha para picante' };
 MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0 0 24 24" fill="none"><path d="M3 12h18a9 9 0 0 1-18 0Z" fill="#e84b36"/><path d="m8 12 9-10m-5 10 10-8" stroke="#d89d44" stroke-width="2"/></svg>', get noDress() { return S3on(); },
-  d: 'Toca cuando los fideos pasen por el aro. Los blancos valen 1 punto o 2 si aciertas en el centro. El rosa con oro siempre vale 3. El chile y el wasabi restan 2. El rombo marca una captura perfecta. Si hay empate, gana quien tenga más perfectas.',
-  how: () => 'Toca al pasar por el aro · El rombo indica precisión',
-  run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#7fd3ff', '#d4f1ff', '#f2ffe8'); st.setScene(sc); const n = S0.pl.length, W = 2.4;
+  noFit: true, clip: 'img/fiesta/clips/g-somen-v2.mp4',
+  d: 'Separa 12 alimentos. Manda los fideos a la vasija azul y el chile y el wasabi a la roja. Cada acierto da 1 punto y los dorados dan 2.',
+  how: () => 'Izquierda para fideos · Derecha para chile o wasabi · Una elección por pieza',
+  run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#7fd3ff', '#d4f1ff', '#f2ffe8'); st.setScene(sc); const n = S0.pl.length, W = 3.4;
     F.floor(sc, 0x8fd16a, 200);
     // bosque de bambú y una casa de té atrás
     if (!S3on()) for (let k = 0; k < 70; k++) { const side = k % 2 ? 1 : -1, x = side * rnd(n * W / 2 + 2.5, 26), z = rnd(-60, 8), h = rnd(6, 11); const b = mesh(new TH.CylinderGeometry(.12, .14, h, 7), M(k % 3 ? 0x6fbf3a : 0x86cf4a), x, h / 2, z); sc.add(b); for (let j = 0; j < 3; j++) { const lf = mesh(new TH.IcosahedronGeometry(rnd(.6, 1), 0), M(0x4fa63a, { flatShading: true }), x + rnd(-.6, .6), h - j * 1.3, z + rnd(-.6, .6)); lf.scale.y = .45; sc.add(lf); } }
@@ -141,7 +138,7 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
     // carriles: caña de bambú partida a la mitad, en pendiente, con agua que corre
     const L = 30, Y0 = 7.5, Y1 = 1.25, ZC = -1.2, ang = Math.atan2(Y0 - Y1, L);
     if (S3on()) somenDeco(st, sc, n, W, { y: Y0, z: ZC - L });
-    const lane = (i) => F.laneX(i, n, W), Ls = Math.hypot(L, Y0 - Y1); const posAt = (i, u) => { const y = Y1 + (1 - u) * (Y0 - Y1); return new TH.Vector3(lane(i), y + .18, ZC - (1 - u) * L); };
+    const lane = (i) => F.laneX(i, n, W), Ls = Math.hypot(L, Y0 - Y1);
     // ===== utilería premium (2026-12-19): caña partida de verdad, agua que corre, tijeras atadas, tacita de tsuyu =====
     const RO = .42, RI = .36, WY = -.19, bOut = bambooTex(false), bIn = bambooTex(true).clone(); bIn.needsUpdate = true; bIn.repeat.set(1, 1);
     const pipeMats = [new TH.MeshStandardMaterial({ map: bOut, roughness: .46, metalness: 0 }), new TH.MeshStandardMaterial({ map: bIn, roughness: .42, color: 0x9cba58 }), new TH.MeshStandardMaterial({ color: 0xd6cf92, roughness: .7 })];
@@ -155,31 +152,6 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
           vec3 c = mix(vec3(.16, .5, .62), vec3(.5, .85, .95), e * .5 + s * .35); float hl = smoothstep(.76, .94, s) * .5 + smoothstep(.9, .98, g) * .8 + smoothstep(.8, 1., e) * .3; c += vec3(1.) * hl;
           gl_FragColor = vec4(c, .26 + .22 * s + .15 * e + hl * .45);` + '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
     const waterG = new TH.PlaneGeometry(2 * Math.sqrt(RI * RI - WY * WY) - .02, Ls + 2);
-    // Una misma ventana para el aro, la puntuación y el desempate.
-    const CATCH = .2, PERFECT = .08;
-    const value = (type, precise) => type === 'oro' ? 3 : type === 'men' ? (precise ? 2 : 1) : -2;
-    // Un distintivo por carril, con cinco texturas compartidas. El rombo
-    // señala un acierto preciso incluso si el dorado sigue valiendo tres.
-    const labels = {};
-    const badge = (points, exact) => {
-      const key = points + (exact ? '!' : '');
-      if (labels[key]) return labels[key];
-      const ink = points < 0 ? '#ff998d' : points === 3 ? '#ffdc73' : exact ? '#85ffcd' : '#fffef1';
-      labels[key] = C.canvasTex(256, 128, g => {
-        g.lineJoin = 'round'; g.lineWidth = 10; g.strokeStyle = ink;
-        g.fillStyle = '#182343'; g.beginPath();
-        g.moveTo(40, 16); g.lineTo(216, 16); g.lineTo(245, 64);
-        g.lineTo(216, 112); g.lineTo(40, 112); g.lineTo(11, 64);
-        g.closePath(); g.fill(); g.stroke();
-        g.fillStyle = ink; g.font = '900 78px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText(points < 0 ? '−2' : '+' + points, exact ? 155 : 128, 62);
-        if (exact) {
-          g.beginPath(); g.moveTo(68, 34); g.lineTo(90, 64); g.lineTo(68, 94);
-          g.lineTo(46, 64); g.closePath(); g.fill();
-        }
-      });
-      return labels[key];
-    };
     const P = [];
     for (let i = 0; i < n; i++) { const g = new TH.Group(); g.position.set(lane(i), (Y0 + Y1) / 2, ZC - L / 2); g.rotation.x = ang; sc.add(g);
       const half = new TH.Mesh(pipeG, pipeMats); half.castShadow = half.receiveShadow = true; g.add(half);
@@ -187,26 +159,7 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
       const NB = G.FZ_FX2.B(); for (let k = 0; k < 7; k++) { const z = -Ls / 2 + .4 + k * (Ls - .8) / 6 + rnd(-.3, .3); NB.add(nodeG, 0, 0, z, 1, 1, 1, 0x4c7f2a, 0, 0, Math.PI - .18).add(bandG, 0, 0, z + .09, 1, 1, 1, 0xd6e2b4, 0, 0, Math.PI - .18).add(inG, 0, 0, z, 1, 1, 1, 0x8a9a48, 0, 0, Math.PI - .18); }
       const nm = NB.mesh({ noise: .04, m: { flatShading: false, roughness: .5 } }); g.add(nm);
       const water = new TH.Mesh(waterG, waterM); water.rotation.x = -Math.PI / 2; water.position.y = WY; water.renderOrder = 2; g.add(water);
-      // aro donde se atrapa
-      const ring = new TH.Mesh(new TH.TorusGeometry(.62, .07, 8, 28), new TH.MeshStandardMaterial({ color: col(i), emissive: col(i), emissiveIntensity: .6 })); const rp = posAt(i, 1); ring.position.copy(rp).setY(rp.y - .15); ring.rotation.x = ang; sc.add(ring);
-      // tacita de porcelana con tsuyu, cebollín y jengibre, sobre bandeja de madera y un tocón de bambú
-      const bowl = new TH.Group(); bowl.position.set(lane(i) + .8, .74, ZC + 2.3); sc.add(bowl);
-      const stump = mesh(new TH.CylinderGeometry(.17, .2, .74, 16), pipeMats[0], lane(i) + .8, .37, ZC + 2.3); sc.add(stump); const sk = mesh(new TH.TorusGeometry(.18, .028, 6, 18), M(0x4c7f2a, { roughness: .5 }), lane(i) + .8, .4, ZC + 2.3); sk.rotation.x = Math.PI / 2; sc.add(sk);
-      const tray = mesh(new TH.CylinderGeometry(.4, .38, .05, 28), new TH.MeshStandardMaterial({ map: woodTex(), roughness: .55 }), 0, .025, 0); bowl.add(tray); const lip = mesh(new TH.TorusGeometry(.39, .018, 6, 28), M(0x8a5a2e, { roughness: .5 }), 0, .05, 0); lip.rotation.x = Math.PI / 2; bowl.add(lip);
-      const choko = mesh(lathe([[0, 0], [.12, 0], [.13, .025], [.15, .045], [.2, .14], [.225, .24], [.235, .28], [.226, .292], [.212, .278], [.19, .16], [.13, .07], [0, .06]]), new TH.MeshStandardMaterial({ map: chokoTex(), roughness: .18 }), -.06, .05, 0); bowl.add(choko);
-      const tsuyu = new TH.Mesh(new TH.CircleGeometry(.2, 24), new TH.MeshStandardMaterial({ color: 0x3a1c0a, roughness: .06, metalness: .1 })); tsuyu.rotation.x = -Math.PI / 2; tsuyu.position.set(-.06, .28, 0); bowl.add(tsuyu);
-      for (let k = 0; k < 6; k++) { const ng = new TH.Mesh(new TH.TorusGeometry(.022, .009, 4, 10), M(k % 2 ? 0x8ac84a : 0xd8f0a8, { roughness: .5 })); ng.rotation.x = -Math.PI / 2; ng.position.set(-.06 + rnd(-.12, .12), .285, rnd(-.12, .12)); bowl.add(ng); }
-      const gin = mesh(blobGeo(i + 3, 1, .25, -.2), M(0xf2d27a, { roughness: .8, flatShading: true }), .22, .08, -.12); gin.scale.set(.09, .07, .09); bowl.add(gin);
-      // palillos de descanso sobre su hashioki
-      const rest = mesh(new TH.CylinderGeometry(.025, .025, .14, 8), M(0x3a6aa8, { roughness: .2 }), .22, .075, .12); rest.rotation.x = Math.PI / 2; bowl.add(rest);
-      [-.025, .025].forEach(dx => { const c = mesh(new TH.CylinderGeometry(.007, .013, .56, 8), new TH.MeshStandardMaterial({ map: woodTex(), color: 0xe8c890, roughness: .5 }), .22 + dx, .1, .05); c.rotation.set(Math.PI / 2, 0, -.15); c.rotation.order = 'YXZ'; c.rotation.y = Math.PI / 2 - .2; bowl.add(c); });
-      // palillos de atrapar: bambú lijado, punta fina y banda laqueada
-      const chop = new TH.Group(); [-.05, .05].forEach(x => { const c = mesh(new TH.CylinderGeometry(.012, .026, 1.1, 8), new TH.MeshStandardMaterial({ map: woodTex(), color: 0xf0d8a8, roughness: .45 }), x, 0, 0); c.rotation.x = Math.PI / 2; chop.add(c); const bd = mesh(new TH.CylinderGeometry(.027, .027, .2, 8), M(0xb01818, { roughness: .25 }), x, 0, .38); bd.rotation.x = Math.PI / 2; chop.add(bd); }); chop.position.copy(rp).add(new TH.Vector3(.55, .5, .6)); sc.add(chop);
-      const mon = await C.makeMon(S0.pl[i].c, 1.25); mon.position.set(lane(i), 0, ZC + 2.1); mon.rotation.y = Math.PI; sc.add(mon);
-      const sign = new TH.Sprite(new TH.SpriteMaterial({ map: badge(1, false), transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
-      sign.position.copy(ring.position); sign.position.y += 1.23;
-      sign.renderOrder = 8; sign.visible = false; sc.add(sign);
-      P.push({ mon, ring, sign, perfect: 0, chop, bowl, sc: 0, lock: 0, cpu: G.FZ_CPU(S0.pl[i]), plan: [] }); }
+    }
     // soportes en tijera: travesaño de bambú a lo ancho por fila, tijeras en los extremos y entre carriles, atadas con cuerda de paja
     { const SB = G.FZ_FX2.B(), hw = n * W / 2, bc = [0x8fa848, 0x9aa850, 0x7e9a3e], rope = [0xc8a462, 0xa88648];
       const pole = (a, b, r, c) => { SB.seg(a, b, r, r, c, 'cyl6'); const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], Lp = Math.hypot(...d); for (let s = .9; s < Lp - .2; s += 1.15) { const u = s / Lp, q = [a[0] + d[0] * u, a[1] + d[1] * u, a[2] + d[2] * u], e = .03 / Lp; SB.seg([q[0] - d[0] * e, q[1] - d[1] * e, q[2] - d[2] * e], [q[0] + d[0] * e, q[1] + d[1] * e, q[2] + d[2] * e], r * 1.3, 0, G.FZ_FX2.shade(c, -.1), 'cyl6'); } };
@@ -216,62 +169,306 @@ MINI.somen = { n: 'Nagashi Sōmen', e: '<svg width="1em" height="1em" viewBox="0
           const be = Math.PI / 2 - Math.atan2(w, yc); [-1, 1].forEach((sd, q) => SB.add('tor', x, yc, z, .2, .2, .35, rope[q], 0, -sd * be)); SB.add('tor', x, yb, z, .2, .2, .2, rope[1], Math.PI / 2); }
         for (let i = 0; i < n; i++) [-1, 1].forEach(sd => { SB.add('tor', lane(i) + sd * .34, yb + .02, z, .18, .18, .18, rope[0], Math.PI / 2, .3 * sd); }); }
       sc.add(SB.mesh({ noise: .06, m: { roughness: .55 } })); }
-    // fideos sōmen: manojo de hilos finos y ondulados (geometría compartida)
-    const NG = [0, 1, 2].map(sd => mergeG([...Array(13)].map((_, s) => { const ox = rnd(-.1, .1), oy = rnd(-.035, .05), ph = rnd(0, 6.28), am = rnd(.012, .035), Ln = rnd(.7, .98), pts = []; for (let k = 0; k <= 14; k++) { const u = k / 14; pts.push(new TH.Vector3(ox * (1 - Math.abs(u - .5) * .6) + Math.sin(u * 7 + ph) * am, oy + Math.cos(u * 5 + ph) * am * .6, (u - .5) * Ln)); } return tubeGeo(pts, .019, 5); })));
-    // chile curvo que se adelgaza hasta la punta, con su cáliz verde
-    const chiPts = []; for (let k = 0; k <= 14; k++) { const u = k / 14; chiPts.push(new TH.Vector3(u * u * .09, Math.sin(u * Math.PI) * .035, (u - .5) * .62)); }
-    const GC = { chi: tubeGeo(chiPts, (u) => .085 * Math.pow(1 - u, .55) * Math.min(1, .45 + u * 5), 10), cal: new TH.ConeGeometry(.09, .07, 8), stem: new TH.CylinderGeometry(.014, .02, .14, 6), was: blobGeo(4.2, 2, .2, -.12), leaf: new TH.IcosahedronGeometry(.05, 0) };
-    const MC = { men: new TH.MeshStandardMaterial({ color: 0xfffbf0, roughness: .28, emissive: 0x282820 }), oro: new TH.MeshStandardMaterial({ color: 0xffb0d0, roughness: .28, emissive: 0xff6aa8, emissiveIntensity: .35 }), dot: new TH.MeshStandardMaterial({ color: 0xffd45a, metalness: .9, roughness: .2, emissive: 0xffaa00, emissiveIntensity: .7, flatShading: true }), chi: new TH.MeshStandardMaterial({ color: 0xe0200f, roughness: .22 }), stem: M(0x3a7a22, { roughness: .6 }), was: new TH.MeshStandardMaterial({ color: 0x8cc448, roughness: .85, flatShading: true }) };
-    const sm = (g, m, x = 0, y = 0, z = 0) => { const o = new TH.Mesh(g, m); o.position.set(x, y, z); return o; };
-    const makeItem = (type) => { const g = new TH.Group(); if (type === 'men' || type === 'oro') { g.add(sm(NG[ri(3)], MC[type])); if (type === 'oro') for (let k = 0; k < 3; k++) { const f = sm(GC.leaf, MC.dot, rnd(-.08, .08), .07, (k - 1) * .22); f.scale.set(1, .35, 1); f.rotation.set(rnd(0, 3), rnd(0, 3), 0); g.add(f); } }
-      else if (type === 'chile') { g.add(sm(GC.chi, MC.chi)); const c = sm(GC.cal, MC.stem, 0, 0, -.32); c.rotation.x = -Math.PI / 2; g.add(c); const s2 = sm(GC.stem, MC.stem, 0, .02, -.39); s2.rotation.x = -Math.PI / 2 + .5; g.add(s2); }
-      else { const w = sm(GC.was, MC.was); w.scale.set(.42, .3, .42); g.add(w); } return g; };
-    const tg = F.tags(st, P.map(p => p.mon)); const view = () => { const cf = F.camFor(st, n, W, 5); if (S3on()) st.look(new TH.Vector3(0, 2.4, -4.6), cf.d + 3, cf.h + 3.2); else st.look(new TH.Vector3(0, 1.2, -3.2), cf.d + 1.5, cf.h + 6); }; view();
-    // la misma secuencia para todos (justo)
-    const D = 30 /* ritmo: antes 40 */, items = []; let t = 1.2; while (t < D - 3) { const r = Math.random(), type = r < .14 ? 'chile' : r < .24 ? 'wasabi' : r < .3 ? 'oro' : 'men'; const travel = 2.7 - (t / D) * 1.1; items.push({ t0: t, arr: t + travel, type }); t += rnd(.75, 1.35) - (t / D) * .3; }
-    const LANES = P.map(() => items.map(it => ({ ...it, obj: null, done: false })));
-    const tap = (i, tt) => { const p = P[i]; if (p.lock > tt) return; p.chop.rotation.z = .5; setTimeout(() => { p.chop.rotation.z = 0; }, 120);
-      const L2 = LANES[i]; let best = null, bd = 9; L2.forEach(it => { if (it.done || !it.obj) return; const d = Math.abs(tt - it.arr); if (d < bd) { bd = d; best = it; } });
-      if (!best || bd > CATCH) { p.lock = tt + .35; C.sfx.bump && C.sfx.bump(); pop(st, sc, p.ring.position.clone().add(new TH.Vector3(0, 1, 0)), '¡Uy!', '#ddd'); return; }
-      best.done = true; p.sign.visible = false; const at = best.obj.position.clone(); const o = best.obj;
-      if (best.type === 'chile' || best.type === 'wasabi') { p.sc -= 2; p.lock = tt + .9; sc.remove(o); st.burst(p.mon.position.clone().setY(1.8), best.type === 'chile' ? ['#ff3a1a', '#ffb31a'] : ['#8fd14a', '#e8ffb0'], 30, { spd: 4 }); pop(st, sc, at.setY(at.y + 1), best.type === 'chile' ? '¡PICA! -2' : '¡WASABI! -2', '#ff6a5a'); act(p.mon, 'fall', 1.2); p.mon.userData.hitK = 1; C.tone(220, 0, .3, 'sawtooth', .06, 120); return; }
-      const precise = bd < PERFECT, gold = best.type === 'oro', gain = value(best.type, precise);
-      p.sc += gain;
-      if (precise) p.perfect++;
-      const label = gold ? (precise ? '¡Oro perfecto!' : 'Oro') : precise ? '¡Perfecto!' : '';
-      pop(st, sc, at.clone().setY(at.y + 1), (label ? label + ' ' : '') + '+' + gain, gold ? '#ffd45a' : precise ? '#7fffb0' : '#fff');
-      C.tone(gold ? 1320 : 880 + gain * 200, 0, .12, 'sine', .08);
-      if (precise) C.tone(1760, .065, .1, 'sine', .045);
-      if (gold && C.sfx.coin) C.sfx.coin(2);
-      const to = p.bowl.position.clone().setY(1.2); st.tween(380, (k) => { o.position.lerpVectors(at, to, k); o.position.y += Math.sin(k * Math.PI) * 1; o.scale.setScalar(1 - k * .4); }).then(() => sc.remove(o)); act(p.mon, 'cheer', .8); };
-    const off = C.pads(S0.pl, 'tap', (i) => tap(i, tNow)); let tNow = 0;
-    P.forEach((p, i) => { if (p.cpu) p.plan = items.map(it => ({ at: it.arr + (it.type === 'men' || it.type === 'oro' ? (Math.random() < G.FZ_P(p.cpu, .84) ? rnd(-.09, .09) : 99) : (Math.random() < G.FZ_P(p.cpu, .1) ? rnd(-.05, .05) : 99)) })).filter(q => q.at < 90).sort((a, b) => a.at - b.at); });
-    await C.countdown(); const ck = F.clock(D);
-    await F.runLoop(st, (tt, dt) => { tNow = tt; ck.set(tt); WU.uT.value = tt;
-      LANES.forEach((L2, i) => {
-        const p = P[i]; p.sign.visible = false;
-        L2.forEach(it => { if (it.done) return; const u = (tt - it.t0) / (it.arr - it.t0); if (u < 0) return; if (!it.obj) { it.obj = makeItem(it.type); sc.add(it.obj); }
-          const delta = Math.abs(tt - it.arr);
-          if (delta <= CATCH && p.lock <= tt) {
-            const precise = delta < PERFECT && (it.type === 'men' || it.type === 'oro');
-            p.sign.material.map = badge(value(it.type, precise), precise);
-            p.sign.scale.set(precise ? 1.38 : 1.16, precise ? .69 : .58, 1);
-            p.sign.visible = true;
+    // Un molde por ingrediente, con sus colores en los vértices. Sin texturas
+    // ni sorteos durante la bajada. Cada copia utiliza una sola malla.
+    const molds = {}, glaze = [], turn = Math.PI * 2;
+    const ingredient = type => {
+      const parts = [], rgb = [];
+      const add = (geo, color) => {
+        const c = new TH.Color(color);
+        for (let i = 0; i < geo.attributes.position.count; i++) rgb.push(c.r, c.g, c.b);
+        parts.push(geo);
+      };
+      const oval = (x, y, z, a, b, d, rot = 0) =>
+        new TH.SphereGeometry(1, 10, 6).scale(a, b, d).rotateZ(rot).translate(x, y, z);
+      const cord = (steps, path, r, n = 7) => tubeGeo(Array.from({length: steps + 1}, (_, i) => new TH.Vector3(...path(i / steps))), r, n);
+      const bundle = type === 'men' || type === 'oro', gold = type === 'oro';
+      if (bundle) {
+        // Hilos sueltos en los extremos, recogidos bajo el nudo de papel.
+        const tones = gold ? [0xffa10a, 0xffcf16, 0xffdf4f] : [0xeaddbb, 0xfff7e8, 0xfffef5];
+        for (let i = 0; i < 11; i++) {
+          const a = i * turn / 11, len = .408 + .039 * Math.cos(a * 4);
+          add(cord(16, u => {
+            const t = Math.sin((u - .5) * Math.PI), w = .116 + t * t * .069;
+            const flair = Math.min(1, Math.max(0, 4 * (Math.abs(t) - .25)));
+            return [t * len, w * Math.cos(a) + .043 * Math.sin(t * 5 + .17 * i) * flair, w * Math.sin(a) + .024 * Math.cos(t * 6 + i) * flair];
+          }, u => .047 * Math.sqrt(Math.min(1, u * 9.6, (1 - u) * 9.6)), 6), tones[i % 3]);
+        }
+        add(oval(0, 0, 0, .42, .125, .106), tones[0]);
+        const belt = (x, h, r, col) => add(new TH.CylinderGeometry(r, r, h, 20).rotateZ(-Math.PI / 2).translate(x, 0, 0), col);
+        belt(0, .225, .187, gold ? 0xc31324 : 0x14468e);
+        for (const s of [-1, 1]) belt(s * .103, .019, .19, gold ? 0xffec7f : 0x83edff);
+        if (gold) {
+          const star = new TH.ConeGeometry(.138, .058, 10, 1, true), pos = star.attributes.position;
+          for (let j = 0; j < pos.count; j++) if (j % 2) pos.setXYZ(j, pos.getX(j) * .51, pos.getY(j), pos.getZ(j) * .51);
+          star.computeVertexNormals();
+          add(star.rotateX(Math.PI / 2).translate(0, 0, .217), 0xfff079);
+        } else {
+          for (let k = 0; k < 5; k++) {
+            const a = k * turn / 5;
+            add(oval(.05 * Math.sin(a), .05 * Math.cos(a), .188, .032, .047, .019, -a), 0xffffff);
           }
-          if (u <= 1.35) { const pp = posAt(i, Math.min(u, 1)); if (u > 1) { pp.z += (u - 1) * 3.2; pp.y -= (u - 1) * 2; } it.obj.position.copy(pp); it.obj.position.y -= .2; it.obj.rotation.x = ang; it.obj.rotation.z += dt * (it.type === 'men' || it.type === 'oro' ? .8 : 2); } else { it.done = true; sc.remove(it.obj); } });
-        p.ring.scale.setScalar(1 + .08 * Math.sin(tt * 8)); if (p.cpu) while (p.plan.length && p.plan[0].at <= tt) { p.plan.shift(); tap(i, tt); }
-        const score = p.sc + '/' + p.perfect;
-        if (p.last !== score) {
-          p.last = score;
-          tg.set(i, `<b>${p.sc}</b> · <svg width=".65em" height=".8em" viewBox="0 0 12 16"><path fill="#ffdc73" stroke="#493216" d="M6 1 11 8 6 15 1 8Z"/></svg> ${p.perfect}`);
-        } }); tg.place(); return tt >= D; });
-    off(); ck.rm(); tg.rm();
-    P.forEach(p => { sc.remove(p.sign); p.sign.material.dispose(); });
-    Object.values(labels).forEach(map => map.dispose());
-    await sleep(500); S0.lastScores = P.map(p => p.sc);
-    // La clasificación conserva los empates completos. Ninguna cantidad de
-    // capturas perfectas puede superar un punto de diferencia.
-    const order = F.rankBy(n, i => P[i].sc * (items.length + 1) + P[i].perfect); F.celebrar(st, P, order, 'jump', 2.5); C.sfx.fan(); await sleep(1400); return order; } };
+          add(oval(0, 0, .207, .032, .032, .017), 0xffbf12);
+        }
+      } else if (type === 'chile') {
+        // Un chile de punta curvada, con cinco sépalos y tallo arqueado.
+        add(cord(22, u => [-.265 + .717 * u, .134 - .86 * u + .827 * u * u, 0],
+          u => .214 * Math.sqrt(Math.max(0, 1 - u)) * Math.min(1, Math.sqrt(u * 6)), 14), 0xff2115);
+        add(oval(-.209, .096, 0, .111, .166, .16, .79), 0x398e19);
+        for (let i = 0; i < 5; i++) {
+          const a = i * turn / 5;
+          add(oval(-.176 + .102 * Math.cos(a), .055 + .102 * Math.cos(a), .138 * Math.sin(a), .119, .047, .059, -.82), i % 2 ? 0x74bd22 : 0x4ca014);
+        }
+        add(cord(8, u => [-.23 - .19 * u, .12 + .165 * Math.sin(u * 2.26), .01], u => .047 - .014 * u), 0x58a717);
+        add(oval(-.42, .247, .01, .031, .033, .031), 0xaddc43);
+        add(oval(.026, .015, .15, .064, .014, .017, -.42), 0xffc398);
+      } else {
+        // Wasabi recién rallado en una hoja, con pliegues y una punta curva.
+        for (const side of [-1, 1]) {
+          add(oval(.218 * side, -.203, -.064, .245, .049, .196, .47 * side), 0x279b33);
+          add(oval(.201 * side, -.171, -.026, .196, .011, .068, .49 * side), 0x75cc18);
+        }
+        add(oval(0, -.157, 0, .343, .12, .326), 0x69be10);
+        add(oval(-.017, -.081, 0, .251, .19, .236), 0x80d00e);
+        add(cord(56, u => {
+          const a = u * turn * 2.4 - 1.46, r = .245 * (1 - u ** 1.74);
+          return [r * Math.sin(a) + .128 * u ** 12, -.18 + .333 * u + .148 * u ** 9, r * Math.cos(a)];
+        }, u => (.124 - .022 * u) * Math.min(1, (1 - u) * 5, u * 20), 9), 0x9ced21);
+      }
+      const geo = mergeG(parts);
+      geo.setAttribute('color', new TH.Float32BufferAttribute(rgb, 3));
+      if (bundle) geo.rotateZ(.18).rotateX(-.51);
+      if (type === 'chile') geo.rotateX(-.48);
+      geo.center();
+      return mesh(geo, M(0xffffff, { vertexColors: true, roughness: type === 'chile' ? .26 : .43 }));
+    };
+    const makeItem = type => {
+      const group = new TH.Group();
+      if (!molds[type]) molds[type] = ingredient(type);
+      group.add(molds[type].clone());
+      return group;
+    };
+    // El torno comparte perfil. La textura sigue la pared por fuera, el
+    // labio redondeado y la concavidad interior hasta llegar al fondo.
+    const bowlShape = lathe([[0,0],[.238,0],[.246,.023],[.24,.079],[.266,.109],[.358,.172],[.44,.266],[.496,.399],[.515,.52],[.519,.597],[.53,.621],[.521,.642],[.504,.65],[.485,.644],[.475,.62],[.469,.518],[.448,.42],[.396,.31],[.308,.238],[.19,.194],[0,.18]], 40);
+    const makeBowl = side => {
+      if (!glaze[side]) {
+        const tex = C.canvasTex(512, 256, (g, w, h) => {
+          const dark = side ? '#971028' : '#123475', mid = side ? '#f42c30' : '#228cd9';
+          const pale = side ? '#ffad73' : '#91edff', rim = '#ffe589';
+          const grad = g.createLinearGradient(0, 0, 0, h);
+          [dark, mid, dark, mid, mid, pale, dark, dark, mid, pale].forEach((c, j) => grad.addColorStop([0,.1,.19,.32,.45,.5,.63,.72,.9,1][j], c));
+          g.fillStyle = grad; g.fillRect(0, 0, w, h);
+          const band = (y, a, c) => { g.fillStyle = c; g.fillRect(0, y, w, a); };
+          band(24, 5, rim); band(51, 3, pale); band(120, 5, dark);
+          band(126, 10, rim); band(142, 19, '#fff8ea'); band(160, 7, rim); band(176, 6, pale);
+          g.lineWidth = 4; g.strokeStyle = side ? '#ffdd88' : '#e0faff';
+          g.save(); g.translate(0, 170); g.scale(1, -1);
+          for (let x = 0; x <= w; x += 64) {
+            if (side) {
+              g.fillStyle = '#ffd35e'; g.beginPath(); g.moveTo(x, 113);
+              g.bezierCurveTo(x - 44, 101, x - 4, 75, x - 7, 57);
+              g.quadraticCurveTo(x + 10, 65, x + 11, 87);
+              g.lineTo(x + 19, 76); g.quadraticCurveTo(x + 33, 103, x, 113); g.fill();
+              g.fillStyle = '#f4331c'; g.beginPath(); g.ellipse(x, 103, 8, 15, .19, 0, turn); g.fill();
+            } else {
+              for (const r of [11, 21, 30]) {
+                g.beginPath(); g.arc(x, 98, r, Math.PI, turn); g.stroke();
+              }
+              g.fillStyle = '#a0efff'; g.beginPath(); g.arc(x + 32, 75, 5, 0, turn); g.fill();
+            }
+          }
+          g.restore(); band(112, 5, pale);
+        });
+        glaze[side] = M(0xffffff, { map: tex, roughness: .29 });
+      }
+      const group = new TH.Group();
+      group.add(mesh(bowlShape, glaze[side]));
+      return group;
+    };
+
+    // El canal acaba en dos cuencos. La izquierda y la derecha se mantienen
+    // aunque el mando se conecte a mitad de una ronda.
+    const tableG = new TH.CylinderGeometry(.67, .59, .09, 30);
+    const tableM = M(0xf5ba78, { map: woodTex(), roughness: .55 });
+    const legs = G.FZ_FX2.B();
+    const types = ['men', 'chile', 'wasabi', 'oro'];
+    const names = { men: 'Fideos', oro: 'Fideos de oro', chile: 'Chile', wasabi: 'Wasabi' };
+    const family = type => type === 'chile' || type === 'wasabi' ? 1 : 0;
+    for (let i = 0; i < n; i++) {
+      const x = lane(i), mon = await C.makeMon(S0.pl[i].c, 1.6);
+      mon.position.set(x + 1.04, 0, ZC + .14); mon.rotation.y = -.52; sc.add(mon);
+      const bowls = [-1, 1].map((sign, side) => {
+        const bx = x + sign * .71, z = ZC + 1.88;
+        legs.add('cyl12', bx, .14, z, .91, .28, .91, 0x713820);
+        legs.add('cyl12', bx, .25, z, 1.21, .08, 1.21, 0x4a1910);
+        sc.add(mesh(tableG, tableM, bx, .32, z));
+        const b = makeBowl(side);
+        b.position.set(bx, .365, z); sc.add(b);
+        return b;
+      });
+      const food = {};
+      for (const type of types) {
+        const obj = makeItem(type); obj.visible = false;
+        food[type] = obj; sc.add(obj);
+      }
+      P.push({ mon, bowls, food, sc: 0, side: -1, cpu: G.FZ_CPU(S0.pl[i]) });
+    }
+    sc.add(legs.mesh());
+    const aim = new TH.Vector3(0, 1.12, ZC + .18);
+    const humans = P.filter(p => !p.cpu).length;
+    const view = () => {
+      const aspect = st.cam.aspect, top = Math.tan(st.cam.fov * Math.PI / 360);
+      const space = humans > 2 ? .78 : 1;
+      const distance = Math.max(4.7 / top, (n * W / 2 + .25) / (aspect * top * space) + 1.9);
+      aim.z = st.portrait ? ZC - 1.4 : ZC + .18;
+      st.look(aim, distance * .871 / (st.portrait ? 1.3 : 1), distance * .491 / (st.portrait ? 1.25 : 1));
+    };
+    view();
+    // Una bandeja común. Se conocen los cuatro alimentos antes de acelerar.
+    const items = types.slice(), more = ['men', 'chile', 'men', 'wasabi', 'oro', 'chile', 'men', 'wasabi'];
+    while (more.length) items.push(more.splice(ri(more.length), 1)[0]);
+    const hud = document.createElement('div');
+    hud.className = 'som-hud';
+    const src = type => 'img/fiesta/somen/' + type + '.webp';
+    hud.innerHTML = `<div class="som-board">
+      <div class="som-side"><span>Fideos</span><div><img src="${src('men')}" alt="Blancos"><img src="${src('oro')}" alt="Dorados"></div></div>
+      <div class="som-order"><b></b><div>${types.map(k => `<img data-food="${k}" src="${src(k)}" alt="" hidden>`).join('')}</div><strong></strong><i></i></div>
+      <div class="som-side"><span>Picante</span><div><img src="${src('chile')}" alt="Chile"><img src="${src('wasabi')}" alt="Wasabi"></div></div>
+    </div>`;
+    const orderBox = hud.querySelector('.som-order'), remaining = orderBox.querySelector('i');
+    const counter = orderBox.querySelector('b'), label = orderBox.querySelector('strong');
+    const sides = hud.querySelectorAll('.som-side');
+    hud.dataset.people = humans;
+    const pt = new TH.Vector3();
+    P.forEach((p, i) => {
+      const tag = document.createElement('div');
+      tag.className = 'som-tag'; tag.style.setProperty('--col', C.COLS[i]);
+      tag.innerHTML = `<div><img src="${(C.img || C.AR().img)(S0.pl[i].c)}" alt=""><small>${p.cpu ? 'CPU' : 'J' + (i + 1)}</small><b>0</b></div><span></span>`;
+      p.tag = tag; p.total = tag.querySelector('b'); p.result = tag.querySelector('span');
+      hud.appendChild(tag);
+    });
+    // Proyectar una sola vez por cuadro y plaza, sin medir el DOM en el bucle.
+    const place = () => {
+      P.forEach((p, i) => {
+        pt.set(lane(i), .16, ZC + 2.67).project(st.cam);
+        p.tag.style.left = (pt.x + 1) * 50 + '%';
+        p.tag.style.top = (1 - pt.y) * 50 + '%';
+      });
+    };
+    let round = -1, accepting = false, start = 0, windowS = 0, type, target, graded = false;
+    const choose = (i, side) => {
+      const p = P[i];
+      if (!accepting || !p || p.side !== -1 || window.kPause?.paused) return;
+      p.side = side;
+      p.pad?.querySelector('[data-s="' + side + '"]')?.setAttribute('data-choice', '');
+      p.result.textContent = side ? 'Picante' : 'Fideos';
+      p.tag.dataset.side = side;
+      if (!p.cpu) C.tone(side ? 590 : 440, 0, .085, 'sine', .05);
+    };
+    const next = tt => {
+      round++; type = items[round]; target = family(type);
+      start = tt; windowS = 1.65 - Math.max(0, round - 3) * .0625;
+      accepting = true; graded = false;
+      counter.textContent = (round + 1) + ' / ' + items.length;
+      label.textContent = names[type] + (type === 'oro' ? '  +2' : '');
+      orderBox.querySelectorAll('img').forEach(im => { im.hidden = im.dataset.food !== type; });
+      sides.forEach(el => el.classList.remove('som-right'));
+      for (const p of P) {
+        p.pad?.querySelector('[data-choice]')?.removeAttribute('data-choice');
+        p.side = -1; p.obj = p.food[type]; p.obj.visible = true;
+        p.tag.removeAttribute('data-side');
+        p.tag.removeAttribute('data-hit');
+        p.result.textContent = '';
+        // La CPU ve la pieza al mismo tiempo y confirma una sola elección.
+        if (p.cpu) {
+          p.react = windowS * rnd(.23, .93);
+          p.pick = Math.random() < Math.max(.53, G.FZ_P(p.cpu, .64)) ? target : 1 - target;
+        }
+      }
+    };
+    const score = () => {
+      graded = true;
+      sides[target].classList.add('som-right');
+      const points = type === 'oro' ? 2 : 1;
+      let sound = false;
+      P.forEach(p => {
+        const hit = p.side === target;
+        if (hit) {
+          p.sc += points; p.total.textContent = p.sc;
+          act(p.mon, 'cheer', .55);
+          if (!p.cpu) sound = true;
+        }
+        p.tag.dataset.hit = hit ? 'yes' : 'no';
+        p.result.textContent = hit ? '+' + points : p.side < 0 ? 'Tarde · 0' : 'Error · 0';
+      });
+      if (sound || !humans) {
+        C.tone(880, 0, .12, 'sine', .07);
+        C.tone(type === 'oro' ? 1760 : 1320, .075, .12, 'sine', .055);
+      } else C.tone(310, 0, .18, 'sine', .055, 225);
+    };
+    const off = F.pads2(S0.pl, choose);
+    const pads = document.querySelectorAll('#fzov .fz-pads .fz-pad2');
+    const locals = P.filter(p => !p.cpu);
+    pads.forEach((el, i) => {
+      el.closest('.fz-pads').classList.add('som-controls');
+      el.classList.add('som-pad');
+      if (locals[i]) locals[i].pad = el;
+      // La fila superior intercambia lados al girar. Leer la acción tras fiesta-edges.
+      queueMicrotask(() => el.querySelectorAll('button').forEach(b =>
+        b.setAttribute('aria-label', +b.dataset.s ? 'Picante' : 'Fideos')));
+    });
+    document.getElementById('fzov').appendChild(hud);
+    try {
+      await C.countdown();
+      let aspect = st.cam.aspect;
+      await F.runLoop(st, (tt, dt) => {
+        if (st.cam.aspect !== aspect) { aspect = st.cam.aspect; view(); }
+        if (round < 0) next(tt);
+        let elapsed = tt - start;
+        if (elapsed >= windowS + .60) {
+          if (round === items.length - 1) return true;
+          next(start + windowS + .60); elapsed = tt - start;
+        }
+        const u = Math.min(1, elapsed / windowS);
+        const drop = Math.max(0, Math.min(1, (elapsed - windowS) / .28));
+        accepting = u < 1;
+        WU.uT.value = tt;
+        remaining.style.transform = 'scaleX(' + (1 - u) + ')';
+        if (!graded && drop > 0) score();
+        const glide = drop * drop * (3 - 2 * drop);
+        P.forEach((p, i) => {
+          if (p.cpu && elapsed >= p.react) choose(i, p.pick);
+          const x = lane(i), sign = p.side === -1 ? 0 : p.side ? 1 : -1;
+          const z = (1 - u) * 5.15, y = Y1 + z * (Y0 - Y1) / L + .21;
+          p.obj.position.set(x + sign * glide * .71, y + .46 * Math.sin(drop * Math.PI) - glide * (sign ? .85 : 1.78), ZC - z + glide * 1.88);
+          p.obj.rotation.set(ang + .08 * Math.sin(tt * 6), .3 * Math.sin(tt * 3), sign * glide * -.3);
+          p.obj.scale.setScalar((1.23 - .23 * u) * (1 - Math.pow(drop, 4)));
+          if (drop === 1 && p.obj.visible && p.side === target) {
+            const at = p.bowls[target].position.clone(); at.y += .55;
+            st.burst(at, ['#fff2bb', '#ffc439', '#fff'], 7, { spd: 1.1, up: 1.7, size: .08 });
+          }
+          p.obj.visible = drop < 1;
+          p.bowls.forEach((b, j) => {
+            const tilt = j === p.side ? 1 : 0;
+            b.position.y += (.365 + tilt * (.11 + .07 * Math.sin(drop * Math.PI)) - b.position.y) * Math.min(1, dt * 15);
+          });
+        });
+        place();
+        return false;
+      });
+      accepting = false;
+      S0.lastScores = P.map(p => p.sc);
+      const order = F.rankBy(n, i => P[i].sc);
+      F.celebrar(st, P, order, 'jump', 2.5);
+      C.sfx.fan(); await sleep(1400);
+      return order;
+    } finally {
+      accepting = false; off(); hud.remove();
+    }
+  }
+};
+
 
 // ===================== Yukigassen: guerra de bolas de nieve =====================
 // Yukigassen: aldea de Shirakawa-gō en la hora azul, con ventanas encendidas, cedros nevados y montañas blancas

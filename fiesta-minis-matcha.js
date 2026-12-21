@@ -13,8 +13,6 @@ const cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = 
 const tex = (c, rx, ry) => { const TH = T(), t = new TH.CanvasTexture(c); t.colorSpace = 'srgb'; t.anisotropy = 4; if (rx) { t.wrapS = t.wrapT = TH.RepeatWrapping; t.repeat.set(rx, ry || rx); } return t; };
 const std = (c, o = {}) => new (T().MeshStandardMaterial)(Object.assign({ color: c, roughness: .6 }, o));
 const mk = (geo, mat, x = 0, y = 0, z = 0) => { const m = new (T().Mesh)(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; return m; };
-const dot = (c) => `<i style="display:inline-block;width:.62em;height:.62em;border-radius:50%;margin:0 .12em;vertical-align:middle;background:${c};box-shadow:inset 0 -2px 0 rgba(0,0,0,.25)"></i>`;
-
 // ---------- texturas pintadas ----------
 // esmalte del chawan: base, escurrimientos desde el borde y motitas (arriba del lienzo = borde de la taza)
 const GLAZES = [
@@ -82,13 +80,40 @@ const furo = (TH, st) => { const g = new TH.Group(), bz = std(0x6b4b2c, { roughn
   { const ash = mk(new TH.CircleGeometry(.42, 24), std(0xbab0a0, { roughness: 1 }), 0, .4, 0); ash.rotation.x = -PI / 2; g.add(ash); }
   const gl = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xff8a2a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending, opacity: .5 })); gl.position.set(0, .3, .5); gl.scale.setScalar(.5); g.add(gl);
   g.userData = { win, coal, gl }; return g; };
-const hishaku = (TH) => { const g = new TH.Group(), bam = std(0xd8c08a, { roughness: .6 });
-  const h = mk(new TH.CylinderGeometry(.016, .016, .95, 8), bam, .45, 0, 0); h.rotation.z = PI / 2; g.add(h);
-  const cup = mk(new TH.CylinderGeometry(.075, .07, .1, 16, 1, true), Object.assign(bam.clone(), { side: 2 }), 0, 0, 0); g.add(cup); { const bt = mk(new TH.CircleGeometry(.07, 16), bam, 0, -.05, 0); bt.rotation.x = -PI / 2; g.add(bt); }
-  const nd = mk(new TH.TorusGeometry(.018, .006, 4, 10), std(0x9a7a44), .6, 0, 0); nd.rotation.y = PI / 2; g.add(nd); return g; };
-const chashaku = (TH) => { const g = new TH.Group(), bam = std(0xd9b77a, { roughness: .55 });
-  g.add(mk(new TH.BoxGeometry(.86, .018, .06), bam)); g.add(mk(new TH.BoxGeometry(.03, .024, .066), std(0x9a7240), .06, 0, 0));
-  const tip = mk(new TH.BoxGeometry(.1, .014, .062), bam, -.46, .02, 0); tip.rotation.z = -.45; g.add(tip); return g; };
+// Herramientas de primer plano. El origen es el centro de la carga, nunca el del mango.
+const mango = (TH, g, bam) => {
+  const h = mk(new TH.CylinderGeometry(.054, .067, .99, 12), bam, -.63, 0, 0);
+  h.rotation.z = PI / 2; g.add(h);
+  const grip = mk(new TH.CylinderGeometry(.075, .075, .32, 12), std(0xbf3924), -.965, 0, 0);
+  grip.rotation.z = PI / 2; g.add(grip);
+  const oro = std(0xffc541, { emissive: 0x553010 });
+  for (const x of [-.81, -1.12]) {
+    const ring = mk(new TH.TorusGeometry(.074, .018, 5, 12), oro, x, 0, 0);
+    ring.rotation.y = PI / 2; g.add(ring);
+  }
+};
+const hishaku = TH => {
+  const g = new TH.Group(), bam = std(0xf3ba60, { side: TH.DoubleSide });
+  mango(TH, g, bam);
+  g.add(mk(new TH.CylinderGeometry(.24, .21, .32, 24), bam));
+  const rim = mk(new TH.TorusGeometry(.24, .025, 6, 24), std(0xffde8a), 0, .16);
+  rim.rotation.x = PI / 2; g.add(rim);
+  const water = mk(new TH.CircleGeometry(.214, 24), std(0x54daff, { emissive: 0x1173b3 }), 0, .165);
+  water.rotation.x = -PI / 2; g.add(water);
+  return g;
+};
+const chashaku = TH => {
+  const g = new TH.Group(), bam = std(0xffd37c, { emissive: 0x482305 });
+  mango(TH, g, bam);
+  const tip = mk(new TH.SphereGeometry(.32, 22, 10), bam);
+  tip.scale.set(1, .41, .86); g.add(tip);
+  const heap = mk(new TH.SphereGeometry(.26, 18, 10), std(0x99de37, { emissive: 0x356807, roughness: 1 }), 0, .09);
+  heap.scale.set(1, .76, .85);
+  // El polvo cae en vertical aunque se incline la pala.
+  const carga = new TH.Group(); carga.add(g, heap);
+  g.rotation.z = .06;
+  return { g: carga, pala: g, heap };
+};
 const natsume = (TH, mt) => { const g = new TH.Group(), lac = std(0xffffff, { map: mt, roughness: .14, metalness: .1 });
   g.add(mk(new TH.CylinderGeometry(.14, .13, .18, 28), lac, 0, .09, 0)); const top = mk(new TH.SphereGeometry(.14, 28, 10, 0, PI * 2, 0, PI / 2), lac, 0, .18, 0); top.scale.y = .35; g.add(top);
   const seam = mk(new TH.TorusGeometry(.141, .006, 4, 32), std(0xe0b84a, { metalness: .9, roughness: .3 }), 0, .14, 0); seam.rotation.x = PI / 2; g.add(seam); return g; };
@@ -134,9 +159,98 @@ const teaRoom = (st, sc, DR) => { const TH = T(), FX2 = G.FZ_FX2, S3 = G.FZ_SCN3
     S3.motes(st, sc, { kind: 'glow', n: 70, box: [0, 2.6, 0, 22, 4.5, 7], size: .05, cols: ['#fff0c0', '#ffd890'], a: .7, sway: .5 });
     S3.motes(st, sc, { kind: 'leaf', n: 90, box: [0, 5, -11, 34, 10, 12], size: .32, cols: ['#e8501c', '#f08a1c', '#d8331e', '#f3b02a'], fall: .5, wind: .25 }); } };
 
-MINI.matcha = { n: 'Ceremonia del Matcha', e: '🍵', d: 'Cuatro pasos: calienta el agua, viértela hasta la línea, echa dos cucharadas de matcha y bate alternando los lados al compás o a toda velocidad. El maestro del té prueba cada taza y elige al ganador.', how: (i, pl) => 'Toca · ◀ ▶ para batir', noDress: true,
+// La consigna permanece junto al reloj y cada bandeja conserva su propio marcador.
+const PASOS = [
+  ['Calienta hasta 80°', 'Pulsa 10 veces para calentar.', 'Calienta'],
+  ['Llena la taza', 'El agua cae sola. Pulsa en verde para pararla.', 'Parar'],
+  ['Dos cucharadas de té', 'Pulsa cuando la cuchara esté sobre la taza.', 'Echar té'],
+  ['Bate hasta hacer espuma', 'Sigue la flecha encendida. Alterna 12 veces.', '']
+];
+const panel = (st, P, C, anchoPuesto) => {
+  const layer = document.createElement('div'), v = new (T().Vector3)();
+  layer.className = 'mt-guia'; layer.dataset.puestos = P.length;
+  layer.innerHTML = `<style>
+    .mt-guia{position:absolute;inset:0;z-index:6;pointer-events:none;text-align:center;font:800 clamp(14px,2.25vmin,21px)/1.15 system-ui;color:#fffbee;font-variant-numeric:tabular-nums}
+    .mt-paso,.mt-puntos{position:absolute;transform:translateX(-50%);box-sizing:border-box;background:linear-gradient(#22473f,#102b30);border:2px solid #ffe4a0;box-shadow:0 3px 0 #301e19,0 7px 12px #33180f45}
+    .mt-paso{display:flex;align-items:center;justify-content:space-between;gap:.6em;top:calc(env(safe-area-inset-top) + 60px);left:50%;width:max-content;max-width:96%;padding:.5em .75em;border-radius:1.1em}
+    .mt-paso strong{display:block;color:#ffde83;font-size:1.24em;margin-bottom:.14em}
+    .mt-paso b{flex:none;font-size:1.03em;min-width:2.3em;padding:.56em .07em;background:#fff0c6;color:#392636;border-radius:2em}
+    .mt-paso b:last-child{background:#0a2328;color:#fff;border:2px solid #a9eac8}
+    .mt-puntos{border-color:var(--jug);border-radius:.9em;padding:.26em .52em .44em;width:min(21vw,214px);white-space:nowrap}
+    .mt-puntos>div{display:flex;justify-content:space-between;align-items:center;gap:.2em}
+    .mt-puntos[data-lado="0"] span::before,.mt-puntos[data-lado="1"] span::before{content:"";display:inline-block;background:#ffe875;width:.96em;height:.78em;margin-right:.24em;clip-path:polygon(0 50%,54% 0,54% 31%,100% 31%,100% 69%,54% 69%,54% 100%)}
+    .mt-puntos[data-lado="1"] span::before{transform:rotate(180deg)}
+    .mt-puntos b{font-size:.78em;background:var(--jug);padding:.18em .45em;border:1px solid #fff6;border-radius:1em;text-shadow:0 1px 3px #260f05;color:white}
+    .mt-puntos i{display:block;position:relative;border-radius:1em;background:#091d25;height:.55em;margin-top:.27em;box-shadow:0 0 0 1px #fff9}
+    .mt-puntos i::before{content:"";display:block;height:100%;background:linear-gradient(#fff496,#ff9725);width:var(--valor);border-radius:inherit}
+    .mt-objetivo i::before{position:absolute;top:-2px;height:calc(100% + 4px);left:var(--desde);width:var(--ancho);background:#6cef73;box-shadow:0 0 0 1px #102b30}
+    .mt-objetivo i::after{content:"";position:absolute;top:50%;left:var(--valor);transform:translate(-50%,-50%);width:.34em;height:1.1em;border-radius:.25em;background:#fff;box-shadow:0 0 0 2px #152437}
+    .mt-ya{background:linear-gradient(#257745,#105544);color:#fff8a7;border-color:#f6ffaf}
+    .mt-ya i::before{background:#9efa76}
+    .mt-guia~.fz-pads .fz-pad.tap{border:4px solid ivory;border-radius:34%;font-size:19px;box-shadow:inset 0 5px 1px #fff4,0 5px 0 #622828,0 8px 10px #27140266;text-shadow:0 2px 3px #200a07aa}
+    .mt-guia~.fz-pads img:not(.fz-gl){border-radius:50%;object-fit:cover}
+    .mt-guia~.fz-pads .fz-pad2 button{font-family:system-ui;background:#253f43;color:#fff;border-color:#d6d9cf}
+    .mt-guia~.fz-pads .mt-luz{background:linear-gradient(#eeffc4,#80eb72)!important;color:#123626!important;border-color:white!important;box-shadow:0 0 0 4px #217944,0 0 22px 7px #fff875!important;text-shadow:none!important}
+    .mt-guia~.fz-pads .fz-e-t{top:calc(env(safe-area-inset-top) + 156px)!important}
+    @media(orientation:portrait){.mt-puntos{width:min(34.5vw,240px)}}
+    @media(max-height:500px){.mt-paso{top:calc(env(safe-area-inset-top) + 35px);font-size:13px;padding:.24em .5em}.mt-puntos{font-size:12px;padding:.2em .45em .32em}
+      .mt-guia[data-puestos="2"] .mt-puntos{width:19vw}
+      .mt-guia[data-puestos="2"] .mt-puntos:nth-last-child(2){margin-left:-4vw}
+      .mt-guia[data-puestos="2"] .mt-puntos:last-child{margin-left:4vw}
+      .mt-guia~.fz-pads .fz-e-t{left:23px!important;top:46px!important}
+      .mt-guia~.fz-pads .fz-pad.tap{width:102px;height:86px}.mt-guia~.fz-pads .fz-pad.tap img{width:34px;height:34px}
+      .mt-guia~.fz-pads .fz-pad2 button{width:60px;height:58px}}
+  </style><div class="mt-paso"><b></b><div><strong></strong><span></span></div><b role="timer"></b></div>`;
+  const cab = layer.querySelector('.mt-paso'), reloj = cab.lastElementChild;
+  document.getElementById('fzov').appendChild(layer);
+  const texto = (el, s) => { if (el && el.textContent !== s) el.textContent = s; };
+  P.forEach((p, i) => {
+    const box = document.createElement('div');
+    box.className = 'mt-puntos'; box.style.setProperty('--jug', C.COLS[i]);
+    box.innerHTML = `<div><b>${p.cpu ? 'CPU' : 'J' + (i + 1)}</b><span></span></div><i></i>`;
+    p.box = box; p.text = box.querySelector('span'); layer.appendChild(box);
+  });
+  const empezar = (k, desde, ancho) => {
+    const [titulo, ayuda, accion] = PASOS[k - 1];
+    texto(cab.firstChild, k + '/4'); texto(cab.querySelector('strong'), titulo); texto(cab.querySelector('span'), ayuda);
+    const botones = [...document.querySelectorAll(k === 4 ? '#fzov .fz-pad2' : '#fzov .fz-pad.tap')];
+    P.forEach(p => {
+      p.pad = p.cpu ? null : botones.shift();
+      p.label = p.pad?.querySelector('b');
+      texto(p.label, accion);
+      p.box.classList.toggle('mt-objetivo', !!ancho);
+      p.box.style.setProperty('--desde', desde * 100 + '%'); p.box.style.setProperty('--ancho', ancho * 100 + '%');
+    });
+  };
+  const estado = (p, mensaje, valor, { luz = false, listo = false, lado = null, bien = listo } = {}) => {
+    v.copy(p.g.position); v.z += 1.29; v.y += .05; v.project(st.cam);
+    const x = 50 + 50 * v.x, y = 50 - 50 * v.y;
+    const ub = x.toFixed(2) + '% ' + y.toFixed(2) + '%';
+    if (p.ub !== ub) {
+      p.ub = ub; p.box.style.left = x + '%'; p.box.style.top = y + '%';
+      v.copy(p.g.position); v.z += 1.29; v.y += .05; v.x += anchoPuesto; v.project(st.cam);
+      p.box.style.maxWidth = (50 + 50 * v.x - x) * .95 + '%';
+    }
+    texto(p.text, mensaje);
+    const pct = Math.round(valor * 1000) / 10;
+    if (pct !== p.pct) { p.pct = pct; p.box.style.setProperty('--valor', pct + '%'); }
+    p.box.classList.toggle('mt-ya', luz || bien);
+    if (p.label) {
+      texto(p.label, listo ? 'Listo' : luz ? '¡Ahora!' : PASOS[paso - 1][2]);
+      p.pad.classList.toggle('mt-luz', luz);
+    } else if (lado !== null && p.lado !== lado) {
+      p.lado = lado; p.box.dataset.lado = lado;
+      p.pad?.querySelectorAll('[data-s]').forEach(b => b.classList.toggle('mt-luz', +b.dataset.s === lado));
+    }
+  };
+  let paso = 0;
+  return { estado, inicio(k, desde = 0, ancho = 0) { paso = k; empezar(k, desde, ancho); },
+    reloj: t => texto(reloj, Math.ceil(Math.max(0, t) / (st.pace || 1)) + 's'), quitar: () => layer.remove() };
+};
+
+MINI.matcha = { n: 'Ceremonia del Matcha', e: '茶', d: 'Calienta con 10 pulsaciones. Para el agua en verde, acierta dos cucharadas y sigue las flechas para batir.', how: () => 'Pulsa para calentar, parar el agua y echar té. Alterna las flechas para batir.', noDress: true,
   run: async (S0) => {
-    const C = X(), TH = T(), Fm = F(), { runLoop, clock, tags, pads2, rankBy, floor, slot, camFor, grid2, drum } = Fm; const st = S0.st, sc = st.newScene('#f3e2c0', '#f7ecd6', '#fff4e0'); st.setScene(sc); const n = S0.pl.length, W = 3.2;
+    const C = X(), TH = T(), Fm = F(), { runLoop, pads2, rankBy, floor, slot, grid2, drum } = Fm; const st = S0.st, sc = st.newScene('#f3e2c0', '#f7ecd6', '#fff4e0'); st.setScene(sc); const n = S0.pl.length, W = 3.2;
     const TS = G._mtFast || 1; /* pruebas: G._mtFast acorta los pasos */ const DR = G.FZ_DRESS, fl = floor(sc, 0xc9b78a); if (DR) fl.material = DR.tatami(60, 60);
     if (G.FZ_PAIS) G.FZ_PAIS(st, sc, 'dorada', { birds: true, r: 170, land: [{ k: 'pagoda', a: 30, r: 60 }] }); teaRoom(st, sc, DR);
     const AR = arareTex(), MT = makieTex(), TT = tinesTex(), FT = foamTex(), TM = thermoTex(), P = []; FT.center.set(.5, .5);
@@ -145,84 +259,194 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '🍵', d: 'Cuatro pasos: calienta
       const fu = furo(TH, st); fu.position.set(-.9, .07, .3); fu.scale.setScalar(.84); g.add(fu); const flame = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xff7a1a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); flame.position.set(0, .5, 0); flame.scale.setScalar(.3); fu.add(flame);
       const kettle = kama(TH, AR); kettle.position.set(0, .82, 0); fu.add(kettle);
       const steam = []; for (let k = 0; k < 5; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffffff, transparent: true, opacity: 0, depthWrite: false })); s.scale.setScalar(.4); s.position.set(0, .4, 0); kettle.add(s); steam.push(s); }
-      const ladle = hishaku(TH); ladle.position.set(-.38, .6, .3); ladle.rotation.set(0, .5, .5); fu.add(ladle);
-      const bowl = chawan(TH, Gz); bowl.position.set(.62, .07, .45); bowl.scale.setScalar(.92); g.add(bowl);
+      const ladle = hishaku(TH); ladle.visible = false; g.add(ladle);
+      const bowl = chawan(TH, Gz); bowl.position.set(.52, .07, .57); bowl.scale.setScalar(1.36); g.add(bowl);
       const tea = mk(new TH.CircleGeometry(1, 32), std(0xbfe3f5, { roughness: .15, metalness: .1, transparent: true, opacity: 0 })); tea.rotation.x = -PI / 2; tea.castShadow = false; bowl.add(tea);
       const foam = mk(new TH.CircleGeometry(1, 32), std(0xffffff, { map: FT, roughness: .85, transparent: true, opacity: 0 })); foam.rotation.x = -PI / 2; foam.castShadow = false; bowl.add(foam);
-      const line = new TH.Mesh(new TH.TorusGeometry(liqR(.72), .012, 4, 40), new TH.MeshBasicMaterial({ color: 0xffe08a })); line.rotation.x = PI / 2; line.position.y = liqY(.72); line.visible = false; bowl.add(line);
-      const stream = new TH.Mesh(new TH.CylinderGeometry(.016, .022, 1, 8), new TH.MeshStandardMaterial({ color: 0xcfeefa, transparent: true, opacity: .75, roughness: .05, emissive: 0x2a4a5a })); stream.visible = false; g.add(stream);
-      const whisk = chasen(TH, TT); whisk.position.set(.72, .25, .5); bowl.add(whisk); const wRest = whisk.position.clone();
-      const spoon = new TH.Group(); spoon.position.set(.62, 1.1, .45); spoon.visible = false; g.add(spoon); const sk = chashaku(TH); spoon.add(sk); const heap = mk(new TH.SphereGeometry(.07, 10, 6), std(0x7fc24a, { roughness: 1 }), -.44, .05, 0); heap.scale.y = .6; spoon.add(heap);
-      const nat = natsume(TH, MT); nat.position.set(1.15, .07, -.35); g.add(nat); const rest = chashaku(TH); rest.position.set(1.25, .3, -.5); rest.rotation.y = .4; nat.add(rest); rest.position.set(0, .23, 0);
+      const line = new TH.Mesh(new TH.TorusGeometry(.494, .024, 6, 36), new TH.MeshBasicMaterial({ color: 0xffd567 }));
+      line.rotation.x = PI / 2; line.position.y = BY + BH + .014; line.visible = false; bowl.add(line);
+      const stream = new TH.Mesh(new TH.CylinderGeometry(.064, .084, 1, 10), std(0x6cdfff, { emissive: 0x147dce, roughness: .16 }));
+      stream.visible = false; g.add(stream);
+      const whisk = chasen(TH, TT); whisk.visible = false; whisk.scale.setScalar(1.68); bowl.add(whisk);
+      const { g: spoon, pala, heap } = chashaku(TH); spoon.visible = false; g.add(spoon);
+      const nat = natsume(TH, MT); nat.position.set(1.15, .07, -.48); nat.scale.setScalar(1.28); g.add(nat);
       const ws = wagashi(TH); ws.position.set(-.1, .07, .85); g.add(ws);
       const gauge = new TH.Group(); gauge.position.set(-1.32, .07, -.45); g.add(gauge); gauge.add(mk(new TH.BoxGeometry(.32, 1.72, .08), std(0x4a301c, { roughness: .5 }), 0, .9, 0));
       gauge.add(mk(new TH.PlaneGeometry(.24, 1.6), new TH.MeshStandardMaterial({ map: TM, roughness: .8 }), 0, .9, .045)); gauge.add(mk(new TH.SphereGeometry(.07, 12, 8), std(0xc8281e, { emissive: 0x6a0a0a }), 0, .1, .07));
       const gz = mk(new TH.BoxGeometry(.3, .16, .1), std(0xf3c24e, { emissive: 0x7a5010, metalness: .6, roughness: .3, transparent: true, opacity: .75 }), 0, .1 + 1.5 * .8, .05); gauge.add(gz);
       const fill = mk(new TH.BoxGeometry(.05, 1, .05), std(0xff3a2a, { emissive: 0xaa1408 }), 0, .1, .08); fill.scale.y = .01; gauge.add(fill); gauge.visible = false;
-      const mon = await C.makeMon(S0.pl[i].c, 1.32); mon.position.set(-.16, .07, -.8); mon.rotation.y = 0; g.add(mon);
-      P.push({ g, fu, flame, kettle, steam, ladle, bowl, tea, foam, line, stream, whisk, wRest, spoon, heap, rest, gauge, fill, mon, sc: [0, 0, 0, 0], cpu: G.FZ_CPU(S0.pl[i]), heat: 0, water: 0, stop: false, scoops: 0, tries: 0, strokes: 0, pulses: 0, beatHit: -1, last: -1, acc: 0, f: 0 }); }
+      const mon = await C.makeMon(S0.pl[i].c, 1.32); mon.position.set(-.65, .07, -.92); mon.rotation.y = 0; g.add(mon);
+      const cpu = G.FZ_CPU(S0.pl[i]);
+      P.push({ g, fu, flame, kettle, steam, ladle, bowl, tea, foam, line, stream, whisk, spoon, pala, heap, gauge, fill, mon,
+        sc: [0, 0, 0, 0], cpu, heat: 0, water: 0, stop: false, scoops: 0, strokes: 0, cool: 0, f: 0 });
+    }
     // el maestro del té: el monje 3D animado del tablero (si no carga, el de piezas)
     const jz = grid2(st, n) ? -3.35 : -2.9; let judge = null;
     try { const m = await C.makeMon({ pj: 'monje', nick: 'Monje' }, 2.15); if (m && m.userData.pj === 'monje') judge = m; } catch (e) { }
     if (!judge) judge = G.FZ_MONK(); judge.userData.noFace = true; judge.position.set(0, 0, jz); sc.add(judge);
     const jact = (a) => judge.userData.act && judge.userData.act(a);
     if (grid2(st, n)) { G.FZ_TERRACE(sc, G.FZ_TERRACE.back(P.map(p => p.g)), { yb: 2 }); judge.position.y = 2.08; } // en vertical el monje espera arriba de la terraza
-    const cvm = camFor(st, n, W, 2.6); const view = () => grid2(st, n) ? st.look(new TH.Vector3(0, 1.8, .4), cvm.d, cvm.h + 2.8) : G.FZ_FIT(st, new TH.Vector3(0, 1.3, -.3), 6.5, .4, (n - 1) / 2 * W + 1.6, 1.2); view(); st.camP.copy(st.camT);
+    const view = () => {
+      const dos = grid2(st, n), cols = dos ? 2 : n;
+      const ancho = (cols - 1) * W / 2 + 1.55;
+      const borde = S0.pl.filter(p => p.kind === 'human').length > 2 ? 1.32 : 1;
+      G.FZ_FIT(st, new TH.Vector3(0, dos ? 1.66 : .91, dos ? .18 : -.12),
+        dos ? 5.4 : 6.15, dos ? 4.1 : 3.55, ancho * .91 * borde, dos ? 2.5 : .53);
+    };
+    view(); st.camP.copy(st.camT);
+    // El maestro espera junto al biombo hasta la cata en pantallas muy bajas.
+    if (innerHeight <= 500) judge.visible = false;
     // superficie del líquido según qué tan llena está la taza
     const level = (p, f) => { p.f = f; const r = liqR(f), y = liqY(f); p.tea.scale.setScalar(r); p.tea.position.y = y; p.foam.scale.setScalar(r * .995); p.foam.position.y = y + .006; };
     P.forEach(p => level(p, .02));
-    // Dos caminos a la misma espuma. Doce pulsos de catorce o la velocidad original.
-    let phase = 0, beat = 0;
-    const foamLevel = p => Math.min(1, Math.max(p.strokes / 80, p.pulses / 12));
-    const tg = tags(st, P.map(p => p.bowl), 'sm'); P.forEach(p => p.bowl.userData.tagY = 1.35);
-    const input = (i, s) => { const p = P[i];
-      if (phase === 1) { p.heat = Math.min(1.15, p.heat + .045); p.flame.scale.setScalar(.5 + p.heat * .6); p.mon.userData.hitK = .3; }
-      else if (phase === 2 && !p.stop) { p.stop = true; C.sfx.hit(); }
-      else if (phase === 3 && p.tries < 2 && !p.cool) { p.tries++; p.cool = .35; const off = Math.abs(p.spoon.position.x - .62); const good = off < .28; if (good) { p.scoops++; C.sfx.coin(1); } else C.sfx.lose(); st.burst(p.g.position.clone().add(new TH.Vector3(p.spoon.position.x - .44, .75, .45)), good ? ['#7fc24a', '#c8f09a'] : ['#7fc24a'], 16, { spd: 1.5, size: .22, g: 3 }); p.sc[2] = p.scoops * 50; }
-      else if (phase === 4 && s != null && s !== p.last) { p.last = s; p.strokes++;
-        if (p.attempt !== beat) {
-          p.attempt = beat;
-          if (s === beat % 2) { p.beatHit = beat; p.pulses++; }
-        }
-        p.whisk.position.x = s ? .14 : -.14; p.whisk.rotation.z = s ? -.3 : .3; p.mon.userData.hitK = .3; if (Math.random() < .25) K.noise && C.ac() && K.noise(0, .05, .06, 3000); } };
-    const offT = C.pads(S0.pl, 'tap', (i) => input(i)); let offL = null;
-    const fire = (p, t) => { const h = p.heat, u = p.fu.userData; u.coal.emissiveIntensity = .35 + h * 2.2 + Math.sin(t * 9 + p.g.position.x) * .15; u.gl.material.opacity = .25 + h * .7; u.gl.scale.setScalar(.4 + h * .5); };
-    // 1. calentar el agua
-    jact('bow'); P.forEach(p => p.gauge.visible = true); await C.banner('<b>1. Calienta el agua</b><small>Toca para avivar el carbón y deja la aguja en la banda dorada</small>', 1800); await C.countdown(); phase = 1; let ck = clock(6);
-    await runLoop(st, (t, dt) => { ck.set(t); P.forEach((p, i) => { if (p.cpu) { p.acc += dt * (p.heat < .74 ? 8 : p.heat < .8 ? 2.5 : 0); while (p.acc > 1) { p.acc -= 1; input(i); } } p.heat = Math.max(0, p.heat - dt * .12); p.fill.scale.y = Math.max(.01, p.heat * 1.5); p.fill.position.y = .1 + p.heat * .75; p.flame.scale.setScalar(Math.max(.3, p.flame.scale.x * Math.pow(.4, dt))); fire(p, t);
-      p.steam.forEach((s, k) => { const q = (t * .8 + k / 5) % 1; s.position.set(Math.sin(q * 5 + k) * .08, .4 + q * 1.3, 0); s.scale.setScalar(.25 + q * .5); s.material.opacity = p.heat * .55 * (1 - q); }); tg.set(i, Math.round(p.heat * 100) + '°'); }); tg.place(); return t >= 6 * TS; });
-    ck.rm(); phase = 0; P.forEach(p => { p.sc[0] = Math.max(0, Math.round(100 - Math.abs(p.heat - .8) * 400)); }); P.forEach((p, i) => tg.set(i, `Fuego <b>${p.sc[0]}</b>`)); await sleep(850); P.forEach(p => p.gauge.visible = false);
-    // 2. verter el agua con el hishaku hasta la línea dorada
-    P.forEach(p => { p.line.visible = true; p.ladle.userData.home = [p.ladle.parent, p.ladle.position.clone(), p.ladle.rotation.clone()]; p.g.attach(p.ladle); });
-    await C.banner('<b>2. Vierte el agua</b><small>Toca para dejar de verter justo en la línea dorada</small>', 1700); await (G.FZ_RITMO ? G.FZ_RITMO.go() : C.countdown()); phase = 2; const stopAt = P.map(() => rnd(.66, .78)); const TW = new TH.Vector3(.5, 1.12, .42);
-    await runLoop(st, (t, dt) => { P.forEach((p, i) => { if (!p.stop) { p.water = Math.min(1.2, p.water + dt * (.18 + p.water * .5)); if (p.cpu && p.water >= stopAt[i]) input(i); }
-        p.ladle.position.lerp(p.stop ? new TH.Vector3(-.2, .9, .1) : TW, Math.min(1, dt * 6)); p.ladle.rotation.set(0, PI, p.stop ? .3 : -.55 + Math.sin(t * 6) * .04);
-        const f = Math.min(1, p.water / .7 * .72); level(p, Math.max(.02, f)); p.tea.material.opacity = Math.min(.85, p.water * 3); p.tea.material.color.set(0xbfe3f5);
-        p.stream.visible = !p.stop && p.water > .01; if (p.stream.visible) { const top = .07 + 1.0, bot = .07 + liqY(p.f) * .92; p.stream.scale.y = top - bot; p.stream.position.set(.52, (top + bot) / 2, .42); if (Math.random() < .4) st.burst(p.g.position.clone().add(new TH.Vector3(.52, bot + .05, .43)), '#dff4ff', 1, { spd: .6, size: .1, life: 260, g: 6 }); }
-        tg.set(i, Math.round(p.water / .7 * 100) + '%'); }); tg.place(); return P.every(p => p.stop) || t > 7 * TS; });
-    phase = 0; P.forEach(p => { p.stop = true; p.stream.visible = false; p.sc[1] = Math.max(0, Math.round(100 - Math.abs(p.water - .7) * 350)); }); P.forEach((p, i) => tg.set(i, `Agua <b>${p.sc[1]}</b>`)); await sleep(750);
-    P.forEach(p => { const [par, pos, rot] = p.ladle.userData.home; par.add(p.ladle); p.ladle.position.copy(pos); p.ladle.rotation.copy(rot); p.line.visible = false; }); await sleep(200);
-    // 3. dos cucharadas con el chashaku
-    P.forEach(p => { p.spoon.visible = true; p.rest.visible = false; p.heap.visible = true; }); await C.banner('<b>3. Dos cucharadas de matcha</b><small>Toca cuando la cuchara esté sobre la taza. ¡Solo tienes 2 intentos!</small>', 1900); await (G.FZ_RITMO ? G.FZ_RITMO.go() : C.countdown()); phase = 3; const sp = P.map(() => rnd(2.2, 3.2)), ph = P.map(() => rnd(0, 6)), GREEN = new TH.Color(0x5f9a2e), BLUE = new TH.Color(0xbfe3f5);
-    await runLoop(st, (t, dt) => { P.forEach((p, i) => { p.cool = Math.max(0, (p.cool || 0) - dt); p.spoon.position.x = .62 + Math.sin(t * sp[i] + ph[i]) * 1.1; p.spoon.rotation.z = Math.cos(t * sp[i] + ph[i]) * .08; p.heap.visible = p.cool <= 0 && p.tries < 2;
-        if (p.cpu && p.tries < 2 && !p.cool && Math.abs(p.spoon.position.x - .62) < (Math.random() < G.FZ_P(p.cpu, .03) ? 1 : .18)) input(i); p.tea.material.color.lerp(p.scoops ? GREEN : BLUE, dt * 3); if (p.scoops) p.tea.material.opacity = Math.min(1, p.tea.material.opacity + dt);
-        tg.set(i, dot('#6aa83a').repeat(p.scoops) + dot('rgba(255,255,255,.35)').repeat(2 - p.tries)); }); tg.place(); return P.every(p => p.tries >= 2) || t > 9 * TS; });
-    phase = 0; P.forEach(p => { p.spoon.visible = false; p.rest.visible = true; }); await sleep(600);
-    // 4. batir con el chasen
-    offT(); offL = pads2(S0.pl, (i, s) => input(i, s), ['◀', '▶']); P.forEach(p => { p.whisk.position.set(0, liqY(p.f) + .2, 0); p.whisk.rotation.set(0, 0, 0); });
-    await C.banner('<b>4. ¡Bate el matcha!</b><small>Sigue las flechas a ritmo o alterna muy rápido</small>', 1700); await (G.FZ_RITMO ? G.FZ_RITMO.go() : C.countdown()); phase = 4; ck = clock(7);
-    await runLoop(st, (t, dt) => { ck.set(t);
-      beat = Math.min(13, Math.floor(t * 2 / TS));
-      P.forEach((p, i) => { if (p.cpu && p.tried !== beat) {
-          p.tried = beat;
-          if (Math.random() >= G.FZ_P(p.cpu, .12)) input(i, beat % 2);
-        }
-        p.whisk.position.x *= Math.pow(.05, dt); p.whisk.rotation.z *= Math.pow(.05, dt); p.whisk.rotation.y += dt * 4;
-        const f = foamLevel(p); p.foam.material.opacity = f; p.foam.material.map.rotation = t * .3; p.foam.position.y = p.tea.position.y + .006 + f * .03; const lit = p.beatHit === beat;
-        tg.set(i, `<b style="display:inline-block;color:#382118;background:${lit ? '#aeeba1' : '#ffdc77'};padding:0 .45em;border-radius:8px">${beat % 2 ? '▶' : '◀'}</b> ${Math.round(f * 100)}%`); }); tg.place(); return t >= 7 * TS; });
-    ck.rm(); offL(); phase = 0; P.forEach(p => { p.sc[3] = Math.round(foamLevel(p) * 100); p.whisk.position.copy(p.wRest); p.whisk.rotation.set(0, 0, 0); });
+    // La misma posición que se ve en el medidor decide el acierto. Una cucharada por pasada.
+    const hud = panel(st, P, C, W), minAgua = .6, maxAgua = .8, alcance = .76, margen = .37;
+    const verde = p => p.water >= minAgua && p.water <= maxAgua;
+    const encima = p => Math.abs(p.spoon.position.x - p.bowl.position.x) <= margen;
+    const azul = new TH.Color(0x69ceff), jade = new TH.Color(0x64a530);
+    const borde = (p, ya) => p.line.material.color.set(ya ? 0xa2ff62 : 0xffdc74);
+    let phase = 0;
+    const input = (i, lado) => {
+      const p = P[i];
+      if (phase === 1 && p.heat < 10) {
+        p.heat++; p.flame.scale.setScalar(.52 + p.heat * .044); p.mon.userData.hitK = .3;
+        if (!p.cpu) C.tone(360 + p.heat * 38, 0, .075, 'sine', .06);
+      } else if (phase === 2 && !p.stop && p.water > 0) {
+        p.stop = true; p.stream.visible = false;
+        if (!p.cpu) verde(p) ? C.sfx.coin(1) : C.sfx.hit();
+      } else if (phase === 3 && p.scoops < 2 && !p.cool) {
+        const bien = encima(p);
+        p.cool = bien ? .56 : .23; p.acierto = bien;
+        if (!bien) { if (!p.cpu) C.tone(265, 0, .1, 'sine', .08); return; }
+        p.scoops++; p.mon.userData.hitK = .4;
+        if (!p.cpu) C.sfx.coin(1);
+      } else if (phase === 4 && p.strokes < 12 && lado === p.strokes % 2) {
+        p.strokes++; p.whisk.position.x = lado ? .16 : -.16; p.whisk.rotation.z = lado ? -.38 : .38;
+        p.mon.userData.hitK = .27;
+        if (!p.cpu && K.noise && C.ac()) K.noise(0, .065, .055, 2200);
+      }
+    };
+    let off = C.pads(S0.pl, 'tap', i => input(i));
+    const paso = async (k, segundos, actualizar, completo, puntuar, desde, ancho) => {
+      const [titulo, ayuda] = PASOS[k - 1];
+      hud.inicio(k, desde, ancho); hud.reloj(segundos * TS);
+      P.forEach((p, i) => actualizar(p, i, 0, 0));
+      await C.banner(`<b>${k}. ${titulo}</b><small>${ayuda}</small>`, 1850);
+      await (k > 1 && G.FZ_RITMO ? G.FZ_RITMO.go() : C.countdown());
+      phase = k;
+      await runLoop(st, (t, dt) => {
+        hud.reloj(segundos * TS - t);
+        P.forEach((p, i) => actualizar(p, i, t / TS, dt / TS));
+        return t >= segundos * TS || P.every(completo);
+      });
+      phase = 0;
+      P.forEach(p => { p.sc[k - 1] = Math.round(puntuar(p)); });
+      await sleep(650);
+    };
+
+    // 1. No hay enfriamiento entre toques. A los 80° se apaga solo.
+    jact('bow');
+    P.forEach(p => { p.gauge.visible = true; p.intervalo = G.FZ_K(p.cpu, 'f', rnd(1.8, 2.8)); });
+    await paso(1, 6, (p, i, t, dt) => {
+      if (p.cpu && t * p.intervalo >= p.heat + 1) input(i);
+      const h = .2 + p.heat * .06, u = p.fu.userData;
+      p.fill.scale.y = h * 1.5; p.fill.position.y = .1 + h * .75;
+      p.flame.scale.setScalar(Math.max(.3, p.flame.scale.x * Math.pow(.4, dt)));
+      u.coal.emissiveIntensity = .35 + h * 2.2 + Math.sin(t * 9 + p.g.position.x) * .15;
+      u.gl.material.opacity = .25 + h * .7; u.gl.scale.setScalar(.4 + h * .5);
+      p.steam.forEach((s, k) => {
+        const q = (t * .8 + k / 5) % 1;
+        s.position.set(Math.sin(q * 5 + k) * .08, .4 + q * 1.3, 0);
+        s.scale.setScalar(.25 + q * .5); s.material.opacity = h * .55 * (1 - q);
+      });
+      hud.estado(p, p.heat === 10 ? '80° · Listo' : p.heat + '/10 · ' + Math.round(h * 100) + '°', p.heat / 10, { listo: p.heat === 10 });
+    }, p => p.heat === 10, p => p.heat * 10);
+
+    // 2. El borde del cuenco se enciende al entrar la aguja en la zona de parada.
+    P.forEach(p => {
+      p.gauge.visible = false; p.line.visible = p.ladle.visible = true;
+      p.ladle.position.set(.79, 1.46, .57); p.ladle.rotation.y = PI; p.tea.material.color.copy(azul);
+      p.meta = .7 + G.FZ_K(p.cpu, 'e', rnd(-.2, .2));
+    });
+    await paso(2, 5, (p, i, t, dt) => {
+      if (!p.stop) {
+        p.water = Math.max(0, Math.min(1, (t - .42) / 4.3));
+        if (p.cpu && p.water >= p.meta) input(i);
+        if (p.water === 1) p.stop = true;
+      }
+      const ya = verde(p);
+      p.ladle.rotation.z = p.stop ? Math.min(0, p.ladle.rotation.z + dt * 4) : -Math.min(.86, t * 2);
+      p.ladle.visible = !p.stop || p.ladle.rotation.z < 0;
+      level(p, Math.max(.02, p.water));
+      p.tea.material.opacity = Math.min(.95, p.water * 5);
+      p.stream.visible = !p.stop && p.water > 0;
+      if (p.stream.visible) {
+        const top = 1.39, bot = p.bowl.position.y + liqY(p.f) * p.bowl.scale.y;
+        p.stream.scale.y = top - bot; p.stream.position.set(p.bowl.position.x, (top + bot) / 2, p.bowl.position.z);
+      }
+      borde(p, ya);
+      const msg = p.stop ? (ya ? '¡Muy bien!' : p.water < minAgua ? 'Falta agua' : 'Demasiada') : (ya ? '¡Para!' : p.water < minAgua ? 'Espera' : '¡Tarde!');
+      hud.estado(p, msg, p.water, { luz: ya && !p.stop, listo: p.stop, bien: ya });
+    }, p => p.stop, p => {
+      const distancia = Math.abs(p.water - .7);
+      return Math.max(0, 100 - 100 * distancia - 300 * Math.max(0, distancia - .1));
+    }, minAgua, maxAgua - minAgua);
+    P.forEach(p => {
+      p.ladle.visible = p.stream.visible = false; p.spoon.visible = true;
+      // Incluso una taza fallida recibe la base necesaria para los pasos siguientes.
+      level(p, Math.min(.87, Math.max(.53, p.water))); p.tea.material.opacity = .96;
+    });
+
+    // 3. La cuchara se inclina, descarga el té y se recarga. Se puede volver a intentar.
+    const radio = margen / (2 * alcance);
+    await paso(3, 8, (p, i, t, dt) => {
+      const fase = (t / 1.65) % 2;
+      const dx = -Math.cos(fase * PI) * alcance;
+      p.cool = Math.max(0, p.cool - dt);
+      if (!p.cool || !p.acierto) p.spoon.position.x = p.bowl.position.x + dx;
+      p.spoon.position.y = 1.13; p.spoon.position.z = p.bowl.position.z + .1;
+      const ya = encima(p) && !p.cool && p.scoops < 2;
+      if (p.cpu && ya && p.pasada !== Math.floor(t / 1.65)) {
+        p.pasada = Math.floor(t / 1.65);
+        if (Math.random() < G.FZ_P(p.cpu, .6)) input(i);
+      }
+      const carga = p.acierto && p.cool > 0, caida = carga ? 1 - p.cool / .56 : 0;
+      if (carga) {
+        const destino = p.bowl.position.x + dx * Math.max(0, 3 * caida - 2);
+        p.spoon.position.x += (destino - p.spoon.position.x) * Math.min(1, dt * 24);
+      }
+      p.pala.rotation.x = Math.sin(caida * PI) * 1.78;
+      p.heap.visible = caida < .68;
+      p.heap.position.y = .09 - caida * caida * 1.6; p.heap.position.z = caida * .22;
+      const size = Math.max(.1, 1 - caida * caida * 1.45); p.heap.scale.set(size, .76 * size, .85 * size);
+      p.spoon.visible = p.scoops < 2 || carga;
+      p.tea.material.color.lerp(p.scoops ? jade : azul, Math.min(1, dt * 4));
+      borde(p, ya || carga);
+      const cuenta = p.scoops + '/2';
+      hud.estado(p, (p.scoops === 2 ? 'Listo ' : carga ? '¡Bien! ' : p.cool ? 'Otra vez ' : ya ? '¡Ya! ' : '') + cuenta,
+        (p.spoon.position.x - p.bowl.position.x) / (2 * alcance) + .5, { luz: ya, listo: p.scoops === 2 });
+    }, p => p.scoops === 2 && !p.cool, p => p.scoops * 50, .5 - radio, radio * 2);
+
+    // 4. La siguiente flecha espera al jugador. Pulsar el lado equivocado no consume el acierto.
+    off(); off = pads2(S0.pl, input, ['◀︎', '▶︎']);
+    await Promise.resolve(); // fiesta-edges invierte los lados de quien está arriba.
+    P.forEach(p => {
+      p.line.visible = p.spoon.visible = false; p.whisk.visible = true;
+      p.whisk.position.set(0, liqY(p.f) + .28, 0); p.tea.material.color.copy(jade);
+      p.intervalo = G.FZ_K(p.cpu, 'f', rnd(1.22, 1.95));
+    });
+    await paso(4, 7, (p, i, t, dt) => {
+      if (p.cpu && t * p.intervalo >= p.strokes + 1) input(i, p.strokes % 2);
+      p.whisk.position.x *= Math.pow(.05, dt); p.whisk.rotation.z *= Math.pow(.05, dt);
+      p.whisk.rotation.y += dt * 4;
+      const f = p.strokes / 12, listo = p.strokes === 12;
+      p.foam.material.opacity = f; p.foam.material.map.rotation = t * .3;
+      p.foam.position.y = p.tea.position.y + .006 + f * .03;
+      hud.estado(p, listo ? '¡Listo!' : p.strokes + '/12', f, { listo, lado: listo ? -1 : p.strokes % 2 });
+    }, p => p.strokes === 12, p => p.strokes * 100 / 12);
+    off(); hud.quitar(); P.forEach(p => p.whisk.visible = false);
     // el maestro camina a cada puesto, levanta la taza, la prueba con una reverencia y da su calificación
-    tg.rm(); await C.banner('<b>El maestro del té prueba cada taza…</b>', 1200); const tot = P.map(p => p.sc[0] * .2 + p.sc[1] * .2 + p.sc[2] * .25 + p.sc[3] * .35);
+    judge.visible = true; await C.banner('<b>El maestro del té prueba cada taza…</b>', 1200); const tot = P.map(p => p.sc[0] * .2 + p.sc[1] * .2 + p.sc[2] * .25 + p.sc[3] * .35);
     const walk = async (to, ms) => { const from = judge.position.clone(), a = Math.atan2(to.x - from.x, to.z - from.z); if (from.distanceTo(to) > .2) { const r0 = judge.rotation.y; await st.tween(250, (k) => { judge.rotation.y = r0 + Math.atan2(Math.sin(a - r0), Math.cos(a - r0)) * k; }); }
       await st.tween(ms, (k) => judge.position.lerpVectors(from, to, k)); };
     const stars = [], post = st.post; st.post = null; // el guardián de encuadre alejaría los acercamientos

@@ -58,7 +58,7 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '🏮', sz: ['3v1', '2v1'], noFa
     const O = { i: gI, x: 0, z: 0, ix: 0, iz: 0, st: 'aim', k: 0, cd: 0, cpu: G.FZ_CPU(S0.pl[gI]), hits: 0 };
     // corredores
     const P = []; for (let k = 0; k < run.length; k++) { const i = run[k], mon = await C.makeMon(S0.pl[i].c, 1.15), a = (k - (run.length - 1) / 2) * 1.1 + Math.PI; const x = Math.sin(a) * R * .6, z = Math.cos(a) * R * .6 * -1 + R * .2; mon.position.set(x, 0, z); sc.add(mon); mon.userData.tagY = 1.7;
-      const c = G.FZ_CPU(S0.pl[i]); P.push({ i, mon, x, z, ix: 0, iz: 0, y: 0, vy: 0, out: false, cpu: c, spd: c ? G.FZ_K(c, 'f', 3.4) : 3.7, plan: rnd(0, 6), jcd: 0, fly: null }); }
+      const c = G.FZ_CPU(S0.pl[i]); P.push({ i, mon, x, z, ix: 0, iz: 0, y: 0, vy: 0, out: false, cpu: c, spd: c ? Math.min(3.7, Math.max(3.05, G.FZ_K(c, 'f', 3.4))) : 3.7, plan: c ? { angulo: Math.atan2(-x, -z) + rnd(-1.35, 1.35), hasta: 0 } : null, jcd: 0, fly: null }); }
     const byI = {}; P.forEach(p => byI[p.i] = p);
     const scb = E.score(S0, { cls: 'fq-kemari', lbl: (t) => t ? 'Golpes' : 'En pie' }); scb.set(0, run.length); scb.set(1, 0);
     const WIND = () => O.tt > 15 ? .52 : .62;
@@ -74,22 +74,132 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '🏮', sz: ['3v1', '2v1'], noFa
       const giro = vuelta ? avance : t * t * t;
       club.rotation.set(-.4 + 1.9 * giro, 0, .5 * (1 - avance));
     };
-    const slam = () => { if (!st._fzGo || O.st !== 'aim' || O.cd > 0) return; O.st = 'wind'; O.k = 0; O.ax = O.x; O.az = O.z; act(giant, 'punch', 1); C.tone(160, 0, .5, 'sawtooth', .04, 320); };
-    const jump = (p) => { if (!st._fzGo || p.out || p.y > .02 || p.jcd > 0) return; p.vy = 6.4; p.jcd = .2; C.sfx.jump && C.sfx.jump(); };
+    const slam = () => { if (!st._fzGo || O.tt >= D || O.st !== 'aim' || O.cd > 0 || P.every(p => p.out)) return; O.st = 'wind'; O.k = 0; O.ax = O.x; O.az = O.z; act(giant, 'punch', 1); C.tone(160, 0, .5, 'sawtooth', .04, 320); };
+    const jump = (p) => { if (!st._fzGo || O.tt >= D || p.out || p.y > .02 || p.jcd > 0) return; p.vy = 6.4; p.jcd = .2; C.sfx.jump && C.sfx.jump(); };
+    // El gigante sigue al mismo corredor hasta soltar el golpe. Estima la
+    // velocidad por dos posiciones observadas, sin leer la palanca del rival.
+    let objetivo = null;
+    const apuntar = (t, dt, vivos) => {
+      if (!objetivo || objetivo.p.out) {
+        let mejor = Infinity;
+        for (const p of vivos) {
+          const d = Math.hypot(p.x - O.x, p.z - O.z) + rnd(0, .5);
+          if (d < mejor) {
+            mejor = d;
+            objetivo = { p, x: p.x, z: p.z, vx: 0, vz: 0, desde: t, muestra: t };
+          }
+        }
+        if (!objetivo || objetivo.p.out) return;
+        const error = G.FZ_K(O.cpu, 'e', .61);
+        objetivo.ex = rnd(-error, error); objetivo.ez = rnd(-error, error);
+        O.ix = O.iz = 0;
+      }
+      const q = objetivo, edad = t - q.desde;
+      if (t - q.muestra >= G.FZ_T(O.cpu, .14)) {
+        q.vx = (q.p.x - q.x) / (t - q.muestra);
+        q.vz = (q.p.z - q.z) / (t - q.muestra);
+        q.x = q.p.x; q.z = q.p.z; q.muestra = t;
+      }
+      const adelanto = G.FZ_K(O.cpu, 'g', .76) * WIND() + t - q.muestra;
+      const x = q.x + q.vx * adelanto + q.ex, z = q.z + q.vz * adelanto + q.ez;
+      // El punto previsto debe ser alcanzable incluso si el objetivo corre junto al borde.
+      const k = (R - .4) / Math.max(R - .4, Math.hypot(x, z));
+      const dx = x * k - O.x, dz = z * k - O.z, d = Math.hypot(dx, dz);
+      const escala = 1 / Math.max(.62, d), suavidad = 1 - Math.exp(-dt * 15);
+      O.ix += (dx * escala - O.ix) * suavidad;
+      O.iz += (dz * escala - O.iz) * suavidad;
+      // Si la presa zigzaguea, tomar una oportunidad imperfecta en vez de
+      // esperar indefinidamente. El aviso y la recuperación son los de todos.
+      if (O.cd <= 0 && edad > G.FZ_T(O.cpu, .36) && (d < .73 || edad > 1.55)) {
+        slam();
+        objetivo = null;
+      }
+    };
+    // Un arco de carrera por decisión. Elegir un destino interior evita que
+    // el empuje de la pared se oponga a la huida en fotogramas consecutivos.
+    const trazar = (p, t, vivos, esquiva) => {
+      const q = p.plan, largo = Math.min(R - 1, rnd(.75, 1.1) * p.spd), preferida = q.angulo + rnd(-.86, .86);
+      let mejor = -Infinity;
+      for (let j = 0; j < 16; j++) {
+        const a = preferida + TAU * j / 16, x = p.x + largo * Math.sin(a), z = p.z + largo * Math.cos(a);
+        const radio = Math.hypot(x, z);
+        if (radio > R - .74) continue;
+        let valor = Math.cos(a - preferida) + .55 * Math.cos(a - q.angulo);
+        for (const otro of vivos) if (otro !== p) valor -= Math.max(0, 1.5 - Math.hypot(x - otro.x, z - otro.z));
+        if (esquiva) valor += Math.min(4, Math.hypot(x - O.ax, z - O.az)) * 1.3;
+        if (valor > mejor) { mejor = valor; q.x = x; q.z = z; }
+      }
+      q.hasta = t + (esquiva ? .65 : rnd(.62, 1.06));
+      q.revisa = t + .32; q.inicioX = p.x; q.inicioZ = p.z;
+    };
+    const correr = (p, t, dt, vivos) => {
+      const q = p.plan;
+      let huir = false;
+      if (O.st === 'wind') {
+        // Cada aviso se percibe una sola vez. El nivel cambia la reacción,
+        // no los radios, la gravedad, ni el tiempo de aviso de la partida.
+        if (q.aviso !== O.hits) {
+          q.aviso = O.hits; q.evito = false;
+          q.reaccion = t + G.FZ_T(p.cpu, rnd(.18, .3));
+          // Con dos corredores hay menos margen si cae un compañero.
+          const acierto = (run.length === 2 ? .68 : .57) + .05 * p.cpu;
+          q.salto = Math.random() < acierto ? rnd(.48, .69) : Infinity;
+        }
+        const d = Math.hypot(p.x - O.ax, p.z - O.az);
+        if (t >= q.reaccion) {
+          if (!q.evito && d < 2.5) { huir = true; q.evito = true; }
+          if (O.k > q.salto && d < 1.8) { jump(p); q.salto = Infinity; }
+        }
+      }
+      const lento = t >= q.revisa && Math.hypot(p.x - q.inicioX, p.z - q.inicioZ) < .36;
+      if (huir || lento || t >= q.hasta || Math.hypot(p.x - q.x, p.z - q.z) < .6) trazar(p, t, vivos, huir);
+      else if (t >= q.revisa) { q.revisa = t + .32; q.inicioX = p.x; q.inicioZ = p.z; }
+      const ang = Math.atan2(q.x - p.x, q.z - p.z) - q.angulo;
+      const delta = Math.atan2(Math.sin(ang), Math.cos(ang)), giro = dt * 6;
+      q.angulo += Math.max(-giro, Math.min(giro, delta));
+      const paso = .78 + .22 * Math.cos(delta);
+      p.ix = Math.sin(q.angulo) * paso; p.iz = Math.cos(q.angulo) * paso;
+    };
+    // El vuelo termina exactamente en el borde exterior y completa una vuelta.
+    // Ni la orientación ni el punto de aterrizaje se corrigen de golpe al tocar suelo.
+    const lanzar = p => {
+      p.mon.userData.lean = 0;
+      const dx = p.x - O.ax, dz = p.z - O.az;
+      const a = dx || dz ? Math.atan2(dx, dz) : Math.atan2(p.x, p.z);
+      const x = p.x + Math.sin(a) * 6.5, z = p.z + Math.cos(a) * 6.5;
+      const k = (R + 1.4) / Math.hypot(x, z);
+      p.fly = { x: p.x, y: p.y, z: p.z, tx: x * k, tz: z * k, t: 0, dur: (7.5 + Math.sqrt(7.5 * 7.5 + 28 * p.y)) / 14 };
+    };
+    const caer = (p, dt) => {
+      const f = p.fly;
+      f.t = Math.min(f.t + dt, f.dur);
+      const k = f.t / f.dur;
+      p.x = f.x + (f.tx - f.x) * k;
+      p.z = f.z + (f.tz - f.z) * k;
+      p.y = Math.max(0, f.y + f.t * (7.5 - 7 * f.t));
+      p.mon.rotation.x = TAU * k * k * (3 - 2 * k);
+      if (k >= 1) { p.fly = null; p.mon.rotation.x = 0; p.y = 0; }
+      p.mon.position.set(p.x, p.y, p.z);
+    };
     const pads = E.stickPads(S0.pl, (i, x, y) => { if (i === gI) { O.ix = x; O.iz = y; } else if (byI[i]) { byI[i].ix = x; byI[i].iz = y; } }, (i, d) => { if (!d) return; if (i === gI) slam(); else if (byI[i]) jump(byI[i]); }, (i) => i === gI ? 'GOLPE' : 'SALTO');
     window._kbD = { O, P };
     await C.countdown(); st._fzGo = true; const ck = F.clock(D); let shake = 0;
-    await F.runLoop(st, (t, dt) => { ck.set(t); O.tt = t; O.cd = Math.max(0, O.cd - dt); pads.cd(gI, O.st === 'aim' ? 1 - O.cd / 1 : 0); const alive = P.filter(p => !p.out);
-      // compu gigante: apunta adelantándose al corredor más cercano a la mira
-      if (O.cpu && O.st === 'aim') { let tg = null, bs = 1e9; alive.forEach(p => { const s = Math.hypot(p.x - O.x, p.z - O.z) + rnd(0, .4); if (s < bs) { bs = s; tg = p; } });
-        if (tg) { const lead = G.FZ_K(O.cpu, 'g', .55) * WIND(); const tx = tg.x + tg.ix * tg.spd * lead, tz = tg.z + tg.iz * tg.spd * lead, dx = tx - O.x, dz = tz - O.z, l = Math.hypot(dx, dz); O.ix = l > .15 ? dx / l * Math.min(1, l * 1.5) : 0; O.iz = l > .15 ? dz / l * Math.min(1, l * 1.5) : 0; if (l < [.9, .7, .5][O.cpu - 1] && O.cd <= 0 && Math.random() < dt * 6) slam(); } }
-      if (O.st === 'aim' && st._fzGo) { const l = Math.hypot(O.ix, O.iz), sp = 6; if (l > .08) { O.x += O.ix / Math.max(1, l) * sp * dt; O.z += O.iz / Math.max(1, l) * sp * dt; const d = Math.hypot(O.x, O.z); if (d > R - .4) { O.x *= (R - .4) / d; O.z *= (R - .4) / d; } } }
+    await F.runLoop(st, (t, dt) => {
+      // Al agotarse el tiempo solo se completa una expulsión ya decidida.
+      if (O.tt >= D) {
+        for (const p of P) if (p.fly) caer(p, dt);
+        return !P.some(p => p.fly);
+      }
+      dt = Math.min(dt, D - (O.tt || 0));
+      O.tt = Math.min(t, D); ck.set(O.tt); O.cd = Math.max(0, O.cd - dt); pads.cd(gI, O.st === 'aim' ? 1 - O.cd / 1 : 0); const alive = P.filter(p => !p.out);
+      if (alive.length && O.cpu && O.st === 'aim' && st._fzGo) apuntar(t, dt, alive);
+      if (alive.length && O.st === 'aim' && st._fzGo) { const l = Math.hypot(O.ix, O.iz), sp = 6; if (l > .08) { O.x += O.ix / Math.max(1, l) * sp * dt; O.z += O.iz / Math.max(1, l) * sp * dt; const d = Math.hypot(O.x, O.z); if (d > R - .4) { O.x *= (R - .4) / d; O.z *= (R - .4) / d; } } }
       ret.position.set(O.st === 'aim' ? O.x : O.ax, .03, O.st === 'aim' ? O.z : O.az); r1.rotation.z = t * 1.5;
       // golpe: aviso rojo que se cierra, el mazo sube y cae
       if (O.st === 'wind') { O.k += dt / WIND(); warn.material.opacity = .15 + O.k * .45; core.material.opacity = .25 + O.k * .4; warn.scale.setScalar(1.25 - O.k * .25); vuelo(O.k, false);
         if (O.k >= 1) { O.st = 'hit'; O.k = 0; O.hits++; scb.set(1, O.hits); shake = .35; C.tone(70, 0, .5, 'sine', .35, 35); if (K.noise) K.noise(0, .3, .25, 260); C.sfx.bump && C.sfx.bump();
           st.burst(V3(O.ax, .3, O.az), ['#c8b89a', '#8a7a62', '#fff0c8'], 36, { spd: 4.2, up: 1.2, size: .55 }); wave.position.set(O.ax, .06, O.az); wave.material.opacity = .9; wave.scale.setScalar(.6); crack.position.set(O.ax, .04, O.az); crack.material.opacity = .45;
-          alive.forEach(p => { const d = Math.hypot(p.x - O.ax, p.z - O.az); if (d < .62 || (d < 1.5 && p.y < .22)) { p.out = true; const dx = (p.x - O.ax) || rnd(-1, 1), dz = (p.z - O.az) || 1, l = Math.hypot(dx, dz) || 1; p.fly = { vx: dx / l * 6.5, vz: dz / l * 6.5, vy: 7.5, sp: rnd(6, 10) }; act(p.mon, 'fall', 2); E.pop(st, V3(p.x, 2.2, p.z), '¡Fuera!', kt.col(1), 'big'); C.tone(600, 0, .3, 'square', .05, 120); }
+          alive.forEach(p => { const d = Math.hypot(p.x - O.ax, p.z - O.az); if (d < .62 || (d < 1.5 && p.y < .22)) { p.out = true; lanzar(p); act(p.mon, 'fall', 2); E.pop(st, V3(p.x, 2.2, p.z), '¡Fuera!', kt.col(1), 'big'); C.tone(600, 0, .3, 'square', .05, 120); }
             else if (d < 1.9 && p.y >= .22) E.pop(st, V3(p.x, 2.4, p.z), '¡Esquivó!', kt.col(0)); });
           scb.set(0, P.filter(p => !p.out).length); } }
       else if (O.st === 'hit') { O.k += dt; vuelo((.75 - O.k) / .46, true); warn.material.opacity = Math.max(0, .5 - O.k * 2); core.material.opacity = Math.max(0, .5 - O.k * 2);
@@ -98,18 +208,17 @@ TEAM.kanabo = { n: 'El Gigante del Kanabō', e: '🏮', sz: ['3v1', '2v1'], noFa
       if (crack.material.opacity > 0) crack.material.opacity = Math.max(0, crack.material.opacity - dt * .25);
       giant.rotation.y = Math.atan2(ret.position.x - giant.position.x, ret.position.z - giant.position.z) * .6;
       // corredores
-      P.forEach(p => { p.jcd = Math.max(0, p.jcd - dt); if (p.out) { if (p.fly) { p.x += p.fly.vx * dt; p.z += p.fly.vz * dt; p.fly.vy -= 14 * dt; p.y = Math.max(0, p.y + p.fly.vy * dt); p.mon.rotation.x += p.fly.sp * dt; if (p.y <= 0 && p.fly.vy < 0) { p.fly = null; p.mon.rotation.x = 0; const d = Math.hypot(p.x, p.z), k2 = (R + 1.4) / Math.max(1, d); p.x *= k2; p.z *= k2; } } p.mon.position.set(p.x, p.y, p.z); return; }
-        if (p.cpu && st._fzGo) { // compu: huye del aviso rojo y salta a tiempo si está en la onda
-          let vx = 0, vz = 0; const dx = p.x - ret.position.x, dz = p.z - ret.position.z, d = Math.hypot(dx, dz) || 1; const danger = O.st === 'wind' ? 2.6 : 1.8, react = G.FZ_K(p.cpu, 'g', .75);
-          if (d < danger) { vx += dx / d * 1.6 * react; vz += dz / d * 1.6 * react; } p.plan += dt * .7; vx += Math.sin(p.plan) * .5; vz += Math.cos(p.plan * 1.3) * .5; const rc = Math.hypot(p.x, p.z); if (rc > R - 1.2) { vx -= p.x / rc * .9; vz -= p.z / rc * .9; }
-          const l = Math.hypot(vx, vz) || 1; p.ix = vx / l * Math.min(1, l); p.iz = vz / l * Math.min(1, l);
-          if (O.st === 'wind' && O.k > .7 && d > .7 && d < 1.8 && Math.random() < G.FZ_K(p.cpu, 'g', .6) * dt * 12) jump(p); }
-        const l = Math.hypot(p.ix, p.iz); if (l > .12 && st._fzGo) { const s = Math.min(1, l) * p.spd; p.x += p.ix / l * s * dt; p.z += p.iz / l * s * dt; const d = Math.hypot(p.x, p.z); if (d > R - .35) { p.x *= (R - .35) / d; p.z *= (R - .35) / d; } X().turnTo(p.mon, Math.atan2(p.ix, p.iz), dt); p.mon.userData.lean = .18; } else p.mon.userData.lean = 0;
+      P.forEach(p => { p.jcd = Math.max(0, p.jcd - dt); if (p.out) { if (p.fly) caer(p, dt); return; }
+        if (p.cpu && st._fzGo) correr(p, t, dt, alive);
+        const l = Math.hypot(p.ix, p.iz); if (l > .12 && st._fzGo) { const s = Math.min(1, l) * p.spd; p.x += p.ix / l * s * dt; p.z += p.iz / l * s * dt; const d = Math.hypot(p.x, p.z); if (d > R - .35) { p.x *= (R - .35) / d; p.z *= (R - .35) / d; } X().turnTo(p.mon, Math.atan2(p.ix, p.iz), dt); }
+        const anterior = p.mon.userData.lean || 0;
+        p.mon.userData.lean = anterior + (.13 * Math.min(1, l) - anterior) * (1 - Math.exp(-dt * 12));
         p.vy -= 18 * dt; p.y = Math.max(0, p.y + p.vy * dt); if (p.y <= 0) p.vy = 0; p.mon.position.set(p.x, p.y, p.z); });
       if (shake > 0) { shake -= dt; st.camP.x += rnd(-.12, .12) * shake * 3; st.camP.y += rnd(-.12, .12) * shake * 3; }
-      return t >= D || !P.some(p => !p.out); });
+      return (t >= D || !P.some(p => !p.out)) && !P.some(p => p.fly); });
     if (window._kbD?.P === P) delete window._kbD;
     st._fzGo = false; pads.off(); ck.rm(); const left = P.filter(p => !p.out); const win = left.length ? 0 : 1;
+    for (const p of left) p.mon.userData.lean = 0;
     if (win === 0) left.forEach(p => act(p.mon, 'cheer', 3)); else act(giant, 'cheer', 3);
     scb.finish(win, win === 0 ? '¡En pie!' : '¡Derribo!');
     await sleep(1100); scb.rm(); return { win, sc: [left.length, O.hits] }; } };

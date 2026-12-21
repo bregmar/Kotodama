@@ -11,24 +11,39 @@
   const zoomed = (c) => !!(c && c.pj && BUSTO.includes(c.pj)); // el busto se acerca a la cara; las criaturas de la Arena van completas
   const kind = (tag) => /EQUIPOS/i.test(tag) ? 'Equipos · ' + (tag.match(/\d CONTRA \d/i) || [''])[0].toLowerCase() : /DUELO/i.test(tag) ? 'Duelo' : /PREMIO/i.test(tag) ? 'Premio' : 'Minijuego';
   const P = G.FZ_PREVIA = (M, pl, tag, x) => {
-    const { ready, allCpu, head, col, img, esc } = x, R = G.FZ_RITMO, clip = G.FZ_CLIP ? G.FZ_CLIP(M) : '', test = /PRUEBA/i.test(tag);
+    const { ready, allCpu, head, col, img, esc } = x, R = G.FZ_RITMO, clip = M.clip || (G.FZ_CLIP ? G.FZ_CLIP(M) : ''), test = /PRUEBA/i.test(tag);
     const tp = x.tp, EQ = G.FZ_EQ, tOf = (k) => tp ? (tp.teams[0].includes(k) ? 0 : 1) : -1, ordK = tp ? tp.teams[0].concat(tp.teams[1]) : pl.map((p, k) => k);
     const badge = /<(?:svg|img|span|i)\b/i.test(head) ? head : '';
-    const players = ordK.map((k) => { const p = pl[k]; const h = p.kind === 'human', ay = R && R.can && R.can(p), tt = tOf(k), tq = tt >= 0 && EQ ? ` fq-t" data-tk="${tp.teams[tt].length === 1 ? '独' : EQ.SIDE[tp.cols[tt]].kj}" style="--tc:${EQ.SIDE[tp.cols[tt]].c};--c:${col(p)}` : '';
-      return (tp && k === tp.teams[1][0] ? '<i class="fq-vsdiv">VS</i>' : '') + `<div class="fz-mp-p ${h ? 'hum' : 'cpu'} ${ready[k] ? 'rd' : ''}${tq ? tq : `" style="--c:${col(p)}`}" title="${esc(p.name)}">
+    const bands = G.FZ_COMO_BANDOS?.(M, tp);
+    const player = k => { const p = pl[k]; const h = p.kind === 'human', ay = R && R.can && R.can(p), tt = tOf(k), tq = tt >= 0 && EQ ? ` fq-t" data-tk="${tp.teams[tt].length === 1 ? '独' : EQ.SIDE[tp.cols[tt]].kj}" style="--tc:${EQ.SIDE[tp.cols[tt]].c};--c:${col(p)}` : '';
+      return (!bands && tp && k === tp.teams[1][0] ? '<i class="fq-vsdiv">VS</i>' : '') + `<div class="fz-mp-p ${h ? 'hum' : 'cpu'} ${ready[k] ? 'rd' : ''}${tq ? tq : `" style="--c:${col(p)}`}" title="${esc(p.name)}">
         <img class="fz-mp-key" src="${img(p.c)}" alt="" hidden>
         <div class="fz-mp-face ${zoomed(p.c) ? 'zoom' : ''}"><img src="${face(p.c, img)}" alt="${esc(p.name)}" draggable="false"><i class="fz-mp-ok" aria-hidden="true"></i></div>
+        ${bands ? `<span class="fz-bando-name">${esc(p.name)}</span>` : ''}
         ${h ? `<button class="fz-ready ${ready[k] ? 'on' : ''}" data-rd="${k}" aria-pressed="${!!ready[k]}">${ready[k] ? '¡Listo!' : '¿Listo?'}</button>` : '<span class="fz-mp-cpu">CPU</span>'}
-        ${ay ? `<button class="fz-ayu fz-mp-ayu ${R.on(p.pid) ? 'on' : ''}" data-ay="${esc(p.pid)}" title="La compu juega un poco más suave">Ayuda: ${R.on(p.pid) ? 'Sí' : 'No'}</button>` : ''}</div>`; }).join('');
+        ${ay ? `<button class="fz-ayu fz-mp-ayu ${R.on(p.pid) ? 'on' : ''}" data-ay="${esc(p.pid)}" title="La compu juega un poco más suave">Ayuda: ${R.on(p.pid) ? 'Sí' : 'No'}</button>` : ''}</div>`; };
     const o = document.createElement('div'); o.className = 'ar-ov fz-anim fz-mpov';
-    const instructions = () => `<b class="fz-mp-tt">Cómo se juega</b>${G.FZ_COMO_HTML ? G.FZ_COMO_HTML(M) : `<p>${M.d}</p>`}`;
-    const controls = () => G.FZ_COMO_CONTROLES ? G.FZ_COMO_CONTROLES(M) : '';
+    const band = ({side, role, html}) => `
+      <section class="fz-bando" data-color="${tp.cols[side]}" aria-label="${role}">
+        <header>
+          <div class="fz-bando-title"><small>${side ? 'En solitario' : 'En equipo'}</small><b>${role}</b></div>
+          <div class="fz-ctl fz-mp-pl">${tp.teams[side].map(player).join('')}</div>
+        </header>
+        <div class="fz-bando-copy">${html}</div>
+      </section>`;
+    const instructions = () => bands ? bands.map(band).join('') : `<b class="fz-mp-tt">Cómo se juega</b>${G.FZ_COMO_HTML ? G.FZ_COMO_HTML(M) : `<p>${M.d}</p>`}`;
+    const controls = () => bands && !G.FZ_GPFAM?.() ? '<b>Ejemplo de juego</b>' : G.FZ_COMO_CONTROLES ? G.FZ_COMO_CONTROLES(M) : '';
     const refresh = () => {
       const how = o.querySelector('.fz-mp-how'), top = how.scrollTop;
-      how.innerHTML = instructions(); how.scrollTop = top;
+      // No sustituir las fotos y los botones al conectar un mando. Conservan el foco y el estado de cada plaza.
+      if (bands) {
+        const next = G.FZ_COMO_BANDOS(M, tp);
+        how.querySelectorAll('.fz-bando-copy').forEach((el, i) => { el.innerHTML = next[i].html; });
+      } else how.innerHTML = instructions();
+      how.scrollTop = top;
       o.querySelector('.fz-mp-keys').innerHTML = controls();
     };
-    o.innerHTML = `<div class="modal fz-mi fz-mp">
+    o.innerHTML = `<div class="modal fz-mi fz-mp${bands ? ' fz-mp-bandos' : ''}">
       <small class="fz-mp-tag">${test ? 'Prueba · ' : ''}${kind(tag)}</small>
       <h2 class="fz-mp-h">${badge} <span>${esc(M.n)}</span></h2>
       <div class="fz-mp-body">
@@ -54,7 +69,7 @@
         <div class="fz-mp-how">${instructions()}</div>
       </div>
       <div class="fz-mp-foot">
-        <div class="fz-ctl fz-mp-pl">${players}</div>
+        ${bands ? '' : `<div class="fz-ctl fz-mp-pl">${ordK.map(player).join('')}</div>`}
         <div class="fz-mp-btns"><button class="btn ghost" id="pr" data-tacto="opt">Practicar</button><button class="btn" id="go" data-tacto="ok" aria-live="polite" ${ready.every(v => v) ? '' : 'disabled'}>${ready.every(Boolean) ? "¡Empezar!" : `Listos ${ready.filter(Boolean).length} / ${ready.length}`}</button></div>
       </div>
       ${allCpu ? '<button class="btn ghost fz-skipcpu fz-mp-sk" id="sk">Saltar <small>(solo juega la compu)</small></button>' : ''}

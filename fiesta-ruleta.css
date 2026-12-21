@@ -5,6 +5,13 @@
   font-family:'Baloo 2',system-ui,sans-serif;color:#fff8e8;-webkit-user-select:none;user-select:none;touch-action:none;
   --ws:min(86vw,calc(100vh - 290px),560px);transition:opacity .4s}
 .ru-ov.out{opacity:0}
+.ru-input:not([hidden]){display:inline-block;width:1.25em;height:1.25em;margin-right:.26em;vertical-align:-.27em;background:center/contain no-repeat}
+.ru-auto{display:block;margin-top:13px;font:700 17px/1.1 'Baloo 2',system-ui,sans-serif;color:#ffe9ae}
+.ru-auto b{display:inline-block;min-width:.65em;font-variant-numeric:tabular-nums}
+.ru-ov:not(.ask) .ru-hint{visibility:hidden}
+.ru-alto:disabled .ru-input{display:none}
+.ru-ov.title.card .ru-top{animation:ruTitleOut .22s ease-out both}
+@keyframes ruTitleOut{from{opacity:1;transform:none}to{opacity:0;transform:translateY(-10px)}}
 .ru-bg{position:absolute;inset:0;opacity:0;transition:opacity .5s;background:radial-gradient(ellipse at 50% 48%,#3b1640 0,#1b0a26 55%,#08040e 100%)}
 .ru-ov.in .ru-bg{opacity:.94}
 .ru-rays{position:absolute;left:50%;top:50%;width:220vmax;height:220vmax;margin:-110vmax 0 0 -110vmax;opacity:0;transition:opacity .8s;
@@ -97,10 +104,10 @@
   box-shadow:0 0 0 3px #170c04,0 9px 0 #3d0406,0 16px 26px #000a;font:800 34px/1 'Baloo 2';color:#fff;letter-spacing:1px;text-shadow:0 3px 0 #5e060b;
   transition:transform .08s,box-shadow .08s,filter .3s}
 .ru-alto:disabled{filter:grayscale(.6) brightness(.7)}
-.ru-ov.ask .ru-alto{animation:ruBeat .7s ease-in-out infinite}
+.ru-ov.ask .ru-alto:not(:disabled){animation:ruBeat .7s ease-in-out infinite}
 @keyframes ruBeat{50%{transform:scale(1.07);box-shadow:0 0 0 3px #170c04,0 9px 0 #3d0406,0 0 34px #ffd45a}}
 .ru-alto:active:not(:disabled){transform:translateY(6px);box-shadow:0 0 0 3px #170c04,0 3px 0 #3d0406}
-.ru-hint{font:600 15px/1.2 'Baloo 2';color:#e9dcff;opacity:.85}
+.ru-hint{font:700 17px/1.2 'Baloo 2';color:#e9dcff;opacity:.85}
 /* sello de tinta con el resultado */
 .ru-stamp{position:absolute;left:50%;top:45%;z-index:5;pointer-events:none;opacity:0;transform:translate(-50%,-50%) scale(3) rotate(-14deg)}
 .ru-stamp b{display:block;padding:.12em .3em;border:.09em solid currentColor;border-radius:.16em;font:900 clamp(54px,12vw,120px)/1.05 'Hiragino Mincho ProN','Yu Mincho',serif;letter-spacing:.06em;
@@ -109,7 +116,7 @@
 .ru-stamp.ink{color:#2d2340}.ru-stamp.ind{color:#3546b0}
 .ru-ov.stamped .ru-stamp{animation:ruStamp .42s cubic-bezier(.2,1.4,.5,1) forwards}
 @keyframes ruStamp{0%{opacity:0;transform:translate(-50%,-50%) scale(3) rotate(-14deg)}60%{opacity:1;transform:translate(-50%,-50%) scale(.9) rotate(-9deg)}100%{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(-9deg)}}
-.ru-ov.card .ru-stamp{opacity:1;transform:translate(-50%,-50%) scale(.55) rotate(-9deg);top:12%;transition:top .45s,transform .45s;animation:none}
+.ru-ov.card .ru-stamp{opacity:1;transform:translate(-50%,-50%) scale(.55) rotate(-9deg);top:max(9%,min(7vw,68px));transition:top .45s,transform .45s;animation:none}
 /* tarjeta del premio (misma laca índigo y oro que los cuadros del tablero) */
 .ru-card{position:absolute;left:50%;bottom:max(18px,env(safe-area-inset-bottom));z-index:6;width:min(520px,92vw);box-sizing:border-box;padding:56px 22px 20px;text-align:center;
   border-radius:28px;border:5px solid transparent;opacity:0;transform:translate(-50%,120%);transition:transform .5s cubic-bezier(.3,1.4,.5,1),opacity .3s;
@@ -138,6 +145,9 @@
   background:radial-gradient(ellipse at 35% 30%,#fffbe0,#f4cb55 40%,#a8700f 85%);box-shadow:inset 0 0 0 2px #7c4c0f,0 3px 6px #0006;animation:ruCoin var(--t) cubic-bezier(.4,0,.8,.6) var(--d) both}
 .ru-rain i::after{content:'';position:absolute;inset:28% 34%;border:1.5px solid #8f5d1488;border-radius:3px}
 @keyframes ruCoin{0%{transform:translateY(0) rotateY(0) rotate(0)}100%{transform:translateY(calc(100vh + 120px)) rotateY(1080deg) rotate(var(--r))}}
+@media (orientation:landscape) and (min-height:621px){
+  .ru-ov.card .ru-stamp{top:7%;transform:translate(-50%,-50%) scale(.41) rotate(-9deg)}
+}
 /* pantallas bajas en horizontal (iPhone acostado): rueda a la izquierda, título y botón a la derecha */
 @media (orientation:landscape) and (max-height:620px){
   .ru-ov{grid-template-columns:auto auto;grid-template-rows:1fr auto 1fr;column-gap:4vw;justify-content:center;--ws:min(calc(100vh - 40px),52vw)}
@@ -146,7 +156,9 @@
   .ru-bot{grid-column:2;grid-row:3;align-self:start}
   .ru-tit{font-size:clamp(26px,4.4vw,40px)}
   .ru-alto{height:62px;font-size:28px}
-  .ru-card{width:min(460px,60vw);padding:50px 18px 14px}
+  .ru-stamp b{font-size:min(14vh,62px)}
+  .ru-ov.card .ru-stamp{left:74%;top:12%}
+  .ru-card{left:74%;width:min(430px,47vw);padding:50px 18px 14px}
   .ru-emb{width:80px;height:80px}
 }
 @media (prefers-reduced-motion:reduce){.ru-rays{animation:none}}

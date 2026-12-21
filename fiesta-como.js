@@ -11,7 +11,7 @@
     'g:carritos': ['Llega primero a la meta con tu carrito.', 'Pulsa {A} muy rápido, una y otra vez, para acelerar.', 'Si llegas rápido a una rampa, ¡vuelas!'],
     'g:daruma': ['Infla tu daruma más que los demás.', 'Pulsa {A} lo más rápido que puedas hasta que se acabe el tiempo.', 'Al final se revelan uno por uno.'],
     'g:arbol': ['Trepa el árbol más alto que todos.', 'Pulsa {LR} para saltar a la rama de ese lado.', 'Solo aguantan las ramas con daruma: si te equivocas, caes mareado.'],
-    'g:matcha': ['Prepara el mejor té matcha en cuatro pasos.', 'Pulsa {A} para calentar el agua y otra vez para parar.', 'Pulsa {A} para verter el agua y suéltalo en la línea.', 'Pulsa {A} para echar dos cucharadas de matcha.', 'Alterna {LR} muy rápido para batir.'],
+    'g:matcha': ['Prepara el mejor té matcha en cuatro pasos.', 'Pulsa {A} 10 veces para calentar el agua a 80°.', 'El agua cae sola. Pulsa {A} en verde para pararla.', 'Pulsa {A} con la cuchara sobre la taza. Acierta dos veces.', 'Bate 12 veces siguiendo la flecha {LR} que se ilumina.'],
     'g:buda': ['Cruza el torii sin que el Buda te vea avanzar.', 'Pulsa {A} varias veces mientras tenga los ojos cerrados.', 'Al oír la campana, deja de avanzar y pulsa {B} para frenar. Repite si vas rápido.', 'Quédate quieto hasta que vuelva a cerrar los ojos.'],
     'g:pesca': ['Pesca más koi en cinco rondas.', 'Espera a ver «¡PICA!». El flotador puede moverse antes.', 'Pulsa {A} enseguida. Si te adelantas, pierdes esa ronda.', 'Si reaccionan al mismo tiempo, ambos suman. En el empate final cuenta la rapidez.'],
     'g:taiko': ['Toca al ritmo de los darumas.', 'Pulsa {A} cuando cada daruma toque el centro del aro dorado.', 'Si lees «Antes», espera un poco más. Si lees «Tarde», adelántate.', 'Encadena cuatro «Casi» o «Perfecto» para que tu próximo perfecto valga más.'],
@@ -39,7 +39,7 @@
     'g:pachinko': ['Consigue más puntos con cinco canicas en 60 segundos.', 'Espera a que el gato pase por encima de la casilla que quieres.', 'Pulsa {A} para soltar la canica. El centro vale diez.', 'Si se acaba el tiempo, las canicas en el aire aún cuentan.'],
     'g:kusudama': ['Evita que la bola de papel se abra en tus manos.', 'Al ver «¡Recibe!», pulsa {A} para preparar el pase.', 'Si se abre mientras la tienes, quedas fuera. Gana el último que siga jugando.'],
     'g:taru': ['Salta más barriles que nadie en 30 segundos.', 'Pulsa {A} para saltar justo cuando llegue el barril.', 'Bien alto encima del barril es salto perfecto: +2.'],
-    'g:somen': ['Atrapa más fideos que nadie.', 'Pulsa {A} justo cuando el fideo pase por el aro.', 'El fideo rosa dorado vale 3.', 'Si baja un chile o wasabi, ¡no pulses!'],
+    'g:somen': ['Separa 12 alimentos.', 'Usa {LR} para elegir una vasija.', 'Izquierda para los fideos. Derecha para el chile y el wasabi.', 'Cada acierto suma 1 punto. Los fideos dorados suman 2.'],
     'g:yukigassen': ['Pega más bolas de nieve que nadie.', 'Mantén {B}: tu mira recorre a los rivales.', 'Suelta {B} cuando la mira esté sobre quien quieras.', 'Si ves la señal de peligro, pulsa {A} para agacharte detrás de tu muro.'],
     'g:zen': ['Pinta más arena de tu color que nadie.', 'Muévete con {P}: donde pasas, la arena se pinta de tu color.', 'Puedes pintar encima del color de los demás.'],
     'g:kasa': ['Encuentra a Tanuki más veces que nadie. Son 4 rondas.', 'Mira bajo qué sombrero se esconde y no le quites el ojo.', 'Cuando paren, elige: {X} izquierda, {A} centro, {B} derecha.'],
@@ -109,6 +109,44 @@
     if (t === 'DEDO') return ico('fzm-s', 'dedo', () => DEDO, 'el dedo');
     return esc(t); };
   const fill = (s, M) => esc(s).replace(/\{(A|B|X|Y|P|LR|DP|DEDO)\}/g, (_, t) => glyph(t, M));
+  // El bando 1 juega solo. El 0 puede tener dos o tres compañeros.
+  // Las metas son comunes al equipo, pero cada tarjeta enseña la acción de un jugador.
+  G.FZ_COMO_BANDOS = (M, tp) => {
+    if (!tp || tp.teams[1].length !== 1) return null;
+    const n = tp.teams[0].length;
+    const card = (side, role, goal, move, button, action) => {
+      const key = (G.FZ_GPFAM?.() ? glyph('A', M) : '') + `<b class="fz-bando-btn">${button}</b>`;
+      return { side, role, html: `<strong>${goal}</strong>
+        <div>${glyph('P', M)}<span>${move}</span></div>
+        <div>${key}<span>${action}</span></div>` };
+    };
+    switch (keyOf(M)) {
+      case 'e:kanabo': return [
+        card(1, 'Gigante', 'Saca a todos de la plaza en 30 s.',
+          'Apunta a donde van a correr.', 'GOLPE', 'Fija la mira roja. ¡Cae el mazo!'),
+        card(0, 'Corredores', 'Si uno aguanta 30 s, gana el equipo.',
+          'Sal del centro blanco. Ahí saltar no sirve.', 'SALTO', 'Salta la onda justo antes del golpe.')
+      ];
+      case 'e:mamoru': return [
+        card(1, 'Guardián', 'Protege al daruma durante 30 s.',
+          'Gira el abanico hacia las bolsas.', 'RÁFAGA', 'Devuelve las bolsas de ese lado.'),
+        card(0, 'Lanzadores', `Entre todos, acierten ${n === 3 ? 15 : 10} veces en 30 s.`,
+          'Avanza a la izquierda o a la derecha.', 'LANZAR', 'Tira por el lado sin abanico.')
+      ];
+      case 'e:ninja': return M.capturaUnica ? [
+        card(1, 'Guardia', 'Defiende el pergamino durante 15 s.',
+          'Mantén la luz sobre un ninja.', 'DESTELLO', 'Elimina a todos en la luz, aun con humo.'),
+        card(0, 'Ninjas', 'Si uno llega al pergamino, ganan.',
+          'Esquiva la luz. Si te atrapan, sales.', 'HUMO', 'Te oculta, salvo en un destello.')
+      ] : [
+        card(1, 'Guardia', 'Protege los pergaminos durante 35 s.',
+          'Devuélvelos al inicio con la luz.', 'DESTELLO', 'Agranda el círculo de luz.'),
+        card(0, 'Ninjas', `Consigan ${n} pergaminos entre todos.`,
+          'Llega al pergamino sin entrar en la luz.', 'HUMO', 'Escóndete en el humo para pasar.')
+      ];
+      default: return null;
+    }
+  };
   // si falta la entrada: frases del propio minijuego (M.how) para no dejarlo vacío
   const auto = (M) => { let h = ''; try { h = String(M.how(0, [{ kind: 'human' }, { kind: 'human' }]) || ''); } catch (e) { } h = h.replace(/<[^>]*>/g, ''); const ps = h.split(/\s*·\s*/).map(x => x.trim()).filter(Boolean).map(x => x[0].toUpperCase() + x.slice(1) + '.'); return [String(M.d || '').replace(/<[^>]*>/g, '').split(/(?<=[.!?])\s/)[0] || M.n, ...ps]; };
   // Solo enseñamos el modo de mando si el minijuego ha instalado sus controles.
@@ -134,10 +172,36 @@
     return `<b>${esc(label)}</b>${keys.map(t => fill(t, M)).join('')}`;
   };
   G.FZ_COMO_KEY = keyOf;
-  G.FZ_COMO_HTML = (M) => { const [meta, ...pasos] = instructions(M);
+  const somen = M => {
+    const photo = (file, alt = '') => `<img src="img/fiesta/somen/${file}.webp" alt="${alt}">`;
+    const dish = (way, title, bowl, foods, names) => `
+      <div class="som-card">
+        <b>${way}</b>
+        <div>${photo(bowl, title)}<span>${foods.map(k => photo(k)).join('')}</span></div>
+        <strong>${names}</strong>
+      </div>`;
+    return `<div class="som-guide">
+      <div>Usa ${glyph('LR', M)} o toca una flecha antes de que caiga la comida.</div>
+      <div class="som-dishes">
+        ${dish('Izquierda', 'Vasija azul', 'azul', ['men','oro'], 'Fideos blancos y dorados')}
+        ${dish('Derecha', 'Vasija roja', 'roja', ['chile','wasabi'], 'Chile y wasabi')}
+      </div>
+      <div class="som-gains"><span><b>+1</b> Acierto</span><span><b>+2</b> Dorado</span><span><b>0</b> Fallo</span></div>
+      <div>Una elección por pieza. Gana quien sume más puntos en 12 piezas.</div>
+    </div>`;
+  };
+  G.FZ_COMO_HTML = (M) => {
+    if (M && M === G.FZ_MINI?.somen) return somen(M);
+    const [meta, ...pasos] = instructions(M);
     // Si los símbolos ya llevan su lugar escrito, no duplicar «izquierda izquierda».
     const step = p => fill(G.FZ_GPFAM && G.FZ_GPFAM() ? p : p.replace(/\{[ABXY]\} (?=izquierda|derecha|arriba|abajo|centro)/g, ''), M);
     return `<div class="fzm-meta"><i>Meta</i><span>${fill(meta, M)}</span></div><ol class="fzm-steps">${pasos.map((p, n) => `<li><b class="fzm-n">${n + 1}</b><span>${step(p)}</span></li>`).join('')}</ol>`; };
   // miniclip: video corto grabado de cada minijuego (img/fiesta/clips/<t>-<k>.mp4)
-  G.FZ_CLIP = (M) => { const k = keyOf(M); return k ? 'img/fiesta/clips/' + k.replace(':', '-') + '.mp4' : ''; };
+  G.FZ_CLIP = (M) => { const k = keyOf(M); if (k === 'g:matcha') return 'img/fiesta/clips/g-matcha-v2.mp4'; return k ? 'img/fiesta/clips/' + k.replace(':', '-') + '.mp4' : ''; };
+})();
+
+// El mismo juego conserva su clave de controles y renueva solo la grabación.
+(() => {
+  const G = K.games, clip = G.FZ_CLIP;
+  G.FZ_CLIP = M => M && M === G.FZ_TEAM?.kanabo ? 'img/fiesta/clips/e-kanabo-v2.mp4' : clip(M);
 })();

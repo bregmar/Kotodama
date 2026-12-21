@@ -1186,3 +1186,58 @@ box-shadow:inset 0 2px 0 #d8b35c88,inset 0 -6px 12px #0008,0 10px 30px #000c,0 0
   @keyframes fzPulsoImpar{25%{transform:scale(1.16)}}
   @keyframes fzPulsoPar{25%{transform:scale(1.16)}}
 }
+
+/* Fiesta · consulta de casillas. La escena 3D permanece nítida bajo las rutas. */
+#fzov.kmd-map-on > :not(.fz-stage):not(#kmdmap){visibility:hidden!important;pointer-events:none!important}
+#kmdmap.fm-activo{cursor:default}
+#kmdmap.fm-activo > :not(.fm-plano), #kmdmap .fm-plano[hidden]{display:none!important}
+#kmdmap .fm-plano{position:absolute;inset:0;font:800 18px/1.14 "Baloo 2",system-ui,sans-serif;color:#fff9ec;background:linear-gradient(#19153647,transparent 22%,transparent 72%,#1b194b9c);isolation:isolate}
+#kmdmap .fm-plano header,#kmdmap .fm-plano footer{position:absolute;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:none}
+#kmdmap .fm-plano header{top:0;padding:max(12px,env(safe-area-inset-top)) 0 7px}
+#kmdmap .fm-plano footer{bottom:0;padding:8px 0 max(12px,env(safe-area-inset-bottom));flex-direction:column}
+#kmdmap .fm-titulo,#kmdmap .fm-lectura,#kmdmap .fm-plano button,#kmdmap .fm-regreso{border:2px solid #fff2c4;border-radius:28px;box-shadow:0 3px 0 #151335,0 6px 14px #15133554;background:linear-gradient(#403876,#22204a);text-align:center}
+#kmdmap .fm-titulo{padding:6px 26px;line-height:1.1}
+#kmdmap .fm-titulo strong{font-size:clamp(18px,2.2vw,26px)}
+#kmdmap .fm-titulo span{display:block;color:#ffe59b;font-size:17px}
+#kmdmap .fm-plano button,#kmdmap .fm-regreso{font:800 18px/1 "Baloo 2",system-ui,sans-serif;padding:6px 15px;min-height:46px;pointer-events:auto;cursor:pointer;display:flex;align-items:center;gap:5px;color:white}
+#kmdmap .fm-plano button i,#kmdmap .fm-regreso i{width:30px;height:30px}
+#kmdmap .fm-plano button:active,#kmdmap .fm-regreso:active{transform:translateY(2px)}
+#kmdmap .fm-regreso{position:absolute;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right))}
+#kmdmap .fm-lectura{display:flex;align-items:center;justify-content:space-between;width:min(570px,100%);box-sizing:border-box;gap:10px;padding:10px 14px 10px 22px;text-align:left}
+#kmdmap .fm-lectura b{display:block;font-size:clamp(18px,2vw,24px);color:#fff3c6}
+#kmdmap .fm-lectura small{display:block;font-size:17px}
+#kmdmap .fm-lectura strong{background:var(--fm-color);color:#151738;border-radius:22px;font-size:20px;flex:none;max-width:48%;padding:10px 16px;text-align:center}
+#kmdmap .fm-guia{display:flex;gap:16px;align-items:center;border-radius:18px;padding:7px 16px;background:#191839ed;font-size:16px}
+#kmdmap .fm-guia span:before{content:"";display:inline-block;width:13px;height:13px;border-radius:50%;background:#8af4c4;margin-right:5px;vertical-align:-1px}
+#kmdmap .fm-guia span:nth-child(2):before{background:#ffca51}
+#kmdmap .fm-guia span:nth-child(3):before{background:#ff7e91}
+#kmdmap .fm-guia b{color:#dedbff;border-left:1px solid #afaadd;padding-left:15px}
+#kmdmap .fm-grafo{position:absolute;inset:0;width:100%;height:100%;z-index:-1;touch-action:none;overflow:hidden}
+#kmdmap .fm-grafo text{font-family:"Baloo 2",system-ui,sans-serif;text-anchor:middle;font-weight:900;fill:#171636}
+#kmdmap [data-casilla]{cursor:pointer}
+@media(max-width:640px),(max-height:510px){
+ #kmdmap .fm-plano header,#kmdmap .fm-plano footer{gap:6px;left:max(6px,env(safe-area-inset-left));right:max(6px,env(safe-area-inset-right))}
+ #kmdmap .fm-titulo{border-radius:16px;padding:5px 8px}
+ #kmdmap .fm-titulo strong{font-size:15px}
+ #kmdmap .fm-titulo span,#kmdmap .fm-lectura small{font-size:14px}
+ #kmdmap .fm-plano button,#kmdmap .fm-regreso{font-size:14px;gap:2px;padding:6px}
+ #kmdmap .fm-plano button i,#kmdmap .fm-regreso i{width:24px;height:24px}
+ #kmdmap .fm-lectura{padding:7px 8px 7px 14px;border-radius:20px}
+ #kmdmap .fm-lectura strong{font-size:16px;padding:8px}
+ #kmdmap .fm-guia{gap:9px;font-size:13px;padding:6px}
+ #kmdmap .fm-guia b{padding-left:6px}
+ #kmdmap .fm-guia span:before{width:10px;height:10px;margin-right:3px}
+}
+/* En un teléfono apaisado, el centro queda disponible en toda su altura. */
+@media(max-height:510px) and (min-aspect-ratio:3/2){
+ #kmdmap .fm-plano header,#kmdmap .fm-plano footer{top:0;bottom:0;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;width:clamp(126px,19vw,178px);gap:12px}
+ #kmdmap .fm-plano header{right:auto}
+ #kmdmap .fm-plano footer{left:auto}
+ #kmdmap .fm-titulo{order:-1}
+ #kmdmap .fm-titulo span{margin-top:5px}
+ #kmdmap .fm-lectura{flex-direction:column;text-align:center;padding:8px}
+ #kmdmap .fm-lectura strong{max-width:none}
+ #kmdmap .fm-guia{border-radius:14px;display:grid;grid-template-columns:1fr;align-self:stretch;gap:5px;padding:8px 12px}
+ #kmdmap .fm-guia b{border:0;padding:0}
+}
+body:has(#fzov.kmd-map-on) > .ar-ov{visibility:hidden!important;pointer-events:none!important}

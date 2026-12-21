@@ -314,14 +314,27 @@ P.buildWeather = function (wx, o) { const TH = T(), s = this.s, E = this.esc;
 };
 
 P.loop = function (now) {
-  const E = this.esc; if (E && E.ready && !this.dead) { const t = (now - this.t0) / 1000, dt = Math.min(.1, Math.max(0, t - E.t)); E.t = t; E.U.uT.value = t; const FX = G().FZ_FX; if (FX) FX.T.value = t;
+  // El bucle principal programa el cuadro siguiente. Una incidencia del
+  // decorado nunca debe impedir que se resuelva el turno de combate.
+  const E = this.esc;
+  if (E && E.ready && !this.dead) try {
+    const t = (now - this.t0) / 1000, dt = Math.min(.1, Math.max(0, t - E.t));
+    E.t = t; E.U.uT.value = t;
+    const FX = G().FZ_FX; if (FX) FX.T.value = t;
     const ratio = this.r.getPixelRatio();
     for (const p of E.parts) {
       p.userData.U.uT.value = t;
       p.userData.U.uPR.value = ratio;
     }
-    for (const f of E.upd) f(t, dt);
-    if (E.topM) E.topM.emissiveIntensity = (this.th.night ? .45 : .18) * (.85 + .15 * Math.sin(t * 1.3)); }
+    for (let i = 0; i < E.upd.length; i++) {
+      try { const f = E.upd[i]; f(t, dt); }
+      catch (err) { E.upd.splice(i--, 1); window.kLogErr?.(err, 'arena-decorado'); }
+    }
+    if (E.topM) E.topM.emissiveIntensity = (this.th.night ? .45 : .18) * (.85 + .15 * Math.sin(t * 1.3));
+  } catch (err) {
+    E.ready = false;
+    window.kLogErr?.(err, 'arena-ambiente');
+  }
   return oldLoop.call(this, now);
 };
 })();
