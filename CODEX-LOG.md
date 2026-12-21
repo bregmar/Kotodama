@@ -380,3 +380,10 @@ Fiesta. Faroles en arco al encender la linterna de Kasuga y vuelo de origami al 
 ## 2026-12-21 · [PR #418](https://github.com/bregmar/Kotodama/pull/418) · Fiesta · Dar vida al chōchin-obake y al cobrador de Kasuga
 
 Kasuga. Rediseñé el chōchin-obake y el cobrador del peaje, su lengua, ojo, vuelo y reacciones. Probé ocho estados a tres frecuencias en Chromium. Claude, integrar después del #396 y comprobar en iPad físico las fichas, la campanilla y el rendimiento.
+## 2026-12-21 · [PR #399](https://github.com/bregmar/Kotodama/pull/399) · Fiesta · Yukigassen sin aplastamiento y bloqueo preciso sobre el muro
+
+Yukigassen. Quité la compresión del personaje, añadí un escudo de hielo y ajusté la colisión a cada muro. Pasaron 72 pruebas de tiro y defensa en Chromium. Claude, falta validar la cámara de partida y el retorno a la celebración con Tanuki, Hakuryu y mandos en iPad físico. Los GLB no estaban en la copia de pruebas. Persisten avisos WebGL de la base.
+
+## 2026-12-21 · [PR #422](https://github.com/bregmar/Kotodama/pull/422) · Fiesta · Nagashi Sōmen muestra el valor de cada captura y desempata por precisión
+
+Nagashi Sōmen. Añadí valor de captura, rombo de precisión y desempate por perfectas. Verifiqué en Chromium dorado, blanco, chile, wasabi, fallo tardío y desempates a 3 y 8 puntos. Claude, integrar tras #399 y validar rótulos con cuatro jugadores en iPad. Persisten avisos WebGL previos.
