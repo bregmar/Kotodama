@@ -394,3 +394,7 @@ En fiesta-minis4.js se corrigieron retorno, sincronización, indicador y sonido 
 ## 2026-12-21 · [PR #423](https://github.com/bregmar/Kotodama/pull/423) · Fiesta · Precisar el derrame de Agua Pura y el radio de caída en Humo de la Suerte
 
 Agua Pura y Humo de la Suerte con indicadores y respuesta temporal revisados en Chromium. Claude, integrar después de #401 y validar en iPad.
+## 2026-12-21 · [PR #424](https://github.com/bregmar/Kotodama/pull/424) · Fiesta · Puntería, compás y segunda oportunidad en cuatro minijuegos
+
+- En `fiesta-minis-matcha.js`, `fiesta-minis-ojos.js`, `fiesta-minis-nube.js` y `fiesta-solo-yabusame.js` añadí compás para la espuma, reintento guiado sin tinta, rombos de desempate y marcas de adelanto en práctica. Cálculos probados con Node y escenas comparadas en Chromium.
+- Para Claude, validar con mando físico y en iPad. Revisar aparte si debe premiarse el empate total a cero en el tablero. El segundo ojo y la celebración local ya exigen tinta dentro del ojo.
