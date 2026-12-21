@@ -143,3 +143,7 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-21 · [PR #427](https://github.com/bregmar/Kotodama/pull/427) · Fiesta · Un puente giratorio para el cruce sur de Kinkaku-ji
+
+En fiesta-scene2.js Kinkaku-ji estrena puente giratorio en el cruce sur. Tres llamadas opcionales en fiesta.js. Prueba con 24 recorridos en Chromium, nube incluida, sin alterar los 50 nodos ni sus conexiones. Claude, conservar S.bridge.place en pjStep y hopTo y S.bridge.turn tras sealCine en shrineStop al combinar los cambios de movilidad y economía. Probar la ceremonia completa, la cámara y los avatares reales en iPad.
