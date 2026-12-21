@@ -1102,3 +1102,24 @@ box-shadow:inset 0 2px 0 #d8b35c88,inset 0 -6px 12px #0008,0 10px 30px #000c,0 0
   .fz-tag .fz-suma {animation-name:fz-suma-quieta}
 }
 @keyframes fz-suma-quieta {0%,80%{opacity:1}100%{opacity:0}}
+
+/* Minijuegos. El arco expresa el tiempo restante sin mover la caja del reloj. */
+#fzov .fz-clock.fz-dial {
+  display:flex;align-items:center;gap:.24em;padding:.14em .48em .14em .25em;
+  font:900 clamp(18px,2.5vw,23px)/1.1 system-ui,sans-serif;font-variant-numeric:tabular-nums;
+  background:linear-gradient(#353566,#15162f);color:#fffbe4;pointer-events:none;
+  border:2px solid #ffd579;border-radius:2em;box-shadow:0 2px 0 1px #271634,0 4px 9px #11062366;
+  animation:none;
+}
+.fz-clock.fz-dial svg{width:1.26em;height:1.26em;fill:none;stroke:#ffdf82;stroke-width:3;stroke-linecap:round}
+.fz-dial circle:first-child{stroke:#ffffff42}
+.fz-dial circle + circle{stroke-linecap:butt}
+.fz-dial path{stroke:#fff;stroke-width:2.5}
+.fz-dial b{min-width:1.36em;text-align:center;font-weight:900}
+#fzov .fz-clock.fz-dial.hurry{background:linear-gradient(#bc3549,#851734);border-color:#fff2cb;color:white}
+@media (prefers-reduced-motion:no-preference) {
+  .fz-dial.hurry b{animation:fzPulsoImpar .32s ease-out}
+  .fz-dial.hurry.par b{animation-name:fzPulsoPar}
+  @keyframes fzPulsoImpar{25%{transform:scale(1.16)}}
+  @keyframes fzPulsoPar{25%{transform:scale(1.16)}}
+}

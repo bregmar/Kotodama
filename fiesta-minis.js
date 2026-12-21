@@ -10,7 +10,32 @@ const runLoop = (st, f) => new Promise(res => { let tt = 0; const g = (t, dt) =>
 const drum = (ms) => { const a = X().ac(); if (!a || !K.noise) return; const n = Math.floor(ms / 55); for (let k = 0; k < n; k++) K.noise(k * .055, .05, .05 + .1 * k / n, 300); X().tone(90, ms / 1000, .5, 'sine', .3, 50); };
 const chime = (v = .1) => { X().tone(1568, 0, 1.2, 'sine', v); X().tone(2093, .02, 1, 'sine', v * .6); };
 // reloj en pantalla
-const clock = (secs) => { const el = document.createElement('div'); el.className = 'fz-clock'; document.getElementById('fzov').appendChild(el); const set = (t) => { const r = Math.max(0, Math.ceil(secs - t)); el.textContent = '⏱ ' + r; el.classList.toggle('hurry', r <= 5); }; set(0); return { set, rm: () => el.remove() }; };
+const clock = secs => {
+  const el = document.createElement('div');
+  el.className = 'fz-clock fz-dial';
+  el.setAttribute('role', 'timer');
+  el.innerHTML = '<svg aria-hidden="true" viewBox="0 0 32 32"><circle cx="16" cy="16" r="12"/><circle cx="16" cy="16" r="12" pathLength="100" transform="rotate(-90 16 16)"/><path d="M16 9v7l5 3"/></svg><b></b>';
+  const arc = el.querySelector('circle + circle'), number = el.querySelector('b');
+  let last, fraction;
+  // Misma fuente de tiempo que la partida. Al pausar no continúa por su cuenta.
+  const set = t => {
+    const left = Math.max(0, secs - t), r = Math.ceil(left);
+    const pct = Math.min(100, Math.ceil(100 * left / secs));
+    if (pct !== fraction) {
+      fraction = pct;
+      arc.setAttribute('stroke-dasharray', pct + ' 100');
+    }
+    if (last === r) return;
+    last = r;
+    number.textContent = r;
+    el.setAttribute('aria-label', r === 1 ? '1 segundo' : r + ' segundos');
+    el.classList.toggle('hurry', r <= 5);
+    el.classList.toggle('par', r % 2 === 0);
+  };
+  set(0);
+  document.getElementById('fzov').appendChild(el);
+  return { set, rm: () => el.remove() };
+};
 // marcador por jugador (etiqueta HTML flotante sobre un objeto 3D)
 const tags = (st, objs, cls = '') => { const box = document.createElement('div'); box.className = 'fz-tags'; document.getElementById('fzov').appendChild(box);
   const els = objs.map((o, i) => { const e = document.createElement('div'); e.className = 'fz-tag ' + cls; e.style.setProperty('--c', X().COLS[i]); box.appendChild(e); return e; });
