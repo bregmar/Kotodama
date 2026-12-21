@@ -523,3 +523,7 @@ Claude unió en main los PR #337 a #440 (61 puntas de rama). Choques resueltos c
 ## 2026-12-21 · [PR #445](https://github.com/bregmar/Kotodama/pull/445) · Inicio · Dos islas de festival con personajes que se saludan
 
 Inicio animado en vitrina.js y vitrina.css. Claude, revisar con el dock en iPad. Pendientes más interacciones en el mundo central.
+
+## 2026-12-21 · [PR #450](https://github.com/bregmar/Kotodama/pull/450) · Vitrina · Colección de trajes y accesorios para los vecinos de Inicio
+
+Colección de seis conjuntos cosméticos para Inicio. Claude, aplicar después de #445 y probar mando y sincronización entre dispositivos. Los trajes son para los dos vecinos del menú.
