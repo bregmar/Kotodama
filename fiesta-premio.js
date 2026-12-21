@@ -97,10 +97,12 @@ const preload = () => {
 };
 
 // ---------- texturas pintadas ----------
-let ENV = null; const envTex = () => { if (ENV) return ENV; const TH = T(), c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
+// El mapa de reflejos pertenece a una sola vitrina. Compartir la textura
+// entre renderizadores deja en ella un listener de WebGL por cada apertura.
+const envTex = () => { const TH = T(), c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
   const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#fffaf0'); gr.addColorStop(.42, '#ffe7bd'); gr.addColorStop(.56, '#6b4c8f'); gr.addColorStop(1, '#1a1440'); g.fillStyle = gr; g.fillRect(0, 0, 512, 256);
   g.fillStyle = '#ffffff'; for (const [x, w] of [[60, 90], [290, 130], [450, 40]]) g.fillRect(x, 26, w, 56);
-  ENV = new TH.CanvasTexture(c); ENV.mapping = TH.EquirectangularReflectionMapping || 303; ENV.colorSpace = 'srgb'; return ENV; };
+  const tex = new TH.CanvasTexture(c); tex.mapping = TH.EquirectangularReflectionMapping || 303; tex.colorSpace = 'srgb'; return tex; };
 const canvasTex = (w, h, draw) => { const TH = T(), c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new TH.CanvasTexture(c); t.colorSpace = 'srgb'; return t; };
 const glowTex = () => canvasTex(128, 128, (g) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, '#ffffffff'); r.addColorStop(.25, '#ffffffaa'); r.addColorStop(1, '#ffffff00'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
 const raysTex = () => canvasTex(256, 256, (g) => { g.translate(128, 128); for (let k = 0; k < 16; k++) { g.rotate(Math.PI / 8); const gr = g.createLinearGradient(0, 0, 128, 0); gr.addColorStop(0, '#ffffffcc'); gr.addColorStop(1, '#ffffff00'); g.fillStyle = gr; g.beginPath(); g.moveTo(0, 0); g.lineTo(128, -10); g.lineTo(128, 10); g.closePath(); g.fill(); } });
@@ -113,14 +115,16 @@ const kobanTex = () => canvasTex(256, 256, (g) => { const r = g.createRadialGrad
 // ---------- escena 3D: tres pedestales (fichas · plata · oro) ----------
 const PED = [{ top: 0x9c6a3a, rim: 0xd99a4e, name: 'bronce' }, { top: 0xdfe6ee, rim: 0xf4f8ff, name: 'plata' }, { top: 0xf2c232, rim: 0xffe48a, name: 'oro' }];
 const LIT = ['#ffc890', '#dff0ff', '#ffe27a'];
-const stage = (host, items) => {
+const stage = (host, low, top) => {
   const TH = T(); if (!TH) return null; let r; try { r = new TH.WebGLRenderer({ antialias: true, alpha: true }); } catch (e) { return null; }
   r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); if ('outputColorSpace' in r) r.outputColorSpace = 'srgb'; if (TH.ACESFilmicToneMapping) { r.toneMapping = TH.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; }
   r.setClearColor(0x000000, 0); r.domElement.className = 'fzpc-cv'; host.appendChild(r.domElement);
   const sc = new TH.Scene(), cam = new TH.PerspectiveCamera(26, 2.6, .1, 80), CD = 8.2; const own = []; // lo que es nuestro y se suelta
   const keep = (o) => { own.push(o); return o; };
   sc.add(new TH.HemisphereLight(0xfff2de, 0x3a2f6a, 1.3)); const key = new TH.DirectionalLight(0xffffff, 2.2); key.position.set(3, 6, 7); sc.add(key); const rim = new TH.DirectionalLight(0x9fc4ff, 1.4); rim.position.set(-5, 3, -4); sc.add(rim);
-  const env = envTex(), gT = keep(glowTex()), rT = keep(raysTex()), shT = keep(shaftTex());
+  const env = keep(envTex()), gT = keep(glowTex()), rT = keep(raysTex()), shT = keep(shaftTex());
+  // Crear los modelos solo si hay contexto, y compartir los reflejos dentro de la escena.
+  const items = [coins3(env), itemObj(low), itemObj(top)];
   const lac = keep(new TH.MeshStandardMaterial({ color: 0x8e0f17, roughness: .22, metalness: .1, envMap: env, envMapIntensity: .9 }));
   const black = keep(new TH.MeshStandardMaterial({ color: 0x1b1020, roughness: .3, metalness: .2, envMap: env, envMapIntensity: .6 }));
   const geo = { base: keep(new TH.CylinderGeometry(.78, .86, .34, 48)), mid: keep(new TH.CylinderGeometry(.62, .7, .42, 48)), top: keep(new TH.CylinderGeometry(.7, .66, .12, 48)), rim: keep(new TH.TorusGeometry(.7, .045, 10, 64)), rim2: keep(new TH.TorusGeometry(.84, .035, 10, 64)), pl: keep(new TH.PlaneGeometry(1, 1)), shaft: keep(new TH.CylinderGeometry(.55, .9, 4.2, 32, 1, true)) };
@@ -147,7 +151,7 @@ const stage = (host, items) => {
     const sz = Math.min(1, vis / 8.4); peds.forEach(p => p.g.scale.setScalar(sz)); W.sz = sz; };
   let revelacion = null;
   const api = { cam, sc, peds, burst, W, alive: () => !dead, pace: 1 };
-  const loop = (now) => { if (dead) return; requestAnimationFrame(loop); layout(); const dt = Math.min(.05, (now - last) / 1000); last = now; const t = now / 1000;
+  const loop = (now) => { if (dead) return; if (!host.isConnected) return api.free(); requestAnimationFrame(loop); layout(); const dt = Math.min(.05, (now - last) / 1000); last = now; const t = now / 1000;
     // El pulso y el confeti siguen el reloj de esta escena y terminan con ella.
     const fase = revelacion ? Math.min(1, (now - revelacion.inicio) / 1150) : 1;
     if (revelacion && !revelacion.lanzado && fase >= .34) {
@@ -169,8 +173,17 @@ const stage = (host, items) => {
   api.light = (k, v = 1) => { const p = peds[k]; const t0 = performance.now(), a = p.lit; const f = () => { if (dead) return; const e = Math.min(1, (performance.now() - t0) / 260); p.lit = a + (v - a) * e; if (e < 1) requestAnimationFrame(f); }; f(); if (v > a) p.spin = 6; };
   api.fly = (k) => new Promise(res => { const p = peds[k], t0 = performance.now(); const focus = p.focus; const f = () => { if (dead) return res(); const e = Math.min(1, (performance.now() - t0) / 650); p.focus = focus + e * .55; p.lift = ease.io(e) * 4; p.spin = 4 + 2 * e; if (e < 1) requestAnimationFrame(f); else res(); }; f(); });
   api.rise = (ms = 0) => { const n = performance.now(); peds.forEach((p, k) => { p.t0 = n + ms + k * 200; }); };
-  api.free = () => { dead = true; peds.forEach(p => { if (p.piv.children[0] && p.piv.children[0].userData.fzpOwn) p.piv.children[0].userData.fzpOwn(); }); own.forEach(o => { try { o.dispose && o.dispose(); } catch (e) { } }); conf.dispose && conf.dispose();
-    try { r.dispose(); r.forceContextLoss && r.forceContextLoss(); } catch (e) { } r.domElement.remove(); };
+  api.free = () => {
+    if (dead) return;
+    dead = true;
+    for (const item of items) { try { item?.userData.fzpOwn?.(); } catch (_) {} }
+    // Soltar primero los mapas, con el contexto aún válido para borrar sus reflejos derivados.
+    for (const o of own) { try { o.dispose?.(); } catch (_) {} }
+    conf.dispose?.();
+    try { r.dispose(); } catch (_) {}
+    try { r.forceContextLoss?.(); } catch (_) {}
+    r.domElement.remove();
+  };
   requestAnimationFrame(loop); return api; };
 
 // ---------- objetos sobre los pedestales ----------
@@ -180,7 +193,7 @@ const fitObj = (o, size) => { const TH = T(), w = new TH.Group(), inner = new TH
     inner.scale.setScalar(k); inner.position.copy(c).multiplyScalar(-k); inner.visible = true; w.userData.fit = null; };
   return w; };
 // tres koban (monedas ovaladas de oro) = «+3 fichas por intentarlo»
-const coins3 = () => { const TH = T(), g = new TH.Group(), tex = kobanTex(), side = new TH.MeshStandardMaterial({ color: 0xe0a51c, roughness: .2, metalness: 1, envMap: envTex(), envMapIntensity: 1.3 }), face = new TH.MeshStandardMaterial({ map: tex, roughness: .25, metalness: .85, envMap: envTex(), envMapIntensity: 1.1 }), geo = new TH.CylinderGeometry(.34, .34, .07, 40);
+const coins3 = env => { const TH = T(), g = new TH.Group(), tex = kobanTex(), side = new TH.MeshStandardMaterial({ color: 0xe0a51c, roughness: .2, metalness: 1, envMap: env, envMapIntensity: 1.3 }), face = new TH.MeshStandardMaterial({ map: tex, roughness: .25, metalness: .85, envMap: env, envMapIntensity: 1.1 }), geo = new TH.CylinderGeometry(.34, .34, .07, 40);
   [[-.34, 0, .05, -.35], [.34, 0, .05, .35], [0, .16, -.02, 0]].forEach(([x, y, z, rz]) => { const m = new TH.Mesh(geo, [side, face, face]); m.scale.set(1, 1, 1.45); m.rotation.set(Math.PI / 2, 0, rz); m.position.set(x, y, z); g.add(m); });
   g.userData.fzpOwn = () => { geo.dispose(); side.dispose(); face.dispose(); tex.dispose(); }; return g; };
 // objeto de premio: modelo 3D del hilo de objetos si existe; si no, su imagen en un cartel que flota (sin girar)
@@ -219,7 +232,7 @@ const stamp = (o, ch, cls) => { const s = o.querySelector('.fzpc-seal'); s.class
 
 // ---------- antes: qué puedes ganar ----------
 const intro = async (i, top, low) => { const s = S(); if (!s) return; const p = s.pl[i]; preload(); camOn(i); const J = G.FZ_JUICE;
-  const o = overlay(p, top, low, '¡Casilla de premio!'); const st = stage(o.querySelector('.fzpc-stage'), [coins3(), itemObj(low), itemObj(top)]);
+  const o = overlay(p, top, low, '¡Casilla de premio!'); const st = stage(o.querySelector('.fzpc-stage'), low, top);
   taiko(0, .24); taiko(.18, .16); whoosh(.05); say('premio', 1, o); if (st) st.rise(250);
   try { G.FZK.act(p.obj, 'cheer', 1.6); } catch (e) { }
   [0, 1, 2].forEach(k => setTimeout(() => bell([523, 659, 784][k], 0, .36, .024), 450 + k * 220)); await sleep(1100);
@@ -234,7 +247,7 @@ const intro = async (i, top, low) => { const s = S(); if (!s) return; const p = 
 
 // ---------- después: la barra se llena, Tanuki felicita y entrega ----------
 const result = async (i, r, top, low) => { const s = S(); if (!s) return null; const p = s.pl[i], k = r >= .7 ? top : r >= .35 ? low : null, J = G.FZ_JUICE; camOn(i);
-  const o = overlay(p, top, low, `¿Cómo te fue, ${esc(p.name)}?`); o.classList.add('fzpc-res'); const st = stage(o.querySelector('.fzpc-stage'), [coins3(), itemObj(low), itemObj(top)]); if (st) st.rise(0);
+  const o = overlay(p, top, low, `¿Cómo te fue, ${esc(p.name)}?`); o.classList.add('fzpc-res'); const st = stage(o.querySelector('.fzpc-stage'), low, top); if (st) st.rise(0);
   [0, 1, 2].forEach(z => st && st.light(z, .2)); say('veamos', 1, o); typeIn(o, 'Veamos… ¿cómo te fue?'); await sleep(1300);
   const stop = J && J.drum ? J.drum() : () => { }; const goal = Math.max(.03, Math.min(1, r)), D = 1500 + goal * 2200, t0 = performance.now(); let last = -1, lastZ = -1;
   await new Promise(res => { const f = () => { if (!o.isConnected) return res(); const q = Math.min(1, (performance.now() - t0) / D), e = 1 - Math.pow(1 - q, 2.4), v = goal * e; setMeter(o, v); const n = Math.floor(v * 24); if (n !== last) { last = n; tone(380 + n * 34, 0, .065, 'triangle', .018); }

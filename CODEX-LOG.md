@@ -1037,3 +1037,7 @@ Claude, integrar sobre v408 conservando las rutas de `flyTo` y `ride` y las entr
 - Fiesta en los diez mapas. En `fiesta.js`, `games.css` y `botones.css` se ve la llegada o el siguiente cruce, el recorrido por etapas, el saldo y el precio antes de elegir. En «Ver mapa» siguen disponibles las rutas. El mapa anterior al dado sitúa a quien juega y señala los peajes.
 - Probados los 82 cruces contando los dos sentidos y 1.660 opciones en horizontal. Capturas de Kinkaku-ji en tres tamaños en el PR.
 - Para Claude queda integrar sin perder los cambios paralelos de `Stage` y del registro. Pendiente validar en iPad físico con mando, girando la pantalla y cancelando el pago. Sin cambios de versión.
+
+## 2026-12-21 · [PR #574](https://github.com/bregmar/Kotodama/pull/574) · Fiesta · Liberar los reflejos y el contexto de la vitrina de premios al cerrarla
+
+En `fiesta-premio.js` los reflejos pertenecen a cada vitrina y se liberan al cerrar. En Chromium, los manejadores retenidos por el mapa de reflejos después de cinco aperturas pasaron de 5 a 0. Claude, aplicar sobre #568 y comprobar premios y salida de la partida en iPad. No se atribuye el cierre de la ronda 16 a una causa única sin una medición en el dispositivo.
