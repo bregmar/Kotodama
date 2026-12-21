@@ -720,8 +720,19 @@
             a.anim = 'alza'; await sleep(75);
           } else { a.anim = kind === 'wall' ? 'oshi' : 'cast'; await sleep(160); }
           a.anim = 'sonkyo';
-        } else { a.anim = 'cast'; a.dy = -6; await sleep(180); a.dy = 0; a.anim = 'idle'; }
-        shake = .6; SX.hit(true); ringFx(a.x, a.y, '#8fc0ff', 24); dust(a.x - 6, a.y, 1); dust(a.x + 6, a.y, -1);
+        } else {
+          a.anim = 'cast';
+          await tween(.18, t => { a.dy = -3 * Math.sin(Math.PI * t); });
+          a.dy = 0; a.anim = 'idle';
+        }
+        const [marca, tint, gesto] = apoyos[kind] || ['shield', KIC(a), 'muro'];
+        FX.push({ k: 'selloApoyo', t: 0, d: .66, u: a, solo: kind === 'stomp', tint, gesto, img: icon(marca, tint) });
+        if (gesto === 'suelo' || gesto === 'muro') {
+          shake = .6; SX.hit(true); dust(a.x - 6, a.y, 1); dust(a.x + 6, a.y, -1);
+        } else {
+          const nota = gesto === 'ala' ? 588 : gesto === 'onda' ? 440 : 660;
+          tone(nota, .24, 'triangle', .055); tone(nota * 1.5, .38, 'sine', .035);
+        }
         if (kind === 'stomp') { a.guard = 2; call('¡Atácame a mí!', 'name'); } else { heroes.forEach(u => u.shield = 2); } a.ki = Math.min(KCOST, a.ki + KI.perf); upd(); await sleep(180); if (shiko) await pasoSumo(true); a.anim = 'idle'; await sleep(shiko ? 310 : 520); return; }
       // curas y poderes a distancia de los héroes nuevos (rpg-heroes-px.js): curan al aliado más herido / lanzan un proyectil sin correr
       if (!a.side && pw.k === 'heal') { a.anim = 'cast'; a.dy = -4; await sleep(220); a.dy = 0; const hs = heroes.filter(u => u.hp > 0);
@@ -845,6 +856,101 @@
 
     // ---------------- botones de poderes con la forma del control
     const pad = hud.querySelector('.px-pad');
+    // Sellos de apoyo. Cada técnica combina un motivo de la paleta de poderes,
+    // una tinta y un movimiento. El dibujo se compone una vez, a escala nativa.
+    const apoyos = {
+      stance: ['stance', '#78e7ff', 'filo'], stomp: ['stomp', '#ffab51', 'suelo'],
+      salt: ['shield', '#b7faff', 'cristal'], wall: ['wall', '#f28054', 'muro'],
+      mud: ['mud', '#df995e', 'suelo'], pride: ['pride', '#ffd870', 'ala'],
+      wings: ['wings', '#a695ff', 'ala'], cucumber: ['cucumber', '#86ed65', 'hoja'],
+      dish: ['dish', '#52dbff', 'onda'], mirage: ['mirage', '#ca93ff', 'espejo'],
+      leaf: ['leaf', '#ffc764', 'hoja'], sakura: ['sakura', '#ff95bf', 'hoja'],
+      parasol: ['fan', '#fe6e8b', 'abanico'], step: ['music', '#e5a5ff', 'onda'],
+      smoke: ['smoke', '#aa9ad8', 'espejo'], drum: ['drum', '#ffce53', 'onda'],
+      fury: ['bolt', '#fff482', 'rayo'], turtle: ['turtle', '#63efbc', 'muro'],
+      scales: ['scales', '#68cbff', 'cristal'], seed: ['seed', '#9def69', 'hoja'],
+      bell: ['bell', '#ffda62', 'onda'], roar: ['roar', '#ff983e', 'rayo'],
+      guard: ['gate', '#ffc051', 'muro'], shield: ['shield', '#a0ceff', 'muro'],
+      stoneskin: ['stoneskin', '#beaed0', 'suelo'], watch: ['watch', '#9beaff', 'filo'],
+      inner: ['inner', '#ff783d', 'ala']
+    };
+    const selloApoyo = (e, k) => {
+      const { u, tint, gesto } = e;
+      const abre = ease(Math.min(1, k * 3.5)), luz = Math.sin(Math.PI * k);
+      const alfa = Math.min(1, k * 9, (1 - k) * 4);
+      const x = Math.round(clamp(u.x, 27, W - 27));
+      // Sobre el conjunto, incluso si lanza el héroe de la fila inferior.
+      let techo = u.y - META(u).head;
+      for (const h of heroes) if (h.hp > 0) techo = Math.min(techo, h.y - META(h).head);
+      const y = Math.round(techo - 12 - 8 * abre - 2 * luz);
+      const marfil = '#fff9d4';
+      g.save();
+      // La elipse se dibuja solo a los pies. La onda alcanza a los aliados
+      // según la distancia y no atraviesa sus caras.
+      for (const h of heroes) {
+        if (h.hp <= 0 || (e.solo && h !== u)) continue;
+        const t = clamp((k - (h === u ? 0 : .12 + Math.abs(u.col - h.col) * .055)) * 1.36, 0, 1);
+        if (!t || t === 1) continue;
+        const w = Math.max(1, Math.round(((META(h).shw || 10) + 8) * ease(t)));
+        g.globalAlpha = alfa * Math.sin(t * Math.PI);
+        for (let j = -w; j <= w; j++) {
+          const py = Math.round(h.y + 2 + 4 * Math.sqrt(1 - j * j / (w * w)));
+          dot(h.x + j, py + 1, 2, tint);
+          dot(h.x + j, py, 1, marfil);
+        }
+        for (let i = 0; i < 6; i++) {
+          const d = i % 2 ? 1 : -1, r = i >> 1;
+          const px = Math.round(h.x + d * (w + r * 2));
+          const alt = Math.round((10 + 5 * r) * t);
+          g.fillStyle = r === 1 ? marfil : tint;
+          g.fillRect(px, h.y - alt, 1, 2 + r);
+        }
+      }
+      // Dos mitades de un emblema. Se abren con la postura y se apagan
+      // hacia las puntas. No se escala ni se gira la malla del personaje.
+      g.translate(x, y);
+      for (let d = -1; d <= 1; d += 2) {
+        g.save(); g.scale(d, 1);
+        for (let i = 0; i < 5; i++) {
+          const a = Math.max(0, abre - .055 * i);
+          const px = Math.round(9 + (4 + 3 * i) * a);
+          let py = 0, alto = 3, ancho = 2;
+          switch (gesto) {
+            case 'ala': py = -i * 3 + Math.round((1 - luz) * i * 4); alto = 10 - i; break;
+            case 'muro': py = -6 + i; alto = 14 - 2 * i; break;
+            case 'suelo': py = 5 - Math.round(Math.sin(k * Math.PI) * (i % 2 ? 7 : 4)); ancho = 3; break;
+            case 'onda': py = -2 - i; alto = 5 + i * 2; ancho = 1; break;
+            case 'rayo': py = (i % 2 ? 2 : -3) - i; alto = 6; break;
+            case 'hoja': py = Math.round(6 * Math.cos(i + k * 6) - 4 * k); break;
+            case 'cristal': py = -2 - i; alto = i % 2 ? 4 : 9; break;
+            case 'abanico': py = -9 + i * 2; alto = 6; break;
+            case 'espejo': py = -4 + Math.round(4 * Math.sin(i + 7 * k)); alto = 8; break;
+            default: py = 3 - i * 2; ancho = 4; alto = 2;
+          }
+          g.globalAlpha = alfa * (.91 - i * .09);
+          g.fillStyle = tint; g.fillRect(px, py, ancho, alto);
+          g.fillStyle = marfil; g.fillRect(px, py, ancho, 1);
+          if (gesto === 'hoja' || gesto === 'ala') g.fillRect(px + 1, py - 1, 2, 1);
+          if (gesto === 'onda') g.fillRect(px - 1, py + alto, 1, 1);
+        }
+        g.restore();
+      }
+      g.globalAlpha = alfa;
+      // Aro de laca con filete dorado, reflejo que recorre el borde.
+      for (let j = -13; j <= 13; j++) {
+        const w = Math.round(Math.sqrt(169 - j * j));
+        g.fillStyle = j < -7 ? marfil : tint; g.fillRect(-w, j, w * 2 + 1, 1);
+        if (w > 4 && Math.abs(j) < 13) {
+          g.fillStyle = j < 0 ? '#342559' : '#201a3a';
+          g.fillRect(1 - w, j, w * 2 - 1, 1);
+        }
+      }
+      g.drawImage(e.img, -10, -10);
+      const ang = k * 5 - 3.1, xx = Math.round(13 * Math.cos(ang)), yy = Math.round(13 * Math.sin(ang));
+      g.fillStyle = marfil; g.fillRect(xx - 2, yy, 5, 1); g.fillRect(xx, yy - 3, 1, 7);
+      g.restore();
+    };
+    FX2.selloApoyo = selloApoyo;
     const showPad = async (a) => { await tipFlush(); await tip('pad'); if (a.slots.some(x => PW(a.id, x).k === 'summon') && a.ki >= KCOST) await tip('ki'); if (kizuna >= 100 && !comboUsed) await tip('combo'); return showPad0(a); };
     const showPad0 = (a) => new Promise(res => { const kz = kizuna >= 100 && !comboUsed && (COMBOS[comboKey()] || (K.rpgPx.COMBO && K.rpgPx.COMBO[comboKey()]));
       const alcance = { one: 'Uno', row: 'Fila', lane: 'Columna', all: 'Todos', self: 'Propio' };
