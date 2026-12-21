@@ -143,3 +143,7 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-21 · [PR #400](https://github.com/bregmar/Kotodama/pull/400) · Fiesta · Alinear el aro de Pum-Mochi y señalar el peligro
+
+Pum-Mochi sincroniza diana, aviso y penalización. Prueba aislada en Chromium. Claude, verificar legibilidad con Tanuki y mando en iPad.
