@@ -797,3 +797,6 @@ Reencuadré el grupo de Carritos en horizontal y vertical. Añadí indicaciones 
 ## 2026-12-21 · [PR #536](https://github.com/bregmar/Kotodama/pull/536) · Fiesta · Circuito de faroles y carrocerías de juguete para Carritos
 
 Cambié el circuito y los coches de Carritos dentro de fiesta.js. Reemplacé los conos y la calzada lisa por arboledas instanciadas, césped, flores, barandillas y asfalto marcado. Pruebas con cuatro CPU en tres formatos y capturas. Claude, integrar tras #530. El número de geometrías quedó en cero al salir a una escena vacía, con menos llamadas de dibujo y 229 mil triángulos de máximo frente a los 355 mil iniciales. Comprobar rendimiento real y sombras en iPad.
+## 2026-12-21 · [PR #537](https://github.com/bregmar/Kotodama/pull/537) · Fiesta · Reflejo del cielo, luz bajo el agua y espuma en las orillas
+
+En fiesta-fx.js reutilicé el cielo pintado de cada tablero para sus aguas, corregí el exceso de luminosidad y animé los brillos y la espuma según la profundidad. Tres vistas con el mismo número de llamadas y triángulos. Claude, integrar tras #509, conservar los cambios de flora y medir el coste en iPad. Aún hay flores de tierra visibles bajo el estanque de Kinkaku-ji en esta base.
