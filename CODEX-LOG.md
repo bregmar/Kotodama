@@ -155,4 +155,4 @@ Añadí 12 cartas con 25 objetivos en 11 destinos y tras el final, brújula de s
 
 ## 2026-12-21 · [PR #377](https://github.com/bregmar/Kotodama/pull/377) · RPG · Contar cada victoria una vez y recuperar el mapa tras reabrir un cofre
 
-Corregí victorias contadas dos veces, el bloqueo al reabrir cofres ya pagados y el solapamiento del diario y de la recompensa con el CSS del mapa. Chromium con partidas simuladas en tres tamaños. Claude, integrar tras #367. Al combinar #367 y #369 en rpg-mapa.js, conservar K.rpgMapa.pistaSecreta de #367 seguido de mkSecrets con clue de #369. Pendientes combate real, cofre y giro en iPad.
+Corregí victorias contadas dos veces, el bloqueo al reabrir cofres ya pagados y el solapamiento del diario y de la recompensa con el CSS del mapa. Chromium con partidas simuladas en tres tamaños. Claude, integrar tras #367. Verifiqué en copia temporal que rpg-mapa.js de #367 y #369 combina sin conflicto, con pistaSecreta y mkSecrets con clue. Pendientes combate real, cofre y giro en iPad.
