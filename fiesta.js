@@ -282,6 +282,36 @@ const pjMon = async (k, h) => {
     if (b.isBone && /Arm|Hand|Shoulder/.test(b.name))
       rest.push([b, b.quaternion.clone(), 'arm', b.position.clone(), b.scale.clone(), /Hand/.test(b.name) ? 1 : .35]);
   });
+  // Una caída debe terminar en el suelo. Repetir el clip devolvía los pies
+  // al inicio de golpe mientras aún se mezclaba la recuperación.
+  if (acts.fall) {
+    const loopOnce = 2200; // THREE.LoopOnce en el bundle recortado
+    acts.fall.setLoop(loopOnce, 1);
+    acts.fall.clampWhenFinished = true;
+  }
+  // Reducir el giro en la cadera con slerp invertía el sentido al cruzar
+  // 180°. Giramos la figura entera y dejamos los pesos de la piel intactos.
+  const yaw0 = pv.rotation.y;
+  let yaw = 0, velocity = 0, offset = 0, drift = 0;
+  const turn = (dt, clip, reset = false) => {
+    if (!acts.spin) return;
+    const spinning = clip === acts.spin;
+    if (!reset && !spinning && !yaw && !velocity) return;
+    const u = spinning ? Math.min(1, clip.time / 1.5) : 0;
+    const angle = 2 * Math.PI * u * u * (3 - 2 * u);
+    const speed = spinning ? 8 * Math.PI * u * (1 - u) * clip.timeScale : 0;
+    if (reset) offset = drift = 0;
+    else if (offset || drift) {
+      // Amortiguación crítica del desfase restante al interrumpir o retomar.
+      const v = drift + 10 * offset, decay = Math.exp(-10 * dt);
+      offset = (offset + dt * v) * decay;
+      drift = (drift - 10 * dt * v) * decay;
+      if (Math.abs(offset) + Math.abs(drift) < .001) offset = drift = 0;
+    }
+    yaw = angle + offset;
+    velocity = speed + drift;
+    pv.rotation.y = yaw0 + yaw;
+  };
   const ranges = new Map();
   for (const n in acts) ranges.set(acts[n], armRange(k, n));
   const ONCE = { jump: 2.2, cheer: 2.4, wave: 2.4, bow: 2.6, fall: 2.3, dance: 4, banzai: 2.4, fist: 2.4, spin: 1.9, dizzy: 2, throw: 1.3, punch: .9, hurt: .9, push: 1.5 };
@@ -323,6 +353,12 @@ const pjMon = async (k, h) => {
     if (!active.has(a)) {
       a.reset(); a.time = from; a.setEffectiveTimeScale(1);
       a.setEffectiveWeight(active.size && fade ? 0 : 1); a.play(); active.add(a);
+    }
+    if (acts.spin && (a === acts.spin || cur === acts.spin)) {
+      const u = a === acts.spin ? Math.min(1, a.time / 1.5) : 0;
+      const delta = yaw - 2 * Math.PI * u * u * (3 - 2 * u);
+      offset = Math.atan2(Math.sin(delta), Math.cos(delta));
+      drift = velocity - 8 * Math.PI * u * (1 - u) * a.timeScale;
     }
     cur = a;
     blend = active.size > 1 ? { age: 0, fade, weights: Array.from(active, clip => [clip, clip.getEffectiveWeight()]) } : null;
@@ -376,7 +412,7 @@ const pjMon = async (k, h) => {
     // antes de mezclar evita sumarle el ángulo de cabeza en cada fotograma.
     if (gazing && HB.quaternion.equals(gazeAfter)) HB.quaternion.copy(gazeBefore);
     gazing = false;
-    blendStep(dt); mixer.update(dt);
+    blendStep(dt); mixer.update(dt); turn(dt, cur);
     // Usar el mismo fundido que las poses, incluso al interrumpir un gesto.
     let range = 0;
     for (const clip of active) range += ranges.get(clip) * clip.getEffectiveWeight();
@@ -385,7 +421,7 @@ const pjMon = async (k, h) => {
     A.gz = (A.gz || 0) + ((g.userData.gaze || 0) - (A.gz || 0)) * (1 - Math.exp(-dt * 7)); if (HB && HB.parent && Math.abs(A.gz) > .005) { HB.parent.getWorldQuaternion(GQ).invert(); g.getWorldQuaternion(GQ2); GA.set(1, 0, 0).applyQuaternion(GQ2).applyQuaternion(GQ); gazeBefore.copy(HB.quaternion); HB.quaternion.premultiply(GQ2.setFromAxisAngle(GA.normalize(), -A.gz * GZ)); gazeAfter.copy(HB.quaternion); gazing = true; }
     if (CA) CA.tick(dt, A.gz < -.5 ? 'sad' : A.gz > .5 ? 'wow' : null);
     if (g.userData.post) try { g.userData.post(dt); } catch (e) { } } }; // post: el minijuego ajusta huesos después de la animación (p. ej. brazos que suben la bandera)
-  g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; mixer.stopAllAction(); active.clear(); active.add(a); blend = null; gazing = false; cur = null; a.reset(); a.setEffectiveTimeScale(1); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); relax(rest, ranges.get(a)); return 1; };
+  g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; mixer.stopAllAction(); active.clear(); active.add(a); blend = null; gazing = false; cur = null; a.reset(); a.setEffectiveTimeScale(1); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); turn(0, a, true); relax(rest, ranges.get(a)); return 1; };
   g.userData.has = (n) => !!acts[n];
   // La vitrina puede expresar una reacción sin pedir una pista de brazos.
   g.userData.saludo = (happy) => { if (CA) CA.set(happy ? 'win' : 'smile', 1.4); };

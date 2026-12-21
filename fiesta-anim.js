@@ -46,7 +46,9 @@ const convert = (src, BONE, want, tgt, tracksOf, fps = 30) => { const TH = T(); 
   const rootW = hipPar ? wq(hipPar, new TH.Quaternion()) : new TH.Quaternion();
   const out = (clipList, name, opt = {}) => { const seq = (Array.isArray(clipList) ? clipList : [clipList]).map(n => src.animations.find(c => c.name === n)).filter(Boolean); if (!seq.length) return null;
     const times = [], Q = {}, H = []; order.forEach(b => Q[b.name] = []); let t0 = 0;
-    for (const c of seq) { const n = Math.max(2, Math.round(c.duration * fps)); for (let i = 0; i <= n; i++) { if (t0 > 0 && i === 0) continue; const t = c.duration * i / n; pose(c, t); times.push(t0 + t);
+    // setTime(duration) reinicia el clip de origen. Muestrear justo antes
+    // conserva la última pose de caída. Los bucles siguen cerrando en cero.
+    for (const c of seq) { const n = Math.max(2, Math.round(c.duration * fps)); for (let i = 0; i <= n; i++) { if (t0 > 0 && i === 0) continue; const t = c.duration * i / n; pose(c, name === 'fall' ? Math.min(t, c.duration - 1e-5) : t); times.push(t0 + t);
         const W = new Map(); for (const b of order) { const s = pairs.find(p => p[1] === b.name); const pw = b.parent && W.get(b.parent) || (b.parent && b.parent.isBone ? null : rootW); let g;
           if (s) { D.copy(wq(sB[s[0]], tmp)).multiply(Rs[s[0]].clone().invert()); D.premultiply(C).multiply(Ci); g = D.clone().multiply(Rt[b.name]); const dk = A.DAMP[b.name]; if (dk != null) g = (pw || rootW).clone().multiply(b.quaternion).slerp(g, dk); } // cabeza grande y panza: solo parte del movimiento (si no, se doblan hasta el piso al correr)
           else g = (pw || rootW).clone().multiply(b.quaternion); // hueso sin pareja: se queda en su pose
@@ -66,7 +68,13 @@ const DEG = Math.PI / 180;
 const PROC = {
   banzai: [2.4, (t, q) => { const p = Math.sin(Math.PI * t / .8) ** 2, a = (68 + 18 * p) * DEG; return { LeftArm: q('z', a), RightArm: q('z', -a), Head: q('x', -12 * DEG * p), hip: .14 * p }; }],
   fist: [2.4, (t, q) => { const p = (Math.sin(Math.PI * 2 * t / .8 - Math.PI / 2) + 1) / 2; return { RightArm: q('z', -(25 + 65 * p) * DEG), RightForeArm: q('z', -(115 + 45 * p) * DEG), LeftArm: q('z', -62 * DEG), Spine: q('x', -8 * DEG * p), hip: -.04 * p }; }],
-  spin: [1.9, (t, q) => { const k = Math.min(1, t / 1.5), e = k * k * (3 - 2 * k), b = q('y', Math.PI * 2 * e), up = q('z', 25 * DEG); return { Hips: b, LeftArm: b.clone().multiply(q('z', 30 * DEG)), RightArm: b.clone().multiply(q('z', -30 * DEG)), hip: .28 * Math.sin(Math.PI * k) ** 2 }; }],
+  // El pivote de la figura da la vuelta completa en fiesta.js. La cadera solo
+  // marca el salto y los brazos se abren con él, sin torsión en las muñecas.
+  spin: [1.9, (t, q) => {
+    const lift = Math.sin(Math.PI * Math.min(1, t / 1.5)) ** 2;
+    const open = (12 + 18 * lift) * DEG;
+    return { LeftArm: q('z', open), RightArm: q('z', -open), hip: .28 * lift };
+  }],
   dizzy: [2.4, (t, q) => { const w = Math.PI * 2 * t / 1.2, b = q('z', .1 * Math.sin(w)).multiply(q('x', .08 * Math.cos(w))); return { Hips: b, Head: b.clone().multiply(q('z', .28 * Math.sin(w + 1))).multiply(q('x', .15)), LeftArm: b.clone().multiply(q('z', (-66 + 10 * Math.sin(w * 2)) * DEG)), RightArm: b.clone().multiply(q('z', (66 + 10 * Math.sin(w * 2 + 1)) * DEG)), hip: -.03 }; }] };
 A.CHEERS = ['cheer', 'banzai', 'fist', 'spin'];
 const procs = (tgt, K3, fps = 30) => { const TH = T(), tB = {}; tgt.traverse(o => { if (o.isBone) tB[o.name] = o; }); if (!tB.Hips || !tB.LeftUpLeg || !tB.LeftArm) return {};
