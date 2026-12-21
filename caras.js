@@ -34,7 +34,28 @@
   // Rapidez (2026-12-19): los morphs de la cara dan siempre lo mismo para el mismo personaje de la Fiesta; se calculan
   // una vez y luego se copian (antes costaba ~50 ms cada vez que el personaje salía en un minijuego)
   const MEMO = new Map(); C._memo = MEMO;
+  // Estos dos modelos miran a +X y no tienen articulaciones de oreja.
+  // Pivotes medidos en reposo, en coordenadas del modelo, no del esqueleto.
+  const ears = {
+    'fz:neko': { y: .882, z: .16, turn: .155, period: 4780, delay: 285 },
+    'fz:kitsune': { y: .80, z: .15, turn: .145, period: 6130, delay: 105 }
+  };
+  const earGain = (ear, side, mood, elapsed, heard) => {
+    const cat = ear === ears['fz:neko'];
+    const lag = (cat ? side : 1 - side) * ear.delay;
+    // Neko orienta primero una oreja y luego la otra. Kitsune responde
+    // casi a la vez, con una segunda sacudida suave en la punta.
+    const pulse = t => sm(0, 105, t) * (1 - sm(120, cat ? 330 : 405, t));
+    if (mood === 'sleep' || mood === 'sad' || mood === 'cry') return .85;
+    if (mood === 'hurt' || mood === 'shock') return 1;
+    if (mood !== 'idle' && mood !== 'smile') return 0;
+    const t = elapsed % ear.period - lag - 1250;
+    const idle = cat ? pulse(t) : .70 * pulse(t) + .32 * pulse(t - 335);
+    return Math.max(idle, .9 * pulse(heard - lag));
+  };
   C.morph = (root, d, opt) => { const TH = T(), out = []; root.updateMatrixWorld(true); const mk0 = opt && /^fz:/.test(opt.key || '') ? opt.key : null; let mI = 0; const RI = new TH.Matrix4().copy(root.matrixWorld).invert(), up = new TH.Vector3(0, 1, 0);
+    const ear = ears[mk0];
+    const targets = ear ? MT.concat('earL', 'earR') : MT;
     const frame = (c, n, other) => { const N = n.clone().normalize(), U = up.clone().addScaledVector(N, -up.dot(N)).normalize(), R = new TH.Vector3().crossVectors(U, N).normalize(); const sg = other ? Math.sign(R.dot(other.clone().sub(c))) || 1 : 1; return { c, N, U, R, sg }; };
     const E = d.eyes.map((e, i) => Object.assign(frame(new TH.Vector3(...e.c), new TH.Vector3(...e.n), new TH.Vector3(...d.eyes[1 - i].c)), { rx: e.r[0], ry: e.r[1] }));
     const Mo = d.mouth ? Object.assign(frame(new TH.Vector3(...d.mouth.c), new TH.Vector3(...d.mouth.n), null), { r: d.mouth.r, w0: Math.max(.45, d.mouth.w[0]), w1: Math.max(.3, d.mouth.w[1]), up: d.mouth.up || 0 }) : null; // up: hasta dónde sube la sonrisa (el hocico del dragoncito no se mueve)
@@ -42,11 +63,22 @@
       if (!o.isSkinnedMesh) { g = o.geometry = g.clone(); } // Arena: la geometría se comparte entre copias del modelo; los morphs van en una copia propia
       const P = g.attributes.position, n = P.count, M = new TH.Matrix4(), MI = new TH.Matrix4(), TM = new TH.Matrix4(), M0 = new TH.Matrix4().multiplyMatrices(RI, o.matrixWorld); o.isSkinnedMesh && o.skeleton && o.skeleton.bones.forEach(b => b.updateMatrixWorld(true));
       const mck = mk0 && mk0 + '|' + (mI++) + '|' + n, hit = mck && MEMO.get(mck);
-      const D = hit ? hit.D : MT.map(() => new Float32Array(n * 3)), V = new TH.Vector3(), Q = new TH.Vector3(), L0 = new TH.Vector3(), L1 = new TH.Vector3(); let any = hit ? hit.any : false;
+      const D = hit ? hit.D : targets.map(() => new Float32Array(n * 3)), V = new TH.Vector3(), Q = new TH.Vector3(), L0 = new TH.Vector3(), L1 = new TH.Vector3(); let any = hit ? hit.any : false;
       if (!hit) {
       const put = (ti, i, du, dw, f) => { if (!du && !dw) return; Q.copy(V).addScaledVector(f.R, du * f.sg).addScaledVector(f.U, dw); L0.copy(V).applyMatrix4(MI); L1.copy(Q).applyMatrix4(MI); const A = D[ti]; A[i * 3] += L1.x - L0.x; A[i * 3 + 1] += L1.y - L0.y; A[i * 3 + 2] += L1.z - L0.z; any = true; };
       let mi = -1; const need = (i) => { if (mi === i) return; mi = i; vMat(o, i, M, TM).premultiply(RI); MI.copy(M).invert(); };
       for (let i = 0; i < n; i++) { if (o.isSkinnedMesh) need(i); else if (mi < 0) { mi = 0; M.copy(M0); MI.copy(M).invert(); } V.fromBufferAttribute(P, i).applyMatrix4(M);
+        if (ear && V.y > ear.y && Math.abs(V.z) > .06) {
+          const side = Math.sign(V.z), z = Math.abs(V.z) - ear.z, y = V.y - ear.y;
+          // Giro hacia fuera con raíz fija. Atenuar antes de alcanzar la frente.
+          const a = ear.turn * sm(0, .082, y) * sm(.06, .13, Math.abs(V.z));
+          const c = Math.cos(a), s = Math.sin(a);
+          Q.copy(V);
+          Q.y = ear.y + c * y - s * z;
+          Q.z = side * (ear.z + s * y + c * z);
+          L1.copy(Q).applyMatrix4(MI).sub(L0.copy(V).applyMatrix4(MI));
+          L1.toArray(D[MT.length + (side > 0 ? 1 : 0)], i * 3);
+        }
         for (const f of E) { const q = V.clone().sub(f.c), u = q.dot(f.R) * f.sg, w = q.dot(f.U), z = q.dot(f.N), rx = f.rx, ry = f.ry; if (z < -Math.max(rx, ry) * .9 || Math.abs(u) > 2.5 * rx || w > 3.4 * ry || w < -2.4 * ry) continue;
           const a = u / rx, b = w / ry, e = Math.hypot(a, b), F = 1 - sm(1.05, 1.95, e), Fb = (1 - sm(.9, 1.7, Math.abs(a))) * sm(.9, 1.4, b) * (1 - sm(2.6, 3.3, b)), kin = cl((a + 1) / 2, 0, 1), kout = 1 - kin;
           if (F > 0) { const y0 = -.38 * ry, low = b < -.38 ? .85 : 1; // párpado: arriba baja mucho, abajo sube poco
@@ -63,7 +95,7 @@
           if (F > 0) { put(5, i, u * .07 * F, (.34 * r * f.w0 * aa - .04 * r) * F, f); put(6, i, -u * .03 * F, (-.26 * r * f.w0 * aa + .06 * r) * F, f); }
           const Fo = (1 - sm(1, 2.4, Math.hypot(a * .8, Math.min(0, b + .15) * .55))) * (b < .15 ? 1 : 1 - sm(.15, .9, b)); if (Fo > 0) put(7, i, 0, -.75 * r * Math.max(.5, f.w1) * 1.2 * (1 - cl(Math.abs(a) * .6, 0, .6)) * Fo, f); } } }
       if (mck) MEMO.set(mck, { D, any }); }
-      if (!any) return; const base = (g.morphAttributes.position || []).length; g.morphAttributes.position = (g.morphAttributes.position || []).concat(D.map((A, k) => { const at = new TH.Float32BufferAttribute(A, 3); at.name = 'cara_' + MT[k]; return at; }));
+      if (!any) return; const base = (g.morphAttributes.position || []).length; g.morphAttributes.position = (g.morphAttributes.position || []).concat(D.map((A, k) => { const at = new TH.Float32BufferAttribute(A, 3); at.name = 'cara_' + targets[k]; return at; }));
       g.morphTargetsRelative = true; g.userData.caraM = base; o.updateMorphTargets(); out.push({ mesh: o, idx: base }); });
     return out.length ? out : null; };
   // animación → gesto (y cuánto dura si no se dice)
@@ -303,6 +335,7 @@
       let lastSound = -Infinity, listenUntil = -Infinity;
       const listenDelay = voice ? 80 + (voice.charCodeAt(0) % 6) * 16 : 0;
       let listenAt = Infinity;
+      const ear = ears[opt.key], born = performance.now();
       const W = new Float32Array(MT.length), WT = new Float32Array(MT.length);
       let mood = 'idle', until = 0, hold = 'idle', blinkAt = performance.now() + 1500 + Math.random() * 3000, blinkT = -1, dbl = 0, es = -1, last = performance.now();
       const show = (e) => { if (e === es) return; es = e; eyes.forEach(me => { me.visible = e > 0; me.material.map.offset.set((e % EC) / EC, 1 - (Math.floor(e / EC) + 1) / ER); }); };
@@ -377,6 +410,13 @@
             const inf = it.mesh.morphTargetInfluences; if (!inf) continue;
             for (let i = 0; i < MT.length; i++) {
               inf[it.idx + i] = i === 0 ? lid : i >= 1 && i <= 4 ? W[i] * room : W[i];
+            }
+            if (ear) {
+              for (let side = 0; side < 2; side++) {
+                const j = it.idx + MT.length + side;
+                const target = earGain(ear, side, cur, now - born, now - listenAt);
+                inf[j] += (target - inf[j]) * (C.SNAP ? 1 : 1 - Math.exp(-dt * 18));
+              }
             }
           }
           show(MW ? f.o : f.o0 != null ? f.o0 : f.o); FX.tick(dt, f.fx, voice);
