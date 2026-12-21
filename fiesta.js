@@ -257,8 +257,10 @@ const armRange = (model, clip) => {
   const tight = /^(neko|tengu|geisha|grulla)$/.test(model);
   return quiet ? (tight ? .87 : 1) : broad ? (tight ? .49 : .61) : (tight ? .68 : .83);
 };
-const relax = (rest, range = 1) => { for (const r of rest) { const [b, q, gr, p0, s0] = r; const k = r[5] != null ? r[5] : (r[5] = rest.cc0 ? RELAX0(b, gr) : RELAX(b, gr, rest.auto));
-    if (!r[6]) { r[6] = b.quaternion.clone(); r[7] = b.quaternion.clone().set(9, 9, 9, 9); } if (b.quaternion.equals(r[7])) b.quaternion.copy(r[6]); else r[6].copy(b.quaternion); b.quaternion.slerp(q, gr === 'arm' ? 1 - (1 - k) * range : k); r[7].copy(b.quaternion); if (k === 1 || !rest.cc0 && (gr === 'head' || /^Spine/.test(b.name))) { b.position.copy(p0); b.scale.copy(s0); } else if (gr !== 'torso') b.scale.copy(s0); } };
+const relax = (rest, range = 1, victoria = 0) => { for (const r of rest) { const [b, q, gr, p0, s0] = r; const k = r[5] != null ? r[5] : (r[5] = rest.cc0 ? RELAX0(b, gr) : RELAX(b, gr, rest.auto));
+    if (!r[6]) { r[6] = b.quaternion.clone(); r[7] = b.quaternion.clone().set(9, 9, 9, 9); } if (b.quaternion.equals(r[7])) b.quaternion.copy(r[6]); else r[6].copy(b.quaternion); const normal = gr === 'arm' ? 1 - (1 - k) * range : k;
+    const propio = victoria > 0 && /^(Left|Right)(ForeArm|Arm|UpLeg|Leg|Foot)$/.test(b.name);
+    b.quaternion.slerp(q, propio ? normal * (1 - victoria) : normal); r[7].copy(b.quaternion); if (k === 1 || !rest.cc0 && (gr === 'head' || /^Spine/.test(b.name))) { b.position.copy(p0); b.scale.copy(s0); } else if (gr !== 'torso') b.scale.copy(s0); } };
 const FAN = G.FZ_FAN = { s: .16, p: [.06, .02, .05], r: [0, 0, -1.8] }; // tamaño, posición y giro en la mano (medidos con fotos de prueba)
 // abanico sensu de la geisha (el modelo 3D salió sin él): papel rojo con varillas doradas y flores de cerezo, en su mano derecha
 const pjFan = (m, h) => { const TH = T(); let hb = null; m.traverse(o => { if (!hb && o.isBone && /RightHand$/.test(o.name)) hb = o; }); if (!hb) return;
@@ -370,13 +372,14 @@ const pjMon = async (k, h) => {
     velocity = speed + drift;
     pv.rotation.y = yaw0 + yaw;
   };
+  const victorias = new Set([acts.triunfoL, acts.triunfoR, acts.orgullo].filter(Boolean));
   const ranges = new Map();
   for (const n in acts) ranges.set(acts[n], armRange(k, n));
   const ONCE = { jump: 2.2, cheer: 2.4, wave: 2.4, bow: 2.6, fall: 2.3, dance: 4, banzai: 2.4, fist: 2.4, spin: 1.9, dizzy: 2, throw: 1.3, punch: .9, hurt: .9, push: 1.5 };
   let cur = null, until = 0, last = null; const W = new TH.Vector3(), P0 = new TH.Vector3(), CQ = new TH.Quaternion(), CF = new TH.Vector3(), CP = new TH.Vector3(); let spd = 0, mode = 'idle', idleT = 0, hold = 0, ry = null, base = null;
   // paso natural de cada animación (cuánto avanza el pie por ciclo): así la velocidad de las piernas iguala a la del cuerpo y no «patina»
   const NAT = { walk: .42 * h / 1.3, run: .85 * h / 1.3 }; try { const ft = []; m.traverse(o => { if (o.isBone && /foot$/i.test(o.name)) ft.push(o); }); const f = ft[0], v = new TH.Vector3(), q = new TH.Vector3();
-    if (f) for (const cl of ['walk', 'run']) { const a = acts[cl]; if (!a) continue; let mn = [1e9, 1e9], mx = [-1e9, -1e9]; for (let s = 0; s < 16; s++) { a.reset(); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * s / 16); relax(rest, ranges.get(a)); g.updateMatrixWorld(true); f.getWorldPosition(v); g.worldToLocal(q.copy(v)); mn = [Math.min(mn[0], q.x), Math.min(mn[1], q.z)]; mx = [Math.max(mx[0], q.x), Math.max(mx[1], q.z)]; mixer.stopAllAction(); }
+    if (f) for (const cl of ['walk', 'run']) { const a = acts[cl]; if (!a) continue; let mn = [1e9, 1e9], mx = [-1e9, -1e9]; for (let s = 0; s < 16; s++) { a.reset(); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * s / 16); relax(rest, ranges.get(a), victorias.has(a) ? 1 : 0); g.updateMatrixWorld(true); f.getWorldPosition(v); g.worldToLocal(q.copy(v)); mn = [Math.min(mn[0], q.x), Math.min(mn[1], q.z)]; mx = [Math.max(mx[0], q.x), Math.max(mx[1], q.z)]; mixer.stopAllAction(); }
       const rg = Math.max(mx[0] - mn[0], mx[1] - mn[1]); if (rg > .02 * h) NAT[cl] = 2 * rg / a.getClip().duration; } } catch (e) { }
   g.userData.nat = NAT;
   let HB = null; m.traverse(o => { if (!HB && o.isBone && /^(mixamorig:?)?head$/i.test(o.name)) HB = o; }); const GZ = .5, GQ = new TH.Quaternion(), GQ2 = new TH.Quaternion(), GA = new TH.Vector3();
@@ -472,21 +475,43 @@ const pjMon = async (k, h) => {
     gazing = false;
     blendStep(dt); mixer.update(dt); turn(dt, cur);
     // Usar el mismo fundido que las poses, incluso al interrumpir un gesto.
-    let range = 0;
-    for (const clip of active) range += ranges.get(clip) * clip.getEffectiveWeight();
-    relax(rest, range); if (VIDA) VIDA(dt, now, cur === acts.walk || cur === acts.run ? cur : null, cur === acts.run);
+    let range = 0, victoria = 0;
+    for (const clip of active) {
+      range += ranges.get(clip) * clip.getEffectiveWeight();
+      if (victorias.has(clip)) victoria += clip.getEffectiveWeight();
+    }
+    relax(rest, range, Math.min(1, victoria)); if (VIDA) VIDA(dt, now, cur === acts.walk || cur === acts.run ? cur : null, cur === acts.run);
     // mirar arriba/abajo (el dado que gira, o cabizbajo): solo se inclina la cabeza, suave (g.userData.gaze: 1 arriba, -1 abajo)
     A.gz = (A.gz || 0) + ((g.userData.gaze || 0) - (A.gz || 0)) * (1 - Math.exp(-dt * 7)); if (HB && HB.parent && Math.abs(A.gz) > .005) { HB.parent.getWorldQuaternion(GQ).invert(); g.getWorldQuaternion(GQ2); GA.set(1, 0, 0).applyQuaternion(GQ2).applyQuaternion(GQ); gazeBefore.copy(HB.quaternion); HB.quaternion.premultiply(GQ2.setFromAxisAngle(GA.normalize(), -A.gz * GZ)); gazeAfter.copy(HB.quaternion); gazing = true; }
     if (CA) CA.tick(dt, A.gz < -.5 ? 'sad' : A.gz > .5 ? 'wow' : null);
     if (g.userData.post) try { g.userData.post(dt); } catch (e) { } } }; // post: el minijuego ajusta huesos después de la animación (p. ej. brazos que suben la bandera)
-  g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; mixer.stopAllAction(); active.clear(); active.add(a); blend = null; gazing = false; cur = null; a.reset(); a.setEffectiveTimeScale(1); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); turn(0, a, true); relax(rest, ranges.get(a)); return 1; };
+  g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; mixer.stopAllAction(); active.clear(); active.add(a); blend = null; gazing = false; cur = null; a.reset(); a.setEffectiveTimeScale(1); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); turn(0, a, true); relax(rest, ranges.get(a), victorias.has(a) ? 1 : 0); return 1; };
   g.userData.has = (n) => !!acts[n];
   // La vitrina puede expresar una reacción sin pedir una pista de brazos.
   g.userData.saludo = (happy) => { if (CA) CA.set(happy ? 'win' : 'smile', 1.4); };
   // para el control de cada quien: qué animación lleva y a qué ritmo; y forzar una animación (en el control se repite la de la pantalla grande)
   g.userData.anim = () => { const n = Object.keys(acts).find(x => acts[x] === cur) || 'idle'; return [n, cur ? +cur.timeScale.toFixed(2) : 1]; };
-  g.userData.force = (n, ts = 1) => { if (CA) CA.act(n, 2.5); if (!acts[n]) return; go(n, .2, n === 'jump' || n === 'cheer' ? .2 : 0); if (cur) cur.timeScale = ts; until = performance.now() + 864e5; };
-  g.userData.act = (n, secs) => { if (K.VOZ) K.VOZ.act(k, n, g); if (FACE && n === 'jump') sfx.whoosh(); if (n === 'bow' && k !== 'samurai' && k !== 'monje' && k !== 'geisha' || n === 'skip') n = 'cheer'; if (n === 'cheer' && acts.banzai) { const C = G.FZ_ANIM.CHEERS.filter(x => acts[x] && !(x === 'cheer' && k === 'inoshishi')); n = C[Math.floor(Math.random() * C.length)]; } /* festejos variados (CC0 + hechos aquí) */ else if (n === 'cheer' && k === 'inoshishi') n = 'jump'; /* su brazo derecho estira la ropa al festejar */ if (CA) CA.act(n, n === 'jump' ? .6 : secs || ONCE[n]); if (!acts[n]) return; go(n, n === 'jump' || n === 'hurt' ? .13 : .24, n === 'jump' || n === 'cheer' ? .2 : 0); until = performance.now() + 1000 * (secs || ONCE[n] || 2); };
+  g.userData.force = (n, ts = 1) => { if (CA) CA.act(victorias.has(acts[n]) ? 'cheer' : n, 2.5); if (!acts[n]) return; go(n, .2, n === 'jump' || n === 'cheer' ? .2 : 0); if (cur) cur.timeScale = ts; until = performance.now() + 864e5; };
+  let anterior;
+  g.userData.act = (n, secs) => {
+    if (K.VOZ) K.VOZ.act(k, n, g);
+    if (FACE && n === 'jump') sfx.whoosh();
+    if (n === 'bow' && k !== 'samurai' && k !== 'monje' && k !== 'geisha' || n === 'skip') n = 'cheer';
+    if (n === 'cheer' && victorias.size) {
+      const suaves = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const opciones = G.FZ_ANIM.CHEERS.filter(x => acts[x] && (!suaves || x === 'orgullo') && (x !== 'spin' || (secs || 2) >= 1.8));
+      const otras = opciones.filter(x => x !== anterior);
+      const lista = otras.length ? otras : opciones;
+      if (lista.length) anterior = n = lista[Math.floor(Math.random() * lista.length)];
+    } else if (n === 'cheer' && k === 'inoshishi') n = 'jump';
+    const gesto = victorias.has(acts[n]);
+    const dur = secs || ONCE[n] || 2;
+    if (CA) CA.act(gesto ? 'cheer' : n, n === 'jump' ? .6 : dur);
+    if (!acts[n]) return;
+    go(n, gesto ? .16 : n === 'jump' || n === 'hurt' ? .13 : .24, n === 'jump' || n === 'cheer' ? .2 : 0);
+    if (gesto) cur.timeScale = Math.min(1.65, Math.max(.88, 1.5 * Math.max(1, Math.round(dur / 1.6)) / dur));
+    until = performance.now() + 1000 * dur;
+  };
   g.userData.mood = (n, secs) => { if (K.VOZ) K.VOZ.mood(k, n, g); return CA && CA.set(n, secs); }; /* voz propia del personaje (voces.js) */ // gesto de la cara: happy, win, sad, cry, angry, hurt, dizzy, wow, focus, effort, smile, sleep
   m.traverse(o => { if (o.isSkinnedMesh || o.isMesh) o.onBeforeRender = () => { if (!A.seen || !MIX.has(A)) mixOn(A); A.seen = performance.now(); }; });
   go('idle', 0, Math.random() * 3); mixer.update(0); relax(rest, ranges.get(acts.idle)); return g;
