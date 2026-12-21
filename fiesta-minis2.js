@@ -191,7 +191,7 @@ const hipRails = (sc, hw, L) => { const FX2 = G.FZ_FX2; if (!FX2) return; const 
   [-1, 1].forEach(sd => { const x = sd * hw; for (let z = 6; z >= -L - 10; z -= 2.5) { B.add('box', x, .55, z, .12, 1.1, .12, wh).add('box', x, 1.13, z, .18, .06, .18, sh); }
     B.add('box', x, 1.02, -L / 2 - 2, .1, .14, L + 16, wh).add('box', x, .62, -L / 2 - 2, .06, .1, L + 16, wh);
     for (let z = 2; z >= -L - 6; z -= 7.5) { const bx = x + sd * .55; B.add('box', bx, .18, z, .5, .36, 1.6, 0x7a5232).add('box', bx, .37, z, .52, .04, 1.62, 0x5c3c22);
-      for (let k = 0; k < 7; k++) { const fz = z - .65 + k * .22; B.add('ico1', bx + (Math.random() - .5) * .2, .45, fz, .26, .2, .26, 0x3f8a3a); B.add('sph', bx + (Math.random() - .5) * .25, .56, fz + (Math.random() - .5) * .1, .11, .09, .11, [0xff5fa0, 0xffd23a, 0xffffff, 0xff7a3a, 0xb07aff][k % 5]); } }
+      for (let k = 0; k < 7; k++) { const fz = z - .65 + k * .22; B.add('ico', bx + (Math.random() - .5) * .2, .45, fz, .26, .2, .26, 0x3f8a3a); B.add('sph', bx + (Math.random() - .5) * .25, .56, fz + (Math.random() - .5) * .1, .11, .09, .11, [0xff5fa0, 0xffd23a, 0xffffff, 0xff7a3a, 0xb07aff][k % 5]); } }
     for (let z = -4; z >= -L; z -= 15) { const fx = x + sd * 1.4, cl = [0xd42a1e, 0x2f6fd6, 0x22a060, 0xf0a020][Math.abs(Math.round(z / 15)) % 4]; B.add('cyl', fx, 2, z, .07, 4, .07, 0x3a2a1e).add('box', fx, 3.95, z + .45, .03, .06, 1, 0x3a2a1e).add('box', fx, 2.9, z + .45, .02, 2.1, .9, cl).add('box', fx, 3.82, z + .45, .025, .22, .92, 0xfaf6ea).add('box', fx, 1.9, z + .45, .025, .14, .92, 0xfaf6ea); } });
   sc.add(B.mesh({ noise: .05, m: { flatShading: false } })); };
 // valla de concurso hípico: alas pintadas, barras a rayas, seto de ramitas y jardinera de flores (una sola malla compartida)
@@ -220,6 +220,18 @@ MINI.caballitos = { n: 'Carrera de Caballitos', e: '🐴', d: 'Cada quien monta 
     const PA = G.FZ_PAIS && G.FZ_PAIS(st, sc, 'dia', { c: [0, -50], birds: true, r: 220, land: [{ k: 'castillo', a: 26, r: 120 }, { k: 'pagoda', a: -30, r: 100 }] });
     F.floor(sc, 0x8fd16a, 300); const track = mesh(new TH.PlaneGeometry(n * LW + 1, L + 20), PREM ? hipTrackMat(n, LW, L + 20) : Mt(0xd9b07a, { roughness: 1 })); track.rotation.x = -Math.PI / 2; track.position.set(0, .01, -L / 2 + 4); sc.add(track);
     if (PREM) hipRails(sc, n * LW / 2 + .5, L);
+    // Banderines de festival y rodales de flores, una sola malla para ambas orillas.
+    if (PREM && G.FZ_FX2) {
+      const B = G.FZ_FX2.B(), colors = [0xd93842,0xffcb45,0x179e92,0x3768b3];
+      for (const side of [-1,1]) for (let j=0; j<100; j++) {
+        const x = side*(n*LW/2+.52), z = 4-j;
+        B.add('cone4', x, .86, z, .08, .36, .42, colors[j%4], 0, Math.PI);
+        const d = 1.1+.55*Math.sin(j*1.4)**2;
+        B.add('ico',x+side*d,.09,z,.93,.46,1.4,j%2 ? 0x478333 : 0x69b744);
+        for(let k=0;k<3;k++) B.add('ico',x+side*(d+.18*Math.sin(k*4)),.31,z+.26*(k-1),.16,.14,.16,[0xffb3bc,0xfff5cf,0xffab21][(j+k)%3]);
+      }
+      sc.add(B.mesh({noise:.04}));
+    }
     const fences = [20, 42, 64, 80]; const lx = (i) => F.laneX(i, n, LW);
     if (PREM) { const hg = hipHurdleGeo(LW), hm = new TH.MeshStandardMaterial({ vertexColors: true, roughness: .6 }); fences.forEach(z => { for (let i = 0; i < n; i++) { const f = new TH.Mesh(hg, hm); f.castShadow = f.receiveShadow = true; f.position.set(lx(i), 0, -z); sc.add(f); } }); } else
     fences.forEach(z => { for (let i = 0; i < n; i++) { const f = new TH.Group(); [-.9, .9].forEach(x => f.add(mesh(new TH.BoxGeometry(.12, .8, .12), Mt(0xffffff), x, .4, 0))); f.add(mesh(new TH.BoxGeometry(1.9, .14, .1), Mt(0xff4d6d), 0, .6, 0)); f.position.set(lx(i), 0, -z); sc.add(f); } });
@@ -244,6 +256,26 @@ MINI.caballitos = { n: 'Carrera de Caballitos', e: '🐴', d: 'Cada quien monta 
     const jump = (i) => { const p = P[i]; if (p.done != null || p.y > 0 || p.vy > 0) return; p.vy = 6.2; p.stun = 0; p.v = Math.max(p.v, 4.2); C.sfx.jump(); };
     const input = (i, s) => { if (!go) return; if (s === 2) jump(i); else press(i, s); };
     const nextF = (p) => { for (const fz of fences) if (fz - .6 > p.z) return fz; return null; };
+    // Cada jinete ve sobre la tierra el tramo en que puede despegar.
+    const chalk = C.canvasTex(128,256,(ctx,w,h) => {
+      ctx.fillStyle = '#0b855c65'; ctx.fillRect(0,0,w,h);
+      ctx.fillStyle = '#ffdf63'; ctx.fillRect(0,0,5,h); ctx.fillRect(w-5,0,5,h);
+      for (let y=36;y<h;y+=82) {
+        ctx.beginPath(); ctx.moveTo(22,y+32); ctx.lineTo(64,y); ctx.lineTo(106,y+32);
+        ctx.lineWidth=18; ctx.strokeStyle='#00624c'; ctx.stroke();
+        ctx.lineWidth=10; ctx.strokeStyle='#fff7c0'; ctx.stroke();
+      }
+    });
+    const runway = new TH.MeshBasicMaterial({map:chalk, transparent:true, depthWrite:false});
+    const strip = new TH.PlaneGeometry(1.48,1);
+    for (const p of P) {
+      p.zone = new TH.Mesh(strip,runway); p.zone.rotation.x = -Math.PI/2;
+      p.zone.visible = false; sc.add(p.zone); p.recoil = 0; p.landing = 0;
+    }
+    const drag = -Math.log(.6);
+    const range = (v, sec) => Math.max(4.2,v) * -Math.expm1(-drag*sec)/drag;
+    const jumpHeight = (y, vy, dt) => Math.max(0, y + vy*dt - 8*dt*dt);
+    let follow = null, spread = 0;
     const hints = F.tags(st, P.map(p => p.mon), 'sm');
     await C.countdown(); go = true; let order = [];
     P.forEach(p => { p.stun = 0; p.skill = rnd(.75, .95); p.jAt = null; p.rate = rnd(5.5, 7.5); });
@@ -252,10 +284,15 @@ MINI.caballitos = { n: 'Carrera de Caballitos', e: '🐴', d: 'Cada quien monta 
           if (nf != null && p.jAt !== nf && p.y <= 0) { const want = Math.max(.6, p.v * rnd(.18, .4)); if (dist < want) { p.jAt = nf; if (Math.random() < p.skill || p.stun > 0) jump(i); } } }
         if (!p.cpu) {
           // Distancia a la altura segura del salto, con la misma fricción y velocidad mínima.
-          const range = sec => Math.max(4.2, p.v) * (Math.pow(.6, sec) - 1) / Math.log(.6);
-          const safe = dist >= range(.09) && dist <= range(.62);
+          const near = range(p.v,.1), far = range(p.v,.62);
+          const safe = dist >= near && dist <= far;
+          p.zone.visible = nf != null && dist < 12 && p.y <= 0 && p.vy <= 0;
+          if (p.zone.visible) {
+            p.zone.position.set(lx(i),.024,-nf+.6+(near+far)/2);
+            p.zone.scale.y = far-near;
+          }
           const cue = p.done != null || p.y > 0 || p.vy > 0 || nf == null ? '' :
-            safe ? '¡Salta!' : dist > range(.62) && dist < range(1.08) ? 'Prepárate' : '';
+            safe ? '¡Salta!' : dist > far && dist < range(p.v,1.08) ? 'Prepárate' : '';
           if (p.cue !== cue) {
             p.cue = cue;
             if (btnJ[i]) btnJ[i].classList.toggle('fz-on', safe && !!cue);
@@ -263,17 +300,50 @@ MINI.caballitos = { n: 'Carrera de Caballitos', e: '🐴', d: 'Cada quien monta 
           }
         }
         if (p.stun > 0) { p.stun -= dt; if (p.cpu && p.stun <= .2) jump(i); }
-        p.v *= Math.pow(.6, dt); const z0 = p.z; p.z += p.v * dt; p.ph += p.v * dt * 1.8;
-        fences.forEach(fz => { if (z0 < fz - .6 && p.z >= fz - .6 && p.y < .35) { p.v = 0; p.z = fz - 1.8; p.stun = .7; p.jAt = null; C.sfx.bump(); p.h.userData.stun && p.h.userData.stun(1); p.mon.userData.hitK = 1; st.burst(new TH.Vector3(lx(i), .6, -fz), ['#ff4d6d', '#fff'], 10, { spd: 3 }); } });
-        if (p.y > 0 || p.vy > 0) { p.vy -= 16 * dt; p.y = Math.max(0, p.y + p.vy * dt); if (!p.y) { p.vy = 0; C.sfx.land(); } }
-        p.g.position.set(lx(i) + (p.stun > 0 ? Math.sin(t * 40) * .06 : 0), p.y, -p.z); if (p.h.userData.run) { p.h.userData.air(p.y > 0 ? Math.min(1, p.y * 1.6 + .3) : 0); p.h.userData.run(t, p.stun > 0 ? 0 : p.v, dt); p.mon.position.y = p.mon.userData.seat + (p.h.userData.bob || 0) * 1.1; p.mon.rotation.x = -(p.h.userData.body.rotation.x) * .8;
+        const z0 = p.z, v0 = p.v;
+        p.z += v0 * -Math.expm1(-drag*dt)/drag;
+        p.v *= Math.exp(-drag*dt);
+        p.ph += (p.z-z0)*1.8;
+        p.landing = Math.max(0,p.landing-dt);
+        p.recoil *= Math.exp(-10*dt);
+        // Resolver el cruce dentro del cuadro, antes de actualizar la altura.
+        if (nf != null && z0 < nf-.6 && p.z >= nf-.6) {
+          const cross = -Math.log1p(-drag*dist/v0)/drag;
+          if (jumpHeight(p.y,p.vy,cross) < .35) {
+            p.v = 0; p.z = nf - 1.8; p.recoil = 1.2; p.stun = .7; p.jAt = null;
+            C.sfx.bump(); p.h.userData.stun && p.h.userData.stun(1);
+            p.mon.userData.hitK = 1;
+            st.burst(new TH.Vector3(lx(i),.6,-nf), ['#ff4d6d','#fff'],10,{spd:3});
+          }
+        }
+        if (p.y > 0 || p.vy > 0) {
+          p.y = jumpHeight(p.y,p.vy,dt); p.vy -= 16 * dt;
+          if (!p.y) {
+            p.vy = 0; p.landing = .2; C.sfx.land();
+            st.burst(new TH.Vector3(lx(i),.12,-p.z+.32),['#edcf9f','#ffe4ac'],6,{spd:1.35,size:.25,life:300,g:3});
+          }
+        }
+        p.g.position.set(lx(i),p.y,-p.z-p.recoil);
+        if (p.h.userData.run) {
+          const rig = p.h.userData;
+          rig.air(Math.min(1,p.y*1.4), p.vy);
+          rig.run(t,p.stun>0 ? 0 : p.v,dt);
+          p.mon.position.y = p.mon.userData.seat + (rig.bob || 0) - .035*Math.sin(p.landing*5*Math.PI);
+          p.mon.position.z = .05 + .24*Math.sin(rig.body.rotation.x);
+          p.mon.rotation.x = rig.riderPitch || 0;
           if (p.v > 3.5 && p.y <= 0 && Math.random() < dt * p.v * .9) st.burst(new TH.Vector3(lx(i) + rnd(-.25, .25), .1, -p.z + .6), ['#e6c793', '#fff6e0'], 3, { spd: 1.2, size: .3, life: 450, g: -1 }); } // polvito de los cascos
-        else p.h.rotation.x = p.y > 0 ? -.25 : Math.sin(p.ph) * .25 * Math.min(1, p.v / 6); p.mon.userData.lean = Math.sin(p.ph) * .2;
-        if (p.done == null && p.z >= L) { p.done = t; order.push(i); C.sfx.fan(); st.confetti(p.g.position.clone().setY(2), 40); } });
+        else p.h.rotation.x = p.y > 0 ? -.18 : Math.sin(p.ph) * .14 * Math.min(1, p.v / 6);
+        if (p.done == null && p.z >= L) { p.done = t-dt-Math.log1p(-drag*(L-z0)/v0)/drag; order.push(i); order.sort((a,b) => P[a].done-P[b].done); C.sfx.fan(); st.confetti(p.g.position.clone().setY(2), 40); } });
       if (P.some(p => p.cue)) hints.place();
       // la cámara encuadra a todos los caballitos (no solo al de adelante)
       const zs = P.filter(p => p.done == null).map(p => p.z), Z2 = zs.length ? zs : P.map(p => p.z), lo = Math.min(...Z2), hi = Math.max(...Z2), sp = Math.min(30, hi - lo);
-      st.look(new TH.Vector3(0, PA ? 1 : 0, -Math.min(L, lo * .35 + hi * .65) - 2), 9 + n + sp * 1.05, PA ? 4 + sp * .45 : 6 + sp * .6); if (order.length === n || t > 55) { P.map((p, i) => i).filter(i => !order.includes(i)).sort((a, b) => P[b].z - P[a].z).forEach(i => order.push(i)); return true; } });
+      // Evitar que la cámara salte al cambiar el grupo de jinetes que aún corre.
+      const ease = 1-Math.exp(-7*dt);
+      if (follow == null) follow = lo;
+      follow += (Math.min(L,lo*.35+hi*.65)-follow)*ease;
+      spread += (sp-spread)*(sp>spread ? 1-Math.exp(-12*dt) : ease);
+      st.look(new TH.Vector3(0, PA ? 1 : 0, -follow-2), 9+n+spread*1.05, PA ? 4+spread*.45 : 6+spread*.6);
+      if (order.length === n || t > 55) { P.map((p, i) => i).filter(i => !order.includes(i)).sort((a, b) => P[b].z - P[a].z).forEach(i => order.push(i)); return true; } });
     hints.rm(); off(); await sleep(1200); return order;
   } };
 
