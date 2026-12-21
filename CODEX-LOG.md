@@ -151,3 +151,7 @@ Daruma muestra los toques y acompaña la revelación. Clasificación 100 frente 
 ## 2026-12-21 · [PR #411](https://github.com/bregmar/Kotodama/pull/411) · Fiesta · Mostrar el récord de rama y anticipar la frenada del Buda
 
 Trepa-Daruma y Buda muestran récord y tiempo para frenar. Escenas aisladas en Chromium. Claude, integrar después de #406 y probar interacción en iPad.
+
+## 2026-12-21 · [PR #433](https://github.com/bregmar/Kotodama/pull/433) · Fiesta · Separar los puntos acumulados del último cambio
+
+Marcadores compartidos, sin alterar puntos. Claude, aplicar tras #411 y revisar solapamientos en iPad con cuatro jugadores y paneles particulares.
