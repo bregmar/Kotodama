@@ -49,7 +49,7 @@ const pads = (players, onStick, onPush) => {
   const C = X(), $ = (s, el) => el.querySelector(s), box = document.createElement('div'); box.className = 'fz-pads'; const hs = players.map((p, i) => i).filter(i => players[i].kind === 'human');
   const cs = [['l', 'b'], ['r', 'b'], ['l', 't'], ['r', 't']]; const btns = {}, wl = [];
   hs.forEach((i, k) => { const [x, y] = cs[k]; const el = document.createElement('div'); el.className = `fz-spad ${x} ${y}`; el.style.setProperty('--c', C.COLS[i]);
-    el.innerHTML = `<div class="fz-pad stick"><div class="knob"><img src="${C.img(players[i].c)}" alt=""></div></div><div class="fz-sbtns"><button class="fz-spush"><b>💨</b><small>Empujón</small></button></div>`; box.appendChild(el);
+    el.innerHTML = `<div class="fz-pad stick"><div class="knob"><img src="${C.img(players[i].c)}" alt=""></div></div><div class="fz-sbtns"><button class="fz-spush"><b aria-hidden="true">»</b><small>Empujón</small></button></div>`; box.appendChild(el);
     const st = $('.stick', el), knob = $('.knob', el); let id = null, c0 = null; const RR = 46;
     st.addEventListener('pointerdown', (e) => { if (id != null && id !== e.pointerId) return; e.preventDefault(); id = e.pointerId; try { st.setPointerCapture(id); } catch (_) { } const r = st.getBoundingClientRect(); c0 = [r.left + r.width / 2, r.top + r.height / 2]; knob.classList.add('on'); st.classList.add('on'); mv(e); });
     const mv = (e) => { if (e.pointerId !== id || !c0) return; let dx = e.clientX - c0[0], dy = e.clientY - c0[1]; const l = Math.hypot(dx, dy); if (l > RR) { dx *= RR / l; dy *= RR / l; } knob.style.transform = `translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px)`; const m = Math.min(1, l / RR), kk = m < .1 ? 0 : (m - .1) / .9 / (m || 1); onStick(i, dx / RR * kk, dy / RR * kk); };
@@ -106,7 +106,7 @@ MINI.bola = { n: 'Bola Loca', e: '🔵', d: 'Todos van montados en una pelota so
       P.push({ g, ball, mon, aura, v: new TH.Vector3(), in: [0, 0], alive: true, vy: 0, cpu: G.FZ_CPU(S0.pl[i]), t: rnd(0, 5), sc: 1, pw: null, pwT: 0, cd: 0, face: Math.atan2(-g.position.x, -g.position.z), ice: 0 }); }
     // entrada: la cámara empieza frente a la cara del Gran Buda y sube hasta la coronilla
     await Promise.race([budaP, new Promise(r => setTimeout(r, 4000))]); st.look(new TH.Vector3(0, faceY, 0), 24, 1); st.camP.copy(st.camT); await C.sleep(250); C.banner && C.banner('🗿 ¡Arriba de la cabeza del Gran Buda!', 1700); await C.sleep(600);
-    st.look(new TH.Vector3(0, .2, .6), 13, 10); await C.sleep(1500);
+    G.FZ_FIT(st, new TH.Vector3(0, .2, .6), 13, 10, 8, 2.8); await C.sleep(1500);
     // --- burbujas ❓ con poder al azar ---
     const bubbles = []; const qTex = C.canvasTex(256, 256, (g, w, h) => { g.font = '900 190px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 16; g.strokeStyle = '#7a2ad8'; g.strokeText('?', w / 2, h / 2 + 10); g.fillStyle = '#fff'; g.fillText('?', w / 2, h / 2 + 10); });
     const bubM = new TH.MeshStandardMaterial({ color: 0xbfe6ff, roughness: .05, metalness: .2, transparent: true, opacity: .38, emissive: 0x6a3aff, emissiveIntensity: .35, depthWrite: false });
@@ -115,16 +115,33 @@ MINI.bola = { n: 'Bola Loca', e: '🔵', d: 'Todos van montados en una pelota so
       const sh = new TH.Mesh(new TH.CircleGeometry(.6, 24), new TH.MeshBasicMaterial({ color: 0x7a2ad8, transparent: true, opacity: .25, depthWrite: false })); sh.rotation.x = -Math.PI / 2; const x = Math.sin(a) * r, z = Math.cos(a) * r; sh.position.set(x, hAt(r) + .06, z); sc.add(sh);
       g.position.set(x, 12, z); sc.add(g); bubbles.push({ g, sh, x, z, y: 12, gy: hAt(r) + 1.1, t: 0, life: 9 }); C.sfx.beep && C.sfx.beep(); };
     const popText = (p, txt, col) => { const s = textSprite(C, txt, col); s.position.copy(p.g.position).add(new TH.Vector3(0, 2.6 * p.sc, 0)); st.s.add(s); const t0 = performance.now(); st.fx.push({ obj: s, upd: (now, dt) => { const k = (now - t0) / 1400; s.position.y += dt * 1.2; s.material.opacity = Math.min(1, 2.2 - k * 2.2); const z = k < .15 ? k / .15 : 1; s.scale.set(3.2 * z, z, 1); return k < 1; } }); };
-    const givePower = (i) => { const p = P[i], k = Math.random() < .5 ? 'big' : 'small', w = POW[k]; p.pw = k; p.pwT = PDUR; popText(p, `${w.e} ¡${w.t}!`, w.col);
+    const givePower = (i) => { const p = P[i], k = Math.random() < .5 ? 'big' : 'small', w = POW[k]; p.pw = k; p.pwT = PDUR; popText(p, `¡${w.t}!`, w.col);
       if (k === 'big') { C.tone(220, 0, .35, 'sawtooth', .07, 440); C.sfx.fan(); } else { C.tone(880, 0, .3, 'square', .05, 1500); C.sfx.boost(); }
       st.burst(p.g.position.clone().setY(p.g.position.y + .6), [w.col, '#fff', '#c58aff'], 26, { spd: 5, size: .5, life: 600 }); };
     // --- empujón 💨 ---
     const dirOf = (inp) => { const cx = st.cam.position.x, cz = st.cam.position.z, fl = Math.hypot(cx, cz) || 1, fx = -cx / fl, fz = -cz / fl; return [inp[0] * -fz + -inp[1] * fx, inp[0] * fx + -inp[1] * fz]; }; // relativo a la cámara: arriba = hacia adelante
-    const dash = (i) => { const p = P[i]; if (!p.alive || p.cd > 0 || end) return; let [dx, dz] = dirOf(p.in); let l = Math.hypot(dx, dz); if (l < .15) { dx = Math.sin(p.face); dz = Math.cos(p.face); l = 1; } dx /= l; dz /= l;
+    const powerTags = G.FZM.tags(st, P.map(p => p.g), 'sm');
+    const aligned = (intent, x, z) => {
+      const length = Math.hypot(x, z);
+      return length >= .15 && intent.x*x + intent.z*z >= .8 * length;
+    };
+    const dash = (i) => {
+      const p = P[i];
+      if (!p.alive || end) return;
+      if (p.cd > 0) {
+        const [x,z] = p.in, length = Math.hypot(x,z);
+        if (p.cd <= .1 && length >= .15) p.pending = {x:x/length, z:z/length};
+        return;
+      }
+      p.pending = null;
+      let [dx, dz] = dirOf(p.in); let l = Math.hypot(dx, dz); if (l < .15) { dx = Math.sin(p.face); dz = Math.cos(p.face); l = 1; } dx /= l; dz /= l;
       const m = p.pw ? POW[p.pw].m : 1; const kick = 7.5 / Math.pow(m, .25); p.v.x += dx * kick; p.v.z += dz * kick; p.cd = 1.5; p.face = Math.atan2(dx, dz); p.mon.userData.hitK = .7;
       C.sfx.whoosh ? C.sfx.whoosh() : C.sfx.boost(); const at = p.g.position.clone(); for (let k = 0; k < 3; k++) st.burst(at.clone().add(new TH.Vector3(-dx * (k * .5 + .6), 0, -dz * (k * .5 + .6))), ['#ffffff', '#cfefff'], 6, { spd: 1.6, size: .55 * p.sc, life: 420, g: 0 }); };
     let end = false; const done = [];
-    const ctl = pads(S0.pl, (i, x, y) => { P[i].in = [x, y]; }, dash);
+    const ctl = pads(S0.pl, (i, x, y) => {
+      const p = P[i]; p.in = [x, y];
+      if (p.pending && !aligned(p.pending,x,y)) p.pending = null;
+    }, dash);
     await C.countdown(); let t = 0, nextB = 3.5, shake = 0;
     await new Promise((resolve) => {
       const f = (tt, dt) => { if (end) return; t += dt;
@@ -143,10 +160,15 @@ MINI.bola = { n: 'Bola Loca', e: '🔵', d: 'Todos van montados en una pelota so
           if (got >= 0 || b.t > b.life) { if (got >= 0) givePower(got); else C.tone(900, 0, .12, 'sine', .04, 1400); st.burst(b.g.position.clone(), ['#ffffff', '#c58aff', '#8fd8ff'], 16, { spd: 3, size: .4, life: 400 }); sc.remove(b.g); sc.remove(b.sh); bubbles.splice(k, 1); } }
         P.forEach((p, i) => { const pos = p.g.position; if (!p.alive) { p.vy -= 20 * dt; pos.y += p.vy * dt; pos.x += p.v.x * dt; pos.z += p.v.z * dt; return; }
           // poder: tamaño y peso
-          if (p.pw) { p.pwT -= dt; if (p.pwT <= 0) { p.pw = null; popText(p, '⏱️ normal', '#7a5a2a'); C.tone(500, 0, .2, 'sine', .05, 700); } }
+          if (p.pw) { p.pwT -= dt; if (p.pwT <= 0) { p.pw = null; popText(p, 'Tamaño normal', '#7a5a2a'); C.tone(500, 0, .2, 'sine', .05, 700); } }
           const tsc = p.pw ? POW[p.pw].s : 1; p.sc += (tsc - p.sc) * (1 - Math.exp(-dt * 7)); p.g.scale.setScalar(p.sc);
           p.aura.material.opacity = p.pw ? .35 + Math.sin(tt * 10) * .15 * (p.pwT < 1.5 ? 2 : 1) : 0; if (p.pw) p.aura.material.color.set(POW[p.pw].col);
-          p.cd = Math.max(0, p.cd - dt); if (!p.cpu) ctl.cd(i, 1 - p.cd / 1.5);
+          p.cd = Math.max(0, p.cd - dt);
+          if (p.pending && !p.cd) {
+            if (aligned(p.pending, ...p.in)) dash(i);
+            p.pending = null;
+          }
+          if (!p.cpu) ctl.cd(i, 1 - p.cd / 1.5);
           const r = Math.hypot(pos.x, pos.z) || .0001, onIce = r > GLAZE;
           if (p.cpu) { let tx = 0, tz = 0; const ord = P.map((q2, k) => k).filter(k => k !== i && P[k].alive).sort((a, b) => P[a].g.position.distanceTo(pos) - P[b].g.position.distanceTo(pos)); const tgt = ord[0];
             const bb = bubbles.filter(b => b.y < b.gy + 4).sort((a, b) => Math.hypot(a.x - pos.x, a.z - pos.z) - Math.hypot(b.x - pos.x, b.z - pos.z))[0];
@@ -173,9 +195,19 @@ MINI.bola = { n: 'Bola Loca', e: '🔵', d: 'Todos van montados en una pelota so
             if (rv < 0) { const j = -1.6 * rv / (iA + iB); const kick = 1.8 / (iA + iB); A.v.addScaledVector(d, (j + kick) * iA); B.v.addScaledVector(d, -(j + kick) * iB); C.sfx.bump(); if (mA > 2 || mB > 2) C.tone(90, 0, .25, 'sine', .14, 50); A.mon.userData.hitK = B.mon.userData.hitK = .8;
               st.burst(A.g.position.clone().addScaledVector(d, -BR * A.sc).setY(A.g.position.y + .3), '#fff', 10, { spd: 3, size: .3, life: 300 }); }
             const push = rr - l; A.g.position.addScaledVector(d, push * iA / (iA + iB)); B.g.position.addScaledVector(d, -push * iB / (iA + iB)); } }
+        // Cuenta del poder encima del personaje. El botón indica solo la recarga del empujón.
+        let powered = false;
+        P.forEach((p,i) => {
+          const seconds = p.alive && p.pw ? Math.ceil(p.pwT) : 0;
+          if (seconds) { powered = true; p.g.userData.tagY = 2.12 * p.sc + .18; }
+          if (seconds === p.seconds && p.lastPower === p.pw) return;
+          p.seconds = seconds; p.lastPower = p.pw;
+          powerTags.set(i, seconds ? '<b style="color:' + (seconds <= 2 ? '#a92d21' : '#332158') + '">' + POW[p.pw].t + ' · ' + seconds + ' s</b>' : '');
+        });
+        if (powered) powerTags.place();
         const alive = P.map((p, i) => i).filter(i => P[i].alive); if (G._bolaDbg && Math.floor(t) !== Math.floor(t - dt)) console.log('BOLA t=' + t.toFixed(1) + ' R=' + R + ' ' + P.map(p => p.alive ? Math.hypot(p.g.position.x, p.g.position.z).toFixed(1) + (p.pw || '') : 'x').join(' '));
         if (alive.length <= 1 || t > 50) { end = true; const rest = alive.sort((a, b) => Math.hypot(P[a].g.position.x, P[a].g.position.z) - Math.hypot(P[b].g.position.x, P[b].g.position.z)); setTimeout(() => resolve(rest.concat(done.slice().reverse())), 1600); if (alive.length) { st.confetti(P[alive[0]].g.position.clone().setY(3), 70); C.sfx.fan(); } } };
       st.upd.push(f); S0.miniF = f; }).then(r => { S0.order = r; });
-    ctl.off(); ((_i) => _i >= 0 && st.upd.splice(_i, 1))(st.upd.indexOf(S0.miniF)); return S0.order;
+    powerTags.rm(); ctl.off(); ((_i) => _i >= 0 && st.upd.splice(_i, 1))(st.upd.indexOf(S0.miniF)); return S0.order;
   } };
 })();
