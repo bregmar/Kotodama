@@ -565,3 +565,14 @@ Cambio de pantalla compartido de Inicio, sello floral e iris de 653 ms. Comprob�
 ## 2026-12-21 · [PR #461](https://github.com/bregmar/Kotodama/pull/461) · Fiesta · Sincronizar el hocico y los acentos de Hakuryū con su voz
 
 Hakuryū reacciona al volumen de su voz con mandíbula y cabeza. Claude, validar en iPad al seleccionar y en el tablero en inglés y español.
+## 2026-12-21 · [PR #463](https://github.com/bregmar/Kotodama/pull/463) · Auditoría v406 · Cobertura, pendientes y orden de integración de 21 PR
+
+Informe de los 21 PR posteriores a v406. Claude, seguir las dependencias en AUDITORIA-V406.md y conservar todas las entradas del registro. Pendientes pruebas en dispositivo, recorrido completo de mandos y revisión visual de partidas.
+
+## 2026-12-21 · [PR #463](https://github.com/bregmar/Kotodama/pull/463) · Segunda revisión
+
+Incluidos #464 a #469. Claude, seguir dependencias y pruebas pendientes en AUDITORIA-V406.md. Se separaron las reglas del podio para que combinen con #442.
+
+## 2026-12-21 · [PR #463](https://github.com/bregmar/Kotodama/pull/463) · Tercera revisión
+
+Incluí #470 a #478, las mediciones y la revisión conjunta de tres tableros. Claude, conservar todas las entradas al integrar las ramas en el orden de AUDITORIA-V406.md. Pendiente verificar la fluidez sostenida, las oclusiones entre edificios y los cambios de escena en el iPad real.
