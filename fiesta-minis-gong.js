@@ -111,14 +111,31 @@ const scenery = (st, sc, zb) => { const TH = T(), PT = G.FZ_PARTS;
 };
 
 // anillo de «toca ahora» (se encoge hasta cerrarse sobre el tronco)
-const ringTex = (c) => X().canvasTex(256, 256, (g) => { g.lineWidth = 22; g.strokeStyle = '#fff'; g.beginPath(); g.arc(128, 128, 104, 0, 7); g.stroke(); g.lineWidth = 12; g.strokeStyle = c; g.beginPath(); g.arc(128, 128, 104, 0, 7); g.stroke(); });
+const ringTex = (c, fixed = false) => X().canvasTex(256, 256, g => {
+  g.translate(128, 128);
+  const arc = (r, width, color, a = 0, b = TAU) => {
+    g.beginPath(); g.arc(0, 0, r, a, b);
+    g.lineWidth = width; g.strokeStyle = color; g.stroke();
+  };
+  arc(95, 20, '#2c193d');
+  arc(95, 14, fixed ? '#ffeaba' : c);
+  arc(101, 3, '#fffdf4');
+  for (let j = 0; j < 4; j++) {
+    if (fixed) {
+      g.beginPath(); g.moveTo(0, -72); g.lineTo(-13, -96); g.lineTo(0, -122); g.lineTo(13, -96); g.closePath();
+      g.fillStyle = '#ffbf3c'; g.fill(); g.lineWidth = 5; g.strokeStyle = '#382048'; g.stroke();
+      g.fillStyle = '#fffbd5'; g.fillRect(-4, -104, 8, 13);
+    } else arc(95, 6, '#ffffff', .12, .46);
+    g.rotate(Math.PI / 2);
+  }
+});
 const labelSprite = (txt, c = '#ffd23a', w = 512, sz = 96) => { const TH = T(), t = X().canvasTex(w, 160, (g) => { g.font = `900 ${sz}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 18; g.strokeStyle = '#3b1a00'; g.strokeText(txt, w / 2, 84); g.fillStyle = c; g.fillText(txt, w / 2, 84); });
   const s = new TH.Sprite(new TH.SpriteMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false })); s.renderOrder = 10; s.scale.set(w / 160 * .5, .5, 1); return s; };
 const pop = (st, at, txt, color) => { const s = labelSprite(txt, color, 768, 88); s.scale.multiplyScalar(1.3); s.position.copy(at); st.s.add(s); const t0 = performance.now(); st.fx.push({ obj: s, upd: (now, dt) => { const k = (now - t0) / 1000; s.position.y += dt * 1.1; s.material.opacity = k < .65 ? 1 : 1 - (k - .65) / .35; return k < 1; } }); };
 
-MINI.campana = { n: 'Columpio del Gong', e: '🔔',
-  d: 'Cada quien tiene su campana. Tu personaje jala la cuerda del tronco 🪵 y el tronco se mece. Un círculo de tu color se va cerrando: ¡toca justo cuando se cierre sobre el tronco! Cada buen jalón enciende un farolito 🏮 y el tronco se mece más fuerte. Con los 4 encendidos… ¡GONG! 🔔 Si tocas a destiempo se apaga uno. Cada gong hace el columpio más rápido y cambiante. Gana quien haga más gongs en 30 segundos.',
-  how: () => '👆 Toca cuando el círculo se cierre',
+MINI.campana = { n: 'Columpio del Gong', e: '',
+  d: 'Cuando el aro de tu color alcance la marca dorada, pulsa una vez. Enciende un farol con un acierto y dos si es perfecto. Si fallas, pierdes uno. Con cuatro suena la campana. Gana quien consiga más gongs en 30 segundos.',
+  how: () => 'Pulsa cuando coincidan los aros',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#ff6a4d', '#ffae6b', '#ffe6bf'); st.setScene(sc); const n = S0.pl.length, D = 30;
     sc.fog = new TH.Fog(0xffb27a, 45, 160);
     const two = st.portrait && n > 2; // en vertical con 3-4: dos filas y la de atrás sobre una terraza alta (así nadie tapa a nadie)
@@ -174,7 +191,7 @@ MINI.campana = { n: 'Columpio del Gong', e: '🔔',
       const pt2 = tassel(pc, 1.4); g.add(pt2);
       // anillo que se cierra (en la posición de atrás del todo) y letrero ¡AHORA!
       const ring = new TH.Sprite(new TH.SpriteMaterial({ map: ringTex(C.COLS[i]), transparent: true, depthWrite: false, depthTest: false })); ring.renderOrder = 9; g.add(ring);
-      const tgt = new TH.Sprite(new TH.SpriteMaterial({ map: ringTex('#ffffff'), transparent: true, opacity: .45, depthWrite: false, depthTest: false })); tgt.renderOrder = 8; g.add(tgt);
+      const tgt = new TH.Sprite(new TH.SpriteMaterial({ map: ringTex('#ffffff', true), transparent: true, opacity: .45, depthWrite: false, depthTest: false })); tgt.renderOrder = 8; g.add(tgt);
       const now = labelSprite('¡AHORA!', '#ffe14a', 512, 92); now.visible = false; g.add(now);
       const mon = await C.makeMon(S0.pl[i].c, 1.15); mon.position.set(-1.25, .24, 1.05); g.add(mon);
       g.userData.tagY = PY + 1.7;
@@ -182,23 +199,32 @@ MINI.campana = { n: 'Columpio del Gong', e: '🔔',
     // cámara: todos completos y de frente
     if (two) st.look(new TH.Vector3(0, 3.6, ZB * .38), 11.4, 7.6); else { const cv = F.camFor(st, n, W, 6); st.look(new TH.Vector3(-.2, 2.1, 0), cv.d * .92, cv.h * .62); }
     st.camP.copy(st.camT);
-    const tg = F.tags(st, P.map(p => p.g), 'sm'); P.forEach((p, i) => tg.set(i, '🔔 0'));
+    const tg = F.tags(st, P.map(p => p.g), 'sm'); P.forEach((p, i) => tg.set(i, 'Gong · 0'));
     const AMP = (pw) => .1 + pw * .075; // amplitud por farolitos (4 = llega a la campana)
     const lit = (p) => p.lamps.forEach((c, k) => { const on = k < p.pw, mt = c.userData.b.material; mt.color.set(on ? c.userData.pc : 0x6a625a); mt.emissive.set(on ? c.userData.pc : 0x000000); mt.emissiveIntensity = on ? .75 : 0; c.scale.setScalar(on ? 1.15 : .85); });
     const logAt = (p, a) => new TH.Vector3(PX + L * Math.sin(a), PY - L * Math.cos(a), 0);
-    const phaseTo = (p) => { const m = ((p.th % TAU) + TAU) % TAU; return Math.min(m, TAU - m); }; // distancia (fase) al punto de atrás
-    const tap = (i) => { const p = P[i]; if (p.cool > 0 || !st._fzGo || p.armed) return; p.cool = .18; const d = phaseTo(p);
-      if (d < p.win && !p.pushed) { p.pushed = true; p.idle = 0; const perf = d < p.win * .38; p.pw = Math.min(4, p.pw + (perf ? 2 : 1)); lit(p);
-        C.tone(perf ? 660 : 440, 0, .14, 'triangle', .06, perf ? 880 : 560); act(p.mon, 'jump', .7); p.mon.userData.lean = .3;
+    const phaseTo = (p, elapsed = 0) => { const m = (((p.th + elapsed * p.om) % TAU) + TAU) % TAU; return Math.min(m, TAU - m); }; // distancia (fase) al punto de atrás
+    // Touch y mando comparten este reloj. Interpolar solo el tiempo desde
+    // el último cuadro de Stage, respetando su límite al volver de una pausa.
+    const tap = i => {
+      const elapsed = Math.max(0, Math.min(.05, (performance.now() - st.last) / 1000 || 0)) * (st.pace || 1);
+      pullAt(i, phaseTo(P[i], elapsed));
+    };
+    const pullAt = (i, d) => {
+      const p = P[i];
+      if (p.cool > 0 || !st._fzGo || p.armed || p.pushed) return;
+      p.cool = .18;
+      if (d < p.win) { p.pushed = true; p.idle = 0; const perf = d < p.win * .38; p.pw = Math.min(4, p.pw + (perf ? 2 : 1)); lit(p);
+        C.tone(perf ? 660 : 440, 0, .14, 'triangle', .06, perf ? 880 : 560); act(p.mon, 'jump', .7); p.pullTime = .28;
         const at = logAt(p, -p.A).add(p.g.position); st.burst(at, perf ? ['#ffd23a', '#fff'] : [C.COLS[i], '#fff'], perf ? 16 : 8, { spd: perf ? 2.4 : 1.5, size: .3 });
         pop(st, at.clone().add(new TH.Vector3(0, .7, .3)), perf ? '¡PERFECTO!' : '¡Bien!', perf ? '#ffd23a' : '#bff'); if (p.pw >= 4) p.armed = true; }
       else { p.pw = Math.max(0, p.pw - 1); lit(p); p.cool = .4; C.tone(150, 0, .18, 'sine', .07, 100); act(p.mon, 'fall', .8); pop(st, p.g.position.clone().add(new TH.Vector3(-1.2, 2.2, .6)), '¡Uy!', '#ff9a9a'); } };
-    const gong = (p, i) => { p.gongs++; p.ring2 = 1; p.armed = false; const f = 82 * (1 + i * .07); C.tone(f, 0, 3.4, 'sine', .22); C.tone(f * 2.76, 0, 2.2, 'sine', .07); C.tone(f * 5.4, 0, 1.1, 'sine', .03); C.tone(f * 1.5, .02, 2.6, 'triangle', .05);
+    const gong = (p, i) => { p.gongs++; p.ring2 = 1; p.pushed = false; p.nextPull = null; p.armed = false; const f = 82 * (1 + i * .07); C.tone(f, 0, 3.4, 'sine', .22); C.tone(f * 2.76, 0, 2.2, 'sine', .07); C.tone(f * 5.4, 0, 1.1, 'sine', .03); C.tone(f * 1.5, .02, 2.6, 'triangle', .05);
       const at = p.bell.getWorldPosition(new TH.Vector3()).add(new TH.Vector3(-.5, -1.2, .3)); st.burst(at, ['#ffd23a', '#fff', C.COLS[i]], 34, { spd: 4.5, size: .5 });
       // onda de sonido que se expande
       const wv = mesh(new TH.RingGeometry(.5, .62, 40), new TH.MeshBasicMaterial({ color: 0xffe9a0, transparent: true, depthWrite: false, side: 2 })); wv.position.copy(at); st.s.add(wv); const t0 = performance.now();
       st.fx.push({ obj: wv, upd: (now2) => { const k = (now2 - t0) / 900; wv.scale.setScalar(1 + k * 5); wv.material.opacity = 1 - k; wv.quaternion.copy(st.cam.quaternion); return k < 1; } });
-      pop(st, p.g.position.clone().add(new TH.Vector3(.4, PY + 1.2, .4)), '¡GONG!', '#ffd23a'); tg.set(i, '🔔 ' + p.gongs); act(p.mon, 'cheer', 1.3);
+      pop(st, p.g.position.clone().add(new TH.Vector3(.4, PY + 1.2, .4)), '¡GONG!', '#ffd23a'); tg.set(i, 'Gong · ' + p.gongs); act(p.mon, 'cheer', 1.3);
       // cada gong: más rápido y distinto (no lineal), ventana más justa
       p.pw = 1; lit(p); p.om = Math.min(6, rnd(3.5, 4.3) + p.gongs * rnd(.2, .45)); p.win = Math.max(.36, .6 - p.gongs * .05); p.A = AMP(4); };
     P.forEach(lit);
@@ -209,23 +235,43 @@ MINI.campana = { n: 'Columpio del Gong', e: '🔔',
     await F.runLoop(st, (t, dt) => { ck.set(t); tick(t, dt);
       P.forEach((p, i) => { p.cool -= dt; const m0 = ((p.th % TAU) + TAU) % TAU; p.th += dt * p.om; const m1 = ((p.th % TAU) + TAU) % TAU;
         if (m0 < Math.PI && m1 >= Math.PI) { if (!p.pushed && p.pw < 4) { p.idle++; if (p.idle >= 2) { p.idle = 0; p.pw = Math.max(0, p.pw - 1); lit(p); } } p.pushed = false; } // pasó adelante: nuevo ciclo
-        const tA = p.armed ? AC + .08 : AMP(p.pw); p.A += (tA - p.A) * Math.min(1, dt * 2.2);
+        const tA = p.armed ? AC + .08 : AMP(p.pw); p.A += (tA - p.A) * (1 - Math.exp(-dt * 2.2));
         let a = -p.A * Math.cos(p.th);
         if (p.armed && a >= AC) { a = AC; gong(p, i); p.th = Math.PI + .35; } // rebote
         const c = logAt(p, a); p.log.position.copy(c); p.log.rotation.z = Math.sin(t * 3 + i) * .02;
         linkTo(p.ra, new TH.Vector3(PX - .38, PY - .06, 0), c.clone().add(new TH.Vector3(-.38, .12, 0))); linkTo(p.rb, new TH.Vector3(PX + .38, PY - .06, 0), c.clone().add(new TH.Vector3(.38, .12, 0)));
         const hand = p.mon.position.clone().add(new TH.Vector3(.22, .78, .05)); linkTo(p.pull, hand, c.clone().add(new TH.Vector3(-HL, 0, 0))); p.ptas.position.copy(hand).add(new TH.Vector3(-.04, -.04, 0));
-        p.mon.userData.lean = Math.max(0, (p.mon.userData.lean || 0) - dt * .8) + Math.max(0, -a) * .25;
+        // Una postura por fase, sin acumular inclinación por cada cuadro.
+        p.pullTime = Math.max(0, (p.pullTime || 0) - dt);
+        p.mon.userData.lean = Math.max(0, -a) * .25 + .18 * (p.pullTime / .28) ** 2;
         // anillo: se cierra en la mitad de ciclo antes del punto de atrás
         const m = ((p.th % TAU) + TAU) % TAU, rem = TAU - m, back = logAt(p, -AMP(Math.min(4, p.pw))); p.tgt.position.copy(back); p.ring.position.copy(back); p.now.position.copy(back).add(new TH.Vector3(0, .85, .2));
-        const showR = !p.armed && !p.pushed && rem < Math.PI; const u = showR ? rem / Math.PI : 0; p.ring.visible = showR; p.ring.scale.setScalar(.95 + u * 2.4); p.ring.material.opacity = showR ? Math.min(1, (1 - u) * 2.2) : 0;
-        p.tgt.visible = !p.armed; p.tgt.scale.setScalar(.95); const inW = !p.armed && !p.pushed && phaseTo(p) < p.win; p.tgt.material.opacity = inW ? .95 : .35; p.now.visible = inW; if (inW) { const s = 1 + Math.sin(t * 22) * .08; p.now.scale.set(1.6 * s, .5 * s, 1); }
+        const showR = !p.armed && !p.pushed && rem < Math.PI; const u = showR ? rem / Math.PI : 0; p.ring.visible = showR; p.ring.scale.setScalar(1.27 + Math.max(0, rem - p.win) / (Math.PI - p.win) * 2); p.ring.material.opacity = showR ? Math.min(1, (1 - u) * 2.2) : 0;
+        p.tgt.visible = !p.armed; p.tgt.scale.setScalar(.95); const inW = !p.armed && !p.pushed && phaseTo(p) < p.win; p.tgt.material.opacity = inW ? 1 : .6;
+        if (inW) {
+          const perfect = phaseTo(p) < p.win * .38;
+          p.ring.visible = true; p.ring.material.opacity = 1;
+          p.ring.scale.setScalar(1.03 + .24 * phaseTo(p) / p.win);
+          p.now.material.color.set(perfect ? 0xffffff : 0xffd5a4);
+        } p.now.visible = inW; if (inW) { const s = 1 + Math.sin(t * 22) * .08; p.now.scale.set(1.6 * s, .5 * s, 1); }
         p.edge.material.emissiveIntensity = inW ? .9 : .25;
         p.ring2 = Math.max(0, p.ring2 - dt * .6); p.bell.rotation.z = Math.sin(t * 24) * .07 * p.ring2; p.bglow.material.opacity = p.ring2 * .9;
         if (p.armed) p.lamps.forEach((c, k) => c.scale.setScalar(1.12 + Math.sin(t * 18 + k) * .1));
         // compu: toca cerca del cierre con algo de error
-        if (p.cpu && !p.pushed && !p.armed && p.cool <= 0) { if (!p.err) p.err = (Math.random() < p.skill ? rnd(-.12, .12) : rnd(-.9, -.55)); const sd = m > Math.PI ? -(TAU - m) : m; if (sd >= p.err) { tap(i); p.err = 0; } } });
+        // Una decisión por ciclo. Evaluar el desfase elegido, no el
+        // primer cuadro que lo supera ni el semiciclo anterior.
+        if (p.cpu && !p.armed && !p.pushed) {
+          if (m0 < Math.PI && m1 >= Math.PI || p.nextPull == null && m >= Math.PI) {
+            p.err = Math.random() < p.skill ? rnd(-.12, .12) : rnd(-.9, -.55);
+            p.nextPull = p.th + rem + p.err;
+          }
+          if (p.nextPull != null && p.th >= p.nextPull) {
+            pullAt(i, Math.abs(p.err));
+            p.nextPull = Infinity;
+          }
+        }
+      });
       tg.place(); return t >= D; });
-    st._fzGo = false; off(); ck.rm(); P.forEach(p => { p.ring.visible = p.now.visible = false; }); await C.banner('⏱ ¡Tiempo!', 1000);
+    st._fzGo = false; off(); ck.rm(); P.forEach(p => { p.ring.visible = p.now.visible = false; }); await C.banner('¡Tiempo!', 1000);
     const order = F.rankBy(n, i => P[i].gongs * 10 + P[i].pw); const w = P[order[0]]; act(w.mon, 'dance', 3); st.confetti(w.g.position.clone().setY(w.g.position.y + 4), 70); C.sfx.fan(); await sleep(1600); tg.rm(); return order; } };
 })();
