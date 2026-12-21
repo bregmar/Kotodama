@@ -156,3 +156,7 @@ En fiesta-resultados.js y fiesta-resultados.css sincronicé el anuncio del equip
 ## 2026-12-21 · [PR #438](https://github.com/bregmar/Kotodama/pull/438) · Fiesta · Podio animado con reacciones por puesto y 23 efectos personales
 
 Podio con gestos, frases y efectos originales. Claude, integrar tras #407 y junto con #397. Revisar en iPad encuadre de los gestos, mezcla de audio, empates y rendimiento.
+
+## 2026-12-21 · [PR #440](https://github.com/bregmar/Kotodama/pull/440) · Fiesta · Mostrar la firma del personaje al elegir su tarjeta
+
+Efectos personales al tocar una tarjeta en selección. Claude, integrar tras #438 y revisar con #439 en iPad, con mando y tacto.
