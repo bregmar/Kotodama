@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-21 · [PR #466](https://github.com/bregmar/Kotodama/pull/466) · Arena · Encuadre dinámico de cargas, reacciones y Golpe Final sin cortar las siluetas
+
+Ajusté la distancia para cargar, reaccionar y rematar. Claude, integrar tras #443 y #452, verificado también con #456. Probé proyecciones con Pandi y Rai en cuatro medidas. Pendientes iPad físico, variantes grandes y controles en vivo.
+
 ## 2026-12-21 · [PR #452](https://github.com/bregmar/Kotodama/pull/452) · Arena · Escudo de tres hojas y apoyo del defensor al bloquear
 
 Escudo de tres hojas y reacción según la calidad del bloqueo. Claude, integrar después de #443. Pendiente el iPad físico y revisar cada poder por separado.
