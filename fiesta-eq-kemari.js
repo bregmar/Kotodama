@@ -34,8 +34,8 @@ const court = (st, sc, cx, cz, w, d, col) => { const TH = T(), E = EQ(), FX2 = G
 };
 
 TEAM.kemari = { n: 'Kemari en Pareja', e: '⚪', sz: ['2v2'], noFace: true, noFit: true, noDress: true,
-  d: 'Cada pareja mantiene su pelota de kemari en el aire pasándosela con el pie. Cuando el aro de tu color se cierre a tus pies, toca para devolverla. Perfecto suma 2. Si se cae, se pierde la racha. Gana la pareja con más pases en 35 segundos.',
-  how: () => 'Toca cuando el aro se cierre a tus pies',
+  d: 'Cada pareja mantiene su pelota de kemari en el aire pasándosela con el pie. Cuando el aro de tu color se cierre a tus pies, toca para devolverla. Perfecto suma 2. Si se cae, se pierde la racha. Gana la pareja con más puntos en 35 segundos. En empate cuenta la mejor racha.',
+  how: () => 'Toca al cerrarse el aro. Dorado suma dos puntos.',
   run: async (S0) => { const C = X(), F = Z(), E = EQ(), TH = T(), st = S0.st, sc = st.newScene('#6fb6ff', '#d6efff', '#fff4e6'); st.setScene(sc);
     const kt = E.kit(S0), D = 35, asp = (st.cam && st.cam.aspect) || 1.4, tall = asp < .9;
     const ROW = [1.6, -3.6], HX = tall ? 1.9 : 2.5, CW = HX * 2 + 3.2, CD = 3.4;
@@ -59,37 +59,88 @@ TEAM.kemari = { n: 'Kemari en Pareja', e: '⚪', sz: ['2v2'], noFace: true, noFi
     // pelotas: una por pareja, con sombra en la arena y estela
     TM.forEach(tm => { tm.ball = mari(); sc.add(tm.ball); const sh = new TH.Mesh(new TH.CircleGeometry(.26, 24), new TH.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .25, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sc.add(sh); tm.sh = sh;
       tm.trail = []; for (let k = 0; k < 7; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: kt.hex(tm.t), transparent: true, opacity: 0, depthWrite: false, blending: TH.AdditiveBlending })); s.scale.setScalar(.5 - k * .05); sc.add(s); tm.trail.push(s); }
-      tm.from = 0; tm.dur = 1.25; tm.k = 0; tm.state = 'wait'; tm.wait = .4 + tm.t * .15; tm.tapped = false; tm.ball.position.set(-HX, .5, ROW[tm.t]); });
-    const scb = E.score(S0, { lbl: (t) => kt.nm(t) });
+      tm.from = 0; tm.dur = 1.25; tm.k = 0; tm.state = 'wait'; tm.wait = .3; tm.tapped = false; tm.ball.position.set(-HX, .5, ROW[tm.t]); });
+    const scb = E.score(S0, { cls: 'fq-kemari', lbl: t => kt.nm(t) });
+    const marcar = tm => scb.set(tm.t, tm.pts, tm.streak ? 'Racha ' + tm.streak : kt.nm(tm.t));
     const recv = (tm) => P[tm.mem[1 - tm.from]] || P[tm.mem[0]];
     const launch = (tm, from, dur) => { tm.from = from; tm.dur = dur; tm.k = 0; tm.state = 'fly'; tm.tapped = false; tm.h = rnd(2.6, 3.4) + dur * .6; const r = recv(tm); if (r && r.cpu) { const late = Math.random() < r.slip ? (Math.random() < .5 ? -1 : 1) * rnd(.22, .4) : gauss() * r.sig; r.cpuAt = dur + late; } };
-    const dropBall = (tm, why) => { tm.state = 'drop'; tm.wait = 1.15; tm.streak = 0; tm.vy = 2.2; tm.vx = (tm.from ? -1 : 1) * 1.4; C.tone(220, 0, .22, 'sine', .08, 110); E.pop(st, tm.ball.position.clone().add(V3(0, .8, 0)), why || '¡Se cayó!', '#ffffff'); const r = recv(tm); if (r) act(r.mon, 'fall', .9); };
+    const dropBall = (tm, why) => { tm.state = 'drop'; tm.wait = 1.15; tm.streak = 0; marcar(tm); tm.vy = 2.2; tm.vx = (tm.from ? -1 : 1) * 1.4; C.tone(220, 0, .22, 'sine', .08, 110); E.pop(st, tm.ball.position.clone().add(V3(0, .8, 0)), why || '¡Se cayó!', '#ffffff'); const r = recv(tm); if (r) act(r.mon, 'fall', .9); };
     const kick = (i) => { const p = P[i]; if (!p || !st._fzGo) return; const tm = p.tm; if (p.lock > 0) return; const r = recv(tm); if (tm.state !== 'fly' || r !== p) { if (tm.state === 'fly' || tm.state === 'wait') { p.lock = .4; act(p.mon, 'hurt', .4); E.pop(st, p.mon.position.clone().add(V3(0, 2.1, 0)), 'Espera…', '#ffffff'); } return; }
       const tt = tm.k * tm.dur, e = tt - tm.dur; // negativo = antes de que llegue
       if (e < -.34) { p.lock = .45; tm.tapped = true; act(p.mon, 'hurt', .4); E.pop(st, p.mon.position.clone().add(V3(0, 2.1, 0)), '¡Muy pronto!', '#ffffff'); return; }
-      const ae = Math.abs(e), perf = ae < .075, good = ae < .2; const pts = perf ? 2 : 1; tm.pts += pts; tm.streak++; tm.best = Math.max(tm.best, tm.streak); scb.set(tm.t, tm.pts);
+      if (e > .2) return;
+      const ae = Math.abs(e), perf = ae < .075, good = ae < .2; const pts = perf ? 2 : 1; tm.pts += pts; tm.streak++; tm.best = Math.max(tm.best, tm.streak); marcar(tm);
       act(p.mon, 'jump', .45); p.mon.userData.hitK = .7; C.tone(perf ? 880 : 640, 0, .09, 'sine', .07); C.tone(perf ? 1320 : 960, .05, .12, 'sine', .04); if (K.noise) K.noise(0, .03, .06, 2400);
       st.burst(tm.ball.position.clone(), perf ? ['#ffe08a', '#fff'] : [kt.col(tm.t), '#fff'], perf ? 14 : 7, { spd: 2.2, size: .3 });
-      E.pop(st, tm.ball.position.clone().add(V3(0, .9, 0)), perf ? '¡Ari! ×2' : good ? 'Ari!' : 'Ya…', perf ? '#ffd25a' : kt.col(tm.t), perf ? 'big' : '');
+      E.pop(st, tm.ball.position.clone().add(V3(0, .9, 0)), perf ? '¡Ari! +2' : good ? '¡Ari! +1' : '+1', perf ? '#ffd25a' : kt.col(tm.t), perf ? 'big' : '');
       const sp = Math.max(.62, 1.22 - tm.streak * .045) * (good ? 1 : 1.12); launch(tm, p.j, sp); };
-    const pads = E.tapPads(S0.pl, kick, 'PATEAR'); window._kmD = { TM, P, kick };
-    await C.countdown(); st._fzGo = true; const ck = F.clock(D); TM.forEach(tm => { tm.state = 'wait'; tm.wait = .3 + tm.t * .2; });
-    await F.runLoop(st, (t, dt) => { ck.set(t); const end = t >= D;
+    const pads = E.tapPads(S0.pl, kick, 'Espera');
+    for (const p of P) {
+      const pad = p && pads.el[p.i];
+      if (!pad) continue;
+      p.pad = pad;
+      p.label = pad.querySelector('b');
+      pad.dataset.mari = 'espera';
+      pad.style.setProperty('--equipo', kt.col(p.tm.t));
+    }
+    // Botón y diana comparten las ventanas del golpe. Solo escribir al cambiar de fase.
+    const aviso = (p, fase, texto) => {
+      if (!p.pad || p.pad.dataset.mari === fase) return;
+      p.pad.dataset.mari = fase;
+      p.label.textContent = texto;
+    };
+    const orientar = tm => {
+      const r = tm.state === 'fly' ? recv(tm) : null;
+      for (const i of tm.mem) {
+        const p = P[i];
+        if (p !== r) {
+          p.ring.material.opacity = p.tgtR.material.opacity = 0;
+          aviso(p, 'espera', 'Espera');
+          continue;
+        }
+        const falta = (1 - tm.k) * tm.dur;
+        const doble = Math.abs(falta) < .075, listo = falta <= .34;
+        const activo = !p.lock && listo;
+        if (p.lock) aviso(p, 'espera', 'Espera');
+        else if (doble) aviso(p, 'doble', '¡YA! ×2');
+        else if (listo) aviso(p, 'patea', 'Patea');
+        else aviso(p, 'prepara', 'Prepárate');
+        const oro = activo && doble;
+        if (p.oro !== oro) { p.oro = oro; p.ring.material.color.setHex(oro ? 0xffb21d : kt.hex(tm.t)); }
+        p.ring.material.opacity = activo ? 1 : .68;
+        p.ring.scale.setScalar(.78 + Math.min(1, Math.abs(falta) / .75) * .95);
+        p.tgtR.scale.setScalar(1.75);
+        p.tgtR.material.opacity = activo ? .98 : .62;
+      }
+    };
+    window._kmD = { TM, P, kick };
+    await C.countdown(); st._fzGo = true; const reloj = document.createElement('div');
+    reloj.className = 'fz-clock fq-tiempo';
+    document.getElementById('fzov').appendChild(reloj);
+    let segundos = -1; TM.forEach(tm => { tm.state = 'wait'; tm.wait = .3; });
+    await F.runLoop(st, (t, dt) => { // Una devolución perfecta no debe prolongar la partida después de cero.
+      if (t >= D) { st._fzGo = false; return true; }
+      const quedan = Math.ceil(D - t);
+      if (segundos !== quedan) {
+        segundos = quedan;
+        reloj.textContent = quedan + ' s';
+        reloj.classList.toggle('hurry', quedan <= 5);
+      }
       P.forEach(p => { if (p) p.lock = Math.max(0, p.lock - dt); });
       TM.forEach(tm => { const b = tm.ball, z = ROW[tm.t];
-        if (tm.state === 'wait') { tm.wait -= dt; b.position.set(P[tm.mem[tm.from]] ? P[tm.mem[tm.from]].x * .9 : -HX, .5 + Math.abs(Math.sin(t * 6)) * .2, z); if (tm.wait <= 0 && !end) { const kk = P[tm.mem[tm.from]]; if (kk) act(kk.mon, 'jump', .4); C.tone(520, 0, .08, 'sine', .05); launch(tm, tm.from, 1.3); } }
+        if (tm.state === 'wait') { tm.wait -= dt; b.position.set(P[tm.mem[tm.from]] ? P[tm.mem[tm.from]].x * .9 : -HX, .5 + Math.abs(Math.sin(t * 6)) * .2, z); if (tm.wait <= 0) { const kk = P[tm.mem[tm.from]]; if (kk) act(kk.mon, 'jump', .4); C.tone(520, 0, .08, 'sine', .05); launch(tm, tm.from, 1.3); } }
         else if (tm.state === 'fly') { tm.k += dt / tm.dur; const r = recv(tm), s = P[tm.mem[tm.from]] || r, x0 = s.x * .86, x1 = r.x * .86, k = Math.min(1.25, tm.k);
           b.position.set(x0 + (x1 - x0) * k, .5 + tm.h * Math.sin(Math.min(1, k) * Math.PI) - (k > 1 ? (k - 1) * 5 : 0), z); b.rotation.z -= dt * 9 * (x1 > x0 ? 1 : -1);
-          // aro que se cierra bajo el receptor (en el último 0.7 s) y su objetivo blanco
-          P.forEach(q => { if (q && q.tm === tm && q !== r) { q.ring.material.opacity = 0; q.tgtR.material.opacity = 0; } }); const left = tm.dur - tm.k * tm.dur, a = left < .75 ? 1 - left / .75 : 0; r.ring.material.opacity = a > 0 ? .9 : 0; r.ring.scale.setScalar(Math.max(.34, 1.9 - a * 1.56)); r.tgtR.material.opacity = a > 0 ? .85 : 0;
           if (r.cpu && st._fzGo && r.cpuAt != null && tm.k * tm.dur >= r.cpuAt) { r.cpuAt = null; kick(r.i); }
           if (tm.state === 'fly' && tm.k * tm.dur > tm.dur + .2) { r.ring.material.opacity = 0; r.tgtR.material.opacity = 0; dropBall(tm); } }
-        else if (tm.state === 'drop') { tm.wait -= dt; tm.vy -= 12 * dt; b.position.y = Math.max(.24, b.position.y + tm.vy * dt); if (b.position.y <= .24 && tm.vy < 0) tm.vy = -tm.vy * .4; b.position.x += tm.vx * dt; tm.vx *= .96; P.forEach(p => { if (p && p.tm === tm) { p.ring.material.opacity = 0; p.tgtR.material.opacity = 0; } });
+        else if (tm.state === 'drop') { tm.wait -= dt; tm.vy -= 12 * dt; b.position.y = Math.max(.24, b.position.y + tm.vy * dt); if (b.position.y <= .24 && tm.vy < 0) tm.vy = -tm.vy * .4; b.position.x += tm.vx * dt; tm.vx *= Math.pow(.96, dt * 60); P.forEach(p => { if (p && p.tm === tm) { p.ring.material.opacity = 0; p.tgtR.material.opacity = 0; } });
           if (tm.wait <= 0) { tm.state = 'wait'; tm.from = 1 - tm.from; tm.wait = .35; } }
+        orientar(tm);
         tm.sh.position.set(b.position.x, .03, z); tm.sh.scale.setScalar(Math.max(.5, 1.4 - b.position.y * .2)); tm.sh.material.opacity = Math.max(.08, .32 - b.position.y * .05);
         tm.trail.forEach((s, j) => { s.position.lerp(j ? tm.trail[j - 1].position : b.position, j ? .55 : 1); s.material.opacity = tm.state === 'fly' ? .35 - j * .045 : 0; }); });
-      return end && TM.every(tm => tm.state !== 'fly'); });
-    st._fzGo = false; pads.off(); ck.rm(); P.forEach(p => { if (p) { p.ring.material.opacity = 0; p.tgtR.material.opacity = 0; } });
+      return false; });
+    if (window._kmD?.TM === TM) delete window._kmD;
+    st._fzGo = false; pads.off(); reloj.remove(); P.forEach(p => { if (p) { p.ring.material.opacity = 0; p.tgtR.material.opacity = 0; } });
     const win = TM[0].pts === TM[1].pts ? (TM[0].best === TM[1].best ? -1 : TM[0].best > TM[1].best ? 0 : 1) : TM[0].pts > TM[1].pts ? 0 : 1;
     if (win >= 0) { TM[win].mem.forEach(i => act(P[i].mon, 'cheer', 3)); st.confetti(V3(0, 4, ROW[win]), 50); }
     await sleep(700); scb.rm(); return { win, sc: TM.map(tm => tm.pts) }; } };

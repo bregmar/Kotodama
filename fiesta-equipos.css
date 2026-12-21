@@ -79,3 +79,26 @@
 .fq-rm.t1{top:calc(50% + 16px)}.fq-rm.t0{top:calc(50% - 16px)}
 @media (max-height:500px) and (min-aspect-ratio:3/2){.fq-score{left:auto;right:10px;transform:none}}
 @media (max-width:600px){.fq-race{width:74vw;top:calc(env(safe-area-inset-top) + 116px)}.fq-score{left:auto;right:10px;transform:none}}
+
+/* Kemari. Los pases y las rachas dejan libre el mando del borde superior. */
+#fzov .fq-score.fq-kemari{inset:calc(env(safe-area-inset-top) + 56px) calc(env(safe-area-inset-right) + 12px) auto auto;transform:none;display:grid;gap:6px}
+#fzov .fq-kemari>em{display:none}
+#fzov .fq-kemari .fq-sc{flex-direction:row;min-width:0;padding:3px 9px 3px 4px;gap:5px}
+#fzov .fq-kemari small{position:static;min-width:60px;font-size:13px}
+#fzov .fz-pad.tap[data-mari]{border:4px solid var(--equipo);background:linear-gradient(#48365f,#251e40);box-shadow:inset 0 0 0 2px #fff5,0 5px 0 #140d24;gap:4px;color:#fff;font:800 18px/1.1 'Baloo 2',system-ui,sans-serif}
+#fzov .fz-pad.tap[data-mari] img{order:-1;border-radius:50%;background:#fff9;box-shadow:0 2px 0 #240b3766}
+#fzov .fz-pad.tap[data-mari=espera] img{opacity:.65}
+#fzov .fz-pad.tap[data-mari=prepara]{background:linear-gradient(var(--equipo),#231944);border-color:white}
+#fzov .fz-pad.tap:is([data-mari=patea],[data-mari=doble]){font-size:22px;border-color:white;box-shadow:0 0 0 4px var(--equipo),0 4px 0 5px #241538,0 0 26px #fff9;background:var(--equipo)}
+#fzov .fz-pad.tap[data-mari=doble]{background:linear-gradient(#fffbba,#ffbd28);color:#471e12;box-shadow:0 0 0 4px #ffc842,0 5px 0 5px #713618,0 0 26px #fff7b9}
+#fzov.fz-mini-on .fq-tiempo:not(.hurry){color:#fff7e1;background:#291e41;border-color:#ffcc66}
+@media(max-width:560px){
+ #fzov .fq-score.fq-kemari{right:5px}
+ #fzov .fq-kemari .fq-sc{display:grid;grid-template-columns:auto auto;gap:1px 5px;padding:2px 8px;border-radius:16px}
+ #fzov .fq-kemari small{grid-column:1/-1;min-width:0;font-size:11px}
+}
+@media(max-width:500px),(max-height:500px){
+ #fzov .fz-pad.tap[data-mari]{width:104px;height:84px;gap:0;border-radius:23px;font-size:16px}
+ #fzov .fz-pad.tap[data-mari] img{width:40px;height:40px}
+ #fzov .fz-pad.tap:is([data-mari=patea],[data-mari=doble]){font-size:18px}
+}

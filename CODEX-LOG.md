@@ -290,3 +290,6 @@ Corregí en fiesta-mando.js el giro incompleto del mapa, los márgenes de las ca
 ## 2026-12-21 · [PR #383](https://github.com/bregmar/Kotodama/pull/383) · RPG · Siete curaciones con gestos, agua, koi, brotes y plumas
 
 Personalicé siete curaciones y sus preparaciones sin cambiar cantidades, objetivos ni costes. Verifiqué la vida final en tres tamaños y el retorno al reposo de 84 técnicas en la copia temporal. Para Claude, integrar después de #374 con #360, #370, #372, #373 y #379–381. Comprobar en Safari duración, cifras, sonido y mando físico. Los efectos de apoyo de #381 mantienen las reglas heredadas.
+## 2026-12-21 · [PR #389](https://github.com/bregmar/Kotodama/pull/389) · Fiesta · Kemari avisa quién recibe, muestra la racha y termina a los 35 segundos
+
+Sincronicé la salida de las parejas de Kemari, limité la ronda a 35 s y añadí guías de recepción, doble y racha. Probé en Chromium con cuatro modelos y tres tamaños. Claude, integrar sobre v405 y revisar en iPad con mandos y controles táctiles. Comprobar si conviene actualizar el vídeo de instrucciones.
