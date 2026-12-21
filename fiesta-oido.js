@@ -170,6 +170,32 @@ function pulso(m, segundos) {
   m.roce(510, 0, .08, nivel, .15, .007);
   if (segundos <= 3) m.silbo(184, 92, .23, .19, nivel * .72, -.15);
 }
+// Proyectar el foco sobre cada tramo. En una curva o al cruzar un puente
+// solo se mezcla el cauce más cercano. Los dos motores usan p y pts.
+function corriente(rios, foco) {
+  let r, min = 100;
+  for (const rio of rios) {
+    const pts = rio.p || rio.pts;
+    if (!pts?.length) continue;
+    for (let i = 1; i < pts.length; i++) {
+      const [x,z] = pts[i-1], dx = pts[i][0] - x, dz = pts[i][1] - z;
+      const u = ((foco.x-x) * dx + (foco.z-z) * dz) / (dx*dx + dz*dz || 1);
+      const k = Math.max(0, Math.min(1, u));
+      const rx = x + k*dx - foco.x, rz = z + k*dz - foco.z;
+      const d = rx*rx + rz*rz;
+      if (d < min) {
+        min = d;
+        r = { x: rx, z: rz, ancho: rio.w, fuerza: (1 - Math.sqrt(d) / 10) ** 2 };
+      }
+    }
+  }
+  return r;
+}
+// El eje derecho de la cámara gira con la vista del tablero.
+function paneo(st, x, z) {
+  const e = st.cam?.matrixWorld?.elements;
+  return .48 * Math.tanh((e ? x * e[0] + z * e[2] : x) / 6);
+}
 let sesion;
 function salir() {
   if (!sesion) return;
@@ -180,6 +206,7 @@ function paisaje(S, musica = {}) {
   salir();
   const id = G.FZ_BOARDS?.[S.bi]?.id, perfil = paisajes[id], st = S.st;
   if (!perfil || localStorage.kFzAmbiente === '0') return;
+  const rios = S.scn?.def?.rivers || G.FZ_W?.[id]?.rivers || [];
   let m, proximo = 0, aire = 0, agua = 0, detalle = 0, compas = 0, nivel = 0;
   let seed = performance.now() | 1;
   const azar = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
@@ -262,9 +289,23 @@ function paisaje(S, musica = {}) {
       agua = t + 1.35;
       const [x,z] = perfil.agua, foco = st.camAt;
       const cerca = 1 / (1 + Math.hypot(x - foco.x, z - foco.z) / 9);
-      const lado = Math.tanh((x - foco.x) / 8) * .45;
+      const lado = paneo(st, x - foco.x, z - foco.z);
       m.roce(970, 0, 5.6, .089 * cerca, lado, 1.54, .8 + azar() * .4);
       m.roce(2630, .12, 4.6, .037 * cerca, lado, 1.2, .7 + azar() * .4);
+      const rio = corriente(rios, foco);
+      if (rio) {
+        // Al pie de la cascada predomina la espuma. Cerca de un puente
+        // suena la corriente grave del río y una cresta breve de burbujas.
+        const v = rio.fuerza * (1 - cerca * .7);
+        const orilla = paneo(st, rio.x, rio.z), fase = Math.sin(t * 3.27);
+        const hz = 910 - Math.min(4, rio.ancho || 1.5) * 140;
+        m.roce(hz, 0, 3.6, .092 * v, orilla, .88, .76 + .11 * fase);
+        m.roce(hz * 2.1, .55, 2.3, .041 * v, orilla, .48, 1.26 - .12 * fase);
+        if (v > .21) {
+          m.silbo(hz * .74, hz * 1.58, .58 + .17 * fase, .14, .012 * v, orilla);
+          m.silbo(hz * .93, hz * 1.74, .73 + .23 * fase, .11, .009 * v, orilla);
+        }
+      }
     }
     if (t < detalle || voz) return;
     const lado = (azar() - .5) * 1.4;
@@ -304,7 +345,7 @@ function paisaje(S, musica = {}) {
       const x = pos.x - st.camAt.x, z = pos.z - st.camAt.z;
       const v = Math.max(0, 1 - Math.hypot(x,z) / 16);
       if (!v) return;
-      const lado = .48 * Math.tanh(x / 6);
+      const lado = paneo(st, x, z);
       m.roce(1450, 0, .37, .085 * v, lado, .022);
       m.silbo(260, 710, .025, .18, .025 * v, lado);
       m.silbo(530, 940, .105, .14, .013 * v, lado);
