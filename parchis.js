@@ -649,7 +649,12 @@
     $('#mk', ov).onclick = () => { ov.remove(); hostLobby(P); };
     $('#jn', ov).onclick = async () => { const code = $('#cd', ov).value.trim(); if (code.length < 4) return; $('#st', ov).textContent = 'Conectando…';
       try { const link = await K.live.enter(code); ov.remove(); guestLobby(P, link); } catch (e) { $('#st', ov).textContent = K.live.errText(e); } };
+    return ov;
   };
+  // invitaciones a la familia (invitar.js): abrir la mesa directo y entrar con el código de una invitación
+  G.pzHost = (P) => { hostLobby(P); };
+  G.pzJoin = (P, code) => { const ov = liveMenu(P); $('#cd', ov).value = code; $('#jn', ov).click(); };
+
   const devId = () => K.live.dev(); const GRACE = 12000;
   const hostLobby = async (P) => {
     useN(4); const dev = devId(); const seats = { am: Object.assign(meSeat(P, 'am'), { dev }) }; ALLC.slice(1).forEach(c => { seats[c] = null; }); const peers = []; const choice = { team: false, adjacent: false }; let room = null, started = false;
@@ -669,7 +674,7 @@
         p.on((m) => { if (m.t === 'hi') { peers.filter(q => q.dev === m.dev).forEach(q => { q.onclose = null; ((_i) => _i >= 0 && peers.splice(_i, 1))(peers.indexOf(q)); try { q.close(); } catch (e) { } }); COLS.forEach(x => { if (seats[x] && seats[x].dev === m.dev && x !== 'am') seats[x] = null; }); const c = COLS.find(x => !seats[x] || (seats[x].kind === 'bot')); if (!c) { p.send({ t: 'full' }); return; } p.dev = m.dev; seats[c] = { c, name: m.name, kind: 'human', dev: m.dev, skin: m.skin || '' }; peers.push(p); sfx.coin(); draw(); lobby(); } });
         p.onclose = () => { const i = peers.indexOf(p); if (i >= 0) peers.splice(i, 1); const c = COLS.find(x => seats[x] && seats[x].dev === p.dev); if (c && !started) { seats[c] = null; draw(); lobby(); } };
       });
-      $('#code', ov).textContent = room.code; $('#st', ov).textContent = 'Esperando jugadores…';
+      $('#code', ov).textContent = room.code; K.inv && K.inv.lobby(ov, 'pz', room.code, P); $('#st', ov).textContent = 'Esperando jugadores…';
     } catch (e) { $('#st', ov).textContent = K.live.errText(e); }
     $('#go', ov).onclick = () => { if (!room) return; started = true; const list = COLS.filter(c => seats[c]).map(c => seats[c]); const st = newGame(list, choice.team, NARM, choice.adjacent);
       send({ t: 'go', st, theme: gm(P).board }); ov.remove(); K.live.remember('pz', room.code); open({ mode: 'live', host: true, dev, P, peers, room, code: room.code, st, theme: gm(P).board }); peers.forEach(wireHostPeer); };

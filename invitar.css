@@ -1,0 +1,56 @@
+/* Invitar a la familia a una mesa en vivo (invitar.js) */
+.kx-big.gold{background:linear-gradient(#ffd75e,#e09a12);color:#4a2a00}
+.kx-big.gold .kx-bt small{color:#5d3a05}
+
+/* panel dentro del menú de la mesa */
+.kinv{margin:12px 0 6px;padding:12px;border-radius:18px;background:linear-gradient(180deg,rgba(255,214,94,.18),rgba(255,214,94,.06));border:2px solid rgba(224,154,18,.45);text-align:left}
+.kinv-h{display:flex;align-items:center;gap:8px}
+.kinv-h svg{width:24px;height:24px;color:#f0b73a;flex:none}
+.kinv-h b{font-size:17px;font-weight:900}
+.kinv-all{margin-left:auto;border:0;border-radius:999px;padding:8px 14px;font:inherit;font-weight:800;font-size:14px;color:#4a2a00;background:linear-gradient(#ffd75e,#e09a12);box-shadow:0 3px 0 #a86b00;cursor:pointer}
+.kinv-all:active{transform:translateY(2px);box-shadow:0 1px 0 #a86b00}
+.kinv-sub,.kinv-off{margin:6px 0 10px;font-size:13px;opacity:.8}
+.kinv-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.kinv-p{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px 8px;border-radius:16px;border:2px solid rgba(255,214,94,.28);background:rgba(255,255,255,.07);font:inherit;color:inherit;cursor:pointer;transition:transform .15s,border-color .2s,background .2s}
+.kinv-p:active{transform:scale(.95)}
+.kinv-av{width:54px;height:54px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#f2ecff;box-shadow:0 0 0 3px #fff,0 0 0 5px rgba(224,154,18,.55)}
+.kinv-av .av{width:100%;height:100%;display:grid;place-items:center}
+.kinv-av img,.kinv-av svg{width:100%;height:100%;object-fit:cover}
+.kinv-n{font-weight:900;font-size:14px;line-height:1.1;text-align:center}
+.kinv-s{display:flex;align-items:center;gap:4px;font-size:11.5px;font-weight:800;color:#f0b73a}
+.kinv-s svg{width:15px;height:15px;flex:none}
+.kinv-s em{font-style:normal}
+.kinv-p[data-st="wait"]{border-color:#e09a12;background:rgba(255,200,60,.16)}
+.kinv-p[data-st="wait"] .kinv-s svg{animation:kinvSpin 2.4s linear infinite}
+.kinv-p[data-st="in"]{border-color:#2fbf62;background:rgba(47,191,98,.18)}
+.kinv-p[data-st="in"] .kinv-s{color:#5be38a}
+.kinv-p[data-st="no"],.kinv-p[data-st="err"]{border-color:#e0605a;background:rgba(224,96,90,.16)}
+.kinv-p[data-st="no"] .kinv-s,.kinv-p[data-st="err"] .kinv-s{color:#ff8a82}
+@keyframes kinvSpin{to{transform:rotate(360deg)}}
+
+/* tarjeta que le llega a cada quien en su perfil */
+.ar-ov.kinv-ov{z-index:10050;background:radial-gradient(circle at 50% 40%,rgba(43,35,64,.55),rgba(14,9,28,.88))}
+.kinv-card{position:relative;overflow:hidden;width:min(420px,92vw);padding:30px 22px 22px;border-radius:30px;text-align:center;color:#fff;
+  background:linear-gradient(160deg,var(--c0),var(--c1));box-shadow:0 0 0 4px #ffd75e,0 0 0 9px rgba(0,0,0,.25),0 24px 60px rgba(0,0,0,.5);
+  animation:kinvIn .55s cubic-bezier(.2,1.5,.4,1) both}
+.kinv-rays{position:absolute;inset:-60%;background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.12) 0 12deg,transparent 12deg 24deg);animation:kinvSpin 22s linear infinite;pointer-events:none}
+.kinv-card>*:not(.kinv-rays){position:relative}
+.kinv-host{width:96px;height:96px;margin:0 auto 6px;border-radius:50%;overflow:hidden;background:#fff;box-shadow:0 0 0 5px #ffd75e,0 8px 20px rgba(0,0,0,.35);animation:kinvBob 1.8s ease-in-out infinite}
+.kinv-host .av{width:100%;height:100%;display:grid;place-items:center}
+.kinv-host img,.kinv-host svg{width:100%;height:100%;object-fit:cover}
+.kinv-tag{display:inline-block;margin:8px 0 4px;padding:4px 14px;border-radius:999px;background:#ffd75e;color:#4a2a00;font-weight:900;font-size:13px;letter-spacing:.12em;text-transform:uppercase}
+.kinv-t{margin:4px 0 10px;font-size:24px;line-height:1.2;font-weight:900;text-shadow:0 3px 0 rgba(0,0,0,.25)}
+.kinv-t b{color:#ffe68a}
+.kinv-game{display:inline-flex;align-items:center;gap:10px;padding:8px 18px 8px 10px;border-radius:20px;background:rgba(0,0,0,.25);font-size:22px;font-weight:900}
+.kinv-game svg{width:52px;height:52px}
+.kinv-code{margin:10px 0 16px;font-weight:800;letter-spacing:.2em;opacity:.85}
+.kinv-btns{display:grid;grid-template-columns:1fr 1.4fr;gap:12px}
+.kinv-btns button{border:0;border-radius:20px;min-height:62px;font:inherit;font-size:19px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:transform .12s}
+.kinv-btns button:active{transform:translateY(3px)}
+.kinv-no{background:rgba(255,255,255,.9);color:#2b2340;box-shadow:0 5px 0 rgba(0,0,0,.25)}
+.kinv-yes{background:linear-gradient(#5be38a,#1fa84f);color:#fff;box-shadow:0 5px 0 #127a37;animation:kinvPulse 1.4s ease-in-out infinite}
+.kinv-yes svg{width:26px;height:26px}
+@keyframes kinvIn{0%{transform:scale(.4) rotate(-6deg);opacity:0}100%{transform:none;opacity:1}}
+@keyframes kinvBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes kinvPulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.15)}}
+@media (prefers-reduced-motion:reduce){.kinv-card,.kinv-rays,.kinv-host,.kinv-yes,.kinv-p[data-st="wait"] .kinv-s svg{animation:none}}
