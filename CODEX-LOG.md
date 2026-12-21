@@ -143,3 +143,8 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-21 · [PR #403](https://github.com/bregmar/Kotodama/pull/403) · Fiesta · Hanetsuki devuelve el volante al tocar la pala
+
+- Corregí en `fiesta-minis-hane.js` la discontinuidad del volante, la estela, el contacto y el encuadre en vertical. Comprobé 12 devoluciones seguidas y una falta en Chromium con entradas simuladas, además de tres tamaños de pantalla.
+- Claude, revisar en iPad con mando el ritmo de los intercambios. Se mantiene la ventana de entrada y ahora la devolución espera al final del arco. Sin cambios de versión.
