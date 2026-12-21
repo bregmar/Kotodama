@@ -47,7 +47,7 @@ LI.patch = () => { const FX = G.FZ_FX; if (!FX || FX._lindo) return; FX._lindo =
       const sol = .5 * (Math.sin(p[0] * 1.3 + p[2] * .6) + Math.cos(p[2] * 1.7 - p[0] * .45));
       c.copy(pick(cs)).offsetHSL(rnd(-.01, .01) - sol * .032, 0, rnd(-.025, .025) + sol * .057);
        im.setColorAt(k, c); k++; }
-    im.count = k; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.receiveShadow = true; im.frustumCulled = false; st.s.add(im); return im; };
+    im.userData.tuft = true; im.count = k; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.receiveShadow = true; im.frustumCulled = false; st.s.add(im); return im; };
   FX.flowers = (st, n, spot, cols) => { if (off()) return f0(st, n, spot, cols); const TH = T(); if (!TH.InstancedMesh) return;
     const N = Math.round(n * 2.2), cen = center(), mp = new TH.MeshStandardMaterial({ vertexColors: true, roughness: .7, side: TH.DoubleSide }), mc = new TH.MeshStandardMaterial({ vertexColors: true, roughness: .6 });
     FX.wind(mp, .5, 'florBorde'); FX.wind(mc, .5, 'florc');
@@ -161,10 +161,65 @@ LI.occ = (st, S) => { const TH = T(), s = st.s, L = [], bx = new TH.Box3(), sp =
         h = (t < .82 && d2 < rr * rr) || Q.distanceTo(C) < q.r * 1.1; }
       if (h !== q.hid) { q.hid = h; q.o.visible = !h; } } }); };
 
+// Zōjō-ji comparte el relieve de hierba con los demás tableros, pero la
+// escarcha necesita un color propio. No alterar las texturas compartidas.
+const snowFinish = (st, S) => {
+  const g = S.terrain?.geometry, mat = S.terrain?.material;
+  if (!g || !mat || !g.attributes.color || mat.userData.frost) return;
+  const { width, height, widthSegments: nx, heightSegments: nz } = g.parameters || {};
+  if (!nx || !nz) return;
+  const p = g.attributes.position, c = g.attributes.color;
+  const contact = new Float32Array(p.count);
+  // Depositar una sombra azul corta junto a cada base una vez al crear el
+  // mapa. Se recorren solo las muestras próximas de la rejilla de terreno.
+  for (const node of S.nodes) {
+    const px = (node.x / width + .5) * nx, pz = (node.z / height + .5) * nz;
+    const rx = 2 * nx / width, rz = 2 * nz / height;
+    for (let z = Math.max(0, Math.floor(pz - rz)); z <= Math.min(nz, pz + rz); z++) {
+      for (let x = Math.max(0, Math.floor(px - rx)); x <= Math.min(nx, px + rx); x++) {
+        const i = z * (nx + 1) + x;
+        if (Math.abs(p.getY(i) - node.y) > .35) continue;
+        const d2 = (p.getX(i) - node.x) ** 2 + (p.getZ(i) - node.z) ** 2;
+        contact[i] = Math.max(contact[i], Math.min(1, (3.45 - d2) * .48));
+      }
+    }
+  }
+  for (let i = 0; i < p.count; i++) {
+    if (p.getY(i) < -.1 || g.attributes.normal.getY(i) < .8 || c.getY(i) < .49) continue;
+    const light = Math.min(1, Math.max(0, (c.getY(i) - .49) * 1.92));
+    const shade = contact[i];
+    c.setXYZ(i, .49 + .49 * light - .25 * shade, .62 + .35 * light - .22 * shade, .83 + .17 * light - .13 * shade);
+  }
+  c.needsUpdate = true;
+  const base = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => {
+    base.call(mat, sh, r);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>',
+      'vec3 frostBase = diffuseColor.rgb;\n#include <map_fragment>\n diffuseColor.rgb = mix(frostBase, diffuseColor.rgb, .24);');
+  };
+  mat.userData.frost = true;
+  mat.needsUpdate = true;
+
+  // La normal de la mata sigue mirando al cielo en las dos caras. La
+  // transición del verde frío al blanco se evalúa por vértice, no por píxel.
+  st.s.traverse(im => {
+    if (!im.userData.tuft) return;
+    const m = im.material, old = m.onBeforeCompile;
+    m.onBeforeCompile = (sh, r) => {
+      old.call(m, sh, r);
+      sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
+        vColor.rgb = mix(vColor.rgb * vec3(.48, .69, .83), vec3(.87, .95, 1.), smoothstep(.015, .215, position.y));`);
+    };
+    m.customProgramCacheKey = () => 'windlindo-frost';
+    m.needsUpdate = true;
+  });
+};
+
 // ---------- después de armar cada tablero ----------
 const lum = (c) => .2126 * c.r + .7152 * c.g + .0722 * c.b;
 LI.board = (st, S) => { if (off()) return; const TH = T(), s = st.s;
-  try { s.traverse(o => { if (!o.isMesh || o.isInstancedMesh || !o.material || o.material.map || !o.material.vertexColors || !o.geometry) return; o.geometry.computeBoundingSphere && o.geometry.computeBoundingSphere(); const bs = o.geometry.boundingSphere; if (bs && bs.radius * (o.scale.x || 1) > 22) LI.fur(o); }); } catch (e) { console.warn('lindo fur', e); }
+  if (G.FZ_BOARDS?.[S.bi]?.id === 'zojoji') snowFinish(st, S);
+  try { s.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.name === 'fz-borduras' || !o.material || o.material.map || !o.material.vertexColors || !o.geometry) return; o.geometry.computeBoundingSphere && o.geometry.computeBoundingSphere(); const bs = o.geometry.boundingSphere; if (bs && bs.radius * (o.scale.x || 1) > 22) LI.fur(o); }); } catch (e) { console.warn('lindo fur', e); }
   const night = s.fog && s.fog.color && lum(s.fog.color) < .28; S.lindoNight = night;
   try { if (!night) LI.clouds(st, S); } catch (e) { console.warn('lindo nubes', e); }
   setTimeout(() => { try { if (S.st === st) LI.occ(st, S); } catch (e) { console.warn('lindo occ', e); } }, 1200); };

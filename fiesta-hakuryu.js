@@ -118,11 +118,27 @@
   const mon = async (h = 1.4) => {
     if (localStorage.kFzHaku === '0') return null; const R = await rest(); if (!R) return null; const TH = T();
     const g = new TH.Group(), mesh = build(R); g.add(mesh);
+    // La espalda se curva en CPU. Conservar el dibujo UV y suavizar solo el reflejo.
+    if (localStorage.kFzPlush !== '0') {
+      if (!R.satin) {
+        R.satin = R.mat.clone(); R.satin.roughnessMap = null;
+        R.satin.roughness = .78; R.satin.metalness = .04;
+      }
+      mesh.material = R.satin;
+    }
     const LEN = h * 2.7, sc = LEN / R.Lm, segL = LEN * (1 - U0) / NB; // largo del dragón (local) y separación de eslabones
     const HOV0 = h * .95; let HOV = HOV0; // altura de vuelo (sin nube); en el pedestal de «Elige tu personaje» (userData.cap) vuela bajo para que se vea la cabeza
     g.userData.h = h; g.userData.w = h * .95; g.userData.pj = 'hakuryu'; g.userData.flyer = 1; g.userData.noFace = 1;
     // columna en el mundo (sigue a la cabeza) y en local (para doblar)
     const W = [], Lc = []; for (let j = 0; j <= NB; j++) { W.push(new TH.Vector3()); Lc.push(new TH.Vector3()); }
+    // El podio encuadra la cabeza real aunque esté en mitad de una curva.
+    g.userData.retrato = (centro, frente, boca) => {
+      frente.subVectors(W[0], W[1]).normalize();
+      boca.copy(W[0]).addScaledVector(frente, R.snA * sc * ws.x);
+      boca.y += R.snY * sc * ws.x;
+      centro.copy(W[0]).addScaledVector(frente, R.snA * sc * .74 * ws.x);
+      centro.y += (R.snY + .05 * R.Lm) * sc * ws.x;
+    };
     const vel = new TH.Vector3(), head = new TH.Vector3(), tgt = new TH.Vector3(), tmp = new TH.Vector3(), inv = new TH.Matrix4(), wq = new TH.Quaternion(), ws = new TH.Vector3(), wp = new TH.Vector3();
     let init = false, t = 0, act = null, forced = null, frame = 0, lastP = null, spd = 0;
     const roll = new Float32Array(NB + 1);
@@ -139,37 +155,110 @@
     const NS = 26, sp = new Float32Array(NS * 3), sl = new Float32Array(NS), sv = []; for (let i = 0; i < NS; i++) { sl[i] = Math.random(); sv.push(new TH.Vector3()); }
     const sg = new TH.BufferGeometry(); sg.setAttribute('position', new TH.Float32BufferAttribute(sp, 3));
     const pts = new TH.Points(sg, new TH.PointsMaterial({ size: h * .09, map: glowTex(), color: 0xffe7a0, transparent: true, depthWrite: false, blending: TH.AdditiveBlending, sizeAttenuation: true })); pts.frustumCulled = false; g.add(pts);
-    // ruta de la cabeza (en local del personaje): ocho perezoso alrededor de donde está parado + lo que pida cada gesto
-    const path = (out, tt) => { const cp = !!g.userData.cap; HOV = cp ? h * .5 : HOV0; const out0y = HOV; if (g.userData.hold) { out.set(Math.sin(tt * 1.3) * h * .12, HOV + Math.sin(tt * 2.1) * h * .08, h * .35); return out; } // quieto frente a la cámara (diálogo)
-      const w = .8, a = tt * w; out.set(Math.sin(a) * h * .85, HOV + Math.sin(a * 2 + 1) * h * .12, Math.cos(a) * h * .55 + h * .2); // órbita ovalada: el cuerpo dibuja un arco sin cruzarse
-      if (act) { const p = Math.min(1, (tt - act.t0) / act.d), e = Math.sin(Math.PI * p), n = act.n;
-        if (n === 'jump' || n === 'throw' || n === 'push' || n === 'punch') { out.y += e * h * 1.1; out.z += Math.sin(2 * Math.PI * p) * h * .5; }
-        else if (n === 'wave' || n === 'skip') { out.x += Math.sin(p * 6 * Math.PI) * h * .45 * e; out.y += e * h * .3; }
-        else if (n === 'bow') { out.y -= e * h * .42; out.z += e * h * .45; }
-        else if (n === 'fall' || n === 'hurt' || n === 'dizzy') { out.x += Math.sin(p * 22) * h * .22 * e; out.z += Math.cos(p * 22) * h * .22 * e; out.y -= e * h * .3; }
-        else { const an = p * 4 * Math.PI, r = h * .85 * e; out.x += Math.cos(an) * r; out.z += Math.sin(an) * r; out.y += e * h * 1.35; } // festejo: tirabuzón hacia el cielo
-        if (cp) out.y = out0y + (out.y - out0y) * .3; // Mario 2026-12-19: en la selección el festejo subía tanto que nunca se le veía la cabeza
-        if (p >= 1) act = forced ? { n: forced, t0: tt, d: ACT[forced] || 2 } : null; }
-      return out; };
+    // Cada gesto tiene su propia entrada y salida. Al hablar o estar sobre
+    // el pedestal se conservan los acentos con menor amplitud.
+    let effort = 0, trailTarget = 0, trail = 0, activity = 0;
+    const path = (out, tt) => {
+      const cp = !!g.userData.cap, held = !!g.userData.hold;
+      HOV = cp ? h * .5 : HOV0;
+      if (held) out.set(Math.sin(tt * 1.3) * h * .08, HOV + Math.sin(tt * 2.1) * h * .05, h * .35);
+      else {
+        const a = tt * .8;
+        out.set(Math.sin(a) * h * .85, HOV + Math.sin(a * 2 + 1) * h * .12, Math.cos(a) * h * .55 + h * .2);
+      }
+      effort = trailTarget = 0;
+      if (!act) return;
+      const p = Math.min(1, (tt - act.t0) / act.d), n = act.n;
+      const w = Math.sin(Math.PI * p) ** 2;
+      const a = h * (held ? .33 : cp ? .42 : 1), cycle = p * Math.PI * 2;
+      const prep = smooth(p / .18) * (1 - smooth((p - .18) / .17));
+      const strike = smooth((p - .2) / .18) * (1 - smooth((p - .42) / .39));
+      effort = w;
+      if (n === 'jump' || n === 'skip') {
+        out.y += a * (.62 * w - .12 * prep); out.z += .17 * a * w;
+        trailTarget = .2 * w;
+      } else if (n === 'wave') {
+        out.x += a * .33 * w * Math.sin(cycle * 1.55);
+        out.y += a * .21 * w; out.z += .1 * a * w;
+      } else if (n === 'bow') {
+        out.y -= .32 * a * w; out.z += .26 * a * w;
+      } else if (n === 'push' || n === 'punch' || n === 'throw' || n === 'fist') {
+        out.z += a * (.52 * strike - .15 * prep);
+        out.y += a * ((n === 'throw' || n === 'fist' ? .35 : .11) * strike - .09 * prep);
+        out.x += a * (n === 'punch' ? -.14 : .1) * w;
+        trailTarget = .21 * strike;
+      } else if (n === 'fall' || n === 'hurt') {
+        out.z -= .32 * a * strike; out.y -= a * .25 * w;
+        out.x += .13 * a * Math.sin(cycle) * w;
+      } else if (n === 'dizzy') {
+        out.x += a * .27 * Math.sin(cycle * 1.5) * w; out.y -= .16 * a * w;
+      } else if (n === 'cheer' || n === 'banzai') {
+        out.y += a * ((n === 'banzai' ? .72 : .54) * w - .08 * prep);
+        out.x += .29 * a * Math.sin(cycle) * w;
+        out.z += .2 * a * w;
+      } else {
+        const angle = n === 'dance' ? cycle * 1.5 : cycle;
+        out.x += Math.sin(angle) * a * .43 * w;
+        out.z += Math.cos(angle) * a * .34 * w;
+        out.y += a * w * (.31 - .13 * Math.cos(2 * angle));
+      }
+      if (p >= 1) act = forced ? { n: forced, t0: tt, d: ACT[forced] || 2 } : null;
+    };
+    // Orientación independiente de la velocidad instantánea. El hocico no
+    // gira en seco al invertir una curva o pasar al diálogo.
+    const front = new TH.Vector3(), aim = new TH.Vector3(), behind = new TH.Vector3();
+    let yaw = 0, pitch = 0;
     const tick = (dt) => { if (!g.parent) return; t += dt; g.updateWorldMatrix(true, false); g.matrixWorld.decompose(wp, wq, ws); const S = ws.x || 1; inv.copy(g.matrixWorld).invert();
       if (lastP) { const d = Math.hypot(wp.x - lastP.x, wp.z - lastP.z); spd += ((dt ? d / dt : 0) - spd) * Math.min(1, dt * 6); } lastP = (lastP || new TH.Vector3()).copy(wp);
       path(tgt, t); const mv = Math.min(1, spd / (h * S * 1.5)); tgt.y += mv * h * .25; tgt.z -= mv * h * .2; tgt.x *= 1 - mv * .7; g.localToWorld(tgt); const SOL = solids(g), mS = h * S * .3; if (SOL) pushOut(SOL, tgt, mS * 1.3);
-      if (!init) { init = true; head.copy(tgt); const r = h * .45 * S, st = segL * S / r; for (let j = 0; j <= NB; j++) { const a = -j * st; W[j].set(wp.x + Math.sin(a) * r, tgt.y - j * .012 * h * S, wp.z + Math.cos(a) * r); } W[0].copy(head); }
+      if (!init) { init = true; head.copy(tgt);
+        front.set(0, 0, 1).transformDirection(g.matrixWorld);
+        yaw = Math.atan2(front.x, front.z); pitch = 0; vel.set(0, 0, 0); const r = h * .45 * S, st = segL * S / r; for (let j = 0; j <= NB; j++) { const a = -j * st; W[j].set(wp.x + Math.sin(a) * r, tgt.y - j * .012 * h * S, wp.z + Math.cos(a) * r); } W[0].copy(head); }
       // la cabeza va hacia su ruta con resorte (sin tirones al brincar de casilla)
-      const k1 = 46, k2 = 12; vel.addScaledVector(tmp.copy(tgt).sub(head), k1 * dt).multiplyScalar(Math.max(0, 1 - k2 * dt)); head.addScaledVector(vel, dt); W[0].copy(head); if (SOL && pushOut(SOL, W[0], mS)) head.copy(W[0]);
+      const steps = Math.max(1, Math.ceil(dt * 60 - 1e-6)), sub = dt / steps;
+      for (let i = 0; i < steps; i++) {
+        vel.addScaledVector(tmp.copy(tgt).sub(head), 46 * sub).multiplyScalar(1 - 12 * sub);
+        head.addScaledVector(vel, sub);
+      }
+      W[0].copy(head); if (SOL && pushOut(SOL, W[0], mS)) head.copy(W[0]);
+      const hold = g.userData.hold, follow = hold ? .06 : g.userData.cap ? .18 : .83;
+      front.set(0, 0, 1).transformDirection(g.matrixWorld);
+      aim.copy(vel).multiplyScalar(1 / (h * S)).clampLength(0, 1);
+      aim.multiplyScalar(follow).addScaledVector(front, 1 - follow);
+      const turn = Math.atan2(aim.x, aim.z) - yaw;
+      const delta = Math.atan2(Math.sin(turn), Math.cos(turn));
+      yaw += Math.max(-2.75 * dt, Math.min(2.75 * dt, delta * (1 - Math.exp(-dt * 6))));
+      const tilt = Math.max(-.26, Math.min(.26, vel.y / (h * S) * .29));
+      pitch += (tilt - pitch) * (1 - Math.exp(-dt * 6));
+      behind.set(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
       // el cuerpo sigue a la cabeza: cada eslabón a su distancia del anterior, con un poco de rigidez para curvas suaves
       const seg = segL * S, gy = wp.y + h * S * .5; // el cuerpo nunca baja tanto que las patas toquen el suelo
-      for (let j = 1; j <= NB; j++) { const a = W[j - 1], b = W[j]; tmp.copy(b).sub(a); const l = tmp.length() || 1; b.copy(a).addScaledVector(tmp, seg / l);
-        if (j > 1) { tmp.copy(a).sub(W[j - 2]).normalize().multiplyScalar(seg).add(a); b.lerp(tmp, .08); }
-        if (g.userData.hold) { tmp.set(0, 0, -1).transformDirection(g.matrixWorld); const q = W[0].clone().addScaledVector(tmp, seg * j); q.y += Math.sin(j * .35 + t * 2) * seg * 2.5; b.lerp(q, .05); } // diálogo: el cuerpo se acomoda detrás de la cabeza (de frente a la cámara)
+      W[1].copy(head).addScaledVector(behind, seg);
+      if (SOL) pushOut(SOL, W[1], mS);
+      for (let j = 2; j <= NB; j++) { const a = W[j - 1], b = W[j]; tmp.copy(b).sub(a); const l = tmp.length() || 1; b.copy(a).addScaledVector(tmp, seg / l);
+        tmp.copy(a).sub(W[j - 2]).normalize().multiplyScalar(seg).add(a);
+        b.lerp(tmp, 1 - Math.exp(-dt * (j < 6 ? 15 : 5)));
+        if (g.userData.hold) { tmp.copy(W[0]).addScaledVector(front, -seg * j); tmp.y += Math.sin(j * .35 + t * 2) * seg * 1.8; b.lerp(tmp, 1 - Math.exp(-dt * 3)); } // diálogo: el cuerpo se acomoda detrás de la cabeza (de frente a la cámara)
+        // Impedir pliegues sobre el cuello y conservar el largo de cada eslabón.
+        const prev = aim.copy(a).sub(W[j - 2]).normalize();
+        const dir = tmp.copy(b).sub(a).normalize(), dot = dir.dot(prev);
+        // Plegado gradual. Evitar normalizar una tangente casi opuesta al girar.
+        const bendWeight = 1 - smooth((dot - .58) / .42);
+        dir.lerp(prev, .77 * bendWeight).normalize();
+        if (Math.abs(dir.y) > .72) {
+          dir.y = Math.sign(dir.y) * .72;
+          dir.normalize();
+        }
+        b.copy(a).addScaledVector(dir, seg);
         if (b.y < gy) b.y = gy; if (SOL) pushOut(SOL, b, mS); }
       // a local + onda de serpiente (de lado y arriba/abajo), más fuerte hacia la cola
       for (let j = 0; j <= NB; j++) Lc[j].copy(W[j]).applyMatrix4(inv);
       const fr = frames(Lc), ph = t * 4.2;
-      for (let j = 1; j <= NB; j++) { const s = j / NB, e = smooth(s / .25) * (.75 + .25 * s), a = Math.sin(s * 9.5 - ph) * h * .16 * e, b = Math.cos(s * 9.5 - ph * 1.1) * h * .07 * e; Lc[j].addScaledVector(fr.Xn[j], a).addScaledVector(fr.Nn[j], b); roll[j] = Math.sin(s * 9.5 - ph - .8) * .25 * e; }
+      for (let j = 1; j <= NB; j++) { const s = j / NB, e = smooth(s / .25) * (.75 + .25 * s), a = Math.sin(s * 9.5 - ph) * h * .12 * e, b = Math.cos(s * 9.5 - ph * 1.1) * h * .05 * e; Lc[j].addScaledVector(fr.Xn[j], a).addScaledVector(fr.Nn[j], b); roll[j] = Math.sin(s * 9.5 - ph - .8) * .18 * e; }
       if (LG) { // patas: reman despacio al flotar, más rápido al festejar y se pegan hacia atrás cuando vuela rápido
-        const busy = act ? 1 : 0, tgtA = g.userData.hold ? .7 : 1; lAmp += (tgtA - lAmp) * Math.min(1, dt * 2); lp += dt * (2.4 + busy * 2.2 + mv * 1.5);
-        const trail = Math.min(.35, mv * .35 + (act && (act.n === 'jump' || act.n === 'throw' || act.n === 'push' || act.n === 'punch') ? .25 : 0));
+        activity += (effort - activity) * (1 - Math.exp(-dt * 8));
+        const tgtA = g.userData.hold ? .7 : 1; lAmp += (tgtA - lAmp) * Math.min(1, dt * 2); lp += dt * (2.4 + activity * 1.6 + mv * 1.5);
+        trail += (Math.min(.34, mv * .32 + trailTarget) - trail) * (1 - Math.exp(-dt * 9));
         for (let l = 0; l < 4; l++) { const ph = lp + LPH[l], hind = l > 1; ang[l][0] = (Math.sin(ph) * (hind ? .3 : .38) + (hind ? -.05 : .05)) * lAmp - trail; ang[l][1] = Math.sin(ph - 1.3) * (hind ? .32 : .42) * lAmp; }
         legPose(); }
       bend(R, mesh, Lc, sc, roll, D); if (++frame % 20 === 1) { mesh.geometry.computeBoundingBox(); mesh.geometry.computeBoundingSphere(); }

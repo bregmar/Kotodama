@@ -14,7 +14,8 @@
   // ------------------------------------------------------------------ sonido del video (WebAudio: en iPad el video va mudo)
   const loadAud = (src) => AUD[src] || (AUD[src] = fetch(src + '.m4a').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => { const a = E.ac(); if (!a) return no(); a.decodeAudioData(b, ok, no); })).catch(() => null));
   const playAud = (buf, at = 0) => { const a = E.ac(); if (!a || !buf) return null; try { if (a.state === 'suspended') a.resume(); const s = a.createBufferSource(), g = a.createGain(); s.buffer = buf; g.gain.value = .9; s.connect(g); g.connect(a.destination); s.start(0, at); return { stop: () => { try { g.gain.setTargetAtTime(0, a.currentTime, .08); s.stop(a.currentTime + .4); } catch (e) { } } }; } catch (e) { return null; } };
-  const vidOn = () => { try { return !new URLSearchParams(location.search).has('sinvideo') && localStorage.kRpgCine !== '0'; } catch (e) { return true; } };
+  const sinCine = () => E.modoCine && E.modoCine() === 'ninguna';
+  const vidOn = () => { if (sinCine()) return false; try { return !new URLSearchParams(location.search).has('sinvideo') && (localStorage.kRpgCine !== '0' || !!localStorage.getItem('koto.rpg.cine')); } catch (e) { return true; } };
 
   // ------------------------------------------------------------------ el video a pantalla completa, con franjas de cine
   const css = document.createElement('style'); css.textContent = `
@@ -268,13 +269,21 @@
       u.anim = 'cast';
       return { u, icon: sellos[icon], color };
     });
-    let fase = 0;
+    // Carga, lectura en reposo y retirada. El último sello dispone del
+    // mismo tiempo de lectura que en una invocación individual.
+    const paso = quieto ? 0 : .15;
+    const carga = .43, lectura = quieto ? .49 : .35, salida = .16;
+    const duracion = carga + lectura + salida + paso * (fichas.length - 1);
+    let reloj = 0;
     const borrar = fondo(ctx, (g) => {
-      const fuerza = Math.min(1, fase * 5, (1 - fase) * 6);
+
       for (let i = 0; i < fichas.length; i++) {
         const { u, icon, color } = fichas[i];
         const x = Math.round(u.x - ctx.camX), y = Math.round(u.y);
-        const k = quieto ? 1 : ease(clamp((fase - .055 * i) * 1.55, 0, 1));
+        const edad = reloj - paso * i;
+        if (edad <= 0) continue;
+        const fuerza = Math.min(1, edad / .15, (duracion - reloj) / salida);
+        const k = quieto ? 1 : ease(Math.min(1, edad / carga));
         const r = Math.round((trio ? 17 : 24) * k);
         if (!r) continue;
         g.globalAlpha = fuerza;
@@ -303,6 +312,26 @@
             g.fillRect(Math.round(x + (cx - x) * h / d), y - h, 1, 2);
           }
         }
+        // Un destello viaja hasta el glifo. Las cuatro esquinas se
+        // cierran al completar la carga, sin tapar el dibujo central.
+        if (!quieto) {
+          const avance = Math.min(1, edad / carga), destello = Math.min(1, (edad - carga) / .28);
+          g.fillStyle = '#fff6cf';
+          g.globalAlpha = fuerza;
+          if (avance < 1) {
+            const px = Math.round(x + (cx - x) * avance), py = Math.round(y - (altura - 14) * avance);
+            g.fillRect(px - 1, py - 1, 3, 3);
+            g.fillRect(px - 3, py, 7, 1);
+          } else {
+            g.globalAlpha *= 1 - .65 * destello;
+            const borde = 17 - Math.round(6 * ease(destello));
+            for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+              const bx = cx + sx * borde, by = cy + sy * borde;
+              g.fillRect(bx - (sx > 0 ? 3 : 0), by, 4, 1);
+              g.fillRect(bx, by - (sy > 0 ? 3 : 0), 1, 4);
+            }
+          }
+        }
         g.globalAlpha = fuerza;
         for (let j = -13; j <= 13; j++) {
           const w = 13 - Math.abs(j);
@@ -320,11 +349,13 @@
       }
     });
     try {
-      await ctx.tween(trio ? .72 : .65, t => { fase = t; });
+      await ctx.tween(duracion, t => { reloj = duracion * t; });
     } finally { borrar(); }
   };
 
   const reg = (fx, spec) => { LIB[fx] = spec; E.ULT = E.ULT || {}; E.ULT[fx] = async (ctx, a, pw) => {
+      // Se conserva la acción en el campo, con todos los impactos y curaciones.
+      if (sinCine()) { a.anim = 'idle'; return (spec.game || GAME[fx])(ctx, a, pw); }
       // El sello prepara tanto el vídeo como la versión dibujada.
       ctx.darkTo(.7, .35); ctx.sfx.SX.ok && ctx.sfx.SX.ok(); await invocar(ctx, [a], [fx]);
       let shown = false; if (spec.vid && vidOn()) shown = await playVideo(ctx, spec, a, pw);
@@ -531,13 +562,23 @@
     const hole = skyHole(ctx, { x: cx - W * .1, col: [255, 226, 122] }); ctx.tween(.5, t => { hole.open = t; }); ctx.flash('#ffffff'); ctx.shake(2); ctx.sfx.tone(130, 1.6, 'sawtooth', .05, .8); ctx.sfx.noise(1.2, .12, 300);
     for (let i = 0; i < n; i++) { const f = kamiOf(hs[i].id).fx; const name = DIOS[f] ? null : f; const x = ctx.camX + W * (.5 + (i - (n - 1) / 2) * .3);
       const k = name ? await showKami(ctx, name, { x, y: -H * .02, h: .88, soft: 1, alpha: .97 }) : await (async () => { const im = await img(V + DIOS[f] + '.webp'); const st = { a: 0, x, y: -H * .02, glow: .7 }; const art = im ? pixelize(im, Math.round(H * .88), { soft: 1 }) : null; st.rm = fondo(ctx, (g, dt, T) => { if (!art || st.a <= 0) return; g.imageSmoothingEnabled = false; const xx = Math.round(st.x - ctx.camX - art.width / 2), yy = Math.round(st.y + Math.sin(T * 1.6 + i) * 2); g.globalAlpha = st.a; g.drawImage(art, xx, yy); g.globalCompositeOperation = 'lighter'; g.globalAlpha = st.glow * .4 * st.a; g.drawImage(art, xx - 2, yy - 2, art.width + 4, art.height + 4); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }); return st; })();
-      k.glow = .8; ks.push(k); ctx.tween(.35, t => { k.a = t; }); ctx.sfx.tone(260 + i * 130, .5, 'triangle', .05); shock(ctx, x, ctx.gy, estilo(f)[1], 40, .5); await sleep(260); }
+      ks.push(k);
+      ctx.sfx.tone(260 + i * 130, .5, 'triangle', .05);
+      shock(ctx, x, ctx.gy, estilo(f)[1], 40, .5);
+      // Espera a que cada figura se asiente antes de presentar la siguiente.
+      await ctx.tween(.34, t => {
+        k.a = t * t * (3 - 2 * t);
+        k.glow = .36 + .48 * Math.sin(Math.PI * t);
+      });
+    }
     ctx.call(n === 3 ? '¡Los tres kami juntos!' : '¡Kami unidos!', 'big'); await sleep(1100); ctx.flash('#fff6d0'); await ctx.tween(.4, t => ks.forEach(k => { k.a = 1 - t; })); ks.forEach(k => k.rm()); await ctx.tween(.3, t => { hole.a = 1 - t; }); hole.rm(); };
   const comboEpic = async (ctx, trio) => { const hs = trio.filter(h => kamiOf(h.id)); const key = trio.map(h => h.id).sort().join('+'); const cv = COMBO_VID[key]; ctx.darkTo(.75, .3);
-    await invocar(ctx, hs, hs.map(h => kamiOf(h.id).fx));
-    let shown = false; if (cv && vidOn()) { await ctx.darkTo(1, .3); shown = await playVideo(ctx, { vid: V + 'combo-' + key.replace(/\+/g, '-'), kan: cv[0] }, { n: trio.map(h => h.n).join(' · ') }, { n: cv[1] }); ctx.darkTo(.75, .2); }
-    if (!shown) await cutIn(ctx, hs.map(h => { const f = kamiOf(h.id).fx; return { img: kamiOf(h.id).img, vid: V + (VIDOF[f] || f), n: h.n }; }), cv ? cv[0] : '三神降臨', cv ? cv[1] : 'Descenso de los Tres Kami', '', 2800);
-    await together(ctx, hs);
+    if (!sinCine()) {
+      await invocar(ctx, hs, hs.map(h => kamiOf(h.id).fx));
+      let shown = false; if (cv && vidOn()) { await ctx.darkTo(1, .3); shown = await playVideo(ctx, { vid: V + 'combo-' + key.replace(/\+/g, '-'), kan: cv[0] }, { n: trio.map(h => h.n).join(' · ') }, { n: cv[1] }); ctx.darkTo(.75, .2); }
+      if (!shown) await cutIn(ctx, hs.map(h => { const f = kamiOf(h.id).fx; return { img: kamiOf(h.id).img, vid: V + (VIDOF[f] || f), n: h.n }; }), cv ? cv[0] : '三神降臨', cv ? cv[1] : 'Descenso de los Tres Kami', '', 2800);
+      await together(ctx, hs);
+    }
     const rank = (h) => { const f = kamiOf(h.id).fx; const m = KAMI[f] ? KAMI[f][1] : f === 'giantboar' ? 'charge' : f === 'giantstomp' ? 'fall' : 'z'; return { charge: 0, wave: 1, sky: 2, fall: 3, pierce: 4, z: 5 }[m] ?? 5; };
     for (const h of hs.slice().sort((x, y) => rank(x) - rank(y))) { if (!ctx.foes().length) break; const f = kamiOf(h.id).fx; const pw = { p: .75, n: '', area: 'all' }; if (KAMI[f]) await kamiGame(ctx, h, pw, f, { q: 1 }); else await GAME[f](ctx, h, pw, { q: 1 }); ctx.darkTo(.6, .15); }
     trio.forEach(h => { h.anim = 'idle'; }); await ctx.darkTo(0, .4); };
@@ -626,7 +667,7 @@
     });
     return st;
   };
-  const bossIntro2 = async (ctx, b) => { const id = bossKey(b); if (vidOn() && !bossSeen(b.id || b.n)) { await ctx.darkTo(1, .3); await playVideo(ctx, { vid: V + (id && BOSS_VID.includes(id) ? 'jefe-' + id : 'jefe'), kan: id ? BSP[id][1] : '強敵' }, { n: 'Se alza un enemigo colosal' }, { n: b.n }); }
+  const bossIntro2 = async (ctx, b) => { if (sinCine()) return; const id = bossKey(b); if (vidOn() && !bossSeen(b.id || b.n)) { await ctx.darkTo(1, .3); await playVideo(ctx, { vid: V + (id && BOSS_VID.includes(id) ? 'jefe-' + id : 'jefe'), kan: id ? BSP[id][1] : '強敵' }, { n: 'Se alza un enemigo colosal' }, { n: b.n }); }
     if (!id) return bossIntroShort(ctx, b); ctx.darkTo(.85, .3); const hole = skyHole(ctx, { x: b.x, col: HX(BSP[id][4]) }); ctx.tween(1, k => { hole.open = k; }); ctx.shake(1); ctx.sfx.noise(1.4, .14, 80); ctx.sfx.tone(55, 2, 'sawtooth', .05, .6);
     const x = ctx.camX + ctx.W * .51;
     const halo = eclipse(ctx, x, BSP[id][4]);

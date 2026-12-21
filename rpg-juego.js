@@ -43,10 +43,11 @@
   // ---------------------------------------------------------------- música de respaldo (el hilo de música se cuelga de on('zona'))
   const musica = (id) => { if (ev.zona && ev.zona.length) return; };
 
+  // La muestra con todos los poderes solo se admite fuera de la campaña.
   // ---------------------------------------------------------------- la pelea siempre guarda en P.rpg.px y usa el equipo elegido
   let rawBattle = null;
   const wrapBattle = () => { if (!K.rpgPx || !K.rpgPx.battle || K.rpgPx.battle._rpgJ) return; rawBattle = K.rpgPx.battle;
-    const w = async (o = {}) => { if (!open_) return rawBattle(o); const cfg = Object.assign({ team: team3(), lv: 0 }, o, { save: S.px, onSave: save }); if (!o.team || !o.team.length) cfg.team = team3(); padMode = 'pelea'; emit('pelea', { place: cfg.place, boss: cfg.boss }); let r; try { r = await rawBattle(cfg); } finally { padMode = 'mapa'; } save(); emit('fin-pelea', r || {}); return r; };
+    const w = async (o = {}) => { if (!open_) return rawBattle(o); const cfg = Object.assign({ team: team3(), lv: 0 }, o, { save: S.px, onSave: save, show: false }); if (!o.team || !o.team.length) cfg.team = team3(); padMode = 'pelea'; emit('pelea', { place: cfg.place, boss: cfg.boss }); let r; try { r = await rawBattle(cfg); } finally { padMode = 'mapa'; } save(); emit('fin-pelea', r || {}); return r; };
     w._rpgJ = 1; K.rpgPx.battle = w; };
 
   // ---------------------------------------------------------------- capítulos
@@ -92,27 +93,237 @@
     emit('mapa', { lugar: opts.lugar }); let r = null; try { r = await K.rpgMapa.open(opts); } catch (e) { console.warn(e); }
     menuBtn(false); if (r && r.mode === 'world') S.pos = { x: Math.round(r.x), y: Math.round(r.y) }; save(); padMode = 'menu'; show(); };
 
+  // Ecos de los jefes tras el epílogo. No se consumen encargos ni llaves de mazmorra.
+  const vigils = [
+    { boss: 'kagami', place: 'inari', lv: 41, ryo: 1200, seal: '鏡', n: 'Kagami', title: 'El espejo de Inari',
+      goal: 'Una novia dejó su reflejo entre los torii. Vence a Kagami para que pueda volver a casa.', hint: 'Golpe y Palabra', end: 'La novia se mira en el agua. Su reflejo le devuelve la sonrisa.' },
+    { boss: 'umibozu', place: 'ryugu', lv: 45, ryo: 1800, seal: '海', n: 'Umibōzu', title: 'La última barca',
+      goal: 'En Ryūgū las mareas se han detenido. Vence a Umibōzu y abre paso a la barca de los pescadores.', hint: 'Magia y Palabra', end: 'Una luz cruza el arrecife. Desde la playa, siete faroles responden.' },
+    { boss: 'orochi', place: 'izumo', lv: 49, ryo: 2600, seal: '川', n: 'Yamata no Orochi', title: 'Los ocho cauces',
+      goal: 'Ocho ríos de Izumo han olvidado el camino al mar. Vence a Orochi antes de que se sequen los arrozales.', hint: 'Corte y Palabra', end: 'Los ocho cauces cantan al unísono. En el primer surco asoma un brote verde.' }
+  ];
+  const vigilDone = q => !!(S.vigils && S.vigils[q.boss]);
+  const vigilMenu = async () => {
+    const ov = document.createElement('div');
+    ov.className = 'rj-root rj-pause rj-vigils';
+    document.body.appendChild(ov);
+    try {
+      while (open_ && S.ch >= 12) {
+        const count = vigils.filter(vigilDone).length;
+        const levels = team3().map(h => window.KRPGB ? KRPGB.lvOf((S.px.xp || {})[h] || 0).lv : null).filter(Boolean);
+        const team = levels.length ? ' · Equipo Nv. ' + levels.join(' / ') : '';
+        ov.innerHTML = `<div class="rj-panel"><h3>Las tres vigilias</h3>
+          <p class="rj-sub">${count === vigils.length ? 'Guardián del alba' : count + ' de 3 sellos'}${team}</p>
+          ${vigils.map((q, i) => {
+            const locked = i && !vigilDone(vigils[i - 1]);
+            return `<button class="rj-item rj-vigil" data-i="${i}" ${locked ? 'disabled' : ''}>
+              <strong aria-hidden="true">${q.seal}</strong><span><b>${q.title}</b>
+              <small>${q.n} · Nv. ${q.lv}</small><em>${locked ? 'Vence a ' + vigils[i - 1].n : vigilDone(q) ? 'Sello obtenido · Repetir' : 'Premio · ' + q.ryo + ' ryō'}</em></span></button>`;
+          }).join('')}
+          <button class="rj-item" data-k="back"><b>Volver a la pausa</b></button></div>`;
+        ov.style.visibility = '';
+        const next = vigils.findIndex(q => !vigilDone(q));
+        ov.querySelector(next < 0 ? '[data-k]' : '[data-i="' + next + '"]').focus();
+        const q = await new Promise(resolve => {
+          ov.onclick = e => {
+            const b = e.target.closest('button');
+            if (!b || b.disabled) return;
+            ov.onclick = null; sfx(); resolve(vigils[b.dataset.i]);
+          };
+        });
+        if (!q) return;
+        ov.style.visibility = 'hidden';
+        const E = K.rpgPx;
+        if (!E.battle || !E.foeStat || !E.foeStat(q.boss)) {
+          await card('<h3>El guardián aún no ha llegado</h3><p>Vuelve a abrir la aventura para cargarlo.</p>', 'Volver');
+          continue;
+        }
+        const prompt = card(`<div class="rj-vow"><canvas width="220" height="124" aria-hidden="true"></canvas>
+          <h3>${q.n}</h3><b>Nivel recomendado · ${q.lv}</b><p>${q.goal}</p>
+          <small>Debilidades · ${q.hint}</small><p>${vigilDone(q) ? 'Revancha · Sin premio adicional' : 'Primer triunfo · Sello ' + q.seal + ' y ' + q.ryo + ' ryō'}</p></div>`, 'Luchar', 'Volver');
+        const cv = document.querySelector('.rj-vow canvas');
+        try {
+          const g = cv.getContext('2d'), bg = E.sceneFor && E.sceneFor(q.place, 220, 124, 107);
+          if (bg && bg.L) for (const l of bg.L) g.drawImage(l.c, -bg.PAD, 0);
+          const art = E.sprite(q.boss, { glow: [170, 90, 255] }).idle[0].cv;
+          g.imageSmoothingEnabled = false;
+          g.drawImage(art, Math.round(110 - art.width * .4), 121 - Math.round(art.height * .8), Math.round(art.width * .8), Math.round(art.height * .8));
+        } catch (e) { if (cv) cv.hidden = true; }
+        if (!(await prompt)) continue;
+        let result;
+        try {
+          result = await E.battle({ from: 'epilogo', place: q.place, boss: q.boss, foes: [q.boss], lv: q.lv });
+        } finally { padMode = 'menu'; eatPad = performance.now() + 300; }
+        if (!result || !result.win || vigilDone(q)) continue;
+        S.vigils = S.vigils || {};
+        S.vigils[q.boss] = 1;
+        S.ryo = (S.ryo || 0) + q.ryo;
+        save();
+        await card(`<div class="rj-cap"><small>Vigilia cumplida</small><b class="rj-kan">${q.seal}</b><h3>${q.title}</h3>
+          <p>${q.end}</p><b>+${q.ryo} ryō</b>${vigils.every(vigilDone) ? '<p>Título obtenido · Guardián del alba</p>' : ''}</div>`, 'Continuar');
+      }
+    } finally { ov.remove(); }
+  };
+
   // botón de menú sobre el mapa: equipo, encargos, equipo/armas, mundo, salir
   let mb = null, eatPad = 0;
   const menuBtn = (v) => { if (!v) { if (mb) mb.remove(); mb = null; return; } mb = document.createElement('button'); mb.className = 'rj-mbtn'; mb.setAttribute('aria-label', 'Menú'); mb.innerHTML = '<i></i><i></i><i></i><small>Menú</small>'; document.body.appendChild(mb); mb.onclick = () => pause(); };
+  // Preferencia del dispositivo. No se guarda en el perfil ni se reinicia
+  // al comenzar una partida. La historia sigue con sus propias escenas.
+  const cineKey = 'koto.rpg.cine';
+  const cineChoices = [
+    ['todas', 'Todas', 'Cada ataque de tus héroes y las escenas especiales.'],
+    ['especiales', 'Solo especiales', 'Combos, definitivos y entradas de jefes.'],
+    ['ninguna', 'Ninguna', 'Pasa directamente a la acción del combate.']
+  ];
+  const cineMode = () => {
+    if (K.rpgPx.modoCine) return K.rpgPx.modoCine();
+    try {
+      const mode = localStorage.getItem(cineKey);
+      if (cineChoices.some(([id]) => id === mode)) return mode;
+      return localStorage.kRpgCine === '0' ? 'ninguna' : 'todas';
+    } catch (_) { return 'todas'; }
+  };
+  const cineLabel = () => {
+    const mode = cineMode();
+    return 'Cinemáticas · ' + cineChoices.find(([id]) => id === mode)[1];
+  };
+  const options = opener => {
+    const dialog = document.createElement('div');
+    dialog.className = 'rj-root rj-pause rj-options';
+    const parent = opener.closest('.rj-root');
+    parent.inert = true;
+    dialog.innerHTML = `<div class="rj-panel" role="dialog" aria-modal="true" aria-labelledby="rj-cine-heading">
+      <h3>Opciones</h3><p class="rj-sub" id="rj-cine-heading">Cinemáticas de combate</p>
+      ${cineChoices.map(([id, title, detail]) => `<button class="rj-item" data-cine="${id}">
+        <b>${title}</b><small>${detail}</small></button>`).join('')}
+      <p class="rj-pref" role="status">Se guarda en este dispositivo.</p>
+      <button class="rj-item rj-ok"><b>Volver</b></button></div>`;
+    document.body.appendChild(dialog);
+    const mark = () => {
+      const mode = cineMode();
+      dialog.querySelectorAll('[data-cine]').forEach(button => {
+        button.setAttribute('aria-pressed', String(button.dataset.cine === mode));
+      });
+    };
+    const back = () => {
+      dialog.remove(); parent.inert = false;
+      opener.querySelector('small').textContent = cineLabel();
+      opener.focus();
+    };
+    mark(); dialog.querySelector('[aria-pressed=true]').focus();
+    dialog.onkeydown = e => { if (e.key === 'Escape') { e.preventDefault(); back(); } };
+    dialog.onclick = e => {
+      const button = e.target.closest('button');
+      if (!button) return;
+      sfx();
+      if (!button.dataset.cine) return back();
+      const status = dialog.querySelector('.rj-pref');
+      try {
+        localStorage.setItem(cineKey, button.dataset.cine);
+        status.textContent = 'Guardado en este dispositivo.';
+      } catch (_) { status.textContent = 'No se pudo guardar en este dispositivo.'; }
+      mark();
+    };
+  };
+
   const pause = async () => { eatPad = performance.now() + 300; /* el + que abrió la pausa no debe tocar también «Equipo de pelea» */ const dbg = K.rpgMapa && K.rpgMapa._dbg; if (dbg) dbg.busy = 1; if (mb) mb.style.display = 'none'; padMode = 'menu';
     const ov = document.createElement('div'); ov.className = 'rj-root rj-pause'; document.body.appendChild(ov);
     const M = K.rpgM; const items = [['team', 'Equipo de pelea', 'Elige a los 3 que pelean'], M && M.gear && ['gear', 'Armas y armaduras', 'Equipa a cada héroe'], M && M.journal && ['journal', 'Encargos', 'Misiones que tienes'], M && M.world && ['world', 'Mundo', 'Lo que falta por completar'], ['modo', 'Modo: ' + (S.mode === 'idioma' ? 'Idioma' : 'Solo jugar'), 'Cambia entre aprender y solo jugar'], ['back', 'Seguir jugando', 'Vuelve al mapa'], ['exit', 'Guardar y salir', 'Vuelve a la portada']].filter(Boolean);
-    const draw = () => { ov.innerHTML = `<div class="rj-panel"><h3>Pausa</h3><p class="rj-sub">Capítulo ${Math.min(12, S.ch + 1)} de 12</p>${items.map(([k, n, d]) => `<button class="rj-item" data-k="${k}"><b>${esc(k === 'modo' ? 'Modo: ' + (S.mode === 'idioma' ? 'Idioma' : 'Solo jugar') : n)}</b><small>${esc(d)}</small></button>`).join('')}</div>`; sfx(); const f = ov.querySelector('.rj-item'); f && f.focus(); };
+    items.splice(items.length - 2, 0, ['options', 'Opciones', '']);
+    if (S.ch >= 12) items.splice(1, 0, ['vigils', 'Las tres vigilias', 'Epílogo · Retos de jefes · Nv. 41 a 49']);
+    const draw = () => { ov.innerHTML = `<div class="rj-panel"><h3>Pausa</h3><p class="rj-sub">Capítulo ${Math.min(12, S.ch + 1)} de 12</p>${items.map(([k, n, d]) => `<button class="rj-item" data-k="${k}"><b>${esc(k === 'modo' ? 'Modo: ' + (S.mode === 'idioma' ? 'Idioma' : 'Solo jugar') : n)}</b><small>${esc(k === 'options' ? cineLabel() : d)}</small></button>`).join('')}</div>`; sfx(); const f = ov.querySelector('.rj-item'); f && f.focus(); };
     draw();
     await new Promise(res => { ov.onclick = async (e) => { const b = e.target.closest('[data-k]'); if (!b) return; sfx(); const k = b.dataset.k;
       if (k === 'back') return res(); if (k === 'exit') { res(); ov.remove(); if (mb) mb.style.display = ''; if (dbg) dbg.busy = 0; const x = document.querySelector('.pm-exit'); x && x.click(); return; }
+      if (k === 'options') return options(b);
+      if (k === 'vigils') {
+        ov.style.visibility = 'hidden';
+        try { await vigilMenu(); } catch (x) { console.warn('Vigilias', x); }
+        ov.style.visibility = ''; draw(); return;
+      }
       if (k === 'modo') { S.mode = S.mode === 'idioma' ? 'jugar' : 'idioma'; save(); return draw(); }
       ov.style.visibility = 'hidden'; try { if (k === 'team') await teamPick(); else if (k === 'gear') await M.gear(); else if (k === 'journal') await M.journal(); else if (k === 'world') await M.world(); } catch (x) { console.warn(x); } try { M && M.close && M.close(); } catch (x) { } ov.style.visibility = ''; draw(); }; });
     if (ov.isConnected) { ov.remove(); if (mb) mb.style.display = ''; if (dbg) dbg.busy = 0; padMode = 'mapa'; } };
 
   // elegir los 3 que pelean (solo los que ya tienen pelea pixel)
-  const teamPick = () => new Promise(res => { const ov = document.createElement('div'); ov.className = 'rj-root rj-pause rj-team'; document.body.appendChild(ov); let t = team3();
-    const draw = () => { const all = S.join.filter(h => !S.gone.includes(h)); ov.innerHTML = `<div class="rj-panel"><h3>Equipo de pelea</h3><p class="rj-sub">Toca para entrar o salir. Máximo 3.</p><div class="rj-heroes">${all.map(h => { const ok = teamOk(h), inT = t.includes(h); return `<button class="rj-hero ${inT ? 'on' : ''} ${ok ? '' : 'off'}" data-h="${h}" ${ok ? '' : 'disabled'}><canvas data-p="${h}" width="26" height="24"></canvas><b>${esc(HERO_N[h] || h)}</b><small>${ok ? (inT ? 'En el equipo' : 'En la banca') : 'Pronto'}</small></button>`; }).join('')}</div><button class="rj-item rj-ok" data-h="ok"><b>Listo</b></button></div>`;
-      ov.querySelectorAll('canvas[data-p]').forEach(c => { try { if (teamOk(c.dataset.p)) c.getContext('2d').drawImage(K.rpgPx.portraitOf(c.dataset.p), 0, 0); } catch (e) { } }); };
-    // al tocar un héroe solo cambian sus marcas (sin redibujar), así el control no pierde el botón enfocado y «Listo» responde a la primera
-    const refresh = () => ov.querySelectorAll('.rj-hero[data-h]').forEach(b => { const inT = t.includes(b.dataset.h); b.classList.toggle('on', inT); const sm = b.querySelector('small'); if (sm && !b.disabled) sm.textContent = inT ? 'En el equipo' : 'En la banca'; });
-    draw(); ov.onclick = (e) => { const b = e.target.closest('[data-h]'); if (!b || b.disabled) return; sfx(); const h = b.dataset.h; if (h === 'ok') { if (t.length) { S.team3 = t; save(); } ov.remove(); return res(); } if (t.includes(h)) { if (t.length > 1) t = t.filter(x => x !== h); } else if (t.length < 3) t.push(h); else { t.pop(); t.push(h); } refresh(); }; });
+  // Los niveles salen de la experiencia individual que usa la pelea. No
+  // persistimos una segunda lista de técnicas que pueda quedarse anticuada.
+  const lessons = (h) => {
+    const B = window.KRPGB, X = window.KRPGX, hero = X && X.HEROES[h];
+    if (!B || !hero) return null;
+    const xp = (S.px.xp || {})[h] || 0;
+    const { lv, rest, need } = B.lvOf(xp);
+    const moves = Object.values(hero.pw).filter(p => p.k !== 'summon').sort((a, b) => a.lv - b.lv);
+    const next = moves.find(p => p.lv > lv);
+    let left = need - rest;
+    if (next) for (let n = lv + 1; n < next.lv; n++) left += B.need(n);
+    const earned = new Set([...((S.pwDef || {})[h] || []), ...((S.px.pwDef || {})[h] || [])]);
+    const final = Object.entries(hero.pw).filter(([, p]) => p.k === 'summon');
+    return { lv, moves, next, left, col: X.CLASES[hero.clase].col,
+      won: final.filter(([id]) => earned.has(id)).length, total: final.length };
+  };
+  const teamPick = () => new Promise(res => {
+    const ov = document.createElement('div'); ov.className = 'rj-root rj-pause rj-team'; document.body.appendChild(ov);
+    let t = team3(), reading = false;
+    const all = S.join.filter(h => !S.gone.includes(h));
+    const info = new Map(all.map(h => [h, lessons(h)]));
+    ov.innerHTML = `<div class="rj-panel"><h3>Equipo de pelea</h3>
+      <p class="rj-sub">Elige hasta tres héroes.</p>
+      <div class="rj-heroes">${all.map(h => {
+        const ok = teamOk(h), data = info.get(h);
+        return `<button class="rj-hero ${ok ? '' : 'off'}" data-h="${esc(h)}" ${ok ? '' : 'disabled'}>
+          <canvas data-p="${esc(h)}" width="26" height="24"></canvas>
+          <b>${esc(HERO_N[h] || h)}</b>${data ? `<span>Nv. ${data.lv}</span>` : ''}
+          <small>${ok ? '' : 'Pronto'}</small></button>`;
+      }).join('')}</div>
+      <section class="rj-lessons" aria-live="polite"></section>
+      <div class="rj-row">${info.get(t[0]) ? '<button class="rj-item" data-h="read" aria-pressed="false"><b>Ver poderes</b></button>' : ''}
+      <button class="rj-item rj-ok" data-h="ok"><b>Listo</b></button></div></div>`;
+    const cards = [...ov.querySelectorAll('.rj-hero')], panel = ov.querySelector('.rj-lessons');
+    for (const c of ov.querySelectorAll('canvas[data-p]')) {
+      try { if (teamOk(c.dataset.p)) c.getContext('2d').drawImage(K.rpgPx.portraitOf(c.dataset.p), 0, 0); } catch (e) { }
+    }
+    const preview = h => {
+      const d = info.get(h);
+      panel.hidden = !d;
+      if (!d) return;
+      panel.innerHTML = `<header><b>${esc(HERO_N[h] || h)} · Nv. ${d.lv}</b><span>Definitivos ${d.won}/${d.total}</span></header>
+        <div class="rj-unlock">${d.next ? `Próximo · <b>${esc(d.next.n)}</b> · ${d.left} EXP restantes` : 'Todas las técnicas aprendidas'}</div>
+        <div class="rj-path">${d.moves.map(p => `<div class="${p.lv <= d.lv ? 'known' : p === d.next ? 'next' : ''}">
+          <canvas width="20" height="20" aria-hidden="true"></canvas><span><small>Nv. ${p.lv}${p.lv <= d.lv ? ' · Aprendida' : ''}</small>${esc(p.n)}</span></div>`).join('')}</div>
+        ${reading ? '<p>Hasta cuatro poderes a la vez. Los definitivos se ganan en la aventura y requieren Ki.</p>' : ''}`;
+      if (K.rpgPx.icon) panel.querySelectorAll('canvas').forEach((c, i) => c.getContext('2d').drawImage(K.rpgPx.icon(d.moves[i].fx, d.col), 0, 0));
+    };
+    // Conservar los botones y el foco al consultar o alternar compañeros.
+    const refresh = () => cards.forEach(b => {
+      if (b.disabled) return;
+      const active = t.includes(b.dataset.h);
+      b.classList.toggle('on', active);
+      b.querySelector('small').textContent = active ? 'En el equipo' : 'En la banca';
+    });
+    let selected = t[0];
+    const inspect = h => { if (selected !== h) { selected = h; preview(h); } };
+    ov.onfocusin = e => { const b = e.target.closest('.rj-hero'); if (b) inspect(b.dataset.h); };
+    refresh(); preview(selected);
+    ov.onclick = e => {
+      const b = e.target.closest('[data-h]'); if (!b || b.disabled) return;
+      sfx(); const h = b.dataset.h;
+      if (h === 'ok') { if (t.length) { S.team3 = t; save(); } ov.remove(); return res(); }
+      if (h === 'read') {
+        reading = !reading;
+        b.setAttribute('aria-pressed', String(reading));
+        b.querySelector('b').textContent = reading ? 'Editar equipo' : 'Ver poderes';
+        ov.querySelector('.rj-sub').textContent = reading ? 'Consulta un héroe sin cambiar el equipo.' : 'Elige hasta tres héroes.';
+        return preview(selected);
+      }
+      inspect(h);
+      if (reading) return;
+      if (t.includes(h)) { if (t.length > 1) t = t.filter(x => x !== h); }
+      else { if (t.length === 3) t.pop(); t.push(h); }
+      refresh();
+    };
+  });
 
   // ---------------------------------------------------------------- portada
   let cv = null, raf = 0;
@@ -136,11 +347,13 @@
       <div class="rj-btns">${nuevo ? '' : `<button class="rj-item rj-big" data-k="seguir"><b>Continuar</b><small>${esc(lugar)}</small></button>`}
       <button class="rj-item ${nuevo ? 'rj-big' : ''}" data-k="nueva"><b>${nuevo ? 'Empezar la aventura' : 'Partida nueva'}</b><small>${nuevo ? 'El monje empieza a contar' : 'Borra esta partida'}</small></button>
       <button class="rj-item" data-k="modo"><b>Modo: ${s.mode === 'idioma' ? 'Idioma' : 'Solo jugar'}</b><small>${s.mode === 'idioma' ? 'Preguntas de idioma para cargar el poder' : 'Sin preguntas, solo aventura'}</small></button>
+      <button class="rj-item" data-k="options"><b>Opciones</b><small>${cineLabel()}</small></button>
       <button class="rj-item" data-k="salir"><b>Salir</b><small>Volver al Inicio</small></button></div>`;
     const f = box.querySelector('.rj-item'); f && f.focus(); };
 
   const act = async (k) => { sfx();
     if (k === 'salir') return close();
+    if (k === 'options') return options(root.querySelector('[data-k="options"]'));
     if (k === 'modo') { S.mode = S.mode === 'idioma' ? 'jugar' : 'idioma'; save(); return portada(); }
     if (k === 'nueva') { const nuevo = !S.pxv || (!S.ch && !S.mapa.visto); if (!nuevo && !(await card('<div class="rj-cap"><h2>¿Partida nueva?</h2><p>Se borra la aventura de este perfil: capítulos, héroes, equipo y mapa.</p></div>', 'Sí, empezar de nuevo', 'No'))) return;
       const mode = S.mode; P.rpg = { mode, pxv: 1, reset: Date.now() }; S = st(); /* reset: la sincronización respeta la partida nueva (mergeP0 en core2.js) */ save(); await playChapter(0); }
@@ -155,7 +368,7 @@
     root = document.createElement('div'); root.className = 'rj-root rj-title'; root.innerHTML = '<canvas class="rj-cv"></canvas><div class="rj-menu"></div>'; document.body.appendChild(root); cv = root.querySelector('canvas');
     titleArt(); portada(); root.onclick = (e) => { const b = e.target.closest('.rj-menu [data-k]'); if (b) act(b.dataset.k); };
     addEventListener('keydown', key); emit('abrir', {}); };
-  const close = () => { if (!open_) return; open_ = false; cancelAnimationFrame(raf); if (cv && cv._fit) removeEventListener('resize', cv._fit); removeEventListener('keydown', key); if (root) root.remove(); root = null; menuBtn(false); document.body.classList.remove('kx-game', 'rj-on'); K.rpgOn = false; K.inLesson = false; save(); emit('cerrar', {}); try { K.MUS && K.MUS.zona(null); } catch (e) { } if (K.toHome) K.toHome(); };
+  const close = () => { if (!open_) return; document.querySelector('.rj-options')?.remove(); open_ = false; cancelAnimationFrame(raf); if (cv && cv._fit) removeEventListener('resize', cv._fit); removeEventListener('keydown', key); if (root) root.remove(); root = null; menuBtn(false); document.body.classList.remove('kx-game', 'rj-on'); K.rpgOn = false; K.inLesson = false; save(); emit('cerrar', {}); try { K.MUS && K.MUS.zona(null); } catch (e) { } if (K.toHome) K.toHome(); };
   const key = (e) => { if (padMode !== 'menu') return; const items = [...document.querySelectorAll('.rj-root:last-of-type .rj-item, .rj-root:last-of-type .rj-hero:not([disabled])')].filter(b => b.offsetParent); if (!items.length) return; const i = items.indexOf(document.activeElement);
     if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { (items[(i + 1) % items.length]).focus(); e.preventDefault(); } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { (items[(i - 1 + items.length) % items.length]).focus(); e.preventDefault(); } };
 

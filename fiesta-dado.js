@@ -12,7 +12,7 @@ const on = () => { const s = S(); return s && s.st && !s.st.dead; };
 // ---------- sonido (sintetizado aquí mismo, sin archivos) ----------
 const ac = () => Z() && Z().ac();
 const tone = (...a) => { if (ac()) Z().tone(...a); };
-const noise = (t0, d, v, f) => { if (ac() && K.noise) K.noise(t0, d, v, f); };
+const noise = (t0, d, v, f) => G.FZK?.fxNoise?.(t0, d, v, f);
 const bell = (f, t0 = 0, d = .4, v = .07) => { tone(f, t0, d, 'sine', v); tone(f * 2, t0, d * .6, 'sine', v * .35); tone(f * 3.01, t0, d * .3, 'sine', v * .12); };
 // vocecita de cada personaje: sílabas cortas con su propio tono (no imita a nadie)
 const VOX = { kitsune: 1.25, komaa: .95, komaun: .9, kappa: 1.12, tengu: 1, raijin: 1.16, neko: 1.32, ryu: .86, inoshishi: .78, zumian: .9, samurai: 1.05, geisha: 1.3, grulla: 1.38, fenix: 1.22, kodama: 1.46, buda: .94 };
@@ -127,7 +127,7 @@ const out = () => { const a = ac(); if (!a) return null; if (bus && bus.a === a)
   const inp = a.createGain(), lp = a.createBiquadFilter(), dry = a.createGain(), rv = a.createConvolver(), wet = a.createGain(), len = Math.floor(a.sampleRate * 1.3), ir = a.createBuffer(2, len, a.sampleRate);
   for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
   lp.type = 'lowpass'; lp.frequency.value = 3400; lp.Q.value = .4; rv.buffer = ir; dry.gain.value = .9; wet.gain.value = .22;
-  inp.connect(lp); lp.connect(dry).connect(a.destination); lp.connect(rv).connect(wet).connect(a.destination); bus = { a, in: inp }; return inp; } catch (e) { return a.destination; } };
+  inp.connect(lp); lp.connect(dry).connect(G.FZK?.fxOut?.(a) || a.destination); lp.connect(rv).connect(wet).connect(G.FZK?.fxOut?.(a) || a.destination); bus = { a, in: inp }; return inp; } catch (e) { return G.FZK?.fxOut?.(a) || a.destination; } };
 // golpe de marimba: fundamental + armónico 4 que se apaga rápido (suena a madera, no a metal)
 const mallet = (f, t0 = 0, v = .05, d = .55) => { const a = ac(), o0 = out(); if (!a || !o0) return; const t = a.currentTime + t0;
   [[1, v, d], [3.98, v * .16, d * .22], [9.6, v * .03, d * .08]].forEach(([m, vv, dd]) => { const o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f * m, t);

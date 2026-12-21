@@ -98,12 +98,12 @@ const sumoDeco = (st, sc) => { const TH = T(), S3 = G.FZ_SCN3, FX2 = G.FZ_FX2, l
   sc.background = new TH.Color(0x120a14); sc.fog = new TH.Fog(0x1e1220, 30, 90);
   const seats = (dark) => { const t = S3.tex(S3.cv(512, 256, (c, w, h) => { c.fillStyle = dark ? '#2a1a1e' : '#4a2e24'; c.fillRect(0, 0, w, h); const cs = ['#e8d8c0', '#c83a3a', '#2a4a8a', '#f2c23a', '#ffffff', '#3a8a5a', '#d87a9a', '#1a1a1a', '#8a5aa8'];
     for (let r = 0; r < 8; r++) { const y = r * 32; c.fillStyle = dark ? '#3a2228' : '#6a4230'; c.fillRect(0, y + 28, w, 4); for (let x = 0; x < w; x += 32) { c.fillStyle = '#7a1a1a'; c.fillRect(x, y + 4, 2, 26); for (let k = 0; k < 4; k++) { const px = x + 6 + (k % 2) * 12 + rnd(-2, 2), py = y + 9 + Math.floor(k / 2) * 10; c.fillStyle = cs[ri(cs.length)]; c.fillRect(px - 4, py + 3, 9, 7); c.fillStyle = ['#2a1a12', '#1a1a1a', '#5a3a2a', '#d8b890'][ri(4)]; c.beginPath(); c.arc(px, py, 3.6, 0, 7); c.fill(); } } } }));
-    t.wrapS = TH.RepeatWrapping; t.repeat.set(10, 1); return t; };
+    t.wrapS = TH.RepeatWrapping ?? 1000; t.repeat.set(10, 1); return t; };
   const ter = (r0, r1, y0, y1, dark) => { const m = new TH.Mesh(new TH.CylinderGeometry(r1, r0, y1 - y0, 72, 1, true), new TH.MeshStandardMaterial({ map: seats(dark), side: TH.DoubleSide, roughness: .9, emissive: 0xffffff, emissiveIntensity: .12, emissiveMap: null })); m.position.y = (y0 + y1) / 2; sc.add(m); return m; };
   ter(15, 24, -.2, 5.6); ter(25.5, 31, 8.2, 13, true);
   // balcón: frente rojo laqueado con franja dorada y faroles
   const bt = S3.tex(S3.cv(256, 64, (c, w, h) => { c.fillStyle = '#9a1a1a'; c.fillRect(0, 0, w, h); c.fillStyle = '#e8b830'; c.fillRect(0, 8, w, 6); c.fillRect(0, h - 14, w, 6); c.fillStyle = '#5a0e0e'; for (let x = 0; x < w; x += 64) c.fillRect(x, 0, 6, h); }));
-  bt.wrapS = TH.RepeatWrapping; bt.repeat.set(20, 1); const bal = new TH.Mesh(new TH.CylinderGeometry(24.6, 24.6, 2.6, 72, 1, true), new TH.MeshStandardMaterial({ map: bt, side: TH.BackSide, roughness: .5 })); bal.position.y = 6.9; sc.add(bal);
+  bt.wrapS = TH.RepeatWrapping ?? 1000; bt.repeat.set(20, 1); const bal = new TH.Mesh(new TH.CylinderGeometry(24.6, 24.6, 2.6, 72, 1, true), new TH.MeshStandardMaterial({ map: bt, side: TH.BackSide, roughness: .5 })); bal.position.y = 6.9; sc.add(bal);
   const L = []; for (let k = 0; k < 40; k++) { const a = k / 40 * 6.283; L.push([Math.cos(a) * 24.2, 7.4, Math.sin(a) * 24.2, k % 2 ? '#ffd080' : '#ff7a4a']); }
   const LB = FX2.B(); L.forEach(p => LB.add('sph', p[0], p[1], p[2], .5, .62, .5, p[3] === '#ffd080' ? 0xf0e2c0 : 0xd8261c)); sc.add(LB.mesh({ cast: false, mat: new TH.MeshBasicMaterial({ vertexColors: true, color: new TH.Color(1.4, 1.4, 1.4) }) }));
   S3.glows(st, sc, L, { size: 2.6, a: .6 });
@@ -175,7 +175,7 @@ const throwSalt = (st, from, to) => { const TH = T(); for (let k = 0; k < 34; k+
 const dust = (st, at, n = 14, s = 1) => st.burst(at.clone().setY(TOP + .1), ['#e6cd98', '#fff3d6', '#c9a46a'], n, { spd: 2.6 * s, size: .5 * s, g: 3, up: .5, life: 650 });
 
 // ===================== ¡Hakkeyoi! Gran Sumo =====================
-MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '🤼', d: 'Combates de sumo en un dohyō de verdad. Muévete con la palanca. 💥 embiste; mantenlo apretado para cargar una embestida más fuerte, y si lo tocas justo cuando se recarga sale ✨ perfecta. 🌀 esquiva de lado: si el otro te embiste, ¡se va de largo! En la orilla empuja hacia el centro para aguantar, y si tocas 💥 con el rival pegado haces ¡Utchari! y lo volteas. 3 combates: ¡el que gane más será Yokozuna!', how: () => '🕹️ Muévete · 💥 Embiste (mantén = carga) · 🌀 Esquiva',
+MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '🤼', d: 'Combates de sumo en un dohyō de verdad. Muévete con la palanca. 💥 embiste; mantenlo apretado para cargar una embestida más fuerte, y si lo tocas justo cuando se recarga sale ✨ perfecta. 🌀 esquiva de lado: si el otro te embiste, ¡se va de largo! En la orilla empuja hacia el centro para aguantar. Cuando aparezca el arco verde a tus pies, embiste para voltear al rival con un Utchari. 3 combates: ¡el que gane más será Yokozuna!', how: () => '🕹️ Muévete · 💥 Embiste (mantén = carga) · 🌀 Esquiva',
   run: async (S0) => {
     const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#2a1a3a', '#6a4a5a', '#d9a86a'); st.setScene(sc); const n = S0.pl.length, A2 = S2();
     sc.fog = new TH.Fog(0x4a3040, 26, 70); const hall = buildHall(sc, st); if (S3on()) sumoDeco(st, sc);
@@ -185,11 +185,11 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '🤼', d: 'Combates 
       P.push({ mon, ring, v: new TH.Vector2(), in: [0, 0], alive: true, cpu: G.FZ_CPU(S0.pl[i]), pts: 0, wins: 0, cd: 0, dash: 0, grip: 1.2, hit: null, touch: {}, iq: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'g', rnd(.55, .95)), think: 0, aim: null, fly: null, chg: null, dcd: 0, dodge: 0, stum: 0, pow: 1 }); }
     const has = (p, a) => p.mon.userData.has && p.mon.userData.has(a);
     const startPos = (i) => { if (n === 2) return [0, i ? -1.05 : 1.05]; const a = i / n * Math.PI * 2 + Math.PI / 2; return [Math.cos(a) * 1.7, Math.sin(a) * 1.7]; };
-    const reset = () => P.forEach((p, i) => { const [x, z] = startPos(i); p.mon.position.set(x, TOP, z); p.mon.rotation.set(0, Math.atan2(-x, -z), 0); p.v.set(0, 0); p.in = [0, 0]; p.alive = true; p.cd = 0; p.dash = 0; p.grip = 1.2; p.hit = null; p.touch = {}; p.fly = null; p.chg = null; p.dcd = 0; p.dodge = 0; p.stum = 0; p.pow = 1; p.aim = null; p.mon.visible = true; p.mon.userData.lean = 0; p.mon.rotation.x = 0; p.mon.rotation.z = 0; p.mon.position.y = TOP; if (p.glow) p.glow.visible = false; });
+    const reset = () => P.forEach((p, i) => { const [x, z] = startPos(i); p.mon.position.set(x, TOP, z); p.mon.rotation.set(0, Math.atan2(-x, -z), 0); p.v.set(0, 0); p.in = [0, 0]; p.alive = true; p.cd = 0; p.early = null; p.dash = 0; p.grip = 1.2; p.hit = null; p.touch = {}; p.fly = null; p.chg = null; p.dcd = 0; p.dodge = 0; p.stum = 0; p.pow = 1; p.aim = null; p.mon.visible = true; p.mon.userData.lean = 0; p.mon.rotation.x = 0; p.mon.rotation.z = 0; p.mon.position.y = TOP; if (p.glow) p.glow.visible = false; });
     const tg = F.tags(st, P.map(p => p.mon), 'sm'); const showPts = () => { P.forEach((p, i) => tg.set(i, `${C.esc(S0.pl[i].name)} ${'🏅'.repeat(p.wins) || ''}`)); tg.place(); };
     const camAt = new TH.Vector3(0, TOP + .6, 0); let shake = 0;
     const camF = () => { const al = P.filter(p => p.alive && !p.fly); const c = new TH.Vector3(); al.forEach(p => c.add(p.mon.position)); if (al.length) c.divideScalar(al.length); c.y = TOP + .6; c.multiplyScalar(.85);
-      const spread = al.reduce((m, p) => Math.max(m, p.mon.position.distanceTo(c)), 0); camAt.lerp(c, .08); st.look(camAt, 5.6 + spread * .85, 3.9 + spread * .4); if (shake > 0) { st.camP.x += rnd(-1, 1) * shake; st.camP.y += rnd(-1, 1) * shake; shake *= .85; } };
+      const spread = al.reduce((m, p) => Math.max(m, p.mon.position.distanceTo(c)), 0); camAt.lerp(c, .08); G.FZ_FIT(st, camAt, 5.6 + spread * .85, 3.9 + spread * .4, spread + 1, camAt.z + .8); if (shake > 0) { st.camP.x += rnd(-1, 1) * shake; st.camP.y += rnd(-1, 1) * shake; shake *= .85; } };
     const stomp = async (p) => { if (has(p, 'shiko')) C.act(p.mon, 'shiko', 2.2); else C.act(p.mon, 'jump', 1.2); await sleep(650); dust(st, p.mon.position, 18); shake = .18; C.tone(70, 0, .35, 'sine', .35, 40); K.noise && C.ac() && K.noise(0, .12, .18, 300); };
     // ---------- intro cinematográfica ----------
     reset(); showPts(); tg.place(); st.look(new TH.Vector3(0, 3, 0), 22, 12); st.camP.copy(st.camT);
@@ -201,16 +201,41 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '🤼', d: 'Combates 
     if (!skip) { for (const [i, p] of P.entries()) { if (skip) break; st.look(p.mon.position.clone().setY(TOP + .9), 3.6, 1.4); await wait(500);
         const hand = p.mon.position.clone().add(new TH.Vector3(0, 1.3, 0)); throwSalt(st, hand, new TH.Vector3(0, TOP, 0).lerp(p.mon.position, .5)); A2.whoosh && A2.whoosh(); C.banner(`🧂 ${C.esc(S0.pl[i].name)} lanza la sal`, 900); await wait(900); stomp(p); await wait(700); } }
     skipEl.remove(); skip = false;
-    const off = pads(S0.pl, (i, x, y) => { P[i].in = [x, y]; }, (i, dn) => { const p = P[i]; if (dn) { if (live && p.alive && !p.fly && p.cd <= 0 && !p.stum) { p.chg = { t: 0, perf: clock - (p.ready || -9) < .28 }; } } else if (p.chg) { const c = p.chg; p.chg = null; push(i, Math.min(1, c.t / .9), c.perf); } }, (i) => dodge(i));
+    const off = pads(S0.pl, (i, x, y) => { P[i].in = [x, y]; }, (i, dn) => {
+      const p = P[i];
+      if (dn) {
+        if (!live || !p.alive || p.fly || p.stum > 0) return;
+        if (p.cd <= 0) p.chg = { t:0, perf:clock - (p.ready ?? -9) < .28 };
+        else if (p.cd <= .1 * SLOW && counter(i) >= 0) p.early = { held:true };
+      } else if (p.early) p.early.held = false;
+      else if (p.chg) {
+        const c = p.chg; p.chg = null; push(i, Math.min(1, c.t / .9), c.perf);
+      }
+    }, i => dodge(i));
     // aura de carga alrededor del luchador
     P.forEach((p, i) => { const g = new TH.Mesh(new TH.RingGeometry(.75, 1.0, 40), new TH.MeshBasicMaterial({ color: 0xffd45a, transparent: true, opacity: .8, depthWrite: false, side: 2, blending: TH.AdditiveBlending })); g.rotation.x = -Math.PI / 2; g.position.y = .06; g.visible = false; p.mon.add(g); p.glow = g; });
     const nearest = (i, maxD = 99) => { const pos = P[i].mon.position; let best = -1, bd = maxD; P.forEach((q, k) => { if (k === i || !q.alive || q.fly) return; const d = q.mon.position.distanceTo(pos); if (d < bd) { bd = d; best = k; } }); return best; };
+    // El arco y el giro comparten exactamente las condiciones del utchari.
+    const counter = i => {
+      const p = P[i], pos = p.mon.position;
+      if (!p.alive || p.fly || p.stum > 0 || p.grip >= 1.15 || Math.hypot(pos.x,pos.z) <= R-.9) return -1;
+      return nearest(i, 1.55);
+    };
+    P.forEach(p => {
+      const arc = new TH.Mesh(new TH.RingGeometry(.76,.91,36,1,.3,Math.PI*1.56),
+        new TH.MeshBasicMaterial({color:0x066357,side:TH.DoubleSide,depthWrite:false}));
+      const rim = new TH.Mesh(new TH.RingGeometry(.81,.87,36,1,.3,Math.PI*1.56),
+        new TH.MeshBasicMaterial({color:0xffed70,side:TH.DoubleSide}));
+      rim.position.z = .012; arc.add(rim);
+      arc.position.y = .085; arc.rotation.x = -Math.PI/2; arc.visible = false;
+      p.mon.add(arc); p.counterArc = arc;
+    });
     const push = (i, ch = 0, perf = false) => { const p = P[i]; if (!live || !p.alive || p.fly || p.cd > 0 || p.stum > 0) return; const pos = p.mon.position;
       let dx = p.in[0], dz = p.in[1]; if (Math.hypot(dx, dz) < .3) { const a = p.mon.rotation.y; dx = Math.sin(a); dz = Math.cos(a); } const l = Math.hypot(dx, dz) || 1;
       // utchari: aguantando en la orilla con el rival pegado, ¡lo volteas y lo sacas!
-      const d0 = Math.hypot(pos.x, pos.z), q = nearest(i, 1.55);
-      if (d0 > R - .9 && q >= 0 && p.grip < 1.15) { const Q = P[q], ux = pos.x / d0, uz = pos.z / d0; Q.v.set(ux * 9 * boost, uz * 9 * boost); Q.stum = .6; Q.hit = { by: i, t: tt(), utch: true }; p.v.set(-ux * 6, -uz * 6); p.cd = 1.3; p.grip = 1.2;
-        C.act(p.mon, 'jump', .8); shake = .3; hall.cheer(1.2); C.sfx.bump(); A2.whoosh && A2.whoosh(); st.burst(pos.clone().setY(TOP + 1.2), ['#ffd45a', '#ffffff', '#ff8a5a'], 22, { spd: 4.5 }); tg.set(i, '🔄 ¡Utchari!'); setTimeout(showPts, 900); return; }
+      const d0 = Math.hypot(pos.x, pos.z), q = counter(i);
+      if (q >= 0) { const Q = P[q], ux = pos.x / d0, uz = pos.z / d0; Q.v.set(ux * 9 * boost, uz * 9 * boost); Q.stum = .6; Q.hit = { by: i, t: tt(), utch: true }; p.v.set(-ux * 6, -uz * 6); p.cd = 1.3; p.grip = 1.2;
+        C.act(p.mon, 'jump', .8); shake = .3; hall.cheer(1.2); C.sfx.bump(); A2.whoosh && A2.whoosh(); st.burst(pos.clone().setY(TOP + 1.2), ['#ffd45a', '#ffffff', '#ff8a5a'], 22, { spd: 4.5 }); tg.set(i, '¡Utchari!'); setTimeout(showPts, 900); return; }
       const pw = (1 + ch * 1.3) * (perf ? 1.35 : 1); p.pow = pw;
       p.v.x += dx / l * (8.5 * boost * pw); p.v.y += dz / l * (8.5 * boost * pw); p.dash = .32 + ch * .18; p.cd = 1.1 + ch * .3; A2.whoosh && A2.whoosh(); dust(st, pos, 8 + ch * 12, .7 + ch * .5);
       if (ch > .6) { shake = Math.max(shake, .15); tg.set(i, '🔥 ¡Embestida cargada!'); setTimeout(showPts, 800); } else if (perf) { tg.set(i, '✨ ¡Perfecto!'); setTimeout(showPts, 700); X().tone(1320, 0, .12, 'triangle', .06); }
@@ -218,7 +243,7 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '🤼', d: 'Combates 
     // esquiva (henka): paso rápido de lado; si el rival te embiste en ese momento, se va de largo
     const dodge = (i) => { const p = P[i]; if (!live || !p.alive || p.fly || p.dcd > 0 || p.stum > 0) return; const pos = p.mon.position, q = nearest(i);
       let sx, sz; if (Math.hypot(p.in[0], p.in[1]) > .3) { sx = p.in[0]; sz = p.in[1]; } else if (q >= 0) { const qp = P[q].mon.position, fx = qp.x - pos.x, fz = qp.z - pos.z, fl = Math.hypot(fx, fz) || 1; const side = (pos.x * fz - pos.z * fx) > 0 ? 1 : -1; sx = -fz / fl * side; sz = fx / fl * side; } else { sx = 1; sz = 0; }
-      const sl = Math.hypot(sx, sz) || 1; p.v.set(sx / sl * 7.5, sz / sl * 7.5); p.dodge = .38; p.dcd = 1.6; p.chg = null; A2.whoosh && A2.whoosh(); dust(st, pos, 6, .5); p.mon.userData.lean = .25; };
+      const sl = Math.hypot(sx, sz) || 1; p.v.set(sx / sl * 7.5, sz / sl * 7.5); p.dodge = .38; p.dcd = 1.6; p.chg = null; p.early = null; A2.whoosh && A2.whoosh(); dust(st, pos, 6, .5); p.mon.userData.lean = .25; };
     let live = false, boost = 1;
     // ---------- combates ----------
     const BOUTS = 3;
@@ -231,6 +256,13 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '🤼', d: 'Combates 
       await F.runLoop(st, (t, dt) => { dt *= SLOW; // Mario: un poco más lento para que los combates duren más
         if (t > 13 && !late) { late = true; boost = 1.6; C.banner('🔥 ¡Últimos segundos: embestidas más fuertes!', 1100); }
         P.forEach((p, i) => { const pos = p.mon.position; const cd0 = p.cd; p.cd = Math.max(0, p.cd - dt); if (cd0 > 0 && p.cd <= 0) p.ready = t; p.dash = Math.max(0, p.dash - dt); if (!p.dash) p.pow = 1; p.dcd = Math.max(0, p.dcd - dt); p.dodge = Math.max(0, p.dodge - dt); p.stum = Math.max(0, p.stum - dt);
+          if (p.early && p.cd <= 0) {
+            const held = p.early.held; p.early = null;
+            if (counter(i) >= 0) {
+              if (held) p.chg = {t:0, perf:true};
+              else push(i);
+            }
+          }
           if (p.chg) { p.chg.t += dt; if (p.chg.t > 1.6) { const c = p.chg; p.chg = null; push(i, 1, c.perf); } } const chk = p.chg ? Math.min(1, p.chg.t / .9) : 0;
           if (p.glow) { p.glow.visible = chk > .05; if (p.glow.visible) { p.glow.scale.setScalar(.8 + chk * .7 + (chk >= 1 ? Math.sin(t * 30) * .06 : 0)); p.glow.material.color.set(chk >= 1 ? 0xff5a3a : 0xffd45a); } }
           off.cd(i, 1 - p.cd / (1.1 + .3), chk, 1 - p.dcd / 1.6);
@@ -272,9 +304,13 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '🤼', d: 'Combates 
               A.hit = { by: c, t: tt(), dash: B.dash > 0, pw: B.pow, back: backA && !(A.dash > 0) }; B.hit = { by: a, t: tt(), dash: A.dash > 0, pw: A.pow, back: backB && !(B.dash > 0) };
               if (hard) { C.sfx.bump(); X().tone(140, 0, .1, 'square', .05, 90); shake = Math.max(shake, .12); A.mon.userData.hitK = B.mon.userData.hitK = 1; const mid = A.mon.position.clone().add(B.mon.position).multiplyScalar(.5).setY(TOP + 1); st.burst(mid, ['#ffffff', '#ffd45a', '#ff8a5a'], 12, { spd: 3.5, size: .35, g: 2 }); hall.cheer(.25); } }
             const push2 = (MIN - l) / 2; A.mon.position.x += nx * push2; A.mon.position.z += nz * push2; B.mon.position.x -= nx * push2; B.mon.position.z -= nz * push2; } }
+        P.forEach((p,i) => {
+          p.counterArc.visible = p.cd <= .1*SLOW && counter(i) >= 0;
+          if (p.counterArc.visible) p.counterArc.rotation.z = t * 4;
+        });
         clock = t; camF(); tg.place();
         const al = P.filter(p => p.alive); return (al.length <= 1 && P.every(p => !p.fly || p.fly.t > 1.1)) || t > 26; });
-      live = false; P.forEach(p => { p.in = [0, 0]; });
+      live = false; P.forEach(p => { p.in = [0, 0]; p.counterArc.visible = false; p.early = null; });
       const al = P.map((p, i) => i).filter(i => P[i].alive).sort((x, y) => P[x].mon.position.length() - P[y].mon.position.length()), order = al.concat(outs.slice().reverse());
       order.forEach((i, k) => { P[i].pts += n - 1 - k + (k === 0 ? 1 : 0); }); const w = order[0]; P[w].wins++;
       // el árbitro señala al ganador con su abanico

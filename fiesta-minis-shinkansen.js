@@ -1,8 +1,8 @@
 // Kotodama: «¡Frena el Shinkansen!» rehecho (pedido de Mario 2026-12-17: meta más lejos y más clara, trenes separados, mecánica más divertida).
 // Sobrescribe MINI.shinkansen de fiesta-minis6.js.
-// Mecánica: MANTÉN para frenar y SUELTA para seguir rodando (puedes corregir). Zona de parada pintada en la vía: dorada ¡PERFECTO! 5 ⭐,
-// verde ¡Bien! 3 ⭐, azul Cerca 1 ⭐. Reloj de la estación: el Shinkansen es puntual; al acabarse el tiempo entra el freno de emergencia.
-// Tren 1 con guía (marca de «si frenas ya, paras aquí»), tren 2 con lluvia (frena menos), tren 3 Súper Express (más rápido, puntos dobles).
+// Un toque en la franja de frenado. La asistencia calcula una desaceleración constante
+// desde la posición real del tren. Dorado 5 puntos, verde 3 y azul 1.
+// La señal y la predicción están presentes en las tres rondas. La lluvia anticipa el aviso.
 // Acabado premium (2026-12-19, «nivel Switch 2»): tren bala tipo N700 con nariz de pato torneada en una sola malla (librea pintada en canvas:
 // ventanas, puertas, franja del jugador), bogies, pantógrafo y faros; vía con balasto, durmientes de concreto, rieles y catenaria con cable;
 // estación con andén de losas y franja táctil, techo curvo, letrero de estación, reloj, tablero de salidas, bancas y máquinas expendedoras;
@@ -221,7 +221,28 @@ const station = (st, sc, ZP, W2) => { const TH = T(), FX2 = G.FZ_FX2, C = X(), x
   const cg = new TH.CylinderGeometry(.34, .34, .1, 32); cg.rotateX(Math.PI / 2); const cm = Mt(0x2a2e34, { metalness: .5, roughness: .3 }), cf = new TH.MeshStandardMaterial({ map: ck, roughness: .3, emissive: 0xffffff, emissiveMap: ck, emissiveIntensity: .2 });
   const clock = new TH.Mesh(cg, [cm, cf, cf]); clock.position.set(4.6, 3.25, ZP + .6); sc.add(clock); };
 
-MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '🚄', d: 'Eres el conductor del tren bala. MANTÉN tu botón para frenar y SUÉLTALO para seguir rodando. Deja la punta en la zona DORADA de tu vía. ¡Ojo con el reloj! 3 trenes: con guía, con lluvia y Súper Express.', how: () => '✋ Mantén = frenar · suelta = rodar',
+// Error en segundos equivalentes de marcha libre. Así el Express no exige
+// una pulsación más corta por viajar más deprisa. Los tres tramos son continuos.
+const brakeGuide = (x, speed, decel, help) => {
+  const miss = x + speed * speed / (2 * decel);
+  const t = miss / Math.max(.01, speed * (1 + help));
+  const d = Math.abs(t);
+  const offset = d < .2 ? d * 2 : d < .5 ? .4 + (d - .2) * (.8 / .3) : 1.2 + (d - .5) * (1.3 / .3);
+  return { t, x: Math.sign(t) * offset };
+};
+const scores = x => Math.abs(x) < .4 ? 5 : Math.abs(x) < 1.2 ? 3 : Math.abs(x) < 2.5 ? 1 : 0;
+const cab = document.createElement('style');
+cab.textContent = `
+.fz-tag.fz-cab{padding:5px 9px 7px;min-width:86px;background:linear-gradient(#253561,#10172f);border:2px solid var(--c);border-radius:12px;color:#fff;text-align:center;font:800 clamp(12px,1.5vw,17px)/1.15 system-ui;box-shadow:0 3px 0 #090d27,0 5px 11px #050b2138;font-variant-numeric:tabular-nums}
+.fz-cab b{color:#ffdc82}
+.fz-cab .shk-rail{width:clamp(75px,10vw,124px);height:9px;position:relative;display:block;margin:5px auto 0;border-radius:5px;background:linear-gradient(90deg,#56adff 18.75%,#40d99b 18.75% 37.5%,#ffd55b 37.5% 62.5%,#40d99b 62.5% 81.25%,#56adff 81.25%);box-shadow:inset 0 -2px #0002}
+.shk-rail:before{content:'';position:absolute;left:50%;height:100%;width:2px;background:#54310b}
+.shk-rail i{position:absolute;top:50%;left:var(--needle);transform:translate(-50%,-50%);width:5px;height:14px;background:#fff;box-shadow:0 0 0 2px #151d3b;border-radius:3px}
+.shk-now{display:block;background:#ffe077;color:#192143;border-radius:6px;margin:-2px -5px 0;padding:2px 5px;box-shadow:0 0 8px #ffd75888}
+@media(max-width:520px){.fz-tag.fz-cab{min-width:70px;padding:4px 6px 6px}.fz-cab .shk-rail{width:64px}}
+`;
+document.head.appendChild(cab);
+MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '🚄', d: 'Mira la aguja. Cuando aparezca ¡FRENA!, toca una vez. El tren completa la frenada solo. El centro dorado vale 5 puntos, el verde 3 y el azul 1. Con lluvia, la señal aparece antes. El último tren vale doble.', how: () => 'Toca una vez al ver ¡FRENA! · Apunta al dorado',
   noDress: true,
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#8ecbff', '#d4ecff', '#fff6e6'); st.setScene(sc);
     const n = S0.pl.length, LZ = 3.4, X0 = -150, W2 = (n * LZ) / 2, ZP = -W2 - 1.6; // ZP: andén detrás de la última vía
@@ -230,7 +251,16 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '🚄', d: 'Eres el conducto
     const zs = []; for (let i = 0; i < n; i++) zs.push((i - (n - 1) / 2) * LZ);
     paisShk(st, sc, n, W2, ZP); tracks(sc, zs, W2); catenary(sc, zs, W2); station(st, sc, ZP, W2);
     const board = (txt, bg, w = 1.9, h = .95, fs = 78, cw = 256) => { const t = C.canvasTex(cw, 128, (g, W, H) => { const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, bg); gr.addColorStop(1, '#00000022'); g.fillStyle = bg; g.fillRect(0, 0, W, H); g.fillStyle = gr; g.fillRect(0, 0, W, H); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(0, 0, W, H * .42);
-      g.lineWidth = 10; g.strokeStyle = '#fff'; g.beginPath(); g.roundRect(8, 8, W - 16, H - 16, 14); g.stroke(); g.font = `900 ${fs}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(0,0,0,.3)'; g.fillText(txt, W / 2 + 3, H / 2 + 7); g.fillStyle = '#fff'; g.fillText(txt, W / 2, H / 2 + 4); });
+      g.lineWidth = 10; g.strokeStyle = '#fff'; g.beginPath(); g.roundRect(8, 8, W - 16, H - 16, 14); g.stroke(); g.font = `900 ${fs}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(0,0,0,.3)'; g.fillText(txt, W / 2 + 3, H / 2 + 7); g.fillStyle = '#fff'; g.fillText(txt, W / 2, H / 2 + 4);
+      if (txt === 'ESTACIÓN') {
+        // Dos rosetas de cinco pétalos sobre el esmalte del cartel.
+        for (const x of [54, W - 54]) {
+          g.save(); g.translate(x, H / 2); g.fillStyle = '#ffde80';
+          for (let i = 0; i < 5; i++) { g.rotate(2 * Math.PI / 5); g.beginPath(); g.ellipse(0, -17, 8, 12, 0, 0, Math.PI * 2); g.fill(); }
+          g.fillStyle = '#eb734d'; g.beginPath(); g.arc(0, 0, 7, 0, Math.PI * 2); g.fill(); g.restore();
+        }
+      }
+    });
       return new TH.Mesh(new TH.PlaneGeometry(w, h), new TH.MeshBasicMaterial({ map: t })); };
     // letreros de distancia: placa con marco metálico sobre dos postes
     for (let d = 10; d <= 60; d += 10) { const s = board(d + ' m', d <= 20 ? '#e0402a' : d <= 40 ? '#e8a21a' : '#2f8f4e'); s.position.set(-d, 1.25, W2 + 1.3); sc.add(s); sc.add(mesh(new TH.BoxGeometry(2.02, 1.07, .06), Mt(0x5a6068, { metalness: .5, roughness: .4 }), -d, 1.25, W2 + 1.26));
@@ -242,13 +272,13 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '🚄', d: 'Eres el conducto
       const ck = C.canvasTex(32, 128, (q, w, h) => { for (let y = 0; y < 8; y++) for (let x = 0; x < 2; x++) { q.fillStyle = (x + y) % 2 ? '#111' : '#fff'; q.fillRect(x * 16, y * 16, 16, 16); } });
       const line = new TH.Mesh(new TH.PlaneGeometry(.16, 1.5), new TH.MeshBasicMaterial({ map: ck })); line.rotation.x = -Math.PI / 2; line.position.y = .09; g.add(line);
       // flechas en la vía antes de la zona (te dicen «ya viene»)
-      const ar = C.canvasTex(128, 128, (q) => { q.fillStyle = '#fff'; q.beginPath(); q.moveTo(20, 14); q.lineTo(70, 14); q.lineTo(118, 64); q.lineTo(70, 114); q.lineTo(20, 114); q.lineTo(68, 64); q.fill(); });
-      for (let k = 1; k <= 4; k++) { const a = new TH.Mesh(new TH.PlaneGeometry(1, 1), new TH.MeshBasicMaterial({ map: ar, transparent: true, opacity: .75, depthWrite: false })); a.rotation.x = -Math.PI / 2; a.position.set(-2.5 - k * 2.6, .07, 0); g.add(a); }
-      sc.add(g); return { g, gold }; };
+      const arrows = [], ar = C.canvasTex(128, 128, (q) => { q.fillStyle = '#fff'; q.beginPath(); q.moveTo(20, 14); q.lineTo(70, 14); q.lineTo(118, 64); q.lineTo(70, 114); q.lineTo(20, 114); q.lineTo(68, 64); q.fill(); });
+      for (let k = 1; k <= 4; k++) { const a = new TH.Mesh(new TH.PlaneGeometry(1, 1), new TH.MeshBasicMaterial({ map: ar, transparent: true, opacity: .75, depthWrite: false })); a.rotation.x = -Math.PI / 2; a.position.set(-2.5 - k * 2.6, .07, 0); g.add(a); arrows.push(a.material); }
+      sc.add(g); return { g, gold, arrows }; };
     const curtain = new TH.Mesh(new TH.PlaneGeometry(n * LZ + .4, 2.6), new TH.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: .22, side: 2, depthWrite: false, blending: TH.AdditiveBlending })); curtain.rotation.y = Math.PI / 2; curtain.position.set(0, 1.3, 0); sc.add(curtain);
     for (const z of [-W2 - .3, W2 + .3]) { sc.add(mesh(new TH.CylinderGeometry(.14, .14, 5, 10), Mt(0xc8202a), 0, 2.5, z + Math.sign(z) * .5)); }
     sc.add(mesh(new TH.BoxGeometry(.3, .3, n * LZ + 2.2), Mt(0xc8202a), 0, 5, 0)); // portal rojo tipo torii sobre las vías
-    const big = board('停 ¡ALTO AQUÍ!', '#e0402a', 5.4, 1.35, 64, 512); big.position.set(0, 5.85, W2 + 1.1); sc.add(big); const big2 = big.clone(); big2.position.z = -W2 - 1.1; big2.rotation.y = Math.PI; sc.add(big2);
+    const big = board('ESTACIÓN', '#183c6c', 5.4, 1.35, 64, 512); big.position.set(0, 5.85, W2 + 1.1); sc.add(big); const big2 = big.clone(); big2.position.z = -W2 - 1.1; big2.rotation.y = Math.PI; sc.add(big2);
     // pasajeros darumas en el andén que festejan los ¡PERFECTO!
     const fans = []; if (G.FZ_DARUMA3D) for (let k = 0; k < 6; k++) { try { const d = G.FZ_DARUMA3D({ col: [0xd8282a, 0xf2f2ee, 0xe8b21a, 0x2a6fd8, 0xd8282a, 0x3aa65a][k], s: .42, lite: true }); d.position.set(-3 + k * 1.4, PY, ZP - .2); sc.add(d); fans.push(d); } catch (_) { } }
     const hop = () => fans.forEach((d, k) => { const t0 = performance.now() + k * 60; st.fx.push({ obj: new TH.Object3D(), upd: (now) => { const q = (now - t0) / 500; if (q > 0 && q < 1) d.position.y = PY + Math.sin(q * Math.PI) * .7; else if (q >= 1) d.position.y = PY; return q < 1.05; } }); });
@@ -267,48 +297,136 @@ MINI.shinkansen = { n: '¡Frena el Shinkansen!', e: '🚄', d: 'Eres el conducto
       const gp = new TH.Mesh(new TH.ConeGeometry(.55, 1.1, 14), gm); gp.rotation.z = Math.PI; gp.position.y = 2.3; gd.add(gp); gd.add(mesh(new TH.CylinderGeometry(.07, .07, 1.8, 6), gm, 0, .9, 0)); gd.add(mesh(new TH.SphereGeometry(.4, 12, 8), gm, 0, 3.1, 0)); gd.position.z = z; gd.visible = false; sc.add(gd);
       const mon = await C.makeMon(S0.pl[i].c, .9); mon.position.set(-4.4, 1.78, 0); mon.rotation.y = Math.PI / 2; tr.add(mon); tr.userData.tagY = 2.9;
       P.push({ tr, mon, z, zn, gd, pts: 0, err: 0, cpu: G.FZ_CPU(S0.pl[i]), hold: false }); }
-    const tg = F.tags(st, P.map(p => p.tr), 'sm');
+    const tg = F.tags(st, P.map(p => p.tr), 'sm fz-cab');
     // cámara que SIEMPRE encuadra a todos los trenes y la meta (x = 0)
     const up = V3(0, 1, 0), dirL = V3(-.62, .6, .9).normalize(), dirP = V3(-1, 1.25, .3).normalize();
     const fit = (xs) => { const lo = Math.min(...xs), hi = Math.max(...xs), c = V3((lo + hi) / 2, .8, -.5), dir = st.portrait ? dirP : dirL, f = dir.clone().negate(), r = f.clone().cross(up).normalize(), u = r.clone().cross(f), tv = Math.tan(st.cam.fov * Math.PI / 360), ta = tv * st.cam.aspect;
       const pts = []; xs.forEach(x => [ZP - 1, W2 + 1.4].forEach(z => [0, 3].forEach(y => pts.push(V3(x, y, z))))); if (lo < 1 && hi > -1) pts.push(V3(-2.7, 6.6, W2 + 1.1), V3(2.7, 6.6, W2 + 1.1));
       const ok = (d) => { const pos = c.clone().addScaledVector(dir, d); return pts.every(p => { const v = p.clone().sub(pos), zv = v.dot(f); return zv > 1 && Math.abs(v.dot(r) / (zv * ta)) < .86 && Math.abs(v.dot(u) / (zv * tv)) < .74; }); };
       let a = 6, b = 260; for (let k = 0; k < 18; k++) { const m = (a + b) / 2; if (ok(m)) b = m; else a = m; } st.camAt.copy(c); st.camT.copy(c).addScaledVector(dir, b); };
-    let near = 46; const frame = () => { const xs = []; let far = 0; P.forEach(p => { xs.push(p.x + 9, p.x - 11); far = Math.min(far, p.x); }); if (far > -near) xs.push(-4, 5); fit(xs); }; // lejos: sigue a los trenes; cerca: trenes + meta
+    let near = 46; const frame = () => { const xs = []; let far = 0; P.forEach(p => { xs.push(p.x + 9, p.x - 11); far = Math.min(far, p.x); }); if (far > -near - 25) {
+        const u = Math.min(1, (far + near + 25) / 25), ease = u * u * (3 - 2 * u);
+        xs.push(far + 9 + (-far - 4) * ease);
+      }
+      fit(xs); }; // lejos: sigue a los trenes; cerca: trenes + meta
     P.forEach(p => { p.x = X0; });
     // presentación: primero la META de cerca, luego el tren lejos
     fit([-6, 6]); st.camP.copy(st.camT); tg.place();
-    const off = H5().holdPads(S0.pl, (i, d) => { const p = P[i]; p.hold = d; if (d && st._fzGo && !p.stop) C.tone(900, 0, .35, 'sawtooth', .015, 320); }, '✋ FRENA');
+    let practice = false, braking = false, decel = 15;
+    // Una pulsación breve entre fotogramas también queda registrada. No hay que
+    // mantener el mando mientras el tren recorre los últimos metros.
+    const lockBrake = (p, guide) => {
+      if (p.target != null || guide.t < -.8) return;
+      const late = guide.t > .62;
+      p.target = late ? 3 : Math.max(-2.45, guide.x);
+      p.emer = late;
+      p.autoA = p.v * p.v / (2 * Math.max(.1, p.target - p.x));
+      p.hold = false;
+      if (!late) C.tone(740, 0, .11, 'sine', .045, 530);
+    };
+    const display = (p, i, label, needle) => {
+      const gauge = needle != null;
+      if (p.label !== label || !!p.rail !== gauge) {
+        p.label = label;
+        tg.set(i, label + (gauge ? `<span class="shk-rail" id="shk-rail-${i}"><i></i></span>` : ''));
+        p.rail = gauge ? document.getElementById('shk-rail-' + i) : null;
+      }
+      if (p.rail) p.rail.style.setProperty('--needle', Math.max(0, Math.min(100, 50 + needle * 62.5)) + '%');
+    };
+    const off = H5().holdPads(S0.pl, (i, d) => { const p = P[i];
+      if (practice) { if (d) p.trial = true; return; }
+      if (!braking || p.stop || p.target != null) return;
+      p.hold = d;
+      if (d) lockBrake(p, brakeGuide(p.x, p.v, decel, p.help)); }, 'FRENA');
     const intro = () => fit([-7, 7]); st.upd.push(intro); // la cámara se queda mirando la META mientras se explica
-    await C.banner('🎯 <b>Deja la punta en la zona dorada</b><small>✋ Mantén = frenar · suelta = seguir rodando</small>', 2800); ((_i) => _i >= 0 && st.upd.splice(_i, 1))(st.upd.indexOf(intro));
-    const ROUNDS = [{ t: 'Tren 1 · con guía 👀', s: 'La marca de tu color dice dónde paras si frenas ya', v: 30, A: 15, guide: true },
-      { t: 'Tren 2 · ¡Lluvia! 🌧️', s: 'Los frenos resbalan: frena antes', v: 30, A: 10.5, rain: true },
-      { t: 'Tren 3 · ¡Súper Express! ⚡', s: 'Más rápido y puntos dobles', v: 40, A: 15, x2: true }];
+    await C.banner('<b>Deja la punta en la zona dorada</b><small>Un toque en ¡FRENA! · El tren termina de frenar solo</small>', 2800); ((_i) => _i >= 0 && st.upd.splice(_i, 1))(st.upd.indexOf(intro));
+    const ROUNDS = [{ t: 'Tren 1 · Aprende a frenar', s: 'Azul 1 · Verde 3 · Dorado 5', v: 30, A: 15 },
+      { t: 'Tren 2 · ¡Lluvia!', s: 'La señal llega antes. Toca en ¡FRENA!', v: 30, A: 10.5, rain: true },
+      { t: 'Tren 3 · ¡Súper Express!', s: 'Más rápido y puntos dobles', v: 40, A: 15, x2: true }];
     const pop = (p, txt, c) => H5().pop(st, V3(p.x, 3.2, p.z), txt, c);
     for (let r = 0; r < 3; r++) { const R = ROUNDS[r], v0 = R.v + rnd(-2, 2), A = R.A, CO = .8; // CO: roce al rodar sin frenar
+      decel = A;
       const sd = v0 * v0 / (2 * A); near = Math.max(40, sd + 18); const TL = (-X0 - sd) / v0 + v0 / A + 2.4; // tiempo justo + margen
-      P.forEach((p, i) => { Object.assign(p, { x: X0, v: v0, stop: false, emer: false, sp: 0, scr: 0, hold: false, brk: false });
-        const e = rnd(-1, 1) * G.FZ_K(p.cpu, 'b', R.rain ? 2.2 : 1.5); p.cpuAim = e; p.tr.position.x = X0; p.gd.visible = false; tg.set(i, `⭐ ${p.pts}`); });
+      P.forEach((p, i) => { Object.assign(p, { x: X0, v: v0, stop: false, emer: false, sp: 0, scr: 0, hold: false, brk: false, target: null, autoA: 0, rail: null, label: '', help: p.help || 0 });
+        const e = rnd(-1, 1) * G.FZ_K(p.cpu, 'b', R.rain ? 2.2 : 1.5); p.cpuAim = e; p.tr.position.x = X0; p.gd.visible = false; tg.set(i, `${p.pts} pts`); });
       rain.visible = !!R.rain; if (R.rain) rainAt(-40);
+      // Prueba de frenado sin puntos. Los dos topes salen de la misma velocidad del tren.
+      if (R.rain) {
+        const dry = v0 * v0 / (2 * ROUNDS[0].A);
+        P.forEach(p => { p.trial = false; p.x = -sd; p.tr.position.x = p.x; });
+        frame(); st.camP.copy(st.camT); tg.place();
+        await C.banner('Prueba sin puntos<small>Pulsa FRENA para comparar suelo seco y lluvia</small>', 1600);
+        practice = true;
+        await F.runLoop(st, (t, dt) => {
+          rainStep(dt, st.camAt.x);
+          P.forEach((p, i) => {
+            if (p.cpu || t >= 1.4) p.trial = true;
+            p.gd.visible = p.trial; p.gd.position.x = p.x + dry;
+            if (!p.preview && p.trial) {
+              p.preview = true;
+              tg.set(i, `Seco <b>${Math.round(dry)} m</b> · Lluvia <b>${Math.round(sd)} m</b>`);
+            }
+          });
+          tg.place(); return t >= 3;
+        });
+        practice = false;
+        P.forEach((p, i) => { p.x = X0; p.tr.position.x = X0; p.gd.visible = false; tg.set(i, p.pts + ' pts'); });
+      }
       frame(); st.camP.copy(st.camT); tg.place(); await C.banner(`<b>${R.t}</b><small>${R.s}</small>`, 1500);
-      await (r ? (G.FZ_RITMO ? G.FZ_RITMO.go() : C.countdown()) : C.countdown()); // ritmo: 3-2-1 completo solo en el primer tren st._fzGo = true; C.tone(523, 0, .45, 'triangle', .05); C.tone(659, .12, .5, 'triangle', .05); // ¡pííí!
-      const ck = F.clock(Math.ceil(TL)); let late = false;
-      await F.runLoop(st, (t, dt) => { ck.set(t * Math.ceil(TL) / TL); if (!late && t >= TL) { late = true; P.forEach(p => { if (!p.stop) { p.emer = true; pop(p, '¡EMERGENCIA!', '#ff8a8a'); C.tone(240, 0, .6, 'sawtooth', .04, 120); } }); }
-        P.forEach((p, i) => { if (p.stop) return; const pred = p.x + p.v * p.v / (2 * A);
-          if (p.cpu || G._shkAuto) { const lag = p.cpu === 1 ? .25 : 0; if (pred + lag >= p.cpuAim) p.hold = true; else if (pred < p.cpuAim - .15) p.hold = false; }
-          const brk = p.emer || p.hold; const dec = p.emer ? A * 2.2 : brk ? A : CO; p.v = Math.max(0, p.v - dec * dt); p.x += p.v * dt; p.brk = brk;
-          if (p.v <= 0 || p.x > 30) { p.stop = true; p.v = 0; p.brk = false; }
-          p.tr.position.x = p.x; p.gd.visible = !!R.guide && !p.stop && p.x > -90; p.gd.position.x = Math.min(30, pred);
+      await (r ? (G.FZ_RITMO ? G.FZ_RITMO.go() : C.countdown()) : C.countdown()); // ritmo: 3-2-1 completo solo en el primer tren
+      braking = st._fzGo = true; C.tone(523, 0, .45, 'triangle', .05); C.tone(659, .12, .5, 'triangle', .05); // ¡pííí!
+      let warned = false;
+      await F.runLoop(st, (t, dt) => {
+        let approach = 0;
+        P.forEach((p, i) => {
+          if (p.stop) return;
+          const bot = p.cpu || G._shkAuto, guide = brakeGuide(p.x, p.v, A, p.help);
+          if (bot) {
+            const lag = p.cpu === 1 ? .25 : 0;
+            if (p.x + p.v * p.v / (2 * A) + lag >= p.cpuAim) p.hold = true;
+          } else if (p.target == null) {
+            if (guide.t > .62 || p.hold) lockBrake(p, guide);
+            if (!warned && guide.t >= -.5) {
+              warned = true; C.tone(880, 0, .09, 'sine', .085); C.tone(1320, .1, .14, 'sine', .065);
+            }
+          }
+          const brk = bot ? p.hold : p.target != null;
+          const dec = brk ? (bot ? A : p.autoA) : CO;
+          const travel = Math.min(dt, p.v / dec);
+          p.x += (p.v - dec * travel * .5) * travel; p.v = Math.max(0, p.v - dec * dt); p.brk = brk;
+          if (p.v <= 0 || p.x > 30 || t >= TL + 3) { p.stop = true; p.v = 0; p.brk = false; }
+          p.tr.position.x = p.x;
+          const aim = brakeGuide(p.x, p.v, A, p.help);
+          const target = bot ? p.x + p.v * p.v / (2 * A) : p.target ?? aim.x;
+          p.gd.visible = !p.stop && p.x > -near;
+          p.gd.position.x = Math.max(p.x, Math.min(8, target));
+          p.zn.arrows.forEach((m, k) => {
+            m.opacity = .58 + .4 * Math.cos(t * 6 + k * 1.45);
+            m.color.setHex(brk ? 0xffdc5b : 0xffffff);
+          });
+          if (!brk) approach = Math.max(approach, Math.min(1, Math.max(0, 1.5 + aim.t)));
           if (brk && p.v > 1.5) { p.sp -= dt; if (p.sp <= 0) { p.sp = .07; st.burst(V3(p.x - 1.8, RT, p.z + (Math.random() < .5 ? -.55 : .55)), ['#ffd27a', '#ff9a3a', '#fff'], 3, { spd: 2.2, size: .18, life: 300 }); }
             p.scr -= dt; if (p.scr <= 0 && !p.cpu) { p.scr = .22; C.tone(1300 + Math.random() * 300, 0, .2, 'square', .006, 1100); } }
-          tg.set(i, p.stop ? `⭐ ${p.pts}` : `${brk ? '🔴' : '🟢'} ${Math.round(p.v * 8)} km/h${p.x < -near ? ` · 🏁 ${Math.round(-p.x)} m` : ''}`); });
+          if (p.stop) display(p, i, scores(p.x) ? '<b>En zona</b>' : 'En el andén');
+          else if (brk) display(p, i, p.emer ? 'Freno seguro' : 'Frenando', bot || p.emer ? null : p.needle);
+          else if (bot) display(p, i, Math.round(Math.max(0, -p.x)) + ' m');
+          else {
+            p.needle = aim.t;
+            if (aim.t < -1.6) display(p, i, Math.round(-p.x) + ' m');
+            else display(p, i, aim.t < -.5 ? 'Prepara' : '<span class="shk-now">¡FRENA!</span>', aim.t);
+          }
+        });
+        curtain.material.opacity = .16 + .24 * approach;
         if (R.rain) rainStep(dt, st.camAt.x);
         frame(); st.camP.lerp(st.camT, 1 - Math.exp(-dt * 6)); tg.place(); return P.every(p => p.stop); });
-      st._fzGo = false; ck.rm(); P.forEach(p => { p.gd.visible = false; p.hold = false; }); await sleep(450);
+      braking = st._fzGo = false; curtain.material.opacity = .22; P.forEach(p => { p.gd.visible = false; p.hold = false; }); await sleep(450);
       let anyP = false;
-      for (const [i, p] of P.entries()) { const d = p.x, ad = Math.abs(d); let s = ad < .4 ? 5 : ad < 1.2 ? 3 : ad < 2.5 ? 1 : 0; if (R.x2) s *= 2; p.pts += s; p.err += ad; if (G._shkAuto) console.log('SHK', r, i, d.toFixed(2), s, p.emer ? 'EMER' : '');
-        const txt = ad < .4 ? '¡PERFECTO!' : ad < 1.2 ? '¡Bien!' : ad < 2.5 ? 'Cerca' : d > 0 ? '¡Te pasaste!' : '¡Muy corto!';
-        pop(p, `${txt} +${s}⭐`, ad < .4 ? '#ffd23a' : ad < 1.2 ? '#7cf29a' : ad < 2.5 ? '#9fd0ff' : '#ff8a8a'); tg.set(i, `⭐ ${p.pts}`);
+      for (const [i, p] of P.entries()) { const d = p.x, ad = Math.abs(d); let s = scores(d);
+        // Ayuda individual en el siguiente tren si el anterior quedó lejos del centro.
+        if (!p.cpu) p.help = s <= 1 ? .25 : 0;
+        if (R.x2) s *= 2; p.pts += s; p.err += ad; if (G._shkAuto) console.log('SHK', r, i, d.toFixed(2), s, p.emer ? 'EMER' : '');
+        const txt = ad < .4 ? '¡PERFECTO!' : ad < 1.2 ? '¡Bien!' : ad < 2.5 ? 'Cerca' : p.emer ? 'Toca antes' : d > 0 ? 'Un poco antes' : 'Un poco después';
+        pop(p, `${txt} +${s}`, ad < .4 ? '#ffd23a' : ad < 1.2 ? '#7cf29a' : ad < 2.5 ? '#9fd0ff' : '#ff8a8a'); tg.set(i, `<b>${p.pts} pts</b> · ${ad.toFixed(2)} m`);
         if (ad < .4) { anyP = true; C.sfx.coin(3); act(p.mon, 'cheer', 1.4); st.burst(V3(p.x, 2.2, p.z), ['#ffd23a', '#fff', X().COLS[i]], 26, { spd: 3.5 }); p.zn.gold.material.color.set(0xffffff); setTimeout(() => p.zn.gold.material.color.set(0xffd23a), 400); }
         else if (ad < 1.2) { C.sfx.coin(1); act(p.mon, 'cheer', 1); } }
       if (anyP) hop(); tg.place(); await sleep(2000); }

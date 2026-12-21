@@ -9,6 +9,15 @@ const act = (o, n, s) => o && o.userData && o.userData.act && o.userData.act(n, 
 const cpu = (S0, i) => G.FZ_CPU(S0.pl[i]);
 const V3 = (x = 0, y = 0, z = 0) => new (T().Vector3)(x, y, z);
 const win = async (st, P, order, obj = (p) => p.mon) => { const C = X(), w = P[order[0]], o = obj(w); act(w.mon, 'dance', 3); st.confetti(o.getWorldPosition(V3()).add(V3(0, 2.5, 0)), 60); C.sfx.fan(); await sleep(1600); };
+// Marcadores comunes para los juegos de la feria, incluidas las reglas de desempate.
+const fairStyle = document.createElement('style');
+fairStyle.textContent = `
+.fz-tag.fz-fair{background:linear-gradient(#303968,#111631);color:#fff7df;border:2px solid var(--c);border-radius:13px;padding:4px 8px;font:800 clamp(12px,1.5vw,16px)/1.25 system-ui;font-variant-numeric:tabular-nums;box-shadow:inset 0 0 0 1px #fff2,0 3px #0c112b,0 6px 12px #090e2833}
+.fz-tag.fz-fair b{color:#ffdc7b}
+.fz-tag.fz-fair:empty{display:none}
+@media(max-width:540px){.fz-tag.fz-fair{padding:3px 5px}}
+`;
+document.head.appendChild(fairStyle);
 // sprite con texto grande (flechas, números)
 const txtSprite = (txt, size = 1, fg = '#fff', bg = null) => { const C = X(), TH = T(); const t = C.canvasTex(256, 256, (g) => { if (bg) { g.fillStyle = bg; g.beginPath(); g.arc(128, 128, 118, 0, 7); g.fill(); g.lineWidth = 10; g.strokeStyle = '#fff'; g.stroke(); } g.font = '900 150px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 14; g.strokeStyle = '#3b2a00'; g.strokeText(txt, 128, 138); g.fillStyle = fg; g.fillText(txt, 128, 138); });
   const s = new TH.Sprite(new TH.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); s.scale.set(size, size, 1); return s; };
@@ -161,7 +170,7 @@ MINI.sensu = { noDress: true, n: 'Abanico Veloz', e: '🪭', d: 'Haz abanicos ja
       P.push({ g, paper, sheet, pg, arrow, line, live, pc, mon, k: 0, fold: 0, ang: 0, pts: 0, stun: 0, cpu: cpu(S0, i), rate: G.FZ_K(cpu(S0, i), 'f', rnd(2.3, 3.4)), err: G.FZ_K(cpu(S0, i), 'b', rnd(.06, .16)), acc: 0 }); }
     P.forEach(p => p.mon.rotation.y = 0);
     const cv = F.camFor(st, n, W, 3); st.look(V3(0, 1.2, G2 ? .4 : .2), G2 ? cv.d * .7 : cv.d, G2 ? cv.d * .8 : cv.h + 1.2); st.camP.copy(st.camT);
-    const tg = F.tags(st, P.map(p => p.arrow), 'sm'); const prog = (p) => `${SVG_FAN}<b>${p.pts}</b> · ${dotH('#3fc25a').repeat(p.fold)}${dotH('#d8d0c0').repeat(6 - p.fold)}`; P.forEach((p, i) => { p.arrow.userData.tagY = .95; tg.set(i, prog(p)); });
+    const tg = F.tags(st, P.map(p => p.arrow), 'sm fz-fair'); const prog = (p) => `${SVG_FAN}<b>${p.pts}</b> · ${dotH('#3fc25a').repeat(p.fold)}${dotH('#d8d0c0').repeat(6 - p.fold)}`; P.forEach((p, i) => { p.arrow.userData.tagY = .95; tg.set(i, prog(p)); });
     const setArrow = (p, i) => { p.arrow.material.map = arrowTex(seq[p.k], X().COLS[i]); p.arrow.material.needsUpdate = true; };
     P.forEach(setArrow);
     // pliegue animado con un pequeño rebote; el papel se va cerrando en acordeón
@@ -169,22 +178,25 @@ MINI.sensu = { noDress: true, n: 'Abanico Veloz', e: '🪭', d: 'Haz abanicos ja
     const HX = [-.92, .92, -.52, .52, -.2, .2], hangAt = (k) => V3(HX[k % 6], [.12, -.18, -.42][Math.floor(k % 6 / 2)], 0);
     const hang = (p, i) => { const to = hangAt(p.pts - 1), slot = (p.pts - 1) % 6; const f = fanStatic(p.pc); f.scale.setScalar(.62); f.position.copy(to); f.rotation.z = (slot % 2 ? -1 : 1) * .06; p.line.add(f);
       if (p.line.children.length > 6) p.line.remove(p.line.children[0]); st.tween(260, k => f.scale.setScalar(.62 * (1 + Math.sin(k * Math.PI) * .25))); };
-    const press = (i, s) => { const p = P[i]; if (p.stun > 0 || !st._fzGo || p.busy) return;
+    const press = (i, s) => { const p = P[i]; if (p.stun > 0 || !st._fzGo) return;
+      if (p.busy) { if (p.ready && p.queued == null) p.queued = s; return; }
       if (s === seq[p.k]) { p.k++; p.fold++; if (p.fold < 6) tg.set(i, prog(p)); C.tone(700 + p.fold * 90, 0, .08, 'sine', .06); const f = p.fold;
         foldTo(p, AMAX * f / 6); st.burst(p.paper.getWorldPosition(V3()).add(V3(0, .25, 0)), ['#fff6c8', hexS(p.pc)], 4, { spd: 1.2, size: .14 });
-        if (f >= 6) { p.busy = true; p.fold = 0; p.pts++; tg.set(i, prog(p)); C.sfx.coin(2); act(p.mon, 'cheer', 1.2);
+        if (f >= 6) { p.busy = true; p.ready = false; p.queued = null; p.fold = 0; p.pts++; tg.set(i, prog(p)); C.sfx.coin(2); act(p.mon, 'cheer', 1.2);
           H5().pop(st, p.g.position.clone().add(V3(0, 2.7, 0)), '¡Abanico!', '#fff');
           const lv = p.live, from = V3(0, TOP + .2, .1), mid = V3(0, 1.75, .45), to = hangAt(p.pts - 1).add(p.line.position);
           setTimeout(() => { p.paper.visible = false; lv.visible = true; lv.position.copy(from); lv.scale.setScalar(.6); lv.rotation.set(-1.2, 0, 0); lv.userData.open(0);
             st.burst(from.clone().add(p.g.position), ['#ffd45a', '#fff', hexS(p.pc)], 14, { spd: 2.4, size: .22 });
             st.tween(520, k => { const e = 1 - Math.pow(1 - k, 3); lv.position.lerpVectors(from, mid, e); lv.rotation.x = -1.2 * (1 - e); lv.scale.setScalar(.6 + .55 * e); lv.userData.open(Math.min(1, k * 1.25)); })
-              .then(() => sleep(220)).then(() => st.tween(420, k => { const e = k * k * (3 - 2 * k); lv.position.lerpVectors(mid, to, e); lv.position.y += Math.sin(k * Math.PI) * .25; lv.scale.setScalar(1.15 - .53 * e); lv.rotation.z = Math.sin(k * Math.PI) * .3; }))
-              .then(() => { lv.visible = false; hang(p, i); C.tone(1200, 0, .1, 'sine', .04); p.ang = 0; setPleat(p.pg, NPL, PL, PD, 0); p.paper.visible = true; p.paper.scale.set(.2, 1, .2); st.tween(180, k => p.paper.scale.set(.2 + .8 * k, 1, .2 + .8 * k)); p.busy = false; }); }, 170); }
+              .then(() => sleep(220)).then(() => st.tween(420, k => { p.ready = k >= 1 - 120 / 420; const e = k * k * (3 - 2 * k); lv.position.lerpVectors(mid, to, e); lv.position.y += Math.sin(k * Math.PI) * .25; lv.scale.setScalar(1.15 - .53 * e); lv.rotation.z = Math.sin(k * Math.PI) * .3; }))
+              .then(() => { lv.visible = false; hang(p, i); C.tone(1200, 0, .1, 'sine', .04); p.ang = 0; setPleat(p.pg, NPL, PL, PD, 0); p.paper.visible = true; p.paper.scale.set(.2, 1, .2); st.tween(180, k => p.paper.scale.set(.2 + .8 * k, 1, .2 + .8 * k)); p.busy = false;
+                if (p.queued != null && st.s === sc && st._fzGo) press(i, p.queued);
+              }); }, 170); }
         setArrow(p, i); }
       else { p.stun = .6; C.sfx.bump(); act(p.mon, 'fall', .8); tg.set(i, '<b style="color:#ff5a5a">¡Al revés!</b>'); setTimeout(() => tg.set(i, prog(p)), 650); st.burst(p.paper.getWorldPosition(V3()), ['#fff', X().COLS[i]], 8, { spd: 2, size: .25 }); } };
     const off = F.pads2(S0.pl, press); await C.banner('Mira la flecha de TU mesa y toca el botón de ese mismo lado<small>6 dobleces = 1 abanico · si fallas, el papel se arruga un momento</small>', 2600); await C.countdown(); st._fzGo = true; const ck = F.clock(D);
     await F.runLoop(st, (t, dt) => { ck.set(t);
-      P.forEach((p, i) => { if (p.stun > 0) { p.stun -= dt; p.paper.rotation.y = Math.sin(t * 40) * .25; p.paper.scale.set(1 - Math.abs(Math.sin(t * 30)) * .12, 1, 1); p.arrow.material.opacity = .4; } else { p.paper.rotation.y = 0; if (!p.busy && p.paper.scale.x < 1 && p.paper.scale.x > .85) p.paper.scale.set(1, 1, 1); p.arrow.material.opacity = 1; }
+      P.forEach((p, i) => { if (p.stun > 0) { p.stun -= dt; p.paper.rotation.y = Math.sin(t * 40) * .25; p.paper.scale.set(1 - Math.abs(Math.sin(t * 30)) * .12, 1, 1); p.arrow.material.opacity = .4; } else { p.paper.rotation.y = 0; if (!p.busy && p.paper.scale.x < 1 && p.paper.scale.x > .85) p.paper.scale.set(1, 1, 1); p.arrow.material.opacity = p.busy && !p.ready ? .25 : 1; }
         const s = 1 + Math.sin(t * 8) * .05; p.arrow.scale.set(s, s, 1); p.arrow.position.x = (seq[p.k] ? 1 : -1) * Math.max(0, Math.sin(t * 8)) * .07;
         if (p.cpu && p.stun <= 0 && !p.busy) { p.acc += dt * p.rate; if (p.acc > 1) { p.acc = 0; press(i, Math.random() < p.err ? 1 - seq[p.k] : seq[p.k]); } } });
       tg.place(); return t >= D; });
@@ -418,14 +430,18 @@ MINI.yukidaruma = { noDress: true, n: 'Muñeco Gigante', e: '⛄', d: 'Jardín n
       for (let k = 0; k < 9; k++) { const l = new TH.Mesh(lumpG, lumpM), v = V3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize(); l.quaternion.setFromUnitVectors(UPV, v); l.position.copy(v.multiplyScalar(.95)); l.scale.set(rnd(.8, 1.4), rnd(.35, .5), rnd(.7, 1.2)); ball.add(l); }
       const ring = mesh(new TH.TorusGeometry(1, .06, 6, 24), Mt(col(i))); ring.rotation.x = Math.PI / 2; g.add(ring);
       const mon = await C.makeMon(S0.pl[i].c, 1); sc.add(mon); P.push({ g, ball, ring, mon, r: .35, vx: 0, vz: 0, ix: 0, iz: 0, cpu: cpu(S0, i), hurt: 0, lx: g.position.x, lz: g.position.z }); }
-    st.look(V3(0, 0, 1), 15, 14); st.camP.copy(st.camT); const tg = F.tags(st, P.map(p => p.g), 'sm');
+    st.look(V3(0, 0, 1), 15, 14); st.camP.copy(st.camT); const tg = F.tags(st, P.map(p => p.g), 'sm fz-fair');
     const off = C.pads(S0.pl, 'stick', (i, dx, dy) => { P[i].ix = dx; P[i].iz = dy; }); await C.countdown(); st._fzGo = true; const ck = F.clock(D);
     await F.runLoop(st, (t, dt) => { ck.set(t);
       P.forEach((p, i) => { if (p.cpu) { const pos = p.g.position; let best = null, bd = 1e9; piles.forEach(m => { const d = m.position.distanceTo(pos); if (d < bd) { bd = d; best = m; } }); let dx = 0, dz = 0; if (best) { dx = best.position.x - pos.x; dz = best.position.z - pos.z; }
           fires.forEach(f => { const ex = pos.x - f.position.x, ez = pos.z - f.position.z, d = Math.hypot(ex, ez); if (d < 2.6 + p.r) { dx += ex / d * 3; dz += ez / d * 3; } }); const l = Math.hypot(dx, dz) || 1; p.ix = dx / l * .8; p.iz = dz / l * .8; }
         const sp = 7 / (1 + p.r * .5); p.vx += (p.ix * sp - p.vx) * Math.min(1, dt * 3); p.vz += (p.iz * sp - p.vz) * Math.min(1, dt * 3);
-        const pos = p.g.position; pos.x += p.vx * dt; pos.z += p.vz * dt; const dd = Math.hypot(pos.x, pos.z); if (dd > R - p.r) { pos.x *= (R - p.r) / dd; pos.z *= (R - p.r) / dd; }
-        const mv = Math.hypot(p.vx, p.vz) * dt; p.ball.rotation.x += p.vz * dt / p.r; p.ball.rotation.z -= p.vx * dt / p.r; p.r += mv * .012; // crece un poquito al rodar
+        const pos = p.g.position, startRadius = Math.hypot(pos.x, pos.z);
+        if (startRadius > R - p.r) { pos.x *= (R - p.r) / startRadius; pos.z *= (R - p.r) / startRadius; }
+        const x0 = pos.x, z0 = pos.z; pos.x += p.vx * dt; pos.z += p.vz * dt; const dd = Math.hypot(pos.x, pos.z); if (dd > R - p.r) { pos.x *= (R - p.r) / dd; pos.z *= (R - p.r) / dd; }
+        // Solo cuenta el tramo propio, ya limitado al jardín y antes de los empujones.
+        const dx = pos.x - x0, dz = pos.z - z0;
+        p.ball.rotation.x += dz / p.r; p.ball.rotation.z -= dx / p.r; p.r += Math.hypot(dx, dz) * .012; // crece un poquito al rodar
         piles.forEach((m, k) => { if (m.visible && !m.userData.go && m.position.distanceTo(V3(pos.x, .12, pos.z)) < p.r + .4) { m.userData.go = 1; p.r += .07; C.tone(900 + p.r * 200, 0, .06, 'sine', .04); st.burst(m.position.clone().setY(.4), ['#ffffff', '#dcecff'], 7, { spd: 1.8, size: .22 });
             st.tween(160, q => m.scale.set(1 - q, 1 - q * .8, 1 - q)).then(() => { m.visible = false; m.scale.set(1, 1, 1); });
             setTimeout(() => { spot(m); m.visible = true; m.userData.go = 0; m.scale.setScalar(.01); st.tween(320, q => { const e = 1 + Math.sin(q * Math.PI) * .25 * (1 - q); m.scale.set(q * e, q * e, q * e); }); }, 2500); } });

@@ -274,18 +274,76 @@ NA.stall = async (A, i, landed) => { const S = A.S, p = S.pl[i], hu = A.human(i)
 // llega a la plaza sin galletas
 NA.noFood = async (A, i) => { const S = A.S, D = S.nara && S.nara.hero; if (D) { D.ctl = 1; D.tgt.tilt = .35; D.tgt.bow = -.1; setTimeout(() => { D.tgt.tilt = 0; D.tgt.bow = 0; D.ctl = 0; }, 1800); }
   if (A.human(i)) await A.banner('<b>Los venaditos te miran con hambre…</b><small>Para el sello hay que traerles galletas shika senbei. Se venden en los 3 puestos más lejanos del parque.</small>', 2600, 'gold'); else await A.sleep(600); };
+// El agradecimiento de la manada: un emblema de ciervo entre hojas de arce.
+// Se dibuja una sola textura durante la reverencia, sin añadir luces ni esperas.
+const shikaMon = (st, mid) => {
+  const TH = T(), cv = document.createElement('canvas');
+  cv.width = cv.height = 384;
+  const g = cv.getContext('2d');
+  if (!g) return () => {};
+  g.translate(192, 192);
+  const disk = (x, y, r, c) => {
+    g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  };
+  const path = (d, c) => { g.fillStyle = c; g.fill(new Path2D(d)); };
+  const glow = g.createRadialGradient(0, 0, 78, 0, 0, 183);
+  glow.addColorStop(0, '#ffd458dc'); glow.addColorStop(1, '#ff912700');
+  disk(0, 0, 184, glow);
+  disk(0, 0, 102, '#9c4216'); disk(0, 0, 99, '#fff4a0');
+  disk(0, 0, 94, '#da831c'); disk(0, 0, 88, '#861b25');
+  disk(0, 0, 82, '#c33724');
+  const ivory = '#fff6c1';
+  for (const side of [-1, 1]) {
+    g.save(); g.scale(side, 1);
+    path('M12 -14 Q19 -37 39 -49 L45 -72 Q51 -69 49 -49 Q64 -51 69 -62 Q72 -40 46 -37 Q34 -36 25 -16Z', ivory);
+    path('M24 -26 Q13 -46 23 -64 L27 -40 L34 -36Z', ivory);
+    path('M23 -6 Q49 -30 76 -23 Q67 9 38 13Z', ivory);
+    path('M36 -1 L64 -16 Q57 2 39 5Z', '#ef8742');
+    path('M0 -24 Q49 -23 40 22 L22 54 L0 64Z', ivory);
+    path('M17 -15 Q47 -8 31 25 L14 44 Q5 14 17 -15Z', '#e69535');
+    disk(23, 13, 7, '#4d1926'); disk(21, 11, 2, '#fff');
+    path('M107 2 L140 8 L133 -12 L153 0 L175 -23 L171 9 L186 10 L165 26 L172 38 L144 32Z', '#da4523');
+    path('M117 6 L157 14 L175 -19 L154 20Z', '#ffdc58');
+    for (const [x,y] of [[118,-57],[144,-30],[116,53]]) {
+      g.save(); g.translate(x,y); path('M0 -18 Q1 -2 12 0 Q1 2 0 18 Q-1 2 -12 0 Q-1 -2 0 -18', ivory); g.restore();
+    }
+    g.restore();
+  }
+  disk(0, 44, 21, ivory); disk(0, 38, 10, '#4d1926');
+  disk(-3, 35, 2, '#fff');
+  const map = new TH.CanvasTexture(cv); map.colorSpace = TH.SRGBColorSpace;
+  const mat = new TH.SpriteMaterial({ map, transparent: true, depthWrite: false, fog: false });
+  const seal = new TH.Sprite(mat), quiet = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  seal.visible = false; st.s.add(seal);
+  const clear = () => {
+    if (!seal.parent) return;
+    seal.parent.remove(seal); mat.dispose(); map.dispose();
+  };
+  st.tween(2470, (_, t) => {
+    if (!seal.parent) return;
+    const rise = ease(Math.min(1, t / .36)), fade = ease(Math.max(0, (t - .76) / .24));
+    seal.visible = true;
+    seal.position.copy(mid); seal.position.y += quiet ? 2.12 : 1.55 + .57 * rise + fade * .22;
+    mat.opacity = Math.min(1, t * 6) * (1 - fade);
+    const size = quiet ? 1.64 : .32 + 1.32 * rise + .05 * Math.sin(t * 12);
+    seal.scale.set(size, size, 1);
+    if (t >= 1) clear();
+  });
+  return clear;
+};
 // cinemática: reverencia del jugador, el venado la devuelve, se come la galleta, los demás se acercan; luego sella el monje (en fiesta.js)
 NA.feed = async (A, i) => { const S = A.S, st = S.st, TH = T(), p = S.pl[i], o = p.obj, D = S.nara && S.nara.hero;
   if (!D || !D.g.parent || !o) { await A.banner('<b>¡Le das la galleta al venado!</b><small>Te hace una reverencia y se la come feliz</small>', 2200, 'gold'); return; }
   const ov = document.getElementById('fzov'); ov && ov.classList.add('cine');
   let skp = false, skR; const skP = new Promise(r => { skR = r; }), SK = {}; const gate = (pr) => Promise.race([pr, skP]).then(v => { if (skp) throw SK; return v; });
-  const skb = document.createElement('button'); skb.className = 'fz-hskip fz-cskip'; skb.textContent = 'Saltar ⏭'; skb.onclick = (e) => { e.stopPropagation(); skp = true; skR(); skb.remove(); }; ov && ov.appendChild(skb);
+  const skb = document.createElement('button'); skb.className = 'fz-hskip fz-cskip'; skb.textContent = 'Saltar'; skb.onclick = (e) => { e.stopPropagation(); skp = true; skR(); skb.remove(); }; ov && ov.appendChild(skb);
   const tw = (ms, f) => gate(st.tween(ms, f)), zz = (ms) => gate(A.sleep(ms));
   const from = o.position.clone(), dp = D.g.position.clone(); D.ctl = 1; const hs = D.s;
   // el venado se acerca de un saltito, de frente al jugador
   const dir = from.clone().sub(dp).setY(0); const L0 = dir.length() || 1; dir.divideScalar(L0); const meet = from.clone().addScaledVector(dir, -1.75); meet.y = dp.y + (from.y - .3 - dp.y) * .5;
   const side = new TH.Vector3(dir.z, 0, -dir.x), mid = from.clone().add(meet).multiplyScalar(.5); { const tg = S.templeObj ? S.templeObj.position.clone().sub(mid) : st.camP.clone().sub(mid).negate(); if (side.dot(tg) > 0) side.negate(); } // la cámara mira hacia el templo: el monje queda al fondo
   const glide = (pos, at, ms) => { const a0 = st.camAt.clone(), p0 = st.camP.clone(); return tw(ms, (k) => { const e = ease(k); st.camAt.lerpVectors(a0, at, e); st.camP.lerpVectors(p0, pos, e); st.camT.copy(st.camP); }); };
+  let clearSeal = null, fam = [];
   const crumbs = []; let pk = null, pkG = null; const hid = S.pl.filter((q, j) => j !== i && q.obj && q.obj.visible).map(q => q.obj); hid.forEach(h => { h.visible = false; }); // los demás no tapan la escena
   const bowD = (on) => { D.tgt.bow = on ? .8 : -.05; const r0 = D.g.rotation.x, r1 = on ? .16 : 0; return st.tween(260, (k) => { D.g.rotation.x = lerp(r0, r1, k); }); };
   try {
@@ -307,15 +365,19 @@ NA.feed = async (A, i) => { const S = A.S, st = S.st, TH = T(), p = S.pl[i], o =
       for (let k = 0; k < 4; k++) { const c = new TH.Mesh(new TH.BoxGeometry(.05, .02, .05), new TH.MeshStandardMaterial({ color: 0xd9a866 })); c.position.copy(mouth()); st.s.add(c); crumbs.push(c); const v = new TH.Vector3(rnd(-1, 1), rnd(.5, 1.4), rnd(-1, 1)); const g0 = meet.y + .02; st.tween(700, (q) => { c.position.addScaledVector(v, .016); v.y -= .05; if (c.position.y < g0) { c.position.y = g0; v.set(0, 0, 0); } }); }
       await zz(330); }
     st.s.remove(pk); pk = null; D.chew = 2.2; D.tgt.bow = .1; D.wag = 3;
-    // 5) corazones y la manada se acerca a saludar
-    const hc = meet.clone().setY(meet.y + 1.4 * hs); for (let k = 0; k < 3; k++) setTimeout(() => S && st.burst(hc.clone(), ['#ff8ab0', '#ffd1e0', '#fff'], 16, { spd: 2.2, size: .42, g: -1.5 }), k * 260);
+    // 5) El emblema sube mientras la cámara abre el plano de familia.
+    clearSeal = shikaMon(st, mid);
+    st.burst(mid.clone().setY(mid.y + 1.7), ['#ffb323', '#ffe788'], 10, { spd: 1.5, size: .18, g: -1 });
     A.tone && [659, 784, 988, 1318].forEach((f, k) => A.tone(f, k * .1, .3, 'triangle', .05));
-    const fam = (S.nara.herd || []).filter(q => q.g.parent && q.g.position.distanceTo(meet) < 7).slice(0, 3); fam.forEach(q => { q.ctl = 1; q.g.rotation.y = Math.atan2(from.x - q.g.position.x, from.z - q.g.position.z); });
+    fam = (S.nara.herd || []).filter(q => q.g.parent && q.g.position.distanceTo(meet) < 7).slice(0, 3); fam.forEach(q => { q.ctl = 1; q.g.rotation.y = Math.atan2(from.x - q.g.position.x, from.z - q.g.position.z); });
     await glide(mid.clone().addScaledVector(side, 5.6).addScaledVector(dir, 1.2).setY(mid.y + 2.6), mid.clone().setY(mid.y + .9), 900);
     for (let k = 0; k < 2; k++) { fam.forEach(q => { q.tgt.bow = .7; }); bowD(1); await zz(440); fam.forEach(q => { q.tgt.bow = 0; }); bowD(0); await zz(380); }
     A.act(o, 'cheer', 1.8); await A.banner('<b>¡Se comió toda la galleta!</b><small>Ahora el monje sella tu goshuin del Tōdai-ji</small>', 1800, 'gold');
-    fam.forEach(q => { q.ctl = 0; });
   } catch (e) { if (e !== SK) throw e; if (pk) st.s.remove(pk); o.userData.lean = 0; }
+  finally {
+    if (clearSeal) clearSeal();
+    fam.forEach(q => { q.tgt.bow = 0; q.ctl = 0; });
+  }
   hid.forEach(h => { h.visible = true; }); D.g.rotation.x = 0; if (pkG) pkG.material.dispose();
   skb.remove(); crumbs.forEach(c => { st.s.remove(c); c.geometry.dispose(); c.material.dispose(); });
   // el venado vuelve a su lugar

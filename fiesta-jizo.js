@@ -146,9 +146,61 @@ const MEC = G.FZ_MECA, U = MEC && MEC.util;
 const jizoTile = () => MEC.emblem('mec-jizo', '#7a0d08', (g, emb) => { emb(() => { g.beginPath(); g.ellipse(128, 176, 58, 50, 0, 0, 7); g.moveTo(186, 104); g.arc(128, 104, 58, 0, Math.PI * 2); }, '#f2efe8', '#c8c2b6', 12);
   g.fillStyle = '#d7261e'; g.beginPath(); g.arc(128, 98, 62, Math.PI, 0); g.closePath(); g.fill(); g.fillRect(64, 92, 128, 14); g.fillStyle = '#ffffff'; g.beginPath(); g.arc(128, 32, 16, 0, 7); g.fill();
   g.fillStyle = '#d7261e'; g.beginPath(); g.moveTo(84, 150); g.lineTo(172, 150); g.lineTo(128, 200); g.closePath(); g.fill(); g.strokeStyle = '#4a4640'; g.lineWidth = 5; [[108, 124], [148, 124]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 9, Math.PI * .15, Math.PI * .85); g.stroke(); }); });
+// Una grulla de papel nace de la nieve del gorro. Los pliegues son rígidos.
+const grulla = st => {
+  const TH = T(), bird = new TH.Group();
+  const paper = new TH.MeshBasicMaterial({ vertexColors: true, side: TH.DoubleSide, toneMapped: false });
+  const fold = faces => {
+    const geo = new TH.BufferGeometry(), xyz = [], rgb = [];
+    for (const [color, ...vertices] of faces) {
+      const ink = new TH.Color(color);
+      for (const v of vertices) { xyz.push(...v); rgb.push(ink.r, ink.g, ink.b); }
+    }
+    geo.setAttribute('position', new TH.Float32BufferAttribute(xyz, 3));
+    geo.setAttribute('color', new TH.Float32BufferAttribute(rgb, 3));
+    const mesh = new TH.Mesh(geo, paper); bird.add(mesh); return mesh;
+  };
+  const tail = [-.84, .38, 0], chest = [.29, .03, 0], neck = [.53, .53, 0], belly = [0, -.17, 0];
+  fold([
+    [0xffdb86, tail, belly, [.03, .05, 0]],
+    [0xfff9df, belly, chest, [0, .17, 0]],
+    [0xffefbd, [.08, .04, 0], chest, neck],
+    [0xe94132, neck, [.46, .4, 0], [.76, .36, 0]]
+  ]);
+  const wings = [1, -1].map(side => {
+    const tip = [-.43, 0, side * .87], hinge = [-.2, 0, 0], crease = [.05, .11, 0];
+    return fold([
+      [0xb3233d, hinge, crease, tip],
+      [0xff5a39, crease, [.24, 0, 0], tip],
+      [0xffc554, [.24, 0, 0], [.3, 0, 0], tip]
+    ]);
+  });
+  bird.visible = false; st.s.add(bird);
+  const start = new TH.Vector3();
+  let age;
+  st.upd.push((t, dt) => {
+    if (!bird.visible) return;
+    const u = (age += dt) / 2.1;
+    if (u >= 1) { bird.visible = false; return; }
+    const beat = Math.sin(6 * Math.PI * u), arc = Math.sin(Math.PI * u);
+    bird.position.copy(start);
+    bird.position.x += 1.55 * u - 1.8 * Math.sin(1.35 * Math.PI * u);
+    bird.position.y += 2.35 + u * 1.5 + .5 * arc - .065 * beat;
+    bird.position.z += .6 * arc;
+    bird.rotation.set(.18, -.36, .15 + .13 * beat);
+    bird.scale.setScalar(Math.min(1, arc * 2.2));
+    wings[0].rotation.x = -.26 - .85 * beat;
+    wings[1].rotation.x = -wings[0].rotation.x;
+  });
+  return origin => {
+    if ((window.KCINE && window.KCINE.off()) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    age = 0; start.copy(origin); bird.visible = true;
+  };
+};
+
 const DEF = {
   names: { jizo: 'Jizō grande' },
-  setup(st, S) { const X = S.mecX; S.mec.hat = S.mec.hat || {}; X.J = {};
+  setup(st, S) { const X = S.mecX; S.mec.hat = S.mec.hat || {}; X.J = {}; X.grulla = grulla(st);
     U.spread(S, 4).forEach(at => { MEC.markTile(S, at, 'jizo', 0xd7261e, jizoTile()); const p = U.besideTile(S, at, 2.2, 1.9, 1.5); if (!p) return; const j = jizo({ cap: null, bib: 0xd7261e }); j.position.copy(p); const n = S.nodes[at]; j.rotation.y = Math.atan2(n.x - p.x, n.z - p.z) * .3; j.scale.setScalar(1.25); st.s.add(j); X.J[at] = { g: j, home: p.clone(), ry: j.rotation.y }; });
     st.upd.push((t) => Object.values(X.J).forEach((J, k) => { const pin = J.g.userData.pin; if (pin) pin.userData.hub.rotation.z = t * 4 + k; if (!J.busy) J.g.userData.head.rotation.z = Math.sin(t * .8 + k) * .04; }));
     this.refresh(S); },
@@ -166,7 +218,7 @@ const DEF = {
     J.busy = 1; st.look(J.g.position.clone().setY(J.g.position.y + 2), 5.5, 2.2, 1.2); A.act(p.obj, 'jump', 1); await A.flowF(i, null, HAT, { dst: J.g, cam: false });
     // la nieve cae de la cabeza y el gorrito se teje de abajo hacia arriba
     const cap = J.g.userData.cap; st.burst(J.g.position.clone().setY(J.g.position.y + 2.5), ['#ffffff', '#e8f0ff'], 30, { spd: 2.5, size: .4 }); U.noise(0, .3, .05, 3000);
-    S.mec.hat[at] = i; this.refresh(S); cap.scale.set(1, .01, 1); for (let k = 0; k < 6; k++) setTimeout(() => U.tone(1200 + k * 90, 0, .05, 'triangle', .03), k * 90);
+    S.mec.hat[at] = i; this.refresh(S); X.grulla(J.g.position); cap.scale.set(1, .01, 1); for (let k = 0; k < 6; k++) setTimeout(() => U.tone(1200 + k * 90, 0, .05, 'triangle', .03), k * 90);
     await st.tween(900, (k) => { cap.scale.set(1 + Math.sin(k * Math.PI) * .1, Math.max(.01, k), 1 + Math.sin(k * Math.PI) * .1); }); st.burst(J.g.position.clone().setY(J.g.position.y + 2.6), [COLS[i], '#d7261e', '#ffffff'], 24, { spd: 2 });
     // el jizō abre los ojos un momentito y hace reverencia
     const hd = J.g.userData.head; await st.tween(700, (k) => { hd.rotation.x = Math.sin(k * Math.PI) * .45; }); U.bell(784, 0, .5, .06); U.bell(1175, .12, .6, .05);

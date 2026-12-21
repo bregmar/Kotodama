@@ -46,7 +46,9 @@ const convert = (src, BONE, want, tgt, tracksOf, fps = 30) => { const TH = T(); 
   const rootW = hipPar ? wq(hipPar, new TH.Quaternion()) : new TH.Quaternion();
   const out = (clipList, name, opt = {}) => { const seq = (Array.isArray(clipList) ? clipList : [clipList]).map(n => src.animations.find(c => c.name === n)).filter(Boolean); if (!seq.length) return null;
     const times = [], Q = {}, H = []; order.forEach(b => Q[b.name] = []); let t0 = 0;
-    for (const c of seq) { const n = Math.max(2, Math.round(c.duration * fps)); for (let i = 0; i <= n; i++) { if (t0 > 0 && i === 0) continue; const t = c.duration * i / n; pose(c, t); times.push(t0 + t);
+    // setTime(duration) reinicia el clip de origen. Muestrear justo antes
+    // conserva la última pose de caída. Los bucles siguen cerrando en cero.
+    for (const c of seq) { const n = Math.max(2, Math.round(c.duration * fps)); for (let i = 0; i <= n; i++) { if (t0 > 0 && i === 0) continue; const t = c.duration * i / n; pose(c, name === 'fall' ? Math.min(t, c.duration - 1e-5) : t); times.push(t0 + t);
         const W = new Map(); for (const b of order) { const s = pairs.find(p => p[1] === b.name); const pw = b.parent && W.get(b.parent) || (b.parent && b.parent.isBone ? null : rootW); let g;
           if (s) { D.copy(wq(sB[s[0]], tmp)).multiply(Rs[s[0]].clone().invert()); D.premultiply(C).multiply(Ci); g = D.clone().multiply(Rt[b.name]); const dk = A.DAMP[b.name]; if (dk != null) g = (pw || rootW).clone().multiply(b.quaternion).slerp(g, dk); } // cabeza grande y panza: solo parte del movimiento (si no, se doblan hasta el piso al correr)
           else g = (pw || rootW).clone().multiply(b.quaternion); // hueso sin pareja: se queda en su pose
@@ -63,13 +65,52 @@ const convert = (src, BONE, want, tgt, tracksOf, fps = 30) => { const TH = T(); 
 // Cada uno es una función del tiempo que da, en ejes del personaje (x = su izquierda, y = arriba, z = al frente),
 // cuánto gira cada hueso respecto a su pose en T, y cuánto sube la cadera (en alturas de cadera).
 const DEG = Math.PI / 180;
+// El gesto arranca y termina con los pies apoyados. Cada rotación está en
+// ejes del personaje, sin modificar escalas ni pistas de manos y dedos.
+const victoria = lado => [1.6, (t, q, piernas) => {
+  const curva = (a, b) => {
+    const x = Math.min(1, Math.max(0, (t - a) / (b - a)));
+    return x * x * (3 - 2 * x);
+  };
+  const pulso = (a, b, c) => curva(a, b) - curva(b, c);
+  const u = curva(.12, .46) - curva(.81, 1.23);
+  const carga = lado ? pulso(.02, .22, .34) + .82 * pulso(.79, .92, 1.16)
+    : pulso(.05, .35, .64) + .64 * pulso(.66, .89, 1.2);
+  const vuelo = lado ? Math.min(1, Math.max(0, (t - .34) / .45)) : 0;
+  const arco = 4 * vuelo * (1 - vuelo);
+  const pose = { hip: .32 * arco, Head: q('x', (.08 * carga - .1 * u)) };
+  for (const [signo, prefijo] of [[1, 'Left'], [-1, 'Right']]) {
+    const arriba = lado === signo;
+    const gesto = arriba ? curva(.2, .52) - curva(.71, 1.13) : u;
+    const hombro = -63 + (arriba ? 92 : 13) * gesto;
+    const codo = -56 + (arriba ? 134 : 84) * gesto;
+    pose[prefijo + 'Arm'] = q('y', -signo * (12 + 16 * gesto) * DEG).multiply(q('z', signo * hombro * DEG));
+    pose[prefijo + 'ForeArm'] = q('y', -signo * (27 + (arriba ? 2 : 81) * gesto) * DEG).multiply(q('z', signo * codo * DEG));
+    const pierna = piernas[prefijo];
+    if (!pierna) continue;
+    const flex = (.45 * carga + arco * (arriba ? .26 : .13));
+    const tibia = Math.asin(Math.min(.72, Math.sin(flex) * pierna.muslo / pierna.tibia));
+    pose[prefijo + 'UpLeg'] = q('x', -flex);
+    pose[prefijo + 'Leg'] = q('x', tibia);
+    pose[prefijo + 'Foot'] = q('x', .15 * arco);
+    pose.hip -= .5 * (pierna.muslo * (1 - Math.cos(flex)) + pierna.tibia * (1 - Math.cos(tibia)));
+  }
+  return pose;
+}];
 const PROC = {
+  triunfoL: victoria(1), triunfoR: victoria(-1), orgullo: victoria(0),
   banzai: [2.4, (t, q) => { const p = Math.sin(Math.PI * t / .8) ** 2, a = (68 + 18 * p) * DEG; return { LeftArm: q('z', a), RightArm: q('z', -a), Head: q('x', -12 * DEG * p), hip: .14 * p }; }],
   fist: [2.4, (t, q) => { const p = (Math.sin(Math.PI * 2 * t / .8 - Math.PI / 2) + 1) / 2; return { RightArm: q('z', -(25 + 65 * p) * DEG), RightForeArm: q('z', -(115 + 45 * p) * DEG), LeftArm: q('z', -62 * DEG), Spine: q('x', -8 * DEG * p), hip: -.04 * p }; }],
-  spin: [1.9, (t, q) => { const k = Math.min(1, t / 1.5), e = k * k * (3 - 2 * k), b = q('y', Math.PI * 2 * e), up = q('z', 25 * DEG); return { Hips: b, LeftArm: b.clone().multiply(q('z', 30 * DEG)), RightArm: b.clone().multiply(q('z', -30 * DEG)), hip: .28 * Math.sin(Math.PI * k) ** 2 }; }],
+  // El pivote de la figura da la vuelta completa en fiesta.js. La cadera solo
+  // marca el salto y los brazos se abren con él, sin torsión en las muñecas.
+  spin: [1.9, (t, q) => {
+    const lift = Math.sin(Math.PI * Math.min(1, t / 1.5)) ** 2;
+    const open = (12 + 18 * lift) * DEG;
+    return { LeftArm: q('z', open), RightArm: q('z', -open), hip: .28 * lift };
+  }],
   dizzy: [2.4, (t, q) => { const w = Math.PI * 2 * t / 1.2, b = q('z', .1 * Math.sin(w)).multiply(q('x', .08 * Math.cos(w))); return { Hips: b, Head: b.clone().multiply(q('z', .28 * Math.sin(w + 1))).multiply(q('x', .15)), LeftArm: b.clone().multiply(q('z', (-66 + 10 * Math.sin(w * 2)) * DEG)), RightArm: b.clone().multiply(q('z', (66 + 10 * Math.sin(w * 2 + 1)) * DEG)), hip: -.03 }; }] };
-A.CHEERS = ['cheer', 'banzai', 'fist', 'spin'];
-const procs = (tgt, K3, fps = 30) => { const TH = T(), tB = {}; tgt.traverse(o => { if (o.isBone) tB[o.name] = o; }); if (!tB.Hips || !tB.LeftUpLeg || !tB.LeftArm) return {};
+A.CHEERS = ['triunfoL', 'triunfoR', 'orgullo', 'spin'];
+const procs = (tgt, K3, fps = 30, soloVictoria = false) => { const TH = T(), tB = {}; tgt.traverse(o => { if (o.isBone) tB[o.name] = o; }); if (!tB.Hips || !tB.LeftUpLeg || !tB.LeftArm) return {};
   tgt.updateMatrixWorld(true); const Rt = {}, order = []; tgt.traverse(o => { if (o.isBone) { order.push(o); Rt[o.name] = o.getWorldQuaternion(new TH.Quaternion()); } });
   const wp = (o) => o.getWorldPosition(new TH.Vector3()), Pt = wp(tB.Hips), hipH = Math.max(.01, Pt.y - tgt.getWorldPosition(new TH.Vector3()).y);
   const left = wp(tB.LeftUpLeg).sub(wp(tB.RightUpLeg)); left.y = 0; left.normalize(); const up = new TH.Vector3(0, 1, 0), fwd = left.clone().cross(up).normalize();
@@ -79,8 +120,17 @@ const procs = (tgt, K3, fps = 30) => { const TH = T(), tB = {}; tgt.traverse(o =
   // ¿qué tan caídos están los brazos en su pose de reposo? (los ángulos de PROC son desde la horizontal)
   const elev = (a, b) => { const d = wp(tB[b]).sub(wp(tB[a])).normalize(); return Math.asin(Math.max(-1, Math.min(1, d.y))); }, eL = elev('LeftArm', 'LeftForeArm'), eR = elev('RightArm', 'RightForeArm');
   const fix = { LeftArm: q('z', -eL), LeftForeArm: q('z', -eL), RightArm: q('z', eR), RightForeArm: q('z', eR) };
-  for (const [name, [dur, fn]] of Object.entries(PROC)) { const n = Math.round(dur * fps), times = [], Q = {}, H = []; order.forEach(b => Q[b.name] = []);
-    for (let i = 0; i <= n; i++) { const t = dur * i / n; times.push(t); const P = fn(t, q), W = new Map(); for (const k in fix) if (P[k]) P[k] = P[k].clone().multiply(fix[k]);
+  const piernas = {};
+  for (const lado of ['Left', 'Right']) {
+    const a = tB[lado + 'UpLeg'], b = tB[lado + 'Leg'], c = tB[lado + 'Foot'];
+    if (a && b && c) piernas[lado] = {
+      muslo: wp(a).distanceTo(wp(b)) / hipH, tibia: Math.max(.01, wp(b).distanceTo(wp(c)) / hipH)
+    };
+  }
+  for (const [name, [dur, fn]] of Object.entries(PROC)) {
+    if (soloVictoria && (name === "spin" || !A.CHEERS.includes(name))) continue;
+    const n = Math.round(dur * fps), times = [], Q = {}, H = []; order.forEach(b => Q[b.name] = []);
+    for (let i = 0; i <= n; i++) { const t = dur * i / n; times.push(t); const P = fn(t, q, piernas), W = new Map(); for (const k in fix) if (P[k]) P[k] = P[k].clone().multiply(fix[k]);
       for (const b of order) { const pw = b.parent && W.get(b.parent) || rootW; let g; const d = P[b.name];
         if (d) g = F.clone().multiply(d).multiply(Fi).multiply(Rt[b.name]); else g = pw.clone().multiply(b.quaternion);
         W.set(b, g); const l = pw.clone().invert().multiply(g); Q[b.name].push(l.x, l.y, l.z, l.w); }
@@ -148,8 +198,16 @@ A.clearHead = (root, clips) => { const TH = T(), B = {}; root.traverse(o => { if
         ua.parent.getWorldQuaternion(PQ); Q.setFromAxisAngle(ax, sm[k] * Math.PI / 180).multiply(PQ.clone().multiply(ua.quaternion)); PQ.invert().multiply(Q).toArray(out, k * 4); } }
     tr.values = out; }
   mx.stopAllAction(); mx.uncacheRoot(root); keep.forEach(([b, p, q, s]) => { b.position.copy(p); b.quaternion.copy(q); b.scale.copy(s); }); root.updateMatrixWorld(true); return fixed; };
-A.apply = async (gl, k) => { if (!A.on || A.skip.includes(k) || !gl || !gl.animations.length) return false;
+A.apply = async (gl, k) => { if (!A.on || !gl || !gl.animations.length) return false;
   const any = gl.animations[0], qt = any.tracks.find(t => /quaternion$/.test(t.name)), vt = any.tracks.find(t => /position$/.test(t.name)); if (!qt || !vt) return false;
+  if (A.skip.includes(k)) {
+    if (k === 'monje' || k === 'buda') {
+      const cache = A._victorias || (A._victorias = new Map());
+      if (!cache.has(k)) cache.set(k, Object.values(procs(gl.scene, { QT: qt.constructor, VT: vt.constructor, Clip: any.constructor }, 30, true)));
+      gl.animations = gl.animations.concat(cache.get(k));
+    }
+    return false;
+  }
   // Rapidez (2026-12-19): las animaciones adaptadas a cada personaje salen iguales siempre; se adaptan una vez y se reusan
   const MK = k + '|' + gl.animations.map(c => c.name).join(), RM = A._memo || (A._memo = new Map()), hit = RM.get(MK);
   if (hit) { gl.animations = gl.animations.filter(c => !hit[c.name]).concat(Object.values(hit)); gl.cc0 = true; return true; }

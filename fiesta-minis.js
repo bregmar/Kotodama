@@ -15,7 +15,42 @@ const clock = (secs) => { const el = document.createElement('div'); el.className
 const tags = (st, objs, cls = '') => { const box = document.createElement('div'); box.className = 'fz-tags'; document.getElementById('fzov').appendChild(box);
   const els = objs.map((o, i) => { const e = document.createElement('div'); e.className = 'fz-tag ' + cls; e.style.setProperty('--c', X().COLS[i]); box.appendChild(e); return e; });
   const v = new (T().Vector3)(), v2 = new (T().Vector3)();
-  return { set: (i, html) => { els[i].innerHTML = html; }, place: (cam, vp) => { objs.forEach((o, i) => { if (!o) return; o.getWorldPosition(v); v.y += o.userData.tagY || 2.4; v.project(Array.isArray(cam) ? cam[i] : (cam || st.cam)); const r = st.r.domElement.getBoundingClientRect(); const W = vp ? vp[i] : [0, 0, 1, 1];
+  // Los porcentajes, tiempos, alturas y conteos de turnos no son puntos.
+  const juego = G.FZ_CURM;
+  const tipo = juego && Object.keys(MINI).find(k => MINI[k] === juego);
+  const duelo = juego && Object.keys(G.FZ_DUEL || {}).find(k => G.FZ_DUEL[k] === juego);
+  const acumula = ['pesca', 'taiko', 'memoria', 'linternas', 'sumo', 'gomi', 'somen', 'yukigassen', 'bola', 'kasa', 'omikuji', 'kane', 'nubes', 'shinkansen', 'sensu', 'incienso', 'cucharon', 'farolhumo', 'kendama', 'onsen', 'pachinko', 'taru'].includes(tipo)
+    || ['mochi', 'mame', 'sushi', 'hata', 'karuta', 'hane', 'maneki', 'avion', 'kendo', 'kaze', 'otoshi'].includes(duelo);
+  const anterior = [], puntos = [], avisos = [];
+  const set = (i, html) => {
+    if (anterior[i] === html && html != null) return;
+    anterior[i] = html;
+    const el = els[i];
+    el.innerHTML = html;
+    if (!acumula || cls === 'big') return;
+    const texto = el.textContent.trim();
+    const total = texto.match(/^[^0-9+−-]*(\d{1,5})(?:\s*(?:pts?|puntos?))?$/i);
+    const principal = duelo === 'mochi' && el.querySelector('b');
+    const valor = principal ? Number(principal.textContent) : total ? Number(total[1]) : NaN;
+    if (!Number.isFinite(valor)) {
+      el.classList.remove('fz-total');
+      if (avisos[i]) avisos[i].remove();
+      return;
+    }
+    el.classList.add('fz-total');
+    const cambio = valor - (puntos[i] ?? valor);
+    puntos[i] = valor;
+    if (cambio) {
+      if (avisos[i]) avisos[i].remove();
+      const extra = document.createElement('span');
+      extra.className = 'fz-suma' + (cambio < 0 ? ' baja' : '');
+      extra.textContent = (cambio > 0 ? '+' : '−') + Math.abs(cambio);
+      avisos[i] = extra;
+      el.appendChild(extra);
+      extra.addEventListener('animationend', () => extra.remove(), { once: true });
+    }
+  };
+  return { set, place: (cam, vp) => { objs.forEach((o, i) => { if (!o) return; o.getWorldPosition(v); v.y += o.userData.tagY || 2.4; v.project(Array.isArray(cam) ? cam[i] : (cam || st.cam)); const r = st.r.domElement.getBoundingClientRect(); const W = vp ? vp[i] : [0, 0, 1, 1];
       const hw = (els[i].offsetWidth || 0) / 2 + 3, L = r.left + (W[0] + (v.x + 1) / 2 * W[2]) * r.width; els[i].style.left = Math.max(hw, Math.min(innerWidth - hw, L)) + 'px'; /* que el letrero no se salga de la pantalla */ els[i].style.top = (r.top + (1 - (W[1] + (v.y + 1) / 2 * W[3])) * r.height) + 'px'; els[i]._x = Math.max(hw, Math.min(innerWidth - hw, L)); els[i]._y = parseFloat(els[i].style.top); els[i]._w = hw * 2;
         // silueta del jugador en pantalla (de la cabeza a los pies) para que ningún letrero tape a otro
         els[i]._b = null; if (!vp && (o.userData.tagY == null || o.userData.tagY > .5) && !/fz-tfoot|fz-tmid/.test(cls)) { o.getWorldPosition(v2); v2.project(Array.isArray(cam) ? cam[i] : (cam || st.cam)); const fy = r.top + (1 - (v2.y + 1) / 2) * r.height, ty = els[i]._y; if (fy > ty) els[i]._b = { x: L, top: ty, bot: fy, w: Math.max(26, (fy - ty) * .6) }; } });
@@ -93,18 +128,79 @@ MINI.daruma = { n: 'Infla el Daruma', e: '🔴', d: 'Toca tu botón lo más ráp
       else { pump.add(mesh(new TH.CylinderGeometry(.16, .2, 1.1, 12), M(0x3d4a5c, { metalness: .3 }), 0, .55, 0)); rod.add(mesh(new TH.CylinderGeometry(.04, .04, .6, 8), M(0xbbbbbb, { metalness: .6 }), 0, .3, 0)); rod.add(mesh(new TH.BoxGeometry(.6, .1, .1), M(0x222222), 0, .6, 0)); }
       pump.add(rod);
       const mon = await C.makeMon(S0.pl[i].c, 1.25); mon.position.set(.95, 0, 1.75); mon.rotation.y = Math.PI; g.add(mon);
-      P.push({ g, dar, cloth, rod, mon, taps: 0, acc: 0, cpu: G.FZ_CPU(S0.pl[i]), rate: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'f', rnd(6.3, 8.6)) }); }
+      P.push({ g, dar, cloth, rod, pump, mon, taps: 0, acc: 0, cpu: G.FZ_CPU(S0.pl[i]), rate: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'f', rnd(6.3, 8.6)) }); }
     if (grid2(st, n)) G.FZ_TERRACE(sc, G.FZ_TERRACE.back(P.map(p => p.g)), { yb: 2.2 }); const cv = camFor(st, n, W, 3.2); const view0 = () => grid2(st, n) ? st.look(new TH.Vector3(0, 2.3, .2), cv.d, cv.h + 2.6) : PA ? st.look(new TH.Vector3(0, 1.9, 0), cv.d + .6, cv.h * .5) : st.look(new TH.Vector3(0, 1, 0), cv.d, cv.h); view0(); st.camP.copy(st.camT);
     const tap = (i) => { const p = P[i]; if (p.lock) return; p.taps++; p.rod.position.y = .75; p.mon.userData.hitK = .5; p.mon.userData.lean = .25; p.cloth.scale.y = .35 + Math.min(.4, p.taps * .006); if (Math.random() < .4) C.tone(220 + rnd(0, 60), 0, .08, 'triangle', .03, 140); };
     const off = C.pads(S0.pl, 'tap', tap); await C.countdown(); const D = 10, ck = clock(D); // ritmo: antes 8
     await runLoop(st, (t, dt) => { ck.set(t); P.forEach((p, i) => { if (p.cpu) { p.acc += dt * p.rate; while (p.acc > 1) { p.acc -= 1; tap(i); } } p.rod.position.y += (1.1 - p.rod.position.y) * Math.min(1, dt * 14); p.mon.userData.lean *= Math.pow(.02, dt); p.cloth.rotation.y += dt * p.taps * .01; }); return t >= D; });
     P.forEach(p => p.lock = true); off(); ck.rm(); await C.banner('¡Alto! Veamos los darumas…', 1300);
     const order = rankBy(n, i => P[i].taps), tg = tags(st, P.map(p => p.dar), 'big');
-    for (const i of order.slice().reverse()) { const p = P[i], pct = Math.round(Math.min(130, p.taps / 72 * 100)); st.look(p.g.position.clone().setY(p.g.position.y + 1.4), 5.5, 2.2); await sleep(500);
-      await st.tween(400, (k) => { p.cloth.position.y = .5 + k * 4; p.cloth.material.opacity = 1 - k; p.cloth.material.transparent = true; });
-      drum(1500); await st.tween(1500, (k) => { const s = .35 + (pct / 100) * k * .9; p.dar.scale.set(s, Math.max(.12, s * k + .12 * (1 - k)), s); p.dar.rotation.z = Math.sin(k * 40) * .05 * k; tg.set(i, Math.round(pct * k) + '%'); tg.place(); });
-      p.dar.userData.tagY = 1.6 + pct / 100 * 2; tg.place(); C.sfx.hit(); st.burst(p.dar.position.clone().add(p.g.position).setY(p.g.position.y + 2), [C.COLS[i], '#fff', '#ffd45a'], 30, { spd: 5 }); p.mon.userData.hitK = 1; if (pct >= 100) { C.sfx.fan(); st.confetti(p.g.position.clone().setY(p.g.position.y + 3), 50); } await sleep(700); }
-    view0(); tg.place(); await sleep(1200); tg.rm(); return order;
+    // La talla se limita para que el daruma quepa en cámara. La puntuación no.
+    const resultado = (toques, pct) =>
+      `<span style="display:grid;text-align:center;line-height:1.12;font-variant-numeric:tabular-nums;color:#291d41">` +
+      `<b style="font-size:.86em">${toques}</b><span style="font-size:.55em">${toques === 1 ? 'toque' : 'toques'}</span>` +
+      `<span style="margin-top:3px;border-radius:1em;background:#30234b;color:#ffe6a6;font-size:.55em;padding:2px 5px">${pct}%</span></span>`;
+    const suave = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // La mirada viaja con la cámara, también al pasar de un extremo al otro.
+    const viajar = (ms, destino) => {
+      const desde = st.camP.clone(), foco = st.camAt.clone();
+      destino();
+      const hasta = st.camT.clone(), meta = st.camAt.clone();
+      return st.tween(ms, k => {
+        st.camAt.lerpVectors(foco, meta, k);
+        st.camP.lerpVectors(desde, hasta, k);
+        st.camT.copy(st.camP);
+      });
+    };
+    for (const i of order.slice().reverse()) {
+      const p = P[i], pct = Math.round(Math.min(130, p.taps / 72 * 100));
+      const final = .35 + pct * .009;
+      const foco = p.g.position.clone().setY(1.45);
+      if (!suave) await viajar(550, () => st.look(foco, 5.3, 1.9, -.95));
+      p.cloth.material.transparent = true;
+      await st.tween(400, k => {
+        p.pump.position.y = .5 - .4 * k;
+        p.rod.position.y = 1.1 - .6 * k;
+        p.cloth.position.y = .5 + (suave ? 0 : k * 4);
+        p.cloth.material.opacity = 1 - k;
+      });
+      p.cloth.visible = false;
+      const inicio = st.camP.clone();
+      drum(1500);
+      let anterior = -1;
+      await st.tween(1500, k => {
+        const aire = suave ? k : k + .038 * Math.sin(6 * Math.PI * k) * Math.sin(Math.PI * k);
+        const s = .35 + (final - .35) * aire;
+        p.dar.scale.set(s, .12 + (s - .12) * aire, s);
+        p.dar.rotation.z = suave ? 0 : .045 * Math.sin(8 * Math.PI * k) * Math.sin(Math.PI * k);
+        if (!suave) {
+          st.camAt.y = 1.45 + .55 * k;
+          st.camP.set(inicio.x + .65 * k, inicio.y - .15 * k, inicio.z + .95 * k);
+          st.camT.copy(st.camP);
+        }
+        p.dar.userData.tagY = .85 + 1.5 * p.dar.scale.y;
+        const numero = Math.round(pct * k);
+        if (numero !== anterior) tg.set(i, numero + '%');
+        anterior = numero;
+        tg.place();
+      });
+      tg.set(i, resultado(p.taps, pct));
+      tg.place();
+      C.sfx.hit();
+      const centro = p.g.position.clone().setY(.5 + final);
+      st.burst(centro, [C.COLS[i], '#fff', '#ffd45a'], suave ? 6 : 24, { spd: 4 });
+      p.mon.userData.hitK = 1;
+      if (pct >= 100) {
+        C.sfx.fan();
+        if (!suave) st.confetti(centro.clone().setY(3), 38);
+      }
+      await sleep(700);
+      tg.set(i, '');
+    }
+    if (!suave) await viajar(550, view0);
+    P.forEach((p, i) => tg.set(i, resultado(p.taps, Math.round(Math.min(130, p.taps / 72 * 100)))));
+    tg.place();
+    await sleep(1200); tg.rm(); return order;
   } };
 
 // ===================== 2) El árbol de los darumas =====================
@@ -156,6 +252,11 @@ MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol sal
     const VP = P.map((p, i) => { const [r0, c] = cell[i]; return [c / cols, 1 - (r0 + 1) / rows, 1 / cols, 1 / rows]; });
     st.vpFor = (c) => { const i = S0.pl.findIndex(q => q.c === c); if (i < 0 || !P[i]) return null; const [vx, vy, vw, vh] = VP[i]; return { x: vx, y: 1 - vy - vh, w: vw, h: vh, cam: P[i].cam }; }; const lines = document.createElement('div'); lines.className = 'fz-split'; lines.style.setProperty('--cols', cols); lines.style.setProperty('--rows', rows); lines.innerHTML = P.map((p, i) => `<div style="--c:${C.COLS[i]};grid-row:${cell[i][0] + 1};grid-column:${cell[i][1] + 1}"></div>`).join(''); document.getElementById('fzov').appendChild(lines);
     st.render2 = (r) => { r.getSize(size); r.setScissorTest(true); P.forEach((p, i) => { const [vx, vy, vw, vh] = VP[i], x = vx * size.x, y = vy * size.y, w = vw * size.x, h = vh * size.y; r.setViewport(x, y, w, h); r.setScissor(x, y, w, h); p.cam.aspect = w / h; p.cam.fov = w / h < .8 ? 62 : 50; p.cam.updateProjectionMatrix(); r.render(sc, p.cam); }); r.setScissorTest(false); r.setViewport(0, 0, size.x, size.y); };
+    const marcaRama = p => {
+      const pausa = p.stun > 0 ? 'Pausa · ' : '';
+      const record = p.lv < p.best ? ` · Máx. ${p.best}` : '';
+      return `<b>${pausa}${p.lv}</b><span style="color:#593978">${record}</span>`;
+    };
     const tg = tags(st, P.map(p => p.mon), 'sm'); const hop = (i, s) => { const p = P[i]; if (p.busy > 0 || p.stun > 0 || p.lv >= LV) return; const nl = p.lv + 1, b = p.br[nl - 1][s];
       if (safe[nl] === s) { p.lv = nl; p.side = s; p.busy = .13; C.sfx.hop(); p.mon.userData.hitK = .4; if (p.lv > p.best) { p.best = p.lv; p.bestT = p.t; } }
       else { p.busy = .5; p.stun = 1; C.sfx.bump(); C.tone(500, .05, .5, 'triangle', .05, 120); const b0 = b; b0.userData.fall = 1; p.side = s; p.lv = Math.max(0, p.lv - 1); p.mon.userData.hitK = 1; st.burst(p.g.position.clone().add(new TH.Vector3(s ? 1 : -1, nl * H, 0)), ['#8a5a2b', '#3fae4a'], 14, { spd: 3 }); } };
@@ -166,9 +267,17 @@ MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol sal
         const ty = p.lv * H + .1, tx = p.lv ? (p.side ? 1.15 : -1.15) : 0; p.y += (ty - p.y) * Math.min(1, dt * 16); p.mon.position.set(p.mon.position.x + (tx - p.mon.position.x) * Math.min(1, dt * 16), p.y + Math.max(0, Math.sin(Math.min(1, (.13 - p.busy) / .13) * Math.PI)) * .3 * (p.busy > 0 ? 1 : 0), .35);
         p.br.forEach(row => row.forEach(b => { if (b.userData.fall) { b.userData.fall += dt; b.position.y -= dt * 9 * b.userData.fall; b.rotation.z += dt * 3; if (b.position.y < -5) { b.visible = false; b.userData.fall = 0; } } }));
         if (p.g.userData.dpool) { const L0 = Math.max(1, p.lv - 2); p.g.userData.dpool.forEach((d, j) => { const k = L0 + j; if (k > LV) { d.visible = false; return; } const sd = safe[k]; d.visible = true; d.position.set(sd ? 1.5 : -1.5, k * H + .26, .05); d.rotation.y = sd ? -.35 : .35; }); }
-        p.cam.position.set(p.g.position.x + (p.side ? .6 : -.6), p.y + 2.4, 8.5); p.cam.lookAt(p.g.position.x, p.y + 2.3, 0); if (p.flip) p.cam.rotateZ(Math.PI); tg.set(i, `${p.stun > 0 ? '💫 ' : ''}<b>${p.lv}</b>`); });
+        p.cam.position.set(p.g.position.x + (p.side ? .6 : -.6), p.y + 2.4, 8.5); p.cam.lookAt(p.g.position.x, p.y + 2.3, 0); if (p.flip) p.cam.rotateZ(Math.PI); const marca = marcaRama(p);
+        if (marca !== p.ultimaMarca) { tg.set(i, marca); p.ultimaMarca = marca; } });
       tg.place(P.map(p => p.cam), VP); return t >= D || P.every(p => p.lv >= LV); });
-    off(); ck.rm(); tg.rm(); lines.remove(); await C.banner('⏱ ¡Tiempo!', 1100); st.render2 = null; st.vpFor = null;
+    off(); ck.rm();
+    P.forEach((p, i) => {
+      const empate = p.best > 0 && P.some(q => q !== p && q.best === p.best);
+      tg.set(i, `<b>Máx. ${p.best}</b>${empate ? ' · ' + p.bestT.toFixed(2).replace('.', ',') + ' s' : ''}`);
+    });
+    tg.place(P.map(p => p.cam), VP);
+    await sleep(1100);
+    tg.rm(); lines.remove(); st.render2 = null; st.vpFor = null;
     const order = [...P.keys()].sort((a, b) => P[b].best - P[a].best || P[a].bestT - P[b].bestT);
     const top = P[order[0]]; st.camAt.copy(top.mon.getWorldPosition(new TH.Vector3())); st.camP.copy(st.camAt).add(new TH.Vector3(0, 1.5, 7)); st.camT.copy(st.camP); st.confetti(st.camAt.clone().setY(st.camAt.y + 2), 60); C.sfx.fan(); await sleep(1500);
     return order;
@@ -328,12 +437,26 @@ MINI.buda = { n: 'Los Ojos del Gran Buda', e: '🦊', d: 'Este es el Gran Buda (
     const brake = (i) => { const p = P[i]; if (p.out || p.stone > 0 || p.done != null) return; const v0 = p.v; p.v *= .42; if (p.v < .3) p.v = 0; p.brk = .4;
       if (v0 > .3) { C.tone(260 + v0 * 30, 0, .07, 'triangle', .07); if (v0 > 1.2) st.burst(p.mon.position.clone().setY(.2), ['#d9c9a8', '#ffffff'], 8, { spd: 1.5 }); } };
     // ciclo del Buda: cerrado → aviso (campana) → abierto
-    let state = 'closed', stT = 0, dur = rnd(2.2, 3.5), warnD = 1; const eyeBox = document.createElement('div'); eyeBox.className = 'fz-eyes'; eyeBox.innerHTML = '<b>😌</b><span>Ojos cerrados: ¡avanza!</span>'; document.getElementById('fzov').appendChild(eyeBox);
-    const setEyes = (o) => { eyes.forEach(e => { e.material.map = o ? tOpen : tClosed; e.material.needsUpdate = true; e.scale.setScalar(o ? (DB ? 1.15 : 1.5) : 1); if (DB) e.visible = o; }); eyeBox.className = 'fz-eyes' + (o ? ' open' : ''); eyeBox.innerHTML = o ? '<b>👁️👁️</b><span>¡OJOS ABIERTOS! ¡Quieto!</span>' : '<b>😌</b><span>Ojos cerrados: ¡avanza!</span>'; };
+    let state = 'closed', stT = 0, dur = rnd(2.2, 3.5), warnD = 1; const eyeBox = document.createElement('div'); eyeBox.className = 'fz-eyes';
+    document.getElementById('fzov').appendChild(eyeBox);
+    // Señal visible incluso en silencio. La barra indica cuánto queda para frenar.
+    eyeBox.style.cssText = 'top:18%;overflow:hidden;animation:none;white-space:nowrap;max-width:90vw;font:900 clamp(14px,2vw,20px) system-ui;padding:9px 18px 12px';
+    const aviso = document.createElement('span'), barra = document.createElement('i');
+    barra.style.cssText = 'position:absolute;bottom:0;left:0;width:100%;height:5px;background:#ffe692;transform-origin:left';
+    eyeBox.append(aviso, barra);
+    const indicar = fase => {
+      eyeBox.className = 'fz-eyes ' + fase;
+      eyeBox.style.background = fase === 'warn' ? '#84390c' : fase === 'open' ? '#92213d' : '#10634e';
+      aviso.textContent = fase === 'warn' ? '¡Frena ahora!' : fase === 'open' ? '¡Quieto!' : '¡Avanza!';
+      barra.hidden = fase !== 'warn';
+      barra.style.transform = 'scaleX(1)';
+    };
+    indicar('closed');
+    const setEyes = (o) => { eyes.forEach(e => { e.material.map = o ? tOpen : tClosed; e.material.needsUpdate = true; e.scale.setScalar(o ? (DB ? 1.15 : 1.5) : 1); if (DB) e.visible = o; }); indicar(o ? 'open' : 'closed'); };
     const off = pads2(S0.pl, (i, s) => s ? tap(i) : brake(i), ['✋', '🏃']); await C.countdown(); const D = 50, ck = clock(D); const order = [];
     await runLoop(st, (t, dt) => { ck.set(t); stT += dt;
-      if (state === 'closed' && stT > dur) { state = 'warn'; stT = 0; warnD = [1.2, .8, .45, .28][ri(4)]; chime(.12); foxes.forEach(f => f.eg.material.opacity = .4); }
-      else if (state === 'warn') { if (!eyeBox.classList.contains('warn')) { eyeBox.className = 'fz-eyes warn'; eyeBox.innerHTML = '<b>😳</b><span>¡Se va a despertar!</span>'; } glow.material.opacity = .25 + .25 * Math.sin(t * 30); if (stT > warnD) { state = 'open'; stT = 0; setEyes(true); glow.material.opacity = .7; C.tone(110, 0, 1.2, 'sine', .25); C.tone(165, 0, 1, 'sine', .1); foxes.forEach(f => f.eg.material.opacity = 1); } }
+      if (state === 'closed' && stT > dur) { state = 'warn'; stT = 0; warnD = [1.2, .8, .45, .28][ri(4)]; indicar('warn'); chime(.12); foxes.forEach(f => f.eg.material.opacity = .4); }
+      else if (state === 'warn') { const restante = Math.max(0, 1 - stT / warnD); barra.style.transform = `scaleX(${restante})`; glow.material.opacity = .5 - .3 * restante; if (stT > warnD) { state = 'open'; stT = 0; setEyes(true); glow.material.opacity = .7; C.tone(110, 0, 1.2, 'sine', .25); C.tone(165, 0, 1, 'sine', .1); foxes.forEach(f => f.eg.material.opacity = 1); } }
       else if (state === 'open') { if (stT > .18 && stT < .3) P.forEach((p, i) => { if (!(p.stone > 0) && p.done == null && p.v > .55) catchP(i); }); if (stT > 1.7) { state = 'closed'; stT = 0; dur = rnd(1.6, 3.6); setEyes(false); glow.material.opacity = 0; foxes.forEach(f => f.eg.material.opacity = 0); } }
       P.forEach((p, i) => { if (p.stone > 0) { p.stone -= dt; if (p.stone <= 0 && p.stoned) { p.stoned = false; unStone(i); } return; } if (p.cpu && !p.out && p.done == null) { const danger = state === 'open' || (state === 'warn' && stT > p.react * (1 - p.greed)); if (!danger) { p.acc += dt * rnd(5, 7.5); while (p.acc > 1) { p.acc -= 1; tap(i); } } else if (p.v > .4) { p.bk = (p.bk || 0) + dt * rnd(4, 7); while (p.bk > 1) { p.bk -= 1; brake(i); } } }
         if (p.out) return; p.v *= Math.pow(.3, dt); if (p.v < .05) p.v = 0; p.z -= p.v * dt; p.ph += p.v * dt * 3.2; p.mon.position.set(laneX(i, n, W), Math.abs(Math.sin(p.ph)) * .25 * Math.min(1, p.v / 3), p.z); p.mon.userData.lean = p.brk > 0 ? -.3 : Math.min(.35, p.v * .05); if (p.brk > 0) p.brk -= dt;

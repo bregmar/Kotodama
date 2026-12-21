@@ -38,7 +38,7 @@ const arrowMesh = () => { const TH = T(), g = new TH.Group(); const sh = mesh(ne
 
 SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
   d: 'Yabusame: galopas a caballo junto a 8 tablas de madera. De tu arco sale una línea de puntería hacia la derecha. Toca cuando la línea pase por la tabla (se pone dorada) y la flecha volará en cámara lenta. ¡Al centro rojo es PERFECTO y la tabla se rompe! Las últimas tablas son más chicas y el caballo va más rápido.',
-  how: () => '👆 Toca cuando la línea pase por la tabla',
+  how: () => 'Toca cuando la línea pase por la tabla',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#4fa8ff', '#bfe3ff', '#fff6e0'); st.setScene(sc); sc.fog = new TH.Fog(0xcfe9ff, 60, 210);
     const N = 8, TX = 3.1; // tablas a la derecha de la pista
     // suelo grande (la pista entera queda dentro; nada de montañas en el camino)
@@ -79,7 +79,23 @@ SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
     // marcador
     const hud = document.createElement('div'); hud.style.cssText = 'position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);display:flex;gap:6px;padding:6px 10px;border-radius:16px;background:#fff8eae6;box-shadow:0 4px 12px #0003;z-index:6;pointer-events:none';
     const dots = tgs.map(() => { const d = document.createElement('i'); d.style.cssText = 'width:22px;height:22px;border-radius:50%;border:3px solid #6b4423;background:#f2e2bf;display:block;transition:.2s'; hud.appendChild(d); return d; }); document.getElementById('fzov').appendChild(hud);
-    const mark = (k, c) => { dots[k].style.background = c; dots[k].style.transform = 'scale(1.25)'; setTimeout(() => dots[k].style.transform = '', 250); };
+    const practice = document.querySelector('#fzov .fz-practice');
+    if (practice) {
+      const key = document.createElement('span');
+      key.textContent = 'Antes     ·     Centro     ·     Después';
+      key.style.cssText = 'position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:pre;padding:3px 12px;background:#362042ed;color:#ffefbe;border-radius:10px;font:700 13px system-ui';
+      hud.appendChild(key);
+    }
+    const mark = (k, c, delta) => {
+      if (practice && delta != null) {
+        const d = dots[k], notch = document.createElement('i');
+        d.style.position = 'relative';
+        // A la izquierda, demasiado pronto. A la derecha, demasiado tarde.
+        const x = 50 - Math.max(-1, Math.min(1, delta / 2.2)) * 46;
+        notch.style.cssText = `position:absolute;left:${x}%;top:12%;height:76%;width:3px;transform:translateX(-50%);background:#342039;box-shadow:0 0 0 1px #fff;border-radius:3px`;
+        d.appendChild(notch);
+      }
+      dots[k].style.background = c; dots[k].style.transform = 'scale(1.25)'; setTimeout(() => dots[k].style.transform = '', 250); };
     let zr = 6, v = 0, slow = 0, hits = 0, perf = 0, tt = 0, camK = 0, fly = []; const V = new TH.Vector3();
     const pop = (at, txt, color) => { const s = C.canvasTex(640, 160, (g) => { g.font = '900 92px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 18; g.strokeStyle = '#3b1a00'; g.strokeText(txt, 320, 84); g.fillStyle = color; g.fillText(txt, 320, 84); });
       const sp = new TH.Sprite(new TH.SpriteMaterial({ map: s, transparent: true, depthTest: false })); sp.renderOrder = 10; sp.scale.set(1.7, .42, 1); sp.position.copy(at); sc.add(sp); const t0 = performance.now(); st.fx.push({ obj: sp, upd: (now, dt) => { const k = (now - t0) / 1300; sp.position.y += dt * .8; sp.material.opacity = k < .7 ? 1 : 1 - (k - .7) / .3; return k < 1; } }); };
@@ -92,8 +108,8 @@ SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
       const ar = arrowMesh(); ar.position.copy(from); sc.add(ar); const end = new TH.Vector3(hit ? TX - .05 : TX + 5, hit ? 1.75 + rnd(-.08, .08) : 1.4, t0z); const len = end.x - from.x; slow = .55; camK = 1;
       let a = 0; const step = (dt) => { a += dt * 16 / len; const k = Math.min(1, a); ar.position.lerpVectors(from, end, k); ar.position.y += Math.sin(k * Math.PI) * .18; if (Math.random() < .7) st.burst(ar.position.clone(), ['#ffffff', '#ffe9a0'], 1, { spd: .1, g: 0, size: .18, life: 300 });
         if (k < 1) return true;
-        if (hit) { o.done = true; hits++; if (pf) perf++; mark(tgs.indexOf(o), pf ? '#ffd23a' : '#3cc47c'); C.sfx.hit(); C.tone(pf ? 1046 : 784, 0, .25, 'triangle', .08); if (pf) C.tone(1568, .08, .35, 'sine', .06); breakBoard(o, 0); ar.removeFromParent(); pop(o.g.position.clone().add(new TH.Vector3(-1.3, 2.7, 0)), pf ? '¡PERFECTO!' : '¡Le diste!', pf ? '#ffd23a' : '#9ff59f'); if (pf) st.burst(o.g.position.clone().setY(1.75), ['#ffd23a', '#fff'], 30, { spd: 5 }); }
-        else { ar.position.set(TX + 3.5 + rnd(0, 2), .25, t0z); ar.rotation.z = -.9; if (o) { o.done = true; mark(tgs.indexOf(o), '#ff8a8a'); } pop(new TH.Vector3(TX - 1.3, 2.7, t0z), o ? (dz > 0 ? '¡Muy pronto!' : '¡Muy tarde!') : '¡Ni cerca!', '#ffb0b0'); C.tone(180, 0, .2, 'sine', .07, 120); }
+        if (hit) { o.done = true; hits++; if (pf) perf++; mark(tgs.indexOf(o), pf ? '#ffd23a' : '#3cc47c', dz); C.sfx.hit(); C.tone(pf ? 1046 : 784, 0, .25, 'triangle', .08); if (pf) C.tone(1568, .08, .35, 'sine', .06); breakBoard(o, 0); ar.removeFromParent(); pop(o.g.position.clone().add(new TH.Vector3(-1.3, 2.7, 0)), pf ? '¡PERFECTO!' : '¡Le diste!', pf ? '#ffd23a' : '#9ff59f'); if (pf) st.burst(o.g.position.clone().setY(1.75), ['#ffd23a', '#fff'], 30, { spd: 5 }); }
+        else { ar.position.set(TX + 3.5 + rnd(0, 2), .25, t0z); ar.rotation.z = -.9; if (o) { o.done = true; mark(tgs.indexOf(o), '#ff8a8a', dz); } pop(new TH.Vector3(TX - 1.3, 2.7, t0z), o ? (dz > 0 ? '¡Muy pronto!' : '¡Muy tarde!') : '¡Ni cerca!', '#ffb0b0'); C.tone(180, 0, .2, 'sine', .07, 120); }
         return false; };
       fly.push({ step }); };
     const off = C.pads(S0.pl, 'tap', () => shoot()); const isCpu = S0.pl[0].kind !== 'human';
@@ -105,11 +121,11 @@ SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
       if (Math.random() < dt * 14) st.burst(new TH.Vector3(rnd(-.3, .3), .1, zr + .7), ['#d9b98a', '#c9a676'], 1, { spd: .8, up: .8, g: 3, size: .3, life: 500 });
       // puntería: dorada cuando pasa por una tabla
       const o = tgs.find(o => !o.done && Math.abs(o.z - zr) < 2.2), inW = o && Math.abs(zr - o.z) < .45 * o.s + .25; aimM.color.set(inW ? 0xffd23a : 0xffffff); aimM.opacity = inW ? .95 : .45; aimTip.material.color.set(inW ? 0xffd23a : 0xffffff); aimTip.scale.setScalar(inW ? 1.5 + Math.sin(t * 30) * .15 : 1);
-      tgs.forEach(q => { if (!q.done && zr < q.z - 1.6) { q.done = true; mark(tgs.indexOf(q), '#bbb'); } q.line.material.opacity = q.done ? .25 : .8; });
+      tgs.forEach(q => { if (!q.done && !q.shot && zr < q.z - 1.6) { q.done = true; mark(tgs.indexOf(q), '#bbb'); } q.line.material.opacity = q.done ? .25 : .8; });
       if (isCpu && o && !o.shot && Math.abs(zr - o.z) < .3 && Math.random() < .5) shoot();
       fly = fly.filter(f => { if (f.step) return f.step(dt); f.life -= dt; f.vel.y -= 9.8 * dt; f.m.position.addScaledVector(f.vel, dt); f.m.rotation.x += f.spin.x * dt; f.m.rotation.y += f.spin.y * dt; if (f.m.position.y < .05) { f.m.position.y = .05; f.vel.set(0, 0, 0); f.spin.set(0, 0, 0); } return f.life > 0; });
       sc.children.forEach(c => { if (c.userData.flag) c.rotation.x = Math.sin(t * 3 + c.position.z) * .08; });
       cam(dtR); return zr < ZEND; });
     st._yDone = true; off(); await sleep(300);
-    const r = Math.min(1, (hits + perf * .25) / 7); await C.banner(`🏹 ${hits} de ${N} tablas${perf ? ` · ${perf} ¡perfectas!` : ''}`, 1600); act(mon, hits >= 5 ? 'cheer' : 'idle', 1.5); await sleep(400); hud.remove(); return r; } };
+    const r = Math.min(1, (hits + perf * .25) / 7); await C.banner(`${hits} de ${N} tablas${perf ? ` · ${perf} ¡perfectas!` : ''}`, 1600); act(mon, hits >= 5 ? 'cheer' : 'idle', 1.5); await sleep(400); hud.remove(); return r; } };
 })();

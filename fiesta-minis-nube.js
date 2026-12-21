@@ -165,7 +165,7 @@ MINI.toriicielo = { n: 'Nube Saltarina', e: '⛩️', noFace: true, noDress: tru
       const bb = new TH.Box3().setFromObject(mon); mon.userData.tagY = (bb.max.y - bb.min.y) + .45;
       // estela de su color
       const trail = []; for (let k = 0; k < 10; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: X().COLS[i], transparent: true, opacity: .5 * (1 - k / 10), depthWrite: false, blending: TH.AdditiveBlending })); s.scale.setScalar(.55 - k * .035); sc.add(s); trail.push(s); }
-      const c = cpu(S0, i); P.push({ g, cl, mon, trail, hist: [], y: 1, vy: 0, hold: false, pts: 0, combo: 0, best: 0, gold: 0, cpu: c, skill: c ? G.FZ_K(c, 'g', rnd(.68, .8)) : 0, human: S0.pl[i].kind === 'human' }); }
+      const c = cpu(S0, i); P.push({ g, cl, mon, trail, hist: [], y: 1, vy: 0, hold: false, pts: 0, combo: 0, best: 0, centered: 0, gold: 0, cpu: c, skill: c ? G.FZ_K(c, 'g', rnd(.68, .8)) : 0, human: S0.pl[i].kind === 'human' }); }
     // ---------- misma secuencia de torii para todos (justo) ----------
     const seq = []; { let s = 7.5, y = 1, k = 0; while (s < 150) { const gold = k > 2 && Math.random() < .2, mx = Math.min(1.5, .75 + k * .06); let ny = k === 0 ? 1 : gold ? (y > .95 ? .15 : 1.75) : clamp(y + rnd(-mx, mx), .2, 1.7); if (!gold && Math.abs(ny - y) < .35 && k > 0) ny = clamp(y + (Math.random() < .5 ? -.6 : .6), .2, 1.7);
       if (gold && Math.abs(ny - y) > 1.3) s += 1.4; seq.push({ s, y: ny, gold }); y = ny; s += rnd(4.6, 6) - Math.min(1, k * .03); k++; } }
@@ -177,10 +177,13 @@ MINI.toriicielo = { n: 'Nube Saltarina', e: '⛩️', noFace: true, noDress: tru
     const cue = P.map((p, i) => { const hex = X().COLS[i]; const win = new TH.Mesh(new TH.PlaneGeometry(1.42, 1.5), new TH.MeshBasicMaterial({ map: glowTex(hex), transparent: true, depthWrite: false, blending: TH.AdditiveBlending, side: TH.DoubleSide, fog: false })); win.position.set(0, .52, 0); win.visible = false;
       const beads = []; if (p.human) for (let k = 0; k < 7; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffffff, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); s.scale.setScalar(.34); s.visible = false; sc.add(s); beads.push(s); }
       const chev = new TH.Sprite(new TH.SpriteMaterial({ map: chevTex(hex), transparent: true, depthWrite: false, depthTest: false })); chev.scale.setScalar(.75); chev.renderOrder = 5; chev.visible = false; sc.add(chev);
-      return { win, beads, chev, at: null }; });
+      // Una única marca móvil por jugador. El diámetro vertical indica el tercio central.
+      const diamond = new TH.Mesh(new TH.RingGeometry(.65, 1, 4), new TH.MeshBasicMaterial({ color: 0xffce51, side: TH.DoubleSide, fog: false }));
+      diamond.position.z = .06; win.add(diamond);
+      return { win, beads, chev, diamond, at: null }; });
     const tg = F.tags(st, P.map(p => p.mon), 'sm'); const tagOf = (p) => `<b>${p.pts}</b>${p.combo >= 3 ? ` · racha ${p.combo}` : ''}`; P.forEach((p, i) => tg.set(i, tagOf(p)));
     // ayuda en pantalla al empezar (texto, sin emojis)
-    const hint = document.createElement('div'); hint.className = 'fz-nube-hint'; hint.innerHTML = '<b>Mantén apretado</b> = sube &nbsp;·&nbsp; <b>suelta</b> = baja<br><small>Pasa por la puerta que brilla</small>';
+    const hint = document.createElement('div'); hint.className = 'fz-nube-hint'; hint.innerHTML = '<b>Mantén apretado</b> = sube &nbsp;·&nbsp; <b>suelta</b> = baja<br><small>El rombo central desempata</small>';
     Object.assign(hint.style, { position: 'absolute', left: '50%', transform: 'translateX(-50%)', zIndex: 8, background: 'rgba(20,30,70,.78)', color: '#fff', font: '800 clamp(13px,2vw,20px) system-ui', whiteSpace: 'nowrap', textAlign: 'center', padding: '.4em 1em', borderRadius: '18px', border: '3px solid #fff', pointerEvents: 'none', lineHeight: 1.35, boxShadow: '0 6px 18px #0005', transition: 'opacity .5s' });
     hint.style.top = (Lo.pb.t > 100 ? Lo.pb.t - 6 : 108) + 'px'; document.getElementById('fzov').appendChild(hint);
 
@@ -196,24 +199,26 @@ MINI.toriicielo = { n: 'Nube Saltarina', e: '⛩️', noFace: true, noDress: tru
     await C.countdown(); st._fzGo = true; const ck = F.clock(D); setTimeout(() => { hint.style.opacity = '0'; }, 3000);
     await F.runLoop(st, (t, dt) => { ck.set(t); spd = 3.9 + t * .055; dist += spd * dt;
       P.forEach((p, i) => { if (!p.cpu) p.hold = !!HOLD[i]; else { const nx = seq.find(q => q.s - dist > -.1); if (nx && p.aim !== nx) { p.aim = nx; const ok = Math.random() < p.skill; p.err = ok ? rnd(-.18, .18) : (nx.y > .95 ? -1 : 1) * rnd(.8, 1.1); /* falla hacia donde sí hay espacio */ } const want = nx ? nx.y + (p.err || 0) : 1; p.hold = p.y + p.vy * .3 < want; }
-        p.vy += (p.hold ? 10 : -7.5) * dt; p.vy *= Math.pow(.35, dt); p.vy = clamp(p.vy, -3.4, 3.4); p.y += p.vy * dt; if (p.y < PY0) { p.y = PY0; p.vy = Math.max(0, p.vy) * .3; } if (p.y > PY1) { p.y = PY1; p.vy = Math.min(0, p.vy); } });
-      gates.forEach(gt => { gt.wob = Math.max(0, gt.wob - dt * 2.2); if (gt.done) return; const lx = gt.q.s - dist; if (lx > 0) return; gt.done = true; const p = P[gt.i], L = Lo.lanes[gt.i], dy = p.y - gt.q.y, tol = gt.q.gold ? .45 : .58;
+        p.prevY = p.y; p.vy += (p.hold ? 10 : -7.5) * dt; p.vy *= Math.pow(.35, dt); p.vy = clamp(p.vy, -3.4, 3.4); p.y += p.vy * dt; if (p.y < PY0) { p.y = PY0; p.vy = Math.max(0, p.vy) * .3; } if (p.y > PY1) { p.y = PY1; p.vy = Math.min(0, p.vy); } });
+      gates.forEach(gt => { gt.wob = Math.max(0, gt.wob - dt * 2.2); if (gt.done) return; const lx = gt.q.s - dist; if (lx > 0) return; gt.done = true; const p = P[gt.i], L = Lo.lanes[gt.i], dy = p.y + (p.y - p.prevY) * lx / Math.max(.0001, spd * dt) - gt.q.y, tol = gt.q.gold ? .45 : .58;
         const at = new TH.Vector3(L.px, L.y + gt.q.y + .7, L.z);
-        if (Math.abs(dy) < tol) { const g = gt.q.gold ? 3 : 1; p.pts += g; p.combo++; p.best = Math.max(p.best, p.combo); if (gt.q.gold) p.gold++; gt.wob = .6;
+        if (Math.abs(dy) < tol) { const g = gt.q.gold ? 3 : 1; p.pts += g; const centered = Math.abs(dy) < tol / 3; if (centered) p.centered++; p.combo++; p.best = Math.max(p.best, p.combo); if (gt.q.gold) p.gold++; gt.wob = .6;
           if (gt.q.gold) C.sfx.coin(3); else C.tone(988 + Math.min(6, p.combo) * 60, 0, .14, 'sine', .05); st.burst(at, gt.q.gold ? ['#ffd23a', '#fff4b8', '#fff'] : ['#ff9a8a', '#fff', '#ffe08a'], gt.q.gold ? 20 : 10, { spd: 2.6, size: .3 });
-          G.FZM5.pop(st, at.clone().add(new TH.Vector3(.4, 2.1, .4)), gt.q.gold ? '+3 ¡Dorado!' : '+1', gt.q.gold ? '#ffd23a' : '#ffffff'); }
+          G.FZM5.pop(st, at.clone().add(new TH.Vector3(.4, 2.1, .4)), centered ? '+' + g + ' ¡Centro!' : gt.q.gold ? '+3 ¡Dorado!' : '+1', gt.q.gold ? '#ffd23a' : '#ffffff'); }
         else { p.combo = 0; gt.wob = .35; C.tone(220, 0, .16, 'triangle', .04, 150); G.FZM5.pop(st, at.clone().add(new TH.Vector3(.2, dy > 0 ? -.6 : 1.4, .3)), dy > 0 ? '¡Muy alto!' : '¡Muy bajo!', '#cfd8ff'); }
         tg.set(gt.i, tagOf(p)); });
       // pistas: ventana del siguiente torii, bolitas de luz y flecha
       P.forEach((p, i) => { const L = Lo.lanes[i], cu = cue[i], nx = gates.find(gt => gt.i === i && !gt.done && gt.q.s - dist < L.x1 - L.px - .4);
         if (!nx) { cu.win.visible = false; cu.chev.visible = false; cu.beads.forEach(b => { b.visible = false; }); return; }
-        if (cu.at !== nx) { nx.o.add(cu.win); cu.at = nx; } const al = Math.abs(p.y - nx.q.y) < (nx.q.gold ? .45 : .58); cu.win.visible = true; cu.win.material.opacity = .7 + Math.sin(t * 8) * .25; cu.win.material.color.set(al ? 0x9dffb0 : 0xffffff);
+        if (cu.at !== nx) { nx.o.add(cu.win); cu.at = nx; cu.diamond.scale.setScalar((nx.q.gold ? .45 : .58) / (3 * TS)); }
+        cu.diamond.material.color.set(Math.abs(p.y - nx.q.y) < (nx.q.gold ? .45 : .58) / 3 ? 0x73ffb4 : 0xffc039);
+        const al = Math.abs(p.y - nx.q.y) < (nx.q.gold ? .45 : .58); cu.win.visible = true; cu.win.material.opacity = .7 + Math.sin(t * 8) * .25; cu.win.material.color.set(al ? 0x9dffb0 : 0xffffff);
         const lx = nx.q.s - dist, from = new TH.Vector3(L.px + .5, L.y + p.y + .6, L.z + .2), to = new TH.Vector3(L.px + lx, L.y + nx.q.y + .62 * TS, L.z + .2);
         cu.beads.forEach((b, k) => { const u = (k + 1 + ((t * 2.2) % 1)) / (cu.beads.length + 1); b.visible = lx > .8; b.position.lerpVectors(from, to, u); b.material.color.set(al ? 0x8dff9c : 0xfff3b0); b.material.opacity = .9 * Math.sin(u * Math.PI); });
         const dy = nx.q.y - p.y; cu.chev.visible = p.human && Math.abs(dy) > .3 && lx > .3; if (cu.chev.visible) { const up = dy > 0, b = Math.sin(t * 9) * .1; cu.chev.material.rotation = up ? 0 : Math.PI; cu.chev.position.set(L.px + 1.15, L.y + p.y + .75 + (up ? .25 + b : -.25 - b), L.z + .6); } });
       parUpd(dist, t); place(t); tg.place(); return t >= D; });
     st._fzGo = false; off(); ck.rm(); hint.remove(); cue.forEach(cu => { cu.win.visible = false; cu.chev.visible = false; cu.beads.forEach(b => { b.visible = false; }); });
     await C.banner('¡Aterrizamos!', 1000);
-    const order = F.rankBy(n, i => P[i].pts * 1000 + P[i].best * 10 + P[i].gold); P.forEach((p, i) => tg.set(i, `<b>${p.pts}</b>`)); tg.place();
+    const order = F.rankBy(n, i => ((P[i].pts * 100 + P[i].centered) * 100 + P[i].best) * 100 + P[i].gold); P.forEach((p, i) => tg.set(i, `<b>${p.pts}</b> · Centros ${p.centered}`)); tg.place();
     const w = P[order[0]]; act(w.mon, 'cheer', 3); st.confetti(w.g.position.clone().add(new TH.Vector3(0, 2.4, 0)), 60); C.sfx.fan(); await sleep(1600); tg.rm(); return order; } };
 })();

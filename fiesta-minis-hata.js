@@ -212,10 +212,16 @@ DUEL.hata = { n: '¡Arriba la Roja!', e: '🚩', noDress: true, d: 'Juego clási
     const flash = (i, html) => { tags.set(i, html); tags.place(); clearTimeout(tagT[i]); tagT[i] = setTimeout(() => { tags.set(i, ''); }, 1100); };
     U(() => tags.place());
     // ---- botones: bandera dibujada + nombre; la cruceta del control también sirve (izquierda roja, derecha blanca) ----
-    let want = null, open = false, fake = false, first = -1;
-    const press = (i, s) => { const p = P[i]; if (p.lock) return; const f = p.fl[s]; to(f, 1, 110).then(() => setTimeout(() => to(f, 0, 240), 650));
-      if (!open) { if (fake || want === null) { p.lock = true; const had = p.pts > 0; p.pts = Math.max(0, p.pts - 1); C.sfx.lose(); flash(i, fake ? '¡Te engañó! −1' : '¡Muy pronto! −1'); if (had) sbSet(i, 'down'); act(p.mon, 'fall', .9); } return; }
-      if (s === want) { if (first < 0) { first = i; open = false; } } else { p.lock = true; C.sfx.lose(); flash(i, '¡Color equivocado!'); } };
+    let want = null, open = false, fake = false, first = -1, playing = false, sudden = false;
+    const faults = [0, 0];
+    let rounds = 0, decision = -1;
+    const cpuPress = (i, pick, delay) => {
+      const n = rounds, wasFake = fake;
+      setTimeout(() => { if (n === rounds && (wasFake ? fake : open)) press(i, pick()); }, delay);
+    };
+    const press = (i, s) => { const p = P[i]; if (!playing || p.lock) return; const f = p.fl[s]; to(f, 1, 110).then(() => setTimeout(() => to(f, 0, 240), 650));
+      if (!open) { if (fake || want === null) { p.lock = true; faults[i]++; const had = p.pts > 0; p.pts = Math.max(0, p.pts - 1); C.sfx.lose(); flash(i, (fake ? '¡Amago!' : '¡Muy pronto!') + (had ? ' −1' : ' · Bloqueo')); if (had) sbSet(i, 'down'); act(p.mon, 'fall', .9); } return; }
+      if (s === want) { if (first < 0) { first = i; if (!sudden) open = false; } else if (sudden && first !== i) first = 2; p.lock = true; } else { p.lock = true; C.sfx.lose(); flash(i, '¡Color equivocado!'); } };
     const off = vsPads(S0, [{ t: RED + '<b>ROJA</b>', cls: 'red hf hf-r' }, { t: WHITE + '<b>BLANCA</b>', cls: 'white hf hf-w' }], press);
     const btnsOf = (s) => [...document.querySelectorAll('#fzov .fzv-pad button.' + (s ? 'hf-w' : 'hf-r'))];
     btnsOf(0).forEach(b => { b.dataset.d = 'L'; }); btnsOf(1).forEach(b => { b.dataset.d = 'R'; });
@@ -230,32 +236,46 @@ DUEL.hata = { n: '¡Arriba la Roja!', e: '🚩', noDress: true, d: 'Juego clási
     const SAY = ['Aka age!', 'Shiro age!'], FAKES = ['peek', 'peek', 'high', 'body', 'call', 'both'];
     // amago: la bandera (o el cuerpo) se mueve sin subir del todo; quien toca pierde un punto
     const feint = async (kind, s, lv) => { fake = true; const cpuP = { peek: .12, high: .3, body: .07, call: .16, both: .18 }[kind];
-      P.forEach((p, i) => { if (p.cpu && Math.random() < G.FZ_P(p.cpu, cpuP)) setTimeout(() => press(i, Math.random() < .8 ? s : 1 - s), G.FZ_T(p.cpu, rnd(260, 480))); });
+      P.forEach((p, i) => { if (p.cpu && Math.random() < G.FZ_P(p.cpu, cpuP)) cpuPress(i, () => Math.random() < .8 ? s : 1 - s, G.FZ_T(p.cpu, rnd(260, 480))); });
       if (kind === 'peek') { act(tan, 'wave', .8); await to(TF[s], .36, 200); C.tone(520, 0, .07, 'sine', .05); await sleep(240); await to(TF[s], 0, 240); }
       else if (kind === 'high') { await to(TF[s], .74, 140 - 30 * lv); C.tone(600, 0, .06, 'square', .04); await sleep(130); await to(TF[s], 0, 200); }
       else if (kind === 'body') { act(tan, 'jump', .6); await Promise.all([to(TF[0], .22, 160), to(TF[1], .22, 160)]); await sleep(160); await Promise.all([to(TF[0], 0, 200), to(TF[1], 0, 200)]); }
       else if (kind === 'call') { say(s ? '¡Blan…!' : '¡Ro…!', 'fk'); await to(TF[s], .25, 180); await sleep(380); say('…¡nada!', 'fk'); await to(TF[s], 0, 200); }
       else { await Promise.all([to(TF[0], .5, 170), to(TF[1], .5, 170)]); C.tone(480, 0, .07, 'sine', .05); await sleep(220); await Promise.all([to(TF[0], 0, 220), to(TF[1], 0, 220)]); }
       await sleep(420); fake = false; };
-    let rounds = 0;
-    try { while (P[0].pts < TGT && P[1].pts < TGT && rounds < 70) { rounds++; first = -1; open = false; fake = false; want = null; P.forEach(p => p.lock = false); hush();
+    try { while (P[0].pts < TGT && P[1].pts < TGT && rounds <= 70) {
+      sudden = rounds === 70;
+      if (sudden) {
+        if (P[0].pts !== P[1].pts) break;
+        playing = false; say('Desempate · Sin amagos', 'mp'); await sleep(1400);
+      }
+      rounds++; first = -1; open = false; fake = false; want = null;
+      P.forEach(p => p.lock = false); hush(); playing = true;
       const lv = Math.max(P[0].pts, P[1].pts) / TGT; await sleep(rnd(650, 1500) * (1 - .3 * lv));
-      const s = ri(2), r = Math.random(), fp = rounds <= 2 ? 0 : .3 + .22 * lv;
+      const s = ri(2), r = Math.random(), fp = sudden || rounds <= 2 ? 0 : .3 + .22 * lv;
       if (r < fp) { // ronda de amague (a veces dos seguidos)
         let kinds = FAKES.filter(k => k !== 'high' || lv > .2); await feint(kinds[ri(kinds.length)], ri(2), lv);
         if (lv > .4 && Math.random() < .35) { await sleep(rnd(200, 500)); await feint(kinds[ri(kinds.length)], ri(2), lv); }
         if (Math.random() < .5) { act(tan, 'cheer', 1); say('¡Era broma!', 'fk'); await sleep(650); continue; } // a veces se ríe y se acaba la ronda…
         await sleep(rnd(120, 420)); } // …y a veces sube de verdad justo después del amago
-      want = s; open = true; to(TF[s], 1, 170 - 60 * lv); act(tan, 'jump', .6); say(s ? `${WHITE} ¡<b>BLANCA</b> arriba!` : `${RED} ¡<b class="r">ROJA</b> arriba!`, s ? 'wt' : 'rd'); if (rounds <= 3) cue(s);
+      want = s; open = true; to(TF[s], 1, 170 - 60 * lv); act(tan, 'jump', .6); say(s ? `${WHITE} ¡<b>BLANCA</b> arriba!` : `${RED} ¡<b class="r">ROJA</b> arriba!`, s ? 'wt' : 'rd'); if (sudden || rounds <= 3) cue(s);
       rays.material.color.setHex(s ? 0xffffff : 0xff3040); st.tween(500, (k) => { rays.material.opacity = Math.sin(k * Math.PI) * .9; rays.material.rotation = k * .6; rays.scale.setScalar(4 + k * 2); });
       st.burst(new TH.Vector3(TS[s] * 1.1, 3.6, SZ + .3), s ? ['#fff', '#cfe8ff', '#ffd45a'] : ['#ff4d6d', '#ffd45a', '#fff'], 18, { spd: 3.4 });
       if (K.speak) try { K.speak(SAY[s], 'ja'); } catch (e) { } C.tone(s ? 880 : 660, 0, .1, 'square', .05); C.tone(110, 0, .18, 'sine', .12, 60);
-      P.forEach((p, i) => { if (p.cpu) setTimeout(() => press(i, Math.random() < G.FZ_P(p.cpu, .88) ? s : 1 - s), G.FZ_T(p.cpu, rnd(420, 760) * (1 - .15 * lv))); });
-      await F.runLoop(st, (t) => !open || t > 2.2 - .5 * lv || P.every(p => p.lock)); open = false; await sleep(650); to(TF[s], 0, 300);
+      P.forEach((p, i) => { if (p.cpu) cpuPress(i, () => Math.random() < G.FZ_P(p.cpu, .88) ? s : 1 - s, G.FZ_T(p.cpu, rnd(420, 760) * (1 - .15 * lv))); });
+      await F.runLoop(st, (t) => !open || first >= 0 || t > 2.2 - .5 * lv || P.every(p => p.lock)); open = false; playing = false; await sleep(650); to(TF[s], 0, 300);
+      if (sudden && (first === 2 || first < 0)) {
+        if (P[0].pts !== P[1].pts) break;
+        // La casilla VS exige un ganador. Nunca inventar medio punto.
+        const tied = faults[0] === faults[1];
+        decision = tied ? ri(2) : faults[0] < faults[1] ? 0 : 1;
+        say(tied ? 'Igualdad total · Sorteo' : 'Gana quien se adelantó menos', 'mp');
+        await sleep(1600); break;
+      }
       if (first >= 0) { const p = P[first]; p.pts++; C.sfx.coin(p.pts); act(p.mon, 'jump', .9); st.burst(p.mon.position.clone().setY(2), ['#ffd45a', '#fff', colOf(S0, first)], 16, { spd: 3 }); flash(first, '+1'); sbSet(first, 'up');
         if (p.pts === TGT - 1 && P[1 - first].pts < TGT - 1) { say(`¡A <b>${C.esc(S0.pl[first].name)}</b> le falta uno!`, 'mp'); await sleep(900); } }
       else { say('Nadie…', 'fk'); await sleep(500); }
       await sleep(450); } }
-    finally { off(); sayEl.remove(); sb.remove(); clearTimeout(tagT[0]); clearTimeout(tagT[1]); upd.forEach(f => { const k = st.upd.indexOf(f); if (k >= 0) st.upd.splice(k, 1); }); P.forEach(p => { p.mon.userData.post = null; }); }
-    hush(); if (P[0].pts === P[1].pts) P[ri(2)].pts += .5; const w = P[0].pts > P[1].pts ? 0 : 1; to(P[w].fl[0], 1, 200); to(P[w].fl[1], 1, 200); await winFx(st, P, w); tags.rm(); return end(P); } };
+    finally { playing = false; off(); sayEl.remove(); sb.remove(); clearTimeout(tagT[0]); clearTimeout(tagT[1]); upd.forEach(f => { const k = st.upd.indexOf(f); if (k >= 0) st.upd.splice(k, 1); }); P.forEach(p => { p.mon.userData.post = null; }); }
+    hush(); const w = decision >= 0 ? decision : P[0].pts > P[1].pts ? 0 : 1; to(P[w].fl[0], 1, 200); to(P[w].fl[1], 1, 200); await winFx(st, P, w); tags.rm(); return [w, 1 - w]; } };
 })();

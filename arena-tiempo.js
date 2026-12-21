@@ -14,7 +14,7 @@
 
   const css = `
 .ar-tml{position:absolute;inset:0;z-index:60;touch-action:none;-webkit-tap-highlight-color:transparent}
-.ar-tm{position:absolute;z-index:61;width:0;height:0;pointer-events:none;--c:#ffcf4a;--c2:#ff8a1f}
+.ar-tm{position:absolute;left:50%;top:clamp(120px,40%,calc(100% - 260px));z-index:61;width:0;height:0;pointer-events:none;--c:#ffcf4a;--c2:#ff8a1f}
 .ar-tm.grd{--c:#7fe3ff;--c2:#2f7bff}
 .ar-tm .tm-t,.ar-tm .tm-o{position:absolute;left:0;top:0;width:var(--d,128px);height:var(--d,128px);border-radius:50%;transform:translate(-50%,-50%)}
 .ar-tm .tm-t{background:radial-gradient(circle,#0000 52%,color-mix(in srgb,var(--c2) 30%,#0000) 62%,#0000 64%),radial-gradient(circle,#0b0f2a55 0,#0b0f2a22 60%,#0000 70%);
@@ -22,7 +22,7 @@
 .ar-tm .tm-o{border:6px solid var(--c);box-shadow:0 0 18px color-mix(in srgb,var(--c) 80%,#0000),inset 0 0 14px color-mix(in srgb,var(--c) 60%,#0000);opacity:0;will-change:transform}
 .ar-tm .tm-l{position:absolute;left:0;top:0;transform:translate(-50%,-50%);font-weight:900;font-size:22px;letter-spacing:.5px;color:#fff;white-space:nowrap;
   text-shadow:0 2px 0 color-mix(in srgb,var(--c2) 70%,#000),0 0 10px #0009;animation:tmBeat .5s ease-in-out infinite alternate}
-.ar-tm .tm-h{position:absolute;left:0;top:calc(var(--d,128px)/2 + 18px);transform:translateX(-50%);white-space:nowrap;font-weight:800;font-size:14px;padding:5px 12px;border-radius:999px;
+.ar-tm .tm-h{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 72px);transform:translateX(-50%);width:max-content;max-width:90vw;text-align:center;font-weight:800;font-size:14px;padding:5px 12px;border-radius:999px;
   background:linear-gradient(#1b1440ee,#0d0a26ee);border:1.5px solid color-mix(in srgb,var(--c) 70%,#fff);color:#fff;box-shadow:0 4px 12px #0007}
 .ar-tm.done .tm-o{opacity:0!important;transition:opacity .12s}
 .ar-tm.done .tm-l,.ar-tm.done .tm-h{display:none}
@@ -73,13 +73,11 @@
     else if (q === 'e') { tone(200, 0, .18, 'sine', .12, 140); }
   };
 
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const ring = (o) => new Promise(res => {
     const host = $('.ar-bt'); if (!host) return res(null);
     const kind = o.kind === 'grd' ? 'grd' : 'atk', D = o.ms || 950, PW = o.pw || 110, GW = o.gw || 260, LEAD = 260;
     const el = document.createElement('div'); el.className = 'ar-tm ' + kind;
     // siempre al centro de la arena: la cámara se mueve en los ataques y así el aro nunca salta de lugar
-    el.style.left = innerWidth / 2 + 'px'; el.style.top = clamp(innerHeight * .4, 120, innerHeight - 260) + 'px';
     const n = +(localStorage.kTmN || 0);
     const hint = n < 4 ? (kind === 'grd' ? 'Toca cuando el aro toque el círculo para cubrirte' : 'Toca cuando el aro toque el círculo') : '';
     el.innerHTML = `<div class="tm-t"></div><div class="tm-o"></div><div class="tm-l">${kind === 'grd' ? '¡Cúbrete!' : '¡Ahora!'}</div>${hint ? `<div class="tm-h">${hint}</div>` : ''}`;

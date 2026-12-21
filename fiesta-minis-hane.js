@@ -103,28 +103,90 @@ const paint = async (st, mon, n, faceRot) => { const TH = T(), C = X(), r0 = mon
   (hb || mon).attach(dec); await sleep(350); await st.tween(260, (e) => { mon.rotation.y = faceRot * e; }); };
 
 // ---------- el duelo (misma mecánica) ----------
-DUEL.hane = { n: 'Hanetsuki', e: '🏸', get noDress() { return S3on(); }, d: 'El volante va y viene. Toca cuando llegue cerca de ti para devolverlo; cada vez va más rápido. Si fallas, ¡te pintan la cara con tinta! Gana quien haga 3 puntos.', how: () => '👆 Toca cuando llegue',
+DUEL.hane = { n: 'Hanetsuki', e: '🏸', get noDress() { return S3on(); }, d: 'El volante va y viene. Toca cuando llegue cerca de ti para devolverlo; cada vez va más rápido. Si fallas, ¡te pintan la cara con tinta! Gana quien haga 3 puntos.', how: () => 'Toca cuando llegue',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#8fc8ff', '#e2f1ff', '#fff3dc'); st.setScene(sc); F.floor(sc, 0xcfc6b4, 80); scene(st, sc);
     const D = 3, P = []; for (let i = 0; i < 2; i++) { const mon = await C.makeMon(S0.pl[i].c, 1.35); const x = i ? D : -D, ry = i ? -PI / 2 + .55 : PI / 2 - .55; mon.position.set(x, 0, 0); mon.rotation.y = ry; sc.add(mon);
       const pad = hagoita(col(i)); sc.add(pad); const hand = bone(mon, i ? /^lefthand$/i : /^righthand$/i); P.push({ mon, x, ry, pts: 0, ink: 0, cpu: G.FZ_CPU(S0.pl[i]), pad, hand, sw: 0 }); }
-    st.look(new TH.Vector3(0, 1.1, 0), 6.8, 2.4); st.camP.copy(st.camT);
-    const hv = new TH.Vector3(); st.upd.push((t, dt) => { if (st.s !== sc) return; P.forEach((p, i) => { p.sw = Math.max(0, p.sw - dt * 4); const dir = i ? -1 : 1; if (p.hand) p.hand.getWorldPosition(hv); else hv.set(p.x + dir * .35, .9, .25);
-        p.pad.position.copy(hv); p.pad.position.x += dir * .08; p.pad.position.y -= .06; const sw = Math.sin(p.sw * PI); p.pad.rotation.set(0, dir * -.4, dir * (-.35 - sw * 1.6)); }); });
+    const focus = new TH.Vector3(0, 1.22, 0);
+    let aspect = 0;
+    const frame = () => {
+      if (aspect === st.cam.aspect) return;
+      aspect = st.cam.aspect;
+      const width = aspect * Math.tan(st.cam.fov * PI / 360) * (st.portrait ? 1.3 : 1);
+      st.look(focus, Math.max(6.8, 4.16 / width), 2.4); st.camP.copy(st.camT);
+    };
+    frame();
+    const hv = new TH.Vector3(); st.upd.push((t, dt) => { if (st.s !== sc) return; frame(); P.forEach((p, i) => { p.sw = Math.max(0, p.sw - dt * 4); const dir = i ? -1 : 1; if (p.hand) p.hand.getWorldPosition(hv); else hv.set(p.x + dir * .35, .9, .25);
+        p.pad.position.copy(hv); p.pad.position.x += dir * .08; p.pad.position.y -= .06; const sw = Math.sin(p.sw * PI);
+        p.pad.rotation.set(0, dir * -.4, dir * (-.35 - sw * 1.18)); }); });
     const sh = shuttle(); sc.add(sh); const trail = []; for (let k = 0; k < 9; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: [0xff4d6d, 0xffd45a, 0x3dd6ff][k % 3], transparent: true, depthWrite: false, blending: TH.AdditiveBlending, opacity: .5 * (1 - k / 9) })); s.scale.setScalar(.32 * (1 - k / 12)); sc.add(s); trail.push(s); }
-    const hist = []; const ring = (at, c) => { const r = new TH.Mesh(new TH.TorusGeometry(.2, .03, 6, 24), new TH.MeshBasicMaterial({ color: c, transparent: true })); r.position.copy(at); r.rotation.y = PI / 2; sc.add(r); const t0 = performance.now(); st.fx.push({ obj: r, upd: (now) => { const k = (now - t0) / 350; r.scale.setScalar(1 + k * 4); r.material.opacity = 1 - k; return k < 1; } }); };
+    const ring = (at, c) => { const r = new TH.Mesh(new TH.TorusGeometry(.2, .03, 6, 24), new TH.MeshBasicMaterial({ color: c, transparent: true, depthWrite: false })); r.position.copy(at); r.quaternion.copy(st.cam.quaternion); sc.add(r); const t0 = performance.now(); st.fx.push({ obj: r, upd: (now) => { const k = (now - t0) / 350; r.scale.setScalar(.6 + 2.4 * k * (2 - k)); r.material.opacity = (1 - k) ** 2; return k < 1; } }); };
     const tg = F.tags(st, P.map(p => p.mon), 'sm'); const show = () => { tg.set(0, '★'.repeat(P[0].pts) || '·'); tg.set(1, '★'.repeat(P[1].pts) || '·'); tg.place(); }; show();
     let to = 1, k = 0, dur = 1.6, hit = [false, false], rally = 0;
-    const tap = (i) => { if (i !== to || hit[i]) return; if (k > .72) { hit[i] = true; P[i].sw = 1; C.sfx.hit(); act(P[i].mon, 'jump', .8); ring(sh.position.clone(), col(i)); st.burst(sh.position.clone(), [0xffffff, col(i), 0xffd45a], 14, { spd: 4, size: .3, life: 450 }); if (G.FZM5 && rally >= 3) G.FZM5.pop(st, sh.position.clone().setY(sh.position.y + .6), rally >= 8 ? '¡PAN!!' : '¡PAN!', '#ffd23a'); } else { hit[i] = 'x'; P[i].sw = 1; } };
+    // La pulsación reserva el golpe. La semilla termina el arco antes
+    // de devolverla, incluso si se pulsó al principio de la ventana.
+    let playing = false;
+    const tap = i => {
+      if (!playing || i !== to || hit[i]) return;
+      hit[i] = k > .72 ? true : 'x';
+      if (hit[i] === 'x') P[i].sw = 1;
+    };
     const off = C.pads(S0.pl, 'tap', tap); await C.countdown();
-    const last = new TH.Vector3();
-    while (P[0].pts < 3 && P[1].pts < 3) { hit = [false, false]; k = 0; P[to].miss = Math.random() > .97 - (1.6 - dur) * .45; const from = to ? -2.4 : 2.4, dest = to ? 2.4 : -2.4; const lag = rnd(.04, .2);
-      await F.runLoop(st, (t, dt) => { k = Math.min(1, t / dur); last.copy(sh.position); sh.position.set(from + (dest - from) * k, 1.3 + Math.sin(k * PI) * 2.2, 0); sh.lookAt(sh.position.clone().multiplyScalar(2).sub(last)); sh.rotateZ(t * 9);
-        hist.unshift(sh.position.clone()); hist.length = Math.min(hist.length, 18); trail.forEach((s, j) => { const h = hist[Math.min(hist.length - 1, j * 2)]; if (h) s.position.copy(h); s.material.opacity = (.55 - j * .05) * Math.min(1, (1.6 - dur) * 1.4 + .4); });
-        if (P[to].cpu && !hit[to] && k > .78 + lag && !P[to].miss) tap(to); return k >= 1 || hit[to] === true; });
-      if (hit[to] === true) { to = 1 - to; rally++; dur = Math.max(.65, dur * .9); C.tone(880 + rally * 30, 0, .06, 'sine', .06); }
-      else { const l = to; P[1 - l].pts++; P[l].ink++; rally = 0; C.sfx.lose(); hist.length = 0; trail.forEach(s => s.material.opacity = 0);
+    const start = new TH.Vector3(), end = new TH.Vector3(), ahead = new TH.Vector3();
+    // Apuntar al plano de la pala en el instante de contacto, aun antes
+    // de pulsar. Una entrada tardía no debe desviar de golpe el volante.
+    P.forEach((p, i) => {
+      const dir = i ? -1 : 1;
+      p.pad.rotation.set(0, dir * -.4, dir * -.94);
+      p.contact = new TH.Vector3(0, .44, .12).applyQuaternion(p.pad.quaternion);
+      p.pad.rotation.z = dir * -.35;
+    });
+    const contact = (p, point) => point.copy(p.pad.position).add(p.contact);
+    const arc = (point, u) => {
+      point.lerpVectors(start, end, u);
+      point.y += Math.sin(u * PI) * 2.2;
+    };
+    while (P[0].pts < 3 && P[1].pts < 3) {
+      hit = [false, false]; k = 0; playing = true;
+      const player = P[to], lag = rnd(.04, .2);
+      player.miss = Math.random() > .97 - (1.6 - dur) * .45;
+      if (rally) start.copy(sh.position);
+      else P[1 - to].pad.localToWorld(start.set(0, .44, .12));
+      await F.runLoop(st, t => {
+        k = Math.min(1, t / dur);
+        if (player.cpu && !hit[to] && k > .78 + lag && !player.miss) tap(to);
+        // La pala se prepara en los últimos 125 ms. Al dar en el blanco
+        // su giro continúa desde el mismo ángulo durante el seguimiento.
+        if (hit[to] === true) {
+          const load = Math.max(0, 1 - (dur - t) / .125);
+          player.pad.rotation.z = (to ? 1 : -1) * (.35 + .59 * Math.min(1, load) ** 2);
+        }
+        contact(player, end);
+        arc(sh.position, k);
+        arc(ahead, k + .002); sh.lookAt(ahead); sh.rotateZ(t * 9);
+        // Muestreo en segundos, independiente de la frecuencia de pantalla.
+        trail.forEach((s, j) => {
+          const u = k - .024 * (j + 1) / dur;
+          s.visible = u > 0;
+          if (!s.visible) return;
+          arc(s.position, u);
+          s.material.opacity = (.55 - j * .05) * Math.min(1, (1.6 - dur) * 1.4 + .4);
+        });
+        return k >= 1;
+      });
+      playing = false;
+      if (hit[to] === true) {
+        player.sw = 5 / 6;
+        C.sfx.hit(); act(player.mon, 'jump', .8);
+        ring(sh.position, col(to));
+        st.burst(sh.position, [0xffffff, col(to), 0xffd45a], 12, { spd: 3.2, size: .24, life: 340 });
+        if (G.FZM5 && rally >= 3) G.FZM5.pop(st, sh.position.clone().setY(sh.position.y + .6), rally >= 8 ? '¡PAN!!' : '¡PAN!', '#ffd23a');
+        to = 1 - to; rally++; dur = Math.max(.65, dur * .9);
+        C.tone(880 + rally * 30, 0, .06, 'sine', .06);
+      }
+      else { const l = to; P[1 - l].pts++; P[l].ink++; rally = 0; C.sfx.lose(); trail.forEach(s => s.visible = false);
         // el volante cae al tapete junto al que falló
         const y0 = sh.position.y; await st.tween(300, (e) => { sh.position.y = Math.max(.12, y0 * (1 - e)); }); act(P[1 - l].mon, 'cheer', 1.2);
-        show(); const bn = C.banner(`¡Punto para ${X().esc(S0.pl[1 - l].name)}! ✒️ Tinta para ${X().esc(S0.pl[l].name)}`, 1500); await paint(st, P[l].mon, P[l].ink, P[l].ry); await bn; dur = 1.6; to = l; } }
+        show(); const bn = C.banner(`¡Punto para ${X().esc(S0.pl[1 - l].name)}! Tinta para ${X().esc(S0.pl[l].name)}`, 1500); await paint(st, P[l].mon, P[l].ink, P[l].ry); await bn; dur = 1.6; to = l; } }
     off(); tg.rm(); return F.rankBy(P.length, i => P[i].pts); } };
 })();

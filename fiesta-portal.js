@@ -32,7 +32,7 @@ const add = (TH) => ({ transparent: true, depthWrite: false, blending: TH.Additi
 
 // ---------- sonido sintetizado ----------
 const tone = (...a) => { if (Z() && Z().ac()) Z().tone(...a); };
-const noise = (t0, d, v, f) => { if (Z() && Z().ac() && K.noise) K.noise(t0, d, v, f); };
+const noise = (t0, d, v, f) => G.FZK?.fxNoise?.(t0, d, v, f);
 const snd = {
   open: () => { tone(110, 0, 1.1, 'sawtooth', .025, 330); tone(220, 0, 1.1, 'sine', .06, 660); noise(0, .9, .05, 900); [0, 3, 7, 10].forEach((s, k) => tone(523 * Math.pow(2, s / 12), .15 + k * .1, .5, 'sine', .035)); },
   suck: () => { tone(880, 0, .45, 'sine', .08, 90); tone(1320, 0, .35, 'triangle', .03, 160); noise(0, .4, .09, 2200); },

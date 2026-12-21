@@ -213,3 +213,15 @@ body:has(.fz-cs-sl[data-gp]) .fz-cs .fz-cs3d::after{content:"↻ Gira con el ded
   .fz-cs .fz-cs3d{min-height:132px}
   .fz-cs .fz-name span{max-width:84vw;overflow:hidden;text-overflow:ellipsis}
 }
+
+/* Ayuda de selección según el último mando que se usó. */
+.fz-cs .fz-gph{gap:6px;opacity:1}
+.fz-cs .fz-gph span{padding:3px 9px 3px 5px;min-height:32px;background:linear-gradient(#423062,#21173c);border:1px solid #9982c3;box-shadow:0 2px 0 #1a0e29}
+.fz-cs .fz-gph img{width:25px;height:25px}
+.fz-cs .fz-gph b{background:linear-gradient(#fff8dd,#ffcf65);color:#422242;box-shadow:0 2px 0 #b36739}
+@media(max-width:560px){
+  .fz-cs .fz-gph{gap:4px}
+  .fz-cs .fz-gph span{padding:2px 5px;gap:3px;min-height:27px}
+  .fz-cs .fz-gph img{width:21px;height:21px}
+  .fz-cs .fz-gph b{padding:0 3px;font-size:10px;min-width:16px;height:17px}
+}

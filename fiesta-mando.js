@@ -112,10 +112,31 @@
   const setFrom = (st, o) => { const TH = T(), d = new TH.Vector3().subVectors(st.camT, st.camAt); o.at = st.camAt.clone(); o.dist = Math.max(4, d.length()); o.yaw = Math.atan2(d.x, d.z); o.tilt = Math.asin(Math.max(-1, Math.min(1, d.y / o.dist))); };
   const camPos = (o, out) => out.set(o.at.x + Math.sin(o.yaw) * Math.cos(o.tilt) * o.dist, o.at.y + Math.sin(o.tilt) * o.dist, o.at.z + Math.cos(o.yaw) * Math.cos(o.tilt) * o.dist);
   // vista de todo el tablero: misma dirección que la vista de mapa del juego, pero centrada en el tablero (sin el corrimiento por las tarjetas)
-  const overview = (s) => { const st = s.st, a = st.camAt.clone(), t = st.camT.clone(); if (G._fzFitBoard) G._fzFitBoard(1.2); const o = {}; setFrom(st, o); st.camAt.copy(a); st.camT.copy(t);
-    const b = MP.bounds || bounds(s); o.at = new (T().Vector3)((b.x0 + b.x1) / 2, b.y, (b.z0 + b.z1) / 2); o.dist *= st.cam.aspect < .9 ? .86 : .95; return o; };
-  const goTo = (o) => { MP.glide = { at: o.at.clone(), yaw: o.yaw, tilt: o.tilt, dist: o.dist }; };
-  const nearYaw = (y) => { while (y - MP.cur.yaw > Math.PI) y -= 2 * Math.PI; while (y - MP.cur.yaw < -Math.PI) y += 2 * Math.PI; return y; };
+  const overview = (s) => { const st = s.st, a = st.camAt.clone(), t = st.camT.clone(), last = st._last, o = {};
+    // fitBoard invalida el seguimiento del turno. Esta consulta solo mide el encuadre.
+    try { if (G._fzFitBoard) G._fzFitBoard(1.2); setFrom(st, o); }
+    finally { st.camAt.copy(a); st.camT.copy(t); st._last = last; }
+    const b = MP.bounds || bounds(s); o.at = new (T().Vector3)((b.x0 + b.x1) / 2, b.y, (b.z0 + b.z1) / 2);
+    // Proyectar el camino en los ejes de la cámara. Las casillas más cercanas
+    // necesitan más margen que las lejanas y deben quedar fuera de la leyenda.
+    const sin = Math.sin(o.yaw), cos = Math.cos(o.yaw);
+    const h = Math.sin(o.tilt), v = Math.cos(o.tilt);
+    const vf = Math.tan(st.cam.fov * Math.PI / 360), hf = vf * st.cam.aspect;
+    for (const p of s.pts) {
+      const x = p.x - o.at.x, y = p.y - o.at.y, z = p.z - o.at.z;
+      const lateral = x * cos - z * sin, frente = x * sin + z * cos;
+      const altura = y * v - frente * h, avance = y * h + frente * v;
+      o.dist = Math.max(o.dist, avance + (Math.abs(lateral) + 2) / (.9 * hf),
+        avance + (Math.abs(altura) + 2) / (.76 * vf));
+    }
+    b.maxDist = Math.max(b.r * 3.2 + 14, o.dist);
+    return o;
+  };
+  const goTo = (o) => {
+    const c = MP.cur, delta = o.yaw - c.yaw;
+    const yaw = c.yaw + Math.atan2(Math.sin(delta), Math.cos(delta));
+    MP.glide = { at: o.at.clone(), yaw, tilt: o.tilt, dist: o.dist, elapsed: 0, progress: 0 };
+  };
   const focusPl = (i) => { const s = S(), p = s && s.pl[i]; if (!p || !p.obj) return; MP.sel = i; const at = p.obj.position.clone(); goTo({ at, yaw: MP.cur.yaw, tilt: Math.max(.6, Math.min(1.05, MP.cur.tilt)), dist: Math.min(MP.cur.dist, 13) }); snd('nav'); };
 
   const legend = () => { const f = fam(), ctl = !!f; const it = (gl, t) => `<span class="kmd-it">${gl}<b>${esc(t)}</b></span>`;
@@ -126,8 +147,10 @@
 
   const openMap = (fromPause) => { const s = S(); if (!board(s)) { if (K.toast) K.toast('El mapa se ve en el tablero', 1800); return false; }
     const st = s.st; MP.fromPause = !!fromPause; if (!PZ.paused) snd('in'); PZ.on(); mode = 'map';
-    MP.save = { at: st.camAt.clone(), t: st.camT.clone(), p: st.camP.clone() }; MP.bounds = bounds(s); MP.cur = {}; setFrom({ camAt: st.camAt, camT: st.camP }, MP.cur); MP.sel = -1;
-    goTo(overview(s)); MP.glide.yaw = nearYaw(MP.glide.yaw);
+    MP.save = { at: st.camAt.clone(), t: st.camT.clone(), p: st.camP.clone() }; MP.bounds = bounds(s); MP.cur = {};
+    // Abrir desde la vista que se está mostrando, incluso a mitad de un cambio de turno.
+    setFrom({ camAt: st._la || st.camAt, camT: st._la ? st.cam.position : st.camP }, MP.cur); MP.sel = -1;
+    goTo(overview(s));
     const ov = $('#fzov'), box = document.createElement('div'); box.id = 'kmdmap';
     box.innerHTML = `<div class="kmd-top">MAPA<small>${fam() ? 'El juego está en pausa' : 'El juego está en pausa · toca Volver al terminar'}</small></div><button class="kmd-bk" id="kmdbk">Volver</button><div class="kmd-leg">${legend()}</div>${tagsHtml(s)}`;
     ov.appendChild(box); ov.classList.add('kmd-map-on'); MP.box = box; MP.tags = $$('.kmd-tag', box);
@@ -142,11 +165,24 @@
   const pan = (dx, dz) => { const c = MP.cur, k = c.dist * .9; // dx: derecha de la pantalla, dz: hacia arriba de la pantalla
     const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw);
     c.at.x += (rx * dx + fx * dz) * k; c.at.z += (rz * dx + fz * dz) * k; clampAt(c.at); MP.glide = null; };
-  const zoom = (f) => { const c = MP.cur; c.dist = Math.max(5, Math.min(MP.bounds.r * 3.2 + 14, c.dist * f)); if (MP.glide) MP.glide.dist = c.dist; };
+  const zoom = (f) => { const c = MP.cur; c.dist = Math.max(5, Math.min(Math.max(MP.bounds.maxDist, c.dist), c.dist * f)); if (MP.glide) MP.glide.dist = c.dist; };
   const turn = (dy, dt) => { const c = MP.cur; c.yaw += dy; c.tilt = Math.max(.32, Math.min(1.45, c.tilt + dt)); if (MP.glide) { MP.glide.yaw = c.yaw; MP.glide.tilt = c.tilt; } };
 
   const mapFrame = (dt) => { const s = S(); if (!s || !s.st || !MP.cur) return closeMap();
-    const c = MP.cur, gl = MP.glide; if (gl) { const k = 1 - Math.pow(.0015, dt); c.at.lerp(gl.at, k); c.yaw += (gl.yaw - c.yaw) * k; c.tilt += (gl.tilt - c.tilt) * k; c.dist += (gl.dist - c.dist) * k; if (c.at.distanceTo(gl.at) < .03 && Math.abs(gl.dist - c.dist) < .03) MP.glide = null; }
+    const c = MP.cur, gl = MP.glide;
+    if (gl) {
+      // Avanzar sobre una curva de tiempo, incluso si solo cambia el ángulo.
+      // La fracción restante admite que el jugador ajuste la órbita o el zoom en pleno viaje.
+      gl.elapsed += dt;
+      const t = Math.min(1, gl.elapsed / .72), progress = t * t * (3 - 2 * t);
+      const k = progress >= 1 ? 1 : (progress - gl.progress) / (1 - gl.progress);
+      gl.progress = progress;
+      c.at.lerp(gl.at, k);
+      c.yaw += (gl.yaw - c.yaw) * k;
+      c.tilt += (gl.tilt - c.tilt) * k;
+      c.dist += (gl.dist - c.dist) * k;
+      if (progress >= 1) MP.glide = null;
+    }
     PZ.step(s.st.loop); // un cuadro con el juego detenido
     // letreros de cada jugador sobre su ficha
     const TH = T(), cam = s.st.cam, r = s.st.r.domElement.getBoundingClientRect(), b = MP.box && MP.box.getBoundingClientRect(), v = new TH.Vector3();
@@ -173,7 +209,7 @@
     const zi = val(B[7]), zo = val(B[6]); if (zi > .05 || zo > .05) zoom(Math.pow(1.9, (zo - zi) * dt));
     if (e(OK(gp))) { const s = S(), n = s.pl.length; focusPl(MP.sel < 0 ? s.cur || 0 : (MP.sel + 1) % n); }
     if (e(2)) focusPl(S().cur || 0); /* X / □: quien tiene el turno */
-    if (e(3)) { MP.sel = -1; const o = overview(S()); o.yaw = nearYaw(o.yaw); goTo(o); snd('nav'); }
+    if (e(3)) { MP.sel = -1; goTo(overview(S())); snd('nav'); }
     if (e(BK(gp)) || BTN_MAP.some(e)) return closeMap();
     if (e(BTN_PAUSE)) return closeMap(true); };
 

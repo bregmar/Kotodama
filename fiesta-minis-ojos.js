@@ -111,7 +111,7 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', noDress: true, d: 'Pide un des
     const stroke = (p, x0, y0, x1, y1) => { const g = p.ig; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#0c0c0e'; g.lineWidth = BW * rnd(.94, 1.04); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); p.pen = [x1, y1]; p.dirty = true; };
     let live = false;
     P.forEach((p) => { if (p.cpu) return; let last = null; p.el.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!live) return; try { p.el.setPointerCapture(e.pointerId); } catch (_) { } last = toInk(p, e); p.down = true; stroke(p, ...last, ...last); C.tone(rnd(500, 700), 0, .05, 'sine', .03); });
-      p.el.addEventListener('pointermove', (e) => { if (!last || !live) return; const q = toInk(p, e); stroke(p, ...last, ...q); last = q; if (Math.random() < .12) C.tone(rnd(1800, 2400), 0, .03, 'sine', .01); });
+      p.el.addEventListener('pointermove', (e) => { if (!last || !p.down || !live) return; const q = toInk(p, e); stroke(p, ...last, ...q); last = q; if (Math.random() < .12) C.tone(rnd(1800, 2400), 0, .03, 'sine', .01); });
       const up = () => { last = null; p.down = false; }; p.el.addEventListener('pointerup', up); p.el.addEventListener('pointercancel', up); });
     // pincel 3D: la punta va al punto de la tinta sobre el ojo (levantado si no pinta)
     const tmp = new TH.Vector3(), up = new TH.Vector3(0, 1, 0);
@@ -138,30 +138,51 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', noDress: true, d: 'Pide un des
       if (paint !== !!p.gpDown) p.down = paint; p.gpDown = paint; }); };
     P.forEach(p => brushTo(p, 1)); const lines = grid; G._fzOjos = P; // para pruebas
     let pre = true; (async () => { let t0 = performance.now(); while (pre) { await sleep(33); const t1 = performance.now(), dt = Math.min(.1, (t1 - t0) / 1000); t0 = t1; padStep(dt); P.forEach(p => { if (p.gp) brushTo(p, dt); }); } })(); // el pincel ya se mueve durante la cuenta
-    try { await C.countdown(); } finally { pre = false; } live = P.live = true; const ck = F.clock(D);
-    await F.runLoop(st, (t, dt) => { ck.set(t); padStep(dt);
-      P.forEach(p => { if (p.cpu && t > .4) { p.down = true; p.ang += dt * 9; p.rad = Math.max(IR * .1, p.rad - dt * IR * .13 * (1.4 - p.skill)); const wob = (1 - p.skill) * IR * .45 * Math.sin(t * 7 + p.skill * 9); const r = p.rad + wob, q = [C0 + Math.cos(p.ang) * r, C0 + Math.sin(p.ang) * r]; if (p.prev) stroke(p, ...p.prev, ...q); p.prev = q; }
-        if (p.dirty) { p.dirty = false; p.d.userData.eye[1].paint(p.ink); } brushTo(p, dt); });
-      H.lamps.forEach((l, k) => l.rotation.z = Math.sin(t * 1.3 + k) * .03); return t >= D; });
-    live = false; G._gpOwn = null; P.forEach(p => { p.down = false; p.pen = [C0 + IR * 1.6, C0 + IR * 1.3]; }); ck.rm(); await C.banner('¡Pinceles abajo! 🖌️', 1000);
+    try { await C.countdown(); } finally { pre = false; }
+    const round = async duration => {
+      live = P.live = true; const ck = F.clock(duration);
+      await F.runLoop(st, (t, dt) => { ck.set(t); padStep(dt);
+        P.forEach(p => { if (p.cpu && t > .4) { p.down = true; p.ang += dt * 9; p.rad = Math.max(IR * .1, p.rad - dt * IR * .13 * (1.4 - p.skill)); const wob = (1 - p.skill) * IR * .45 * Math.sin(t * 7 + p.skill * 9); const r = p.rad + wob, q = [C0 + Math.cos(p.ang) * r, C0 + Math.sin(p.ang) * r]; if (p.prev) stroke(p, ...p.prev, ...q); p.prev = q; }
+          if (p.dirty) { p.dirty = false; p.d.userData.eye[1].paint(p.ink); } brushTo(p, dt); });
+        H.lamps.forEach((l, k) => l.rotation.z = Math.sin(t * 1.3 + k) * .03); return t >= duration; });
+      live = P.live = false; P.forEach(p => { p.down = false; p.pen = [C0 + IR * 1.6, C0 + IR * 1.3]; }); ck.rm();
+      return P.map(score);
+    };
+    let scores = await round(D);
+    if (scores.every(r => !r.fill) && P.some(p => !p.cpu)) {
+      // El ejemplo se borra antes del único reintento y nunca puntúa.
+      const clear = p => { p.ig.clearRect(0, 0, INK, INK); p.d.userData.eye[1].paint(p.ink); };
+      P.forEach(clear);
+      await st.tween(1000, k => P.forEach(p => {
+        stroke(p, C0 - IR * .48, C0, C0 + IR * (k - .5) * .96, C0);
+        p.d.userData.eye[1].paint(p.ink); brushTo(p, 1);
+      }));
+      await C.banner('Pinta dentro del ojo<small>Arrastra o mueve la palanca con un botón pulsado</small>', 1500);
+      P.forEach(p => { clear(p); p.pen = [C0, C0]; p.gpDown = false; p.prev = null; });
+      scores = await round(Math.min(7, D));
+    }
+    G._gpOwn = null;
+    await C.banner('¡Pinceles abajo!', 1000);
     // puntos en la vista de cada quien: la cámara se aleja un poco para ver toda la cara
     P.forEach(p => { p.br.visible = false; st.tween(900, (k) => { p.pull = k; }); }); await sleep(700);
     const note = (p, txt) => { let e = p.el.querySelector('.nt'); if (!e) { e = document.createElement('span'); e.className = 'nt'; e.style.cssText = `position:absolute;left:0;right:0;${p.flip ? 'top:10px;transform:rotate(180deg)' : 'bottom:12px'};text-align:center;font:900 19px system-ui;color:#fff;text-shadow:0 2px 5px #000c`; p.el.appendChild(e); } e.textContent = txt; };
-    for (let i = 0; i < n; i++) { const p = P[i], r = score(p); p.pts = r.s; p.sc.textContent = `${r.s} pts`; note(p, r.fill < .03 ? 'Sin pintar 😴' : `Relleno ${Math.round(r.fill * 100)}%${r.spill > .01 ? ` · se salió ${Math.round(r.spill * 100)}%` : ' · ¡limpio! ✨'}`); C.sfx.coin(1);
+    for (let i = 0; i < n; i++) { const p = P[i], r = scores[i]; p.pts = r.s; p.sc.textContent = `${r.s} pts`; note(p, !r.fill ? 'Sin tinta en el ojo' : `Relleno ${Math.round(r.fill * 100)}%${r.spill > .01 ? ` · se salió ${Math.round(r.spill * 100)}%` : ' · ¡limpio!'}`); if (!r.fill) continue; C.sfx.coin(1);
       st.tween(420, (k) => { p.d.rotation.z = Math.sin(k * Math.PI * 3) * .1 * (1 - k); }); st.burst(p.d.localToWorld(p.d.userData.eyeAt(1)), ['#ffffff', '#ffd45a'], 12, { spd: 1.5, size: .25 }); await sleep(420); }
-    const order = F.rankBy(n, i => P[i].pts), win = order.filter(i => P[i].pts === P[order[0]].pts);
+    const order = F.rankBy(n, i => P[i].pts + (scores[i].fill ? .5 : 0)), win = order.filter(i => scores[i].fill && P[i].pts === P[order[0]].pts);
     // ¡deseo cumplido!: al ganador se le pinta el segundo ojo
-    for (const i of win) { const p = P[i], e0 = p.d.userData.eye[0], cv = document.createElement('canvas'); cv.width = cv.height = INK; const g = cv.getContext('2d'); g.fillStyle = '#0c0c0e';
-      p.el.style.boxShadow = 'inset 0 0 0 7px #ffd23a, inset 0 0 40px #ffd23a88'; p.sc.textContent = `🏆 ${p.pts} pts`;
-      st.tween(900, (k) => { g.clearRect(0, 0, INK, INK); g.beginPath(); g.moveTo(C0, C0); g.arc(C0, C0, IR * .82, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); g.closePath(); g.fill(); e0.paint(cv); }); }
-    C.tone(523, 0, .3, 'triangle', .08); C.tone(659, .12, .3, 'triangle', .08); C.tone(784, .24, .5, 'triangle', .08); await sleep(950);
-    win.forEach(i => { const p = P[i]; note(p, '🌟 ¡Deseo cumplido! 🌟'); st.burst(p.d.localToWorld(p.d.userData.face.clone()).add(new TH.Vector3(0, .2, .5)), ['#ffd45a', '#fff', '#ff6a5a'], 34, { spd: 3 }); });
-    C.sfx.fan(); await sleep(1900);
+    if (win.length) {
+      for (const i of win) { const p = P[i], e0 = p.d.userData.eye[0], cv = document.createElement('canvas'); cv.width = cv.height = INK; const g = cv.getContext('2d'); g.fillStyle = '#0c0c0e';
+        p.el.style.boxShadow = 'inset 0 0 0 7px #ffd23a, inset 0 0 40px #ffd23a88'; p.sc.textContent = `Mejor · ${p.pts} pts`;
+        st.tween(900, (k) => { g.clearRect(0, 0, INK, INK); g.beginPath(); g.moveTo(C0, C0); g.arc(C0, C0, IR * .82, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); g.closePath(); g.fill(); e0.paint(cv); }); }
+      C.tone(523, 0, .3, 'triangle', .08); C.tone(659, .12, .3, 'triangle', .08); C.tone(784, .24, .5, 'triangle', .08); await sleep(950);
+      win.forEach(i => { const p = P[i]; note(p, '¡Deseo cumplido!'); st.burst(p.d.localToWorld(p.d.userData.face.clone()).add(new TH.Vector3(0, .2, .5)), ['#ffd45a', '#fff', '#ff6a5a'], 34, { spd: 3 }); });
+      C.sfx.fan(); await sleep(1900);
+    } else await sleep(1200);
     // en horizontal, una toma de todos los darumas del salón
     st.render2 = null; st.vpFor = null; lines.remove();
     if (st.portrait) { G.FZ_FIT(st, new TH.Vector3(0, 3.1, -1.2), 6, .5, (n - 1) / 2 * SP + 2, 1.5); st.camP.copy(st.camT); }
     else { G.FZ_FIT(st, new TH.Vector3(0, 1.7, -.6), 7.5, 1.6, (n - 1) / 2 * SP + 2.2, 1.5); st.camP.copy(st.camT);
-      const tg = F.tags(st, P.map(p => p.d), 'sm'); P.forEach((p, i) => { p.d.userData.tagY = 2.9; tg.set(i, `${win.includes(i) ? '🏆 ' : ''}${p.pts} pts`); act(p.mon, win.includes(i) ? 'cheer' : 'idle', 2); }); tg.place(); await sleep(2000); tg.rm(); }
+      const tg = F.tags(st, P.map(p => p.d), 'sm'); P.forEach((p, i) => { p.d.userData.tagY = 2.9; tg.set(i, `${win.includes(i) ? 'Mejor · ' : ''}${p.pts} pts`); act(p.mon, win.includes(i) ? 'cheer' : 'idle', 2); }); tg.place(); await sleep(2000); tg.rm(); }
     return order;
   } };
 })();

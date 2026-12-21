@@ -27,10 +27,30 @@
   const get = (id) => { if (buf[id]) return Promise.resolve(buf[id]); const a = ac(); if (!a) return Promise.resolve(null);
     return load[id] || (load[id] = fetch(DIRS[id.slice(0, 2)] + id.slice(3) + '.mp3').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); })
       .then(b => new Promise((ok, no) => a.decodeAudioData(b, ok, no))).then(b => (buf[id] = b)).catch(() => { load[id] = null; return null; })); };
-  // toma al azar, nunca la misma dos veces seguidas
-  const lastV = {};
-  const pick = (k, e) => { const n = NV[e] || 3, l = lastV[k + e]; let v = 1 + Math.floor(Math.random() * n); if (n > 1 && v === l) v = v % n + 1; lastV[k + e] = v; return lang() + '/' + k + '/' + e + v; };
-  const last = {}, pend = {}; let live = [], lastStart = 0;
+  // Repartir todas las tomas por personaje, momento e idioma. Una frase que
+  // se descarta por prioridad o falta de red no consume su turno.
+  const takes = new Map();
+  const choose = (k, e) => {
+    const key = lang() + '/' + k + '/' + e;
+    let bag = takes.get(key);
+    if (!bag) { bag = { left: [], last: 0 }; takes.set(key, bag); }
+    if (!bag.left.length) {
+      for (let i = 1; i <= (NV[e] || 3); i++) bag.left.push(i);
+    }
+    const choices = bag.left.filter(i => i !== bag.last);
+    const take = choices[Math.floor(Math.random() * choices.length)];
+    return { id: key + take, bag, take };
+  };
+  // Acentos discretos alrededor de la voz grabada, con el mismo reloj que la boca.
+  const pace = {
+    kitsune: 1.012, komaa: 1.009, komaun: .986, kappa: 1.014, tengu: 1.005,
+    raijin: 1.015, neko: .997, ryu: 1.006, inoshishi: .993, zumian: 1.004,
+    samurai: 1, geisha: .992, grulla: .993, fenix: 1.004, kodama: .994,
+    buda: .99, monje: .983, hakuryu: .981
+  };
+  const accent = { festeja: .009, gana: .006, feliz: .005, pierde: -.011, wow: .005 };
+  const last = {}, pend = {};
+  let live = [];
   const now = () => performance.now() / 1000;
   // Envolvente RMS de 25 ms por toma. Se calcula una vez, sin analizar la mezcla
   // (la música o el turno de otra figura nunca deben mover esta boca).
@@ -78,49 +98,91 @@
     return null;
   };
   const ATTACK = .008, RELEASE = .024;
-  let selection = 0;
-  const fade = ({ src, gain, start, level }) => {
+  let selection = 0, quietUntil = 0;
+  const fade = ({ src, gain, start, level, undo }) => {
     const t = src.context.currentTime;
-    if (t <= start) { src.stop(); return; }
+    if (t <= start) { src.stop(); undo(); return; }
     // Safari también admite la rampa básica sin cancelAndHoldAtTime.
     const current = level * Math.min(1, (t - start) / ATTACK);
     gain.cancelScheduledValues(t);
     gain.setValueAtTime(current, t);
     gain.linearRampToValueAtTime(0, t + RELEASE);
-    src.stop(t + RELEASE);
+    quietUntil = t + RELEASE;
+    src.stop(quietUntil);
   };
   const play = async (k, e, o, token) => {
     if (token !== selection) return;
-    const b = await get(pick(k, e)), a = ac();
-    if (!b || !a || off() || token !== selection) return;
-    const t = now();
-    if (o.cut) { live.forEach(fade); live = []; }
-    // dos voces a la vez como mucho (si hay más, solo pasan las importantes) y un poquito escalonadas
-    if (live.length >= 2 && PRI[e] < 5) return; if (live.length >= 3) return;
-    const mine = live.find(v => v.k === k); if (mine) { if (PRI[mine.e] >= PRI[e]) return; live = live.filter(v => v !== mine); fade(mine); }
-    const lag = o.cut ? 0 : Math.max(0, lastStart + .22 - t); lastStart = t + lag;
-    const src = a.createBufferSource(), g = a.createGain(); src.buffer = b; src.playbackRate.value = o.rate || (.98 + Math.random() * .04);
+    const { id, bag, take } = choose(k, e);
+    const b = await get(id), a = ac();
+    if (!a || off() || token !== selection || !bag.left.includes(take)) return;
+    // Una toma ausente sin conexión no debe bloquear el resto del repertorio.
+    if (!b) { bag.left = []; return; }
+    const t = now(), clock = a.currentTime;
+    live = live.filter(v => v.end > clock);
+    // Un solo hablante y, como máximo, una respuesta próxima. Si quedan pocas
+    // sílabas, se deja terminar la frase. Las reacciones tardías se omiten.
+    let start = Math.max(clock, quietUntil);
+    const current = live[0];
+    if (current) {
+      const wait = current.end - clock;
+      const important = PRI[e] >= 4;
+      if (o.cut || (important && PRI[e] > PRI[current.e] && wait > .52)) {
+        live.forEach(fade); live = []; start = Math.max(clock, quietUntil);
+      } else {
+        const queued = live[1];
+        if (wait > (important ? .52 : .23) || (queued && PRI[queued.e] >= PRI[e])) return;
+        if (queued) fade(live.pop());
+        start = current.end + .075;
+      }
+    }
+    const src = a.createBufferSource(), g = a.createGain();
+    src.buffer = b;
+    src.playbackRate.value = o.rate || pace[k] + (accent[e] || 0) + (Math.random() - .5) * .012;
     src.connect(g).connect(a.destination);
-    const env = envelope(b), start = a.currentTime + lag;
-    const level = (o.vol ?? .95) * (live.length ? .7 : 1) * env.trim;
+    const env = envelope(b);
+    const level = (o.vol ?? .95) * env.trim;
     g.gain.setValueAtTime(0, start);
     g.gain.linearRampToValueAtTime(level, start + ATTACK);
     src.onended = () => { live = live.filter(v => v.src !== src); };
     src.start(start);
-    live.push({ k, e, src, start, env, gain: g.gain, level }); last[k + e] = t; last[k] = { e, t }; };
+    const previous = bag.last;
+    const undo = () => {
+      if (bag.last !== take) return;
+      bag.last = previous;
+      if (!bag.left.includes(take)) bag.left.push(take);
+      if (last[k + e] === t) delete last[k + e];
+      if (last[k]?.t === t) delete last[k];
+    };
+    live.push({ k, e, src, start, end: start + b.duration / src.playbackRate.value, env, gain: g.gain, level, undo });
+    bag.left = bag.left.filter(i => i !== take);
+    bag.last = take;
+    last[k + e] = t;
+    last[k] = { e, t };
+  };
+  const resetPending = () => {
+    selection++;
+    for (const key in pend) { clearTimeout(pend[key].id); delete pend[key]; }
+  };
   const say = (k, e, o = {}) => { if (!k || off() || !PJS.includes(k) || !PRI[e]) return; const t = now();
     if (last[k + e] && t - last[k + e] < (CD[e] || .9)) return;
     const lk = last[k]; if (lk && t - lk.t < 1.1 && PRI[lk.e] >= PRI[e] && !o.cut) return;
     // lo pequeño espera un instante: si en el mismo momento llega algo más importante (ganar, objeto…), gana eso
-    const p = pend[k]; if (p) { if (PRI[p.e] >= PRI[e]) return; clearTimeout(p.id); }
+    const p = pend[k]; if (p) { if (PRI[p.e] >= PRI[e] && !o.cut) return; clearTimeout(p.id); }
     // Una descarga anterior no debe volver a hablar tras cambiar la selección.
-    if (o.cut) selection++;
+    if (o.cut) resetPending();
     const token = selection;
     const d = PRI[e] >= 4 ? 0 : 140; pend[k] = { e, id: setTimeout(() => { delete pend[k]; play(k, e, o, token); }, d) }; };
   const onScene = (g) => { if (!g) return true; let o = g; while (o.parent) o = o.parent; return o.isScene && g.visible !== false; };
   K.VOZ = {
     PJS, EV, say, lang, mouth,
-    setLang: (l) => { try { localStorage.kVozLang = l === 'es' ? 'es' : 'en'; } catch (e) { } },
+    setLang: (l) => {
+      const next = l === 'es' ? 'es' : 'en';
+      if (next === lang()) return;
+      try { localStorage.kVozLang = next; } catch (e) { return; }
+      resetPending();
+      for (const key in last) delete last[key];
+      live.forEach(fade); live = [];
+    },
     mood: (k, n, g) => { const e = MOOD[n]; if (e && onScene(g)) say(k, e); },
     act: (k, n, g) => { const e = ACT[n]; if (e && onScene(g)) say(k, e); },
     pl: (p, e, o) => { const k = p && p.c && p.c.pj; if (k) say(k, e, o); },

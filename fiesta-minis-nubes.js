@@ -72,7 +72,7 @@ const drumRing = () => { const TH = T(), g = new TH.Group(), wood = new TH.MeshS
     const tm = new TH.Mesh(new TH.CircleGeometry(.55, 16), new TH.MeshStandardMaterial({ color: 0xb8231b, roughness: .8 })); tm.position.z = .8; d.add(tm); g.add(d); }
   return g; };
 
-MINI.nubes = { n: 'Nube Veloz', e: '☁️', noDress: true, d: 'Cada quien vuela en su nube sobre el mar de nubes. Muévete a los lados para atrapar los rayos dorados y esquiva los nubarrones de tormenta, que te paralizan un momento. 25 segundos.', how: () => '◀ ▶ para moverte',
+MINI.nubes = { n: 'Nube Veloz', e: '雲', noDress: true, d: 'Cada quien vuela en su nube sobre el mar de nubes. Muévete a los lados para atrapar los rayos dorados y esquiva los nubarrones de tormenta, que te quitan un punto y bloquean el cambio de carril durante un segundo. 25 segundos.', how: () => '◀ ▶ para moverte',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#2a2850', '#c89ab0', '#ffcf9a'); st.setScene(sc); const n = S0.pl.length, LW = 3.4, low = LOW();
     const SUN = new TH.Vector3(-.42, .07, -1).normalize(), HOR = new TH.Color(0xd99aa0), U = { uT: { value: 0 }, uF: { value: 0 }, uFd: { value: new TH.Vector3(0, .3, -1) } };
     sc.background = new TH.Color(0x2a2850); sc.fog = new TH.Fog(0xb88aa6, 110, 620);
@@ -151,11 +151,43 @@ MINI.nubes = { n: 'Nube Veloz', e: '☁️', noDress: true, d: 'Cada quien vuela
     const zasMat = boltMat(0xffffff, 0xffc23a, .15), zas = [];
     const zap = (p) => { const top = new TH.Vector3(p.g.position.x + rnd(-1, 1), 10, p.g.position.z - 5), m = new TH.Mesh(boltGeo(boltSegs(top, p.g.position.clone().setY(.9), { depth: 5, bp: .3 })), zasMat.clone()); m.frustumCulled = false; sc.add(m); zas.push({ m, t: .22 }); };
 
-    const objs = []; const spawn = (z) => P.forEach((p, i) => { const bad = Math.random() < .3, lane = ri(3); const o = bad ? mkStorm() : mkBolt(); o.position.set(p.cx + (lane - 1) * 1, .8, z); sc.add(o); objs.push({ o, i, lane, bad, on: true }); });
+    // Una misma secuencia de peligros y oportunidades para todos los puestos.
+    const objs = [];
+    const spawn = z => {
+      const bad = Math.random() < .3, lane = ri(3);
+      P.forEach((p, i) => {
+        const o = bad ? mkStorm() : mkBolt();
+        o.position.set(p.cx + lane - 1, .8, z);
+        sc.add(o); objs.push({o, i, lane, bad, on:true});
+      });
+    };
     const drop = (ob) => { ob.on = false; sc.remove(ob.o); ob.o.traverse(m => { if (m.material && m.material !== cMat) m.material.dispose(); }); };
     for (let z = -6; z > -60; z -= 4) spawn(z);
-    G.FZ_FIT(st, st.portrait ? new TH.Vector3(0, .2, -8) : new TH.Vector3(0, 1.3, -2), 6 + n * 1.6, st.portrait ? 6.5 : 3.1, (n - 1) / 2 * LW + 1.2, 2); st.camP.copy(st.camT); const tg = F.tags(st, P.map(p => p.mon), 'sm');
-    const off = F.pads2(S0.pl, (i, s) => { const p = P[i]; if (p.stun > 0) return; p.lane = Math.max(0, Math.min(2, p.lane + (s ? 1 : -1))); C.tone(600 + s * 100, 0, .04, 'sine', .04); });
+    G.FZ_FIT(st, st.portrait ? new TH.Vector3(0, .2, -8) : new TH.Vector3(0, 1.3, -2), 6 + n * 1.6, st.portrait ? 6.5 : 3.1, (n - 1) / 2 * LW + 1.2, 2); st.camP.copy(st.camT);
+    // El marcador acompaña a la nube, sin heredar el balanceo de la cabeza.
+    P.forEach(p => { p.g.userData.tagY = st.portrait ? 2.05 : 1.66; });
+    const tg = F.tags(st, P.map(p => p.g), 'sm');
+    const mark = (p, i) => {
+      const wait = Math.ceil(p.stun * 10);
+      if (p.markWait === wait && p.markPts === p.pts) return;
+      p.markWait = wait; p.markPts = p.pts;
+      const icon = wait
+        ? '<path d="M5 9V7a5 5 0 0 1 10 0v2" fill="none" stroke="#542a86" stroke-width="3"/><rect x="2" y="8" width="16" height="11" rx="3" fill="#542a86"/><circle cx="10" cy="13" r="2" fill="white"/>'
+        : '<path d="M9 1H17L12 8H18L5 19L8 11H3Z" fill="#ffca30" stroke="#81441a" stroke-width="1.3"/>';
+      const bar = wait ? '<i style="display:block;height:4px;background:#d9cdeb;border-radius:4px;overflow:hidden"><i style="display:block;height:100%;background:#622db5;width:'+wait*10+'%"></i></i>' : '';
+      tg.set(i, '<span style="display:flex;align-items:center;gap:4px;min-width:2em"><svg width="17" height="17" viewBox="0 0 20 20" aria-label="'+(wait ? 'Bloqueo temporal' : 'Rayos')+'">'+icon+'</svg>'+p.pts+'</span>'+bar);
+    };
+    let playing = false;
+    const move = (p, dir) => {
+      if (!playing || p.stun > 0) return false;
+      const lane = p.lane + dir;
+      if (lane < 0 || lane > 2) return false;
+      p.lane = lane;
+      return true;
+    };
+    const off = F.pads2(S0.pl, (i, s) => {
+      if (move(P[i], s ? 1 : -1)) C.tone(600 + s * 100, 0, .04, 'sine', .04);
+    });
     // animación del paisaje también durante la cuenta regresiva
     let T0 = 0; const amb = (t, dt) => { U.uT.value += dt; sky.position.copy(st.cam.position); drums.rotation.z += dt * .12; drums.position.y = 20 + Math.sin(U.uT.value * .5) * 1.2;
       U.uF.value = Math.max(0, U.uF.value - dt * 3.2); if (hemi) hemi.intensity = 1.15 + U.uF.value * 1.1;
@@ -169,15 +201,52 @@ MINI.nubes = { n: 'Nube Veloz', e: '☁️', noDress: true, d: 'Cada quien vuela
           u.c.material.rotation = Math.sin(U.uT.value * 1.3 + ob.o.position.x) * .05; } });
       return false; };
     const ambOff = F.runLoop(st, (t, dt) => { amb(t, dt); return T0 < 0; });
-    const ck = F.clock(25); await C.countdown(); let next = -60;
-    await F.runLoop(st, (t, dt) => { ck.set(t); const v = 8 + t * .25; objs.forEach(ob => { if (!ob.on) return; ob.o.position.z += v * dt; if (ob.o.position.z > 6) drop(ob); }); next += v * dt; if (next > -56) { spawn(-60); next = -60; }
-      pass.forEach(c => { c.position.z += v * .8 * dt; c.material.opacity = .95 * Math.min(1, Math.max(0, (-2 - c.position.z) / 8), (c.position.z + 100) / 15); if (c.position.z > -2) { c.position.z -= rnd(95, 100); c.position.x = (c.position.x > 0 ? 1 : -1) * rnd((n - 1) / 2 * LW + 6, 32); } });
+    const ck = F.clock(25); await C.countdown();
+    playing = true;
+    let travel = 0, labelTime = 0;
+    await F.runLoop(st, (t, dt) => {
+      ck.set(t);
+      const dz = (8 + (t - dt / 2) * .25) * dt;
+      travel += dz;
+      if (travel >= 4) { travel -= 4; spawn(-58 + travel - dz); }
+      pass.forEach(c => { c.position.z += dz * .8; c.material.opacity = .95 * Math.min(1, Math.max(0, (-2 - c.position.z) / 8), (c.position.z + 100) / 15); if (c.position.z > -2) { c.position.z -= rnd(95, 100); c.position.x = (c.position.x > 0 ? 1 : -1) * rnd((n - 1) / 2 * LW + 6, 32); } });
       for (let k = objs.length - 1; k >= 0; k--) if (!objs[k].on) objs.splice(k, 1);
-      P.forEach((p, i) => { p.stun -= dt; p.x += ((p.lane - 1) - p.x) * Math.min(1, dt * 10); p.g.position.x = p.cx + p.x; p.cl.rotation.z = (p.lane - 1 - p.x) * -.4; p.mon.rotation.z = p.stun > 0 ? Math.sin(t * 30) * .2 : 0;
-        if (p.cpu && Math.random() < dt * 3) { const ahead = objs.filter(o => o.on && o.i === i && o.o.position.z > -8 && o.o.position.z < 1); const good = ahead.find(o => !o.bad), bad = ahead.find(o => o.bad && o.lane === p.lane); const want = good ? good.lane : bad ? (p.lane + 1 + ri(2)) % 3 : p.lane; if (want !== p.lane) p.lane += want > p.lane ? 1 : -1; } });
-      objs.forEach(ob => { if (!ob.on) return; const p = P[ob.i]; if (Math.abs(ob.o.position.z - 2) < .5 && ob.lane === p.lane) { const at = ob.o.position.clone(); drop(ob);
+      const slide = 1 - Math.exp(-10 * dt);
+      P.forEach(p => {
+        p.stun = p.stun <= dt + 1e-8 ? 0 : p.stun - dt;
+        p.prevX = p.x;
+        p.x += (p.lane - 1 - p.x) * slide;
+        p.g.position.x = p.cx + p.x;
+        p.cl.rotation.z = (p.lane - 1 - p.x) * -.4;
+        p.mon.rotation.z = Math.sin(t * 24) * .12 * p.stun;
+      });
+      objs.forEach(ob => {
+        const p = P[ob.i], pos = ob.o.position, z0 = pos.z;
+        pos.z += dz;
+        if (z0 > 2.5 || pos.z < 1.5 || dz <= 0) { if (pos.z > 6) drop(ob); return; }
+        // Recortar el trayecto lateral al tiempo que el objeto cruza la nube.
+        const dx = p.x - p.prevX;
+        const x0 = p.prevX + dx * Math.max(0, (1.5 - z0) / dz);
+        const x1 = p.prevX + dx * Math.min(1, (2.5 - z0) / dz);
+        const x = ob.lane - 1;
+        if (x < Math.min(x0,x1) - .48 || x > Math.max(x0,x1) + .48) return;
+        const at = pos.clone(); at.z = 2; drop(ob);
         if (ob.bad) { p.stun = 1; p.pts = Math.max(0, p.pts - 1); C.tone(120, 0, .2, 'sine', .1); act(p.mon, 'fall', 1); st.burst(at, ['#8a5cff', '#d8ccff', '#2a2440'], 14, { spd: 2.4, size: .35 }); try { G.FZ_ANIM && G.FZ_ANIM.dizzy && G.FZ_ANIM.dizzy(p.mon, 1); } catch (e) {} }
         else { p.pts++; p.glow = 1; zap(p); C.sfx.coin(1); C.tone(1400, 0, .06, 'square', .025); st.burst(at, ['#fff6c8', '#ffc21a', '#ffffff'], 12, { spd: 2.6, size: .3 }); }
-        tg.set(ob.i, '⚡ ' + p.pts); tg.place(); } }); return t > 25; });
+      });
+      // La CPU decide después de los choques, como los botones entre cuadros.
+      P.forEach((p, i) => {
+        if (!p.cpu || p.stun > 0 || Math.random() >= dt * 3) return;
+        const ahead = objs.filter(o => o.on && o.i === i && o.o.position.z > -8 && o.o.position.z < 1);
+        const good = ahead.find(o => !o.bad), bad = ahead.find(o => o.bad && o.lane === p.lane);
+        const want = good ? good.lane : bad ? (p.lane + 1 + ri(2)) % 3 : p.lane;
+        if (want !== p.lane) move(p, Math.sign(want - p.lane));
+      });
+      // No reconstruir etiquetas ni forzar la medición de texto en cada cuadro.
+      P.forEach(mark);
+      if (t >= labelTime) { tg.place(); labelTime = t + 1/30; }
+      return t >= 25;
+    });
+    playing = false;
     T0 = -1; ck.rm(); off(); await sleep(600); tg.rm(); POOL.forEach(g => g.dispose()); ZAP.forEach(g => g.dispose()); return F.rankBy(n, i => P[i].pts); } };
 })();

@@ -222,9 +222,15 @@
     ]
   };
   K.rpgMapa = K.rpgMapa || {}; K.rpgMapa.secretos = (id, list) => { SECRETS[id] = (SECRETS[id] || []).filter(q => !list.some(n => n.id === q.id)).concat(list); };
-  const mkSecrets = (id) => (SECRETS[id] || []).map(q => Object.assign({}, q, { spr: q.spr ? q.spr() : null }));
+  const mkSecrets = (id) => (SECRETS[id] || []).map(q => Object.assign({}, q, { spr: q.spr ? q.spr() : null, clue: q.clue ? q.clue() : null }));
   const REGION = { 1: 'Mar del Este', 2: 'Lago Biwa', 3: 'Playa de las conchas', 4: 'Llanura de Hoshimura', 5: 'Prado de flores', 6: 'Bosque de cedros', 7: 'Arboleda de robles', 8: 'Pinar de la costa', 9: 'Colina de los cerezos', 10: 'Valle de los arces', 11: 'Bambú susurrante', 13: 'Meseta de Kurama', 14: 'Ladera rocosa', 16: 'Arrozales', 17: 'Nieves de Zōjō-ji', 18: 'Aokigahara' };
   const ZONE_OF = { 6: 'bosque', 11: 'bambu', 18: 'aokigahara', 13: 'kurama', 10: 'inari', 2: 'rio' };
+  // La brújula de las cartas usa la posición real de la interacción, incluido
+  // el desplazamiento que evita las puertas y entradas de los templos.
+  K.rpgMapa.pistaSecreta = (scene, id) => {
+    const q = (SECRETS[scene] || []).find(o => o.id === id);
+    return q && { x: q.x, y: q.y + (q.dy || 8) };
+  };
 
   const genWorld = (onStep) => {
     const N = WW * WH; const T = new Uint8Array(N), RD = new Uint8Array(N);
@@ -436,17 +442,43 @@
     // ---- vista giratoria (L1/R1): el suelo gira en 3D alrededor del héroe y todo lo que está de pie
     // (árboles, templos, gente) sigue de frente. Lo que estaba escondido detrás aparece al girar.
     // k = cara 0..3 (0 = mirando al norte, como siempre; 2 = desde el otro lado). Secretos: scene.secrets.
-    const view = { k: 0, a: 0, from: 0, to: 0, t: 1, tilt: 1, z: 1 };
+    const view = { k: 0, a: 0, from: 0, to: 0, t: 1, q: 0, tilt: 1, z: 1 };
     const turning = () => view.t < 1;
     // punto del mundo → pantalla con la vista girada (para flechas y marcas dibujadas en la pantalla)
     const toScr = (wx, wy) => { if (!(view.k || turning())) return [wx - cam.x, wy - cam.y]; const c = Math.cos(view.a), sn = Math.sin(view.a), zx = view.z, zy = view.z * view.tilt; const dx = wx - (cam.x + W / 2), dy = wy - (cam.y + Hh / 2); return [W / 2 + zx * (c * dx - sn * dy), Hh / 2 + zy * (sn * dx + c * dy)]; };
     const secOn = (q) => { try { return !q.when || !!q.when(); } catch (e) { return false; } };
     const secAlpha = (q) => { if (!secOn(q)) return 0; const caras = [].concat(q.cara); let m = 0; for (const k of caras) m = Math.max(m, Math.cos(view.a - k * Math.PI / 2)); return Math.pow(clamp(m, 0, 1), 8); };
-    const secTriggers = () => { const s = scene; if (!s || !s.secrets || turning()) return []; const out = []; for (const q of s.secrets) { if (secAlpha(q) < .9) continue; const d = Math.hypot(q.x - hero.x, q.y - hero.y);
+    const secTriggers = () => { const s = scene; if (!s || !s.secrets || turning()) return []; const out = []; for (const q of s.secrets) { if (secAlpha(q) < .9) {
+          if (q.hint && secOn(q)) out.push({ x: q.x, y: q.y + 8, r: q.r, label: 'Leer la piedra', talk: () => say('', q.hint) });
+          continue;
+        }
+        const d = Math.hypot(q.x - hero.x, q.y - hero.y);
         if (!ST.secretos[q.id] && d < 230) { ST.secretos[q.id] = 1; save(); secretFound(q); }
         if (ST.secretos[q.id] === 2 && q.once) continue; out.push({ x: q.x, y: q.y + (q.dy || 8), r: q.r || 20, label: q.label || 'Mirar', talk: q.talk ? (sayF, h) => q.talk(sayF, h, () => { ST.secretos[q.id] = 2; save(); }, API) : null, act: q.act ? async () => { const ok = await q.act(API); if (ok !== false) { ST.secretos[q.id] = 2; save(); } } : null }); } return out; };
-    const turn = (d) => { if (turning() && !closed) { view.q = d; return; } if (busy || sayOpen || closed) return; ac(); view.from = view.a; view.to = view.a + d * Math.PI / 2; view.k = (view.k + d + 4) % 4; view.t = 0; hero.moving = 0; SX.turn(d); };
-    const stepView = (dt) => { if (view.t >= 1) return; view.t = Math.min(1, view.t + dt / .78); const k = view.t, e = k * k * (3 - 2 * k); view.a = view.from + (view.to - view.from) * e; const b = Math.sin(Math.PI * k) ** 2; view.tilt = 1 - .38 * b; view.z = 1 - .10 * b; if (view.t >= 1) { view.a = view.k * Math.PI / 2; view.tilt = 1; view.z = 1; if (view.q) { const d = view.q; view.q = 0; turn(d); } } };
+    const turn = (d) => {
+      if (busy || sayOpen || closed) return;
+      // Hasta una vuelta completa contando el tramo actual. Un toque inverso
+      // anula un paso pendiente sin cortar en seco la animación en curso.
+      if (turning()) { view.q = clamp(view.q + d, -3, 3); return; }
+      ac(); view.from = view.a; view.to = view.a + d * Math.PI / 2;
+      view.k = (view.k + d + 4) % 4; view.t = 0; hero.moving = 0; SX.turn(d);
+    };
+    const stepView = (dt) => {
+      if (!turning()) return;
+      const duration = .78, progress = view.t + dt / duration;
+      if (progress >= 1) {
+        view.t = 1; view.a = view.k * Math.PI / 2; view.tilt = 1; view.z = 1;
+        if (busy || sayOpen || closed || overlayOpen()) view.q = 0;
+        if (!view.q) return;
+        const d = Math.sign(view.q); view.q -= d; turn(d);
+        // Conservar la fracción de cuadro sobrante al encadenar giros.
+        view.t = progress - 1;
+      } else view.t = progress;
+      const k = view.t, e = k * k * (3 - 2 * k);
+      view.a = view.from + (view.to - view.from) * e;
+      const b = Math.sin(Math.PI * k) ** 2;
+      view.tilt = 1 - .38 * b; view.z = 1 - .10 * b;
+    };
     let worldScene = null, worldPos = null; const towns = {}; const tStack = []; // pila: ciudad → templo por dentro → volver a la ciudad
     const ENS = []; let busy = 1, inv = 0, T = 0, last = performance.now();
     const PT = [], STREAK = [], BIRDS = [];
@@ -511,8 +543,12 @@
       });
     };
     // ---- mundo de cámara
-    const camTo = (snap) => { const s = scene; let tx = Math.round(hero.x - W / 2), ty = Math.round(hero.y - 30 - (hero.alt || 0) * .7 - Hh / 2); // con la vista de lado (cara 1 o 3) la pantalla cubre Hh de ancho y W de alto en el mundo
-      const side = view.k % 2 === 1, ex = (side ? Hh : W) / 2, ey = (side ? W : Hh) / 2; let ccx = tx + W / 2, ccy = ty + Hh / 2; const pu = view.k ? (s.padUp || 0) : 0; const xl = ex - (view.k === 1 ? pu : 0), xh = s.w - ex + (view.k === 3 ? pu : 0), yh = s.h - ey + (view.k === 2 ? pu : 0); ccx = xh - xl < 0 ? (xl + xh) / 2 : clamp(ccx, xl, xh); ccy = yh - ey < 0 ? (ey + yh) / 2 : clamp(ccy, ey, yh); tx = Math.round(ccx - W / 2); ty = Math.round(ccy - Hh / 2); if (snap) { cam.x = tx; cam.y = ty; } else { cam.fx = (cam.fx == null ? tx : cam.fx) + (tx - cam.fx) * .14; cam.fy = (cam.fy == null ? ty : cam.fy) + (ty - cam.fy) * .14; cam.x = Math.round(cam.fx); cam.y = Math.round(cam.fy); } if (snap) { cam.fx = tx; cam.fy = ty; } };
+    const camTo = (snap, dt = 1 / 60) => {
+      // Mismo seguimiento a 60 Hz, con el tiempo real de cada cuadro.
+      if (!snap && view.t === 0) return;
+      const follow = 1 - Math.pow(.86, 60 * dt);
+      const s = scene; let tx = Math.round(hero.x - W / 2), ty = Math.round(hero.y - 30 - (hero.alt || 0) * .7 - Hh / 2); // con la vista de lado (cara 1 o 3) la pantalla cubre Hh de ancho y W de alto en el mundo
+      const side = view.k % 2 === 1, ex = (side ? Hh : W) / 2, ey = (side ? W : Hh) / 2; let ccx = tx + W / 2, ccy = ty + Hh / 2; const pu = view.k ? (s.padUp || 0) : 0; const xl = ex - (view.k === 1 ? pu : 0), xh = s.w - ex + (view.k === 3 ? pu : 0), yh = s.h - ey + (view.k === 2 ? pu : 0); ccx = xh - xl < 0 ? (xl + xh) / 2 : clamp(ccx, xl, xh); ccy = yh - ey < 0 ? (ey + yh) / 2 : clamp(ccy, ey, yh); tx = Math.round(ccx - W / 2); ty = Math.round(ccy - Hh / 2); if (snap) { cam.x = tx; cam.y = ty; } else { cam.fx = (cam.fx == null ? tx : cam.fx) + (tx - cam.fx) * follow; cam.fy = (cam.fy == null ? ty : cam.fy) + (ty - cam.fy) * follow; cam.x = Math.round(cam.fx); cam.y = Math.round(cam.fy); } if (snap) { cam.fx = tx; cam.fy = ty; } };
     // ---- viento: base suave con ráfagas
     const windAt = (t) => { const gust = Math.max(0, Math.sin(t * .37) + Math.sin(t * .91 + 1.3) * .8 - .6); return .7 + Math.sin(t * .13) * .25 + gust * 1.6; };
     // ---- dibujar objeto con copa que se mece
@@ -562,7 +598,7 @@
         const from = hero.stride, to = from + (hero.ride ? 0 : distance / 44);
         hero.stride = to % 1;
         if (Math.floor(2 * from + .5) !== Math.floor(2 * to + .5)) { SX.step(mode !== 'world'); for (let i = 0; i < 3; i++) PT.push({ x: hero.x + rnd(-5, 5), y: hero.y - 1, vx: -inp.x * rnd(5, 15) + rnd(-6, 6), vy: -rnd(4, 12), life: rnd(.3, .5), c: mode === 'world' ? '#d8c4a0' : '#d0ccc4', s: 2, fade: 1 }); } }
-      camTo(false);
+      camTo(false, dt);
       // zona
       const rg = scene.regionAt(hero.x, hero.y); if (mode === 'world') { for (const [k, p] of Object.entries(PLACES)) if (!ST.visto[k] && Math.hypot(p.x - hero.x, p.y - hero.y) < 80) { ST.visto[k] = 1; save(); } } else if (!ST.visto[scene.id]) { ST.visto[scene.id] = 1; save(); } if (rg && rg.name !== zoneName) { zoneT += dt; if (zoneT > .7) { zoneShow(rg.name, mode === 'world' ? 'Región' : scene.name); zoneT = 0; } } else zoneT = 0;
       // disparadores (entrar a ciudad, salir, hablar)
@@ -701,7 +737,8 @@
         g.fillStyle = dk; g.fillRect(sx, sy - 1, 1, 2); g.fillRect(sx + 2, sy - 1, 1, 2); g.fillStyle = lt; g.fillRect(sx + Math.round(bend * .5) + push, sy - 3, 1, 2); g.fillRect(sx + 2 + bend + push, sy - 4, 1, 3); g.fillRect(sx - 1 + Math.round(bend * .7) + push, sy - 2, 1, 1); }
       // objetos ordenados por profundidad junto con héroe, enemigos y npcs
       const vis = []; for (let r = r0; r <= r1; r++) for (const o of s.buckets[r]) { if (o.gate && o.gate.done) continue; if (o.cofre && ST.cofres[o.cofre]) continue; if (o.x + o.spr.w < cam.x || o.x - o.spr.w > cam.x + W || o.y - o.spr.h > cam.y + Hh || o.y < cam.y - 2) continue; vis.push(o); }
-      if (s.secrets) for (const q of s.secrets) { if (q.x < cam.x - 60 || q.x > cam.x + W + 60 || q.y < cam.y - 10 || q.y > cam.y + Hh + 120) continue; const fa = secAlpha(q), al = q.tapado ? (secOn(q) ? 1 : 0) : fa; if (al > .02 && q.spr) vis.push({ x: q.x, y: q.y, spr: q.spr, k: 'static', sec: al, fa, q });
+      if (s.secrets) for (const q of s.secrets) { if (q.x < cam.x - 60 || q.x > cam.x + W + 60 || q.y < cam.y - 10 || q.y > cam.y + Hh + 120) continue; const fa = secAlpha(q), al = q.tapado ? (secOn(q) ? 1 : 0) : fa; if (q.clue && fa < .98 && secOn(q)) vis.push({ x: q.x, y: q.y, spr: q.clue, k: 'static', sec: 1 - fa, fa: 0 });
+        if (al > .02 && q.spr) vis.push({ x: q.x, y: q.y, spr: q.spr, k: 'static', sec: al, fa, q });
         if (fa < .3 && secOn(q) && !ST.secretos[q.id] && Math.hypot(q.x - hero.x, q.y - hero.y) < 150 && Math.random() < dt * 5) PT.push({ x: q.x + rnd(-14, 14), y: q.y - rnd(6, 40), vx: 0, vy: -rnd(6, 14), life: rnd(.5, 1), c: Math.random() < .5 ? '#ffe9a0' : '#c8a0ff', s: 1, fade: 1 }); }
       const act = [{ y: hero.ride === 'nube' && hero.alt > 20 ? 1e7 : hero.y, hero: 1 }]; if (mode === 'world') ENS.forEach(e => { if (e.alive && e.x > cam.x - 40 && e.x < cam.x + W + 40 && e.y > cam.y - 10 && e.y < cam.y + Hh + 70) act.push({ y: e.y, en: e }); }); if (s.actors) s.actors().forEach(a => act.push({ y: a.y, npc: a }));
       const all = vis.concat(act); if (VM) { all.forEach(a => { const it = a.hero ? hero : a.en ? a.en : a.npc ? a.npc : a; a.sk = a.y >= 1e7 ? 1e7 : !a.hero && !a.en && !a.npc && isBox(a) ? boxGeo(a).Y - .5 : Vy(it.x - cam.x, it.y - cam.y); }); all.sort((a, b) => a.sk - b.sk); } else all.sort((a, b) => a.y - b.y);
@@ -822,7 +859,7 @@
     // ---- puertas de shōji que se cierran y se abren (entrar y salir de ciudades)
     const shojiTex = (() => { const p = new (RP().Px)(64, 96); const WD = ramp('#7a4e34'), PA = HX('#f6efe0'), PA2 = HX('#e6dcc6'); for (let y = 0; y < 96; y++) for (let x = 0; x < 64; x++) { let c = (x + y) % 7 === 0 ? PA2 : PA; if (x < 3 || x > 60 || y < 3 || y > 92) c = WD[x < 2 || y < 2 ? 4 : 2]; else if ((x - 3) % 15 < 2 || (y - 3) % 18 < 2) c = WD[(x - 3) % 15 === 0 || (y - 3) % 18 === 0 ? 3 : 1]; p.set(x, y, c); } p.ell(54, 48, 3, 6, WD, {}); p.ell(54, 48, 1.5, 4, WD[0], { flat: 1 }); return p.canvas(); })();
     const shoji = async (close, mid) => { SX.shoji(); root.classList.toggle('pm-trans', close); await anim(close ? 520 : 600, (k) => { const e = close ? 1 - Math.pow(1 - k, 3) : 1 - (k < .15 ? 0 : Math.pow((k - .15) / .85, 2)); fg.setTransform(1, 0, 0, 1, 0, 0); fg.clearRect(0, 0, W, Hh); const half = Math.ceil(W / 2); const off = Math.round((1 - e) * half); const ph = Math.ceil(Hh / 96) + 1, pw = Math.ceil(half / 64) + 1; for (let side = 0; side < 2; side++) { const x0 = side ? half + off : -off; for (let i = 0; i < pw; i++) for (let j = 0; j < ph; j++) fg.drawImage(shojiTex, side ? x0 + i * 64 : x0 + half - (i + 1) * 64, j * 96); fg.fillStyle = 'rgba(30,14,10,.35)'; fg.fillRect(side ? x0 : x0 + half - 3, 0, 3, Hh); } }); if (mid) await mid(); };
-    const enterTown = async (id) => { const mk = K.rpgMapa.towns[id]; if (!mk) return; SX.enter(); hero.moving = 0; if (mode === 'town' && scene) tStack.push({ s: scene, x: hero.x, y: hero.y + 24 }); else { tStack.length = 0; worldPos = { x: hero.x, y: hero.y + 26 }; } await shoji(true); if (!towns[id]) { towns[id] = mk({ H, ART, MINI, mkSpr, ramp, roof, RP, SX, say, PLACES }); const sq = mkSecrets(id); if (sq.length) towns[id].secrets = (towns[id].secrets || []).concat(sq); } scene = towns[id]; mode = 'town'; fit(); hero.x = scene.start.x; hero.y = scene.start.y; hero.face = 1; camTo(true); zoneName = ''; await new Promise(r => setTimeout(r, 180)); if (scene.onEnter) scene.onEnter(); await shoji(false); fg.clearRect(0, 0, W, Hh); titleCard(scene.kanji || '', scene.name, scene.sub || ''); };
+    const enterTown = async (id, returnOffset = 24) => { const mk = K.rpgMapa.towns[id]; if (!mk) return; SX.enter(); hero.moving = 0; if (mode === 'town' && scene) tStack.push({ s: scene, x: hero.x, y: hero.y + returnOffset }); else { tStack.length = 0; worldPos = { x: hero.x, y: hero.y + 26 }; } await shoji(true); if (!towns[id]) { towns[id] = mk({ H, ART, MINI, mkSpr, ramp, roof, RP, SX, say, PLACES }); const sq = mkSecrets(id); if (sq.length) towns[id].secrets = (towns[id].secrets || []).concat(sq); } scene = towns[id]; mode = 'town'; fit(); hero.x = scene.start.x; hero.y = scene.start.y; hero.face = 1; camTo(true); zoneName = ''; await new Promise(r => setTimeout(r, 180)); if (scene.onEnter) scene.onEnter(); await shoji(false); fg.clearRect(0, 0, W, Hh); titleCard(scene.kanji || '', scene.name, scene.sub || ''); };
     const exitTown = async () => { hero.moving = 0; await shoji(true); const back = tStack.pop(); if (back) { scene = back.s; mode = 'town'; fit(); hero.x = back.x; hero.y = back.y; hero.face = 1; camTo(true); zoneName = ''; await new Promise(r => setTimeout(r, 160)); await shoji(false); fg.clearRect(0, 0, W, Hh); return; } scene = worldScene; mode = 'world'; fit(); hero.x = worldPos.x; hero.y = worldPos.y; hero.face = 1; camTo(true); zoneName = ''; inv = 2; await new Promise(r => setTimeout(r, 160)); await shoji(false); fg.clearRect(0, 0, W, Hh); };
     // ---- pelea
     const fight = async (en) => { hero.moving = 0; await transBattle(en); windSet(0); root.style.visibility = 'hidden'; fg.clearRect(0, 0, W, Hh); let res = { win: true }; const place = en.zone || 'llanura';
@@ -831,7 +868,7 @@
     // ---- secretos de la vista giratoria: cartel, peleas y cofres (los datos viven en SECRETS)
     let secT = 0; const secretFound = (q) => { SX.secret(); const e = $('.pm-secret'); e.querySelector('b').textContent = q.name || 'Algo escondido'; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); clearTimeout(secT); secT = setTimeout(() => e.classList.remove('on'), 3200);
       for (let i = 0; i < 46; i++) { const a = rnd(0, 6.28), v = rnd(30, 110); PT.push({ x: q.x, y: q.y - 20, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .6 - 30, gr: 60, life: rnd(.6, 1.3), c: ['#fff3b0', '#ffd27a', '#c8a0ff', '#ffffff'][i % 4], s: i % 3 ? 1 : 2, fade: 1 }); } };
-    const API = { say: (n, t) => say(n, t), get view() { return view.k; },
+    const API = { gruta: id => enterTown(id, 0), say: (n, t) => say(n, t), get view() { return view.k; },
       battle: async (cfg) => { windSet(0); let res = { win: true }; try { const o = Object.assign({ from: 'secreto' }, cfg); if (opts.battle) res = await opts.battle(o); else if (RP().battle) res = await RP().battle(o); else { res = await RP().demo({ auto: !!opts.autoBattle }); RP()._close && RP()._close(); } } catch (e) { console.warn(e); } return res || { win: true }; },
       cofre: async (id, rew, txt) => { try { if (K.rpgM && K.rpgM.addCofre) { K.rpgM.addCofre(id, rew); const r = await K.rpgM.cofre(id); return r; } } catch (e) { console.warn(e); } await say('', txt || '¡Cofre abierto!'); return null; } };
     // ---- cerrar
@@ -842,7 +879,7 @@
     setTimeout(() => { const t0 = performance.now(); worldScene = buildWorld(); worldScene.secrets = mkSecrets('mundo'); scene = worldScene; mode = 'world';
       worldScene.G.forEach(q => { if (ST.rotas[q.id]) q.done = 1; });
       const cofresT = () => worldScene.O.filter(o => o.cofre && !ST.cofres[o.cofre]).map(o => ({ x: o.x, y: o.y + 4, r: 14, label: 'Abrir', talk: (sayF) => { ST.cofres[o.cofre] = 1; save(); SX.sel && SX.sel(); const pr = K.rpgM && K.rpgM.cofre ? K.rpgM.cofre(o.cofre) : null; return pr ? Promise.resolve(pr).catch(() => { }) : sayF('Cofre', 'Dentro había 200 ryō.'); } }));
-      const extEntr = () => { const out = []; try { (K.rpgM && K.rpgM.dungeons ? K.rpgM.dungeons() : []).forEach(d => out.push({ x: d.x, y: d.y + 8, r: 16, dungeon: d.id, need: d.req, label: d.name || 'Entrar' })); } catch (e) { } try { (K.rpgM && K.rpgM.santuarios ? K.rpgM.santuarios() : []).forEach(d => out.push({ x: d.x, y: d.y + 8, r: 16, dungeon: d.id, need: d.req, label: d.name || 'Santuario' })); } catch (e) { } return out; };
+      const extEntr = () => { const out = []; try { (K.rpgM && K.rpgM.dungeons ? K.rpgM.dungeons() : []).forEach(d => out.push({ x: d.x, y: d.y + 8, r: 16, dungeon: d.id, need: d.req, label: d.recommended ? `${d.done ? 'Revancha' : 'Entrar'} · Nv. ${d.recommended}` : d.name || 'Entrar' })); } catch (e) { } try { (K.rpgM && K.rpgM.santuarios ? K.rpgM.santuarios() : []).forEach(d => out.push({ x: d.x, y: d.y + 8, r: 16, dungeon: d.id, need: d.req, label: d.recommended ? `Santuario · Nv. ${d.recommended}` : d.name || 'Santuario' })); } catch (e) { } return out; };
       Object.defineProperty(worldScene, 'triggers', { get: () => worldScene.baseTriggers.concat(worldScene.G.filter(q => !q.done).map(q => q.kind === 'grieta' ? [{ x: q.a[0], y: q.a[1], r: 18, gateT: q }, { x: q.b[0], y: q.b[1], r: 18, gateT: q }] : q.kind === 'muelle' ? [{ x: q.x, y: q.y, r: 18, gateT: q }, { x: q.to[0], y: q.to[1], r: 18, gateT: q }] : [{ x: q.x, y: q.y + (q.kind === 'roca' || q.kind === 'sombra' ? 12 : 0), r: q.kind === 'remolino' ? 26 : 22, gateT: q }]).flat().map(t => Object.assign(t, { label: gateLabel(t.gateT) })), extEntr(), cofresT(), [{ x: 1730, y: 1320, r: 0 }].filter(() => 0)) });
       const ENT = { barca: ART.santuario('#3a8ac8'), def: ART.santuario() }; worldScene.actors = () => { const out = []; try { (K.rpgM && K.rpgM.santuarios ? K.rpgM.santuarios() : []).concat(K.rpgM && K.rpgM.dungeons ? K.rpgM.dungeons() : []).forEach(d => { if (d.x == null) return; out.push({ x: d.x, y: d.y, sw: 16, draw: (g2, sx, sy) => { const sp = d.kind === 'cueva' ? MINI.cave() : ENT.def; g2.drawImage(sp.cv, Math.round(sx - sp.ax), Math.round(sy - sp.ay)); } }); }); } catch (e) { } return out; };
       worldScene.dark = !can('luz'); setInterval(() => { if (worldScene) worldScene.W.dark = !can('luz'); flyBtn.classList.toggle('on', mode === 'world' && can('volar')); }, 800); worldScene.W.dark = !can('luz'); fit(); spawnEnemies(); const st = PLACES[opts.lugar] || PLACES.hoshimura; hero.x = st.x + 10; hero.y = st.y + 34; if (opts.x != null) { hero.x = opts.x; hero.y = opts.y; } camTo(true); refreshGoal();

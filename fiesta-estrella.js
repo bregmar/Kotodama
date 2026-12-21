@@ -29,9 +29,9 @@ const mf = (m) => 440 * Math.pow(2, (m - 69) / 12);
 let NB = null; const noiseBuf = (a) => { if (NB && NB.sampleRate === a.sampleRate) return NB; const b = a.createBuffer(1, a.sampleRate * 2, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return (NB = b); };
 let IR = null; const impulse = (a) => { if (IR && IR.sampleRate === a.sampleRate) return IR; const n = Math.floor(a.sampleRate * 2.4), b = a.createBuffer(2, n, a.sampleRate);
   for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) { const k = i / n; d[i] = (Math.random() * 2 - 1) * Math.pow(1 - k, 2.6) * (i < 400 ? i / 400 : 1); } } return (IR = b); };
-const bus = (vol = 1) => { const a = K.sfx && K.sfx.on && K.ac && K.ac(); if (!a) return null;
+const bus = (vol = 1, music = false) => { const a = K.sfx && K.sfx.on && K.ac && K.ac(); if (!a) return null;
   const out = a.createGain(); out.gain.value = vol; const comp = a.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 8; comp.ratio.value = 3.5; comp.attack.value = .004; comp.release.value = .2;
-  const rv = a.createConvolver(); rv.buffer = impulse(a); const rs = a.createGain(); rs.gain.value = .32; out.connect(comp); rs.connect(rv); rv.connect(comp); comp.connect(a.destination);
+  const rv = a.createConvolver(); rv.buffer = impulse(a); const rs = a.createGain(); rs.gain.value = .32; out.connect(comp); rs.connect(rv); rv.connect(comp); comp.connect(music ? a.destination : (G.FZK?.fxOut?.(a) || a.destination));
   const B = { a, out, rs, t0: a.currentTime + .03, fade(ms = 300) { try { out.gain.setTargetAtTime(0, a.currentTime, ms / 3000); rs.gain.setTargetAtTime(0, a.currentTime, ms / 3000); } catch (e) { } } };
   return B; };
 const at = (B, t) => B.t0 + t;
@@ -104,7 +104,7 @@ const score = (B, id) => { const s = SCORE[id] || SCORE.sensoji, r = s.r, iv0 = 
   I.swell(B, 4.35, .9, .08); I.roll(B, 4.4, .85, .11); I.gliss(B, r + 12, YO, 4.6, 16, .04, .035);
   I.chord(B, 'strings', r + 7, [0, 4, 7, 12], 4.35, .95, .022); };
 // golpe final cuando la estrella llega al personaje (suena aunque se salte la escena)
-const finale = (id) => { const B = bus(.95); if (!B) return; const s = SCORE[id] || SCORE.sensoji, r = s.r;
+const finale = (id) => { const B = bus(.95, true); if (!B) return; const s = SCORE[id] || SCORE.sensoji, r = s.r;
   I.taiko(B, 0, .4); I.taiko(B, .12, .25); I.crash(B, 0, .1, 2.6);
   I.chord(B, 'brass', r, [0, 4, 7, 12], 0, 1.5, .05); I.chord(B, 'strings', r - 12, [0, 12, 16, 19, 24], 0, 1.8, .022); I.chord(B, 'choir', r + 12, [0, 4, 7], 0, 1.8, .02);
   [0, 4, 7, 12, 16, 19, 24].forEach((x, k) => I.bell(B, r + 24 + x, .05 + k * .045, .035, 1.4)); };
@@ -384,7 +384,7 @@ const play = async (i, A, n, id) => {
     el.addEventListener('pointerdown', skip); const kd = (e) => { if (e.key === ' ' || e.key === 'Enter' || e.key === 'Escape') skip(); }; addEventListener('keydown', kd);
     st.orbOn = false; st.pace = 1;
     if (K.MUS && K.MUS.duck) K.MUS.duck(6800, .22);
-    B = bus(1); if (B) score(B, id);
+    B = bus(1, true); if (B) score(B, id);
 
     const old0 = new Set(st.s.children);
     // ---- estrella ----

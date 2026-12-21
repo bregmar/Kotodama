@@ -17,6 +17,9 @@ const noise = (t0, d, v, f) => { try { K.noise && K.noise(t0, d, v, f); } catch 
 
 // colores vivos para la luz aditiva (los del jugador se ven pálidos al sumarse): rojo, azul, amarillo, verde
 const VIVID = ['#ff2440', '#2b7cff', '#ffcc14', '#22e06a'], SILVER = '#eef2ff', VIOLET = '#b45cff';
+// Cuatro motivos para contar sin depender del color. El aspa nunca puntúa.
+const motifs = ['M16 3 29 16 16 29 3 16Z', 'M16 3 30 27H2Z', 'M5 5H27V27H5Z', 'M16 3a13 13 0 1 0 .01 0ZM16 10a6 6 0 1 0 .01 0Z', 'M7 3 16 12 25 3 29 7 20 16 29 25 25 29 16 20 7 29 3 25 12 16 3 7Z'];
+const emblem = i => `<svg viewBox="0 0 32 32" width="20" height="20" aria-hidden="true" style="vertical-align:middle;background:#141436;border-radius:50%;padding:2px"><path fill="#fff" fill-rule="evenodd" d="${motifs[i < 0 ? 4 : i]}"/></svg>`;
 const CNAME = ['ROJOS', 'AZULES', 'AMARILLOS', 'VERDES'];
 
 // =====================================================================================================
@@ -156,22 +159,23 @@ const CSS = `
 const css = () => { if (document.getElementById('hn-css')) return; const s = document.createElement('style'); s.id = 'hn-css'; s.textContent = CSS; document.head.appendChild(s); };
 
 const countPads = (S0, onStep, onOk) => { css(); const C = X(), pl = S0.pl, box = document.createElement('div'); box.className = 'fz-pads'; const hs = pl.map((p, i) => i).filter(i => pl[i].kind === 'human'), els = {}, cs = [['l', 'b'], ['r', 'b'], ['l', 't'], ['r', 't']];
-  let rep = null; const stop = () => { if (rep) { clearTimeout(rep.t); rep.b.classList.remove('hold'); rep = null; } };
+  const repeats = new Map();
+  const stop = i => { const rep = repeats.get(i); if (rep) { clearTimeout(rep.t); rep.b.classList.remove('hold'); repeats.delete(i); } };
   hs.forEach((i, k) => { const el = document.createElement('div'); el.className = `fz-pad2 hn-pad wait ${cs[k][0]} ${cs[k][1]}`; el.style.setProperty('--c', C.COLS[i]);
-    el.innerHTML = `<button class="hn-st" data-s="0" aria-label="Menos" disabled>−<i></i></button><div class="hn-mid"><img src="${(G._fzImg || C.img || C.AR().img)(pl[i].c)}" alt=""><b class="hn-num">?</b><span class="hn-lbl">${CNAME[i]}</span><button class="hn-ok" disabled>Listo</button></div><button class="hn-st" data-s="1" aria-label="Más" disabled>+<i></i><i class="v"></i></button>`;
+    el.innerHTML = `<button class="hn-st" data-s="0" aria-label="Menos" disabled>−<i></i></button><div class="hn-mid"><img src="${(G._fzImg || C.img || C.AR().img)(pl[i].c)}" alt=""><b class="hn-num">?</b><span class="hn-lbl">${emblem(i)} ${CNAME[i]}</span><button class="hn-ok" disabled>Listo</button></div><button class="hn-st" data-s="1" aria-label="Más" disabled>+<i></i><i class="v"></i></button>`;
     box.appendChild(el); els[i] = el;
-    el.querySelectorAll('.hn-st').forEach(b => b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (b.disabled) return; stop(); const s = +b.dataset.s ? 1 : -1; b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); onStep(i, s);
+    el.querySelectorAll('.hn-st').forEach(b => b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (b.disabled) return; stop(i); const s = +b.dataset.s ? 1 : -1; b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); onStep(i, s);
       // mantener: sube o baja solo, cada vez más rápido
-      let n = 0; rep = { b, t: 0 }; b.classList.add('hold'); const go = () => { if (!rep || rep.b !== b || b.disabled) return stop(); onStep(i, s); n++; rep.t = setTimeout(go, n < 4 ? 120 : 70); }; rep.t = setTimeout(go, 380); }));
+      let n = 0; const rep = { b, t: 0, id: e.pointerId }; repeats.set(i, rep); b.classList.add('hold'); const go = () => { if (repeats.get(i) !== rep || b.disabled) return; onStep(i, s); n++; rep.t = setTimeout(go, n < 4 ? 120 : 70); }; rep.t = setTimeout(go, 380); }));
     el.querySelector('.hn-ok').addEventListener('pointerdown', (e) => { e.preventDefault(); if (!e.target.disabled) onOk(i); }); });
-  const up = () => stop(); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  const up = e => repeats.forEach((rep, i) => { if (rep.id === e.pointerId) stop(i); }); addEventListener('pointerup', up); addEventListener('pointercancel', up);
   const kd = (e) => { if (e.repeat) return; const m = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowDown: [0, -1], ArrowUp: [0, 1], a: [1, -1], d: [1, 1] }[e.key]; if (m && hs[m[0]] != null && !els[hs[m[0]]].querySelector('.hn-st').disabled) onStep(hs[m[0]], m[1]); if (e.key === 'Enter' && hs[0] != null) onOk(hs[0]); };
   addEventListener('keydown', kd); document.getElementById('fzov').appendChild(box);
   return { els, hs,
     open: () => hs.forEach(i => { const el = els[i]; el.classList.remove('wait'); el.querySelectorAll('button').forEach(b => b.disabled = false); }),
     set: (i, v) => { const el = els[i]; if (!el) return; const nb = el.querySelector('.hn-num'); nb.textContent = v; nb.classList.remove('bump'); void nb.offsetWidth; nb.classList.add('bump'); },
-    lock: (i) => { const el = els[i]; if (!el) return; el.classList.add('lock'); el.querySelectorAll('button').forEach(b => b.disabled = true); stop(); },
-    rm: () => { stop(); box.remove(); removeEventListener('keydown', kd); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); } };
+    lock: (i) => { const el = els[i]; if (!el) return; el.classList.add('lock'); el.querySelectorAll('button').forEach(b => b.disabled = true); stop(i); },
+    rm: () => { hs.forEach(stop); box.remove(); removeEventListener('keydown', kd); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); } };
 };
 
 // =====================================================================================================
@@ -179,8 +183,8 @@ const countPads = (S0, onStep, onOk) => { css(); const C = X(), pl = S0.pl, box 
 // =====================================================================================================
 const old = MINI.hanabi || {};
 MINI.hanabi = Object.assign({}, old, { noDress: true, n: 'Cuenta Hanabi', e: old.e || '🎆',
-  d: 'Noche de festival de verano junto al río. Suben y estallan muchísimos fuegos artificiales, a veces varios a la vez. ¡Cuenta solo los de TU color! (los plateados y los morados no cuentan). Al final elige el número con − y + (o la cruceta) y toca Listo. Gana quien se acerque más.',
-  how: () => 'Cuenta tu color · − + elige · Listo',
+  d: 'Noche de festival de verano junto al río. Suben y estallan muchísimos fuegos artificiales, a veces varios a la vez. Cuenta tu símbolo y color. Descarta las aspas. Al final elige el número con − y + (o la cruceta) y toca Listo. Gana quien se acerque más.',
+  how: () => 'Cuenta tu símbolo · − + elige · Listo',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#050820', '#141a42', '#2e2450'); st.setScene(sc); sc.fog = null; const n = S0.pl.length, M6 = G.FZM6 || {};
     sc.children.filter(o => o.isLight).forEach(l => l.intensity *= .4); F.floor(sc, 0x1d2a3a); const PV = M6.paisHanabi ? M6.paisHanabi(st, sc) : null;
     if (!PV) for (let k = 0; k < 90; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffffff, transparent: true, opacity: rnd(.3, .9), depthWrite: false })); s.scale.setScalar(rnd(.1, .25)); s.position.set(rnd(-50, 50), rnd(14, 34), -40); sc.add(s); }
@@ -203,18 +207,37 @@ MINI.hanabi = Object.assign({}, old, { noDress: true, n: 'Cuenta Hanabi', e: old
     const groups = []; let q = 0; const fin = Math.floor(plan.length * .78);
     while (q < plan.length) { const r = Math.random(), m = q >= fin ? 2 + ri(3) : r < .42 ? 1 : r < .8 ? 2 : 3; groups.push({ s: plan.slice(q, q + m), fin: q >= fin }); q += m; }
     if (G._hnFast) groups.length = Math.min(groups.length, G._hnFast); // solo pruebas
-    await C.banner('¡Cuenta solo los de tu color!', 1500);
+    await C.banner('¡Cuenta tu símbolo!<small>Descarta las aspas</small>', 1500);
     const pads = countPads(S0, (i, s) => { const p = P[i]; if (p.lock) return; const v = Math.max(0, Math.min(40, p.guess + s)); if (v === p.guess) return; p.guess = v; pads.set(i, v); tone(520 + v * 16, 0, .06, 'triangle', .05); noise(0, .015, .03, 3500); },
       (i) => { const p = P[i]; if (p.lock || !st._hnPick) return; p.lock = true; pads.lock(i); tg.set(i, '<span class="hn-ok2">LISTO</span>'); C.sfx && C.sfx.coin && C.sfx.coin(1); });
     const tg = F.tags(st, P.map(p => p.mon), 'big');
-    let lastB = 0; for (const gp of groups) { let off = 0; gp.s.forEach((s, j) => { off += j ? rnd(.06, .32) : 0; lastB = Math.max(lastB, HB.shell(s.kind, s.c, tgt(), { delay: off, big: s.c === SILVER && s.kind === 'yanagi' ? 1.1 : 1 })); });
+    P.forEach((p, i) => tg.set(i, emblem(i)));
+    const placeMotifs = () => tg.place();
+    st.upd.push(placeMotifs);
+    const mark = (point, color) => {
+      if (st.s !== sc) return;
+      const screen = point.clone().project(st.cam), id = VIVID.slice(0, n).indexOf(color);
+      const badge = document.createElement('div');
+      badge.innerHTML = emblem(id);
+      badge.style.cssText = `position:absolute;pointer-events:none;left:${(1 + screen.x) * 50}%;top:${(1 - screen.y) * 50}%;transform:translate(-50%,-50%);border-radius:50%;border:2px solid ${color};line-height:0;box-shadow:0 0 0 2px #141436`;
+      const size = Math.min(38, Math.max(23, innerWidth / 33));
+      badge.firstChild.setAttribute('width', size); badge.firstChild.setAttribute('height', size);
+      document.getElementById('fzov')?.appendChild(badge);
+      setTimeout(() => badge.remove(), 820);
+    };
+    let lastB = 0; for (const gp of groups) { let off = 0; gp.s.forEach((s, j) => { off += j ? rnd(.06, .32) : 0; const target = tgt();
+        if (gp.s.length > 1) target.x = xMax * ((j + .5) * 2 / gp.s.length - 1);
+        lastB = Math.max(lastB, HB.shell(s.kind, s.c, target, { onBurst: () => mark(target, s.c), delay: off, big: s.c === SILVER && s.kind === 'yanagi' ? 1.1 : 1 })); });
       await sleep((gp.fin ? rnd(420, 620) : rnd(720, 1150)) * (1 + (gp.s.length - 1) * .12)); }
     while (HB.now() < lastB + 2.2) await sleep(100);
+    const hook = st.upd.indexOf(placeMotifs);
+    if (hook >= 0) st.upd.splice(hook, 1);
+    P.forEach((p, i) => tg.set(i, ''));
     // ---------- elegir el número ----------
     P.forEach((p, i) => { p.guess = 0; pads.set(i, 0); if (p.cpu) { const lv = Math.max(1, Math.min(3, p.cpu)), E = [[-3, -2, -1, -1, 0, 0, 1, 1, 2, 3], [-2, -1, -1, 0, 0, 0, 1, 1, 2], [-1, 0, 0, 0, 0, 1]][lv - 1]; p.guess = Math.max(0, total[i] + E[ri(E.length)]); p.cpuAt = rnd(1.5, 5.5); } });
     // al elegir, la cámara baja un poco: los personajes suben y el control ya no los tapa
     let camY = 2.6; const camF = (t, dt) => { st.camAt.y += (camY - st.camAt.y) * (1 - Math.exp(-dt * 4)); }; st.upd.push(camF);
-    pads.open(); st._hnPick = true; await C.banner('¿Cuántos de tu color viste?', 1100); const ck = F.clock(12); { const ce = [...document.querySelectorAll('#fzov .fz-clock')].pop(); if (ce) ce.classList.add('hn-ck'); } // el reloj en el cielo: arriba puede estar el control de otro jugador
+    pads.open(); st._hnPick = true; await C.banner('¿Cuántos de tu símbolo viste?', 1100); const ck = F.clock(12); { const ce = [...document.querySelectorAll('#fzov .fz-clock')].pop(); if (ce) ce.classList.add('hn-ck'); } // el reloj en el cielo: arriba puede estar el control de otro jugador
     await F.runLoop(st, (t) => { ck.set(t); P.forEach((p, i) => { if (p.cpu && !p.lock && t >= p.cpuAt) { p.lock = true; tg.set(i, '<span class="hn-ok2">LISTO</span>'); } }); tg.place(); return t >= 12 || P.every(p => p.lock); });
     st._hnPick = false; ck.rm(); P.forEach((p, i) => { if (!p.lock) { p.lock = true; pads.lock(i); } }); await sleep(500); pads.rm();
     camY = 5.2; setTimeout(() => { const k = st.upd.indexOf(camF); if (k >= 0) st.upd.splice(k, 1); }, 2500);

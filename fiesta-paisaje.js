@@ -336,10 +336,24 @@ const borders = (st, S, id) => {
   geo.setAttribute('position', new TH.Float32BufferAttribute(P, 3));
   geo.setAttribute('color', new TH.Float32BufferAttribute(C, 3));
   geo.setAttribute('bend', new TH.Float32BufferAttribute(bend, 1));
-  const mat = new TH.MeshBasicMaterial({ vertexColors: true, side: TH.DoubleSide });
+  // Normales inclinadas hacia la luz del cielo incluso al ver el envés.
+  // Las flores ya participan de las sombras y de la luz propia de cada templo.
+  geo.computeVertexNormals();
+  const normals = geo.attributes.normal;
+  for (let i = 0; i < normals.count; i++) {
+    const k = normals.getY(i) < 0 ? -.54 : .54;
+    const x = normals.getX(i) * k, z = normals.getZ(i) * k, l = Math.sqrt(1 + x * x + z * z);
+    normals.setXYZ(i, x / l, 1 / l, z / l);
+  }
+  const mat = new TH.MeshStandardMaterial({ vertexColors: true, side: TH.DoubleSide, roughness: .84 });
+  mat.onBeforeCompile = sh => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>',
+      '#include <normal_fragment_begin>\n normal = normalize(vNormal);');
+  };
   if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const clock = { value: 0 };
+    const clock = { value: 0 }, light = mat.onBeforeCompile;
     mat.onBeforeCompile = sh => {
+      light(sh);
       sh.uniforms.windTime = clock;
       sh.vertexShader = 'attribute float bend; uniform float windTime;\n' + sh.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\ntransformed.x += bend * .085 * sin(windTime * 1.6 + position.z + position.x * .6);');
@@ -352,6 +366,7 @@ const borders = (st, S, id) => {
     centers.forEach(([x, y, z], i) => group.setMatrixAt(i, matrix.makeTranslation(x, y, z)));
     group.instanceMatrix.needsUpdate = true;
   }
+  group.receiveShadow = true;
   group.name = 'fz-borduras'; st.s.add(group);
 };
 G.FZ_PAIS.borders = borders;

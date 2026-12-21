@@ -18,7 +18,7 @@ const portrait = (c) => c && c.pj ? 'img/fiesta/pj-cut/' + c.pj + '.webp' : (G.F
 // ---------- sonidos (sintetizados, sin archivos) ----------
 const AC = () => { try { return K.sfx && K.sfx.on && K.ac && K.ac(); } catch (e) { return null; } };
 const os = (t0, d, f0, f1, v, type = 'sine') => { const a = AC(); if (!a) return; const t = a.currentTime + t0, o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + d);
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0005, t + d); o.connect(g).connect(a.destination); o.start(t); o.stop(t + d + .02); };
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0005, t + d); o.connect(g).connect(G.FZK?.fxOut?.(a) || a.destination); o.start(t); o.stop(t + d + .02); };
 const SND = () => (window.KCINE && window.KCINE.SND) || {};
 const S = {
   pop: () => { os(0, .12, 520, 1040, .07, 'triangle'); os(.06, .25, 1568, 0, .04); os(.1, .3, 2093, 0, .03); },

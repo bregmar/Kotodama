@@ -1,7 +1,7 @@
 // Kotodama: Parchís (reglas españolas con las variantes de la familia).
 // Dos dados; un 5 o una suma de 5 saca ficha; puentes de 2 fichas en cualquier casilla (en estrella pueden ser de 2 colores);
 // tres dobles mandan a casa la ficha más adelantada que no esté en seguro; comer cuenta 20 y meter cuenta 10.
-// Individual o por parejas (colores opuestos). En este aparato (con la compu o pasando el aparato) o en vivo con código.
+// Individual o por parejas (alternas o contiguas). En este aparato (con la compu o pasando el aparato) o en vivo con código.
 (() => {
   const { $, $$, esc, sfx } = K;
   const AR = () => window.ARENA;
@@ -15,8 +15,14 @@
   const useN = (n) => { n = n || 4; if (n === NARM) return; NARM = n; NR = 17 * n; COLS = ALLC.slice(0, n); EXIT = {}; ENTRY = {}; SAFE = new Set();
     COLS.forEach((c, k) => { EXIT[c] = 17 * k + 5; ENTRY[c] = k ? 17 * k : NR; [5, 12, 17].forEach(d => SAFE.add(17 * k + d)); });
     LAST_RING = NR - 5; GOAL = LAST_RING + 8; W = n === 4 ? W4 : 2 * RAD().R; };
-  // equipos: brazos alternos (con 4: Amarillo+Rojo contra Azul+Verde; con 6: 3 contra 3; con 8: 4 contra 4)
-  const tm = (c) => ALLC.indexOf(c) % 2;
+  // El orden físico de los colores y de los turnos no cambia. Una partida
+  // anterior sin adjacent conserva la distribución alterna.
+  const tm = (c, layout) => {
+    const seat = ALLC.indexOf(c);
+    return layout.adjacent ? Math.floor(seat / 2) : seat % 2;
+  };
+  const pairLabel = st => st.adjacent ? 'Aliados juntos' : 'Aliados alternos';
+  const tableTitle = st => !st.team ? 'Parchís' : st.n === 4 ? 'Parchís · 2 contra 2' : 'Parchís en equipos';
 
   // ---------- íconos dibujados (degradado, contorno oscuro y brillo; sin emojis) ----------
   let gid = 0;
@@ -111,17 +117,18 @@
 
   // ---------- reglas ----------
   const active = (st) => st.seats.map(s => s.c);
-  const isMate = (st, a, b) => st.team && a !== b && tm(a) === tm(b);
+  const isMate = (st, a, b) => st.team && a !== b && tm(a, st) === tm(b, st);
   const done = (st, c) => st.p[c].every(s => s === GOAL);
   const ctrl = (st, seat) => { const c = st.seats[seat].c; if (!st.team || !done(st, c)) return c; return active(st).find(x => isMate(st, c, x) && !done(st, x)) || c; };
   const occ = (st, n) => { const r = []; for (const c of active(st)) st.p[c].forEach((s, i) => { if (s >= 0 && s <= LAST_RING && ringNo(c, s) === n) r.push({ c, i }); }); return r; };
-  // puente = 2 fichas en la misma casilla. De un color (en cualquier casilla): solo pasa el dueño y, por parejas, su compañero.
-  // De dos colores (solo posible en estrella): solo pasan esos dos colores.
+  // En una estrella el permiso pertenece a los colores de las fichas,
+  // incluso por equipos. En el resto del anillo se comparte con el compañero.
   const bridge = (st, n) => occ(st, n).length === 2;
-  const blocks = (st, n, c) => { const o = occ(st, n); if (o.length < 2) return false;
-    if (o[0].c === o[1].c) return !(o[0].c === c || isMate(st, o[0].c, c)); return !o.some(x => x.c === c); };
-  // fichas del jugador que forman puente (para que un doble lo obligue a romperlo)
-  const ownBridges = (st, c) => { const r = []; st.p[c].forEach((s, i) => { if (s < 0 || s > LAST_RING) return; const j = st.p[c].findIndex((t, k) => k !== i && t === s); if (j >= 0) r.push(i); }); return r; };
+  const blocks = (st, n, c) => {
+    const o = occ(st, n);
+    if (o.length < 2 || o.some(x => x.c === c)) return false;
+    return SAFE.has(n) || !isMate(st, o[0].c, c);
+  };
   // ¿puede la ficha (c, i) avanzar n? → {to, cap} o null
   const canGo = (st, c, i, n) => {
     const s = st.p[c][i]; if (s < 0 || s === GOAL) return null; const t = s + n; if (t > GOAL) return null;
@@ -138,30 +145,54 @@
     const foe = o.slice().reverse().find(x => x.c !== c); if (!foe) return null;
     return { i, to: 0, cap: foe };
   };
+  // Un puente mixto también pertenece al color que tiene una ficha en él.
+  // Solo se exige abrir uno si al menos una de esas fichas puede avanzar.
+  const ownBridges = (st, c) => {
+    const available = [];
+    st.p[c].forEach((s, i) => {
+      if (s >= 0 && s <= LAST_RING && bridge(st, ringNo(c, s)) && canGo(st, c, i, st.d[0])) available.push(i);
+    });
+    return available;
+  };
   // opciones de jugada del turno actual
   const options = (st) => {
     useN(st.n); if (st.ph !== 'move') return [];
     const c = ctrl(st, st.turn), out = [];
     if (st.bon.length) { const n = st.bon[0]; st.p[c].forEach((s, i) => { const g = canGo(st, c, i, n); if (g) out.push({ c, i, n, use: 'b', to: g.to, cap: g.cap }); }); return out; }
-    const [a, b] = st.d, fa = !st.u[0], fb = !st.u[1], ex = canExit(st, c);
+    const [a, b] = st.d, fa = !st.u[0], fb = !st.u[1];
+    // El doble, incluido el 5+5, abre primero el puente elegido. Ambos dados
+    // son equivalentes y la elección de ficha sigue siendo del jugador.
+    if (st.must && fa && fb) {
+      for (const i of st.must) {
+        const g = canGo(st, c, i, a);
+        if (g) for (const j of [0, 1]) out.push({ c, i, n: a, use: [j], to: g.to, cap: g.cap });
+      }
+      if (out.length) return out;
+    }
+    // No volver a ocupar la casilla que quedó con una ficha, ni siquiera
+    // sacando una de casa. Los premios de 10 y 20 no consumen el otro dado.
+    const opened = st.opened;
+    const ex = opened === EXIT[c] ? null : canExit(st, c);
     if (ex && fa && fb && a !== 5 && b !== 5 && a + b === 5) return [{ c, i: ex.i, n: 5, use: [0, 1], exit: true, to: 0, cap: ex.cap }];
     [[0, a, fa], [1, b, fb]].forEach(([j, v, free]) => {
       if (!free) return;
       if (v === 5 && ex) { if (!out.some(o => o.exit)) out.push({ c, i: ex.i, n: 5, use: [j], exit: true, to: 0, cap: ex.cap }); else out.push({ c, i: ex.i, n: 5, use: [j], exit: true, to: 0, cap: ex.cap, alt: true }); return; }
-      st.p[c].forEach((s, i) => { const g = canGo(st, c, i, v); if (g) out.push({ c, i, n: v, use: [j], to: g.to, cap: g.cap }); });
+      st.p[c].forEach((s, i) => {
+        if (i === st.ban) return;
+        const g = canGo(st, c, i, v);
+        if (!g || (g.to <= LAST_RING && opened === ringNo(c, g.to))) return;
+        out.push({ c, i, n: v, use: [j], to: g.to, cap: g.cap });
+      });
     });
     // con un 5 y fichas en casa, sacar es obligatorio para ese dado
     const ex5 = out.filter(o => o.exit && !o.alt); if (ex5.length) { const j = ex5[0].use[0]; return out.filter(o => !(o.use[0] === j && !o.exit) && !o.alt).concat(out.filter(o => o.alt && o.use[0] !== j)); }
-    // doble: hay que romper el puente propio; con el otro dado no se puede mover la otra ficha de ese puente
-    if (st.must && st.must.length && fa && fb) { const m = out.filter(o => st.must.includes(o.i)); if (m.length) return m; }
-    if (st.ban != null) return out.filter(o => o.i !== st.ban);
     return out;
   };
   const winner = (st) => {
-    if (st.team) { for (const t of [0, 1]) { const g = active(st).filter(c => tm(c) === t); if (g.length && g.every(c => done(st, c))) return g; } return null; }
+    if (st.team) { for (const t of [0, 1]) { const g = active(st).filter(c => tm(c, st) === t); if (g.length && g.every(c => done(st, c))) return g; } return null; }
     for (const c of active(st)) if (done(st, c)) return [c]; return null;
   };
-  const nextTurn = (st, ev) => { st.turn = (st.turn + 1) % st.seats.length; st.ph = 'roll'; st.dbl = 0; st.must = null; st.ban = null; st.u = [true, true]; st.bon = []; ev.push({ e: 'turn', seat: st.turn }); };
+  const nextTurn = (st, ev) => { st.turn = (st.turn + 1) % st.seats.length; st.ph = 'roll'; st.dbl = 0; st.must = null; st.ban = null; st.opened = null; st.u = [true, true]; st.bon = []; ev.push({ e: 'turn', seat: st.turn }); };
   const settle = (st, ev) => {
     for (;;) {
       const w = winner(st); if (w) { st.ph = 'over'; st.win = w; ev.push({ e: 'win', w }); return; }
@@ -180,7 +211,7 @@
     if (a.t === 'back') { const s = st.seats.find(x => x.c === a.c); if (s) { s.kind = 'human'; s.dev = a.dev; s.away = null; ev.push({ e: 'back', c: a.c }); } return ev; }
     if (a.t === 'roll') {
       if (st.ph !== 'roll') return ev;
-      st.d = a.d.slice(); st.u = [false, false]; st.bon = []; st.must = null; st.ban = null; ev.push({ e: 'roll', d: st.d, seat: st.turn });
+      st.d = a.d.slice(); st.u = [false, false]; st.bon = []; st.must = null; st.ban = null; st.opened = null; ev.push({ e: 'roll', d: st.d, seat: st.turn });
       if (st.d[0] === st.d[1]) { st.dbl++; if (st.dbl >= 3) {
         const c = ctrl(st, st.turn); let best = -1, bi = -1; st.p[c].forEach((s, i) => { if (s >= 0 && s <= LAST_RING && !SAFE.has(ringNo(c, s)) && s > best) { best = s; bi = i; } });
         ev.push({ e: 'triple', c, i: bi, from: best }); if (bi >= 0) st.p[c][bi] = -1; st.u = [true, true]; nextTurn(st, ev); return ev; } }
@@ -192,16 +223,23 @@
       const o = options(st).find(x => x.c === a.c && x.i === a.i && JSON.stringify(x.use) === JSON.stringify(a.use) && !!x.exit === !!a.exit); if (!o) return ev;
       const from = st.p[o.c][o.i];
       if (o.use === 'b') st.bon.shift(); else o.use.forEach(j => { st.u[j] = true; });
-      if (st.must && o.use !== 'b') { if (st.must.includes(o.i)) st.ban = st.p[o.c].findIndex((t, k) => k !== o.i && t === from); st.must = null; }
+      if (st.must && o.use !== 'b') {
+        if (st.must.includes(o.i)) {
+          st.opened = ringNo(o.c, from);
+          const other = occ(st, st.opened).find(x => x.c === o.c && x.i !== o.i);
+          if (other) st.ban = other.i;
+        }
+        st.must = null;
+      }
       if (o.cap) { ev.push({ e: 'move', c: o.c, i: o.i, from, to: o.to, exit: !!o.exit, cap: o.cap }); st.p[o.cap.c][o.cap.i] = -1; ev.push({ e: 'eat', c: o.cap.c, i: o.cap.i, by: o.c, byI: o.i }); st.p[o.c][o.i] = o.to; st.bon.push(20); }
       else { st.p[o.c][o.i] = o.to; ev.push({ e: 'move', c: o.c, i: o.i, from, to: o.to, exit: !!o.exit }); }
       if (o.to === GOAL) { ev.push({ e: 'goal', c: o.c, i: o.i }); if (!done(st, o.c) || !winner(st)) st.bon.push(10); }
-      if (o.to <= LAST_RING && bridge(st, ringNo(o.c, o.to))) { const bo = occ(st, ringNo(o.c, o.to)); ev.push({ e: 'bridge', mix: bo[0].c !== bo[1].c, cs: bo.map(x => x.c) }); }
+      if (o.to <= LAST_RING && bridge(st, ringNo(o.c, o.to))) { const bo = occ(st, ringNo(o.c, o.to)); ev.push({ e: 'bridge', star: SAFE.has(ringNo(o.c, o.to)), mix: bo[0].c !== bo[1].c, cs: bo.map(x => x.c) }); }
       settle(st, ev); return ev;
     }
     return ev;
   };
-  const newGame = (seats, team, n) => { useN(n || 4); const st = { v: 1, n: NARM, seats, team: !!team, p: {}, turn: 0, ph: 'roll', d: [5, 2], u: [true, true], bon: [], dbl: 0, win: null }; seats.forEach(s => { st.p[s.c] = [-1, -1, -1, -1]; });
+  const newGame = (seats, team, n, adjacent = false) => { useN(n || 4); const st = { v: 1, n: NARM, seats, team: !!team, adjacent: !!team && NARM === 4 && !!adjacent, p: {}, turn: 0, ph: 'roll', d: [5, 2], u: [true, true], bon: [], dbl: 0, win: null }; seats.forEach(s => { st.p[s.c] = [-1, -1, -1, -1]; });
     // Mario (2026-12-20): ya no empieza siempre el 1.º: empieza quien más practicó hoy (empate al azar, la compu al final). quien-empieza.js
     if (K.QE) { const r = K.QE.order(seats.map(s => ({ pid: s.kind === 'human' ? s.pid : null, cpu: s.kind !== 'human' }))); st.turn = r.ord[0]; st.qe = { ord: r.ord, why: r.why, tied: r.tied, mins: r.mins, top: r.top }; }
     return st; };
@@ -339,7 +377,7 @@
   const myTurn = () => { const s = S.st.seats[S.st.turn]; return s && s.kind === 'human' && (S.mode === 'local' || s.dev === S.dev); };
   const px = (u) => (u / W * 100).toFixed(3) + '%';
   const pcHTML = (c, i, skin) => `<div class="pz-pc c-${c}" id="pc-${c}${i}" data-c="${c}" data-i="${i}"><i style="--a:${CC[c][0]};--b:${CC[c][1]}">${skin ? `<img src="${esc(skin)}" alt="">` : ''}</i></div>`;
-  const plateHTML = (s, k) => `<div class="pz-pl c-${s.c}" data-seat="${k}" style="--a:${CC[s.c][0]};--b:${CC[s.c][1]}"><div class="pz-av">${s.skin ? `<img src="${esc(s.skin)}" alt="">` : (s.kind === 'bot' ? I.bot : `<b>${esc((s.name || '?')[0])}</b>`)}</div><div class="pz-nm"><b>${esc(s.name)}</b><small>${CN[s.c]}${s.kind === 'bot' ? ' · Compu' : ''}${S.st.team ? ' · Equipo ' + (tm(s.c) + 1) : ''}</small><span class="pz-home"></span></div><div class="pz-dslot"></div></div>`;
+  const plateHTML = (s, k) => `<div class="pz-pl c-${s.c}" data-seat="${k}" style="--a:${CC[s.c][0]};--b:${CC[s.c][1]}"><div class="pz-av">${s.skin ? `<img src="${esc(s.skin)}" alt="">` : (s.kind === 'bot' ? I.bot : `<b>${esc((s.name || '?')[0])}</b>`)}</div><div class="pz-nm"><b>${esc(s.name)}</b><small>${S.st.team ? `<strong class="pz-side">Eq. ${tm(s.c, S.st) + 1}</strong> · ` : ''}${CN[s.c]}${s.kind === 'bot' && !S.st.team ? ' · Compu' : ''}</small><span class="pz-home"></span></div><div class="pz-dslot"></div></div>`;
   // posición final de cada ficha (con el lado a lado cuando hay dos en la misma casilla)
   const finalPos = () => { const st = S.st, groups = {}, out = {};
     for (const s of st.seats) st.p[s.c].forEach((v, i) => { const [x, y] = spot(s.c, v, i); const key = v >= 0 && v < GOAL ? x + ',' + y : 'x' + s.c + i; (groups[key] = groups[key] || []).push([s.c, i, x, y]); });
@@ -395,8 +433,8 @@
           el.classList.add('ko'); await wait(380); await bounceHome(el, spot(e.c, -1, e.i)); el.classList.remove('ko'); }
         say(`${I.boom} ¡${esc(nameC(e.by))} se comió una ficha de ${esc(nameC(e.c))}! <b>+20</b>`, 'red'); await wait(250); }
       else if (e.e === 'goal') { snd.home(); floatAt(e.c, e.i, '+10'); say(`${I.goal} ¡Ficha en la meta! <b>+10</b>`, 'gold'); await wait(300); }
-      else if (e.e === 'bridge') { snd.bridge(); say(e.mix ? `${I.bridge} ¡Puente de ${e.cs.map(x => CN[x]).join(' y ')}! Solo pasan esos colores` : `${I.bridge} ¡Puente de ${CN[e.cs[0]]}! Solo pasa ${S && S.st.team ? 'su equipo' : 'su dueño'}`); }
-      else if (e.e === 'mustbreak') say(`${I.dice} ¡Doble! Tienes que abrir tu puente`);
+      else if (e.e === 'bridge') { snd.bridge(); say(e.mix ? `${I.bridge} ¡Puente de ${e.cs.map(x => CN[x]).join(' y ')}! Solo pasan esos colores` : `${I.bridge} ¡Puente de ${CN[e.cs[0]]}! Solo pasa ${!e.star && S && S.st.team ? 'su equipo' : 'su dueño'}`); }
+      else if (e.e === 'mustbreak') say(`${I.dice} ¡Doble! Elige qué puente abrir`);
       else if (e.e === 'triple') { snd.bad(); say(`${I.boom} ¡Tres dobles! La ficha más adelantada vuelve a casa`, 'red'); if (e.i >= 0) { const el = $('#pc-' + e.c + e.i); if (el) { const [x, y] = spot(e.c, -1, e.i); await el.animate([{ left: el.style.left, top: el.style.top, transform: 'translate(-50%,-50%) scale(1)' }, { left: px(x), top: px(y), transform: 'translate(-50%,-50%) rotate(540deg) scale(1)' }], { duration: 700 }).finished.catch(() => { }); } } await wait(600); }
       else if (e.e === 'none') { say('No hay jugada posible con esos dados'); await wait(700); }
       else if (e.e === 'lost') { say(`No se pueden contar ${e.n}: ninguna ficha puede moverse`); await wait(500); }
@@ -431,7 +469,8 @@
     if (seat.kind === 'bot') { if (hint) hint.innerHTML = `${I.bot}Turno de <b>${esc(seat.name)}</b>`; if (boss()) { clearTimeout(S.bt); S.bt = setTimeout(() => { if (S.dead || S.busy) return; if (st.ph === 'roll') act(roll()); else { const m = botPick(st); if (m) act(m); } }, st.ph === 'roll' ? 650 : 750); } return; }
     if (!myTurn()) { if (hint) hint.textContent = `Turno de ${seat.name}…`; return; }
     if (st.ph === 'roll') { if (hint) hint.innerHTML = `${S.mode === 'local' && S.humans > 1 ? `<b>${esc(seat.name)}</b>: ` : ''}Toca los dados para tirar`; if (dz) dz.classList.add('tap'); return; }
-    const ops = options(st); if (hint) hint.innerHTML = st.bon.length ? `${I.gift}Cuenta <b>${st.bon[0]}</b> con la ficha que elijas` : 'Toca una ficha que brilla para moverla';
+    const ops = options(st); if (hint) hint.innerHTML = st.bon.length ? `${I.gift}Cuenta <b>${st.bon[0]}</b> con la ficha que elijas` : st.must ? 'Doble · Elige una ficha para abrir un puente'
+      : st.opened ? 'Elige otra jugada sin rehacer el puente' : 'Toca una ficha que brilla para moverla';
     const seen = new Set(); ops.forEach(o => { const k = o.c + o.i; if (seen.has(k)) return; seen.add(k); const el = $('#pc-' + k); if (el) el.classList.add('can'); });
     ringSizes();
   };
@@ -473,7 +512,7 @@
     const many = NARM !== 4, sc = st.seats.map(x => x.c), top = sc.slice(0, Math.ceil(sc.length / 2)), bot = sc.slice(Math.ceil(sc.length / 2));
     const order = ['ve', 'ro', 'am', 'az'], pl = (c) => { const k = seatOf(c); return k < 0 ? '<div></div>' : plateHTML(st.seats[k], k); };
     const ov = document.createElement('div'); ov.id = 'pzov'; ov.className = 'pz mp mp-pz th-' + T.id + (NARM !== 4 ? ' many' : '');
-    ov.innerHTML = `${G.mpRoom(T.bg)}<div class="pz-top"><button class="pz-x" id="pzx" aria-label="Salir">${I.x}</button><b>${I.dice}Parchís${st.team ? ' en equipos' : ''}</b>${S.code ? `<span class="pz-code">Sala ${esc(S.code)}</span>` : '<span></span>'}<button class="pz-x" id="pzs" aria-label="Sonido">${sfx.on ? I.sndOn : I.sndOff}</button></div>
+    ov.innerHTML = `${G.mpRoom(T.bg)}<div class="pz-top"><button class="pz-x" id="pzx" aria-label="Salir">${I.x}</button><b>${I.dice}${tableTitle(st)}</b>${S.code ? `<span class="pz-code">Sala ${esc(S.code)}</span>` : '<span></span>'}<button class="pz-x" id="pzs" aria-label="Sonido">${sfx.on ? I.sndOn : I.sndOff}</button></div>
       ${many ? `<div class="pz-row r1" style="--k:${top.length}">${top.map(pl).join('')}</div>` : `<div class="pz-row">${pl(order[0])}${pl(order[1])}</div>`}
       <div class="pz-bw"><div class="pz-board" id="pzb" style="--pw:${(NARM === 4 ? 4.45 : 88 / W).toFixed(2)}%">${boardSVG(T, st.seats.map(s => s.c))}${st.seats.map(s => [0, 1, 2, 3].map(i => pcHTML(s.c, i, skins[s.c])).join('')).join('')}<div class="pz-msg" id="pzmsg"></div></div></div>
       ${many ? `<div class="pz-row r2" style="--k:${bot.length}">${bot.map(pl).join('')}</div>` : `<div class="pz-row">${pl(order[2])}${pl(order[3])}</div>`}
@@ -526,21 +565,48 @@
   // ---------- menús ----------
   const ovl = (html, cls = '') => { const o = document.createElement('div'); o.className = 'ar-ov mp-ov ' + cls; o.innerHTML = html; document.body.appendChild(o); return o; };
   const meSeat = (P, c) => ({ c, name: P.name, pid: P.id, kind: 'human', skin: skinUrl(P) });
-  // elegir modo: individual o en equipos (Amarillo + Rojo contra Azul + Verde), con los nombres de cada equipo
-  const teamHTML = (nameOf) => [0, 1].map(t => `Equipo ${t + 1}: ` + COLS.filter(c => tm(c) === t).map(c => `${dot(c)} ${esc(nameOf(c) || '—')}`).join(' + ')).join('<br>');
-  const canTeam = (n) => NARM % 2 === 0 && n === NARM;
-  const modeUI = (ov, team, n, nameOf, set) => {
-    if (!canTeam(n)) team = false;
-    ov.querySelectorAll('.pz-mode [data-m]').forEach(b => { const on = (b.dataset.m === '1') === team; b.className = 'k-mode' + (on ? ' on' : ''); b.disabled = b.dataset.m === '1' && !canTeam(n); b.onclick = () => set(b.dataset.m === '1'); });
-    ov.querySelector('.pz-tinfo').innerHTML = !canTeam(n) ? (NARM % 2 ? `Con ${NARM} colores se juega cada quien solo.` : `Para jugar en equipos hay que llenar los ${NARM} colores.`) : team
-      ? `${teamHTML(nameOf)}<br><span class="muted">Los compañeros se ayudan con los puentes, pero también se pueden comer.</span>` : 'Cada quien juega solo.';
-    return team; };
+  // Los dos diagramas siguen las cuatro esquinas del tablero, leídas
+  // de izquierda a derecha. También se distinguen por número de equipo.
+  const layoutButton = adjacent => `<button type="button" data-layout="${adjacent ? 'juntos' : 'alternos'}">
+    <span class="pz-plan" aria-hidden="true">${['ve','ro','am','az'].map(c => `<i style="--a:${CC[c][0]}">${tm(c, { adjacent }) + 1}</i>`).join('')}</span>
+    <b>${adjacent ? 'Juntos' : 'Alternos'}</b><small>${adjacent ? 'Lado a lado' : 'Frente a frente'}</small></button>`;
+  const modes = `<div class="k-modes pz-mode">
+    <button class="k-mode" data-m="0"><i>${I.one}</i><b>Individual</b></button>
+    <button class="k-mode" data-m="1"><i>${I.two}</i><b>2 contra 2</b></button></div>
+    <div class="pz-layout" role="group" aria-label="Ubicación de los aliados" hidden>${layoutButton(false)}${layoutButton(true)}</div>`;
+  const teamHTML = (nameOf, layout) => [0, 1].map(t => `<span>Equipo ${t + 1} · ` + COLS.filter(c => tm(c, layout) === t).map(c => `${dot(c)} ${esc(nameOf(c) || 'Libre')}`).join(' + ') + '</span>').join('<br>');
+  const modeUI = (ov, choice, n, nameOf, update) => {
+    const four = NARM === 4, complete = n === NARM, even = NARM % 2 === 0;
+    const help = $('.pz-help', ov);
+    if (!even || (!four && !complete)) choice.team = false;
+    if (!four) choice.adjacent = false;
+    if (help) help.textContent = choice.team ? 'Elige una persona o la compu para cada color.' : 'Elige quién juega con cada color (mínimo 2).';
+    ov.querySelectorAll('.pz-mode [data-m]').forEach(b => {
+      const teams = b.dataset.m === '1', selected = teams === choice.team;
+      if (teams) b.querySelector('b').textContent = four ? '2 contra 2' : even ? (NARM / 2) + ' contra ' + (NARM / 2) : 'En equipos';
+      b.classList.toggle('on', selected); b.setAttribute('aria-pressed', String(selected));
+      b.disabled = teams && (!even || (!four && !complete));
+      b.onclick = () => { choice.team = teams; update(); };
+    });
+    $('.pz-layout', ov).hidden = !choice.team || !four;
+    ov.querySelectorAll('[data-layout]').forEach(b => {
+      const adjacent = b.dataset.layout === 'juntos';
+      b.setAttribute('aria-pressed', String(choice.adjacent === adjacent));
+      b.onclick = () => { choice.adjacent = adjacent; update(); };
+    });
+    $('.pz-tinfo', ov).innerHTML = choice.team
+      ? teamHTML(nameOf, choice) + '<br>' + (!complete ? 'Completa los cuatro colores con personas o la compu.' :
+        '<span class="muted">Los aliados se ayudan en los puentes, salvo en las estrellas. Pueden comerse entre sí.</span>')
+      : !even ? `Con ${NARM} colores se juega individualmente.`
+      : complete ? 'Cada quien juega solo.' : `Para jugar en equipos, completa los ${NARM} colores.`;
+    $('#go', ov).disabled = n < 2 || (choice.team && !complete);
+  };
   // tamaño del tablero: de 4 a 8 colores
   const NSEL = '<div class="pz-nsel" style="display:flex;gap:6px;justify-content:center;align-items:center;margin:4px 0 10px;flex-wrap:wrap"><b class="small">Colores en el tablero:</b>' + [4, 5, 6, 7, 8].map(n => `<button class="btn sm ghost" data-n="${n}" style="min-width:44px">${n}</button>`).join('') + '</div>';
   const nselUI = (ov, set, minN = 4) => ov.querySelectorAll('.pz-nsel [data-n]').forEach(b => { const n = +b.dataset.n; b.className = 'btn sm ' + (n === NARM ? '' : 'ghost'); b.disabled = n < minN; b.onclick = () => set(n); });
   const BOTN = { am: 'Compu Sol', az: 'Compu Mar', ro: 'Compu Fuego', ve: 'Compu Hoja', mo: 'Compu Uva', na: 'Compu Mandarina', rs: 'Compu Flor', ci: 'Compu Ola' };
   G.parchisMenu = (P) => {
-    const ov = ovl(`<div class="modal pz-menu"><h3>${I.dice}Parchís</h3><p class="muted small">Reglas de la casa: un 5 o una suma de 5 saca ficha · puentes en cualquier casilla (solo pasa su dueño o su equipo; en estrella, solo esos colores) · un doble obliga a abrir puente · tres dobles: a casa la más adelantada que no esté en estrella ni en su carril final · por parejas también se pueden comer · comer cuenta 20 · meter cuenta 10.</p>
+    const ov = ovl(`<div class="modal pz-menu"><h3>${I.dice}Parchís</h3><p class="muted small">Reglas de la casa: un 5 o una suma de 5 saca ficha · en estrella solo pasan los colores del puente, fuera también sus compañeros · con dobles elige un puente y ábrelo. El otro dado no puede mover la ficha que quedó ni rehacer el puente · tres dobles: a casa la más adelantada que no esté en estrella ni en su carril final · por parejas también se pueden comer · comer cuenta 20 · meter cuenta 10.</p>
       <button class="btn wide" id="vsc">${I.bot}Contra la compu</button>
       <button class="btn wide blue" id="loc" style="margin-top:10px">${I.fam}En este aparato (pasando el turno)</button>
       <button class="btn wide gold" id="liv" style="margin-top:10px">${I.live}En vivo: cada quien en su aparato</button>
@@ -555,18 +621,18 @@
   // mesa en este aparato: cada color puede ser nadie, la compu o una persona de la familia
   const setupLocal = (P, fam) => {
     const ppl = K.order().map(id => K.state.profiles[id]).filter(Boolean);
-    useN(4); const seat = { am: P.id, az: fam ? null : 'bot', ro: 'bot', ve: fam ? null : 'bot' }; ALLC.slice(4).forEach(c => { seat[c] = fam ? null : 'bot'; }); let team = false;
+    useN(4); const seat = { am: P.id, az: fam ? null : 'bot', ro: 'bot', ve: fam ? null : 'bot' }; ALLC.slice(4).forEach(c => { seat[c] = fam ? null : 'bot'; }); const choice = { team: false, adjacent: false };
     if (fam) { const o = ppl.filter(x => x.id !== P.id); if (o[0]) seat.ro = o[0].id; }
     const opts = (c) => [['', 'Nadie'], ['bot', 'Compu'], ...ppl.map(x => [x.id, x.name])].map(([v, t]) => `<option value="${v}" ${String(seat[c] || '') === v ? 'selected' : ''}>${esc(t)}</option>`).join('');
     const draw = () => { nselUI(ov, (n) => { useN(n); draw(); }); ov.querySelector('.pz-seats').innerHTML = COLS.map(c => `<label class="pz-seat" style="--a:${CC[c][0]}"><i></i><span>${CN[c]}</span><select data-c="${c}">${opts(c)}</select></label>`).join('');
       ov.querySelectorAll('select').forEach(s => s.onchange = () => { seat[s.dataset.c] = s.value || null; check(); }); check(); };
-    const check = () => { const n = COLS.filter(c => seat[c]).length; team = modeUI(ov, team, n, (c) => seat[c] === 'bot' ? BOTN[c] : seat[c] && K.state.profiles[seat[c]] ? K.state.profiles[seat[c]].name : '', (v) => { team = v; check(); }); $('#go', ov).disabled = n < 2; };
-    const ov = ovl(`<div class="modal pz-menu"><h3>${fam ? I.fam + 'Partida en este aparato' : I.bot + 'Contra la compu'}</h3><p class="muted small">Elige quién juega con cada color (mínimo 2).</p>${NSEL}<div class="pz-seats"></div>
-      <div class="k-modes pz-mode"><button class="k-mode" data-m="0"><i>${I.one}</i><b>Individual</b><small>Cada quien juega solo</small></button><button class="k-mode" data-m="1"><i>${I.two}</i><b>En equipos</b><small>Colores de enfrente juntos</small></button></div><p class="small pz-tinfo" style="margin:6px 0 10px;font-weight:700"></p>
+    const check = () => { const n = COLS.filter(c => seat[c]).length; modeUI(ov, choice, n, (c) => seat[c] === 'bot' ? BOTN[c] : seat[c] && K.state.profiles[seat[c]] ? K.state.profiles[seat[c]].name : '', check); };
+    const ov = ovl(`<div class="modal pz-menu"><h3>${fam ? I.fam + 'Partida en este aparato' : I.bot + 'Contra la compu'}</h3><p class="muted small pz-help">Elige quién juega con cada color (mínimo 2).</p>${NSEL}${modes}<div class="pz-seats"></div>
+      <p class="small pz-tinfo" aria-live="polite" style="margin:6px 0 10px;font-weight:700"></p>
       <div class="grid2"><button class="btn ghost" id="bk">← Volver</button><button class="btn" id="go">¡Jugar!</button></div></div>`);
     $('#bk', ov).onclick = () => { ov.remove(); G.parchisMenu(P); };
     $('#go', ov).onclick = () => { const seats = COLS.filter(c => seat[c]).map(c => seat[c] === 'bot' ? { c, name: BOTN[c], kind: 'bot' } : meSeat(K.state.profiles[seat[c]], c));
-      ov.remove(); open({ mode: 'local', P, st: newGame(seats, team, NARM), theme: gm(P).board }); };
+      ov.remove(); open({ mode: 'local', P, st: newGame(seats, choice.team, NARM, choice.adjacent), theme: gm(P).board }); };
     draw();
   };
   // el anfitrión cerró la app: abre la misma mesa con la partida guardada; los demás vuelven solos
@@ -586,16 +652,16 @@
   };
   const devId = () => K.live.dev(); const GRACE = 12000;
   const hostLobby = async (P) => {
-    useN(4); const dev = devId(); const seats = { am: Object.assign(meSeat(P, 'am'), { dev }) }; ALLC.slice(1).forEach(c => { seats[c] = null; }); const peers = []; let team = false, room = null, started = false;
-    const ov = ovl(`<div class="modal center pz-menu"><h3>${I.live}Mesa de parchís</h3><div class="ar-code" id="code">····</div><p class="muted small">Diles este código. Cada quien toca «Entrar» en su aparato.</p>${NSEL}<div class="pz-seats" id="ls"></div>
-      <div class="k-modes pz-mode"><button class="k-mode" data-m="0"><i>${I.one}</i><b>Individual</b><small>Cada quien juega solo</small></button><button class="k-mode" data-m="1"><i>${I.two}</i><b>En equipos</b><small>Colores de enfrente juntos</small></button></div><p class="small pz-tinfo" style="margin:6px 0 10px;font-weight:700"></p><div class="grid2" style="margin-top:10px"><button class="btn ghost" id="bk">Cancelar</button><button class="btn" id="go">¡Empezar!</button></div><p class="small muted" id="st">Abriendo mesa…</p></div>`);
+    useN(4); const dev = devId(); const seats = { am: Object.assign(meSeat(P, 'am'), { dev }) }; ALLC.slice(1).forEach(c => { seats[c] = null; }); const peers = []; const choice = { team: false, adjacent: false }; let room = null, started = false;
+    const ov = ovl(`<div class="modal center pz-menu"><h3>${I.live}Mesa de parchís</h3><div class="ar-code" id="code">····</div><p class="muted small">Diles este código. Cada quien toca «Entrar» en su aparato.</p>${NSEL}${modes}<div class="pz-seats" id="ls"></div>
+      <p class="small pz-tinfo" aria-live="polite" style="margin:6px 0 10px;font-weight:700"></p><div class="grid2" style="margin-top:10px"><button class="btn ghost" id="bk">Cancelar</button><button class="btn" id="go">¡Empezar!</button></div><p class="small muted" id="st">Abriendo mesa…</p></div>`);
     const send = (o) => peers.forEach(p => p.send(o));
-    const lobby = () => send({ t: 'lobby', seats, team, n: NARM });
+    const lobby = () => send({ t: 'lobby', seats, ...choice, n: NARM });
     const humans = () => ALLC.filter(c => seats[c] && seats[c].dev).length;
     const resize = (n) => { useN(n); ALLC.filter(c => !COLS.includes(c) && seats[c]).forEach(c => { const s0 = seats[c]; seats[c] = null; if (s0.dev) { const f = COLS.find(x => !seats[x] || seats[x].kind === 'bot'); if (f) seats[f] = Object.assign(s0, { c: f }); } }); draw(); lobby(); };
     const draw = () => { nselUI(ov, resize, Math.max(4, humans())); $('#ls', ov).innerHTML = COLS.map(c => { const s = seats[c]; return `<label class="pz-seat" style="--a:${CC[c][0]}"><i></i><span>${CN[c]}</span>${s && s.dev ? `<b>${esc(s.name)}${s.dev === dev ? ' (tú)' : ''}</b>` : `<select data-c="${c}"><option value="" ${!s ? 'selected' : ''}>Libre / nadie</option><option value="bot" ${s && s.kind === 'bot' ? 'selected' : ''}>Compu</option></select>`}</label>`; }).join('');
       ov.querySelectorAll('select').forEach(x => x.onchange = () => { seats[x.dataset.c] = x.value === 'bot' ? { c: x.dataset.c, name: BOTN[x.dataset.c], kind: 'bot' } : null; draw(); lobby(); });
-      const n = COLS.filter(c => seats[c]).length; team = modeUI(ov, team, n, (c) => seats[c] && seats[c].name, (v) => { team = v; draw(); lobby(); }); $('#go', ov).disabled = n < 2; };
+      const n = COLS.filter(c => seats[c]).length; modeUI(ov, choice, n, (c) => seats[c] && seats[c].name, () => { draw(); lobby(); }); };
     $('#bk', ov).onclick = () => { send({ t: 'bye' }); peers.forEach(p => p.close()); room && room.close(); ov.remove(); G.parchisMenu(P); };
     draw();
     try { room = await K.live.room((p) => {
@@ -605,7 +671,7 @@
       });
       $('#code', ov).textContent = room.code; $('#st', ov).textContent = 'Esperando jugadores…';
     } catch (e) { $('#st', ov).textContent = K.live.errText(e); }
-    $('#go', ov).onclick = () => { if (!room) return; started = true; const list = COLS.filter(c => seats[c]).map(c => seats[c]); const st = newGame(list, team, NARM);
+    $('#go', ov).onclick = () => { if (!room) return; started = true; const list = COLS.filter(c => seats[c]).map(c => seats[c]); const st = newGame(list, choice.team, NARM, choice.adjacent);
       send({ t: 'go', st, theme: gm(P).board }); ov.remove(); K.live.remember('pz', room.code); open({ mode: 'live', host: true, dev, P, peers, room, code: room.code, st, theme: gm(P).board }); peers.forEach(wireHostPeer); };
   };
   const guestLobby = (P, link) => {
@@ -613,7 +679,7 @@
     const ov = ovl(`<div class="modal center pz-menu"><h3>${I.live}Mesa ${esc(link.code)}</h3><p class="muted small">Ya estás dentro. Espera a que quien creó la mesa toque «Empezar».</p><div class="pz-seats" id="ls"></div><button class="btn ghost" id="bk">Salir</button></div>`);
     $('#bk', ov).onclick = () => { link.close(); ov.remove(); G.parchisMenu(P); };
     link.on((m) => {
-      if (m.t === 'lobby') { useN(m.n || 4); $('#ls', ov).innerHTML = COLS.map(c => { const s = m.seats[c]; return `<div class="pz-seat" style="--a:${CC[c][0]}"><i></i><span>${CN[c]}</span><b>${s ? esc(s.name) + (s.dev === dev ? ' (tú)' : '') : '—'}</b></div>`; }).join('') + (m.team ? `<p class="small" style="font-weight:700">${I.two}En equipos<br>${teamHTML(c => (m.seats[c] || {}).name)}</p>` : `<p class="small">${I.one}Individual</p>`); }
+      if (m.t === 'lobby') { useN(m.n || 4); $('#ls', ov).innerHTML = COLS.map(c => { const s = m.seats[c]; return `<div class="pz-seat" style="--a:${CC[c][0]}"><i></i><span>${CN[c]}</span><b>${s ? esc(s.name) + (s.dev === dev ? ' (tú)' : '') : '—'}</b></div>`; }).join('') + (m.team ? `<p class="small" style="font-weight:700">${I.two}${NARM === 4 ? '2 contra 2 · ' + pairLabel(m) : 'En equipos'}<br>${teamHTML(c => (m.seats[c] || {}).name, m)}</p>` : `<p class="small">${I.one}Individual</p>`); }
       else if (m.t === 'full') { K.toast('La mesa ya está llena o empezó'); link.close(); ov.remove(); }
       else if (m.t === 'go') { ov.remove(); K.live.remember('pz', link.code); open({ mode: 'live', host: false, dev, P, link, code: link.code, st: m.st, theme: m.theme }); guestNet(); (m.q || []).forEach(a => push(a)); }
     });
@@ -650,7 +716,7 @@
   // autoguardado y 5 partidas guardadas (guardado.js)
   K.partidas && K.partidas.reg('pz', { n: 'Parchís', ico: 'parchis', ov: 'pzov', menu: 'parchisMenu', cur: () => S, skip: (s) => s.mode === 'live', over: (s) => s.st.ph === 'over',
     snap: (s) => ({ st: s.st, q: s.q, theme: s.theme }),
-    meta: (s) => { const st = s.st; useN(st.n || 4); return { t: st.team ? 'Parchís en equipos' : 'Parchís', sub: `${st.seats.length} jugadores · turno de ${st.seats[st.turn] ? st.seats[st.turn].name : ''}`,
+    meta: (s) => { const st = s.st; useN(st.n || 4); return { t: tableTitle(st) + (st.team && st.n === 4 ? ' · ' + pairLabel(st) : ''), sub: `${st.seats.length} jugadores · turno de ${st.seats[st.turn] ? st.seats[st.turn].name : ''}`,
       pl: st.seats.map(x => ({ n: x.name, c: CC[x.c][0], s: `${(st.p[x.c] || []).filter(v => v === GOAL).length}/4` })) }; },
     open: (d, P) => { useN(d.st.n || 4); open({ mode: 'local', P, st: d.st, theme: d.theme }); (d.q || []).forEach(a => push(a)); } });
 })();

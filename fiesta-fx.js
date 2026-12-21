@@ -12,45 +12,66 @@ FX.tex = tex;
 
 // ---------- luz, cielo y ambiente ----------
 // o = { sky:[arriba, medio, horizonte], sun:color, sunI, hemi:[cielo, suelo], hemiI, fill:color, fillI, fog:[color, cerca, lejos], exp, sunPos:[x,y,z], glow:[x,y] (posición del sol en el cielo 0..1) }
-// Cielo diurno pintado una sola vez sobre la textura de la cúpula. Las nubes
+// Cielo pintado una sola vez sobre la textura de la cúpula. Las nubes
 // cercanas de fiesta-lindo siguen en 3D y se mueven a un ritmo distinto.
-const paintSky = (g, w, h, o, board) => {
+const paintSky = (g, w, h, o, board, day) => {
   const top = o.sky[0], mid = o.sky[1], horizon = o.sky[2];
-  const warm = parseInt(mid.slice(1, 3), 16) > parseInt(mid.slice(5, 7), 16);
+  const warm = day && parseInt(mid.slice(1, 3), 16) > parseInt(mid.slice(5, 7), 16);
   const sky = g.createLinearGradient(0, 0, 0, h);
-  sky.addColorStop(0, top); sky.addColorStop(.355, top); sky.addColorStop(.47, mid);
-  sky.addColorStop(.535, horizon); sky.addColorStop(1, horizon);
+  sky.addColorStop(0, top); sky.addColorStop(warm ? .338 : .393, top);
+  sky.addColorStop(warm ? .466 : .48, mid);
+  sky.addColorStop(day ? .548 : .516, horizon); sky.addColorStop(1, horizon);
   g.fillStyle = sky; g.fillRect(0, 0, w, h);
+  // El resplandor y las nubes se repiten al cruzar la unión de la cúpula.
+  // La luna y las estrellas de Kasuga ya se dibujan en tres dimensiones.
   const sx = (o.glow || [.7])[0] * w, sy = h * (warm ? .457 : .37);
-  const glow = g.createRadialGradient(sx, sy, 0, sx, sy, h * .34);
-  glow.addColorStop(0, o.sunGlow || '#fff9de'); glow.addColorStop(.18, 'rgba(255,235,184,.44)');
-  glow.addColorStop(1, 'rgba(255,229,199,0)'); g.fillStyle = glow; g.fillRect(0, 0, w, h);
+  const radius = h * (day ? .34 : .28);
+  for (const x of [sx - w, sx, sx + w]) {
+    if (x + radius < 0 || x - radius > w) continue;
+    const glow = g.createRadialGradient(x, sy, 0, x, sy, radius);
+    glow.addColorStop(0, day ? o.sunGlow || '#fff9de' : '#749cf57a');
+    glow.addColorStop(.18, day ? 'rgba(255,235,184,.44)' : '#5674e74d');
+    glow.addColorStop(1, day ? 'rgba(255,229,199,0)' : '#455ce000');
+    g.fillStyle = glow; g.fillRect(x - radius, sy - radius, radius * 2, radius * 2);
+  }
   let seed = 207 + board;
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
-  const rim = warm ? '#fff2ce' : '#fffef8', body = warm ? '#ffd8b4' : '#edf7ff', base = warm ? '#d69ca0' : '#b7d5ef';
+  const [rim, body, base] = !day ? ['#94baff', '#5267ab', '#242957']
+    : warm ? ['#fff1bd', '#ffceb2', '#bc7894'] : ['#fffefa', '#f1f9ff', '#8ebbe5'];
   // Bancos bajos, cúmulos y jirones altos. Repetir los bordes evita la costura al orbitar.
-  for (const [count, band, width, height, alpha] of [[15,.488,99,15,.52], [9,.422,80,29,.88], [6,.318,112,8,.38]]) {
+  for (const [count, band, width, height, alpha] of [[16,.494,93,10,.54], [10,.446,73,22,.94], [6,.352,110,7,.4]]) {
     for (let i = 0; i < count; i++) {
-      const x = (i + random() * .7) * w / count, y = (band - random() * .043) * h;
+      const x = (i + random() * .7) * w / count, y = (band - random() * .033) * h;
       const span = width * (.62 + .58 * random()), tall = height * (.63 + .52 * random());
       const peak = .32 + random() * .36;
       const puffs = [];
       for (let j = 0; j < 9; j++) {
-        const u = j / 8, k = .15 + .85 * Math.exp(-14 * (u - peak) ** 2);
-        puffs.push([(u - .5) * span, -k * tall * .33, span * (.095 + .09 * random()), tall * k * (.38 + .36 * random())]);
+        const u = j / 8, k = .16 + .84 * Math.exp(-14 * (u - peak) ** 2);
+        const rx = span * (.09 + .075 * random()), ry = tall * k * (.41 + .37 * random());
+        puffs.push([(u - .5) * span, -ry * .78 + .07 * tall * Math.sin(i + j), rx, ry]);
       }
       for (const cx of [x - w, x, x + w]) {
         if (cx + span < 0 || cx - span > w) continue;
-        g.save(); g.translate(cx, y); g.globalAlpha = alpha;
+        g.save(); g.translate(cx, y); g.globalAlpha = day ? alpha : alpha * .35;
         const shade = g.createLinearGradient(0, -tall, 0, tall * .22);
         shade.addColorStop(0, rim); shade.addColorStop(.55, body); shade.addColorStop(1, base);
         g.fillStyle = shade; g.beginPath();
         for (const [px, py, rx, ry] of puffs) {
           g.moveTo(px + rx, py); g.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2);
         }
-        g.fill(); g.clip(); g.strokeStyle = rim; g.lineWidth = 2;
-        for (const [px, py, rx, ry] of puffs) {
-          g.beginPath(); g.ellipse(px, py, rx, ry, 0, Math.PI * 1.1, Math.PI * 1.7); g.stroke();
+        g.fill(); g.clip();
+        // Modelar los lóbulos de los cúmulos desde la cara en sombra hasta
+        // el borde iluminado. Los bancos lejanos conservan un perfil suave.
+        if (height > 12) {
+          const light = Math.sin((sx - x) * 2 * Math.PI / w);
+          for (const [px, py, rx, ry] of puffs) {
+            g.save(); g.translate(px, py); g.scale(rx, ry);
+            const puff = g.createRadialGradient(light * .34, -.69, .08, 0, 0, 1);
+            puff.addColorStop(0, rim); puff.addColorStop(.48, body); puff.addColorStop(1, base);
+            g.globalAlpha *= .47;
+            g.fillStyle = puff; g.beginPath(); g.arc(0, 0, 1, 0, Math.PI * 2); g.fill();
+            g.restore();
+          }
         }
         g.restore();
       }
@@ -91,10 +112,11 @@ FX.mood = (st, S, o) => { const TH = T(), s = st.s; tick(st);
   // cúpula de cielo con degradado, resplandor del sol y nubes pintadas
   const sk = o.sky, gl = o.glow || [.7, .62];
   const t = tex(1024, 512, (g, w, h) => {
-    if (day) { paintSky(g, w, h, o, S.bi); return; }
+    if (air) { paintSky(g, w, h, o, S.bi, day); return; }
     const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, sk[0]); gr.addColorStop(.5, sk[1]); gr.addColorStop(.62, sk[2]); gr.addColorStop(1, sk[2]); g.fillStyle = gr; g.fillRect(0, 0, w, h);
     const rg = g.createRadialGradient(gl[0] * w, gl[1] * h, 0, gl[0] * w, gl[1] * h, h * .55); rg.addColorStop(0, o.sunGlow || 'rgba(255,244,214,.95)'); rg.addColorStop(.12, 'rgba(255,236,200,.45)'); rg.addColorStop(1, 'rgba(255,236,200,0)'); g.fillStyle = rg; g.fillRect(0, 0, w, h);
     for (let k = 0; k < 26; k++) { const x = Math.random() * w, y = h * rnd(.18, .55), r = rnd(30, 90); for (let j = 0; j < 6; j++) { const cg = g.createRadialGradient(x + j * r * .5, y + Math.sin(j) * r * .15, 0, x + j * r * .5, y, r * rnd(.5, .9)); cg.addColorStop(0, o.cloud || 'rgba(255,255,255,.55)'); cg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = cg; g.fillRect(x - r * 2, y - r, r * 6, r * 2); } } });
+  if (air) t.wrapS = 1000; // RepeatWrapping en el Three recortado
   const dome = new TH.Mesh(new TH.SphereGeometry(320, 32, 16), new TH.MeshBasicMaterial({ map: t, side: TH.BackSide, fog: false, depthWrite: false })); dome.rotation.y = -Math.PI / 2; s.add(dome); s.background = null; st.upd.push((tt) => { dome.position.copy(st.cam.position); dome.rotation.y = -Math.PI / 2 + tt * .002; });
   s.userData.boardSky = air;
   FX.vignette(st, o.grade);
