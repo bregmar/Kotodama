@@ -109,6 +109,44 @@
     if (t === 'DEDO') return ico('fzm-s', 'dedo', () => DEDO, 'el dedo');
     return esc(t); };
   const fill = (s, M) => esc(s).replace(/\{(A|B|X|Y|P|LR|DP|DEDO)\}/g, (_, t) => glyph(t, M));
+  // El bando 1 juega solo. El 0 puede tener dos o tres compañeros.
+  // Las metas son comunes al equipo, pero cada tarjeta enseña la acción de un jugador.
+  G.FZ_COMO_BANDOS = (M, tp) => {
+    if (!tp || tp.teams[1].length !== 1) return null;
+    const n = tp.teams[0].length;
+    const card = (side, role, goal, move, button, action) => {
+      const key = (G.FZ_GPFAM?.() ? glyph('A', M) : '') + `<b class="fz-bando-btn">${button}</b>`;
+      return { side, role, html: `<strong>${goal}</strong>
+        <div>${glyph('P', M)}<span>${move}</span></div>
+        <div>${key}<span>${action}</span></div>` };
+    };
+    switch (keyOf(M)) {
+      case 'e:kanabo': return [
+        card(1, 'Gigante', 'Saca a todos de la plaza en 30 s.',
+          'Apunta a donde van a correr.', 'GOLPE', 'Fija la mira roja. ¡Cae el mazo!'),
+        card(0, 'Corredores', 'Si uno aguanta 30 s, gana el equipo.',
+          'Sal del centro blanco. Ahí saltar no sirve.', 'SALTO', 'Salta la onda justo antes del golpe.')
+      ];
+      case 'e:mamoru': return [
+        card(1, 'Guardián', 'Protege al daruma durante 30 s.',
+          'Gira el abanico hacia las bolsas.', 'RÁFAGA', 'Devuelve las bolsas de ese lado.'),
+        card(0, 'Lanzadores', `Entre todos, acierten ${n === 3 ? 15 : 10} veces en 30 s.`,
+          'Avanza a la izquierda o a la derecha.', 'LANZAR', 'Tira por el lado sin abanico.')
+      ];
+      case 'e:ninja': return M.capturaUnica ? [
+        card(1, 'Guardia', 'Defiende el pergamino durante 15 s.',
+          'Mantén la luz sobre un ninja.', 'DESTELLO', 'Elimina a todos en la luz, aun con humo.'),
+        card(0, 'Ninjas', 'Si uno llega al pergamino, ganan.',
+          'Esquiva la luz. Si te atrapan, sales.', 'HUMO', 'Te oculta, salvo en un destello.')
+      ] : [
+        card(1, 'Guardia', 'Protege los pergaminos durante 35 s.',
+          'Devuélvelos al inicio con la luz.', 'DESTELLO', 'Agranda el círculo de luz.'),
+        card(0, 'Ninjas', `Consigan ${n} pergaminos entre todos.`,
+          'Llega al pergamino sin entrar en la luz.', 'HUMO', 'Escóndete en el humo para pasar.')
+      ];
+      default: return null;
+    }
+  };
   // si falta la entrada: frases del propio minijuego (M.how) para no dejarlo vacío
   const auto = (M) => { let h = ''; try { h = String(M.how(0, [{ kind: 'human' }, { kind: 'human' }]) || ''); } catch (e) { } h = h.replace(/<[^>]*>/g, ''); const ps = h.split(/\s*·\s*/).map(x => x.trim()).filter(Boolean).map(x => x[0].toUpperCase() + x.slice(1) + '.'); return [String(M.d || '').replace(/<[^>]*>/g, '').split(/(?<=[.!?])\s/)[0] || M.n, ...ps]; };
   // Solo enseñamos el modo de mando si el minijuego ha instalado sus controles.
