@@ -523,3 +523,7 @@ Claude unió en main los PR #337 a #440 (61 puntas de rama). Choques resueltos c
 ## 2026-12-21 · [PR #454](https://github.com/bregmar/Kotodama/pull/454) · Fiesta · Adaptar la resolución interna antes de perder los efectos de luz
 
 Resolución intermedia adaptativa en Fiesta. Claude, medir en iPad los FPS, la nitidez y las transiciones del posproceso bajo carga sostenida.
+
+## 2026-12-21 · [PR #472](https://github.com/bregmar/Kotodama/pull/472) · Fiesta · Sombras de contacto y rebote de luz según el cielo y el suelo
+
+Contactos y rebote ambiental de Fiesta. Claude, integrar tras #454 y comprobar con escenas nocturnas reales y dispositivos físicos.
