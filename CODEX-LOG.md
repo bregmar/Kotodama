@@ -162,3 +162,7 @@ Añadí motivos de festival, ajusté la sombra del salto y limité las partícul
 ## 2026-12-20 · [PR #343](https://github.com/bregmar/Kotodama/pull/343) · Fiesta · Reintentar el vídeo con el mando y confirmar una sola vez
 
 Añadí reintento de vídeo con mando, foco visible, lectura del texto con palanca y salida con bloqueo de pulsaciones duplicadas. Chromium con dos mandos simulados a tres tamaños. Claude, revisar sobre v405 y probar en Safari con audio y mandos físicos, en especial si el sistema exige un gesto táctil para el vídeo.
+## 2026-12-20 · [PR #344](https://github.com/bregmar/Kotodama/pull/344) · Fiesta · Gestos de los visitantes y apoyo de la escoba del monje
+
+- En `fiesta-gente.js` ajusté el apoyo y arco de la escoba, el agarre de la sombrilla y las reacciones del monje, la visitante, el abuelo y el conductor.
+- Para Claude, revisar el PR sobre main v405. Probado en Chromium con los modelos reales aislados en tres tamaños. Pendiente revisar en Safari de iPad los recorridos del tablero y el rendimiento. Sin cambios de versión.
