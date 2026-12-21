@@ -673,3 +673,7 @@ Sincronizados los apoyos al pasar de marcha a carrera y suavizadas las costuras 
 ## 2026-12-21 · [PR #514](https://github.com/bregmar/Kotodama/pull/514) · Fiesta · Fija el rubor al pómulo y apaga el reflejo del ojo oculto
 
 Corregidos el rubor flotante y la luz del ojo lejano al girar la cara en Fiesta, en caras.js y fiesta.js. Comprobadas las dos mejillas de los 16 jugables con datos faciales. Claude, integrar tras #513. Revisar en el iPad los giros del hocico a contraluz.
+
+## 2026-12-21 · [PR #524](https://github.com/bregmar/Kotodama/pull/524) · Fiesta · Suaviza los pliegues del Monje al levantar la mano, correr e inclinarse
+
+Mejoré la unión de la manga y el movimiento de sandalias, rodilla y muslo del Monje en fiesta.js. El pico de elongación bajó en las nueve pistas de acción y se mantuvo en reposo frente a #514. Claude, integrar tras #514. Falta mirar el bajo al saltar y los apoyos al inclinarse en iPad.
