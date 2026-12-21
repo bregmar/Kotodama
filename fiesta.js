@@ -878,7 +878,7 @@ let upTrack = null; { const TH = T(); if (TH && !TH.__kTrack) { TH.__kTrack = 1;
 const freeScene = (st, old) => { if (st.dead || st.keep.has(old) || st.s === old) return; try {
   const keep = new Set(); if (st.glow) keep.add(st.glow); st.keep.forEach(k => resOf(k, keep)); resOf(st.s, keep); const mine = resOf(old, new Set(old.userData.kUp || [])); old.userData.kUp = null;
   let n = 0; mine.forEach(x => { if (keep.has(x) || x.isRenderTargetTexture || !x.dispose) return; try { x.dispose(); n++; } catch (_) { } });
-  old.traverse(o => { try { if (o.isSkinnedMesh && o.skeleton && o.skeleton.boneTexture) o.skeleton.dispose(); if (o.isLight && o.shadow && o.shadow.map) { o.shadow.dispose(); n++; } } catch (_) { } }); // el mapa de sombras (2048²) pesa mucho
+  old.traverse(o => { try { if (o.isInstancedMesh) o.dispose(); if (o.isSkinnedMesh && o.skeleton && o.skeleton.boneTexture) o.skeleton.dispose(); if (o.isLight && o.shadow && o.shadow.map) { o.shadow.dispose(); n++; } } catch (_) { } }); // el mapa de sombras (2048²) pesa mucho
   G._fzFreed = (G._fzFreed || 0) + n; } catch (e) { console.warn('freeScene', e); } };
 let loopErrN = 0; const loopErr = (e) => { if (loopErrN++ < 5) { console.error('fiesta loop', e); window.kLogErr && window.kLogErr(e, 'fiesta-loop'); } };
 
@@ -902,6 +902,22 @@ class Stage {
   newScene(top = '#5ec8ff', mid = '#bfe9ff', bot = '#fff3d6') { const TH = T(), s = new TH.Scene(); s.background = skyTex(top, mid, bot); s.fog = new TH.Fog(mid, 40, 140);
     s.add(new TH.HemisphereLight(0xe8f6ff, 0x8a6a3a, 1.25)); const sun = new TH.DirectionalLight(0xfff1d6, 2.2); sun.position.set(12, 24, 10); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 80 }); sun.shadow.bias = -.0006; s.add(sun); s.add(sun.target); s.userData.sun = sun; if (arguments.length && G.FZ_DRESS) G.FZ_DRESS.scene(this, s, [top, mid, bot]); return s; }
+  // Solo al entrar en la ceremonia definitiva. Hasta aquí, cada minijuego
+  // necesita poder volver al tablero y reutilizar los retratos.
+  escenaFinal(s) {
+    const tablero = this.s;
+    this.setScene(s);
+    if (this.keep.delete(tablero)) freeScene(this, tablero);
+    // Primero desenganchar las texturas compartidas con el tablero.
+    this.cerrarRetratos();
+  }
+  cerrarRetratos() {
+    const r = this.podio?.r;
+    this.podio = null;
+    if (!r) return;
+    try { r.dispose(); r.forceContextLoss?.(); } catch (_) {}
+    r.domElement.remove();
+  }
   setScene(s) { const old = this.s; this.s = s; this.mons = []; upTrack = this.keep && this.keep.has(s) ? null : (s.userData.kUp = s.userData.kUp || new Set()); if (old && old !== s && !this.keep.has(old)) setTimeout(() => freeScene(this, old), 400); }
   resize() { const w = this.host.clientWidth || innerWidth, h = this.host.clientHeight || innerHeight; this.r.setPixelRatio(pxRatio(w, h)); this.r.setSize(w, h, false); this.r.domElement.style.width = '100%'; this.r.domElement.style.height = '100%'; this.cam.aspect = w / h; this.cam.fov = w / h < .8 ? 60 : 45; this.cam.updateProjectionMatrix(); this.portrait = w / h < .8; }
   tween(ms, fn, e = ease) { ms *= RIT(); return new Promise(res => this.tw.push({ t0: performance.now(), ms, fn, e, res })); }
@@ -1035,12 +1051,9 @@ class Stage {
       if (!obj || obj.isRenderTargetTexture) continue;
       try { obj.dispose?.(); } catch (e) { loopErr(e); }
     }
-    for (const r of [this.podio?.r, this.r]) {
-      if (!r) continue;
-      try { r.dispose(); r.forceContextLoss?.(); } catch (_) {}
-      r.domElement.remove();
-    }
-    this.podio = null;
+    this.cerrarRetratos();
+    try { this.r.dispose(); this.r.forceContextLoss?.(); } catch (_) {}
+    this.r.domElement.remove();
   }
 }
 
