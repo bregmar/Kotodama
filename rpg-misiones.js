@@ -3,7 +3,7 @@
 // API para el resto del RPG (todo opcional):
 //   K.rpgM.npcs(lugar) → [{id,n,x,y,fx,fy,mark}]   gente de la ciudad con su marca ! (encargo nuevo) o ? (entregar)
 //   K.rpgM.talk(id) → promesa                       diálogo con esa persona (aceptar, entregar, tienda, forja)
-//   K.rpgM.dungeons() → [{id,n,place,x,y,open,done}] entradas de mazmorra en el mapa del mundo (px de 1920×1440)
+//   K.rpgM.dungeons() → [{id,n,place,x,y,open,done,lv,recommended}] entradas de mazmorra en el mapa del mundo (px de 1920×1440)
 //   K.rpgM.enter(id) → promesa                      recorrer la mazmorra
 //   K.rpgM.track() → {name,place,x,y} | null        destino del encargo seguido, para la brújula
 //   K.rpgM.pickups(lugar) / K.rpgM.pick(lugar, i)   cosas que brillan en el suelo y recogerlas
@@ -159,6 +159,22 @@
 
   // ------------------------------------------------------------------ encargos: estado y avance
   const QS = () => D().ENCARGOS;
+  // Recomendaciones informativas. El acceso sigue dependiendo de la historia
+  // y las habilidades. Un encargo solo requiere la primera victoria, no la revancha.
+  const dungeonLv = (m, rematch = false) => Math.max(m.lv, D().MALOS[m.jefe].lv + (rematch ? 6 : 0));
+  const questLv = q => {
+    if (q.lv > 0) return q.lv;
+    const { MAZMORRAS, GENTE, LUGARES } = D(), B = window.KRPGB;
+    const zone = p => B?.ZONE_LV?.(p) || B?.FOE_LV?.(LUGARES[p]?.ch ?? q.ch) || 2 + 3 * q.ch;
+    // El combate obligatorio prima sobre el lugar donde se recoge la misión.
+    const fights = q.pasos.filter(p => p.k === 'mazmorra' || p.k === 'vencer');
+    return (fights.length ? fights : q.pasos).reduce((lv, p) => {
+      if (p.m && MAZMORRAS[p.m]) return Math.max(lv, dungeonLv(MAZMORRAS[p.m]));
+      const place = p.p || GENTE[p.a]?.p;
+      return place ? Math.max(lv, zone(place)) : lv;
+    }, 0) || zone(GENTE[q.de].p);
+  };
+  const levelTag = lv => `<span class="pm-rec">Nivel recomendado <strong>${lv}</strong></span>`;
   const qById = (id) => QS().find(q => q.id === id);
   const postOK = () => { const s = S(); return s.ch >= 11 || !!s.fin; };
   const avail = (q) => { const s = S(); return !s.q[q.id] && q.ch <= s.ch && (!q.post || postOK()); };
@@ -195,7 +211,7 @@
   const mundo = (p) => { const M = K.rpgMapa && K.rpgMapa.PLACES && K.rpgMapa.PLACES[p]; if (M) return [M.x != null ? M.x : M[0], M.y != null ? M.y : M[1]]; return W_MUNDO[p] || [960, 720]; };
   const npcs = (place) => { const s = S(), G = D().GENTE; return Object.keys(G).filter(id => G[id].p === place).map(id => { const g = G[id]; return { id, n: g.n, fx: g.x, fy: g.y, x: Math.round(g.x * 1280), y: Math.round(g.y * 1024), mark: markOf(id), face: npcFace(id) }; }); };
   const markOf = (id) => { const s = S(); if (QS().some(q => cur(q) && ((cur(q).k === 'llevar' && cur(q).a === id && (s.bag[cur(q).it] || 0) >= (cur(q).n || 1)) || (cur(q).k === 'hablar' && cur(q).a === id)))) return '?'; if (QS().some(q => q.de === id && avail(q))) return '!'; return ''; };
-  const dungeons = () => { const s = S(), M = D().MAZMORRAS; return Object.keys(M).map(id => { const m = M[id], [x, y] = mundo(m.p), o = DG_OFF[id] || [0, 0]; return { id, n: m.n, place: m.p, x: x + o[0], y: y + o[1], req: m.req, open: (m.post ? postOK() : s.ch >= m.ch) && can(m.req), done: !!(s.dg[id] && s.dg[id].jefe), lv: m.lv }; }); };
+  const dungeons = () => { const s = S(), M = D().MAZMORRAS; return Object.keys(M).map(id => { const m = M[id], [x, y] = mundo(m.p), o = DG_OFF[id] || [0, 0]; return { id, n: m.n, place: m.p, x: x + o[0], y: y + o[1], req: m.req, open: (m.post ? postOK() : s.ch >= m.ch) && can(m.req), done: !!(s.dg[id] && s.dg[id].jefe), lv: m.lv, recommended: dungeonLv(m, s.dg[id]?.jefe) }; }); };
   const pistaRuta = (s, q) => {
     const p = pendiente(s, q);
     if (!p) return null;
@@ -220,7 +236,7 @@
   const can = (hab) => { const s = S(), A = D().HABILIDADES[hab]; if (!A) return true; if (A.post) return postOK(); return s.ch >= A.ch || !!(s.hab && s.hab[hab]); };
   const temples = () => { const s = S(); let nx = false; return D().TEMPLOS.map(t => { const saved = s.ch > t.ch, [x, y] = mundo(t.p === 'cielo' ? 'fuji' : t.p); const o = { id: t.id, place: t.p, n: t.n, x, y: t.p === 'cielo' ? y - 120 : y, saved, next: !saved && !nx }; if (o.next) nx = true; return o; }); };
   const S_XY = { kaito: [830, 200], tengu: [950, 210], raijin: [1380, 200], komaun: [1500, 200], ino: [200, 700], zumian: [380, 1100], neko: [500, 1180], kappa: [1060, 880], kitsune: [1180, 420], komaa: [1300, 420], geisha: [1360, 760], ryu: [1596, 1186], kodama: [1540, 480], fenix: [1600, 420] };
-  const santuarios = () => { const s = S(); return Object.values(D().SANTUARIOS).map(m => { const st = s.dg[m.id] || {}, xy = S_XY[m.h] || mundo(m.p); const last = m.h === 'tengu', otros = last && Object.keys(D().SANTUARIOS).filter(h => h !== 'tengu').every(h => (s.pwDef[h] || []).length >= 4); return { id: m.id, h: m.h, n: m.n, place: m.p, x: xy[0], y: xy[1], req: m.req, last, joined: last ? postOK() && otros : s.join.includes(m.h), open: last ? postOK() && otros : s.join.includes(m.h) && can(m.req), pisos: (s.pwDef[m.h] || []).length, lv: m.lv }; }); };
+  const santuarios = () => { const s = S(); return Object.values(D().SANTUARIOS).map(m => { const st = s.dg[m.id] || {}, xy = S_XY[m.h] || mundo(m.p); const last = m.h === 'tengu', otros = last && Object.keys(D().SANTUARIOS).filter(h => h !== 'tengu').every(h => (s.pwDef[h] || []).length >= 4); return { id: m.id, h: m.h, n: m.n, place: m.p, x: xy[0], y: xy[1], req: m.req, last, joined: last ? postOK() && otros : s.join.includes(m.h), open: last ? postOK() && otros : s.join.includes(m.h) && can(m.req), pisos: (s.pwDef[m.h] || []).length, lv: m.lv, recommended: m.pisos[s.pwDef[m.h]?.length || 0] }; }); };
   // poderes definitivos de un héroe en orden (de rpg-clases.js); si no hay datos, nombres genéricos
   const defPowers = (h) => { const x = X(); const pw = x && x.HEROES && x.HEROES[h] && x.HEROES[h].pw; const l = pw ? Object.entries(pw).filter(([, p]) => p.k === 'summon' || p.def).map(([id]) => id) : []; return l.length >= 4 ? l.slice(0, 4) : ['def1', 'def2', 'def3', 'def4']; };
   // cofres del mapa del mundo (los pinta rpg-mapa.js): premio una sola vez
@@ -246,7 +262,7 @@
       if (p.k === 'llevar' && p.a === id) { const need = p.n || 1; if ((s.bag[p.it] || 0) >= need) { await say(id, `¿Eso es ${itemN(p.it).toLowerCase()}? ¡Justo lo que necesitaba!`); s.bag[p.it] -= need; advance(q); if (s.q[q.id].st === 'hecho' && q.fin) await say(id, q.fin); talkEnd(); await flush(); } else await say(id, `Todavía me falta: ${itemN(p.it).toLowerCase()} (${s.bag[p.it] || 0}/${need}).`); }
       else if (p.k === 'hablar' && p.a === id) { advance(q); if (s.q[q.id].st === 'hecho' && q.fin) await say(id, q.fin); talkEnd(); await flush(); } }
     // encargos nuevos
-    let took = false; for (const q of QS().filter(q => q.de === id && avail(q))) { const v = await say(id, q.d, [{ t: 'Acepto el encargo', v: 1 }, { t: 'Ahora no', v: 0 }], `Encargo: ${q.t}`); if (v) { took = true; accept(q); SX.fan(); await say(id, '¡Gracias! Lo anoté en tu diario de encargos.'); talkEnd(); await flush(); } }
+    let took = false; for (const q of QS().filter(q => q.de === id && avail(q))) { const v = await say(id, q.d, [{ t: 'Acepto el encargo', v: 1 }, { t: 'Ahora no', v: 0 }], `${q.t} · Nivel recomendado ${questLv(q)}`); if (v) { took = true; accept(q); SX.fan(); await say(id, '¡Gracias! Lo anoté en tu diario de encargos.'); talkEnd(); await flush(); } }
     // herrero y tiendas
     if (g.forja) { const v = await say(id, 'Hijo, ¿qué hacemos hoy en la fragua?', [{ t: 'Forjar un arma definitiva', v: 'f' }, { t: 'Ver la herrería', v: 's' }, { t: 'Nada, gracias', v: 0 }]); talkEnd(); if (v === 'f') await forge(); else if (v === 's') await shop(g.p); }
     else if (!QS().some(q => q.de === id && s.q[q.id] && s.q[q.id].st === 'activo')) { const last = QS().filter(q => q.de === id && s.q[q.id]).pop(); await say(id, last ? (s.q[last.id].st === 'hecho' ? '¡Gracias otra vez por tu ayuda!' : 'Cuento contigo.') : 'Buen viaje, viajero.'); }
@@ -262,7 +278,7 @@
       if (!list.find(q => q.id === sel)) sel = list[0] ? list[0].id : null; const q = sel && qById(sel);
       const el = screen('pm-jr', `${top('Diario de encargos', 'Misiones secundarias')}
         <div class="pm-tabs">${[['activo', 'En curso'], ['nuevo', 'Disponibles'], ['hecho', 'Cumplidos']].map(([k, t]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${t}<i>${QS().filter(q => k === 'activo' ? s.q[q.id] && s.q[q.id].st === 'activo' : k === 'hecho' ? s.q[q.id] && s.q[q.id].st === 'hecho' : avail(q)).length}</i></button>`).join('')}</div>
-        <div class="pm-two"><div class="pm-panel pm-list">${list.length ? list.map(o => `<button data-q="${o.id}" class="${o.id === sel ? 'on' : ''}"><span class="pm-seal" style="--c:${L[D().GENTE[o.de].p].c}">${L[D().GENTE[o.de].p].kan}</span><span><b>${esc(o.t)}</b><small>${esc(L[D().GENTE[o.de].p].n)}${s.track === o.id ? ' · siguiendo' : ''}</small></span></button>`).join('') : `<p class="pm-empty">${tab === 'nuevo' ? 'Habla con la gente que tiene un ! sobre la cabeza.' : 'Nada por aquí todavía.'}</p>`}</div>
+        <div class="pm-two"><div class="pm-panel pm-list">${list.length ? list.map(o => `<button data-q="${o.id}" class="${o.id === sel ? 'on' : ''}"><span class="pm-seal" style="--c:${L[D().GENTE[o.de].p].c}">${L[D().GENTE[o.de].p].kan}</span><span><b>${esc(o.t)}</b><small><strong class="pm-lv">Nv. ${questLv(o)}</strong> ${esc(L[D().GENTE[o.de].p].n)}${s.track === o.id ? ' · siguiendo' : ''}</small></span></button>`).join('') : `<p class="pm-empty">${tab === 'nuevo' ? 'Habla con la gente que tiene un ! sobre la cabeza.' : 'Nada por aquí todavía.'}</p>`}</div>
         <div class="pm-panel pm-det">${q ? detail(q) : '<p class="pm-empty">Elige un encargo.</p>'}</div></div>`);
       onX(el, () => { res(); back ? back() : close(); });
       el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { SX.sel(); tab = b.dataset.t; sel = null; draw(); });
@@ -298,7 +314,7 @@
     };
     const detail = (q) => { const s = S(), r = s.q[q.id], G = D().GENTE[q.de];
       const next = q.ruta && pendiente(s, q);
-      return `<div class="pm-dh"><div class="pm-face">${npcFace(q.de) ? `<img src="${npcFace(q.de).toDataURL()}" alt="">` : ''}</div><div><b>${esc(q.t)}</b><small>Lo pide ${esc(G.n)}</small></div></div><p class="pm-dd">${esc(q.d)}</p>
+      return `<div class="pm-dh"><div class="pm-face">${npcFace(q.de) ? `<img src="${npcFace(q.de).toDataURL()}" alt="">` : ''}</div><div><b>${esc(q.t)}</b><small>Lo pide ${esc(G.n)}</small>${levelTag(questLv(q))}</div></div><p class="pm-dd">${esc(q.d)}</p>
         <ol class="pm-steps">${q.pasos.map((p, i) => { const st = q.ruta ? (resuelto(s, p) ? 'ok' : p === next ? 'now' : '') : !r ? '' : r.st === 'hecho' || i < r.paso ? 'ok' : i === r.paso ? 'now' : ''; return `<li class="${st}"><i></i>${esc(stepTxt(p, q))}</li>`; }).join('')}</ol>
         <div class="pm-rw"><small>Recompensa</small><div>${rewIcons(q.rew)}</div></div>
         ${r && r.st === 'activo' && (!q.ruta || next) ? `<button class="pm-btn ${s.track === q.id ? 'on' : ''}" data-track>${s.track === q.id ? 'Dejar de seguir' : 'Seguir en el mapa'}</button>` : ''}
@@ -390,9 +406,9 @@
   const findDg = (id) => D().MAZMORRAS[id] || D().SANTUARIOS[id] || D().SANTUARIOS[String(id).replace(/^s_/, '')];
   const enter = (id) => new Promise(res => { const M = findDg(id), s = S(); if (!M) return res(); id = M.id || id; if (M.sant && M.h === 'tengu') { const x = santuarios().find(z => z.h === 'tengu'); if (!x.open) { toast('Este santuario despierta después del final, con los otros 13 completos'); return res(); } } else if (M.sant && !s.join.includes(M.h)) { toast(`${heroN(M.h)} aún no está en tu escuadrón`); return res(); } if (M.req && !can(M.req)) { toast(`Necesitas ${D().HABILIDADES[M.req].n} para entrar`); return res(); } const st = s.dg[id] = s.dg[id] || { i: 0, got: [] }; if (st.jefe && st.i >= M.salas.length) st.i = 0; const own = !ROOT;
     const el = screen('pm-dg', `<canvas class="pm-dgcv"></canvas>
-      <div class="pm-top"><button class="pm-x" data-x>Salir</button><div class="pm-tt"><small>${M.sant ? `Santuario de ${esc(heroN(M.h))} · 4 poderes definitivos` : `Mazmorra opcional · Nv ${M.lv}`}</small><b>${esc(M.n)}</b></div><span class="pm-ryo">${cvTag(icon('ryo', 3), 'sm')}<b data-ryo>${s.ryo}</b></span></div>
+      <div class="pm-top"><button class="pm-x" data-x>Salir</button><div class="pm-tt"><small>${M.sant ? `Santuario de ${esc(heroN(M.h))} · 4 poderes definitivos` : `${st.jefe ? 'Revancha' : 'Mazmorra opcional'}`}</small><b>${esc(M.n)}</b></div><span class="pm-ryo">${cvTag(icon('ryo', 3), 'sm')}<b data-ryo>${s.ryo}</b></span></div>
       <div class="pm-dgbar"><div class="pm-rooms">${M.salas.map((r, i) => `<i class="k-${r.k}" data-r="${i}"></i>`).join('')}</div></div>
-      <div class="pm-dgcmd"><div class="pm-panel pm-dgnext"><small>Siguiente sala</small><b data-nx></b><em data-ex></em></div><button class="pm-a big" data-go><i>A</i><span data-gl>Avanzar</span></button><button class="pm-b" data-skip hidden><i>B</i><span>Seguir de largo</span></button></div>`);
+      <div class="pm-dgcmd"><div class="pm-panel pm-dgnext"><small>Siguiente sala</small><b data-nx></b><em data-ex></em>${M.sant ? '' : levelTag(dungeonLv(M, st.jefe))}</div><button class="pm-a big" data-go><i>A</i><span data-gl>Avanzar</span></button><button class="pm-b" data-skip hidden><i>B</i><span>Seguir de largo</span></button></div>`);
     if (M.sant) root().dataset.hero = M.h; else delete root().dataset.hero; const cv = el.querySelector('.pm-dgcv'), g = cv.getContext('2d'); let Wd, Hd, SC, alive = true, busy = false;
     const lead = M.sant ? M.h : team3()[0], spr = (K.rpgPx && K.rpgPx._C && K.rpgPx._C[lead]) ? K.rpgPx.sprite(lead) : (K.rpgPx && K.rpgPx.sprite('kaito'));
     const fit = () => { const sw = innerWidth, sh = innerHeight; SC = Math.max(2, Math.round(Math.min(sw, sh) / (sh > sw ? 190 : 240))); Wd = Math.ceil(sw / SC); Hd = Math.ceil(sh / SC); cv.width = Wd; cv.height = Hd; cv.style.width = Wd * SC + 'px'; cv.style.height = Hd * SC + 'px'; };
@@ -441,7 +457,7 @@
     const nx = el.querySelector('[data-nx]'), ex = el.querySelector('[data-ex]'), go = el.querySelector('[data-go]'), gl = el.querySelector('[data-gl]'), sk = el.querySelector('[data-skip]');
     const hud = () => { const r = M.salas[st.i]; el.querySelectorAll('.pm-rooms i').forEach((e, i) => { e.className = `k-${M.salas[i].k} ${i < st.i ? 'ok' : i === st.i ? 'now' : ''}`; }); el.querySelector('[data-ryo]').textContent = S().ryo;
       if (!r) { nx.textContent = M.sant ? '¡Santuario completo!' : '¡Mazmorra completa!'; ex.textContent = M.sant ? 'Los 4 poderes definitivos son tuyos.' : st.rev ? 'Ya venciste la revancha del jefe.' : 'Vuelve cuando quieras: el jefe acepta revancha.'; gl.textContent = 'Salir'; sk.hidden = true; return; }
-      const sh = r.k === 'sello' ? shadowOf(M, r) : null; nx.textContent = r.k === 'jefe' ? D().MALOS[M.jefe].n : sh ? sh.n : SALA_N[r.k]; if (sh) { const got = (s.pwDef[M.h] || []).includes(defPowers(M.h)[r.i]); ex.textContent = r.req && !can(r.req) ? `Sellado: vuelve con ${D().HABILIDADES[r.req].n}` : `Piso ${r.i + 1} · nivel recomendado ${sh.lv} · tu equipo ${teamLv()}${got ? ' · ya ganado' : ''}`; gl.textContent = r.req && !can(r.req) ? 'Salir' : '¡A pelear!'; sk.hidden = !got; return; } ex.textContent = r.k === 'pelea' ? `${r.f.length} enemigos` : r.k === 'cofre' ? 'Algo brilla dentro' : r.k === 'fuente' ? 'El equipo descansa y se guarda el avance' : r.k === 'secreto' ? 'Una pared agrietada… detrás hay un guardián fuerte' : (st.jefe ? 'Revancha: más fuerte, suelta Tamahagane' : `Nivel ${D().MALOS[M.jefe].lv} · jefe opcional`);
+      const sh = r.k === 'sello' ? shadowOf(M, r) : null; nx.textContent = r.k === 'jefe' ? D().MALOS[M.jefe].n : sh ? sh.n : SALA_N[r.k]; if (sh) { const got = (s.pwDef[M.h] || []).includes(defPowers(M.h)[r.i]); ex.textContent = r.req && !can(r.req) ? `Sellado: vuelve con ${D().HABILIDADES[r.req].n}` : `Piso ${r.i + 1} · nivel recomendado ${sh.lv} · tu equipo ${teamLv()}${got ? ' · ya ganado' : ''}`; gl.textContent = r.req && !can(r.req) ? 'Salir' : '¡A pelear!'; sk.hidden = !got; return; } ex.textContent = r.k === 'pelea' ? `${r.f.length} enemigos · Nv. ${M.lv}` : r.k === 'cofre' ? 'Algo brilla dentro' : r.k === 'fuente' ? 'El equipo descansa y se guarda el avance' : r.k === 'secreto' ? `Tras la pared hay un guardián de nivel ${M.lv + 2}` : (st.jefe ? 'Revancha: más fuerte, suelta Tamahagane' : `Nivel ${D().MALOS[M.jefe].lv} · jefe opcional`);
       gl.textContent = r.k === 'pelea' || r.k === 'jefe' ? '¡A pelear!' : r.k === 'cofre' ? 'Abrir' : r.k === 'secreto' ? 'Romper la pared' : 'Descansar'; sk.hidden = r.k !== 'secreto'; };
     const walkTo = (i) => new Promise(r => { tx = i * SP; const chk = () => Math.abs(tx - hx) < .6 ? r() : setTimeout(chk, 50); chk(); });
     const next = async () => { st.i++; save(); hud(); await walkTo(Math.min(st.i, M.salas.length - 1)); };
@@ -486,7 +502,7 @@
       <div class="pm-panel pm-wbar"><div class="pm-pct"><i style="width:${pct}%"></i><b>${pct} %</b></div><ul>${parts.map(([n, a, b]) => `<li class="${a >= b ? 'ok' : ''}"><span>${n}</span><b>${a}/${b}</b></li>`).join('')}</ul></div>
       <div class="pm-panel pm-habs"><small class="pm-cap">Habilidades del camino</small><div>${Object.entries(HB).map(([k, a]) => `<span class="pm-hab ${can(k) ? 'on' : ''}" title="${esc(a.d)}"><i>${can(k) ? a.kan : '？'}</i><b>${can(k) ? esc(a.n) : '???'}</b><small>${can(k) ? esc(a.d) : a.post ? 'Después del final' : `Salva ${esc(L[a.p] ? L[a.p].n : '')}`}</small></span>`).join('')}</div></div>
       <div class="pm-two"><div class="pm-panel pm-tlist"><small class="pm-cap">Templos por salvar, en orden</small><ol>${temples().map((t, i) => `<li class="${t.saved ? 'ok' : t.next ? 'now' : ''}"><span class="pm-seal" style="--c:${(L[t.place] || { c: '#7a5aa0' }).c}">${(L[t.place] || { kan: '空' }).kan}</span><span><b>${esc(t.n)}</b><small>${t.saved ? 'Salvado' : t.next ? 'Siguiente' : 'Por salvar'}</small></span></li>`).join('')}</ol></div>
-      <div class="pm-panel pm-slist"><small class="pm-cap">Santuarios de los héroes</small>${santuarios().map(x => `<button data-s="${x.id}" class="${x.open ? '' : 'off'}">${heroMed(x.h, 'sm')}<span><b>${esc(x.n)}</b><small>${esc(L[x.place].n)} · ${x.last && !x.open ? 'Despierta después del final, con los otros 13 completos' : x.joined ? (can(x.req) ? `desde Nv ${x.lv}` : `necesita ${esc(HB[x.req].n)}`) : 'héroe por conocer'}</small></span><em>${[0, 1, 2, 3].map(i => `<i class="${i < x.pisos ? 'on' : ''}"></i>`).join('')}</em></button>`).join('')}</div></div>`);
+      <div class="pm-panel pm-slist"><small class="pm-cap">Santuarios de los héroes</small>${santuarios().map(x => `<button data-s="${x.id}" class="${x.open ? '' : 'off'}">${heroMed(x.h, 'sm')}<span><b>${esc(x.n)}</b><small>${esc(L[x.place].n)} · ${x.last && !x.open ? 'Despierta después del final, con los otros 13 completos' : x.joined ? (can(x.req) ? x.recommended ? `Piso ${x.pisos + 1} · Nv. ${x.recommended}` : 'Completado' : `necesita ${esc(HB[x.req].n)}`) : 'héroe por conocer'}</small></span><em>${[0, 1, 2, 3].map(i => `<i class="${i < x.pisos ? 'on' : ''}"></i>`).join('')}</em></button>`).join('')}</div></div>`);
     onX(el, () => { res(); back ? back() : close(); });
     el.querySelectorAll('[data-s]').forEach(b => b.onclick = async () => { const x = santuarios().find(z => z.id === b.dataset.s); if (!x.open) { SX.no(); toast(x.joined ? `Necesitas ${HB[x.req].n}` : 'Ese héroe todavía no se une'); return; } await enter(x.id); world(back).then(res); }); });
 
@@ -498,8 +514,8 @@
         <div class="pm-two"><div class="pm-panel pm-people"><small class="pm-cap">Gente</small>${ppl.map(n => `<button data-n="${n.id}">${n.face ? `<img src="${n.face.toDataURL()}" alt="">` : ''}<span>${esc(n.n)}</span>${n.mark ? `<i class="pm-mk ${n.mark === '?' ? 'q' : ''}">${n.mark}</i>` : ''}</button>`).join('') || '<p class="pm-empty">No hay nadie por aquí.</p>'}
           ${pk.length ? `<small class="pm-cap">Algo brilla en el suelo</small>${pk.map((o, i) => `<button data-pk="${i}" class="pm-pk">${icoTag(o.it, 'sm')}<span>${esc(itemN(o.it))}</span><i class="pm-mk">✦</i></button>`).join('')}` : ''}</div>
         <div class="pm-panel pm-acts"><small class="pm-cap">Qué hacer</small>
-          ${dgs.map(d => `<button data-d="${d.id}" class="pm-dgb ${d.open ? '' : 'off'}"><span class="pm-seal" style="--c:${D().MAZMORRAS[d.id].pal.luz}">${D().MAZMORRAS[d.id].kan}</span><span><b>${esc(d.n)}</b><small>${d.open ? (d.done ? 'Completada · revancha' : `Mazmorra opcional · Nv ${d.lv}`) : d.req && !can(d.req) ? `Necesita ${esc(D().HABILIDADES[d.req].n)}` : 'Cerrada por ahora'}</small></span></button>`).join('')}
-          ${santuarios().filter(x => x.place === place && x.joined).map(x => `<button data-sa="${x.id}" class="pm-dgb ${x.open ? '' : 'off'}">${heroMed(x.h, 'xs')}<span><b>${esc(x.n)}</b><small>${x.open ? `Poderes definitivos ${x.pisos}/4` : `Necesita ${esc(D().HABILIDADES[x.req].n)}`}</small></span></button>`).join('')}
+          ${dgs.map(d => `<button data-d="${d.id}" class="pm-dgb ${d.open ? '' : 'off'}"><span class="pm-seal" style="--c:${D().MAZMORRAS[d.id].pal.luz}">${D().MAZMORRAS[d.id].kan}</span><span><b>${esc(d.n)}</b><small>${d.open ? (d.done ? 'Completada · revancha' : 'Mazmorra opcional') : d.req && !can(d.req) ? `Necesita ${esc(D().HABILIDADES[d.req].n)}` : 'Cerrada por ahora'}</small>${levelTag(d.recommended)}</span></button>`).join('')}
+          ${santuarios().filter(x => x.place === place && x.joined).map(x => `<button data-sa="${x.id}" class="pm-dgb ${x.open ? '' : 'off'}">${heroMed(x.h, 'xs')}<span><b>${esc(x.n)}</b><small>${x.open ? `Poderes definitivos ${x.pisos}/4` : `Necesita ${esc(D().HABILIDADES[x.req].n)}`}</small>${x.recommended ? levelTag(x.recommended) : ''}</span></button>`).join('')}
           ${D().TIENDAS[place] ? `<button data-shop><b>${esc(D().TIENDAS[place].n)}</b><small>Armas y armaduras</small></button>` : ''}
           <button data-fight><b>Explorar los alrededores</b><small>Pelea y busca cosas</small></button>
           <button data-j><b>Diario de encargos</b><small>${tr ? 'Siguiendo: ' + esc(tr.name) : 'Misiones secundarias'}</small></button>
