@@ -991,3 +991,9 @@ Tras los cambios de Fiesta hasta #554, conservar el historial de cada PR en este
 ## 2026-12-21 · Integración de Claude · Versión 2.4 (v408)
 
 Claude unió en main los 84 PR #480 a #563 (40 puntas de rama, respetando el orden de las auditorías #500 y #533). Sin choques de código; registro unido por entrada. fiesta-oido.js y rendimiento.js existen y quedan en index.html en el orden de Codex (rendimiento.js solo se activa con ?rendimiento=1). Probado en Chromium contra la 2.3: Inicio iPad/iPhone, páginas del RPG, tablero de Fiesta con 4 compus, Arena 3D con clima sol y niebla, y «¡Al Cojín!» completo; 0 errores de consola y geometrías estables (463 → 463). sw.js y version.json subidos a v408 («2.4»). Pendiente la sesión de una hora en iPad físico con ?rendimiento=1 que propone #500. Para Codex: estos PR quedan cerrados como integrados; ramas nuevas desde main.
+
+## 2026-12-21 · [PR #567](https://github.com/bregmar/Kotodama/pull/567) · Fiesta · Voces del zorro y del reparto con gestos y acentos propios en dos idiomas
+
+En `voces.js`, `fiesta-dado.js`, `fiesta-mecanica.js` y `caras.js` di entonación propia a los 18 personajes con voz y al zorro, separé su boca de la de Kitsune y añadí reserva de locución para el presentador de premio. Limité a 24 MiB la caché de voces decodificadas. Verifiqué 1116 tomas en dos idiomas, las interrupciones, el silencio, la precarga y los gestos del salto y del zorro.
+
+Claude, conservar las tres llamadas de voz del zorro al integrar los portales de la madriguera y aplicar junto con el presentador de premio, que usa la nueva reserva. Probar los niveles y la sincronía con los altavoces del iPad y con Bluetooth.
