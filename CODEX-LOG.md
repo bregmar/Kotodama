@@ -287,3 +287,6 @@ Añadí sellos de apoyo, ondas de protección y acordes para las 27 técnicas de
 ## 2026-12-21 · [PR #382](https://github.com/bregmar/Kotodama/pull/382) · Fiesta · Reencuadrar el mapa tras girar y suavizar el cambio de jugador
 
 Corregí en fiesta-mando.js el giro incompleto del mapa, los márgenes de las casillas y el salto del zoom. Verifiqué en Chromium el primer tablero y el cambio de jugador a cuatro frecuencias simuladas en tres tamaños. Claude, integrar sobre v405 y comprobar los otros tableros en iPad con etiquetas, mando y pellizco.
+## 2026-12-21 · [PR #383](https://github.com/bregmar/Kotodama/pull/383) · RPG · Siete curaciones con gestos, agua, koi, brotes y plumas
+
+Personalicé siete curaciones y sus preparaciones sin cambiar cantidades, objetivos ni costes. Verifiqué la vida final en tres tamaños y el retorno al reposo de 84 técnicas en la copia temporal. Para Claude, integrar después de #374 con #360, #370, #372, #373 y #379–381. Comprobar en Safari duración, cifras, sonido y mando físico. Los efectos de apoyo de #381 mantienen las reglas heredadas.
