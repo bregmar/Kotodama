@@ -677,3 +677,6 @@ En gamepad.js, gamepad-ayuda.css y tacto.js incorporé el botón de la familia a
 ## 2026-12-21 · [PR #490](https://github.com/bregmar/Kotodama/pull/490) · RPG · Luz de faroles, cristales y entradas secretas al girar con L1 y R1
 
 Se corrigió la altura de las luces al rotar y se iluminan las entradas de dos grutas. Claude, comprobar con mando y en las demás ciudades las oclusiones al pasar detrás de los faroles.
+## 2026-12-21 · [PR #497](https://github.com/bregmar/Kotodama/pull/497) · RPG · Kamaitachi, Biwa-bokuboku y Bake-zōri en seis zonas
+
+Dibujé tres yōkai de camino que amplían las patrullas de las seis zonas. Claude, revisar el ritmo de apariciones y el combate en el iPad.

@@ -607,15 +607,103 @@
   yokai('ushioni', 'Ushi-oni', 'Kiba, toro de la bruma', '#b6476c', true, ['Cuernos de niebla'], crawler(true));
   yokai('kogumo', 'Kogumo', 'Kumo, cría de la araña de tierra', '#8559c3', true, ['Salto de seda'], crawler(false));
 
+  const ojoViajero = (p, x, y, q, r = 3) => {
+    if (q.face === 1 || q.face === 3) {
+      p.line(x - r, y + (q.face === 1 ? -2 : 0), x + r, y, MOUTH, 2);
+      return;
+    }
+    p.ell(x, y, r + 1, r + 1, ink);
+    p.ell(x, y, r, r, ivory);
+    p.ell(x + 1, y, r - 1, r, ink);
+    p.set(x + 1, y + r - 1, lilac[4]); p.set(x, y - 1, GLOW2);
+    if (q.face === 4) p.line(x - r, y - r - 1, x + r, y - r + 1, MOUTH, 2);
+  };
+  const caraViajero = (p, x, y, q) => {
+    ojoViajero(p, x - 3, y, q); ojoViajero(p, x + 8, y, q);
+    fangs(p, x + 1, y + 3, 4, q.an === 'strike' ? 3 : 0);
+  };
+  // Tres viajeros. El borde de la hoz, las cuerdas y la trenza se pintan después
+  // del volumen para conservar la lectura de la silueta en el cuadro de 72 px.
+  yokai('kamaitachi', 'Kamaitachi', 'Hayate, comadreja del viento', '#41bab6', true, ['Hoz del vendaval'],
+    ({ p, x, y, X, G, wave, step, reach, q, fur, shade }) => {
+      const steel = kr('#92dfff', .2);
+      p.cap(x - 6, y + 12, x - 20, y + 4, 6, shade, { r1: 5 });
+      p.cap(x - 20, y + 4, x - 24, y - 10 + wave, 5, fur, { r1: 3 });
+      p.poly([[x - 27, y - 7 + wave], [x - 20, y - 12 + wave], [x - 26, y - 21 + wave]], ivory);
+      for (const side of [-1, 1]) {
+        const a = X + side * (8 + step);
+        p.cap(x + side * 5, y + 10, a, G - 4, 4, shade);
+        p.ell(a + 2, G - 3, 5, 2, ivory);
+      }
+      p.ell(x, y + 9, 11, 10, fur); p.ell(x + 4, y + 10, 6, 8, ivory);
+      p.cap(x - 8, y + 6, x - 14, y + 12, 3, shade);
+      const ax = x + 16 + reach, ay = y + 10 - reach;
+      p.cap(x + 6, y + 7, ax, ay, 4, fur, { r1: 3 });
+      p.ell(ax, ay, 4, 4, brass);
+      p.poly([[ax - 2, ay - 2], [ax + 4, ay - 8], [ax + 6, ay - 18], [ax + 8, ay - 6], [ax + 3, ay + 2]], steel);
+      p.line(ax + 8, ay - 6, ax + 3, ay + 2, ivory[4]);
+      p.rr(x - 11, y + 4, 21, 5, 2, lacquer);
+      for (const side of [-1, 1]) {
+        const ex = x + side * 10;
+        p.ell(ex, y - 12, 5, 6, fur); p.ell(ex, y - 12, 3, 4, lilac);
+      }
+      p.ell(x + 1, y - 4, 14, 11, fur);
+      p.ell(x + 4, y, 11, 6, ivory);
+      p.poly([[x - 9, y - 12], [x + 7, y - 20 - wave], [x + 2, y - 11]], fur);
+      p.rr(x + 2, y - 1, 4, 2, 1, ink); caraViajero(p, x, y - 4, q);
+    });
+
+  yokai('biwa', 'Biwa-bokuboku', 'Oto, laúd del sendero', '#e28a3b', false, ['Acorde violeta', 'Púa de marfil'],
+    ({ p, x, y, X, G, wave, step, reach, q, fur, shade }) => {
+      const nx = x - 11 + wave, ny = y - 30;
+      p.cap(x - 3, y - 8, nx, ny, 5, shade, { r1: 3 });
+      p.rr(nx - 5, ny - 5, 10, 11, 2, lacquer);
+      for (const side of [-1, 1]) {
+        for (const j of [-3, 3]) p.ell(nx + side * 6, ny + j, 3, 2, brass);
+        p.ell(X + side * (7 + step), G - 3, 5, 2, ink);
+        p.cap(x + side * 10, y + 9, x + side * (18 + (side > 0 ? reach : -wave)), y + 13, 3, lilac);
+      }
+      p.ell(x, y + 7, 15, 13, shade); p.ell(x + 2, y + 5, 14, 13, fur);
+      p.ell(x, y - 4, 11, 9, fur);
+      for (const j of [-3, 0, 3]) p.line(nx + j, ny, x + j + 2, y + 13, ivory[3]);
+      p.rr(x - 8, y + 11, 19, 4, 1, ink);
+      p.rr(x - 6, y + 11, 15, 1, 0, brass);
+      p.rr(x - 8, y - 6, 21, 10, 3, shade); caraViajero(p, x, y - 3, q);
+      const ax = x + 17 + reach;
+      p.poly([[ax, y + 14], [ax - 4, y + 4 - wave], [ax + 6, y + 2 - wave]], ivory);
+      p.ell(ax, y + 13, 3, 3, lilac);
+    });
+
+  yokai('bakezori', 'Bake-zōri', 'Mugi, sandalia de paja', '#eeb65a', false, ['Carrera de paja', 'Gran pisada'],
+    ({ p, q, x, y, X, G, wave, step, reach, fur, shade }) => {
+      for (const side of [-1, 1]) {
+        const fx = X + side * (10 + step);
+        p.cap(x + side * 6, y + 12, fx, G - 4, 3, shade);
+        p.ell(fx + 2, G - 3, 6, 2, lacquer);
+        p.cap(x + side * 9, y + 5, x + side * 18, y - side * (wave + reach), 3, lilac, { r1: 2 });
+        p.ell(x + side * 18, y - side * (wave + reach), 4, 4, ivory);
+      }
+      p.rr(x - 13, y - 20, 26, 36, 11, shade); p.rr(x - 10, y - 20, 24, 34, 10, fur);
+      for (let j = -14; j <= 9; j += 3) {
+        p.line(x - 8, y + j, x + 11, y + j, fur[1]);
+        p.line(x - 6, y + j - 1, x + 2, y + j - 1, fur[3]);
+      }
+      for (const side of [-1, 1]) p.cap(x + 2, y - 13, x + 2 + side * 10, y + 7, 3, lacquer);
+      p.ell(x + 2, y - 14, 4, 3, brass);
+      p.ell(x + 3, y - 3, 8, 8, ink); ojoViajero(p, x + 3, y - 3, q, 6);
+      p.ell(x + 4, y + 7, 6, 3, ink);
+      p.cap(x + 4, y + 7, x + 9 + reach, y + 11 + wave, 2, lacquer, { r1: 3 });
+    });
+
   // En cada visita y al reaparecer cambia el guía. Conservamos el perfil de cada
   // plaza del encuentro antiguo [guía, guía, hongo] sin repetir especies.
   const routes = {
-    bosque: { hongo: ['kijimu', 'hongo', 'fue'], jagu: ['nekomata', 'jagu', 'baketanuki'] },
-    inari: { hongo: ['chochin', 'hongo', 'fue', 'momen'], jagu: ['yako', 'jagu', 'nekomata'] },
-    llanura: { hongo: ['karakasa', 'hongo', 'chochin'], jagu: ['baketanuki', 'jagu', 'yako'] },
-    bambu: { hongo: ['fue', 'momen', 'hongo', 'kijimu'] },
-    aokigahara: { jagu: ['ushioni', 'kogumo', 'jagu'] },
-    rio: { hongo: ['kawataro', 'namikozo', 'hongo', 'karakasa'] }
+    bosque: { hongo: ['kijimu', 'hongo', 'fue'], jagu: ['kamaitachi', 'nekomata', 'jagu', 'baketanuki'] },
+    inari: { hongo: ['biwa', 'chochin', 'hongo', 'fue', 'momen'], jagu: ['kamaitachi', 'yako', 'jagu', 'nekomata'] },
+    llanura: { hongo: ['bakezori', 'karakasa', 'hongo', 'chochin'], jagu: ['baketanuki', 'jagu', 'yako'] },
+    bambu: { hongo: ['biwa', 'fue', 'momen', 'hongo', 'kijimu'] },
+    aokigahara: { jagu: ['kamaitachi', 'ushioni', 'kogumo', 'jagu'] },
+    rio: { hongo: ['bakezori', 'kawataro', 'namikozo', 'hongo', 'karakasa'] }
   };
   E.patrol = (zone, base, cycle) => {
     const ids = routes[zone] && routes[zone][base];
