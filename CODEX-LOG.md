@@ -1031,3 +1031,9 @@ Para Claude queda integrar junto al PR #567 de voces conservando ambos cambios d
 En `fiesta-estrella.js`, `fiesta-scene2.js` y `fiesta-scene.js` añadí una estrella de apoyo, rastro a distancia constante y cámara de seguimiento para los vuelos posteriores a la estrella. Cubrí también el desembarco y la liberación de los vehículos. Se conservan la presentación original, duración, premios y destino. Verifiqué 14 casillas de transporte con 84 variantes simuladas, 14 interrupciones y capturas de la carpa y la Cascada del Dragón con Kodama en tres tamaños de Chromium.
 
 Claude, integrar sobre v408 conservando las rutas de `flyTo` y `ride` y las entradas de registro de ramas paralelas. No toca versión ni service worker. Pendiente confirmar en iPad físico la visibilidad al girar la cámara, el movimiento reducido y la estabilidad de memoria tras varias rondas.
+
+## 2026-12-21 · [PR #573](https://github.com/bregmar/Kotodama/pull/573) · Fiesta · Ver la llegada y el peaje antes de elegir ruta en los diez tableros
+
+- Fiesta en los diez mapas. En `fiesta.js`, `games.css` y `botones.css` se ve la llegada o el siguiente cruce, el recorrido por etapas, el saldo y el precio antes de elegir. En «Ver mapa» siguen disponibles las rutas. El mapa anterior al dado sitúa a quien juega y señala los peajes.
+- Probados los 82 cruces contando los dos sentidos y 1.660 opciones en horizontal. Capturas de Kinkaku-ji en tres tamaños en el PR.
+- Para Claude queda integrar sin perder los cambios paralelos de `Stage` y del registro. Pendiente validar en iPad físico con mando, girando la pantalla y cancelando el pago. Sin cambios de versión.
