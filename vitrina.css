@@ -132,3 +132,24 @@
   .vt-pjgrid{inset:70px 0 0}
 }
 @media (prefers-reduced-motion:reduce){.vt-bg::after,.vt-grays,.vt-ghand,.vt-dot,.vt-new,.kx-rb.vt-hg.ready .kx-rbi{animation:none}}
+.kh-sec:has(.vt-isla){position:relative}
+.kh-sec:has(.vt-isla) i:nth-of-type(2){background:linear-gradient(270deg,transparent,#fffd)}
+.vt-isla{pointer-events:none;position:absolute;width:clamp(62px,min(13vw,17vh),154px);bottom:4px;filter:drop-shadow(0 6px 5px #30134a38)}
+.vt-isla svg{display:block;width:100%}
+.vt-neko{right:calc(50% + min(32vw,410px))}.vt-kitsu{left:calc(50% + min(32vw,410px))}.vt-kitsu svg{transform:scaleX(-1)}
+@media(max-width:1050px){.vt-neko{right:calc(50% + 33vw)}.vt-kitsu{left:calc(50% + 33vw)}.vt-isla{bottom:-8px;width:min(15vw,11vh)}}
+@media(max-height:490px){.vt-isla{display:none}}
+@media(prefers-reduced-motion:no-preference){
+ .vt-isla{animation:vtFloat 5s ease-in-out infinite}
+ .vt-isla .vt-paw,.vt-isla .vt-head,.vt-isla .vt-eye,.vt-isla .vt-tail{transform-box:fill-box}
+ .vt-isla .vt-paw{transform-origin:10% 25%;animation:vtSaluda 7s ease-in-out infinite}
+ .vt-isla .vt-head{transform-origin:50% 90%;animation:vtAsiente 7s ease-in-out infinite}
+ .vt-isla .vt-eye{transform-origin:center;animation:vtParpado 4.5s linear infinite}
+ .vt-isla .vt-tail{transform-origin:left bottom;animation:vtCola 3s ease-in-out infinite}
+ .vt-isla.vt-kitsu,.vt-kitsu .vt-paw,.vt-kitsu .vt-head,.vt-kitsu .vt-eye,.vt-kitsu .vt-tail{animation-delay:-3.5s}
+}
+@keyframes vtFloat{50%{transform:translateY(-5px)}}
+@keyframes vtSaluda{0%,12%,41%,100%{transform:rotate(0)}20%,32%{transform:rotate(-70deg)}26%{transform:rotate(-49deg)}}
+@keyframes vtAsiente{0%,15%,42%,100%{transform:rotate(0)}25%,32%{transform:rotate(-7deg)}}
+@keyframes vtParpado{0%,43%,47%,100%{transform:scaleY(1)}45%{transform:scaleY(.07)}}
+@keyframes vtCola{50%{transform:rotate(12deg)}}

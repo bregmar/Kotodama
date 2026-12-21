@@ -336,6 +336,50 @@
   // ---------- Inicio: botones «Vitrina» y «Regalo», y regalo automático una vez al día ----------
   const busy = () => document.querySelector('.ov,.ar-ov,.kx-title,.modal,.vt,.vt-gift,.vt-rev,.fz,#fzov,.les');
   const shown = {}; // por sesión: no insistir si eligen «Después»
+  // El paseo vive en Inicio. No captura pulsaciones ni añade un bucle de render.
+  const vecinos = (zorro, tela, accesorio) => {
+    const id = zorro ? 'vtKitsu' : 'vtNeko';
+    const par = fn => [-1,1].map(fn).join('');
+    return `<svg viewBox="-80 -96 160 165" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="${id}suelo" x2="0" y2="1"><stop stop-color="#ffa345"/><stop offset=".44" stop-color="#b94d32"/><stop offset="1" stop-color="#612e48"/></linearGradient>
+        <radialGradient id="${id}pelo" cx=".36" cy=".27" r=".78"><stop stop-color="${zorro?'#ffcf55':'#fffefa'}"/><stop offset=".74" stop-color="${zorro?'#ff8f35':'#fff1dc'}"/><stop offset="1" stop-color="${zorro?'#d45032':'#e0ad98'}"/></radialGradient>
+      </defs>
+      <path fill="url(#${id}suelo)" d="M-66 22Q-64 58 0 59T66 22Z"/>
+      <ellipse cy="27" rx="68" ry="23" fill="#288260"/><ellipse cy="21" rx="69" ry="24" fill="#91da52" stroke="#d7f780" stroke-width="3"/>
+      <ellipse cy="24" rx="44" ry="11" fill="#397342" opacity=".5"/>
+      <g class="vt-friend">
+        <path class="vt-tail" fill="url(#${id}pelo)" stroke="#ad5239" stroke-width="2" d="M13 18Q51 20 49 -13Q78 16 41 24Q25 26 13 18"/>
+        <ellipse cx="-12" cy="24" rx="11" ry="6" fill="#fff4cd"/><ellipse cx="12" cy="24" rx="11" ry="6" fill="#fff4cd"/>
+        <path d="M-16 -14Q-31 3 -22 20Q0 28 22 20Q31 3 16 -14Z" fill="${tela}" stroke="#593454" stroke-width="2"/>
+        <path d="M-14 -8L3 6M14 -8L-8 14" stroke="#fff4dc" stroke-width="5"/>
+        <path d="M-23 10Q0 15 23 10" stroke="#45224b" stroke-width="9" fill="none"/>
+        <circle cy="12" r="5" fill="#ffce52"/>
+        ${par(d=>`<g transform="scale(${d} 1)"><g class="${d<0?'vt-paw':''}"><path d="M19 -7Q33 -4 36 7L23 13L14 2" fill="${tela}"/><ellipse cx="33" cy="9" rx="7" ry="8" fill="#fff7da"/></g></g>`)}
+        <g class="vt-head">
+          ${par(d=>`<g transform="scale(${d} 1)"><path d="M9 -56Q38 ${zorro?-108:-94} 36 -35L10 -39" fill="url(#${id}pelo)" stroke="#b15c45" stroke-width="2"/><path d="M18 -54L32 -70L31 -44" fill="#ff998d"/></g>`)}
+          <path d="M-39 -32C-38 -77 38 -77 39 -32Q40 -6 0 -6T-39 -32" fill="url(#${id}pelo)"/>
+          ${zorro?'<path d="M-39 -33Q-24 -22 0 -23Q24 -22 39 -33Q40 -6 0 -6T-39 -33" fill="#fff4da"/>':'<path d="M-29 -53Q-17 -66 3 -63Q-5 -43 -29 -53" fill="#dc894c"/>'}
+          ${par(d=>`<g transform="scale(${d} 1)"><ellipse cx="24" cy="-23" rx="7" ry="4" fill="#ff887a" opacity=".7"/><g class="vt-eye"><ellipse cx="15" cy="-34" rx="5.7" ry="8" fill="#362037"/><circle cx="13" cy="-37" r="2.5" fill="white"/></g></g>`)}
+          <path d="M-4 -28Q0 -31 4 -28Q0 -21 -4 -28" fill="#592433"/><path d="M-6 -22Q0 -16 6 -22" stroke="#672945" stroke-width="2" fill="none" stroke-linecap="round"/>
+          ${accesorio}
+        </g>
+      </g>
+      ${par(d=>`<g transform="translate(${d*49} 30)"><path d="M0 3Q-16 4 -12 -8Q0 -7 0 3Q0 -9 12 -8Q12 4 0 3" fill="#288260"/>${[0,72,144,216,288].map(a=>`<circle transform="rotate(${a})" cy="-5" r="4" fill="#fff4fb"/>`).join('')}<circle r="3" fill="#ff9a21"/></g>`)}
+    </svg>`;
+  };
+  const paseo = P => {
+    const plaza = document.querySelector('.kh-sec');
+    if (!plaza || plaza.querySelector('.vt-isla')) return;
+    for (const zorro of [false,true]) {
+      const isla = document.createElement('div');
+      isla.className = 'vt-isla ' + (zorro ? 'vt-kitsu' : 'vt-neko');
+      isla.setAttribute('aria-hidden','true');
+      isla.innerHTML = vecinos(zorro, zorro ? '#3c80c8' : '#e83956', '');
+      plaza.appendChild(isla);
+    }
+  };
+
   const refreshHub = (P) => { const hub = document.querySelector('.kx-hub'); if (!hub || !P) return; const v = V(P), b = hub.querySelector('.vt-hb'), g = hub.querySelector('.vt-hg');
     if (b) { const n = v.nw.length; b.querySelector('.kx-badge') ? (n ? b.querySelector('.kx-badge').textContent = n : b.querySelector('.kx-badge').remove()) : n && b.querySelector('.kx-rbi').insertAdjacentHTML('beforeend', `<i class="kx-badge">${n}</i>`); }
     if (g) g.classList.toggle('ready', giftReady(P)); };
@@ -352,7 +396,7 @@
     if (up.length) reveal(P, up, () => { refreshHub(P); setTimeout(next, 400); }); else next(); };
   const T = K.ini;
   if (T && T.bindHub && document.body.classList.contains('kx-on')) {
-    const b0 = T.bindHub; T.bindHub = function (P, tab) { const r = b0.apply(this, arguments); try { addHubButtons(P); clearTimeout(auto._t); auto._t = setTimeout(() => auto(P), 900); } catch (e) { } return r; };
+    const b0 = T.bindHub; T.bindHub = function (P, tab) { const r = b0.apply(this, arguments); try { paseo(P); addHubButtons(P); clearTimeout(auto._t); auto._t = setTimeout(() => auto(P), 900); } catch (e) { } return r; };
   }
 
   // ---------- sincronización: unir P.vit de dos aparatos sin perder regalos ni trofeos ----------
