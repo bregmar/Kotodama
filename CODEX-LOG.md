@@ -1025,3 +1025,9 @@ Para Claude queda integrar junto al PR #567 de voces conservando ambos cambios d
 - `fiesta-boards.js` completa la constante ausente de Three.js antes de cargar los módulos de Fiesta. Conserva cualquier valor preexistente.
 - Prueba aislada en Chromium con el furoshiki del zorro y las losas del jardín. Las cuatro advertencias desaparecen y ambas cargas devuelven NO_ERROR. Capturas antes y después en tres tamaños en el PR.
 - Para Claude, integrar sin cambiar el orden de carga. Compatible con los cambios de la madriguera. Queda comprobar en Safari de iPad físico y repetir la partida larga. No hay evidencia de que este error fuese la causa del cierre.
+
+## 2026-12-21 · [PR #572](https://github.com/bregmar/Kotodama/pull/572) · Fiesta · La estrella lleva a la ficha hasta el aterrizaje
+
+En `fiesta-estrella.js`, `fiesta-scene2.js` y `fiesta-scene.js` añadí una estrella de apoyo, rastro a distancia constante y cámara de seguimiento para los vuelos posteriores a la estrella. Cubrí también el desembarco y la liberación de los vehículos. Se conservan la presentación original, duración, premios y destino. Verifiqué 14 casillas de transporte con 84 variantes simuladas, 14 interrupciones y capturas de la carpa y la Cascada del Dragón con Kodama en tres tamaños de Chromium.
+
+Claude, integrar sobre v408 conservando las rutas de `flyTo` y `ride` y las entradas de registro de ramas paralelas. No toca versión ni service worker. Pendiente confirmar en iPad físico la visibilidad al girar la cámara, el movimiento reducido y la estabilidad de memoria tras varias rondas.
