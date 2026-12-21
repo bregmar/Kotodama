@@ -1,15 +1,11 @@
-// Kotodama: «Ninjas en el Castillo» — minijuego 3 contra 1 (y 2 contra 1) de la Fiesta (pedido de Mario, 2026-12-20). Diseño original.
-// De noche, en el patio del castillo. El solitario es el guardia: mueve la luz de su gran farol por el patio. Los demás son
-// ninjas que cruzan hasta el pergamino junto a la puerta del castillo. Si la luz te ilumina un momento, te descubren y
-// regresas al inicio. Los ninjas pueden lanzar humo (un momento invisibles); el guardia puede hacer un destello (luz más grande).
-// Los ninjas ganan si entregan 3 pergaminos (2 si son dos) antes de 35 segundos; si no, gana el guardia.
+// Kotodama · Ninjas en el Castillo. Un pergamino, un intento por ninja y 15 segundos de guardia.
 (function () {
 const G = K.games = K.games || {}, TEAM = G.FZ_TEAM = G.FZ_TEAM || {};
 const X = () => G.FZK, Z = () => G.FZM, EQ = () => G.FZ_EQ, T = () => window.THREE;
 const rnd = (a, b) => a + Math.random() * (b - a), sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const act = (o, n, s) => o && o.userData && o.userData.act && o.userData.act(n, s);
 const V3 = (x = 0, y = 0, z = 0) => new (T().Vector3)(x, y, z);
-const TAU = Math.PI * 2, JF = '"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif';
+const TAU = Math.PI * 2;
 const cvT = (w, h, f, rep) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new (T().CanvasTexture)(c); t.colorSpace = 'srgb'; t.anisotropy = 4; if (rep) { t.wrapS = t.wrapT = T().RepeatWrapping; t.repeat.set(rep[0], rep[1]); } return t; };
 
 // muro de piedra del castillo (ishigaki) con muro blanco y tejado encima
@@ -24,83 +20,281 @@ const scroll = () => { const TH = T(), E = EQ(), g = new TH.Group(); g.add(E.mes
   const r = E.mesh(new TH.CylinderGeometry(.12, .12, .8, 16), E.M(0xf4ecd8, { roughness: .7 }), 0, .7, 0); r.rotation.z = Math.PI / 2; g.add(r); [-.43, .43].forEach(x => { const k = E.mesh(new TH.CylinderGeometry(.05, .05, .12, 10), E.gold(), x, .7, 0); k.rotation.z = Math.PI / 2; g.add(k); });
   const b = E.mesh(new TH.TorusGeometry(.125, .02, 6, 20), E.M(0x7a1a8a), 0, .7, 0); b.rotation.y = Math.PI / 2; g.add(b); return g; };
 
-TEAM.ninja = { n: 'Ninjas en el Castillo', e: '🏯', sz: ['3v1', '2v1'], noFace: false, noFit: true, noDress: true,
-  d: 'De noche en el castillo. Uno es el guardia y mueve la luz de su farol; los demás son ninjas que cruzan el patio hasta el pergamino. Si la luz te descubre, regresas al inicio. Humo te hace invisible un momento; el guardia tiene un destello. Los ninjas ganan si entregan los pergaminos a tiempo.',
-  how: (k, pl, S0) => S0 && S0.teams && S0.teams[1].includes(k) ? 'Guardia: mueve la luz con la palanca · Destello' : 'Ninja: camina con la palanca · Humo',
+// Tiempo de juego en segundos reales a cualquier ritmo de Fiesta.
+const D = 15, R0 = 1.65, RFLASH = 2.48, META = 1.25, EXPOSICION = .24;
+const RECARGA = 3.6, HUMO = 1.18, RECARGA_HUMO = 4.8;
+const limita = (v, min, max) => Math.max(min, Math.min(v, max));
+const distancia = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+// Una ruta estable por ninja. El desvío es lateral: jamás se opone al avance.
+// En la recta final todos pueden cruzar la luz con el mismo humo, también a mano.
+const correr = (p, guard, ZG, dt, humo) => {
+  const falta = p.z - ZG, d = distancia(p, guard);
+  if (falta < 4.45) p.final = true;
+  if (p.final) {
+    const l = Math.hypot(p.x, falta) || 1;
+    p.ix = -p.x / l; p.iz = -falta / l;
+  } else {
+    const lado = p.x0 || p.lado;
+    const peligro = Math.max(0, 1 - d / (R0 + 2.5));
+    const meta = p.x0 * .96 + Math.sign(lado) * peligro * 2;
+    const curva = limita((meta - p.x) * .8, -.87, .87);
+    p.ix += (curva - p.ix) * (1 - Math.exp(-dt * 5));
+    p.iz = -Math.sqrt(1 - p.ix * p.ix);
+  }
+  p.reaccion -= dt;
+  if (p.reaccion <= 0) {
+    p.reaccion = G.FZ_T(p.cpu, .19);
+    if (d <= R0 + .42 && !p.cd) humo(p);
+  }
+};
+const vigilar = (guard, N, ZG, dt, flash) => {
+  guard.think -= dt;
+  if (guard.think <= 0) {
+    guard.think = (.27 + G.FZ_T(guard.cpu, .15));
+    let riesgo = Infinity, objetivo;
+    for (const p of N) {
+      if (p.out || (p.smoke && guard.cd > p.smoke)) continue;
+      const coste = Math.hypot(p.x, p.z - ZG) + distancia(p, guard) * .46 - (guard.sigue === p ? .82 : 0);
+      if (coste < riesgo) { riesgo = coste; objetivo = p; }
+    }
+    guard.sigue = objetivo;
+    if (objetivo) {
+      guard.tx = objetivo.x + objetivo.ix * .42; guard.tz = objetivo.z + objetivo.iz * .42;
+      const cerca = distancia(guard, objetivo) < RFLASH - .12;
+      if (cerca && (objetivo.smoke || objetivo.z - ZG < 3 || N.filter(p => !p.out && distancia(p, guard) <= RFLASH).length > 1)) flash();
+    } else { guard.tx = 0; guard.tz = ZG + 1.2; }
+  }
+  const dx = guard.tx - guard.x, dz = guard.tz - guard.z;
+  const l = Math.max(.8, Math.hypot(dx, dz));
+  guard.ix = dx / l; guard.iz = dz / l;
+};
+const avanzar = (p, dt, HW, ZG, ZS) => {
+  const l = Math.hypot(p.ix, p.iz);
+  if (l <= .08) return false;
+  const paso = dt * p.spd / Math.max(1, l);
+  p.x = limita(p.x + p.ix * paso, -HW, HW);
+  p.z = limita(p.z + p.iz * paso, ZG - .4, ZS + .5);
+  return true;
+};
+const resolver = (p, guard, dt, ZG) => {
+  const d = distancia(p, guard);
+  // El fogonazo atraviesa el humo. En un empate de fotograma la captura tiene prioridad.
+  if (guard.flash > 0 && d <= RFLASH) return 'fuera';
+  p.seen = !p.smoke && d <= R0 ? p.seen + dt : 0;
+  if (p.seen >= EXPOSICION) return 'fuera';
+  if (Math.hypot(p.x, p.z - ZG) <= META) return 'meta';
+};
+
+TEAM.ninja = { n: 'Ninjas en el Castillo', e: '忍', sz: ['3v1', '2v1'], noFace: false, noFit: true, noDress: true,
+  clip: 'img/fiesta/clips/e-ninja-v2.mp4', capturaUnica: true,
+  d: 'En 15 segundos basta con que un ninja alcance el pergamino. El humo te oculta del foco. El destello atrapa incluso con humo. Si te atrapan, quedas fuera.',
+  how: (k, pl, S0) => S0?.teams?.[1].includes(k) ? 'Mueve el foco con la palanca · Destello' : 'Corre con la palanca · Humo',
   run: async (S0) => { const C = X(), F = Z(), E = EQ(), TH = T(), st = S0.st, sc = st.newScene('#0b1030', '#1c2350', '#2a2a48'); st.setScene(sc);
-    const kt = E.kit(S0), D = 35, asp = (st.cam && st.cam.aspect) || 1.4, tall = asp < .9;
-    const ninjas = S0.teams[0], gI = S0.teams[1][0], NEED = ninjas.length >= 3 ? 3 : 2;
-    const HW = tall ? 4.6 : 7.2, ZS = tall ? 6.2 : 4.6, ZG = tall ? -6.4 : -4.8, R0 = 1.45;
+    const kt = E.kit(S0), asp = (st.cam && st.cam.aspect) || 1.4, tall = asp < .9;
+    const ninjas = S0.teams[0], gI = S0.teams[1][0];
+    const HW = tall ? 4.6 : 7.2, ZS = tall ? 6.2 : 4.6, ZG = tall ? -6.4 : -4.8;
     // cámara (antes del paisaje)
-    const fv = (st.cam.fov || 45) * Math.PI / 360, tf = Math.tan(fv), pitch = tall ? 1.02 : .9, halfW = HW + 1.2, halfH = (ZS - ZG) / 2 + 3.2;
-    const d0 = Math.max(halfW / (tf * asp), halfH * Math.sin(pitch) / tf + 1.5), cz0 = (ZS + ZG) / 2 - .3; st.camAt.set(0, .6, cz0); st.camT.set(0, .6 + d0 * Math.sin(pitch), cz0 + d0 * Math.cos(pitch)); st.camP.copy(st.camT);
+    const fv = (st.cam.fov || 45) * Math.PI / 360, tf = Math.tan(fv), pitch = tall ? 1.02 : .9, halfW = HW + 1.2, halfH = (ZS - ZG) / 2 + (tall ? 6 : 5.9);
+    const d0 = Math.max(halfW / (tf * asp), halfH * Math.sin(pitch) / tf + 1.5), cz0 = (ZS + ZG) / 2 + .35; st.camAt.set(0, .6, cz0); st.camT.set(0, .6 + d0 * Math.sin(pitch), cz0 + d0 * Math.cos(pitch)); st.camP.copy(st.camT);
     // patio de grava con camino de losas y faroles de piedra
     const grav = cvT(512, 512, (c, W, H) => { c.fillStyle = '#5c5a62'; c.fillRect(0, 0, W, H); for (let k = 0; k < 6000; k++) { c.fillStyle = ['#6a6870', '#4e4c55', '#77757d', '#55535c'][k % 4]; c.beginPath(); c.arc(rnd(0, W), rnd(0, H), rnd(1, 2.6), 0, TAU); c.fill(); } }, [8, 8]);
     const fl = E.mesh(new TH.PlaneGeometry(40, 40), E.M(0xffffff, { map: grav, roughness: .95 }), 0, 0, 0, false); fl.rotation.x = -Math.PI / 2; sc.add(fl);
+    // Una sola textura para el patio. Las juntas y las incrustaciones conducen al pergamino.
+    const piedra = cvT(768, 768, (c, w, h) => {
+      const cols = tall ? 9 : 13, filas = tall ? 15 : 11, a = w / cols, b = h / filas;
+      c.fillStyle = '#1b1e35'; c.fillRect(0, 0, w, h);
+      for (let y = 0; y < filas; y++) for (let x = 0; x < cols; x++) {
+        const central = Math.abs(x - (cols - 1) * .5) <= 1, l = central ? 44 : 35;
+        const xx = x * a, yy = y * b;
+        c.fillStyle = 'hsl(229,19%,' + (l + (x * 13 + y * 11) % 5) + '%)';
+        c.fillRect(xx + 1, yy + 1, a - 2, b - 2);
+        c.fillStyle = '#eeeaff35'; c.fillRect(xx + 3, yy + 2, a - 6, 2);
+        c.fillStyle = '#16133142'; c.fillRect(xx + 2, yy + b - 5, a - 4, 3);
+      }
+      c.strokeStyle = '#d6a456'; c.lineWidth = 3;
+      for (const x of [6, w - 6, w / 2 - a * 1.5, w / 2 + a * 1.5]) {
+        c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke();
+      }
+      c.strokeStyle = '#ffe998b5'; c.lineWidth = 7; c.lineJoin = 'round';
+      for (let y = 3; y < filas - 1; y += 3) {
+        c.beginPath(); c.moveTo(w / 2 - a * .33, (y + .64) * b);
+        c.lineTo(w / 2, (y + .35) * b); c.lineTo(w / 2 + a * .33, (y + .64) * b); c.stroke();
+      }
+    });
+    const patio = E.mesh(new TH.PlaneGeometry(HW * 2 + 1, ZS - ZG + 1.3),
+      E.M(0xffffff, { map: piedra, roughness: .9 }), 0, .015, (ZS + ZG) / 2, false);
+    patio.rotation.x = -Math.PI / 2; sc.add(patio);
     const LJ = G.FZ_LUJO; if (LJ && LJ.on) LJ.world(st, sc, 'matsuri', { c: V3(0, 0, ZG - 4), back: V3(0, 0, -1), retex: false, groundCol: 0x2a3a2a, pool: 0, parts: 'motes' });
     // castillo al fondo: muro, puerta y torre (yagura); el guardia está en el muro
     const wall = castleWall(HW * 2 + 8, 2.2); wall.position.set(0, 0, ZG - 2.4); sc.add(wall);
     const FX2 = G.FZ_FX2; if (FX2 && FX2.gate) { const gt = FX2.gate({ w: 3.2, post: 0x3a2a20, roof: 0x2c2f36 }); gt.position.set(0, 0, ZG - 1.4); sc.add(gt); }
-    const goalM = scroll(); goalM.position.set(0, 0, ZG); sc.add(goalM); const gl = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffd25a, transparent: true, opacity: .8, depthWrite: false, blending: TH.AdditiveBlending })); gl.scale.setScalar(3); gl.position.set(0, .8, ZG); sc.add(gl);
-    const zoneM = new TH.Mesh(new TH.RingGeometry(1.15, 1.35, 48), new TH.MeshBasicMaterial({ color: 0xffd25a, transparent: true, opacity: .7, depthWrite: false })); zoneM.rotation.x = -Math.PI / 2; zoneM.position.set(0, .03, ZG); sc.add(zoneM);
+    const goalM = scroll(); goalM.position.set(0, 0, ZG); goalM.scale.setScalar(1.4); sc.add(goalM); const gl = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffd25a, transparent: true, opacity: .8, depthWrite: false, blending: TH.AdditiveBlending })); gl.scale.setScalar(3); gl.position.set(0, .8, ZG); sc.add(gl);
+    const zoneM = new TH.Mesh(new TH.RingGeometry(META - .14, META, 48), new TH.MeshBasicMaterial({ color: 0xffce52, transparent: true, opacity: .94, depthWrite: false })); zoneM.rotation.x = -Math.PI / 2; zoneM.position.set(0, .03, ZG); sc.add(zoneM);
     // salida de los ninjas: tapete del color de su equipo
     const startM = E.mesh(new TH.BoxGeometry(HW * 2, .05, .08), E.M(kt.hex(0), { roughness: .6, emissive: kt.hex(0), emissiveIntensity: .35 }), 0, .03, ZS + .75); sc.add(startM); for (let x = -HW; x <= HW + .01; x += HW / 3) sc.add(E.mesh(new TH.CylinderGeometry(.05, .06, .5, 8), E.M(0x4a3424, { roughness: .8 }), x, .25, ZS + .75));
     const PT = G.FZ_PARTS; if (PT && PT.lanternStone) [[-HW - .8, ZG + .5], [HW + .8, ZG + .5], [-HW - .8, ZS - 1], [HW + .8, ZS - 1]].forEach(([x, z]) => { const l = PT.lanternStone(1.1); l.position.set(x, 0, z); sc.add(l); const pl = new TH.PointLight(0xffb060, 6, 6, 2); pl.position.set(x, 1.3, z); sc.add(pl); });
     // arbustos (solo de adorno a los lados) y pinos
     if (FX2) [[-HW - 2.2, 0], [HW + 2.2, -1], [-HW - 2, ZS], [HW + 2.4, ZS - .5]].forEach(([x, z], k) => { const b = FX2[k % 2 ? 'pine' : 'bush'](); b.position.set(x, 0, z); sc.add(b); });
-    sc.traverse(o => { if (o.isHemisphereLight) o.intensity = .55; if (o.isDirectionalLight && o.castShadow) { o.intensity = .45; o.color.set(0x8a9aff); } });
+    sc.traverse(o => { if (o.isHemisphereLight) o.intensity = .98; if (o.isDirectionalLight && o.castShadow) { o.intensity = .78; o.color.set(0x8a9aff); } });
     // el guardia en el muro con su gran farol; el haz de luz baja hasta el círculo del suelo
     const guard = { i: gI, mon: await C.makeMon(S0.pl[gI].c, 1.5), x: 0, z: ZG + 2.2, ix: 0, iz: 0, flash: 0, cd: 0, cpu: G.FZ_CPU(S0.pl[gI]) };
-    guard.mon.position.set(-.5, 2.2, ZG - 1.95); guard.mon.rotation.y = 0; guard.mon.userData.noFace = true; sc.add(guard.mon);
-    const lamp = FX2 && FX2.chochin ? FX2.chochin(.32, 0xf2e6c8) : new TH.Mesh(new TH.SphereGeometry(.3, 12, 10), E.M(0xfff0c8)); lamp.position.set(.35, 2.2 + 1.45, ZG - 1.75); sc.add(lamp); lamp.traverse(o => { if (o.isMesh && o.material) { o.material = o.material.clone(); o.material.emissive = new TH.Color(0xffc870); o.material.emissiveIntensity = 1.2; } });
+    // El tejado ocultaba al guardia. Se adelanta a la galería izquierda.
+    const galeria = -Math.min(3.7, HW * .73);
+    sc.add(E.mesh(new TH.BoxGeometry(2.45, 1.3, 1.55), E.lacq(0x77301e), galeria, .65, ZG - 1.25));
+    sc.add(E.mesh(new TH.BoxGeometry(2.6, .1, 1.65), E.gold(), galeria, 1.3, ZG - 1.25));
+    const madera = E.lacq(0x8c261b), laton = E.gold();
+    for (const x of [-1.16, -.58, 0, .58, 1.16]) {
+      sc.add(E.mesh(new TH.BoxGeometry(.11, 1.86, .12), madera, galeria + x, .96, ZG - .46));
+      sc.add(E.mesh(new TH.SphereGeometry(.079, 8, 6), laton, galeria + x, 1.9, ZG - .46));
+    }
+    sc.add(E.mesh(new TH.BoxGeometry(2.62, .09, .16), madera, galeria, 1.78, ZG - .46));
+    guard.mon.position.set(galeria - .33, 1.35, ZG - 1.08); guard.mon.rotation.y = 0; guard.mon.userData.noFace = true; sc.add(guard.mon);
+    const lamp = FX2 && FX2.chochin ? FX2.chochin(.32, 0xf2e6c8) : new TH.Mesh(new TH.SphereGeometry(.3, 12, 10), E.M(0xfff0c8)); lamp.position.set(galeria + .49, 2.15, ZG - .88); sc.add(lamp); lamp.traverse(o => { if (o.isMesh && o.material) { o.material = o.material.clone(); o.material.emissive = new TH.Color(0xffc870); o.material.emissiveIntensity = 1.2; } });
     // (el three recortado no trae SpotLight: la luz es un círculo pintado + luz puntual que lo sigue)
     const pool = new TH.PointLight(0xfff0c0, 18, 5.5, 1.6); sc.add(pool);
     const circ = new TH.Mesh(new TH.CircleGeometry(1, 48), new TH.MeshBasicMaterial({ color: 0xfff2c0, transparent: true, opacity: .42, depthWrite: false, blending: TH.AdditiveBlending })); circ.rotation.x = -Math.PI / 2; sc.add(circ);
     const edge = new TH.Mesh(new TH.RingGeometry(.94, 1, 56), new TH.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: .9, depthWrite: false })); edge.rotation.x = -Math.PI / 2; sc.add(edge);
     const beamG = new TH.CylinderGeometry(.08, 1, 1, 32, 1, true); beamG.translate(0, -.5, 0); const beam = new TH.Mesh(beamG, new TH.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: .12, depthWrite: false, blending: TH.AdditiveBlending, side: TH.DoubleSide })); sc.add(beam);
-    // ninjas
-    const N = []; for (let k = 0; k < ninjas.length; k++) { const i = ninjas[k], mon = await C.makeMon(S0.pl[i].c, 1.1), x = (k - (ninjas.length - 1) / 2) * (HW * 2 / (ninjas.length + .5)); mon.position.set(x, 0, ZS); mon.rotation.y = Math.PI; sc.add(mon); mon.userData.tagY = 1.6;
-      const meter = new TH.Mesh(new TH.RingGeometry(.5, .62, 32, 1, 0, .001), new TH.MeshBasicMaterial({ color: 0xff3a3a, transparent: true, depthWrite: false, side: TH.DoubleSide })); meter.rotation.x = -Math.PI / 2; sc.add(meter);
-      const c = G.FZ_CPU(S0.pl[i]); N.push({ i, mon, meter, x, z: ZS, x0: x, ix: 0, iz: 0, seen: 0, stun: 0, smoke: 0, cd: 0, cpu: c, spd: c ? G.FZ_K(c, 'f', 2.55) : 2.75, wig: rnd(0, 6), got: 0 }); }
+    // Solo cambia el tramo visible del aro. Se conserva la geometría toda la partida.
+    const aro = (r, grosor, color, tramos = 48) => {
+      const m = new TH.Mesh(new TH.RingGeometry(r - grosor, r, tramos),
+        new TH.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: TH.DoubleSide }));
+      m.rotation.x = -Math.PI / 2; sc.add(m); return m;
+    };
+    const avance = (ZS - ZG) / 7.25;
+    // El guardia recorre más patio cuando hay tres rutas. Nunca supera la velocidad manual.
+    const ritmo = ninjas.length === 2 ? .58 : 1.66;
+    guard.spd = guard.cpu ? avance * ritmo * (.5 + G.FZ_K(guard.cpu, 'f', .5)) : 3.65;
+    guard.think = .52; guard.tx = guard.x; guard.tz = guard.z;
+    const N = [];
+    for (let k = 0; k < ninjas.length; k++) {
+      const i = ninjas[k], mon = await C.makeMon(S0.pl[i].c, 1.19), cpu = G.FZ_CPU(S0.pl[i]);
+      const x = (k - (ninjas.length - 1) / 2) * (HW * 2 / (ninjas.length + .5));
+      mon.position.set(x, 0, ZS); mon.rotation.y = Math.PI; sc.add(mon);
+      const mats = [];
+      mon.traverse(o => {
+        if (!o.isMesh || !o.material) return;
+        const copia = mat => {
+          const m = mat.clone(); m.transparent = true; mats.push([m, m.opacity]); return m;
+        };
+        o.material = Array.isArray(o.material) ? o.material.map(copia) : copia(o.material);
+      });
+      const base = aro(.52, .076, C.COLS[i]), meter = aro(.69, .115, 0xff544e);
+      base.position.set(x, .07, ZS); meter.visible = false;
+      N.push({ i, mon, mats, base, meter, x, z: ZS, x0: x, ix: 0, iz: 0, seen: 0,
+        smoke: 0, cd: 0, out: false, cpu, lado: Math.random() < .5 ? -1 : 1, reaccion: rnd(0, .2),
+        spd: avance * (cpu ? rnd(.78, 1) : 1) });
+    }
     const byI = {}; N.forEach(p => byI[p.i] = p);
-    let got = 0, caught = 0; const scb = E.score(S0, { lbl: (t) => t ? 'Descubiertos' : 'Pergaminos' }); scb.set(0, `0/${NEED}`); scb.set(1, 0);
-    const puff = (x, z, n = 22) => st.burst(V3(x, .6, z), ['#b8b8c8', '#8a8a9a', '#e8e8f0'], n, { spd: 2, up: .9, size: .7, g: -1, life: 900 });
-    const smoke = (p) => { if (!st._fzGo || p.cd > 0 || p.stun > 0) return; p.cd = 5; p.smoke = 1.25; puff(p.x, p.z); C.tone(220, 0, .25, 'sine', .05, 90); if (K.noise) K.noise(0, .25, .08, 600); };
-    const flash = () => { if (!st._fzGo || guard.cd > 0) return; guard.cd = 3.6; guard.flash = .85; C.tone(1200, 0, .15, 'triangle', .05, 1800); E.pop(st, V3(guard.x, 1.6, guard.z), '¡Destello!', '#ffe08a'); };
-    const pads = E.stickPads(S0.pl, (i, x, y) => { if (i === gI) { guard.ix = x; guard.iz = y; } else if (byI[i]) { byI[i].ix = x; byI[i].iz = y; } }, (i, down) => { if (!down) return; if (i === gI) flash(); else if (byI[i]) smoke(byI[i]); }, (i) => i === gI ? 'DESTELLO' : 'HUMO');
+    let caught = 0, won = false, elapsed = 0;
+    const scb = E.score(S0, { cls: 'fq-kemari', lbl: t => t ? 'Fuera' : 'Meta' });
+    scb.set(0, '0/1'); scb.set(1, '0/' + N.length);
+    const humo = p => {
+      if (!st._fzGo || p.out || p.cd) return;
+      p.cd = RECARGA_HUMO; p.smoke = HUMO;
+      st.burst(V3(p.x, .6, p.z), ['#9ae7ff', '#badbf8', '#effeff'], 16, { spd: 1.5, up: .9, size: .6, g: -1, life: 550 });
+      C.tone(330, 0, .24, 'sine', .05, 165);
+    };
+    const flash = () => {
+      if (!st._fzGo || guard.cd) return;
+      guard.cd = RECARGA; guard.flash = .22;
+      // La pulsación se valida en la posición mostrada antes del siguiente movimiento.
+      for (const p of N) if (!p.out && distancia(p, guard) <= RFLASH) atrapar(p);
+      C.tone(784, 0, .15, 'triangle', .06, 1175);
+      st.burst(V3(guard.x, .35, guard.z), ['#fff5a7', '#ff9e4d'], 16, { spd: 5, size: .26, life: 390 });
+    };
+    const pads = E.stickPads(S0.pl, (i, x, y) => {
+      const p = i === gI ? guard : byI[i];
+      if (p && !p.out) { p.ix = x; p.iz = y; }
+    }, (i, down) => { if (!down) return; if (i === gI) flash(); else if (byI[i]) humo(byI[i]); }, i => i === gI ? 'DESTELLO' : 'HUMO');
+    for (const boton of Object.values(pads.btns)) {
+      boton.style.background = 'radial-gradient(closest-side,#24223e 77%,transparent 80%),conic-gradient(var(--c) var(--cd,360deg),#61556e 0)';
+      boton.querySelector('small').style.cssText = 'font:900 11px system-ui;color:#ffeaac;text-shadow:0 1px 2px #111';
+    }
+    const luz = (p, activa) => {
+      if (p.velado === activa) return;
+      p.velado = activa;
+      p.mats.forEach(([m, opacidad]) => m.opacity = opacidad * (activa ? .36 : 1));
+    };
+    const atrapar = p => {
+      p.out = true; p.hasta = elapsed + .38;
+      p.mon.userData.lean = 0; p.base.visible = p.meter.visible = false;
+      luz(p, false); act(p.mon, 'fall', .38);
+      if (guard.sigue === p) {
+        guard.think = .58 + G.FZ_T(guard.cpu, .26); guard.tx = guard.x; guard.tz = guard.z;
+      }
+      caught++; scb.set(1, caught + '/' + N.length);
+      const boton = pads.btns[p.i];
+      if (boton) {
+        boton.querySelector('small').textContent = 'FUERA';
+        boton.closest('.fz-spad').style.opacity = '.48';
+      }
+      C.tone(659, 0, .11, 'sine', .11); C.tone(440, .08, .18, 'triangle', .06, 330);
+      E.pop(st, V3(p.x, 1.65, p.z), '¡Fuera!', kt.col(1));
+      st.burst(V3(p.x, 1, p.z), ['#ffbc54', '#fff9d3'], 14, { spd: 2.5, life: 400 });
+    };
+    const punto = V3();
     window._njD = { N, guard };
-    await C.countdown(); st._fzGo = true; const ck = F.clock(D); let won = false;
-    await F.runLoop(st, (t, dt) => { ck.set(t); const R = R0 * (guard.flash > 0 ? 1.6 : 1);
-      guard.cd = Math.max(0, guard.cd - dt); guard.flash = Math.max(0, guard.flash - dt); pads.cd(gI, 1 - guard.cd / 3.6);
-      // compu guardia: persigue al ninja que más cerca esté del pergamino, adelantándose un poco
-      if (guard.cpu) { let tg = null, bs = 1e9; N.forEach(p => { if (p.stun > 0 || p.smoke > 0) return; const s = (p.z - ZG) * 1.2 + Math.hypot(p.x - guard.x, p.z - guard.z) * .6; if (s < bs) { bs = s; tg = p; } });
-        guard.think = (guard.think || 0) - dt; if (guard.think <= 0) { guard.think = G.FZ_T(guard.cpu, .32); guard.aim = tg ? [tg.x + tg.ix * .6, tg.z + tg.iz * .6] : [0, (ZS + ZG) / 2]; }
-        if (guard.aim) { const dx = guard.aim[0] - guard.x, dz = guard.aim[1] - guard.z, l = Math.hypot(dx, dz); guard.ix = l > .2 ? dx / l * Math.min(1, l) : 0; guard.iz = l > .2 ? dz / l * Math.min(1, l) : 0; if (l < 1.3 && guard.cd <= 0 && Math.random() < dt * [1, 2, 3][guard.cpu - 1]) flash(); } }
-      { const l = Math.hypot(guard.ix, guard.iz), sp = G.FZ_CPU(S0.pl[gI]) ? G.FZ_K(guard.cpu, 'f', 4.1) : 4.6; if (l > .08 && st._fzGo) { guard.x = Math.max(-HW, Math.min(HW, guard.x + guard.ix / Math.max(1, l) * sp * dt)); guard.z = Math.max(ZG - .5, Math.min(ZS + .5, guard.z + guard.iz / Math.max(1, l) * sp * dt)); } }
-      circ.position.set(guard.x, .04, guard.z); circ.scale.setScalar(R); edge.position.copy(circ.position); edge.scale.setScalar(R); pool.position.set(guard.x, 2.4, guard.z); pool.intensity = guard.flash > 0 ? 34 : 18; circ.material.opacity = guard.flash > 0 ? .62 : .42;
-      { const top = lamp.position, dx = guard.x - top.x, dz = guard.z - top.z, dy = .05 - top.y, L = Math.hypot(dx, dy, dz); beam.position.copy(top); beam.scale.set(R, L, R); beam.lookAt(V3(guard.x, .05, guard.z)); beam.rotateX(-Math.PI / 2); }
-      lamp.rotation.z = Math.sin(t * 2) * .06; guard.mon.rotation.y = Math.atan2(guard.x - guard.mon.position.x, guard.z - guard.mon.position.z) * .5;
-      // ninjas
-      N.forEach(p => { p.cd = Math.max(0, p.cd - dt); p.smoke = Math.max(0, p.smoke - dt); pads.cd(p.i, 1 - p.cd / 5);
-        if (p.stun > 0) { p.stun -= dt; if (p.stun <= 0) { p.x = p.x0; p.z = ZS; puff(p.x, p.z, 14); p.mon.visible = true; } p.mon.position.set(p.x, 0, p.z); p.meter.visible = false; return; }
-        if (p.cpu && st._fzGo) { // compu ninja: hacia el pergamino, esquivando la luz
-          const gx = -p.x * .2, gz = ZG - p.z; let vx = gx, vz = gz; const l0 = Math.hypot(vx, vz) || 1; vx /= l0; vz /= l0;
-          const dx = p.x - guard.x, dz = p.z - guard.z, dl = Math.hypot(dx, dz) || 1, fear = Math.max(0, (R + 2.2 - dl) / 2.2) * G.FZ_K(p.cpu, 'g', .8) * 2.2; vx += dx / dl * fear; vz += dz / dl * fear * .7 + (fear > .6 ? .4 : 0);
-          vx += Math.sin(t * 1.7 + p.wig) * .35; const l = Math.hypot(vx, vz) || 1; p.ix = vx / l; p.iz = vz / l;
-          if (dl < R + .3 && p.cd <= 0 && Math.random() < dt * [1.2, 2.5, 4][p.cpu - 1]) smoke(p); }
-        const l = Math.hypot(p.ix, p.iz); if (l > .12 && st._fzGo) { const s = Math.min(1, l) * p.spd; p.x = Math.max(-HW, Math.min(HW, p.x + p.ix / l * s * dt)); p.z = Math.max(ZG - .4, Math.min(ZS + .6, p.z + p.iz / l * s * dt)); X().turnTo(p.mon, Math.atan2(p.ix, p.iz), dt); p.mon.userData.lean = .2; } else p.mon.userData.lean = 0;
+    await C.countdown(); st._fzGo = true;
+    const ck = F.clock(D);
+    await F.runLoop(st, (_, paso) => {
+      const dt = paso / (st.pace || 1);
+      elapsed += dt; ck.set(elapsed);
+      guard.cd = Math.max(0, guard.cd - dt); guard.flash = Math.max(0, guard.flash - dt);
+      if (guard.cpu) vigilar(guard, N, ZG, dt, flash);
+      pads.cd(gI, 1 - guard.cd / RECARGA);
+      avanzar(guard, dt, HW, ZG, ZS);
+      const fuerte = guard.flash > 0, R = fuerte ? RFLASH : R0;
+      circ.position.set(guard.x, .04, guard.z); circ.scale.setScalar(R);
+      edge.position.copy(circ.position); edge.scale.setScalar(R);
+      edge.material.color.set(fuerte ? 0xff873e : 0xffe08a);
+      pool.position.set(guard.x, 2.4, guard.z); pool.intensity = fuerte ? 14 : 8;
+      circ.material.opacity = fuerte ? .53 : .24;
+      punto.set(guard.x, .05, guard.z);
+      beam.position.copy(lamp.position); beam.scale.set(R, lamp.position.distanceTo(punto), R);
+      beam.lookAt(punto); beam.rotateX(-Math.PI / 2); beam.material.opacity = fuerte ? .22 : .09;
+      lamp.rotation.z = Math.sin(elapsed * 2) * .06;
+      guard.mon.rotation.y = Math.atan2(guard.x - guard.mon.position.x, guard.z - guard.mon.position.z) * .5;
+      for (const p of N) {
+        if (p.out) { p.mon.visible = elapsed < p.hasta; continue; }
+        p.cd = Math.max(0, p.cd - dt); p.smoke = Math.max(0, p.smoke - dt);
+        if (p.cpu) correr(p, guard, ZG, dt, humo);
+        pads.cd(p.i, 1 - p.cd / RECARGA_HUMO);
+        const seMueve = avanzar(p, dt, HW, ZG, ZS);
+        if (seMueve) C.turnTo(p.mon, Math.atan2(p.ix, p.iz), dt);
+        p.mon.userData.lean = seMueve ? .14 : 0;
         p.mon.position.set(p.x, 0, p.z);
-        // humo: casi invisible y la luz no lo ve
-        p.mon.traverse(o => { if (o.isMesh && o.material && !o.material._nj) { o.material = o.material.clone(); o.material._nj = 1; o.material.transparent = true; } if (o.isMesh && o.material) o.material.opacity = p.smoke > 0 ? .22 : 1; });
-        const inL = st._fzGo && p.smoke <= 0 && Math.hypot(p.x - guard.x, p.z - guard.z) < R + .15;
-        p.seen = inL ? p.seen + dt : Math.max(0, p.seen - dt * 1.5); p.meter.visible = p.seen > 0; p.meter.position.set(p.x, .05, p.z); p.meter.geometry.dispose(); p.meter.geometry = new TH.RingGeometry(.5, .62, 32, 1, Math.PI / 2, Math.max(.001, Math.min(1, p.seen / .5) * TAU));
-        if (p.seen >= .5) { p.seen = 0; p.stun = 1.1; caught++; scb.set(1, caught); act(p.mon, 'fall', .9); C.tone(880, 0, .1, 'square', .05); C.tone(440, .1, .2, 'square', .05, 220); E.pop(st, V3(p.x, 2, p.z), '¡Te vi!', kt.col(1), 'big'); st.burst(V3(p.x, 1, p.z), ['#ffe08a', '#fff'], 14, { spd: 2.5 }); }
-        if (Math.hypot(p.x, p.z - ZG) < 1.25) { got++; p.got++; scb.set(0, `${Math.min(got, NEED)}/${NEED}`); C.sfx.coin && C.sfx.coin(2); C.tone(988, 0, .1, 'sine', .07); C.tone(1319, .08, .14, 'sine', .06); E.pop(st, V3(p.x, 2.2, p.z), '¡Pergamino!', kt.col(0), 'big'); st.burst(V3(0, 1, ZG), ['#ffd25a', '#fff'], 22, { spd: 3 }); p.stun = .6; p.mon.visible = false; act(p.mon, 'cheer', .6); if (got >= NEED) won = true; } });
-      gl.material.opacity = .6 + Math.sin(t * 4) * .2; zoneM.rotation.z = t * .5;
-      return won || t >= D; });
+        const resultado = resolver(p, guard, dt, ZG);
+        if (resultado === 'fuera') { atrapar(p); continue; }
+        if (resultado === 'meta') won = true;
+        luz(p, p.smoke > 0);
+        p.base.position.set(p.x, .07, p.z);
+        p.meter.visible = p.seen > 0 || p.smoke > 0;
+        if (p.meter.visible) {
+          p.meter.position.set(p.x, .08, p.z);
+          p.meter.material.color.set(p.smoke ? 0x68edff : 0xff544e);
+          const progreso = p.smoke ? p.smoke / HUMO : p.seen / EXPOSICION;
+          p.meter.geometry.setDrawRange(0, Math.ceil(progreso * 48) * 6);
+        }
+      }
+      gl.material.opacity = .44 + Math.sin(elapsed * 4) * .14;
+      return won || caught === N.length || elapsed >= D - 1e-6;
+    });
     if (window._njD?.N === N) delete window._njD;
-    st._fzGo = false; pads.off(); ck.rm(); N.forEach(p => { p.mon.visible = true; p.meter.visible = false; p.mon.traverse(o => { if (o.isMesh && o.material) o.material.opacity = 1; }); });
-    const win = won ? 0 : 1; if (win === 0) N.forEach(p => act(p.mon, 'cheer', 3)); else act(guard.mon, 'cheer', 3);
-    scb.finish(win, win === 0 ? '¡Botín!' : '¡A salvo!');
-    await sleep(1100); scb.rm(); return { win, sc: [got, NEED] }; } };
+    st._fzGo = false; pads.off(); ck.rm();
+    const win = won ? 0 : 1;
+    N.forEach(p => {
+      p.meter.visible = false; luz(p, false);
+      if (won && !p.out) act(p.mon, 'cheer', 2);
+    });
+    if (won) {
+      scb.set(0, '1/1'); C.sfx.coin(2);
+      E.pop(st, V3(0, 1.5, ZG), '¡Pergamino!', kt.col(0), 'big');
+      st.burst(V3(0, 1, ZG), ['#ffd25a', '#fff'], 22, { spd: 3 });
+    } else act(guard.mon, 'cheer', 2);
+    scb.finish(win, won ? '¡Botín!' : caught === N.length ? '¡Todos fuera!' : '¡A salvo!');
+    await sleep(1100); scb.rm(); return { win, sc: [won ? 1 : 0, caught] };
+  }
+};
 })();

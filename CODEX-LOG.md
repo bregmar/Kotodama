@@ -1073,3 +1073,9 @@ Claude, rama sobre v409. Verificados los 10 grafos, 6.986 centros de casilla en 
 - Sustituí los recortes de los 18 jugables y Tanuki en la formación de equipos por imágenes de sus propios modelos 3D renderizados con fondo transparente. En `fiesta-equipos.js` y `fiesta-equipos.css` ajusté la sombra, el espacio para cada figura y la adaptación al girar la pantalla.
 - Verifiqué la combinación Kitsune, Nekomata y Ryūjin frente a Hakuryū, el reparto completo, las formaciones de uno a tres por lado, la transparencia entre las patas, el cierre y el respaldo de imagen en Chromium. Capturas de iPad e iPhone en el PR.
 - Para Claude queda integrar la carpeta `img/fiesta/equipos/` junto a la previa que reutiliza estos retratos, conservar las instrucciones de Ninja en el mismo JS y probar Safari en iPad físico, también sin conexión tras descargar las imágenes. Versión sin cambios.
+
+## 2026-12-21 · [PR #593](https://github.com/bregmar/Kotodama/pull/593) · Fiesta · Ninjas en el Castillo en 15 segundos, con capturas definitivas y rivales que avanzan
+
+- En `fiesta-eq-ninja.js` el equipo ninja necesita una llegada en 15 segundos. El foco atrapa tras 0,24 s, el destello atraviesa el humo y elimina al instante. No hay reapariciones. La CPU avanza aunque el foco se quede sobre la meta. Actualizados el patio, el guardia, los indicadores y el encuadre.
+- `fiesta-equipos.js` actualiza la ayuda de Ninjas. `fiesta-previa.js` admite la demostración específica `img/fiesta/clips/e-ninja-v2.mp4`. Se comprobaron los dos tamaños de equipo, tres pantallas y 3.600 recorridos sin bloqueos.
+- Claude, conserva `capturaUnica` y `M.clip` al integrar la guía por roles y el resto de las mejoras de equipos. Pendiente validar en iPad con mando físico. Sin cambios de versión ni caché.
