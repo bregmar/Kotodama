@@ -428,7 +428,152 @@
     // dibujo de los efectos nuevos (se llama dentro de la cámara)
     const dot = (x, y, s, c) => { g.fillStyle = c; g.fillRect(Math.round(x - s / 2), Math.round(y - s / 2), s, s); };
     const glowDot = (x, y, r, c, a) => { g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = hexA(c, a); for (let j = -r; j <= r; j++) { const w = Math.round(Math.sqrt(Math.max(0, r * r - j * j))); g.fillRect(Math.round(x - w), Math.round(y + j), w * 2 + 1, 1); } g.restore(); };
+    // Trayectorias en píxeles. Cada dibujo se reconstruye a partir del tiempo
+    // del proyectil, sin generar partículas por fotograma ni girar al héroe.
+    const rangedArc = {
+      feather: 14, gust: 5, tornado: -4, water: 24, wave: -9, tide: -14, pearl: 19, whirlpool: 4,
+      foxfire: 16, lanterns: 28, bluefire: 5, tails: 21, fan: 18, pin: 5, music: 14, kunai: 2,
+      bolt: 0, thunder: 0, sparks: 7, cloud: 0, echo: 6, roots: 0, ball: 14, mane: 8,
+      hush: 0, firewing: 17, sunray: 1, plumes: 30
+    };
+    const drawRanged = (e, k) => {
+      const f = e.kind, P = PAL[e.el], phase = k * Math.PI, wave = Math.sin(phase);
+      const fall = f === 'bolt' || f === 'cloud' || f === 'thunder';
+      const z = fall ? k * k : k * (.72 + .28 * k);
+      const x = fall ? e.x1 : e.x0 + (e.x1 - e.x0) * z;
+      const y = fall ? e.y1 - (1 - z) * 55 : f === 'roots' ? e.y1 + 13 - k ** 6 * 13
+        : e.y0 + (e.y1 - e.y0) * z - wave * rangedArc[f];
+      const c = P[2], rim = P[4] || P[3], white = P[0], bright = P[1];
+      const line = (a, b, u, v, color, w = 1) => {
+        const n = Math.max(1, Math.ceil(Math.max(Math.abs(u - a), Math.abs(v - b))));
+        g.fillStyle = color;
+        for (let j = 0; j <= n; j++) g.fillRect(Math.round(x + a + (u - a) * j / n), Math.round(y + b + (v - b) * j / n), w, w);
+      };
+      const curl = (ox, oy, r, h, angle, span, color, w = 1) => {
+        const n = Math.ceil(Math.abs(span) * Math.max(r, h));
+        for (let j = 0; j <= n; j++) {
+          const a = angle + span * j / n;
+          dot(x + ox + Math.cos(a) * r, y + oy + Math.sin(a) * h, w, color);
+        }
+      };
+      const flame = (a, b, len) => {
+        for (let i = len; i >= 0; i--) {
+          const v = b + Math.sin(i * .46 + phase * 5) * i * .22;
+          const w = 1 + Math.floor(6 * (1 - i / len));
+          dot(x + a - i, y + v, w + 2, rim);
+          dot(x + a - i, y + v - 1, w, c);
+          if (w > 2) dot(x + a - i, y + v - 1, w - 2, bright);
+        }
+        dot(x + a, y + b - 1, 3, white);
+      };
+      const feather = (a, b) => {
+        for (let j = 1; j < 13; j++) {
+          const w = Math.round(4 * Math.sin(j * Math.PI / 13));
+          if (j !== 8) line(a - j, b - j * .4, a - j - 2, b - j * .4 - w, c, 2);
+          line(a - j, b - j * .4, a - j - 2, b - j * .4 + w, rim);
+        }
+        line(a, b, a - 17, b - 7, white);
+      };
+      glowDot(x, y, e.big ? 12 : 8, c, .13);
+      switch (f) {
+        case 'feather': case 'plumes':
+          if (f === 'plumes') { feather(-7, -8 * wave); feather(-8, 8 * wave); }
+          feather(4, 1); break;
+        case 'kunai': case 'pin':
+          line(-25, 0, -10, 0, c); line(-12, 0, 6, 0, '#312139', 3);
+          if (f === 'kunai') {
+            curl(-14, 1, 3, 3, 0, 6.29, bright);
+            for (let i = 0; i < 10; i++) line(7 - i, 0, 7 - i, Math.sin(i * .32) * 4, c, 2);
+            line(-3, 0, 7, 0, white); line(-5, 0, -10, -wave * 6, '#ff525c', 2);
+          } else {
+            line(-11, 0, 7, 0, '#fff4a8');
+            for (let i = 0; i < 5; i++) dot(x - 11 + Math.cos(i * 1.257 + phase) * 4, y + Math.sin(i * 1.257 + phase) * 4, 4, '#ff8db9');
+            dot(x - 11, y, 3, '#fff080');
+          }
+          break;
+        case 'fan': {
+          const a = phase * 2 - 2.4;
+          for (let j = 0; j <= 32; j++) {
+            const angle = a + j * .074;
+            line(0, 0, 14 * Math.cos(angle), 14 * Math.sin(angle), j % 4 ? c : '#ffe5a4', 2);
+          }
+          curl(0, 0, 15, 15, a, 2.4, '#b33365', 2);
+          curl(0, 0, 12, 12, a, 2.4, white); dot(x, y, 4, '#ffcd58'); break;
+        }
+        case 'water': case 'wave': case 'tide':
+          if (f === 'water') {
+            for (let j = 0; j < 24; j++) {
+              const u = Math.max(0, k - j * .008), q = u * (.72 + .28 * u);
+              const a = e.x0 + (e.x1 - e.x0) * q, b = e.y0 + (e.y1 - e.y0) * q - Math.sin(u * Math.PI) * 24;
+              dot(a, b, 2 + (j >> 2), rim); dot(a, b - 1, 1 + (j >> 2), c); dot(a, b - 2, 2, white);
+            }
+          } else {
+            const h = f === 'tide' ? 15 : 10;
+            for (let i = 0; i < 5; i++) curl(-3 * i, i, h, h - i, 2.5 + .15 * Math.sin(phase * 6), 2.9, i === 4 ? bright : P[4 - i], 4);
+            curl(0, 0, h - 3, h - 3, 5, 2, white, 2);
+          }
+          break;
+        case 'tornado': case 'whirlpool': case 'gust':
+          for (let i = 0; i < 6; i++) {
+            const r = f === 'tornado' ? 14 - i * 2 : f === 'gust' ? 12 : 5 + i * 2;
+            curl(f === 'gust' ? -i * 3 : 0, i * 4 - 10, r, 4, phase * 7 + i * .7, 4.4, P[i % 3], 2);
+          }
+          break;
+        case 'lanterns':
+          for (let j = -7; j <= 7; j++) {
+            const w = Math.round(6 - j * j * .06);
+            line(-w, j, w, j, j % 3 ? '#ff5136' : '#bd2826');
+            line(-w + 2, j, w - 2, j, bright);
+          }
+          for (const s of [-8, 8]) line(-4, s, 4, s, '#442044', 2);
+          line(0, 10, -4, 14 + Math.sin(phase * 4), '#ffb328', 2); break;
+        case 'bluefire': case 'foxfire': case 'tails': case 'mane': case 'firewing': {
+          const count = f === 'tails' ? 4 : f === 'mane' ? 2 : f === 'bluefire' ? 0 : 1;
+          for (let j = -count; j <= count; j++) {
+            const spread = f === 'firewing' ? 12 : f === 'tails' ? 4 : 6;
+            flame(-Math.abs(j) * 3, j * spread * wave, j ? 12 : f === 'bluefire' ? 26 : 18);
+          }
+          break;
+        }
+        case 'roots':
+          for (let j = 0; j < 4; j++) {
+            const h = 9 + Math.sin(phase * 6 + j) * 5, a = -j * 6, b = e.y1 + 14 - y;
+            line(a, b, a - 4, b - h, '#86432f', 4); line(a, b, a - 4, b - h, '#dea163');
+            line(a - 3, b - h, a + 1, b - h - 5, c, 2); dot(x + a, y + b - h - 4, 2, bright);
+          }
+          break;
+        case 'music': case 'echo': case 'hush':
+          for (let j = 0; j < 3; j++) curl(-j * 5, 0, 5 + j * 2, 8 + j * 3, -1.15, 2.3, P[j], 2);
+          if (f === 'music') {
+            line(-7, 4, -7, -6, bright, 2); line(-7, -6, 0, -8, white, 2);
+            line(0, -8, 0, 2, bright, 2); dot(x - 8, y + 5, 5, c); dot(x - 1, y + 3, 5, c);
+          } else if (f === 'hush') { curl(-5, 0, 9, 9, 0, 6.3, '#b482ff', 2); line(-11, 6, 1, -6, white, 2); }
+          break;
+        case 'bolt': case 'thunder': case 'cloud': case 'sparks': {
+          if (f === 'cloud') for (let i = -2; i <= 2; i++) glowDot(x + i * 5, e.y1 - 54 + Math.abs(i) * 2, 7, '#8b72ea', .44);
+          const n = f === 'thunder' ? 3 : 1;
+          for (let j = 0; j < n; j++) {
+            let a = 0, b = 0;
+            for (let i = 1; i <= 7; i++) {
+              const u = fall ? (j - (n - 1) / 2) * i * 1.6 : -i * 5;
+              const v = Math.sin(i * 37 + phase * 4) * 5;
+              const dx = fall ? u + v : u, dy = fall ? -i * 7 * z : v;
+              line(a, b, dx, dy, '#7260ea', 3); line(a, b, dx, dy, c, 2); line(a, b, dx, dy, white);
+              a = dx; b = dy;
+            }
+          }
+          break;
+        }
+        case 'sunray': case 'ball': case 'pearl':
+          if (f === 'sunray') { line(-33, 0, 0, 0, c, 3); line(-33, 1, 0, 1, white); }
+          else curl(0, 0, 7, 7, 0, 6.3, c, 3);
+          curl(0, 0, 12, f === 'ball' ? 12 : 4, phase * 5, 4.5, bright, 2);
+          line(-4, 0, 4, 0, white); line(0, -6, 0, 6, white); break;
+      }
+      if (k === 1) e.done();
+    };
     const FX2 = {
+      ranged: drawRanged,
       cruz: cruzAcero,
       bloom: (e, k) => { const P = PAL[e.el] || PAL.fire; const n = e.n || 3; for (let i = 0; i < n; i++) { const kk = clamp((k - i * .08) / .8, 0, 1); if (kk <= 0) continue; const H = (e.H || 20) * Math.sin(kk * Math.PI) * (i ? .75 : 1), W = (e.W || 6) * (i ? .8 : 1) * (1 - kk * .3); if (H < 2) continue; const bx = e.x + (i - (n - 1) / 2) * (e.W || 6) * 1.1, by = e.y; const wob = Math.sin(T * 11 + i * 2) * 3;
           [[1, P[4] || P[3]], [.78, P[3]], [.55, P[2]], [.32, P[1]], [.14, P[0]]].forEach(([sc, c]) => { const h = H * (sc * .6 + .4), w = W * sc; g.fillStyle = c; for (let j = 0; j < h; j++) { const t = j / h; const ww = w * (t < .28 ? Math.sqrt(t / .28) * .9 + .1 : Math.pow(1 - (t - .28) / .72, .8)); if (ww < .4) continue; const cx = bx + wob * t * t; g.fillRect(Math.round(cx - ww), Math.round(by - j), Math.max(1, Math.round(ww * 2)), 1); } }); } },
@@ -949,6 +1094,19 @@
       if (!a.side && pw.k === 'r' && !(sumo && kind === 'quake')) { const fr = front(foe), r0 = (fr[0] || alive(foe)[0]); let tg = [fr.sort((x, y) => x.hp - y.hp + rnd(-20, 20))[0]];
         if (pw.area === 'all') tg = alive(foe); else if (pw.area === 'row') tg = alive(foe).filter(u => u.row === r0.row); else if (pw.area === 'lane') tg = alive(foe).filter(u => u.col === tg[0].col);
         const t0 = tg[0]; const col = CLS(a.id).col; const el = EL_OF[kind]; a.anim = 'wind'; if (el) charge(el, a.x + 10, a.y - 28); await sleep(200); const tm = await timing(t0, 'atk'); a.anim = 'cast'; SX.slash();
+        if (kind !== 'windblade' && el && rangedArc[kind] != null) {
+          if (el === 'fire' || el === 'blue') noise(.35, .05, 600);
+          const flight = el === 'steel' ? .32 : el === 'thunder' ? .34 : .44;
+          // La llegada de cada trazo, no un temporizador independiente, dispara el golpe.
+          await Promise.all(tg.map(async (t, i) => {
+            const x1 = t.x, y1 = t.y - 16;
+            await new Promise(done => FX.push({ k: 'ranged', kind, el, x0: a.x + 10, y0: a.y - 28,
+              x1, y1, big: tm || pw.area === 'one', t: 0, d: flight + i * .07, done }));
+            elBurst(x1, y1, el, tg.length > 1 ? 10 : 18, 2);
+            hit(a, t, p, { tm });
+          }));
+          await sleep(370); a.anim = 'idle'; return;
+        }
         if (el === 'thunder') { await sleep(120); for (const t of tg) { boltFx(t.x, t.y - 6); SX.hit(true); await sleep(60); } shake = Math.max(shake, .9); await sleep(160); }
         else if (el) { if (el === 'fire' || el === 'blue') noise(.35, .05, 600); await Promise.all(tg.map((t, i) => proj(el, a.x + 10, a.y - 28, t.x, t.y - 16, .38 + i * .06, { big: tm || pw.area === 'one', arc: el === 'steel' ? 3 : el === 'water' ? 16 : 10 }))); }
         else { for (const t of tg) FX.push({ k: kind === 'windblade' ? 'blade' : 'spore', dir: 1, x0: a.x + 10, y0: a.y - 28, x1: t.x, y1: t.y - 16, t: 0, d: .4, col, c2: '#ffffff' }); await sleep(400); }

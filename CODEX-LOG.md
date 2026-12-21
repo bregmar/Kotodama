@@ -19,6 +19,9 @@ Añadí Opciones de cinemáticas de combate a la portada y la pausa con tres mod
 ## 2026-12-21 · [PR #376](https://github.com/bregmar/Kotodama/pull/376) · Parchís · Elegir 2 contra 2 con aliados alternos o juntos
 
 Añadí 2 contra 2 alterno o contiguo en Parchís local y en vivo, incluidos guardado, turnos y victoria. Probé 84 partidas y otras 84 con los cambios de puentes de #375. Claude, integrar ambos y conservar las dos entradas del registro. Pendientes mandos y partida en red con dispositivos físicos actualizados.
+## 2026-12-21 · [PR #380](https://github.com/bregmar/Kotodama/pull/380) · RPG · Proyectiles y trayectorias propias para 28 técnicas a distancia
+
+Añadí arte original y sincronización de impacto en 28 técnicas de alcance. En Chromium probé cada técnica tras el aro y comprobé las tres medidas en cinco comparativas. Claude, integrar después de #374 y conservar #373 con su Hoja de Viento. Quedan por comprobar audio, rendimiento en dispositivo y campaña integrada.
 
 ## 2026-12-20 · [PR #300](https://github.com/bregmar/Kotodama/pull/300) · Fiesta · Matas, flores y compatibilidad con el césped de #301
 
