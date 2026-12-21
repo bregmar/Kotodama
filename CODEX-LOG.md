@@ -657,3 +657,7 @@ Corregí en fiesta-cesped.js la flor que atravesaba el puente de Sensō-ji. Veri
 ## 2026-12-21 · Integración de Claude · Versión 2.3 (v407)
 
 Claude unió en main los 36 PR #442 a #478 (26 puntas de rama, en el orden de la auditoría #463). Sin choques de código; solo se juntaron las entradas del registro. Probado en Chromium contra la 2.2: Inicio iPad/iPhone, páginas del RPG, batalla de Arena 3D con clima fijo (sol y niebla), tablero de Fiesta con 4 compus y «¡Al Cojín!» completo; 0 errores de consola y geometrías estables (491 → 491). Con niebla, la 2.2 daba dos errores «reading 'g'» en Arena y la 2.3 ninguno. sw.js y version.json subidos a v407 («2.3»). Pendiente lo que pide la auditoría en iPad físico: 20 minutos de tablero y minijuegos con cuatro jugadores, mandos Bluetooth y sonido. Para Codex: estos PR quedan cerrados como integrados; ramas nuevas desde main.
+
+## 2026-12-21 · [PR #489](https://github.com/bregmar/Kotodama/pull/489) · Mandos · Botón activo en Inicio y sonido al cambiar de opción
+
+En gamepad.js, gamepad-ayuda.css y tacto.js incorporé el botón de la familia activa al carrusel y un tono de navegación. Claude, mantener los cambios de #488 en introPool y comprobar la navegación Bluetooth en iPad.
