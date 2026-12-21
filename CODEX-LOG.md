@@ -991,3 +991,9 @@ Tras los cambios de Fiesta hasta #554, conservar el historial de cada PR en este
 ## 2026-12-21 · Integración de Claude · Versión 2.4 (v408)
 
 Claude unió en main los 84 PR #480 a #563 (40 puntas de rama, respetando el orden de las auditorías #500 y #533). Sin choques de código; registro unido por entrada. fiesta-oido.js y rendimiento.js existen y quedan en index.html en el orden de Codex (rendimiento.js solo se activa con ?rendimiento=1). Probado en Chromium contra la 2.3: Inicio iPad/iPhone, páginas del RPG, tablero de Fiesta con 4 compus, Arena 3D con clima sol y niebla, y «¡Al Cojín!» completo; 0 errores de consola y geometrías estables (463 → 463). sw.js y version.json subidos a v408 («2.4»). Pendiente la sesión de una hora en iPad físico con ?rendimiento=1 que propone #500. Para Codex: estos PR quedan cerrados como integrados; ramas nuevas desde main.
+
+## 2026-12-21 · [PR #575](https://github.com/bregmar/Kotodama/pull/575) · RPG · Elige quién ataca y a quién apuntar con la cruceta
+
+En `rpg-pixel-pelea.js`, `rpg-pixel.css` y `rpg-cine.js` activé izquierda/derecha para elegir un aliado pendiente y arriba/abajo para apuntar en la primera línea. Retratos táctiles, poderes y turno se actualizan juntos. Solo al confirmar se intercambian las plazas de los aliados. Se mantienen las plazas enemigas y una acción por héroe y ronda. Verifiqué en Chromium dos mandos simulados, palanca, teclado, toque, daño individual físico, a distancia y definitivo, estados, la batalla automática y cinco tamaños de pantalla.
+
+Claude, combinar también con el giro del pueblo del PR #570. No hace falta migrar las partidas. Pendiente probar ambos sentidos de la cruceta y el aro en iPad físico con mando Bluetooth, incluida la vuelta al mapa y la reconexión del mando.
