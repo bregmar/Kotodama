@@ -1074,19 +1074,53 @@
       timing: (t, kind) => timing(t, kind), heal: (u, f) => healU(u, f), revive: (u, f) => reviveU(u, f), guard: (u, n) => guardU(u, n), buff: (u, k, m, n) => buffU(u, k, m, n), dot: (u, o) => dotU(u, o), all: () => heroes.slice(), hitHero: async (b, h, p) => { if (!h || h.hp <= 0) return 0; const bl = await timing(h, 'def'); return hit(b, h, p, { bl }); } };
     const nameFoe = async (t) => { if (t.named || !B) return; t.named = true; t.kage = false; const nm = (B.SEAL[t.id] || {}).nombre || t.n; SX.win(); sparks(t.x, t.y - 20, '#fff6c0', 40, 2.4); ringFx(t.x, t.y - 10, '#fff6c0', 30, .6); t.n = nm; tipLater('nombre'); banner('名 ' + nm, '¡Recuperó su nombre! Recibe más daño'); };
     // pantalla de experiencia: sube de nivel solo, atributos de la clase y poderes nuevos
+    // El techo de nivel no es un nivel 51 por alcanzar. La experiencia acumulada
+    // se conserva y sólo se limita el indicador.
+    const porcentaje = o => o.lv === 50 ? 100 : clamp(o.rest / o.need * 100, 0, 100);
+    const proxima = (id, lv) => {
+      const poderes = Object.entries(KRPGX.HEROES[id].pw);
+      const normal = poderes.filter(([, p]) => p.k !== 'summon' && p.lv > lv)
+        .sort((a, b) => a[1].lv - b[1].lv)[0];
+      const poder = normal || poderes.find(([clave, p]) => p.k === 'summon' && !ownDef(id, clave));
+      return poder && poder[1];
+    };
+    const pistaPoder = (row, id, lv) => {
+      const poder = proxima(id, lv);
+      if (!poder) return;
+      const banda = document.createElement('div'), dibujo = document.createElement('canvas');
+      const imagen = icon(poder.fx, poder.ult ? '#f0c04a' : CLS(id).col);
+      dibujo.width = imagen.width; dibujo.height = imagen.height;
+      dibujo.getContext('2d').drawImage(imagen, 0, 0);
+      const nombre = document.createElement('span'), meta = document.createElement('small');
+      nombre.textContent = poder.n;
+      meta.textContent = poder.lv ? 'Al llegar al nivel ' + poder.lv : poder.def;
+      nombre.appendChild(meta);
+      banda.className = 'px-aprendizaje';
+      banda.append(dibujo, nombre);
+      row.querySelector('p').after(banda);
+    };
     const results = () => new Promise(async (done) => { if (!B) return done(); const foes = U.filter(u => u.side); const rows = [];
       for (const h of heroes) { const L0 = B.lvOf(SAVE.xp[h.id]).lv; let gain = 0; for (const f of foes) gain += B.xpFoe(f.lv) * B.xpMult(L0, f.lv) * (f.boss ? (B.BOSS_XP || 5) : 1); gain = Math.round(gain * (h.hp > 0 ? 1 : .5)); const x0 = SAVE.xp[h.id]; SAVE.xp[h.id] += gain; const o0 = B.lvOf(x0), o1 = B.lvOf(SAVE.xp[h.id]);
         const cl = KRPGX.HEROES[h.id].clase, s0 = B.stats(STAT[h.id], cl, o0.lv), s1 = B.stats(STAT[h.id], cl, o1.lv); const nuevos = Object.values(KRPGX.HEROES[h.id].pw).filter(p => p.lv && p.lv > o0.lv && p.lv <= o1.lv).map(p => p.n);
         rows.push({ h, gain, o0, o1, s0, s1, nuevos }); } if (!opts.show) { SAVE.ki = SAVE.ki || {}; for (const h of heroes) SAVE.ki[h.id] = Math.round(h.ki); } store();
-      let skip = false; const e = document.createElement('div'); e.className = 'px-res'; e.innerHTML = `<h3>Experiencia</h3>${rows.map((r, i) => `<div class="px-rr" data-r="${i}"><canvas></canvas><div><b>${r.h.n} <small>Nv <span class="lv">${r.o0.lv}</span></small><em>+${r.gain} exp</em></b><span class="px-xpb"><i style="width:${r.o0.rest / r.o0.need * 100}%"></i></span><p></p></div></div>`).join('')}<button>Seguir <em>A</em></button>`; hud.appendChild(e); let gone = false; const go = () => { if (gone) return; if (!skip) { skip = true; return; } gone = true; resGo = null; e.remove(); done(); }; e.querySelector('button').onclick = (ev) => { ev.stopPropagation(); go(); }; setTimeout(() => { resGo = go; }, 300);
-      e.querySelectorAll('.px-rr').forEach((el, i) => { const pc = portraitOf(rows[i].h.id), c = el.querySelector('canvas'); c.width = pc.width; c.height = pc.height; c.getContext('2d').drawImage(pc, 0, 0); });
+      let skip = false; const e = document.createElement('div'); e.className = 'px-res'; e.innerHTML = `<h3>Experiencia</h3>${rows.map((r, i) => `<div class="px-rr" data-r="${i}"><canvas></canvas><div><b>${r.h.n} <small>Nv <span class="lv">${r.o0.lv}</span></small><em>+${r.gain} exp</em></b><span class="px-xpb"><i style="width:${porcentaje(r.o0)}%"></i></span><p></p></div></div>`).join('')}<button>Seguir <em>A</em></button>`; hud.appendChild(e); let gone = false; const go = () => { if (gone) return; if (!skip) { skip = true; return; } gone = true; resGo = null; e.remove(); done(); }; e.querySelector('button').onclick = (ev) => { ev.stopPropagation(); go(); }; setTimeout(() => { resGo = go; }, 300);
+      // Preparar las tres filas antes de revelar los premios mantiene Seguir en su sitio.
+      e.querySelectorAll('.px-rr').forEach((el, i) => {
+        const r = rows[i], c = el.querySelector('canvas');
+        const foto = r.h.spr.win?.[0]?.cv || r.h.spr.idle[0].cv;
+        c.width = foto.width; c.height = foto.height;
+        c.getContext('2d').drawImage(foto, 0, 0);
+        if (r.o1.lv > r.o0.lv) { const d = ['hp', 'atk', 'def', 'spd'].map(k => `${{ hp: 'Vida', atk: 'Ataque', def: 'Defensa', spd: 'Velocidad' }[k]} +${r.s1[k] - r.s0[k]}`).join(' · '); el.querySelector('p').innerHTML = `<span class="st">¡Nivel ${r.o1.lv}! ${d}</span>${r.nuevos.map(n => `<span class="np">Nuevo poder: ${n}</span>`).join('')}`; }
+        else if (r.o1.lv === 50) el.querySelector('p').textContent = 'Nivel máximo';
+        else el.querySelector('p').innerHTML = `<span class="st">Faltan ${r.o1.need - r.o1.rest} exp para el nivel ${r.o1.lv + 1}</span>`;
+        pistaPoder(el, r.h.id, r.o1.lv);
+      });
       await sleep(500);
       const zz = (ms) => skip ? Promise.resolve() : sleep(ms);
       for (const [i, r] of rows.entries()) { const el = e.querySelector(`[data-r="${i}"]`), bar = el.querySelector('i'); tone(520, .08, 'square', .03);
         for (let L = r.o0.lv; L < r.o1.lv; L++) { bar.style.width = '100%'; await zz(350); bar.style.transition = 'none'; bar.style.width = '0%'; void bar.offsetWidth; bar.style.transition = ''; el.querySelector('.lv').textContent = L + 1; el.classList.add('up'); SX.ok(); }
-        bar.style.width = (r.o1.rest / r.o1.need * 100) + '%';
-        if (r.o1.lv > r.o0.lv) { const d = ['hp', 'atk', 'def', 'spd'].map(k => `${{ hp: 'Vida', atk: 'Ataque', def: 'Defensa', spd: 'Velocidad' }[k]} +${r.s1[k] - r.s0[k]}`).join(' · '); el.querySelector('p').innerHTML = `<span class="st">¡Nivel ${r.o1.lv}! ${d}</span>${r.nuevos.map(n => `<span class="np">Nuevo poder: ${n}</span>`).join('')}`; }
-        else el.querySelector('p').innerHTML = `<span class="st">Faltan ${r.o1.need - r.o1.rest} exp para el nivel ${r.o1.lv + 1}</span>`;
+        bar.style.width = porcentaje(r.o1) + '%';
+        el.classList.add('px-listo');
         await zz(450); }
       skip = true; if (auto) setTimeout(go, 3200); });
     const centerOf = (l) => l.reduce((s, u) => s + u.x, 0) / Math.max(1, l.length);

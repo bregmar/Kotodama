@@ -181,3 +181,22 @@
   .px-turn .px-peligro strong::before{animation:pxAlerta .7s ease-in-out 2 alternate}
 }
 @keyframes pxAlerta{to{transform:translateY(-2px);filter:brightness(1.6)}}
+
+/* Próxima técnica, con el mismo icono que recibirá el jugador en combate. */
+.px-rr .px-aprendizaje{display:flex;align-items:center;gap:8px;color:#adf6f5;padding:4px 6px;margin:5px 0 0;
+  background:linear-gradient(100deg,#15304e,#19183370);box-shadow:inset 2px 0 #79d8db;font-size:13px;font-weight:800;line-height:1.2}
+.px-aprendizaje small{display:block;color:#f6dfa1;font-size:12px;font-weight:500}
+.px-rr .px-aprendizaje canvas{width:20px;height:20px;border:0;background:transparent}
+.px-rr>div{min-width:0}
+.px-rr b{flex-wrap:wrap;align-items:baseline;gap:3px}
+.px-rr .np{margin:3px 0 0}
+@media(max-height:540px){
+  .px-rr .px-aprendizaje small{display:inline;margin-left:6px}
+  .px-rr .px-aprendizaje{margin-top:2px;padding:1px 5px}
+  .px-rr{padding-block:3px}
+  .px-res button{position:sticky;bottom:0}
+}
+.px-rr>canvas{width:72px;height:72px;background:linear-gradient(#282047,#614379);border:1px solid #bc8e60}
+.px-rr.up>canvas{background:radial-gradient(#ffd360,#9a5431);border-color:#ffe6ae}
+.px-rr:not(.px-listo) :is(p,.px-aprendizaje){visibility:hidden}
+.px-rr .np{display:table}
