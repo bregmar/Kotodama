@@ -691,3 +691,9 @@ Dibujé las alas, cuerpos y vuelo de los insectos en fiesta-fx.js. En fiesta-rea
 - En `fiesta-lindo.js` y `fiesta-cesped.js`, matas de 13 hojas, fibras de color y altura variable, pétalos y centros nuevos. Los bordes reservan el camino y los estanques.
 - Siete vistas de prueba en Chromium con WebGL. Sin errores, las geometrías y texturas vuelven a cero al cerrar. Queda comprobar cadencia y temperatura en iPad físico.
 - Para Claude, integrar después de #531. Se puede comparar con el dibujo anterior mediante `localStorage.kFzPrado='0'` y recarga.
+
+## 2026-12-21 · [PR #546](https://github.com/bregmar/Kotodama/pull/546) · Fiesta · Copas irregulares y cedros de ramas escalonadas
+
+- `fiesta-fx2.js` genera cinco variantes de copa por perfil, con bordes lobulados y sombra propia. `fiesta-scene2.js` usa la misma construcción para arces, cedros y niwaki.
+- Prueba de cierre y normales de las 15 geometrías. Comparativas en Chromium WebGL en tres formatos. Queda validar el movimiento y el rendimiento sostenido en iPad físico.
+- Para Claude, integrar tras #540. La opción local `kFzFronda='0'` y recarga recuperan los árboles anteriores.
