@@ -422,7 +422,7 @@ const daibutsu = async (TH, H = 12.5) => { try { if (!TH.GLTFLoader) return null
   const eye = EX.map(f => { const ex = xc + f * h; return new TH.Vector3(f * h, eyeY - y0, eyeZ(ex) + .003 * h); });
   const eyeRy = EX.map(f => { const ex = xc + f * h, d = .022 * h; return Math.max(-.6, Math.min(.6, Math.atan((eyeZ(ex - d) - eyeZ(ex + d)) / (2 * d)))); });
   return { g, sc, eye, eyeRy, eyeRz: [-.05, .05], eyeW: .05 * h, back: z0, top: h }; } catch (e) { console.warn('daibutsu', e); return null; } };
-MINI.buda = { n: 'Los Ojos del Gran Buda', e: '🦊', d: 'Este es el Gran Buda (Daibutsu) del templo Tōdai-ji, en Nara, Japón, ¡donde fuimos en familia! Es de bronce, mide casi 15 metros sentado y está ahí desde el año 752, dentro del Daibutsuden, uno de los edificios de madera más grandes del mundo, junto al parque de los venados. Su mano derecha levantada dice «no tengas miedo» y la izquierda, con la palma hacia arriba, ofrece ayuda. Camina al torii mientras el Buda tiene los ojos cerrados y toca varias veces el botón de frenar para detenerte a tiempo. Antes de abrirlos suena la campana… a veces con calma y a veces muy rápido. Si te mueves cuando abre los ojos, ¡los zorros guardianes te vuelven piedra un momento y te regresan unos pasos! Gana quien llegue primero al torii.', how: () => 'Pulsa Avanza para caminar · Dos toques en Frena para parar',
+MINI.buda = { get noDress() { return localStorage.kFzPrem !== '0' && !!G.FZ_FX2; }, n: 'Los Ojos del Gran Buda', e: '🦊', d: 'Este es el Gran Buda (Daibutsu) del templo Tōdai-ji, en Nara, Japón, ¡donde fuimos en familia! Es de bronce, mide casi 15 metros sentado y está ahí desde el año 752, dentro del Daibutsuden, uno de los edificios de madera más grandes del mundo, junto al parque de los venados. Su mano derecha levantada dice «no tengas miedo» y la izquierda, con la palma hacia arriba, ofrece ayuda. Camina al torii mientras el Buda tiene los ojos cerrados y toca varias veces el botón de frenar para detenerte a tiempo. Antes de abrirlos suena la campana… a veces con calma y a veces muy rápido. Si te mueves cuando abre los ojos, ¡los zorros guardianes te vuelven piedra un momento y te regresan unos pasos! Gana quien llegue primero al torii.', how: () => 'Pulsa Avanza para caminar · Dos toques en Frena para parar',
   run: async (S0) => {
     const C = X(), TH = T(), st = S0.st, sc = st.newScene('#ffb27a', '#ffd9b8', '#fff2e2'); st.setScene(sc); const n = S0.pl.length, W = 2.4, GOAL = 46;
     G.FZ_PAIS && G.FZ_PAIS(st, sc, 'dorada', { c: [0, -40], birds: true, r: 210, land: [{ k: 'pagoda', a: -24, r: 70 }] });
@@ -432,20 +432,99 @@ MINI.buda = { n: 'Los Ojos del Gran Buda', e: '🦊', d: 'Este es el Gran Buda (
       const cv = document.createElement('canvas'); cv.width = 512; cv.height = 1024; const x = cv.getContext('2d'); x.fillStyle = '#56603e'; x.fillRect(0, 0, 512, 1024); let y = 0;
       while (y < 1024) { const h = rnd(70, 120); let xx = -rnd(0, 80); while (xx < 512) { const w = rnd(90, 170), v = rnd(150, 190) | 0; x.fillStyle = `rgb(${v},${v - 6},${v - 18})`; x.beginPath(); x.roundRect ? x.roundRect(xx + 4, y + 4, w - 8, h - 8, 10) : x.rect(xx + 4, y + 4, w - 8, h - 8); x.fill();
           for (let k = 0; k < 14; k++) { x.fillStyle = `rgba(${rnd(60, 110) | 0},${rnd(60, 100) | 0},${rnd(50, 80) | 0},${rnd(.06, .16)})`; x.beginPath(); x.arc(xx + rnd(8, w - 8), y + rnd(8, h - 8), rnd(3, 14), 0, 7); x.fill(); } xx += w; } y += h; }
-      const tx = new TH.CanvasTexture(cv); tx.wrapS = tx.wrapT = TH.RepeatWrapping; tx.repeat.set(Math.max(1, (n * W + 1) / 5), (GOAL + 14) / 10); path.material = M(0xffffff, { map: tx, bumpMap: tx, bumpScale: .04, roughness: .9 });
+      const tx = new TH.CanvasTexture(cv); tx.wrapS = tx.wrapT = TH.RepeatWrapping ?? 1000; tx.repeat.set(Math.max(1, (n * W + 1) / 5), (GOAL + 14) / 10); path.material = M(0xffffff, { map: tx, bumpMap: tx, bumpScale: .04, roughness: .9 });
       const gcv = document.createElement('canvas'); gcv.width = gcv.height = 256; const gx = gcv.getContext('2d'); gx.fillStyle = '#d9d4c6'; gx.fillRect(0, 0, 256, 256); for (let k = 0; k < 2600; k++) { const v = rnd(170, 245) | 0; gx.fillStyle = `rgb(${v},${v - 4},${v - 12})`; gx.beginPath(); gx.arc(rnd(0, 256), rnd(0, 256), rnd(1, 3), 0, 7); gx.fill(); }
-      const gt = new TH.CanvasTexture(gcv); gt.wrapS = gt.wrapT = TH.RepeatWrapping; gt.repeat.set(1, (GOAL + 14) / 2);
+      const gt = new TH.CanvasTexture(gcv); gt.wrapS = gt.wrapT = TH.RepeatWrapping ?? 1000; gt.repeat.set(1, (GOAL + 14) / 2);
       [-1, 1].forEach(sd => { const gr = mesh(new TH.PlaneGeometry(2, GOAL + 14), M(0xffffff, { map: gt, bumpMap: gt, bumpScale: .03, roughness: 1 }), sd * (n * W / 2 + 1.5), .012, -GOAL / 2 + 2); gr.rotation.x = -Math.PI / 2; sc.add(gr);
         const cb = mesh(new TH.BoxGeometry(.18, .14, GOAL + 14), M(0x7d7a72, { roughness: .95 }), sd * (n * W / 2 + .55), .07, -GOAL / 2 + 2); sc.add(cb); }); }
-    // tōrō de piedra (con fuego encendido en premium)
-    const toro = () => { const g = new TH.Group(), st2 = M(0x9b978c, { roughness: .95 }), dk = M(0x6e6a62, { roughness: .95 });
-      g.add(mesh(new TH.CylinderGeometry(.42, .5, .2, 6), dk, 0, .1, 0)); g.add(mesh(new TH.CylinderGeometry(.13, .16, 1.1, 10), st2, 0, .75, 0)); [.42, 1.3].forEach(y => g.add(mesh(new TH.CylinderGeometry(.28, .32, .12, 12), st2, 0, y, 0)));
-      g.add(mesh(new TH.CylinderGeometry(.34, .3, .14, 6), dk, 0, 1.42, 0)); g.add(mesh(new TH.BoxGeometry(.46, .42, .46), st2, 0, 1.7, 0));
-      const fire = new TH.MeshStandardMaterial({ color: 0xffd27a, emissive: 0xffa53a, emissiveIntensity: 1.4 }); [[0, .235], [Math.PI / 2, .235]].forEach(([ry]) => { const w = mesh(new TH.BoxGeometry(.24, .2, .48), fire, 0, 1.72, 0); w.rotation.y = ry; g.add(w); });
-      const roof = mesh(new TH.ConeGeometry(.56, .38, 6), dk, 0, 2.1, 0); g.add(roof); for (let k = 0; k < 6; k++) { const a = k / 6 * 6.28, w2 = mesh(new TH.ConeGeometry(.05, .14, 5), dk, Math.cos(a) * .52, 1.96, Math.sin(a) * .52); g.add(w2); }
-      g.add(mesh(new TH.SphereGeometry(.09, 10, 8), st2, 0, 2.34, 0)); g.add(mesh(new TH.ConeGeometry(.06, .14, 8), st2, 0, 2.45, 0)); return g; };
-    for (let k = 0; k < 18; k++) { const L2 = premB ? toro() : G.FZ_PARTS.lanternStone(1); L2.position.set((k % 2 ? 1 : -1) * (n * W / 2 + 1.4), 0, -k * 3); sc.add(L2); }
-    for (let k = 0; k < 22; k++) { const t2 = G.FZ_PARTS.pine(rnd(1.1, 1.7)); t2.position.set((k % 2 ? 1 : -1) * rnd(n * W / 2 + 4, 20), 0, -rnd(-5, 70)); sc.add(t2); }
+    // El sandō de otoño usa los mismos avisos que el indicador del Buda.
+    // Dos materiales compartidos cambian de color sin crear luces en la escena.
+    let senal, reflejo;
+    if (premB && G.FZ_FX2) {
+      const FX = G.FZ_FX2, jardin = FX.B(), templo = FX.B();
+      const serie = (geo, material, cantidad, ajustar) => {
+        const m = new TH.InstancedMesh(geo, material, cantidad);
+        const o = new TH.Object3D();
+        for (let i=0; i<cantidad; i++) {
+          ajustar(o,i); o.updateMatrix(); m.setMatrixAt(i,o.matrix);
+        }
+        sc.add(m);
+        if (sc.userData.kUp) sc.userData.kUp.add(m);
+      };
+      const linterna = FX.B();
+      const gris = 0x948b83, sombra = 0x4b4450, cobre = 0xb58a58;
+      linterna.add('tcyl',0,.12,0,1,.24,1,sombra)
+        .add('cyl',0,.28,0,.68,.09,.68,gris)
+        .add('tcyl',0,.82,0,.33,1.15,.33,gris)
+        .add('cyl',0,.52,0,.42,.075,.42,cobre)
+        .add('cyl',0,1.27,0,.41,.11,.41,sombra)
+        .add('tcyl',0,1.38,0,.76,.16,.76,gris)
+        .add('cyl',0,1.46,0,.67,.038,.67,cobre);
+      for (const x of [-.225,.225]) for (const z of [-.225,.225])
+        linterna.add('box',x,1.7,z,.078,.5,.078,sombra);
+      linterna.add('cyl',0,1.94,0,1.13,.08,1.13,sombra)
+        .add('cone',0,2.14,0,1.22,.39,1.22,gris)
+        .add('cyl',0,2.29,0,.34,.1,.34,sombra)
+        .add('sph',0,2.42,0,.22,.26,.22,cobre);
+      const punto = (o,i,h) => o.position.set((i%2 ? 1 : -1)*(n*W/2+1.48), h, 1-Math.floor(i/2)*5.6);
+      serie(linterna.geometry(), M(0xffffff,{vertexColors:true}),18,(o,i) => punto(o,i,0));
+      senal = new TH.MeshBasicMaterial({color:0xffe6a8});
+      serie(new TH.BoxGeometry(.45,.44,.45),senal,18,(o,i) => punto(o,i,1.7));
+      const luz = C.canvasTex(64,64,g => {
+        const f = g.createRadialGradient(32,32,2,32,32,32);
+        f.addColorStop(0,'#fff'); f.addColorStop(1,'#ffffff00');
+        g.fillStyle = f; g.fillRect(0,0,64,64);
+      });
+      reflejo = new TH.MeshBasicMaterial({map:luz,transparent:true,depthWrite:false,opacity:.55});
+      serie(new TH.PlaneGeometry(1.7,1.7),reflejo,18,(o,i) => punto(o,i,1.7).z += .32);
+      const contacto = new TH.MeshBasicMaterial({color:0x361434,map:luz,transparent:true,depthWrite:false,opacity:.56});
+      serie(new TH.PlaneGeometry(2.8,2.4),contacto,18,(o,i) => { punto(o,i,.022); o.rotation.x=-Math.PI/2; });
+      for (const lado of [-1,1]) {
+        // Los corredores laterales enmarcan la estatua y dejan vista libre al torii.
+        const x0 = 18.6*lado, z0 = -GOAL-15;
+        templo.add('box',x0,.74,z0,17,1.48,8,0x615065)
+          .add('box',x0,3.45,z0-1,16.5,4.1,1.4,0xf7d595);
+        for (let j=-4; j<=4; j++) {
+          const x = x0+1.9*j;
+          templo.add('cyl',x,3.55,z0+2,.46,4.5,.46,0xb02b1d)
+            .add('box',x,5.48,z0+2,.91,.42,.81,0xf59836);
+        }
+        templo.add('box',x0,5.72,z0+2,17.2,.26,1.4,0x64273a);
+        FX.roof(templo,x0,5.86,z0,18.3,10,2.2,{ col:0x24334e,t1:.75,lift:.78,tile:.35 });
+        // Arces de varios pisos y pequeñas islas de musgo a ambos lados.
+        for (let j=0; j<15; j++) {
+          const x = lado*(n*W/2+5.4+2.9*(j%2)), z = 4-3.72*j;
+          const h = 3.1+1.2*Math.cos(j*1.6+lado)+1.15*(j%2);
+          const pal = [[0x9d2931,0xde3426,0xff7238],[0xb44625,0xf57c1d,0xffc739],
+            [0x244535,0x357350,0x78a744]][(j+lado+3)%3];
+          jardin.seg([x,0,z],[x+.34*lado,h,z],.28,.2,0x58302d);
+          for (let k=0; k<6; k++) {
+            const a = k*2.4+j, r = k===5 ? 0 : 1.33;
+            const px=x+r*Math.cos(a), pz=z+r*Math.sin(a), py=h-.5+.39*k;
+            jardin.seg([x+.2*lado,h*.46,z],[px,py,pz],.125,.07,0x65382e);
+            jardin.add('sph',px,py,pz,3.28,1.54,3,pal[Math.floor(k/2)],a)
+              .add('ico',px+.35,py+.54,pz,2.2,.74,1.98,pal[2],a);
+          }
+          jardin.add('ico',x,.05,z,4.8,1.08,4.35,0x4b742e);
+        }
+        for (let j=0; j<60; j++) {
+          const x=lado*(n*W/2+2.88), z = 4-j;
+          jardin.add('ico',x,.16,z,1.28,.46+.45*Math.cos(j*.71)**2,1.6,j%2 ? 0x698c36 : 0x9ca43b);
+          if (j%5 === 0) jardin.add('ico',x+lado*.55,.33,z,1.4,1.4,1.43,0x726670);
+          for(let k=0; k<3; k++) jardin.add('ico',x-lado*(.95+.88*Math.sin(j*3+k)**2),.028,z+.3*k,.19,.05,.12,
+            [0xffbf29,0xe54b24,0xb93121][k],j+k);
+        }
+      }
+      const galerias = templo.mesh({cast:false});
+      galerias.scale.y = 1.46;
+      sc.add(galerias,jardin.mesh({ao:true,ao0:.84,cast:false,m:{emissive:0x291125}}));
+    } else {
+      for (let k = 0; k < 18; k++) {
+        const farol = G.FZ_PARTS.lanternStone(1);
+        farol.position.set((k % 2 ? 1 : -1) * (n * W / 2 + 1.4), 0, -k * 3);
+        sc.add(farol);
+      }
+    }
     // Las columnas flanquean incluso los carriles exteriores.
     const gate = G.FZ_PARTS.torii(2.1, 0xe03a2a), hw = n * W / 2 + .3;
     const ancho = hw / Math.abs(gate.children[0].position.x);
@@ -470,6 +549,13 @@ MINI.buda = { n: 'Los Ojos del Gran Buda', e: '🦊', d: 'Este es el Gran Buda (
     const urna = mesh(new TH.SphereGeometry(.12, 8, 6), M(0xffd45a, { emissive: 0xffaa00, emissiveIntensity: .3 }), 0, .9, 2.2); head.add(urna);
     const glow = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffd45a, transparent: true, opacity: 0, depthWrite: false, blending: TH.AdditiveBlending })); glow.scale.setScalar(9); glow.position.set(0, 11, 3); bud.add(glow);
     const DB = await daibutsu(TH, 17); if (DB) { [lotus, body, legs, head].forEach(o => o.visible = false); base.scale.set(1.3, 1, 1.3); DB.g.position.y = 1.5; bud.add(DB.g);
+      // Recuperar los rasgos del bronce a contraluz, sin luces adicionales.
+      if (premB) DB.g.traverse(o => {
+        if (o.isMesh && o.material?.emissive) {
+          o.material.emissive.set(0x3b2218); o.material.emissiveIntensity = .6;
+          o.material.metalness = .32; o.material.roughness = .53;
+        }
+      });
       eyes.forEach((e, k) => { e.geometry = new TH.PlaneGeometry(DB.eyeW, DB.eyeW * .4); e.position.copy(DB.eye[k]); e.rotation.set(0, DB.eyeRy[k], DB.eyeRz[k]); e.material.polygonOffset = true; e.material.polygonOffsetFactor = -2; e.visible = false; DB.g.children[0].parent.add(e); });
       const eH = 1.5 + DB.eye[0].y * DB.sc; glow.position.set(0, eH, DB.eye[0].z * DB.sc + 1); urna.visible = false;
       // halo dorado (kōhai) con budas pequeños, como el del Daibutsuden
@@ -550,6 +636,11 @@ MINI.buda = { n: 'Los Ojos del Gran Buda', e: '🦊', d: 'Este es el Gran Buda (
     const indicar = fase => {
       eyeBox.className = 'fz-eyes ' + fase;
       const alerta = fase === 'warn', alto = fase === 'open';
+      if (senal) {
+        senal.color.set(alto ? 0xff2242 : alerta ? 0xff9520 : 0x32e9ae);
+        reflejo.color.copy(senal.color);
+        reflejo.opacity = alerta ? .58 : alto ? .46 : .25;
+      }
       eyeBox.style.background = alerta ? 'linear-gradient(#b74907,#77280b)' : alto ? 'linear-gradient(#bf2350,#74102a)' : 'linear-gradient(#138270,#054b48)';
       icono.innerHTML = '<svg style="display:block;width:1.28em;height:1.28em" viewBox="0 0 24 24" stroke="#fff9d7" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
         (alto ? '<path d="M2 12Q12 -2 22 12Q12 26 2 12Z"/><circle cx="12" cy="12" r="2.4"/>' : alerta ? '<path d="M4 13a8 8 0 0 1 16 0v1l2 3H2l2-3ZM12 3v2M10 20h4"/>' : '<path d="M2 9Q12 20 22 9M4 11l-2 3m10 1v3m8-7 2 3"/>') + '</svg>';
