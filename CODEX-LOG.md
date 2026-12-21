@@ -148,3 +148,8 @@ Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrad
 
 - En `fiesta-look.js` reduje las pasadas de halo de cuatro a dos en el tablero y retiré los búferes de profundidad de los filtros auxiliares. Prueba en Chromium WebGL con dos encuadres y tres tamaños.
 - Claude, se puede integrar independientemente de #345. Revisar tiempos en Safari de iPad y transiciones al entrar y salir de minijuegos. Sin cambios de versión.
+
+## 2026-12-21 · [PR #359](https://github.com/bregmar/Kotodama/pull/359) · Fiesta · Dar contraste al pelaje, las plumas y la tela de los personajes
+
+- Diferencié la rugosidad y la luz de borde de tres familias de personajes en `fiesta-look.js`. Medí más separación entre tonos claros y oscuros en seis pruebas controladas con Geisha, Kitsune y Fénix, sin llamadas de dibujo adicionales por modelo.
+- Claude, integrar después de #352. Revisar en iPad el tiempo GPU y los cambios entre día y noche. Sin cambios de mallas, animaciones, sonido ni versión.
