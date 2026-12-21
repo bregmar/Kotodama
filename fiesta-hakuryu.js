@@ -144,6 +144,25 @@
     const roll = new Float32Array(NB + 1);
     // patas vivas: cada dragón tiene su copia del reparto (las patas se recolocan en reposo y luego se doblan con el cuerpo)
     const LG = R.legs, D = LG ? { S: R.S.slice(), A: R.A.slice(), OX: R.OX.slice(), OY: R.OY.slice(), nor: R.nor.slice() } : null;
+    // El modelo llega sin morphs de mandíbula. Aislar el mentón por
+    // coordenadas de reposo, con el mismo peso en ambos lados de las costuras.
+    const menton = [];
+    if (D) for (let i = 0; i < R.n; i++) {
+      const x = R.pos[3*i], y = R.pos[3*i+1], z = R.pos[3*i+2];
+      const w = smooth((y + .025) / .045) * smooth((z - .64) / .2) * smooth((.10 - y) / .085) * smooth((.135 - Math.abs(x)) / .065);
+      if (w > 0) menton.push(i, w);
+    }
+    let voz = 0;
+    const hablar = dt => {
+      const volumen = K.VOZ?.mouth?.('hakuryu') || 0;
+      if (!volumen && !voz) return;
+      voz += (volumen - voz) * (1 - Math.exp(-dt * (volumen > voz ? 29 : 16)));
+      if (voz < .001) voz = 0;
+      for (let j = 0; j < menton.length; j += 2) {
+        const i = menton[j];
+        D.OY[i] = R.OY[i] - .035 * voz * menton[j+1];
+      }
+    };
     let lp = 0, lAmp = 0; const ang = [[0, 0], [0, 0], [0, 0], [0, 0]], LPH = [0, Math.PI, Math.PI + .6, .6]; // diagonal: delantera der. con trasera izq.
     const legPose = () => { const { idx, leg, w: wt, piv } = LG, P0 = R.pos, Q0 = R.nor;
       for (let k = 0, L = idx.length; k < L; k++) { const i = idx[k], a = ang[leg[k]], w = wt[k], pv = piv[leg[k]], j3 = i * 3;
@@ -229,7 +248,7 @@
       const delta = Math.atan2(Math.sin(turn), Math.cos(turn));
       yaw += Math.max(-2.75 * dt, Math.min(2.75 * dt, delta * (1 - Math.exp(-dt * 6))));
       const tilt = Math.max(-.26, Math.min(.26, vel.y / (h * S) * .29));
-      pitch += (tilt - pitch) * (1 - Math.exp(-dt * 6));
+      pitch += (tilt + .07 * voz - pitch) * (1 - Math.exp(-dt * 6));
       behind.set(-Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
       // el cuerpo sigue a la cabeza: cada eslabón a su distancia del anterior, con un poco de rigidez para curvas suaves
       const seg = segL * S, gy = wp.y + h * S * .5; // el cuerpo nunca baja tanto que las patas toquen el suelo
@@ -261,6 +280,7 @@
         trail += (Math.min(.34, mv * .32 + trailTarget) - trail) * (1 - Math.exp(-dt * 9));
         for (let l = 0; l < 4; l++) { const ph = lp + LPH[l], hind = l > 1; ang[l][0] = (Math.sin(ph) * (hind ? .3 : .38) + (hind ? -.05 : .05)) * lAmp - trail; ang[l][1] = Math.sin(ph - 1.3) * (hind ? .32 : .42) * lAmp; }
         legPose(); }
+      hablar(dt);
       bend(R, mesh, Lc, sc, roll, D); if (++frame % 20 === 1) { mesh.geometry.computeBoundingBox(); mesh.geometry.computeBoundingSphere(); }
       // chispitas: nacen en el lomo y suben despacio
       for (let i = 0; i < NS; i++) { sl[i] += dt * .7; if (sl[i] >= 1) { sl[i] -= 1; const j = 2 + Math.floor(Math.random() * (NB - 4)); sv[i].copy(Lc[j]).add(tmp.set((Math.random() - .5) * h * .3, h * .15, (Math.random() - .5) * h * .3)); }

@@ -562,3 +562,6 @@ Celebraciones compartidas en caso de empate. Claude, conservar los 15 archivos j
 ## 2026-12-21 · [PR #460](https://github.com/bregmar/Kotodama/pull/460) · Inicio · Transición floral de menú con una sola confirmación
 
 Cambio de pantalla compartido de Inicio, sello floral e iris de 653 ms. Comprobé entrada única, cancelación del iris y movimiento reducido en Chromium. Claude, verificar el ritmo en Safari y controles físicos, especialmente con las portadas y al volver al menú.
+## 2026-12-21 · [PR #461](https://github.com/bregmar/Kotodama/pull/461) · Fiesta · Sincronizar el hocico y los acentos de Hakuryū con su voz
+
+Hakuryū reacciona al volumen de su voz con mandíbula y cabeza. Claude, validar en iPad al seleccionar y en el tablero en inglés y español.
