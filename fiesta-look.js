@@ -83,7 +83,15 @@ const post = (r) => { const TH = T(); if (!TH.WebGLRenderTarget || !TH.ShaderMat
     U.uD.value.set(x / dst.width, y / dst.height);
     pass(material, dst, cam);
   };
-  P.size = () => { r.getDrawingBufferSize(sz); if (sz.x === P.w && sz.y === P.h) return; P.w = sz.x; P.h = sz.y; P.main.setSize(sz.x, sz.y); const bw = Math.max(1, sz.x >> 2), bh = Math.max(1, sz.y >> 2); P.a.setSize(bw, bh); P.b.setSize(bw, bh); const fw = Math.max(1, sz.x >> 1), fh = Math.max(1, sz.y >> 1); P.fa.setSize(fw, fh); P.fb.setSize(fw, fh); };
+  P.escala = 1;
+  P.size = () => {
+    r.getDrawingBufferSize(sz);
+    // El lienzo, el HUD y el pase final mantienen la resolución de pantalla.
+    if (P.escala < 1 && sz.x * sz.y >= 1e6) {
+      sz.x = Math.round(sz.x * P.escala);
+      sz.y = Math.round(sz.y * P.escala);
+    }
+    if (sz.x === P.w && sz.y === P.h) return; P.w = sz.x; P.h = sz.y; P.main.setSize(sz.x, sz.y); const bw = Math.max(1, sz.x >> 2), bh = Math.max(1, sz.y >> 2); P.a.setSize(bw, bh); P.b.setSize(bw, bh); const fw = Math.max(1, sz.x >> 1), fh = Math.max(1, sz.y >> 1); P.fa.setSize(fw, fh); P.fb.setSize(fw, fh); };
   P.render = (s, cam) => { P.size(); const tm = r.toneMapping; r.setRenderTarget(P.main); r.render(s, cam);
     P.bright.uniforms.tC.value = P.main.texture; pass(P.bright, P.a, cam);
     const filtro = s.userData.look ? P.halo : P.blur;
@@ -206,15 +214,45 @@ const juice = (o, dt, t, on) => { const U = o.userData;
 
 // ---------- conectar con el escenario (Stage) ----------
 // activo = interruptor encendido y la escena actual es el tablero (marcada con userData.look)
-L.attach = (st) => { if (st.lk) return st.lk; const TH = T(); let P = null, bad = 0, fps = [], warm = 0; const t0 = performance.now();
+L.attach = (st) => { if (st.lk) return st.lk; const TH = T(); let P = null;
+  let anterior = 0, suma = 0, n = 0, lentas = 0, buenas = 0, espera = performance.now() + 4000;
+  const ajustar = on => {
+    // dt incluye cámara lenta y aceleración del juego. Medir tiempo real.
+    const ahora = performance.now(), paso = ahora - anterior;
+    anterior = ahora;
+    if (!on || !P || L.keep || document.hidden || paso > 250 || paso <= 0 || ahora < espera) {
+      suma = n = lentas = buenas = 0;
+      return;
+    }
+    suma += paso;
+    if (++n < 90) return;
+    const ms = suma / n;
+    n = suma = 0;
+    lentas = ms > 1000 / (P.escala === 1 && P.w * P.h >= 1e6 ? 52 : 33) ? lentas + 1 : 0;
+    buenas = ms < 1000 / 58 ? buenas + 1 : 0;
+    if (lentas >= 2) {
+      if (P.escala === 1 && P.w * P.h >= 1e6) {
+        P.escala = .85;
+        espera = ahora + 1500;
+      } else if (ms > 1000 / 33) {
+        A.failed = true;
+        console.warn('FZ_LOOK: posproceso apagado por rendimiento');
+      }
+      lentas = 0;
+    } else if (P.escala < 1 && buenas >= 6) {
+      P.escala = 1;
+      espera = ahora + 3000;
+      buenas = 0;
+    }
+  };
   const A = st.lk = { failed: false,
     active: () => L.on && st.s && !st.render2, // tablero y minijuegos (pedido de Mario); la pantalla dividida queda sin posproceso
     frame: (dt, t) => { const on = A.active(); night.value = nightWeight(st.s); L.rim.value += ((L.on ? 1 : 0) - L.rim.value) * Math.min(1, dt * 6);
       (A.objs || []).forEach(o => { if (o.userData.blob) o.userData.blob.visible = on && st.s === o.parent; if (o.parent) juice(o, dt, t, on && st.s === o.parent); });
       const sun = st.s.userData.sun; if (sun && sun.shadow) { const sc = sun.shadow.camera, d = st.cam.position.distanceTo(st.camAt), hw = on ? Math.ceil(Math.max(9, Math.min(26, d * .85)) / 2.5) * 2.5 : 26; /* en pasos: si cambia cada cuadro, la sombra «tiembla» */
         if (Math.abs(sc.right - hw) > .5) { sc.left = sc.bottom = -hw; sc.right = sc.top = hw; sc.updateProjectionMatrix(); } sun.shadow.normalBias = on ? .02 : 0; sun.shadow.radius = on ? 3 : 1; }
-      // si el aparato va lento con el posproceso, se apaga solo (lo demás sigue)
-      if (on && !A.failed && P && !L.keep) { if (performance.now() - t0 > 4000) { fps.push(dt); if (fps.length > 90) { const avg = fps.reduce((a, b) => a + b, 0) / fps.length; fps = []; if (avg > 1 / 33) { if (++bad >= 2) { A.failed = true; console.warn('FZ_LOOK: posproceso apagado por rendimiento'); } } else bad = 0; } } } },
+      if (!A.failed) ajustar(on && !st.noLk);
+    },
     render: (r, s, cam) => { if (!A.active() || A.failed) return false; try { L.focus = cam.position.distanceTo(st.camAt); L.dofK = () => st.dofOff || st.render2 ? 0 : (st.dofK != null ? st.dofK : G.FZ_CURM ? .55 : 1); if (!P) P = post(r); if (!P) { A.failed = true; return false; } P.render(s, cam); return true; } catch (e) { console.warn('FZ_LOOK', e); A.failed = true; try { r.setRenderTarget(null); } catch (_) { } return false; } },
     track: (o) => { L.dress(o); (A.objs = A.objs || []).push(o); },
     dispose: () => { try { P && P.dispose(); } catch (e) { } } };
