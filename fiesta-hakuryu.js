@@ -245,7 +245,9 @@
     // Orientación independiente de la velocidad instantánea. El hocico no
     // gira en seco al invertir una curva o pasar al diálogo.
     const front = new TH.Vector3(), aim = new TH.Vector3(), behind = new TH.Vector3();
-    let yaw = 0, pitch = 0;
+    let yaw = 0, pitch = 0, fase = 0, banqueo = 0;
+    const rumbo = new TH.Vector3(), tramo = new TH.Vector3();
+    const vuelo = ondular && localStorage.kFzVida !== '0';
     const tick = (dt) => { if (!g.parent) return; t += dt; g.updateWorldMatrix(true, false);
       // En selección el usuario gira el pedestal, no la trayectoria del dragón.
       // Simular en local evita que la cola tenga que alcanzar al hocico.
@@ -299,13 +301,47 @@
         if (b.y < gy) b.y = gy; if (SOL) pushOut(SOL, b, mS); }
       // a local + onda de serpiente (de lado y arriba/abajo), más fuerte hacia la cola
       for (let j = 0; j <= NB; j++) Lc[j].copy(W[j]).applyMatrix4(inv);
-      const fr = frames(Lc), ph = t * 4.2;
-      for (let j = 1; j <= NB; j++) { const s = j / NB, e = smooth(s / .25) * (.75 + .25 * s), a = Math.sin(s * 9.5 - ph) * h * .12 * e, b = Math.cos(s * 9.5 - ph * 1.1) * h * .05 * e; Lc[j].addScaledVector(fr.Xn[j], a).addScaledVector(fr.Nn[j], b); roll[j] = Math.sin(s * 9.5 - ph - .8) * .18 * e; }
+      // El cuello inicia el viraje y el lomo lo sigue. La inclinación
+      // no se transmite a la cola de golpe. El cambio de velocidad conserva
+      // la fase de la onda, también al pasar a la vitrina.
+      const fr = frames(Lc);
+      const alabeo = vuelo && !hold ? Math.max(-.20, Math.min(.20, -.54 * delta)) : 0;
+      banqueo += (alabeo - banqueo) * (1 - Math.exp(-dt * 6));
+      fase += dt * (vuelo ? 3.45 + .94 * mv + .62 * activity : 4.2);
+      const ph = fase;
+      rumbo.set(0, 0, -1);
+      for (let j = 1; j <= NB; j++) {
+        const s = j / NB, e = smooth(s / .25) * (.75 + .25 * s);
+        const a = Math.sin(s * 9.5 - ph) * h * .064 * e;
+        const b = Math.cos(s * 9.5 - ph * 1.1) * h * .032 * e;
+        Lc[j].addScaledVector(fr.Xn[j], a).addScaledVector(fr.Nn[j], b);
+        roll[j] = (Math.sin(s * 9.5 - ph - .8) * .18 + banqueo * (1 - .7 * s)) * e;
+        // La onda añadida después de resolver la cadena cambiaba la
+        // longitud de los tramos. Proyectar cada punto sobre su arco de
+        // radio fijo y limitar la curvatura antes de mover piel y garras.
+        tramo.subVectors(Lc[j], Lc[j - 1]);
+        if (tramo.lengthSq() < 1e-12) tramo.copy(rumbo);
+        else tramo.normalize();
+        if (j > 1) {
+          const c = tramo.dot(rumbo);
+          if (c < .94) tramo.lerp(rumbo, .73 * (1 - smooth((c - .48) / .46))).normalize();
+        }
+        Lc[j].copy(Lc[j - 1]).addScaledVector(tramo, segL);
+        rumbo.copy(tramo);
+      }
       if (LG) { // patas: reman despacio al flotar, más rápido al festejar y se pegan hacia atrás cuando vuela rápido
         activity += (effort - activity) * (1 - Math.exp(-dt * 8));
         const tgtA = g.userData.hold ? .7 : 1; lAmp += (tgtA - lAmp) * Math.min(1, dt * 2); lp += dt * (2.4 + activity * 1.6 + mv * 1.5);
         trail += (Math.min(.34, mv * .32 + trailTarget) - trail) * (1 - Math.exp(-dt * 9));
-        for (let l = 0; l < 4; l++) { const ph = lp + LPH[l], hind = l > 1; ang[l][0] = (Math.sin(ph) * (hind ? .3 : .38) + (hind ? -.05 : .05)) * lAmp - trail; ang[l][1] = Math.sin(ph - 1.3) * (hind ? .32 : .42) * lAmp; }
+        for (let l = 0; l < 4; l++) {
+          const u = lp + LPH[l], hind = l > 1;
+          // Recoger las cuatro garras al planear y extender la exterior
+          // ligeramente antes que la interior al salir de la curva.
+          const giro = banqueo * (l % 2 ? 1 : -1);
+          const a = lAmp * (vuelo ? 1 - .31 * mv : 1);
+          ang[l][0] = (Math.sin(u) * (hind ? .3 : .38) + (hind ? -.05 : .05)) * a - trail + giro * .42;
+          ang[l][1] = Math.sin(u - 1.3 + giro) * (hind ? .32 : .42) * a;
+        }
         legPose(); }
       hablar(dt);
       ondula(bigotes[0], -1); ondula(bigotes[1], 1);

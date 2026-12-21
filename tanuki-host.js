@@ -90,6 +90,7 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
   // canales (radianes): torso, cabeza, brazos (z = subir, y = hacia delante), cola; y la raíz (salto, giro)
   const ch = {}; const mk = (n, k, z) => { ch[n] = spring(k, 2 * Math.sqrt(k) * (z || .75)); };
   ['tx', 'ty', 'tz'].forEach(n => mk(n, 70, .7)); ['hx', 'hy', 'hz'].forEach(n => mk(n, 150, .62)); ['lx', 'ly', 'lz', 'rx', 'ry', 'rz'].forEach(n => mk(n, 95, .6)); ['cy', 'cz'].forEach(n => mk(n, 40, .35));
+  mk('cx', 64, .72);
   mk('py', 160, .55); mk('pr', 60, .8); mk('ps', 220, .42); ch.ps.x = ch.ps.t = 1;
   const lanP = props && props[0], btP = props && props[1]; const swing = { lx: spring(39, 7), lz: spring(39, 7) };
   const rest = (props || []).map(o => o.matrix.clone()); (props || []).forEach(o => { o.matrixAutoUpdate = false; });
@@ -114,6 +115,7 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
     const c1 = Math.cos(sw.lx.x), s1 = Math.sin(sw.lx.x), c2 = Math.cos(sw.lz.x), s2 = Math.sin(sw.lz.x);
     M.makeTranslation(hp.x, hp.y, hp.z); S1.set(c2, -s2, 0, 0, s2, c2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1); S2.set(1, 0, 0, 0, 0, c1, -s1, 0, 0, s1, c1, 0, 0, 0, 0, 1);
     M.multiply(S2).multiply(S1).multiply(Mt.makeTranslation(-grip.x, -grip.y, -grip.z)); o.matrix.copy(M).multiply(rest[k]); o.matrixWorldNeedsUpdate = true; };
+  const expresivo = localStorage.kFzVida !== '0';
   // ---------- gestos ----------
   // cada gesto: (k segundos, tgt) → pone metas encima de la pose base; devuelve false al terminar
   const firma = localStorage.kFzFirmas !== '0' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -204,13 +206,34 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
     if (C.look) { g.updateMatrixWorld(); const inv = M.copy(g.matrixWorld).invert(); v3.copy(C.look).applyMatrix4(inv); const yaw = Math.max(-1.1, Math.min(1.1, Math.atan2(v3.x, v3.z))), pit = Math.max(-.35, Math.min(.3, -Math.atan2(v3.y - h * .65, Math.hypot(v3.x, v3.z)) * .5));
       t.hy = yaw * .62; t.ty = yaw * .3; t.hx += pit; }
     if (C.gest) { const k = now - C.g0; if (!C.gest.f(k, t, C.gest.o)) C.gest = null; }
+    if (firma && expresivo) {
+      // Contrapeso con retraso. El sombrero sigue unido a la cabeza,
+      // las patas al suelo y el farol sigue colgando del mismo punto.
+      const alza = Math.max(0, t.lz, t.rz);
+      const giro = Math.tanh(ch.hy.v * .42 + ch.ty.v * .75);
+      const golpe = Math.tanh(ch.py.v * 1.8);
+      t.cy += -.21 * giro + .12 * (ch.rz.x - ch.lz.x);
+      t.cx = .06 + .043 * Math.sin(now * 2.5) + .12 * alza - .085 * golpe;
+      t.cz += .045 * giro;
+      const ofrece = C.gest?.n === 'point' || C.gest?.n === 'present';
+      if (ofrece) {
+        t.tx += .067 * alza;
+        t.hz += .084 * (t.lz - t.rz);
+      }
+      // La mano libre acompaña el acento de la voz, sin girar los dedos.
+      if (C.talk && !C.gest) {
+        const pulso = Math.max(0, 1 - (now - C.talkT) / .21);
+        t.rz += .109 * pulso;
+        t.ry += .082 * pulso;
+      }
+    }
     t.lz = Math.min(t.lz, ARM_UP); t.rz = Math.min(t.rz, ARM_UP); // la cabeza es grande: más arriba, las manos se meten en ella
     if (!C.freeze) for (const n in ch) { ch[n].t = t[n]; stepS(ch[n], dt); }
     ['lz', 'rz'].forEach(n => { const s = ch[n]; if (s.x > ARM_UP + .08) { s.x = ARM_UP + .08; if (s.v > 0) s.v = 0; } });
     const c = ch; rotAt(B.tor, J.hip, c.tx.x, c.ty.x, c.tz.x);
     B.head.copy(B.tor).multiply(rotAt(M, J.neck, c.hx.x, c.hy.x, c.hz.x));
     B.aL.copy(B.tor).multiply(rotAt(M, J.shL, c.lx.x, c.ly.x, c.lz.x)); B.aR.copy(B.tor).multiply(rotAt(M, J.shR, c.rx.x, c.ry.x, -c.rz.x));
-    B.tail.copy(B.tor).multiply(rotAt(M, J.tail, 0, c.cy.x, c.cz.x));
+    B.tail.copy(B.tor).multiply(rotAt(M, J.tail, c.cx.x, c.cy.x, c.cz.x));
     const UB = U.uKB.value; UB[0].identity(); toMesh(UB[1], B.tor); toMesh(UB[2], B.head); toMesh(UB[3], B.aL); toMesh(UB[4], B.aR); toMesh(UB[5], B.tail);
     // farol: se mece como péndulo según cómo se mueve el brazo
     swing.lx.t = .042 * (c.ly.v - c.tx.v) + .025 * Math.sin(now * 2.6);
