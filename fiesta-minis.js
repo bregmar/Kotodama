@@ -93,18 +93,79 @@ MINI.daruma = { n: 'Infla el Daruma', e: '🔴', d: 'Toca tu botón lo más ráp
       else { pump.add(mesh(new TH.CylinderGeometry(.16, .2, 1.1, 12), M(0x3d4a5c, { metalness: .3 }), 0, .55, 0)); rod.add(mesh(new TH.CylinderGeometry(.04, .04, .6, 8), M(0xbbbbbb, { metalness: .6 }), 0, .3, 0)); rod.add(mesh(new TH.BoxGeometry(.6, .1, .1), M(0x222222), 0, .6, 0)); }
       pump.add(rod);
       const mon = await C.makeMon(S0.pl[i].c, 1.25); mon.position.set(.95, 0, 1.75); mon.rotation.y = Math.PI; g.add(mon);
-      P.push({ g, dar, cloth, rod, mon, taps: 0, acc: 0, cpu: G.FZ_CPU(S0.pl[i]), rate: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'f', rnd(6.3, 8.6)) }); }
+      P.push({ g, dar, cloth, rod, pump, mon, taps: 0, acc: 0, cpu: G.FZ_CPU(S0.pl[i]), rate: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'f', rnd(6.3, 8.6)) }); }
     if (grid2(st, n)) G.FZ_TERRACE(sc, G.FZ_TERRACE.back(P.map(p => p.g)), { yb: 2.2 }); const cv = camFor(st, n, W, 3.2); const view0 = () => grid2(st, n) ? st.look(new TH.Vector3(0, 2.3, .2), cv.d, cv.h + 2.6) : PA ? st.look(new TH.Vector3(0, 1.9, 0), cv.d + .6, cv.h * .5) : st.look(new TH.Vector3(0, 1, 0), cv.d, cv.h); view0(); st.camP.copy(st.camT);
     const tap = (i) => { const p = P[i]; if (p.lock) return; p.taps++; p.rod.position.y = .75; p.mon.userData.hitK = .5; p.mon.userData.lean = .25; p.cloth.scale.y = .35 + Math.min(.4, p.taps * .006); if (Math.random() < .4) C.tone(220 + rnd(0, 60), 0, .08, 'triangle', .03, 140); };
     const off = C.pads(S0.pl, 'tap', tap); await C.countdown(); const D = 10, ck = clock(D); // ritmo: antes 8
     await runLoop(st, (t, dt) => { ck.set(t); P.forEach((p, i) => { if (p.cpu) { p.acc += dt * p.rate; while (p.acc > 1) { p.acc -= 1; tap(i); } } p.rod.position.y += (1.1 - p.rod.position.y) * Math.min(1, dt * 14); p.mon.userData.lean *= Math.pow(.02, dt); p.cloth.rotation.y += dt * p.taps * .01; }); return t >= D; });
     P.forEach(p => p.lock = true); off(); ck.rm(); await C.banner('¡Alto! Veamos los darumas…', 1300);
     const order = rankBy(n, i => P[i].taps), tg = tags(st, P.map(p => p.dar), 'big');
-    for (const i of order.slice().reverse()) { const p = P[i], pct = Math.round(Math.min(130, p.taps / 72 * 100)); st.look(p.g.position.clone().setY(p.g.position.y + 1.4), 5.5, 2.2); await sleep(500);
-      await st.tween(400, (k) => { p.cloth.position.y = .5 + k * 4; p.cloth.material.opacity = 1 - k; p.cloth.material.transparent = true; });
-      drum(1500); await st.tween(1500, (k) => { const s = .35 + (pct / 100) * k * .9; p.dar.scale.set(s, Math.max(.12, s * k + .12 * (1 - k)), s); p.dar.rotation.z = Math.sin(k * 40) * .05 * k; tg.set(i, Math.round(pct * k) + '%'); tg.place(); });
-      p.dar.userData.tagY = 1.6 + pct / 100 * 2; tg.place(); C.sfx.hit(); st.burst(p.dar.position.clone().add(p.g.position).setY(p.g.position.y + 2), [C.COLS[i], '#fff', '#ffd45a'], 30, { spd: 5 }); p.mon.userData.hitK = 1; if (pct >= 100) { C.sfx.fan(); st.confetti(p.g.position.clone().setY(p.g.position.y + 3), 50); } await sleep(700); }
-    view0(); tg.place(); await sleep(1200); tg.rm(); return order;
+    // La talla se limita para que el daruma quepa en cámara. La puntuación no.
+    const resultado = (toques, pct) =>
+      `<span style="display:grid;text-align:center;line-height:1.12;font-variant-numeric:tabular-nums;color:#291d41">` +
+      `<b style="font-size:.86em">${toques}</b><span style="font-size:.55em">${toques === 1 ? 'toque' : 'toques'}</span>` +
+      `<span style="margin-top:3px;border-radius:1em;background:#30234b;color:#ffe6a6;font-size:.55em;padding:2px 5px">${pct}%</span></span>`;
+    const suave = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // La mirada viaja con la cámara, también al pasar de un extremo al otro.
+    const viajar = (ms, destino) => {
+      const desde = st.camP.clone(), foco = st.camAt.clone();
+      destino();
+      const hasta = st.camT.clone(), meta = st.camAt.clone();
+      return st.tween(ms, k => {
+        st.camAt.lerpVectors(foco, meta, k);
+        st.camP.lerpVectors(desde, hasta, k);
+        st.camT.copy(st.camP);
+      });
+    };
+    for (const i of order.slice().reverse()) {
+      const p = P[i], pct = Math.round(Math.min(130, p.taps / 72 * 100));
+      const final = .35 + pct * .009;
+      const foco = p.g.position.clone().setY(1.45);
+      if (!suave) await viajar(550, () => st.look(foco, 5.3, 1.9, -.95));
+      p.cloth.material.transparent = true;
+      await st.tween(400, k => {
+        p.pump.position.y = .5 - .4 * k;
+        p.rod.position.y = 1.1 - .6 * k;
+        p.cloth.position.y = .5 + (suave ? 0 : k * 4);
+        p.cloth.material.opacity = 1 - k;
+      });
+      p.cloth.visible = false;
+      const inicio = st.camP.clone();
+      drum(1500);
+      let anterior = -1;
+      await st.tween(1500, k => {
+        const aire = suave ? k : k + .038 * Math.sin(6 * Math.PI * k) * Math.sin(Math.PI * k);
+        const s = .35 + (final - .35) * aire;
+        p.dar.scale.set(s, .12 + (s - .12) * aire, s);
+        p.dar.rotation.z = suave ? 0 : .045 * Math.sin(8 * Math.PI * k) * Math.sin(Math.PI * k);
+        if (!suave) {
+          st.camAt.y = 1.45 + .55 * k;
+          st.camP.set(inicio.x + .65 * k, inicio.y - .15 * k, inicio.z + .95 * k);
+          st.camT.copy(st.camP);
+        }
+        p.dar.userData.tagY = .85 + 1.5 * p.dar.scale.y;
+        const numero = Math.round(pct * k);
+        if (numero !== anterior) tg.set(i, numero + '%');
+        anterior = numero;
+        tg.place();
+      });
+      tg.set(i, resultado(p.taps, pct));
+      tg.place();
+      C.sfx.hit();
+      const centro = p.g.position.clone().setY(.5 + final);
+      st.burst(centro, [C.COLS[i], '#fff', '#ffd45a'], suave ? 6 : 24, { spd: 4 });
+      p.mon.userData.hitK = 1;
+      if (pct >= 100) {
+        C.sfx.fan();
+        if (!suave) st.confetti(centro.clone().setY(3), 38);
+      }
+      await sleep(700);
+      tg.set(i, '');
+    }
+    if (!suave) await viajar(550, view0);
+    P.forEach((p, i) => tg.set(i, resultado(p.taps, Math.round(Math.min(130, p.taps / 72 * 100)))));
+    tg.place();
+    await sleep(1200); tg.rm(); return order;
   } };
 
 // ===================== 2) El árbol de los darumas =====================
