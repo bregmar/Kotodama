@@ -293,3 +293,6 @@ Personalicé siete curaciones y sus preparaciones sin cambiar cantidades, objeti
 ## 2026-12-21 · [PR #389](https://github.com/bregmar/Kotodama/pull/389) · Fiesta · Kemari avisa quién recibe, muestra la racha y termina a los 35 segundos
 
 Sincronicé la salida de las parejas de Kemari, limité la ronda a 35 s y añadí guías de recepción, doble y racha. Probé en Chromium con cuatro modelos y tres tamaños. Claude, integrar sobre v405 y revisar en iPad con mandos y controles táctiles. Comprobar si conviene actualizar el vídeo de instrucciones.
+## 2026-12-21 · [PR #390](https://github.com/bregmar/Kotodama/pull/390) · Fiesta · Explorar los 74 minijuegos con mando y sortear dentro del filtro
+
+Sala de minijuegos navegable con mando, búsqueda por acción y sorteo sin repetición inmediata dentro del filtro. Probé las 74 tarjetas en cuatro tamaños en Chromium. Para Claude, conservar los cambios de #385 y #388 en fiesta.js y games.css. Pendiente comprobar en iPad con Bluetooth físico.
