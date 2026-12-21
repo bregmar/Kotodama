@@ -38,7 +38,7 @@
             <div class="fz-mp-noclip">
               <strong>Prueba sin perder puntos</strong>
               <span>Elige Practicar para ensayar antes de la partida.</span>
-              ${clip ? '<button type="button" class="fz-mp-retry" hidden>Ver ejemplo</button>' : ''}
+              ${clip ? '<button type="button" class="fz-mp-retry" data-notacto hidden>Ver ejemplo</button>' : ''}
             </div>
             <i class="fz-mp-progress"></i>
           </div>
@@ -48,10 +48,24 @@
       </div>
       <div class="fz-mp-foot">
         <div class="fz-ctl fz-mp-pl">${players}</div>
-        <div class="fz-mp-btns"><button class="btn ghost" id="pr">Practicar</button><button class="btn" id="go" ${ready.every(v => v) ? '' : 'disabled'}>${ready.every(Boolean) ? "¡Empezar!" : `Listos ${ready.filter(Boolean).length} / ${ready.length}`}</button></div>
+        <div class="fz-mp-btns"><button class="btn ghost" id="pr" data-tacto="opt">Practicar</button><button class="btn" id="go" data-tacto="ok" aria-live="polite" ${ready.every(v => v) ? '' : 'disabled'}>${ready.every(Boolean) ? "¡Empezar!" : `Listos ${ready.filter(Boolean).length} / ${ready.length}`}</button></div>
       </div>
       ${allCpu ? '<button class="btn ghost fz-skipcpu fz-mp-sk" id="sk">Saltar <small>(solo juega la compu)</small></button>' : ''}
     </div>`;
+    // fiesta.js resuelve su promesa con onclick. En la salida se conserva un
+    // único destino hasta terminar el fundido, incluso con varios mandos.
+    const modal = o.querySelector('.fz-mp');
+    modal.addEventListener('click', e => {
+      const b = e.target.closest('#pr,#go,#sk');
+      if (!b || b.disabled || !b.onclick || modal.classList.contains('fz-mp-out')) return;
+      const launch = b.onclick;
+      b.onclick = null;
+      modal.classList.add('fz-mp-out');
+      b.classList.add('fz-mp-picked');
+      modal.querySelectorAll('button').forEach(el => { el.disabled = true; });
+      const end = () => { if (o.isConnected) launch.call(b, e); };
+      setTimeout(end, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 230);
+    }, true);
     document.body.appendChild(o);
     addEventListener('kotodama-pad', refresh);
     const v = o.querySelector('video'), cl = o.querySelector('.fz-mp-clip');
@@ -61,6 +75,10 @@
       let attempt = 0;
       const fallback = () => {
         if (disposed) return;
+        if (attempt > 1) {
+          retry.textContent = 'Reintentar';
+          cl.querySelector('.fz-mp-noclip span').textContent = 'Si el vídeo no arranca, toca Reintentar o elige Practicar.';
+        }
         clearTimeout(timer); retry.hidden = false; cl.classList.add('wait');
       };
       const play = () => {
@@ -83,7 +101,8 @@
         if (v.duration > 0) bar.style.transform = `scaleX(${v.currentTime / v.duration})`;
       });
       v.addEventListener('error', fallback);
-      retry.onclick = play;
+      // tacto.js trata play() como audio, aunque la película esté silenciada.
+      retry.onclick = () => { K.tacto?.play('game'); play(); };
       const visibility = () => {
         if (document.hidden) { ++attempt; clearTimeout(timer); v.pause(); }
         else if (v.paused && retry.hidden) play();

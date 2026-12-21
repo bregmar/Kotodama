@@ -159,3 +159,6 @@ Corregí la pose inicial y los saludos del selector compartido con la vitrina. V
 ## 2026-12-20 · [PR #340](https://github.com/bregmar/Kotodama/pull/340) · Fiesta · Motivos de festival y sombra de salto en la selección
 
 Añadí motivos de festival, ajusté la sombra del salto y limité las partículas de selección. Para Claude, aplicar después de #337. Revisar en Safari físico con selección rápida y movimiento reducido. Probé 23 identificadores y capturé tres modelos en Chromium.
+## 2026-12-20 · [PR #343](https://github.com/bregmar/Kotodama/pull/343) · Fiesta · Reintentar el vídeo con el mando y confirmar una sola vez
+
+Añadí reintento de vídeo con mando, foco visible, lectura del texto con palanca y salida con bloqueo de pulsaciones duplicadas. Chromium con dos mandos simulados a tres tamaños. Claude, revisar sobre v405 y probar en Safari con audio y mandos físicos, en especial si el sistema exige un gesto táctil para el vídeo.
