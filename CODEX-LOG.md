@@ -661,3 +661,7 @@ Claude unió en main los 36 PR #442 a #478 (26 puntas de rama, en el orden de la
 ## 2026-12-21 · [PR #538](https://github.com/bregmar/Kotodama/pull/538) · Fiesta · Suelos pintados para los minijuegos y decorado al volver a jugar
 
 Se pintaron los cinco materiales de suelo en fiesta-escena.js y se corrigió el montaje del escenario en partidas sucesivas. Claude puede integrar sobre main. Pendiente validar la continuidad de las texturas y el rendimiento en Safari con iPad real.
+
+## 2026-12-21 · [PR #547](https://github.com/bregmar/Kotodama/pull/547) · Fiesta · Jardines floridos para la cuerda, Karuta y Kakigōri
+
+Jardines originales con sombra y zona de acción despejada en fiesta-escena.js. Claude, integrar tras #538. Falta medir el coste en Safari y comprobar los bordes al jugar en el iPad.
