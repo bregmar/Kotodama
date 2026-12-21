@@ -39,11 +39,73 @@ float kCore(vec2 c) { return 1.0 - smoothstep(.7, 1.15, length(kEd(c))); }
 float kArc(vec2 c) { vec2 d = kEd(c); if (vKR.z < uKE2.z) return 0.0; // ojo cerrado: rayita curva ︶
   return (1.0 - smoothstep(.04, .11, abs(d.y + .2 - .42 * d.x * d.x))) * (1.0 - smoothstep(.7, .9, abs(d.x))) * smoothstep(.85, 1.0, uKBl); }
 `;
-const mats = new WeakMap();
-const patch = (mt, U, kind) => { const prev = mt.onBeforeCompile; mt.onBeforeCompile = (sh, r) => { if (prev) prev.call(mt, sh, r); Object.assign(sh.uniforms, U);
+// Fibra de pelo corto. Una sola muestra de grano filtrada por la GPU,
+// anclada al modelo en reposo igual que los párpados y la boca.
+let fibra;
+function pelo() {
+  if (fibra) return fibra;
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  if (!g) return null;
+  g.fillStyle = '#808080'; g.fillRect(0,0,128,128);
+  let seed = 37;
+  const rnd = () => ((seed = Math.imul(seed,1664525) + 1013904223 >>> 0)/4294967296);
+  for (let j=0; j<3900; j++) {
+    const x = rnd()*128, y = rnd()*128, dx = rnd()*2-1, dy = 2+4*rnd();
+    g.strokeStyle = rnd()<.5 ? '#242424aa' : '#edededaa';
+    g.beginPath();
+    for (let v=0;v<=1;v++) {
+      const b = y-128*v;
+      g.moveTo(x,b); g.lineTo(x+dx,b+dy);
+    }
+    g.stroke();
+  }
+  fibra = new (T().CanvasTexture)(c);
+  fibra.wrapS = fibra.wrapT = T().RepeatWrapping || 1000;
+  return fibra;
+}
+const TRAJE = `
+  vec3 tinta = diffuseColor.rgb;
+  float y = vKR.y, z = vKR.z;
+  float ojo = max(kCore(uKE.xy), kCore(uKE.zw)) * smoothstep(.12,.18,z);
+  float nariz = (1.-smoothstep(.025,.048,length(vKR.xy-vec2(.013,.58)))) * smoothstep(.23,.26,z);
+  float brillo = max(ojo,nariz);
+  float mimbre = smoothstep(.05,.13,tinta.g-tinta.b);
+  float bordeSombrero = smoothstep(.299,.329,length(vKR.xz-vec2(.012,-.041)));
+  float copa = smoothstep(.736,.756,y) * max(mimbre,bordeSombrero);
+  float soga = mimbre * smoothstep(.34,.46,y) * (1.-smoothstep(.475,.5,y));
+  float pelo = (1.-max(copa,soga))*(1.-brillo);
+  float fibra = texture2D(uPelo,vec2(vKR.x+.78*z, y+.17*vKR.x*vKR.x)*4.25).r - .5;
+  vec3 avellana = tinta * vec3(1.06,1.11,1.12) + vec3(.016,.009,.012);
+  // La punta de la cola traía un reflejo blanco pintado en la textura.
+  float punta = smoothstep(.22,.305,-z) * (1.-smoothstep(.08,.14,tinta.r-tinta.b));
+  avellana = mix(avellana, vec3(.034,.017,.019) + .14 * avellana, punta*.82);
+  float crema = smoothstep(.24,.61,tinta.g);
+  avellana = mix(avellana, tinta * vec3(1.12,1.16,1.25),crema);
+  tinta = mix(tinta, avellana * (1.+fibra*.49), pelo);
+  // Faja bermellón con dos hilos de paja dorada, por debajo de las orejas.
+  float faja = 1.-smoothstep(.007,.010,abs(y-.787));
+  float hilo = 1.-smoothstep(.001,.003,abs(abs(y-.787)-.011));
+  vec3 paja = tinta * vec3(1.17,1.22,1.27) + vec3(.035,.018,.006);
+  paja = mix(paja, vec3(.42,.023,.016) + paja * vec3(.43,.047,.09), faja);
+  paja += hilo * vec3(.45,.22,.06);
+  tinta = mix(tinta,paja,copa);
+  tinta *= mix(vec3(1.),vec3(1.28,.76,.56),soga);
+  diffuseColor.rgb = tinta;
+`;
+
+const patch = (mt, U, kind) => {
+  const traje = kind === 'c' && U.uPelo;
+  if (kind === 'c') mt.userData.rim = 1;
+  if (traje) {
+    mt.roughnessMap = mt.metalnessMap = null;
+    mt.roughness = .96; mt.metalness = 0; mt.envMapIntensity = .09;
+  }
+  const prev = mt.onBeforeCompile; mt.onBeforeCompile = (sh, r) => { if (prev) prev.call(mt, sh, r); Object.assign(sh.uniforms, U);
     sh.vertexShader = RIG + sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n { mat4 kM0 = kRig(position); objectNormal = normalize(mat3(kM0) * objectNormal); }')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vKR = (uKA * vec4(position, 1.0)).xyz; transformed = (kRig(position) * vec4(transformed, 1.0)).xyz;');
     if (kind === 'c') sh.fragmentShader = 'varying vec3 vKR;\n' + BLINK + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+ ${traje ? TRAJE : ''}
  // Sólo el interior pintado. El borde superior y los hoyuelos no se mueven.
  if (uKJaw > .001 && vKR.z > .24 && vKR.y < .554 && vKR.y > .478) {
    vec2 uv = (vKR.xy - vec2(.012, .541)) / vec2(.039, .036);
@@ -61,8 +123,16 @@ const patch = (mt, U, kind) => { const prev = mt.onBeforeCompile; mt.onBeforeCom
    kLidV = kl; diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.018, .014, .013), vec3(.55, .38, .26), ka), kl); }`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 1.0, max(kLidV,kChin));')
       // párpado liso: la luz no dibuja el bulto del ojo debajo (si no, se ve el aro del ojo «cerrado»)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if (kChin > .001) normal = normalize(mix(normal, uKFw, kChin * .87)); if (kLidV > .001) normal = normalize(mix(normal, uKFw, kLidV * .92 * max(kCore(uKE.xy), kCore(uKE.zw))));');
-    else sh.fragmentShader = 'varying vec3 vKR;\n' + sh.fragmentShader; };
-  const k0 = mt.customProgramCacheKey ? mt.customProgramCacheKey.bind(mt) : () => ''; mt.customProgramCacheKey = () => k0() + '|tkRig' + kind; mt.needsUpdate = true; };
+    else sh.fragmentShader = 'varying vec3 vKR;\n' + sh.fragmentShader;
+    if (traje) sh.fragmentShader = 'uniform sampler2D uPelo;\n' + sh.fragmentShader
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(.94,.34,brillo);')
+      .replace('#include <opaque_fragment>', `
+        float borde = 1. - saturate(dot(normal,geometryViewDir));
+        outgoingLight += vec3(.063,.033,.018)*borde*borde*pelo;
+        outgoingLight += tinta * ojo * .36 * (1.-kLidV);
+        #include <opaque_fragment>`);
+  };
+  const k0 = mt.customProgramCacheKey ? mt.customProgramCacheKey.bind(mt) : () => ''; mt.customProgramCacheKey = () => k0() + '|tkRig' + kind + (traje ? '|pelo' : ''); mt.needsUpdate = true; };
 
 // ---------- resortes ----------
 const spring = (k = 120, d = 2 * Math.sqrt(120) * .8) => ({ x: 0, v: 0, t: 0, k, d });
@@ -85,7 +155,17 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
   const An = new TH.Matrix4().makeScale(1 / h, 1 / h, 1 / h).multiply(A), Ai = new TH.Matrix4().copy(An).invert();
   const U = { uKA: { value: An }, uKB: { value: Array.from({ length: 6 }, () => new TH.Matrix4()) }, uKBl: { value: 0 }, uKJaw: { value: 0 },
     uKE: { value: { x: R.EYE.ox + R.EYE.x, y: R.EYE.y, z: R.EYE.ox - R.EYE.x, w: R.EYE.y } }, uKE2: { value: new TH.Vector3(R.EYE.rx, R.EYE.ry, R.EYE.z) }, uKFw: { value: new TH.Vector3(0, 0, 1) } };
-  m.traverse(o => { if (!o.isMesh || !o.material) return; (Array.isArray(o.material) ? o.material : [o.material]).forEach(mt => { if (!mats.has(mt)) { mats.set(mt, 1); patch(mt, U, 'c'); } });
+  if (localStorage.kFzPlush !== '0' && pelo()) U.uPelo = { value: fibra };
+  // Cada instancia maneja su boca y sus párpados. El original del memo
+  // queda intacto cuando el anfitrión y la vitrina coinciden en pantalla.
+  const mats = new Map();
+  const propio = original => {
+    if (mats.has(original)) return mats.get(original);
+    const mt = original.clone(); patch(mt, U, 'c'); mats.set(original, mt);
+    return mt;
+  };
+  m.traverse(o => { if (!o.isMesh || !o.material) return;
+    o.material = Array.isArray(o.material) ? o.material.map(propio) : propio(o.material);
     if (TH.MeshDepthMaterial) { try { const dm = new TH.MeshDepthMaterial({ depthPacking: TH.RGBADepthPacking }); patch(dm, U, 'd'); o.customDepthMaterial = dm; } catch (e) { } } });
   // canales (radianes): torso, cabeza, brazos (z = subir, y = hacia delante), cola; y la raíz (salto, giro)
   const ch = {}; const mk = (n, k, z) => { ch[n] = spring(k, 2 * Math.sqrt(k) * (z || .75)); };
