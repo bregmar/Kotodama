@@ -706,11 +706,57 @@ const distTo = (from, to) => { const q = [[from, 0]], seen = new Set([from]); wh
 
 // ---------- estado y flujo ----------
 let S = null;
+const hudMark = {
+  seal: '<rect x="2" y="2" width="24" height="24" rx="6" fill="#b42738"/><rect x="4" y="4" width="20" height="20" rx="4" fill="#df4143" stroke="#ff9380"/><path d="M6 8Q14 10 22 8M8 13H20M10 9 9 20M18 9 19 20M14 9V13" stroke="#fff8d8" stroke-width="2.2" stroke-linecap="round" fill="none"/>',
+  coin: '<circle cx="14" cy="15" r="12" fill="#aa5616"/><circle cx="14" cy="13" r="11" fill="#ffc12e" stroke="#a9570b" stroke-width="1.5"/><path d="M5 13A9 9 0 0 1 14 4" stroke="#fffab2" stroke-width="2.6" stroke-linecap="round" fill="none"/><path d="M14 7 20 13 14 19 8 13Z" fill="#fff098" stroke="#bd690e" stroke-width="2"/>',
+  spark: '<path d="M12 3Q14 12 22 14Q14 16 12 25Q10 16 2 14Q10 12 12 3ZM22 2V9M18.5 5.5H25.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/>',
+  music: '<path d="M11 20V7L23 4V17M11 11 23 8" fill="none" stroke="currentColor" stroke-width="2.6"/><g fill="currentColor"><ellipse cx="8" cy="20" rx="4.3" ry="3.6"/><ellipse cx="20" cy="17" rx="4.3" ry="3.6"/></g>'
+};
+const hudIcon = key => `<svg width="24" height="24" viewBox="0 0 28 28" aria-hidden="true">${hudMark[key]}</svg>`;
+// Conservar los elementos que reciben las monedas durante un pago. Agrupar sus incrementos.
+const hudValue = (el, n) => {
+  const prev = el.textContent; if (prev === String(n)) return;
+  el.textContent = n; if (!prev) return;
+  const field = el.parentElement, change = n - Number(prev);
+  const carry = Number(field.dataset.delta) || 0;
+  const delta = Math.sign(change) === Math.sign(carry) ? change + carry : change;
+  field.dataset.delta = delta;
+  field.querySelector('strong').textContent = (delta > 0 ? '+' : '−') + Math.abs(delta);
+  clearTimeout(field._clear);
+  field._clear = setTimeout(() => { delete field.dataset.delta; }, 1350);
+};
 const hud = () => {
   const box = $('#fzhud'); if (!box || !S) return;
-  const order = S.pl.map((p, i) => i).sort((a, b) => S.pl[b].lan - S.pl[a].lan || S.pl[b].f - S.pl[a].f);
-  box.innerHTML = S.pl.map((p, i) => `<div class="fz-pc ${i === S.cur ? 'on' : ''}" style="--c:${COLS[i]}"><img src="${img(p.c)}" alt=""><div><b>${esc(p.name)}</b><span class="fz-st"><em class="fz-sl">⛩️</em><u>${p.lan}</u><em class="fz-coin"></em><u id="fzc${i}">${p.f}</u>${p.senbei ? '<img class="fz-sbb" src="img/fiesta/items/senbei.webp" alt="" draggable="false">' : ''}</span><i class="fz-bag">${[0, 1, 2].map(k => `<s>${p.items[k] ? G.FZ_ICO(p.items[k]) : ''}</s>`).join('')}</i></div><em>${order.indexOf(i) + 1}°</em></div>`).join('');
-  const r = $('#fzround'); if (r) r.textContent = S.test ? `🧪 Prueba · ${(testM(S.test) || {}).n || ''}` : `${S.rev ? '🔄 ' : ''}${G.FZ_BOARDS[S.bi].n} · Ronda ${Math.min(S.round, S.rounds)}/${S.rounds}`;
+  const seats = S.pl.map((p, i) => i), order = S.ord?.length === seats.length ? S.ord : seats;
+  const turn = order.indexOf(S.cur), next = order[turn + 1] ?? (S.round < S.rounds ? order[0] : -1);
+  if (box._players !== S.pl || box.children.length !== seats.length) {
+    box._players = S.pl;
+    box.innerHTML = S.pl.map((p, i) => `<div class="fz-pc" style="--c:${COLS[i]}">
+      <img src="${esc(img(p.c))}" alt=""><em class="fz-place"></em>
+      <div><b><span class="fz-hud-name">${esc(p.name)}</span><span class="fz-now"></span></b>
+      <span class="fz-st">
+        <span class="fz-stat seal">${hudIcon('seal')}<small>Sellos</small><strong></strong><u></u></span>
+        <span class="fz-stat coins">${hudIcon('coin')}<small>Fichas</small><strong></strong><u id="fzc${i}"></u></span>
+      </span><i class="fz-bag"></i></div></div>`).join('');
+  }
+  S.pl.forEach((p, i) => {
+    const card = box.children[i], bag = $('.fz-bag', card);
+    const rank = 1 + S.pl.filter(q => q.lan > p.lan || (q.lan === p.lan && q.f > p.f)).length;
+    card.classList.toggle('on', i === S.cur);
+    $('.fz-now', card).textContent = i === S.cur ? 'Juega' : i === next ? 'Sigue' : '';
+    const medal = $('.fz-place', card);
+    medal.textContent = rank + '.º'; medal.setAttribute('aria-label', 'Puesto ' + rank);
+    hudValue($('.seal u', card), p.lan); hudValue($('.coins u', card), p.f);
+    const key = p.items.join(',') + '/' + !!p.senbei;
+    if (bag.dataset.items !== key) {
+      bag.dataset.items = key;
+      bag.innerHTML = [0, 1, 2].map(k => `<s>${p.items[k] ? G.FZ_ICO(p.items[k]) : ''}</s>`).join('') +
+        (p.senbei ? '<s><img class="fz-ii" src="img/fiesta/items/senbei.webp" alt="Galleta" draggable="false"></s>' : '');
+    }
+  });
+  const r = $('#fzround');
+  if (r) r.innerHTML = S.test ? `Prueba · ${esc((testM(S.test) || {}).n || '')}` :
+    `<span>${esc(G.FZ_BOARDS[S.bi].n)} · </span>${S.rev ? 'Reversa · ' : ''}Ronda ${Math.min(S.round, S.rounds)}/${S.rounds}`;
   G.FZ_NET && G.FZ_NET.hud(S);
 };
 // Mario (2026-12-17): «¡TERMINÓ!» se cortaba en el iPad («TERMI»). Las letras grandes se achican hasta caber en cualquier pantalla
@@ -2162,7 +2208,7 @@ G.FZ_SNAP = (x) => S && fzSnap(S, x);
 const open = async (players, rounds, bi = 0, test = null, res = null) => { fullOn();
   document.querySelectorAll('.ar-ov').forEach(o => o.remove()); document.body.classList.add('pz-on');
   const ov = document.createElement('div'); ov.id = 'fzov'; ov.className = 'fz';
-  ov.innerHTML = `<div class="fz-stage" id="fzst"></div><div class="fz-top"><button class="pz-x" id="fzx">✕</button><b id="fzround"></b><span class="fz-tr"><button class="pz-x" id="fzlk" title="Gráficas consola">✨</button> <button class="pz-x" id="fzm">🎵</button></span></div><button class="fz-rc" id="fzrc" hidden>🎯 Centrar</button><div class="fz-hud" id="fzhud"></div>`;
+  ov.innerHTML = `<div class="fz-stage" id="fzst"></div><div class="fz-top"><button class="pz-x" id="fzx" aria-label="Salir">×</button><b id="fzround"></b><span class="fz-tr"><button class="pz-x" id="fzlk" title="Gráficas consola">${hudIcon('spark')}</button> <button class="pz-x" id="fzm" aria-label="Música">${hudIcon('music')}</button></span></div><button class="fz-rc" id="fzrc" hidden>Centrar</button><div class="fz-hud" id="fzhud"></div>`;
   document.body.appendChild(ov); wipe(null, '🎉');
   let st; try { st = new Stage($('#fzst')); } catch (e) { ov.remove(); document.body.classList.remove('pz-on'); K.toast('Este aparato no puede mostrar 3D'); return; }
   S = { st, bi, pl: players.map((p, i) => Object.assign({ pos: 0, f: 10, lan: 0, items: [], hist: [], sx: { mini1: 0, miniL: 0, miniF: 0, steps: 0, bad: 0, blue: 0, evt: 0, spent: 0, items: 0, short: 0, lost: 0, shrine: 0 } }, p)), rounds, round: 1, cur: 0, seed: ri(10), test }; S.board = st.s; st.calm = () => S && S.st === st && st.s === S.board && !G.FZ_CURM && !st.render2; buildBoard(st, S); try { const c0 = S.pts.reduce((a, v) => a.add(v), new (T().Vector3)()).divideScalar(S.pts.length || 1); st.look(c0, 34, 26); st.camP.copy(st.camT); st.camAt.copy(c0); } catch (e) { } /* mientras cargan los personajes, la cámara mira el mapa desde arriba (antes se iba al centro y atravesaba techos y personajes) */ try { monkSpot(S); } catch (e) { console.warn('monkSpot', e); } monkUp(); G.FZ_PULIDO && G.FZ_PULIDO(st, S); G.FZ_REACT && G.FZ_REACT(st, S, G.FZ_BOARDS[S.bi]); try { G.FZ_MARCAS && G.FZ_MARCAS(st, S); } catch (e) { console.warn('marcas', e); } G.FZ_MECA && G.FZ_MECA.setup(st, S); try { G.FZ_HOJU && G.FZ_HOJU.setup(st, S); } catch (e) { console.warn('hoju', e); } try { S.lobby = !test && G.FZ_SALIDA ? G.FZ_SALIDA.build(st, S, S.pl.map((p, i) => COLS[i])) : null; } catch (e) { console.warn('salida', e); S.lobby = null; } try { G.FZ_CESPED && G.FZ_CESPED(st, S); } catch (e) { console.warn('cesped', e); } if (G.FZ_LOOK) { G.FZ_LOOK.attach(st); st.s.userData.look = 1; } S.pl.forEach(p => p.pos = S.startAt); if (res) fzRestore(res); S.pl.forEach(p => { p.out = S.lobby && (res ? p.out && p.pos === S.startAt : 1) ? 1 : 0; });
@@ -2171,10 +2217,14 @@ const open = async (players, rounds, bi = 0, test = null, res = null) => { fullO
   $('#fzx').onclick = () => { if (window.confirm(K.partidas && !test ? '¿Salir de la fiesta? La partida queda guardada en «Continuar».' : '¿Salir de la fiesta? Se pierde esta partida.')) leave(); };
   st.orbOn = true; st.onOrbit = () => { $('#fzrc').hidden = false; }; $('#fzrc').onclick = () => { st.orb = { yaw: 0, zoom: 1, tilt: 1 }; if (st._last) st.look(...st._last); $('#fzrc').hidden = true; };
   { const b = $('#fzlk'), L = G.FZ_LOOK; if (!L) b.remove(); else { const up = () => { b.style.opacity = L.on ? 1 : .45; }; up(); b.onclick = () => { L.set(!L.on); up(); K.toast && K.toast(L.on ? '✨ Gráficas consola: encendidas' : 'Gráficas normales'); }; } }
-  $('#fzm').onclick = (e) => { if (music.on) { music.stop(); e.target.textContent = '🔇'; } else { music.start(); e.target.textContent = '🎵'; } };
+  const musicButton = $('#fzm');
+  musicButton.onclick = () => {
+    if (music.on) music.stop(); else music.start();
+    musicButton.setAttribute('aria-pressed', String(!!music.on));
+  };
   if (G._fzShot) { st.orbOn = false; ov.querySelectorAll('.fz-top,.fz-hud,.fz-rc').forEach(e => e.style.display = 'none'); const c = S.pts.reduce((a, v) => a.add(v), new (T().Vector3)()).divideScalar(S.pts.length); st.look(c, G._fzShot.d || 30, G._fzShot.h || 24); return; }
   if (K.VOZ) S.pl.forEach(p => p.c && p.c.pj && K.VOZ.pre(p.c.pj)); /* voces de cada personaje listas antes de que hablen */
-  music.start(); (test ? testPlay() : play()).catch(e => { console.error(e); });
+  music.start(); musicButton.setAttribute('aria-pressed', String(!!music.on)); (test ? testPlay() : play()).catch(e => { console.error(e); });
 };
 
 // ---------- menú: elegir jugadores y criaturas ----------

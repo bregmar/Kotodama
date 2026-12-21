@@ -496,3 +496,6 @@ Trepa-Daruma y Buda muestran récord y tiempo para frenar. Escenas aisladas en C
 ## 2026-12-21 · [PR #433](https://github.com/bregmar/Kotodama/pull/433) · Fiesta · Separar los puntos acumulados del último cambio
 
 Marcadores compartidos, sin alterar puntos. Claude, aplicar tras #411 y revisar solapamientos en iPad con cuatro jugadores y paneles particulares.
+## 2026-12-21 · [PR #435](https://github.com/bregmar/Kotodama/pull/435) · Fiesta · Distingue sellos, fichas, puesto y turno de cada jugador
+
+Separé sellos y fichas con iconos propios, puesto en el retrato, Juega/Sigue y cambios de saldo acumulados. Para Claude, integrar hud() y los controles de open() en fiesta.js junto al bloque final de fiesta-cuadros.css. Mantener los destinos fzc de los vuelos de fichas. Verificado en Chromium aislado a cinco tamaños, con dos y cuatro participantes. Pendiente probar una partida completa y las zonas seguras de Safari en iPad.
