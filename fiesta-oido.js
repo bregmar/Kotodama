@@ -150,21 +150,76 @@ function mezcla(a) {
   }
   return { a, bus, silbo, roce, cerrar };
 }
+// La grada sigue al reloj real del juego, sin temporizadores propios.
+// Las palmadas se escalonan para que no compitan con la primera sílaba.
+function grada(m, intensidad, premio) {
+  const v = intensidad;
+  m.roce(680, 0, 1.23, .076 * v, -.36, .16, 1.04);
+  m.roce(955, .08, 1.46, .047 * v, .42, .19, .77);
+  for (const [i,f] of [349, 440, 523].entries()) {
+    m.silbo(f * .83, f, .045 * i, .62, .008 * v, .32 * (i-1), .16);
+  }
+  if (premio) {
+    [.18, .24, .36, .49, .54, .69, .79, .95].forEach((dt,i) =>
+      m.roce(1120 + i%3 * 230, dt, .122, (.084 - i*.006)*v, i%2 ? .53 : -.5, .006, .9 + i*.047));
+  }
+}
+function pulso(m, segundos) {
+  const nivel = .016 + .005 * (5 - segundos);
+  m.silbo(148, 74, 0, .24, nivel, 0);
+  m.roce(510, 0, .08, nivel, .15, .007);
+  if (segundos <= 3) m.silbo(184, 92, .23, .19, nivel * .72, -.15);
+}
 let sesion;
 function salir() {
   if (!sesion) return;
   sesion.cerrar();
   sesion = null;
 }
-function paisaje(S) {
+function paisaje(S, musica = {}) {
   salir();
   const id = G.FZ_BOARDS?.[S.bi]?.id, perfil = paisajes[id], st = S.st;
-  if (!perfil || S.test || localStorage.kFzAmbiente === '0') return;
+  if (!perfil || localStorage.kFzAmbiente === '0') return;
   let m, proximo = 0, aire = 0, agua = 0, detalle = 0, compas = 0, nivel = 0;
   let seed = performance.now() | 1;
   const azar = () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296);
-  const audible = () => !document.hidden && !window.kPause?.paused && K.sfx?.on &&
-    !st.dead && st.s === S.board && !G.FZ_CURM;
+  let publico, ultimo = -10, queda = 0, fuerza = 0;
+  const puedeSonar = () => !document.hidden && !window.kPause?.paused && K.sfx?.on && !st.dead;
+  function acento(tipo) {
+    if (!puedeSonar()) return;
+    const premio = tipo === 'premio' || tipo === 'victoria';
+    if (!premio && !G.FZ_CURM) return;
+    const a = G.FZK.ac();
+    if (!a || a.state === 'closed') return;
+    if (!publico || publico.a !== a) {
+      publico?.cerrar();
+      publico = mezcla(a);
+      ultimo = -10;
+      fuerza = 0;
+    }
+    if (tipo === 'pulso') {
+      if (musica.on && K.MUS?.on !== false) pulso(publico, queda);
+    } else {
+      // Varios choques en un mismo cuadro producen una sola respuesta.
+      if (a.currentTime - ultimo < (premio ? .87 : 2.4)) return;
+      ultimo = a.currentTime;
+      grada(publico, premio ? .9 : queda ? .73 : .46, premio);
+    }
+    ajustarGrada();
+  }
+  function ajustarGrada() {
+    if (!publico) return;
+    const k = K.VOZ?.hablando?.() ? .25 : 1;
+    if (fuerza === k) return;
+    publico.bus.gain.setTargetAtTime(k, publico.a.currentTime, k < fuerza ? .03 : .07);
+    fuerza = k;
+  }
+  function apagar() {
+    silencio();
+    publico?.cerrar();
+    publico = null; queda = 0;
+  }
+  const audible = () => puedeSonar() && !S.test && st.s === S.board && !G.FZ_CURM;
   function silencio() {
     if (m) m.cerrar();
     m = null; nivel = 0; aire = agua = detalle = 0;
@@ -172,6 +227,14 @@ function paisaje(S) {
   function actualizar(t) {
     if (t < proximo) return;
     proximo = t + .14;
+    if (!puedeSonar()) return apagar();
+    ajustarGrada();
+    const reloj = G.FZ_CURM && document.querySelector('#fzov .fz-clock.hurry');
+    const segundos = reloj ? Number(reloj.textContent.replace(/\D/g,'')) : 0;
+    if (segundos !== queda) {
+      queda = segundos;
+      if (segundos >= 1 && segundos <= 5) acento('pulso');
+    }
     if (!audible()) return silencio();
     const a = G.FZK.ac();
     if (!a || a.state === 'closed') return silencio();
@@ -180,7 +243,7 @@ function paisaje(S) {
       m = mezcla(a);
       detalle = t + 1.4;
     }
-    const voz = document.querySelector('#fzov .fz-host, #fzov .fz-recuerdo');
+    const voz = K.VOZ?.hablando?.() || document.querySelector('#fzov .fz-host, #fzov .fz-recuerdo');
     const objetivo = voz ? .19 : 1;
     if (objetivo !== nivel) {
       m.bus.gain.setTargetAtTime(objetivo, a.currentTime, objetivo < nivel ? .04 : .26);
@@ -227,14 +290,15 @@ function paisaje(S) {
     }
   }
   st.upd.push(actualizar);
-  document.addEventListener('visibilitychange', silencio);
+  document.addEventListener('visibilitychange', apagar);
   sesion = {
     cerrar() {
-      document.removeEventListener('visibilitychange', silencio);
+      document.removeEventListener('visibilitychange', apagar);
       const i = st.upd.indexOf(actualizar);
       if (i >= 0) st.upd.splice(i, 1);
-      silencio();
+      apagar();
     },
+    acento,
     salto(stage, pos) {
       if (!m || stage !== st || !audible()) return;
       const x = pos.x - st.camAt.x, z = pos.z - st.camAt.z;
@@ -247,5 +311,5 @@ function paisaje(S) {
     }
   };
 }
-G.FZ_OIDO = { paso, casilla, paisaje, salir, salto: (st, pos) => sesion?.salto(st, pos) };
+G.FZ_OIDO = { paso, casilla, paisaje, salir, evento: tipo => sesion?.acento(tipo), salto: (st, pos) => sesion?.salto(st, pos) };
 })();

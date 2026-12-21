@@ -64,12 +64,12 @@ const sfx = {
   coin: (n = 1) => { const CN = G.FZ_JUICE && G.FZ_JUICE.coin; for (let k = 0; k < Math.min(6, n); k++) { if (CN) setTimeout(() => CN.ding(k), k * 75); else bell(1047 * Math.pow(2, PENTA[k % 5] / 12), k * .07, .35, .06); } }, // «ka-ching» propio (fiesta-dado.js)
   lose: () => { tone(523, 0, .22, 'triangle', .08, 392); tone(392, .16, .3, 'triangle', .08, 330); },
   roll: () => { for (let k = 0; k < 6; k++) bell(660 * Math.pow(2, PENTA[ri(6)] / 12), k * .05, .12, .03); },
-  hit: () => { bell(784, 0, .25, .08); bell(1175, .06, .35, .07); },
+  hit: () => { G.FZ_OIDO?.evento?.('golpe'); bell(784, 0, .25, .08); bell(1175, .06, .35, .07); },
   event: () => { [0, 2, 4, 7].forEach((s2, k) => bell(523 * Math.pow(2, s2 / 12), k * .09, .4, .06)); },
   fan: () => { [0, 4, 7, 12, 16, 19, 24].forEach((s2, k) => bell(523 * Math.pow(2, s2 / 12), k * .09, .5, .06)); },
   go: () => { bell(1047, 0, .6, .09); bell(1568, .05, .6, .06); },
   beep: () => bell(784, 0, .2, .06),
-  bump: () => { tone(200, 0, .14, 'sine', .2, 110); fxNoise(0, .06, .1, 900); },
+  bump: () => { G.FZ_OIDO?.evento?.('golpe'); tone(200, 0, .14, 'sine', .2, 110); fxNoise(0, .06, .1, 900); },
   fall: () => tone(800, 0, .8, 'sine', .08, 200),
   boost: () => { tone(500, 0, .1, 'sine', .05, 900); },
   jump: () => tone(400, 0, .3, 'sine', .07, 1000),
@@ -127,7 +127,7 @@ const music = { on: false, t: null, step: 0, mel: [],
       if (beat === 7 && bar === 7) bell(1175, 0, .8, .03, musicTone);
     }, sp * 1000); },
   stop() { if (K.MUS) K.MUS.zona(null); this.ext = false; this.on = false; clearInterval(this.t); } };
-const jingle = (k) => { try { K.MUS && K.MUS.jingle(k); } catch (e) { } };
+const jingle = (k) => { try { if (k === 'gana' || k === 'final') G.FZ_OIDO?.evento?.('victoria'); K.MUS && K.MUS.jingle(k); } catch (e) { } };
 
 // ---------- piezas 3D: la criatura (GLB con cuerpo flexible) o su dibujo ----------
 const texCache = new Map();
@@ -2405,7 +2405,7 @@ const open = async (players, rounds, bi = 0, test = null, res = null) => { fullO
   };
   if (G._fzShot) { st.orbOn = false; ov.querySelectorAll('.fz-top,.fz-hud,.fz-rc').forEach(e => e.style.display = 'none'); const c = S.pts.reduce((a, v) => a.add(v), new (T().Vector3)()).divideScalar(S.pts.length); st.look(c, G._fzShot.d || 30, G._fzShot.h || 24); return; }
   if (K.VOZ) S.pl.forEach(p => p.c && p.c.pj && K.VOZ.pre(p.c.pj)); /* voces de cada personaje listas antes de que hablen */
-  G.FZ_OIDO?.paisaje?.(S);
+  G.FZ_OIDO?.paisaje?.(S, music);
   music.start(); musicButton.setAttribute('aria-pressed', String(!!music.on)); (test ? testPlay() : play()).catch(e => { console.error(e); });
 };
 
