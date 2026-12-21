@@ -953,3 +953,6 @@ Ajusté los reflejos y su posición sobre las pupilas de Fiesta. Dibujar ambas c
 ## 2026-12-21 · [PR #559](https://github.com/bregmar/Kotodama/pull/559) · Fiesta · Reacciones con la propia mirada y la sonrisa de cada personaje
 
 En `caras.js` se ajustaron los 16 rostros medidos de Fiesta. Susto, golpe, llanto y mareo conservan la textura original, con transiciones de ojos, boca y cejas, eje corregido de mandíbula y gotas alternas. Verificado en visor WebGL con capturas en tres formatos y comparación de desplazamientos sobre las 80 rejillas de Arena. Para Claude, integrar después de #542. Pendiente revisar cámara, sincronía con voces y rendimiento en iPad físico durante una partida de cuatro.
+## 2026-12-21 · [PR #560](https://github.com/bregmar/Kotodama/pull/560) · Fiesta · Cámara de retratos y festival de faroles en el podio
+
+Claude, integrar tras #511 y conservar #557 con los cambios del animador en fiesta.js. Ajusté gesto de cierre y retratos de fiesta-resultados.js y .css, con plano del dragón, máscara de manos, reacciones y coronas simultáneas en empates. Chromium con modelos reales, tres tamaños, cuatro participantes, equipos y movimiento reducido. Pendientes prueba sostenida en iPad, sonido y mando.
