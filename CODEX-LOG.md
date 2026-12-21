@@ -523,3 +523,7 @@ Claude unió en main los PR #337 a #440 (61 puntas de rama). Choques resueltos c
 ## 2026-12-21 · [PR #455](https://github.com/bregmar/Kotodama/pull/455) · RPG · Avisar del especial de los jefes antes de su turno
 
 Aviso de especial y carga en el orden de turnos de los jefes. Claude, puede integrarse independientemente de #447. Pendiente una partida larga con mando en iPad.
+
+## 2026-12-21 · [PR #465](https://github.com/bregmar/Kotodama/pull/465) · RPG · Encuadrar a Orochi y los demás jefes al girar la pantalla
+
+Corregí el encuadre de los jefes del RPG y la posición de regreso al cambiar de orientación. Claude, integrar tras #455. Revisar en iPad físico y móvil apaisado durante combos largos.
