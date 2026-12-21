@@ -33,7 +33,9 @@ TEAM.mamoru = { n: 'Protege al Daruma', e: '🔴', sz: ['3v1', '2v1'], noFace: f
   how: (k, pl, S0) => S0 && S0.teams && S0.teams[1].includes(k) ? 'Gira el abanico con la palanca · Ráfaga' : 'Muévete por el borde · Lanzar',
   run: async (S0) => { const C = X(), F = Z(), E = EQ(), TH = T(), st = S0.st, sc = st.newScene('#5a9be8', '#ffe2c8', '#fff4e6'); st.setScene(sc);
     const kt = E.kit(S0), D = 30, asp = (st.cam && st.cam.aspect) || 1.4, tall = asp < .9, gI = S0.teams[1][0], att = S0.teams[0];
-    const RA = tall ? 5.2 : 6.2, RS = 2.15, NEED = att.length >= 3 ? 15 : 10, SPD = 7.4;
+    const RA = tall ? 5.2 : 6.2, RS = 2.15, NEED = att.length >= 3 ? 15 : 10;
+    // Misma ventana para reaccionar en vertical, donde el arco está más cerca.
+    const SPD = 7.4 * (RA - .4 - RS) / (6.2 - .4 - RS);
     const fv = (st.cam.fov || 45) * Math.PI / 360, tf = Math.tan(fv), pitch = tall ? .95 : .78, halfW = RA + 1.2, halfH = RA * .8 + 2.6;
     const d0 = Math.max(halfW / (tf * asp), halfH * Math.sin(pitch) / tf + 1.2), at = V3(0, 1, RA * .32); st.camAt.copy(at); st.camT.set(0, 1 + d0 * Math.sin(pitch), at.z + d0 * Math.cos(pitch)); st.camP.copy(st.camT);
     const gr = E.mesh(new TH.PlaneGeometry(60, 60), E.M(0xd8c8a6, { roughness: 1 }), 0, 0, 0, false); gr.rotation.x = -Math.PI / 2; sc.add(gr);
@@ -51,43 +53,116 @@ TEAM.mamoru = { n: 'Protege al Daruma', e: '🔴', sz: ['3v1', '2v1'], noFace: f
     const fan = uchiwa(kt.hex(1), '守'); sc.add(fan); const Gd = { i: gI, a: 0, ta: 0, ix: 0, iz: 0, cd: 0, gust: 0, cpu: G.FZ_CPU(S0.pl[gI]), blocks: 0 };
     // lanzadores en el borde (pueden moverse un poco a los lados)
     const base = att.length >= 3 ? [-1.0, 0, 1.0] : [-.6, .6]; const A = [];
-    for (let k = 0; k < att.length; k++) { const i = att[k], mon = await C.makeMon(S0.pl[i].c, 1.2); sc.add(mon); mon.userData.tagY = 1.7; const c = G.FZ_CPU(S0.pl[i]);
+    for (let k = 0; k < att.length; k++) { const i = att[k], mon = await C.makeMon(S0.pl[i].c, 1.2); sc.add(mon); mon.userData.tagY = 1.7; mon.userData.noFace = true; const c = G.FZ_CPU(S0.pl[i]);
       const line = new TH.Mesh(new TH.PlaneGeometry(.08, 1), new TH.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .35, depthWrite: false })); line.rotation.x = -Math.PI / 2; sc.add(line);
-      A.push({ i, mon, line, a0: base[k], a: base[k], ix: 0, cd: rnd(.2, .6), cpu: c, think: rnd(.3, .9), hits: 0 }); }
+      A.push({ i, mon, line, a0: base[k], a: base[k], ix: 0, cd: rnd(.2, .6), cpu: c, rest: rnd(.3, .9), hits: 0 }); }
     const byI = {}; A.forEach(p => byI[p.i] = p);
     const bags = []; let hits = 0; const scb = E.score(S0, { lbl: (t) => t ? 'Bloqueos' : 'Golpes' }); scb.set(0, `0/${NEED}`); scb.set(1, 0);
     const posA = (a, r) => V3(Math.sin(a) * r, 0, Math.cos(a) * r);
+    // Con un tercer frente el guardián reacciona antes. El margen varía una
+    // sola vez por bolsa, nunca por fotograma.
+    const reaction = att.length === 2 ? .35 : .3;
+    const turnRate = Gd.cpu ? [4.95, 5.4, 5.75][Gd.cpu - 1] : 6.2;
     const throwB = (p) => { if (!st._fzGo || p.cd > 0) return; p.cd = 1.05; const b = otedama(['#ff5a7a', '#ffc21a', '#5ad1ff', '#7ee08a', '#c39bff'][Math.floor(Math.random() * 5)]); const from = posA(p.a, RA - .4); b.position.set(from.x, 1, from.z); sc.add(b);
-      bags.push({ b, a: p.a, r: RA - .4, st: 'in', p, spin: V3(rnd(-8, 8), rnd(-8, 8), 0), vy: 0, y: 1 }); act(p.mon, 'throw', .5); C.tone(420, 0, .08, 'triangle', .04, 600); };
+      bags.push({ b, a: p.a, r: RA - .4, st: 'in', react: reaction + rnd(-.045, .045), p, spin: V3(rnd(-8, 8), rnd(-8, 8), 0), vy: 0, y: 1 }); act(p.mon, 'throw', .5); C.tone(420, 0, .08, 'triangle', .04, 600); };
     const gust = () => { if (!st._fzGo || Gd.cd > 0) return; Gd.cd = 4.5; Gd.gust = .45; C.tone(200, 0, .5, 'sawtooth', .025, 900); if (K.noise) K.noise(0, .45, .14, 1400); E.pop(st, V3(Math.sin(Gd.a) * RS, 2.6, Math.cos(Gd.a) * RS), '¡Ráfaga!', kt.col(1), 'big');
       bags.forEach(q => { if (q.st === 'in' && Math.abs(angD(q.a, Gd.a)) < 1.0) { q.st = 'out'; q.vy = 3; Gd.blocks++; } }); scb.set(1, Gd.blocks); };
+    // El guardián se compromete con una trayectoria visible. Conserva la
+    // puntería hasta que la bolsa rebota o rebasa el arco del abanico.
+    const guardar = (dt) => {
+      if (Gd.lock && (Gd.lock.st !== 'in' || Gd.lock.r <= RS - .3)) Gd.lock = null;
+      let first = null, nearby = 0;
+      for (const q of bags) {
+        if (q.st !== 'in' || q.r <= RS - .3 || (RA - .4 - q.r) / SPD + dt * .5 < q.react) continue;
+        const angle = Math.abs(angD(q.a, Gd.a));
+        if (angle < 1) nearby++;
+        // Si quedan menos de 100 ms, evitar un giro brusco por una segunda bolsa.
+        if (angle > .42 && (q.r - RS + .3) / SPD < .10) continue;
+        if (!first || q.r < first.r) first = q;
+      }
+      if (!first) return;
+      if (!Gd.lock) {
+        Gd.lock = first;
+        const d = angD(first.a, Gd.a);
+        Gd.ta = Math.abs(d) < .3 ? Gd.a : first.a + rnd(-.08, .08) * (3 - Gd.cpu);
+      }
+      if (nearby >= 2 && Gd.cd <= 0 && !first.checked) {
+        first.checked = true;
+        if (Math.random() < [.3, .55, .8][Gd.cpu - 1]) {
+          gust();
+          if (Gd.lock.st === 'out') Gd.ta = Gd.a;
+        }
+      }
+    };
+    // Un paso lateral, apoyo y tiro. Cada desplazamiento se completa antes de
+    // elegir el siguiente. El máximo de la derivada de la curva es 1,5.
+    // Se respeta así la velocidad de palanca de 1,1 radianes por segundo.
+    const atacar = (p, dt) => {
+      if (p.rest > 0) { p.rest -= dt; return; }
+      if (!p.step) {
+        const side = p.a === p.a0 ? (p.a < Gd.a ? -1 : 1) : Math.sign(p.a0 - p.a);
+        const to = p.a0 + side * rnd(.22, .37);
+        const dur = Math.max(.55, 1.5 * Math.abs(to - p.a) / 1.1);
+        p.step = { from: p.a, to, dur, t: 0, aim: rnd(.1, .35) };
+      }
+      const s = p.step;
+      s.t += dt;
+      const u = Math.min(1, s.t / s.dur);
+      p.a = u === 1 ? s.to : s.from + (s.to - s.from) * u * u * (3 - 2 * u);
+      p.ix = (s.to - s.from) * 6 * u * (1 - u) / (s.dur * 1.1);
+      if (s.t < s.dur + s.aim || p.cd > 0) return;
+      if (Math.abs(angD(p.a, Gd.a)) < .45 && s.t < s.dur + s.aim + .28) return;
+      throwB(p);
+      p.step = null;
+      // Apoyo durante el gesto de lanzamiento y respiro según la dificultad.
+      p.rest = .5 + rnd(.01, .09) + [att.length === 3 ? .5 : .45, .12, 0][p.cpu - 1];
+    };
     const pads = E.stickPads(S0.pl, (i, x, y) => { if (i === gI) { Gd.ix = x; Gd.iz = y; } else if (byI[i]) byI[i].ix = x; }, (i, d) => { if (!d) return; if (i === gI) gust(); else if (byI[i]) throwB(byI[i]); }, (i) => i === gI ? 'RÁFAGA' : 'LANZAR');
     window._drD = { A, Gd, bags };
     await C.countdown(); st._fzGo = true; const ck = F.clock(D); let won = false, wob = 0;
-    await F.runLoop(st, (t, dt) => { ck.set(t); Gd.cd = Math.max(0, Gd.cd - dt); Gd.gust = Math.max(0, Gd.gust - dt); pads.cd(gI, 1 - Gd.cd / 4.5);
+    const simular = (dt) => {
+      Gd.cd = Math.max(0, Gd.cd - dt); Gd.gust = Math.max(0, Gd.gust - dt);
       // guardián: la palanca apunta hacia dónde va el abanico (gira rápido, pero no al instante)
-      if (Gd.cpu && st._fzGo) { Gd.think = (Gd.think || 0) - dt; if (Gd.think <= 0) { Gd.think = G.FZ_T(Gd.cpu, .16); let best = null, bt = 1e9; bags.forEach(q => { if (q.st !== 'in') return; const tt = (q.r - RS) / SPD; if (tt < bt) { bt = tt; best = q; } }); Gd.want = best ? best.a + rnd(-.1, .1) * (3 - Gd.cpu) : Gd.want ?? 0;
-          if (bags.filter(q => q.st === 'in' && q.r < 4.5).length >= 2 && Gd.cd <= 0 && Math.random() < [.15, .3, .5][Gd.cpu - 1]) gust(); }
-        Gd.ta = Gd.want; }
+      if (Gd.cpu && st._fzGo) guardar(dt);
       else if (Math.hypot(Gd.ix, Gd.iz) > .3) Gd.ta = Math.atan2(Gd.ix, Gd.iz);
-      { const d = angD(Gd.ta, Gd.a), mx = (Gd.cpu ? G.FZ_K(Gd.cpu, 'f', 5.4) : 6.2) * dt; Gd.a += Math.max(-mx, Math.min(mx, d)); }
-      fan.position.set(Math.sin(Gd.a) * RS, .05, Math.cos(Gd.a) * RS); fan.rotation.set(0, Gd.a, Gd.gust > 0 ? Math.sin(t * 40) * .3 : Math.sin(t * 3) * .04); gm.rotation.y = Gd.a * .8;
-      guardRing.material.opacity = Gd.gust > 0 ? .8 : .35;
+      const d = angD(Gd.ta, Gd.a), mx = turnRate * dt;
+      Gd.a += Math.max(-mx, Math.min(mx, d));
       // lanzadores
-      A.forEach(p => { p.cd = Math.max(0, p.cd - dt); pads.cd(p.i, 1 - p.cd / 1.05);
-        if (p.cpu && st._fzGo) { p.think -= dt; if (p.think <= 0) { p.think = rnd(.25, .5); const far = Math.abs(angD(p.a, Gd.a)); p.goal = p.a0 + rnd(-.35, .35); if (p.cd <= 0 && (far > [.35, .5, .6][p.cpu - 1] || Math.random() < [.45, .3, .2][p.cpu - 1])) throwB(p); }
-          if (p.goal != null) { const d = p.goal - p.a; p.ix = Math.abs(d) > .05 ? Math.sign(d) : 0; } }
-        if (st._fzGo && Math.abs(p.ix) > .15) { p.a = Math.max(p.a0 - .42, Math.min(p.a0 + .42, p.a + p.ix * 1.1 * dt)); }
-        const pp = posA(p.a, RA); p.mon.position.copy(pp); p.mon.rotation.y = p.a + Math.PI;
-        const mid = posA(p.a, (RA + 1.3) / 2); p.line.position.set(mid.x, .035, mid.z); p.line.scale.y = RA - 1.3; p.line.rotation.z = -p.a; p.line.material.opacity = p.cd <= 0 ? .45 : .15; });
+      A.forEach(p => {
+        p.cd = Math.max(0, p.cd - dt);
+        if (p.cpu && st._fzGo) atacar(p, dt);
+        else if (st._fzGo && Math.abs(p.ix) > .15) { p.a = Math.max(p.a0 - .42, Math.min(p.a0 + .42, p.a + p.ix * 1.1 * dt)); }
+      });
       // bolsitas
-      for (let k = bags.length - 1; k >= 0; k--) { const q = bags[k];
+      for (let k = bags.length - 1; k >= 0 && !won; k--) { const q = bags[k];
         if (q.st === 'in') { q.r -= SPD * dt; q.y = 1 + Math.sin(Math.min(1, (RA - .4 - q.r) / (RA - 1.4)) * Math.PI) * .9;
           if (q.r <= RS + .15 && q.r > RS - .3 && Math.abs(angD(q.a, Gd.a)) < .42) { q.st = 'out'; q.vy = 3.4; Gd.blocks++; scb.set(1, Gd.blocks); fan.scale.setScalar(1.12); C.tone(300, 0, .1, 'sine', .08, 180); st.burst(q.b.position.clone(), ['#ffffff', kt.col(1)], 8, { spd: 2.2, size: .3 }); }
           else if (q.r <= 1.05) { q.st = 'hit'; hits++; q.p.hits++; wob = 1; scb.set(0, `${Math.min(hits, NEED)}/${NEED}`); C.tone(140, 0, .2, 'sine', .2, 70); C.tone(660, .02, .1, 'triangle', .05); st.burst(V3(Math.sin(q.a) * 1, 1.4, Math.cos(q.a) * 1), ['#ffd25a', '#fff', kt.col(0)], 14, { spd: 3 }); E.pop(st, V3(0, 3.4, 0), '¡Pum!', kt.col(0)); if (hits >= NEED) won = true; } }
         else if (q.st === 'out') { q.r += 6 * dt; q.vy -= 12 * dt; q.y += q.vy * dt; if (q.y < 0) { sc.remove(q.b); bags.splice(k, 1); continue; } }
         else { q.y -= 4 * dt; q.r = Math.max(.9, q.r - dt); if (q.y < .2) { sc.remove(q.b); bags.splice(k, 1); continue; } }
         q.b.position.set(Math.sin(q.a) * q.r, q.y, Math.cos(q.a) * q.r); q.b.rotation.x += q.spin.x * dt; q.b.rotation.y += q.spin.y * dt; }
+    };
+    await F.runLoop(st, (t, dt) => {
+      ck.set(t);
+      if (t > D) dt = Math.max(0, dt - (t - D));
+      // Un fotograma lento no debe saltarse el paso por el abanico.
+      // Subdividir solo la física y actualizar los indicadores una vez.
+      const steps = Math.max(1, Math.ceil(dt * 60));
+      for (let n = 0; n < steps && !won; n++) simular(dt / steps);
+      pads.cd(gI, 1 - Gd.cd / 4.5);
+      // Una sola sacudida por ráfaga, con entrada y salida suaves.
+      const cast = 1 - Gd.gust / .45;
+      const sweep = Gd.gust > 0 ? .32 * Math.sin(cast * TAU) * Math.sin(cast * Math.PI) : 0;
+      fan.position.set(Math.sin(Gd.a) * RS, .05, Math.cos(Gd.a) * RS);
+      fan.rotation.set(0, Gd.a, Math.sin(t * 3) * .04 + sweep);
+      gm.rotation.y += angD(Gd.a * .8, gm.rotation.y) * (1 - Math.exp(-14 * dt));
+      guardRing.material.opacity = Gd.gust > 0 ? .8 : .35;
+      A.forEach(p => {
+        pads.cd(p.i, 1 - p.cd / 1.05);
+        const pp = posA(p.a, RA); p.mon.position.copy(pp);
+        // El cuerpo acompaña el paso y vuelve a mirar al daruma al lanzar.
+        p.mon.rotation.y = p.a + Math.PI - (p.cpu ? p.ix * Math.abs(p.ix) * .9 : 0);
+        const mid = posA(p.a, (RA + 1.3) / 2); p.line.position.set(mid.x, .035, mid.z); p.line.scale.y = RA - 1.3; p.line.rotation.z = -p.a; p.line.material.opacity = p.cd <= 0 ? .45 : .15; });
       fan.scale.setScalar(1 + (fan.scale.x - 1) * Math.exp(-8 * dt));
       wob = Math.max(0, wob - dt * 1.6); DR.rotation.z = Math.sin(t * 18) * .12 * wob; DR.rotation.x = Math.cos(t * 15) * .06 * wob;
       return won || t >= D; });

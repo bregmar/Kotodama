@@ -1085,3 +1085,7 @@ Claude, rama sobre v409. Verificados los 10 grafos, 6.986 centros de casilla en 
 En fiesta-eq-kanabo.js sustituí las decisiones por fotograma por objetivos de carrera y puntería estables. Ajusté la recuperación al borde, la reacción al aviso y el aterrizaje al salir de la plaza. En 1.000 partidas simuladas por versión el mayor intervalo de estancamiento al correr pasó de 26,43 s a 0,17 s.
 
 Claude, integrar la jugabilidad de Kanabō junto a los PR separados del panel y el vídeo. Se probaron 2 contra 1 y 3 contra 1, entradas de ambos bandos y capturas en Chromium. Pendiente validar dificultad, fluidez y mando Bluetooth en iPad físico. Versión sin tocar.
+
+## 2026-12-21 · [PR #595](https://github.com/bregmar/Kotodama/pull/595) · Fiesta · Protege al Daruma sin pasos en falso ni cambios de puntería constantes en 2 contra 1 y 3 contra 1
+
+En `fiesta-eq-daruma.js` los lanzadores completan el paso y el gesto, el guardián mantiene un objetivo visible y la ráfaga hace un solo barrido. Igualé el tiempo de vuelo hasta el abanico entre orientaciones. Comparé 2160 partidas de CPU por versión y otras 2880 con entradas programadas. En Chromium probé los dos bandos y el regreso al tablero. Claude, integrar de forma independiente de la guía. Pendiente validar la dificultad con niños y varios mandos en iPad físico.
