@@ -352,6 +352,123 @@ L.retrato = fn => {
   try { L.rim.value = L.on ? 1 : 0; night.value = 0; return fn(); }
   finally { L.rim.value = r; night.value = n; }
 };
+// Enseñas propias. Coordenadas en la malla de reposo de cada traje
+// (lateral, altura, fondo y tamaño, en milésimas de la altura total).
+const insignias = {
+  neko: [376,447,131,1], kodama: [355,419,39,.8],
+  komaa: [345,418,77,.62], komaun: [348,340,82,.65], kitsune: [246,394,104,.63]
+};
+function broche(k, m) {
+  const TH = T(), g = m.geometry, sk = m.skeleton;
+  const box = new TH.Box3().setFromBufferAttribute(g.attributes.position);
+  if (!sk || !box || !g.attributes.skinWeight || !g.attributes.skinIndex) return;
+  const [x,y,z,size] = insignias[k], unit = (box.max.y-box.min.y)/1000;
+  const anchor = new TH.Vector3(box.min.x+x*unit,box.min.y+y*unit,box.max.z-z*unit);
+  // Usar el hueso dominante justo bajo la insignia. Evita duplicar el
+  // esqueleto o buscar la posición de la tela en cada fotograma.
+  const {position,skinIndex,skinWeight} = g.attributes;
+  const v = new TH.Vector3(), N = new TH.Vector3();
+  let nearest = Infinity, at = 0;
+  for (let i=0;i<position.count;i++) {
+    const d = v.fromBufferAttribute(position,i).distanceToSquared(anchor);
+    if (d < nearest) { nearest = d; at = i; }
+  }
+  if (nearest > (unit*36)**2) return;
+  let idx = 0, weight = 0;
+  for (let i=0;i<4;i++) {
+    const w = skinWeight.getComponent(at,i);
+    if (w>weight) { weight = w; idx = skinIndex.getComponent(at,i); }
+  }
+  const bone = sk.bones[idx];
+  if (!bone || !weight) return;
+  const pos = [], normals = [], colors = [], indices = [];
+  const rgb = new TH.Color(), shape = new TH.Object3D();
+  // Conservar normales suaves y unir todas las piezas, incluidos los
+  // bordes esmaltados, para emitir una sola llamada por personaje.
+  const part = (geo,color,px,py,pz,sx,sy,sz,angle=0,tilt=0) => {
+    const a = geo.attributes.position, n = geo.attributes.normal, first = pos.length/3;
+    shape.position.set(px,py,pz); shape.rotation.set(tilt,0,angle,'ZXY'); shape.scale.set(sx,sy,sz);
+    shape.updateMatrix(); rgb.setHex(color);
+    for (let i=0;i<a.count;i++) {
+      v.fromBufferAttribute(a,i).applyMatrix4(shape.matrix);
+      N.fromBufferAttribute(n,i).divide(shape.scale).normalize().applyQuaternion(shape.quaternion);
+      pos.push(v.x,v.y,v.z); normals.push(N.x,N.y,N.z);
+      const f = .87+.15*N.y+.09*N.z;
+      colors.push(rgb.r*f,rgb.g*f,rgb.b*f);
+    }
+    for (let i=0;i<geo.index.count;i++) indices.push(first+geo.index.getX(i));
+  };
+  const pearl = new TH.SphereGeometry(1,12,8), bud = new TH.SphereGeometry(1,8,5);
+  const ring = new TH.TorusGeometry(1,.104,6,24);
+  const brass = 0xd36b22, gold = 0xffbd39, shine = 0xffed8a, silk = 0xdb1a3f;
+  if (k==='neko') {
+    // Lazo de festival con dos vueltas, nudo y cascabel de latón.
+    for (const s of [-1,1]) {
+      part(bud,0xa81136,s*59,-14,2,47,17,9,-s*.44);
+      part(pearl,silk,s*56,7,4,48,28,15,s*.23);
+      part(bud,0x9b1337,s*51,9,17,33,11,5,s*.30);
+      part(bud,0xff4a49,s*54,20,13,43,10,6,s*.23);
+      part(bud,gold,s*76,18,18,3,20,3,s*.24);
+    }
+    part(pearl,silk,0,5,22,24,23,19);
+    part(ring,gold,0,-19,35,16,18,14);
+    part(pearl,gold,0,-62,38,40,39,40);
+    part(ring,brass,0,-60,38,41,41,34,0,Math.PI/2);
+    part(ring,shine,0,-58,38,40,40,30,0,Math.PI/2);
+    part(bud,0x582129,0,-78,74,6,6,3);
+    part(bud,0x582129,0,-86,68,2.3,11,2,0,.84);
+    part(bud,shine,-14,-44,70,8,5,2,.54);
+  } else if (k==='kodama') {
+    // Una flor de ciruelo con dos hojas, una lavada por el sol.
+    for (const s of [-1,1]) {
+      part(pearl,s===1 ? 0x48a639 : 0x23734c,s*44,17,14,44,19,9,s*.42);
+      part(bud,0xb9e454,s*46,18,23,31,2.5,2,s*.42);
+    }
+    for (let i=0;i<5;i++) {
+      const a=i*Math.PI*.4;
+      part(pearl,0xfff3d8,28*Math.sin(a),28*Math.cos(a),26,20,25,12,-a);
+      part(bud,0xff9693,17*Math.sin(a),17*Math.cos(a),37,9,15,4,-a);
+    }
+    part(pearl,gold,0,0,43,14,14,11);
+  } else {
+    // Pareja de guardianes, sol y luna. El zorro lleva una flor de arroz.
+    const sun = k==='komaa', moon = k==='komaun';
+    part(pearl,brass,0,0,-18,69,69,32);
+    part(pearl,sun ? 0xb91936 : moon ? 0x304086 : 0x087572,0,0,1,58,58,19);
+    part(ring,gold,0,0,6,60,60,60);
+    if (sun) {
+      for (let i=0;i<8;i++) {
+        const a=i*Math.PI/4;
+        part(bud,gold,37*Math.cos(a),37*Math.sin(a),18,11,5,5,a);
+      }
+      part(pearl,shine,0,0,22,22,22,8);
+    } else if (moon) {
+      part(pearl,shine,-7,0,19,36,36,7);
+      part(pearl,0x304086,8,8,23,30,30,6);
+      part(bud,shine,17,7,30,5,11,3);
+      part(bud,shine,17,7,30,11,5,3);
+    } else {
+      for (let i=0;i<3;i++) {
+        const a=i*Math.PI*2/3;
+        part(pearl,shine,22*Math.sin(a),22*Math.cos(a),20,14,24,6,-a);
+      }
+      part(bud,0xf57826,0,0,26,10,10,6);
+    }
+  }
+  const art = new TH.BufferGeometry();
+  art.setAttribute('position',new TH.Float32BufferAttribute(pos,3));
+  art.setAttribute('normal',new TH.Float32BufferAttribute(normals,3));
+  art.setAttribute('color',new TH.Float32BufferAttribute(colors,3));
+  art.setIndex(indices);
+  const transform = new TH.Matrix4();
+  transform.scale(v.setScalar(size*unit)); transform.setPosition(anchor);
+  transform.premultiply(m.bindMatrix).premultiply(sk.boneInverses[idx]);
+  art.applyMatrix4(transform);
+  const pin = new TH.Mesh(art,new TH.MeshStandardMaterial({vertexColors:true,roughness:.55,metalness:.06}));
+  pin.name = 'broche-'+k; pin.material.userData.rim=1; pin.frustumCulled=false;
+  bone.add(pin);
+}
+
 L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.userData.lookDressed) { const k = obj.userData.pj || '', kind = localStorage.kFzPlush === '0' || L.PLUSH.none.includes(k) ? 0 : L.PLUSH.feather.includes(k) ? 2 : L.PLUSH.fur.includes(k) ? 3 : L.PLUSH.scale.includes(k) ? 4 : L.PLUSH.silk.includes(k) ? 5 : 1;
   obj.traverse(o => { if (!o.isMesh || !o.material?.isMeshStandardMaterial || o.userData.cara || o.material.userData.rim) return; const m = o.material; m.userData.rim = 1;
     let sc = 1, base = 0; try { o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox; sc = 1 / Math.max(1e-4, b.max.y - b.min.y); base = -b.min.y * sc; } catch (e) { }
@@ -430,7 +547,13 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
 ` : ''}
         }
         #include <opaque_fragment>`); };
-    m.customProgramCacheKey = () => 'fzfibra' + kind + (volumen ? 's' : ''); m.needsUpdate = true; }); obj.userData.lookDressed = 1; }
+    m.customProgramCacheKey = () => 'fzfibra' + kind + (volumen ? 's' : ''); m.needsUpdate = true; });
+  if (insignias[k] && localStorage.kFzBroche !== '0') {
+    let model;
+    obj.traverse(o => { if (!model && o.isSkinnedMesh) model = o; });
+    if (model) broche(k,model);
+  }
+  obj.userData.lookDressed = 1; }
   if (!blob || obj.userData.blob) return;
   // sombra de contacto suave (oscurece el piso justo debajo, como oclusión ambiental)
   const bl = new TH.Mesh(new TH.PlaneGeometry(1.7, 1.7), new TH.MeshBasicMaterial({ map: L.blob || (L.blob = blobTex()), transparent: true, depthWrite: false, toneMapped: false }));
