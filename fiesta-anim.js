@@ -233,13 +233,16 @@ A.apoyo = (g, pivote, actos, h, id) => {
     let indices = huellas.get(clave);
     if (!indices) {
       const celdas = new Map();
+      // En una pezuña o una garra corta el extremo que apoya al correr
+      // puede compartir celda con la almohadilla que apoya al estar quieto.
+      const paso = /^(inoshishi|komaa|komaun)$/.test(id) ? 32 : 18;
       // Guardar sólo índices, nunca los huesos de la primera copia. La
       // planta, los dedos y la sandalia pueden ocupar la misma celda.
       for (let i = 0; i < position.count; i++) {
         m.applyBoneTransform(i, p.fromBufferAttribute(position, i));
         p.applyMatrix4(m.matrixWorld);
         if (p.y > h * .1) continue;
-        const col = Math.round(p.x * 18 / h), fila = Math.round(p.z * 18 / h);
+        const col = Math.round(p.x * paso / h), fila = Math.round(p.z * paso / h);
         const n = (col * 128 + fila) * 128 + skinIndex.getX(i);
         const actual = celdas.get(n);
         if (!actual || p.y < actual.y) celdas.set(n, { i, y: p.y });
