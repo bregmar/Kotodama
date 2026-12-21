@@ -26,22 +26,34 @@
     const teja = tipo === 'machiya', forja = tipo === 'forja', h = alto + d / 2;
     const R = ramp(teja ? '#596887' : forja ? '#ac8156' : '#d9a75e');
     const V = ramp(teja ? '#333143' : '#693d2d');
+    const colores = (teja ? ['#141832','#20223f','#2c3450','#394968','#586f87','#87a7ad','#c5ddc6']
+      : forja ? ['#381d30','#593044','#6d3b35','#894c33','#b66c37','#d98f47','#f2c266']
+      : ['#44233a','#6b3031','#914329','#bb6130','#da8236','#efa841','#ffda74']).map(HX);
     const faldon = mkSpr(w, h, p => {
-      // Haces de paja escalonados o hileras de tejas con reflejos de luz.
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        const f = y / h;
+      // El alero y la cumbrera giran con este mismo plano. Cada teja tiene su
+      // labio y costilla. La paja se ata en haces alternos de distinta longitud.
+      for (let y=0;y<h;y++) for (let x=0;x<w;x++) {
+        const luz = (1-y/h)*1.65 + M.H.vn(x*.037,y*.033,15)*1.55;
         if (teja) {
-          const i = x % 8, j = y % 7;
-          p.set(x, y, R[j === 6 || i === 0 ? 1 : i === 2 || j === 0 ? 3 : 2]);
+          const u=x%8, v=y%8, base=hash(x>>3,y>>3);
+          const relieve = u===0 || v===7 ? -2 : u===2 || v===0 ? 2 : u>4 ? -.5 : .5;
+          p.set(x,y,colores[clamp(Math.floor(1+luz+base+relieve),0,6)]);
         } else {
-          const fila = Math.floor(y / 16), haz = Math.floor((x + fila * 4) / 9);
-          const v = hash(haz, fila), fibra = hash(x, y >> 3);
-          const t = .76 + v * .26 + fibra * .32 - f * .6 - (y + Math.floor(v * 3)) % 16 / 58;
-          p.set(x, y, R[t > .91 ? 3 : t > .46 ? 2 : 1]);
+          const n = Math.floor(y/17), haz = Math.floor((x+n*5)/11);
+          const tono = hash(haz,n), extremo = Math.floor(tono*4 + hash(x,n)*2);
+          const v = (y+extremo)%17, u = (x+n*5)%11;
+          const fibra = hash(x,y>>3)*.96 + tono*.95 + (v<3 ? -1.35 : 0);
+          const k = Math.floor(luz + fibra + (u===1 ? 1.2 : u===10 ? -.52 : .39) + (v>12 ? .59 : 0));
+          p.set(x,y,colores[clamp(k,0,6)]);
         }
       }
       for (const x of [0, w - 3]) p.rr(x, 0, 3, h, 0, V);
       p.rr(0, h - 4, w, 4, 0, V);
+      for (let x=5;x<w-5;x+=teja ? 8 : 11) {
+        p.rr(x-1,h-5,5,5,2,colores[1]);
+        p.rr(x,h-5,3,3,1,colores[4]);
+        p.set(x+1,h-5,colores[6]);
+      }
       p.rr(0, 0, w, 6, 0, V);
       for (let x = 4; x < w; x += 13) p.rr(x, 0, 3, 7, 0, V);
       if (!teja && !forja && w > 120) {
@@ -230,15 +242,31 @@
   // ================================================================== kit2 de los pueblos (rpg-mapa-pueblos.js)
   const kit2Caras = (KS, KT) => { if (KS._caras) return; KS._caras = 1; const { TILE, RED, WOOD, DK, GOLD, WALL, STONE, brackets, bigRoof } = KT; const thatchRoof = KS.thatchRoof, THATCH = KS.THATCH || ramp('#c8a060');
     const PLAST = ramp('#e8dcc0'), EARTH = ramp('#b89a74');
+    const ventana = (p,x,y,w,h) => {
+      p.rr(x-3,y-4,w+6,h+8,1,WOOD[0]);
+      p.rr(x-5,y-6,w+10,4,0,WOOD);
+      p.rr(x-4,y+h+1,w+8,4,0,WOOD);
+      for (let u=0;u<w-2;u+=5) {
+        p.rr(x+u,y,4,h-1,0,GOLD[2]);
+        p.rr(x+u,y+5,4,7,0,[255,217,118]);
+      }
+      p.line(x,y+7,x+w-1,y+7,WOOD[1]);
+      p.line(x-2,y+h,x+w+2,y+h,WOOD[3]);
+    };
     // ----- casa de paja (minka) 200×170, planta 192×74
     wrap(KS, 'minka', (s, a) => { const w = 200, h = 170, cx = 100, seed = a[0] || 0, o = a[1] || {}; s.alero = 94; s.fw = 188; s.tejado = cubierta('minka', s.fw, 76, 48, 14, 172, 10); faces(s, 76, (k) => {
       if (k === 2) return mkSpr(w, h, (p) => { p.rr(16, 88, w - 32, h - 92, 0, PLAST); for (let x = 16; x < w - 16; x += 36) p.rr(x, 88, 6, h - 92, 0, WOOD); p.rr(16, 88, w - 32, 6, 0, WOOD[1], { flat: 1 }); p.rr(16, h - 34, w - 32, 30, 0, WOOD); for (let x = 18; x < w - 16; x += 5) p.line(x, h - 33, x, h - 5, WOOD[1]);
-        [[40, 106], [126, 106]].forEach(([x, y]) => { p.rr(x, y, 30, 20, 1, WOOD[1]); for (let i = x + 2; i < x + 29; i += 4) p.line(i, y + 1, i, y + 19, ramp('#c8b080')[3]); });
+        ventana(p,40,107,30,19); ventana(p,126,107,30,19);
+        p.rr(16,133,168,6,0,WOOD);
         if (seed % 2) { p.rr(w - 58, h - 30, 20, 26, 4, ramp('#8a5a3a')); p.rr(w - 58, h - 24, 20, 2, 0, DK[2], { flat: 1 }); } else for (let j = 0; j < 3; j++) for (let i = 0; i < 6 - j; i++) p.ell(34 + i * 9 + j * 4.5, h - 8 - j * 8, 4.5, 4, ramp('#a8784a'));
         thatchRoof(p, cx, 8, w + 6, 86); }, { k: .6 });
       const sw = 112, scx = 56, hh = h; return mkSpr(sw, hh, (p) => { const g = hh - 2; const fr = k === 1 ? -1 : 1;
         p.rr(10, g - 82, sw - 20, 78, 0, PLAST); [10, scx - 3, sw - 16].forEach(x => p.rr(x, g - 82, 6, 78, 0, WOOD)); p.rr(10, g - 82, sw - 20, 5, 0, WOOD[1], { flat: 1 }); p.rr(10, g - 20, sw - 20, 14, 0, WOOD[1], { flat: 1 });
         p.rr(fr < 0 ? 4 : sw - 14, g - 14, 10, 10, 0, WOOD); p.rr(scx + fr * 22 - 10, g - 64, 20, 16, 1, WOOD[1]); for (let x = scx + fr * 22 - 8; x < scx + fr * 22 + 9; x += 4) p.line(x, g - 63, x, g - 49, ramp('#c8b080')[3]);
+        ventana(p,scx+fr*22-10,g-61,20,20);
+        for (let x=13;x<94;x+=6) p.rr(x,g-24,5,20,0,WOOD);
+        p.rr(10,g-28,92,6,0,WOOD);
+        p.rr(10,g-72,92,5,0,WOOD);
         if (o.kaki) for (let q = 0; q < 3; q++) { const x = scx - fr * 20 + q * 6; p.line(x, g - 80, x, g - 62, HX('#c8b080')); for (let j = 0; j < 3; j++) p.ell(x, g - 76 + j * 5, 2.5, 2.5, ramp('#f08a2a')); }
         tira(p, { cx: scx, half: sw / 2, yE: g - 80, rise: 66, L: 12, R: THATCH, kind: 'paja', ridge: WOOD, vent: ramp('#6a4a36') }); }, { k: .6, ay: hh - 2 }); }); });
     // ----- forja 230×180, planta ~60
@@ -353,17 +381,44 @@
     L.forEach(([x, y, ww]) => casa(k === 3 ? 190 - x : x, y, ww, sd));
     const mx = k === 1 ? 14 : k === 3 ? 176 : 20; if (k === 2) { p.ell(mx, 70, 12, 12, WOOD); p.ell(mx, 70, 7, 7, WOOD[1], { flat: 1 }); for (let a = 0; a < 6.28; a += .52) p.line(mx, 70, mx + Math.cos(a) * 12, 70 + Math.sin(a) * 12, WOOD[3]); } else p.rr(mx - 3, 56, 6, 26, 2, WOOD); });
   // Hoshimura del mundo partida en casas sueltas (el mundo las pone con MINI.hoshimuraPartes): cada casa de paja es su caja
-  const casaPaja = (ww, k, seed) => { const TH = ramp('#c09a5c'), WOOD = ramp('#6e4a36'), WALL = ramp('#ece2ca'), DK = ramp('#2a2236'); const side = k === 1 || k === 3; const W = side ? Math.round(ww * .62) : ww; const cx = W / 2 + 4, y = Math.ceil(ww * .52) + 8, Hh = y + 22;
+  const casaPaja = (ww, k, seed) => { const WOOD = ramp('#6e4a36'), WALL = ramp('#ece2ca'), DK = ramp('#2a2236'); const side = k === 1 || k === 3; const W = side ? Math.round(ww * .62) : ww; const cx = W / 2 + 4, y = Math.ceil(ww * .52) + 8, Hh = y + 22;
     return mkSpr(W + 8, Hh, (p) => { const wl = side ? W * .4 : W * .38; p.rr(cx - wl, y, wl * 2, 20, 0, WALL); const nb = side ? 3 : 4; for (let i = 0; i < nb; i++) p.rr(cx - wl + i * (wl * 2 - 2) / (nb - 1), y, 2, 20, 0, WOOD, { flat: 1 });
       if (k === 0) { p.rr(cx - 6, y + 6, 12, 14, 0, DK[1], { flat: 1 }); p.rr(cx + W * .16, y + 6, 7, 6, 0, mix(HX('#ffd27a'), WOOD[2], .3), { flat: 1 }); }
       else if (k === 2) { p.rr(cx - W * .24, y + 6, 9, 6, 0, WOOD[1], { flat: 1 }); p.rr(cx + W * .1, y + 6, 9, 6, 0, WOOD[1], { flat: 1 }); if (seed % 2) for (let i = 0; i < 4; i++) p.ell(cx - 10 + i * 6, y + 18, 3, 2.5, ramp('#a8784a')); }
       else { p.rr(cx - 5, y + 5, 10, 7, 0, WOOD[1], { flat: 1 }); for (let x = cx - 4; x < cx + 5; x += 3) p.line(x, y + 6, x, y + 11, ramp('#c8b080')[3]); }
-      const top = y - ww * .52; const tw = side ? .05 : .22; p.poly([[cx - W / 2 - 3, y + 3], [cx + W / 2 + 3, y + 3], [cx + W * tw, top], [cx - W * tw, top]], TH);
-      for (let i = 0; i < W; i += 2) p.line(cx - W / 2 + i, y + 2, cx - W * tw + i * tw * 2, top + 4, TH[2]); for (let j = 1; j < 4; j++) p.line(cx - W / 2 + j * 4, y + 2 - j * ww * .13, cx + W / 2 - j * 4, y + 2 - j * ww * .13, TH[1]);
+      const top = y - ww * .52, tw = side ? .05 : .22;
+      const paja = ['#472135','#873338','#aa5032','#d06e32','#f7a648','#ffdf78'].map(HX);
+      const tabla = WOOD[0], oro = [255,185,63];
+      p.line(cx-wl,y+19,cx+wl,y+19,tabla,2);
+      p.line(cx-wl,y+4,cx+wl,y+4,tabla,2);
+      if (k===0) {
+        const x0=cx+W*.16, noren = seed%2 ? [56,92,148] : [184,42,42];
+        p.rr(cx-6,y+4,13,6,0,noren);
+        for (let x=-6;x<7;x+=4) p.line(cx+x,y+8,cx+x,y+10,tabla);
+        p.rr(x0-1,y+6,9,8,0,tabla); p.rr(x0,y+7,7,6,0,oro);
+        p.line(x0+3,y+6,x0+3,y+13,tabla);
+        p.line(x0,y+8,x0+2,y+8,[255,245,147]);
+        p.line(cx-11,y+4,cx-11,y+13,tabla);
+        p.ell(cx-10,y+10,2.5,3.4,ramp('#f14222')); p.set(cx-11,y+9,oro);
+      }
+      if (k!==0) {
+        p.rr(cx-wl,y+14,wl*2,4,0,WOOD);
+        for (const x of (side ? [cx-4] : [cx-W*.24+1,cx+W*.1+1])) {
+          p.rr(x,y+7,7,5,0,[247,175,68]); p.line(x+3,y+7,x+3,y+11,tabla);
+        }
+      }
+      for (let v=0;v<y+4-top;v++) {
+        const f=v/(y+4-top), ancho=W*tw+(W*(.5-tw)+2)*f;
+        for (let u=-ancho|0;u<=ancho;u++) {
+          const luz = (1-f)*1.86 + hash(Math.round(u/ancho*16),v>>3) + (u<0 ? 1 : .5);
+          const fila = (v+Math.round(hash(u,seed)*1.5))%8;
+          const n = fila===0 || f>.95 ? -1.5 : fila>5 ? .55 : 0;
+          p.set(cx+u,top+v,paja[clamp(Math.floor(1.25+luz+n),0,5)]);
+        }
+      }
       if (side) { p.poly([[cx - 5, top + 12], [cx + 5, top + 12], [cx, top + 4]], WOOD); p.rr(cx - 3, top - 3, 6, 5, 1, WOOD); } else { p.rr(cx - W * .25, top - 4, W * .5, 6, 2, WOOD); for (let j = 0; j < 3; j++) p.rr(cx - W * .18 + j * W * .17, top - 6, 3, 3, 0, WOOD[1], { flat: 1 }); } }, { k: .6, ay: Hh - 2 }); };
-  MINI.hoshimuraPartes = () => { const TR = ramp('#4e8a44'), TK = ramp('#6a4a3a'), r = sr(31); const fondo = empty();
-    // los árboles de atrás, cada uno suelto (giran con el suelo, siempre de pie)
-    const arb = [0, 1, 2].map(v => mkSpr(28, 30, (p) => { const q = sr(v * 7 + 3); p.rr(12, 18, 4, 11, 1, TK); p.ell(14, 12, 11, 9, TR); p.ell(10 + q() * 8, 9, 6, 5, TR, { b: .2 }); }, { k: .6, ay: 28, cb: 20 }));
+  MINI.hoshimuraPartes = () => { const r = sr(31); const fondo = empty();
+    const arb = ['broad','momiji','broad'].map((tipo,i) => M.ART.arbol(i,tipo,36,43));
     const arboles = []; for (let i = 0; i < 11; i++) { const x = 10 + i * 17 + r() * 6, y = 26 + r() * 10; arboles.push({ spr: arb[i % 3], dx: x - 95, dy: y + 7 - 116, o: { k: 'tree', amp: .4 } }); }
     const casas = [[44, 52, 60], [134, 48, 64], [90, 86, 58], [162, 92, 44], [20, 96, 42]].map(([x, y, ww], i) => { const s = casaPaja(ww, 0, i); faces(s, Math.round(ww * .6), (k) => casaPaja(ww, k, i)); return { spr: s, dx: x - 95, dy: y + 20 - 116 }; });
     const WOOD = ramp('#6e4a36'); const rueda = mkSpr(30, 30, (p) => { p.ell(15, 15, 12, 12, WOOD); p.ell(15, 15, 7, 7, WOOD[1], { flat: 1 }); for (let a = 0; a < 6.28; a += .52) p.line(15, 15, 15 + Math.cos(a) * 12, 15 + Math.sin(a) * 12, WOOD[3]); }, { k: .6, ay: 28 });

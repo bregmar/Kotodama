@@ -9,17 +9,26 @@
   K.rpgMapa.kit = (E) => { if (KIT) return KIT;
     const { H, mkSpr, ramp, roof, SX } = E; const { HX, mix, clamp, bay, hash, sr, fbm, inPoly, rnd } = H;
     // ---------------------------------------------------------------- arte grande
-    const bigTree = (seed, kind, w, h) => { const r = sr(seed * 131 + 17); const pal = { sakura: ['#f4a7c6', '#4e3440'], broad: ['#4f9a44', '#5a4232'], momiji: ['#e0582e', '#5a3a2e'], dark: ['#3a7a44', '#4a3a30'] }[kind] || ['#4f9a44', '#5a4232']; const R = ramp(pal[0]), TR = ramp(pal[1]); const cx = w / 2, cy = h * .42;
-      return mkSpr(w, h, (p) => { p.cap(cx, h - 3, cx + 2, cy + h * .12, w * .06, TR, { r1: w * .035 }); p.cap(cx + 2, cy + h * .2, cx - w * .22, cy, w * .025, TR); p.cap(cx + 2, cy + h * .18, cx + w * .24, cy - h * .02, w * .025, TR); p.ell(cx, h - 4, w * .09, 3, TR, {});
-        const n = 9 + Math.floor(r() * 4); for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + r() * .4, rr = r() * .9; p.ell(cx + Math.cos(a) * w * .26 * rr, cy + Math.sin(a) * h * .17 * rr - h * .02, w * (.14 + r() * .08), h * (.1 + r() * .05), R); } p.ell(cx, cy - h * .08, w * .22, h * .14, R);
-        const cnt = Math.round(w * h / 14); for (let i = 0; i < cnt; i++) { const x = Math.floor(r() * w), y = Math.floor(r() * h * .8); if (!p.a(x, y) || !p.a(x + 2, y + 2) || !p.a(x - 2, y - 2)) continue; const l = (cx - x) * .5 + (cy - h * .1 - y) * .9 + (r() - .5) * 14; const blob = (c, s2) => { for (let a = 0; a < s2; a++) for (let b = 0; b < s2 - (a ? 1 : 0); b++) p.set(x + a, y + b, c); }; if (l > 12) blob(R[4], 2 + (r() * 2 | 0)); else if (l < -10) { blob(R[1], 3); p.set(x + 1, y + 3, R[0]); } else if (r() < .5) blob(R[2], 2); }
-        if (kind === 'sakura') for (let i = 0; i < w * 1.2; i++) { const x = r() * w, y = r() * h * .75; if (p.a(x, y)) p.set(x, y, [255, 246, 250]); } }, { cb: Math.round(cy + h * .3) }); };
-    const bigCedar = (seed, w, h) => { const r = sr(seed * 97 + 5); const R = ramp(['#2f6a48', '#2a5f45', '#386f4c'][seed % 3]), TR = ramp('#6e4a36'); const cx = w / 2;
-      return mkSpr(w, h, (p) => { p.rr(cx - w * .06, h * .55, w * .12, h * .44, 2, TR); const tiers = 9; for (let t = 0; t < tiers; t++) { const ty = h * .78 - t * h * .085, wv = (1 - t / tiers) * w * .45 + 3 + r() * 3; p.poly([[cx - wv, ty], [cx + wv, ty], [cx + wv * .4, ty - h * .14], [cx - wv * .4, ty - h * .14]], R); }
-        for (let i = 0; i < w * h / 16; i++) { const x = Math.floor(r() * w), y = Math.floor(r() * h * .8); if (p.a(x, y) && p.a(x, y + 3)) { const l = (cx - x) * .6 + (h * .2 - y) * .3 + (r() - .5) * 10; p.set(x, y, l > 6 ? R[4] : l < -6 ? R[1] : R[2]); } } }, { cb: Math.round(h * .78) }); };
-    const willow = (seed) => { const r = sr(seed + 3); const R = ramp('#7ab84e'), TR = ramp('#5a4a3a'); const w = 130, h = 170;
-      return mkSpr(w, h, (p) => { p.cap(65, h - 3, 62, 60, 7, TR, { r1: 4 }); p.cap(62, 70, 40, 40, 3, TR); p.cap(62, 66, 90, 38, 3, TR); p.ell(64, 42, 46, 26, R); p.ell(40, 50, 24, 16, R); p.ell(90, 48, 26, 16, R);
-        for (let i = 0; i < 46; i++) { const x0 = 18 + r() * 94, y0 = 30 + r() * 30, L = 60 + r() * 60; for (let y = 0; y < L; y++) { const x = x0 + Math.sin(y * .04) * 2; p.set(x, y0 + y, R[y % 9 < 6 ? 3 : 2]); if (y % 6 === 0) p.set(x + 1, y0 + y, R[4]); } } }, { cb: h - 30 }); };
+    const bigTree = E.ART.arbol;
+    const bigCedar = E.ART.cedro;
+    const willow = seed => mkSpr(130,170,p => {
+      const r=sr(seed*83+2), R=['#113545','#135046','#327c48','#639845','#abc544','#d1d953'].map(HX);
+      p.cap(66,165,60,88,7,ramp('#64343a'),{r1:4});
+      p.cap(60,93,71,39,5,ramp('#64343a'),{r1:3});
+      p.cap(61,79,35,51,4,ramp('#64343a'),{r1:1.3});
+      p.cap(63,78,99,46,4,ramp('#64343a'),{r1:1.3});
+      for (let i=0;i<49;i++) {
+        const x0=10+r()*109, y0=16+r()*12+Math.abs(x0-65)*.42, largo=59+r()*51;
+        p.ell(x0,y0+11,8,12,ramp('#568f3b'));
+        for (let j=0;j<largo;j++) {
+          const x=x0+Math.sin(j*.065+i)*3, y=y0+j;
+          const k=clamp(Math.floor(1+r()*2+(115-j)*.018),1,4);
+          p.set(x,y,R[k-1]);
+          if (j%3===1) p.line(x,y,x+(j%2 ? 2 : -2),y+3,R[k],2);
+          if (j%5===0) p.line(x-2,y,x,y+1,R[k+1]);
+        }
+      }
+    },{cb:132,k:.34});
     // ---------------------------------------------------------------- piezas del templo
     const TILE = ramp('#4a5068'), TILEG = ramp('#4e6a6a'), RED = ramp('#d0402e'), DRED = ramp('#9a2a26'), WOOD = ramp('#6a4232'), DK = ramp('#2a2236'), GOLD = ramp('#e8b84a'), WALL = ramp('#f2ece0'), STONE = ramp('#aaa59a'), PAPER = HX('#f6efdc'), BRZ = ramp('#5a8a7a');
     const bigRoof = (p, cx, y, w, h, R, o = {}) => { const pts = roof(p, cx, y, w, h, R, Object.assign({ col: 4 }, o)); for (let j = Math.floor(y + 3); j < y + h - 2; j += 6) for (let i = Math.floor(cx - w / 2); i < cx + w / 2; i++) if (inPoly(pts, i + .5, j + .5)) p.set(i, j, R[1]); // hiladas de tejas
@@ -151,7 +160,7 @@
           else { for (let x = 2; x < w - 2; x++) { const y = base - arch(x); p.set(x, y - 13, RED[3]); p.set(x, y - 12, RED[2]); p.set(x, y, RED[1]); p.set(x, y + 1, RED[0]); if (x % 26 === 2) { p.rr(x, y - 15, 4, 16, 1, RED); p.ell(x + 2, y - 17, 2.4, 2.4, GOLD); } }
             [.22, .5, .78].forEach(k => { const x = w * k; p.rr(x - 3, base - arch(x) + 2, 6, Math.max(4, arch(x) - 2), 1, RED); }); } }, { k: .6 }); },
       bench() { return mkSpr(70, 30, (p) => { p.rr(2, 10, 66, 8, 1, ramp('#d8302e')); p.rr(6, 18, 4, 10, 0, WOOD, {}); p.rr(60, 18, 4, 10, 0, WOOD, {}); }, { k: .6 }); },
-      shrub(seed) { const r = sr(seed + 5); const R = ramp(['#4e8a40', '#5a9a46', '#3e7a3e'][seed % 3]); const F = ramp(['#f07aa8', '#8aa8ff', '#ffffff', '#f6a03a', '#c88aff'][seed % 5]); return mkSpr(56, 34, (p) => { p.ell(17, 20, 14, 11, R); p.ell(38, 20, 15, 12, R); p.ell(27, 13, 14, 10, R); leafT(p, R, r); for (let i = 0; i < 26; i++) { const x = 6 + r() * 44, y = 4 + r() * 24; if (p.a(x, y) && p.a(x + 1, y + 1)) { p.set(x, y, F[4]); p.set(x + 1, y, F[3]); p.set(x, y + 1, F[2]); } } }, { k: .6 }); },
+      shrub: seed => E.ART.arbusto(seed,56,34),
       barrel() { const W2 = ramp('#8a5a3a'); return mkSpr(28, 34, (p) => { p.rr(3, 6, 22, 26, 6, W2); for (const y of [10, 26]) p.rr(3, y, 22, 2, 0, DK[2], { flat: 1 }); p.ell(14, 7, 10, 3, W2[3], { flat: 1 }); p.ell(14, 7, 8, 2, ramp('#3a5a8a')[2], { flat: 1 }); }, { k: .6 }); },
       fence(w) { const B = ramp('#b8a060'); return mkSpr(w, 34, (p) => { for (let x = 2; x < w - 2; x += 5) p.rr(x, 6, 3, 26, 1, B); p.rr(0, 12, w, 3, 1, ramp('#6a5a3a')); p.rr(0, 24, w, 3, 1, ramp('#6a5a3a')); }, { k: .6 }); },
       cat() { const R = ramp('#f0a050'); return mkSpr(30, 16, (p) => { p.ell(14, 10, 10, 5, R); p.ell(24, 8, 5, 4.5, R); p.poly([[21, 5], [22, 1], [24, 4]], R); p.poly([[25, 4], [27, 1], [28, 5]], R); p.line(23, 8, 25, 8, DK[1]); p.line(26, 8, 28, 8, DK[1]); p.cap(4, 12, 1, 7, 1.4, R); for (let k = 0; k < 3; k++) p.line(8 + k * 4, 6, 9 + k * 4, 9, R[1]); }, { k: .6 }); }
@@ -627,16 +636,25 @@
     const POND = { x: 1020, y: 760, rx: 150, ry: 92 };
     const STREET = [568, 560, 712, 1060], SANDO = [598, 220, 682, 520], PLAZA = [360, 500, 920, 640], LANE = [900, 600, 1110, 640], LANE2 = [200, 640, 568, 676];
     const DECK = [866, 744, 1174, 778];
-    const MOSS = ['#4e7a3a', '#5a8a40', '#669846', '#76a650'].map(HX), GRAV = ['#bdb8ac', '#cac6ba', '#d6d2c6', '#e4e0d4'].map(HX), STN = ['#8a8680', '#9c988e', '#aca89c', '#bcb8ac'].map(HX), WATER = ['#1e4a7a', '#2a6a9a', '#3a88b8', '#5aa8d0'].map(HX), DIRT = ['#9a7e5a', '#a88a64', '#b4966e', '#c2a47a'].map(HX), FOR = ['#2a4a30', '#325634', '#3a6238', '#446e3e'].map(HX);
+    const MOSS = ['#4e7a3a', '#5a8a40', '#669846', '#76a650'].map(HX), GRAV = ['#bdb8ac', '#cac6ba', '#d6d2c6', '#e4e0d4'].map(HX), STN = ['#8a8680', '#9c988e', '#aca89c', '#bcb8ac'].map(HX), WATER = ['#13355d', '#155b79', '#177777', '#349381','#4ab799','#84dbb8','#9be6cd'].map(HX), DIRT = ['#9a7e5a', '#a88a64', '#b4966e', '#c2a47a'].map(HX), FOR = ['#2a4a30', '#325634', '#3a6238', '#446e3e'].map(HX);
     const paving = (x, y, ox, oy) => { const ry = Math.floor((y - oy) / 12), yy = (y - oy) % 12; const off = (ry * 37) % 24; const sx = x - ox + off; let i0 = 0, acc = 0, wv = 0; // ancho de piedras variable por fila
       for (let k = 0; k < 60; k++) { wv = 16 + Math.floor(hash(ry, k) * 14); if (acc + wv > sx) { i0 = k; break; } acc += wv; } const xx = sx - acc; if (yy === 0 || xx === 0) return HX('#6a665e'); const base = STN[1 + Math.floor(hash(ry, i0 + 99) * 3) % 3]; if (yy === 1 || xx === 1) return mix(base, [255, 255, 255], .25); if (yy === 11 || xx === wv - 1) return mix(base, [40, 30, 40], .25); return hash(x, y) > .96 ? mix(base, [60, 60, 60], .15) : base; };
     for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) { const i = y * TW + x, b = bay(x, y), n = hash(x >> 2, y >> 2), n1 = hash(x, y); let c; const L = fbm(x * .01, y * .01, 7);
       const pd = ((x - POND.x) / POND.rx) ** 2 + ((y - POND.y) / POND.ry) ** 2 + (fbm(x * .03, y * .03, 2) - .5) * .25;
       if (x < 96 || x > TW - 96 || y < 96) { c = FOR[clamp(Math.floor(1.5 + (L - .5) * 3 + b), 0, 3)]; BL[i] = 1; }
-            else if (pd < 1) { const k = clamp(Math.floor((1 - pd) * 3.2 * -1 + 3.6 + b * .8 + (n - .5)), 0, 3); c = WATER[k]; if (pd > .86) c = mix(WATER[3], [220, 240, 250], .3); BL[i] = inR(x, y, DECK) ? 0 : 1; }
+      else if (pd<1) {
+        const onda = H.vn(x*.036,y*.11,81)*1.8 + hash(x>>3,y>>1)*.8;
+        const k = clamp(Math.floor(pd*4+onda-.6),0,6);
+        c = WATER[hash(x>>3,y)>.96 ? Math.min(6,k+2) : k];
+        if (pd>.965) c=WATER[n1>.2 ? 6 : 4];
+        BL[i] = inR(x,y,DECK) ? 0 : 1;
+      }
       else if (pd < 1.16) { const rock = fbm(x * .12, y * .12, 5); c = STN[clamp(Math.floor(rock * 4 + b * .6 - .4), 0, 3)]; if (rock < .4) c = MOSS[1]; BL[i] = rock > .45 && !inR(x, y, DECK) ? 1 : 0; }
       else if (inR(x, y, STREET) || inR(x, y, SANDO) || inR(x, y, PLAZA)) c = paving(x, y, 0, 0);
-      else if (inR(x, y, LANE) || inR(x, y, LANE2)) { c = DIRT[clamp(Math.floor(1.5 + (n - .5) * 2 + b * .8), 0, 3)]; if (n1 > .97) c = DIRT[0]; }
+      else if (inR(x, y, LANE) || inR(x, y, LANE2)) { c = DIRT[clamp(Math.floor(1.5 + (n - .5) * 2 + b * .8), 0, 3)]; if (n1 > .97) c = DIRT[0];
+        const L = y<640 ? LANE : LANE2;
+        if (Math.min(x-L[0],L[2]-x,y-L[1],L[3]-y)<H.vn(x*.091,y*.091,23)*8) c=MOSS[1+(n>.55 ? 1 : 0)];
+      }
       else if (y < 500) { // grava rastrillada del recinto
         const wave = Math.sin(x * .045) * 2; const line = ((y + wave) % 7 + 7) % 7; c = GRAV[line < 1 ? 0 : line < 2 ? 1 : clamp(Math.floor(2 + (n - .5) + b * .6), 1, 3)]; if (n1 > .985) c = GRAV[0]; }
       else { c = MOSS[clamp(Math.floor(1.5 + (L - .5) * 3 + (n - .5) * 1.2 + b * .9), 0, 3)]; if (n1 > .985) c = MOSS[3]; if (n1 < .006) c = [[255, 250, 240], [250, 200, 220]][(x + y) % 2]; }
@@ -669,7 +687,7 @@
     place(ART.bench(), 760, 640);
     const cat = place(ART.cat(), 762, 630, { cat: 1 });
     // estanque: puente rojo, sauce y faroles de nieve
-    place(ART.bridge(0), 1020, DECK[1] - 2); place(ART.bridge(1), 1020, DECK[3] + 2); place(willow(1), 1150, 690, { k: 'tree', kind: 'willow', amp: 2.2 }); blockC(1150, 684, 10);
+    place(ART.bridge(0), 1020, DECK[1] - 2, { arco: 1 }); place(ART.bridge(1), 1020, DECK[3] + 2, { arco: 1 }); place(willow(1), 1150, 690, { k: 'tree', kind: 'willow', amp: 2.2 }); blockC(1150, 684, 10);
     [[884, 840], [1160, 840], [900, 680]].forEach(([x, y]) => { place(ART.ishidoro(), x, y, { lamp: 1 }); blockC(x, y - 4, 13); });
     // calle de machiya
     const houses = [[450, 760, '#2e4a8a', 'Posada del Grulla', 0, 1], [450, 980, '#3a3a3a', 'Herrería Tetsu', 1, 1], [830, 760, '#c8302e', 'Dulces de Sachi', 2, 0], [830, 980, '#5a3a7a', 'Casa de té', 3, 0]];
@@ -704,14 +722,67 @@
     const KOI = Array.from({ length: 8 }, (_, i) => ({ a: rnd(0, 6.28), s: rnd(.15, .35) * (i % 2 ? 1 : -1), r: rnd(.3, .8), c: [['#ff7a2a', '#fff4e0'], ['#f4f0e8', '#e83a2a'], ['#ffb02a', '#ffffff'], ['#e83a2a', '#1a1a1a']][i % 4] }));
     const smoke = []; let bellSwing = 0;
     // ---------------------------------------------------------------- ensamblar
+    H.ambientar('gion',D,TW,TH,O);
     const ground = document.createElement('canvas'); ground.width = TW; ground.height = TH; ground.getContext('2d').putImageData(new ImageData(D, TW, TH), 0, 0);
     const mm = document.createElement('canvas'); mm.width = TW / 8; mm.height = TH / 8; const mg = mm.getContext('2d'); mg.imageSmoothingEnabled = true; mg.drawImage(ground, 0, 0, mm.width, mm.height); mg.fillStyle = '#3a4258'; [[430, 150, 850, 262], [925, 220, 1015, 300], [230, 250, 370, 300], [344, 690, 556, 760], [344, 910, 556, 980], [724, 690, 936, 760], [724, 910, 936, 980]].forEach(([a, b, c, d]) => mg.fillRect(a / 8, b / 8, (c - a) / 8, (d - b) / 8));
-    O.sort((a, b) => a.y - b.y); const BK = 64, buckets = Array.from({ length: Math.ceil(TH / BK) + 8 }, () => []); O.forEach(o => buckets[clamp(Math.floor(o.y / BK), 0, buckets.length - 1)].push(o)); let maxH = 0; O.forEach(o => maxH = Math.max(maxH, o.spr.h));
+    O.sort((a, b) => a.y - b.y); const BK = 64, buckets = Array.from({ length: Math.ceil(TH / BK) + 8 }, () => []); O.forEach(o => { if (!o.arco) buckets[clamp(Math.floor(o.y / BK), 0, buckets.length - 1)].push(o); }); let maxH = 0; O.forEach(o => maxH = Math.max(maxH, o.spr.h));
     O.forEach(o => { if (o.flip) { const c2 = document.createElement('canvas'); c2.width = o.spr.w; c2.height = o.spr.h; const g2 = c2.getContext('2d'); g2.translate(o.spr.w, 0); g2.scale(-1, 1); g2.drawImage(o.spr.cv, 0, 0); o.spr = Object.assign({}, o.spr, { cv: c2 }); } });
     const blocked = (x, y) => { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= TW || y >= TH) return true; if (BL[y * TW + x]) return true; for (const a of AC) if (Math.abs(a.x - x) < 9 && Math.abs(a.y - y) < 5) return true; return false; };
     const nearHouse = (x, y) => SH.find(h => Math.abs(h.x - x) < 40 && y > h.y - 4 && y < h.y + 26);
-    const lift = (x, y) => inR(x, y, DECK) ? Math.sin(clamp((x - 1020 + 155) / 310, 0, 1) * Math.PI) * 30 : 0;
-    const scene = { id: 'gion', lift, zoom: 360, name: 'Gion', kanji: '祇園', sub: 'Ciudad del templo', w: TW, h: TH, ground, mini: mm, miniK: 8, buckets, BK, maxH, blocked, light: 'rgba(255,220,160,.12)',
+    // El tablero curvo mantiene la altura de los pies durante el giro. Las
+    // tablas pivotan sobre sus extremos y cada poste sigue de pie en su apoyo.
+    const largo = DECK[2]-DECK[0], fondo = DECK[3]-DECK[1];
+    const altura = x => Math.sin(clamp(x/largo,0,1)*Math.PI)*30;
+    const lift = (x,y) => inR(x,y,DECK) ? altura(x-DECK[0]) : 0;
+    const tablas = mkSpr(largo,fondo,p => {
+      const cedro = ['#351c37','#663138','#964032','#b75931','#d47b3e','#eeaa56','#ffce6b'].map(HX);
+      for (let i=0;i<largo;i++) for (let j=0;j<fondo;j++) {
+        const luz = hash(i>>3,1)*1.6 + hash(i,j>>3)*.8;
+        const v = i%8===0 ? 0 : i%8===1 ? 5 : 2+Math.floor(luz);
+        const k = j<3 || j>fondo-3 ? 1 : j<9 ? v-1 : v;
+        p.set(i,j,cedro[Math.max(0,k)]);
+        if (i%8===4 && (j===5 || j===fondo-5)) p.set(i,j,cedro[0]);
+      }
+    },{outline:false}).cv;
+    const poste = mkSpr(9,26,p => {
+      p.rr(2,6,5,19,1,RED); p.rr(1,21,7,4,0,DK);
+      p.rr(1,6,7,3,0,GOLD); p.ell(4,4,3,3,GOLD); p.set(3,3,[255,239,130]);
+    },{k:.6}).cv;
+    const puente = (g,cam,W,Hh,Vx,Vy) => {
+      const u=DECK[0]-cam.x, v=DECK[1]-cam.y;
+      if (u>W || u+largo<0 || v>Hh+52 || v+fondo<0) return;
+      const x0=Vx(u,v), y0=Vy(u,v);
+      const ax=Vx(u+1,v)-x0, ay=Vy(u+1,v)-y0, bx=Vx(u,v+1)-x0, by=Vy(u,v+1)-y0;
+      g.save();
+      const lado = (x,y,h=0) => g.setTransform(1,0,0,1,Math.round(x0+x*ax+y*bx),Math.round(y0+x*ay+y*by-h));
+      const seccion = (x,y,h=0) => {
+        const a=altura(x), pendiente=(altura(x+11)-a)/11;
+        g.setTransform(ax,ay-pendiente,bx,by,x0+x*ax+y*bx,y0+x*ay+y*by-a-h);
+      };
+      for (const x of [69,154,239]) for (const y of [0,fondo]) {
+        lado(x,y,altura(x));
+        g.fillStyle='#441832'; g.fillRect(-4,0,8,altura(x)+2);
+        g.fillStyle='#aa3523'; g.fillRect(-3,0,3,altura(x));
+      }
+      for (let x=0;x<largo;x+=11) {
+        seccion(x,0);
+        g.drawImage(tablas,x,0,11,fondo,0,0,11,fondo);
+      }
+      for (const y of [0,fondo-1]) {
+        for (let x=0;x<largo;x+=11) {
+          seccion(x,y); g.fillStyle='#53152b'; g.fillRect(0,-1,11,3);
+          seccion(x,y,13); g.fillStyle='#891527'; g.fillRect(0,-2,11,4);
+          g.fillStyle='#ff6740'; g.fillRect(0,-2,11,2);
+        }
+        for (let i=0;i<=12;i++) {
+          const x=largo*i/12;
+          lado(x,y,altura(x));
+          g.drawImage(poste,-4,-23);
+        }
+      }
+      g.restore();
+    };
+    const scene = { id: 'gion', lift, puente, zoom: 360, name: 'Gion', kanji: '祇園', sub: 'Ciudad del templo', w: TW, h: TH, ground, mini: mm, miniK: 8, buckets, BK, maxH, blocked, light: 'rgba(255,220,160,.12)',
       start: { x: 640, y: TH - 70 }, exitTo: { x: 640, y: TH }, leafCol: { sakura: ['#ffd0e0', '#f8a8c8', '#ffffff'], momiji: ['#e85030', '#f08a30'], broad: ['#7ab84e'], willow: ['#9ad060'] },
       marks: [{ x: 640, y: 240, k: 'templo' }, { x: 450, y: 980, k: 'ciudad' }, { x: 830, y: 760, k: 'ciudad' }, { x: 640, y: TH - 20, k: 'aldea' }],
       regionAt: (x, y) => ({ name: y < 520 ? 'Templo de Gion' : x > 900 && y < 900 ? 'Estanque de los koi' : y < 660 ? 'Plaza del cerezo' : 'Calle de las machiya' }),

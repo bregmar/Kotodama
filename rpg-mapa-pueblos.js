@@ -65,6 +65,7 @@
     const ground = document.createElement('canvas'); ground.width = TW; ground.height = TH; const gctx = ground.getContext('2d');
     const T = { place, block, unblock, blockC, isFree, scatter, O, BL, WM, D, TW, TH, KT, ART: KT.ART, TX, H, mkSpr, ramp, E, gctx, set: (x, y, c) => { if (x < 0 || y < 0 || x >= TW || y >= TH) return; const q = ((y | 0) * TW + (x | 0)) * 4; D[q] = c[0]; D[q + 1] = c[1]; D[q + 2] = c[2]; } };
     if (S.build) S.build(T);
+    H.ambientar(S.id,D,TW,TH,O);
     gctx.putImageData(new ImageData(D, TW, TH), 0, 0); if (S.paintOver) S.paintOver(gctx, T);
     // gente
     const LOOK = KT.LOOK; const AC2 = (S.npcs || []).map(n => Object.assign({ fr: KT.npcFrames(n.look in LOOK ? n.look : 'nino'), face: -1, t: rnd(0, 3), tx: n.x, ty: n.y, hx: n.x, hy: n.y, wt: rnd(1, 4), talking: 0 }, n));
@@ -117,7 +118,7 @@
         if (S.update) S.update(dt, T2, hero, PT, scene); },
       drawUnder(g, cam, T2, W, Hh) { KOI.forEach(k => { k.a += k.s * .016; const x = k.x + Math.cos(k.a) * k.rx * k.r * .85, y = k.y + Math.sin(k.a * 1.3) * k.ry * k.r * .75; if (!WM[(y | 0) * TW + (x | 0)]) return; const sx = Math.round(x - cam.x), sy = Math.round(y - cam.y); const dir = Math.sign(-Math.sin(k.a) * k.s) || 1; const w = Math.round(Math.sin(T2 * 9 + k.r * 10)); g.globalAlpha = .85; g.fillStyle = k.c[0]; g.fillRect(sx - 3, sy, 7, 2); g.fillRect(sx - 1, sy - 1, 4, 1); g.fillStyle = k.c[1]; g.fillRect(sx + (dir > 0 ? 1 : -2), sy, 2, 1); g.fillStyle = k.c[0]; g.fillRect(sx - dir * 5, sy + w, 2, 2); g.globalAlpha = 1; });
         if (S.under) S.under(g, cam, T2, W, Hh, scene); },
-      drawOver(g, cam, T2, W, Hh, wind, Vx, Vy, z) { for (const s of smoke) { const k = s.t / (s.t + s.life); const x = s.x + Math.sin(s.t * 1.4 + s.x) * 4 + s.t * wind * 6, y = s.y + s.vy * s.t; g.fillStyle = `rgba(${s.c},${(1 - k) * s.a})`; const r2 = Math.round((1 + k * 4) * s.big); if (!s.altura) g.fillRect(Math.round(x - cam.x - r2 / 2), Math.round(y - cam.y), r2, r2);
+      drawOver(g, cam, T2, W, Hh, wind, Vx, Vy, z, px, py) { for (const s of smoke) { const k = s.t / (s.t + s.life); const x = s.x + Math.sin(s.t * 1.4 + s.x) * 4 + s.t * wind * 6, y = s.y + s.vy * s.t; g.fillStyle = `rgba(${s.c},${(1 - k) * s.a})`; const r2 = Math.round((1 + k * 4) * s.big); if (!s.altura) g.fillRect(Math.round(x - cam.x - r2 / 2), Math.round(y - cam.y), r2, r2);
           else {
             // El humo de la forja sube en vertical desde la cumbrera, incluso de perfil.
             g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
@@ -129,7 +130,7 @@
         for (const s of sparks) { g.fillStyle = s.c; g.fillRect(Math.round(s.x - cam.x), Math.round(s.y - cam.y), 1, 1); }
         if (S.strings) {
           g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
-          S.strings.forEach(st => drawString(g, cam, T2, wind, st, W, Hh, Vx, Vy, z));
+          S.strings.forEach(st => drawString(g, cam, T2, wind, st, W, Hh, Vx, Vy, z, px, py));
           g.restore();
         }
         if (S.over) S.over(g, cam, T2, W, Hh, wind, scene); },
@@ -137,13 +138,40 @@
       onEnter() { SX.enter(); if (S.onEnter) S.onEnter(scene); }, scare
     };
     // cuerdas con farolitos (chōchin) que cuelgan sobre la calle y se mecen
-    const drawString = (g, cam, T2, wind, st, W, Hh, Vx, Vy, z) => { const [x0, y0, x1, y1, h = 68, n = 7, cols] = st; if (Math.max(x0, x1) < cam.x - 20 || Math.min(x0, x1) > cam.x + W + 20 || Math.min(y0, y1) - h - 30 > cam.y + Hh || Math.max(y0, y1) + h + 30 < cam.y) return;
+    // Cada chōchin comparte la misma textura de papel y halo en las cuatro vistas.
+    const faroles = new Map();
+    const farol = color => {
+      if (faroles.has(color)) return faroles.get(color);
+      const cv=document.createElement('canvas'); cv.width=cv.height=46;
+      const c=cv.getContext('2d'), halo=c.createRadialGradient(23,23,0,23,23,23);
+      halo.addColorStop(0,'#ff8c21cf'); halo.addColorStop(.37,'#ff6a2249'); halo.addColorStop(1,'#ff440000');
+      c.fillStyle=halo; c.fillRect(0,0,46,46);
+      c.fillStyle='#321732'; c.fillRect(20,16,6,14); c.fillRect(18,19,10,8);
+      c.fillStyle=color; c.fillRect(20,18,6,10); c.fillRect(19,19,8,8);
+      c.fillStyle=color==='#e8402e' ? '#ff9834' : '#fff7ae'; c.fillRect(20,19,5,7);
+      c.fillStyle='#fff3ae'; c.fillRect(21,20,2,5);
+      c.fillStyle='#90272f88'; for (let j=20;j<27;j+=3) c.fillRect(19,j,8,1);
+      c.fillStyle='#fea42d'; c.fillRect(22,30,2,3);
+      faroles.set(color,cv);
+      return cv;
+    };
+    const drawString = (g, cam, T2, wind, st, W, Hh, Vx, Vy, z, px, py) => { const [x0, y0, x1, y1, h = 68, n = 7, cols] = st; if (Math.max(x0, x1) < cam.x - 20 || Math.min(x0, x1) > cam.x + W + 20 || Math.min(y0, y1) - h - 30 > cam.y + Hh || Math.max(y0, y1) + h + 30 < cam.y) return;
       const sag = 14 + Math.sin(T2 * 1.3 + x0) * 1.5; const ax = Vx(x0 - cam.x, y0 - cam.y), ay = Vy(x0 - cam.x, y0 - cam.y);
       const bx = Vx(x1 - cam.x, y1 - cam.y), by = Vy(x1 - cam.x, y1 - cam.y);
       const pt = t => [ax + (bx - ax) * t, ay + (by - ay) * t - (h - Math.sin(t * Math.PI) * sag) * z];
-      g.fillStyle = '#2a2030'; for (let i = 0; i <= 60; i++) { const [x, y] = pt(i / 60); g.fillRect(Math.round(x), Math.round(y), 1, 1); }
+      const distancia = (x,y) => Math.max(Math.abs(x-px)-15, Math.abs(y-py+35)-25);
+      const nudos = Math.ceil(Math.max(Math.abs(bx-ax), Math.abs(by-ay))+sag*4);
+      g.fillStyle='#32182d';
+      for (let i=0;i<=nudos;i++) {
+        const [x,y]=pt(i/nudos);
+        if (distancia(x,y)>1) g.fillRect(Math.round(x),Math.round(y),1,1);
+      }
       for (let k = 1; k < n; k++) { const t = k / n; const [x, y] = pt(t); const sw = Math.round(Math.sin(T2 * 2 + k + x0 * .1) * (wind * .8)); const X = Math.round(x + sw), Y = Math.round(y); const c = (cols || ['#e8402e', '#f6e8c8'])[k % (cols || [0, 0]).length];
-        g.fillStyle = 'rgba(255,200,120,.16)'; g.fillRect(X - 5, Y - 1, 11, 11); g.fillStyle = '#2a2030'; g.fillRect(X - 2, Y, 5, 1); g.fillRect(X - 2, Y + 9, 5, 1); g.fillStyle = c; g.fillRect(X - 3, Y + 1, 7, 8); g.fillStyle = 'rgba(255,255,230,.55)'; g.fillRect(X - 2, Y + 2, 2, 5); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(X + 2, Y + 2, 1, 6); g.fillRect(X - 3, Y + 4, 7, 1); } };
+        g.globalAlpha=clamp(.17+distancia(X,Y+6)*.06,.17,1);
+        g.drawImage(farol(c),X-23,Y-16);
+        g.globalAlpha=1;
+      }
+    };
     return scene;
   };
 
@@ -211,7 +239,37 @@
         p.rr(16, 88, w - 32, h - 92, 0, PLAST); for (let x = 16; x < w - 16; x += 36) p.rr(x, 88, 6, h - 92, 0, WOOD); p.rr(16, 88, w - 32, 6, 0, WOOD[1], { flat: 1 }); p.rr(16, h - 20, w - 32, 14, 0, WOOD[1], { flat: 1 });
         // engawa (veranda) y puertas de papel
         p.rr(10, h - 14, w - 20, 10, 0, WOOD); for (let x = 12; x < w - 12; x += 5) p.line(x, h - 13, x, h - 6, WOOD[2]);
-        for (let k = 0; k < 4; k++) { const x0 = 24 + k * 38; if (k === 1) { p.rr(x0, 100, 34, h - 120, 0, DK[1], { flat: 1 }); p.rr(x0 + 2, h - 44, 30, 22, 0, mix(HX('#ffcf7a'), WOOD[2], .55), { flat: 1 }); continue; } for (let y = 100; y < h - 22; y++) for (let x = x0; x < x0 + 34; x++) p.set(x, y, (x - x0) % 8 === 0 || (y - 100) % 9 === 0 ? WOOD[2] : PAPER); }
+        for (let k=0;k<4;k++) {
+          const x0=24+k*38;
+          if (k===1) {
+            p.rr(x0,100,34,50,0,DK[1],{flat:1});
+            for (let j=0;j<4;j++) {
+              p.rr(x0+2,129+j*5,30,4,0,WOOD[j],{flat:1});
+              p.line(x0+2,129+j*5,x0+30,129+j*5,j===3 ? GOLD[3] : WOOD[2]);
+            }
+            continue;
+          }
+          for (let j=0;j<5;j++) for (let i=0;i<4;i++) {
+            const xx=x0+i*8, yy=101+j*9;
+            const luz = clamp(1.1-Math.hypot(k*4+i-(seed%2 ? 11 : 3),j-2.8)*.16,0,1);
+            const papel = mix([152,95,74],[255,236,135],clamp(.46+luz-j*.02,.22,1));
+            const c = mix(papel,[75,39,63],j===0 ? .49 : j===4 ? .31 : .07);
+            p.rr(xx,yy,8,9,0,WOOD[0],{flat:1}); p.rr(xx+1,yy,7,8,0,c,{flat:1});
+            p.line(xx+1,yy,xx+7,yy,mix(c,WOOD[1],.29));
+          }
+          p.rr(x0-2,145,37,6,0,WOOD); p.line(x0,145,x0+34,145,GOLD[3]);
+        }
+        // Rastreles a la sombra del alero y un pequeño macetero de barro.
+        for (let x=20;x<181;x+=11) {
+          p.rr(x,94,6,7,0,DK[1],{flat:1}); p.rr(x,97,5,3,0,WOOD);
+        }
+        const maceta = seed%2 ? 152 : 36;
+        p.rr(maceta-6,148,13,11,3,ramp('#9b4833')); p.rr(maceta-8,146,17,4,1,ramp('#bd6539'));
+        for (let j=0;j<9;j++) {
+          const x = maceta+Math.sin(j*2)*11, y = 136+r()*9;
+          p.line(maceta,146,x,y,HX('#24594b'),3); p.line(maceta,144,x,y-2,HX('#829838'),2);
+          if (j%2) p.ell(x,y-2,2.8,2.3,ramp(seed%3 ? '#ed4963' : '#f9cb47'));
+        }
         if (o.noren) { const NR = ramp(o.noren); for (let i = 0; i < 3; i++) p.rr(64 + i * 11, 98, 10, 22, 0, NR); p.ell(80, 108, 4, 4, [240, 236, 226], { flat: 1 }); }
         thatchRoof(p, cx, 8, w + 6, 86);
         // humo por la ventanita del techo y faroles
@@ -235,16 +293,59 @@
         p.rr(cx - 26, 78, 52, 16, 1, WOOD); p.rr(cx - 23, 81, 46, 10, 0, mix(WOOD[3], GOLD[3], .3), { flat: 1 }); [[cx - 14, 0], [cx + 6, 1]].forEach(([x]) => { p.rr(x, 82, 8, 8, 0, DK[0], { flat: 1 }); p.rr(x + 2, 84, 4, 4, 0, mix(WOOD[3], GOLD[3], .3), { flat: 1 }); }); }, { k: .6 }); },
       yunque() { return mkSpr(34, 26, (p) => { p.rr(10, 14, 14, 10, 1, ramp('#6a4a3a')); p.poly([[2, 6], [30, 6], [30, 12], [22, 14], [12, 14], [4, 11]], ramp('#5a5a66')); p.line(4, 6, 29, 6, HX('#b8bcc8')); }, { k: .6 }); },
       // molino de agua: cuerpo fijo + rueda con 4 cuadros
-      molino() { const w = 140, h = 150; return mkSpr(w, h, (p) => { p.rr(30, 60, 100, 86, 0, PLAST); for (let x = 30; x < 130; x += 25) p.rr(x, 60, 5, 86, 0, WOOD); p.rr(56, 96, 28, 50, 0, DK[1], { flat: 1 }); thatchRoof(p, 80, 6, 120, 62); }, { k: .6 }); },
+      molino() { const w = 140, h = 150; return mkSpr(w, h, (p) => { p.rr(30, 60, 100, 86, 0, PLAST); for (let x = 30; x < 130; x += 25) p.rr(x, 60, 5, 86, 0, WOOD); p.rr(56, 96, 28, 50, 0, DK[1], { flat: 1 });
+        for (const x of [36,88,108]) {
+          p.rr(x,86,18,26,0,WOOD[0],{flat:1});
+          for (let i=0;i<3;i++) for (let j=0;j<3;j++)
+            p.rr(x+2+i*5,88+j*7,4,6,0,[GOLD[2],GOLD[4],GOLD[3]][j],{flat:1});
+        }
+        for (let x=32;x<128;x+=6) p.rr(x,119,5,27,0,WOOD);
+        p.rr(26,72,106,7,0,WOOD);
+        p.rr(56,96,28,50,0,DK[1],{flat:1});
+        for (let i=0;i<3;i++) p.rr(57+i*9,95,8,22,0,ramp('#8d2a36'));
+        p.ell(70,105,5,5,PAPER,{flat:1}); p.ell(72,104,3,3,RED[1],{flat:1});
+        thatchRoof(p, 80, 6, 120, 62); }, { k: .6 }); },
       rueda(ph) { const S2 = 76; return mkSpr(S2, S2, (p) => { const c = S2 / 2, R2 = 34, W2 = ramp('#7a5434'); for (let a = 0; a < 6.28; a += .02) { p.set(c + Math.cos(a) * R2, c + Math.sin(a) * R2, W2[2]); p.set(c + Math.cos(a) * (R2 - 1), c + Math.sin(a) * (R2 - 1), W2[3]); p.set(c + Math.cos(a) * (R2 - 6), c + Math.sin(a) * (R2 - 6), W2[1]); }
         for (let k = 0; k < 12; k++) { const a = ph + k * Math.PI / 6; p.line(c, c, c + Math.cos(a) * (R2 - 1), c + Math.sin(a) * (R2 - 1), W2[2]); const bx = c + Math.cos(a) * R2, by = c + Math.sin(a) * R2; p.rr(bx - 3, by - 3, 6, 6, 1, W2); }
         p.ell(c, c, 6, 6, ramp('#4a3a30')); }, { k: .6, ay: 74 }); },
       // puesto de festival (yatai) con toldo de color y productos
       yatai(seed, col, goods) { const w = 110, h = 110; const R = ramp(col || '#d8402e'), r = sr(seed + 3); return mkSpr(w, h, (p) => { p.rr(10, 62, 90, 40, 2, WOOD); p.rr(10, 62, 90, 6, 0, WOOD[3], { flat: 1 }); [12, 92].forEach(x => p.rr(x, 18, 6, 84, 1, WOOD));
-        // toldo a rayas con flecos
-        for (let x = 4; x < 106; x++) for (let y = 12; y < 34; y++) { const st = Math.floor((x - 4) / 10) % 2; p.set(x, y + Math.round(Math.sin(x * .3) * 0), st ? R[3] : [246, 240, 226]); } p.line(4, 12, 105, 12, R[1]); for (let x = 4; x < 106; x += 10) p.ell(x + 5, 34, 5, 3, x / 10 % 2 ? R : ramp('#f6f0e2'));
-        // cartel de tela
-        p.rr(30, 38, 50, 14, 0, [246, 240, 226], { flat: 1 }); for (let k = 0; k < 3; k++) p.rr(36 + k * 14, 41, 8, 8, 0, R[1], { flat: 1 });
+        // Tela cosida encima del armazón, con luz en los pliegues y flecos.
+        const lienzo = [251,218,148], tinta=[58,27,53], plano={flat:1};
+        for (let k=0;k<10;k++) {
+          const x=5+k*10, base=k%2 ? R[3] : lienzo;
+          for (let i=0;i<10;i++) {
+            const sombra=[.45,.25,.11,.04,0,0,.04,.12,.24,.28][i];
+            for (let j=0;j<22;j++) p.set(x+i,12+j,mix(base,tinta,sombra+j*.008));
+            p.set(x+i,13,mix(base,[255,243,148],.49));
+            p.set(x+i,29,tinta);
+          }
+          p.ell(x+5,33,5,4,R[1],plano); p.ell(x+5,32,4,3,base,plano);
+          p.line(x+3,34,x+7,34,lienzo);
+        }
+        // Tres cortinas con un emblema de flor, abanico o luna.
+        for (let j=0;j<3;j++) {
+          const x=29+j*18;
+          p.rr(x,37,17,15,1,R[1],plano); p.line(x+1,50,x+15,50,lienzo);
+          const u=x+8;
+          if (seed%3===0) {
+            for (let a=0;a<5;a++) p.ell(u+Math.sin(a*1.257)*3,44-Math.cos(a*1.257)*3,2,2,lienzo,plano);
+            p.ell(u,44,1.7,1.7,R[3],plano);
+          } else if (seed%3===1) {
+            for (let i=-2;i<=2;i++) p.line(u,48,u+i*2,40+Math.abs(i),lienzo);
+          } else {
+            p.ell(u,44,5,5,lienzo,plano); p.ell(u+2,42,3.5,3.5,R[1],plano);
+          }
+        }
+        // Listones y dos riostras en el frontal del puesto.
+        for (let x=13;x<97;x+=7) {
+          p.rr(x,69,6,31,0,WOOD[1+(r()>.4 ? 1 : 0)],plano); p.line(x,70,x,97,WOOD[3]);
+        }
+        for (const x of [13,92]) {
+          p.line(x,93,x+(x<20 ? 24 : -24),70,WOOD[0],4);
+          p.line(x,91,x+(x<20 ? 24 : -24),68,WOOD[3],2);
+        }
+        p.rr(10,96,90,6,0,DK[1],plano); p.line(11,95,99,95,GOLD[2],2);
         // productos
         const g = goods || 'dango'; for (let k = 0; k < 7; k++) { const x = 18 + k * 11; if (g === 'dango') { p.line(x + 3, 54, x + 3, 66, HX('#c8a060')); [[245, 170, 190], [250, 250, 240], [150, 200, 120]].forEach((c, j) => p.ell(x + 3, 56 + j * 3.5, 2.8, 2.6, ramp(c))); } else if (g === 'masks') { const M = ramp(['#ffffff', '#e8402e', '#f6c84a', '#4a8ad8'][k % 4]); p.ell(x + 4, 56, 4.5, 5, M); p.set(x + 2, 55, [30, 20, 30]); p.set(x + 5, 55, [30, 20, 30]); } else if (g === 'fish') { p.ell(x + 4, 60, 4.5, 2.5, ramp('#e8a04a')); p.line(x + 2, 60, x + 6, 60, HX('#8a4a2a')); } else if (g === 'fans') { p.poly([[x, 64], [x + 9, 64], [x + 4.5, 54]], ramp(['#e8402e', '#4a8ad8', '#f6c84a'][k % 3])); } else if (g === 'goldfish') { p.rr(x, 54, 10, 10, 2, ramp('#8ad0f0')); p.ell(x + 5, 59, 2, 1.5, ramp('#ff6a2a')); } else if (g === 'senbei') { p.ell(x + 4, 60, 4, 4, ramp('#c88a4a')); p.set(x + 3, 59, [90, 50, 30]); } else if (g === 'ningyo') { p.ell(x + 4, 54, 3, 3, ramp('#f6d6c0')); p.rr(x + 1, 57, 7, 8, 2, ramp(['#e8402e', '#4a6ad8', '#8a4ac8'][k % 3])); } }
         // farolitos a los lados
@@ -434,7 +535,8 @@
       return hierba[clamp(Math.floor(luz + hash(x>>1, y>>1) - .2), 0, 6)];
     };
     const calle = (x,y,borde) => {
-      const d = borde - 5*vn(x*.08, y*.08, 19);
+      const d = borde - 11*vn(x*.036, y*.04, 19) - 3.2*vn(x*.14,y*.19,61);
+      if (d<3 && hash(x>>1,y>>1)>.76) return hierba[2+Math.floor(hash(x,y)*4)];
       if (d < 0) return prado(x,y);
       const luz = vn(x*.024, y*.044, 4)*2.6 + hash(x>>2, y>>1) + Math.min(2,d*.09);
       return tierra[Math.floor(luz)];
@@ -494,6 +596,26 @@
               tinta(x,y,roca[Math.max(0,t-(h>.73 ? 1 : 0))]);
             } else tinta(x,y,d<4 ? agua[1] : hierba[1],.86);
           }
+        }
+      }
+      {
+        const r=sr(5437);
+        // Matas en las lindes del camino de tierra y las terrazas de arroz.
+        const linde = (x,y) => {
+          const u=x+r()*7-3, v=y+r()*7-3;
+          if (WM[(v|0)*TW+(u|0)] || BL[(v|0)*TW+(u|0)]) return;
+          mancha(u,v,6,3,azul,.41);
+          for (let j=0;j<6;j++) {
+            const X=u+r()*9-4, Y=v+r()*4, h=2+(r()*5|0);
+            for (let n=0;n<h;n++) tinta(X+(n>>1),Y-n,hierba[n<h-2 ? 1 : 4+j%3]);
+            if (r()>.8) tinta(X+(h>>1),Y-h,oro);
+          }
+        };
+        for (const s of [-1,1]) for (let y=538;y<1173;y+=3+r()*7) {
+          if (Math.abs(y-780)>39) linde(600+s*(35+r()*10),y);
+        }
+        for (const s of [-1,1]) for (let x=130;x<1160;x+=4+r()*9) {
+          if (Math.abs(x-600)>39 && Math.abs(x-rio(780))>78) linde(x,780+s*(35+r()*7));
         }
       }
       // Adoquines erosionados, pequeños cantos y mechones a ambos lados de la vereda.
