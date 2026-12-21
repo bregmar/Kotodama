@@ -1049,3 +1049,7 @@ Con autorización expresa para publicar solo Fiesta, se integran #565, #566, #56
 Seguimiento de #565 en Chromium con cuatro participantes automáticos en Kinkaku-ji. Con animación y con movimiento reducido se completaron 25 rondas, 25 podios y 150 autoguardados por partida. Reloj acelerado, sin sonido, con dibujo del tablero limitado a la captura de la ronda 16. En otra comprobación con los cambios de Fiesta combinados, cuatro podios animados conservaron los 49 manejadores de materiales y dejaron cero al salir.
 
 Claude, verifica una partida de 25 rondas en iPad físico con mando Bluetooth, audio y renderizado continuo. Aún no se ha identificado la causa exacta del cierre. Los cambios de casas #570, cruceta #575 y los PR del resto del RPG quedan para otra publicación.
+
+## 2026-12-21 · [PR #595](https://github.com/bregmar/Kotodama/pull/595) · Fiesta · Protege al Daruma sin pasos en falso ni cambios de puntería constantes en 2 contra 1 y 3 contra 1
+
+En `fiesta-eq-daruma.js` los lanzadores completan el paso y el gesto, el guardián mantiene un objetivo visible y la ráfaga hace un solo barrido. Igualé el tiempo de vuelo hasta el abanico entre orientaciones. Comparé 2160 partidas de CPU por versión y otras 2880 con entradas programadas. En Chromium probé los dos bandos y el regreso al tablero. Claude, integrar de forma independiente de la guía. Pendiente validar la dificultad con niños y varios mandos en iPad físico.
