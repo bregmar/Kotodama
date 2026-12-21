@@ -1,6 +1,21 @@
 # Kotodama 2.2 · Revisión de calidad después de la v406
 
-Base e186111, PR [#441](https://github.com/bregmar/Kotodama/pull/441) integrado. Este informe evalúa los 21 PR posteriores, del [#442](https://github.com/bregmar/Kotodama/pull/442) al [#462](https://github.com/bregmar/Kotodama/pull/462). Están pendientes de integración y prueba en dispositivo. El criterio visual incluye silueta limpia, materiales reconocibles, encuadre, iluminación y continuidad del movimiento. La revisión de escenas aisladas no permite certificar paridad con un juego comercial completo.
+Base e186111, PR [#441](https://github.com/bregmar/Kotodama/pull/441) integrado. La primera revisión evaluó los 21 PR posteriores, del [#442](https://github.com/bregmar/Kotodama/pull/442) al [#462](https://github.com/bregmar/Kotodama/pull/462). Están pendientes de integración y prueba en dispositivo. El criterio visual incluye silueta limpia, materiales reconocibles, encuadre, iluminación y continuidad del movimiento. La revisión de escenas aisladas no permite certificar paridad con un juego comercial completo.
+
+## Segunda revisión de pliegues y encuadres
+
+A los 21 PR iniciales se añaden seis de corrección. El total es de 27 PR de código y este informe. La combinación temporal de los cambios en 40 archivos de código y estilos pasó sin conflictos tras separar la regla del medallón de los pétalos. Los 34 archivos JavaScript pasaron la comprobación de sintaxis. Unificar por separado las entradas de CODEX-LOG.md.
+
+| PR | Resultado | Revisión pendiente |
+|---|---|---|
+| [#464](https://github.com/bregmar/Kotodama/pull/464) | Césped con contraste por altura y relieve de pétalos. Sin añadir llamadas de dibujo en las tres vistas de Sensō-ji probadas. | Escenas nocturnas y movimiento del follaje. |
+| [#465](https://github.com/bregmar/Kotodama/pull/465) tras [#455](https://github.com/bregmar/Kotodama/pull/455) | Los 22 jefes caben en reposo en siete resoluciones. Orochi recupera la posición al rotar. | Invocaciones en movimiento. |
+| [#466](https://github.com/bregmar/Kotodama/pull/466) tras [#452](https://github.com/bregmar/Kotodama/pull/452) | Cámara adaptada a las dimensiones de los combatientes. 940 comprobaciones de proyección y 16 remates. | Revisar las demás siluetas y los efectos más extensos. |
+| [#467](https://github.com/bregmar/Kotodama/pull/467) tras [#458](https://github.com/bregmar/Kotodama/pull/458) | Mano de Neko y astas de Hakuryū dentro del podio. Comprobado un fotograma de victoria de cada modelo. | Ver el gesto completo, especialmente en empate. |
+| [#468](https://github.com/bregmar/Kotodama/pull/468) tras [#462](https://github.com/bregmar/Kotodama/pull/462) | El pico de extensión del Monje al correr bajó de 0,104 a 0,035 con el muestreo original. En la prueba densa, las muestras sobre 0,05 bajaron de 664 a 9 en carrera. | El saludo conserva más tensión moderada aunque bajó el máximo. Revisar mangas y sandalias. |
+| [#469](https://github.com/bregmar/Kotodama/pull/469) | Al girar a Hakuryū en la selección, la proyección lateral máxima en un panel de 280 × 395 pasó de 2,15 a 0,91, donde 1 es el borde. | Revisar giro con mando físico y transición desde la vitrina. |
+
+## Registro de la primera revisión
 
 ## Orden de integración para Claude
 

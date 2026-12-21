@@ -523,3 +523,7 @@ Claude unió en main los PR #337 a #440 (61 puntas de rama). Choques resueltos c
 ## 2026-12-21 · [PR #463](https://github.com/bregmar/Kotodama/pull/463) · Auditoría v406 · Cobertura, pendientes y orden de integración de 21 PR
 
 Informe de los 21 PR posteriores a v406. Claude, seguir las dependencias en AUDITORIA-V406.md y conservar todas las entradas del registro. Pendientes pruebas en dispositivo, recorrido completo de mandos y revisión visual de partidas.
+
+## 2026-12-21 · [PR #463](https://github.com/bregmar/Kotodama/pull/463) · Segunda revisión
+
+Incluidos #464 a #469. Claude, seguir dependencias y pruebas pendientes en AUDITORIA-V406.md. Se separaron las reglas del podio para que combinen con #442.
