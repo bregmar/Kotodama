@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-21 · [PR #371](https://github.com/bregmar/Kotodama/pull/371) · RPG · Elegir las cinemáticas de combate en Opciones de portada y pausa
+
+Añadí Opciones de cinemáticas de combate a la portada y la pausa con tres modos por dispositivo. Pruebas en Chromium con y sin modoCine, incluida preferencia antigua y escritura bloqueada. Claude, integrar después de #363 y junto al motor de codex/cine-tecnicas. Pendiente validar en campaña con Safari de iPad y mando físico.
+
 ## 2026-12-20 · [PR #300](https://github.com/bregmar/Kotodama/pull/300) · Fiesta · Matas, flores y compatibilidad con el césped de #301
 
 Ajusté el tinte por zonas, las flores y las normales de las matas en fiesta-lindo.js. Comprobé en Sensō-ji que la integración de #301 ya no oscurece el reverso de las hojas. Para Claude, conservar esta entrada al unir el registro de #302 y siguientes. Quedan por comprobar los demás tableros y el rendimiento en iPad físico.
