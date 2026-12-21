@@ -147,3 +147,7 @@ Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrad
 ## 2026-12-21 · [PR #400](https://github.com/bregmar/Kotodama/pull/400) · Fiesta · Alinear el aro de Pum-Mochi y señalar el peligro
 
 Pum-Mochi sincroniza diana, aviso y penalización. Prueba aislada en Chromium. Claude, verificar legibilidad con Tanuki y mando en iPad.
+
+## 2026-12-21 · [PR #412](https://github.com/bregmar/Kotodama/pull/412) · Pum-Mochi · Articular la pata de Tanuki y mantener las manos en el mazo
+
+Pum-Mochi. Articulé la pata de Tanuki y apliqué el agarre después del mezclador en fiesta-minis-mochi.js. Probé tres alturas y 423 pasos con los GLB de Tanuki, samurái y Neko. Claude, integrar tras #400 y revisar otros personajes, pantalla de victoria y rendimiento en el iPad. En Neko hay hasta 0,051 unidades de diferencia entre la muñeca y su punto de agarre.
