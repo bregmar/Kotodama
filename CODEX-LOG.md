@@ -143,3 +143,7 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-21 · [PR #399](https://github.com/bregmar/Kotodama/pull/399) · Fiesta · Yukigassen sin aplastamiento y bloqueo preciso sobre el muro
+
+Yukigassen. Quité la compresión del personaje, añadí un escudo de hielo y ajusté la colisión a cada muro. Pasaron 72 pruebas de tiro y defensa en Chromium. Claude, falta validar la cámara de partida y el retorno a la celebración con Tanuki, Hakuryu y mandos en iPad físico. Los GLB no estaban en la copia de pruebas. Persisten avisos WebGL de la base.
