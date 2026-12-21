@@ -472,11 +472,95 @@ G.FZ_SCENE.katsuoji.leaves = [0xe8331c, 0xff6a1a, 0xffb020, 0xd81e1e, 0xf2c12e];
 
 // ======================= CASILLAS ESPECIALES ⭐ (algo pasa en el tablero) =======================
 const V3 = (x, y, z) => new (T().Vector3)(x, y, z);
+// Una sola malla instanciada por viaje. El avance del recorrido dirige toda la coreografía.
+const hito = (st, tipo) => {
+  if (!tipo || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return null;
+  const TH = T(), xyz = [], rgb = [], farol = tipo === 'farol', ave = tipo === 'grulla';
+  const tri = (a,b,c,tinta) => {
+    xyz.push(...a,...b,...c);
+    const col = new TH.Color(tinta);
+    for (let i=0;i<3;i++) rgb.push(col.r,col.g,col.b);
+  };
+  if (farol) {
+    // Papel plegado, aros lacados y borla.
+    const perfil = [[-.65,.06],[-.44,.045],[-.44,.22],[-.36,.22],[-.24,.34],[.24,.34],[.36,.22],[.44,.22],[.44,0]];
+    const tintas = [0xeb3625,0xffdb62,0x602035,0xff8034,0xffe673,0xffa62e,0x782137,0xfac355];
+    const punto = ([y,r],i) => [r*Math.sin(i*Math.PI/4),y,r*Math.cos(i*Math.PI/4)];
+    for (let i=0;i<8;i++) perfil.slice(1).forEach((fila,k)=>{
+      const a=punto(perfil[k],i), b=punto(perfil[k],i+1), c=punto(fila,i), d=punto(fila,i+1);
+      const tinta = k===4 && i%2 ? 0xffbb4b : tintas[k];
+      tri(a,b,c,tinta);
+      if (fila[1]) tri(c,b,d,tinta);
+    });
+  } else if (ave) {
+    const pecho=[.32,0,0], cola=[-.96,.32,0], lomo=[-.12,.2,0], nuca=[.55,.5,0];
+    for (const lado of [-1,1]) {
+      const ala=[-.46,.64,lado*.96], borde=[-.5,.08,lado*.21];
+      tri(pecho,cola,borde,0xf3ad50);
+      tri(pecho,lomo,ala,0xfffce5);
+      tri(ala,lomo,borde,0xffd169);
+      tri(lomo,borde,cola,0xfff6dc);
+    }
+    tri(lomo,pecho,nuca,0xfff9ea);
+    tri(nuca,[.46,.31,0],[.87,.35,0],0xe93c2c);
+  } else {
+    // Arces con nervio central en relieve.
+    const pie=[0,-.21,0];
+    for(let i=-3;i<=3;i++){
+      const punta = (a,r)=>[r*Math.sin(a*.63),r*Math.cos(a*.63)-.1,0];
+      const p=punta(i,.53-Math.abs(i)*.08); p[2]=.12;
+      tri(pie,punta(i-.5,.16),p,i%2?0xffcc3d:0xff7824);
+      tri(pie,p,punta(i+.5,.16),i%2?0xff8315:0xce2422);
+    }
+    tri([-.04,-.12,0],[.04,-.12,0],[0,-.44,0],0xff9536);
+  }
+  const geo = new TH.BufferGeometry();
+  geo.setAttribute('position',new TH.Float32BufferAttribute(xyz,3));
+  geo.setAttribute('color',new TH.Float32BufferAttribute(rgb,3));
+  const mat = new TH.MeshBasicMaterial({vertexColors:true,side:TH.DoubleSide});
+  const mesh = new TH.InstancedMesh(geo,mat,farol?10:ave?7:30), o = new TH.Object3D();
+  mesh.name='fz-hito'; mesh.frustumCulled=false; mesh.visible=false;
+  st.s.add(mesh);
+  return {
+    frame(pos,q){
+      const t=(q-.12)/.76;
+      mesh.visible=t>0 && t<1;
+      if(!mesh.visible) return;
+      mesh.position.copy(pos);
+      for(let i=0;i<mesh.count;i++){
+        const lado=i%2?1:-1, n=i>>1, fase=t*6+i*2.4;
+        const u=Math.max(0,Math.min(1,(t-(i%5)*.06)/.76));
+        const s=Math.min(1,u*6,(1-u)*6);
+        if(farol){
+          o.position.set(lado*(1.9+n*.69+.36*Math.sin(fase)),u*(3+n%3)-.3,2*Math.cos(i*4)+1-u*3);
+          o.rotation.set(.1*Math.sin(fase),fase*.25,.12*Math.cos(fase));
+          o.scale.setScalar(s*(.76+.15*(i%3)));
+        } else if(ave){
+          const batir=Math.sin(fase*2.2);
+          o.position.set((t-.5)*16+2.4-n*1.57,3.65-n*.24+.16*batir,i?lado*(n+1)*.89:0);
+          o.rotation.set(.26*batir,.32,.12*Math.cos(fase));
+          o.scale.set(s,s*(1+.25*batir),s);
+        } else {
+          const arco=Math.sin(u*Math.PI);
+          o.position.set(lado*(1.45+u*(1.7+i%4)),arco*(1.1+i%5*.69),Math.cos(i)*2.3);
+          o.rotation.set(fase*1.2,fase,fase*.7);
+          o.scale.setScalar(s*(.55+i%3*.18));
+        }
+        o.updateMatrix(); mesh.setMatrixAt(i,o.matrix);
+      }
+      mesh.instanceMatrix.needsUpdate=true;
+    },
+    dispose(){st.s.remove(mesh); mesh.dispose(); geo.dispose(); mat.dispose();}
+  };
+};
 // lleva al jugador por una ruta (en barca, teleférico, tina…) y lo deja en la casilla «to»
-const ride = async (A, i, pts, veh, to, ms, seat = .3) => { const S = A.S, st = S.st, o = S.pl[i].obj; pts = [o.position.clone()].concat(pts); if (veh) { veh.traverse(m => { if (m.isMesh) m.castShadow = true; }); st.s.add(veh); }
+const ride = async (A, i, pts, veh, to, ms, seat = .3, tipo) => { const S = A.S, st = S.st, o = S.pl[i].obj; pts = [o.position.clone()].concat(pts); if (veh) { veh.traverse(m => { if (m.isMesh) m.castShadow = true; }); st.s.add(veh); }
   const L = [0]; for (let k = 1; k < pts.length; k++) L.push(L[k - 1] + pts[k].distanceTo(pts[k - 1])); const tot = L[L.length - 1] || 1;
   const at = (u) => { const d = u * tot; let k = 1; while (k < L.length - 1 && L[k] < d) k++; const t = (d - L[k - 1]) / ((L[k] - L[k - 1]) || 1); return [pts[k - 1].clone().lerp(pts[k], t), pts[k].clone().sub(pts[k - 1])]; };
-  await st.tween(ms, (q) => { const [pos, dir] = at(q); const ry = Math.atan2(dir.x, dir.z); if (veh) { veh.position.copy(pos); veh.rotation.y = ry; } o.position.copy(pos); o.position.y += veh ? seat : 0; o.rotation.y = ry; st.look(o.position.clone(), 12, 8); }, (t) => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+  const fx=hito(st,tipo);
+  try {
+    await st.tween(ms, (q) => { const [pos, dir] = at(q); const ry = Math.atan2(dir.x, dir.z); if (veh) { veh.position.copy(pos); veh.rotation.y = ry; } o.position.copy(pos); o.position.y += veh ? seat : 0; o.rotation.y = ry; fx?.frame(o.position,q); st.look(o.position.clone(), 12, 8); }, (t) => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+  } finally { fx?.dispose(); }
   const p = S.pl[i]; p.hist = []; await A.hopTo(i, to, true); p.pos = to; if (veh) { await st.tween(400, (k) => veh.scale.setScalar(1 - k * .95)); st.s.remove(veh); } A.placeAll(); A.focus(i); };
 const nodeOf = (S, pred) => S.nodes.findIndex(pred);
 const loopAt = (S, k) => { let a = S.startAt; for (let j = 0; j < k; j++) a = S.nodes[a].nx[0]; return a; };
@@ -492,12 +576,12 @@ EV.omikuji = async (i, A, n) => { const S = A.S, p = S.pl[i], dar = n.ico === '�
 EV.boat = async (i, A) => { const S = A.S, TH = T(), wl = S.scn.def.wl; const to = loopAt(S, 10);
   await A.banner(`⛵ <b>¡Barca del río Sumida!</b><small>Te subes a una barca que te lleva por el río y el mar hasta cerca del templo</small>`, 1900);
   const b = new TH.Group(); const hull = new TH.Mesh(new TH.BoxGeometry(1.4, .45, 3), M(0x8a5a32, { roughness: .7 })); hull.position.y = .1; b.add(hull); const rim = new TH.Mesh(new TH.BoxGeometry(1.5, .12, 3.1), M(0xd7261e)); rim.position.y = .36; b.add(rim); const roof = new TH.Mesh(new TH.BoxGeometry(1.3, .1, 1.6), M(0x2e3a3a)); roof.position.set(0, 1.9, -.5); b.add(roof); [-.55, .55].forEach(x => { const c = new TH.Mesh(new TH.CylinderGeometry(.05, .05, 1.6, 6), M(0xd7261e)); c.position.set(x, 1.1, -.5); b.add(c); }); const ch = P.chochin(0xd7261e); ch.scale.setScalar(.6); ch.position.set(0, 1.5, 1.2); b.add(ch);
-  const pts = [[23, 2], [23, -8], [22, -20], [10, -24.5], [-4, -24.5], [-14, -21]].map(([x, z]) => V3(x, wl, z)); await ride(A, i, pts, b, to, 6200, .35); A.addF(i, 3); };
+  const pts = [[23, 2], [23, -8], [22, -20], [10, -24.5], [-4, -24.5], [-14, -21]].map(([x, z]) => V3(x, wl, z)); await ride(A, i, pts, b, to, 6200, .35, "farol"); A.addF(i, 3); };
 // teleférico Kachi Kachi: de la orilla del lago a la cima (Chureito)
 EV.ropeway = async (i, A) => { const S = A.S, TH = T(), R0 = S.scn.rope; if (!R0) return; const to = R0.to;
   await A.banner(`🚡 <b>¡Teleférico Kachi Kachi!</b><small>La cabina te sube volando hasta la cima de la montaña</small>`, 1900);
   const cab = new TH.Group(); const bx = new TH.Mesh(new TH.BoxGeometry(1.4, 1.2, 1.4), M(0xffb21a, { roughness: .4 })); bx.position.y = -1.4; cab.add(bx); const win = new TH.Mesh(new TH.BoxGeometry(1.42, .5, 1.2), M(0x9fe0ff, { roughness: .1, metalness: .3 })); win.position.y = -1.2; cab.add(win); const rf = new TH.Mesh(new TH.BoxGeometry(1.5, .15, 1.5), M(0x7a4a26)); rf.position.y = -.75; cab.add(rf); const arm = new TH.Mesh(new TH.CylinderGeometry(.05, .05, .75, 6), M(0x333333)); arm.position.y = -.37; cab.add(arm);
-  await ride(A, i, R0.pts.map(v => v.clone()), cab, to, 6000, -1.95); };
+  await ride(A, i, R0.pts.map(v => v.clone()), cab, to, 6000, -1.95, "grulla"); };
 // tina de madera por el río (Chureito): la corriente te regresa, pero encuentras fichas
 EV.tub = async (i, A) => { const S = A.S, TH = T(), wl = S.scn.def.wl, to = loopAt(S, 2);
   await A.banner(`💦 <b>¡Splash!</b><small>Te subes a una tina de madera y la corriente del río te lleva… ¡y encuentras fichas en el agua!</small>`, 2000);
@@ -508,9 +592,14 @@ EV.roll = async (i, A) => { const S = A.S, st = S.st, TH = T(), p = S.pl[i]; con
   await A.banner(`🔴 <b>¡El darumón de la victoria!</b><small>${p.name} empuja un daruma gigante desde el templo… ¡cuidado abajo!</small>`, 1900);
   const d = P.daruma(); d.scale.setScalar(3.2); const holder = new TH.Group(); holder.add(d); d.position.y = -1.6 * 1.1; const inner = new TH.Group(); inner.add(d); inner.position.y = 1.7; holder.add(inner); holder.traverse(m => { if (m.isMesh) m.castShadow = true; }); st.s.add(holder);
   const P0 = S.pts[path[0]]; holder.position.set(P0.x, P0.y, P0.z); const hit = new Set();
-  for (let k = 1; k < path.length; k++) { const a = S.pts[path[k - 1]], b = S.pts[path[k]], ry = Math.atan2(b.x - a.x, b.z - a.z); holder.rotation.y = ry; sfxRoll(A);
-    await st.tween(520, (q) => { holder.position.lerpVectors(a, b, q); holder.position.y += Math.abs(Math.sin(q * Math.PI)) * .5; inner.rotation.x += .18; st.look(holder.position.clone(), 13, 9); }, (t) => t);
-    S.pl.forEach((q, j) => { if (j !== i && q.pos === path[k] && !hit.has(j)) { hit.add(j); st.burst(q.obj.position.clone().setY(q.obj.position.y + 1.2), ['#d7261e', '#ffd45a', '#fff'], 40, { spd: 6 }); A.act(q.obj, 'fall', 2); A.addF(j, -5); } }); }
+  const fx=hito(st,'arce'); let angle=0;
+  try {
+    for (let k = 1; k < path.length; k++) { const a = S.pts[path[k - 1]], b = S.pts[path[k]], ry = Math.atan2(b.x - a.x, b.z - a.z); holder.rotation.y = ry; sfxRoll(A);
+      const spin = Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z)/1.7;
+      await st.tween(520, (q) => { holder.position.lerpVectors(a, b, q); holder.position.y += Math.abs(Math.sin(q * Math.PI)) * .5; inner.rotation.x = angle + q*spin; fx?.frame(holder.position,(k-1+q)/(path.length-1)); st.look(holder.position.clone(), 13, 9); }, (t) => t);
+      angle += spin;
+      S.pl.forEach((q, j) => { if (j !== i && q.pos === path[k] && !hit.has(j)) { hit.add(j); st.burst(q.obj.position.clone().setY(q.obj.position.y + 1.2), ['#d7261e', '#ffd45a', '#fff'], 40, { spd: 6 }); A.act(q.obj, 'fall', 2); A.addF(j, -5); } }); }
+  } finally { fx?.dispose(); }
   await st.tween(500, (q) => { holder.scale.setScalar(1 - q * .95); }); st.s.remove(holder);
   A.focus(i, 6, 8); await A.banner(hit.size ? `💥 <b>¡Tumbó a ${hit.size}!</b><small>Cada uno pierde 5 🎉 · ${p.name} gana 5 🎉</small>` : `🔴 <b>No tumbó a nadie</b><small>${p.name} gana 5 🎉 por el esfuerzo</small>`, 1800); A.addF(i, 5); A.act(p.obj, 'cheer', 1.6); };
 const sfxRoll = (A) => { try { A.sfx.land && A.sfx.land(); } catch (e) { } };
