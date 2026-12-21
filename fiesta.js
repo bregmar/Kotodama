@@ -2233,26 +2233,111 @@ MINI.carritos = { n: 'Carrera de Carritos', e: '🏎️', d: 'Cada quien en su c
     const road = new TH.Mesh(new TH.PlaneGeometry(n * LW + 1.2, L + 30), new TH.MeshStandardMaterial({ map: canvasTex(64, 512, (g, w, h) => { g.fillStyle = '#5b5f6b'; g.fillRect(0, 0, w, h); g.fillStyle = '#6b707c'; for (let k = 0; k < 200; k++) g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }), roughness: .8 }));
     road.rotation.x = -Math.PI / 2; road.position.set(0, 0, -L / 2 + 5); road.receiveShadow = true; sc.add(road);
     const laneX = (i) => (i - (n - 1) / 2) * LW;
-    for (let i = 0; i <= n; i++) for (let z = 10; z > -L - 10; z -= 4) { const m = new TH.Mesh(new TH.PlaneGeometry(.12, 2), new TH.MeshBasicMaterial({ color: i === 0 || i === n ? 0xffffff : 0xffe27a })); m.rotation.x = -Math.PI / 2; m.position.set(laneX(i) - LW / 2, .01, z); sc.add(m); }
+    // Una malla por familia para las líneas y los faroles.
+    const rayas = new TH.InstancedMesh(new TH.PlaneGeometry(.12, 2), new TH.MeshBasicMaterial(), (n + 1) * Math.ceil((L + 20) / 4));
+    const trazo = new TH.Object3D();
+    trazo.rotation.x = -Math.PI / 2;
+    let linea = 0;
+    for (let i = 0; i <= n; i++) {
+      const color = new TH.Color(i === 0 || i === n ? 0xffffff : 0xffe27a);
+      for (let z = 10; z > -L - 10; z -= 4) {
+        trazo.position.set(laneX(i) - LW / 2, .01, z);
+        trazo.updateMatrix();
+        rayas.setMatrixAt(linea, trazo.matrix);
+        rayas.setColorAt(linea++, color);
+      }
+    }
+    sc.add(rayas);
     const fin = new TH.Mesh(new TH.PlaneGeometry(n * LW, 1.6), new TH.MeshBasicMaterial({ map: canvasTex(128, 16, (g) => { for (let x = 0; x < 16; x++) for (let y = 0; y < 2; y++) { g.fillStyle = (x + y) % 2 ? '#111' : '#fff'; g.fillRect(x * 8, y * 8, 8, 8); } }) })); fin.rotation.x = -Math.PI / 2; fin.position.set(0, .02, -L); sc.add(fin);
-    const arch = new TH.Group(); [-1, 1].forEach(sx => { const c = new TH.Mesh(new TH.CylinderGeometry(.25, .25, 5, 12), new TH.MeshStandardMaterial({ color: 0xff4d6d })); c.position.set(sx * (n * LW / 2 + .6), 2.5, -L); arch.add(c); }); const ab = new TH.Mesh(new TH.BoxGeometry(n * LW + 1.8, .9, .4), new TH.MeshStandardMaterial({ map: canvasTex(512, 64, (g, w, h) => { g.fillStyle = '#ffc21a'; g.fillRect(0, 0, w, h); g.fillStyle = '#7a3b00'; g.font = 'bold 44px system-ui'; g.textAlign = 'center'; g.fillText('META 🏁', w / 2, 48); }) })); ab.position.set(0, 5, -L); arch.add(ab); sc.add(arch);
+    const arch = new TH.Group(); [-1, 1].forEach(sx => { const c = new TH.Mesh(new TH.CylinderGeometry(.25, .25, 5, 12), new TH.MeshStandardMaterial({ color: 0xff4d6d })); c.position.set(sx * (n * LW / 2 + .6), 2.5, -L); arch.add(c); }); const ab = new TH.Mesh(new TH.BoxGeometry(n * LW + 1.8, .9, .4), new TH.MeshStandardMaterial({ map: canvasTex(512, 64, (g, w, h) => { g.fillStyle = '#ffc21a'; g.fillRect(0, 0, w, h); g.fillStyle = '#7a3b00'; g.font = 'bold 44px system-ui'; g.textAlign = 'center'; g.fillText('META', w / 2, 48); }) })); ab.position.set(0, 5, -L); arch.add(ab); sc.add(arch);
     // rampas y charcos de lodo (iguales para todos)
     const ramps = [35, 72, 108], muds = [52, 90, 125];
     ramps.forEach(z => { for (let i = 0; i < n; i++) { const r = new TH.Mesh(new TH.BoxGeometry(LW * .8, .6, 2.4), new TH.MeshStandardMaterial({ color: 0xffa21a, roughness: .5 })); r.position.set(laneX(i), .1, -z); r.rotation.x = .22; r.castShadow = r.receiveShadow = true; sc.add(r); } });
     muds.forEach(z => { for (let i = 0; i < n; i++) { const m = new TH.Mesh(new TH.CircleGeometry(.9, 20), new TH.MeshStandardMaterial({ color: 0x6b4a2a, roughness: 1 })); m.rotation.x = -Math.PI / 2; m.scale.x = 1.2; m.position.set(laneX(i), .015, -z); sc.add(m); } });
     for (let k = 0; k < 60; k++) { const side = k % 2 ? 1 : -1, z = -rnd(-10, L + 20), x = side * (n * LW / 2 + rnd(3, 25)); const g = new TH.Group(); const tr = new TH.Mesh(new TH.CylinderGeometry(.2, .3, 1.6, 8), new TH.MeshStandardMaterial({ color: 0x8a5a2b })); tr.position.y = .8; g.add(tr); const lf = new TH.Mesh(new TH.ConeGeometry(1.2, 2.6, 8), new TH.MeshStandardMaterial({ color: [0x2e9a5a, 0x3fae4a, 0x58c35a][k % 3], flatShading: true })); lf.position.y = 2.6; g.add(lf); g.traverse(o => o.castShadow = true); g.position.set(x, 0, z); sc.add(g); }
-    for (let k = 0; k < 30; k++) { const f = emojiSprite(['🎈', '🚩', '⭐', '🎉'][k % 4], 1.1); f.position.set((k % 2 ? 1 : -1) * (n * LW / 2 + 1.5), 1.6, -k * 5); sc.add(f); }
+    const faroles = new TH.InstancedMesh(new TH.SphereGeometry(.45, 12, 10), new TH.MeshStandardMaterial({
+      map: canvasTex(128, 128, (g, w, h) => {
+        g.fillStyle = '#251b36'; g.fillRect(0, 0, w, h);
+        g.fillStyle = '#fff5dd'; g.fillRect(0, 19, w, 90);
+        g.fillStyle = '#e73d36'; g.fillRect(0, 25, w, 78);
+        g.fillStyle = '#ffd475'; g.fillRect(0, 35, w, 4); g.fillRect(0, 89, w, 4);
+        for (let y = 43; y < 89; y += 7) { g.fillStyle = '#992331'; g.fillRect(0, y, w, 1); }
+      })
+    }), 30);
+    trazo.rotation.set(0, 0, 0); trazo.scale.set(1, 1.4, 1);
+    for (let k = 0; k < 30; k++) {
+      trazo.position.set((k % 2 ? 1 : -1) * (n * LW / 2 + 1.5), 1.6, -k * 5);
+      trazo.updateMatrix(); faroles.setMatrixAt(k, trazo.matrix);
+    }
+    const postes = new TH.InstancedMesh(new TH.CylinderGeometry(.066, .095, 1.08, 8), new TH.MeshStandardMaterial({ color: 0x613227 }), 30);
+    trazo.scale.setScalar(1);
+    for (let k = 0; k < 30; k++) {
+      trazo.position.set((k % 2 ? 1 : -1) * (n * LW / 2 + 1.5), .51, -k * 5);
+      trazo.updateMatrix(); postes.setMatrixAt(k, trazo.matrix);
+    }
+    sc.add(faroles, postes);
+    // Liberar también los atributos de instancia al terminar el minijuego.
+    if (sc.userData.kUp) for (const m of [rayas, faroles, postes]) sc.userData.kUp.add(m);
+    const faro = new TH.SphereGeometry(.155, 12, 8), aro = new TH.MeshStandardMaterial({ color: 0x362c46 });
+    const luz = new TH.MeshBasicMaterial({ color: 0xfff4c3 });
     const P = [];
     for (let i = 0; i < n; i++) { const g = new TH.Group(); const body = new TH.Mesh(new TH.BoxGeometry(1.5, .5, 2.2), new TH.MeshStandardMaterial({ color: COLS[i], roughness: .3, metalness: .2 })); body.position.y = .55; body.castShadow = true; g.add(body);
       const nose = new TH.Mesh(new TH.SphereGeometry(.55, 16, 12), body.material); nose.scale.set(1.3, .6, .9); nose.position.set(0, .55, -1.05); g.add(nose);
+      for (const lado of [-1, 1]) {
+        const marco = new TH.Mesh(faro, aro);
+        marco.position.set(.49 * lado, .59, -1.36);
+        const cristal = new TH.Mesh(faro, luz);
+        cristal.position.set(.49 * lado, .59, -1.411); cristal.scale.setScalar(.79);
+        g.add(marco, cristal);
+      }
+      const dorsal = new TH.Mesh(new TH.CircleGeometry(.28, 24), new TH.MeshBasicMaterial({ map: canvasTex(128, 128, ctx => {
+        ctx.fillStyle = '#231d39'; ctx.fillRect(0, 0, 128, 128);
+        ctx.fillStyle = '#fffae1'; ctx.beginPath(); ctx.arc(64, 64, 56, 0, 2 * Math.PI); ctx.fill();
+        ctx.fillStyle = '#231d39'; ctx.font = '900 83px system-ui'; ctx.textAlign = 'center'; ctx.fillText(i + 1, 64, 94);
+      }) }));
+      dorsal.rotation.set(-Math.PI / 2, 0, Math.PI); dorsal.position.set(0, .891, -.93); g.add(dorsal);
       const wheels = []; [[-.8, -.7], [.8, -.7], [-.8, .75], [.8, .75]].forEach(([x, z]) => { const w = new TH.Mesh(new TH.CylinderGeometry(.35, .35, .3, 16), new TH.MeshStandardMaterial({ color: 0x222222, roughness: .6 })); w.rotation.z = Math.PI / 2; w.position.set(x, .35, z); w.castShadow = true; g.add(w); wheels.push(w); });
       const mon = await makeMon(S0.pl[i].c, 1.25); mon.position.set(0, .78, .25); mon.rotation.y = Math.PI; g.add(mon); g.position.set(laneX(i), 0, 0); g.rotation.y = 0; sc.add(g);
       const flame = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xff8a1a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); flame.position.set(0, .55, 1.3); flame.scale.setScalar(.01); g.add(flame);
       P.push({ g, mon, wheels, flame, z: 0, v: 0, y: 0, vy: 0, done: null, cpu: G.FZ_CPU(S0.pl[i]), rate: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'f', rnd(6.2, 8.4)), acc: 0 }); }
-    const tap = (i) => { const p = P[i]; if (p.done != null) return; p.v = Math.min(26, p.v + 1.35); p.flame.scale.setScalar(1.4); if (Math.random() < .3) sfx.boost(); };
+    // Conservar solo la aproximación a la primera llegada. Las ruedas giran
+    // según la distancia, sin recalcular entradas, azar ni premios.
+    const repetir = localStorage.kFzRepeticion !== '0' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const cinta = [];
+    let foto = null;
+    const resultado = () => {
+      // Una llegada siempre supera a quien agotó los 45 s. Empates al ms o al cm.
+      const marca = p => p.done == null ? Math.round(p.z * 100) : 100000 - Math.round(p.done * 1000);
+      const lista = P.map((p, i) => i).sort((a, b) => marca(P[b]) - marca(P[a]));
+      lista.sc = lista.map(i => marca(P[i]));
+      return lista;
+    };
+    const mostrarFoto = dt => {
+      foto.t += dt;
+      const u = Math.min(1, foto.t / 1.15), meta = foto.fin;
+      const ahora = meta - Math.min(.46, meta - cinta[0].t) * (1-u) * (1-.65*u);
+      while (foto.k < cinta.length-1 && cinta[foto.k].t < ahora) foto.k++;
+      const a = cinta[foto.k-1], b = cinta[foto.k];
+      const f = Math.max(0, Math.min(1, (ahora - a.t) / (b.t - a.t)));
+      P.forEach((p, i) => {
+        const z = a.z[i] + f * (b.z[i] - a.z[i]);
+        p.g.position.set(laneX(i), 0, -z);
+        p.wheels.forEach(w => w.rotation.x = -z / .35);
+      });
+      const z = P[foto.ganador].g.position.z;
+      const campo = 2 * Math.tan(st.cam.fov * Math.PI / 360) * st.cam.aspect;
+      const d = Math.max(5.2, (foto.ancho + 3.4) / campo);
+      st.camAt.set(foto.x, 1, z);
+      st.camP.set(foto.x + foto.lado * (2.2 - u), 2.35 + d * .19, z - d - .7 * (1-u));
+      st.camT.copy(st.camP);
+    };
+    const tap = (i) => { const p = P[i]; if (!activo || end || p.done != null) return; p.v = Math.min(26, p.v + 1.35); p.flame.scale.setScalar(1.4); if (Math.random() < .3) sfx.boost(); };
     st.look(new TH.Vector3(0, 0, -4), 10, 6);
-    const off = pads(S0.pl, 'tap', tap); await countdown(); let t = 0, end = false; const order = [];
-    await new Promise((resolve) => { const f = (tt, dt) => { if (end) return; t += dt;
+    let t = 0, end = false, activo = false;
+    const off = pads(S0.pl, 'tap', tap); await countdown(); activo = true; const order = [];
+    const clasificacion = await new Promise((resolve) => { const f = (tt, dt) => { if (end) { if (foto && foto.t < 1.15) mostrarFoto(dt); return; }
+      const grabar = repetir && !order.length && dt > 0;
+      t += dt;
       P.forEach((p, i) => { if (p.cpu && p.done == null) { p.acc += dt * p.rate * (1 + Math.sin(tt * 1.3 + i) * .15); while (p.acc > 1) { p.acc -= 1; tap(i); } }
         p.v *= Math.pow(.42, dt); if (p.done != null) p.v *= Math.pow(.2, dt);
         const z0 = p.z; p.z += p.v * dt;
@@ -2260,11 +2345,31 @@ MINI.carritos = { n: 'Carrera de Carritos', e: '🏎️', d: 'Cada quien en su c
         muds.forEach(mz => { if (p.y <= 0 && Math.abs(p.z - mz) < .9) { p.v *= Math.pow(.15, dt); if (Math.random() < .3) st.burst(new TH.Vector3(p.g.position.x, .3, -p.z), '#6b4a2a', 2, { spd: 2, size: .3, life: 300, g: 6 }); } });
         if (p.y > 0 || p.vy > 0) { p.vy -= 16 * dt; p.y = Math.max(0, p.y + p.vy * dt); if (p.y === 0) { p.vy = 0; sfx.land(); st.burst(new TH.Vector3(p.g.position.x, .2, -p.z), '#fff', 8, { spd: 3, size: .4, life: 400, g: 3 }); } }
         p.g.position.set(p.g.position.x, p.y, -p.z); p.g.rotation.x = p.vy * .03; p.wheels.forEach(w => w.rotation.x -= p.v * dt / .35); p.flame.scale.multiplyScalar(Math.pow(.05, dt)); p.mon.userData.lean = Math.min(.35, p.v * .015); p.g.position.x = laneX(i) + Math.sin(tt * 18 + i) * .02 * p.v / 10;
-        if (p.done == null && p.z >= L) { p.done = t; order.push(i); sfx.fan(); st.confetti(new TH.Vector3(p.g.position.x, 2, -L), 40); } });
+        if (p.done == null && p.z >= L) { p.done = t - dt * (p.z - L) / (p.z - z0); order.push(i); sfx.fan(); st.confetti(new TH.Vector3(p.g.position.x, 2, -L), 40); } });
+      if (grabar && P.some(p => p.z >= L - 14)) {
+        cinta.push({ t, z: P.map(p => p.z) });
+        while (cinta.length > 2 && cinta[1].t < t - .55) cinta.shift();
+      }
       const lead = Math.max(...P.map(p => p.z)); st.look(new TH.Vector3(0, 0, -Math.min(L, lead) - 3), 9, 5.5);
-      if (order.length === n || t > 45) { end = true; P.map((p, i) => i).filter(i => !order.includes(i)).sort((a, b) => P[b].z - P[a].z).forEach(i => order.push(i)); setTimeout(() => resolve(order), 1500); } };
+      if (order.length === n || t > 45) {
+        end = true;
+        const lista = resultado(), ganador = lista[0], fin = P[ganador].done;
+        const ov = document.getElementById('fzov');
+        if (ov && fin != null && cinta.length > 1 && cinta[0].t < fin) {
+          const xs = lista.filter((i,k) => lista.sc[k] === lista.sc[0]).map(laneX);
+          const x = (Math.min(...xs) + Math.max(...xs)) / 2;
+          const placa = document.createElement('div');
+          placa.style.cssText = 'position:absolute;top:10%;left:50%;transform:translateX(-50%);padding:.38em 1em;background:#181935eb;color:#fff5cf;border:2px solid #ffce67;border-radius:2em;font:800 clamp(15px,2.3vw,24px) system-ui;white-space:nowrap;pointer-events:none';
+          placa.textContent = (xs.length > 1 ? 'Empate' : 'Repetición') + ' · ' + fin.toFixed(3).replace('.', ',') + ' s';
+          ov.appendChild(placa);
+          foto = { t: 0, k: 1, fin, ganador, x, lado: x > 0 ? -1 : 1, ancho: Math.max(...xs) - Math.min(...xs), placa };
+          P.forEach(p => { p.flame.visible = false; p.g.rotation.x = 0; });
+          mostrarFoto(0);
+        }
+        setTimeout(() => { if (foto) foto.placa.remove(); resolve(lista); }, 1500);
+      } };
       st.upd.push(f); S0.miniF = f; });
-    off(); ((_i) => _i >= 0 && st.upd.splice(_i, 1))(st.upd.indexOf(S0.miniF)); return order;
+    off(); ((_i) => _i >= 0 && st.upd.splice(_i, 1))(st.upd.indexOf(S0.miniF)); return clasificacion;
   } };
 
 // ---------- 🧪 probar minijuegos (pedido de Mario 2026-12-17): elegir uno de la lista y jugarlo directo, sin tablero ----------
