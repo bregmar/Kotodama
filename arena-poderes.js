@@ -422,13 +422,38 @@ const _set = SP.setMon;
 SP.setMon = async function (i, c, opt) { const r = await _set.call(this, i, c, opt); const m = this.mons[i]; if (m) { m.home = this.P[i].clone(); } setTimeout(() => this.warmPoderes(), 50); return r; };
 // curas, mejoras y estados (sin daño): animación propia + efecto propio
 const _selfFx = SP.selfFx;
-SP.selfFx = async function (i, id) { const f = SELF[id]; if (!f) return _selfFx.call(this, i, id); this.warmPoderes(); const m = this.mons[i];
-  const bp = m && m.glb ? this.bodyPlay(i, id) : null; f(this, m, m.g.position.clone()); await sleep(900); if (bp) { await bp; await this.bodyEnd(); } return true; };
+// Una animación fallida no anula la cura o el cambio de estado. Recoger
+// siempre la pose del lanzador y dejar que buff/heal usen el efecto base.
+async function efectoEstado(s, i, id, rival) {
+  const actor = rival ? 1 - i : i;
+  const m = s.mons[actor], objetivo = s.mons[i];
+  let bp;
+  try {
+    s.warmPoderes();
+    if (m && m.glb) bp = s.bodyPlay(actor, id);
+    SELF[id](s, objetivo, objetivo.g.position.clone(), rival ? m : undefined);
+    await sleep(rival ? 1000 : 900);
+    return true;
+  } catch (err) {
+    window.kLogErr?.(err, 'arena-estado-' + id);
+    return false;
+  } finally {
+    if (bp) { await bp; await s.bodyEnd(); }
+  }
+}
+SP.selfFx = async function (i, id) {
+  return SELF[id] ? efectoEstado(this, i, id, false) : _selfFx.call(this, i, id);
+};
 const _buff = SP.buff;
-SP.buff = async function (i, color, id) { const mv = this._mv; // mejoras sin id (Danza) y bajadas al rival (Rugido, Niebla) usan el poder en curso
-  if (!id && mv && SELF[mv] && !(A.MOVES[mv] && A.MOVES[mv].heal && !A.MOVES[mv].debuff)) { if (A.MOVES[mv] && A.MOVES[mv].debuff) { this.warmPoderes(); const me = this.mons[1 - i]; const bp = me && me.glb ? this.bodyPlay(1 - i, mv) : null; SELF[mv](this, this.mons[i], this.mons[i].g.position.clone(), me); await sleep(1000); if (bp) { await bp; await this.bodyEnd(); } return; }
-    return SP.selfFx.call(this, i, mv); }
-  return _buff.call(this, i, color, id); };
+SP.buff = async function (i, color, id) {
+  const mv = this._mv;
+  // Danza y las bajadas al rival (Rugido, Niebla) usan el poder en curso.
+  if (!id && mv && SELF[mv]) {
+    const move = A.MOVES[mv];
+    if ((!move || !move.heal || move.debuff) && await efectoEstado(this, i, mv, !!move?.debuff)) return;
+  }
+  return _buff.call(this, i, color, id);
+};
 const _heal = SP.heal;
 SP.heal = async function (i, color, id) { return _heal.call(this, i, color, id || (this._mv && SELF[this._mv] && !(A.MOVES[this._mv] || {}).pow ? this._mv : id)); };
 

@@ -84,7 +84,7 @@
     const layer = document.createElement('div'); layer.className = 'ar-tml';
     host.append(layer, el);
     const outer = $('.tm-o', el), t0 = performance.now() + LEAD;
-    let done = false, raf = 0, padPrev = null;
+    let done = false, raf = 0, padPrev = null, leerMando = !!navigator.getGamepads;
     const kd = (e) => { if (e.code === 'Space' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); press(); } };
     const finish = (q) => {
       if (done) return; done = true; cancelAnimationFrame(raf); removeEventListener('keydown', kd, true); layer.remove();
@@ -106,7 +106,12 @@
       const k = (now - t0) / D, s = k < 0 ? 2.7 : 2.7 - 1.7 * Math.min(k, 1.35);
       outer.style.transform = `translate(-50%,-50%) scale(${s})`; outer.style.opacity = k < 0 ? Math.max(0, 1 + k * D / LEAD) : Math.max(0, 1 - Math.max(0, k - 1) * 4);
       const ad = Math.abs(now - (t0 + D)); outer.style.borderColor = ad <= PW ? '#ffffff' : '';
-      const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
+      // Si Safari deniega la lectura del mando, el aro táctil sigue su curso.
+      let pads = [];
+      if (leerMando) {
+        try { pads = [...navigator.getGamepads()].filter(Boolean); }
+        catch (err) { leerMando = false; window.kLogErr?.(err, 'arena-mando'); }
+      }
       const any = pads.some(p => [0, 1, 2, 3, 4, 5, 6, 7].some(i => p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > .5)));
       if (padPrev === null) padPrev = any; else { if (any && !padPrev) press(); padPrev = any; }
       if (!done && now > t0 + D + GW) return finish(null);
