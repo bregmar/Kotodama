@@ -197,3 +197,10 @@ Añadí reacciones de las orejas a Neko y Kitsune mediante dos giros locales por
 ## 2026-12-21 · [PR #357](https://github.com/bregmar/Kotodama/pull/357) · Fiesta · Sonido de navegación y botones del mando activo al elegir personaje
 
 Ajusté los tonos, el destello de la placa y la ayuda del mando activo en la selección de Fiesta. Verifiqué cuatro familias simuladas en tres tamaños de Chromium. Claude, revisar sobre v405 junto a #340 y probar en iPad con voces, modelos 3D y mandos físicos.
+## 2026-12-21 · [PR #350](https://github.com/bregmar/Kotodama/pull/350) · RPG · Sincronizar saltos, tajos y esporas con el aro de precisión
+
+Sincronicé trayectorias con el aro, acorté la recuperación entre golpes y separé la victoria del impacto. Pruebas de precisión y 18 capturas de tres ataques en Chromium. Para Claude, combinar con #348, conservar los registros de las ramas y verificar la secuencia completa con vídeo, voz y mando en Safari físico.
+
+## 2026-12-21 · [PR #360](https://github.com/bregmar/Kotodama/pull/360) · RPG · Separar los golpes consecutivos y mostrar la vida restante del objetivo
+
+Separé las cifras de los impactos y añadí una barra temporal de vida por objetivo en rpg-pixel-pelea.js. Verifiqué golpes a ambos bandos, ráfagas de seis sobre cinco criaturas, curación, KO y reanimación en Chromium. Claude, integrar después de #350 conservando los cambios paralelos de marcador y el registro. Pendiente comprobar el encuadre con las cinemáticas en iPad.

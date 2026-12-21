@@ -29,8 +29,9 @@
 .px-call.atk{color:#ffd27a}.px-call.def{color:#7fd8ff}.px-call.ok{color:#fff;font-size:30px}.px-call.big{font-size:40px;color:#ffd27a}.px-call.name{font-size:20px;color:#fff3dc}
 @keyframes pxCall{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.1)}25%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-60%) scale(1)}}
 .px-ban{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);padding:14px 40px;text-align:center;opacity:0}
-.px-ban.on{animation:pxBan 1.6s steps(12) forwards}
+.px-ban.on{animation:pxBan 1.5s steps(12) forwards,pxBanExit .16s 1.34s ease-in forwards}
 .px-ban b{display:block;font-size:40px;color:#ffd27a;text-shadow:3px 3px 0 #1a0f22}.px-ban small{font-size:14px;color:#f1d58a}
+@keyframes pxBanExit{from{opacity:1}to{opacity:0}}
 @keyframes pxBan{0%{opacity:0;transform:translate(-50%,-30%)}20%{opacity:1;transform:translate(-50%,-50%)}100%{opacity:1;transform:translate(-50%,-50%)}}
 @media (orientation:portrait){.px-party{flex-direction:column;gap:6px}.px-pc{min-width:170px;padding:4px 8px 4px 4px}.px-pc canvas{width:40px;height:37px}.px-cmd{min-width:150px}}
 @media (orientation:portrait){.px-party{left:8px;right:8px;flex-direction:row;gap:6px}.px-pc{min-width:0;flex:1;flex-direction:column;align-items:stretch;gap:3px;padding:5px}.px-pc canvas{width:39px;height:36px;align-self:center}.px-pc b{font-size:13px}.px-cmd{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 118px);right:8px}.px-title{padding:4px 14px}.px-title b{font-size:15px;white-space:nowrap}}
