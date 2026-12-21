@@ -1174,11 +1174,35 @@
       const tira = document.createElement('div');
       tira.className = 'px-corte';
       tira.style.setProperty('--tinta', CLS(a.id).col);
-      const postura = a.id === 'zumian' ? 'tachiai' : pw.fx === 'iai' ? 'amaga' : pw.k === 'm' ? 'wind' : 'cast';
-      const foto = (a.spr[postura] || a.spr.idle)[0].cv;
+      const sumo = a.id === 'zumian';
+      const pasos = sumo ? (pw.fx === 'stomp' || pw.fx === 'quake' ? ['sonkyo', 'alza', 'shiko'] : ['sonkyo', 'tachiai', pw.fx === 'grab' ? 'yotsu' : 'oshi'])
+        : pw.fx === 'iai' ? ['idle', 'amaga', 'estoca']
+        : pw.fx === 'cross' ? ['wind', 'guardiaBaja', 'revés']
+        : pw.k === 'm' ? ['idle', 'wind', 'strike'] : ['idle', 'wind', 'cast'];
       const lienzo = document.createElement('canvas');
-      lienzo.width = 52; lienzo.height = 40;
-      lienzo.getContext('2d').drawImage(foto, GX - 26, GY - 57, 52, 40, 0, 0, 52, 40);
+      lienzo.width = FW; lienzo.height = FH - 12;
+      const z = lienzo.getContext('2d');
+      z.imageSmoothingEnabled = false;
+      // Las poses comparten pivote. Conservamos la anchura de las armas y
+      // recortamos sólo por debajo de la cintura al salir de la banda.
+      const pintar = i => {
+        const foto = (a.spr[pasos[i]] || a.spr.idle)[0].cv;
+        z.clearRect(0, 0, FW, FH);
+        if (i > 0) {
+          z.save();
+          z.translate(GX, GY - 34);
+          z.fillStyle = CLS(a.id).col;
+          z.globalAlpha = .65;
+          const r = 18 + 5 * i;
+          for (let j = 0; j < 24; j++) {
+            const ang = j * Math.PI / 12, dx = Math.cos(ang), dy = Math.sin(ang);
+            for (let d = r; d < r + (j % 2 ? 4 : 9); d++) z.fillRect(Math.round(d * dx), Math.round(d * dy), 2, 2);
+          }
+          z.restore();
+        }
+        z.drawImage(foto, 0, 0);
+      };
+      pintar(movimiento ? 0 : 2);
       const texto = document.createElement('div');
       const nombre = document.createElement('small');
       nombre.textContent = a.n;
@@ -1187,7 +1211,9 @@
       texto.append(nombre, poder);
       tira.append(lienzo, texto);
       hud.appendChild(tira);
-      try { await sleep(750); } finally { tira.remove(); }
+      // Los cambios de pose no acumulan esperas ni desplazan el aro.
+      const poses = movimiento ? [setTimeout(() => pintar(1), 144), setTimeout(() => pintar(2), 392)] : [];
+      try { await sleep(750); } finally { poses.forEach(clearTimeout); tira.remove(); }
     };
     // Ataques de contacto. La trayectoria termina al cerrar el aro incluso
     // cuando se pulsa antes. El segundo arañazo parte del primer apoyo.
