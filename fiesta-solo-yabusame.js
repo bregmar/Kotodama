@@ -39,7 +39,7 @@ const arrowMesh = () => { const TH = T(), g = new TH.Group(); const sh = mesh(ne
 SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
   d: 'Yabusame: galopas a caballo junto a 8 tablas de madera. De tu arco sale una línea de puntería hacia la derecha. Toca cuando la línea pase por la tabla (se pone dorada) y la flecha volará en cámara lenta. ¡Al centro rojo es PERFECTO y la tabla se rompe! Las últimas tablas son más chicas y el caballo va más rápido.',
   how: () => 'Toca cuando la línea pase por la tabla',
-  run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#4fa8ff', '#bfe3ff', '#fff6e0'); st.setScene(sc); sc.fog = new TH.Fog(0xcfe9ff, 60, 210);
+  run: async (S0, premio = () => {}) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#4fa8ff', '#bfe3ff', '#fff6e0'); st.setScene(sc); sc.fog = new TH.Fog(0xcfe9ff, 60, 210);
     const N = 8, TX = 3.1; // tablas a la derecha de la pista
     // suelo grande (la pista entera queda dentro; nada de montañas en el camino)
     const gr = plain(new TH.PlaneGeometry(220, 520), Mt(0x7fbf5a, { roughness: 1 }), 0, 0, -150); gr.rotation.x = -Math.PI / 2; gr.receiveShadow = true; sc.add(gr);
@@ -97,35 +97,76 @@ SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
       }
       dots[k].style.background = c; dots[k].style.transform = 'scale(1.25)'; setTimeout(() => dots[k].style.transform = '', 250); };
     let zr = 6, v = 0, slow = 0, hits = 0, perf = 0, tt = 0, camK = 0, fly = []; const V = new TH.Vector3();
-    const pop = (at, txt, color) => { const s = C.canvasTex(640, 160, (g) => { g.font = '900 92px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 18; g.strokeStyle = '#3b1a00'; g.strokeText(txt, 320, 84); g.fillStyle = color; g.fillText(txt, 320, 84); });
-      const sp = new TH.Sprite(new TH.SpriteMaterial({ map: s, transparent: true, depthTest: false })); sp.renderOrder = 10; sp.scale.set(1.7, .42, 1); sp.position.copy(at); sc.add(sp); const t0 = performance.now(); st.fx.push({ obj: sp, upd: (now, dt) => { const k = (now - t0) / 1300; sp.position.y += dt * .8; sp.material.opacity = k < .7 ? 1 : 1 - (k - .7) / .3; return k < 1; } }); };
+    // La tabla sale de plano al dejarla atrás. Mantén el veredicto
+    // en el marcador durante un segundo sin generar texturas de texto.
+    let mensaje = '', lectura = 0;
+    const pop = txt => { mensaje = txt; lectura = 1; };
     const breakBoard = (o, dir) => { o.parts.forEach((m, q) => { const w = m.getWorldPosition(new TH.Vector3()); o.g.remove(m); m.position.copy(w); m.rotation.set(0, 0, 0); sc.add(m);
         const vel = new TH.Vector3(rnd(1.5, 3.5), rnd(2, 4.5), (q % 2 ? -1 : 1) * rnd(.8, 2) + dir * 2), spin = new TH.Vector3(rnd(-8, 8), rnd(-8, 8), rnd(-8, 8)); fly.push({ m, vel, spin, life: 2.5 }); });
       const c = o.g.position.clone().setY(1.75); st.burst(c, ['#f2e2bf', '#c9a676', '#fff'], 26, { spd: 4, size: .25 }); };
-    const shoot = () => { if (st._yDone) return; if (tgs.some(q => q.shot && Math.abs(q.z - zr) < 2.2)) return; /* Mario: una sola flecha por diana (compu y personas) */ const t0z = zr, from = rider.localToWorld(new TH.Vector3(.45, 2.0, -.1)); C.tone(520, 0, .05, 'triangle', .07, 180); K.noise && K.noise(0, .18, .08, 2400); // «fiu»
+    // El mismo intervalo controla la señal de puntería y el impacto. No
+    // reservar flechas ni ralentizar la carrera entre tablas o durante la salida.
+    const radio = o => .45 * o.s + .36;
+    const apuntar = () => tgs.find(o => !o.shot && !o.done && Math.abs(o.z - zr) <= 2.2);
+    let ready = false;
+    const shoot = () => {
+      const o = ready && apuntar();
+      if (!o) return;
+      o.shot = true;
+      const t0z = zr, dz = t0z - o.z, from = rider.localToWorld(new TH.Vector3(.45, 2.0, -.1));
+      const hit = Math.abs(dz) <= radio(o), pf = hit && Math.abs(dz) <= .2 * o.s + .06;
+      C.tone(520, 0, .05, 'triangle', .07, 180);
+      K.noise && K.noise(0, .18, .08, 2400);
       str.position.z = .12; setTimeout(() => str.position.z = 0, 120); mon.userData.hitK = .4;
-      const o = tgs.find(o => !o.done && !o.shot && Math.abs(o.z - t0z) < 2.2); if (o) o.shot = true; const dz = o ? t0z - o.z : 9, hw = .45 * (o ? o.s : 1); const hit = o && Math.abs(dz) < hw + .25, pf = hit && Math.abs(dz) < .2 * (o ? o.s : 1) + .06;
-      const ar = arrowMesh(); ar.position.copy(from); sc.add(ar); const end = new TH.Vector3(hit ? TX - .05 : TX + 5, hit ? 1.75 + rnd(-.08, .08) : 1.4, t0z); const len = end.x - from.x; slow = .55; camK = 1;
-      let a = 0; const step = (dt) => { a += dt * 16 / len; const k = Math.min(1, a); ar.position.lerpVectors(from, end, k); ar.position.y += Math.sin(k * Math.PI) * .18; if (Math.random() < .7) st.burst(ar.position.clone(), ['#ffffff', '#ffe9a0'], 1, { spd: .1, g: 0, size: .18, life: 300 });
+      const ar = arrowMesh(); ar.position.copy(from); sc.add(ar); const end = new TH.Vector3(hit ? TX - .05 : TX + 5, hit ? 1.75 + rnd(-.08, .08) : 1.4, t0z); const len = end.x - from.x; slow = hit ? .65 : .28;
+      let a = 0; const step = (dt) => { a += dt * 16 / len; const k = Math.min(1, a); ar.position.lerpVectors(from, end, k); ar.position.y += Math.sin(k * Math.PI) * .18; if (Math.random() < dt * 42) st.burst(ar.position.clone(), ['#ffffff', '#ffe9a0'], 1, { spd: .1, g: 0, size: .18, life: 300 });
         if (k < 1) return true;
-        if (hit) { o.done = true; hits++; if (pf) perf++; mark(tgs.indexOf(o), pf ? '#ffd23a' : '#3cc47c', dz); C.sfx.hit(); C.tone(pf ? 1046 : 784, 0, .25, 'triangle', .08); if (pf) C.tone(1568, .08, .35, 'sine', .06); breakBoard(o, 0); ar.removeFromParent(); pop(o.g.position.clone().add(new TH.Vector3(-1.3, 2.7, 0)), pf ? '¡PERFECTO!' : '¡Le diste!', pf ? '#ffd23a' : '#9ff59f'); if (pf) st.burst(o.g.position.clone().setY(1.75), ['#ffd23a', '#fff'], 30, { spd: 5 }); }
-        else { ar.position.set(TX + 3.5 + rnd(0, 2), .25, t0z); ar.rotation.z = -.9; if (o) { o.done = true; mark(tgs.indexOf(o), '#ff8a8a', dz); } pop(new TH.Vector3(TX - 1.3, 2.7, t0z), o ? (dz > 0 ? '¡Muy pronto!' : '¡Muy tarde!') : '¡Ni cerca!', '#ffb0b0'); C.tone(180, 0, .2, 'sine', .07, 120); }
+        if (hit) { o.done = true; hits++; if (pf) perf++; mark(tgs.indexOf(o), pf ? '#ffd23a' : '#3cc47c', dz); C.sfx.hit(); C.tone(pf ? 1046 : 784, 0, .25, 'triangle', .08); if (pf) C.tone(1568, .08, .35, 'sine', .06); breakBoard(o, 0); ar.removeFromParent(); pop(pf ? '¡Perfecto!' : '¡Le diste!'); if (pf) st.burst(o.g.position.clone().setY(1.75), ['#ffd23a', '#fff'], 30, { spd: 5 }); }
+        else { ar.position.set(TX + 3.5 + rnd(0, 2), .25, t0z); ar.rotation.z = -.9; o.done = true; mark(tgs.indexOf(o), '#ff8a8a', dz); pop(dz > 0 ? '¡Muy pronto!' : '¡Muy tarde!'); C.tone(180, 0, .2, 'sine', .07, 120); }
         return false; };
       fly.push({ step }); };
     const off = C.pads(S0.pl, 'tap', () => shoot()); const isCpu = S0.pl[0].kind !== 'human';
+    // Un único intento por tabla, independiente de los FPS y del azar de las partículas.
+    if (isCpu) for (const o of tgs) o.error = rnd(-1.05, 1.05);
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     // vista inicial y cuenta regresiva
-    const cam = (dt) => { const at = new TH.Vector3(1.4 + camK * .5, 1.5 + camK * .2, zr - 7 + camK * 7), P = st.portrait, dist = (13.5 - camK * 9.3) * (P ? .74 : 1), h = (2.6 - camK * .7) * (P ? .9 : 1), side = (-3.4 + camK * 2.2) * (P ? .45 : 1); if (P) at.x += .5; st.look(at, dist, h, side); st.camP.lerp(st.camT, Math.min(1, dt * 8)); };
-    rider.position.set(0, 0, zr); cam(1); st.camP.copy(st.camT); hs.userData.run(0, 0); await C.countdown(); st._yDone = false;
-    await F.runLoop(st, (t, dtR) => { slow = Math.max(0, slow - dtR); const dt = dtR * (slow > 0 ? .3 : 1); tt += dt; camK += ((slow > 0 ? 1 : 0) - camK) * Math.min(1, dtR * (slow > 0 ? 9 : 3));
+    const at = new TH.Vector3();
+    const cam = (dt) => {
+      // Conserva al jinete y a la tabla a la vez, incluso en un teléfono vertical.
+      const P = st.portrait, estrecho = P && st.cam.aspect < .57;
+      at.set(P ? 1.65 : 1.4 + camK * .5, 1.5 + camK * .2, zr - 7 + camK * 7);
+      const dist = (13.5 - camK * 9.3) * (estrecho ? 1.08 : P ? .85 : 1);
+      st.look(at, dist, (2.6 - camK * .7) * (P ? .9 : 1), (-3.4 + camK * 2.2) * (P ? .45 : 1));
+      st.camP.lerp(st.camT, 1 - Math.exp(-dt * 10));
+    };
+    rider.position.set(0, 0, zr); cam(1); st.camP.copy(st.camT); hs.userData.run(0, 0); await C.countdown(); ready = true;
+    await F.runLoop(st, (t, dtR) => {
+      slow = Math.max(0, slow - dtR);
+      const proxima = tgs.find(o => !o.done && !o.shot && Math.abs(zr - o.z) < 3.6);
+      const foco = proxima ? Math.min(1, (3.6 - Math.abs(zr - proxima.z)) / 2.6) : 0;
+      // Entrar y salir con velocidad continua. En la tabla más estrecha
+      // se dispone de más de 300 ms para reaccionar a la línea dorada.
+      const dt = dtR * (slow > 0 ? .30 : 1 - .62 * foco * foco * (3 - 2 * foco));
+      tt += dt;
+      const zoom = reduced ? 0 : slow > 0 ? .83 : .43 * foco;
+      camK += (zoom - camK) * (1 - Math.exp(-dtR * (zoom > camK ? 8 : 4)));
       const vmax = 8.2 + Math.min(2.2, hits * .25 + Math.max(0, (6 - zr) / 120)); v += (vmax - v) * Math.min(1, dt * 1.5); zr -= v * dt; rider.position.set(0, 0, zr); hs.userData.run(tt, v); mon.position.y = 1.74 + (hs.userData.bob || 0);
       if (Math.random() < dt * 14) st.burst(new TH.Vector3(rnd(-.3, .3), .1, zr + .7), ['#d9b98a', '#c9a676'], 1, { spd: .8, up: .8, g: 3, size: .3, life: 500 });
-      // puntería: dorada cuando pasa por una tabla
-      const o = tgs.find(o => !o.done && Math.abs(o.z - zr) < 2.2), inW = o && Math.abs(zr - o.z) < .45 * o.s + .25; aimM.color.set(inW ? 0xffd23a : 0xffffff); aimM.opacity = inW ? .95 : .45; aimTip.material.color.set(inW ? 0xffd23a : 0xffffff); aimTip.scale.setScalar(inW ? 1.5 + Math.sin(t * 30) * .15 : 1);
-      tgs.forEach(q => { if (!q.done && !q.shot && zr < q.z - 1.6) { q.done = true; mark(tgs.indexOf(q), '#bbb'); } q.line.material.opacity = q.done ? .25 : .8; });
-      if (isCpu && o && !o.shot && Math.abs(zr - o.z) < .3 && Math.random() < .5) shoot();
+      const o = apuntar(), inW = o && Math.abs(zr - o.z) <= radio(o);
+      lectura -= dtR;
+      premio((hits + perf * .25) / 7, inW ? '¡Dispara!' : o ? 'Apunta' : lectura > 0 ? mensaje : 'Al galope', !!inW);
+      const tint = inW ? 0xffd23a : o ? 0x54ddff : 0xffffff;
+      aimM.color.set(tint); aimM.opacity = inW ? 1 : o ? .88 : .36;
+      aimTip.material.color.set(tint); aimTip.scale.setScalar(inW ? 1.8 : o ? 1.32 : 1);
+      for (const q of tgs) {
+        if (!q.done && !q.shot && zr < q.z - 2.2) { q.done = true; mark(tgs.indexOf(q), '#bbb'); }
+        q.line.material.opacity = q.done ? .25 : .8;
+        q.line.material.color.setHex(o === q ? tint : 0xffffff);
+      }
+      if (isCpu && o && zr - o.z <= o.error) shoot();
       fly = fly.filter(f => { if (f.step) return f.step(dt); f.life -= dt; f.vel.y -= 9.8 * dt; f.m.position.addScaledVector(f.vel, dt); f.m.rotation.x += f.spin.x * dt; f.m.rotation.y += f.spin.y * dt; if (f.m.position.y < .05) { f.m.position.y = .05; f.vel.set(0, 0, 0); f.spin.set(0, 0, 0); } return f.life > 0; });
       sc.children.forEach(c => { if (c.userData.flag) c.rotation.x = Math.sin(t * 3 + c.position.z) * .08; });
       cam(dtR); return zr < ZEND; });
-    st._yDone = true; off(); await sleep(300);
+    ready = false; off(); await sleep(300);
     const r = Math.min(1, (hits + perf * .25) / 7); await C.banner(`${hits} de ${N} tablas${perf ? ` · ${perf} ¡perfectas!` : ''}`, 1600); act(mon, hits >= 5 ? 'cheer' : 'idle', 1.5); await sleep(400); hud.remove(); return r; } };
 })();

@@ -704,3 +704,14 @@ En voces.js la boca sigue la señal estimada en la salida de audio. Pruebas con 
 ## 2026-12-21 · [PR #508](https://github.com/bregmar/Kotodama/pull/508) · Fiesta · Voz en primer plano y acentos según la reacción de cada personaje
 
 En voces.js y musica.js ajusté los acentos y la mezcla de la música durante el habla. Claude, integrar tras #494 y comprobar con #505 las voces en ambos idiomas y la salida Bluetooth del iPad.
+## 2026-12-21 · [PR #506](https://github.com/bregmar/Kotodama/pull/506) · Flecha Veloz · Alineación gradual y una flecha por tabla
+
+Ajusté el alcance, la cámara vertical, el ritmo de tiro y la puntería de la CPU en Flecha Veloz. Verificado en Chromium en tres tamaños. Para Claude queda integrar y probar mando, tacto y rendimiento en iPad físico.
+
+## 2026-12-21 · [PR #515](https://github.com/bregmar/Kotodama/pull/515) · Fiesta · Señales de acción, cámara y progreso del premio en los 14 individuales
+
+Añadí el medidor de premio y señales específicas en los 14 individuales. Ajusté cámaras, reacciones, relojes de pesca y apilado, control durante la salida y gestos cancelados. Para Claude, integrar después del #506. Pendientes la dificultad con niños y el rendimiento en iPad físico.
+
+## 2026-12-21 · [PR #517](https://github.com/bregmar/Kotodama/pull/517) · Fiesta · Tijeras de Bonsái y Pincel Maestro con mando
+
+Añadí apuntado por dirección y corte en Tijeras de Bonsái, además de manejo del pincel con palanca o cruceta en Pincel Maestro. Seis rondas con dos mandos simulados en tres tamaños. Para Claude, integrar después de #506 y #515 junto con la guía de control. Pendiente probar la sensibilidad y reconexión por Bluetooth en iPad físico.
