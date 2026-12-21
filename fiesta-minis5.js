@@ -491,28 +491,83 @@ MINI.ojos = { n: 'Ojito de Daruma', e: '👁️', d: 'Pide un deseo y pinta con 
 // ---------- kit del puesto de omikuji (texturas y piezas compartidas) ----------
 const shideTex = () => ptex('shide', 64, 128, (g) => { g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(8, 0); g.lineTo(40, 0); g.lineTo(40, 30); g.lineTo(56, 30); g.lineTo(56, 64); g.lineTo(40, 64); g.lineTo(40, 98); g.lineTo(56, 98); g.lineTo(56, 128); g.lineTo(24, 128); g.lineTo(24, 98); g.lineTo(8, 98); g.lineTo(8, 64); g.lineTo(24, 64); g.lineTo(24, 30); g.lineTo(8, 30); g.closePath(); g.fill(); g.strokeStyle = '#ccc6b8'; g.lineWidth = 2; g.stroke(); });
 const KJ = '"Noto Serif CJK JP", "Noto Sans CJK JP", "WenQuanYi Zen Hei", serif';
-const paperTex = (good) => ptex('omi' + (good ? 1 : 0), 256, 400, (c, w, h) => { const ink = good ? '#c8201a' : '#2e3438';
-  c.fillStyle = good ? '#fffaf0' : '#d6d4cc'; c.fillRect(0, 0, w, h); speck(c, w, h, 700, good ? ['rgba(210,190,150,.35)', 'rgba(255,255,255,.9)'] : ['rgba(120,120,120,.25)', 'rgba(240,240,240,.6)'], 1, 4);
-  c.strokeStyle = good ? 'rgba(200,180,140,.35)' : 'rgba(90,90,90,.3)'; c.lineWidth = 1; for (let k = 0; k < 40; k++) { c.beginPath(); const x = Math.random() * w, y = Math.random() * h; c.moveTo(x, y); c.quadraticCurveTo(x + 10, y + 6, x + 22, y + Math.random() * 10 - 5); c.stroke(); } // fibras
-  c.lineWidth = 7; c.strokeStyle = ink; c.strokeRect(12, 12, w - 24, h - 24); c.lineWidth = 2; c.strokeRect(22, 22, w - 44, h - 44);
-  c.fillStyle = ink; c.fillRect(22, 22, w - 44, 44); c.fillStyle = good ? '#fff4d8' : '#e8e8e8'; c.font = `900 28px ${KJ}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('おみくじ', w / 2, 45);
-  c.fillStyle = good ? 'rgba(200,32,26,.18)' : 'rgba(40,40,40,.14)'; for (const x of [42, 58, 198, 214]) for (let y = 80; y < 330; y += 14) c.fillRect(x - 3, y, 6, 9); // renglones
-  c.fillStyle = ink; c.font = `900 ${good ? 118 : 150}px ${KJ}`; if (good) { c.lineWidth = 6; c.strokeStyle = '#fff'; c.strokeText('大', w / 2, 136); c.strokeText('吉', w / 2, 256); c.fillText('大', w / 2, 136); c.fillText('吉', w / 2, 256); } else { c.fillText('凶', w / 2, 196); c.fillStyle = '#5a646a'; c.beginPath(); [[-30, 0, 20], [-8, -10, 26], [20, -2, 20], [36, 6, 14]].forEach(([x, y, r]) => { c.moveTo(w / 2 + x + r, 300 + y); c.arc(w / 2 + x, 300 + y, r, 0, 7); }); c.fill(); c.strokeStyle = '#4a8ad0'; c.lineWidth = 3; for (let k = 0; k < 5; k++) { c.beginPath(); c.moveTo(w / 2 - 30 + k * 15, 322); c.lineTo(w / 2 - 36 + k * 15, 340); c.stroke(); } }
-  if (good) { c.save(); c.translate(w - 58, 316); c.rotate(-.12); c.fillStyle = '#d42a1e'; c.beginPath(); c.arc(0, 0, 22, 0, 7); c.fill(); c.fillStyle = '#fff'; c.font = `900 24px ${KJ}`; c.fillText('福', 0, 1); c.restore(); }
-  c.fillStyle = ink; c.font = '900 30px "Baloo 2", system-ui'; c.fillText(good ? '¡Gran suerte!' : 'Mala suerte', w / 2, 360);
-  for (const y of [h / 3, h * 2 / 3]) { const gr = c.createLinearGradient(0, y - 6, 0, y + 6); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.5, 'rgba(0,0,0,.12)'); gr.addColorStop(1, 'rgba(255,255,255,.25)'); c.fillStyle = gr; c.fillRect(14, y - 6, w - 28, 12); } }); // dobleces
+// Dos guardianes del puesto, pintados una vez. El gato llama, la nube avisa.
+const fortuneArt = good => ptex('omiguard'+good,512,384,c=>{
+  const ink='#381831';
+  c.lineJoin=c.lineCap='round';
+  const oval=(x,y,a,b,col,r=0)=>{
+    c.beginPath(); c.ellipse(x,y,a,b,r,0,Math.PI*2); c.fillStyle=col; c.fill();
+  };
+  const shape=(path,col,stroke=ink,w=12)=>{
+    const line=new Path2D(path);
+    if(col){ c.fillStyle=col; c.fill(line); }
+    if(stroke){ c.lineWidth=w; c.strokeStyle=stroke; c.stroke(line); }
+  };
+  const shade=c.createLinearGradient(0,70,0,340);
+  shade.addColorStop(0,good?'#fffef4':'#ccb8ff');
+  shade.addColorStop(.57,good?'#fff0cb':'#966aff');
+  shade.addColorStop(1,good?'#ffae55':'#55319d');
+  if (good) {
+    shape('M86 203 Q48 -15 94 30 L197 106 Z','#ff912e');
+    shape('M426 203 Q464 -15 418 30 L315 106 Z','#594051');
+    shape('M93 145 L97 66 L155 115 M419 145 L415 66 L357 115','#ff7263',null);
+    shape('M75 235 C69 41 440 38 437 235 C434 391 78 391 75 235Z',shade);
+    shape('M118 143 Q166 92 245 92 Q201 175 118 143Z','#ff9826',null);
+    shape('M263 92 Q340 90 387 136 Q305 174 263 92Z','#4b3044',null);
+    oval(255,266,97,60,'#fffbed');
+    for(const x of [164,348]){
+      oval(x,212,26,37,ink); oval(x-7,198,10,12,'white'); oval(x+9,226,5,6,'#ffcd6d');
+    }
+    oval(256,230,15,10,'#c63838');
+    shape('M229 263 Q256 273 283 263 Q256 334 229 263Z','#fd5e6b',ink,7);
+    shape('M210 248 Q232 271 256 239 Q280 271 302 248',null,ink,9);
+    // Patita con almohadillas levantada junto a la oreja.
+    oval(430,263,64,85,ink,.25); oval(430,263,54,75,'#fff4d7',.25);
+    oval(432,262,25,20,'#ff8079');
+    for(const [x,y] of [[405,227],[431,213],[458,223]]) oval(x,y,10,12,'#ff8079');
+  } else {
+    shape('M133 327 C-12 359 -13 131 100 166 C79 59 178 38 227 88 C287 -6 423 65 398 157 C532 120 512 354 386 320 Q335 372 259 333 Q171 376 133 327Z',shade);
+    shape('M115 151 Q116 89 171 96 M258 96 Q300 44 354 104',null,'#eee4ff',14);
+    shape('M139 165 L213 192 M373 165 L299 192',null,ink,19);
+    for(const x of [178,334]){
+      oval(x,218,22,29,ink); oval(x-6,210,8,9,'#fff');
+    }
+    shape('M216 289 Q256 242 296 289',null,ink,14);
+    shape('M401 185 Q449 235 416 251 Q378 252 401 185Z','#84edff',ink,7);
+  }
+  for (const x of [147,355]) oval(x,267,25,12,good?'#ff8a78':'#f784c4');
+});
+const paperTex = good => ptex('omipaper'+good,512,256,(c,w,h)=>{
+  const edge=good?'#ac2420':'#402362', paper=c.createLinearGradient(0,0,0,h);
+  paper.addColorStop(0,'#ffeeb1'); paper.addColorStop(.5,'#fffdf2'); paper.addColorStop(1,'#ffe8b4');
+  c.fillStyle=edge; c.fillRect(0,0,w,h);
+  c.fillStyle=paper; c.fillRect(10,10,w-20,h-20);
+  c.strokeStyle='#d38837'; c.lineWidth=5; c.strokeRect(20,20,w-40,h-40);
+  c.fillStyle=edge; c.textAlign='center'; c.textBaseline='middle'; c.font='900 174px '+KJ;
+  c.fillText(good?'大吉':'凶',w/2,h/2+8);
+  for(const x of [50,w-50]){
+    c.save(); c.translate(x,h/2); c.rotate(Math.PI/4);
+    c.fillStyle='#da9037'; c.fillRect(-14,-14,28,28); c.restore();
+  }
+});
 const omiKit = () => { const TH = T();
   const shojiT = ptex('shoji', 128, 256, (g, w, h) => { g.fillStyle = '#f7f0dc'; g.fillRect(0, 0, w, h); speck(g, w, h, 300, ['rgba(220,200,160,.4)', '#fffdf4'], 1, 3); const wd = '#7a4a26'; g.fillStyle = wd; g.fillRect(0, 0, w, 10); g.fillRect(0, 0, 10, h); g.fillRect(w - 10, 0, 10, h); g.fillRect(0, h - 10, w, 10);
     for (let k = 1; k < 4; k++) g.fillRect(k * w / 4 - 2, 0, 4, h * .74); for (let k = 1; k < 6; k++) g.fillRect(0, k * h * .74 / 6 - 2, w, 4); const kg = g.createLinearGradient(0, h * .74, 0, h); kg.addColorStop(0, '#8a5a32'); kg.addColorStop(1, '#5a3418'); g.fillStyle = kg; g.fillRect(0, h * .74, w, h * .26); g.fillStyle = wd; g.fillRect(0, h * .74 - 3, w, 8);
-    g.strokeStyle = 'rgba(40,20,5,.35)'; for (let y = h * .76; y < h; y += 5) { g.beginPath(); g.moveTo(10, y); g.lineTo(w - 10, y + Math.sin(y) * 2); g.stroke(); } g.fillStyle = '#2a1a0c'; g.beginPath(); g.ellipse(w - 22, h * .48, 6, 12, 0, 0, 7); g.fill(); });
+    g.strokeStyle = 'rgba(40,20,5,.35)'; for (let y = h * .76; y < h; y += 5) { g.beginPath(); g.moveTo(10, y); g.lineTo(w - 10, y + Math.sin(y) * 2); g.stroke(); } g.fillStyle = '#2a1a0c'; g.beginPath(); g.ellipse(w - 22, h * .48, 6, 12, 0, 0, 7); g.fill();
+    // Emblema de ciruelo en cada panel de madera.
+    g.translate(w/2,h*.86); g.fillStyle='#421624';g.beginPath();g.arc(0,0,24,0,7);g.fill();
+    g.strokeStyle='#ffd472';g.lineWidth=3;g.stroke();
+    for(let i=0;i<5;i++){g.rotate(2*Math.PI/5);g.fillStyle='#ffc362';g.beginPath();g.ellipse(0,-10,6,8,0,0,7);g.fill();}
+    g.fillStyle='#fff4c2';g.beginPath();g.arc(0,0,4,0,7);g.fill();
+  });
   const inT = ptex('omin', 256, 256, (g, w, h) => { const gr = g.createRadialGradient(w / 2, h * .45, 10, w / 2, h / 2, w * .7); gr.addColorStop(0, '#ffcf7a'); gr.addColorStop(.45, '#a8522a'); gr.addColorStop(1, '#2a120a'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(40,18,8,.8)'; for (const y of [h * .3, h * .62, h * .9]) g.fillRect(0, y, w, 8); g.fillStyle = 'rgba(200,40,30,.75)'; for (let k = 0; k < 6; k++) { g.fillRect(14 + k * 40, h * .62 - 34, 22, 34); g.fillRect(24 + k * 40, h * .3 - 26, 18, 26); } });
   const signT = ptex('omis', 512, 96, (g, w, h) => { g.fillStyle = '#1a1210'; g.fillRect(0, 0, w, h); g.strokeStyle = '#e8b84a'; g.lineWidth = 6; g.strokeRect(6, 6, w - 12, h - 12); g.fillStyle = '#f2c65a'; g.font = `900 64px ${KJ}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('おみくじ', w / 2, h / 2 + 2); });
   const hexT = ptex('omih', 384, 192, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#d8342a'); gr.addColorStop(1, '#8e160f'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.12)'; for (let k = 0; k < 6; k++) g.fillRect(k * w / 6 + 6, 0, 6, h);
     for (let k = 0; k < 6; k++) { const cx = k * w / 6 + w / 12; g.fillStyle = '#fbf3e0'; g.fillRect(cx - 18, 26, 36, 140); g.strokeStyle = '#1a1210'; g.lineWidth = 2; g.strokeRect(cx - 18, 26, 36, 140); g.fillStyle = '#1a1210'; g.font = `900 30px ${KJ}`; g.textAlign = 'center'; g.textBaseline = 'middle'; ['御', '神', '籤'].forEach((ch, j) => g.fillText(ch, cx, 52 + j * 44)); } });
-  const paperG = new TH.PlaneGeometry(1.2, 1.9, 12, 1), pp = paperG.attributes.position; for (let k = 0; k < pp.count; k++) { const x = pp.getX(k) / .6; pp.setZ(k, -.16 * x * x); } paperG.computeVertexNormals();
+  const paperG = new TH.PlaneGeometry(2.08, 1.04, 12, 1), pp = paperG.attributes.position; for (let k = 0; k < pp.count; k++) { const x = pp.getX(k) / 1.04; pp.setZ(k, -.16 * x * x); } paperG.computeVertexNormals();
   const K = { shoji: new TH.MeshStandardMaterial({ map: shojiT, roughness: .8 }), inside: new TH.MeshStandardMaterial({ map: inT, emissive: 0xffffff, emissiveMap: inT, emissiveIntensity: .35, roughness: 1 }),
     panG: new TH.BoxGeometry(1.25, 2.84, .1), inG: new TH.PlaneGeometry(2.6, 3), paperG,
-    goodM: new TH.MeshStandardMaterial({ map: paperTex(true), roughness: .75, side: 2, emissive: 0x3a2a00, emissiveIntensity: .25 }), badM: new TH.MeshStandardMaterial({ map: paperTex(false), roughness: .85, side: 2 }),
+    goodM: new TH.MeshBasicMaterial({map:paperTex(true)}), badM: new TH.MeshBasicMaterial({map:paperTex(false)}),
     shide: new TH.MeshStandardMaterial({ map: shideTex(), alphaTest: .5, side: 2, roughness: .8, emissive: 0x555555 }), shideG: new TH.PlaneGeometry(.26, .56),
     lacq: Mt(0x1a1210, { roughness: .3 }), signM: new TH.MeshStandardMaterial({ map: signT, roughness: .35, emissive: 0x2a1a00, emissiveIntensity: .4 }),
     wood: new TH.MeshStandardMaterial({ map: woodTex('o', '#7a4a26', '#4a2a12', '#a06a3a'), roughness: .6 }), standG: new TH.BoxGeometry(.6, .06, .6), legG: new TH.BoxGeometry(.06, .6, .06),
@@ -524,7 +579,7 @@ const omiKit = () => { const TH = T();
     g.add(B.mesh({ noise: .05, m: { roughness: .7 } })); return g; };
   return K; };
 // ===================== 5) Omikuji: atrapa la gran suerte =====================
-MINI.omikuji = { noDress: true, n: '¡Gran Suerte!', e: '🎋', d: 'Por las puertas del templo salen papelitos de la fortuna (omikuji). Si sale 大吉, ¡la gran suerte!, tócalo rápido para atraparlo: el más rápido gana 2 puntos y los demás que atinen, 1. Pero si sale 凶, mala suerte, ¡no lo toques! Pierdes 2 puntos por tocar 凶 y 1 por adelantarte.', how: () => 'Toca solo el 大吉',
+MINI.omikuji = { noDress: true, n: '¡Gran Suerte!', e: '🎋', d: 'Por las puertas del templo salen papelitos de la fortuna (omikuji). Si ves al gato con 大吉, ¡pulsa rápido! El más rápido gana 2 puntos y los demás que atinen, 1. Si ves la nube con 凶, espera. Pierdes 2 puntos por tocar 凶 y 1 por adelantarte.', how: () => 'Pulsa solo con el gato y 大吉',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#9ad0ff', '#d6eeff', '#fff4e0'); st.setScene(sc); const n = S0.pl.length;
     stoneFloor(sc); const PV = paisOmikuji(st, sc); templeBack(sc, -10, { pais: !!PV });
     // puesto de omikuji del santuario (juyosho): zócalo de piedra, columnas de laca roja, puertas shōji, techo de tejas con shachi dorados
@@ -548,11 +603,50 @@ MINI.omikuji = { noDress: true, n: '¡Gran Suerte!', e: '🎋', d: 'Por las puer
       for (const sx of [-1, 1]) front.add(OK.rack(sx * 7.3, .8)); }
     const doors = [-3.4, 0, 3.4].map(x => { const fr = mesh(OK.inG, OK.inside, x, 1.7, -.05); front.add(fr); const L = mesh(OK.panG, OK.shoji, x - .63, 1.72, .07), R = mesh(OK.panG, OK.shoji, x + .63, 1.72, .07); front.add(L); front.add(R);
       const face = new TH.Group(); face.position.set(x, 1.7, -.02); front.add(face); return { x, L, R, face, open: 0 }; });
-    // papelito de omikuji: 大吉 (gran suerte) o 凶 (mala suerte), papel washi curvado con sellos y renglones
-    const mkFace = (good) => { const TH = T(), g = new TH.Group(); g.add(new TH.Mesh(OK.paperG, good ? OK.goodM : OK.badM)); if (good) { const gl = new TH.Sprite(OK.glowM || (OK.glowM = new TH.SpriteMaterial({ map: st.glow, color: 0xffd23a, transparent: true, depthWrite: false, blending: TH.AdditiveBlending }))); gl.scale.setScalar(2.6); gl.position.z = -.15; g.add(gl); }
-      g.scale.setScalar(.01); return g; };
+    // El puesto conserva dos carteles durante toda la partida. Cada uno tiene
+    // profundidad entre el halo, el guardián y el papel curvado del omikuji.
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const makeSign = good => {
+      const root = new TH.Group(), tint = good ? 0xffcc46 : 0xa28aff;
+      const halo = new TH.Sprite(new TH.SpriteMaterial({map:st.glow,color:tint,transparent:true,depthWrite:false,opacity:.88}));
+      halo.scale.setScalar(4.2); root.add(halo);
+      const guardian = new TH.Mesh(new TH.PlaneGeometry(2.55,1.92),new TH.MeshBasicMaterial({map:fortuneArt(good),transparent:true,alphaTest:.04}));
+      guardian.position.set(0,.53,.19); root.add(guardian);
+      const paper = new TH.Mesh(OK.paperG,good ? OK.goodM : OK.badM);
+      paper.position.set(0,-.65,.42); root.add(paper);
+      const motes = new TH.InstancedMesh(new TH.ConeGeometry(.09,.34,4),new TH.MeshBasicMaterial({color:good ? 0xffee84 : 0x92eeff}),10);
+      motes.frustumCulled=false; root.add(motes);
+      const spark = new TH.Object3D();
+      root.userData.pose = (k,t) => {
+        const pulse = reduced ? 0 : Math.sin(t*7);
+        root.scale.setScalar((.54+.46*k)*(1+(reduced ? 0 : .065*Math.sin(Math.min(1,t/.27)*Math.PI))));
+        root.position.set(0,(k-1)*.38,.06+k*.63);
+        guardian.rotation.z = pulse*(good ? .07 : -.035);
+        guardian.position.y = .53+.055*pulse;
+        paper.rotation.z = -.028*pulse;
+        halo.material.opacity = .62 + .14*pulse;
+        motes.visible = !reduced && k>.5;
+        if (!motes.visible) return;
+        for(let j=0;j<10;j++){
+          const a = (j%5-2)*.61+(j<5?0:Math.PI), r=1.19+.38*((t*1.6+j*.41)%1);
+          spark.position.set(Math.cos(a)*r, Math.sin(a)*r, .12);
+          spark.rotation.z = a-Math.PI/2;
+          spark.scale.setScalar(.55+.38*Math.sin(t*7+j*1.6));
+          spark.updateMatrix(); motes.setMatrixAt(j,spark.matrix);
+        }
+        motes.instanceMatrix.needsUpdate = true;
+      };
+      root.visible=false; front.add(root);
+      return root;
+    };
+    const seam = new TH.Sprite(new TH.SpriteMaterial({map:st.glow,color:0xffdf81,transparent:true,depthWrite:false,blending:TH.AdditiveBlending}));
+    seam.visible = false; front.add(seam);
+    const lucky = makeSign(true), rainy = makeSign(false);
     const P = []; for (let i = 0; i < n; i++) { const x = F.laneX(i, n, 2.4); const mon = await C.makeMon(S0.pl[i].c, 1.2); mon.position.set(x, 0, 2.6); mon.rotation.y = Math.PI; mon.userData.tagY = 1.55; sc.add(mon); P.push({ mon, pts: 0, cpu: cpu(S0, i), rt: G.FZ_K(cpu(S0, i), 'b', rnd(.42, .7)), readyAt: 0 }); }
-    G.FZ_FIT(st, new TH.Vector3(0, 1.6, -.5), 9.5, 2.6, (n - 1) / 2 * 2.4 + 1, 2.6); st.camP.copy(st.camT); const tg = F.tags(st, P.map(p => p.mon), 'sm'); P.forEach((p, i) => tg.set(i, tagH('clover', 0))); tg.place();
+    // Encuadrar también las ventanas extremas. El puesto queda detrás de los jugadores.
+    const spread = Math.tan(st.cam.fov*Math.PI/360)*st.cam.aspect;
+    const halfWidth = Math.max((n-1)*1.2+1, 5.45-5.5*spread);
+    G.FZ_FIT(st, new TH.Vector3(0, 1.6, -.5), 9.5, 2.6, halfWidth, 2.6); st.camP.copy(st.camT); const tg = F.tags(st, P.map(p => p.mon), 'sm'); P.forEach((p, i) => tg.set(i, tagH('clover', 0))); tg.place();
     let cur = null; const throwBean = (i, d) => { const p = P[i], TH2 = T(), b = new TH2.Sprite(new TH2.SpriteMaterial({ map: st.glow, color: X().COLS[i], transparent: true, depthWrite: false, blending: TH2.AdditiveBlending })); b.scale.setScalar(.6); const a = p.mon.position.clone().setY(1.3), to = new TH2.Vector3(d.x, 1.7, -4.2); st.s.add(b); const t0 = performance.now();
       st.fx.push({ obj: b, upd: (now) => { const k = Math.min(1, (now - t0) / 280); b.position.lerpVectors(a, to, k); b.position.y += Math.sin(k * Math.PI) * 1.2; return k < 1; } }); act(p.mon, 'jump', .8); };
     // El bloqueo sigue corriendo durante las transiciones, incluso con las puertas cerradas.
@@ -586,32 +680,63 @@ MINI.omikuji = { noDress: true, n: '¡Gran Suerte!', e: '🎋', d: 'Por las puer
     const hud = document.createElement('div');
     hud.style.cssText = 'position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);left:50%;transform:translateX(-50%);pointer-events:none;z-index:6;white-space:nowrap;color:white;background:#211933ed;border:2px solid #ffda82;box-shadow:0 3px 8px #220f2c55;border-radius:24px;padding:5px 14px;font:900 clamp(14px,2vw,19px) system-ui';
     $ov().appendChild(hud);
+    const labels = [...$ov().querySelectorAll('.fz-pad.tap > b')].filter(el=>!el.childElementCount);
     for (let r = 0; r < N; r++) {
-      const prompt = text => { hud.innerHTML = `<span style="color:#ffdc87">Ronda ${r+1}/${N}</span> · ${text}`; };
+      const prompt = (text,color='#211933ed',action='ESPERA') => {
+        labels.forEach(el=>{ if (!el.childElementCount) el.textContent = action; });
+        hud.style.background = color;
+        hud.innerHTML = `<span style="color:#ffdc87">Ronda ${r+1}/${N}</span> · ${text}`;
+      };
       prompt('Espera');
-      await sleep(rnd(600, 1500));
-      const d = doors[ri(3)], oni = r < 2 || Math.random() < .68, face = mkFace(oni);
+      const wait = rnd(600,1500);
+      await sleep(wait-220);
+      const d = doors[ri(3)], oni = r < 2 || Math.random() < .68, face = oni ? lucky : rainy;
+      const eye = st.camT.clone(), aim = st.camAt.clone();
+      const frame = k => {
+        if (reduced) return;
+        st.camAt.copy(aim); st.camAt.x += d.x*.095*k;
+        st.camT.copy(eye); st.camT.z -= .38*k;
+        tg.place();
+      };
+      // Enfocar la ventana dentro de la espera habitual, sin anunciar el resultado.
+      seam.position.set(d.x,1.72,.22); seam.visible = !reduced;
+      await st.tween(220,k=>{
+        seam.scale.set(.3+k,2.9,1); seam.material.opacity = .82*k;
+        frame(k);
+        d.L.position.x = d.x-.63-.07*k;
+        d.R.position.x = d.x+.63+.07*k;
+      });
+      face.visible = false; face.rotation.z = 0; face.userData.pose(0,0);
       d.face.add(face); cur = { d, oni, hit: [], open: 0 };
       const show = rnd(1.1, 1.6) - r * .03;
-      const slide = k => {
-        if (k >= .6 && cur.open < .6) prompt('Solo 大吉');
+      const slide = (k,closing=false) => {
+        // Abrir el turno, descubrir el guardián y sonar en el mismo cuadro.
+        if (k >= .6 && cur.open < .6) {
+          prompt(oni ? '¡Pulsa! · 大吉' : 'No pulses · 凶', oni ? '#105c43' : '#70264d', oni ? '¡PULSA!' : 'ALTO');
+          C.tone(oni ? 880 : 200, 0, .15, oni ? 'sine' : 'triangle', .05);
+        }
+        seam.material.opacity = closing ? 0 : .82*(1-k);
+        face.visible = k>=.6;
         if (k < .6 && cur.open >= .6) prompt('Espera');
         cur.open = k;
-        d.L.position.x = d.x - .63 - k * .95; d.R.position.x = d.x + .63 + k * .95;
-        face.scale.setScalar(Math.max(.01, k));
+        const gap = .95*k + (closing ? 0 : .07*(1-k));
+        d.L.position.x = d.x-.63-gap; d.R.position.x = d.x+.63+gap;
+        face.userData.pose(k,closing ? show+.2 : k*.2);
+        if (closing) frame(k);
       };
-      C.tone(oni ? 880 : 200, 0, .15, oni ? 'sine' : 'triangle', .05);
       const round = cur;
       P.forEach((p, i) => {
         if (!p.cpu) return;
         const ok = oni ? Math.random() < G.FZ_P(p.cpu, .9) : Math.random() < .12;
         if (ok) setTimeout(() => { if (cur === round && round.open >= .6) tap(i); }, (p.rt + rnd(0, .35)) * 1000 + 200);
       });
-      await st.tween(200, slide);
-      await F.runLoop(st, t => { face.rotation.y = Math.sin(t * 6) * .15; face.position.y = Math.sin(t * 8) * .05; return t > show; });
-      if (oni && cur.hit.length) await st.tween(220, k => { face.position.y = k * -.8; face.rotation.z = k * .8; });
-      await st.tween(180, k => slide(1 - k));
-      d.face.remove(face); cur = null;
+      await st.tween(200, k=>slide(k)); seam.visible = false;
+      await F.runLoop(st, t => { face.userData.pose(1,t+.2); tg.place(); return t > show; });
+      if (oni && cur.hit.length) await st.tween(220,k=>{
+        if (!reduced) face.rotation.z = Math.sin(k*Math.PI*2)*.09;
+      });
+      await st.tween(180,k=>slide(1-k,true));
+      face.visible = false; front.add(face); cur = null;
       round.hit.forEach(i => mark(i));
     }
     st._fzGo = false; off(); hud.remove(); await C.banner('¡Qué suerte!', 1100);
