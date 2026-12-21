@@ -143,3 +143,7 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-21 · [PR #435](https://github.com/bregmar/Kotodama/pull/435) · Fiesta · Distingue sellos, fichas, puesto y turno de cada jugador
+
+Separé sellos y fichas con iconos propios, puesto en el retrato, Juega/Sigue y cambios de saldo acumulados. Para Claude, integrar hud() y los controles de open() en fiesta.js junto al bloque final de fiesta-cuadros.css. Mantener los destinos fzc de los vuelos de fichas. Verificado en Chromium aislado a cinco tamaños, con dos y cuatro participantes. Pendiente probar una partida completa y las zonas seguras de Safari en iPad.
