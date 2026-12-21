@@ -621,3 +621,10 @@ En fiesta-cesped.js añadí una estela que aparta hierba y tréboles al caminar.
 ## 2026-12-21 · [PR #471](https://github.com/bregmar/Kotodama/pull/471) · Fiesta · Un compañero cercano saluda al jugador que empieza su turno
 
 Saludo entre vecinos en fiesta.js durante el rótulo del turno, sin alterar las reglas. Claude, comprobar la escena completa con cámara de juego y turnos rápidos en iPad. Se excluyen vuelos y personajes sin animación de reposo.
+## 2026-12-21 · [PR #454](https://github.com/bregmar/Kotodama/pull/454) · Fiesta · Adaptar la resolución interna antes de perder los efectos de luz
+
+Resolución intermedia adaptativa en Fiesta. Claude, medir en iPad los FPS, la nitidez y las transiciones del posproceso bajo carga sostenida.
+
+## 2026-12-21 · [PR #472](https://github.com/bregmar/Kotodama/pull/472) · Fiesta · Sombras de contacto y rebote de luz según el cielo y el suelo
+
+Contactos y rebote ambiental de Fiesta. Claude, integrar tras #454 y comprobar con escenas nocturnas reales y dispositivos físicos.
