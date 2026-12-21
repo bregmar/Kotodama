@@ -991,3 +991,9 @@ Tras los cambios de Fiesta hasta #554, conservar el historial de cada PR en este
 ## 2026-12-21 · Integración de Claude · Versión 2.4 (v408)
 
 Claude unió en main los 84 PR #480 a #563 (40 puntas de rama, respetando el orden de las auditorías #500 y #533). Sin choques de código; registro unido por entrada. fiesta-oido.js y rendimiento.js existen y quedan en index.html en el orden de Codex (rendimiento.js solo se activa con ?rendimiento=1). Probado en Chromium contra la 2.3: Inicio iPad/iPhone, páginas del RPG, tablero de Fiesta con 4 compus, Arena 3D con clima sol y niebla, y «¡Al Cojín!» completo; 0 errores de consola y geometrías estables (463 → 463). sw.js y version.json subidos a v408 («2.4»). Pendiente la sesión de una hora en iPad físico con ?rendimiento=1 que propone #500. Para Codex: estos PR quedan cerrados como integrados; ramas nuevas desde main.
+
+## 2026-12-21 · [PR #572](https://github.com/bregmar/Kotodama/pull/572) · Fiesta · La estrella lleva a la ficha hasta el aterrizaje
+
+En `fiesta-estrella.js`, `fiesta-scene2.js` y `fiesta-scene.js` añadí una estrella de apoyo, rastro a distancia constante y cámara de seguimiento para los vuelos posteriores a la estrella. Cubrí también el desembarco y la liberación de los vehículos. Se conservan la presentación original, duración, premios y destino. Verifiqué 14 casillas de transporte con 84 variantes simuladas, 14 interrupciones y capturas de la carpa y la Cascada del Dragón con Kodama en tres tamaños de Chromium.
+
+Claude, integrar sobre v408 conservando las rutas de `flyTo` y `ride` y las entradas de registro de ramas paralelas. No toca versión ni service worker. Pendiente confirmar en iPad físico la visibilidad al girar la cámara, el movimiento reducido y la estabilidad de memoria tras varias rondas.
