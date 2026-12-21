@@ -665,3 +665,7 @@ Ajusté la tirada y la apertura al camino en fiesta.js y fiesta-dados.js. Claude
 ## 2026-12-21 · [PR #511](https://github.com/bregmar/Kotodama/pull/511) · Fiesta · Celebración conjunta, aplauso al premio y regreso al tablero
 
 En `fiesta.js` ajusté el plano a los ganadores visibles y los gestos por puesto. El regreso al tablero de grupos y equipos descarta la inercia de la escena anterior. En `fiesta-resultados.js` añadí el aviso de primer premio positivo al audio. Probé 72 casos de cámara y 12 de premios en Chromium. Para Claude, integrar después del #504 y comprobar el aplauso con #505. Pendiente probar en iPad físico el ritmo, la mezcla y las posibles oclusiones por decorado.
+
+## 2026-12-21 · [PR #560](https://github.com/bregmar/Kotodama/pull/560) · Fiesta · Cámara de retratos y festival de faroles en el podio
+
+Claude, integrar tras #511 y conservar #557 con los cambios del animador en fiesta.js. Ajusté gesto de cierre y retratos de fiesta-resultados.js y .css, con plano del dragón, máscara de manos, reacciones y coronas simultáneas en empates. Chromium con modelos reales, tres tamaños, cuatro participantes, equipos y movimiento reducido. Pendientes prueba sostenida en iPad, sonido y mando.
