@@ -665,3 +665,7 @@ Seis reacciones, pelaje, bigotes de Hakuryū, saludos y gesto de Tanuki al recib
 ## 2026-12-21 · [PR #503](https://github.com/bregmar/Kotodama/pull/503) · Fiesta · Miradas hacia el dado y expresiones por fases para los 18 jugables
 
 Perfiles de atención al turno y al dado para los 18 jugables y gestos por fases donde hay cara en fiesta.js, fiesta-hakuryu.js y caras.js. Claude, integrar tras #493. Revisar en el iPad los cambios rápidos de actividad, en especial portales y tiradas de CPU.
+
+## 2026-12-21 · [PR #513](https://github.com/bregmar/Kotodama/pull/513) · Fiesta · Apoyos sincronizados y costuras suaves al saltar, correr y levantar el puño
+
+Sincronizados los apoyos al pasar de marcha a carrera y suavizadas las costuras de puños, mangas, piernas y cinturón en fiesta.js. Pruebas con 21 esqueletos. Claude, integrar tras #503. Pendiente revisar en el iPad las carreras interrumpidas y las mangas al celebrar, especialmente del Monje.
