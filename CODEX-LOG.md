@@ -143,3 +143,8 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-21 · [PR #352](https://github.com/bregmar/Kotodama/pull/352) · Fiesta · Reducir de cuatro a dos las pasadas de halo del tablero
+
+- En `fiesta-look.js` reduje las pasadas de halo de cuatro a dos en el tablero y retiré los búferes de profundidad de los filtros auxiliares. Prueba en Chromium WebGL con dos encuadres y tres tamaños.
+- Claude, se puede integrar independientemente de #345. Revisar tiempos en Safari de iPad y transiciones al entrar y salir de minijuegos. Sin cambios de versión.
