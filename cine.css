@@ -75,15 +75,15 @@
 .kc-pic.flip{scale:-1 1}
 @keyframes kcPicL{0%{transform:translateX(-70%) skewX(-10deg);opacity:0}16%{transform:translateX(0) skewX(0);opacity:1}100%{transform:translateX(3%) scale(1.05);opacity:1}}
 @keyframes kcPicR{0%{transform:translateX(70%) skewX(10deg);opacity:0}16%{transform:translateX(0) skewX(0);opacity:1}100%{transform:translateX(-3%) scale(1.05);opacity:1}}
-.kc-port .kc-pic{height:40vh;max-width:62vw}
+.kc-port .kc-pic{height:min(38vh,74vmin);max-width:51vw}
 .kc-port .kc-l .kc-pic{bottom:auto;top:5%;left:3%}.kc-port .kc-r .kc-pic{bottom:3%;right:3%}
 .kc-nm{position:absolute;display:flex;flex-direction:column;gap:.6vmin;padding:1.2vmin 3.2vmin 1.4vmin;background:linear-gradient(90deg,#07040aee,#07040a99);transform:skewX(-12deg);max-width:42vw}
 .kc-nm b{font:800 min(7vmin,54px)/1 'Baloo 2',system-ui;color:#fff;font-style:italic;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;filter:drop-shadow(0 .4vmin 0 #000)}
 .kc-nm small{font:700 min(3vmin,20px)/1 'Baloo 2',system-ui;color:#ffd77a;letter-spacing:.25em;text-transform:uppercase;white-space:nowrap}
 .kc-l .kc-nm{left:3%;top:9%;border-left:1.4vmin solid var(--a);animation:kcNmL .4s .5s cubic-bezier(.2,1.3,.4,1) both}
 .kc-r .kc-nm{right:3%;bottom:9%;border-right:1.4vmin solid var(--b);text-align:right;align-items:flex-end;animation:kcNmR .4s .56s cubic-bezier(.2,1.3,.4,1) both}
-.kc-port .kc-l .kc-nm{left:auto;right:4%;top:auto;bottom:calc(50% + 9vmin);max-width:60vw}
-.kc-port .kc-r .kc-nm{right:auto;left:4%;bottom:auto;top:calc(50% + 9vmin);max-width:60vw;border-right:0;border-left:1.4vmin solid var(--b);text-align:left;align-items:flex-start}
+.kc-port .kc-l .kc-nm{left:auto;right:4%;top:18%;bottom:auto;max-width:41vw}
+.kc-port .kc-r .kc-nm{right:auto;left:4%;bottom:20%;top:auto;max-width:41vw;border-right:0;border-left:1.4vmin solid var(--b);text-align:left;align-items:flex-start}
 @keyframes kcNmL{from{transform:skewX(-12deg) translateX(-60vw)}}
 @keyframes kcNmR{from{transform:skewX(-12deg) translateX(60vw)}}
 .kc-slash{position:absolute;left:50%;top:50%;width:max(4px,1vmin);height:170vmax;background:linear-gradient(#fff0,#fff 25%,#fff 75%,#fff0);box-shadow:0 0 2.5vmin #fff,0 0 6vmin #ffd27a;transform:translate(-50%,-50%) rotate(var(--sl)) scaleY(0);animation:kcSlash .3s .3s cubic-bezier(.6,0,.2,1) forwards}
@@ -92,8 +92,10 @@
 .kc-sw svg{width:100%;height:100%;display:block;overflow:visible}
 .kc-sw1{animation:kcSw1 .32s .3s cubic-bezier(.5,0,.4,1.3) both}
 .kc-sw2{animation:kcSw2 .32s .3s cubic-bezier(.5,0,.4,1.3) both}
-@keyframes kcSw1{from{transform:translate(-80vw,30vh) rotate(-170deg)}to{transform:rotate(-38deg)}}
-@keyframes kcSw2{from{transform:translate(80vw,30vh) rotate(170deg)}to{transform:rotate(38deg)}}
+/* En vertical las empuñaduras quedan por encima del segundo retrato. */
+.kc-port .kc-sw{--cruce:70deg;width:15.75vmin;height:48vmin;margin:-15.36vmin 0 0 -7.875vmin}
+@keyframes kcSw1{from{transform:translate(-80vw,30vh) rotate(-170deg)}to{transform:rotate(calc(0deg - var(--cruce,38deg)))}}
+@keyframes kcSw2{from{transform:translate(80vw,30vh) rotate(170deg)}to{transform:rotate(var(--cruce,38deg))}}
 .kc-sparks{position:absolute;left:50%;top:50%}
 .kc-sparks i{position:absolute;left:0;top:0;width:calc(9vmin * var(--w));height:max(2px,.6vmin);margin-top:-.3vmin;border-radius:9px;background:linear-gradient(90deg,#fff0,#fff,#ffd27a);transform-origin:0 50%;transform:rotate(var(--a)) translateX(2vmin) scaleX(0);opacity:0;animation:kcSpark .55s .62s cubic-bezier(.1,.8,.3,1) forwards}
 @keyframes kcSpark{0%{opacity:1;transform:rotate(var(--a)) translateX(2vmin) scaleX(1.4)}100%{opacity:0;transform:rotate(var(--a)) translateX(var(--d)) scaleX(.2)}}
@@ -105,7 +107,10 @@
 .kc-title b{font:800 min(5vmin,36px)/1 'Baloo 2',system-ui;color:#ffe9a8;letter-spacing:.22em;padding-left:.22em}
 .kc-title small{font:700 min(3vmin,20px)/1 'Baloo 2',system-ui;color:#fff;letter-spacing:.12em}
 .kc-port .kc-title{bottom:2.5%}
-.kc-port .kc-r .kc-pic{bottom:11%}
+.kc-port .kc-r .kc-pic{bottom:10%;height:min(34vh,73vmin)}
+.kc-port .kc-nm{box-sizing:border-box}
+.kc-port .kc-nm b{max-width:100%;font-size:min(6vmin,48px)}
+.kc-port .kc-vstx{font-size:min(25vmin,208px)}
 @keyframes kcTitle{from{opacity:0;clip-path:inset(0 50%)}to{opacity:1;clip-path:inset(0 0)}}
 .kc-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;animation:kcFlash .4s .62s ease-out both}
 @keyframes kcFlash{0%{opacity:.95}100%{opacity:0}}

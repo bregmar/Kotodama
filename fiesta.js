@@ -175,7 +175,10 @@ const pjImg = (k) => k === 'hakuryu' ? 'img/fiesta/pj-cut/hakuryu.webp' : 'img/f
 G.FZ_PJINFO = () => ({ PJ, PJ_SECRET, PJ_READY, PJ_OWNER, pjOpen, pjImg }); // vitrina.js muestra los personajes
 G._fzPjMon = (k, h) => pjMon(k, h); // pruebas: arma un personaje suelto (tools/patas)
 const img = (c) => c && c.pj ? pjImg(c.pj) : AR().img(c);
-const cutImg = (c) => c && c.pj ? 'img/fiesta/pj-cut/' + c.pj + '.webp' : img(c); // retrato sin fondo para las cinemáticas
+// Render de Kodama con transparencia del modelo. La foto recortada confundía
+// el blanco de su frente con el fondo. La ruta nueva también renueva la caché.
+const pjCut = k => 'img/fiesta/pj-cut/' + (k === 'kodama' ? 'kodama-v2' : k) + '.webp';
+const cutImg = c => c && c.pj ? pjCut(c.pj) : img(c);
 const pjBuf = {}; const pjLoad = (k) => pjBuf[k] || (pjBuf[k] = fetch('img/fiesta/pj3d/' + k + '.glb').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null));
 const pjParse0 = async (k) => { const b = await pjLoad(k); const TH = T(); if (!b || !TH.GLTFLoader) return null; const L = new TH.GLTFLoader(); if (TH.MeshoptDecoder) L.setMeshoptDecoder(TH.MeshoptDecoder); return new Promise(res => { try { L.parse(b.slice(0), '', res, () => res(null)); } catch (e) { res(null); } }); };
 // Rapidez y memoria (2026-12-19): cada vez que un personaje salía (tablero, cada minijuego) sus texturas (hasta 3 de 2048²) se volvían
@@ -3613,7 +3616,7 @@ G.FZ_LVL = LVL; G.FZ_CPU = (p) => !p || p.kind === 'human' ? 0 : 1 + (p.lvl ?? 1
 G.FZ_P = (c, x) => { if (!c) return x; const l = lvOf(c); if (l === 1) return x; return x >= .5 ? (l ? 1 - (1 - x) * .4 : x * .74) : (l ? x * .4 : Math.min(.9, x * 1.9)); }; // probabilidad de acertar (≥.5) o de equivocarse (<.5)
 G.FZ_T = (c, ms) => { const l = c ? lvOf(c) : 1; return ms * [1.45, 1, .72][l]; }; // tiempo de reacción
 G.FZ_K = (c, t, v) => { const l = c ? lvOf(c) : 1; if (l === 1) return v; return t === 'g' ? (l ? Math.min(.99, v + (1 - v) * .55) : v * .72) : t === 'f' ? v * (l ? 1.15 : .78) : v * (l ? .6 : 1.5); }; // habilidad, rapidez o error
-G.FZK = { wipe, host, img, PJ, act, turnTo, sep, sepR, T, AR, $, $$, esc, sleep, rnd, ri, ease, eOut, eBack, COLS, ovl, tone, fxNoise, fxOut, sfx, ac, makeMon, canvasTex, emojiSprite, glowTex, pads, countdown, banner, dieTex, roundBox, faceTo, human: (i) => S.pl[i].kind === 'human' };
+G.FZK = { wipe, host, img, pjCut, PJ, act, turnTo, sep, sepR, T, AR, $, $$, esc, sleep, rnd, ri, ease, eOut, eBack, COLS, ovl, tone, fxNoise, fxOut, sfx, ac, makeMon, canvasTex, emojiSprite, glowTex, pads, countdown, banner, dieTex, roundBox, faceTo, human: (i) => S.pl[i].kind === 'human' };
 K.partidas && K.partidas.reg('fz', { n: 'Fiesta Kotodama', ico: 'fiesta', keep: true, ov: 'fzov', bar: '.fz-top', barIn: '.fz-tr', menu: 'fiestaMenu', cur: () => S, skip: (s) => !!s.test, over: () => false,
   snap: (s, x) => fzSnap(s, x || (s.res ? s.res : { ph: 't', i: s.cur || 0 })),
   meta: (s) => { const B = G.FZ_BOARDS[s.bi] || {}; return { t: B.n || 'Fiesta Kotodama', sub: `Ronda ${s.round} de ${s.rounds}`, map: `img/fiesta/maps/${s.bi}.webp`, pl: s.pl.map((p, i) => ({ n: p.name, c: COLS[i], s: `${p.lan} ${p.lan === 1 ? 'sello' : 'sellos'}` })) }; },

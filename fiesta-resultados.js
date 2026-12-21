@@ -13,7 +13,7 @@ const tone = (...a) => { try { G.FZK?.tone(...a); } catch (e) { } };
 // miniRound y teamRound ya tocan la fanfarria. Solo un acento corto por puesto.
 const accent = rank => tone([784, 523, 392, 330][rank] || 330, 0, rank ? .11 : .19, 'sine', rank ? .036 : .052);
 const img = (c) => G._fzImg ? G._fzImg(c) : '';
-const cut = (c) => c && c.pj ? 'img/fiesta/pj-cut/' + c.pj + '.webp' : null;
+const cut = (c) => c && c.pj ? G.FZK.pjCut(c.pj) : null;
 // colores del número: oro, plata, bronce, acero
 const MED = [['#fff6c8', '#ffd23a', '#c27a0a'], ['#ffffff', '#cfd8e6', '#7d8aa0'], ['#ffe2c4', '#e39a5a', '#8e4a1c'], ['#e9e4f2', '#a49cb8', '#5c5472']];
 let uid = 0;
