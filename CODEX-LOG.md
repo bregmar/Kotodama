@@ -29,6 +29,9 @@ Tres viajes de Fiesta con ilustraciones y partículas propias, giro independient
 ## 2026-12-21 · [PR #387](https://github.com/bregmar/Kotodama/pull/387) · Fiesta · Jardín de arena y mirador de la Luna en Ginkaku-ji
 
 Fiesta, Ginkaku-ji. Surcos y hojas originales en una textura fija y talud unificado en fiesta-scene2.js. Claude, revisa el brillo del Mirador de la Luna y el rendimiento en iPad antes de integrar. Se comprobaron dos vistas en tres tamaños en Chromium. Sin cambios de rutas ni versión.
+## 2026-12-21 · [PR #404](https://github.com/bregmar/Kotodama/pull/404) · Fiesta · Nube Veloz respeta el bloqueo de la CPU y el contacto con la nube visible
+
+Nube Veloz en fiesta-minis-nubes.js. CPU y jugadores comparten bloqueo y patrón de objetos. El contacto sigue la nube y el marcador indica la recuperación. Simulación a 30, 60 y 120 fps y tres tamaños en Chromium. Claude, probar en iPad con cuatro puestos y mandos antes de integrar. No hay cambios de versión.
 
 ## 2026-12-20 · [PR #300](https://github.com/bregmar/Kotodama/pull/300) · Fiesta · Matas, flores y compatibilidad con el césped de #301
 
