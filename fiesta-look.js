@@ -63,7 +63,28 @@ void main(){
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
-const blobTex = () => { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(35,22,8,.9)'); gr.addColorStop(.35, 'rgba(35,22,8,.6)'); gr.addColorStop(.7, 'rgba(35,22,8,.18)'); gr.addColorStop(1, 'rgba(40,25,10,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); const t = new (T().CanvasTexture)(cv); t.colorSpace = 'srgb'; return t; };
+// Dos radios en la misma textura compartida. La penumbra cae pronto y
+// el núcleo más corto conserva el contacto con la casilla bajo los pies.
+const blobTex = () => {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 128;
+  const g = cv.getContext('2d');
+  for (const [x,y,rx,ry,op] of [[64,64,64,61,.48],[64,65,39,24,.65]]) {
+    g.save();
+    g.translate(x,y);
+    g.scale(rx,ry);
+    const gr = g.createRadialGradient(0,0,0,0,0,1);
+    gr.addColorStop(0, `rgba(33,18,43,${op})`);
+    gr.addColorStop(.48, `rgba(38,20,48,${op*.57})`);
+    gr.addColorStop(1,'rgba(44,27,50,0)');
+    g.fillStyle = gr;
+    g.fillRect(-1,-1,2,2);
+    g.restore();
+  }
+  const tex = new (T().CanvasTexture)(cv);
+  tex.colorSpace = 'srgb';
+  return tex;
+};
 
 // ---------- posproceso ----------
 const post = (r) => { const TH = T(); if (!TH.WebGLRenderTarget || !TH.ShaderMaterial) return null;
@@ -171,12 +192,21 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
           vec3 base = diffuseColor.rgb;
           outgoingLight = max(vec3(0.), mix(vec3(lo), outgoingLight, 1.09));
           float edge = 1. - saturate(dot(normal, geometryViewDir));
-          float sky = smoothstep(-.72, .86, normal.y);
+          // La normal de Three está en la cámara. El rebote debe seguir
+          // al suelo y al cielo incluso cuando miramos desde arriba.
+          float arriba = dot(normal, viewMatrix[1].xyz);
+          float sky = smoothstep(-.72, .86, arriba);
           // Rebote suave sobre la cara y contorno superior de luna o sol.
-          vec3 bounce = mix(vec3(.97, .87, .79), vec3(.74, .81, 1.), uNight);
+          vec3 suelo = mix(vec3(1., .77, .47), vec3(.74, .53, .86), uNight);
+          vec3 cielo = mix(vec3(.67, .91, 1.), vec3(.51, .73, 1.), uNight);
+          vec3 bounce = mix(suelo, cielo, sky);
           vec3 rim = mix(vec3(1., .88, .67), vec3(.58, .78, 1.), uNight);
           float shadow = 1. - smoothstep(.06, .72, lo);
-          outgoingLight += uRim * base * bounce * (.09 + .18 * uNight) * shadow;
+          outgoingLight += uRim * base * bounce * (.17 + .21 * uNight) * shadow;
+          // Pelusa a contraluz o ribete de seda. Se atenúa sobre colores
+          // oscuros para conservar el dibujo de ojos y costuras.
+          ${kind === 3 || kind === 5 ? `float borde = edge * edge;
+          outgoingLight += uRim * rim * base * borde * ${kind === 3 ? '(.20 + .17 * sky)' : '(.08 + .13 * sky)'};` : ''}
           // La luz de borde se concentra arriba. Evitar el velo uniforme
           // sobre la tela oscura y recuperar los medios tonos de noche.
           ${kind ? `outgoingLight += uRim * rim * edge * edge * (.055 + ${kind === 3 ? '.65' : '.72'} * sky) * (.22 + .78 * base);
@@ -184,10 +214,15 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
           'outgoingLight += uRim * rim * edge * edge * (.12 + .62 * sky) * (.27 + .73 * base);'}
         }
         #include <opaque_fragment>`); };
-    m.customProgramCacheKey = () => 'fzfibra' + kind; m.needsUpdate = true; }); obj.userData.lookDressed = 1; }
+    m.customProgramCacheKey = () => 'fzrebote' + kind; m.needsUpdate = true; }); obj.userData.lookDressed = 1; }
   if (!blob || obj.userData.blob) return;
   // sombra de contacto suave (oscurece el piso justo debajo, como oclusión ambiental)
   const bl = new TH.Mesh(new TH.PlaneGeometry(1.7, 1.7), new TH.MeshBasicMaterial({ map: L.blob || (L.blob = blobTex()), transparent: true, depthWrite: false, toneMapped: false }));
+  // Una sombra más difusa para el vuelo. Los personajes en tierra
+  // comparten el mismo plano, ajustado al ancho del cuerpo.
+  const ancho = Math.min(1.18, Math.max(.72, (obj.userData.w || 1.16) / 1.16));
+  bl.scale.set(ancho, ancho * .89, 1);
+  if (obj.userData.flyer) bl.material.opacity = .48;
   bl.rotation.x = -Math.PI / 2; bl.position.y = .035; bl.renderOrder = -1; bl.userData.lookBlob = 1; obj.add(bl); obj.userData.blob = bl; };
 
 // ---------- vida procedural: inclinarse al moverse, respirar quieto, aplastarse al caer ----------
