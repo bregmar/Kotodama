@@ -1449,6 +1449,25 @@ const tanukiStatic = async (h) => {
 };
 G.FZ_TANUKI3D = (h) => tanukiStatic(h); // el Tanuki 3D bueno para los minijuegos (sin el farol ni la botella: userData.props)
 const getTanuki = async () => { if (S.tanuki) return S.tanuki; const g = await tanukiStatic(2.1).catch(() => null); if (g) { g.userData.pjHost = true; S.tanuki = g; } else S.tanuki = G.FZ_TANUKI(); return S.tanuki; };
+// Estampas de viaje. La propia línea de Tanuki controla su entrada y salida, incluso al saltar.
+const tourStamp = B => {
+  const art = {
+    sensoji: ['#bd3026', '<path d="M23 9h18v46H23z" fill="#311d32"/><rect x="15" y="14" width="34" height="36" rx="12" fill="#ff6240"/><path d="M17 22h30M16 28h32M16 35h32M17 42h30" stroke="#992432"/><path d="M34 18 22 34h9l-2 12 13-17h-9l4-11" />'],
+    chureito: ['#4072ac', '<circle cx="43" cy="20" r="9" fill="#ff9072"/><path d="M4 44 26 15h8l25 29" fill="#9ae3f3"/><path d="M15 30 26 15h8l13 15-12-6-4 6-6-6Z" fill="#fff"/><path d="M13 46h34v3H13zM22 52h16v2H22z"/>'],
+    katsuoji: ['#b43332', '<path d="M12 43Q12 10 32 10T52 43Q52 54 32 54T12 43" fill="#ff7950"/><rect x="16" y="17" width="32" height="20" rx="9"/><path d="m19 19 10 4m6 0 10-4M27 33q5-4 10 0" stroke="#421c28" stroke-width="3"/><circle cx="25" cy="27" r="3" fill="#421c28"/><circle cx="39" cy="27" r="3" fill="#421c28"/><path d="M30 40h4v10h-4zM23 41l4 1-2 7-4-1zm18 0-4 1 2 7 4-1z"/>'],
+    kinkakuji: ['#935123', '<path d="M15 41h34v-5H15zm4-10h26v-6H19zM32 10 14 22h36zM9 34h46l-9-5H18z"/><path d="M14 45h36M20 49h24M26 53h12" stroke="#ffc352" stroke-width="2"/>'],
+    ginkakuji: ['#485a80', '<path d="M45 12A16 16 0 1 0 50 36Q27 36 45 12" fill="#fff"/><path d="M9 46 23 34h9l13 12z" fill="#cadbf3"/><path d="M12 49h40M19 53h26" stroke="#a4ceeb" stroke-width="2"/>'],
+    yasaka: ['#18706d', '<path d="m11 15 13 3 8-7 8 7 13-3-4 25-17 14-17-14z"/><path d="m17 22 12 5-3 3-8-2zm30 0-12 5 3 3 8-2zM20 35h24l-12 13z" fill="#322339"/><path d="M22 35h5l-1 6zm20 0h-5l1 6z" fill="#fff"/>'],
+    nara: ['#89503a', '<path d="M26 29 17 19l-1-9m22 19 9-10 1-9M21 24l3-11m19 11-3-11" stroke="#ffe4a5" stroke-width="3" fill="none"/><path d="M23 30Q5 22 13 36l7 2Q32 67 44 38l7-2q8-14-10-6Q32 22 23 30"/><g fill="#422739"><circle cx="26" cy="36" r="2"/><circle cx="38" cy="36" r="2"/><circle cx="32" cy="45" r="3"/></g>'],
+    shibuya: ['#663f9b', '<path d="M11 34V20h10v14zm13 0V11h13v23zm16 0V24h13v10z" fill="#55eee6"/><path d="M17 37h30l2 3H15zm-4 6h38l2 3H11zm-3 6h44l2 3H8z"/><path d="M27 15h7v4h-7zm0 7h7v4h-7z" fill="#fc638f"/>'],
+    kasuga: ['#3a3574', '<path d="M30 10h4v7l17 10H13l17-10zm-8 21h20v13H22zm-4 16h28v4H18z"/><path d="M28 31h8v13h-8z" fill="#ff923d"/><path d="m13 12 2 5 5 2-5 2-2 5-2-5-5-2 5-2zm37 22 2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/>'],
+    zojoji: ['#286967', '<path d="M15 52Q14 34 32 34T49 52" fill="#cbdedd"/><circle cx="32" cy="25" r="14" fill="#e2eee8"/><path d="M15 23Q32-7 49 23Zm4 13h26L32 49z" fill="#ff6150"/><path d="M23 28q3 3 6 0m6 0q3 3 6 0" stroke="#394251" fill="none" stroke-width="2"/>']
+  }[B.id];
+  if (!art) return '';
+  return `<div class="fz-stamp" aria-hidden="true" style="--ink:${art[0]}">
+    <svg viewBox="0 0 64 64" fill="#ffe7a1"><circle cx="32" cy="32" r="30" fill="var(--ink)" stroke="#ffdc83" stroke-width="3"/>${art[1]}</svg>
+    <div><small>${esc(B.city)}</small><strong>${esc(B.n)}</strong></div></div>`;
+};
 const host = async (lines, at) => {
   if (!S) return; const TH = T(), st = S.st; const tk = await getTanuki(); if (!S) return;
   const c = (at || st.camAt).clone(); const dir = new TH.Vector3(st.camT.x - st.camAt.x, 0, st.camT.z - st.camAt.z); if (dir.lengthSq() < .01) dir.set(0, 0, 1); dir.normalize();
@@ -1471,6 +1490,7 @@ const host = async (lines, at) => {
       if (RG) { RG.look(ln.at ? ln.at.clone().setY((ln.at.y || 0) + .5) : null); if (ln.act && !(first && ln.act === 'wave')) RG.act(ln.act, 2); else if (ln.at) { tk.updateMatrixWorld(); const lp = tk.worldToLocal(ln.at.clone()); RG.point(lp.x >= 0 ? 1 : -1, 2.4); } }
       else if (ln.act) act(tk, ln.act, 2); ln = ln.t; }
     else if (RG) { RG.look(null); if (!first && Math.random() < .5) RG.act(['nod', 'present', 'wave'][ri(3)], 1.6); } else if (Math.random() < .4) act(tk, ['wave', 'cheer', 'bow'][ri(3)], 2); talk = 1; { const CQ = G.FZ_CUADRO && G.FZ_CUADRO.on ? G.FZ_CUADRO : null; box.innerHTML = `<div class="fz-hb${CQ ? ' fzq-hb' : ''}">${CQ ? CQ.tanuki() : '<b>🦝 Tanuki</b>'}<p>${CQ ? CQ.clean(ln) : ln}</p><button title="Siguiente">${CQ ? '<i class="fzq-tri" aria-hidden="true"></i>' : '▶'}</button><small class="fz-hbt">Toca para seguir</small></div>${lines.length > 1 ? `<button class="fz-hskip">${CQ ? 'Saltar' : 'Saltar ⏭'}</button>` : ''}`; }
+    if (lines[li]?.stamp) box.insertAdjacentHTML('beforeend', tourStamp(lines[li].stamp));
     // Mario (2026-12-17): Tanuki «habla» con sonidos de animalito mientras el texto aparece letra por letra; tocar completa el texto y la explicación se puede saltar
     const pe = box.querySelector('.fz-hb p'), tn = [], wk = document.createTreeWalker(pe, NodeFilter.SHOW_TEXT); while (wk.nextNode()) { tn.push([wk.currentNode, wk.currentNode.textContent]); wk.currentNode.textContent = ''; }
     const V = G.FZ_JUICE && G.FZ_JUICE.tanuki; let typing = true, ci = 0, si = 0; V && V.hi(); RG && RG.talk(true);
@@ -1484,7 +1504,7 @@ const boardTour = (B) => { const TH = T(), N = S.nodes, P = (k) => S.pts[k] ? S.
   const ctr = S.pts.reduce((a, v) => a.add(v), new TH.Vector3()).divideScalar(S.pts.length), L = [];
   L.push({ t: `¡Hola! Soy <b>Tanuki</b>, el perro mapache de Japón, ¡y hoy soy su anfitrión de la Fiesta Kotodama! 🏮`, act: 'wave' });
   const MQ = G.FZ_MECA && G.FZ_MECA.tour ? G.FZ_MECA.tour(S, P) : null; // Mario: Tanuki explica la mecánica única del mapa, no lo que hay
-  L.push({ t: `Estamos en <b>${esc(B.n)}</b>, ${esc(B.city)}. Dificultad ${'★'.repeat(B.diff)}${'☆'.repeat(Math.max(0, 5 - B.diff))}${B.diff > 5 ? ' ¡Nivel secreto!' : '.'} ${MQ ? '¡Y aquí pasa algo que no pasa en ningún otro mapa!' : esc(B.d)}`, at: ctr, d: 34, h: 30 });
+  L.push({ stamp: B, t: `Estamos en <b>${esc(B.n)}</b>, ${esc(B.city)}. Dificultad ${'★'.repeat(B.diff)}${'☆'.repeat(Math.max(0, 5 - B.diff))}${B.diff > 5 ? ' ¡Nivel secreto!' : '.'} ${MQ ? '¡Y aquí pasa algo que no pasa en ningún otro mapa!' : esc(B.d)}`, at: ctr, d: 34, h: 30 });
   if (MQ) MQ.forEach(x => L.push(Object.assign({ key: 'mec' }, x))); else B.rules.forEach((r, k) => L.push({ t: `📜 ${esc(r)}`, at: ctr.clone().add(new TH.Vector3(Math.cos(k * 2) * 8, 0, Math.sin(k * 2) * 8)), d: 22, h: 18, side: k % 2 ? 1 : -1 }));
   if (S.lobby) L.push({ key: 'salida', t: `Todos esperan aquí, en la <b>plataforma de salida</b>. En tu turno <b>salta y golpea el dado</b>: tu nube te lleva a la casilla de salida y ¡entras al tablero! Antes de tirar puedes tocar <b>🗺️ Ver mapa</b> para ver cuántos pasos hay a cada casilla.`, at: new (T().Vector3)(S.lobby.at.x * .7 + S.pts[S.startAt].x * .3, S.lobby.at.top, S.lobby.at.z * .7 + S.pts[S.startAt].z * .3), d: 15, h: 11 });
   else L.push({ t: `Todos empiezan aquí 🏁. En tu turno <b>salta y golpea el dado</b>. Antes de tirar puedes tocar <b>🗺️ Ver mapa</b> para ver cuántos pasos hay a cada casilla.`, at: P(S.startAt), d: 9, h: 6 });

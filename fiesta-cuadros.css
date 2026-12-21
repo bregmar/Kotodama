@@ -277,3 +277,21 @@
 #fzov .fz-rc{top:calc(env(safe-area-inset-top) + 158px)!important;min-height:44px}
 #fzov :is(.fz-rc,.fz-top .pz-x):is(.gp-focus,:focus-visible){outline:3px solid #ffdb60!important;outline-offset:2px}
 #fzov :is(.fz-rc,.fz-top .pz-x):active{transform:translateY(2px)}
+
+/* Estampa de la localidad al abrir la panorámica. Los controles superiores siguen accesibles. */
+#fzov:has(.fz-stamp) .fz-hud{visibility:hidden}
+.fz-stamp{position:fixed;top:calc(env(safe-area-inset-top) + 68px);left:50%;transform:translateX(var(--offset,-50%));display:flex;align-items:center;gap:12px;width:max-content;max-width:91vw;box-sizing:border-box;padding:7px 30px 7px 8px;pointer-events:none;
+ background:linear-gradient(105deg,var(--ink),#20234d 44%,#11132f);border:2px solid #ffda85;border-radius:70px 16px 16px 70px;box-shadow:inset 0 0 0 3px #ffffff21,0 4px 0 #100c28,0 8px 16px #0a13345e;
+ color:#fffae9;font:900 clamp(19px,3vw,32px)/1.12 'Baloo 2',system-ui,sans-serif;text-shadow:0 2px 1px #080820;text-align:left}
+.fz-stamp svg{width:clamp(56px,8vw,84px);flex:none;margin:-11px 0 -11px -12px}
+.fz-stamp small{display:block;color:#ffdf92;font:700 clamp(13px,1.6vw,17px)/1.35 system-ui,sans-serif;margin-bottom:2px}
+.fz-stamp strong{font-weight:900}
+@media(prefers-reduced-motion:no-preference){
+ .fz-stamp{animation:fzStampShow .6s cubic-bezier(.16,.78,.27,1) both}
+ .fz-stamp svg{animation:fzStampPress .45s .2s ease-out both}
+}
+@keyframes fzStampShow{from{opacity:0;transform:translate(var(--offset,-50%),-14px)}}
+@keyframes fzStampPress{from{opacity:0;transform:scale(1.26) rotate(-15deg)}70%{opacity:1;transform:scale(.96) rotate(2deg)}}
+@media(max-height:540px){.fz-stamp{display:none}#fzov:has(.fz-stamp) .fz-hud{visibility:visible}}
+
+@media(min-width:960px) and (orientation:landscape){.fz-stamp{left:calc(env(safe-area-inset-left) + 24px);--offset:0%;max-width:35vw}}

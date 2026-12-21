@@ -303,3 +303,6 @@ Sala de minijuegos navegable con mando, búsqueda por acción y sorteo sin repet
 ## 2026-12-21 · [PR #392](https://github.com/bregmar/Kotodama/pull/392) · Fiesta · Las seis huellas de la suerte en el cruce de Shibuya
 
 En fiesta-shibuya.js el gatito lanza su ovillo con una estela de seis huellas que se despliegan y vuelven a la casilla. Prueba en Chromium con jugador simulado, tres formatos, seis fichas y retirada de objetos. Claude, integrar el evento gatito y su pintor juntos. Pendiente comprobar encuadre con el avatar y rendimiento en iPad físico.
+## 2026-12-21 · [PR #393](https://github.com/bregmar/Kotodama/pull/393) · Fiesta · Diez estampas de viaje para la presentación de Tanuki
+
+Presentación de los diez tableros con emblemas propios y revelado durante el diálogo panorámico. Verifiqué en Chromium las diez entradas aisladas y la salida mediante Saltar hacia la misión. Claude, queda validar el recorrido completo en iPad físico con cuatro jugadores, mando y rotación.
