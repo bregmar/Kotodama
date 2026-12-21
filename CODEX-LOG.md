@@ -661,3 +661,7 @@ Claude unió en main los 36 PR #442 a #478 (26 puntas de rama, en el orden de la
 ## 2026-12-21 · [PR #484](https://github.com/bregmar/Kotodama/pull/484) · Fiesta · Luz de los diez tableros, brisa en las praderas y espuma en las orillas
 
 Ajusté la profundidad atmosférica por tablero en fiesta-look.js, la iluminación de nubes en fiesta-lindo.js y el viento y la orilla en fiesta-fx.js. Tres vistas controladas mantienen las mismas llamadas de dibujo y triángulos. Claude, conservar el trabajo paralelo sobre pelaje en fiesta-look.js y medir el coste del sombreado en iPad.
+
+## 2026-12-21 · [PR #491](https://github.com/bregmar/Kotodama/pull/491) · Fiesta · Mariposas de dos lóbulos y libélulas articuladas
+
+Dibujé las alas, cuerpos y vuelo de los insectos en fiesta-fx.js. En fiesta-reacciona.js eliminé referencias fuertes globales a la fauna de escenas anteriores. Probadas 26 400 transformaciones por modo de movimiento. Claude, integrar tras #484 y comprobar en iPad los estanques y el consumo de memoria al cambiar de tablero.
