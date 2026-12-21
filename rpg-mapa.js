@@ -225,6 +225,12 @@
   const mkSecrets = (id) => (SECRETS[id] || []).map(q => Object.assign({}, q, { spr: q.spr ? q.spr() : null, clue: q.clue ? q.clue() : null }));
   const REGION = { 1: 'Mar del Este', 2: 'Lago Biwa', 3: 'Playa de las conchas', 4: 'Llanura de Hoshimura', 5: 'Prado de flores', 6: 'Bosque de cedros', 7: 'Arboleda de robles', 8: 'Pinar de la costa', 9: 'Colina de los cerezos', 10: 'Valle de los arces', 11: 'Bambú susurrante', 13: 'Meseta de Kurama', 14: 'Ladera rocosa', 16: 'Arrozales', 17: 'Nieves de Zōjō-ji', 18: 'Aokigahara' };
   const ZONE_OF = { 6: 'bosque', 11: 'bambu', 18: 'aokigahara', 13: 'kurama', 10: 'inari', 2: 'rio' };
+  // La brújula de las cartas usa la posición real de la interacción, incluido
+  // el desplazamiento que evita las puertas y entradas de los templos.
+  K.rpgMapa.pistaSecreta = (scene, id) => {
+    const q = (SECRETS[scene] || []).find(o => o.id === id);
+    return q && { x: q.x, y: q.y + (q.dy || 8) };
+  };
 
   const genWorld = (onStep) => {
     const N = WW * WH; const T = new Uint8Array(N), RD = new Uint8Array(N);
@@ -873,7 +879,7 @@
     setTimeout(() => { const t0 = performance.now(); worldScene = buildWorld(); worldScene.secrets = mkSecrets('mundo'); scene = worldScene; mode = 'world';
       worldScene.G.forEach(q => { if (ST.rotas[q.id]) q.done = 1; });
       const cofresT = () => worldScene.O.filter(o => o.cofre && !ST.cofres[o.cofre]).map(o => ({ x: o.x, y: o.y + 4, r: 14, label: 'Abrir', talk: (sayF) => { ST.cofres[o.cofre] = 1; save(); SX.sel && SX.sel(); const pr = K.rpgM && K.rpgM.cofre ? K.rpgM.cofre(o.cofre) : null; return pr ? Promise.resolve(pr).catch(() => { }) : sayF('Cofre', 'Dentro había 200 ryō.'); } }));
-      const extEntr = () => { const out = []; try { (K.rpgM && K.rpgM.dungeons ? K.rpgM.dungeons() : []).forEach(d => out.push({ x: d.x, y: d.y + 8, r: 16, dungeon: d.id, need: d.req, label: d.name || 'Entrar' })); } catch (e) { } try { (K.rpgM && K.rpgM.santuarios ? K.rpgM.santuarios() : []).forEach(d => out.push({ x: d.x, y: d.y + 8, r: 16, dungeon: d.id, need: d.req, label: d.name || 'Santuario' })); } catch (e) { } return out; };
+      const extEntr = () => { const out = []; try { (K.rpgM && K.rpgM.dungeons ? K.rpgM.dungeons() : []).forEach(d => out.push({ x: d.x, y: d.y + 8, r: 16, dungeon: d.id, need: d.req, label: d.recommended ? `${d.done ? 'Revancha' : 'Entrar'} · Nv. ${d.recommended}` : d.name || 'Entrar' })); } catch (e) { } try { (K.rpgM && K.rpgM.santuarios ? K.rpgM.santuarios() : []).forEach(d => out.push({ x: d.x, y: d.y + 8, r: 16, dungeon: d.id, need: d.req, label: d.recommended ? `Santuario · Nv. ${d.recommended}` : d.name || 'Santuario' })); } catch (e) { } return out; };
       Object.defineProperty(worldScene, 'triggers', { get: () => worldScene.baseTriggers.concat(worldScene.G.filter(q => !q.done).map(q => q.kind === 'grieta' ? [{ x: q.a[0], y: q.a[1], r: 18, gateT: q }, { x: q.b[0], y: q.b[1], r: 18, gateT: q }] : q.kind === 'muelle' ? [{ x: q.x, y: q.y, r: 18, gateT: q }, { x: q.to[0], y: q.to[1], r: 18, gateT: q }] : [{ x: q.x, y: q.y + (q.kind === 'roca' || q.kind === 'sombra' ? 12 : 0), r: q.kind === 'remolino' ? 26 : 22, gateT: q }]).flat().map(t => Object.assign(t, { label: gateLabel(t.gateT) })), extEntr(), cofresT(), [{ x: 1730, y: 1320, r: 0 }].filter(() => 0)) });
       const ENT = { barca: ART.santuario('#3a8ac8'), def: ART.santuario() }; worldScene.actors = () => { const out = []; try { (K.rpgM && K.rpgM.santuarios ? K.rpgM.santuarios() : []).concat(K.rpgM && K.rpgM.dungeons ? K.rpgM.dungeons() : []).forEach(d => { if (d.x == null) return; out.push({ x: d.x, y: d.y, sw: 16, draw: (g2, sx, sy) => { const sp = d.kind === 'cueva' ? MINI.cave() : ENT.def; g2.drawImage(sp.cv, Math.round(sx - sp.ax), Math.round(sy - sp.ay)); } }); }); } catch (e) { } return out; };
       worldScene.dark = !can('luz'); setInterval(() => { if (worldScene) worldScene.W.dark = !can('luz'); flyBtn.classList.toggle('on', mode === 'world' && can('volar')); }, 800); worldScene.W.dark = !can('luz'); fit(); spawnEnemies(); const st = PLACES[opts.lugar] || PLACES.hoshimura; hero.x = st.x + 10; hero.y = st.y + 34; if (opts.x != null) { hero.x = opts.x; hero.y = opts.y; } camTo(true); refreshGoal();
