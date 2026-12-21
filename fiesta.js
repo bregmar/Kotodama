@@ -1765,8 +1765,20 @@ const boardBack = async (winners, skip, panel) => {
 };
 // Minijuego solo de la compu saltado: resultado al azar pesado por la dificultad de cada una
 const simOrder = (pl) => pl.map((p, k) => [k, Math.random() * [.6, 1, 1.6][p.lvl ?? 1]]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+// rankBy conserva el orden de los asientos en los empates. Ese orden no decide la apuesta.
+const empateDuelo = ord => Array.isArray(ord?.sc) && ord.sc.length === 2 &&
+  Number.isFinite(ord.sc[0]) && ord.sc[0] === ord.sc[1];
+const sinGanador = ord => !Array.isArray(ord) || (ord[0] !== 0 && ord[0] !== 1) || empateDuelo(ord);
+const cerrarSinGanador = async (ord, i, j, apuesta) => {
+  const empate = empateDuelo(ord);
+  focus(i);
+  if (empate) [i, j].forEach(k => act(S.pl[k].obj, 'cheer', 1.6));
+  const titulo = empate ? '¡Empate!' : 'Duelo interrumpido';
+  await banner(`<b>${titulo}</b>${apuesta ? '<small>Cada uno conserva sus fichas</small>' : ''}`, 1800, 'gold');
+  if (S) hud();
+};
 const playSub = async (M, pl) => { const S0 = Object.create(S); S0.pl = pl; S0.st = S.st;
-  if (await miniIntro(M, pl, (S.test ? '🧪 PRUEBA · ' : '') + (pl.length === 1 ? 'MINIJUEGO DE PREMIO' : 'DUELO 1 CONTRA 1')) === 'skip') { S.miInfo = null; const o = simOrder(pl); if (pl.length > 1) { await banner(`⏭ Duelo saltado<small>${esc(pl[o[0]].name)} ganó a ${esc(pl[o[1]].name)}</small>`, 1600); return o; } return Math.random() * [.6, 1, 1.4][pl[0].lvl ?? 1] * .7; } S.st.orbOn = false; $('#fzrc').hidden = true; let res; MUSK = pl.length > 1 ? 'duelo' : 'minijuego'; minOn(1, M); MUSK = null; try { res = await (pl.length === 2 && window.KCINE && !window.KCINE.off() ? window.KCINE.versus({ l: { img: cutImg(pl[0].c), img2: img(pl[0].c), name: pl[0].name, sub: pl[0].kind === 'human' ? 'Jugador' : 'Compu', color: COLS[S.pl.indexOf(pl[0])] }, r: { img: cutImg(pl[1].c), img2: img(pl[1].c), name: pl[1].name, sub: pl[1].kind === 'human' ? 'Jugador' : 'Compu', color: COLS[S.pl.indexOf(pl[1])] }, kanji: '決闘', title: 'Duelo 1 contra 1', sub: M.n }, () => M.run(S0)) : wipe(() => M.run(S0), pl.length === 1 ? '🏆' : '⚔️')); } catch (e) { console.error(e); if (S.test) S.testErr = e; res = pl.length === 1 ? 0 : [0, 1]; } try { if (M.ownEnd) { /* el minijuego hace su propia cinemática de ganador */ } else if (pl.length > 1 && Array.isArray(res)) await endCine(pl, res[0], 0); else if (pl.length === 1 && res) await endCine(pl, 0, 0); else if (pl.length === 1) jingle('pierde'); } catch (e) { console.error(e); } minOn(0); S.st.orbOn = true; S.miInfo = null; await wipe(() => { S.st.render2 = null; S.st.setScene(S.board); }, '🎲'); return res; };
+  if (await miniIntro(M, pl, (S.test ? '🧪 PRUEBA · ' : '') + (pl.length === 1 ? 'MINIJUEGO DE PREMIO' : 'DUELO 1 CONTRA 1')) === 'skip') { S.miInfo = null; const o = simOrder(pl); if (pl.length > 1) { await banner(`⏭ Duelo saltado<small>${esc(pl[o[0]].name)} ganó a ${esc(pl[o[1]].name)}</small>`, 1600); return o; } return Math.random() * [.6, 1, 1.4][pl[0].lvl ?? 1] * .7; } S.st.orbOn = false; $('#fzrc').hidden = true; let res; MUSK = pl.length > 1 ? 'duelo' : 'minijuego'; minOn(1, M); MUSK = null; try { res = await (pl.length === 2 && window.KCINE && !window.KCINE.off() ? window.KCINE.versus({ l: { img: cutImg(pl[0].c), img2: img(pl[0].c), name: pl[0].name, sub: pl[0].kind === 'human' ? 'Jugador' : 'Compu', color: COLS[S.pl.indexOf(pl[0])] }, r: { img: cutImg(pl[1].c), img2: img(pl[1].c), name: pl[1].name, sub: pl[1].kind === 'human' ? 'Jugador' : 'Compu', color: COLS[S.pl.indexOf(pl[1])] }, kanji: '決闘', title: 'Duelo 1 contra 1', sub: M.n }, () => M.run(S0)) : wipe(() => M.run(S0), pl.length === 1 ? '🏆' : '⚔️')); } catch (e) { console.error(e); if (S && S.test) S.testErr = e; res = pl.length === 1 ? 0 : []; } try { if (M.ownEnd) { /* el minijuego hace su propia cinemática de ganador */ } else if (pl.length > 1 && !sinGanador(res)) await endCine(pl, res[0], 0); else if (pl.length === 1 && res) await endCine(pl, 0, 0); else if (pl.length === 1) jingle('pierde'); } catch (e) { console.error(e); } minOn(0); S.st.orbOn = true; S.miInfo = null; await wipe(() => { S.st.render2 = null; S.st.setScene(S.board); }, '🎲'); return res; };
 const pickSub = (REG, key) => { if (S.forceSub && REG[S.forceSub]) return REG[S.forceSub]; const ks = Object.keys(REG); S[key] = (S[key] && S[key].length ? S[key] : ks.slice().sort(() => Math.random() - .5)); return REG[S[key].pop()]; };
 const vsSpace = async (i) => { const p = S.pl[i], os = S.pl.map((q, j) => j).filter(j => j !== i); if (!os.length || !G.FZ_DUEL) return;
   if (window.KCINE && !window.KCINE.off()) { G.FZ_NET && G.FZ_NET.msg('<b>¡CASILLA VS!</b><small>Reta a alguien a un duelo</small>'); await window.KCINE.card({ e: 'duelo', kanji: '決闘', title: '¡Casilla VS!', sub: 'Reta a alguien a un duelo', color: '#ff5a3d', ms: 1500 }); } else await banner('⚔️ <b>¡CASILLA VS!</b><small>Reta a alguien a un duelo</small>', 1300);
@@ -1777,7 +1789,9 @@ const vsSpace = async (i) => { const p = S.pl[i], os = S.pl.map((q, j) => j).fil
     const w0 = S.who; S.who = j; const CQ = G.FZ_CUADRO && G.FZ_CUADRO.on ? G.FZ_CUADRO : null, o2 = j === i ? v : i; const k = CQ ? await ask(`${CQ.vs(CQ.face(img(r.c), r.name, COLS[j], 'apuesta', 'big'), CQ.face(img(S.pl[o2].c), S.pl[o2].name, COLS[o2], 'no mira', 'dim'))}<h3>${esc(r.name)}, elige tu apuesta en secreto</h3><p class="small">Que no vea ${esc(S.pl[o2].name)}. Se juega por la apuesta más pequeña de los dos.</p>`, opts.map(x => `<span class="fzq-bet"><i class="fzq-coin"></i><b>${x}</b><small>fichas</small></span>`), [], 'fzq-bets' + (S.pl[j].dev ? ' fz-secret' : '')) : await ask(`<div style="font-size:42px">🤫</div><h3>${esc(r.name)}: elige tu apuesta en secreto</h3><p class="small">Que no vea tu rival. Se juega por la apuesta más pequeña de los dos.</p>`, opts.map(x => `🎉 ${x}`), [], S.pl[j].dev ? 'fz-secret' : ''); S.who = w0; return opts[k]; };
   const b1 = await bet(i), b2 = await bet(v), stake = Math.min(b1, b2, p.f, q.f);
   { const CQ = G.FZ_CUADRO && G.FZ_CUADRO.on ? G.FZ_CUADRO : null; if (CQ) await banner(`<b>¡Se juega por ${stake} fichas!</b>${CQ.vs(CQ.face(img(p.c), p.name, COLS[i], `apostó ${CQ.coin}${b1}`), CQ.face(img(q.c), q.name, COLS[v], `apostó ${CQ.coin}${b2}`))}`, 2000, 'fzb-duel'); else await banner(`${esc(p.name)} apostó <b>${b1}</b> · ${esc(q.name)} apostó <b>${b2}</b><small>¡Se juega por ${stake} 🎉!</small>`, 2000); }
-  const M = pickSub(G.FZ_DUEL, 'dbag'); const ord = await playSub(M, [p, q]); const w = ord[0] === 0 ? i : v, l = w === i ? v : i;
+  const M = pickSub(G.FZ_DUEL, 'dbag'); const ord = await playSub(M, [p, q]); if (!S) return;
+  if (sinGanador(ord)) return cerrarSinGanador(ord, i, v, stake);
+  const w = ord[0] === 0 ? i : v, l = w === i ? v : i;
   focus(w); act(S.pl[w].obj, 'cheer', 2); act(S.pl[l].obj, 'fall', 1.6); if (stake) { await sleep(600); await flowF(l, w, stake); } await banner(`🏆 <b>${esc(S.pl[w].name)}</b> gana el duelo${stake ? ` y se lleva ${stake} 🎉` : ''}`, 1800); hud(); };
 const PRZ = [['sello', 'lento'], ['dado3', 'azar'], ['dado2', 'cambio']];
 const prizeSpace = async (i) => { const p = S.pl[i], IT = G.FZ_ITEMS; if (!G.FZ_SOLO) return; const tier = PRZ[ri(PRZ.length)], top = tier[ri(2)], low = top === 'sello' || top === 'lento' ? 'dado2' : top === 'dado3' || top === 'azar' ? 'dado2' : 'azar';
@@ -1884,7 +1898,9 @@ const clashSpace = async (i) => { const p = S.pl[i]; if (!p || !G.FZ_DUEL) retur
   const q = S.pl[v]; focus(i); act(p.obj, 'jump', 1.4); act(q.obj, 'jump', 1.4); sfx.event && sfx.event(); S.st.burst(p.obj.position.clone().setY(1.5), ['#ff5a3d', '#ffd45a', '#fff'], 36, { spd: 5 });
   if (window.KCINE && !window.KCINE.off()) { G.FZ_NET && G.FZ_NET.msg('<b>¡BATALLA!</b><small>Cayeron en la misma casilla</small>'); await window.KCINE.card({ e: 'duelo', kanji: '合戦', title: '¡Batalla!', sub: `${p.name} y ${q.name} cayeron en la misma casilla`, color: '#ff5a3d', ms: 1700 }); } else await banner(`⚔️ <b>¡BATALLA!</b><small>${esc(p.name)} y ${esc(q.name)} cayeron en la misma casilla</small>`, 1600);
   const stake = Math.min(10, p.f, q.f); await banner(`<b>¡Se juega por ${stake} fichas!</b><small>El que gane el duelo se las lleva</small>`, 1600);
-  const M = pickSub(G.FZ_DUEL, 'dbag'); const ord = await playSub(M, [p, q]); if (!S) return; const w = ord[0] === 0 ? i : v, l = w === i ? v : i;
+  const M = pickSub(G.FZ_DUEL, 'dbag'); const ord = await playSub(M, [p, q]); if (!S) return;
+  if (sinGanador(ord)) return cerrarSinGanador(ord, i, v, stake);
+  const w = ord[0] === 0 ? i : v, l = w === i ? v : i;
   focus(w); act(S.pl[w].obj, 'cheer', 2); act(S.pl[l].obj, 'fall', 1.6); if (stake) { await sleep(600); await flowF(l, w, stake); } await banner(`🏆 <b>${esc(S.pl[w].name)}</b> gana la batalla${stake ? ` y se lleva ${stake} 🎉` : ''}`, 1800); hud(); };
 // recta final (últimas 5 rondas): reglas especiales y una ayuda pequeña al último, solo de vez en cuando y solo si va de verdad atrás
 const lastIdx = () => S.pl.map((p, i) => i).sort((a, b) => S.pl[a].lan - S.pl[b].lan || S.pl[a].f - S.pl[b].f)[0];
@@ -2334,7 +2350,8 @@ const testPlay = async () => { hud(); placeAll(); focus(0, 22, 26); await sleep(
     if (!M) await banner('Ese minijuego ya no existe', 1500); else try {
       if (x.t === 'g') { S.forceMini = x.k; await miniRound(); if (S) S.forceMini = null; }
       else if (x.t === 'e') { S.forceTeam = x.k; await miniRound(); if (S) S.forceTeam = null; }
-      else if (x.t === 'd') { const ord = await playSub(M, [S.pl[0], S.pl[1]]); if (!S) return; const w = Array.isArray(ord) && ord[0] === 1 ? 1 : 0; focus(w); act(S.pl[w].obj, 'cheer', 2); await banner(`🏆 <b>${esc(S.pl[w].name)}</b> gana el duelo`, 1800); }
+      else if (x.t === 'd') { const ord = await playSub(M, [S.pl[0], S.pl[1]]); if (!S) return; if (sinGanador(ord)) await cerrarSinGanador(ord, 0, 1, 0);
+        else { const w = ord[0]; focus(w); act(S.pl[w].obj, 'cheer', 2); await banner(`<b>${esc(S.pl[w].name)}</b> gana el duelo`, 1800); } }
       else { const rs = [], hs = S.pl.map((p, i) => i).filter(i => S.pl[i].kind === 'human'); for (const i of (hs.length ? hs : [0])) { if (!S) return; if (hs.length > 1) await banner(`Turno de <b>${esc(S.pl[i].name)}</b>`, 1300, 'nb'); S.who = i; const r = await playSub(M, [S.pl[i]]); if (!S) return; S.who = null; rs.push([i, Math.max(0, Math.min(1, +r || 0))]); }
         if (S) await banner(rs.map(([i, r]) => `${esc(S.pl[i].name)}: <b>${Math.round(r * 100)}%</b>${r >= .7 ? ' 🏆' : r >= .35 ? ' 🎁' : ''}`).join('<br>'), 2800); }
     } catch (e) { console.error(e); if (S) S.testErr = e; }
