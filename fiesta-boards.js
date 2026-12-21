@@ -1,5 +1,8 @@
 // Kotodama: los 5 tableros de la Fiesta Kotodama (templos de Japón), con caminos que se dividen, tienda, atajos y decoración 3D
 (function () {
+// Este es el primer módulo de Fiesta tras vendor/three.js. El paquete reducido
+// omite RepeatWrapping (1000 en Three.js), que el renderizador traduce a gl.REPEAT.
+if (window.THREE && window.THREE.RepeatWrapping == null) window.THREE.RepeatWrapping = 1000;
 const G = K.games = K.games || {}; const T = () => window.THREE;
 const rnd = (a, b) => a + Math.random() * (b - a);
 // templos: imagen real en img/fiesta/{id}.webp si existe; si no, una ilustración dibujada
