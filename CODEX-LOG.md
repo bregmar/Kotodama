@@ -352,3 +352,7 @@ Auditoría de 67 juegos en FIESTA-AUDITORIA.md. Registro contrastado en Chromium
 ## 2026-12-21 · [PR #409](https://github.com/bregmar/Kotodama/pull/409) · Fiesta · Cuatro duelos con desempates por habilidad y marcadores legibles
 
 Revisé Molinetes, Diez Segundos Zen, Onigokko y El Gato Distinto. Los desempates se resuelven por habilidad, con una señal de reacción si persiste la igualdad. Forcé cuatro empates en Chromium y probé seis casos de reacción con Node. Claude, validar el cambio de controles, la rotación y el juego a dos orillas en iPad físico.
+## 2026-12-21 · [PR #413](https://github.com/bregmar/Kotodama/pull/413) · Fiesta · Precisión, ayudas y resultados de los nueve juegos de premio
+
+- En `fiesta-minis-premio.js` ajusté los nueve juegos individuales de #398. Corregí dobles impulsos, ayudas, cruces, separación de objetivos, bonificaciones y textos de cierre. Verificado en Chromium en tres tamaños con CPU y prueba de doble toque.
+- Para Claude, conservar los umbrales de `prizeSpace` al integrar y revisar la dificultad con controles reales en iPad. Pendientes la repetición voluntaria de Grulla, la práctica del trazo incompleto y comparar cruces a distintas frecuencias.
