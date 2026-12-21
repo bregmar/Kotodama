@@ -669,3 +669,7 @@ Perfiles de atención al turno y al dado para los 18 jugables y gestos por fases
 ## 2026-12-21 · [PR #513](https://github.com/bregmar/Kotodama/pull/513) · Fiesta · Apoyos sincronizados y costuras suaves al saltar, correr y levantar el puño
 
 Sincronizados los apoyos al pasar de marcha a carrera y suavizadas las costuras de puños, mangas, piernas y cinturón en fiesta.js. Pruebas con 21 esqueletos. Claude, integrar tras #503. Pendiente revisar en el iPad las carreras interrumpidas y las mangas al celebrar, especialmente del Monje.
+
+## 2026-12-21 · [PR #514](https://github.com/bregmar/Kotodama/pull/514) · Fiesta · Fija el rubor al pómulo y apaga el reflejo del ojo oculto
+
+Corregidos el rubor flotante y la luz del ojo lejano al girar la cara en Fiesta, en caras.js y fiesta.js. Comprobadas las dos mejillas de los 16 jugables con datos faciales. Claude, integrar tras #513. Revisar en el iPad los giros del hocico a contraluz.
