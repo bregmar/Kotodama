@@ -336,8 +336,32 @@
     acceptHint(main && !main.disabled && onMain && main.closest(LAYER) === topLayer() && visible(main) ? main : null, f, V);
     const bk = topLayer() || document.querySelector('.kd-dock .kd-b[data-kd=hub]:not(.on)') ? backTarget() : null; putHint('b', bk, backIdx(gp), f, V, 0); /* sin sello «A»: Mario lo veía flotando en todas partes */ };
 
+  // Cada toque del mando conserva su pointerId hasta soltarse. Si Safari
+  // pierde el mando, avisar también a los juegos que escuchan en window.
+  const cancelPad = k => {
+    const c = st[k];
+    if (!c) return;
+    delete st[k];
+    const cancel = (el, pid) => {
+      el.classList.remove('gp-hit');
+      const target = el.isConnected ? el : window;
+      const [x,y] = el.isConnected ? mid(el) : [0,0];
+      ptr(target, 'pointercancel', x, y, pid);
+    };
+    if (c.stick) cancel(c.stick.el, 70 + k);
+    for (const { el, pid } of Object.values(c.act)) cancel(el, pid);
+  };
+  const clearPads = () => {
+    st.forEach((_, k) => cancelPad(k));
+    st.length = 0;
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) clearPads();
+    else start();
+  });
+
   // ---------- un control ----------
-  const run = (gp, k, n, now) => { const B = gp.buttons, A = gp.axes; const c = st[k] || (st[k] = { held: Object.fromEntries(Array.from(B, (b, j) => [j, pressed(b)])), stick: null, act: {} }); /* lo que ya venía apretado al aparecer el control (p. ej. la A que empezó la portada) no cuenta como pulsación nueva */
+  const run = (gp, k, n, now) => { const B = gp.buttons, A = gp.axes; const c = st[k] || (st[k] = { index: gp.index, held: Object.fromEntries(Array.from(B, (b, j) => [j, pressed(b)])), stick: null, act: {} }); /* lo que ya venía apretado al aparecer el control (p. ej. la A que empezó la portada) no cuenta como pulsación nueva */
     // No volver a enviar una confirmación durante el cambio de pantalla.
     if (document.querySelector('.fz-cs,.fzr-ov') && document.querySelector('.kc-wipe,.fz-wipe')) {
       B.forEach((b, j) => { c.held[j] = pressed(b); });
@@ -387,8 +411,8 @@
     if (sk && (ax || ay)) { const [x, y, r] = mid(sk), R = Math.max(60, r.width * .6); if (!c.stick) { c.stick = { el: sk }; ptr(sk, 'pointerdown', x, y, id); } ptr(sk, 'pointermove', x + ax * R, y + ay * R, id); }
     // botones del jugador: A/B/X/Y = el botón en pantalla del mismo lugar (btnFor); R/ZR y L/ZL solo si hay un único botón
     const map = [[0, 0], [7, 0], [5, 0], [1, 1], [2, 2], [3, 3], [6, 1], [4, 1]];
-    const hold = (key, on, b, pid) => { if (on && !c.act[key] && b) { const [x, y] = mid(b); c.act[key] = b; ptr(b, 'pointerdown', x, y, pid); b.classList.add('gp-hit'); }
-      else if (!on && c.act[key]) { const el = c.act[key]; delete c.act[key]; el.classList.remove('gp-hit'); if (document.body.contains(el)) { const [x, y] = mid(el); ptr(el, 'pointerup', x, y, pid); if (typeof el.onclick === 'function' && !el.disabled) el.click(); } } };
+    const hold = (key, on, b, pid) => { if (on && !c.act[key] && b) { const [x, y] = mid(b); c.act[key] = { el: b, pid }; ptr(b, 'pointerdown', x, y, pid); b.classList.add('gp-hit'); }
+      else if (!on && c.act[key]) { const { el } = c.act[key]; delete c.act[key]; el.classList.remove('gp-hit'); if (document.body.contains(el)) { const [x, y] = mid(el); ptr(el, 'pointerup', x, y, pid); if (typeof el.onclick === 'function' && !el.disabled) el.click(); } } };
     // flechas en pantalla (◀ ▶ ▲ ▼): con la palanca o la cruceta
     // L/R (y ZL/ZR) = ◀/▶ cuando no hay otros botones, o cuando solo hay uno aparte de ◀▶ (Galope Loco: alternar L y R para galopar, A para saltar)
     const dz = .5, sh = !T.btns.length || (!!T.arw.L && !!T.arw.R && T.btns.length === 1 && !T.stick); [['L', ax < -dz || (sh && (pressed(B[4]) || pressed(B[6])))], ['R', ax > dz || (sh && (pressed(B[5]) || pressed(B[7])))], ['U', ay < -dz], ['D', ay > dz]].forEach(([d, on], q) => hold('a' + d, on && !!T.arw[d], T.arw[d], 120 + k * 4 + q));
@@ -400,7 +424,7 @@
       // Options / + = tocar el botón principal de la pantalla (p. ej. «¡A jugar!» cuando todos están listos)
       if (edge(9) === 1 && navAllowed(k, n)) { if (!focus || !reachable().includes(focus)) move(0, 0); press(); }
       return; }
-    Object.keys(c.act).forEach(key => { c.act[key].classList.remove('gp-hit'); delete c.act[key]; });
+    Object.keys(c.act).forEach(key => { c.act[key].el.classList.remove('gp-hit'); delete c.act[key]; });
     // menús y tablero (simple): palanca/cruceta = mover el cuadro amarillo; B (Switch, abajo) / ○ (PS5) / B (Xbox) = volver si hay a dónde; los demás = aceptar/golpear; Y o △ = ver el mapa. Gatillos no hacen nada.
     const e0 = edge(0), e1 = edge(1), e2 = edge(2), e3 = edge(3), e9 = edge(9); [4, 5, 6, 7].forEach(edge);
     const a = e0 === 1 || e1 === 1 || e2 === 1 ? 1 : 0, plus = e9;
@@ -417,7 +441,14 @@
     const ry = document.querySelector('#fzov') ? 0 : A[3] || 0; if (Math.abs(ry) > .3) { const sc = scrollerOf(focus); const v = Math.sign(ry) * (Math.abs(ry) - .3) * 34; if (sc) sc.scrollTop += v; else scrollBy(0, v); }
     if (a === 1 || plus === 1) { const sg = reachable().find(b => b.matches('.fzb-go, .kc-go')); if (sg) { setFocus(sg); return press(); } /* avisos con «Seguir»: A siempre sigue (Mario: «aquí no me deja seguir apretando A») */ if (!focus || !reachable().includes(focus)) { const pm = primary(); if (pm) setFocus(pm); else { move(0, 0); if (plus !== 1) return; } } press(); } };
 
-  const loop = (now) => { raf = 0; const gps = (navigator.getGamepads ? [...navigator.getGamepads()] : []).filter(Boolean); updatePads(gps); if (!gps.length) { setFocus(null); hideHints(); bT = -Infinity; badges(0); return; }
+  const loop = (now) => {
+    raf = 0;
+    if (document.hidden) return;
+    const gps = (navigator.getGamepads ? [...navigator.getGamepads()] : []).filter(Boolean);
+    // Reordenar por plaza puede desplazar un mando a otro jugador. No
+    // transferir la antigua pulsación, ni cancelar los mandos no afectados.
+    st.forEach((c,k) => { if (gps[k]?.index !== c.index) cancelPad(k); });
+    updatePads(gps); if (!gps.length) { setFocus(null); hideHints(); bT = -Infinity; badges(0); return; }
     if (window.K && gps.some(g => g.buttons.some(pressed))) K._lastIn = Date.now(); /* app.js no se recarga sola (versión nueva) justo cuando alguien está usando el control */
     gps.forEach((gp, k) => { try { run(gp, k, gps.length, now); } catch (e) { console.error(e); } });
     if (focus && !reachable().includes(focus)) setFocus(null);
@@ -428,7 +459,11 @@
   let bT = 0; const badges = (n) => { const t = performance.now(); if (t - bT < 400) return; bT = t; let k = 0;
     $$('.fz-cs-sl').forEach(el => { const loc = el.classList.contains('human') && !el.dataset.dev && !/📱/.test(el.textContent); const v = loc && k < n ? String(++k) : ''; if (el.dataset.gp !== v) { if (v) el.dataset.gp = v; else delete el.dataset.gp; } }); };
   addEventListener('gamepadconnected', (e) => { const k = [...navigator.getGamepads()].filter(Boolean).findIndex(p => p.index === e.gamepad.index), s = S(), i = s && k >= 0 ? playerOf(k) : null; toast(`Control${k >= 0 ? ' ' + (k + 1) : ''} conectado · ${familyName[famOf(e.gamepad)]}${i != null ? ' · ' + s.pl[i].name : ''}`); start(); });
-  addEventListener('gamepaddisconnected', (e) => { gestures.delete(e.gamepad.index); toast('Se desconectó un control'); st.forEach(c => { if (c && c.stick && document.body.contains(c.stick.el)) { const [x, y] = mid(c.stick.el); ptr(c.stick.el, 'pointerup', x, y, 70 + st.indexOf(c)); } }); st.length = 0; });
+  addEventListener('gamepaddisconnected', (e) => {
+    gestures.delete(e.gamepad.index);
+    st.forEach((c,k) => { if (c.index === e.gamepad.index) cancelPad(k); });
+    toast('Se desconectó un control');
+  });
   // Safari solo muestra los controles después de tocar un botón: revisar de vez en cuando
   setInterval(() => { if (!raf && navigator.getGamepads && [...navigator.getGamepads()].some(Boolean)) start(); }, 1500);
   G.GP = { POS, posOf, slots, btnFor, playerOf, targetsOf, move, press, reachable, backTarget, goBack, backIdx, famOf, familyName, activePad, focus: () => focus };
