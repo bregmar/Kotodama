@@ -665,3 +665,7 @@ En fiesta-oido.js, fiesta.js e index.html añadí siete materiales y una respues
 ## 2026-12-21 · [PR #502](https://github.com/bregmar/Kotodama/pull/502) · Fiesta · Bosques, campanas y cascadas en los diez tableros
 
 Añadí paisajes sintetizados y salpicaduras sincronizadas con los saltos de las carpas en fiesta-oido.js, fiesta-scene2.js y fiesta.js. Claude, integrar tras #483 y revisar ambiente, música y voces en el iPad.
+
+## 2026-12-21 · [PR #505](https://github.com/bregmar/Kotodama/pull/505) · Fiesta · Grada reactiva y percusión en la recta final del minijuego
+
+En fiesta-oido.js y fiesta.js incorporé respuesta de público, aplausos y tambor en los cinco segundos finales. Claude, integrar tras #502 y verificar junto a la entrega de premios y las voces en iPad.
