@@ -102,3 +102,10 @@
  #fzov .fz-pad.tap[data-mari] img{width:40px;height:40px}
  #fzov .fz-pad.tap:is([data-mari=patea],[data-mari=doble]){font-size:18px}
 }
+
+/* El gol y el motivo del resultado permanecen a la vista junto al tanteo. */
+#fzov .fq-score .fq-sc small{margin-top:4px;border-radius:1em;padding:.25em .52em;background:#211933eb;color:#fff9eb;line-height:1.1;font-size:clamp(11px,1.5vw,14px)}
+#fzov .fq-score .fq-sc.fq-champ{outline:3px solid #ffda75;outline-offset:2px}
+#fzov .fq-score .fq-champ small{background:#ffe78c;color:#37203d;text-shadow:none}
+#fzov .fq-kemari .fq-sc small{margin-top:0}
+@media(prefers-reduced-motion:reduce){#fzov .fq-sc b.pop,#fzov .fq-turn{animation:none}}

@@ -98,7 +98,9 @@ TEAM.ninja = { n: 'Ninjas en el Castillo', e: '🏯', sz: ['3v1', '2v1'], noFace
         if (Math.hypot(p.x, p.z - ZG) < 1.25) { got++; p.got++; scb.set(0, `${Math.min(got, NEED)}/${NEED}`); C.sfx.coin && C.sfx.coin(2); C.tone(988, 0, .1, 'sine', .07); C.tone(1319, .08, .14, 'sine', .06); E.pop(st, V3(p.x, 2.2, p.z), '¡Pergamino!', kt.col(0), 'big'); st.burst(V3(0, 1, ZG), ['#ffd25a', '#fff'], 22, { spd: 3 }); p.stun = .6; p.mon.visible = false; act(p.mon, 'cheer', .6); if (got >= NEED) won = true; } });
       gl.material.opacity = .6 + Math.sin(t * 4) * .2; zoneM.rotation.z = t * .5;
       return won || t >= D; });
+    if (window._njD?.N === N) delete window._njD;
     st._fzGo = false; pads.off(); ck.rm(); N.forEach(p => { p.mon.visible = true; p.meter.visible = false; p.mon.traverse(o => { if (o.isMesh && o.material) o.material.opacity = 1; }); });
     const win = won ? 0 : 1; if (win === 0) N.forEach(p => act(p.mon, 'cheer', 3)); else act(guard.mon, 'cheer', 3);
-    await sleep(900); scb.rm(); return { win, sc: [got, NEED] }; } };
+    scb.finish(win, win === 0 ? '¡Botín!' : '¡A salvo!');
+    await sleep(1100); scb.rm(); return { win, sc: [got, NEED] }; } };
 })();

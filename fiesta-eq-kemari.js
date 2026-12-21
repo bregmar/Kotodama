@@ -136,5 +136,6 @@ TEAM.kemari = { n: 'Kemari en Pareja', e: '⚪', sz: ['2v2'], noFace: true, noFi
     st._fzGo = false; pads.off(); reloj.rm(); P.forEach(p => { if (p) { p.ring.material.opacity = 0; p.tgtR.material.opacity = 0; } });
     const win = TM[0].pts === TM[1].pts ? (TM[0].best === TM[1].best ? -1 : TM[0].best > TM[1].best ? 0 : 1) : TM[0].pts > TM[1].pts ? 0 : 1;
     if (win >= 0) { TM[win].mem.forEach(i => act(P[i].mon, 'cheer', 3)); st.confetti(V3(0, 4, ROW[win]), 50); }
-    await sleep(700); scb.rm(); return { win, sc: TM.map(tm => tm.pts) }; } };
+    scb.finish(win, win >= 0 && TM[0].pts === TM[1].pts ? 'Racha ' + TM[win].best : '¡Victoria!');
+    await sleep(1100); scb.rm(); return { win, sc: TM.map(tm => tm.pts) }; } };
 })();
