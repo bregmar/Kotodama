@@ -2348,7 +2348,11 @@ const csStage = (host) => {
   };
   const clearModel = () => {
     greetAt = 0; style = '';
-    if (cur) { cur.userData.gaze = 0; pose.remove(cur); cur = null; }
+    if (cur) {
+      cur.userData.gaze = 0;
+      if (cur.userData.flyer) { cur.userData.hold = cur.userData.pedestal = false; cur.position.set(0,0,0); pose.scale.setScalar(1); }
+      pose.remove(cur); cur = null;
+    }
     pose.rotation.set(0,0,0); pose.position.y = yaw = tilt = lift = turn = 0;
   };
   const pulse = (age, delay, duration) => {
@@ -2371,9 +2375,23 @@ const csStage = (host) => {
     yaw += ((auto ? Math.sin((now - t0) * .0006) * .28 : 0) - yaw) * (1 - Math.exp(-dt * 7));
     pose.rotation.set(tilt, yaw + turn, 0, 'YXZ');
     pose.position.y = lift;
+    if (u.pedestal) {
+      // El perfil es más largo que la vista frontal. Reservar el espacio
+      // antes de que la cola alcance el borde, incluso al girar muy rápido.
+      const ancho = cam.aspect / cam.zoom;
+      const lateral = Math.abs(Math.sin(root.rotation.y + yaw + turn));
+      const escala = Math.min(1, ancho * .65 / (.58 + .42 * lateral * lateral));
+      pose.scale.setScalar(escala);
+      pose.position.y += .72 * (1 - escala);
+    }
     if (greetAt && now >= greetAt) greet(SIG[u.pj]?.[0] || 'cheer', false);
   };
-  let lw = 0, lh = 0; const size = () => { const w = host.clientWidth || 300, h = host.clientHeight || 300; if (w === lw && h === lh) return; lw = w; lh = h; r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
+  let lw = 0, lh = 0; const size = () => { const w = host.clientWidth || 300, h = host.clientHeight || 300; if (w === lw && h === lh) return; lw = w; lh = h; r.setSize(w, h, false); cam.aspect = w / h;
+    // Dejar aire bajo la indicación de giro y a los lados del pedestal.
+    const pista = host.closest('.fz-cs') ? Math.min(.22, 38 / h) : 0;
+    cam.zoom = Math.min(1 - pista, cam.aspect / .86);
+    cam.updateProjectionMatrix();
+  };
   const loop = () => {
     if (dead) return;
     requestAnimationFrame(loop); size();
@@ -2395,7 +2413,14 @@ const csStage = (host) => {
     roll: async (c, boom) => { if (PX) { root.userData.want = {}; clearModel(); await PX.roll(); } if (dead) return; boom && boom(); return api.show(c); },
     burst: () => PX && PX.burst(),
     pre: (m) => { if (dead || !m || m.userData.csPre === r) return; try { m.updateMatrixWorld(true); r.compile(m, cam, s); m.userData.csPre = r; } catch (e) { } }, // compila sus sombreadores antes de tocarlo
-    show: async (c) => { const my = {}; root.userData.want = my; const m = await csBuild(c); if (root.userData.want !== my || dead || !m) return; if (m.userData.flyer) m.userData.cap = 1; /* el dragón vuela bajo sobre el pedestal */ clearModel(); PX && PX.dice(false); cur = m; pose.add(m);
+    show: async (c) => { const my = {}; root.userData.want = my; const m = await csBuild(c); if (root.userData.want !== my || dead || !m) return; clearModel(); PX && PX.dice(false); cur = m; pose.add(m);
+      if (m.userData.flyer) {
+        // Centrar el vuelo en el pedestal, también cuando se gira con el mando.
+        m.userData.cap = 1;
+        m.userData.hold = m.userData.pedestal = true;
+        m.position.set(0,.22,-.02);
+        m.userData.snap(1 / 60);
+      }
       if (K.VOZ && c && c.pj) K.VOZ.say(c.pj, 'elige', { cut: true });
       greetAt = performance.now() + 300; return m; },
     act: n => n === 'cheer' ? greet(n, true) : cur && act(cur, n, 3),
