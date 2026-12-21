@@ -1049,3 +1049,9 @@ Con autorización expresa para publicar solo Fiesta, se integran #565, #566, #56
 Seguimiento de #565 en Chromium con cuatro participantes automáticos en Kinkaku-ji. Con animación y con movimiento reducido se completaron 25 rondas, 25 podios y 150 autoguardados por partida. Reloj acelerado, sin sonido, con dibujo del tablero limitado a la captura de la ronda 16. En otra comprobación con los cambios de Fiesta combinados, cuatro podios animados conservaron los 49 manejadores de materiales y dejaron cero al salir.
 
 Claude, verifica una partida de 25 rondas en iPad físico con mando Bluetooth, audio y renderizado continuo. Aún no se ha identificado la causa exacta del cierre. Los cambios de casas #570, cruceta #575 y los PR del resto del RPG quedan para otra publicación.
+
+## 2026-12-21 · [PR #597](https://github.com/bregmar/Kotodama/pull/597) · Fiesta · Fotos e instrucciones por bando en los tres minijuegos de 3 contra 1
+
+- Separé las fotos, los objetivos y los botones de los dos bandos en Kanabō, Daruma y Ninjas, tanto en 3 contra 1 como en 2 contra 1. Cada teléfono recibe su propia guía. Los roles salen de las plazas de la partida.
+- Revisé 168 combinaciones y 600 vistas para teléfono en Chromium, cuatro familias de mando simuladas, botones de práctica y salida, casos de CPU, personajes repetidos y Kemari 2 contra 2. Sin errores de consola.
+- Para Claude, combinar con #589 a #596. Conservar los dos selectores de clips en fiesta-como.js, M.clip en fiesta-previa.js, capturaUnica de #593 y la selección de casillas de #590 en fiesta-live.js. Los cambios de código se combinaron en una prueba local. Conservar todas las entradas de este registro. Faltan Safari, Bluetooth y teléfonos reales. Sin cambio de versión.
