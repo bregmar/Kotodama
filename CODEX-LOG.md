@@ -1232,3 +1232,9 @@ Claude, integrar después de #575 y #580. Combinar con el diario, la brújula y 
 - Redibujé en `rpg-mapa-pueblos.js` los árboles viejos, arbustos, camino, arrozales y río de Hoshimura. Añadí sombras de copa, luz de la fragua y faroles que aprovechan colisiones existentes.
 - Revisado en Chromium en tres tamaños con ocho giros y capturas comparadas. Se mantienen los 152 objetos, las máscaras de agua y de colisión, los personajes y las interacciones de v409.
 - Pendiente para Claude — conservar los ajustes de casas y aldeanos de sus PR, y comprobar luz y fluidez en iPad físico. Sin cambio de versión.
+
+## 2026-12-21 · [PR #588](https://github.com/bregmar/Kotodama/pull/588) · RPG · Brújula turquesa para encargos, objetos recogibles y desafíos de misión
+
+En rpg-mapa.js y rpg-mapa.css diferencié el encargo seguido y la historia con rombo turquesa y estrella dorada, y añadí pistas de giro, recogida con A, seis vecinos de mundo y cuatro desafíos opcionales vinculados al paso elegido.
+
+Claude, integrar tras #580 junto al diario #584 y las conversaciones #583 y los aldeanos #586. Se probaron en Chromium las tres linternas hasta Haru, las cuatro vistas y el acceso por colisiones a los 41 puntos de encargos. Pendientes iPad con mando físico y recorridos completos de todas las misiones. Sin cambio de versión.
