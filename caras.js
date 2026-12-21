@@ -293,6 +293,18 @@
   };
   // Sólo la reacción de escucha comparte este muestreo lento. La boca conserva
   // la lectura individual del reloj de audio en cada cuadro.
+  // Ataque, duración, intensidad de la risa y apertura en reposo. No se
+  // altera la mandíbula cuando el personaje está pronunciando una frase.
+  const risas = {
+    neko: [95,380,.7,.26], kitsune: [130,485,.76,.31],
+    samurai: [200,620,.42,.12], zumian: [165,540,.92,.42],
+    inoshishi: [95,420,.88,.4], geisha: [210,610,.53,.19],
+    monje: [270,630,.38,.15], tengu: [140,400,.66,.23],
+    kappa: [155,465,.8,.32], kodama: [190,510,.56,.21],
+    komaa: [90,490,.94,.4], komaun: [180,580,.46,.12],
+    raijin: [100,410,.96,.45], ryu: [250,650,.62,.28],
+    fenix: [130,530,.9,.39], grulla: [215,560,.52,.2]
+  };
   let heard = null, heardAt = -Infinity;
   const speaker = now => {
     if (now < heardAt || now - heardAt >= 50) {
@@ -332,6 +344,8 @@
       const SP = CL || localStorage.kFzBrillo === '0' ? [] : d.eyes.map((e, i) => { try { return sparkle(e, d.eyes, parOf(e)); } catch (er) { return null; } }).filter(Boolean);
       const voice = opt.key && opt.key.startsWith('fz:') ? opt.key.slice(3) : null;
       const jaw = MT.indexOf('open');
+      const risa = voice && risas[voice];
+      let inicioRisa = 0;
       let lastSound = -Infinity, listenUntil = -Infinity;
       const listenDelay = voice ? 80 + (voice.charCodeAt(0) % 6) * 16 : 0;
       let listenAt = Infinity;
@@ -343,13 +357,21 @@
         // mover la cara: se llama cuando la malla ya está lista (después de pjFix en la Fiesta)
         morph: () => { try { MW = C.morph(root, d, opt); } catch (e) { console.warn('caras morph', e); MW = null; } return !!MW; },
         // gesto por un rato (secs) o fijo (secs = 0 → se queda hasta otro gesto fijo)
-        set: (n, secs) => { if (!MO[n]) n = 'idle'; if (secs === 0) { hold = n; if (performance.now() > until) mood = n; } else { mood = n; until = performance.now() + 1000 * (secs || 1.6); } },
+        set: (n, secs) => { if (!MO[n]) n = 'idle'; if (secs === 0) { hold = n; if (performance.now() > until) mood = n; } else { inicioRisa = performance.now(); mood = n; until = performance.now() + 1000 * (secs || 1.6); } },
         act: (n, secs) => { const m = C.ACT[n]; if (m) ctl.set(m, secs || (n === 'jump' ? .7 : n === 'fall' ? 2.2 : n === 'dizzy' ? 2.2 : 1.8)); },
         tick: (dt, auto) => { const now = performance.now(); dt = Math.min(.1, (now - last) / 1000); last = now; if (now > until && mood !== hold) mood = hold; let cur = mood; if (auto && now > until) cur = auto;
           const f = MO[cur] || MO.idle; WT.fill(0); for (const k in f.w) WT[MT.indexOf(k)] = f.w[k];
           const voiced = voice && MW && K.VOZ?.mouth;
           const opening = voiced ? K.VOZ.mouth(voice) : null;
           const neutral = cur === 'idle' || cur === 'smile';
+          if (risa && MW && !C.SNAP && now < until && (cur === 'win' || cur === 'happy')) {
+            const [arranque, fin, fuerza, base] = risa;
+            const t = now - inicioRisa;
+            const pulso = sm(0,arranque,t) - sm(arranque,fin,t);
+            const eco = (sm(fin,fin+120,t) - sm(fin+120,fin+345,t)) * fuerza * .55;
+            if (!CL) WT[1] *= .12 + .88 * (pulso + eco);
+            if (opening == null && d.mouth) WT[jaw] *= base + (fuerza - base) * (pulso + eco);
+          }
           if (opening != null) {
             lastSound = now;
             listenUntil = -Infinity;
