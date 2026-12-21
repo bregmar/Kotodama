@@ -336,17 +336,70 @@ MINI.temizu = { noDress: true, n: 'Agua Pura', e: '🫗', d: 'Purifícate como e
       P.push({ b, mon, step: 0, lvl: 0, pour: false, spd: 0, pts: 0, done: false, cpu: G.FZ_CPU(S0.pl[i]), aim: 0 }); }
     const cam = F.camFor(st, n, W, 5.5); st.look(new TH.Vector3(0, 1, g2 ? .4 : 0), g2 ? 8.5 : cam.d, g2 ? 5.5 : 3.4); st.camP.copy(st.camT);
     const tg = F.tags(st, P.map(p => p.mon), 'sm');
-    const setStep = (i) => { const p = P[i], s = STEPS[p.step]; p.lvl = 0; p.pour = false; p.spd = .34 + p.step * .1 + rnd(0, .06); const z = p.b.userData.zone; z.scale.y = (s[3] - s[2]) * 2; z.position.y = .2 + (s[2] + s[3]); p.b.userData.fill.scale.y = .001; tg.set(i, `${s[0]} ${s[1]}`); p.aim = (s[2] + s[3]) / 2 + gauss() * .09; };
+    // El ritmo de cada paso es idéntico para todas las plazas.
+    let active = false;
+    const setStep = i => {
+      const p = P[i], s = STEPS[p.step], u = p.b.userData;
+      p.lvl = 0; p.pour = false; p.wait = 0; p.inZone = false;
+      p.spd = .34 + p.step * .065;
+      u.zone.scale.y = (s[3] - s[2]) * 2;
+      u.zone.position.y = .2 + s[2] + s[3];
+      u.fill.scale.y = .001;
+      tg.set(i, (p.step + 1) + '/3 · ' + s[1]);
+      p.aim = (s[2] + s[3]) / 2 + gauss() * G.FZ_K(p.cpu, 'b', .09);
+    };
     const score = (i) => { const p = P[i], s = STEPS[p.step]; let g = 0, msg; if (p.lvl > 1) { msg = '¡Derrame! +0'; C.sfx.lose(); } else if (p.lvl >= s[2] && p.lvl <= s[3]) { g = 3; msg = '¡Perfecto! +3'; C.sfx.coin(2); X().act && X().act(p.mon, 'cheer', 1.2); } else { const d = p.lvl < s[2] ? s[2] - p.lvl : p.lvl - s[3]; g = d < .1 ? 2 : d < .22 ? 1 : 0; msg = (p.lvl < s[2] ? 'Faltó +' : 'Sobró +') + g; if (g) C.sfx.coin(1); }
-      p.pts += g; p.b.userData.flash(g, p.lvl > 1); tg.set(i, `${msg} · ${p.pts}`); st.burst(p.mon.position.clone().setY(1.3), ['#7ad0ff', '#ffffff'], 12 + g * 6, { spd: 2 }); p.step++; if (p.step >= STEPS.length) { p.done = true; setTimeout(() => tg.set(i, `✨ ${p.pts} pts`), 900); } else setTimeout(() => setStep(i), 900); };
-    const tap = (i) => { const p = P[i]; if (p.done || p.lvl === -1) return; if (!p.pour && p.lvl === 0) { p.pour = true; C.tone(500, 0, .08, 'sine', .05); } else if (p.pour) { p.pour = false; const l = p.lvl; p.lvl = -1; p.lvl = l; p.stopT = 1; score(i); } };
-    P.forEach((p, i) => setStep(i)); const off = C.pads(S0.pl, 'tap', tap); await C.countdown(); const D = 34, ck = F.clock(D);
-    await F.runLoop(st, (t, dt) => { ck.set(t); P.forEach((p, i) => { const u = p.b.userData; u.tick(t, dt, p.pour); if (p.pour) { p.lvl += p.spd * dt; u.fill.scale.y = Math.min(2, p.lvl * 2); u.fill.position.y = .2 + Math.min(2, p.lvl * 2) / 2; u.lad.rotation.z = Math.min(1.1, u.lad.rotation.z + dt * 4);
-          if (Math.random() < .5) st.burst(u.lad.getWorldPosition(new TH.Vector3()).add(new TH.Vector3(0, -.1, 0)), '#7ad0ff', 2, { spd: .6, g: 8, size: .25 });
+      p.pts += g; p.b.userData.flash(g, p.lvl > 1); tg.set(i, `${msg} · ${p.pts}`); st.burst(p.mon.position.clone().setY(1.3), ['#7ad0ff', '#ffffff'], 12 + g * 6, { spd: 2 }); p.step++;
+      p.done = p.step === STEPS.length;
+      p.wait = .8;
+    };
+    const tap = i => {
+      const p = P[i];
+      if (!active || p.done || p.wait > 0) return;
+      if (!p.pour) {
+        p.pour = true;
+        tg.set(i, 'Busca el verde');
+        C.tone(500, 0, .08, 'sine', .05);
+      } else {
+        p.pour = false;
+        score(i);
+      }
+    };
+    P.forEach((p, i) => setStep(i));
+    const off = C.pads(S0.pl, 'tap', tap);
+    await C.countdown(); active = true;
+    const D = 34, ck = F.clock(D);
+    await F.runLoop(st, (t, dt) => { ck.set(t); P.forEach((p, i) => { const u = p.b.userData; u.tick(t, dt, p.pour);
+        if (p.wait > 0) {
+          p.wait = Math.max(0, p.wait - dt);
+          if (!p.wait) {
+            if (p.done) tg.set(i, p.pts + ' pts');
+            else setStep(i);
+          }
+          u.lad.rotation.z *= Math.pow(.9, dt * 60);
+          return;
+        }
+        if (p.pour) {
+          p.lvl += p.spd * dt;
+          u.fill.scale.y = Math.min(2, p.lvl * 2);
+          u.fill.position.y = .2 + u.fill.scale.y / 2;
+          u.lad.rotation.z = Math.min(1.1, u.lad.rotation.z + dt * 4);
+          const target = STEPS[p.step], inside = p.lvl >= target[2] && p.lvl <= target[3];
+          if (inside !== p.inZone) {
+            p.inZone = inside;
+            tg.set(i, inside ? '<b style="background:#11604e;color:white;padding:2px 8px;border-radius:12px">¡Para!</b>' : 'Te pasaste');
+            if (inside && !p.cpu) C.tone(880, 0, .09, 'sine', .05);
+          }
+          if (Math.random() < dt * 12) st.burst(u.lad.getWorldPosition(new TH.Vector3()).add(new TH.Vector3(0, -.1, 0)), '#7ad0ff', 2, { spd: .6, g: 8, size: .25 });
           if (p.lvl > 1) { p.pour = false; score(i); } else if (p.cpu && p.lvl >= p.aim) tap(i); }
         else { u.lad.rotation.z *= Math.pow(.9, dt * 60); if (p.cpu && !p.done && p.lvl === 0 && !p.pour) { p.wt = (p.wt || 0) + dt; if (p.wt > .8) { p.wt = 0; tap(i); } } } });
       tg.place(); return t >= D || P.every(p => p.done); });
-    off(); ck.rm(); await sleep(1300); P.forEach((p, i) => tg.set(i, `✨ ${p.pts} pts`)); tg.place(); await sleep(900); tg.rm(); return F.rankBy(n, i => P[i].pts * 10 + (P[i].step));
+    active = false; off(); ck.rm(); await sleep(800);
+    const order = F.rankBy(n, i => P[i].pts * 10 + P[i].step);
+    P.forEach((p, i) => tg.set(i, p.pts + ' pts'));
+    tg.place();
+    if (P[order[0]].pts > 0) F.celebrar(st, P, order, 'cheer', 1.7);
+    await sleep(1400); tg.rm(); return order;
   } };
 
 // ===================== Humo de la suerte (incienso del jōkōro) =====================
