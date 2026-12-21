@@ -681,3 +681,7 @@ Mejoré la unión de la manga y el movimiento de sandalias, rodilla y muslo del 
 ## 2026-12-21 · [PR #534](https://github.com/bregmar/Kotodama/pull/534) · Fiesta · Apoyo de las patas, sandalias y botas sobre la superficie de juego
 
 Ajusté la altura de los 21 modelos animados por huesos en fiesta-anim.js y fiesta.js. En 1 638 mediciones de reposo, marcha y carrera, las penetraciones superiores a 0,02 bajaron de 906 a 0, con más detalle de huella para Inoshishi, Komaa y Komaun. Claude, integrar tras #524. Pendiente comprobar pendientes, escaleras y cuatro jugadores en iPad.
+
+## 2026-12-21 · [PR #541](https://github.com/bregmar/Kotodama/pull/541) · Fiesta · Brazos con postura propia, mangas y orejas que siguen el paso
+
+Posturas de hombro y codo para 21 modelos, con retardo en antebrazo, movimiento de mangas, abanico, orejas y cola ligado al paso. Archivos fiesta-anim.js y fiesta.js. Claude, integrar después de #534. Pendiente revisar en iPad transiciones de selección y minijuegos con manos ocupadas.
