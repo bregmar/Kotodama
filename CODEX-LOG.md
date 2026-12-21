@@ -143,3 +143,7 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-21 · [PR #390](https://github.com/bregmar/Kotodama/pull/390) · Fiesta · Explorar los 74 minijuegos con mando y sortear dentro del filtro
+
+Sala de minijuegos navegable con mando, búsqueda por acción y sorteo sin repetición inmediata dentro del filtro. Probé las 74 tarjetas en cuatro tamaños en Chromium. Para Claude, conservar los cambios de #385 y #388 en fiesta.js y games.css. Pendiente comprobar en iPad con Bluetooth físico.
