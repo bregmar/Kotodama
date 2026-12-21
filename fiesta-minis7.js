@@ -8,7 +8,7 @@ const col = (i) => parseInt(X().COLS[i].slice(1), 16);
 const act = (o, n, s) => o && o.userData && o.userData.act && o.userData.act(n, s);
 const cpu = (S0, i) => G.FZ_CPU(S0.pl[i]);
 const V3 = (x = 0, y = 0, z = 0) => new (T().Vector3)(x, y, z);
-const win = async (st, P, order, obj = (p) => p.mon) => { const C = X(), w = P[order[0]], o = obj(w); act(w.mon, 'dance', 3); st.confetti(o.getWorldPosition(V3()).add(V3(0, 2.5, 0)), 60); C.sfx.fan(); await sleep(1600); };
+const win = async (st, P, order, obj = (p) => p.mon) => { const C = X(); Z().celebrar(st, P, order, 'dance', 2.5, obj); C.sfx.fan(); await sleep(1600); };
 
 // ===================== 1) Tako: mantén tu cometa en el viento =====================
 // Año Nuevo: campo verde, sol del primer amanecer, Fuji, santuario en la colina, ciruelos en flor, pinos y kadomatsu

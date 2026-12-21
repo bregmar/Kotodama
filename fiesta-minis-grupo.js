@@ -468,8 +468,13 @@ MINI.zen = { n: 'Rastrillo Zen', e: '🪨', get noDress() { return !!(G.FZ_SCN3 
         tg.set(i, '<b>' + pct(i) + '%</b> · ' + p.cnt);
       }); tg.place(); return t > 25; });
     off(); ck.rm(); await C.banner('¡Alto! Veamos el jardín…', 1200); st.look(new TH.Vector3(0, 0, 0), 9, 14); await sleep(900);
-    const order = F.rankBy(n, i => P[i].cnt); act(P[order[0]].mon, 'cheer', 2.4); C.sfx.fan(); st.burst(P[order[0]].mon.position.clone().setY(1.6), ['#ffd45a', '#fff', COLS[order[0]]], 30, { spd: 4 });
-    await C.banner(`🪨 <b>${X().esc(S0.pl[order[0]].name)}</b> pintó el ${pct(order[0])}% del jardín`, 1800, 'gold'); tg.rm(); return order; } };
+    const order = F.rankBy(n, i => P[i].cnt); const oro = F.primeros(order);
+    for (const i of oro) {
+      act(P[i].mon, 'cheer', 2.4);
+      st.burst(P[i].mon.position.clone().setY(1.6), ['#ffd45a', '#fff', COLS[i]], Math.floor(30 / oro.length), { spd: 4 });
+    }
+    C.sfx.fan();
+    await C.banner(oro.length > 1 ? `¡Empate con el ${pct(order[0])}% del jardín!` : `<b>${X().esc(S0.pl[order[0]].name)}</b> pintó el ${pct(order[0])}% del jardín`, 1800, 'gold'); tg.rm(); return order; } };
 
 // ---------- escenario premium de ¿Dónde está Tanuki?: festival de verano (natsu matsuri) de noche frente al santuario ----------
 const kasaDeco = (st, sc) => { const TH = T(), S3 = G.FZ_SCN3, FX2 = G.FZ_FX2, PT = G.FZ_PARTS, low = S3.low();
@@ -546,5 +551,6 @@ MINI.kasa = { n: '¿Dónde está Tanuki?', e: '👒', get noDress() { return !!(
       st.burst(new TH.Vector3(SX[pos], 1.6, 0), ['#ffd45a', '#fff'], 20, { spd: 3 }); let any = false;
       P.forEach((p, i) => { if (p.pick === pos) { p.pts++; p.spd += p.at; any = true; act(p.mon, 'cheer', 1.4); } else { act(p.mon, 'fall', 1.2); } }); any ? C.sfx.coin(3) : C.sfx.lose(); upd(r === ROUNDS.length - 1);
       await sleep(1300); P.forEach(p => { if (p.dot) { sc.remove(p.dot); p.dot.geometry.dispose(); p.dot.material.dispose(); p.dot = null; } }); await Promise.all([0, 1, 2].map(k => lift(k, false, 250))); }
-    pad.off(); ((_i) => _i >= 0 && st.upd.splice(_i, 1))(st.upd.indexOf(placer)); tg.rm(); tanu.visible = true; return [...Array(n).keys()].sort((a, b) => P[b].pts - P[a].pts || P[a].spd - P[b].spd); } };
+    pad.off(); ((_i) => _i >= 0 && st.upd.splice(_i, 1))(st.upd.indexOf(placer)); tg.rm(); tanu.visible = true; const base = 1 + Math.max(...P.map(p => Math.round(p.spd)));
+    return F.rankBy(n, i => P[i].pts * base - Math.round(P[i].spd)); } };
 })();

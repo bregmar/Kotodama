@@ -194,7 +194,7 @@ MINI.kane = { noDress: true, n: '¡Gooong!', e: '🔔',
         camOf(p, dt); });
       tg.place(P.map(p => p.cam), VP); return gt >= D || P.every(p => p.s === 'done'); });
     off(); clock.remove(); P.forEach(p => { p.ring.visible = p.tgt.visible = false; });
-    const order = F.rankBy(n, i => P[i].pts); const w = P[order[0]]; act(w.mon, 'dance', 3); w.punch = .6; st.confetti && st.confetti(w.mon.position.clone().setY(3.5), 60);
+    const order = F.rankBy(n, i => P[i].pts); F.celebrar(st, P, order, 'dance', 3.5).forEach(i => P[i].punch = .6);
     P.forEach((p, i) => tg.set(i, `${p.pts} pts${p.perf ? ' · ' + p.perf + ' perfectos' : ''}`)); tg.place(P.map(p => p.cam), VP);
     const t1 = performance.now(); await F.runLoop(st, () => { P.forEach(p => camOf(p, .016)); tg.place(P.map(p => p.cam), VP); return performance.now() - t1 > 1800; });
     tg.rm(); lines.remove(); st.render2 = null; st.vpFor = null; return F.rankBy(n, i => P[i].pts);

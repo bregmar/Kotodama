@@ -556,3 +556,6 @@ Fiesta, navegación por mapas y rondas, protección de transiciones y botón de 
 ## 2026-12-21 · [PR #453](https://github.com/bregmar/Kotodama/pull/453) · Fiesta · Soltar los botones al perder un mando durante un minijuego
 
 Se cancelan las pulsaciones virtuales al perder el mando o al ocultar el documento. Validado con dos mandos simulados y controles reales de duelo. Claude, aplicar tras #449 y verificar en iPad desconexión de Bluetooth al cargar un lanzamiento y cambios de plaza.
+## 2026-12-21 · [PR #457](https://github.com/bregmar/Kotodama/pull/457) · Fiesta · Compartir el festejo cuando dos o más jugadores empatan
+
+Celebraciones compartidas en caso de empate. Claude, conservar los 15 archivos juntos porque usan G.FZM.primeros y G.FZM.celebrar. Verificados registro de 67 entradas, 775 combinaciones y reciclaje en Chromium. Pendiente jugar cada final con mando en iPad.

@@ -231,7 +231,11 @@ MINI.matcha = { n: 'Ceremonia del Matcha', e: '🍵', d: 'Cuatro pasos: calienta
       const b0 = p.bowl.position.clone(), b1 = new TH.Vector3(1.05, 1.05, -.72); await st.tween(380, (k) => { p.bowl.position.lerpVectors(b0, b1, k); p.bowl.rotation.x = -k * .35; });
       jact('bow'); await sleep(600); await st.tween(320, (k) => { p.bowl.position.lerpVectors(b1, b0, k); p.bowl.rotation.x = -(1 - k) * .35; });
       const ns = Math.max(1, Math.min(5, Math.round(tot[i] / 20))), s = starSprite(ns); s.position.copy(to).add(new TH.Vector3(-.4, 2.45, .6)); sc.add(s); stars.push(s); drum(400); await sleep(400); C.sfx.hit(); if (ns >= 4) { C.sfx.fan(); st.burst(s.position.clone(), ['#ffe08a', '#fff4c0'], 24, { spd: 2, size: .2, g: 1 }); } p.mon.userData.hitK = 1; await sleep(450); }
-    const ord = rankBy(n, i => tot[i]), win = P[ord[0]]; await walk(win.g.position.clone().add(new TH.Vector3(1.05, 0, -1.3)), 650); { const r0 = judge.rotation.y; await st.tween(250, (k) => { judge.rotation.y = r0 + Math.atan2(Math.sin(-r0), Math.cos(-r0)) * k; }); }
+    const ord = rankBy(n, i => Math.round(tot[i] * 100)), oro = Fm.primeros(ord);
+    const centro = new TH.Vector3();
+    oro.forEach(i => centro.add(P[i].g.position));
+    centro.divideScalar(oro.length);
+    await walk(centro.add(new TH.Vector3(1.05, 0, -1.3)), 650); { const r0 = judge.rotation.y; await st.tween(250, (k) => { judge.rotation.y = r0 + Math.atan2(Math.sin(-r0), Math.cos(-r0)) * k; }); }
     stars.forEach(s => s.visible = true); jact('cheer'); st.post = post; view(); await sleep(1000); return ord;
   } };
 })();

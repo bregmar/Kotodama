@@ -76,6 +76,19 @@ const pads2 = (players, onInput, labels = ['◀', '▶']) => {
 };
 // rankBy guarda los puntajes (order.sc) para que la Fiesta sepa si hubo empate
 const rankBy = (n, score) => { const sc = [...Array(n).keys()].map(i => score(i)), o = [...Array(n).keys()].sort((a, b) => sc[b] - sc[a]); o.sc = o.map(i => sc[i]); return o; };
+// order.sc sigue el orden de llegada, no el de las plazas del tablero.
+// Los juegos de eliminación que no informan puntos sí tienen un único finalista.
+const primeros = order => order.sc ? order.filter((i,k) => order.sc[k] === order.sc[0]) : order.slice(0,1);
+const celebrar = (st, P, order, accion, altura, obj = p => p.mon) => {
+  const oro = primeros(order);
+  for (const i of oro) {
+    const p = P[i], pos = obj(p).getWorldPosition(new (T().Vector3)());
+    pos.y += altura;
+    X().act(p.mon, accion, 3);
+    st.confetti(pos, Math.floor(60 / oro.length));
+  }
+  return oro;
+};
 const floor = (sc, col = 0xe9d3a6, size = 60) => { const f = mesh(new (T().PlaneGeometry)(size, size), (G.FZ_DRESS && G.FZ_DRESS.floorMat(col, size)) || M(col, { roughness: .9 }), 0, 0, 0); f.rotation.x = -Math.PI / 2; sc.add(f); return f; };
 const laneX = (i, n, w) => (i - (n - 1) / 2) * w;
 const grid2 = (st, n) => st.portrait && n > 2; // 2 filas en pantalla vertical
@@ -276,9 +289,12 @@ MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol sal
       tg.set(i, `<b>Máx. ${p.best}</b>${empate ? ' · ' + p.bestT.toFixed(2).replace('.', ',') + ' s' : ''}`);
     });
     tg.place(P.map(p => p.cam), VP);
-    await sleep(1100);
+    const order = rankBy(n, i => P[i].best * 10000 - Math.round(P[i].bestT * 100));
+    const empate = primeros(order).length > 1;
+    if (empate) { celebrar(st, P, order, 'cheer', 2); C.sfx.fan(); }
+    await sleep(empate ? 2000 : 1100);
     tg.rm(); lines.remove(); st.render2 = null; st.vpFor = null;
-    const order = [...P.keys()].sort((a, b) => P[b].best - P[a].best || P[a].bestT - P[b].bestT);
+    if (empate) return order;
     const top = P[order[0]]; st.camAt.copy(top.mon.getWorldPosition(new TH.Vector3())); st.camP.copy(st.camAt).add(new TH.Vector3(0, 1.5, 7)); st.camT.copy(st.camP); st.confetti(st.camAt.clone().setY(st.camAt.y + 2), 60); C.sfx.fan(); await sleep(1500);
     return order;
   } };
@@ -453,21 +469,22 @@ MINI.buda = { n: 'Los Ojos del Gran Buda', e: '🦊', d: 'Este es el Gran Buda (
     };
     indicar('closed');
     const setEyes = (o) => { eyes.forEach(e => { e.material.map = o ? tOpen : tClosed; e.material.needsUpdate = true; e.scale.setScalar(o ? (DB ? 1.15 : 1.5) : 1); if (DB) e.visible = o; }); indicar(o ? 'open' : 'closed'); };
-    const off = pads2(S0.pl, (i, s) => s ? tap(i) : brake(i), ['✋', '🏃']); await C.countdown(); const D = 50, ck = clock(D); const order = [];
+    const off = pads2(S0.pl, (i, s) => s ? tap(i) : brake(i), ['✋', '🏃']); await C.countdown(); const D = 50, ck = clock(D);
     await runLoop(st, (t, dt) => { ck.set(t); stT += dt;
       if (state === 'closed' && stT > dur) { state = 'warn'; stT = 0; warnD = [1.2, .8, .45, .28][ri(4)]; indicar('warn'); chime(.12); foxes.forEach(f => f.eg.material.opacity = .4); }
       else if (state === 'warn') { const restante = Math.max(0, 1 - stT / warnD); barra.style.transform = `scaleX(${restante})`; glow.material.opacity = .5 - .3 * restante; if (stT > warnD) { state = 'open'; stT = 0; setEyes(true); glow.material.opacity = .7; C.tone(110, 0, 1.2, 'sine', .25); C.tone(165, 0, 1, 'sine', .1); foxes.forEach(f => f.eg.material.opacity = 1); } }
       else if (state === 'open') { if (stT > .18 && stT < .3) P.forEach((p, i) => { if (!(p.stone > 0) && p.done == null && p.v > .55) catchP(i); }); if (stT > 1.7) { state = 'closed'; stT = 0; dur = rnd(1.6, 3.6); setEyes(false); glow.material.opacity = 0; foxes.forEach(f => f.eg.material.opacity = 0); } }
       P.forEach((p, i) => { if (p.stone > 0) { p.stone -= dt; if (p.stone <= 0 && p.stoned) { p.stoned = false; unStone(i); } return; } if (p.cpu && !p.out && p.done == null) { const danger = state === 'open' || (state === 'warn' && stT > p.react * (1 - p.greed)); if (!danger) { p.acc += dt * rnd(5, 7.5); while (p.acc > 1) { p.acc -= 1; tap(i); } } else if (p.v > .4) { p.bk = (p.bk || 0) + dt * rnd(4, 7); while (p.bk > 1) { p.bk -= 1; brake(i); } } }
         if (p.out) return; p.v *= Math.pow(.3, dt); if (p.v < .05) p.v = 0; p.z -= p.v * dt; p.ph += p.v * dt * 3.2; p.mon.position.set(laneX(i, n, W), Math.abs(Math.sin(p.ph)) * .25 * Math.min(1, p.v / 3), p.z); p.mon.userData.lean = p.brk > 0 ? -.3 : Math.min(.35, p.v * .05); if (p.brk > 0) p.brk -= dt;
-        if (p.done == null && p.z <= -GOAL) { p.done = t; order.push(i); C.sfx.fan(); st.confetti(p.mon.position.clone().setY(2), 40); } });
+        if (p.done == null && p.z <= -GOAL) { p.done = t; C.sfx.fan(); st.confetti(p.mon.position.clone().setY(2), 40); } });
       const c = camAt(); st.look(c, 12 + Math.min(10, camSpread * .6), 1.8 + Math.min(3, camSpread * .15)); return t >= D || P.every(p => p.done != null); });
     function catchP(i) { const p = P[i]; p.stone = 1.7; p.stoned = true; p.v = 0; p.mon.userData.noFace = true; p.mon.traverse(o => { if (o.isMesh && o.material && !o.userData.mat0) o.userData.mat0 = o.material; }); C.sfx.bump(); const fx = foxes[i % 2].f.position.clone().setY(3), to = p.mon.position.clone().setY(1), b = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0x55c8ff, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); b.scale.setScalar(1.4); sc.add(b);
       st.tween(500, (k) => b.position.lerpVectors(fx, to, k).setY(3 + Math.sin(k * Math.PI) * 3)).then(() => { sc.remove(b); toStone(p.mon); p.mon.userData.amp = 0; st.burst(to, ['#55c8ff', '#ffffff'], 30, { spd: 4 }); C.tone(300, 0, .6, 'triangle', .1, 80); C.banner(`🦊 ¡${C.esc(S0.pl[i].name)} se volvió piedra! Regresa 5 pasos`, 900, 'bad'); }); }
     function unStone(i) { const p = P[i]; p.mon.traverse(o => { if (o.isMesh && o.userData.mat0) { o.material = o.userData.mat0; o.userData.mat0 = null; } }); p.mon.userData.amp = 1; p.mon.userData.noFace = false; const z0 = p.z, z1 = Math.min(2, p.z + 5); p.stone = .45; st.burst(p.mon.position.clone().setY(1), ['#d8d4c8', '#ffffff'], 22, { spd: 3 }); C.tone(520, 0, .2, 'triangle', .06, 260); st.tween(420, (k) => { p.z = z0 + (z1 - z0) * k; p.mon.position.z = p.z; p.mon.position.y = Math.sin(k * Math.PI) * .9; }); }
     off(); ck.rm(); await sleep(800);
     P.forEach(p => { if (p.stoned) { p.stoned = false; p.mon.traverse(o => { if (o.isMesh && o.userData.mat0) { o.material = o.userData.mat0; o.userData.mat0 = null; } }); p.mon.userData.amp = 1; p.mon.userData.noFace = false; } }); // nadie se queda de piedra en el festejo final
-    eyeBox.remove(); const rest = P.map((p, i) => i).filter(i => !order.includes(i)).sort((a, b) => P[a].z - P[b].z); return order.concat(rest);
+    eyeBox.remove();
+    return rankBy(n, i => P[i].done != null ? -P[i].done : -D - 1 - Math.max(0, P[i].z + GOAL));
   } };
-G.FZM = { runLoop, clock, tags, pads2, rankBy, floor, laneX, slot, camFor, grid2, drum, chime, mesh, M, toStone, rnd, ri, sleep };
+G.FZM = { runLoop, clock, tags, pads2, rankBy, primeros, celebrar, floor, laneX, slot, camFor, grid2, drum, chime, mesh, M, toStone, rnd, ri, sleep };
 })();
