@@ -257,6 +257,30 @@ const retratos = (panel, rows, delay, inicio, equipos) => {
   requestAnimationFrame(pintar);
 };
 
+// Solo durante esta Fiesta. El color identifica el puesto del mando incluso
+// si dos personas usan el mismo nombre o cambian de personaje.
+const podios = new WeakMap();
+const historia = (rows, skip, equipo, empate) => {
+  const partida = G._fz && G._fz();
+  const previo = partida && podios.get(partida);
+  if (partida) podios.delete(partida);
+  if (skip) return null;
+  if (empate) return { titulo: '¡EMPATE!', sello: '同点', voces: ['¡Juntos!', '¡Qué final!', '¡A la par!', '¡Bien!'] };
+  if (equipo && rows.filter(r => r.rank === 0).length === 1) return null;
+  if (equipo) return { titulo: '¡EN EQUIPO!', sello: '仲間', voces: ['¡Lo hicimos!', '¡Juntos!', '¡Equipo!'] };
+  if (!partida) return null;
+  const oro = rows.find(r => r.rank === 0);
+  if (!oro || !oro.color) return null;
+  const plata = rows.filter(r => r.rank === 1);
+  const segundo = plata.length === 1 ? plata[0].color : null;
+  const racha = previo && previo.oro === oro.color ? previo.racha + 1 : 1;
+  podios.set(partida, { oro: oro.color, segundo, racha });
+  if (racha > 1) return { titulo: '¡' + racha + ' SEGUIDAS!', sello: '連勝', voces: ['¡Sigo!'], rival: '¡Te alcanzo!' };
+  if (previo && segundo && previo.oro === segundo && previo.segundo === oro.color) {
+    return { titulo: '¡REVANCHA!', sello: '逆転', voces: ['¡Esta sí!'], rival: '¡Buen juego!' };
+  }
+  return null;
+};
 const show = ({ rows, skip, dbl, head }) => {
   const o = document.createElement('div'); o.className = 'ar-ov fzr-ov';
   const n = rows.length, ord = rows.map((r, k) => k);
@@ -265,10 +289,13 @@ const show = ({ rows, skip, dbl, head }) => {
   const delay = rank => reduced ? 0 : 200 + 380 * places.indexOf(rank) + (rank === 0 && places.length > 1 ? 240 : 0);
   const shared = rows.filter(r => r.rank === 0).length > 1;
   const tied = shared && (!head || rows.every(r => r.rank === 0));
-  const title = tied ? '¡EMPATE!' : '¡VICTORIA!';
-  const stamp = tied ? '同点' : '勝利';
+  const momento = historia(rows, skip, head, tied);
+  const title = momento ? momento.titulo : '¡VICTORIA!';
+  const stamp = momento ? momento.sello : '勝利';
   const frases = [['¡Lo logré!', '¡Vamos!', '¡Qué bien!', '¡Sí!'], ['¡Casi!', '¡Muy cerca!', '¡Qué ronda!', '¡Bien!'], ['¡Oh, no!', '¡Uy!', '¡Otra vez!', '¡A la próxima!']];
   const decir = rank => {
+    if (momento && rank === 0 && momento.voces.length) return momento.voces.shift();
+    if (momento && rank === 1 && momento.rival && rows.filter(r => r.rank === 1).length === 1) return momento.rival;
     const grupo = frases[rank === 0 ? 0 : rank === 1 && !head ? 1 : 2];
     return grupo.splice(Math.floor(Math.random() * grupo.length), 1)[0];
   };
@@ -276,6 +303,19 @@ const show = ({ rows, skip, dbl, head }) => {
     o.querySelector('.fzr-kj').textContent = stamp;
     o.querySelector('h2').textContent = title;
     o.classList.add('fzr-final');
+    if (momento) {
+      o.classList.add('fzr-fiesta');
+      // Dos pequeñas ráfagas de pétalos dibujadas en CSS. Se retiran con el panel.
+      if (!reduced) o.querySelectorAll('.fzr-ln').forEach(linea => {
+        for (let i = 0; i < 7; i++) {
+          const petalo = document.createElement('i');
+          petalo.style.setProperty('--x', (6 + i * 14) + '%');
+          petalo.style.setProperty('--salto', (-11 - 7 * (i * 3 % 5)) + 'px');
+          petalo.style.animationDelay = (i * 38) + 'ms';
+          linea.appendChild(petalo);
+        }
+      });
+    }
   };
   o.innerHTML = `<div style="--result:${delay(0)}ms" class="modal fzr n${n}${shared ? ' shared' : ''}"><div class="fzr-hd"><i class="fzr-ln"></i><span class="fzr-kj">結果</span><h2 aria-live="polite">RESULTADOS</h2><i class="fzr-ln r"></i></div>${skip ? '<div class="fzr-skip">Minijuego saltado</div>' : ''}${head ? `<div class="fzr-team" style="--c:${esc(head.c)}">${esc(head.t)}</div>` : ''}
     <div class="fzr-row">${ord.map(k => { const r = rows[k], ct = cut(r.c), rk = Math.min(3, r.rank);

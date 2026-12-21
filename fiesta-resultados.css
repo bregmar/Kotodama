@@ -154,3 +154,20 @@
 @media (prefers-reduced-motion:no-preference) {
   .fzr-voz {animation:fzr-salir .3s ease-out calc(var(--d) + .3s) backwards}
 }
+
+/* Rachas y triunfos compartidos. El título conserva el alto del recuento. */
+.fzr-fiesta .fzr-hd h2{font-size:clamp(20px,min(6vw,8vh),58px);white-space:nowrap}
+.fzr-fiesta .fzr-ln{position:relative;flex-shrink:1;min-width:0}
+.fzr-fiesta .fzr-kj{background:radial-gradient(circle at 35% 30%,#2caba4,#114874)}
+.fzr-fiesta .r1 .fzr-voz{background:linear-gradient(#ffffef,#ffdd84);box-shadow:0 0 0 2px #a14c1a,0 3px 8px #12052888}
+.fzr-fiesta .fzr-ln i{
+  position:absolute;left:var(--x);top:0;width:8px;height:12px;
+  border-radius:80% 0 80% 20%;background:linear-gradient(#fff9cd,#ffbc32);
+  animation:fzrPetalo .92s ease-out both;
+}
+.fzr-fiesta .fzr-ln i:nth-child(even){background:linear-gradient(#fff0f4,#ff7f99)}
+@keyframes fzrPetalo{
+  from{transform:scale(.3);opacity:0}
+  28%{transform:translateY(var(--salto)) rotate(100deg);opacity:1}
+  to{transform:translate(-14px,42px) rotate(350deg);opacity:0}
+}
