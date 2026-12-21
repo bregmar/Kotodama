@@ -523,3 +523,7 @@ Claude unió en main los PR #337 a #440 (61 puntas de rama). Choques resueltos c
 ## 2026-12-21 · [PR #459](https://github.com/bregmar/Kotodama/pull/459) · Fiesta · Sonrisas de victoria con ritmos propios para 16 personajes
 
 Expresiones de victoria para las 16 caras de Fiesta con datos de malla. Claude, probar con voz en iPad y con los gestos de cuerpo ya integrados.
+
+## 2026-12-21 · [PR #476](https://github.com/bregmar/Kotodama/pull/476) · Fiesta · Inercia de colas, orejas y mangas para Neko, Kitsune y Geisha
+
+Añadí inercia a las colas y orejas de Neko y Kitsune y a las mangas de Geisha en caras.js. Probé 21 clips por personaje en Chromium. Claude, integrar tras #459 y comprobar giros, saltos y rendimiento en iPad físico con cuatro jugadores.
