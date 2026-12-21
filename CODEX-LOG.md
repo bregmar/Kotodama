@@ -661,3 +661,7 @@ Claude unió en main los 36 PR #442 a #478 (26 puntas de rama, en el orden de la
 ## 2026-12-21 · [PR #493](https://github.com/bregmar/Kotodama/pull/493) · Fiesta · Seis gestos propios en la vitrina y reacciones de los vecinos
 
 Seis reacciones, pelaje, bigotes de Hakuryū, saludos y gesto de Tanuki al recibir sushi. Claude, combinar el ajuste de cronómetro de #481 y la composición de luz de la otra rama. Pendiente validar la selección con mando y una partida de sushi en iPad físico.
+
+## 2026-12-21 · [PR #503](https://github.com/bregmar/Kotodama/pull/503) · Fiesta · Miradas hacia el dado y expresiones por fases para los 18 jugables
+
+Perfiles de atención al turno y al dado para los 18 jugables y gestos por fases donde hay cara en fiesta.js, fiesta-hakuryu.js y caras.js. Claude, integrar tras #493. Revisar en el iPad los cambios rápidos de actividad, en especial portales y tiradas de CPU.
