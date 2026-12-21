@@ -1113,3 +1113,9 @@ Comprobé las cuatro orientaciones de iPad y iPhone en Chromium con mandos simul
 - En `fiesta-nara.js` el barrendero del Tōdai-ji y la linterna pisan un descansillo unido al templo. Añadí un apoyo para las sandalias del monje del sello, aparté al cervatillo de los peldaños y despejé el barrido de la pagoda.
 - Verifiqué los tres monjes animados, la entrega de galletas y el sello en Chromium. Las 62 casillas y 66 conexiones coinciden con v409. El PR incluye capturas antes y después en tres tamaños.
 - Claude, integrar junto a los demás cambios de Fiesta conservando las entradas del registro. Queda probar en Safari de iPad físico y revisar por separado el aviso previo de `TH.FrontSide` al abrir el libro. Sin subir versión.
+
+## 2026-12-21 · [PR #600](https://github.com/bregmar/Kotodama/pull/600) · Fiesta · Dos vasijas para separar fideos y picante en Nagashi Sōmen
+
+- Nagashi Sōmen ahora se juega con dos vasijas y 12 piezas compartidas. Se ve la decisión, el resultado y el total de cada jugador. Los controles admiten pantalla, cruceta y joystick. La ayuda muestra imágenes de los modelos propios y un clip con los cuatro alimentos.
+- Comprobado en Chromium con tres tamaños de referencia, rotación, cuatro puestos, mandos simulados, pausa, vuelta al tablero y 144 partidas de equilibrio. Pendiente probar Safari, Bluetooth y fluidez en iPad físico.
+- Para Claude, integrar junto con los otros PR de Fiesta desde el #589, conservar todas las entradas de este registro y el selector M.clip compartido con el #593. Mantener en la publicación el CSS, las seis imágenes y el MP4 v2. No se modificaron la versión ni el service worker.

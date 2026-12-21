@@ -1,0 +1,135 @@
+/* Nagashi Sōmen. Los dos colores siguen a las vasijas, nunca al jugador. */
+.som-hud{position:absolute;inset:0;z-index:6;pointer-events:none;text-align:center;font:800 16px/1.1 'Baloo 2',system-ui,sans-serif;color:white}
+.som-board{position:absolute;top:calc(env(safe-area-inset-top) + 12px);left:50%;transform:translateX(-50%);width:min(62vw,600px);display:grid;align-items:center;grid-template-columns:1fr 1.1fr 1fr;isolation:isolate}
+.som-side,.som-order,.som-tag>div,.som-tag>span{border:2px solid #fff1b0;box-shadow:0 0 0 2px #251b38,0 5px 0 #13102bbb}
+.som-side{border-radius:24px 0 0 24px;padding:6px 5px 2px;background:linear-gradient(#167be3,#1a347f)}
+.som-side:last-child{border-radius:0 24px 24px 0;background:linear-gradient(#ed5440,#961536)}
+.som-side span{display:block;font-size:clamp(16px,2.1vw,24px);text-shadow:0 2px 1px #0006}
+.som-side>div{display:flex;justify-content:center;gap:4%}
+.som-side img{width:40%;height:clamp(32px,5vw,58px);object-fit:contain;filter:drop-shadow(0 2px 1px #2a131953)}
+.som-order{z-index:1;position:relative;border-radius:22px;padding:6px 4px 12px;color:#291938;background:linear-gradient(#fffdf2,#ffebbb);overflow:hidden}
+.som-order b{font:900 14px/1 system-ui,sans-serif;color:#634027}
+.som-order img{height:clamp(58px,7vw,82px);width:95%;object-fit:contain;filter:drop-shadow(0 3px 2px #50202755)}
+.som-order img[hidden]{display:none}
+.som-order strong{display:block;font-size:clamp(15px,1.8vw,22px);line-height:1.1}
+.som-order i{display:block;position:absolute;bottom:0;left:0;right:0;height:7px;background:#ec7722;transform-origin:left}
+.som-right{outline:5px solid #ffdc4e;filter:brightness(1.17)}
+.som-tag{position:absolute;transform:translateX(-50%);white-space:nowrap;min-width:65px}
+.som-tag>div{display:flex;align-items:center;justify-content:space-evenly;gap:5px;padding:2px 10px 2px 4px;border-radius:100px;background:linear-gradient(#383052,#151531);border-color:var(--col)}
+.som-tag img{width:34px;height:34px;object-fit:contain;border-radius:50%;background:var(--col)}
+.som-tag small{font:bold 12px system-ui;color:#fff3c3}
+.som-tag b{font-size:28px}
+.som-tag>span{display:inline-block;margin-top:5px;font-size:17px;min-width:70px;padding:4px 7px 3px;border-radius:12px;background:#1949a0}
+.som-tag>span:empty{display:none}
+.som-tag[data-side="1"]>span{background:#bd2532}
+.som-tag[data-hit=yes]>span{background:#127248;color:#fffac0}
+.som-tag[data-hit=no]>span{background:#4e335e}
+.som-side:first-child span:before,.som-side:last-child span:after{display:inline-block;content:'';width:1em;height:.8em;margin:0 .3em;background:#ffdf6e;clip-path:polygon(0 50%,50% 0,50% 32%,100% 32%,100% 68%,50% 68%,50% 100%)}
+.som-side:last-child span:after{transform:rotate(180deg)}
+:is(#fzov,.fzc) .fz-pad2.som-pad{width:max-content;gap:11px;padding:7px 11px 10px;background:#191331ba}
+:is(#fzov,.fzc) .fz-pad2.som-pad button{--bc:#075fbe;width:clamp(88px,9vw,112px);height:clamp(64px,9vh,84px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:23px;border-radius:22px!important;border-width:3px!important}
+:is(#fzov,.fzc) .fz-pad2.som-pad button[data-s="1"]{--bc:#d32329}
+:is(#fzov,.fzc) .fz-pad2.som-pad button:before{display:none}
+:is(#fzov,.fzc) .fz-pad2.som-pad button:after{all:unset;content:'Fideos';font:800 18px/1 'Baloo 2',system-ui;text-shadow:0 2px #250a2855}
+:is(#fzov,.fzc) .fz-pad2.som-pad button[data-s="1"]:after{content:'Picante'}
+:is(#fzov,.fzc) .fz-pad2.som-pad button img.fz-gl{width:28px!important;height:24px!important}
+:is(#fzov,.fzc) .fz-pad2.som-pad>img{border-radius:50%;background:#fff8d8;box-shadow:0 0 0 3px var(--c)}
+:is(#fzov,.fzc) .fz-pad2.som-pad button[data-choice]{outline:4px solid #ffdc5e;outline-offset:1px;filter:brightness(1.15)}
+@media (orientation:landscape){
+  .som-board{width:min(52vw,584px);top:calc(env(safe-area-inset-top) + 8px)}
+  .som-side img{height:clamp(31px,4.7vh,47px)}
+  .som-order img{height:clamp(44px,7vh,68px)}
+  .som-order strong{font-size:clamp(14px,1.55vw,20px)}
+  .som-hud:not([data-people="1"]):not([data-people="0"]) .som-board{top:calc(env(safe-area-inset-top) + 12px);left:48%}
+  .som-controls .fz-e-t{left:calc(env(safe-area-inset-left) + 8px)!important}
+  #fzov .som-controls .fz-e-t .som-pad{gap:7px;padding:6px}
+  #fzov .som-controls .fz-e-t .som-pad button{width:87px}
+  #fzov .som-controls .fz-e-t .som-pad>img{width:32px;height:32px}
+}
+@media(orientation:portrait){
+  .som-board{top:calc(env(safe-area-inset-top) + 7vh);width:min(93vw,620px)}
+  .som-order img{height:clamp(64px,14vw,100px)}
+  .som-hud:not([data-people="1"]):not([data-people="0"]) .som-board{top:calc(env(safe-area-inset-top) + 20vh)}
+}
+@media(max-width:560px),(max-height:520px){
+  .som-tag>div{gap:3px;padding:1px 5px 1px 2px}
+  .som-tag img{width:22px;height:22px}
+  .som-tag small{font-size:10px}
+  .som-tag b{font-size:20px}
+  .som-tag>span{min-width:50px;font-size:13px;padding:4px 5px}
+  .som-order b{font-size:12px}
+  .som-order strong{font-size:14px}
+  .som-side span{font-size:16px}
+  .som-order img{height:52px}
+  :is(#fzov,.fzc) .fz-pad2.som-pad button{border-radius:18px!important}
+}
+@media(orientation:landscape) and (max-height:520px){
+  .som-board{width:min(49vw,385px);top:calc(env(safe-area-inset-top) + 5px)}
+  .som-order{padding:3px 2px 8px;border-radius:14px}
+  .som-side img{height:28px}
+  .som-order img{height:37px}
+  .som-side span,.som-order strong{font-size:13px}
+}
+
+/* En el teléfono compartido los laterales se sientan junto al borde inferior.
+   Así se ven las vasijas y los resultados aun con todos los mandos. */
+@media(orientation:portrait) and (max-width:650px){
+  #fzov .som-controls .fz-pad2.som-pad{gap:6px;padding:6px}
+  #fzov .som-controls .fz-pad2.som-pad button{width:79px}
+  #fzov .som-controls .fz-pad2.som-pad>img{width:32px;height:32px}
+  .som-controls :is(.fz-e-l,.fz-e-r){top:calc(100% - 145px - env(safe-area-inset-bottom))!important}
+}
+@media(orientation:landscape) and (max-height:520px){
+  #fzov .som-controls .fz-pad2.som-pad{padding:6px;gap:5px}
+  #fzov .som-controls .fz-pad2.som-pad button{width:80px;height:60px}
+  #fzov .som-controls .fz-pad2.som-pad>img{width:30px;height:30px}
+  .som-controls .fz-e-t{left:calc(env(safe-area-inset-left) - 19px)!important}
+  .som-hud:not([data-people="1"]):not([data-people="0"]) .som-board{left:50%}
+  .som-tag{display:flex;gap:4px;align-items:center}
+  .som-tag>span{margin-top:0;min-width:25px}
+  .som-tag:has(span:not(:empty)) small{display:none}
+}
+
+/* La guía usa renders de las mismas mallas que pasan por el canal. */
+.som-guide{display:grid;gap:9px;text-align:center;font:700 clamp(14px,1.45vw,17px)/1.25 system-ui,sans-serif}
+.som-dishes{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.som-card{display:flex;flex-direction:column;align-items:center;background:linear-gradient(#206cca,#142c77);padding:7px 2px 9px;border-radius:15px;color:white;box-shadow:inset 0 2px #fff4,0 2px 0 #171338}
+.som-card:last-child{background:linear-gradient(#da3929,#8a1938)}
+.som-card b{display:flex;align-items:center;gap:.4em;font:800 1.35em/1.1 'Baloo 2',system-ui;text-shadow:0 2px 2px #0005}
+.som-card:first-child b:before,.som-card:last-child b:after{content:'';background:#ffe497;width:1em;height:.8em;clip-path:polygon(0 50%,50% 0,50% 32%,100% 32%,100% 68%,50% 68%,50% 100%)}
+.som-card:last-child b:after{transform:rotate(180deg)}
+.som-card>div{display:flex;align-items:center;justify-content:center;max-width:95%;height:clamp(58px,9vh,95px);gap:3%}
+.som-card span{width:34%;height:100%;display:grid;grid-template-rows:1fr 1fr}
+.som-card img{width:60%;height:100%;min-height:0;object-fit:contain;filter:drop-shadow(0 2px 2px #110d295e)}
+.som-card span img{width:100%;height:0;min-height:100%}
+.som-card strong{font-size:.92em;max-width:92%;text-wrap:balance;margin:auto 0}
+.som-gains{display:flex;align-items:center;justify-content:space-evenly;gap:4px;font-size:.94em}
+.som-gains b{display:inline-block;border-radius:9px;background:#155843;color:white;padding:3px 7px}
+.som-gains span:nth-child(2) b{background:#ffcf4d;color:#451d05}
+.som-gains span:last-child b{background:#413555}
+@media(max-width:500px),(max-height:550px){
+  .som-guide{font-size:13px;gap:6px}
+  .som-card>div{height:54px}
+  .som-card b{font-size:16px}
+  .som-card{padding:4px 1px}
+  .som-gains b{padding:2px 4px}
+  .som-dishes{gap:5px}
+}
+.fz-mp:has(.som-guide) .fz-mp-h span{font:900 .92em/1.15 system-ui,sans-serif;letter-spacing:-.03em}
+@media(orientation:portrait) and (min-width:501px){
+  .fz-mp:has(.som-guide) .fz-mp-demo{width:min(100%,56vh);justify-self:center}
+}
+@media(orientation:landscape) and (max-height:520px){
+  .ar-ov .modal.fz-mp:has(.som-guide){gap:7px;padding:9px 14px}
+  .fz-mp:has(.som-guide) .fz-mp-tag,.fz-mp:has(.som-guide) .fz-mp-tt{display:none}
+  .fz-mp:has(.som-guide) .fz-mp-how{max-height:none}
+  .fz-mp:has(.som-guide) .fz-mp-demo{width:min(100%,70vh);justify-self:center}
+  .fz-mp:has(.som-guide) .fz-mp-face{width:40px;height:40px}
+  .fz-mp:has(.som-guide) .fz-mp-keys{font-size:11px}
+  .fz-mp:has(.som-guide) .fz-mp-player button{width:36px;height:36px}
+  .fz-mp:has(.som-guide) .fz-mp-btns .btn{min-width:115px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .som-tag[data-hit=yes] b{animation:som-punto .32s ease-out}
+  @keyframes som-punto{42%{color:#ffe374;transform:scale(1.28)}}
+}
