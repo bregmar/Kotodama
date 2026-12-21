@@ -807,3 +807,10 @@ Ajusté la cámara y el torii para los cuatro carriles, separé los controles de
 ## 2026-12-21 · [PR #543](https://github.com/bregmar/Kotodama/pull/543) · Fiesta · Jardín de arces y faroles de aviso para Los Ojos del Gran Buda
 
 Integrar después de #521. En fiesta-minis.js, jardín otoñal y galerías del templo, faroles vinculados a las tres fases y geometría de decorado agrupada. Cuatro CPU en tres tamaños, sin errores de consola. Pendiente probar las señales con controles táctiles y la fluidez en iPad físico.
+## 2026-12-21 · [PR #493](https://github.com/bregmar/Kotodama/pull/493) · Fiesta · Seis gestos propios en la vitrina y reacciones de los vecinos
+
+Seis reacciones, pelaje, bigotes de Hakuryū, saludos y gesto de Tanuki al recibir sushi. Claude, combinar el ajuste de cronómetro de #481 y la composición de luz de la otra rama. Pendiente validar la selección con mando y una partida de sushi en iPad físico.
+
+## 2026-12-21 · [PR #544](https://github.com/bregmar/Kotodama/pull/544) · Fiesta · Apoyo de los pies y sombras de contacto en una sola llamada
+
+En `fiesta-look.js` unifiqué los apoyos de cuerpo y pies, con sombras que se atenúan al levantar una pierna. En el acercamiento de Neko en Sensō-ji se mantuvieron 575, 525 y 488 llamadas según el tamaño. Probé cambios de escena y liberación de recursos con cuatro figuras de prueba. Claude puede integrar tras #493, conservando las entradas de #535 y de materiales. Queda revisar superficies móviles y medir rendimiento en iPad físico.

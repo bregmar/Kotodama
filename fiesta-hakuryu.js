@@ -147,11 +147,30 @@
     // El modelo llega sin morphs de mandíbula. Aislar el mentón por
     // coordenadas de reposo, con el mismo peso en ambos lados de las costuras.
     const menton = [];
+    // Filamentos delanteros del GLB, lejos de las cejas y las garras.
+    // Dos giros rígidos con una transición corta en el nacimiento.
+    const bigotes = [[], []];
+    const ondular = localStorage.kFzFirmas !== '0' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (D) for (let i = 0; i < R.n; i++) {
       const x = R.pos[3*i], y = R.pos[3*i+1], z = R.pos[3*i+2];
       const w = smooth((y + .025) / .045) * smooth((z - .64) / .2) * smooth((.10 - y) / .085) * smooth((.135 - Math.abs(x)) / .065);
       if (w > 0) menton.push(i, w);
+      if (ondular && z > .846 && y > .084 && Math.abs(x) > .05)
+        bigotes[x > 0 ? 1 : 0].push(i, smooth((Math.abs(x) - .05) / .034));
     }
+    const ondula = (l, lado) => {
+      if (!l.length) return;
+      const a = lado * (.058 + .028 * activity) * Math.sin(t * 3.8 + lado * .43);
+      const c = Math.cos(a) - 1, s = Math.sin(a);
+      for (let j = 0; j < l.length; j += 2) {
+        const i = l[j], w = l[j+1], ix = i*3;
+        const x = R.pos[ix] - lado*.05, y = R.pos[ix+1] - .09;
+        D.OX[i] = R.OX[i] + w*(c*x-s*y);
+        D.OY[i] = R.OY[i] + w*(s*x+c*y);
+        D.nor[ix] = R.nor[ix] + w*(c*R.nor[ix]-s*R.nor[ix+1]);
+        D.nor[ix+1] = R.nor[ix+1] + w*(s*R.nor[ix]+c*R.nor[ix+1]);
+      }
+    };
     let voz = 0;
     const hablar = dt => {
       const volumen = K.VOZ?.mouth?.('hakuryu') || 0;
@@ -287,6 +306,7 @@
         for (let l = 0; l < 4; l++) { const ph = lp + LPH[l], hind = l > 1; ang[l][0] = (Math.sin(ph) * (hind ? .3 : .38) + (hind ? -.05 : .05)) * lAmp - trail; ang[l][1] = Math.sin(ph - 1.3) * (hind ? .32 : .42) * lAmp; }
         legPose(); }
       hablar(dt);
+      ondula(bigotes[0], -1); ondula(bigotes[1], 1);
       bend(R, mesh, Lc, sc, roll, D); if (++frame % 20 === 1) { mesh.geometry.computeBoundingBox(); mesh.geometry.computeBoundingSphere(); }
       // chispitas: nacen en el lomo y suben despacio
       for (let i = 0; i < NS; i++) { sl[i] += dt * .7; if (sl[i] >= 1) { sl[i] -= 1; const j = 2 + Math.floor(Math.random() * (NB - 4)); sv[i].copy(Lc[j]).add(tmp.set((Math.random() - .5) * h * .3, h * .15, (Math.random() - .5) * h * .3)); }

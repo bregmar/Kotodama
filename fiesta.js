@@ -586,6 +586,7 @@ const pjMon = async (k, h) => {
     // antes de mezclar evita sumarle el ángulo de cabeza en cada fotograma.
     if (gazing && HB.quaternion.equals(gazeAfter)) HB.quaternion.copy(gazeBefore);
     gazing = false;
+    g.userData.acentoSel?.undo();
     blendStep(dt); mixer.update(dt); turn(dt, cur);
     // Usar el mismo fundido que las poses, incluso al interrumpir un gesto.
     let range = 0, victoria = 0;
@@ -597,6 +598,7 @@ const pjMon = async (k, h) => {
     // mirar arriba/abajo (el dado que gira, o cabizbajo): solo se inclina la cabeza, suave (g.userData.gaze: 1 arriba, -1 abajo)
     A.gz = (A.gz || 0) + ((g.userData.gaze || 0) - (A.gz || 0)) * (1 - Math.exp(-dt * 7)); if (HB && HB.parent && Math.abs(A.gz) > .005) { HB.parent.getWorldQuaternion(GQ).invert(); g.getWorldQuaternion(GQ2); GA.set(1, 0, 0).applyQuaternion(GQ2).applyQuaternion(GQ); gazeBefore.copy(HB.quaternion); HB.quaternion.premultiply(GQ2.setFromAxisAngle(GA.normalize(), -A.gz * GZ)); gazeAfter.copy(HB.quaternion); gazing = true; }
     if (CA) CA.tick(dt, A.gz < -.5 ? 'sad' : A.gz > .5 ? 'wow' : null);
+    if (g.userData.acentoSel && cur === acts.idle) g.userData.acentoSel.apply((now - g.userData.inicioSel) / 1000);
     if (g.userData.post) try { g.userData.post(dt); } catch (e) { } } }; // post: el minijuego ajusta huesos después de la animación (p. ej. brazos que suben la bandera)
   g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; mixer.stopAllAction(); active.clear(); active.add(a); blend = null; gazing = false; cur = null; a.reset(); a.setEffectiveTimeScale(1); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); turn(0, a, true); relax(rest, ranges.get(a), victorias.has(a) ? 1 : 0); return 1; };
   g.userData.has = (n) => !!acts[n];
@@ -1880,7 +1882,13 @@ const saludoVecino = i => {
       if (u.gaze === ojos) {
         const fase = Math.max(0, Math.min(1, (k - .19) / .55));
         const cabeceo = Math.sin(Math.PI * fase) ** 2;
-        u.gaze = ojos = t === 1 ? mirada : (formal ? -.48 : -.32) * cabeceo;
+        // En el saludo del tablero el jabalí asiente dos veces, el gato
+        // escucha primero y Kitsune sigue la mirada antes de asentir.
+        const acento = u.pj === 'inoshishi' ? -.23 * Math.sin(2 * Math.PI * fase) ** 2 :
+          u.pj === 'neko' ? .16 * vuelta - .33 * cabeceo :
+          u.pj === 'kitsune' ? -.22 * cabeceo + .105 * Math.sin(2 * Math.PI * fase) * cabeceo :
+          (formal ? -.48 : -.32) * cabeceo;
+        u.gaze = ojos = t === 1 ? mirada : acento;
       }
     };
   };
@@ -1966,7 +1974,7 @@ const tanukiProps = (g) => { const TH = T(); let L = null, R = null; g.traverse(
     L.getWorldScale(ws); lan.scale.setScalar(1 / (ws.x || 1)); lan.position.y = -.28 / (ws.x || 1); L.add(lan); }
   if (R) { const bt = new TH.Group(); const b = new TH.Mesh(new TH.SphereGeometry(.15, 16, 12), new TH.MeshStandardMaterial({ color: 0xf2efe6, roughness: .35 })); b.scale.y = 1.15; bt.add(b); const nk = new TH.Mesh(new TH.CylinderGeometry(.04, .06, .14, 10), new TH.MeshStandardMaterial({ color: 0xf2efe6 })); nk.position.y = .2; bt.add(nk); const lb = new TH.Mesh(new TH.CylinderGeometry(.152, .152, .12, 16, 1, true), new TH.MeshStandardMaterial({ color: 0x3a6a8a })); lb.position.y = -.02; bt.add(lb);
     R.getWorldScale(ws); bt.scale.setScalar(1 / (ws.x || 1)); bt.position.y = -.22 / (ws.x || 1); R.add(bt); } };
-const tanukiStatic = async (h) => {
+const tanukiStatic = async (h, vitrina = false) => {
   const TH = T(), gl = await pjParse('tanuki'); if (!gl) return null; const g = new TH.Group(), m = gl.scene;
   m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
   const bx = new TH.Box3().setFromObject(m), sz = new TH.Vector3(), ct = new TH.Vector3(); bx.getSize(sz); bx.getCenter(ct); const s0 = h / (sz.y || 1);
@@ -1974,6 +1982,10 @@ const tanukiStatic = async (h) => {
   const body = new TH.Group(), pv = new TH.Group(); pv.rotation.y = -Math.PI / 2; pv.add(m); body.add(pv); g.add(body);
   const RG = G.FZ_TKRIG && G.FZ_TKRIG.on ? G.FZ_TKRIG : null; // esqueleto propio (tanuki-host.js): cabeza y sombrero rígidos, sin «gelatina»
   g.userData.soft = !RG && K.softBody ? K.softBody(pv) : null; g.userData.h = h; g.userData.w = h * .8; g.userData.amp = 1.3;
+  if (vitrina) {
+    g.userData.pj = 'tanuki';
+    return RG && RG.rig(g, m, body, h, []) ? g : null;
+  }
   // farol amarillo (mano izquierda del tanuki = derecha en pantalla) y botella
   const lan = new TH.Group(); const lb = new TH.Mesh(new TH.CylinderGeometry(.13, .13, .3, 16), new TH.MeshStandardMaterial({ map: canvasTex(256, 128, (c, w, hh) => { c.fillStyle = '#ffd23a'; c.fillRect(0, 0, w, hh); c.strokeStyle = '#d9a400'; c.lineWidth = 3; for (let y = 8; y < hh; y += 14) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); } c.fillStyle = '#1a1a1a'; c.font = 'bold 74px serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('狸', w / 4, hh / 2); c.fillText('狸', w * 3 / 4, hh / 2); }), emissive: 0x664400, emissiveIntensity: .7, roughness: .5 }));
   lan.add(lb); [-1, 1].forEach(y => { const cap = new TH.Mesh(new TH.CylinderGeometry(.1, .1, .04, 12), new TH.MeshStandardMaterial({ color: 0x1a1a1a })); cap.position.y = y * .17; lan.add(cap); });
@@ -2826,8 +2838,17 @@ const SIG = { kitsune: ['cheer', '🔥'], komaa: ['wave', '🛡️'], komaun: ['
 // desde cero (leer el GLB, re-armar el esqueleto, cara, animaciones: medio segundo a segundo y medio con la pantalla congelada).
 // Ahora el personaje ya armado se guarda (los 8 últimos) y al volver a tocarlo sale al instante; los modelos se bajan por adelantado.
 const CS_MEM = new Map(), CS_PEND = new Map(); G.FZ_CS_MEM = CS_MEM; const csH = (k) => (G.FZ_SEL && G.FZ_SEL.stage ? 1.74 : 1.6) * (k === 'hakuryu' ? .6 : 1); // Hakuryū mide casi 3 veces su alto: más chico para que quepa entero sobre el pedestal
+// El Tanuki de la vitrina usa las mismas articulaciones del anfitrión,
+// sin botella ni farol. Si falta el módulo se conserva el modelo normal.
+const csModel = async (c, h) => {
+  if (c.pj === 'tanuki' && G.FZ_TKRIG?.on && localStorage.kFzFirmas !== '0' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const tk = await tanukiStatic(h * 1.05, true).catch(() => null);
+    if (tk) { tk.userData.pc = c; return tk; }
+  }
+  return makeMon(c, h);
+};
 const csBuild = (c) => { const k = c && c.pj; if (!k) return makeMon(c, csH()); const ck = k + '|' + csH(k); const m = CS_MEM.get(ck); if (m) { CS_MEM.delete(ck); CS_MEM.set(ck, m); return Promise.resolve(m); }
-  if (CS_PEND.has(ck)) return CS_PEND.get(ck); const pr = makeMon(c, csH(k)).then(m => { CS_PEND.delete(ck); if (m) { CS_MEM.set(ck, m); if (CS_MEM.size > 8) CS_MEM.delete(CS_MEM.keys().next().value); } return m; }, () => { CS_PEND.delete(ck); return null; }); CS_PEND.set(ck, pr); return pr; };
+  if (CS_PEND.has(ck)) return CS_PEND.get(ck); const pr = csModel(c, csH(k)).then(m => { CS_PEND.delete(ck); if (m) { CS_MEM.set(ck, m); if (CS_MEM.size > 8) CS_MEM.delete(CS_MEM.keys().next().value); } return m; }, () => { CS_PEND.delete(ck); return null; }); CS_PEND.set(ck, pr); return pr; };
 // baja los modelos uno por uno y, si nadie está tocando la pantalla, deja armados los primeros (sin trabar los toques)
 const csPrefetch = (ov, ks) => { let i = 0, last = performance.now(); ov.addEventListener('pointerdown', () => { last = performance.now(); }, true);
   const nx = () => { if (i >= ks.length || !ov.isConnected) return warm(); const k = ks[i++]; Promise.resolve(pjLoad(k)).then(() => setTimeout(nx, 60)); };
@@ -2849,10 +2870,19 @@ const csStage = (host) => {
   let cur = null, t0 = performance.now(), prev = t0, dead = false;
   let start = 0, greetAt = 0, style = '', yaw = 0, tilt = 0, lift = 0, turn = 0;
   const visits = new Map();
+  let firma = null;
   const greet = (n, confirm) => {
     greetAt = 0;
     if (!cur) return;
     const u = cur.userData;
+    firma = PX?.firma ? performance.now() : null;
+    if (firma != null && (u.pj === 'neko' || u.pj === 'inoshishi') && !confirm) {
+      u.acentoSel ||= G.FZ_SEL.acento?.(TH, cur);
+      u.inicioSel = firma;
+    }
+    if (firma != null && u.pj === 'tanuki' && u.rig && !confirm) {
+      u.rig.act('barriga'); return;
+    }
     if (!u.saludo || u.flyer || ['tanuki','zumian','samurai'].includes(u.pj)) {
       act(cur, n, 3); return;
     }
@@ -2867,8 +2897,10 @@ const csStage = (host) => {
     }
   };
   const clearModel = () => {
-    greetAt = 0; style = '';
+    greetAt = 0; style = ''; firma = null;
     if (cur) {
+      cur.userData.acentoSel?.undo();
+      delete cur.userData.acentoSel; delete cur.userData.inicioSel;
       cur.userData.gaze = 0;
       if (cur.userData.flyer) { cur.userData.hold = cur.userData.pedestal = false; cur.position.set(0,0,0); pose.scale.setScalar(1); }
       pose.remove(cur); cur = null;
@@ -2891,6 +2923,14 @@ const csStage = (host) => {
     tilt += ((bow ? .09 * nod : jump || win ? .04 * nod : 0) - tilt) * weight;
     lift += (((jump || win) ? pulse(age, .28, .55) * (jump ? .14 : .085) : 0) - lift) * weight;
     if (style) u.gaze = style === 'curious' ? .22 * echo : style === 'nod' ? -.23 * nod - .13 * echo : bow ? -.34 * nod : jump || win ? .25 * echo - .09 * nod : -.15 * nod + .09 * echo;
+    if (firma != null && !win) {
+      const t = (now - firma) / 1000;
+      const lento = pulse(t, .04, 1.26);
+      if (u.pj === 'neko') u.gaze = -.30*lento + .1*echo;
+      if (u.pj === 'kitsune') u.gaze = -.17*nod + .21*echo;
+      if (u.pj === 'inoshishi') u.gaze = .14*pulse(t, 0, .36) - .15*pulse(t, .24, .6);
+      if (u.pj === 'samurai') u.gaze = -.30*lento;
+    }
     const auto = !reduce && drag == null && Math.abs(vel) < .002;
     yaw += ((auto ? Math.sin((now - t0) * .0006) * .28 : 0) - yaw) * (1 - Math.exp(-dt * 7));
     pose.rotation.set(tilt, yaw + turn, 0, 'YXZ');
@@ -2918,6 +2958,7 @@ const csStage = (host) => {
     const now = performance.now(), dt = Math.min(.05, (now - prev) / 1000), t = (now - t0) / 1000;
     prev = now; tickU(dt);
     if (cur) present(now, dt);
+    if (PX?.firma) PX.firma(cur, firma == null ? 0 : (now - firma) / 1000);
     disc.rotation.y = t * .2; PX && PX.tick(t, cur); r.render(s, cam);
   };
   let uy = 0, drag = null, vel = 0; const el = host; el.addEventListener('pointerdown', e => { drag = e.clientX; vel = 0; try { el.setPointerCapture(e.pointerId); } catch (_) { } });

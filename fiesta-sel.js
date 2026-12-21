@@ -119,6 +119,129 @@ const drawCrest = (g, key) => {
   }
   g.restore();
 };
+// Una firma por invitado. El vapor y las llamas comparten cuatro sprites
+// de la vitrina, sin texturas ni mallas adheridas a los modelos en caché.
+const firmas = (TH, s, keep, estrella) => {
+  const fuego = frio => keep(ctex(96, 128, c => {
+    const tono = c.createLinearGradient(48, 108, 48, 12);
+    tono.addColorStop(0, frio ? '#a3fff4' : '#ffda45');
+    tono.addColorStop(.6, frio ? '#3beaff' : '#ff7d27');
+    tono.addColorStop(1, frio ? '#927cff' : '#ff3f56');
+    c.shadowBlur = 10; c.shadowColor = frio ? '#28ceff' : '#ff9944';
+    c.fillStyle = tono;
+    c.fill(new Path2D('M49 114 C15 114 7 81 26 57 Q24 74 35 73 C19 32 64 32 54 11 C81 32 52 55 66 65 Q76 53 73 44 C99 82 78 115 49 114'));
+    c.fillStyle = '#fffbe3';
+    c.fill(new Path2D('M49 109 C19 108 44 78 47 58 Q61 70 56 85 Q65 82 64 78 Q71 105 49 109'));
+  }));
+  const mapas = {
+    kitsune: fuego(true), hakuryu: fuego(false), samurai: estrella, neko: estrella,
+    inoshishi: keep(ctex(96, 96, c => {
+      const g = c.createLinearGradient(48, 15, 48, 80);
+      g.addColorStop(0,'#fffdf2'); g.addColorStop(1,'rgba(229,246,255,.42)');
+      c.fillStyle = g; c.shadowBlur = 5; c.shadowColor = '#fff';
+      c.beginPath();
+      for (const [x,y,r] of [[32,54,19],[53,36,24],[65,54,17],[50,65,15]]) {
+        c.moveTo(x+r,y); c.arc(x,y,r,0,Math.PI*2);
+      }
+      c.fill();
+    }))
+  };
+  const luces = Array.from({ length: 4 }, () => {
+    const p = new TH.Sprite(keep(new TH.SpriteMaterial({ transparent:true, depthWrite:false, toneMapped:false })));
+    p.visible = false; s.add(p); return p;
+  });
+  const centro = new TH.Vector3(), frente = new TH.Vector3(), boca = new TH.Vector3();
+  return (cur, t) => {
+    for (const p of luces) p.visible = false;
+    if (!cur || !(t > 0 && t < 2)) return;
+    const u = cur.userData, k = u.pj;
+    if (!mapas[k]) return;
+    const dragon = k === 'hakuryu';
+    if (dragon) {
+      if (!u.retrato) return;
+      u.retrato(centro, frente, boca);
+    }
+    cur.updateWorldMatrix(true, false);
+    for (let i = 0; i < luces.length; ++i) {
+      const p = luces[i], m = p.material, lado = i % 2 ? 1 : -1;
+      let a, r;
+      if (dragon) {
+        a = (t - .30 - i*.097) / .59; r = .12 + .20*a;
+        p.position.copy(boca).addScaledVector(frente, .06 + a*.39);
+        p.position.y += .08*a*a - .13*a;
+        p.position.x += .20*a;
+        m.rotation = -.42 * frente.x + .22 * Math.sin(10*t+i);
+      } else if (k === 'kitsune') {
+        if (i > 2) break;
+        a = (t - .12 - i*.14) / 1.34; r = i === 2 ? .2 : .32;
+        const arco = a*2.6 + i*2.094;
+        p.position.set(.82*Math.cos(arco), .44 + .84*a + .12*Math.sin(2*arco), .68*Math.sin(arco));
+        m.rotation = .28*Math.cos(arco*3);
+      } else if (k === 'inoshishi') {
+        a = (t - .30 - .17*(i>>1)) / .54; r = .245;
+        p.position.set(lado*(.065+.47*a), 1.15 - .21*a + .21*a*a, .56+.24*a);
+        m.rotation = lado*a*1.2;
+      } else if (k === 'samurai') {
+        if (i > 1) break;
+        a = (t - .32 - .16*i) / .53; r = i ? .15 : .27;
+        p.position.set(-.34-.22*a,.66+.12*a,.26);
+        m.rotation = a*1.4;
+      } else {
+        if (i > 1) break;
+        a = (t - .33 - .23*i) / .48; r = i ? .12 : .19;
+        p.position.set(.40+.13*a, .95+.19*a, .43);
+        m.rotation = a*1.8;
+      }
+      if (!(a > 0 && a < 1)) continue;
+      p.position.applyMatrix4(cur.matrixWorld);
+      const f = Math.sin(a*Math.PI);
+      p.visible = true;
+      p.scale.setScalar(r*f*(k === 'inoshishi' ? .6 + a : 1));
+      m.opacity = Math.min(1, f*2) * (k === 'inoshishi' ? .83 : 1);
+      m.map = dragon && i === 0 ? estrella : mapas[k];
+    }
+  };
+};
+
+// Aseo de Neko y rascada de Inoshishi. Girar hombro, codo o cadera, nunca
+// escalar la pata ni retorcer los dedos. El mezclador puede saltarse
+// pistas constantes, así que se restaura la base antes de cada muestra.
+S.acento = (TH, g) => {
+  const jabali = g.userData.pj === 'inoshishi';
+  const parts = (jabali ? ['RightUpLeg'] : ['LeftArm','LeftForeArm']).map(n => g.getObjectByName(n));
+  if (parts.some(b => !b)) return;
+  const base = parts.map(b => b.quaternion.clone());
+  const axis = new TH.Vector3(), q = new TH.Quaternion(), inv = new TH.Quaternion(), rot = new TH.Quaternion();
+  let painted = false;
+  const undo = () => {
+    if (painted) parts.forEach((b,i) => b.quaternion.copy(base[i]));
+    painted = false;
+  };
+  const apply = t => {
+    if (!(t > .04 && t < 1.42)) return;
+    const u = Math.min(1, (t-.04)/.44, (1.42-t)/.52);
+    const f = u*u*(3-2*u), scrub = .105 * Math.sin(14*t);
+    g.getWorldQuaternion(rot);
+    for (let i=0;i<parts.length;i++) {
+      const b = parts[i];
+      base[i].copy(b.quaternion);
+      b.parent.getWorldQuaternion(inv).invert().multiply(rot);
+      if (jabali) {
+        // Acerca el casco y lo arrastra hacia atrás sin girar los dedos.
+        axis.set(1,0,0).applyQuaternion(inv);
+        b.quaternion.premultiply(q.setFromAxisAngle(axis, .26*Math.sin(10*t)*f));
+        continue;
+      }
+      axis.set(0,0,1).applyQuaternion(inv);
+      b.quaternion.premultiply(q.setFromAxisAngle(axis, (i ? .56 : .91+scrub)*f));
+      axis.set(0,1,0).applyQuaternion(inv);
+      b.quaternion.premultiply(q.setFromAxisAngle(axis, (i ? -.12 : -.55)*f));
+    }
+    painted = true;
+  };
+  return {apply,undo};
+};
+
 S.stage = (TH, s, cam) => {
   const own = []; const keep = (o) => { own.push(o); return o; };
   const add = (m, p = root) => { p.add(m); return m; };
@@ -192,7 +315,9 @@ S.stage = (TH, s, cam) => {
   const flashM = keep(new TH.SpriteMaterial({ map: glowT, color: 0xffffff, transparent: true, opacity: 0, blending: TH.AdditiveBlending, depthWrite: false }));
   const flash = add(new TH.Sprite(flashM)); flash.position.set(0, 1.45, .2); flash.renderOrder = 6; let flashT = 9;
   let col = new TH.Color(0xff4d6d), tPrev = 0;
+  const firma = quiet || localStorage.kFzFirmas === '0' ? null : firmas(TH, s, keep, stT);
   const api = {
+    firma,
     color: (c) => { col = new TH.Color(c); [band.color, band.emissive, ringM.color, poolM.color, beamM.color, haloM.color, spM[2].color, rimL.color, rimR.color].forEach(x => x.copy(col)); },
     dice: (on) => { dieOn = !!on; if (on) mkDie(); if (die) die.visible = dieOn; qs.forEach(q => q.visible = dieOn); },
     // el dado gira cada vez más rápido, sube, y revienta en luz: luego sale el personaje
