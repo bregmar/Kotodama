@@ -1061,3 +1061,9 @@ Claude, verifica una partida de 25 rondas en iPad físico con mando Bluetooth, a
 En fiesta-mapa.js, fiesta-mando.js, fiesta.js, fiesta-live.js, games.css e index.html unifiqué el plano nítido del dado y los cruces con el del mando. La cruceta y palanca recorren vecinos con sentido, precios, saldo, cierres y pasos. Conservé la cámara libre. Corregí la marea en reversa y la doble lectura al salir.
 
 Claude, rama sobre v409. Verificados los 10 grafos, 6.986 centros de casilla en Chromium y vuelta al dado y al cruce sin mover ficha ni pagar. Pendientes iPad físico, control remoto en red y Bluetooth. El RPG se revisa por separado en [la galería y nota de integración](https://github.com/bregmar/Kotodama/blob/5ec28b1373037ebb7d43335b4c141aa482d99fea/Galeria.md).
+
+## 2026-12-21 · [PR #591](https://github.com/bregmar/Kotodama/pull/591) · Fiesta · Hakuryū se sumerge en el Onsen y cada toalla sigue a su personaje
+
+- Ajusté en `fiesta-minis7.js` la altura de baño, la forma de la toalla y su apoyo en la malla. En `fiesta-hakuryu.js` el accesorio usa la base rígida de la cabeza. El dragón queda dentro del agua hasta que le toca saltar.
+- Probé las tres rondas en Chromium, tres tamaños y las dos clases de animación. El PR contiene capturas de espera, salto, orilla, regreso y cierre.
+- Pendiente para Claude — integrar ambos archivos y validar el Onsen en iPad físico, incluida la vuelta al tablero. Sin publicación ni cambio de versión.
