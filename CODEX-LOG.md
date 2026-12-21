@@ -1049,3 +1049,9 @@ Con autorización expresa para publicar solo Fiesta, se integran #565, #566, #56
 Seguimiento de #565 en Chromium con cuatro participantes automáticos en Kinkaku-ji. Con animación y con movimiento reducido se completaron 25 rondas, 25 podios y 150 autoguardados por partida. Reloj acelerado, sin sonido, con dibujo del tablero limitado a la captura de la ronda 16. En otra comprobación con los cambios de Fiesta combinados, cuatro podios animados conservaron los 49 manejadores de materiales y dejaron cero al salir.
 
 Claude, verifica una partida de 25 rondas en iPad físico con mando Bluetooth, audio y renderizado continuo. Aún no se ha identificado la causa exacta del cierre. Los cambios de casas #570, cruceta #575 y los PR del resto del RPG quedan para otra publicación.
+
+## 2026-12-21 · [PR #598](https://github.com/bregmar/Kotodama/pull/598) · Fiesta · Frena la Ruleta del Destino con una pulsación y continúa al recibir el premio
+
+Corregí el freno de la casilla «?» con una pulsación. La ruleta muestra el botón del mando, deja tres segundos para leer el premio y vuelve sola al tablero sin cobrar dos veces. El cierre anticipado y la pausa respetan el turno. Se descarta un premio pendiente si se ha salido de la partida.
+
+Comprobé las cuatro orientaciones de iPad y iPhone en Chromium con mandos simulados y 26 comprobaciones adicionales, sin errores de consola. Pendiente para Claude tras integrar la rama, probar una casilla «?» con Bluetooth en iPad físico, dejar que cierre sola y verificar el saldo. No cambié la versión.
