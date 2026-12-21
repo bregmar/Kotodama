@@ -700,12 +700,52 @@ class Stage {
   burst(at, color, n = 24, o = {}) { const TH = T(); for (let k = 0; k < n; k++) { const sp = new TH.Sprite(new TH.SpriteMaterial({ map: this.glow, color: Array.isArray(color) ? color[k % color.length] : color, transparent: true, depthWrite: false, blending: TH.AdditiveBlending }));
       const v = new TH.Vector3(rnd(-1, 1), rnd(.3, 1.4) * (o.up || 1), rnd(-1, 1)).multiplyScalar(o.spd || 5), s = (o.size || .4) * rnd(.6, 1.3); sp.scale.set(s, s, 1); sp.position.copy(at); this.s.add(sp);
       const life = (o.life || 700) * rnd(.7, 1.2), t0 = performance.now(); this.fx.push({ obj: sp, upd: (now, dt) => { const k2 = (now - t0) / life; sp.position.addScaledVector(v, dt); v.y -= (o.g == null ? 9 : o.g) * dt; sp.material.opacity = 1 - k2; return k2 < 1; } }); } }
-  confetti(at, n = 60) { const TH = T(); for (let k = 0; k < n; k++) { const m = new TH.Mesh(new TH.PlaneGeometry(.18, .3), new TH.MeshBasicMaterial({ color: COLS[k % 4], side: 2 })); m.position.copy(at); this.s.add(m);
-      const v = new TH.Vector3(rnd(-4, 4), rnd(5, 10), rnd(-4, 4)), spin = new TH.Vector3(rnd(-8, 8), rnd(-8, 8), rnd(-8, 8)), t0 = performance.now();
-      this.fx.push({ obj: m, upd: (now, dt) => { m.position.addScaledVector(v, dt); v.y -= 9 * dt; v.multiplyScalar(.985); m.rotation.x += spin.x * dt; m.rotation.y += spin.y * dt; return now - t0 < 2600; } }); } }
+  confetti(at, n = 60) {
+    if (!(n > 0)) return;
+    n = Math.ceil(n);
+    const TH = T(), m = new TH.InstancedMesh(new TH.PlaneGeometry(.18, .3), new TH.MeshBasicMaterial({ side: 2 }), n);
+    // Los trozos se alejan del origen. Una sola malla por ráfaga, sin recalcular su esfera cada cuadro.
+    m.frustumCulled = false;
+    m.position.copy(at);
+    // Por trozo, posición XYZ, inclinación XY, velocidad XYZ y giro XY.
+    const pose = new TH.Object3D(), p = new Float32Array(n * 10), color = new TH.Color();
+    for (let k = 0; k < n; k++) {
+      const i = k * 10;
+      p[i+5] = rnd(-4, 4); p[i+6] = rnd(5, 10); p[i+7] = rnd(-4, 4);
+      p[i+8] = rnd(-8, 8); p[i+9] = rnd(-8, 8);
+      m.setColorAt(k, color.set(COLS[k % 4]));
+    }
+    this.s.add(m);
+    const t0 = performance.now();
+    this.fx.push({ obj: m, upd: (now, dt) => {
+      if (now - t0 >= 2600) return false;
+      const drag = Math.pow(.985, dt * 60);
+      for (let k = 0; k < n; k++) {
+        const i = k * 10;
+        p[i] += p[i+5] * dt; p[i+1] += p[i+6] * dt; p[i+2] += p[i+7] * dt;
+        p[i+6] -= 9 * dt;
+        p[i+5] *= drag; p[i+6] *= drag; p[i+7] *= drag;
+        pose.position.fromArray(p, i);
+        pose.rotation.set(p[i+3] += p[i+8] * dt, p[i+4] += p[i+9] * dt, 0);
+        pose.updateMatrix(); m.setMatrixAt(k, pose.matrix);
+      }
+      m.instanceMatrix.needsUpdate = true;
+      return true;
+    } });
+  }
   loop(now) { if (this.dead) return; requestAnimationFrame(this.loop); const dt = Math.min(.05, (now - (this.last || now)) / 1000) * (this.pace || 1); this.last = now; const t = (now - this.t0) / 1000;
     this.tw = this.tw.filter(w => { const k = Math.min(1, (now - w.t0) / w.ms); try { w.fn(w.e(k), k); } catch (e) { loopErr(e); w.res(); return false; } if (k >= 1) { w.res(); return false; } return true; });
-    this.fx = this.fx.filter(f => { let ok; try { ok = f.upd(now, dt); } catch (e) { loopErr(e); ok = false; } if (!ok) { this.s.remove(f.obj); f.obj.geometry && f.obj.geometry.dispose && f.obj.geometry.dispose(); f.obj.material && f.obj.material.dispose(); } return ok; });
+    this.fx = this.fx.filter(f => {
+      try { if (f.upd(now, dt)) return true; } catch (e) { loopErr(e); }
+      // El efecto puede haber terminado mientras se mostraba otra escena.
+      const obj = f.obj;
+      if (obj.parent) obj.parent.remove(obj);
+      if (obj.isInstancedMesh) obj.dispose();
+      // Three comparte la geometría entre todos los sprites.
+      if (!obj.isSprite && obj.geometry) obj.geometry.dispose();
+      if (obj.material) obj.material.dispose();
+      return false;
+    });
     for (const f of this.upd.slice()) { try { f(t, dt); } catch (e) { loopErr(e); f._bad = (f._bad || 0) + 1; if (f._bad > 30) { const j = this.upd.indexOf(f); if (j >= 0) this.upd.splice(j, 1); } } }
     this.s.traverse(o => { const U = o.userData && o.userData.soft; if (U) { const wp = o.getWorldPosition(this._v || (this._v = new (T().Vector3)())); U.uT.value = t; U.uBase.value = wp.y; U.uH.value = o.userData.h || 1; U.uC.value.copy(wp); o.userData.hitK = (o.userData.hitK || 0) * .92; U.uHit.value = o.userData.hitK; U.uAmp.value = o.userData.amp || 1;
       const L = o.userData.lean || 0, a = o.rotation.y; U.uFwd.value.set(Math.sin(a), 0, Math.cos(a)); U.uSide.value.set(Math.cos(a), 0, -Math.sin(a)); U.uBend.value.set(-Math.sin(a) * L, 0, -Math.cos(a) * L); } });
