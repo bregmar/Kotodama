@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-21 · [PR #349](https://github.com/bregmar/Kotodama/pull/349) · Arena · Anticipación de turno, pausa del combo y convergencia del Golpe Final
+
+Afiné el ritmo en arena.js y arena3d.js con anticipación, pausa de contacto, recuperación y remate sincronizado. Probé dos duelos hasta resultados en Chromium. Para Claude, conservar las ventanas de arena-tiempo.js y comprobar audio, rendimiento en iPad físico y duelo en red.
+
 ## 2026-12-20 · [PR #300](https://github.com/bregmar/Kotodama/pull/300) · Fiesta · Matas, flores y compatibilidad con el césped de #301
 
 Ajusté el tinte por zonas, las flores y las normales de las matas en fiesta-lindo.js. Comprobé en Sensō-ji que la integración de #301 ya no oscurece el reverso de las hojas. Para Claude, conservar esta entrada al unir el registro de #302 y siguientes. Quedan por comprobar los demás tableros y el rendimiento en iPad físico.
