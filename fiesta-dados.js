@@ -137,9 +137,19 @@ D.impact = (die, o, k = 0, nd = 1, dice = []) => { if (!on()) return; const TH =
   // el dado brilla blanco y se apaga
   const lit = die.userData.lit || 0, peak = lit ? lit + .9 : .9; // si el dado tiene luz propia, el destello vuelve a esa luz (no a negro)
   die.material.forEach(m => { m.emissive && m.emissive.set('#ffffff'); m.emissiveIntensity = peak; }); st.tween(320, (q) => die.material.forEach(m => { m.emissiveIntensity = lit + (peak - lit) * (1 - q); }), (q) => q).then(() => die.material.forEach(m => { if (lit) { m.emissive && m.emissive.set('#ffffff'); m.emissiveIntensity = lit; } else m.emissive && m.emissive.set('#000000'); }));
-  // zoom corto de la cámara (golpe que se siente)
-  const cam = st.cam, f0 = cam.fov; cam.fov = f0 - 3.2 * pow; cam.updateProjectionMatrix(); st.tween(300, (q) => { cam.fov = f0 - 3.2 * pow * (1 - q); cam.updateProjectionMatrix(); }, eOut);
-  const J = G.FZ_JUICE || {}; J.shake && J.shake(.16 * pow, 220); J.flash && J.flash(90, th.glow);
+  // Acento de ida y vuelta. Si giran el dispositivo, conservar el nuevo FOV.
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const cam = st.cam, f0 = cam.fov, aspecto = cam.aspect;
+    st.tween(320, q => {
+      if (cam.aspect !== aspecto) return;
+      const fase = q < .25 ? q * 4 : (1 - q) / .75;
+      cam.fov = f0 - 1.35 * pow * fase * fase * (3 - 2 * fase);
+      cam.updateProjectionMatrix();
+    }, q => q);
+    const J = G.FZ_JUICE || {};
+    J.shake && J.shake(.065 * pow, 170);
+    J.flash && J.flash(90, th.glow);
+  }
   enso(at, th.glow, 3 * pow); enso(at, '#ffffff', 2.2 * pow, 380); streaks(at, 10 + k * 3, '#ffffff'); D.burst(th, at, Math.round(14 * pow), pow);
   st.burst(at, ['#ffffff', th.glow, th.fxC[0]], 14, { spd: 6, size: .4, life: 420 });
   D.kick(die, 1 + k * .15, 1); dice.forEach(d2 => { if (d2 !== die && d2.parent) setTimeout(() => { D.kick(d2, .28, .35); tone(700 + rnd(0, 200), 0, .05, 'triangle', .04); }, 60); }); };

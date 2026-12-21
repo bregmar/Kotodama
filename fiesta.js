@@ -1147,6 +1147,45 @@ const stepBadge = (i, n, from) => {
 const DIE_Q = { 3: [0, 1, 0, 0], 4: [0, 1, 0, Math.PI], 1: [0, 1, 0, -Math.PI / 2], 6: [0, 1, 0, Math.PI / 2], 2: [1, 0, 0, Math.PI / 2], 5: [1, 0, 0, -Math.PI / 2] };
 const frontFace = (die) => { const v = S.st.cam.position.clone().sub(die.position).applyQuaternion(die.quaternion.clone().invert()), a = [Math.abs(v.x), Math.abs(v.y), Math.abs(v.z)], k = a.indexOf(Math.max(...a)); return [[1, 6], [2, 5], [3, 4]][k][[v.x, v.y, v.z][k] >= 0 ? 0 : 1]; }; // cara que mira a la cámara (orden de caras: +x 1, −x 6, +y 2, −y 5, +z 3, −z 4)
 const dieFace = (die, n) => { const TH = T(), d = new TH.Object3D(); d.position.copy(die.position); d.lookAt(S.st.cam.position); const [x, y, z, a] = DIE_Q[n]; return d.quaternion.clone().multiply(new TH.Quaternion().setFromAxisAngle(new TH.Vector3(x, y, z), a)); };
+// Una trayectoria para el objetivo y el ojo. Interpolar la distancia y el
+// ángulo evita atravesar al personaje al venir de la cara opuesta del mapa.
+const enlaceCamara = (st, ms, acompana) => {
+  const destino = st._last, fin = st.camAt.clone(), inicio = (st._la || st.camAt).clone();
+  const ojo = st.camP.clone().sub(inicio), nuevo = st.camT.clone().sub(fin);
+  ojo.y += st._lift || 0;
+  const a = Math.atan2(ojo.x, ojo.z), giro = angTo(a, Math.atan2(nuevo.x, nuevo.z)) - a;
+  const r0 = Math.hypot(ojo.x, ojo.z), r1 = Math.hypot(nuevo.x, nuevo.z);
+  const cuadro = k => {
+    // Ceder el control al girar la cámara con la mano o al consultar el mapa.
+    if (st._last !== destino || st.dead) return;
+    const angulo = a + giro * k, r = r0 + (r1 - r0) * k;
+    st.camAt.lerpVectors(inicio, fin, k);
+    st.camT.set(Math.sin(angulo) * r, ojo.y + (nuevo.y - ojo.y) * k, Math.cos(angulo) * r).add(st.camAt);
+    st.camP.copy(st.camT);
+    if (st._la) st._la.copy(st.camAt);
+    st._lift = 0;
+    if (acompana) acompana(k);
+  };
+  if (calmMini() || localStorage.kFzCam === '0') { cuadro(1); return Promise.resolve(); }
+  cuadro(0);
+  return st.tween(ms, cuadro, miniEase);
+};
+const separacionDado = 1.78;
+const planoDado = (i, nd, lento) => {
+  const st = S.st, obj = S.pl[i].obj;
+  const centro = obj.position.clone();
+  centro.y += lento ? 2.48 : 2.22;
+  // Reserva espacio para las esquinas del cubo en giro y el número elevado.
+  const tan = Math.tan(st.cam.fov * Math.PI / 360);
+  const ancho = separacionDado * (nd - 1) / 2 + 1.14;
+  const fondo = Math.max(6.6, .65 + ancho / (.88 * tan * st.cam.aspect),
+    .55 + (lento ? 2.91 : 2.39) / (.87 * tan));
+  // Los dados están alineados con el eje X. Una vista lateral los solaparía.
+  st.look(centro, fondo, 1.3);
+  st.camT.copy(centro); st.camT.y += 1.3; st.camT.z += fondo;
+  const desde = obj.rotation.y, hasta = angTo(desde, 0);
+  enlaceCamara(st, 620, k => { obj.rotation.y = desde + (hasta - desde) * k; });
+};
 const rollDice = async (i, nd0) => { // Mario: al golpear el dado solo se ve ese personaje
   const hid = S.pl.filter((q, j) => j !== i && q.obj && q.obj.visible).map(q => q.obj); hid.forEach(o => { o.visible = false; });
   try { return await rollDice0(i, nd0); } finally { hid.forEach(o => { o.visible = true; }); } };
@@ -1154,25 +1193,31 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
   const slow = nd0 < 0, nd = slow ? 1 : nd0, TH = T(), p = S.pl[i], dice = [], vals = [], J = G.FZ_JUICE, o0 = p.obj;
   await dieFontLoad(); const dcol = DIE_COL[String(nd0)] || DIE_COL[1], DZ = G.FZ_DADOS, dth = DZ ? DZ.theme() : null; // Mario 2026-12-18: cada tablero tiene su dado (fiesta-dados.js)
   // cámara baja y de frente: el dado gira arriba de su cabeza y el personaje lo mira
-  S.st.look(o0.position.clone().add(new TH.Vector3(0, 2, 0)), 7.2, 1.3); faceTo(o0, S.st.camT.x, S.st.camT.z, 350); o0.userData.gaze = 1; o0.userData.lean = .1; { const c0 = S.st.camP.clone(); S.st.tween(650, (k) => S.st.camP.lerpVectors(c0, S.st.camT, k)); } // la cámara llega rápido y suave, así el dado no se sale de la pantalla al golpearlo
+  planoDado(i, nd, slow);
+  o0.userData.gaze = 1; o0.userData.lean = .1;
   for (let d = 0; d < nd; d++) { const die = DZ ? DZ.make(dth) : new TH.Mesh(roundBox(1.2), [1, 6, 2, 5, 3, 4].map(n => new TH.MeshStandardMaterial({ map: dieTex(n, dcol), roughness: .32, metalness: .02 }))); die.castShadow = true; S.st.s.add(die); dice.push(die);
     const halo = new TH.Sprite(new TH.SpriteMaterial({ map: S.st.glow, color: dth ? dth.glow : dcol, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); halo.scale.setScalar(3.4); halo.material.opacity = .55; S.st.s.add(halo); die.userData.halo = halo; }
   const bx = o0.position.x, by = o0.position.y, bz = o0.position.z; // el dado se queda fijo en el aire: no sigue al personaje cuando brinca (Mario: parecía que el dado también saltaba)
   // Brenda 2026-12-18: «dado lento»: gira despacio (antes 9-11 rad/s) para poder atinarle al número
   // Mario 2026-12-18: al golpearlo rebota con física (sube, cae y se asienta como resorte) y se inclina un poco; los otros dados también se mueven (DZ.kickOff)
-  let spin = true; const f = (t, dt) => { dice.forEach((die, d) => { if (!die.parent) return; const px = bx + (d - (nd - 1) / 2) * 1.4 + (die.userData.gx || 0), py = by + 3.6, pz = bz, hl = die.userData.halo, ko = DZ ? DZ.kickOff(die) : null, ky = ko ? ko.y : 0;
+  let espacio = separacionDado;
+  let spin = true; const f = (t, dt) => { dice.forEach((die, d) => { if (!die.parent) return; const px = bx + (d - (nd - 1) / 2) * espacio + (die.userData.gx || 0), py = by + 3.6, pz = bz, hl = die.userData.halo, ko = DZ ? DZ.kickOff(die) : null, ky = ko ? ko.y : 0;
     if (hl) { hl.position.set(px, py + ky, pz - .2); hl.scale.setScalar(3.2 + Math.sin(t * 7 + d) * .35 + (die.userData.n ? 1.2 : 0)); }
     if (die.userData.n) { die.position.set(px, py + ky + Math.sin(t * 2 + d) * .08, pz); const qb = die.userData.qb || (die.userData.qb = die.quaternion.clone()); qb.slerp(dieFace(die, die.userData.n), Math.min(1, dt * 9)); die.quaternion.copy(qb); if (ko) die.quaternion.premultiply(ko.q); return; } if (die.userData.sq) { die.position.set(px, py + ky, pz); return; } if (!spin) return; /* Mario 2026-12-19: solo el dado lento gira despacio; los demás, rápido como antes (9-11 rad/s) */ die.rotation.x += dt * (slow ? 1.7 + d * .3 : 9 + d * .6); die.rotation.y += dt * (slow ? 2.3 - d * .3 : 11 - d * .6); die.position.set(px, py + ky + Math.sin(t * 3 + d) * .12, pz); }); }; S.st.upd.push(f);
   for (let d = 0; d < nd; d++) {
     let face = 1, fs = null, ft = null; if (slow) { fs = emojiSprite('1', 1.2, COLS[i]); S.st.s.add(fs); ft = setInterval(() => { face = face % 6 + 1; { const ns = emojiSprite(String(face), 1.2, COLS[i]), old = fs.material.map; fs.material.map = ns.material.map; ns.material.dispose(); old && old.dispose(); } sfx.beep && C0.tone(500 + face * 60, 0, .05, 'sine', .05); }, 700); S.st.upd.push(fsF = () => { if (fs.parent) fs.position.copy(dice[0].position).add(new TH.Vector3(0, 1.1, 0)); }); }
     const stopDrum = slow ? () => {} : J.drum();
-    if (human(i)) await J.waitHit(slow ? 'Salta en tu número' : nd > 1 ? `¡Golpea! ${d + 1}/${nd}` : '¡Golpea!', d === 0 ? () => mapPeek(i) : null);
+    if (human(i)) await J.waitHit(slow ? 'Salta en tu número' : nd > 1 ? `¡Golpea! ${d + 1}/${nd}` : '¡Golpea!', d === 0 ? async () => {
+      const st = S.st;
+      await mapPeek(i);
+      if (S && S.st === st) planoDado(i, nd, slow);
+    } : null);
     else await sleep(slow ? 700 + ri(2800) : 900 + ri(500));
     stopDrum(); if (slow) { clearInterval(ft); }
     const die = dice[d], o = p.obj, x0 = o.position.x, y0 = o.position.y, tilt = o.rotation.x;
     // El dado mide 1,2 y gira a 3,6 del suelo. El salto llega a la cara inferior.
     // El apoyo permanece fijo hasta el despegue, también con dos y tres dados.
-    const dx = bx + (d - (nd - 1) / 2) * 1.4 - x0;
+    const dx = bx + (d - (nd - 1) / 2) * espacio - x0;
     // Reserva tres décimas para el giro de las esquinas y la elevación del propio clip.
     const rise = Math.max(.6, 2.7 - (o.userData.h || 1.4));
     o.userData.gaze = .4;
@@ -1197,7 +1242,7 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
     o.userData.gaze = 1;
   }
   const tot = vals.reduce((a, b) => a + b, 0), avg = tot / nd, tri = nd === 3 && new Set(vals).size === 1, dbl = !!(nd > 1 && !slow && new Set(vals).size < nd && DZ && DZ.dragon), bonus = tri ? 10 : 5;
-  if (nd > 1 && DZ && !dbl) { await sleep(260); await DZ.clack(dice); } // varios dados: chocan entre sí antes de sumar
+  if (nd > 1 && DZ && !dbl) { await S.st.tween(260, k => { espacio = separacionDado + (1.4 - separacionDado) * k; }, miniEase); await DZ.clack(dice); } // varios dados: chocan entre sí antes de sumar
   await sleep(nd > 1 ? 750 : 720);
   // el dado revienta en pedacitos y el número baja a la cabeza del personaje; con dobles (o triples) sale el Dragón (Mario 2026-12-18)
   let at0 = dice[0].position.clone(); dice.forEach(die => { const hl = die.userData.halo; if (hl) S.st.s.remove(hl), hl.material.dispose(); }); { const j = S.st.upd.indexOf(f); if (j >= 0) S.st.upd.splice(j, 1); }
@@ -1209,7 +1254,11 @@ const rollDice0 = async (i, nd0) => { // Mario (2026-12-17, videos de referencia
   else if (avg <= 2) { o0.userData.gaze = -.8; J.emote(o0, '💦'); J.voice(i, 'aw'); J.sad(); setTimeout(() => { if (o0.userData) o0.userData.gaze = 0; }, 1100); }
   else { act(o0, 'jump', 1); J.emote(o0, '🎵', 1000); J.voice(i, 'ok'); }
   if (dbl) addF(i, bonus); // bendición del dragón
-  await sleep(700);
+  // Aprovechar la reacción para abrir hacia el recorrido, sin añadir esperas.
+  const pos = o0.position.clone();
+  pos.y += (o0.userData.h || 1.3) * .32;
+  S.st.look(pos, ...walkCam());
+  await Promise.all([enlaceCamara(S.st, 700), sleep(700)]);
   if (nd > 1) await banner(`${vals.join(' + ')} = <b>${tot}</b>`, nd === 3 ? 1450 : 1200, 'nb');
   return { n: tot, num };
 };
