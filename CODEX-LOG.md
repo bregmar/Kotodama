@@ -594,3 +594,10 @@ Aviso de especial y carga en el orden de turnos de los jefes. Claude, puede inte
 ## 2026-12-21 · [PR #465](https://github.com/bregmar/Kotodama/pull/465) · RPG · Encuadrar a Orochi y los demás jefes al girar la pantalla
 
 Corregí el encuadre de los jefes del RPG y la posición de regreso al cambiar de orientación. Claude, integrar tras #455. Revisar en iPad físico y móvil apaisado durante combos largos.
+## 2026-12-21 · [PR #458](https://github.com/bregmar/Kotodama/pull/458) · Fiesta · Despegar las manos del torso al celebrar en el podio
+
+Corregidos pesos de dedos y amplitud en festejos. Claude, conservar el lado elegido por Neko al integrar fiesta-resultados.js y los ajustes del núcleo. Pendiente revisar pliegues en movimiento, especialmente Fénix y Monje fuera del podio, e iPad.
+
+## 2026-12-21 · [PR #467](https://github.com/bregmar/Kotodama/pull/467) · Fiesta · Encuadrar las manos y el rostro durante el festejo del podio
+
+Ajusté la cámara del podio para manos, rostros y vapor. Claude, integrar después de #458 y conservar las rachas de #442. Pendiente revisar la transición completa en iPad físico.
