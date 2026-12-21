@@ -201,7 +201,90 @@
     };
     const slashFx = (x, y, dir, col, big) => FX.push({ k: 'slash', x, y, dir, col, t: 0, d: .26, r: big ? 18 : 14, big });
     const ringFx = (x, y, col, r = 16, d = .35) => FX.push({ k: 'ring', x, y, col, t: 0, d, r });
-    const num = (x, y, v, col = '#ffd27a', crit) => NUM.push({ x, y, v: String(v), col, t: 0, crit });
+    // Una pila por objetivo. El golpe más reciente queda junto a su vida.
+    const num = (u, v, col, crit) => {
+      let bar = NUM.find(b => b.u === u);
+      if (!bar) {
+        bar = { u, hits: [], trail: 0 };
+        NUM.push(bar);
+      }
+      const last = bar.hits[bar.hits.length - 1];
+      const delay = last ? Math.max(0, .13 - last.t) : 0;
+      bar.hits.push({ v: String(v), col, crit, t: -delay });
+      bar.t = -delay;
+      bar.trail = Math.max(bar.trail, Math.min(u.max, u.hp + (typeof v === 'number' ? v : 0)));
+    };
+    const drawHits = dt => {
+      if (!NUM.length) return;
+      g.save();
+      for (let i = 0; i < NUM.length; i++) {
+        const b = NUM[i], u = b.u;
+        b.t += dt;
+        if (b.t >= 1.7) { NUM.splice(i--, 1); continue; }
+        const x = Math.round(u.x - camX), y = Math.round(u.y + u.dy - META(u).head);
+        // Al atacar a un grupo se abren columnas hacia el centro del campo.
+        // Los dos impactos anteriores comparten una fila sobre el último.
+        const w = 42, h = 44, top = portrait ? 32 : 26;
+        const edge = w / 2 + 2, side = u.side ? 1 : -1;
+        let base = clamp(x, edge, W - edge);
+        if (portrait && NUM.length > 1 && u.row === 0) {
+          const back = NUM.some(o => o.u.side === u.side && o.u.row > 0);
+          if (back) base = side > 0 ? Math.min(base, W - edge - w - 2) : Math.max(base, edge + w + 2);
+        }
+        let score = Infinity;
+        for (const offset of [0, 14, -14, 28, -28, 44, -44, 88, -88]) {
+          const cx = clamp(base + offset * side, edge, W - edge);
+          let cy = Math.max(top + h, y - 12);
+          for (let j = 0; j < i; j++) {
+            const other = NUM[j];
+            if (Math.abs(cx - other.x) < w && Math.abs(cy - other.y) < h) {
+              cy = other.y - h;
+              j = -1;
+            }
+          }
+          // En formación diagonal una barra centrada puede tapar la cara
+          // o el sello del compañero que está en la fila de atrás.
+          let cover = 0;
+          for (const peer of U) {
+            if (peer === u || peer.hp <= 0 || Math.abs(peer.x - camX - cx) > 30) continue;
+            const head = peer.y + peer.dy - META(peer).head;
+            if (cy + 4 >= head - (peer.side ? 7 : -6) && cy - h <= peer.y - 12) cover += 38;
+          }
+          const cost = cover + Math.abs(cx - base) + Math.abs(cy - y + 12) + Math.max(0, top + h - cy) * 6;
+          if (cost < score) { score = cost; b.x = cx; b.y = cy; }
+          if (!cost) break;
+        }
+        const left = b.x - w / 2, bottom = b.y;
+        const hp = u.hp / u.max, color = hp < .25 ? '#ff667a' : hp < .5 ? '#ffc767' : '#76edba';
+        g.globalAlpha = clamp((1.7 - b.t) * 4, 0, 1);
+        g.fillStyle = '#21152e'; g.fillRect(left + 1, bottom - 9, w - 2, 10); g.fillRect(left, bottom - 8, w, 8);
+        const label = String(u.hp), len = w - 5 - label.length * 4;
+        if (b.t > .24) b.trail = Math.max(u.hp, b.trail - u.max * dt * 1.5);
+        g.fillStyle = '#58354c'; g.fillRect(left + 2, bottom - 6, len, 4);
+        g.fillStyle = '#ff9668'; g.fillRect(left + 2, bottom - 6, Math.ceil(len * b.trail / u.max), 4);
+        const fill = Math.ceil(len * hp);
+        g.fillStyle = color; g.fillRect(left + 2, bottom - 6, fill, 4);
+        g.fillStyle = '#fff7c8'; g.fillRect(left + 2, bottom - 6, fill, 1);
+        drawNum(g, label, left + w - 1 - label.length * 2, bottom - 7, color, 1);
+        const pin = clamp(x, left + 3, left + w - 4);
+        g.fillStyle = '#21152e'; g.fillRect(pin - 2, bottom + 1, 5, 2); g.fillRect(pin - 1, bottom + 3, 3, 1);
+        g.fillStyle = color; g.fillRect(pin - 1, bottom + 1, 3, 1); g.fillRect(pin, bottom + 2, 1, 1);
+        let row = 0;
+        for (let j = b.hits.length - 1; j >= 0; j--) {
+          const n = b.hits[j]; n.t += dt;
+          if (n.t < 0) continue;
+          if (n.t >= 1.12 || row >= 3) { b.hits.splice(j, 1); continue; }
+          const sc = row ? 1 : n.crit && n.v.length <= 3 ? 3 : 2;
+          const rise = !row && n.t < .2 ? Math.round(2 * Math.sin(n.t * Math.PI * 5)) : 0;
+          g.globalAlpha = clamp((1.12 - n.t) * 4, 0, 1);
+          const dx = row === 2 ? -10 : row === 1 && j && b.hits[j - 1].t < 1.12 - dt ? 10 : 0;
+          drawNum(g, n.v, b.x + 1 + dx, bottom - (row ? 38 : 13 + 5 * sc) - rise, n.col, sc);
+          row++;
+        }
+      }
+      g.restore();
+    };
+
     // ---------------- efectos de elemento (fuego, agua, rayo, viento, sonido, hoja, acero, luz, sombra)
     // Partículas «vivas»: cambian de color con la edad (fuego: blanco → amarillo → naranja → rojo → humo), crecen y se apagan, con halo suave.
     const PAL = { fire: ['#ffffff', '#fff3a0', '#ffc83a', '#ff7a1a', '#d8301a', '#5a2030'], blue: ['#ffffff', '#d8f4ff', '#8ad0ff', '#4a8aff', '#2a40c8', '#1a1a50'],
@@ -409,8 +492,6 @@
       for (let i = FX.length - 1; i >= 0; i--) if (FX[i].t >= FX[i].d) FX.splice(i, 1);
       for (const p of PT) { p.life -= dt; p.x += p.vx; p.y += p.vy; p.vy += p.gr || 0; if (p.el) { drawEP(p); continue; } g.globalAlpha = p.fade ? clamp(p.life * 2, 0, 1) : 1; g.fillStyle = p.c; g.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s); } g.globalAlpha = 1;
       for (let i = PT.length - 1; i >= 0; i--) if (PT[i].life <= 0) PT.splice(i, 1);
-      for (const n of NUM) { n.t += dt; const b = n.t < .25 ? -Math.sin(n.t / .25 * Math.PI) * 6 : 0; if (n.t < 1.1) drawNum(g, n.v, n.x, n.y - 30 + b - Math.max(0, n.t - .6) * 8, n.col, n.crit ? 3 : 2); }
-      for (let i = NUM.length - 1; i >= 0; i--) if (NUM[i].t > 1.1) NUM.splice(i, 1);
       g.restore();
       if (ring && !ring.tap) drawRing(now);
       for (const fn of DRAW) { try { g.save(); fn(g, dt, T); g.restore(); } catch (e) { console.warn(e); } }
@@ -419,6 +500,7 @@
       if (!BG.amb) for (let i = 0; i < 10; i++) { const lx = (E.hash(i, 9) * W * 1.3 + T * (8 + i)) % (W + 20) - 10, ly = (E.hash(i, 8) * H + T * (10 + i * 2)) % H; g.fillStyle = i % 2 ? '#c8783a' : '#e0a050'; g.fillRect(Math.round(lx), Math.round(ly), 2, 1); }
       const vg = g.createRadialGradient(W / 2, H * .45, H * .3, W / 2, H * .5, Math.max(W, H) * .8); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, BG.vig || 'rgba(20,6,30,.45)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
       if (acento) destellos(fase, acento);
+      drawHits(dt);
       if (!closed) requestAnimationFrame(draw); };
     requestAnimationFrame(draw);
     // ---------------- entrada: tocar, teclado y control
@@ -490,17 +572,17 @@
       if (seal > 0) tipLater('debil'); if (seal > 0) { call(t.grieta >= 3 ? '¡Sello roto! Aturdido' : '¡Débil!', 'ok atk'); if (t.grieta >= 3) { t.stun = 1; t.grieta = 0; } } else if (seal < 0) call('Duro', 'miss');
       if (opt.big || opt.tm) enfocar(t);
       t.hp = Math.max(0, t.hp - d); t.flash = .22; t.anim = 'hurt'; shake = Math.max(shake, crit ? .9 : .5); if (crit && !opt.big) hold = .07; else if (!opt.big) hold = Math.max(hold, .035); impact(t.x, t.y - 18, a.side ? '#c080ff' : '#ffe9a0', crit); t.sv = (t.sv || 0) + (crit ? 4 : 2.5); SX.hit(crit); sparks(t.x, t.y - 16, a.side ? '#c080ff' : '#ffd27a', crit ? 20 : 12, crit ? 2.6 : 2);
-      num(t.x, t.y - 14, d, t.side ? '#ffd27a' : '#ff7a8a', crit); const dir = t.side ? 1 : -1; tween(.3, (k) => { t.dx = dir * Math.sin(k * Math.PI) * 5; }).then(() => { t.dx = 0; if (t.hp > 0) t.anim = 'idle'; });
+      num(t, d, t.side ? '#ffd27a' : '#ff7a8a', crit); const dir = t.side ? 1 : -1; tween(.3, (k) => { t.dx = dir * Math.sin(k * Math.PI) * 5; }).then(() => { t.dx = 0; if (t.hp > 0) t.anim = 'idle'; });
       if (!a.side && !a.ultOn && !a.kiDone) { a.kiDone = 1; a.ki = Math.min(KCOST, a.ki + (opt.tm ? KI.perf : KI.act)); } else if (a.side && !t.side) t.ki = Math.min(KCOST, t.ki + (opt.bl ? KI.block : KI.hurt)); upd();
       if (t.hp <= 0) setTimeout(() => { t.anim = 'ko'; SX.ko(); sparks(t.x, t.y - 10, t.side ? '#a070ff' : '#ffffff', 24, 1.6); }, 200); return d; };
     // apoyo para cinemáticas externas: curar, revivir, proteger, subir atributos y efectos de varios turnos
-    const healU = (u, f) => { if (!u || u.hp <= 0) return 0; const h = Math.max(1, Math.round(u.max * f)); const v = Math.min(u.max - u.hp, h); u.hp += v; num(u.x, u.y - 14, '+' + h, '#7dffa0'); sparks(u.x, u.y - 16, '#9effc8', 14, 1.6); SX.ok(); upd(); return v; };
-    const reviveU = (u, f) => { if (!u || u.hp > 0) return 0; u.hp = Math.max(1, Math.round(u.max * f)); u.koT = 0; u.anim = 'idle'; u.x = u.hx; u.y = u.hy; u.dy = 0; ringFx(u.x, u.y, '#ffe9a8', 26, .6); sparks(u.x, u.y - 20, '#fff6c0', 30, 2); num(u.x, u.y - 14, '+' + u.hp, '#7dffa0'); SX.win(); upd(); return u.hp; };
+    const healU = (u, f) => { if (!u || u.hp <= 0) return 0; const h = Math.max(1, Math.round(u.max * f)); const v = Math.min(u.max - u.hp, h); u.hp += v; num(u, '+' + v, '#7dffa0'); sparks(u.x, u.y - 16, '#9effc8', 14, 1.6); SX.ok(); upd(); return v; };
+    const reviveU = (u, f) => { if (!u || u.hp > 0) return 0; u.hp = Math.max(1, Math.round(u.max * f)); u.koT = 0; u.anim = 'idle'; u.x = u.hx; u.y = u.hy; u.dy = 0; ringFx(u.x, u.y, '#ffe9a8', 26, .6); sparks(u.x, u.y - 20, '#fff6c0', 30, 2); num(u, '+' + u.hp, '#7dffa0'); SX.win(); upd(); return u.hp; };
     const guardU = (u, n) => { if (!u) return; u.immune = Math.max(u.immune || 0, n); ringFx(u.x, u.y - 10, '#bfe8ff', 20, .5); upd(); };
     const buffU = (u, k, m, n) => { if (!u) return; u.buf = u.buf || {}; u.buf[k] = { m, n }; ringFx(u.x, u.y, '#ffd27a', 18, .5); upd(); };
     const dotU = (u, o) => { if (!u) return; (u.dots = u.dots || []).push({ amt: o.amt || 0, frac: o.frac || 0, turns: o.turns || 3, col: o.col || (o.heal ? '#7dffa0' : '#ff9a50'), heal: !!o.heal, from: o.from }); upd(); };
     const tickU = async (u) => { if (u.immune > 0) u.immune--; if (u.buf) for (const k of Object.keys(u.buf)) if (--u.buf[k].n <= 0) delete u.buf[k];
-      if (u.dots && u.dots.length && u.hp > 0) { for (const d of u.dots) { const v = Math.max(1, Math.round(d.amt || u.max * d.frac)); if (d.heal) healU(u, v / u.max); else { u.hp = Math.max(0, u.hp - v); u.flash = .2; num(u.x, u.y - 14, v, d.col); sparks(u.x, u.y - 16, d.col, 10, 1.4); SX.hit(false); upd(); if (u.hp <= 0) { u.anim = 'ko'; SX.ko(); } } d.turns--; await sleep(250); } u.dots = u.dots.filter(d => d.turns > 0); } };
+      if (u.dots && u.dots.length && u.hp > 0) { for (const d of u.dots) { const v = Math.max(1, Math.round(d.amt || u.max * d.frac)); if (d.heal) healU(u, v / u.max); else { u.hp = Math.max(0, u.hp - v); u.flash = .2; num(u, v, d.col); sparks(u.x, u.y - 16, d.col, 10, 1.4); SX.hit(false); upd(); if (u.hp <= 0) { u.anim = 'ko'; SX.ko(); } } d.turns--; await sleep(250); } u.dots = u.dots.filter(d => d.turns > 0); } };
     let curCat = null; const DRAW = [], suelo = new Set();
     // ctx para cinemáticas de definitivos hechas fuera (K.rpgPx.ULT[fx] = async (ctx, heroe, poder) => {...})
     const ctx = { enfocar, addGround(fn) { suelo.add(fn); return () => suelo.delete(fn); }, get W() { return W; }, get H() { return H; }, get gy() { return gy; }, get SC() { return SC; }, get camX() { return camX; }, cv, g, root, hud, U, heroes, foes: () => alive(1), centerOf: (l) => centerOf(l), sleep, tween: (d, f) => tween(d, f),
