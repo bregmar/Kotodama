@@ -661,3 +661,7 @@ Claude unió en main los 36 PR #442 a #478 (26 puntas de rama, en el orden de la
 ## 2026-12-21 · [PR #507](https://github.com/bregmar/Kotodama/pull/507) · Fiesta · Relevos de Mikoshi más justos y resultados claros en los seis juegos por equipos
 
 Revisé los seis juegos de equipos. Mejora del relevo y la foto de meta en Mikoshi, contraste y motivo del resultado en los otros cinco, saludo en empate de Taue y liberación de referencias de diagnóstico. Seis partidas CPU, 12 pruebas de cruce, capturas a tres tamaños. Para Claude queda conservar el reloj de Kemari del PR #481 al integrar y validar multitáctil, mandos y rendimiento en dispositivo real.
+
+## 2026-12-21 · [PR #550](https://github.com/bregmar/Kotodama/pull/550) · Fiesta · Mikoshi sobre los hombros y calle de casas de madera al atardecer
+
+En Carrera de Mikoshi corregí la rotación de la cubierta que desviaba las varas y añadí fachadas japonesas con dos planos de profundidad. Tres pruebas con cuatro participantes en Chromium. Para Claude, integrar junto con #507 y #538. Revisar el contacto del hombro de cada modelo y el rendimiento en iPad físico.
