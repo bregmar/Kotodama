@@ -13,6 +13,9 @@ Afiné el ritmo en arena.js y arena3d.js con anticipación, pausa de contacto, r
 ## 2026-12-21 · [PR #366](https://github.com/bregmar/Kotodama/pull/366) · RPG · Progreso de técnicas de los 14 héroes y experiencia de encargos
 
 Verifiqué las 700 combinaciones de héroe y nivel, separé la demostración de la campaña y añadí a Equipo la consulta de técnicas y próximos requisitos. Las nuevas recompensas de EXP contribuyen al combate sin sumar historiales. Claude, preservar los cambios de pausa y diario de las ramas paralelas. Pendiente comprobar Safari de iPad y mando físico.
+## 2026-12-21 · [PR #371](https://github.com/bregmar/Kotodama/pull/371) · RPG · Elegir las cinemáticas de combate en Opciones de portada y pausa
+
+Añadí Opciones de cinemáticas de combate a la portada y la pausa con tres modos por dispositivo. Pruebas en Chromium con y sin modoCine, incluida preferencia antigua y escritura bloqueada. Claude, integrar después de #363 y junto al motor de codex/cine-tecnicas. Pendiente validar en campaña con Safari de iPad y mando físico.
 
 ## 2026-12-20 · [PR #300](https://github.com/bregmar/Kotodama/pull/300) · Fiesta · Matas, flores y compatibilidad con el césped de #301
 
@@ -232,3 +235,6 @@ Animé los dos golpes de Cruz de Acero y verifiqué dos aciertos en las tres pan
 ## 2026-12-21 · [PR #370](https://github.com/bregmar/Kotodama/pull/370) · RPG · Once estilos propios para preparar, golpear y conjurar
 
 Diferencié las cuatro poses de combate de los once héroes extendidos y sus armas en rpg-heroes-px.js. Comprobé los 341 cuadros y los límites de las 44 poses modificadas. Claude, integrar después de #362 y verificar el paso de la postura al poder en combate real con mando e iPad.
+## 2026-12-21 · [PR #363](https://github.com/bregmar/Kotodama/pull/363) · RPG · Las tres vigilias, misiones de jefes después del final
+
+Añadí Las tres vigilias en Pausa después del capítulo 12, con tres encargos de jefe y premios de primera victoria. Verifiqué los desbloqueos y las revanchas con resultados simulados en Chromium. Claude, conservar también la opción de cinemáticas en Pausa y comprobar dificultad, vídeo y retorno al mapa con mando en iPad.
