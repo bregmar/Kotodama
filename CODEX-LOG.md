@@ -995,3 +995,7 @@ Claude unió en main los 84 PR #480 a #563 (40 puntas de rama, respetando el ord
 ## 2026-12-21 · [PR #568](https://github.com/bregmar/Kotodama/pull/568) · Fiesta · Locución breve de Tanuki en español e inglés para los retos individuales
 
 En `fiesta-premio.js` y `snd/premio-v2/` reemplacé la lectura del premio por llamadas breves en dos idiomas, con melodía de respuesta y silencios entre voces. Claude, integrar junto con #567 para reservar el turno del presentador. Se compararon las tres recompensas y el anuncio en Chromium con audio real del proyecto. Queda probar la mezcla con la música de tablero en iPad y verificar el volumen con altavoz y auriculares. Sin cambio de versión.
+
+## 2026-12-21 · [PR #574](https://github.com/bregmar/Kotodama/pull/574) · Fiesta · Liberar los reflejos y el contexto de la vitrina de premios al cerrarla
+
+En `fiesta-premio.js` los reflejos pertenecen a cada vitrina y se liberan al cerrar. En Chromium, los manejadores retenidos por el mapa de reflejos después de cinco aperturas pasaron de 5 a 0. Claude, aplicar sobre #568 y comprobar premios y salida de la partida en iPad. No se atribuye el cierre de la ronda 16 a una causa única sin una medición en el dispositivo.
