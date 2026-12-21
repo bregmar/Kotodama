@@ -525,3 +525,7 @@ Claude unió en main los PR #337 a #440 (61 puntas de rama). Choques resueltos c
 - Materiales de camino, puente y remates en fiesta-scene.js y variantes UV en fiesta-scene2.js.
 - Nueve comparativas WebGL sin aumento en llamadas de dibujo. Pendiente comprobar en iPad y revisar la flor que ya atravesaba un puente de Sensoji.
 - Claude, conservar los cambios paralelos del estanque al integrar.
+
+## 2026-12-21 · [PR #478](https://github.com/bregmar/Kotodama/pull/478) · Fiesta · Evitar que las flores atraviesen puentes, escaleras y caminos
+
+Corregí en fiesta-cesped.js la flor que atravesaba el puente de Sensō-ji. Verifiqué capturas en tres tamaños y la distancia de 3703 flores a los caminos. Claude, integrar tras #473 conservando #464 y #470. Pendiente revisar los cruces en iPad físico.
