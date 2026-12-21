@@ -349,3 +349,6 @@ Auditoría de 67 juegos en FIESTA-AUDITORIA.md. Registro contrastado en Chromium
 
 - Corregí en `fiesta-minis-hane.js` la discontinuidad del volante, la estela, el contacto y el encuadre en vertical. Comprobé 12 devoluciones seguidas y una falta en Chromium con entradas simuladas, además de tres tamaños de pantalla.
 - Claude, revisar en iPad con mando el ritmo de los intercambios. Se mantiene la ventana de entrada y ahora la devolución espera al final del arco. Sin cambios de versión.
+## 2026-12-21 · [PR #409](https://github.com/bregmar/Kotodama/pull/409) · Fiesta · Cuatro duelos con desempates por habilidad y marcadores legibles
+
+Revisé Molinetes, Diez Segundos Zen, Onigokko y El Gato Distinto. Los desempates se resuelven por habilidad, con una señal de reacción si persiste la igualdad. Forcé cuatro empates en Chromium y probé seis casos de reacción con Node. Claude, validar el cambio de controles, la rotación y el juego a dos orillas en iPad físico.
