@@ -436,7 +436,7 @@
     // ---- vista giratoria (L1/R1): el suelo gira en 3D alrededor del héroe y todo lo que está de pie
     // (árboles, templos, gente) sigue de frente. Lo que estaba escondido detrás aparece al girar.
     // k = cara 0..3 (0 = mirando al norte, como siempre; 2 = desde el otro lado). Secretos: scene.secrets.
-    const view = { k: 0, a: 0, from: 0, to: 0, t: 1, tilt: 1, z: 1 };
+    const view = { k: 0, a: 0, from: 0, to: 0, t: 1, q: 0, tilt: 1, z: 1 };
     const turning = () => view.t < 1;
     // punto del mundo → pantalla con la vista girada (para flechas y marcas dibujadas en la pantalla)
     const toScr = (wx, wy) => { if (!(view.k || turning())) return [wx - cam.x, wy - cam.y]; const c = Math.cos(view.a), sn = Math.sin(view.a), zx = view.z, zy = view.z * view.tilt; const dx = wx - (cam.x + W / 2), dy = wy - (cam.y + Hh / 2); return [W / 2 + zx * (c * dx - sn * dy), Hh / 2 + zy * (sn * dx + c * dy)]; };
@@ -445,8 +445,30 @@
     const secTriggers = () => { const s = scene; if (!s || !s.secrets || turning()) return []; const out = []; for (const q of s.secrets) { if (secAlpha(q) < .9) continue; const d = Math.hypot(q.x - hero.x, q.y - hero.y);
         if (!ST.secretos[q.id] && d < 230) { ST.secretos[q.id] = 1; save(); secretFound(q); }
         if (ST.secretos[q.id] === 2 && q.once) continue; out.push({ x: q.x, y: q.y + (q.dy || 8), r: q.r || 20, label: q.label || 'Mirar', talk: q.talk ? (sayF, h) => q.talk(sayF, h, () => { ST.secretos[q.id] = 2; save(); }, API) : null, act: q.act ? async () => { const ok = await q.act(API); if (ok !== false) { ST.secretos[q.id] = 2; save(); } } : null }); } return out; };
-    const turn = (d) => { if (turning() && !closed) { view.q = d; return; } if (busy || sayOpen || closed) return; ac(); view.from = view.a; view.to = view.a + d * Math.PI / 2; view.k = (view.k + d + 4) % 4; view.t = 0; hero.moving = 0; SX.turn(d); };
-    const stepView = (dt) => { if (view.t >= 1) return; view.t = Math.min(1, view.t + dt / .78); const k = view.t, e = k * k * (3 - 2 * k); view.a = view.from + (view.to - view.from) * e; const b = Math.sin(Math.PI * k) ** 2; view.tilt = 1 - .38 * b; view.z = 1 - .10 * b; if (view.t >= 1) { view.a = view.k * Math.PI / 2; view.tilt = 1; view.z = 1; if (view.q) { const d = view.q; view.q = 0; turn(d); } } };
+    const turn = (d) => {
+      if (busy || sayOpen || closed) return;
+      // Hasta una vuelta completa contando el tramo actual. Un toque inverso
+      // anula un paso pendiente sin cortar en seco la animación en curso.
+      if (turning()) { view.q = clamp(view.q + d, -3, 3); return; }
+      ac(); view.from = view.a; view.to = view.a + d * Math.PI / 2;
+      view.k = (view.k + d + 4) % 4; view.t = 0; hero.moving = 0; SX.turn(d);
+    };
+    const stepView = (dt) => {
+      if (!turning()) return;
+      const duration = .78, progress = view.t + dt / duration;
+      if (progress >= 1) {
+        view.t = 1; view.a = view.k * Math.PI / 2; view.tilt = 1; view.z = 1;
+        if (busy || sayOpen || closed || overlayOpen()) view.q = 0;
+        if (!view.q) return;
+        const d = Math.sign(view.q); view.q -= d; turn(d);
+        // Conservar la fracción de cuadro sobrante al encadenar giros.
+        view.t = progress - 1;
+      } else view.t = progress;
+      const k = view.t, e = k * k * (3 - 2 * k);
+      view.a = view.from + (view.to - view.from) * e;
+      const b = Math.sin(Math.PI * k) ** 2;
+      view.tilt = 1 - .38 * b; view.z = 1 - .10 * b;
+    };
     let worldScene = null, worldPos = null; const towns = {}; const tStack = []; // pila: ciudad → templo por dentro → volver a la ciudad
     const ENS = []; let busy = 1, inv = 0, T = 0, last = performance.now();
     const PT = [], STREAK = [], BIRDS = [];
@@ -511,8 +533,12 @@
       });
     };
     // ---- mundo de cámara
-    const camTo = (snap) => { const s = scene; let tx = Math.round(hero.x - W / 2), ty = Math.round(hero.y - 30 - (hero.alt || 0) * .7 - Hh / 2); // con la vista de lado (cara 1 o 3) la pantalla cubre Hh de ancho y W de alto en el mundo
-      const side = view.k % 2 === 1, ex = (side ? Hh : W) / 2, ey = (side ? W : Hh) / 2; let ccx = tx + W / 2, ccy = ty + Hh / 2; const pu = view.k ? (s.padUp || 0) : 0; const xl = ex - (view.k === 1 ? pu : 0), xh = s.w - ex + (view.k === 3 ? pu : 0), yh = s.h - ey + (view.k === 2 ? pu : 0); ccx = xh - xl < 0 ? (xl + xh) / 2 : clamp(ccx, xl, xh); ccy = yh - ey < 0 ? (ey + yh) / 2 : clamp(ccy, ey, yh); tx = Math.round(ccx - W / 2); ty = Math.round(ccy - Hh / 2); if (snap) { cam.x = tx; cam.y = ty; } else { cam.fx = (cam.fx == null ? tx : cam.fx) + (tx - cam.fx) * .14; cam.fy = (cam.fy == null ? ty : cam.fy) + (ty - cam.fy) * .14; cam.x = Math.round(cam.fx); cam.y = Math.round(cam.fy); } if (snap) { cam.fx = tx; cam.fy = ty; } };
+    const camTo = (snap, dt = 1 / 60) => {
+      // Mismo seguimiento a 60 Hz, con el tiempo real de cada cuadro.
+      if (!snap && view.t === 0) return;
+      const follow = 1 - Math.pow(.86, 60 * dt);
+      const s = scene; let tx = Math.round(hero.x - W / 2), ty = Math.round(hero.y - 30 - (hero.alt || 0) * .7 - Hh / 2); // con la vista de lado (cara 1 o 3) la pantalla cubre Hh de ancho y W de alto en el mundo
+      const side = view.k % 2 === 1, ex = (side ? Hh : W) / 2, ey = (side ? W : Hh) / 2; let ccx = tx + W / 2, ccy = ty + Hh / 2; const pu = view.k ? (s.padUp || 0) : 0; const xl = ex - (view.k === 1 ? pu : 0), xh = s.w - ex + (view.k === 3 ? pu : 0), yh = s.h - ey + (view.k === 2 ? pu : 0); ccx = xh - xl < 0 ? (xl + xh) / 2 : clamp(ccx, xl, xh); ccy = yh - ey < 0 ? (ey + yh) / 2 : clamp(ccy, ey, yh); tx = Math.round(ccx - W / 2); ty = Math.round(ccy - Hh / 2); if (snap) { cam.x = tx; cam.y = ty; } else { cam.fx = (cam.fx == null ? tx : cam.fx) + (tx - cam.fx) * follow; cam.fy = (cam.fy == null ? ty : cam.fy) + (ty - cam.fy) * follow; cam.x = Math.round(cam.fx); cam.y = Math.round(cam.fy); } if (snap) { cam.fx = tx; cam.fy = ty; } };
     // ---- viento: base suave con ráfagas
     const windAt = (t) => { const gust = Math.max(0, Math.sin(t * .37) + Math.sin(t * .91 + 1.3) * .8 - .6); return .7 + Math.sin(t * .13) * .25 + gust * 1.6; };
     // ---- dibujar objeto con copa que se mece
@@ -562,7 +588,7 @@
         const from = hero.stride, to = from + (hero.ride ? 0 : distance / 44);
         hero.stride = to % 1;
         if (Math.floor(2 * from + .5) !== Math.floor(2 * to + .5)) { SX.step(mode !== 'world'); for (let i = 0; i < 3; i++) PT.push({ x: hero.x + rnd(-5, 5), y: hero.y - 1, vx: -inp.x * rnd(5, 15) + rnd(-6, 6), vy: -rnd(4, 12), life: rnd(.3, .5), c: mode === 'world' ? '#d8c4a0' : '#d0ccc4', s: 2, fade: 1 }); } }
-      camTo(false);
+      camTo(false, dt);
       // zona
       const rg = scene.regionAt(hero.x, hero.y); if (mode === 'world') { for (const [k, p] of Object.entries(PLACES)) if (!ST.visto[k] && Math.hypot(p.x - hero.x, p.y - hero.y) < 80) { ST.visto[k] = 1; save(); } } else if (!ST.visto[scene.id]) { ST.visto[scene.id] = 1; save(); } if (rg && rg.name !== zoneName) { zoneT += dt; if (zoneT > .7) { zoneShow(rg.name, mode === 'world' ? 'Región' : scene.name); zoneT = 0; } } else zoneT = 0;
       // disparadores (entrar a ciudad, salir, hablar)
