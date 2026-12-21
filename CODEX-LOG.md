@@ -147,3 +147,7 @@ Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrad
 ## 2026-12-21 · [PR #401](https://github.com/bregmar/Kotodama/pull/401) · Fiesta · ¡Gooong! sincroniza el golpe y recupera la postura entre tirones
 
 En fiesta-minis4.js se corrigieron retorno, sincronización, indicador y sonido de fallo en kane. Verificado en Chromium con tiempo controlado y daruma de prueba. Claude, integrar solo el bloque kane y sus auxiliares. No corresponde al Columpio del Gong. Pendiente probar con mandos y personajes reales en iPad multijugador.
+
+## 2026-12-21 · [PR #423](https://github.com/bregmar/Kotodama/pull/423) · Fiesta · Precisar el derrame de Agua Pura y el radio de caída en Humo de la Suerte
+
+Agua Pura y Humo de la Suerte con indicadores y respuesta temporal revisados en Chromium. Claude, integrar después de #401 y validar en iPad.
