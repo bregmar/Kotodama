@@ -1,4 +1,4 @@
-// Kotodama RPG pixel: secretos que solo se ven girando la vista con R1/R2 (pedido de Mario 2026-12-20:
+// Kotodama RPG pixel: secretos que solo se ven girando la vista con L1/R1 (pedido de Mario 2026-12-20:
 // «mazmorras y otras cosas secretas» en otra perspectiva del mismo lugar). El motor del giro vive en rpg-mapa.js
 // (K.rpgMapa.secretos(escena, lista), ver la nota de memoria rpg-giro.md); aquí solo están los datos.
 //
@@ -174,6 +174,97 @@
     cofre('cofre-ryugu', 461, 170, [1, 3], 'ryugu', 'Cofre de la tortuga', { ryo: 800, om: 'inochi3' }, 'Detrás de una columna, la tortuga de Urashima dejó un cofre de laca roja para quien volviera del mar.')
   ]);
   reg('hondo-zojoji', [pagina(12, 461, 170, [1, 2, 3], 'hondo-zojoji')]);
+
+  // Dos grutas opcionales. Una veta en la roca se abre al girar y el
+  // reflejo del cofre se materializa al recuperar la orientación inicial.
+  const cristal = (color, alto) => M().mkSpr(34, alto + 4, p => {
+    const c = ramp(color), piedra = ramp('#45415d');
+    p.ell(17, alto, 15, 3, piedra);
+    for (const [x, dx, h] of [[9, -5, .54], [24, 5, .72], [16, 1, 1]]) {
+      const y = alto - Math.floor(h * (alto - 2)), tip = x + dx;
+      p.poly([[x - 4, alto], [tip - 5, y + 8], [tip, y], [tip + 5, y + 7], [x + 4, alto]], c);
+      p.poly([[tip, y], [tip + 5, y + 7], [x + 4, alto], [x, alto - 3]], c, { b: -.32 });
+      p.line(tip, y + 1, tip - 4, y + 8, c[4]); p.line(tip - 3, y + 8, x - 2, alto - 3, c[3]);
+    }
+  });
+  const boca = color => M().mkSpr(64, 53, p => {
+    const stone = ramp('#74647e'), moss = ramp('#456455'), c = ramp(color);
+    p.ell(32, 44, 29, 6, stone);
+    p.ell(32, 32, 20, 18, ramp('#18142e'));
+    for (let i = 0; i <= 10; i++) {
+      const a = Math.PI * i / 10, x = Math.round(32 + 22 * Math.cos(a)), y = Math.round(38 - 27 * Math.sin(a));
+      p.ell(x, y, 8 + i % 2, 8, stone, { b: (i - 5) * .046 });
+      if (i % 3 !== 1) p.ell(x - 2, y - 5, 7, 4, moss);
+    }
+    for (let i = 0; i < 5; i++) {
+      const x = 24 - i * 2, y = 31 + i * 4;
+      p.rr(x, y, 64 - 2 * x, 4, 1, stone, { b: -.4 + i * .09 }); p.line(x, y, 63 - x, y, c[2]);
+    }
+    p.ell(32, 11, 6, 6, ramp('#dec088')); p.ell(32, 11, 4, 4, c);
+    p.line(31, 9, 33, 11, c[4]); p.line(12, 24, 32, 27, [209, 159, 96]); p.line(32, 27, 52, 24, [209, 159, 96]);
+    for (let i = 0; i < 5; i++) { const x = 16 + 8 * i, y = 27 - Math.abs(i - 2); p.rr(x, y, 2, 4, 0, ramp('#fff3d8')); }
+    for (const x of [9, 54]) { p.rr(x - 4, 33, 9, 9, 2, c); p.rr(x - 5, 32, 11, 2, 1, stone); p.line(x, 35, x, 39, c[4]); }
+  });
+  const gruta = (where, id, x, y, cara, name, kanji, color, rew, word) => {
+    const prize = id + '-tesoro', active = () => ch() >= CH[where] && !done(prize);
+    reg(where, [{ id, x, y, cara, name, when: active, label: 'Entrar', r: 22,
+      spr: () => boca(color), clue: () => cristal(color, 20),
+      hint: 'La piedra guarda una escalera. Gira la vista hacia la ' + (cara === 1 ? 'derecha' : 'izquierda') + ' desde el norte para encontrarla.',
+      talk: (sayF, h, hecho, A) => A.gruta(id) }]);
+    reg(id, [{ id: prize, x: 214, y: 154, cara: 0, name: 'El cofre del reflejo',
+      once: true, when: active, label: 'Abrir', r: 25, spr: () => M().MINI.cofre(),
+      clue: () => cristal(color, 24), hint: 'Este cristal refleja la entrada. Gira hasta que la salida quede abajo y verás lo que guarda.',
+      talk: async (sayF, h, hecho, A) => {
+        await say(A, 'Inscripción en la piedra', word);
+        await A.cofre('sec-' + prize, rew, 'Encontraste ' + rew.ryo + ' ryō y ' + rew.xp + ' puntos de experiencia.');
+        hecho();
+      } }]);
+    M().towns[id] = E => {
+      const { mix, hash, HX } = E.H, light = HX(color), base = [26, 22, 49], deep = [17, 13, 36];
+      const blue = cara === 1, water = blue ? [31, 86, 121] : [96, 46, 90];
+      return M().buildTown(E, { id, name, kanji, sub: 'Gira para que la salida quede abajo', w: 480, h: 480, zoom: 300,
+        start: { x: 240, y: 286 }, exits: [{ x: 240, y: 359, r: 24 }], exitTo: { x: 240, y: 359 },
+        light: 'rgba(72,64,156,.09)', fall: 'dust', fallRate: 2,
+        ground(x, y, o, TX) {
+          const dx = Math.abs(x - 240), dy = y - 174;
+          const room = Math.hypot(dx, dy * 1.25), bank = 46 + 5 * Math.sin(y * .12);
+          const d = Math.min(room - 100, dy >= 0 && dy < 198 ? dx - bank : Infinity);
+          if (d > 0) {
+            o.b = 1;
+            if (d > 64) return deep;
+            o.w = 1;
+            const ripple = hash(x >> 3, y >> 1);
+            return mix(water, d < 6 ? light : deep, d < 6 ? .25 + ripple * .45 : d / 68 + ripple * .06);
+          }
+          const glow = Math.max(0, 1 - Math.abs(room - 59) / 4);
+          const path = dx < 18 && dy > 60 && dy % 16 < 2;
+          const tile = TX.paving(x, y, 5, 7);
+          return mix(mix(base, tile, .13 + .19 * (1 - Math.min(1, dx / 95))), light, path ? .36 : glow * .6);
+        },
+        build({ place, blockC, ART }) {
+          const stones = [cristal(color, 26), cristal(color, 42), cristal(color, 56)];
+          for (let i = 0; i < 21; i++) {
+            const a = i * Math.PI / 20;
+            place(stones[(i * 7) % 3], Math.round(240 + 112 * Math.cos(a)), Math.round(174 - 91 * Math.sin(a)));
+          }
+          for (const side of [-1, 1]) {
+            for (const [dx, yy, size] of [[110, 193, 2], [94, 222, 1], [70, 250, 0], [57, 283, 1], [66, 318, 2], [52, 350, 0]]) {
+              place(stones[size], 240 + dx * side, yy, { glow: { dy: -19, r: 25, c: light.join(','), a: .2 } });
+            }
+            for (const [dx, yy] of [[67, 165], [32, 333]]) {
+              const xx = 240 + dx * side; place(ART.ishidoro(), xx, yy, { lamp: 1 }); blockC(xx, yy, 8);
+            }
+          }
+          place(ART.torii(), 240, 119);
+          place(boca(color), 240, 393);
+        }
+      });
+    };
+  };
+  if (M().buildTown && M().towns) {
+    gruta('hoshimura', 'gruta-hoshi', 748, 748, 1, 'Gruta de las estrellas', '星', '#67e6ff', { ryo: 160, xp: 24 }, '星 · Hoshi significa estrella. En este río se puede pescar el cielo.');
+    gruta('asakusa', 'gruta-sumida', 970, 550, 3, 'Gruta del fuego de verano', '花火', '#ff996c', { ryo: 420, xp: 90 }, '花火 · Hanabi significa fuegos artificiales. En el Sumida florecen dos veces, en el cielo y en el agua.');
+  }
 
   // ------------------------------------------------------------------ pista: el botón de girar que lleva al secreto late
   const css = document.createElement('style'); css.textContent = `
