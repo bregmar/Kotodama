@@ -13,7 +13,7 @@ const tone = (...a) => { try { G.FZK?.tone(...a); } catch (e) { } };
 // miniRound y teamRound ya tocan la fanfarria. Solo un acento corto por puesto.
 const accent = rank => tone([784, 523, 392, 330][rank] || 330, 0, rank ? .11 : .19, 'sine', rank ? .036 : .052);
 const img = (c) => G._fzImg ? G._fzImg(c) : '';
-const cut = (c) => c && c.pj ? 'img/fiesta/pj-cut/' + c.pj + '.webp' : null;
+const cut = (c) => c && c.pj ? G.FZK.pjCut(c.pj) : null;
 // colores del número: oro, plata, bronce, acero
 const MED = [['#fff6c8', '#ffd23a', '#c27a0a'], ['#ffffff', '#cfd8e6', '#7d8aa0'], ['#ffe2c4', '#e39a5a', '#8e4a1c'], ['#e9e4f2', '#a49cb8', '#5c5472']];
 let uid = 0;
@@ -209,6 +209,31 @@ const aliento = (ctx, lado, p, boca, hocico) => {
   }
   ctx.restore();
 };
+// Three registra callbacks en los materiales de las fichas del tablero.
+// Un renderer nuevo en cada ronda dejaba esos callbacks vivos hasta salir.
+// Conservar una sola superficie de retrato durante la partida, incluida su escena.
+const estudio = (st, TH, lado) => {
+  if (!st || st.dead) return null;
+  let vista = st.podio;
+  if (vista && vista.r.getContext().isContextLost()) return null;
+  if (!vista) {
+    let r;
+    try {
+      r = new TH.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
+      r.setClearColor(0, 0);
+      const escena = new TH.Scene(), cam = new TH.PerspectiveCamera(31, 1, .01, 200);
+      const sol = new TH.DirectionalLight(0xffeed3, 2.1);
+      escena.add(sol, new TH.HemisphereLight(0xfff9ed, 0xe2cbff, 1.75));
+      vista = st.podio = { r, escena, cam, sol };
+    } catch (_) {
+      r?.dispose();
+      r?.forceContextLoss?.();
+      return null;
+    }
+  }
+  if (vista.r.domElement.width !== lado) vista.r.setSize(lado, lado, false);
+  return vista;
+};
 // Retratos de los jugadores del tablero. Una sola superficie pequeña para los
 // cuatro puestos. No se vuelve a descargar, clonar ni reparentar el esqueleto.
 const retratos = (panel, rows, delay, inicio, equipos) => {
@@ -231,25 +256,20 @@ const retratos = (panel, rows, delay, inicio, equipos) => {
   if (!lista.length) return;
   const lado = innerWidth < 600 ? 176 : 240;
   const volumen = 1 / Math.sqrt(Math.max(1, lista.filter(f => f.gesto === 'gana').length));
-  let r;
-  try {
-    r = new TH.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
-    r.setSize(lado, lado, false);
-    r.setClearColor(0, 0);
-  } catch (e) { if (r) r.dispose(); return; }
-  const escena = new TH.Scene(), cam = new TH.PerspectiveCamera(31, 1, .01, 200);
+  const vista = estudio(partida.st, TH, lado);
+  if (!vista) return;
+  const { r, escena, cam, sol } = vista;
   const boca = new TH.Vector3(), hocico = new TH.Vector3();
-  const sol = new TH.DirectionalLight(0xffeed3, 2.1), centro = new TH.Vector3(), frente = new TH.Vector3();
-  escena.add(sol, new TH.HemisphereLight(0xfff9ed, 0xe2cbff, 1.75));
+  const centro = new TH.Vector3(), frente = new TH.Vector3();
   const curva = x => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
   const limpiar = () => {
     lista.forEach(f => { if (f.activo && !f.fin) { f.u.gaze = f.mirada; if (f.u.flyer) f.u.hold = f.postura; } });
-    r.dispose();
-    if (r.forceContextLoss) r.forceContextLoss();
+    // El último cuadro ya está copiado. Soltar las listas sin destruir la superficie.
+    if (!partida.st.dead) r.renderLists.dispose();
   };
   let ultimo = -100;
   const pintar = ahora => {
-    if (!panel.isConnected || G._fz() !== partida) { limpiar(); return; }
+    if (!panel.isConnected || G._fz() !== partida || partida.st.dead || r.getContext().isContextLost()) { limpiar(); return; }
     if (ahora - ultimo < 32) { requestAnimationFrame(pintar); return; }
     ultimo = ahora;
     let seguir = false;

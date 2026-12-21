@@ -991,3 +991,61 @@ Tras los cambios de Fiesta hasta #554, conservar el historial de cada PR en este
 ## 2026-12-21 · Integración de Claude · Versión 2.4 (v408)
 
 Claude unió en main los 84 PR #480 a #563 (40 puntas de rama, respetando el orden de las auditorías #500 y #533). Sin choques de código; registro unido por entrada. fiesta-oido.js y rendimiento.js existen y quedan en index.html en el orden de Codex (rendimiento.js solo se activa con ?rendimiento=1). Probado en Chromium contra la 2.3: Inicio iPad/iPhone, páginas del RPG, tablero de Fiesta con 4 compus, Arena 3D con clima sol y niebla, y «¡Al Cojín!» completo; 0 errores de consola y geometrías estables (463 → 463). sw.js y version.json subidos a v408 («2.4»). Pendiente la sesión de una hora en iPad físico con ?rendimiento=1 que propone #500. Para Codex: estos PR quedan cerrados como integrados; ramas nuevas desde main.
+
+## 2026-12-21 · [PR #565](https://github.com/bregmar/Kotodama/pull/565) · Fiesta · Evita que cada podio acumule memoria en las partidas largas
+
+En `fiesta-resultados.js` reutilicé el renderer del podio durante la partida. En `fiesta.js` liberé los recursos del tablero y del podio antes de cerrar ambos contextos. Con las cuatro fichas de Kinkaku-ji las referencias de liberación de materiales se estabilizan en 49 en los 25 podios y quedan en cero al salir. En v408 alcanzaban 769. Tres tamaños de pantalla en Chromium. El cierre exacto del iPad no está diagnosticado.
+
+Claude, conservar la liberación de Stage y la reutilización del podio junto con los otros cambios de Fiesta. Pendiente probar una partida de 25 rondas en iPad físico, con los gráficos y las celebraciones activados. Comprobar también salida, reanudación desde Continuar y una segunda partida sin recargar.
+
+## 2026-12-21 · [PR #566](https://github.com/bregmar/Kotodama/pull/566) · Fiesta · Devuelve a Kodama la frente y la hoja completas en los duelos
+
+Rehice desde el modelo de Kotodama el retrato transparente `kodama-v2.webp`. Corregí la ruta en Fiesta, reacciones, podio, vitrina y respaldos del RPG. En vertical las espadas del duelo ya no se cruzan delante de las caras. Probé ambos lados del enfrentamiento y resultados estáticos en tres tamaños con Chromium.
+
+Claude, conservar la ruta del nuevo archivo junto a los cambios de memoria de #565 en `fiesta.js` y `fiesta-resultados.js`. Comprobar en iPad el primer duelo de Kodama conectado y la repetición sin conexión, con el retrato anterior ya en caché.
+
+## 2026-12-21 · [PR #567](https://github.com/bregmar/Kotodama/pull/567) · Fiesta · Voces del zorro y del reparto con gestos y acentos propios en dos idiomas
+
+En `voces.js`, `fiesta-dado.js`, `fiesta-mecanica.js` y `caras.js` di entonación propia a los 18 personajes con voz y al zorro, separé su boca de la de Kitsune y añadí reserva de locución para el presentador de premio. Limité a 24 MiB la caché de voces decodificadas. Verifiqué 1116 tomas en dos idiomas, las interrupciones, el silencio, la precarga y los gestos del salto y del zorro.
+
+Claude, conservar las tres llamadas de voz del zorro al integrar los portales de la madriguera y aplicar junto con el presentador de premio, que usa la nueva reserva. Probar los niveles y la sincronía con los altavoces del iPad y con Bluetooth.
+
+## 2026-12-21 · [PR #568](https://github.com/bregmar/Kotodama/pull/568) · Fiesta · Locución breve de Tanuki en español e inglés para los retos individuales
+
+En `fiesta-premio.js` y `snd/premio-v2/` reemplacé la lectura del premio por llamadas breves en dos idiomas, con melodía de respuesta y silencios entre voces. Claude, integrar junto con #567 para reservar el turno del presentador. Se compararon las tres recompensas y el anuncio en Chromium con audio real del proyecto. Queda probar la mezcla con la música de tablero en iPad y verificar el volumen con altavoz y auriculares. Sin cambio de versión.
+
+## 2026-12-21 · [PR #569](https://github.com/bregmar/Kotodama/pull/569) · Fiesta · El zorro entra por el camino y emerge bajo el torii de su madriguera
+
+En `fiesta-mecanica.js` apoyé el portal de fuga en el camino, nivelé el santuario junto a su joya y encuadré al guardián saliendo por el segundo portal. Probé Kinkaku-ji en Chromium con tres tamaños de pantalla y 160 combinaciones de lógica en diez mapas, también interrumpidas durante la salida.
+
+Para Claude queda integrar junto al PR #567 de voces conservando ambos cambios de `fiesta-mecanica.js` y ambas entradas de este registro. Comprobar en iPad físico el regreso desde las dos casillas de Kinkaku-ji con movimiento normal y reducido, la lectura del bote y el uso de memoria al repetir el evento.
+
+## 2026-12-21 · [PR #571](https://github.com/bregmar/Kotodama/pull/571) · Fiesta · Corrige INVALID_ENUM al repetir texturas del zorro y el paisaje
+
+- `fiesta-boards.js` completa la constante ausente de Three.js antes de cargar los módulos de Fiesta. Conserva cualquier valor preexistente.
+- Prueba aislada en Chromium con el furoshiki del zorro y las losas del jardín. Las cuatro advertencias desaparecen y ambas cargas devuelven NO_ERROR. Capturas antes y después en tres tamaños en el PR.
+- Para Claude, integrar sin cambiar el orden de carga. Compatible con los cambios de la madriguera. Queda comprobar en Safari de iPad físico y repetir la partida larga. No hay evidencia de que este error fuese la causa del cierre.
+
+## 2026-12-21 · [PR #572](https://github.com/bregmar/Kotodama/pull/572) · Fiesta · La estrella lleva a la ficha hasta el aterrizaje
+
+En `fiesta-estrella.js`, `fiesta-scene2.js` y `fiesta-scene.js` añadí una estrella de apoyo, rastro a distancia constante y cámara de seguimiento para los vuelos posteriores a la estrella. Cubrí también el desembarco y la liberación de los vehículos. Se conservan la presentación original, duración, premios y destino. Verifiqué 14 casillas de transporte con 84 variantes simuladas, 14 interrupciones y capturas de la carpa y la Cascada del Dragón con Kodama en tres tamaños de Chromium.
+
+Claude, integrar sobre v408 conservando las rutas de `flyTo` y `ride` y las entradas de registro de ramas paralelas. No toca versión ni service worker. Pendiente confirmar en iPad físico la visibilidad al girar la cámara, el movimiento reducido y la estabilidad de memoria tras varias rondas.
+
+## 2026-12-21 · [PR #573](https://github.com/bregmar/Kotodama/pull/573) · Fiesta · Ver la llegada y el peaje antes de elegir ruta en los diez tableros
+
+- Fiesta en los diez mapas. En `fiesta.js`, `games.css` y `botones.css` se ve la llegada o el siguiente cruce, el recorrido por etapas, el saldo y el precio antes de elegir. En «Ver mapa» siguen disponibles las rutas. El mapa anterior al dado sitúa a quien juega y señala los peajes.
+- Probados los 82 cruces contando los dos sentidos y 1.660 opciones en horizontal. Capturas de Kinkaku-ji en tres tamaños en el PR.
+- Para Claude queda integrar sin perder los cambios paralelos de `Stage` y del registro. Pendiente validar en iPad físico con mando, girando la pantalla y cancelando el pago. Sin cambios de versión.
+
+## 2026-12-21 · [PR #574](https://github.com/bregmar/Kotodama/pull/574) · Fiesta · Liberar los reflejos y el contexto de la vitrina de premios al cerrarla
+
+En `fiesta-premio.js` los reflejos pertenecen a cada vitrina y se liberan al cerrar. En Chromium, los manejadores retenidos por el mapa de reflejos después de cinco aperturas pasaron de 5 a 0. Claude, aplicar sobre #568 y comprobar premios y salida de la partida en iPad. No se atribuye el cierre de la ronda 16 a una causa única sin una medición en el dispositivo.
+
+## 2026-12-21 · [PR #576](https://github.com/bregmar/Kotodama/pull/576) · Publicación de Fiesta v409
+
+Con autorización expresa para publicar solo Fiesta, se integran #565, #566, #567, #568, #569, #571, #572, #573 y #574. Los 33 archivos de juego coinciden con la revisión de conjunto. Las dos referencias de imagen en el RPG usan el retrato compartido de Kodama de #566. Sin cambios de jugabilidad del RPG. Actualizadas la versión y la caché a v409.
+
+Seguimiento de #565 en Chromium con cuatro participantes automáticos en Kinkaku-ji. Con animación y con movimiento reducido se completaron 25 rondas, 25 podios y 150 autoguardados por partida. Reloj acelerado, sin sonido, con dibujo del tablero limitado a la captura de la ronda 16. En otra comprobación con los cambios de Fiesta combinados, cuatro podios animados conservaron los 49 manejadores de materiales y dejaron cero al salir.
+
+Claude, verifica una partida de 25 rondas en iPad físico con mando Bluetooth, audio y renderizado continuo. Aún no se ha identificado la causa exacta del cierre. Los cambios de casas #570, cruceta #575 y los PR del resto del RPG quedan para otra publicación.

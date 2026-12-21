@@ -378,7 +378,7 @@ const travelArt = (st, kind) => {
   return {
     tick(p,k) {
       const pulse = Math.sin(Math.PI*k), spin = k*Math.PI*2;
-      mount.position.copy(p); mount.position.y -= wind ? .28 : .75;
+      mount.position.copy(p); mount.position.y -= wind ? .82 : .96;
       mount.material.rotation = fish ? .45*Math.cos(k*Math.PI) : Math.sin(spin)*(wind ? .38 : .12);
       mat.opacity = mount.material.opacity = sstep(0,.16,k)*(1-sstep(.8,1,k));
       flecks.position.copy(p);
@@ -403,22 +403,35 @@ const travelArt = (st, kind) => {
 const flyTo = async (A, i, to, arc = 6, kind) => {
   const S = A.S, p = S.pl[i], o = p.obj, a = o.position.clone(), q = S.pts[to], yaw = o.rotation.y;
   const at = a.clone(), turn = Math.atan2(Math.sin(-yaw),Math.cos(-yaw));
-  let art;
+  const st = S.st, cam0 = st.camP.clone(), final = q.clone().setY(A.tileY(to) + .3);
+  const quiet = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const seguir = !quiet && localStorage.kFzCam !== '0';
+  let art, estrella;
   try {
-    if (kind && !window.matchMedia('(prefers-reduced-motion: reduce)').matches && localStorage.kFzLook !== '0') art = travelArt(S.st,kind);
+    estrella = G.FZ_ESTRELLA?.transporte?.(st, a, final, kind === 'wind' ? 0xff7157 : 0x69eeff);
+    if (kind && !quiet && localStorage.kFzLook !== '0') art = travelArt(S.st,kind);
   } catch (e) { console.warn('Fiesta: vuelo sin adornos',e); }
   A.act(o, 'jump', 1.5); A.sfx.event && A.sfx.event();
   try {
     await S.st.tween(1400, k => {
       const lift = Math.sin(k*Math.PI);
-      o.position.set(lerp(a.x,q.x,k),lerp(a.y,q.y+.3,k)+lift*arc,lerp(a.z,q.z,k));
+      o.position.lerpVectors(a, final, k);
+      o.position.y += lift * arc;
       o.rotation.y = yaw + turn*sstep(0,.42,k);
       if (art) art.tick(o.position,k);
-      const close = art ? lift*lift : 0;
-      at.copy(o.position); at.y += .35*close;
-      S.st.look(at,12-2.4*close,8-1.6*close,close*Math.cos(Math.PI*k));
+      estrella?.frame(o.position, k);
+      const close = seguir ? lift*lift : 0;
+      at.copy(o.position); at.y += .28*close;
+      // En vuelos largos la cámara del tablero se quedaba hasta medio mapa atrás.
+      // Acompañar el recorrido desde la posición de cámara que dejó la estrella.
+      const zoom = st.portrait && seguir ? .73 : 1;
+      st.look(at, zoom*(12-4.8*close), zoom*(8-2.7*close), close*Math.cos(Math.PI*k));
+      if (seguir) st.camP.lerpVectors(cam0, st.camT, sstep(0,.16,k));
     });
-  } finally { if (art) art.dispose(); }
+  } finally {
+    estrella?.dispose();
+    art?.dispose();
+  }
   p.pos = to; p.hist = []; A.placeAll(); S.st.burst(o.position.clone().setY(q.y + 1), ['#ffd45a', '#fff'], 30, { spd: 4 }); };
 
 // vida y vegetación densa común: pasto que se mece, flores, mariposas, pájaros y libélulas
