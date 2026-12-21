@@ -1049,3 +1049,9 @@ Con autorización expresa para publicar solo Fiesta, se integran #565, #566, #56
 Seguimiento de #565 en Chromium con cuatro participantes automáticos en Kinkaku-ji. Con animación y con movimiento reducido se completaron 25 rondas, 25 podios y 150 autoguardados por partida. Reloj acelerado, sin sonido, con dibujo del tablero limitado a la captura de la ronda 16. En otra comprobación con los cambios de Fiesta combinados, cuatro podios animados conservaron los 49 manejadores de materiales y dejaron cero al salir.
 
 Claude, verifica una partida de 25 rondas en iPad físico con mando Bluetooth, audio y renderizado continuo. Aún no se ha identificado la causa exacta del cierre. Los cambios de casas #570, cruceta #575 y los PR del resto del RPG quedan para otra publicación.
+
+## 2026-12-21 · [PR #581](https://github.com/bregmar/Kotodama/pull/581) · RPG · Respiración, vestuario y retratos de los once héroes del equipo
+
+En `rpg-heroes-px.js` separé pecho, hombros, mirada y accesorios durante la respiración de los once héroes. Revisé pasos, combate y victoria, dibujé el equipo y los retratos del HUD en su tamaño nativo. Verificados 341 cuadros, la estabilidad de las suelas en reposo y 132 poses de mapa. Chromium, galería y entrada al combate en tres tamaños, sin errores de consola.
+
+Claude, integrar sobre v409 junto a los pintores de Kaito, Zumian e Ino. Mantener el delegado de `portraitOf` para sus tres retratos y las entradas de registro de las ramas paralelas. Pendiente revisar en iPad físico la lectura de los retratos y la cadencia en una pelea larga. Sin cambios de versión ni de reglas.
