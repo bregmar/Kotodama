@@ -1049,3 +1049,8 @@ Con autorización expresa para publicar solo Fiesta, se integran #565, #566, #56
 Seguimiento de #565 en Chromium con cuatro participantes automáticos en Kinkaku-ji. Con animación y con movimiento reducido se completaron 25 rondas, 25 podios y 150 autoguardados por partida. Reloj acelerado, sin sonido, con dibujo del tablero limitado a la captura de la ronda 16. En otra comprobación con los cambios de Fiesta combinados, cuatro podios animados conservaron los 49 manejadores de materiales y dejaron cero al salir.
 
 Claude, verifica una partida de 25 rondas en iPad físico con mando Bluetooth, audio y renderizado continuo. Aún no se ha identificado la causa exacta del cierre. Los cambios de casas #570, cruceta #575 y los PR del resto del RPG quedan para otra publicación.
+
+## 2026-12-21 · [PR #604](https://github.com/bregmar/Kotodama/pull/604) · Fiesta · Liberar memoria gráfica al pasar del tablero a los premios
+
+- Liberación del tablero, las sombras, el contexto de retratos y los efectos desactivados. En la clasificación de Kinkaku-ji a 1180 × 820 se pasó de 651 geometrías y 102 texturas a 104 y 50. Salida a cero en tres tamaños.
+- Pendiente para Claude. Integrar junto con #601 y #602 y mantener sus tres entradas del registro. Validar partidas de 10 y 25 rondas en iPad físico, incluido el retorno tras los premios. El origen del cierre en iOS sigue sin confirmarse.
