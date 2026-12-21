@@ -20,6 +20,45 @@ const baseCol = (m) => { const TH = T(), c = (m.color || new TH.Color(1, 1, 1)).
 const rnd = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Math.random() * a.length)];
 const U = { t: { value: 0 } };
 
+// El viento ya aparta las matas al contacto. Su estela sigue los pies del
+// jugador del turno y se recoge tras su paso. Un solo uniforme para todo el
+// jardín. No arrastrar el movimiento a otra escena ni al teletransportarse.
+const pisada = (st, S, M) => {
+  const paso = new Float32Array(4);
+  M.paso = { value: paso };
+  try { if (localStorage.kFzReact === '0') return; } catch (e) {}
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
+  const tabla = st.s;
+  let previo = null, x = 0, z = 0;
+  st.upd.push((t, dt) => {
+    const o = S.pl?.[S.cur]?.obj;
+    if (!o || !o.visible || o.parent !== tabla || st.s !== tabla || G.FZ_CURM ||
+        o.userData.flyer || o.userData.ride || !(dt > 0) || dt > .2) {
+      previo = null; paso[3] = 0; return;
+    }
+    const p = o.position, d = Math.hypot(p.x - x, p.z - z);
+    x = p.x; z = p.z;
+    if (o !== previo || d > 1.4 || Math.abs(p.y - paso[1]) > 1.2) {
+      previo = o; paso[0] = x; paso[1] = p.y; paso[2] = z; paso[3] = 0; return;
+    }
+    const k = 1 - Math.exp(-dt * 8);
+    paso[0] += (x - paso[0]) * k; paso[1] = p.y; paso[2] += (z - paso[2]) * k;
+    const fuerza = Math.min(1, d / (dt * 3));
+    paso[3] += (fuerza - paso[3]) * (1 - Math.exp(-dt * (fuerza > paso[3] ? 15 : 5)));
+    if (paso[3] < .005) paso[3] = 0;
+  });
+};
+const PASO = `
+uniform vec4 uCspPaso;
+vec2 cspAbrir(vec3 base){
+  if (uCspPaso.w <= 0.) return vec2(0.);
+  vec3 r = base - uCspPaso.xyz;
+  float fuerza = (1. - smoothstep(.12, 2.89, dot(r.xz, r.xz)))
+               * (1. - smoothstep(.46, .96, abs(r.y)));
+  return r.xz * (fuerza * uCspPaso.w);
+}
+`;
+
 // ---------- ruido y color compartidos (sombreador) ----------
 const NOISE = `
 float cspH(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -132,13 +171,18 @@ const shells = (st, mesh, M, L, H) => { const TH = T(); const g0 = mesh.geometry
       float sw = vLay * vLay * .045; transformed.x += sin(uT * 1.7 + w0.x * .45 + w0.z * .3) * sw; transformed.z += cos(uT * 1.3 + w0.x * .3 - w0.z * .4) * sw * .8;`)
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
       vWpC = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz;`);
-    sh.fragmentShader = VAR + MASKU + NOISE + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    sh.uniforms.uCspPaso = M.paso;
+    sh.fragmentShader = PASO + VAR + MASKU + NOISE + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       { if (vLay > vZn.w) discard; float gm = cspGreen(diffuseColor.rgb, vNyC); if (gm < .5) discard;
         vec4 mk = texture2D(uCsM, ${muv}); if (mk.r > .35) discard;
-        vec3 tn = vTn;
+        // La base queda anclada. Desplazar las coordenadas de muestreo
+        // en sentido contrario al movimiento aparente de las puntas.
+        vec2 paso = cspAbrir(vWpC);
+        vec2 raiz = vWpC.xz - paso * (.24 * vLay * vLay);
+        vec3 tn = vTn * (1. - .29 * dot(paso,paso));
         if (vZn.x > .5) {
           // manchas de trébol: hojitas redondas de tres lóbulos (otra textura, otro verde)
-          vec2 q2 = vWpC.xz * 4.2; vec2 i2 = floor(q2); vec2 f2 = fract(q2) - .5 - (vec2(cspH(i2 + 1.7), cspH(i2 + 4.9)) - .5) * .3; float a0 = cspH(i2 + 8.2) * 6.283;
+          vec2 q2 = raiz * 4.2; vec2 i2 = floor(q2); vec2 f2 = fract(q2) - .5 - (vec2(cspH(i2 + 1.7), cspH(i2 + 4.9)) - .5) * .3; float a0 = cspH(i2 + 8.2) * 6.283;
           float top = .45 + .2 * cspH(i2 + 2.2); if (vLay > top) discard;
           if (vLay > top - .22) { float dl = 9.; for (int k = 0; k < 3; k++) { float ak = a0 + float(k) * 2.094; dl = min(dl, length(f2 - vec2(cos(ak), sin(ak)) * .17)); }
             if (dl > .19) discard; tn *= vec3(.78, 1.02, 1.08) * (1.05 + .25 * (1. - dl / .19)); } else if (length(f2) > .05) discard; }
@@ -146,8 +190,8 @@ const shells = (st, mesh, M, L, H) => { const TH = T(); const g0 = mesh.geometry
           // hebras peinadas en remolinos suaves: celdas con altura propia, más delgadas hacia la punta; más bajitas junto a lo que tapa
           vec2 dir = vec2(cos(vZn.z), sin(vZn.z));
           // Girar la retícula y aplanar la hebra en la dirección de la mata.
-          vec2 q = mat2(.8, -.6, .6, .8) * vWpC.xz * 12.5 + dir * vLay * vLay * .92; vec2 id = floor(q); vec2 f = fract(q) - .5; float hr = cspH(id);
-          float hh = (.42 + .58 * hr) * vZn.y * (1. - mk.r * 1.4); if (vLay > hh) discard;
+          vec2 q = mat2(.8, -.6, .6, .8) * raiz * 12.5 + dir * vLay * vLay * .92; vec2 id = floor(q); vec2 f = fract(q) - .5; float hr = cspH(id);
+          float hh = (.42 + .58 * hr) * (1. - .65 * dot(paso,paso)) * vZn.y * (1. - mk.r * 1.4); if (vLay > hh) discard;
           vec2 jt = (vec2(cspH(id + 3.1), cspH(id + 7.7)) - .5) * .55; float rad = .52 * (1. - vLay / max(hh, .01)); vec2 blade = f - jt;
           blade -= dir * dot(blade, dir) * .32;
           if (dot(blade, blade) > rad * rad) discard;
@@ -268,8 +312,13 @@ const flowers = (st, S, M, grounds, B, n) => { const TH = T(); const FX = G.FZ_F
 // ---------- pasto de hojitas que ya tenía el tablero: mismo tinte del lugar y sombra de contacto ----------
 const bladePatch = (im, M) => { const m = im.material; if (m.userData.cspB) return; const prev = m.onBeforeCompile, pk = m.customProgramCacheKey ? m.customProgramCacheKey() : '';
   m.onBeforeCompile = (sh, r) => { try { prev && prev.call(m, sh, r); } catch (e) {} sh.uniforms.uCsM = { value: M.tx }; sh.uniforms.uCsB = { value: M.B4 };
-    sh.vertexShader = 'varying vec3 vWpC;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
-      vWpC = (modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.)).xyz;`);
+    sh.uniforms.uCspPaso = M.paso;
+    sh.vertexShader = PASO + 'varying vec3 vWpC;\n' + sh.vertexShader.replace('#include <project_vertex>', `
+      vWpC = (modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.)).xyz;
+      #include <project_vertex>
+      vec2 estela = cspAbrir(vWpC);
+      float alto = clamp((modelMatrix * instanceMatrix * vec4(position,0.)).y, 0., .6);
+      gl_Position += projectionMatrix * viewMatrix * vec4(estela.x, -.55 * dot(estela,estela), estela.y, 0.) * (.53 * alto);`);
     sh.fragmentShader = 'varying vec3 vWpC;\n' + MASKU + NOISE + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       { vec4 mk = texture2D(uCsM, ${muv}); diffuseColor.rgb *= cspTint(vWpC.xz) * mix(1., .75, mk.g) * (1. - .31 * mk.b); }`)
       // hojas de dos caras con normales hacia arriba: la cara de atrás no se voltea (si no, se ve negra a ras del suelo)
@@ -302,6 +351,7 @@ G.FZ_CESPED = (st, S) => { if (off() || !st || !st.r || !T()) return; const TH =
   M.B4 = { x: B.x, y: B.y, z: B.z, w: B.w, isVector4: true }; M.L = { value: 8 };
   let L = 8; try { const q = +localStorage.kFzCapas; if (q >= 0 && q <= 16) L = q; } catch (e) {}
   M.L.value = Math.max(1, L);
+  pisada(st, S, M);
   const sh = [];
   grounds.forEach(o => { try { groundPatch(o, M); if (L > 0) { const x = shells(st, o, M, L, .18); if (x) sh.push(x); } } catch (e) { console.warn('cesped suelo', e); } });
   // las bolitas de flor que ya había se cambian por flores de verdad; el pasto de hojitas toma el tinte del lugar
