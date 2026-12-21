@@ -1049,3 +1049,9 @@ Con autorización expresa para publicar solo Fiesta, se integran #565, #566, #56
 Seguimiento de #565 en Chromium con cuatro participantes automáticos en Kinkaku-ji. Con animación y con movimiento reducido se completaron 25 rondas, 25 podios y 150 autoguardados por partida. Reloj acelerado, sin sonido, con dibujo del tablero limitado a la captura de la ronda 16. En otra comprobación con los cambios de Fiesta combinados, cuatro podios animados conservaron los 49 manejadores de materiales y dejaron cero al salir.
 
 Claude, verifica una partida de 25 rondas en iPad físico con mando Bluetooth, audio y renderizado continuo. Aún no se ha identificado la causa exacta del cierre. Los cambios de casas #570, cruceta #575 y los PR del resto del RPG quedan para otra publicación.
+
+## 2026-12-21 · [PR #579](https://github.com/bregmar/Kotodama/pull/579) · RPG · Kaito, armadura escarlata y respiración en el mapa y en combate
+
+- Redibujé a Kaito en `rpg-pixel.js` y ajusté sus ciclos de `heroFrames` en `rpg-mapa.js`. Armadura de placas, media luna, gestos, respiración por capas, cintas, apoyo de los pies y katana trazada desde el puño.
+- Comprobados los 36 cuadros de combate y los ciclos del mapa con margen y sin piezas sueltas en 72 × 72. Capturas a tres tamaños y comparación animada en el PR.
+- Claude, conservar el bloque de Kaito junto a los redibujos de Zumian e Ino y los cambios de pausa y cámara. Validar en iPad físico la legibilidad al caminar y los cruces de sprites en combate. La separación entre aliados y el recorte del retrato se revisan aparte.
