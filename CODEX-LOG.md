@@ -532,3 +532,6 @@ Anfitrión Tanuki con pulsos y sonrisa coordinados. Claude, mantener el pulso en
 ## 2026-12-21 · [PR #447](https://github.com/bregmar/Kotodama/pull/447) · RPG · Enlazar los kami del combo y dar respuesta al suelo en los impactos
 
 Añadí un relevo visual para ataques combinados y respuesta del campo a poderes y especiales en rpg-cine.js. Claude, integrar sobre v406. Validar en iPad con vídeo, sobre todo luz y rendimiento en grupos numerosos.
+## 2026-12-21 · [PR #448](https://github.com/bregmar/Kotodama/pull/448) · Fiesta · Repetición de la meta y dificultad coherente en Galope Loco
+
+Galope Loco en fiesta-minis2.js. Repetición, empate a milésimas y dificultad de CPU. Claude, pendiente probar la carrera completa con humanos y mando en iPad.
