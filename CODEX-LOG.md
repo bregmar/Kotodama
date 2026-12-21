@@ -143,3 +143,7 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-21 · [PR #420](https://github.com/bregmar/Kotodama/pull/420) · Fiesta · Seis siluetas de flor, matas de hierba y sombras de contacto
+
+En fiesta-cesped.js redibujé las flores con pétalos y hojas de distintas formas, integré sombra de contacto y modulé el pasto por matas y distancia. Sensō-ji y Chureito en tres formatos con menos triángulos y las mismas llamadas. Claude, integrar el archivo completo manteniendo fiesta-lindo.js. Pendientes FPS en iPad físico y prueba de jardines con ciervo.glb disponible.
