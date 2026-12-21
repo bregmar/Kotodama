@@ -84,14 +84,38 @@
     envelopes.set(b, env);
     return env;
   };
+  // currentTime marca lo que ya se mezcló. La salida Bluetooth puede estar
+  // reproduciendo otra sílaba. Proyectar su marca al instante de dibujar.
+  const audible = a => {
+    const render = a.currentTime;
+    try {
+      const stamp = a.getOutputTimestamp?.();
+      if (stamp && stamp.contextTime > 0 && stamp.performanceTime > 0) {
+        const age = (performance.now() - stamp.performanceTime) / 1000;
+        const t = stamp.contextTime + age;
+        if (Math.abs(age) < .25 && t >= 0 && t <= render) return t;
+      }
+    } catch (err) { /* WebKit puede carecer de datos al cambiar de salida. */ }
+    if (Number.isFinite(a.outputLatency) && a.outputLatency > 0) return render - a.outputLatency;
+    return render;
+  };
+  // onended puede llegar antes de oír la cola. Conservar solo los datos de
+  // amplitud de las últimas frases, sin retener nodos de audio ni temporizadores.
+  let labios = [];
   // null deja el gesto original. Cero devuelve la mandíbula a su posición de reposo.
   const mouth = k => {
-    for (const v of live) {
-      if (v.k !== k || v.src.context.state !== 'running') continue;
-      const elapsed = v.src.context.currentTime - v.start;
+    const tail = labios[labios.length - 1];
+    if (!tail) return null;
+    if (tail.a.state === 'closed') { labios = []; return null; }
+    for (const v of labios) {
+      if (v.k !== k || v.a.state !== 'running' || v.a.currentTime < v.start) continue;
+      const heard = audible(v.a);
+      if (heard >= tail.end) { labios = []; return null; }
+      if (heard >= v.end) continue;
+      const elapsed = heard - v.start;
       if (elapsed < 0) continue;
       const { levels, hz } = v.env;
-      const pos = elapsed * v.src.playbackRate.value * hz;
+      const pos = elapsed * v.rate * hz;
       const i = Math.floor(pos);
       if (i + 1 < levels.length) return levels[i] + (levels[i + 1] - levels[i]) * (pos - i);
     }
@@ -127,11 +151,11 @@
       const wait = current.end - clock;
       const important = PRI[e] >= 4;
       if (o.cut || (important && PRI[e] > PRI[current.e] && wait > .52)) {
-        live.forEach(fade); live = []; start = Math.max(clock, quietUntil);
+        live.forEach(fade); live = []; labios = []; start = Math.max(clock, quietUntil);
       } else {
         const queued = live[1];
         if (wait > (important ? .52 : .23) || (queued && PRI[queued.e] >= PRI[e])) return;
-        if (queued) fade(live.pop());
+        if (queued) { fade(live.pop()); labios.pop(); }
         start = current.end + .075;
       }
     }
@@ -145,6 +169,10 @@
     g.gain.linearRampToValueAtTime(level, start + ATTACK);
     src.onended = () => { live = live.filter(v => v.src !== src); };
     src.start(start);
+    const heard = audible(a);
+    if (o.cut) labios = [];
+    labios = labios.filter(v => v.a === a && v.end > heard).slice(-2);
+    labios.push({ k, a, start, end: start + b.duration / src.playbackRate.value, env, rate: src.playbackRate.value });
     const previous = bag.last;
     const undo = () => {
       if (bag.last !== take) return;
@@ -181,7 +209,7 @@
       try { localStorage.kVozLang = next; } catch (e) { return; }
       resetPending();
       for (const key in last) delete last[key];
-      live.forEach(fade); live = [];
+      live.forEach(fade); live = []; labios = [];
     },
     mood: (k, n, g) => { const e = MOOD[n]; if (e && onScene(g)) say(k, e); },
     act: (k, n, g) => { const e = ACT[n]; if (e && onScene(g)) say(k, e); },
