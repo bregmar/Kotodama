@@ -145,6 +145,9 @@
   from {transform:translateY(23%);opacity:.25}
   to {transform:translateY(0);opacity:1}
 }
+/* Dejar libre la mano junto al borde del medallón. */
+.fzr-p.r1 .fzr-med:has(.fzr-vivo) .fzr-num{width:calc(var(--s) * .64);bottom:calc(var(--s) * -.15)}
+
 .fzr-voz {
   margin-top:.45em;padding:.07em .52em;border-radius:1em;
   font:800 clamp(11px,min(1.6vw,2.2vh),18px)/1.35 'Baloo 2',system-ui,sans-serif;
@@ -154,6 +157,3 @@
 @media (prefers-reduced-motion:no-preference) {
   .fzr-voz {animation:fzr-salir .3s ease-out calc(var(--d) + .3s) backwards}
 }
-
-/* Dejar libre la mano junto al borde del medallón. */
-.fzr-p.r1 .fzr-med:has(.fzr-vivo) .fzr-num{width:calc(var(--s) * .64);bottom:calc(var(--s) * -.15)}
