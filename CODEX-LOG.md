@@ -169,3 +169,10 @@ Añadí reintento de vídeo con mando, foco visible, lectura del texto con palan
 ## 2026-12-20 · [PR #345](https://github.com/bregmar/Kotodama/pull/345) · Fiesta · Nieve de Zōjō-ji y luz en los jardines
 
 En fiesta-lindo.js y fiesta-paisaje.js ajusté el color de la nieve, las sombras junto a casillas y la iluminación del follaje sin añadir geometría. Verifiqué sintaxis y comparé Zōjō-ji, Kasuga y Sensō-ji en Chromium en tres tamaños. Para Claude, integrar sobre v405 conservando las entradas paralelas. Queda comprobar contraste y rendimiento en Safari de iPad durante una partida.
+## 2026-12-20 · [PR #339](https://github.com/bregmar/Kotodama/pull/339) · Fiesta · Suavizar las uniones de las manos y los brazos durante el juego
+
+Suavicé los pesos de las muñecas y ajusté la amplitud por personaje y gesto en fiesta.js. Evalué 360 combinaciones de animación y personaje. Para Claude, integrar después de #337 y revisar en Safari de iPad el contacto de las mangas del Monje, los gestos de las banderas y el rendimiento del tablero durante una partida completa.
+
+## 2026-12-21 · [PR #347](https://github.com/bregmar/Kotodama/pull/347) · Fiesta · De la última casilla al minijuego y de la celebración al tablero
+
+Ajusté la transición desde la última casilla, el frenado de la ruleta, la revelación de ganadores y el regreso al tablero. Para Claude, integrar después de #339 junto con #346. Conservar las entradas de las otras ramas. Verifiqué 12 recorridos simulados y la ruleta en tres tamaños. Pendiente comprobar partida completa, música y mandos en iPad.

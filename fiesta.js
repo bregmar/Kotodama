@@ -140,14 +140,18 @@ const mixLoop = (t) => { mixStep(t); if (MIX.size) requestAnimationFrame(mixLoop
 const mixOn = (A) => { if (!MIX.has(A)) MIX.add(A); if (!mixRun) { mixRun = true; requestAnimationFrame(mixLoop); } };
 // Costuras: los vértices repetidos en la misma posición (bordes de la textura) reciben el mismo peso, y en la frontera entre
 // piezas (brazo-torso, pierna-cadera) el peso se suaviza unas vueltas: así no se abren grietas ni se forman losas al moverse.
-const seam = (g, si, sw, H, B, xHip, noCut) => { const side = (b) => { const nm = B && B[b] ? B[b].name : ''; return /^Left/.test(nm) ? 'L' : /^Right/.test(nm) ? 'R' : ''; }; const pos = g.attributes.position, n = pos.count, key = new Map(), wid = new Int32Array(n); let m = 0;
+const seam = (g, si, sw, H, B, xHip, noCut, armsOnly = false) => { const side = (b) => { const nm = B && B[b] ? B[b].name : ''; return /^Left/.test(nm) ? 'L' : /^Right/.test(nm) ? 'R' : ''; }; const pos = g.attributes.position, n = pos.count, key = new Map(), wid = new Int32Array(n); let m = 0;
   for (let i = 0; i < n; i++) { const k = Math.round(pos.getX(i) * 2e3) + ',' + Math.round(pos.getY(i) * 2e3) + ',' + Math.round(pos.getZ(i) * 2e3); let w = key.get(k); if (w == null) { w = m++; key.set(k, w); } wid[i] = w; }
   const W = Array.from({ length: m }, () => new Map()), cnt = new Uint16Array(m);
   for (let i = 0; i < n; i++) { const M = W[wid[i]]; cnt[wid[i]]++; [[si.getX(i), sw.getX(i)], [si.getY(i), sw.getY(i)], [si.getZ(i), sw.getZ(i)], [si.getW(i), sw.getW(i)]].forEach(([b, w]) => { if (w > 0) M.set(b, (M.get(b) || 0) + w); }); }
   const nb = Array.from({ length: m }, () => new Set()), ix = g.index; const tri = ix ? ix.count : n;
   for (let t = 0; t + 2 < tri; t += 3) { const a = wid[ix ? ix.getX(t) : t], b = wid[ix ? ix.getX(t + 1) : t + 1], c = wid[ix ? ix.getX(t + 2) : t + 2]; nb[a].add(b).add(c); nb[b].add(a).add(c); nb[c].add(a).add(b); }
   const top = (M) => { let d = -1, dw = -1; M.forEach((w, b) => { if (w > dw) { dw = w; d = b; } }); return d; }; const rigidHead = (M) => top(M) === H && (M.get(H) || 0) >= .999 * [...M.values()].reduce((a, b) => a + b, 0);
-  let cur = W; for (let it = 0; it < 8; it++) { const nx = cur.map((M, v) => { if (rigidHead(M) || !nb[v].size) return M; const d = top(M); const sd = side(d), ok = [...nb[v]].filter(u => { const s2 = side(top(cur[u])); return !sd || !s2 || s2 === sd; }); let edge = false; ok.forEach(u => { if (top(cur[u]) !== d) edge = true; }); if (!edge) return M; // nunca mezcla pie izquierdo con derecho
+  let cur = W; for (let it = 0; it < 8; it++) { const nx = cur.map((M, v) => { if (rigidHead(M) || !nb[v].size) return M; const d = top(M); const sd = side(d), ok = [...nb[v]].filter(u => { const s2 = side(top(cur[u])); return !sd || !s2 || s2 === sd; }); let edge = false; ok.forEach(u => { if (top(cur[u]) !== d) edge = true; }); // Una muñeca puede tener el mismo hueso dominante a ambos lados de una
+      // arista pero pasar de 100% antebrazo a 50% cadera en un solo triángulo.
+      // Difundir también esa transición sin cruzar de un lado al otro.
+      if (armsOnly && !/Arm|Hand/.test(B[d]?.name) && !ok.some(u => /Arm|Hand/.test(B[top(cur[u])]?.name))) return M;
+      if (!edge && (!ok.length || !/Arm|Hand/.test(B[d]?.name) || (M.size === 1 && !ok.some(u => cur[u].size > 1)))) return M;
       const sum = new Map(), tot = [...M.values()].reduce((a, b) => a + b, 0) || 1; M.forEach((w, b) => sum.set(b, w / tot * .5)); const k = .5 / ok.length;
       ok.forEach(u => { const U = cur[u], tu = [...U.values()].reduce((a, b) => a + b, 0) || 1; U.forEach((w, b) => sum.set(b, (sum.get(b) || 0) + w / tu * k)); }); return sum; }); cur = nx; }
   for (let i = 0; i < n; i++) { const M = cur[wid[i]], arr = [...M.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4), tot = arr.reduce((a, e) => a + e[1], 0) || 1; while (arr.length < 4) arr.push([0, 0]);
@@ -185,6 +189,12 @@ const pjMemo = (ck, g, run) => { const si = g.attributes.skinIndex, sw = g.attri
   run(); if (ck && si && sw) PJ_MEMO.set(ck, { si: si.array.slice(), sw: sw.array.slice(), ix: ix ? ix.array.slice() : null }); };
 const pjFix = (m) => { const TH = T(), rest = []; let mi = 0; const ckBase = PJK ? PJK + '|' + (PJW ? 1 : 0) + '|' + (m.userData.rigFixed || m.userData.noCut ? 1 : 0) + '|' : null;
   m.traverse(o => { if (!o.isSkinnedMesh || o.userData.fixed) return; o.userData.fixed = 1; const ck = ckBase && ckBase + (mi++) + '|' + o.geometry.attributes.position.count; const sk = o.skeleton, B = sk.bones, idx = (n) => B.findIndex(b => b.name === n);
+    if (PJK === 'monje') {
+      // Su manga roza la pierna. Conservar espalda y reverencia originales.
+      const g = o.geometry;
+      pjMemo(ck, g, () => seam(g, g.attributes.skinIndex, g.attributes.skinWeight, idx('Head'), B, null, true, true));
+      return;
+    }
     if (o.userData.pjw) { B.forEach(b => rest.push([b, b.quaternion.clone(), /Arm|Hand|Shoulder/.test(b.name) ? 'arm' : /Leg|Foot|Toe/.test(b.name) ? 'leg' : /head|neck/i.test(b.name) ? 'head' : 'torso', b.position.clone(), b.scale.clone()])); return; } // pesos hechos a mano (Zumian): brazos y piernas rígidos que giran desde el hombro, la cadera y la rodilla
     const bp = sk.boneInverses.map(M => new TH.Vector3().setFromMatrixPosition(M.clone().invert()));
     const H = idx('Head'), N = idx('neck'), HP = idx('Hips'), SP = idx('Spine'); if (H < 0 || HP < 0 || SP < 0) return;
@@ -225,8 +235,20 @@ const RELAX = (b, gr, auto) => gr === 'head' || /^Spine/.test(b.name) || /Foot|T
 const RELAX0 = (b, gr) => /Hand/.test(b.name) ? .6 : /Toe/.test(b.name) ? .6 : /Foot/.test(b.name) ? .3 : gr === 'arm' ? .1 : gr === 'leg' ? .05 : 0;
 // relax es idempotente: si la animación no volvió a escribir el hueso (three solo escribe cuando el valor cambia), se parte del valor
 // de la animación guardado y no del ya relajado; así el resultado no depende de cuántas veces se llame por cuadro (antes «temblaba»)
-const relax = (rest) => { for (const r of rest) { const [b, q, gr, p0, s0] = r; const k = r[5] != null ? r[5] : (r[5] = rest.cc0 ? RELAX0(b, gr) : RELAX(b, gr, rest.auto));
-    if (!r[6]) { r[6] = b.quaternion.clone(); r[7] = b.quaternion.clone().set(9, 9, 9, 9); } if (b.quaternion.equals(r[7])) b.quaternion.copy(r[6]); else r[6].copy(b.quaternion); b.quaternion.slerp(q, k); r[7].copy(b.quaternion); if (k === 1 || !rest.cc0 && (gr === 'head' || /^Spine/.test(b.name))) { b.position.copy(p0); b.scale.copy(s0); } else if (gr !== 'torso') b.scale.copy(s0); } };
+// Fracción del gesto original según la tensión medida en las costuras.
+const armRange = (model, clip) => {
+  const broad = /^(wave|cheer|banzai|spin|fist|dance|throw|punch|push2?|squat)$/.test(clip);
+  const quiet = clip === 'idle' || clip === 'walk';
+  if (model === 'monje') return quiet ? .75 : broad ? .39 : .52;
+  if (NPC3D.includes(model)) return quiet ? .82 : broad ? .38 : .58;
+  if (model === 'zumian') return quiet ? .9 : broad ? .46 : .7;
+  if (model === 'samurai' || model === 'kodama') return broad ? .76 : 1;
+  if (model === 'buda' && clip === 'jump') return .43;
+  const tight = /^(neko|tengu|geisha|grulla)$/.test(model);
+  return quiet ? (tight ? .87 : 1) : broad ? (tight ? .49 : .61) : (tight ? .68 : .83);
+};
+const relax = (rest, range = 1) => { for (const r of rest) { const [b, q, gr, p0, s0] = r; const k = r[5] != null ? r[5] : (r[5] = rest.cc0 ? RELAX0(b, gr) : RELAX(b, gr, rest.auto));
+    if (!r[6]) { r[6] = b.quaternion.clone(); r[7] = b.quaternion.clone().set(9, 9, 9, 9); } if (b.quaternion.equals(r[7])) b.quaternion.copy(r[6]); else r[6].copy(b.quaternion); b.quaternion.slerp(q, gr === 'arm' ? 1 - (1 - k) * range : k); r[7].copy(b.quaternion); if (k === 1 || !rest.cc0 && (gr === 'head' || /^Spine/.test(b.name))) { b.position.copy(p0); b.scale.copy(s0); } else if (gr !== 'torso') b.scale.copy(s0); } };
 const FAN = G.FZ_FAN = { s: .16, p: [.06, .02, .05], r: [0, 0, -1.8] }; // tamaño, posición y giro en la mano (medidos con fotos de prueba)
 // abanico sensu de la geisha (el modelo 3D salió sin él): papel rojo con varillas doradas y flores de cerezo, en su mano derecha
 const pjFan = (m, h) => { const TH = T(); let hb = null; m.traverse(o => { if (!hb && o.isBone && /RightHand$/.test(o.name)) hb = o; }); if (!hb) return;
@@ -253,13 +275,20 @@ const pjMon = async (k, h) => {
   // esqueleto re-armado (fiesta-rig.js) y geisha (kimono de una pieza): la costura ya no quita triángulos entre piernas (dejaba huecos),
   // y la malla se pinta por los dos lados: si un pliegue de dentro asoma al moverse, se ve tela y no un hueco
   if (gl.rigFixed || k === 'geisha') { m.userData.noCut = 1; m.traverse(o => { if (o.isSkinnedMesh && o.material) { o.material = o.material.clone(); o.material.side = TH.DoubleSide; } }); }
-  PJW = cc0; PJK = k; const rest = k === 'monje' ? [] : pjFix(m); PJW = false; PJK = null; if (CA) CA.morph(); /* la cara se mueve con morphs calculados sobre la malla ya arreglada */ /* rest.cc0 ya no se activa: con las animaciones CC0 casi completas las piernas tiraban de la malla (medido: el doble de triángulos estirados); RELAX las suaviza */ // animaciones CC0 retargeteadas: se respetan casi completas // el monje usa los pesos de Meshy tal cual (humano sin cola: la reverencia necesita la espalda)
+  PJW = cc0; PJK = k; const rest = pjFix(m); PJW = false; PJK = null; if (CA) CA.morph(); /* la cara se mueve con morphs calculados sobre la malla ya arreglada */ /* rest.cc0 ya no se activa: con las animaciones CC0 casi completas las piernas tiraban de la malla (medido: el doble de triángulos estirados); RELAX las suaviza */ // animaciones CC0 retargeteadas: se respetan casi completas // el monje conserva los pesos originales de la espalda (humano sin cola: la reverencia necesita la espalda)
   const mixer = new TH.AnimationMixer(m), acts = {}; gl.animations.forEach(c => { const a = mixer.clipAction(c); acts[c.name] = a; });
+  // El monje conserva la reverencia completa de columna y cabeza.
+  if (k === 'monje') m.traverse(b => {
+    if (b.isBone && /Arm|Hand|Shoulder/.test(b.name))
+      rest.push([b, b.quaternion.clone(), 'arm', b.position.clone(), b.scale.clone(), /Hand/.test(b.name) ? 1 : .35]);
+  });
+  const ranges = new Map();
+  for (const n in acts) ranges.set(acts[n], armRange(k, n));
   const ONCE = { jump: 2.2, cheer: 2.4, wave: 2.4, bow: 2.6, fall: 2.3, dance: 4, banzai: 2.4, fist: 2.4, spin: 1.9, dizzy: 2, throw: 1.3, punch: .9, hurt: .9, push: 1.5 };
   let cur = null, until = 0, last = null; const W = new TH.Vector3(), P0 = new TH.Vector3(), CQ = new TH.Quaternion(), CF = new TH.Vector3(), CP = new TH.Vector3(); let spd = 0, mode = 'idle', idleT = 0, hold = 0, ry = null, base = null;
   // paso natural de cada animación (cuánto avanza el pie por ciclo): así la velocidad de las piernas iguala a la del cuerpo y no «patina»
   const NAT = { walk: .42 * h / 1.3, run: .85 * h / 1.3 }; try { const ft = []; m.traverse(o => { if (o.isBone && /foot$/i.test(o.name)) ft.push(o); }); const f = ft[0], v = new TH.Vector3(), q = new TH.Vector3();
-    if (f) for (const cl of ['walk', 'run']) { const a = acts[cl]; if (!a) continue; let mn = [1e9, 1e9], mx = [-1e9, -1e9]; for (let s = 0; s < 16; s++) { a.reset(); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * s / 16); relax(rest); g.updateMatrixWorld(true); f.getWorldPosition(v); g.worldToLocal(q.copy(v)); mn = [Math.min(mn[0], q.x), Math.min(mn[1], q.z)]; mx = [Math.max(mx[0], q.x), Math.max(mx[1], q.z)]; mixer.stopAllAction(); }
+    if (f) for (const cl of ['walk', 'run']) { const a = acts[cl]; if (!a) continue; let mn = [1e9, 1e9], mx = [-1e9, -1e9]; for (let s = 0; s < 16; s++) { a.reset(); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * s / 16); relax(rest, ranges.get(a)); g.updateMatrixWorld(true); f.getWorldPosition(v); g.worldToLocal(q.copy(v)); mn = [Math.min(mn[0], q.x), Math.min(mn[1], q.z)]; mx = [Math.max(mx[0], q.x), Math.max(mx[1], q.z)]; mixer.stopAllAction(); }
       const rg = Math.max(mx[0] - mn[0], mx[1] - mn[1]); if (rg > .02 * h) NAT[cl] = 2 * rg / a.getClip().duration; } } catch (e) { }
   g.userData.nat = NAT;
   let HB = null; m.traverse(o => { if (!HB && o.isBone && /^(mixamorig:?)?head$/i.test(o.name)) HB = o; }); const GZ = .5, GQ = new TH.Quaternion(), GQ2 = new TH.Quaternion(), GA = new TH.Vector3();
@@ -347,12 +376,16 @@ const pjMon = async (k, h) => {
     // antes de mezclar evita sumarle el ángulo de cabeza en cada fotograma.
     if (gazing && HB.quaternion.equals(gazeAfter)) HB.quaternion.copy(gazeBefore);
     gazing = false;
-    blendStep(dt); mixer.update(dt); relax(rest); if (VIDA) VIDA(dt, now, cur === acts.walk || cur === acts.run ? cur : null, cur === acts.run);
+    blendStep(dt); mixer.update(dt);
+    // Usar el mismo fundido que las poses, incluso al interrumpir un gesto.
+    let range = 0;
+    for (const clip of active) range += ranges.get(clip) * clip.getEffectiveWeight();
+    relax(rest, range); if (VIDA) VIDA(dt, now, cur === acts.walk || cur === acts.run ? cur : null, cur === acts.run);
     // mirar arriba/abajo (el dado que gira, o cabizbajo): solo se inclina la cabeza, suave (g.userData.gaze: 1 arriba, -1 abajo)
     A.gz = (A.gz || 0) + ((g.userData.gaze || 0) - (A.gz || 0)) * (1 - Math.exp(-dt * 7)); if (HB && HB.parent && Math.abs(A.gz) > .005) { HB.parent.getWorldQuaternion(GQ).invert(); g.getWorldQuaternion(GQ2); GA.set(1, 0, 0).applyQuaternion(GQ2).applyQuaternion(GQ); gazeBefore.copy(HB.quaternion); HB.quaternion.premultiply(GQ2.setFromAxisAngle(GA.normalize(), -A.gz * GZ)); gazeAfter.copy(HB.quaternion); gazing = true; }
     if (CA) CA.tick(dt, A.gz < -.5 ? 'sad' : A.gz > .5 ? 'wow' : null);
     if (g.userData.post) try { g.userData.post(dt); } catch (e) { } } }; // post: el minijuego ajusta huesos después de la animación (p. ej. brazos que suben la bandera)
-  g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; mixer.stopAllAction(); active.clear(); active.add(a); blend = null; gazing = false; cur = null; a.reset(); a.setEffectiveTimeScale(1); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); relax(rest); return 1; };
+  g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; mixer.stopAllAction(); active.clear(); active.add(a); blend = null; gazing = false; cur = null; a.reset(); a.setEffectiveTimeScale(1); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); relax(rest, ranges.get(a)); return 1; };
   g.userData.has = (n) => !!acts[n];
   // La vitrina puede expresar una reacción sin pedir una pista de brazos.
   g.userData.saludo = (happy) => { if (CA) CA.set(happy ? 'win' : 'smile', 1.4); };
@@ -362,7 +395,7 @@ const pjMon = async (k, h) => {
   g.userData.act = (n, secs) => { if (K.VOZ) K.VOZ.act(k, n, g); if (FACE && n === 'jump') sfx.whoosh(); if (n === 'bow' && k !== 'samurai' && k !== 'monje' && k !== 'geisha' || n === 'skip') n = 'cheer'; if (n === 'cheer' && acts.banzai) { const C = G.FZ_ANIM.CHEERS.filter(x => acts[x] && !(x === 'cheer' && k === 'inoshishi')); n = C[Math.floor(Math.random() * C.length)]; } /* festejos variados (CC0 + hechos aquí) */ else if (n === 'cheer' && k === 'inoshishi') n = 'jump'; /* su brazo derecho estira la ropa al festejar */ if (CA) CA.act(n, n === 'jump' ? .6 : secs || ONCE[n]); if (!acts[n]) return; go(n, n === 'jump' || n === 'hurt' ? .13 : .24, n === 'jump' || n === 'cheer' ? .2 : 0); until = performance.now() + 1000 * (secs || ONCE[n] || 2); };
   g.userData.mood = (n, secs) => { if (K.VOZ) K.VOZ.mood(k, n, g); return CA && CA.set(n, secs); }; /* voz propia del personaje (voces.js) */ // gesto de la cara: happy, win, sad, cry, angry, hurt, dizzy, wow, focus, effort, smile, sleep
   m.traverse(o => { if (o.isSkinnedMesh || o.isMesh) o.onBeforeRender = () => { if (!A.seen || !MIX.has(A)) mixOn(A); A.seen = performance.now(); }; });
-  go('idle', 0, Math.random() * 3); mixer.update(0); relax(rest); return g;
+  go('idle', 0, Math.random() * 3); mixer.update(0); relax(rest, ranges.get(acts.idle)); return g;
 };
 const act = (o, n, secs) => o && o.userData && o.userData.act && o.userData.act(n, secs);
 // girar suave hacia un ángulo (en vez de voltear de golpe): k = qué tan rápido
@@ -1204,23 +1237,91 @@ const minOn = (on, M) => { { const st = S.st; if (on) st._upd0 = new Set(st.upd)
 // voz original (generada con IA para Kotodama, no copiada de ningún juego) que grita «¡Terminó!» junto con el letrero
 let endBuf = null, endLoad = null; const loadEnd = () => { const a = ac(); if (!a || endBuf || endLoad) return endLoad; endLoad = fetch('snd/termino.mp3').then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => a.decodeAudioData(b, ok, no))).then(b => { endBuf = b; }).catch(() => { endLoad = null; }); return endLoad; };
 const sayEnd = () => { try { const a = ac(); if (!a) return; if (!endBuf) { loadEnd(); return; } const s = a.createBufferSource(), g = a.createGain(); g.gain.value = .9; s.buffer = endBuf; s.connect(g).connect(a.destination); s.start(); } catch (e) {} };
-const endCine = async (pl, wi, gain, lbl) => { const ws = (Array.isArray(wi) ? wi : [wi]).filter(i => pl[i]), st = S.st, TH = T(), p = pl[ws[0]]; st.post = null; if (!p || !st || !st.s) return; st.render2 = null; $$('#fzov .fz-pads, #fzov .fz-tags, #fzov .fz-eyes').forEach(e => { e.style.transition = 'opacity .4s'; e.style.opacity = 0; });
-  st.pace = .28; banner('<b class="big">¡TERMINÓ!</b>', 950, 'cd'); sayEnd(); bell(784, 0, .5, .08); bell(1175, .12, .7, .07); await sleep(1000); st.pace = 1;
-  const mons = ws.map(i => { let m = null; st.s.traverse(o => { if (!m && o.userData && o.userData.pc === pl[i].c && o !== pl[i].obj && o.visible) m = o; }); return m; }).filter(Boolean); if (!mons.length) return; const mon = mons[0];
+// Los tiempos de presentación no alteran el reloj del minijuego.
+const calmMini = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const miniEase = t => t * t * t * (10 + t * (-15 + 6 * t));
+const endCine = async (pl, wi, gain, lbl) => { const ws = (Array.isArray(wi) ? wi : [wi]).filter(i => pl[i]), st = S.st, TH = T(), p = pl[ws[0]]; if (!p || !st || !st.s) return; st.post = null; st.render2 = null; $$('#fzov .fz-pads, #fzov .fz-tags, #fzov .fz-eyes').forEach(e => { e.style.transition = 'opacity .4s'; e.style.opacity = 0; });
+  const quiet = calmMini(), pace = st.pace;
+  st.pace = quiet ? 1 : .32;
+  try {
+    sayEnd(); bell(784, 0, .5, .08); bell(1175, .12, .7, .07);
+    await banner('<b class="big">¡TERMINÓ!</b>', 940, 'cd');
+  } finally { st.pace = pace; }
+  if (!S || S.st !== st) return;
+  const nm = ws.map(i => esc(pl[i].name));
+  const who = nm.length > 1 ? nm.slice(0, -1).join(', ') + ' y ' + nm[nm.length - 1] : nm[0];
+  const title = lbl || (ws.length > 1 ? `¡Empate! ¡${who} ganan!` : `¡${who} gana!`);
+  const reward = gain ? `<small>+${gain} fichas de fiesta${ws.length > 1 ? ' para cada quien' : ''}</small>` : '';
+  const mons = ws.map(i => { let m = null; st.s.traverse(o => { if (!m && o.userData && o.userData.pc === pl[i].c && o !== pl[i].obj && o.visible) m = o; }); return m; }).filter(Boolean); if (!mons.length) {
+    // Los juegos 2D no siempre exponen una ficha que la cámara pueda seguir.
+    jingle('gana');
+    await banner(title + reward, 1800);
+    return;
+  }
   // caras: los ganadores con estrellitas en los ojos; los demás se ponen tristes un momento
   { const wc = ws.map(i => pl[i].c); st.s.traverse(o => { const u = o.userData; if (u && u.mood && u.pc) u.mood(wc.includes(u.pc) ? 'win' : 'sad', 4.5); }); }
   const at = mons.reduce((v, m) => v.add(m.getWorldPosition(new TH.Vector3())), new TH.Vector3()).multiplyScalar(1 / mons.length), spread = mons.reduce((d, m) => Math.max(d, m.getWorldPosition(new TH.Vector3()).distanceTo(at)), 0), a0 = st.camAt.clone(), tgt = at.clone().setY(at.y + .75), sideV = st.camP.clone().sub(at).setY(0); if (sideV.lengthSq() < .01) sideV.set(0, 0, 1); sideV.normalize();
   const p0 = st.camP.clone(), p1 = at.clone().addScaledVector(sideV, 3.6 + spread * 1.6).setY(at.y + 1.6 + spread * .4);
-  mons.forEach(m => { const q = new TH.Quaternion(); m.parent.getWorldQuaternion(q); const f = new TH.Vector3(0, 0, 1).applyQuaternion(q); m.userData.noFace = true; m.rotation.y = Math.atan2(sideV.x, sideV.z) - Math.atan2(f.x, f.z); });
-  await st.tween(900, (k) => { st.camAt.lerpVectors(a0, tgt, k); st.camT.lerpVectors(p0, p1, k); st.camP.lerpVectors(p0, p1, k); }); mons.forEach(m => act(m, 'cheer', 3)); jingle('gana');
+  const facing = mons.map(m => {
+    const q = new TH.Quaternion(); m.parent.getWorldQuaternion(q);
+    const f = new TH.Vector3(0, 0, 1).applyQuaternion(q);
+    const from = m.rotation.y;
+    m.userData.noFace = true;
+    return [from, angTo(from, Math.atan2(sideV.x, sideV.z) - Math.atan2(f.x, f.z))];
+  });
+  await st.tween(quiet ? 320 : 1050, k => {
+    if (!quiet) {
+      st.camAt.lerpVectors(a0, tgt, k); st.camT.lerpVectors(p0, p1, k); st.camP.copy(st.camT);
+    }
+    mons.forEach((m, i) => { const [a,b] = facing[i]; m.rotation.y = a + (b - a) * k; });
+  }, miniEase);
+  if (!S || S.st !== st) return;
+  mons.forEach(m => act(m, 'cheer', 3)); jingle('gana');
+  // Dejar ver el inicio del gesto antes de presentar el nombre.
+  await sleep(260);
+  if (!S || S.st !== st) return;
   const n = Math.min(14 * mons.length, (4 + (gain || 6)) * mons.length);
   const CN = G.FZ_JUICE && G.FZ_JUICE.coin; if (CN) mons.forEach((m, j) => CN.burst(st, { mode: 'rain', to: m, n: Math.ceil(n / mons.length), delay: .25 + j * .06 })); // lluvia de monedas 3D que el imán lleva a cada ganador
   else for (let k = 0; k < n; k++) setTimeout(() => { if (!S || S.st !== st) return; const c = emojiSprite('🪙', .45), w0 = mons[k % mons.length].getWorldPosition(new TH.Vector3()), from = w0.clone().add(new TH.Vector3(rnd(-1.6, 1.6), 4.5 + rnd(0, 1.5), rnd(-1.6, 1.6))), to = w0.clone().setY(w0.y + 1.1); c.position.copy(from); st.s.add(c);
-      st.tween(420, (e) => { c.position.lerpVectors(from, to, e); c.material.rotation = e * 6; }, (e) => e * e).then(() => { c.visible = false; st.burst(to, ['#ffd45a', '#fff'], 6, { spd: 2, size: .25 }); bell(1047 * Math.pow(2, PENTA[k % 8] / 12), 0, .25, .05); }); }, 250 + k * 120);
-  const nm = ws.map(i => esc(pl[i].name)), who = nm.length > 1 ? nm.slice(0, -1).join(', ') + ' y ' + nm[nm.length - 1] : nm[0]; const bq = banner(lbl ? `${lbl}${gain ? `<small>+${gain} 🎉 fichas de fiesta para cada quien</small>` : ''}` : ws.length > 1 ? `🤝 ¡Empate! ¡${who} ganan!${gain ? `<small>+${gain} 🎉 fichas de fiesta para cada quien</small>` : ''}` : `🏆 ¡${who} gana!${gain ? `<small>+${gain} 🎉 fichas de fiesta</small>` : ''}`, 2400); await sleep(250 + n * 120 + 900); await bq; };
-// regreso al tablero: la cámara baja desde arriba hasta la ficha del ganador, que brinca con sus monedas
-const boardBack = async (wi) => { const st = S.st, p = S.pl[wi]; if (!p || !p.obj) { focus(0, 18, 22); return; } const at = p.obj.position.clone(); st.look(at, 26, 30); st.camP.copy(st.camT); await sleep(80); focus(wi); await sleep(700); act(p.obj, 'jump', 1.6); st.burst(at.clone().setY(2), ['#ffd45a', '#fff'], 18, { spd: 3 }); sfx.coin(3); };
-// minijuego solo de la compu saltado: resultado al azar pesado por la dificultad de cada una
+      st.tween(420, (e) => { c.position.lerpVectors(from, to, e); c.material.rotation = e * 6; }, (e) => e * e).then(() => { c.visible = false; st.burst(to, ['#ffd45a', '#fff'], 6, { spd: 2, size: .25 }); bell(1047 * Math.pow(2, PENTA[k % 8] / 12), 0, .25, .05); }); }, 250 + k * Math.min(120, 1500 / n));
+  await banner(title + reward, ws.length > 1 ? 2860 : 2500);
+};
+// Volver durante el barrido y completar el aterrizaje antes del nuevo turno.
+const boardBack = async (winners, skip, panel) => {
+  const game = S, st = S.st, quiet = calmMini();
+  const players = winners.map(i => game.pl[i]).filter(p => p && p.obj);
+  const reveal = async () => {
+    panel.remove();
+    if (S !== game) return;
+    if (!skip) { st.render2 = null; st.setScene(game.board); }
+    if (!players.length) { focus(0, 18, 22); return; }
+    const at = players[0].obj.position.clone();
+    for (const p of players.slice(1)) at.add(p.obj.position);
+    at.multiplyScalar(1 / players.length);
+    const radius = Math.max(...players.map(p => p.obj.position.distanceTo(at)));
+    const zoom = st.portrait ? .78 : 1;
+    const look = d => st.look(at, (9.2 + d) * zoom + radius * 2, (7.6 + d) * zoom + radius * 1.6);
+    look(0);
+    if (!skip && !quiet) {
+      const dest = st.camT.clone();
+      look(7); const start = st.camT.clone(); st.camP.copy(start);
+      look(0);
+      await st.tween(1120, k => {
+        st.camT.lerpVectors(start, dest, k); st.camP.copy(st.camT);
+      }, miniEase);
+    } else if (!skip) st.camP.copy(st.camT);
+    if (S !== game) return;
+    players.forEach(p => {
+      act(p.obj, 'jump', 1.1);
+      st.burst(p.obj.position.clone().setY(p.obj.position.y + 2), ['#ffd45a', '#fff'], 12, { spd: 3 });
+    });
+    sfx.coin(3);
+    await sleep(skip ? 420 : 980);
+  };
+  if (skip) return reveal();
+  await wipe(reveal, window.KCINE && !window.KCINE.off() ? 'tablero' : 'Fiesta');
+};
+// Minijuego solo de la compu saltado: resultado al azar pesado por la dificultad de cada una
 const simOrder = (pl) => pl.map((p, k) => [k, Math.random() * [.6, 1, 1.6][p.lvl ?? 1]]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
 const playSub = async (M, pl) => { const S0 = Object.create(S); S0.pl = pl; S0.st = S.st;
   if (await miniIntro(M, pl, (S.test ? '🧪 PRUEBA · ' : '') + (pl.length === 1 ? 'MINIJUEGO DE PREMIO' : 'DUELO 1 CONTRA 1')) === 'skip') { S.miInfo = null; const o = simOrder(pl); if (pl.length > 1) { await banner(`⏭ Duelo saltado<small>${esc(pl[o[0]].name)} ganó a ${esc(pl[o[1]].name)}</small>`, 1600); return o; } return Math.random() * [.6, 1, 1.4][pl[0].lvl ?? 1] * .7; } S.st.orbOn = false; $('#fzrc').hidden = true; let res; MUSK = pl.length > 1 ? 'duelo' : 'minijuego'; minOn(1, M); MUSK = null; try { res = await (pl.length === 2 && window.KCINE && !window.KCINE.off() ? window.KCINE.versus({ l: { img: cutImg(pl[0].c), img2: img(pl[0].c), name: pl[0].name, sub: pl[0].kind === 'human' ? 'Jugador' : 'Compu', color: COLS[S.pl.indexOf(pl[0])] }, r: { img: cutImg(pl[1].c), img2: img(pl[1].c), name: pl[1].name, sub: pl[1].kind === 'human' ? 'Jugador' : 'Compu', color: COLS[S.pl.indexOf(pl[1])] }, kanji: '決闘', title: 'Duelo 1 contra 1', sub: M.n }, () => M.run(S0)) : wipe(() => M.run(S0), pl.length === 1 ? '🏆' : '⚔️')); } catch (e) { console.error(e); if (S.test) S.testErr = e; res = pl.length === 1 ? 0 : [0, 1]; } try { if (M.ownEnd) { /* el minijuego hace su propia cinemática de ganador */ } else if (pl.length > 1 && Array.isArray(res)) await endCine(pl, res[0], 0); else if (pl.length === 1 && res) await endCine(pl, 0, 0); else if (pl.length === 1) jingle('pierde'); } catch (e) { console.error(e); } minOn(0); S.st.orbOn = true; S.miInfo = null; await wipe(() => { S.st.render2 = null; S.st.setScene(S.board); }, '🎲'); return res; };
@@ -1434,7 +1535,11 @@ const play = async () => {
     if (S.round === S.rounds - 2 && S.rounds >= 4) await host([`¡Quedan solo <b>3 turnos</b>! Desde ahora, si caes en la <b>misma casilla</b> que otro jugador… ¡hay <b>BATALLA</b>! El que gane se lleva 10 fichas.`], S.pts[S.shrineAt].clone()); }
     if (!mid && G.FZ_MECA) { await G.FZ_MECA.round(mecA()); if (!S) return; hud(); } // lo que pasa en el mapa al empezar la ronda
     const ord = S.ord && S.ord.length === S.pl.length ? S.ord : S.pl.map((p, i) => i); for (let k = mid ? (R.ph === 'm' ? S.pl.length : R.i) : 0; k < S.pl.length && S; k++) { fzSave('t', k); await turnOf(ord[k]); }
-    if (!S) return; S.who = null; fzSave('m'); await miniRound();
+    if (!S) return;
+    S.who = null; fzSave('m');
+    if (!S.test) await sleep(420);
+    if (!S) return;
+    await miniRound();
   }
   if (S && K.partidas && !S.test) K.partidas.end('fz', S); // ya se reparten premios: no se puede volver a esta partida
   try { if (S) await awards(); } catch (e) { console.error('awards', e); }
@@ -1455,25 +1560,38 @@ const miniIntro = async (M, pl, tag, tp = null) => { G.FZ_CURPL = pl; /* tutoria
     const tagEl = document.createElement('div'); tagEl.className = 'fz-practice'; tagEl.textContent = window.KCINE ? 'PRÁCTICA' : '🎯 PRÁCTICA'; $('#fzov').appendChild(tagEl); S.st.orbOn = false; $('#fzrc').hidden = true;
     minOn(1, M); try { await M.run(S0); } catch (e) { console.error(e); } minOn(0); tagEl.remove(); S.st.render2 = null; S.st.setScene(S.board); S.st.orbOn = true; } };
 const miniTime = async (pick, M, RG = MINI) => { // ruleta tipo tragamonedas: tarjetas grandes que pasan por la ventana del centro y frenan poco a poco
-  const others = Object.keys(RG).filter(k => k !== pick).sort(() => Math.random() - .5).slice(0, 11), seq = []; if (!others.length) others.push(pick); while (seq.length < 34) seq.push(others[seq.length % others.length]); seq.push(pick); for (let k = 0; k < 3; k++) seq.push(others[(k + 5) % others.length]);
-  const cols = ['#ff6b8a', '#ffd45a', '#5ed3ff', '#7ee08a', '#c39bff', '#ffa45a', '#ff8ad8', '#8ab4ff'], CW = 150, at = 34;
+  const quiet = calmMini(), at = quiet ? 3 : 20;
+  const others = Object.keys(RG).filter(k => k !== pick).sort(() => Math.random() - .5).slice(0, 11), seq = []; if (!others.length) others.push(pick); while (seq.length < at) seq.push(others[seq.length % others.length]); seq.push(pick); for (let k = 0; k < 3; k++) seq.push(others[(k + 5) % others.length]);
+  const cols = ['#ff6b8a', '#ffd45a', '#5ed3ff', '#7ee08a', '#c39bff', '#ffa45a', '#ff8ad8', '#8ab4ff'];
   const o = ovl(`<div class="fz-mtime"><div class="fz-mt1">¡HORA DEL<br>MINIJUEGO!</div><div class="fz-reel"><div class="fz-strip">${seq.map((k, j) => `<div class="fz-rcd" style="--c:${cols[j % 8]}"><b>${G.FZ_ICONH ? G.FZ_ICONH(k, RG[k]) : RG[k].e}</b><i>${esc(RG[k].n)}</i></div>`).join('')}</div><div class="fz-rwin"></div></div><div class="fz-rname"></div></div>`, 'fz-mtov');
-  sfx.fan(); S.st.confetti && S.st.confetti(S.st.camT ? S.st.camT.clone() : new (T().Vector3)(), 60); await sleep(650); o.classList.add('spin');
-  const reel = $('.fz-reel', o), strip = $('.fz-strip', o), cards = $$('.fz-rcd', o), W = reel.clientWidth, x1 = at * CW + CW / 2 - W / 2, DUR = 3200; // ritmo: antes 5.2 s
-  let last = -1; const t0 = performance.now(); await new Promise(res => { const f = () => { const k = Math.min(1, (performance.now() - t0) / DUR), e = 1 - Math.pow(1 - k, 4), x = e * x1; strip.style.transform = `translateX(${-x}px)`;
+  sfx.fan(); !quiet && S.st.confetti && S.st.confetti(S.st.camT ? S.st.camT.clone() : new (T().Vector3)(), 60); await sleep(820); o.classList.add('spin');
+  const reel = $('.fz-reel', o), strip = $('.fz-strip', o), cards = $$('.fz-rcd', o);
+  const CW = cards[1].offsetLeft - cards[0].offsetLeft || 150;
+  const center = cards[at].offsetLeft + cards[at].offsetWidth / 2;
+  const DUR = quiet ? 1 : 3050;
+  let W = reel.clientWidth;
+  const resize = () => { W = reel.clientWidth; strip.style.transform = `translateX(${W / 2 - center}px)`; };
+  window.addEventListener('resize', resize);
+  let last = -1; const t0 = performance.now(); await new Promise(res => { const f = () => { const k = Math.min(1, (performance.now() - t0) / DUR);
+    const e = quiet ? 1 : 1 - (1 - k) ** 3 * (1 + 2 * k), x = e * (center - W / 2); strip.style.transform = `translateX(${-x}px)`;
     const c = Math.floor((x + W / 2) / CW); if (c !== last) { last = c; tone(700 + (c % 2) * 120, 0, .03, 'square', .035 + (1 - e) * .02); }
     cards.forEach((el, j) => { const d = Math.abs(j * CW + CW / 2 - (x + W / 2)) / CW; el.style.transform = `scale(${Math.max(.72, 1.22 - d * .32)})`; el.style.opacity = Math.max(.35, 1 - d * .3); });
     if (k < 1) requestAnimationFrame(f); else res(); }; f(); });
-  sfx.go(); o.classList.add('done'); cards[at].classList.add('win'); $('.fz-rname', o).innerHTML = `${G.FZ_ICONH ? G.FZ_ICONH(pick, M, 'fz-i3d big') : M.e} ${esc(M.n)}`; await sleep(1300); o.remove(); };
+  sfx.go(); o.classList.add('done'); cards[at].classList.add('win'); $('.fz-rname', o).innerHTML = `${G.FZ_ICONH ? G.FZ_ICONH(pick, M, 'fz-i3d big') : M.e} ${esc(M.n)}`; await sleep(1520);
+  if (!quiet && o.animate) await o.animate([{opacity:1},{opacity:0}], {duration:180,fill:'forwards'}).finished.catch(() => {});
+  window.removeEventListener('resize', resize);
+  o.remove(); };
 const miniRound = async () => {
   { const EQ = G.FZ_EQ, tp = EQ ? (S.forceTeam ? EQ.force(S, S.forceTeam) : !S.forceMini && !S.test ? EQ.plan(S) : null) : null; if (tp) return teamRound(tp); }
   if (!S.bag || !S.bag.length) { S.bag = Object.keys(MINI).filter(k => k !== S.lastMini).sort(() => Math.random() - .5); } const k = S.forceMini || S.bag.pop(), M = MINI[k]; S.lastMini = k;
   if (!S.test) await miniTime(k, M); const skip = await miniIntro(M, S.pl, S.test ? '🧪 PRUEBA · GRUPO' : 'MINIJUEGO') === 'skip';
   let order; const pts = [10, 6, 3, 1]; let rk = []; if (skip) { order = simOrder(S.pl); rk = order.map((i, k) => k); S.miInfo = null; } else { S.st.orbOn = false; $('#fzrc').hidden = true; minOn(1, M); try { order = (await wipe(() => M.run(S), '🎮')) || S.pl.map((p, i) => i); const sc = Array.isArray(order.sc) && order.sc.length === order.length ? order.sc : null; rk = order.map((i, k) => k); if (sc) for (let k = 1; k < order.length; k++) if (sc[k] === sc[k - 1]) rk[k] = rk[k - 1]; try { await endCine(S.pl, order.filter((i, k) => rk[k] === 0), pts[0] * (S.fin5 && S.fin5.dbl ? 2 : 1)); } catch (e) { console.error(e); } } finally { minOn(0); } S.st.orbOn = true; S.miInfo = null; }
   const mulR = S.fin5 && S.fin5.dbl ? 2 : 1; const res = G.FZ_RES && !G.FZ_RES.off() ? G.FZ_RES.show({ skip, dbl: mulR > 1, rows: order.map((i, k) => ({ name: S.pl[i].name, c: S.pl[i].c, color: COLS[i], rank: rk[k] ?? k, pts: (pts[rk[k] ?? k] || 0) * mulR })) }) : ovl(`<div class="modal center fz-mi"><h2>🏁 Resultados${skip ? ' <small>⏭ saltado</small>' : ''}</h2>${order.map((i, k) => `<div class="fz-rk" style="--c:${COLS[i]}"><em>${(rk[k] ?? k) + 1}°</em><img src="${img(S.pl[i].c)}" alt=""><b>${esc(S.pl[i].name)}</b><span>+${(pts[rk[k] ?? k] || 0) * (S.fin5 && S.fin5.dbl ? 2 : 1)} 🎉</span></div>`).join('')}<button class="btn wide" id="ok">Seguir</button></div>`);
-  sfx.fan(); const mul = S.fin5 && S.fin5.dbl ? 2 : 1; order.forEach((i, k0) => { const k = rk[k0] ?? k0, g = (pts[k] || 0) * mul; S.pl[i].f += g; S.pl[i].sx.miniF += g; if (k === 0) { S.pl[i].sx.mini1++; act(S.pl[i].obj, 'jump', 2.4); } if (k0 === order.length - 1 && k !== 0) S.pl[i].sx.miniL++; }); hud();
-  await new Promise(r => $('#ok', res).onclick = r); res.remove();
-  if (!skip) await wipe(() => { S.st.render2 = null; S.st.setScene(S.board); }, '🎲'); await boardBack(order[0]);
+  if (!G.FZ_RES || G.FZ_RES.off()) sfx.fan();
+  const mul = S.fin5 && S.fin5.dbl ? 2 : 1; order.forEach((i, k0) => { const k = rk[k0] ?? k0, g = (pts[k] || 0) * mul; S.pl[i].f += g; S.pl[i].sx.miniF += g; if (k === 0) { S.pl[i].sx.mini1++; } if (k0 === order.length - 1 && k !== 0) S.pl[i].sx.miniL++; }); hud();
+  await new Promise(r => $('#ok', res).onclick = r);
+  $('#ok', res).disabled = true;
+  await boardBack(order.filter((i, k) => rk[k] === 0), skip, res);
 };
 // minijuego por equipos (2 contra 2, 3 contra 1, 2 contra 1): fiesta-equipos.js decide equipos; aquí se juega y se reparten fichas
 const teamRound = async (tp) => { const EQ = G.FZ_EQ, M = (G.FZ_TEAM || {})[tp.k]; S.lastTeam = tp.k; if (!M) return;
@@ -1487,9 +1605,11 @@ const teamRound = async (tp) => { const EQ = G.FZ_EQ, M = (G.FZ_TEAM || {})[tp.k
   const rows = ws.map(i => ({ name: S.pl[i].name, c: S.pl[i].c, color: COLS[i], rank: 0, pts: win >= 0 ? WIN : TIE })).concat(ls.map(i => ({ name: S.pl[i].name, c: S.pl[i].c, color: COLS[i], rank: 1, pts: 0 })));
   const head = win < 0 ? { t: 'Empate', c: '#a49cb8' } : { t: tp.teams[win].length === 1 ? `${S.pl[ws[0]].name} gana solo` : `Gana el ${EQ.name(S, tp, win)}`, c: EQ.col(tp, win) };
   const res = G.FZ_RES && !G.FZ_RES.off() ? G.FZ_RES.show({ skip, dbl: mul > 1, rows, head }) : ovl(`<div class="modal center fz-mi"><h2>Resultados${skip ? ' <small>saltado</small>' : ''}</h2><p><b>${esc(head.t)}</b></p>${rows.map(r => `<div class="fz-rk" style="--c:${r.color}"><em>${r.rank + 1}°</em><img src="${img(r.c)}" alt=""><b>${esc(r.name)}</b><span>+${r.pts}</span></div>`).join('')}<button class="btn wide" id="ok">Seguir</button></div>`);
-  sfx.fan(); ws.forEach(i => { const g = win >= 0 ? WIN : TIE; S.pl[i].f += g; S.pl[i].sx.miniF += g; if (win >= 0) { S.pl[i].sx.mini1++; act(S.pl[i].obj, 'jump', 2.4); } }); ls.forEach(i => { S.pl[i].sx.miniL++; }); hud();
-  await new Promise(r => $('#ok', res).onclick = r); res.remove();
-  if (!skip) await wipe(() => { S.st.render2 = null; S.st.setScene(S.board); }, '🎲'); await boardBack(ws[0] ?? 0); };
+  if (!G.FZ_RES || G.FZ_RES.off()) sfx.fan();
+  ws.forEach(i => { const g = win >= 0 ? WIN : TIE; S.pl[i].f += g; S.pl[i].sx.miniF += g; if (win >= 0) { S.pl[i].sx.mini1++; } }); ls.forEach(i => { S.pl[i].sx.miniL++; }); hud();
+  await new Promise(r => $('#ok', res).onclick = r);
+  $('#ok', res).disabled = true;
+  await boardBack(ws, skip, res); };
 // mantener apretado un botón o una imagen no abre el menú del sistema (guardar imagen, compartir, seleccionar)
 ['contextmenu', 'selectstart', 'dragstart'].forEach(ev => document.addEventListener(ev, (e) => { if (e.target && e.target.closest && e.target.closest('.fz,.fzc') && !e.target.closest('input,textarea')) e.preventDefault(); }, true));
 // controles en pantalla para varios jugadores en un mismo aparato
