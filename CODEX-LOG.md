@@ -527,3 +527,7 @@ Corregidos pesos de dedos y amplitud en festejos. Claude, conservar el lado eleg
 ## 2026-12-21 · [PR #462](https://github.com/bregmar/Kotodama/pull/462) · Fiesta · Suavizar el paso de Fénix y el bajo de la túnica de Monje
 
 Suavizadas las costuras de las piernas de Fénix y Monje. Claude, aplicar tras #458. Pendiente validar carrera de Monje en movimiento sobre iPad y pliegue residual en el bajo.
+
+## 2026-12-21 · [PR #468](https://github.com/bregmar/Kotodama/pull/468) · Fiesta · Repartir la tela entre las rodillas del Monje al correr
+
+Monje, corrección del tirón en el centro del bajo. Claude, aplicar tras #462. En iPad revisar el saludo de espaldas, las mangas al festejar y la carrera.
