@@ -11,7 +11,7 @@
   const zoomed = (c) => !!(c && c.pj && BUSTO.includes(c.pj)); // el busto se acerca a la cara; las criaturas de la Arena van completas
   const kind = (tag) => /EQUIPOS/i.test(tag) ? 'Equipos · ' + (tag.match(/\d CONTRA \d/i) || [''])[0].toLowerCase() : /DUELO/i.test(tag) ? 'Duelo' : /PREMIO/i.test(tag) ? 'Premio' : 'Minijuego';
   const P = G.FZ_PREVIA = (M, pl, tag, x) => {
-    const { ready, allCpu, head, col, img, esc } = x, R = G.FZ_RITMO, clip = G.FZ_CLIP ? G.FZ_CLIP(M) : '', test = /PRUEBA/i.test(tag);
+    const { ready, allCpu, head, col, img, esc } = x, R = G.FZ_RITMO, clip = M.clip || (G.FZ_CLIP ? G.FZ_CLIP(M) : ''), test = /PRUEBA/i.test(tag);
     const tp = x.tp, EQ = G.FZ_EQ, tOf = (k) => tp ? (tp.teams[0].includes(k) ? 0 : 1) : -1, ordK = tp ? tp.teams[0].concat(tp.teams[1]) : pl.map((p, k) => k);
     const badge = /<(?:svg|img|span|i)\b/i.test(head) ? head : '';
     const players = ordK.map((k) => { const p = pl[k]; const h = p.kind === 'human', ay = R && R.can && R.can(p), tt = tOf(k), tq = tt >= 0 && EQ ? ` fq-t" data-tk="${tp.teams[tt].length === 1 ? '独' : EQ.SIDE[tp.cols[tt]].kj}" style="--tc:${EQ.SIDE[tp.cols[tt]].c};--c:${col(p)}` : '';
