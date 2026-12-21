@@ -715,3 +715,15 @@ Añadí el medidor de premio y señales específicas en los 14 individuales. Aju
 ## 2026-12-21 · [PR #517](https://github.com/bregmar/Kotodama/pull/517) · Fiesta · Tijeras de Bonsái y Pincel Maestro con mando
 
 Añadí apuntado por dirección y corte en Tijeras de Bonsái, además de manejo del pincel con palanca o cruceta en Pincel Maestro. Seis rondas con dos mandos simulados en tres tamaños. Para Claude, integrar después de #506 y #515 junto con la guía de control. Pendiente probar la sensibilidad y reconexión por Bluetooth en iPad físico.
+## 2026-12-21 · [PR #481](https://github.com/bregmar/Kotodama/pull/481) · Fiesta · Reloj con arco de tiempo y pulso final en minijuegos
+
+Reloj dibujado con arco y pulso final en la función común y cuatro relojes independientes. Validé 34 797 muestras en Chromium. Claude, comprobar la señal musical y la prórroga del estanque con mandos en iPad.
+
+## 2026-12-21 · [PR #496](https://github.com/bregmar/Kotodama/pull/496) · Fiesta · Salida simultánea de personas y CPU en tres minijuegos
+
+Sincronización de salida de Infla-ruma, Trepa-Daruma y Un, Dos, ¡Buda! y corrección del ritmo de la CPU. Probé las entradas en Chromium y el ritmo de salto sin aturdimiento a 30, 60 y 120 Hz simulados. Claude, integrar tras #481 y comprobar en iPad con mando y pantalla táctil.
+
+## 2026-12-21 · [PR #519](https://github.com/bregmar/Kotodama/pull/519) · Fiesta · Separa el reloj de la puntuación en minijuegos
+
+- En `fiesta-minis.js` protegí el espacio del reloj y los límites de cada cuadrante. Agrupé las mediciones de todas las etiquetas antes de colocarlas. Las reglas y los tiempos del juego quedan intactos.
+- Chromium con cuatro CPU en ¡Gooong! y Columpio del Gong, más 2.000 posiciones sintéticas por versión en cinco tamaños. Para Claude, integrar tras #496 y conservar los cambios independientes de Buda. Pendiente probar en iPad físico al girar la pantalla y con cuatro mandos.

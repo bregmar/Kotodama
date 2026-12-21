@@ -150,12 +150,9 @@ MINI.kane = { noDress: true, n: '¡Gooong!', e: '🔔',
       if (e < -KJ[3][0]) { p.tap = tt; p.early = true; p.ring.material.color.setHex(0xff6a5a); C.tone(300, 0, .12, 'triangle', .06, 200); return; } // muy pronto: este golpe se pierde
       p.tap = tt; p.g = judge(e); p.e = e; if (p.s === 'touch') { p.th = p.U.thC; resolve(p, i, p.g, e); } };
     P.forEach((p, i) => { camOf(p, 0); tg.set(i, tagOf(p)); });
-    const off = C.pads(S0.pl, 'tap', hit); await C.countdown(); gt = 0; wall = performance.now(); const D = 40, clock = document.createElement('div');
-    clock.className = 'fz-clock'; document.getElementById('fzov').appendChild(clock);
-    let seconds = -1;
+    const off = C.pads(S0.pl, 'tap', hit); await C.countdown(); gt = 0; wall = performance.now(); const D = 40, clock = F.clock(D);
     await F.runLoop(st, (t, dt) => { dt = Math.min(dt, .05); gt += dt; wall = performance.now();
-      const leftS = Math.max(0, Math.ceil(D - gt));
-      if (leftS !== seconds) { seconds = leftS; clock.textContent = seconds + ' s'; clock.classList.toggle('hurry', seconds <= 5); }
+      clock.set(gt);
       P.forEach((p, i) => { const U = p.U, el = gt - p.t0;
         if (p.s === 'wait') { if (el > 0) { p.s = 'pull'; p.t0 = gt; p.thA = p.th; p.thB = -rnd(.62, .78); act(p.mon, 'push', 1); C.tone(70, 0, .5, 'sawtooth', .01, 55); } }
         else if (p.s === 'pull') { const u = Math.min(1, el / pullT), e2 = u * u * (3 - 2 * u); p.th = p.thA + (p.thB - p.thA) * e2; p.mon.position.x = p.home.x - .38 * e2;
@@ -193,7 +190,7 @@ MINI.kane = { noDress: true, n: '¡Gooong!', e: '🔔',
         if (p.cpu && p.cpuAt != null && gt >= p.cpuAt) { p.cpuAt = null; hit(i); }
         camOf(p, dt); });
       tg.place(P.map(p => p.cam), VP); return gt >= D || P.every(p => p.s === 'done'); });
-    off(); clock.remove(); P.forEach(p => { p.ring.visible = p.tgt.visible = false; });
+    off(); clock.rm(); P.forEach(p => { p.ring.visible = p.tgt.visible = false; });
     const order = F.rankBy(n, i => P[i].pts); F.celebrar(st, P, order, 'dance', 3.5).forEach(i => P[i].punch = .6);
     P.forEach((p, i) => tg.set(i, `${p.pts} pts${p.perf ? ' · ' + p.perf + ' perfectos' : ''}`)); tg.place(P.map(p => p.cam), VP);
     const t1 = performance.now(); await F.runLoop(st, () => { P.forEach(p => camOf(p, .016)); tg.place(P.map(p => p.cam), VP); return performance.now() - t1 > 1800; });

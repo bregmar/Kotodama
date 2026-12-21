@@ -448,10 +448,9 @@ DUEL.tronco = { n: 'El Tronco del Estanque', e: '🪵', noDress: true, d: 'Cada 
        L.torii(lx, ...[lx.at(.42, 19)].map(v => [v.x, v.z])[0], 2.2, Math.atan2(-lx.b.x, -lx.b.z)); } }
     P.forEach(p => grip(p, 1)); await C.countdown();
     let order = null, seconds = 25;
-    const clock = el('fz-clock', '');
+    let clock = F.clock(seconds);
     const play = (t, dt) => {
-      const remaining = String(Math.max(0, Math.ceil(seconds - t)));
-      if (clock.textContent !== remaining) clock.textContent = remaining;
+      clock.set(t);
       const g = gusts.find(g => t >= g.t - .8 && t < g.t + g.len), on = g && t >= g.t;
       const state = g ? (on ? 'live' : 'ready') + g.dir : '';
       if (state !== phase) {
@@ -480,7 +479,7 @@ DUEL.tronco = { n: 'El Tronco del Estanque', e: '🪵', noDress: true, d: 'Cada 
       });
       run = true; await F.runLoop(st, play); run = false; wind.style.opacity = 0; phase = '';
       if (order && !order.length) {
-        seconds = 3; clock.textContent = '3';
+        seconds = 3; clock.rm(); clock = F.clock(seconds);
         gusts.splice(0, gusts.length, { t: 1, len: 1, dir: rand() < .5 ? -1 : 1, str: 1.6 });
         P.forEach((p, i) => {
           p.a = p.v = p.wob = p.cd = p.piv.rotation.z = p.mon.userData.lean = 0;
@@ -489,7 +488,7 @@ DUEL.tronco = { n: 'El Tronco del Estanque', e: '🪵', noDress: true, d: 'Cada 
         tags.place(); await C.banner('¡Empate!<small>Otra ráfaga · 3 segundos</small>', 1300);
       }
     } while (order && !order.length);
-    wind.remove(); clock.remove(); off();
+    wind.remove(); clock.rm(); off();
     if (!order) { tags.rm(); throw new Error('Duelo del estanque interrumpido'); }
     const [w, l] = order, loser = P[l], fallen = Number.isFinite(loser.cross);
     P.forEach(p => { p.pole.visible = false; });

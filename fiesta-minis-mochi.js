@@ -353,7 +353,7 @@ DUEL.mochi = { n: 'Pum-Mochi', get e() { return ICON; }, ownEnd: true, get noDre
       st.burst(w, good ? [0xffffff, 0xfff4d0, p.hit === 'perf' ? 0xffd23a : 0xffffff] : [0xffffff], good ? 16 : 6, { spd: good ? 3 : 1.6, size: .22, life: 420 }); p.steamK = 1.6; };
     G._mcz = { P, tap, pose, st, sc, finale: () => finale(S0, st, sc, P, F.rankBy(2, i => P[i].pts), tg) }; // pruebas
     const off = C.pads(S0.pl, 'tap', tap);
-    const ck = document.createElement('div'); ck.className = 'fz-clock'; document.getElementById('fzov').appendChild(ck); ck.textContent = DUR;
+    const ck = Z().clock(DUR);
     // movimiento de todos los cuadros (también antes de empezar, para que se vea vivo)
     let tt0 = 0; st.upd.push((t, dt) => { if (st.s !== sc) return; tt0 += dt;
       P.forEach(p => { if (p.done) return; p.cool = Math.max(0, p.cool - dt); p.ay = Math.max(0, p.ay - dt); p.glow.material.opacity = Math.max(0, p.glow.material.opacity - dt * 3);
@@ -371,7 +371,7 @@ DUEL.mochi = { n: 'Pum-Mochi', get e() { return ICON; }, ownEnd: true, get noDre
         tanPose(p, tt0, dt); });
       tg.place(); });
     // ¿la mano está dentro? (0 fuera … 1 dentro del usu), anillos y compu
-    const loop = (tt, dt) => { T0 = tt; ck.textContent = Math.max(0, Math.ceil(DUR - tt)); ck.classList.toggle('hurry', DUR - tt <= 5);
+    const loop = (tt, dt) => { T0 = tt; ck.set(tt);
       P.forEach(p => { if (p.ph === 'fold') { p.t += dt; const k = Math.max(0, p.t) / p.fd; if (p.dipK > 0 && p.t >= 0) { p.dipK = Math.min(1, p.dipK + dt / .45); if (p.dipK >= 1) { p.dipK = 0; p.wet = 1; C.tone(1400, 0, .05, 'sine', .02, 900); } p.hin = 0; p.t = 0; } else p.hin = k < .3 ? k / .3 : k < .72 ? 1 : Math.max(0, 1 - (k - .72) / .28); if (k >= 1 && !p.dipK) { p.hin = 0; newRing(p, tt); } }
         else if (p.ph === 'feint') { p.t += dt; const k = p.t / .5; p.hin = k < .35 ? k / .35 : k < .6 ? 1 : Math.max(0, 1 - (k - .6) / .4); if (k >= 1) { p.hin = 0; p.ph = 'ring'; p.rt = 0; p.rd *= .8; if (p.cpu) p.cpuAt = p.rd + (Math.random() - .5) * (1 - p.skill) * .8; } }
         else if (p.ph === 'ring') { p.rt += dt; if (p.fAt > 0 && !p.feinted && p.rt >= p.fAt) { p.feinted = true; p.ph = 'feint'; p.t = 0; C.tone(330, 0, .12, 'triangle', .05, 520); }
@@ -385,7 +385,7 @@ DUEL.mochi = { n: 'Pum-Mochi', get e() { return ICON; }, ownEnd: true, get noDre
         if (p.cpu) { if (p.ph === 'feint' && p.cpuFake > 0 && p.t > .12) { p.cpuFake = -1; tap(p.i); } else if (p.ph === 'ring' && p.cpuAt > 0 && p.rt >= p.cpuAt) { p.cpuAt = -1; tap(p.i); } } });
       return tt >= DUR; };
     P.forEach(p => newFold(p, 0)); await C.countdown(); run = true; await F.runLoop(st, loop); run = false; off();
-    P.forEach(p => { if (p.normalMap) p.ring.material.map = p.normalMap; p.ring.visible = false; p.red.material.opacity = 0; p.tgt.visible = false; }); ck.remove(); await sleep(450);
+    P.forEach(p => { if (p.normalMap) p.ring.material.map = p.normalMap; p.ring.visible = false; p.red.material.opacity = 0; p.tgt.visible = false; }); ck.rm(); await sleep(450);
     const order = F.rankBy(2, i => P[i].pts); try { await finale(S0, st, sc, P, order, tg); } catch (e) { console.error('mochi final', e); } tg.rm(); return order; } };
 
 // ---------- cinemática del ganador: mesa de mochis tradicionales bajo la sombrilla roja ----------

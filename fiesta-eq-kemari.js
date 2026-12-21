@@ -114,18 +114,11 @@ TEAM.kemari = { n: 'Kemari en Pareja', e: '⚪', sz: ['2v2'], noFace: true, noFi
       }
     };
     window._kmD = { TM, P, kick };
-    await C.countdown(); st._fzGo = true; const reloj = document.createElement('div');
-    reloj.className = 'fz-clock fq-tiempo';
-    document.getElementById('fzov').appendChild(reloj);
-    let segundos = -1; TM.forEach(tm => { tm.state = 'wait'; tm.wait = .3; });
+    await C.countdown(); st._fzGo = true; const reloj = F.clock(D);
+    TM.forEach(tm => { tm.state = 'wait'; tm.wait = .3; });
     await F.runLoop(st, (t, dt) => { // Una devolución perfecta no debe prolongar la partida después de cero.
       if (t >= D) { st._fzGo = false; return true; }
-      const quedan = Math.ceil(D - t);
-      if (segundos !== quedan) {
-        segundos = quedan;
-        reloj.textContent = quedan + ' s';
-        reloj.classList.toggle('hurry', quedan <= 5);
-      }
+      reloj.set(t);
       P.forEach(p => { if (p) p.lock = Math.max(0, p.lock - dt); });
       TM.forEach(tm => { const b = tm.ball, z = ROW[tm.t];
         if (tm.state === 'wait') { tm.wait -= dt; b.position.set(P[tm.mem[tm.from]] ? P[tm.mem[tm.from]].x * .9 : -HX, .5 + Math.abs(Math.sin(t * 6)) * .2, z); if (tm.wait <= 0) { const kk = P[tm.mem[tm.from]]; if (kk) act(kk.mon, 'jump', .4); C.tone(520, 0, .08, 'sine', .05); launch(tm, tm.from, 1.3); } }
@@ -140,7 +133,7 @@ TEAM.kemari = { n: 'Kemari en Pareja', e: '⚪', sz: ['2v2'], noFace: true, noFi
         tm.trail.forEach((s, j) => { s.position.lerp(j ? tm.trail[j - 1].position : b.position, j ? .55 : 1); s.material.opacity = tm.state === 'fly' ? .35 - j * .045 : 0; }); });
       return false; });
     if (window._kmD?.TM === TM) delete window._kmD;
-    st._fzGo = false; pads.off(); reloj.remove(); P.forEach(p => { if (p) { p.ring.material.opacity = 0; p.tgtR.material.opacity = 0; } });
+    st._fzGo = false; pads.off(); reloj.rm(); P.forEach(p => { if (p) { p.ring.material.opacity = 0; p.tgtR.material.opacity = 0; } });
     const win = TM[0].pts === TM[1].pts ? (TM[0].best === TM[1].best ? -1 : TM[0].best > TM[1].best ? 0 : 1) : TM[0].pts > TM[1].pts ? 0 : 1;
     if (win >= 0) { TM[win].mem.forEach(i => act(P[i].mon, 'cheer', 3)); st.confetti(V3(0, 4, ROW[win]), 50); }
     await sleep(700); scb.rm(); return { win, sc: TM.map(tm => tm.pts) }; } };

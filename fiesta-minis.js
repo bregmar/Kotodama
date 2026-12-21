@@ -10,7 +10,32 @@ const runLoop = (st, f) => new Promise(res => { let tt = 0; const g = (t, dt) =>
 const drum = (ms) => { const a = X().ac(); if (!a || !K.noise) return; const n = Math.floor(ms / 55); for (let k = 0; k < n; k++) K.noise(k * .055, .05, .05 + .1 * k / n, 300); X().tone(90, ms / 1000, .5, 'sine', .3, 50); };
 const chime = (v = .1) => { X().tone(1568, 0, 1.2, 'sine', v); X().tone(2093, .02, 1, 'sine', v * .6); };
 // reloj en pantalla
-const clock = (secs) => { const el = document.createElement('div'); el.className = 'fz-clock'; document.getElementById('fzov').appendChild(el); const set = (t) => { const r = Math.max(0, Math.ceil(secs - t)); el.textContent = '⏱ ' + r; el.classList.toggle('hurry', r <= 5); }; set(0); return { set, rm: () => el.remove() }; };
+const clock = secs => {
+  const el = document.createElement('div');
+  el.className = 'fz-clock fz-dial';
+  el.setAttribute('role', 'timer');
+  el.innerHTML = '<svg aria-hidden="true" viewBox="0 0 32 32"><circle cx="16" cy="16" r="12"/><circle cx="16" cy="16" r="12" pathLength="100" transform="rotate(-90 16 16)"/><path d="M16 9v7l5 3"/></svg><b></b>';
+  const arc = el.querySelector('circle + circle'), number = el.querySelector('b');
+  let last, fraction;
+  // Misma fuente de tiempo que la partida. Al pausar no continúa por su cuenta.
+  const set = t => {
+    const left = Math.max(0, secs - t), r = Math.ceil(left);
+    const pct = Math.min(100, Math.ceil(100 * left / secs));
+    if (pct !== fraction) {
+      fraction = pct;
+      arc.setAttribute('stroke-dasharray', pct + ' 100');
+    }
+    if (last === r) return;
+    last = r;
+    number.textContent = r;
+    el.setAttribute('aria-label', r === 1 ? '1 segundo' : r + ' segundos');
+    el.classList.toggle('hurry', r <= 5);
+    el.classList.toggle('par', r % 2 === 0);
+  };
+  set(0);
+  document.getElementById('fzov').appendChild(el);
+  return { set, rm: () => el.remove() };
+};
 // marcador por jugador (etiqueta HTML flotante sobre un objeto 3D)
 const tags = (st, objs, cls = '') => { const box = document.createElement('div'); box.className = 'fz-tags'; document.getElementById('fzov').appendChild(box);
   const els = objs.map((o, i) => { const e = document.createElement('div'); e.className = 'fz-tag ' + cls; e.style.setProperty('--c', X().COLS[i]); box.appendChild(e); return e; });
@@ -50,20 +75,107 @@ const tags = (st, objs, cls = '') => { const box = document.createElement('div')
       extra.addEventListener('animationend', () => extra.remove(), { once: true });
     }
   };
-  return { set, place: (cam, vp) => { objs.forEach((o, i) => { if (!o) return; o.getWorldPosition(v); v.y += o.userData.tagY || 2.4; v.project(Array.isArray(cam) ? cam[i] : (cam || st.cam)); const r = st.r.domElement.getBoundingClientRect(); const W = vp ? vp[i] : [0, 0, 1, 1];
-      const hw = (els[i].offsetWidth || 0) / 2 + 3, L = r.left + (W[0] + (v.x + 1) / 2 * W[2]) * r.width; els[i].style.left = Math.max(hw, Math.min(innerWidth - hw, L)) + 'px'; /* que el letrero no se salga de la pantalla */ els[i].style.top = (r.top + (1 - (W[1] + (v.y + 1) / 2 * W[3])) * r.height) + 'px'; els[i]._x = Math.max(hw, Math.min(innerWidth - hw, L)); els[i]._y = parseFloat(els[i].style.top); els[i]._w = hw * 2;
-        // silueta del jugador en pantalla (de la cabeza a los pies) para que ningún letrero tape a otro
-        els[i]._b = null; if (!vp && (o.userData.tagY == null || o.userData.tagY > .5) && !/fz-tfoot|fz-tmid/.test(cls)) { o.getWorldPosition(v2); v2.project(Array.isArray(cam) ? cam[i] : (cam || st.cam)); const fy = r.top + (1 - (v2.y + 1) / 2) * r.height, ty = els[i]._y; if (fy > ty) els[i]._b = { x: L, top: ty, bot: fy, w: Math.max(26, (fy - ty) * .6) }; } });
-      // si el letrero cae encima de otro jugador, prueba abajo de sus pies o a un lado (pedido de Mario: que nada tape la vista)
-      if (!vp) { const B = els.map(e => e._b); els.forEach((e, i) => { const b = B[i]; if (!b || !e.innerHTML) return; const h = e.offsetHeight || 22, hw = e._w / 2, my = (b.top + b.bot) / 2 + h / 2;
-        const cands = [[b.x, b.top], [b.x, b.bot + 6 + h], [b.x + b.w / 2 + hw + 4, my], [b.x - b.w / 2 - hw - 4, my]];
-        const ov = (k) => { const [x, y] = cands[k]; if (x - hw < 0 || x + hw > innerWidth || y - h < 0 || y > innerHeight) return 1e9; let sum = 0; B.forEach((q, j) => { if (j === i || !q) return; const ox = Math.max(0, Math.min(x + hw, q.x + q.w / 2 + 4) - Math.max(x - hw, q.x - q.w / 2 - 4)), oy = Math.max(0, Math.min(y, q.bot + 8) - Math.max(y - h, q.top)); sum += ox * oy; }); return sum; };
-        let k = 0; if (ov(0) > 0) { k = e._k && ov(e._k) === 0 ? e._k : 0; if (k === 0) { let bs = ov(0); for (let c = 1; c < cands.length; c++) { const sc = ov(c); if (sc < bs - 1) { bs = sc; k = c; } } } } e._k = k;
-        if (k) { const x = Math.max(hw, Math.min(innerWidth - hw, cands[k][0])); e.style.left = x + 'px'; e.style.top = cands[k][1] + 'px'; e._x = x; e._y = cands[k][1]; } }); }
-      // si dos letreros se enciman, el de atrás sube un poco (se ven todos y no tapan a otros jugadores)
-      if (!vp) { const L2 = els.filter((e, i) => objs[i] && e.innerHTML).sort((a, b) => b._y - a._y), done = []; for (const e of L2) { const h = (e.offsetHeight || 24) + 2; let y = e._y;
-        for (let g = 0; g < 6; g++) { const hit = done.find(d => Math.abs(d._x - e._x) < (d._w + e._w) / 2 && Math.abs(d._yy - y) < h); if (!hit) break; y = hit._yy - h; }
-        e._yy = y; e.style.top = y + 'px'; done.push(e); } } }, rm: () => box.remove() }; };
+  // Algunos juegos rellenan la puntuación antes de la cuenta atrás.
+  // Hasta que llegue la primera cámara todos tendrían la misma posición.
+  box.style.visibility = 'hidden';
+  const pie = cls.includes('fz-tfoot'), medio = /fz-tmid|fz-tkj/.test(cls);
+  // Prioridades si no cabe el marcador: respetar reloj y barra antes
+  // de elegir la posición con menos área sobre las siluetas.
+  const pesoReloj = 1e7, pesoBarra = 1e6;
+  const place = (cam, vp) => {
+    // Medir primero, pintar al final. El reloj cambia con la orientación,
+    // el área segura y algunas pruebas que lo colocan en el centro.
+    const r = st.r.domElement.getBoundingClientRect();
+    const dial = box.parentElement?.querySelector('.fz-clock')?.getBoundingClientRect();
+    const reloj = dial?.width ? dial : null;
+    const cabecera = reloj && box.parentElement.querySelector('.fz-top')?.getBoundingClientRect();
+    const ancho = innerWidth, alto = innerHeight, activos = [];
+    objs.forEach((o, i) => {
+      const e = els[i];
+      if (!o || !e.firstChild) return;
+      const c = Array.isArray(cam) ? cam[i] : (cam || st.cam);
+      const [u, v0, w, h] = vp ? vp[i] : [0, 0, 1, 1];
+      const x0 = r.left + u * r.width, y0 = r.top + (1 - v0 - h) * r.height;
+      const dx = w * r.width, dy = h * r.height;
+      o.getWorldPosition(v);
+      v2.copy(v);
+      v.y += o.userData.tagY || 2.4;
+      v.project(c);
+      const x = x0 + (1 + v.x) * dx / 2, y = y0 + (1 - v.y) * dy / 2;
+      const izq = vp ? Math.max(0, x0 + 3) : 0, der = vp ? Math.min(ancho, x0 + dx - 3) : ancho;
+      const arriba = vp ? Math.max(0, y0 + 5) : 0, abajo = vp ? Math.min(alto, y0 + dy - 6) : alto;
+      // En cuadrantes estrechos, un combo largo debe caber en su propia vista.
+      const natural = e.offsetWidth || 1;
+      const escala = vp ? Math.min(1, Math.max(1, der - izq - 6) / natural) : 1;
+      const hw = natural * escala / 2 + 3, altura = (e.offsetHeight || 22) * escala;
+      const ajuste = pie ? altura + 8 : medio ? altura / 2 : 0;
+      let cuerpo = null;
+      if (!pie && !medio && (o.userData.tagY == null || o.userData.tagY > .5)) {
+        const pies = y0 + (1 - v2.project(c).y) * dy / 2;
+        if (pies > y) cuerpo = { x, top: y, bot: pies, hw: Math.max(13, (pies - y) * .3) };
+      }
+      activos.push({ e, x, y: y + ajuste, hw, altura, ajuste, escala, cuerpo, izq, der, arriba, abajo });
+    });
+
+    // Coordenadas de la base del letrero en píxeles de pantalla. Las vistas
+    // divididas se resuelven por separado, incluso si el orden no coincide
+    // con el de los jugadores. En vista común tienen prioridad los de delante.
+    if (!vp) activos.sort((a, b) => b.y - a.y);
+    activos.forEach((a, i) => {
+      const { e, hw, altura, cuerpo, izq, der, arriba, abajo } = a;
+      const x = Math.max(izq + hw, Math.min(der - hw, a.x));
+      const y = Math.max(arriba + altura, Math.min(abajo, a.y));
+      let mejor = Infinity;
+      const probar = (cx, cy) => {
+        if (mejor === 0 || cx - hw < izq - .01 || cx + hw > der + .01 || cy - altura < arriba - .01 || cy > abajo) return;
+        // Apilar por encima de los marcadores ya colocados, antes de comprobar el reloj.
+        if (!vp) for (let k = 0; k < i; k++) {
+          const q = activos[k];
+          if (Math.abs(q.cx - cx) < hw + q.hw && cy > q.cy - q.altura - 4 && cy - altura < q.cy + 4)
+            cy = q.cy - q.altura - 4;
+        }
+        if (cy - altura < arriba - .01) return;
+        let coste = 0;
+        if (reloj && cx - hw < reloj.right + 5 && cx + hw > reloj.left - 5 &&
+            cy > reloj.top - 7 && cy - altura < reloj.bottom + 7) coste += pesoReloj;
+        if (cabecera && cy - altura < cabecera.bottom + 3) coste += pesoBarra;
+        for (const otro of activos) {
+          const b = otro.cuerpo;
+          if (!b || (vp && otro !== a)) continue;
+          const ox = Math.min(cx + hw, b.x + b.hw + 4) - Math.max(cx - hw, b.x - b.hw - 4);
+          const oy = Math.min(cy, b.bot + 6) - Math.max(cy - altura, b.top);
+          if (ox > 0 && oy > 0) coste += ox * oy;
+        }
+        if (coste < mejor) { mejor = coste; a.cx = cx; a.cy = cy; }
+      };
+      probar(x, y);
+      if (mejor >= pesoReloj && reloj) {
+        probar(reloj.right + hw + 5, y);
+        probar(reloj.left - hw - 5, y);
+        probar(x, reloj.top - 7);
+        probar(x, reloj.bottom + 7 + altura);
+      }
+      if (mejor >= pesoBarra && cabecera) probar(x, cabecera.bottom + 3 + altura);
+      if (mejor > 0 && cuerpo) {
+        const medioY = (cuerpo.top + cuerpo.bot + altura) / 2;
+        probar(x, cuerpo.bot + 6 + altura);
+        probar(cuerpo.x + cuerpo.hw + hw + 4, medioY);
+        probar(cuerpo.x - cuerpo.hw - hw - 4, medioY);
+      }
+      a.cx ??= x; a.cy ??= y;
+      const l = a.cx + 'px', t = (a.cy - a.ajuste) + 'px';
+      if (vp && a.escala !== e._escala) {
+        e._escala = a.escala;
+        e.style.transformOrigin = 'center bottom';
+        e.style.transform = a.escala < 1 ? 'translate(-50%,-100%) scale(' + a.escala + ')' : '';
+      }
+      if (e.style.left !== l) e.style.left = l;
+      if (e.style.top !== t) e.style.top = t;
+    });
+    if (box.style.visibility) box.style.visibility = '';
+  };
+  return { set, place, rm: () => box.remove() };
+};
 // controles de dos botones (izquierda / derecha) por jugador en su esquina
 const pads2 = (players, onInput, labels = ['◀', '▶']) => {
   const C = X(), box = document.createElement('div'); box.className = 'fz-pads'; const hs = players.map((p, i) => i).filter(i => players[i].kind === 'human');
@@ -144,8 +256,11 @@ MINI.daruma = { n: 'Infla el Daruma', e: '🔴', d: 'Toca tu botón lo más ráp
       P.push({ g, dar, cloth, rod, pump, mon, taps: 0, acc: 0, cpu: G.FZ_CPU(S0.pl[i]), rate: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'f', rnd(6.3, 8.6)) }); }
     if (grid2(st, n)) G.FZ_TERRACE(sc, G.FZ_TERRACE.back(P.map(p => p.g)), { yb: 2.2 }); const cv = camFor(st, n, W, 3.2); const view0 = () => grid2(st, n) ? st.look(new TH.Vector3(0, 2.3, .2), cv.d, cv.h + 2.6) : PA ? st.look(new TH.Vector3(0, 1.9, 0), cv.d + .6, cv.h * .5) : st.look(new TH.Vector3(0, 1, 0), cv.d, cv.h); view0(); st.camP.copy(st.camT);
     const tap = (i) => { const p = P[i]; if (p.lock) return; p.taps++; p.rod.position.y = .75; p.mon.userData.hitK = .5; p.mon.userData.lean = .25; p.cloth.scale.y = .35 + Math.min(.4, p.taps * .006); if (Math.random() < .4) C.tone(220 + rnd(0, 60), 0, .08, 'triangle', .03, 140); };
-    const off = C.pads(S0.pl, 'tap', tap); await C.countdown(); const D = 10, ck = clock(D); // ritmo: antes 8
-    await runLoop(st, (t, dt) => { ck.set(t); P.forEach((p, i) => { if (p.cpu) { p.acc += dt * p.rate; while (p.acc > 1) { p.acc -= 1; tap(i); } } p.rod.position.y += (1.1 - p.rod.position.y) * Math.min(1, dt * 14); p.mon.userData.lean *= Math.pow(.02, dt); p.cloth.rotation.y += dt * p.taps * .01; }); return t >= D; });
+    let activo = false;
+    // El último fotograma solo cuenta hasta el límite. La tolerancia evita perder un toque por redondeo.
+    const off = C.pads(S0.pl, 'tap', i => activo && tap(i));
+    await C.countdown(); activo = true; const D = 10, ck = clock(D); // ritmo: antes 8
+    await runLoop(st, (t, dt) => { ck.set(t); P.forEach((p, i) => { if (p.cpu) { p.acc += Math.min(dt, Math.max(0, D - t + dt)) * p.rate; while (p.acc + 1e-9 >= 1) { p.acc -= 1; tap(i); } } p.rod.position.y += (1.1 - p.rod.position.y) * Math.min(1, dt * 14); p.mon.userData.lean *= Math.pow(.02, dt); p.cloth.rotation.y += dt * p.taps * .01; }); return t >= D; });
     P.forEach(p => p.lock = true); off(); ck.rm(); await C.banner('¡Alto! Veamos los darumas…', 1300);
     const order = rankBy(n, i => P[i].taps), tg = tags(st, P.map(p => p.dar), 'big');
     // La talla se limita para que el daruma quepa en cámara. La puntuación no.
@@ -273,10 +388,12 @@ MINI.arbol = { n: 'El Árbol de los Darumas', e: '🌳', d: 'Trepa el árbol sal
     const tg = tags(st, P.map(p => p.mon), 'sm'); const hop = (i, s) => { const p = P[i]; if (p.busy > 0 || p.stun > 0 || p.lv >= LV) return; const nl = p.lv + 1, b = p.br[nl - 1][s];
       if (safe[nl] === s) { p.lv = nl; p.side = s; p.busy = .13; C.sfx.hop(); p.mon.userData.hitK = .4; if (p.lv > p.best) { p.best = p.lv; p.bestT = p.t; } }
       else { p.busy = .5; p.stun = 1; C.sfx.bump(); C.tone(500, .05, .5, 'triangle', .05, 120); const b0 = b; b0.userData.fall = 1; p.side = s; p.lv = Math.max(0, p.lv - 1); p.mon.userData.hitK = 1; st.burst(p.g.position.clone().add(new TH.Vector3(s ? 1 : -1, nl * H, 0)), ['#8a5a2b', '#3fae4a'], 14, { spd: 3 }); } };
-    const off = pads2(S0.pl, (i, s) => hop(i, P[i].flip ? 1 - s : s)); /* arriba la vista va girada */ await C.countdown(); const ck = clock(D);
+    let activo = false;
+    const off = pads2(S0.pl, (i, s) => activo && hop(i, P[i].flip ? 1 - s : s)); /* arriba la vista va girada */
+    await C.countdown(); activo = true; const ck = clock(D);
     await runLoop(st, (t, dt) => { ck.set(t);
       P.forEach((p, i) => { p.t = t; p.busy -= dt; if (p.stun > 0) { p.stun -= dt; p.mon.rotation.y += dt * 14; } else p.mon.rotation.y += ((p.side ? -.5 : .5) - p.mon.rotation.y) * Math.min(1, dt * 10);
-        if (p.cpu && p.stun <= 0) { p.acc += dt * p.rate; if (p.acc > 1) { p.acc = 0; const s = Math.random() < G.FZ_P(p.cpu, .86) ? safe[p.lv + 1] : 1 - safe[p.lv + 1]; hop(i, s); } }
+        if (p.cpu && p.stun <= 0) { p.acc += dt * p.rate; if (p.acc + 1e-9 >= 1) { p.acc -= 1; const s = Math.random() < G.FZ_P(p.cpu, .86) ? safe[p.lv + 1] : 1 - safe[p.lv + 1]; hop(i, s); } }
         const ty = p.lv * H + .1, tx = p.lv ? (p.side ? 1.15 : -1.15) : 0; p.y += (ty - p.y) * Math.min(1, dt * 16); p.mon.position.set(p.mon.position.x + (tx - p.mon.position.x) * Math.min(1, dt * 16), p.y + Math.max(0, Math.sin(Math.min(1, (.13 - p.busy) / .13) * Math.PI)) * .3 * (p.busy > 0 ? 1 : 0), .35);
         p.br.forEach(row => row.forEach(b => { if (b.userData.fall) { b.userData.fall += dt; b.position.y -= dt * 9 * b.userData.fall; b.rotation.z += dt * 3; if (b.position.y < -5) { b.visible = false; b.userData.fall = 0; } } }));
         if (p.g.userData.dpool) { const L0 = Math.max(1, p.lv - 2); p.g.userData.dpool.forEach((d, j) => { const k = L0 + j; if (k > LV) { d.visible = false; return; } const sd = safe[k]; d.visible = true; d.position.set(sd ? 1.5 : -1.5, k * H + .26, .05); d.rotation.y = sd ? -.35 : .35; }); }
@@ -469,7 +586,9 @@ MINI.buda = { n: 'Los Ojos del Gran Buda', e: '🦊', d: 'Este es el Gran Buda (
     };
     indicar('closed');
     const setEyes = (o) => { eyes.forEach(e => { e.material.map = o ? tOpen : tClosed; e.material.needsUpdate = true; e.scale.setScalar(o ? (DB ? 1.15 : 1.5) : 1); if (DB) e.visible = o; }); indicar(o ? 'open' : 'closed'); };
-    const off = pads2(S0.pl, (i, s) => s ? tap(i) : brake(i), ['✋', '🏃']); await C.countdown(); const D = 50, ck = clock(D);
+    let activo = false;
+    const off = pads2(S0.pl, (i, s) => activo && (s ? tap(i) : brake(i)), ['✋', '🏃']);
+    await C.countdown(); activo = true; const D = 50, ck = clock(D);
     await runLoop(st, (t, dt) => { ck.set(t); stT += dt;
       if (state === 'closed' && stT > dur) { state = 'warn'; stT = 0; warnD = [1.2, .8, .45, .28][ri(4)]; indicar('warn'); chime(.12); foxes.forEach(f => f.eg.material.opacity = .4); }
       else if (state === 'warn') { const restante = Math.max(0, 1 - stT / warnD); barra.style.transform = `scaleX(${restante})`; glow.material.opacity = .5 - .3 * restante; if (stT > warnD) { state = 'open'; stT = 0; setEyes(true); glow.material.opacity = .7; C.tone(110, 0, 1.2, 'sine', .25); C.tone(165, 0, 1, 'sine', .1); foxes.forEach(f => f.eg.material.opacity = 1); } }
