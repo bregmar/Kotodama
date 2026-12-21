@@ -669,3 +669,7 @@ Añadí una muestra original compartida para pelaje, plumas, escamas y tela. Se 
 ## 2026-12-21 · [PR #561](https://github.com/bregmar/Kotodama/pull/561) · Fiesta · Volumen en pelaje, armaduras y rostros con sombra propia de cada figura
 
 En fiesta-look.js, oclusión por vértice precalculada en un trabajador local con caché, rebote de color y L.retrato para selección y podio. Claude, integrar después de #539 manteniendo #535 y #544. Comprobar entrada en frío de cuatro personajes, energía y movimiento sostenido en iPad real.
+
+## 2026-12-21 · [PR #562](https://github.com/bregmar/Kotodama/pull/562) · Fiesta · Lazo de Neko, flor de Kodama y medallas para Kitsune y los dos guardianes
+
+En fiesta-look.js se añadieron cinco accesorios 3D originales anclados a la ropa. Claude, integrar después de #561 y conservar los cambios de #535 y #544. Pendiente comprobar en iPad físico los roces en giros extremos y la lectura del lazo y las insignias en el tablero.
