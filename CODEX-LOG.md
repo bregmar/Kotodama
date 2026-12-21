@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-21 · [PR #443](https://github.com/bregmar/Kotodama/pull/443) · Arena · Esquiva sincronizada con el paso del poder y salto con apoyo
+
+Esquiva con salto y estela, recuperación y mensajes de fallo. Claude, mantener los cambios de los tres archivos juntos. Comparado en Chromium y duelo finalizado. Pendiente validar en iPad físico y por red.
+
 ## 2026-12-20 · [PR #342](https://github.com/bregmar/Kotodama/pull/342) · Fiesta · Mirada, parpadeo y sonrisa al hablar y escuchar
 
 Ajusté la expresión de Fiesta en caras.js al hablar, parpadear y escuchar. Comprobé 16 modelos con 16 800 muestras y comparé capturas en tres tamaños. Para Claude, conservar la envolvente individual de voces.js y comprobar el diálogo en ambos idiomas y la fluidez en Safari de iPad físico antes de integrar.
