@@ -148,6 +148,7 @@ FX.mood = (st, S, o) => { const TH = T(), s = st.s; tick(st);
   if (air) t.wrapS = 1000; // RepeatWrapping en el Three recortado
   const dome = new TH.Mesh(new TH.SphereGeometry(320, 32, 16), new TH.MeshBasicMaterial({ map: t, side: TH.BackSide, fog: false, depthWrite: false })); dome.rotation.y = -Math.PI / 2; s.add(dome); s.background = null; st.upd.push((tt) => { dome.position.copy(st.cam.position); dome.rotation.y = -Math.PI / 2 + tt * .002; });
   s.userData.boardSky = air;
+  if (air) cielosDeAgua.set(s, { mapa: t, cielo: o });
   FX.vignette(st, o.grade);
 };
 // viñeta y tono de cine (una capa CSS barata encima del lienzo)
@@ -271,9 +272,82 @@ FX.flowers = (st, n, spot, cols) => { const TH = T(); if (!TH.InstancedMesh) ret
   im.count = k; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; st.s.add(im); };
 
 // ---------- agua con olas, fresnel, brillo del sol y espuma en la orilla ----------
+// La cúpula de la escena ya contiene las nubes y el horizonte. Proyectar la
+// dirección reflejada sobre ese mismo lienzo evita otra cámara y otra textura.
+const cielosDeAgua = new WeakMap();
+function aguaClara(TH, U, espejo) {
+  U.uDomo = { value: espejo.mapa };
+  U.uDia = { value: Math.min(1, (espejo.cielo.sunI || 2.4) / 2) };
+  return new TH.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false,
+    vertexShader: `
+      attribute float edge;
+      varying vec3 vP;
+      varying float vE;
+      uniform float uT;
+      void main(){
+        vec4 w = modelMatrix * vec4(position, 1.);
+        w.y += (sin(w.x * .9 + uT * 1.3) + cos(w.z * 1.1 + uT * 1.1)) * .018;
+        vP = w.xyz;
+        vE = edge;
+        gl_Position = projectionMatrix * viewMatrix * w;
+      }`,
+    fragmentShader: `
+      uniform vec3 uDeep, uShallow, uSun, uLuz;
+      uniform float uT, uOp, uFoam, uDia;
+      uniform sampler2D uDomo;
+      varying vec3 vP;
+      varying float vE;
+      void main(){
+        vec2 p = vP.xz;
+        vec3 V = cameraPosition - vP;
+        float cerca = 1. - smoothstep(19., 37., length(V));
+        V = normalize(V);
+        vec2 marea = sin(vec2(dot(p, vec2(.71,.57)), dot(p, vec2(-.42,1.31))) + vec2(.86,-.95) * uT);
+        vec2 ondas = sin(p * vec2(2.8,4.7) + marea.yx * 1.6 + vec2(.72,-1.45) * uT);
+        float rizo = sin(dot(p, vec2(2.5,10.5)) + ondas.x * 1.95 + marea.x - 2.4 * uT);
+        float vetaLuz = sin(dot(p, vec2(6.7,-1.95)) + 2.54 * marea.y + .71 * uT);
+        vec2 pendiente = marea * .085 + (ondas * .066 + vec2(.015,.048) * rizo) * cerca;
+        vec3 n = normalize(vec3(pendiente.x, 1., pendiente.y));
+        vec3 R = reflect(-V, n);
+        float ras = 1. - clamp(dot(n, V), 0., 1.);
+        float fresnel = ras * ras * (.65 + .35 * ras);
+        // Exactamente el mismo giro que el cielo de FX.mood.
+        vec2 uv = vec2(.25 + atan(R.z, -R.x) * .159155 - uT * .00031831,
+                       .5 + asin(clamp(R.y, 0., 1.)) * .31831);
+        vec3 cielo = texture2D(uDomo, uv).rgb;
+        float playa = smoothstep(.26, .96, vE);
+        vec3 col = mix(uDeep, uShallow, .12 + .78 * playa);
+        // Las bandas de luz se estrechan en el fondo y se apagan a distancia.
+        float red = abs(ondas.x + ondas.y * .63 + marea.x * .48);
+        float veta = 1. - smoothstep(.03, .27, red);
+        float brillo = smoothstep(.46, .98, ondas.x * ondas.y);
+        col += uShallow * (.08 + .19 * playa) * (veta + brillo) * cerca * uDia;
+        col = mix(col, cielo, (.095 + fresnel * .72) * (1. - .53 * playa));
+        // Trazos breves sobre las crestas. Los brillos lejanos no parpadean.
+        float l = max(dot(R, uSun), 0.);
+        float sol = smoothstep(.835, 1., l);
+        float filo = smoothstep(.85, .996, rizo) * smoothstep(.38, 1.16, ondas.x + .46 * ondas.y + .61 * vetaLuz);
+        col += uLuz * (.15 * sol + cerca * (.175 * filo + 1.28 * smoothstep(.988, 1., l))) * uDia;
+        // La primera onda avanza por la orilla. La segunda se rompe en arcos.
+        float fase = .5 + .5 * marea.y;
+        float borde = vE + .036 * marea.x + .014 * ondas.y + .008 * vetaLuz;
+        float aa = min(.04, fwidth(borde));
+        float ola = 1. - smoothstep(.008, .039 + aa, abs(borde - .918));
+        float rastro = 1. - smoothstep(.004, .027 + aa, abs(borde - .812 - .035 * fase));
+        float espuma = uFoam * ((.6 + .18 * marea.y) * ola + .56 * rastro * fase * fase) * (.48 + .52 * cerca);
+        col = mix(col, mix(cielo, vec3(.79, .99, 1.), uDia), espuma);
+        float alfa = mix(.83, 1., max(playa, fresnel)) * uOp + espuma * .22;
+        gl_FragColor = vec4(col, min(1., alfa));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  });
+}
 // la geometría trae el atributo 'edge' (0 = centro/hondo, 1 = orilla)
 FX.water = (o = {}, cielo = o.cielo) => { const TH = T(); const U = { uT: FX.T, uDeep: { value: new TH.Color(o.deep || 0x0f5f8a) }, uShallow: { value: new TH.Color(o.shallow || 0x3fc2d8) }, uSky: { value: new TH.Color(o.sky || 0xcfeaff) }, uSun: { value: new TH.Vector3(.45, .75, .35).normalize() }, uOp: { value: o.op || .86 }, uFoam: { value: o.foam == null ? 1 : o.foam } };
   // Reflejo analítico del cielo del tablero, sin cámara ni textura extra.
+  const espejo = brisa && cielosDeAgua.get(G._fz?.()?.st?.s);
+  if (!cielo && espejo) cielo = espejo.cielo;
   const reflejo = cielo && cielo.sky && localStorage.kFzAgua !== '0';
   if (reflejo) {
     U.uCenit = {value:new TH.Color(cielo.sky[0])};
@@ -281,6 +355,7 @@ FX.water = (o = {}, cielo = o.cielo) => { const TH = T(); const U = { uT: FX.T, 
     U.uHorizonte = {value:new TH.Color(cielo.sky[2])};
     U.uLuz = {value:new TH.Color(cielo.sun || 0xfff1db)};
     if (cielo.sunPos) U.uSun.value.set(...cielo.sunPos).normalize();
+    if (espejo) return aguaClara(TH, U, espejo);
   }
   return new TH.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false,
     defines: reflejo ? { CIELO_ESTANQUE: 1 } : {},
