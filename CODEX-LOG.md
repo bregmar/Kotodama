@@ -1176,3 +1176,9 @@ Para Claude queda conservar los dos pintores y su pincel local al integrar con K
 - Retocados los 35 villanos comunes. En `rpg-malos.js`, respiración, orejas, patas, tela, armas y materiales. En `rpg-pixel.js`, solo Hongo y Jagu. Sin cambios de balance, versión ni service worker.
 - Se revisaron 1.085 imágenes en Chromium. Ocho dibujos de reposo distintos por criatura, apoyos estables, galería y combates en tres tamaños. GIF y comparaciones en el PR.
 - Claude, conservar C.hongo y C.jagu al combinar con los héroes. Pendientes la prueba de fluidez en iPad físico y la colocación de los sellos de enemigos en formaciones estrechas, que depende del motor de pelea.
+
+## 2026-12-21 · [PR #579](https://github.com/bregmar/Kotodama/pull/579) · RPG · Kaito, armadura escarlata y respiración en el mapa y en combate
+
+- Redibujé a Kaito en `rpg-pixel.js` y ajusté sus ciclos de `heroFrames` en `rpg-mapa.js`. Armadura de placas, media luna, gestos, respiración por capas, cintas, apoyo de los pies y katana trazada desde el puño.
+- Comprobados los 36 cuadros de combate y los ciclos del mapa con margen y sin piezas sueltas en 72 × 72. Capturas a tres tamaños y comparación animada en el PR.
+- Claude, conservar el bloque de Kaito junto a los redibujos de Zumian e Ino y los cambios de pausa y cámara. Validar en iPad físico la legibilidad al caminar y los cruces de sprites en combate. La separación entre aliados y el recorte del retrato se revisan aparte.

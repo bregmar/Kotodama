@@ -396,13 +396,14 @@
     // la pierna contraria. Los fotogramas se preparan una sola vez.
     if (id === 'kaito') {
       const walk = Array.from({ length: 12 }, (_, i) => {
-        const ph = i * Math.PI / 6, step = Math.sin(ph);
-        return mk({ bob: -Math.round(1.5 * Math.cos(ph) ** 2), step, lean: 1,
-          arm: .95 + step * .42, sway: ph - .35 }, glow);
+        const ph = i * Math.PI / 6;
+        return mk({ an: 'walk', i, bob: -Math.round(1.5 * Math.sin(ph) ** 2), lean: 1, sway: ph - .35 }, glow);
       });
-      const idle = Array.from({ length: 8 }, (_, i) => mk({
-        bob: i >= 3 && i <= 5 ? 1 : 0, sway: i * Math.PI / 4, arm: .95
-      }, glow));
+      const respira = (i, face = 0) => mk({ an: 'idle', i, face, sway: i * Math.PI / 4 }, glow);
+      const ciclo = Array.from({ length: 8 }, (_, i) => respira(i));
+      // Dos respiraciones y un parpadeo. Solo hace falta pintar un cuadro más.
+      const idle = ciclo.concat(ciclo);
+      idle[13] = respira(5, 3);
       return (HERO[id] = { walk, idle });
     }
     const out = { walk: Array.from({ length: 8 }, (_, i) => { const ph = i / 8 * Math.PI * 2; return mk({ bob: Math.abs(Math.sin(ph)) > .7 ? -1 : 0, step: Math.sin(ph) * .9, lean: 1, arm: .9 + Math.sin(ph) * .4, sway: ph }, glow); }), idle: Array.from({ length: 4 }, (_, i) => mk({ bob: [0, 0, 1, 1][i], sway: i * 1.57 }, glow)) };
