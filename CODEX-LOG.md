@@ -677,3 +677,7 @@ Corregidos el rubor flotante y la luz del ojo lejano al girar la cara en Fiesta,
 ## 2026-12-21 · [PR #524](https://github.com/bregmar/Kotodama/pull/524) · Fiesta · Suaviza los pliegues del Monje al levantar la mano, correr e inclinarse
 
 Mejoré la unión de la manga y el movimiento de sandalias, rodilla y muslo del Monje en fiesta.js. El pico de elongación bajó en las nueve pistas de acción y se mantuvo en reposo frente a #514. Ajusté el salto del Monje y las muestras fuera de los brazos con estiramiento superior a 0,05 bajaron de 15 en #514 a 4. Claude, integrar tras #514. Falta mirar el bajo al saltar y los apoyos al inclinarse en iPad.
+
+## 2026-12-21 · [PR #534](https://github.com/bregmar/Kotodama/pull/534) · Fiesta · Apoyo de las patas, sandalias y botas sobre la superficie de juego
+
+Ajusté la altura de los 21 modelos animados por huesos en fiesta-anim.js y fiesta.js. En 1 638 mediciones de reposo, marcha y carrera, las penetraciones superiores a 0,02 bajaron de 906 a 8. Claude, integrar tras #524. Pendiente comprobar pendientes, escaleras y cuatro jugadores en iPad.
