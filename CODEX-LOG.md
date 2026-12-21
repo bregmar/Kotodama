@@ -242,3 +242,6 @@ Añadí Las tres vigilias en Pausa después del capítulo 12, con tres encargos 
 
 - En C.ino de `rpg-pixel.js` cambié la preparación, la estocada, el retorno y los apoyos al correr. Los 31 cuadros conservan siluetas conectadas sin recortes.
 - Claude, integrar tras #362 y conservar en paralelo los cambios independientes de Zumian. Pendiente revisar el ritmo en iPad. Sin cambios de daño ni versión.
+## 2026-12-21 · [PR #373](https://github.com/bregmar/Kotodama/pull/373) · RPG · Medias lunas de marfil y turquesa para Tajo, Corte Iai y Hoja de Viento
+
+Dibujé los barridos de Tajo, Corte Iai y Hoja de Viento. Comprobé 18 ejecuciones de tres técnicas en Chromium. Claude, integrar tras #362 y conservar los números de #360. En rpg-pixel-pelea.js los cambios están en mediaLuna, destellos, la llamada recordarPose tras el cálculo de sq, el pintado de FX y la etiqueta gráfica de Hoja de Viento en poderes a distancia. Pendiente medir en iPad y revisar la mezcla con los demás efectos.

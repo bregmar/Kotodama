@@ -159,25 +159,6 @@
     const sparks = (x, y, col, n = 12, sp = 2) => { for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), v = rnd(.4, 1) * sp; PT.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1, life: rnd(.25, .5), c: i % 3 ? col : '#ffffff', s: i % 4 ? 1 : 2, gr: .12 }); } };
     const dust = (x, y, dir, n = 4) => { for (let i = 0; i < n; i++) PT.push({ x: x + rnd(-2, 2), y: y - 1, vx: -dir * rnd(.2, .7), vy: -rnd(.1, .4), life: rnd(.3, .5), c: '#d8c0a0', s: 2, gr: 0, fade: 1 }); };
     const debris = (x, y, n = 30) => { for (let i = 0; i < n; i++) PT.push({ x: x + rnd(-14, 14), y, vx: rnd(-2.4, 2.4), vy: -rnd(1.5, 4.5), life: rnd(.6, 1.1), c: ['#8a6644', '#b08658', '#5a4030', '#cfb08a'][i % 4], s: i % 3 ? 2 : 3, gr: .16 }); };
-    // El aire va por delante del filo. Dos filamentos de distinta inercia se rompen al final.
-    const viento = (e, k) => {
-      if (!movimiento || k >= 1) return;
-      g.save();
-      for (let i = 0; i < 3; i++) {
-        const cabeza = Math.min(1, k * 1.9 + .08 - i * .11);
-        const cola = Math.max(0, k * 1.6 - .65 + i * .08);
-        g.fillStyle = i === 0 ? '#fffce2' : i === 1 ? '#8eefff' : e.col;
-        g.globalAlpha = (.86 - i * .16) * (1 - k * k);
-        for (let j = Math.ceil(cola * 96); j < cabeza * 96; j++) {
-          const t = j / 96, a = -2.15 + t * 3.55;
-          const r = e.r + 5 + i * 4 + k * 8;
-          const x = e.x + e.dir * Math.cos(a) * r;
-          const y = e.y + Math.sin(a) * r * .91;
-          g.fillRect(Math.round(x), Math.round(y), i === 0 && t > cola + .15 ? 2 : 1, 1);
-        }
-      }
-      g.restore();
-    };
     const estela = (e, k) => {
       if (!movimiento || k >= 1) return;
       const zarpa = ['claw', 'claws', 'stonepaw', 'fang', 'bite'].includes(e.tipo);
@@ -199,32 +180,102 @@
       }
       g.restore();
     };
-    // Dos frentes de aire siguen la punta. El segundo pasa más bajo y se disipa antes.
-    const ondaIai = (e, k) => {
-      if (!movimiento || k >= 1) return;
-      g.save();
-      g.translate(Math.round(e.x), Math.round(e.y));
-      g.scale(e.dir, 1);
-      for (let j = 0; j < 2; j++) {
-        const t = (k - j * .16) * 1.18;
-        if (t < 0 || t >= 1) continue;
-        const avance = 1 - (1 - t) ** 3;
-        const radio = Math.round((j ? 13 : 18) * (.5 + .5 * avance));
-        g.globalAlpha = Math.min(1, (1 - t) * 2);
-        for (let y = -radio; y <= radio; y++) {
-          const u = y / radio, arco = 1 - u * u;
-          const x = Math.round(-12 + 34 * avance + arco * 8 - u * 4);
-          const w = Math.ceil(arco * (1 - t) * 6);
-          g.fillStyle = j ? '#f26799' : '#3251bf';
-          g.fillRect(x - w, y + j * 4, w, 1);
-          g.fillStyle = j ? '#ffce76' : '#49eaf5';
-          g.fillRect(x - (w >> 1), y + j * 4, (w >> 1) + 1, 1);
-          g.fillStyle = '#fffcec';
-          g.fillRect(x, y + j * 4, 1, 1);
+    // La luz se abre desde la espada. Cada fila es una sección de dos parábolas
+    // que se tocan en los extremos, de modo que las puntas conservan un solo píxel.
+    const siluetas = new WeakMap();
+    let capaLuna;
+    const recordarPose = (u, f, x, y, mirror, sq) => {
+      let pose = siluetas.get(u);
+      if (!pose) { pose = {}; siluetas.set(u, pose); }
+      pose.cv = f.white; pose.x = x; pose.y = y; pose.mirror = mirror; pose.sq = sq;
+    };
+    const mediaLuna = (e, k) => {
+      if (k >= 1) return;
+      const viajera = e.k === 'blade', iai = e.k === 'iai';
+      const proyectil = viajera && e.y1 != null;
+      const tx = proyectil ? e.x1 : viajera ? e.x1 - 30 * e.dir : e.x;
+      const ty = proyectil ? e.y1 + 16 : e.y + (iai ? 20 : 18);
+      const x = Math.round(viajera ? e.x0 + (e.x1 - e.x0) * k : e.x);
+      const y = Math.round(proyectil ? e.y0 + (e.y1 - e.y0) * k : e.y + (iai ? 2 : 0));
+      const rival = e.dir < 0;
+      if (!capaLuna) {
+        const cv = document.createElement('canvas');
+        cv.width = 96; cv.height = 48;
+        capaLuna = cv.getContext('2d');
+        capaLuna.imageSmoothingEnabled = false;
+      }
+      const c = capaLuna;
+      c.clearRect(0, 0, 96, 48);
+      c.save();
+      c.translate(48, 24);
+      c.scale(e.dir, 1);
+      const fondo = rival ? '#7030c7' : '#135784';
+      const centro = rival ? '#c181ff' : '#22c7cb';
+      const luz = rival ? '#fbd6ff' : '#93ffeb';
+      const oro = rival ? '#ffa2c6' : '#ffbf50';
+      const radio = viajera ? (portrait ? 10 : 12) : iai ? 15 : e.r * .7;
+      const largo = viajera ? 40 : iai ? 49 : e.r * 2.1;
+      const va = movimiento ? Math.min(1, k * 2.1) : 1;
+      const avance = 1 - (1 - va) ** 4;
+      const fin = movimiento ? Math.max(0, (k - .54) / .46) : k;
+      const alto = Math.round(radio * (.42 + .58 * avance + .1 * fin));
+      const ancho = Math.round(largo * (.3 + .7 * avance));
+      const frente = Math.round(viajera ? 4 : -1 + ancho * .72 + 4 * fin);
+      const grosor = (iai || e.big ? 11 : 8) * (1 - fin);
+      for (let j = -alto; j <= alto; j++) {
+        const u = j / alto;
+        const forma = 1 - u * u;
+        const punta = frente - Math.round(ancho * u * u + (iai ? 5 : 2) * u);
+        const w = Math.round(grosor * forma);
+        // Solapar filas en las puntas evita escalones sueltos sin suavizar los píxeles.
+        const n = Math.max(1, Math.ceil((2 * ancho * Math.abs(u) + 5) / alto));
+        c.fillStyle = fondo; c.fillRect(punta - w - n - 1, j, w + n + 1, 1);
+        c.fillStyle = centro; c.fillRect(punta - w - n + 1, j, w + n, 1);
+        const brillo = Math.round(w * .68);
+        c.fillStyle = luz; c.fillRect(punta - brillo - n + 1, j, brillo + n, 1);
+        const filo = Math.round(w * .38);
+        c.fillStyle = '#fffde9'; c.fillRect(punta - filo - n + 1, j, filo + n, 1);
+        if (w > 2) {
+          c.fillStyle = oro; c.fillRect(punta - w - n, j, 2, 1);
         }
       }
+      if (movimiento) {
+        // Dos ecos abiertos, con arrastre distinto, dejan despejado el centro.
+        for (let i = 0; i < 2; i++) {
+          c.fillStyle = i ? oro : luz;
+          c.globalAlpha = (.95 - .25 * i) * (1 - fin);
+          for (let j = 0; j < 2 * alto; j++) {
+            const v = j / (2 * alto);
+            if (v < .22 + .63 * fin || v > .72 + .24 * avance) continue;
+            const u = i ? -v : v;
+            const px = frente - Math.round(ancho * u * u + (iai ? 5 : 2) * u + 9 + 7 * (1 - v) + fin * 6);
+            c.fillRect(px, Math.round(u * alto), Math.max(1, Math.round(2 + v * 2)), 1);
+          }
+        }
+      }
+      c.restore();
+      // Una sola superficie pequeña por pelea. Quitar el píxel del efecto donde
+      // ya pintamos otro personaje, respetando la postura y el espejo de ese cuadro.
+      c.save();
+      c.globalCompositeOperation = 'destination-out';
+      for (const u of U) {
+        const a = siluetas.get(u);
+        if (!a || u.fuga || (u.hp <= 0 && u.koT >= 1.2)) continue;
+        if (Math.abs(u.x - tx) <= 2 && Math.abs(u.y - ty) <= 1) continue;
+        const m = META(u);
+        c.save();
+        c.translate(48 + a.x - x, 24 + a.y - y);
+        c.scale((a.mirror ? -1 : 1) * (1 + a.sq * .55), 1 - a.sq);
+        c.drawImage(a.cv, -m.gx, -m.gy);
+        c.restore();
+      }
+      c.restore();
+      g.save();
+      g.globalAlpha *= 1 - fin * fin;
+      g.drawImage(c.canvas, x - 48, y - 24);
       g.restore();
     };
+
     // El segundo filo vuelve a encender la primera diagonal sobre el mismo rival.
     const cruzAcero = (e, k) => {
       if (k >= 1) return;
@@ -456,6 +507,12 @@
       const x = Math.round(foco.x - camX), y = Math.round(foco.y);
       g.save();
       g.globalAlpha = (1 - k) * .85;
+      // Conservar la cámara pero no superponer otra diagonal al corte.
+      if (!foco.jefe && (foco.luna || FX.some(e => e.k === 'slash' || e.k === 'iai' || e.k === 'blade'))) {
+        foco.luna = true;
+        g.restore();
+        return;
+      }
       // Destello diagonal con núcleo blanco. Al entrar un jefe, el arco sube desde el suelo.
       const radio = foco.jefe ? 42 : 34;
       for (let i = -radio; i <= radio; i++) {
@@ -509,6 +566,7 @@
         const x = Math.round(u.x + u.dx), y = Math.round(u.y + u.dy) + hop;
         g.save(); const mirror = u.side ? !u.flip : !!u.flip; if (mirror) { g.translate(x, 0); g.scale(-1, 1); g.translate(-x, 0); }
         const sq = movimiento ? clamp(u.sq || 0, -.09, .09) : 0; if (Math.abs(sq) > .015) { g.translate(x, y); g.scale(1 + sq * .55, 1 - sq); g.translate(-x, -y); }
+        if (FX.length) recordarPose(u, f, x, y, mirror, Math.abs(sq) > .015 ? sq : 0);
         if (u.trail) u.trail.forEach((tp, i) => { g.globalAlpha = .2 * (i + 1) / u.trail.length; g.drawImage(f.cv, Math.round(tp - META(u).gx), y - META(u).gy); });
         g.globalAlpha = u.hp <= 0 ? clamp(1.2 - (u.koT || 0), 0, 1) : 1;
         // La silueta distingue al actor incluso si se solapan dos compañeros.
@@ -572,16 +630,10 @@
       for (const b of BIG) { g.save(); if (b.k === 'sword') { const s = skySwordSpr(); g.globalAlpha = b.a == null ? 1 : b.a; g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha *= .25; g.drawImage(s, Math.round(b.x - s.width / 2) - 2, Math.round(b.y)); g.drawImage(s, Math.round(b.x - s.width / 2) + 2, Math.round(b.y)); g.restore(); g.drawImage(s, Math.round(b.x - s.width / 2), Math.round(b.y)); }
         else if (b.k === 'giant') { const fr = b.spr[b.anim]; const f = fr[Math.floor(T * (b.anim === 'run' ? 14 : 4)) % fr.length]; const img = tinted(f.cv, b.col, b.ta); const S = b.s; if (b.col === '#ff8a3a' && b.anim === 'run') { for (let i = 0; i < 3; i++) flame(b.x - (b.flip ? -1 : 1) * rnd(10, 60), b.y - rnd(4, 70), 'fire', 1, 1.6); if (Math.random() < .4) smoke(b.x - (b.flip ? -1 : 1) * 50, b.y - rnd(10, 50), 1); } g.globalAlpha = b.a == null ? .92 : b.a; const x = Math.round(b.x), y = Math.round(b.y); if (b.flip) { g.translate(x, 0); g.scale(-1, 1); g.translate(-x, 0); } g.drawImage(img, x - GX * S, y - GY * S, FW * S, FH * S); }
         g.restore(); }
-      for (const e of FX) { if (!e.guided) e.t += dt; const k = e.t / e.d; if (e.k === 'slash') { // tajo «smear»: media luna rellena, filo blanco por fuera, color por dentro, cola que se adelgaza y se apaga
-          viento(e, k);
-          const a0 = -1.9, a1 = 1.1, head = Math.min(1, k * 1.8), tail = Math.max(0, k * 1.8 - .75), fade = 1 - Math.max(0, k - .6) / .4; const R = e.r + 2, TH = (e.big ? 7 : 5.5) * fade; if (TH > .5) { const n = Math.ceil(R * 3.2);
-          for (let i = 0; i <= n; i++) { const t = i / n; if (t > head || t < tail) continue; const a = a0 + (a1 - a0) * t; const th = TH * Math.sin(Math.min(1, (t - tail) / Math.max(.01, head - tail)) * Math.PI * .95 + .05); const ca = Math.cos(a) * e.dir, sa = Math.sin(a);
-            for (let d = 0; d <= th; d += .7) { const rr = R - d; const c = d < 1.2 ? '#ffffff' : d < th * .6 ? e.col : hexA(e.col.length === 7 ? e.col : '#ffe9a0', .55); g.fillStyle = c; g.fillRect(Math.round(e.x + ca * rr), Math.round(e.y + sa * rr), 1, 1); } } } }
-        else if (e.k === 'iai') ondaIai(e, k);
+      for (const e of FX) { if (!e.guided) e.t += dt; const k = e.t / e.d; if (e.k === 'slash' || e.k === 'iai' || e.k === 'blade') mediaLuna(e, k);
         else if (e.k === 'aire') estela(e, k);
         else if (e.k === 'ring') { const r = e.r * (.3 + k * .9); g.fillStyle = e.col; g.globalAlpha = 1 - k; for (let a = 0; a < 6.28; a += 1 / r) { g.fillRect(Math.round(e.x + Math.cos(a) * r), Math.round(e.y + Math.sin(a) * r * .45), 2, 1); } g.globalAlpha = 1; }
         else if (e.k === 'spore') { const x = e.x0 + (e.x1 - e.x0) * k, y = e.y0 + (e.y1 - e.y0) * k - Math.sin(k * Math.PI) * 14; for (let i = 0; i < 9; i++) { const cc = Array.isArray(e.col) ? e.col : [e.col || '#9a5ae0', e.c2 || '#d8a8ff']; g.fillStyle = i % 2 ? cc[1] : cc[0]; g.fillRect(Math.round(x + Math.sin(T * 9 + i * 2) * 4), Math.round(y + Math.cos(T * 7 + i) * 3), 2, 2); } }
-        else if (e.k === 'blade') { const x = e.x0 + (e.x1 - e.x0) * k; for (let a = -1.1; a < 1.1; a += .06) { const r = 12; g.fillStyle = Math.abs(a) < .5 ? '#ffffff' : '#bfe8ff'; g.fillRect(Math.round(x + Math.cos(a) * r * e.dir), Math.round(e.y + Math.sin(a) * r * 1.3), 2, 2); } for (let i = 1; i < 5; i++) { g.fillStyle = 'rgba(190,232,255,.4)'; g.fillRect(Math.round(x - e.dir * i * 6), Math.round(e.y - 6 + i * 3), 3, 1); } }
         else if (e.k === 'xslash') { const L = e.L * Math.min(1, k * 3); for (const s of [1, -1]) for (let i = -L; i <= L; i++) { g.fillStyle = Math.abs(i) < L * .7 ? '#ffffff' : '#ffd27a'; const w = Math.max(1, Math.round((1 - Math.abs(i) / L) * 4 * (1 - k))); g.fillRect(Math.round(e.x + i), Math.round(e.y + i * s * .6), w, w); } } }
       for (const e of FX) if (FX2[e.k]) FX2[e.k](e, Math.min(1, e.t / e.d));
       for (let i = FX.length - 1; i >= 0; i--) if (FX[i].t >= FX[i].d) FX.splice(i, 1);
@@ -761,7 +813,7 @@
         const t0 = tg[0]; const col = CLS(a.id).col; const el = EL_OF[kind]; a.anim = 'wind'; if (el) charge(el, a.x + 10, a.y - 28); await sleep(200); const tm = await timing(t0, 'atk'); a.anim = 'cast'; SX.slash();
         if (el === 'thunder') { await sleep(120); for (const t of tg) { boltFx(t.x, t.y - 6); SX.hit(true); await sleep(60); } shake = Math.max(shake, .9); await sleep(160); }
         else if (el) { if (el === 'fire' || el === 'blue') noise(.35, .05, 600); await Promise.all(tg.map((t, i) => proj(el, a.x + 10, a.y - 28, t.x, t.y - 16, .38 + i * .06, { big: tm || pw.area === 'one', arc: el === 'steel' ? 3 : el === 'water' ? 16 : 10 }))); }
-        else { for (const t of tg) FX.push({ k: 'spore', x0: a.x + 10, y0: a.y - 28, x1: t.x, y1: t.y - 16, t: 0, d: .4, col, c2: '#ffffff' }); await sleep(400); }
+        else { for (const t of tg) FX.push({ k: kind === 'windblade' ? 'blade' : 'spore', dir: 1, x0: a.x + 10, y0: a.y - 28, x1: t.x, y1: t.y - 16, t: 0, d: .4, col, c2: '#ffffff' }); await sleep(400); }
         for (const t of tg) { hit(a, t, p, { tm }); if (!el) sparks(t.x, t.y - 16, col, 10, 1.4); await sleep(70); } await sleep(300); a.anim = 'idle'; return; }
       if (kind === 'spore') {
         const tg = alive(foe).filter(u => u.row === (front(foe)[0] || {}).row);
