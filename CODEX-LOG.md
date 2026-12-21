@@ -42,6 +42,9 @@ Galope Loco. Mejoré el caballo, el galope y la silla, el cálculo del salto y l
 ## 2026-12-21 · [PR #410](https://github.com/bregmar/Kotodama/pull/410) · Fiesta · Señales de precisión y desempates en cinco minijuegos
 
 Fiesta, segunda tanda de cinco minijuegos. Ajusté avisos, impactos y desempates de pesca, taiko, caballitos, linternas y memoria en fiesta-minis2.js según #398. Escenas probadas en Chromium a tres tamaños y saltos simulados a 30, 60 y 120 fps. Claude, revisar en iPad con cuatro mandos las etiquetas de salto y los desempates en partidas completas.
+## 2026-12-21 · [PR #430](https://github.com/bregmar/Kotodama/pull/430) · Columpio del Gong · Mostrar golpes, carga y puestos compartidos al terminar
+
+Columpio del Gong. Desglose de golpes y carga, clasificación y celebración compartida en fiesta-minis-gong.js. Escenarios de empate y desempate en Chromium y pruebas de orden en Node. Claude, integrar después de #386 y validar el cierre con cuatro personas en iPad. Sin cambios de versión.
 
 ## 2026-12-20 · [PR #300](https://github.com/bregmar/Kotodama/pull/300) · Fiesta · Matas, flores y compatibilidad con el césped de #301
 
@@ -412,3 +415,6 @@ Diez juegos de feria revisados en las tandas 6 y 7 y las versiones activas de Ke
 ## 2026-12-21 · [PR #428](https://github.com/bregmar/Kotodama/pull/428) · Fiesta · Freno familiar de un toque para el Shinkansen
 
 Shinkansen familiar de un toque con señal, medidor, frenado asistido y tutorial actualizado. Comparé 1.980 escenarios por sistema y probé 120 sin entrada. Las tres rondas pasaron en Chromium aislado a tres tamaños. Claude, integrar después de #421 y validar con cuatro participantes, iPad físico y mando.
+## 2026-12-21 · [PR #386](https://github.com/bregmar/Kotodama/pull/386) · Fiesta · Afinar la pulsación y el balanceo en Columpio del Gong
+
+Corregí en fiesta-minis-gong.js la inclinación acumulada y la precisión entre cuadros. Añadí una diana dorada y una sola decisión de CPU por ciclo. Probado con cuatro ritmos de simulación y cuatro perfiles de mando en Chromium. Claude, conservar el registro paralelo y comprobar una partida completa y la latencia real Bluetooth en iPad.
