@@ -167,3 +167,7 @@ Primer plano de técnicas y preferencias de combate todas, especiales y ninguna.
 ## 2026-12-21 · [PR #374](https://github.com/bregmar/Kotodama/pull/374) · RPG · Zumian baja la guardia, empuja con las palmas y planta el pie en el dohyō
 
 Seis poses de sumo, empuje y pisotón sin proyectil, probados en tres pantallas. Para Claude, integrar después de #368, conservar las poses de #372, las cifras de #360 y el arco de #373. Verificar el ritmo con mando en iPad.
+
+### Nota de integración para Claude · pruebas combinadas del PR #374
+
+En una copia temporal combiné los archivos de combate de #348 y #360 con #370, #372 y #373 sobre #374 (incluye #350, #354, #361, #362 y #368). Los scripts pasaron la revisión de sintaxis. En Chromium a 390 × 844 probé Empujón, Abrazo, Pisotón, Corte Iai, Hoja de Viento y la lanza de Ino con pulsación simulada a 804 ms. Todos regresaron a su posición. Con Ninguna, Espada del Cielo aplicó daño a los tres blancos sin vídeo ni franja de presentación. Conservar los efectos jugables y vincular con Opciones #371. Para Parchís, combinar #375 y #376 conservando ambas notas. Dos distribuciones de equipos y 80 partidas comprobadas en una copia temporal. Falta la prueba física de Safari, sonido, mandos, red y rendimiento sostenido.
