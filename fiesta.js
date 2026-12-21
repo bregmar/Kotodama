@@ -694,21 +694,82 @@ const mapPeek = async (i) => { const TH = T(), p = S.pl[i], marks = []; const vi
 const roundBox = (s) => { const TH = T(), g = new TH.BoxGeometry(s, s, s, 6, 6, 6), P = g.attributes.position, v = new TH.Vector3(); for (let k = 0; k < P.count; k++) { v.fromBufferAttribute(P, k); const n = v.clone().normalize().multiplyScalar(s * .72); v.lerp(n, .42); P.setXYZ(k, v.x, v.y, v.z); } g.computeVertexNormals(); return g; };
 let fsF = null; const C0 = { tone: (...a) => tone(...a) };
 const KNUM = (n) => { const d = '〇一二三四五六七八九'; if (n <= 10) return n === 10 ? '十' : d[n]; return (n >= 20 ? d[Math.floor(n / 10)] : '') + '十' + (n % 10 ? d[n % 10] : ''); };
-const stepTex = (n, col) => canvasTex(256, 256, (g) => { // Mario: números de pasos bonitos, estilo japonés (sello redondo, cifra con pincel y su kanji)
+const paintSteps = (g, n, col) => { // Mario: números de pasos bonitos, estilo japonés (sello redondo, cifra con pincel y su kanji)
+  g.clearRect(0,0,256,256);
   g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.arc(128, 136, 112, 0, 7); g.fill(); g.fillStyle = col; g.beginPath(); g.arc(128, 128, 112, 0, 7); g.fill();
   g.lineWidth = 10; g.strokeStyle = '#fff8e6'; g.stroke(); g.lineWidth = 4; g.strokeStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.arc(128, 128, 94, 0, 7); g.stroke();
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.font = `${n > 9 ? 116 : 140}px KotoDice, "Baloo 2", system-ui, sans-serif`;
   g.lineWidth = 18; g.strokeStyle = '#1a1a1a'; g.strokeText(String(n), 128, 112); g.fillStyle = '#fff'; g.fillText(String(n), 128, 112);
-  g.font = '900 40px "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif'; g.lineWidth = 8; g.strokeText(KNUM(n) + '歩', 128, 196); g.fillStyle = '#ffe27a'; g.fillText(KNUM(n) + '歩', 128, 196); });
-const stepBadge = (i, n, from) => { const TH = T(), p = S.pl[i], sp = new TH.Sprite(new TH.SpriteMaterial({ map: stepTex(n, COLS[i]), transparent: true, depthWrite: false, depthTest: false })); sp.renderOrder = 20; sp.userData.s = 1.5; sp.scale.setScalar(.01); S.st.s.add(sp);
-  // Mario (2026-12-17): los pasos que faltan van sobre la cabeza (si viene del dado, baja volando desde donde reventó)
-  const t0 = performance.now(), tgt = new TH.Vector3(), fol = () => { const o = p.obj; if (!o || !sp.parent) return; const h = o.userData.h || 1.3; tgt.copy(o.position); tgt.y += 1.05 * h + 1.05; const k = from ? Math.min(1, (performance.now() - t0) / 420) : 1; if (k < 1) sp.position.lerpVectors(from, tgt, 1 - Math.pow(1 - k, 3)); else sp.position.copy(tgt); };
-  fol(); S.st.upd.push(fol); sp.userData.n = n;
-  sp.userData.set = (m) => { if (!sp.parent || m === sp.userData.n) return; sp.userData.n = m; const old = new TH.Sprite(new TH.SpriteMaterial({ map: sp.material.map, transparent: true, depthWrite: false, depthTest: false })); old.renderOrder = 19; old.position.copy(sp.position); old.scale.copy(sp.scale); S.st.s.add(old);
-    S.st.tween(450, (k) => { old.position.y = sp.position.y - k * 1.1; old.material.opacity = 1 - k; old.scale.setScalar(sp.userData.s * (1 - .35 * k)); }).then(() => { S && S.st.s.remove(old); old.material.map !== sp.material.map && old.material.dispose(); });
-    sp.material.map = stepTex(m, COLS[i]); S.st.tween(320, (k) => sp.scale.setScalar(sp.userData.s * (.55 + .45 * eBack(k)))); };
-  sp.userData.off = async () => { if (!sp.parent) return; await S.st.tween(500, (k) => { sp.scale.setScalar(sp.userData.s * (1 - k)); sp.material.opacity = 1 - k; }); if (!S) return; S.st.s.remove(sp); const j = S.st.upd.indexOf(fol); if (j >= 0) S.st.upd.splice(j, 1); };
-  S.st.tween(380, (k) => sp.scale.setScalar(sp.userData.s * eBack(k))); return sp; };
+  g.font = '900 40px "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif'; g.lineWidth = 8; g.strokeText(KNUM(n) + '歩', 128, 196); g.fillStyle = '#ffe27a'; g.fillText(KNUM(n) + '歩', 128, 196);
+};
+const stepBadge = (i, n, from) => {
+  const TH = T(), { st, pts } = S, p = S.pl[i], tint = COLS[i];
+  const sprite = (map, order) => {
+    const s = new TH.Sprite(new TH.SpriteMaterial({ map, transparent:true, depthWrite:false, depthTest:false }));
+    s.renderOrder = order;
+    return s;
+  };
+  const sp = sprite(canvasTex(256,256,g=>paintSteps(g,n,tint)),20);
+  const pointer = sprite(canvasTex(128,128,g=>{
+    g.beginPath(); g.moveTo(64,12); g.lineTo(114,105); g.lineTo(64,85); g.lineTo(14,105); g.closePath();
+    g.lineJoin = 'round'; g.lineWidth = 19; g.strokeStyle = '#251634'; g.stroke();
+    g.lineWidth = 9; g.strokeStyle = '#fffaf0'; g.stroke();
+    const gold = g.createLinearGradient(0,15,0,100);
+    gold.addColorStop(0,'#fffeb9'); gold.addColorStop(.54,'#ffda38'); gold.addColorStop(1,'#f2891b');
+    g.fillStyle = gold; g.fill();
+  }),21);
+  // El pivote queda en el centro del sello. La punta gira fuera del número.
+  pointer.center.set(.5,-1.02); pointer.scale.setScalar(.42);
+  pointer.visible = false; sp.add(pointer); st.s.add(sp);
+  const data = sp.userData, start = performance.now(), target = new TH.Vector3();
+  const a = new TH.Vector3(), b = new TH.Vector3();
+  let origin, destination, pulse = -Infinity, closing = false;
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const follow = () => {
+    const o = p.obj;
+    if (!o || !sp.parent) return;
+    const now = performance.now(), h = o.userData.h || 1.3;
+    target.copy(o.position); target.y += 1.05*h + 1.05;
+    const k = from && !reduced ? Math.min(1,(now-start)/420) : 1;
+    if (k < 1) sp.position.lerpVectors(from,target,1-Math.pow(1-k,3));
+    else sp.position.copy(target);
+    if (!closing) {
+      const beat = reduced ? 0 : Math.sin(Math.PI*Math.min(1,(now-pulse)/210));
+      sp.scale.setScalar(1.5*(1+.07*beat)*(reduced ? 1 : eBack(Math.min(1,(now-start)/320))));
+    }
+    if (pointer.visible) {
+      // Proyectar los dos extremos evita invertir la flecha al girar la cámara,
+      // y mantiene el rumbo al pasar de largo junto a otro jugador.
+      a.copy(origin).project(st.cam); b.copy(destination).project(st.cam);
+      const dx = (b.x-a.x)*st.cam.aspect, dy = b.y-a.y;
+      if (Math.hypot(dx,dy) > 1e-5) pointer.material.rotation = Math.atan2(-dx,dy);
+    }
+  };
+  data.n = n;
+  data.point = (at,to) => {
+    origin = pts[at]; destination = pts[to];
+    pointer.visible = !!(origin && destination && !closing);
+  };
+  data.set = m => {
+    pointer.visible = false;
+    if (closing || m === data.n) return;
+    data.n = m; pulse = performance.now();
+    const tex = sp.material.map;
+    paintSteps(tex.image.getContext('2d'),m,tint);
+    tex.needsUpdate = true;
+  };
+  data.off = async () => {
+    if (closing) return;
+    closing = true; pointer.visible = false;
+    if (!reduced && sp.parent) await st.tween(220,k=>{ sp.material.opacity = 1-k; });
+    const j = st.upd.indexOf(follow);
+    if (j >= 0) st.upd.splice(j,1);
+    sp.removeFromParent();
+    for (const s of [sp,pointer]) { s.material.map.dispose(); s.material.dispose(); }
+  };
+  follow(); st.upd.push(follow);
+  return sp;
+};
 const DIE_Q = { 3: [0, 1, 0, 0], 4: [0, 1, 0, Math.PI], 1: [0, 1, 0, -Math.PI / 2], 6: [0, 1, 0, Math.PI / 2], 2: [1, 0, 0, Math.PI / 2], 5: [1, 0, 0, -Math.PI / 2] };
 const frontFace = (die) => { const v = S.st.cam.position.clone().sub(die.position).applyQuaternion(die.quaternion.clone().invert()), a = [Math.abs(v.x), Math.abs(v.y), Math.abs(v.z)], k = a.indexOf(Math.max(...a)); return [[1, 6], [2, 5], [3, 4]][k][[v.x, v.y, v.z][k] >= 0 ? 0 : 1]; }; // cara que mira a la cámara (orden de caras: +x 1, −x 6, +y 2, −y 5, +z 3, −z 4)
 const dieFace = (die, n) => { const TH = T(), d = new TH.Object3D(); d.position.copy(die.position); d.lookAt(S.st.cam.position); const [x, y, z, a] = DIE_Q[n]; return d.quaternion.clone().multiply(new TH.Quaternion().setFromAxisAngle(new TH.Vector3(x, y, z), a)); };
@@ -1212,8 +1273,11 @@ const enterBoard = async (i, more) => { const p = S.pl[i], L = S.lobby; p.out = 
 const walk = async (i, n, num) => {
   const p = S.pl[i]; S._w0 = 1; S._wPrev = null; if (num && num.userData.dice) { const dd = num.userData.dice; num.userData.dice = null; await diceAway(dd); } if (n > 0 && p.obj && p.obj.userData.act) await cloudOn(i);
   if (p.out) await enterBoard(i, n > 0); // primer dado: de la plataforma a la casilla de salida
+  if (!num && n > 0) num = stepBadge(i,n); // también en los avances extra por viento
   const J = G.FZ_JUICE; J && J.forkAhead(i, n); // flechas en el próximo cruce, visibles desde antes de llegar
-  for (let k = n; k > 0; k--) { const nx = await choose(i, p.pos, k); p.hist.push(p.pos); p.pos = nx; p.sx.steps++; await hopTo(i, p.pos, k === 1); stepFx(i, p.pos, n - k, k === 1); J && J.forkAhead(i, k - 1);
+  for (let k = n; k > 0; k--) { const nx = await choose(i, p.pos, k);
+    num?.userData.point?.(p.pos,nx);
+    p.hist.push(p.pos); p.pos = nx; p.sx.steps++; await hopTo(i, p.pos, k === 1); stepFx(i, p.pos, n - k, k === 1); J && J.forkAhead(i, k - 1);
     if (num && num.userData.set) { if (k > 1) num.userData.set(k - 1); else num.userData.off(); }
     if (G.FZ_HOJU && G.FZ_HOJU.at(S, p.pos, p)) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); try { await G.FZ_HOJU.awaken(i); } catch (e) { console.warn('hakuryu', e); } if (!S) return; if (rd && k > 1) await cloudOn(i); } // el dragón despierta (fiesta-hoju.js)
     const kind = S.nodes[p.pos].k; if (kind === 'shrine') { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await shrineStop(i); if (rd && k > 1 && S) await cloudOn(i); } else if (kind === 'senbei' && k > 1 && feedB()) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await G.FZ_NARA.stall(naA(), i, false); if (rd && S) await cloudOn(i); } else if (k > 1 && G.FZ_MECA && G.FZ_MECA.passes(S, p.pos)) { const rd = p.obj && p.obj.userData.ride; if (rd) await cloudOff(i); await G.FZ_MECA.pass(i, mecA(), p.pos); if (rd && S) await cloudOn(i); } else if (kind === 'shop' && k > 1 && human(i)) { if ((await ask(`<div class="tn-ask">${G.FZ_TIENDA ? G.FZ_TIENDA.lantern(0, '店') : ''}</div><h3>Pasas por la Tienda de Tanuki</h3>`, ['Seguir', 'Entrar'])) === 1) await shopStop(i); } }
@@ -1281,14 +1345,20 @@ const prizeSpace = async (i) => { const p = S.pl[i], IT = G.FZ_ITEMS; if (!G.FZ_
   if (p.items.length >= 3) { addF(i, IT[k].cost); await banner(`Tu bolsa está llena: te dan ${IT[k].cost} 🎉`, 1500); return; }
   p.items.push(k); act(p.obj, 'cheer', 2); hud(); await itemFx(i, k); };
 // remolino: una nubecita gris recoge al personaje y lo regresa casilla por casilla (pedido de Mario: antes flotaba hacia atrás)
-const revBack = async (i) => { const p = S.pl[i]; const back = Math.min(3, p.hist.length); await banner(`🌀 <b>¡Remolino!</b><small>Retrocedes ${back} casillas</small>`, 1200, 'bad'); const nube = back > 0 && p.obj && p.obj.userData.act; if (nube) { S._w0 = 1; S._wPrev = null; await cloudOn(i, 1); } for (let k = 0; k < back; k++) { p.pos = p.hist.pop(); S._wNx = p.hist.length ? p.hist[p.hist.length - 1] : null; await hopTo(i, p.pos, nube && k === back - 1); } S._wNx = null; if (S && p.obj && p.obj.userData.ride) await cloudOff(i); placeAll(); };
+const revBack = async (i) => { const p = S.pl[i]; const back = Math.min(3, p.hist.length); await banner(`🌀 <b>¡Remolino!</b><small>Retrocedes ${back} casillas</small>`, 1200, 'bad'); const nube = back > 0 && p.obj && p.obj.userData.act; if (nube) { S._w0 = 1; S._wPrev = null; await cloudOn(i, 1); }
+  const badge = back ? stepBadge(i,back) : null;
+  for (let k = 0; k < back; k++) {
+    const prev = p.hist.pop(); badge.userData.point(p.pos,prev); p.pos = prev; S._wNx = p.hist.length ? p.hist[p.hist.length - 1] : null; await hopTo(i, p.pos, nube && k === back - 1);
+    if (k+1 < back) badge.userData.set(back-k-1);
+  }
+  badge?.userData.off(); S._wNx = null; if (S && p.obj && p.obj.userData.ride) await cloudOff(i); placeAll(); };
 const turnOf = async (i) => {
   S.cur = i; S.who = i; S.miInfo = null; hud(); const p = S.pl[i]; focus(i); S.fastCpu = p.kind !== 'human' && !S.test && !(G.FZ_RITMO && G.FZ_RITMO.off());
   if (K.VOZ) setTimeout(() => S && K.VOZ.pl(p, 'turno'), 250); /* «My turn!», «Okay!»… con su voz (voces.js) */
   await banner(`<span class="dot" style="background:${COLS[i]}"></span> Turno de <b>${esc(p.name)}</b>`, 1000, 'nb');
   const nd = await useItem(i); if (!S) return;
   const { n, num } = await rollDice(i, nd);
-  await walk(i, n, num); if (num.userData.dice) { const dd = num.userData.dice; num.userData.dice = null; await diceAway(dd); } num.userData.off(); placeAll();
+  if (!S || !num) return; await walk(i, n, num); if (!S) return; if (num.userData.dice) { const dd = num.userData.dice; num.userData.dice = null; await diceAway(dd); } if (n <= 0) num.userData.off(); placeAll();
   await sealToll(i); if (!S) return;
   if (G.FZ_MECA && !S.forceTile) { await G.FZ_MECA.land(i, mecA()); if (!S) return; } // mecánica única del tablero (fiesta-mecanica.js)
   const t = S.forceTile || S.nodes[p.pos].k; await sleep(250); if (G.FZ_JUICE) { G.FZ_JUICE.label(t); await sleep(590); } // nombre de la casilla con brillo
