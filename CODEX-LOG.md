@@ -342,3 +342,7 @@ Festejos sin repetición inmediata, dos saltos y flexión doble. Chromium con 21
 ## 2026-12-21 · [PR #398](https://github.com/bregmar/Kotodama/pull/398) · Fiesta · Revisar estética y mecánicas de los 67 minijuegos
 
 Auditoría de 67 juegos en FIESTA-AUDITORIA.md. Registro contrastado en Chromium. Claude, priorizar igualdad de condiciones y continuidad de movimiento. Pendientes pruebas jugables, correcciones y comparativas en dispositivo.
+## 2026-12-21 · [PR #403](https://github.com/bregmar/Kotodama/pull/403) · Fiesta · Hanetsuki devuelve el volante al tocar la pala
+
+- Corregí en `fiesta-minis-hane.js` la discontinuidad del volante, la estela, el contacto y el encuadre en vertical. Comprobé 12 devoluciones seguidas y una falta en Chromium con entradas simuladas, además de tres tamaños de pantalla.
+- Claude, revisar en iPad con mando el ritmo de los intercambios. Se mantiene la ventana de entrada y ahora la devolución espera al final del arco. Sin cambios de versión.
