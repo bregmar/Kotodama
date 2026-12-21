@@ -66,3 +66,28 @@
 .rj-vow b { color: #ffe8a0; font-size: 14px; }
 .rj-vow small { color: #9deadc; font-size: 15px; }
 .rj-vow p { margin: 10px 0; }
+
+/* Preferencias del combate */
+.rj-options{z-index:9510}
+.rj-options .rj-panel{box-sizing:border-box;width:min(460px,94vw);max-height:94vh}
+.rj-options .rj-sub{color:#ffebba;opacity:1;font-size:16px}
+.rj-options [data-cine]{position:relative;padding:12px 12px 12px 50px}
+.rj-options [data-cine]::before{content:"";position:absolute;left:18px;top:calc(50% - 9px);width:14px;height:14px;border:2px solid #b191b3;border-radius:50%}
+.rj-options [aria-pressed=true]{background:linear-gradient(125deg,#55311b,#2b1625)}
+.rj-options [aria-pressed=true]::before{border-color:#ffd87c;background:#ffd87c;box-shadow:inset 0 0 0 3px #41210d,0 0 10px #ffbb5544}
+.rj-options [aria-pressed=true] b{color:#ffe38d}
+.rj-options [data-cine] small{opacity:.94;font-size:14px}
+.rj-options .rj-pref{margin:4px 0;color:#dbcced;text-align:center;font-size:13px}
+.rj-options .rj-ok{background:linear-gradient(#f9dc85,#dc982d);color:#30180b}
+@media(max-height:630px){
+ .rj-menu .rj-btns{overflow:auto;flex-shrink:1;min-height:115px;padding:5px;gap:6px}
+ .rj-menu .rj-item{padding:8px 12px}
+ .rj-menu .rj-logo{margin-top:0}
+ .rj-menu .rj-logo b{font-size:48px}
+ .rj-menu .rj-logo h1{font-size:22px}
+ .rj-options [data-cine]{padding-block:7px}
+}
+@media(max-height:520px) and (orientation:landscape){
+ .rj-menu{flex-direction:row;align-items:center;gap:15px;padding-block:12px}
+ .rj-menu .rj-btns{max-height:90vh;align-self:center}
+}

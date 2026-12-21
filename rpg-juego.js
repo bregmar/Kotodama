@@ -167,14 +167,75 @@
   // botón de menú sobre el mapa: equipo, encargos, equipo/armas, mundo, salir
   let mb = null, eatPad = 0;
   const menuBtn = (v) => { if (!v) { if (mb) mb.remove(); mb = null; return; } mb = document.createElement('button'); mb.className = 'rj-mbtn'; mb.setAttribute('aria-label', 'Menú'); mb.innerHTML = '<i></i><i></i><i></i><small>Menú</small>'; document.body.appendChild(mb); mb.onclick = () => pause(); };
+  // Preferencia del dispositivo. No se guarda en el perfil ni se reinicia
+  // al comenzar una partida. La historia sigue con sus propias escenas.
+  const cineKey = 'koto.rpg.cine';
+  const cineChoices = [
+    ['todas', 'Todas', 'Cada ataque de tus héroes y las escenas especiales.'],
+    ['especiales', 'Solo especiales', 'Combos, definitivos y entradas de jefes.'],
+    ['ninguna', 'Ninguna', 'Pasa directamente a la acción del combate.']
+  ];
+  const cineMode = () => {
+    if (K.rpgPx.modoCine) return K.rpgPx.modoCine();
+    try {
+      const mode = localStorage.getItem(cineKey);
+      if (cineChoices.some(([id]) => id === mode)) return mode;
+      return localStorage.kRpgCine === '0' ? 'ninguna' : 'todas';
+    } catch (_) { return 'todas'; }
+  };
+  const cineLabel = () => {
+    const mode = cineMode();
+    return 'Cinemáticas · ' + cineChoices.find(([id]) => id === mode)[1];
+  };
+  const options = opener => {
+    const dialog = document.createElement('div');
+    dialog.className = 'rj-root rj-pause rj-options';
+    const parent = opener.closest('.rj-root');
+    parent.inert = true;
+    dialog.innerHTML = `<div class="rj-panel" role="dialog" aria-modal="true" aria-labelledby="rj-cine-heading">
+      <h3>Opciones</h3><p class="rj-sub" id="rj-cine-heading">Cinemáticas de combate</p>
+      ${cineChoices.map(([id, title, detail]) => `<button class="rj-item" data-cine="${id}">
+        <b>${title}</b><small>${detail}</small></button>`).join('')}
+      <p class="rj-pref" role="status">Se guarda en este dispositivo.</p>
+      <button class="rj-item rj-ok"><b>Volver</b></button></div>`;
+    document.body.appendChild(dialog);
+    const mark = () => {
+      const mode = cineMode();
+      dialog.querySelectorAll('[data-cine]').forEach(button => {
+        button.setAttribute('aria-pressed', String(button.dataset.cine === mode));
+      });
+    };
+    const back = () => {
+      dialog.remove(); parent.inert = false;
+      opener.querySelector('small').textContent = cineLabel();
+      opener.focus();
+    };
+    mark(); dialog.querySelector('[aria-pressed=true]').focus();
+    dialog.onkeydown = e => { if (e.key === 'Escape') { e.preventDefault(); back(); } };
+    dialog.onclick = e => {
+      const button = e.target.closest('button');
+      if (!button) return;
+      sfx();
+      if (!button.dataset.cine) return back();
+      const status = dialog.querySelector('.rj-pref');
+      try {
+        localStorage.setItem(cineKey, button.dataset.cine);
+        status.textContent = 'Guardado en este dispositivo.';
+      } catch (_) { status.textContent = 'No se pudo guardar en este dispositivo.'; }
+      mark();
+    };
+  };
+
   const pause = async () => { eatPad = performance.now() + 300; /* el + que abrió la pausa no debe tocar también «Equipo de pelea» */ const dbg = K.rpgMapa && K.rpgMapa._dbg; if (dbg) dbg.busy = 1; if (mb) mb.style.display = 'none'; padMode = 'menu';
     const ov = document.createElement('div'); ov.className = 'rj-root rj-pause'; document.body.appendChild(ov);
     const M = K.rpgM; const items = [['team', 'Equipo de pelea', 'Elige a los 3 que pelean'], M && M.gear && ['gear', 'Armas y armaduras', 'Equipa a cada héroe'], M && M.journal && ['journal', 'Encargos', 'Misiones que tienes'], M && M.world && ['world', 'Mundo', 'Lo que falta por completar'], ['modo', 'Modo: ' + (S.mode === 'idioma' ? 'Idioma' : 'Solo jugar'), 'Cambia entre aprender y solo jugar'], ['back', 'Seguir jugando', 'Vuelve al mapa'], ['exit', 'Guardar y salir', 'Vuelve a la portada']].filter(Boolean);
+    items.splice(items.length - 2, 0, ['options', 'Opciones', '']);
     if (S.ch >= 12) items.splice(1, 0, ['vigils', 'Las tres vigilias', 'Epílogo · Retos de jefes · Nv. 41 a 49']);
-    const draw = () => { ov.innerHTML = `<div class="rj-panel"><h3>Pausa</h3><p class="rj-sub">Capítulo ${Math.min(12, S.ch + 1)} de 12</p>${items.map(([k, n, d]) => `<button class="rj-item" data-k="${k}"><b>${esc(k === 'modo' ? 'Modo: ' + (S.mode === 'idioma' ? 'Idioma' : 'Solo jugar') : n)}</b><small>${esc(d)}</small></button>`).join('')}</div>`; sfx(); const f = ov.querySelector('.rj-item'); f && f.focus(); };
+    const draw = () => { ov.innerHTML = `<div class="rj-panel"><h3>Pausa</h3><p class="rj-sub">Capítulo ${Math.min(12, S.ch + 1)} de 12</p>${items.map(([k, n, d]) => `<button class="rj-item" data-k="${k}"><b>${esc(k === 'modo' ? 'Modo: ' + (S.mode === 'idioma' ? 'Idioma' : 'Solo jugar') : n)}</b><small>${esc(k === 'options' ? cineLabel() : d)}</small></button>`).join('')}</div>`; sfx(); const f = ov.querySelector('.rj-item'); f && f.focus(); };
     draw();
     await new Promise(res => { ov.onclick = async (e) => { const b = e.target.closest('[data-k]'); if (!b) return; sfx(); const k = b.dataset.k;
       if (k === 'back') return res(); if (k === 'exit') { res(); ov.remove(); if (mb) mb.style.display = ''; if (dbg) dbg.busy = 0; const x = document.querySelector('.pm-exit'); x && x.click(); return; }
+      if (k === 'options') return options(b);
       if (k === 'vigils') {
         ov.style.visibility = 'hidden';
         try { await vigilMenu(); } catch (x) { console.warn('Vigilias', x); }
@@ -214,11 +275,13 @@
       <div class="rj-btns">${nuevo ? '' : `<button class="rj-item rj-big" data-k="seguir"><b>Continuar</b><small>${esc(lugar)}</small></button>`}
       <button class="rj-item ${nuevo ? 'rj-big' : ''}" data-k="nueva"><b>${nuevo ? 'Empezar la aventura' : 'Partida nueva'}</b><small>${nuevo ? 'El monje empieza a contar' : 'Borra esta partida'}</small></button>
       <button class="rj-item" data-k="modo"><b>Modo: ${s.mode === 'idioma' ? 'Idioma' : 'Solo jugar'}</b><small>${s.mode === 'idioma' ? 'Preguntas de idioma para cargar el poder' : 'Sin preguntas, solo aventura'}</small></button>
+      <button class="rj-item" data-k="options"><b>Opciones</b><small>${cineLabel()}</small></button>
       <button class="rj-item" data-k="salir"><b>Salir</b><small>Volver al Inicio</small></button></div>`;
     const f = box.querySelector('.rj-item'); f && f.focus(); };
 
   const act = async (k) => { sfx();
     if (k === 'salir') return close();
+    if (k === 'options') return options(root.querySelector('[data-k="options"]'));
     if (k === 'modo') { S.mode = S.mode === 'idioma' ? 'jugar' : 'idioma'; save(); return portada(); }
     if (k === 'nueva') { const nuevo = !S.pxv || (!S.ch && !S.mapa.visto); if (!nuevo && !(await card('<div class="rj-cap"><h2>¿Partida nueva?</h2><p>Se borra la aventura de este perfil: capítulos, héroes, equipo y mapa.</p></div>', 'Sí, empezar de nuevo', 'No'))) return;
       const mode = S.mode; P.rpg = { mode, pxv: 1, reset: Date.now() }; S = st(); /* reset: la sincronización respeta la partida nueva (mergeP0 en core2.js) */ save(); await playChapter(0); }
@@ -233,7 +296,7 @@
     root = document.createElement('div'); root.className = 'rj-root rj-title'; root.innerHTML = '<canvas class="rj-cv"></canvas><div class="rj-menu"></div>'; document.body.appendChild(root); cv = root.querySelector('canvas');
     titleArt(); portada(); root.onclick = (e) => { const b = e.target.closest('.rj-menu [data-k]'); if (b) act(b.dataset.k); };
     addEventListener('keydown', key); emit('abrir', {}); };
-  const close = () => { if (!open_) return; open_ = false; cancelAnimationFrame(raf); if (cv && cv._fit) removeEventListener('resize', cv._fit); removeEventListener('keydown', key); if (root) root.remove(); root = null; menuBtn(false); document.body.classList.remove('kx-game', 'rj-on'); K.rpgOn = false; K.inLesson = false; save(); emit('cerrar', {}); try { K.MUS && K.MUS.zona(null); } catch (e) { } if (K.toHome) K.toHome(); };
+  const close = () => { if (!open_) return; document.querySelector('.rj-options')?.remove(); open_ = false; cancelAnimationFrame(raf); if (cv && cv._fit) removeEventListener('resize', cv._fit); removeEventListener('keydown', key); if (root) root.remove(); root = null; menuBtn(false); document.body.classList.remove('kx-game', 'rj-on'); K.rpgOn = false; K.inLesson = false; save(); emit('cerrar', {}); try { K.MUS && K.MUS.zona(null); } catch (e) { } if (K.toHome) K.toHome(); };
   const key = (e) => { if (padMode !== 'menu') return; const items = [...document.querySelectorAll('.rj-root:last-of-type .rj-item, .rj-root:last-of-type .rj-hero:not([disabled])')].filter(b => b.offsetParent); if (!items.length) return; const i = items.indexOf(document.activeElement);
     if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { (items[(i + 1) % items.length]).focus(); e.preventDefault(); } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { (items[(i - 1 + items.length) % items.length]).focus(); e.preventDefault(); } };
 
