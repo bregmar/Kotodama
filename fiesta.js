@@ -741,7 +741,9 @@ const pjMon = async (k, h) => {
     until = performance.now() + 1000 * dur;
   };
   g.userData.mood = (n, secs) => { if (K.VOZ) K.VOZ.mood(k, n, g); return CA && CA.set(n, secs); }; /* voz propia del personaje (voces.js) */ // gesto de la cara: happy, win, sad, cry, angry, hurt, dizzy, wow, focus, effort, smile, sleep
-  m.traverse(o => { if (o.isSkinnedMesh || o.isMesh) o.onBeforeRender = () => { if (!A.seen || !MIX.has(A)) mixOn(A); A.seen = performance.now(); }; });
+  // Es suficiente con observar el cuerpo. Las piezas de la cara ya tienen
+  // su propio cálculo de visibilidad según la cámara en onBeforeRender.
+  m.traverse(o => { if ((o.isSkinnedMesh || o.isMesh) && !o.userData.cara) o.onBeforeRender = () => { if (!A.seen || !MIX.has(A)) mixOn(A); A.seen = performance.now(); }; });
   go('idle', 0, Math.random() * 3); mixer.update(0); relax(rest, ranges.get(acts.idle)); return g;
 };
 const act = (o, n, secs) => o && o.userData && o.userData.act && o.userData.act(n, secs);
