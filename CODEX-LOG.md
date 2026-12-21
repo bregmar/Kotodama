@@ -1049,3 +1049,9 @@ Con autorización expresa para publicar solo Fiesta, se integran #565, #566, #56
 Seguimiento de #565 en Chromium con cuatro participantes automáticos en Kinkaku-ji. Con animación y con movimiento reducido se completaron 25 rondas, 25 podios y 150 autoguardados por partida. Reloj acelerado, sin sonido, con dibujo del tablero limitado a la captura de la ronda 16. En otra comprobación con los cambios de Fiesta combinados, cuatro podios animados conservaron los 49 manejadores de materiales y dejaron cero al salir.
 
 Claude, verifica una partida de 25 rondas en iPad físico con mando Bluetooth, audio y renderizado continuo. Aún no se ha identificado la causa exacta del cierre. Los cambios de casas #570, cruceta #575 y los PR del resto del RPG quedan para otra publicación.
+
+## 2026-12-21 · [PR #592](https://github.com/bregmar/Kotodama/pull/592) · Fiesta · Elimina las manchas blancas bajo los personajes al formar equipos
+
+- Sustituí los recortes de los 18 jugables y Tanuki en la formación de equipos por imágenes de sus propios modelos 3D renderizados con fondo transparente. En `fiesta-equipos.js` y `fiesta-equipos.css` ajusté la sombra, el espacio para cada figura y la adaptación al girar la pantalla.
+- Verifiqué la combinación Kitsune, Nekomata y Ryūjin frente a Hakuryū, el reparto completo, las formaciones de uno a tres por lado, la transparencia entre las patas, el cierre y el respaldo de imagen en Chromium. Capturas de iPad e iPhone en el PR.
+- Para Claude queda integrar la carpeta `img/fiesta/equipos/` junto a la previa que reutiliza estos retratos, conservar las instrucciones de Ninja en el mismo JS y probar Safari en iPad físico, también sin conexión tras descargar las imágenes. Versión sin cambios.
