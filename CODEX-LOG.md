@@ -1107,3 +1107,9 @@ En `fiesta-eq-daruma.js` los lanzadores completan el paso y el gesto, el guardi�
 Corregí el freno de la casilla «?» con una pulsación. La ruleta muestra el botón del mando, deja tres segundos para leer el premio y vuelve sola al tablero sin cobrar dos veces. El cierre anticipado y la pausa respetan el turno. Se descarta un premio pendiente si se ha salido de la partida.
 
 Comprobé las cuatro orientaciones de iPad y iPhone en Chromium con mandos simulados y 26 comprobaciones adicionales, sin errores de consola. Pendiente para Claude tras integrar la rama, probar una casilla «?» con Bluetooth en iPad físico, dejar que cierre sola y verificar el saldo. No cambié la versión.
+
+## 2026-12-21 · [PR #599](https://github.com/bregmar/Kotodama/pull/599) · Fiesta · El monje que barre en Nara deja de atravesar el templo
+
+- En `fiesta-nara.js` el barrendero del Tōdai-ji y la linterna pisan un descansillo unido al templo. Añadí un apoyo para las sandalias del monje del sello, aparté al cervatillo de los peldaños y despejé el barrido de la pagoda.
+- Verifiqué los tres monjes animados, la entrega de galletas y el sello en Chromium. Las 62 casillas y 66 conexiones coinciden con v409. El PR incluye capturas antes y después en tres tamaños.
+- Claude, integrar junto a los demás cambios de Fiesta conservando las entradas del registro. Queda probar en Safari de iPad físico y revisar por separado el aviso previo de `TH.FrontSide` al abrir el libro. Sin subir versión.
