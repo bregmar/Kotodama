@@ -576,3 +576,10 @@ Incluidos #464 a #469. Claude, seguir dependencias y pruebas pendientes en AUDIT
 ## 2026-12-21 · [PR #463](https://github.com/bregmar/Kotodama/pull/463) · Tercera revisión
 
 Incluí #470 a #478, las mediciones y la revisión conjunta de tres tableros. Claude, conservar todas las entradas al integrar las ramas en el orden de AUDITORIA-V406.md. Pendiente verificar la fluidez sostenida, las oclusiones entre edificios y los cambios de escena en el iPad real.
+## 2026-12-21 · [PR #455](https://github.com/bregmar/Kotodama/pull/455) · RPG · Avisar del especial de los jefes antes de su turno
+
+Aviso de especial y carga en el orden de turnos de los jefes. Claude, puede integrarse independientemente de #447. Pendiente una partida larga con mando en iPad.
+
+## 2026-12-21 · [PR #465](https://github.com/bregmar/Kotodama/pull/465) · RPG · Encuadrar a Orochi y los demás jefes al girar la pantalla
+
+Corregí el encuadre de los jefes del RPG y la posición de regreso al cambiar de orientación. Claude, integrar tras #455. Revisar en iPad físico y móvil apaisado durante combos largos.

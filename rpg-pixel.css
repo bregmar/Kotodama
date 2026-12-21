@@ -80,7 +80,7 @@
 @keyframes pxSum{0%{opacity:0;transform:scale(1.4)}12%{opacity:1;transform:scale(1)}75%{opacity:1}100%{opacity:0}}
 .px-flash{position:absolute;inset:0;opacity:0;pointer-events:none}.px-flash.on{animation:pxFl .35s steps(4) forwards}
 @keyframes pxFl{0%{opacity:.95}100%{opacity:0}}
-@media (orientation:portrait){.px-pad{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 120px)}.px-kiz{top:calc(max(14px,env(safe-area-inset-top)) + 46px)}.px-kiz span{width:100px}.px-sum i{font-size:44px}.px-sum b{font-size:20px}}
+@media (orientation:portrait){.px-pad{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 120px)}.px-kiz{top:calc(max(14px,env(safe-area-inset-top)) + 55px)}.px-kiz span{width:100px}.px-sum i{font-size:44px}.px-sum b{font-size:20px}}
 /* ---- experiencia ---- */
 .px-res{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,92vw);padding:16px 18px;pointer-events:auto;background:linear-gradient(#2a1d44f4,#170f2af4);border:3px solid #f1d58a;box-shadow:0 0 0 3px #1a0f22,inset 0 0 0 2px #6b4a8a,0 8px 0 3px #0008;animation:pxBan .4s steps(4)}
 .px-res h3{margin:0 0 10px;font-size:14px;letter-spacing:.2em;text-transform:uppercase;color:#f1d58a;text-align:center}
@@ -168,3 +168,16 @@
 @keyframes pxEnfoque{from{transform:translateX(-12%)}to{transform:translateX(4%)}}
 @keyframes pxFilo{from{transform:translateX(-60%)}to{transform:translateX(70%)}}
 @media(prefers-reduced-motion:reduce){.px-corte,.px-corte canvas{animation:none}.px-corte::after{display:none}}
+
+/* El aviso cabe en el panel de turnos incluso con Kizuna en vertical. */
+.px-turn .px-carga small,.px-turn .px-aturdido small{font-size:clamp(9px,2.6vw,11px);letter-spacing:.025em;white-space:nowrap}
+.px-turn div.px-carga{background:linear-gradient(115deg,#371b46,#682853)}
+.px-turn .px-carga strong::before{content:"";display:inline-block;width:9px;height:11px;margin-right:6px;background:linear-gradient(115deg,#ffefb8 0 40%,#ffad56 40% 70%,#e46149 70%);clip-path:polygon(50% 0,100% 43%,50% 100%,0 43%)}
+.px-turn div.px-peligro{background:linear-gradient(#a6374d,#591333);box-shadow:inset 0 0 0 2px #ff9f61}
+.px-turn .px-peligro strong{color:#fff0ce}
+.px-turn .px-peligro small{color:#fff7c5;font-weight:900}
+.px-turn .px-aturdido strong{color:#d8c9ff}
+@media(prefers-reduced-motion:no-preference){
+  .px-turn .px-peligro strong::before{animation:pxAlerta .7s ease-in-out 2 alternate}
+}
+@keyframes pxAlerta{to{transform:translateY(-2px);filter:brightness(1.6)}}
