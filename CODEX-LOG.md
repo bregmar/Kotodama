@@ -727,3 +727,10 @@ Sincronización de salida de Infla-ruma, Trepa-Daruma y Un, Dos, ¡Buda! y corre
 
 - En `fiesta-minis.js` protegí el espacio del reloj y los límites de cada cuadrante. Agrupé las mediciones de todas las etiquetas antes de colocarlas. Las reglas y los tiempos del juego quedan intactos.
 - Chromium con cuatro CPU en ¡Gooong! y Columpio del Gong, más 2.000 posiciones sintéticas por versión en cinco tamaños. Para Claude, integrar tras #496 y conservar los cambios independientes de Buda. Pendiente probar en iPad físico al girar la pantalla y con cuatro mandos.
+## 2026-12-21 · [PR #501](https://github.com/bregmar/Kotodama/pull/501) · Fiesta · Gran Sumo con empuje dirigido, ataques anunciados y más tiempo para reaccionar
+
+Simplifiqué el sumo de Fiesta, ajusté respuesta, cámara y aviso de CPU. Claude, conservar el reloj de #481 en games.css. Pendiente confirmar sensaciones al jugar en familia y con mandos reales.
+
+## 2026-12-21 · [PR #520](https://github.com/bregmar/Kotodama/pull/520) · Fiesta · Guías de juego que coinciden con la acción y con el mando
+
+Ajusté los pasos y la ayuda por dispositivo en fiesta-como.js. Claude, integrar tras #501 y con #517, Buda y la tanda de Cometa. Se probaron 370 guías. Queda renovar los vídeos con cambios visuales y probar los mandos físicos.

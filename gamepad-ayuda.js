@@ -87,7 +87,7 @@ ${[['U', 30, 12, 0], ['D', 30, 48, 180], ['L', 12, 30, 270], ['R', 48, 30, 90]].
     'g:caballitos': { a: 'Alterna izquierda y derecha (o L y R) para galopar', b: ['Salta las vallas'] },
     'g:buda': { b: ['Camina (mientras tiene los ojos cerrados)', 'Frena'], p: ['R', 'L'], o: [1, 0] }, // en pantalla: ✋ frena a la izquierda, 🏃 camina a la derecha
     'g:incienso': { s: 'Sigue el humo', b: ['Salta (en el aire: aplasta)', 'Pega'], p: ['U', 'D'] },
-    'g:sumo': { s: 'Muévete', b: ['Embiste (mantén = carga)', 'Esquiva'], p: ['U', 'D'] },
+    'g:sumo': { s: 'Muévete', b: ['Empuja (mantén y suelta)', 'Esquiva'], p: ['U', 'D'] },
     'g:matcha': { b: ['Toca'], a: 'Bate' },
     'g:omikuji': { b: ['Atrapa solo el 大吉'] },
     'g:ojos': { s: 'Mueve el pincel (también la cruceta)', b: ['Mantén para pintar'] },

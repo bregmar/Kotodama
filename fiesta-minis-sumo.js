@@ -146,10 +146,10 @@ const gyoji = () => {
 
 // controles: palanca + botón de empuje en la esquina de cada jugador
 const pads = (players, onStick, onPush, onDodge) => {
-  const C = X(), $ = (s, el) => el.querySelector(s), box = document.createElement('div'); box.className = 'fz-pads'; const hs = players.map((p, i) => i).filter(i => players[i].kind === 'human');
+  const C = X(), $ = (s, el) => el.querySelector(s), box = document.createElement('div'); box.className = 'fz-pads fz-sumo'; const hs = players.map((p, i) => i).filter(i => players[i].kind === 'human');
   const cs = [['l', 'b'], ['r', 'b'], ['l', 't'], ['r', 't']]; const btns = {}, dbtns = {};
   hs.forEach((i, k) => { const [x, y] = cs[k]; const el = document.createElement('div'); el.className = `fz-spad ${x} ${y}`; el.style.setProperty('--c', C.COLS[i]);
-    el.innerHTML = `<div class="fz-pad stick"><div class="knob"><img src="${C.img(players[i].c)}" alt=""></div></div><div class="fz-sbtns"><button class="fz-spush"><b>💥</b><small>Mantén = más fuerte</small></button><button class="fz-sdodge"><b>🌀</b><small>Esquiva</small></button></div>`; box.appendChild(el);
+    el.innerHTML = `<div class="fz-pad stick"><div class="knob"><img src="${C.img(players[i].c)}" alt=""></div></div><div class="fz-sbtns"><button class="fz-spush"><b style="font-size:15px">Empuja</b><small>Mantén y suelta</small></button><button class="fz-sdodge"><b style="font-size:12px">Esquiva</b></button></div>`; box.appendChild(el);
     const st = $('.stick', el), knob = $('.knob', el); let id = null, c0 = null; const RR = 46;
     st.addEventListener('pointerdown', (e) => { if (id != null && id !== e.pointerId) return; e.preventDefault(); id = e.pointerId; try { st.setPointerCapture(id); } catch (_) { } const r = st.getBoundingClientRect(); c0 = [r.left + r.width / 2, r.top + r.height / 2]; knob.classList.add('on'); st.classList.add('on'); mv(e); });
     const mv = (e) => { if (e.pointerId !== id || !c0) return; let dx = e.clientX - c0[0], dy = e.clientY - c0[1]; const l = Math.hypot(dx, dy); if (l > RR) { dx *= RR / l; dy *= RR / l; } knob.style.transform = `translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px)`; const m = Math.min(1, l / RR), k = m < .1 ? 0 : (m - .1) / .9 / (m || 1); onStick(i, dx / RR * k, dy / RR * k); };
@@ -163,7 +163,9 @@ const pads = (players, onStick, onPush, onDodge) => {
   const keys = {}; const kd = (e) => { keys[e.key] = e.type === 'keydown'; if (!e.repeat) { const dn = e.type === 'keydown' ? 1 : 0; if (e.key === ' ' && hs[0] != null) onPush(hs[0], dn); if (e.key === 'Enter' && hs[1] != null) onPush(hs[1], dn); if (dn && e.key === 'Shift' && hs[0] != null) onDodge(hs[0]); if (dn && e.key === 'q' && hs[1] != null) onDodge(hs[1]); }
     const ax = (a, b) => (keys[b] ? 1 : 0) - (keys[a] ? 1 : 0); if (hs[0] != null) onStick(hs[0], ax('ArrowLeft', 'ArrowRight'), ax('ArrowUp', 'ArrowDown')); if (hs[1] != null) onStick(hs[1], ax('a', 'd'), ax('w', 's')); };
   addEventListener('keydown', kd); addEventListener('keyup', kd); document.getElementById('fzov').appendChild(box);
-  return { cd: (i, k, ch, dk) => { const b = btns[i]; if (b) { b.style.setProperty('--cd', Math.round(k * 360) + 'deg'); b.classList.toggle('wait', k < 1); b.style.setProperty('--ch', (ch || 0).toFixed(2)); b.classList.toggle('chg', (ch || 0) > .05); b.classList.toggle('full', (ch || 0) >= 1); }
+  return { cd: (i, k, ch, dk) => { const b = btns[i]; if (b) { b.style.setProperty('--cd', Math.round(k * 360) + 'deg'); b.classList.toggle('wait', k < 1); b.style.setProperty('--ch', (ch || 0).toFixed(2)); b.classList.toggle('chg', (ch || 0) > .05); b.classList.toggle('full', (ch || 0) >= 1);
+      const hint = b.querySelector('small'), msg = k < 1 ? 'Recargando' : ch >= 1 ? '¡Suelta!' : ch > .05 ? 'Cargando' : 'Mantén y suelta';
+      if (hint.textContent !== msg) hint.textContent = msg; }
       const d = dbtns[i]; if (d) { d.style.setProperty('--cd', Math.round((dk == null ? 1 : dk) * 360) + 'deg'); d.classList.toggle('wait', dk != null && dk < 1); } }, off: () => { box.remove(); removeEventListener('keydown', kd); removeEventListener('keyup', kd); const w = box._wl || []; for (let k = 0; k < w.length; k += 2) { removeEventListener('pointermove', w[k]); removeEventListener('pointerup', w[k + 1]); } } };
 };
 
@@ -175,7 +177,7 @@ const throwSalt = (st, from, to) => { const TH = T(); for (let k = 0; k < 34; k+
 const dust = (st, at, n = 14, s = 1) => st.burst(at.clone().setY(TOP + .1), ['#e6cd98', '#fff3d6', '#c9a46a'], n, { spd: 2.6 * s, size: .5 * s, g: 3, up: .5, life: 650 });
 
 // ===================== ¡Hakkeyoi! Gran Sumo =====================
-MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '🤼', d: 'Combates de sumo en un dohyō de verdad. Muévete con la palanca. 💥 embiste; mantenlo apretado para cargar una embestida más fuerte, y si lo tocas justo cuando se recarga sale ✨ perfecta. 🌀 esquiva de lado: si el otro te embiste, ¡se va de largo! En la orilla empuja hacia el centro para aguantar. Cuando aparezca el arco verde a tus pies, embiste para voltear al rival con un Utchari. 3 combates: ¡el que gane más será Yokozuna!', how: () => '🕹️ Muévete · 💥 Embiste (mantén = carga) · 🌀 Esquiva',
+MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '🤼', d: 'Saca a los demás del círculo. Pulsa Empuja para ir hacia el rival más cercano. Si ves ¡Cuidado!, esquiva. Gana quien consiga más victorias en tres combates.', how: () => 'Empuja para atacar · Esquiva cuando avisen',
   run: async (S0) => {
     const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#2a1a3a', '#6a4a5a', '#d9a86a'); st.setScene(sc); const n = S0.pl.length, A2 = S2();
     sc.fog = new TH.Fog(0x4a3040, 26, 70); const hall = buildHall(sc, st); if (S3on()) sumoDeco(st, sc);
@@ -184,32 +186,39 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '🤼', d: 'Combates 
       const ring = new TH.Mesh(new TH.RingGeometry(.55, .7, 32), new TH.MeshBasicMaterial({ color: C.COLS[i], transparent: true, opacity: .85, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .03; mon.add(ring);
       P.push({ mon, ring, v: new TH.Vector2(), in: [0, 0], alive: true, cpu: G.FZ_CPU(S0.pl[i]), pts: 0, wins: 0, cd: 0, dash: 0, grip: 1.2, hit: null, touch: {}, iq: G.FZ_K(G.FZ_CPU(S0.pl[i]), 'g', rnd(.55, .95)), think: 0, aim: null, fly: null, chg: null, dcd: 0, dodge: 0, stum: 0, pow: 1 }); }
     const has = (p, a) => p.mon.userData.has && p.mon.userData.has(a);
-    const startPos = (i) => { if (n === 2) return [0, i ? -1.05 : 1.05]; const a = i / n * Math.PI * 2 + Math.PI / 2; return [Math.cos(a) * 1.7, Math.sin(a) * 1.7]; };
-    const reset = () => P.forEach((p, i) => { const [x, z] = startPos(i); p.mon.position.set(x, TOP, z); p.mon.rotation.set(0, Math.atan2(-x, -z), 0); p.v.set(0, 0); p.in = [0, 0]; p.alive = true; p.cd = 0; p.early = null; p.dash = 0; p.grip = 1.2; p.hit = null; p.touch = {}; p.fly = null; p.chg = null; p.dcd = 0; p.dodge = 0; p.stum = 0; p.pow = 1; p.aim = null; p.mon.visible = true; p.mon.userData.lean = 0; p.mon.rotation.x = 0; p.mon.rotation.z = 0; p.mon.position.y = TOP; if (p.glow) p.glow.visible = false; });
-    const tg = F.tags(st, P.map(p => p.mon), 'sm'); const showPts = () => { P.forEach((p, i) => tg.set(i, `${C.esc(S0.pl[i].name)} ${'🏅'.repeat(p.wins) || ''}`)); tg.place(); };
+    const startPos = (i) => { if (n === 2) return [i ? 1.55 : -1.55, 0]; const a = i / n * Math.PI * 2 + Math.PI / 2; return [Math.cos(a) * 1.7, Math.sin(a) * 1.7]; };
+    const reset = () => P.forEach((p, i) => { const [x, z] = startPos(i); p.mon.position.set(x, TOP, z); p.mon.rotation.set(0, Math.atan2(-x, -z), 0); p.v.set(0, 0); p.in = [0, 0]; p.alive = true; p.cd = 0; p.early = null; p.dash = 0; p.grip = 1.2; p.hit = null; p.touch = {}; p.fly = null; p.chg = null; p.dcd = 0; p.dodge = 0; p.stum = 0; p.pow = 1; p.aim = null; p.ready = -9; p.hk = null; p.think = .35; p.mon.visible = true; p.mon.userData.lean = 0; p.mon.rotation.x = 0; p.mon.rotation.z = 0; p.mon.position.y = TOP; if (p.glow) p.glow.visible = false; });
+    const tg = F.tags(st, P.map(p => p.mon), 'sm'); const label = i => {
+      const p = P[i];
+      if (!p.alive) return '';
+      const id = (p.cpu ? '' : 'J' + (i + 1) + ' · ') + C.esc(S0.pl[i].name);
+      return id + (p.aim != null ? ' · ¡Cuidado!' : ' · ' + p.wins);
+    };
+    const showPts = () => { P.forEach((p, i) => tg.set(i, label(i))); tg.place(); };
     const camAt = new TH.Vector3(0, TOP + .6, 0); let shake = 0;
     const camF = () => { const al = P.filter(p => p.alive && !p.fly); const c = new TH.Vector3(); al.forEach(p => c.add(p.mon.position)); if (al.length) c.divideScalar(al.length); c.y = TOP + .6; c.multiplyScalar(.85);
-      const spread = al.reduce((m, p) => Math.max(m, p.mon.position.distanceTo(c)), 0); camAt.lerp(c, .08); G.FZ_FIT(st, camAt, 5.6 + spread * .85, 3.9 + spread * .4, spread + 1, camAt.z + .8); if (shake > 0) { st.camP.x += rnd(-1, 1) * shake; st.camP.y += rnd(-1, 1) * shake; shake *= .85; } };
+      const spread = al.reduce((m, p) => Math.max(m, p.mon.position.distanceTo(c)), 0); camAt.lerp(c, .08); G.FZ_FIT(st, camAt, 6.6 + spread * .68, 5.5 + spread * .48, spread + 1.3, camAt.z + .8); if (shake > 0) { st.camP.x += rnd(-1, 1) * shake; st.camP.y += rnd(-1, 1) * shake; shake *= .85; } };
     const stomp = async (p) => { if (has(p, 'shiko')) C.act(p.mon, 'shiko', 2.2); else C.act(p.mon, 'jump', 1.2); await sleep(650); dust(st, p.mon.position, 18); shake = .18; C.tone(70, 0, .35, 'sine', .35, 40); K.noise && C.ac() && K.noise(0, .12, .18, 300); };
     // ---------- intro cinematográfica ----------
     reset(); showPts(); tg.place(); st.look(new TH.Vector3(0, 3, 0), 22, 12); st.camP.copy(st.camT);
-    let skip = false; const skipEl = document.createElement('button'); skipEl.className = 'fz-skip'; skipEl.textContent = '⏭ Saltar'; skipEl.onclick = () => { skip = true; skipEl.remove(); }; document.getElementById('fzov').appendChild(skipEl);
+    let skip = false; const skipEl = document.createElement('button'); skipEl.className = 'fz-skip'; skipEl.textContent = 'Saltar'; skipEl.onclick = () => { skip = true; skipEl.remove(); }; document.getElementById('fzov').appendChild(skipEl);
     const wait = async (ms) => { const t0 = performance.now(); while (!skip && performance.now() - t0 < ms) await sleep(50); };
     { const orbit = (t) => { const a = t * .35; st.camT.set(Math.sin(a) * 15, 7.5, Math.cos(a) * 15); st.camAt.set(0, TOP + 1, 0); }; let ot = 0; const ou = (t, dt) => { ot += dt; if (!skip && ot < 4.2) orbit(ot); }; st.upd.push(ou);
-      A2.drum && A2.drum(); hall.cheer(.6); A2.crowd && A2.crowd(1); C.banner('<b class="big">🏟️ Gran Torneo de Sumo</b>', 1800, 'cd'); await wait(2200);
-      C.banner('🦝 Tanuki gyōji: «¡Higaaashi… Nishiiii!»', 1500); await wait(1900); const k = st.upd.indexOf(ou); if (k >= 0) st.upd.splice(k, 1); }
+      A2.drum && A2.drum(); hall.cheer(.6); A2.crowd && A2.crowd(1); C.banner('<b class="big">Gran Torneo de Sumo</b>', 1800, 'cd'); await wait(2200);
+      C.banner('Tanuki gyōji: «¡Higaaashi… Nishiiii!»', 1500); await wait(1900); const k = st.upd.indexOf(ou); if (k >= 0) st.upd.splice(k, 1); }
     if (!skip) { for (const [i, p] of P.entries()) { if (skip) break; st.look(p.mon.position.clone().setY(TOP + .9), 3.6, 1.4); await wait(500);
-        const hand = p.mon.position.clone().add(new TH.Vector3(0, 1.3, 0)); throwSalt(st, hand, new TH.Vector3(0, TOP, 0).lerp(p.mon.position, .5)); A2.whoosh && A2.whoosh(); C.banner(`🧂 ${C.esc(S0.pl[i].name)} lanza la sal`, 900); await wait(900); stomp(p); await wait(700); } }
+        const hand = p.mon.position.clone().add(new TH.Vector3(0, 1.3, 0)); throwSalt(st, hand, new TH.Vector3(0, TOP, 0).lerp(p.mon.position, .5)); A2.whoosh && A2.whoosh(); C.banner(`${C.esc(S0.pl[i].name)} lanza la sal`, 900); await wait(900); stomp(p); await wait(700); } }
     skipEl.remove(); skip = false;
+    const carga = .56; // unos 780 ms reales con SLOW
     const off = pads(S0.pl, (i, x, y) => { P[i].in = [x, y]; }, (i, dn) => {
       const p = P[i];
       if (dn) {
         if (!live || !p.alive || p.fly || p.stum > 0) return;
         if (p.cd <= 0) p.chg = { t:0, perf:clock - (p.ready ?? -9) < .28 };
-        else if (p.cd <= .1 * SLOW && counter(i) >= 0) p.early = { held:true };
+        else if (p.cd <= .30 * SLOW) p.early = { held:true };
       } else if (p.early) p.early.held = false;
       else if (p.chg) {
-        const c = p.chg; p.chg = null; push(i, Math.min(1, c.t / .9), c.perf);
+        const c = p.chg; p.chg = null; push(i, Math.min(1, c.t / carga), c.perf);
       }
     }, i => dodge(i));
     // aura de carga alrededor del luchador
@@ -231,14 +240,23 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '🤼', d: 'Combates 
       p.mon.add(arc); p.counterArc = arc;
     });
     const push = (i, ch = 0, perf = false) => { const p = P[i]; if (!live || !p.alive || p.fly || p.cd > 0 || p.stum > 0) return; const pos = p.mon.position;
-      let dx = p.in[0], dz = p.in[1]; if (Math.hypot(dx, dz) < .3) { const a = p.mon.rotation.y; dx = Math.sin(a); dz = Math.cos(a); } const l = Math.hypot(dx, dz) || 1;
+      let [dx, dz] = p.in;
+      // Un toque sin dirección busca al rival, incluso al retroceder por un golpe.
+      if (!p.cpu && Math.hypot(dx, dz) < .32) {
+        const target = nearest(i);
+        if (target < 0) return;
+        const rival = P[target].mon.position;
+        dx = rival.x - pos.x; dz = rival.z - pos.z;
+      }
+      if (Math.hypot(dx, dz) < .3) { const a = p.mon.rotation.y; dx = Math.sin(a); dz = Math.cos(a); } const l = Math.hypot(dx, dz) || 1;
       // utchari: aguantando en la orilla con el rival pegado, ¡lo volteas y lo sacas!
       const d0 = Math.hypot(pos.x, pos.z), q = counter(i);
-      if (q >= 0) { const Q = P[q], ux = pos.x / d0, uz = pos.z / d0; Q.v.set(ux * 9 * boost, uz * 9 * boost); Q.stum = .6; Q.hit = { by: i, t: tt(), utch: true }; p.v.set(-ux * 6, -uz * 6); p.cd = 1.3; p.grip = 1.2;
-        C.act(p.mon, 'jump', .8); shake = .3; hall.cheer(1.2); C.sfx.bump(); A2.whoosh && A2.whoosh(); st.burst(pos.clone().setY(TOP + 1.2), ['#ffd45a', '#ffffff', '#ff8a5a'], 22, { spd: 4.5 }); tg.set(i, '¡Utchari!'); setTimeout(showPts, 900); return; }
-      const pw = (1 + ch * 1.3) * (perf ? 1.35 : 1); p.pow = pw;
-      p.v.x += dx / l * (8.5 * boost * pw); p.v.y += dz / l * (8.5 * boost * pw); p.dash = .32 + ch * .18; p.cd = 1.1 + ch * .3; A2.whoosh && A2.whoosh(); dust(st, pos, 8 + ch * 12, .7 + ch * .5);
-      if (ch > .6) { shake = Math.max(shake, .15); tg.set(i, '🔥 ¡Embestida cargada!'); setTimeout(showPts, 800); } else if (perf) { tg.set(i, '✨ ¡Perfecto!'); setTimeout(showPts, 700); X().tone(1320, 0, .12, 'triangle', .06); }
+      if (q >= 0) { const Q = P[q], ux = pos.x / d0, uz = pos.z / d0; Q.v.set(ux * 9 * boost, uz * 9 * boost); Q.stum = .6; Q.hit = { by: i, t: tt(), utch: true }; p.v.set(-ux * 6, -uz * 6); p.cd = p.recovery = 1.3; p.grip = 1.2;
+        C.act(p.mon, 'jump', .8); shake = .3; hall.cheer(1.2); C.sfx.bump(); A2.whoosh && A2.whoosh(); st.burst(pos.clone().setY(TOP + 1.2), ['#ffd45a', '#ffffff', '#ff8a5a'], 22, { spd: 4.5 }); tg.set(i, '¡Contraataque!'); setTimeout(showPts, 900); return; }
+      const pw = (1 + ch * .65) * (perf ? 1.12 : 1); p.pow = pw;
+      p.v.multiplyScalar(.35);
+      p.v.x += dx / l * (6.4 * boost * pw); p.v.y += dz / l * (6.4 * boost * pw); p.dash = .38 + ch * .12; p.cd = p.recovery = .77 + ch * .23; A2.whoosh && A2.whoosh(); dust(st, pos, 8 + ch * 12, .7 + ch * .5);
+      if (ch > .6) { shake = Math.max(shake, .15); tg.set(i, '¡Con fuerza!'); setTimeout(showPts, 800); } else if (perf) { tg.set(i, '¡Perfecto!'); setTimeout(showPts, 700); X().tone(1320, 0, .12, 'triangle', .06); }
       if (has(p, 'push')) C.act(p.mon, 'push', .8); else p.mon.userData.lean = -.4 - ch * .3; };
     // esquiva (henka): paso rápido de lado; si el rival te embiste en ese momento, se va de largo
     const dodge = (i) => { const p = P[i]; if (!live || !p.alive || p.fly || p.dcd > 0 || p.stum > 0) return; const pos = p.mon.position, q = nearest(i);
@@ -247,25 +265,35 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '🤼', d: 'Combates 
     let live = false, boost = 1;
     // ---------- combates ----------
     const BOUTS = 3;
+    const ronda = document.createElement('div');
+    ronda.className = 'fz-sumo-ronda';
+    document.getElementById('fzov').appendChild(ronda);
     for (let b = 0; b < BOUTS; b++) {
+      let quedan = -1;
+      ronda.textContent = 'Combate ' + (b + 1) + ' de ' + BOUTS;
       if (b > 0) { reset(); await C.banner(`Combate ${b + 1} de ${BOUTS}`, 900); hall.cheer(.4); P.forEach(p => stomp(p)); await sleep(900); }
       showPts(); P.forEach(p => { if (has(p, 'squat')) C.act(p.mon, 'squat', 2.2); });
       st.look(new TH.Vector3(0, TOP + .6, 0), 6.4, 4.4); camAt.set(0, TOP + .6, 0);
-      ref.userData.fan && (ref.userData.fan.rotation.z = .9); await C.banner('<b class="big">Hakkeyoi…</b>', 900, 'cd'); C.sfx.go(); ref.userData.fan && (ref.userData.fan.rotation.z = -.6); A2.crowd && A2.crowd(1); hall.cheer(.5);
-      C.banner('<b class="big">¡NOKOTTA!</b>', 700, 'cd'); live = true; boost = 1; const outs = []; let late = false;
+      ref.userData.fan && (ref.userData.fan.rotation.z = .9); await C.banner('<b>Prepara el empujón…</b>', 900, 'cd'); C.sfx.go(); ref.userData.fan && (ref.userData.fan.rotation.z = -.6); A2.crowd && A2.crowd(1); hall.cheer(.5);
+      C.banner('<b class="big">¡Ya!</b>', 700, 'cd'); live = true; boost = 1; const outs = []; let late = false;
       await F.runLoop(st, (t, dt) => { dt *= SLOW; // Mario: un poco más lento para que los combates duren más
-        if (t > 13 && !late) { late = true; boost = 1.6; C.banner('🔥 ¡Últimos segundos: embestidas más fuertes!', 1100); }
+        const seg = Math.max(0, Math.ceil(26 - t));
+        if (seg !== quedan) {
+          quedan = seg;
+          ronda.textContent = 'Combate ' + (b + 1) + '/' + BOUTS + '  ·  ' + seg + ' s';
+        }
+        if (t > 18 && !late) { late = true; boost = 1.22; C.banner('¡Empujones más fuertes!', 1100); }
         P.forEach((p, i) => { const pos = p.mon.position; const cd0 = p.cd; p.cd = Math.max(0, p.cd - dt); if (cd0 > 0 && p.cd <= 0) p.ready = t; p.dash = Math.max(0, p.dash - dt); if (!p.dash) p.pow = 1; p.dcd = Math.max(0, p.dcd - dt); p.dodge = Math.max(0, p.dodge - dt); p.stum = Math.max(0, p.stum - dt);
           if (p.early && p.cd <= 0) {
             const held = p.early.held; p.early = null;
-            if (counter(i) >= 0) {
+            if (p.alive && !p.stum) {
               if (held) p.chg = {t:0, perf:true};
               else push(i);
             }
           }
-          if (p.chg) { p.chg.t += dt; if (p.chg.t > 1.6) { const c = p.chg; p.chg = null; push(i, 1, c.perf); } } const chk = p.chg ? Math.min(1, p.chg.t / .9) : 0;
+          if (p.chg) { p.chg.t += dt; if (p.chg.t > .91) { const c = p.chg; p.chg = null; push(i, 1, c.perf); } } const chk = p.chg ? Math.min(1, p.chg.t / carga) : 0;
           if (p.glow) { p.glow.visible = chk > .05; if (p.glow.visible) { p.glow.scale.setScalar(.8 + chk * .7 + (chk >= 1 ? Math.sin(t * 30) * .06 : 0)); p.glow.material.color.set(chk >= 1 ? 0xff5a3a : 0xffd45a); } }
-          off.cd(i, 1 - p.cd / (1.1 + .3), chk, 1 - p.dcd / 1.6);
+          off.cd(i, 1 - p.cd / (p.recovery || 1), chk, 1 - p.dcd / 1.6);
           if (p.fly) { const f = p.fly; f.t += dt; pos.x += f.v.x * dt; pos.z += f.v.y * dt; f.vy -= 16 * dt; pos.y += f.vy * dt; p.mon.rotation.x = Math.min(1.2, f.t * 2.5) * f.side; if (pos.y <= 0) { pos.y = 0; if (!f.land) { f.land = true; dust(st, pos.clone().setY(-.9), 16, 1.2); C.tone(90, 0, .3, 'sine', .3, 45); } f.v.multiplyScalar(Math.pow(.02, dt)); f.vy = 0; } return; }
           if (!p.alive) return;
           const d = Math.hypot(pos.x, pos.z), u = d > .001 ? [pos.x / d, pos.z / d] : [0, 0];
@@ -274,53 +302,68 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '🤼', d: 'Combates 
               if (q) { const qp = q.mon.position, qd = Math.hypot(qp.x, qp.z) || 1, ux = qp.x / qd, uz = qp.z / qd; let gx = qp.x - ux * .9 - pos.x, gz = qp.z - uz * .9 - pos.z; // ponerse entre el centro y el rival
                 const dq = Math.hypot(qp.x - pos.x, qp.z - pos.z); if (dq < 2.4 || d < qd - .4) { gx = qp.x - pos.x; gz = qp.z - pos.z; }
                 if (d > R - .9) { gx -= u[0] * 2.2; gz -= u[1] * 2.2; } const gl = Math.hypot(gx, gz) || 1; p.in = [gx / gl * (.75 + .25 * p.iq), gz / gl * (.75 + .25 * p.iq)];
-                if (p.cd <= 0 && dq < 2.6 && d < qd + .6 && Math.random() < p.iq * .8) { p.aim = .1 + rnd(0, .25) / p.iq; } } else p.in = [-u[0] * .5, -u[1] * .5]; }
-            if (p.aim != null) { p.aim -= dt; if (p.aim <= 0) { p.aim = null; push(i, Math.random() < .3 * p.iq ? rnd(.4, 1) : 0); } }
-            if (p.dcd <= 0 && Math.random() < dt * 3 * p.iq) { const q = nearest(i, 2.6); if (q >= 0 && P[q].dash > 0) dodge(i); }
-            if (d > R - .8 && p.cd <= 0 && Math.random() < dt * 4 * p.iq) { const q = nearest(i, 1.5); if (q >= 0) push(i); } }
-          const ac2 = p.stum > 0 ? 0 : p.chg ? 6 : 15; p.v.x += p.in[0] * ac2 * dt; p.v.y += p.in[1] * ac2 * dt; if (p.stum > 0) p.mon.rotation.z = Math.sin(t * 25) * .12; else if (p.mon.rotation.z) p.mon.rotation.z = 0; p.v.multiplyScalar(Math.pow(.09, dt));
+                if (p.aim == null && !p.stum && !p.dodge && p.cd <= 0 && dq < 2.9 && d < qd + .6 && Math.random() < p.iq * .8) { p.aim = rnd(.46, .62); tg.set(i, label(i)); } } else p.in = [-u[0] * .5, -u[1] * .5]; }
+            if (p.aim != null) { p.aim -= dt; if (p.aim <= 0) { p.aim = null; tg.set(i, label(i)); if (!p.stum && !p.dodge) push(i, Math.random() < .18 * p.iq ? .5 : 0); } }
+            if (p.aim == null && p.dcd <= 0 && Math.random() < dt * 1.4 * p.iq) { const q = nearest(i, 2.6); if (q >= 0 && P[q].dash > 0) dodge(i); }
+            if (p.aim != null) {
+              p.glow.visible = true; p.glow.material.color.set(0xff6a32);
+              p.glow.scale.setScalar(.86 + .16 * Math.sin(t * 14));
+              p.mon.userData.lean = -.26;
+            } }
+          const ac2 = p.stum > 0 ? 0 : p.aim != null ? 1 : p.chg ? 6 : 11; p.v.x += p.in[0] * ac2 * dt; p.v.y += p.in[1] * ac2 * dt; if (p.stum > 0) p.mon.rotation.z = Math.sin(t * 25) * .12; else if (p.mon.rotation.z) p.mon.rotation.z = 0; p.v.multiplyScalar(Math.pow(.09, dt));
           // aguantar en el tawara: cerca del borde y empujando hacia el centro
           const inward = -(p.in[0] * u[0] + p.in[1] * u[1]), vo = p.v.x * u[0] + p.v.y * u[1];
-          if (d > R - .6 && inward > .3 && p.grip > 0 && vo > 0) { const k = 1 - Math.pow(.015, dt); p.v.x -= u[0] * vo * k; p.v.y -= u[1] * vo * k; p.grip -= dt; if (Math.random() < dt * 14) dust(st, pos, 3, .5); if (!p.gripMsg) { p.gripMsg = 1; tg.set(i, '💪 ¡Aguanta!'); setTimeout(() => { p.gripMsg = 0; showPts(); }, 700); } }
+          // Al soltar la palanca, un principiante también puede resistir y contraatacar.
+          const brace = !p.cpu && !p.dash && !p.dodge && !p.stum && Math.hypot(...p.in) < .32;
+          if (d > R - .95 && (inward > .3 || brace) && p.grip > 0 && vo > 0) { const k = 1 - Math.pow(inward > .3 ? .003 : .045, dt); p.v.x -= u[0] * vo * k; p.v.y -= u[1] * vo * k; p.grip -= dt; if (Math.random() < dt * 14) dust(st, pos, 3, .5); if (!p.gripMsg) { p.gripMsg = 1; tg.set(i, '¡Al centro!'); setTimeout(() => { p.gripMsg = 0; showPts(); }, 700); } }
           else if (d < R - 1.2) p.grip = Math.min(1.2, p.grip + dt * .3);
           pos.x += p.v.x * dt; pos.z += p.v.y * dt;
           const sp = p.v.length(); let face = null; if (sp > .5) face = Math.atan2(p.v.x, p.v.y); else { const q = P.filter((q2, k) => k !== i && q2.alive && !q2.fly).sort((a, b2) => a.mon.position.distanceTo(pos) - b2.mon.position.distanceTo(pos))[0]; if (q) face = Math.atan2(q.mon.position.x - pos.x, q.mon.position.z - pos.z); }
           if (face != null) { let dA = face - p.mon.rotation.y; dA = Math.atan2(Math.sin(dA), Math.cos(dA)); p.mon.rotation.y += dA * Math.min(1, dt * 9); }
           if (!has(p, 'push')) p.mon.userData.lean = (p.mon.userData.lean || 0) * Math.pow(.05, dt) - Math.min(.25, sp * .05) * dt * 4;
           // ¿salió del círculo?
-          if (d > R + .22) { p.alive = false; const ht = p.hit && t - p.hit.t < 1.2 ? p.hit : null; const by = ht ? ht.by : -1;
+          if (d > R + .22) { p.alive = false; p.outAt = t; p.chg = null; p.glow.visible = false; const ht = p.hit && t - p.hit.t < 1.2 ? p.hit : null; const by = ht ? ht.by : -1;
             const kim = !ht ? (p.hk && t - p.hk.t < 1.4 ? 'hatakikomi' : 'isamiashi') : ht.utch ? 'utchari' : ht.back ? 'okuridashi' : ht.dash && ht.pw > 1.6 ? 'tsuppari' : ht.dash && t - ht.t < .7 ? 'tsukidashi' : (p.touch[by] || 0) > .5 ? 'yorikiri' : 'oshidashi'; const by2 = !ht && p.hk && t - p.hk.t < 1.4 ? p.hk.by : by;
             outs.push(i); const ov = new TH.Vector2(u[0], u[1]).multiplyScalar(Math.max(3.4, vo + 2)); p.fly = { t: 0, v: ov, vy: 4.8, side: 1 }; const k2 = KIM[kim];
             shake = .25; C.sfx.fall(); C.sfx.bump(); A2.crowd && A2.crowd(1); hall.cheer(1); dust(st, pos, 22, 1.2); if (has(p, 'fall')) C.act(p.mon, 'fall', 3); tg.set(i, '');
-            C.banner(`🎌 <b>${k2[1]}</b> <span class="jp">${k2[0]}</span><br><small>${by2 >= 0 ? C.esc(S0.pl[by2].name) + ' ' : C.esc(S0.pl[i].name) + ': '}${k2[2]}</small>`, 1300); } });
+            C.banner(`<b>${k2[1]}</b> <span class="jp">${k2[0]}</span><br><small>${by2 >= 0 ? C.esc(S0.pl[by2].name) + ' ' : C.esc(S0.pl[i].name) + ': '}${k2[2]}</small>`, 1300); } });
         // choques entre luchadores
         for (let a = 0; a < n; a++) for (let c = a + 1; c < n; c++) { const A = P[a], B = P[c]; if (!A.alive || !B.alive || A.fly || B.fly) continue; const dx = A.mon.position.x - B.mon.position.x, dz = A.mon.position.z - B.mon.position.z, l = Math.hypot(dx, dz), MIN = 1.2;
           if (l < MIN + .05) { A.touch[c] = (A.touch[c] || 0) + dt; B.touch[a] = (B.touch[a] || 0) + dt; } else { A.touch[c] = 0; B.touch[a] = 0; }
-          if (l < MIN && (A.dodge > 0 || B.dodge > 0)) { [[A, B, c, a], [B, A, a, c]].forEach(([D, Q, qi, di]) => { if (D.dodge > 0 && Q.dash > 0 && !Q.stum) { Q.v.multiplyScalar(1.7); Q.stum = .7; Q.dash = 0; Q.hk = { by: di, t: tt() }; tg.set(di, '🌀 ¡Esquivó!'); setTimeout(showPts, 800); hall.cheer(.6); X().tone(600, 0, .15, 'sine', .06, 300); } }); continue; }
+          if (l < MIN && (A.dodge > 0 || B.dodge > 0)) { [[A, B, c, a], [B, A, a, c]].forEach(([D, Q, qi, di]) => { if (D.dodge > 0 && Q.dash > 0 && !Q.stum) { Q.v.multiplyScalar(1.7); Q.stum = .7; Q.dash = 0; Q.hk = { by: di, t: tt() }; tg.set(di, '¡Esquivó!'); setTimeout(showPts, 800); hall.cheer(.6); X().tone(600, 0, .15, 'sine', .06, 300); } }); continue; }
           if (l < MIN && l > 0) { const nx = dx / l, nz = dz / l, mA = A.dash > 0 ? 2.4 * A.pow : 1, mB = B.dash > 0 ? 2.4 * B.pow : 1, rv = (A.v.x - B.v.x) * nx + (A.v.y - B.v.y) * nz;
             if (rv < 0) { const j = -(1.55) * rv / (1 / mA + 1 / mB); A.v.x += j / mA * nx; A.v.y += j / mA * nz; B.v.x -= j / mB * nx; B.v.y -= j / mB * nz;
+              // Interrumpir el aviso al recibir un golpe evita una respuesta instantánea.
+              if (A.dash > 0 && B.aim != null) { B.aim = null; B.think = .36; tg.set(c, label(c)); }
+              if (B.dash > 0 && A.aim != null) { A.aim = null; A.think = .36; tg.set(a, label(a)); }
               if (A.dash > 0) { B.v.x -= nx * 2.6 * boost * A.pow; B.v.y -= nz * 2.6 * boost * A.pow; if (A.pow > 1.6) B.stum = .35; } if (B.dash > 0) { A.v.x += nx * 2.6 * boost * B.pow; A.v.y += nz * 2.6 * boost * B.pow; if (B.pow > 1.6) A.stum = .35; }
               const hard = -rv > 3 || A.dash > 0 || B.dash > 0; const fA = Math.atan2(nx, nz), backA = Math.cos(A.mon.rotation.y - fA) > .5, backB = Math.cos(B.mon.rotation.y - fA - Math.PI) > .5; // ¿le pegaron por la espalda?
               A.hit = { by: c, t: tt(), dash: B.dash > 0, pw: B.pow, back: backA && !(A.dash > 0) }; B.hit = { by: a, t: tt(), dash: A.dash > 0, pw: A.pow, back: backB && !(B.dash > 0) };
               if (hard) { C.sfx.bump(); X().tone(140, 0, .1, 'square', .05, 90); shake = Math.max(shake, .12); A.mon.userData.hitK = B.mon.userData.hitK = 1; const mid = A.mon.position.clone().add(B.mon.position).multiplyScalar(.5).setY(TOP + 1); st.burst(mid, ['#ffffff', '#ffd45a', '#ff8a5a'], 12, { spd: 3.5, size: .35, g: 2 }); hall.cheer(.25); } }
             const push2 = (MIN - l) / 2; A.mon.position.x += nx * push2; A.mon.position.z += nz * push2; B.mon.position.x -= nx * push2; B.mon.position.z -= nz * push2; } }
         P.forEach((p,i) => {
-          p.counterArc.visible = p.cd <= .1*SLOW && counter(i) >= 0;
+          p.counterArc.visible = p.cd <= .30*SLOW && counter(i) >= 0;
           if (p.counterArc.visible) p.counterArc.rotation.z = t * 4;
         });
         clock = t; camF(); tg.place();
         const al = P.filter(p => p.alive); return (al.length <= 1 && P.every(p => !p.fly || p.fly.t > 1.1)) || t > 26; });
       live = false; P.forEach(p => { p.in = [0, 0]; p.counterArc.visible = false; p.early = null; });
       const al = P.map((p, i) => i).filter(i => P[i].alive).sort((x, y) => P[x].mon.position.length() - P[y].mon.position.length()), order = al.concat(outs.slice().reverse());
+      // Dos salidas simultáneas no se desempatan por el orden de los asientos.
+      if ((!al.length && P[order[0]].outAt === P[order[1]].outAt) ||
+          (al.length > 1 && Math.abs(P[al[0]].mon.position.length() - P[al[1]].mon.position.length()) < .01)) {
+        await C.banner('¡Empate! Nadie suma victoria', 1200);
+        continue;
+      }
       order.forEach((i, k) => { P[i].pts += n - 1 - k + (k === 0 ? 1 : 0); }); const w = order[0]; P[w].wins++;
       // el árbitro señala al ganador con su abanico
       const wp = P[w].mon.position; ref.lookAt(wp.x, ref.position.y, wp.z); if (ref.userData.fan) ref.userData.fan.rotation.z = 1.2; C.act(P[w].mon, 'cheer', 2); A2.applause && A2.applause(); hall.cheer(1);
-      st.look(wp.clone().setY(TOP + .9), 4.2, 1.6); await C.banner(`🏅 ¡${C.esc(S0.pl[w].name)} gana el combate ${b + 1}!`, 1500); showPts(); ref.rotation.set(0, 0, 0);
+      st.look(wp.clone().setY(TOP + .9), 4.2, 1.6); await C.banner(`¡${C.esc(S0.pl[w].name)} gana el combate ${b + 1}!`, 1500); showPts(); ref.rotation.set(0, 0, 0);
       P.forEach(p => { p.mon.rotation.x = 0; });
     }
-    off.off();
+    ronda.remove(); off.off();
     // ---------- campeón: Yokozuna, lluvia de cojines ----------
-    const fin = F.rankBy(n, i => P[i].pts * 10 + P[i].wins); const oro = F.primeros(fin);
+    const fin = F.rankBy(n, i => P[i].wins * 100 + P[i].pts); const oro = F.primeros(fin);
     if (oro.length > 1) {
       reset();
       const otros = fin.filter(i => !oro.includes(i));
@@ -343,7 +386,7 @@ MINI.sumo = { noFace: true, n: '¡Hakkeyoi! Gran Sumo', e: '🤼', d: 'Combates 
     const zab = []; for (let k = 0; k < 18; k++) { const m = mesh(new TH.BoxGeometry(.8, .14, .8), Mt([0x7a2a3a, 0x2a3a7a, 0x8a4dd6][k % 3])); const a = rnd(0, 6.283); m.position.set(Math.cos(a) * 11, 1.5, Math.sin(a) * 11); sc.add(m); zab.push(m);
       const tgt = new TH.Vector3(rnd(-3, 3), TOP + .1, rnd(-3, 3)), tt2 = rnd(1, 1.6), v = tgt.clone().sub(m.position).divideScalar(tt2); v.y = (tgt.y - m.position.y) / tt2 + 4.9 * tt2; const sp = new TH.Vector3(rnd(-6, 6), rnd(-6, 6), rnd(-6, 6)); const t0 = performance.now() + k * 70;
       st.fx.push({ obj: m, upd: (now, dt) => { if (now < t0) return true; if (m.position.y > TOP + .08) { m.position.addScaledVector(v, dt); v.y -= 9.8 * dt; m.rotation.x += sp.x * dt; m.rotation.z += sp.z * dt; } else m.rotation.set(0, m.rotation.y, 0); return now - t0 < 4200; } }); }
-    await C.banner(`🏆 ¡${C.esc(S0.pl[fin[0]].name)} es el Yokozuna!`, 2200, 'cd'); champ.mon.remove(belt); tg.rm();
+    await C.banner(`¡${C.esc(S0.pl[fin[0]].name)} es el Yokozuna!`, 2200, 'cd'); champ.mon.remove(belt); tg.rm();
     return fin;
   } };
 let clock = 0; const tt = () => clock;
