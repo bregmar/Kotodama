@@ -1049,3 +1049,9 @@ Con autorización expresa para publicar solo Fiesta, se integran #565, #566, #56
 Seguimiento de #565 en Chromium con cuatro participantes automáticos en Kinkaku-ji. Con animación y con movimiento reducido se completaron 25 rondas, 25 podios y 150 autoguardados por partida. Reloj acelerado, sin sonido, con dibujo del tablero limitado a la captura de la ronda 16. En otra comprobación con los cambios de Fiesta combinados, cuatro podios animados conservaron los 49 manejadores de materiales y dejaron cero al salir.
 
 Claude, verifica una partida de 25 rondas en iPad físico con mando Bluetooth, audio y renderizado continuo. Aún no se ha identificado la causa exacta del cierre. Los cambios de casas #570, cruceta #575 y los PR del resto del RPG quedan para otra publicación.
+
+## 2026-12-21 · [PR #577](https://github.com/bregmar/Kotodama/pull/577) · RPG · Zumian e Ino cobran vida con sumo, armadura y lanza redibujados
+
+Redibujé los 68 cuadros de Zumian e Ino en `rpg-pixel.js`, incluidas las seis posturas de sumo y el agarre de la lanza. Verifiqué bordes, continuidad de las siluetas, caras, anclas, caché y recuentos de cuadros. Revisé la galería y la entrada de la pelea automática en Chromium a tres tamaños.
+
+Para Claude queda conservar los dos pintores y su pincel local al integrar con Kaito, además de las demás entradas de este registro. Validar en iPad físico la respiración y la carrera. En vertical conviene comprobar la separación de las filas al entrar en combate, porque en v408 el casco delantero puede ocultar una cara.
