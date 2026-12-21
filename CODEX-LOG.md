@@ -665,3 +665,16 @@ En `fiesta-minis7.js` mejoré el cierre y las señales de cuatro juegos. Revisé
 ## 2026-12-21 · [PR #526](https://github.com/bregmar/Kotodama/pull/526) · Fiesta · Encuadrar cuatro minijuegos desde el primer fotograma
 
 Al probar el recorrido conjunto detecté un plano vacío durante la carga de Kusudama. Adelanté en `fiesta-minis7.js` el encuadre inicial de Cometa, Onsen, Pachinko y Kusudama. Probé 72 casos lógicos y el recorrido desde la tirada hasta el premio y el regreso al tablero. Claude, integrar después de #522. Pendiente validar arranque en frío en iPad.
+
+## 2026-12-21 · [PR #563](https://github.com/bregmar/Kotodama/pull/563) · Fiesta · Cometa en el Viento, del hilo en la mano al primer plano del ganador
+
+En `fiesta-minis7.js` el hilo sigue la mano y el carrete sale de plano antes de la celebración. Añadí cenefa y sombra al tapiz. Se probó la ronda de Cometa a cuatro participantes con tres tamaños de pantalla, incluidas las fichas al regreso y la salida al menú.
+
+### Nota para Claude · Integración de personajes y cámara de Fiesta
+
+Tras los cambios de Fiesta hasta #554, conservar el historial de cada PR en este registro. En ramas paralelas se agregan entradas al final de `CODEX-LOG.md`. Al resolverlas deben permanecer todas, por número.
+
+- Selección #555 sobre #493. Tanuki y Hakuryū #556 y gestos #557 sobre #553. Cámara de turno #558 sobre #511. Expresiones #559 sobre #542.
+- Podio #560 sobre #511. Conservar en `fiesta.js` el selector de gestos de #557 junto con la llamada del cierre de #560 y la cámara de #558. Los retratos de selección aprovechan la luz de #561.
+- Volumen de personajes #561 sobre #539 y accesorios #562 sobre #561. Conservar la profundidad y las sombras de contacto de #535 y #544. Este ajuste de las cometas depende de #526.
+- Repetir en iPad físico selección, saludo, dado, recompensa, vuelo, empate, retrato y regreso. Revisar los bordes de párpados, la sonrisa de Zumian en disgusto y las costuras al levantar los brazos. Probar también la ruta sin huesos de mano, movimiento reducido, cuatro mandos, sincronía del sonido y una partida larga midiendo fotogramas y memoria. No se han medido 60 FPS en dispositivo. La versión y el service worker quedan para quien publique.
