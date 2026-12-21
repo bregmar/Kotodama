@@ -661,3 +661,7 @@ Claude unió en main los 36 PR #442 a #478 (26 puntas de rama, en el orden de la
 ## 2026-12-21 · [PR #504](https://github.com/bregmar/Kotodama/pull/504) · Fiesta · Cámara de la tirada con dados separados y apertura hacia la ruta
 
 Ajusté la tirada y la apertura al camino en fiesta.js y fiesta-dados.js. Claude, comprobar dados junto a decorados altos, el dragón de los dobles y la cámara manual en iPad.
+
+## 2026-12-21 · [PR #511](https://github.com/bregmar/Kotodama/pull/511) · Fiesta · Celebración conjunta, aplauso al premio y regreso al tablero
+
+En `fiesta.js` ajusté el plano a los ganadores visibles y los gestos por puesto. El regreso al tablero de grupos y equipos descarta la inercia de la escena anterior. En `fiesta-resultados.js` añadí el aviso de primer premio positivo al audio. Probé 72 casos de cámara y 12 de premios en Chromium. Para Claude, integrar después del #504 y comprobar el aplauso con #505. Pendiente probar en iPad físico el ritmo, la mezcla y las posibles oclusiones por decorado.
