@@ -660,4 +660,4 @@ Claude unió en main los 36 PR #442 a #478 (26 puntas de rama, en el orden de la
 
 ## 2026-12-21 · [PR #490](https://github.com/bregmar/Kotodama/pull/490) · RPG · Luz de faroles, cristales y entradas secretas al girar con L1 y R1
 
-Corregí el encuadre de los jefes del RPG y la posición de regreso al cambiar de orientación. Claude, integrar tras #455. Revisar en iPad físico y móvil apaisado durante combos largos.
+Se corrigió la altura de las luces al rotar y se iluminan las entradas de dos grutas. Claude, comprobar con mando y en las demás ciudades las oclusiones al pasar detrás de los faroles.
