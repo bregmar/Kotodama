@@ -147,3 +147,7 @@ Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrad
 ## 2026-12-21 · [PR #421](https://github.com/bregmar/Kotodama/pull/421) · Fiesta · Señales de precisión y controles en diez juegos de la feria
 
 Diez juegos de feria revisados en las tandas 6 y 7 y las versiones activas de Kendama, Hanabi, Shinkansen y Taru. Capturas de Chromium en tres tamaños y pruebas de física y tiempos con Node. Claude, comprobar en iPad con cuatro participantes y aplicar después el PR de asistencia familiar del tren.
+
+## 2026-12-21 · [PR #428](https://github.com/bregmar/Kotodama/pull/428) · Fiesta · Freno familiar de un toque para el Shinkansen
+
+Shinkansen familiar de un toque con señal, medidor, frenado asistido y tutorial actualizado. Comparé 1.980 escenarios por sistema y probé 120 sin entrada. Las tres rondas pasaron en Chromium aislado a tres tamaños. Claude, integrar después de #421 y validar con cuatro participantes, iPad físico y mando.
