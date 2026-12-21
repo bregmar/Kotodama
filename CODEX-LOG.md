@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-21 · [PR #404](https://github.com/bregmar/Kotodama/pull/404) · Fiesta · Nube Veloz respeta el bloqueo de la CPU y el contacto con la nube visible
+
+Nube Veloz en fiesta-minis-nubes.js. CPU y jugadores comparten bloqueo y patrón de objetos. El contacto sigue la nube y el marcador indica la recuperación. Simulación a 30, 60 y 120 fps y tres tamaños en Chromium. Claude, probar en iPad con cuatro puestos y mandos antes de integrar. No hay cambios de versión.
+
 ## 2026-12-20 · [PR #300](https://github.com/bregmar/Kotodama/pull/300) · Fiesta · Matas, flores y compatibilidad con el césped de #301
 
 Ajusté el tinte por zonas, las flores y las normales de las matas en fiesta-lindo.js. Comprobé en Sensō-ji que la integración de #301 ya no oscurece el reverso de las hojas. Para Claude, conservar esta entrada al unir el registro de #302 y siguientes. Quedan por comprobar los demás tableros y el rendimiento en iPad físico.
