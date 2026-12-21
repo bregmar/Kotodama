@@ -1102,3 +1102,11 @@ box-shadow:inset 0 2px 0 #d8b35c88,inset 0 -6px 12px #0008,0 10px 30px #000c,0 0
   .fz-tag .fz-suma {animation-name:fz-suma-quieta}
 }
 @keyframes fz-suma-quieta {0%,80%{opacity:1}100%{opacity:0}}
+
+/* Gran Sumo. El texto sigue legible sobre los cuatro colores de jugador. */
+.fz-sumo .fz-spush,.fz-sumo .fz-sdodge{border:3px solid #fff6d7;background:radial-gradient(closest-side,#252144 83%,transparent 85%),conic-gradient(var(--c) var(--cd,360deg),#433c58 0);text-shadow:0 1px 2px #110f29}
+.fz-sumo .fz-spush small{max-width:65px;color:#ffdf8d;margin-top:3px;font-size:11px}
+.fz-sumo .fz-spush.full small{color:#abffe0}
+.fz-sumo .fz-sdodge{width:76px;height:76px;background:radial-gradient(closest-side,#342859 82%,transparent 85%),conic-gradient(#ad91ff var(--cd,360deg),#433c58 0)}
+.fz-sumo-ronda{position:absolute;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);font:800 clamp(14px,1.7vw,21px) system-ui;font-variant-numeric:tabular-nums;color:#fff7d2;background:#231e40ed;padding:.32em 1em;white-space:nowrap;border:2px solid #f7ce71;border-radius:2em;pointer-events:none}
+@media(max-width:550px){#fzov .fz-sumo>.fz-spad{gap:6px;zoom:.77}#fzov .fz-sumo .stick{width:100px;height:100px}}
