@@ -232,6 +232,67 @@ const treeGeo = (kind, th) => { const FX2 = G.FZ_FX2; if (!FX2) return null; let
   if (!o) return null; const m = o.children[0]; return m && m.geometry; };
 const SETS = { day: [['sakura', 3], ['cedar', 3], ['pine', 2], ['bush', 3], ['rocks', 1], ['maple', 1]], sunset: [['maple', 4], ['pine', 2], ['cedar', 2], ['bush', 2], ['rocks', 1]], snow: [['cedar', 5], ['pine', 3], ['rocks', 1]], night: [['cedar', 4], ['pine', 2], ['bush', 2], ['sakura', 1]] };
 const wpick = (L) => { const s = L.reduce((a, b) => a + b[1], 0); let r = Math.random() * s; for (const [k, w] of L) { if ((r -= w) <= 0) return k; } return L[0][0]; };
+// Parterres bajos fuera de la zona jugable. Tamaños en unidades del escenario,
+// calculados para dejar libre la cuerda, las cartas y la plataforma de hielo.
+const GARDEN = {
+  'd:cuerda':   { edge: 4.9, back: -3.7, front: 2.6, hue: [0xff7280,0xffd44d,0xfff6db] },
+  'd:karuta':   { edge: 3.9, back: -3.6, front: 2.7, hue: [0xea85c8,0xffb6d4,0xfffbef] },
+  's:kakigori': { edge: 3.3, back: -4.3, front: 2.9, hue: [0x94bbff,0xc799ff,0xfffcf8] }
+};
+function garden(sc, spec, FX2) {
+  const TH = T(), B = FX2.B(), {edge,back,front,hue} = spec;
+  const sky = new TH.SphereGeometry(.5,7,5).toNonIndexed();
+  const shade = canvas(512,512), ink = shade.getContext('2d');
+  let seed = hue[0];
+  const roll = () => ((seed = (Math.imul(1664525,seed)+1013904223) >>> 0)/4294967296);
+  const shadow = (x,z,r) => {
+    const u = 256+(x+.08)*32, v = 256+(z+.07)*32, d = r*32;
+    const a = ink.createRadialGradient(u,v,0,u,v,d);
+    a.addColorStop(0,'#26341f9e'); a.addColorStop(.57,'#36543158'); a.addColorStop(1,'#17321a00');
+    ink.fillStyle = a; ink.fillRect(u-d,v-d,d*2,d*2);
+  };
+  const sprig = (x,z,y,h,i) => {
+    const a = roll()*6.28, color = hue[i%3];
+    B.add('ico',x,y+h*.33,z,.21,h*.55,.076,0x398347,a,0,.48);
+    B.add('ico',x,y+h*.45,z,.24,h*.44,.086,0x89c440,a+1,0,-.49);
+    const r = .061+roll()*.03;
+    for (let q=0;q<5;q++) {
+      const u = a+q*1.25664;
+      B.add('ico',x+Math.cos(u)*r,y+h,z+Math.sin(u)*r,r*1.8,r,r*1.45,color,-u,0,.22);
+    }
+    B.add('ico',x,y+h+.024,z,r*1.25,r,r*1.25,0xffbc23);
+  };
+  for (const side of [-1,1]) {
+    for (let j=0;j<12;j++) {
+      const x = side*(1.7+j*.53), z = back-roll()*1.2, h = .45+roll()*.64;
+      shadow(x,z,1.23);
+      B.add(sky,x,.06,z,1.74,h*1.67,1.56,0x307836);
+      B.add(sky,x+.12,h*.48,z+.1,1.26,h*1.1,1.18,j%2 ? 0x65ab34 : 0x91c631);
+      for (let i=0;i<4;i++) sprig(x+roll()-.5,z+.58,h*.48,.12+roll()*.16,j);
+    }
+    for (let i=0;i<32;i++) {
+      const x = side*(edge+.08+roll()*1.1), z = back+roll()*(front-back);
+      shadow(x,z,.46); sprig(x,z,0,.14+roll()*.2,i);
+    }
+    for (let i=0;i<24;i++) {
+      const x = side*(.6+roll()*3.8), z = front+.75*roll()+.8/(.5+x*x);
+      const h = .14+roll()*.15;
+      shadow(x,z,.35);
+      if (i%4===0) sprig(x,z,0,h,i);
+      for (let j=0;j<5;j++) {
+        B.add('ico',x+roll()*.25,0,z+roll()*.17,.067,h*(.72+roll()),.095,
+          [0x409833,0x71bc39,0xb4d947][j%3],0,.12,j*.32-.65);
+      }
+    }
+  }
+  const mesh = B.mesh({cast:false, m:{flatShading:false}});
+  const contact = new TH.Mesh(new TH.PlaneGeometry(16,16),new TH.MeshBasicMaterial({
+    transparent:true,depthWrite:false,map:ctex(shade)
+  }));
+  contact.rotation.x = -Math.PI/2; contact.position.y = .008;
+  contact.userData.dz = mesh.userData.dz = 1;
+  sc.add(contact,mesh);
+}
 const around = (st, sc, th, cfg) => { const TH = T(), FX = G.FZ_FX, FX2 = G.FZ_FX2; if (!FX2) return; sc.updateMatrixWorld(true);
   const box = new TH.Box3(), b = new TH.Box3(); let floor = null, floorBox = null, any = 0; const roads = [];
   sc.traverse(o => { if (o.userData && o.userData.dz) return; if (!o.isMesh || !o.visible) return; let p = o, skip = false; while (p) { if (p.userData && p.userData.dz) { skip = true; break; } p = p.parent; } if (skip) return;
@@ -246,6 +307,8 @@ const around = (st, sc, th, cfg) => { const TH = T(), FX = G.FZ_FX, FX2 = G.FZ_F
   const fc = floor && floor.material && (floor.material.userData.fzCol != null ? floor.material.userData.fzCol : floor.material.color && floor.material.color.getHex());
   const grounded = !!floor && !cfg.sky; if (!grounded) return { c, hx, hz };
   const y0 = floorBox.max.y;
+  const flowers = GARDEN[D.key()];
+  if (flowers && Math.abs(y0) < .01 && localStorage.kFzGarden !== '0') garden(sc,flowers,FX2);
   // suelo hasta el horizonte (pasto si el patio es de piedra o madera)
   const ok = fc != null ? kindOf(fc) : 'grass', oc = ok === 'stone' || ok === 'wood' ? (th === 'snow' ? 0xeef3f8 : th === 'sunset' ? 0x8fae4a : 0x79b04a) : fc;
   { const m = D.floorMat(oc, 600) || new TH.MeshStandardMaterial({ color: oc }); const g = new TH.Mesh(new TH.CircleGeometry(300, 48), m); g.rotation.x = -Math.PI / 2; g.position.set(c.x, y0 - .06, c.z); g.receiveShadow = true; g.userData.dz = 1; sc.add(g); }
