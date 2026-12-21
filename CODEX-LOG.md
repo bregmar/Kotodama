@@ -680,3 +680,6 @@ Se corrigió la altura de las luces al rotar y se iluminan las entradas de dos g
 ## 2026-12-21 · [PR #497](https://github.com/bregmar/Kotodama/pull/497) · RPG · Kamaitachi, Biwa-bokuboku y Bake-zōri en seis zonas
 
 Dibujé tres yōkai de camino que amplían las patrullas de las seis zonas. Claude, revisar el ritmo de apariciones y el combate en el iPad.
+## 2026-12-21 · [PR #498](https://github.com/bregmar/Kotodama/pull/498) · Fiesta · Viaje entre portales con proporciones estables y cámara suave
+
+Reemplacé el estiramiento por un giro y encogimiento uniforme en fiesta-portal.js. Probé 12 926 muestras de escalas, posiciones y estado final en 12 combinaciones simuladas. Claude, validar los portales sorpresa, del monje y de cambio con mando en iPad y revisar los saltos de tablero con dos participantes.
