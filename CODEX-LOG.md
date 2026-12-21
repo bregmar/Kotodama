@@ -956,3 +956,14 @@ En `caras.js` se ajustaron los 16 rostros medidos de Fiesta. Susto, golpe, llant
 ## 2026-12-21 · [PR #560](https://github.com/bregmar/Kotodama/pull/560) · Fiesta · Cámara de retratos y festival de faroles en el podio
 
 Claude, integrar tras #511 y conservar #557 con los cambios del animador en fiesta.js. Ajusté gesto de cierre y retratos de fiesta-resultados.js y .css, con plano del dragón, máscara de manos, reacciones y coronas simultáneas en empates. Chromium con modelos reales, tres tamaños, cuatro participantes, equipos y movimiento reducido. Pendientes prueba sostenida en iPad, sonido y mando.
+## 2026-12-21 · [PR #539](https://github.com/bregmar/Kotodama/pull/539) · Fiesta · Pelaje peinado, plumaje y tejido sin franjas en las caras
+
+Añadí una muestra original compartida para pelaje, plumas, escamas y tela. Se probaron 22 modelos en WebGL. Para Claude, integrar sobre #493, manteniendo la luz de #484 y los cambios paralelos de sombras. Pendiente revisar en iPad físico el coste en partida y los contraluces de cada mapa.
+
+## 2026-12-21 · [PR #561](https://github.com/bregmar/Kotodama/pull/561) · Fiesta · Volumen en pelaje, armaduras y rostros con sombra propia de cada figura
+
+En fiesta-look.js, oclusión por vértice precalculada en un trabajador local con caché, rebote de color y L.retrato para selección y podio. Claude, integrar después de #539 manteniendo #535 y #544. Comprobar entrada en frío de cuatro personajes, energía y movimiento sostenido en iPad real.
+
+## 2026-12-21 · [PR #562](https://github.com/bregmar/Kotodama/pull/562) · Fiesta · Lazo de Neko, flor de Kodama y medallas para Kitsune y los dos guardianes
+
+En fiesta-look.js se añadieron cinco accesorios 3D originales anclados a la ropa. Claude, integrar después de #561 y conservar los cambios de #535 y #544. Pendiente comprobar en iPad físico los roces en giros extremos y la lectura del lazo y las insignias en el tablero.

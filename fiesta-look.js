@@ -360,57 +360,375 @@ const post = (r) => { const TH = T(); if (!TH.WebGLRenderTarget || !TH.ShaderMat
 // Aspecto de peluche (pedido de Mario 2026-12-17): mate, sin brillo, felpa suave con borde aterciopelado;
 // los pájaros con plumitas en escamas y los animales con pelito. Va siempre (no depende del botón ✨).
 L.PLUSH = { feather: ['tengu', 'grulla', 'fenix'], fur: ['kitsune', 'neko', 'inoshishi', 'komaa', 'komaun', 'tanuki', 'mono'], none: ['buda'], silk: ['geisha', 'yukata'], scale: ['ryu', 'kappa'] };
-const PLUSH_V = 'varying vec3 vPO;\n', PLUSH_F = `varying vec3 vPO; uniform float uPS;
-float h3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
-  return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
-// plumitas: filas de escamas redondas que bajan como plumas
-float feath(vec3 p){ vec2 q = vec2(atan(p.x, p.z) * 3.4, p.y * 11.0); float row = floor(q.y); q.x += mod(row, 2.) * .5; vec2 c = fract(q) - vec2(.5, .15); return 1. - smoothstep(.25, .62, length(c * vec2(1., 1.25))); }
+// Una muestra de 256 px para todo el reparto. Rojo = mechones, verde =
+// plumas solapadas, azul = urdimbre. Son datos lineales, no una foto.
+// La semilla propia evita cambiar la secuencia aleatoria de la partida.
+let muestra;
+const tejido = () => {
+  if (muestra) return muestra;
+  const TH = T(), cv = document.createElement('canvas'), N = 256;
+  cv.width = cv.height = N;
+  const g = cv.getContext('2d', { willReadFrequently: true });
+  let seed = 9173;
+  const rnd = () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296);
+  g.fillStyle = '#808080'; g.fillRect(0, 0, N, N);
+  // Una mecha se abre en varios pelos con una punta común. Repetir
+  // los que atraviesan el borde permite envolver hasta las orejas.
+  for (let i = 0; i < 470; i++) {
+    const x = rnd() * N, y = rnd() * N;
+    const largo = 11 + 30 * rnd(), dx = 3 * Math.sin(x * Math.PI / 32) + rnd() * 7 - 3.5;
+    const claro = rnd() > .48;
+    for (let j = -2; j <= 2; j++) {
+      const ancho = 1 + rnd() * 2.6, fin = largo * (.7 + rnd() * .4);
+      g.fillStyle = (j === -2 ? !claro : claro) ? '#ffffff63' : '#00000052';
+      for (const u of [x, x + (x < 16 ? N : -N)]) {
+        if (u < -16 || u > N + 16) continue;
+        for (let v = y; v > -fin; v -= N) {
+          g.beginPath(); g.moveTo(u + j * 3, v);
+          g.quadraticCurveTo(u + j * 2 + dx, v + fin * .42, u + dx + j, v + fin);
+          g.quadraticCurveTo(u + j * 2 + dx + ancho, v + fin * .50, u + j * 3, v);
+          g.fill();
+        }
+      }
+    }
+  }
+  const pixels = g.getImageData(0, 0, N, N), data = pixels.data;
+  const wave = new Float32Array(16);
+  for (let i = 0; i < 16; i++) wave[i] = Math.cos(Math.PI * i / 8);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = (y * N + x) * 4;
+    // Dos hileras alternadas. Curva de la punta, cañón, barbas y
+    // sombra de la hilera anterior. La escama usa la misma forma, más fina.
+    let v = y / 32, row = Math.floor(v);
+    let u = (x + 32 * (row & 1)) % 64 / 32 - 1;
+    if (v - row > 1 - u * u * .4) { row++; u += u < 0 ? 1 : -1; }
+    const punta = 1 - u * u * .4 - (v - row);
+    const barbas = wave[(y * 2 + Math.round(Math.abs(u) * 18)) & 15];
+    data[i + 1] = 144 - 46 * Math.abs(u) + (Math.abs(u) < .055 ? 26 : 0)
+      + 12 * barbas - 67 * Math.max(0, 1 - punta * 8) + 12 * Math.max(0, 1 - Math.abs(punta - .21) * 6);
+    // Una pasada por arriba y otra por debajo.
+    const a = wave[x & 15], b = wave[y & 15];
+    data[i + 2] = 128 + 49 * Math.max(a, b) + 27 * Math.min(a, b)
+      + 17 * wave[(x + y) & 15] + (rnd() - .5) * 22;
+  }
+  g.putImageData(pixels, 0, 0);
+  muestra = new TH.CanvasTexture(cv);
+  muestra.wrapS = muestra.wrapT = TH.RepeatWrapping || 1000;
+  return muestra;
+};
+// Proyectar desde tres lados en la pose de reposo. La fibra permanece en
+// el mismo sitio al hablar o saltar, también donde se unen las islas UV.
+const PLUSH_V = `varying vec3 vPO, vFibra;
+uniform float uPS, uBase;
 `;
+const PLUSH_F = `varying vec3 vPO, vFibra;
+uniform sampler2D uTejido;
+uniform float uDensidad, uPiel;
+`;
+const detalle = `#include <map_fragment>
+ {
+   vec3 P = vPO * uDensidad;
+   // Los mipmaps de la muestra filtran la trama fina al alejar la cámara.
+   // No hay atan ni cortes en los polos ni al dar la vuelta a la figura.
+   vec3 hilo = texture2D(uTejido, P.zy).rgb * vFibra.x
+             + texture2D(uTejido, P.xz).rgb * vFibra.y
+             + texture2D(uTejido, P.xy).rgb * vFibra.z - .5;
+   float luz = dot(diffuseColor.rgb, vec3(.25, .62, .13));
+   float claro = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
+   float oscuro = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
+   float tejido = hilo.b;
+   float relieve = 0.;
+   if (uPK == 3.) {
+     // Mechones cortos y mates. Reducir el relieve en la nariz y los ojos.
+     float pelo = smoothstep(.008, .085, luz);
+     relieve = hilo.r * (.24 + .39 * pelo);
+   } else if (uPK == 2.) {
+     float pluma = 1. - .47 * smoothstep(.30, .64, claro - oscuro);
+     if (uPiel > .5) pluma *= 1. - smoothstep(.14, .48, luz);
+     else pluma *= 1. - .75 * smoothstep(.15, .45, diffuseColor.g - diffuseColor.b);
+     relieve = mix(.19 * tejido, .88 * hilo.g + .26 * hilo.r, pluma);
+   } else if (uPK == 4.) {
+     float escama = smoothstep(.04, .22, diffuseColor.g - diffuseColor.r);
+     relieve = mix(.09 * hilo.r, .46 * hilo.g, escama);
+   } else {
+     // No proyectar costuras sobre las caras o las manos. La transición
+     // se calcula con la altura del modelo y con los tonos de piel.
+     float piel = smoothstep(.06, .24, diffuseColor.r - diffuseColor.b)
+       * smoothstep(.17, .42, diffuseColor.g) * smoothstep(.10, .30, diffuseColor.r);
+     float tela = (1. - smoothstep(uPiel - .08, uPiel + .09, vPO.y)) * (1. - piel);
+     relieve = mix(.065 * hilo.r, tejido * (uPK == 5. ? .50 : .37), tela);
+   }
+   diffuseColor.rgb *= 1. + relieve;
+ }`;
+// Oclusión de la propia figura en reposo. Nueve pares de proyecciones
+// dan profundidad a los pliegues, orejas y barbilla sin proyectores extra.
+// Sólo se conserva un escalar por vértice, compartido entre las copias.
+function calcularHuecos({p,normals,n,min,max}) {
+  const diagonal = Math.hypot(max.x-min.x,max.y-min.y,max.z-min.z);
+  const c = {x:(min.x+max.x)/2,y:(min.y+max.y)/2,z:(min.z+max.z)/2};
+  const w = 80, steps = 9, depth = new Float32Array(w*w);
+  const back = new Float32Array(w*w), cell = new Uint16Array(n);
+  const z = new Float32Array(n), weights = new Float32Array(n);
+  const data = new Float32Array(n), scale = (w-2)/diagonal;
+
+  for (let j=0; j<steps; j++) {
+    // Sobre una semiesfera. El mismo plano sirve para el lado contrario.
+    const t = 2.399963*j, a = Math.cos(t), b = Math.sin(t);
+    const y = (j+.5)/steps, r = Math.sqrt(1-y*y);
+    const dx = a*r, dz = b*r;
+    depth.fill(-w); back.fill(w);
+    for (let i=0; i<n; i++) {
+      const X = (p[3*i+0]-c.x)*scale, Y = (p[3*i+1]-c.y)*scale, Z = (p[3*i+2]-c.z)*scale;
+      const u = (w/2+b*X-a*Z)|0, v = (w/2+r*Y-y*(a*X+b*Z))|0;
+      const d = dx*X+y*Y+dz*Z, h = v*w+u;
+      cell[i] = h; z[i] = d;
+      if (d>depth[h]) depth[h] = d;
+      if (d<back[h]) back[h] = d;
+    }
+    for (let i=0; i<n; i++) {
+      const dot = dx*normals[3*i+0]+y*normals[3*i+1]+dz*normals[3*i+2];
+      const h = cell[i], gap = dot>0 ? depth[h]-z[i] : z[i]-back[h];
+      // Tolerancia proporcional a la pendiente para evitar bandas en las mejillas.
+      const facing = Math.abs(dot);
+      weights[i] += facing;
+      data[i] += facing*Math.max(0,Math.min(1,(gap*facing-1)*.69));
+    }
+  }
+  for (let i=0; i<n; i++) data[i] = Math.min(.82, data[i]/(weights[i] || 1));
+  // Suavizado espacial en coordenadas de reposo. Incluye los duplicados
+  // a ambos lados de una costura UV, aunque no compartan triángulos.
+  const side = 44, step = (side-4)/diagonal;
+  const sums = new Float32Array(side**3), counts = new Uint16Array(side**3);
+  const ids = new Uint32Array(n);
+  for (let i=0; i<n; i++) {
+    const a = ((p[3*i+0]-min.x)*step)|0, b = ((p[3*i+1]-min.y)*step)|0;
+    const d = ((p[3*i+2]-min.z)*step)|0;
+    const id = 1+a+side*(1+b+side*(1+d));
+    ids[i] = id; sums[id] += data[i]; counts[id]++;
+  }
+  for (let i=0; i<n; i++) {
+    const id = ids[i];
+    let s = sums[id]*2, m = counts[id]*2;
+    for (let f=1; f<=side*side; f*=side) {
+      s += sums[id-f]+sums[id+f]; m += counts[id-f]+counts[id+f];
+    }
+    data[i] = .12*data[i]+.88*s/m;
+  }
+  return data;
+}
+const relieves = new Map(), pendientes = new Map();
+let taller, cerrar, sinTaller = false;
+const detener = () => { taller?.terminate(); taller = null; };
+function relieveDe(g,k) {
+  const pos = g.attributes.position, nor = g.attributes.normal;
+  if (sinTaller || !window.Worker || !pos || !nor || pos.count<1000 || nor.count!==pos.count) return;
+  const box = g.boundingBox, n = pos.count;
+  const key = k+'/'+n+'/'+box.min.y+'/'+box.max.x;
+  const attr = new (T().Float32BufferAttribute)(relieves.get(key) || n,1);
+  g.setAttribute('fzHueco',attr);
+  const level = {value:relieves.has(key) ? 1 : 0};
+  if (level.value) return level;
+  const ready = data => {
+    attr.array.set(data); attr.needsUpdate = true;
+    // Entrada breve para evitar un cambio de color brusco si se ve el
+    // personaje mientras se termina de calcular su primer retrato.
+    const t = performance.now();
+    function fade() {
+      level.value = Math.min(1,(performance.now()-t)/160);
+      if (level.value < 1) requestAnimationFrame(fade);
+    }
+    requestAnimationFrame(fade);
+  };
+  if (pendientes.has(key)) { pendientes.get(key).push(ready); return level; }
+  function fallback() {
+    sinTaller = true; pendientes.clear(); detener();
+  }
+  try {
+    clearTimeout(cerrar);
+    if (!taller) {
+      const src = 'onmessage=({data})=>{const r=('+calcularHuecos+')(data);postMessage([data.key,r],[r.buffer])}';
+      const url = URL.createObjectURL(new Blob([src],{type:'text/javascript'}));
+      try { taller = new Worker(url); } finally { URL.revokeObjectURL(url); }
+      taller.onerror = fallback;
+      taller.onmessage = ({data:[id,result]}) => {
+        if (relieves.size>=24) relieves.delete(relieves.keys().next().value);
+        relieves.set(id,result);
+        const batch = pendientes.get(id);
+        pendientes.delete(id);
+        if (batch) for (const notify of batch) notify(result);
+        if (!pendientes.size) cerrar = setTimeout(detener,1800);
+      };
+    }
+    // Sólo datos geométricos. Nunca transferir los búferes de la figura.
+    const p = new Float32Array(n*3), normals = new Float32Array(n*3);
+    for (let i=0; i<n; i++) {
+      p[3*i] = pos.getX(i); p[3*i+1] = pos.getY(i); p[3*i+2] = pos.getZ(i);
+      normals[3*i] = nor.getX(i); normals[3*i+1] = nor.getY(i); normals[3*i+2] = nor.getZ(i);
+    }
+    pendientes.set(key,[ready]);
+    taller.postMessage({key,p,normals,n,min:box.min,max:box.max},[p.buffer,normals.buffer]);
+  } catch (_) { fallback(); }
+  return level;
+}
+// La selección y los retratos comparten materiales con el tablero. Restaurar
+// las uniformes incluso si el navegador interrumpe el render del retrato.
+L.retrato = fn => {
+  const r = L.rim.value, n = night.value;
+  try { L.rim.value = L.on ? 1 : 0; night.value = 0; return fn(); }
+  finally { L.rim.value = r; night.value = n; }
+};
+// Enseñas propias. Coordenadas en la malla de reposo de cada traje
+// (lateral, altura, fondo y tamaño, en milésimas de la altura total).
+const insignias = {
+  neko: [376,447,131,1], kodama: [355,419,39,.8],
+  komaa: [345,418,77,.62], komaun: [348,340,82,.65], kitsune: [246,394,104,.63]
+};
+function broche(k, m) {
+  const TH = T(), g = m.geometry, sk = m.skeleton;
+  const box = new TH.Box3().setFromBufferAttribute(g.attributes.position);
+  if (!sk || !box || !g.attributes.skinWeight || !g.attributes.skinIndex) return;
+  const [x,y,z,size] = insignias[k], unit = (box.max.y-box.min.y)/1000;
+  const anchor = new TH.Vector3(box.min.x+x*unit,box.min.y+y*unit,box.max.z-z*unit);
+  // Usar el hueso dominante justo bajo la insignia. Evita duplicar el
+  // esqueleto o buscar la posición de la tela en cada fotograma.
+  const {position,skinIndex,skinWeight} = g.attributes;
+  const v = new TH.Vector3(), N = new TH.Vector3();
+  let nearest = Infinity, at = 0;
+  for (let i=0;i<position.count;i++) {
+    const d = v.fromBufferAttribute(position,i).distanceToSquared(anchor);
+    if (d < nearest) { nearest = d; at = i; }
+  }
+  if (nearest > (unit*36)**2) return;
+  let idx = 0, weight = 0;
+  for (let i=0;i<4;i++) {
+    const w = skinWeight.getComponent(at,i);
+    if (w>weight) { weight = w; idx = skinIndex.getComponent(at,i); }
+  }
+  const bone = sk.bones[idx];
+  if (!bone || !weight) return;
+  const pos = [], normals = [], colors = [], indices = [];
+  const rgb = new TH.Color(), shape = new TH.Object3D();
+  // Conservar normales suaves y unir todas las piezas, incluidos los
+  // bordes esmaltados, para emitir una sola llamada por personaje.
+  const part = (geo,color,px,py,pz,sx,sy,sz,angle=0,tilt=0) => {
+    const a = geo.attributes.position, n = geo.attributes.normal, first = pos.length/3;
+    shape.position.set(px,py,pz); shape.rotation.set(tilt,0,angle,'ZXY'); shape.scale.set(sx,sy,sz);
+    shape.updateMatrix(); rgb.setHex(color);
+    for (let i=0;i<a.count;i++) {
+      v.fromBufferAttribute(a,i).applyMatrix4(shape.matrix);
+      N.fromBufferAttribute(n,i).divide(shape.scale).normalize().applyQuaternion(shape.quaternion);
+      pos.push(v.x,v.y,v.z); normals.push(N.x,N.y,N.z);
+      const f = .87+.15*N.y+.09*N.z;
+      colors.push(rgb.r*f,rgb.g*f,rgb.b*f);
+    }
+    for (let i=0;i<geo.index.count;i++) indices.push(first+geo.index.getX(i));
+  };
+  const pearl = new TH.SphereGeometry(1,12,8), bud = new TH.SphereGeometry(1,8,5);
+  const ring = new TH.TorusGeometry(1,.104,6,24);
+  const brass = 0xd36b22, gold = 0xffbd39, shine = 0xffed8a, silk = 0xdb1a3f;
+  if (k==='neko') {
+    // Lazo de festival con dos vueltas, nudo y cascabel de latón.
+    for (const s of [-1,1]) {
+      part(bud,0xa81136,s*59,-14,2,47,17,9,-s*.44);
+      part(pearl,silk,s*56,7,4,48,28,15,s*.23);
+      part(bud,0x9b1337,s*51,9,17,33,11,5,s*.30);
+      part(bud,0xff4a49,s*54,20,13,43,10,6,s*.23);
+      part(bud,gold,s*76,18,18,3,20,3,s*.24);
+    }
+    part(pearl,silk,0,5,22,24,23,19);
+    part(ring,gold,0,-19,35,16,18,14);
+    part(pearl,gold,0,-62,38,40,39,40);
+    part(ring,brass,0,-60,38,41,41,34,0,Math.PI/2);
+    part(ring,shine,0,-58,38,40,40,30,0,Math.PI/2);
+    part(bud,0x582129,0,-78,74,6,6,3);
+    part(bud,0x582129,0,-86,68,2.3,11,2,0,.84);
+    part(bud,shine,-14,-44,70,8,5,2,.54);
+  } else if (k==='kodama') {
+    // Una flor de ciruelo con dos hojas, una lavada por el sol.
+    for (const s of [-1,1]) {
+      part(pearl,s===1 ? 0x48a639 : 0x23734c,s*44,17,14,44,19,9,s*.42);
+      part(bud,0xb9e454,s*46,18,23,31,2.5,2,s*.42);
+    }
+    for (let i=0;i<5;i++) {
+      const a=i*Math.PI*.4;
+      part(pearl,0xfff3d8,28*Math.sin(a),28*Math.cos(a),26,20,25,12,-a);
+      part(bud,0xff9693,17*Math.sin(a),17*Math.cos(a),37,9,15,4,-a);
+    }
+    part(pearl,gold,0,0,43,14,14,11);
+  } else {
+    // Pareja de guardianes, sol y luna. El zorro lleva una flor de arroz.
+    const sun = k==='komaa', moon = k==='komaun';
+    part(pearl,brass,0,0,-18,69,69,32);
+    part(pearl,sun ? 0xb91936 : moon ? 0x304086 : 0x087572,0,0,1,58,58,19);
+    part(ring,gold,0,0,6,60,60,60);
+    if (sun) {
+      for (let i=0;i<8;i++) {
+        const a=i*Math.PI/4;
+        part(bud,gold,37*Math.cos(a),37*Math.sin(a),18,11,5,5,a);
+      }
+      part(pearl,shine,0,0,22,22,22,8);
+    } else if (moon) {
+      part(pearl,shine,-7,0,19,36,36,7);
+      part(pearl,0x304086,8,8,23,30,30,6);
+      part(bud,shine,17,7,30,5,11,3);
+      part(bud,shine,17,7,30,11,5,3);
+    } else {
+      for (let i=0;i<3;i++) {
+        const a=i*Math.PI*2/3;
+        part(pearl,shine,22*Math.sin(a),22*Math.cos(a),20,14,24,6,-a);
+      }
+      part(bud,0xf57826,0,0,26,10,10,6);
+    }
+  }
+  const art = new TH.BufferGeometry();
+  art.setAttribute('position',new TH.Float32BufferAttribute(pos,3));
+  art.setAttribute('normal',new TH.Float32BufferAttribute(normals,3));
+  art.setAttribute('color',new TH.Float32BufferAttribute(colors,3));
+  art.setIndex(indices);
+  const transform = new TH.Matrix4();
+  transform.scale(v.setScalar(size*unit)); transform.setPosition(anchor);
+  transform.premultiply(m.bindMatrix).premultiply(sk.boneInverses[idx]);
+  art.applyMatrix4(transform);
+  const pin = new TH.Mesh(art,new TH.MeshStandardMaterial({vertexColors:true,roughness:.55,metalness:.06}));
+  pin.name = 'broche-'+k; pin.material.userData.rim=1; pin.frustumCulled=false;
+  bone.add(pin);
+}
+
 L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.userData.lookDressed) { const k = obj.userData.pj || '', kind = localStorage.kFzPlush === '0' || L.PLUSH.none.includes(k) ? 0 : L.PLUSH.feather.includes(k) ? 2 : L.PLUSH.fur.includes(k) ? 3 : L.PLUSH.scale.includes(k) ? 4 : L.PLUSH.silk.includes(k) ? 5 : 1;
   obj.traverse(o => { if (!o.isMesh || !o.material?.isMeshStandardMaterial || o.userData.cara || o.material.userData.rim) return; const m = o.material; m.userData.rim = 1;
-    let sc = 1; try { o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox; sc = 1 / Math.max(1e-4, b.max.y - b.min.y); } catch (e) { }
+    let sc = 1, base = 0; try { o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox; sc = 1 / Math.max(1e-4, b.max.y - b.min.y); base = -b.min.y * sc; } catch (e) { }
     // Cada modelo comparte un acabado dominante. El tejido admite un reflejo
     // más definido, las plumas uno intermedio y el pelo dispersa más la luz.
+    const densidad = [0, 5.1, 4.25, 4.10, 6.8, 6.4][kind];
+    const piel = kind === 2 ? (k === 'tengu' ? 1 : 0) : k === 'geisha' || k === 'yukata' ? .52 : k === 'zumian' ? .27 : .45;
     if (kind) { m.roughness = [0, .85, .87, .98, .74, .78][kind]; m.metalness = 0; if ('specularIntensity' in m) m.specularIntensity = 0; m.envMapIntensity = 0; }
+    const volumen = k && k !== 'tanuki' && k !== 'hakuryu' && o.isSkinnedMesh &&
+      localStorage.kFzVolumen !== '0' && localStorage.kFzPlush !== '0' && relieveDe(o.geometry,k);
     const fill = kind === 1 ? '(.074 + .08 * uNight)' :
       kind === 3 ? '(.024 + .066 * uNight) * shadow' : '(.024 + .14 * uNight) * shadow';
-    m.onBeforeCompile = (sh) => { sh.uniforms.uRim = L.rim; sh.uniforms.uNight = night; sh.uniforms.uPS = { value: sc };
-      if (kind) { sh.vertexShader = PLUSH_V + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vPO = position;');
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uRim = L.rim; sh.uniforms.uNight = night;
+      if (kind) {
+        sh.uniforms.uPS = { value: sc }; sh.uniforms.uBase = { value: base };
+        sh.uniforms.uDensidad = { value: densidad }; sh.uniforms.uPiel = { value: piel };
+        sh.uniforms.uTejido = { value: tejido() };
+        sh.vertexShader = PLUSH_V + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        vPO = position * uPS;
+        vPO.y += uBase;
+        ${kind === 3 ? 'vPO.xz *= 1. + .21 * vPO.y;' : ''}
+        vFibra = normal * normal;`);
         // La clave del programa ya distingue estos materiales. Con una
         // constante GLSL se descartan las ramas de los otros acabados.
         sh.fragmentShader = `const float uPK = ${kind}.0;\n` + PLUSH_F + sh.fragmentShader
-          .replace('#include <map_fragment>', `#include <map_fragment>
- { vec3 P = vPO * uPS;
-   // Promediar las fibras menores que un píxel evita que centelleen al alejarse.
-   float footprint = max(length(dFdx(P)), length(dFdy(P)));
-   float detail = 1. - smoothstep(.002, .009, footprint);
-   float fib = .5;
-   if (footprint < .025) fib = mix(.5, n3(P * 82.), 1. - smoothstep(.008, .025, footprint));
-   if (detail > .01) fib = mix(fib, n3(P * 205.), .57 * detail);
-   float tone = .91 + .18 * fib;
-   // Pelo corto agrupado en mechones, anclado a la posición de reposo.
-   if (uPK == 3.) {
-     vec3 pelo = P * vec3(105., 38., 105.);
-     // Mechones peinados hacia fuera, más finos alrededor del hocico.
-     // Anclar el sentido a la propia malla evita el efecto de grano móvil.
-     pelo.xz += (fib - .5) * .65 + .95*sin(P.xz*22. + P.y*13.);
-     float hebra = n3(pelo);
-     tone = 1. + (.29 * (hebra - .5) + .16 * (fib - .5)) * (1. - smoothstep(.006, .022, footprint));
-   }
-   if (uPK == 4.) tone *= mix(.975 + .05 * feath(P * 2.4), 1., smoothstep(.009, .035, footprint));
-   if ((uPK == 1. || uPK == 5.) && detail > .01) {
-     vec2 trama = sin(P.xy * (uPK == 5. ? 490. : 340.));
-     tone += .055 * trama.x * trama.y * detail;
-   }
-   if (uPK > 1.5 && uPK < 2.5) {
-     float f = mix(feath(P), .5, smoothstep(.015, .06, footprint));
-     tone *= .79 + .21 * f; diffuseColor.rgb += .025 * f;
-   }
-
-   diffuseColor.rgb *= tone; }`)
+          .replace('#include <map_fragment>', detalle)
           .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = roughness;')
           .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = 0.0;'); }
+      if (volumen) {
+        sh.uniforms.uLabrado = volumen;
+        sh.vertexShader = 'uniform float uLabrado; attribute float fzHueco; varying float vHueco;\n' +
+          sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vHueco = fzHueco*uLabrado;');
+        sh.fragmentShader = 'varying float vHueco;\n'+sh.fragmentShader;
+      }
       sh.fragmentShader = 'uniform float uRim, uNight;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
         {
           ${kind ? `// Difundir el reflejo de la superficie sin atenuar el color pintado.
@@ -429,19 +747,38 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
           vec3 bounce = mix(suelo, cielo, sky);
           vec3 rim = mix(vec3(1., .88, .67), vec3(.58, .78, 1.), uNight);
           float shadow = 1. - smoothstep(.06, .72, lo);
-          outgoingLight += uRim * base * bounce * (.17 + .21 * uNight) * shadow;
+          outgoingLight += uRim * base * bounce * (.22 + .22 * uNight) * shadow;
           // Pelusa a contraluz o ribete de seda. Se atenúa sobre colores
           // oscuros para conservar el dibujo de ojos y costuras.
           ${kind === 3 || kind === 5 ? `float borde = edge * edge;
-          outgoingLight += uRim * rim * base * borde * ${kind === 3 ? '(.23 + .24 * sky)' : '(.08 + .13 * sky)'};` : ''}
+          outgoingLight += uRim * rim * base * borde * ${kind === 3 ? '(.21 + .20 * sky)' : '(.08 + .15 * sky)'};` : ''}
           // La luz de borde se concentra arriba. Evitar el velo uniforme
           // sobre la tela oscura y recuperar los medios tonos de noche.
-          ${kind ? `outgoingLight += uRim * rim * edge * edge * (.055 + ${kind === 3 ? '.57' : '.72'} * sky) * (.22 + .78 * base);
+          ${kind ? `outgoingLight += uRim * rim * edge * edge * (.055 + ${kind === 3 ? '.57' : '.72'} * sky) * (.085 + .915 * sqrt(base));
           outgoingLight += base * ${fill};` :
           'outgoingLight += uRim * rim * edge * edge * (.12 + .62 * sky) * (.27 + .73 * base);'}
+          ${volumen ? `          // Rebote frío en los huecos, luz de estudio arriba a la izquierda.
+          // El tinte conserva la lectura de los tonos oscuros al anochecer.
+          float oc = smoothstep(.018,.76,vHueco);
+          vec3 key = normalize(vec3(-.58,.74,.43));
+          float giro = dot(normal,key);
+          float luz = smoothstep(-.54,.96,giro);
+          vec3 penumbra = mix(vec3(.68,.68,.83),vec3(.64,.71,.92),uNight);
+          vec3 foco = mix(vec3(1.27,1.17,1.07),vec3(1.01,1.09,1.26),uNight);
+          outgoingLight *= mix(penumbra,foco,luz);
+          outgoingLight *= mix(vec3(1.),vec3(.43,.40,.53),oc);
+          float filo = smoothstep(.30,.98,edge)*(.28+.72*sky)*(1.-oc);
+          outgoingLight += (vec3(.075)+base*.30)*filo*mix(vec3(.73,.88,1.),rim,luz);
+` : ''}
         }
         #include <opaque_fragment>`); };
-    m.customProgramCacheKey = () => 'fzrebote' + kind; m.needsUpdate = true; }); obj.userData.lookDressed = 1; }
+    m.customProgramCacheKey = () => 'fzfibra' + kind + (volumen ? 's' : ''); m.needsUpdate = true; });
+  if (insignias[k] && localStorage.kFzBroche !== '0') {
+    let model;
+    obj.traverse(o => { if (!model && o.isSkinnedMesh) model = o; });
+    if (model) broche(k,model);
+  }
+  obj.userData.lookDressed = 1; }
   if (!blob || obj.userData.blob) return;
   piesDe(obj);
 };
