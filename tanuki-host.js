@@ -116,7 +116,19 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
     M.multiply(S2).multiply(S1).multiply(Mt.makeTranslation(-grip.x, -grip.y, -grip.z)); o.matrix.copy(M).multiply(rest[k]); o.matrixWorldNeedsUpdate = true; };
   // ---------- gestos ----------
   // cada gesto: (k segundos, tgt) → pone metas encima de la pose base; devuelve false al terminar
+  const firma = localStorage.kFzFirmas !== '0' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const GEST = {
+    // Dos palmadas tímidas hacia la barriga, con el sombrero rígido.
+    barriga: (k, t) => {
+      const mira = bump(k, 0, .42) - bump(k, 1.02, 1.55);
+      const mano = bump(k, .08, .54) - bump(k, 1.06, 1.61);
+      const toca = Math.sin((k - .28) * 14) * mano;
+      t.hx += .21 * mira; t.hy += .28 * mira - .37 * (bump(k, 1, 1.53) - bump(k, 1.55, 2.1));
+      t.hz += .12 * mira;
+      t.ly -= 1.48 * mano + .1 * toca; t.lz -= .88 * mano + .09 * toca;
+      t.rz -= .34 * mano; t.cy += .27 * mira;
+      return k < 2.1;
+    },
     wave: (k, t, o) => {
       const side = o.side || 1, a = side > 0 ? 'l' : 'r', p = k / (o.secs || 2);
       const w = bump(p, 0, .2) * (1 - bump(p, .73, 1));
@@ -164,7 +176,7 @@ R.rig = (g, m, body, h, props) => { const TH = T(); if (!R.on || !TH || !m) retu
     return p < 1;
   };
   const ctl = {
-    act(n, secs) { if (n === 'jump' || n === 'cheer' || n === 'dance' || n === 'wave' || n === 'bow' || n === 'fall' || n === 'present' || n === 'nod') { C.gest = { n, f: GEST[n], o: { secs, side: n === 'wave' ? (Math.random() < .5 ? 1 : -1) : 1 } }; C.g0 = performance.now() / 1000; } },
+    act(n, secs) { if ((n === 'barriga' && firma && !lanP?.visible && !btP?.visible) || n === 'jump' || n === 'cheer' || n === 'dance' || n === 'wave' || n === 'bow' || n === 'fall' || n === 'present' || n === 'nod') { C.gest = { n, f: GEST[n], o: { secs, side: n === 'wave' ? (Math.random() < .5 ? 1 : -1) : 1 } }; C.g0 = performance.now() / 1000; } },
     point(side, secs) { C.gest = { n: 'point', f: GEST.point, o: { side, secs } }; C.g0 = performance.now() / 1000; },
     wave(side, secs) { C.gest = { n: 'wave', f: GEST.wave, o: { side, secs } }; C.g0 = performance.now() / 1000; },
     // mirar hacia un punto del mundo (o null): voltea cabeza y un poco el torso

@@ -574,6 +574,8 @@ DUEL.sushi = { n: 'Kaiten Sushi', e: '🍣', noDress: true, d: 'Arma tu <b>tabla
     const deliver = async (i) => { const p = P[i], b = p.board; p.board = null; p.got = 0; p.done++; p.pts = p.done; C.sfx.fan && C.sfx.fan(); st.confetti && st.confetti(b.g.position.clone().setY(2), 24);
       const a = b.g.position.clone(), z = new TH.Vector3((i ? 1 : -1) * .9, 1.75, -6.2); tags.set(i, `${ICO('geta')} ¡Tabla ${p.done}!`); tags.place();
       await st.tween(650, (k) => { b.g.position.lerpVectors(a, z, k); b.g.position.y += Math.sin(k * Math.PI) * 2.2; b.g.rotation.y = k * Math.PI * 2; });
+      // Solo al completar la comanda. No alterar el reloj ni las señales de juego.
+      tan.userData.rig?.act('barriga');
       tb = 1; act(p.mon, 'cheer', 1.2); C.sfx.coin(5); st.burst(z.clone().setY(1.6), ['#ffd45a', colOf(S0, i), '#fff'], 22, { spd: 3 }); sc.remove(b.g);
       const sp = mesh(new TH.CylinderGeometry(.3, .24, .07, 20), Mt(colOf(S0, i))); sp.position.set((i ? 1 : -1) * 1.45, 1.74 + p.stack.length * .08, -5.9); sc.add(sp); p.stack.push(sp);
       if (run) { p.oi++; newBoard(p); showOrd(); tags.set(i, `${ICO('geta')} ${p.done}`); tags.place(); } };

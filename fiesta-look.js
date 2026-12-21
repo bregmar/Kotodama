@@ -167,9 +167,11 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
    // Pelo corto agrupado en mechones, anclado a la posición de reposo.
    if (uPK == 3.) {
      vec3 pelo = P * vec3(105., 38., 105.);
-     pelo.xz += (fib - .5) * .65;
+     // Mechones peinados hacia fuera, más finos alrededor del hocico.
+     // Anclar el sentido a la propia malla evita el efecto de grano móvil.
+     pelo.xz += (fib - .5) * .65 + .95*sin(P.xz*22. + P.y*13.);
      float hebra = n3(pelo);
-     tone = 1. + (.225 * (hebra - .5) + .18 * (fib - .5)) * (1. - smoothstep(.006, .022, footprint));
+     tone = 1. + (.29 * (hebra - .5) + .16 * (fib - .5)) * (1. - smoothstep(.006, .022, footprint));
    }
    if (uPK == 4.) tone *= mix(.975 + .05 * feath(P * 2.4), 1., smoothstep(.009, .035, footprint));
    if ((uPK == 1. || uPK == 5.) && detail > .01) {
@@ -206,10 +208,10 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
           // Pelusa a contraluz o ribete de seda. Se atenúa sobre colores
           // oscuros para conservar el dibujo de ojos y costuras.
           ${kind === 3 || kind === 5 ? `float borde = edge * edge;
-          outgoingLight += uRim * rim * base * borde * ${kind === 3 ? '(.20 + .17 * sky)' : '(.08 + .13 * sky)'};` : ''}
+          outgoingLight += uRim * rim * base * borde * ${kind === 3 ? '(.23 + .24 * sky)' : '(.08 + .13 * sky)'};` : ''}
           // La luz de borde se concentra arriba. Evitar el velo uniforme
           // sobre la tela oscura y recuperar los medios tonos de noche.
-          ${kind ? `outgoingLight += uRim * rim * edge * edge * (.055 + ${kind === 3 ? '.65' : '.72'} * sky) * (.22 + .78 * base);
+          ${kind ? `outgoingLight += uRim * rim * edge * edge * (.055 + ${kind === 3 ? '.57' : '.72'} * sky) * (.22 + .78 * base);
           outgoingLight += base * ${fill};` :
           'outgoingLight += uRim * rim * edge * edge * (.12 + .62 * sky) * (.27 + .73 * base);'}
         }
