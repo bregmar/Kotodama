@@ -147,12 +147,22 @@ const seam = (g, si, sw, H, B, xHip, noCut, armsOnly = false) => { const side = 
   const nb = Array.from({ length: m }, () => new Set()), ix = g.index; const tri = ix ? ix.count : n;
   for (let t = 0; t + 2 < tri; t += 3) { const a = wid[ix ? ix.getX(t) : t], b = wid[ix ? ix.getX(t + 1) : t + 1], c = wid[ix ? ix.getX(t + 2) : t + 2]; nb[a].add(b).add(c); nb[b].add(a).add(c); nb[c].add(a).add(b); }
   const top = (M) => { let d = -1, dw = -1; M.forEach((w, b) => { if (w > dw) { dw = w; d = b; } }); return d; }; const rigidHead = (M) => top(M) === H && (M.get(H) || 0) >= .999 * [...M.values()].reduce((a, b) => a + b, 0);
-  let cur = W; for (let it = 0; it < 8; it++) { const nx = cur.map((M, v) => { if (rigidHead(M) || !nb[v].size) return M; const d = top(M); const sd = side(d), ok = [...nb[v]].filter(u => { const s2 = side(top(cur[u])); return !sd || !s2 || s2 === sd; }); let edge = false; ok.forEach(u => { if (top(cur[u]) !== d) edge = true; }); // Una muñeca puede tener el mismo hueso dominante a ambos lados de una
+  // El bajo del kimono y la base de Komaun comparten triángulos entre
+  // ambos pies. Permitir que el fundido atraviese solo esas uniones.
+  const joined = noCut && (PJK === 'geisha' || PJK === 'komaun');
+  const lower = joined && B.map(b => /Leg|Foot|Toe/.test(b.name));
+  let cur = W; for (let it = 0; it < 8; it++) { const nx = cur.map((M, v) => { if (rigidHead(M) || !nb[v].size) return M; const d = top(M); const sd = side(d), leg = joined && lower[d];
+      const ok = [...nb[v]].filter(u => {
+        const other = top(cur[u]), s2 = side(other);
+        return !sd || !s2 || s2 === sd || (leg && lower[other]);
+      }); let edge = false; ok.forEach(u => { if (top(cur[u]) !== d) edge = true; }); // Una muñeca puede tener el mismo hueso dominante a ambos lados de una
       // arista pero pasar de 100% antebrazo a 50% cadera en un solo triángulo.
       // Difundir también esa transición sin cruzar de un lado al otro.
       if (armsOnly && !/Arm|Hand/.test(B[d]?.name) && !ok.some(u => /Arm|Hand/.test(B[top(cur[u])]?.name))) return M;
-      if (!edge && (!ok.length || !/Arm|Hand/.test(B[d]?.name) || (M.size === 1 && !ok.some(u => cur[u].size > 1)))) return M;
-      const sum = new Map(), tot = [...M.values()].reduce((a, b) => a + b, 0) || 1; M.forEach((w, b) => sum.set(b, w / tot * .5)); const k = .5 / ok.length;
+      if (!edge && (!ok.length || (!leg && !/Arm|Hand/.test(B[d]?.name)) || (M.size === 1 && !ok.some(u => cur[u].size > 1)))) return M;
+      const sum = new Map(), tot = [...M.values()].reduce((a, b) => a + b, 0) || 1; const mix = leg ? .72 : .5;
+      M.forEach((w, b) => sum.set(b, w / tot * (1 - mix)));
+      const k = mix / ok.length;
       ok.forEach(u => { const U = cur[u], tu = [...U.values()].reduce((a, b) => a + b, 0) || 1; U.forEach((w, b) => sum.set(b, (sum.get(b) || 0) + w / tu * k)); }); return sum; }); cur = nx; }
   for (let i = 0; i < n; i++) { const M = cur[wid[i]], arr = [...M.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4), tot = arr.reduce((a, e) => a + e[1], 0) || 1; while (arr.length < 4) arr.push([0, 0]);
     si.setXYZW(i, arr[0][0], arr[1][0], arr[2][0], arr[3][0]); sw.setXYZW(i, arr[0][1] / tot, arr[1][1] / tot, arr[2][1] / tot, arr[3][1] / tot); }
@@ -247,8 +257,10 @@ const armRange = (model, clip) => {
   const tight = /^(neko|tengu|geisha|grulla)$/.test(model);
   return quiet ? (tight ? .87 : 1) : broad ? (tight ? .49 : .61) : (tight ? .68 : .83);
 };
-const relax = (rest, range = 1) => { for (const r of rest) { const [b, q, gr, p0, s0] = r; const k = r[5] != null ? r[5] : (r[5] = rest.cc0 ? RELAX0(b, gr) : RELAX(b, gr, rest.auto));
-    if (!r[6]) { r[6] = b.quaternion.clone(); r[7] = b.quaternion.clone().set(9, 9, 9, 9); } if (b.quaternion.equals(r[7])) b.quaternion.copy(r[6]); else r[6].copy(b.quaternion); b.quaternion.slerp(q, gr === 'arm' ? 1 - (1 - k) * range : k); r[7].copy(b.quaternion); if (k === 1 || !rest.cc0 && (gr === 'head' || /^Spine/.test(b.name))) { b.position.copy(p0); b.scale.copy(s0); } else if (gr !== 'torso') b.scale.copy(s0); } };
+const relax = (rest, range = 1, victoria = 0) => { for (const r of rest) { const [b, q, gr, p0, s0] = r; const k = r[5] != null ? r[5] : (r[5] = rest.cc0 ? RELAX0(b, gr) : RELAX(b, gr, rest.auto));
+    if (!r[6]) { r[6] = b.quaternion.clone(); r[7] = b.quaternion.clone().set(9, 9, 9, 9); } if (b.quaternion.equals(r[7])) b.quaternion.copy(r[6]); else r[6].copy(b.quaternion); const normal = gr === 'arm' ? 1 - (1 - k) * range : k;
+    const propio = victoria > 0 && /^(Left|Right)(ForeArm|Arm|UpLeg|Leg|Foot)$/.test(b.name);
+    b.quaternion.slerp(q, propio ? normal * (1 - victoria) : normal); r[7].copy(b.quaternion); if (k === 1 || !rest.cc0 && (gr === 'head' || /^Spine/.test(b.name))) { b.position.copy(p0); b.scale.copy(s0); } else if (gr !== 'torso') b.scale.copy(s0); } };
 const FAN = G.FZ_FAN = { s: .16, p: [.06, .02, .05], r: [0, 0, -1.8] }; // tamaño, posición y giro en la mano (medidos con fotos de prueba)
 // abanico sensu de la geisha (el modelo 3D salió sin él): papel rojo con varillas doradas y flores de cerezo, en su mano derecha
 const pjFan = (m, h) => { const TH = T(); let hb = null; m.traverse(o => { if (!hb && o.isBone && /RightHand$/.test(o.name)) hb = o; }); if (!hb) return;
@@ -264,6 +276,48 @@ const pjFan = (m, h) => { const TH = T(); let hb = null; m.traverse(o => { if (!
   F.scale.setScalar(FAN.s * h / ws); F.position.set(...FAN.p.map(v => v * h / ws)); F.rotation.set(...FAN.r); F.userData.fan = 1; m.userData.fan = F; };
 const pjYield = () => new Promise(r => setTimeout(r, 0));
 const NPC3D = ['mono', 'shafu', 'yukata', 'abuelo']; // gente y animales de los mapas (fiesta-gente.js), Meshy v6 ya de frente
+// Estos clips nativos acaban en una postura distinta de la inicial. Si la
+// acción dura más que la pista, cerrar el ciclo en los últimos fotogramas.
+// Solo se preparan las claves locales del modelo, antes de crear su mezclador.
+const pjCloseMotion = (clip, secs, TH) => {
+  const start = clip.duration - secs;
+  const target = new TH.Quaternion(), pose = new TH.Quaternion();
+  for (const tr of clip.tracks) {
+    const rot = tr.name.endsWith('.quaternion');
+    if (!rot && !tr.name.endsWith('Hips.position')) continue;
+    const { times, values } = tr, size = rot ? 4 : 3;
+    if (times.length < 3 || values.length !== times.length * size) continue;
+    if (rot) target.fromArray(values);
+    for (let i = times.length - 1; i > 0 && times[i] > start; i--) {
+      const u = Math.min(1, (times[i] - start) / secs);
+      const f = u * u * (3 - 2 * u), j = i * size;
+      if (rot) pose.fromArray(values, j).slerp(target, f).normalize().toArray(values, j);
+      else for (let k = 0; k < 3; k++) values[j + k] += (values[k] - values[j + k]) * f;
+    }
+  }
+};
+// En el festejo del Monje, el hombro derecho pasa de 180° y vuelve.
+// Al reducir el gesto, slerp elegiría de pronto el camino opuesto. Seguir
+// la rama continua y redondear solo el extremo antes de mezclar las poses.
+const pjMonkCheer = (clips, model, TH) => {
+  const clip = clips.find(c => c.name === 'cheer');
+  const tr = clip && clip.tracks.find(t => t.name === 'RightArm.quaternion');
+  const shoulder = model.getObjectByName('RightArm');
+  if (!tr || !shoulder || tr.values.length !== tr.times.length * 4) return;
+  const base = shoulder.quaternion, inv = base.clone().invert();
+  const prev = new TH.Quaternion(), q = new TH.Quaternion();
+  const limit = 70 * Math.PI / 180, span = 15 * Math.PI / 180; // medio ángulo
+  for (let i = 0; i < tr.values.length; i += 4) {
+    q.fromArray(tr.values, i).premultiply(inv).normalize();
+    if (prev.dot(q) < 0) q.set(-q.x, -q.y, -q.z, -q.w);
+    prev.copy(q);
+    const a = Math.acos(Math.max(-1, Math.min(1, q.w)));
+    if (a <= limit) continue;
+    const b = limit + span * Math.tanh((a - limit) / span);
+    const f = Math.sin(b) / Math.max(1e-8, Math.sin(a));
+    q.set(q.x * f, q.y * f, q.z * f, Math.cos(b)).premultiply(base).normalize().toArray(tr.values, i);
+  }
+};
 const pjMon = async (k, h) => {
   if (k === 'hakuryu' && G.FZ_HAKU) { const d = await G.FZ_HAKU.mon(h); if (d) return d; } // dragón divino: vuela y serpentea (fiesta-hakuryu.js)
   const TH = T(), gl = await pjParse(k); if (!gl) return null; await pjYield(); if (G.FZ_RIG) try { G.FZ_RIG(gl, k); } catch (e) { console.warn('FZ_RIG', e); } await pjYield(); /* pausas cortas: la pantalla sigue viva mientras se arma */ /* esqueleto girado de Meshy: se re-arma (fiesta-rig.js) */ const CA = K.CARA ? await K.CARA.fiesta(k, gl.scene).catch(() => null) : null; /* caras: parpadeo y gestos (caras.js), se pegan antes de mover huesos */ await pjYield(); const cc0 = G.FZ_ANIM ? await G.FZ_ANIM.apply(gl, k) : false; await pjYield(); const g = new TH.Group(), m = gl.scene;
@@ -276,19 +330,56 @@ const pjMon = async (k, h) => {
   // y la malla se pinta por los dos lados: si un pliegue de dentro asoma al moverse, se ve tela y no un hueco
   if (gl.rigFixed || k === 'geisha') { m.userData.noCut = 1; m.traverse(o => { if (o.isSkinnedMesh && o.material) { o.material = o.material.clone(); o.material.side = TH.DoubleSide; } }); }
   PJW = cc0; PJK = k; const rest = pjFix(m); PJW = false; PJK = null; if (CA) CA.morph(); /* la cara se mueve con morphs calculados sobre la malla ya arreglada */ /* rest.cc0 ya no se activa: con las animaciones CC0 casi completas las piernas tiraban de la malla (medido: el doble de triángulos estirados); RELAX las suaviza */ // animaciones CC0 retargeteadas: se respetan casi completas // el monje conserva los pesos originales de la espalda (humano sin cola: la reverencia necesita la espalda)
+  if (k === 'monje') pjMonkCheer(gl.animations, m, TH);
+  if (k === 'monje' || k === 'zumian') for (const clip of gl.animations) {
+    if (k === 'monje' && clip.name === 'jump') pjCloseMotion(clip, .42, TH);
+    if (k === 'zumian' && (clip.name === 'push' || clip.name === 'push2'))
+      pjCloseMotion(clip, clip.name === 'push' ? .34 : .52, TH);
+  }
   const mixer = new TH.AnimationMixer(m), acts = {}; gl.animations.forEach(c => { const a = mixer.clipAction(c); acts[c.name] = a; });
   // El monje conserva la reverencia completa de columna y cabeza.
   if (k === 'monje') m.traverse(b => {
     if (b.isBone && /Arm|Hand|Shoulder/.test(b.name))
       rest.push([b, b.quaternion.clone(), 'arm', b.position.clone(), b.scale.clone(), /Hand/.test(b.name) ? 1 : .35]);
   });
+  // Una caída debe terminar en el suelo. Repetir el clip devolvía los pies
+  // al inicio de golpe mientras aún se mezclaba la recuperación.
+  if (acts.fall) {
+    const loopOnce = 2200; // THREE.LoopOnce en el bundle recortado
+    acts.fall.setLoop(loopOnce, 1);
+    acts.fall.clampWhenFinished = true;
+  }
+  // Reducir el giro en la cadera con slerp invertía el sentido al cruzar
+  // 180°. Giramos la figura entera y dejamos los pesos de la piel intactos.
+  const yaw0 = pv.rotation.y;
+  let yaw = 0, velocity = 0, offset = 0, drift = 0;
+  const turn = (dt, clip, reset = false) => {
+    if (!acts.spin) return;
+    const spinning = clip === acts.spin;
+    if (!reset && !spinning && !yaw && !velocity) return;
+    const u = spinning ? Math.min(1, clip.time / 1.5) : 0;
+    const angle = 2 * Math.PI * u * u * (3 - 2 * u);
+    const speed = spinning ? 8 * Math.PI * u * (1 - u) * clip.timeScale : 0;
+    if (reset) offset = drift = 0;
+    else if (offset || drift) {
+      // Amortiguación crítica del desfase restante al interrumpir o retomar.
+      const v = drift + 10 * offset, decay = Math.exp(-10 * dt);
+      offset = (offset + dt * v) * decay;
+      drift = (drift - 10 * dt * v) * decay;
+      if (Math.abs(offset) + Math.abs(drift) < .001) offset = drift = 0;
+    }
+    yaw = angle + offset;
+    velocity = speed + drift;
+    pv.rotation.y = yaw0 + yaw;
+  };
+  const victorias = new Set([acts.triunfoL, acts.triunfoR, acts.orgullo].filter(Boolean));
   const ranges = new Map();
   for (const n in acts) ranges.set(acts[n], armRange(k, n));
   const ONCE = { jump: 2.2, cheer: 2.4, wave: 2.4, bow: 2.6, fall: 2.3, dance: 4, banzai: 2.4, fist: 2.4, spin: 1.9, dizzy: 2, throw: 1.3, punch: .9, hurt: .9, push: 1.5 };
   let cur = null, until = 0, last = null; const W = new TH.Vector3(), P0 = new TH.Vector3(), CQ = new TH.Quaternion(), CF = new TH.Vector3(), CP = new TH.Vector3(); let spd = 0, mode = 'idle', idleT = 0, hold = 0, ry = null, base = null;
   // paso natural de cada animación (cuánto avanza el pie por ciclo): así la velocidad de las piernas iguala a la del cuerpo y no «patina»
   const NAT = { walk: .42 * h / 1.3, run: .85 * h / 1.3 }; try { const ft = []; m.traverse(o => { if (o.isBone && /foot$/i.test(o.name)) ft.push(o); }); const f = ft[0], v = new TH.Vector3(), q = new TH.Vector3();
-    if (f) for (const cl of ['walk', 'run']) { const a = acts[cl]; if (!a) continue; let mn = [1e9, 1e9], mx = [-1e9, -1e9]; for (let s = 0; s < 16; s++) { a.reset(); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * s / 16); relax(rest, ranges.get(a)); g.updateMatrixWorld(true); f.getWorldPosition(v); g.worldToLocal(q.copy(v)); mn = [Math.min(mn[0], q.x), Math.min(mn[1], q.z)]; mx = [Math.max(mx[0], q.x), Math.max(mx[1], q.z)]; mixer.stopAllAction(); }
+    if (f) for (const cl of ['walk', 'run']) { const a = acts[cl]; if (!a) continue; let mn = [1e9, 1e9], mx = [-1e9, -1e9]; for (let s = 0; s < 16; s++) { a.reset(); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * s / 16); relax(rest, ranges.get(a), victorias.has(a) ? 1 : 0); g.updateMatrixWorld(true); f.getWorldPosition(v); g.worldToLocal(q.copy(v)); mn = [Math.min(mn[0], q.x), Math.min(mn[1], q.z)]; mx = [Math.max(mx[0], q.x), Math.max(mx[1], q.z)]; mixer.stopAllAction(); }
       const rg = Math.max(mx[0] - mn[0], mx[1] - mn[1]); if (rg > .02 * h) NAT[cl] = 2 * rg / a.getClip().duration; } } catch (e) { }
   g.userData.nat = NAT;
   let HB = null; m.traverse(o => { if (!HB && o.isBone && /^(mixamorig:?)?head$/i.test(o.name)) HB = o; }); const GZ = .5, GQ = new TH.Quaternion(), GQ2 = new TH.Quaternion(), GA = new TH.Vector3();
@@ -323,6 +414,12 @@ const pjMon = async (k, h) => {
     if (!active.has(a)) {
       a.reset(); a.time = from; a.setEffectiveTimeScale(1);
       a.setEffectiveWeight(active.size && fade ? 0 : 1); a.play(); active.add(a);
+    }
+    if (acts.spin && (a === acts.spin || cur === acts.spin)) {
+      const u = a === acts.spin ? Math.min(1, a.time / 1.5) : 0;
+      const delta = yaw - 2 * Math.PI * u * u * (3 - 2 * u);
+      offset = Math.atan2(Math.sin(delta), Math.cos(delta));
+      drift = velocity - 8 * Math.PI * u * (1 - u) * a.timeScale;
     }
     cur = a;
     blend = active.size > 1 ? { age: 0, fade, weights: Array.from(active, clip => [clip, clip.getEffectiveWeight()]) } : null;
@@ -376,23 +473,45 @@ const pjMon = async (k, h) => {
     // antes de mezclar evita sumarle el ángulo de cabeza en cada fotograma.
     if (gazing && HB.quaternion.equals(gazeAfter)) HB.quaternion.copy(gazeBefore);
     gazing = false;
-    blendStep(dt); mixer.update(dt);
+    blendStep(dt); mixer.update(dt); turn(dt, cur);
     // Usar el mismo fundido que las poses, incluso al interrumpir un gesto.
-    let range = 0;
-    for (const clip of active) range += ranges.get(clip) * clip.getEffectiveWeight();
-    relax(rest, range); if (VIDA) VIDA(dt, now, cur === acts.walk || cur === acts.run ? cur : null, cur === acts.run);
+    let range = 0, victoria = 0;
+    for (const clip of active) {
+      range += ranges.get(clip) * clip.getEffectiveWeight();
+      if (victorias.has(clip)) victoria += clip.getEffectiveWeight();
+    }
+    relax(rest, range, Math.min(1, victoria)); if (VIDA) VIDA(dt, now, cur === acts.walk || cur === acts.run ? cur : null, cur === acts.run);
     // mirar arriba/abajo (el dado que gira, o cabizbajo): solo se inclina la cabeza, suave (g.userData.gaze: 1 arriba, -1 abajo)
     A.gz = (A.gz || 0) + ((g.userData.gaze || 0) - (A.gz || 0)) * (1 - Math.exp(-dt * 7)); if (HB && HB.parent && Math.abs(A.gz) > .005) { HB.parent.getWorldQuaternion(GQ).invert(); g.getWorldQuaternion(GQ2); GA.set(1, 0, 0).applyQuaternion(GQ2).applyQuaternion(GQ); gazeBefore.copy(HB.quaternion); HB.quaternion.premultiply(GQ2.setFromAxisAngle(GA.normalize(), -A.gz * GZ)); gazeAfter.copy(HB.quaternion); gazing = true; }
     if (CA) CA.tick(dt, A.gz < -.5 ? 'sad' : A.gz > .5 ? 'wow' : null);
     if (g.userData.post) try { g.userData.post(dt); } catch (e) { } } }; // post: el minijuego ajusta huesos después de la animación (p. ej. brazos que suben la bandera)
-  g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; mixer.stopAllAction(); active.clear(); active.add(a); blend = null; gazing = false; cur = null; a.reset(); a.setEffectiveTimeScale(1); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); relax(rest, ranges.get(a)); return 1; };
+  g.userData.pose = (n, f) => { const a = acts[n]; if (!a) return 0; mixer.stopAllAction(); active.clear(); active.add(a); blend = null; gazing = false; cur = null; a.reset(); a.setEffectiveTimeScale(1); a.setEffectiveWeight(1); a.play(); mixer.update(a.getClip().duration * f); turn(0, a, true); relax(rest, ranges.get(a), victorias.has(a) ? 1 : 0); return 1; };
   g.userData.has = (n) => !!acts[n];
   // La vitrina puede expresar una reacción sin pedir una pista de brazos.
   g.userData.saludo = (happy) => { if (CA) CA.set(happy ? 'win' : 'smile', 1.4); };
   // para el control de cada quien: qué animación lleva y a qué ritmo; y forzar una animación (en el control se repite la de la pantalla grande)
   g.userData.anim = () => { const n = Object.keys(acts).find(x => acts[x] === cur) || 'idle'; return [n, cur ? +cur.timeScale.toFixed(2) : 1]; };
-  g.userData.force = (n, ts = 1) => { if (CA) CA.act(n, 2.5); if (!acts[n]) return; go(n, .2, n === 'jump' || n === 'cheer' ? .2 : 0); if (cur) cur.timeScale = ts; until = performance.now() + 864e5; };
-  g.userData.act = (n, secs) => { if (K.VOZ) K.VOZ.act(k, n, g); if (FACE && n === 'jump') sfx.whoosh(); if (n === 'bow' && k !== 'samurai' && k !== 'monje' && k !== 'geisha' || n === 'skip') n = 'cheer'; if (n === 'cheer' && acts.banzai) { const C = G.FZ_ANIM.CHEERS.filter(x => acts[x] && !(x === 'cheer' && k === 'inoshishi')); n = C[Math.floor(Math.random() * C.length)]; } /* festejos variados (CC0 + hechos aquí) */ else if (n === 'cheer' && k === 'inoshishi') n = 'jump'; /* su brazo derecho estira la ropa al festejar */ if (CA) CA.act(n, n === 'jump' ? .6 : secs || ONCE[n]); if (!acts[n]) return; go(n, n === 'jump' || n === 'hurt' ? .13 : .24, n === 'jump' || n === 'cheer' ? .2 : 0); until = performance.now() + 1000 * (secs || ONCE[n] || 2); };
+  g.userData.force = (n, ts = 1) => { if (CA) CA.act(victorias.has(acts[n]) ? 'cheer' : n, 2.5); if (!acts[n]) return; go(n, .2, n === 'jump' || n === 'cheer' ? .2 : 0); if (cur) cur.timeScale = ts; until = performance.now() + 864e5; };
+  let anterior;
+  g.userData.act = (n, secs) => {
+    if (K.VOZ) K.VOZ.act(k, n, g);
+    if (FACE && n === 'jump') sfx.whoosh();
+    if (n === 'bow' && k !== 'samurai' && k !== 'monje' && k !== 'geisha' || n === 'skip') n = 'cheer';
+    if (n === 'cheer' && victorias.size) {
+      const suaves = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const opciones = G.FZ_ANIM.CHEERS.filter(x => acts[x] && (!suaves || x === 'orgullo') && (x !== 'spin' || (secs || 2) >= 1.8));
+      const otras = opciones.filter(x => x !== anterior);
+      const lista = otras.length ? otras : opciones;
+      if (lista.length) anterior = n = lista[Math.floor(Math.random() * lista.length)];
+    } else if (n === 'cheer' && k === 'inoshishi') n = 'jump';
+    const gesto = victorias.has(acts[n]);
+    const dur = secs || ONCE[n] || 2;
+    if (CA) CA.act(gesto ? 'cheer' : n, n === 'jump' ? .6 : dur);
+    if (!acts[n]) return;
+    go(n, gesto ? .16 : n === 'jump' || n === 'hurt' ? .13 : .24, n === 'jump' || n === 'cheer' ? .2 : 0);
+    if (gesto) cur.timeScale = Math.min(1.65, Math.max(.88, 1.5 * Math.max(1, Math.round(dur / 1.6)) / dur));
+    until = performance.now() + 1000 * dur;
+  };
   g.userData.mood = (n, secs) => { if (K.VOZ) K.VOZ.mood(k, n, g); return CA && CA.set(n, secs); }; /* voz propia del personaje (voces.js) */ // gesto de la cara: happy, win, sad, cry, angry, hurt, dizzy, wow, focus, effort, smile, sleep
   m.traverse(o => { if (o.isSkinnedMesh || o.isMesh) o.onBeforeRender = () => { if (!A.seen || !MIX.has(A)) mixOn(A); A.seen = performance.now(); }; });
   go('idle', 0, Math.random() * 3); mixer.update(0); relax(rest, ranges.get(acts.idle)); return g;
@@ -643,7 +762,6 @@ const pjStep = async (i, to, last) => { const TH = T(), p = S.pl[i], o = p.obj, 
   const pv = S._wPrev || a.clone().sub(b.clone().sub(a)), nn = !last ? (S._wNx != null ? S._wNx : nexts(to)[0]) : null, nq = nn != null ? S.pts[nn] : null;
   const c3 = nq ? new TH.Vector3(nq.x, .3 + tileY(nn), nq.z) : b.clone().add(b.clone().sub(a)); S._wPrev = a.clone();
   const cr = (p0, p1, p2, p3, t, out) => { const t2 = t * t, t3 = t2 * t; ['x', 'y', 'z'].forEach(c => { out[c] = .5 * (2 * p1[c] + (-p0[c] + p2[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t2 + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * t3); }); return out; };
-  const SPD = S.walkSpd || 3.6, ms = Math.max(420, len / SPD * 1000) * (first || last ? 1.25 : 1);
   const pace = first && last ? t => t * t * (3 - 2 * t) : first ? walkStart : last ? walkStop : t => t;
   const tmp = new TH.Vector3(), tan = new TH.Vector3(), cam = walkCam();
   // La tangente recoge también el rodeo. Sin impulso lateral al entrar o salir.
@@ -651,15 +769,37 @@ const pjStep = async (i, to, last) => { const TH = T(), p = S.pl[i], o = p.obj, 
     cr(pv, a, b, c3, k, v);
     if (swerve) v.addScaledVector(side, swerve * Math.sin(k * Math.PI) ** 2);
   };
+  // La curva no se recorre a velocidad constante si se usa el tiempo
+  // directamente. Medir el trayecto horizontal una sola vez por casilla,
+  // incluido el rodeo, y aplicar el arranque y la frenada sobre esa distancia.
+  const segments = 32, distance = new Float32Array(segments + 1);
+  tmp.copy(a);
+  for (let j = 1; j <= segments; j++) {
+    path(j / segments, tan);
+    distance[j] = distance[j - 1] + Math.hypot(tan.x - tmp.x, tan.z - tmp.z);
+    tmp.copy(tan);
+  }
+  const length = distance[segments];
+  const SPD = S.walkSpd || 3.6, ms = Math.max(420, length / SPD * 1000) * (first || last ? 1.25 : 1);
+  let cursor = 1;
+  const atDistance = k => {
+    if (k <= 0 || k >= 1 || length < .001) return k;
+    const d = length * k;
+    while (cursor < segments && distance[cursor] < d) cursor++;
+    while (cursor > 1 && distance[cursor - 1] > d) cursor--;
+    const d0 = distance[cursor - 1], span = distance[cursor] - d0;
+    return (cursor - 1 + (span > 0 ? (d - d0) / span : 0)) / segments;
+  };
   let prev = 0;
   const track = localStorage.kFzCam !== '0';
   const height = track ? (o.userData.h || 1.3) * .32 : 0;
   const seconds = ms * RIT() / 1000;
   await S.st.tween(ms, (k, t) => {
-    path(k, o.position);
+    const u = atDistance(k);
+    path(u, o.position);
     o.position.y = a.y + (b.y - a.y) * k + (o.userData.ride ? LIFT : 0);
-    path(Math.max(0, k - .02), tmp);
-    path(Math.min(1, k + .02), tan);
+    path(Math.max(0, u - .02), tmp);
+    path(Math.min(1, u + .02), tan);
     tan.sub(tmp).setY(0);
     const dt = Math.min(.08, Math.max(0, t - prev) * seconds);
     prev = t;

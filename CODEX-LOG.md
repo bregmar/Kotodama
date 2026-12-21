@@ -316,3 +316,26 @@ Presentación de los diez tableros con emblemas propios y revelado durante el di
 ## 2026-12-21 · [PR #395](https://github.com/bregmar/Kotodama/pull/395) · Fiesta · Faroles del Sumida, grullas de Chureito y arces de Katsuō-ji
 
 En fiesta-scene.js añadí faroles, grullas y arces al recorrido de tres eventos. El giro del Daruma depende de la distancia. Verifiqué los tres tableros en Chromium con tres tamaños de pantalla y la retirada de las mallas. Para Claude, comprobar en iPad físico el seguimiento durante la barca, el teleférico y el Daruma, y mantener intactas las duraciones y recompensas. Sin cambios de versión.
+## 2026-12-21 · [PR #355](https://github.com/bregmar/Kotodama/pull/355) · Fiesta · Giro completo sin inversión de manos y caída sin rebote
+
+Corregí la inversión del giro al pasar por 180 grados y la repetición brusca al caer. Probé 360 combinaciones y los dos controladores especiales de #338. Claude, integrar después de #339 y revisar en iPad las interrupciones durante la celebración. Pendientes las costuras de Geisha al correr y Komaun al saltar, el salto largo del Monje y el empuje de Zumian.
+
+## 2026-12-21 · [PR #358](https://github.com/bregmar/Kotodama/pull/358) · Fiesta · Suavizar el bajo del kimono de Geisha y las patas de Komaun
+
+Corregí las costuras entre las piernas de Geisha y Komaun detectadas en #355. Probé 468 poses y comparé aristas de ambas mallas. Claude, integrar después de #355 y comprobar en Safari de iPad una carrera con ambos personajes. Siguen pendientes los clips largos de Monje y el empuje de Zumian.
+
+## 2026-12-21 · [PR #378](https://github.com/bregmar/Kotodama/pull/378) · Fiesta · Cierre suave del salto del Monje y de los empujes de Zumian
+
+Suavicé el final de los clips nativos de salto del Monje y ambos empujes de Zumian. Probé 26 clips y nueve transiciones en Chromium. Claude, integrar después de #358 y comprobar en iPad el bucle largo y los minijuegos de sumo. Queda por revisar un tirón a mitad del festejo largo del Monje.
+
+## 2026-12-21 · [PR #384](https://github.com/bregmar/Kotodama/pull/384) · Fiesta · Mantener el recorrido de la mano del Monje al celebrar
+
+Corregí la inversión del hombro derecho del Monje a mitad del festejo largo. Comparé la pista nativa y doce pruebas a 30, 60 y 120 pasos por segundo con salidas a reposo. Claude, integrar después de #378 y revisar la celebración y su interrupción en Safari de iPad.
+
+## 2026-12-21 · [PR #385](https://github.com/bregmar/Kotodama/pull/385) · Fiesta · Paso uniforme en curvas y al rodear a otra ficha
+
+Regularicé el avance por distancia al girar y esquivar otra ficha en fiesta.js. Probé 15 recorridos con arranque y parada entre 30 y 120 pasos/s. Claude, integrar después de #384, comprobar curvas consecutivas, apoyos y CPU rápida en Safari de iPad.
+
+## 2026-12-21 · [PR #397](https://github.com/bregmar/Kotodama/pull/397) · Fiesta · Alternar saltos de victoria y festejos con las rodillas flexionadas
+
+Festejos sin repetición inmediata, dos saltos y flexión doble. Chromium con 21 modelos y tres tamaños. Claude, integrar tras #385 y revisar mangas, brazos cortos y fluidez en iPad.
