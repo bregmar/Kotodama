@@ -222,15 +222,27 @@
 
   // INO: jabalí guardián con dogi blanco, cinta roja y medalla de 土
   C.ino = (p, q) => { const R = { fur: ramp('#8c5638'), dfur: ramp('#5e3826'), snout: ramp('#e7a39a'), tusk: ramp('#f6f0e2'), gi: ramp('#ece8df'), belt: ramp('#c8303c'), gold: ramp('#e6b444'), hoof: ramp('#3a2c30'), ear: ramp('#e7a39a') };
-    const X = GX, G = GY, b = q.bob, l = q.lean || 0, s = q.step || 0;
-    p.cap(X - 3 + l * .3, G - 11 + b, X - 4 - s * 4, G - 4, 3.2, R.gi); p.rr(X - 8 - s * 4, G - 4, 8, 4, 2, R.hoof);
-    p.cap(X - 4 + l, G - 24 + b, X - 9 + l, G - 15 + b, 3, R.gi); p.ell(X - 9 + l, G - 14 + b, 2.4, 2.2, R.hoof);
+    const X = GX, G = GY, l = q.lean || 0, s = q.step || 0, fase = q.sway || 0;
+    const carga = q.an === 'wind', golpe = q.an === 'strike', vuelta = q.an === 'follow';
+    const corre = q.an === 'run', vertical = q.an === 'cast' || q.an === 'win';
+    const b = q.bob + (carga ? 2 : golpe ? 1 : q.an === 'ko' ? 4 : 0);
+    // Durante la estocada el casco trasero permanece plantado. El delantero
+    // gana terreno y vuelve a recoger el peso después del golpe.
+    const talon = corre ? X - 1 - 9 * s : X - 4 - (carga || golpe || vuelta ? 3 : s * 4);
+    const apoyo = corre ? X + 1 + 9 * s : X + 3 + (golpe ? 7 : vuelta ? 5 : s * 4);
+    const pie = (x, lado) => {
+      const y = G - 4 - (corre ? Math.max(0, Math.round(lado * 3 * Math.cos(fase))) : 0);
+      p.cap(X + lado * 3 + l * .3, G - 11 + b, x, y, 3.2, R.gi);
+      p.rr(x - 4, y, 8, 4, 2, R.hoof);
+      p.line(x, y + 1, x + 2, y + 1, R.hoof[4]);
+    };
+    pie(talon, -1);
     // cuerpo con dogi
     p.rr(X - 9 + l * .8, G - 28 + b, 19, 19, 6, R.gi);
     p.poly([[X - 2 + l, G - 28 + b], [X + 6 + l, G - 28 + b], [X + 2 + l, G - 20 + b]], R.fur);
     p.line(X - 2 + l, G - 28 + b, X + 3 + l, G - 19 + b, R.gi[1]);
     p.rr(X - 9 + l * .7, G - 15 + b, 19, 3, 1, R.belt); p.ell(X + 3 + l, G - 21 + b, 3.2, 3.2, R.gold); p.line(X + 2 + l, G - 21 + b, X + 4 + l, G - 21 + b, R.gold[0]); p.line(X + 3 + l, G - 23 + b, X + 3 + l, G - 19 + b, R.gold[0]);
-    p.cap(X + 3 + l * .3, G - 11 + b, X + 3 + s * 4, G - 4, 3.2, R.gi); p.rr(X - 1 + s * 4, G - 4, 8, 4, 2, R.hoof);
+    pie(apoyo, 1);
     // cabeza de jabalí
     const hx = X + 3 + l * 1.2, hy = G - 37 + b;
     p.poly([[hx - 8, hy - 6], [hx - 5, hy - 15], [hx - 1, hy - 7]], R.fur); p.poly([[hx - 6, hy - 7], [hx - 5, hy - 12], [hx - 3, hy - 7]], R.ear[3], { flat: 1 });
@@ -246,18 +258,56 @@
     p.cap(hx + 5, hy + 6, hx + 6, hy + 3, 1.2, R.tusk); p.cap(hx + 13, hy + 6, hx + 14, hy + 3, 1.1, R.tusk);
     eye(p, hx + 3, hy - 3, q.face); if (!q.face) p.line(hx + 2, hy - 5, hx + 5, hy - 4, R.dfur[0]);
     p.set(hx + 1, hy + 2, [235, 130, 130]); p.set(hx + 2, hy + 2, [235, 130, 130]);
-    const sx = X + 4 + l, sy = G - 24 + b, a = (q.arm == null ? .9 : q.arm) + (q.armD || 0); const ex = sx + Math.cos(a) * 8, ey = sy + Math.sin(a) * 8;
-    // yari (lanza): casi horizontal, empuja con el cuerpo
-    const sa = a < -1 ? .23 : -.22 + (a - .9) * .12, cs = Math.cos(sa), sn = Math.sin(sa), WD = ramp('#8a5a32'), ST = ramp('#d4dceb');
-    // Deslizar el asta en la mano al embestir para mantener la punta dentro del cuadro.
-    const punta = Math.min(28, (FW - 3 - ex) / cs);
-    const asta = (d, lado = 0) => [ex + cs * d - sn * lado, ey + sn * d + cs * lado];
-    p.line(...asta(punta - 40), ...asta(punta - 6), WD[1], 2);
-    p.line(...asta(punta - 40, -1), ...asta(punta - 6, -1), WD[4]);
-    p.poly([asta(punta - 8, -3), asta(punta), asta(punta - 8, 3)], ST);
-    p.line(...asta(punta - 8), ...asta(punta), WH);
-    p.line(...asta(punta - 9, -3), ...asta(punta - 9, 3), R.belt[3]);
-    p.cap(sx, sy, ex, ey, 3, R.gi); p.ell(ex, ey, 2.6, 2.4, R.hoof); };
+    // Yari rígida. Punta, ángulo y vuelo de la cinta en cada pose.
+    // Las dos pezuñas se calculan desde el asta, nunca al revés.
+    const pulso = Math.sin(fase), alza = -(q.armD || 0);
+    let tx = X + 28, ty = G - 24 + b + pulso - alza * 7, ang = -.29 + .035 * pulso - alza * .24;
+    let cinta = 4 + Math.round(1.5 * pulso);
+    switch (q.an) {
+      case 'wind': tx = X + 17; ty = G - 21; ang = -.1; cinta = 7; break;
+      case 'strike': tx = X + 35; ty = G - 22; ang = -.035; cinta = 1; break;
+      case 'follow': tx = X + 31; ty = G - 16; ang = .1; cinta = 5; break;
+      case 'run': tx = X + 30 + s * 2; ty = G - 24 + b + s * 2; ang = -.24 + s * .06; cinta = 2 + s; break;
+      case 'cast': tx = X + 31; ty = G - 48; ang = -1.1; break;
+      case 'win': tx = X + 27 + q.i * 2; ty = G - 50 + b; ang = -1.32 + q.i * .06; break;
+      case 'hurt': tx = X + 20; ty = G - 8; ang = .25; break;
+      case 'ko': tx = X + 25; ty = G - 3; ang = .23; break;
+    }
+    const cs = Math.cos(ang), sn = Math.sin(ang);
+    const asta = (d, lado = 0) => [tx - cs * d - sn * lado, ty - sn * d + cs * lado];
+    const WD = ramp('#965537'), ST = ramp('#a0c4dd');
+    const brazo = (lado, d) => {
+      const [x, y] = asta(d), hombro = X + l + lado * 5;
+      const codo = lado < 0 ? x - 3 : (x + hombro) / 2;
+      const bajo = Math.min(G - 11, Math.max(G - 21 + b, y + (golpe ? 0 : 2)));
+      p.cap(hombro, G - 23 + b, codo, bajo, 3.1, R.gi);
+      p.cap(codo, bajo, x, y, 2.8, R.gi);
+      p.line(x - 2, y + 2, x, y + 3, R.belt[2]);
+    };
+    // Al levantar el arma desliza la pezuña delantera hacia la base
+    // y apoya la otra en el cinturón para no cruzar la cara.
+    const agarre = vertical ? [24] : [18, 29];
+    brazo(1, agarre[0]);
+    if (vertical) {
+      p.cap(X - 5, G - 23 + b, X - 10, G - 17 + b, 3, R.gi);
+      p.cap(X - 10, G - 17 + b, X - 5, G - 14 + b, 2.7, R.gi);
+      p.ell(X - 5, G - 14 + b, 2.8, 2.5, R.hoof);
+    } else brazo(-1, 29);
+    // Madera lacada, regatón de latón y hoja de dos biseles.
+    p.line(...asta(44), ...asta(8), WD[0], 2);
+    p.line(...asta(44), ...asta(8), WD[4]);
+    for (const d of [43, 12, 10]) p.line(...asta(d, -1), ...asta(d, 2), R.gold[3]);
+    p.poly([asta(10), asta(7, -3), asta(0), asta(7, 3)], ST);
+    p.poly([asta(9), asta(7, 3), asta(0)], ST[1], { flat: 1 });
+    p.line(...asta(9), ...asta(0), WH);
+    p.line(...asta(11), ...asta(15, cinta), R.belt[1], 2);
+    p.line(...asta(11), ...asta(15, cinta), R.belt[4]);
+    for (const d of agarre) {
+      const [x, y] = asta(d);
+      p.ell(x, y, 2.8, 2.7, R.hoof);
+      p.line(x - 1, y - 1, x, y - 1, R.hoof[4]);
+    }
+  };
 
   // HONGO SOMBRA: sombrero morado con lunares rosados, cuerpo oscuro y ojos que brillan
   C.hongo = (p, q) => { const R = { cap: ramp('#9a52d8'), spot: ramp('#ff9ae0'), body: ramp('#8a7aa8', ['#2a1f55', .2]), gill: ramp('#e8d8f0', ['#2a1f55', .25]), glow: [255, 214, 120] };
