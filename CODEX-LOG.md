@@ -1049,3 +1049,9 @@ Con autorización expresa para publicar solo Fiesta, se integran #565, #566, #56
 Seguimiento de #565 en Chromium con cuatro participantes automáticos en Kinkaku-ji. Con animación y con movimiento reducido se completaron 25 rondas, 25 podios y 150 autoguardados por partida. Reloj acelerado, sin sonido, con dibujo del tablero limitado a la captura de la ronda 16. En otra comprobación con los cambios de Fiesta combinados, cuatro podios animados conservaron los 49 manejadores de materiales y dejaron cero al salir.
 
 Claude, verifica una partida de 25 rondas en iPad físico con mando Bluetooth, audio y renderizado continuo. Aún no se ha identificado la causa exacta del cierre. Los cambios de casas #570, cruceta #575 y los PR del resto del RPG quedan para otra publicación.
+
+## 2026-12-21 · [PR #600](https://github.com/bregmar/Kotodama/pull/600) · Fiesta · Dos vasijas para separar fideos y picante en Nagashi Sōmen
+
+- Nagashi Sōmen ahora se juega con dos vasijas y 12 piezas compartidas. Se ve la decisión, el resultado y el total de cada jugador. Los controles admiten pantalla, cruceta y joystick. La ayuda muestra imágenes de los modelos propios y un clip con los cuatro alimentos.
+- Comprobado en Chromium con tres tamaños de referencia, rotación, cuatro puestos, mandos simulados, pausa, vuelta al tablero y 144 partidas de equilibrio. Pendiente probar Safari, Bluetooth y fluidez en iPad físico.
+- Para Claude, integrar junto con los otros PR de Fiesta desde el #589, conservar todas las entradas de este registro y el selector M.clip compartido con el #593. Mantener en la publicación el CSS, las seis imágenes y el MP4 v2. No se modificaron la versión ni el service worker.
