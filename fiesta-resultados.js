@@ -313,6 +313,9 @@ const show = ({ rows, skip, dbl, head }) => {
     return grupo.splice(Math.floor(Math.random() * grupo.length), 1)[0];
   };
   const reveal = () => {
+    if (!document.hidden && rows.some(r => r.rank === 0 && r.pts > 0)) {
+      try { G.FZ_OIDO?.evento?.('premio'); } catch (_) { /* audio opcional */ }
+    }
     o.querySelector('.fzr-kj').textContent = stamp;
     o.querySelector('h2').textContent = title;
     o.classList.add('fzr-final');

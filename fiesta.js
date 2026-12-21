@@ -1731,7 +1731,51 @@ const sayEnd = () => { try { const a = ac(); if (!a) return; if (!endBuf) { load
 // Los tiempos de presentación no alteran el reloj del minijuego.
 const calmMini = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const miniEase = t => t * t * t * (10 + t * (-15 + 6 * t));
-const endCine = async (pl, wi, gain, lbl) => { const ws = (Array.isArray(wi) ? wi : [wi]).filter(i => pl[i]), st = S.st, TH = T(), p = pl[ws[0]]; if (!p || !st || !st.s) return; st.post = null; st.render2 = null; $$('#fzov .fz-pads, #fzov .fz-tags, #fzov .fz-eyes').forEach(e => { e.style.transition = 'opacity .4s'; e.style.opacity = 0; });
+// Encuadrar las siluetas al terminar. Si hay dos o más ganadores, elegir el
+// ángulo más cercano que deje ver a cada uno, incluso en un teléfono vertical.
+const planoPodio = (st, mons) => {
+  const TH = T(), centro = new TH.Vector3(), escala = new TH.Vector3();
+  const grupo = mons.map(m => {
+    m.getWorldScale(escala);
+    const h = (m.userData.h || 1.5) * Math.abs(escala.y);
+    const w = (m.userData.w || (m.userData.h || 1.5) * .8) * Math.max(Math.abs(escala.x), Math.abs(escala.z));
+    const pos = m.getWorldPosition(new TH.Vector3());
+    pos.y += h * .55; centro.add(pos);
+    return { pos, h, r: Math.max(.4, w * (m.userData.flyer ? .85 : .64)) };
+  });
+  centro.divideScalar(grupo.length);
+  const inicio = st.camP.clone().sub(centro);
+  const base = Math.atan2(inicio.x, inicio.z);
+  let angulo = base, mejor = -Infinity;
+  for (let paso = -6; paso <= 6 && grupo.length > 1; paso++) {
+    const a = base + paso * Math.PI / 12;
+    const x = Math.cos(a), z = -Math.sin(a);
+    let margen = 1.12;
+    for (let i = 0; i < grupo.length; i++) for (let j = 0; j < i; j++) {
+      const p = grupo[i], q = grupo[j];
+      const distancia = Math.abs((p.pos.x - q.pos.x) * x + (p.pos.z - q.pos.z) * z);
+      margen = Math.min(margen, distancia / (p.r + q.r));
+    }
+    const valor = margen - .034 * Math.abs(paso);
+    if (valor > mejor) { angulo = a; mejor = valor; }
+  }
+  const frente = new TH.Vector3(Math.sin(angulo), 0, Math.cos(angulo));
+  const eje = new TH.Vector3(frente.z, 0, -frente.x);
+  const tan = Math.tan(st.cam.fov * Math.PI / 360);
+  let distancia = 3, alto = 0;
+  for (const { pos, h, r } of grupo) {
+    const delta = pos.sub(centro), lateral = Math.abs(delta.dot(eje)), cerca = delta.dot(frente);
+    const horizontal = (lateral + r) / (.86 * tan * st.cam.aspect);
+    const vertical = (Math.abs(delta.y) + h * .8 + .13 * Math.abs(cerca)) / (.89 * tan);
+    distancia = Math.max(distancia, cerca + Math.max(horizontal, vertical) + r * .4);
+    alto = Math.max(alto, h);
+  }
+  st.camAt.copy(centro);
+  st.camT.copy(centro).addScaledVector(frente, distancia);
+  st.camT.y += alto * .34 + distancia * .07;
+  return frente;
+};
+const endCine = async (pl, wi, gain, lbl, segundos = []) => { const ws = (Array.isArray(wi) ? wi : [wi]).filter(i => pl[i]), st = S.st, TH = T(), p = pl[ws[0]]; if (!p || !st || !st.s) return; st.post = null; st.render2 = null; $$('#fzov .fz-pads, #fzov .fz-tags, #fzov .fz-eyes').forEach(e => { e.style.transition = 'opacity .4s'; e.style.opacity = 0; });
   const quiet = calmMini(), pace = st.pace;
   st.pace = quiet ? 1 : .32;
   try {
@@ -1743,31 +1787,50 @@ const endCine = async (pl, wi, gain, lbl) => { const ws = (Array.isArray(wi) ? w
   const who = nm.length > 1 ? nm.slice(0, -1).join(', ') + ' y ' + nm[nm.length - 1] : nm[0];
   const title = lbl || (ws.length > 1 ? `¡Empate! ¡${who} ganan!` : `¡${who} gana!`);
   const reward = gain ? `<small>+${gain} fichas de fiesta${ws.length > 1 ? ' para cada quien' : ''}</small>` : '';
-  const mons = ws.map(i => { let m = null; st.s.traverse(o => { if (!m && o.userData && o.userData.pc === pl[i].c && o !== pl[i].obj && o.visible) m = o; }); return m; }).filter(Boolean); if (!mons.length) {
-    // Los juegos 2D no siempre exponen una ficha que la cámara pueda seguir.
+  const mons = [];
+  for (const i of ws) {
+    let m = null;
+    st.s.traverseVisible(o => {
+      if (!m && o.userData.pc && o.userData.pc === pl[i].c && o !== pl[i].obj && !mons.includes(o)) m = o;
+    });
+    if (m) mons.push(m);
+  }
+  if (mons.length !== ws.length) {
+    // Si una ficha ya salió de escena, dar el resultado completo en el cartel.
     jingle('gana');
     await banner(title + reward, 1800);
     return;
   }
-  // caras: los ganadores con estrellitas en los ojos; los demás se ponen tristes un momento
-  { const wc = ws.map(i => pl[i].c); st.s.traverse(o => { const u = o.userData; if (u && u.mood && u.pc) u.mood(wc.includes(u.pc) ? 'win' : 'sad', 4.5); }); }
-  const at = mons.reduce((v, m) => v.add(m.getWorldPosition(new TH.Vector3())), new TH.Vector3()).multiplyScalar(1 / mons.length), spread = mons.reduce((d, m) => Math.max(d, m.getWorldPosition(new TH.Vector3()).distanceTo(at)), 0), a0 = st.camAt.clone(), tgt = at.clone().setY(at.y + .75), sideV = st.camP.clone().sub(at).setY(0); if (sideV.lengthSq() < .01) sideV.set(0, 0, 1); sideV.normalize();
-  const p0 = st.camP.clone(), p1 = at.clone().addScaledVector(sideV, 3.6 + spread * 1.6).setY(at.y + 1.6 + spread * .4);
-  const facing = mons.map(m => {
-    const q = new TH.Quaternion(); m.parent.getWorldQuaternion(q);
-    const f = new TH.Vector3(0, 0, 1).applyQuaternion(q);
-    const from = m.rotation.y;
-    m.userData.noFace = true;
-    return [from, angTo(from, Math.atan2(sideV.x, sideV.z) - Math.atan2(f.x, f.z))];
+  const plata = segundos.map(i => pl[i].c);
+  st.s.traverseVisible(o => {
+    const u = o.userData;
+    if (u.mood && u.pc) u.mood(mons.includes(o) ? 'win' : plata.includes(u.pc) ? 'smile' : 'sad', 3.5);
   });
-  await st.tween(quiet ? 320 : 1050, k => {
-    if (!quiet) {
-      st.camAt.lerpVectors(a0, tgt, k); st.camT.lerpVectors(p0, p1, k); st.camP.copy(st.camT);
+  {
+    const lado = planoPodio(st, mons);
+    const giros = mons.map(m => {
+      const q = new TH.Quaternion();
+      m.parent.getWorldQuaternion(q).invert();
+      const eje = lado.clone().applyQuaternion(q);
+      const desde = m.rotation.y;
+      return { desde, hasta: angTo(desde, Math.atan2(eje.x, eje.z)), libre: m.userData.noFace };
+    });
+    mons.forEach(m => { m.userData.noFace = true; });
+    try {
+      await enlaceCamara(st, 860, k => mons.forEach((m, i) => {
+        const { desde, hasta } = giros[i];
+        m.rotation.y = desde + (hasta - desde) * k;
+      }));
+    } finally {
+      mons.forEach((m, i) => { m.userData.noFace = giros[i].libre; });
     }
-    mons.forEach((m, i) => { const [a,b] = facing[i]; m.rotation.y = a + (b - a) * k; });
-  }, miniEase);
+  }
   if (!S || S.st !== st) return;
-  mons.forEach(m => act(m, 'cheer', 3)); jingle('gana');
+  mons.forEach(m => {
+    const u = m.userData, gesto = u.pj === 'neko' ? 'triunfoL' : 'triunfoR';
+    act(m, u.has && u.has(gesto) ? gesto : 'cheer', 2.4);
+  });
+  jingle('gana');
   // Dejar ver el inicio del gesto antes de presentar el nombre.
   await sleep(260);
   if (!S || S.st !== st) return;
@@ -1782,7 +1845,7 @@ const boardBack = async (winners, skip, panel) => {
   const game = S, st = S.st, quiet = calmMini();
   const players = winners.map(i => game.pl[i]).filter(p => p && p.obj);
   const reveal = async () => {
-    panel.remove();
+    panel?.remove();
     if (S !== game) return;
     if (!skip) { st.render2 = null; st.setScene(game.board); }
     if (!players.length) { focus(0, 18, 22); return; }
@@ -1790,24 +1853,32 @@ const boardBack = async (winners, skip, panel) => {
     for (const p of players.slice(1)) at.add(p.obj.position);
     at.multiplyScalar(1 / players.length);
     const radius = Math.max(...players.map(p => p.obj.position.distanceTo(at)));
+    // La cortinilla cubre el cambio de escena. Descartar la inercia del
+    // minijuego para no arrastrar el punto de mira desde el campo anterior.
     const zoom = st.portrait ? .78 : 1;
-    const look = d => st.look(at, (9.2 + d) * zoom + radius * 2, (7.6 + d) * zoom + radius * 1.6);
-    look(0);
-    if (!skip && !quiet) {
-      const dest = st.camT.clone();
-      look(7); const start = st.camT.clone(); st.camP.copy(start);
-      look(0);
-      await st.tween(1120, k => {
-        st.camT.lerpVectors(start, dest, k); st.camP.copy(st.camT);
-      }, miniEase);
-    } else if (!skip) st.camP.copy(st.camT);
+    st.look(at, 9.2 * zoom + radius, 7.6 * zoom + radius * .8);
+    const tan = Math.tan(st.cam.fov * Math.PI / 360) * Math.min(1, st.cam.aspect);
+    const margen = (radius + 1.45) / (.86 * tan) + radius;
+    const eje = st.camT.clone().sub(at);
+    const distancia = Math.max(eje.length(), margen);
+    eje.normalize();
+    st.camT.copy(at).addScaledVector(eje, distancia);
+    if (!skip) {
+      st._lift = 0;
+      if (st._la) st._la.copy(at);
+      st.camP.copy(st.camT);
+      if (!quiet) {
+        st.camP.addScaledVector(eje, 6.2);
+        await enlaceCamara(st, 920);
+      }
+    }
     if (S !== game) return;
     players.forEach(p => {
-      act(p.obj, 'jump', 1.1);
-      st.burst(p.obj.position.clone().setY(p.obj.position.y + 2), ['#ffd45a', '#fff'], 12, { spd: 3 });
+      act(p.obj, players.length > 1 ? 'cheer' : 'jump', 1.1);
+      if (!quiet) st.burst(p.obj.position.clone().setY(p.obj.position.y + 2), ['#ffd45a', '#fff'], 12, { spd: 3 });
     });
     sfx.coin(3);
-    await sleep(skip ? 420 : 980);
+    await sleep(skip || quiet ? 420 : 740);
   };
   if (skip) return reveal();
   await wipe(reveal, window.KCINE && !window.KCINE.off() ? 'tablero' : 'Fiesta');
@@ -2180,7 +2251,7 @@ const miniRound = async () => {
   { const EQ = G.FZ_EQ, tp = EQ ? (S.forceTeam ? EQ.force(S, S.forceTeam) : !S.forceMini && !S.test ? EQ.plan(S) : null) : null; if (tp) return teamRound(tp); }
   if (!S.bag || !S.bag.length) { S.bag = Object.keys(MINI).filter(k => k !== S.lastMini).sort(() => Math.random() - .5); } const k = S.forceMini || S.bag.pop(), M = MINI[k]; S.lastMini = k;
   if (!S.test) await miniTime(k, M); const skip = await miniIntro(M, S.pl, S.test ? '🧪 PRUEBA · GRUPO' : 'MINIJUEGO') === 'skip';
-  let order; const pts = premiosGrupo(S.pl.length); let rk = []; if (skip) { order = simOrder(S.pl); rk = order.map((i, k) => k); S.miInfo = null; } else { S.st.orbOn = false; $('#fzrc').hidden = true; minOn(1, M); try { order = (await wipe(() => M.run(S), '🎮')) || S.pl.map((p, i) => i); const sc = Array.isArray(order.sc) && order.sc.length === order.length ? order.sc : null; rk = order.map((i, k) => k); if (sc) for (let k = 1; k < order.length; k++) if (sc[k] === sc[k - 1]) rk[k] = rk[k - 1]; repartirEmpates(pts, rk); try { await endCine(S.pl, order.filter((i, k) => rk[k] === 0), pts[0] * (S.fin5 && S.fin5.dbl ? 2 : 1)); } catch (e) { console.error(e); } } finally { minOn(0); } S.st.orbOn = true; S.miInfo = null; }
+  let order; const pts = premiosGrupo(S.pl.length); let rk = []; if (skip) { order = simOrder(S.pl); rk = order.map((i, k) => k); S.miInfo = null; } else { S.st.orbOn = false; $('#fzrc').hidden = true; minOn(1, M); try { order = (await wipe(() => M.run(S), '🎮')) || S.pl.map((p, i) => i); const sc = Array.isArray(order.sc) && order.sc.length === order.length ? order.sc : null; rk = order.map((i, k) => k); if (sc) for (let k = 1; k < order.length; k++) if (sc[k] === sc[k - 1]) rk[k] = rk[k - 1]; repartirEmpates(pts, rk); try { await endCine(S.pl, order.filter((i, k) => rk[k] === 0), pts[0] * (S.fin5 && S.fin5.dbl ? 2 : 1), null, order.filter((i, k) => rk[k] === 1)); } catch (e) { console.error(e); } } finally { minOn(0); } S.st.orbOn = true; S.miInfo = null; }
   const mulR = S.fin5 && S.fin5.dbl ? 2 : 1; const res = G.FZ_RES && !G.FZ_RES.off() ? G.FZ_RES.show({ skip, dbl: mulR > 1, rows: order.map((i, k) => ({ name: S.pl[i].name, c: S.pl[i].c, color: COLS[i], rank: rk[k] ?? k, pts: (pts[rk[k] ?? k] || 0) * mulR })) }) : ovl(`<div class="modal center fz-mi"><h2>🏁 Resultados${skip ? ' <small>⏭ saltado</small>' : ''}</h2>${order.map((i, k) => `<div class="fz-rk" style="--c:${COLS[i]}"><em>${(rk[k] ?? k) + 1}°</em><img src="${img(S.pl[i].c)}" alt=""><b>${esc(S.pl[i].name)}</b><span>+${(pts[rk[k] ?? k] || 0) * (S.fin5 && S.fin5.dbl ? 2 : 1)} 🎉</span></div>`).join('')}<button class="btn wide" id="ok">Seguir</button></div>`);
   if (!G.FZ_RES || G.FZ_RES.off()) sfx.fan();
   const mul = S.fin5 && S.fin5.dbl ? 2 : 1; order.forEach((i, k0) => { const k = rk[k0] ?? k0, g = (pts[k] || 0) * mul; S.pl[i].f += g; S.pl[i].sx.miniF += g; if (k === 0) { S.pl[i].sx.mini1++; } if (k0 === order.length - 1 && k !== 0) S.pl[i].sx.miniL++; }); hud();
