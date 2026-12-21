@@ -63,8 +63,33 @@ void main(){
   vRayo = mat3(uCam) * (r.xyz / -r.z);
   gl_Position = vec4(position.xy, 0., 1.);
 }`;
+// El filtro horizontal descarta las muestras del sujeto antes de difuminar.
+// El vertical conserva el peso en alfa. Así el pelo o los faroles delante de
+// la cámara no se extienden sobre el paisaje como un segundo contorno.
+const FONDO = `uniform sampler2D tC, tD;
+uniform vec2 uD, uRango;
+varying vec2 vUv;
+vec4 muestra(float paso) {
+  vec2 p = vUv + uD * paso;
+  float peso = smoothstep(uRango.x, uRango.y, texture2D(tD, p).x);
+  return vec4(texture2D(tC, p).rgb, 1.) * peso;
+}
+void main() {
+  gl_FragColor = muestra(0.) * .270 +
+    (muestra(-1.) + muestra(1.)) * .217 +
+    (muestra(-2.) + muestra(2.)) * .112 +
+    (muestra(-3.) + muestra(3.)) * .036;
+}`;
+const VERTICAL = `uniform sampler2D tC;
+uniform vec2 uD;
+varying vec2 vUv;
+void main() {
+  gl_FragColor = texture2D(tC, vUv) * .228 +
+    (texture2D(tC, vUv + uD * 1.385) + texture2D(tC, vUv - uD * 1.385)) * .316 +
+    (texture2D(tC, vUv + uD * 3.231) + texture2D(tC, vUv - uD * 3.231)) * .070;
+}`;
 const COMP = `uniform sampler2D tC, tB, tD, tF;
-uniform float uBloom, uSat, uVig, uDof, uNight;
+uniform float uBloom, uSat, uVig, uDof, uNight, uCerca;
 uniform vec3 uFoc, uOrigen;
 uniform vec4 uBruma;
 uniform float uSombra, uFase;
@@ -75,9 +100,14 @@ void main(){
   if (uDof > 0.) {
     float d = texture2D(tD, vUv).x;
     float z = uFoc.y * uFoc.z / (uFoc.z - d * (uFoc.z - uFoc.y));
-    // Plano de juego nítido. Conservar los bordes de templos y faroles al fondo.
-    float k = smoothstep(uFoc.x * 1.42, uFoc.x * 3.8, z) * uDof;
-    c = mix(c, texture2D(tF, vUv).rgb, k * mix(.75, .67, uNight));
+    if (uCerca > 0.) {
+      // Margen de foco para el gesto, las manos, el dado y el borde de la casilla.
+      float margen = max(.85, uFoc.x * .22);
+      float k = smoothstep(margen, margen + uFoc.x * mix(2., .92, uCerca), z - uFoc.x);
+      vec4 fondo = texture2D(tF, vUv);
+      float peso = smoothstep(.025, .23, fondo.a) * k * uCerca * uDof;
+      c = mix(c, fondo.rgb / max(fondo.a, .001), peso);
+    }
     if (uBruma.a > 0.) {
       // Proteger el primer plano y dejar intacto el cielo lejano.
       float distancia = z / max(uFoc.x, .1);
@@ -143,6 +173,9 @@ const post = (r) => { const TH = T(); if (!TH.WebGLRenderTarget || !TH.ShaderMat
     uOrigen: { value: new TH.Vector3() }, uBruma: { value: new Float32Array(4) },
     uFase: { value: 0 }, uSombra: { value: 0 }, tC: { value: null }, tB: { value: null }, uNight: night, uBloom: { value: .36 }, uSat: { value: 1.12 }, uVig: { value: .4 }, tD: { value: null }, tF: { value: null }, uDof: { value: 0 }, uFoc: { value: new TH.Vector3(10, .1, 400) } }, true);
   P.comp.vertexShader = RAYOS;
+  P.comp.uniforms.uCerca = { value: 0 };
+  P.fondo = sh(FONDO, { tC: { value: null }, tD: { value: null }, uRango: { value: new TH.Vector2() }, uD: { value: new TH.Vector2() } });
+  P.vertical = sh(VERTICAL, { tC: { value: null }, uD: { value: new TH.Vector2() } });
   const pass = (m, to, cam) => { quad.material = m; r.setRenderTarget(to); r.render(sc, cam); };
   const filtrar = (cam, material, src, dst, x, y) => {
     const U = material.uniforms;
@@ -158,7 +191,11 @@ const post = (r) => { const TH = T(); if (!TH.WebGLRenderTarget || !TH.ShaderMat
       sz.x = Math.round(sz.x * P.escala);
       sz.y = Math.round(sz.y * P.escala);
     }
-    if (sz.x === P.w && sz.y === P.h) return; P.w = sz.x; P.h = sz.y; P.main.setSize(sz.x, sz.y); const bw = Math.max(1, sz.x >> 2), bh = Math.max(1, sz.y >> 2); P.a.setSize(bw, bh); P.b.setSize(bw, bh); const fw = Math.max(1, sz.x >> 1), fh = Math.max(1, sz.y >> 1); P.fa.setSize(fw, fh); P.fb.setSize(fw, fh); };
+    if (sz.x === P.w && sz.y === P.h) return; P.w = sz.x; P.h = sz.y; P.main.setSize(sz.x, sz.y); const bw = Math.max(1, sz.x >> 2), bh = Math.max(1, sz.y >> 2); P.a.setSize(bw, bh); P.b.setSize(bw, bh);
+    // Un tercio por eje para el fondo. Reducirlo solo con la escala adaptativa.
+    const fw = Math.max(1, Math.round(sz.x / 3)), fh = Math.max(1, Math.round(sz.y / 3));
+    P.fa.setSize(fw, fh); P.fb.setSize(fw, fh);
+  };
   P.render = (s, cam) => { P.size(); const tm = r.toneMapping; r.setRenderTarget(P.main); r.render(s, cam);
     P.bright.uniforms.tC.value = P.main.texture; pass(P.bright, P.a, cam);
     const filtro = s.userData.look ? P.halo : P.blur;
@@ -171,7 +208,21 @@ const post = (r) => { const TH = T(); if (!TH.WebGLRenderTarget || !TH.ShaderMat
     // Desenfoque del fondo independiente del halo de las luces.
     const U = P.comp.uniforms, dof = P.dofOK && L.dofK ? L.dofK(cam) : 0; U.uDof.value = dof;
     if (dof > 0) {
-      filtrar(cam, P.blur, P.main, P.fb, 1.62, 0); filtrar(cam, P.blur, P.fb, P.fa, 0, 1.62);
+      const foco = L.focus || 10, t = Math.min(1, Math.max(0, (16 - foco) / 10));
+      const cerca = t * t * (3 - 2 * t);
+      U.uCerca.value = cerca;
+      // En la vista general se conservan la niebla y las nubes de cada mapa,
+      // pero no se filtran las rutas ni se ejecutan los dos pases de fondo.
+      if (cerca > 0) {
+        const { near, far } = cam, escala = far / (far - near);
+        const desde = foco + Math.max(.46, foco * .12);
+        const hasta = foco + Math.max(.85, foco * .22);
+        P.fondo.uniforms.uRango.value.set(escala * (1 - near / desde), escala * (1 - near / hasta));
+        P.fondo.uniforms.tD.value = P.main.depthTexture;
+        const radio = Math.max(.72, Math.min(1.34, Math.min(P.w, P.h) / 740));
+        filtrar(cam, P.fondo, P.main, P.fb, radio, 0);
+        filtrar(cam, P.vertical, P.fb, P.fa, 0, radio);
+      }
       const pal = s.userData.look && aire[s.userData.paisaje];
       U.uBruma.value[3] = 0;
       if (pal) {
@@ -182,9 +233,9 @@ const post = (r) => { const TH = T(); if (!TH.WebGLRenderTarget || !TH.ShaderMat
         U.uSombra.value = pal[4] * (1 - night.value);
         U.uFase.value = quieto ? 0 : (G.FZ_FX?.T?.value || 0) * .42;
       }
-      U.tD.value = P.main.depthTexture; U.tF.value = P.fa.texture; U.uFoc.value.set(L.focus || 10, cam.near, cam.far); }
+      U.tD.value = P.main.depthTexture; U.tF.value = cerca > 0 ? P.fa.texture : null; U.uFoc.value.set(L.focus || 10, cam.near, cam.far); }
     P.comp.uniforms.tC.value = P.main.texture; P.comp.uniforms.tB.value = P.a.texture; r.toneMapping = tm; pass(P.comp, null, cam); };
-  P.dispose = () => { [P.main, P.a, P.b, P.fa, P.fb].forEach(t => t.dispose()); [P.bright, P.blur, P.halo, P.comp].forEach(m => m.dispose()); quad.geometry.dispose(); };
+  P.dispose = () => { [P.main, P.a, P.b, P.fa, P.fb].forEach(t => t.dispose()); [P.bright, P.blur, P.halo, P.fondo, P.vertical, P.comp].forEach(m => m.dispose()); quad.geometry.dispose(); };
   return P; };
 
 // ---------- personajes: luz de contorno (rim) cálida, como figuras de juguete ----------
