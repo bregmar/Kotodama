@@ -152,7 +152,7 @@
   const autoEquip = (id) => { const e = D().EQUIPO[id], s = S(); const cur = (s.eq[e.h] || {})[e.slot]; if (!cur || power(id) > power(cur)) { s.eq[e.h] = s.eq[e.h] || {}; s.eq[e.h][e.slot] = id; return true; } return false; };
   // tarjeta grande con cofre o regalo
   const rewardCard = (title, items, sub) => new Promise(res => { if (!items.length) return res(); const r = root(), e = document.createElement('div'); e.className = 'pm-rew'; SX.open();
-    e.innerHTML = `<div class="pm-rays"></div><div class="pm-panel pm-rewb"><small>${esc(sub || '¡Recompensa!')}</small><b>${esc(title)}</b><ul>${items.map((it, i) => `<li style="--d:${.25 + i * .18}s" class="${it.gear ? 'gear' : ''}">${cvTag(it.ic, 'lg')}<span>${esc(it.n)}${it.gear ? `<small>${esc(gearLine(it.id))}</small>` : ''}</span></li>`).join('')}</ul><button class="pm-a" data-ok><i>A</i><span>Seguir</span></button></div>`;
+    e.innerHTML = `<div class="pm-rays"></div><div class="pm-panel pm-rewb"><small>${esc(sub || '¡Recompensa!')}</small><b>${esc(title)}</b><ul>${items.map((it, i) => `<li style="--d:${.25 + i * .18}s" class="${it.gear ? 'gear' : ''}">${cvTag(it.ic, 'lg')}<span>${esc(it.n)}${it.gear ? `<small>${esc(gearLine(it.id))}</small>` : ''}</span></li>`).join('')}</ul><button class="pm-a pm-opt a" data-ok><i>A</i><span>Seguir</span></button></div>`;
     r.appendChild(e); const done = () => { removeEventListener('keydown', kk); SX.sel(); e.remove(); res(); }; const kk = (ev) => { if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'a') done(); }; addEventListener('keydown', kk); e.querySelector('[data-ok]').onclick = done; });
   const statTxt = (b) => Object.entries(b).filter(([, v]) => v).map(([k, v]) => `+${v} ${({ atk: 'ataque', mag: 'magia', def: 'defensa', hp: 'vida', spd: 'rapidez' })[k]}`).join(' · ');
   const gearLine = (id) => { const e = D().EQUIPO[id]; if (!e) return ''; return `${heroN(e.h)} · ${statTxt(e.b)}${e.fx ? ' · ' + D().FX[e.fx].n : ''}`; };
@@ -162,6 +162,11 @@
   const qById = (id) => QS().find(q => q.id === id);
   const postOK = () => { const s = S(); return s.ch >= 11 || !!s.fin; };
   const avail = (q) => { const s = S(); return !s.q[q.id] && q.ch <= s.ch && (!q.post || postOK()); };
+  // Las cartas reconocen rutas hechas en cualquier orden. Solo se paga al
+  // enviar la respuesta desde el diario, nunca al consultar la brújula.
+  const resuelto = (s, p) => p.m ? !!s.dg[p.m]?.jefe :
+    s.mapa?.secretos?.[p.sec] === 2 || (p.sec.startsWith('pag-') && !!s.cap?.pages?.includes(+p.sec.slice(4)));
+  const pendiente = (s, q) => q.pasos.find(p => !resuelto(s, p));
   const cur = (q) => { const r = S().q[q.id]; return r && r.st === 'activo' ? q.pasos[r.paso] : null; };
   const accept = (q) => { const s = S(); s.q[q.id] = { st: 'activo', paso: 0, n: 0 }; (q.dar || []).forEach(it => s.bag[it] = (s.bag[it] || 0) + 1); if (!s.track) s.track = q.id; save(); check(q); };
   // revisa si el paso actual ya se cumple (por ejemplo, si ya traes las cosas)
@@ -173,6 +178,7 @@
   const finish = (q) => { const s = S(), r = s.q[q.id]; r.st = 'hecho'; r.t = Date.now(); if (s.track === q.id) s.track = (QS().find(o => s.q[o.id] && s.q[o.id].st === 'activo') || {}).id || null; const got = give(q.rew); PEND.push({ q, got }); save(); };
   const flush = async () => { while (PEND.length) { const { q, got } = PEND.shift(); await rewardCard(q.t, got, '¡Encargo cumplido!'); } };
   const stepTxt = (p, q) => { const s = S(), L = D().LUGARES, G = D().GENTE, r = s.q[q.id] || {}; switch (p.k) {
+    case 'rastro': return p.texto;
     case 'ir': return `Ve a ${L[p.p].n}`;
     case 'hablar': return `Habla con ${G[p.a].n}`;
     case 'buscar': return `Busca ${itemN(p.it).toLowerCase()} en ${L[p.p].n} (${Math.min(s.bag[p.it] || 0, p.n)}/${p.n})`;
@@ -190,7 +196,17 @@
   const npcs = (place) => { const s = S(), G = D().GENTE; return Object.keys(G).filter(id => G[id].p === place).map(id => { const g = G[id]; return { id, n: g.n, fx: g.x, fy: g.y, x: Math.round(g.x * 1280), y: Math.round(g.y * 1024), mark: markOf(id), face: npcFace(id) }; }); };
   const markOf = (id) => { const s = S(); if (QS().some(q => cur(q) && ((cur(q).k === 'llevar' && cur(q).a === id && (s.bag[cur(q).it] || 0) >= (cur(q).n || 1)) || (cur(q).k === 'hablar' && cur(q).a === id)))) return '?'; if (QS().some(q => q.de === id && avail(q))) return '!'; return ''; };
   const dungeons = () => { const s = S(), M = D().MAZMORRAS; return Object.keys(M).map(id => { const m = M[id], [x, y] = mundo(m.p), o = DG_OFF[id] || [0, 0]; return { id, n: m.n, place: m.p, x: x + o[0], y: y + o[1], req: m.req, open: (m.post ? postOK() : s.ch >= m.ch) && can(m.req), done: !!(s.dg[id] && s.dg[id].jefe), lv: m.lv }; }); };
-  const track = () => { const s = S(); const q = s.track && qById(s.track); if (!q || !cur(q)) return null; const p = cur(q), pl = stepPlace(q); let xy = mundo(pl); if (p.k === 'mazmorra') { const d = dungeons().find(d => d.id === p.m); if (d) xy = [d.x, d.y]; } return { id: q.id, name: q.t, step: stepTxt(p, q), place: pl, x: xy[0], y: xy[1], who: p.a || null }; };
+  const pistaRuta = (s, q) => {
+    const p = pendiente(s, q);
+    if (!p) return null;
+    // En el mundo, pasar la escena sin plaza evita que la brújula envíe
+    // al jugador a la ciudad cuando el secreto está detrás o dentro.
+    const pos = p.m ? dungeons().find(d => d.id === p.m) : K.rpgMapa?.pistaSecreta?.(p.scene, p.sec);
+    const [x, y] = mundo(p.p);
+    return { id: q.id, name: q.t, step: p.texto, place: pos ? null : p.p,
+      scene: pos ? p.scene || 'mundo' : null, x: pos ? pos.x : x, y: pos ? pos.y : y };
+  };
+  const track = () => { const s = S(); const q = s.track && qById(s.track); if (!q || !cur(q)) return null; if (q.ruta) return pistaRuta(s, q); const p = cur(q), pl = stepPlace(q); let xy = mundo(pl); if (p.k === 'mazmorra') { const d = dungeons().find(d => d.id === p.m); if (d) xy = [d.x, d.y]; } return { id: q.id, name: q.t, step: stepTxt(p, q), place: pl, x: xy[0], y: xy[1], who: p.a || null }; };
   // cosas que brillan en el suelo: una por cosa que se busca en ese lugar (más las que faltan)
   const pickups = (place) => { const s = S(), out = []; QS().forEach(q => { const p = cur(q); if (!p || p.k !== 'buscar' || p.p !== place) return; const falta = p.n - (s.bag[p.it] || 0); for (let i = 0; i < falta; i++) { const h = (q.id.length * 31 + i * 97) % 100; out.push({ it: p.it, q: q.id, i, fx: .12 + (h % 10) * .08, fy: .25 + ((h * 7) % 10) * .06, x: 0, y: 0 }); } }); out.forEach(o => { o.x = Math.round(o.fx * 1280); o.y = Math.round(o.fy * 1024); }); return out; };
   const pick = (place, i = 0) => { const pk = pickups(place)[i]; if (!pk) return null; const s = S(); s.bag[pk.it] = (s.bag[pk.it] || 0) + 1; SX.coin(); QS().forEach(check); save(); toast(`Encontraste: ${itemN(pk.it)}`); flush(); return pk.it; };
@@ -241,6 +257,8 @@
   const journal = (back) => new Promise(res => { let tab = 'activo', sel = S().track || null;
     const draw = () => { const s = S(), L = D().LUGARES;
       const list = QS().filter(q => tab === 'activo' ? (s.q[q.id] && s.q[q.id].st === 'activo') : tab === 'hecho' ? (s.q[q.id] && s.q[q.id].st === 'hecho') : avail(q));
+      // Al llegar a una zona, su correo queda a primera vista.
+      if (tab === 'nuevo') list.sort((a, b) => b.ch - a.ch || Number(!!b.ruta) - Number(!!a.ruta));
       if (!list.find(q => q.id === sel)) sel = list[0] ? list[0].id : null; const q = sel && qById(sel);
       const el = screen('pm-jr', `${top('Diario de encargos', 'Misiones secundarias')}
         <div class="pm-tabs">${[['activo', 'En curso'], ['nuevo', 'Disponibles'], ['hecho', 'Cumplidos']].map(([k, t]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${t}<i>${QS().filter(q => k === 'activo' ? s.q[q.id] && s.q[q.id].st === 'activo' : k === 'hecho' ? s.q[q.id] && s.q[q.id].st === 'hecho' : avail(q)).length}</i></button>`).join('')}</div>
@@ -249,13 +267,42 @@
       onX(el, () => { res(); back ? back() : close(); });
       el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { SX.sel(); tab = b.dataset.t; sel = null; draw(); });
       el.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { SX.sel(); sel = b.dataset.q; draw(); });
+      for (const o of list) {
+        if (!o.ruta || tab === 'hecho') continue;
+        const label = el.querySelector('[data-q="' + o.id + '"] small');
+        if (label) label.prepend(tab === 'activo' && !pendiente(s, o) ? 'Por cobrar · ' : 'Carta · ');
+      }
+      const carta = el.querySelector('[data-carta]');
+      if (carta) carta.onclick = async () => {
+        if (!carta.isConnected || carta.disabled) return;
+        carta.disabled = true;
+        if (avail(q)) {
+          accept(q);
+          tab = 'activo';
+          SX.fan();
+        } else if (cur(q) && !pendiente(s, q)) {
+          finish(q);
+          await flush();
+          tab = 'hecho';
+        }
+        draw();
+      };
+      el.querySelector('[data-q].on')?.scrollIntoView({ block: 'nearest' });
       const tb = el.querySelector('[data-track]'); if (tb) tb.onclick = () => { SX.sel(); s.track = s.track === sel ? null : sel; save(); draw(); }; };
+    const respuesta = (q, r, p) => {
+      if (r?.st === 'hecho') return '<p class="pm-hint">' + esc(q.fin) + '</p>';
+      const pista = p ? (p.m ? 'Sigue la marca azul hasta la mazmorra.' : 'Gira con L1 o R1 en la marca azul.') : 'Ya reuniste todas las pistas.';
+      const boton = !r ? 'Aceptar carta' : !p ? 'Enviar respuesta y cobrar' : '';
+      return (boton ? '<button class="pm-btn on" data-carta>' + boton + '</button>' : '') +
+        '<p class="pm-hint">' + pista + (p ? ' Cobra en el diario.' : '') + '</p>';
+    };
     const detail = (q) => { const s = S(), r = s.q[q.id], G = D().GENTE[q.de];
+      const next = q.ruta && pendiente(s, q);
       return `<div class="pm-dh"><div class="pm-face">${npcFace(q.de) ? `<img src="${npcFace(q.de).toDataURL()}" alt="">` : ''}</div><div><b>${esc(q.t)}</b><small>Lo pide ${esc(G.n)}</small></div></div><p class="pm-dd">${esc(q.d)}</p>
-        <ol class="pm-steps">${q.pasos.map((p, i) => { const st = !r ? '' : r.st === 'hecho' || i < r.paso ? 'ok' : i === r.paso ? 'now' : ''; return `<li class="${st}"><i></i>${esc(stepTxt(p, q))}</li>`; }).join('')}</ol>
+        <ol class="pm-steps">${q.pasos.map((p, i) => { const st = q.ruta ? (resuelto(s, p) ? 'ok' : p === next ? 'now' : '') : !r ? '' : r.st === 'hecho' || i < r.paso ? 'ok' : i === r.paso ? 'now' : ''; return `<li class="${st}"><i></i>${esc(stepTxt(p, q))}</li>`; }).join('')}</ol>
         <div class="pm-rw"><small>Recompensa</small><div>${rewIcons(q.rew)}</div></div>
-        ${r && r.st === 'activo' ? `<button class="pm-btn ${s.track === q.id ? 'on' : ''}" data-track>${s.track === q.id ? 'Dejar de seguir' : 'Seguir en el mapa'}</button>` : ''}
-        ${!r ? `<p class="pm-hint">Habla con ${esc(G.n)} en ${esc(D().LUGARES[G.p].n)} para aceptarlo.</p>` : ''}`; };
+        ${r && r.st === 'activo' && (!q.ruta || next) ? `<button class="pm-btn ${s.track === q.id ? 'on' : ''}" data-track>${s.track === q.id ? 'Dejar de seguir' : 'Seguir en el mapa'}</button>` : ''}
+        ${q.ruta ? respuesta(q, r, next) : !r ? `<p class="pm-hint">Habla con ${esc(G.n)} en ${esc(D().LUGARES[G.p].n)} para aceptarlo.</p>` : ''}`; };
     draw(); });
   const rewIcons = (rew) => { const a = []; if (rew.ryo) a.push(`<span>${cvTag(icon('ryo', 3), 'sm')}${rew.ryo}</span>`); if (rew.xp) a.push(`<span>${cvTag(icon('xp', 2), 'sm')}${rew.xp} exp</span>`); if (rew.om) a.push(`<span>${cvTag(icon('om', 1), 'sm')}Omamori</span>`); (rew.it || []).forEach(id => a.push(`<span title="${esc(itemN(id))}">${icoTag(id, 'sm')}${esc(itemN(id))}</span>`)); return a.join(''); };
 

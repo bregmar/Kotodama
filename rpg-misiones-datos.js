@@ -243,6 +243,77 @@
       fin: 'Tetsu: «Como Susanoo en la leyenda. Ahora sí, hijo: forjemos lo mejor».' }
   ];
 
+  // Cartas de viaje. Usan los hallazgos persistentes del mapa, incluso si se
+  // descubrieron antes de recibir la carta. El orden de las pistas es libre.
+  const pista = (p, sec, texto, scene = p) => ({ k: 'rastro', p, sec, texto, scene });
+  const cueva = (m, texto) => ({ k: 'rastro', m, texto, p: MAZMORRAS[m].p });
+  const carta = (de, ch, lv, id, t, d, pasos, rew, fin) => {
+    ENCARGOS.push({ id: 'carta-' + id, ruta: true, de, ch, lv, t, d, pasos, rew, fin });
+  };
+  carta('haru', 0, 1, 'musgo', 'El guardián de musgo',
+    'Haru deja una bolita de arroz para el jizō que cuida a los niños. Hoy solo encontró musgo. ¿Se habrá ido de paseo?',
+    [pista('hoshimura', 'jizo-hoshi', 'Reza ante el jizō oculto al oeste de la aldea.'),
+      pista('hoshimura', 'cofre-casa-hoshi', 'Abre el cofre detrás de la casa del este.')],
+    { ryo: 40, xp: 20, om: 'kaze1' }, '¡Ahí está! Desde ese rincón puede vernos volver de la escuela.');
+  carta('sabu', 1, 6, 'nudos', 'Nudos de papel',
+    'Una hoja escrita se enredó en las raíces del cedro. Sabu quiso rescatarla, pero la tela de una araña le atrapó el hacha.',
+    [pista('bosque', 'pag-19', 'Recoge la página 19 al sur de los cedros.', 'mundo'),
+      cueva('cedro', 'Vence a Tsuchigumo en las Raíces del Cedro Viejo.')],
+    { ryo: 110, xp: 55, it: ['ino_a2'] }, 'Tuve que cortar el hilo con los dientes. ¡Ahora tengo bigotes de araña!');
+  carta('gen', 2, 7, 'tinta', 'El cuervo calígrafo',
+    'Gen oyó raspar un pincel entre los cedros. Al amanecer faltaban una página y su tintero. Una pluma negra quedó en la ventana.',
+    [pista('kurama', 'pag-1', 'Busca la página 1 al norte del templo de Kurama.'),
+      pista('kurama', 'cofre-cuervo', 'Abre el cofre del cuervo entre los cedros del este.')],
+    { ryo: 140, xp: 60, om: 'chie1' }, 'El cuervo escribió 山, montaña. Luego se firmó con las dos patas.');
+  carta('koji', 3, 8, 'meandro', 'Dos orillas de tinta',
+    'Kōji vio dos papeles navegar como barquitos. Si el agua borra las letras, nadie sabrá para quién eran.',
+    [pista('rio', 'pag-9', 'Recoge la página 9 al sureste del puente.', 'mundo'),
+      pista('rio', 'pag-22', 'Busca la página 22 más al sur, junto al recodo.', 'mundo')],
+    { ryo: 160, xp: 85, it: ['kappa_a2'] }, '¡Secas y a salvo! En el reverso dibujé un mapa para el camino de vuelta.');
+  carta('akane', 4, 13, 'huellas', 'Huellas al revés',
+    'Un zorro de piedra mira en dirección contraria a los demás. Akane cree que quiere enseñarle un atajo.',
+    [pista('inari', 'zorro-espalda', 'Deja una ofrenda al zorro del sur de Inari.'),
+      pista('inari', 'pag-20', 'Sigue los torii hacia el norte y busca la página 20.')],
+    { ryo: 220, xp: 95, it: ['kitsune_w2'] }, '¡Era un atajo hasta la cocina! Este zorro siempre piensa en tofu.');
+  carta('momo', 5, 15, 'sombra', 'Sombras en la pagoda',
+    'Al ensayar su danza, Momo vio una sombra que se adelantaba a sus pasos. Alguien vigila la pagoda desde el callejón.',
+    [pista('gion', 'pag-4', 'Recoge la página 4 en el extremo norte de Gion.'),
+      pista('gion', 'callejon-gion', 'Vence a los bandidos detrás de la pagoda.')],
+    { ryo: 270, xp: 135, it: ['geisha_w2'] }, 'Al fin puedo ensayar tranquila. El primer baile lleva tu nombre.');
+  carta('daichi', 6, 22, 'compas', 'El quinto golpe',
+    'Daichi toca cuatro golpes y desde el sótano le contestan cinco. El techo del templo empieza a temblar.',
+    [pista('asakusa', 'sotano-tambor', 'Supera las tres salas del sótano de Asakusa.'),
+      pista('asakusa', 'pag-17', 'Busca la página 17 al oeste del tambor.')],
+    { ryo: 360, xp: 180, om: 'fuerza2' }, 'Probé a tocar cinco veces. Esta vez me respondió el público.');
+  carta('kame', 7, 20, 'laca', 'El viaje de la tortuga',
+    'Kame dejó un cofre de laca en tierra firme. Para recordar dónde, busca el último papel que llevó la marea hasta Gion.',
+    [pista('gion', 'pag-24', 'Busca la página 24 tras Gion, en el mapa del mundo.', 'mundo'),
+      pista('asakusa', 'cofre-ryugu', 'Abre el cofre detrás de una columna del salón de Sensō-ji.', 'hondo-asakusa'),
+      cueva('marea', 'Vence a Umibōzu en la Gruta de la Noche Marina.')],
+    { ryo: 410, xp: 220, it: ['ryu_w2'] }, 'Guardaba un puñado de arena. Después de cien años, aún huele a mi playa.');
+  carta('yuki', 8, 22, 'gorro', 'El gorro de los viajeros',
+    'Cada invierno, Yuki teje un gorro rojo para un pequeño viajero de piedra. Esta mañana la nieve lo cubrió por completo.',
+    [pista('zojoji', 'jizo-nieve', 'Sacude la nieve del jizō tras el campanario.'),
+      pista('zojoji', 'pag-12', 'Recoge la página 12 en el salón de Zōjō-ji.', 'hondo-zojoji')],
+    { ryo: 370, xp: 185, om: 'mamori3' }, 'Le queda un poco grande. Bueno, así también le abriga las orejas.');
+  carta('mori', 9, 31, 'anillos', 'El árbol de las voces',
+    'Mori contó los anillos de un tronco hueco. Al llegar a cien, una voz desde dentro susurró «ciento uno».',
+    [pista('aokigahara', 'pag-13', 'Busca la página 13 al norte de Aokigahara.', 'mundo'),
+      pista('aokigahara', 'arbol-recuerda', 'Libera las tres salas del árbol al este del bosque.', 'mundo')],
+    { ryo: 520, xp: 260, it: ['tamahagane'] }, 'Cada anillo guarda una voz. ¡Este año escuché la tuya!');
+  carta('fumiko', 10, 37, 'hielo', 'Una luz bajo el hielo',
+    'Fumiko sigue un brillo azul que aparece al amanecer bajo la nieve. Necesita una pista para encontrar la entrada antes del deshielo.',
+    [pista('fuji', 'pag-23', 'Recoge la página 23 al oeste del Fuji.', 'mundo'),
+      pista('fuji', 'cueva-fuji', 'Despeja la cueva de hielo tras la montaña.', 'mundo')],
+    { ryo: 650, xp: 320, om: 'chie3' }, 'Era el sol de la mañana, atrapado en el hielo como una canica.');
+  carta('tetsu', 12, 32, 'fragua', 'La fragua de las ocho voces',
+    'Tetsu quiere forjar una campana que suene desde Izumo hasta Kurama. Necesita acero de la serpiente y el eco de un pozo seco.',
+    [cueva('orochi', 'Vence a Yamata no Orochi en la cueva de Izumo.'),
+      pista('kurama', 'pozo-kurama', 'Supera el pozo tras Kurama en el mapa del mundo.', 'mundo')],
+    { ryo: 1100, xp: 500, it: ['tamahagane'] }, 'Ocho notas en un golpe. Cuando la oigas, sabrás que la fragua sigue encendida.');
+
+
+
 
   // ------------------------------------------------------------------ completar el mundo
   // Habilidades de campo: abren caminos del mapa. Se ganan al salvar el templo de cada lugar

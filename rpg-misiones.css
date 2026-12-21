@@ -183,3 +183,10 @@
 .pm-b[hidden]{display:none}
 .pm-dg .pm-tt b{display:block;line-height:1.1}
 @media (max-width:520px){.pm-wbar ul{grid-template-columns:1fr}.pm-dg .pm-tt small{font-size:9px;letter-spacing:.08em}}
+/* El objetivo y la respuesta de las cartas caben juntos en el diario de bolsillo. */
+.pm-jr .pm-list button{flex-shrink:0}
+.pm-jr [data-carta]{min-height:44px}
+@media (orientation:portrait) and (max-width:520px){
+  .pm-jr .pm-two{grid-template-rows:minmax(0,2fr) minmax(0,3fr)}
+  .pm-jr .pm-hint{margin:8px 0 0}
+}
