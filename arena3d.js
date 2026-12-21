@@ -300,8 +300,25 @@ A.Scene = class {
       const bx = new TH.Box3().setFromObject(mdl), sz = new TH.Vector3(), ct = new TH.Vector3(); bx.getSize(sz); bx.getCenter(ct);
       const k = 1 / (sz.y || 1); mdl.scale.setScalar(k); mdl.position.set(-ct.x * k, -bx.min.y * k, -ct.z * k);
       const pv = new TH.Group(); pv.rotation.y = -Math.PI / 2 - (glb.userData.yaw || 0); pv.add(mdl); spr = new TH.Group(); spr.add(pv); g.add(spr);
-      const mats = []; mdl.traverse(o => { if (o.isMesh) mats.push(o); });
-      let op = 1; spr.material = { get opacity() { return op; }, set opacity(v) { op = v; mats.forEach(o => { o.material.opacity = v; }); }, color: { setRGB: (r, gg, b) => mats.forEach(o => o.material.color.setRGB(o._c0.r * r, o._c0.g * gg, o._c0.b * b)) } };
+      // La cara se añade después de clonar el cuerpo. Sus ojos y reflejos
+      // acompañan el fundido, pero solo el cuerpo tiene un color de impacto.
+      const mats = [], cuerpo = [];
+      mdl.traverse(o => {
+        if (!o.isMesh) return;
+        mats.push(o.material);
+        if (o._c0) cuerpo.push(o);
+      });
+      let op = 1;
+      spr.material = {
+        get opacity() { return op; },
+        set opacity(v) { op = v; for (const mat of mats) mat.opacity = v; },
+        color: { setRGB(r, g, b) {
+          for (const o of cuerpo) {
+            const c = o._c0;
+            o.material.color.setRGB(c.r * r, c.g * g, c.b * b);
+          }
+        } }
+      };
       w = h * Math.max(.6, Math.min(1.4, Math.max(sz.x, sz.z) / (sz.y || 1))); gl = { sx: h, sz: h, face: this.faceTo(i), cara };
       gl.pivot = pv;
       gl.frameBox = [];
