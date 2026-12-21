@@ -223,20 +223,43 @@ const seam = (g, si, sw, H, B, xHip, noCut, armsOnly = false) => { const side = 
   const nb = Array.from({ length: m }, () => new Set()), ix = g.index; const tri = ix ? ix.count : n;
   for (let t = 0; t + 2 < tri; t += 3) { const a = wid[ix ? ix.getX(t) : t], b = wid[ix ? ix.getX(t + 1) : t + 1], c = wid[ix ? ix.getX(t + 2) : t + 2]; nb[a].add(b).add(c); nb[b].add(a).add(c); nb[c].add(a).add(b); }
   const top = (M) => { let d = -1, dw = -1; M.forEach((w, b) => { if (w > dw) { dw = w; d = b; } }); return d; }; const rigidHead = (M) => top(M) === H && (M.get(H) || 0) >= .999 * [...M.values()].reduce((a, b) => a + b, 0);
-  // Los bajos de los kimonos y las bases de Komaun y Fénix comparten triángulos entre
-  // ambos pies. Permitir que el fundido atraviese solo esas uniones.
-  const joined = noCut && (PJK === 'geisha' || PJK === 'komaun' || PJK === 'monje' || PJK === 'fenix');
-  const lower = joined && B.map(b => /Leg|Foot|Toe/.test(b.name));
-  let cur = W; for (let it = 0; it < 8; it++) { const nx = cur.map((M, v) => { if (rigidHead(M) || !nb[v].size) return M; const d = top(M); const sd = side(d), leg = joined && lower[d];
-      const ok = [...nb[v]].filter(u => {
-        const other = top(cur[u]), s2 = side(other);
-        return !sd || !s2 || s2 === sd || (leg && lower[other]);
-      }); let edge = false; ok.forEach(u => { if (top(cur[u]) !== d) edge = true; }); // Una muñeca puede tener el mismo hueso dominante a ambos lados de una
-      // arista pero pasar de 100% antebrazo a 50% cadera en un solo triángulo.
-      // Difundir también esa transición sin cruzar de un lado al otro.
-      if (armsOnly && !leg && !/Arm|Hand/.test(B[d]?.name) && !ok.some(u => /Arm|Hand/.test(B[top(cur[u])]?.name))) return M;
-      if (!edge && (!ok.length || (!leg && !/Arm|Hand/.test(B[d]?.name)) || (M.size === 1 && !ok.some(u => cur[u].size > 1)))) return M;
-      const sum = new Map(), tot = [...M.values()].reduce((a, b) => a + b, 0) || 1; const mix = leg ? .72 : .5;
+  // Las telas y bases continuas tienen caras compartidas por ambas piernas.
+  // Difundir a través de la unión sin cortar triángulos ni juntar pies separados.
+  const joined = noCut && /^(geisha|komaun|monje|fenix|neko|buda|ryu|zumian)$/.test(PJK);
+  const lower = B.map(b => /Leg|Foot|Toe/.test(b.name));
+  // Conservar la transición estrecha donde un área mayor arrastra el puño.
+  const ancho = !/^(kappa|shafu|kodama|yukata)$/.test(PJK);
+  const brazos = B.map(b => /Arm|Hand/.test(b.name));
+  const puente = brazos.map((arm, i) => arm || (PJK === 'zumian' || PJK === 'abuelo') && lower[i]);
+  const sides = B.map((_, i) => side(i));
+  const dominante = new Int32Array(m), tela = new Uint8Array(m);
+  let cur = W;
+  const pasadas = PJK === 'mono' || PJK === 'geisha' ? 11 : 8;
+  for (let it = 0; it < pasadas; it++) {
+    // Un cálculo por punto, reutilizado por los triángulos adyacentes.
+    for (let i = 0; i < m; i++) {
+      dominante[i] = top(cur[i]);
+      tela[i] = 0;
+      if (ancho) for (const [b, w] of cur[i]) if (puente[b] && w > .008) { tela[i] = 1; break; }
+    }
+    const nx = cur.map((M, v) => {
+      const d = dominante[v];
+      if (!nb[v].size || (d === H && rigidHead(M))) return M;
+      const sd = sides[d], leg = joined && lower[d];
+      const ok = [];
+      let edge = false, pliegue = leg || brazos[d] || tela[v], mixto = M.size > 1;
+      for (const u of nb[v]) {
+        const other = dominante[u], s2 = sides[other];
+        if (sd && s2 && s2 !== sd && !(leg && lower[other])) continue;
+        ok.push(u);
+        if (other !== d) edge = true;
+        if (tela[u]) pliegue = true;
+        if (cur[u].size > 1) mixto = true;
+      }
+      // En la cara interior de una manga o del cinturón de Zumian, la cadera
+      // puede ser dominante a ambos lados y el peso del puño caer de golpe.
+      if (!ok.length || (armsOnly && !pliegue) || (!edge && (!pliegue || !mixto))) return M;
+      const sum = new Map(), tot = [...M.values()].reduce((a, b) => a + b, 0) || 1; const mix = leg ? .72 : ancho ? .68 : .5;
       M.forEach((w, b) => sum.set(b, w / tot * (1 - mix)));
       const k = mix / ok.length;
       ok.forEach(u => { const U = cur[u], tu = [...U.values()].reduce((a, b) => a + b, 0) || 1; U.forEach((w, b) => sum.set(b, (sum.get(b) || 0) + w / tu * k)); }); return sum; }); cur = nx; }
@@ -303,13 +326,18 @@ const pjMemo = (ck, g, run) => { const si = g.attributes.skinIndex, sw = g.attri
   run(); if (ck && si && sw) PJ_MEMO.set(ck, { si: si.array.slice(), sw: sw.array.slice(), ix: ix ? ix.array.slice() : null }); };
 const pjFix = (m) => { const TH = T(), rest = []; let mi = 0; const ckBase = PJK ? PJK + '|' + (PJW ? 1 : 0) + '|' + (m.userData.rigFixed || m.userData.noCut ? 1 : 0) + '|' : null;
   m.traverse(o => { if (!o.isSkinnedMesh || o.userData.fixed) return; o.userData.fixed = 1; const ck = ckBase && ckBase + (mi++) + '|' + o.geometry.attributes.position.count; const sk = o.skeleton, B = sk.bones, idx = (n) => B.findIndex(b => b.name === n);
-    if (PJK === 'monje') {
-      // Su manga roza la pierna. Conservar espalda y reverencia originales.
+    if (PJK === 'monje' || o.userData.pjw) {
+      // La manga del monje y el cinturón de Zumian rozan la pierna.
+      // Respetar los pesos manuales fuera de esos pliegues.
       const g = o.geometry;
       pjMemo(ck, g, () => seam(g, g.attributes.skinIndex, g.attributes.skinWeight, idx('Head'), B, null, true, true));
+      if (PJK === 'monje') return; // conserva la reverencia de espalda y cabeza
+      B.forEach(b => {
+        const grupo = /Arm|Hand|Shoulder/.test(b.name) ? 'arm' : /Leg|Foot|Toe/.test(b.name) ? 'leg' : /head|neck/i.test(b.name) ? 'head' : 'torso';
+        rest.push([b, b.quaternion.clone(), grupo, b.position.clone(), b.scale.clone()]);
+      });
       return;
     }
-    if (o.userData.pjw) { B.forEach(b => rest.push([b, b.quaternion.clone(), /Arm|Hand|Shoulder/.test(b.name) ? 'arm' : /Leg|Foot|Toe/.test(b.name) ? 'leg' : /head|neck/i.test(b.name) ? 'head' : 'torso', b.position.clone(), b.scale.clone()])); return; } // pesos hechos a mano (Zumian): brazos y piernas rígidos que giran desde el hombro, la cadera y la rodilla
     const bp = sk.boneInverses.map(M => new TH.Vector3().setFromMatrixPosition(M.clone().invert()));
     const H = idx('Head'), N = idx('neck'), HP = idx('Hips'), SP = idx('Spine'); if (H < 0 || HP < 0 || SP < 0) return;
     const grp = B.map(b => /Arm|Hand|Shoulder/.test(b.name) ? 'arm' : /Leg|Foot|Toe/.test(b.name) ? 'leg' : /head|neck/i.test(b.name) ? 'head' : 'torso');
@@ -577,9 +605,12 @@ const pjMon = async (k, h) => {
   const go = (n, fade = .35, from = 0) => {
     const a = acts[n];
     if (!a || cur === a) return;
-    if (gait(a) && gait(cur)) from = cur.time / cur.getClip().duration * a.getClip().duration;
+    // En un cambio de ritmo conservar tanto la fase como la cadencia del
+    // apoyo, incluso si el jugador vuelve a caminar antes de acabar el fundido.
+    const paso = gait(a) && (gait(cur) ? cur : active.has(acts.walk) ? acts.walk : active.has(acts.run) ? acts.run : null);
+    const factor = paso ? a.getClip().duration / paso.getClip().duration : 1;
     if (!active.has(a)) {
-      a.reset(); a.time = from; a.setEffectiveTimeScale(1);
+      a.reset(); a.time = paso ? paso.time * factor : from; a.setEffectiveTimeScale(paso ? paso.timeScale * factor : 1);
       a.setEffectiveWeight(active.size && fade ? 0 : 1); a.play(); active.add(a);
     }
     if (acts.spin && (a === acts.spin || cur === acts.spin)) {
@@ -642,7 +673,14 @@ const pjMon = async (k, h) => {
     if (gazing && HB.quaternion.equals(gazeAfter)) HB.quaternion.copy(gazeBefore);
     gazing = false;
     g.userData.acentoSel?.undo();
-    blendStep(dt); mixer.update(dt); turn(dt, cur);
+    blendStep(dt);
+    // Mantener los dos ciclos alineados hasta que el pie saliente ya no
+    // aporte peso. El clip entrante dirige el cambio gradual de velocidad.
+    if (blend && gait(cur)) {
+      const otro = cur === acts.walk ? acts.run : acts.walk;
+      if (otro && active.has(otro)) otro.timeScale = cur.timeScale * otro.getClip().duration / cur.getClip().duration;
+    }
+    mixer.update(dt); turn(dt, cur);
     // Usar el mismo fundido que las poses, incluso al interrumpir un gesto.
     let range = 0, victoria = 0;
     for (const clip of active) {
