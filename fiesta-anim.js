@@ -65,34 +65,95 @@ const convert = (src, BONE, want, tgt, tracksOf, fps = 30) => { const TH = T(); 
 // Cada uno es una función del tiempo que da, en ejes del personaje (x = su izquierda, y = arriba, z = al frente),
 // cuánto gira cada hueso respecto a su pose en T, y cuánto sube la cadera (en alturas de cadera).
 const DEG = Math.PI / 180;
-// El gesto arranca y termina con los pies apoyados. Cada rotación está en
-// ejes del personaje, sin modificar escalas ni pistas de manos y dedos.
-const victoria = lado => [1.6, (t, q, piernas) => {
+// Gesto, brazo conductor, altura de salto relativa al personaje, giro de
+// cabeza en grados y retraso del segundo brazo. Incluso en los grupos se
+// reconocen siluetas distintas. El abanico siempre va en la mano derecha.
+const festejos = {
+  neko:     ['patita',     1, .111,  6, .095],
+  kitsune:  ['saludo',    -1, .082,  9, .12],
+  komaa:    ['guardia',    1, .070,  8, .06],
+  komaun:   ['guardia',   -1, .053,  4, .15],
+  kappa:    ['patita',    -1, .092,  5, .16],
+  inoshishi:['fuerza',     1, .064,  7, .09],
+  ryu:      ['vuelo',     -1, .105,  6, .16],
+  grulla:   ['vuelo',      1, .084,  8, .08],
+  fenix:    ['vuelo',      1, .122,  5, .02],
+  tengu:    ['saludo',     1, .081,  4, .09],
+  raijin:   ['fuerza',    -1, .096,  8, .14],
+  geisha:   ['abanico',   -1, .032,  7, .16],
+  zumian:   ['fuerza',    -1, .045,  5, .04],
+  samurai:  ['guardia',   -1, .066,  6, .10],
+  monje:    ['reverencia', 1, 0,     3, .04],
+  buda:     ['reverencia',-1, 0,     5, .13],
+  kodama:   ['patita',     1, .075,  9, .18],
+  abuelo:   ['reverencia', 1, 0,     4, .10],
+  shafu:    ['fuerza',     1, .052,  4, .08],
+  mono:     ['saludo',    -1, .117,  8, .06],
+  yukata:   ['saludo',     1, .047,  6, .13]
+};
+const perfilVictoria = id => festejos[id] || festejos.samurai;
+A.festejo = (id, variante = 0) => {
+  if (variante === 2 || localStorage.kFzVida === '0' || matchMedia('(prefers-reduced-motion: reduce)').matches) return 'orgullo';
+  const lado = perfilVictoria(id)[1];
+  return (variante === 1 ? -lado : lado) > 0 ? 'triunfoL' : 'triunfoR';
+};
+const vuelo = (t, altura) => {
+  const u = Math.min(1, Math.max(0, (t - .34) / .5));
+  return altura * 4 * u * (1 - u);
+};
+// Anticipación, acento en 0,59 s, pose sostenida y salida. El puño
+// acompaña al codo con retraso, sin pistas propias de muñeca ni dedos.
+const victoria = lado => [1.6, (t, q, piernas, id) => {
+  const [tipo, , alto, giro, demora] = perfilVictoria(id);
   const curva = (a, b) => {
     const x = Math.min(1, Math.max(0, (t - a) / (b - a)));
     return x * x * (3 - 2 * x);
   };
   const pulso = (a, b, c) => curva(a, b) - curva(b, c);
-  const u = curva(.12, .46) - curva(.81, 1.23);
-  const carga = lado ? pulso(.02, .22, .34) + .82 * pulso(.79, .92, 1.16)
-    : pulso(.05, .35, .64) + .64 * pulso(.66, .89, 1.2);
-  const vuelo = lado ? Math.min(1, Math.max(0, (t - .34) / .45)) : 0;
-  const arco = 4 * vuelo * (1 - vuelo);
-  const pose = { hip: .32 * arco, Head: q('x', (.08 * carga - .1 * u)) };
+  const fuerte = tipo === 'fuerza', alas = tipo === 'vuelo', saludo = tipo === 'saludo';
+  const sobrio = !lado || tipo === 'reverencia';
+  const carga = sobrio ? .53 * pulso(.03, .32, .7) + .28 * pulso(.9, 1.1, 1.42)
+    : (fuerte ? 1 : .78) * (pulso(.03, .205, .34) + .8 * pulso(.84, .96, 1.23));
+  const arco = lado && alto ? vuelo(t, 1) : 0;
+  const alza = curva(.23, .57) - curva(.91, 1.38);
+  const eco = pulso(.69, .8, 1.04);
+  const inclinacion = sobrio ? .14 * carga - .045 * alza : .10 * carga - .09 * alza + .026 * eco;
+  const pose = {
+    hip: .32 * arco,
+    Head: q('y', lado * giro * DEG * (alza - .34 * eco))
+      .multiply(q('x', inclinacion)).multiply(q('z', -lado * .05 * alza))
+  };
   for (const [signo, prefijo] of [[1, 'Left'], [-1, 'Right']]) {
-    const arriba = lado === signo;
-    const gesto = arriba ? curva(.2, .52) - curva(.71, 1.13) : u;
-    const hombro = -63 + (arriba ? 92 : 13) * gesto;
-    const codo = -56 + (arriba ? 134 : 84) * gesto;
-    pose[prefijo + 'Arm'] = q('y', -signo * (12 + 16 * gesto) * DEG).multiply(q('z', signo * hombro * DEG));
-    pose[prefijo + 'ForeArm'] = q('y', -signo * (27 + (arriba ? 2 : 81) * gesto) * DEG).multiply(q('z', signo * codo * DEG));
+    const lider = lado === signo;
+    const d = lider || !lado ? 0 : demora;
+    const brazo = curva(.14 + d, .49 + d) - curva(.87 + d, 1.36 + d);
+    const mano = curva(.20 + d, .56 + d) - curva(.94 + d, 1.4 + d);
+    // Objetivos en ejes del personaje, desde la horizontal de la pose T.
+    let hombro = -49, codo = 22, frente = 102;
+    if (sobrio) {
+      hombro = -53; codo = lado ? 28 : 12; frente = 94;
+    } else if (alas) {
+      hombro = lider ? 22 : 7; codo = (lider ? 47 : 26) - 12 * eco; frente = 22;
+    } else if (tipo === 'abanico') {
+      hombro = signo < 0 ? 9 : -39; codo = signo < 0 ? 60 - 17 * eco : 4; frente = signo < 0 ? 21 : 66;
+    } else if (tipo === 'patita') {
+      hombro = lider ? 20 : -22; codo = (lider ? 77 : 58) - (lider ? 8 : 20) * eco; frente = lider ? 35 : 65;
+    } else if (fuerte) {
+      hombro = lider ? 11 : -13; codo = (lider ? 75 : 53) + 8 * eco; frente = lider ? 37 : 56;
+    } else if (lider) {
+      hombro = saludo ? 16 + 9 * eco : 23; codo = saludo ? 76 - 21 * eco : 71; frente = saludo ? 29 : 42;
+    }
+    const elev = -63 + (hombro + 63) * brazo - 4 * carga;
+    const flexion = -56 + (codo + 56) * mano + 14 * carga;
+    pose[prefijo + 'Arm'] = q('y', -signo * (12 + (alas ? 5 : 16) * brazo) * DEG).multiply(q('z', signo * elev * DEG));
+    pose[prefijo + 'ForeArm'] = q('y', -signo * (27 + (frente - 27) * mano) * DEG).multiply(q('z', signo * flexion * DEG));
     const pierna = piernas[prefijo];
     if (!pierna) continue;
-    const flex = (.45 * carga + arco * (arriba ? .26 : .13));
+    const flex = .42 * carga + arco * (lider ? .25 : .13);
     const tibia = Math.asin(Math.min(.72, Math.sin(flex) * pierna.muslo / pierna.tibia));
     pose[prefijo + 'UpLeg'] = q('x', -flex);
     pose[prefijo + 'Leg'] = q('x', tibia);
-    pose[prefijo + 'Foot'] = q('x', .15 * arco);
+    pose[prefijo + 'Foot'] = q('x', (lider ? .15 : .09) * arco);
     pose.hip -= .5 * (pierna.muslo * (1 - Math.cos(flex)) + pierna.tibia * (1 - Math.cos(tibia)));
   }
   return pose;
@@ -110,7 +171,7 @@ const PROC = {
   }],
   dizzy: [2.4, (t, q) => { const w = Math.PI * 2 * t / 1.2, b = q('z', .1 * Math.sin(w)).multiply(q('x', .08 * Math.cos(w))); return { Hips: b, Head: b.clone().multiply(q('z', .28 * Math.sin(w + 1))).multiply(q('x', .15)), LeftArm: b.clone().multiply(q('z', (-66 + 10 * Math.sin(w * 2)) * DEG)), RightArm: b.clone().multiply(q('z', (66 + 10 * Math.sin(w * 2 + 1)) * DEG)), hip: -.03 }; }] };
 A.CHEERS = ['triunfoL', 'triunfoR', 'orgullo', 'spin'];
-const procs = (tgt, K3, fps = 30, soloVictoria = false) => { const TH = T(), tB = {}; tgt.traverse(o => { if (o.isBone) tB[o.name] = o; }); if (!tB.Hips || !tB.LeftUpLeg || !tB.LeftArm) return {};
+const procs = (tgt, K3, fps = 30, soloVictoria = false, id) => { const TH = T(), tB = {}; tgt.traverse(o => { if (o.isBone) tB[o.name] = o; }); if (!tB.Hips || !tB.LeftUpLeg || !tB.LeftArm) return {};
   tgt.updateMatrixWorld(true); const Rt = {}, order = []; tgt.traverse(o => { if (o.isBone) { order.push(o); Rt[o.name] = o.getWorldQuaternion(new TH.Quaternion()); } });
   const wp = (o) => o.getWorldPosition(new TH.Vector3()), Pt = wp(tB.Hips), hipH = Math.max(.01, Pt.y - tgt.getWorldPosition(new TH.Vector3()).y);
   const left = wp(tB.LeftUpLeg).sub(wp(tB.RightUpLeg)); left.y = 0; left.normalize(); const up = new TH.Vector3(0, 1, 0), fwd = left.clone().cross(up).normalize();
@@ -130,7 +191,7 @@ const procs = (tgt, K3, fps = 30, soloVictoria = false) => { const TH = T(), tB 
   for (const [name, [dur, fn]] of Object.entries(PROC)) {
     if (soloVictoria && (name === "spin" || !A.CHEERS.includes(name))) continue;
     const n = Math.round(dur * fps), times = [], Q = {}, H = []; order.forEach(b => Q[b.name] = []);
-    for (let i = 0; i <= n; i++) { const t = dur * i / n; times.push(t); const P = fn(t, q, piernas), W = new Map(); for (const k in fix) if (P[k]) P[k] = P[k].clone().multiply(fix[k]);
+    for (let i = 0; i <= n; i++) { const t = dur * i / n; times.push(t); const P = fn(t, q, piernas, id), W = new Map(); for (const k in fix) if (P[k]) P[k] = P[k].clone().multiply(fix[k]);
       for (const b of order) { const pw = b.parent && W.get(b.parent) || rootW; let g; const d = P[b.name];
         if (d) g = F.clone().multiply(d).multiply(Fi).multiply(Rt[b.name]); else g = pw.clone().multiply(b.quaternion);
         W.set(b, g); const l = pw.clone().invert().multiply(g); Q[b.name].push(l.x, l.y, l.z, l.w); }
@@ -203,7 +264,7 @@ A.apply = async (gl, k) => { if (!A.on || !gl || !gl.animations.length) return f
   if (A.skip.includes(k)) {
     if (k === 'monje' || k === 'buda') {
       const cache = A._victorias || (A._victorias = new Map());
-      if (!cache.has(k)) cache.set(k, Object.values(procs(gl.scene, { QT: qt.constructor, VT: vt.constructor, Clip: any.constructor }, 30, true)));
+      if (!cache.has(k)) cache.set(k, Object.values(procs(gl.scene, { QT: qt.constructor, VT: vt.constructor, Clip: any.constructor }, 30, true, k)));
       gl.animations = gl.animations.concat(cache.get(k));
     }
     return false;
@@ -213,7 +274,7 @@ A.apply = async (gl, k) => { if (!A.on || !gl || !gl.animations.length) return f
   if (hit) { gl.animations = gl.animations.filter(c => !hit[c.name]).concat(Object.values(hit)); gl.cc0 = true; return true; }
   const R = {}; for (const n of [1, 2]) { const src = await A.load(n); if (!src) continue; const want = Object.entries(A.MAP).filter(([nm, v]) => v[0] === n && !(v[2] && v[2].keep && gl.animations.some(c => c.name === nm)));
     try { Object.assign(R, convert(src, BONES[n], want, gl.scene, { QT: qt.constructor, VT: vt.constructor, Clip: any.constructor }) || {}); } catch (e) { console.warn('FZ_ANIM', e); } }
-  if (R.idle) try { Object.assign(R, procs(gl.scene, { QT: qt.constructor, VT: vt.constructor, Clip: any.constructor })); } catch (e) { console.warn('FZ_ANIM proc', e); }
+  if (R.idle) try { Object.assign(R, procs(gl.scene, { QT: qt.constructor, VT: vt.constructor, Clip: any.constructor }, 30, false, k)); } catch (e) { console.warn('FZ_ANIM proc', e); }
   if (!R.idle) return false; RM.set(MK, Object.assign({}, R)); gl.animations = gl.animations.filter(c => !R[c.name]).concat(Object.values(R)); gl.cc0 = true; console.log('FZ_ANIM ok', k, Object.keys(R).join()); return true; };
 // Medir el apoyo en la malla real. En las patas cortas el hueso del tobillo
 // puede quedar por debajo de la baldosa aunque el clip esté bien sincronizado.
@@ -268,13 +329,18 @@ A.apoyo = (g, pivote, actos, h, id) => {
   g.traverse(n => { if (cadena.has(n)) orden.push(n); });
   let altura = 0;
   return (dt, activos) => {
-    let peso = 0, carrera = 0;
+    let peso = 0, carrera = 0, victoria = 0, salto = 0;
     for (const a of activos) {
       if (a === actos.run) carrera = a.getEffectiveWeight();
       else if (a === actos.walk || a === actos.idle) peso += a.getEffectiveWeight();
+      else if (a === actos.triunfoL || a === actos.triunfoR || a === actos.orgullo) {
+        const w = a.getEffectiveWeight();
+        victoria += w;
+        if (a !== actos.orgullo) salto += w * vuelo(a.time, perfilVictoria(id)[2]) * h;
+      }
     }
     // Sin desplazar el centro lógico del jugador ni interferir con un salto.
-    if (g.userData.ride || peso + carrera < .001 || !dt) { pivote.position.y = altura = 0; return; }
+    if (g.userData.ride || peso + carrera + victoria < .001 || !dt) { pivote.position.y = altura = 0; return; }
     pivote.position.y = 0;
     g.updateWorldMatrix(true, false);
     if (!g.matrixWorld.determinant()) { altura = 0; return; }
@@ -295,7 +361,10 @@ A.apoyo = (g, pivote, actos, h, id) => {
     }
     if (!Number.isFinite(suelo)) return;
     const correccion = Math.min(h * .22, Math.max(-h * .05, -suelo));
-    const meta = peso * correccion + carrera * Math.max(0, correccion);
+    // Durante la celebración separar el descenso real de las plantas de la
+    // parábola del salto. Así ni la túnica ni las patitas cortan la baldosa.
+    const apoyoVictoria = Math.max(-h * .24, Math.min(h * .22, -suelo));
+    const meta = peso * correccion + carrera * Math.max(0, correccion) + victoria * apoyoVictoria + salto;
     altura += (meta - altura) * (1 - Math.exp(-dt * 52));
     // En el apoyo prima el contacto. La salida puede conservar inercia.
     pivote.position.y = altura = Math.max(meta - h * .002, altura);

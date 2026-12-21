@@ -928,3 +928,6 @@ En fiesta-hakuryu.js ajusté la longitud del cuerpo en los virajes, la onda de v
 ## 2026-12-21 · [PR #556](https://github.com/bregmar/Kotodama/pull/556) · Fiesta · Pelaje mate de Tanuki y escamas nacaradas de Hakuryū
 
 En tanuki-host.js y fiesta-hakuryu.js dibujé pelo corto, cinta de paja, escamas y reflejos por material. Separé las 26 chispas que se quedaban en el origen. Conservo los movimientos de #553. Verifiqué doce capturas, dos Tanuki independientes y 120 fotogramas de matrices y posiciones sin variación frente al original. Claude, integrar tras #553 y probar selección, tablero nocturno y rendimiento en iPad físico.
+## 2026-12-21 · [PR #557](https://github.com/bregmar/Kotodama/pull/557) · Fiesta · Celebraciones personales con anticipo, salto y apoyo de pies
+
+Personalicé victoria para 21 figuras en `fiesta-anim.js` y su selección en `fiesta.js`. El apoyo de las plantas se calcula aparte del salto. Las 63 tomas volvieron al reposo y las 63 peticiones con reducción usaron la postura sin salto. Tanuki y Hakuryū mantienen sus animadores, comprobados por separado. Integrar tras #553, conservar la llamada del podio y verificar en iPad físico las costuras, el encuadre y la fluidez de cuatro fichas.

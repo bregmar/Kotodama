@@ -424,7 +424,8 @@ const relax = (rest, range = 1, victoria = 0) => {
     const normal = gr === 'arm' ? 1 - (1 - k) * range
       : salto && r.pesoSalto != null ? k + (r.pesoSalto - k) * salto : k;
     const propio = victoria > 0 && /^(Left|Right)(ForeArm|Arm|UpLeg|Leg|Foot)$/.test(b.name);
-    const reposo = propio ? (gr === 'arm' ? 1 - rest.amplitud : 0) : normal;
+    const reposo = propio ? (gr === 'arm' ? 1 - rest.amplitud : 0)
+      : victoria > 0 && b.name === 'Head' ? .26 : normal;
     b.quaternion.slerp(q, normal + (reposo - normal) * victoria); r[7].copy(b.quaternion); if (k === 1 || !rest.cc0 && (gr === 'head' || /^Spine/.test(b.name))) { b.position.copy(p0); b.scale.copy(s0); } else if (gr !== 'torso') b.scale.copy(s0); } };
 const FAN = G.FZ_FAN = { s: .16, p: [.06, .02, .05], r: [0, 0, -1.8] }; // tamaño, posición y giro en la mano (medidos con fotos de prueba)
 // abanico sensu de la geisha (el modelo 3D salió sin él): papel rojo con varillas doradas y flores de cerezo, en su mano derecha
@@ -659,6 +660,10 @@ const pjMon = async (k, h) => {
       offset = Math.atan2(Math.sin(delta), Math.cos(delta));
       drift = velocity - 8 * Math.PI * u * (1 - u) * a.timeScale;
     }
+    // Al salir por el final de la celebración, el fundido no debe tomar
+    // las primeras rodillas flexionadas de una segunda vuelta.
+    if (victorias.has(cur) && (cur.time >= 1.5 || cur.time < .06)) cur.paused = true;
+    if (victorias.has(a)) a.paused = false;
     cur = a;
     blend = active.size > 1 ? { age: 0, fade, weights: Array.from(active, clip => [clip, clip.getEffectiveWeight()]) } : null;
   };
@@ -763,25 +768,32 @@ const pjMon = async (k, h) => {
   g.userData.saludo = (happy) => { if (CA) CA.set(happy ? 'win' : 'smile', 1.4); };
   // para el control de cada quien: qué animación lleva y a qué ritmo; y forzar una animación (en el control se repite la de la pantalla grande)
   g.userData.anim = () => { const n = Object.keys(acts).find(x => acts[x] === cur) || 'idle'; return [n, cur ? +cur.timeScale.toFixed(2) : 1]; };
-  g.userData.force = (n, ts = 1) => { if (CA) CA.act(victorias.has(acts[n]) ? 'cheer' : n, 2.5); if (!acts[n]) return; go(n, .2, n === 'jump' || n === 'cheer' ? .2 : 0); if (cur) cur.timeScale = ts; until = performance.now() + 864e5; };
+  if (victorias.size) g.userData.festejo = (variante = 0) => G.FZ_ANIM?.festejo?.(k, variante) || 'orgullo';
+  const ajustarGesto = n => victorias.has(acts[n]) && g.userData.festejo() === 'orgullo' ? 'orgullo' : n;
+  g.userData.force = (n, ts = 1) => { n = ajustarGesto(n); if (CA) CA.act(victorias.has(acts[n]) ? 'cheer' : n, 2.5); if (!acts[n]) return; go(n, .2, n === 'jump' || n === 'cheer' ? .2 : 0); if (cur) cur.timeScale = ts; until = performance.now() + 864e5; };
   let anterior;
   g.userData.act = (n, secs) => {
     if (K.VOZ) K.VOZ.act(k, n, g);
     if (FACE && n === 'jump') sfx.whoosh();
     if (n === 'bow' && k !== 'samurai' && k !== 'monje' && k !== 'geisha' || n === 'skip') n = 'cheer';
     if (n === 'cheer' && victorias.size) {
-      const suaves = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const opciones = G.FZ_ANIM.CHEERS.filter(x => acts[x] && (!suaves || x === 'orgullo') && (x !== 'spin' || (secs || 2) >= 1.8));
-      const otras = opciones.filter(x => x !== anterior);
-      const lista = otras.length ? otras : opciones;
-      if (lista.length) anterior = n = lista[Math.floor(Math.random() * lista.length)];
+      // Alternar con el gesto propio sin encadenar dos poses idénticas.
+      const propio = g.userData.festejo();
+      const opciones = [propio, propio, g.userData.festejo(1), 'orgullo'];
+      if (propio !== 'orgullo' && (secs || 2) >= 1.8) opciones.push('spin');
+      const otras = opciones.filter(x => acts[x] && x !== anterior);
+      anterior = n = otras.length ? otras[Math.floor(Math.random() * otras.length)] : propio;
     } else if (n === 'cheer' && k === 'inoshishi') n = 'jump';
+    n = ajustarGesto(n);
     const gesto = victorias.has(acts[n]);
     const dur = secs || ONCE[n] || 2;
     if (CA) CA.act(gesto ? 'cheer' : n, n === 'jump' ? .6 : dur);
     if (!acts[n]) return;
-    go(n, gesto ? .16 : n === 'jump' || n === 'hurt' ? .13 : .24, n === 'jump' || n === 'cheer' ? .2 : 0);
-    if (gesto) cur.timeScale = Math.min(1.65, Math.max(.88, 1.5 * Math.max(1, Math.round(dur / 1.6)) / dur));
+    // Las mangas largas y la postura recogida del Monje necesitan un
+    // poco más de tiempo para abrirse desde su reposo original.
+    const entrada = k === 'monje' ? .28 : .22;
+    go(n, gesto ? entrada : n === 'jump' || n === 'hurt' ? .13 : .24, n === 'jump' || n === 'cheer' ? .2 : 0);
+    if (gesto) cur.timeScale = Math.min(1.65, Math.max(.88, 1.6 * Math.max(1, Math.round(dur / 1.6)) / dur));
     until = performance.now() + 1000 * dur;
   };
   g.userData.mood = (n, secs) => { if (K.VOZ) K.VOZ.mood(k, n, g); return CA && CA.set(n, secs); }; /* voz propia del personaje (voces.js) */ // gesto de la cara: happy, win, sad, cry, angry, hurt, dizzy, wow, focus, effort, smile, sleep
