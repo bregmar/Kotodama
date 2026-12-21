@@ -348,6 +348,253 @@
     return (K.rpgMapa._kit2 = Object.assign({ thatchRoof, THATCH }, A));
   };
 
+  // Vegetación de Hoshimura. Las ramas comparten el plano de la copa durante el giro,
+  // pero la franja que se mece termina antes de la cuerda y de las raíces.
+  const bosqueHoshi = ({ mkSpr, H }) => {
+    const { sr, HX, clamp } = H, pal = s => s.split(' ').map(c => HX('#' + c));
+    const hojas = {
+      sakura: pal('492f52 823d62 b24f75 de7690 f59ca2 ffcabb fff2ce'),
+      momiji: pal('422443 712640 a63938 cc4628 f27828 ffac37 ffe681'),
+      broad: pal('192e42 1b4750 236654 48934f 83ba48 bace52 f2ea82')
+    };
+    const corteza = pal('241e34 432541 613043 934437 cb6735 f09b40 ffd679');
+    // Racimos superpuestos con sombra fría abajo y hojas recortadas a contraluz.
+    const racimo = (p, R, r, x, y, w, h, l) => {
+      const flat = { flat: 1 };
+      p.ell(x, y, w * .91, h * .85, R[l - 1], flat);
+      for (let i = 0; i < w * 1.9; i++) {
+        const a = i * 2.4, d = Math.sqrt(r()), u = Math.cos(a) * d, v = Math.sin(a) * d;
+        const X = x + u * w, Y = y + v * h;
+        const tono = clamp(l - Math.round(v * 1.65 + u * .85 + r() * .6), 0, 5);
+        const radio = 2 + r() * w * .23;
+        p.ell(X, Y, radio, radio * .68, R[tono], flat);
+        for (let j = 0; j < 4; j++) {
+          const tx = X + (r() - .5) * radio * 2, ty = Y - r() * radio;
+          p.line(tx - 1, ty + 1, tx + 1, ty, R[tono + 1], j ? 1 : 2);
+        }
+      }
+    };
+    const viejo = (seed, tipo, w, h) => mkSpr(w, h, p => {
+      const r = sr(947 * seed), R = hojas[tipo], B = corteza, flat = { flat: 1 };
+      const lado = seed % 3 === 1 ? 1 : -1;
+      const X = x => w / 2 + lado * x * w / 180, Y = y => h - 4 + y * h / 190;
+      const forma = (t, a) => p.poly(a.map(([x, y]) => [X(x), Y(y)]), B[t], flat);
+      // Horquillas, hueco del tronco, contrafuertes y cortezas que se enroscan en la base.
+      forma(0, [[-42,0],[-30,-7],[-18,-10],[-9,-26],[-19,-50],[-23,-71],[-48,-84],[-59,-106],[-39,-95],[-18,-89],[3,-133],[9,-107],[0,-72],[18,-84],[42,-86],[56,-118],[54,-77],[27,-72],[8,-55],[21,-34],[12,-16],[19,-8],[42,-1],[5,-4],[-4,2],[-15,-3]]);
+      forma(2, [[-35,-2],[-17,-9],[-6,-26],[-17,-51],[-21,-73],[-46,-85],[-49,-95],[-12,-83],[5,-113],[-4,-68],[22,-83],[49,-85],[31,-76],[15,-70],[4,-54],[18,-35],[8,-15],[20,-5],[-5,-7],[-12,-4]]);
+      forma(1, [[-31,-4],[-11,-11],[-1,-23],[-10,-53],[-6,-74],[2,-52],[12,-36],[3,-12],[10,-6],[-3,-9],[-7,-4]]);
+      forma(3, [[-38,-2],[-17,-10],[-7,-27],[-14,-50],[-6,-43],[1,-25],[-3,-20],[-14,-7]]);
+      forma(4, [[-17,-10],[-8,-27],[-15,-47],[-6,-33],[-5,-25],[-9,-17]]);
+      forma(3, [[36,-2],[11,-6],[4,-12],[15,-33],[9,-46],[18,-34],[9,-15],[17,-9]]);
+      forma(3, [[-18,-63],[-20,-76],[-44,-86],[-49,-95],[-30,-84],[-12,-80],[-14,-58],[-6,-48]]);
+      forma(3, [[-4,-62],[18,-82],[47,-86],[19,-78]]);
+      forma(2, [[-8,2],[0,-11],[9,-33],[6,-16],[10,-6],[22,0],[4,-3],[2,-9],[-4,1]]);
+      for (const [x,y,x1,y1] of [[-16,-9,-24,-6],[-9,-29,-15,-45],[-19,-74,-29,-79],[0,-68,17,-81],[6,-29,2,-20],[14,-33,11,-26],[6,-10,12,-5]]) {
+        p.line(X(x), Y(y), X(x1), Y(y1), B[4]);
+      }
+      for (const [x,y] of [[-22,-7],[14,-9],[-36,-4],[27,-5],[-28,-79],[21,-79]]) {
+        for (let i = 0; i < 8; i++) p.ell(X(x + r()*9-4), Y(y + r()*4), 2.5, 1.6, hojas.broad[1+(r()*4|0)],flat);
+      }
+      // Shimenawa con tres tiras de papel plegado.
+      for (let i = -13; i <= 14; i++) {
+        const x = X(i), y = Y(-39 - i*i*.023);
+        p.line(x,y,x,y+3,B[1],2); p.line(x,y,x,y+2,B[i % 4 ? 5 : 3],2); p.set(x,y,B[6]);
+      }
+      for (const i of [-9,0,9]) {
+        const x = X(i), y = Y(-37 - i*i*.023);
+        p.line(x,y,x-2,y+4,[255,229,151],2); p.line(x,y+4,x-2,y+8,[255,245,189],2);
+      }
+      // Distintas alturas de copa, desde las ramas del fondo hasta la corona bañada de sol.
+      for (const [x,y,an,al,l] of [[1,-121,48,32,2],[-42,-112,25,20,1],[48,-102,25,15,1],[-13,-95,29,16,2],[41,-122,28,21,3],[-44,-125,28,20,3],[-6,-125,31,21,3],[19,-149,28,17,4],[-20,-151,30,21,4],[-35,-108,22,13,3],[16,-105,15,12,3]]) {
+        racimo(p, R, r, X(x + r()*10 - 5), Y(y + r()*9 - 3), w*an/180, h*al/190, l);
+      }
+    }, { cb: Math.floor(h * .57), k: .48 });
+    const mata = seed => mkSpr(56, 34, p => {
+      const r = sr(seed * 737 + 155), R = hojas.broad;
+      const flor = pal('ff8395 81bdeb fff4b4 ffa333 e89ad9')[seed];
+      for (const [x,y,b] of [[13,22,2],[29,12,3],[43,20,3],[26,23,2]]) {
+        racimo(p,R,r,x,y,10,7,b);
+        for (let j = 0; j < 3; j++) {
+          const X = x + r()*14 - 7, Y = y + r()*10 - 7;
+          p.line(X-2,Y+1,X+2,Y+1,R[1],2); p.line(X-1,Y,X+1,Y,flor,2); p.set(X-1,Y-2,[255,251,209]);
+        }
+      }
+    }, { k: .43 });
+    return { viejo, mata };
+  };
+
+  // Terreno de la aldea. Las manchas de luz, huellas y sombras se pintan una vez
+  // sobre el mismo suelo del mapa para que sigan al lugar al girar con L1/R1.
+  const sueloHoshi = ({ H, mkSpr }) => {
+    const { sr, HX, hash, vn, clamp } = H;
+    const hierba = ['#205150','#306950','#407e4a','#569244','#76a343','#98b543','#b4c554'].map(HX);
+    const tierra = ['#946043','#ae7547','#bf854e','#cc9354','#d7a360','#e2b574'].map(HX);
+    const prado = (x,y) => {
+      const luz = vn(x*.014, y*.019, 7)*4 + vn(x*.055, y*.09, 3)*2;
+      return hierba[clamp(Math.floor(luz + hash(x>>1, y>>1) - .2), 0, 6)];
+    };
+    const calle = (x,y,borde) => {
+      const d = borde - 5*vn(x*.08, y*.08, 19);
+      if (d < 0) return prado(x,y);
+      const luz = vn(x*.024, y*.044, 4)*2.6 + hash(x>>2, y>>1) + Math.min(2,d*.09);
+      return tierra[Math.floor(luz)];
+    };
+    // Hileras alternas de espigas, tallos y el reflejo del cielo entre los surcos.
+    const grano = ['#1d5656','#539157','#9db23e','#e7bd42','#ffe883','#297877','#42918a','#80c3a4'].map(HX);
+    const arroz = (x,y) => {
+      const fila = y>>3, u = (x+fila*3)%8, v = y%8;
+      const luz = hash((x+fila*3)>>3, fila);
+      if (u>=2 && u<=5 && v===6) return grano[0];
+      if (v<6 && (u===3 || u===4 || (u===2 && v>1) || (u===5 && v<4))) {
+        return grano[clamp(4 - (v>>1) + (luz>.5 ? 0 : -1) - (u===4 ? 1 : 0),0,4)];
+      }
+      if ((u===1 && v===2) || (u===6 && v===1)) return grano[3];
+      return grano[hash(x>>2,y)>.92 ? 7 : hash(x>>4,y>>2)>.42 ? 6 : 5];
+    };
+    const jardin = ({ TW, TH, D, O, BL, WM }, rio) => {
+      const r = sr(1567);
+      const tinta = (x,y,c,a=1) => {
+        x = Math.round(x); y = Math.round(y);
+        if (x < 0 || y < 0 || x >= TW || y >= TH) return;
+        const i = (x + y*TW)*4;
+        for (let k=0; k<3; k++) D[i+k] += (c[k] - D[i+k])*a;
+      };
+      const mancha = (cx,cy,rx,ry,c,f) => {
+        for (let y=-ry; y<=ry; y++) {
+          const dy = 1 - y*y/(ry*ry), w = Math.floor(rx*Math.sqrt(dy));
+          for (let x=-w; x<=w; x++) tinta(cx+x,cy+y,c,f * (dy - x*x/(rx*rx)));
+        }
+      };
+      const azul = [29,23,65], oro = [255,197,78], brasa = [255,112,28];
+      // La máscara de agua marca la orilla. Si el puente o un edificio interrumpen
+      // el cauce, no se pintan reflejos sobre sus tablas ni sobre sus cimientos.
+      const agua = ['#192e49','#1c475f','#19586c','#1e7280','#258b8d','#34a79c','#68c7ad','#b1ebcd'].map(HX);
+      const roca = ['#332b48','#51506a','#817575','#c5a273','#f4ca88'].map(HX);
+      for (let y=0; y<TH; y++) {
+        const eje = Math.round(rio(y)), fila = y*TW;
+        for (const s of [-1,1]) {
+          let w = 0;
+          while (w<64 && WM[fila+eje+s*w]) w++;
+          if (!w) continue;
+          for (let d=s===1 ? 1 : 0; d<w; d++) {
+            const x = eje+s*d;
+            const onda = vn(x*.105,y*.038,72)*2 + hash(x>>1,y>>2)*.65;
+            const b = Math.min(7, Math.floor(1 + 3*d/w + onda));
+            tinta(x,y,agua[b]);
+            if (hash(x>>1,y>>3)>.982) tinta(x,y,agua[7],.69);
+          }
+          const espuma = Math.round(5 * vn(y*.11,s,50));
+          for (let d=-espuma; d<10; d++) {
+            const x = eje+s*(w+d), u = x + Math.round(3*vn(x*.2,y*.19,57)), v = y + (x>>3)*3;
+            const h = hash(u>>3,v>>3), n = u%8, m = v%8;
+            const a = Math.abs(n-4)+Math.abs(m-4);
+            if (d===-espuma) tinta(x,y,agua[7],.65);
+            else if (a<4+h*2 && h>.16) {
+              const t = m===1 || n===1 ? 4 : m<4 ? 3 : m<6 ? 2 : 1;
+              tinta(x,y,roca[Math.max(0,t-(h>.73 ? 1 : 0))]);
+            } else tinta(x,y,d<4 ? agua[1] : hierba[1],.86);
+          }
+        }
+      }
+      // Adoquines erosionados, pequeños cantos y mechones a ambos lados de la vereda.
+      const canto = (x,y,w,h) => {
+        const claro = r()*.22 + .18;
+        for (let i=0; i<h; i++) {
+          const a = Math.abs(i*2/h - 1), d = Math.round(a*a*w*.24 + r()*1.5);
+          for (let j=d; j<w-d; j++) {
+            const luz = i===0 || j===d;
+            tinta(x+j,y+i,i===h-1 ? azul : luz ? [255,223,155] : [255,200,146],luz ? .55 : claro);
+          }
+        }
+      };
+      for (let i=0; i<210; i++) {
+        const vertical = i<95;
+        const x = vertical ? 569+r()*48 : 130+r()*1030, y = vertical ? 523+r()*650 : 745+r()*61;
+        if (BL[(y|0)*TW+(x|0)] || (!vertical && x>755 && x<935)) continue;
+        const w = r()<.3 ? 10+r()*11 : 4+r()*5;
+        canto(x,y,Math.floor(w),Math.ceil(w*.49));
+      }
+      const flor = [[255,167,48],[248,111,87],[130,213,221],[253,225,159]];
+      for (let i=0; i<7100; i++) {
+        const x = 75 + (r()*(TW-120)|0), y = 88 + (r()*(TH-96)|0), j = y*TW+x;
+        if (BL[j] || WM[j] || D[j*4+1] < D[j*4]+12 || D[j*4+2] > D[j*4+1]) continue;
+        const luz = r()>.34, f = flor[i%4];
+        for (let k=0; k<5; k++) {
+          const u = x + (r()-.5)*15, v = y + r()*6;
+          const s = r()*3+1;
+          tinta(u,v+1,azul,.4);
+          for (let a=0; a<s; a++) tinta(u+(a>>1),v-a,luz ? hierba[6] : hierba[0],.72);
+          if (i%9===0 && k<3) {
+            tinta(u,v-s+1,[171,69,48]); tinta(u,v-s,f); tinta(u+1,v-s,f); tinta(u,v-s-1,[255,245,181]);
+          }
+        }
+      }
+      for (const o of O) {
+        const { x,y,spr } = o, w = spr.w;
+        const grande = w>=90, arbol = o.k==='tree';
+        const fondo = grande ? 34 : 16;
+        mancha(x+w*.09,y+3,Math.ceil(w*.59),fondo,azul,.35);
+        mancha(x,y,Math.ceil(w*.45),Math.ceil(fondo*.66),azul,.41);
+        if (arbol && o.kind!=='cedar') {
+          // Luz rota entre las ramas y un lecho de hojas bajo cada copa.
+          mancha(x+28,y+4,112,65,[21,46,69],.47);
+          for (let i=0; i<62; i++) mancha(x+r()*155-62,y+r()*96-48,6+(r()*17|0),4+(r()*9|0),i%4 ? azul : oro,.27);
+          for (let i=0; i<106; i++) {
+            const dx = x+(r()-.5)*165, dy = y+(r()-.5)*76;
+            const c = o.kind==='sakura' ? [255,180,159] : o.kind==='momiji' ? brasa : hierba[5];
+            tinta(dx,dy+1,azul,.55); tinta(dx,dy,c); tinta(dx+1,dy,c); tinta(dx+2,dy-1,oro);
+          }
+        }
+        if (o.lamp || o.glow) {
+          const radio = o.lamp ? 48 : 84;
+          mancha(x,y+5,radio,42,brasa,.4);
+          mancha(x,y+8,radio*.75,25,oro,.32);
+          if (o.glow) o.glow = { dy:-55, r:31, c:'255,151,51', a:.26 };
+        }
+      }
+      // Reflejo de la fragua y de los faroles del festival sobre el camino.
+      mancha(320,878,89,49,brasa,.62); mancha(320,876,43,25,oro,.59);
+      for (const y of [540,600,760,900]) {
+        mancha(600,y,92,31,brasa,.31);
+        for (let x=549; x<=651; x+=17) mancha(x,y,14,13,oro,.37);
+      }
+      // Andon bajos entre los pastos de entrada. El motor proyecta sus halos
+      // desde la mecha, siempre de pie, sin volver a generar texturas por fotograma.
+      const andon = mkSpr(36,41,p => {
+        const madera = [64,32,47], borde = [152,64,37], papel = [255,162,48], centro = [255,242,152];
+        const flat = { flat: 1 };
+        p.rr(7,34,22,5,1,madera,flat); p.rr(10,15,16,21,1,borde,flat);
+        p.rr(12,16,12,16,0,papel,flat); p.ell(18,23,5,8,centro,flat);
+        for (const x of [11,24]) p.line(x,14,x,35,madera,2);
+        for (const y of [14,18,29,33]) p.line(11,y,24,y,borde);
+        p.poly([[5,13],[17,4],[19,4],[31,13],[28,15],[8,15]],madera,flat);
+        p.line(5,13,18,4,borde,2); p.line(8,13,26,13,papel);
+        p.rr(16,2,4,5,1,papel,flat); p.line(19,3,19,6,borde);
+        for (const s of [-1,1]) for (let i=0;i<7;i++) {
+          const x = 18+s*(6+i), y = 38-i%3;
+          p.line(x,y,x+s*(i%4),y-3-i%5,hierba[1],3);
+          p.line(x,y-2,x+s*(i%4),y-4-i%5,hierba[i%3+3],2);
+          if (i%2===0) p.set(x,y-7,oro);
+        }
+      }, { k:.54 });
+      // Sustituye dos arbustos del borde, aprovechando su radio de colisión
+      // y su orden de dibujo. No añade obstáculos a la calle.
+      for (const x of [542,658]) {
+        let mata = null, distancia = 100;
+        for (const o of O) if (o.spr.mata && (x<600)===(o.x<600)) {
+          const d = Math.hypot(x-o.x,1030-o.y);
+          if (d<distancia) { mata = o; distancia = d; }
+        }
+        if (!mata) continue;
+        const {x:X,y} = mata;
+        mata.spr = andon; mata.glow = {dy:-16,r:21,c:'255,145,39',a:.33};
+        mancha(X,y,63,40,brasa,.52); mancha(X,y,42,26,oro,.45);
+        mancha(X,y,18,12,azul,.65);
+      }
+    };
+    return { prado, calle, arroz, jardin };
+  };
+
   // ================================================================== HOSHIMURA (aldea natal de Kaito)
   // Río con puente de madera, arrozales, casas de paja, la forja del padre de Kaito, molino que gira,
   // templo del maestro Hōzan con su campanario, y el festival de linternas del capítulo 1.
@@ -370,18 +617,21 @@
     const PAD = [[960, 160, 1190, 520], [970, 880, 1190, 1110], [120, 900, 400, 980], [120, 980, 294, 1082]];
     const inR = (x, y, r) => x >= r[0] && x < r[2] && y >= r[1] && y < r[3];
     const KS = K.rpgMapa.kit2(E);
+    const { viejo, mata } = bosqueHoshi(E), { prado, calle, arroz, jardin } = sueloHoshi(E);
     return K.rpgMapa.buildTown(E, { id: 'hoshimura', name: 'Hoshimura', kanji: '星村', sub: 'Aldea de las linternas', w: W, h: Hh, zoom: 360,
       start: { x: 600, y: Hh - 70 }, exitTo: { x: 600, y: Hh }, exits: [{ x: 600, y: Hh - 12, r: 30 }], light: 'rgba(255,200,140,.14)', fall: 'momiji', fallRate: 2,
       looks: { hozan: { ki: '#3a3038', obi: '#3a3038', skin: '#eec0a0', hair: 'old', kesa: '#c86a2a', cane: 1 }, granjero: { ki: '#6a7a5a', obi: '#c8b070', skin: '#d8a078', hair: 'man', band: '#3a5a9a' }, ume: { ki: '#e05a6a', obi: '#f6e070', skin: '#f6cca8', hair: 'kid', col: '#3a2420' } },
       ground(x, y, o, TX) { const rx = RIVX(y), dr = Math.abs(x - rx), RW = ancho[y]; if (inR(x, y, BRIDGE)) return TX.wood(x, y); if (dr < RW) { o.w = 1; o.b = 1; return dr > RW - 4 ? mix(TX.WATER[3], [230, 240, 250], .4) : TX.water(x, y, 1 - dr / RW); }
         if (dr < RW + 10) { const r = fbm(x * .1, y * .1, 5); o.b = r > .55 ? 1 : 0; return TX.STN[clamp(Math.floor(r * 4), 0, 3)]; }
-        for (const P of PAD) if (inR(x, y, P)) { const e = x - P[0] < 5 || P[2] - x < 5 || y - P[1] < 5 || P[3] - y < 5 || ((x - P[0]) % 76 < 4 && x - P[0] > 20); if (e) return TX.dirt(x, y); o.b = 1; o.w = hash(x >> 3, y >> 3) > .7 ? 1 : 0; return TX.paddy(x, y); }
+        for (const P of PAD) if (inR(x, y, P)) { const e = x - P[0] < 5 || P[2] - x < 5 || y - P[1] < 5 || P[3] - y < 5 || ((x - P[0]) % 76 < 4 && x - P[0] > 20); if (e) return TX.dirt(x, y); o.b = 1; o.w = hash(x >> 3, y >> 3) > .7 ? 1 : 0; return arroz(x, y); }
         if (x < 70 || x > W - 40 || y < 70) { o.b = 1; return mix(TX.GRASS[0], [20, 40, 30], .3); }
         if (inR(x, y, TEMPLE)) return y > 330 && Math.abs(x - 600) < 32 ? TX.paving(x, y) : TX.gravel(x, y);
-        if (inR(x, y, MAIN) || inR(x, y, CROSS)) return TX.dirt(x, y);
-        if (Math.abs(x - 290) < 22 && y > 520 && y < 740) return TX.dirt(x, y);
-        return TX.grass(x, y); },
-      build(T) { const { place, block, blockC, ART, KT, scatter } = T;
+        if (inR(x, y, MAIN) || inR(x, y, CROSS)) return calle(x,y,Math.max(40-Math.abs(x-600),40-Math.abs(y-780)));
+        if (Math.abs(x - 290) < 22 && y > 520 && y < 740) return calle(x,y,22-Math.abs(x-290));
+        return prado(x,y); },
+      build(T) { const { place, block, blockC, scatter } = T;
+        const KT = { ...T.KT, bigTree: viejo };
+        const ART = { ...T.ART, shrub: i => ({ ...mata(i), mata: true }) };
         const ced = Array.from({ length: 4 }, (_, i) => KT.bigCedar(i + 3, 70, 170)); const r = sr(4);
         for (let x = 20; x < W; x += 40) place(ced[r() * 4 | 0], x + r() * 10, 70 + r() * 10, { k: 'tree', kind: 'cedar', amp: .6 });
         for (let y = 120; y < Hh - 40; y += 46) { place(ced[r() * 4 | 0], 30 + r() * 20, y, { k: 'tree', kind: 'cedar', amp: .6 }); place(ced[r() * 4 | 0], W - 20 - r() * 14, y, { k: 'tree', kind: 'cedar', amp: .6 }); }
@@ -418,7 +668,8 @@
         [[880, 1150, 'broad'], [140, 800, 'momiji'], [1130, 790, 'momiji']].forEach(([x, y, k], i) => { place(KT.bigTree(30 + i, k, 140, 160), x, y, { k: 'tree', kind: k, amp: .8 }); blockC(x, y - 4, 11); });
         const SHR = Array.from({ length: 5 }, (_, i) => ART.shrub(i)); scatter(SHR, 30, [90, 540, W - 60, Hh - 40], { br: 10 }, (x, y) => !inR(x, y, MAIN) && !inR(x, y, CROSS) && !houses.some(([hx, hy]) => Math.abs(x - hx + 21) < 48 && y > hy - 114 && y < hy + 68) && Math.abs(x - RIVX(y)) > ancho[y | 0] + 20 && !(Math.abs(x - 290) < 30 && y > 520 && y < 740), 31);
         [[480, 1150], [506, 1154], [700, 1150]].forEach(([x, y]) => { place(ART.barrel(), x, y); blockC(x, y - 4, 10); });
-        place(ART.cat(), 470, 960, {}); place(ART.bench(), 700, 1120); },
+        place(ART.cat(), 470, 960, {}); place(ART.bench(), 700, 1120);
+        jardin(T, RIVX); },
       miniBlocks: [[390, 210, 810, 320], [220, 370, 360, 400], [212, 790, 428, 868], [960, 700, 1070, 758]],
       strings: [[530, 600, 670, 600, 76, 8], [530, 760, 670, 760, 76, 8], [530, 900, 670, 900, 76, 8], [530, 600, 530, 900, 76, 12, ['#ffd27a', '#e8402e']], [670, 600, 670, 900, 76, 12, ['#ffd27a', '#e8402e']], [470, 540, 730, 540, 96, 10, ['#f6e8c8']]],
       marks: [{ x: 600, y: 300, k: 'templo' }, { x: 320, y: 860, k: 'ciudad' }, { x: 600, y: Hh - 20, k: 'aldea' }],

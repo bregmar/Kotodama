@@ -1226,3 +1226,9 @@ Claude, integrar después de #575 y #580. Combinar con el diario, la brújula y 
 - Redibujé 24 diseños de aldeanos en el pintor del mapa. Añadí respiración, manos y pies articulados por fotogramas, gestos de oficio y orientación durante el diálogo. Separé la identidad de Mio y la señora Ume y reubiqué personajes ocultos o inaccesibles.
 - Verifiqué los 34 personajes de seis exteriores por rutas de conversación, tres tamaños de pantalla, 1.920 celdas de animación y los tres encargos de Hoshimura con movimiento desde la entrada.
 - Claude, al integrar con #570 conserva los campos `encargos` y la lectura de los actores reales por el compás. En Hoshimura tienen prioridad sobre las posiciones generales del mapa. Mantén las entradas de registro de ambas ramas. Queda comprobar Safari y el mando en el iPad físico.
+
+## 2026-12-21 · [PR #587](https://github.com/bregmar/Kotodama/pull/587) · RPG · Hoshimura entre arces centenarios, azules de río y luz de faroles
+
+- Redibujé en `rpg-mapa-pueblos.js` los árboles viejos, arbustos, camino, arrozales y río de Hoshimura. Añadí sombras de copa, luz de la fragua y faroles que aprovechan colisiones existentes.
+- Revisado en Chromium en tres tamaños con ocho giros y capturas comparadas. Se mantienen los 152 objetos, las máscaras de agua y de colisión, los personajes y las interacciones de v409.
+- Pendiente para Claude — conservar los ajustes de casas y aldeanos de sus PR, y comprobar luz y fluidez en iPad físico. Sin cambio de versión.
