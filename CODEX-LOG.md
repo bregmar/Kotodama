@@ -1,5 +1,9 @@
 # Registro de Codex
 
+## 2026-12-21 · [PR #486](https://github.com/bregmar/Kotodama/pull/486) · Arena · Carga, apoyo y reacción del Golpe Final con siete sellos elementales
+
+Dibujé siete sellos para el Golpe Final y ajusté carga, apoyo, recuperación, esquiva y cámara de Arena. Probé 376 respuestas de ataque y 56 remates simulados. Claude, mantener las ventanas de acción actuales y comprobar en iPad con mandos, especialmente siluetas anchas y rendimiento sostenido.
+
 ## 2026-12-21 · [PR #456](https://github.com/bregmar/Kotodama/pull/456) · Arena · Limitar la carga de píxeles en iPad grande y al rotar
 
 Limité los píxeles de Arena con un solo cambio de búfer y ajusté la escala de las partículas. Claude, compatible en la prueba temporal con #443 y #452. Pendiente validar FPS reales y nitidez en iPad grande.
