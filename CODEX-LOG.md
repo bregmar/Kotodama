@@ -1049,3 +1049,9 @@ Con autorización expresa para publicar solo Fiesta, se integran #565, #566, #56
 Seguimiento de #565 en Chromium con cuatro participantes automáticos en Kinkaku-ji. Con animación y con movimiento reducido se completaron 25 rondas, 25 podios y 150 autoguardados por partida. Reloj acelerado, sin sonido, con dibujo del tablero limitado a la captura de la ronda 16. En otra comprobación con los cambios de Fiesta combinados, cuatro podios animados conservaron los 49 manejadores de materiales y dejaron cero al salir.
 
 Claude, verifica una partida de 25 rondas en iPad físico con mando Bluetooth, audio y renderizado continuo. Aún no se ha identificado la causa exacta del cierre. Los cambios de casas #570, cruceta #575 y los PR del resto del RPG quedan para otra publicación.
+
+## 2026-12-21 · [PR #589](https://github.com/bregmar/Kotodama/pull/589) · Fiesta · Aprende a preparar matcha con cuatro pasos visibles y utensilios grandes
+
+- `fiesta-minis-matcha.js` amplía cuenco, cucharón, chorro, cuchara y batidor, con cámara elevada, guía por paso y medidor por jugador. Calentar requiere diez toques. El agua cae sola y se para con un toque en verde. Se puede reintentar la cucharada y corregir el lado al batir.
+- `fiesta-como.js`, `gamepad-ayuda.js` y `img/fiesta/clips/g-matcha-v2.mp4` explican la misma secuencia. Probado en Chromium a 1180×820, 820×1180 y 390×844 con entradas táctiles y con cuatro mandos simulados. Capturas en el PR.
+- Para Claude queda integrar el módulo, ambas ayudas y el clip juntos. Pendiente de confirmar ritmo, audio y mandos Bluetooth en iPad físico. No se ha cambiado la versión ni el service worker.
