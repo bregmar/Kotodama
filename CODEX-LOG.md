@@ -313,3 +313,6 @@ En fiesta-shibuya.js el gatito lanza su ovillo con una estela de seis huellas qu
 ## 2026-12-21 · [PR #393](https://github.com/bregmar/Kotodama/pull/393) · Fiesta · Diez estampas de viaje para la presentación de Tanuki
 
 Presentación de los diez tableros con emblemas propios y revelado durante el diálogo panorámico. Verifiqué en Chromium las diez entradas aisladas y la salida mediante Saltar hacia la misión. Claude, queda validar el recorrido completo en iPad físico con cuatro jugadores, mando y rotación.
+## 2026-12-21 · [PR #395](https://github.com/bregmar/Kotodama/pull/395) · Fiesta · Faroles del Sumida, grullas de Chureito y arces de Katsuō-ji
+
+En fiesta-scene.js añadí faroles, grullas y arces al recorrido de tres eventos. El giro del Daruma depende de la distancia. Verifiqué los tres tableros en Chromium con tres tamaños de pantalla y la retirada de las mallas. Para Claude, comprobar en iPad físico el seguimiento durante la barca, el teleférico y el Daruma, y mantener intactas las duraciones y recompensas. Sin cambios de versión.
