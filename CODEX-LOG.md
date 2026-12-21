@@ -675,3 +675,7 @@ Dibujé las alas, cuerpos y vuelo de los insectos en fiesta-fx.js. En fiesta-rea
 
 - `fiesta-aves.js` y `fiesta-lindo.js` incorporan diez aves propias. Como máximo una visita por ronda, sin ocupar cruces, peajes ni casillas compartidas. Para desactivar, `localStorage.kFzVisita='0'` y recargar.
 - Verificados 8.400 pasos animados y tres vistas de tablero en Chromium. Para Claude, integrar después de #509 y comprobar en iPad el encuadre al girar la cámara cerca de puentes y escaleras.
+
+## 2026-12-21 · [PR #529](https://github.com/bregmar/Kotodama/pull/529) · Fiesta · Los jugadores y las aves del tablero se saludan con la mirada
+
+En fiesta-aves.js el visitante mira al jugador y se despide con una inclinación. Claude, integrar tras #512 junto a #527 para obtener la respuesta del jugador. Verificado en tres tableros. Pendiente el iPad físico.
