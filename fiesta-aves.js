@@ -316,9 +316,10 @@ const vecino = (id, perfil) => {
     }
     return pieza(b,.14*d,.254,.006);
   });
-  return {root, posar(t,vuelo,giro) {
+  return {root, posar(t,vuelo,giro,saludo) {
     const paso = Math.sin(2*PI*hz*t);
-    cabeza.rotation.set(.09*Math.sin(t*7),giro,.145*Math.sin(4*t));
+    // La cabeza alza el pico al posarse y hace una reverencia al despedirse.
+    cabeza.rotation.set(.09*Math.sin(t*7) + saludo,giro,.145*Math.sin(4*t));
     const cerrar = (t*1.05)%1;
     mirada.visible = cerrar > .063;
     for(let j=0;j<2;j++){
@@ -339,9 +340,13 @@ const visita = (st, S, id) => {
   s.add(o); o.visible = false;
   const centro = new TH.Vector3(), radial = new TH.Vector3(), lado = new TH.Vector3();
   let ronda, t = 0, indice, casilla;
+  const retirar = () => {
+    o.visible = false;
+    if (S.aveTablero === o) S.aveTablero = null;
+  };
   st.upd.push((_,dt) => {
     if (!dt) return;
-    if (s !== st.s || G.FZ_CURM || st.free || st.render2) { o.visible = false; return; }
+    if (s !== st.s || G.FZ_CURM || st.free || st.render2) { retirar(); return; }
     const p = S.pl[S.cur], suelo = p && S.tiles?.[p.pos]?.g;
     if (!o.visible) {
       if (S.who !== S.cur || S.round === ronda || S.test || !p?.obj || p.out || !suelo ||
@@ -356,14 +361,14 @@ const visita = (st, S, id) => {
       if (radial.lengthSq() < .1) return;
       radial.normalize();
       lado.set(radial.z,0,-radial.x).multiplyScalar(S.round%2 ? 1 : -1);
-      ronda = S.round; indice = S.cur; casilla = p.pos; t = 0; o.visible = true;
+      ronda = S.round; indice = S.cur; casilla = p.pos; t = 0; o.visible = true; S.aveTablero = o;
     }
     // Si el jugador sale antes, acortar solo la pausa. Conservar la
     // trayectoria y el batido de las alas aunque el dado sea inmediato.
     const salio = !p?.obj || S.cur !== indice || p.pos !== casilla ||
       p.obj.position.distanceToSquared(centro) > .04;
     t += Math.min(.05,dt) * (salio && t > .92 && t < 2.05 ? 1.8 : 1);
-    if (t > 3.35) { o.visible = false; return; }
+    if (t > 3.35) { retirar(); return; }
     const entra = 1-ss(0,.82,t), sale = ss(2.2,3.35,t), viaje = entra + sale;
     const vuelo = 1-ss(.64,.92,t) + ss(2.11,2.47,t);
     const mirar = ss(.88,1.22,t) - ss(1.85,2.17,t);
@@ -373,7 +378,9 @@ const visita = (st, S, id) => {
     o.rotation.y = Math.atan2(radial.x,radial.z) + (ronda%2 ? 1 : -1) *
       (-.6-.65*entra + 2.33*ss(1.91,2.54,t));
     o.rotation.x = .23*entra - .23*sale;
-    ave.posar(t,vuelo,mirar*(ronda%2 ? -.46 : .46));
+    if (salio && S.aveTablero === o) S.aveTablero = null;
+    const saludo = -.32*mirar + .24*(ss(1.68,1.86,t)-ss(1.86,2.12,t));
+    ave.posar(t,vuelo,mirar*(ronda%2 ? -.60 : .60),saludo);
   });
 };
 
