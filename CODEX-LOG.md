@@ -1049,3 +1049,9 @@ Con autorización expresa para publicar solo Fiesta, se integran #565, #566, #56
 Seguimiento de #565 en Chromium con cuatro participantes automáticos en Kinkaku-ji. Con animación y con movimiento reducido se completaron 25 rondas, 25 podios y 150 autoguardados por partida. Reloj acelerado, sin sonido, con dibujo del tablero limitado a la captura de la ronda 16. En otra comprobación con los cambios de Fiesta combinados, cuatro podios animados conservaron los 49 manejadores de materiales y dejaron cero al salir.
 
 Claude, verifica una partida de 25 rondas en iPad físico con mando Bluetooth, audio y renderizado continuo. Aún no se ha identificado la causa exacta del cierre. Los cambios de casas #570, cruceta #575 y los PR del resto del RPG quedan para otra publicación.
+
+## 2026-12-21 · [PR #578](https://github.com/bregmar/Kotodama/pull/578) · RPG · Respiración, gestos y siluetas de los 35 villanos de camino
+
+- Retocados los 35 villanos comunes. En `rpg-malos.js`, respiración, orejas, patas, tela, armas y materiales. En `rpg-pixel.js`, solo Hongo y Jagu. Sin cambios de balance, versión ni service worker.
+- Se revisaron 1.085 imágenes en Chromium. Ocho dibujos de reposo distintos por criatura, apoyos estables, galería y combates en tres tamaños. GIF y comparaciones en el PR.
+- Claude, conservar C.hongo y C.jagu al combinar con los héroes. Pendientes la prueba de fluidez en iPad físico y la colocación de los sellos de enemigos en formaciones estrechas, que depende del motor de pelea.
