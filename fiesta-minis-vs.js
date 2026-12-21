@@ -35,6 +35,15 @@ if (!document.getElementById('fzvs-css')) { const s = document.createElement('st
 .fz-has-top .fz-meters{top:50%;transform:translateY(-50%)}
 .fz-has-top .fzv-order.l{left:10px;transform:none}.fz-has-top .fzv-order.r{left:auto;right:10px;transform:rotate(180deg)}
 .fz-has-top .fzs-seq.l{bottom:calc(env(safe-area-inset-bottom) + 230px)}.fz-has-top .fzs-seq.r{top:calc(env(safe-area-inset-top) + 282px)!important}
+.fz-tag.fzv-balance{background:#172247;border-color:var(--c);padding:5px 7px;box-shadow:0 3px 0 #090f26;color:#fff;font:800 13px/1.2 system-ui}
+.fzv-track{position:relative;display:block;width:clamp(66px,10vw,104px);height:9px;border:1px solid #050c27;border-radius:8px;background:linear-gradient(90deg,#fc7669 15%,#ffd56c 28%,#69eabf 42% 58%,#ffd56c 72%,#fc7669 85%)}
+.fzv-track:before{content:'';position:absolute;left:49%;width:2%;height:100%;background:#0d354f}
+.fzv-track i{position:absolute;left:var(--tilt);top:50%;transform:translate(-50%,-50%);width:6px;height:14px;background:white;border-radius:4px;box-shadow:0 0 0 2px #15213c}
+.fzv-wind.fzv-gust{pointer-events:none;display:flex;align-items:center;gap:8px;top:calc(env(safe-area-inset-top) + 78px);font:900 clamp(14px,2.2vw,20px) system-ui;background:#172247ef;color:#fff3c4;border:2px solid #ffcf68;border-radius:24px;padding:5px 12px;white-space:nowrap}
+.fzv-gust svg{width:38px;height:24px}
+.fzv-gust.live{background:#932935;color:white}
+.fzv-gust.left{flex-direction:row-reverse}
+.fzv-gust.left svg{transform:scaleX(-1)}
 .fzv-wind{position:absolute;left:50%;top:150px;transform:translateX(-50%);font:900 30px system-ui;color:#fff;text-shadow:0 2px 6px #0008;background:#0003;padding:4px 16px;border-radius:16px}
 `; document.head.appendChild(s); }
 
@@ -187,7 +196,14 @@ const leafTex = (kind) => X().canvasTex(128, 128, (c) => { c.translate(64, 64);
   else { const col = kind === 1 ? '#e8331c' : '#ff8a1f'; c.fillStyle = col; c.beginPath();
     const pts = []; for (let k = 0; k < 7; k++) { const a = -Math.PI / 2 + (k - 3) * .62; pts.push([Math.cos(a) * 58, Math.sin(a) * 58 + 8], [Math.cos(a + .31) * 24, Math.sin(a + .31) * 24 + 8]); }
     c.moveTo(0, 14); pts.forEach(([x, y]) => c.lineTo(x, y)); c.closePath(); c.fill(); c.strokeStyle = '#7a1a0a'; c.lineWidth = 2.5; for (let k = 0; k < 7; k++) { const a = -Math.PI / 2 + (k - 3) * .62; c.beginPath(); c.moveTo(0, 14); c.lineTo(Math.cos(a) * 50, Math.sin(a) * 50 + 8); c.stroke(); } c.beginPath(); c.moveTo(0, 14); c.lineTo(0, 56); c.lineWidth = 4; c.stroke(); } });
-DUEL.tronco = { n: 'El Tronco del Estanque', e: '🪵', noDress: true, d: 'Cada quien camina sobre un tronco encima del estanque de los koi. El viento te empuja: usa ◀ ▶ para no caerte al agua. Mira la flecha del viento, ¡avisa antes de soplar! Si los dos aguantan 25 segundos, gana quien se tambaleó menos.', how: () => '◀ ▶ No te caigas',
+// Misma decisión para caída, celebración y premio. Un empate real abre otra ráfaga.
+const pondOrder = (P, limit) => {
+  if (P[0].cross !== P[1].cross) return P[0].cross > P[1].cross ? [0, 1] : [1, 0];
+  if (!limit && !Number.isFinite(P[0].cross)) return null;
+  const wob = P[0].wob - P[1].wob;
+  return Math.abs(wob) < 1e-8 ? [] : wob < 0 ? [0, 1] : [1, 0];
+};
+DUEL.tronco = { n: 'El Tronco del Estanque', e: '🪵', noDress: true, d: 'Cada quien camina sobre un tronco encima del estanque de los koi. El viento te empuja: usa ◀ ▶ para no caerte al agua. Mira la flecha del viento, ¡avisa antes de soplar! Si los dos aguantan 25 segundos, gana quien se tambaleó menos. Si empatan, hay una ráfaga extra.', how: () => '◀ ▶ No te caigas',
   run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const sc = st.newScene('#4ab4ff', '#c8ecff', '#f2fff0'); st.setScene(sc); F.floor(sc, 0x6cc23a, 120); backdrop(sc, -10);
     const FX2 = G.FZ_FX2; if (FX2 && FX2.sakura) { for (const [x, z] of [[-9, -5], [9, -6], [-11, 2], [11, 1], [-6, -10], [7, -11]]) { const tr = Math.abs(x) > 10 ? FX2.maple() : FX2.sakura(); tr.position.set(x, 0, z); tr.scale.setScalar(rnd(1.3, 1.7)); sc.add(tr); } }
     // estanque: fondo oscuro, agua transparente arriba y orilla de piedras; los koi nadan entre los dos
@@ -208,11 +224,12 @@ DUEL.tronco = { n: 'El Tronco del Estanque', e: '🪵', noDress: true, d: 'Cada 
       let lh = null, rh = null; mon.traverse(o => { if (o.isBone) { if (!lh && /LeftHand$/i.test(o.name)) lh = o; if (!rh && /RightHand$/i.test(o.name)) rh = o; } });
       const pole = new TH.Group(), pm = Mt(0xd9b77a, { roughness: .6 }); pole.add(mesh(new TH.CylinderGeometry(.035, .035, 2.8, 8), pm)); for (const sy of [-1.4, 1.4]) pole.add(mesh(new TH.SphereGeometry(.07, 10, 8), Mt(parseInt(colOf(S0, i).slice(1), 16)), 0, sy, 0));
       if (lh && rh) sc.add(pole); else { pole.rotation.z = Math.PI / 2; pole.position.y = .8; piv.add(pole); }
-      P.push({ piv, mon, pole, lh, rh, dir: new TH.Vector3(1, 0, 0), a: 0, v: 0, pts: 0, wob: 0, out: false, cpu: cpu(S0, i), skill: G.FZ_K(cpu(S0, i), 'g', rnd(.76, .9)), cd: 0 }); }
+      P.push({ piv, mon, pole, lh, rh, dir: new TH.Vector3(1, 0, 0), a: 0, v: 0, pts: 0, wob: 0, cpu: cpu(S0, i), skill: G.FZ_K(cpu(S0, i), 'g', rnd(.76, .9)), cd: 0 }); }
     // ráfagas iguales para los dos: aviso 0.8 s antes
     const gusts = []; let tt = 1.6; while (tt < 25) { const dir = rand() < .5 ? -1 : 1, str = .9 + rand() * .9 + tt * .03, len = .6 + rand() * .8; gusts.push({ t: tt, dir, str, len }); tt += len + 1 + rand() * 1.4; }
-    const wind = el('fzv-wind', ''); P.forEach(p => { if (!p.mon.userData.tagY) p.mon.userData.tagY = 1.75; }); const tags = F.tags(st, P.map(p => p.mon), 'sm');
-    const off = vsPads(S0, [{ t: '◀' }, { t: '▶' }], (i, s) => { const p = P[i]; if (p.out || !run) return; p.v += (s ? 1 : -1) * .55; C.tone(s ? 520 : 440, 0, .05, 'sine', .03); });
+    const wind = el('fzv-wind fzv-gust', '<b></b><svg viewBox="0 0 48 28" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="4" d="M3 14h41M33 4l11 10-11 10M9 6h14M15 22h10"/></svg>');
+    wind.style.opacity = 0; let phase = ''; P.forEach(p => { if (!p.mon.userData.tagY) p.mon.userData.tagY = 1.75; }); const tags = F.tags(st, P.map(p => p.mon), 'sm fzv-balance');
+    const off = vsPads(S0, [{ t: '◀' }, { t: '▶' }], (i, s) => { const p = P[i]; if (!run) return; p.v += (s ? 1 : -1) * .55; C.tone(s ? 520 : 440, 0, .05, 'sine', .03); });
     const A = V(), B = V(), M = V(), LA = V(), UP = new TH.Vector3(0, 1, 0), XA = V();
     const grip = (p, dt) => { if (!p.lh || !p.rh) return; p.lh.getWorldPosition(A); p.rh.getWorldPosition(B); M.addVectors(A, B).multiplyScalar(.5); XA.subVectors(B, A); XA.y *= .4; const L = XA.length(), rz = p.piv.rotation.z; LA.set(Math.cos(rz), Math.sin(rz), 0); if (L > .3) { XA.normalize(); if (XA.dot(LA) < 0) XA.negate(); LA.lerp(XA, .7).normalize(); } p.dir.lerp(LA, Math.min(1, (dt || .016) * 12)).normalize(); // siempre atravesada (de lado a lado) y pasando por las manos
       p.pole.position.copy(M); p.pole.quaternion.setFromUnitVectors(UP, p.dir); };
@@ -220,22 +237,70 @@ DUEL.tronco = { n: 'El Tronco del Estanque', e: '🪵', noDress: true, d: 'Cada 
        L.forest(lx, 'sakura', L.scatter(lx, 10, -1.2, 1.2, 14, 22, 1.2, 1.6)); L.forest(lx, 'cedar', L.scatter(lx, 28, -1.1, 1.1, 30, 60, 1.3, 2)); L.forest(lx, 'maple', L.scatter(lx, 5, -1.3, 1.3, 12, 18, 1.1, 1.4), { cols: L.MOMIJI });
        if (X2 && X2.pagoda) { const pg = X2.pagoda(5, { body: 0xc8202a, roof: 0x34343c, s: 2.2 }); pg.position.copy(lx.at(-.38, 24)); pg.scale.setScalar(1.25); sc.add(pg); }
        L.torii(lx, ...[lx.at(.42, 19)].map(v => [v.x, v.z])[0], 2.2, Math.atan2(-lx.b.x, -lx.b.z)); } }
-     P.forEach(p => grip(p, 1)); await C.countdown(); run = true; const ck = F.clock(25); const done = [];
-    await F.runLoop(st, (t, dt) => { ck.set(t); const g = gusts.find(g => t >= g.t - .8 && t < g.t + g.len), on = g && t >= g.t;
-      wind.textContent = g ? (on ? (g.dir > 0 ? '🌸🍁 ➡️ ¡VIENTO!' : '⬅️ 🍁🌸 ¡VIENTO!') : (g.dir > 0 ? '🌸 ➡️' : '⬅️ 🌸')) : ''; wind.style.opacity = g ? 1 : 0;
+    P.forEach(p => grip(p, 1)); await C.countdown();
+    let order = null, seconds = 25;
+    const clock = el('fz-clock', '');
+    const play = (t, dt) => {
+      const remaining = String(Math.max(0, Math.ceil(seconds - t)));
+      if (clock.textContent !== remaining) clock.textContent = remaining;
+      const g = gusts.find(g => t >= g.t - .8 && t < g.t + g.len), on = g && t >= g.t;
+      const state = g ? (on ? 'live' : 'ready') + g.dir : '';
+      if (state !== phase) {
+        phase = state; wind.style.opacity = g ? 1 : 0;
+        wind.classList.toggle('left', !!g && g.dir < 0); wind.classList.toggle('live', !!on);
+        wind.firstChild.textContent = on ? '¡Viento!' : 'Se acerca';
+      }
       kois.forEach(k => { k.a += k.w * dt; const x = Math.cos(k.a) * k.R, z = k.cz + Math.sin(k.a) * k.R * .8, vx = -Math.sin(k.a) * k.R * k.w, vz = Math.cos(k.a) * k.R * .8 * k.w; k.f.position.set(x, k.y + Math.sin(t * 2 + k.R) * .02, z); k.f.rotation.y = Math.atan2(vx, vz); k.f.userData.wag(t, k.sp); }); // siempre de frente hacia donde nadan
       const wx = on ? g.dir * (2.5 + g.str * 2) : .5; leaves.forEach(l => { const u = l.userData; l.position.x += (wx + Math.sin(t + u.s) * .4) * dt; l.position.y -= u.fall * dt * (on ? .4 : 1); l.position.z += Math.cos(t * .7 + u.s) * .3 * dt; l.rotation.set(t * u.r[0] + u.s, t * u.r[1], t * u.r[2]);
         if (l.position.y < .35 || l.position.x > 13 || l.position.x < -13) { l.position.set(wx > 0 ? rnd(-13, -6) : rnd(6, 13), rnd(3, 6.5), rnd(-8, 5)); } });
-      P.forEach((p, i) => { grip(p, dt); if (p.out) return; const f = on ? g.dir * g.str : 0; p.v += (p.a * 1.6 + f + Math.sin(t * 2.3 + i) * .25) * dt; p.v *= Math.pow(.55, dt); p.a += p.v * dt; p.wob += Math.abs(p.a) * dt;
+      P.forEach((p, i) => { grip(p, dt); const prev = p.a, f = on ? g.dir * g.str : 0; p.v += (p.a * 1.6 + f + Math.sin(t * 2.3 + i) * .25) * dt; p.v *= Math.pow(.55, dt); p.a += p.v * dt; p.wob += Math.abs(p.a) * dt;
         // la compu juega de verdad: ve tarde, se equivoca a veces y puede caerse
         if (p.cpu) { p.cd -= dt; if (p.cd <= 0) { const sk = p.skill, see = p.a + p.v * (.2 + sk * .25) + (on ? g.dir * .08 * sk : 0) + rnd(-.18, .18) * (1.2 - sk); if (Math.abs(see) > rnd(.1, .28) && Math.random() >= (1 - sk) * .25) { const k = Math.random() < (1 - sk) * .12 ? -1 : 1; p.v -= k * Math.sign(see) * .55; C.tone(k > 0 ? 480 : 300, 0, .04, 'sine', .02); } p.cd = rnd(.2, .4) * (1.55 - sk); } }
         p.piv.rotation.z = -p.a * .9; p.mon.userData.lean = p.a * .3;
-        if (Math.abs(p.a) > 1) { p.out = true; done.push(i); C.sfx.fall(); const s = Math.sign(p.a); st.tween(600, (k) => { p.piv.position.x = LX[i] + s * k * 1; p.piv.position.y = .8 - k * 1.4; p.piv.rotation.z = -s * (.9 + k * 1.2); }).then(() => { st.burst(p.piv.position.clone().setY(.4), ['#3dd6ff', '#fff'], 34, { spd: 5, g: 6 }); C.tone(180, 0, .4, 'triangle', .12, 60); });
-          C.banner(`💦 ¡${C.esc(S0.pl[i].name)} cayó al estanque!`, 900, 'bad'); } tags.set(i, p.out ? '💦' : Math.abs(p.a) > .6 ? '😱' : '🙂'); });
-      tags.place(); return t >= 25 || done.length; });
-    run = false; wind.remove(); ck.rm(); off(); await sleep(800);
-    if (done.length) { P[1 - done[0]].pts = 1; } else { P.forEach(p => p.pts = -p.wob); await C.banner('¡Los dos aguantaron! Gana quien se tambaleó menos', 1500); }
-    const w = P[0].pts > P[1].pts ? 0 : 1; await winFx(st, P, w); tags.rm(); return end(P); } };
+        // Fracción del fotograma en la que se cruzó el borde. No gana por turno de iteración.
+        p.cross = Math.abs(p.a) > 1 ? (Math.sign(p.a) - prev) / (p.a - prev) : Infinity;
+        const tilt = Math.round(50 + Math.max(-1, Math.min(1, p.a)) * 50);
+        if (p.tilt !== tilt) { p.tilt = tilt; p.track.style.setProperty('--tilt', tilt + '%'); }
+      });
+      tags.place(); order = pondOrder(P, t >= seconds); return !!order;
+    };
+    do {
+      P.forEach((p, i) => {
+        tags.set(i, `<span class="fzv-track" id="fzv-tilt-${i}" style="--tilt:50%"><i></i></span>`);
+        p.track = document.getElementById('fzv-tilt-' + i);
+      });
+      run = true; await F.runLoop(st, play); run = false; wind.style.opacity = 0; phase = '';
+      if (order && !order.length) {
+        seconds = 3; clock.textContent = '3';
+        gusts.splice(0, gusts.length, { t: 1, len: 1, dir: rand() < .5 ? -1 : 1, str: 1.6 });
+        P.forEach((p, i) => {
+          p.a = p.v = p.wob = p.cd = p.piv.rotation.z = p.mon.userData.lean = 0;
+          p.tilt = null; grip(p, 1); tags.set(i, 'Empate');
+        });
+        tags.place(); await C.banner('¡Empate!<small>Otra ráfaga · 3 segundos</small>', 1300);
+      }
+    } while (order && !order.length);
+    wind.remove(); clock.remove(); off();
+    if (!order) { tags.rm(); throw new Error('Duelo del estanque interrumpido'); }
+    const [w, l] = order, loser = P[l], fallen = Number.isFinite(loser.cross);
+    P.forEach(p => { p.pole.visible = false; });
+    tags.set(w, ''); tags.set(l, '');
+    const tilt = P[w].piv.rotation.z;
+    const settle = st.tween(420, k => { P[w].piv.rotation.z = tilt * (1 - k) ** 2; P[w].mon.userData.lean = -P[w].piv.rotation.z / 3; });
+    if (fallen) {
+      C.sfx.fall(); const side = Math.sign(loser.a);
+      await st.tween(600, k => {
+        loser.piv.position.x = LX[l] + side * k;
+        loser.piv.position.y = .8 - k * 1.4;
+        loser.piv.rotation.z = -side * (.9 + k * 1.2);
+      });
+      st.burst(loser.piv.position.clone().setY(.4), ['#3dd6ff', '#fff'], 34, { spd: 5, g: 6 });
+      C.tone(180, 0, .4, 'triangle', .12, 60);
+      await C.banner(`¡${C.esc(S0.pl[l].name)} cayó al estanque!`, 900, 'bad');
+    } else {
+      await C.banner(`¡Los dos aguantaron!<small>${C.esc(S0.pl[w].name)} se tambaleó menos</small>`, 1500);
+    }
+    await settle; tags.set(w, '¡Victoria!'); tags.place(); await winFx(st, P, w); tags.rm(); return order; } };
 
 // ===================== VS 4) Kaiten sushi (armar la tabla en orden y entregarla) =====================
 // Cada quien arma su tabla de sushi EN ORDEN: atrapa con 🥢 el sushi que sigue cuando pasa por su círculo.
