@@ -50,3 +50,16 @@
 .gp-bkh{position:fixed;z-index:2147483000;width:30px;height:30px;background:center/contain no-repeat;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45));animation:gpbk .9s ease-in-out infinite alternate}
 .gp-bkh[hidden]{display:none}
 @keyframes gpbk{from{transform:scale(.92)}to{transform:scale(1.06)}}
+
+/* El botón va dentro de su acción y nunca flota por encima de un diálogo. */
+.fz-el-go[data-gp-accept] > svg { display:none }
+.fz-el-go[data-gp-accept]::before,.fzr-ok[data-gp-accept]::before {
+  content:""; display:inline-block; width:30px; height:30px;
+  background:var(--gp-accept) center/contain no-repeat;
+  pointer-events:none; flex:none; vertical-align:middle;
+}
+.fz-el-go[data-gp-accept]::before { order:1 }
+.fzr-ok[data-gp-accept]::before { margin:-.2em .4em 0 0 }
+@media (prefers-reduced-motion:reduce) {
+  .gp-bkh { animation:none }
+}

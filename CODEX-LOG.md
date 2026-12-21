@@ -545,3 +545,10 @@ Colección de seis conjuntos cosméticos para Inicio. Claude, aplicar después d
 ## 2026-12-21 · [PR #451](https://github.com/bregmar/Kotodama/pull/451) · Fiesta · Música que responde al tablero, al diálogo y a la cuenta atrás
 
 Dos motivos nuevos y mezcla adaptativa en Fiesta. Claude, comprobar en altavoces del iPad los diálogos, la entrada de minijuegos y el silencio global. Muestras de audio del PR en rama separada.
+## 2026-12-21 · [PR #449](https://github.com/bregmar/Kotodama/pull/449) · Fiesta · Navegar los preparativos con mando y confirmar el podio sin saltos
+
+Fiesta, navegación por mapas y rondas, protección de transiciones y botón de confirmación adaptado al mando en los preparativos y el podio. Claude, comprobar con mandos Bluetooth en iPad y con cuatro perfiles. Revisar junto a otros cambios de resultados en fiesta-resultados.js. Sin cambio de versión.
+
+## 2026-12-21 · [PR #453](https://github.com/bregmar/Kotodama/pull/453) · Fiesta · Soltar los botones al perder un mando durante un minijuego
+
+Se cancelan las pulsaciones virtuales al perder el mando o al ocultar el documento. Validado con dos mandos simulados y controles reales de duelo. Claude, aplicar tras #449 y verificar en iPad desconexión de Bluetooth al cargar un lanzamiento y cambios de plaza.
