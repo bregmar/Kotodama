@@ -147,3 +147,7 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-21 · [PR #353](https://github.com/bregmar/Kotodama/pull/353) · Fiesta · Neko y Kitsune orientan las orejas al escuchar y al descansar
+
+Añadí reacciones de las orejas a Neko y Kitsune mediante dos giros locales por modelo en caras.js. Validé 1.680 pasos en siete acciones y tres tamaños en Chromium. Para Claude, integrar tras #342 y comprobar voces, memoria y fluidez con cuatro jugadores en iPad. Siguen pendientes la ropa y las colas de otros modelos.
