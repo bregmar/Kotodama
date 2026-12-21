@@ -1,4 +1,4 @@
-// Kotodama: «Gráficas consola» (piloto, pedido de Mario 2026-12-17). En el tablero y en los minijuegos de la Fiesta (personajes con luz de contorno en todos; sombra de contacto y «vida» solo en las fichas del tablero).
+// Kotodama: «Gráficas consola» (piloto, pedido de Mario 2026-12-17). En el tablero y en los minijuegos de la Fiesta (personajes con luz de contorno en todos; apoyos en tierra y «vida» en las fichas del tablero).
 // G.FZ_LOOK: posproceso (brillo/bloom suave, color más vivo y cálido, viñeta), luz de contorno en los personajes,
 // sombra de contacto bajo cada uno, sombras del sol más nítidas cerca de la cámara y un poco de «vida» procedural
 // (se inclinan al moverse, respiran quietos y se aplastan al caer). Botón ✨ en la barra de arriba para comparar.
@@ -63,27 +63,145 @@ void main(){
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
-// Dos radios en la misma textura compartida. La penumbra cae pronto y
-// el núcleo más corto conserva el contacto con la casilla bajo los pies.
-const blobTex = () => {
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = 128;
-  const g = cv.getContext('2d');
-  for (const [x,y,rx,ry,op] of [[64,64,64,61,.48],[64,65,39,24,.65]]) {
-    g.save();
-    g.translate(x,y);
-    g.scale(rx,ry);
-    const gr = g.createRadialGradient(0,0,0,0,0,1);
-    gr.addColorStop(0, `rgba(33,18,43,${op})`);
-    gr.addColorStop(.48, `rgba(38,20,48,${op*.57})`);
-    gr.addColorStop(1,'rgba(44,27,50,0)');
-    g.fillStyle = gr;
-    g.fillRect(-1,-1,2,2);
-    g.restore();
+// Se dibujan juntos la penumbra del cuerpo y los dos apoyos de cada figura.
+// El plano pertenece al suelo, para que no gire ni suba con el esqueleto.
+const apoyos = new WeakMap();
+const piesDe = o => {
+  if (!apoyos.has(o)) {
+    const par = [];
+    o.traverse(b => { if (b.isBone && /^(Left|Right)Foot$/.test(b.name)) par.push(b); });
+    apoyos.set(o, par);
   }
-  const tex = new (T().CanvasTexture)(cv);
-  tex.colorSpace = 'srgb';
-  return tex;
+  return apoyos.get(o);
+};
+const contactos = st => {
+  const TH = T(), pose = new TH.Object3D(), tinta = new TH.Color();
+  const centro = new TH.Vector3(), punto = new TH.Vector3(), escala = new TH.Vector3();
+  const capacidad = 36;
+  let escena = null, lote, n, revisar = 0, intentos = 0;
+  const figuras = new Map();
+  const crear = () => {
+    const geo = new TH.PlaneGeometry(2, 2);
+    geo.rotateX(-Math.PI / 2);
+    const mat = new TH.ShaderMaterial({
+      transparent: true, depthWrite: false, toneMapped: false,
+      vertexShader: `varying vec2 vP;
+        varying float vTinta;
+        void main(){
+          vP = uv * 2. - 1.;
+          vTinta = instanceColor.r;
+          gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.);
+        }`,
+      fragmentShader: `varying vec2 vP;
+        varying float vTinta;
+        void main(){
+          float d = max(0., 1. - dot(vP,vP));
+          gl_FragColor = vec4(.019, .009, .042, d*d*d * vTinta);
+          #include <colorspace_fragment>
+        }`
+    });
+    const m = new TH.InstancedMesh(geo, mat, capacidad);
+    m.renderOrder = -1; m.frustumCulled = false;
+    m.name = 'fz-contacto'; m.userData.lookBlob = true;
+    return m;
+  };
+  const marcar = (x, y, z, rx, rz, fuerza) => {
+    if (n >= capacidad || fuerza < .01) return;
+    pose.position.set(x, y, z); pose.scale.set(rx, 1, rz);
+    pose.updateMatrix();
+    lote.setMatrixAt(n, pose.matrix);
+    lote.setColorAt(n++, tinta.setRGB(fuerza, 0, 0));
+  };
+  const visible = o => {
+    for (let a = o; a; a = a.parent) {
+      if (!a.visible) return false;
+      if (a === escena) return true;
+    }
+    return false;
+  };
+  const apoyar = (o, suelo, aire) => {
+    if (!o?.isObject3D || !visible(o)) return;
+    const u = o.userData;
+    o.getWorldPosition(centro); o.getWorldScale(escala);
+    const alto = (u.h || 1.3) * Math.abs(escala.y);
+    const ancho = (u.w || (u.h || 1.3) * .8) * Math.max(Math.abs(escala.x), Math.abs(escala.z));
+    if (alto < .1 || ancho < .1 || centro.y < -3) return;
+    const y = (suelo ?? centro.y) + .021;
+    const salto = Math.max(0, centro.y - y) / alto;
+    if (salto > 1.45 || centro.y < y - .12) return;
+    const difusa = aire || u.flyer || u.ride;
+    const radio = Math.min(1.48, ancho * (.81 + salto * .42));
+    marcar(centro.x, y, centro.z, radio, radio * .87, (difusa ? .28 : .52) / (1 + 3 * salto));
+    if (difusa || salto > .24) return;
+    // Seguir solo los tobillos apoyados. Un pie levantado pierde peso de
+    // forma continua. Si el modelo no tiene esos huesos, queda la penumbra.
+    for (const pie of piesDe(o)) {
+      pie.getWorldPosition(punto);
+      const k = Math.max(0, Math.min(1, 1.6 - (punto.y - y) * 7 / alto));
+      if (k > 0) marcar(punto.x, y, punto.z, ancho * .29, ancho * .31, .65 * k);
+    }
+  };
+  // Una pasada al terminar la carga inicial reconoce también modelos
+  // anidados. Solo los personajes con altura y raíz de figura son candidatos.
+  const registrar = o => {
+    const u = o.userData;
+    if (!u.h || typeof u.pj !== 'string' || figuras.has(o)) return;
+    // Conservar el plano de salida de cada participante en los saltos.
+    const y = o.getWorldPosition(punto).y;
+    figuras.set(o, o.parent === escena && Math.abs(y) < .12 ? 0 : y);
+  };
+  const frame = activo => {
+    if (lote) lote.visible = false;
+    const S = G._fz?.();
+    if (escena !== st.s) {
+      escena = st.s; figuras.clear(); revisar = intentos = 0;
+      if (lote && escena) escena.add(lote);
+    }
+    if (!activo || !S || S.st !== st || st.render2) return;
+    const tablero = S.board === st.s;
+    // No inventar un suelo para nadadores, vehículos o vuelos libres.
+    const M = G.FZ_CURM, min = G.FZ_MINI;
+    if (M && min && (M === min.onsen || M === min.caballitos || M === min.nubes ||
+        M === min.carritos || M === min.toriicielo)) return;
+    if (!lote) {
+      lote = crear();
+      escena.add(lote);
+    }
+    n = 0;
+    if (tablero) {
+      for (let i = 0; i < S.pl.length; i++) {
+        const p = S.pl[i], o = p.obj;
+        if (!o) continue;
+        // En los recorridos la raíz ya tiene la altura del camino y los
+        // puentes. Al golpear el dado, mantener fija la casilla de salida.
+        const u = o.userData;
+        let suelo = o.position.y - (u.ride ? 1.15 : 0);
+        if (p.out && S.lobby?.slots?.[i]) suelo = S.lobby.slots[i].y;
+        else if (u.gaze && S.tiles?.[p.pos]) suelo = S.tiles[p.pos].g.position.y + .3;
+        apoyar(o, suelo);
+      }
+      apoyar(S.monk?.userData?.pj);
+      apoyar(S.tanuki);
+    } else {
+      if (performance.now() >= revisar) {
+        escena.traverseVisible(registrar);
+        revisar = figuras.size >= S.pl.length || ++intentos >= 12 ? Infinity : performance.now() + 300;
+      }
+      for (const [o, suelo] of figuras) {
+        apoyar(o, M && M === min?.kusudama ? .069 : suelo);
+      }
+    }
+    lote.count = n;
+    if (n) {
+      lote.instanceMatrix.needsUpdate = true;
+      lote.instanceColor.needsUpdate = true;
+      lote.visible = true;
+    }
+  };
+  return { frame, dispose() {
+    if (!lote) return;
+    lote.removeFromParent(); lote.geometry.dispose(); lote.material.dispose(); lote.dispose();
+  } };
 };
 
 // ---------- posproceso ----------
@@ -218,14 +336,8 @@ L.dress = (obj, blob = true) => { if (!obj) return; const TH = T(); if (!obj.use
         #include <opaque_fragment>`); };
     m.customProgramCacheKey = () => 'fzrebote' + kind; m.needsUpdate = true; }); obj.userData.lookDressed = 1; }
   if (!blob || obj.userData.blob) return;
-  // sombra de contacto suave (oscurece el piso justo debajo, como oclusión ambiental)
-  const bl = new TH.Mesh(new TH.PlaneGeometry(1.7, 1.7), new TH.MeshBasicMaterial({ map: L.blob || (L.blob = blobTex()), transparent: true, depthWrite: false, toneMapped: false }));
-  // Una sombra más difusa para el vuelo. Los personajes en tierra
-  // comparten el mismo plano, ajustado al ancho del cuerpo.
-  const ancho = Math.min(1.18, Math.max(.72, (obj.userData.w || 1.16) / 1.16));
-  bl.scale.set(ancho, ancho * .89, 1);
-  if (obj.userData.flyer) bl.material.opacity = .48;
-  bl.rotation.x = -Math.PI / 2; bl.position.y = .035; bl.renderOrder = -1; bl.userData.lookBlob = 1; obj.add(bl); obj.userData.blob = bl; };
+  piesDe(obj);
+};
 
 // ---------- vida procedural: inclinarse al moverse, respirar quieto, aplastarse al caer ----------
 const juice = (o, dt, t, on) => { const U = o.userData;
@@ -282,16 +394,18 @@ L.attach = (st) => { if (st.lk) return st.lk; const TH = T(); let P = null;
       buenas = 0;
     }
   };
+  const sombra = contactos(st);
   const A = st.lk = { failed: false,
     active: () => L.on && st.s && !st.render2, // tablero y minijuegos (pedido de Mario); la pantalla dividida queda sin posproceso
     frame: (dt, t) => { const on = A.active(); night.value = nightWeight(st.s); L.rim.value += ((L.on ? 1 : 0) - L.rim.value) * Math.min(1, dt * 6);
-      (A.objs || []).forEach(o => { if (o.userData.blob) o.userData.blob.visible = on && st.s === o.parent; if (o.parent) juice(o, dt, t, on && st.s === o.parent); });
+      (A.objs || []).forEach(o => { if (o.parent) juice(o, dt, t, on && st.s === o.parent); });
+      sombra.frame(on);
       const sun = st.s.userData.sun; if (sun && sun.shadow) { const sc = sun.shadow.camera, d = st.cam.position.distanceTo(st.camAt), hw = on ? Math.ceil(Math.max(9, Math.min(26, d * .85)) / 2.5) * 2.5 : 26; /* en pasos: si cambia cada cuadro, la sombra «tiembla» */
         if (Math.abs(sc.right - hw) > .5) { sc.left = sc.bottom = -hw; sc.right = sc.top = hw; sc.updateProjectionMatrix(); } sun.shadow.normalBias = on ? .02 : 0; sun.shadow.radius = on ? 3 : 1; }
       if (!A.failed) ajustar(on && !st.noLk);
     },
     render: (r, s, cam) => { if (!A.active() || A.failed) return false; try { L.focus = cam.position.distanceTo(st.camAt); L.dofK = () => st.dofOff || st.render2 ? 0 : (st.dofK != null ? st.dofK : G.FZ_CURM ? .55 : 1); if (!P) P = post(r); if (!P) { A.failed = true; return false; } P.render(s, cam); return true; } catch (e) { console.warn('FZ_LOOK', e); A.failed = true; try { r.setRenderTarget(null); } catch (_) { } return false; } },
     track: (o) => { L.dress(o); (A.objs = A.objs || []).push(o); },
-    dispose: () => { try { P && P.dispose(); } catch (e) { } } };
+    dispose: () => { try { sombra.dispose(); P && P.dispose(); } catch (e) { } } };
   return A; };
 })();
