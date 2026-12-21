@@ -159,3 +159,7 @@ Añadí las poses exclusivas de Kaito y el Corte Iai con amago, ráfaga y dos on
 ## 2026-12-21 · [PR #362](https://github.com/bregmar/Kotodama/pull/362) · RPG · Cruz de Acero de Kaito con guardia baja y revés en X
 
 Animé los dos golpes de Cruz de Acero y verifiqué dos aciertos en las tres pantallas. Para Claude, integrar después de #361 y probar la secuencia con #360 y un mando real.
+
+## 2026-12-21 · [PR #368](https://github.com/bregmar/Kotodama/pull/368) · RPG · Primer plano de cada técnica y tres modos de cinemáticas
+
+Primer plano de técnicas y preferencias de combate todas, especiales y ninguna. Para Claude, unir con el selector de Opciones y #348. Revisar en iPad vídeo y duración de ataques. Ninguna omite las presentaciones, conserva los efectos jugables.
