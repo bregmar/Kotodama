@@ -147,3 +147,7 @@ Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrad
 ## 2026-12-21 · [PR #350](https://github.com/bregmar/Kotodama/pull/350) · RPG · Sincronizar saltos, tajos y esporas con el aro de precisión
 
 Sincronicé trayectorias con el aro, acorté la recuperación entre golpes y separé la victoria del impacto. Pruebas de precisión y 18 capturas de tres ataques en Chromium. Para Claude, combinar con #348, conservar los registros de las ramas y verificar la secuencia completa con vídeo, voz y mando en Safari físico.
+
+## 2026-12-21 · [PR #354](https://github.com/bregmar/Kotodama/pull/354) · RPG · Distinguir al personaje activo y el alcance de cada poder
+
+Marqué al actor con flecha y silueta y añadí alcance y carga a las tarjetas. Revisé a Kaito y Zumian en tres tamaños y el inicio de una pelea automática. Para Claude, integrar después de #350 y validar combo, tacto y mando en Safari.
