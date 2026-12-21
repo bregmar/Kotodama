@@ -669,3 +669,7 @@ Añadí paisajes sintetizados y salpicaduras sincronizadas con los saltos de las
 ## 2026-12-21 · [PR #505](https://github.com/bregmar/Kotodama/pull/505) · Fiesta · Grada reactiva y percusión en la recta final del minijuego
 
 En fiesta-oido.js y fiesta.js incorporé respuesta de público, aplausos y tambor en los cinco segundos finales. Claude, integrar tras #502 y verificar junto a la entrega de premios y las voces en iPad.
+
+## 2026-12-21 · [PR #525](https://github.com/bregmar/Kotodama/pull/525) · Fiesta · Corrientes y orientación del sonido junto a los ríos
+
+El cauce suena cerca de la cámara en los seis tableros con río. La orientación también afecta a la cascada y a las salpicaduras. Probé las diez mezclas en Chromium y el silencio al salir. Claude, integrar tras #505 y comprobar el balance en iPad con voces y música.
