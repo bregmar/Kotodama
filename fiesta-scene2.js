@@ -368,13 +368,75 @@ G.FZ_SCENE.ginkakuji = {
     const R = Merge();
     // mar de arena plateada: bordes de piedra y el cono de la luna (Kōgetsudai)
     for (let k = 0; k < 64; k++) { const a = k / 64 * 6.28, r = bR(w.sand, a); const x = w.sand.cx + Math.cos(a) * w.sand.rx * r, z = w.sand.cz + Math.sin(a) * w.sand.rz * r; if (clear(w, S.nodes, x, z, 1.4, 1)) R.add('box', x, .05, z, .5, .14, .28, pick([0x8f9496, 0xa4a8a9]), -a); }
-    const cone = new TH.Group(); for (let k = 0; k < 7; k++) { const r0 = 1.95 - k * .13, sl = new TH.Mesh(new TH.CylinderGeometry(r0 - .13, r0, .25, 40), MS(k % 2 ? 0xf7f4ea : 0xe9e4d6, { roughness: 1 })); sl.position.y = .125 + k * .25; sl.castShadow = sl.receiveShadow = true; cone.add(sl); }
+    // Un solo talud con bandas de luz, coronación independiente para el evento.
+    const cone = new TH.Group(), slope = new TH.CylinderGeometry(1.17, 1.95, 1.5, 40, 12, true);
+    const bands = [];
+    for (let row = 0; row <= 12; row++) {
+      const col = new TH.Color(row % 2 ? 0xfff8e6 : 0xc8bdba);
+      for (let i = 0; i <= 40; i++) bands.push(col.r, col.g, col.b);
+    }
+    slope.setAttribute('color', new TH.Float32BufferAttribute(bands, 3));
+    const flank = new TH.Mesh(slope, MS(0xffffff, {vertexColors:true, roughness:1}));
+    const summit = new TH.Mesh(new TH.CylinderGeometry(1.04, 1.17, .25, 40), MS(0xfff4de, {roughness:1}));
+    flank.position.y = .75; summit.position.y = 1.625;
+    for (const part of [flank, summit]) { part.castShadow = part.receiveShadow = true; cone.add(part); }
     { let best = -1; for (let zz = w.sand.cz - w.sand.rz; zz <= w.sand.cz + w.sand.rz; zz += .3) for (let xx = w.sand.cx - w.sand.rx; xx <= w.sand.cx + w.sand.rx; xx += .3) { if (bD(w.sand, xx, zz) < .6) continue; let d = 9; for (const n of S.nodes) { d = Math.min(d, Math.hypot(n.x - xx, n.z - zz) - .4); for (const bi of n.nx) { const b = S.nodes[bi]; d = Math.min(d, segD(xx, zz, n.x, n.z, b.x, b.z)[0]); } } if (d > best) { best = d; w.moonAt = [xx, zz]; } }
       const sc = Math.min(1, Math.max(.6, (best - .3) / 1.95)); cone.scale.set(sc, 1, sc); }
-    cone.position.set(w.moonAt[0], 0, w.moonAt[1]); s.add(cone); S.moonCone = cone.children[6]; S.moonCone.material = S.moonCone.material.clone();
-    // surcos rastrillados en el mar de arena
-    const RK = Merge(); for (let zz = w.sand.cz - w.sand.rz * 1.1; zz < w.sand.cz + w.sand.rz * 1.1; zz += .3) for (let xx = w.sand.cx - w.sand.rx * 1.15; xx < w.sand.cx + w.sand.rx * 1.15; xx += .9) { if (bD(w.sand, xx, zz) < .35 || Math.hypot(xx - w.moonAt[0], zz - w.moonAt[1]) < 2.3) continue; if (!clear(w, S.nodes, xx, zz, 1.25, .95)) continue; RK.add('box', xx, H(w, xx, zz) + .015, zz, .92, .035, .1, 0xfdfbf4); }
-    if (RK.n) s.add(RK.mesh({ cast: false, roughness: 1 }));
+    cone.position.set(w.moonAt[0], 0, w.moonAt[1]); s.add(cone); S.moonCone = summit;
+    // Ginshadan. Todos los trazos se hornean una vez en una sola textura.
+    const paper = document.createElement('canvas'); paper.width = 512; paper.height = 384;
+    const pen = paper.getContext('2d'), sand = w.sand;
+    pen.setTransform(32, 0, 0, 32, (8 - sand.cx) * 32, (6 - sand.cz) * 32);
+    pen.beginPath();
+    for (let i = 0; i <= 160; i++) {
+      const a = i * Math.PI / 80, r = bR(sand, a) - .05;
+      pen.lineTo(sand.cx + Math.cos(a) * sand.rx * r, sand.cz + Math.sin(a) * sand.rz * r);
+    }
+    pen.closePath(); pen.clip();
+    pen.fillStyle = '#ebe5d7'; pen.fillRect(3.5, 0, 16, 12);
+    function rake() {
+      for (const [width, ink] of [[.21, '#fffdf0'], [.135, '#aba7ae'], [.055, '#d4cabc']]) {
+        pen.lineWidth = width; pen.strokeStyle = ink; pen.stroke();
+      }
+    }
+    pen.beginPath();
+    for (let z = .5; z < 12; z += .36) {
+      pen.moveTo(4, z);
+      pen.bezierCurveTo(9, z + 2.6, 13, z - 2.8, 19, z);
+    }
+    rake();
+    // El rastrillo rodea la roca y el Kogetsudai. Sombra suave de contacto.
+    function ripples(x, z, radius, foot) {
+      const shade = pen.createRadialGradient(x, z, foot, x, z, radius);
+      shade.addColorStop(0, '#958992'); shade.addColorStop(.5, '#dad4c6'); shade.addColorStop(1, '#fff7e0');
+      pen.beginPath(); pen.arc(x, z, radius, 0, Math.PI * 2); pen.fillStyle = shade; pen.fill();
+      pen.beginPath();
+      for (let r = radius; r > foot; r -= .31) {
+        pen.moveTo(x + r, z); pen.arc(x, z, r, 0, Math.PI * 2);
+      }
+      rake();
+    }
+    ripples(11.9, 6.1, 1.72, .28);
+    ripples(...w.moonAt, 3.42, .14);
+    // Hojas de arce arrastradas a las orillas.
+    for (const [x,z,a] of [[7,5,.7],[7.5,5.3,-.8],[8,4.9,.2],[15.4,7,2],[15.9,7.3,1],[14,8.7,1],[9,3.2,-1]]) {
+      pen.save(); pen.translate(x,z); pen.rotate(a);
+      pen.beginPath(); pen.moveTo(0,.24);
+      for (const [u,v] of [[-.04,.08],[-.25,.1],[-.14,.01],[-.29,-.14],[-.08,-.09],[0,-.33],[.08,-.09],[.29,-.14],[.14,.01],[.25,.1],[.04,.08]]) pen.lineTo(u,v);
+      pen.closePath(); pen.fillStyle = a > 0 ? '#ce5024' : '#ff9f26'; pen.fill(); pen.restore();
+    }
+    const ink = new TH.CanvasTexture(paper); ink.colorSpace = TH.SRGBColorSpace;
+    // Misma retícula que el suelo, recortada al jardín para evitar intersecciones.
+    const bed = new TH.PlaneGeometry(13.6, 9.6, 34, 24); bed.rotateX(-Math.PI / 2);
+    const pos = bed.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i) + 11.6, z = pos.getZ(i) + 6.2;
+      pos.setXYZ(i, x, H(w,x,z) + .012, z);
+      bed.attributes.uv.setXY(i, .5 + (x - sand.cx) / 16, .5 - (z - sand.cz) / 12);
+    }
+    bed.computeVertexNormals();
+    const waves = new TH.Mesh(bed, MS(0xffffff, { map: ink, roughness: 1, alphaTest: .5 }));
+    waves.receiveShadow = true; s.add(waves);
     // jardín de musgo: montículos, rocas con musgo, linternas
     scatter(st, S, w, (x, z) => { R.add('sph', x, H(w, x, z) - .05, z, sR(1, 2.2), sR(.3, .55), sR(1, 2), pick([0x3f8a2c, 0x4a9a34, 0x367a26])); return 1; }, 40, [-24, -6, -12, 14], { test: (x, z) => bD(w.moss, x, z) > 0, rn: 1.6, re: 1.2, tr: 3 });
     scatter(st, S, w, (x, z) => { rocks(R, x, H(w, x, z), z, sR(.6, 1.1), 0x7f8580); return 1; }, 26, [-26, 26, -19, 19], { tr: 4 });
