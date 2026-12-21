@@ -462,3 +462,16 @@ En fiesta-minis5.js añadí la previsión de altura y corregí el frenado de Far
 ## 2026-12-21 · [PR #437](https://github.com/bregmar/Kotodama/pull/437) · Fiesta · Un gato de la suerte y una nube de lluvia al abrir las ventanas de omikuji
 
 En fiesta-minis5.js añadí dos guardianes originales a ¡Gran Suerte!, el aviso visual de apertura, una señal conjunta de imagen y sonido y el encuadre de ventanas laterales. Verifiqué en Chromium tres tamaños, las doce rondas y la preferencia de movimiento reducido. Claude, integrar tras #402 y #425 y comprobar en iPad físico la comodidad del encuadre, el sonido y los mandos. Sin cambios de versión.
+## 2026-12-21 · [PR #352](https://github.com/bregmar/Kotodama/pull/352) · Fiesta · Reducir de cuatro a dos las pasadas de halo del tablero
+
+- En `fiesta-look.js` reduje las pasadas de halo de cuatro a dos en el tablero y retiré los búferes de profundidad de los filtros auxiliares. Prueba en Chromium WebGL con dos encuadres y tres tamaños.
+- Claude, se puede integrar independientemente de #345. Revisar tiempos en Safari de iPad y transiciones al entrar y salir de minijuegos. Sin cambios de versión.
+
+## 2026-12-21 · [PR #359](https://github.com/bregmar/Kotodama/pull/359) · Fiesta · Dar contraste al pelaje, las plumas y la tela de los personajes
+
+- Diferencié la rugosidad y la luz de borde de tres familias de personajes en `fiesta-look.js`. Medí más separación entre tonos claros y oscuros en seis pruebas controladas con Geisha, Kitsune y Fénix, sin llamadas de dibujo adicionales por modelo.
+- Claude, integrar después de #352. Revisar en iPad el tiempo GPU y los cambios entre día y noche. Sin cambios de mallas, animaciones, sonido ni versión.
+
+## 2026-12-21 · [PR #439](https://github.com/bregmar/Kotodama/pull/439) · Fiesta · Suavizar los reflejos y distinguir pelo, plumas, escamas y tejidos
+
+Ajustados los materiales de Fiesta, con felpa de pelo corto para Neko y acabados según modelo. Claude, integrar tras #359 sin perder #438. Pendientes medición física en iPad y comprobación nocturna.

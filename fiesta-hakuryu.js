@@ -118,6 +118,14 @@
   const mon = async (h = 1.4) => {
     if (localStorage.kFzHaku === '0') return null; const R = await rest(); if (!R) return null; const TH = T();
     const g = new TH.Group(), mesh = build(R); g.add(mesh);
+    // La espalda se curva en CPU. Conservar el dibujo UV y suavizar solo el reflejo.
+    if (localStorage.kFzPlush !== '0') {
+      if (!R.satin) {
+        R.satin = R.mat.clone(); R.satin.roughnessMap = null;
+        R.satin.roughness = .78; R.satin.metalness = .04;
+      }
+      mesh.material = R.satin;
+    }
     const LEN = h * 2.7, sc = LEN / R.Lm, segL = LEN * (1 - U0) / NB; // largo del dragón (local) y separación de eslabones
     const HOV0 = h * .95; let HOV = HOV0; // altura de vuelo (sin nube); en el pedestal de «Elige tu personaje» (userData.cap) vuela bajo para que se vea la cabeza
     g.userData.h = h; g.userData.w = h * .95; g.userData.pj = 'hakuryu'; g.userData.flyer = 1; g.userData.noFace = 1;
