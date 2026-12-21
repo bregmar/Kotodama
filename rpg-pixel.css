@@ -160,7 +160,7 @@
 .px-corte::before,.px-corte::after{content:"";position:absolute;inset:5% -6%;z-index:-1;transform:rotate(-.65deg);border-block:3px solid #ffdb88;
   background:repeating-linear-gradient(176deg,transparent 0 9px,#fff3 10px,transparent 12px 24px)}
 .px-corte::after{background:linear-gradient(112deg,transparent 38%,#fff9 40%,transparent 41% 43%,#ffda8a 44%,transparent 45%);border:0;animation:pxFilo .48s ease-out both}
-.px-corte canvas{height:130%;width:auto;image-rendering:pixelated;align-self:flex-start;flex:none;animation:pxEnfoque .74s ease-out both}
+.px-corte canvas{height:98%;width:auto;max-width:44%;object-fit:contain;image-rendering:pixelated;align-self:center;flex:none;animation:pxEnfoque .74s ease-out both}
 .px-corte div{min-width:0;max-width:48%;padding-right:4vw;text-shadow:2px 2px #160d29,-1px -1px #160d29}
 .px-corte small{display:block;color:#ffe093;font-size:clamp(12px,2vw,18px);font-weight:900;letter-spacing:.16em;text-transform:uppercase}
 .px-corte strong{font:italic 950 clamp(16px,4.3vw,36px)/1.04 system-ui;display:block}
@@ -181,3 +181,22 @@
   .px-turn .px-peligro strong::before{animation:pxAlerta .7s ease-in-out 2 alternate}
 }
 @keyframes pxAlerta{to{transform:translateY(-2px);filter:brightness(1.6)}}
+
+/* Próxima técnica, con el mismo icono que recibirá el jugador en combate. */
+.px-rr .px-aprendizaje{display:flex;align-items:center;gap:8px;color:#adf6f5;padding:4px 6px;margin:5px 0 0;
+  background:linear-gradient(100deg,#15304e,#19183370);box-shadow:inset 2px 0 #79d8db;font-size:13px;font-weight:800;line-height:1.2}
+.px-aprendizaje small{display:block;color:#f6dfa1;font-size:12px;font-weight:500}
+.px-rr .px-aprendizaje canvas{width:20px;height:20px;border:0;background:transparent}
+.px-rr>div{min-width:0}
+.px-rr b{flex-wrap:wrap;align-items:baseline;gap:3px}
+.px-rr .np{margin:3px 0 0}
+@media(max-height:540px){
+  .px-rr .px-aprendizaje small{display:inline;margin-left:6px}
+  .px-rr .px-aprendizaje{margin-top:2px;padding:1px 5px}
+  .px-rr{padding-block:3px}
+  .px-res button{position:sticky;bottom:0}
+}
+.px-rr>canvas{width:72px;height:72px;background:linear-gradient(#282047,#614379);border:1px solid #bc8e60}
+.px-rr.up>canvas{background:radial-gradient(#ffd360,#9a5431);border-color:#ffe6ae}
+.px-rr:not(.px-listo) :is(p,.px-aprendizaje){visibility:hidden}
+.px-rr .np{display:table}

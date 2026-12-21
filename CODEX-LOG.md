@@ -683,3 +683,14 @@ Dibujé tres yōkai de camino que amplían las patrullas de las seis zonas. Clau
 ## 2026-12-21 · [PR #498](https://github.com/bregmar/Kotodama/pull/498) · Fiesta · Viaje entre portales con proporciones estables y cámara suave
 
 Reemplacé el estiramiento por un giro y encogimiento uniforme en fiesta-portal.js. Probé 12 926 muestras de escalas, posiciones y estado final en 12 combinaciones simuladas. Claude, validar los portales sorpresa, del monje y de cambio con mando en iPad y revisar los saltos de tablero con dos participantes.
+## 2026-12-21 · [PR #482](https://github.com/bregmar/Kotodama/pull/482) · RPG · Segunda fase de jefes con ataques anunciados y tres fuegos fatuos
+
+Añadí una fase a media vida, con anticipación del ataque y tres sellos de luz. Claude, comprobar el equilibrio de las rotaciones frente a cada jefe y las acciones de defensa en iPad.
+
+## 2026-12-21 · [PR #487](https://github.com/bregmar/Kotodama/pull/487) · RPG · Próxima técnica, santuarios y premio de nivel máximo
+
+Añadí la pista de aprendizaje y corregí el desbordamiento al llegar a nivel 50. Claude, integrar tras #482 y probar los resultados en móvil apaisado.
+
+## 2026-12-21 · [PR #499](https://github.com/bregmar/Kotodama/pull/499) · RPG · Animar la presentación de las 84 técnicas normales sin retrasar el aro
+
+Enlacé la preparación y el golpe en la franja de las técnicas normales, con movimiento reducido y sin cambiar la ventana de precisión. Claude, integrar tras #482 y #487. Comprobar ritmo con mando físico.
