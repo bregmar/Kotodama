@@ -154,3 +154,6 @@
 @media (prefers-reduced-motion:no-preference) {
   .fzr-voz {animation:fzr-salir .3s ease-out calc(var(--d) + .3s) backwards}
 }
+
+/* Dejar libre la mano junto al borde del medallón. */
+.fzr-p.r1 .fzr-med:has(.fzr-vivo) .fzr-num{width:calc(var(--s) * .64);bottom:calc(var(--s) * -.15)}

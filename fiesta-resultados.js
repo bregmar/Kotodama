@@ -102,7 +102,7 @@ const firma = (ctx, lado, p, id) => {
   ctx.restore();
 };
 // Efectos originales sobre el retrato, sin texturas ni emisores en el tablero.
-const aliento = (ctx, lado, p, boca) => {
+const aliento = (ctx, lado, p, boca, arco, saludo) => {
   ctx.save();
   ctx.scale(lado, lado);
   if (boca) {
@@ -131,7 +131,7 @@ const aliento = (ctx, lado, p, boca) => {
       ctx.fillStyle = '#fff8ed';
       ctx.globalAlpha = .78 * (1 - t);
       ctx.beginPath();
-      ctx.arc(.5 + dir * (.038 + .19 * t), .53 + .075 * Math.sin(4 * t) - t * t * .11, .014 + .055 * t, 0, Math.PI * 2);
+      ctx.arc(.5 + .032 * arco + dir * (.034 + .18 * t), .447 - .047 * saludo + .075 * Math.sin(4 * t) - t * t * .11, .014 + .055 * t, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -204,16 +204,27 @@ const retratos = (panel, rows, delay, inicio, equipos) => {
         const entrada = curva(t / .48), vuelve = curva((t - .65) / .75);
         const saludo = Math.sin(Math.PI * curva(t / .92));
         u.gaze = gana ? .38 * saludo : saluda ? -.45 * saludo : -.9 * (entrada - .42 * vuelve);
-        const h = u.h || 1.4;
+        // La mano dibuja un arco fuera del torso. Darle espacio durante el
+        // saludo y acercar la cámara al rostro al recoger el brazo.
+        const arco = entrada - vuelve;
+        const h = (u.h || 1.4) * modelo.scale.y;
         modelo.getWorldPosition(centro);
-        centro.y += h * (u.flyer ? .92 - (gana ? .1 : saluda ? -.04 : -.13) * saludo : .64 + (gana ? .085 * saludo : saluda ? 0 : .045 * entrada));
+        centro.y += h * (u.flyer ? .92 - (gana ? .1 : saluda ? -.04 : -.13) * saludo : gana ? .56 + .04 * saludo : saluda ? .58 : .63 + .035 * entrada);
         frente.set(0, 0, 1).transformDirection(modelo.matrixWorld);
         if (u.flyer && u.retrato) {
           u.retrato(centro, frente, boca);
-          centro.y += h * (-.075 - (gana ? .045 : saluda ? -.025 : -.05) * saludo);
+          centro.y += h * (-.112 - (gana ? .03 : saluda ? -.018 : -.038) * saludo);
         }
         const angulo = Math.atan2(frente.x, frente.z) + (u.flyer ? .38 : 0) + .14 * (1 - entrada);
-        const distancia = h * (u.flyer ? 2.4 - .28 * entrada + .16 * vuelve : 2.16 - (gana ? .21 : .14) * entrada + (gana ? .1 : .05) * vuelve);
+        if (gana && !u.flyer) {
+          // Neko celebra con el brazo opuesto para esquivar su cola.
+          const margen = h * (u.pj === 'neko' ? .044 : -.044) * arco;
+          centro.x += Math.cos(angulo) * margen;
+          centro.z -= Math.sin(angulo) * margen;
+        }
+        const distancia = h * (u.flyer ? 2.58 - .24 * entrada + .1 * vuelve :
+          gana ? 2.67 - .23 * entrada - .22 * vuelve :
+          saluda ? 2.5 - .15 * entrada - .1 * vuelve : 2.24 - .14 * entrada + .05 * vuelve);
         cam.position.set(centro.x + Math.sin(angulo) * distancia, centro.y + h * .1 + (u.flyer ? frente.y * distancia : 0), centro.z + Math.cos(angulo) * distancia);
         cam.lookAt(centro);
         sol.position.set(Math.sin(angulo - .8), 1.25, Math.cos(angulo - .8));
@@ -239,7 +250,7 @@ const retratos = (panel, rows, delay, inicio, equipos) => {
             } catch (e) { /* audio opcional */ }
           }
           if (u.flyer) boca.project(cam);
-          aliento(ctx, lado, (t - .32) / .92, u.flyer ? boca : null);
+          aliento(ctx, lado, (t - .32) / .92, u.flyer ? boca : null, arco, saludo);
         }
         if (!canvas.parentNode) {
           caja.appendChild(canvas);
