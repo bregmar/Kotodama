@@ -236,12 +236,15 @@ MINI.gomi = { n: '¡A Separar la Basura!', e: '♻️', get noDress() { return S
     const P = []; const bin = (burn, x, z) => { const g = gomiBin(burn); g.position.set(x, 0, z); sc.add(g); return g; };
     for (let i = 0; i < n; i++) { const x = F.laneX(i, n, W); const bl = bin(true, x - .62, -.9), br = bin(false, x + .62, -.9);
       const mon = await C.makeMon(S0.pl[i].c, 1.1); mon.position.set(x, 0, 1.15); mon.rotation.y = Math.PI; mon.userData.tagY = 1.5; sc.add(mon);
-      P.push({ x, bl, br, mon, pts: 0, k: 0, item: null, t0: 0, combo: 0, cpu: cpu(S0, i) }); }
+      P.push({ x, bl, br, mon, pts: 0, k: 0, cursor: 0, review: [], item: null, t0: 0, combo: 0, cpu: cpu(S0, i) }); }
     // la misma lista de cosas para todos (justo)
     const seq = [...Array(80)].map(() => { const r = Math.random() < .5; const L = r ? RECY : BURN; return { e: L[ri(L.length)], r }; });
     const tags = F.tags(st, P.map(p => p.mon), 'sm'); P.forEach((p, i) => tags.set(i, '♻️ 0'));
     let run = false; const TOP = 3.1, BOT = 1.25;
-    const spawn = (i, t) => { const p = P[i], it = seq[p.k % seq.length]; const s = gomiItem(it.e); s.scale.setScalar(1.8); s.rotation.set(rnd(-.4, .4), rnd(0, 6), rnd(-.3, .3)); s.position.set(p.x, TOP, -.9); sc.add(s); p.item = { s, it, t0: t, fall: Math.max(1.3, 2.4 - p.k * .05) }; p.cpuAt = t + rnd(.55, 1.1); };
+    const spawn = (i, t) => { const p = P[i];
+      // El repaso ocupa un turno propio y nunca borra el siguiente objeto de la lista.
+      const retry = p.review.length && p.review[0].due <= p.k;
+      const it = retry ? p.review.shift().it : seq[p.cursor++ % seq.length]; const s = gomiItem(it.e); s.scale.setScalar(1.8); s.rotation.set(rnd(-.4, .4), rnd(0, 6), rnd(-.3, .3)); s.position.set(p.x, TOP, -.9); sc.add(s); p.item = { s, it, retry, t0: t, fall: Math.max(1.3, 2.4 - p.k * .05) }; p.cpuAt = t + rnd(.55, 1.1); };
     const sort = (i, side) => { const p = P[i]; if (!run || !p.item || p.item.go) return; const { s, it } = p.item; p.item.go = true; const ok = (side === 1) === it.r, B = side ? p.br : p.bl;
       const from = s.position.clone(), to = B.position.clone().setY(1.05); B.userData.lid.rotation.x = -.8; setTimeout(() => B.userData.lid.rotation.x = 0, 350);
       st.tween(260, k => { s.position.lerpVectors(from, to, k); s.position.y += Math.sin(k * Math.PI) * .5; s.scale.setScalar(1.8 * (1 - k * .5)); s.rotation.y += .25; }).then(() => { sc.remove(s); });
@@ -252,13 +255,35 @@ MINI.gomi = { n: '¡A Separar la Basura!', e: '♻️', get noDress() { return S
     vlook(st, new TH.Vector3(0, 1.5, -.4), 5.6 + n * 1.1, 1.6); st.camP.copy(st.camT); tags.place(); await C.countdown(); run = true; const D = 30, ck = F.clock(D);
     await F.runLoop(st, (t, dt) => { ck.set(t); P.forEach((p, i) => { p.mon.userData.lean = (p.mon.userData.lean || 0) * Math.pow(.02, dt); if (!p.item) { p.wait = (p.wait || 0) - dt; if (p.wait <= 0) spawn(i, t); return; }
         const q = p.item; if (q.go) return; const k = Math.min(1, (t - q.t0) / q.fall); q.s.position.y = TOP - (TOP - BOT) * k; q.s.rotation.y += dt * 1.6; q.s.rotation.z = Math.sin(t * 3 + i) * .25;
-        if (k >= 1) { q.go = true; sc.remove(q.s); p.item = null; p.combo = 0; p.k++; p.wait = .2; tags.set(i, `⌛ ${p.pts}`); tags.place(); C.tone(220, 0, .1, 'sine', .04); return; }
+        if (k >= 1) {
+          const bin = q.it.r ? p.br : p.bl, start = q.s.position.clone(), end = bin.position.clone().setY(.88);
+          const yaw = q.s.rotation.y;
+          bin.userData.lid.rotation.x = -.85;
+          st.tween(420, u => {
+            q.s.position.lerpVectors(start, end, u);
+            q.s.position.y += Math.sin(u * Math.PI) * .64;
+            q.s.rotation.y = yaw + u * 1.2;
+            q.s.scale.setScalar(1.8 - u);
+          }).then(() => { sc.remove(q.s); bin.userData.lid.rotation.x = 0; });
+          if (!q.retry) p.review.push({it:q.it, due:p.k + 2});
+          p.item = null; p.combo = 0; p.k++; p.wait = .45;
+          tags.set(i, '<b>' + GNAME[q.it.e] + '</b><br>' + (q.it.r ? 'Se recicla' : 'Se quema') + ' · ' + p.pts);
+          tags.place(); C.tone(220, 0, .1, 'sine', .04); return;
+        }
         if (p.cpu && t >= p.cpuAt) sort(i, Math.random() < G.FZ_P(p.cpu, .86) ? (q.it.r ? 1 : 0) : (q.it.r ? 0 : 1)); });
       return t >= D; });
     run = false; ck.rm(); off(); P.forEach(p => { if (p.item) sc.remove(p.item.s); }); const ord = rank(P); P.forEach((p, i) => tags.set(i, `♻️ ${p.pts}`)); tags.place();
     await C.banner(`♻️ ¡${C.esc(S0.pl[ord[0]].name)} separó mejor!`, 1300); st.confetti(P[ord[0]].mon.position.clone().setY(3), 60); C.sfx.fan(); act(P[ord[0]].mon, 'cheer', 2); await sleep(1400); tags.rm(); return ord; } };
 
 // ===================== 2) Zabuton: sillas musicales con cojines =====================
+// Primera entrada del segmento de carrera en el radio del cojín.
+const seatTime = (x, z, dx, dz) => {
+  const c = x*x + z*z - .45**2;
+  if (c <= 0) return 0;
+  const a = dx*dx + dz*dz, b = x*dx + z*dz, d = b*b - a*c;
+  if (!a || b >= 0 || d < 0) return Infinity;
+  return (-b - Math.sqrt(d)) / a;
+};
 const PENTA = [0, 2, 4, 7, 9, 12, 14];
 // salón de templo por dentro (Mario: «como los templos dentro, con armaduras samurái y decoraciones japonesas»)
 const ctex = (w, h, draw) => { const t = X().canvasTex(w, h, draw); return t; };
@@ -359,7 +384,7 @@ MINI.zabuton = { n: '¡Al Cojín!', e: '🎶', noDress: true, d: 'Sillas musical
     let outN = 0, round = 0;
     // emociones de videojuego (fiesta-emociones.js): marca manga sobre la cabeza + retrato que salta en la orilla; sin emojis
     const E = G.FZ_EMO && !G.FZ_EMO.off() ? G.FZ_EMO : null, pinfo = (i) => ({ c: S0.pl[i].c, name: S0.pl[i].name, color: col(i), side: i % 2 ? 'r' : 'l' });
-    const emoSit = (i, k, m) => { if (!E) { tags.set(i, '😌'); return; } const first = k === 1 && m > 1, last = k === m && m > 1; tags.set(i, E.icon('alivio'));
+    const emoSit = (i, k, m) => { if (!E) { tags.set(i, '¡A salvo!'); return; } const first = k === 1 && m > 1, last = k === m && m > 1; tags.set(i, E.icon('alivio'));
       E.mark(st, P[i].mon, first ? 'alegria' : 'alivio', 1400); E.pop({ ...pinfo(i), label: first ? '¡PRIMERO!' : last ? '¡JUSTO A TIEMPO!' : m === 1 ? '¡EL ÚLTIMO COJÍN!' : '¡A SALVO!', tipo: first || m === 1 ? 'alegria' : last ? 'shock' : 'alivio', snd: first || m === 1 ? 'joy' : 'pop', ms: 1500 }); };
     while (P.filter(p => p.alive).length > 1) { round++; const alive = P.map((p, i) => i).filter(i => P[i].alive), m = alive.length - 1;
       // cojines nuevos, en lugares al azar dentro del círculo
@@ -372,21 +397,37 @@ MINI.zabuton = { n: '¡Al Cojín!', e: '🎶', noDress: true, d: 'Sillas musical
       await F.runLoop(st, (t, dt) => { if (t < dur) { ct -= dt; if (ct <= 0) { ct = .22; const f = 330 * Math.pow(2, PENTA[(note += 1 + ri(3)) % PENTA.length] / 12); C.tone(f, 0, .2, 'triangle', .06, f * .98); }
           alive.forEach(i => { const p = P[i]; p.ang += dt * .9; p.x = Math.cos(p.ang) * R; p.z = Math.sin(p.ang) * R * .8; p.mon.position.set(p.x, 0, p.z); p.mon.rotation.y = -p.ang; p.mon.userData.lean = .12; }); return false; }
         if (!stopped) { stopped = true; C.banner('<b class="big">¡SIÉNTATE!</b>', 700, 'cd'); C.tone(180, 0, .25, 'square', .06); alive.forEach(i => { if (P[i].cpu) P[i].react = t + rnd(.25, .6); }); }
-        // carrera al cojín
-        alive.forEach(i => { const p = P[i]; if (p.seat >= 0) return;
+        // Resolver los cruces por tiempo de llegada, después de mover a todos.
+        const entries = [];
+        alive.forEach(i => { const p = P[i]; if (p.seat >= 0) return; const x0 = p.x, z0 = p.z;
           if (p.cpu) { if (t < p.react) { p.ix = p.iz = 0; } else { const free = cu.filter(c => c.by < 0).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (free) { const dx = free.x - p.x, dz = free.z - p.z, l = Math.hypot(dx, dz) || 1; p.ix = dx / l; p.iz = dz / l; } } }
           const l = Math.hypot(p.ix, p.iz); if (l > .15) { const s = Math.min(1, l); p.x += p.ix / l * s * 3 * dt; p.z += p.iz / l * s * 3 * dt; X().turnTo(p.mon, Math.atan2(p.ix, p.iz), dt); p.mon.userData.lean = .15; } else p.mon.userData.lean = 0;
           const rr = Math.hypot(p.x, p.z); if (rr > R + .4) { p.x *= (R + .4) / rr; p.z *= (R + .4) / rr; }
-          const c = cu.find(c => c.by < 0 && Math.hypot(c.x - p.x, c.z - p.z) < .45); if (c) { c.by = i; zabSquish(st, c.g); p.seat = cu.indexOf(c); p.x = c.x; p.z = c.z; C.sfx.coin(1); act(p.mon, 'jump', .6); seated++; emoSit(i, seated, m); tags.place(); }
-          p.mon.position.set(p.x, p.seat >= 0 ? .14 : 0, p.z); });
+          cu.forEach(c => {
+            if (c.by >= 0) return;
+            const at = seatTime(x0-c.x, z0-c.z, p.x-x0, p.z-z0);
+            if (at <= 1) entries.push({i, c, at, tie: Math.random()});
+          });
+          p.mon.position.set(p.x, 0, p.z);
+        });
+        entries.sort((a,b) => a.at-b.at || a.tie-b.tie);
+        for (const {i,c} of entries) {
+          const p = P[i];
+          if (p.seat >= 0 || c.by >= 0) continue;
+          c.by = i; p.seat = cu.indexOf(c); p.x = c.x; p.z = c.z;
+          p.mon.position.set(c.x, .14, c.z);
+          zabSquish(st, c.g); C.sfx.coin(1); act(p.mon, 'jump', .6);
+          emoSit(i, ++seated, m);
+        }
+        if (entries.length) tags.place();
         // empujoncitos entre los que corren
         // no se atraviesan: los sentados no se mueven y quien corre se desliza a su lado (radio chico junto a los cojines para que quepa en el de al lado)
         C.sep(alive.map(k => ({ o: P[k].mon, fixed: P[k].seat >= 0, r: P[k].seat >= 0 ? .22 : .4 })), { R: R + .4 }); alive.forEach(k => { if (P[k].seat < 0) { P[k].x = P[k].mon.position.x; P[k].z = P[k].mon.position.z; } });
         return cu.every(c => c.by >= 0) || t > dur + 12; });
-      const loser = alive.filter(i => P[i].seat < 0); const lo = loser.length ? loser[0] : alive[ri(alive.length)]; P[lo].alive = false; P[lo].out = ++outN;
+      const loser = alive.filter(i => P[i].seat < 0); const lo = loser.length ? loser[ri(loser.length)] : alive[ri(alive.length)]; P[lo].alive = false; P[lo].out = ++outN;
       if (E) { tags.set(lo, ''); E.mark(st, P[lo].mon, 'shock', 900); C.sfx.lose(); if (G.FZ_ANIM && G.FZ_ANIM.dizzy) G.FZ_ANIM.dizzy(P[lo].mon, 3.6); else act(P[lo].mon, 'fall', 3); await sleep(550);
         await E.cine(st, P[lo].mon, { ...pinfo(lo), mood: 'lose', kanji: '落', title: '¡SIN COJÍN!', sub: `${S0.pl[lo].name} queda fuera`, ms: 2100 }); vlook(st, new TH.Vector3(0, .5, -.2), 7.6, 6.2); }
-      else { act(P[lo].mon, 'fall', 1.4); C.sfx.lose(); tags.set(lo, '💨 ¡Sin cojín!'); tags.place(); await C.banner(`💨 ¡${C.esc(S0.pl[lo].name)} se quedó sin cojín!`, 1300, 'bad'); } const pm = P[lo].mon, p0 = pm.position.clone(); await st.tween(500, k => { pm.position.set(p0.x * (1 + k * .9), 0, p0.z + k * 1.5); }); pm.visible = false; tags.set(lo, '');
+      else { act(P[lo].mon, 'fall', 1.4); C.sfx.lose(); tags.set(lo, 'Sin cojín'); tags.place(); await C.banner(`💨 ¡${C.esc(S0.pl[lo].name)} se quedó sin cojín!`, 1300, 'bad'); } const pm = P[lo].mon, p0 = pm.position.clone(); await st.tween(500, k => { pm.position.set(p0.x * (1 + k * .9), 0, p0.z + k * 1.5); }); pm.visible = false; tags.set(lo, '');
       cu.forEach(c => sc.remove(c.g)); }
     off(); const w = P.findIndex(p => p.alive); P.forEach(p => p.pts = p.alive ? 99 : p.out); P[w].mon.position.set(0, 0, 0); if (E) { tags.set(w, ''); act(P[w].mon, 'cheer', 3.4); st.confetti(new TH.Vector3(0, 3, 0), 60); C.sfx.fan(); await E.cine(st, P[w].mon, { ...pinfo(w), mood: 'win', kanji: '王', title: '¡REY DEL COJÍN!', sub: `${S0.pl[w].name} ganó el último cojín`, ms: 2600 }); tags.set(w, E.icon('corona')); tags.place(); await sleep(500); tags.rm(); return rank(P); }
     tags.set(w, '👑'); tags.place();

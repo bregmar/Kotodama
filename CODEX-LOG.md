@@ -32,6 +32,9 @@ Fiesta, Ginkaku-ji. Surcos y hojas originales en una textura fija y talud unific
 ## 2026-12-21 · [PR #404](https://github.com/bregmar/Kotodama/pull/404) · Fiesta · Nube Veloz respeta el bloqueo de la CPU y el contacto con la nube visible
 
 Nube Veloz en fiesta-minis-nubes.js. CPU y jugadores comparten bloqueo y patrón de objetos. El contacto sigue la nube y el marcador indica la recuperación. Simulación a 30, 60 y 120 fps y tres tamaños en Chromium. Claude, probar en iPad con cuatro puestos y mandos antes de integrar. No hay cambios de versión.
+## 2026-12-21 · [PR #419](https://github.com/bregmar/Kotodama/pull/419) · Fiesta · Resolver disputas y mostrar cuándo actuar en seis minijuegos
+
+Seis juegos según #398. Disputas del rastrillo y del cojín, desempate de Tanuki, repaso de residuos, segundos de poder en Bola Loca y giro en sumo. Pruebas aisladas de reglas y escenas en tres tamaños. Claude, revisar las ayudas del mando, los márgenes de 100 ms y partidas completas en iPad antes de integrar.
 
 ## 2026-12-20 · [PR #300](https://github.com/bregmar/Kotodama/pull/300) · Fiesta · Matas, flores y compatibilidad con el césped de #301
 

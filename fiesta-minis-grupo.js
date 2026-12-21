@@ -14,7 +14,7 @@ S3.on = () => { try { return localStorage.kFzScn3 !== '0'; } catch (e) { return 
 S3.low = () => /iPhone|iPod/.test(navigator.userAgent) || Math.min(screen.width, screen.height) < 500;
 const col = (c) => new (T().Color)(c);
 const cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; };
-const tex = (c, rep) => { const t = new (T().CanvasTexture)(c); t.colorSpace = 'srgb'; if (rep) { t.wrapS = t.wrapT = T().RepeatWrapping; t.repeat.set(rep, rep); } t.anisotropy = 4; return t; };
+const tex = (c, rep) => { const t = new (T().CanvasTexture)(c); t.colorSpace = 'srgb'; if (rep) { t.wrapS = t.wrapT = T().RepeatWrapping ?? 1000; t.repeat.set(rep, rep); } t.anisotropy = 4; return t; };
 S3.cv = cv; S3.tex = tex;
 const NOISE = `float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + vec2(1., 1.)), f.x), f.y); }
@@ -233,7 +233,7 @@ const lathe = (pts, seg = 48) => { const TH = T(), pos = [], uv = [], idx = [], 
   for (let i = 0; i <= seg; i++) { const a = Math.PI * 2 * i / seg, s = Math.sin(a), c = Math.cos(a); for (let j = 0; j < np; j++) { pos.push(pts[j][0] * s, pts[j][1], pts[j][0] * c); uv.push(i / seg, j / (np - 1)); } }
   for (let i = 0; i < seg; i++) for (let j = 0; j < np - 1; j++) { const a = i * np + j, b = a + np, c = b + 1, d = a + 1; idx.push(a, b, d, b, c, d); }
   const g = new TH.BufferGeometry(); g.setIndex(idx); g.setAttribute('position', new TH.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new TH.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g; };
-const cvs = (w, h, f) => G.FZ_SCN3.cv(w, h, f), txr = (c, o = {}) => { const t = G.FZ_SCN3.tex(c); if (o.data) t.colorSpace = ''; if (o.rep) { t.wrapS = t.wrapT = T().RepeatWrapping; t.repeat.set(...o.rep); } return t; };
+const cvs = (w, h, f) => G.FZ_SCN3.cv(w, h, f), txr = (c, o = {}) => { const t = G.FZ_SCN3.tex(c); if (o.data) t.colorSpace = ''; if (o.rep) { t.wrapS = t.wrapT = T().RepeatWrapping ?? 1000; t.repeat.set(...o.rep); } return t; };
 const KIT = {}; // texturas y materiales compartidos (se crean una vez)
 // madera de hinoki con vetas, nudos y poro (para el marco del jardín y los rastrillos)
 const woodMat = () => KIT.wood || (KIT.wood = (() => { const c = cvs(512, 64, (g, w, h) => { g.fillStyle = '#b07f48'; g.fillRect(0, 0, w, h);
@@ -352,7 +352,7 @@ const kasaTable = (sc, SX) => { const TH = T(), W = 6.1, D = 2.3, Y = 1.0, HG = 
       g.fillStyle = '#e6bd5c'; g.fillRect(0, 0, w, 8); g.fillStyle = '#1d2a5a'; g.fillRect(0, 8, w, 5);
       const by = h * .66; g.fillStyle = '#22357a'; g.fillRect(0, by, w, h - by); const R = 22; g.lineWidth = 2.2;
       for (let row = 0; row < 6; row++) for (let x = (row % 2) * R; x < w + R * 2; x += R * 2) { const cy = by + 8 + row * R * .5; for (let k = 4; k >= 1; k--) { g.fillStyle = k % 2 ? '#22357a' : '#2d4496'; g.strokeStyle = '#e6bd5c'; g.beginPath(); g.arc(x, cy + R, R * k / 4, Math.PI, 0); g.fill(); g.stroke(); } }
-      g.fillStyle = '#e6bd5c'; g.fillRect(0, by - 6, w, 6); g.fillRect(0, h - 7, w, 7); }), { rep: [1, 1] }); sk.wrapS = T().RepeatWrapping;
+      g.fillStyle = '#e6bd5c'; g.fillRect(0, by - 6, w, 6); g.fillRect(0, h - 7, w, 7); }), { rep: [1, 1] }); sk.wrapS = T().RepeatWrapping ?? 1000;
   const sm = new TH.MeshStandardMaterial({ map: sk, roughness: .78, side: TH.DoubleSide });
   const side = (len) => { const gg = new TH.PlaneGeometry(len, HG, Math.round(len * 14), 6), P = gg.attributes.position, f = rnd(0, 6); for (let k = 0; k < P.count; k++) { const x = P.getX(k), v = (HG / 2 - P.getY(k)) / HG, edge = Math.min(1, (len / 2 - Math.abs(x)) / .2);
       P.setZ(k, (Math.sin(x * 9 + f) * .022 + Math.sin(x * 23 + f * 2) * .006) * (.3 + v * 1.4) * edge + v * .05); } gg.computeVertexNormals(); return gg; };
@@ -413,14 +413,23 @@ MINI.zen = { n: 'Rastrillo Zen', e: '🪨', get noDress() { return !!(G.FZ_SCN3 
     const BD = zenBoard(sc, N, ROCKS), cells = []; for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) cells.push({ own: -1, x: c - H + .5, z: r - H + .5, rock: false, dir: 0, tint: null });
     ROCKS.forEach(([x, z, r], k) => { const rk = zenRock(r * 1.08, { seed: k * 17 + 3, sy: .8 }); rk.position.set(x, .27, z); sc.add(rk); if (k < 2) { const sm = zenRock(r * .38, { seed: k * 5 + 40, sy: .6, moss: .5 }); sm.position.set(x + r * .9, .27, z - r * .55); sc.add(sm); } cells.forEach(c => { if (Math.hypot(c.x - x, c.z - z) < r + .1) c.rock = true; }); });
     if (!fancy) { for (let k = 0; k < 6; k++) { const t = k % 2 ? PT.pine(1.3) : PT.tree(true, 1.4); const a = k / 6 * Math.PI * 2 + .3; t.position.set(Math.cos(a) * 9, 0, Math.sin(a) * 9 - 1); sc.add(t); } const hl = PT.hall(6, 3); hl.position.set(0, 0, -10); sc.add(hl); }
-    const CAM = fancy ? [new TH.Vector3(0, 0, .2), 12, 10.2] : [new TH.Vector3(0, 0, .6), 10.5, 12]; st.look(...CAM); st.camP.copy(st.camT); const free = cells.filter(c => !c.rock), total = free.length, COLS = C.COLS;
+    const CAM = fancy ? [new TH.Vector3(0, 0, .2), 12, 10.2] : [new TH.Vector3(0, 0, .6), 10.5, 12]; G.FZ_FIT(st, ...CAM, 5.4, 4.3); st.camP.copy(st.camT); const free = cells.filter(c => !c.rock), total = free.length, COLS = C.COLS;
     const START = [[-H + .7, H - .7], [H - .7, -H + .7], [H - .7, H - .7], [-H + .7, -H + .7]];
     const P = []; for (let i = 0; i < n; i++) { const mon = await C.makeMon(S0.pl[i].c, 1.15); mon.position.set(START[i][0], .3, START[i][1]); sc.add(mon);
       mon.add(zenRakeTool(hexOf(COLS[i])));
       P.push({ mon, tint: BD.tint(hexOf(COLS[i])), vx: 0, vz: 0, ix: 0, iz: 0, cnt: 0, cpu: G.FZ_CPU(S0.pl[i]), tgt: null, tt: 0 }); }
-    st.look(...CAM); st.camP.copy(st.camT);
+    G.FZ_FIT(st, ...CAM, 5.4, 4.3); st.camP.copy(st.camT);
     const tg = F.tags(st, P.map(p => p.mon), 'sm'); const pct = (i) => Math.round(P[i].cnt / total * 100);
     const off = C.pads(S0.pl, 'stick', (i, x, y) => { P[i].ix = x; P[i].iz = y; });
+    const touched = [];
+    const claim = (cell, i, x, z) => {
+      if (!cell || cell.rock) return;
+      const d = (x-cell.x)**2 + (z-cell.z)**2;
+      if (cell.pick == null) touched.push(cell);
+      else if (Math.abs(d-cell.dist) < 1e-8) { cell.tie = true; return; }
+      else if (d > cell.dist) return;
+      cell.pick = i; cell.dist = d; cell.tie = false;
+    };
     const ck = F.clock(25); await C.countdown(); let sndT = 0;
     await F.runLoop(st, (t, dt) => { ck.set(t); sndT -= dt;
       P.forEach((p, i) => { if (p.cpu) { p.tt -= dt; if (p.tt <= 0 || !p.tgt || p.tgt.own === i) { p.tt = rnd(.5, .9); const cand = free.filter(c => c.own !== i); cand.sort((a, b) => (Math.hypot(a.x - p.mon.position.x, a.z - p.mon.position.z) - (a.own >= 0 ? -.8 : 0)) - (Math.hypot(b.x - p.mon.position.x, b.z - p.mon.position.z) - (b.own >= 0 ? -.8 : 0))); p.tgt = cand[ri(Math.min(4, cand.length))]; }
@@ -431,11 +440,33 @@ MINI.zen = { n: 'Rastrillo Zen', e: '🪨', get noDress() { return !!(G.FZ_SCN3 
         p.mon.position.x = nx; p.mon.position.z = nz; if (Math.hypot(p.vx, p.vz) > .3) { const a = Math.atan2(p.vx, p.vz); let d = a - p.mon.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); p.mon.rotation.y += d * Math.min(1, dt * 10); } });
       // empujoncitos entre jugadores
       C.sep(P.map(p => p.mon), { box: [-H + .3, H - .3, -H + .3, H - .3] }); // no se atraviesan (ayuda compartida)
-      // pintar: la casilla bajo el rastrillo
-      P.forEach((p, i) => { const fx = p.mon.position.x + Math.sin(p.mon.rotation.y) * .45, fz = p.mon.position.z + Math.cos(p.mon.rotation.y) * .45;
-        [[p.mon.position.x, p.mon.position.z], [fx, fz]].forEach(([x, z]) => { const c = Math.floor(x + H), r = Math.floor(z + H); if (c < 0 || r < 0 || c >= N || r >= N) return; const cell = cells[r * N + c]; if (cell.rock || cell.own === i) return; if (cell.own >= 0) P[cell.own].cnt--; cell.own = i; p.cnt++; cell.tint = p.tint; cell.dir = Math.abs(p.vx) > Math.abs(p.vz) ? 0 : 1; BD.paint(cell); if (sndT <= 0) { sndT = .06; C.tone(500 + ri(300), 0, .03, 'sine', .02); } }); });
+      // Cada rastrillo propone sus dos casillas. Resolver una vez por celda.
+      touched.length = 0;
+      P.forEach((p, i) => {
+        const pos = p.mon.position;
+        const fx = pos.x + Math.sin(p.mon.rotation.y) * .45, fz = pos.z + Math.cos(p.mon.rotation.y) * .45;
+        const foot = Math.floor(pos.z + H) * N + Math.floor(pos.x + H);
+        const c = Math.floor(fx + H), r = Math.floor(fz + H);
+        claim(cells[foot], i, fx, fz);
+        if (c >= 0 && r >= 0 && c < N && r < N && r*N+c !== foot) claim(cells[r*N+c], i, fx, fz);
+      });
+      for (const cell of touched) {
+        const i = cell.tie ? cell.own : cell.pick;
+        cell.pick = null;
+        if (i === cell.own) continue;
+        if (cell.own >= 0) P[cell.own].cnt--;
+        const p = P[i];
+        cell.own = i; p.cnt++; cell.tint = p.tint;
+        cell.dir = Math.abs(p.vx) > Math.abs(p.vz) ? 0 : 1;
+        BD.paint(cell);
+        if (sndT <= 0) { sndT = .06; C.tone(500 + ri(300), 0, .03, 'sine', .02); }
+      }
       BD.update(dt);
-      P.forEach((p, i) => tg.set(i, pct(i) + '%')); tg.place(); return t > 25; });
+      P.forEach((p, i) => {
+        if (p.shown === p.cnt) return;
+        p.shown = p.cnt;
+        tg.set(i, '<b>' + pct(i) + '%</b> · ' + p.cnt);
+      }); tg.place(); return t > 25; });
     off(); ck.rm(); await C.banner('¡Alto! Veamos el jardín…', 1200); st.look(new TH.Vector3(0, 0, 0), 9, 14); await sleep(900);
     const order = F.rankBy(n, i => P[i].cnt); act(P[order[0]].mon, 'cheer', 2.4); C.sfx.fan(); st.burst(P[order[0]].mon.position.clone().setY(1.6), ['#ffd45a', '#fff', COLS[order[0]]], 30, { spd: 4 });
     await C.banner(`🪨 <b>${X().esc(S0.pl[order[0]].name)}</b> pintó el ${pct(order[0])}% del jardín`, 1800, 'gold'); tg.rm(); return order; } };
@@ -485,26 +516,35 @@ MINI.kasa = { n: '¿Dónde está Tanuki?', e: '👒', get noDress() { return !!(
     const H3 = SX.map(x => { const h = hat(); h.position.set(x, 1, 0); sc.add(h); return h; }); let slot = [0, 1, 2]; // slot[k] = sombrero que está en la posición k
     const tanu = new TH.Group(); tanu.position.set(0, 1.35, 0); sc.add(tanu); try { const tm = await C.makeMon({ pj: 'tanuki' }, .5); tm.position.y = -.33; tm.userData.noTag = 1; tanu.add(tm); } catch (e) { tanu.add(C.emojiSprite('🦝', .9)); }
     // jugadores a los lados de la mesa
-    st.look(...KCAM); st.camP.copy(st.camT); const POS = [[-3.7, 1.9], [3.7, 1.9], [-3.9, .5], [3.9, .5]]; const P = []; for (let i = 0; i < n; i++) { const mon = await C.makeMon(S0.pl[i].c, 1.25); mon.position.set(POS[i][0], 0, POS[i][1]); mon.rotation.y = POS[i][0] < 0 ? Math.PI * .65 : -Math.PI * .65; sc.add(mon); P.push({ mon, pts: 0, spd: 0, pick: null, at: 0, cpu: G.FZ_CPU(S0.pl[i]) }); }
-    st.look(...KCAM); st.camP.copy(st.camT);
-    const tg = F.tags(st, P.map(p => p.mon), 'sm'); const upd = () => { P.forEach((p, i) => tg.set(i, '🦝 ' + p.pts)); tg.place(); }; upd(); const placer = () => tg.place(); st.upd.push(placer);
+    G.FZ_FIT(st, ...KCAM, 4.55, 2); st.camP.copy(st.camT); const POS = [[-3.7, 1.9], [3.7, 1.9], [-3.9, .5], [3.9, .5]]; const P = []; for (let i = 0; i < n; i++) { const mon = await C.makeMon(S0.pl[i].c, 1.25); mon.position.set(POS[i][0], 0, POS[i][1]); mon.rotation.y = POS[i][0] < 0 ? Math.PI * .65 : -Math.PI * .65; sc.add(mon); P.push({ mon, pts: 0, spd: 0, pick: null, at: 0, cpu: G.FZ_CPU(S0.pl[i]) }); }
+    G.FZ_FIT(st, ...KCAM, 4.55, 2); st.camP.copy(st.camT);
+    const tg = F.tags(st, P.map(p => p.mon), 'sm'); const upd = final => {
+      P.forEach((p, i) => {
+        const tied = final && p.pts && P.some(q => q.pts === p.pts && q.spd !== p.spd);
+        const time = tied ? '<br><b style="color:#663e12">' + (p.spd / 1000).toFixed(3).replace('.', ',') + ' s</b>' : '';
+        tg.set(i, p.pts + (p.pts === 1 ? ' acierto' : ' aciertos') + time);
+      });
+      tg.place();
+    }; upd(); const placer = () => tg.place(); st.upd.push(placer);
     let open = false, t0 = 0; const pad = pads3(S0.pl, (i, j) => { if (!open || P[i].pick != null) return; P[i].pick = j; P[i].at = performance.now() - t0; pad.mark(i, j); C.tone(600 + j * 120, 0, .06, 'sine', .05); });
     const lift = (k, up, ms = 350) => { const h = H3[slot[k]]; return st.tween(ms, e => { h.position.y = 1 + (up ? e : 1 - e) * 1.25; h.rotation.z = (up ? e : 1 - e) * .25; }); };
     const swap = (a, b, ms) => { const ha = H3[slot[a]], hb = H3[slot[b]], xa = SX[a], xb = SX[b]; const r = Math.abs(xb - xa) / 2 * .6; C.tone(300 + ri(150), 0, .05, 'triangle', .03);
       return st.tween(ms, e => { ha.position.x = xa + (xb - xa) * e; ha.position.z = Math.sin(e * Math.PI) * r; hb.position.x = xb + (xa - xb) * e; hb.position.z = -Math.sin(e * Math.PI) * r; }).then(() => { [slot[a], slot[b]] = [slot[b], slot[a]]; ha.position.z = hb.position.z = 0; }); };
     const ROUNDS = [[5, 400], [7, 300], [9, 220], [12, 165]]; // Mario: cada vez más rápido (y dentro de cada ronda también acelera) await C.countdown();
     for (let r = 0; r < ROUNDS.length; r++) { const [sw, ms] = ROUNDS[r]; let pos = ri(3); // posición de Tanuki
-      tanu.visible = true; tanu.position.set(SX[pos], 1.35, 0); await C.banner(`Ronda ${r + 1}: Tanuki está en el <b>${pos + 1}</b>`, 900); await lift(pos, true, 250); await sleep(500); await lift(pos, false, 250); tanu.visible = false;
+      tanu.visible = true; tanu.position.set(SX[pos], 1.35, 0);
+      const rule = r ? '' : '<small>En empate gana quien tarde menos en total al acertar.</small>';
+      await C.banner(`Ronda ${r + 1} · Tanuki está en el <b>${pos + 1}</b>${rule}`, r ? 900 : 2200); await lift(pos, true, 250); await sleep(500); await lift(pos, false, 250); tanu.visible = false;
       const tH = slot[pos]; // sombrero que tapa a Tanuki
       for (let k = 0; k < sw; k++) { const a = ri(3), b = (a + 1 + ri(2)) % 3; await swap(a, b, Math.max(110, ms * (1 - .4 * k / sw))); }
       pos = slot.indexOf(tH); P.forEach((p, i) => { p.pick = null; pad.mark(i, null); });
       await C.banner('<b>¿Dónde está Tanuki?</b><small>Elige 1, 2 o 3</small>', 700); open = true; t0 = performance.now();
       P.forEach((p, i) => { if (p.cpu) setTimeout(() => { if (open && p.pick == null) { p.pick = Math.random() < .7 - r * .11 ? pos : (pos + 1 + ri(2)) % 3; p.at = performance.now() - t0; } }, rnd(700, 2600)); });
       const ck = F.clock(5); await F.runLoop(st, t => { ck.set(t); return t > 5 || P.every(p => p.pick != null); }); ck.rm(); open = false;
-      P.forEach((p, i) => { if (p.pick != null) { const d = C.emojiSprite('⚪', .45); d.material.color = new TH.Color(hexOf(C.COLS[i])); d.position.set(SX[p.pick] + (i - (n - 1) / 2) * .28, 2.5, .3); sc.add(d); p.dot = d; } });
+      P.forEach((p, i) => { if (p.pick != null) { const d = new TH.Mesh(new TH.SphereGeometry(.115, 12, 8), Mt(hexOf(C.COLS[i]))); d.position.set(SX[p.pick] + (i - (n - 1) / 2) * .28, 2.5, .3); sc.add(d); p.dot = d; } });
       await sleep(400); tanu.position.set(SX[pos], 1.35, 0); tanu.visible = true; Z().drum && Z().drum(500); await sleep(500); await Promise.all([0, 1, 2].map(k => lift(k, true, 300)));
       st.burst(new TH.Vector3(SX[pos], 1.6, 0), ['#ffd45a', '#fff'], 20, { spd: 3 }); let any = false;
-      P.forEach((p, i) => { if (p.pick === pos) { p.pts++; p.spd += p.at; any = true; act(p.mon, 'cheer', 1.4); } else { p.spd += 6000; act(p.mon, 'fall', 1.2); } }); any ? C.sfx.coin(3) : C.sfx.lose(); upd();
-      await sleep(1300); P.forEach(p => { if (p.dot) { sc.remove(p.dot); p.dot = null; } }); await Promise.all([0, 1, 2].map(k => lift(k, false, 250))); }
+      P.forEach((p, i) => { if (p.pick === pos) { p.pts++; p.spd += p.at; any = true; act(p.mon, 'cheer', 1.4); } else { act(p.mon, 'fall', 1.2); } }); any ? C.sfx.coin(3) : C.sfx.lose(); upd(r === ROUNDS.length - 1);
+      await sleep(1300); P.forEach(p => { if (p.dot) { sc.remove(p.dot); p.dot.geometry.dispose(); p.dot.material.dispose(); p.dot = null; } }); await Promise.all([0, 1, 2].map(k => lift(k, false, 250))); }
     pad.off(); ((_i) => _i >= 0 && st.upd.splice(_i, 1))(st.upd.indexOf(placer)); tg.rm(); tanu.visible = true; return [...Array(n).keys()].sort((a, b) => P[b].pts - P[a].pts || P[a].spd - P[b].spd); } };
 })();
