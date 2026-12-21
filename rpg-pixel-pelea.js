@@ -225,6 +225,30 @@
       }
       g.restore();
     };
+    // El segundo filo vuelve a encender la primera diagonal sobre el mismo rival.
+    const cruzAcero = (e, k) => {
+      if (k >= 1) return;
+      g.save();
+      g.translate(Math.round(e.x), Math.round(e.y));
+      const r = e.r;
+      const punta = movimiento ? Math.round(r * (2 * Math.min(1, k * 4) - 1)) : r;
+      for (let i = 0; i <= e.h; i++) {
+        const eco = e.h && !i;
+        g.globalAlpha = (eco ? .72 : 1) * (1 - k * k);
+        const fin = eco ? r : punta;
+        for (let x = -r; x <= fin; x++) {
+          const y = Math.round((i ? -x : x) * .83);
+          const ancho = Math.round((1 - Math.abs(x) / r) * (1 - k) * (eco ? 3 : 5));
+          g.fillStyle = i ? '#4a33ab' : '#b43551';
+          g.fillRect(x, y - ancho, 1, 2 * ancho + 1);
+          g.fillStyle = i ? '#5ceaff' : '#ffb638';
+          g.fillRect(x, y - (ancho >> 1), 1, ancho + 1);
+          g.fillStyle = '#fffdeb';
+          g.fillRect(x, y, 1, 1);
+        }
+      }
+      g.restore();
+    };
     const slashFx = (x, y, dir, col, big) => FX.push({ k: 'slash', x, y, dir, col, t: 0, d: .26, r: big ? 18 : 14, big });
     const ringFx = (x, y, col, r = 16, d = .35) => FX.push({ k: 'ring', x, y, col, t: 0, d, r });
     const num = (x, y, v, col = '#ffd27a', crit) => NUM.push({ x, y, v: String(v), col, t: 0, crit });
@@ -264,6 +288,7 @@
     const dot = (x, y, s, c) => { g.fillStyle = c; g.fillRect(Math.round(x - s / 2), Math.round(y - s / 2), s, s); };
     const glowDot = (x, y, r, c, a) => { g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = hexA(c, a); for (let j = -r; j <= r; j++) { const w = Math.round(Math.sqrt(Math.max(0, r * r - j * j))); g.fillRect(Math.round(x - w), Math.round(y + j), w * 2 + 1, 1); } g.restore(); };
     const FX2 = {
+      cruz: cruzAcero,
       bloom: (e, k) => { const P = PAL[e.el] || PAL.fire; const n = e.n || 3; for (let i = 0; i < n; i++) { const kk = clamp((k - i * .08) / .8, 0, 1); if (kk <= 0) continue; const H = (e.H || 20) * Math.sin(kk * Math.PI) * (i ? .75 : 1), W = (e.W || 6) * (i ? .8 : 1) * (1 - kk * .3); if (H < 2) continue; const bx = e.x + (i - (n - 1) / 2) * (e.W || 6) * 1.1, by = e.y; const wob = Math.sin(T * 11 + i * 2) * 3;
           [[1, P[4] || P[3]], [.78, P[3]], [.55, P[2]], [.32, P[1]], [.14, P[0]]].forEach(([sc, c]) => { const h = H * (sc * .6 + .4), w = W * sc; g.fillStyle = c; for (let j = 0; j < h; j++) { const t = j / h; const ww = w * (t < .28 ? Math.sqrt(t / .28) * .9 + .1 : Math.pow(1 - (t - .28) / .72, .8)); if (ww < .4) continue; const cx = bx + wob * t * t; g.fillRect(Math.round(cx - ww), Math.round(by - j), Math.max(1, Math.round(ww * 2)), 1); } }); } },
       orb: (e, k) => { const P = PAL[e.el]; const x = e.x0 + (e.x1 - e.x0) * k, y = e.y0 + (e.y1 - e.y0) * k - Math.sin(k * Math.PI) * e.arc; const vx = (e.x1 - e.x0) / (e.d * 60), vy = (e.y1 - e.y0) / (e.d * 60);
@@ -718,21 +743,25 @@
           }
         };
       } else await runTo(a, gx, gyy, kind === 'charge' || kind === 'spear' ? 230 : 170);
+      const cruz = kind === 'cross' && a.id === 'kaito' && !!a.spr.revés;
       const hits = kind === 'claw' || kind === 'cross' ? 2 : 1;
       for (let h = 0; h < hits; h++) {
-        if (!travel) { a.anim = 'wind'; await sleep(h ? 90 : 150); }
+        if (!travel) { a.anim = cruz && h ? 'guardiaBaja' : 'wind'; await sleep(h ? 90 : 150); }
         const precise = await timing(t0, a.side ? 'def' : 'atk', travel);
         const tm = !a.side && precise, bl = !!a.side && precise;
-        a.anim = iaido ? 'estoca' : 'strike'; SX.slash();
+        a.anim = iaido ? 'estoca' : cruz && h ? 'revés' : 'strike'; SX.slash();
         if (['charge', 'spear', 'rush', 'push', 'grab', 'bash', 'staff', 'claw', 'claws', 'stonepaw', 'fang', 'bite'].includes(kind)) {
           FX.push({ k: 'aire', tipo: kind, x: t0.x, y: t0.y - 18, dir, t: 0, d: .31 });
         }
-        if (iaido && movimiento) FX.push({ k: 'iai', x: t0.x, y: t0.y - 20, dir, t: 0, d: .36 });
+        if (cruz) {
+          if (movimiento) a.dx = h ? 4 : 2;
+        } else if (iaido && movimiento) FX.push({ k: 'iai', x: t0.x, y: t0.y - 20, dir, t: 0, d: .36 });
         else if (kind === 'charge' || kind === 'spear' || kind === 'push' || kind === 'fang') { a.dx = dir * 6; ringFx(t0.x, t0.y - 12, kind === 'push' ? '#8fc0ff' : '#ffb070', 18); } else slashFx(t0.x - dir * 2, t0.y - 18, dir, a.side ? '#b080ff' : kind === 'iai' ? '#ffffff' : '#ffe9a0', tm);
         for (const t of tg) { hit(a, t, p * (h ? .8 : 1), { tm, bl: t === t0 && bl }); if (tg.length > 1) await sleep(90); }
+        if (cruz) FX.push({ k: "cruz", x: t0.x, y: t0.y - 18, r: clamp(META(t0).half, 14, 24), h, t: 0, d: h ? .4 : .31 });
         const chain = h + 1 < hits && t0.hp > 0;
         await sleep(chain ? 95 : tm || bl ? 165 : 125);
-        a.anim = 'follow'; a.trail = null;
+        a.anim = cruz ? (h ? 'estoca' : 'guardiaBaja') : 'follow'; a.trail = null;
         const avance = a.dx || 0;
         await tween(chain ? .13 : .24, k => { a.dx = avance * (1 - k) ** 3; });
         if (!tg.some(t => t.hp > 0)) break;
