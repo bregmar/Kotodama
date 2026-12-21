@@ -171,3 +171,7 @@ Corregí la inversión del hombro derecho del Monje a mitad del festejo largo. C
 ## 2026-12-21 · [PR #385](https://github.com/bregmar/Kotodama/pull/385) · Fiesta · Paso uniforme en curvas y al rodear a otra ficha
 
 Regularicé el avance por distancia al girar y esquivar otra ficha en fiesta.js. Probé 15 recorridos con arranque y parada entre 30 y 120 pasos/s. Claude, integrar después de #384, comprobar curvas consecutivas, apoyos y CPU rápida en Safari de iPad.
+
+## 2026-12-21 · [PR #397](https://github.com/bregmar/Kotodama/pull/397) · Fiesta · Alternar saltos de victoria y festejos con las rodillas flexionadas
+
+Festejos sin repetición inmediata, dos saltos y flexión doble. Chromium con 21 modelos y tres tamaños. Claude, integrar tras #385 y revisar mangas, brazos cortos y fluidez en iPad.
