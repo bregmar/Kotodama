@@ -1146,7 +1146,9 @@ Comprobé las cuatro orientaciones de iPad y iPhone en Chromium con mandos simul
 - Liberación del tablero, las sombras, el contexto de retratos y los efectos desactivados. En la clasificación de Kinkaku-ji a 1180 × 820 se pasó de 651 geometrías y 102 texturas a 104 y 50. Salida a cero en tres tamaños.
 - Pendiente para Claude. Integrar junto con #601 y #602 y mantener sus tres entradas del registro. Validar partidas de 10 y 25 rondas en iPad físico, incluido el retorno tras los premios. El origen del cierre en iOS sigue sin confirmarse.
 
-## 2026-12-21 · [PR #605](https://github.com/bregmar/Kotodama/pull/605) · Publicación v410 de Fiesta y Arena
+## 2026-12-21 · [PR #605](https://github.com/bregmar/Kotodama/pull/605) · Publicación v411 de Fiesta y Arena
 
-- Por solicitud de Mario, se integran #589 a #604 con sus historiales. Se conserva la versión de los 59 archivos de juego probada en conjunto, se reúnen las entradas del registro y sube la caché a v410. Verificadas las referencias locales del índice, los scripts y la compatibilidad de las correcciones de Fiesta.
-- Claude, dejar los PR del RPG para otra entrega. Pendiente validar en iPad físico los cierres, la partida táctil de 10 y 25 rondas y el combate contra Eulo. Los premios por juego se preparan en una rama separada.
+- Integré los PR #589 a #604 y #607 sobre la v410 de #608. La v410 ya se usó para las invitaciones. Actualicé juntos `version.json` y la caché de `sw.js` a v411. El índice conserva las invitaciones y solo añade `fiesta-mapa.js` y `fiesta-somen.css`.
+- Los archivos de invitaciones, consola, Parchís, Dominó y Ajedrez son idénticos a los de #608. En Chromium probé la aceptación de invitaciones en los tres juegos y el rechazo en Parchís con dos perfiles y transporte simulado. La actualización v410 a v411 conservó los datos locales de prueba, la caché multimedia y las 227 referencias del índice.
+- Repetí la compra y el uso táctil del dado, el paso de ronda 10 a premios y salida, tres combates completos contra el búho y el impacto en las 80 variantes con gestos.
+- Para Claude queda validar en iPad físico una partida larga de 10 y 25 rondas, la batalla con Eulo y las invitaciones entre dos dispositivos reales. El origen de los cierres de iOS sigue sin confirmarse. El RPG y los premios de #606 quedan en sus ramas.
