@@ -199,6 +199,32 @@
       }
       g.restore();
     };
+    // Dos frentes de aire siguen la punta. El segundo pasa más bajo y se disipa antes.
+    const ondaIai = (e, k) => {
+      if (!movimiento || k >= 1) return;
+      g.save();
+      g.translate(Math.round(e.x), Math.round(e.y));
+      g.scale(e.dir, 1);
+      for (let j = 0; j < 2; j++) {
+        const t = (k - j * .16) * 1.18;
+        if (t < 0 || t >= 1) continue;
+        const avance = 1 - (1 - t) ** 3;
+        const radio = Math.round((j ? 13 : 18) * (.5 + .5 * avance));
+        g.globalAlpha = Math.min(1, (1 - t) * 2);
+        for (let y = -radio; y <= radio; y++) {
+          const u = y / radio, arco = 1 - u * u;
+          const x = Math.round(-12 + 34 * avance + arco * 8 - u * 4);
+          const w = Math.ceil(arco * (1 - t) * 6);
+          g.fillStyle = j ? '#f26799' : '#3251bf';
+          g.fillRect(x - w, y + j * 4, w, 1);
+          g.fillStyle = j ? '#ffce76' : '#49eaf5';
+          g.fillRect(x - (w >> 1), y + j * 4, (w >> 1) + 1, 1);
+          g.fillStyle = '#fffcec';
+          g.fillRect(x, y + j * 4, 1, 1);
+        }
+      }
+      g.restore();
+    };
     const slashFx = (x, y, dir, col, big) => FX.push({ k: 'slash', x, y, dir, col, t: 0, d: .26, r: big ? 18 : 14, big });
     const ringFx = (x, y, col, r = 16, d = .35) => FX.push({ k: 'ring', x, y, col, t: 0, d, r });
     const num = (x, y, v, col = '#ffd27a', crit) => NUM.push({ x, y, v: String(v), col, t: 0, crit });
@@ -362,7 +388,7 @@
       }
       g.save(); g.translate(Math.round(-camX + sx), sy);
       const list = U.filter(u => u.hp > 0 || (u.koT || 0) < 1.2).sort((a, b) => a.y - b.y);
-      for (const u of list) { const shw = META(u).shw; g.fillStyle = 'rgba(30,14,40,.35)'; const sw = Math.max(.4, 1 - Math.max(0, -u.dy) / 40); for (let j = -2; j <= 2; j++) { const w = Math.round(shw * sw * Math.sqrt(1 - (j / 2.6) ** 2)); g.fillRect(Math.round(u.x - w + (u.side ? -3 : 3)), Math.round(u.y + j), w * 2, 1); } }
+      for (const u of list) { if (u.fuga) continue; const shw = META(u).shw; g.fillStyle = 'rgba(30,14,40,.35)'; const sw = Math.max(.4, 1 - Math.max(0, -u.dy) / 40); for (let j = -2; j <= 2; j++) { const w = Math.round(shw * sw * Math.sqrt(1 - (j / 2.6) ** 2)); g.fillRect(Math.round(u.x - w + (u.side ? -3 : 3)), Math.round(u.y + j), w * 2, 1); } }
       for (const u of list) { u.t += dt; let an = u.anim;
         // parpadeo al azar (a veces doble) mientras espera
         if (an === 'idle' && u.spr.blink && u.hp > 0) { u.bk = (u.bk == null ? rnd(.4, 3) : u.bk) - dt; if (u.bk < 0) { an = 'blink'; if (u.bk < -.13) u.bk = Math.random() < .25 ? .16 : rnd(2.2, 4.8); } }
@@ -385,7 +411,19 @@
           g.drawImage(f.white, sx, sy - 1);
           g.drawImage(f.white, sx, sy + 1);
         }
-        g.drawImage(u.flash > 0 && Math.floor(u.flash * 30) % 2 === 0 ? f.white : f.cv, x - META(u).gx, y - META(u).gy);
+        if (u.fuga) {
+          const { x0, y0, x1, y1, t } = u.fuga;
+          g.globalAlpha = 1 - Math.sin(Math.PI * t);
+          g.drawImage(f.cv, (t < .5 ? x0 : x1) - META(u).gx, (t < .5 ? y0 : y1) - META(u).gy);
+          g.globalAlpha = .9;
+          for (let i = 0; i < 5; i++) {
+            g.fillStyle = i === 2 ? '#fffbd4' : i % 2 ? '#6beaff' : '#749eff';
+            const end = t * 1.8 - Math.abs(i - 2) * .1;
+            for (let v = Math.max(0, end - .65 + (i % 2) * .2); v < Math.min(1, end); v += .01) {
+              g.fillRect(Math.round(x0 + (x1 - x0) * v), Math.round(y0 + (y1 - y0) * v) - 30 + i * 5, 2, 1);
+            }
+          }
+        } else g.drawImage(u.flash > 0 && Math.floor(u.flash * 30) % 2 === 0 ? f.white : f.cv, x - META(u).gx, y - META(u).gy);
 
         g.restore(); u.flash = Math.max(0, u.flash - dt); if (u.hp <= 0) u.koT = (u.koT || 0) + dt;
         if (!u.side && u.hp > 0 && u.ki >= KCOST && !u.ultOn) { if (!u.auraP) { const c = HX(KIC(u)); const hx = (m) => '#' + m.map(v => v.toString(16).padStart(2, '0')).join(''); u.auraP = ['#ffffff', hx(E.mix(c, [255, 255, 255], .6)), hx(c), hx(E.mix(c, [40, 10, 60], .45)), hx(E.mix(c, [20, 6, 30], .75))]; }
@@ -431,6 +469,7 @@
           const a0 = -1.9, a1 = 1.1, head = Math.min(1, k * 1.8), tail = Math.max(0, k * 1.8 - .75), fade = 1 - Math.max(0, k - .6) / .4; const R = e.r + 2, TH = (e.big ? 7 : 5.5) * fade; if (TH > .5) { const n = Math.ceil(R * 3.2);
           for (let i = 0; i <= n; i++) { const t = i / n; if (t > head || t < tail) continue; const a = a0 + (a1 - a0) * t; const th = TH * Math.sin(Math.min(1, (t - tail) / Math.max(.01, head - tail)) * Math.PI * .95 + .05); const ca = Math.cos(a) * e.dir, sa = Math.sin(a);
             for (let d = 0; d <= th; d += .7) { const rr = R - d; const c = d < 1.2 ? '#ffffff' : d < th * .6 ? e.col : hexA(e.col.length === 7 ? e.col : '#ffe9a0', .55); g.fillStyle = c; g.fillRect(Math.round(e.x + ca * rr), Math.round(e.y + sa * rr), 1, 1); } } } }
+        else if (e.k === 'iai') ondaIai(e, k);
         else if (e.k === 'aire') estela(e, k);
         else if (e.k === 'ring') { const r = e.r * (.3 + k * .9); g.fillStyle = e.col; g.globalAlpha = 1 - k; for (let a = 0; a < 6.28; a += 1 / r) { g.fillRect(Math.round(e.x + Math.cos(a) * r), Math.round(e.y + Math.sin(a) * r * .45), 2, 1); } g.globalAlpha = 1; }
         else if (e.k === 'spore') { const x = e.x0 + (e.x1 - e.x0) * k, y = e.y0 + (e.y1 - e.y0) * k - Math.sin(k * Math.PI) * 14; for (let i = 0; i < 9; i++) { const cc = Array.isArray(e.col) ? e.col : [e.col || '#9a5ae0', e.c2 || '#d8a8ff']; g.fillStyle = i % 2 ? cc[1] : cc[0]; g.fillRect(Math.round(x + Math.sin(T * 9 + i * 2) * 4), Math.round(y + Math.cos(T * 7 + i) * 3), 2, 2); } }
@@ -638,7 +677,27 @@
       const t0 = tg[0]; const dir = a.side ? -1 : 1; camGoal = (t0.x - W / 2) * .3;
       a.sel = 0; const gx = t0.x - dir * META(t0).half, gyy = t0.y;
       let travel;
-      if (kind === 'leap' || kind === 'iai') {
+      const iaido = !!a.spr.amaga && kind === 'iai' && a.id === 'kaito';
+      if (iaido) {
+        const x0 = a.x, y0 = a.y;
+        a.busy = 1;
+        a.anim = 'envaina';
+        travel = (elapsed, contact) => {
+          const left = contact - elapsed;
+          if (left > 520) return;
+          a.anim = 'amaga';
+          if (left > 240) return;
+          const t = clamp(1 - left / 240, 0, 1);
+          a.x = Math.round(x0 + (gx - x0) * t);
+          a.y = Math.round(y0 + (gyy - y0) * t);
+          if (movimiento && left > 90) {
+            a.fuga = { x0, y0, x1: gx, y1: gyy, t: 1 - (left - 90) / 150 };
+          } else {
+            a.fuga = null;
+            if (movimiento) { a.x = gx; a.y = gyy; }
+          }
+        };
+      } else if (kind === 'leap' || kind === 'iai') {
         const leap = kind === 'leap', duration = leap ? 400 : 160;
         const x0 = a.x, y0 = a.y;
         a.anim = 'wind'; a.busy = 1;
@@ -664,11 +723,12 @@
         if (!travel) { a.anim = 'wind'; await sleep(h ? 90 : 150); }
         const precise = await timing(t0, a.side ? 'def' : 'atk', travel);
         const tm = !a.side && precise, bl = !!a.side && precise;
-        a.anim = 'strike'; SX.slash();
+        a.anim = iaido ? 'estoca' : 'strike'; SX.slash();
         if (['charge', 'spear', 'rush', 'push', 'grab', 'bash', 'staff', 'claw', 'claws', 'stonepaw', 'fang', 'bite'].includes(kind)) {
           FX.push({ k: 'aire', tipo: kind, x: t0.x, y: t0.y - 18, dir, t: 0, d: .31 });
         }
-        if (kind === 'charge' || kind === 'spear' || kind === 'push' || kind === 'fang') { a.dx = dir * 6; ringFx(t0.x, t0.y - 12, kind === 'push' ? '#8fc0ff' : '#ffb070', 18); } else slashFx(t0.x - dir * 2, t0.y - 18, dir, a.side ? '#b080ff' : kind === 'iai' ? '#ffffff' : '#ffe9a0', tm);
+        if (iaido && movimiento) FX.push({ k: 'iai', x: t0.x, y: t0.y - 20, dir, t: 0, d: .36 });
+        else if (kind === 'charge' || kind === 'spear' || kind === 'push' || kind === 'fang') { a.dx = dir * 6; ringFx(t0.x, t0.y - 12, kind === 'push' ? '#8fc0ff' : '#ffb070', 18); } else slashFx(t0.x - dir * 2, t0.y - 18, dir, a.side ? '#b080ff' : kind === 'iai' ? '#ffffff' : '#ffe9a0', tm);
         for (const t of tg) { hit(a, t, p * (h ? .8 : 1), { tm, bl: t === t0 && bl }); if (tg.length > 1) await sleep(90); }
         const chain = h + 1 < hits && t0.hp > 0;
         await sleep(chain ? 95 : tm || bl ? 165 : 125);

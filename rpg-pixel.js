@@ -321,6 +321,9 @@
     // gesto de vida (como los personajes de taberna que comen, platican y se acomodan): sube la mano o el arma, se inclina y sonríe
     fidget: (i) => ({ bob: [0, 0, -1, -1, -1, -1, 0, 0][i], step: 0, lean: [0, -1, -1, 0, 1, 1, .5, 0][i], armD: [0, -.5, -1, -1.15, -1, -1.15, -.6, 0][i], face: [0, 0, 2, 2, 2, 2, 0, 0][i], sway: i * .785 }),
     run: (i) => { const ph = i / 6 * Math.PI * 2; return { bob: Math.abs(Math.sin(ph)) > .6 ? -1 : 0, step: Math.sin(ph), lean: 2, arm: .4 + Math.sin(ph) * .4, sway: ph }; },
+    envaina: () => ({ bob: 1, lean: -1, arm: .94, face: 4, sheath: true }),
+    amaga: () => ({ bob: 3, lean: -3, arm: .82, step: .4, face: 4, sheath: true }),
+    estoca: () => ({ bob: 1, lean: 3, arm: .24, blade: -.38, step: .7, face: 4 }),
     wind: () => ({ bob: 1, lean: -2, arm: -2.2, blade: -.2, face: 4 }),
     strike: () => ({ bob: 0, lean: 4, arm: .2, blade: .6, step: .6, face: 4 }),
     follow: () => ({ bob: 1, lean: 3, arm: 1.1, blade: .9, step: .8, face: 4 }),
@@ -332,7 +335,8 @@
   const ANIMS = { idle: 8, blink: 1, fidget: 8, run: 6, wind: 1, strike: 1, follow: 1, hurt: 1, cast: 1, win: 2, ko: 1 };
   const SPR = {};
   const sprite = (id, opts = {}) => { if (SPR[id]) return SPR[id]; const fn = C[id]; const out = {}; const glow = opts.glow;
-    for (const [an, n] of Object.entries(ANIMS)) { out[an] = []; for (let i = 0; i < n; i++) { const p = new Px(FW, FH); p.personaje(id === 'jagu' || id === 'hongo'); const q = Object.assign({ an, i, bob: 0, step: 0, lean: 0, face: 0 }, POSES[an](i)); if (id === 'hongo' && an === 'idle') q.squash = q.bob; if (id === 'hongo' && an === 'wind') q.squash = 2; fn(p, q); p.polish(); p.outline([22, 12, 34], .86, glow); const cv = p.canvas();
+    const anims = id === 'kaito' ? { ...ANIMS, envaina: 1, amaga: 1, estoca: 1 } : ANIMS;
+    for (const [an, n] of Object.entries(anims)) { out[an] = []; for (let i = 0; i < n; i++) { const p = new Px(FW, FH); p.personaje(id === 'jagu' || id === 'hongo'); const q = Object.assign({ an, i, bob: 0, step: 0, lean: 0, face: 0 }, POSES[an](i)); if (id === 'hongo' && an === 'idle') q.squash = q.bob; if (id === 'hongo' && an === 'wind') q.squash = 2; fn(p, q); p.polish(); p.outline([22, 12, 34], .86, glow); const cv = p.canvas();
       // silueta blanca para el destello del golpe
       const w = document.createElement('canvas'); w.width = FW; w.height = FH; const g = w.getContext('2d'); g.drawImage(cv, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, FW, FH); out[an].push({ cv, white: w }); } }
     return (SPR[id] = out); };
