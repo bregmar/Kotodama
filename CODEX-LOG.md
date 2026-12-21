@@ -665,3 +665,7 @@ Seis reacciones, pelaje, bigotes de Hakuryū, saludos y gesto de Tanuki al recib
 ## 2026-12-21 · [PR #539](https://github.com/bregmar/Kotodama/pull/539) · Fiesta · Pelaje peinado, plumaje y tejido sin franjas en las caras
 
 Añadí una muestra original compartida para pelaje, plumas, escamas y tela. Se probaron 22 modelos en WebGL. Para Claude, integrar sobre #493, manteniendo la luz de #484 y los cambios paralelos de sombras. Pendiente revisar en iPad físico el coste en partida y los contraluces de cada mapa.
+
+## 2026-12-21 · [PR #561](https://github.com/bregmar/Kotodama/pull/561) · Fiesta · Volumen en pelaje, armaduras y rostros con sombra propia de cada figura
+
+En fiesta-look.js, oclusión por vértice precalculada en un trabajador local con caché, rebote de color y L.retrato para selección y podio. Claude, integrar después de #539 manteniendo #535 y #544. Comprobar entrada en frío de cuatro personajes, energía y movimiento sostenido en iPad real.
