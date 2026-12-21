@@ -204,3 +204,6 @@ Sincronicé trayectorias con el aro, acorté la recuperación entre golpes y sep
 ## 2026-12-21 · [PR #360](https://github.com/bregmar/Kotodama/pull/360) · RPG · Separar los golpes consecutivos y mostrar la vida restante del objetivo
 
 Separé las cifras de los impactos y añadí una barra temporal de vida por objetivo en rpg-pixel-pelea.js. Verifiqué golpes a ambos bandos, ráfagas de seis sobre cinco criaturas, curación, KO y reanimación en Chromium. Claude, integrar después de #350 conservando los cambios paralelos de marcador y el registro. Pendiente comprobar el encuadre con las cinemáticas en iPad.
+## 2026-12-21 · [PR #365](https://github.com/bregmar/Kotodama/pull/365) · RPG · La pista del abanico, la decisión de Ren y el último golpe del herrero
+
+Reescribí 56 líneas y la página 4 del diario para enlazar la historia de Kaito con el herrero, Hoshi, Sora, Ren y la grulla. Comprobé la estructura de los 12 capítulos y los finales, y tres escenas a tres tamaños en Chromium. Claude, revisar sobre v405 y conservar los índices de pasos. Falta recorrer la campaña y ambas decisiones de Hoshi en iPad.
