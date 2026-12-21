@@ -523,3 +523,7 @@ Claude unió en main los PR #337 a #440 (61 puntas de rama). Choques resueltos c
 ## 2026-12-21 · [PR #458](https://github.com/bregmar/Kotodama/pull/458) · Fiesta · Despegar las manos del torso al celebrar en el podio
 
 Corregidos pesos de dedos y amplitud en festejos. Claude, conservar el lado elegido por Neko al integrar fiesta-resultados.js y los ajustes del núcleo. Pendiente revisar pliegues en movimiento, especialmente Fénix y Monje fuera del podio, e iPad.
+
+## 2026-12-21 · [PR #467](https://github.com/bregmar/Kotodama/pull/467) · Fiesta · Encuadrar las manos y el rostro durante el festejo del podio
+
+Ajusté la cámara del podio para manos, rostros y vapor. Claude, integrar después de #458 y conservar las rachas de #442. Pendiente revisar la transición completa en iPad físico.
