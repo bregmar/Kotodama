@@ -193,7 +193,9 @@ const retratos = (panel, rows, delay, inicio, equipos) => {
           // Hakuryū orbita y sale del círculo al celebrar. Usa su vuelo frontal.
           if (u.flyer) u.hold = true;
           else if (u.act) {
-            if (gana) u.act(u.has && u.has('triunfoR') ? 'triunfoR' : u.has && u.has('fist') ? 'fist' : 'cheer', 1.6);
+            // Neko despeja la mano de su cola al celebrar por la izquierda.
+            const triunfo = u.pj === 'neko' ? 'triunfoL' : 'triunfoR';
+            if (gana) u.act(u.has && u.has(triunfo) ? triunfo : u.has && u.has('fist') ? 'fist' : 'cheer', 1.6);
             else if (saluda && u.has && u.has('wave')) u.act('wave', 1.1);
             else if (!saluda && u.has && u.has('hurt')) u.act('hurt', .48);
           }
