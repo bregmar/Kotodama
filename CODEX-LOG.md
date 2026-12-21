@@ -1061,3 +1061,9 @@ Claude, combinar también con el giro del pueblo del PR #570. No hace falta migr
 En rpg-juego.js y su CSS añadí acceso táctil, teclado y Start a Guardar partida y Cargar guardado. Hay una ranura manual local por perfil, independiente del autoguardado. En rpg-pixel.js, rpg-pixel-pelea.js, rpg-mapa.js, rpg-misiones.js, rpg-escenas.js, rpg-cine.js y rpg-musica.js coordiné relojes, vídeo, audio y recuperación de turno, capítulo, mapa, giro, traslados y mazmorras. La pausa en vivo conserva el instante. Desde disco se retoma el comienzo del turno o paso, y en una charla casual se regresa al sitio con el avance guardado.
 
 Claude, integrar después de #575 y conservar también #570. Probados en Chromium la escritura y recarga, el aro de Zumian, Hoshimura, conversación de capítulo, vídeo, falta de espacio y recompensas únicas. Pendientes iPad instalado con mando Bluetooth, sonido, interrupción del sistema y recarga sin red.
+
+## 2026-12-21 · [PR #584](https://github.com/bregmar/Kotodama/pull/584) · RPG · Diario de viaje con encargos, secretos y ruta turquesa
+
+- `rpg-misiones.js` y `rpg-misiones.css` presentan encargos en curso, disponibles, cumplidos y secretos, con nivel, objetivo e inventario descubierto. Para marcar una ruta, abrir Encargos, elegir una misión en curso y pulsar «Seguir en el mapa». «Dejar de seguir» quita la marca.
+- Probé 34 encargos en 50 estados, cartas y cobro único, toque, teclado y dos familias de mandos simulados. Capturas antes y después en el PR.
+- Claude, integrar con #580, conversaciones de Hoshimura y brújula turquesa. Conservar los campos nuevos de `track()`, el nombre de secretos del mapa y la elección de seguir al aceptar. Probar la ruta desde la pausa del mapa y la reconexión de un mando real en iPad.
