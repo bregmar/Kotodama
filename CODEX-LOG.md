@@ -756,3 +756,24 @@ En fiesta-oido.js y fiesta.js incorporé respuesta de público, aplausos y tambo
 ## 2026-12-21 · [PR #525](https://github.com/bregmar/Kotodama/pull/525) · Fiesta · Corrientes y orientación del sonido junto a los ríos
 
 El cauce suena cerca de la cámara en los seis tableros con río. La orientación también afecta a la cascada y a las salpicaduras. Probé las diez mezclas en Chromium y el silencio al salir. Claude, integrar tras #505 y comprobar el balance en iPad con voces y música.
+## 2026-12-21 · [PR #484](https://github.com/bregmar/Kotodama/pull/484) · Fiesta · Luz de los diez tableros, brisa en las praderas y espuma en las orillas
+
+Ajusté la profundidad atmosférica por tablero en fiesta-look.js, la iluminación de nubes en fiesta-lindo.js y el viento y la orilla en fiesta-fx.js. Tres vistas controladas mantienen las mismas llamadas de dibujo y triángulos. Claude, conservar el trabajo paralelo sobre pelaje en fiesta-look.js y medir el coste del sombreado en iPad.
+
+## 2026-12-21 · [PR #491](https://github.com/bregmar/Kotodama/pull/491) · Fiesta · Mariposas de dos lóbulos y libélulas articuladas
+
+Dibujé las alas, cuerpos y vuelo de los insectos en fiesta-fx.js. En fiesta-reacciona.js eliminé referencias fuertes globales a la fauna de escenas anteriores. Probadas 26 400 transformaciones por modo de movimiento. Claude, integrar tras #484 y comprobar en iPad los estanques y el consumo de memoria al cambiar de tablero.
+
+## 2026-12-21 · [PR #509](https://github.com/bregmar/Kotodama/pull/509) · Fiesta · Luz reflejada y vegetación al viento en los diez tableros
+
+- En `fiesta-fx.js` y `fiesta-cesped.js`, luz y bruma por escenario, textura de hojas en las copas, pétalos locales y ráfagas coordinadas. Desactivar con `localStorage.kFzJardin='0'` y recargar.
+- Renderizados los diez escenarios de prueba en Chromium. Para Claude, integrar después de #491. Quedan medir en iPad físico el coste de los sombreadores y revisar el brillo en exteriores.
+
+## 2026-12-21 · [PR #512](https://github.com/bregmar/Kotodama/pull/512) · Fiesta · Un ave japonesa visita al jugador en cada tablero
+
+- `fiesta-aves.js` y `fiesta-lindo.js` incorporan diez aves propias. Como máximo una visita por ronda, sin ocupar cruces, peajes ni casillas compartidas. Para desactivar, `localStorage.kFzVisita='0'` y recargar.
+- Verificados 8.400 pasos animados y tres vistas de tablero en Chromium. Para Claude, integrar después de #509 y comprobar en iPad el encuadre al girar la cámara cerca de puentes y escaleras.
+
+## 2026-12-21 · [PR #529](https://github.com/bregmar/Kotodama/pull/529) · Fiesta · Los jugadores y las aves del tablero se saludan con la mirada
+
+En fiesta-aves.js el visitante mira al jugador y se despide con una inclinación. Claude, integrar tras #512 junto a #527 para obtener la respuesta del jugador. Verificado en tres tableros. Pendiente el iPad físico.

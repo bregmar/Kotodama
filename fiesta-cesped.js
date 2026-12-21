@@ -60,6 +60,8 @@ vec2 cspAbrir(vec3 base){
 `;
 
 // ---------- ruido y color compartidos (sombreador) ----------
+const jardin = localStorage.kFzJardin !== '0';
+const brisa = jardin && localStorage.kFzAire !== '0' && !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
 const NOISE = `
 float cspH(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float cspN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -168,7 +170,11 @@ const shells = (st, mesh, M, L, H) => { const TH = T(); const g0 = mesh.geometry
       vTn = cspTint(w0.xz);
       vZn = vec4(smoothstep(.7, .8, cspN(w0.xz * .11 - 9.1)), mix(.76, 1.35, smoothstep(.25, .8, cspN(w0.xz * .86 + 2.4))), cspN(w0.xz * .09 + 5.) * 9., 1. - smoothstep(12., 40., distance(w0.xyz, cameraPosition)));
       transformed += objectNormal * uH * vLay;
-      float sw = vLay * vLay * .045; transformed.x += sin(uT * 1.7 + w0.x * .45 + w0.z * .3) * sw; transformed.z += cos(uT * 1.3 + w0.x * .3 - w0.z * .4) * sw * .8;`)
+      float sw = vLay * vLay * .045;
+      ${brisa && G.FZ_FX?.brisaJardin ? `vec2 frente = ${G.FZ_FX.brisaJardin('w0.xz', 'uT', '0.')};
+      transformed.xz += frente * sw;
+      vTn *= 1. + vec3(.16,.105,.03) * frente.x * vLay * vZn.w;`
+      : 'transformed.x += sin(uT * 1.7 + w0.x * .45 + w0.z * .3) * sw; transformed.z += cos(uT * 1.3 + w0.x * .3 - w0.z * .4) * sw * .8;'}`)
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
       vWpC = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz;`);
     sh.uniforms.uCspPaso = M.paso;
@@ -221,6 +227,18 @@ const KINDS = [
   [0xff9835, 0x9c421c, 8, .103, .031, .029], [0xffdf42, 0xff7428, 5, .098, .045, .055],
   [0x9465fc, 0xffeba4, 5, .125, .039, .036], [0xff485b, 0x55234b, 4, .114, .064, .059]
 ];
+// Variantes por paisaje. Mantener las seis formas, las mismas instancias
+// y centros contrastados, incluso bajo la luz violeta de los faroles.
+const PETALOS = {
+  sensoji:   [0xff80be,0xfffcf5,0xffae41,0xffe44b,0xd697fb,0xff5177],
+  chureito:  [0xffc2dc,0xfffafa,0xff8135,0xffdf42,0x987aff,0xff485b],
+  katsuoji:  [0xff9270,0xffe8be,0xff8524,0xffcc35,0xe67181,0xf83930],
+  kinkakuji: [0xff7a84,0xfff5c2,0xff9929,0xffdf42,0xffb056,0xff5257],
+  ginkakuji: [0xe69fef,0xf4fcff,0x63dfff,0xffde76,0x8668fb,0xe781bf],
+  yasaka:    [0xff729f,0xffe6df,0xff7d31,0xffd44e,0xbb70f9,0xff4355],
+  nara:      [0xff99da,0xffffdd,0xffae4c,0xe6f65c,0x65a9ff,0xff7991],
+  kasuga:    [0xff878b,0xffefd6,0xff994b,0xffd855,0xb997ff,0xff5660]
+};
 const flowerGeo = ([pet, cen, count, len, width, lift], h) => {
   const TH = T(), P = [], C = [], I = [], o = new TH.Object3D();
   const put = (geo, y, scale, color) => {
@@ -313,8 +331,9 @@ const flowers = (st, S, M, grounds, B, n) => { const TH = T(); const FX = G.FZ_F
   brush.fillStyle = shade; brush.fillRect(0, 0, 32, 32);
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   const meshes = [];
+  const petalos = jardin && PETALOS[G.FZ_BOARDS?.[S.bi]?.id];
   KINDS.forEach((kind, k) => { const L = per[k]; if (!L.length) return;
-    const geo = flowerGeo(kind, .238 + k % 3 * .026);
+    const geo = flowerGeo(petalos ? [petalos[k], ...kind.slice(1)] : kind, .238 + k % 3 * .026);
     const m = new TH.MeshStandardMaterial({ vertexColors: true, roughness: .75, side: TH.DoubleSide }); if (FX && FX.wind) FX.wind(m, .3, 'csp-flor');
     const im = new TH.InstancedMesh(geo, m, L.length), o = new TH.Object3D(), col = new TH.Color();
     im.count = 0;

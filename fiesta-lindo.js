@@ -134,16 +134,26 @@ LI.fur = (mesh) => { const m = mesh.material; if (!m || m.userData.lindo) return
   const k0 = m.customProgramCacheKey; m.customProgramCacheKey = () => (k0 ? k0.call(m) : '') + 'lindoFur'; m.needsUpdate = true; };
 
 // ---------- nubes de algodón ----------
-const cloudGeo = (seed) => { const TH = T(), P = [], N = [], C = []; const n = 6 + (seed % 4);
+const cloudGeo = (seed, luz) => { const TH = T(), P = [], N = [], C = []; const n = 6 + (seed % 4);
   for (let k = 0; k < n; k++) { const t = k / (n - 1) - .5, r = (1.1 - Math.abs(t) * 1.1) * rnd(2.4, 3.4) + 1.2, g = new TH.IcosahedronGeometry(r, 2), ox = t * 10 + rnd(-.8, .8), oy = r * .35 + rnd(-.3, .4), oz = rnd(-1.6, 1.6);
     const pa = g.attributes.position, na = g.attributes.normal; for (let i = 0; i < pa.count; i++) { const y = pa.getY(i); if (y < -r * .25) pa.setY(i, -r * .25 + (y + r * .25) * .25); // base plana
-      P.push(pa.getX(i) + ox, pa.getY(i) + oy, pa.getZ(i) + oz); N.push(na.getX(i), na.getY(i), na.getZ(i)); const sh = .78 + .22 * Math.max(0, Math.min(1, (pa.getY(i) + r * .3) / (r * 1.1))); C.push(sh * .96, sh * .98, sh * 1.04); } g.dispose(); }
+      P.push(pa.getX(i) + ox, pa.getY(i) + oy, pa.getZ(i) + oz); N.push(na.getX(i), na.getY(i), na.getZ(i)); const sh = .78 + .22 * Math.max(0, Math.min(1, (pa.getY(i) + r * .3) / (r * 1.1))); if (luz) {
+        // Base azul lavanda, corona iluminada y rebote de sol al atardecer.
+        const t = (sh - .78) / .22;
+        C.push(.41 + t * .72, .55 + t * luz[0], .81 + t * luz[1]);
+      } else C.push(sh * .96, sh * .98, sh * 1.04); } g.dispose(); }
   const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new TH.Float32BufferAttribute(N, 3)); g.setAttribute('color', new TH.Float32BufferAttribute(C, 3)); return g; };
 LI.clouds = (st, S) => { const TH = T(), s = st.s, grp = new TH.Group(); grp.name = 'fz-nubes';
-  const mat = new TH.MeshStandardMaterial({ vertexColors: true, roughness: 1, emissive: 0xffffff, emissiveIntensity: .42, fog: false });
+  const id = s.userData.paisaje;
+  const luz = id && (id === 'yasaka' || id === 'katsuoji' ? [.34, -.13] : [.53, .19]);
+  const mat = new TH.MeshStandardMaterial({ vertexColors: true, roughness: 1, emissive: 0xffffff, emissiveIntensity: luz ? .17 : .42, fog: false });
   const pts = S.pts || [], cx = pts.length ? pts.reduce((a, p) => a + p.x, 0) / pts.length : 0, cz = pts.length ? pts.reduce((a, p) => a + p.z, 0) / pts.length : 0;
-  const n = 11; for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + rnd(-.2, .2), R = rnd(78, 120), m = new TH.Mesh(cloudGeo(k), mat); m.position.set(Math.cos(a) * R, rnd(16, 34), Math.sin(a) * R); m.rotation.y = -a + Math.PI / 2 + rnd(-.4, .4); m.scale.setScalar(rnd(1, 1.6)); m.castShadow = false; m.receiveShadow = false; grp.add(m); }
-  grp.position.set(cx, 0, cz); s.add(grp); st.upd.push((t) => { grp.rotation.y = t * .004; }); return grp; };
+  const n = 11; for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + rnd(-.2, .2), R = rnd(78, 120), m = new TH.Mesh(cloudGeo(k, luz), mat); m.position.set(Math.cos(a) * R, rnd(16, 34), Math.sin(a) * R); m.rotation.y = -a + Math.PI / 2 + rnd(-.4, .4); m.scale.setScalar(rnd(1, 1.6)); m.castShadow = false; m.receiveShadow = false; grp.add(m); }
+  grp.position.set(cx, 0, cz); s.add(grp);
+  if (!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
+    st.upd.push(t => { grp.rotation.y = t * .004; });
+  }
+  return grp; };
 
 
 // ---------- lo que tapa la cámara se esconde (árboles, puestos, techos chicos) ----------
@@ -218,7 +228,10 @@ const snowFinish = (st, S) => {
 // ---------- después de armar cada tablero ----------
 const lum = (c) => .2126 * c.r + .7152 * c.g + .0722 * c.b;
 LI.board = (st, S) => { if (off()) return; const TH = T(), s = st.s;
-  if (G.FZ_BOARDS?.[S.bi]?.id === 'zojoji') snowFinish(st, S);
+  const id = G.FZ_BOARDS?.[S.bi]?.id;
+  if (localStorage.kFzAire !== '0') s.userData.paisaje = id;
+  try { G.FZ_AVES?.visita?.(st, S, id); } catch (e) { console.warn('Visita del tablero', e); }
+  if (id === 'zojoji') snowFinish(st, S);
   try { s.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.name === 'fz-borduras' || !o.material || o.material.map || !o.material.vertexColors || !o.geometry) return; o.geometry.computeBoundingSphere && o.geometry.computeBoundingSphere(); const bs = o.geometry.boundingSphere; if (bs && bs.radius * (o.scale.x || 1) > 22) LI.fur(o); }); } catch (e) { console.warn('lindo fur', e); }
   const night = s.fog && s.fog.color && lum(s.fog.color) < .28; S.lindoNight = night;
   try { if (!night) LI.clouds(st, S); } catch (e) { console.warn('lindo nubes', e); }

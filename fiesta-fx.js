@@ -93,12 +93,41 @@ const boardShadow = (st, sun, sp) => {
   };
   scroll(); st.upd.push(scroll);
 };
+// Rebote de color en la cara en sombra y velo de fondo. Cada paleta
+// conserva la temperatura de la luz principal del tablero.
+const reflejos = {
+  sensoji:   [0xffb79a, 0xffdfcc, 28],
+  chureito:  [0xcaaeff, 0xbdeaff, 23],
+  katsuoji:  [0xff9a43, 0xffc09a, 31],
+  kinkakuji: [0xffda73, 0xb9f9eb, 21],
+  ginkakuji: [0x8fd4de, 0xc4dbff, 25],
+  yasaka:    [0xff9763, 0xfba1bf, 18],
+  nara:      [0xcfff83, 0xefffda, 33],
+  shibuya:   [0xee72ff, 0x574797, 19],
+  kasuga:    [0xfda166, 0x553859, 36],
+  zojoji:    [0x83defb, 0x8cbbfe, 27]
+};
+const matiz = (st, S, fill) => {
+  const s = st.s, tono = reflejos[G.FZ_BOARDS?.[S.bi]?.id];
+  if (!jardin || !tono) return;
+  const TH = T(), base = fill.intensity;
+  fill.color.lerp(new TH.Color(tono[0]), .42);
+  if (s.fog) s.fog.color.lerp(new TH.Color(tono[1]), .13);
+  if (!brisa) return;
+  let fase = 0;
+  st.upd.push((t, dt) => {
+    if (st.s !== s || !dt || G.FZ_CURM) return;
+    fase += Math.min(.05, dt) * 2 * Math.PI / tono[2];
+    fill.intensity = base * (1 + .085 * Math.sin(fase) + .028 * Math.sin(fase * 2.4));
+  });
+};
 FX.mood = (st, S, o) => { const TH = T(), s = st.s; tick(st);
   const air = localStorage.kFzCielo !== '0', day = air && (o.sunI || 2.4) > 1.5;
   s.traverse(l => { if (l.isHemisphereLight) { l.color.set(o.hemi[0]); l.groundColor.set(o.hemi[1]); l.intensity = o.hemiI || 1.1; } });
   const sun = s.userData.sun; if (sun) { s.userData.sun = null; sun.color.set(o.sun); sun.intensity = o.sunI || 2.4; sun.shadow.bias = -.0004; sun.shadow.normalBias = .02; const sp = o.sunPos || [12, 24, 10]; if (air) boardShadow(st, sun, sp); else st.upd.push(() => { sun.position.set(st.camAt.x + sp[0], sp[1], st.camAt.z + sp[2]); sun.target.position.copy(st.camAt); }); }
   const fill = new TH.DirectionalLight(o.fill || 0x9fc8ff, o.fillI || .55); fill.position.set(-20, 14, -18); s.add(fill);
   if (o.fog) { s.fog.color.set(o.fog[0]); s.fog.near = o.fog[1]; s.fog.far = o.fog[2]; }
+  matiz(st, S, fill);
   if (day && o.fog) {
     // Bruma detrás del foco. La vista general conserva la legibilidad de las casillas.
     const start = o.fog[1], end = o.fog[2];
@@ -127,15 +156,83 @@ FX.vignette = (st, grade) => { const h = st.host; if (!h || h.querySelector('.fz
 
 // ---------- viento: pasto, hojas y banderas se mecen ----------
 const MATS = {};
-FX.wind = (mat, k = .06, key = 'w') => { tick({ upd: { push: () => {} }, _fxT: 1 }); const PL = FX.PL = FX.PL || { value: new Float32Array([0, -99, 0, 0, 0, -99, 0, 0, 0, -99, 0, 0, 0, -99, 0, 0]) }; mat.onBeforeCompile = (sh) => { sh.uniforms.uT = FX.T; sh.uniforms.uPl = PL; sh.vertexShader = 'uniform float uT;\nuniform vec4 uPl[4];\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+// Todas las matas de una zona reciben la ráfaga en el mismo eje del
+// mundo. La orientación aleatoria de las instancias no debe invertirla.
+const brisa = localStorage.kFzAire !== '0' && !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+// Una única acuarela repetible por tablero. Semilla propia para que la
+// ornamentación no altere las tiradas ni la distribución de la partida.
+let follaje;
+const hojas = () => {
+  if (follaje) return follaje;
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  if (!g) return null;
+  let seed = 1287;
+  const rnd = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296;
+  g.fillStyle = '#808080'; g.fillRect(0, 0, 256, 256);
+  // Pares de hojas lanceoladas, una cara en sombra y otra a contraluz.
+  for (let i = 0; i < 87; i++) {
+    const x = 256 * rnd(), y = 256 * rnd(), a = rnd() * 6.28, s = .65 + rnd() * .7;
+    for (const dx of [-256, 0, 256]) for (const dy of [-256, 0, 256]) {
+      if (x + dx < -31 || x + dx > 287 || y + dy < -31 || y + dy > 287) continue;
+      for (const side of [-1, 1]) {
+        g.save(); g.translate(x + dx, y + dy); g.rotate(a + side * .63);
+        g.scale(s * (side > 0 ? 1 : .82), s);
+        g.fillStyle = '#545454';
+        g.beginPath(); g.moveTo(0, 2); g.quadraticCurveTo(11, 13, 20, 0);
+        g.quadraticCurveTo(6, -8, 0, 2); g.fill();
+        g.fillStyle = side === 1 ? '#ededed' : '#bebebe';
+        g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(7, -13, 20, -2);
+        g.quadraticCurveTo(11, -3, 0, 0); g.fill();
+        g.restore();
+      }
+    }
+  }
+  follaje = new (T().CanvasTexture)(c);
+  follaje.wrapS = follaje.wrapT = 1000;
+  return follaje;
+};
+const jardin = localStorage.kFzJardin !== '0';
+// Mismo frente para la alfombra, los tallos y los árboles. Las puntas
+// altas responden con retraso, el pie del tronco queda anclado.
+FX.brisaJardin = (p, tiempo, fase) => `vec2(
+  sin(${tiempo} * 1.74 + dot(${p}, vec2(.42, .31)) - ${fase}),
+  .65 * cos(${tiempo} * 1.31 + dot(${p}, vec2(.27, -.35)) - ${fase})
+) * (.64 + .36 * sin(${tiempo} * .66 + dot(${p}, vec2(.13, .09))))`;
+const copa = (sh, mapa) => {
+  sh.uniforms.uHojas = { value: mapa };
+  // Tres proyecciones en reposo. Mezclarlas por normal evita estirar
+  // las hojitas en los costados y que patinen durante una ráfaga.
+  const vary = 'varying vec4 vCopa; varying vec3 vPeso;\n';
+  sh.vertexShader = vary + sh.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+    vCopa = vec4(position * .74, smoothstep(.92, 1.52, position.y) *
+      (1. - smoothstep(8., 24., distance(wpW.xyz, cameraPosition))));
+    vPeso = normal * normal;`);
+  sh.fragmentShader = 'uniform sampler2D uHojas;\n' + vary + sh.fragmentShader
+    .replace('#include <color_fragment>', `#include <color_fragment>
+      vec3 papel = vec3(texture2D(uHojas, vCopa.yz).r,
+                        texture2D(uHojas, vCopa.xz).r,
+                        texture2D(uHojas, vCopa.xy).r);
+      float hoja = dot(papel - .53, vPeso) * vCopa.w;
+      diffuseColor.rgb *= 1. + hoja * vec3(.82,.62,.55);
+      diffuseColor.rgb += max(hoja, 0.) * vec3(.104,.072,.028);`);
+};
+FX.wind = (mat, k = .06, key = 'w') => { tick({ upd: { push: () => {} }, _fxT: 1 }); const PL = FX.PL = FX.PL || { value: new Float32Array([0, -99, 0, 0, 0, -99, 0, 0, 0, -99, 0, 0, 0, -99, 0, 0]) };
+  const arbol = /^(sakura|tree)/.test(key), jardinActivo = jardin && brisa;
+  // Propiedad directa para que texOf la libere junto a los demás mapas.
+  if (arbol && jardin) mat.kHojas = hojas();
+  mat.onBeforeCompile = (sh) => { sh.uniforms.uT = FX.T; sh.uniforms.uPl = PL; sh.vertexShader = 'uniform float uT;\nuniform vec4 uPl[4];\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
     vec4 wpW = modelMatrix * vec4(position, 1.0);
     #ifdef USE_INSTANCING
       wpW = modelMatrix * instanceMatrix * vec4(position, 1.0);
     #endif
     float hW = max(0.0, position.y) * ${k.toFixed(3)};
-    float gust = .6 + .4 * sin(uT * .7 + wpW.x * .05);
-    transformed.x += sin(uT * 1.9 + wpW.x * .35 + wpW.z * .25) * hW * gust;
-    transformed.z += cos(uT * 1.5 + wpW.x * .22 - wpW.z * .31) * hW * .7 * gust;
+    ${jardinActivo ? `float desfase = ${arbol ? 'hW * 3.2' : '0.'};
+    vec2 viento = ${FX.brisaJardin('wpW.xz', 'uT', 'desfase')} * hW;
+    ${arbol ? 'viento *= smoothstep(.08, 1.5, position.y);' : ''}` :
+    `float gust = .6 + .4 * sin(uT * .7 + wpW.x * .05);
+    vec2 viento = vec2(sin(uT * 1.9 + wpW.x * .35 + wpW.z * .25), .7 * cos(uT * 1.5 + wpW.x * .22 - wpW.z * .31)) * hW * gust;`}
     // los personajes que pasan doblan el pasto y los arbustos (solo la parte baja, cerca del suelo del personaje)
     #ifdef USE_INSTANCING
       mat3 mP = mat3(modelMatrix * instanceMatrix);
@@ -143,12 +240,19 @@ FX.wind = (mat, k = .06, key = 'w') => { tick({ upd: { push: () => {} }, _fxT: 1
       mat3 mP = mat3(modelMatrix);
     #endif
     vec3 pW = vec3(0.0);
+    ${brisa ? `#ifdef USE_INSTANCING
+      pW.xz = viento * length(mP[1]);
+    #else
+      transformed.xz += viento;
+    #endif` : 'transformed.xz += viento;'}
     for (int i = 0; i < 4; i++) { vec4 P = uPl[i]; vec2 dv = wpW.xz - P.xz; float d = length(dv); float f = (1.0 - smoothstep(.2, 1.35, d)) * P.w * (1.0 - smoothstep(.5, 1.5, wpW.y - P.y)) * step(-0.5, wpW.y - P.y);
       float hh = clamp((mP * vec3(0.0, max(0.0, position.y), 0.0)).y, 0.0, .9); pW.xz += dv / max(d, .05) * f * hh * .55; pW.y -= f * hh * .45; }
-    transformed += inverse(mP) * pW;`); }; mat.customProgramCacheKey = () => 'wind' + key + k; return mat; };
+    transformed += inverse(mP) * pW;`);
+    if (mat.kHojas) copa(sh, mat.kHojas);
+  }; mat.customProgramCacheKey = () => 'wind' + key + k + (mat.kHojas ? 'hojas' : ''); return mat; };
 // material compartido con colores por vértice (para árboles y piezas juntadas), opcionalmente con viento
 FX.vmat = (key, opt = {}, wind) => { const id = key + (wind || 0); if (MATS[id]) return MATS[id]; const m = new (T().MeshStandardMaterial)(Object.assign({ color: 0xffffff, vertexColors: true, roughness: .8 }, opt)); if (wind) FX.wind(m, wind, id); return MATS[id] = m; };
-FX.reset = () => { for (const k in MATS) delete MATS[k]; };
+FX.reset = () => { follaje = null; for (const k in MATS) delete MATS[k]; };
 
 // ---------- pasto denso (instanciado) ----------
 // spots: función (i) => [x, y, z] o null; n instancias; cols: colores
@@ -209,7 +313,15 @@ FX.water = (o = {}, cielo = o.cielo) => { const TH = T(); const U = { uT: FX.T, 
           col += vec3(1.0, .96, .85) * sp;
         #endif
         float f = uFoam * smoothstep(.885, .915, vE) * (1.0 - smoothstep(.935, .97, vE)) * (.5 + .5 * sin(uT*2.2 + p.x*2.7 + p.y*1.9));
-        col = mix(col, vec3(1.0), f * .55);
+        ${brisa && localStorage.kFzAgua !== '0' ? `
+        // Avance y retirada irregulares en la orilla. La segunda línea de
+        // espuma se disuelve antes de llegar al borde de la primera.
+        float fase = .5 + .5 * cau;
+        float borde = vE + .041 * sin(uT * 1.22 + fase * 1.9 + p.x * .68 - p.y * .58);
+        float ola = 1. - smoothstep(.015, .064, abs(borde - .916));
+        float rastro = 1. - smoothstep(.0, .041, abs(borde - .81));
+        f = uFoam * (.69 * ola + .55 * rastro * fase) + .31 * f;
+        col = mix(col, vec3(.87, .99, 1.), f * .68);` : 'col = mix(col, vec3(1.0), f * .55);'}
         gl_FragColor = vec4(pow(col, vec3(1.0/2.2)), uOp + f * .2 + fr * .1); }` }); };
 // estanque en forma de mancha (pts = borde [[x,z]...]) con el atributo de orilla
 FX.pondGeo = (cx, cz, rim) => { const TH = T(), pos = [cx, 0, cz], e = [0], idx = []; const n = rim.length, ring = 3;
@@ -233,16 +345,147 @@ FX.birds = (st, n, cx, cz, R, y, col = 0x2a2a33) => { const TH = T(); const wm =
     const wings = [-1, 1].map(sd => { const w = new TH.Group(); const m = new TH.Mesh(new TH.PlaneGeometry(.55, .22), wm); m.rotation.x = -Math.PI / 2; m.position.x = sd * .3; w.add(m); b.add(w); return [w, sd]; });
     st.s.add(b); const ph = rnd(0, 6.28), r = R * rnd(.6, 1.1), sp = rnd(.12, .2), hy = y + rnd(-2, 2), fl = rnd(9, 13);
     st.upd.push((t) => { const a = ph + t * sp; b.position.set(cx + Math.cos(a) * r, hy + Math.sin(t * .6 + ph) * .8, cz + Math.sin(a) * r * .75); b.rotation.y = -a; b.rotation.z = -.25; wings.forEach(([w, sd]) => { w.rotation.z = sd * Math.sin(t * fl + ph) * .7; }); }); } };
-// mariposas que revolotean cerca del suelo
-FX.butterflies = (st, n, spot, cols = [0xffd23a, 0xff8ab0, 0xffffff, 0x7fd6ff, 0xff9a2a]) => { const TH = T();
-  for (let k = 0; k < n; k++) { const p = spot(k); if (!p) continue; const c = pick(cols), m = M(c, { side: 2, emissive: c, emissiveIntensity: .15 }), b = new TH.Group();
-    const wings = [-1, 1].map(sd => { const w = new TH.Group(); const q = new TH.Mesh(new TH.CircleGeometry(.13, 8), m); q.rotation.x = -Math.PI / 2; q.position.x = sd * .12; q.scale.set(1, 1.3, 1); w.add(q); b.add(w); return [w, sd]; });
-    st.s.add(b); const ph = rnd(0, 6.28); st.upd.push((t) => { const a = t * .4 + ph; b.position.set(p[0] + Math.sin(a * 1.3) * 1.8, p[1] + .7 + Math.abs(Math.sin(t * 2.2 + ph)) * .5, p[2] + Math.cos(a) * 1.4); b.rotation.y = a * 1.3; wings.forEach(([w, sd]) => { w.rotation.z = sd * (.2 + Math.abs(Math.sin(t * 14 + ph)) * (b.userData.scare ? 1.6 : 1.1)); }); if (b.userData.off) b.position.add(b.userData.off); }); (FX._bf = FX._bf || []).push(b); } };
-// libélulas sobre el agua
-FX.dragonflies = (st, n, cx, cz, r, y) => { const TH = T(); const wm = new TH.MeshBasicMaterial({ color: 0xcfefff, transparent: true, opacity: .55, side: 2 });
-  for (let k = 0; k < n; k++) { const b = new TH.Group(); const body = new TH.Mesh(new TH.CylinderGeometry(.025, .02, .42, 5), M(pick([0x2f8fd8, 0xd84a2a, 0x3fae4a]), { metalness: .3 })); body.rotation.x = Math.PI / 2; b.add(body);
-    [-.06, .06].forEach(z => [-1, 1].forEach(sd => { const w = new TH.Mesh(new TH.PlaneGeometry(.32, .07), wm); w.rotation.x = -Math.PI / 2; w.position.set(sd * .17, .02, z); b.add(w); }));
-    st.s.add(b); const ph = rnd(0, 6.28); let tx = cx, tz = cz, nx = 0; st.upd.push((t) => { if (t > nx) { nx = t + rnd(.8, 2.2); tx = cx + rnd(-r, r); tz = cz + rnd(-r, r) * .7; } b.position.x += (tx - b.position.x) * .04; b.position.z += (tz - b.position.z) * .04; b.position.y = y + .5 + Math.sin(t * 3 + ph) * .12; b.rotation.y = Math.atan2(tx - b.position.x, tz - b.position.z); }); } };
+// Dos lóbulos, venas y manchas claras. Una textura compartida por bandada.
+const ala = () => tex(128, 160, g => {
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(0, 71);
+  g.bezierCurveTo(20, 53, 91, -6, 116, 8);
+  g.bezierCurveTo(139, 21, 109, 74, 85, 85);
+  g.bezierCurveTo(123, 107, 83, 166, 54, 154);
+  g.bezierCurveTo(17, 143, 7, 103, 0, 88);
+  g.closePath();
+  const luz = g.createLinearGradient(0, 75, 113, 38);
+  luz.addColorStop(0, '#6c566f');
+  luz.addColorStop(.61, '#ffffff');
+  luz.addColorStop(1, '#afadcc');
+  g.fillStyle = luz;
+  g.fill();
+  g.clip();
+  g.lineWidth = 19;
+  g.strokeStyle = '#31243f';
+  g.stroke();
+  g.lineWidth = 3;
+  g.strokeStyle = '#473954a0';
+  for (const [x,z] of [[94,13],[115,41],[106,66],[89,85],[87,125],[48,147]]) {
+    g.beginPath(); g.moveTo(3,82); g.quadraticCurveTo(40,76,x,z); g.stroke();
+  }
+  for (const [x,z,r] of [[113,19,4],[115,33,3],[111,48,4],[103,62,3],[69,121,12],[43,139,3],[57,146,4]]) {
+    g.beginPath(); g.arc(x,z,r,0,2*Math.PI); g.fillStyle = r > 6 ? '#452343' : '#ffffff'; g.fill();
+  }
+  g.beginPath(); g.arc(71,119,6,0,2*Math.PI); g.fillStyle = '#fffacb'; g.fill();
+});
+const suave = x => x*x*(3-2*x);
+const quieto = () => window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+FX.butterflies = (st, n, spot, cols = [0xffd23a, 0xff8ab0, 0xffffff, 0x7fd6ff, 0xff9a2a]) => {
+  const TH = T(), calma = quieto();
+  let mapa, geo;
+  for (let k = 0; k < n; k++) {
+    const p = spot(k); if (!p) continue;
+    if (!geo) { mapa = ala(); geo = new TH.PlaneGeometry(.29, .39); }
+    const c = pick(cols), b = new TH.Group(), ph = rnd(0, 6.28);
+    const m = M(c, { side: TH.DoubleSide, map: mapa, alphaTest: .46, emissive: c, emissiveIntensity: .09 });
+    const wings = [-1,1].map(sd => {
+      const w = new TH.Group(), q = new TH.Mesh(geo,m);
+      q.rotation.x = -Math.PI / 2;
+      q.position.x = .14; w.scale.x = sd;
+      w.add(q); b.add(w); return w;
+    });
+    b.userData.mariposa = true;
+    st.s.add(b);
+    let susto = 0;
+    st.upd.push((t, dt = 1/60) => {
+      const a = (calma ? 0 : t*.4) + ph;
+      susto += ((b.userData.scare && !calma ? 1 : 0) - susto) * (1 - Math.exp(-dt*7));
+      // Alternar tramos de aleteo y planeo con un ciclo lento de altura.
+      const vuelo = calma ? 0 : .5 + .5*Math.sin(t*2.2 + ph);
+      b.position.set(p[0] + Math.sin(a*1.3)*1.8, p[1] + .71 + vuelo*.46, p[2] + Math.cos(a)*1.4);
+      if (!calma && b.userData.off) b.position.add(b.userData.off);
+      b.rotation.y = Math.atan2(-2.34*Math.cos(a*1.3), 1.4*Math.sin(a));
+      const latido = .5 + .5*Math.sin(t*22 + ph);
+      const giro = calma ? .32 : .1 + (.61 + .35*vuelo + .3*susto)*latido;
+      wings[0].rotation.z = -giro;
+      wings[1].rotation.z = giro;
+    });
+  }
+};
+
+// Abdomen anillado, tórax y cabeza con ojos. Toda la libélula comparte
+// una malla de colores por vértice, salvo las dos alas articuladas.
+const cuerpoLibelula = (TH, tinte) => {
+  const pos = [], col = [], norm = [], idx = [];
+  const esfera = new TH.SphereGeometry(1, 8, 5);
+  const {position: p, normal: n} = esfera.attributes;
+  const elipse = (x,y,z,rx,ry,rz,tono) => {
+    const j = pos.length / 3, c = new TH.Color(tono);
+    for (let i = 0; i < p.count; i++) {
+      pos.push(x+p.getX(i)*rx, y+p.getY(i)*ry, z+p.getZ(i)*rz);
+      col.push(c.r,c.g,c.b);
+      const a = n.getX(i)/rx, b = n.getY(i)/ry, d = n.getZ(i)/rz;
+      const l = Math.hypot(a,b,d);
+      norm.push(a/l,b/l,d/l);
+    }
+    for (const i of esfera.index.array) idx.push(j+i);
+  };
+  elipse(0,0,-.12,.021,.021,.17,0x263858);
+  for (let i = 0; i < 4; i++) elipse(0,0,-.07-i*.057,.024,.024,.032,tinte);
+  elipse(0,0,.04,.047,.046,.105,tinte);
+  elipse(0,.01,.149,.059,.045,.048,0x163d53);
+  for (const sd of [-1,1]) {
+    elipse(.044*sd,.021,.158,.032,.036,.036,0x18304e);
+    elipse(.044*sd,.051,.165,.012,.009,.011,0xffffff);
+  }
+  esfera.dispose();
+  const g = new TH.BufferGeometry();
+  g.setAttribute('position',new TH.Float32BufferAttribute(pos,3));
+  g.setAttribute('normal',new TH.Float32BufferAttribute(norm,3));
+  g.setAttribute('color',new TH.Float32BufferAttribute(col,3));
+  g.setIndex(idx);
+  return g;
+};
+// Libélulas. Las cuatro alas comparten una sola geometría por estanque.
+FX.dragonflies = (st, n, cx, cz, r, y) => {
+  const TH = T(), calma = quieto();
+  const wm = new TH.MeshBasicMaterial({ color: 0xd5faff, transparent: true, opacity: .66, side: TH.DoubleSide, depthWrite: false });
+  const alaG = new TH.BufferGeometry(), v = [];
+  for (const sd of [-1,1]) {
+    const a = [0,0,sd*.046], b = [.32,0,sd*.073], c = [.34,0,sd*.11], d = [.25,0,sd*.14];
+    v.push(...a,...b,...c,...a,...c,...d,...a,...d,.013,0,sd*.093);
+  }
+  alaG.setAttribute('position', new TH.Float32BufferAttribute(v,3));
+  const cuerpos = new Map(), bm = M(0xffffff,{vertexColors:true,metalness:.18});
+  for (let k = 0; k < n; k++) {
+    const b = new TH.Group(), c = pick([0x2f8fd8,0xd84a2a,0x3fae4a]);
+    if (!cuerpos.has(c)) cuerpos.set(c,cuerpoLibelula(TH,c));
+    b.add(new TH.Mesh(cuerpos.get(c),bm));
+    const wings = [-1,1].map(sd => {
+      const w = new TH.Mesh(alaG,wm); w.scale.x = sd; w.position.y = .024; b.add(w); return w;
+    });
+    st.s.add(b);
+    const ph = (k+.5)*Math.PI*2/n;
+    let x = cx + .55*r*Math.cos(ph), z = cz + .49*r*Math.sin(ph), tx = x, tz = z;
+    let inicio = -1, fin = 0, salida = k*.32;
+    st.upd.push((t, dt = 1/60) => {
+      if (t >= salida && !calma) {
+        x = tx; z = tz;
+        const ang = rnd(0,Math.PI*2), radio = rnd(.28,.87)*r;
+        tx = cx + Math.cos(ang)*radio; tz = cz + Math.sin(ang)*radio*.7;
+        inicio = t; fin = inicio + .42 + Math.hypot(tx-x,tz-z)*.084;
+        salida = fin + rnd(.4,1.6);
+      }
+      const progreso = suave(Math.max(0,Math.min(1,(t-inicio)/(fin-inicio))));
+      const impulso = 4*progreso*(1-progreso);
+      const altura = calma ? .5 : .5 + .08*Math.sin(t*3+ph) + .21*impulso;
+      b.position.set(x+(tx-x)*progreso, y+altura, z+(tz-z)*progreso);
+      const giro = Math.atan2(tx-x,tz-z) - b.rotation.y;
+      b.rotation.y += Math.atan2(Math.sin(giro), Math.cos(giro))*(1-Math.exp(-dt*12));
+      b.rotation.x = .19*impulso;
+      const ang = calma ? .18 : .12 + .34*Math.sin(t*36 + ph);
+      wings[0].rotation.z = -ang;
+      wings[1].rotation.z = ang;
+    });
+  }
+};
 // luciérnagas / motas de luz (un solo dibujo)
 FX.fireflies = (st, n, area, y0, y1, col = 0xfff2a0) => { const TH = T(), pos = new Float32Array(n * 3), P = [];
   for (let k = 0; k < n; k++) P.push([rnd(area[0], area[1]), rnd(y0, y1), rnd(area[2], area[3]), rnd(0, 6.28)]);
