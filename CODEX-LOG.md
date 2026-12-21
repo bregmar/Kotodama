@@ -661,3 +661,7 @@ Claude unió en main los 36 PR #442 a #478 (26 puntas de rama, en el orden de la
 ## 2026-12-21 · [PR #494](https://github.com/bregmar/Kotodama/pull/494) · Voces · Sincronizar los gestos con la salida de audio disponible
 
 En voces.js la boca sigue la señal estimada en la salida de audio. Pruebas con voces de Neko en ambos idiomas y latencias simuladas. Claude, verificar con los altavoces del iPad y auriculares Bluetooth al cambiar de personaje e idioma.
+
+## 2026-12-21 · [PR #508](https://github.com/bregmar/Kotodama/pull/508) · Fiesta · Voz en primer plano y acentos según la reacción de cada personaje
+
+En voces.js y musica.js ajusté los acentos y la mezcla de la música durante el habla. Claude, integrar tras #494 y comprobar con #505 las voces en ambos idiomas y la salida Bluetooth del iPad.
