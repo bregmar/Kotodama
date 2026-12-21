@@ -32,7 +32,7 @@
     'g:sensu': ['Dobla y termina más abanicos que nadie.', 'Mira la flecha que sale arriba de tu mesa.', 'Pulsa {LR} del mismo lado que la flecha.', 'Con 6 dobleces bien, tu abanico se abre.'],
     'g:kendama': ['Atrapa la bola en las copas y suma más puntos.', 'La línea punteada enseña dónde caería la bola.', 'Pulsa {A} cuando la punta de la línea llegue a la copa verde.', 'Copa grande 1, copa chica 2 y la punta 3.'],
     'g:hanabi': ['Cuenta los fuegos artificiales de tu color.', 'Mira y cuenta solo los de TU color (plateados y morados no cuentan).', 'Al final, elige el número con {LR} (menos y más).', 'Pulsa {A} para decir «Listo».'],
-    'g:shinkansen': ['Deja el tren justo en la zona dorada de tu vía. Son 3 trenes.', 'Mantén {A} para frenar.', 'Suelta {A} para seguir rodando.', '¡Ojo con el reloj!'],
+    'g:shinkansen': ['Deja el tren justo en la zona dorada de tu vía. Son 3 trenes.', 'Mira cómo avanza la aguja hacia el centro.', 'Pulsa {A} una vez al ver ¡FRENA! El tren se detendrá solo.', 'Apunta al centro dorado. El último tren da puntos dobles.'],
     'g:yukidaruma': ['Haz el muñeco de nieve más grande.', 'Rueda tu bola con {P} por los montones de nieve para que crezca.', 'Aléjate de las fogatas: derriten tu bola.'],
     'g:tako': ['Sube tu cometa más alto que todos.', 'Mueve tu cometa con {LR}.', 'Quédate dentro de la franja de viento dorado: ahí sube; fuera, baja.'],
     'g:onsen': ['Aguanta en el agua caliente sin que te hierva. Son 3 rondas.', 'Cada segundo dentro te da puntos.', 'Pulsa {A} para salir antes de que hierva.', 'Mira las burbujas y el vapor para adivinar.'],

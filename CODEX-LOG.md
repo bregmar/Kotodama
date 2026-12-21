@@ -405,3 +405,10 @@ Agua Pura y Humo de la Suerte con indicadores y respuesta temporal revisados en 
 
 - En `fiesta-minis-matcha.js`, `fiesta-minis-ojos.js`, `fiesta-minis-nube.js` y `fiesta-solo-yabusame.js` añadí compás para la espuma, reintento guiado sin tinta, rombos de desempate y marcas de adelanto en práctica. Cálculos probados con Node y escenas comparadas en Chromium.
 - Para Claude, validar con mando físico y en iPad. Revisar aparte si debe premiarse el empate total a cero en el tablero. El segundo ojo y la celebración local ya exigen tinta dentro del ojo.
+## 2026-12-21 · [PR #421](https://github.com/bregmar/Kotodama/pull/421) · Fiesta · Señales de precisión y controles en diez juegos de la feria
+
+Diez juegos de feria revisados en las tandas 6 y 7 y las versiones activas de Kendama, Hanabi, Shinkansen y Taru. Capturas de Chromium en tres tamaños y pruebas de física y tiempos con Node. Claude, comprobar en iPad con cuatro participantes y aplicar después el PR de asistencia familiar del tren.
+
+## 2026-12-21 · [PR #428](https://github.com/bregmar/Kotodama/pull/428) · Fiesta · Freno familiar de un toque para el Shinkansen
+
+Shinkansen familiar de un toque con señal, medidor, frenado asistido y tutorial actualizado. Comparé 1.980 escenarios por sistema y probé 120 sin entrada. Las tres rondas pasaron en Chromium aislado a tres tamaños. Claude, integrar después de #421 y validar con cuatro participantes, iPad físico y mando.
