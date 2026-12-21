@@ -170,7 +170,18 @@ const sunFollow = (sun, at) => { const TH = T(); if (!SUN_B) { const z = new TH.
 // los huesos sobre el resultado anterior y el cuadro dibujado dependía de en qué orden corrían. Ahora hay un solo paso por cuadro
 // (mixStep), el tablero lo llama justo antes de dibujar (pose y dibujo del mismo instante) y el bucle propio solo cubre otras pantallas.
 const MIX = new Set(); let mixT = 0, mixRun = false;
-const mixStep = (t) => { if (t === mixT) return; const dt = Math.max(0, Math.min(.05, mixT ? (t - mixT) / 1000 : 0)); mixT = t; const now = performance.now(); MIX.forEach(a => { if (now - a.seen < 300) a.tick(dt); else if (a.seen && now - a.seen > 60000) MIX.delete(a); }); };
+const mixStep = t => {
+  if (t === mixT) return;
+  const dt = Math.max(0, Math.min(.05, mixT ? (t - mixT) / 1000 : 0));
+  mixT = t;
+  const now = performance.now();
+  MIX.forEach(a => {
+    // onBeforeRender lo registra de nuevo cuando vuelve a verse. Retirarlo
+    // al dejar de animarlo evita retener durante un minuto toda su malla.
+    if (now - a.seen < 300) a.tick(dt);
+    else MIX.delete(a);
+  });
+};
 const mixLoop = (t) => { mixStep(t); if (MIX.size) requestAnimationFrame(mixLoop); else { mixRun = false; mixT = 0; } };
 const mixOn = (A) => { if (!MIX.has(A)) MIX.add(A); if (!mixRun) { mixRun = true; requestAnimationFrame(mixLoop); } };
 // Costuras: los vértices repetidos en la misma posición (bordes de la textura) reciben el mismo peso, y en la frontera entre
