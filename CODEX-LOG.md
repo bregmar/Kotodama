@@ -689,3 +689,7 @@ Posturas de hombro y codo para 21 modelos, con retardo en antebrazo, movimiento 
 ## 2026-12-21 · [PR #553](https://github.com/bregmar/Kotodama/pull/553) · Fiesta · Vuelo articulado de Hakuryū y contrapeso de Tanuki
 
 En fiesta-hakuryu.js ajusté la longitud del cuerpo en los virajes, la onda de vuelo y las garras. En tanuki-host.js la cola compensa la mirada y la mano libre acompaña las sílabas. Claude, integrar tras #541. Pendiente verificar la distancia a obstáculos y peones durante el vuelo en iPad.
+
+## 2026-12-21 · [PR #557](https://github.com/bregmar/Kotodama/pull/557) · Fiesta · Celebraciones personales con anticipo, salto y apoyo de pies
+
+Personalicé victoria para 21 figuras en `fiesta-anim.js` y su selección en `fiesta.js`. El apoyo de las plantas se calcula aparte del salto. Las 63 tomas volvieron al reposo y las 63 peticiones con reducción usaron la postura sin salto. Tanuki y Hakuryū mantienen sus animadores, comprobados por separado. Integrar tras #553, conservar la llamada del podio y verificar en iPad físico las costuras, el encuadre y la fluidez de cuatro fichas.
