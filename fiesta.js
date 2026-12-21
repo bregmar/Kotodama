@@ -234,7 +234,7 @@ const seam = (g, si, sw, H, B, xHip, noCut, armsOnly = false) => { const side = 
   const sides = B.map((_, i) => side(i));
   const dominante = new Int32Array(m), tela = new Uint8Array(m);
   let cur = W;
-  const pasadas = PJK === 'mono' || PJK === 'geisha' ? 11 : 8;
+  const pasadas = PJK === 'mono' || PJK === 'geisha' || PJK === 'monje' ? 11 : 8;
   for (let it = 0; it < pasadas; it++) {
     // Un cálculo por punto, reutilizado por los triángulos adyacentes.
     for (let i = 0; i < m; i++) {
@@ -289,6 +289,30 @@ const seam = (g, si, sw, H, B, xHip, noCut, armsOnly = false) => { const side = 
         const partes = [(1 - izq) * (1 - pie), izq * (1 - pie), (1 - izq) * pie, izq * pie];
         ids.forEach((b, j) => M.set(b, (M.get(b) || 0) + partes[j] * tela * total));
       }
+    }
+    // La manga toca la túnica. Si al quedarnos con cuatro pesos se pierde
+    // justo el del codo o el del puño, el borde salta al levantar la mano.
+    // Conservar la proporción real de brazo incluso al cambiar de vértice.
+    const manos = B.map(b => /Hand/.test(b.name) ? B.findIndex(h => h.name === b.name.replace(/Hand.*/, 'ForeArm')) : -1);
+    for (const M of cur) {
+      if (M.size <= 4) continue;
+      for (const [b, w] of M) {
+        if (manos[b] >= 0) {
+          M.set(manos[b], (M.get(manos[b]) || 0) + w);
+          M.delete(b);
+        }
+      }
+      if (M.size <= 4) continue;
+      let brazo = 0, cuerpo = 0;
+      for (const [b, w] of M) { if (brazos[b]) brazo += w; else cuerpo += w; }
+      if (brazo < .07 || cuerpo < .07) continue;
+      const pesos = [...M].sort((a, b) => b[1] - a[1]);
+      const a = pesos.find(([b]) => brazos[b]), c = pesos.find(([b]) => !brazos[b]);
+      const usados = [a, c, ...pesos.filter(e => e !== a && e !== c).slice(0, 2)];
+      let fijoBrazo = 0, fijoCuerpo = 0;
+      for (const [b, w] of usados) { if (brazos[b]) fijoBrazo += w; else fijoCuerpo += w; }
+      M.clear();
+      for (const [b, w] of usados) M.set(b, w * (brazos[b] ? brazo / fijoBrazo : cuerpo / fijoCuerpo));
     }
   }
   for (let i = 0; i < n; i++) { const M = cur[wid[i]], arr = [...M.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4), tot = arr.reduce((a, e) => a + e[1], 0) || 1; while (arr.length < 4) arr.push([0, 0]);
@@ -532,6 +556,11 @@ const pjMon = async (k, h) => {
   if (k === 'monje') m.traverse(b => {
     if (b.isBone && /Arm|Hand|Shoulder/.test(b.name))
       rest.push([b, b.quaternion.clone(), 'arm', b.position.clone(), b.scale.clone(), /Hand/.test(b.name) ? 1 : .35]);
+    // Las piernas siguen el faldón, las sandalias no se doblan con él.
+    if (b.isBone && /Leg|Foot|Toe/.test(b.name)) {
+      const k = /UpLeg/.test(b.name) ? 0.22 : /Leg/.test(b.name) ? 0.42 : 1;
+      rest.push([b, b.quaternion.clone(), 'leg', b.position.clone(), b.scale.clone(), k]);
+    }
   });
   // Una caída debe terminar en el suelo. Repetir el clip devolvía los pies
   // al inicio de golpe mientras aún se mezclaba la recuperación.
