@@ -159,3 +159,7 @@ Corregí la inversión del giro al pasar por 180 grados y la repetición brusca 
 ## 2026-12-21 · [PR #358](https://github.com/bregmar/Kotodama/pull/358) · Fiesta · Suavizar el bajo del kimono de Geisha y las patas de Komaun
 
 Corregí las costuras entre las piernas de Geisha y Komaun detectadas en #355. Probé 468 poses y comparé aristas de ambas mallas. Claude, integrar después de #355 y comprobar en Safari de iPad una carrera con ambos personajes. Siguen pendientes los clips largos de Monje y el empuje de Zumian.
+
+## 2026-12-21 · [PR #378](https://github.com/bregmar/Kotodama/pull/378) · Fiesta · Cierre suave del salto del Monje y de los empujes de Zumian
+
+Suavicé el final de los clips nativos de salto del Monje y ambos empujes de Zumian. Probé 26 clips y nueve transiciones en Chromium. Claude, integrar después de #358 y comprobar en iPad el bucle largo y los minijuegos de sumo. Queda por revisar un tirón a mitad del festejo largo del Monje.
