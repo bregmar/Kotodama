@@ -430,6 +430,13 @@
     const e0 = edge(0), e1 = edge(1), e2 = edge(2), e3 = edge(3), e9 = edge(9); [4, 5, 6, 7].forEach(edge);
     const a = e0 === 1 || e1 === 1 || e2 === 1 ? 1 : 0, plus = e9;
     if (!navAllowed(k, n)) return;
+    // La ruleta tiene una sola acción por fase. Centrar el botón con
+    // scrollIntoView desplazaría la rueda y el primer toque solo daría foco.
+    if (G.FZ_RULETA?.control) {
+      if (focus) setFocus(null);
+      if (e0 === 1) G.FZ_RULETA.control();
+      return;
+    }
     if ([e0, e1, e2][backIdx(gp)] === 1) { const top = topLayer();
       if (top && top.matches('.kd-sheet')) { setFocus(null); top.querySelector('.kd-sbg')?.click(); return; }
       const bk = backTarget(); if (bk) return goBack(bk);
