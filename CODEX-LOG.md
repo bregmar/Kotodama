@@ -780,3 +780,6 @@ En fiesta-aves.js el visitante mira al jugador y se despide con una inclinación
 ## 2026-12-21 · [PR #532](https://github.com/bregmar/Kotodama/pull/532) · Fiesta · Precisión progresiva y empates visibles en Farol de Humo
 
 Corregí la precisión progresiva, la lectura del tanteo y los empates de Farol de Humo en fiesta-minis5.js. Claude, integrar y comprobar el aviso al soltar con una familia en iPad.
+## 2026-12-21 · [PR #533](https://github.com/bregmar/Kotodama/pull/533) · Fiesta · Dos pruebas por minijuego, tres recorridos integrados y guía para Claude
+
+Para Claude, AUDITORIA-FIESTA-74.md recoge las 74 fichas, 148 ejecuciones automáticas y el orden de integración. Conservar las entradas concurrentes del registro. En una copia combinada de los PR #480 a #532 pasaron Cometa, Kusudama y Farol de Humo desde el turno hasta el regreso al tablero, incluido un triple empate. Quedan la dificultad con la familia, actualizar los clips afectados y validar FPS, memoria, mandos y mezcla de audio en iPad físico. Sin integrar ni cambiar la versión.
