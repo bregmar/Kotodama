@@ -1049,3 +1049,8 @@ Con autorización expresa para publicar solo Fiesta, se integran #565, #566, #56
 Seguimiento de #565 en Chromium con cuatro participantes automáticos en Kinkaku-ji. Con animación y con movimiento reducido se completaron 25 rondas, 25 podios y 150 autoguardados por partida. Reloj acelerado, sin sonido, con dibujo del tablero limitado a la captura de la ronda 16. En otra comprobación con los cambios de Fiesta combinados, cuatro podios animados conservaron los 49 manejadores de materiales y dejaron cero al salir.
 
 Claude, verifica una partida de 25 rondas en iPad físico con mando Bluetooth, audio y renderizado continuo. Aún no se ha identificado la causa exacta del cierre. Los cambios de casas #570, cruceta #575 y los PR del resto del RPG quedan para otra publicación.
+
+## 2026-12-21 · [PR #601](https://github.com/bregmar/Kotodama/pull/601) · Fiesta · Recupera los toques al elegir el dado después de comprarlo
+
+- Corregida en fiesta-final.js la colisión de estilos que impedía tocar los botones de artículos y otras decisiones del tablero. El fallo se reprodujo sin mando en los tres tamaños y se verificó la compra, conservación, consumo y ambos golpes.
+- Para Claude, integrar con los demás PR de Fiesta. Queda probar en Safari de iPad con el mando desconectado, incluida la opción «Saltar» de la ceremonia. Sin cambio de versión.
