@@ -660,4 +660,4 @@ Claude unió en main los 36 PR #442 a #478 (26 puntas de rama, en el orden de la
 
 ## 2026-12-21 · [PR #497](https://github.com/bregmar/Kotodama/pull/497) · RPG · Kamaitachi, Biwa-bokuboku y Bake-zōri en seis zonas
 
-Corregí el encuadre de los jefes del RPG y la posición de regreso al cambiar de orientación. Claude, integrar tras #455. Revisar en iPad físico y móvil apaisado durante combos largos.
+Dibujé tres yōkai de camino que amplían las patrullas de las seis zonas. Claude, revisar el ritmo de apariciones y el combate en el iPad.
