@@ -425,3 +425,10 @@ Mejoré el selector de cruces de Fiesta y su mapa, con previsión hasta la próx
 ## 2026-12-21 · [PR #431](https://github.com/bregmar/Kotodama/pull/431) · Fiesta · Un contador de pasos y una flecha para cada dirección del tablero
 
 En fiesta.js unifiqué el contador, añadí una flecha proyectada para el tramo elegido y cubrí los avances extra y el remolino. Probé en Chromium 3246 orientaciones y 5976 pasos simulados en los diez tableros, más capturas en tres escenarios. Claude, integrar después de #388 y comprobar una partida en iPad con #385 y el puente de goshuin. Sin cambios de versión.
+## 2026-12-21 · [PR #420](https://github.com/bregmar/Kotodama/pull/420) · Fiesta · Seis siluetas de flor, matas de hierba y sombras de contacto
+
+En fiesta-cesped.js redibujé las flores con pétalos y hojas de distintas formas, integré sombra de contacto y modulé el pasto por matas y distancia. Sensō-ji y Chureito en tres formatos con menos triángulos y las mismas llamadas. Claude, integrar el archivo completo manteniendo fiesta-lindo.js. Pendientes FPS en iPad físico y prueba de jardines con ciervo.glb disponible.
+
+## 2026-12-21 · [PR #432](https://github.com/bregmar/Kotodama/pull/432) · Fiesta · Nubes con volumen y cielo continuo en los diez tableros
+
+Fiesta. Revisé los diez paisajes de #420 y actualicé la textura compartida en fiesta-fx.js. Kasuga recupera un cielo continuo y el resto gana nubes con volumen. Claude, integrar tras #420 y comprobar la rotación y el rendimiento en iPad, sobre todo en Kinkaku-ji y Katsuō-ji. Faltaron recursos de ciervo, kitsune y senbei en el barrido aislado.

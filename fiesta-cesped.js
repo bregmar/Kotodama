@@ -27,9 +27,9 @@ float cspN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(cspH(i), cspH(i + vec2(1., 0.)), f.x), mix(cspH(i + vec2(0., 1.)), cspH(i + vec2(1., 1.)), f.x), f.y); }
 // tinte del pasto según el lugar: verde hondo ↔ verde amarillo soleado, manchas de trébol verde azulado y matitas claras
 vec3 cspTint(vec2 p){ float a = cspN(p * .055) * .55 + cspN(p * .17 + 3.7) * .45; float c = cspN(p * .11 - 9.1); float b = cspN(p * .6 + 1.3);
-  vec3 t = mix(vec3(.55, .76, .55), vec3(1.28, 1.16, .58), smoothstep(.28, .74, a));
-  t = mix(t, vec3(.62, .95, 1.05), smoothstep(.64, .86, c) * .8);
-  return t * (.9 + .2 * b); }
+  vec3 t = mix(vec3(.46, .72, .64), vec3(1.18, 1.13, .52), smoothstep(.28, .74, a));
+  t = mix(t, vec3(.48, .92, 1.13), smoothstep(.64, .86, c) * .8);
+  return t * (.83 + .34 * b); }
 // cuánto es pasto: verde y mirando hacia arriba
 float cspGreen(vec3 c, float ny){ float g = max(c.g, .02); return smoothstep(.2, .3, (c.g - c.b) / g) * smoothstep(-.14, -.06, (c.g - c.r) / g) * smoothstep(.5, .78, ny); }
 `;
@@ -104,8 +104,8 @@ const groundPatch = (mesh, M) => { const m0 = mesh.material, m = m0.clone(); con
     sh.vertexShader = 'varying vec3 vWpC;\nvarying float vNyC;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
       vWpC = (modelMatrix * vec4(transformed, 1.)).xyz; vNyC = normalize(mat3(modelMatrix) * objectNormal).y;`);
     sh.fragmentShader = 'varying vec3 vWpC;\nvarying float vNyC;\n' + MASKU + NOISE + 'uniform float uCsL;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      { float gm = cspGreen(diffuseColor.rgb, vNyC); vec4 mk = texture2D(uCsM, ${muv}); float far = smoothstep(38., 62., distance(vWpC, cameraPosition));
-        vec3 tn = cspTint(vWpC.xz); vec3 gc = diffuseColor.rgb * tn * mix(.62, .95, far) * mix(1., .72, mk.g);
+      { float gm = cspGreen(diffuseColor.rgb, vNyC); vec4 mk = texture2D(uCsM, ${muv}); float far = smoothstep(12., 40., distance(vWpC, cameraPosition));
+        vec3 tn = cspTint(vWpC.xz); vec3 gc = diffuseColor.rgb * tn * mix(.65, .89, far) * mix(1., .67, mk.g) * (1. - .44 * mk.b);
         diffuseColor.rgb = mix(diffuseColor.rgb * mix(1., .8, mk.g * smoothstep(.2, .7, vNyC)), gc, gm); }`);
     sh.uniforms.uCsL = { value: 1 }; };
   m.customProgramCacheKey = () => 'csp-g|' + pk; mesh.material = m; mesh.userData.cspG = 1; };
@@ -126,7 +126,7 @@ const shells = (st, mesh, M, L, H) => { const TH = T(); const g0 = mesh.geometry
       vLay = (float(gl_InstanceID) + 1.) / uL; vec3 wn = normalize(mat3(modelMatrix * instanceMatrix) * objectNormal); vNyC = wn.y;
       vec4 w0 = modelMatrix * instanceMatrix * vec4(position, 1.);
       vTn = cspTint(w0.xz);
-      vZn = vec4(smoothstep(.7, .8, cspN(w0.xz * .11 - 9.1)), mix(.92, 1.35, smoothstep(.25, .8, cspN(w0.xz * .12 + 2.4))), cspN(w0.xz * .09 + 5.) * 9., 1. - smoothstep(34., 60., distance(w0.xyz, cameraPosition)));
+      vZn = vec4(smoothstep(.7, .8, cspN(w0.xz * .11 - 9.1)), mix(.76, 1.35, smoothstep(.25, .8, cspN(w0.xz * .86 + 2.4))), cspN(w0.xz * .09 + 5.) * 9., 1. - smoothstep(12., 40., distance(w0.xyz, cameraPosition)));
       transformed += objectNormal * uH * vLay;
       float sw = vLay * vLay * .045; transformed.x += sin(uT * 1.7 + w0.x * .45 + w0.z * .3) * sw; transformed.z += cos(uT * 1.3 + w0.x * .3 - w0.z * .4) * sw * .8;`)
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
@@ -144,11 +144,18 @@ const shells = (st, mesh, M, L, H) => { const TH = T(); const g0 = mesh.geometry
         else {
           // hebras peinadas en remolinos suaves: celdas con altura propia, más delgadas hacia la punta; más bajitas junto a lo que tapa
           vec2 dir = vec2(cos(vZn.z), sin(vZn.z));
-          vec2 q = vWpC.xz * 12.5 + dir * vLay * vLay * 1.25; vec2 id = floor(q); vec2 f = fract(q) - .5; float hr = cspH(id);
+          // Girar la retícula y aplanar la hebra en la dirección de la mata.
+          vec2 q = mat2(.8, -.6, .6, .8) * vWpC.xz * 12.5 + dir * vLay * vLay * .92; vec2 id = floor(q); vec2 f = fract(q) - .5; float hr = cspH(id);
           float hh = (.42 + .58 * hr) * vZn.y * (1. - mk.r * 1.4); if (vLay > hh) discard;
-          vec2 jt = (vec2(cspH(id + 3.1), cspH(id + 7.7)) - .5) * .55; float rad = .52 * (1. - vLay / max(hh, .01)); if (length(f - jt) > rad) discard;
+          vec2 jt = (vec2(cspH(id + 3.1), cspH(id + 7.7)) - .5) * .55; float rad = .52 * (1. - vLay / max(hh, .01)); vec2 blade = f - jt;
+          blade -= dir * dot(blade, dir) * .32;
+          if (dot(blade, blade) > rad * rad) discard;
           tn *= .92 + .16 * cspH(id + 11.3); }
-        float lit = mix(.6, 1.18, vLay); diffuseColor.rgb = diffuseColor.rgb * tn * lit * mix(1., .72, mk.g * (1. - vLay * .5)) + vec3(.05, .045, 0.) * vLay * vLay; }`);
+        // Antes de retirar capas, fundir el contraste de las puntas con el suelo.
+        float detail = smoothstep(vLay, vLay + .26, vZn.w + .12);
+        float lit = mix(.89, mix(.60, 1.13, vLay), detail);
+        diffuseColor.rgb = (diffuseColor.rgb * tn * lit + vec3(.04, .033, 0.) * vLay * vLay * detail)
+          * mix(1., .67, mk.g * (1. - vLay * .5)) * (1. - .42 * mk.b); }`);
   };
   m.customProgramCacheKey = () => 'csp-s2';
   const im = new TH.InstancedMesh(g, m, L); mesh.updateMatrixWorld(true); for (let i = 0; i < L; i++) im.setMatrixAt(i, mesh.matrixWorld); im.instanceMatrix.needsUpdate = true;
@@ -161,19 +168,51 @@ const part = (geo, mat4, col, P, C, I) => { const p = geo.attributes.position, n
   for (let i = 0; i < p.count; i++) { v.set(p.getX(i), p.getY(i), p.getZ(i)).applyMatrix4(mat4); P.push(v.x, v.y, v.z); C.push(col[0], col[1], col[2]); }
   if (geo.index) for (let i = 0; i < geo.index.count; i++) I.push(n0 + geo.index.getX(i)); else for (let i = 0; i < p.count; i++) I.push(n0 + i); };
 const lin = (hex) => { const c = new (T().Color)(hex); return [c.r, c.g, c.b]; };
-const flowerGeo = (pet, cen, nP, h) => { const TH = T(), P = [], C = [], I = [], M = new TH.Matrix4(), Q = new TH.Quaternion(), o = new TH.Object3D();
-  const stem = new TH.CylinderGeometry(.008, .011, h, 4, 1, true), leaf = new TH.SphereGeometry(1, 5, 3), pt = new TH.SphereGeometry(1, 6, 3), ce = new TH.SphereGeometry(1, 6, 4);
-  const put = (geo, pos, rot, sc, col) => { o.position.set(...pos); o.rotation.set(...rot); o.scale.set(...sc); o.updateMatrix(); part(geo, o.matrix, col, P, C, I); };
-  const gS = lin(0x3d8a2a), gL = lin(0x4fa636);
-  put(stem, [0, h / 2, 0], [0, 0, 0], [1, 1, 1], gS);
-  put(leaf, [.035, h * .32, 0], [0, 0, -.7], [.05, .012, .022], gL); put(leaf, [-.03, h * .5, .01], [0, 2.6, .6], [.045, .011, .02], gL);
-  const pc = lin(pet), pd = pc.map(x => x * .82);
-  for (let k = 0; k < nP; k++) { const a = k / nP * Math.PI * 2; const r = .052; o.position.set(Math.cos(a) * r, h + .012, Math.sin(a) * r); o.rotation.set(0, -a, .38); o.scale.set(.055, .013, .034); o.updateMatrix(); part(pt, o.matrix, k % 2 ? pc : pd, P, C, I); }
-  put(ce, [0, h + .022, 0], [0, 0, 0], [.024, .018, .024], lin(cen));
-  [stem, leaf, pt, ce].forEach(x => x.dispose());
-  const g = new TH.BufferGeometry(); g.setAttribute('position', new TH.Float32BufferAttribute(P, 3)); g.setAttribute('color', new TH.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals(); return g; };
-// tipos (pétalo, centro, nº de pétalos)
-const KINDS = [[0xff8cc6, 0xfff2b0, 5], [0xffffff, 0x8f6cf0, 5], [0xffb347, 0xff7a1f, 6], [0xffe46a, 0xffffff, 5], [0xc8a4ff, 0xfff1a6, 5], [0xff6f7d, 0xffe08a, 6]];
+// Perfil por especie: pétalo, corazón, número, largo, ancho y altura del cáliz.
+const KINDS = [
+  [0xff61a8, 0xffcd49, 5, .12, .055, .041], [0xfffafa, 0x7247cd, 7, .11, .032, .023],
+  [0xff9835, 0x9c421c, 8, .103, .031, .029], [0xffdf42, 0xff7428, 5, .098, .045, .055],
+  [0x9465fc, 0xffeba4, 5, .125, .039, .036], [0xff485b, 0x55234b, 4, .114, .064, .059]
+];
+const flowerGeo = ([pet, cen, count, len, width, lift], h) => {
+  const TH = T(), P = [], C = [], I = [], o = new TH.Object3D();
+  const put = (geo, y, scale, color) => {
+    o.position.y = y; o.scale.set(...scale); o.updateMatrix();
+    part(geo, o.matrix, lin(color), P, C, I); geo.dispose();
+  };
+  put(new TH.CylinderGeometry(.008, .012, h, 4, 1, true), h / 2, [1, 1, 1], 0x438121);
+  put(new TH.SphereGeometry(1, 6, 3), h + .014, [.032, .021, .032], cen);
+  const vertex = (angle, x, y, z, col) => {
+    const c = Math.cos(angle), s = Math.sin(angle);
+    P.push(c * x - s * z, y, s * x + c * z); C.push(...col);
+  };
+  // Roseta de hojas lanceoladas con nervio elevado y puntas claras.
+  const root = lin(0x256235), leaf = lin(0x54ab32), tip = lin(0xb2e655);
+  for (let j = 0; j < 7; j++) {
+    const a = j * 2.4, y = j < 2 ? h * (.31 + j * .12) : .005;
+    const l = j < 2 ? .112 : .12 + .026 * (j % 3), v = j < 2 ? .068 : .087 + .021 * (j % 3);
+    const n = P.length / 3;
+    vertex(a, 0, y, 0, root); vertex(a, l * .58, y + v * .55, .032, leaf);
+    vertex(a, l * .58, y + v * .75, 0, tip); vertex(a, l * .58, y + v * .55, -.032, leaf);
+    vertex(a, l, y + v, 0, tip);
+    I.push(n,n+1,n+2, n,n+2,n+3, n+1,n+4,n+2, n+2,n+4,n+3);
+  }
+  const pc = lin(pet), base = pc.map((c, j) => c * (j === 1 ? .38 : .59));
+  const rim = pc.map(c => c + (1 - c) * .52);
+  for (let j = 0; j < count; j++) {
+    const a = j * 2 * Math.PI / count, n = P.length / 3, v = lift * (j % 2 ? 1 : .89);
+    const petal = (x, z, up, col) => vertex(a, x * len, h + v * up, z * width, col);
+    petal(.55, 0, .21, pc);
+    petal(.06, 0, 0, base); petal(.35, .63, .28, base); petal(.69, 1, .92, pc);
+    petal(.94, .68, 1, rim); petal(1, 0, .93, rim); petal(.94, -.68, 1, rim);
+    petal(.69, -1, .92, pc); petal(.35, -.63, .28, base);
+    for (let k = 0; k < 8; k++) I.push(n, n + k + 1, n + (k + 1) % 8 + 1);
+  }
+  const g = new TH.BufferGeometry();
+  g.setAttribute('position', new TH.Float32BufferAttribute(P, 3));
+  g.setAttribute('color', new TH.Float32BufferAttribute(C, 3));
+  g.setIndex(I); g.computeVertexNormals(); return g;
+};
 
 const flowers = (st, S, M, grounds, B, n) => { const TH = T(); const FX = G.FZ_FX;
   // puntos al azar sobre el pasto (por área), lejos de lo que tapa; en matas de la misma flor
@@ -195,12 +234,25 @@ const flowers = (st, S, M, grounds, B, n) => { const TH = T(); const FX = G.FZ_F
   const per = KINDS.map(() => []); let made = 0, tries = 0;
   while (made < n && tries++ < n * 4) { const c = sample(); const kd = Math.floor(Math.random() * KINDS.length); const cnt = 2 + Math.floor(Math.random() * 6); const sp = rnd(.25, .6);
     for (let j = 0; j < cnt && made < n; j++) { const a = Math.random() * 6.283, rr = Math.sqrt(Math.random()) * sp, x = c[0] + Math.cos(a) * rr, z = c[2] + Math.sin(a) * rr; const i = M.at(x, z); if (i < 0) continue; const y = M.gy[i]; if (y < -1e3 || !free(x, y, z) || nearTile(x, z)) continue; per[kd].push([x, y, z]); made++; } }
+  // Aprovechar el canal azul libre del mapa de contacto. Un solo sello reutilizable,
+  // sin sombras dinámicas, sin añadir una textura al sombreador.
+  const ctx = M.tx.image.getContext('2d'), stamp = document.createElement('canvas');
+  stamp.width = stamp.height = 32;
+  const brush = stamp.getContext('2d'), shade = brush.createRadialGradient(16, 16, 0, 16, 16, 16);
+  shade.addColorStop(0, '#0000ff'); shade.addColorStop(.5, '#0000ff85'); shade.addColorStop(1, '#0000ff00');
+  brush.fillStyle = shade; brush.fillRect(0, 0, 32, 32);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
   const meshes = [];
-  KINDS.forEach(([p, c, np], k) => { const L = per[k]; if (!L.length) return; const h = .2 + k % 3 * .03; const geo = flowerGeo(p, c, np, h);
-    const m = new TH.MeshStandardMaterial({ vertexColors: true, roughness: .75 }); if (FX && FX.wind) FX.wind(m, .3, 'csp-flor');
+  KINDS.forEach((kind, k) => { const L = per[k]; if (!L.length) return;
+    const geo = flowerGeo(kind, .238 + k % 3 * .026);
+    const m = new TH.MeshStandardMaterial({ vertexColors: true, roughness: .75, side: TH.DoubleSide }); if (FX && FX.wind) FX.wind(m, .3, 'csp-flor');
     const im = new TH.InstancedMesh(geo, m, L.length), o = new TH.Object3D(), col = new TH.Color();
-    L.forEach(([x, y, z], i) => { o.position.set(x, y - .01, z); o.rotation.set(rnd(-.12, .12), rnd(0, 6.28), rnd(-.12, .12)); const s = rnd(1.45, 2.05); o.scale.set(s, s * rnd(.8, 1.05), s); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, col.setRGB(1, 1, 1).multiplyScalar(rnd(.9, 1.05))); });
+    L.forEach(([x, y, z], i) => { o.position.set(x, y - .01, z); o.rotation.set(rnd(-.12, .12), rnd(0, 6.28), rnd(-.12, .12)); const s = rnd(1.45, 2.05); o.scale.set(s, s * rnd(.8, 1.05), s); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, col.setRGB(1, 1, 1).multiplyScalar(rnd(.9, 1.05)));
+      const r = .235 * s * N / B.z;
+      ctx.drawImage(stamp, (x - B.x) * N / B.z - r, N - (z - B.y) * N / B.w - r, 2 * r, 2 * r);
+    });
     im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.castShadow = false; im.receiveShadow = true; im.userData.csp = 1; st.s.add(im); meshes.push(im); });
+  ctx.restore(); M.tx.needsUpdate = true;
   return meshes;
 };
 
@@ -210,7 +262,7 @@ const bladePatch = (im, M) => { const m = im.material; if (m.userData.cspB) retu
     sh.vertexShader = 'varying vec3 vWpC;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
       vWpC = (modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.)).xyz;`);
     sh.fragmentShader = 'varying vec3 vWpC;\n' + MASKU + NOISE + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      { vec4 mk = texture2D(uCsM, ${muv}); diffuseColor.rgb *= cspTint(vWpC.xz) * mix(1., .75, mk.g); }`)
+      { vec4 mk = texture2D(uCsM, ${muv}); diffuseColor.rgb *= cspTint(vWpC.xz) * mix(1., .75, mk.g) * (1. - .31 * mk.b); }`)
       // hojas de dos caras con normales hacia arriba: la cara de atrás no se voltea (si no, se ve negra a ras del suelo)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifndef FLAT_SHADED\n normal = normalize(vNormal);\n#endif'); };
   m.customProgramCacheKey = () => 'csp-b|' + pk; m.userData.cspB = 1; m.needsUpdate = true; };
@@ -250,7 +302,7 @@ G.FZ_CESPED = (st, S) => { if (off() || !st || !st.r || !T()) return; const TH =
   // si el aparato va lento, menos capas (nunca se agregan ni quitan luces)
   let fr = 0, acc = 0, last = performance.now(), cut = 0;
   st.upd.push(() => { const now = performance.now(), dt = now - last; last = now; if (G.FZ_CURM || dt > 250) return; fr++; acc += dt; if (fr < 90) return; const fps = 1000 / (acc / fr); fr = 0; acc = 0;
-    if (fps < 36 && cut < 2) { cut++; const nl = Math.max(4, Math.round(M.L.value * .65)); sh.forEach(im => { im.count = nl; }); M.L.value = nl; } });
+    if (fps < 36 && cut < 2) { cut++; const nl = Math.min(M.L.value, Math.max(4, Math.round(M.L.value * .65))); sh.forEach(im => { im.count = nl; }); M.L.value = nl; } });
   G.FZ_CESPED.last = { grounds: grounds.length, shells: sh.length, L, flowers: fl.reduce((a, m) => a + m.count, 0), ms: Math.round(performance.now() - t0), B, M };
 };
 })();
