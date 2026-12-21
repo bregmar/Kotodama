@@ -997,3 +997,9 @@ Claude unió en main los 84 PR #480 a #563 (40 puntas de rama, respetando el ord
 En `fiesta-resultados.js` reutilicé el renderer del podio durante la partida. En `fiesta.js` liberé los recursos del tablero y del podio antes de cerrar ambos contextos. Con las cuatro fichas de Kinkaku-ji las referencias de liberación de materiales se estabilizan en 49 en los 25 podios y quedan en cero al salir. En v408 alcanzaban 769. Tres tamaños de pantalla en Chromium. El cierre exacto del iPad no está diagnosticado.
 
 Claude, conservar la liberación de Stage y la reutilización del podio junto con los otros cambios de Fiesta. Pendiente probar una partida de 25 rondas en iPad físico, con los gráficos y las celebraciones activados. Comprobar también salida, reanudación desde Continuar y una segunda partida sin recargar.
+
+## 2026-12-21 · [PR #566](https://github.com/bregmar/Kotodama/pull/566) · Fiesta · Devuelve a Kodama la frente y la hoja completas en los duelos
+
+Rehice desde el modelo de Kotodama el retrato transparente `kodama-v2.webp`. Corregí la ruta en Fiesta, reacciones, podio, vitrina y respaldos del RPG. En vertical las espadas del duelo ya no se cruzan delante de las caras. Probé ambos lados del enfrentamiento y resultados estáticos en tres tamaños con Chromium.
+
+Claude, conservar la ruta del nuevo archivo junto a los cambios de memoria de #565 en `fiesta.js` y `fiesta-resultados.js`. Comprobar en iPad el primer duelo de Kodama conectado y la repetición sin conexión, con el retrato anterior ya en caché.
