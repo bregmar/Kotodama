@@ -661,3 +661,6 @@ Claude unió en main los 36 PR #442 a #478 (26 puntas de rama, en el orden de la
 ## 2026-12-21 · [PR #480](https://github.com/bregmar/Kotodama/pull/480) · Fiesta · Confeti en una pasada y limpieza de partículas al cambiar de escena
 
 Agrupé el confeti en fiesta.js y corregí los efectos que quedaban en el tablero. Claude, comprobar en iPad celebraciones seguidas y regreso de minijuego.
+## 2026-12-21 · [PR #485](https://github.com/bregmar/Kotodama/pull/485) · Pruebas en iPad · Informe local del ritmo de pantalla y recursos de Fiesta
+
+Añadí el panel local opcional en rendimiento.js e index.html. Claude, abrir con ?rendimiento=1 después de publicar para registrar una hora de prueba física en iPad. Guardar CSV antes de cerrar.
