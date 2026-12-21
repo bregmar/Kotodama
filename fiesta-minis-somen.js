@@ -263,6 +263,25 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress()
     // copos de nieve
     const flakes = []; if (!fancy) for (let k = 0; k < 140; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffffff, transparent: true, opacity: .85, depthWrite: false })); s.scale.setScalar(rnd(.12, .25)); s.position.set(rnd(-18, 18), rnd(0, 14), rnd(-18, 18)); sc.add(s); flakes.push(s); }
     // jugadores en círculo, cada uno detrás de su muro de nieve
+    // El escudo coincide con el plano del muro, incluso en disparos diagonales.
+    // Un solo dibujo compartido, translúcido para no ocultar la cara ni la mira.
+    const frost = C.canvasTex(256, 192, g => {
+      const light = g.createLinearGradient(0, 0, 0, 192);
+      light.addColorStop(0, '#baffff99'); light.addColorStop(.45, '#5bbaff33'); light.addColorStop(1, '#caefffcc');
+      g.beginPath(); g.moveTo(128, 5); g.lineTo(220, 19); g.lineTo(250, 46);
+      g.lineTo(250, 154); g.lineTo(210, 190); g.lineTo(46, 190); g.lineTo(6, 154);
+      g.lineTo(6, 46); g.lineTo(36, 19); g.closePath();
+      g.fillStyle = light; g.fill(); g.lineJoin = 'round';
+      g.lineWidth = 9; g.strokeStyle = '#419cdf'; g.stroke();
+      g.lineWidth = 4; g.strokeStyle = '#e1ffff'; g.stroke();
+      g.translate(128, 65); g.lineCap = 'round';
+      for (let i = 0; i < 6; i++) {
+        g.rotate(Math.PI / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, 34);
+        g.moveTo(-9, 23); g.lineTo(0, 15); g.lineTo(9, 23); g.stroke();
+      }
+    });
+    const pane = new TH.PlaneGeometry(3.4, 2.55);
+    pane.translate(0, 1.275, 0);
     const R = n === 2 ? 5.5 : 6.2, P = [];
     for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + Math.PI / 2, x = Math.cos(a) * R, z = Math.sin(a) * R; const mon = await C.makeMon(S0.pl[i].c, 1.3); mon.position.set(x, 0, z); mon.rotation.y = Math.atan2(-x, -z); sc.add(mon);
       // muro premium (2026-12-19): bloques de nieve compactada, capa suave encima, montón de bolas, banderita y huellas
@@ -285,7 +304,12 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress()
       const prints = new TH.Mesh(new TH.PlaneGeometry(1.8, 3.4), new TH.MeshBasicMaterial({ map: footTex(), transparent: true, depthWrite: false, opacity: .9 })); prints.rotation.x = -Math.PI / 2; prints.position.set(.25, .02, -2.6); wall.add(prints);
       wall.position.set(Math.cos(a) * (R - 1.25), 0, Math.sin(a) * (R - 1.25)); wall.rotation.y = mon.rotation.y; sc.add(wall);
       const ring = new TH.Mesh(new TH.RingGeometry(.55, .75, 28), new TH.MeshBasicMaterial({ color: col(i), transparent: true, opacity: .85 })); ring.rotation.x = -Math.PI / 2; ring.position.set(x, .03, z); sc.add(ring);
-      P.push({ mon, wall, a, sc: 0, got: 0, duck: 0, dcd: 0, stun: 0, rel: 0, aim: 0, aimT: rnd(0, .9), warn: 0, cpu: G.FZ_CPU(S0.pl[i]), next: rnd(.8, 1.6), react: 0 }); }
+      const shield = new TH.Mesh(pane, new TH.MeshBasicMaterial({
+        map: frost, side: TH.DoubleSide, transparent: true, depthWrite: false, toneMapped: false
+      }));
+      shield.position.y = .74; shield.visible = false; wall.add(shield);
+      mon.rotation.reorder('YXZ'); // la inclinación sigue el frente de cada jugador
+      P.push({ mon, wall, shield, cover: 0, flash: 0, a, sc: 0, got: 0, duck: 0, dcd: 0, stun: 0, rel: 0, aim: 0, aimT: rnd(0, .9), warn: 0, cpu: G.FZ_CPU(S0.pl[i]), next: rnd(.8, 1.6), react: 0 }); }
     // ===== Puntería visible (2026-12-18, Mario: «no se entiende para dónde va la bola») =====
     // Cada quien tiene su mira en el suelo (de su color) y una línea punteada que es EXACTAMENTE el camino de la bola.
     // MANTÉN ❄️: la mira recorre a los rivales (se frena sobre cada uno); SUELTA: la bola sale justo por esa línea.
@@ -314,7 +338,15 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress()
     const ballG = blobGeo(2.7, 2, .1, -1), ballM = new TH.MeshStandardMaterial({ map: snowTex(), color: 0xffffff, roughness: .5, emissive: 0x1c2438, flatShading: true }), trailM = new TH.SpriteMaterial({ map: st.glow, color: 0xe6f0ff, transparent: true, opacity: .55, depthWrite: false });
     const makeBall = () => { const g = new TH.Group(), b = new TH.Mesh(ballG, ballM); b.scale.setScalar(.42); b.castShadow = true; g.add(b); g.userData.core = b; g.userData.trail = []; for (let k = 1; k <= 7; k++) { const sp = new TH.Sprite(trailM); sp.scale.setScalar(.36 * (1 - k / 9)); g.add(sp); g.userData.trail.push(sp); } return g; };
     const fire = (i) => { const p = P[i]; p.queue = 0; p.rel = .7; const s = shot(i), ball = makeBall(); ball.position.copy(s.from); sc.add(ball); act(p.mon, 'wave', .6); C.tone(520, 0, .1, 'sine', .06);
-      balls.push({ ball, from: s.from, to: s.to, by: i, tgt: s.j, t: 0, dur: .78 });
+      // Proyección horizontal sobre la normal del muro. La altura se obtiene de
+      // la misma curva que dibuja la guía, sin adelantar el impacto en diagonal.
+      let crossing = 1;
+      if (s.j >= 0) {
+        const wall = P[s.j].wall.position;
+        const dx = s.to.x - wall.x, dz = s.to.z - wall.z;
+        crossing -= (dx * dx + dz * dz) / ((s.to.x - s.from.x) * dx + (s.to.z - s.from.z) * dz);
+      }
+      balls.push({ ball, from: s.from, to: s.to, by: i, tgt: s.j, t: 0, dur: .78, crossing });
       if (s.j >= 0) { const q = P[s.j]; q.warn = Math.max(q.warn, .75); if (q.cpu && Math.random() < G.FZ_P(q.cpu, .55)) q.react = rnd(.18, .42); } };
     const release = (i) => { const p = P[i]; if (!p.hold) return; p.hold = false; if (p.stun > 0) return; if (p.rel > 0 || p.duck > 0) p.queue = .6; else fire(i); };
     const input = (i, b, up) => { const p = P[i]; if (b === 0) { if (!up && p.dcd <= 0 && p.stun <= 0) { p.duck = .95; p.dcd = 1.45; C.tone(330, 0, .08, 'triangle', .05); } return; }
@@ -341,7 +373,15 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress()
         if (p.hold) { p.holdT += dt; const sp = (p.hi - p.lo) / 1.7 * (lockOf(i) >= 0 ? .5 : 1); p.ang += p.dir * Math.max(.9, sp) * dt;
           if (p.ang > p.hi) { p.ang = p.hi; p.dir = -1; } if (p.ang < p.lo) { p.ang = p.lo; p.dir = 1; } if (p.holdT > 4) release(i); }
         if (p.queue > 0) { p.queue -= dt; if (p.stun > 0) p.queue = 0; else if (p.rel <= 0 && p.duck <= 0) fire(i); }
-        const d = p.duck > 0; p.mon.position.y += ((d ? -.6 : 0) - p.mon.position.y) * Math.min(1, dt * 14); p.mon.scale.y += ((d ? .72 : 1) - p.mon.scale.y) * Math.min(1, dt * 14);
+        // Repliegue rígido y breve. Conserva la escala de cada modelo y su orientación.
+        p.cover = Math.max(0, Math.min(1, p.cover + dt * (p.duck > 0 ? 9 : -6)));
+        const lean = p.cover * p.cover * (3 - 2 * p.cover);
+        p.mon.position.y = -.19 * lean;
+        p.mon.rotation.x = .24 * lean;
+        p.flash = Math.max(0, p.flash - dt * 6);
+        p.shield.visible = p.cover > 0 || p.flash > 0;
+        p.shield.scale.y = .2 + .8 * Math.max(lean, p.flash);
+        p.shield.material.opacity = .7 * lean + .3 * p.flash;
         // mira y línea punteada
         const lk = lockOf(i); if (lk !== p.lock) { if (lk >= 0 && p.hum) C.tone(880, 0, .05, 'sine', .035); p.lock = lk; }
         const show = p.hum || p.hold, s = shot(i), on = p.hold ? 1 : .55; p.ret.visible = show; p.ret.position.copy(lk >= 0 ? P[lk].mon.position.clone().setY(.07 + i * .004) : ptAt(p, p.ang)); p.ret.rotation.y = tt * 1.6 * (i % 2 ? -1 : 1);
@@ -350,11 +390,20 @@ MINI.yukigassen = { n: 'Yukigassen: Guerra de Nieve', e: '☃️', get noDress()
         p.arrow.visible = show && lk >= 0; if (p.arrow.visible) { const q = P[lk].mon.position; const ord = P.filter((pp, ii) => ii < i && pp.lock === lk).length; p.arrow.position.set(q.x + ord * .4, 3.1 + Math.sin(tt * 6 + i) * .12, q.z); }
         tg.set(i, `❄️ ${p.sc}${p.warn > 0 ? ' ⚠️' : ''}${p.stun > 0 ? ' 💫' : ''}`); });
       for (let k = balls.length - 1; k >= 0; k--) { const b = balls[k]; b.t += dt; const u = Math.min(1, b.t / b.dur); path(b.from, b.to, u, b.ball.position); b.ball.userData.core.rotation.x += dt * 9; b.ball.userData.trail.forEach((sp, k) => { path(b.from, b.to, Math.max(0, u - (k + 1) * .028), sp.position).sub(b.ball.position); }); const q = b.tgt >= 0 ? P[b.tgt] : null;
-        if (q && u >= .82 && !b.chk) { b.chk = true; if (q.duck > 0) { b.block = true; } }
-        if (q && b.block && u >= .82) { const wp = q.wall.position.clone().setY(1); st.burst(wp, ['#ffffff', '#dfeaff'], 18, { spd: 3, size: .35 }); q.wall.scale.set(1.06, .94, 1.06); setTimeout(() => q.wall.scale.set(1, 1, 1), 120); C.tone(200, 0, .1, 'triangle', .06); sc.remove(b.ball); balls.splice(k, 1); continue; }
+        if (q && !b.chk && u >= b.crossing) {
+          b.chk = true;
+          // Si la defensa caducó en este cuadro, comprobarla en el instante de cruce.
+          if (q.duck + b.t - b.crossing * b.dur > 0) {
+            const hit = path(b.from, b.to, b.crossing, b.ball.position);
+            st.burst(hit, ['#ffffff', '#a9e9ff'], 18, { spd: 3, size: .35 });
+            q.flash = 1; q.shield.visible = true; q.shield.scale.y = 1; q.shield.material.opacity = 1;
+            C.tone(200, 0, .1, 'triangle', .06);
+            sc.remove(b.ball); balls.splice(k, 1); continue;
+          }
+        }
         if (u >= 1 && !q) { sc.remove(b.ball); balls.splice(k, 1); st.burst(b.to.clone().setY(.2), ['#ffffff', '#e4ecff'], 16, { spd: 2.2, size: .3 }); C.tone(160, 0, .08, 'triangle', .04); pop(st, sc, b.to.clone().setY(1.4), 'Fallaste', '#cfd8ee'); continue; }
         if (u >= 1) { const to = b.to; sc.remove(b.ball); balls.splice(k, 1); st.burst(to, ['#ffffff', '#cfe0ff'], 26, { spd: 4, size: .4 }); P[b.by].sc++; q.got++; q.stun = .9; act(q.mon, 'fall', .9); q.mon.userData.hitK = 1; C.sfx.bump && C.sfx.bump(); pop(st, sc, to.clone().setY(2.6), '+1', X().COLS[b.by]); } }
       tg.place(); return tt >= D; });
-    off(); ck.rm(); tg.rm(); balls.forEach(b => sc.remove(b.ball)); P.forEach(p => { sc.remove(p.ret); p.dots.forEach(d => sc.remove(d)); sc.remove(p.arrow); }); await sleep(400);
+    off(); ck.rm(); tg.rm(); balls.forEach(b => sc.remove(b.ball)); P.forEach(p => { p.mon.position.y = 0; p.mon.rotation.x = 0; p.shield.visible = false; sc.remove(p.ret); p.dots.forEach(d => sc.remove(d)); sc.remove(p.arrow); }); await sleep(400);
     S0.lastScores = P.map(p => p.sc + '/' + p.got); const order = [...Array(n).keys()].sort((a, b) => (P[b].sc - P[a].sc) || (P[a].got - P[b].got)); const w = P[order[0]]; act(w.mon, 'cheer', 2); st.confetti(w.mon.position.clone().setY(2.5), 70); C.sfx.fan(); st.look(w.mon.position.clone(), 6, 4); await sleep(1600); return order; } };
 })();
