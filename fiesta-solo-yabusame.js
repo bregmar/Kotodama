@@ -39,7 +39,7 @@ const arrowMesh = () => { const TH = T(), g = new TH.Group(); const sh = mesh(ne
 SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
   d: 'Yabusame: galopas a caballo junto a 8 tablas de madera. De tu arco sale una línea de puntería hacia la derecha. Toca cuando la línea pase por la tabla (se pone dorada) y la flecha volará en cámara lenta. ¡Al centro rojo es PERFECTO y la tabla se rompe! Las últimas tablas son más chicas y el caballo va más rápido.',
   how: () => 'Toca cuando la línea pase por la tabla',
-  run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#4fa8ff', '#bfe3ff', '#fff6e0'); st.setScene(sc); sc.fog = new TH.Fog(0xcfe9ff, 60, 210);
+  run: async (S0, premio = () => {}) => { const C = X(), F = Z(), TH = T(), st = S0.st, sc = st.newScene('#4fa8ff', '#bfe3ff', '#fff6e0'); st.setScene(sc); sc.fog = new TH.Fog(0xcfe9ff, 60, 210);
     const N = 8, TX = 3.1; // tablas a la derecha de la pista
     // suelo grande (la pista entera queda dentro; nada de montañas en el camino)
     const gr = plain(new TH.PlaneGeometry(220, 520), Mt(0x7fbf5a, { roughness: 1 }), 0, 0, -150); gr.rotation.x = -Math.PI / 2; gr.receiveShadow = true; sc.add(gr);
@@ -97,8 +97,10 @@ SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
       }
       dots[k].style.background = c; dots[k].style.transform = 'scale(1.25)'; setTimeout(() => dots[k].style.transform = '', 250); };
     let zr = 6, v = 0, slow = 0, hits = 0, perf = 0, tt = 0, camK = 0, fly = []; const V = new TH.Vector3();
-    const pop = (at, txt, color) => { const s = C.canvasTex(640, 160, (g) => { g.font = '900 92px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 18; g.strokeStyle = '#3b1a00'; g.strokeText(txt, 320, 84); g.fillStyle = color; g.fillText(txt, 320, 84); });
-      const sp = new TH.Sprite(new TH.SpriteMaterial({ map: s, transparent: true, depthTest: false })); sp.renderOrder = 10; sp.scale.set(1.7, .42, 1); sp.position.copy(at); sc.add(sp); const t0 = performance.now(); st.fx.push({ obj: sp, upd: (now, dt) => { const k = (now - t0) / 1300; sp.position.y += dt * .8; sp.material.opacity = k < .7 ? 1 : 1 - (k - .7) / .3; return k < 1; } }); };
+    // La tabla sale de plano al dejarla atrás. Mantén el veredicto
+    // en el marcador durante un segundo sin generar texturas de texto.
+    let mensaje = '', lectura = 0;
+    const pop = txt => { mensaje = txt; lectura = 1; };
     const breakBoard = (o, dir) => { o.parts.forEach((m, q) => { const w = m.getWorldPosition(new TH.Vector3()); o.g.remove(m); m.position.copy(w); m.rotation.set(0, 0, 0); sc.add(m);
         const vel = new TH.Vector3(rnd(1.5, 3.5), rnd(2, 4.5), (q % 2 ? -1 : 1) * rnd(.8, 2) + dir * 2), spin = new TH.Vector3(rnd(-8, 8), rnd(-8, 8), rnd(-8, 8)); fly.push({ m, vel, spin, life: 2.5 }); });
       const c = o.g.position.clone().setY(1.75); st.burst(c, ['#f2e2bf', '#c9a676', '#fff'], 26, { spd: 4, size: .25 }); };
@@ -119,8 +121,8 @@ SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
       const ar = arrowMesh(); ar.position.copy(from); sc.add(ar); const end = new TH.Vector3(hit ? TX - .05 : TX + 5, hit ? 1.75 + rnd(-.08, .08) : 1.4, t0z); const len = end.x - from.x; slow = hit ? .65 : .28;
       let a = 0; const step = (dt) => { a += dt * 16 / len; const k = Math.min(1, a); ar.position.lerpVectors(from, end, k); ar.position.y += Math.sin(k * Math.PI) * .18; if (Math.random() < dt * 42) st.burst(ar.position.clone(), ['#ffffff', '#ffe9a0'], 1, { spd: .1, g: 0, size: .18, life: 300 });
         if (k < 1) return true;
-        if (hit) { o.done = true; hits++; if (pf) perf++; mark(tgs.indexOf(o), pf ? '#ffd23a' : '#3cc47c', dz); C.sfx.hit(); C.tone(pf ? 1046 : 784, 0, .25, 'triangle', .08); if (pf) C.tone(1568, .08, .35, 'sine', .06); breakBoard(o, 0); ar.removeFromParent(); pop(o.g.position.clone().add(new TH.Vector3(-1.3, 2.7, 0)), pf ? '¡PERFECTO!' : '¡Le diste!', pf ? '#ffd23a' : '#9ff59f'); if (pf) st.burst(o.g.position.clone().setY(1.75), ['#ffd23a', '#fff'], 30, { spd: 5 }); }
-        else { ar.position.set(TX + 3.5 + rnd(0, 2), .25, t0z); ar.rotation.z = -.9; o.done = true; mark(tgs.indexOf(o), '#ff8a8a', dz); pop(new TH.Vector3(TX - 1.3, 2.7, t0z), dz > 0 ? '¡Muy pronto!' : '¡Muy tarde!', '#ffb0b0'); C.tone(180, 0, .2, 'sine', .07, 120); }
+        if (hit) { o.done = true; hits++; if (pf) perf++; mark(tgs.indexOf(o), pf ? '#ffd23a' : '#3cc47c', dz); C.sfx.hit(); C.tone(pf ? 1046 : 784, 0, .25, 'triangle', .08); if (pf) C.tone(1568, .08, .35, 'sine', .06); breakBoard(o, 0); ar.removeFromParent(); pop(pf ? '¡Perfecto!' : '¡Le diste!'); if (pf) st.burst(o.g.position.clone().setY(1.75), ['#ffd23a', '#fff'], 30, { spd: 5 }); }
+        else { ar.position.set(TX + 3.5 + rnd(0, 2), .25, t0z); ar.rotation.z = -.9; o.done = true; mark(tgs.indexOf(o), '#ff8a8a', dz); pop(dz > 0 ? '¡Muy pronto!' : '¡Muy tarde!'); C.tone(180, 0, .2, 'sine', .07, 120); }
         return false; };
       fly.push({ step }); };
     const off = C.pads(S0.pl, 'tap', () => shoot()); const isCpu = S0.pl[0].kind !== 'human';
@@ -151,6 +153,8 @@ SOLO.yabusame = { noFace: true, n: 'Flecha Veloz', e: '🏹',
       const vmax = 8.2 + Math.min(2.2, hits * .25 + Math.max(0, (6 - zr) / 120)); v += (vmax - v) * Math.min(1, dt * 1.5); zr -= v * dt; rider.position.set(0, 0, zr); hs.userData.run(tt, v); mon.position.y = 1.74 + (hs.userData.bob || 0);
       if (Math.random() < dt * 14) st.burst(new TH.Vector3(rnd(-.3, .3), .1, zr + .7), ['#d9b98a', '#c9a676'], 1, { spd: .8, up: .8, g: 3, size: .3, life: 500 });
       const o = apuntar(), inW = o && Math.abs(zr - o.z) <= radio(o);
+      lectura -= dtR;
+      premio((hits + perf * .25) / 7, inW ? '¡Dispara!' : o ? 'Apunta' : lectura > 0 ? mensaje : 'Al galope', !!inW);
       const tint = inW ? 0xffd23a : o ? 0x54ddff : 0xffffff;
       aimM.color.set(tint); aimM.opacity = inW ? 1 : o ? .88 : .36;
       aimTip.material.color.set(tint); aimTip.scale.setScalar(inW ? 1.8 : o ? 1.32 : 1);

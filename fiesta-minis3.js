@@ -462,7 +462,7 @@ const ripple = (st, sc, at, col = 0xffffff) => { const TH = T(), r = new TH.Mesh
 
 // SOLO 1) Shateki: tiro al blanco del festival
 SOLO.shateki = { n: 'Shateki del Festival', e: '🎯', d: 'Los premios pasan por el estante. Toca cuando uno esté dentro de la mira para tumbarlo con el corcho. 20 segundos.', how: () => '👆 Toca con el premio en la mira',
-  run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, mon } = await soloScene(S0, ['#2a1a4a', '#5a2a5a', '#ff9a6b'], 0x8a8478); mon.position.set(0, 0, 3); mon.rotation.y = Math.PI;
+  run: async (S0, premio = () => {}) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, mon } = await soloScene(S0, ['#2a1a4a', '#5a2a5a', '#ff9a6b'], 0x8a8478); mon.position.set(0, 0, 3); mon.rotation.y = Math.PI;
     shatekiStall(sc); const gun = corkGun(); gun.position.set(1.75, 1.25, 1.7); gun.scale.setScalar(1.05); sc.add(gun);
     // mira dorada/roja que brilla (aros, marcas y punto)
     const aim = new TH.Group(), am = (c, o) => new TH.MeshBasicMaterial(Object.assign({ color: c, transparent: true, depthWrite: false }, o || {}));
@@ -471,7 +471,7 @@ SOLO.shateki = { n: 'Shateki del Festival', e: '🎯', d: 'Los premios pasan por
     const halo = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xff6070, transparent: true, opacity: .35, depthWrite: false })); halo.scale.setScalar(1.6); aim.add(halo); aim.renderOrder = 5; aim.position.set(0, 2.15, .7); sc.add(aim);
     const items = []; for (let k = 0; k < 9; k++) { const s = toy3d(k); s.userData.row = k % 2; s.userData.x = -4 + k * 1.1; s.position.set(0, k % 2 ? 3.2 : 2, .1); sc.add(s); items.push(s); }
     const corkM = PR.mat(0xc9955a, { roughness: .95 }), flying = [];
-    st.look(new TH.Vector3(0, 2.2, 0), 7, 1.6); st.camP.copy(st.camT); let hits = 0, cool = 0, recoil = 0; const tg = F.tags(st, [mon], 'sm'); tg.set(0, PR.ICO.tgt + ' 0'); tg.place();
+    st.look(new TH.Vector3(0, 1.65, 0), 8.6, 1.6); st.camP.copy(st.camT); let hits = 0, cool = 0, recoil = 0; const tg = F.tags(st, [mon], 'sm'); tg.set(0, PR.ICO.tgt + ' 0'); tg.place();
     // Fijar la pieza dentro de la retícula al disparar. El corcho la sigue durante 140 ms.
     const target = () => {
       let best = null, dist = .46;
@@ -500,6 +500,7 @@ SOLO.shateki = { n: 'Shateki del Festival', e: '🎯', d: 'Los premios pasan por
         // el premio tumbado cae hacia atrás y vuelve a aparecer después
         if (s.userData.down) { s.userData.down += dt; const d = s.userData.down; s.rotation.x = -Math.min(1.5, d * 7); if (d > .3 && s.visible) { s.visible = false; } if (d > 2.5) { s.userData.down = 0; s.rotation.x = 0; s.visible = true; } } });
       aim.position.y = 2.15 + Math.sin(t * 1.3) * .6; items.forEach(s => s.position.y = s.userData.row ? 2.75 : 1.95); aim.rotation.z = Math.sin(t * 2) * .08; const locked = cool <= 0 && target();
+      premio(hits / 8, !live ? 'Fin' : locked ? '¡Dispara!' : cool > 0 ? 'Recarga' : 'Apunta', !!locked && live);
       aim.children[0].material.color.setHex(locked ? 0x39efac : 0xff2d48);
       halo.material.color.setHex(locked ? 0x45ffbe : 0xff6070);
       halo.material.opacity = locked ? .54 : .25 + Math.sin(t * 6) * .1;
@@ -510,11 +511,15 @@ SOLO.shateki = { n: 'Shateki del Festival', e: '🎯', d: 'Los premios pasan por
         f.m.position.lerpVectors(f.a, f.b, Math.min(1, f.t)); f.m.rotation.x += dt * 20;
         if (f.t >= 1) { if (f.toy) impact(f.toy); sc.remove(f.m); f.m.geometry.dispose(); flying.splice(k, 1); } }
       if (S0.pl[0].kind !== 'human' && locked && Math.random() < dt * 5) tap(); return !live && !flying.length; });
-    ck.rm(); off(); tg.rm(); flying.forEach(f => sc.remove(f.m)); return Math.min(1, hits / 8); } };
+    ck.rm(); off(); tg.rm(); flying.forEach(f => sc.remove(f.m)); const score = hits / 8;
+    premio(score, '¡Fin!');
+    act(mon, score >= .35 ? 'cheer' : 'wave', 1.3);
+    await sleep(700);
+    return Math.min(1, score); } };
 
 // SOLO 2) Kingyo-sukui: pescar pececitos dorados
 SOLO.kingyo = { n: 'Kingyo-sukui', e: '🐠', d: 'Tu red de papel (poi) da vueltas sobre la tina. Toca cuando un pececito esté debajo. Cada intento moja el papel: tienes 6 intentos.', how: () => '👆 Toca con un pez debajo',
-  run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, mon } = await soloScene(S0, ['#141a4a', '#2a2a6a', '#6a4a8a'], 0x8a8478); mon.position.set(0, 0, 3.4); mon.rotation.y = Math.PI;
+  run: async (S0, premio = () => {}) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, mon } = await soloScene(S0, ['#141a4a', '#2a2a6a', '#6a4a8a'], 0x8a8478); mon.position.set(0, 0, 3.4); mon.rotation.y = Math.PI;
     kingyoTub(sc); const WP = G.FZ_PAIS && G.FZ_PAIS.water, water = WP ? WP(new TH.CircleGeometry(2.45, 48), { r: 2.45, deep: '#0d3c8a', shallow: '#4aa8f0', sky: '#a8b8f0', sun: '#ffe2b0' }) : PR.add(sc, new TH.CircleGeometry(2.45, 32), PR.mat(0x9fd8ff, { roughness: .05, transparent: true, opacity: .7 })); water.rotation.x = -Math.PI / 2; water.position.y = .62; sc.add(water);
     const bowl = fishBowl(sc); bowl.position.set(1.25, 0, 3.05);
     const fish = []; for (let k = 0; k < 7; k++) { const f = goldfish(k); f.scale.setScalar(1.6); f.position.y = WP ? .48 : .66; sc.add(f); fish.push({ f, a: rnd(0, 6), r: rnd(.4, 2), s: rnd(.5, 1.1) * (Math.random() < .5 ? 1 : -1), on: true }); }
@@ -529,7 +534,7 @@ SOLO.kingyo = { n: 'Kingyo-sukui', e: '🐠', d: 'Tu red de papel (poi) da vuelt
     };
     const signal = mesh(new TH.RingGeometry(.53,.57,36),new TH.MeshBasicMaterial({color:0xffda63,side:TH.DoubleSide}),0,0,0);
     signal.rotation.x = -Math.PI/2; signal.visible = false; signal.castShadow = false; poi.add(signal);
-    st.look(new TH.Vector3(0, .5, .4), 6.5, 5.5); st.camP.copy(st.camT); let tries = 6, got = 0, busy = false; const tg = F.tags(st, [mon], 'sm');
+    st.look(new TH.Vector3(0, .4, .62), 6.7, 5.6); st.camP.copy(st.camT); let tries = 6, got = 0, busy = false; const tg = F.tags(st, [mon], 'sm');
     const tagTxt = () => `${PR.ICO.fish} ${got} <span style="margin-left:.35em">${[...Array(6)].map((_, j) => PR.ICO.poi(j < tries)).join('')}</span>`; tg.set(0, tagTxt()); tg.place();
     const tap = async () => { if (!live || busy || tries <= 0) return; busy = true; tries--; dip = .35; signal.visible = false; poi.userData.tear(6 - tries);
       const c = catchable();
@@ -539,13 +544,18 @@ SOLO.kingyo = { n: 'Kingyo-sukui', e: '🐠', d: 'Tu red de papel (poi) da vuelt
         c.f.scale.setScalar(1.1); c.f.rotation.z = 0; c.bowl = { a: rnd(0, 6), r: rnd(.08, .22) }; ripple(st, sc, tgt.clone().setY(.39), 0xbfe8ff); }
       else { C.sfx.lose(); st.burst(poi.position.clone(), ['#9fd8ff', '#fff'], 10, { spd: 2 }); }
       tg.set(0, tagTxt()); tg.place(); busy = false; };
-    const off = soloTap(S0, tap); await C.countdown();
-    await F.runLoop(st, (t, dt) => { fish.forEach(o => { if (!o.on) { if (o.bowl) { o.bowl.a += dt * 1.4; o.f.position.set(bowl.position.x + Math.cos(o.bowl.a) * o.bowl.r, .32, bowl.position.z + Math.sin(o.bowl.a) * o.bowl.r); o.f.rotation.y = -o.bowl.a - Math.PI / 2; if (o.f.userData.tail) o.f.userData.tail.rotation.y = Math.sin(t * 9) * .4; } return; }
+    const off = soloTap(S0, tap), ck = F.clock(40); await C.countdown();
+    await F.runLoop(st, (t, dt) => { ck.set(Math.min(40, t)); fish.forEach(o => { if (!o.on) { if (o.bowl) { o.bowl.a += dt * 1.4; o.f.position.set(bowl.position.x + Math.cos(o.bowl.a) * o.bowl.r, .32, bowl.position.z + Math.sin(o.bowl.a) * o.bowl.r); o.f.rotation.y = -o.bowl.a - Math.PI / 2; if (o.f.userData.tail) o.f.userData.tail.rotation.y = Math.sin(t * 9) * .4; } return; }
         o.a += o.s * dt; o.f.position.set(Math.cos(o.a) * o.r, WP ? .48 : .66, Math.sin(o.a) * o.r); const vx = -Math.sin(o.a) * o.s, vz = Math.cos(o.a) * o.s; o.f.rotation.y = -Math.atan2(vz, vx); if (o.f.userData.tail) o.f.userData.tail.rotation.y = Math.sin(t * 12 + o.a * 5) * .5; });
       dip = Math.max(0, dip - dt); poi.position.set(Math.cos(t * .9) * 1.4, .72 - Math.sin(Math.min(1, dip / .35) * Math.PI) * .22, Math.sin(t * 1.3) * 1.4); poi.rotation.y = Math.atan2(-poi.position.x, 3.4 - poi.position.z) * .5; poi.rotation.x = -.12; live = t < 40;
       signal.visible = live && !busy && !!catchable();
-      if (S0.pl[0].kind !== 'human' && Math.random() < dt * 1.2) tap(); return (tries <= 0 || !live) && !busy; });
-    off(); tg.rm(); return Math.min(1, got / 4); } };
+      premio(got / 4, signal.visible ? '¡Atrapa!' : busy ? 'Subiendo' : 'Espera', signal.visible);
+      if (S0.pl[0].kind !== 'human' && Math.random() < dt * (signal.visible ? 3.2 : .15)) tap(); return (tries <= 0 || !live) && !busy; });
+    ck.rm(); off(); tg.rm(); const score = got / 4;
+    premio(score, '¡Fin!');
+    act(mon, score >= .35 ? 'cheer' : 'wave', 1.3);
+    await sleep(700);
+    return Math.min(1, score); } };
 
 // SOLO 3) Takoyaki: voltear a tiempo
 // plancha de hierro con huecos, marco de madera, letrero たこ焼, salsas y picos de metal
@@ -566,7 +576,7 @@ const takoStand = (sc) => { const TH = T(), P = PR, g = new TH.Group(); sc.add(g
 const takoPick = () => { const TH = T(), P = PR, g = new TH.Group(); P.add(g, new TH.CylinderGeometry(.012, .006, .9, 8), P.mat(0xc8ccd4, { metalness: .9, roughness: .2 }), 0, -.45, 0); P.add(g, new TH.CylinderGeometry(.045, .04, .55, 12), P.woodM('#c89a60', '#7a5030', .5), 0, .27, 0); return g; };
 const batterTex = () => PR.tex('batter', 256, 128, (c, w, h) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h); PR.noise(c, w, h, 3000, .3, ['#c8b090', '#ffffff', '#a88a60']); for (let i = 0; i < 40; i++) { c.fillStyle = 'rgba(120,80,40,.18)'; c.beginPath(); c.ellipse(Math.random() * w, Math.random() * h, 4 + Math.random() * 8, 2 + Math.random() * 4, Math.random() * 3, 0, 7); c.fill(); } });
 SOLO.takoyaki = { n: 'Takoyaki al Punto', e: '🐙', d: 'La luz recorre las bolitas de takoyaki. Toca para voltear la que está iluminada: dorada da punto, cruda no sirve y quemada resta. 20 segundos.', how: () => '👆 Voltea las doradas',
-  run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, mon } = await soloScene(S0, ['#ffb070', '#ffd0a8', '#fff0e0'], 0x8a8478); mon.position.set(0, 0, 3.2); mon.rotation.y = Math.PI;
+  run: async (S0, premio = () => {}) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, mon } = await soloScene(S0, ['#ffb070', '#ffd0a8', '#fff0e0'], 0x8a8478); mon.position.set(0, 0, 3.2); mon.rotation.y = Math.PI;
     takoStand(sc); const bt = batterTex();
     const balls = []; for (let k = 0; k < 9; k++) { const b = PR.add(sc, new TH.SphereGeometry(.42, 32, 22), PR.mat(0xf2e3b0, { map: bt, bumpMap: bt, bumpScale: .02, roughness: .55 })); b.position.set(-1.2 + (k % 3) * 1.2, 1.25, -1.2 + Math.floor(k / 3) * 1.2);
       const sk = PR.add(sc, new TH.RingGeometry(.4, .5, 32), PR.mat(0xf2e3b0, { map: bt, roughness: .7, side: 2 }), b.position.x, 1.07, b.position.z, -Math.PI / 2); sk.castShadow = false; balls.push({ b, sk, h: rnd(0, .4), r: rnd(.12, .2) }); }
@@ -578,7 +588,7 @@ SOLO.takoyaki = { n: 'Takoyaki al Punto', e: '🐙', d: 'La luz recorre las boli
     const steam = []; for (let k = 0; k < 14; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffffff, transparent: true, opacity: 0, depthWrite: false })); sc.add(s); steam.push({ s, t: rnd(0, 1.6), x: rnd(-1.5, 1.5), z: rnd(-1.5, 1.5) }); }
     const pale = new TH.Color(0xf0d898), char = new TH.Color(0x784117), raw = new TH.Color(0xf6ecc8), gold = new TH.Color(0xd8902e), gold2 = new TH.Color(0xb8701e), burnt = new TH.Color(0x3a2410), tmp = new TH.Color();
     const colAt = (h) => h < .45 ? tmp.copy(raw).lerp(pale, h / .45) : h < .8 ? tmp.copy(gold).lerp(gold2, (h - .45) / .35) : tmp.copy(char).lerp(burnt, Math.min(1, (h - .8) / .2));
-    st.look(new TH.Vector3(0, 1, 0), 6, 5.5); st.camP.copy(st.camT); let pts = 0, cur = 0, ct = 0, live = false; const tg = F.tags(st, [mon], 'sm'); tg.set(0, PR.ICO.tako + ' 0'); tg.place();
+    st.look(new TH.Vector3(0, .9, .46), 6.7, 5.7); st.camP.copy(st.camT); let pts = 0, cur = 0, ct = 0, live = false; const tg = F.tags(st, [mon], 'sm'); tg.set(0, PR.ICO.tako + ' 0'); tg.place();
     const tap = () => { if (!live || pkT > 0) return; const o = balls[cur]; if (o.h >= .45 && o.h < .8) { pts++; C.sfx.coin(1); act(mon, 'cheer', .6); st.burst(o.b.position.clone().setY(1.6), ['#ffd45a', '#fff'], 12, { spd: 2.5 }); } else if (o.h >= .8) { pts = Math.max(0, pts - 1); C.sfx.lose(); st.burst(o.b.position.clone().setY(1.6), ['#3a3a3a', '#777'], 10, { spd: 1.5 }); } else C.tone(200, 0, .08, 'sine', .06); const b0 = o.b.rotation.x; st.tween(250, k => { o.b.rotation.x = b0 + Math.PI * k; o.b.position.y = 1.25 + Math.sin(k * Math.PI) * .25; }); o.h = 0; pkT = .25; tg.set(0, PR.ICO.tako + ' ' + pts); tg.place(); };
     const off = soloTap(S0, tap); const ck = F.clock(20); await C.countdown();
     await F.runLoop(st, (t, dt) => { live = t < 20; ck.set(t); balls.forEach(o => { const prev = o.h; o.h = Math.min(1.2, o.h + o.r * dt); o.b.material.color.copy(colAt(o.h)); o.sk.material.color.copy(o.b.material.color);
@@ -590,8 +600,14 @@ SOLO.takoyaki = { n: 'Takoyaki al Punto', e: '🐙', d: 'La luz recorre las boli
       hl.position.set(cb.position.x, 1.07, cb.position.z); hg.position.set(cb.position.x, 1.3, cb.position.z); hl.scale.setScalar(1 + Math.sin(t * 10) * .04);
       pkT = Math.max(0, pkT - dt); const dp = Math.sin(Math.min(1, pkT / .25) * Math.PI) * .25; pk.forEach((p, j) => { p.position.set(cb.position.x + (j ? .28 : -.28), 2.15 - dp, cb.position.z + .2); p.rotation.set(-.35, 0, (j ? -1 : 1) * .35); });
       steam.forEach(q => { q.t += dt; if (q.t > 1.8) { q.t = 0; q.x = rnd(-1.5, 1.5); q.z = rnd(-1.5, 1.5); } const k = q.t / 1.8; q.s.position.set(q.x + Math.sin(q.t * 2) * .1, 1.4 + k * 1.6, q.z); q.s.scale.setScalar(.4 + k * .9); q.s.material.opacity = Math.sin(k * Math.PI) * .22; });
+      const flip = pkT <= 0 && heat >= .45 && heat < .8;
+      premio(pts / 10, flip ? '¡Voltea!' : heat >= .8 ? 'Quemada' : 'Espera', flip);
       if (S0.pl[0].kind !== 'human' && balls[cur].h >= .5 && balls[cur].h < .78 && Math.random() < dt * 6) tap(); return t > 20; });
-    ck.rm(); off(); tg.rm(); return Math.min(1, pts / 10); } };
+    ck.rm(); off(); tg.rm(); const score = pts / 10;
+    premio(score, '¡Fin!');
+    act(mon, score >= .35 ? 'cheer' : 'wave', 1.3);
+    await sleep(700);
+    return Math.min(1, score); } };
 
 // SOLO 4) Torre de kakigōri
 // hielo raspado con jarabe: costados nevados con el jarabe que escurre y tapa brillante
@@ -617,7 +633,7 @@ const iceMachine = () => { const TH = T(), P = PR, g = new TH.Group(), red = P.m
   const wheel = new TH.Group(); wheel.position.set(.5, .55, 0); g.add(wheel); P.add(wheel, new TH.TorusGeometry(.3, .035, 8, 32), gold, 0, 0, 0, 0, Math.PI / 2); for (let k = 0; k < 6; k++) P.add(wheel, new TH.BoxGeometry(.02, .58, .03), gold, 0, 0, 0, k * Math.PI / 6); P.add(wheel, new TH.CylinderGeometry(.03, .03, .3, 8), steel, 0, .26, 0, 0, 0, Math.PI / 2).position.set(.15, .3, 0);
   g.userData.wheel = wheel; return g; };
 SOLO.kakigori = { n: 'Torre de Kakigōri', e: '🍧', d: 'Un bloque de hielo raspado va y viene. Toca para soltarlo encima de la torre: lo que sobresale se cae. ¡Haz la torre más alta!', how: () => '👆 Toca para soltar',
-  run: async (S0) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, mon } = await soloScene(S0, ['#a8e6ff', '#d8f4ff', '#fffaf0'], 0x8fbf6a); mon.position.set(2.4, 0, 1.5); mon.rotation.y = -Math.PI / 4;
+  run: async (S0, premio = () => {}) => { const C = X(), F = Z(), TH = T(), st = S0.st; const { sc, mon } = await soloScene(S0, ['#a8e6ff', '#d8f4ff', '#fffaf0'], 0x8fbf6a); mon.position.set(2.4, 0, 1.5); mon.rotation.y = -Math.PI / 4;
     const SY = ['#ff6b8a', '#7ad3ff', '#ffe066', '#9be37a', '#c39bff']; let w = 1.8, x = 0, lvl = 0, mov = null, dirn = 1, done = true; const H = .38;
     const set = kakiSet(sc); const mach = iceMachine(); sc.add(mach); let top = { x: 0, w }; const bits = [];
     const snow = []; for (let k = 0; k < 18; k++) { const s = new TH.Sprite(new TH.SpriteMaterial({ map: st.glow, color: 0xffffff, transparent: true, opacity: .8, depthWrite: false })); s.scale.setScalar(.12); sc.add(s); snow.push({ s, t: rnd(0, .6), dx: rnd(-.2, .2), dz: rnd(-.2, .2) }); }
@@ -631,21 +647,33 @@ SOLO.kakigori = { n: 'Torre de Kakigōri', e: '🍧', d: 'Un bloque de hielo ras
     const tg = F.tags(st, [mon], 'sm'); tg.set(0, PR.ICO.ice + ' 0'); tg.place(); spawn();
     // pedazo que sobresale: se corta y cae girando
     const chop = (L0, R0, y, col) => { if (R0 - L0 < .03) return; const b = new TH.Mesh(iceGeo(R0 - L0), iceMat(col)); b.castShadow = true; b.position.set((L0 + R0) / 2, y, 0); sc.add(b); bits.push({ b, v: (L0 + R0) / 2 > top.x ? 1 : -1, vy: 0, t: 0 }); };
+    const encuadra = () => {
+      const ancho = Math.max(1, Math.min(1.7, .77 / st.cam.aspect));
+      st.look(new TH.Vector3(0, .85 + lvl * H * .66, 0), 6.5 * ancho + lvl * .24, 2.5);
+    };
+    const exact = () => Math.abs(x - top.x) <= Math.max(.06, .05 * top.w);
     const tap = () => { if (!mov || done) return;
-      const perfect = Math.abs(x - top.x) <= .03 * top.w;
+      const perfect = exact();
       if (perfect) x = top.x;
       const L = Math.max(x - w / 2, top.x - top.w / 2), R = Math.min(x + w / 2, top.x + top.w / 2); if (R - L < .08) { done = true; C.sfx.lose(); const m = mov, y0 = m.position.y; st.tween(500, k => { m.position.y = y0 - 3*k*k; m.rotation.z = 1.5*k; }); return; }
       const col = SY[lvl % 5], y = mov.position.y; if (x - w / 2 < L) chop(x - w / 2, L, y, col); if (x + w / 2 > R) chop(R, x + w / 2, y, col);
-      w = R - L; const cx = (L + R) / 2; if (!perfect) { mov.geometry.dispose(); mov.geometry = iceGeo(w); } mov.position.x = cx; top = { x: cx, w }; lvl++; C.sfx.hit(); act(mon, 'jump', .6); st.burst(new TH.Vector3(cx, y + H / 2, .6), ['#ffffff', col], 10, { spd: 2 }); tg.set(0, PR.ICO.ice + ' ' + lvl + (perfect ? ' · ¡Exacto!' : '')); tg.place(); st.look(new TH.Vector3(0, .8 + lvl * H * .8, 0), 6.5 + lvl * .12, 2.5); if (lvl >= 12) { done = true; return; } spawn(); };
-    st.look(new TH.Vector3(0, .8, 0), 6.5, 2.5); st.camP.copy(st.camT); const off = soloTap(S0, tap); await C.countdown(); done = false;
+      w = R - L; const cx = (L + R) / 2; if (!perfect) { mov.geometry.dispose(); mov.geometry = iceGeo(w); } mov.position.x = cx; top = { x: cx, w }; lvl++; C.sfx.hit(); act(mon, 'jump', .6); st.burst(new TH.Vector3(cx, y + H / 2, .6), ['#ffffff', col], 10, { spd: 2 }); tg.set(0, PR.ICO.ice + ' ' + lvl + (perfect ? ' · ¡Exacto!' : '')); tg.place(); encuadra(); if (lvl >= 12) { done = true; return; } spawn(); };
+    encuadra(); st.camP.copy(st.camT); const off = soloTap(S0, tap), ck = F.clock(45); await C.countdown(); done = false;
     await F.runLoop(st, (t, dt) => { if (mov && !done) { x += dirn * dt * (2.2 + lvl * .22); if (x > 3) { x = 6-x; dirn = -1; } if (x < -3) { x = -6-x; dirn = 1; } mov.position.x = x; if (S0.pl[0].kind !== 'human' && Math.abs(x - top.x) < .15 + Math.random() * .2 && Math.random() < dt * 10) tap(); }
+      ck.set(t);
+      const aligned = !done && Math.abs(x - top.x) <= top.w * .28;
+      premio(lvl / 9, done ? 'Fin' : exact() ? '¡Exacto!' : aligned ? '¡Suelta!' : 'Centra la capa', aligned);
       const my = .3 + lvl * H + H + .95; mach.position.set(mov && !done ? x : top.x, my, 0); mach.userData.wheel.rotation.x += dt * 9;
       snow.forEach(q => { q.t += dt; if (q.t > .6) { q.t = 0; q.dx = rnd(-.25, .25); q.dz = rnd(-.25, .25); } const k = q.t / .6; q.s.position.set(mach.position.x + q.dx, my - .3 - k * .85, q.dz); q.s.material.opacity = done ? 0 : .85 * (1 - k); });
       for (let k = bits.length - 1; k >= 0; k--) { const p = bits[k]; p.t += dt; p.vy -= dt * 9; p.b.position.x += p.v * dt * 1.2; p.b.position.y += p.vy * dt; p.b.rotation.z -= p.v * dt * 3; if (p.b.position.y < -1) { sc.remove(p.b); p.b.geometry.dispose(); bits.splice(k, 1); } }
       if (set.userData.flag) set.userData.flag.rotation.y = Math.sin(t * 1.6) * .18; return done || t > 45; });
     // cereza de premio arriba de la torre
     if (lvl > 0) { const ch = new TH.Group(); PR.add(ch, new TH.SphereGeometry(.13, 20, 14), PR.mat(0xd8102a, { roughness: .12 })); PR.add(ch, new TH.CylinderGeometry(.01, .012, .3, 6), PR.mat(0x3a7a2a), .04, .18, 0, 0, 0, -.3); ch.position.set(top.x, .3 + lvl * H + .12, 0); sc.add(ch); }
-    off(); await sleep(900); tg.rm(); return Math.min(1, lvl / 9); } };
+    ck.rm(); off(); tg.rm(); const score = lvl / 9;
+    premio(score, '¡Fin!');
+    act(mon, score >= .35 ? 'cheer' : 'wave', 1.3);
+    await sleep(900);
+    return Math.min(1, score); } };
 
 // SOLO 5) Yabusame: tiro con arco a caballo
 SOLO.yabusame = { n: 'Yabusame', e: '🏹', d: 'Corres por la pista junto a los blancos de madera. Toca cuando un blanco quede frente a ti para disparar la flecha. Son 8 blancos.', how: () => '👆 Toca frente al blanco',
