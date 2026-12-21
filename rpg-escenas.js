@@ -504,7 +504,7 @@
       pelea.ganada = true;
       pelea.vistos = events.map(ev => !!ev._shown);
     };
-    const fo = { place: b.place || S.place, foes: b.foes, boss: b.boss ? b.foes[0] : 0, team: pelea.team, title: b.title, sub: b.sub, ch: chI + 1, fase: b.fase, phase: b.phase, blank: b.blank, voices: b.voices, tutorial: b.tutorial, mode: S.opts.mode, from: 'historia', save: S.opts.saveBattle,
+    const fo = { place: b.place || S.place, bg: b.bg, foes: b.foes, boss: b.boss ? b.foes[0] : 0, team: pelea.team, title: b.title, sub: b.sub, ch: chI + 1, fase: b.fase, phase: b.phase, blank: b.blank, voices: b.voices, tutorial: b.tutorial, mode: S.opts.mode, from: 'historia', save: S.opts.saveBattle,
       story: { events, ganada, play: (steps) => playOver(steps) } };
     while (!pelea.ganada) {
       S.root.style.visibility = 'hidden';

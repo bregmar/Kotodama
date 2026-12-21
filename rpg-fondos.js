@@ -1,302 +1,1437 @@
-// Kotodama RPG en pixel art: fondos de pelea por lugar (pedido de Mario 2026-12-20: «unos 10 fondos de pelea, uno por lugar»).
-// Antes siempre salía sceneBosque. Cada fondo se pinta en código por capas con parallax (mismo pintor Px de rpg-pixel.js):
-// cielo → montañas lejanas → lugar emblemático → árboles → suelo → primer plano, más partículas propias (BG.amb) y color de rayos (BG.rays).
-// API: K.rpgPx.SCENES[id](W, H, gy) → {L, PAD, WW, sunX, sunY, hz, rays, amb, vig};  K.rpgPx.sceneFor(id, W, H, gy);  K.rpgPx.placeName(id) → {n, sub}
-// Ids: los de la historia (hoshimura, bosque, kurama, rio, inari, gion, asakusa, ryugu, zojoji, aokigahara, fuji, cielo) y alias viejos.
+// Kotodama · Paisajes de combate. El fondo sigue el horizonte de la formación.
+// Se pintan al entrar o al girar el aparato. El combate desplaza los lienzos
+// ya terminados y solo amb() dibuja de nuevo los pequeños detalles en movimiento.
 (function () {
-  const K = window.K || (window.K = {}); const E = K.rpgPx; if (!E) return;
-  const { Px, ramp, HX, mix, clamp, hash, sr, BAYER } = E;
-  const DB = (x, y) => BAYER[((y & 3) << 2) | (x & 3)];
-
-  // ------------------------------------------------------------------ piezas
-  const skyGrad = (p, WW, H, hz, stops, top = 0) => { const S = stops.map(HX); for (let y = top; y < H; y++) { const t = clamp(y / (hz + 4), 0, 1) * (S.length - 1); const i0 = Math.floor(t), fr = t - i0; for (let x = 0; x < WW; x++) { const f2 = clamp((fr - .5) * 3.2 + .5, 0, 1); p.set(x, y, f2 > DB(x, y) ? S[Math.min(S.length - 1, i0 + 1)] : S[i0]); } } };
-  const stars = (p, WW, hz, n, seed, k = .38, col = '#fff6d8') => { const r = sr(seed); for (let i = 0; i < n; i++) { const x = r() * WW, y = r() * hz * k, b = r(); p.set(x, y, mix(HX(col), [40, 30, 80], b * .6)); if (b < .06) { p.set(x + 1, y, mix(HX(col), [40, 30, 80], .5)); p.set(x - 1, y, mix(HX(col), [40, 30, 80], .5)); p.set(x, y + 1, mix(HX(col), [40, 30, 80], .5)); p.set(x, y - 1, mix(HX(col), [40, 30, 80], .5)); } } };
-  const disc = (p, x, y, r, col, halo = [], WW) => { halo.forEach(([rr, c, k]) => { for (let j = -rr; j <= rr; j++) for (let i = -rr; i <= rr; i++) { const d = Math.sqrt(i * i + j * j); if (d > rr) continue; const ix = ((y + j) * p.w + x + i) * 4; if (ix < 0 || ix >= p.d.length || x + i < 0 || x + i >= p.w) continue; const cur = [p.d[ix], p.d[ix + 1], p.d[ix + 2]]; const m = mix(cur, HX(c), k * (1 - d / rr * .7)); if ((1 - d / rr) * 1.6 > DB(x + i, y + j) * .6) p.set(x + i, y + j, m); } }); p.ell(x, y, r, r, HX(col), { flat: 1 }); p.ell(x - r * .25, y - r * .25, r * .6, r * .6, mix(HX(col), [255, 255, 255], .5), { flat: 1 }); };
-  const moon = (p, x, y, r, col = '#fff4d6') => { for (let rr = r + 10; rr > r; rr -= 3) p.ell(x, y, rr, rr, mix(HX(col), [60, 40, 110], .55 + (rr - r) / 30), { flat: 1, clip: (i, j) => (i + j) % 2 === 0 }); p.ell(x, y, r, r, HX(col), { flat: 1 }); [[-.3, -.2, .28], [.25, .2, .2], [-.05, .35, .14]].forEach(([dx, dy, k]) => p.ell(x + dx * r, y + dy * r, r * k, r * k, mix(HX(col), [190, 170, 160], .4), { flat: 1 })); };
-  const cloudBank = (p, WW, hz, list, cA, cB, L = [-.2, .8, .4]) => { const keep = p.L; p.L = L; list.forEach(([fx, fy, w], k) => { const cx = fx * WW, cy = fy * hz + 6; const R = ramp(mix(HX(cA), HX(cB), clamp(fy * 1.2, 0, 1))); for (let i = 0; i < 6; i++) { const ox = (i - 2.5) * w / 6 + hash(k, i) * 8, rx = w / 5 + hash(i, k) * 6, ry = 3 + hash(k, i + 9) * 3; p.ell(cx + ox, cy - (2.5 - Math.abs(i - 2.5)) * 1.2, rx, ry, R); } }); p.L = keep; };
-  const ridge = (p, WW, y0, bottom, fn, col, colL, fade) => { for (let x = 0; x < WW; x++) { const y = fn(x); for (let j = Math.floor(y); j < bottom; j++) { let c = j - y < 1.3 ? colL : col; if (fade) c = mix(c, HX(fade[0]), clamp((j - y) / fade[1], 0, fade[2] || .5)); p.set(x, j, c); } } };
-  const fuji = (p, cx, hz, h, col, colL, snow, bottom) => { for (let x = Math.floor(cx - h * 1.8); x < cx + h * 1.8; x++) { const d = Math.abs(x - cx); const top = hz - h + Math.pow(d / (h * 1.8), .9) * h + (d < 5 ? (1 - Math.cos(d)) : 0); for (let j = Math.floor(top); j < bottom; j++) { let c = j - top < 1.3 ? colL : col; const sl = j - (hz - h); if (sl < h * .3 + Math.sin(x * .9) * 2 + hash(x, 1) * 2) c = j - top < 1.3 ? HX('#ffffff') : mix(HX(snow), HX(col), sl / (h * .5)); p.set(x, j, c); } } };
-  const cedar = (p, x, base, h, R, rim, sunLeft) => { const tw = Math.max(2, h * .07); p.rr(x - tw / 2, base - h * .45, tw, h * .45, 0, R[0], { flat: 1 }); const tiers = Math.round(h / 6);
-    for (let t = 0; t < tiers; t++) { const ty = base - h * .25 - t * (h * .75 / tiers), wv = (1 - t / tiers) * h * .2 + 2; p.poly([[x - wv, ty], [x + wv, ty], [x + wv * .55, ty - h * .75 / tiers * 1.6], [x - wv * .55, ty - h * .75 / tiers * 1.6]], R); }
-    p.poly([[x - 2, base - h * .98], [x + 2, base - h * .98], [x, base - h * 1.05]], R);
-    if (rim) for (let y = Math.floor(base - h); y < base; y++) for (let xx = Math.floor(x - h * .25); xx < x + h * .25; xx++) { if (!p.a(xx, y)) continue; const side = sunLeft ? -1 : 1; if (!p.a(xx + side, y) && (y + xx) % 2 === 0) p.set(xx, y, rim); } };
-  const roundTree = (p, x, base, h, R, trunk, blossom) => { p.cap(x, base, x + 1, base - h * .5, Math.max(1.5, h * .06), trunk, { r1: Math.max(1, h * .04), flat: 1 }); const r = sr(Math.round(x * 7 + h)); for (let i = 0; i < 7; i++) { const a = r() * 6.28, d = r() * h * .22; p.ell(x + Math.cos(a) * d * 1.3, base - h * .62 + Math.sin(a) * d * .7, h * (.17 + r() * .08), h * (.14 + r() * .06), R); } if (blossom) for (let i = 0; i < h * .8; i++) { const a = r() * 6.28, d = r() * h * .36; p.set(x + Math.cos(a) * d * 1.3, base - h * .62 + Math.sin(a) * d * .7, blossom); } };
-  const pine = (p, x, base, h, R, trunk, snow) => { p.cap(x, base, x - h * .1, base - h * .7, Math.max(1.4, h * .05), trunk, { r1: 1, flat: 1 }); const r = sr(Math.round(x * 13 + h)); for (let i = 0; i < 4; i++) { const yy = base - h * (.45 + i * .16), xx = x - h * .1 + (r() - .5) * h * .2, w = h * (.32 - i * .05); p.ell(xx, yy, w, h * .07, R); if (snow) p.ell(xx, yy - h * .04, w * .9, h * .035, snow[4] || snow, { flat: 1 }); } };
-  const bamboo = (p, x, base, h, R, lean = 0) => { const w = Math.max(1.5, h * .025); for (let y = 0; y < h; y++) { const xx = x + lean * y / h; for (let i = 0; i < w; i++) p.set(xx + i, base - y, i < 1 ? R[4] : R[i < w - 1 ? 3 : 1]); if (y % Math.round(h * .12 + 4) === 0) { p.set(xx - 1, base - y, R[1]); for (let i = 0; i <= w; i++) p.set(xx + i, base - y, R[0]); } } const r = sr(Math.round(x * 3)); for (let i = 0; i < 5; i++) { const yy = base - h * (.4 + r() * .55), xx = x + lean * (base - yy) / h, d = r() < .5 ? -1 : 1; for (let k = 0; k < 3; k++) p.poly([[xx, yy], [xx + d * (7 + k * 2), yy - 2 + k * 2], [xx + d * (9 + k * 2), yy + k * 2 + 1]], ramp('#5aa04a')); } };
-  const torii = (p, x, base, h, R, K2) => { const w = h * .9, t = Math.max(2, h * .09); p.rr(x - w * .38, base - h, t, h, 1, R); p.rr(x + w * .38 - t, base - h, t, h, 1, R); p.rr(x - w * .5, base - h * .78, w, t * .9, 1, R); p.poly([[x - w * .62, base - h - t * .8], [x + w * .62, base - h - t * .8], [x + w * .54, base - h + t * .5], [x - w * .54, base - h + t * .5]], K2); p.rr(x - w * .48, base - h + t * .4, w * .96, t * .8, 0, R); p.rr(x - 1, base - h * .98, 2, h * .2, 0, R); };
-  const roofLine = (p, x, y, w, R, curl = 3) => { p.poly([[x - w / 2 - curl, y - 1], [x + w / 2 + curl, y - 1], [x + w / 2 - 2, y - 5], [x - w / 2 + 2, y - 5]], R); p.set(x - w / 2 - curl, y - 2, R[3]); p.set(x + w / 2 + curl, y - 2, R[3]); for (let i = -w / 2; i < w / 2; i += 2) p.set(x + i, y - 2, R[1]); };
-  const pagoda = (p, x, base, floors, s, R, lit) => { p.rr(x - 1, base - floors * 7 * s - 10 * s, 2, 10 * s, 0, R[1], { flat: 1 }); for (let k = 0; k < 4; k++) p.set(x, base - floors * 7 * s - 12 * s + k * 2 * s, R[2]); for (let f = 0; f < floors; f++) { const y = base - 4 * s - f * 7 * s, w = (13 - f * 1.6) * s; p.rr(x - w * .5, y - 4 * s, w, 5 * s, 0, R[2], { flat: 1 }); roofLine(p, x, y - 3 * s, w * 1.6, R, 2 * s); if (lit && f < floors - 1) p.set(x + 2, y - 1, lit); } };
-  const machiya = (p, x, base, w, h, R, roofR, lit, k = 0) => { p.rr(x - w / 2, base - h, w, h, 0, R, { flat: 0 }); for (let i = -w / 2 + 2; i < w / 2 - 1; i += 2) p.line(x + i, base - h * .55, x + i, base - 2, R[1]); if (lit) { p.rr(x - w / 2 + 3, base - h * .9, w * .3, h * .25, 0, lit, { flat: 1 }); for (let i = 0; i < w * .3; i += 2) p.set(x - w / 2 + 3 + i, base - h * .78, mix(lit, [40, 20, 30], .5)); } roofLine(p, x, base - h, w + 4, roofR, 2); if (k) { roofLine(p, x, base - h * .5, w + 2, roofR, 1); } };
-  const chochin = (p, x, y, s = 1, col = '#e8402a', glow = true) => { const R = ramp(col, ['#ffd27a', .15]); p.ell(x, y, 2.6 * s, 3.4 * s, R); p.line(x - 2 * s, y - 3 * s, x + 2 * s, y - 3 * s, [40, 24, 30]); p.line(x - 2 * s, y + 3 * s, x + 2 * s, y + 3 * s, [40, 24, 30]); if (glow) p.set(x - 1, y - 1, [255, 240, 180]); };
-  const stoneLantern = (p, x, base, s = 1, lit = [255, 200, 110]) => { const ST = ramp('#a8a298'); p.rr(x - 3 * s, base - 3 * s, 6 * s, 3 * s, 1, ST); p.rr(x - 1.2 * s, base - 9 * s, 2.4 * s, 6 * s, 0, ST); p.rr(x - 3.4 * s, base - 14 * s, 6.8 * s, 5 * s, 1, ST); p.rr(x - 1.5 * s, base - 13 * s, 3 * s, 3 * s, 0, lit, { flat: 1 }); p.poly([[x - 5 * s, base - 14 * s], [x + 5 * s, base - 14 * s], [x, base - 18 * s]], ST); p.ell(x, base - 18.5 * s, 1.2 * s, 1.2 * s, ST); };
-  const tufts = (p, WW, H, g0, n, cols, avoid, seed = 31) => { const r = sr(seed); for (let i = 0; i < n; i++) { const x = r() * WW, y = g0 + 2 + r() * (H - g0 - 2); if (avoid && avoid(x, y)) continue; const h = 2 + (y - g0) / 18; p.line(x, y, x - 1, y - h, cols[0]); p.line(x + 1, y, x + 2, y - h * 1.2, cols[0]); p.set(x + 2, y - h * 1.2, cols[1]); } };
-  // suelo general: degradado con camino central opcional y textura
-  const ground = (p, WW, W, H, g0, gy, o) => { const G1 = HX(o.c[0]), G2 = HX(o.c[1]), G3 = HX(o.c[2]); const P1 = o.path && HX(o.path[0]), P2 = o.path && HX(o.path[1]);
-    for (let y = g0; y < H; y++) for (let x = 0; x < WW; x++) { const t = (y - g0) / (H - g0); let c = t < .5 ? mix(G1, G2, t * 2) : mix(G2, G3, (t - .5) * 2);
-      if (o.hi && hash(x * 3, y * 7) > .985) c = mix(c, HX(o.hi), .6);
-      if (o.stripes) { const s = Math.sin((x - WW / 2) / (1 + t * 3) * .5 + y * .1); if (s > .85) c = mix(c, G3, .2); }
-      if (P1) { const cxp = WW / 2, pw = (o.pw || 40) + t * W * (o.pk || .55); const d = Math.abs(x - cxp) / pw, dn = hash(x >> 1, y >> 1) * .25; if (y > gy - 24 && d + dn < 1) { c = mix(P1, P2, clamp(t + hash(x, y) * .3, 0, 1)); if (o.tiles && ((x >> 3) + (y >> 2)) % 2 === 0 && (y & 3) === 0) c = mix(c, P2, .6); if (o.tiles && (x & 7) === 0) c = mix(c, P2, .4); } }
-      if (o.reflect && y < g0 + o.reflect) { const k = 1 - (y - g0) / o.reflect; if (hash(x >> 2, y) > .7) c = mix(c, HX(o.rc || '#ffd8a0'), k * .5); }
-      p.set(x, y, c); } };
-  const layerer = (W, H) => { const PAD = 90, WW = W + PAD * 2; const L = []; const layer = (f, fn) => { const c = document.createElement('canvas'); c.width = WW; c.height = H; const g = c.getContext('2d'); const p = new Px(WW, H); fn(p, g); g.putImageData(new ImageData(p.d, WW, H), 0, 0); L.push({ c, f }); return { p, g }; }; return { PAD, WW, L, layer }; };
-
-  // ------------------------------------------------------------------ partículas (BG.amb)
-  const AMB = {
-    // luciérnagas o farolitos (cálido)
-    motes: (col = '255,220,120', n = 18) => (g, T, W, H) => { for (let i = 0; i < n; i++) { const fx = (hash(i, 1) * W + Math.sin(T * .5 + i) * 14 + T * 3 * (i % 3 - 1) + W * 4) % W, fy = H * .35 + hash(i, 2) * H * .55 + Math.sin(T * .8 + i * 3) * 6; const on = (Math.sin(T * 2 + i * 1.7) + 1) / 2; if (on < .3) continue; g.fillStyle = `rgba(${col},${on * .35})`; g.fillRect(Math.round(fx) - 1, Math.round(fy), 3, 1); g.fillRect(Math.round(fx), Math.round(fy) - 1, 1, 3); g.fillStyle = `rgba(255,250,220,${on})`; g.fillRect(Math.round(fx), Math.round(fy), 1, 1); } },
-    // hojas, pétalos, plumas que caen en diagonal
-    fall: (cols, n = 12, vx = 8, vy = 10, w = 2, h = 1) => (g, T, W, H) => { for (let i = 0; i < n; i++) { const lx = (hash(i, 9) * W * 1.3 + T * (vx + i)) % (W + 20) - 10, ly = (hash(i, 8) * H + T * (vy + i * 2)) % H; const s = Math.sin(T * 3 + i); g.fillStyle = cols[i % cols.length]; g.fillRect(Math.round(lx + s * 2), Math.round(ly), s > 0 ? w : 1, h); } },
-    snow: (n = 40) => (g, T, W, H) => { for (let i = 0; i < n; i++) { const sp = 6 + (i % 4) * 4; const lx = (hash(i, 3) * W + Math.sin(T * .7 + i) * 6 + T * 3) % W, ly = (hash(i, 4) * H + T * sp) % H; g.fillStyle = i % 4 ? 'rgba(255,255,255,.85)' : 'rgba(210,225,255,.9)'; g.fillRect(Math.round(lx), Math.round(ly), i % 5 ? 1 : 2, i % 5 ? 1 : 2); } },
-    bubbles: (n = 16) => (g, T, W, H) => { for (let i = 0; i < n; i++) { const lx = (hash(i, 5) * W + Math.sin(T + i) * 4) % W, ly = H - ((hash(i, 6) * H + T * (10 + i % 5 * 5)) % H); g.fillStyle = 'rgba(200,240,255,.7)'; const r = i % 3 ? 1 : 2; g.fillRect(Math.round(lx) - r, Math.round(ly), 1, r); g.fillRect(Math.round(lx) + r, Math.round(ly), 1, r); g.fillRect(Math.round(lx) - r + 1, Math.round(ly) - 1, r * 2 - 1, 1); g.fillRect(Math.round(lx) - r + 1, Math.round(ly) + r, r * 2 - 1, 1); }
-      // pececitos
-      for (let i = 0; i < 4; i++) { const fx = ((hash(i, 7) * W * 1.4 + T * (14 + i * 3)) % (W + 30)) - 15, fy = H * .25 + hash(i, 8) * H * .3 + Math.sin(T * 2 + i) * 3; g.fillStyle = ['#ffb04a', '#ff6a8a', '#8af0ff', '#ffe27a'][i]; g.fillRect(Math.round(fx), Math.round(fy), 4, 2); g.fillRect(Math.round(fx) - 2, Math.round(fy) - 1 + (Math.floor(T * 6) % 2), 2, 2); } },
-    rain: (n = 46, flashEvery = 7) => (g, T, W, H) => { g.fillStyle = 'rgba(180,200,240,.45)'; for (let i = 0; i < n; i++) { const lx = (hash(i, 3) * W * 1.2 + T * 40) % (W + 20) - 10, ly = (hash(i, 4) * H + T * 180) % H; g.fillRect(Math.round(lx), Math.round(ly), 1, 4); g.fillRect(Math.round(lx) - 1, Math.round(ly) + 4, 1, 2); }
-      const ph = T % flashEvery; if (ph < .22) { g.fillStyle = `rgba(230,235,255,${(ph < .08 || (ph > .14 && ph < .2)) ? .32 : .1})`; g.fillRect(0, 0, W, H); } },
-    ash: (n = 26, col = '170,165,180') => (g, T, W, H) => { for (let i = 0; i < n; i++) { const lx = (hash(i, 3) * W + Math.sin(T * .6 + i) * 10 + T * 4) % W, ly = (hash(i, 4) * H + T * (4 + i % 3 * 3)) % H; g.fillStyle = `rgba(${col},${.35 + (i % 3) * .15})`; g.fillRect(Math.round(lx), Math.round(ly), i % 4 ? 1 : 2, 1); } },
-    embers: (n = 22) => (g, T, W, H) => { for (let i = 0; i < n; i++) { const lx = (hash(i, 3) * W + Math.sin(T * 1.3 + i) * 8) % W, ly = H - ((hash(i, 4) * H + T * (14 + i % 4 * 6)) % H); const a = (Math.sin(T * 4 + i) + 1) / 2; g.fillStyle = `rgba(255,${150 + (i % 3) * 30},80,${.4 + a * .5})`; g.fillRect(Math.round(lx), Math.round(ly), 1, i % 5 ? 1 : 2); } },
-    wind: (n = 8, col = '255,255,255') => (g, T, W, H) => { for (let i = 0; i < n; i++) { const lx = ((hash(i, 3) * W * 2 + T * (60 + i * 10)) % (W + 80)) - 40, ly = hash(i, 4) * H * .8 + Math.sin(T + i) * 4; g.fillStyle = `rgba(${col},.22)`; g.fillRect(Math.round(lx), Math.round(ly), 18 + i % 3 * 8, 1); } },
-    kodama: (n = 7) => (g, T, W, H) => { for (let i = 0; i < n; i++) { const x = Math.round((hash(i, 2) * W) % W), y = Math.round(H * .45 + hash(i, 3) * H * .4 + Math.sin(T * 1.2 + i) * 2); const tilt = Math.sin(T * 2 + i * 3) > .7 ? 1 : 0; const a = .55 + Math.sin(T * .7 + i) * .3; g.fillStyle = `rgba(235,245,225,${a})`; g.fillRect(x - 2, y - 3, 5, 4); g.fillRect(x - 1, y - 4, 3, 1); g.fillRect(x - 1, y + 1, 3, 3); g.fillStyle = `rgba(30,40,30,${a})`; g.fillRect(x - 1 + tilt, y - 2, 1, 1); g.fillRect(x + 1 + tilt, y - 2, 1, 1); g.fillRect(x + tilt, y, 1, 1); } },
-    stars: (n = 14) => (g, T, W, H) => { for (let i = 0; i < n; i++) { const x = Math.round(hash(i, 2) * W), y = Math.round(hash(i, 3) * H * .6); const a = (Math.sin(T * 2.4 + i * 1.3) + 1) / 2; if (a < .5) continue; g.fillStyle = `rgba(255,250,220,${a})`; g.fillRect(x, y, 1, 1); g.fillStyle = `rgba(200,210,255,${a * .5})`; g.fillRect(x - 1, y, 3, 1); g.fillRect(x, y - 1, 1, 3); } },
-    ink: (n = 18) => (g, T, W, H) => { for (let i = 0; i < n; i++) { const lx = (hash(i, 3) * W + Math.sin(T * .5 + i) * 12) % W, ly = H - ((hash(i, 4) * H + T * (6 + i % 3 * 4)) % H); g.fillStyle = `rgba(20,10,30,${.35 + (i % 3) * .15})`; g.fillRect(Math.round(lx), Math.round(ly), 2, 2); g.fillRect(Math.round(lx) + 1, Math.round(ly) + 2, 1, 1); } },
-    mix: (...fs) => (g, T, W, H, cx, dt) => fs.forEach(f => f(g, T, W, H, cx, dt))
+  const E = window.K?.rpgPx;
+  if (!E) return;
+  const { Px, HX, mix, clamp, hash, sr } = E;
+  const { sin, cos, floor, round, max, min, abs, PI } = Math;
+  const lados = [-1, 1];
+  const pal = s => s.split(' ').map(c => HX('#' + c));
+  const [tinta, vino, miel, crema, blanco] = pal('17152e 512238 ffaf55 ffe6a2 fffad6');
+  const entre = (tonos, f) => {
+    const t = clamp(f, 0, 1) * (tonos.length - 1), i = floor(t);
+    return mix(tonos[i], tonos[min(i + 1, tonos.length - 1)], t - i);
   };
 
-  const SCENES = {}; const NAMES = {};
-  const def = (id, n, sub, fn) => { SCENES[id] = fn; NAMES[id] = { n, sub }; };
+  class Lienzo extends Px {
+    // Formas planas por filas. El borde se evalúa una vez por hilera,
+    // incluso en las agujas del bosque y en las paredes de la cueva.
+    fila(x, fin, y, c) {
+      const a = max(0, x), b = min(this.w, fin), d = this.d;
+      for (let i = (y * this.w + a) * 4, f = (y * this.w + b) * 4; i < f; i += 4) {
+        d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255;
+      }
+    }
+    caja(x, y, w, h, c) {
+      const a = round(x), b = round(x + w), fin = min(this.h, round(y + h));
+      for (let j = max(0, round(y)); j < fin; j++) this.fila(a, b, j, c);
+    }
+    mancha(x, y, w, h, c) {
+      for (let j = max(0, Math.ceil(y - h - .5)); j < this.h && j + .5 <= y + h; j++) {
+        const v = (j + .5 - y) / h, r = Math.sqrt(max(0, 1 - v * v)) * w;
+        this.fila(Math.ceil(x - r - .5), floor(x + r - .5) + 1, j, c);
+      }
+    }
+    forma(c, ...pts) {
+      let y0 = this.h, y1 = 0;
+      for (const xy of pts) { y0 = min(y0, xy[1]); y1 = max(y1, xy[1]); }
+      const cruces = [];
+      for (let j = max(0, floor(y0)); j < this.h && j + .5 < y1; j++) {
+        const y = j + .5;
+        cruces.length = 0;
+        let a = pts[pts.length - 1];
+        for (const b of pts) {
+          if ((a[1] > y) !== (b[1] > y)) {
+            cruces.push(Math.ceil(b[0] + (a[0] - b[0]) * (y - b[1]) / (a[1] - b[1]) - .5));
+          }
+          a = b;
+        }
+        if (cruces.length === 2) this.fila(min(...cruces), max(...cruces), j, c);
+        else {
+          cruces.sort((a, b) => a - b);
+          for (let k = 0; k < cruces.length; k += 2) this.fila(cruces[k], cruces[k + 1], j, c);
+        }
+      }
+    }
+    franja(y, h, tonos) {
+      for (let j = 0; j < h; j++) this.caja(0, y + j, this.w, 1, entre(tonos, j / h));
+    }
+    // Mezcla en la propia capa. Sobre un hueco el halo queda translúcido.
+    luz(x, y, rx, ry, c, k) {
+      const d = this.d;
+      for (let j = max(0, floor(y - ry)); j < min(this.h, y + ry); j++) {
+        const v = (j - y) / ry;
+        for (let i = max(0, floor(x - rx)); i < min(this.w, x + rx); i++) {
+          const u = (i - x) / rx, t = 1 - u * u - v * v;
+          if (t <= 0) continue;
+          const l = 4 * (j * this.w + i), a = k * t * t * t;
+          const op = a + d[l + 3] / 255 * (1 - a), s = a / op;
+          for (let m = 0; m < 3; m++) d[l + m] += (c[m] - d[l + m]) * s;
+          d[l + 3] = 255 * op;
+        }
+      }
+    }
+    // Una sola transformación al acabar cada capa del pueblo sin color.
+    ceniza() {
+      const d = this.d;
+      for (let i = 0; i < d.length; i += 4) {
+        const v = (d[i] * .25 + d[i + 1] * .65 + d[i + 2] * .1) * .87;
+        d[i] = 7 + v; d[i + 1] = 10 + v; d[i + 2] = 20 + v;
+      }
+    }
+  }
 
-  // ------------------------------------------------------------------ BOSQUE (el de siempre, en rpg-pixel.js)
-  def('bosque', 'Bosque de cedros', 'Capítulo 2', (W, H, gy) => E.sceneBosque(W, H, gy));
+  function cielo(p, h, colores, estrellas = 0) {
+    const tonos = pal(colores);
+    p.franja(0, h, tonos);
+    p.caja(0, h, p.w, p.h - h, tonos[tonos.length - 1]);
+    for (let i = 1; i <= estrellas; i++) {
+      const x = floor(hash(3, i) * p.w), y = floor(hash(i, 8) * h * .74);
+      if (i % 13 === 0) {
+        p.luz(x, y, 7, 7, crema, .25);
+        p.line(x - 1, y, x + 1, y, crema);
+        p.line(x, y - 2, x, y + 2, crema);
+      }
+      p.set(x, y, mix(blanco, tonos[1], hash(i, 6) * .84));
+    }
+  }
+  function astro(p, x, y, r, c, luna = false) {
+    p.luz(x, y, r * 5, r * 5, c, .56);
+    p.luz(x, y, r * 2, r * 2, crema, .48);
+    p.mancha(x, y, r, r, blanco);
+    if (luna) {
+      const tono = mix(blanco, c, .27);
+      for (const [u, v, w] of [[-.5,.18,.28], [-.24,.42,.14], [.29,-.36,.21], [.45,-.08,.09]]) {
+        p.mancha(x + u * r, y + v * r, w * r, w * r, tono);
+      }
+    }
+  }
 
-  // ------------------------------------------------------------------ HOSHIMURA: festival de las linternas de noche
-  def('hoshimura', 'Linternas de Hoshimura', 'Capítulo 1', (W, H, gy) => { const { PAD, WW, L, layer } = layerer(W, H); const hz = Math.round(gy - H * .14); const mx = Math.round(WW * .7), my = Math.round(hz * .32);
-    layer(0, (p) => { skyGrad(p, WW, H, hz, ['#0c0a2a', '#16123e', '#24184e', '#3a2060', '#5a2a6a', '#8a3a6a', '#c0566a']); stars(p, WW, hz, 120, 3, .55); moon(p, mx, my, 10);
-      cloudBank(p, WW, hz, [[.15, .25, 60], [.45, .4, 70], [.85, .2, 50]], '#3a2a6a', '#7a3a7a', [-.3, .7, .4]); });
-    layer(.12, (p) => ridge(p, WW, hz, hz + 8, (x) => hz - 14 - Math.sin(x * .02) * 6 - Math.sin(x * .05 + 2) * 3, HX('#2a1e48'), HX('#5a3a78')));
-    // farolillos de papel que suben al cielo
-    layer(.2, (p) => { const r = sr(5); for (let i = 0; i < 26; i++) { const x = r() * WW, y = hz * (.15 + r() * .7), s = .6 + r() * .5; p.rr(x - 1.5 * s, y - 2 * s, 3 * s, 4 * s, 1, [255, 190 + r() * 40 | 0, 90], { flat: 1 }); p.set(x, y - 2 * s, [255, 250, 210]); } });
-    // tejados del pueblo, yagura (torre del festival) y guirnaldas de chōchin
-    layer(.4, (p) => { const WL = ramp('#3a2a3a'), RF = ramp('#2a2440'), LT = [255, 196, 110]; const base = hz + 12; for (let i = 0; i < 14; i++) { const x = i * WW / 13 + hash(i, 2) * 10, w = 26 + hash(i, 3) * 14, h = 14 + hash(i, 4) * 8; if (Math.abs(x - WW / 2) < 40) continue; machiya(p, x, base, w, h, WL, RF, hash(i, 5) > .3 ? LT : null, i % 3 === 0); }
-      // yagura
-      const yx = Math.round(WW / 2), yb = base - 2, YR = ramp('#7a4a2a'); p.rr(yx - 14, yb - 26, 28, 4, 0, YR); for (const dx of [-12, 10]) p.rr(yx + dx, yb - 26, 3, 26, 0, YR[1], { flat: 1 }); p.line(yx - 12, yb, yx + 12, yb - 24, YR[1]); p.line(yx + 12, yb, yx - 12, yb - 24, YR[1]); roofLine(p, yx, yb - 36, 30, ramp('#3a2a40'), 3); p.rr(yx - 12, yb - 36, 24, 10, 0, ramp('#e8e0d0'), { flat: 0 }); for (let k = 0; k < 5; k++) chochin(p, yx - 10 + k * 5, yb - 29, .8);
-      // guirnaldas
-      for (const [x0, x1, y0] of [[0, yx - 14, hz - 4], [yx + 14, WW, hz - 6], [WW * .1, WW * .45, hz - 16]]) { for (let x = x0; x < x1; x++) { const t = (x - x0) / (x1 - x0); const y = y0 + Math.sin(t * Math.PI) * 8; p.set(x, y, [40, 30, 40]); if (Math.round(x - x0) % 9 === 0) chochin(p, x, y + 4, .9, hash(x | 0, 1) > .5 ? '#e8402a' : '#f0a030'); } } });
-    layer(1, (p) => { ground(p, WW, W, H, hz + 12, gy, { c: ['#5a4050', '#463444', '#2c2030'], path: ['#7a6070', '#5a4656'], reflect: 10, rc: '#ffb070' });
-      // puestos (yatai) a los lados
-      const ST = [['#c83a3a', '#f0e0c0'], ['#2a5ac8', '#f0f0e8'], ['#e8a030', '#2a2a3a']]; for (const [k, side] of [[0, -1], [1, 1], [2, -1]]) { const x = WW / 2 + side * (W * .42 + k * 14), y = hz + 26 + k * 4; p.rr(x - 14, y - 10, 28, 10, 0, ramp('#6a4a3a')); for (let i = 0; i < 7; i++) p.rr(x - 15 + i * 4.3, y - 17, 4.3, 5, 0, ramp(i % 2 ? ST[k][0] : ST[k][1]), { flat: 0 }); chochin(p, x - 12, y - 8, 1); chochin(p, x + 12, y - 8, 1); }
-      tufts(p, WW, H, hz + 14, 80, [HX('#5a6a4a'), HX('#8a9a5a')], (x, y) => Math.abs(x - WW / 2) < 40 + (y - hz) * 1.2); });
-    layer(1.35, (p) => { const r = sr(77); for (let i = 0; i < 6; i++) { const side = i % 2 ? 1 : -1; const x = WW / 2 + side * (W * .45 + r() * 30); chochin(p, x, H - 26 - r() * 10, 2.4, '#e8402a'); p.line(x, 0, x, H - 34, [30, 20, 30]); } });
-    return { L, PAD, WW, sunX: mx, sunY: my, hz, rays: '200,170,255', amb: AMB.mix(AMB.motes('255,190,110', 22), AMB.fall(['#ffcf7a', '#ff8a5a'], 6, 4, 4)), vig: 'rgba(10,4,30,.55)' }; });
+  // Bordes de las copas, nubes, espumas y resaltes. Grupos de píxeles,
+  // con un borde de luz discontinuo más preciso en el primer plano.
+  function masa(p, x, y, w, h, tonos, semilla, detalle = false) {
+    const rnd = sr(semilla + 1701), n = detalle ? 26 : 11;
+    for (let i = 0; i < n; i++) {
+      const dx = rnd() * 1.65 - .83, dy = rnd() * .82 - .38 - .36 * (1 - abs(dx));
+      const cx = x + w * dx, cy = y + dy * h, rx = w * (.17 + .25 * rnd()), ry = h * (.35 + rnd() * .45);
+      const k = dy < -.14 ? 2 : 1;
+      p.mancha(cx, cy, rx, ry, tonos[0]);
+      p.mancha(cx, cy - 1 - ry * .26, rx * .96, ry * .84, tonos[k]);
+      p.mancha(cx - rx * .17, cy - 1 - ry * .83, rx * .76, ry * .37, tonos[k + 1]);
+      if (!detalle) continue;
+      for (let j = 0; j < 12; j++) {
+        const u = rnd() * 2 - 1, v = rnd() * 2 - 1;
+        const a = cx + rx * u, b = cy + ry * v;
+        const c = v < -.66 ? tonos[3] : v > .3 ? tonos[0] : tonos[k];
+        p.line(a, b, a + 1 + rnd() * 3, b - (j % 2), c);
+        p.set(a - 1, b + 1, c);
+      }
+    }
+  }
+  function nubes(p, h, colores, bajo = false) {
+    const tonos = pal(colores);
+    for (let i = 0; i < (bajo ? 21 : 10); i++) {
+      const x = i * p.w / (bajo ? 20 : 9), y = h * (bajo ? .88 + hash(9, i) * .14 : .14 + hash(4, i) * .53);
+      const w = 17 + hash(i, 5) * 33;
+      masa(p, x, y, w, (bajo ? .24 : .097) * w, tonos, i + 100);
+      p.caja(x - w, y + 1, w * 2, 1, tonos[1]);
+      if (!bajo) p.caja(x - w * .4, y + 4, w * .9, 1, tonos[2]);
+    }
+  }
+  function cordillera(p, y, h, colores, fase = 0) {
+    const tonos = pal(colores);
+    let anterior = 0;
+    for (let i = 0; i < p.w; i++) {
+      const x = i + fase;
+      const cima = y - h * (.55 + .23 * sin(x * .029) + .14 * sin(x * .056) + .07 * sin(x * .16) + .06 * hash(x >> 1, 6));
+      const borde = anterior < cima ? tonos[0] : tonos[2];
+      p.caja(i, cima, 1, y - cima + 2, tonos[1]);
+      p.caja(i, cima, 1, 1 + abs(cima - anterior) * 2, borde);
+      anterior = cima;
+    }
+  }
+  function volcán(p, x, y, h, colores) {
+    const [sombra, sol, nieve, hielo] = pal(colores);
+    for (let i = -2 * h; i <= 2 * h; i++) {
+      const d = abs(i), t = max(0, d - h * .11);
+      const j = max(0, t * .77 - t * t * .13 / h) + hash(i >> 1, 9) * 1.6;
+      for (let z = floor(j); z < h; z++) {
+        const roca = hash(floor(i / (1 + z * .055)), 17);
+        const luz = i < 0 ? roca > .21 : roca > .74;
+        const alto = h * (.29 + roca * .135) + 1.6 * sin(i * 1.3);
+        const c = z <= alto ? (luz ? nieve : hielo) : luz ? sol : sombra;
+        p.set(x + i, y - h + z, c);
+      }
+    }
+  }
+  function cedro(p, x, y, h, tonos, nevado = false) {
+    const rnd = sr(201 + round(x * 3 + y));
+    p.caja(x - h * .023, y - h * .88, max(1, h * .046), h * .88, tonos[0]);
+    for (let i = 2; i < 15; i++) {
+      const v = i / 15, b = y - h + h * v * .76;
+      for (const s of lados) {
+        const ancho = (v * .21 + .02) * h * (.61 + rnd() * .46);
+        const u = x + s * ancho, a = b + h * (.015 + .04 * rnd());
+        p.forma(tonos[0], [x, b - h * .13], [u, a], [x, a + 2]);
+        p.line(x, b - h * .12, u, a, tonos[s < 0 ? 2 : 1]);
+        for (let j = 0; j < ancho; j += 2) {
+          const t = j / ancho, cx = x + s * j, cy = b - (1 - t) * .09 * h + (a - b) * t;
+          p.line(cx, cy - rnd() * 2, cx + 2 * s, cy + h * .04, tonos[rnd() < .35 ? 2 : 1]);
+          if (nevado || (s < 0 && rnd() > .6)) p.caja(cx, cy - 1, 2, nevado ? 2 : 1, tonos[3]);
+        }
+      }
+    }
+  }
+  const arce = pal('421d42 922537 da4530 ff9851');
+  const sakura = pal('51284d af5475 e88597 ffd6b3');
+  const jade = pal('142839 175051 298060 91be61');
+  const pino = pal('19233c 203550 446378 b0c99d');
+  const nieve = pal('2b3659 354a74 6583b1 dfefff');
 
-  // ------------------------------------------------------------------ HOSHIMURA SIN COLOR (huida: el Silencio borró el pueblo)
-  def('gris', 'Hoshimura sin color', 'Capítulo 1', (W, H, gy) => { const { PAD, WW, L, layer } = layerer(W, H); const hz = Math.round(gy - H * .14);
-    layer(0, (p) => { skyGrad(p, WW, H, hz, ['#2a2a34', '#3a3a46', '#4e4e5a', '#686872', '#8a8a92', '#a8a8ae']); cloudBank(p, WW, hz, [[.2, .3, 70], [.6, .2, 90], [.9, .4, 60]], '#5a5a66', '#8a8a96', [-.3, .7, .4]); });
-    layer(.15, (p) => ridge(p, WW, hz, hz + 8, (x) => hz - 12 - Math.sin(x * .02) * 6, HX('#5a5a64'), HX('#7a7a84')));
-    layer(.4, (p) => { const WL = ramp('#6a6a70'), RF = ramp('#4a4a52'); for (let i = 0; i < 13; i++) { const x = i * WW / 12 + hash(i, 2) * 10, w = 24 + hash(i, 3) * 14, h = 14 + hash(i, 4) * 10; machiya(p, x, hz + 12, w, h, WL, RF, null, i % 3 === 0); }
-      // tinta que escurre por las paredes
-      const r = sr(9); for (let i = 0; i < 30; i++) { const x = r() * WW, y = hz - 10 + r() * 14, l = 3 + r() * 10; for (let k = 0; k < l; k++) p.set(x, y + k, [26, 20, 34]); p.set(x + 1, y + l, [26, 20, 34]); } });
-    layer(1, (p) => { ground(p, WW, W, H, hz + 12, gy, { c: ['#7a7a80', '#5a5a62', '#3a3a44'], path: ['#9a9aa0', '#76767e'] }); const r = sr(4); for (let i = 0; i < 40; i++) { const x = r() * WW, y = hz + 16 + r() * (H - hz - 16); p.ell(x, y, 2 + r() * 4, 1 + r() * 1.4, [30, 24, 40], { flat: 1 }); } // charcos de tinta
-      for (let i = 0; i < 4; i++) { const x = WW / 2 + (i % 2 ? 1 : -1) * (W * .4 + i * 8); chochin(p, x, hz + 22 + i * 3, 1.3, '#8a8a90', false); } });
-    layer(1.35, (p) => { for (let i = 0; i < 90; i++) { const x = hash(i, 1) * WW, h = 5 + hash(i, 2) * 12; if (Math.abs(x - WW / 2) < W * .32) continue; p.line(x, H, x + (hash(i, 3) - .5) * 6, H - h, [40, 38, 48], 2); } });
-    return { L, PAD, WW, sunX: WW / 2, sunY: 0, hz, rays: null, amb: AMB.mix(AMB.ash(30), AMB.ink(10)), vig: 'rgba(10,8,16,.6)' }; });
+  function rama(p, x, y, d, l, tonos) {
+    const tronco = mix(tonos[0], tinta, .6);
+    for (let i = 0; i < 6; i++) {
+      const u = x + d * l * (.17 + i * .147), v = y + l * (.23 * sin(i * 1.46) - .12);
+      p.line(x, y + l * .27, u, v, tronco, max(1, 6 - i));
+      p.line(u - d * 4, v + 4, u + d * 9, v - 8, tronco, 2);
+      masa(p, u, v - 3, l * (.34 - i * .029), l * (.24 - i * .023), tonos, round(x) + i, true);
+    }
+  }
 
-  // ------------------------------------------------------------------ LLANURA: arrozales al mediodía
-  def('llanura', 'Arrozales del camino', 'Llanura', (W, H, gy) => { const { PAD, WW, L, layer } = layerer(W, H); const hz = Math.round(gy - H * .16); const sx = Math.round(WW * .25), sy = Math.round(hz * .25);
-    layer(0, (p) => { skyGrad(p, WW, H, hz, ['#3a7ad8', '#4a8ae0', '#62a0e8', '#82b8ee', '#a8d0f2', '#d0e6f4']); disc(p, sx, sy, 9, '#fffbe6', [[30, '#ffffff', .25], [18, '#fff8d0', .4]]); cloudBank(p, WW, hz, [[.1, .35, 70], [.5, .2, 90], [.8, .4, 60], [.35, .55, 50]], '#e8eef8', '#ffffff', [-.4, -.7, .5]); });
-    layer(.12, (p) => { fuji(p, WW * .78, hz, 46, HX('#6a8ab8'), HX('#9ab8e0'), '#f0f4ff', hz + 8); ridge(p, WW, hz, hz + 8, (x) => hz - 8 - Math.sin(x * .03) * 4, HX('#6a90a8'), HX('#8ab0c0')); });
-    layer(.3, (p) => { const R = ramp('#4a8a4a'); const r = sr(14); for (let i = 0; i < 26; i++) roundTree(p, r() * WW, hz + 6, 14 + r() * 10, R, ramp('#5a3a2a')[1]); // casa de campo
-      const hx = Math.round(WW * .3); p.rr(hx - 14, hz - 4, 28, 12, 0, ramp('#d8c8a8')); p.poly([[hx - 20, hz - 3], [hx + 20, hz - 3], [hx + 10, hz - 18], [hx - 10, hz - 18]], ramp('#c8a860')); for (let i = -9; i < 10; i += 3) p.line(hx + i, hz - 17, hx + i * 1.9, hz - 4, ramp('#a88a40')[1]); });
-    layer(1, (p) => { const g0 = hz + 8; for (let y = g0; y < H; y++) for (let x = 0; x < WW; x++) { const t = (y - g0) / (H - g0); const row = Math.floor((y - g0) / (3 + t * 9)); const water = (row % 3 === 2) && Math.abs(x - WW / 2) > 30 + t * W * .3; let c = water ? mix(HX('#7ab0d8'), HX('#4a7aa0'), t) : mix(HX('#8ac04a'), HX('#3a7a2a'), t); if (!water && hash(x, y) > .8) c = mix(c, HX('#b8e070'), .5); if (water && hash(x >> 1, y) > .9) c = HX('#e0f0ff');
-        const d = Math.abs(x - WW / 2) / (32 + t * W * .3); if (y > gy - 26 && d + hash(x >> 1, y >> 1) * .2 < 1) c = mix(HX('#c8a878'), HX('#9a7a50'), t); p.set(x, y, c); }
-      // espantapájaros (kakashi)
-      const kx = Math.round(WW / 2 + W * .36), ky = hz + 30; p.line(kx, ky, kx, ky - 22, ramp('#8a5a32')[2], 2); p.line(kx - 10, ky - 16, kx + 10, ky - 16, ramp('#8a5a32')[2], 2); p.rr(kx - 5, ky - 18, 10, 10, 1, ramp('#4a6ab0')); p.ell(kx, ky - 22, 4, 4, ramp('#f0e6c8')); p.poly([[kx - 9, ky - 24], [kx + 9, ky - 24], [kx, ky - 31]], ramp('#d8b870')); });
-    layer(1.35, (p) => { for (let i = 0; i < 140; i++) { const x = hash(i, 1) * WW, h = 8 + hash(i, 2) * 14; if (Math.abs(x - WW / 2) < W * .33) continue; p.line(x, H, x + (hash(i, 3) - .5) * 5, H - h, i % 3 ? [70, 120, 40] : [120, 170, 60], 1); p.set(x + (hash(i, 3) - .5) * 5, H - h - 1, [210, 190, 100]); } });
-    return { L, PAD, WW, sunX: sx, sunY: sy, hz, rays: '255,250,210', amb: AMB.mix(AMB.fall(['#e8402a', '#ff6a3a'], 5, 20, -2, 3, 1), AMB.wind(4)), vig: 'rgba(20,30,60,.3)' }; });
+  // Aleros de tejas de arcilla. Cada hilada se recoge hacia la cumbrera.
+  const añil = pal('181730 292446 3a416b 796595 dc937f');
+  const lacre = pal('2f182b 712335 b53438 e96238 fbb25e');
+  const turquesa = pal('0d2344 103968 156681 40b8bd aaffcc');
+  const piedra = pal('252238 393653 62536a 938193 f2c592');
+  const papel = pal('c3353d f86631 ff9e44 ffd266 fff4b9');
+  function alero(p, x, y, w, h, tonos, hielo = false) {
+    const r = round(w / 2);
+    p.caja(x - r * .44, y - h - 1, w * .44, h + 4, tonos[0]);
+    for (let i = -r; i <= r; i++) {
+      const t = abs(i / r), v = max(0, (t - .46) / .54);
+      const borde = y - h * .39 * t ** 4;
+      const alto = y - h + h * v * (1 - v * .45);
+      p.caja(x + i, alto, 1, borde - alto + 3, tonos[0]);
+      p.caja(x + i, alto + 1, 1, borde - alto - 1, tonos[1 + (i % 3 === 0 ? 1 : 0)]);
+      p.caja(x + i, alto, 1, hielo ? 3 : 1, hielo ? nieve[3] : tonos[3]);
+      p.set(x + i, borde - 1, tonos[2]);
+      p.set(x + i, borde, tonos[i % 3 ? 3 : 4]);
+    }
+    for (const s of lados) {
+      p.caja(x + s * r - 1, y - h * .48 - 2, 2, 3, tonos[0]);
+      p.set(x + s * r, y - h * .48 - 3, tonos[4]);
+    }
+  }
+  function farol(p, x, y, r, lit = true) {
+    const h = r * 1.26;
+    p.mancha(x, y, r + 1, h + 1, vino);
+    p.mancha(x, y, r, h, lacre[2]);
+    if (lit) {
+      p.luz(x, y, r * 4.6, r * 4.6, papel[1], .46);
+      p.mancha(x, y, r * .84, h * .93, papel[1]);
+      p.mancha(x, y + .5, r * .69, h * .7, papel[3]);
+      if (r > 4) {
+        for (let j = -2; j <= 2; j++) p.caja(x - r * .75, y + j * h * .3, r * 1.5, 1, papel[2]);
+        p.mancha(x - 1, y, r * .34, h * .64, papel[4]);
+      }
+      p.set(x, y, blanco);
+    }
+    for (const s of lados) p.caja(x - r * .62, y + s * h - .5, r * 1.25, max(1, r * .18), tinta);
+    if (r > 3) {
+      p.caja(x - 1, y + h + 1, 2, r * .7, lacre[2]);
+      p.caja(x - 1, y + h + 1, 2, 1, papel[3]);
+    }
+  }
+  function guirnalda(p, x, y, w, alto, r, lit = true) {
+    let a = x, b = y;
+    const n = max(1, round(abs(w) / (r * 6)));
+    for (let i = 1; i <= n; i++) {
+      const u = x + i * w / n, v = y + alto * sin(i * PI / n);
+      p.line(a, b, u, v, tinta);
+      p.line(u, v, u, v + r * 1.62, tinta);
+      farol(p, u, v + r * 2.6, r, lit);
+      a = u; b = v;
+    }
+  }
+  function galeria(p, x, y, w, h, R, luz) {
+    p.caja(x - w / 2, y - h, w, h, R[0]);
+    for (let i = 1; i + 3 < w; i += 5) {
+      const u = x - w / 2 + i;
+      p.caja(u, y - h + 2, 4, h - 4, luz);
+      p.caja(u + 2, y - h + 2, 1, h - 4, R[1]);
+      p.caja(u, y - h * .56, 4, 1, R[1]);
+      p.caja(u - 1, y - h, 1, h - 1, R[2]);
+    }
+    p.caja(x - w * .56, y - 2, w * 1.12, 1, R[3]);
+    p.caja(x - w * .56, y - 1, w * 1.12, 2, R[0]);
+  }
+  function pagoda(p, x, y, w, pisos, R, T, luz, hielo = false) {
+    const h = round(max(7, w * .27));
+    const cima = y - pisos * h;
+    p.line(x, cima, x, cima - h * 1.6, R[0], 2);
+    for (let i = 0; i < 5; i++) p.caja(x - 2, cima - 3 - i * 2, 4, 1, R[3]);
+    p.set(x, cima - h * 1.6, miel);
+    for (let i = 0; i < pisos; i++) {
+      const v = y - i * h, s = w * (1 - i * .076);
+      galeria(p, x, v, s * .6, h * .79, R, luz);
+      alero(p, x, v - h * .6, s, h * (i === pisos - 1 ? .76 : .48), T, hielo);
+    }
+  }
+  function torii(p, x, base, h, R, cuerda = true) {
+    const t = max(2, round(h * .085)), y = base - h;
+    for (const s of lados) {
+      const a = x + s * h * .38;
+      p.caja(a - t * .5, y, t, h, R[1]);
+      p.caja(a - t * .5, y + t, t * .74, h - t, R[2]);
+      p.caja(a - t * .5, y + t, max(1, t * .27), h - t, R[3]);
+      p.caja(a - t * .72, base - 2 * t, t * 1.44, t * 2, R[0]);
+      p.caja(a - t * .8, base - 2 * t, t * 1.6, 1, R[4]);
+    }
+    p.caja(x - h * .53, y + h * .18, h * 1.06, t * .8, R[1]);
+    p.caja(x - h * .53, y + h * .18, h * 1.06, t * .47, R[3]);
+    p.caja(x - h * .57, y - t, h * 1.14, t * 2, R[1]);
+    p.caja(x - h * .57, y, h * 1.14, t * .63, R[3]);
+    for (let i = -round(h * .63); i <= h * .63; i++) {
+      const b = y - t - t * (i / (.63 * h)) ** 4;
+      p.caja(x + i, b, 1, t + 1, R[0]);
+      p.set(x + i, b, R[4]);
+    }
+    p.caja(x - t, y, t * 2, h * .26, R[0]);
+    p.caja(x - t, y, t * 2, 1, R[4]);
+    p.caja(x, y + 2, 1, h * .15, R[4]);
+    if (!cuerda || h < 32) return;
+    let v = 0;
+    for (let i = -round(h * .34); i <= h * .34; i++) {
+      const b = y + h * .41 - .85 * i * i / h;
+      p.set(x + i, b, miel);
+      p.set(x + i, b + 1, R[1]);
+      if (++v % round(h * .135) === 3) {
+        p.line(x + i, b + 1, x + i - 1, b + 3, crema);
+        p.line(x + i + 1, b + 3, x + i, b + 5, crema);
+      }
+    }
+  }
+  function toro(p, x, y, s, hielo = false) {
+    p.caja(x - 1.5 * s, y - 11 * s, 3 * s, 11 * s, piedra[1]);
+    p.caja(x - 3 * s, y - 3 * s, 6 * s, 3 * s, piedra[2]);
+    p.caja(x - 4 * s, y - 14 * s, 8 * s, 6 * s, piedra[0]);
+    p.caja(x - 2 * s, y - 13 * s, 4 * s, 4 * s, miel);
+    p.luz(x, y - 11 * s, 11 * s, 11 * s, papel[2], .55);
+    p.caja(x - 1 * s, y - 13 * s, 2 * s, 3 * s, crema);
+    alero(p, x, y - 14 * s, 11 * s, 3 * s, piedra, hielo);
+    p.mancha(x, y - 18 * s, 1.6 * s, 1.6 * s, piedra[2]);
+  }
 
-  // ------------------------------------------------------------------ PUENTE: puente rojo sobre el barranco (emboscada)
-  def('puente', 'Puente del barranco', 'Capítulo 2', (W, H, gy) => { const B0 = E.sceneBosque(W, H, gy); const { L, PAD, WW, hz } = B0;
-    // pinta un río con puente rojo sobre la capa de los cedros cercanos (índice 4)
-    const lay = L[4]; const g = lay.c.getContext('2d'); const p = new Px(WW, H); const TR = ramp('#d8402e'), TK = ramp('#2a2230'), WT = ramp('#4a7ab8');
-    const by = hz - 3; p.rr(WW / 2 - W * .6, by - 2, W * 1.2, 3, 1, TR); for (let x = Math.floor(WW / 2 - W * .6); x < WW / 2 + W * .6; x += 9) { p.rr(x, by - 9, 2, 8, 0, TR, { flat: 1 }); p.set(x, by - 10, ramp('#f0c04a')[3]); } p.line(WW / 2 - W * .6, by - 8, WW / 2 + W * .6, by - 8, TR[3]); p.rr(WW / 2 - W * .6, by + 1, W * 1.2, 2, 0, TK, { flat: 1 });
-    for (const x of [WW / 2 - W * .35, WW / 2, WW / 2 + W * .35]) p.rr(x - 2, by + 2, 4, 14, 0, TK, { flat: 1 });
-    g.drawImage(p.canvas(), 0, 0);
-    return Object.assign(B0, { amb: AMB.mix(AMB.fall(['#c8783a', '#e0a050', '#d84a2a'], 12)) }); });
+  // La calle conserva la fuga durante el desplazamiento. Los reflejos rotos
+  // siguen juntas y charcos. El área de los pies se deja en medios tonos.
+  function suelo(p, zona, colores, tipo = 'tierra') {
+    const { centro, W, piso: y, H } = zona;
+    const R = pal(colores), largo = H - y;
+    const sendero = tipo === 'tierra', madera = tipo === 'madera';
+    const rnd = sr(614), paso = max(20, W * .17);
+    p.franja(y, largo, R.slice(0, 3));
+    for (let j = y, fila = 0; j < H; fila++) {
+      const t = (j - y) / largo, h = round(3 + t * 14), ancho = round(10 + t * 38);
+      const base = entre(R.slice(0, 3), t);
+      if (madera) p.caja(0, j, p.w, 1, mix(base, tinta, .36));
+      const lado = paso + (j - y) * 1.65;
+      for (let i = -ancho * 2; i < p.w; i += madera ? ancho * 3 : ancho) {
+        const x = i + (fila % 2 ? ancho * .51 : 0), w = madera ? ancho * 3 : ancho;
+        const borde = abs(x - centro) > lado + rnd() * 13;
+        const centroLuz = max(0, .69 - abs(x - centro) / W);
+        const color = sendero && borde ? mix(R[3], R[2], min(1, t * 1.4 + rnd() * .23))
+          : mix(base, rnd() > .6 ? R[4] : R[2], .19 * rnd());
+        const c = mix(color, R[4], centroLuz * .21), hi = mix(c, R[4], .24), lo = mix(c, R[2], .29);
+        if (!sendero && !madera) {
+          p.caja(x, j, w, h, lo);
+          p.caja(x + 1, j + 1, w - 1, h - 1, c);
+          p.caja(x + 2, j + 1, rnd() * (w - 3), 1, hi);
+          p.caja(x + w - 3, j + h - 2, 2, 2, lo);
+          p.set(x + 1, j + h - 2, lo);
+          if (rnd() > .83) p.line(x + 4, j, x + 2, j + 2, lo);
+        } else if (madera) {
+          p.caja(x, j + 1, w - 1, h - 1, c);
+          p.caja(x, j + 1, w - 1, 1, hi);
+          p.caja(x + 2, j + 2, 1, 1, lo);
+        } else {
+          p.mancha(x, j + h * .61, w * (.4 + rnd()), h * (.25 + rnd()), c);
+          if (borde) for (let b = 0; b < 5; b++) {
+            const a = x + rnd() * w - w / 2, v = j + rnd() * h;
+            p.line(a, v, a + rnd() * 3 - 1, v - 1 - 3 * t, hi);
+          }
+        }
+        for (let k = 0; k < (madera ? 7 : 3); k++) {
+          const a = x + rnd() * .69 * w, v = j + rnd() * h;
+          p.caja(a, v, 1 + rnd() * w * .25, 1, k % 2 ? hi : lo);
+        }
+      }
+      j += h;
+    }
+    // Penumbra de los bordes y manchas de luz reflejada.
+    for (const s of lados) p.luz(centro + s * W * .68, H * .87, W * .72, largo, tinta, .63);
+    p.luz(centro, y + largo * .14, W * .62, largo * .67, R[4], .14);
+  }
 
-  // ------------------------------------------------------------------ KURAMA: monte de cedros con niebla, escalones y faroles; templo tengu
-  def('kurama', 'Monte Kurama', 'Capítulo 3', (W, H, gy) => { const { PAD, WW, L, layer } = layerer(W, H); const hz = Math.round(gy - H * .1); const sx = Math.round(WW * .6), sy = Math.round(hz * .3);
-    layer(0, (p) => { skyGrad(p, WW, H, hz, ['#4a6a8a', '#5a7e9a', '#7a98ac', '#a0b4c0', '#c8d0cc', '#e8e0c8']); disc(p, sx, sy, 8, '#fff6dc', [[26, '#ffffff', .2]]); cloudBank(p, WW, hz, [[.2, .3, 80], [.7, .45, 90]], '#c8d4dc', '#f0f0ea', [-.3, -.6, .5]); });
-    layer(.1, (p) => { ridge(p, WW, hz, hz + 10, (x) => hz - 40 - Math.sin(x * .018) * 14 - Math.sin(x * .05) * 5, HX('#7a90a0'), HX('#a8b8c0'), ['#c8d0d0', 30, .5]); });
-    layer(.22, (p) => { ridge(p, WW, hz, hz + 10, (x) => hz - 22 - Math.sin(x * .025 + 1) * 10, HX('#4a6a6a'), HX('#7a9a8a'), ['#a8b8b8', 30, .4]);
-      // templo en lo alto con escalera
-      const tx = Math.round(WW * .3), tb = Math.round(hz - 30 - Math.sin(tx * .025 + 1) * 10); p.rr(tx - 10, tb - 8, 20, 8, 0, ramp('#8a3a2a')); roofLine(p, tx, tb - 8, 26, ramp('#3a3a4a'), 3); roofLine(p, tx, tb - 13, 16, ramp('#3a3a4a'), 2); for (let k = 0; k < 10; k++) p.rr(tx - 3 - k * .6, tb + k * 2, 6 + k * 1.2, 1, 0, ramp('#9a9a9a')[2], { flat: 1 }); });
-    layer(.42, (p) => { const R = ramp(mix(HX('#2f5a46'), HX('#8aa0a0'), .45)); const r = sr(15); for (let i = 0; i < 40; i++) { const x = r() * WW, h = 30 + r() * 26; cedar(p, x, hz + 8 + r() * 4, h, R); } for (let y = hz - 30; y < hz + 10; y++) for (let x = 0; x < WW; x++) if (p.a(x, y) && DB(x, y) < (y - hz + 30) / 60) p.set(x, y, mix([p.d[(y * WW + x) * 4], p.d[(y * WW + x) * 4 + 1], p.d[(y * WW + x) * 4 + 2]], HX('#c8d0d0'), .35)); });
-    layer(.66, (p) => { const R = ramp('#24483a'); const r = sr(25); for (let i = 0; i < 22; i++) { const x = r() * WW, h = 56 + r() * 34; if (Math.abs(x - WW / 2) < 70 && r() < .8) continue; cedar(p, x, hz + 20 + r() * 6, h, R, HX('#d8e0c8'), x < sx); }
-      // faroles de piedra junto a la escalera y torii pequeño
-      for (const dx of [-1, 1]) stoneLantern(p, WW / 2 + dx * W * .36, hz + 22, 1.2); torii(p, WW / 2 - W * .43, hz + 22, 30, ramp('#d8402e'), ramp('#2a2230')); });
-    layer(1, (p) => { ground(p, WW, W, H, hz + 8, gy, { c: ['#5a7a4a', '#3e5a36', '#26402a'], path: ['#9a948a', '#6a665e'], tiles: 1, hi: '#a8c070' });
-      // raíces gruesas de cedro en el suelo (famoso «camino de raíces» de Kurama)
-      const RT = ramp('#6a4a32'); const r = sr(8); for (let i = 0; i < 14; i++) { const x0 = r() * WW, y0 = hz + 14 + r() * (H - hz - 20); if (Math.abs(x0 - WW / 2) < W * .2) continue; let x = x0, y = y0; for (let k = 0; k < 6; k++) { const nx = x + (r() - .5) * 14, ny = y + r() * 4; p.cap(x, y, nx, ny, 1.6 - k * .2, RT); x = nx; y = ny; } }
-      tufts(p, WW, H, hz + 10, 120, [HX('#6a9a4a'), HX('#b8d070')], (x, y) => Math.abs(x - WW / 2) < 40 + (y - hz) * 1.2); });
-    layer(1.35, (p) => { const r = sr(55); for (let i = 0; i < 4; i++) { const side = i % 2 ? 1 : -1; const x = WW / 2 + side * (W * .5 + r() * 26); p.rr(x - 5, 0, 10, H, 0, ramp('#1e1418')[1], { flat: 1 }); } for (let i = 0; i < 100; i++) { const x = hash(i, 1) * WW, h = 6 + hash(i, 2) * 12; if (Math.abs(x - WW / 2) < W * .32) continue; p.line(x, H, x + (hash(i, 3) - .5) * 6, H - h, [24, 36, 26], 2); } });
-    return { L, PAD, WW, sunX: sx, sunY: sy, hz, rays: '240,250,230', amb: AMB.mix(AMB.fall(['#1a1a24', '#3a3a4a'], 6, 6, 12, 2, 2), AMB.wind(5, '230,240,240')), vig: 'rgba(20,30,40,.45)' }; });
+  function reflejo(p, x, y, h, w, c, semilla) {
+    const rnd = sr(semilla + 300);
+    p.luz(x, y, w * 2.8, h * 1.52, c, .27);
+    for (let i = 0; i < h * .51; i++) {
+      const t = rnd(), u = x + w * (rnd() - .5) * (1 + t);
+      p.luz(u, y + t * h, 3 + w * rnd(), 1.04, c, rnd() * (.43 - .31 * t));
+    }
+  }
 
-  // ------------------------------------------------------------------ RÍO KAMO: atardecer, piedras tortuga, kawadoko
-  def('rio', 'Río Kamo', 'Capítulo 4', (W, H, gy) => { const { PAD, WW, L, layer } = layerer(W, H); const hz = Math.round(gy - H * .2); const sx = Math.round(WW * .62), sy = Math.round(hz * .72);
-    layer(0, (p) => { skyGrad(p, WW, H, hz, ['#2a2a5a', '#4a3a70', '#7a4a7a', '#b05a70', '#e07a60', '#f8a858', '#ffd48a']); stars(p, WW, hz, 30, 2, .25); disc(p, sx, sy, 12, '#fff0c0', [[40, '#ffb060', .35], [26, '#ffd080', .5]]); cloudBank(p, WW, hz, [[.1, .3, 70], [.4, .18, 80], [.85, .35, 60]], '#8a4a70', '#ffa070'); });
-    layer(.12, (p) => ridge(p, WW, hz, hz + 6, (x) => hz - 16 - Math.sin(x * .02) * 8 - Math.sin(x * .06) * 3, HX('#4a3a5a'), HX('#8a5a6a')));
-    // Kioto: tejados al otro lado, pagoda de Yasaka y kawadoko (terrazas sobre el río)
-    layer(.3, (p) => { const WL = ramp('#4a3440'), RF = ramp('#2a2434'); for (let i = 0; i < 16; i++) { const x = i * WW / 15 + hash(i, 6) * 8, w = 20 + hash(i, 7) * 12, h = 10 + hash(i, 8) * 8; machiya(p, x, hz + 4, w, h, WL, RF, hash(i, 9) > .4 ? [255, 200, 120] : null); }
-      pagoda(p, Math.round(WW * .2), hz - 6, 5, 1.2, ramp('#2a2034'), [255, 200, 120]); for (let i = 0; i < 9; i++) { const x = WW * .45 + i * 14; p.rr(x, hz + 2, 12, 2, 0, ramp('#6a4a3a'), { flat: 1 }); for (const dx of [1, 10]) p.line(x + dx, hz + 4, x + dx, hz + 10, ramp('#4a3020')[2]); chochin(p, x + 6, hz - 2, .8); } });
-    layer(1, (p) => { const g0 = hz + 10, rv = g0 + 3, rv2 = Math.max(g0 + 12, gy - 30);
-      ground(p, WW, W, H, g0, gy, { c: ['#6a6a5a', '#5a5a48', '#3a3a30'], hi: '#8a8a70' });
-      for (let y = g0; y < rv2; y++) for (let x = 0; x < WW; x++) { if (y < rv) { p.set(x, y, mix(HX('#5a6a4a'), HX('#4a5a40'), (y - g0) / (rv - g0))); continue; } const t = (y - rv) / (rv2 - rv); let c = mix(HX('#3a4a7a'), HX('#2a3a60'), t); const sh = Math.abs(x - sx) < 10 + t * 14 && hash(x >> 1, y) > .45; if (sh) c = mix(c, HX('#ffc070'), .55 - t * .3); if (hash(x >> 2, y) > .93) c = mix(c, HX('#c8d8f0'), .5); p.set(x, y, c); }
-      // piedras tortuga y chidori (piedras para cruzar)
-      for (let i = 0; i < 6; i++) { const x = WW / 2 - W * .35 + i * W * .14, y = rv + (rv2 - rv) * .5 + (i % 2) * 3; p.ell(x, y, 5, 2.6, ramp('#9a948a')); if (i % 3 === 0) { p.ell(x + 5, y - 1, 2, 1.6, ramp('#9a948a')); p.set(x + 6, y - 2, [30, 20, 30]); } }
-      for (let i = 0; i < 5; i++) { const x = WW / 2 + (i % 2 ? 1 : -1) * (W * .36 + i * 6), y = rv2 + 10 + i * 4; p.ell(x, y, 3, 3, ramp('#c8303c'), { flat: 0 }); p.line(x, y + 3, x, y + 9, ramp('#3a6a2a')[2]); } // tsubaki
-      tufts(p, WW, H, rv2 + 2, 90, [HX('#6a7a4a'), HX('#a8b070')], (x, y) => Math.abs(x - WW / 2) < 40 + (y - hz) * 1.2); });
-    layer(1.35, (p) => { for (let i = 0; i < 80; i++) { const x = hash(i, 1) * WW, h = 10 + hash(i, 2) * 16; if (Math.abs(x - WW / 2) < W * .34) continue; p.line(x, H, x + (hash(i, 3) - .5) * 8, H - h, [40, 40, 30], 1); p.ell(x + (hash(i, 3) - .5) * 8, H - h - 2, 1, 2.4, [120, 90, 60], { flat: 1 }); } }); // juncos
-    return { L, PAD, WW, sunX: sx, sunY: sy, hz, amb: AMB.mix(AMB.motes('190,255,150', 16)), vig: 'rgba(30,10,40,.45)' }; });
+  function peña(p, x, y, w, h, R, hielo = false) {
+    const a = y - h, u = x - w * .54, v = x + w * .29;
+    p.forma(R[0], [x - w, y], [u, a], [v, a - 1], [x + w, y - h * .35], [v, y + 1]);
+    p.forma(R[1], [x - w, y], [u, a], [v, a], [x, y - 1]);
+    p.forma(R[2], [u - 1, a + 1], [v, a - 1], [x + w * .6, a + h * .24], [x, a + h * .44]);
+    p.line(u, a, v, a - 1, hielo ? nieve[3] : R[3], hielo ? 3 : 1);
+  }
+  function orilla(p, z, R, hielo = false) {
+    const rnd = sr(80);
+    for (let i = 0; i < p.w / 4; i++) {
+      const x = rnd() * p.w, y = z.H - rnd() * z.H * .29;
+      if (abs(x - z.centro) < z.W * (.49 - .48 * (y / z.H - .69))) continue;
+      peña(p, x, y, rnd() * 16 + 5, rnd() * 13 + 4, R, hielo);
+    }
+  }
+  function flores(p, z, R, corola) {
+    const rnd = sr(111);
+    for (const d of lados) {
+      const x = z.centro + d * z.W * .5;
+      for (let i = 0; i < 8; i++) {
+        const u = x - d * i * .022 * z.W, y = z.H * (.81 + i * .04);
+        masa(p, u, y, 20 + rnd() * 13, 12, R, i + 124, true);
+        for (let j = 0; j < 9; j++) {
+          const v = u + rnd() * 30 - 15, b = y - rnd() * 27;
+          p.line(v, y, v - 3 * d, b + 1, R[2]);
+          p.line(v, b + 7, v - 8 * d, b + 4, R[3], 2);
+          p.caja(v - 3 * d - 2, b - 1, 4, 2, corola);
+          p.set(v - 3 * d, b, crema);
+        }
+      }
+    }
+  }
 
-  // ------------------------------------------------------------------ BAMBÚ: bosque de bambú de Arashiyama
-  def('bambu', 'Bosque de bambú', 'Arashiyama', (W, H, gy) => { const { PAD, WW, L, layer } = layerer(W, H); const hz = Math.round(gy - H * .1);
-    layer(0, (p) => { skyGrad(p, WW, H, hz, ['#a8d890', '#b8e0a0', '#c8e8b0', '#d8f0c0', '#e8f8d0']); });
-    layer(.15, (p) => { const R = ramp('#9ac888'); for (let i = 0; i < 60; i++) bamboo(p, hash(i, 1) * WW, H, H * (1 + hash(i, 2) * .2), R, (hash(i, 3) - .5) * 6); });
-    layer(.35, (p) => { const R = ramp('#6aa860'); for (let i = 0; i < 34; i++) bamboo(p, hash(i, 5) * WW, hz + 10, H * 1.1, R, (hash(i, 6) - .5) * 8); });
-    layer(.6, (p) => { const R = ramp('#3a8a40'); for (let i = 0; i < 18; i++) { const x = hash(i, 7) * WW; if (Math.abs(x - WW / 2) < 60) continue; bamboo(p, x, hz + 22, H * 1.3, R, (hash(i, 8) - .5) * 10); }
-      // cerca de bambú seco (shiba-gaki)
-      const FR = ramp('#b89a5a'); for (const side of [-1, 1]) for (let x = 0; x < W * .3; x += 2) { const xx = WW / 2 + side * (W * .22 + x); p.line(xx, hz + 22, xx, hz + 10 + hash(x, side) * 2, FR[x % 4 ? 2 : 3]); } for (const side of [-1, 1]) p.line(WW / 2 + side * W * .22, hz + 14, WW / 2 + side * W * .52, hz + 14, FR[0]); });
-    layer(1, (p) => { ground(p, WW, W, H, hz + 8, gy, { c: ['#7a8a4a', '#5a6a3a', '#3a4a2a'], path: ['#c8b88a', '#9a8a60'], hi: '#c8d890' }); const r = sr(5); for (let i = 0; i < 60; i++) { const x = r() * WW, y = hz + 10 + r() * (H - hz - 10); p.line(x, y, x + 3, y - 1, HX('#d8c890')); } });
-    layer(1.35, (p) => { const R = ramp('#2a5a2a'); for (let i = 0; i < 6; i++) { const side = i % 2 ? 1 : -1; bamboo(p, WW / 2 + side * (W * .44 + i * 8), H + 4, H * 1.4, R, side * -4); } });
-    return { L, PAD, WW, sunX: WW * .5, sunY: -20, hz, rays: '230,255,200', amb: AMB.fall(['#8ac860', '#b8e070', '#6aa040'], 14, 6, 9, 2, 1), vig: 'rgba(10,40,20,.4)' }; });
+  // Efectos de coste fijo. Las figuras mayores se mantienen por encima
+  // de la formación porque el combate llama a amb tras pintar a los héroes.
+  function ambiente(tipo, piso) {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return () => {};
+    const frio = tipo === 'nieve', lluvia = tipo === 'lluvia' || tipo === 'sol';
+    const agua = tipo === 'mar', fuego = tipo === 'brasa', vacío = tipo === 'tinta';
+    const gira = tipo === 'pétalo' || tipo === 'hoja';
+    const colores = {
+      'pétalo': ['#ffa6af', '#ffe3cd'], hoja: ['#fdad45', '#ea692c'], nieve: ['#eeeaff', '#fff'],
+      mar: ['#d3fffa', '#86dfe7'], lluvia: ['#afd3ff', '#b5d5ff'], sol: ['#ffc07a','#ffe2ac'],
+      brasa: ['#ffb04f', '#ff8357'], tinta: ['#110e24', '#c996ff'], ceniza: ['#9897a5', '#c7cadb'],
+      estrellas: ['#e8c8ff', '#fffac4'], bosque: ['#bdfd92', '#fffcca']
+    }[tipo] || ['#ffc478', '#fff5bc'];
+    const n = lluvia || frio ? 44 : 16;
+    return (g, T, W, H) => {
+      g.save();
+      for (let i = 0; i < n; i++) {
+        const a = sin(T * 2.6 + i * 17), b = i % 4;
+        const vx = lluvia ? 34 : 3 + b * 2, vy = lluvia ? 153 : 7 + b * 4;
+        const sube = agua || fuego || vacío || tipo === 'festival' || tipo === 'bosque';
+        const x = round((hash(i, 3) * W + vx * T + (lluvia ? 0 : a * 2) + W) % W);
+        const alto = tipo === 'estrellas' ? piso : H;
+        const v = (hash(i, 4) * alto + T * (tipo === 'estrellas' ? 0 : vy)) % alto;
+        const y = round(sube ? alto - v : v);
+        g.fillStyle = colores[i % 2];
+        g.globalAlpha = lluvia ? .38 : .45 + a * .34;
+        if (gira) {
+          g.fillRect(x, y, a > .45 ? 3 : 1, 1);
+          g.fillRect(x + 1, y - 1, 1, 1);
+        } else if (agua) {
+          g.fillRect(x - 1, y, 1, 2); g.fillRect(x + 1, y, 1, 2);
+          g.fillRect(x, y - 1, 1, 1); g.fillRect(x, y + 2, 1, 1);
+        } else if (lluvia) {
+          g.fillRect(x, y, 1, 3 + b);
+          g.fillRect(x + 1, y + 3 + b, 1, 2);
+        } else if (frio || vacío || fuego || tipo === 'ceniza') {
+          g.fillRect(x, y, b ? 1 : 2, fuego || !b ? 2 : 1);
+        } else {
+          g.fillRect(x, y, 1, 1);
+          g.globalAlpha *= .5;
+          g.fillRect(x - 1, y, 3, 1); g.fillRect(x, y - 1, 1, 3);
+        }
+      }
+      if (tipo === 'festival') for (let i = 0; i < 7; i++) {
+        const t = (T * (3 + i % 3) / piso + hash(2, i)) % .55;
+        const x = round(W * (.15 + .7 * hash(17, i)) + 4 * sin(T * .47 + i));
+        const y = round(piso * (.54 - t));
+        g.globalAlpha = min(1, t * 13);
+        g.fillStyle = '#ff8344'; g.fillRect(x - 1, y, 3, 4);
+        g.fillStyle = '#ffefaa'; g.fillRect(x, y + 1, 1, 2);
+      }
+      if (agua || tipo === 'aves') for (let i = 0; i < 5; i++) {
+        const x = round((T * 13 + i * 9 + W * .22) % (W + 40)) - 20;
+        const y = round(piso * .3 + sin(i * .9) * 7 + sin(T + i) * 1.6);
+        const a = round(sin(T * 6 + i));
+        g.globalAlpha = .73;
+        g.fillStyle = agua ? '#154665' : '#422542';
+        if (agua) {
+          g.fillRect(x, y, 5, 2); g.fillRect(x + 1, y - 1, 3, 1);
+          g.fillRect(x - 1, y, 1, 1); g.fillRect(x - 2, y + a - 1, 1, 3);
+        } else {
+          g.fillRect(x, y, 1, 1);
+          g.fillRect(x - 2, y - a, 2, 1); g.fillRect(x + 1, y - a, 2, 1);
+        }
+      }
+      g.restore();
+    };
+  }
 
-  // ------------------------------------------------------------------ FUSHIMI INARI: túnel de mil torii, zorros de piedra
-  def('inari', 'Fushimi Inari', 'Capítulo 5', (W, H, gy) => { const { PAD, WW, L, layer } = layerer(W, H); const hz = Math.round(gy - H * .12); const sx = Math.round(WW * .5), sy = Math.round(hz * .55);
-    layer(0, (p) => { skyGrad(p, WW, H, hz, ['#3a2a5a', '#6a3a6a', '#a8506a', '#e07a5a', '#f8a850', '#ffd07a']); disc(p, sx, sy, 13, '#fff0c0', [[44, '#ff9a50', .4], [28, '#ffd080', .5]]); });
-    layer(.12, (p) => { ridge(p, WW, hz, hz + 8, (x) => hz - 34 - Math.sin(x * .02) * 12 - Math.sin(x * .05) * 4, HX('#6a3a5a'), HX('#c86a6a')); const R = ramp('#5a3a4a'); const r = sr(4); for (let i = 0; i < 40; i++) cedar(p, r() * WW, hz - 4 - r() * 20, 14 + r() * 10, R); });
-    // túnel de torii que se aleja: de pequeños (lejos) a grandes (cerca), en dos filas al centro
-    layer(.4, (p) => { const TR = ramp('#e8502a'), TK = ramp('#2a1a24'); for (let k = 12; k >= 0; k--) { const t = k / 12, h = 16 + Math.pow(1 - t, 1.6) * 74, base = hz + 2 + (1 - t) * 16; torii(p, Math.round(WW / 2), Math.round(base), h, ramp(mix(HX('#e8502a'), HX('#7a3a5a'), t * .6)), TK); } }); // túnel de torii que se aleja
-    layer(.7, (p) => { // zorros de piedra (kitsune) con baberos rojos y llave en la boca
-      for (const side of [-1, 1]) { const x = WW / 2 + side * W * .36, y = hz + 22; const ST = ramp('#b8b0a0'); p.rr(x - 7, y - 6, 14, 6, 0, ramp('#8a8478')); p.ell(x, y - 13, 5, 7, ST); p.ell(x + side * 3, y - 21, 4, 4, ST); p.poly([[x + side * 1, y - 24], [x + side * 2, y - 29], [x + side * 4, y - 24]], ST); p.poly([[x + side * 4, y - 24], [x + side * 6, y - 29], [x + side * 7, y - 23]], ST); p.poly([[x - 4, y - 18], [x + 4, y - 18], [x, y - 13]], ramp('#d83a2a')); p.line(x + side * 5, y - 20, x + side * 9, y - 20, ramp('#e0c060')[3]); p.cap(x - side * 5, y - 10, x - side * 9, y - 22, 2.4, ST, { r1: 3 }); } });
-    layer(1, (p) => { ground(p, WW, W, H, hz + 8, gy, { c: ['#8a6a5a', '#6a4a40', '#3a2a28'], path: ['#b8a898', '#8a7a6a'], tiles: 1 }); const r = sr(6); const MP = ramp('#e8502a'); for (let i = 0; i < 60; i++) { const x = r() * WW, y = hz + 12 + r() * (H - hz - 12); p.set(x, y, MP[2 + (i % 3)]); p.set(x + 1, y, MP[3]); } });
-    layer(1.35, (p) => { const TR = ramp('#c83a24'); for (const side of [-1, 1]) { const x = WW / 2 + side * (W * .52); p.rr(x - 6, 0, 12, H, 0, TR); p.rr(x - 7, 0, 14, 3, 0, ramp('#1a1018'), { flat: 1 }); for (let j = 20; j < H - 10; j += 30) for (let k = 0; k < 4; k++) p.line(x - 2, j + k * 4, x + 2, j + k * 4 + 1, [30, 20, 20]); } }); // kanji pintados en los pilares
-    return { L, PAD, WW, sunX: sx, sunY: sy, hz, rays: '255,170,110', amb: AMB.fall(['#e8502a', '#f0a030', '#c83a24'], 12, 7, 11, 2, 2), vig: 'rgba(40,10,20,.45)' }; });
+  const SCENES = {}, NAMES = {};
+  function lugar(id, n, sub, pintar) {
+    NAMES[id] = { n, sub };
+    SCENES[id] = (W, H, gy) => {
+      const PAD = 90, WW = W + 2 * PAD, L = [];
+      const piso = max(48, min(H - 6, round(gy - .118 * H)));
+      const z = { id, W, H, PAD, WW, piso, centro: round(WW / 2), escala: min(1.65, piso / 109),
+        capa(f, fn) {
+          const p = new Lienzo(WW, H);
+          fn(p);
+          if (id === 'gris') p.ceniza();
+          L.push({ f, c: p.canvas() });
+        }
+      };
+      const tipo = pintar(z);
+      return { L, PAD, WW, sunX: z.centro, sunY: 0, hz: piso, rays: null,
+        amb: ambiente(tipo, piso), vig: 'rgba(20,9,38,.47)' };
+    };
+  }
 
-  // ------------------------------------------------------------------ GION DE NOCHE: calle de machiya, faroles rojos, Yasaka
-  def('gion', 'Gion de noche', 'Capítulo 6', (W, H, gy) => { const { PAD, WW, L, layer } = layerer(W, H); const hz = Math.round(gy - H * .16); const mx = Math.round(WW * .3), my = Math.round(hz * .28);
-    layer(0, (p) => { skyGrad(p, WW, H, hz, ['#0a0a24', '#141434', '#201c48', '#30245a', '#4a2a64', '#6a3068']); stars(p, WW, hz, 90, 8, .5); moon(p, mx, my, 9, '#fff8e0'); });
-    layer(.15, (p) => { ridge(p, WW, hz, hz + 8, (x) => hz - 28 - Math.sin(x * .02 + 1) * 10, HX('#1a1830'), HX('#3a2a50')); pagoda(p, Math.round(WW * .7), hz - 18, 5, 1.6, ramp('#1a1428'), [255, 190, 110]); });
-    layer(.45, (p) => { const WL = ramp('#4a2a2a'), RF = ramp('#1e1a28'), LT = [255, 196, 120]; for (const side of [-1, 1]) for (let i = 0; i < 9; i++) { const x = WW / 2 + side * (26 + i * 30 + hash(i, side + 3) * 4), w = 28, h = 28 + hash(i, 5) * 4; if (x < -20 || x > WW + 20) continue; machiya(p, x, hz + 14, w, h, WL, RF, LT, 1); chochin(p, x + side * -10, hz - 4, 1.2, '#e8402a'); for (let k = 0; k < 5; k++) p.line(x - 12 + k * 6, hz + 6, x - 12 + k * 6, hz + 13, ramp('#3a1a1a')[1]); } // inuyarai (cerca de bambú curva)
-      // sakura con farol al fondo de la calle
-      roundTree(p, Math.round(WW / 2), hz + 12, 34, ramp('#f0a0c8', ['#2a1a4a', .35]), ramp('#3a2a3a')[1], [255, 220, 240]); });
-    layer(1, (p) => { ground(p, WW, W, H, hz + 12, gy, { c: ['#3a3040', '#2e2636', '#1e1826'], path: ['#6a5a6a', '#4a3e4c'], tiles: 1, reflect: 18, rc: '#ff9a6a', pk: .8 }); });
-    layer(1.35, (p) => { for (const side of [-1, 1]) { const x = WW / 2 + side * (W * .5); chochin(p, x, H * .4, 4.5, '#e8402a'); p.line(x, 0, x, H * .4 - 16, [20, 14, 20]); } });
-    return { L, PAD, WW, sunX: mx, sunY: my, hz, rays: null, amb: AMB.mix(AMB.fall(['#ffc0d8', '#ffe0ee', '#f8a0c0'], 14, 6, 8, 2, 1), AMB.motes('255,170,120', 8)), vig: 'rgba(8,4,24,.6)' }; });
+  // Hoshimura y Gion comparten tejados. En la plaza quedan abiertos los
+  // puestos y el yagura. La calle de Gion se estrecha entre las machiya.
+  function pueblo(z) {
+    const { W, WW, piso: h, escala: e, centro: c, capa, id } = z;
+    const vivo = id !== 'gris', calle = id === 'gion';
+    const plaza = calle ? .085 : .156, tejado = calle ? turquesa : añil;
+    const torre = calle ? c + W * .02 : c - W * .035;
+    capa(0, p => {
+      cielo(p, h, calle ? '0b1937 103c63 1b728b dd7298 ffb399' : '0b103b 232363 6953a5 e76786 ffaa73', 125);
+      nubes(p, h, calle ? '2c3e7a 3c5389 6773a3 b585b1' : '433678 63438b 975897 e889a3');
+      astro(p, round(c + W * (calle ? -.164 : .14)), round(h * (calle ? .22 : .32)), round(e * 12), pal('ffb4aa')[0], true);
+      cordillera(p, h, h * .39, '533672 603774 9b567d');
+      cordillera(p, h, h * .29, '2e2455 3e2c60 664779', 103);
+      for (let i = 0; i < WW; i += 19) {
+        const y = h - 5 - hash(i, 9) * 12;
+        galeria(p, i, h, 19, h - y, añil, hash(i, 7) > .67 && vivo ? lacre[3] : añil[2]);
+        alero(p, i, y, 23, 4, añil);
+      }
+    });
+    capa(.34, p => {
+      const foco = vivo ? papel[2] : piedra[1];
+      if (calle) pagoda(p, torre, h - 2, 34 * e, 5, lacre, añil, foco);
+      else {
+        const v = h - round(20 * e);
+        for (const s of lados) {
+          p.caja(torre + s * 10 - 1, v - 2, 3, h - v + 2, lacre[1]);
+          p.line(torre + s * 10, h, torre - s * 10, v, lacre[0], 2);
+        }
+        galeria(p, torre, v, 26, 15, lacre, foco);
+        alero(p, torre, v - 15, 42, 10, añil);
+        for (let i = -2; i <= 2; i++) farol(p, torre + i * 6, v - 6, 2, vivo);
+      }
+      if (vivo) p.luz(torre, h - 22, W * .24, h * .43, papel[1], .22);
+      for (const d of lados) {
+        let x = c + d * W * plaza;
+        for (let i = 0; i < 9; i++) {
+          const w = round((24 + i * 9) * e);
+          const a = x + d * w / 2;
+          const alto = round((calle ? 23 : 13) * e * (1 + i * .28) + hash(i + 7, d) * 12);
+          const y = h - alto;
+          if (i === 1) masa(p, a - 15 * d, y - 6, 29, 22, calle ? sakura : arce, i, true);
+          galeria(p, a, h, w, alto, vinoCasa, vivo && i % 3 !== 0 ? (calle ? lacre[2] : lacre[3]) : añil[1]);
+          if (calle) galeria(p, a, h, w, alto * .49, vinoCasa, i % 2 ? papel[2] : lacre[3]);
+          alero(p, a, y, w + 9, w * .24, tejado);
+          alero(p, a, h - alto * .5, w + 7, w * .1, tejado);
+          const u = a - d * w * .42;
+          farol(p, u, h - alto * .36, min(5, 2 + i), vivo);
+          x += d * w;
+        }
+        if (!calle) {
+          const a = c + W * .324 * d;
+          const tela = d > 0 ? turquesa : lacre;
+          p.caja(a - 22, h - 15, 44, 16, vino);
+          p.caja(a - 21, h - 14, 42, 9, foco);
+          for (let i = 0; i < 9; i++) {
+            const u = a - 22 + i * 5;
+            p.caja(u, h - 20, 5, 9, i % 2 ? tela[3] : crema);
+            p.caja(u, h - 13, 5, 3, i % 2 ? tela[2] : papel[3]);
+            p.mancha(u + 1, h - 6, 2, 2, tela[2]);
+          }
+          p.caja(a - 24, h - 6, 47, 1, papel[1]);
+        }
+        const inicio = torre + 15 * d;
+        guirnalda(p, inicio, h - 31, d * W * .46, 8, 2.5, vivo);
+      }
+    });
+    capa(1, p => {
+      suelo(p, z, calle ? '61507a 3a3860 131d37 2f2640 a583bb' : '8a5874 554169 221936 2f2640 e4937c', 'losa');
+      if (vivo) for (const d of lados) {
+        reflejo(p, c + d * W * .326, h, h * .83, 19, papel[1], d + 64);
+        reflejo(p, c + d * W * .19, h, h * .61, 11, papel[3], d + 19);
+      }
+      if (vivo) reflejo(p, torre, h, h, 14, papel[2], 223);
+    });
+    capa(1.26, p => {
+      for (const d of lados) {
+        const x = c + W * .5 * d;
+        rama(p, x + 5 * d, 2, -d, min(96, W * .22), calle ? sakura : arce);
+        for (const [i, alto, r] of [[.06,.32,9], [.136,.17,6]]) {
+          const u = x - d * i * W, y = h * alto * (d > 0 ? .83 : 1.11);
+          p.line(u, 0, u, y, tinta, 2);
+          farol(p, u, y, r, vivo);
+        }
+      }
+      flores(p, z, pino, sakura[2]);
+    });
+    return vivo ? calle ? 'pétalo' : 'festival' : 'ceniza';
+  }
+  const vinoCasa = pal('2a1a39 482340 82324a d16249 e89273');
+  lugar('hoshimura', 'Linternas de Hoshimura', 'Capítulo 1', pueblo);
+  lugar('gris', 'Hoshimura sin color', 'Capítulo 1', pueblo);
+  lugar('gion', 'Gion de noche', 'Capítulo 6', pueblo);
 
-  // ------------------------------------------------------------------ ASAKUSA: Kaminarimon con el gran farol, Sensō-ji y tormenta
-  def('asakusa', 'Asakusa en tormenta', 'Capítulo 7', (W, H, gy) => { const { PAD, WW, L, layer } = layerer(W, H); const hz = Math.round(gy - H * .14);
-    layer(0, (p) => { skyGrad(p, WW, H, hz, ['#14142a', '#1e2038', '#2a2e4a', '#3a3e5a', '#4e526a', '#6a6a7a']); cloudBank(p, WW, hz, [[.1, .2, 90], [.4, .15, 110], [.7, .25, 100], [.95, .3, 80], [.25, .45, 90], [.6, .5, 100]], '#2a2c44', '#4a4c64', [-.2, .8, .4]);
-      // rayo congelado en el cielo
-      let x = WW * .62, y = 0; const BL = [230, 230, 255]; for (let k = 0; k < 9; k++) { const nx = x + (hash(k, 3) - .5) * 16, ny = y + hz * .09; p.line(x, y, nx, ny, BL, 1); p.line(x + 1, y, nx + 1, ny, [160, 160, 230]); x = nx; y = ny; } });
-    layer(.15, (p) => { const R = ramp('#2a2238'); pagoda(p, Math.round(WW * .78), hz + 2, 5, 1.9, R, [255, 180, 90]); // Sensō-ji honden
-      const hx = Math.round(WW * .3); p.rr(hx - 30, hz - 16, 60, 18, 0, ramp('#3a2030')); roofLine(p, hx, hz - 16, 76, R, 6); roofLine(p, hx, hz - 26, 46, R, 4); });
-    layer(.45, (p) => { // Kaminarimon: puerta con el gran farol rojo 雷門
-      const x = Math.round(WW / 2), base = hz + 14, R = ramp('#c8302a'), K2 = ramp('#26202c'); for (const dx of [-34, -18, 16, 32]) p.rr(x + dx, base - 34, 4, 34, 0, R); p.rr(x - 42, base - 40, 84, 7, 0, R); roofLine(p, x, base - 40, 96, K2, 7); roofLine(p, x, base - 47, 70, K2, 5);
-      const LR = ramp('#d8302a'); p.ell(x, base - 24, 12, 14, LR); for (let k = -10; k <= 10; k += 3) p.line(x - 12, base - 24 + k, x + 12, base - 24 + k, LR[1]); p.rr(x - 9, base - 39, 18, 3, 0, ramp('#1a1a24')); p.rr(x - 9, base - 11, 18, 3, 0, ramp('#1a1a24')); p.rr(x - 4, base - 30, 8, 12, 0, [30, 20, 30], { flat: 1 }); p.line(x - 3, base - 27, x + 3, base - 27, [240, 220, 200]); p.line(x - 3, base - 23, x + 3, base - 23, [240, 220, 200]);
-      // nakamise: tiendas a los lados
-      for (const side of [-1, 1]) for (let i = 0; i < 6; i++) { const sx = x + side * (54 + i * 24); machiya(p, sx, base + 2, 22, 16, ramp('#5a3a3a'), K2, [255, 190, 110]); } });
-    layer(1, (p) => { ground(p, WW, W, H, hz + 14, gy, { c: ['#4a4a56', '#3a3a46', '#24242e'], path: ['#7a7a86', '#5a5a66'], tiles: 1, reflect: 22, rc: '#ff7a5a', pk: .7 }); });
-    layer(1.35, (p) => { for (const side of [-1, 1]) { const x = WW / 2 + side * (W * .48); p.rr(x - 5, 0, 10, H, 0, ramp('#2a1a1e')[1], { flat: 1 }); chochin(p, x + side * -9, H * .3, 3, '#f0e0c0'); } });
-    return { L, PAD, WW, sunX: WW * .62, sunY: 0, hz, rays: null, amb: AMB.rain(50, 6), vig: 'rgba(6,6,20,.6)' }; });
+  // Raíces, corteza irregular y enredaderas iluminadas por el claro.
+  function tronco(p, x, y, ancho, d, R, ramas) {
+    const rnd = sr(501 + round(x)), v = y * .53;
+    const u = x + d * ancho * .5;
+    for (let j = 0; j < y; j++) {
+      const t = j / y, s = sin(j * .081 + x);
+      const a = x + ancho * d * sin(t * PI) * .48 + s;
+      const w = ancho * (.74 + .2 * t + t ** 9 * 1.2);
+      const b = a - d * w * .5;
+      p.caja(a - w / 2, j, w, 1, R[0]);
+      p.line(b, j, b + d * w * (.37 + .16 * s), j, R[1]);
+      p.line(b, j, b + d * w * .14, j, R[2]);
+      if (rnd() < .67) p.set(b, j, R[3]);
+      if (j % 5 === 0) {
+        const z = a + w * .8 * (rnd() - .5);
+        p.line(z, j - 7, z - 1, j - 1, R[1]);
+      }
+    }
+    for (const s of lados) {
+      p.line(u, v, x + s * ancho, v - y * .19, R[1], round(ancho * .46));
+      p.line(x + s * ancho, v - y * .19, x + s * ancho * 2, v - y * .23, R[0], round(ancho * .29));
+      for (let i = 0; i < 3; i++) {
+        const a = x + s * ancho * (1 + rnd()), b = y - rnd() * 5;
+        p.cap(x, y - ancho * .9, a, b, ancho * .4, R[0], { flat: 1, r1: 1 });
+        p.line(x, y - ancho, a, b, R[2], 2);
+      }
+    }
+    if (ramas) {
+      rama(p, u, v - y * .33, -d, ancho * 3.5, ramas);
+      for (let i = 0; i < 11; i++) {
+        const a = u - d * rnd() * ancho * 3;
+        const b = v - y * .25;
+        p.line(a, 0, a, b + rnd() * 22, ramas[0]);
+        for (let j = 0; j < b; j += 3) p.caja(a + (j % 2 ? 0 : -2), j + 8, 3, 2, ramas[1 + j % 3]);
+      }
+    }
+  }
+  function maleza(p, z, R, c) {
+    const { piso: h, W, WW, centro } = z;
+    const rnd = sr(338);
+    for (let i = 0; i < WW; i += 6) {
+      const y = h + rnd() * 6;
+      if (abs(i - centro) < W * .116 + rnd() * 8) continue;
+      masa(p, i, y, 9, 3 + rnd() * 5, R, i);
+      for (let j = 0; j < 4; j++) {
+        const a = i + rnd() * 7 - 4, b = y - rnd() * 6;
+        p.line(a, y + 1, a + 1, b, R[2]);
+        p.caja(a, b - 1, 2, 1, c);
+      }
+    }
+  }
+  function arboleda(p, z, R, hueco, hmax, hielo = false) {
+    const { WW, W, piso: h, centro: c } = z, rnd = sr(83);
+    for (let i = 0; i < WW; i += 6 + rnd() * 9) {
+      const d = abs(i - c) / W;
+      if (d < hueco) continue;
+      const alto = hmax * (.26 + rnd() * .74) * min(1, .37 + (d - hueco) * 2.46);
+      cedro(p, i, h + 3, alto, R, hielo);
+    }
+  }
+  function baranda(p, y, R, separacion = 35) {
+    p.caja(0, y - 13, p.w, 13, R[0]);
+    for (let i = 0; i < p.w; i += separacion) {
+      p.caja(i + 3, y - 12, separacion - 7, 8, R[1]);
+      p.caja(i - 3, y - 19, 6, 19, R[2]);
+      p.caja(i - 3, y - 19, 1, 18, R[3]);
+      p.caja(i - 4, y - 20, 8, 4, R[0]);
+      p.caja(i - 4, y - 20, 8, 1, R[4]);
+    }
+    p.caja(0, y - 13, p.w, 3, R[2]);
+    p.caja(0, y - 13, p.w, 1, R[4]);
+    p.caja(0, y - 5, p.w, 2, R[3]);
+  }
 
-  // ------------------------------------------------------------------ RYŪGŪ-JŌ: palacio bajo el mar
-  def('ryugu', 'Ryūgū-jō', 'Capítulo 8', (W, H, gy) => { const { PAD, WW, L, layer } = layerer(W, H); const hz = Math.round(gy - H * .18);
-    layer(0, (p) => { skyGrad(p, WW, H, hz, ['#0a3a5a', '#0e4a6e', '#126080', '#187890', '#2a90a0', '#4aa8a8']); for (let i = 0; i < 6; i++) { const x0 = WW * (.1 + i * .17); for (let y = 0; y < hz; y++) for (let x = x0 - 6 - y * .3; x < x0 + 6 - y * .1; x++) if (DB(x | 0, y) < .3 * (1 - y / hz)) p.set(x, y, [120, 220, 230]); } });
-    layer(.15, (p) => { ridge(p, WW, hz, hz + 8, (x) => hz - 20 - Math.sin(x * .02) * 10 - Math.sin(x * .07) * 4, HX('#0e4a5a'), HX('#2a7a80'), ['#2a8a98', 20, .4]); });
-    layer(.35, (p) => { // el palacio: muros blancos, columnas rojas, tejados verde jade
-      const x = Math.round(WW / 2), base = hz + 4, RD = ramp('#d8402e'), JD = ramp('#2aa88a'), WH = ramp('#e8f0f0'); p.rr(x - 60, base - 20, 120, 20, 0, WH); for (let k = -5; k <= 5; k++) p.rr(x + k * 11 - 1, base - 20, 3, 20, 0, RD); roofLine(p, x, base - 20, 140, JD, 8); p.rr(x - 30, base - 38, 60, 14, 0, WH); for (let k = -2; k <= 2; k++) p.rr(x + k * 12 - 1, base - 38, 3, 14, 0, RD); roofLine(p, x, base - 38, 80, JD, 6); roofLine(p, x, base - 48, 40, JD, 4); p.ell(x, base - 54, 3, 3, ramp('#f0c04a'));
-      for (const side of [-1, 1]) pagoda(p, x + side * 76, base, 3, 1.4, JD, [255, 230, 150]);
-      // gran puerta de coral
-      p.ell(x, base - 8, 10, 10, ramp('#ff7a8a'), { clip: (i, j) => j < base - 2 }); p.ell(x, base - 8, 6, 7, ramp('#2a1a3a'), { flat: 1, clip: (i, j) => j < base - 2 }); });
-    layer(.6, (p) => { const KL = ramp('#2a8a5a'), CR = ramp('#ff7a9a'), CO = ramp('#ffb04a'); const r = sr(18); for (let i = 0; i < 18; i++) { const x = r() * WW; if (Math.abs(x - WW / 2) < 50) continue; const h = 30 + r() * 30; let px = x, py = hz + 22; for (let k = 0; k < 10; k++) { const nx = px + Math.sin(k * .8 + i) * 2, ny = py - h / 10; p.cap(px, py, nx, ny, 2, KL); px = nx; py = ny; } } // algas
-      for (let i = 0; i < 10; i++) { const x = r() * WW, y = hz + 18 + r() * 8; const C = i % 2 ? CR : CO; const br = (bx, by, a, len, d) => { if (d > 2) return; const ex = bx + Math.cos(a) * len, ey = by + Math.sin(a) * len; p.cap(bx, by, ex, ey, 2 - d * .5, C); br(ex, ey, a - .5, len * .7, d + 1); br(ex, ey, a + .5, len * .7, d + 1); }; br(x, y, -1.57, 8, 0); } });
-    layer(1, (p) => { ground(p, WW, W, H, hz + 8, gy, { c: ['#d8c8a0', '#b8a880', '#7a6a58'], path: ['#e8dcc0', '#c8b898'], hi: '#ffffff' }); const r = sr(7); for (let i = 0; i < 26; i++) { const x = r() * WW, y = hz + 12 + r() * (H - hz - 12); if (i % 3) { p.ell(x, y, 2.4, 1.6, ramp('#ffb0c0')); p.line(x - 2, y, x + 2, y, ramp('#ffb0c0')[1]); } else { for (let k = 0; k < 5; k++) p.line(x, y, x + Math.cos(k * 1.256) * 3, y + Math.sin(k * 1.256) * 3, [255, 140, 90]); } } // conchas y estrellas de mar
-      for (let y = hz + 8; y < H; y++) for (let x = 0; x < WW; x++) { const c = Math.sin(x * .12 + y * .05) + Math.sin(x * .05 - y * .1); if (c > 1.5) { const i = (y * WW + x) * 4; p.set(x, y, mix([p.d[i], p.d[i + 1], p.d[i + 2]], [255, 255, 240], .25)); } } }); // cáusticas
-    layer(1.35, (p) => { const KL = ramp('#1a5a3a'); for (const side of [-1, 1]) for (let j = 0; j < 4; j++) { const x0 = WW / 2 + side * (W * .44 + j * 9); let px = x0, py = H; for (let k = 0; k < 12; k++) { const nx = px + Math.sin(k * .7 + j) * 3, ny = py - H * .07; p.cap(px, py, nx, ny, 2.6, KL); px = nx; py = ny; } } });
-    return { L, PAD, WW, sunX: WW * .5, sunY: -30, hz, rays: '150,240,255', amb: AMB.bubbles(18), vig: 'rgba(0,20,40,.55)' }; });
+  function bosque(z) {
+    const { piso: h, W, WW, escala: e, centro: c, capa, id } = z;
+    const puente = id === 'puente';
+    const movil = z.H > 1.72 * W;
+    const sol = c - round(W * (movil ? .18 : .158));
+    const oro = pal('42243e 823649 c55e38 f7ab47');
+    capa(0, p => {
+      cielo(p, h, '202457 76457d e47376 ffaf61 ffe494', 29);
+      nubes(p, h, '9c4f75 d3616a ee8366 ffc582');
+      astro(p, sol, h * (movil ? .597 : .46), (movil ? 7 : 12) * e, miel);
+      volcán(p, c + W * .164, h, round(h * .58), '785075 b05c74 ffe29c e89586');
+      cordillera(p, h, h * .44, '7b4762 9c5671 ea9274');
+      cordillera(p, h, h * .29, '493853 5e4061 ae5965', 140);
+      arboleda(p, z, pal('452e51 583455 854055 c76b61'), .025, h * .54);
+      p.luz(sol, h * .66, W * .44, h, papel[2], .55);
+    });
+    capa(.38, p => {
+      arboleda(p, z, pino, .17, h * .96);
+      if (!puente) torii(p, c + 4, h + 2, round(h * .37), lacre);
+      for (const d of lados) {
+        tronco(p, c + d * W * .443, h + 2, round(13 * e), d, piedra, oro);
+        for (let i = 0; i < 5; i++) {
+          const x = c + d * (W * (.22 + i * .09) + hash(i, d) * 18);
+          masa(p, x, h - 4, 25, 5 + 2 * i, i % 2 ? oro : jade, i * 47 + d, true);
+        }
+      }
+      p.luz(sol, h * .68, h * .93, h, papel[2], .29);
+    });
+    capa(1, p => {
+      if (puente) {
+        suelo(p, z, 'bc6546 863844 331a36 5f2b46 f69c58', 'madera');
+        baranda(p, h, lacre);
+      } else {
+        suelo(p, z, 'c78350 a16b52 362745 56744a f9c867');
+        maleza(p, z, jade, miel);
+        for (const d of lados) toro(p, c + d * W * .22, h + 3, 1.16);
+      }
+      for (let j = 0; j < 16; j++) {
+        const x = c + (hash(j, 4) - .5) * W * 1.24;
+        const y = h + hash(j, 8) * h * .88;
+        p.luz(x, y, hash(26, j) * 47 + 9, 6, j % 3 ? miel : tinta, .29);
+      }
+    });
+    capa(1.26, p => {
+      for (const d of lados) rama(p, c + d * W * .517, 7 + d * 6, -d, W * .193, arce);
+      if (puente) baranda(p, z.H - 3, lacre, 62);
+      else flores(p, z, jade, papel[2]);
+    });
+    return 'hoja';
+  }
+  lugar('bosque', 'Bosque de cedros', 'Capítulo 2', bosque);
+  lugar('puente', 'Puente del barranco', 'Capítulo 2', bosque);
 
-  // ------------------------------------------------------------------ ZŌJŌ-JI EN LA NIEVE: templo, jizō con molinillos y la torre de Tokio
-  def('zojoji', 'Zōjō-ji en la nieve', 'Capítulo 9', (W, H, gy) => { const { PAD, WW, L, layer } = layerer(W, H); const hz = Math.round(gy - H * .14);
-    layer(0, (p) => { skyGrad(p, WW, H, hz, ['#3a4a6a', '#4e5e7e', '#6a7a96', '#8a98b0', '#aab4c6', '#c8d0dc']); cloudBank(p, WW, hz, [[.2, .2, 100], [.6, .3, 110], [.9, .15, 90]], '#7a8aa4', '#a8b4c8', [-.2, .7, .4]); });
-    layer(.1, (p) => { // torre de Tokio (silueta naranja y blanca entre la nieve)
-      const tx = Math.round(WW * .74), tb = hz + 2, th = Math.round(hz * .92); for (let y = 0; y < th; y++) { const t = y / th; const w = 2 + Math.pow(1 - t, 2.2) * 26; const yy = tb - y; const band = Math.floor(t * 10) % 2; const c = mix(band ? HX('#e8703a') : HX('#f0e8e0'), HX('#8a98b0'), .35); p.set(tx - w, yy, c); p.set(tx + w, yy, c); if (y % 6 === 0) p.line(tx - w, yy, tx + w, yy, c); if (y % 12 === 0) { p.line(tx - w, yy, tx + w * .6, yy - 6, c); p.line(tx + w, yy, tx - w * .6, yy - 6, c); } } p.rr(tx - 10, tb - th * .37, 20, 4, 0, ramp('#c8c8d0'), { flat: 1 }); p.rr(tx - 6, tb - th * .62, 12, 3, 0, ramp('#c8c8d0'), { flat: 1 }); p.line(tx, tb - th, tx, tb - th - 10, [200, 200, 210]); });
-    layer(.3, (p) => { const R = ramp('#3a3040'), SN = [240, 244, 250]; const x = Math.round(WW * .3), base = hz + 6; p.rr(x - 30, base - 16, 60, 16, 0, ramp('#8a2a2a')); roofLine(p, x, base - 16, 80, R, 6); for (let k = -38; k < 38; k++) p.set(x + k, base - 21, SN); roofLine(p, x, base - 26, 50, R, 4); for (let k = -24; k < 24; k++) p.set(x + k, base - 31, SN);
-      // Sangedatsumon (puerta roja)
-      const gx = Math.round(WW * .55); p.rr(gx - 16, base - 20, 32, 20, 0, ramp('#c8302a')); p.rr(gx - 5, base - 14, 10, 14, 0, [40, 20, 30], { flat: 1 }); roofLine(p, gx, base - 20, 44, R, 4); for (let k = -20; k < 20; k++) p.set(gx + k, base - 25, SN); const T = ramp('#2a3a2a'); const r = sr(3); for (let i = 0; i < 20; i++) pine(p, r() * WW, base + 2, 16 + r() * 12, T, ramp('#4a3a2a')[1], ramp('#f0f4fa')); });
-    layer(.6, (p) => { // fila de jizō con gorros rojos y molinillos de colores
-      for (const side of [-1, 1]) for (let i = 0; i < 7; i++) { const x = WW / 2 + side * (W * .24 + i * 11), y = hz + 20 + i * .6; const ST = ramp('#a8a8a8'); p.rr(x - 4, y - 10, 8, 10, 3, ST); p.ell(x, y - 13, 3.4, 3.6, ST); p.poly([[x - 4, y - 14], [x + 4, y - 14], [x, y - 19]], ramp('#d8302a')); p.rr(x - 4, y - 9, 8, 3, 1, ramp('#d8302a')); p.ell(x, y - 18, 3, 1, ramp('#ffffff'), { flat: 1 }); const PC = ['#ff5a8a', '#5ac8ff', '#ffd84a', '#8aff8a'][i % 4]; p.line(x + 5, y, x + 5, y - 12, [80, 80, 80]); for (let k = 0; k < 4; k++) p.line(x + 5, y - 13, x + 5 + Math.cos(k * 1.57 + i) * 3, y - 13 + Math.sin(k * 1.57 + i) * 3, HX(PC)); } });
-    layer(1, (p) => { ground(p, WW, W, H, hz + 8, gy, { c: ['#e8eef6', '#d0d8e6', '#aab4c8'], path: ['#c8ccd4', '#a0a6b0'], tiles: 1 }); const r = sr(2); for (let i = 0; i < 70; i++) { const x = r() * WW, y = hz + 10 + r() * (H - hz - 10); p.set(x, y, [255, 255, 255]); p.set(x + 1, y, [255, 255, 255]); } });
-    layer(1.35, (p) => { for (const side of [-1, 1]) { const x = WW / 2 + side * (W * .5); pine(p, x, H + 10, 80, ramp('#1e2a24'), ramp('#2a2020')[1], ramp('#f0f4fa')); } });
-    return { L, PAD, WW, sunX: WW * .5, sunY: 0, hz, rays: null, amb: AMB.snow(50), vig: 'rgba(20,30,60,.4)' }; });
+  function selva(z) {
+    const { piso: h, centro: c, escala: e, W, WW, capa, id } = z;
+    const raiz = id === 'cedro';
+    const luz = pal('b0ffba')[0];
+    const musgo = pal('0a2335 103a40 18644e 68aa55');
+    const corteza = pal('10162e 182639 31514b 669549');
+    capa(0, p => {
+      cielo(p, h, raiz ? '11162a 135355 599664 a4bc70' : '0b1f3b 115466 4ba58b b0e680');
+      for (let i = 0; i < WW; i += 8) {
+        const y = h * (.71 + hash(i, 9) * .21), w = 1 + 6 * hash(8, i);
+        const a = i + 12 - hash(i, 0) * 24;
+        const tono = mix(musgo[1], luz, hash(4, i) * .27);
+        p.line(i, 0, a, y, tono, round(w));
+        p.line(i, 1, a + w * 3, h * .4, tono, 2);
+        masa(p, i, y, 18, 5, musgo, i);
+      }
+      p.luz(c, h * .63, W * .44, h * .78, luz, .84);
+    });
+    capa(.41, p => {
+      for (const d of lados) {
+        for (let i = 0; i < 6; i++) {
+          const x = c + d * W * (.12 + i * .087 + .03 * hash(d, i));
+          tronco(p, x, h, 7 + i, d, corteza, i % 2 ? null : musgo);
+        }
+        tronco(p, c + d * W * .39, h, 25 * e, d, corteza, musgo);
+        if (raiz) {
+          const a = c + d * W * .35;
+          p.cap(a, h, c + 10 * d, -1, 11, corteza[1], { flat: true, r1: 17 });
+          p.line(a - 6 * d, h, c - 3 * d, 0, corteza[2], 4);
+          masa(p, c + 9 * d, 9, 31, 18, musgo, 71, true);
+        }
+      }
+      if (!raiz) {
+        torii(p, c + 3, h, h * .36, piedra, false);
+        p.luz(c, h - 22, 36, 28, luz, .58);
+      }
+      for (let i = 0; i < WW; i += 9) peña(p, i, h + 1, 14, 3 + hash(i, 11) * 15, musgo);
+    });
+    capa(1, p => {
+      suelo(p, z, raiz ? '95664d 655044 151b2c 284135 dca65a' : '48876b 326158 10172b 15383c a4ce77');
+      maleza(p, z, musgo, luz);
+      for (let i = 0; i < 27; i++) {
+        const u = c + (hash(i, 6) - .5) * W;
+        const v = h + hash(8, i) * 18;
+        p.luz(u, v - 3, 14, 14, luz, .41);
+        p.line(u, v, u + 1, v - 4, jade[3]);
+        p.mancha(u + 1, v - 4, 3, 1.6, luz);
+        p.caja(u, v - 6, 2, 1, crema);
+      }
+      for (let i = 0; i < 13; i++) {
+        p.luz(c + W * (hash(i, 7) - .5), h * (1.2 + hash(33, i)), 45, 6, luz, .17);
+      }
+    });
+    capa(1.22, p => {
+      for (const d of lados) rama(p, c + d * W * .5, 6, -d, W * .23, musgo);
+      flores(p, z, musgo, luz);
+    });
+    return 'bosque';
+  }
+  lugar('aokigahara', 'Bosque de Aokigahara', 'Capítulo 10', selva);
+  lugar('cedro', 'Raíces del Cedro Viejo', 'Mazmorra', selva);
 
-  // ------------------------------------------------------------------ AOKIGAHARA: bosque que recuerda (musgo, raíces, kodama)
-  def('aokigahara', 'Bosque de Aokigahara', 'Capítulo 10', (W, H, gy) => { const { PAD, WW, L, layer } = layerer(W, H); const hz = Math.round(gy - H * .1);
-    layer(0, (p) => { skyGrad(p, WW, H, hz, ['#0e1e1a', '#14281e', '#1e3626', '#2a4630', '#3a5a3a', '#4e6e44']); for (let i = 0; i < 4; i++) { const x0 = WW * (.2 + i * .2); for (let y = 0; y < H; y++) for (let x = x0 - 3 - y * .15; x < x0 + 3 + y * .05; x++) if (DB(x | 0, y) < .25) p.set(x, y, [160, 210, 140]); } });
-    layer(.2, (p) => { const R = ramp('#1e3a28'); for (let i = 0; i < 40; i++) { const x = hash(i, 1) * WW, w = 3 + hash(i, 2) * 4; p.rr(x, 0, w, hz + 12, 0, R, { flat: 0 }); } });
-    layer(.45, (p) => { const R = ramp('#3a3a2a'), M = ramp('#4a8a3a'); for (let i = 0; i < 18; i++) { const x = hash(i, 4) * WW, w = 6 + hash(i, 5) * 6; if (Math.abs(x - WW / 2) < 50) continue; p.rr(x - w / 2, 0, w, hz + 20, 2, R); for (let y = 0; y < hz + 20; y += 3) if (hash(i, y) > .6) p.set(x - w / 2, y, M[3]); // raíces abiertas
-          for (let k = -2; k <= 2; k++) p.cap(x, hz + 14, x + k * 8, hz + 22, 2, R, { r1: 1 }); } });
-    layer(1, (p) => { ground(p, WW, W, H, hz + 8, gy, { c: ['#3a6a34', '#2a5028', '#1a3420'], hi: '#7ab050' }); const r = sr(9); for (let i = 0; i < 30; i++) { const x = r() * WW, y = hz + 12 + r() * (H - hz - 12); p.ell(x, y, 4 + r() * 6, 2 + r() * 2, ramp('#4a8a3a'), {}); } // rocas de lava con musgo
-      for (let i = 0; i < 12; i++) { const x0 = r() * WW, y0 = hz + 12 + r() * (H - hz - 20); let x = x0, y = y0; for (let k = 0; k < 5; k++) { const nx = x + (r() - .5) * 16, ny = y + r() * 3; p.cap(x, y, nx, ny, 1.4, ramp('#5a4a3a')); x = nx; y = ny; } }
-      for (let i = 0; i < 40; i++) { const x = r() * WW, y = hz + 12 + r() * (H - hz - 12); p.ell(x, y - 2, 1.4, 1, [220, 240, 200], { flat: 1 }); p.line(x, y, x, y - 2, [200, 220, 190]); } }); // setas
-    layer(1.35, (p) => { const R = ramp('#141e16'); for (const side of [-1, 1]) { const x = WW / 2 + side * (W * .48); p.rr(x - 9, 0, 18, H, 3, R); for (let k = 0; k < 4; k++) p.cap(x, H * .2 + k * 30, x + side * -24, H * .2 + k * 30 + 10, 2, R, { r1: 1 }); } });
-    return { L, PAD, WW, sunX: WW * .5, sunY: -10, hz, rays: '190,255,170', amb: AMB.mix(AMB.kodama(6), AMB.motes('200,255,170', 10)), vig: 'rgba(0,16,8,.6)' }; });
+  function bambu(p, x, h, w, inclinacion, R) {
+    const segmento = max(14, round(h * .18));
+    for (let y = 0; y < h; y++) {
+      const u = x + y * inclinacion / h, k = (y + round(x)) % segmento;
+      p.caja(u, y, w, 1, R[0]);
+      p.caja(u, y, w * .76, 1, R[1]);
+      p.caja(u, y, w * .37, 1, R[2]);
+      if (k === 0) p.caja(u - 1, y, w + 2, 1, R[0]);
+      if (k !== 1) continue;
+      p.caja(u, y, w, 1, R[3]);
+      if (w < 4) continue;
+      const d = hash(u, 7) > .5 ? 1 : -1;
+      p.line(u, y, u + d * 19, y - 11, R[1]);
+      for (let j = 0; j < 5; j++) {
+        const a = u + d * (5 + j * 3), b = y - j * 2;
+        p.forma(R[1 + j % 2], [a, b], [a + d * 5, b - 4], [a + d * 11, b + (j % 2 ? 4 : -9)]);
+      }
+    }
+  }
+  function arashiyama(z) {
+    const { piso: h, centro: c, W, WW, capa } = z;
+    const verde = pal('46845a 649950 a8c057 d4ea86');
+    capa(0, p => {
+      cielo(p, h, '155757 429460 8aca68 ffe986');
+      for (let i = 0; i < WW; i += 4) bambu(p, i, h, 3, hash(9, i) * 17, verde);
+      p.luz(c + 14, h * .75, W * .37, h * .86, crema, .85);
+    });
+    capa(.4, p => {
+      for (const d of lados) for (let i = 0; i < W * .5 + 90; i += 9 + hash(i, d) * 5) {
+        bambu(p, c + d * (i + W * .05), h, 4 + 5 * hash(8, i), d * hash(d, i) * 28, i % 4 < 1 ? verde : jade);
+      }
+      p.luz(c, h * .78, W * .32, h, miel, .38);
+    });
+    capa(1, p => {
+      suelo(p, z, 'cfa961 94754c 292a35 326141 ffdf88');
+      maleza(p, z, jade, crema);
+      for (const d of lados) for (let i = 0; i < 4; i++) toro(p, c + d * (.16 + i * .096) * W, h + i * 4, .6 + i * .27);
+    });
+    capa(1.24, p => {
+      for (const d of lados) bambu(p, c + d * W * .46, h * .75, 13, d * W * .17, jade);
+      flores(p, z, jade, crema);
+    });
+    return 'bosque';
+  }
+  lugar('bambu', 'Bosque de bambú', 'Arashiyama', arashiyama);
 
-  // ------------------------------------------------------------------ FUJI: ladera sobre el mar de nubes al amanecer
-  def('fuji', 'Monte Fuji', 'Capítulo 11', (W, H, gy) => { const { PAD, WW, L, layer } = layerer(W, H); const hz = Math.round(gy - H * .2); const sx = Math.round(WW * .3), sy = Math.round(hz * .68);
-    layer(0, (p) => { skyGrad(p, WW, H, hz, ['#1a1e4a', '#2e2a62', '#5a3a7a', '#a0507a', '#e8805a', '#ffb85a', '#ffe0a0']); stars(p, WW, hz, 50, 6, .3); disc(p, sx, sy, 14, '#fff6d0', [[50, '#ffb060', .35], [32, '#ffe090', .5]]); });
-    layer(.1, (p) => { // mar de nubes debajo
-      const keep = p.L; p.L = [-.2, -.8, .4]; for (let i = 0; i < 40; i++) { const x = hash(i, 1) * WW, y = hz + 2 + hash(i, 2) * 10; p.ell(x, y, 12 + hash(i, 3) * 14, 5 + hash(i, 4) * 3, ramp(mix(HX('#e8a0a0'), HX('#fff0d8'), hash(i, 5)))); } p.L = keep; });
-    layer(.3, (p) => { // la cumbre: cráter, torii de la cima y piedras
-      ridge(p, WW, hz, H, (x) => { const d = (x - WW * .6) / WW; return hz - 30 + d * d * 220 - Math.sin(x * .1) * 2; }, HX('#4a3a4a'), HX('#c87a6a'), ['#2a2030', 60, .5]); for (let i = 0; i < 40; i++) { const x = hash(i, 7) * WW, y = hz - 20 + hash(i, 8) * 30; if (p.a(x, y)) p.ell(x, y, 3, 1.4, ramp('#f4f0f8'), { flat: 0 }); }
-      torii(p, Math.round(WW * .6), hz - 28, 18, ramp('#8a8a8a'), ramp('#3a3a3a')); });
-    layer(1, (p) => { ground(p, WW, W, H, hz + 10, gy, { c: ['#6a4a48', '#4a3436', '#2a1e22'], path: ['#8a6a60', '#6a4e48'], hi: '#a86a5a' }); const r = sr(3); for (let i = 0; i < 50; i++) { const x = r() * WW, y = hz + 14 + r() * (H - hz - 14); p.ell(x, y, 1 + r() * 3, 1 + r() * 1.4, ramp('#3a2a2e'), {}); } // piedra volcánica
-      for (let i = 0; i < 10; i++) { const x = WW / 2 + (i % 2 ? 1 : -1) * (W * .3 + r() * W * .2), y = hz + 16 + r() * 20; p.ell(x, y, 5, 2, ramp('#f0f4fa'), { flat: 0 }); } }); // restos de nieve
-    layer(1.35, (p) => { for (let i = 0; i < 60; i++) { const x = hash(i, 1) * WW; if (Math.abs(x - WW / 2) < W * .36) continue; p.ell(x, H - hash(i, 2) * 6, 4 + hash(i, 3) * 6, 3 + hash(i, 4) * 3, ramp('#1e1418'), {}); } });
-    return { L, PAD, WW, sunX: sx, sunY: sy, hz, rays: '255,200,140', amb: AMB.mix(AMB.wind(10, '255,240,230'), AMB.embers(8)), vig: 'rgba(30,10,30,.45)' }; });
+  function templo(z) {
+    const { piso: h, centro: c, W, escala: e, capa, id } = z;
+    const inari = id === 'inari' || id === 'lluvia', nido = id === 'cuervos', sol = id === 'lluvia';
+    const escarlata = pal('381631 861b30 bc3227 de472b ff9453');
+    const monte = pal('1b2f4e 345678 578c96 95c3a9');
+    const niebla = pal('9ee2c8')[0];
+    capa(0, p => {
+      cielo(p, h, sol ? '395f7c 909885 ffcd77 fffcb5' : inari ? '702441 ee5236 ffa746 fff6b3' : nido ? '11172e 293766 525c95 d0958d' : '294368 548e9a 9ec9ae ffd785', nido ? 73 : 0);
+      if (!inari) {
+        astro(p, c - W * .17, h * .38, 10 * e, nido ? nieve[2] : crema, nido);
+        cordillera(p, h, h * .57, '345270 4e7987 79a19a', 137);
+        arboleda(p, z, monte, .032, h * .86);
+        p.luz(c, h * .66, W * .36, h * .61, nido ? nieve[2] : niebla, .73);
+      } else arboleda(p, z, sol ? monte : otoño, .03, h * 1.16);
+    });
+    capa(.4, p => {
+      arboleda(p, z, sol ? jade : inari ? arce : pino, .22, h * 1.4);
+      if (inari) {
+        for (let i = 0; i < 6; i++) {
+          const alto = round((.21 + i * i * .037) * h);
+          torii(p, c, h - (5 - i) * 2, alto, escarlata, i === 5);
+        }
+        p.luz(c, h * .83, h * .72, h * .93, papel[2], .64);
+        p.luz(c, h * .91, h * .29, h * .4, crema, .73);
+      } else {
+        for (let i = 0; i < 16; i++) {
+          const w = 26 + i * 3;
+          p.caja(c - w / 2, h - i * 2, w, 2, piedra[1]);
+          p.caja(c - w / 2, h - i * 2, w, 1, piedra[3]);
+        }
+        pagoda(p, c, h - 25, 42 * e, nido ? 4 : 3, lacre, añil, papel[3]);
+        if (!nido) torii(p, c, h - 9, 30, lacre);
+        p.luz(c, h - 16, W * .46, 32, niebla, .5);
+      }
+      for (const d of lados) {
+        tronco(p, c + d * W * .43, h, 19 * e, d, inari ? lacre : añil, sol ? jade : inari ? arce : pino);
+        for (let i = 0; i < 5; i++) masa(p, c + d * W * (.14 + .084 * i), h, 22, 7 + i * 2, inari && !sol ? otoño : jade, 88 + i, true);
+      }
+    });
+    capa(1, p => {
+      suelo(p, z, sol ? '8c8177 585567 1d1c36 4d4856 ffde9f' : inari ? 'd77745 914646 341d37 79253e f0bb66' : '778b91 53647b 1a2034 263148 a2bc9f', 'losa');
+      for (const d of lados) for (let i = 0; i < 4; i++) {
+        const x = c + d * W * (.145 + .101 * i);
+        toro(p, x, h + i * 3, .67 + i * .32);
+        reflejo(p, x, h + i * 4, 26 + i * 12, 7, inari ? papel[1] : papel[2], i * 71 + d);
+      }
+    });
+    capa(1.24, p => {
+      for (const d of lados) {
+        rama(p, c + d * W * .52, 8, -d, W * .209, inari && !sol ? otoño : jade);
+        if (inari) {
+          const x = c + d * W * .43;
+          p.line(x, 0, x, 23, tinta, 2);
+          farol(p, x, 26, 8);
+        }
+      }
+      flores(p, z, sol ? jade : inari ? arce : pino, inari ? miel : crema);
+    });
+    return id === 'lluvia' ? 'sol' : inari ? 'brasa' : 'aves';
+  }
+  const otoño = pal('471337 9c183a df422b ff8532');
+  lugar('kurama', 'Monte Kurama', 'Capítulo 3', templo);
+  lugar('cuervos', 'Nido de los Cuervos', 'Mazmorra', templo);
+  lugar('inari', 'Fushimi Inari', 'Capítulo 5', templo);
+  lugar('lluvia', 'Sendero de la Lluvia con Sol', 'Mazmorra', templo);
 
-  // ------------------------------------------------------------------ CIELO: escalera de las estrellas sobre las nubes (nube Shiun)
-  def('cielo', 'Escalera de las Estrellas', 'Capítulo 12', (W, H, gy) => { const { PAD, WW, L, layer } = layerer(W, H); const hz = Math.round(gy - H * .1);
-    layer(0, (p) => { skyGrad(p, WW, H, hz, ['#06061e', '#0e0e32', '#1a1648', '#2a1e5a', '#3a2a6a', '#5a3a7a']); stars(p, WW, hz, 220, 12, .95); // vía láctea
-      for (let i = 0; i < 400; i++) { const t = hash(i, 1), x = t * WW, y = hz * (.9 - t * .7) + (hash(i, 2) - .5) * 26; p.set(x, y, mix([200, 190, 255], [60, 40, 120], hash(i, 3))); } });
-    layer(.15, (p) => { const keep = p.L; p.L = [-.2, -.8, .4]; for (let i = 0; i < 30; i++) { const x = hash(i, 4) * WW, y = hz - 6 + hash(i, 5) * 14; p.ell(x, y, 16 + hash(i, 6) * 16, 6 + hash(i, 7) * 4, ramp(mix(HX('#5a4a9a'), HX('#c8b0f0'), hash(i, 8)))); } p.L = keep; });
-    layer(.4, (p) => { // escalera de luz que sube y pagoda celeste
-      for (let k = 0; k < 14; k++) { const x = WW * .62 + k * 9, y = hz - k * 7; p.rr(x - 10, y, 20, 3, 1, ramp('#f0d890'), { b: .2 }); p.set(x - 9, y, [255, 255, 230]); } pagoda(p, Math.round(WW * .2), hz - 4, 4, 1.3, ramp('#c8b8f0'), [255, 240, 180]); });
-    layer(1, (p) => { // suelo de nubes doradas
-      const g0 = hz + 8; for (let y = g0; y < H; y++) for (let x = 0; x < WW; x++) { const t = (y - g0) / (H - g0); const n = Math.sin(x * .08 + y * .2) + Math.sin(x * .03 - y * .13) * 1.2 + hash(x >> 2, y >> 2) * .6; let c = mix(HX('#f0d8f8'), HX('#8a70c0'), t); if (n > 1.2) c = mix(c, HX('#fff4d0'), .5); else if (n < -1.1) c = mix(c, HX('#6a50a0'), .35); p.set(x, y, c); } });
-    layer(1.35, (p) => { const keep = p.L; p.L = [-.2, -.8, .4]; for (const side of [-1, 1]) for (let k = 0; k < 4; k++) p.ell(WW / 2 + side * (W * .5 + k * 6), H - k * 8, 22 - k * 3, 8, ramp('#d8c8f8')); p.L = keep; });
-    return { L, PAD, WW, sunX: WW * .5, sunY: 0, hz, rays: null, amb: AMB.mix(AMB.stars(20), AMB.wind(5, '230,220,255')), vig: 'rgba(10,4,40,.55)' }; });
+  function agua(p, y, h, tonos) {
+    p.franja(y, h, tonos);
+    const rnd = sr(999);
+    for (let i = 0; i < p.w * h / 10; i++) {
+      const x = rnd() * p.w, t = rnd();
+      const c = mix(entre(tonos, t), i % 2 ? tonos[0] : tonos[2], .42);
+      p.caja(x, y + t * h, 1 + rnd() * (5 + 12 * t), 1, c);
+    }
+  }
+  function paisaje(z) {
+    const { piso: h, centro: c, W, WW, escala: e, capa, id } = z;
+    const rio = id === 'rio';
+    const trigo = pal('466039 809341 bfbb43 f6db6b');
+    const roca = pal('36223c 523151 815062 d28a67');
+    const orillaY = round(h * .67), sx = c + W * .137;
+    capa(0, p => {
+      cielo(p, h, rio ? '392d70 b15586 f58064 ffce68 fff5aa' : '1676af 40c2cc a2e5cd fffbc5');
+      nubes(p, h, rio ? '9c4471 db6068 f89670 ffd084' : '79cadd a9e6df d9f6e5 fffada');
+      if (rio) {
+        astro(p, sx, h * .52, 13 * e, miel);
+        cordillera(p, orillaY, h * .26, '8b4967 a85265 ea7563');
+      } else volcán(p, c - W * .146, orillaY + 2, round(h * .42), '4179a3 639cb0 fdf7da d3ebe6');
+      cordillera(p, orillaY, h * .19, rio ? '503053 60335a aa5c6b' : '2d6f70 428477 83b461', 172);
+      for (let i = 0; i < WW; i += 22) {
+        const y = orillaY - 5 - hash(21, i) * 7;
+        if (rio) {
+          galeria(p, i, orillaY, 19, orillaY - y, vinoCasa, miel);
+          alero(p, i, y, 24, 5, añil);
+        } else masa(p, i, y + 7, 18, 6, jade, 6 + i);
+      }
+      pagoda(p, c + W * (rio ? -.13 : .18), orillaY, 23 * e, 4, rio ? vinoCasa : piedra, añil, rio ? miel : crema);
+    });
+    capa(.42, p => {
+      agua(p, orillaY, h - orillaY + 4, pal(rio ? 'ffaf72 b56178 574369' : 'f1de8c 85cdb0 4a9996'));
+      if (rio) {
+        reflejo(p, sx, orillaY, h - orillaY, 23, crema, 31);
+        for (let i = 0; i < WW; i += 34) peña(p, i, h - 5 - 7 * sin(i * .04), 12, 5, roca);
+        for (const d of lados) {
+          const x = c + W * d * .42;
+          galeria(p, x, orillaY + 13, 72, 12, vinoCasa, miel);
+          alero(p, x, orillaY, 88, 13, añil);
+          guirnalda(p, x - 33, orillaY, 66, 2, 2);
+        }
+      } else {
+        for (let i = 0; i < 4; i++) {
+          const y = orillaY + (h - orillaY) * i * .25;
+          p.caja(0, y, WW, 2 + i, trigo[1]);
+          p.caja(0, y, WW, 1, trigo[3]);
+          for (let j = 0; j < WW; j += 4) p.line(j, y + 2, j + 1, y - 2 - hash(i, j) * 3, trigo[2]);
+        }
+      }
+      for (const d of lados) tronco(p, c + W * d * .48, h, 12 * e, d, rio ? añil : piedra, rio ? sakura : jade);
+    });
+    capa(1, p => {
+      suelo(p, z, rio ? 'd78e65 925063 33293e 503756 ffcd85' : 'e7b35c b8824e 3e542c 8ba644 ffe894');
+      if (rio) {
+        for (let i = 0; i < WW; i += 11) peña(p, i, h + 1, 10, 2 + hash(i, 11) * 6, roca);
+      } else maleza(p, z, trigo, crema);
+    });
+    capa(1.23, p => {
+      for (const d of lados) rama(p, c + d * W * .51, 4, -d, W * .18, rio ? sakura : jade);
+      flores(p, z, rio ? pino : trigo, rio ? sakura[3] : blanco);
+    });
+    return rio ? 'pétalo' : 'aves';
+  }
+  lugar('rio', 'Río Kamo', 'Capítulo 4', paisaje);
+  lugar('llanura', 'Arrozales del camino', 'Llanura', paisaje);
+  // El Kaminarimon aparece también en el telón del teatro.
+  function puerta(z) {
+    const { W, WW, piso: h, centro: c, escala: e, capa, id } = z;
+    const teatro = id === 'trueno', torre = c + W * .236;
+    const rojo = pal('200e25 4d1026 8c1630 b31d32 e13a37');
+    capa(0, p => {
+      cielo(p, h, teatro ? '380f27 97203b d84835 ffc267' : '101539 2b2f62 6d69aa eba996');
+      nubes(p, h, teatro ? '7e1736 9c2645 ff9841 ffe682' : '23204c 302960 4b4882 8482ba');
+      if (teatro) astro(p, c, h * .62, 33 * e, miel);
+      else {
+        const x = c - W * .205, rnd = sr(338);
+        p.luz(x, h * .29, 94, 88, nieve[3], .72);
+        let a = x, b = 0;
+        for (let j = 1; j < 13; j++) {
+          const u = x + rnd() * 24 - 12, v = h * j * .064;
+          p.line(a, b, u, v, nieve[3], j < 4 ? 2 : 1);
+          if (j % 3 === 2) p.line(a, b, u - 10, v + 6, nieve[3]);
+          a = u; b = v;
+        }
+      }
+      for (let i = 0; i <= WW; i += 14) {
+        const alto = hash(i, 5) * h * .5;
+        p.caja(i, h - alto, 14, alto + 1, añil[1]);
+        for (let j = 4; j < alto; j += 6)
+          p.caja(i + 3, h - j, 9, 2, hash(i, j) < .77 ? añil[2] : lacre[3]);
+      }
+      pagoda(p, torre, h, 43 * e, 5, lacre, añil, miel);
+    });
+    capa(.46, p => {
+      const y = h * .47, w = min(W * .46, 181 * e);
+      for (const d of lados) {
+        for (let i = 1; i < 7; i++) {
+          const x = c + d * (w * .34 + 37 * i * e);
+          const v = h - (16 + 4 * i) * e;
+          galeria(p, x, h, 37 * e, h - v, vinoCasa, i % 2 ? lacre[3] : miel);
+          alero(p, x, v, 43 * e, 7 * e, añil);
+          farol(p, x - 15 * d, v + 9, 4);
+        }
+        galeria(p, c + d * w * .265, h, w * .178, h - y, lacre, lacre[1]);
+        for (const k of [.168, .36]) {
+          const x = c + d * w * k;
+          p.caja(x - w * .034, y, w * .068, h - y, lacre[1]);
+          p.caja(x - w * .022, y + 7, w * .034, h - y - 7, lacre[2]);
+          p.caja(x - w * .038, h - 9, w * .076, 10, lacre[0]);
+          p.caja(x - w * .036, h - 9, w * .072, 1, miel);
+        }
+        farol(p, c + d * w * .27, y + (h - y) * .48, w * .049);
+      }
+      galeria(p, c, y + 6, w * .82, 10, lacre, miel);
+      alero(p, c, y - 5, w, h * .218, añil);
+      farol(p, c, y + h * .255, min(w * .132, h * .128));
+      p.luz(c, y + h * .25, w * .53, h * .55, papel[1], .38);
+    });
+    capa(1, p => {
+      suelo(p, z, teatro ? 'b36352 7f354d 29122f 301b39 ffc287' : '4e5680 363e66 13162c 24163a 9ca6e8', teatro ? 'madera' : 'losa');
+      reflejo(p, c, h, h, 19, papel[1], 432);
+      for (const d of lados) {
+        for (let i = 0; i < 3; i++) reflejo(p, c + W * d * (.13 + i * .146), h + 1, h * .66, 10, miel, i + 11);
+        if (!teatro) {
+          toro(p, c + W * d * .43, h + 4, 1.64);
+          continue;
+        }
+        for (let i = 0; i < W * .22; i++) {
+          const t = i / (W * .22), x = c + d * W * .5;
+          for (let j = 0; j < h; j++) {
+            const curva = sin(j / h * 2.16);
+            const v = sin(i * (.32 + curva * .44));
+            if (t < 1 - curva * .68) p.set(x - i * d, j, j > h * .71 && j < h * .76 ? miel : entre(rojo, .45 + v * .4));
+          }
+        }
+      }
+    });
+    capa(1.24, p => {
+      if (teatro) guirnalda(p, c - W * .52, 0, W * 1.04, 4, 3);
+      else for (const d of lados) {
+        const x = c + d * W * .47;
+        alero(p, x, h * .13, W * .28, 17, añil);
+        farol(p, x - d * 6, h * .33, 9);
+      }
+      orilla(p, z, teatro ? rojo : añil);
+    });
+    return teatro ? 'brasa' : 'lluvia';
+  }
+  lugar('asakusa', 'Asakusa en tormenta', 'Capítulo 7', puerta);
+  lugar('trueno', 'Teatro bajo la Puerta del Trueno', 'Mazmorra', puerta);
 
-  // ------------------------------------------------------------------ SILENCIO: la cima donde no queda nada (pelea final)
-  def('silencio', 'El Silencio', 'Batalla final', (W, H, gy) => { const { PAD, WW, L, layer } = layerer(W, H); const hz = Math.round(gy - H * .1);
-    layer(0, (p) => { skyGrad(p, WW, H, hz, ['#060408', '#0e0a14', '#16121e', '#1e1a28', '#2a2434']); const r = sr(4); for (let i = 0; i < 60; i++) { const x = r() * WW, y = r() * hz * .9; const c = mix([120, 100, 160], [20, 16, 30], r()); p.rr(x, y, 3, 3, 0, c, { flat: 1 }); p.set(x + 1, y + 1, mix(c, [255, 255, 255], .2)); } }); // kanji borrados que flotan
-    layer(.2, (p) => { for (let i = 0; i < 8; i++) { const x = hash(i, 4) * WW, y = hz - 20 - hash(i, 5) * hz * .5; p.ell(x, y, 10 + hash(i, 6) * 8, 3, [40, 30, 60], { flat: 1 }); } // anillo gigante de vacío
-      const cx = Math.round(WW * .5), cy = Math.round(hz * .45), R0 = Math.round(hz * .38); for (let a = 0; a < 6.283; a += .01) { const x = cx + Math.cos(a) * R0, y = cy + Math.sin(a) * R0 * .9; p.set(x, y, [120, 80, 200]); if (hash(Math.round(a * 100), 1) > .7) p.set(x + 1, y, [70, 40, 130]); } });
-    layer(1, (p) => { ground(p, WW, W, H, hz + 8, gy, { c: ['#3a3444', '#26222e', '#141018'], hi: '#5a4a7a' }); for (let y = hz + 8; y < H; y++) for (let x = 0; x < WW; x++) if (Math.abs(Math.sin(x * .05 + y * .3)) < .03) p.set(x, y, [100, 70, 160]); });
-    layer(1.35, (p) => { for (let i = 0; i < 50; i++) { const x = hash(i, 1) * WW; if (Math.abs(x - WW / 2) < W * .36) continue; p.ell(x, H - hash(i, 2) * 4, 3 + hash(i, 3) * 5, 2 + hash(i, 4) * 2, [10, 6, 16], { flat: 1 }); } });
-    return { L, PAD, WW, sunX: WW * .5, sunY: 0, hz, rays: null, amb: AMB.mix(AMB.ink(24), AMB.ash(14, '160,130,220')), vig: 'rgba(0,0,0,.65)' }; });
+  const coral = pal('351f53 802d74 de4776 ff9791');
+  function arrecife(p, x, y, h, R, semilla) {
+    const rnd = sr(semilla + 44);
+    function ramaMarina(a, b, l, inclinacion, s) {
+      const u = a + inclinacion * l, v = b - l;
+      p.line(a, b, u, v, R[0], s + 1);
+      p.line(a, b, u, v, R[s > 2 ? 1 : 2], s);
+      if (s === 1) { p.set(u, v, R[3]); return; }
+      for (const d of lados) ramaMarina(u, v, l * (.44 + rnd() * .49), d * rnd() + inclinacion * .4, s - 1);
+    }
+    ramaMarina(x, y, h * .42, rnd() * .6 - .3, 4);
+  }
+  function oceano(z) {
+    const { W, WW, piso: h, centro: c, escala: e, capa, id } = z;
+    const gruta = id === 'marea', roca = pal('0b1838 122357 234788 3691a8');
+    const abanico = pal('202464 1f5c88 159dab 7bfcc7');
+    capa(0, p => {
+      cielo(p, h, gruta ? '254a9c 183571 111d4e 140e37' : '94ffde 239cbe 26458f 23195d', 67);
+      for (let i = 0; i < WW; i += 22) {
+        const r = hash(i, 17) * 2;
+        for (let j = 0; j < h; j++) {
+          const x = i - j * .44, t = j / h;
+          const a = min(1, .21 * r * (1 - t));
+          p.luz(x, j, 9 + t * 17, 1, turquesa[4], a);
+        }
+        p.caja(i - 9, r * 6, r * 16, 1, abanico[2]);
+      }
+      for (let i = 0; i < WW; i += 26) {
+        const alto = h * (.18 + .54 * hash(178, i)) * (.2 + abs(c - i) / W);
+        peña(p, i, h, 28, alto, roca);
+        arrecife(p, i, h - alto * .83, 26, roca, i);
+      }
+    });
+    capa(.47, p => {
+      if (!gruta) {
+        for (const d of lados) {
+          const x = c + d * min(54 * e, W * .188);
+          galeria(p, x, h, 70 * e, h * .13, lacre, turquesa[4]);
+          alero(p, x, h * .87, 75 * e, h * .09, turquesa);
+          pagoda(p, x, h - 8, 31 * e, 4, lacre, turquesa, miel);
+          p.luz(x, h * .85, 36, 31, turquesa[4], .33);
+        }
+        pagoda(p, c, h - 6, 54 * e, 4, lacre, turquesa, crema);
+        torii(p, c, h + 5, h * .31, turquesa);
+        p.luz(c, h * .77, 63 * e, h * .42, miel, .37);
+      }
+      for (const d of lados) {
+        for (let i = 0; i < 13; i++) {
+          const x = c + d * W * ((gruta ? .15 : .23) + .027 * i), y = h - i * 2;
+          const alto = e * (6 + i * hash(d, i) * 4);
+          arrecife(p, x, y, alto * 1.2, i % 3 ? abanico : coral, 36 + i);
+          peña(p, x, y + 12, 13, 13, roca);
+          if (gruta) peña(p, x, 0, 19, -alto * 1.37, roca);
+        }
+      }
+      if (gruta) {
+        torii(p, c, h, h * .53, turquesa);
+        p.luz(c, h * .85, W * .36, h * .68, abanico[3], .8);
+      }
+    });
+    capa(1, p => {
+      suelo(p, z, gruta ? '235d7c 283968 0a1430 20215a 51e5ce' : '409697 36548b 101b43 1e2e69 82f1ce');
+      reflejo(p, c, h, h, 24, turquesa[4], 711);
+      for (const d of lados) for (let i = 0; i < 6; i++) {
+        const x = c + d * W * (.21 + i * .061);
+        arrecife(p, x, h + 4, (i + 2) * 5, i % 2 ? coral : abanico, 312 + i);
+        peña(p, x + 4, h + 8, 14, 8, roca);
+      }
+    });
+    capa(1.27, p => {
+      orilla(p, z, roca);
+      for (const d of lados) for (let i = 0; i < 8; i++) {
+        const x = c + d * W * (.36 + .019 * i);
+        arrecife(p, x, z.H, 14 + 7 * i, i % 3 ? coral : abanico, 118 + i);
+      }
+    });
+    return 'mar';
+  }
+  lugar('ryugu', 'Ryūgū-jō', 'Capítulo 8', oceano);
+  lugar('marea', 'Gruta de la Noche Marina', 'Mazmorra', oceano);
+  function jizo(p, x, y, s) {
+    p.mancha(x, y - 4 * s, s * 5, s * 7, piedra[0]);
+    p.mancha(x, y - 5 * s, s * 4, s * 6, piedra[2]);
+    p.caja(x - s * 6, y - 2 * s, s * 12, 3 * s, piedra[1]);
+    p.forma(lacre[2], [x - 5 * s, y - 10 * s], [x, y - 4 * s], [x + 5 * s, y - 10 * s]);
+    p.mancha(x, y - 14 * s, s * 5, s * 5, piedra[0]);
+    p.mancha(x, y - 14 * s, s * 4, s * 4, piedra[3]);
+    for (const d of lados) p.caja(x + d * s * 2 - 1, y - 13 * s, 2, 1, piedra[0]);
+    p.mancha(x, y - 17 * s, s * 5, s * 3, lacre[2]);
+    p.mancha(x, y - 19 * s, s * 4, s * 1.5, nieve[3]);
+  }
+  function invierno(z) {
+    const { piso: h, centro: c, W, escala: e, capa, id } = z;
+    const rosa = id === 'cerezo';
+    const seda = pal('412950 974381 e68bb7 fff7f4');
+    const blancoRojo = pal('65284d 97384a f05b42 ff8844 fffec6');
+    capa(0, p => {
+      cielo(p, h, rosa ? '592c77 b3558c f98a94 fff4bd' : '213060 445689 8397c8 ffc697', 84);
+      astro(p, c - W * .179, h * .35, 12 * e, rosa ? papel[2] : nieve[3], true);
+      cordillera(p, h, h * .59, rosa ? '7a3562 a3436e f498a1' : '4e5890 606fa8 c3ccdd');
+      if (!rosa) {
+        const x = c + W * .206;
+        for (const d of lados) {
+          let anterior = x;
+          for (let j = 0; j < 11; j++) {
+            const y = h * (.1 + j * .09), a = x + d * e * (.38 + .174 * j * j);
+            p.line(anterior, y - h * .09, a, y, blancoRojo[2], j < 5 ? 1 : 2);
+            p.line(x * 2 - anterior, y - h * .09, a, y, blancoRojo[3]);
+            if (j > 2 && !(j % 3)) {
+              const r = abs(x - a) + 2;
+              p.caja(x - r, y, 2 * r, 3, lacre[1]);
+              p.caja(x - r, y + 1, 2 * r, 1, blancoRojo[4]);
+            }
+            anterior = a;
+          }
+        }
+        p.luz(x, h * .48, 29, 43, miel, .24);
+      }
+      arboleda(p, z, rosa ? seda : nieve, .335, h * 1.06, true);
+    });
+    capa(.4, p => {
+      if (rosa) pagoda(p, c, h - 1, 63 * e, 4, lacre, añil, papel[3], true);
+      else {
+        galeria(p, c, h, 100 * e, 29 * e, lacre, miel);
+        alero(p, c, h - 24 * e, 141 * e, h * .23, añil, true);
+        alero(p, c, h - 41 * e, 96 * e, h * .18, añil, true);
+        torii(p, c, h, 34 * e, lacre);
+      }
+      p.luz(c, h * .92, W * .27, h * .54, papel[2], .39);
+      for (const d of lados) {
+        for (let j = 0; j < 7; j++) {
+          const x = c + W * (.295 + .06 * j) * d;
+          if (rosa) tronco(p, x, h, 6, d, piedra, seda);
+          else cedro(p, x, h, h * (.47 + hash(98, j)), nieve, true);
+          peña(p, x, h, 22, 9, nieve, true);
+        }
+      }
+    });
+    capa(1, p => {
+      suelo(p, z, rosa ? 'df95b1 b175a0 3b2d62 a35f8c fff1ea' : '9caedd 7482b1 2d3454 7589b3 e5faff');
+      for (const d of lados) {
+        for (let i = 0; i < 4; i++) {
+          const x = c + W * d * (.14 + i * .102);
+          const s = .69 + .25 * i;
+          jizo(p, x, h + 1 + i * 2, s);
+          if (i % 2) toro(p, x - d * 12, h + 2 + i * 2, s, true);
+          p.mancha(x, h + i * 2 + 3, s * 7, s, nieve[3]);
+        }
+      }
+    });
+    capa(1.25, p => {
+      for (const d of lados) rama(p, c + d * W * .51, 4, -d, W * .204, rosa ? seda : nieve);
+      orilla(p, z, nieve, true);
+    });
+    return rosa ? 'pétalo' : 'nieve';
+  }
+  lugar('zojoji', 'Zōjō-ji en la nieve', 'Capítulo 9', invierno);
+  lugar('cerezo', 'Castillo del Cerezo de Invierno', 'Mazmorra', invierno);
 
-  // ------------------------------------------------------------------ CUEVA (mazmorras): roca, cristales y antorchas
-  def('cueva', 'Cueva', 'Mazmorra', (W, H, gy) => { const { PAD, WW, L, layer } = layerer(W, H); const hz = Math.round(gy - H * .12);
-    layer(0, (p) => { skyGrad(p, WW, H, hz, ['#0c0a12', '#14101a', '#1c1622', '#241c2a', '#2e2430']); for (let x = 0; x < WW; x++) { const y = 14 + Math.sin(x * .07) * 8 + hash(x >> 2, 1) * 6; for (let j = 0; j < y; j++) p.set(x, j, [18, 12, 20]); if (hash(x, 3) > .9) for (let j = y; j < y + 6 + hash(x, 4) * 10; j++) p.set(x, j, [30, 22, 34]); } }); // estalactitas
-    layer(.3, (p) => { ridge(p, WW, hz, hz + 10, (x) => hz - 30 - Math.sin(x * .04) * 14 - hash(x >> 3, 2) * 6, HX('#2a2230'), HX('#4a3a50')); const r = sr(6); for (let i = 0; i < 14; i++) { const x = r() * WW, y = hz - 10 - r() * 20, h = 6 + r() * 10; p.poly([[x - 3, y], [x + 3, y], [x, y - h]], ramp(i % 2 ? '#6ac8ff' : '#c88aff')); p.line(x, y - h + 2, x, y - 1, [230, 250, 255]); } });
-    layer(.6, (p) => { for (const side of [-1, 1]) { const x = WW / 2 + side * W * .38, y = hz + 4; p.rr(x - 1, y - 14, 2, 14, 0, ramp('#6a4a3a'), { flat: 1 }); p.ell(x, y - 17, 3, 4.4, ramp('#ff9a3a')); p.ell(x, y - 16, 1.6, 2.4, [255, 240, 180], { flat: 1 }); } });
-    layer(1, (p) => { ground(p, WW, W, H, hz + 8, gy, { c: ['#4a3e46', '#362c34', '#1e181e'], path: ['#5a4e56', '#463c44'], hi: '#6a5a66' }); const r = sr(5); for (let i = 0; i < 30; i++) { const x = r() * WW, y = hz + 12 + r() * (H - hz - 12); p.ell(x, y, 2 + r() * 4, 1 + r() * 2, ramp('#2a2228'), {}); } });
-    layer(1.35, (p) => { const RK = ramp('#2a2228'); for (const side of [-1, 1]) for (let k = 0; k < 3; k++) { const x = WW / 2 + side * (W * .46 + k * 12); p.poly([[x - 9, H], [x + 9, H], [x + 3, H - 30 - k * 14], [x - 2, H - 36 - k * 14]], RK); p.poly([[x - 6, 0], [x + 6, 0], [x + 1, 22 + k * 10]], RK); } });
-    return { L, PAD, WW, sunX: WW * .5, sunY: 0, hz, rays: null, amb: AMB.mix(AMB.embers(10), AMB.motes('140,200,255', 8)), vig: 'rgba(0,0,0,.6)' }; });
+  function amanecer(z) {
+    const { piso: h, centro: c, W, escala: e, capa } = z;
+    const roca = pal('211637 482647 933e53 fa965b');
+    const ascua = pal('57183a a72a3f f45523 ffa12e fffda4');
+    capa(0, p => {
+      cielo(p, h, '352364 8d3971 ef6547 ffb740 fff9b8', 32);
+      nubes(p, h, 'af3761 e25643 ff9744 ffce55');
+      astro(p, c - W * .151, h * .515, 18 * e, papel[2]);
+      volcán(p, c + W * .088, h, round(h * .73), '5b2a56 b44361 ffdb8c ef8061');
+      cordillera(p, h, h * .34, '6e274d 99334c f47e3b', 60);
+    });
+    capa(.42, p => {
+      nubes(p, h, '924356 c75e54 f78f45 ffd468', true);
+      for (const d of lados) {
+        const x = c + W * d * .334;
+        peña(p, x, h + 4, 69 * e, h * (d > 0 ? .26 : .23), roca);
+        torii(p, x, h * .76, 27 * e, ascua);
+        for (let i = 0; i < 8; i++) {
+          const u = x + d * 12 * i, alto = h * (.18 + hash(i, d) * i * .092);
+          peña(p, u, h + 7, 14 + i * 3, alto, roca);
+        }
+      }
+      p.luz(c, h, W * .49, h * .49, papel[2], .74);
+    });
+    capa(1, p => {
+      suelo(p, z, 'b15a53 7d3852 2e1539 612247 f68948');
+      for (let x = 0; x < p.w; x += 14) {
+        const t = abs(x - c) / W;
+        peña(p, x, h + 6 * hash(4, x), 16, 5 + t * hash(x, 4) * 27, roca);
+      }
+      reflejo(p, c - W * .15, h, h * .87, 24, papel[2], 119);
+    });
+    capa(1.22, p => orilla(p, z, roca));
+    return 'brasa';
+  }
+  lugar('fuji', 'Monte Fuji', 'Capítulo 11', amanecer);
 
-  // ------------------------------------------------------------------ alias (nombres viejos y lugares de mazmorras)
-  const ALIAS = { fest: 'hoshimura', kodama: 'aokigahara', ladera: 'fuji', cima: 'fuji', templo: 'zojoji', izumo: 'cueva', mazmorra: 'cueva', mar: 'ryugu', kioto: 'gion', camino: 'llanura' };
-  const resolve = (id) => { if (!id) return null; id = String(id).toLowerCase(); if (SCENES[id]) return id; if (ALIAS[id]) return ALIAS[id]; const s = id.replace(/^santuario[:_-]?/, ''); return SCENES[s] ? s : null; };
-  const CACHE = {};
-  E.SCENES = SCENES; E.ALIAS_BG = ALIAS;
-  E.sceneFor = (id, W, H, gy) => { const r = resolve(id); if (!r) return null; const key = r + ':' + W + 'x' + H + ':' + gy; if (CACHE[key]) return CACHE[key]; try { const s = SCENES[r](W, H, gy); for (const k in CACHE) delete CACHE[k]; return (CACHE[key] = s); } catch (e) { console.warn('fondo', r, e); return null; } };
-  E.placeName = (id) => { const r = resolve(id); if (r && NAMES[r]) { const n = Object.assign({}, NAMES[r]); if (id === 'ladera') n.n = 'Ladera del Fuji'; if (id === 'cima') n.n = 'Cima del Fuji'; return n; } return { n: 'Bosque de cedros', sub: 'Capítulo 2' }; };
+  function firmamento(z) {
+    const { piso: h, centro: c, W, escala: e, capa, id } = z;
+    const final = id === 'silencio';
+    const roca = final ? pal('0b0920 1c102f 441d58 e469b9') : pal('171647 323478 6856a5 fdd5ac');
+    const seda = pal('29254e 594779 9f7eb0 f8c598 ffffb8');
+    const violeta = pal('46158b 912dd9 e049cb ffbdef');
+    capa(0, p => {
+      cielo(p, h, final ? '0c051d 250d4a 82225e ff5579' : '090c33 312576 8e51a8 f991ac', 219);
+      const rnd = sr(721);
+      if (final) {
+        // La barra de vínculo cruza el centro del cielo. Bajo ella
+        // queda sitio para la corona sin recortar el disco del eclipse.
+        const vertical = z.H > W;
+        const y = h * (vertical ? .675 : .602), r = h * (vertical ? .142 : .201);
+        for (let j = 0; j < 222; j++) {
+          const a = rnd() * PI * 2, v = r * (1 + rnd() ** 3 * .59);
+          p.line(c + r * sin(a), y + r * cos(a), c + v * sin(a), y + v * cos(a), violeta[j % 4]);
+        }
+        p.luz(c, y, 2 * r, 2 * r, violeta[2], .95);
+        p.mancha(c, y, r + 2, r + 2, violeta[2]);
+        p.mancha(c, y, r, r, violeta[3]);
+        p.mancha(c + 1, y - 1, r - 1, r - 1, roca[0]);
+      } else {
+        for (let i = 0; i < 500; i++) {
+          const x = rnd() * p.w, v = (rnd() - .5) * (rnd() * h), y = h * .39 + v - (x - c) * .36;
+          if (i % 5) p.set(x, y, mix(rosaGalaxia, blanco, rnd()));
+          else p.luz(x, y, 22, 15, rosaGalaxia, .32);
+        }
+        astro(p, c - W * .173, h * .363, 9 * e, nieve[3], true);
+      }
+    });
+    capa(.4, p => {
+      nubes(p, h, final ? '220a36 320f4e 5c165d b03372' : '503887 84549e b972ac fbb4ba', true);
+      const rnd = sr(411);
+      for (const d of lados) for (let i = 0; i < 21; i++) {
+        const t = .107 + rnd() * .396, x = c + W * t * d;
+        const y = (1 - t * 2 + rnd() * .38) * h, w = (.23 + rnd() * 1.58) * Math.sqrt(W) * t;
+        peña(p, x, y, w, w * 1.63, roca);
+        if (final) p.line(x + w * .3, y - w, x + w * .37, y - w * 3, roca[0], 2);
+      }
+      if (!final) {
+        const x = c + W * .197, y = h * .62;
+        peña(p, x, y + h * .18, 31 * e, h * .18, roca);
+        torii(p, x, y, h * .32, seda);
+      }
+    });
+    capa(1, p => {
+      suelo(p, z, final ? '692452 3e1943 130d29 220d33 bf417a' : '8676af 534c96 201a4c 462e72 ffd1ac', 'losa');
+      if (!final) {
+        for (let i = 0; i < 21; i++) {
+          const v = h * (.436 + i * .027), w = 9 + i * 1.27 + i * i * .108;
+          p.caja(c - w * .5, v, w, h * .032, seda[1]);
+          p.caja(c - w * .5, v, w, 1, i % 3 ? seda[3] : seda[4]);
+        }
+        p.luz(c, h * .52, 39, 42, crema, .88);
+        reflejo(p, c, h, h, 22, papel[3], 100);
+      }
+      for (const d of lados) for (let i = 0; i < 9; i++) {
+        const x = c + W * d * (.187 + i * .045);
+        peña(p, x, h + i, 12, (final ? 9 : 4) + i * 2 * hash(i, 17), roca);
+        if (final) p.line(x, h + i - 8, x - i * d, h * (.9 - i * .054), roca[0], i);
+        else if (!(i % 3)) toro(p, x, h + i * 2, .6 + i * .123);
+      }
+    });
+    capa(1.25, p => orilla(p, z, roca));
+    return final ? 'tinta' : 'estrellas';
+  }
+  const rosaGalaxia = pal('cb6bbe')[0];
+  lugar('cielo', 'Escalera de las Estrellas', 'Capítulo 12', firmamento);
+  lugar('silencio', 'El Silencio', 'Batalla final', firmamento);
+  function cristal(p, x, y, alto, dx, R) {
+    const u = x + dx, v = y - alto * .74, w = max(2, abs(alto) * .13);
+    p.forma(R[0], [x - w, y], [u - w, v], [u, y - alto], [u + w, v], [x + w, y]);
+    p.forma(R[1], [x, y], [u, v], [u + w, v], [x + w, y]);
+    p.forma(R[2], [u - w, v], [u, y - alto], [u + w, v], [u, v + 2]);
+    p.line(u - w, v, u, y - alto, R[3]);
+    p.line(u - w, v, x - w, y, R[2]);
+    p.luz(u, v, 2.9 * w, 4 * w, R[2], .37);
+  }
+  function gruta(z) {
+    const { piso: h, centro: c, W, WW, escala: e, capa, id } = z;
+    const cascada = id === 'manantial', lava = id === 'orochi';
+    const roca = pal(lava ? '180e24 38132a 65223c d34b2f' : cascada ? '101d32 214059 156471 61bd96' : '130f2b 211c43 403269 9264ad');
+    const gema = pal(lava ? '8a1c2e f6411d ffa12e fffbab' : cascada ? '104e51 10837a 74ffca ecfcba' : '372885 6661d2 74eafe fffaf2');
+    capa(0, p => {
+      cielo(p, h, lava ? '2f0c25 822238 f9631f ffce4c' : cascada ? '1f4853 209497 5be4cf fffab1' : '160f36 302173 7d5095 f79390', 61);
+      const rnd = sr(42);
+      for (let i = 0; i < WW; i += 12) {
+        const t = abs(i - c) / W;
+        const alto = t * (.45 + rnd() * 1.6);
+        cristal(p, i, 0, -h * alto, 0, roca);
+        peña(p, i, h + 4, 24, h * t * (.64 + rnd() * 1.12), roca);
+      }
+      agua(p, round(h * .8), round(h * .23), pal(lava ? 'ffe35a f2521a a82227' : cascada ? '79ffdc 1b9b99 224257' : '9e64ca 473392 232647'));
+      if (cascada) {
+        for (let i = -h * .28; i <= h * .28; i++) {
+          const x = c + i;
+          p.caja(x, 0, 1, h * .815, mix(gema[2], blanco, rnd() * .6));
+          p.caja(x, rnd() * .66 * h, 1, 11 + rnd() * 15, blanco);
+        }
+        for (let i = 0; i <= 4; i++) masa(p, c + (i - 2) * .14 * h, h * .83, 11, 7, gema, 891 + i);
+      }
+      p.luz(c, h * .84, W * .39, h * .44, gema[3], .6);
+    });
+    capa(.43, p => {
+      for (const d of lados) {
+        for (let i = 0; i < 12; i++) {
+          const x = c + d * W * (.175 + .036 * i), t = hash(i, d), v = h * (.12 + t * i * .135);
+          cristal(p, x, 0, -v, 3 * d, roca);
+          cristal(p, x + 5, h, v * .82, 3 * d, roca);
+          peña(p, x, h, 26, v * .64, roca);
+          if (i % 3 === 1) cristal(p, x, h - 9, 22 * e + i * 2, -4 * d, gema);
+        }
+        if (lava) {
+          const x = c + W * d * .128;
+          p.caja(x - 6, h * .285, 12, h * .7, roca[1]);
+          p.caja(x - 9, h * .285, 18, 5, roca[0]);
+          p.line(x - 5, h * .37, x - 5, h * .9, roca[3]);
+          p.line(x - 1, h * .48, x + 3, h * .53, gema[2], 2);
+          p.line(x + 3, h * .53, x - 2, h * .64, gema[2], 2);
+          p.luz(x, h * .53, 23, 22, gema[1], .44);
+        }
+      }
+    });
+    capa(1, p => {
+      suelo(p, z, lava ? 'a63726 62223a 1b1025 4b1331 ff8020' : cascada ? '438e88 386366 122143 134444 84f8bc' : '6f537c 433960 1d1632 302048 be81d0');
+      for (const d of lados) for (let i = 0; i < 8; i++) {
+        const x = c + d * W * (.127 + .047 * i), y = h + 4 + i;
+        if (i % 2) {
+          reflejo(p, x, y, h * .57, 10, gema[2], i + d);
+          cristal(p, x, y, e * (11 + i * 2), -d * 7, gema);
+        }
+        peña(p, x, y + 4, 14, 6 + i, roca);
+      }
+    });
+    capa(1.25, p => {
+      orilla(p, z, roca);
+      for (const d of lados) for (let j = 0; j < 4; j++) {
+        cristal(p, c + W * d * (.425 + j * .021), z.H, 14 + j * 12, (j * 6 - 12) * d, gema);
+      }
+    });
+    return lava ? 'brasa' : cascada ? 'bosque' : 'estrellas';
+  }
+  lugar('cueva', 'Cueva', 'Mazmorra', gruta);
+  lugar('manantial', 'Cascada del Manantial', 'Mazmorra', gruta);
+  lugar('orochi', 'Cueva de Orochi', 'Mazmorra', gruta);
+
+  // Las misiones entregan el id del santuario en bg y conservan su zona en place.
+  const ALIAS = { fest: 'hoshimura', kodama: 'aokigahara', ladera: 'fuji', cima: 'fuji', templo: 'zojoji',
+    izumo: 'cueva', mazmorra: 'cueva', mar: 'ryugu', kioto: 'gion', camino: 'llanura',
+    s_kaito: 'kurama', s_zumian: 'trueno', s_ino: 'cedro', s_tengu: 'cuervos', s_kappa: 'manantial',
+    s_kodama: 'aokigahara', s_kitsune: 'lluvia', s_geisha: 'gion', s_neko: 'asakusa', s_raijin: 'cielo',
+    s_ryu: 'marea', s_komaa: 'inari', s_komaun: 'zojoji', s_fenix: 'fuji' };
+  const propio = (obj, k) => Object.prototype.hasOwnProperty.call(obj, k);
+  const resolve = id => {
+    if (!id) return 'bosque';
+    const s = String(id).toLowerCase().replace(/^santuario[:_-]?/, '');
+    return propio(SCENES, s) ? s : propio(ALIAS, s) ? ALIAS[s] : null;
+  };
+  let ultimo;
+  E.SCENES = SCENES;
+  E.ALIAS_BG = ALIAS;
+  E.sceneFor = (id, W, H, gy) => {
+    const r = resolve(id);
+    if (!r) return null;
+    const clave = r + ':' + W + 'x' + H + ':' + gy;
+    if (ultimo?.clave === clave) return ultimo.escena;
+    try {
+      const escena = SCENES[r](W, H, gy);
+      ultimo = { clave, escena };
+      return escena;
+    } catch (e) {
+      console.warn('fondo', r, e);
+      return null;
+    }
+  };
+  E.placeName = id => {
+    const r = resolve(id);
+    const nombre = { ...(NAMES[r] || NAMES.bosque) };
+    if (String(id).startsWith('s_')) {
+      const sant = window.KRPGM?.SANTUARIOS?.[id.slice(2)];
+      if (sant?.n) return { n: sant.n, sub: 'Santuario' };
+    }
+    if (id === 'ladera') nombre.n = 'Ladera del Fuji';
+    if (id === 'cima') nombre.n = 'Cima del Fuji';
+    return nombre;
+  };
 })();
