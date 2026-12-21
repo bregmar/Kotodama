@@ -582,7 +582,7 @@
 
   // control de consola: en el mapa, la pelea y las escenas el control lo leen ellos; en los menús gamepad.js mueve el foco
   (() => { const G = K.games = K.games || {}; const prev = G.GP_HOOK;
-    G.GP_HOOK = (gp, k) => { if (!open_) return prev ? prev(gp, k) : false; if (enPausa() || performance.now() < eatPad) return true; if (padMode === 'mapa' && overMap()) return prev ? prev(gp, k) : false; if (padMode === 'mapa' || padMode === 'pelea' || padMode === 'escena') return true; return prev ? prev(gp, k) : false; }; })();
+    G.GP_HOOK = (gp, k) => { if (!open_) return prev ? prev(gp, k) : false; if (enPausa() || K.rpgM?.mandoDialogo || performance.now() < eatPad) return true; if (padMode === 'mapa' && overMap()) return prev ? prev(gp, k) : false; if (padMode === 'mapa' || padMode === 'pelea' || padMode === 'escena') return true; return prev ? prev(gp, k) : false; }; })();
   // pantallas de K.rpgM (diálogo con botones, tienda, encargos, equipo) abiertas sobre el mapa: tienen su propio .pm-root, sin la ✕ del mapa
   function overMap() { return [...document.querySelectorAll('.pm-root')].some(r => !r.querySelector('.pm-exit') && r.getClientRects().length && r.querySelector('button')); }
   // Navegación fuera del reloj pausado. Un solo flanco por pulsación.
@@ -596,10 +596,13 @@
       for (const i of [0, 1, 9, 12, 13, 14, 15]) if (gp.buttons[i]?.pressed || gp.buttons[i]?.value > .5) ahora |= 1 << i;
       if (gp.axes?.[1] < -.6) ahora |= 1 << 12;
       if (gp.axes?.[1] > .6) ahora |= 1 << 13;
+      if (gp.axes?.[0] < -.6) ahora |= 1 << 14;
+      if (gp.axes?.[0] > .6) ahora |= 1 << 15;
     }
     const nuevo = ahora & ~botones; botones = ahora;
     if (nuevo & (1 << 9)) return pause();
-    if (!nuevo || !enPausa() || performance.now() < eatPad) return;
+    if (!nuevo || performance.now() < eatPad) return;
+    if (!enPausa()) { K.rpgM?.mandoDialogo?.(nuevo); return; }
     if (nuevo & ((1 << 12) | (1 << 14))) seleccionar(-1);
     else if (nuevo & ((1 << 13) | (1 << 15))) seleccionar(1);
     else if (nuevo & 3) {

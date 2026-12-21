@@ -175,10 +175,55 @@
   // equipa solo si el héroe no tiene nada en ese lugar o la pieza nueva es mejor
   const power = (id) => { const e = D().EQUIPO[id]; if (!e) return 0; const b = e.b; return (b.atk || 0) + (b.mag || 0) + (b.def || 0) * 1.2 + (b.hp || 0) / 4 + (b.spd || 0) + (e.fx ? 4 : 0); };
   const autoEquip = (id) => { const e = D().EQUIPO[id], s = S(); const cur = (s.eq[e.h] || {})[e.slot]; if (!cur || power(id) > power(cur)) { s.eq[e.h] = s.eq[e.h] || {}; s.eq[e.h][e.slot] = id; return true; } return false; };
+  // Un solo consumidor para la elección y la recompensa. El lector del RPG
+  // ya detecta flancos, de modo que mantener A al entrar nunca elige por error.
+  const leerCuadro = (box, elegir, volver, mover) => {
+    const V = K.games?.FZ_GPSVG;
+    let familia;
+    const pistas = () => {
+      const fam = V?.actFam();
+      if (familia === fam) return;
+      familia = fam;
+      box.classList.toggle('pm-con-mando', !!fam);
+      if (fam) [0, 1].forEach(j => box.style.setProperty('--boton-' + j,
+        'url("data:image/svg+xml;charset=utf-8,' + encodeURIComponent(V.one(j, fam)) + '")'));
+    };
+    const mando = bits => {
+      pistas();
+      if (!box.isConnected || pausada()) return;
+      if (bits & 2) volver();
+      else if (bits & 1) elegir();
+      else if (bits & (1 << 12 | 1 << 14)) mover?.(-1);
+      else if (bits & (1 << 13 | 1 << 15)) mover?.(1);
+    };
+    const tecla = ev => {
+      if (pausada()) return;
+      const bit = { enter: 0, ' ': 0, a: 0, z: 0, b: 1, backspace: 1, arrowup: 12, arrowdown: 13, arrowleft: 14, arrowright: 15 }[ev.key.toLowerCase()];
+      if (bit == null || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+      ev.preventDefault(); ev.stopImmediatePropagation();
+      if (!ev.repeat) mando(1 << bit);
+    };
+    pistas();
+    addEventListener('gamepadconnected', pistas);
+    addEventListener('gamepaddisconnected', pistas);
+    K.rpgM.mandoDialogo = mando;
+    addEventListener('keydown', tecla, true);
+    return () => {
+      removeEventListener('keydown', tecla, true);
+      removeEventListener('gamepadconnected', pistas);
+      removeEventListener('gamepaddisconnected', pistas);
+      if (K.rpgM.mandoDialogo === mando) delete K.rpgM.mandoDialogo;
+    };
+  };
+
   // tarjeta grande con cofre o regalo
   const rewardCard = (title, items, sub) => new Promise(res => { if (!items.length) return res(); const r = root(), e = document.createElement('div'); e.className = 'pm-rew'; SX.open();
     e.innerHTML = `<div class="pm-rays"></div><div class="pm-panel pm-rewb"><small>${esc(sub || '¡Recompensa!')}</small><b>${esc(title)}</b><ul>${items.map((it, i) => `<li style="--d:${.25 + i * .18}s" class="${it.gear ? 'gear' : ''}">${cvTag(it.ic, 'lg')}<span>${esc(it.n)}${it.gear ? `<small>${esc(gearLine(it.id))}</small>` : ''}</span></li>`).join('')}</ul><button class="pm-a pm-opt a" data-ok><i>A</i><span>Seguir</span></button></div>`;
-    r.appendChild(e); const done = () => { removeEventListener('keydown', kk); SX.sel(); e.remove(); res(); }; const kk = (ev) => { if (pausada()) return; if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'a') done(); }; addEventListener('keydown', kk); e.querySelector('[data-ok]').onclick = done; });
+    r.appendChild(e);
+    const done = () => { if (!e.isConnected) return; quitar(); e.remove(); res(); SX.sel(); };
+    const quitar = leerCuadro(e, done, done);
+    e.querySelector('[data-ok]').onclick = done;
+  });
   const statTxt = (b) => Object.entries(b).filter(([, v]) => v).map(([k, v]) => `+${v} ${({ atk: 'ataque', mag: 'magia', def: 'defensa', hp: 'vida', spd: 'rapidez' })[k]}`).join(' · ');
   const gearLine = (id) => { const e = D().EQUIPO[id]; if (!e) return ''; return `${heroN(e.h)} · ${statTxt(e.b)}${e.fx ? ' · ' + D().FX[e.fx].n : ''}`; };
 
@@ -209,14 +254,14 @@
     s.mapa?.secretos?.[p.sec] === 2 || (p.sec.startsWith('pag-') && !!s.cap?.pages?.includes(+p.sec.slice(4)));
   const pendiente = (s, q) => q.pasos.find(p => !resuelto(s, p));
   const cur = (q) => { const r = S().q[q.id]; return r && r.st === 'activo' ? q.pasos[r.paso] : null; };
-  const accept = (q) => { const s = S(); s.q[q.id] = { st: 'activo', paso: 0, n: 0 }; (q.dar || []).forEach(it => s.bag[it] = (s.bag[it] || 0) + 1); if (!s.track) s.track = q.id; save(); check(q); };
+  const accept = (q) => { const s = S(); s.q[q.id] = { st: 'activo', paso: 0, n: 0 }; (q.dar || []).forEach(it => s.bag[it] = (s.bag[it] || 0) + 1); save(); check(q); };
   // revisa si el paso actual ya se cumple (por ejemplo, si ya traes las cosas)
   const check = (q) => { const s = S(), r = s.q[q.id]; if (!r || r.st !== 'activo') return; const p = q.pasos[r.paso]; if (!p) return finish(q);
     if (p.k === 'buscar' && (s.bag[p.it] || 0) >= p.n) return advance(q);
     if (p.k === 'mazmorra' && s.dg[p.m] && s.dg[p.m].jefe) return advance(q); };
   const advance = (q) => { const r = S().q[q.id]; r.paso++; r.n = 0; save(); if (r.paso >= q.pasos.length) return finish(q); check(q); };
   let PEND = []; // encargos terminados que esperan su tarjeta
-  const finish = (q) => { const s = S(), r = s.q[q.id]; r.st = 'hecho'; r.t = Date.now(); if (s.track === q.id) s.track = (QS().find(o => s.q[o.id] && s.q[o.id].st === 'activo') || {}).id || null; const got = give(q.rew); PEND.push({ q, got }); save(); };
+  const finish = (q) => { const s = S(), r = s.q[q.id]; r.st = 'hecho'; r.t = Date.now(); if (s.track === q.id) s.track = null; const got = give(q.rew); PEND.push({ q, got }); save(); };
   const flush = async () => { while (PEND.length) { const { q, got } = PEND.shift(); await rewardCard(q.t, got, '¡Encargo cumplido!'); } };
   const stepTxt = (p, q) => { const s = S(), L = D().LUGARES, G = D().GENTE, r = s.q[q.id] || {}; switch (p.k) {
     case 'rastro': return p.texto;
@@ -274,29 +319,117 @@
   const hasDef = (h, pw) => !!(S().pwDef[h] || []).includes(pw);
 
   // ------------------------------------------------------------------ diálogo con la gente
-  const say = (who, text, opts = [], tag) => new Promise(res => { const r = root(); let box = r.querySelector('.pm-talk'); if (!box) { box = document.createElement('div'); box.className = 'pm-talk'; r.appendChild(box); }
-    const G = D().GENTE[who], face = G ? npcFace(who) : heroFace(who), name = G ? G.n : heroN(who);
-    const CA = K.rpgCaras, cu = CA && CA.has(who) ? CA.url(who, /gracias|lo lograste|genial|perfecto|¡bien|qué alegría|bienvenid/i.test(String(text)) ? 'happy' : 'neutral') : null;
-    box.innerHTML = `<div class="pm-panel pm-tb"><div class="pm-face${cu ? ' pm-prem' : ''}">${cu ? `<img src="${cu}" alt="">` : face ? `<img src="${face.toDataURL()}" alt="">` : ''}</div><div class="pm-tx"><b class="pm-nm">${esc(tag || name)}</b><p></p><div class="pm-op"></div></div></div>`;
-    const pEl = box.querySelector('p'), op = box.querySelector('.pm-op'); let i = 0, full = false; const T = String(text);
-    const showOps = () => { full = true; pEl.textContent = T; op.innerHTML = (opts.length ? opts : [{ t: 'Seguir', v: null }]).map((o, j) => `<button class="pm-opt ${j ? '' : 'a'}" data-j="${j}"><i>${j ? 'B' : 'A'}</i>${esc(o.t)}</button>`).join(''); op.querySelectorAll('button').forEach(b => b.onclick = () => { SX.sel(); removeEventListener('keydown', kk); const o = (opts.length ? opts : [{ v: null }])[+b.dataset.j]; res(o.v); }); };
-    const tick = () => { if (full || !box.isConnected) return; i += 2; pEl.textContent = T.slice(0, i); if (i % 6 === 0) SX.talk(); if (i >= T.length) showOps(); else setTimeout(tick, 22); };
-    const kk = (ev) => { if (pausada()) return; if (!full) { if (ev.key === 'Enter' || ev.key === ' ') showOps(); return; } const bs = op.querySelectorAll('button'); if (ev.key === 'Enter' || ev.key === 'a') bs[0] && bs[0].click(); if (ev.key === 'Escape' || ev.key === 'b') (bs[1] || bs[0]).click(); };
-    addEventListener('keydown', kk); box.querySelector('.pm-tb').onclick = (ev) => { if (!full && !ev.target.closest('button')) showOps(); }; tick(); });
-  const talkEnd = () => { const b = ROOT && ROOT.querySelector('.pm-talk'); if (b) b.remove(); };
+  const say = (who, text, opts = [], tag) => new Promise(res => {
+    const r = root(), box = document.createElement('div');
+    box.className = 'pm-talk';
+    box.setAttribute('role', 'dialog');
+    const G = D().GENTE[who], name = G ? G.n : heroN(who);
+    const CA = K.rpgCaras, cu = CA?.has(who) && CA.url(who, /gracias|lo lograste|genial|perfecto|¡bien|qué alegría|bienvenid/i.test(text) ? 'happy' : 'neutral');
+    const img = cu || (G ? npcFace(who) : heroFace(who))?.toDataURL();
+    const opciones = opts.length ? opts : [{ t: 'Continuar', v: null }];
+    const atras = opciones.length - 1;
+    box.setAttribute('aria-label', name);
+    box.innerHTML = `<div class="pm-panel pm-tb">
+      <div class="pm-face${cu ? ' pm-prem' : ''}">${img ? `<img src="${img}" alt="">` : ''}</div>
+      <div class="pm-tx"><header><b class="pm-nm">${esc(name)}</b>${tag ? `<strong>${esc(tag)}</strong>` : ''}</header>
+      <p></p><div class="pm-op">${opciones.map(o => `<button type="button" class="pm-opt">${esc(o.t)}</button>`).join('')}</div></div></div>`;
+    r.appendChild(box);
+    const p = box.querySelector('p'), bs = [...box.querySelectorAll('button')];
+    let at = 0, i = 0, done = false;
+    const T = String(text);
+    const revelar = () => { i = T.length; p.textContent = T; };
+    const tick = () => {
+      if (done || i >= T.length || !box.isConnected) return;
+      i += 2; p.textContent = T.slice(0, i);
+      if (i % 6 === 0) SX.talk();
+      if (i < T.length) setTimeout(tick, 22);
+    };
+    const select = j => {
+      at = j;
+      bs.forEach((b, k) => b.classList.toggle('a', k === at));
+    };
+    const end = j => {
+      if (done || pausada()) return;
+      done = true; quitar(); box.remove();
+      res(opciones[j].v);
+      if (atras && j === atras) SX.back(); else SX.sel();
+    };
+    const confirmar = () => i < T.length ? revelar() : end(at);
+    const quitar = leerCuadro(box, confirmar, () => end(atras), d => {
+      revelar();
+      if (bs.length > 1) { select((at + d + bs.length) % bs.length); SX.step(); }
+    });
+    bs.forEach((b, j) => {
+      b.onclick = () => end(j);
+      b.onfocus = () => select(j);
+    });
+    box.onclick = ev => { if (!ev.target.closest('button')) revelar(); };
+    select(0); tick();
+  });
+  const talkEnd = () => ROOT?.querySelector('.pm-talk')?.remove();
 
-  const talk = async (id) => { const g = D().GENTE[id]; if (!g) return; const s = S(); const own = !ROOT; if (own) root().classList.add('pm-only');
-    // entregar o hablar para un encargo activo
-    for (const q of QS()) { const p = cur(q); if (!p) continue;
-      if (p.k === 'llevar' && p.a === id) { const need = p.n || 1; if ((s.bag[p.it] || 0) >= need) { await say(id, `¿Eso es ${itemN(p.it).toLowerCase()}? ¡Justo lo que necesitaba!`); s.bag[p.it] -= need; advance(q); if (s.q[q.id].st === 'hecho' && q.fin) await say(id, q.fin); talkEnd(); await flush(); } else await say(id, `Todavía me falta: ${itemN(p.it).toLowerCase()} (${s.bag[p.it] || 0}/${need}).`); }
-      else if (p.k === 'hablar' && p.a === id) { advance(q); if (s.q[q.id].st === 'hecho' && q.fin) await say(id, q.fin); talkEnd(); await flush(); } }
-    // encargos nuevos
-    let took = false; for (const q of QS().filter(q => q.de === id && avail(q))) { const v = await say(id, q.d, [{ t: 'Acepto el encargo', v: 1 }, { t: 'Ahora no', v: 0 }], `${q.t} · Nivel recomendado ${questLv(q)}`); if (v) { took = true; accept(q); SX.fan(); await say(id, '¡Gracias! Lo anoté en tu diario de encargos.'); talkEnd(); await flush(); } }
-    // herrero y tiendas
-    if (g.forja) { const v = await say(id, 'Hijo, ¿qué hacemos hoy en la fragua?', [{ t: 'Forjar un arma definitiva', v: 'f' }, { t: 'Ver la herrería', v: 's' }, { t: 'Nada, gracias', v: 0 }]); talkEnd(); if (v === 'f') await forge(); else if (v === 's') await shop(g.p); }
-    else if (!QS().some(q => q.de === id && s.q[q.id] && s.q[q.id].st === 'activo')) { const last = QS().filter(q => q.de === id && s.q[q.id]).pop(); await say(id, last ? (s.q[last.id].st === 'hecho' ? '¡Gracias otra vez por tu ayuda!' : 'Cuento contigo.') : 'Buen viaje, viajero.'); }
-    else if (!took) await say(id, 'Cuento contigo. Lo tienes en tu diario.');
-    talkEnd(); if (own) close(); };
+  const talk = async id => {
+    const g = D().GENTE[id];
+    if (!g) return;
+    const s = S(), own = !ROOT?.isConnected;
+    const capa = root();
+    if (own) capa.classList.add('pm-only');
+    try {
+      // Una entrega o una respuesta completa la interacción. No encadenar
+      // tienda, charla de relleno u otra misión al intentar volver al mapa.
+      for (const q of QS()) {
+        const p = cur(q);
+        if (!p || p.a !== id || !['llevar', 'hablar'].includes(p.k)) continue;
+        if (p.k === 'llevar') {
+          const need = p.n || 1;
+          if ((s.bag[p.it] || 0) < need) {
+            await say(id, `Todavía me falta ${itemN(p.it).toLowerCase()} (${s.bag[p.it] || 0}/${need}).`);
+            return;
+          }
+          await say(id, `¿Eso es ${itemN(p.it).toLowerCase()}? ¡Justo lo que necesitaba!`);
+          s.bag[p.it] -= need;
+        }
+        advance(q);
+        if (s.q[q.id].st === 'hecho' && q.fin) await say(id, q.fin);
+        else if (cur(q)) await say(id, stepTxt(cur(q), q));
+        await flush();
+        return;
+      }
+      const nuevas = QS().filter(o => o.de === id && avail(o));
+      let q = nuevas[0];
+      if (nuevas.length > 1 || (q && g.forja)) {
+        const menu = nuevas.map(o => ({ t: o.t, v: o }));
+        if (g.forja) menu.push({ t: 'Herrería y forja', v: 'taller' });
+        menu.push({ t: 'Volver', v: null });
+        q = await say(id, '¿De qué quieres hablar?', menu);
+        if (!q) return;
+        if (q === 'taller') q = null;
+      }
+      if (q) {
+        const ok = await say(id, q.d, [{ t: 'Aceptar encargo', v: 1 }, { t: 'Ahora no', v: 0 }], `${q.t} · Nivel ${questLv(q)}`);
+        if (!ok) return;
+        accept(q); SX.fan();
+        const p = q.ruta ? pendiente(s, q) : cur(q);
+        if (p) {
+          const seguir = await say(id, `¡Gracias! Ya está en tu diario. ${stepTxt(p, q).replace(/[.]$/, '')}.`,
+            [{ t: 'Seguir en el mapa', v: 1 }, { t: 'Volver sin seguir', v: 0 }], q.t);
+          if (seguir) { s.track = q.id; save(); }
+        } else if (q.ruta) await say(id, 'Ya encontraste todas las pistas. Responde la carta desde tu diario.');
+        await flush();
+        return;
+      }
+      if (g.forja) {
+        const v = await say(id, 'Hijo, ¿qué hacemos hoy en la fragua?', [{ t: 'Forjar un arma definitiva', v: 'f' }, { t: 'Ver la herrería', v: 's' }, { t: 'Nada, gracias', v: 0 }]);
+        if (v === 'f') await forge(); else if (v === 's') await shop(g.p);
+        return;
+      }
+      const actual = QS().find(o => o.de === id && cur(o));
+      if (actual) await say(id, stepTxt(cur(actual), actual), [{ t: 'Volver', v: 0 }], actual.t);
+      else await say(id, QS().some(o => o.de === id && s.q[o.id]) ? '¡Gracias otra vez por tu ayuda!' : 'Buen viaje, viajero.', [{ t: 'Volver', v: 0 }]);
+    } finally {
+      if (own && ROOT === capa) close();
+    }
+  };
 
   // ------------------------------------------------------------------ diario de encargos
   const journal = (back) => new Promise(res => { let tab = 'activo', sel = S().track || null;

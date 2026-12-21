@@ -126,9 +126,9 @@
 /* Un acceso siempre disponible. En escenas deja libre el botón Saltar. */
 .rj-mbtn[hidden]{display:none}
 .rj-mbtn{z-index:9550;touch-action:manipulation}
-body:has(.px-root,.ce-root) .rj-mbtn{bottom:auto;top:max(9px,env(safe-area-inset-top));width:50px;height:48px;gap:3px;left:max(9px,env(safe-area-inset-left))}
+body:has(.px-root,.ce-root,.pm-talk,.pm-rew,.pm-say.on) .rj-mbtn{bottom:auto;top:max(9px,env(safe-area-inset-top));width:50px;height:48px;gap:3px;left:max(9px,env(safe-area-inset-left))}
 body:has(.px-root) .rj-mbtn{left:auto;right:max(9px,env(safe-area-inset-right))}
-body:has(.px-root,.ce-root) .rj-mbtn i{width:18px;height:2px}
+body:has(.px-root,.ce-root,.pm-talk,.pm-rew,.pm-say.on) .rj-mbtn i{width:18px;height:2px}
 .rj-guardar{z-index:9580;background:rgba(11,7,26,.74)}
 .rj-guardar .rj-panel{box-sizing:border-box;width:min(438px,94vw);max-height:91vh;padding:20px 22px 24px;overscroll-behavior:contain}
 .rj-guardar .rj-sub{font-weight:700;margin:0 0 5px;color:#ffdeb2}

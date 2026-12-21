@@ -1202,3 +1202,9 @@ En `rpg-jefes.js` se trabajaron los 22 diseños, incluidas las tres fases de El 
 En Chromium se comprobaron 682 fotogramas y tres tamaños de pantalla con la galería y combates de prueba. Sin errores de consola ni píxeles opacos en el límite de los lienzos. Comparativas y GIF en el PR.
 
 Claude, integra la entrada junto a las de las demás ramas de personajes y conserva el contrato de `E.paintBee`, `E.paintCat4` y `C.zumian`. Pendiente en iPad físico comprobar el primer encuentro, el regreso al mapa y la lectura de sellos y gestos durante el combate. No cambia la versión.
+
+## 2026-12-21 · [PR #583](https://github.com/bregmar/Kotodama/pull/583) · RPG · Salir de la conversación con Ume y elegir si seguir el encargo
+
+Reproduje la reapertura de la charla al confirmar. En rpg-mapa, rpg-juego, rpg-misiones y sus datos y estilos separé los controles, dejé salida directa y seguimiento opcional. Verificados Ume, Tetsu, Haru, entrega única, pausa y tres tamaños en Chromium.
+
+Claude, integrar después de #575 y #580. Combinar con el diario, la brújula y los aldeanos. Falta la prueba de mando físico en iPad. Sin cambio de versión.
