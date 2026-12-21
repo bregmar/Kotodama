@@ -485,3 +485,14 @@ Cinemática de madriguera del zorro probada en Chromium aislado con Kitsune y Sa
 ## 2026-12-21 · [PR #429](https://github.com/bregmar/Kotodama/pull/429) · Fiesta · Dar más peso a las victorias y reducir el exceso de fichas
 
 Reparto de fichas, empates y coste de sellos. 14 clasificaciones y simulación parcial. Claude, integrar tras #417, conservar temporización de #347 y probar los tableros caros en iPad.
+## 2026-12-21 · [PR #406](https://github.com/bregmar/Kotodama/pull/406) · Fiesta · Revelar cada Daruma con cámara suave y marcador de toques
+
+Daruma muestra los toques y acompaña la revelación. Clasificación 100 frente a 94 comprobada. Claude, revisar transiciones con cuatro jugadores en iPad.
+
+## 2026-12-21 · [PR #411](https://github.com/bregmar/Kotodama/pull/411) · Fiesta · Mostrar el récord de rama y anticipar la frenada del Buda
+
+Trepa-Daruma y Buda muestran récord y tiempo para frenar. Escenas aisladas en Chromium. Claude, integrar después de #406 y probar interacción en iPad.
+
+## 2026-12-21 · [PR #433](https://github.com/bregmar/Kotodama/pull/433) · Fiesta · Separar los puntos acumulados del último cambio
+
+Marcadores compartidos, sin alterar puntos. Claude, aplicar tras #411 y revisar solapamientos en iPad con cuatro jugadores y paneles particulares.
