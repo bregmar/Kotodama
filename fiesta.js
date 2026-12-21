@@ -83,20 +83,50 @@ const koto = (f, t0, v = .07) => { const a2 = ac(); if (!a2) return; musicTone(f
 const flute = (f, t0, d, v = .035) => { const a2 = ac(); if (!a2) return; const o = a2.createOscillator(), g = a2.createGain(), lf = a2.createOscillator(), lg = a2.createGain(), t = a2.currentTime + t0; o.type = 'sine'; o.frequency.setValueAtTime(f * .985, t); o.frequency.linearRampToValueAtTime(f, t + .12);
   lf.frequency.value = 5.2; lg.gain.value = f * .012; lf.connect(lg).connect(o.frequency); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .15); g.gain.setValueAtTime(v, t + d * .7); g.gain.exponentialRampToValueAtTime(.0005, t + d); o.connect(g).connect(a2.destination); o.start(t); lf.start(t); o.stop(t + d + .05); lf.stop(t + d + .05); };
 const YO = [0, 2, 5, 7, 9]; // escala yo (alegre, típica de canciones japonesas)
+// Frases propias en la escala yo. En Kasuga las campanas contestan al koto.
+// En Zōjō-ji la flauta sigue el giro de los molinillos.
+const frasesNoche = {
+  kasuga: [[5, null, 7, 6, null, 4, null, null], [3, null, 5, null, 7, null, 6, null], [4, 5, null, 7, null, 8, null, null], [6, null, 4, null, 5, null, null, null]],
+  zojoji: [[4, 5, null, 6, 8, null, 7, null], [6, null, 4, 3, 5, null, null, null], [5, 7, null, 8, 9, null, 7, null], [6, null, 3, 4, 5, null, null, null]]
+};
 const music = { on: false, t: null, step: 0, mel: [],
   note: (deg, base = 293.66) => base * Math.pow(2, (YO[((deg % 5) + 5) % 5] + 12 * Math.floor(deg / 5)) / 12),
   // música propia de cada tablero (musica.js, K.MUS); si no hay archivo, queda la melodía sintetizada de siempre
   ext: false, bk: () => { const B = S && G.FZ_BOARDS[S.bi]; return B && B.id; },
-  zona(k) { if (this.on && this.ext && K.MUS) K.MUS.zona(k || this.bk()); },
-  start() { if (this.on) return; if (K.MUS && K.MUS.on && K.MUS.zona(this.bk())) { this.on = true; this.ext = true; return; } this.ext = false; this.on = true; const bpm = 96, sp = 60 / bpm / 2; let deg = 5;
-    this.t = setInterval(() => { if (!ac()) return; const s2 = this.step++, bar = Math.floor(s2 / 8) % 8, beat = s2 % 8;
+  zona(k) {
+    if (!this.on || !K.MUS) return;
+    this.enMini = !!k;
+    K.MUS.zona(k || (this.ext ? this.bk() : null));
+  },
+  start() { if (this.on) return; if (K.MUS && K.MUS.zona(this.bk())) { this.on = true; this.ext = true; return; } this.ext = false; this.on = true;
+    const id = this.bk(), melodia = frasesNoche[id];
+    this.step = 0; this.enMini = false;
+    const bpm = id === 'kasuga' ? 82 : id === 'zojoji' ? 102 : 96, sp = 60 / bpm / 2; let deg = 5;
+    this.t = setInterval(() => { if (!S || document.hidden || this.enMini || G.FZ_CURM || (K.MUS && !K.MUS.on) || !ac()) return; const s2 = this.step++, bar = Math.floor(s2 / 8) % 8, beat = s2 % 8;
+      if (melodia) {
+        if (document.querySelector('#fzov .fz-host, #fzov .fz-recuerdo')) return;
+        const deg = melodia[bar % 4][beat], final = S.rounds - S.round < 3;
+        if (beat === 0 || beat === 4) {
+          const bajo = [0, -2, -1, 0][bar % 4];
+          koto(this.note(bajo + (beat ? 2 : 0)), 0, .042);
+          musicTone(86, 0, .26, 'sine', .073, 53);
+        }
+        if (deg != null) {
+          if (id === 'kasuga' && bar % 2) bell(this.note(deg), 0, sp * 2.5, .044, musicTone);
+          else if (id === 'zojoji' && bar >= 4 && beat % 2 === 0) flute(this.note(deg), 0, sp * 1.75, .047);
+          else koto(this.note(deg), 0, .052);
+        }
+        if (final && (beat === 3 || beat === 6)) musicTone(125, 0, .16, 'sine', .065, 82);
+        if (final && beat === 7) bell(this.note(8 + bar % 3), 0, .29, .028, musicTone);
+        return;
+      }
       if (beat === 0 || beat === 4) { musicTone(73.4, 0, .35, 'sine', .14, 55); } if (beat === 6 && bar % 2) musicTone(110, 0, .2, 'sine', .07, 80); // taiko suave
       if (beat % 2 === 0) koto(this.note([0, 2, 3, 1, 0, 3, 2, 4][bar] - 5 + (beat === 4 ? 2 : 0)), 0, .05); // bajo del koto
       if (bar < 4) { if (Math.random() < .62) { deg = Math.max(3, Math.min(11, deg + [-2, -1, -1, 1, 1, 2, 0][ri(7)])); koto(this.note(deg), 0, .06); } }
       else if (beat === 0 || beat === 3 || beat === 6) { deg = Math.max(4, Math.min(10, deg + [-1, 1, 2, -2][ri(4)])); flute(this.note(deg) * 2, 0, sp * (beat === 6 ? 2 : 3) * .95); }
       if (beat === 7 && bar === 7) bell(1175, 0, .8, .03, musicTone);
     }, sp * 1000); },
-  stop() { if (this.ext && K.MUS) K.MUS.zona(null); this.ext = false; this.on = false; clearInterval(this.t); } };
+  stop() { if (K.MUS) K.MUS.zona(null); this.ext = false; this.on = false; clearInterval(this.t); } };
 const jingle = (k) => { try { K.MUS && K.MUS.jingle(k); } catch (e) { } };
 
 // ---------- piezas 3D: la criatura (GLB con cuerpo flexible) o su dibujo ----------

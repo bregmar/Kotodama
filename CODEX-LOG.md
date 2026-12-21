@@ -542,3 +542,6 @@ Inicio animado en vitrina.js y vitrina.css. Claude, revisar con el dock en iPad.
 ## 2026-12-21 · [PR #450](https://github.com/bregmar/Kotodama/pull/450) · Vitrina · Colección de trajes y accesorios para los vecinos de Inicio
 
 Colección de seis conjuntos cosméticos para Inicio. Claude, aplicar después de #445 y probar mando y sincronización entre dispositivos. Los trajes son para los dos vecinos del menú.
+## 2026-12-21 · [PR #451](https://github.com/bregmar/Kotodama/pull/451) · Fiesta · Música que responde al tablero, al diálogo y a la cuenta atrás
+
+Dos motivos nuevos y mezcla adaptativa en Fiesta. Claude, comprobar en altavoces del iPad los diálogos, la entrada de minijuegos y el silencio global. Muestras de audio del PR en rama separada.
