@@ -52,7 +52,7 @@
   };
   // en memoria solo el tema que suena, el que viene y los jingles (cada tema decodificado pesa ~25 MB)
   const trim = () => { for (const k of [...bufs.keys()]) if (k !== 'rpg-' + want && !(cur && cur.f === k) && !k.startsWith('j-')) bufs.delete(k); };
-  const level = () => (hidden ? 0 : 1) * duck;
+  const level = () => (hidden ? 0 : K.rpgPausa?.pausada ? .2 : 1) * duck;
   const stopCur = (t = FADE) => {
     const c = cur; cur = null; if (!c) { trim(); return; } c.dead = true; clearTimeout(c.tm); const a = ac();
     try { const now = a.currentTime; c.g.gain.cancelScheduledValues(now); c.g.gain.setValueAtTime(c.g.gain.value, now); c.g.gain.linearRampToValueAtTime(0, now + t); } catch (e) { }
@@ -151,7 +151,7 @@
   const escenaDe = (place, t) => { if (!place) return null; if (t === 'tormenta') return 'misterio'; const k = ESC[place] || place; return TR[k] ? k : 'mapa'; };
   addEventListener('kotodama:rpg-escena', (e) => { const d = (e && e.detail) || {}; portada = false; escena = escenaDe(d.place, d.t); tick(); });
   const R = K.rpgMus = {
-    TR, CAP, LUGAR,
+    TR, CAP, LUGAR, volumenPausa: apply,
     tema(k) { forced = k && TR[k] ? k : null; tick(); if (!forced) return false; set(forced); return true; },
     lugar(id) { return R.tema(placeTheme(id)); },
     escena(place, t) { portada = false; escena = escenaDe(place, t); tick(); return !!escena; }, // escena(null) la termina

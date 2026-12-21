@@ -10,6 +10,8 @@
 // personajes secundarios propios (monje, grulla, Hōzan, herrero, Ume, Ren/Mugon, Kōji, mono, tortuga) y respaldo pixelado del retrato.
 (function () {
   const K = window.K || (window.K = {});
+  const { requestAnimationFrame, cancelAnimationFrame, performance, setTimeout, clearTimeout } = window.K?.rpgPausa || window;
+  const pausada = () => !!K.rpgPausa?.pausada;
   const PX = () => K.rpgPx || {};
   const D = () => window.KRPGC;
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -303,24 +305,49 @@
   // ------------------------------------------------------------------ escenario
   let S = null; // estado de la escena abierta
   const open = (opts) => { style(); if (S) return S; const root = document.createElement('div'); root.className = 'ce-root'; document.body.appendChild(root); const cv = document.createElement('canvas'); cv.className = 'ce-cv'; root.appendChild(cv); const ui = document.createElement('div'); ui.className = 'ce-ui'; root.appendChild(ui);
-    ui.innerHTML = `<div class="ce-box"><div class="ce-pf"><img alt=""></div><canvas class="ce-face" width="30" height="30"></canvas><div class="ce-txt"><div class="ce-name"></div><div class="ce-line"></div></div><i class="ce-next"></i></div><button class="ce-skip"><em>+</em>Saltar</button>`;
+    ui.innerHTML = `<div class="ce-box"><div class="ce-pf"><img alt=""></div><canvas class="ce-face" width="30" height="30"></canvas><div class="ce-txt"><div class="ce-name"></div><div class="ce-line"></div></div><i class="ce-next"></i></div><button class="ce-skip"><em>${K.rpgOn ? 'Y' : '+'}</em>Saltar</button>`;
     S = { root, cv, g: cv.getContext('2d'), ui, box: ui.querySelector('.ce-box'), face: ui.querySelector('.ce-face'), pf: ui.querySelector('.ce-pf'), pfi: ui.querySelector('.ce-pf img'), nm: ui.querySelector('.ce-name'), ln: ui.querySelector('.ce-line'), cast: {}, parts: [], fx: [], bg: null, place: null, bgo: {}, opts, skipping: false, adv: null, t0: performance.now(), shake: 0, flash: 0, grey: 0, closed: false, pads: {} };
     const fit = () => { const sw = innerWidth, sh = innerHeight; const portrait = sh > sw * 1.1; const SC = Math.max(2, Math.round(Math.min(sw, sh) / (portrait ? 190 : 240))); S.SC = SC; S.W = Math.ceil(sw / SC); S.H = Math.ceil(sh / SC); cv.width = S.W; cv.height = S.H; cv.style.width = S.W * SC + 'px'; cv.style.height = S.H * SC + 'px'; S.portrait = portrait; S.gy = Math.round(S.H * (portrait ? .6 : .7)); S.g.imageSmoothingEnabled = false; if (S.place) S.bg = makeBG(S.place, S.bgo, S.W, S.H, S.gy); };
     S.fit = fit; fit(); addEventListener('resize', fit);
+    // La pausa también bloquea los botones de decisiones, vídeo y práctica.
+    root.addEventListener('click', e => { if (pausada()) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+    S.offPausa = K.rpgPausa?.alVolver?.(() => pollPad(true));
     const tap = (e) => { if (e.target.closest && e.target.closest('button')) return; advance(); }; root.addEventListener('pointerdown', tap);
-    S.key = (e) => { if (['Enter', ' ', 'z', 'Z', 'a', 'A'].includes(e.key)) { e.preventDefault(); advance(); } if (e.key === 'Escape' || e.key === '+') skip(); }; addEventListener('keydown', S.key);
+    S.key = (e) => { if (pausada() || S.root.style.visibility === 'hidden') return; if (['Enter', ' ', 'z', 'Z', 'a', 'A'].includes(e.key)) { e.preventDefault(); advance(); } if (K.rpgOn ? e.key === 'y' || e.key === 'Y' : e.key === 'Escape' || e.key === '+') skip(); }; addEventListener('keydown', S.key);
     ui.querySelector('.ce-skip').onclick = (e) => { e.stopPropagation(); skip(); };
     loop(); return S; };
-  const close = () => { if (!S) return; try { K.rpgMus && K.rpgMus.tema && K.rpgMus.tema(null); dispatchEvent(new CustomEvent('kotodama:rpg-escena', { detail: { place: null } })); } catch (e) { } S.closed = true; removeEventListener('resize', S.fit); removeEventListener('keydown', S.key); S.root.remove(); S = null; };
-  const advance = () => { if (!S) return; const f = S.adv; if (f) { S.adv = null; f(); } };
-  const skip = () => { if (!S) return; S.skipping = true; SND.sel(); advance(); };
+  const close = () => { if (!S) return; try { K.rpgMus && K.rpgMus.tema && K.rpgMus.tema(null); dispatchEvent(new CustomEvent('kotodama:rpg-escena', { detail: { place: null } })); } catch (e) { } S.closed = true; S.offPausa?.(); cancelAnimationFrame(S.raf); removeEventListener('resize', S.fit); removeEventListener('keydown', S.key); S.root.remove(); S = null; };
+  const advance = () => { if (!S || pausada()) return; const f = S.adv; if (f) { S.adv = null; f(); } };
+  const skip = () => {
+    if (!S || pausada()) return;
+    const video = S.ui.querySelector('.ce-vid .ce-skip');
+    if (video) return video.click();
+    S.skipping = true;
+    SND.sel();
+    advance();
+  };
   const waitAdv = (ms) => new Promise(res => { if (S.skipping) return res(); if (S.opts.auto) return setTimeout(res, ms || 900); S.adv = res; });
-  // mando: A avanza, + salta
-  const pollPad = () => { try { const gp = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; for (const p of gp) { const a = p.buttons[0] && p.buttons[0].pressed, st = p.buttons[9] && p.buttons[9].pressed; const k = S.pads[p.index] || {}; if (a && !k.a) { if (S.choiceKey) S.choiceKey('a'); else advance(); } if (p.buttons[1] && p.buttons[1].pressed && !k.b && S.choiceKey) S.choiceKey('b'); if (st && !k.s) skip(); S.pads[p.index] = { a, s: st, b: p.buttons[1] && p.buttons[1].pressed }; } } catch (e) { } };
+  // En campaña, Start abre la pausa. Al volver, esperar a que se suelten los botones.
+  const pollPad = (rearmar = false) => {
+    if (!S || (!rearmar && (pausada() || S.root.style.visibility === 'hidden'))) return;
+    try {
+      for (const p of navigator.getGamepads?.() || []) {
+        if (!p) continue;
+        const a = p.buttons[0]?.pressed, b = p.buttons[1]?.pressed;
+        const saltar = p.buttons[K.rpgOn ? 3 : 9]?.pressed;
+        const antes = S.pads[p.index] || {};
+        S.pads[p.index] = { a, b, saltar };
+        if (rearmar) continue;
+        if (a && !antes.a) { if (S.choiceKey) S.choiceKey('a'); else advance(); }
+        if (b && !antes.b && S.choiceKey) S.choiceKey('b');
+        if (saltar && !antes.saltar) skip();
+      }
+    } catch (e) { }
+  };
 
   // posición de pantalla de un personaje
   const sx = (x) => Math.round(S.W / 2 + x * S.W * (S.portrait ? .44 : .4));
-  const loop = () => { if (!S || S.closed) return; requestAnimationFrame(loop); const now = performance.now(), t = (now - S.t0) / 1000, g = S.g, W = S.W, H = S.H; pollPad();
+  const loop = () => { if (!S || S.closed) return; S.raf = requestAnimationFrame(loop); const now = performance.now(), t = (now - S.t0) / 1000, g = S.g, W = S.W, H = S.H; pollPad();
     const shx = S.shake > 0 ? Math.round((Math.random() - .5) * S.shake) : 0, shy = S.shake > 0 ? Math.round((Math.random() - .5) * S.shake * .6) : 0; S.shake = Math.max(0, S.shake - .35);
     g.setTransform(1, 0, 0, 1, shx, shy); g.fillStyle = '#05030a'; g.fillRect(-4, -4, W + 8, H + 8); if (S.bg) g.drawImage(S.bg, 0, 0);
     // partículas de fondo
@@ -381,13 +408,30 @@
     await typeLine(txt, kind); if (c) c.pose = 'idle'; };
   const hideBox = () => { S.box.className = 'ce-box'; };
   const card = (html, o = {}) => new Promise(res => { hideBox(); const e = document.createElement('div'); e.className = 'ce-card'; e.innerHTML = `<div class="ce-panel ${o.cls || ''}">${html}${o.btn === false ? '' : `<div class="ce-btns"><button class="ce-b"><span><b>A</b></span>${o.btn || 'Seguir'}</button></div>`}</div>`; S.ui.appendChild(e); requestAnimationFrame(() => e.classList.add('on'));
-    const go = () => { S && (S.adv = null); e.classList.remove('on'); setTimeout(() => { e.remove(); res(); }, 300); }; const b = e.querySelector('.ce-b'); if (b) b.onclick = (ev) => { ev.stopPropagation(); SND.sel(); go(); };
-    if (o.ms || S.skipping) setTimeout(go, S.skipping ? 500 : o.ms); else setTimeout(() => { if (S) S.adv = go; if (S && S.opts.auto) setTimeout(() => S && S.adv === go && advance(), 1300); }, 450); });
+    let cerrada = false;
+    const go = () => { if (cerrada) return; cerrada = true; o.confirmar?.(); S && (S.adv = null); e.classList.remove('on'); setTimeout(() => { e.remove(); res(); }, 300); }; const b = e.querySelector('.ce-b'); if (b) b.onclick = (ev) => { ev.stopPropagation(); SND.sel(); go(); };
+    if (o.ms || S.skipping) setTimeout(go, S.skipping ? 500 : o.ms); else setTimeout(() => { if (cerrada) return; if (S) S.adv = go; if (S && S.opts.auto) setTimeout(() => S && S.adv === go && advance(), 1300); }, 450); });
   const titleCard = (kan, sub, h, ms) => new Promise(res => { hideBox(); const e = document.createElement('div'); e.className = 'ce-title'; e.innerHTML = `<div>${kan ? `<div class="ce-k">${esc(kan)}</div>` : ''}<small>${esc(sub || '')}</small><h1>${esc(h || '')}</h1><i class="ce-line2"></i></div>`; S.ui.appendChild(e); requestAnimationFrame(() => e.classList.add('on')); SND.gong();
     setTimeout(() => { e.classList.remove('on'); setTimeout(() => { e.remove(); res(); }, 600); }, S.skipping ? 600 : (ms || 2600)); });
-  const video = (id) => new Promise(res => { if (S.skipping || localStorage.kRpgCine === '0') return res(); hideBox(); const e = document.createElement('div'); e.className = 'ce-vid'; e.innerHTML = `<video playsinline preload="auto" src="img/rpg/vid/${esc(id)}.mp4"></video><button class="ce-skip"><em>+</em>Saltar video</button>`; S.ui.appendChild(e); const v = e.querySelector('video');
+  const video = (id) => new Promise(res => { if (S.skipping || localStorage.kRpgCine === '0') return res(); hideBox(); const e = document.createElement('div'); e.className = 'ce-vid'; e.innerHTML = `<video playsinline preload="auto" src="img/rpg/vid/${esc(id)}.mp4"></video><button class="ce-skip"><em>${K.rpgOn ? 'Y' : '+'}</em>Saltar video</button>`; S.ui.appendChild(e); const v = e.querySelector('video');
     let done = false; const end = () => { if (done) return; done = true; S && (S.adv = null); v.pause(); e.classList.remove('on'); setTimeout(() => { e.remove(); res(); }, 400); }; v.onended = end; v.onerror = end; e.querySelector('button').onclick = (ev) => { ev.stopPropagation(); end(); };
-    requestAnimationFrame(() => e.classList.add('on')); v.play().catch(() => { v.muted = true; v.play().catch(end); }); if (S.opts.auto) setTimeout(end, 2500); });
+    // Safari cancela play() si se pausa mientras descarga. No reintentar
+    // en silencio hasta que la persona haya elegido seguir jugando.
+    const reproducir = async () => {
+      if (pausada()) await K.rpgPausa.esperar();
+      if (done || !v.isConnected) return;
+      try { await v.play(); }
+      catch (_) {
+        if (done) return;
+        if (pausada()) { await K.rpgPausa.esperar(); return reproducir(); }
+        if (v.muted) end();
+        else { v.muted = true; reproducir(); }
+      }
+    };
+    requestAnimationFrame(() => e.classList.add('on'));
+    reproducir();
+    if (S.opts.auto) setTimeout(end, 2500);
+  });
   const bigKanji = (k) => new Promise(res => { const e = document.createElement('div'); e.className = 'ce-big'; e.textContent = k; S.ui.appendChild(e); SND.shing(); requestAnimationFrame(() => e.classList.add('on')); setTimeout(() => { e.classList.remove('on'); setTimeout(() => { e.remove(); }, 600); res(); }, S.skipping ? 300 : 1500); });
   const fallFx = (kind) => { const N = kind === 'plumas' ? 40 : 60; const items = []; const glyphs = '名言葉心川星灯雪火風月山海空花水森夢光音'; for (let i = 0; i < N; i++) items.push({ x: Math.random() * S.W, y: -Math.random() * S.H, v: .3 + Math.random() * .8, r: Math.random() * 6, ch: glyphs[i % glyphs.length], up: kind === 'borrar' });
     const t0 = performance.now(); const f = { draw: (g, now) => { const k = (now - t0) / 6000; if (k > 1) f.dead = true; for (const it of items) { it.y += it.up ? -it.v * .6 : it.v * .5; it.x += Math.sin(now / 500 + it.r) * .3;
@@ -397,28 +441,40 @@
     S.fx.push({ draw: (g, now) => { const k = (now - t0) / 450; if (k > 1) return; g.strokeStyle = neg ? '#1a0a2a' : '#fffbe0'; g.lineWidth = 2; g.beginPath(); pts.forEach(([a, b], i) => i ? g.lineTo(a, b) : g.moveTo(a, b)); g.stroke(); }, get dead() { return performance.now() - t0 > 450; } }); S.flash = neg ? 0 : .7; S.shake = 6; SND.rayo(); };
   const nubeFx = () => { const t0 = performance.now(); S.fx.push({ draw: (g, now) => { const k = Math.min(1, (now - t0) / 2500); const y = S.H - k * (S.H - S.gy + 8); for (let i = 0; i < 10; i++) { const x = S.W * i / 9; g.fillStyle = i % 2 ? '#9a7ad8' : '#b89ae8'; g.beginPath(); g.ellipse(x, y + 8 + Math.sin(now / 400 + i) * 2, 18, 9, 0, 0, 7); g.fill(); } }, get dead() { return performance.now() - t0 > 3500; } }); };
 
-  const goshuin = (wk, chT) => { const W = D().WORDS[wk] || {}; const k = (W.ja || '言|').split('|')[0]; SND.sello(); return card(`<small>${esc(chT || '')}</small><div class="ce-sello"><b>${esc(k.length > 2 ? k.slice(0, 2) : k)}</b><i>御朱印</i></div><p>El monje escribe el sello del capítulo con la palabra <i>${esc((W.ja || '').split('|')[1] || wk)}</i>: ${esc(W.es || '')}.</p>`, { btn: 'Guardar sello' }); };
+  const goshuin = (wk, chT, confirmar) => { const W = D().WORDS[wk] || {}; const k = (W.ja || '言|').split('|')[0]; SND.sello(); return card(`<small>${esc(chT || '')}</small><div class="ce-sello"><b>${esc(k.length > 2 ? k.slice(0, 2) : k)}</b><i>御朱印</i></div><p>El monje escribe el sello del capítulo con la palabra <i>${esc((W.ja || '').split('|')[1] || wk)}</i>: ${esc(W.es || '')}.</p>`, { btn: 'Guardar sello', confirmar }); };
   const langOf = () => (S.opts.lang || (S.opts.P && S.opts.P.lang) || (window.P && window.P.lang) || 'en');
-  const wordCard = async (wk) => { const W = D().WORDS[wk]; if (!W) return; const lang = langOf(); const tl = (W[lang] || W.en || '').split('|')[0]; const LN = K.lang ? (K.lang(lang) || {}).name : lang; SND.shing();
+  const wordCard = async (wk, punto, guardar) => { const W = D().WORDS[wk]; if (!W) return; const lang = langOf(); const tl = (W[lang] || W.en || '').split('|')[0]; const LN = K.lang ? (K.lang(lang) || {}).name : lang; SND.shing();
     try { K.speak && !S.opts.auto && K.speak(lang === 'ja' ? W.ja.split('|')[0] : tl, lang); } catch (e) { }
     await card(`<small>Palabra del capítulo</small><div class="ce-k">${esc(W.ja.split('|')[0])}</div><div class="ce-ro">${esc(W.ja.split('|')[1] || '')}</div><p>${esc(W.es)}</p>${lang !== 'ja' ? `<div class="ce-tl"><small>En ${esc(LN || lang)}</small><b>${esc(tl)}</b></div>` : ''}<em>${esc(W.nota || '')}</em>`);
-    if (S.opts.mode === 'idioma' && !S.skipping) await quiz(wk); };
+    if (S.opts.mode === 'idioma' && !S.skipping) { if (punto) punto.quiz = true; await quiz(wk, guardar); } };
   // práctica corta (modo idioma): ¿qué significa la palabra? 3 opciones
-  const quiz = (wk) => new Promise(res => { const Wd = D().WORDS, W = Wd[wk], lang = langOf(); const others = Object.keys(Wd).filter(k => k !== wk).sort(() => Math.random() - .5).slice(0, 2); const opts = [wk, ...others].sort(() => Math.random() - .5);
+  const quiz = (wk, guardar) => new Promise(res => { const Wd = D().WORDS, W = Wd[wk], lang = langOf(); const others = Object.keys(Wd).filter(k => k !== wk).sort(() => Math.random() - .5).slice(0, 2); const opts = [wk, ...others].sort(() => Math.random() - .5);
     const label = (k) => lang === 'ja' ? Wd[k].es : (Wd[k][lang] || Wd[k].en).split('|')[0]; hideBox();
     const e = document.createElement('div'); e.className = 'ce-card'; e.innerHTML = `<div class="ce-panel"><small>Práctica Kotodama</small><p>¿Qué significa <i>${esc(W.ja.split('|')[0])}</i> (${esc(W.ja.split('|')[1])})?</p><div class="ce-btns">${opts.map((k, i) => `<button class="ce-b" data-k="${k}"><span><b>${'ABX'[i]}</b></span>${esc(label(k))}</button>`).join('')}</div></div>`;
     S.ui.appendChild(e); requestAnimationFrame(() => e.classList.add('on')); let done = false; const pick = (k) => { if (done) return; done = true; S.choiceKey = null; const ok = k === wk; e.querySelectorAll('[data-k]').forEach(b => { b.disabled = true; if (b.dataset.k === wk) b.classList.add('ok'); else if (b.dataset.k === k) b.classList.add('bad'); }); SX(ok ? 'ok' : 'hit');
-      (S.state.words || (S.state.words = { n: 0, ok: 0 })).n++; if (ok) S.state.words.ok++; setTimeout(() => { e.remove(); res(ok); }, ok ? 900 : 1900); };
+      (S.state.words || (S.state.words = { n: 0, ok: 0 })).n++; if (ok) S.state.words.ok++; guardar(); setTimeout(() => { e.remove(); res(ok); }, ok ? 900 : 1900); };
     e.querySelectorAll('[data-k]').forEach(b => b.onclick = (ev) => { ev.stopPropagation(); pick(b.dataset.k); }); S.choiceKey = (btn) => pick(btn === 'a' ? opts[0] : opts[1]); if (S.opts.auto) setTimeout(() => pick(wk), 900); });
-  const choice = (q, list) => new Promise(res => { hideBox(); const e = document.createElement('div'); e.className = 'ce-card'; e.innerHTML = `<div class="ce-panel"><small>Tú decides</small><h2>${fmt(q)}</h2><div class="ce-btns">${list.map(([t], i) => `<button class="ce-b" data-i="${i}"><span><b>${'AB'[i] || 'X'}</b></span>${esc(t)}</button>`).join('')}</div></div>`; S.ui.appendChild(e); requestAnimationFrame(() => e.classList.add('on'));
-    let done = false; const pick = (i) => { if (done) return; done = true; S.choiceKey = null; SND.ok(); e.classList.remove('on'); setTimeout(() => { e.remove(); res(list[i][1]); }, 300); }; e.querySelectorAll('[data-i]').forEach(b => b.onclick = (ev) => { ev.stopPropagation(); pick(+b.dataset.i); }); S.choiceKey = (b) => pick(b === 'a' ? 0 : 1); if (S.opts.auto) setTimeout(() => pick(0), 1200); });
+  const choice = (q, list, decidir) => new Promise(res => { hideBox(); const e = document.createElement('div'); e.className = 'ce-card'; e.innerHTML = `<div class="ce-panel"><small>Tú decides</small><h2>${fmt(q)}</h2><div class="ce-btns">${list.map(([t], i) => `<button class="ce-b" data-i="${i}"><span><b>${'AB'[i] || 'X'}</b></span>${esc(t)}</button>`).join('')}</div></div>`; S.ui.appendChild(e); requestAnimationFrame(() => e.classList.add('on'));
+    let done = false; const pick = (i) => { if (done) return; done = true; S.choiceKey = null; decidir?.(list[i][1]); SND.ok(); e.classList.remove('on'); setTimeout(() => { e.remove(); res(list[i][1]); }, 300); }; e.querySelectorAll('[data-i]').forEach(b => b.onclick = (ev) => { ev.stopPropagation(); pick(+b.dataset.i); }); S.choiceKey = (b) => pick(b === 'a' ? 0 : 1); if (S.opts.auto) setTimeout(() => pick(0), 1200); });
   const DON = { roca: ['岩', 'Romper rocas', 'El empuje de Zumian parte las rocas grandes que tapan los caminos.'], viento: ['風', 'Salto del viento', 'La pluma de Kurogane te lleva sobre grietas y abismos.'], barca: ['舟', 'Barca de Kōji', 'Ya puedes navegar los ríos y el lago Biwa.'], luz: ['狐火', 'Luz de zorro', 'El kitsunebi de Hoshi ilumina las cuevas oscuras.'], buceo: ['泡', 'Buceo', 'La burbuja de Ryūjin te deja bajar por el remolino hasta el fondo del mar.'], nube: ['雲', 'Nube Shiun', 'La nube morada puede subir hasta el cielo sobre el Fuji.'] };
   const joinCard = (id, leave) => { const w = who(id), pc = portrait(id); (leave ? SND.triste : SND.join)(); const pr = card(`<small>${leave ? 'Deja el equipo' : 'Se une al equipo'}</small><canvas class="ce-jc" width="${pc ? pc.width : 1}" height="${pc ? pc.height : 1}"></canvas><h2 style="color:${w.c}">${esc(w.n)}</h2>`, { ms: 2200 });
     const cv = S.ui.querySelector('.ce-card:last-child .ce-jc'); if (cv && pc) cv.getContext('2d').drawImage(leave ? greyOf(pc) : pc, 0, 0); return pr; };
 
   // ------------------------------------------------------------------ estado (P.rpg.cap del juego unido o localStorage para pruebas)
   const loadState = (opts) => { if (opts.state) return opts.state; try { return JSON.parse(localStorage.kRpgCap || '{}'); } catch (e) { return {}; } };
-  const saveState = () => { const st = S.state; if (S.opts.save) try { S.opts.save(st); } catch (e) { } if (!S.opts.state) try { localStorage.kRpgCap = JSON.stringify(st); } catch (e) { } };
+  // Solo datos de puesta en escena, nunca sprites, temporizadores ni coordenadas de pantalla.
+  // Los diálogos se retoman desde la línea actual. Un movimiento en curso comienza de nuevo.
+  const puntoGuardado = () => {
+    if (!S || S.closed || S.capitulo == null || !S.state?.at) return null;
+    if (S.restaurando) return S.capitulo;
+    const at = S.state.at;
+    at.escena = {
+      fondo: S.place, opciones: S.bgo, musica: S.musica,
+      reparto: Object.values(S.cast).map(c => [c.id, c.xf, c.dir, c.grey, c.float])
+    };
+    return S.capitulo;
+  };
+  const saveState = () => { puntoGuardado(); const st = S.state; if (S.opts.save) try { S.opts.save(st); } catch (e) { } if (!S.opts.state) try { localStorage.kRpgCap = JSON.stringify(st); } catch (e) { } };
   const norm = (st) => { st.join = st.join || []; st.gone = st.gone || []; st.hab = st.hab || []; st.choices = st.choices || {}; st.pages = st.pages || []; return st; };
   // equipo esperado al empezar el capítulo i (por si se entra directo a un capítulo)
   const rosterAt = (i, st) => { const join = ['kaito'], gone = []; const CH = D().CHAPTERS; for (let k = 0; k < i; k++) { const c = CH[k]; (c.joins || []).forEach(id => { if (id === 'zumian' && k === 11) return; if (!join.includes(id)) join.push(id); const g = gone.indexOf(id); if (g >= 0) gone.splice(g, 1); }); (c.leaves || []).forEach(id => { if (!gone.includes(id)) gone.push(id); }); if (k === 9) { if (st.choices.hoshi === 'si') { const g = gone.indexOf('kitsune'); if (g >= 0) gone.splice(g, 1); } } } return { join, gone }; };
@@ -429,31 +485,95 @@
   const addC = (id, x, dir, i) => { S.cast[id] = { id, x: sx(x), xf: x, dir: dir || 1, dy: 0, z: (i || Object.keys(S.cast).length), ph: Math.random() * 4, pose: 'idle', grey: 0, alpha: 1, float: ['grulla', 'fenix', 'ryu', 'silencio', 'kodama', 'zumbido'].includes(id) }; spr(id); };
 
   // ------------------------------------------------------------------ pelea
-  const battle = async (b, chI) => { if (b.intro) await play(b.intro); hideBox();
-    let team = (b.team || []).slice(); const av = avail(); if (!team.length) { team = ['kaito']; for (const id of (S.opts.team || []).concat(av)) if (team.length < 3 && !team.includes(id) && av.includes(id)) team.push(id); }
-    if (b.pick) { const left = av.filter(id => !team.includes(id)); if (left.length && team.length < 3) { const pickId = await new Promise(res => { const e = document.createElement('div'); e.className = 'ce-card'; e.innerHTML = `<div class="ce-panel"><small>Elige al tercero</small><h2>¿Quién pelea con Kaito e Ino?</h2><div class="ce-btns">${left.map(id => `<button class="ce-b" data-id="${id}" style="min-width:120px">${esc(who(id).n)}</button>`).join('')}</div></div>`; S.ui.appendChild(e); requestAnimationFrame(() => e.classList.add('on')); e.querySelectorAll('[data-id]').forEach(x => x.onclick = (ev) => { ev.stopPropagation(); SND.ok(); e.remove(); res(x.dataset.id); }); if (S.opts.auto) setTimeout(() => { e.remove(); res(left[0]); }, 800); }); team.push(pickId); } }
-    team = team.slice(0, 3); if (b.guest) team.push(b.guest);
-    const fo = { place: b.place || S.place, foes: b.foes, boss: b.boss ? b.foes[0] : 0, team, title: b.title, sub: b.sub, ch: chI + 1, fase: b.fase, phase: b.phase, blank: b.blank, voices: b.voices, tutorial: b.tutorial, mode: S.opts.mode, from: 'historia', save: S.opts.saveBattle,
-      story: { events: b.events || [], play: (steps) => playOver(steps) } };
-    for (;;) { S.root.style.visibility = 'hidden'; let r = { win: true };
-      try { if (!S.opts.noBattle && K.rpgPx && K.rpgPx.battle) r = (await K.rpgPx.battle(Object.assign({ auto: S.opts.auto }, fo))) || { win: true }; } catch (e) { console.warn('pelea de historia', e); r = { win: true }; }
-      S.root.style.visibility = ''; if (r.win || b.lose) { if (!r.storyDone) for (const ev of (b.events || [])) { if (ev.steps && !ev._shown) await play(ev.steps); delete ev._shown; if (ev.join) await doJoin(ev.join); } if (b.after) await play(b.after); return true; }
-      const v = await choice('Perdiste la pelea. ¿Qué hacemos?', [['Reintentar', 'otra'], ['Volver al mapa', 'salir']]); if (v === 'salir') return false; } };
+  const battle = async (b, chI, punto) => {
+    const pelea = punto ? (punto.fight ||= {}) : {};
+    if (!pelea.team) {
+      if (b.intro && !await play(b.intro, pelea.intro ||= { step: 0 })) return false;
+      let team = (b.team || []).slice(); const av = avail(); if (!team.length) { team = ['kaito']; for (const id of (S.opts.team || []).concat(av)) if (team.length < 3 && !team.includes(id) && av.includes(id)) team.push(id); }
+      if (b.pick) { hideBox(); const left = av.filter(id => !team.includes(id)); if (left.length && team.length < 3) { const pickId = await new Promise(res => { const e = document.createElement('div'); e.className = 'ce-card'; e.innerHTML = `<div class="ce-panel"><small>Elige al tercero</small><h2>¿Quién pelea con Kaito e Ino?</h2><div class="ce-btns">${left.map(id => `<button class="ce-b" data-id="${id}" style="min-width:120px">${esc(who(id).n)}</button>`).join('')}</div></div>`; S.ui.appendChild(e); requestAnimationFrame(() => e.classList.add('on')); e.querySelectorAll('[data-id]').forEach(x => x.onclick = (ev) => { ev.stopPropagation(); SND.ok(); e.remove(); res(x.dataset.id); }); if (S.opts.auto) setTimeout(() => { e.remove(); res(left[0]); }, 800); }); team.push(pickId); } }
+      team = team.slice(0, 3); if (b.guest) team.push(b.guest);
+      pelea.team = team;
+      puntoGuardado();
+    }
+    hideBox();
+    // Las marcas de eventos pertenecen a un intento, nunca al guion compartido.
+    const events = (b.events || []).map(ev => ({ ...ev }));
+    // El motor guarda esta marca junto con la experiencia, antes de mostrar los premios.
+    const ganada = () => {
+      if (pelea.ganada) return;
+      pelea.ganada = true;
+      pelea.vistos = events.map(ev => !!ev._shown);
+    };
+    const fo = { place: b.place || S.place, foes: b.foes, boss: b.boss ? b.foes[0] : 0, team: pelea.team, title: b.title, sub: b.sub, ch: chI + 1, fase: b.fase, phase: b.phase, blank: b.blank, voices: b.voices, tutorial: b.tutorial, mode: S.opts.mode, from: 'historia', save: S.opts.saveBattle,
+      story: { events, ganada, play: (steps) => playOver(steps) } };
+    while (!pelea.ganada) {
+      S.root.style.visibility = 'hidden';
+      let r = { win: true };
+      try {
+        if (!S.opts.noBattle && K.rpgPx?.battle) r = await K.rpgPx.battle({ auto: S.opts.auto, ...fo });
+      } catch (e) {
+        console.warn('pelea de historia', e);
+        r = null;
+      } finally { S.root.style.visibility = ''; }
+      if (pelea.ganada || (r && (r.win || b.lose))) {
+        ganada();
+        if (r?.storyDone) pelea.storyDone = true;
+        saveState();
+        break;
+      }
+      const v = await choice('Perdiste la pelea. ¿Qué hacemos?', [['Reintentar', 'otra'], ['Volver al mapa', 'salir']]);
+      if (v === 'salir') return false;
+    }
+    // Una partida guardada en resultados o durante este diálogo continúa sin volver a luchar.
+    const despues = [];
+    if (!pelea.storyDone) events.forEach((ev, i) => {
+      if (!pelea.vistos?.[i] && ev.steps) despues.push(...ev.steps);
+      if (ev.join) despues.push(['join', ev.join]);
+    });
+    if (b.after) despues.push(...b.after);
+    return play(despues, pelea.after ||= { step: 0 });
+  };
   // pasos dentro de una pelea (la pelea puede pedir que se muestren encima)
   const playOver = async (steps) => { if (!S) return; const vis = S.root.style.visibility; S.root.style.visibility = ''; S.root.style.background = 'transparent'; S.cv.style.display = 'none'; try { await play(steps); } finally { hideBox(); S.cv.style.display = ''; S.root.style.background = ''; S.root.style.visibility = vis; } };
-  const doJoin = async (id) => { const st = S.state; if (!st.join.includes(id)) st.join.push(id); st.gone = st.gone.filter(x => x !== id); saveState(); if (!S.skipping) await joinCard(id); };
+  const doJoin = async (id, guardar) => {
+    const st = S.state;
+    if (st.join.includes(id) && !st.gone.includes(id)) return;
+    if (!st.join.includes(id)) st.join.push(id);
+    st.gone = st.gone.filter(x => x !== id);
+    guardar();
+    if (!S.skipping) await joinCard(id);
+  };
 
   // ------------------------------------------------------------------ intérprete de pasos
   let CUR = { ch: -1, t: '' };
-  const play = async (steps) => { preCaras(steps); for (let i = 0; i < steps.length; i++) { if (!S || S.closed) return false; const r = await step(steps[i]); if (r === false) return false; } return true; };
-  const step = async (s) => { const [k, a, b2, c2] = s; const now = performance.now();
+  // Un cursor por lista. Confirmar una decisión, unión o premio adelanta su cursor
+  // antes del guardado aunque aún se esté mostrando la tarjeta de celebración.
+  const play = async (steps, punto) => {
+    preCaras(punto?.step ? steps.slice(punto.step) : steps);
+    const escena = S;
+    for (let i = punto?.step || 0; i < steps.length; i++) {
+      if (!S || S !== escena || S.closed) return false;
+      const avanzar = () => {
+        if (!punto || punto.step !== i) return;
+        punto.step = i + 1;
+        delete punto.sub; delete punto.fight; delete punto.quiz; delete punto.escena;
+      };
+      const r = await step(steps[i], punto, () => { avanzar(); saveState(); });
+      if (r === false || !S || S !== escena) return false;
+      avanzar();
+      if (punto && steps[i][0] === 'battle') saveState();
+    }
+    return true;
+  };
+  const step = async (s, punto, guardar) => { const [k, a, b2, c2] = s; const now = performance.now();
+    const rama = pasos => play(pasos, punto && (punto.sub ||= { step: 0 }));
     switch (k) {
-      case 'bg': try { K.rpgMus && K.rpgMus.tema && K.rpgMus.tema(null); } catch (e) { } S.place = a; S.bgo = b2 || {}; S.parts = []; S.bg = makeBG(a, S.bgo, S.W, S.H, S.gy); try { dispatchEvent(new CustomEvent('kotodama:rpg-escena', { detail: { place: a, t: S.bgo.t, ch: CUR.ch } })); } catch (e) { } if (!S.skipping) { S.fade = 1; for (let f = 1; f >= 0; f -= .1) { S.fade = f; await sleep(30); } } S.fade = null; break;
-      case 'music': try { K.rpgMus && K.rpgMus.tema && K.rpgMus.tema(a || null); } catch (e) { } break;
+      case 'bg': S.musica = null; try { K.rpgMus && K.rpgMus.tema && K.rpgMus.tema(null); } catch (e) { } S.place = a; S.bgo = b2 || {}; S.parts = []; S.bg = makeBG(a, S.bgo, S.W, S.H, S.gy); try { dispatchEvent(new CustomEvent('kotodama:rpg-escena', { detail: { place: a, t: S.bgo.t, ch: CUR.ch } })); } catch (e) { } if (!S.skipping) { S.fade = 1; for (let f = 1; f >= 0; f -= .1) { S.fade = f; await sleep(30); } } S.fade = null; break;
+      case 'music': S.musica = a; try { K.rpgMus && K.rpgMus.tema && K.rpgMus.tema(a || null); } catch (e) { } break;
       case 'cast': castSet(a); break;
       case 'add': addC(a, b2, c2); break;
       case 'del': delete S.cast[a]; break;
-      case 'move': { const c = S.cast[a]; if (!c) break; const x1 = sx(b2); if (S.skipping) { c.x = x1; break; } if (x1 !== c.x) c.dir = x1 > c.x ? 1 : -1; c.mv = { x0: c.x, x1, t0: now, ms: c2 || 800 }; if (Math.abs(x1 - c.x) > 2) SX('step'); await sleep(Math.min(c2 || 800, 900)); break; }
+      case 'move': { const c = S.cast[a]; if (!c) break; const x1 = sx(b2); if (S.skipping) { c.x = x1; c.xf = b2; break; } if (x1 !== c.x) c.dir = x1 > c.x ? 1 : -1; c.mv = { x0: c.x, x1, t0: now, ms: c2 || 800 }; if (Math.abs(x1 - c.x) > 2) SX('step'); await sleep(Math.min(c2 || 800, 900)); c.xf = b2; break; }
       case 'turn': { const c = S.cast[a]; if (c) c.dir = b2; break; }
       case 'say': await say(a, b2, c2); break;
       case 'narr': await say('monje', a, null, 'narr'); break;
@@ -465,17 +585,17 @@
       case 'night': { const N = D().NIGHTS[a - 1]; await titleCard(N.kan, N.t, N.sub, 3000); break; }
       case 'video': await video(a); break;
       case 'wait': if (!S.skipping) await sleep(a); break;
-      case 'word': await wordCard(a); break;
-      case 'quiz': if (S.opts.mode === 'idioma' && !S.skipping) await quiz(a); break;
-      case 'only': if ((S.opts.mode || 'jugar') === a) await play(b2); break;
-      case 'choice': { S.skipping = false; const v = await choice(b2, c2); S.state.choices[a] = v; saveState(); break; }
-      case 'if': if (S.state.choices[a] === b2) await play(c2); break;
-      case 'join': await doJoin(a); break;
-      case 'leave': { const st = S.state; if (!st.gone.includes(a)) st.gone.push(a); saveState(); if (!S.skipping) await joinCard(a, 1); break; }
-      case 'don': { const st = S.state; if (!st.hab.includes(a)) st.hab.push(a); saveState(); const d = DON[a] || ['言', a, '']; SND.don(); await card(`<small>Nuevo don de campo</small><div class="ce-k">${esc(d[0])}</div><h2>${esc(d[1])}</h2><p>${esc(d[2])}</p>`); break; }
-      case 'page': { const st = S.state; if (!st.pages.includes(a)) st.pages.push(a); saveState(); await diario(a); break; }
-      case 'goshuin': await goshuin(a, CUR.t); break;
-      case 'battle': { S.skipping = false; const ok = await battle(a, CUR.ch); if (!ok) return false; break; }
+      case 'word': if (punto?.quiz) await quiz(a, guardar); else await wordCard(a, punto, guardar); break;
+      case 'quiz': if (S.opts.mode === 'idioma' && !S.skipping) await quiz(a, guardar); break;
+      case 'only': if ((S.opts.mode || 'jugar') === a) await rama(b2); break;
+      case 'choice': { S.skipping = false; await choice(b2, c2, v => { S.state.choices[a] = v; guardar(); }); break; }
+      case 'if': if (S.state.choices[a] === b2) await rama(c2); break;
+      case 'join': await doJoin(a, guardar); break;
+      case 'leave': { const st = S.state; if (!st.gone.includes(a)) st.gone.push(a); guardar(); if (!S.skipping) await joinCard(a, 1); break; }
+      case 'don': { const st = S.state; if (!st.hab.includes(a)) st.hab.push(a); guardar(); const d = DON[a] || ['言', a, '']; SND.don(); await card(`<small>Nuevo don de campo</small><div class="ce-k">${esc(d[0])}</div><h2>${esc(d[1])}</h2><p>${esc(d[2])}</p>`); break; }
+      case 'page': { const st = S.state; if (!st.pages.includes(a)) st.pages.push(a); guardar(); await diario(a); break; }
+      case 'goshuin': await goshuin(a, CUR.t, guardar); break;
+      case 'battle': { S.skipping = false; const ok = await battle(a, CUR.ch, punto); if (!ok) return false; break; }
     } };
   const fx = async (k, a) => { const c = a && S.cast[a];
     switch (k) {
@@ -496,17 +616,47 @@
 
   // ------------------------------------------------------------------ entradas públicas
   const run = async (steps, opts, chI, meta) => { open(opts); S.state = norm(loadState(opts)); S.skipping = false; CUR = { ch: chI, t: meta ? `Capítulo ${chI + 1} · ${meta.t}` : '' };
-    let from = 0; if (chI >= 0) { const at = S.state.at; if (at && at.ch === chI && at.step > 0 && at.step < steps.length && !opts.restart) from = at.step;
-      // al retomar: aplica el último fondo y reparto antes del punto
-      if (from) { for (let i = from - 1; i >= 0; i--) if (steps[i][0] === 'bg') { await step(steps[i]); break; } for (let i = from - 1; i >= 0; i--) if (steps[i][0] === 'cast') { castSet(steps[i][1]); break; } } }
-    const body = steps.slice(from); const base = from; let ok = true;
-    for (let i = 0; i < body.length; i++) { if (!S) return { done: false }; const r = await step(body[i]); if (r === false) { ok = false; break; } if (chI >= 0) { S.state.at = { ch: chI, step: base + i + 1 }; if (body[i][0] === 'battle') saveState(); } }
-    const st = S.state; if (ok && chI >= 0) { st.at = null; st.done = Math.max(st.done || 0, chI + 1); } saveState(); const res = { done: ok, choices: st.choices, state: st }; hideBox(); if (S && S.fade == null) { for (let f = 0; f <= 1; f += .1) { S.fade = f; await sleep(25); } } close(); return res; };
+    const escena = S, st = S.state;
+    let punto;
+    if (chI >= 0) {
+      S.capitulo = chI;
+      const anterior = st.at;
+      const valido = anterior?.ch === chI && Number.isInteger(anterior.step) && anterior.step >= 0 && anterior.step <= steps.length;
+      punto = st.at = valido && !opts.restart ? anterior : { ch: chI, step: 0 };
+      S.restaurando = true;
+      const foto = punto.escena;
+      if (foto && Array.isArray(foto.reparto)) {
+        if (foto.fondo) await step(['bg', foto.fondo, foto.opciones]);
+        if (foto.musica) await step(['music', foto.musica]);
+        castSet(foto.reparto);
+        for (const [id, , , gris, flota] of foto.reparto) Object.assign(S.cast[id], { grey: gris, float: flota });
+      } else {
+        // Compatibilidad con capítulos de partidas anteriores sin foto de la escena.
+        const prev = steps.slice(0, punto.step).reverse();
+        const bg = prev.find(s => s[0] === 'bg'), cast = prev.find(s => s[0] === 'cast');
+        if (bg) await step(bg);
+        if (cast) castSet(cast[1]);
+      }
+      S.restaurando = false;
+    }
+    const ok = await play(steps, punto);
+    if (!S || S !== escena) return { done: false };
+    hideBox();
+    if (S.fade == null) for (let f = 0; f <= 1; f += .1) {
+      S.fade = f;
+      await sleep(25);
+      if (S !== escena) return { done: false };
+    }
+    if (ok && chI >= 0) { st.at = null; st.done = Math.max(st.done || 0, chI + 1); }
+    saveState();
+    close();
+    return { done: ok, choices: st.choices, state: st };
+  };
   const chapter = async (i, opts = {}) => { const C = D() && D().CHAPTERS[i]; if (!C) return { done: true };
     const st = norm(loadState(opts)); if (!st.join.length || opts.fixRoster) { if (i === 0) { st.join = ['kaito']; st.gone = []; } else { const r = rosterAt(i, st); st.join = r.join; st.gone = r.gone; } if (!opts.state) try { localStorage.kRpgCap = JSON.stringify(st); } catch (e) { } else Object.assign(opts.state, st); }
     return run(C.steps, opts, i, C); };
   const epilogue = (opts = {}) => run(D().EPILOGUE, opts, -1);
   const trueEnd = (opts = {}) => run(D().TRUE_END, opts, -1);
   const page = async (n, opts = {}) => { open(opts); S.state = norm(loadState(opts)); S.bg = null; if (!S.state.pages.includes(n)) S.state.pages.push(n); saveState(); await diario(n); close(); };
-  K.rpgEsc = { chapter, epilogue, trueEnd, play: (steps, opts = {}) => run(steps, opts, -1), page, _S: () => S, _BGF: BGF, _spr: spr, close };
+  K.rpgEsc = { puntoGuardado, chapter, epilogue, trueEnd, play: (steps, opts = {}) => run(steps, opts, -1), page, _S: () => S, _BGF: BGF, _spr: spr, close };
 })();

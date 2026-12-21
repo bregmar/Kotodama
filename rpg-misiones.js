@@ -5,6 +5,8 @@
 //   K.rpgM.talk(id) → promesa                       diálogo con esa persona (aceptar, entregar, tienda, forja)
 //   K.rpgM.dungeons() → [{id,n,place,x,y,open,done,lv,recommended}] entradas de mazmorra en el mapa del mundo (px de 1920×1440)
 //   K.rpgM.enter(id) → promesa                      recorrer la mazmorra
+//   K.rpgM.puntoGuardado() → {id,i,pelea} | null   guardar junto al perfil y al turno de batalla
+//   K.rpgM.reanudar(punto) → promesa                con el perfil restaurado, hasta salir al mapa
 //   K.rpgM.track() → {name,place,x,y} | null        destino del encargo seguido, para la brújula
 //   K.rpgM.pickups(lugar) / K.rpgM.pick(lugar, i)   cosas que brillan en el suelo y recogerlas
 //   K.rpgM.bonus(h) → {atk,def,mag,spd,hp,fx:[…]}   lo que suma el equipo del héroe
@@ -12,6 +14,8 @@
 //   K.rpgM.visit(lugar), K.rpgM.hasDef(h, poder), K.rpgM.journal(), K.rpgM.gear(h), K.rpgM.shop(lugar), K.rpgM.forge()
 (function () {
   const K = window.K || (window.K = {});
+  const { requestAnimationFrame, performance, setTimeout } = K.rpgPausa || window;
+  const pausada = () => K.rpgPausa?.pausada;
   const D = () => window.KRPGM, H = () => (window.KRPG && window.KRPG.HEROES) || {}, X = () => window.KRPGX || null;
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const wait = (ms) => new Promise(r => setTimeout(r, ms));
@@ -22,7 +26,9 @@
   const prof = () => (K.cur && K.cur()) || (LOCAL || (LOCAL = (() => { try { return JSON.parse(localStorage.kRpgM || 'null'); } catch (e) { return null; } })() || { rpg: {} }));
   const S = () => { const P = prof(); const s = P.rpg = P.rpg || {}; s.ch = s.ch || 0; s.ryo = s.ryo || 0; s.xp = s.xp || {}; s.inv = s.inv || {}; s.join = s.join && s.join.length ? s.join : ['kaito'];
     s.q = s.q || {}; s.bag = s.bag || {}; s.own = s.own || {}; s.eq = s.eq || {}; s.dg = s.dg || {}; s.pwDef = s.pwDef || {}; s.pick = s.pick || {}; s.visto = s.visto || {}; return s; };
-  const save = () => { try { if (K.cur && K.cur()) { S().t = Date.now(); K.save && K.save(); } else localStorage.kRpgM = JSON.stringify(prof()); } catch (e) { console.warn('rpgM save', e); } };
+  // Una victoria incluye progreso de encargos, botín y sala. Persistir el conjunto una sola vez.
+  let pagando = false;
+  const save = () => { if (pagando) return; try { if (K.cur && K.cur()) { S().t = Date.now(); K.save && K.save(); } else localStorage.kRpgM = JSON.stringify(prof()); } catch (e) { console.warn('rpgM save', e); } };
   const lvOf = (xp) => { let lv = 1, need = 40; xp = xp || 0; while (xp >= need && lv < 60) { xp -= need; lv++; need = Math.round(40 + lv * lv * 6); } return lv; };
   const heroLv = (h) => lvOf(S().xp[h]);
   const heroN = (h) => (H()[h] && H()[h].n) || h;
@@ -125,7 +131,9 @@
 
   // ------------------------------------------------------------------ capa de pantalla
   let ROOT = null;
-  const root = () => { if (ROOT && ROOT.isConnected) return ROOT; ROOT = document.createElement('div'); ROOT.className = 'pm-root'; document.body.appendChild(ROOT); return ROOT; };
+  const root = () => { if (ROOT && ROOT.isConnected) return ROOT; ROOT = document.createElement('div'); ROOT.className = 'pm-root';
+    ROOT.addEventListener('click', ev => { if (pausada()) { ev.preventDefault(); ev.stopPropagation(); } }, true);
+    document.body.appendChild(ROOT); return ROOT; };
   const close = () => { if (ROOT) ROOT.remove(); ROOT = null; };
   const screen = (cls, html) => { const r = root(); r.innerHTML = `<div class="pm-scr ${cls}"><div class="pm-bgfx"></div>${html}</div>`; stars(r.querySelector('.pm-bgfx')); return r.firstChild; };
   // fondo: noche con estrellas de pixel y faroles lejanos
@@ -170,7 +178,7 @@
   // tarjeta grande con cofre o regalo
   const rewardCard = (title, items, sub) => new Promise(res => { if (!items.length) return res(); const r = root(), e = document.createElement('div'); e.className = 'pm-rew'; SX.open();
     e.innerHTML = `<div class="pm-rays"></div><div class="pm-panel pm-rewb"><small>${esc(sub || '¡Recompensa!')}</small><b>${esc(title)}</b><ul>${items.map((it, i) => `<li style="--d:${.25 + i * .18}s" class="${it.gear ? 'gear' : ''}">${cvTag(it.ic, 'lg')}<span>${esc(it.n)}${it.gear ? `<small>${esc(gearLine(it.id))}</small>` : ''}</span></li>`).join('')}</ul><button class="pm-a pm-opt a" data-ok><i>A</i><span>Seguir</span></button></div>`;
-    r.appendChild(e); const done = () => { removeEventListener('keydown', kk); SX.sel(); e.remove(); res(); }; const kk = (ev) => { if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'a') done(); }; addEventListener('keydown', kk); e.querySelector('[data-ok]').onclick = done; });
+    r.appendChild(e); const done = () => { removeEventListener('keydown', kk); SX.sel(); e.remove(); res(); }; const kk = (ev) => { if (pausada()) return; if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'a') done(); }; addEventListener('keydown', kk); e.querySelector('[data-ok]').onclick = done; });
   const statTxt = (b) => Object.entries(b).filter(([, v]) => v).map(([k, v]) => `+${v} ${({ atk: 'ataque', mag: 'magia', def: 'defensa', hp: 'vida', spd: 'rapidez' })[k]}`).join(' · ');
   const gearLine = (id) => { const e = D().EQUIPO[id]; if (!e) return ''; return `${heroN(e.h)} · ${statTxt(e.b)}${e.fx ? ' · ' + D().FX[e.fx].n : ''}`; };
 
@@ -245,7 +253,7 @@
   const pick = (place, i = 0) => { const pk = pickups(place)[i]; if (!pk) return null; const s = S(); s.bag[pk.it] = (s.bag[pk.it] || 0) + 1; SX.coin(); QS().forEach(check); save(); toast(`Encontraste: ${itemN(pk.it)}`); flush(); return pk.it; };
   const visit = (place) => { const s = S(); s.visto[place] = 1; QS().forEach(q => { const p = cur(q); if (p && p.k === 'ir' && p.p === place) advance(q); }); save(); flush(); };
   // La pelea pixel avisa por onWin antes de devolver el resultado. En las
-  // mazmorras lo tramita fight al regresar, con el lugar y los rivales reales.
+  // mazmorras lo tramita fight al conceder la experiencia, con el lugar y los rivales reales.
   let enEncargo = false;
   const onWin = (foes, place) => { if (!enEncargo) registrarVictoria(foes, place); };
   const registrarVictoria = (foes, place) => { const s = S(); foes = (foes || []).map(f => typeof f === 'string' ? f : (f && (f.id || f.k))).filter(Boolean);
@@ -273,7 +281,7 @@
     const pEl = box.querySelector('p'), op = box.querySelector('.pm-op'); let i = 0, full = false; const T = String(text);
     const showOps = () => { full = true; pEl.textContent = T; op.innerHTML = (opts.length ? opts : [{ t: 'Seguir', v: null }]).map((o, j) => `<button class="pm-opt ${j ? '' : 'a'}" data-j="${j}"><i>${j ? 'B' : 'A'}</i>${esc(o.t)}</button>`).join(''); op.querySelectorAll('button').forEach(b => b.onclick = () => { SX.sel(); removeEventListener('keydown', kk); const o = (opts.length ? opts : [{ v: null }])[+b.dataset.j]; res(o.v); }); };
     const tick = () => { if (full || !box.isConnected) return; i += 2; pEl.textContent = T.slice(0, i); if (i % 6 === 0) SX.talk(); if (i >= T.length) showOps(); else setTimeout(tick, 22); };
-    const kk = (ev) => { if (!full) { if (ev.key === 'Enter' || ev.key === ' ') showOps(); return; } const bs = op.querySelectorAll('button'); if (ev.key === 'Enter' || ev.key === 'a') bs[0] && bs[0].click(); if (ev.key === 'Escape' || ev.key === 'b') (bs[1] || bs[0]).click(); };
+    const kk = (ev) => { if (pausada()) return; if (!full) { if (ev.key === 'Enter' || ev.key === ' ') showOps(); return; } const bs = op.querySelectorAll('button'); if (ev.key === 'Enter' || ev.key === 'a') bs[0] && bs[0].click(); if (ev.key === 'Escape' || ev.key === 'b') (bs[1] || bs[0]).click(); };
     addEventListener('keydown', kk); box.querySelector('.pm-tb').onclick = (ev) => { if (!full && !ev.target.closest('button')) showOps(); }; tick(); });
   const talkEnd = () => { const b = ROOT && ROOT.querySelector('.pm-talk'); if (b) b.remove(); };
 
@@ -415,7 +423,23 @@
   const team3 = () => { const s = S(); const t = (s.team3 && s.team3.filter(h => s.join.includes(h))) || []; return (t.length ? t : s.join).slice(0, 3); };
   const fight = async (foes, o = {}) => { const s = S(); if (!o.hero && ROOT && ROOT.dataset.hero) o.hero = ROOT.dataset.hero; const cfg = { team: o.hero ? [o.hero].concat(team3().filter(h => h !== o.hero)).slice(0, 3) : team3(), foes, boss: o.boss || null, place: o.place, bg: o.bg, title: o.title, lv: o.lv, bonus };
     if (enEncargo) return { win: false };
-    let win = true;
+    let win = true, resultado;
+    // La pantalla de experiencia puede seguir abierta al guardar. No esperar a «Seguir»
+    // para acreditar el resto de premios ni volver a concederlos al cerrar la pelea.
+    cfg.alGanar = () => {
+      if (resultado) return;
+      pagando = true;
+      try {
+        registrarVictoria(o.boss ? [o.boss] : foes, o.place);
+        const gap = (o.lv || 1) - teamLv(), catchUp = Math.max(.25, Math.min(2, 1 + gap * .15));
+        const xp = Math.round((o.boss ? 160 : 30) * (1 + (o.lv || 1) * .25) * catchUp), ryo = Math.round((o.boss ? 120 : 20) * (1 + (o.lv || 1) * .2));
+        cfg.team.forEach(h => s.xp[h] = (s.xp[h] || 0) + xp);
+        s.ryo += ryo;
+        resultado = { win: true, xp, ryo };
+        o.alGanar?.();
+      } finally { pagando = false; }
+      save();
+    };
     const r0 = ROOT;
     if (r0) r0.style.visibility = 'hidden';
     enEncargo = true;
@@ -433,15 +457,32 @@
       enEncargo = false;
       if (r0) r0.style.visibility = '';
     }
-    if (win) { registrarVictoria(o.boss ? [o.boss] : foes, o.place); const gap = (o.lv || 1) - teamLv(), catchUp = Math.max(.25, Math.min(2, 1 + gap * .15)); const xp = Math.round((o.boss ? 160 : 30) * (1 + (o.lv || 1) * .25) * catchUp), ryo = Math.round((o.boss ? 120 : 20) * (1 + (o.lv || 1) * .2)); cfg.team.forEach(h => s.xp[h] = (s.xp[h] || 0) + xp); s.ryo += ryo; save(); return { win, xp, ryo }; }
-    return { win }; };
+    if (win) cfg.alGanar(); // También funciona en la demo y con el motor anterior.
+    return resultado || { win }; };
 
   // ------------------------------------------------------------------ mazmorras
   const teamLv = () => { const t = team3(); return Math.round(t.reduce((a, h) => a + heroLv(h), 0) / (t.length || 1)); };
   const shadowOf = (M, r) => { const hh = H()[M.h] || {}; return { n: `Sombra de ${heroN(M.h)}`, kan: hh.kan || '影', lv: M.pisos[r.i], c: hh.c || '#5a3a7a', lines: [['¿Tan pronto aquí? Muéstrame tu primer golpe.', 'Peleas como yo… pero yo no dudo.', 'Para ser fuerte, primero vence lo que temes.', 'Soy todo lo que podrías ser. Tómalo, si puedes.'][r.i]] }; };
   const SALA_N = { sello: 'Guardián del piso', pelea: 'Pelea', cofre: 'Cofre', fuente: 'Fuente de descanso', secreto: 'Pasadizo secreto', jefe: 'Jefe' };
   const findDg = (id) => D().MAZMORRAS[id] || D().SANTUARIOS[id] || D().SANTUARIOS[String(id).replace(/^s_/, '')];
-  const enter = (id) => new Promise(res => { const M = findDg(id), s = S(); if (!M) return res(); id = M.id || id; if (M.sant && M.h === 'tengu') { const x = santuarios().find(z => z.h === 'tengu'); if (!x.open) { toast('Este santuario despierta después del final, con los otros 13 completos'); return res(); } } else if (M.sant && !s.join.includes(M.h)) { toast(`${heroN(M.h)} aún no está en tu escuadrón`); return res(); } if (M.req && !can(M.req)) { toast(`Necesitas ${D().HABILIDADES[M.req].n} para entrar`); return res(); } const st = s.dg[id] = s.dg[id] || { i: 0, got: [] }; if (st.jefe && st.i >= M.salas.length) st.i = 0; const own = !ROOT;
+  let puntoActivo = null;
+  const puntoGuardado = () => puntoActivo?.() || null;
+  const reanudar = async punto => {
+    if (!punto || typeof punto.id !== 'string' || puntoActivo) return;
+    const M = findDg(punto.id), st = S().dg[punto.id];
+    // El índice y el inventario válidos son los del perfil, nunca los de un marcador antiguo.
+    if (!M?.salas || (M.id && M.id !== punto.id) || !Number.isInteger(st?.i) ||
+        st.i !== punto.i || st.i < 0 || st.i > M.salas.length) return;
+    await enter(punto.id, punto);
+  };
+  const enter = (id, punto) => new Promise(res => {
+    const M = findDg(id), s = S();
+    if (!M?.salas || puntoActivo) return res();
+    id = M.id || id;
+    if (M.sant && M.h === 'tengu') { const x = santuarios().find(z => z.h === 'tengu'); if (!x.open) { toast('Este santuario despierta después del final, con los otros 13 completos'); return res(); } } else if (M.sant && !s.join.includes(M.h)) { toast(`${heroN(M.h)} aún no está en tu escuadrón`); return res(); } if (M.req && !can(M.req)) { toast(`Necesitas ${D().HABILIDADES[M.req].n} para entrar`); return res(); }
+    const st = s.dg[id] = s.dg[id] || { i: 0, got: [] };
+    if (!punto && st.jefe && st.i >= M.salas.length) st.i = 0;
+    const own = !ROOT;
     const el = screen('pm-dg', `<canvas class="pm-dgcv"></canvas>
       <div class="pm-top"><button class="pm-x" data-x>Salir</button><div class="pm-tt"><small>${M.sant ? `Santuario de ${esc(heroN(M.h))} · 4 poderes definitivos` : `${st.jefe ? 'Revancha' : 'Mazmorra opcional'}`}</small><b>${esc(M.n)}</b></div><span class="pm-ryo">${cvTag(icon('ryo', 3), 'sm')}<b data-ryo>${s.ryo}</b></span></div>
       <div class="pm-dgbar"><div class="pm-rooms">${M.salas.map((r, i) => `<i class="k-${r.k}" data-r="${i}"></i>`).join('')}</div></div>
@@ -450,7 +491,7 @@
     const lead = M.sant ? M.h : team3()[0], spr = (K.rpgPx && K.rpgPx._C && K.rpgPx._C[lead]) ? K.rpgPx.sprite(lead) : (K.rpgPx && K.rpgPx.sprite('kaito'));
     const fit = () => { const sw = innerWidth, sh = innerHeight; SC = Math.max(2, Math.round(Math.min(sw, sh) / (sh > sw ? 190 : 240))); Wd = Math.ceil(sw / SC); Hd = Math.ceil(sh / SC); cv.width = Wd; cv.height = Hd; cv.style.width = Wd * SC + 'px'; cv.style.height = Hd * SC + 'px'; };
     fit(); addEventListener('resize', fit);
-    const SP = 90; let hx = st.i * SP, tx = hx, cam = hx; const pal = M.pal; const parts = []; const t0 = performance.now(); let shake = 0;
+    const SP = 90; let hx = Math.min(st.i, M.salas.length - 1) * SP, tx = hx, cam = hx; const pal = M.pal; const parts = []; const t0 = performance.now(); let shake = 0;
     const rock = (x, y) => { const h = Math.sin(x * .05) * 8 + Math.sin(x * .13 + y) * 5 + Math.sin(x * .31) * 2; return h; };
     const drawRoom = (k, x, y, t, done, r) => { if (k === 'pelea') { g.fillStyle = done ? '#5a5a6a' : '#e8d8b8'; g.fillRect(x - 6, y - 14, 2, 12); g.fillRect(x + 4, y - 14, 2, 12); g.fillRect(x - 9, y - 6, 8, 2); g.fillRect(x + 1, y - 6, 8, 2); if (!done) { g.fillStyle = '#e04848'; g.fillRect(x - 1, y - 18 + Math.sin(t * 4) * 1.5, 2, 3); } }
       if (k === 'cofre') { const op = done; g.fillStyle = '#6a3a1a'; g.fillRect(x - 8, y - 9, 16, 9); g.fillStyle = op ? '#3a2010' : '#8a4a22'; g.fillRect(x - 8, op ? y - 15 : y - 13, 16, op ? 3 : 5); g.fillStyle = '#f2c444'; g.fillRect(x - 8, y - 7, 16, 1); g.fillRect(x - 1, y - 9, 2, 3); if (!op) { const a = .4 + Math.sin(t * 3) * .3; g.fillStyle = `rgba(255,230,140,${a})`; g.fillRect(x - 10, y - 17, 1, 1); g.fillRect(x + 9, y - 13, 1, 1); } }
@@ -497,31 +538,95 @@
       const sh = r.k === 'sello' ? shadowOf(M, r) : null; nx.textContent = r.k === 'jefe' ? D().MALOS[M.jefe].n : sh ? sh.n : SALA_N[r.k]; if (sh) { const got = (s.pwDef[M.h] || []).includes(defPowers(M.h)[r.i]); ex.textContent = r.req && !can(r.req) ? `Sellado: vuelve con ${D().HABILIDADES[r.req].n}` : `Piso ${r.i + 1} · nivel recomendado ${sh.lv} · tu equipo ${teamLv()}${got ? ' · ya ganado' : ''}`; gl.textContent = r.req && !can(r.req) ? 'Salir' : '¡A pelear!'; sk.hidden = !got; return; } ex.textContent = r.k === 'pelea' ? `${r.f.length} enemigos · Nv. ${M.lv}` : r.k === 'cofre' ? 'Algo brilla dentro' : r.k === 'fuente' ? 'El equipo descansa y se guarda el avance' : r.k === 'secreto' ? `Tras la pared hay un guardián de nivel ${M.lv + 2}` : (st.jefe ? 'Revancha: más fuerte, suelta Tamahagane' : `Nivel ${D().MALOS[M.jefe].lv} · jefe opcional`);
       gl.textContent = r.k === 'pelea' || r.k === 'jefe' ? '¡A pelear!' : r.k === 'cofre' ? 'Abrir' : r.k === 'secreto' ? 'Romper la pared' : 'Descansar'; sk.hidden = r.k !== 'secreto'; };
     const walkTo = (i) => new Promise(r => { tx = i * SP; const chk = () => Math.abs(tx - hx) < .6 ? r() : setTimeout(chk, 50); chk(); });
-    const next = async () => { st.i++; save(); hud(); await walkTo(Math.min(st.i, M.salas.length - 1)); };
-    const run = async (skip) => { if (busy) return; busy = true; const r = M.salas[st.i];
+    let pelea = false;
+    puntoActivo = () => ({ id, i: st.i, pelea });
+    const mover = () => { hud(); return walkTo(Math.min(st.i, M.salas.length - 1)); };
+    const combatir = async (foes, opts, premio) => {
+      pelea = true;
+      try {
+        return await fight(foes, { ...opts, place: M.p, bg: id, alGanar: () => {
+          pelea = false;
+          st.i++;
+          premio?.();
+        } });
+      } finally { pelea = false; }
+    };
+    const run = async (skip, retomar = false) => {
+      if (!alive || busy || pausada() || (skip && sk.hidden)) return;
+      busy = true;
+      const i = st.i, r = M.salas[i];
+      let got;
+      const tesoro = () => {
+        if (st.got.includes(i)) return;
+        st.got.push(i);
+        got = give({ it: [r.it] });
+      };
       try {
         if (!r) { exit(); return; }
-        if (skip) { SX.sel(); await next(); return; }
-        SX.sel();
-        if (r.k === 'pelea') { const out = await fight(r.f, { place: M.p, lv: M.lv, bg: id, title: M.n }); if (!out.win) { await say('tetsu', 'Retirarse también es de sabios. Sube de nivel y vuelve: la mazmorra te espera donde la dejaste.'); talkEnd(); exit(); return; } shake = 10; toast(`+${out.xp} exp · +${out.ryo} ryō`); await next(); }
-        else if (r.k === 'cofre') { if (!st.got.includes(st.i)) { st.got.push(st.i); const got = give({ it: [r.it] }); await rewardCard(M.n, got, '¡Cofre abierto!'); } await next(); }
-        else if (r.k === 'fuente') { SX.fan(); el.classList.add('heal'); await wait(900); el.classList.remove('heal'); toast('El equipo descansó. Avance guardado.'); await next(); }
-        else if (r.k === 'secreto') { const foes = M.salas.filter(x => x.k === 'pelea').pop().f.concat(['roca']).slice(0, 3); shake = 14; SX.clang(); const out = await fight(foes, { place: M.p, lv: M.lv + 2, bg: id, title: 'Pasadizo secreto' }); if (out.win) { if (!st.got.includes(st.i)) { st.got.push(st.i); await rewardCard('Pasadizo secreto', give({ it: [r.it] }), '¡Tesoro escondido!'); } await next(); } else { toast('El guardián del pasadizo es muy fuerte. Puedes seguir de largo.'); } }
-        else if (r.k === 'sello') { if (r.req && !can(r.req)) { await say(M.h, `Una puerta de nubes sella el último piso. Volveremos cuando tengamos ${D().HABILIDADES[r.req].n}.`); talkEnd(); exit(); return; }
-          const sh = shadowOf(M, r), pw = defPowers(M.h)[r.i]; if (teamLv() < sh.lv - 4) { const v = await say(M.h, `Mi sombra del piso ${r.i + 1} es muy fuerte (nivel ${sh.lv}). Somos nivel ${teamLv()}. ¿Lo intentamos igual?`, [{ t: 'Sí, ¡vamos!', v: 1 }, { t: 'Mejor vuelvo luego', v: 0 }]); talkEnd(); if (!v) { exit(); return; } }
-          await bossIntro(sh); const out = await fight(['sombra:' + M.h], { boss: 'sombra:' + M.h, place: M.p, lv: sh.lv, bg: id, title: sh.n, shadow: M.h });
+        if (!retomar) SX.sel();
+        if (skip || r.k === 'fuente' || r.k === 'cofre') {
+          if (!skip && r.k === 'fuente') {
+            SX.fan(); el.classList.add('heal'); await wait(900); el.classList.remove('heal');
+            toast('El equipo descansó. Avance guardado.');
+          }
+          st.i++;
+          if (!skip && r.k === 'cofre') tesoro();
+          if (got) await rewardCard(M.n, got, '¡Cofre abierto!');
+          else save();
+        } else if (r.k === 'pelea') {
+          const out = await combatir(r.f, { lv: M.lv, title: M.n });
+          if (!out.win) { await say('tetsu', 'Retirarse también es de sabios. Sube de nivel y vuelve: la mazmorra te espera donde la dejaste.'); talkEnd(); exit(); return; }
+          shake = 10; toast(`+${out.xp} exp · +${out.ryo} ryō`);
+        } else if (r.k === 'secreto') {
+          const foes = M.salas.filter(x => x.k === 'pelea').pop().f.concat(['roca']).slice(0, 3);
+          if (!retomar) { shake = 14; SX.clang(); }
+          const out = await combatir(foes, { lv: M.lv + 2, title: 'Pasadizo secreto' }, tesoro);
+          if (!out.win) { toast('El guardián del pasadizo es muy fuerte. Puedes seguir de largo.'); return; }
+          if (got) await rewardCard('Pasadizo secreto', got, '¡Tesoro escondido!');
+        } else if (r.k === 'sello') {
+          if (r.req && !can(r.req)) { await say(M.h, `Una puerta de nubes sella el último piso. Volveremos cuando tengamos ${D().HABILIDADES[r.req].n}.`); talkEnd(); exit(); return; }
+          const sh = shadowOf(M, r), pw = defPowers(M.h)[r.i];
+          if (!retomar && teamLv() < sh.lv - 4) { const v = await say(M.h, `Mi sombra del piso ${r.i + 1} es muy fuerte (nivel ${sh.lv}). Somos nivel ${teamLv()}. ¿Lo intentamos igual?`, [{ t: 'Sí, ¡vamos!', v: 1 }, { t: 'Mejor vuelvo luego', v: 0 }]); talkEnd(); if (!v) { exit(); return; } }
+          if (!retomar) await bossIntro(sh);
+          const nuevo = !(s.pwDef[M.h] || []).includes(pw);
+          const out = await combatir(['sombra:' + M.h], { boss: 'sombra:' + M.h, lv: sh.lv, title: sh.n }, () => {
+            if (!nuevo) return;
+            (s.pwDef[M.h] ||= []).push(pw);
+            if (r.i === 3) got = give({ ryo: 1500, it: ['tamahagane'] });
+          });
           if (!out.win) { toast('La sombra ganó esta vez. Sube de nivel o cambia el equipo, y vuelve.'); exit(); return; }
-          s.pwDef[M.h] = s.pwDef[M.h] || []; if (!s.pwDef[M.h].includes(pw)) { s.pwDef[M.h].push(pw); save(); await powerCine(M.h, pw); if (r.i === 3) await rewardCard(M.n, give({ ryo: 1500, it: ['tamahagane'] }), '¡Santuario completo!'); } await next(); }
-        else if (r.k === 'jefe') { const B = D().MALOS[M.jefe]; await bossIntro(B, st.jefe); const out = await fight([M.jefe], { boss: M.jefe, place: M.p, lv: B.lv + (st.jefe ? 6 : 0), bg: id, title: B.n, rematch: !!st.jefe });
+          if (nuevo) await powerCine(M.h, pw);
+          if (got) await rewardCard(M.n, got, '¡Santuario completo!');
+        } else if (r.k === 'jefe') {
+          const B = D().MALOS[M.jefe], primera = !st.jefe, revancha = !primera && !st.rev, poderes = [];
+          if (!retomar) await bossIntro(B, st.jefe);
+          const out = await combatir([M.jefe], { boss: M.jefe, lv: B.lv + (primera ? 0 : 6), title: B.n }, () => {
+            if (primera) {
+              st.jefe = 1;
+              got = give(M.rew);
+              for (const [h, pw] of M.pw) {
+                const lista = s.pwDef[h] ||= [];
+                if (!lista.includes(pw)) { lista.push(pw); poderes.push([h, pw]); }
+              }
+              QS().forEach(check);
+            } else if (revancha) { st.rev = 1; got = give({ it: ['tamahagane'], ryo: 500 }); }
+            else got = give({ ryo: 300 });
+          });
           if (!out.win) { toast('¡Casi! Mejora tu equipo y vuelve.'); exit(); return; }
-          if (!st.jefe) { st.jefe = 1; save(); const got = give(M.rew); await rewardCard(B.n, got, '¡Jefe opcional vencido!'); for (const [h, pw] of M.pw) { s.pwDef[h] = s.pwDef[h] || []; if (!s.pwDef[h].includes(pw)) { s.pwDef[h].push(pw); await powerCine(h, pw); } } save(); QS().forEach(check); await flush(); }
-          else if (!st.rev) { st.rev = 1; const got = give({ it: ['tamahagane'], ryo: 500 }); await rewardCard(B.n, got, '¡Revancha ganada!'); }
-          else { const got = give({ ryo: 300 }); await rewardCard(B.n, got, 'Otra vez vencido'); }
-          st.i = M.salas.length; save(); hud(); }
-      } finally { busy = false; } };
-    const exit = () => { alive = false; if (ROOT) delete ROOT.dataset.hero; removeEventListener('resize', fit); removeEventListener('keydown', key); if (own) close(); res(); };
-    const key = (ev) => { if (ev.key === 'Enter' || ev.key === 'a' || ev.key === ' ') run(); if ((ev.key === 'b') && !sk.hidden) run(true); if (ev.key === 'Escape') exit(); };
-    addEventListener('keydown', key); go.onclick = () => run(); sk.onclick = () => run(true); el.querySelector('[data-x]').onclick = () => { SX.back(); exit(); }; hud(); });
+          await rewardCard(B.n, got, primera ? '¡Jefe opcional vencido!' : revancha ? '¡Revancha ganada!' : 'Otra vez vencido');
+          for (const [h, pw] of poderes) await powerCine(h, pw);
+          if (primera) await flush();
+        }
+        await mover();
+      } finally { busy = false; }
+    };
+    const exit = () => { alive = false; puntoActivo = null; if (ROOT) delete ROOT.dataset.hero; removeEventListener('resize', fit); removeEventListener('keydown', key); if (own) close(); res(); };
+    const key = (ev) => { if (pausada() || busy) return; if (ev.key === 'Enter' || ev.key === 'a' || ev.key === ' ') run(); if (ev.key === 'b') run(true); if (ev.key === 'Escape') exit(); };
+    addEventListener('keydown', key); go.onclick = () => run(); sk.onclick = () => run(true);
+    el.querySelector('[data-x]').onclick = () => { if (!busy) { SX.back(); exit(); } };
+    hud();
+    if (punto?.pelea === true && ['pelea', 'secreto', 'sello', 'jefe'].includes(M.salas[st.i]?.k)) run(false, true);
+  });
   // entrada del jefe: pantalla oscura, sello rojo con su kanji y su frase
   const bossIntro = (B, rematch) => new Promise(res => { SX.boss(); const r = root(), e = document.createElement('div'); e.className = 'pm-boss'; e.style.setProperty('--c', B.c || '#a8202a');
     e.innerHTML = `<div class="pm-bstripe"></div><div class="pm-bseal">${esc(B.kan)}</div><div class="pm-bname"><small>${rematch ? 'Revancha' : 'Jefe opcional'} · Nivel ${B.lv + (rematch ? 6 : 0)}</small><b>${esc(B.n)}</b><p>«${esc(B.lines[0])}»</p></div>`; r.appendChild(e); setTimeout(() => { e.classList.add('out'); setTimeout(() => { e.remove(); res(); }, 450); }, 2600); });
@@ -572,5 +677,5 @@
     visit(place); draw(); });
 
   // addCofre: el mapa registra cofres de los secretos de la vista giratoria (rpg-mapa.js SECRETS)
-  K.rpgM = { addCofre: (id, r) => { if (!COFRES[id]) COFRES[id] = r; }, cofre, can, temples, santuarios, world, npcs, talk, dungeons, enter, track, pickups, pick, bonus, onWin, visit, hasDef, journal, gear, shop, forge, town, close, icon, iconOf, npcFace, state: S, save, _accept: (id) => accept(qById(id)) };
+  K.rpgM = { addCofre: (id, r) => { if (!COFRES[id]) COFRES[id] = r; }, cofre, can, temples, santuarios, world, npcs, talk, dungeons, enter, puntoGuardado, reanudar, track, pickups, pick, bonus, onWin, visit, hasDef, journal, gear, shop, forge, town, close, icon, iconOf, npcFace, state: S, save, _accept: (id) => accept(qById(id)) };
 })();

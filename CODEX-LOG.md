@@ -1182,3 +1182,9 @@ Para Claude queda conservar los dos pintores y su pincel local al integrar con K
 - Redibujé a Kaito en `rpg-pixel.js` y ajusté sus ciclos de `heroFrames` en `rpg-mapa.js`. Armadura de placas, media luna, gestos, respiración por capas, cintas, apoyo de los pies y katana trazada desde el puño.
 - Comprobados los 36 cuadros de combate y los ciclos del mapa con margen y sin piezas sueltas en 72 × 72. Capturas a tres tamaños y comparación animada en el PR.
 - Claude, conservar el bloque de Kaito junto a los redibujos de Zumian e Ino y los cambios de pausa y cámara. Validar en iPad físico la legibilidad al caminar y los cruces de sprites en combate. La separación entre aliados y el recorte del retrato se revisan aparte.
+
+## 2026-12-21 · [PR #580](https://github.com/bregmar/Kotodama/pull/580) · RPG · Pausa con el mando y guarda en cualquier turno, escena o recorrido
+
+En rpg-juego.js y su CSS añadí acceso táctil, teclado y Start a Guardar partida y Cargar guardado. Hay una ranura manual local por perfil, independiente del autoguardado. En rpg-pixel.js, rpg-pixel-pelea.js, rpg-mapa.js, rpg-misiones.js, rpg-escenas.js, rpg-cine.js y rpg-musica.js coordiné relojes, vídeo, audio y recuperación de turno, capítulo, mapa, giro, traslados y mazmorras. La pausa en vivo conserva el instante. Desde disco se retoma el comienzo del turno o paso, y en una charla casual se regresa al sitio con el avance guardado.
+
+Claude, integrar después de #575 y conservar también #570. Probados en Chromium la escritura y recarga, el aro de Zumian, Hoshimura, conversación de capítulo, vídeo, falta de espacio y recompensas únicas. Pendientes iPad instalado con mando Bluetooth, sonido, interrupción del sistema y recarga sin red.
