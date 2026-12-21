@@ -74,7 +74,7 @@ const sfx = {
   boost: () => { tone(500, 0, .1, 'sine', .05, 900); },
   jump: () => tone(400, 0, .3, 'sine', .07, 1000),
   // pasitos suaves (en los minijuegos, al ritmo de las piernas) y un «fiu» al brincar
-  step: (run) => { if (!ac()) return; fxNoise(0, .045, run ? .05 : .035, rnd(900, 1400)); tone(rnd(110, 140), 0, .05, 'sine', run ? .035 : .025, 80); },
+  step: (run) => { if (!ac() || G.FZ_OIDO?.paso(G.FZ_CURM, run)) return; fxNoise(0, .045, run ? .05 : .035, rnd(900, 1400)); tone(rnd(110, 140), 0, .05, 'sine', run ? .035 : .025, 80); },
   whoosh: () => { if (!ac()) return; fxNoise(0, .18, .05, 2400); tone(300, 0, .22, 'sine', .035, 620); }
 };
 let STEPT = 0;
@@ -1558,6 +1558,7 @@ const choose = async (i, at, rem = 1) => {
 const PENT = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
 const stepFx = (i, at, n, last) => { const t = S.tiles[at]; if (!t) return; const TH = T(), g = t.g, col = new TH.Color(COLS[i]), base = new TH.Color(KC[t.k] || 0xffffff), m = t.top.material, e0 = m.emissiveIntensity;
   bell(523 * Math.pow(2, PENT[Math.min(PENT.length - 1, n)] / 12), 0, last ? .6 : .35, last ? .07 : .05);
+  G.FZ_OIDO?.casilla(S, i, at, n, last, music.on);
   const ring = new TH.Mesh(new TH.RingGeometry(.86, 1.02, 40), new TH.MeshBasicMaterial({ color: col, transparent: true, depthWrite: false, side: 2 })); ring.rotation.x = -Math.PI / 2; ring.position.y = .34; g.add(ring);
   const glow = new TH.Sprite(new TH.SpriteMaterial({ map: S.st.glow, color: col, transparent: true, depthWrite: false, blending: TH.AdditiveBlending })); glow.position.y = .5; glow.scale.set(3, 3, 1); g.add(glow);
   S.st.burst(g.position.clone().setY(g.position.y + .45), [COLS[i], '#ffffff'], last ? 18 : 8, { spd: last ? 3 : 2, size: .28, life: 600, g: 1.5, up: 1.6 });
