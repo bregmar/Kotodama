@@ -148,3 +148,7 @@ Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrad
 
 - En `fiesta-resultados.js` y `fiesta-resultados.css` agrupé los puestos empatados, dejé una sola fanfarria en el panel, estabilicé las cifras y mantuve Seguir accesible. Probado en Chromium con grupo, equipos y empate en tres tamaños.
 - Claude, integrar junto al cambio que evita sfx.fan externo en las dos rutas de fiesta.js. Revisar sonido y mando Bluetooth en partida real en iPad. Sin cambios de versión.
+
+## 2026-12-21 · [PR #407](https://github.com/bregmar/Kotodama/pull/407) · Fiesta · Revelar el equipo ganador y distinguir los empates al llegar al primer puesto
+
+En fiesta-resultados.js y fiesta-resultados.css sincronicé el anuncio del equipo con el primer puesto y diferencié victoria y empate. Probé el panel en Chromium con tres formatos, cierre anticipado y movimiento reducido. Claude, integrar después de #346. Esta entrada sustituye su indicación sobre el sonido. Mantener la fanfarria actual de miniRound y teamRound en fiesta.js, pues el panel solo añade acentos. Pendiente escuchar en iPad y probar el mando Bluetooth.
