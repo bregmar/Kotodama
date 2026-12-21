@@ -40,11 +40,11 @@
         : [{ t: 'Conseguir mi criatura', s: 'Primero ve a la Arena', i: BI.play, go: () => toTab('arena') }, { t: 'Unirme a una fiesta', s: 'Con el código de otro aparato', i: BI.live, go: via('fiestaMenu', 'fzs2'), c: 'blue' }],
       more: via('fiestaMenu') },
     { k: 'parchis', n: 'Parchís', c: ['#ff6a4d', '#c4232f'], ico: () => I.parchis(), sub: 'Saca tus fichas a casa',
-      btns: () => [{ t: 'Contra la compu', i: BI.bot, go: via('parchisMenu', 'vsc') }, { t: 'En familia', s: 'Pasando el turno', i: BI.fam, go: via('parchisMenu', 'loc'), c: 'blue' }], more: via('parchisMenu') },
+      btns: () => [{ t: 'Contra la compu', i: BI.bot, go: via('parchisMenu', 'vsc') }, { t: 'En familia', s: 'Pasando el turno', i: BI.fam, go: via('parchisMenu', 'loc'), c: 'blue' }, { t: 'Invitar a la familia', s: 'Cada quien en su aparato', i: BI.live, go: (P) => G.pzHost ? G.pzHost(P) : via('parchisMenu', 'liv')(P), c: 'gold' }], more: via('parchisMenu') },
     { k: 'domino', n: 'Dominó', c: ['#c98a4b', '#5a3317'], ico: () => I.domino(), sub: 'Doble seis',
-      btns: () => [{ t: 'Contra la compu', i: BI.bot, go: via('dominoMenu', 'vsc') }, { t: 'En familia', s: 'Pasando el turno', i: BI.fam, go: via('dominoMenu', 'loc'), c: 'blue' }, { t: 'Aprender', i: BI.cap, go: via('dominoMenu', 'aca'), c: 'green' }], more: via('dominoMenu') },
+      btns: () => [{ t: 'Contra la compu', i: BI.bot, go: via('dominoMenu', 'vsc') }, { t: 'En familia', s: 'Pasando el turno', i: BI.fam, go: via('dominoMenu', 'loc'), c: 'blue' }, { t: 'Invitar a la familia', s: 'Cada quien en su aparato', i: BI.live, go: (P) => G.dmHost ? G.dmHost(P) : via('dominoMenu', 'liv')(P), c: 'gold' }, { t: 'Aprender', i: BI.cap, go: via('dominoMenu', 'aca'), c: 'green' }], more: via('dominoMenu') },
     { k: 'chess', n: 'Ajedrez', c: ['#5d6a9c', '#1b2038'], ico: () => I.chess(), sub: 'Piensa tu jugada',
-      btns: () => [{ t: 'Contra la compu', i: BI.bot, go: via('chessMenu', 'vsc') }, { t: 'En familia', s: 'Dos en este aparato', i: BI.fam, go: via('chessMenu', 'loc'), c: 'blue' }, { t: 'Aprender', i: BI.cap, go: via('chessMenu', 'aca'), c: 'green' }], more: via('chessMenu') },
+      btns: () => [{ t: 'Contra la compu', i: BI.bot, go: via('chessMenu', 'vsc') }, { t: 'En familia', s: 'Dos en este aparato', i: BI.fam, go: via('chessMenu', 'loc'), c: 'blue' }, { t: 'Invitar a la familia', s: 'Cada quien en su aparato', i: BI.live, go: (P) => G.chHost ? G.chHost(P) : via('chessMenu', 'liv')(P), c: 'gold' }, { t: 'Aprender', i: BI.cap, go: via('chessMenu', 'aca'), c: 'green' }], more: via('chessMenu') },
     { k: 'liar', n: 'Dados mentirosos', c: ['#c9622f', '#4a1a0c'], ico: () => I.dice(), sub: '¿Dice la verdad?',
       btns: () => [{ t: 'Contra la compu', i: BI.bot, go: via('liarMenu', 'vsc') }, { t: 'Cada quien en su aparato', i: BI.live, go: via('liarMenu', 'liv'), c: 'blue' }], more: via('liarMenu') }
   ];

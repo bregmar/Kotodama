@@ -406,7 +406,12 @@
     $('#mk', ov).onclick = () => { ov.remove(); hostLobby(P); };
     $('#jn', ov).onclick = async () => { const code = $('#cd', ov).value.trim(); if (code.length < 4) return; $('#st', ov).textContent = 'Conectando…';
       try { const link = await K.live.enter(code); ov.remove(); guestLobby(P, link); } catch (e) { $('#st', ov).textContent = K.live.errText(e); } };
+    return ov;
   };
+  // invitaciones a la familia (invitar.js): abrir la mesa directo y entrar con el código de una invitación
+  G.dmHost = (P) => { hostLobby(P); };
+  G.dmJoin = (P, code) => { const ov = liveMenu(P); $('#cd', ov).value = code; $('#jn', ov).click(); };
+
   const hostLobby = async (P) => {
     const dev = devId(), seats = [Object.assign(me(P), { dev }), null, null, null], peers = []; let team = true, learn = false, room = null, started = false;
     const ov = ovl(`<div class="modal center pz-menu"><h3>${I.live}Mesa de dominó</h3><div class="ar-code" id="code">····</div><p class="muted small">Diles este código. Cada quien toca «Entrar» en su aparato.</p><div class="pz-seats" id="ls"></div>
@@ -421,7 +426,7 @@
         if (started) { p.on((m) => { if (m.t === 'hi') resumeGuest(p, m); }); return; }
         p.on((m) => { if (m.t !== 'hi') return; peers.filter(q => q.dev === m.dev).forEach(q => { q.onclose = null; ((_i) => _i >= 0 && peers.splice(_i, 1))(peers.indexOf(q)); try { q.close(); } catch (e) { } }); seats.forEach((x, j) => { if (j > 0 && x && x.dev === m.dev) seats[j] = null; }); const k = seats.findIndex(x => !x || x.kind === 'bot'); if (k < 0) { p.send({ t: 'full' }); return; } p.dev = m.dev; seats[k] = { name: m.name, kind: 'human', dev: m.dev, skin: m.skin || '' }; peers.push(p); sfx.coin(); draw(); lobby(); });
         p.onclose = () => { const i = peers.indexOf(p); if (i >= 0) peers.splice(i, 1); const k = seats.findIndex(x => x && x.dev === p.dev); if (k >= 0 && !started) { seats[k] = null; draw(); lobby(); } }; });
-      $('#code', ov).textContent = room.code; $('#st', ov).textContent = 'Esperando jugadores…';
+      $('#code', ov).textContent = room.code; K.inv && K.inv.lobby(ov, 'dm', room.code, P); $('#st', ov).textContent = 'Esperando jugadores…';
     } catch (e) { $('#st', ov).textContent = K.live.errText(e); }
     $('#go', ov).onclick = () => { if (!room) return; started = true; const list = seats.filter(Boolean), st = newGame(list, team, 100, learn);
       list.forEach((s, k) => { if (s.dev && s.dev !== dev) { const p = peers.find(x => x.dev === s.dev); p && p.send({ t: 'go', st, me: k }); } });
