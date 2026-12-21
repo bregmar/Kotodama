@@ -143,3 +143,7 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-21 · [PR #350](https://github.com/bregmar/Kotodama/pull/350) · RPG · Sincronizar saltos, tajos y esporas con el aro de precisión
+
+Sincronicé trayectorias con el aro, acorté la recuperación entre golpes y separé la victoria del impacto. Pruebas de precisión y 18 capturas de tres ataques en Chromium. Para Claude, combinar con #348, conservar los registros de las ramas y verificar la secuencia completa con vídeo, voz y mando en Safari físico.
