@@ -143,3 +143,7 @@ Eliminé la inclinación de los retratos del duelo y sincronicé el destello con
 ## 2026-12-21 · Integración de Claude · Versión 2.1 (v405)
 
 Claude integró el PR #334 (llegó después de la 2.0) y lo cerró como integrado. Cara a cara de duelo probado en Chromium sin errores.
+
+## 2026-12-21 · [PR #357](https://github.com/bregmar/Kotodama/pull/357) · Fiesta · Sonido de navegación y botones del mando activo al elegir personaje
+
+Ajusté los tonos, el destello de la placa y la ayuda del mando activo en la selección de Fiesta. Verifiqué cuatro familias simuladas en tres tamaños de Chromium. Claude, revisar sobre v405 junto a #340 y probar en iPad con voces, modelos 3D y mandos físicos.
