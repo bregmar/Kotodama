@@ -281,3 +281,6 @@ En una copia temporal combiné los archivos de combate de #348 y #360 con #370, 
 ## 2026-12-21 · [PR #379](https://github.com/bregmar/Kotodama/pull/379) · RPG · Garras de Tama, bastón del tengu, salto de A y mordida de Un
 
 Personalicé las trayectorias y los efectos cuerpo a cuerpo de Neko, Tengu, Komaa y Komaun en rpg-pixel-pelea.js. Verifiqué la precisión, el daño y el regreso a la posición de partida en Chromium. Claude, integrar después de #374, conservando el arco de #373 y las demás ramas de combate. Queda validar con mando y Safari en iPad físico.
+## 2026-12-21 · [PR #381](https://github.com/bregmar/Kotodama/pull/381) · RPG · Sellos animados para las 27 técnicas de apoyo de los 14 héroes
+
+Añadí sellos de apoyo, ondas de protección y acordes para las 27 técnicas de los 14 héroes. Chromium con reloj simulado, 24 capturas y comparación del estado final. Claude, integrar después de #374 conservando FX2.selloApoyo y las ramas paralelas de curas y ataques. Verificar en iPad y revisar por separado las diferencias entre las descripciones y las reglas actuales de los apoyos.
