@@ -14,24 +14,26 @@ const tapIcon = '<svg width="34" height="34" viewBox="0 0 36 36" role="img" aria
 const firstTap = async (S0, P) => {
   const H = V(), C = X();
   await C.banner('¡Siguen empatados!<small>Al ver «¡Ya!», pulsa antes que tu rival</small>', 1600);
-  let winner = -1, active = false;
-  const off = H.vsPads(S0, [{ t: tapIcon }], i => { if (active && winner < 0) winner = i; });
+  const taps = [Infinity, Infinity];
+  let start = 0, active = false;
+  const off = H.vsPads(S0, [{ t: tapIcon }], i => { if (active && !Number.isFinite(taps[i])) taps[i] = Math.round(now() - start); });
   const signal = H.el('fzs-signal', 'Espera');
   try {
     await sleep(rnd(750, 1450)); signal.textContent = '¡Ya!'; C.tone(1046, 0, .13, 'sine', .09);
-    active = true;
-    const delays = P.map(p => p.cpu ? G.FZ_T(p.cpu, rnd(360, 680)) : Infinity);
+    active = true; start = now();
+    const delays = P.map(p => p.cpu ? Math.round(G.FZ_T(p.cpu, rnd(360, 680))) : Infinity);
     await Z().runLoop(S0.st, t => {
-      if (winner < 0 && t * 1000 >= Math.min(...delays)) winner = delays[0] < delays[1] ? 0 : 1;
-      return winner >= 0;
+      const elapsed = now() - start;
+      delays.forEach((d,i) => { if (elapsed >= d) taps[i] = d; });
+      return taps.some(Number.isFinite) || t >= 5;
     });
-    return winner;
+    return compare(taps[1], taps[0]);
   } finally { active = false; off(); signal.remove(); }
 };
 const podium = async (S0, P, tags, winner) => {
   const w = winner < 0 ? await firstTap(S0, P) : winner;
   await V().winFx(S0.st, P, w);
-  tags.rm(); return [w, 1 - w];
+  tags.rm(); return V().outcome(w);
 };
 const compare = (a, b) => a === b ? -1 : a > b ? 0 : 1;
 const medal = text => `<span class="fzs-mark">${text}</span>`;
@@ -398,8 +400,8 @@ DUEL.maneki = { n: '¡El Gato Distinto!', e: '🐱', noDress: true, d: 'En la ti
     const tags = F.tags(st, P.map(p => p.mon), 'sm fzs-score'); const hs = [0, 1];
     const gbox = document.createElement('div'); gbox.className = 'fz-pads'; ov().appendChild(gbox);
     const grids = hs.map(i => { const g = document.createElement('div'); g.className = 'fzs-grid fzs-img ' + (i ? 'r' : 'l'); g.style.setProperty('--c', H.colOf(S0, i)); g.innerHTML = '<button></button>'.repeat(9); gbox.appendChild(g); if (P[i].cpu) g.style.pointerEvents = 'none'; return g; });
-    let odd = [0, 0], open = false, won = -1, covers = null;
-    const pick = (i, j, btn) => { const p = P[i]; if (!open || p.stun > 0) return; if (j === odd[i]) { if (won < 0) { won = i; open = false; } if (btn) btn.classList.add('good'); }
+    let odd = [0, 0], open = false, won = -1, answered = false, silent = 0;
+    const pick = (i, j, btn) => { const p = P[i]; if (!open || p.stun > 0) return; answered = true; if (j === odd[i]) { if (won < 0) { won = i; open = false; } if (btn) btn.classList.add('good'); }
       else { p.stun = 1; C.sfx.lose(); if (btn) btn.classList.add('bad'); const g = grids[hs.indexOf(i)]; if (g) { g.classList.add('off'); } tags.set(i, '¡Uy!'); tags.place(); } };
     H.vlook(st, new TH.Vector3(0, 1.4, -.6), 7, 2.6); st.camP.copy(st.camT); P.forEach((p, i) => tags.set(i, MK_SVG + '0')); tags.place();
     { const lx = LJ(st, sc, 'yuyake', { c: new TH.Vector3(0, 0, -3), floorCol: '#b8ae9c', floorKind: 4, fujiTh: .32 }); if (lx) { const L = LU(), X2 = G.FZ_FX2;
@@ -419,7 +421,7 @@ DUEL.maneki = { n: '¡El Gato Distinto!', e: '🐱', noDress: true, d: 'En la ti
       const T0 = ODD_TH[th], base = { ...T0.p }, dif = { ...T0.p }; const ms = T0.mut[Math.min(lvl, T0.mut.length - 1)]; if (extra) dif.paw = -1; else ms[ri(ms.length)](dif); const bi = oddImg(th, base), di = oddImg(th, dif);
       odd = [ri(9), ri(9)]; won = -1; P.forEach((p, i) => { p.stun = 0; grids[i].classList.remove('off'); tags.set(i, MK_SVG + p.pts + '/5'); }); tags.place();
       // cortinas: cada casilla tiene su ritmo; se ordena relativo al distinto para que los dos tengan el mismo reto
-      const cv = lvl ? [...Array(9)].map(() => ({ w: rnd(1.4, 2.6), ph: rnd(0, 6.3), side: ri(4), amp: lvl === 1 ? rnd(.35, .6) : rnd(.55, .85) })) : null; covers = cv;
+      const cv = lvl ? [...Array(9)].map(() => ({ w: rnd(1.4, 2.6), ph: rnd(0, 6.3), side: ri(4), amp: lvl === 1 ? rnd(.35, .6) : rnd(.55, .85) })) : null; answered = false;
       hs.forEach((i, k) => { const g = grids[k]; g.innerHTML = [...Array(9)].map((_, j) => `<button data-j="${j}"><img src="${j === odd[i] ? di : bi}" alt=""><i class="sh s${cv ? cv[(j - odd[i] + 9) % 9].side : 0}"></i></button>`).join(''); g.querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', ev => { ev.preventDefault(); pick(i, +b.dataset.j, b); })); }); dispatchEvent(new Event('resize'));
       C.tone(880, 0, .1, 'sine', .05); open = true; const tR = now(); if (round === 3) C.banner('¡Ahora con cortinas!', 900);
       const bots = []; P.forEach((p, i) => { if (p.cpu) { const tm = G.FZ_T(p.cpu, rnd(1.8, 3.6) * (1 + lvl * .35) * 1000); bots.push(setTimeout(() => { if (!open) return; const j = Math.random() < G.FZ_P(p.cpu, .85 - lvl * .07) ? odd[i] : (odd[i] + 1 + ri(8)) % 9; pick(i, j, grids[i].querySelectorAll('button')[j]); }, tm)); } });
@@ -430,6 +432,8 @@ DUEL.maneki = { n: '¡El Gato Distinto!', e: '🐱', noDress: true, d: 'En la ti
         cats.forEach((c, k) => { if (c.userData && c.userData.paw) c.userData.paw.rotation.z = Math.sin(t * 5 + k) * .35; });
         return !open || (now() - tR) > 11000; }); open = false; bots.forEach(id => clearTimeout(id));
       hs.forEach((i, k) => grids[k].querySelectorAll('.sh').forEach(el => el.style.setProperty('--v', '0%'))); hs.forEach((i, k) => { const b = grids[k].querySelectorAll('button')[odd[i]]; if (b) b.classList.add('show'); });
+      silent = answered ? 0 : silent + 1;
+      if (silent >= 3) { await C.banner('Sin pulsaciones · Fin de la búsqueda', 1050); break; }
       if (won >= 0) { P[won].pts++; C.sfx.coin(P[won].pts); H.act(P[won].mon, 'jump', .8); const c = cats[ri(cats.length)]; st.tween(500, k => c.rotation.z = Math.sin(k * Math.PI * 4) * .4); st.burst(P[won].mon.position.clone().setY(2), ['#ffd45a', '#fff'], 14, { spd: 3 }); tags.set(won, MK_SVG + medal(P[won].pts + '/5')); tags.set(1 - won, MK_SVG + P[1 - won].pts + '/5'); }
       else { await C.banner('Nadie lo encontró', 700); } tags.place(); await sleep(1100); }
     gbox.remove(); return podium(S0, P, tags, compare(P[0].pts, P[1].pts)); } };

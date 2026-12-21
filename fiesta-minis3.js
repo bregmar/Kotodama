@@ -41,9 +41,9 @@ const precision = async (S0, P) => {
       });
       active = false;
       if (!errors.some(Number.isFinite)) {
-        box.textContent = 'Sin pulsaciones · Sorteo final';
+        box.textContent = 'Sin pulsaciones · Empate';
         await sleep(850);
-        return ri(2);
+        return -1;
       }
       if (errors[0] === errors[1]) await C.banner('Igualados · Repetimos', 750);
     } while (errors[0] === errors[1]);
@@ -162,12 +162,15 @@ DUEL.kendo = { noFace: true, n: 'Duelo de Kendo', e: '🎋', d: 'Frente a frente
     const tg = F.tags(st, P.map(p => p.mon), 'sm'); let state = 'show', t0 = 0;
     const tap = (i) => { const p = P[i]; if (state === 'show' || p.done) return; p.done = true; if (state === 'wait') { p.foul = true; C.sfx.lose(); tg.set(i, 'Falta · antes de la señal'); tg.place(); } else if (state === 'go') { p.t = performance.now() - t0; } };
     const off = C.pads(S0.pl, 'tap', tap); await C.countdown();
+    let silent = 0;
     while (P[0].pts < 2 && P[1].pts < 2) { P.forEach((p, i) => { p.done = false; p.foul = false; p.t = null; tg.set(i, p.pts + ' / 2'); }); tg.place(); state = 'wait'; await sleep(rnd(1300, 3600));
       if (Math.random() < .4) { C.tone(330, 0, .12, 'sine', .1); C.banner('Espera…', 500); P.forEach((p, i) => { if (p.cpu && Math.random() < G.FZ_P(p.cpu, .08)) tap(i); }); await sleep(rnd(700, 1500)); }
       if (!P.some(p => p.foul)) { state = 'go'; t0 = performance.now(); const start = t0; Z().drum(300); C.banner('<b class="big">¡MEN!</b>', 600, 'cd'); P.forEach((p, i) => { if (p.cpu && !p.done) setTimeout(() => { if (state === 'go' && t0 === start) tap(i); }, G.FZ_T(p.cpu, rnd(300, 560))); }); await sleep(1100); }
       state = 'show';
+      silent = P.every(p => !p.done) ? silent + 1 : 0;
+      if (silent >= 3) { await C.banner('Sin pulsaciones · Fin del duelo', 1050); break; }
       if (P.every(p=>p.foul)) { await C.banner('Doble falta · Repetimos', 950); continue; }
-      let w = -1; const f = P.findIndex(p => p.foul); if (f >= 0) w = 1 - f; else { const ok = [0, 1].filter(i => P[i].t != null).sort((a, b) => P[a].t - P[b].t); if (ok.length) w = ok[0]; }
+      let w = -1; const f = P.findIndex(p => p.foul); if (f >= 0) w = 1 - f; else { const ok = [0, 1].filter(i => P[i].t != null).sort((a, b) => P[a].t - P[b].t); if (ok.length === 2 && P[0].t === P[1].t) { await C.banner('¡Al mismo tiempo! Repetimos', 900); continue; } if (ok.length) w = ok[0]; }
       if (w >= 0) { const p = P[w], q = P[1 - w], x0 = p.mon.position.x, dir = w ? -1 : 1; P[w].pts++;
         // el que pega: alza la espada (furikaburi) y da un paso largo (fumikomi) hasta quedar a distancia de golpe, sin chocar con el rival
         const hitAng = Math.asin(Math.min(.9, (1.38 - HY) / L)), reach = HZ + L * Math.cos(hitAng) - .18, x1 = q.mon.position.x - dir * reach;
@@ -198,7 +201,10 @@ DUEL.cuerda = { n: 'Tsunahiki', e: '🪢', d: 'Jalen la cuerda del festival. Toc
         const lean = Math.sin(Math.PI * p.pull / .19);
         p.mon.rotation.z = (i ? -1 : 1) * (.10 + lean * .12);
         p.mon.position.y = -.045 * lean; }); return t > 12 || Math.abs(x) >= 1; });
-    done = true; ck.rm(); off(); const w = pulls === 0 ? await precision(S0,P) : pulls > 0 ? 1 : 0; P[w].pts = 1; act(P[w].mon, 'cheer', 2); act(P[1 - w].mon, 'fall', 2); C.sfx.fan(); await sleep(1600); return end(F, P); } };
+    done = true; ck.rm(); off();
+    const w = pulls === 0 ? await precision(S0,P) : pulls > 0 ? 1 : 0;
+    if (w < 0) { P.forEach(p => act(p.mon, 'wave', 1)); await sleep(950); return end(F, P); }
+    P[w].pts = 1; act(P[w].mon, 'cheer', 2); act(P[1 - w].mon, 'fall', 2); C.sfx.fan(); await sleep(1600); return end(F, P); } };
 
 // ===================== DUELO 3) Mochitsuki =====================
 DUEL.mochi = { n: 'Mochitsuki', e: '🍡', d: 'El mazo sube y baja solo. Toca cuando el mazo esté abajo, sobre el mochi, para golpearlo. ¡Pero si la mano del ayudante está dentro, no golpees! 15 segundos.', how: () => '👆 Toca con el mazo abajo',
@@ -248,6 +254,7 @@ DUEL.karuta = { n: 'Karuta', e: '🎴', d: 'Tanuki lee una palabra en japonés. 
     const tg = F.tags(st, P.map(p => p.mon), 'sm'); let ans = null, open = false, lock = [false, false], won = -1;
     const pick = (i, e) => { if (!open || lock[i]) return; if (e === ans) { open = false; won = i; } else { lock[i] = true; C.sfx.lose(); tg.set(i, 'Espera'); tg.place(); } };
     await C.countdown();
+    let empty = 0;
     while (P[0].pts < 4 && P[1].pts < 4) { const W = KARUTA[ri(KARUTA.length)]; ans = W[0];
       // Si la palabra falta en el tatami, reutiliza una textura sin crear otra malla.
       let card = cards.find(c=>c.userData.word === W);
@@ -260,7 +267,10 @@ DUEL.karuta = { n: 'Karuta', e: '🎴', d: 'Tanuki lee una palabra en japonés. 
       lock = [false, false]; won = -1; tg.set(0, P[0].pts + ' / 4'); tg.set(1, P[1].pts + ' / 4'); tg.place(); await C.banner(`<b class="big">${W[1]}</b><small>${KAR_KANA[W[1]] || ''} · ${W[2]}</small>`, 1400, 'cd'); if (K.speak) try { K.speak(W[1], 'ja'); } catch (e) { }
       open = true; const round = lock; P.forEach((p, i) => { if (p.cpu) setTimeout(() => lock === round && pick(i, Math.random() < G.FZ_P(p.cpu, .82) ? ans : opts[1 + ri(3)][0]), G.FZ_T(p.cpu, rnd(1300, 2600))); });
       await F.runLoop(st, (t) => !open || t > 6 || (lock[0] && lock[1]));
-      open = false; if (won >= 0) { P[won].pts++; C.sfx.coin(2); act(P[won].mon, 'jump', 1); tg.set(won, W[1] + ' · ' + P[won].pts + ' / 4'); tg.place();
+      open = false;
+      empty = won >= 0 || lock.some(Boolean) ? 0 : empty + 1;
+      if (empty >= 3) { await C.banner('Sin pulsaciones · Fin del duelo', 1050); break; }
+      if (won >= 0) { P[won].pts++; C.sfx.coin(2); act(P[won].mon, 'jump', 1); tg.set(won, W[1] + ' · ' + P[won].pts + ' / 4'); tg.place();
         st.burst(card.position.clone(), ['#ffd45a', '#fff'], 12, { spd: 3 });
         const home = card.position.clone(), face = card.material[2];
         await st.tween(700,k=>{
@@ -301,7 +311,9 @@ DUEL.otoshi = { n: 'Daruma Otoshi', e: '🔨', d: 'Saca las piezas de colores de
       return done && !P.some(p=>p.busy); });
     done = true; off(); box.remove();
     const w = P[0].left === P[1].left ? await precision(S0,P) : P[0].left < P[1].left ? 0 : 1;
-    P[w].pts = 1; act(P[w].mon, 'cheer', 2); await sleep(1200); tg.rm(); return end(F, P); } };
+    if (w < 0) P.forEach(p => act(p.mon, 'wave', 1));
+    else { P[w].pts = 1; act(P[w].mon, 'cheer', 2); }
+    await sleep(1200); tg.rm(); return end(F, P); } };
 
 // ===================== SOLO: escena para uno =====================
 const soloScene = async (S0, sky, ground) => { const C = X(), F = Z(), st = S0.st, sc = st.newScene(...sky); st.setScene(sc); F.floor(sc, ground, 80); if (!look3(st, sc, -7) && !/2a1a4a/.test(sky[0])) backdrop(sc, -7); const mon = await C.makeMon(S0.pl[0].c, 1.35); sc.add(mon); return { sc, mon }; };
