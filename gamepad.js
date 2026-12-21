@@ -216,7 +216,7 @@
   };
   const introPool = (mi, ready) => {
     const helper = ready?.closest('.fz-mp-p')?.querySelector('[data-ay]');
-    return [ready, helper, ...$$('#pr,#go,#sk,.fz-mp-retry', mi)]
+    return [ready, helper, ...$$('#pr,#go,#sk,.fz-mp-retry,[data-film]', mi)]
       .filter(el => el && !el.disabled && visible(el));
   };
   const previewPad = (mi, gp, k, i, c, ax, ay, now) => {

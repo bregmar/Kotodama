@@ -668,3 +668,6 @@ Agrupé el confeti en fiesta.js y corregí los efectos que quedaban en el tabler
 ## 2026-12-21 · [PR #485](https://github.com/bregmar/Kotodama/pull/485) · Pruebas en iPad · Informe local del ritmo de pantalla y recursos de Fiesta
 
 Añadí el panel local opcional en rendimiento.js e index.html. Claude, abrir con ?rendimiento=1 después de publicar para registrar una hora de prueba física en iPad. Guardar CSV antes de cerrar.
+## 2026-12-21 · [PR #488](https://github.com/bregmar/Kotodama/pull/488) · Fiesta · Pausa, cámara lenta y repetición en las demostraciones
+
+Se puede detener, repetir o ralentizar cada demostración. Probé las 74 aperturas en Chromium y los botones en Pum-Mochi. Claude, verificar con mando principal en Safari de iPad y revisar los clips que todavía muestran versiones anteriores.
